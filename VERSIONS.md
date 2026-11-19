@@ -69,8 +69,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Leyline | 1.2.1 |
 | | | Hallmark | 1.1.0 |
 | | | BellOfSilence | 1.3.0 |
-| | | Aeolus | 1.0.0 |
-| | | Temper | 1.0.0 |
+| | | Aeolus | 1.1.0 |
+| | | Temper | 1.1.0 |
 | | | Shroom | 1.2.0 |
 | | | Visage | 1.1.0 |
 | | | Augur | 1.1.0 |
@@ -86,6 +86,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Temper 1.1.0 and Aeolus 1.1.0 (game-asset features) (2026-11-19; engines and analysis tested offline on synthetic sounds, editors not compiled (no JUCE here), not built or heard)
+- **Both**: an **A / B** switch (two complete settings kept with the session, `SkAB.h`; the first time you go to an empty slot it starts as a copy), and a footer with **loudness (LUFS, BS.1770 K-weighted, momentary) and crest factor in and out** (`SkMeter.h`, new kit file; tested at 44.1, 48 and 96 kHz).
+- **Temper**: a **hit report** on the card (attack time, crest factor, tail length, and per band how sharp the attack is and how far the tail falls from the body), **SET AS TEMPLATE / MATCH** (sets the six Attack and Sustain dials so the loaded sound's attack and tail come closer to the template's; an offline search that renders the sound through the engine about a hundred times in a background thread; the template is saved with the session), and a **Variations** export (EXPORT now picks Stem bands, Stem parts or Variations; Variations is 2 to 8 files, Variance 0 to 100 % says how far each band's Attack, Sustain and Level stray, a fixed seed repeats exactly, NEW SEEDS gives a different set). The old STEMS switch becomes EXPORT (parameters 24 to 26).
+- **Aeolus**: **8 distance presets** (5 m, 15 m, 40 m, 100 m, Through a Wall, Around a Corner, Far Room Indoors, Under a Blanket), **Speaker preview** (Off, Phone, Handheld, Laptop, Earbuds, TV, Small radio: a narrower band with a presence bump, mono for the small ones; monitor only, after the meters and the limiter) and **Delta Listen** (the shaped sound minus the original). 26 presets, 33 parameters.
+- Offline: Temper `t_tpr.cpp`, `t_tpr2.cpp`; Aeolus `t_aeo.cpp` (Delta = shaped minus original to 1e-17; Phone preview -56 dB at 100 Hz, +3 dB at 2.5 kHz, -29 dB at 14 kHz; distance presets darker the further they are); `meter_test.cpp`. The distance and speaker numbers are first guesses and the template match is judged only on synthetic hits: audition and send notes.
 
 ### Temper 1.0.0 (a three-band transient shaper, replaces Forge-fire) and Aeolus 1.0.0 (a ten-band Calm/Gale frequency shaper, replaces Ring-song) (2026-11-19; engines tested offline on synthetic sounds, editors not compiled (no JUCE here), not built or heard)
 - Why: Forge-fire and Ring-song "sound very bad": both rebuilt the sound from an analysis (resonator banks, a noise vocoder) and had only ever been tested on synthetic hits. Both are now ordinary, proven DSP that keeps the real signal: **Forge-fire is gone and Temper takes its place** (`plugins/cantrips3/Temper`, folder moved with `git mv`, everything rewritten; the licence product `forgefire` is kept, so keys and bundles are unchanged); **Ring-song is out of `retired/` as Aeolus** (`plugins/cantrips3/Aeolus`, rewritten; licence product `ringsong` kept). Both free of Forge-fire's six slots, stems grid, effects and of Ring-song's vocoder. CMake, workflows (Build All, Cantrips III, Build Sets), descriptions, DAW tags, the manual tools and the bundle list are renamed.

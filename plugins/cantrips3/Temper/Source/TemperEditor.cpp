@@ -43,7 +43,8 @@ namespace
         "Attack Time is how long a sound counts as attacking (short is the click, long takes in the body of a hit); Sustain Time is how long a decay counts as sustain. Below the Floor nothing is shaped, so a boosted sustain does not raise the noise.\n\n"
         "Level is each band's gain after shaping. SOLO under a column plays only that band (you can solo more than one). DELTA plays only what the shaper changes, which is silent when everything is flat: the quickest way to hear what a setting does. "
         "STEREO is Linked (both channels get the same gain), Dual (each channel on its own) or Mid-Side (the middle and the sides are shaped separately). MATCH keeps the output as loud as the input. Mix and Output are in the gear.\n\n"
-        "Stems: ARM INPUT and play something on the track (or drop a file on the card). The chip at the bottom then holds three mono files to drag into your DAW: with STEMS: BANDS the shaped Low, Mid and High (they add up to the plugin's sound), with STEMS: PARTS the Transient, Body and Sustain of the sound before shaping.\n\n"
+        "Export: ARM INPUT and play something on the track (or drop a file on the card). The chip at the bottom then holds mono files to drag into your DAW or game project; EXPORT on the card picks what: Stem bands (the shaped Low, Mid and High, which add up to the plugin's sound), Stem parts (the Transient, Body and Sustain of the sound before shaping) or Variations (the shaped sound several times, each with small seeded changes to every band's Attack, Sustain and Level: Variations says how many, Variance how far they stray; NEW SEEDS in the gear gives a different set).\n\n"
+        "HIT REPORT (on the card) shows the kept sound's attack time, crest factor and tail length, and per band how sharp its attack is and how far its tail falls from its body: a quick way to compare the assets of a set. SET AS TEMPLATE keeps those numbers; load another sound and MATCH sets the six Attack and Sustain dials so its attack and tail come closer to the template's (it renders the sound through the shaper about a hundred times, a few seconds): the way to make a set of hits feel alike. A and B keep two complete settings to flip between. The footer shows loudness (LUFS) and crest factor in and out.\n\n"
         "With every dial flat the sound passes untouched. On the card: the anvil throws sparks on every attack and glows while one is lifted, and the bar under a column shows the gain being applied now.";
 }
 
@@ -57,7 +58,7 @@ juce::AudioProcessorEditor* TemperTraits::createEditor (sk::SkProcessorBase& p)
 static constexpr float kArtX = 218.0f, kArtY = 12.0f, kArtS = 0.5f;   // the anvil at the top of the card (stage coordinates, scaled)
 static constexpr float kCardW = 520.0f, kCardH = 420.0f;
 
-TemperStage::TemperStage (TemperProcessor& p) : Stage (p), typed (p) {}
+TemperStage::TemperStage (TemperProcessor& p) : Stage (p), typed (p), ab (p) {}
 
 void TemperStage::filesDropped (const juce::StringArray& files, int, int)
 {
@@ -69,9 +70,18 @@ void TemperStage::filesDropped (const juce::StringArray& files, int, int)
 void TemperStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
 {
     auto flip = [this] (int i) { setParam (i, param (i) > 0.5f ? 0.0f : 1.0f); };
+    if (showReport && panelRect().contains (p))   // the hit report covers the card: its own buttons, and nothing else is hit
+    {
+        if (setTemplRect().contains (p) && onSetTemplate) onSetTemplate();
+        else if (doMatchRect().contains (p) && onMatch) onMatch();
+        else if (clearRect().contains (p) && onClearTemplate) onClearTemplate();
+        return;
+    }
+    if (reportRect().contains (p)) { showReport = ! showReport; return; }
+    for (int s = 0; s < 2; ++s) if (abRect (s).contains (p)) { ab.select (s); return; }
     if (deltaRect().contains (p)) { flip (pDelta); return; }
     if (matchRect().contains (p)) { flip (pMatch); return; }
-    if (stemsRect().contains (p)) { setParam (pStems, param (pStems) < 0.5f ? 1.0f : 0.0f); return; }
+    if (stemsRect().contains (p)) { setParam (pExport, (float) ((juce::roundToInt (param (pExport)) + 1) % 3)); return; }
     if (stereoRect().contains (p)) { setParam (pStereo, (float) ((juce::roundToInt (param (pStereo)) + 1) % 3)); return; }
     for (int b = 0; b < kBands; ++b)
         if (soloRect (b).contains (p)) { flip (bandParam (b, fSolo)); return; }
@@ -146,8 +156,10 @@ void TemperStage::draw (juce::Graphics& g)
     };
     pill (deltaRect(), "Delta listen", param (pDelta) > 0.5f);
     pill (stereoRect(), juce::String ("Stereo: ") + kStereoNames[juce::jlimit (0, 2, juce::roundToInt (param (pStereo)))], false);
-    pill (stemsRect(), juce::String ("Stems: ") + kStemNames[param (pStems) > 0.5f ? 1 : 0], false);
+    pill (stemsRect(), juce::String ("Export: ") + kExportNames[juce::jlimit (0, 2, juce::roundToInt (param (pExport)))], false);
+    pill (reportRect(), "Hit report", showReport);
     pill (matchRect(), "Match level", param (pMatch) > 0.5f);
+    for (int s = 0; s < 2; ++s) pill (abRect (s), juce::String (s == 0 ? "A" : "B") + (ab.filled (s) && ab.active() != s ? " ." : ""), ab.active() == s);
 
     // the three columns
     for (int b = 0; b < kBands; ++b)
@@ -179,11 +191,93 @@ void TemperStage::draw (juce::Graphics& g)
         // the solo switch
         pill (soloRect (b), "Solo", param (bandParam (b, fSolo)) > 0.5f);
     }
+    if (showReport) drawReport (g);
     if (dropping)
     {
         g.setColour (P.accent.withAlpha (0.18f)); g.fillRect (12.0f, 12.0f, kCardW - 24.0f, kCardH - 24.0f);
         g.setColour (P.accent); g.drawRect (12.0f, 12.0f, kCardW - 24.0f, kCardH - 24.0f, 2.0f);
     }
+}
+
+void TemperStage::drawReport (juce::Graphics& g)
+{
+    using namespace sk::rite;
+    const auto& P = pal();
+    const auto r = panelRect();
+    g.setColour (P.bg.withAlpha (0.96f)); g.fillRect (r);
+    g.setColour (kGold.withAlpha (0.8f)); g.drawRect (r, 1.4f);
+    g.setColour (P.ink); g.setFont (cinzel (12.0f).withExtraKerningFactor (0.2f));
+    g.drawText ("HIT REPORT", juce::Rectangle<float> (r.getX() + 14.0f, r.getY() + 8.0f, 200.0f, 16.0f), juce::Justification::centredLeft, false);
+    g.setColour (P.dim); g.setFont (mono (9.5f));
+    g.drawText (soundName.isNotEmpty() ? soundName : juce::String ("no sound: ARM INPUT or drop one on the card"), juce::Rectangle<float> (r.getX() + 150.0f, r.getY() + 8.0f, r.getWidth() - 164.0f, 16.0f), juce::Justification::centredRight, false);
+    if (! report.valid)
+    {
+        g.setColour (P.dim); g.setFont (cinzel (10.0f));
+        g.drawText ("Keep a sound (ARM INPUT, or drop a file on the card) and its report appears here.", r.reduced (20.0f), juce::Justification::centred, false);
+        return;
+    }
+    const float x0 = r.getX() + 16.0f, c1 = r.getX() + 200.0f, c2 = r.getX() + 300.0f, y0 = r.getY() + 36.0f, rh = 19.0f;
+    g.setColour (P.line); g.fillRect (x0, y0 + rh - 2.0f, r.getWidth() - 32.0f, 1.0f);
+    g.setColour (P.accent); g.setFont (cinzel (9.0f).withExtraKerningFactor (0.15f));
+    g.drawText ("THIS SOUND", juce::Rectangle<float> (c1 - 20.0f, y0, 90.0f, rh), juce::Justification::centredRight, false);
+    g.drawText (templ.valid ? "TEMPLATE" : "NO TEMPLATE", juce::Rectangle<float> (c2 - 20.0f, y0, 100.0f, rh), juce::Justification::centredRight, false);
+    int row = 1;
+    auto line = [&] (const juce::String& label, const juce::String& a, const juce::String& b, bool sub = false)
+    {
+        const float y = y0 + (float) row * rh + 2.0f; ++row;
+        g.setColour (sub ? P.dim : P.ink); g.setFont (cinzel (sub ? 9.0f : 9.5f).withExtraKerningFactor (0.1f));
+        g.drawText (label.toUpperCase(), juce::Rectangle<float> (x0, y, 170.0f, rh), juce::Justification::centredLeft, false);
+        g.setFont (mono (10.0f)); g.setColour (P.ink);
+        g.drawText (a, juce::Rectangle<float> (c1 - 20.0f, y, 90.0f, rh), juce::Justification::centredRight, false);
+        g.setColour (P.accent2.withAlpha (0.8f));
+        g.drawText (b, juce::Rectangle<float> (c2 - 20.0f, y, 100.0f, rh), juce::Justification::centredRight, false);
+    };
+    auto num = [] (double v, int d, const char* unit) { return juce::String (v, d) + " " + unit; };
+    line ("Length", num (report.durationS, 2, "s"), "");
+    line ("Attack time (10 to 90 %)", num (report.attackMs, 1, "ms"), templ.valid ? num (templ.attackMs, 1, "ms") : juce::String());
+    line ("Crest factor", num (report.crestDb, 1, "dB"), templ.valid ? num (templ.crestDb, 1, "dB") : juce::String());
+    line ("Tail (peak to -40 dB)", num (report.tailMs, 0, "ms"), templ.valid ? num (templ.tailMs, 0, "ms") : juce::String());
+    for (int b = 0; b < kBands; ++b)
+    {
+        line (juce::String (kBandNames[b]) + " attack sharpness", num (report.attackDb[(size_t) b], 1, "dB"), templ.valid ? num (templ.attackDb[(size_t) b], 1, "dB") : juce::String(), true);
+        line (juce::String (kBandNames[b]) + " tail against body", num (report.sustainDb[(size_t) b], 1, "dB"), templ.valid ? num (templ.sustainDb[(size_t) b], 1, "dB") : juce::String(), true);
+    }
+    auto button = [&] (juce::Rectangle<float> b, const juce::String& text, bool on)
+    {
+        g.setColour (P.bg); g.fillRoundedRectangle (b, 3.0f);
+        g.setColour (on ? P.accent : kGold.withAlpha (0.6f)); g.drawRoundedRectangle (b, 3.0f, 1.2f);
+        g.setColour (on ? P.ink : P.dim); g.setFont (cinzel (8.5f).withExtraKerningFactor (0.1f)); g.drawText (text.toUpperCase(), b, juce::Justification::centred, false);
+    };
+    button (setTemplRect(), "Set as template", true);
+    button (doMatchRect(), matchProgress >= 0.0 ? juce::String (juce::roundToInt (matchProgress * 100.0)) + " %" : juce::String ("Match"), templ.valid);
+    button (clearRect(), "Clear template", false);
+    g.setColour (P.dim); g.setFont (mono (9.0f));
+    g.drawFittedText (matchText.isNotEmpty() ? matchText : juce::String ("Set a sound as the template, load another and press MATCH: the six dials are set to bring its attack and tail toward the template's."),
+                      juce::Rectangle<int> ((int) r.getX() + 14, (int) setTemplRect().getBottom() + 2, (int) r.getWidth() - 28, 14), juce::Justification::centredLeft, 2, 0.9f);
+}
+
+void TemperEditor::MatchJob::run()
+{
+    const auto res = tpr::matchToTemplate (templ, audio, sr, params, [this] (double f) { progress = f; return ! threadShouldExit(); });
+    if (threadShouldExit()) return;
+    juce::MessageManager::callAsync ([safe = owner, res]
+    {
+        if (auto* e = safe.getComponent())
+        {
+            if (res.ok)
+            {
+                for (int d = 0; d < 6; ++d)
+                    if (auto* prm = e->typed.state->getParameter (e->typed.info (bandParam (d / 2, d % 2 == 0 ? fAttack : fSustain)).id))
+                    {
+                        const auto& in = e->typed.info (bandParam (d / 2, d % 2 == 0 ? fAttack : fSustain));
+                        prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (juce::jlimit (in.lo, in.hi, res.dials[(size_t) d]))); prm->endChangeGesture();
+                    }
+                e->stage.matchText = "Matched: the distance to the template went from " + juce::String (res.costBefore, 1) + " to " + juce::String (res.costAfter, 1) + ". The dials are set; they are ordinary dials, so adjust them or save a preset.";
+            }
+            else e->stage.matchText = "Could not match (the sound or the template has no clear hit).";
+            e->stage.matchProgress = -1.0;
+        }
+    });
 }
 
 //==============================================================================
@@ -198,8 +292,49 @@ TemperEditor::TemperEditor (TemperProcessor& p)
           std::vector<float> rs ((size_t) len);
           sk::resampleSinc (s.audio.data(), srcLen, ratio, rs.data(), len);
 
+          const int mode = juce::jlimit (0, 2, juce::roundToInt (s.params[(size_t) pExport]));
+          const float gain = (float) sk::dbToLin (s.params[(size_t) pOutput]);
+          const float ceil = (float) sk::dbToLin (s.params[(size_t) pCeiling]);
+          auto finish = [&] (std::vector<float>& v, size_t end)
+          {
+              v.resize (end);
+              const size_t fade = juce::jmin (end, (size_t) (0.01 * s.rate));
+              for (size_t i = 0; i < fade; ++i) v[end - 1 - i] *= (float) i / (float) fade;
+          };
+
+          if (mode == exVars)
+          {
+              // the shaped sound, several times, each with small seeded changes to the shaping (the plugin's own output: limiter and all)
+              const int count = juce::jlimit (2, 8, juce::roundToInt (s.params[(size_t) pVarCount]));
+              for (int k = 0; k < count; ++k)
+              {
+                  const auto q = tpr::jitterParams (s.params, s.seed, k, s.params[(size_t) pVariance] * 0.01);
+                  auto d = std::make_unique<Dsp>();
+                  d->prepare (s.rate);
+                  d->setParams (q.data());
+                  const int lat = d->getLatencySamples();
+                  const int N = len + lat + (int) (3.0 * s.rate);
+                  std::vector<float> v; v.reserve ((size_t) (len + (int) (s.rate * 2)));
+                  double o[8]; int quiet = 0;
+                  for (int i = 0; i < N; ++i)
+                  {
+                      if ((i & 1023) == 0 && cancel.load()) return false;
+                      const double x = i < len ? (double) rs[(size_t) i] : 0.0;
+                      d->process (x, x, o);
+                      if (i < lat) continue;
+                      v.push_back ((float) o[0]);
+                      if (i >= len + lat) { quiet = std::abs (o[0]) < 1.0e-5 ? quiet + 1 : 0; if (quiet > (int) (0.3 * s.rate)) break; }
+                  }
+                  size_t end = v.size(); while (end > 1 && std::abs (v[end - 1]) < 1.0e-4f) --end;
+                  end = juce::jmin (v.size(), end + (size_t) (0.02 * s.rate));
+                  finish (v, end);
+                  out.labels.push_back ("Var " + juce::String (k + 1)); out.L.push_back (std::move (v));
+              }
+              return true;
+          }
+
           // run a private engine in stem mode: the three shaped bands, or the three parts of the sound
-          const bool parts = s.params[(size_t) pStems] > 0.5f;
+          const bool parts = mode == exParts;
           auto d = std::make_unique<Dsp>();
           d->prepare (s.rate);
           d->setStemMode (true);
@@ -223,17 +358,10 @@ TemperEditor::TemperEditor (TemperProcessor& p)
           size_t end = 0;
           for (auto& v : st) { size_t e = v.size(); while (e > 1 && std::abs (v[e - 1]) < 1.0e-4f) --e; end = juce::jmax (end, e); }
           end = juce::jmin (st[0].size(), end + (size_t) (0.02 * s.rate));
-          const float gain = (float) sk::dbToLin (s.params[(size_t) pOutput]);
-          const float ceil = (float) sk::dbToLin (s.params[(size_t) pCeiling]);
           float pk = 1.0e-9f;
           for (auto& v : st) { v.resize (end); for (auto& x : v) { x *= gain; pk = juce::jmax (pk, std::abs (x)); } }
           const float scale = pk > ceil ? ceil / pk : 1.0f;
-          const size_t fade = juce::jmin (end, (size_t) (0.01 * s.rate));
-          for (auto& v : st)
-          {
-              for (auto& x : v) x *= scale;
-              for (size_t i = 0; i < fade; ++i) v[end - 1 - i] *= (float) i / (float) fade;
-          }
+          for (auto& v : st) { for (auto& x : v) x *= scale; finish (v, end); }
           static const char* const names[2][3] = { { "Low", "Mid", "High" }, { "Transient", "Body", "Sustain" } };
           for (int k = 0; k < 3; ++k) { out.labels.push_back (names[parts ? 1 : 0][k]); out.L.push_back (std::move (st[(size_t) k])); }
           return end > 1;
@@ -265,7 +393,7 @@ TemperEditor::TemperEditor (TemperProcessor& p)
     chip.files = [this] { return set.files(); };
     chip.busy = [this] { return set.busy(); };
     chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
-    chip.setTooltip ("Drag the three stems (mono files) into your DAW or game project: Low, Mid and High, or Transient, Body and Sustain (STEMS on the card). Right-click to save a copy.");
+    chip.setTooltip ("Drag the files into your DAW or game project: the three stems (Low, Mid, High or Transient, Body, Sustain) or the variations (EXPORT on the card). Mono files. Right-click to save a copy.");
     setDragSet (chip);
 
     stage.onFile = [this] (const juce::File& f)
@@ -274,6 +402,18 @@ TemperEditor::TemperEditor (TemperProcessor& p)
         msg = sound.load (f, err) ? "Bound: " + f.getFileNameWithoutExtension() : err;
         msgTicks = 30;
     };
+    stage.onSetTemplate = [this] { saveTemplate(); };
+    stage.onMatch = [this] { startMatch(); };
+    stage.onClearTemplate = [this] { typed.state->state.removeProperty ("template", nullptr); stage.templ = {}; stage.matchText = "Template cleared."; };
+    {   // the template saved with the session
+        const auto t = juce::StringArray::fromTokens (typed.state->state.getProperty ("template", "").toString(), ",", "");
+        if (t.size() == 5 + 3 * kBands)
+        {
+            auto& tp = stage.templ; tp.valid = true;
+            tp.durationS = t[0].getDoubleValue(); tp.attackMs = t[1].getDoubleValue(); tp.crestDb = t[2].getDoubleValue(); tp.tailMs = t[3].getDoubleValue(); tp.peakDb = t[4].getDoubleValue();
+            for (int b = 0; b < kBands; ++b) { tp.attackDb[(size_t) b] = t[5 + b].getDoubleValue(); tp.sustainDb[(size_t) b] = t[5 + kBands + b].getDoubleValue(); tp.levelDb[(size_t) b] = t[5 + 2 * kBands + b].getDoubleValue(); }
+        }
+    }
 
     setting (pXLow, "Low crossover");
     setting (pXHigh, "High crossover");
@@ -284,11 +424,14 @@ TemperEditor::TemperEditor (TemperProcessor& p)
     setting (pDelta, "Delta listen");
     setting (pMatch, "Match level");
     setting (pMix, "Mix");
-    setting (pStems, "Export stems");
+    setting (pExport, "Export");
+    setting (pVarCount, "Variations");
+    setting (pVariance, "Variance");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     settingsPage();
     outputSettings();
+    settingButton ("NEW SEEDS", [this] { typed.reroll(); msg = "New seeds: the variations will come out differently."; msgTicks = 30; });
     settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
     settingButton ("FORGET SOUND", [this] { sound.forget(); });
 }
@@ -305,6 +448,57 @@ void TemperEditor::resetShaping()
             }
 }
 
+TemperEditor::~TemperEditor() { if (match != nullptr) match->stopThread (3000); }
+
+void TemperEditor::refreshReport()
+{
+    std::vector<float> audio, meta;
+    stage.soundName = sound.hasSound() ? sound.soundName() : juce::String();
+    if (! typed.readMemory (audio, meta) || meta.size() < 5 || meta[2] <= 0.0f) { stage.report = {}; return; }
+    const int n = juce::jmin ((int) meta[2], (int) audio.size());
+    stage.report = tpr::analyze (audio.data(), n, meta[0] > 1000.0f ? (double) meta[0] : 48000.0,
+                                 typed.getParam (pXLow), typed.getParam (pXHigh), typed.getParam (pAtkTime), typed.getParam (pSusTime));
+}
+
+void TemperEditor::saveTemplate()
+{
+    const auto& r = stage.report;
+    if (! r.valid) { stage.matchText = "There is no sound to take as the template."; return; }
+    juce::StringArray t;
+    t.add (juce::String (r.durationS, 4)); t.add (juce::String (r.attackMs, 4)); t.add (juce::String (r.crestDb, 4)); t.add (juce::String (r.tailMs, 4)); t.add (juce::String (r.peakDb, 4));
+    for (int b = 0; b < kBands; ++b) t.add (juce::String (r.attackDb[(size_t) b], 4));
+    for (int b = 0; b < kBands; ++b) t.add (juce::String (r.sustainDb[(size_t) b], 4));
+    for (int b = 0; b < kBands; ++b) t.add (juce::String (r.levelDb[(size_t) b], 4));
+    typed.state->state.setProperty ("template", t.joinIntoString (","), nullptr);
+    stage.templ = r;
+    stage.matchText = "Template set from " + (stage.soundName.isNotEmpty() ? stage.soundName : juce::String ("this sound")) + ". Load another sound and press MATCH.";
+}
+
+void TemperEditor::startMatch()
+{
+    if (match != nullptr && match->isThreadRunning()) { match->signalThreadShouldExit(); stage.matchText = "Stopping..."; return; }
+    if (! stage.templ.valid) { stage.matchText = "Set a template first (a sound, then SET AS TEMPLATE)."; return; }
+    std::vector<float> audio, meta;
+    if (! typed.readMemory (audio, meta) || meta.size() < 5 || meta[2] <= 0.0f) { stage.matchText = "There is no sound to match."; return; }
+    match = std::make_unique<MatchJob> (*this);
+    match->templ = stage.templ;
+    audio.resize ((size_t) juce::jmin ((int) meta[2], (int) audio.size()));
+    match->audio = std::move (audio); match->sr = meta[0] > 1000.0f ? (double) meta[0] : 48000.0;
+    match->params.resize ((size_t) typed.numParams());
+    for (int i = 0; i < typed.numParams(); ++i) match->params[(size_t) i] = typed.getParam (i);
+    stage.matchText = "Matching...";
+    stage.matchProgress = 0.0;
+    match->startThread();
+}
+
+void TemperEditor::footer (juce::String& left, juce::String& right)
+{
+    if (! stage.haveView) { left = "IN"; right = "OUT"; return; }
+    const auto& v = stage.view;
+    left = "IN " + juce::String (v.inLufs, 1) + " LUFS   CREST " + juce::String (v.inCrest, 1) + " dB";
+    right = "OUT " + juce::String (v.outLufs, 1) + " LUFS   CREST " + juce::String (v.outCrest, 1) + " dB";
+}
+
 void TemperEditor::tick()
 {
     if (stage.haveView)
@@ -314,11 +508,13 @@ void TemperEditor::tick()
         if (lastCaptures >= 0 && v.captures != lastCaptures) sound.captured();
         lastCaptures = v.captures;
         set.poll (changed, sound.hasSound());
+        if (changed || lastMemVersion < 0) { refreshReport(); lastMemVersion = v.memVersion; }
+        if (match != nullptr && match->isThreadRunning()) stage.matchProgress = match->progress.load();
         armButton->setToggleState (v.armed || v.recording, juce::dontSendNotification);
         armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
         for (int b = 0; b < kBands; ++b) { dials[(size_t) b][fAttack]->lit = v.attack[(size_t) b]; dials[(size_t) b][fSustain]->lit = v.sustain[(size_t) b]; dials[(size_t) b][fAttack]->repaint(); dials[(size_t) b][fSustain]->repaint(); }
     }
-    chip.readyText = typed.getParam (pStems) > 0.5f ? "DRAG PART STEMS" : "DRAG BAND STEMS";
+    { const int m = juce::roundToInt (typed.getParam (pExport)); chip.readyText = m == exParts ? "DRAG PART STEMS" : (m == exVars ? "DRAG VARIATIONS" : "DRAG BAND STEMS"); }
     if (msgTicks > 0) --msgTicks;
 }
 

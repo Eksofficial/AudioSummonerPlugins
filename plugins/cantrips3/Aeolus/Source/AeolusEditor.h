@@ -4,6 +4,7 @@
 #include "AeolusArt.h"
 #include "SkRite.h"
 #include "SkCard.h"
+#include "SkAB.h"
 #include <array>
 
 //==============================================================================
@@ -39,6 +40,9 @@ private:
     static juce::Rectangle<float> followRect()  { return { 56.0f, 20.0f, 122.0f, 18.0f }; }
     static juce::Rectangle<float> processRect() { return { 186.0f, 20.0f, 104.0f, 18.0f }; }
     static juce::Rectangle<float> matchRect()   { return { 298.0f, 20.0f, 92.0f, 18.0f }; }
+    static juce::Rectangle<float> deltaRect()   { return { 56.0f, 42.0f, 92.0f, 18.0f }; }
+    static juce::Rectangle<float> speakerRect() { return { 156.0f, 42.0f, 134.0f, 18.0f }; }
+    static juce::Rectangle<float> abRect (int slot) { return { 298.0f + 48.0f * (float) slot, 42.0f, 44.0f, 18.0f }; }
 
     struct Pt { int band = -1; bool gale = false; };
     Pt pointAt (juce::Point<float> p) const;
@@ -47,6 +51,7 @@ private:
     struct Gust { float x = 0, y = 0, vx = 0, life = 0, max = 1; };
 
     AeolusProcessor& typed;
+    sk::ABSlots ab;
     juce::Image card, harp;
     bool built = false;
     Pt hover, active;
@@ -68,6 +73,7 @@ public:
 private:
     void tick() override {}
     void status (juce::String& s) override;
+    void footer (juce::String& left, juce::String& right) override;
     void flatten();
     void swapCurves();
 

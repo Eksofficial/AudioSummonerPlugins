@@ -162,6 +162,42 @@ int main()
             d.process (mixed[i], mixed[i], o); CHECK (std::isfinite (o[0]), "not finite while the settings change");
         }
     }
+    // 10. Delta Listen: the shaped sound minus the original; Speaker preview; distance presets; meters
+    {
+        sk::Rng r; r.seed (11); std::vector<double> in ((size_t) (3 * sr)); for (size_t i = 0; i < in.size(); ++i) in[i] = 0.15 * r.bip();
+        auto p = defaults(); p[(size_t) calmParam (6)] = 6.0f; p[(size_t) calmParam (2)] = -4.0f; p[(size_t) galeParam (6)] = 6.0f; p[(size_t) galeParam (2)] = -4.0f;
+        Dsp a; a.prepare (sr); auto wet = run (a, in, p);
+        auto q = p; q[(size_t) pDelta] = 1; Dsp b; b.prepare (sr); auto del = run (b, in, q);
+        const int lat = a.getLatencySamples(); double md = 0;
+        for (size_t i = (size_t) lat + 9600; i < in.size(); ++i) md = std::max (md, std::abs (wet[i] - (in[i - (size_t) lat] + del[i])));
+        std::printf ("Delta Listen: shaped minus (original + delta) differs by %.2e\n", md);
+        CHECK (md < 1e-6, "delta is not shaped minus original (%.2e)", md);
+        auto f = defaults(); f[(size_t) pDelta] = 1; Dsp c; c.prepare (sr); auto z = run (c, in, f);
+        double pk = 0; for (size_t i = 9600; i < z.size(); ++i) pk = std::max (pk, std::abs (z[i]));
+        CHECK (pk < 1e-9, "delta of a flat shaper is not silent (%.2e)", pk);
+        // the speaker preview: Phone keeps the middle and drops the lows and highs
+        auto sp = defaults(); sp[(size_t) pSpeaker] = (float) spPhone;
+        const double lo = gainAt (sr, 100.0, 0.1, sp), mid = gainAt (sr, 2500.0, 0.1, sp), hi = gainAt (sr, 14000.0, 0.1, sp), off = gainAt (sr, 2500.0, 0.1, defaults());
+        std::printf ("Phone preview: 100 Hz %+.1f dB, 2.5 kHz %+.1f dB, 14 kHz %+.1f dB (Off %+.1f dB)\n", lo, mid, hi, off);
+        CHECK (lo < -15.0 && hi < -10.0 && mid > -1.0 && mid < 6.0 && std::abs (off) < 0.1, "phone preview shape");
+        for (int k = 0; k < kNumSpeakers; ++k) { auto q2 = defaults(); q2[(size_t) pSpeaker] = (float) k; Dsp d; d.prepare (sr); auto y = run (d, in, q2); CHECK (finite (y), "speaker %d not finite", k); }
+        // the distance presets take the highs down more as they get further, and the level with them
+        double prev = 1e9; int found = 0;
+        for (const auto& pr : presets())
+            if (std::string (pr.name).rfind ("Distance ", 0) == 0)
+            {
+                auto q3 = defaults(); for (auto& pv : pr.values) q3[(size_t) pv.first] = pv.second;
+                const double h = gainAt (sr, 8000.0, quietAmp * 1000.0, q3, 3.0);
+                std::printf ("%s: 8 kHz %+.1f dB\n", pr.name, h); CHECK (h < prev + 0.01, "%s is not darker than the nearer one", pr.name); prev = h; ++found;
+            }
+        CHECK (found == 4, "four distance presets");
+        // meters: a -20 dB RMS noise reads about its level, the crest of a sine is about 3 dB
+        std::vector<double> sn = sine (sr, 14.0, 1000.0, 0.1); Dsp m; m.prepare (sr); run (m, sn, defaults());
+        Dsp::View v; m.fillView (v);
+        std::printf ("meters: -23 dBFS sine reads %.1f LUFS in, %.1f out, crest %.1f / %.1f dB\n", v.inLufs, v.outLufs, v.inCrest, v.outCrest);
+        CHECK (std::abs (v.inLufs - v.outLufs) < 0.5 && v.inLufs > -28.0 && v.inLufs < -18.0, "meter level");
+        CHECK (std::abs (v.inCrest - 3.0) < 1.0, "meter crest %.2f", v.inCrest);
+    }
     std::printf (fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;
 }

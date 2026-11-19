@@ -22,6 +22,7 @@
 
 #include "SkDsp.h"
 #include "SkCapture.h"
+#include "SkMeter.h"
 #include "SkSpatial.h"
 #include "TemperParams.h"
 #include <algorithm>
@@ -47,6 +48,7 @@ namespace tpr
             float hitStrength = 0;
             bool armed = false, recording = false;
             int captures = 0, memVersion = 0;
+            float inLufs = -120, outLufs = -120, inCrest = 0, outCrest = 0, outPeak = -120;   // the footer's meters
         };
 
         //======================================================================
@@ -66,6 +68,7 @@ namespace tpr
             cMatch = 1.0 - std::exp (-1.0 / (0.3 * sr));
             cPow = 1.0 - std::exp (-1.0 / (0.4 * sr));
             limiter.prepare (sr);
+            mIn.prepare (sr); mOut.prepare (sr);
             last.fill (-1.0e9f);
             dirty = true;
             reset();
@@ -82,7 +85,7 @@ namespace tpr
             for (auto& g : gs) g.fill (0.0);
             for (auto& g : gd) g.fill (0.0);
             bw = 0.0; pIn = pOutP = 1.0e-9; matchG = 1.0;
-            limiter.reset(); capture.reset();
+            limiter.reset(); capture.reset(); mIn.reset(); mOut.reset();
             outG = tOut; slowHit = 0; holdHit = 0;
         }
 
@@ -163,6 +166,7 @@ namespace tpr
             if ((capture.armed || capture.recording) && capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap))
                 ++memVersion;
 
+            mIn.process (inL, inR);
             // the pair that is shaped: left and right, or middle and side
             double a = inL, b = inR;
             if (stereo == smMidSide) { a = 0.5 * (inL + inR); b = 0.5 * (inL - inR); }
@@ -256,6 +260,7 @@ namespace tpr
             limiter.process (io, 2);
             out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
+            mOut.process (io[0], io[1]);
         }
 
         void fillView (View& vw) const
@@ -269,6 +274,7 @@ namespace tpr
             vw.hits = hitCount; vw.hitStrength = (float) hitStr;
             vw.armed = capture.armed; vw.recording = capture.recording;
             vw.captures = capture.captures; vw.memVersion = memVersion;
+            vw.inLufs = (float) mIn.momentary(); vw.outLufs = (float) mOut.momentary(); vw.inCrest = (float) mIn.crestDb(); vw.outCrest = (float) mOut.crestDb(); vw.outPeak = (float) mOut.peakDb();
         }
 
     private:
@@ -305,6 +311,7 @@ namespace tpr
         double mix = 1.0, floorLin = 0.001, bw = 0.0, cBw = 0.999, cG = 0.99;
         double pIn = 1.0e-9, pOutP = 1.0e-9, matchG = 1.0, cMatch = 0.0001, cPow = 0.0001;
         sk::Limiter limiter;
+        sk::LoudMeter mIn, mOut;
         sk::Capture capture;
         bool captureAllowed = true;
         std::vector<float> mAudio, mMeta;

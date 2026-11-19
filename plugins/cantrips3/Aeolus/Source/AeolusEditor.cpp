@@ -40,6 +40,7 @@ namespace
         "Follow: Whole sound lets one loudness decide the morph for every band; Each band lets every band follow its own level (a loud bass can leave the highs on their Calm curve). Gust is how fast the curve follows: short is a dynamic EQ, long is a slow tilt that follows the passage. Width is how wide each bell is, Tilt adds a slope to both curves. "
         "Process picks both channels, only the middle or only the sides. Match keeps the output as loud as the input; Mix is parallel. Shift-drag a point to move its string's Calm and Gale together; double-click a point to reset it; the wheel nudges the point under the pointer. SWAP exchanges the two curves.\n\n"
         "The response at each string's frequency is the gain you see, to a fraction of a dB (the two end strings are shelves). The filters are ordinary EQ bells in series, so there is no crossover and no phase smear, and with every point flat the sound passes untouched. "
+        "For game assets: DISTANCE presets (5 m to 100 m, through a wall, around a corner, a far room, under a blanket) take the highs and the level down the way air and obstacles do; load one and adjust. SPEAKER (Phone, Handheld, Laptop, Earbuds, TV, Small radio) plays the sound as that speaker would, a narrower band with a presence bump and mono for the small ones: a monitor only, so switch it Off before you render. DELTA LISTEN plays only what the curve adds or takes away. A and B keep two complete settings to flip between. The footer shows loudness (LUFS) and crest factor in and out.\n\n"
         "On the card: the cream ribbon is the gain being applied now, and the wind blowing across the strings is the morph, stronger the closer the sound is to Gale.";
 }
 
@@ -52,7 +53,7 @@ juce::AudioProcessorEditor* AeolusTraits::createEditor (sk::SkProcessorBase& p)
 //==============================================================================
 static constexpr float kCardW = 520.0f, kCardH = 420.0f;
 
-AeolusStage::AeolusStage (AeolusProcessor& p) : Stage (p), typed (p) {}
+AeolusStage::AeolusStage (AeolusProcessor& p) : Stage (p), typed (p), ab (p) {}
 
 AeolusStage::Pt AeolusStage::pointAt (juce::Point<float> p) const
 {
@@ -84,6 +85,9 @@ void AeolusStage::stageDown (juce::Point<float> p, const juce::MouseEvent& e)
     if (followRect().contains (p)) { flip (pFollow, 2); return; }
     if (processRect().contains (p)) { flip (pProcess, 3); return; }
     if (matchRect().contains (p)) { setParam (pMatch, param (pMatch) > 0.5f ? 0.0f : 1.0f); return; }
+    if (deltaRect().contains (p)) { setParam (pDelta, param (pDelta) > 0.5f ? 0.0f : 1.0f); return; }
+    if (speakerRect().contains (p)) { flip (pSpeaker, kNumSpeakers); return; }
+    for (int s = 0; s < 2; ++s) if (abRect (s).contains (p)) { ab.select (s); return; }
     active = pointAt (p); dragging = false;
     if (active.band >= 0)
     {
@@ -233,6 +237,9 @@ void AeolusStage::draw (juce::Graphics& g)
     pill (followRect(), juce::String ("Follow: ") + kFollowNames[juce::jlimit (0, 1, juce::roundToInt (param (pFollow)))], false);
     pill (processRect(), juce::String ("Process: ") + kProcessNames[juce::jlimit (0, 2, juce::roundToInt (param (pProcess)))], false);
     pill (matchRect(), "Match level", param (pMatch) > 0.5f);
+    pill (deltaRect(), "Delta listen", param (pDelta) > 0.5f);
+    pill (speakerRect(), juce::String ("Speaker: ") + kSpeakerNames[juce::jlimit (0, (int) kNumSpeakers - 1, juce::roundToInt (param (pSpeaker)))], param (pSpeaker) > 0.5f);
+    for (int s = 0; s < 2; ++s) pill (abRect (s), juce::String (s == 0 ? "A" : "B") + (ab.filled (s) && ab.active() != s ? " ." : ""), ab.active() == s);
     {
         const juce::Rectangle<float> r (404.0f, 24.0f, 84.0f, 8.0f);
         g.setColour (P.line.withAlpha (0.8f)); g.fillRect (r);
@@ -266,6 +273,8 @@ AeolusEditor::AeolusEditor (AeolusProcessor& p)
     setting (pProcess, "Process");
     setting (pMix, "Mix");
     setting (pMatch, "Match level");
+    setting (pDelta, "Delta listen");
+    setting (pSpeaker, "Speaker preview");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();
@@ -291,8 +300,18 @@ void AeolusEditor::swapCurves()
     }
 }
 
+void AeolusEditor::footer (juce::String& left, juce::String& right)
+{
+    if (! stage.haveView) { left = "IN"; right = "OUT"; return; }
+    const auto& v = stage.view;
+    left = "IN " + juce::String (v.inLufs, 1) + " LUFS   CREST " + juce::String (v.inCrest, 1) + " dB";
+    right = "OUT " + juce::String (v.outLufs, 1) + " LUFS   CREST " + juce::String (v.outCrest, 1) + " dB";
+}
+
 void AeolusEditor::status (juce::String& s)
 {
+    if (typed.getParam (pDelta) > 0.5f) { s = "Delta: you hear only what the curve adds or takes away"; return; }
+    if (typed.getParam (pSpeaker) > 0.5f) { s = juce::String ("Speaker preview: ") + kSpeakerNames[juce::jlimit (0, (int) kNumSpeakers - 1, juce::roundToInt (typed.getParam (pSpeaker)))] + " (monitor only, switch it Off to render)"; return; }
     if (stage.hoverText.isNotEmpty()) { s = stage.hoverText; return; }
     if (! stage.haveView) { s = "Drag the points: verdigris for when it is quiet, gold for when it is loud"; return; }
     s = "Wind " + juce::String (juce::roundToInt (stage.view.morph * 100.0f)) + " % toward Gale   .   level " + juce::String (stage.view.levelDb, 0) + " dB";

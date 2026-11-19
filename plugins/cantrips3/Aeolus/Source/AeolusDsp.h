@@ -17,6 +17,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "AeolusParams.h"
+#include "SkMeter.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -80,6 +81,7 @@ namespace aeo
             std::array<float, kBands> bandMorph {};    // each band's own (the same when Follow is the whole sound)
             std::array<float, kBands> gain {};         // dB being applied to each band now
             float levelDb = -120;                      // the loudness the morph follows (whole sound)
+            float inLufs = -120, outLufs = -120, inCrest = 0, outCrest = 0;   // the footer's meters
         };
 
         //======================================================================
@@ -97,7 +99,8 @@ namespace aeo
                 else if (b == kBands - 1) ana[(size_t) b].highpass (sr, std::min (10000.0, sr * 0.45), 0.7071);
                 else ana[(size_t) b].bandpass (sr, hz, 1.6);
             }
-            limiter.prepare (sr);
+            limiter.prepare (sr); dirtySpk = true;
+            mIn.prepare (sr); mOut.prepare (sr);
             width = 1.0; buildSolver();
             last.fill (-1.0e9f);
             dirty = true;
@@ -110,7 +113,8 @@ namespace aeo
             for (int b = 0; b < kBands; ++b) { filt[(size_t) b].reset(); filt[(size_t) b].set (b, sr, 0.0, 1.6 / width); gc[(size_t) b] = 0.0; gs[(size_t) b] = 0.0; mb[(size_t) b] = 0.0; eb[(size_t) b] = 0.0; }
             e0 = 0.0; mWhole = 0.0; ctl = 0;
             pIn = pOutP = 1.0e-9; matchG = 1.0;
-            limiter.reset();
+            limiter.reset(); mIn.reset(); mOut.reset();
+            for (auto& s : spk) for (auto& q : s) q.reset();
             outG = tOut;
         }
 
@@ -137,6 +141,8 @@ namespace aeo
             mix = v[pMix] * 0.01; match = v[pMatch] > 0.5f;
             tOut = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
+            delta = v[pDelta] > 0.5f;
+            setSpeaker (std::max (0, std::min ((int) kNumSpeakers - 1, (int) std::lround (v[pSpeaker]))));
             const double w = v[pWidth] * 0.01;
             if (std::abs (w - width) > 1.0e-6) { width = w; buildSolver(); for (int b = 0; b < kBands; ++b) gc[(size_t) b] = 1.0e9; }
         }
@@ -144,6 +150,7 @@ namespace aeo
         //======================================================================
         inline void process (double inL, double inR, double* out)
         {
+            mIn.process (inL, inR);
             const double mid = 0.5 * (inL + inR);
             e0 += (mid * mid - e0) * cE;
             for (int b = 0; b < kBands; ++b) { const double a = ana[(size_t) b].process (mid); eb[(size_t) b] += (a * a - eb[(size_t) b]) * cE; }
@@ -163,16 +170,28 @@ namespace aeo
                 wl = m + s; wr = m - s;
             }
 
+            const double dl = wl - inL, dr = wr - inR;   // what the shaper adds (Delta Listen)
             pIn += (0.5 * (inL * inL + inR * inR) - pIn) * cPow;
             pOutP += (0.5 * (wl * wl + wr * wr) - pOutP) * cPow;
             const double mt = match ? std::min (2.8, std::max (0.35, std::sqrt ((pIn + 1.0e-12) / (pOutP + 1.0e-12)))) : 1.0;
             matchG += (mt - matchG) * cMatch;
             wl *= matchG; wr *= matchG;
 
-            const double zl = (1.0 - mix) * inL + mix * wl, zr = (1.0 - mix) * inR + mix * wr;
+            double zl = (1.0 - mix) * inL + mix * wl, zr = (1.0 - mix) * inR + mix * wr;
+            if (delta) { zl = dl * mix * matchG; zr = dr * mix * matchG; }
             outG += (tOut - outG) * (1.0 - cOut);
             double io[2] = { zl * outG, zr * outG };
             limiter.process (io, 2);
+            mOut.process (io[0], io[1]);
+            if (spkOn)
+            {
+                // speaker preview: a small speaker's band and presence (mono for the small ones)
+                double a = io[0], b = io[1];
+                if (spkMono) a = b = 0.5 * (a + b);
+                for (auto& q : spk[0]) a = q.process (a);
+                for (auto& q : spk[1]) b = q.process (b);
+                io[0] = a; io[1] = b;
+            }
             out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
         }
@@ -182,10 +201,26 @@ namespace aeo
             vw.morph = (float) mWhole;
             for (int b = 0; b < kBands; ++b) { vw.bandMorph[(size_t) b] = (float) mb[(size_t) b]; vw.gain[(size_t) b] = (float) gs[(size_t) b]; }
             vw.levelDb = (float) (10.0 * std::log10 (e0 + 1.0e-12));
+            vw.inLufs = (float) mIn.momentary(); vw.outLufs = (float) mOut.momentary(); vw.inCrest = (float) mIn.crestDb(); vw.outCrest = (float) mOut.crestDb();
         }
 
     private:
         int processMode() const { return procMode; }
+
+        void setSpeaker (int k)
+        {
+            if (k == spkKind && ! dirtySpk) return;
+            spkKind = k; dirtySpk = false;
+            spkOn = k != spOff; spkMono = kSpeakers[k].mono;
+            const auto& s = kSpeakers[k];
+            const double hp = std::min ((double) s.hp, sr * 0.45), lp = std::min ((double) s.lp, sr * 0.45);
+            for (auto& ch : spk)
+            {
+                ch[0].highpass (sr, hp, 0.7071); ch[1].highpass (sr, hp, 0.7071);
+                ch[2].lowpass (sr, lp, 0.7071);  ch[3].lowpass (sr, lp, 0.7071);
+                ch[4].peaking (sr, std::min ((double) s.peakHz, sr * 0.45), s.peakQ, s.peakDb);
+            }
+        }
 
         static double smooth (double x) { x = std::min (1.0, std::max (0.0, x)); return x * x * (3.0 - 2.0 * x); }
 
@@ -264,6 +299,9 @@ namespace aeo
         double mix = 1.0; bool match = false;
         double pIn = 1.0e-9, pOutP = 1.0e-9, matchG = 1.0, cMatch = 0.0001, cPow = 0.0001;
         sk::Limiter limiter;
+        sk::LoudMeter mIn, mOut;
+        bool delta = false, spkOn = false, spkMono = false, dirtySpk = true; int spkKind = 0;
+        std::array<std::array<sk::Biquad, 5>, 2> spk;
         double tOut = 1.0, outG = 1.0, cOut = 0.99;
         std::array<float, kNumParams> last {};
         bool dirty = true;

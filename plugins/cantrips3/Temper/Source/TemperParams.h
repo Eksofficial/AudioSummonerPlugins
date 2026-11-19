@@ -15,13 +15,13 @@ namespace tpr
     enum Field { fAttack = 0, fSustain, fLevel, fSolo };
     inline constexpr int bandParam (int band, int field) { return band * kFields + field; }
 
-    enum Global { pXLow = kBands * kFields, pXHigh, pAtkTime, pSusTime, pFloor, pStereo, pDelta, pMatch, pMix, pStems, pOutput, pCeiling, kNumParams };
+    enum Global { pXLow = kBands * kFields, pXHigh, pAtkTime, pSusTime, pFloor, pStereo, pDelta, pMatch, pMix, pExport, pVarCount, pVariance, pOutput, pCeiling, kNumParams };
     enum StereoMode { smLinked = 0, smDual, smMidSide };
-    enum Stems { stBands = 0, stParts };
+    enum ExportMode { exBands = 0, exParts, exVars };
 
     inline const char* const kBandNames[kBands] = { "Low", "Mid", "High" };
     inline const char* const kStereoNames[] = { "Linked", "Dual", "Mid-Side" };
-    inline const char* const kStemNames[] = { "Bands", "Parts" };
+    inline const char* const kExportNames[] = { "Stem bands", "Stem parts", "Variations" };
 
 #define TPR_BAND(P, N) \
         sk::cont   (P "Atk", N " Attack",  -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"), \
@@ -43,7 +43,9 @@ namespace tpr
         sk::toggle ("delta",   "Delta Listen",   false),
         sk::toggle ("match",   "Match Level",    false),
         sk::cont   ("mix",     "Mix",            0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
-        sk::choice ("stems",   "Export Stems",   kStemNames, stBands),
+        sk::choice ("export",  "Export",         kExportNames, exBands),
+        sk::cont   ("varCount", "Variations",    2.0f, 8.0f, 1.0f, 4.0f, 0, ""),
+        sk::cont   ("variance", "Variance",      0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
         sk::cont   ("output",  "Output",         -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling", "Ceiling",        -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
     };
@@ -110,7 +112,9 @@ namespace tpr
             case pDelta: return "Hear only what the shaper changes: the difference between the shaped sound and the original. Silent when everything is flat.";
             case pMatch: return "Keeps the output as loud as the input, so you judge the shaping and not the loudness.";
             case pMix: return "Parallel mix: 100 % is the shaped sound, lower brings in the original (time-aligned).";
-            case pStems: return "What the stem export (the chip at the bottom) writes: the three shaped Bands (Low, Mid, High) or the three Parts of the sound (Transient, Body, Sustain, before shaping). Each is a mono file.";
+            case pExport: return "What the chip at the bottom writes from the sound you kept (ARM INPUT or a dropped file): Stem bands (the shaped Low, Mid and High), Stem parts (the Transient, Body and Sustain of the sound before shaping) or Variations (the shaped sound, several times, each with small seeded changes to the shaping). Each is a mono file.";
+            case pVarCount: return "How many variations the export makes.";
+            case pVariance: return "How far each variation strays from your settings: at 100 % each band's Attack and Sustain move by up to 40 points and its Level by up to 4 dB. The changes come from the seed (re-roll in the gear), so the same seed gives the same set.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
             default: return "";
