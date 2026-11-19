@@ -28,6 +28,7 @@ namespace
         int sel = 0;
         std::function<void (int)> select;
         std::function<void (int, uint64_t, int)> openPicker;   // source, target (0 = choose), ear (-1 = a parameter)
+        std::function<void (int, juce::Component*, juce::Point<float>)> openThreadMenu;   // thread, where it was clicked
         // 1.1.0: the attractor's trail, the steps' afterglow, the beat (host's, or a free count while stopped)
         static constexpr int kTrail = 90;
         float chaosX[kTrail] {}, chaosY[kTrail] {};
@@ -681,22 +682,7 @@ namespace pptui
             if (closeRect (i).contains (e.position)) { proc.removeThread (ti); repaint(); return; }
             if (e.mods.isPopupMenu())
             {
-                juce::PopupMenu m;
-                m.addItem (1, "Remove this thread");
-                m.addItem (2, "Amount 100 %");
-                m.addItem (3, "Amount -100 %");
-                m.addItem (4, "Invert");
-                juce::Component::SafePointer<ThreadList> safe (this);
-                m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(), [safe, ti] (int r)
-                {
-                    if (safe == nullptr) return;
-                    auto& P = safe->proc;
-                    if (r == 1) P.removeThread (ti);
-                    else if (r == 2) P.setAmount (ti, 1.0f);
-                    else if (r == 3) P.setAmount (ti, -1.0f);
-                    else if (r == 4 && ti < (int) P.threads().size()) P.setAmount (ti, -P.threads()[(size_t) ti].amount);
-                    safe->repaint();
-                });
+                if (shared != nullptr && shared->openThreadMenu) shared->openThreadMenu (ti, this, e.position);
                 return;
             }
             dragRow = ti;
@@ -1405,6 +1391,199 @@ namespace pptui
         float appear = 0.0f;
     };
 
+    //==========================================================================
+    // A thread's menu, in the picker's dress: a small page where you right-clicked, the source's sigil and the thread's
+    // name at its head, then the deeds, each with its mark; hovering lights a row and runs a spark along it. Removing
+    // is in blood red. Esc or a click outside closes.
+    class ThreadMenu : public juce::Component, private juce::Timer
+    {
+    public:
+        ThreadMenu (PuppeteerProcessor& p, int threadIndex, juce::Point<float> at, std::function<void()> onClose)
+            : proc (p), ti (threadIndex), anchor (at), close (std::move (onClose))
+        {
+            if (juce::isPositiveAndBelow (ti, (int) proc.threads().size()))
+            {
+                const auto& t = proc.threads()[(size_t) ti];
+                title = proc.threadTitle (t);
+                place = proc.threadPlace (t);
+                src = t.src;
+                items.push_back ({ 1, "Full strength", "100 %", 0 });
+                items.push_back ({ 2, "Full, turned over", "-100 %", 1 });
+                items.push_back ({ 3, "Invert", "flip the sign", 2 });
+                items.push_back ({ 4, "Back to a quarter", "25 %", 3 });
+                if (isPeriodic (t.src)) items.push_back ({ 5, "Phase to zero", juce::String ((int) std::lround (t.phase * 360.0f)) + juce::String::fromUTF8 ("\xc2\xb0 now"), 4 });
+                items.push_back ({ 6, "Cut this thread", "remove it", 5 });
+            }
+            setWantsKeyboardFocus (true);
+            startTimerHz (30);
+        }
+
+        void resized() override
+        {
+            const float w = 210.0f, h = 52.0f + (float) items.size() * kRowH + 10.0f;
+            auto b = juce::Rectangle<float> (anchor.x + 4.0f, anchor.y + 4.0f, w, h);
+            const auto area = getLocalBounds().toFloat().reduced (8.0f);
+            if (b.getRight() > area.getRight()) b.setX (anchor.x - w - 4.0f);
+            if (b.getBottom() > area.getBottom()) b.setY (area.getBottom() - h);
+            box = b.constrainedWithin (area);
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            const float a = juce::jmin (1.0f, appear), tt = (float) nowSec();
+            g.setColour (juce::Colours::black.withAlpha (0.22f * a));
+            g.fillAll();
+            const auto B = box.translated (0.0f, (1.0f - a) * 6.0f);
+            g.setColour (juce::Colours::black.withAlpha (0.45f * a));
+            g.fillRoundedRectangle (B.translated (3.0f, 5.0f), 6.0f);
+            g.setGradientFill (juce::ColourGradient (skc::panel.brighter (0.07f), B.getX(), B.getY(), skc::bg, B.getX(), B.getBottom(), false));
+            g.fillRoundedRectangle (B, 5.0f);
+            g.setColour (gold().withAlpha (0.55f * a));
+            g.drawRoundedRectangle (B.reduced (0.5f), 5.0f, 1.2f);
+            g.setColour (gold().withAlpha (0.16f * a));
+            g.drawRoundedRectangle (B.reduced (3.5f), 3.5f, 0.8f);
+            for (int c = 0; c < 4; ++c)
+            {
+                const float x = c % 2 == 0 ? B.getX() + 8.0f : B.getRight() - 8.0f, y = c < 2 ? B.getY() + 8.0f : B.getBottom() - 8.0f;
+                juce::Path dm; dm.addTriangle (x - 3, y, x, y - 3, x + 3, y); dm.addTriangle (x - 3, y, x, y + 3, x + 3, y);
+                g.setColour (gold().withAlpha (0.7f * a)); g.fillPath (dm);
+            }
+
+            // the head: the source's sigil, the thread's name and where it goes
+            const auto sg = juce::Rectangle<float> (B.getX() + 14.0f, B.getY() + 12.0f, 24.0f, 24.0f);
+            g.setColour (crimson().withAlpha ((0.12f + 0.18f * std::abs (valueOf (src))) * a));
+            g.fillEllipse (sg.expanded (4.0f));
+            sk::sigilui::draw (g, kSourceNames[src], sg, juce::Colour (0xffffd27a).withAlpha (a), 1.1f);
+            g.setColour (skc::text.withAlpha (a));
+            g.setFont (skc::sans (12.5f, true));
+            g.drawFittedText (title, juce::Rectangle<float> (B.getX() + 46.0f, B.getY() + 10.0f, B.getWidth() - 56.0f, 16.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+            g.setColour (skc::dim.withAlpha (a));
+            g.setFont (skc::sans (10.0f));
+            g.drawFittedText (juce::String (kSourceNames[src]) + juce::String::fromUTF8 ("  \xe2\x86\x92  ") + place,
+                              juce::Rectangle<float> (B.getX() + 46.0f, B.getY() + 26.0f, B.getWidth() - 56.0f, 13.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+            g.setColour (gold().withAlpha (0.3f * a));
+            g.drawHorizontalLine ((int) (B.getY() + 46.0f), B.getX() + 12.0f, B.getRight() - 12.0f);
+
+            // the deeds
+            for (int i = 0; i < (int) items.size(); ++i)
+            {
+                const auto r = rowRect (i).translated (0.0f, (1.0f - a) * 6.0f);
+                const auto& it = items[(size_t) i];
+                const bool hov = i == hover, cut = it.id == 6;
+                const auto ink = cut ? crimson().brighter (0.35f) : juce::Colour (0xffffd27a);
+                if (hov)
+                {
+                    g.setColour ((cut ? crimson() : gold()).withAlpha (0.16f * a));
+                    g.fillRoundedRectangle (r, 3.0f);
+                    g.setColour ((cut ? crimson() : gold()).withAlpha (0.45f * a));
+                    g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
+                    const float u = std::fmod (tt * 0.9f, 1.0f);
+                    glowDot (g, { r.getX() + 30.0f + u * (r.getWidth() - 40.0f), r.getBottom() - 2.0f }, 0.9f, cut ? crimson() : gold(), 0.8f * a);
+                }
+                drawMark (g, it.mark, juce::Rectangle<float> (r.getX() + 6.0f, r.getCentreY() - 7.0f, 14.0f, 14.0f), (hov ? ink : ink.withAlpha (0.7f)).withMultipliedAlpha (a));
+                g.setColour ((cut ? ink : skc::text).withAlpha (a));
+                g.setFont (skc::sans (11.5f, hov));
+                g.drawText (it.label, juce::Rectangle<float> (r.getX() + 28.0f, r.getY(), r.getWidth() - 90.0f, r.getHeight()), juce::Justification::centredLeft, false);
+                g.setColour ((hov ? ink : skc::dim).withAlpha (a));
+                g.setFont (skc::sans (10.0f));
+                g.drawText (it.note, juce::Rectangle<float> (r.getRight() - 84.0f, r.getY(), 78.0f, r.getHeight()), juce::Justification::centredRight, false);
+            }
+        }
+
+        void mouseMove (const juce::MouseEvent& e) override
+        {
+            int h = -1;
+            for (int i = 0; i < (int) items.size(); ++i) if (rowRect (i).contains (e.position)) h = i;
+            if (h != hover) { hover = h; repaint(); }
+            setMouseCursor (h >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+        }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (! box.contains (e.position)) { dismiss(); return; }
+            for (int i = 0; i < (int) items.size(); ++i)
+                if (rowRect (i).contains (e.position)) { act (items[(size_t) i].id); dismiss(); return; }
+        }
+        bool keyPressed (const juce::KeyPress& k) override { if (k == juce::KeyPress::escapeKey) { dismiss(); return true; } return false; }
+        void visibilityChanged() override { if (isShowing()) grabKeyboardFocus(); }
+
+    private:
+        static constexpr float kRowH = 26.0f;
+        struct Item { int id; juce::String label, note; int mark; };
+
+        juce::Rectangle<float> rowRect (int i) const { return { box.getX() + 8.0f, box.getY() + 52.0f + (float) i * kRowH, box.getWidth() - 16.0f, kRowH - 2.0f }; }
+
+        void drawMark (juce::Graphics& g, int mark, juce::Rectangle<float> m, juce::Colour c)
+        {
+            g.setColour (c);
+            const auto ct = m.getCentre();
+            if (mark == 0 || mark == 1)
+            {
+                // a full arc, up or down
+                juce::Path arc; arc.addCentredArc (ct.x, ct.y, 6.0f, 6.0f, 0.0f, -2.4f, 2.4f, true);
+                g.strokePath (arc, juce::PathStrokeType (1.4f));
+                const float d = mark == 0 ? -1.0f : 1.0f;
+                g.drawLine (ct.x, ct.y + 3.0f * d, ct.x, ct.y - 3.0f * d, 1.4f);
+                juce::Path hd; hd.addTriangle (ct.x - 2.5f, ct.y - 1.0f * d, ct.x + 2.5f, ct.y - 1.0f * d, ct.x, ct.y - 4.5f * d);
+                g.fillPath (hd);
+            }
+            else if (mark == 2)
+            {
+                // two arrows passing
+                g.drawLine (m.getX() + 1.0f, ct.y - 3.0f, m.getRight() - 2.0f, ct.y - 3.0f, 1.3f);
+                g.drawLine (m.getRight() - 1.0f, ct.y + 3.0f, m.getX() + 2.0f, ct.y + 3.0f, 1.3f);
+                juce::Path a; a.addTriangle (m.getRight(), ct.y - 3.0f, m.getRight() - 4.0f, ct.y - 6.0f, m.getRight() - 4.0f, ct.y); a.addTriangle (m.getX(), ct.y + 3.0f, m.getX() + 4.0f, ct.y, m.getX() + 4.0f, ct.y + 6.0f);
+                g.fillPath (a);
+            }
+            else if (mark == 3)
+            {
+                // a quarter arc
+                juce::Path arc; arc.addCentredArc (ct.x, ct.y, 6.0f, 6.0f, 0.0f, -2.4f, 2.4f, true);
+                g.setColour (c.withMultipliedAlpha (0.35f)); g.strokePath (arc, juce::PathStrokeType (1.2f));
+                juce::Path q; q.addCentredArc (ct.x, ct.y, 6.0f, 6.0f, 0.0f, -2.4f, -1.2f, true);
+                g.setColour (c); g.strokePath (q, juce::PathStrokeType (1.8f));
+            }
+            else if (mark == 4)
+            {
+                // a wave with its start marked
+                juce::Path w;
+                for (int k = 0; k <= 14; ++k) { const float x = m.getX() + (float) k, y = ct.y - 4.5f * std::sin ((float) k / 14.0f * juce::MathConstants<float>::twoPi); if (k == 0) w.startNewSubPath (x, y); else w.lineTo (x, y); }
+                g.strokePath (w, juce::PathStrokeType (1.2f));
+                g.fillEllipse (m.getX() - 1.5f, ct.y - 1.5f, 3.0f, 3.0f);
+            }
+            else
+            {
+                // shears across a cord
+                g.drawLine (m.getX(), ct.y, m.getRight(), ct.y, 1.0f);
+                g.drawLine (m.getX() + 3.0f, m.getY() + 1.0f, m.getRight() - 3.0f, m.getBottom() - 1.0f, 1.5f);
+                g.drawLine (m.getRight() - 3.0f, m.getY() + 1.0f, m.getX() + 3.0f, m.getBottom() - 1.0f, 1.5f);
+            }
+        }
+
+        void act (int id)
+        {
+            if (! juce::isPositiveAndBelow (ti, (int) proc.threads().size())) return;
+            const auto t = proc.threads()[(size_t) ti];
+            if (id == 1) proc.setAmount (ti, 1.0f);
+            else if (id == 2) proc.setAmount (ti, -1.0f);
+            else if (id == 3) proc.setAmount (ti, -t.amount);
+            else if (id == 4) proc.setAmount (ti, 0.25f);
+            else if (id == 5) proc.setPhase (ti, 0.0f);
+            else if (id == 6) proc.removeThread (ti);
+        }
+        void dismiss() { stopTimer(); if (close) { auto c = close; close = nullptr; c(); } }
+        void timerCallback() override { if (appear < 1.0f) appear = juce::jmin (1.0f, appear + 0.25f); repaint(); }
+
+        PuppeteerProcessor& proc;
+        int ti, src = 0;
+        juce::Point<float> anchor;
+        std::function<void()> close;
+        juce::String title, place;
+        std::vector<Item> items;
+        juce::Rectangle<float> box;
+        int hover = -1;
+        float appear = 0.0f;
+    };
+
     // the gear's pop-up
     class Extras : public juce::Component
     {
@@ -1547,6 +1726,7 @@ PuppeteerEditor::PuppeteerEditor (PuppeteerProcessor& p)
     shared->sel = sel;
     shared->select = [this] (int s) { select (s); };
     shared->openPicker = [this] (int s, uint64_t target, int ear) { openPicker (s, target, ear); };
+    shared->openThreadMenu = [this] (int t, juce::Component* from, juce::Point<float> at) { openThreadMenu (t, from, at); };
 
     setMap (map);
     grid  = plate (std::make_unique<pptui::SourceGrid> (typed), { 12, 10, 300, 192 });
@@ -1668,6 +1848,7 @@ PuppeteerEditor::PuppeteerEditor (PuppeteerProcessor& p)
 
 PuppeteerEditor::~PuppeteerEditor()
 {
+    menu.reset();
     picker.reset();
     map.onTick = nullptr;
     shared = nullptr;
@@ -1709,6 +1890,23 @@ void PuppeteerEditor::closePicker()
     picker.reset();
     if (threads != nullptr) threads->repaint();
     if (panel != nullptr) panel->repaint();
+}
+
+void PuppeteerEditor::openThreadMenu (int thread, juce::Component* from, juce::Point<float> at)
+{
+    juce::Component::SafePointer<PuppeteerEditor> safe (this);
+    const auto here = from != nullptr ? getLocalPoint (from, at) : at;
+    menu = std::make_unique<pptui::ThreadMenu> (typed, thread, here,
+                                                [safe] { if (safe != nullptr) juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closeThreadMenu(); }); });
+    addAndMakeVisible (*menu);
+    menu->setBounds (getLocalBounds());
+    menu->toFront (true);
+}
+
+void PuppeteerEditor::closeThreadMenu()
+{
+    menu.reset();
+    if (threads != nullptr) threads->repaint();
 }
 
 void PuppeteerEditor::openExtras()

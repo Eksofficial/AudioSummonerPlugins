@@ -74,7 +74,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Shroom | 1.1.0 |
 | | | Visage | 1.0.0 |
 | | | Augur | 1.0.0 |
-| | | Puppeteer | 1.2.0 |
+| | | Puppeteer | 1.3.0 |
 | | | Whorl | 1.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.0 | Behemoth | 1.11.0 |
@@ -86,6 +86,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.12.3 | | |
 
 ## Changelog
+
+### Puppeteer 1.3.0: the thread menu in the picker's dress (2026-11-19; editor compiled only by the CI build; not seen)
+- Right-clicking a thread on THE THREADS opens a small page where you clicked instead of a system menu: the source's sigil and the thread's name and destination at its head, then Full strength (100 %), Full turned over (-100 %), Invert, Back to a quarter (25 %), Phase to zero (LFOs and steps, with the phase now) and Cut this thread (in blood red), each with its own mark; the hovered row lights with a spark running along it. Gold edge, corner diamonds, a fade in; Esc or a click outside closes.
 
 ### Puppeteer 1.2.0: a binding picker instead of the plain menu (2026-11-19; editor compiled only by the CI build; not seen)
 - Clicking a linked plugin, ADD... and Listen's CHOOSE... now open a picker laid over the window instead of a system menu: the source's sigil between two candles, the linked plugins down the left (track colour, plugin, track, a bead per thread already bound), a search line, and the parameters as tiles (a mark for a dial, a switch, a list or a signal; the range, or "bound 40 %" in gold). Hovering a tile runs a gold thread to it from the sigil, sparks flowing; the page has a gold edge, corner diamonds, a faint summoning circle and embers, and fades in. Click binds and closes, Shift-click binds several, Enter binds the only match, Esc or a click outside closes. The processor now keeps each linked parameter's kind and range for it.
