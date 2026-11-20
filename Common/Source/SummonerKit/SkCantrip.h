@@ -7,6 +7,7 @@
 // The engine side is the same Summoner Kit processor as the big plugins.
 
 #include "SkUI.h"
+#include "SkRenderer.h"
 #include <map>
 
 namespace sk::cantrip
@@ -1038,8 +1039,11 @@ namespace sk::cantrip
             setSize (juce::roundToInt (Editor::kW * sc), juce::roundToInt (Editor::kH * sc));
             ready = true;
         }
+        void parentHierarchyChanged() override { sk::useSoftwareRenderer (*this); }
+
         void resized() override
         {
+            sk::useSoftwareRenderer (*this);   // see SkRenderer.h
             const float sc = (float) getWidth() / (float) Editor::kW;
             content->setTransform (juce::AffineTransform::scale (sc));
             if (ready) proc.uiScale = sc;

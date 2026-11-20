@@ -9,6 +9,7 @@
 #include <functional>
 #include <vector>
 #include "SkText.h"
+#include "SkRenderer.h"
 
 namespace sk::extra
 {
@@ -318,8 +319,11 @@ namespace sk::extra
             ready = true;
         }
 
+        void parentHierarchyChanged() override { sk::useSoftwareRenderer (*this); }
+
         void resized() override
         {
+            sk::useSoftwareRenderer (*this);   // see SkRenderer.h
             const float sc = (float) getWidth() / (float) dw;
             content->setTransform (juce::AffineTransform::scale (sc));
             if (ready) scale = sc;

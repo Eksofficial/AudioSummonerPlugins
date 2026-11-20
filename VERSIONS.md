@@ -25,69 +25,72 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.4.2 | Gauntlet | 1.13.3 |
-| Upmix71 | 1.6.2 | Castbound | 1.12.2 |
-| Matterize | 1.5.3 | Leviathan | 1.11.4 |
-| Warband | 1.7.1 | Loot | 2.1.3 |
-| Beastiary | 1.13.2 | Lich | 1.17.2 |
-| Siegecraft | 2.3.2 |  |  |
-| Haunt | 1.4.1 | Portal | 1.14.3 |
-| Incant | 1.3.1 | Gnomicide | 1.7.2 |
-| Hearth | 1.5.1 | Mimic | 1.10.2 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.10.2 |
+| QuickSolo71 | 1.4.3 | Gauntlet | 1.13.4 |
+| Upmix71 | 1.6.3 | Castbound | 1.12.3 |
+| Matterize | 1.5.4 | Leviathan | 1.11.5 |
+| Warband | 1.7.1 | Loot | 2.1.4 |
+| Beastiary | 1.13.3 | Lich | 1.17.3 |
+| Siegecraft | 2.3.3 |  |  |
+| Haunt | 1.4.1 | Portal | 1.14.4 |
+| Incant | 1.3.1 | Gnomicide | 1.7.3 |
+| Hearth | 1.5.1 | Mimic | 1.10.3 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.10.3 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.7.4 |
-|  |  | Bramble | 1.4.1 |
+|  |  | GoblinGate | 1.7.5 |
+|  |  | Bramble | 1.4.2 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.8.2 |
-| Legion | 3.3.2 | Corruption | 1.8.3 |
-| Inferno | 1.6.0 | Congregation | 1.9.2 |
-| Liturgy | 1.11.3 | Ono | 1.8.3 |
-| Harbinger | 1.16.3 | Grindstone | 1.9.2 |
-| | | Tongues | 1.8.3 |
-| | | Ouroboros | 1.10.2 |
-| | | Farcall | 2.7.4 |
-| | | Penrose | 1.7.2 |
-| | | Changeling | 1.9.3 |
-| | | Wayfarer | 1.6.3 |
+|  |  | SirLongbody | 1.8.3 |
+| Legion | 3.3.3 | Corruption | 1.8.4 |
+| Inferno | 1.6.0 | Congregation | 1.9.3 |
+| Liturgy | 1.11.4 | Ono | 1.8.4 |
+| Harbinger | 1.16.4 | Grindstone | 1.9.3 |
+| | | Tongues | 1.8.4 |
+| | | Ouroboros | 1.10.3 |
+| | | Farcall | 2.7.5 |
+| | | Penrose | 1.7.3 |
+| | | Changeling | 1.9.4 |
+| | | Wayfarer | 1.6.4 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.9.3 |
-| | | Plate | 1.7.2 |
-| | | Undercroft | 1.8.2 |
-| | | Conflux | 1.17.2 |
-| | | Vessel | 1.13.0 |
-| | | Exorcist | 1.4.3 |
-| | | Herald | 1.2.4 |
-| | | Coven | 1.5.5 |
-| | | Masquerade | 1.5.3 |
-| | | Aether | 1.5.6 |
-| | | Reaver | 1.6.2 |
-| | | Revenant | 1.6.3 |
-| | | Slumber | 0.8.5 |
-| | | Canopy | 1.2.3 |
-| | | Leyline | 1.2.3 |
-| | | Hallmark | 1.1.2 |
-| | | BellOfSilence | 1.3.3 |
-| | | Aeolus | 1.2.1 |
-| | | Temper | 1.1.3 |
-| | | Shroom | 1.2.3 |
-| | | Rift | 1.1.0 |
-| | | Visage | 1.1.3 |
-| | | Augur | 1.1.3 |
-| | | Puppeteer | 1.4.4 |
-| | | Whorl | 1.1.2 |
-| | | Atlas | 1.4.1 |
+| | | Quarrel | 1.9.4 |
+| | | Plate | 1.7.3 |
+| | | Undercroft | 1.8.3 |
+| | | Conflux | 1.17.3 |
+| | | Vessel | 1.13.1 |
+| | | Exorcist | 1.4.4 |
+| | | Herald | 1.2.5 |
+| | | Coven | 1.5.6 |
+| | | Masquerade | 1.5.4 |
+| | | Aether | 1.5.7 |
+| | | Reaver | 1.6.3 |
+| | | Revenant | 1.6.4 |
+| | | Slumber | 0.8.6 |
+| | | Canopy | 1.2.4 |
+| | | Leyline | 1.2.4 |
+| | | Hallmark | 1.1.3 |
+| | | BellOfSilence | 1.3.4 |
+| | | Aeolus | 1.2.2 |
+| | | Temper | 1.1.4 |
+| | | Shroom | 1.2.4 |
+| | | Rift | 1.1.1 |
+| | | Visage | 1.1.4 |
+| | | Augur | 1.1.4 |
+| | | Puppeteer | 1.4.5 |
+| | | Whorl | 1.1.3 |
+| | | Atlas | 1.4.2 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.4.2 | Behemoth | 1.11.0 |
-| Loudmark | 1.5.2 | | |
-| Apothecary | 1.3.4 | | |
-| Masonry | 1.12.2 | | |
-| Hollow | 1.11.0 | | |
-| Pan71 | 1.5.3 | Sieve | 1.8.5 |
-| Conjure | 1.13.2 | | |
+| DownmixCheck | 1.4.3 | Behemoth | 1.11.0 |
+| Loudmark | 1.5.3 | | |
+| Apothecary | 1.3.5 | | |
+| Masonry | 1.12.3 | | |
+| Hollow | 1.11.1 | | |
+| Pan71 | 1.5.4 | Sieve | 1.8.6 |
+| Conjure | 1.13.3 | | |
 
 ## Changelog
+
+### Windows draw with the software renderer (2026-11-20; kit fix, 64 plugins bumped by a patch)
+- Two reports with one look: a black box over a graph where a help tip showed (Vessel), and old text and pictures left under new ones on Vessel's cards ("-0.0" over "0.0"). JUCE 8 draws windows with Direct2D on Windows, and with a scaled editor (all of ours) it leaves stale blocks. The kit windows (`SkRite.h`, `SkCantrip.h`, `SkExtras.h` `ScaledWindow`) now switch their window to JUCE's software renderer (`SkRenderer.h`; define `SK_DIRECT2D=1` to keep Direct2D). This is a diagnosis from how it looks, not a reproduction: Direct2D does not exist on Linux, so only a real window in a host shows if it is gone. If it is not, tell me. Plugins: Aether, Atlas, Augur, Canopy, Conflux, Coven, Exorcist, Herald, Leviathan, Masquerade, Puppeteer, Revenant, Slumber, Vessel, Whorl, Beastiary, Siegecraft, Castbound, Gauntlet, Lich, Loot, Portal, Legion, Harbinger, Liturgy, Bonecrawl, Bramble, Gnomicide, GoblinGate, Hallmark, Leyline, Mimic, Sieve, SirLongbody, Changeling, Congregation, Corruption, Farcall, Grindstone, Ono, Ouroboros, Penrose, Tongues, Wayfarer, Aeolus, BellOfSilence, Plate, Quarrel, Reaver, Rift, Shroom, Temper, Undercroft, Visage, Conjure, Apothecary, DownmixCheck, Hollow, Loudmark, Masonry, Matterize, Pan71, QuickSolo71, Upmix71.
 
 ### Aeolus 1.2.1: the switches moved off the harp; a compile fix for the Rite slider change (2026-11-20)
 - Aeolus: Delta Listen, Speaker, Match Level and A / B are now buttons in the bottom row beside RESET and SWAP (new opt-in `wantW` on the kit's `RiteButton`: a button can have a width of its own, the others share the rest); the Calm / Gale wind meter stays at the top of the card; Follow and Process are in the settings page only (they were duplicated). The harp is free of buttons.
