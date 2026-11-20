@@ -264,7 +264,7 @@ namespace vsl
             case pStorm: return "One knob to push everything: more tone, more squash, more loudness, more heat, a faster and wilder tank, and the sound's changes whip up waves on the surface. 0 does nothing.";
             case pMix: return "Dry to processed.";
             case pOutput: return "Output level.";
-            case pCeiling: return "The highest the output may go (a soft clip that is transparent below about 90% of it).";
+            case pCeiling: return "The highest the output may go: a look-ahead limiter (8 ms, true peak, slow release) that holds loud bass without pops. Adds 8 ms of latency, which the host compensates.";
             case pListen: return "Plays only what Vessel adds or removes (processed minus original).";
             case pTake: return "One control for the direction: left REMOVES (tames loud bands, drains quiet debris, a little squash), right ADDS (emphasizes what stands out, lifts quiet bands, adds loudness and air). 0 is neutral. It works on top of the other controls.";
             default: return "";

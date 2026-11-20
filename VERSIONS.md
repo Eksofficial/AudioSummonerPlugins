@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.7.2 |
 | | | Undercroft | 1.8.2 |
 | | | Conflux | 1.17.2 |
-| | | Vessel | 1.12.4 |
+| | | Vessel | 1.13.0 |
 | | | Exorcist | 1.4.3 |
 | | | Herald | 1.2.4 |
 | | | Coven | 1.5.5 |
@@ -69,7 +69,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Leyline | 1.2.3 |
 | | | Hallmark | 1.1.2 |
 | | | BellOfSilence | 1.3.3 |
-| | | Aeolus | 1.1.4 |
+| | | Aeolus | 1.2.1 |
 | | | Temper | 1.1.3 |
 | | | Shroom | 1.2.3 |
 | | | Rift | 1.0.1 |
@@ -89,7 +89,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
-### Aeolus 1.1.4: the switches moved off the harp; a compile fix for the Rite slider change (2026-11-20)
+### Aeolus 1.2.1: the switches moved off the harp; a compile fix for the Rite slider change (2026-11-20)
 - Aeolus: Delta Listen, Speaker, Match Level and A / B are now buttons in the bottom row beside RESET and SWAP (new opt-in `wantW` on the kit's `RiteButton`: a button can have a width of its own, the others share the rest); the Calm / Gale wind meter stays at the top of the card; Follow and Process are in the settings page only (they were duplicated). The harp is free of buttons.
 - Fix: the Rite settings slider change of earlier today (`Row::valueAt` in `SkRite.h`) did not compile (a `const` it should not have had). It is fixed, and all 23 Rite plugins were built and drawn on Linux this time (the first check read a stale result).
 
@@ -107,6 +107,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Version B retired (2026-11-20)
 - HollowB, MasonryB and AtlasB moved to `retired/` (in no CMake line or workflow; Build Version B is gone): the originals have all of their fixes, so B sounded the same and had nothing left to compare. `docs/VERSION_B.md` stays as the record of what changed. The Apothecary Track editor got two reviewer fixes (an ambiguous name, a dangling colour pointer).
+
+### Vessel 1.13.0, Aeolus 1.2.0 and a bass-safe kit limiter (2026-11-20; tested offline on synthetic sounds, nothing heard yet; JUCE side unchanged)
+- **Why:** pops and clipping on a loud bass export. The kit limiter had 1.5 ms of look-ahead and an 80 ms release (shorter than one cycle of a 40 Hz bass, so its gain rippled inside each cycle and added distortion), only looked at sample peaks (a lossy export or a true-peak meter could still go over the ceiling) and Vessel had no limiter at all, only a soft clip.
+- **`sk::Limiter::prepareBassSafe (sr)`** (`SkDsp.h`, opt-in; `prepare (sr)` is bit-identical to before, checked by a hash on a loud signal): 8 ms look-ahead, 220 ms release and a true-peak estimate (a cubic through four samples at three points between them). Test `Common/Source/SummonerKit/tests/limiter_test.cpp`: a loud 40 Hz bass 5 dB over the ceiling comes out with 0.01 % distortion (the old limiter 1.5 %), a quarter-rate tone whose waves reach 1.06 over the ceiling between samples is held at the ceiling, latency 384 samples, impulses and DC stay under the ceiling. Latency is 8 ms (the host compensates).
+- **Vessel 1.13.0:** the soft clip at the Ceiling is replaced by the bass-safe limiter, after Mix and Output. Latency was 0, now 8 ms. The Ceiling's help says so.
+- **Aeolus 1.2.0:** its limiter is the bass-safe one (latency 1.5 ms to 8 ms). Its offline test still passes.
+- **Not changed:** the other kit plugins keep the 1.5 ms limiter (the change is one line, `prepareBassSafe`, in each, and moves its latency to 8 ms: say which). Matterize has its own limiter (1.5 ms, 90 ms release, soft clip after it) and was left alone.
 
 ### Rift 1.0.0: new, a width tool on a drawn curve (2026-11-20; engine tested offline on synthetic sounds, editor not compiled (no JUCE here), not built or heard)
 - **Rift** (`plugins/cantrips3/Rift`, free, Cantrips III, docs in `CANTRIPS.md`): width per frequency (eight bars), Anchor (keeps the middle still), Conjure (width from a mono sound, mono sum unchanged), a Ward (mono fold-down limit) with a Mono Check, a phase scope and a fold-down / correlation meter. 15 presets, linked to Puppeteer (`kLink`). Tested: flat curve = input exactly, bands flat to 0.02 dB, 200 % doubles the side with the mono sum unchanged, Ward holds the fold-down at its limit, ceiling holds on loud bass.
