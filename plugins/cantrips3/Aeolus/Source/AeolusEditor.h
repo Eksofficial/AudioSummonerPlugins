@@ -19,6 +19,7 @@ public:
 
     aeo::Dsp::View view {};
     bool haveView = false;
+    sk::ABSlots& abSlots() { return ab; }   // the A / B buttons live in the bottom row
     juce::String hoverText;
 
     void paint (juce::Graphics& g) override { draw (g); }   // no ritual circle: the card is the picture
@@ -37,12 +38,6 @@ private:
     void stageWheel (juce::Point<float> p, const juce::MouseWheelDetails& w) override;
     void stageDouble (juce::Point<float> p) override;
 
-    static juce::Rectangle<float> followRect()  { return { 56.0f, 20.0f, 148.0f, 18.0f }; }
-    static juce::Rectangle<float> processRect() { return { 210.0f, 20.0f, 96.0f, 18.0f }; }
-    static juce::Rectangle<float> matchRect()   { return { 298.0f, 42.0f, 92.0f, 18.0f }; }
-    static juce::Rectangle<float> deltaRect()   { return { 56.0f, 42.0f, 92.0f, 18.0f }; }
-    static juce::Rectangle<float> speakerRect() { return { 156.0f, 42.0f, 134.0f, 18.0f }; }
-    static juce::Rectangle<float> abRect (int slot) { return { 398.0f + 48.0f * (float) slot, 42.0f, 44.0f, 18.0f }; }
 
     struct Pt { int band = -1; bool gale = false; };
     Pt pointAt (juce::Point<float> p) const;
@@ -71,12 +66,14 @@ public:
     explicit AeolusEditor (AeolusProcessor& p);
 
 private:
-    void tick() override {}
+    void tick() override;
     void status (juce::String& s) override;
     void footer (juce::String& left, juce::String& right) override;
     void flatten();
     void swapCurves();
 
+    void setPlain (int param, float plain);
     AeolusProcessor& typed;
     AeolusStage stage;
+    sk::rite::RiteButton *deltaBtn = nullptr, *speakerBtn = nullptr, *matchBtn = nullptr, *abBtn[2] = { nullptr, nullptr };
 };

@@ -81,13 +81,6 @@ void AeolusStage::stageMove (juce::Point<float> p)
 
 void AeolusStage::stageDown (juce::Point<float> p, const juce::MouseEvent& e)
 {
-    auto flip = [this] (int i, int n) { setParam (i, (float) ((juce::roundToInt (param (i)) + 1) % n)); };
-    if (followRect().contains (p)) { flip (pFollow, 2); return; }
-    if (processRect().contains (p)) { flip (pProcess, 3); return; }
-    if (matchRect().contains (p)) { setParam (pMatch, param (pMatch) > 0.5f ? 0.0f : 1.0f); return; }
-    if (deltaRect().contains (p)) { setParam (pDelta, param (pDelta) > 0.5f ? 0.0f : 1.0f); return; }
-    if (speakerRect().contains (p)) { flip (pSpeaker, kNumSpeakers); return; }
-    for (int s = 0; s < 2; ++s) if (abRect (s).contains (p)) { ab.select (s); return; }
     active = pointAt (p); dragging = false;
     if (active.band >= 0)
     {
@@ -226,28 +219,16 @@ void AeolusStage::draw (juce::Graphics& g)
         g.setColour (P.ink); g.drawText (kBandNames[b], r, juce::Justification::centred, false);
     }
 
-    // the switches, and the wind meter
-    auto pill = [&] (juce::Rectangle<float> r, const juce::String& text, bool on)
+    // the wind meter (the switches moved to the bottom row in 1.2.0)
     {
-        g.setColour (P.bg.withAlpha (0.9f)); g.fillRoundedRectangle (r, 3.0f);
-        g.setColour (on ? P.accent : kGold.withAlpha (0.55f)); g.drawRoundedRectangle (r, 3.0f, on ? 1.6f : 1.0f);
-        g.setColour (on ? P.ink : P.dim); g.setFont (cinzel (8.5f).withExtraKerningFactor (0.1f));
-        g.drawText (text.toUpperCase(), r, juce::Justification::centred, false);
-    };
-    pill (followRect(), juce::String ("Follow: ") + kFollowNames[juce::jlimit (0, 1, juce::roundToInt (param (pFollow)))], false);
-    pill (processRect(), juce::String ("Process: ") + kProcessNames[juce::jlimit (0, 2, juce::roundToInt (param (pProcess)))], false);
-    pill (matchRect(), "Match level", param (pMatch) > 0.5f);
-    pill (deltaRect(), "Delta listen", param (pDelta) > 0.5f);
-    pill (speakerRect(), juce::String ("Speaker: ") + kSpeakerNames[juce::jlimit (0, (int) kNumSpeakers - 1, juce::roundToInt (param (pSpeaker)))], param (pSpeaker) > 0.5f);
-    for (int s = 0; s < 2; ++s) pill (abRect (s), juce::String (s == 0 ? "A" : "B") + (ab.filled (s) && ab.active() != s ? " ." : ""), ab.active() == s);
-    {
-        const juce::Rectangle<float> r (314.0f, 24.0f, 52.0f, 6.0f);
+        const juce::Rectangle<float> r (66.0f, 27.0f, 150.0f, 6.0f);
+        g.setColour (P.bg.withAlpha (0.85f)); g.fillRoundedRectangle (r.expanded (10.0f, 7.0f).withHeight (32.0f), 4.0f);
         g.setColour (P.line.withAlpha (0.8f)); g.fillRect (r);
         g.setColour (P.accent.withAlpha (0.9f)); g.fillRect (r.getX(), r.getY(), r.getWidth() * (1.0f - morphSm), r.getHeight());
         g.setColour (kBright.withAlpha (0.9f)); g.fillRect (r.getX() + r.getWidth() * (1.0f - morphSm), r.getY(), r.getWidth() * morphSm, r.getHeight());
         g.setColour (P.dim); g.setFont (cinzel (7.0f).withExtraKerningFactor (0.08f));
-        g.drawText ("CALM", juce::Rectangle<float> (r.getX(), r.getBottom() + 1.0f, 32.0f, 10.0f), juce::Justification::centredLeft, false);
-        g.drawText ("GALE", juce::Rectangle<float> (r.getRight() - 32.0f, r.getBottom() + 1.0f, 32.0f, 10.0f), juce::Justification::centredRight, false);
+        g.drawText ("CALM", juce::Rectangle<float> (r.getX(), r.getBottom() + 1.0f, 60.0f, 10.0f), juce::Justification::centredLeft, false);
+        g.drawText ("GALE", juce::Rectangle<float> (r.getRight() - 60.0f, r.getBottom() + 1.0f, 60.0f, 10.0f), juce::Justification::centredRight, false);
     }
 }
 
@@ -266,8 +247,20 @@ AeolusEditor::AeolusEditor (AeolusProcessor& p)
         n->setBounds ((int) (20.0f + d.x - 42.0f), (int) (70.0f + 332.0f), 84, 84);
     }
 
-    button ("RESET", [this] { flatten(); })->setTooltip ("Flatten both curves: every point back to 0 dB.");
-    button ("SWAP", [this] { swapCurves(); })->setTooltip ("Exchange the Calm and Gale curves.");
+    // the bottom row (1.2.0): the switches used to sit on top of the harp
+    auto* rb = button ("RESET", [this] { flatten(); }); rb->setTooltip ("Flatten both curves: every point back to 0 dB."); rb->wantW = 56;
+    auto* sb = button ("SWAP", [this] { swapCurves(); }); sb->setTooltip ("Exchange the Calm and Gale curves."); sb->wantW = 56;
+    deltaBtn = button ("Delta listen", [this] { setPlain (pDelta, typed.getParam (pDelta) > 0.5f ? 0.0f : 1.0f); });
+    deltaBtn->setTooltip ("Hear only what the curves add or take away."); deltaBtn->wantW = 98;
+    speakerBtn = button ("Speaker: Off", [this] { setPlain (pSpeaker, (float) ((juce::roundToInt (typed.getParam (pSpeaker)) + 1) % (int) kNumSpeakers)); });
+    speakerBtn->setTooltip ("Preview the sound through a small speaker (monitor only). Click to step through the speakers."); speakerBtn->wantW = 104;
+    matchBtn = button ("Match level", [this] { setPlain (pMatch, typed.getParam (pMatch) > 0.5f ? 0.0f : 1.0f); });
+    matchBtn->setTooltip ("Keep the loudness the same with and without the curves."); matchBtn->wantW = 98;
+    for (int i = 0; i < 2; ++i)
+    {
+        abBtn[i] = button (i == 0 ? "A" : "B", [this, i] { stage.abSlots().select (i); });
+        abBtn[i]->setTooltip ("Two complete settings kept with the session. Click the other one to switch; a dot means it holds a setting."); abBtn[i]->wantW = 32;
+    }
 
     setting (pFollow, "Follow");
     setting (pProcess, "Process");
@@ -278,6 +271,29 @@ AeolusEditor::AeolusEditor (AeolusProcessor& p)
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();
+    resized();   // button() lays the row out before its width is set, so lay it out once more now
+}
+
+void AeolusEditor::setPlain (int param, float plain)
+{
+    if (auto* pr = typed.state->getParameter (typed.info (param).id)) { pr->beginChangeGesture(); pr->setValueNotifyingHost (pr->convertTo0to1 (plain)); pr->endChangeGesture(); }
+}
+
+void AeolusEditor::tick()
+{
+    auto& ab = stage.abSlots();
+    deltaBtn->setToggleState (typed.getParam (pDelta) > 0.5f, juce::dontSendNotification);
+    matchBtn->setToggleState (typed.getParam (pMatch) > 0.5f, juce::dontSendNotification);
+    const int sp = juce::jlimit (0, (int) kNumSpeakers - 1, juce::roundToInt (typed.getParam (pSpeaker)));
+    speakerBtn->setToggleState (sp > 0, juce::dontSendNotification);
+    const juce::String st = sp == 0 ? juce::String ("Speaker: Off") : juce::String (kSpeakerNames[sp]);
+    if (speakerBtn->getButtonText() != st) speakerBtn->setButtonText (st);
+    for (int i = 0; i < 2; ++i)
+    {
+        abBtn[i]->setToggleState (ab.active() == i, juce::dontSendNotification);
+        const juce::String t = juce::String (i == 0 ? "A" : "B") + (ab.filled (i) && ab.active() != i ? " ." : "");
+        if (abBtn[i]->getButtonText() != t) abBtn[i]->setButtonText (t);
+    }
 }
 
 void AeolusEditor::flatten()
