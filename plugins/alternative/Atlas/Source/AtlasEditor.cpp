@@ -5,16 +5,6 @@ using namespace atl;
 
 namespace
 {
-    void atlasPalette()
-    {
-        // night slate, compass brass, a water-green for what is live
-        skc::classic() = { juce::Colour (0xff0c1113), juce::Colour (0xff141b1e), juce::Colour (0xff10171a), juce::Colour (0xff273337),
-                           juce::Colour (0xff35484d), juce::Colour (0xffe6efee), juce::Colour (0xff8fa3a3), juce::Colour (0xff4fb8a8),
-                           juce::Colour (0xffd8c69a), juce::Colour (0xffe06a5a), juce::Colour (0xff1a2b2c), juce::Colour (0xfff2fbf9),
-                           juce::Colour (0xff9fe0d3), juce::Colour (0xff141b1e), juce::Colour (0xff1f4a45) };
-        skc::grimoireAccent() = { juce::Colour (0xff4fb8a8), juce::Colour (0xff9fe0d3), juce::Colour (0xffd8c69a), juce::Colour (0xff0f2a28) };
-    }
-
     juce::Colour materialColour (int m)
     {
         static const juce::Colour c[12] = { juce::Colour (0xff8d9296), juce::Colour (0xff9c6f45), juce::Colour (0xffc8bfae), juce::Colour (0xff9a4d5a), juce::Colour (0xff6fa8c4), juce::Colour (0xff7a7f82),
@@ -36,8 +26,8 @@ namespace
                 auto row = std::make_unique<Row>();
                 row->param = it.first;
                 row->label.setText (it.second, juce::dontSendNotification);
-                row->label.setColour (juce::Label::textColourId, skc::text);
-                row->label.setFont (skc::sans (11.0f, false));
+                row->label.setColour (juce::Label::textColourId, fab::text);
+                row->label.setFont (fab::sans (11.0f, false));
                 row->label.setBounds (8, y, 118, 22); addAndMakeVisible (row->label);
                 if (in.kind == 1)
                 {
@@ -77,8 +67,8 @@ namespace
         }
         void paint (juce::Graphics& g) override
         {
-            g.fillAll (skc::panel);
-            g.setColour (skc::brass); g.setFont (skc::sans (12.0f, true)); g.drawText (heading, 8, 6, getWidth() - 16, 20, juce::Justification::centredLeft, false);
+            g.fillAll (fab::strip);
+            g.setColour (atui::gold()); g.setFont (fab::sans (12.0f, true)); g.drawText (heading, 8, 6, getWidth() - 16, 20, juce::Justification::centredLeft, false);
         }
     private:
         struct Row { int param = 0; juce::Label label; juce::Slider slider; juce::ToggleButton toggle; juce::ComboBox combo; };
@@ -90,9 +80,9 @@ namespace
 }
 
 //==============================================================================
-AtlasMap::AtlasMap (AtlasProcessor& p) : MapBase (p), typed (p)
+AtlasMap::AtlasMap (AtlasProcessor& p) : typed (p)
 {
-    enableExpand();
+    startTimerHz (15);
     roomButton.setTooltip ("Adds a room (the first free one of four) in the middle of the scene.");
     doorButton.setTooltip ("Adds a door on the first room's east wall. Drag it along any wall; click it to open or close it; double-click it for its width and openness.");
     restartButton.setTooltip ("Starts the path again from its first waypoint.");
@@ -111,13 +101,13 @@ AtlasMap::AtlasMap (AtlasProcessor& p) : MapBase (p), typed (p)
 
 void AtlasMap::resized()
 {
-    MapBase::resized();
     roomButton.setBounds (8, 6, 64, 22); doorButton.setBounds (76, 6, 64, 22); objectButton.setBounds (144, 6, 76, 22); restartButton.setBounds (224, 6, 96, 22); linkButton.setBounds (324, 6, 80, 22);
 }
 
-void AtlasMap::tick()
+void AtlasMap::timerCallback()
 {
     haveView = typed.copyView (view) || haveView;
+    repaint();
     if (auto* l = typed.roomLink()) { const juce::String t = l->linked() ? "LINKED" : "UNLINKED"; if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
     float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i);
     world.read (v);
@@ -193,13 +183,13 @@ void AtlasMap::paint (juce::Graphics& g)
 {
     beginClip (g);
     fit();
-    grid (g, 30.0f, 0.03f);
+    grid (g);
 
     // scale bar and compass
     {
         const double barM = sc * 10.0 > 70.0 ? 10.0 : (sc * 50.0 < 400.0 ? 50.0 : 100.0);
         const float x = viewR.getX() + 6.0f, y = viewR.getBottom() - 8.0f;
-        g.setColour (skc::dim); g.drawLine (x, y, x + (float) (barM * sc), y, 1.5f); g.setFont (skc::sans (9.0f, true));
+        g.setColour (fab::dim); g.drawLine (x, y, x + (float) (barM * sc), y, 1.5f); g.setFont (fab::sans (9.0f, true));
         g.drawText (juce::String ((int) barM) + " m", juce::Rectangle<float> (x + (float) (barM * sc) + 4.0f, y - 7.0f, 40.0f, 12.0f), juce::Justification::centredLeft, false);
         g.drawText ("N", juce::Rectangle<float> (viewR.getRight() - 24.0f, viewR.getY() + 2.0f, 14.0f, 12.0f), juce::Justification::centred, false);
     }
@@ -211,11 +201,11 @@ void AtlasMap::paint (juce::Graphics& g)
         const juce::Rectangle<float> box (toScreen (R.x, R.y), toScreen (R.x1(), R.y1()));
         const float act = haveView ? juce::jlimit (0.0f, 1.0f, view.roomWeight[r]) : 0.0f;
         g.setColour (materialColour (R.floor).withAlpha (0.14f + 0.12f * act)); g.fillRect (box);
-        if (act > 0.02f) glow (g, box.getCentre(), (float) (0.5 * std::hypot ((double) box.getWidth(), (double) box.getHeight())), skc::brass, 0.18f * act);
+        if (act > 0.02f) glow (g, box.getCentre(), (float) (0.5 * std::hypot ((double) box.getWidth(), (double) box.getHeight())), atui::gold(), 0.18f * act);
         g.setColour (materialColour (R.wall).withAlpha (0.95f)); g.drawRect (box, 3.0f);
-        g.setColour (skc::text.withAlpha (0.85f)); g.setFont (skc::sans (10.0f, true));
+        g.setColour (fab::text.withAlpha (0.85f)); g.setFont (fab::sans (10.0f, true));
         g.drawText (juce::String ("ROOM ") + juce::String (r + 1), box.withHeight (14.0f).translated (6.0f, 3.0f), juce::Justification::centredLeft, false);
-        g.setColour (skc::dim); g.setFont (skc::sans (9.0f, false));
+        g.setColour (fab::dim); g.setFont (fab::sans (9.0f, false));
         g.drawText (juce::String (R.w, 1) + " x " + juce::String (R.d, 1) + " x " + juce::String (R.h, 1) + " m", box.withTrimmedTop (box.getHeight() - 14.0f).translated (6.0f, 0.0f), juce::Justification::centredLeft, false);
     }
     // doors
@@ -227,10 +217,10 @@ void AtlasMap::paint (juce::Graphics& g)
         bool horizontal = true;
         for (int r = 0; r < kRooms; ++r) if (world.room[r].on && (std::abs (P.x - world.room[r].x) < 0.45 || std::abs (P.x - world.room[r].x1()) < 0.45) && P.y > world.room[r].y + 0.3 && P.y < world.room[r].y1() - 0.3) horizontal = false;
         const float half = (float) (0.5 * P.width * sc);
-        const auto col = skc::brass.interpolatedWith (juce::Colour (0xffe06a5a), (float) (1.0 - P.open));
-        g.setColour (skc::bg); g.drawLine (horizontal ? c.x - half : c.x, horizontal ? c.y : c.y - half, horizontal ? c.x + half : c.x, horizontal ? c.y : c.y + half, 6.0f);
+        const auto col = atui::gold().interpolatedWith (juce::Colour (0xffe06a5a), (float) (1.0 - P.open));
+        g.setColour (fab::bg); g.drawLine (horizontal ? c.x - half : c.x, horizontal ? c.y : c.y - half, horizontal ? c.x + half : c.x, horizontal ? c.y : c.y + half, 6.0f);
         g.setColour (col); g.drawLine (horizontal ? c.x - half : c.x, horizontal ? c.y : c.y - half, horizontal ? c.x + half : c.x, horizontal ? c.y : c.y + half, 3.0f);
-        g.setFont (skc::sans (9.0f, true)); g.setColour (skc::text);
+        g.setFont (fab::sans (9.0f, true)); g.setColour (fab::text);
         g.drawText (juce::String (q + 1), juce::Rectangle<float> (c.x - 8.0f, c.y - 18.0f, 16.0f, 12.0f), juce::Justification::centred, false);
     }
     // objects
@@ -240,7 +230,7 @@ void AtlasMap::paint (juce::Graphics& g)
         const juce::Rectangle<float> box (toScreen (O.x, O.y), toScreen (O.x1(), O.y1()));
         g.setColour (materialColour (O.mat).withAlpha (0.55f)); g.fillRect (box);
         g.setColour (materialColour (O.mat)); g.drawRect (box, 1.5f);
-        g.setColour (skc::text.withAlpha (0.8f)); g.setFont (skc::sans (8.0f, true));
+        g.setColour (fab::text.withAlpha (0.8f)); g.setFont (fab::sans (8.0f, true));
         g.drawText (juce::String (o + 1), box, juce::Justification::centred, false);
     }
     // the path
@@ -250,12 +240,12 @@ void AtlasMap::paint (juce::Graphics& g)
         juce::Path pth;
         for (int w = 0; w < n; ++w) { const auto p = toScreen (typed.getParam (pWay (w, 0)), typed.getParam (pWay (w, 1))); if (w == 0) pth.startNewSubPath (p); else pth.lineTo (p); }
         const float dash[2] = { 5.0f, 4.0f }; juce::Path d; juce::PathStrokeType (1.4f).createDashedStroke (d, pth, dash, 2);
-        g.setColour (skc::steel.withAlpha (0.8f)); g.fillPath (d);
+        g.setColour (atui::bone().withAlpha (0.8f)); g.fillPath (d);
         for (int w = 0; w < n; ++w)
         {
             const auto p = toScreen (typed.getParam (pWay (w, 0)), typed.getParam (pWay (w, 1)));
-            g.setColour (skc::bg); g.fillEllipse (p.x - 5.0f, p.y - 5.0f, 10.0f, 10.0f); g.setColour (skc::steel); g.drawEllipse (p.x - 5.0f, p.y - 5.0f, 10.0f, 10.0f, 1.5f);
-            g.setFont (skc::sans (9.0f, true)); g.drawText (juce::String (typed.getParam (pWay (w, 2)), 1) + " s", juce::Rectangle<float> (p.x + 6.0f, p.y - 6.0f, 46.0f, 12.0f), juce::Justification::centredLeft, false);
+            g.setColour (fab::bg); g.fillEllipse (p.x - 5.0f, p.y - 5.0f, 10.0f, 10.0f); g.setColour (atui::bone()); g.drawEllipse (p.x - 5.0f, p.y - 5.0f, 10.0f, 10.0f, 1.5f);
+            g.setFont (fab::sans (9.0f, true)); g.drawText (juce::String (typed.getParam (pWay (w, 2)), 1) + " s", juce::Rectangle<float> (p.x + 6.0f, p.y - 6.0f, 46.0f, 12.0f), juce::Justification::centredLeft, false);
         }
     }
     // the sources
@@ -265,9 +255,9 @@ void AtlasMap::paint (juce::Graphics& g)
         const auto p = toScreen (typed.getParam (pSource (s, sfX)), typed.getParam (pSource (s, sfY)));
         const float lvl = haveView ? juce::jlimit (0.0f, 1.0f, (view.src[s].meterDb + 60.0f) / 60.0f) : 0.0f;
         const bool live = haveView && view.src[s].active;
-        if (live) glow (g, p, 10.0f + 22.0f * lvl, skc::brass, 0.15f + 0.5f * lvl);
-        g.setColour (live ? skc::brass : skc::dim); g.fillEllipse (p.x - 6.0f, p.y - 6.0f, 12.0f, 12.0f);
-        g.setColour (skc::bg); g.setFont (skc::sans (8.0f, true)); g.drawText (kSourceNames[s], juce::Rectangle<float> (p.x - 8.0f, p.y - 6.0f, 16.0f, 12.0f), juce::Justification::centred, false);
+        if (live) glow (g, p, 10.0f + 22.0f * lvl, atui::gold(), 0.15f + 0.5f * lvl);
+        g.setColour (live ? atui::gold() : fab::dim); g.fillEllipse (p.x - 6.0f, p.y - 6.0f, 12.0f, 12.0f);
+        g.setColour (fab::bg); g.setFont (fab::sans (8.0f, true)); g.drawText (kSourceNames[s], juce::Rectangle<float> (p.x - 8.0f, p.y - 6.0f, 16.0f, 12.0f), juce::Justification::centred, false);
         if (haveView && live && view.src[s].through) { g.setColour (juce::Colour (0xffe06a5a)); g.drawEllipse (p.x - 9.0f, p.y - 9.0f, 18.0f, 18.0f, 1.2f); }
     }
     // you
@@ -277,11 +267,11 @@ void AtlasMap::paint (juce::Graphics& g)
         const auto p = toScreen (lx, ly);
         juce::Path tri; tri.addTriangle (0.0f, -11.0f, 7.0f, 7.0f, -7.0f, 7.0f);
         tri.applyTransform (juce::AffineTransform::rotation (hd).translated (p.x, p.y));
-        g.setColour (skc::text); g.fillPath (tri);
-        g.setColour (skc::bg); g.strokePath (tri, juce::PathStrokeType (1.2f));
-        if (haveView && view.walking) { g.setColour (skc::dim); g.setFont (skc::sans (9.0f, false)); g.drawText (juce::String (view.speed, 1) + " m/s", juce::Rectangle<float> (p.x + 10.0f, p.y + 4.0f, 60.0f, 12.0f), juce::Justification::centredLeft, false); }
+        g.setColour (fab::text); g.fillPath (tri);
+        g.setColour (fab::bg); g.strokePath (tri, juce::PathStrokeType (1.2f));
+        if (haveView && view.walking) { g.setColour (fab::dim); g.setFont (fab::sans (9.0f, false)); g.drawText (juce::String (view.speed, 1) + " m/s", juce::Rectangle<float> (p.x + 10.0f, p.y + 4.0f, 60.0f, 12.0f), juce::Justification::centredLeft, false); }
     }
-    g.setColour (skc::dim); g.setFont (skc::sans (10.0f, false));
+    g.setColour (fab::dim); g.setFont (fab::sans (10.0f, false));
     g.drawText (status(), juce::Rectangle<float> (412.0f, 8.0f, std::max (60.0f, viewR.getWidth() - 452.0f), 14.0f), juce::Justification::centredLeft, true);
     endClip (g);
 }
@@ -458,55 +448,276 @@ void AtlasMap::addDoor()
         }
 }
 
+
+//==============================================================================
+// the plan's look and gestures (what a kit MapBase gave the old window)
+void AtlasMap::beginClip (juce::Graphics& g)
+{
+    juce::Path clip; clip.addRoundedRectangle (getLocalBounds().toFloat(), 8.0f);
+    g.saveState(); g.reduceClipRegion (clip);
+    g.setGradientFill (juce::ColourGradient (fab::displayTop, 0.0f, 0.0f, fab::displayBot, 0.0f, (float) getHeight(), false));
+    g.fillAll();
+}
+void AtlasMap::endClip (juce::Graphics& g)
+{
+    g.restoreState();
+    g.setColour (atui::gold().withAlpha (0.55f)); g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 8.0f, 1.0f);
+}
+void AtlasMap::grid (juce::Graphics& g)
+{
+    // a line every ten metres (and fainter every five when zoomed in)
+    g.setColour (fab::faint.withAlpha (0.5f));
+    const auto a = toWorld (viewR.getTopLeft()), b = toWorld (viewR.getBottomRight());
+    const double step = sc * 10.0 > 40.0 ? 5.0 : 10.0;
+    for (double x = std::floor (a.x / step) * step; x <= b.x; x += step) { const float px = toScreen (x, 0).x; g.drawVerticalLine ((int) px, viewR.getY(), viewR.getBottom()); }
+    for (double y = std::floor (a.y / step) * step; y <= b.y; y += step) { const float py = toScreen (0, y).y; g.drawHorizontalLine ((int) py, viewR.getX(), viewR.getRight()); }
+}
+void AtlasMap::glow (juce::Graphics& g, juce::Point<float> p, float radius, juce::Colour c, float alpha)
+{
+    if (alpha <= 0.005f) return;
+    g.setGradientFill (juce::ColourGradient (c.withAlpha (juce::jlimit (0.0f, 1.0f, alpha)), p.x, p.y, c.withAlpha (0.0f), p.x + radius, p.y, true));
+    g.fillEllipse (p.x - radius, p.y - radius, radius * 2.0f, radius * 2.0f);
+}
+void AtlasMap::dragBegin (int a, int b)
+{
+    dragA = a; dragB = b;
+    for (int i : { a, b }) if (i >= 0) if (auto* p = typed.state->getParameter (typed.info (i).id)) p->beginChangeGesture();
+}
+void AtlasMap::dragSet (int index, float plain)
+{
+    if (index < 0) return;
+    const auto& in = typed.info (index);
+    if (auto* p = typed.state->getParameter (in.id)) p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (in.lo, in.hi, plain)));
+}
+void AtlasMap::dragEnd()
+{
+    for (int i : { dragA, dragB }) if (i >= 0) if (auto* p = typed.state->getParameter (typed.info (i).id)) p->endChangeGesture();
+    dragA = dragB = -1;
+}
+
+//==============================================================================
+// the small widgets
+AtMini::AtMini (sk::SkProcessorBase& p, int paramIndex, const juce::String& labelText) : param (paramIndex), proc (p), label (labelText)
+{
+    const auto& in = proc.info (paramIndex);
+    setSliderStyle (juce::Slider::LinearHorizontal);
+    setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    setRange (in.lo, in.hi, in.step > 0.0f ? in.step : 0.0);
+    if (in.skewCentre > in.lo && in.skewCentre < in.hi) setSkewFactorFromMidPoint (in.skewCentre);
+    setDoubleClickReturnValue (true, in.def);
+    setValue (proc.getParam (paramIndex), juce::dontSendNotification);
+    onValueChange = [this] { if (std::abs ((float) getValue() - proc.getParam (param)) > 1.0e-6f) proc.setParamFromUi (param, (float) getValue()); };
+    setTooltip (proc.paramHelp (paramIndex));
+}
+void AtMini::sync()
+{
+    if (isMouseButtonDown()) return;
+    const float v = proc.getParam (param);
+    if (std::abs ((float) getValue() - v) > 1.0e-5f) setValue (v, juce::dontSendNotification);
+}
+void AtMini::paint (juce::Graphics& g)
+{
+    const auto& in = proc.info (param);
+    const auto b = getLocalBounds().toFloat();
+    const float pos = (float) valueToProportionOfLength (getValue());
+    juce::String unit (in.unit), vt = juce::String (getValue(), in.decimals);
+    if (unit == "Hz" && getValue() >= 1000.0) vt = juce::String (getValue() / 1000.0, 1) + " kHz"; else if (unit.isNotEmpty()) vt += " " + unit;
+    const auto top = b.withHeight (15.0f).reduced (2.0f, 0.0f);
+    g.setFont (fab::sans (9.0f, true));
+    const float vw = juce::jmin (top.getWidth() * 0.55f, juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), vt) + 2.0f);
+    g.setColour (fab::text); fab::fitText (g, vt, top.withTrimmedLeft (top.getWidth() - vw), juce::Justification::centredRight, 0.75f);
+    g.setColour (fab::dim); g.setFont (fab::caps (8.0f)); fab::fitText (g, label, top.withTrimmedRight (vw + 4.0f), juce::Justification::centredLeft, 0.7f);
+    const float y = b.getBottom() - 5.0f, x0 = b.getX() + 5.0f, x1 = b.getRight() - 5.0f, xv = x0 + pos * (x1 - x0);
+    const auto acc = atui::gold();
+    g.setColour (fab::track); g.fillRoundedRectangle (x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
+    g.setColour (isMouseOverOrDragging() ? acc.brighter (0.25f) : acc); g.fillRoundedRectangle (x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
+    juce::Path d; d.addQuadrilateral (xv, y - 5.0f, xv + 5.0f, y, xv, y + 5.0f, xv - 5.0f, y); g.fillPath (d);   // a diamond thumb
+}
+
+AtToggle::AtToggle (sk::SkProcessorBase& p, int paramIndex, const juce::String& labelText) : juce::Button (labelText), param (paramIndex), proc (p)
+{
+    setClickingTogglesState (false);
+    setToggleState (proc.getParam (paramIndex) > 0.5f, juce::dontSendNotification);
+    onClick = [this] { proc.setParamFromUi (param, proc.getParam (param) > 0.5f ? 0.0f : 1.0f); sync(); };
+    setTooltip (proc.paramHelp (paramIndex));
+}
+void AtToggle::sync() { const bool on = proc.getParam (param) > 0.5f; if (on != getToggleState()) { setToggleState (on, juce::dontSendNotification); repaint(); } }
+void AtToggle::paintButton (juce::Graphics& g, bool over, bool down)
+{
+    const auto b = getLocalBounds().toFloat().reduced (0.5f);
+    const bool on = getToggleState(); const auto acc = atui::gold();
+    g.setColour (fab::pillOff); g.fillRoundedRectangle (b, 4.0f);
+    if (on) { g.setColour (acc.withAlpha (down ? 0.4f : 0.25f)); g.fillRoundedRectangle (b, 4.0f); }
+    else if (over) { g.setColour (acc.withAlpha (0.1f)); g.fillRoundedRectangle (b, 4.0f); }
+    g.setColour (on ? acc : fab::border); g.drawRoundedRectangle (b, 4.0f, 1.0f);
+    g.setColour (on ? fab::text : fab::dim); g.setFont (fab::caps (8.5f));
+    g.drawFittedText (getButtonText().toUpperCase(), b.reduced (4.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+}
+
+AtChoice::AtChoice (sk::SkProcessorBase& p, int paramIndex, const juce::String& captionText) : param (paramIndex), proc (p), caption (captionText)
+{
+    index = juce::roundToInt (proc.getParam (paramIndex));
+    setTooltip (proc.paramHelp (paramIndex));
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+}
+void AtChoice::paint (juce::Graphics& g)
+{
+    const auto& in = proc.info (param);
+    const auto b = getLocalBounds().toFloat().reduced (0.5f);
+    g.setColour (isMouseOver() ? fab::pillOff.brighter (0.08f) : fab::pillOff); g.fillRoundedRectangle (b, 4.0f);
+    g.setColour (isMouseOver() ? atui::gold() : fab::border); g.drawRoundedRectangle (b, 4.0f, 1.0f);
+    juce::Path tri; const float cx = b.getRight() - 10.0f, cy = b.getCentreY();
+    tri.addTriangle (cx - 3.5f, cy - 2.0f, cx + 3.5f, cy - 2.0f, cx, cy + 2.8f); g.setColour (atui::gold()); g.fillPath (tri);
+    g.setColour (fab::dim); g.setFont (fab::caps (7.5f));
+    g.drawText (caption.toUpperCase(), b.withHeight (10.0f).translated (6.0f, 1.0f).withTrimmedRight (12.0f), juce::Justification::centredLeft, false);
+    g.setColour (fab::text); g.setFont (fab::sans (10.0f, true));
+    fab::fitText (g, in.choices != nullptr ? in.choices[juce::jlimit (0, in.numChoices - 1, index)] : "", b.withTrimmedTop (9.0f).reduced (6.0f, 0.0f).withTrimmedRight (14.0f), juce::Justification::centredLeft, 0.7f);
+}
+void AtChoice::mouseDown (const juce::MouseEvent&)
+{
+    const auto& in = proc.info (param);
+    juce::PopupMenu m;
+    for (int i = 0; i < in.numChoices; ++i) m.addItem (i + 1, in.choices[i], true, i == index);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<AtChoice> (this)] (int r)
+    {
+        if (safe == nullptr || r <= 0) return;
+        safe->proc.setParamFromUi (safe->param, (float) (r - 1)); safe->index = r - 1; safe->repaint();
+    });
+}
+
+void AtPresets::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat().reduced (0.5f); const float arrowsW = 56.0f; const auto acc = atui::gold();
+    g.setColour (grimoire::on() ? fab::strip : fab::pillOff); g.fillRoundedRectangle (b, grimoire::on() ? 2.0f : b.getHeight() * 0.5f);
+    g.setColour (acc); g.drawRoundedRectangle (b, grimoire::on() ? 2.0f : b.getHeight() * 0.5f, 1.0f);
+    g.setColour (fab::border); g.fillRect (b.getRight() - arrowsW, b.getY() + 4.0f, 1.0f, b.getHeight() - 8.0f);
+    juce::Path l, r; const float cy = b.getCentreY(), lx = b.getRight() - arrowsW * 0.72f, rx = b.getRight() - arrowsW * 0.28f;
+    l.addTriangle (lx + 4.0f, cy - 5.0f, lx + 4.0f, cy + 5.0f, lx - 4.0f, cy); r.addTriangle (rx - 4.0f, cy - 5.0f, rx - 4.0f, cy + 5.0f, rx + 4.0f, cy);
+    g.setColour (acc); g.fillPath (l); g.fillPath (r);
+    const int idx = proc.getPresetIndex(); juce::String name = idx >= 0 && idx < proc.numPresets() ? proc.presetName (idx) : juce::String ("Custom");
+    if (proc.presetIsEdited()) name << " *";
+    g.setColour (fab::text); g.setFont (grimoire::on() ? grimoire::display (15.0f) : fab::sans (11.0f, true));
+    g.drawFittedText (name, b.reduced (10.0f, 0.0f).withTrimmedRight (arrowsW + 4.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+}
+void AtPresets::step (int d)
+{
+    const int n = proc.numPresets(); if (n <= 0) return;
+    proc.applyPreset (((proc.getPresetIndex() + d) % n + n) % n); repaint();
+}
+void AtPresets::mouseDown (const juce::MouseEvent& e)
+{
+    const float arrowsW = 56.0f;
+    if (e.position.x > (float) getWidth() - arrowsW) { step (e.position.x > (float) getWidth() - arrowsW * 0.5f ? 1 : -1); return; }
+    proc.refreshUserPresets();
+    juce::PopupMenu m;
+    for (int i = 0; i < proc.numPresets(); ++i)
+    {
+        if (i == proc.numFactoryPresets()) m.addSeparator();
+        m.addItem (i + 1, proc.presetName (i), true, i == proc.getPresetIndex());
+    }
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<AtPresets> (this)] (int r)
+    { if (safe != nullptr && r > 0) { safe->proc.applyPreset (r - 1); safe->repaint(); } });
+}
+
 //==============================================================================
 juce::AudioProcessorEditor* AtlasTraits::createEditor (sk::SkProcessorBase& p)
 {
-    atlasPalette();
-    return sk::ui::makeEditor<AtlasEditor> (static_cast<AtlasProcessor&> (p));
+    fab::applyStyle();
+    return new sk::extra::ScaledWindow (p, std::make_unique<AtlasEditor> (static_cast<AtlasProcessor&> (p)), AtlasEditor::designW, AtlasEditor::designH, p.uiScale);
 }
 
-AtlasEditor::AtlasEditor (AtlasProcessor& p)
-    : Editor (p, { "At", "las", "every room, every door, every step",
-                   "ATLAS", "SPATIAL SCENE", { "ATLAS" }, sk::ui::Emblem::gate, 3, "BOOK IV", 4, 6 }),
-      typed (p), map (p)
+AtlasEditor::AtlasEditor (AtlasProcessor& p) : typed (p), map (p), presets (p)
 {
-    setMap (map);
-    setTightRows();
+    fab::applyStyle();
+    setSize (designW, designH);
+    addAndMakeVisible (map);
+    presets.setTooltip ("Scenes: click for the list, the arrows step through. A scene sets the rooms, doors, sources and the walk.");
+    addAndMakeVisible (presets);
+    helpButton.accent = [] { return atui::gold(); }; helpButton.ink = [] { return fab::text; }; helpButton.edge = [] { return fab::border; }; helpButton.fill = [] { return fab::bar; };
+    addAndMakeVisible (helpButton);
 
-    wideCard (0, "THE WORLD", "how sound travels");
-    dial (0, pRolloff, "Rolloff");
-    row (0, pRefDist, "Reference"); row (0, pSmooth, "Smoothing"); toggle (0, pDoppler, "Doppler"); toggle (0, pAir, "Air");
-
-    wideCard (0, "THE ROOMS", "walls and tails");
-    dial (0, pReverb, "Reverb");
-    row (0, pEarly, "Early Echoes"); row (0, pWallLoss, "Wall Loss"); row (0, pEarlyOrder, "Early Order"); row (0, pScatter, "Scattering");
-
-    wideCard (0, "THE DOORS", "open and shut");
-    row (0, pPortal (0, qfOpen), "Door 1"); row (0, pPortal (1, qfOpen), "Door 2"); row (0, pPortal (2, qfOpen), "Door 3");
-    row (0, pPortal (3, qfOpen), "Door 4"); row (0, pPortal (4, qfOpen), "Door 5"); row (0, pPortal (5, qfOpen), "Door 6");
-
-    wideCard (0, "THE WALK", "a timed path");
-    dial (0, pPathSpeed, "Speed");
-    toggle (0, pPathOn, "Walk the Path"); choices (0, pPathLoop, 3); toggle (0, pPathSync, "Follow Host"); row (0, pPathCount, "Waypoints");
-
-    wideCard (0, "THE ECHOES", "outdoors");
-    dial (0, pEchoRefl, "Level");
-    toggle (0, pEchoOn, "Outdoor Echoes"); row (0, pEchoDist, "Surface 1"); row (0, pEchoDist + 1, "Surface 2"); choices (0, pOutdoor, 1);
-
-    wideCard (0, "THE SEAL", "what leaves");
-    dial (0, pOutput, "Output");
-    row (0, pCeiling, "Ceiling");
-    toggle (0, pAutoTime, "Auto Timing"); row (0, pTimeScale, "Timing Scale");
-
-    finish();
+    // the panels: two rows of three, a control in each cell of two columns
+    const int pw = 286, ph = 160, gx = 14, y1 = 348, y2 = 516;
+    auto P = [this] (const char* n, int x, int y, int w, int h) { panels.push_back ({ n, { x, y, w, h } }); return (int) panels.size() - 1; };
+    P ("WORLD", gx, y1, pw, ph); P ("ROOMS", gx + pw + 7, y1, pw, ph); P ("DOORS", gx + 2 * (pw + 7), y1, pw, ph);
+    P ("THE WALK", gx, y2, pw, ph); P ("OUTDOORS", gx + pw + 7, y2, pw, ph); P ("OUTPUT", gx + 2 * (pw + 7), y2, pw, ph);
+    layout.resize (panels.size());
+    auto add = [this] (int panel, juce::Component& c) { layout[(size_t) panel].push_back (&c); addAndMakeVisible (c); };
+    add (0, mini (pRolloff, "ROLLOFF")); add (0, mini (pRefDist, "REFERENCE")); add (0, mini (pMaxDist, "MAX DISTANCE")); add (0, mini (pSmooth, "SMOOTHING"));
+    add (0, toggle (pDoppler, "Doppler")); add (0, toggle (pAir, "Air absorption"));
+    add (1, mini (pReverb, "REVERB")); add (1, mini (pEarly, "EARLY ECHOES")); add (1, mini (pEarlyOrder, "EARLY ORDER")); add (1, mini (pScatter, "SCATTERING"));
+    add (1, mini (pWallLoss, "WALL LOSS")); add (1, mini (pTimeScale, "TIMING SCALE")); add (1, toggle (pAutoTime, "Auto timing"));
+    for (int q = 0; q < kPortals; ++q) add (2, mini (pPortal (q, qfOpen), "DOOR " + juce::String (q + 1) + " OPEN"));
+    add (3, toggle (pPathOn, "Walk the path")); add (3, toggle (pPathSync, "Follow the host")); add (3, mini (pPathSpeed, "SPEED")); add (3, mini (pPathCount, "WAYPOINTS"));
+    add (3, choice (pPathLoop, "At the end")); add (3, choice (pFaceMode, "Facing"));
+    add (4, toggle (pEchoOn, "Outdoor echoes")); add (4, mini (pEchoRefl, "ECHO LEVEL")); add (4, mini (pEchoDist, "SURFACE 1")); add (4, mini (pEchoDist + 1, "SURFACE 2"));
+    add (4, choice (pOutdoor, "Outdoor air")); add (4, mini (pOutdoorLevel, "AIR LEVEL"));
+    add (5, mini (pOutput, "OUTPUT")); add (5, mini (pCeiling, "CEILING"));
+    startTimerHz (10);
 }
 
-void AtlasEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
+AtMini& AtlasEditor::mini (int param, const juce::String& label) { minis.push_back (std::make_unique<AtMini> (typed, param, label)); return *minis.back(); }
+AtToggle& AtlasEditor::toggle (int param, const juce::String& label) { toggles.push_back (std::make_unique<AtToggle> (typed, param, label)); return *toggles.back(); }
+AtChoice& AtlasEditor::choice (int param, const juce::String& label) { choices.push_back (std::make_unique<AtChoice> (typed, param, label)); return *choices.back(); }
+
+void AtlasEditor::resized()
 {
+    presets.setBounds (196, 7, 300, 26);
+    helpButton.setBounds (504, 8, 24, 24);
+    map.setBounds (14, 48, designW - 28, 292);
+    for (size_t i = 0; i < panels.size(); ++i)
+    {
+        // two columns; a slider takes a 30 px cell, a switch or a list a 24 px one centred in it
+        const auto r = panels[i].r.reduced (12, 0); const int colW = (r.getWidth() - 10) / 2; int n = 0;
+        for (auto* c : layout[i])
+        {
+            const int col = n % 2, row = n / 2, x = r.getX() + col * (colW + 10), y = r.getY() + 30 + row * 31;
+            const bool slider = dynamic_cast<AtMini*> (c) != nullptr;
+            c->setBounds (x, slider ? y : y + 3, colW, slider ? 28 : 24);
+            ++n;
+        }
+    }
+}
+
+void AtlasEditor::timerCallback()
+{
+    for (auto& m : minis) m->sync();
+    for (auto& t : toggles) t->sync();
+    for (auto& c : choices) c->sync();
     atl::Dsp::View v;
-    if (! typed.copyView (v)) return;
-    labels.add ("ROOM"); values.add (v.lisRoom >= 0 && v.lisRoom < kRooms ? juce::String (v.lisRoom + 1) : juce::String ("Outside"));
-    labels.add ("SPEED"); values.add (juce::String (v.speed, 1) + " m/s");
-    labels.add ("VOICES"); values.add (juce::String ((int) v.voices));
-    rightLabel = "PATH"; rightValue = v.walking ? juce::String (v.pathTime, 1) + " / " + juce::String (v.pathLength, 1) + " s" : juce::String ("off");
+    if (typed.copyView (v))
+        footerText = juce::String ("ROOM  ") + (v.lisRoom >= 0 && v.lisRoom < kRooms ? juce::String (v.lisRoom + 1) : juce::String ("outside")) + "      SPEED  " + juce::String (v.speed, 1) + " m/s      VOICES  " + juce::String ((int) v.voices)
+                     + "      PATH  " + (v.walking ? juce::String (v.pathTime, 1) + " / " + juce::String (v.pathLength, 1) + " s" : juce::String ("off"));
+    repaint (0, designH - 24, designW, 24);
+}
+
+void AtlasEditor::paint (juce::Graphics& g)
+{
+    g.fillAll (fab::bg);
+    if (grimoire::on())
+    {
+        grimoire::background (g, getLocalBounds().toFloat());
+        g.setColour (fab::bar.withAlpha (0.6f)); g.fillRect (0, 0, designW, 40);
+        g.setColour (fab::border); g.fillRect (0, 40, designW, 1);
+        juce::AttributedString t; t.setJustification (juce::Justification::centredLeft);
+        t.append ("At", grimoire::display (22.0f), grimoire::col::fg); t.append ("las", grimoire::display (22.0f), atui::gold());
+        t.draw (g, juce::Rectangle<float> (20.0f, 2.0f, 172.0f, 38.0f));
+        brand::mark (brand::name, juce::Rectangle<float> (20.0f, 2.0f, 110.0f, 38.0f));
+    }
+    else
+    {
+        g.setColour (fab::bar); g.fillRect (0, 0, designW, 40); g.setColour (fab::border); g.fillRect (0, 40, designW, 1);
+        juce::AttributedString t; t.setJustification (juce::Justification::centredLeft);
+        t.append ("AT", fab::sans (15.0f, true), fab::text); t.append ("LAS", fab::sans (15.0f, true), atui::gold());
+        t.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 172.0f, 40.0f));
+    }
+    for (const auto& p : panels) atui::panel (g, p.r.toFloat(), p.name);
+    g.setColour (fab::dim); g.setFont (fab::caps (8.5f));
+    g.drawText (footerText, juce::Rectangle<int> (20, designH - 24, designW - 40, 18), juce::Justification::centredLeft, false);
+    {
+        const juce::Rectangle<float> cr (designW - 360.0f, designH - 24.0f, 346.0f, 18.0f);
+        g.setColour (fab::dim.withAlpha (0.8f)); g.setFont (fab::sans (8.5f));
+        g.drawText (brand::creditText(), cr, juce::Justification::centredRight, false);
+        brand::mark (brand::credit, cr);
+    }
 }

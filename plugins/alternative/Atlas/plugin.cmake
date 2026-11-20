@@ -9,4 +9,5 @@ summoner_add_plugin(Atlas Atls "Spatial|Reverb"
     ${CMAKE_CURRENT_LIST_DIR}/Source/AtlasGeo.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/AtlasParams.h
     ${CMAKE_CURRENT_LIST_DIR}/../../standalones/Hollow/Source/HollowDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/../../standalones/Upmix71/Source/FabUI.h
 )
