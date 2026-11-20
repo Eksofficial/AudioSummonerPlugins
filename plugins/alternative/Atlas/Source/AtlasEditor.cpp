@@ -102,6 +102,9 @@ AtlasMap::AtlasMap (AtlasProcessor& p) : typed (p)
     doorWButton.onClick = [this] { cycleDoorW(); };
     doorHButton.setTooltip ("The height + DOOR gives a new door (click to step through 2 to 6 m).");
     doorHButton.onClick = [this] { cycleDoorH(); };
+    materialsButton.setTooltip ("The walls, floor and ceiling of every room and the material of every object, in one list. (Double-click a room or an object for the same plus its numbers.)");
+    materialsButton.onClick = [this] { materialsPopup(); };
+    addAndMakeVisible (materialsButton);
     addAndMakeVisible (snapButton); addAndMakeVisible (doorWButton); addAndMakeVisible (doorHButton);
     addAndMakeVisible (roomButton); addAndMakeVisible (doorButton); addAndMakeVisible (objectButton); addAndMakeVisible (restartButton); addAndMakeVisible (linkButton);
 }
@@ -109,7 +112,7 @@ AtlasMap::AtlasMap (AtlasProcessor& p) : typed (p)
 void AtlasMap::resized()
 {
     roomButton.setBounds (8, 6, 64, 22); doorButton.setBounds (76, 6, 64, 22); objectButton.setBounds (144, 6, 76, 22); restartButton.setBounds (224, 6, 96, 22); linkButton.setBounds (324, 6, 80, 22);
-    snapButton.setBounds (412, 6, 76, 22); doorWButton.setBounds (492, 6, 84, 22); doorHButton.setBounds (580, 6, 52, 22);
+    snapButton.setBounds (412, 6, 76, 22); doorWButton.setBounds (492, 6, 84, 22); doorHButton.setBounds (580, 6, 52, 22); materialsButton.setBounds (636, 6, 84, 22);
 }
 
 void AtlasMap::timerCallback()
@@ -441,6 +444,22 @@ void AtlasMap::popupFor (const Hit& h, juce::Point<int> where)
     }
     auto content = std::make_unique<ParamPopup> (typed, title, std::move (items), removeFn);
     juce::CallOutBox::launchAsynchronously (std::move (content), localAreaToGlobal (juce::Rectangle<int> (where.x, where.y, 1, 1)), nullptr);
+}
+
+void AtlasMap::materialsPopup()
+{
+    std::vector<std::pair<int, juce::String>> items;
+    for (int r = 0; r < kRooms; ++r)
+        if (typed.getParam (pRoom (r, rfOn)) > 0.5f)
+        {
+            const auto n = "Room " + juce::String (r + 1);
+            items.push_back ({ pRoom (r, rfWall), n + " walls" }); items.push_back ({ pRoom (r, rfFloor), n + " floor" }); items.push_back ({ pRoom (r, rfCeil), n + " ceiling" });
+        }
+    for (int o = 0; o < kObstacles; ++o)
+        if (typed.getParam (pObstacle (o, ofOn)) > 0.5f) items.push_back ({ pObstacle (o, ofMat), "Object " + juce::String (o + 1) });
+    if (items.empty()) return;   // nothing to set yet
+    auto content = std::make_unique<ParamPopup> (typed, "MATERIALS", std::move (items), nullptr);
+    juce::CallOutBox::launchAsynchronously (std::move (content), localAreaToGlobal (materialsButton.getBounds()), nullptr);
 }
 
 void AtlasMap::cycleSnap()

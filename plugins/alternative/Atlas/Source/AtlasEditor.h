@@ -141,6 +141,7 @@ private:
     double snap (double v) const { return snapStep > 0.0 ? std::round (v / snapStep) * snapStep : v; }
     double magnet (double v, bool isX, int exclude) const;     // pulls a room edge onto another room's edge when it is within 40 cm
     void cycleSnap(); void cycleDoorW(); void cycleDoorH();
+    void materialsPopup();     // the walls, floor and ceiling of every room and the material of every object, in one list
 
     // the look: a dark plate with a faint grid and a gold frame
     void beginClip (juce::Graphics& g);
@@ -158,7 +159,7 @@ private:
     bool haveView = false;
     atl::geo::World world;
     AtButton roomButton { "+ ROOM" }, doorButton { "+ DOOR" }, objectButton { "+ OBJECT" }, restartButton { "PATH FROM 0" }, linkButton { "LINKED" },
-             snapButton { "SNAP 1 m" }, doorWButton { "DOOR W 1.0" }, doorHButton { "H 2.1" };
+             snapButton { "SNAP 1 m" }, materialsButton { "MATERIALS" }, doorWButton { "DOOR W 1.0" }, doorHButton { "H 2.1" };
     double snapStep = 1.0, newDoorW = 1.0, newDoorH = 2.1;     // the grid the plan snaps to (Alt held: free), and the size + DOOR gives a new door
     juce::Rectangle<float> viewR;
     double cx = 0, cy = 0, sc = 10.0;

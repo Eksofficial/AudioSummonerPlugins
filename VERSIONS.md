@@ -77,7 +77,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 1.1.3 |
 | | | Puppeteer | 1.4.4 |
 | | | Whorl | 1.1.2 |
-| | | Atlas | 1.4.0 |
+| | | Atlas | 1.4.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.2 | | |
@@ -107,6 +107,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Version B retired (2026-11-20)
 - HollowB, MasonryB and AtlasB moved to `retired/` (in no CMake line or workflow; Build Version B is gone): the originals have all of their fixes, so B sounded the same and had nothing left to compare. `docs/VERSION_B.md` stays as the record of what changed. The Apothecary Track editor got two reviewer fixes (an ambiguous name, a dangling colour pointer).
+
+### Atlas 1.4.1: a MATERIALS button (2026-11-20; window code not compiled (no JUCE here), not seen)
+- A MATERIALS button in the plan's toolbar opens one list with the walls, floor and ceiling of every room that is on and the material of every object that is on (the same lists as the double-click popups).
 
 ### Hollow 1.11.0, Atlas 1.4.0: the metallic sound, Atlas levels, snapping and door sizes (2026-11-20; engines tested offline on synthetic sounds, editor not compiled (no JUCE here), nothing heard)
 - **Metallic tails (Hollow, so Atlas too):** found by measuring the spectrum fine structure and the repeats of a Hollow impulse response (a diffuse noise tail reads 5.5 dB and 0.04). Two causes. (1) Each speaker's output went through a sparse 30-tap velvet FIR as a decorrelator; any sparse FIR has a random, ripply magnitude of its own, which put about 5 dB of fine structure on every tail and a repeat at about 2.4 ms. It is now a chain of four Schroeder all-passes per speaker (flat magnitude, different delays and signs per speaker). (2) The delay lines were modulated only +-0.35 ms at 0.06 to 0.4 Hz, too little to blur the repeating lines: now +-1.8 ms (at most 8 % of the line) at 2.5x the rate for the main and chamber networks. Result on a 12 x 9 x 4 m stone hall: fine structure 8.5 to 5.8 dB, strongest repeat 0.19 to 0.08. The corridor test's front/back threshold went from 1.5 to 1.2 dB (the all-passes moved it 0.1 dB). Not fixed: the audit still shows high-band decay (4 kHz) measured 1.2 to 2.4x longer than the model in very reflective rooms; Masonry's early reflections were not looked at.
