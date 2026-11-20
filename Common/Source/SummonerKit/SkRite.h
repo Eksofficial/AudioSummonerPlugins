@@ -220,6 +220,7 @@ namespace sk::rite
     public:
         explicit RiteButton (const juce::String& text) : juce::Button (text) {}
         bool busy = false;
+        int wantW = 0;   // opt-in: a width of its own in the bottom row (the others share what is left)
 
         void paintButton (juce::Graphics& g, bool over, bool down) override
         {
@@ -415,7 +416,7 @@ namespace sk::rite
         // The painted track runs from x 156 to width - 64, so the value must follow THAT track, not JUCE's own slider track (the whole
         // component), which put the knob offset from the mouse. It jumps to where you click, so a choice is one click, and a drag follows
         // the mouse exactly (a choice kind snaps to a step).
-        double valueAt (float x) const
+        double valueAt (float x)
         {
             return proportionOfLengthToValue (juce::jlimit (0.0, 1.0, (x - 156.0) / juce::jmax (1.0, (double) getWidth() - 220.0)));
         }
@@ -785,9 +786,11 @@ namespace sk::rite
             // the buttons keep clear of the drag chip: narrower when there is not room for 150 each
             const int nb = (int) buttons.size();
             const int room = (dragSet != nullptr ? kW - 18 - 214 - 10 : kW - 18) - 18;
-            const int bw = nb > 0 ? juce::jlimit (60, dragSet != nullptr ? 150 : 200, (room - 8 * (nb - 1)) / nb) : 150;   // with no drag chip the buttons fill more of the row (up to 200 each)
+            int fixedW = 0, nFree = 0;
+            for (auto& b : buttons) { if (b->wantW > 0) fixedW += b->wantW; else ++nFree; }
+            const int bw = nb > 0 ? juce::jlimit (60, dragSet != nullptr ? 150 : 200, (room - 8 * (nb - 1) - fixedW) / juce::jmax (1, nFree)) : 150;   // with no drag chip the buttons fill more of the row (up to 200 each)
             int x = 18;
-            for (auto& b : buttons) { b->setBounds (x, 500, bw, 36); x += bw + 8; }
+            for (auto& b : buttons) { const int w = b->wantW > 0 ? b->wantW : bw; b->setBounds (x, 500, w, 36); x += w + 8; }
             if (dragSet != nullptr) dragSet->setBounds (kW - 18 - 214, 500, 214, 36);
         }
 

@@ -69,7 +69,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Leyline | 1.2.3 |
 | | | Hallmark | 1.1.2 |
 | | | BellOfSilence | 1.3.3 |
-| | | Aeolus | 1.1.3 |
+| | | Aeolus | 1.1.4 |
 | | | Temper | 1.1.3 |
 | | | Shroom | 1.2.3 |
 | | | Rift | 1.0.1 |
@@ -88,6 +88,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.2 | | |
 
 ## Changelog
+
+### Aeolus 1.1.4: the switches moved off the harp; a compile fix for the Rite slider change (2026-11-20)
+- Aeolus: Delta Listen, Speaker, Match Level and A / B are now buttons in the bottom row beside RESET and SWAP (new opt-in `wantW` on the kit's `RiteButton`: a button can have a width of its own, the others share the rest); the Calm / Gale wind meter stays at the top of the card; Follow and Process are in the settings page only (they were duplicated). The harp is free of buttons.
+- Fix: the Rite settings slider change of earlier today (`Row::valueAt` in `SkRite.h`) did not compile (a `const` it should not have had). It is fixed, and all 23 Rite plugins were built and drawn on Linux this time (the first check read a stale result).
 
 ### Help tips no longer leave a black box (2026-11-20; kit fix, 64 plugins bumped by a patch)
 - The hover tip (`TooltipWindow`) is opaque in JUCE; as a child of a scaled editor it made the window skip painting a block near where it showed, leaving a black rectangle (seen over Vessel's graph). The kit's tip windows (`SkHelp.h`, `SkRite.h`, `SkCantrip.h`) are now not opaque. Compiled and drawn on Linux; the bug itself only shows on a real hover in a host, so it needs a check in the DAW. Plugins: Aether, Atlas, Augur, Canopy, Conflux, Coven, Exorcist, Herald, Leviathan, Masquerade, Puppeteer, Revenant, Slumber, Vessel, Whorl, Beastiary, Siegecraft, Castbound, Gauntlet, Lich, Loot, Portal, Legion, Harbinger, Liturgy, Bonecrawl, Bramble, Gnomicide, GoblinGate, Hallmark, Leyline, Mimic, Sieve, SirLongbody, Changeling, Congregation, Corruption, Farcall, Grindstone, Ono, Ouroboros, Penrose, Tongues, Wayfarer, Aeolus, BellOfSilence, Plate, Quarrel, Reaver, Rift, Shroom, Temper, Undercroft, Visage, Conjure, Apothecary, DownmixCheck, Hollow, Loudmark, Masonry, Matterize, Pan71, QuickSolo71, Upmix71.

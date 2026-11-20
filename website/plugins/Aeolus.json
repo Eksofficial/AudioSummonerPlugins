@@ -109,7 +109,10 @@
       ""
      ]
     ]
-   }
+   },
+   "paras": [
+    "**Where they are:** the five dials under the harp are Calm Level, Gale Level, Gust, Tilt and Width. The bar at the top of the card shows the wind: how far the sound is between Calm and Gale. Along the bottom are **RESET** (flatten both curves), **SWAP** (exchange Calm and Gale), **DELTA LISTEN** (hear only what the curves add or take away), **SPEAKER** (preview through a small speaker, monitor only: click to step through them), **MATCH LEVEL**, and **A / B** (two complete settings kept with the session; a dot marks a slot that holds one). Follow, Process, Mix, Output and Ceiling are in the gear (settings) page."
+   ]
   },
   {
    "title": "Presets",
