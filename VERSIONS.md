@@ -77,6 +77,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 1.4.3 |
 | | | Whorl | 1.1.1 |
 | | | Atlas | 1.1.0 |
+| | | HollowB | 2.0.0 |
+| | | MasonryB | 2.0.0 |
+| | | AtlasB | 2.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.1 | | |
@@ -87,6 +90,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### HollowB, MasonryB and AtlasB 2.0.0: version B of the three room plugins, to compare with the originals (2026-11-20; engines tested offline on synthetic sounds, window code not compiled (no JUCE here), not built or heard)
+- New plugins in `plugins/versionb` (workflow **Build Version B**, also Build All and Build Set 4), copies of Hollow 1.9.0, Masonry 1.11.0 and Atlas 1.1.0 with the reverb audit's fixes (`docs/REVERB_AUDIT_2.md`, summary and what differs in `docs/VERSION_B.md`): a seven-band decay in Hollow with Auto Timing; Masonry with scattering from the material and order 4 by default; Atlas with blended routes, edge diffraction at openings (Maekawa), objects, order 3 with scattering, two-channel reverb through doors, outdoor air, auto timing, 30 ms smoothing, opening heights. The originals are untouched. The B plugins link to each other through their own room file (`room-2.bin`, `SkRoomLink.h` takes a file id, `SkProcessor` an optional Traits `kRoomLinkId`), never to the originals.
+- Offline: `plugins/versionb/HollowB/tests/hollow_test.cpp` (RT60 per band within 30 %, all other checks), `MasonryB/tests/masonry_test.cpp`, `AtlasB/tests/atlas_test.cpp` (the A checks and eleven new ones).
 
 ### Masonry 1.11.0, Hollow 1.9.0, Atlas 1.1.0: the three room plugins are linked live (2026-11-19; the sync logic is plain and unit-checkable by hand, the JUCE side (file mapping, timer, buttons) not compiled (no JUCE here), not built or heard)
 - **A live room link replaces SAVE ROOM, LOAD ROOM and USE LAST ROOM** (the three buttons and the `LastRoom.room` hand-off are gone from Masonry and Hollow; `.room` files still exist in `docs/rooms/` as text and in `SkRoom.h`). Every linked instance of Masonry, Hollow and Atlas on the computer shares one room (size, positions, materials, seed, occupancy and openings): change it in one and the others follow within a tenth of a second. A **LINKED / UNLINK** button in each window turns it off for that instance (saved with the session). New instances start linked and join the room the others are in; a lone instance publishes its own.

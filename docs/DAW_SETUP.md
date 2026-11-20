@@ -70,6 +70,9 @@ Every plugin declares VST3 categories (the first one is its main folder) and a o
 | Puppeteer | Fx, Tools | Modulates the other Audio Summoner plugins: 8 macros, 4 LFOs, 2 step sequencers, a follower, a hit envelope, randoms, chaos, math and the linked plugins' own signals, threaded to any parameter of any linked plugin on any track |
 | Whorl | Delay, Reverb, Modulation | A stereo multi-effect with a lot of built-in modulation: a tempo-synced delay, a Hall or Gated reverb, an octave shifter, a chorus or flanger, a texture, a DJ filter, Freeze and a modulation matrix. |
 | Atlas | Spatial, Reverb | A scene of rooms, doors and sound sources with a listener who walks a timed path, rendered like a game engine: distance, doors that open and close, sound through walls, the reverb of every room at its physical level, outdoor echoes, mono to 7.1 |
+| Hollow B | Reverb, Spatial | Version B of Hollow, to compare with the original: seven-band decay, pre-delay and onset from the room |
+| Masonry B | Reverb, Delay, Spatial | Version B of Masonry, to compare with the original: scattering from the material, order 4 by default |
+| Atlas B | Spatial, Reverb | Version B of Atlas, to compare with the original: blended routes, edge diffraction, objects, scattering, outdoor air, auto timing |
 | Slumber | Delay, Reverb | An ambience bed from any sound: a soft drone, a 5 s looper, a filter and resonator, a Tape / BBD / Digital echo, a big soft fog, and Freeze to hold it all |
 | Leviathan | Filter, Reverb, Modulation | One sound below the surface: your signal goes under water, whales sing it back, a sonar rings it, and a creature in the dark answers it |
 | Revenant | Reverb, Modulation | A reversed-reverb swell before every phrase, made from the phrase itself (look-ahead, works in playback and bounce), pitch-able and with a file render |
