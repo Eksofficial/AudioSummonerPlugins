@@ -1,0 +1,104 @@
+{
+ "name": "Atlas",
+ "tagline": "A scene of rooms, doors and sources with a listener who walks a path: sound travels the way it does in a game.",
+ "stats": [
+  [
+   "4",
+   "rooms in a scene"
+  ],
+  [
+   "6",
+   "doors, each open or shut"
+  ],
+  [
+   "8",
+   "sources (your input channels)"
+  ],
+  [
+   "Free",
+   "works offline"
+  ]
+ ],
+ "caption": "Atlas, a scene of rooms and doors",
+ "cover": {
+  "motif": "room",
+  "seed": 4
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Atlas builds a small world for sound: up to **four rooms**, **six doors**, **eight sources** and a **listener**. You draw it on a plan seen from above. Every input channel of the track is a source (mono is one, stereo two, 7.1 eight), standing where the plan puts it. The listener can stand still or **walk a timed path**.",
+    "The sound is routed the way a game engine does it: through the doors, bent and darkened at each frame and scaled by how open each door is; straight through the walls, quieter by the material; first echoes of the room you stand in; each room's own reverb tail at its physical level; distance, air absorption and, if you want it, Doppler.",
+    "Atlas shares Room 1 with **Masonry** and **Hollow**: while they say LINKED, a change in one appears in the others."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "paras": [
+    "**Windows:** copy **Atlas.vst3** into C:\\Program Files\\Common Files\\VST3 and rescan. Put it on a track with a stereo, 5.1 or 7.1 output."
+   ],
+   "steps": [
+    "Pick a preset such as **Atlas (one hall)** and play a dry sound through it.",
+    "Drag the listener (the triangle) around the room, or a source: the direct sound, echoes and reverb follow.",
+    "Press **+ ROOM** and **+ DOOR** to add a second room and a door between them.",
+    "Click a door to open or close it, and use the wheel to set how open it is: the sound through it changes.",
+    "Turn on **Walk Path**, set a few waypoints and a Speed, and the listener walks the route in time with the track.",
+    "Use the expand button at the top right to fill the window with the map."
+   ]
+  },
+  {
+   "title": "The window",
+   "paras": [
+    "The map shows the scene from above, north up. Drag a room by its body or an edge, a door along a wall, a source, the listener or a waypoint. Double-click anything for its exact numbers and a REMOVE button. **+ OBJECT** adds a box (with a material) that blocks sound. **PATH FROM** sets where the path starts. **LINKED** shares Room 1 with Masonry and Hollow.",
+    "Six cards sit under the map: **I The World** (Rolloff, Reference, Smoothing, Doppler, Air), **II The Rooms** (Reverb level, Early Echoes, Wall Loss, Early Order, Scattering), **III The Doors** (how open each door is), **IV The Walk** (Speed, Walk Path, Once / Loop / Ping-pong, Follow Host, Waypoints), **V The Echoes** (outdoor echoes: Level, two surface distances and the kind of place) and **VI The Seal** (Output, Ceiling, Auto Time, Timing Scale)."
+   ]
+  },
+  {
+   "title": "How the sound reaches you",
+   "bullets": [
+    "**Direct:** the straight line when you share a room; otherwise the way through the doors (up to three), quieter at each bend. A closed door leaks only a little, and only the lows.",
+    "**Through the walls:** the straight line, quieter by the wall material (stone blocks far more than a tapestry) and darker.",
+    "**Early echoes:** the strongest first and second reflections of the room you stand in, from the same material table as Hollow and Masonry.",
+    "**Outdoor echoes:** three distant surfaces return the sound when you are outside.",
+    "**Reverb:** every room has Hollow's tail at its physical level. It does not fall with distance the way the direct sound does, so a far source is wetter.",
+    "**Distance and Doppler:** 6 dB per doubling, air absorption, and real travel time. With Doppler off, everything stays in time and nothing changes pitch."
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "Rooms are boxes and must not overlap; a door must sit on a wall to count.",
+    "Atlas is new: the numbers that decide how much a wall or a closed door blocks, and how sound bends round a frame, are first estimates and may be tuned.",
+    "**Auto Time** (on by default) makes the Pre-delay and Onset of the room tails follow the room's size; turn it off for fixed times.",
+    "A few labels in the narrow cards are shortened, for example the Ping-pong and Courtyard buttons.",
+    "Atlas is part of the Summoner Link: Puppeteer can open a door, move a source or move the listener."
+   ]
+  },
+  {
+   "title": "Free",
+   "paras": [
+    "Atlas is free: no licence key."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Atlas is a scene of up to four rooms, six doors and eight sources, with a listener who can walk a timed path. Sound travels the way it does in a game: through doors, through walls, with the right echoes and each room's own reverb.",
+  "install": [
+   "Copy Atlas.vst3 into C:\\Program Files\\Common Files\\VST3.",
+   "Rescan plugins in your DAW.",
+   "Put Atlas on a track with a stereo, 5.1 or 7.1 output."
+  ],
+  "quickstart": [
+   "Pick the preset Atlas (one hall) and play a dry sound.",
+   "Drag the listener around the room.",
+   "Add a room and a door, then open and close the door.",
+   "Turn on Walk Path to walk a route in time with the track."
+  ],
+  "notes": [
+   "Free, no key.",
+   "Shares Room 1 with Masonry and Hollow (LINKED).",
+   "Zero-config: every input channel is a source."
+  ]
+ }
+}

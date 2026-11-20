@@ -1,6 +1,6 @@
 # Apothecary
 
-*A mix doctor for game, film and music buses: it listens, tells you what is wrong in plain words, and fixes it, from mono to 7.1.*
+*A mix doctor for game, film and music: a bus doctor (mono to 7.1) and a per-track doctor that listens, says what is wrong in plain words, and fixes it.*
 
 **20** presets · **4** angles in one path · **mono–7.1** in equals out · **Key** one-time, works offline
 
