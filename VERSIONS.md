@@ -72,6 +72,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Aeolus | 1.1.1 |
 | | | Temper | 1.1.1 |
 | | | Shroom | 1.2.1 |
+| | | Rift | 1.0.0 |
 | | | Visage | 1.1.1 |
 | | | Augur | 1.1.1 |
 | | | Puppeteer | 1.4.3 |
@@ -93,6 +94,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Version B retired (2026-11-20)
 - HollowB, MasonryB and AtlasB moved to `retired/` (in no CMake line or workflow; Build Version B is gone): the originals have all of their fixes, so B sounded the same and had nothing left to compare. `docs/VERSION_B.md` stays as the record of what changed. The Apothecary Track editor got two reviewer fixes (an ambiguous name, a dangling colour pointer).
+
+### Rift 1.0.0: new, a width tool on a drawn curve (2026-11-20; engine tested offline on synthetic sounds, editor not compiled (no JUCE here), not built or heard)
+- **Rift** (`plugins/cantrips3/Rift`, free, Cantrips III, docs in `CANTRIPS.md`): width per frequency (eight bars), Anchor (keeps the middle still), Conjure (width from a mono sound, mono sum unchanged), a Ward (mono fold-down limit) with a Mono Check, a phase scope and a fold-down / correlation meter. 15 presets, linked to Puppeteer (`kLink`). Tested: flat curve = input exactly, bands flat to 0.02 dB, 200 % doubles the side with the mono sum unchanged, Ward holds the fold-down at its limit, ceiling holds on loud bass.
 
 ### Atlas 1.3.0: a new window in the Masonry / Hollow look (2026-11-20; window code not compiled (no JUCE here), not seen)
 - The Hand frame is gone: Atlas now has the Grimoire look of Masonry and Hollow with a golden main colour (title, preset bar, help, tooltips), the plan on top and six panels (World, Rooms, Doors, The Walk, Outdoors, Output) with gold mini sliders, switches and lists. The plan keeps every gesture and the LINKED button. Sound unchanged.

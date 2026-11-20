@@ -44,6 +44,10 @@ on:
         description: 'Visage'
         type: boolean
         default: false
+      rift:
+        description: 'Rift'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -123,5 +127,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Visage
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  rift:
+    if: ${{ inputs.rift }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Rift
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
