@@ -42,9 +42,9 @@ namespace
         "Rift is a width tool. A crack runs down the card: the mono axis. The scope above is a phase scope: a mono sound is a vertical line, a wide one is a cloud, and the crack glows and opens as the sound spreads.\n\n"
         "Width curve: eight bars, one per band (100 Hz to 12 kHz). 100 % (the line across) leaves a band as it is, 0 % makes it mono, 200 % doubles its side. Drag a bar up to widen that band and down to narrow it; drag sideways to paint across several bands; double-click a bar to reset it; the wheel nudges it. Keep the bass narrow and open the highs. The dot on each bar is the width that band has right now.\n\n"
         "Span (left, top): scales the whole curve. Anchor (left, below): keeps the middle still. The more centred the sound is right now (dialogue, a lead, a kick), the less the curve may move it, while the wide parts around it still open fully.\n\n"
-        "Conjure (right, top): makes width from a sound that has none. It only works on a really mono input: a decorrelated copy of the middle (a slow seeded drift and all-pass smear, nothing under 250 Hz) is added to the sides. The mono sum does not change. A stereo sound is left alone.\n\n"
+        "Conjure (right, top): makes width from a sound that has none. It engages on a mono or nearly mono input (a lone voice, a mono ambience): a decorrelated copy of the middle (a slow seeded drift and all-pass smear, nothing under 250 Hz) is added to the sides. The mono sum does not change. A sound that is already wide is left alone.\n\n"
         "Ward (right, below): the mono safety. The widening is held back whenever the fold-down to mono would lose more than the dial says (3 dB is a safe start), and never below the width the sound arrived with. Click WARD to switch it off. At the foot, FOLD-DOWN shows what a mono speaker is losing right now, and CORRELATION runs from +1 (mono) to -1 (out of phase).\n\n"
-        "MONO CHECK plays the sound as a mono speaker would hear it (presets never touch it). With every band at 100 % and Conjure off the sound passes untouched. A look-ahead limiter at the Ceiling follows (1.5 ms).";
+        "Match Level (in the gear, on by default) keeps the output as loud as the input while you widen, so you hear width and not extra level or brightness. MONO CHECK plays the sound as a mono speaker would hear it (presets never touch it). With every band at 100 % and Conjure off the sound passes untouched. A look-ahead limiter at the Ceiling follows (1.5 ms).";
 }
 
 juce::AudioProcessorEditor* RiftTraits::createEditor (sk::SkProcessorBase& p)
@@ -89,7 +89,24 @@ RiftStage::Hit RiftStage::hitTest (juce::Point<float> p) const
         if (std::hypot (p.x - kDials[i].x, p.y - kDials[i].y) < kDialR + 6.0f) { h.kind = kDial; h.idx = i; return h; }
         if (i == 3 && std::abs (p.x - kDials[i].x) < 30.0f && p.y > kDials[i].y + kDialR + 2.0f && p.y < kDials[i].y + kDialR + 20.0f) { h.kind = kWardLabel; h.idx = i; return h; }
     }
+    if (std::hypot (p.x - kScx, p.y - kScy) < kScR) { h.kind = kScope; return h; }
+    if (p.y >= 380.0f && p.y < 402.0f && p.x >= kGx0 && p.x < 280.0f) { h.kind = kMeterFold; return h; }
+    if (p.y >= 380.0f && p.y < 402.0f && p.x >= 280.0f && p.x < 460.0f) { h.kind = kMeterCorr; return h; }
     return h;
+}
+
+juce::String RiftStage::getTooltip()
+{
+    switch (hover.kind)
+    {
+        case kBar: return help (pW0 + hover.idx);
+        case kDial: return help (kDials[hover.idx].param);
+        case kWardLabel: return "Click to switch the Ward on or off. " + juce::String (help (pWard));
+        case kScope: return "Phase scope: the left and right samples as light. A mono sound is a vertical line, a wide one a cloud. The crack down the middle opens and glows with the width.";
+        case kMeterFold: return "Mono loss: how much quieter the sound gets when a mono speaker adds left and right (dB below the stereo power). The Ward keeps it from growing past its limit.";
+        case kMeterCorr: return "Correlation between left and right: +1 is mono, 0 is wide, below 0 is out of phase (it cancels on a mono speaker).";
+        default: return {};
+    }
 }
 
 void RiftStage::stageMove (juce::Point<float> p)
@@ -295,25 +312,25 @@ void RiftStage::draw (juce::Graphics& g)
     g.drawText ("HZ", juce::Rectangle<float> (x1 + 4.0f, kGy1 + 4.0f, 20.0f, 12.0f), juce::Justification::centredLeft, false);
 
     // ---- the foot: what a mono speaker loses, and the correlation
-    const float my = 388.0f;
-    g.setColour (P.dim); g.setFont (cinzel (8.0f).withExtraKerningFactor (0.2f));
-    g.drawText ("FOLD-DOWN", juce::Rectangle<float> (kGx0, my - 2.0f, 70.0f, 12.0f), juce::Justification::centredLeft, false);
-    g.drawText ("CORRELATION", juce::Rectangle<float> (276.0f, my - 2.0f, 80.0f, 12.0f), juce::Justification::centredLeft, false);
+    const float my = 386.0f;
+    g.setColour (P.dim); g.setFont (cinzel (8.0f).withExtraKerningFactor (0.1f));
+    g.drawText ("MONO LOSS", juce::Rectangle<float> (kGx0, my, 68.0f, 14.0f), juce::Justification::centredLeft, false);
+    g.drawText ("CORR", juce::Rectangle<float> (292.0f, my, 34.0f, 14.0f), juce::Justification::centredLeft, false);
     {
-        const float bx = kGx0 + 72.0f, bw = 120.0f, by = my + 2.0f;
+        const float bx = kGx0 + 72.0f, bw = 86.0f, by = my + 5.0f;
         g.setColour (P.line.withAlpha (0.8f)); g.fillRect (bx, by, bw, 5.0f);
         const float loss = haveView ? juce::jlimit (0.0f, 12.0f, -foldSm) : 0.0f;
         g.setColour ((loss > 3.0f ? kRust : P.accent).withAlpha (0.9f)); g.fillRect (bx, by, bw * loss / 12.0f, 5.0f);
         g.setColour (P.ink); g.setFont (cinzel (8.0f));
-        g.drawText ((haveView ? "-" + juce::String (loss, 1) : juce::String ("-")) + " dB", juce::Rectangle<float> (bx + bw + 4.0f, my - 2.0f, 40.0f, 12.0f), juce::Justification::centredLeft, false);
+        g.drawText ((haveView ? "-" + juce::String (loss, 1) : juce::String ("-")) + " dB", juce::Rectangle<float> (bx + bw + 6.0f, my, 52.0f, 14.0f), juce::Justification::centredLeft, false);
     }
     {
-        const float bx = 358.0f, bw = 70.0f, by = my + 2.0f, c = haveView ? corrSm : 1.0f;
+        const float bx = 330.0f, bw = 84.0f, by = my + 5.0f, c = haveView ? corrSm : 1.0f;
         g.setColour (P.line.withAlpha (0.8f)); g.fillRect (bx, by, bw, 5.0f);
         g.setColour (P.dim); g.fillRect (bx + bw * 0.5f - 0.5f, by - 2.0f, 1.0f, 9.0f);
         g.setColour ((c < 0.0f ? kRust : P.accent).withAlpha (0.95f)); g.fillEllipse (bx + bw * (0.5f + 0.5f * c) - 3.0f, by - 1.0f, 7.0f, 7.0f);
         g.setColour (P.ink); g.setFont (cinzel (8.0f));
-        g.drawText ((c >= 0.0f ? "+" : "") + juce::String (c, 2), juce::Rectangle<float> (bx + bw + 4.0f, my - 2.0f, 36.0f, 12.0f), juce::Justification::centredLeft, false);
+        g.drawText ((c >= 0.0f ? "+" : "") + juce::String (c, 2), juce::Rectangle<float> (bx + bw + 8.0f, my, 40.0f, 14.0f), juce::Justification::centredLeft, false);
     }
 }
 
@@ -330,6 +347,7 @@ RiftEditor::RiftEditor (RiftProcessor& p)
     setting (pAnchor, "Anchor");
     setting (pWard, "Ward");
     setting (pWardDb, "Ward limit");
+    setting (pMatch, "Match level");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();

@@ -78,6 +78,7 @@ namespace rft
             float wardGain = 1.0f;                      // 1 = the Ward is holding nothing back
             float conjure = 0.0f;                       // 0..1: how much Conjure is working (needs a mono input)
             float centre = 0.0f;                        // 0..1: how centred the sound is
+            float matchGain = 1.0f;                     // the level Match Level is applying (1 = none)
         };
 
         void prepare (double sampleRate)
@@ -92,6 +93,7 @@ namespace rft
             cRel = sk::timeCoef (0.200, sr);
             cCorr = sk::timeCoef (0.100, sr);
             cC = sk::timeCoef (0.050, sr);
+            cM = sk::timeCoef (0.150, sr);
             dly.assign (4096, 0.0);
             limiter.prepare (sr);
             reset();
@@ -106,7 +108,7 @@ namespace rft
             std::fill (dly.begin(), dly.end(), 0.0);
             dpos = 0; lfo = 0.37;
             for (auto& a : ap) a = {};
-            eM = eS = eSo = 0.0; gW = 1.0; gate = 0.0; cen = 0.0;
+            eM = eS = eSo = 0.0; gW = 1.0; gate = 0.0; cen = 0.0; eIn = eOut = 0.0; mG = 1.0;
             sLL = sRR = sLR = 0.0; foldDb = 0.0;
             ring.fill ({}); rpos = 0;
             limiter.reset();
@@ -130,6 +132,7 @@ namespace rft
             wardK = std::pow (10.0, v[pWardDb] / 10.0) - 1.0;
             outG = sk::dbToLin (v[pOutput]);
             monoCheck = v[pMono] > 0.5f;
+            matchOn = v[pMatch] > 0.5f;
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
         }
 
@@ -161,7 +164,7 @@ namespace rft
             double sOut = S + act * (sCore - S);
 
             // Conjure: only for a really mono sound
-            const double gt = std::min (1.0, std::max (0.0, (c - 0.93) / 0.06));
+            const double gt = std::min (1.0, std::max (0.0, (c - 0.75) / 0.22));
             gate += (1.0 - cC) * (gt - gate);
             {
                 dly[(size_t) dpos] = M;
@@ -188,14 +191,18 @@ namespace rft
             if (wardOn && eSo > 1.0e-14)
             {
                 const double kIn = eS / (eM + 1.0e-14);
-                const double K = std::max (wardK, kIn);
+                const double K = (1.0 + kIn) * (1.0 + wardK) - 1.0;   // the fold-down may lose wardDb more than the input already did
                 gT = std::min (1.0, std::sqrt (K * eM / eSo));
             }
             gW += (1.0 - (gT < gW ? cAtt : cRel)) * (gT - gW);
             const double sFin = sOut * gW;
 
-            const double l = (Mo + sFin) * outG, r = (Mo - sFin) * outG;
-            const double lMono = Mo * outG;
+            eIn += (1.0 - cM) * (M * M + S * S - eIn);
+            eOut += (1.0 - cM) * (Mo * Mo + sFin * sFin - eOut);
+            const double gM = (matchOn && eOut > 1.0e-12 && eIn > 1.0e-12) ? std::min (1.4, std::max (0.5, std::sqrt (eIn / eOut))) : 1.0;
+            mG += (1.0 - cG) * (gM - mG);
+            const double l = (Mo + sFin) * outG * mG, r = (Mo - sFin) * outG * mG;
+            const double lMono = Mo * outG * mG;
             double io[2] = { monoCheck ? lMono : l, monoCheck ? lMono : r };
             limiter.process (io, 2);
             out[0] = io[0]; out[1] = io[1];
@@ -225,6 +232,7 @@ namespace rft
             vw.wardGain = (float) gW;
             vw.conjure = (float) (conj * gate);
             vw.centre = (float) cen;
+            vw.matchGain = (float) mG;
         }
 
     private:
@@ -235,7 +243,8 @@ namespace rft
         double sr = 48000.0;
         Split splitM, splitS;
         sk::Biquad hp, hp2;
-        bool flat = true, monoCheck = false;
+        bool flat = true, monoCheck = false, matchOn = true;
+        double eIn = 0, eOut = 0, mG = 1.0, cM = 0;
         double act = 0.0;
         std::array<double, kBands> dev {}, gain {};
         std::array<AP, 4> ap {};

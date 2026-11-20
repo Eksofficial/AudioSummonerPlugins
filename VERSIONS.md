@@ -72,7 +72,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Aeolus | 1.2.1 |
 | | | Temper | 1.1.3 |
 | | | Shroom | 1.2.3 |
-| | | Rift | 1.0.1 |
+| | | Rift | 1.1.0 |
 | | | Visage | 1.1.3 |
 | | | Augur | 1.1.3 |
 | | | Puppeteer | 1.4.4 |
@@ -122,6 +122,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Vessel 1.13.0:** the soft clip at the Ceiling is replaced by the bass-safe limiter, after Mix and Output. Latency was 0, now 8 ms. The Ceiling's help says so.
 - **Aeolus 1.2.0:** its limiter is the bass-safe one (latency 1.5 ms to 8 ms). Its offline test still passes.
 - **Not changed:** the other kit plugins keep the 1.5 ms limiter (the change is one line, `prepareBassSafe`, in each, and moves its latency to 8 ms: say which). Matterize has its own limiter (1.5 ms, 90 ms release, soft clip after it) and was left alone.
+
+### Rift 1.1.0: from the first listen (2026-11-20; engine tested offline on synthetic sounds, editor not compiled (no JUCE here), not heard)
+- Notes: no hover tips, widening on an already wide vocal made it less wide, it sounded brighter not wider, Conjure and Ward did little, the foot meters overlapped.
+- **Ward** now lets the fold-down lose its limit *more than the input already did* (before, a sound already past the limit had its widening cancelled entirely: that was why a wide vocal got no wider). **Match Level** (new, on by default, in the gear) keeps the output as loud as the input (a 150 ms follower, 0.5 to 1.4x), since adding side adds level and highs. **Conjure** engages on a nearly mono sound (gate from 75 % centred, was 93 %). Tests: widening 200 % raises the level 2 dB without Match and 0.01 dB with it; a wide sound (side 1.5x the middle) is still widened 21 % with the Ward on; Conjure now triples the side of a nearly mono voice.
+- **Window:** hover tips on the bars, dials, scope and meters; the foot reads MONO LOSS and CORR with room for the numbers.
+- A new parameter (Match Level) sits before Mono Check, so sessions saved with 1.0.0 shift Mono Check by one: nothing had shipped.
 
 ### Rift 1.0.0: new, a width tool on a drawn curve (2026-11-20; engine tested offline on synthetic sounds, editor not compiled (no JUCE here), not built or heard)
 - **Rift** (`plugins/cantrips3/Rift`, free, Cantrips III, docs in `CANTRIPS.md`): width per frequency (eight bars), Anchor (keeps the middle still), Conjure (width from a mono sound, mono sum unchanged), a Ward (mono fold-down limit) with a Mono Check, a phase scope and a fold-down / correlation meter. 15 presets, linked to Puppeteer (`kLink`). Tested: flat curve = input exactly, bands flat to 0.02 dB, 200 % doubles the side with the mono sum unchanged, Ward holds the fold-down at its limit, ceiling holds on loud bass.

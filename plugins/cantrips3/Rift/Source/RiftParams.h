@@ -13,7 +13,7 @@
 namespace rft
 {
     constexpr int kBands = 8;
-    enum Param { pW0 = 0, pSpan = kBands, pConjure, pAnchor, pWard, pWardDb, pOutput, pCeiling, pMono, kNumParams };
+    enum Param { pW0 = 0, pSpan = kBands, pConjure, pAnchor, pWard, pWardDb, pOutput, pCeiling, pMatch, pMono, kNumParams };
 
     inline const char* const kBandNames[kBands] = { "100", "200", "400", "800", "1.6k", "3.2k", "6.4k", "12k" };
     // the seven crossovers between the eight bands (Hz)
@@ -36,6 +36,7 @@ namespace rft
         sk::cont   ("wardDb",  "Ward Limit", 0.5f, 12.0f, 0.1f, 3.0f, 1, "dB"),
         sk::cont   ("output",  "Output",   -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling", "Ceiling",  -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::toggle ("match",   "Match Level", true),
         sk::toggle ("mono",    "Mono Check", false),
     };
 
@@ -78,12 +79,13 @@ namespace rft
         switch (p)
         {
             case pSpan: return "Scales the whole curve at once: 100 % is the curve as drawn, 0 % is no change at all (everything at 100 %), 200 % pushes every band twice as far from 100 %.";
-            case pConjure: return "Makes width out of a sound that has none. When the input is mono, a decorrelated copy of the middle (all-pass smear, a slow seeded drift, nothing under 250 Hz) is added to the sides; the mono sum stays exactly as it was. A sound that is already stereo is left alone.";
+            case pConjure: return "Makes width out of a sound that has little. It engages on a mono or nearly mono input (a lone voice, a mono ambience): a decorrelated copy of the middle (all-pass smear, a slow seeded drift, nothing under 250 Hz) is added to the sides; the mono sum stays exactly as it was. A sound that is already wide is left alone, so on a wide stereo file it does nothing.";
             case pAnchor: return "Keeps the middle still. The more the sound is centred right now (dialogue, a lead, a kick), the less the curve is allowed to move it; the wide parts around it still open fully.";
-            case pWard: return "Mono safety. The widening is held back whenever the mono fold-down would lose more than the Ward Limit. It never reduces the width the sound arrived with.";
-            case pWardDb: return "The most the mono fold-down may lose (in dB below the stereo power) because of the widening. 3 dB is a safe default; lower is stricter.";
+            case pWard: return "Mono safety. The widening may cost the mono fold-down at most the Ward Limit on top of what the sound already lost; beyond that it is held back. It only ever holds back the widening, it never narrows what arrived. It does nothing until you widen far enough to need it.";
+            case pWardDb: return "How much more the mono fold-down may lose (in dB below the stereo power) because of the widening, on top of what the sound already had. 3 dB is a safe default; lower is stricter.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
+            case pMatch: return "Keeps the output as loud as the input while you widen, so you judge the width and not the loudness (and not the extra brightness that comes with more side signal). It turns the whole signal down a little as the width grows.";
             case pMono: return "Plays the sound as a mono speaker would: left and right added. Use it to hear what the widening costs. Presets never touch it.";
             default: return "";
         }

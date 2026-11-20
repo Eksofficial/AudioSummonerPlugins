@@ -12,7 +12,7 @@
 // band and down to narrow it (drag sideways to paint across bands, double-click a bar to reset it); the line across is 100 %, and a dot
 // on each bar shows the width that band has right now (the Anchor holds it back). At the foot, the fold-down loss (what a mono speaker
 // would lose) and the correlation.
-class RiftStage : public sk::rite::Stage
+class RiftStage : public sk::rite::Stage, public juce::TooltipClient
 {
 public:
     explicit RiftStage (RiftProcessor& p);
@@ -22,6 +22,7 @@ public:
     juce::String hoverText;
 
     void paint (juce::Graphics& g) override { draw (g); }   // no ritual circle: the card is the picture
+    juce::String getTooltip() override;                     // what the thing under the pointer does
 
 private:
     void update (float dt) override;
@@ -33,7 +34,7 @@ private:
     void stageWheel (juce::Point<float> p, const juce::MouseWheelDetails& w) override;
     void stageDouble (juce::Point<float> p) override;
 
-    enum Kind { kNone = 0, kBar, kDial, kWardLabel };
+    enum Kind { kNone = 0, kBar, kDial, kWardLabel, kScope, kMeterFold, kMeterCorr };
     struct Hit { Kind kind = kNone; int idx = -1; };
     Hit hitTest (juce::Point<float> p) const;
     void dial (juce::Graphics& g, int which, float t);

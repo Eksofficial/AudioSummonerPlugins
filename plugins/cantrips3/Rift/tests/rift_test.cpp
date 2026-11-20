@@ -1,6 +1,7 @@
 // Offline test of Rift's engine. g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Rift/Source plugins/cantrips3/Rift/tests/rift_test.cpp
 #include "RiftDsp.h"
 #include <chrono>
+#include <memory>
 #include <cstdio>
 #include <random>
 
@@ -28,7 +29,9 @@ template <class G> static Result run (const float* p, G gen, int n = 96000, int 
     d.fillView (r.v);
     return r;
 }
-static void defaults (float* p) { for (int i = 0; i < kNumParams; ++i) p[i] = kParams[i].def; }
+static void defaults (float* p) { for (int i = 0; i < kNumParams; ++i) p[i] = kParams[i].def; p[pMatch] = 0.0f; }   // Match Level is tested on its own below
+
+static const float* kParamsDefaultFlat() { static float f[kNumParams]; for (int i = 0; i < kNumParams; ++i) f[i] = kParams[i].def; f[pMatch] = 0.0f; return f; }
 
 int main()
 {
@@ -117,8 +120,8 @@ int main()
       q[pWard] = 1; const auto on = run (q, [&] (int, double& x, double& y) { const double m = n2 (b), s = 0.6 * n2 (b); x = m + s; y = m - s; });
       auto loss = [] (const Result& r) { return 10.0 * std::log10 ((r.mRms * r.mRms) / (r.mRms * r.mRms + r.sRms * r.sRms)); };
       check (loss (off) < -3.0, "without the Ward, 300 % loses more than 3 dB in the fold-down", loss (off), -3.0);
-      check (loss (on) > -2.3, "with a 2 dB Ward the fold-down loss is held near 2 dB", loss (on), -2.0);
-      check (std::abs (on.v.foldLossDb) < 2.6, "the meter reports it", on.v.foldLossDb, -2.0); }
+      check (loss (on) > -3.6 && loss (on) < -3.0, "with a 2 dB Ward the fold-down loses 2 dB more than the input did (-1.3 + -2)", loss (on), -3.3);
+      check (std::abs (on.v.foldLossDb + 3.3) < 0.5, "the meter reports it", on.v.foldLossDb, -3.3); }
 
     // 8. limiter: the ceiling holds with a loud, wide, bassy input, finite, no jumps beyond the ceiling
     { float q[kNumParams]; defaults (q); for (int k = 0; k < kBands; ++k) q[pW0 + k] = 300; q[pOutput] = 12; q[pCeiling] = -1;
@@ -142,6 +145,29 @@ int main()
       for (int i = 0; i < n; ++i) { double o[sk::MaxOut]; const double x = nn (a); d.process (x, x, o); acc += o[0]; }
       const double sec = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
       check (sec / 20.0 < 0.05, "CPU under 5 % of real time (stereo, all on)", 100.0 * sec / 20.0, acc * 0.0); }
+
+    // 10. Match Level: widening 200 % keeps the output power near the input's; without it the power rises
+    { float q[kNumParams]; defaults (q); for (int k = 0; k < kBands; ++k) q[pW0 + k] = 200; q[pWard] = 0;
+      auto gen = [] (unsigned seed) { auto r = std::make_shared<std::mt19937> (seed); auto n = std::make_shared<std::normal_distribution<double>> (0.0, 0.1);
+          return [r, n] (int, double& x, double& y) { const double m = (*n) (*r), s = 0.5 * (*n) (*r); x = m + s; y = m - s; }; };
+      const auto off = run (q, gen (21)); q[pMatch] = 1; const auto on = run (q, gen (21)); const auto in = run (kParamsDefaultFlat(), gen (21));
+      auto pw = [] (const Result& r) { return 10.0 * std::log10 (r.lRms * r.lRms + r.rRms * r.rRms); };
+      check (pw (off) - pw (in) > 1.5, "without Match Level, widening raises the level", pw (off) - pw (in), 1.5);
+      check (std::abs (pw (on) - pw (in)) < 0.8, "with Match Level the level stays within 0.8 dB", pw (on) - pw (in), 0.0); }
+    // 11. Ward on a sound that is already wide still lets the widening through (up to its limit on top of what it had)
+    { float q[kNumParams]; defaults (q); for (int k = 0; k < kBands; ++k) q[pW0 + k] = 200; q[pWard] = 1; q[pWardDb] = 3;
+      auto gen = [] (unsigned seed) { auto r = std::make_shared<std::mt19937> (seed); auto n = std::make_shared<std::normal_distribution<double>> (0.0, 0.1);
+          return [r, n] (int, double& x, double& y) { const double m = (*n) (*r), s = 1.5 * (*n) (*r); x = m + s; y = m - s; }; };
+      const auto in = run (kParamsDefaultFlat(), gen (22)); const auto wide = run (q, gen (22));
+      check (wide.sRms > 1.15 * in.sRms, "a wide sound is still widened with the Ward on", wide.sRms, in.sRms);
+      auto loss = [] (const Result& r) { return 10.0 * std::log10 ((r.mRms * r.mRms) / (r.mRms * r.mRms + r.sRms * r.sRms)); };
+      check (loss (wide) > loss (in) - 3.3, "and the fold-down loses at most 3 dB more", loss (wide), loss (in)); }
+    // 12. Conjure on a nearly mono voice (a little side) still adds width
+    { float q[kNumParams]; defaults (q); q[pConjure] = 100; q[pWard] = 0;
+      auto gen = [] (unsigned seed) { auto r = std::make_shared<std::mt19937> (seed); auto n = std::make_shared<std::normal_distribution<double>> (0.0, 0.1);
+          return [r, n] (int, double& x, double& y) { const double m = (*n) (*r), s = 0.12 * (*n) (*r); x = m + s; y = m - s; }; };
+      const auto with = run (q, gen (23)); q[pConjure] = 0; const auto without = run (q, gen (23));
+      check (with.sRms > 3.0 * without.sRms, "Conjure widens a nearly mono sound", with.sRms, without.sRms); }
 
     std::printf (fails ? "\n%d FAILED\n" : "\nall ok\n", fails);
     return fails ? 1 : 0;
