@@ -31,7 +31,7 @@ before opening its headers; open only the parts a task needs.
 - The existing plugins have been auditioned in a DAW; new ones start unauditioned. I tune from listening notes. Say so when a number comes from a synthetic test and cannot show a real-voice or real-DAW problem is fixed.
 - Gemini bundles are idea sources only: its engines have not held up (Aether's pitch engine did not shift correctly), so rewrite and test them.
 - A fresh clone is shallow: `git fetch --unshallow` before anything that needs history (dates, who added what).
-- Builds: workflows `Build All` (matrix of every plugin: add a new plugin to it), `Build Selected` (type names), `Build Set 1`, `2`, `3`, `4` (20 plugins each, oldest first; Set 4 holds Puppeteer so far; run `python3 tools/gen-build-sets.py` after adding a plugin), the group workflows, and `Clean Artifacts` (one click to delete old artifacts and runs). Artifacts expire after 7 days (`build-plugin.yml`). Offline test recipe: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/<group>/<Plugin>/Source plugins/<group>/<Plugin>/tests/<test>.cpp`.
+- Builds: workflows `Build All` (builds only plugins changed since its last successful run; tick "all" for every one; new plugins are picked up from CMakeLists.txt), `Build Selected` (type names), `Build Set 1`, `2`, `3`, `4` (20 plugins each, oldest first; Set 4 holds Puppeteer so far; run `python3 tools/gen-build-sets.py` after adding a plugin), the group workflows, and `Clean Artifacts` (one click to delete old artifacts and runs). Artifacts expire after 7 days (`build-plugin.yml`). Offline test recipe: `g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/<group>/<Plugin>/Source plugins/<group>/<Plugin>/tests/<test>.cpp`.
 - Keep answers short; list only what I need to act on.
 
 ## Open items
@@ -72,7 +72,7 @@ before opening its headers; open only the parts a task needs.
 - Each plugin: `plugin.cmake`, `VERSION`, `Source/` with
   `*Params.h` (parameters, presets, help), `*Dsp.h` (engine), `*Processor.h`
   (traits), `*Editor.h/.cpp` (UI). Add a plugin: its folder, a line in
-  `CMakeLists.txt`, an input in its group's `.github/workflows/build-<group>.yml`, its name in `build-all.yml` (then `python3 tools/gen-build-sets.py`), a `VERSIONS.md` row, its doc section, its VST3 categories and a line in `Common/descriptions.cmake` (see `docs/DAW_SETUP.md`).
+  `CMakeLists.txt`, an input in its group's `.github/workflows/build-<group>.yml`, `python3 tools/gen-build-sets.py`, a `VERSIONS.md` row, its doc section, its VST3 categories and a line in `Common/descriptions.cmake` (see `docs/DAW_SETUP.md`).
 - Warband, Upmix71, Matterize, QuickSolo71, DownmixCheck, Loudmark, Masonry, Pan71, Hollow and Apothecary do not use the kit and have their
   own code (Warband's `WarbandUI.h`, `WarbandDsp.h`).
 - Website (`website/`): a manual (PDF), a readme and a cover per plugin from `website/plugins/<Name>.json` (`website/README.md`; `NODE_PATH=$(npm root -g) node website/build.mjs <Name>`, one name at a time).

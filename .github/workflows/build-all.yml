@@ -1,10 +1,12 @@
 name: Build All
 
-# Every plugin that is in the build (every one in CMakeLists.txt), one job each with its own download.
+# Builds only the plugins that changed since the last successful Build All run on this branch
+# (tools/changed-plugins.py; a change to Common/ or CMakeLists.txt rebuilds all). Tick 'all' to build
+# every plugin in CMakeLists.txt. One job each with its own download.
 # Builds only when you ask: Actions tab > "Build All" > Run workflow. Windows always builds;
 # tick macOS and / or Linux to add those too. This workflow is workflow_dispatch only: nothing
 # runs on a push or a pull request. To build just a few plugins, use their group's workflow instead.
-# (When a plugin is added to CMakeLists.txt, add its name to the list below.)
+# (A plugin added to CMakeLists.txt is picked up automatically.)
 
 on:
   workflow_dispatch:
@@ -17,75 +19,41 @@ on:
         description: 'Also build Linux'
         type: boolean
         default: false
+      all:
+        description: 'Build every plugin, not only changed ones'
+        type: boolean
+        default: false
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      plugins: ${{ steps.pick.outputs.plugins }}
+      any: ${{ steps.pick.outputs.any }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pick changed plugins
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BASE=$(gh api "repos/${{ github.repository }}/actions/workflows/build-all.yml/runs?status=success&branch=${{ github.ref_name }}&per_page=1" --jq '.workflow_runs[0].head_sha // ""' || true)
+          echo "Last successful Build All: ${BASE:-none}"
+          ARG=""; [ "${{ inputs.all }}" = "true" ] && ARG=all
+          LIST=$(python3 tools/changed-plugins.py "$BASE" $ARG)
+          echo "Building: $LIST"
+          echo "plugins=$LIST" >> "$GITHUB_OUTPUT"
+          [ "$LIST" = "[]" ] && echo "any=false" >> "$GITHUB_OUTPUT" || echo "any=true" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: changes
+    if: ${{ needs.changes.outputs.any == 'true' }}
     strategy:
       fail-fast: false   # one plugin failing must not stop the others
       matrix:
-        plugin:
-          - QuickSolo71
-          - Upmix71
-          - Matterize
-          - Warband
-          - DownmixCheck
-          - Loudmark
-          - Masonry
-          - Pan71
-          - Hollow
-          - Apothecary
-          - Beastiary
-          - Siegecraft
-          - Gauntlet
-          - Castbound
-          - Loot
-          - Lich
-          - Portal
-          - Legion
-          - Liturgy
-          - Harbinger
-          - Gnomicide
-          - Mimic
-          - Bonecrawl
-          - GoblinGate
-          - Bramble
-          - SirLongbody
-          - Sieve
-          - Leyline
-          - Hallmark
-          - Corruption
-          - Congregation
-          - Ono
-          - Grindstone
-          - Tongues
-          - Ouroboros
-          - Farcall
-          - Penrose
-          - Changeling
-          - Wayfarer
-          - Quarrel
-          - Plate
-          - Undercroft
-          - BellOfSilence
-          - ForgeFire
-          - Shroom
-          - Visage
-          - Reaver
-          - Conflux
-          - Vessel
-          - Exorcist
-          - Herald
-          - Masquerade
-          - Coven
-          - Aether
-          - Revenant
-          - Slumber
-          - Canopy
-          - Augur
-          - Whorl
-          - Leviathan
-          - Puppeteer
-          - Conjure
+        plugin: ${{ fromJSON(needs.changes.outputs.plugins) }}
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: ${{ matrix.plugin }}
