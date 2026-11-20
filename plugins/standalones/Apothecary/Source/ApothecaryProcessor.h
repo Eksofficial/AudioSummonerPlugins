@@ -6,6 +6,7 @@
 #include "SummonerKit/SkExtras.h"
 #include "ApothecaryDsp.h"
 #include "ApothecaryVerdict.h"
+#include "ApothecaryTrackDsp.h"
 
 // Apothecary - Mix: mix doctor, surround bus chain, spec master and four macros. Mono, stereo,
 // 5.1 or 7.1 in = out. Every parameter comes from apo::kParams (ApothecaryParams.h).
@@ -56,6 +57,19 @@ public:
     float value (int p) const { return raw[(size_t) p]->load(); }
     int engineChannels() const { return engineCh; }
 
+    // ---- the two modes: chosen the first time an instance opens, saved with the session ----
+    // unset: nothing chosen yet (the bus engine runs, transparent, until the window picks); bus: the surround mix doctor; track: one track's doctor
+    enum Mode { modeUnset = 0, modeBus = 1, modeTrack = 2 };
+    int mode() const { return modeNow.load(); }
+    void setMode (int m);                                           // message thread
+    float trackValue (int p) const { return traw[(size_t) p]->load(); }
+    void trackView (apo::trk::Engine::View& v) const { trackEngine.fillView (v); }
+    apo::trk::Snapshot trackHeard() const { return trackEngine.listener().snapshot(); }
+    void trackListenAgain() { clearReq.store (true); trackNotes.clear(); }   // forget what it has heard
+    bool trackSet();                                                // LISTEN AND SET: the Doctor sets the dials from what it heard (one undo step)
+    void trackPickRole (int role);                                  // a new role: its starting dials
+    std::vector<std::string> trackNotes;                            // the reasons behind the last SET (message thread)
+
     juce::AudioProcessorValueTreeState apvts;
     sk::extra::EditorState editorState;   // window scale, undo stacks
     sk::extra::ParamSet undoSet;
@@ -70,6 +84,12 @@ private:
     void currentValues (float* out) const;
 
     apo::ApothecaryDsp engine;
+    apo::trk::Engine trackEngine;
+    std::array<std::atomic<float>*, apo::trk::kNumTrackParams> traw {};
+    std::atomic<int> modeNow { 0 };
+    std::atomic<bool> clearReq { false };
+    void processTrack (juce::AudioBuffer<float>&);
+    void applyLatency();
     apo::Analysis analysis;
     apo::VerdictTracker tracker;
     std::array<std::atomic<float>*, apo::kNumParams> raw {};

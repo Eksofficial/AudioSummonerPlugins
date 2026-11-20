@@ -12,11 +12,11 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 PAID = {  # CAD, from VERSIONS.md "Licensing"
  'Aether':25,'Apothecary':30,'Beastiary':35,'Castbound':20,'Changeling':5,'Conflux':40,'Coven':40,'Exorcist':25,'Farcall':10,
- 'ForgeFire':15,'GoblinGate':5,'Grindstone':10,'Hollow':40,'Leyline':10,'Lich':40,'Liturgy':20,'Loot':10,'Masonry':35,
+ 'Temper':15,'GoblinGate':5,'Grindstone':10,'Hollow':40,'Leyline':10,'Lich':40,'Liturgy':20,'Loot':10,'Masonry':35,
  'Masquerade':30,'Matterize':20,'Mimic':5,'Ono':5,'Ouroboros':10,'Pan71':20,'Penrose':5,'Reaver':10,'Revenant':10,
- 'RingSong':10,'Sieve':10,'SirLongbody':5,'Slumber':15,'Tongues':5,'Undercroft':5,'Upmix71':15,'Vessel':10,'Leviathan':10}
-SHOW = {'BellOfSilence':'Bell of Silence','ForgeFire':'Forge-fire','RingSong':'Ring-song','SirLongbody':'Sir Longbody','GoblinGate':'Goblin Gate','Ono':'ONO','Upmix71':'Upmix71'}
-MOTIF = {'Apothecary':'meter','BellOfSilence':'hollow','Exorcist':'wave','ForgeFire':'impact','Hallmark':'meter','Leviathan':'wave','Leyline':'meter','RingSong':'hollow','Slumber':'room'}
+ 'Aeolus':10,'Sieve':10,'SirLongbody':5,'Slumber':15,'Tongues':5,'Undercroft':5,'Upmix71':15,'Vessel':10,'Leviathan':10}
+SHOW = {'BellOfSilence':'Bell of Silence','SirLongbody':'Sir Longbody','GoblinGate':'Goblin Gate','Ono':'ONO','Upmix71':'Upmix71'}
+MOTIF = {'Apothecary':'meter','BellOfSilence':'hollow','Exorcist':'wave','Temper':'impact','Hallmark':'meter','Leviathan':'wave','Leyline':'meter','Aeolus':'hollow','Slumber':'room'}
 
 def cstr(s):  # concatenated C string literals -> text
     out = ''
@@ -112,7 +112,7 @@ def parse_presets(d):
     pm = re.search(r'(?:presets|makePresets)\s*\(\s*\)(.*?)return\s+p[s]?\s*;', t, re.S)
     if not pm: return []
     names = re.findall(r'^\s*(?:\{\s*|\w*[pP]reset\s*\(\s*)"((?:[^"\\]|\\.)*)"\s*,', pm.group(1), re.M)
-    names += re.findall(r'^\s*add\s*\(\s*"((?:[^"\\]|\\.)*)"', pm.group(1), re.M)   # (Forge-fire builds its presets with add ("name", ...))
+    names += re.findall(r'^\s*add\s*\(\s*"((?:[^"\\]|\\.)*)"', pm.group(1), re.M)   # (some plugins build their presets with add ("name", ...))
     return names
 
 def parse_about(d):
@@ -144,7 +144,7 @@ NEWS = {  # what changed since the manual was written, in the player's words (fr
  'Revenant': ['The bottom row no longer overlaps the drag chip; **Mode** and **Swell Only** are buttons in the gear.'],
  'Sieve': ['The Heat bar under the big button has its left border.'],
  'Vessel': ['**Storm** now adds as well as removes: a rising tide everywhere and a pour into whatever stands out.'],
- 'ForgeFire': [],
+ 'Temper': [],
  'BellOfSilence': [],
 }
 

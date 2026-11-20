@@ -7,6 +7,7 @@
 #include <memory>
 #include "SummonerKit/SkExtras.h"
 #include "SummonerKit/SkStandalone.h"
+#include "SummonerKit/SkRoomLink.h"
 #include "MasonryDsp.h"
 
 // Parameter indices (ids = masonry::Params field names where one exists)
@@ -22,6 +23,7 @@ namespace mp
         SlapDist, SlapSync, SlapNote, SlapLevel, SlapRepeats, SlapTone, SlapWidth, Slap2On, Slap2Dist, Slap2Level,
         Mix, Preview,
         Exaggerate, Bright, Giant,   // 1.7: artistic controls
+        Physical,                    // 1.10: the shared surface table
         Count
     };
 
@@ -33,7 +35,8 @@ namespace mp
         "moveMode", "moveSpeed", "moveLoop", "lineAx", "lineAy", "lineBx", "lineBy", "orbitRadius", "pathScale", "doppler",
         "slapDistM", "slapSync", "slapNote", "slapLevelDb", "slapRepeats", "slapToneHz", "slapWidth", "slap2On", "slap2DistM", "slap2LevelDb",
         "mix", "preview",
-        "exaggerate", "brightness", "giant"
+        "exaggerate", "brightness", "giant",
+        "physical"
     };
 }
 
@@ -118,5 +121,11 @@ private:
     double fs = 44100.0;
     sk::sa::OutputStage outStage;   // Mix, Output trim, 7.1 / 5.1 / headphone-preview output (SkOutStage.h)
 
+    std::unique_ptr<sk::roomlink::Side> roomSide;   // the live room link with Hollow and Atlas (made last, so it goes first)
+
+public:
+    sk::roomlink::Side* roomLink() { return roomSide.get(); }
+
+private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MasonryAudioProcessor)
 };

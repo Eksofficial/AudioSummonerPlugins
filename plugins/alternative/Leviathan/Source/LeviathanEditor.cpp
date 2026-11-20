@@ -172,7 +172,7 @@ void LeviathanStage::draw (juce::Graphics& g)
     // the depth, in the corner
     g.setColour (P.dim);
     g.setFont (mono (10.0f));
-    g.drawText (juce::String (haveView ? view.depth : 0.0f, 0) + " M", juce::Rectangle<float> (26.0f, kCardH - 40.0f, 90.0f, 14.0f), juce::Justification::centredLeft, false);
+    g.drawText (juce::String (haveView ? view.depth : 0.0f, 0) + " M", juce::Rectangle<float> (80.0f, kCardH - 33.0f, 90.0f, 14.0f), juce::Justification::centredLeft, false);
     if (haveView && view.encMode == 2)
     {
         g.setColour (P.accent);
@@ -187,12 +187,12 @@ LeviathanEditor::LeviathanEditor (LeviathanProcessor& p)
     setStage (stage);
 
     static const struct { int param; const char* label; } dials[8] = {
-        { pSubmerge, "Submerge" }, { pDepth, "Depth" }, { pWhale, "Whale Song" }, { pCreature, "Creature" },
-        { pCreatureLevel, "Level" }, { pCreatureDist, "Distance" }, { pTail, "Tail" }, { pSonar, "Sonar" } };
+        { pSubmerge, "Submerge" }, { pDepth, "Depth" }, { pTail, "Tail" }, { pSonar, "Sonar" },
+        { pWhale, "Whale Song" }, { pCreature, "Creature" }, { pCreatureLevel, "Level" }, { pCreatureDist, "Distance" } };
     for (int i = 0; i < 8; ++i)
     {
-        auto* n = node (dials[i].param, dials[i].label, 22.5f + 45.0f * (float) i);
-        if (dials[i].param == pCreature) { n->choiceFont = 8.0f; n->choiceBoxW = 56.0f; }
+        auto* n = node (dials[i].param, dials[i].label, 45.0f * (float) i, 154.0f);
+        if (dials[i].param == pCreature) { n->choiceFont = 7.5f; n->choiceBoxW = 46.0f; }
     }
 
     button ("CALL IT", [this] { typed.sendCommand (cmdCall); })->setTooltip ("The creature answers your last phrase now (double-click the card too).");

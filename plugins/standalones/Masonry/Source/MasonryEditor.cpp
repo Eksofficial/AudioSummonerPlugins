@@ -32,7 +32,7 @@ namespace
 
     juce::String msText (float ms)
     {
-        return ms >= 1000.0f ? juce::String (ms / 1000.0f, 2) + " s" : juce::String (ms, ms < 10.0f ? 1 : 0) + " ms";
+        return ms >= 1000.0f ? juce::String (ms / 1000.0f, 2) + " s" : (ms < 10.0f ? juce::String (ms, 1) : juce::String (juce::roundToInt (ms))) + " ms";
     }
 
     juce::String angleText (float a)
@@ -942,16 +942,15 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     optionsButton.onClick = [this] { showOptions(); };
     optionsButton.setTooltip ("Extra settings: centre speaker, stereo sources, number of bounces, LFE send.");
 
-    for (auto* b : { &saveRoomButton, &loadRoomButton, &lastRoomButton, &allWallsButton })
+    for (auto* b : { &linkButton, &allWallsButton })
         addChildComponent (*b);
     allWallsButton.onClick = [this] { pickAllWalls(); };
     allWallsButton.setTooltip ("Sets all six surfaces (four walls, floor and ceiling) to one material in one go. You can still change any of them after.");
-    saveRoomButton.onClick = [this] { saveRoom(); };
-    loadRoomButton.onClick = [this] { loadRoom(); };
-    lastRoomButton.onClick = [this] { useLastRoom(); };
-    saveRoomButton.setTooltip ("Saves this room (size, walls, positions, seed) as a .room file that Masonry and Hollow can load. It also becomes the last room.");
-    loadRoomButton.setTooltip ("Loads a .room file made by Masonry or Hollow. Only the room changes: Mix, Output, the headphone preview, the slapback and the movement stay as they are.");
-    lastRoomButton.setTooltip ("Loads the room most recently saved from Masonry or Hollow on this computer. Save a room in Hollow, then press this to give Masonry the same room.");
+    linkButton.onClick = [this]
+    {
+        if (auto* l = proc.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "LINKED" : "UNLINKED"); }
+    };
+    linkButton.setTooltip ("Linked: the room (size, walls, positions, seed) is shared live with every other linked Masonry, Hollow and Atlas on this computer: change it in one and the others follow. Click to unlink this one.");
 
     auto& s = proc.apvts;
     auto sl = [&] (const char* id, juce::Slider& c) { sliderAtts.push_back (std::make_unique<SliderAtt> (s, id, c)); };
@@ -1010,9 +1009,10 @@ void MasonryAudioProcessorEditor::showOptions()
     juce::PopupMenu m;
     m.addItem (1, "Centre speaker", true, proc.raw (mp::UseCentre) > 0.5f);
     m.addItem (2, "Stereo sources (L and R one metre apart)", true, proc.raw (mp::Stereo) > 0.5f);
+    m.addItem (3, "Physical surfaces (shared absorption table)", true, proc.raw (mp::Physical) > 0.5f);
     m.addSeparator();
     m.addSectionHeader ("BOUNCES");
-    for (int i = 1; i <= 3; ++i) m.addItem (10 + i, "Up to " + juce::String (i), true, (int) std::lround (proc.raw (mp::MaxOrder)) == i);
+    for (int i = 1; i <= 4; ++i) m.addItem (10 + i, "Up to " + juce::String (i), true, (int) std::lround (proc.raw (mp::MaxOrder)) == i);
     m.addSeparator();
     m.addSectionHeader ("LFE SEND");
     const float lfe[4] = { 0.0f, 0.25f, 0.5f, 1.0f };
@@ -1024,7 +1024,8 @@ void MasonryAudioProcessorEditor::showOptions()
                          auto& e = *safe;
                          if (r == 1) e.setParamGesture (mp::UseCentre, e.proc.raw (mp::UseCentre) > 0.5f ? 0.0f : 1.0f);
                          else if (r == 2) e.setParamGesture (mp::Stereo, e.proc.raw (mp::Stereo) > 0.5f ? 0.0f : 1.0f);
-                         else if (r >= 11 && r <= 13) e.setParamGesture (mp::MaxOrder, (float) (r - 10));
+                         else if (r == 3) e.setParamGesture (mp::Physical, e.proc.raw (mp::Physical) > 0.5f ? 0.0f : 1.0f);
+                         else if (r >= 11 && r <= 14) e.setParamGesture (mp::MaxOrder, (float) (r - 10));
                          else if (r >= 20 && r <= 23) e.setParamGesture (mp::LfeSend, lfe[r - 20]);
                      });
 }
@@ -1039,61 +1040,13 @@ void MasonryAudioProcessorEditor::setStatus (const juce::String& text, bool ok)
     repaint (panelA.toNearestInt());
 }
 
-void MasonryAudioProcessorEditor::saveRoom()
-{
-    const juce::String text = proc.roomToText();
-    chooser = std::make_unique<juce::FileChooser> ("Save room", lastFolder.getChildFile ("Room.room"), "*.room");
-    chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
-                              | juce::FileBrowserComponent::warnAboutOverwriting,
-                          [safe = juce::Component::SafePointer<MasonryAudioProcessorEditor> (this), text] (const juce::FileChooser& fc)
-                          {
-                              if (safe == nullptr) return;
-                              auto f = fc.getResult();
-                              if (f == juce::File()) return;   // cancelled
-                              f = roomfiles::withRoomExtension (f);
-                              if (! roomfiles::writeText (f, text))
-                              {
-                                  safe->setStatus ("Could not save the room file", false);
-                                  return;
-                              }
-                              safe->lastFolder = f.getParentDirectory();
-                              const bool shared = roomfiles::writeLastRoom (text);
-                              safe->setStatus (shared ? "Room saved" : "Room saved (could not update the last room)", shared);
-                          });
-}
-
-void MasonryAudioProcessorEditor::loadRoom()
-{
-    chooser = std::make_unique<juce::FileChooser> ("Load room", lastFolder, "*.room");
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                          [safe = juce::Component::SafePointer<MasonryAudioProcessorEditor> (this)] (const juce::FileChooser& fc)
-                          {
-                              if (safe == nullptr) return;
-                              const auto f = fc.getResult();
-                              if (f == juce::File()) return;   // cancelled
-                              safe->lastFolder = f.getParentDirectory();
-                              juce::String text;
-                              if (! roomfiles::readText (f, text))        safe->setStatus ("Could not read the file", false);
-                              else if (! safe->proc.applyRoomText (text)) safe->setStatus ("Not a room file", false);
-                              else                                        safe->setStatus ("Room loaded", true);
-                          });
-}
-
-void MasonryAudioProcessorEditor::useLastRoom()
-{
-    if (! roomfiles::lastRoomExists()) { setStatus ("No saved room yet", false); return; }
-    juce::String text;
-    if (! roomfiles::readLastRoom (text))   setStatus ("Could not read the last room", false);
-    else if (! proc.applyRoomText (text))   setStatus ("Not a room file", false);
-    else                                    setStatus ("Last room loaded", true);
-}
-
 void MasonryAudioProcessorEditor::timerCallback()
 {
     proc.getView (view);
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     if (presetBar.overrideName != proc.editorState.userPreset) { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); }
     undo.tick();
+    if (auto* l = proc.roomLink()) { const juce::String t = l->linked() ? "LINKED" : "UNLINKED"; if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
     const bool slap = proc.raw (mp::Mode) > 0.5f;
     if (slap != shownSlap) { shownSlap = slap; applyModeLayout(); }
     undoButton.setEnabled (undo.canUndo());
@@ -1147,7 +1100,7 @@ void MasonryAudioProcessorEditor::applyModeLayout()
     for (auto* k : { &kSDist, &kSLevel, &kSRep, &kSTone, &kSWidth })
         k->setVisible (shownSlap);
     for (auto& m : mats) m->setVisible (! shownSlap);
-    for (auto* b : { &saveRoomButton, &loadRoomButton, &lastRoomButton, &allWallsButton }) b->setVisible (! shownSlap);
+    for (auto* b : { &linkButton, &allWallsButton }) b->setVisible (! shownSlap);
     for (auto* c : std::initializer_list<juce::Component*> { &moveSwitch, &sLoop, &sDoppler, &mSpeed, &mRadius })
         c->setVisible (! shownSlap);
     for (auto* c : std::initializer_list<juce::Component*> { &sSync, &sSlap2, &mS2Dist, &mS2Level, &noteButton })
@@ -1183,12 +1136,13 @@ void MasonryAudioProcessorEditor::resized()
     if (shownSlap)
     {
         FabKnob* knobs[8] = { &kSDist, &kSLevel, &kSRep, &kSTone, &kSWidth, &kPre, &kMix, &kOut };
-        for (int i = 0; i < 8; ++i) knobs[i]->setBounds (14 + 104 * i, y, 104, h);
+        for (int i = 0; i < 8; ++i) { knobs[i]->setScale (1.0f); knobs[i]->setBounds (14 + 104 * i, y, 104, h); }
     }
     else
     {
         FabKnob* knobs[12] = { &kSize, &kDist, &kPre, &kFade, &kReflect, &kExag, &kBright, &kGiant, &kDiffuse, &kSeed, &kMix, &kOut };
-        for (int i = 0; i < 12; ++i) { knobs[i]->labelMinScale = 0.6f; knobs[i]->setBounds (16 + 69 * i, y, 69, h); }   // (1.7: twelve knobs in the strip)
+        for (int i = 0; i < 12; ++i) { knobs[i]->labelMinScale = 0.6f; knobs[i]->setScale (0.9f); knobs[i]->setBounds (16 + 69 * i, y, 69, h); }   // (0.9: a knob is 76 px wide, its cell 69: the arcs were cut flat at the left)
+   // (1.7: twelve knobs in the strip)
     }
 
     echo.setBounds (echoRect);
@@ -1208,9 +1162,7 @@ void MasonryAudioProcessorEditor::resized()
     for (int i = 0; i < 6; ++i)
         mats[i]->setBounds ((int) panelA.getX() + 12 + (i % 3) * 82, (int) panelA.getY() + 23 + (i / 3) * 29, 78, 27);
     allWallsButton.setBounds ((int) panelA.getX() + 170, (int) panelA.getY() + 3, 88, 16);
-    saveRoomButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 83, 70, 17);
-    loadRoomButton.setBounds ((int) panelA.getX() + 88, (int) panelA.getY() + 83, 70, 17);
-    lastRoomButton.setBounds ((int) panelA.getX() + 164, (int) panelA.getY() + 83, 94, 17);
+    linkButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 83, 246, 17);
     sSync.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 26, 246, 20);
     noteButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 54, 120, 34);
 

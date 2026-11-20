@@ -56,7 +56,7 @@ namespace
         "Loot turns any short sound into a pickup, a level-up, a menu blip, a power-up, a heal, an unlock or an error. It plays your sound (or a built-in tink) up a pattern of notes, with a chime, sparkle and shine layered on, a thump under it, and an 8-bit mode.\n\n"
         "The card in the ring shows what it is: the Kind (what the sound is for) sets the pattern and the colour of the whole window, the Rarity (Common to Legendary) sets how far the pattern goes and how big it gets, and Legendary lands on a chord. Under it the notes light up as they play. Click the card to hear it.\n\n"
         "The dials: Root (the key), Step (the time between notes), Your Sound (how much of your own sound), Thump, 8-Bit, and the three layers Chime, Sparkle and Shine, then Loot Level.\n\n"
-        "Buttons: PLAY, ARM INPUT (then hit your input: that hit is recorded as your sound), SOUND (load a sound file, or go back to the built-in tink; you can also drop a file on the card), and LAYERS (record or load your own chime, sparkle and shine, or reset them to the built-in ones). The scroll on the right is the finished loot: drag it into your DAW or game project.\n\n"
+        "Buttons: PLAY, ARM (arm the input, then hit your input: that hit is recorded as your sound), SOUND (load a sound file, or go back to the built-in tink; you can also drop a file on the card), and LAYERS (record or load your own chime, sparkle and shine, or reset them to the built-in ones). The scroll on the right is the finished loot: drag it into your DAW or game project.\n\n"
         "In the gear: Trigger (the Play button, or each hit on the input), Dry Input, Width, Ceiling, RESEED (another take), headphones and the lock.";
 
     //==========================================================================
@@ -429,7 +429,7 @@ LootEditor::LootEditor (LootProcessor& p)
     for (int i = 0; i < 11; ++i) node (d[i].param, d[i].label, (360.0f / 11.0f) * (float) i);
 
     button ("PLAY", [this] { typed.sendCommand (cmdPlay); })->setTooltip ("Play the loot now (or click the card).");
-    armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
+    armButton = button ("ARM", [this] { typed.sendCommand (cmdArm); });
     armButton->setTooltip ("Arm, then hit the input: that hit is recorded as your sound. Click again to cancel. (Off while Lock Randomness is on.)");
     soundButton = button ("SOUND", [this] { soundMenu(); });
     soundButton->setTooltip ("Load a sound file as your sound (or drop one on the card), or go back to the built-in tink.");
@@ -505,7 +505,7 @@ void LootEditor::tick()
         const bool mainArm = st != 0 && slot == 0;
         if (armButton != nullptr)
         {
-            armButton->setButtonText (mainArm ? (st == 2 ? "RECORDING" : "DISARM") : "ARM INPUT");
+            armButton->setButtonText (mainArm ? (st == 2 ? "RECORDING" : "DISARM") : "ARM");
             armButton->setToggleState (mainArm, juce::dontSendNotification);
         }
         if (layersButton != nullptr)

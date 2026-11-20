@@ -690,7 +690,7 @@ ExorcistEditor::ExorcistEditor (ExorcistProcessor& p)
         auto cb = std::make_unique<sk::ui::TextButton> ("CLEAR");
         cb->setTooltip ("Start again: clears what Exorcist has heard (the counts, the take picture and the verdict) and forgets a dropped take and its render. Your settings stay.");
         cb->onClick = [this] { proc.sendCommand (Dsp::cmdResetAnalysis); map.forgetTake(); };
-        plate (std::move (cb), { 656, 186, 188, 24 });
+        plate (std::move (cb), { 656, 162, 188, 20 });
     }
     {
         auto gb = std::make_unique<ExorcistGear>();

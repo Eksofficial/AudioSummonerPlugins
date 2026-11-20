@@ -1477,7 +1477,7 @@ GauntletEditor::GauntletEditor (GauntletProcessor& p)
     dial (0, pFsMix, "Well", 40);
     row (0, pFsDepth, "Depth");
     row (0, pFsRes, "Resonance");
-    limited (note (0, "Low, band or high-pass: the gear.", 3));
+    limited (note (0, "Low, band or high-pass gear.", 3));
 
     wideCard (0, "THE BRAZIER", "heat that bites", art (artBrazier));
     dial (0, pCdMix, "Brazier", 40);

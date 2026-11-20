@@ -23,7 +23,7 @@ Early reflections and slapback from room geometry: the part of a space that tell
 - **Moving source**: Still, Line (A to B), Orbit, Figure-8 or Path, with speed and loop; all reflections glide with it. Doppler is off by default (the delay change is slew-limited); on gives the physical pitch shift.
 - **SLAPBACK**: one wall, one echo: distance (echo = 2d/343 m/s, so 34.3 m is 200 ms) or a tempo-synced note, repeats, tone (darker each repeat), width (repeats walk round the ring), optional second wall.
 **1.7, artistic controls** (neutral by default): **Exaggerate**, **Brightness**, **Giant** (the room sounds up to 10 times bigger). Twelve ready-made rooms for Masonry and Hollow are in `docs/rooms/`.
-**Room link**: SAVE ROOM / LOAD ROOM / USE LAST ROOM share a `.room` text file with Hollow (size, positions, six materials, seed; plus occupancy and openness for Hollow). Saving also writes `LastRoom.room` in the user's Audio Summoner app-data folder.
+**Room link** (1.11.0: live): a LINKED / UNLINKED button shares the room with every other linked Masonry, Hollow and Atlas on the computer (change it in one, the others follow; click to unlink; saved with the session; `SkRoomLink.h`). Before 1.11.0 SAVE ROOM / LOAD ROOM / USE LAST ROOM shared a `.room` text file with Hollow (size, positions, six materials, seed; plus occupancy and openness for Hollow). Saving also writes `LastRoom.room` in the user's Audio Summoner app-data folder.
 Engine: `MasonryDsp.h` (namespace `masonry`). Test: `tests/masonry_test.cpp`. Plan axes: x west to east, y north to south (north is the top of the plan, the listener faces north).
 
 ## Hollow

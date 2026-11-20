@@ -269,7 +269,7 @@ AugurEditor::AugurEditor (AugurProcessor& p)
     static const struct { int param; const char* label; } dials[8] = {
         { pRate, "Rate" }, { pRegular, "Regularity" }, { pRarity, "Rarity" }, { pSpread, "Spread" },
         { pDistance, "Distance" }, { pSense, "Sensitivity" }, { pEvents, "Events" }, { pBed, "Bed" } };
-    for (int i = 0; i < 8; ++i) nodes8[(size_t) i] = node (dials[i].param, dials[i].label, 45.0f * (float) i);
+    for (int i = 0; i < 8; ++i) nodes8[(size_t) i] = node (dials[i].param, dials[i].label, 45.0f * (float) i, i == 4 ? 152.0f : 164.0f);   // the bottom label stays off the frame
 
     armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
     armButton->setTooltip ("Arm, then play the ambience on the track (up to 45 seconds): it is recorded and read. Click again to cancel.");

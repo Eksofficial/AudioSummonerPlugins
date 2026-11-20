@@ -218,6 +218,9 @@ ApothecaryAudioProcessorEditor::ApothecaryAudioProcessorEditor (ApothecaryAudioP
                              [this] { licenseButton.setVisible (false); });
     };
     licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
+    modeButton.onClick = [this] { if (onMode) onMode(); };
+    modeButton.setTooltip ("Back to the choice between Bus and Track. Nothing is lost: every dial keeps its value.");
+    addAndMakeVisible (modeButton);
     proc.gate.recheck();
     licenseButton.setVisible (! proc.gate.isOk());
     addChildComponent (licenseButton);
@@ -426,7 +429,8 @@ void ApothecaryAudioProcessorEditor::resized()
     helpButton.setBounds (462, 8, 24, 24);
     undoButton.setBounds (494, 7, 28, 26);
     redoButton.setBounds (526, 7, 28, 26);
-    licenseButton.setBounds (562, 8, 112, 24);   // (was 130 wide and ran 14 px under the BYPASS switch)
+    licenseButton.setBounds (562, 8, 72, 24);   // (was 112 wide and ran 14 px under the BYPASS switch; Track mode took the room for MODE)
+    modeButton.setBounds (638, 8, 36, 24);
     sBypass.setBounds (kW - 14 - 140 - 18 - 150, 8, 150, 24);
     styleSwitch.setBounds (kW - 14 - 140, 8, 140, 24);
 
@@ -868,7 +872,7 @@ void ApothecaryAudioProcessorEditor::paintSpec (juce::Graphics& g, juce::Rectang
     line ("limiter " + juce::String (s.limiterGrDb, 1) + " dB now, " + juce::String (s.avgLimiterGrDb, 1) + " avg"
           + (layout.groupPresent[gLfe] ? "   LFE " + juce::String (s.lfeLimiterGrDb, 1) : juce::String()), fab::text);
     line ("out " + lufsStr (s.outLoudness) + " LUFS   target " + juce::String (s.target, 1) + " +/-" + juce::String (s.tolerance, 1), fab::text);
-    line ("int. " + lufsStr (s.outIntegrated) + "   LRA " + juce::String (s.outLra, 1) + (s.maxLra > 0.0f ? "/" + juce::String (s.maxLra, 0) : juce::String())
+    line ("int. " + lufsStr (s.outIntegrated) + "   LRA " + juce::String (s.outLra, 1) + (s.maxLra > 0.0f ? "/" + juce::String (juce::roundToInt (s.maxLra)) : juce::String())
           + "   TP " + dbStr (s.outMaxTpDb), fab::text);
     if (! on)                       line ("Turn it on to land the spec", fab::dim);
     else if (s.headroomNeededDb > 0.0f) line ("NEEDS " + juce::String (s.headroomNeededDb, 1) + " dB MORE HEADROOM", apui::badColour(), true);
@@ -982,11 +986,18 @@ void ApothecaryAudioProcessorEditor::paintStrips (juce::Graphics& g)
     // the space the layout leaves empty says where the other groups went
     if (stripsR.getRight() - right > 160.0f)
     {
-        const auto note = juce::Rectangle<float> (right + 20.0f, stripsR.getY() + 20.0f, stripsR.getRight() - right - 40.0f, stripsR.getHeight() - 40.0f);
-        g.setColour (fab::dim);
+        const auto card = juce::Rectangle<float> (right + 12.0f, stripsR.getY(), stripsR.getRight() - right - 12.0f, stripsR.getHeight());
+        g.setColour (fab::barBg.withAlpha (0.5f));
+        g.fillRoundedRectangle (card, 8.0f);
+        g.setColour (fab::border);
+        g.drawRoundedRectangle (card.reduced (0.5f), 8.0f, 1.0f);
+        g.setColour (apui::accent());
+        g.setFont (fab::caps (9.0f));
+        g.drawText (layoutName (layout.nCh).toUpperCase() + " BUS", card.reduced (14.0f, 10.0f).withHeight (16.0f), juce::Justification::centredLeft, false);
+        g.setColour (fab::text.withAlpha (0.75f));
         g.setFont (hintFont (10.0f));
-        g.drawFittedText (layoutName (layout.nCh) + " bus: one group. Centre, LFE, Sides and Rears get their own strips on a 5.1 or 7.1 track "
+        g.drawFittedText ("One group on this layout. Centre, LFE, Sides and Rears get their own strips on a 5.1 or 7.1 track "
                           "(tone, glue depth, level and gain reduction; EDIT opens all of a group's controls).",
-                          note.toNearestInt(), juce::Justification::centredLeft, 4, 0.9f);
+                          card.reduced (14.0f, 10.0f).withTrimmedTop (22.0f).toNearestInt(), juce::Justification::topLeft, 5, 0.9f);
     }
 }

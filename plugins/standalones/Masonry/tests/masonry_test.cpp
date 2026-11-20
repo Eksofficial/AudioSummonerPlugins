@@ -104,6 +104,7 @@ static Params testRoom()
     p.lisX = 6.5f; p.lisY = 4.5f; p.lisZ = 1.6f;
     for (int& m : p.material) m = MatStone;
     p.seed = 0; p.diffuse = 0; p.fadeOutMs = 3000; p.preDelayMs = 0; p.maxOrder = 1;
+    p.physical = 0;   // these tests check the classic table's numbers
     return p;
 }
 

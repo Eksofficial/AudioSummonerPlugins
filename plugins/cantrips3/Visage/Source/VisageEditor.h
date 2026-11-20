@@ -6,7 +6,7 @@
 #include <array>
 
 //==============================================================================
-// Ring-song's old black card with a worn gold border and the hooded figure in verdigris stipple.
+// An old black card with a worn gold border and the hooded figure in verdigris stipple.
 // Where the face should be, the object the voice is spoken through is drawn in light: it glows with the
 // body's ringing, leaks breath through its gap, and throws sparks when the loose parts rattle.
 class VisageStage : public sk::rite::Stage

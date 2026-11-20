@@ -25,8 +25,8 @@
 //   weights) -> one velvet-noise decorrelator per speaker (sparse FIR, 24 ms) -> out
 //
 // DECAY MODEL (the View shows exactly the numbers that set the filters)
-//   Per band b (low <250 Hz uses the 250 Hz alphas, mid the 1 kHz alphas,
-//   high >4 kHz the 4 kHz alphas; crossovers 250 Hz / 4 kHz, Linkwitz-Riley 4):
+//   Per band b (low <350 Hz uses the mean of the 125 and 250 Hz alphas, mid (to 2.8 kHz) the mean of 500 Hz, 1 kHz and 2 kHz, high the mean
+//   of 4 and 8 kHz, all from the shared seven-band table in SkRoom.h; crossovers 350 Hz / 2.8 kHz, Linkwitz-Riley 4):
 //     A_b    = sum_i S_i alpha'_i,b + A_door + A_occ,b
 //     alpha'_i,b = (1 - f_open) alpha_i,b + f_open        (walls only; f_open = 0.3 * openness)
 //     A_door = doorway * 0.1 * min(S_main, S_chamber) / 6 (only when the chamber is on)
@@ -152,6 +152,7 @@ struct Params
 
     // ---- levels ----
     float tailLevelDb = 0.0f;        // -60..+12 dB main room + chamber (<= -60 = off)
+    int   natural = 0;               // 1: the tail sits where physics puts it for the source-listener distance (dry = 1/r), see View.naturalDb and View.criticalDistance
     float lfeSend = 0.0f;            // 0..1 share of the 120 Hz low-passed tail sent to LFE
     float trimDb = 0.0f;             // -24..+12 dB output trim (everything)
 
@@ -200,6 +201,8 @@ struct View
     float volume;           // m^3 main room (after Size)
     float chamberVolume;    // m^3 (0 when off)
     float meanFreePath;     // m, 4V/S of the main room
+    float criticalDistance; // m, where the direct sound and the reverberant field are equally loud (sqrt (S a / (16 pi (1 - a))), mid band)
+    float naturalDb;        // dB, the gain Natural adds to the tail for the current source-listener distance (0 when Natural is off)
     float roomW, roomD, roomH; // m after Size
 };
 
@@ -210,8 +213,9 @@ namespace detail
     constexpr float  kLn60 = 13.815510558f;      // ln(10^6): energy rate * RT60
     constexpr float  kOpenMax = 0.3f;            // max open fraction of each wall
     constexpr float  kDoorMax = 0.1f;            // doorway 1 = 10 % of the smaller room's mean face
-    constexpr float  kAirM[3] = { 0.00023f, 0.00115f, 0.0058f };   // 1/m intensity attenuation
+    constexpr float  kAirM[3] = { 0.00023f, 0.0018f, 0.010f };      // 1/m intensity attenuation (20 C, 50 % RH): ~200 Hz, 500 Hz to 2 kHz, 4 and 8 kHz
     constexpr float  kPerson[3] = { 0.15f, 0.42f, 0.50f };         // m^2 absorption per occupant
+    constexpr double kXoverLow = 350.0, kXoverHigh = 2800.0;   // the decay bands: below 350 Hz (125 and 250 Hz octaves), to 2.8 kHz (500 Hz, 1 kHz, 2 kHz), above (4 and 8 kHz). 2026-11-19: was 250 Hz / 4 kHz
     constexpr int    kCtrl = 32;                 // control period (samples)
     constexpr int    kInjTaps = 71;              // onset injector taps (0..300 ms: 2.5 ms grid to 50 ms, then 5 ms)
     constexpr int    kVelTaps = 30;              // decorrelator taps per channel
@@ -489,7 +493,7 @@ namespace detail
         float scatter;               // cross-group energy exchange rate (1/s)
         float r2, k12, k21;          // chamber mid rate, couplings (1/s)
         float mainOut, chOut, extOut, extE0, extPre;
-        float openArea, doorArea, volume, chamberVolume, mfp, W, D, H, exteriorDb;
+        float openArea, doorArea, volume, chamberVolume, mfp, W, D, H, exteriorDb, critDist, naturalDb;
         bool  chamber;
     };
 } // namespace detail
@@ -526,11 +530,11 @@ public:
         irMask_ = (uint32_t) (n - 1);
         injRing_.assign ((size_t) n, 0.f);
 
-        design (250.0, sr_, co_.lp250, hp250dummy_, co_.ap250);
-        BQ lp4k; design (4000.0, sr_, lp4k, co_.hp4k, co_.ap4k);
+        design (kXoverLow, sr_, co_.lp250, hp250dummy_, co_.ap250);
+        BQ lp4k; design (kXoverHigh, sr_, lp4k, co_.hp4k, co_.ap4k);
         BQ hpl; design (120.0, sr_, lfeLp_, hpl, apDummy_);
         // group delay of the decay filter (AP250 * AP4k) at the band centres
-        const double fc[3] = { 125.0, 1000.0, 8000.0 };
+        const double fc[3] = { 175.0, 1000.0, 6000.0 };
         for (int b = 0; b < 3; ++b)
         {
             const double w0 = 2.0 * kPi * std::min (fc[b], sr_ * 0.4) / sr_, dw = w0 * 0.01;
@@ -603,6 +607,7 @@ public:
         q.onsetMs = fin (q.onsetMs, 40.f, 0.f, 300.f);
         q.stereoIn = q.stereoIn ? 1 : 0;
         q.tailLevelDb = fin (q.tailLevelDb, 0.f, -60.f, 12.f);
+        q.natural = q.natural ? 1 : 0;
         q.lfeSend = fin (q.lfeSend, 0.f, 0.f, 1.f);
         q.trimDb = fin (q.trimDb, 0.f, -24.f, 12.f);
 
@@ -674,7 +679,7 @@ public:
         for (int c = 0; c < kNumOut; ++c) v.outPeakDb[c] = s.peakDb[c];
         v.rtExterior = m.rtExterior; v.exteriorDb = m.exteriorDb;
         v.openArea = m.openArea; v.doorArea = m.doorArea; v.volume = m.volume;
-        v.chamberVolume = m.chamber ? m.chamberVolume : 0.f; v.meanFreePath = m.mfp;
+        v.chamberVolume = m.chamber ? m.chamberVolume : 0.f; v.meanFreePath = m.mfp; v.criticalDistance = m.critDist; v.naturalDb = m.naturalDb;
         v.roomW = m.W; v.roomD = m.D; v.roomH = m.H;
         computeEdc (m, v);
     }
@@ -898,7 +903,24 @@ private:
         const float Dx = ext_.totalDelaySec (sr_);
 
         // output gains: per-speaker power = 13.8155 * stored energy / 7
-        const float tail = dbToLin (p_.tailLevelDb);
+        // Natural: the tail at the level a room of this size and absorption gives it at the distance between source and listener.
+        // Reverberant / direct energy = 16 pi r^2 (1 - a) / (S a) (direct = 1 / r); the engine's tail holds about 0.55 x RT(mid) of energy per unit of input
+        // energy (measured in tests/room_audit.cpp, within about 2 dB from a living room to a cathedral).
+        float naturalG = 1.f;
+        {
+            const float aMid = std::min (Amid / S, 0.98f);
+            const float dx = (p_.srcX - p_.lisX) * p_.sizeScale, dy = (p_.srcY - p_.lisY) * p_.sizeScale, dz = (p_.srcZ - p_.lisZ) * p_.sizeScale;
+            const float r = std::max (1.f, std::sqrt (dx * dx + dy * dy + dz * dz));
+            mo_.critDist = std::sqrt (S * aMid / (16.f * 3.14159265f * std::max (1.f - aMid, 0.02f)));
+            if (p_.natural)
+            {
+                const float ratio = 16.f * 3.14159265f * r * r * (1.f - aMid) / std::max (S * aMid, 1e-3f);
+                naturalG = std::sqrt (ratio / std::max (0.55f * mo_.rt60[1], 1e-3f));
+                naturalG = std::clamp (naturalG, 0.05f, 12.f);
+            }
+            mo_.naturalDb = p_.natural ? 20.f * std::log10 (naturalG) : 0.f;
+        }
+        const float tail = dbToLin (p_.tailLevelDb) * naturalG;
         const float chL = dbToLin (p_.chamberLevelDb);
         const float outL = dbToLin (p_.outsideLevelDb) * dbToLin (o.levelDb);
         gMain_.t = std::sqrt (kLn60 * D1 / 7.f) * tail;

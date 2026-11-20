@@ -45,7 +45,7 @@ namespace
         "It reads the layout of the track: 7.1 has side and rear surrounds, 5.1 folds them into one pair, and a stereo track passes through untouched. With Take From Front at 0 the centre and surrounds are only added, so a fold-down is louder than the input; raise Take From Front (100 keeps the fold-down near the original).";
 
     constexpr float kCardW = 520.0f, kCardH = 420.0f;
-    constexpr float kArtX = 175.0f, kArtY = 56.0f;   // the tree on the card (stage coordinates), 170 x 170 units
+    constexpr float kArtX = 175.0f, kArtY = 70.0f;   // the tree on the card (stage coordinates), 170 x 170 units
 
     // the eight lights, in the kit's slot order (L R C LFE Ls Rs Lsr Rsr): stage coordinates, clear of the dials
     struct Lamp { float x, y; const char* name; };

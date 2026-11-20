@@ -122,19 +122,16 @@ private:
     int index, labelW;
 };
 
-// The third row: the Gait choice and the Walk switch.
-class GaitRow : public juce::Component, public juce::SettableTooltipClient
+// The fourth row: the Walk switch (its own row, so it does not read as part of the Gait choice).
+class WalkRow : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    explicit GaitRow (WayfarerProcessor& p);
-    void resized() override { gait.setBounds (0, 0, 164, getHeight()); }
+    explicit WalkRow (WayfarerProcessor& p);
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
-    void follow() { gait.repaint(); repaint(); }
 
 private:
     WayfarerProcessor& proc;
-    ChoiceRow gait;
 };
 
 //==============================================================================
@@ -159,8 +156,8 @@ private:
     RoadScene scene;
     Exporter exporter;
     ExportChip chip;
-    ChoiceRow surfaceRow, footwearRow;
-    GaitRow gaitRow;
+    ChoiceRow surfaceRow, footwearRow, gaitRow;
+    WalkRow walkRow;
     SeedRow seedRow;
     std::unique_ptr<juce::FileChooser> chooser;
 };

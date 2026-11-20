@@ -260,6 +260,7 @@ juce::String HollowAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "endless")     return "ENDLESS: stretches every decay up to six times and lets it ring for up to two minutes. For a hall that never really ends. 0 is off.";
     if (id == "preDelayMs")  return "Time before the tail starts, in ms. A longer pre-delay keeps the dry sound clear of the tail.";
     if (id == "onsetMs")     return "How long the tail takes to build up after the pre-delay, in ms. 0 starts at once; a long onset swells in.";
+    if (id == "natural")     return "Natural Level: the tail sits where a real room of this size and absorption puts it for the distance between Source and Listener (the direct sound falls with distance, the reverberant field does not, so a far source is wetter). The room's critical distance, where the two are equal, is shown in the readout. Off: the tail is at the Tail dial and ignores distance.";
     if (id == "stereoIn")    return "Off: left and right are mixed into one source feeding the tail. On: left and right feed different parts of the tail, which keeps a wide stereo image.";
     if (id == "tailLevelDb") return "Level of the tail (the main room and the second room together), in dB. At the bottom it is off.";
     if (id == "lfeSend")     return "Share of the low end of the tail sent to the LFE channel. 0 keeps the LFE silent.";
@@ -344,6 +345,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout HollowAudioProcessor::create
     addF (hp::PreDelay, "Pre-delay", 0.0f, 500.0f, 0.1f, d.preDelayMs, "ms", 60.0f);
     addF (hp::Onset, "Onset", 0.0f, 300.0f, 0.1f, d.onsetMs, "ms", 60.0f);
     addB (hp::StereoIn, "Stereo Input", d.stereoIn != 0);
+    addB (hp::Natural, "Natural Level", false);
 
     addF (hp::TailLevel, "Tail Level", -60.0f, 12.0f, 0.1f, d.tailLevelDb, "dB");
     addF (hp::LfeSend, "LFE Send", 0.0f, 1.0f, 0.01f, d.lfeSend, "");
@@ -370,6 +372,11 @@ HollowAudioProcessor::HollowAudioProcessor()
     // a valid View for an editor opened before the first prepareToPlay (like Masonry)
     engine->setParams (readParams());
     engine->prepare (44100.0, chunk);
+
+    // the live room link: Hollow owns everything in the room, occupancy and openings included
+    roomSide = std::make_unique<sk::roomlink::Side> (apvts.state,
+        [this] (sk::room::RoomData& rd) { readParams().toRoom (rd); },
+        [this] (const sk::room::RoomData& rd) { applyRoomText (juce::String (sk::room::toText (rd))); });
 }
 
 bool HollowAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -397,7 +404,7 @@ hollow::Params HollowAudioProcessor::readParams() const
     p.chamberDecay = f (hp::ChamberDecay); p.doorway = f (hp::Doorway); p.chamberLevelDb = f (hp::ChamberLevel);
     p.axisAmount = f (hp::Axis); p.lowDecayMult = f (hp::LowDecay); p.highDecayMult = f (hp::HighDecay);
     p.decayMult = f (hp::Decay); p.brightness = f (hp::Bright); p.endless = f (hp::Endless);
-    p.sourceChamber = n (hp::SourceRoom); p.preDelayMs = f (hp::PreDelay); p.onsetMs = f (hp::Onset); p.stereoIn = n (hp::StereoIn);
+    p.sourceChamber = n (hp::SourceRoom); p.preDelayMs = f (hp::PreDelay); p.onsetMs = f (hp::Onset); p.stereoIn = n (hp::StereoIn); p.natural = n (hp::Natural);
     p.tailLevelDb = f (hp::TailLevel); p.lfeSend = f (hp::LfeSend);
     p.trimDb = 0.0f;   // the output trim is applied here, to dry and tail together
     return p;

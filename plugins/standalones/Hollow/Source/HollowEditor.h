@@ -208,9 +208,6 @@ private:
     void setParamGesture (int idx, float v);
 
     // room link
-    void saveRoom();
-    void loadRoom();
-    void useLastRoom();
     void setStatus (const juce::String& text, bool ok);
 
     HollowAudioProcessor& proc;
@@ -230,13 +227,13 @@ private:
     FabSwitch sChamber, sSource, sPreview;
     std::unique_ptr<HlChoice> mats[6];
     HlChoice chamberMat, outsideType;
-    HlTextButton saveButton { "SAVE ROOM" }, loadButton { "LOAD ROOM" }, lastButton { "USE LAST ROOM" };
+    HlTextButton linkButton { "LINKED" };
     HlTextButton optionsButton { "OPTIONS" }, allWallsButton { "ALL WALLS..." };
     void pickAllWalls();
 
     sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
-    juce::TextButton licenseButton { "ENTER LICENSE KEY" };   // shown only while unlicensed
+    juce::TextButton licenseButton { "ENTER KEY" };   // shown only while unlicensed
     sk::extra::StoreLink storeLink { [] { return grimoire::on() ? grimoire::col::ember : fab::blue; } };
     sk::extra::UndoTracker undo;
     sk::help::Button helpButton;

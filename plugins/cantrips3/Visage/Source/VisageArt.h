@@ -1,6 +1,6 @@
 #pragma once
 
-// Visage art (the hooded figure of the retired Ring-song, kept for its card): a seeded stipple (plain C++, no JUCE).
+// Visage art (the hooded figure): a seeded stipple (plain C++, no JUCE).
 // Drawn in "art units" (170 x 256): a deep hood with a hollow where the face should be,
 // a long robe, two sleeves folded at the waist. The editor turns the dots into an image;
 // the hollow is kept empty (two pinpoints of light are drawn in it live).

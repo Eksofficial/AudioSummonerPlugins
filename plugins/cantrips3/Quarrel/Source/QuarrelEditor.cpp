@@ -231,7 +231,7 @@ QuarrelEditor::QuarrelEditor (QuarrelProcessor& p)
     for (int i = 0; i < 9; ++i) nodes9[(size_t) i] = node (dials[i].param, dials[i].label, 40.0f * (float) i);
 
     button ("FIRE", [this] { typed.sendCommand (cmdFire); })->setTooltip ("Fire a shot (click the map too).");
-    button ("NEXT PROJECTILE", [this] { nextProjectile(); })->setTooltip ("Change what flies: arrow, bolt, bullet, axe, spear, spell, fireball, star.");
+    button ("NEXT SHOT", [this] { nextProjectile(); })->setTooltip ("Change what flies: arrow, bolt, bullet, axe, spear, spell, fireball, star.");
 
     setting (pProjectile, "Projectile");
     setting (pPath, "Path");

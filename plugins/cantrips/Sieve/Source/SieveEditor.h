@@ -36,4 +36,5 @@ private:
     void footer (juce::String& left, juce::String& right) override;
     SieveProcessor& typed;
     SieveScene scene;
+    sk::cantrip::Bar heatBar;   // the Heat bar under the button, with its own label
 };

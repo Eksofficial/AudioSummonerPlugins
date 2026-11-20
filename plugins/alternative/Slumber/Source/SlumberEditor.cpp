@@ -304,13 +304,13 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
         auto b = std::make_unique<sk::ui::TextButton> ("LOOP REC");
         b->setTooltip ("On: record into the loop (up to 5 s). Off: the recorded sound starts looping.");
         b->onClick = [this] { flip (pLoopRec); };
-        recButton = plate (std::move (b), { 708, 180, 98, 26 });
+        recButton = plate (std::move (b), { 708, 180, 86, 26 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("CLEAR");
         b->setTooltip ("Forget the recorded loop.");
         b->onClick = [this] { typed.sendCommand (Dsp::cmdClearLoop); };
-        plate (std::move (b), { 810, 180, 38, 26 });
+        plate (std::move (b), { 798, 180, 50, 26 });
     }
     {
         auto gear = std::make_unique<GearButton>();
@@ -346,13 +346,13 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
     row (0, pReso, "Resonance");
     row (0, pResMix, "Resonator");
     row (0, pResDecay, "Ring decay");
+    row (0, pDrive, "Drive");
 
     wideCard (0, "III ECHO", "what comes back", art (2));
     row (0, pEcho, "Echo");
     row (0, pTime, "Time");
     row (0, pWobbleDepth, "Wobble depth");
     row (0, pWobbleRate, "Wobble rate");
-    row (0, pDrive, "Drive");
     row (0, pNoise, "Noise");
 
     wideCard (0, "IV FOG", "the room and the level", art (3));
