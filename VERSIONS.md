@@ -48,7 +48,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ouroboros | 1.10.3 |
 | | | Farcall | 2.7.5 |
 | | | Penrose | 1.7.3 |
-| | | Changeling | 1.10.0 |
+| | | Changeling | 1.10.1 |
 | | | Wayfarer | 1.6.4 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -121,6 +121,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Version B retired (2026-11-20)
 - HollowB, MasonryB and AtlasB moved to `retired/` (in no CMake line or workflow; Build Version B is gone): the originals have all of their fixes, so B sounded the same and had nothing left to compare. `docs/VERSION_B.md` stays as the record of what changed. The Apothecary Track editor got two reviewer fixes (an ambiguous name, a dangling colour pointer).
+
+### Changeling 1.10.1: the Rite Hand window polished for readability (2026-11-20; drawn by the screenshot tool, sound unchanged)
+- The roll disc readout uses lining digits (the display face drew 80 as "8o"), the rings and spokes are brighter, the disc has a soft fill, the card has a title, the pitch range reads at the two lower corners (-277 ct / +277 ct) and a one-line legend says how to read the disc (around: pitch, out: level, colour: tone, size: hit). The side plate's Amount dial and buttons line up on one centre; the cards use the normal 33 px row spacing. (A try with knobs on the cards and sliders on the plate was dropped.)
 
 ### Changeling 1.10.0: the Rite Hand (wide), a test (2026-11-20; window code not compiled (no JUCE here), not seen; sound unchanged)
 - Changeling moves from the Rite window (560 x 612, dials on a ring) to the **Rite Hand** (900 x 624), a new opt-in layout of the wide Hand (`EditorSpec::riteHand`, `Editor::side()`; nothing else changes): a tall scene card on the left (410 x 292, the roll disc), a side plate beside it (442 x 292: the Mode and Look-ahead lists, the Amount, Cycle and Drift dials, DELTA SOLO and RESET ROLLS) and a shorter row of four cards under both (226 high) (PITCH AND TONE, SPACE AND TIME, THE HITS, THE LOOP) holding every range, Sensitivity, Holdoff, Floor, No-repeat, Cycle, Drift, Seed, Mix and Output. Nothing is in a gear any more. Drag, wheel and double-click on the disc still turn Amount. Built like Reaver 1.4 (a MapBase scene on a card); the layout page (`docs/layouts.html`) has the idea. First build (2026-11-20): it compiled on the first try and the screenshot tool drew it with no layout faults (`website/screens/Changeling.png`); a first attempt with the plate across the top looked like an ordinary wide Hand, so the frame got the riteHand layout; Reaver was redrawn after the kit change and is unchanged.

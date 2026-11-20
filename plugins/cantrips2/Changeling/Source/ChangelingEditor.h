@@ -28,7 +28,7 @@ public:
 
 private:
     void tick() override;
-    static constexpr float kCx = 205.0f, kCy = 148.0f, kS = 1.0f;   // the disc's centre (in the 410 x 292 scene card) and its scale against the old 252 px disc
+    static constexpr float kCx = 205.0f, kCy = 138.0f, kS = 1.0f;   // the disc's centre (in the 410 x 292 scene card) and its scale against the old 252 px disc
     bool onDisc (juce::Point<float> p) const { return std::hypot (p.x - kCx, p.y - kCy) < 135.0f * kS; }
 
     struct Dot { float x, y, size, warm, age; };

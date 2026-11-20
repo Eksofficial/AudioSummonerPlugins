@@ -98,24 +98,33 @@ void ChangelingMap::paint (juce::Graphics& g)
     const juce::Point<float> c (kCx, kCy);
     const auto accent = skc::brass, light = skc::text, dim = skc::dim;
 
-    glow (g, c, 120.0f, accent, 0.05f + 0.22f * levelSm + 0.2f * hitSm);
-    g.setColour (skc::panel.withAlpha (0.8f));
+    g.setColour (accent);   // the card's title
+    g.setFont (captionFont());
+    g.drawText ("THE ROLL DISC", juce::Rectangle<float> (18.0f, 12.0f, 200.0f, 18.0f), juce::Justification::centredLeft, false);
+
+    glow (g, c, 130.0f, accent, 0.08f + 0.22f * levelSm + 0.2f * hitSm);
+    g.setGradientFill (juce::ColourGradient (skc::panel.brighter (0.12f).withAlpha (0.95f), c.x, c.y, skc::panel.withAlpha (0.9f), c.x + 126.0f * kS, c.y, true));
     g.fillEllipse (c.x - 126.0f * kS, c.y - 126.0f * kS, 252.0f * kS, 252.0f * kS);
     for (float r : { 28.0f, 74.0f, 120.0f })
     {
-        g.setColour (skc::border.withAlpha (r == 74.0f ? 0.9f : 0.55f));
+        g.setColour (skc::border.brighter (0.25f).withAlpha (r == 74.0f ? 1.0f : 0.75f));
         g.drawEllipse (c.x - r * kS, c.y - r * kS, r * kS * 2.0f, r * kS * 2.0f, 1.0f);
     }
     for (int k = -3; k <= 3; ++k)
     {
         const float a = (float) k * kPi * 0.25f;
-        g.setColour (skc::border.withAlpha (k == 0 ? 0.9f : 0.4f));
+        g.setColour (skc::border.brighter (0.25f).withAlpha (k == 0 ? 1.0f : 0.5f));
         g.drawLine (juce::Line<float> (onCircle (c, 28.0f * kS, a), onCircle (c, 126.0f * kS, a)), 1.0f);
     }
-    g.setColour (dim.withAlpha (0.8f));
-    g.setFont (captionFont().withHeight (11.0f));
-    g.drawText ("LOWER", juce::Rectangle<float> (c.x - 90.0f, c.y + 112.0f, 70.0f, 14.0f), juce::Justification::centredLeft, false);
-    g.drawText ("HIGHER", juce::Rectangle<float> (c.x + 20.0f, c.y + 112.0f, 70.0f, 14.0f), juce::Justification::centredRight, false);
+    {   // the pitch range at the two ends of the disc, and how to read it
+        const int range = juce::roundToInt (juce::jmax (1.0f, param (pPitch) * amtSm));
+        g.setColour (dim);
+        g.setFont (skc::sans (10.5f, true));
+        g.drawText (juce::String::fromUTF8 ("\xe2\x88\x92") + juce::String (range) + " ct", juce::Rectangle<float> (18.0f, c.y + 100.0f, 96.0f, 14.0f), juce::Justification::centredLeft, false);
+        g.drawText ("+" + juce::String (range) + " ct", juce::Rectangle<float> (296.0f, c.y + 100.0f, 96.0f, 14.0f), juce::Justification::centredRight, false);
+        g.setFont (skc::sans (9.5f).withExtraKerningFactor (0.06f));
+        g.drawText ("AROUND: PITCH    OUT: LEVEL    COLOUR: TONE    SIZE: HIT", juce::Rectangle<float> (10.0f, 270.0f, 390.0f, 14.0f), juce::Justification::centred, false);
+    }
 
     for (const auto& d : dots)   // the sigils, one per hit
     {
@@ -137,11 +146,11 @@ void ChangelingMap::paint (juce::Graphics& g)
     }
 
     g.setColour (light);   // centre readout
-    g.setFont (captionFont().withHeight (24.0f));
-    g.drawText (juce::String (juce::roundToInt (param (pAmount))) + " %", juce::Rectangle<float> (c.x - 50.0f, c.y - 28.0f, 100.0f, 26.0f), juce::Justification::centred, false);
+    g.setFont (skc::sans (28.0f, true));
+    g.drawText (juce::String (juce::roundToInt (param (pAmount))) + " %", juce::Rectangle<float> (c.x - 50.0f, c.y - 30.0f, 100.0f, 32.0f), juce::Justification::centred, false);
     g.setColour (accent);
-    g.setFont (captionFont().withHeight (11.0f));
-    g.drawText ("AMOUNT", juce::Rectangle<float> (c.x - 50.0f, c.y + 1.0f, 100.0f, 14.0f), juce::Justification::centred, false);
+    g.setFont (skc::sans (10.0f, true).withExtraKerningFactor (0.18f));
+    g.drawText ("AMOUNT", juce::Rectangle<float> (c.x - 50.0f, c.y + 4.0f, 100.0f, 14.0f), juce::Justification::centred, false);
 
     // a heartbeat that ticks round the disc once every two seconds and jumps at a hit
     const float a = std::fmod ((float) time * 0.5f, 1.0f) * 2.0f * kPi;
@@ -181,7 +190,6 @@ ChangelingEditor::ChangelingEditor (ChangelingProcessor& p)
       typed (p), map (p)
 {
     setMap (map);   // the scene card (410 x 292)
-    setTightRows();
 
     // ---- the side plate (442 x 292): Mode and Look-ahead on the left, three dials and two buttons on the right
     side (std::make_unique<Caption> ("MODE"), { 16, 8, 120, 18 });
@@ -192,7 +200,7 @@ ChangelingEditor::ChangelingEditor (ChangelingProcessor& p)
     }
     side (std::make_unique<Caption> ("LOOK-AHEAD"), { 16, 112, 130, 18 });
     side (std::make_unique<sk::ui::ChoiceGrid> (proc, pLook, 3), { 12, 132, 200, 50 });
-    side (std::make_unique<sk::ui::Knob> (proc, pAmount, "Amount"), { 250, 6, 100, 96 });
+    side (std::make_unique<sk::ui::Knob> (proc, pAmount, "Amount"), { 286, 10, 100, 96 });
     side (std::make_unique<sk::ui::Knob> (proc, pCycle, "Cycle length"), { 12, 190, 100, 96 });
     side (std::make_unique<sk::ui::Knob> (proc, pDrift, "Drift speed"), { 126, 190, 100, 96 });
     {
@@ -207,13 +215,13 @@ ChangelingEditor::ChangelingEditor (ChangelingProcessor& p)
                 prm->endChangeGesture();
             }
         };
-        deltaButton = side (std::move (b), { 296, 150, 130, 30 });
+        deltaButton = side (std::move (b), { 266, 128, 140, 30 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("RESET ROLLS");
         b->setTooltip ("Start the hit count again from Seed + 0, as it does when playback starts.");
         b->onClick = [this] { typed.sendCommand (cmdReset); };
-        side (std::move (b), { 296, 190, 130, 30 });
+        side (std::move (b), { 266, 166, 140, 30 });
     }
 
     // ---- the four cards: how far a roll may go, and the rest
