@@ -26,6 +26,8 @@ namespace lch
         pCreatureAmt, pClarity, pSquash, pPunch, pCrunch, pSlam,
         // 1.14: pitch tracking can be switched off
         pTracking,
+        // 1.18: mix-ready (appended; sessions that never had them get these defaults)
+        pLeveler, pPolish, pGlue, pWeight,
         kNumParams
     };
 
@@ -55,7 +57,7 @@ namespace lch
         sk::cont   ("ribcage",  "Ribcage",     0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
         sk::cont   ("rasp",     "Rasp",        0.0f, 100.0f, 1.0f, 15.0f, 0, "%"),
         sk::cont   ("dead",     "The Dead",    0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
-        sk::cont   ("rot",      "Rot",         0.0f, 100.0f, 1.0f, 6.0f, 0, "%"),
+        sk::cont   ("rot",      "Rot",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("decay",    "Rot Over Time", kDecays, 0),
         sk::cont   ("width",    "Width",       0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::cont   ("mix",      "Mix",         0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
@@ -106,92 +108,70 @@ namespace lch
         sk::cont   ("crunch",   "Crunch",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("slam",     "Slam",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::toggle ("tracking", "Pitch Tracking", true),
+        sk::cont   ("leveler",  "Leveler",     0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont   ("polish",   "Polish",      0.0f, 100.0f, 1.0f, 80.0f, 0, "%"),
+        sk::cont   ("glue",     "Glue",        0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont   ("weight",   "Weight",      0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
     };
 
-    // Voices that sound right on a plain dry voice, by family.
+    // 1.18: remade for mix-ready use. Creature voices as games make them: a pitch and throat shift, a chest, a little grit, a sub under
+    // it, weight, glue and a limiter; layers (Dead, Doubles, Second, Harmony) only where the creature needs a crowd or a second mouth.
+    // Every preset starts from the clean base below (no Rot, no Dead unless named), then lists what it changes. Levels are matched by
+    // Auto Level; the few Output trims are for the presets that are meant to be a little smaller or bigger.
     inline const std::vector<sk::Preset>& presets()
     {
+        using V = std::vector<std::pair<int, float>>;
+        auto mk = [] (const char* name, V v)
+        {
+            V all { { pRot, 0 }, { pDead, 0 }, { pRasp, 0 }, { pRibcage, 35 } };
+            all.insert (all.end(), v.begin(), v.end());
+            return sk::Preset { name, all };
+        };
         static const std::vector<sk::Preset> p =
         {
             { "Init", {} },
-            // ---- Undead & Tomb
-            { "Undead: The Demilich Crown",   { { pCreature, 2 }, { pPitch, -7 }, { pThroat, -6 }, { pRibcage, 65 }, { pRasp, 16 }, { pDead, 45 },
-                                                { pSub, 40 }, { pHarmony, 25 }, { pInterval, 1 }, { pGrowl, 21 }, { pGrowlType, 1 }, { pEcho, 25 }, { pEchoTime, 340 } } },
-            { "Undead: Ancient Tomb Lich",    { { pCreature, 2 }, { pPitch, -10 }, { pThroat, -7 }, { pRibcage, 75 }, { pRasp, 18 }, { pDead, 50 },
-                                                { pSub, 50 }, { pGrowl, 27 }, { pGrowlType, 1 }, { pEcho, 30 }, { pEchoTime, 440 } } },
-            { "Undead: Ghoul in the Crypt",   { { pCreature, 0 }, { pPitch, -4 }, { pThroat, 1 }, { pRasp, 25 }, { pDead, 15 }, { pRot, 10 },
-                                                { pGrowl, 33 }, { pGrowlType, 3 }, { pTremble, 25 }, { pTrembleRate, 7.5f } } },
-            { "Undead: Phantom Wraith",       { { pCreature, 1 }, { pPitch, 0 }, { pThroat, 4 }, { pRasp, 0 }, { pDead, 60 }, { pRibcage, 20 },
-                                                { pSpirit, 55 }, { pChorus, 45 }, { pChorusRate, 0.35f }, { pEcho, 30 }, { pEchoTime, 540 }, { pEchoFb, 55 },
-                                                { pGrowl, 39 }, { pGrowlType, 4 }, { pPreWhisper, 65 } } },
-            { "Undead: Banshee Death Wail",   { { pCreature, 3 }, { pPitch, 8 }, { pThroat, 6 }, { pRasp, 4 }, { pDead, 50 }, { pSpirit, 75 },
-                                                { pTremble, 50 }, { pTrembleRate, 6.5f }, { pHarmony, 35 }, { pInterval, 2 }, { pGrowl, 27 }, { pGrowlType, 0 } } },
-            { "Undead: Choir of the Damned",  { { pCreature, 2 }, { pPitch, 0 }, { pThroat, 0 }, { pRasp, 0 }, { pDead, 90 }, { pRibcage, 30 },
-                                                { pDoubles, 75 }, { pDoubleCount, 8 }, { pLoose, 70 }, { pChorus, 35 }, { pHarmony, 35 }, { pInterval, 4 } } },
-            { "Undead: Revenant Radio",       { { pCreature, 4 }, { pPitch, -3 }, { pRasp, 18 }, { pDead, 20 }, { pRot, 35 }, { pHex, 35 }, { pHexFreq, 420 },
-                                                { pEcho, 25 }, { pEchoTime, 90 }, { pEchoFb, 35 } } },
-            { "Undead: Whisper in the Dark",  { { pCreature, 1 }, { pPitch, 0 }, { pThroat, 3 }, { pDead, 40 }, { pGrowl, 48 }, { pGrowlType, 4 },
-                                                { pPreWhisper, 95 }, { pMix, 85 }, { pEcho, 25 }, { pEchoTime, 620 }, { pEchoFb, 45 } } },
-            // ---- Demonic & Pit
-            { "Demonic: Archdemon of the Pit", { { pCreature, 5 }, { pPitch, -14 }, { pThroat, -10 }, { pRibcage, 85 }, { pRasp, 27 }, { pDead, 35 },
-                                                { pSub, 75 }, { pSubOct, 1 }, { pGrowl, 39 }, { pGrowlType, 2 }, { pSecond, 8 }, { pSecondPitch, -12 }, { pSecondLevel, 35 } } },
-            { "Demonic: Possessed Exorcism",  { { pCreature, 5 }, { pPitch, -5 }, { pThroat, -3 }, { pRasp, 20 }, { pDead, 40 }, { pMix, 80 },
-                                                { pSecond, 4 }, { pSecondPitch, 8 }, { pSecondLevel, 45 }, { pPossess, 85 }, { pGrowl, 24 }, { pGrowlType, 1 } } },
-            { "Demonic: Hellmouth Legions",   { { pCreature, 5 }, { pPitch, -12 }, { pThroat, -8 }, { pRibcage, 70 }, { pRasp, 25 },
-                                                { pDoubles, 85 }, { pDoubleCount, 8 }, { pLoose, 85 }, { pSub, 60 }, { pGrowl, 33 }, { pGrowlType, 2 }, { pEcho, 20 }, { pEchoTime, 240 } } },
-            { "Demonic: Dual Possession",     { { pCreature, 3 }, { pPitch, 4 }, { pThroat, 4 }, { pRasp, 7 }, { pDead, 25 },
-                                                { pSecond, 6 }, { pSecondPitch, -16 }, { pSecondLevel, 85 }, { pGrowl, 18 }, { pGrowlType, 0 } } },
-            // ---- Primordial Beasts
-            { "Beast: Abyssal Dragon",        { { pCreature, 6 }, { pPitch, -12 }, { pThroat, -10 }, { pRibcage, 85 }, { pRasp, 45 }, { pSub, 65 },
-                                                { pGrowl, 70 }, { pGrowlType, 2 }, { pEcho, 25 }, { pEchoTime, 380 }, { pEchoFb, 35 } } },
-            { "Beast: Blood Orc Warlord",     { { pCreature, 7 }, { pPitch, -6 }, { pThroat, -5 }, { pRibcage, 50 }, { pRasp, 55 }, { pDead, 15 },
-                                                { pGrowl, 60 }, { pGrowlType, 1 }, { pSub, 35 }, { pDoubles, 25 } } },
-            { "Beast: Troll Cavern",          { { pCreature, 7 }, { pPitch, -10 }, { pThroat, -8 }, { pRibcage, 70 }, { pRasp, 40 }, { pGrowl, 65 }, { pGrowlType, 3 },
-                                                { pSub, 55 }, { pSubOct, 0 } } },
-            { "Beast: Goblin Blood Shaman",   { { pCreature, 8 }, { pPitch, 5 }, { pThroat, 7 }, { pRibcage, 10 }, { pRasp, 50 }, { pGrowl, 45 }, { pGrowlType, 0 },
-                                                { pDoubles, 40 }, { pDoubleCount, 4 }, { pEcho, 20 }, { pEchoTime, 120 } } },
-            { "Beast: Swarm of Gremlins",     { { pCreature, 8 }, { pPitch, 6 }, { pThroat, 8 }, { pRasp, 45 }, { pDead, 40 }, { pDoubles, 90 }, { pDoubleCount, 8 },
-                                                { pLoose, 95 }, { pGrowl, 30 }, { pGrowlType, 0 } } },
-            // ---- Cosmic & Eldritch
-            { "Eldritch: Cosmic Maw",         { { pCreature, 10 }, { pPitch, -9 }, { pThroat, -8 }, { pRibcage, 65 }, { pDead, 60 }, { pSub, 55 }, { pSubOct, 1 },
-                                                { pGrowl, 50 }, { pGrowlType, 3 }, { pPreWhisper, 65 }, { pPossess, 40 } } },
-            { "Eldritch: Thing in the Walls", { { pCreature, 10 }, { pPitch, -2 }, { pThroat, 4 }, { pRasp, 25 }, { pDead, 65 }, { pGrowl, 70 }, { pGrowlType, 4 },
-                                                { pPreWhisper, 85 }, { pPossess, 60 }, { pMix, 85 } } },
-            { "Eldritch: Alien Hive Swarm",   { { pCreature, 9 }, { pPitch, 2 }, { pThroat, 4 }, { pRasp, 35 }, { pDoubles, 80 }, { pDoubleCount, 8 }, { pLoose, 40 },
-                                                { pGrowl, 45 }, { pGrowlType, 0 }, { pHex, 25 }, { pHexFreq, 180 } } },
-            // ---- Golems & Constructs
-            { "Machine: Iron War Golem",      { { pCreature, 11 }, { pPitch, -9 }, { pThroat, -6 }, { pRibcage, 55 }, { pSub, 50 }, { pHex, 40 }, { pHexFreq, 85 },
-                                                { pGrowl, 40 }, { pGrowlType, 2 }, { pEcho, 25 }, { pEchoTime, 180 }, { pEchoFb, 25 } } },
-            { "Machine: Broken Automaton",    { { pCreature, 11 }, { pPitch, 0 }, { pRot, 65 }, { pPossess, 65 }, { pRasp, 30 }, { pHex, 30 }, { pHexFreq, 320 } } },
-            // ---- Clean voices (little or no grit: the creature is the pitch, the throat and the room)
-            { "Clean: Deep Lich Voice",       { { pCreature, 2 }, { pPitch, -8 }, { pThroat, -5 }, { pRibcage, 55 }, { pRasp, 0 }, { pDead, 25 }, { pSub, 30 }, { pEcho, 18 }, { pEchoTime, 380 } } },
-            { "Clean: Calm Wraith",           { { pCreature, 1 }, { pPitch, -2 }, { pThroat, 2 }, { pRasp, 0 }, { pDead, 35 }, { pSpirit, 30 }, { pChorus, 20 }, { pChorusRate, 0.3f } } },
-            { "Clean: Regal Revenant",        { { pCreature, 4 }, { pPitch, -4 }, { pThroat, -2 }, { pRibcage, 40 }, { pRasp, 5 }, { pDead, 20 }, { pHarmony, 20 }, { pInterval, 4 } } },
-            { "Clean: Tomb Whisperer",        { { pCreature, 1 }, { pPitch, 0 }, { pThroat, 3 }, { pRasp, 0 }, { pDead, 45 }, { pMix, 70 }, { pEcho, 25 }, { pEchoTime, 520 }, { pEchoFb, 40 } } },
-            { "Clean: Gentle Ghoul",          { { pCreature, 0 }, { pPitch, -3 }, { pThroat, 0 }, { pRasp, 5 }, { pDead, 15 }, { pRibcage, 30 } } },
-            { "Clean: Sorrowful Banshee",     { { pCreature, 3 }, { pPitch, 5 }, { pThroat, 4 }, { pRasp, 0 }, { pDead, 40 }, { pSpirit, 55 }, { pTremble, 25 }, { pTrembleRate, 5.5f } } },
-            { "Clean: Demon Lord, Spoken",    { { pCreature, 5 }, { pPitch, -9 }, { pThroat, -6 }, { pRibcage, 60 }, { pRasp, 8 }, { pSub, 45 }, { pSubOct, 0 }, { pDead, 15 } } },
-            { "Clean: Whispering Pit",        { { pCreature, 5 }, { pPitch, -4 }, { pThroat, -2 }, { pRasp, 0 }, { pDead, 35 }, { pMix, 75 }, { pEcho, 22 }, { pEchoTime, 450 } } },
-            { "Clean: Orc Chieftain",         { { pCreature, 7 }, { pPitch, -5 }, { pThroat, -4 }, { pRibcage, 45 }, { pRasp, 8 }, { pDead, 10 } } },
-            { "Clean: Goblin Merchant",       { { pCreature, 8 }, { pPitch, 4 }, { pThroat, 5 }, { pRasp, 5 }, { pDead, 0 } } },
-            { "Clean: Elder Dragon, Speaking", { { pCreature, 6 }, { pPitch, -10 }, { pThroat, -8 }, { pRibcage, 65 }, { pRasp, 5 }, { pSub, 35 }, { pDead, 20 }, { pEcho, 15 }, { pEchoTime, 420 } } },
-            { "Clean: Eldritch Murmur",       { { pCreature, 10 }, { pPitch, -3 }, { pThroat, 2 }, { pRasp, 0 }, { pDead, 50 }, { pSpirit, 35 }, { pChorus, 30 } } },
-            { "Clean: Ghostly Duet",          { { pCreature, 1 }, { pPitch, 0 }, { pRasp, 0 }, { pDead, 30 }, { pSecond, 3 }, { pSecondPitch, 7 }, { pSecondLevel, 40 } } },
-            { "Clean: Crypt Council",         { { pCreature, 2 }, { pPitch, -3 }, { pRasp, 0 }, { pDoubles, 55 }, { pDoubleCount, 4 }, { pLoose, 35 }, { pDead, 30 } } },
-            { "Clean: Sentinel Construct",    { { pCreature, 11 }, { pPitch, -5 }, { pThroat, -3 }, { pRasp, 0 }, { pRot, 0 }, { pRibcage, 40 } } },
-            { "Clean: Possessed Child",       { { pCreature, 1 }, { pPitch, 6 }, { pThroat, 5 }, { pRasp, 0 }, { pDead, 30 }, { pSecond, 5 }, { pSecondPitch, -7 }, { pSecondLevel, 30 } } },
-            // ---- Game: reactions, tiers, places
-            { "Game: Minion Attack",          { { pCreature, 7 }, { pPitch, -3 }, { pThroat, -3 }, { pRasp, 45 }, { pGrowl, 45 }, { pGrowlType, 1 },
-                                                { pVary, 55 }, { pEnv, 2 } } },
-            { "Game: Elite Pain",             { { pCreature, 4 }, { pPitch, -2 }, { pRasp, 40 }, { pTier, 1 }, { pVary, 45 }, { pEnv, 0 } } },
-            { "Game: Boss Death",             { { pCreature, 5 }, { pSize, 3 }, { pTier, 2 }, { pGrowl, 55 }, { pGrowlType, 2 },
-                                                { pEnv, 1 }, { pEcho, 20 }, { pEchoTime, 420 } } },
-            { "Game: Colossal Roar",          { { pCreature, 6 }, { pSize, 3 }, { pGrowl, 65 }, { pGrowlType, 2 }, { pVary, 35 }, { pEnv, 1 } } },
-            { "Game: Cave Troll Snoring",     { { pCreature, 7 }, { pSize, 2 }, { pIdle, 4 }, { pIdleLevel, 65 }, { pEnv, 1 }, { pGrowl, 30 }, { pGrowlType, 3 } } },
-            { "Game: Crypt Breather",         { { pCreature, 0 }, { pIdle, 2 }, { pIdleLevel, 55 }, { pEnv, 0 }, { pDistance, 25 }, { pRot, 30 } } },
-            { "Game: Distant Banshee Alert",  { { pCreature, 3 }, { pDistance, 70 }, { pEnv, 3 }, { pSpirit, 40 } } },
-            { "Game: Gremlin Taunt",          { { pCreature, 8 }, { pSize, 0 }, { pVary, 70 }, { pEnv, 2 }, { pDoubles, 30 }, { pDoubleCount, 3 } } },
-            { "Game: Cat-Thing Purr",         { { pCreature, 0 }, { pSize, 0 }, { pIdle, 3 }, { pIdleLevel, 60 }, { pEnv, 4 }, { pDistance, 10 } } },
+            // ---- Small and quick: goblins, imps
+            mk ("Goblin: Scrapper",        { { pCreature, 8 }, { pPitch, 5 }, { pThroat, 4 }, { pRibcage, 10 }, { pRasp, 30 }, { pGrowl, 20 }, { pGrowlType, 0 } }),
+            mk ("Goblin: Chieftain",       { { pCreature, 8 }, { pPitch, -2 }, { pThroat, -1 }, { pRibcage, 42 }, { pRasp, 28 }, { pSub, 22 }, { pWeight, 40 }, { pGrowl, 28 }, { pGrowlType, 3 } }),
+            mk ("Imp: Cackler",            { { pCreature, 8 }, { pPitch, 8 }, { pThroat, 7 }, { pRibcage, 5 }, { pRasp, 25 }, { pDoubles, 35 }, { pDoubleCount, 3 }, { pLoose, 30 }, { pTremble, 20 }, { pTrembleRate, 7.5f } }),
+            mk ("Gremlin: Swarm",          { { pCreature, 8 }, { pPitch, 2 }, { pThroat, 2 }, { pRibcage, 20 }, { pRasp, 18 }, { pDoubles, 80 }, { pDoubleCount, 8 }, { pLoose, 90 }, { pWidth, 100 }, { pChorus, 25 } }),
+            // ---- Orcs, trolls, ogres, giants
+            mk ("Orc: Grunt",              { { pCreature, 7 }, { pPitch, -1 }, { pThroat, -2 }, { pRibcage, 38 }, { pRasp, 38 }, { pGrowl, 30 }, { pGrowlType, 1 }, { pSub, 10 } }),
+            mk ("Orc: Warlord",            { { pCreature, 7 }, { pPitch, -8 }, { pThroat, -6 }, { pRibcage, 60 }, { pRasp, 30 }, { pGrowl, 38 }, { pGrowlType, 1 }, { pSub, 32 }, { pWeight, 40 }, { pTier, 1 } }),
+            mk ("Troll: Cave Dweller",     { { pCreature, 7 }, { pPitch, -10 }, { pThroat, -9 }, { pRibcage, 70 }, { pRasp, 12 }, { pGrowl, 40 }, { pGrowlType, 3 }, { pSub, 40 }, { pWeight, 45 }, { pEnv, 1 }, { pSize, 2 } }),
+            mk ("Giant: Mountain",         { { pCreature, 7 }, { pPitch, -4 }, { pThroat, -3 }, { pRibcage, 60 }, { pRasp, 8 }, { pSub, 45 }, { pWeight, 55 }, { pSize, 3 }, { pEnv, 4 }, { pEcho, 18 }, { pEchoTime, 520 }, { pEchoFb, 35 } }),
+            // ---- Demons
+            mk ("Demon: Lesser",           { { pCreature, 5 }, { pPitch, -2 }, { pThroat, 1 }, { pRibcage, 32 }, { pRasp, 38 }, { pGrowl, 22 }, { pGrowlType, 0 }, { pHarmony, 30 }, { pInterval, 0 }, { pWeight, 30 } }),
+            mk ("Demon: Pit Lord",         { { pCreature, 5 }, { pPitch, -5 }, { pThroat, 0 }, { pRibcage, 50 }, { pRasp, 38 }, { pGrowl, 35 }, { pGrowlType, 2 }, { pSub, 30 }, { pWeight, 40 }, { pSecond, 6 }, { pSecondPitch, -12 }, { pSecondLevel, 40 } }),
+            mk ("Demon: Archdemon",        { { pCreature, 5 }, { pPitch, -4 }, { pThroat, -3 }, { pRibcage, 65 }, { pRasp, 30 }, { pGrowl, 30 }, { pGrowlType, 2 }, { pSub, 35 }, { pWeight, 50 }, { pSize, 3 }, { pTier, 2 }, { pDead, 25 }, { pEnv, 1 } }),
+            mk ("Demon: Whispering Tempter", { { pCreature, 5 }, { pPitch, -3 }, { pThroat, -1 }, { pRibcage, 40 }, { pRasp, 5 }, { pDead, 40 }, { pMix, 85 }, { pEcho, 20 }, { pEchoTime, 450 }, { pEchoFb, 40 } }),
+            mk ("Demon: Possessed Host",   { { pCreature, 5 }, { pPitch, 2 }, { pThroat, 1 }, { pRibcage, 30 }, { pRasp, 15 }, { pSecond, 6 }, { pSecondPitch, -12 }, { pSecondLevel, 55 }, { pPossess, 40 } }),
+            // ---- Dragons
+            mk ("Dragon: Young Wyrm",      { { pCreature, 6 }, { pPitch, -6 }, { pThroat, -5 }, { pRibcage, 55 }, { pRasp, 25 }, { pGrowl, 35 }, { pGrowlType, 2 }, { pSub, 25 }, { pWeight, 40 } }),
+            mk ("Dragon: Ancient",         { { pCreature, 6 }, { pPitch, -12 }, { pThroat, -9 }, { pRibcage, 78 }, { pRasp, 20 }, { pGrowl, 42 }, { pGrowlType, 2 }, { pSub, 50 }, { pWeight, 55 }, { pSize, 3 }, { pEnv, 1 } }),
+            mk ("Dragon: Speaking",        { { pCreature, 6 }, { pPitch, -9 }, { pThroat, -7 }, { pRibcage, 62 }, { pRasp, 4 }, { pSub, 30 }, { pWeight, 40 }, { pDead, 18 }, { pEcho, 15 }, { pEchoTime, 420 } }),
+            // ---- The undead
+            mk ("Lich: Archlich",          { { pCreature, 2 }, { pPitch, -7 }, { pThroat, -6 }, { pRibcage, 65 }, { pRasp, 10 }, { pDead, 32 }, { pSub, 30 }, { pWeight, 35 }, { pEcho, 22 }, { pEchoTime, 380 }, { pEchoFb, 35 } }),
+            mk ("Lich: Tomb King",         { { pCreature, 2 }, { pPitch, -8 }, { pThroat, -4 }, { pRibcage, 70 }, { pRasp, 0 }, { pDead, 62 }, { pSub, 35 }, { pWeight, 40 }, { pTier, 2 }, { pEnv, 0 } }),
+            mk ("Ghoul: Crypt Feeder",     { { pCreature, 0 }, { pPitch, -4 }, { pThroat, 1 }, { pRibcage, 30 }, { pRasp, 28 }, { pGrowl, 32 }, { pGrowlType, 3 }, { pTremble, 18 }, { pTrembleRate, 7.5f } }),
+            mk ("Zombie: Shambler",        { { pCreature, 4 }, { pPitch, -4 }, { pThroat, 0 }, { pRibcage, 38 }, { pRasp, 20 }, { pRot, 14 }, { pGrowl, 25 }, { pGrowlType, 3 } }),
+            mk ("Revenant: Fallen Knight", { { pCreature, 4 }, { pPitch, -5 }, { pThroat, -3 }, { pRibcage, 45 }, { pRasp, 6 }, { pDead, 22 }, { pHarmony, 22 }, { pInterval, 4 }, { pSub, 15 }, { pWeight, 30 }, { pEnv, 2 } }),
+            mk ("Wraith: Haunting",        { { pCreature, 1 }, { pPitch, -1 }, { pThroat, 3 }, { pRibcage, 18 }, { pDead, 55 }, { pSpirit, 28 }, { pChorus, 30 }, { pChorusRate, 0.35f }, { pEcho, 28 }, { pEchoTime, 540 }, { pEchoFb, 40 }, { pOutput, 2 } }),
+            mk ("Ghost: Whisper",          { { pCreature, 1 }, { pPitch, 2 }, { pThroat, 5 }, { pRibcage, 10 }, { pDead, 35 }, { pGrowl, 55 }, { pGrowlType, 4 }, { pMix, 85 }, { pEcho, 20 }, { pEchoTime, 620 }, { pEchoFb, 40 }, { pOutput, 3 } }),
+            mk ("Banshee: Wail",           { { pCreature, 3 }, { pPitch, 7 }, { pThroat, 5 }, { pRibcage, 8 }, { pDead, 30 }, { pSpirit, 40 }, { pTremble, 35 }, { pTrembleRate, 6.0f }, { pHarmony, 25 }, { pInterval, 2 } }),
+            // ---- Machines, insects, things from outside
+            mk ("Golem: Stone Guardian",   { { pCreature, 11 }, { pPitch, -9 }, { pThroat, -6 }, { pRibcage, 55 }, { pSub, 35 }, { pWeight, 45 }, { pHex, 18 }, { pHexFreq, 85 }, { pEcho, 15 }, { pEchoTime, 180 }, { pEchoFb, 25 } }),
+            mk ("Construct: Sentinel",     { { pCreature, 11 }, { pPitch, -5 }, { pThroat, -3 }, { pRibcage, 40 }, { pWeight, 25 } }),
+            mk ("Insectoid: Hive Drone",   { { pCreature, 9 }, { pPitch, 0 }, { pThroat, 3 }, { pRibcage, 6 }, { pRasp, 20 }, { pDoubles, 40 }, { pDoubleCount, 4 }, { pLoose, 35 } }),
+            mk ("Insectoid: Hive Queen",   { { pCreature, 9 }, { pPitch, -5 }, { pThroat, -2 }, { pRibcage, 20 }, { pSub, 25 }, { pWeight, 30 }, { pSecond, 10 }, { pSecondPitch, -12 }, { pSecondLevel, 35 }, { pSize, 2 } }),
+            mk ("Eldritch: Elder Thing",   { { pCreature, 10 }, { pPitch, -5 }, { pThroat, -2 }, { pRibcage, 40 }, { pDead, 62 }, { pSub, 30 }, { pWeight, 35 }, { pHex, 22 }, { pHexFreq, 150 }, { pSecond, 11 }, { pSecondPitch, -12 }, { pSecondLevel, 40 }, { pEnv, 2 } }),
+            mk ("Eldritch: Murmuring Voices", { { pCreature, 10 }, { pPitch, -2 }, { pThroat, 2 }, { pRibcage, 25 }, { pDead, 50 }, { pSpirit, 25 }, { pChorus, 30 }, { pPreWhisper, 25 } }),
+            // ---- Game: tiers, places, idles
+            mk ("Game: Minion Attack",     { { pCreature, 0 }, { pPitch, 3 }, { pThroat, 1 }, { pRibcage, 20 }, { pRasp, 45 }, { pGrowl, 38 }, { pGrowlType, 1 }, { pVary, 55 }, { pEnv, 2 } }),
+            mk ("Game: Elite Pain",        { { pCreature, 4 }, { pPitch, 1 }, { pThroat, 2 }, { pRibcage, 30 }, { pRasp, 32 }, { pTier, 1 }, { pVary, 45 }, { pEnv, 0 } }),
+            mk ("Game: Distant Warning",   { { pCreature, 3 }, { pPitch, 3 }, { pThroat, 3 }, { pRibcage, 12 }, { pSpirit, 25 }, { pDistance, 40 }, { pEnv, 3 }, { pOutput, 7 } }),
+            mk ("Game: Sleeping Troll",    { { pCreature, 7 }, { pPitch, -8 }, { pThroat, -6 }, { pRibcage, 55 }, { pSize, 2 }, { pIdle, 4 }, { pIdleLevel, 60 }, { pEnv, 1 }, { pGrowl, 25 }, { pGrowlType, 3 } }),
+            mk ("Game: Crypt Breather",    { { pCreature, 3 }, { pPitch, -3 }, { pThroat, 0 }, { pRibcage, 20 }, { pRasp, 8 }, { pIdle, 2 }, { pIdleLevel, 18 }, { pEnv, 0 }, { pDistance, 15 }, { pOutput, 3 } }),
         };
         return p;
     }
@@ -231,9 +211,9 @@ namespace lch
             case pEchoFb: return "How many times the echo repeats.";
             case pGrowl: return "A growl inside your words (it follows your pitch and loudness).";
             case pGrowlType: return "Vocal Fry (a creaking rattle), Death Growl (the false-cord rattle an octave down), Roar (driven, with breath), Gargle (wet and bubbling) or Hiss (a breathy, snake-like voice).";
-            case pGate: return "Below this level the input is silenced, so room noise and breaths don't become monsters.";
+            case pGate: return "Below this level the input is silenced. Polish also closes the gaps by itself, following your room's noise.";
             case pDeEss: return "Softens harsh S and SH sounds before they're turned into a creature.";
-            case pAutoLevel: return "Keeps the creature about as loud as your voice, whatever the settings.";
+            case pAutoLevel: return "Keeps the creature as loud as your voice (a little above it, measured the way the ear hears loudness, so a deep creature is not quieter than a thin one), whatever the settings.";
             case pSecond: return "A second creature underneath the first, with its own pitch: the possessed double voice.";
             case pSecondPitch: return "The second voice's pitch.";
             case pSecondLevel: return "The second voice's level.";
@@ -253,6 +233,10 @@ namespace lch
             case pPunch: return "Pushes the front of every word forward so the squash does not flatten the attacks. 0 is off. Slam raises it too.";
             case pCrunch: return "Adds a crunchy, aggressive edge to the middle of the voice, like Matterize's Crunch. 0 is off. Slam raises it too.";
             case pTracking: return "On: your pitch is tracked, so every shift stays clean and the voices follow you. Off: no pitch detection at all (saves CPU). The pitch and the voices become fixed shifts from your input as it is (Input behaves as Instrument), the sub is shifted not sung, and the Construct stops locking to its monotone. Same result whatever you play.";
+            case pLeveler: return "Rides your level before the creature hears it, so a quiet take and a loud one give the same creature (it also keeps the growl and the chest steady). Slow, so words keep their shape. 0 is off.";
+            case pPolish: return "Clean-up: closes the gaps so room noise and breaths do not become monsters (it learns how noisy your room is), takes the hiss and fizz off the airy layers (Spirit, whispers, Hiss, Idle), softens Rot's bit crushing and the top of the wet voice. 0 is the old, noisier sound.";
+            case pGlue: return "Glue compression on the creature, after the layers: pulls the loud syllables toward the quiet ones so the voice sits steady in a mix. 0 is off.";
+            case pWeight: return "Bass weight: a little body low down and harmonics on the bass, so the low voice is heard on small speakers too (it follows your level). 0 is off.";
             case pSlam: return "One control for intensity: it raises Squash, Punch and Crunch together and pushes the sound into the ceiling, so the creature hits like a wall. 0 is off. The ceiling still holds the top.";
             default: return "";
         }

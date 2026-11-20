@@ -26,6 +26,16 @@
 //              before you say them: needs a 0.4 s look-ahead) and Possession
 //              (pitch jumps, octave drops, stutters).
 //   Rot      - tape wow and flutter, dropouts, lost bits and a falling lowpass.
+//
+// 1.18, mix-ready (how creature voices are made for games: level, layer, weight, glue, limit; few spectral tricks):
+//   Polish   - an adaptive noise expander on what the creature hears (it learns the room's noise floor, so breaths and room
+//              tone never become monsters), band-limited hiss in Spirit / Hiss / Pre-Whisper / Idle, gentler Rot crushing,
+//              and a soft top (air shelf and low-pass) on the wet voice.
+//   Leveler  - a slow gain rider before the creature, so every take gives the same creature.
+//   Weight   - body and harmonics on the bass (audible on small speakers).
+//   Glue     - a dynamics-relative compressor on the creature after the layers.
+//   Output   - Auto Level now measures loudness the way the ear does (K-weighted) and lands a little above you; the limiter
+//              is the bass-safe one (8 ms look-ahead, true peak).
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
@@ -373,6 +383,17 @@ namespace lch
     };
 
     //==========================================================================
+    // K-weighting (BS.1770: a high shelf and a high-pass), so Auto Level measures loudness as heard and a deep creature is not
+    // quieter than a thin one at the same power.
+    struct KWeight
+    {
+        sk::Biquad shelf, hpf;
+        void prepare (double sr) { shelf.highShelf (sr, 1681.0, 4.0); hpf.highpass (sr, 38.1, 0.5); reset(); }
+        void reset() { shelf.reset(); hpf.reset(); }
+        inline double process (double x) { return hpf.process (shelf.process (x)); }
+    };
+
+    //==========================================================================
     class Dsp
     {
     public:
@@ -401,6 +422,7 @@ namespace lch
             liveRing.init (pwD + 64);
             dryRingL.init (pwD + latD + 64);
             dryRingR.init (pwD + latD + 64);
+            gainRing.init (pwD + latD + 64); nzRing.init (pwD + latD + 64); rawRing.init (pwD + 64); actRing.init (pwD + 64);
             inRing.init ((int) (0.5 * sr));
             voiceRing.init ((int) (0.3 * sr));
             for (auto& r : tape) r.init ((int) (0.03 * sr));
@@ -430,8 +452,22 @@ namespace lch
             wowDrift.set (sr, 2.0);
             reverb.prepare (sr, 2.4, 6661u);
             reverb.setDiffusion (0.6);
-            limiter.prepare (sr);
+            limiter.prepareBassSafe (sr);
             spatial.prepare (sr);
+            kwIn.prepare (sr); kwL.prepare (sr); kwR.prepare (sr);
+            nzAtk = 1.0 - sk::timeCoef (0.002, sr); nzRel = 1.0 - sk::timeCoef (0.060, sr);
+            nzBlockLen = (int) (0.5 * sr);
+            lvAtk = 1.0 - sk::timeCoef (0.020, sr); lvRel = 1.0 - sk::timeCoef (0.250, sr);
+            lvDown16 = 1.0 - sk::timeCoef (0.030 / 16.0, sr); lvUp16 = 1.0 - sk::timeCoef (0.350 / 16.0, sr);
+            glFast = 1.0 - sk::timeCoef (0.012, sr); glRel = 1.0 - sk::timeCoef (0.090, sr); glSlowC = 1.0 - sk::timeCoef (1.2, sr);
+            glDown = 1.0 - sk::timeCoef (0.004, sr); glUp = 1.0 - sk::timeCoef (0.140, sr);
+            wLpA.lowpass (sr, 170.0, 0.7071); wLpB.lowpass (sr, 170.0, 0.7071);
+            wBpHi.lowpass (sr, 900.0, 0.7071); wBpLo.highpass (sr, 90.0, 0.7071);
+            wEnvA = 1.0 - sk::timeCoef (0.005, sr); wEnvR = 1.0 - sk::timeCoef (0.060, sr);
+            spiritLp.lowpass (sr, 7000.0, 0.7071);
+            pwLp.lowpass (sr, 5200.0, 0.7071); pwHp.highpass (sr, 260.0, 0.7071);
+            idleLp.c = sk::lpCoef (3600.0, sr);
+            for (auto& b : polShelf) b.highShelf (sr, 5500.0, 0.0);
             env.set (sr, 0.004, 0.12);
             jawEnv.set (sr, 0.01, 0.08);
             gateEnv.set (sr, 0.001, 0.08);
@@ -452,7 +488,7 @@ namespace lch
 
         void reset()
         {
-            liveRing.clear(); dryRingL.clear(); dryRingR.clear();
+            liveRing.clear(); dryRingL.clear(); dryRingR.clear(); gainRing.clear(); nzRing.clear(); rawRing.clear(); actRing.clear();
             inRing.clear(); voiceRing.clear();
             for (auto& r : tape) r.clear();
             marks.reset();
@@ -464,6 +500,15 @@ namespace lch
             idleBp.reset(); idleBp2.reset(); purrLp.s = 0.0;
             for (auto& l : distLp) l.s = 0.0;
             clHp.reset(); slam.reset();
+            kwIn.reset(); kwL.reset(); kwR.reset();
+            nzFast = 0.0; nzFloor = 3.0e-6; nzOpen = true; nzHold = 0; nzG = 1.0;
+            nzBlocks.fill (1.0); nzBlockMin = 1.0; nzBlockN = 0; nzBlockPos = 0; nzWarm = (int) (0.2 * sr);
+            lvE = 0.0; lvDb = 0.0; lvG = lvGt = 1.0; lvAct = false; lvN = 0;
+            glFastE = glSlowE = 0.0; glG = glT = 1.0; glN = 0;
+            for (auto* f : { &wLpA, &wLpB, &wBpHi, &wBpLo, &spiritLp, &pwLp, &pwHp }) f->reset();
+            wEnv = 0.0; idleLp.s = 0.0;
+            for (auto& l : polLp) l.s = 0.0;
+            for (auto& b : polShelf) b.reset();
             gestOn = false; fireBark = false; gP = gT = gG = gR = 0.0; silentT = 10.0; idleG = 0.0; distS = 0.0;
             varPitch = varThroat = varGrowl = 0.0;
             snap = true; wgS = dgS = 0.0; dynS = 0.0; lvlSlow = 0.0; onsetHold = 0;
@@ -476,7 +521,7 @@ namespace lch
             tracker.reset(); bank.reset(); hissW.reset(); preW.reset();
             dropT = 0; dropGain = 1.0; dropTgt = 1.0; holdN = 0;
             gateG = 1.0; dsG = 1.0; silentN = 0; pwK = -1; pwWait = 0;
-            inPow = wetPow = 0.0; makeup = 1.0;
+            inPow = wetPow = 0.0; makeup = 1.0; mkTime = 0.0;
             possT = 0; possCents = possTgt = 0.0; stutLeft = 0;
             ctl = 0;
             dirty = true;
@@ -562,6 +607,7 @@ namespace lch
             preWhisper = v[pPreWhisper] / 100.0;
             pwOn     = preWhisper > 0.005;
             possess  = v[pPossess] / 100.0;
+            levelerAmt = v[pLeveler] / 100.0; polish = v[pPolish] / 100.0; glueAmt = v[pGlue] / 100.0; tWeight = v[pWeight] / 100.0;
             tracking = v[pTracking] > 0.5f;
             inputVoice = v[pInput] < 0.5f && tracking;   // Voice mode re-speaks pulses at the tracked pitch; without tracking: plain grains
             if (tracking != trackingPrev) { trackingPrev = tracking; tracker.reset(); voicedS = 0.0; }
@@ -581,6 +627,13 @@ namespace lch
                 reverb.set (std::min (2.4, e.size * kSizeRoom[sizeIdx]), e.rt + e.rtDead * tDead, e.damp, e.mod);
                 envSend = e.send; envMain = e.main;
             }
+            // Polish: the soft top of the wet voice, the airy layers' band limits
+            {
+                const double fc = 20000.0 - 9000.0 * polish;
+                for (auto& l : polLp) l.c = sk::lpCoef (fc, sr);
+                for (auto& b : polShelf) b.highShelf (sr, 5500.0, -3.0 * polish);
+                spiritLp.lowpass (sr, 14000.0 - 8000.0 * polish, 0.7071);
+            }
             dirty = false;
         }
 
@@ -599,6 +652,8 @@ namespace lch
             }
             else gateG = 1.0;
             double xc = raw * gateG;
+            // Polish: an adaptive expander that learns the room's noise floor (creature path only; the dry keeps its own gate)
+            xc = cleanIn (xc);
             if (deEss > 0.001)
             {
                 const double hf = deEssHp.process (xc);
@@ -609,6 +664,11 @@ namespace lch
                 dsG += (tgt - dsG) * (tgt < dsG ? 0.05 : 0.002);
                 xc += (dsG - 1.0) * hf;
             }
+            const double xRaw = xc;                        // cleaned, not yet levelled (Auto Level measures this)
+            xc = level (xc);
+            gainRing.push (nzG * lvG);   // what the creature path was given, to follow the delayed dry
+            nzRing.push (nzG);
+            rawRing.push (xRaw); actRing.push (nzOpen && lvE > 4.0e-4 ? 1.0 : 0.0);
             liveRing.push (xc);
             dryRingL.push (inL * gateG);
             dryRingR.push (inR * gateG);
@@ -624,7 +684,11 @@ namespace lch
             if (tracking) tracker.push (x);
             marks.push (x, voicedNow, tracker.f0);
             const double lvl = env.process (x);
-            inPow += (x * x - inPow) * powK;
+            {   // (with Pre-Whisper the creature runs 0.4 s late: what it is matched to is delayed the same)
+                const double k = kwIn.process (pwOn ? rawRing.readInt (pwD) : xRaw);
+                inPow += (k * k - inPow) * powK;
+                actNow = (pwOn ? actRing.readInt (pwD) : (nzOpen && lvE > 4.0e-4 ? 1.0 : 0.0)) > 0.5;
+            }
 
             if (--ctl <= 0) { ctl = kCtl; control (lvl); }
 
@@ -733,7 +797,8 @@ namespace lch
             {
                 hexPh += hexHz / sr;
                 if (hexPh >= 1.0) hexPh -= 1.0;
-                v = v * (1.0 - hex) + v * sk::sin01 (hexPh) * hex * 1.4;
+                const double hx = hex * (1.0 - 0.3 * polish);
+                v = v * (1.0 - hx) + v * sk::sin01 (hexPh) * hx * 1.4;
             }
 
             // ---- sub (synthesised from your tracked pitch while you sing; shifted otherwise) and spirit ----
@@ -749,8 +814,19 @@ namespace lch
             }
             else vSub2.sleep();
             if (spirit > 0.001)
-                v += spiritHp.process (run (vSpirit)) * spirit * (0.9 + 0.25 * rng.bip());
+                v += spiritLp.process (spiritHp.process (run (vSpirit))) * spirit * (0.9 + 0.25 * rng.bip());
             else vSpirit.sleep();
+
+            // ---- weight: body on the bass and harmonics that carry it (level-independent saturation of the low band) ----
+            if (weightAmt > 0.001)
+            {
+                const double lo = wLpB.process (wLpA.process (v));
+                wEnv += (std::abs (lo) - wEnv) * (std::abs (lo) > wEnv ? wEnvA : wEnvR);
+                const double n = lo / (wEnv + 2.0e-3);
+                const double h = (std::tanh (2.2 * n + 0.45) - 0.4219) * wEnv;
+                const double hb = wBpLo.process (wBpHi.process (h));
+                v += hb * weightAmt * 0.9 + lo * weightAmt * 0.28;
+            }
 
             // ---- possession: stutters ----
             stutRing.push (v);
@@ -765,8 +841,9 @@ namespace lch
 
             // the voice so far feeds the chorus, the doubles and the echo
             // 1.13: Creature (a crossfade to your own voice, latency-aligned) and Clarity (your own consonants over the top)
-            if (creatureAmt < 1.0) v += (0.5 * (dL + dR) - v) * (1.0 - creatureAmt);
-            if (clarity > 0.001) v += clHp.process (0.5 * (dL + dR)) * clarity * 0.9;
+            const double dg = gainRing.readInt (pwOn ? pwD + latD : latD);
+            if (creatureAmt < 1.0) v += (0.5 * (dL + dR) * dg - v) * (1.0 - creatureAmt);
+            if (clarity > 0.001) v += clHp.process (0.5 * (dL + dR) * dg) * clarity * 0.9;
             fxRing.push (v);
             double wL = 0.0, wR = 0.0;
 
@@ -848,15 +925,27 @@ namespace lch
             // ---- out: the wet alone, level-matched to you (Auto Level), then the dry ----
             spatial.render (bus, out);
             const int no = spatial.outputs();
+            if (polish > 0.001 || polActive)   // the soft top of the wet voice
+            {
+                polActive = polish > 0.001;
+                for (int i = 0; i < no && i < (int) polLp.size(); ++i)
+                    out[i] = polLp[(size_t) i].process (polShelf[(size_t) i].process (out[i]));
+            }
+            glue (out, no);
             double wp = 0.0;
-            for (int i = 0; i < no; ++i) wp += out[i] * out[i];
+            {
+                const double kl = kwL.process (out[0]), kr = kwR.process (out[1]);
+                wp = kl * kl + kr * kr;
+                for (int i = 2; i < no; ++i) wp += out[i] * out[i];
+            }
             wetPow += (wp * 0.5 - wetPow) * powK;
             wgS += (outGain * mix * (autoLevel ? makeup : 1.0) * std::pow (10.0, -14.0 * distS / 20.0) - wgS) * 0.003;   // far away is quieter (after Auto Level, which would undo it)
             dgS += (outGain * (1.0 - mix) - dgS) * 0.003;
             for (int i = 0; i < no; ++i) out[i] *= wgS;
             if (distS > 0.001) for (int i = 0; i < no && i < (int) distLp.size(); ++i) out[i] = distLp[(size_t) i].process (out[i]);
-            out[0] += dL * dgS;
-            out[1] += dR * dgS;
+            const double dN = polish > 0.001 ? nzRing.readInt (pwOn ? pwD + latD : latD) : 1.0;   // the dry follows the expander too
+            out[0] += dL * dgS * dN;
+            out[1] += dR * dgS * dN;
             if (no >= 2) slam.process (out[0], out[1]);   // 1.13: Squash, Punch, Crunch and Slam (skipped when all are 0)
             limiter.process (out, no);
             outLvl = std::max (outLvl * 0.9997, std::abs (out[0]) + std::abs (out[1]));
@@ -895,6 +984,7 @@ namespace lch
 
     private:
         static constexpr int kCtl = 64;
+        static constexpr double kAutoLift = 1.259;   // Auto Level lands 2 dB above your voice
         static constexpr double kLink = 0.8;        // how far the formants follow the pitch (a lower voice is a bigger creature)
         // Size (Small, Medium, Large, Colossal) and Tier (Minion, Elite, Boss) add to the knobs
         static constexpr double kSizePitch[4] = { 4.0, 0.0, -4.0, -9.0 }, kSizeThroat[4] = { 4.0, 0.0, -4.0, -8.0 };
@@ -984,7 +1074,7 @@ namespace lch
             sm (ribAmt, tRib); sm (rasp, tRasp); sm (dead, tDead); sm (dblAmt, tDbl); sm (subAmt, tSub);
             sm (harmAmt, tHarm); sm (spirit, tSpirit); sm (chorus, tChorus); sm (echoAmt, tEcho);
             sm (hex, tHex); sm (growl, std::max (0.0, std::min (1.0, tGrowl + varGrowl + gG)));
-            sm (distS, tDist);
+            sm (distS, tDist); sm (weightAmt, tWeight);
             pitchS += (pitchSt + varPitch + gP * 0.01 - pitchS) * (cf > 0.5 ? 1.0 : 0.08);
             throatS += (throat + varThroat + gT - throatS) * (cf > 0.5 ? 1.0 : 0.08);
             {
@@ -1135,10 +1225,13 @@ namespace lch
             roarAmNow += (rng.uni() - roarAmNow) * 0.5;
 
             // auto level: the wet follows your level (only while you're there)
-            if (inPow > 1.0e-6 && wetPow > 1.0e-9)
+            // (K-weighted, while your voice is there, and a little above you: +2 dB)
+            if (inPow > 3.0e-7 && wetPow > 1.0e-9 && actNow)
             {
-                const double tgt = sk::clampd (std::sqrt (inPow / wetPow), 0.25, 3.5);
-                makeup += (tgt - makeup) * (dt / 0.8);
+                const double tgt = sk::clampd (std::sqrt (inPow / wetPow) * kAutoLift, 0.03, 10.0);
+                // the first second of voice locks on fast (the creature is at the right level from its first word), then it rides slowly
+                mkTime += dt;
+                makeup += (tgt - makeup) * (dt / (mkTime < 1.2 ? 0.12 : 0.7));
             }
 
             // rot: dropouts, wow
@@ -1152,8 +1245,8 @@ namespace lch
             }
             const double cut = 16000.0 * std::pow (0.12, rotNow);
             rotLpC = sk::lpCoef (cut, sr);
-            bits = rotNow > 0.25 ? std::pow (2.0, 16.0 - 12.0 * (rotNow - 0.25) / 0.75) : 0.0;
-            holdLen = rotNow > 0.4 ? 1 + (int) (5.0 * (rotNow - 0.4) / 0.6) : 1;
+            bits = rotNow > 0.25 ? std::pow (2.0, 16.0 - (12.0 - 5.0 * polish) * (rotNow - 0.25) / 0.75) : 0.0;
+            holdLen = rotNow > 0.4 ? 1 + (int) ((5.0 - 3.5 * polish) * (rotNow - 0.4) / 0.6) : 1;
             possFlash *= 0.93;
         }
 
@@ -1239,8 +1332,9 @@ namespace lch
                     break;
                 }
             }
-            static constexpr double kIdleGain[5] = { 0.0, 1.0, 1.5, 0.55, 1.4 };
-            return y * idleAmp * idleLvl * idleG * 0.16 * kIdleGain[idleType];
+            static constexpr double kIdleGain[5] = { 0.0, 0.9, 1.0, 0.55, 1.0 };   // (1.18: Wheeze and Snore were 1.5 and 1.4)
+            y = y + (idleLp.process (y) - y) * polish;
+            return y * idleAmp * idleLvl * idleG * 0.16 * kIdleGain[idleType] * (1.0 - 0.4 * polish);
         }
 
         // Possession: pitch jumps, octave drops, stutters, more and wilder with the knob.
@@ -1344,9 +1438,92 @@ namespace lch
             const double r = liveRing.readInt (2 * k);
             const double sw = std::pow ((double) k / pwL, 1.6);
             const double fadeOut = std::min (1.0, (pwL - k) / (0.01 * sr));
-            const double y = preW.process (r, rng.bip()) * sw * fadeOut * preWhisper * 1.6;
+            double yw = preW.process (r, rng.bip());
+            yw += (pwLp.process (pwHp.process (yw)) - yw) * polish;
+            const double y = yw * sw * fadeOut * preWhisper * 1.6 * (1.0 - 0.65 * polish);
             if (++pwK >= pwL) { pwK = -1; silentN = 0; }
             return y;
+        }
+
+        // Polish: the noise expander on what the creature hears. It learns the floor (it follows dips fast and rises at most
+        // 6 s window), opens 12 dB above it and closes by up to 20 dB, so room tone and breaths never become monsters.
+        inline double cleanIn (double x)
+        {
+            const double a = std::abs (x);
+            nzFast += (a - nzFast) * (a > nzFast ? nzAtk : nzRel);
+            // the floor: the quietest the voice's envelope got in the last 6 s (twelve half-second blocks)
+            if (nzWarm > 0) --nzWarm; else nzBlockMin = std::min (nzBlockMin, nzFast);   // (not while the envelope is still rising from zero)
+            if (++nzBlockN >= nzBlockLen)
+            {
+                nzBlockN = 0; nzBlocks[(size_t) nzBlockPos] = nzBlockMin; nzBlockPos = (nzBlockPos + 1) % 12; nzBlockMin = 1.0;
+            }
+            if (nzBlockN == 0 || (nzBlockN & 255) == 0)
+            {
+                double m = nzBlockMin;
+                for (double b : nzBlocks) m = std::min (m, b);
+                nzFloor = std::max (m, 3.0e-6);
+            }
+            if (polish < 0.001) { nzG += (1.0 - nzG) * 0.01; nzOpen = true; return x * nzG; }
+            const double thr = nzFloor * 4.0;
+            if (nzFast > thr) { nzOpen = true; nzHold = (int) (0.12 * sr); }
+            else if (nzFast < thr * 0.7 && --nzHold <= 0) { nzOpen = false; nzHold = 0; }
+            const double closed = std::pow (10.0, -34.0 * polish / 20.0);
+            const double tgt = nzOpen ? 1.0 : closed;
+            nzG += (tgt - nzG) * (nzOpen ? 0.012 : 0.0006);
+            return x * nzG;
+        }
+
+        // Leveler: a slow gain rider (down in 30 ms, up in 350 ms), only while the voice is there, toward a steady level.
+        inline double level (double x)
+        {
+            const double a = std::abs (x);
+            lvE += (a - lvE) * (a > lvE ? lvAtk : lvRel);
+            if ((lvN = (lvN + 1) & 15) == 0)   // the slow part, every 16 samples
+            {
+                lvAct = nzOpen && lvE > 4.0e-4;
+                if (levelerAmt > 0.001)
+                {
+                    if (lvAct)
+                    {
+                        const double want = sk::clampd (-19.0 - 20.0 * std::log10 (lvE * 1.1), -12.0, 18.0) * levelerAmt;
+                        lvDb += (want - lvDb) * (want < lvDb ? lvDown16 : lvUp16);
+                    }
+                    else if (lvE < 4.0e-5) lvDb *= 0.9998;
+                }
+                else lvDb *= 0.98;
+                lvGt = std::pow (10.0, lvDb / 20.0);
+            }
+            lvG += (lvGt - lvG) * 0.05;
+            return x * lvG;
+        }
+
+        // Glue: compresses against the voice's own running level (so it works at any level): a 12 ms power detector against a
+        // 1.2 s one, 2 dB above it the compressor starts, ratio 1.4 to 3.2. Linked over all channels.
+        inline void glue (double* o, int n)
+        {
+            if (glueAmt < 0.001 && glG > 0.9999) { glG = 1.0; return; }
+            double pk = 0.0;
+            for (int i = 0; i < n; ++i) pk = std::max (pk, std::abs (o[i]));
+            const double p2 = pk * pk;
+            glFastE += (p2 - glFastE) * (p2 > glFastE ? glFast : glRel);
+            if (glFastE > 1.0e-6) glSlowE += (glFastE - glSlowE) * glSlowC;   // only while there is a voice (-60 dB)
+            if ((glN = (glN + 1) & 7) == 0)   // the logs and powers every 8 samples
+            {
+                double tgt = 1.0;
+                if (glueAmt > 0.001 && glFastE > 1.0e-6)
+                {
+                    const double thr = std::max (glSlowE, 1.0e-6) * 1.6;
+                    if (glFastE > thr)
+                    {
+                        const double over = 10.0 * std::log10 (glFastE / thr);
+                        const double ratio = 1.4 + 1.8 * glueAmt;
+                        tgt = std::pow (10.0, -over * (1.0 - 1.0 / ratio) * (0.6 + 0.4 * glueAmt) / 20.0);
+                    }
+                }
+                glT = tgt;
+            }
+            glG += (glT - glG) * (glT < glG ? glDown : glUp);
+            for (int i = 0; i < n; ++i) o[i] *= glG;
         }
 
         double vibSample()
@@ -1422,7 +1599,27 @@ namespace lch
         bool gateOn = true, gateOpen = true, autoLevel = true;
         sk::Env gateEnv, dsEnvHf, dsEnvAll, liveEnv, voiceEnv;
         sk::Biquad deEssHp;
-        double inPow = 0, wetPow = 0, makeup = 1;
+        double inPow = 0, wetPow = 0, makeup = 1, mkTime = 0;
+
+        // 1.18: mix-ready
+        double levelerAmt = 0.6, polish = 0.8, glueAmt = 0.4, tWeight = 0.25, weightAmt = 0.0;
+        bool polActive = false, actNow = false;
+        KWeight kwIn, kwL, kwR;
+        double nzFast = 0, nzFloor = 1.0e-5, nzG = 1, nzAtk = 0.1, nzRel = 0.001, nzBlockMin = 1.0;
+        std::array<double, 12> nzBlocks {};
+        int nzBlockLen = 24000, nzBlockN = 0, nzBlockPos = 0, nzWarm = 9600;
+        bool nzOpen = true;
+        int nzHold = 0;
+        double lvE = 0, lvDb = 0, lvG = 1, lvAtk = 0.1, lvRel = 0.001, lvDown16 = 0.01, lvUp16 = 0.001, lvGt = 1;
+        int lvN = 0;
+        bool lvAct = false;
+        int glN = 0;
+        double glT = 1, glFastE = 0, glSlowE = 0, glG = 1, glFast = 0.01, glRel = 0.001, glSlowC = 0.0001, glDown = 0.01, glUp = 0.001;
+        sk::Biquad wLpA, wLpB, wBpHi, wBpLo, spiritLp, pwLp, pwHp;
+        double wEnv = 0, wEnvA = 0.01, wEnvR = 0.001;
+        sk::Lp1 idleLp;
+        std::array<sk::Lp1, sk::MaxV> polLp;
+        std::array<sk::Biquad, sk::MaxV> polShelf;
         double powK = 1.0 / 14400.0;   // ~0.3 s
 
         // pitch, throat
@@ -1450,7 +1647,7 @@ namespace lch
         double preWhisper = 0, pwSide = 1;
         bool pwOn = false;
         int pwL = 9600, pwD = 19200, pwK = -1, pwWait = 0, silentN = 0;
-        sk::Ring liveRing, dryRingL, dryRingR;
+        sk::Ring liveRing, dryRingL, dryRingR, gainRing, nzRing, rawRing, actRing;
         Whisperer preW;
         sk::Pan pwPan;
 
