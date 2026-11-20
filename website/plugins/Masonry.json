@@ -30,7 +30,7 @@
    "paras": [
     "Masonry gives a sound the part of a space that tells the ear how big the room is and where you stand. It builds a box-shaped room, places a source and a listener in it, and traces the bounces off the walls, floor and ceiling. Each bounce arrives from the right direction. Three artistic controls, **Exaggerate**, **Brightness** and **Giant**, bend the physics when you want a bigger or clearer room.",
     "It has two modes. **Room** renders early reflections from the room geometry and a material on each of the six surfaces. **Slapback** renders one clean echo off a distant wall, like a canyon, a castle or a street, with repeats and an optional second wall.",
-    "Masonry makes the early reflections only. For the long tail, use its partner **Hollow**. The two share the same room through a **.room file**: save a room in one, load it in the other."
+    "Masonry makes the early reflections only. For the long tail, use its partner **Hollow**. The two share the same room live: while both say **LINKED**, a change in one appears in the other. **Atlas** joins in too."
    ]
   },
   {
@@ -247,7 +247,7 @@
      ],
      [
       "LINKED / UNLINKED",
-      "*.room file",
+      "button",
       "Share the room with Hollow. See below."
      ],
      [
@@ -276,10 +276,11 @@
   {
    "title": "Good to know",
    "bullets": [
-    "**Room file:** the .room text file holds the size, source and listener positions, six materials and the seed. Masonry and Hollow read and write the same format. SAVE ROOM also writes LastRoom.room in the Audio Summoner app-data folder, which USE LAST ROOM loads from either plugin. Loading changes only the room, as one undo step.",
-    "**Ready-made rooms:** twelve .room files (Closet, Tiled Bathroom, Stone Crypt, Dungeon, Bunker, Sewer Pipe, Wooden Hall, Throne Room, Cathedral, Warehouse, Canyon, Forest Clearing) are in the project's docs/rooms folder. Masonry and Hollow both load them, so the early reflections and the tail are one space.",
+    "**Live room link:** every Masonry, Hollow and Atlas on the computer shares one room (size, positions, materials, seed). Change it in one and the others follow within a tenth of a second. The LINKED button in each window turns it off for that instance; new instances start linked and join the room the others are in. The old SAVE ROOM, LOAD ROOM and USE LAST ROOM buttons are gone.",
+    "**Ready-made rooms:** twelve .room text files (Closet, Tiled Bathroom, Stone Crypt, Dungeon, Bunker, Sewer Pipe, Wooden Hall, Throne Room, Cathedral, Warehouse, Canyon, Forest Clearing) are in the project's docs/rooms folder as a reference.",
     "**Licence:** one-time key, entered in the window (works offline). **Latency:** 0 ms. **CPU:** light. Every control is automatable; settings are saved with the project.",
-    "**Layouts:** mono or stereo input (the first two channels are used). Outputs: 7.1 (L R C LFE Lb Rb Ls Rs), 5.1 (sides and rears share the surrounds) or stereo (always the headphone preview)."
+    "**Layouts:** mono or stereo input (the first two channels are used). Outputs: 7.1 (L R C LFE Lb Rb Ls Rs), 5.1 (sides and rears share the surrounds) or stereo (always the headphone preview).",
+    "**Physical Surfaces** (1.10, in the options menu, on by default): a surface's reflection follows its real absorption in seven octave bands, so stone stays bright and loud, wood and plaster lose their highs, and tapestry and carpet soak the reflections up. Off gives the older, deader table. **Bounces** go up to 4 (the default); the scatter of a wall follows its material (rough stone scatters little, carpet a lot). Sessions saved before 1.10 sound a little different."
    ]
   },
   {
@@ -306,10 +307,10 @@
   ],
   "notes": [
    "Licensed, one key (works offline).",
-   "Exaggerate, Brightness and Giant bend the room beyond physics; twelve ready-made .room files load in Masonry and Hollow.",
+   "Exaggerate, Brightness and Giant bend the room beyond physics.",
    "Zero latency. 24 factory presets.",
    "Outputs 7.1, 5.1 or stereo (stereo is always the headphone preview).",
-   "Shares its .room file with Hollow, which adds the late tail.",
+   "Linked live with Hollow and Atlas: change the room in one and the others follow.",
    "Hover any control for a tooltip."
   ]
  }

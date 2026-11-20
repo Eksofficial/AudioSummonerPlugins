@@ -2136,10 +2136,10 @@ namespace sk::ui
             return place (page, std::move (r), 22, 26);
         }
 
-        ChoiceGrid* choices (int page, int param, int cols)
+        ChoiceGrid* choices (int page, int param, int cols, int rowH = 25)   // rowH: opt-in, for a card that is short of room
         {
             const int n = proc.info (param).numChoices;
-            const int h = 25 * ((n + cols - 1) / cols);
+            const int h = rowH * ((n + cols - 1) / cols);
             auto r = std::make_unique<ChoiceGrid> (proc, param, cols);
             return place (page, std::move (r), h, h + 6);
         }

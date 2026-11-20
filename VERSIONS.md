@@ -76,17 +76,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 1.1.1 |
 | | | Puppeteer | 1.4.3 |
 | | | Whorl | 1.1.1 |
-| | | Atlas | 1.2.0 |
+| | | Atlas | 1.2.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.1 | | |
-| Apothecary | 1.3.1 | | |
+| Apothecary | 1.3.2 | | |
 | Masonry | 1.12.1 | | |
 | Hollow | 1.10.0 | | |
 | Pan71 | 1.5.2 | Sieve | 1.8.4 |
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Atlas 1.2.1 and Apothecary 1.3.2: UI fixes from the screenshot check (2026-11-20)
+- Atlas: the Outdoor chooser overflowed THE ECHOES card onto its title; it is now 3 columns of shorter cells (new opt-in `rowH` on the kit's `choices()`), and three toggle labels that were cut (Walk the Path, Outdoor Echoes, Auto Timing) are shorter. Apothecary: the Bus / Track picker's text was cut off at the card's edge; it now wraps. No sound changes.
 
 ### Version B retired (2026-11-20)
 - HollowB, MasonryB and AtlasB moved to `retired/` (in no CMake line or workflow; Build Version B is gone): the originals have all of their fixes, so B sounded the same and had nothing left to compare. `docs/VERSION_B.md` stays as the record of what changed. The Apothecary Track editor got two reviewer fixes (an ambiguous name, a dangling colour pointer).

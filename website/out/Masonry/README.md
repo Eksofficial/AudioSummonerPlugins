@@ -22,15 +22,15 @@ Masonry builds the early reflections of a box-shaped room from its size, materia
 3. Drag the source and listener dots, and click a wall to change its material.
 4. Try Giant, Exaggerate and Brightness to make the room bigger, clearer or darker.
 5. Switch Mode to Slapback for a single echo off a distant wall.
-6. SAVE ROOM to share the room with Hollow.
+6. LINKED shares the room with Hollow and Atlas.
 
 ## Good to know
 
 - Licensed, one key (works offline).
-- Exaggerate, Brightness and Giant bend the room beyond physics; twelve ready-made .room files load in Masonry and Hollow.
+- Exaggerate, Brightness and Giant bend the room beyond physics.
 - Zero latency. 24 factory presets.
 - Outputs 7.1, 5.1 or stereo (stereo is always the headphone preview).
-- Shares its .room file with Hollow, which adds the late tail.
+- Linked live with Hollow and Atlas: change the room in one and the others follow.
 - Hover any control for a tooltip.
 
 ## More

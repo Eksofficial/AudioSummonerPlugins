@@ -487,16 +487,16 @@ AtlasEditor::AtlasEditor (AtlasProcessor& p)
 
     wideCard (0, "THE WALK", "a timed path");
     dial (0, pPathSpeed, "Speed");
-    toggle (0, pPathOn, "Walk the Path"); choices (0, pPathLoop, 3); toggle (0, pPathSync, "Follow Host"); row (0, pPathCount, "Waypoints");
+    toggle (0, pPathOn, "Walk Path"); choices (0, pPathLoop, 3); toggle (0, pPathSync, "Follow Host"); row (0, pPathCount, "Waypoints");
 
     wideCard (0, "THE ECHOES", "outdoors");
     dial (0, pEchoRefl, "Level");
-    toggle (0, pEchoOn, "Outdoor Echoes"); row (0, pEchoDist, "Surface 1"); row (0, pEchoDist + 1, "Surface 2"); choices (0, pOutdoor, 1);
+    toggle (0, pEchoOn, "Echoes"); row (0, pEchoDist, "Surface 1"); row (0, pEchoDist + 1, "Surface 2"); choices (0, pOutdoor, 3, 18);
 
     wideCard (0, "THE SEAL", "what leaves");
     dial (0, pOutput, "Output");
     row (0, pCeiling, "Ceiling");
-    toggle (0, pAutoTime, "Auto Timing"); row (0, pTimeScale, "Timing Scale");
+    toggle (0, pAutoTime, "Auto Time"); row (0, pTimeScale, "Timing Scale");
 
     finish();
 }

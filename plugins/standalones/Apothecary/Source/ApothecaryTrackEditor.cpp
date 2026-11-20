@@ -31,7 +31,10 @@ void apui::ModePicker::paint (juce::Graphics& g)
         g.setColour (fab::dim); g.setFont (fab::caps (9.0f));
         g.drawText (juce::String (c[i].kicker).toUpperCase() + (cur ? "   (now)" : ""), r.withTrimmedTop (50.0f).withHeight (16.0f).reduced (20.0f, 0.0f), juce::Justification::centredLeft, false);
         g.setColour (fab::text); g.setFont (fab::sans (10.5f, false));
-        for (int k = 0; k < 4; ++k) g.drawText (c[i].body[k], juce::Rectangle<float> (r.getX() + 20.0f, r.getY() + 78.0f + 20.0f * (float) k, r.getWidth() - 36.0f, 18.0f), juce::Justification::centredLeft, false);
+        {
+            juce::String all; for (int k = 0; k < 4; ++k) all += juce::String (k ? " " : "") + c[i].body[k];   // one paragraph, wrapped to the card
+            g.drawFittedText (all, juce::Rectangle<float> (r.getX() + 20.0f, r.getY() + 78.0f, r.getWidth() - 40.0f, 84.0f).toNearestInt(), juce::Justification::topLeft, 5, 1.0f);
+        }
     }
 }
 

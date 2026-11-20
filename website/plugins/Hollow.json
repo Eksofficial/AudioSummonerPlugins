@@ -29,7 +29,7 @@
    "title": "What it is",
    "paras": [
     "Hollow is a surround reverb tail for sound design and games. You do not set a decay time. You set the room: its size, the material of each wall, the floor and the ceiling. The decay in the lows, mids and highs follows from that. A stone vault rings long and bright. A tapestry room dies fast and dark.",
-    "It makes the **tail only**. Pair it with Masonry, which makes the early reflections. Both share one .room file.",
+    "It makes the **tail only**. Pair it with Masonry, which makes the early reflections. While both say **LINKED** they share one room live; Atlas uses Hollow's tail for each of its rooms.",
     "Four things a plain reverb lacks: a **coupled room** (two decay slopes), **openings** (doors and windows that shorten the tail and let an outside echo in), **anisotropy** (a corridor rings along its length) and **occupancy** (people and furniture soak up sound)."
    ]
   },
@@ -125,9 +125,9 @@
       "Sets all six surfaces to one material."
      ],
      [
-      "Save room / Load room / Use last room",
-      "",
-      "Writes or reads a .room file. Saving also sets the last room that Masonry and Hollow share. Loading is one undo step."
+      "Room link: LINKED / UNLINKED",
+      "button",
+      "Shares the room (size, walls, positions, seed) with every linked Masonry and Hollow on the computer, live. Unlink it to work on a separate room. It replaces Save room, Load room and Use last room."
      ],
      [
       "Occupancy",
@@ -292,6 +292,15 @@
    }
   },
   {
+   "title": "New in 1.8 to 1.10",
+   "bullets": [
+    "**Live room link** with Masonry and Atlas (a LINKED / UNLINKED button replaces Save, Load and Use last room).",
+    "**Seven-band decay** (125 Hz to 8 kHz): the decay of each band follows the walls' real absorption, with air absorption per band. The crossovers moved to 350 Hz and 2.8 kHz, so the mids are cleaner. Sessions saved before 1.10 sound a little different: a shorter top and a longer low end.",
+    "**Auto Timing** (on for new instances): Pre-delay and Onset scale a time that follows the room's size, so a big room starts later by itself.",
+    "**Natural Level** (options menu, off by default): the tail sits where a room of this size and absorption would put it for the distance between Source and Listener (6 dB per doubling)."
+   ]
+  },
+  {
    "title": "New in 1.7.0",
    "bullets": [
     "Presets glide between rooms much faster.",
@@ -323,7 +332,7 @@
   ],
   "notes": [
    "Tail only. Use Masonry for early reflections.",
-   "Save and load .room files to share a room with Masonry.",
+   "Linked live with Masonry and Atlas: change the room in one and the others follow.",
    "Zero latency, licensed.",
    "On a stereo output you hear the headphone preview."
   ]

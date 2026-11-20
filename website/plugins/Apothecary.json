@@ -1,6 +1,6 @@
 {
  "name": "Apothecary",
- "tagline": "A mix doctor for game, film and music buses: it listens, tells you what is wrong in plain words, and fixes it, from mono to 7.1.",
+ "tagline": "A mix doctor for game, film and music: a bus doctor (mono to 7.1) and a per-track doctor that listens, says what is wrong in plain words, and fixes it.",
  "stats": [
   [
    "20",
@@ -30,6 +30,18 @@
    "paras": [
     "Apothecary is a mix-bus insert for game, film and music mixes. It has four angles in one signal path, and each can be used on its own: the **Doctor** (a slow analysis of what goes in and what comes out, with a verdict and up to six one-line problems, each with a severity and a fix), the **Surround Bus Chain** (tone per speaker group, a linked glue compressor, width and surround balance, mono bass, dialogue lift, LFE management and a bus limiter), the **Spec Master** (pick a delivery target; a slow loudness rider and a true-peak limiter bring the mix to it, with a report), and four **Macros** (Weight, Air, Depth and Punch, each driving several modules at the same loudness).",
     "It works on mono, stereo, 5.1 and 7.1 with the output always the same layout as the input, and places the channels by type, so a host's channel order does not matter."
+   ]
+  },
+  {
+   "title": "Two modes: Bus and Track",
+   "paras": [
+    "The first time a copy of Apothecary opens, it asks **how you will use it**. The choice is saved with the session; the **MODE** button in the header brings you back to the choice, and every dial keeps its value. Sessions saved before this open as **Bus**.",
+    "**Bus** is the mix doctor described below: mono to 7.1, a verdict, fixes, and a delivery spec.",
+    "**Track** is a doctor for one voice, hit or ambience (mono or stereo). You pick a **Role** (Dialogue, Narration, Impact / SFX, Foley, Ambience, Music, General), play a few seconds, and press **LISTEN AND SET**. The chain is a Rumble Filter, five tone dials (Weight, Warmth, Body, Presence, Air), De-ess, Punch (a transient shaper), Level (a gentle leveler), Hold Loudness (a slow rider on the loudness), Width, Output and a limiter at the Ceiling. LISTEN AND SET moves the dials toward what that role should sound like, in one undo step, and writes a reason for each move. The dials stay yours; FORGET clears what it heard."
+   ],
+   "bullets": [
+    "Track mode adds latency that follows its chain; Bus mode's latency is unchanged.",
+    "The Doctor's targets for each role are first guesses; adjust the dials after it has set them."
    ]
   },
   {

@@ -27,7 +27,7 @@ Hollow is a surround reverb tail built from a room you describe: its size and th
 ## Good to know
 
 - Tail only. Use Masonry for early reflections.
-- Save and load .room files to share a room with Masonry.
+- Linked live with Masonry and Atlas: change the room in one and the others follow.
 - Zero latency, licensed.
 - On a stereo output you hear the headphone preview.
 
