@@ -27,8 +27,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.4.1 | Gauntlet | 1.13.2 |
 | Upmix71 | 1.6.1 | Castbound | 1.12.1 |
-| Matterize | 1.5.2 | Leviathan | 1.11.2 |
-| Warband | 1.7.1 | Loot | 2.1.1 |
+| Matterize | 1.5.2 | Leviathan | 1.11.3 |
+| Warband | 1.7.1 | Loot | 2.1.2 |
 | Beastiary | 1.13.1 | Lich | 1.17.1 |
 | Siegecraft | 2.3.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.14.2 |
@@ -40,40 +40,40 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.4.0 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.8.1 |
-| Legion | 3.3.1 | Corruption | 1.8.1 |
-| Inferno | 1.6.0 | Congregation | 1.9.0 |
-| Liturgy | 1.11.2 | Ono | 1.8.1 |
-| Harbinger | 1.16.2 | Grindstone | 1.9.0 |
-| | | Tongues | 1.8.1 |
-| | | Ouroboros | 1.10.0 |
+| Legion | 3.3.1 | Corruption | 1.8.2 |
+| Inferno | 1.6.0 | Congregation | 1.9.1 |
+| Liturgy | 1.11.2 | Ono | 1.8.2 |
+| Harbinger | 1.16.2 | Grindstone | 1.9.1 |
+| | | Tongues | 1.8.2 |
+| | | Ouroboros | 1.10.1 |
 | | | Farcall | 2.7.3 |
-| | | Penrose | 1.7.0 |
-| | | Changeling | 1.9.1 |
+| | | Penrose | 1.7.1 |
+| | | Changeling | 1.9.2 |
 | | | Wayfarer | 1.6.2 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.9.1 |
-| | | Plate | 1.7.0 |
-| | | Undercroft | 1.8.0 |
+| | | Quarrel | 1.9.2 |
+| | | Plate | 1.7.1 |
+| | | Undercroft | 1.8.1 |
 | | | Conflux | 1.17.1 |
 | | | Vessel | 1.12.3 |
 | | | Exorcist | 1.4.2 |
 | | | Herald | 1.2.3 |
 | | | Coven | 1.5.4 |
 | | | Masquerade | 1.5.2 |
-| | | Aether | 1.5.4 |
+| | | Aether | 1.5.5 |
 | | | Reaver | 1.6.1 |
-| | | Revenant | 1.6.1 |
+| | | Revenant | 1.6.2 |
 | | | Slumber | 0.8.4 |
-| | | Canopy | 1.2.1 |
+| | | Canopy | 1.2.2 |
 | | | Leyline | 1.2.2 |
-| | | Hallmark | 1.1.0 |
-| | | BellOfSilence | 1.3.1 |
-| | | Aeolus | 1.1.1 |
-| | | Temper | 1.1.1 |
-| | | Shroom | 1.2.1 |
-| | | Visage | 1.1.1 |
-| | | Augur | 1.1.1 |
+| | | Hallmark | 1.1.1 |
+| | | BellOfSilence | 1.3.2 |
+| | | Aeolus | 1.1.2 |
+| | | Temper | 1.1.2 |
+| | | Shroom | 1.2.2 |
+| | | Visage | 1.1.2 |
+| | | Augur | 1.1.2 |
 | | | Puppeteer | 1.4.3 |
 | | | Whorl | 1.1.1 |
 | | | Atlas | 1.3.1 |
@@ -87,6 +87,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Rite settings sliders follow the mouse (2026-11-20; kit fix, 23 Rite plugins bumped by a patch: Aeolus 1.1.2, Aether 1.5.5, Augur 1.1.2, BellOfSilence 1.3.2, Canopy 1.2.2, Changeling 1.9.2, Congregation 1.9.1, Corruption 1.8.2, Grindstone 1.9.1, Hallmark 1.1.1, Leviathan 1.11.3, Loot 2.1.2, Ono 1.8.2, Ouroboros 1.10.1, Penrose 1.7.1, Plate 1.7.1, Quarrel 1.9.2, Revenant 1.6.2, Shroom 1.2.2, Temper 1.1.2, Tongues 1.8.2, Undercroft 1.8.1, Visage 1.1.2)
+- The sliders in a Rite's settings page (the gear drawer: `Row` in `SkRite.h`) were offset from the mouse: the track is drawn from x 156 to width - 64, but JUCE worked out the value over the whole component. A click and a drag now use the drawn track, so the knob sits under the pointer and a click jumps to it. Choice rows still snap on a click. No sound changes; drawn and compiled on Linux, but the dragging itself was not tried with a real mouse here.
 
 ### Atlas 1.3.1 and Apothecary 1.3.3: fixes from the screenshot check (2026-11-20)
 - Atlas 1.3.1: the six cards opened empty, because `resized()` ran inside `setSize()` before the panels existed; the constructor now lays them out. Apothecary 1.3.3: the MODE button in Bus mode was cut to "M..." (it is wider); in Track mode the balance chart's legend sat on the band labels (it is at the top of the chart), the Doctor's status text was cut (it wraps over two lines and says less) and the last value in the bottom strip touched the border. `tools/screenshots` can now draw a plugin with one saved-state attribute set (`set:mode=2`), which is how both Apothecary modes were drawn. No sound changes.
