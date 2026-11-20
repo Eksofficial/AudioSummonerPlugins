@@ -73,7 +73,7 @@ footer{padding:30px 0 60px;color:var(--dim);font-size:.85rem;border-top:1px soli
 '''
 out=['<title>Summoner Layout Gallery</title><meta name="claude:viewport-fit-sides" content="cover"><style>',css,'</style><div class="wrap">']
 out.append('<header><h1>Audio Summoner: the layouts</h1><p>Every plugin window in the repo, grouped by the frame it is built on. The pictures are the real windows drawn by <code>tools/screenshots</code>; tap one to see it larger.</p></header>')
-out.append('<nav>'+''.join('<a href="#g%d">%s</a>'%(i,html.escape(g[0])) for i,g in enumerate(groups))+'<a href="#gX">Rite Hand</a></nav>')
+out.append('<nav>'+''.join('<a href="#g%d">%s</a>'%(i,html.escape(g[0])) for i,g in enumerate(groups))+'<a href="#gX">Rite Hand</a><a href="#gY">Three more ideas</a></nav>')
 for i,(title,size,desc,names,w,note) in enumerate(groups):
     out.append('<section id="g%d"><h2>%s<small>%s px</small></h2><p>%s</p>'%(i,html.escape(title),size,html.escape(desc)))
     if note: out.append('<p class="note">%s</p>'%html.escape(note))
@@ -112,6 +112,28 @@ out.append('<section id="gX"><h2>Rite Hand (wide)<small>900 × 624 PX · FIRST B
  '<figure class="m">'+A+'<figcaption><span class="tag">A</span>Wide, 900 × 624</figcaption><p class="d">The card replaces the Hand\'s plate as the first thing you see. Macros and the preset chip sit on a slim plate beside it; four cards run along the foot; extras stay in the gear popup. Suits plugins with a few clear modules (a scope plus its curve, a room plus its walls).</p></figure>'
  '<figure class="m">'+B+'<figcaption><span class="tag">B</span>Tall, 560 × 760</figcaption><p class="d">The Rite window kept as it is (chip, gear and help on top, the card, the foot buttons and the drag chip), with a permanent row of three small cards where the gear drawer used to hide them. Fits where the Rite is almost enough but has two or three controls that deserve a picture.</p></figure>'
 
+ '</div></section>')
+
+def knobs(xs,y,r=7):
+    return ''.join('<div class="dot a" style="left:%.1f%%;top:%.1f%%;width:%.1f%%"></div>'%(x,y,r) for x in xs)
+TOME=('<div class="win" style="aspect-ratio:900/624">'
+ '<div class="a card" style="left:2%;top:4%;width:47%;height:86%"><div class="t">The scene</div><div class="ring" style="left:50%;top:50%;width:70%;aspect-ratio:1"></div><div class="pic" style="left:25%;top:30%;width:50%;height:40%"></div>'+dots(50,50,38,8)+'<div class="lbl" style="left:8%;bottom:4%">Page 1</div></div>'
+ '<div class="a" style="left:49%;top:6%;width:.4%;height:82%;background:#4b4230"></div>'
+ '<div class="a card" style="left:50%;top:4%;width:45%;height:86%"><div class="t2">Chapter II: the roll</div>'+bars(8,16,80,[70,45,85,30,60,55,40,75],9.2)+'<div class="lbl" style="right:6%;bottom:4%">Page 2</div></div>'
+ +''.join('<div class="chip a" style="right:0.2%%;top:%d%%;width:4.4%%;height:6%%;border-radius:3px 0 0 3px;border-right:0">%s</div>'%(10+i*9,'IVXL'[i]) for i in range(4))
+ +'<div class="chip a" style="left:2%;bottom:1.5%;width:9%;height:4%">Preset</div><div class="chip a" style="right:6%;bottom:1.5%;width:16%;height:4%">Drag me</div></div>')
+TRI=('<div class="win" style="aspect-ratio:900/624">'
+ '<div class="a plate" style="left:2%;top:4%;width:22%;height:70%"><div class="t2">Listen</div>'+bars(10,18,80,[60,40,75,50,30,65],9)+'</div>'
+ '<div class="a card" style="left:26%;top:4%;width:48%;height:70%"><div class="t">The scene</div><div class="pic" style="left:10%;top:16%;width:80%;height:70%"></div></div>'
+ '<div class="a plate" style="left:76%;top:4%;width:22%;height:70%"><div class="t2">Result</div>'+bars(10,18,80,[55,70,35,80],9)+'<div class="pic" style="left:10%;top:62%;width:80%;height:28%"></div></div>'
+ '<div class="a card" style="left:2%;top:78%;width:96%;height:19%"><div class="t2" style="left:2%">The drawer</div>'+''.join('<div class="bar a" style="left:%.1f%%;top:52%%;width:10%%"><i style="width:%d%%"></i></div>'%(2+i*12,40+(i*17)%50) for i in range(8))+'</div></div>')
+STRIP=('<div class="win" style="aspect-ratio:900/300">'
+ '<div class="a card" style="left:1.5%;top:6%;width:36%;height:88%"><div class="t">The scene</div><div class="ring" style="left:50%;top:54%;width:62%;aspect-ratio:1"></div><div class="pic" style="left:34%;top:34%;width:32%;height:40%"></div></div>'
+ '<div class="a plate" style="left:39%;top:6%;width:59.5%;height:88%"><div class="t2">Dials</div>'+knobs([9,23,37,51,65,79,92],40,7)+''.join('<div class="lbl" style="left:%.1f%%;top:62%%;width:12%%;text-align:center;transform:translateX(-50%%)">Dial</div>'%x for x in [9,23,37,51,65,79,92])+'<div class="chip a" style="right:3%;top:6%;width:16%;height:12%">Preset</div><div class="chip a" style="left:3%;bottom:6%;width:14%;height:12%">Drawer &#9650;</div></div></div>')
+out.append('<section id="gY"><h2>Three more ideas<small>CONCEPTS, NOT BUILT</small></h2><p>Other shapes for a plugin window. Wireframes only; the pictures are placeholders.</p><div class="mock">'
+ '<figure class="m">'+TOME+'<figcaption><span class="tag">1</span>Tome, 900 × 624</figcaption><p class="d">An open book. The left page is the scene, full height; the right page is the controls, split into chapters with ribbon bookmarks on its edge. For a visual with many settings: Apothecary, Vessel, Whorl.</p></figure>'
+ '<figure class="m">'+TRI+'<figcaption><span class="tag">2</span>Triptych, 900 × 624</figcaption><p class="d">Three tall panels: inputs and detection on the left, the scene in the middle, outputs and meters on the right, and a thin drawer along the foot for rarely used settings. For plugins that read as a signal path: Hallmark, Temper, Aeolus, Canopy.</p></figure>'
+ '<figure class="m" style="grid-column:1/-1">'+STRIP+'<figcaption><span class="tag">3</span>Strip, 900 × 300</figcaption><p class="d">A short, wide window: the scene on the left, one row of knobs on the right, and a drawer that slides up over the scene for the rest. Small on screen, for the little Cantrips that need a few dials: Wayfarer, Bramble, Mimic.</p></figure>'
  '</div></section>')
 out.append('<footer>Windows are 2.3x screenshots of the plugins as drawn on Linux; sizes are the design size in pixels. Layouts are chosen per plugin: see CLAUDE.md ("The Hand") and docs/design-system.</footer></div><div id="lb"><img alt=""></div>')
 out.append('<script>const lb=document.getElementById("lb"),li=lb.querySelector("img");document.querySelectorAll("figure img").forEach(i=>i.addEventListener("click",()=>{li.src=i.src;lb.classList.add("on")}));lb.addEventListener("click",()=>lb.classList.remove("on"));addEventListener("keydown",e=>{if(e.key==="Escape")lb.classList.remove("on")})</script>')
