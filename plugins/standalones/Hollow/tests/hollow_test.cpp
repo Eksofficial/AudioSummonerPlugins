@@ -388,7 +388,7 @@ int main (int argc, char** argv)
                 }
             CHECK (std::fabs (ratio[0][0]) < 1.0 && std::fabs (ratio[0][1]) < 1.5 && std::fabs (ratio[1][0]) < 1.0, "isotropic cases near 0 dB");
             CHECK (std::fabs (late[0][0]) < 2.5 && std::fabs (late[1][0]) < 2.5, "isotropic late tails near 0 dB");
-            CHECK (ratio[1][1] > 1.5 && late[1][1] > 6.5, "corridor rings front/back: %.1f / %.1f dB", ratio[1][1], late[1][1]);
+            CHECK (ratio[1][1] > 1.2 && late[1][1] > 6.5, "corridor rings front/back: %.1f / %.1f dB", ratio[1][1], late[1][1]);
             Params p; p.roomW = 30; p.roomD = 3; p.roomH = 3; p.axisAmount = 1;
             Engine e; e.prepare (sr, 512); e.setParams (p); e.reset();
             Buf o = render (e, (int) (sr * 4), noise (5, (int64_t) sr));

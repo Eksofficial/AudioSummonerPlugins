@@ -25,3 +25,7 @@ Distance: 6.0 dB per doubling. Travel time of 34.3 m: 100.00 ms. Reverb in a hal
 
 ## Known limits (first guesses to tune from listening notes)
 Rooms are boxes that must not overlap; a door must sit on a wall (or between two rooms) to count; the walls' transmission loss per material, the diffraction law (cos (bend / 2) ^ 1.2 and a cut-off falling with the bend), the fade-in distances and the coupling of a door's reverb (sqrt (area / 8 pi)) are first guesses; the early echoes only exist inside the room you share with the source; the reverb of a room is mono once it leaves its doors; Hollow's three decay bands and its 32-sample blocks (the reverb is 0.7 ms late); no occlusion by objects inside a room; one level for all channels of a source.
+
+
+## 1.4.0 changes
+Reference Distance now defaults to 3 m (6 dB per doubling beyond it; set it to 1 m for the old fall-off). Objects block sound the way a pillar does, not an endless wall: the lows go round, the highs are shadowed (see `AtlasGeo.h`, `objectEdgeGain`). The plan snaps to a grid (SNAP button, Alt = free), rooms pull onto each other's edges, and doors take the size set by DOOR W and H when added and can be resized by dragging an end.

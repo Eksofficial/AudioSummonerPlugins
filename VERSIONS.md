@@ -77,13 +77,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 1.1.3 |
 | | | Puppeteer | 1.4.4 |
 | | | Whorl | 1.1.2 |
-| | | Atlas | 1.3.2 |
+| | | Atlas | 1.4.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.2 | | |
 | Apothecary | 1.3.4 | | |
 | Masonry | 1.12.2 | | |
-| Hollow | 1.10.1 | | |
+| Hollow | 1.11.0 | | |
 | Pan71 | 1.5.3 | Sieve | 1.8.5 |
 | Conjure | 1.13.2 | | |
 
@@ -103,6 +103,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Version B retired (2026-11-20)
 - HollowB, MasonryB and AtlasB moved to `retired/` (in no CMake line or workflow; Build Version B is gone): the originals have all of their fixes, so B sounded the same and had nothing left to compare. `docs/VERSION_B.md` stays as the record of what changed. The Apothecary Track editor got two reviewer fixes (an ambiguous name, a dangling colour pointer).
+
+### Hollow 1.11.0, Atlas 1.4.0: the metallic sound, Atlas levels, snapping and door sizes (2026-11-20; engines tested offline on synthetic sounds, editor not compiled (no JUCE here), nothing heard)
+- **Metallic tails (Hollow, so Atlas too):** found by measuring the spectrum fine structure and the repeats of a Hollow impulse response (a diffuse noise tail reads 5.5 dB and 0.04). Two causes. (1) Each speaker's output went through a sparse 30-tap velvet FIR as a decorrelator; any sparse FIR has a random, ripply magnitude of its own, which put about 5 dB of fine structure on every tail and a repeat at about 2.4 ms. It is now a chain of four Schroeder all-passes per speaker (flat magnitude, different delays and signs per speaker). (2) The delay lines were modulated only +-0.35 ms at 0.06 to 0.4 Hz, too little to blur the repeating lines: now +-1.8 ms (at most 8 % of the line) at 2.5x the rate for the main and chamber networks. Result on a 12 x 9 x 4 m stone hall: fine structure 8.5 to 5.8 dB, strongest repeat 0.19 to 0.08. The corridor test's front/back threshold went from 1.5 to 1.2 dB (the all-passes moved it 0.1 dB). Not fixed: the audit still shows high-band decay (4 kHz) measured 1.2 to 2.4x longer than the model in very reflective rooms; Masonry's early reflections were not looked at.
+- **Atlas levels:** Reference Distance defaults to 3 m (was 1 m; range to 30): the direct sound is 0 dB inside 3 m and 8.5 dB down at 8 m (was 18 dB). An object no longer behaves like an endless wall: the loss is the Maekawa number at 500 Hz, capped at 15 dB, eased in over 25 cm of extra path, with both sides adding as power (a 1 m pillar between you and a source costs 0.9 dB broadband, was 6; a 2 m one 6 dB), and the highs still lose more through the low-pass.
+- **Atlas plan:** SNAP (off, 0.25, 0.5, 1, 2, 5 m; 1 m default; Alt while dragging is free) for everything, the grid shows the step, room edges pull onto other rooms' edges; + DOOR takes its size from DOOR W (0.6 to 6 m) and H (2 to 6 m) beside it; drag a door's end to resize it, or double-click it for the numbers.
 
 ### Vessel 1.13.0, Aeolus 1.2.0 and a bass-safe kit limiter (2026-11-20; tested offline on synthetic sounds, nothing heard yet; JUCE side unchanged)
 - **Why:** pops and clipping on a loud bass export. The kit limiter had 1.5 ms of look-ahead and an 80 ms release (shorter than one cycle of a 40 Hz bass, so its gain rippled inside each cycle and added distortion), only looked at sample peaks (a lossy export or a true-peak meter could still go over the ceiling) and Vessel had no limiter at all, only a soft clip.

@@ -138,7 +138,7 @@ namespace atl
                     cont ("way" + n + "T", nm + " Time", 0.f, 600.f, 0.1f, wt[w], 1, "s", 20.f);
                 }
                 cont ("rolloff", "Rolloff", 0.f, 2.f, 0.01f, 1.f, 2, "x", 1.f);
-                cont ("refDist", "Reference Distance", 0.5f, 10.f, 0.1f, 1.f, 1, "m", 2.f);
+                cont ("refDist", "Reference Distance", 0.5f, 30.f, 0.1f, 3.f, 1, "m", 3.f);   // 1.4.0: default 3 m (was 1 m, range to 10): inside a room a sound no longer falls 18 dB by 8 m
                 cont ("maxDist", "Maximum Distance", 10.f, 500.f, 1.f, 150.f, 0, "m", 100.f);
                 toggle ("doppler", "Doppler", true);
                 toggle ("air", "Air Absorption", true);
@@ -284,7 +284,7 @@ namespace atl
             case pPathSync: return "On: the path time is the host's timeline position, so a render gives the same walk every time and scrubbing moves you. Off: it runs by itself when you play.";
             case pPathSpeed: return "Plays the path faster or slower (the timings scale).";
             case pRolloff: return "How fast sounds fade with distance: 1 is real (6 dB per doubling), 0 does not fade, 2 fades twice as fast.";
-            case pRefDist: return "The distance at which a source is at its own Level: closer than this it stops getting louder.";
+            case pRefDist: return "The distance at which a source is at its own Level: closer than this it stops getting louder, beyond it the level falls 6 dB per doubling (at Rolloff 1). 3 m by default: raise it for sounds that should carry, lower it for tight game attenuation.";
             case pMaxDist: return "Beyond this distance a source fades out completely.";
             case pDoppler: return "On: moving sources and a moving listener shift the pitch as in life (every delay is real). Off: no pitch shifts, and the travel time is left out, so everything stays in time with the track.";
             case pAir: return "The highs fade with distance.";

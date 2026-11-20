@@ -70,7 +70,7 @@
 //
 // DELAYS: lengths are distinct primes (seeded +-5 % jitter, 1.5..240 ms), spread
 // 0.62..1.8 x the group scale. Light modulation: every line has a seeded sine LFO
-// (0.06..0.40 Hz, +-0.35 ms, exterior +-0.6 ms, at most 3 % of the line) read through a
+// (main and chamber: 0.15..1.0 Hz, +-1.8 ms, at most 8 % of the line; exterior: 0.06..0.40 Hz, +-0.6 ms; 2026-11-20, was +-0.35 ms at 0.06..0.40 Hz) read through a
 // first-order allpass interpolator (flat magnitude, so no HF loss in the loop) whose
 // state is re-synced on integer steps.
 // SILENCE: once the input has been exactly zero for ~0.9 s and every network has been
@@ -225,7 +225,8 @@ namespace detail
     constexpr double kXoverLow = 350.0, kXoverHigh = 2800.0;   // the decay bands: below 350 Hz (125 and 250 Hz octaves), to 2.8 kHz (500 Hz, 1 kHz, 2 kHz), above (4 and 8 kHz). 2026-11-19: was 250 Hz / 4 kHz
     constexpr int    kCtrl = 32;                 // control period (samples)
     constexpr int    kInjTaps = 71;              // onset injector taps (0..300 ms: 2.5 ms grid to 50 ms, then 5 ms)
-    constexpr int    kVelTaps = 30;              // decorrelator taps per channel
+    constexpr int    kApN = 4;                   // all-pass sections of each speaker's decorrelator
+    constexpr int    kVelTaps = kApN;
     constexpr int    kSpk = 7;                   // non-LFE speakers
     constexpr int    kSpkCh[kSpk] = { OutL, OutR, OutC, OutLs, OutRs, OutLsr, OutRsr };
     constexpr float  kSpkAz[kSpk] = { -30.f, 30.f, 0.f, -90.f, 90.f, -150.f, 150.f };
@@ -589,10 +590,10 @@ public:
         while (n < need) n <<= 1;
         histLen_ = n; histMask_ = (uint32_t) (n - 1);
         histL_.assign ((size_t) n, 0.f); histR_.assign ((size_t) n, 0.f); histM_.assign ((size_t) n, 0.f);
-        need = (int) std::ceil (0.026 * sr_) + 4; n = 1;
+        need = (int) std::ceil (0.013 * sr_) + 4; n = 1;
         while (n < need) n <<= 1;
         velLen_ = n; velMask_ = (uint32_t) (n - 1);
-        velBuf_.assign ((size_t) n * kSpk, 0.f);
+        velBuf_.assign ((size_t) n * kSpk * kApN, 0.f);
         need = (int) std::ceil (0.08 * sr_) + 4; n = 1;
         while (n < need) n <<= 1;
         irMask_ = (uint32_t) (n - 1);
@@ -781,7 +782,7 @@ private:
             constexpr int N = (int) (sizeof (f.y) / sizeof (float));
             for (int l = 0; l < N; ++l)
             {
-                f.modRate[l]  = 0.06f + 0.34f * u01 (sd, salt, l);
+                f.modRate[l]  = (0.06f + 0.34f * u01 (sd, salt, l)) * (salt == 30 ? 1.0f : 2.5f);   // 2026-11-20: main and chamber 2.5x faster (the exterior, salt 30, as before)
                 f.modPhase[l] = u01 (sd, salt + 1, l);
                 f.modDepth[l] = depthSec;   // samples set in computeDelayTargets
             }
@@ -839,7 +840,7 @@ private:
             const int rank = (l % 4) * 4 + l / 4;   // spread every group over the whole length range
             const float f = 0.62f * std::pow (2.9f, (float) rank / (kMainLines - 1)) * (1.f + 0.05f * urand (p_.seed, 60, l));
             main_.dTarget[l] = (float) pick (tau[l / 4] * f);
-            main_.modDepth[l] = std::min (0.00035f * (float) sr_, 0.03f * main_.dTarget[l]);
+            main_.modDepth[l] = std::min (0.0018f * (float) sr_, 0.08f * main_.dTarget[l]);   // 2026-11-20: was 0.35 ms / 3 %
         }
         const float k = std::cbrt (p_.chamberSize);
         taus (W * k, D * k, H * k, tau);
@@ -847,7 +848,7 @@ private:
         {
             const float f = 0.62f * std::pow (2.9f, (float) l / (kSideLines - 1)) * (1.f + 0.05f * urand (p_.seed, 61, l));
             ch_.dTarget[l] = (float) pick (tau[l % 3] * f);
-            ch_.modDepth[l] = std::min (0.00035f * (float) sr_, 0.03f * ch_.dTarget[l]);
+            ch_.modDepth[l] = std::min (0.0018f * (float) sr_, 0.08f * ch_.dTarget[l]);
         }
         const auto& o = outside (extType_);
         for (int l = 0; l < kSideLines; ++l)
@@ -1318,12 +1319,17 @@ private:
             float lfeIn = 0;
             for (int s = 0; s < kSpk; ++s)
             {
-                float* ring = V + (size_t) s * (size_t) velLen_;
-                ring[vw_] = bus[s];
                 lfeIn += bus[s];
-                float acc = 0;
-                for (int t = 0; t < kVelTaps; ++t) acc += velA_[s][t] * ring[(vw_ - (uint32_t) velP_[s][t]) & velMask_];
-                const float o = acc * trim;
+                float x = bus[s];
+                for (int k = 0; k < kApN; ++k)   // w[n] = x[n] - g w[n-D], y[n] = g w[n] + w[n-D]
+                {
+                    float* ring = V + ((size_t) s * kApN + (size_t) k) * (size_t) velLen_;
+                    const float g = velA_[s][k], wd = ring[(vw_ - (uint32_t) velP_[s][k]) & velMask_];
+                    const float w = x - g * wd;
+                    ring[vw_] = w;
+                    x = g * w + wd;
+                }
+                const float o = x * trim;
                 out[kSpkCh[s]][off + j] = o;
                 peakBlock_[kSpkCh[s]] = std::max (peakBlock_[kSpkCh[s]], std::fabs (o));
             }
@@ -1340,54 +1346,21 @@ private:
     }
 
     //--------------------------------------------------------------------------
-    // Fixed (seed-independent) velvet-noise decorrelators, one per speaker:
-    // 30 taps on a 0.8 ms grid (24 ms), random signs, exp(-t / 10 ms) envelope,
-    // unit energy. 48 candidates per channel; the flattest in octave bands wins.
+    // Fixed (seed-independent) decorrelators, one per speaker: a chain of four Schroeder all-passes (delays 0.9..1.7, 2.1..3.3, 4.1..6.1 and
+    // 7.3..10.3 ms, a different set for every speaker, g = +-0.5..0.62). All-passes have a flat magnitude, so they decorrelate the speakers
+    // without colouring the tail. (2026-11-20: this was a 30-tap velvet-noise FIR; any sparse FIR has a random, ripply magnitude of its own,
+    // which put about 5 dB of fine structure on every tail: the main source of the metallic sound.)
     void buildDecorrelators()
     {
         using namespace detail;
-        constexpr int nF = 96;
-        double fr[nF];
-        for (int i = 0; i < nF; ++i) fr[i] = 62.5 * std::pow (2.0, i / 12.0);   // 8 octaves, 12 points each
+        static const float lo[kApN] = { 0.9f, 2.1f, 4.1f, 7.3f }, span[kApN] = { 0.8f, 1.2f, 2.0f, 3.0f };
         for (int s = 0; s < kSpk; ++s)
-        {
-            double best = 1e30;
-            for (int cand = 0; cand < 48; ++cand)
+            for (int k = 0; k < kApN; ++k)
             {
-                int pos[kVelTaps]; float a[kVelTaps]; double e = 0;
-                for (int t = 0; t < kVelTaps; ++t)
-                {
-                    const double sec = (t + 0.05 + 0.9 * u01 (0x7e11, s * 64 + cand, t)) * 0.0008;
-                    pos[t] = std::max (0, (int) std::lround (sec * sr_));
-                    a[t] = sgn (0x7e12, s * 64 + cand, t) * (float) std::exp (-sec / 0.010);
-                    e += (double) a[t] * a[t];
-                }
-                const float nrm = (float) (1.0 / std::sqrt (e));
-                for (float& x : a) x *= nrm;
-                double worst = 0;
-                for (int oct = 0; oct < 8; ++oct)
-                {
-                    double band = 0;
-                    for (int i = oct * 12; i < oct * 12 + 12; ++i)
-                    {
-                        if (fr[i] > sr_ * 0.45) continue;
-                        double re = 0, im = 0;
-                        for (int t = 0; t < kVelTaps; ++t)
-                        {
-                            const double ph = 2.0 * kPi * fr[i] * pos[t] / sr_;
-                            re += a[t] * std::cos (ph); im -= a[t] * std::sin (ph);
-                        }
-                        band += (re * re + im * im) / 12.0;
-                    }
-                    if (band > 0) worst = std::max (worst, std::fabs (10.0 * std::log10 (band)));
-                }
-                if (worst < best)
-                {
-                    best = worst;
-                    for (int t = 0; t < kVelTaps; ++t) { velP_[s][t] = pos[t]; velA_[s][t] = a[t]; }
-                }
+                const double ms = lo[k] + span[k] * u01 (0x7e11, s, k);
+                velP_[s][k] = std::max (2, (int) std::lround (ms * 0.001 * sr_));
+                velA_[s][k] = (0.5f + 0.12f * u01 (0x7e13, s, k)) * (sgn (0x7e12, s, k) > 0.f ? 1.f : -1.f);
             }
-        }
         // speaker sign taps: distinct Hadamard rows (orthogonal)
         static const int rowsM[kSpk] = { 1, 2, 4, 8, 7, 11, 13 };
         static const int rowsS[kSpk] = { 1, 2, 3, 4, 5, 6, 7 };

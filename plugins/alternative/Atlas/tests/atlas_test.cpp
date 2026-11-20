@@ -63,7 +63,7 @@ int main()
         double lv[3]; const double ds[3] = { 2.0, 4.0, 8.0 };
         for (int k = 0; k < 3; ++k)
         {
-            Scene sc; sc.noRooms(); sc.only (0); sc.src (0, 100, 100, 1.7f); sc.lis (100, 100 - (float) ds[k]); sc.set (pAir, 0); sc.set (pDoppler, 0); sc.set (pCeiling, 0); sc.set (pRolloff, 1);
+            Scene sc; sc.noRooms(); sc.only (0); sc.src (0, 100, 100, 1.7f); sc.lis (100, 100 - (float) ds[k]); sc.set (pAir, 0); sc.set (pDoppler, 0); sc.set (pCeiling, 0); sc.set (pRolloff, 1); sc.set (pRefDist, 1);
             Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 1.0), 1, sineIn (1000, 0.1));
             lv[k] = powDb (o, 0.5, 1.0);
         }

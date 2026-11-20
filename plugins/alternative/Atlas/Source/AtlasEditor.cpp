@@ -96,12 +96,20 @@ AtlasMap::AtlasMap (AtlasProcessor& p) : typed (p)
     };
     objectButton.setTooltip ("Adds an object (a pillar, a car, a block) in the middle of the scene: sound that has to pass it is stopped by its material and bends round its corners. Drag it; double-click for its size and material.");
     objectButton.onClick = [this] { addObject(); };
+    snapButton.setTooltip ("The grid everything snaps to: off, 0.25, 0.5, 1, 2 or 5 m. Hold Alt while dragging to move freely. Room edges also pull onto other rooms' edges.");
+    snapButton.onClick = [this] { cycleSnap(); };
+    doorWButton.setTooltip ("The width + DOOR gives a new door (click to step through 0.6 to 6 m). Drag a door's end on the plan, or double-click it, to change one that is placed.");
+    doorWButton.onClick = [this] { cycleDoorW(); };
+    doorHButton.setTooltip ("The height + DOOR gives a new door (click to step through 2 to 6 m).");
+    doorHButton.onClick = [this] { cycleDoorH(); };
+    addAndMakeVisible (snapButton); addAndMakeVisible (doorWButton); addAndMakeVisible (doorHButton);
     addAndMakeVisible (roomButton); addAndMakeVisible (doorButton); addAndMakeVisible (objectButton); addAndMakeVisible (restartButton); addAndMakeVisible (linkButton);
 }
 
 void AtlasMap::resized()
 {
     roomButton.setBounds (8, 6, 64, 22); doorButton.setBounds (76, 6, 64, 22); objectButton.setBounds (144, 6, 76, 22); restartButton.setBounds (224, 6, 96, 22); linkButton.setBounds (324, 6, 80, 22);
+    snapButton.setBounds (412, 6, 76, 22); doorWButton.setBounds (492, 6, 84, 22); doorHButton.setBounds (580, 6, 52, 22);
 }
 
 void AtlasMap::timerCallback()
@@ -142,7 +150,12 @@ AtlasMap::Hit AtlasMap::hitTest (juce::Point<float> p) const
     if (nearTo (view.lisX, view.lisY, 11.0f) || nearTo (typed.getParam (pLisX), typed.getParam (pLisY), 11.0f)) return { kListener, 0 };
     for (int s = 0; s < kSources; ++s)
         if (typed.getParam (pSource (s, sfOn)) > 0.5f && nearTo (typed.getParam (pSource (s, sfX)), typed.getParam (pSource (s, sfY)), 10.0f)) return { kSource, s };
-    for (int q = 0; q < kPortals; ++q) if (world.portal[q].on && nearTo (world.portal[q].x, world.portal[q].y, 9.0f)) return { kPortal, q };
+    for (int q = 0; q < kPortals; ++q)
+    {
+        const auto& P = world.portal[q]; if (! P.on) continue;
+        if (nearTo (P.x, P.y, 7.0f)) return { kPortal, q };
+        if (nearTo (P.e0.x, P.e0.y, 6.0f) || nearTo (P.e1.x, P.e1.y, 6.0f)) return { kPortalJamb, q };
+    }
     for (int o = 0; o < kObstacles; ++o)
     {
         const auto& O = world.obstacle[o]; if (! O.on) continue;
@@ -172,6 +185,7 @@ juce::String AtlasMap::status() const
         case kWaypoint: return juce::String ("Waypoint ") + juce::String (hover.idx + 1) + ": drag to move, double-click for its time";
         case kObstacle: return juce::String ("Object ") + juce::String (hover.idx + 1) + ": drag to move it, double-click for its size and material";
         case kPortal: return juce::String ("Door ") + juce::String (hover.idx + 1) + ": click to open or close it, drag it along a wall, wheel for how open, double-click for its numbers";
+        case kPortalJamb: return juce::String ("Door ") + juce::String (hover.idx + 1) + ": drag this end to make the door wider or narrower";
         case kRoomBody: return juce::String ("Room ") + juce::String (hover.idx + 1) + ": drag to move it, drag an edge to resize it, double-click for walls and materials";
         case kRoomW: case kRoomE: case kRoomN: case kRoomS: return "Drag the edge to resize the room";
         default: return {};
@@ -280,8 +294,8 @@ void AtlasMap::paint (juce::Graphics& g)
 void AtlasMap::mouseMove (const juce::MouseEvent& e)
 {
     fit(); hover = hitTest (e.position);
-    setMouseCursor (hover.kind == kNone ? juce::MouseCursor::NormalCursor : (hover.kind == kRoomW || hover.kind == kRoomE ? juce::MouseCursor::LeftRightResizeCursor
-                    : (hover.kind == kRoomN || hover.kind == kRoomS ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::DraggingHandCursor)));
+    setMouseCursor (hover.kind == kNone ? juce::MouseCursor::NormalCursor : (hover.kind == kRoomW || hover.kind == kRoomE || (hover.kind == kPortalJamb && world.portal[hover.idx].horizontal) ? juce::MouseCursor::LeftRightResizeCursor
+                    : (hover.kind == kRoomN || hover.kind == kRoomS || hover.kind == kPortalJamb ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::DraggingHandCursor)));
 }
 
 void AtlasMap::mouseDown (const juce::MouseEvent& e)
@@ -295,6 +309,7 @@ void AtlasMap::mouseDown (const juce::MouseEvent& e)
         case kSource: dragBegin (pSource (active.idx, sfY), pSource (active.idx, sfX)); break;
         case kWaypoint: dragBegin (pWay (active.idx, 1), pWay (active.idx, 0)); break;
         case kPortal: dragBegin (pPortal (active.idx, qfY), pPortal (active.idx, qfX)); break;
+        case kPortalJamb: dragBegin (pPortal (active.idx, qfWidth), -1); break;
         case kObstacle: dragBegin (pObstacle (active.idx, ofY), pObstacle (active.idx, ofX)); grab = { w.x - world.obstacle[active.idx].x, w.y - world.obstacle[active.idx].y }; break;
         case kRoomBody: dragBegin (pRoom (active.idx, rfY), pRoom (active.idx, rfX)); grab = { w.x - world.room[active.idx].x, w.y - world.room[active.idx].y }; break;
         case kRoomW: dragBegin (pRoom (active.idx, rfX), pRoom (active.idx, rfW)); break;
@@ -313,7 +328,8 @@ void AtlasMap::mouseDrag (const juce::MouseEvent& e)
     if (! moved) return;
     const auto w = toWorld (e.position);
     const bool fine = e.mods.isAltDown();
-    const double x = fine ? w.x : snap (w.x), y = fine ? w.y : snap (w.y);
+    double x = fine ? w.x : snap (w.x), y = fine ? w.y : snap (w.y);
+    if (! fine && active.kind >= kRoomW) { x = magnet (x, true, active.idx); y = magnet (y, false, active.idx); }
     switch (active.kind)
     {
         case kListener: if (typed.getParam (pPathOn) < 0.5f) { dragSet (pLisX, (float) x); dragSet (pLisY, (float) y); } break;
@@ -331,8 +347,27 @@ void AtlasMap::mouseDrag (const juce::MouseEvent& e)
             }
             dragSet (pPortal (active.idx, qfX), (float) snap (bx)); dragSet (pPortal (active.idx, qfY), (float) snap (by)); break;
         }
+        case kPortalJamb:
+        {
+            const auto& P = world.portal[active.idx];
+            const double half = P.horizontal ? std::abs (w.x - P.x) : std::abs (w.y - P.y);
+            const double step = snapStep > 0.0 && ! fine ? snapStep : 0.05;
+            dragSet (pPortal (active.idx, qfWidth), (float) std::max (0.3, std::round (2.0 * half / step) * step)); break;
+        }
         case kObstacle: dragSet (pObstacle (active.idx, ofX), (float) snap (w.x - grab.x)); dragSet (pObstacle (active.idx, ofY), (float) snap (w.y - grab.y)); break;
-        case kRoomBody: dragSet (pRoom (active.idx, rfX), (float) snap (w.x - grab.x)); dragSet (pRoom (active.idx, rfY), (float) snap (w.y - grab.y)); break;
+        case kRoomBody:
+        {
+            const auto& R = world.room[active.idx];
+            double nx = fine ? w.x - grab.x : snap (w.x - grab.x), ny = fine ? w.y - grab.y : snap (w.y - grab.y);
+            if (! fine)
+            {
+                const double mx0 = magnet (nx, true, active.idx), mx1 = magnet (nx + R.w, true, active.idx) - R.w;
+                if (mx0 != nx) nx = mx0; else if (mx1 != nx - 0.0 && std::abs (mx1 - nx) < 0.4) nx = mx1;
+                const double my0 = magnet (ny, false, active.idx), my1 = magnet (ny + R.d, false, active.idx) - R.d;
+                if (my0 != ny) ny = my0; else if (std::abs (my1 - ny) < 0.4) ny = my1;
+            }
+            dragSet (pRoom (active.idx, rfX), (float) nx); dragSet (pRoom (active.idx, rfY), (float) ny); break;
+        }
         case kRoomW: dragSet (pRoom (active.idx, rfX), (float) x); dragSet (pRoom (active.idx, rfW), (float) (grabRoom[2] - x)); break;
         case kRoomE: dragSet (pRoom (active.idx, rfW), (float) (x - grabRoom[0])); break;
         case kRoomN: dragSet (pRoom (active.idx, rfY), (float) y); dragSet (pRoom (active.idx, rfD), (float) (grabRoom[3] - y)); break;
@@ -408,6 +443,37 @@ void AtlasMap::popupFor (const Hit& h, juce::Point<int> where)
     juce::CallOutBox::launchAsynchronously (std::move (content), localAreaToGlobal (juce::Rectangle<int> (where.x, where.y, 1, 1)), nullptr);
 }
 
+void AtlasMap::cycleSnap()
+{
+    static const double steps[] = { 0.0, 0.25, 0.5, 1.0, 2.0, 5.0 }; int i = 0;
+    for (int k = 0; k < 6; ++k) if (std::abs (steps[k] - snapStep) < 1.0e-9) i = k;
+    snapStep = steps[(i + 1) % 6];
+    snapButton.setButtonText (snapStep <= 0.0 ? juce::String ("SNAP OFF") : "SNAP " + juce::String (snapStep, snapStep < 1.0 ? 2 : 0) + " m"); repaint();
+}
+void AtlasMap::cycleDoorW()
+{
+    static const double ws[] = { 0.6, 0.8, 0.9, 1.0, 1.2, 1.5, 2.0, 3.0, 4.0, 6.0 }; int i = 0;
+    for (int k = 0; k < 10; ++k) if (std::abs (ws[k] - newDoorW) < 1.0e-9) i = k;
+    newDoorW = ws[(i + 1) % 10]; doorWButton.setButtonText ("DOOR W " + juce::String (newDoorW, 1));
+}
+void AtlasMap::cycleDoorH()
+{
+    static const double hs[] = { 2.0, 2.1, 2.5, 3.0, 4.0, 6.0 }; int i = 0;
+    for (int k = 0; k < 6; ++k) if (std::abs (hs[k] - newDoorH) < 1.0e-9) i = k;
+    newDoorH = hs[(i + 1) % 6]; doorHButton.setButtonText ("H " + juce::String (newDoorH, 1));
+}
+double AtlasMap::magnet (double v, bool isX, int exclude) const
+{
+    double best = 0.4, out = v;
+    for (int r = 0; r < kRooms; ++r)
+    {
+        if (r == exclude || ! world.room[r].on) continue;
+        const double e[2] = { isX ? world.room[r].x : world.room[r].y, isX ? world.room[r].x1() : world.room[r].y1() };
+        for (double c : e) if (std::abs (c - v) < best) { best = std::abs (c - v); out = c; }
+    }
+    return out;
+}
+
 void AtlasMap::addRoom()
 {
     for (int r = 0; r < kRooms; ++r)
@@ -443,6 +509,7 @@ void AtlasMap::addDoor()
             double x = cx, y = cy;
             for (int r = 0; r < kRooms; ++r) if (world.room[r].on) { x = world.room[r].x1(); y = world.room[r].y + 0.5 * world.room[r].d; break; }
             typed.setParamFromUi (pPortal (q, qfX), (float) snap (x)); typed.setParamFromUi (pPortal (q, qfY), (float) snap (y));
+            typed.setParamFromUi (pPortal (q, qfWidth), (float) newDoorW); typed.setParamFromUi (pPortal (q, qfHeight), (float) newDoorH);
             typed.setParamFromUi (pPortal (q, qfOpen), 100.0f); typed.setParamFromUi (pPortal (q, qfOn), 1.0f);
             return;
         }
@@ -468,7 +535,7 @@ void AtlasMap::grid (juce::Graphics& g)
     // a line every ten metres (and fainter every five when zoomed in)
     g.setColour (fab::faint.withAlpha (0.5f));
     const auto a = toWorld (viewR.getTopLeft()), b = toWorld (viewR.getBottomRight());
-    const double step = sc * 10.0 > 40.0 ? 5.0 : 10.0;
+    const double step = (snapStep > 0.0 && sc * snapStep >= 7.0) ? snapStep : (sc * 10.0 > 40.0 ? 5.0 : 10.0);
     for (double x = std::floor (a.x / step) * step; x <= b.x; x += step) { const float px = toScreen (x, 0).x; g.drawVerticalLine ((int) px, viewR.getY(), viewR.getBottom()); }
     for (double y = std::floor (a.y / step) * step; y <= b.y; y += step) { const float py = toScreen (0, y).y; g.drawHorizontalLine ((int) py, viewR.getX(), viewR.getRight()); }
 }

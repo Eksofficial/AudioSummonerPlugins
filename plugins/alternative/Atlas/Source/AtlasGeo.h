@@ -128,9 +128,20 @@ namespace geo
     }
     inline bool clipBox (const Room& R, V2 a, V2 b, double& t0, double& t1) { return clipBoxXY (R.x, R.y, R.x1(), R.y1(), a, b, t0, t1); }
 
+    // What a box in the way does is not what an endless wall does: the lows pass round a pillar or a car almost untouched, the highs are shadowed, and the
+    // sound goes round both sides at once. So the loss is the Maekawa number at 500 Hz (not 1 kHz), capped at 15 dB, eased in over the first 25 cm of extra
+    // path, and the two sides add as power; the highs lose more through the low-pass (edgeIfc), as before. (1.4.0; before, 1 m of object cost 6 dB flat.)
+    inline double objectEdgeGain (double delta)
+    {
+        if (delta <= 1.0e-6) return 1.0;
+        const double n = 2.0 * delta / (kSound / 500.0);
+        const double a = std::min (15.0, 10.0 * std::log10 (3.0 + 20.0 * n)) * std::min (1.0, delta / 0.25);
+        return std::pow (10.0, -a / 20.0);
+    }
+
     struct Obstruction { double extra = 0.0, gain = 1.0, ifc = 0.0; bool blocked = false; };
-    // What the objects do to the leg a to b: where a box is in the way the sound either goes through it (its material's loss, dull) or round its nearest corner
-    // (a longer way and a turn); whichever is louder wins. The result is added to the route.
+    // Where a box is in the way the sound either goes through it (its material's loss, dull) or round the corners (a longer way); whichever is louder wins.
+    // The result is added to the route.
     inline Obstruction obstruct (const World& w, V2 a, V2 b, double lossScale)
     {
         Obstruction r;
@@ -141,19 +152,21 @@ namespace geo
             const double straight = dist (a, b);
             const double tl = kTransmissionLossDb[std::clamp (O.mat, 0, sk::room::kNumMaterials - 1)] * lossScale;
             const double gThrough = std::pow (10.0, -tl / 20.0), fcT = 6000.0 / (1.0 + tl / 6.0);
-            // the corners, a little outside the box
+            // the corners, a little outside the box; the best one on each side of the line
             const double pad = 0.05;
             const V2 corner[4] = { { O.x - pad, O.y - pad }, { O.x1() + pad, O.y - pad }, { O.x1() + pad, O.y1() + pad }, { O.x - pad, O.y1() + pad } };
-            double bestLen = 1e18, bestTheta = 0.0;
+            double bestLen[2] = { 1e18, 1e18 };
             for (const auto& c : corner)
             {
                 const double len = dist (a, c) + dist (c, b);
-                if (len < bestLen) { bestLen = len; bestTheta = angleAt (a, c, b); }
+                const int side = ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) >= 0.0 ? 0 : 1;
+                bestLen[side] = std::min (bestLen[side], len);
             }
-            (void) bestTheta;
-            const double gEdge = edgeGain (bestLen - straight);
+            const double nearLen = std::min (bestLen[0], bestLen[1]);
+            double p = 0.0; for (double len : bestLen) if (len < 1e17) { const double g = objectEdgeGain (len - straight); p += g * g; }
+            const double gEdge = std::min (1.0, std::sqrt (p));
             r.blocked = true;
-            if (gEdge >= gThrough) { r.extra += bestLen - straight; r.gain *= gEdge; r.ifc += edgeIfc (bestLen - straight, 1.0); }
+            if (gEdge >= gThrough) { r.extra += nearLen - straight; r.gain *= gEdge; r.ifc += edgeIfc (nearLen - straight, 1.0); }
             else { r.gain *= gThrough; r.ifc += 1.0 / (fcT * fcT); }
         }
         return r;
