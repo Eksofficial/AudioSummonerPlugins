@@ -48,7 +48,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ouroboros | 1.10.3 |
 | | | Farcall | 2.7.5 |
 | | | Penrose | 1.7.3 |
-| | | Changeling | 1.9.4 |
+| | | Changeling | 1.10.0 |
 | | | Wayfarer | 1.6.4 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -113,6 +113,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Version B retired (2026-11-20)
 - HollowB, MasonryB and AtlasB moved to `retired/` (in no CMake line or workflow; Build Version B is gone): the originals have all of their fixes, so B sounded the same and had nothing left to compare. `docs/VERSION_B.md` stays as the record of what changed. The Apothecary Track editor got two reviewer fixes (an ambiguous name, a dangling colour pointer).
+
+### Changeling 1.10.0: the Rite Hand (wide), a test (2026-11-20; window code not compiled (no JUCE here), not seen; sound unchanged)
+- Changeling moves from the Rite window (560 x 612, dials on a ring) to the wide Hand (900 x 624) with the Rite's card as its plate: the roll disc (scaled to 0.74) in the middle, the Mode and Look-ahead lists on its left, the Amount dial, DELTA SOLO and RESET ROLLS on its right, and four cards under it (PITCH AND TONE, SPACE AND TIME, THE HITS, THE LOOP) holding every range, Sensitivity, Holdoff, Floor, No-repeat, Cycle, Drift, Seed, Mix and Output. Nothing is in a gear any more. Drag, wheel and double-click on the disc still turn Amount. Built like Reaver 1.4 (a MapBase scene on a card); the layout page (`docs/layouts.html`) has the idea.
 
 ### Atlas 1.4.1: a MATERIALS button (2026-11-20; window code not compiled (no JUCE here), not seen)
 - A MATERIALS button in the plan's toolbar opens one list with the walls, floor and ceiling of every room that is on and the material of every object that is on (the same lists as the double-click popups).
