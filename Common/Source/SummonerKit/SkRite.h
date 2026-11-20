@@ -985,7 +985,8 @@ namespace sk::rite
         brand::Hook brandHook { *this };
         Glyph gear { Glyph::gear }, help { Glyph::help };
         juce::TextButton licenseButton { "ENTER KEY" };   // shown only while the plugin is unlicensed
-        juce::TooltipWindow tips;
+        struct SoftTip : juce::TooltipWindow { SoftTip (juce::Component* parent, int delayMs) : juce::TooltipWindow (parent, delayMs) { setOpaque (false); } };   // opaque tips left a black box in a scaled window
+        SoftTip tips;
         Stage* stage = nullptr;
         DragSet* dragSet = nullptr;
         std::vector<std::unique_ptr<Row>> rows;

@@ -25,69 +25,72 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.4.1 | Gauntlet | 1.13.2 |
-| Upmix71 | 1.6.1 | Castbound | 1.12.1 |
-| Matterize | 1.5.2 | Leviathan | 1.11.3 |
-| Warband | 1.7.1 | Loot | 2.1.2 |
-| Beastiary | 1.13.1 | Lich | 1.17.1 |
-| Siegecraft | 2.3.1 |  |  |
-| Haunt | 1.4.1 | Portal | 1.14.2 |
-| Incant | 1.3.1 | Gnomicide | 1.7.1 |
-| Hearth | 1.5.1 | Mimic | 1.10.1 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.10.1 |
+| QuickSolo71 | 1.4.2 | Gauntlet | 1.13.3 |
+| Upmix71 | 1.6.2 | Castbound | 1.12.2 |
+| Matterize | 1.5.3 | Leviathan | 1.11.4 |
+| Warband | 1.7.1 | Loot | 2.1.3 |
+| Beastiary | 1.13.2 | Lich | 1.17.2 |
+| Siegecraft | 2.3.2 |  |  |
+| Haunt | 1.4.1 | Portal | 1.14.3 |
+| Incant | 1.3.1 | Gnomicide | 1.7.2 |
+| Hearth | 1.5.1 | Mimic | 1.10.2 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.10.2 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.7.3 |
-|  |  | Bramble | 1.4.0 |
+|  |  | GoblinGate | 1.7.4 |
+|  |  | Bramble | 1.4.1 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.8.1 |
-| Legion | 3.3.1 | Corruption | 1.8.2 |
-| Inferno | 1.6.0 | Congregation | 1.9.1 |
-| Liturgy | 1.11.2 | Ono | 1.8.2 |
-| Harbinger | 1.16.2 | Grindstone | 1.9.1 |
-| | | Tongues | 1.8.2 |
-| | | Ouroboros | 1.10.1 |
-| | | Farcall | 2.7.3 |
-| | | Penrose | 1.7.1 |
-| | | Changeling | 1.9.2 |
-| | | Wayfarer | 1.6.2 |
+|  |  | SirLongbody | 1.8.2 |
+| Legion | 3.3.2 | Corruption | 1.8.3 |
+| Inferno | 1.6.0 | Congregation | 1.9.2 |
+| Liturgy | 1.11.3 | Ono | 1.8.3 |
+| Harbinger | 1.16.3 | Grindstone | 1.9.2 |
+| | | Tongues | 1.8.3 |
+| | | Ouroboros | 1.10.2 |
+| | | Farcall | 2.7.4 |
+| | | Penrose | 1.7.2 |
+| | | Changeling | 1.9.3 |
+| | | Wayfarer | 1.6.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.9.2 |
-| | | Plate | 1.7.1 |
-| | | Undercroft | 1.8.1 |
-| | | Conflux | 1.17.1 |
-| | | Vessel | 1.12.3 |
-| | | Exorcist | 1.4.2 |
-| | | Herald | 1.2.3 |
-| | | Coven | 1.5.4 |
-| | | Masquerade | 1.5.2 |
-| | | Aether | 1.5.5 |
-| | | Reaver | 1.6.1 |
-| | | Revenant | 1.6.2 |
-| | | Slumber | 0.8.4 |
-| | | Canopy | 1.2.2 |
-| | | Leyline | 1.2.2 |
-| | | Hallmark | 1.1.1 |
-| | | BellOfSilence | 1.3.2 |
-| | | Aeolus | 1.1.2 |
-| | | Temper | 1.1.2 |
-| | | Shroom | 1.2.2 |
-| | | Rift | 1.0.0 |
-| | | Visage | 1.1.2 |
-| | | Augur | 1.1.2 |
-| | | Puppeteer | 1.4.3 |
-| | | Whorl | 1.1.1 |
-| | | Atlas | 1.3.1 |
+| | | Quarrel | 1.9.3 |
+| | | Plate | 1.7.2 |
+| | | Undercroft | 1.8.2 |
+| | | Conflux | 1.17.2 |
+| | | Vessel | 1.12.4 |
+| | | Exorcist | 1.4.3 |
+| | | Herald | 1.2.4 |
+| | | Coven | 1.5.5 |
+| | | Masquerade | 1.5.3 |
+| | | Aether | 1.5.6 |
+| | | Reaver | 1.6.2 |
+| | | Revenant | 1.6.3 |
+| | | Slumber | 0.8.5 |
+| | | Canopy | 1.2.3 |
+| | | Leyline | 1.2.3 |
+| | | Hallmark | 1.1.2 |
+| | | BellOfSilence | 1.3.3 |
+| | | Aeolus | 1.1.3 |
+| | | Temper | 1.1.3 |
+| | | Shroom | 1.2.3 |
+| | | Rift | 1.0.1 |
+| | | Visage | 1.1.3 |
+| | | Augur | 1.1.3 |
+| | | Puppeteer | 1.4.4 |
+| | | Whorl | 1.1.2 |
+| | | Atlas | 1.3.2 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.4.1 | Behemoth | 1.11.0 |
-| Loudmark | 1.5.1 | | |
-| Apothecary | 1.3.3 | | |
-| Masonry | 1.12.1 | | |
-| Hollow | 1.10.0 | | |
-| Pan71 | 1.5.2 | Sieve | 1.8.4 |
-| Conjure | 1.13.1 | | |
+| DownmixCheck | 1.4.2 | Behemoth | 1.11.0 |
+| Loudmark | 1.5.2 | | |
+| Apothecary | 1.3.4 | | |
+| Masonry | 1.12.2 | | |
+| Hollow | 1.10.1 | | |
+| Pan71 | 1.5.3 | Sieve | 1.8.5 |
+| Conjure | 1.13.2 | | |
 
 ## Changelog
+
+### Help tips no longer leave a black box (2026-11-20; kit fix, 64 plugins bumped by a patch)
+- The hover tip (`TooltipWindow`) is opaque in JUCE; as a child of a scaled editor it made the window skip painting a block near where it showed, leaving a black rectangle (seen over Vessel's graph). The kit's tip windows (`SkHelp.h`, `SkRite.h`, `SkCantrip.h`) are now not opaque. Compiled and drawn on Linux; the bug itself only shows on a real hover in a host, so it needs a check in the DAW. Plugins: Aether, Atlas, Augur, Canopy, Conflux, Coven, Exorcist, Herald, Leviathan, Masquerade, Puppeteer, Revenant, Slumber, Vessel, Whorl, Beastiary, Siegecraft, Castbound, Gauntlet, Lich, Loot, Portal, Legion, Harbinger, Liturgy, Bonecrawl, Bramble, Gnomicide, GoblinGate, Hallmark, Leyline, Mimic, Sieve, SirLongbody, Changeling, Congregation, Corruption, Farcall, Grindstone, Ono, Ouroboros, Penrose, Tongues, Wayfarer, Aeolus, BellOfSilence, Plate, Quarrel, Reaver, Rift, Shroom, Temper, Undercroft, Visage, Conjure, Apothecary, DownmixCheck, Hollow, Loudmark, Masonry, Matterize, Pan71, QuickSolo71, Upmix71.
 
 ### Rite settings sliders follow the mouse (2026-11-20; kit fix, 23 Rite plugins bumped by a patch: Aeolus 1.1.2, Aether 1.5.5, Augur 1.1.2, BellOfSilence 1.3.2, Canopy 1.2.2, Changeling 1.9.2, Congregation 1.9.1, Corruption 1.8.2, Grindstone 1.9.1, Hallmark 1.1.1, Leviathan 1.11.3, Loot 2.1.2, Ono 1.8.2, Ouroboros 1.10.1, Penrose 1.7.1, Plate 1.7.1, Quarrel 1.9.2, Revenant 1.6.2, Shroom 1.2.2, Temper 1.1.2, Tongues 1.8.2, Undercroft 1.8.1, Visage 1.1.2)
 - The sliders in a Rite's settings page (the gear drawer: `Row` in `SkRite.h`) were offset from the mouse: the track is drawn from x 156 to width - 64, but JUCE worked out the value over the whole component. A click and a drag now use the drawn track, so the knob sits under the pointer and a click jumps to it. Choice rows still snap on a click. No sound changes; drawn and compiled on Linux, but the dragging itself was not tried with a real mouse here.
