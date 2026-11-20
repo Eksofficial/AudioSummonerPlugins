@@ -83,7 +83,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.1 | | |
-| Apothecary | 1.3.0 | | |
+| Apothecary | 1.3.1 | | |
 | Masonry | 1.11.0 | | |
 | Hollow | 1.9.0 | | |
 | Pan71 | 1.5.2 | Sieve | 1.8.4 |
@@ -112,6 +112,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Masonry: bounces up to 4** (the early field was thin: 62 images to order 3, now 128 to order 4; the cap of rendered taps is 96 for a mono source and stays 64 for a stereo pair; CPU 3.9 % in the worst case).
 - **Hollow: Natural Level** (new toggle, in the gear menu, off by default): the tail sits where a room of this size and absorption puts it for the distance between Source and Listener (reverberant / direct energy = 16 pi r^2 (1 - a) / (S a)); 6 dB per doubling of the distance; the View carries the critical distance and the gain added. At 3 m: living room +13.1 dB measured against +13.3 dB theory, hall +9.8 / +9.7, tapestry chamber +9.4 / +9.1, cathedral +5.1 / +7.5 (the engine's tail energy is modelled as 0.55 x RT, about 2 dB off at the extremes).
 - `tests/room_audit.cpp` is now a check as well as a report (section 8). Still open from the audit: portals and openings with a place (Atlas), outdoor echoes from named distant surfaces (Atlas), a seven-band decay inside Hollow.
+
+### Apothecary 1.3.1: build fix (2026-11-20)
+- Track mode compiled on MSVC: `M_PI` replaced by a constant, and the mode picker's async rebuild uses a SafePointer made outside the lambda.
 
 ### Apothecary 1.3.0: Track mode (2026-11-19; engine and Doctor tested offline on synthetic voices, the JUCE side (window, processor, mode picker) not compiled (no JUCE here), not built or heard)
 - **Two modes in one plugin.** The first time an instance opens, it asks: **Bus** (the existing mix doctor, unchanged) or **Track** (new). The choice is saved with the session; a MODE button in each header comes back to the picker. A session saved before this has no mode and opens as Bus. New parameters (`trk_*`, 18) are always in the plugin; the mode decides which are used. Latency follows the mode.

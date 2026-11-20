@@ -37,7 +37,7 @@ enum Kind { LowShelf, HighShelf, Bell, HighPass };
 inline void design (sk::Biquad& q, Kind k, double f, double gainDb, double Q, double sr)
 {
     f = std::min (f, sr * 0.45);
-    const double A = std::pow (10.0, gainDb / 40.0), w0 = 2.0 * M_PI * f / sr, cs = std::cos (w0), sn = std::sin (w0);
+    const double A = std::pow (10.0, gainDb / 40.0), w0 = 2.0 * 3.14159265358979323846 * f / sr, cs = std::cos (w0), sn = std::sin (w0);
     double b0, b1, b2, a0, a1, a2;
     if (k == Bell)
     {
@@ -68,7 +68,7 @@ inline void design (sk::Biquad& q, Kind k, double f, double gainDb, double Q, do
 inline void bandpass (sk::Biquad& q, double f, double Q, double sr)
 {
     f = std::min (f, sr * 0.45);
-    const double w0 = 2.0 * M_PI * f / sr, al = std::sin (w0) / (2.0 * Q), a0 = 1 + al;
+    const double w0 = 2.0 * 3.14159265358979323846 * f / sr, al = std::sin (w0) / (2.0 * Q), a0 = 1 + al;
     q.b0 = al / a0; q.b1 = 0; q.b2 = -al / a0; q.a1 = -2 * std::cos (w0) / a0; q.a2 = (1 - al) / a0;
 }
 inline double onePole (double ms, double sr) { return 1.0 - std::exp (-1.0 / (std::max (0.01, ms) * 0.001 * sr)); }

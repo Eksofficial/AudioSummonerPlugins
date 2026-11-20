@@ -252,10 +252,11 @@ void ApothecaryWindow::build()
     ready = false;
     content.reset();
     const int mode = proc.mode();
-    auto choose = [this] (int m)
+    juce::Component::SafePointer<ApothecaryWindow> safeSelf (this);
+    auto choose = [this, safeSelf] (int m)
     {
         proc.setMode (m);
-        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<ApothecaryWindow> (this)] { if (safe != nullptr) safe->build(); });
+        juce::MessageManager::callAsync ([safeSelf] { if (safeSelf != nullptr) safeSelf->build(); });
     };
     if (mode == ApothecaryAudioProcessor::modeTrack)
     {
