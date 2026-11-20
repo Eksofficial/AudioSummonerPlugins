@@ -129,3 +129,7 @@ Only Gauntlet includes it (its own stage, not the Backdrop), so other plugins ar
 
 ## The maker's mark (Brand.h)
 `Common/Source/Brand.h`: the version label and the website link shown by every plugin. The address lives only in `brand::siteUrl()`. Frames call `brand::mark(spot, rect)` while painting; one `brand::Hook brandHook { *this };` per editor opens the site on a click there. CMake defines `SK_PLUGIN_VERSION` per plugin from its `VERSION` file.
+
+
+## The Rite Hand (opt-in, 2026-11-20)
+`EditorSpec::riteHand = true` (last field, frame 3): the map becomes a tall scene card (410 x 292 at 20, 62), `side (component, rect)` puts widgets on a side plate beside it (442 x 292; rect in its own coordinates) and the row of cards under both is 226 high (`wideCard`, `row` as before). Changeling is the first. Plugins that do not set it are unchanged (checked on Reaver).

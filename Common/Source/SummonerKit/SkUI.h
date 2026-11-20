@@ -1907,6 +1907,9 @@ namespace sk::ui
         // plugin's own `setHost()` component fills the area under it (860 x 432, laid out with `Page::addCard` cards), and
         // `setStrip()` gives it a permanent row at the foot of the window (760 x 40). `onTab` says which tab was chosen.
         bool widePage = false;
+        // Opt-in (frame 3): the Rite Hand. The plate becomes a tall card for the plugin's scene on the left (410 x 292, the map), a side plate
+        // beside it (442 x 292: `side()`), and a shorter row of cards under both (226 high). The Rite's card with the Hand's cards.
+        bool riteHand = false;
     };
 
     // The shared editor frame (Warband's layout, with a sigil-knob strip).
@@ -2097,6 +2100,17 @@ namespace sk::ui
                 c->setBounds (r.translated (plateRect.getX(), plateRect.getY()));
                 addAndMakeVisible (*c);
             }
+            owned.push_back (std::unique_ptr<juce::Component> (c.release()));
+            return raw;
+        }
+
+        // The Rite Hand (spec.riteHand): anything on the side plate beside the scene card; `r` is in the side plate's own coordinates.
+        template <class C>
+        C* side (std::unique_ptr<C> c, juce::Rectangle<int> r)
+        {
+            auto* raw = c.get();
+            c->setBounds (r.translated (sideRect().getX(), sideRect().getY()));
+            addAndMakeVisible (*c);
             owned.push_back (std::unique_ptr<juce::Component> (c.release()));
             return raw;
         }
@@ -2388,7 +2402,7 @@ namespace sk::ui
                 // the pictures on the cards follow the settings: repaint the row when any value moved
                 double sum = 0.0;
                 for (int i = 0; i < proc.numParams(); ++i) sum += (double) proc.getParam (i) * (1.0 + 0.0001 * (double) i);
-                if (sum != lastParamSum) { lastParamSum = sum; repaint (0, kPosterY - 4, kW, kH - kPosterY + 4); }
+                if (sum != lastParamSum) { lastParamSum = sum; repaint (0, posterY() - 4, kW, kH - posterY() + 4); }
             }
             repaint (0, footY - 6, kW, kH - footY + 6);
         }
@@ -2420,7 +2434,7 @@ namespace sk::ui
 
             if (skc::wideHand)
             {
-                if (map != nullptr) map->setBounds (mapBoundsFor (plateRect));
+                if (map != nullptr) map->setBounds (mapBoundsFor (sceneRect()));
                 {
                     const bool blown = map != nullptr && (bool) map->getProperties().getWithDefault ("skExpanded", false);
                     for (auto* k : plateKids) if (k != nullptr) k->setVisible (! blown);
@@ -2430,10 +2444,10 @@ namespace sk::ui
                 for (int i = 0; i < numTabs; ++i)
                 {
                     tabs[(size_t) i]->setVisible (numTabs > 1 && ! tabsHidden);
-                    tabs[(size_t) i]->setBounds (plateRect.getX() + i * tabW, kPosterY - 2, tabW, 22);
+                    tabs[(size_t) i]->setBounds (plateRect.getX() + i * tabW, posterY() - 2, tabW, 22);
                 }
                 for (auto& page : pages)
-                    page.setBounds (plateRect.getX(), kPosterY + th, plateRect.getWidth(), posterPageH());
+                    page.setBounds (plateRect.getX(), posterY() + th, plateRect.getWidth(), posterPageH());
                 return;
             }
 
@@ -2491,7 +2505,7 @@ namespace sk::ui
                 g.fillRect (r);
                 // the glow comes up from behind the map
                 const auto glowC = skc::hand ? skc::grimoireAccent().glow.interpolatedWith (bookTint(), 0.35f) : skc::grimoireAccent().glow;
-                const auto mr = skc::wideHand ? plateRect : cxMap;
+                const auto mr = skc::wideHand ? sceneRect() : cxMap;
                 g.setGradientFill (juce::ColourGradient (glowC.withAlpha (0.95f), (float) mr.getCentreX(), (float) mr.getCentreY(),
                                                          glowC.withAlpha (0.0f), (float) mr.getCentreX() + 470.0f, (float) mr.getCentreY(), true));
                 g.fillRect (r);
@@ -2581,7 +2595,14 @@ namespace sk::ui
             // a hairline under the bookmark tabs
             if (skc::wideHand)
             {
-                bookCorners (g, plateRect.toFloat().expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);   // the plate's gilt corners
+                bookCorners (g, sceneRect().toFloat().expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);   // the plate's gilt corners
+                if (riteHandOn())   // the side plate beside the scene card
+                {
+                    const auto sr = sideRect().toFloat();
+                    g.setColour (skc::panel.withAlpha (0.55f)); g.fillRoundedRectangle (sr, 3.0f);
+                    g.setColour (skc::border); g.drawRoundedRectangle (sr.reduced (0.5f), 3.0f, 1.0f);
+                    bookCorners (g, sr.expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);
+                }
                 return;
             }
             g.setColour (skc::brass.withAlpha (0.6f));
@@ -2752,7 +2773,13 @@ namespace sk::ui
         std::array<PosterCur, maxTabs> posterCur;
         std::vector<std::unique_ptr<juce::Component>> posterOwned;
         int posterTabsH() const { return numTabs > 1 && ! tabsHidden ? 24 : 0; }
-        int posterPageH() const { return kPosterH - posterTabsH(); }
+        int posterPageH() const { return posterH() - posterTabsH(); }
+        // the Rite Hand (spec.riteHand): a tall scene card, a side plate, a shorter row of cards; otherwise the wide Hand's plate across the top
+        bool riteHandOn() const { return skc::wideHand && spec.riteHand; }
+        juce::Rectangle<int> sceneRect() const { return riteHandOn() ? juce::Rectangle<int> (20, 62, 410, 292) : plateRect; }
+        juce::Rectangle<int> sideRect() const { return { 438, 62, 442, 292 }; }
+        int posterY() const { return riteHandOn() ? 364 : kPosterY; }
+        int posterH() const { return riteHandOn() ? 226 : kPosterH; }
         std::vector<std::unique_ptr<Knob>> knobs;
         std::vector<std::unique_ptr<juce::Component>> owned;
         bool tightRows = false, tabsHidden = false;

@@ -6,11 +6,11 @@
 #include <vector>
 
 //==============================================================================
-// The plate of the wide Hand (860 x 212), an old teal card: the roll disc in the middle. Every hit leaves a sigil on it:
+// The scene card of the Rite Hand (410 x 292), an old teal card: the roll disc. Every hit leaves a sigil on it:
 // how far round it stands is the pitch it was rolled (left = lower, right = higher), how far out is its level, its
 // colour its tone, its size how hard it hit. They fade over a few seconds. Drag up and down on the disc (or turn the
-// dial beside it) for Amount. Left: the Mode and Look-ahead lists. Right: the Amount dial, DELTA SOLO and RESET ROLLS.
-// Under the plate four cards: how far a roll may go (PITCH AND TONE), SPACE AND TIME, THE HITS, THE LOOP.
+// dial beside it) for Amount. Beside it the side plate: the Mode and Look-ahead lists,
+// the Amount, Cycle and Drift dials, DELTA SOLO and RESET ROLLS. Under both four cards: how far a roll may go (PITCH AND TONE), SPACE AND TIME, THE HITS, THE LOOP.
 class ChangelingMap : public sk::ui::MapBase
 {
 public:
@@ -28,7 +28,7 @@ public:
 
 private:
     void tick() override;
-    static constexpr float kCx = 430.0f, kCy = 106.0f, kS = 0.74f;   // the disc's centre and its scale against the old 252 px disc
+    static constexpr float kCx = 205.0f, kCy = 148.0f, kS = 1.0f;   // the disc's centre (in the 410 x 292 scene card) and its scale against the old 252 px disc
     bool onDisc (juce::Point<float> p) const { return std::hypot (p.x - kCx, p.y - kCy) < 135.0f * kS; }
 
     struct Dot { float x, y, size, warm, age; };
