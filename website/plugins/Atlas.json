@@ -43,15 +43,15 @@
     "Drag the listener (the triangle) around the room, or a source: the direct sound, echoes and reverb follow.",
     "Press **+ ROOM** and **+ DOOR** to add a second room and a door between them.",
     "Click a door to open or close it, and use the wheel to set how open it is: the sound through it changes.",
-    "Turn on **Walk Path**, set a few waypoints and a Speed, and the listener walks the route in time with the track.",
-    "Use the expand button at the top right to fill the window with the map."
+    "Turn on **Walk the Path**, set a few waypoints and a Speed, and the listener walks the route in time with the track.",
+    "Pick a different preset from the list at the top to load another scene."
    ]
   },
   {
    "title": "The window",
    "paras": [
-    "The map shows the scene from above, north up. Drag a room by its body or an edge, a door along a wall, a source, the listener or a waypoint. Double-click anything for its exact numbers and a REMOVE button. **+ OBJECT** adds a box (with a material) that blocks sound. **PATH FROM** sets where the path starts. **LINKED** shares Room 1 with Masonry and Hollow.",
-    "Six cards sit under the map: **I The World** (Rolloff, Reference, Smoothing, Doppler, Air), **II The Rooms** (Reverb level, Early Echoes, Wall Loss, Early Order, Scattering), **III The Doors** (how open each door is), **IV The Walk** (Speed, Walk Path, Once / Loop / Ping-pong, Follow Host, Waypoints), **V The Echoes** (outdoor echoes: Level, two surface distances and the kind of place) and **VI The Seal** (Output, Ceiling, Auto Time, Timing Scale)."
+    "The map shows the scene from above, north up. Drag a room by its body or an edge, a door along a wall, a source, the listener or a waypoint. Double-click anything for its exact numbers and a REMOVE button. **+ ROOM**, **+ DOOR** and **+ OBJECT** add one (an object is a box with a material that blocks sound). **PATH FROM** sets where the path starts. **LINKED** shares Room 1 with Masonry and Hollow.",
+    "Six panels sit under the map: **World** (Rolloff, Reference, Max Distance, Smoothing, Doppler, Air Absorption), **Rooms** (Reverb, Early Echoes, Early Order, Scattering, Wall Loss, Timing Scale, Auto Timing), **Doors** (how open each of the six is), **The Walk** (Walk the Path, Follow the Host, Speed, Waypoints, At the End: once, loop or ping-pong, Facing), **Outdoors** (Outdoor Echoes, Echo Level, two Surface distances, Outdoor Air, Air Level) and **Output** (Output level and Ceiling). The window uses the same look as Masonry and Hollow, with a golden accent."
    ]
   },
   {
@@ -70,8 +70,7 @@
    "bullets": [
     "Rooms are boxes and must not overlap; a door must sit on a wall to count.",
     "Atlas is new: the numbers that decide how much a wall or a closed door blocks, and how sound bends round a frame, are first estimates and may be tuned.",
-    "**Auto Time** (on by default) makes the Pre-delay and Onset of the room tails follow the room's size; turn it off for fixed times.",
-    "A few labels in the narrow cards are shortened, for example the Ping-pong and Courtyard buttons.",
+    "**Auto Timing** (on by default) makes the Pre-delay and Onset of the room tails follow the room's size; turn it off for fixed times.",
     "Atlas is part of the Summoner Link: Puppeteer can open a door, move a source or move the listener."
    ]
   },

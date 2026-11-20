@@ -653,6 +653,7 @@ AtlasEditor::AtlasEditor (AtlasProcessor& p) : typed (p), map (p), presets (p)
     add (4, toggle (pEchoOn, "Outdoor echoes")); add (4, mini (pEchoRefl, "ECHO LEVEL")); add (4, mini (pEchoDist, "SURFACE 1")); add (4, mini (pEchoDist + 1, "SURFACE 2"));
     add (4, choice (pOutdoor, "Outdoor air")); add (4, mini (pOutdoorLevel, "AIR LEVEL"));
     add (5, mini (pOutput, "OUTPUT")); add (5, mini (pCeiling, "CEILING"));
+    resized();   // setSize() above ran before the panels existed, so lay the controls out now (1.3.1: the cards were empty)
     startTimerHz (10);
 }
 

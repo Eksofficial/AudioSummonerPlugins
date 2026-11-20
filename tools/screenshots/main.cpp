@@ -66,12 +66,27 @@ int main (int argc, char** argv)
     std::unique_ptr<juce::AudioProcessor> p (createPluginFilter_plugin());
     p->setPlayConfigDetails (2, 2, 48000.0, 512);
     p->prepareToPlay (48000.0, 512);
+    // third argument "set:name=value" (fourth = file suffix): sets one attribute of the saved state before the window opens
+    // (for a plugin that asks first, such as Apothecary's mode: `shot_Apothecary out Apothecary set:mode=2 Track`)
+    juce::String suffix;
+    if (argc > 3 && juce::String (argv[3]).startsWith ("set:"))
+    {
+        const auto kv = juce::StringArray::fromTokens (juce::String (argv[3]).substring (4), "=", "");
+        juce::MemoryBlock mb; p->getStateInformation (mb);
+        if (auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()))
+        {
+            xml->setAttribute (kv[0], kv[1]);
+            juce::MemoryBlock nb; juce::AudioProcessor::copyXmlToBinary (*xml, nb);
+            p->setStateInformation (nb.getData(), (int) nb.getSize());
+        }
+        if (argc > 4) suffix = juce::String ("_") + argv[4];
+    }
     std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
     if (ed == nullptr) { std::printf ("%-14s NO EDITOR\n", argv[2]); return 2; }
     ed->setVisible (true);
     juce::MessageManager::getInstance()->runDispatchLoopUntil (700);
     const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
-    const auto f = out.getChildFile (juce::String (argv[2]) + ".png");
+    const auto f = out.getChildFile (juce::String (argv[2]) + suffix + ".png");
     f.deleteFile();
     juce::FileOutputStream fos (f);
     juce::PNGImageFormat png;

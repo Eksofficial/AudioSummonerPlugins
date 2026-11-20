@@ -76,17 +76,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 1.1.1 |
 | | | Puppeteer | 1.4.3 |
 | | | Whorl | 1.1.1 |
-| | | Atlas | 1.3.0 |
+| | | Atlas | 1.3.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.1 | | |
-| Apothecary | 1.3.2 | | |
+| Apothecary | 1.3.3 | | |
 | Masonry | 1.12.1 | | |
 | Hollow | 1.10.0 | | |
 | Pan71 | 1.5.2 | Sieve | 1.8.4 |
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Atlas 1.3.1 and Apothecary 1.3.3: fixes from the screenshot check (2026-11-20)
+- Atlas 1.3.1: the six cards opened empty, because `resized()` ran inside `setSize()` before the panels existed; the constructor now lays them out. Apothecary 1.3.3: the MODE button in Bus mode was cut to "M..." (it is wider); in Track mode the balance chart's legend sat on the band labels (it is at the top of the chart), the Doctor's status text was cut (it wraps over two lines and says less) and the last value in the bottom strip touched the border. `tools/screenshots` can now draw a plugin with one saved-state attribute set (`set:mode=2`), which is how both Apothecary modes were drawn. No sound changes.
 
 ### Atlas 1.2.1 and Apothecary 1.3.2: UI fixes from the screenshot check (2026-11-20)
 - Atlas: the Outdoor chooser overflowed THE ECHOES card onto its title; it is now 3 columns of shorter cells (new opt-in `rowH` on the kit's `choices()`), and three toggle labels that were cut (Walk the Path, Outdoor Echoes, Auto Timing) are shorter. Apothecary: the Bus / Track picker's text was cut off at the card's edge; it now wraps. No sound changes.

@@ -146,7 +146,7 @@ void ApTrackEditor::resized()
     place (toneR, { tWeight, tWarmth, tBody, tPresence, tAir });
     place (dynR, { tLevel, tLevelThresh, tPunch });
     // the output row: width, target, ceiling, output sit in the live strip's right part
-    const float lx = liveR.getX() + 470.0f; float x = lx; const float w = 106.0f;
+    const float w = 100.0f; const float lx = liveR.getRight() - 16.0f - (4.0f * w + 18.0f); float x = lx;   // 1.3.3: ends 16 px inside the strip (the last value touched its border)
     for (int p : { (int) tWidth, (int) tTarget, (int) tCeiling, (int) tOutput }) { m[(size_t) p]->setBounds ((int) x, (int) liveR.getY() + 30, (int) w, 34); x += w + 6.0f; }
     sHold.setBounds ((int) liveR.getX() + 316, (int) liveR.getY() + 36, 146, 24);
 }
@@ -169,10 +169,10 @@ void ApTrackEditor::paintDoctor (juce::Graphics& g, juce::Rectangle<float> r)
 {
     const int role = std::clamp ((int) std::lround (proc.trackValue (tRole)), 0, (int) kNumRoles - 1);
     g.setFont (fab::sans (10.0f, true)); g.setColour (heard.valid ? fab::teal : fab::dim);
-    juce::String st = heard.seconds < 0.05 ? juce::String ("Nothing heard yet. Play this track (a few seconds of the sound, not only silence).")
+    juce::String st = heard.seconds < 0.05 ? juce::String ("Nothing heard yet. Play the track for a few seconds.")
                     : (heard.valid ? "Heard " + juce::String (heard.seconds, 1) + " s of " + kRoleNames[role] + ". Press LISTEN AND SET."
                                    : "Heard " + juce::String (heard.seconds, 1) + " s: keep playing, it needs about 5 s.");
-    g.drawText (st, juce::Rectangle<float> (r.getX() + 286.0f, r.getY() + 28.0f, r.getWidth() - 296.0f, 32.0f), juce::Justification::centredLeft, true);
+    g.drawFittedText (st, juce::Rectangle<float> (r.getX() + 286.0f, r.getY() + 26.0f, r.getWidth() - 296.0f, 36.0f).toNearestInt(), juce::Justification::centredLeft, 2, 1.0f);
     // the reasons behind the last SET
     float y = r.getY() + 70.0f;
     g.setFont (fab::sans (9.5f, false));
@@ -219,7 +219,7 @@ void ApTrackEditor::paintBalance (juce::Graphics& g, juce::Rectangle<float> r)
         g.drawText (kTrackBandLabels[k], juce::Rectangle<float> (col.getX() - 4.0f, area.getBottom() + 2.0f, col.getWidth() + 8.0f, 14.0f), juce::Justification::centred, false);
     }
     g.setColour (fab::dim); g.setFont (fab::caps (8.0f));
-    g.drawText ("HEARD (BARS)   TYPICAL FOR THE ROLE (LINES)   Hz", juce::Rectangle<float> (r.getX() + 12.0f, r.getBottom() - 16.0f, r.getWidth() - 24.0f, 14.0f), juce::Justification::centredRight, false);
+    g.drawText ("HEARD (BARS)   TYPICAL FOR THE ROLE (LINES)   Hz", juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 8.0f, r.getWidth() - 24.0f, 14.0f), juce::Justification::centredRight, false);
 }
 
 void ApTrackEditor::paintLive (juce::Graphics& g, juce::Rectangle<float> r)
