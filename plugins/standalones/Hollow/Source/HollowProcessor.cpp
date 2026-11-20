@@ -260,6 +260,7 @@ juce::String HollowAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "endless")     return "ENDLESS: stretches every decay up to six times and lets it ring for up to two minutes. For a hall that never really ends. 0 is off.";
     if (id == "preDelayMs")  return "Time before the tail starts, in ms. A longer pre-delay keeps the dry sound clear of the tail.";
     if (id == "onsetMs")     return "How long the tail takes to build up after the pre-delay, in ms. 0 starts at once; a long onset swells in.";
+    if (id == "autoTiming")  return "Auto Timing: the pre-delay follows how much longer the first echo takes than the direct sound (from the Source and Listener positions), and the onset follows the size of the room (the tail builds up when the echoes get dense: later in a big room). The Pre-delay and Onset dials then scale that (10 ms and 40 ms are times 1). Off: the dials are the times.";
     if (id == "natural")     return "Natural Level: the tail sits where a real room of this size and absorption puts it for the distance between Source and Listener (the direct sound falls with distance, the reverberant field does not, so a far source is wetter). The room's critical distance, where the two are equal, is shown in the readout. Off: the tail is at the Tail dial and ignores distance.";
     if (id == "stereoIn")    return "Off: left and right are mixed into one source feeding the tail. On: left and right feed different parts of the tail, which keeps a wide stereo image.";
     if (id == "tailLevelDb") return "Level of the tail (the main room and the second room together), in dB. At the bottom it is off.";
@@ -346,6 +347,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout HollowAudioProcessor::create
     addF (hp::Onset, "Onset", 0.0f, 300.0f, 0.1f, d.onsetMs, "ms", 60.0f);
     addB (hp::StereoIn, "Stereo Input", d.stereoIn != 0);
     addB (hp::Natural, "Natural Level", false);
+    addB (hp::AutoTiming, "Auto Timing", true);
 
     addF (hp::TailLevel, "Tail Level", -60.0f, 12.0f, 0.1f, d.tailLevelDb, "dB");
     addF (hp::LfeSend, "LFE Send", 0.0f, 1.0f, 0.01f, d.lfeSend, "");
@@ -404,7 +406,7 @@ hollow::Params HollowAudioProcessor::readParams() const
     p.chamberDecay = f (hp::ChamberDecay); p.doorway = f (hp::Doorway); p.chamberLevelDb = f (hp::ChamberLevel);
     p.axisAmount = f (hp::Axis); p.lowDecayMult = f (hp::LowDecay); p.highDecayMult = f (hp::HighDecay);
     p.decayMult = f (hp::Decay); p.brightness = f (hp::Bright); p.endless = f (hp::Endless);
-    p.sourceChamber = n (hp::SourceRoom); p.preDelayMs = f (hp::PreDelay); p.onsetMs = f (hp::Onset); p.stereoIn = n (hp::StereoIn); p.natural = n (hp::Natural);
+    p.sourceChamber = n (hp::SourceRoom); p.preDelayMs = f (hp::PreDelay); p.onsetMs = f (hp::Onset); p.stereoIn = n (hp::StereoIn); p.natural = n (hp::Natural); p.autoTiming = n (hp::AutoTiming);
     p.tailLevelDb = f (hp::TailLevel); p.lfeSend = f (hp::LfeSend);
     p.trimDb = 0.0f;   // the output trim is applied here, to dry and tail together
     return p;

@@ -38,7 +38,7 @@ void apui::ModePicker::paint (juce::Graphics& g)
 //==============================================================================
 namespace
 {
-    const char* const kBandNames[kBands] = { "31", "63", "125", "250", "500", "1k", "2k", "4k", "8k" };
+    const char* const kTrackBandLabels[kBands] = { "31", "63", "125", "250", "500", "1k", "2k", "4k", "8k" };
 }
 
 ApTrackEditor::ApTrackEditor (ApothecaryAudioProcessor& p, std::function<void()> onMode)
@@ -82,11 +82,11 @@ ApTrackEditor::ApTrackEditor (ApothecaryAudioProcessor& p, std::function<void()>
     forgetButton.setTooltip ("Clears what the Doctor has heard, so the next SET comes from the next stretch you play.");
     addAndMakeVisible (setButton); addAndMakeVisible (forgetButton);
 
-    const auto blue = fab::blue, teal = fab::teal, amber = fab::amber, violet = fab::violet;
-    mini (tHp, "RUMBLE FILTER", teal); mini (tDeEss, "DE-ESS", teal); mini (tDeEssHz, "ESS FREQUENCY", teal);
-    mini (tWeight, "WEIGHT  100 Hz", amber); mini (tWarmth, "WARMTH  250 Hz", amber); mini (tBody, "BODY  500 Hz", amber); mini (tPresence, "PRESENCE  3.5 kHz", amber); mini (tAir, "AIR  9 kHz", amber);
-    mini (tLevel, "LEVEL", violet); mini (tLevelThresh, "LEVEL THRESHOLD", violet); mini (tPunch, "PUNCH", violet);
-    mini (tWidth, "WIDTH", blue); mini (tTarget, "TARGET", blue); mini (tCeiling, "CEILING", blue); mini (tOutput, "OUTPUT", blue);
+    // (ApMini keeps a pointer to its accent colour, so these must be the fab:: globals, not local copies)
+    mini (tHp, "RUMBLE FILTER", fab::teal); mini (tDeEss, "DE-ESS", fab::teal); mini (tDeEssHz, "ESS FREQUENCY", fab::teal);
+    mini (tWeight, "WEIGHT  100 Hz", fab::amber); mini (tWarmth, "WARMTH  250 Hz", fab::amber); mini (tBody, "BODY  500 Hz", fab::amber); mini (tPresence, "PRESENCE  3.5 kHz", fab::amber); mini (tAir, "AIR  9 kHz", fab::amber);
+    mini (tLevel, "LEVEL", fab::violet); mini (tLevelThresh, "LEVEL THRESHOLD", fab::violet); mini (tPunch, "PUNCH", fab::violet);
+    mini (tWidth, "WIDTH", fab::blue); mini (tTarget, "TARGET", fab::blue); mini (tCeiling, "CEILING", fab::blue); mini (tOutput, "OUTPUT", fab::blue);
     m[tHp]->offAt = 0.0f; m[tDeEss]->offAt = 0.0f;
     addAndMakeVisible (tipBalance);
     tipBalance.setTooltip ("What the Doctor has heard (the bright bars) against a typical balance for this Role (the outline), one bar per band. It judges the shape, not the loudness.");
@@ -213,7 +213,7 @@ void ApTrackEditor::paintBalance (juce::Graphics& g, juce::Rectangle<float> r)
         }
         g.setColour (fab::amber); g.drawLine (col.getX() - 2.0f, yOf (T[k]), col.getRight() + 2.0f, yOf (T[k]), 2.0f);
         g.setColour (fab::dim); g.setFont (fab::caps (8.0f));
-        g.drawText (kBandNames[k], juce::Rectangle<float> (col.getX() - 4.0f, area.getBottom() + 2.0f, col.getWidth() + 8.0f, 14.0f), juce::Justification::centred, false);
+        g.drawText (kTrackBandLabels[k], juce::Rectangle<float> (col.getX() - 4.0f, area.getBottom() + 2.0f, col.getWidth() + 8.0f, 14.0f), juce::Justification::centred, false);
     }
     g.setColour (fab::dim); g.setFont (fab::caps (8.0f));
     g.drawText ("HEARD (BARS)   TYPICAL FOR THE ROLE (LINES)   Hz", juce::Rectangle<float> (r.getX() + 12.0f, r.getBottom() - 16.0f, r.getWidth() - 24.0f, 14.0f), juce::Justification::centredRight, false);

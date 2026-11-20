@@ -76,7 +76,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 1.1.1 |
 | | | Puppeteer | 1.4.3 |
 | | | Whorl | 1.1.1 |
-| | | Atlas | 1.1.0 |
+| | | Atlas | 1.2.0 |
 | | | HollowB | 2.0.0 |
 | | | MasonryB | 2.0.0 |
 | | | AtlasB | 2.0.0 |
@@ -84,12 +84,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.4.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.1 | | |
 | Apothecary | 1.3.0 | | |
-| Masonry | 1.11.0 | | |
-| Hollow | 1.9.0 | | |
+| Masonry | 1.12.0 | | |
+| Hollow | 1.10.0 | | |
 | Pan71 | 1.5.2 | Sieve | 1.8.4 |
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Hollow 1.10.0, Masonry 1.12.0, Atlas 1.2.0: the reverb audit's fixes in the originals too (2026-11-20; engines tested offline on synthetic sounds, window code not compiled (no JUCE here), not heard)
+- The weak points the audit found are bug fixes, so the originals get them as well as Version B (`docs/VERSION_B.md`, `docs/REVERB_AUDIT_2.md`): **Hollow** has the seven-band decay (125 Hz to 8 kHz, with ISO 9613 air per band) and the Auto Timing toggle (on for new instances; the Pre-delay and Onset dials then scale a time that follows the room); **Masonry** scatters from the material (stone 0.10 ... carpet 0.70) and follows 4 bounces by default; **Atlas** blends the two best routes, sends sound straight through an opening where the line crosses it and round the nearer jamb where it does not (Maekawa loss, darker), has objects (four boxes with a material), early echoes to order 3 with scattering, a two-channel reverb through doors, an Outdoor Air tail, Auto Timing, door heights and a Smoothing time (30 ms).
+- Sessions saved before this open with the same room but sound a little different (a shorter high decay and a longer low one in Hollow, a rougher stone wall in Masonry, a more detailed Atlas). The old behaviour is gone from the originals; **version B is now the same sound as the originals** (only its names, its room-link file and its version differ), so it no longer shows the difference. Retire it, or keep it until you have decided what you hear.
+- Tests: `plugins/standalones/Hollow/tests`, `Masonry/tests` and `plugins/alternative/Atlas/tests/atlas_test.cpp` are the B tests (all pass).
 
 ### HollowB, MasonryB and AtlasB 2.0.0: version B of the three room plugins, to compare with the originals (2026-11-20; engines tested offline on synthetic sounds, window code not compiled (no JUCE here), not built or heard)
 - New plugins in `plugins/versionb` (workflow **Build Version B**, also Build All and Build Set 4), copies of Hollow 1.9.0, Masonry 1.11.0 and Atlas 1.1.0 with the reverb audit's fixes (`docs/REVERB_AUDIT_2.md`, summary and what differs in `docs/VERSION_B.md`): a seven-band decay in Hollow with Auto Timing; Masonry with scattering from the material and order 4 by default; Atlas with blended routes, edge diffraction at openings (Maekawa), objects, order 3 with scattering, two-channel reverb through doors, outdoor air, auto timing, 30 ms smoothing, opening heights. The originals are untouched. The B plugins link to each other through their own room file (`room-2.bin`, `SkRoomLink.h` takes a file id, `SkProcessor` an optional Traits `kRoomLinkId`), never to the originals.

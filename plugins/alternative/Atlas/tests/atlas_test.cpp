@@ -20,7 +20,7 @@ struct Scene
     void apply (const Vals& v) { for (auto& kv : v) p[(size_t) kv.first] = kv.second; }
     void noRooms() { for (int r = 0; r < kRooms; ++r) p[(size_t) pRoom (r, rfOn)] = 0; }
     void room (int r, float x, float y, float w, float d, float h, int wall, int fl, int ce) { Vals v; atl::room (v, r, x, y, w, d, h, wall, fl, ce); apply (v); }
-    void door (int q, float x, float y, float w, float open) { Vals v; atl::door (v, q, x, y, w, open); apply (v); }
+    void door (int q, float x, float y, float w, float open, float h = 2.1f) { Vals v; atl::door (v, q, x, y, w, open, h); apply (v); }
     void src (int s, float x, float y, float z = 1.5f) { Vals v; atl::source (v, s, x, y, z); apply (v); }
     void only (int s) { for (int k = 0; k < kSources; ++k) p[(size_t) pSource (k, sfOn)] = (k == s) ? 1.f : 0.f; }
     void lis (float x, float y) { p[(size_t) pLisX] = x; p[(size_t) pLisY] = y; }
@@ -214,6 +214,117 @@ int main()
         CHECK (same, "not repeatable");
         // every preset renders
         for (size_t k = 0; k < presets().size(); ++k) { Scene s2; s2.apply (presets()[k].values); Dsp dd; dd.prepare (SR); const auto o2 = run (dd, s2, (long long) (SR * 1.0), 2, noiseIn (0.1, 1.0, 9)); CHECK (finite (o2), "preset %zu", k); }
+    }
+    // ===== the reverb audit's fixes =====
+    // 11. an opening: the straight line through it loses nothing, a line that misses it goes round the jamb (quieter, darker)
+    {
+        auto build = [] (Scene& sc, double lisY)
+        {
+            sc.only (0); sc.room (0, 10, 10, 8, 10, 3, sk::room::MatPlaster, sk::room::MatCarpet, sk::room::MatPlaster); sc.room (1, 18, 10, 8, 10, 3, sk::room::MatPlaster, sk::room::MatCarpet, sk::room::MatPlaster);
+            sc.set (pReverb, -36); sc.set (pEarly, -36); sc.set (pDoppler, 0); sc.set (pCeiling, 0); sc.set (pAir, 0); sc.set (pOutdoor, 0);
+            sc.door (0, 18, 15.f, 1.0f, 100.f); sc.src (0, 24, 15.f, 1.7f); sc.lis (14.f, (float) lisY);
+        };
+        double lv[3], hf[3]; const double ys[3] = { 15.0, 15.4, 19.5 };   // on the axis, still inside the opening's line, well off it
+        for (int k = 0; k < 3; ++k)
+        {
+            Scene sc; build (sc, ys[k]); Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 1.5), 1, noiseIn (0.2, 1.4)); lv[k] = powDb (o, 0.8, 1.4);
+            // the highs against the lows: a darker sound has less
+            Scene s2; build (s2, ys[k]); Dsp d2; d2.prepare (SR);
+            const auto o2 = run (d2, s2, (long long) (SR * 1.5), 1, [&] (long long i, int c) { return c == 0 ? 0.1 * std::sin (2 * M_PI * 6000.0 * (double) i / SR) : 0.0; }); hf[k] = powDb (o2, 0.8, 1.4);
+        }
+        std::printf("opening 1 m wide at y 15: listener on the axis %.1f dB, 0.4 m off (still through the opening) %.1f dB, 2.5 m off (round the jamb) %.1f dB; the 6 kHz level %.1f / %.1f / %.1f dB\n", lv[0], lv[1], lv[2], hf[0], hf[1], hf[2]);
+        CHECK (std::abs (lv[1] - lv[0]) < 1.0, "off the axis but still in line with the opening costs nothing but distance");
+        CHECK (lv[2] < lv[0] - 2.0, "round the jamb is quieter");
+        CHECK ((hf[2] - lv[2]) < (hf[0] - lv[0]) - 1.0, "round the jamb is darker");
+    }
+    // 12. two doors to one room: one closing while the other stays open does not jump; the second route is used when the first closes
+    {
+        Scene sc; sc.only (0); sc.room (0, 10, 10, 8, 12, 3, sk::room::MatPlaster, sk::room::MatCarpet, sk::room::MatPlaster); sc.room (1, 18, 10, 8, 12, 3, sk::room::MatPlaster, sk::room::MatCarpet, sk::room::MatPlaster);
+        sc.door (0, 18, 13.f, 1.0f, 100.f); sc.door (1, 18, 17.f, 1.0f, 100.f);
+        sc.set (pReverb, -36); sc.set (pEarly, -36); sc.set (pDoppler, 0); sc.set (pCeiling, 0); sc.set (pAir, 0); sc.src (0, 24, 15.f, 1.7f); sc.lis (14.f, 15.f);
+        Dsp d; d.prepare (SR);
+        const auto o = run (d, sc, (long long) (SR * 6.0), 1, noiseIn (0.2, 6.0), sk::OutMode::stereo, [] (long long i, Scene& s) { const double t = (double) i / SR; s.set (pPortal (0, qfOpen), (float) std::clamp (100.0 * (1.0 - (t - 1.0) / 2.0), 0.0, 100.0)); s.set (pPortal (1, qfOpen), (float) std::clamp (100.0 * ((t - 3.5) / 2.0), 0.0, 100.0) * 0.0 + 100.0); });
+        double worst = 0, prev = 0; for (int w = 2; w < 58; ++w) { const double l = powDb (o, w * 0.1, w * 0.1 + 0.1); if (w > 2) worst = std::max (worst, std::abs (l - prev)); prev = l; }
+        std::printf("door 1 closing over 2 s with door 2 open: the biggest change between 100 ms windows %.1f dB\n", worst);
+        CHECK (worst < 2.5, "closing one of two doors is smooth");
+    }
+    // 13. an object in the way: quieter than without it, and a source stepping out from behind it grows smoothly
+    {
+        Scene sc; sc.noRooms(); sc.only (0); sc.set (pDoppler, 0); sc.set (pAir, 0); sc.set (pCeiling, 0); sc.set (pOutdoor, 0); sc.src (0, 100, 90, 1.7f); sc.lis (100, 100);
+        double lv[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            Scene s2 = sc; if (k == 1) { s2.set (pObstacle (0, ofOn), 1); s2.set (pObstacle (0, ofX), 99.f); s2.set (pObstacle (0, ofY), 94.f); s2.set (pObstacle (0, ofW), 2.f); s2.set (pObstacle (0, ofD), 2.f); s2.set (pObstacle (0, ofMat), (float) sk::room::MatStone); }
+            Dsp d; d.prepare (SR); const auto o = run (d, s2, (long long) (SR * 1.0), 1, sineIn (1000, 0.1)); lv[k] = powDb (o, 0.5, 1.0);
+        }
+        std::printf("a 2 m stone object between a source and you: %.1f dB without, %.1f dB with\n", lv[0], lv[1]);
+        CHECK (lv[1] < lv[0] - 3.0 && lv[1] > lv[0] - 30.0, "an object takes some of the sound and not all");
+        Scene s3 = sc; s3.set (pObstacle (0, ofOn), 1); s3.set (pObstacle (0, ofX), 99.f); s3.set (pObstacle (0, ofY), 94.f); s3.set (pObstacle (0, ofW), 2.f); s3.set (pObstacle (0, ofD), 2.f);
+        Dsp d; d.prepare (SR);
+        const auto o = run (d, s3, (long long) (SR * 4.0), 1, noiseIn (0.2, 4.0), sk::OutMode::stereo, [] (long long i, Scene& s) { s.src (0, (float) (100.0 + 3.0 * ((double) i / SR - 1.0)), 90.f, 1.7f); s.set (pCeiling, 0); });
+        double worst = 0, prev = 0; for (int w = 2; w < 38; ++w) { const double l = powDb (o, w * 0.1, w * 0.1 + 0.1); if (w > 2) worst = std::max (worst, std::abs (l - prev)); prev = l; }
+        std::printf("a source walking past the object's edge: the biggest change between 100 ms windows %.1f dB\n", worst);
+        CHECK (worst < 8.0, "stepping out from behind an object is smooth (the shadow edge is steep: 6 dB in 0.3 m at 1 kHz)");
+    }
+    // 14. timing follows the room: a big room's tail starts later than a small one's
+    {
+        double t10[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            Scene sc; sc.only (0); if (k == 0) sc.room (0, 10, 10, 4, 3, 2.5f, sk::room::MatPlaster, sk::room::MatCarpet, sk::room::MatPlaster); else sc.room (0, 10, 10, 40, 16, 20, sk::room::MatVaultedStone, sk::room::MatFlagstone, sk::room::MatVaultedStone);
+            sc.set (pDoppler, 0); sc.set (pCeiling, 0); sc.set (pEarly, -36); sc.set (pAutoTime, 1); sc.src (0, k == 0 ? 11.f : 20.f, k == 0 ? 11.f : 14.f, 1.5f); sc.lis (k == 0 ? 12.f : 22.f, k == 0 ? 11.f : 14.f); sc.set (pOutdoor, 0);
+            Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 1.5), 1, impulseIn (100));
+            // the time at which a tenth of the tail's energy (after the first 3 ms) has come
+            double tot = 0; for (size_t i = (size_t) (0.006 * SR); i < o.y.size(); ++i) for (int c = 0; c < 8; ++c) tot += o.y[i][(size_t) c] * o.y[i][(size_t) c];
+            double acc = 0; t10[k] = -1; for (size_t i = (size_t) (0.006 * SR); i < o.y.size() && t10[k] < 0; ++i) { for (int c = 0; c < 8; ++c) acc += o.y[i][(size_t) c] * o.y[i][(size_t) c]; if (acc > 0.1 * tot) t10[k] = (double) i / SR * 1000.0; }
+        }
+        std::printf("auto timing: a tenth of the tail's energy is in by %.0f ms in a small room and %.0f ms in a cathedral\n", t10[0], t10[1]);
+        CHECK (t10[1] > t10[0] + 5.0, "a big room's tail builds up later");
+    }
+    // 15. the reverb through a door has width: the left and right channels are not the same signal
+    {
+        Scene sc; sc.only (0); sc.room (0, 10, 10, 10, 8, 4, sk::room::MatStone, sk::room::MatFlagstone, sk::room::MatStone); sc.door (0, 20, 14.f, 1.5f, 100.f);
+        sc.set (pDoppler, 0); sc.set (pCeiling, 0); sc.set (pEarly, -36); sc.src (0, 13, 14, 1.5f); sc.lis (24, 14); sc.set (pOutdoor, 0); sc.set (pFace, -90);   // looking at the door (west)
+        Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 4.0), 1, noiseIn (0.3, 0.6), sk::OutMode::stereo);
+        double ll = 0, rr = 0, lr = 0; for (size_t i = (size_t) (1.5 * SR); i < (size_t) (3.5 * SR); ++i) { ll += o.y[i][0] * o.y[i][0]; rr += o.y[i][1] * o.y[i][1]; lr += o.y[i][0] * o.y[i][1]; }
+        const double corr = lr / std::sqrt (ll * rr + 1e-30);
+        std::printf("the tail heard through a door: left/right correlation %.2f (level %.1f dB)\n", corr, 10 * std::log10 (ll / (2.0 * SR) + 1e-20));
+        CHECK (corr < 0.9 && corr > -0.5, "the tail through a door is not one mono signal");
+    }
+    // 16. outdoor air: a courtyard tail that is there outdoors, and a window height that changes what leaks out
+    {
+        double e[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            Scene sc; sc.noRooms(); sc.only (0); sc.set (pDoppler, 0); sc.set (pCeiling, 0); sc.set (pOutdoor, (float) (k == 0 ? 0 : 1)); sc.set (pOutdoorLevel, 0); sc.src (0, 0, -3, 1.5f); sc.lis (0, 0);
+            Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 3.0), 1, noiseIn (0.3, 0.4)); e[k] = powDb (o, 1.0, 2.0);
+        }
+        std::printf("outdoor air: tail level 1 to 2 s after a burst, off %.1f dB, courtyard %.1f dB\n", e[0], e[1]);
+        CHECK (e[1] > e[0] + 20.0, "the courtyard air is there");
+        double h[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            Scene sc; sc.only (0); sc.room (0, 10, 10, 10, 8, 4, sk::room::MatStone, sk::room::MatFlagstone, sk::room::MatStone); sc.door (0, 20, 14.f, 1.5f, 100.f, k == 0 ? 2.1f : 0.4f);
+            sc.set (pDoppler, 0); sc.set (pCeiling, 0); sc.set (pEarly, -36); sc.src (0, 13, 14, 1.5f); sc.lis (23, 14); sc.set (pOutdoor, 0);
+            Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 4.0), 1, noiseIn (0.3, 0.6)); h[k] = powDb (o, 1.5, 3.5);
+        }
+        std::printf("the room's tail through a 1.5 m opening 2.1 m high %.1f dB, 0.4 m high %.1f dB\n", h[0], h[1]);
+        CHECK (h[1] < h[0] - 1.5, "a low opening lets less of the reverb out");
+    }
+    // 17. smoothing: a door that is suddenly opened is faster with a short Smoothing time than with a long one
+    {
+        double step[2]; const float sm[2] = { 10.f, 250.f };
+        for (int k = 0; k < 2; ++k)
+        {
+            Scene sc; sc.only (0); sc.room (0, 10, 10, 8, 6, 3, sk::room::MatPlaster, sk::room::MatCarpet, sk::room::MatPlaster); sc.room (1, 18, 10, 8, 6, 3, sk::room::MatPlaster, sk::room::MatCarpet, sk::room::MatPlaster);
+            sc.door (0, 18, 13.5f, 1.0f, 0.f); sc.src (0, 23, 13.5f, 1.7f); sc.lis (16, 13.5f); sc.set (pSmooth, sm[k]); sc.set (pCeiling, 0); sc.set (pDoppler, 0); sc.set (pReverb, -36); sc.set (pEarly, -36);
+            Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 2.0), 1, sineIn (500, 0.1), sk::OutMode::stereo, [] (long long i, Scene& s) { s.set (pPortal (0, qfOpen), i > (long long) SR ? 100.f : 0.f); });
+            // the time the level takes to rise 12 dB after the step
+            const double base = powDb (o, 0.8, 0.95); step[k] = -1;
+            for (int w = 0; w < 100 && step[k] < 0; ++w) if (powDb (o, 1.0 + w * 0.01, 1.01 + w * 0.01) > base + 12.0) step[k] = w * 10.0;
+        }
+        std::printf("smoothing: a door opened at once takes %.0f ms to rise 12 dB with Smoothing 10 ms and %.0f ms with 250 ms\n", step[0], step[1]);
+        CHECK (step[0] >= 0 && step[1] > step[0] + 30.0, "the smoothing time is felt");
     }
     std::printf (fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;

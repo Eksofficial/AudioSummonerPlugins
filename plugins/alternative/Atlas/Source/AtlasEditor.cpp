@@ -104,13 +104,15 @@ AtlasMap::AtlasMap (AtlasProcessor& p) : MapBase (p), typed (p)
     {
         if (auto* l = typed.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "LINKED" : "UNLINKED"); }
     };
-    addAndMakeVisible (roomButton); addAndMakeVisible (doorButton); addAndMakeVisible (restartButton); addAndMakeVisible (linkButton);
+    objectButton.setTooltip ("Adds an object (a pillar, a car, a block) in the middle of the scene: sound that has to pass it is stopped by its material and bends round its corners. Drag it; double-click for its size and material.");
+    objectButton.onClick = [this] { addObject(); };
+    addAndMakeVisible (roomButton); addAndMakeVisible (doorButton); addAndMakeVisible (objectButton); addAndMakeVisible (restartButton); addAndMakeVisible (linkButton);
 }
 
 void AtlasMap::resized()
 {
     MapBase::resized();
-    roomButton.setBounds (8, 6, 70, 22); doorButton.setBounds (82, 6, 70, 22); restartButton.setBounds (156, 6, 100, 22); linkButton.setBounds (260, 6, 86, 22);
+    roomButton.setBounds (8, 6, 64, 22); doorButton.setBounds (76, 6, 64, 22); objectButton.setBounds (144, 6, 76, 22); restartButton.setBounds (224, 6, 96, 22); linkButton.setBounds (324, 6, 80, 22);
 }
 
 void AtlasMap::tick()
@@ -127,6 +129,7 @@ void AtlasMap::fit()
     double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     auto add = [&] (double x, double y) { x0 = std::min (x0, x); x1 = std::max (x1, x); y0 = std::min (y0, y); y1 = std::max (y1, y); };
     for (int r = 0; r < kRooms; ++r) if (world.room[r].on) { add (world.room[r].x, world.room[r].y); add (world.room[r].x1(), world.room[r].y1()); }
+    for (int o = 0; o < kObstacles; ++o) if (world.obstacle[o].on) { add (world.obstacle[o].x, world.obstacle[o].y); add (world.obstacle[o].x1(), world.obstacle[o].y1()); }
     for (int s = 0; s < kSources; ++s) if (typed.getParam (pSource (s, sfOn)) > 0.5f) add (typed.getParam (pSource (s, sfX)), typed.getParam (pSource (s, sfY)));
     add (typed.getParam (pLisX), typed.getParam (pLisY));
     if (typed.getParam (pPathOn) > 0.5f) for (int w = 0; w < juce::jlimit (2, kWay, (int) std::lround (typed.getParam (pPathCount))); ++w) add (typed.getParam (pWay (w, 0)), typed.getParam (pWay (w, 1)));
@@ -140,16 +143,21 @@ void AtlasMap::fit()
 
 AtlasMap::Hit AtlasMap::hitTest (juce::Point<float> p) const
 {
-    auto near = [&] (double x, double y, float r) { return toScreen (x, y).getDistanceFrom (p) <= r; };
+    auto nearTo = [&] (double x, double y, float r) { return toScreen (x, y).getDistanceFrom (p) <= r; };
     if (typed.getParam (pPathOn) > 0.5f)
     {
         const int n = juce::jlimit (2, kWay, (int) std::lround (typed.getParam (pPathCount)));
-        for (int w = 0; w < n; ++w) if (near (typed.getParam (pWay (w, 0)), typed.getParam (pWay (w, 1)), 8.0f)) return { kWaypoint, w };
+        for (int w = 0; w < n; ++w) if (nearTo (typed.getParam (pWay (w, 0)), typed.getParam (pWay (w, 1)), 8.0f)) return { kWaypoint, w };
     }
-    if (near (view.lisX, view.lisY, 11.0f) || near (typed.getParam (pLisX), typed.getParam (pLisY), 11.0f)) return { kListener, 0 };
+    if (nearTo (view.lisX, view.lisY, 11.0f) || nearTo (typed.getParam (pLisX), typed.getParam (pLisY), 11.0f)) return { kListener, 0 };
     for (int s = 0; s < kSources; ++s)
-        if (typed.getParam (pSource (s, sfOn)) > 0.5f && near (typed.getParam (pSource (s, sfX)), typed.getParam (pSource (s, sfY)), 10.0f)) return { kSource, s };
-    for (int q = 0; q < kPortals; ++q) if (world.portal[q].on && near (world.portal[q].x, world.portal[q].y, 9.0f)) return { kPortal, q };
+        if (typed.getParam (pSource (s, sfOn)) > 0.5f && nearTo (typed.getParam (pSource (s, sfX)), typed.getParam (pSource (s, sfY)), 10.0f)) return { kSource, s };
+    for (int q = 0; q < kPortals; ++q) if (world.portal[q].on && nearTo (world.portal[q].x, world.portal[q].y, 9.0f)) return { kPortal, q };
+    for (int o = 0; o < kObstacles; ++o)
+    {
+        const auto& O = world.obstacle[o]; if (! O.on) continue;
+        if (juce::Rectangle<float> (toScreen (O.x, O.y), toScreen (O.x1(), O.y1())).expanded (3.0f).contains (p)) return { kObstacle, o };
+    }
     for (int r = kRooms - 1; r >= 0; --r)
     {
         const auto& R = world.room[r]; if (! R.on) continue;
@@ -172,6 +180,7 @@ juce::String AtlasMap::status() const
         case kListener: return "You: drag to move (when the path is off), double-click for height and facing";
         case kSource: return juce::String ("Source ") + juce::String (hover.idx + 1) + " (" + kSourceNames[hover.idx] + "): drag to place it, double-click for its numbers";
         case kWaypoint: return juce::String ("Waypoint ") + juce::String (hover.idx + 1) + ": drag to move, double-click for its time";
+        case kObstacle: return juce::String ("Object ") + juce::String (hover.idx + 1) + ": drag to move it, double-click for its size and material";
         case kPortal: return juce::String ("Door ") + juce::String (hover.idx + 1) + ": click to open or close it, drag it along a wall, wheel for how open, double-click for its numbers";
         case kRoomBody: return juce::String ("Room ") + juce::String (hover.idx + 1) + ": drag to move it, drag an edge to resize it, double-click for walls and materials";
         case kRoomW: case kRoomE: case kRoomN: case kRoomS: return "Drag the edge to resize the room";
@@ -224,6 +233,16 @@ void AtlasMap::paint (juce::Graphics& g)
         g.setFont (skc::sans (9.0f, true)); g.setColour (skc::text);
         g.drawText (juce::String (q + 1), juce::Rectangle<float> (c.x - 8.0f, c.y - 18.0f, 16.0f, 12.0f), juce::Justification::centred, false);
     }
+    // objects
+    for (int o = 0; o < kObstacles; ++o)
+    {
+        const auto& O = world.obstacle[o]; if (! O.on) continue;
+        const juce::Rectangle<float> box (toScreen (O.x, O.y), toScreen (O.x1(), O.y1()));
+        g.setColour (materialColour (O.mat).withAlpha (0.55f)); g.fillRect (box);
+        g.setColour (materialColour (O.mat)); g.drawRect (box, 1.5f);
+        g.setColour (skc::text.withAlpha (0.8f)); g.setFont (skc::sans (8.0f, true));
+        g.drawText (juce::String (o + 1), box, juce::Justification::centred, false);
+    }
     // the path
     if (typed.getParam (pPathOn) > 0.5f)
     {
@@ -263,7 +282,7 @@ void AtlasMap::paint (juce::Graphics& g)
         if (haveView && view.walking) { g.setColour (skc::dim); g.setFont (skc::sans (9.0f, false)); g.drawText (juce::String (view.speed, 1) + " m/s", juce::Rectangle<float> (p.x + 10.0f, p.y + 4.0f, 60.0f, 12.0f), juce::Justification::centredLeft, false); }
     }
     g.setColour (skc::dim); g.setFont (skc::sans (10.0f, false));
-    g.drawText (status(), juce::Rectangle<float> (356.0f, 8.0f, std::max (60.0f, viewR.getWidth() - 396.0f), 14.0f), juce::Justification::centredLeft, true);
+    g.drawText (status(), juce::Rectangle<float> (412.0f, 8.0f, std::max (60.0f, viewR.getWidth() - 452.0f), 14.0f), juce::Justification::centredLeft, true);
     endClip (g);
 }
 
@@ -286,6 +305,7 @@ void AtlasMap::mouseDown (const juce::MouseEvent& e)
         case kSource: dragBegin (pSource (active.idx, sfY), pSource (active.idx, sfX)); break;
         case kWaypoint: dragBegin (pWay (active.idx, 1), pWay (active.idx, 0)); break;
         case kPortal: dragBegin (pPortal (active.idx, qfY), pPortal (active.idx, qfX)); break;
+        case kObstacle: dragBegin (pObstacle (active.idx, ofY), pObstacle (active.idx, ofX)); grab = { w.x - world.obstacle[active.idx].x, w.y - world.obstacle[active.idx].y }; break;
         case kRoomBody: dragBegin (pRoom (active.idx, rfY), pRoom (active.idx, rfX)); grab = { w.x - world.room[active.idx].x, w.y - world.room[active.idx].y }; break;
         case kRoomW: dragBegin (pRoom (active.idx, rfX), pRoom (active.idx, rfW)); break;
         case kRoomE: dragBegin (pRoom (active.idx, rfW), -1); break;
@@ -293,7 +313,7 @@ void AtlasMap::mouseDown (const juce::MouseEvent& e)
         case kRoomS: dragBegin (pRoom (active.idx, rfD), -1); break;
         default: break;
     }
-    if (active.kind >= kRoomW) { const auto& R = world.room[active.idx]; grabRoom[0] = R.x; grabRoom[1] = R.y; grabRoom[2] = R.x1(); grabRoom[3] = R.y1(); }
+    if (active.kind >= kRoomW && active.kind != kObstacle) { const auto& R = world.room[active.idx]; grabRoom[0] = R.x; grabRoom[1] = R.y; grabRoom[2] = R.x1(); grabRoom[3] = R.y1(); }
 }
 
 void AtlasMap::mouseDrag (const juce::MouseEvent& e)
@@ -321,6 +341,7 @@ void AtlasMap::mouseDrag (const juce::MouseEvent& e)
             }
             dragSet (pPortal (active.idx, qfX), (float) snap (bx)); dragSet (pPortal (active.idx, qfY), (float) snap (by)); break;
         }
+        case kObstacle: dragSet (pObstacle (active.idx, ofX), (float) snap (w.x - grab.x)); dragSet (pObstacle (active.idx, ofY), (float) snap (w.y - grab.y)); break;
         case kRoomBody: dragSet (pRoom (active.idx, rfX), (float) snap (w.x - grab.x)); dragSet (pRoom (active.idx, rfY), (float) snap (w.y - grab.y)); break;
         case kRoomW: dragSet (pRoom (active.idx, rfX), (float) x); dragSet (pRoom (active.idx, rfW), (float) (grabRoom[2] - x)); break;
         case kRoomE: dragSet (pRoom (active.idx, rfW), (float) (x - grabRoom[0])); break;
@@ -367,7 +388,7 @@ void AtlasMap::popupFor (const Hit& h, juce::Point<int> where)
         case kPortal:
         {
             const int q = h.idx; title = "DOOR " + juce::String (q + 1);
-            items = { { pPortal (q, qfX), "x" }, { pPortal (q, qfY), "y" }, { pPortal (q, qfWidth), "Width" }, { pPortal (q, qfOpen), "Open" } };
+            items = { { pPortal (q, qfX), "x" }, { pPortal (q, qfY), "y" }, { pPortal (q, qfWidth), "Width" }, { pPortal (q, qfHeight), "Height" }, { pPortal (q, qfOpen), "Open" } };
             removeFn = off (pPortal (q, qfOn)); break;
         }
         case kSource:
@@ -375,6 +396,12 @@ void AtlasMap::popupFor (const Hit& h, juce::Point<int> where)
             const int s = h.idx; title = juce::String ("SOURCE ") + juce::String (s + 1) + " (" + kSourceNames[s] + ")";
             items = { { pSource (s, sfX), "x" }, { pSource (s, sfY), "y" }, { pSource (s, sfZ), "Height" }, { pSource (s, sfLevel), "Level" } };
             removeFn = off (pSource (s, sfOn)); break;
+        }
+        case kObstacle:
+        {
+            const int o = h.idx; title = "OBJECT " + juce::String (o + 1);
+            items = { { pObstacle (o, ofX), "West side x" }, { pObstacle (o, ofY), "North side y" }, { pObstacle (o, ofW), "Width" }, { pObstacle (o, ofD), "Depth" }, { pObstacle (o, ofMat), "Material" } };
+            removeFn = off (pObstacle (o, ofOn)); break;
         }
         case kWaypoint:
         {
@@ -401,6 +428,19 @@ void AtlasMap::addRoom()
             typed.setParamFromUi (pRoom (r, rfY), (float) snap (cy - 0.5 * typed.info (pRoom (r, rfD)).def));
             typed.setParamFromUi (pRoom (r, rfW), typed.info (pRoom (r, rfW)).def); typed.setParamFromUi (pRoom (r, rfD), typed.info (pRoom (r, rfD)).def);
             typed.setParamFromUi (pRoom (r, rfOn), 1.0f);
+            return;
+        }
+}
+
+void AtlasMap::addObject()
+{
+    for (int o = 0; o < kObstacles; ++o)
+        if (typed.getParam (pObstacle (o, ofOn)) < 0.5f)
+        {
+            fit();
+            typed.setParamFromUi (pObstacle (o, ofX), (float) snap (cx)); typed.setParamFromUi (pObstacle (o, ofY), (float) snap (cy));
+            typed.setParamFromUi (pObstacle (o, ofW), typed.info (pObstacle (o, ofW)).def); typed.setParamFromUi (pObstacle (o, ofD), typed.info (pObstacle (o, ofD)).def);
+            typed.setParamFromUi (pObstacle (o, ofOn), 1.0f);
             return;
         }
 }
@@ -435,12 +475,11 @@ AtlasEditor::AtlasEditor (AtlasProcessor& p)
 
     wideCard (0, "THE WORLD", "how sound travels");
     dial (0, pRolloff, "Rolloff");
-    row (0, pRefDist, "Reference"); row (0, pMaxDist, "Max Distance"); toggle (0, pDoppler, "Doppler"); toggle (0, pAir, "Air");
+    row (0, pRefDist, "Reference"); row (0, pSmooth, "Smoothing"); toggle (0, pDoppler, "Doppler"); toggle (0, pAir, "Air");
 
     wideCard (0, "THE ROOMS", "walls and tails");
     dial (0, pReverb, "Reverb");
-    row (0, pEarly, "Early Echoes"); row (0, pWallLoss, "Wall Loss");
-    note (0, "Double-click a room on the map for its size and materials.", 2);
+    row (0, pEarly, "Early Echoes"); row (0, pWallLoss, "Wall Loss"); row (0, pEarlyOrder, "Early Order"); row (0, pScatter, "Scattering");
 
     wideCard (0, "THE DOORS", "open and shut");
     row (0, pPortal (0, qfOpen), "Door 1"); row (0, pPortal (1, qfOpen), "Door 2"); row (0, pPortal (2, qfOpen), "Door 3");
@@ -452,12 +491,12 @@ AtlasEditor::AtlasEditor (AtlasProcessor& p)
 
     wideCard (0, "THE ECHOES", "outdoors");
     dial (0, pEchoRefl, "Level");
-    toggle (0, pEchoOn, "Outdoor Echoes"); row (0, pEchoDist, "Surface 1"); row (0, pEchoDist + 1, "Surface 2"); row (0, pEchoDist + 2, "Surface 3");
+    toggle (0, pEchoOn, "Outdoor Echoes"); row (0, pEchoDist, "Surface 1"); row (0, pEchoDist + 1, "Surface 2"); choices (0, pOutdoor, 1);
 
     wideCard (0, "THE SEAL", "what leaves");
     dial (0, pOutput, "Output");
     row (0, pCeiling, "Ceiling");
-    choices (0, pFaceMode, 1);
+    toggle (0, pAutoTime, "Auto Timing"); row (0, pTimeScale, "Timing Scale");
 
     finish();
 }

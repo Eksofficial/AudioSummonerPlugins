@@ -81,7 +81,7 @@ struct Params
     float diffuse       = 0.3f;   // 0..1: seeded per-tap delay/level jitter + sparse micro-taps on order 1-2 taps
     int   seed          = 1;      // any int. 0 = exact geometry (no wall jitter); != 0 = walls jittered up to +-1.5 % each (dims up to ~3 %)
     int   material[6]   = { MatPlaster, MatPlaster, MatPlaster, MatPlaster, MatFlagstone, MatWood }; // W E N S Floor Ceiling, 0..numMaterials()-1
-    int   maxOrder      = 3;      // 1..4 image-source order (4: 2026-11-19, a denser early field; more CPU)
+    int   maxOrder      = 4;      // 1..4 image-source order (4 by default, a denser early field)
     int   physical      = 1;      // 1: the surfaces come from the shared absorption table (SkRoom.h), as Hollow and Atlas use; 0: the classic, deader surfaces
     int   stereoSources = 0;      // 0: (L+R)/2 one source. 1: L and R are two sources 1 m apart along x (L at x-0.5, R at x+0.5)
 
@@ -157,6 +157,9 @@ namespace detail
         };
         return t[std::clamp (i, 0, kNumMaterials - 1)];
     }
+
+    // the share of a reflection a wall scatters (stone 0.10, wood 0.30, plaster 0.20, tapestry and carpet 0.70, glass and metal 0.05), a first guess
+    constexpr float kPhysScatter[12] = { 0.10f, 0.30f, 0.20f, 0.70f, 0.05f, 0.15f, 0.08f, 0.0f, 0.70f, 0.05f, 0.60f, 0.05f };
 
     inline uint64_t splitmix (uint64_t x)
     {
@@ -689,6 +692,7 @@ private:
             {
                 const auto ps = sk::room::physicalSurface (p_.material[w]);
                 refl[w] = ps.reflectance; ifc[w] = 1.f / (ps.cutoffHz * ps.cutoffHz); ihp[w] = ps.hpHz * ps.hpHz;
+                scat[w] = detail::kPhysScatter[std::clamp (p_.material[w], 0, kNumMaterials - 1)];   // how rough a material is, not the classic number
             }
         }
         const auto& tab = detail::images();

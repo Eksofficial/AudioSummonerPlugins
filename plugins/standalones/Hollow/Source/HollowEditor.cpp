@@ -556,6 +556,7 @@ void HollowAudioProcessorEditor::showOptions()
     juce::PopupMenu m;
     m.addItem (1, "Stereo input (left and right feed different parts of the tail)", true, proc.raw (hp::StereoIn) > 0.5f);
     m.addItem (2, "Natural level (the tail follows the Source-Listener distance)", true, proc.raw (hp::Natural) > 0.5f);
+    m.addItem (3, "Auto timing (pre-delay and onset follow the room; the dials scale them)", true, proc.raw (hp::AutoTiming) > 0.5f);
     m.addSeparator();
     m.addSectionHeader ("LFE SEND");
     const float lfe[4] = { 0.0f, 0.25f, 0.5f, 1.0f };
@@ -570,6 +571,7 @@ void HollowAudioProcessorEditor::showOptions()
                          auto& e = *safe;
                          if (r == 1) e.setParamGesture (hp::StereoIn, e.proc.raw (hp::StereoIn) > 0.5f ? 0.0f : 1.0f);
                          else if (r == 2) e.setParamGesture (hp::Natural, e.proc.raw (hp::Natural) > 0.5f ? 0.0f : 1.0f);
+                         else if (r == 3) e.setParamGesture (hp::AutoTiming, e.proc.raw (hp::AutoTiming) > 0.5f ? 0.0f : 1.0f);
                          else if (r >= 20 && r <= 23) e.setParamGesture (hp::LfeSend, lfe[r - 20]);
                          else if (r == 30) e.setParamGesture (hp::Seed, (float) juce::Random::getSystemRandom().nextInt (1000));
                      });

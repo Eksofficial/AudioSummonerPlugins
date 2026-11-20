@@ -152,6 +152,7 @@ struct Params
 
     // ---- levels ----
     float tailLevelDb = 0.0f;        // -60..+12 dB main room + chamber (<= -60 = off)
+    int   autoTiming = 0;            // 1 = the pre-delay and the onset follow the room (the dials then multiply them: 10 ms and 40 ms are x1)
     int   natural = 0;               // 1: the tail sits where physics puts it for the source-listener distance (dry = 1/r), see View.naturalDb and View.criticalDistance
     float lfeSend = 0.0f;            // 0..1 share of the 120 Hz low-passed tail sent to LFE
     float trimDb = 0.0f;             // -24..+12 dB output trim (everything)
@@ -184,7 +185,8 @@ struct Params
 
 struct View
 {
-    float rt60[3];          // s, main room low / mid / high (isotropic Eyring incl. openings, occupancy, doorway, air, tilt)
+    float rt7[7];           // s, main room per octave band 125 Hz to 8 kHz
+    float rt60[3];          // s, main room low / mid / high (the 250 Hz, 1 kHz and 4 kHz bands) (isotropic Eyring incl. openings, occupancy, doorway, air, tilt)
     float rtAxis[3];        // s, mid-band RT of the x / y / z line groups at the current axisAmount
     float rtChamber;        // s, chamber mid RT (0 when the chamber is off)
     float eff_open;         // 0..1 current (slewed) openness
@@ -215,6 +217,11 @@ namespace detail
     constexpr float  kDoorMax = 0.1f;            // doorway 1 = 10 % of the smaller room's mean face
     constexpr float  kAirM[3] = { 0.00023f, 0.0018f, 0.010f };      // 1/m intensity attenuation (20 C, 50 % RH): ~200 Hz, 500 Hz to 2 kHz, 4 and 8 kHz
     constexpr float  kPerson[3] = { 0.15f, 0.42f, 0.50f };         // m^2 absorption per occupant
+    // the decay has seven bands (the octaves 125 Hz to 8 kHz), as the shared absorption table has
+    constexpr int    kB = 7;
+    constexpr float  kAir7[kB] = { 0.00009f, 0.0003f, 0.00062f, 0.00108f, 0.0023f, 0.0068f, 0.024f };   // 1/m intensity attenuation (ISO 9613, 20 C, 50 % RH)
+    constexpr float  kPerson7[kB] = { 0.10f, 0.18f, 0.30f, 0.42f, 0.46f, 0.50f, 0.50f };               // m^2 absorption per occupant
+    constexpr int    kMap3[kB] = { 0, 0, 1, 1, 1, 2, 2 };                                             // a three-band number (chamber, exterior) for each band
     constexpr double kXoverLow = 350.0, kXoverHigh = 2800.0;   // the decay bands: below 350 Hz (125 and 250 Hz octaves), to 2.8 kHz (500 Hz, 1 kHz, 2 kHz), above (4 and 8 kHz). 2026-11-19: was 250 Hz / 4 kHz
     constexpr int    kCtrl = 32;                 // control period (samples)
     constexpr int    kInjTaps = 71;              // onset injector taps (0..300 ms: 2.5 ms grid to 50 ms, then 5 ms)
@@ -324,7 +331,60 @@ namespace detail
         float at (float k) const { return base + inc * k; }
     };
 
-    struct Coefs { BQ lp250, ap250, hp4k, ap4k; float gd[3] = { 0, 0, 0 }; /* group delay per band, samples */ };
+    // The seven-band decay filter: a low shelf (corner 177 Hz), five bells (250 Hz to 4 kHz, Q 1.4) and a high shelf (corner 5.7 kHz),
+    // in series, every line with its own gains. The filter gains are solved (a ridge inverse of how much each filter moves every band's centre) so the response at each
+    // band's centre is the per-pass gain that band needs; every filter gain is held at or below 0 dB, so the loop gain never reaches 1.
+    constexpr double kBandHz[kB] = { 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0 };
+    constexpr double kFiltHz[kB] = { 177.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 5657.0 };
+    struct Coefs
+    {
+        float gd[kB] = {};          // group delay per band (the cascade's is small: left at 0)
+        double cw[kB] = {}, sw[kB] = {}, inv[kB][kB] = {};
+        void prepare (double sr);
+        // RBJ: band 0 low shelf, 1 to 5 bells (Q 1.4), 6 high shelf; gain in dB
+        void design (BQ& q, int b, double gdb) const
+        {
+            const double A = std::pow (10.0, gdb / 40.0);
+            double b0, b1, b2, a0, a1, a2;
+            if (b == 0 || b == kB - 1)
+            {
+                const double al = sw[b] * 0.5 * std::sqrt (2.0), tsa = 2.0 * std::sqrt (A) * al, cs = cw[b];
+                if (b == 0) { b0 = A * ((A + 1) - (A - 1) * cs + tsa); b1 = 2 * A * ((A - 1) - (A + 1) * cs); b2 = A * ((A + 1) - (A - 1) * cs - tsa);
+                              a0 = (A + 1) + (A - 1) * cs + tsa; a1 = -2 * ((A - 1) + (A + 1) * cs); a2 = (A + 1) + (A - 1) * cs - tsa; }
+                else        { b0 = A * ((A + 1) + (A - 1) * cs + tsa); b1 = -2 * A * ((A - 1) + (A + 1) * cs); b2 = A * ((A + 1) + (A - 1) * cs - tsa);
+                              a0 = (A + 1) - (A - 1) * cs + tsa; a1 = 2 * ((A - 1) - (A + 1) * cs); a2 = (A + 1) - (A - 1) * cs - tsa; }
+            }
+            else
+            {
+                const double al = sw[b] / (2.0 * 1.4);
+                b0 = 1 + al * A; b1 = -2 * cw[b]; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cw[b]; a2 = 1 - al / A;
+            }
+            q.b0 = (float) (b0 / a0); q.b1 = (float) (b1 / a0); q.b2 = (float) (b2 / a0); q.a1 = (float) (a1 / a0); q.a2 = (float) (a2 / a0);
+        }
+        static double respDb (const BQ& q, double hz, double sr)
+        {
+            const double w = 2.0 * 3.14159265358979323846 * hz / sr, c1 = std::cos (w), s1 = -std::sin (w), c2 = std::cos (2 * w), s2 = -std::sin (2 * w);
+            const double nr = q.b0 + q.b1 * c1 + q.b2 * c2, ni = q.b1 * s1 + q.b2 * s2, dr = 1.0 + q.a1 * c1 + q.a2 * c2, di = q.a1 * s1 + q.a2 * s2;
+            return 10.0 * std::log10 ((nr * nr + ni * ni) / (dr * dr + di * di) + 1.0e-30);
+        }
+    };
+    inline void Coefs::prepare (double sr)
+    {
+        for (int b = 0; b < kB; ++b) { const double w = 2.0 * 3.14159265358979323846 * std::min (kFiltHz[b], sr * 0.45) / sr; cw[b] = std::cos (w); sw[b] = std::sin (w); gd[b] = 0.f; }
+        double M[kB][kB];
+        for (int j = 0; j < kB; ++j) { BQ q; design (q, j, 6.0); for (int i = 0; i < kB; ++i) M[i][j] = respDb (q, std::min (kBandHz[i], sr * 0.45), sr) / 6.0; }
+        constexpr double lambda = 0.003; double A[kB][2 * kB];
+        for (int i = 0; i < kB; ++i) for (int j = 0; j < kB; ++j)
+        { double acc = 0; for (int k = 0; k < kB; ++k) acc += M[k][i] * M[k][j]; A[i][j] = acc + (i == j ? lambda : 0.0); A[i][kB + j] = i == j ? 1.0 : 0.0; }
+        for (int c = 0; c < kB; ++c)
+        {
+            int piv = c; for (int r = c + 1; r < kB; ++r) if (std::abs (A[r][c]) > std::abs (A[piv][c])) piv = r;
+            for (int k = 0; k < 2 * kB; ++k) std::swap (A[c][k], A[piv][k]);
+            const double d = A[c][c] != 0.0 ? A[c][c] : 1.0e-9; for (int k = 0; k < 2 * kB; ++k) A[c][k] /= d;
+            for (int r = 0; r < kB; ++r) if (r != c) { const double f = A[r][c]; for (int k = 0; k < 2 * kB; ++k) A[r][k] -= f * A[c][k]; }
+        }
+        for (int i = 0; i < kB; ++i) for (int j = 0; j < kB; ++j) { double acc = 0; for (int k = 0; k < kB; ++k) acc += A[i][kB + k] * M[j][k]; inv[i][j] = acc; }
+    }
 
     //--------------------------------------------------------------------------
     // One feedback delay network: N lines, Hadamard feedback, per-line 3-band
@@ -336,7 +396,9 @@ namespace detail
         int len = 0; uint32_t mask = 0; uint32_t w = 0;
         float dTarget[N] {}, dGlide[N] {}, dS1[N] {}, dS2[N] {}, dEnd[N] {}, dBase[N] {}, dInc[N] {};
         float modDepth[N] {}, modRate[N] {}, modPhase[N] {};
-        float gT[3][N] {}, gS1[3][N] {}, gS2[3][N] {}, gBase[3][N] {}, gInc[3][N] {};
+        float gT[kB][N] {}, gS1[kB][N] {}, gS2[kB][N] {}, gBase[kB][N] {}, gInc[kB][N] {};
+        BQ fc[kB][N] {};
+        float zf[2 * kB][N] {};
         float ap[N] {};
         int   lastM[N] {};
         float z[12][N] {};
@@ -353,7 +415,7 @@ namespace detail
         void clearAudio()
         {
             std::fill (buf.begin(), buf.end(), 0.f);
-            std::memset (ap, 0, sizeof (ap)); std::memset (z, 0, sizeof (z)); std::memset (lastM, 0, sizeof (lastM));
+            std::memset (ap, 0, sizeof (ap)); std::memset (z, 0, sizeof (z)); std::memset (zf, 0, sizeof (zf)); std::memset (lastM, 0, sizeof (lastM));
             std::memset (y, 0, sizeof (y)); std::memset (in, 0, sizeof (in));
             w = 0;
         }
@@ -398,14 +460,27 @@ namespace detail
             }
             return moving;
         }
+        // the filters of every line from the smoothed per-pass gains (once per control block)
+        void updateFilters (const Coefs& c)
+        {
+            for (int l = 0; l < N; ++l)
+            {
+                double g[kB]; for (int b = 0; b < kB; ++b) g[b] = 20.0 * std::log10 (std::max ((double) gS2[b][l], 1.0e-4));
+                for (int b = 0; b < kB; ++b)
+                {
+                    double f = 0; for (int j = 0; j < kB; ++j) f += c.inv[b][j] * g[j];
+                    c.design (fc[b][l], b, std::clamp (f, -90.0, 0.0));   // never above 0 dB: the loop cannot gain
+                }
+            }
+        }
         void snapGains()
         {
-            for (int b = 0; b < 3; ++b)
+            for (int b = 0; b < kB; ++b)
                 for (int l = 0; l < N; ++l) { gS1[b][l] = gS2[b][l] = gBase[b][l] = gT[b][l]; gInc[b][l] = 0; }
         }
         void stepGains (float a, float invK)
         {
-            for (int b = 0; b < 3; ++b)
+            for (int b = 0; b < kB; ++b)
                 for (int l = 0; l < N; ++l)
                 {
                     const float prev = gS2[b][l];
@@ -419,7 +494,7 @@ namespace detail
         // mc/ms: main network only (N == 16): 4 groups of 4 lines, Hadamard inside
         // each group, then cross-group scatter mc * I + ms * J (J skew-orthogonal,
         // so the matrix stays orthogonal; ms = 1 is full diffusion).
-        inline void tick (float kf, const Coefs& c, float mc = 0.f, float ms = 1.f)
+        inline void tick (float kf, const Coefs& /*c*/, float mc = 0.f, float ms = 1.f)
         {
             float* const B = buf.data();
             for (int l = 0; l < N; ++l)
@@ -445,19 +520,12 @@ namespace detail
                 ap[l] = x;
                 xr[l] = x;
             }
-            // decay filters, structure-of-arrays so the compiler can vectorise across lines
+            // the seven-band decay filter of every line
             for (int l = 0; l < N; ++l)
             {
-                const float x = xr[l];
-                const float lp  = bq (c.lp250, bq (c.lp250, x, z[0][l], z[1][l]), z[2][l], z[3][l]);
-                const float apv = bq (c.ap250, x, z[4][l], z[5][l]);
-                const float hp  = apv - lp;
-                const float hh  = bq (c.hp4k, bq (c.hp4k, hp, z[6][l], z[7][l]), z[8][l], z[9][l]);
-                const float gl = gBase[0][l] + gInc[0][l] * kf;
-                const float gm = gBase[1][l] + gInc[1][l] * kf;
-                const float gh = gBase[2][l] + gInc[2][l] * kf;
-                const float lm = gm * apv + (gl - gm) * lp;
-                y[l] = bq (c.ap4k, lm, z[10][l], z[11][l]) + (gh - gm) * hh;
+                float x = xr[l];
+                for (int b = 0; b < kB; ++b) x = bq (fc[b][l], x, zf[2 * b][l], zf[2 * b + 1][l]);
+                y[l] = x;
             }
             float m[N];
             for (int l = 0; l < N; ++l) m[l] = y[l];
@@ -488,7 +556,7 @@ namespace detail
     // Model numbers kept for the View / EDC.
     struct Model
     {
-        float rt60[3], rtAxis[3], rtChamber, rtExterior;
+        float rt60[3], rt7[7], rtAxis[3], rtChamber, rtExterior;
         float rAx[4];                // mid line rates per group (x y z oblique), 4 lines each
         float scatter;               // cross-group energy exchange rate (1/s)
         float r2, k12, k21;          // chamber mid rate, couplings (1/s)
@@ -530,20 +598,8 @@ public:
         irMask_ = (uint32_t) (n - 1);
         injRing_.assign ((size_t) n, 0.f);
 
-        design (kXoverLow, sr_, co_.lp250, hp250dummy_, co_.ap250);
-        BQ lp4k; design (kXoverHigh, sr_, lp4k, co_.hp4k, co_.ap4k);
-        BQ hpl; design (120.0, sr_, lfeLp_, hpl, apDummy_);
-        // group delay of the decay filter (AP250 * AP4k) at the band centres
-        const double fc[3] = { 175.0, 1000.0, 6000.0 };
-        for (int b = 0; b < 3; ++b)
-        {
-            const double w0 = 2.0 * kPi * std::min (fc[b], sr_ * 0.4) / sr_, dw = w0 * 0.01;
-            auto ph = [&] (double w) { return bqPhase (co_.ap250, w) + bqPhase (co_.ap4k, w); };
-            double d = ph (w0 + dw) - ph (w0 - dw);
-            while (d > kPi) d -= 2 * kPi;
-            while (d < -kPi) d += 2 * kPi;
-            co_.gd[b] = (float) (-d / (2 * dw));
-        }
+        co_.prepare (sr_);
+        BQ hpl, apDummy2, lfeHp; design (120.0, sr_, lfeLp_, hpl, apDummy_);
         if (decorSr_ != sr_) { buildDecorrelators(); decorSr_ = sr_; }   // ~40 ms, only when the rate changes
         regenRandoms();
         injFadeLen_ = kCtrl * (int) std::ceil (0.02 * sr_ / kCtrl);
@@ -608,6 +664,25 @@ public:
         q.stereoIn = q.stereoIn ? 1 : 0;
         q.tailLevelDb = fin (q.tailLevelDb, 0.f, -60.f, 12.f);
         q.natural = q.natural ? 1 : 0;
+        q.autoTiming = q.autoTiming ? 1 : 0;
+        if (q.autoTiming)
+        {
+            // pre-delay: the first reflection's excess path over the direct sound; onset: when the early field reaches 1000 reflections a second, N' (t) = 4 pi c^3 t^2 / V
+            const float sc = q.sizeScale, W = q.roomW * sc, D = q.roomD * sc, H = q.roomH * sc, c = kSpeedOfSound;
+            const float s[3] = { q.srcX * sc, q.srcY * sc, q.srcZ * sc }, l[3] = { q.lisX * sc, q.lisY * sc, q.lisZ * sc }, L[3] = { W, D, H };
+            const float direct = std::max (0.3f, std::sqrt ((s[0] - l[0]) * (s[0] - l[0]) + (s[1] - l[1]) * (s[1] - l[1]) + (s[2] - l[2]) * (s[2] - l[2])));
+            float first = 1e9f;
+            for (int a = 0; a < 3; ++a)
+                for (int hi = 0; hi < 2; ++hi)
+                {
+                    float im[3] = { s[0], s[1], s[2] }; im[a] = hi ? 2.f * L[a] - s[a] : -s[a];
+                    first = std::min (first, std::sqrt ((im[0] - l[0]) * (im[0] - l[0]) + (im[1] - l[1]) * (im[1] - l[1]) + (im[2] - l[2]) * (im[2] - l[2])));
+                }
+            const float preMs = std::clamp (1000.f * (first - direct) / c, 2.f, 80.f);
+            const float V = W * D * H, onMs = std::clamp (1000.f * std::sqrt (1000.f * V / (4.f * 3.14159265f * c * c * c)), 8.f, 200.f);
+            q.preDelayMs = std::clamp (preMs * (q.preDelayMs / 10.f), 0.f, 500.f);
+            q.onsetMs = std::clamp (onMs * (q.onsetMs / 40.f), 0.f, 300.f);
+        }
         q.lfeSend = fin (q.lfeSend, 0.f, 0.f, 1.f);
         q.trimDb = fin (q.trimDb, 0.f, -24.f, 12.f);
 
@@ -674,6 +749,7 @@ public:
         if (! ok) std::memcpy (&s, &snap_, sizeof (Snap));
         const auto& m = s.m;
         for (int b = 0; b < 3; ++b) { v.rt60[b] = m.rt60[b]; v.rtAxis[b] = m.rtAxis[b]; }
+        for (int b = 0; b < 7; ++b) v.rt7[b] = m.rt7[b];
         v.rtChamber = m.chamber ? m.rtChamber : 0.f;
         v.eff_open = s.openEff;
         for (int c = 0; c < kNumOut; ++c) v.outPeakDb[c] = s.peakDb[c];
@@ -802,11 +878,11 @@ private:
         const float Adoor = chOn ? p_.doorway * kDoorMax * std::min (S, Sc) / 6.f : 0.f;
         const float Nocc = p_.occupancy * std::min (V / 8.f, Sz);
 
-        float alpha[6][3];
+        float alpha[6][kB];
         for (int s = 0; s < 6; ++s)
-            for (int b = 0; b < 3; ++b)
+            for (int b = 0; b < kB; ++b)
             {
-                const float a0 = R::materialAlpha (p_.material[s], b);
+                const float a0 = R::materialAlpha7 (p_.material[s], b);
                 alpha[s][b] = s < 4 ? (1.f - fOpen) * a0 + fOpen : a0;
             }
 
@@ -815,30 +891,37 @@ private:
         const float mult[3] = { p_.lowDecayMult * p_.decayMult * endlessK * std::pow (2.f, -1.0f * br),
                                 p_.decayMult * endlessK,
                                 p_.highDecayMult * p_.decayMult * endlessK * std::pow (2.f, 1.5f * br) };
-        float rate[3], Amid = 1.f, lossMid = 0.f;
-        for (int b = 0; b < 3; ++b)
+        // the three overrides spread over the seven bands: the low multiplier on 125 and 250 Hz (fading out by 500 Hz), the high one on 4 and 8 kHz (from 2 kHz)
+        static const float wLow[kB] = { 1.f, 0.7f, 0.25f, 0.f, 0.f, 0.f, 0.f }, wHigh[kB] = { 0.f, 0.f, 0.f, 0.f, 0.25f, 0.7f, 1.f };
+        float mult7[kB];
+        for (int b = 0; b < kB; ++b)
+            mult7[b] = p_.decayMult * endlessK * std::pow (p_.lowDecayMult, wLow[b]) * std::pow (p_.highDecayMult, wHigh[b]) * std::pow (2.f, -1.0f * br * wLow[b]) * std::pow (2.f, 1.5f * br * wHigh[b]);
+        float rate[kB], Amid = 1.f, lossMid = 0.f;
+        for (int b = 0; b < kB; ++b)
         {
-            float A = Adoor + Nocc * kPerson[b];
+            float A = Adoor + Nocc * kPerson7[b];
             for (int s = 0; s < 6; ++s) A += area[s] * alpha[s][b];
             const float ab = std::min (A / S, 0.98f);
             const float loss = c / (4.f * V) * (-S * std::log (1.f - ab));
-            const float rt = std::clamp (kLn60 / (loss + c * kAirM[b]) * mult[b], 0.05f, rtCap);
+            const float rt = std::clamp (kLn60 / (loss + c * kAir7[b]) * mult7[b], 0.05f, rtCap);
             rate[b] = kLn60 / rt;
-            mo_.rt60[b] = rt;
-            if (b == 1) { Amid = A; lossMid = loss; }
+            mo_.rt7[b] = rt;
+            if (b == 1) mo_.rt60[0] = rt;
+            if (b == 3) { mo_.rt60[1] = rt; Amid = A; lossMid = loss; }
+            if (b == 5) mo_.rt60[2] = rt;
         }
         // axial rates and per-line rates
         const float Ls[3] = { W, D, H };
-        float lineRate[4][3];   // [group][band]: x y z axial, 3 = oblique (isotropic)
+        float lineRate[4][kB];   // [group][band]: x y z axial, 3 = oblique (isotropic)
         const float amt = p_.axisAmount;
-        for (int b = 0; b < 3; ++b)
+        for (int b = 0; b < kB; ++b)
         {
             float lr[3], mean = 0;
             for (int a = 0; a < 3; ++a)
             {
                 const float ap = std::min (alpha[2 * a][b], 0.98f), aq = std::min (alpha[2 * a + 1][b], 0.98f);
                 const float loss = -0.5f * (std::log (1.f - ap) + std::log (1.f - aq));
-                lr[a] = std::log (c * loss / Ls[a] + c * kAirM[b]);
+                lr[a] = std::log (c * loss / Ls[a] + c * kAir7[b]);
                 mean += lr[a] / 3.f;
             }
             for (int a = 0; a < 3; ++a)
@@ -848,8 +931,8 @@ private:
             }
             lineRate[3][b] = rate[b];
         }
-        for (int a = 0; a < 4; ++a) mo_.rAx[a] = lineRate[a][1];
-        for (int a = 0; a < 3; ++a) mo_.rtAxis[a] = kLn60 / lineRate[a][1];
+        for (int a = 0; a < 4; ++a) mo_.rAx[a] = lineRate[a][3];
+        for (int a = 0; a < 3; ++a) mo_.rtAxis[a] = kLn60 / lineRate[a][3];
         // cross-group scatter per pass: 1 at axisAmount 0, 1.5 % at 1
         const float sc2 = 0.015f + 0.985f * (1.f - amt) * (1.f - amt);
         mixC_.t = std::sqrt (1.f - sc2); mixS_.t = std::sqrt (sc2);
@@ -863,7 +946,7 @@ private:
         main_.updateTapWeights(); ch_.updateTapWeights(); ext_.updateTapWeights();
         float minRate1 = 1e9f;
         for (int l = 0; l < kMainLines; ++l)
-            for (int b = 0; b < 3; ++b)
+            for (int b = 0; b < kB; ++b)
             {
                 const float r = lineRate[l / 4][b];
                 minRate1 = std::min (minRate1, r);
@@ -882,8 +965,8 @@ private:
             if (b == 1) { loss2Mid = loss; A2mid = A; mo_.rtChamber = rt; }
         }
         for (int l = 0; l < kSideLines; ++l)
-            for (int b = 0; b < 3; ++b)
-                ch_.gT[b][l] = std::exp (-0.5f * rate2[b] * (ch_.dS2[l] + co_.gd[b]) * invSr);
+            for (int b = 0; b < kB; ++b)
+                ch_.gT[b][l] = std::exp (-0.5f * rate2[kMap3[b]] * (ch_.dS2[l] + co_.gd[b]) * invSr);
         const float minRate2 = std::min ({ rate2[0], rate2[1], rate2[2] });
         const float k12 = chOn ? std::min (lossMid * Adoor / Amid, 0.9f * minRate1) : 0.f;
         const float k21 = chOn ? std::min (loss2Mid * Adoor / A2mid, 0.9f * minRate2) : 0.f;
@@ -895,9 +978,9 @@ private:
         const auto& o = outside (extType_);
         const float extMult[3] = { o.lowMult, 1.f, o.highMult };
         for (int l = 0; l < kSideLines; ++l)
-            for (int b = 0; b < 3; ++b)
+            for (int b = 0; b < kB; ++b)
             {
-                const float r = kLn60 / std::clamp (o.rtMid * extMult[b], 0.05f, 30.f);
+                const float r = kLn60 / std::clamp (o.rtMid * extMult[kMap3[b]], 0.05f, 30.f);
                 ext_.gT[b][l] = std::exp (-0.5f * r * (ext_.dS2[l] + co_.gd[b]) * invSr);
             }
         const float Dx = ext_.totalDelaySec (sr_);
@@ -1005,6 +1088,7 @@ private:
         main_.snapDelays (t0); ch_.snapDelays (t0); ext_.snapDelays (t0);
         computeModel();
         main_.snapGains(); ch_.snapGains(); ext_.snapGains();
+        main_.updateFilters (co_); ch_.updateFilters (co_); ext_.updateFilters (co_);
         for (Ramp* r : globals()) r->snap (r->t);
         for (auto& row : wSpk_) for (auto& r : row) r.snap (r.t);
         modelDirty_ = false;
@@ -1064,6 +1148,7 @@ private:
 
         if (dirty) computeModel();
         main_.stepGains (aSmooth_, invK); ch_.stepGains (aSmooth_, invK); ext_.stepGains (aSmooth_, invK);
+        main_.updateFilters (co_); ch_.updateFilters (co_); ext_.updateFilters (co_);
         for (Ramp* r : globals()) r->step (aSmooth_, invK);
         for (auto& row : wSpk_) for (auto& r : row) r.step (aSmooth_, invK);
 
