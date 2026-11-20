@@ -490,13 +490,22 @@ namespace sk
     public:
         static constexpr int MaxCh = 8;
 
-        void prepare (double sr, double lookMs = 1.5)
+        // Opt-in, for sound with a lot of bass: 8 ms of look-ahead (the gain ramps are slower than a bass cycle, so they do not
+        // modulate it into distortion or pops), a 220 ms release, and a true-peak estimate (the peak between samples is found
+        // too, so an export or an MP3 does not clip at the ceiling). Latency is the look-ahead (8 ms).
+        void prepareBassSafe (double sr, double lookMs = 8.0, double releaseMs = 220.0)
         {
+            prepare (sr, lookMs, releaseMs, true);
+        }
+
+        void prepare (double sr, double lookMs = 1.5, double releaseMs = 80.0, bool truePeak = false)
+        {
+            tp = truePeak;
             delay = std::max (1, (int) std::round (lookMs * 0.001 * sr));
             buf.assign ((size_t) (MaxCh * (delay + 1)), 0.0);
             req.assign ((size_t) (delay + 1), 1.0);
             held.assign ((size_t) (delay + 1), 1.0);
-            relC = timeCoef (0.080, sr);
+            relC = timeCoef (releaseMs * 0.001, sr);
             reset();
         }
         void reset()
@@ -505,6 +514,7 @@ namespace sk
             std::fill (req.begin(), req.end(), 1.0);
             std::fill (held.begin(), held.end(), 1.0);
             pos = 0; rel = 1.0; sum = (double) (delay + 1);
+            for (auto& h : hist) h = { 0.0, 0.0, 0.0 };
         }
         int latency() const { return delay; }
         void setCeiling (double lin) { ceiling = lin; }
@@ -516,6 +526,22 @@ namespace sk
             const int len = delay + 1;
             double pk = 0.0;
             for (int c = 0; c < n; ++c) pk = std::max (pk, std::abs (io[c]));
+            if (tp)
+            {
+                // the peak between samples: a cubic through the last four samples, at a quarter, a half and three quarters of the way between the middle two
+                for (int c = 0; c < n; ++c)
+                {
+                    auto& h = hist[(size_t) c];
+                    const double p0 = h[2], p1 = h[1], p2 = h[0], p3 = io[c];
+                    for (int q = 1; q <= 3; ++q)
+                    {
+                        const double f = 0.25 * q;
+                        const double y = p1 + 0.5 * f * (p2 - p0 + f * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + f * (3.0 * (p1 - p2) + p3 - p0)));
+                        pk = std::max (pk, std::abs (y));
+                    }
+                    h[2] = h[1]; h[1] = h[0]; h[0] = io[c];
+                }
+            }
             req[(size_t) pos] = pk > ceiling ? ceiling / pk : 1.0;
             double h = 1.0;
             for (int i = 0; i < len; ++i) h = std::min (h, req[(size_t) i]);
@@ -543,6 +569,8 @@ namespace sk
         int delay = 64, pos = 0;
         std::vector<double> buf, req, held;
         double rel = 1.0, sum = 65.0, relC = 0.99, ceiling = 0.89;
+        bool tp = false;                                   // true-peak detection (prepareBassSafe)
+        std::array<std::array<double, 3>, MaxCh> hist {};  // the last three input samples per channel
     };
 
     //==========================================================================

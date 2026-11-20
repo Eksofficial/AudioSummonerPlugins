@@ -11,7 +11,7 @@
 //             (the Gale curve).
 //   Gain    - gain of a band = Calm + (Gale - Calm) x m + Tilt x log2 (target / 1 kHz).
 //   Process - Both (left and right), Mid (only the middle is filtered) or Side (only the sides).
-//   Output  - Match Level (optional), Mix, Output, a look-ahead limiter at the Ceiling. Latency: the limiter's 1.5 ms.
+//   Output  - Match Level (optional), Mix, Output, a bass-safe look-ahead limiter at the Ceiling (8 ms, true peak). Latency: 8 ms.
 // Control runs every 16 samples.
 
 #include "SkDsp.h"
@@ -99,7 +99,7 @@ namespace aeo
                 else if (b == kBands - 1) ana[(size_t) b].highpass (sr, std::min (10000.0, sr * 0.45), 0.7071);
                 else ana[(size_t) b].bandpass (sr, hz, 1.6);
             }
-            limiter.prepare (sr); dirtySpk = true;
+            limiter.prepareBassSafe (sr); dirtySpk = true;
             mIn.prepare (sr); mOut.prepare (sr);
             width = 1.0; buildSolver();
             last.fill (-1.0e9f);

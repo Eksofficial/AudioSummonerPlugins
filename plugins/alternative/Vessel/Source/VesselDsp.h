@@ -53,6 +53,7 @@ namespace vsl
             sr = sampleRate; dt = 1.0 / sr;
             tickLen = std::max (1, (int) std::lround (sr / 60.0));
             prepareBands (32);
+            limiter.prepareBassSafe (sr);
             lastC1 = lastC2 = -1.0; liquidIdx = -1;
             for (int c = 0; c < 2; ++c) { szHp1[c].highpass (sr, 4000.0); szHp2[c].highpass (sr, 6000.0); }
             reset();
@@ -71,10 +72,12 @@ namespace vsl
             splitL.reset(); splitR.reset();
             tickCnt = tickLen; subCnt = kSub; ctlCnt = kCtl;
             hotHz = 0.0; hotDb = 0.0; outLvl = 0.0; dynMix = 0.0; xpL = xpR = 0.0;
+            limiter.reset();
             for (int c = 0; c < 2; ++c) { szHp1[c].reset(); szHp2[c].reset(); szEnv[c] = 0.0; }
         }
 
-        int getLatencySamples() const { return 0; }
+        int getLatencySamples() const { return limiter.latency(); }
+        int maxLatencySamples() const { return limiter.latency(); }
         void setOutput (sk::OutMode, double) {}
         void regenerate (unsigned int) {}
         void command (int) {}
@@ -125,6 +128,7 @@ namespace vsl
             outGain = std::pow (10.0, prm[pOutput] / 20.0);
             ceilLin = std::pow (10.0, prm[pCeiling] / 20.0);
             ceilDb = prm[pCeiling];
+            limiter.setCeiling (ceilLin);
 
             const double c1 = prm[pCross1], c2 = std::max ((double) prm[pCross2], c1 * 1.5);
             if (c1 != lastC1 || c2 != lastC2) { lastC1 = c1; lastC2 = c2; buildSplit (c1, c2); }
@@ -211,12 +215,13 @@ namespace vsl
             }
             else if (dynWasOn) { clearDyn(); splitL.reset(); splitR.reset(); dynWasOn = false; }
 
-            // --- ceiling, mix
-            yL = softCeil (yL); yR = softCeil (yR);
+            // --- mix, then the bass-safe limiter at the ceiling (8 ms look-ahead, true peak, slow release: loud bass is not modulated into pops)
             double oL, oR;
             if (listen) { oL = yL - inL; oR = yR - inR; }
             else { oL = inL + (yL - inL) * mixT; oR = inR + (yR - inR) * mixT; }
-            out[0] = oL * outGain; out[1] = oR * outGain;
+            double io[2] = { oL * outGain, oR * outGain };
+            limiter.process (io, 2);
+            out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
             outLvl = std::max (outLvl * 0.9996, std::abs (out[0]) + std::abs (out[1]));
         }
@@ -316,7 +321,7 @@ namespace vsl
             const double sat = std::tanh (3.0 * n) / std::tanh (3.0) * szEnv[c];
             return x + sizzle * 0.6 * szHp2[c].process (sat - h);
         }
-        inline double softCeil (double x) const
+        [[maybe_unused]] inline double softCeil (double x) const
         {
             const double a = std::abs (x), k = 0.9 * ceilLin;
             if (a <= k) return x;
@@ -493,6 +498,7 @@ namespace vsl
         double pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
         double fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wRel = 40, zeta = 0.85;
         bool dynWasOn = false;
+        sk::Limiter limiter;
         double mixT = 1.0, outGain = 1.0, outLvl = 0.0, ceilLin = 0.966, ceilDb = -0.3, xpL = 0.0, xpR = 0.0;
         double heatT = 1.0, makeup = 1.0, sizzle = 0.0, szEnv[2] = { 0.0, 0.0 };
         int style = 0;
