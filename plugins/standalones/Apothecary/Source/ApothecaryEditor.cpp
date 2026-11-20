@@ -430,7 +430,7 @@ void ApothecaryAudioProcessorEditor::resized()
     undoButton.setBounds (494, 7, 28, 26);
     redoButton.setBounds (526, 7, 28, 26);
     licenseButton.setBounds (562, 8, 72, 24);   // (was 112 wide and ran 14 px under the BYPASS switch; Track mode took the room for MODE)
-    modeButton.setBounds (638, 8, 36, 24);
+    modeButton.setBounds (636, 8, 56, 24);
     sBypass.setBounds (kW - 14 - 140 - 18 - 150, 8, 150, 24);
     styleSwitch.setBounds (kW - 14 - 140, 8, 140, 24);
 
