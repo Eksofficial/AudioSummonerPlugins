@@ -559,7 +559,7 @@ namespace
     // the stages the big card can show: the name, the line under it, and a tip for the pane
     struct StageDef { const char* name; const char* line; const char* tip; };
     const StageDef kDefs[kStages] = {
-        { "Input",        "What you feed it, and how it is cleaned.",       "Voice follows your pitch and is the cleanest. Instrument is for drums, chords and effects. Pitch Tracking off: no detection, fixed shifts (like Instrument)." },
+        { "Input",        "What you feed it, and how it is cleaned.",       "Voice follows your pitch and is the cleanest. Instrument is for drums, chords and effects. Leveler steadies your level; Polish closes the gaps and takes the hiss off. Pitch Tracking off: no detection, fixed shifts." },
         { "Creature",     "How big, how dangerous, and what it does.",      "" },
         { "Growl",        "A growl inside your words.",                     "It follows your pitch and loudness. Pick the kind of growl on the right." },
         { "Sub",          "A voice an octave or two below.",                "Follows your pitch, one or two octaves down." },
@@ -835,8 +835,14 @@ namespace
             const int nh = latency.heightFor (272);
             latency.setBounds (14, y, 272, nh);
             addAndMakeVisible (latency);
+            // 1.18: the bass and the glue (on by default)
+            mixY = y + nh + 12;
+            mixRows[0] = std::make_unique<Row> (p, pWeight, "Weight");
+            mixRows[1] = std::make_unique<Row> (p, pGlue, "Glue");
+            int my = mixY + 22;
+            for (auto& r : mixRows) { r->setBounds (14, my, 272, 22); addAndMakeVisible (*r); my += 26; }
             // 1.13: the Matterize-style slam stage
-            slamY = y + nh + 12;
+            slamY = my + 6;
             slamRows[0] = std::make_unique<Row> (p, pSlam, "Slam");
             slamRows[1] = std::make_unique<Row> (p, pSquash, "Squash");
             slamRows[2] = std::make_unique<Row> (p, pPunch, "Punch");
@@ -856,6 +862,7 @@ namespace
             g.setColour (skc::brass);
             g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
             g.drawText ("LISTENING & RENDERING", 14, 8, 272, 16, juce::Justification::centredLeft, false);
+            g.drawText ("MIX-READY", 14, mixY, 272, 16, juce::Justification::centredLeft, false);
             g.drawText ("SLAM (OFF BY DEFAULT)", 14, slamY, 272, 16, juce::Justification::centredLeft, false);
         }
 
@@ -875,7 +882,8 @@ namespace
         std::unique_ptr<sk::ui::TextButton> reroll;
         sk::ui::Note latency;
         std::array<std::unique_ptr<Row>, 4> slamRows;
-        int slamY = 200;
+        std::array<std::unique_ptr<Row>, 2> mixRows;
+        int slamY = 200, mixY = 180;
     };
 
     //==========================================================================
@@ -1193,6 +1201,8 @@ LichStageCard::LichStageCard (LichProcessor& typed)
                 L.note (tip);
                 R.slider (pGate);
                 R.slider (pDeEss, "De-Ess");
+                R.slider (pLeveler, "Leveler");   // 1.18: a slow gain rider, so every take gives the same creature
+                R.slider (pPolish, "Polish");     // 1.18: closes the gaps, takes the hiss off the airy layers
                 break;
             case 1:   // the creature: size and danger, then what it does between and at the start of phrases
                 L.stepper (pSize, "Size");
@@ -1253,7 +1263,7 @@ LichEditor::LichEditor (LichProcessor& p)
     chain = plate (std::make_unique<LichChain> (proc, [this] (int s) { selectStage (s); }), LichMap::chainPanel);
     {
         auto* gr = plate (std::make_unique<LichGear>(), { 826, 14, 22, 22 });
-        gr->setTooltip ("More: headphones (binaural), LFE send, lock randomness, RESEED, the latency note, and the Slam stage (Slam, Squash, Punch, Crunch).");
+        gr->setTooltip ("More: headphones (binaural), LFE send, lock randomness, RESEED, the latency note, the bass Weight and the Glue, and the Slam stage (Slam, Squash, Punch, Crunch).");
         gr->onClick = [this] { openExtras(); };
         gear = gr;
     }

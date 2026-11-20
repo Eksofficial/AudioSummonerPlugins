@@ -96,6 +96,7 @@ shine rings it out after the last note.
 Click the card or **PLAY**; drag **DRAG LOOT TO DAW** out like Castbound.
 
 ## Lich - your voice, undead
+(1.18: mix-ready. **Polish** (adaptive noise expander, band-limited airy layers, soft top), **Leveler**, **Glue** and **Weight** (gear popup), K-weighted Auto Level that lands 2 dB above you, bass-safe limiter (latency about 48 ms), Rot default 0; 36 presets remade, named by creature, level within 2.2 dB of each other. See VERSIONS.md.)
 (1.14: **Pitch Tracking** (Input pane, default On = unchanged). Off skips the YIN detector and everything that follows it: Voice mode is treated as Instrument (plain overlapping grains, Throat on the spectral shifter), Pitch/Second/Harmony/Doubles are fixed semitone offsets from the input as it is, the sub is the shifted input (no synthesised sine), the Construct no longer retunes to its monotone, the pulse marks use a fixed 8 ms period, and the pitch readout is blank. Output does not depend on the played pitch.)
 (1.13: Bark removed. **Creature** (0 bypasses the creature voice, your own goes through), **Clarity** (your own consonants back over it) and the Matterize-style **Slam** stage (Slam, Squash, Punch, Crunch, in the gear's pop-up).)
 Pick a **Creature**: Ghoul, Wraith, Lich, Banshee, Revenant, Demon, Dragon,

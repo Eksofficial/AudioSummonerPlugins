@@ -11,7 +11,7 @@
    "chain modules"
   ],
   [
-   "48",
+   "36",
    "presets, Init included"
   ],
   [
@@ -37,7 +37,7 @@
    "steps": [
     "Windows: copy **Lich.vst3** into `C:\\Program Files\\Common Files\\VST3`, then rescan plugins in your DAW.",
     "Put Lich as an insert on the track with the voice. Mono, stereo, 5.1 and 7.1 inputs work; the output can be stereo, 5.1 or 7.1. Feed it one dry voice.",
-    "Load the preset **Undead: Ancient Tomb Lich** and speak or play a dialogue line through it.",
+    "Load the preset **Lich: Archlich** and speak or play a dialogue line through it.",
     "Drag the skull: up and down changes **Pitch**, sideways changes **Rot**. Double-click resets both.",
     "Click a creature name on the left to change who you are. Click a module on the chain to open it in the **Spell** card; its dot switches it on or off."
    ]
@@ -45,7 +45,7 @@
   {
    "title": "How the sound flows",
    "flow": [
-    "Input, Gate, De-Ess",
+    "Input, Gate, De-Ess, Polish (noise expander), Leveler",
     "Pitch tracking",
     "Creature voice, Clarity",
     "Growl",
@@ -53,7 +53,8 @@
     "The Dead, Spells",
     "Second Voice, Pre-whisper, Possession",
     "Rot, Slam",
-    "Mix, Output, Ceiling"
+    "Weight, Glue, Auto Level (K-weighted)",
+    "Mix, Output, bass-safe limiter at the Ceiling"
    ],
    "paras": [
     "After the Input and the Creature come twelve modules in order, left to right and top to bottom: Growl, Sub, Doubles, Harmony, Spirit, Chorus, Tremble, Hex, Grave Echo, Second Voice, Pre-whisper, Possession. A module at zero is dimmed and says *off*. Its dot switches it off and remembers the amount.",
@@ -240,7 +241,7 @@
      [
       "Auto Level",
       "on / off",
-      "Keeps the creature about as loud as your voice, whatever the settings."
+      "Keeps the creature as loud as your voice (a little above it, measured the way the ear hears loudness), whatever the settings."
      ],
      [
       "Second Voice",
@@ -341,6 +342,26 @@
       "Pitch Tracking",
       "on / off",
       "On: your pitch is tracked, so every shift stays clean and the voices follow you. Off: no pitch detection at all (saves CPU). The pitch and the voices become fixed shifts from your input as it is (Input behaves as Instrument), the sub is shifted not sung, and the Construct stops locking to its monotone."
+     ],
+     [
+      "Leveler",
+      "0–100 %",
+      "Rides your level before the creature hears it, so a quiet take and a loud one give the same creature. Slow, so words keep their shape. 0 is off."
+     ],
+     [
+      "Polish",
+      "0–100 %",
+      "Clean-up: closes the gaps so room noise and breaths do not become monsters (it learns your room's noise), takes hiss and fizz off Spirit, whispers, Hiss and Idle, softens Rot's crushing and the top of the wet voice. 0 is the old, noisier sound."
+     ],
+     [
+      "Glue",
+      "0–100 %",
+      "Glue compression on the creature after the layers, so the voice sits steady in a mix. 0 is off. (Gear popup.)"
+     ],
+     [
+      "Weight",
+      "0–100 %",
+      "Body and harmonics on the bass, so a low voice is heard on small speakers too. 0 is off. (Gear popup.)"
      ]
     ]
    }
@@ -348,7 +369,7 @@
   {
    "title": "Good to know",
    "bullets": [
-    "**Latency:** about 41 ms always (40 ms look-ahead plus the 1.5 ms limiter). Pre-whisper adds about 0.4 s more while it is above 0 %. Both are reported to the host, and the dry signal is delayed to match.",
+    "**Latency:** about 48 ms always (40 ms look-ahead plus the 8 ms limiter). Pre-whisper adds about 0.4 s more while it is above 0 %. Both are reported to the host, and the dry signal is delayed to match.",
     "**Channels:** input mono, stereo, 5.1 or 7.1; output stereo, 5.1 or 7.1.",
     "**Tail:** 6 seconds, so echoes and the room ring out.",
     "**Automation:** every control is automatable, as is Bypass. CPU is moderate.",
@@ -357,57 +378,53 @@
    ]
   },
   {
-   "title": "Presets and version 1.16.0",
+   "title": "Presets and version 1.18.0",
    "paras": [
-    "**48 presets** ship with Lich 1.16.0."
+    "**36 presets** ship with Lich 1.18.0, all remade to sit at the same loudness, close to your voice, with no noise in the gaps."
    ],
    "bullets": [
     "Init",
-    "Undead: The Demilich Crown",
-    "Undead: Ancient Tomb Lich",
-    "Undead: Ghoul in the Crypt",
-    "Undead: Phantom Wraith",
-    "Undead: Banshee Death Wail",
-    "Undead: Choir of the Damned",
-    "Undead: Revenant Radio",
-    "Undead: Whisper in the Dark",
-    "Demonic: Archdemon of the Pit",
-    "Demonic: Possessed Exorcism",
-    "Demonic: Hellmouth Legions",
-    "Demonic: Dual Possession",
-    "Beast: Abyssal Dragon",
-    "Beast: Blood Orc Warlord",
-    "Beast: Troll Cavern",
-    "Beast: Goblin Blood Shaman",
-    "Beast: Swarm of Gremlins",
-    "Eldritch: Cosmic Maw",
-    "Eldritch: Thing in the Walls",
-    "Eldritch: Alien Hive Swarm",
-    "Machine: Iron War Golem",
-    "Machine: Broken Automaton",
-    "Clean: Deep Lich Voice",
-    "Clean: Calm Wraith",
-    "Clean: Regal Revenant",
-    "Clean: Tomb Whisperer",
-    "Clean: Gentle Ghoul",
-    "Clean: Sorrowful Banshee",
-    "Clean: Demon Lord, Spoken",
-    "Clean: Whispering Pit",
-    "Clean: Orc Chieftain",
-    "Clean: Goblin Merchant",
-    "Clean: Elder Dragon, Speaking",
-    "Clean: Eldritch Murmur",
-    "Clean: Ghostly Duet",
-    "Clean: Crypt Council",
-    "Clean: Sentinel Construct",
-    "Clean: Possessed Child",
-    "Game: Minion Attack"
+    "Goblin: Scrapper",
+    "Goblin: Chieftain",
+    "Imp: Cackler",
+    "Gremlin: Swarm",
+    "Orc: Grunt",
+    "Orc: Warlord",
+    "Troll: Cave Dweller",
+    "Giant: Mountain",
+    "Demon: Lesser",
+    "Demon: Pit Lord",
+    "Demon: Archdemon",
+    "Demon: Whispering Tempter",
+    "Demon: Possessed Host",
+    "Dragon: Young Wyrm",
+    "Dragon: Ancient",
+    "Dragon: Speaking",
+    "Lich: Archlich",
+    "Lich: Tomb King",
+    "Ghoul: Crypt Feeder",
+    "Zombie: Shambler",
+    "Revenant: Fallen Knight",
+    "Wraith: Haunting",
+    "Ghost: Whisper",
+    "Banshee: Wail",
+    "Golem: Stone Guardian",
+    "Construct: Sentinel",
+    "Insectoid: Hive Drone",
+    "Insectoid: Hive Queen",
+    "Eldritch: Elder Thing",
+    "Eldritch: Murmuring Voices",
+    "Game: Minion Attack",
+    "Game: Elite Pain",
+    "Game: Distant Warning",
+    "Game: Sleeping Troll",
+    "Game: Crypt Breather"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Lich is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.16.0."
+    "Lich is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.18.0."
    ]
   }
  ],
@@ -419,17 +436,18 @@
    "Put Lich as an insert on a mono, stereo, 5.1 or 7.1 track that carries a voice."
   ],
   "quickstart": [
-   "Load the preset Undead: Ancient Tomb Lich.",
+   "Load the preset Lich: Archlich.",
    "Speak or play a dialogue line through the track.",
    "Drag the skull up and down for Pitch, sideways for Rot.",
    "Click a module on the chain to open it in the Spell card."
   ],
   "notes": [
    "One-time key, works offline.",
-   "Latency is about 41 ms. Pre-whisper adds about 0.4 s while it is on, and your DAW compensates.",
+   "Latency is about 48 ms. Pre-whisper adds about 0.4 s while it is on, and your DAW compensates.",
    "Output is stereo, 5.1 or 7.1. Headphones (Binaural) is in the gear popup.",
-   "48 presets (Init plus 47).",
-   "Optional Slam stage (gear popup): Slam, Squash, Punch, Crunch."
+   "36 presets (Init plus 35).",
+   "Optional Slam stage (gear popup): Slam, Squash, Punch, Crunch.",
+   "Mix-ready: Polish closes the gaps, Leveler steadies your level, Auto Level lands the creature a little above you."
   ]
  }
 }

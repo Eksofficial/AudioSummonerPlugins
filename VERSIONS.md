@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.6.3 | Castbound | 1.12.3 |
 | Matterize | 1.5.4 | Leviathan | 1.11.5 |
 | Warband | 1.7.1 | Loot | 2.1.4 |
-| Beastiary | 1.13.3 | Lich | 1.17.3 |
+| Beastiary | 1.13.3 | Lich | 1.18.0 |
 | Siegecraft | 2.3.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.14.4 |
 | Incant | 1.3.1 | Gnomicide | 1.7.3 |
@@ -88,6 +88,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.3 | | |
 
 ## Changelog
+
+### Lich 1.18.0: quieter noise, steadier level, mix-ready; all presets remade (2026-11-20; engine tested offline on synthetic voices only, not heard, window drawn on Linux)
+- Why it was quiet and noisy (measured on a synthetic speech-like voice): preset levels ranged from -10.9 to +8.4 dB against the input (a 19 dB spread; Auto Level measured plain power, so deep or thin creatures landed differently), the old gate (-60 dB, fixed) let ordinary room noise through (-52 dBFS room noise came out at +6.8 dB in the worst preset), compressors and drives lifted the floor between words, Rot's bit crushing put 40 dB more energy above 10 kHz, and Spirit, Hiss, Pre-Whisper and Idle were unfiltered noise or fizz.
+- New controls (appended, so old sessions and automation are untouched; defaults are the polished values): **Leveler** (60 %, a slow gain rider before the creature), **Polish** (80 %), **Glue** (40 %) and **Weight** (25 %). Leveler and Polish are in the Input pane; Weight and Glue are in the gear popup under MIX-READY.
+- Polish: an adaptive noise expander on what the creature hears (it learns the room floor over 6 s, opens 12 dB above it, closes by up to 27 dB at 80 %; the dry in Mix follows it), Spirit, Pre-Whisper and Idle band-limited, Idle 3 to 4 dB lower, Hex a little shallower, Rot's crushing and hold milder, and a soft top (air shelf, low-pass) on the wet voice. 0 % is the old sound.
+- Auto Level now measures K-weighted loudness (as the ear hears it), only while you speak, locks on in the first second, lands 2 dB above you and covers -26 to +20 dB. Glue is a dynamics-relative compressor (works at any level). Weight adds low body and harmonics on the bass. The limiter is the bass-safe one (8 ms look-ahead, true peak): latency is now about 48 ms (was 41). Rot default 0 (was 6).
+- Presets remade: 35 plus Init (was 47), named by creature for games. Measured on the synthetic voice: level +1.1 to +3.3 dB against the input (spread 2.2 dB, was 19.3), peak -1.0 dBFS at most, nothing audible after the voice (reverb and echo tails under -71 dBFS 2.5 s later; digital silence in, silence out), room noise at -52 dBFS comes out at -10 dB or lower (the Idle presets breathe on purpose, about -47 dBFS), every preset at least 3.1 dB from its nearest neighbour (rms over 1/3-octave bands). No NaN in stereo, binaural, 5.1 or 7.1; seeds repeat. CPU about 8 to 15 % of a core at 48 kHz in this test (was 5 to 13).
+- Tests: `tests/t_lch_audit.cpp` (every stage, `stages` argument) and `tests/t_lch_presets.cpp` (the preset checks), helpers in `tests/lch_audit.h`. Synthetic only: they cannot show that a real voice or a real DAW sounds right. To do: a first listen on real dialogue (breaths, whispers, shouts, noisy rooms), then tune Polish, Leveler and the preset trims from notes.
 
 ### Vessel 1.14.0: the window follows the sound, one stage at a time (2026-11-20; same parameters, IDs and sound; drawn on Linux, not seen in a host)
 - A Grand Hand layout (as in Lich and Harbinger): the plate lists four stages in the order the sound passes through them (1 Tone, 2 Zones, 3 Dynamics, 4 Finish; a dot lights when a stage is doing something), the Heat style moved into stage 4, three cards stay in view (THE BLEND: Tame/Emphasize and Remove / Add; THE PRESS: Squash and Loudness; THE FIRE: Heat, Mix and Output) and a big card shows the other controls of the stage picked, with a one-line tip. At most 13 controls are visible at once, down from 23; every control is in exactly one place.
