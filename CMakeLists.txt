@@ -100,10 +100,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Augur/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Whorl/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Atlas/plugin.cmake)
 
-# Version B (to compare with the originals: Hollow, Masonry, Atlas with the reverb audit's fixes)
-include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/versionb/HollowB/plugin.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/versionb/MasonryB/plugin.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/versionb/AtlasB/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Leviathan/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Puppeteer/plugin.cmake)
 

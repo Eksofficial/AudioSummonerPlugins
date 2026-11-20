@@ -77,9 +77,6 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 1.4.3 |
 | | | Whorl | 1.1.1 |
 | | | Atlas | 1.2.0 |
-| | | HollowB | 2.0.0 |
-| | | MasonryB | 2.0.0 |
-| | | AtlasB | 2.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.1 | | |
@@ -90,6 +87,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.1 | | |
 
 ## Changelog
+
+### Version B retired (2026-11-20)
+- HollowB, MasonryB and AtlasB moved to `retired/` (in no CMake line or workflow; Build Version B is gone): the originals have all of their fixes, so B sounded the same and had nothing left to compare. `docs/VERSION_B.md` stays as the record of what changed. The Apothecary Track editor got two reviewer fixes (an ambiguous name, a dangling colour pointer).
 
 ### Hollow 1.10.0, Masonry 1.12.0, Atlas 1.2.0: the reverb audit's fixes in the originals too (2026-11-20; engines tested offline on synthetic sounds, window code not compiled (no JUCE here), not heard)
 - The weak points the audit found are bug fixes, so the originals get them as well as Version B (`docs/VERSION_B.md`, `docs/REVERB_AUDIT_2.md`): **Hollow** has the seven-band decay (125 Hz to 8 kHz, with ISO 9613 air per band) and the Auto Timing toggle (on for new instances; the Pre-delay and Onset dials then scale a time that follows the room); **Masonry** scatters from the material (stone 0.10 ... carpet 0.70) and follows 4 bounces by default; **Atlas** blends the two best routes, sends sound straight through an opening where the line crosses it and round the nearer jamb where it does not (Maekawa loss, darker), has objects (four boxes with a material), early echoes to order 3 with scattering, a two-channel reverb through doors, an Outdoor Air tail, Auto Timing, door heights and a Smoothing time (30 ms).

@@ -1,4 +1,4 @@
-# Version B: Hollow B, Masonry B and Atlas B (2026-11-20)
+# Version B: Hollow B, Masonry B and Atlas B (2026-11-20; RETIRED the same day, now in `retired/`)
 
 The reverb audit's fixes (`docs/REVERB_AUDIT_2.md`), built as **separate plugins** so you can build both sets and compare them in REAPER: `Hollow B - Reverb`, `Masonry B - Reverb`, `Atlas B - Spatial` (folder `plugins/versionb`, workflow **Build Version B**, also in Build All and Build Set 4). The originals are untouched. The B plugins link to each other (the live room link uses its own file, `room-2.bin`), never to the originals, so you can have an A and a B instance of the same room side by side. Everything below was tested offline on synthetic sounds only; none of it has been heard.
 
