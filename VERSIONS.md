@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.7.3 |
 | | | Undercroft | 1.8.3 |
 | | | Conflux | 1.17.3 |
-| | | Vessel | 1.13.1 |
+| | | Vessel | 1.14.0 |
 | | | Exorcist | 1.4.4 |
 | | | Herald | 1.2.5 |
 | | | Coven | 1.5.6 |
@@ -88,6 +88,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.3 | | |
 
 ## Changelog
+
+### Vessel 1.14.0: the window follows the sound, one stage at a time (2026-11-20; same parameters, IDs and sound; drawn on Linux, not seen in a host)
+- A Grand Hand layout (as in Lich and Harbinger): the plate lists four stages in the order the sound passes through them (1 Tone, 2 Zones, 3 Dynamics, 4 Finish; a dot lights when a stage is doing something), the Heat style moved into stage 4, three cards stay in view (THE BLEND: Tame/Emphasize and Remove / Add; THE PRESS: Squash and Loudness; THE FIRE: Heat, Mix and Output) and a big card shows the other controls of the stage picked, with a one-line tip. At most 13 controls are visible at once, down from 23; every control is in exactly one place.
 
 ### Windows draw with the software renderer (2026-11-20; kit fix, 64 plugins bumped by a patch)
 - Two reports with one look: a black box over a graph where a help tip showed (Vessel), and old text and pictures left under new ones on Vessel's cards ("-0.0" over "0.0"). JUCE 8 draws windows with Direct2D on Windows, and with a scaled editor (all of ours) it leaves stale blocks. The kit windows (`SkRite.h`, `SkCantrip.h`, `SkExtras.h` `ScaledWindow`) now switch their window to JUCE's software renderer (`SkRenderer.h`; define `SK_DIRECT2D=1` to keep Direct2D). This is a diagnosis from how it looks, not a reproduction: Direct2D does not exist on Linux, so only a real window in a host shows if it is gone. If it is not, tell me. Plugins: Aether, Atlas, Augur, Canopy, Conflux, Coven, Exorcist, Herald, Leviathan, Masquerade, Puppeteer, Revenant, Slumber, Vessel, Whorl, Beastiary, Siegecraft, Castbound, Gauntlet, Lich, Loot, Portal, Legion, Harbinger, Liturgy, Bonecrawl, Bramble, Gnomicide, GoblinGate, Hallmark, Leyline, Mimic, Sieve, SirLongbody, Changeling, Congregation, Corruption, Farcall, Grindstone, Ono, Ouroboros, Penrose, Tongues, Wayfarer, Aeolus, BellOfSilence, Plate, Quarrel, Reaver, Rift, Shroom, Temper, Undercroft, Visage, Conjure, Apothecary, DownmixCheck, Hollow, Loudmark, Masonry, Matterize, Pan71, QuickSolo71, Upmix71.
