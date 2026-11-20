@@ -49,6 +49,141 @@ namespace
         juce::String text;
     };
 
+    // ---- Vessel 2.1: the stages. The plate lists the four stages in the order the sound passes through them; the big card
+    // under it shows the controls of the one picked. A dot lights when that stage is doing something.
+    constexpr int kStages = 4;
+    const char* const kStageName[kStages] = { "TONE", "ZONES", "DYNAMICS", "FINISH" };
+    const char* const kStageLine[kStages] = { "tame or lift", "three parts", "squash and splash", "heat, air, storm" };
+
+    bool stageWorking (sk::SkProcessorBase& p, int s)
+    {
+        auto on = [&] (int param) { return std::abs (p.getParam (param)) > 1.0e-3f; };   // every one of these is neutral at 0
+        switch (s)
+        {
+            case 0: return on (pAmount) || on (pTake);
+            case 1: return on (pLow) || on (pMid) || on (pHigh) || on (pWall3);
+            case 2: return on (pSquash) || on (pLoudness) || on (pSplash) || on (pPool) || on (pHush);
+            default: return on (pHeat) || on (pSizzle) || on (pStorm);
+        }
+    }
+
+    class StageChain : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        StageChain (sk::SkProcessorBase& p, std::function<void (int)> pick) : proc (p), onPick (std::move (pick))
+        {
+            setTooltip ("The four stages, in the order the sound passes through them. Click one to see its controls below. The dot lights when a stage is doing something.");
+        }
+        void setSelected (int s) { sel = s; repaint(); }
+        void paint (juce::Graphics& g) override
+        {
+            const float h = (float) getHeight() / (float) kStages;
+            for (int i = 0; i < kStages; ++i)
+            {
+                const auto r = juce::Rectangle<float> (0.0f, (float) i * h, (float) getWidth(), h).reduced (0.0f, 2.0f);
+                const bool selected = i == sel, hot = i == hover;
+                g.setColour (selected ? skc::brass.withAlpha (0.2f) : skc::panel.darker (0.2f));
+                g.fillRoundedRectangle (r, 3.0f);
+                g.setColour (selected ? skc::brass : (hot ? skc::dim : skc::border));
+                g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, selected ? 1.6f : 1.0f);
+                const bool working = stageWorking (proc, i);
+                g.setColour (working ? skc::brass : skc::border);
+                g.fillEllipse (r.getX() + 9.0f, r.getCentreY() - 3.0f, 6.0f, 6.0f);
+                g.setColour (selected || hot ? skc::text : skc::dim);
+                g.setFont (captionFont());
+                g.drawText (juce::String (i + 1) + "  " + kStageName[i], r.withTrimmedLeft (22.0f).withTrimmedBottom (r.getHeight() * 0.42f), juce::Justification::centredLeft, false);
+                g.setColour (skc::dim);
+                g.setFont (skc::sans (8.5f));
+                g.drawText (kStageLine[i], r.withTrimmedLeft (22.0f).withTrimmedTop (r.getHeight() * 0.5f), juce::Justification::centredLeft, false);
+            }
+        }
+        void mouseMove (const juce::MouseEvent& e) override { setHover (indexAt (e.y)); }
+        void mouseExit (const juce::MouseEvent&) override { setHover (-1); }
+        void mouseDown (const juce::MouseEvent& e) override { const int i = indexAt (e.y); if (i >= 0 && onPick) onPick (i); }
+    private:
+        int indexAt (int y) const { return juce::jlimit (0, kStages - 1, y * kStages / juce::jmax (1, getHeight())); }
+        void setHover (int i) { if (i != hover) { hover = i; repaint(); } }
+        sk::SkProcessorBase& proc;
+        std::function<void (int)> onPick;
+        int sel = 0, hover = -1;
+    };
+
+    // a column of controls, stacked down the card
+    class Col : public juce::Component
+    {
+    public:
+        explicit Col (sk::SkProcessorBase& p) : proc (p) {}
+        void slider (int param, const juce::String& label = {})
+        {
+            auto r = std::make_unique<sk::ui::Row> (proc, param, label);
+            r->setStacked (true);
+            add (std::move (r), 30, 33);
+        }
+        void choices (int param, int rows)
+        {
+            auto c = std::make_unique<sk::ui::ChoiceGrid> (proc, param, 1);
+            c->setListStyle (true);
+            add (std::move (c), 25 * rows, 25 * rows + 6);
+        }
+        void resized() override
+        {
+            int y = 0;
+            for (auto& e : es) { e.c->setBounds (0, y, getWidth(), e.h); y += e.adv; }
+        }
+    private:
+        struct E { std::unique_ptr<juce::Component> c; int h, adv; };
+        void add (std::unique_ptr<juce::Component> c, int h, int adv) { addAndMakeVisible (*c); es.push_back ({ std::move (c), h, adv }); }
+        sk::SkProcessorBase& proc;
+        std::vector<E> es;
+    };
+
+    // the big card: one pane per stage, two columns, a one-line tip under them
+    class StageCard : public juce::Component
+    {
+    public:
+        explicit StageCard (sk::SkProcessorBase& p)
+        {
+            static const char* const tips[kStages] = {
+                "Tame calms what sticks out, Emphasize lifts what hides. Focus is how narrow, Speed how fast, Threshold when it acts.",
+                "The spectrum in three parts, each pushed up or down. The two crossovers say where one part ends.",
+                "Threshold is where Squash starts. Splash and Pool shape the hits, Hush drains debris.",
+                "Sizzle adds air, Storm adds movement. The Heat style is the flavour of the Heat dial." };
+            for (int s = 0; s < kStages; ++s)
+            {
+                auto pane = std::make_unique<Pane> (p, tips[s]);
+                auto &L = pane->left, &R = pane->right;
+                switch (s)
+                {
+                    case 0: L.slider (pFocus); L.slider (pSpeed); L.slider (pThreshold); break;
+                    case 1: L.slider (pCross1, "Zone 1 | 2"); L.slider (pLow, "Low push"); L.slider (pWall3, "Extra wall");
+                            R.slider (pCross2, "Zone 2 | 3"); R.slider (pMid, "Mid push"); R.slider (pHigh, "High push"); break;
+                    case 2: L.slider (pDynThresh, "Threshold"); L.slider (pSplash); L.slider (pPool); R.slider (pHush); break;
+                    default: L.slider (pSizzle); L.slider (pStorm); R.choices (pHeatStyle, 3); break;
+                }
+                addChildComponent (*pane);
+                panes.push_back (std::move (pane));
+            }
+            show (0);
+        }
+        void show (int s) { for (size_t i = 0; i < panes.size(); ++i) panes[i]->setVisible ((int) i == s); }
+        void resized() override { for (auto& p : panes) p->setBounds (getLocalBounds()); }
+    private:
+        struct Pane : public juce::Component
+        {
+            Pane (sk::SkProcessorBase& p, const juce::String& tip) : left (p), right (p), note (tip) { addAndMakeVisible (left); addAndMakeVisible (right); addAndMakeVisible (note); }
+            void resized() override
+            {
+                const int cw = (getWidth() - 13) / 2, nh = note.heightFor (getWidth());
+                left.setBounds (0, 0, cw, 99);
+                right.setBounds (cw + 13, 0, cw, 99);
+                note.setBounds (0, 108, getWidth(), nh);
+            }
+            Col left, right;
+            sk::ui::Note note;
+        };
+        std::vector<std::unique_ptr<Pane>> panes;
+    };
+
     class GearButton : public juce::Button
     {
     public:
@@ -336,7 +471,7 @@ void VesselMap::paint (juce::Graphics& g)
 //==============================================================================
 VesselEditor::VesselEditor (VesselProcessor& p)
     : Editor (p, { "Ves", "sel", "EQ, compressor and transient shaper in one liquid",
-                   "VESSEL", "TONE AND DYNAMICS", { "VESSEL" }, sk::ui::Emblem::gem, 3, "BOOK IV", 4, 4 }),
+                   "VESSEL", "TONE AND DYNAMICS", { "VESSEL" }, sk::ui::Emblem::gem, 3, "BOOK IV", 4, 5 }),
       typed (p), map (p)
 {
     setMap (map);
@@ -350,8 +485,8 @@ VesselEditor::VesselEditor (VesselProcessor& p)
         plate (std::move (cg), r);
     };
     const int rowH = 24;
-    plate (std::make_unique<Caption> ("LIQUID"),     { 16, 8, 130, 18 });    list (pLiquid,    { 12, 28, 150, rowH * 7 });
-    plate (std::make_unique<Caption> ("HEAT STYLE"), { 708, 8, 110, 18 });   list (pHeatStyle, { 704, 28, 118, rowH * 3 });
+    plate (std::make_unique<Caption> ("LIQUID"), { 16, 8, 130, 18 }); list (pLiquid, { 12, 28, 150, rowH * 7 });
+    chain = plate (std::make_unique<StageChain> (proc, [this] (int i) { selectStage (i); }), { 704, 8, 150, 100 });
     {
         auto b = std::make_unique<sk::ui::TextButton> ("HEAR CHANGE");
         b->setTooltip ("Play only what Vessel adds or removes (processed minus original).");
@@ -364,22 +499,22 @@ VesselEditor::VesselEditor (VesselProcessor& p)
                 prm->endChangeGesture();
             }
         };
-        hearButton = plate (std::move (b), { 704, 108, 140, 28 });
+        hearButton = plate (std::move (b), { 704, 116, 140, 28 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("LEVEL IT");
         b->setTooltip ("Level the liquid back to flat (or double-click the vessel).");
         b->onClick = [this] { typed.postEvent (evFlatten); };
-        plate (std::move (b), { 704, 142, 108, 28 });
+        plate (std::move (b), { 704, 148, 108, 28 });
     }
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("More: Range, Bands, Lift Cool Bands, the walls (extra wall, height, leak), the ceiling and lock randomness.");
         gear->onClick = [this] { openExtras(); };
-        gearButton = plate (std::move (gear), { 820, 144, 24, 24 });
+        gearButton = plate (std::move (gear), { 820, 150, 24, 24 });
     }
 
-    // ---- the four cards (a wide Hand of four: each 208 px, 78 px of picture)
+    // ---- the cards (five units): three always in view (what most people reach for), then a big card for the stage picked on the plate
     const PV pv = [this] (int i) { return typed.getParam (i); };
     auto art = [this, pv] (int which)
     {
@@ -393,37 +528,38 @@ VesselEditor::VesselEditor (VesselProcessor& p)
         });
     };
 
-    wideCard (0, "I TONE", "the water decides", art (0));
+    wideCard (0, "THE BLEND", "tame or lift", art (0));
     dial (0, pAmount, "Tame/Emphasize", 46);
-    row (0, pFocus, "Focus");
-    row (0, pSpeed, "Speed");
-    row (0, pThreshold, "Threshold");
-
-    wideCard (0, "II ZONES", "three parts of the spectrum", art (1));
-    row (0, pCross1, "Zone 1 | 2");
-    row (0, pCross2, "Zone 2 | 3");
-    row (0, pLow, "Low push");
-    row (0, pMid, "Mid push");
-    row (0, pHigh, "High push");
-    row (0, pWall3, "Extra wall");
-
-    wideCard (0, "III DYNAMICS", "squash, splash, pool", art (2));
-    row (0, pSquash, "Squash");
-    row (0, pDynThresh, "Threshold");
-    row (0, pLoudness, "Loudness");
-    row (0, pSplash, "Splash");
-    row (0, pPool, "Pool");
-    row (0, pHush, "Hush");
-
-    wideCard (0, "IV FINISH", "heat, air, storm", art (3));
     row (0, pTake, "Remove / Add");
-    row (0, pHeat, "Heat");
-    row (0, pSizzle, "Sizzle");
-    row (0, pStorm, "Storm");
+
+    wideCard (0, "THE PRESS", "squash the loud", art (2));
+    dial (0, pSquash, "Squash", 46);
+    row (0, pLoudness, "Loudness");
+
+    wideCard (0, "THE FIRE", "heat and the output", art (3));
+    dial (0, pHeat, "Heat", 46);
     row (0, pMix, "Mix");
     row (0, pOutput, "Output");
 
+    // the big card takes two units: the stage picked on the plate (its picture follows the pick)
+    wideCard (0, "THE STAGE", "pick one on the plate", [this, pv] (juce::Graphics& g, juce::Rectangle<float> box)
+    {
+        const Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
+        if (stage == 0) artTone (g, box, pv, v); else if (stage == 1) artZones (g, box, pv, v);
+        else if (stage == 2) artDynamics (g, box, pv, v); else artFinish (g, box, pv, v);
+    }, 2);
+    stageCard = custom (0, std::make_unique<StageCard> (proc), 184);
+
     finish();
+    selectStage (0);
+}
+
+void VesselEditor::selectStage (int s)
+{
+    stage = juce::jlimit (0, kStages - 1, s);
+    if (auto* sc = dynamic_cast<StageCard*> (stageCard)) sc->show (stage);
+    if (auto* ch = dynamic_cast<StageChain*> (chain)) ch->setSelected (stage);
+    repaint (20, kPosterY + 26, 860, 46);
 }
 
 void VesselEditor::openExtras()
@@ -434,6 +570,7 @@ void VesselEditor::openExtras()
 
 void VesselEditor::tick()
 {
+    if (chain != nullptr) chain->repaint();
     if (hearButton != nullptr)
     {
         const bool on = typed.getParam (pListen) > 0.5f;

@@ -12,6 +12,7 @@
 // Palette and look are set per plugin through pal() in createEditor.
 
 #include "SkUI.h"
+#include "SkRenderer.h"
 #include <functional>
 #include <vector>
 
@@ -1017,8 +1018,11 @@ namespace sk::rite
             ready = true;
         }
 
+        void parentHierarchyChanged() override { sk::useSoftwareRenderer (*this); }
+
         void resized() override
         {
+            sk::useSoftwareRenderer (*this);   // see SkRenderer.h
             const float sc = (float) getWidth() / (float) Editor::kW;
             content->setTransform (juce::AffineTransform::scale (sc));
             if (ready) proc.uiScale = sc;
