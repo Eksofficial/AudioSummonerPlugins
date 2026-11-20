@@ -1,11 +1,12 @@
 #pragma once
 
-// Atlas geometry: rooms, portals and the routes sound takes between them (plain C++, no JUCE).
+// Atlas geometry: rooms, openings, objects and the routes sound takes between them (plain C++, no JUCE).
 //
-//   A room is a box on the plan. A portal is a door or window at a point on a wall: it joins the rooms whose boxes touch that point
-//   (or a room and the outside). A route is the shortest way from one point to another through portals (at most three), with the
-//   length, the gain of each opening (an open one passes sound, a closed one leaks a little), and how far the sound has to bend
-//   around each frame (a bend darkens and quietens it). Through the walls themselves, sound loses what the material stops.
+//   A room is a box on the plan. A portal is a door or window in a wall: it joins the rooms whose boxes touch it (or a room and the outside) and has
+//   a width, a height and an Open amount. A route is the way from one point to another through portals (at most three). Sound passes an opening
+//   where the straight line crosses it, and bends around the nearest jamb where it does not (a first-order edge path: the turn darkens and quietens
+//   it); an object (a box with a material) on any leg stops sound by its material and lets the rest round its corners. The best two routes are
+//   kept, so the sound can change from one to the other smoothly. Through the walls themselves, sound loses what the material stops.
 
 #include "AtlasParams.h"
 #include <algorithm>
@@ -18,7 +19,6 @@ namespace geo
 {
     constexpr double kPi = 3.14159265358979323846;
     constexpr double kSound = 343.0;
-    constexpr double kDoorHeight = 2.1;
 
     struct V2 { double x = 0, y = 0; };
     inline double dist (V2 a, V2 b) { return std::hypot (a.x - b.x, a.y - b.y); }
@@ -27,13 +27,21 @@ namespace geo
                   double x1() const { return x + w; } double y1() const { return y + d; }
                   bool contains (double px, double py, double pad = 0.0) const { return on && px >= x - pad && px <= x + w + pad && py >= y - pad && py <= y + d + pad; }
                   double wallArea() const { return 2.0 * (w + d) * h; } double surface() const { return 2.0 * (w * d + w * h + d * h); } };
-    struct Portal { bool on = false; double x = 0, y = 0, width = 1, open = 1; int a = -1, b = -1;   // the two nodes it joins (a room index, or kOutside); -1 = not on a wall
-                    double area() const { return width * kDoorHeight; } };
+    struct Portal
+    {
+        bool on = false; double x = 0, y = 0, width = 1, open = 1, height = 2.1; int a = -1, b = -1;   // the two nodes it joins (a room index, or kOutside); -1 = not on a wall
+        bool horizontal = true;    // the wall runs east-west (a north or south wall)
+        V2 e0, e1;                 // the two jambs
+        double area() const { return width * height; }
+    };
+    struct Obstacle { bool on = false; double x = 0, y = 0, w = 1, d = 1; int mat = 0;
+                      double x1() const { return x + w; } double y1() const { return y + d; } };
 
     struct World
     {
         Room room[kRooms];
         Portal portal[kPortals];
+        Obstacle obstacle[kObstacles];
 
         void read (const float* v)
         {
@@ -43,17 +51,32 @@ namespace geo
                 R.on = v[pRoom (r, rfOn)] > 0.5f; R.x = v[pRoom (r, rfX)]; R.y = v[pRoom (r, rfY)]; R.w = v[pRoom (r, rfW)]; R.d = v[pRoom (r, rfD)]; R.h = v[pRoom (r, rfH)];
                 R.wall = (int) std::lround (v[pRoom (r, rfWall)]); R.floor = (int) std::lround (v[pRoom (r, rfFloor)]); R.ceil = (int) std::lround (v[pRoom (r, rfCeil)]);
             }
+            for (int o = 0; o < kObstacles; ++o)
+            {
+                auto& O = obstacle[o];
+                O.on = v[pObstacle (o, ofOn)] > 0.5f; O.x = v[pObstacle (o, ofX)]; O.y = v[pObstacle (o, ofY)]; O.w = v[pObstacle (o, ofW)]; O.d = v[pObstacle (o, ofD)];
+                O.mat = (int) std::lround (v[pObstacle (o, ofMat)]);
+            }
             for (int q = 0; q < kPortals; ++q)
             {
                 auto& P = portal[q];
                 P.on = v[pPortal (q, qfOn)] > 0.5f; P.x = v[pPortal (q, qfX)]; P.y = v[pPortal (q, qfY)]; P.width = v[pPortal (q, qfWidth)]; P.open = v[pPortal (q, qfOpen)] * 0.01;
+                P.height = v[pPortal (q, qfHeight)];
                 P.a = P.b = -1;
                 if (! P.on) continue;
                 int hit[kRooms], n = 0;
                 for (int r = 0; r < kRooms; ++r) if (room[r].contains (P.x, P.y, 0.4)) hit[n++] = r;
                 if (n >= 2) { P.a = hit[0]; P.b = hit[1]; }
                 else if (n == 1) { P.a = hit[0]; P.b = kOutside; }
-                else P.on = false;   // not on any wall: no effect
+                else { P.on = false; continue; }   // not on any wall: no effect
+                // which wall of the first room it stands on: the nearest side
+                const auto& R = room[P.a];
+                const double dW = std::abs (P.x - R.x), dE = std::abs (P.x - R.x1()), dN = std::abs (P.y - R.y), dS = std::abs (P.y - R.y1());
+                const double m = std::min (std::min (dW, dE), std::min (dN, dS));
+                P.horizontal = (m == dN || m == dS);
+                const double hw = 0.5 * P.width;
+                P.e0 = P.horizontal ? V2 { P.x - hw, P.y } : V2 { P.x, P.y - hw };
+                P.e1 = P.horizontal ? V2 { P.x + hw, P.y } : V2 { P.x, P.y + hw };
             }
         }
         // the room a point is in (kOutside when none; the first on room wins where boxes overlap)
@@ -64,27 +87,22 @@ namespace geo
     // ---- openings -------------------------------------------------------------------------------------------------
     // what an opening lets through: an open one all of it, a closed one a leak (-18 dB) that keeps the lows
     inline double apertureGain (double open) { const double o = std::clamp (open, 0.0, 1.0); return std::pow (o, 0.8) + (1.0 - o) * 0.126; }
-    // a bend of theta radians around a frame: how much is left, and the 1/fc^2 it adds (a darker sound the sharper the turn)
-    inline double bendGain (double theta) { return std::max (0.1, std::pow (std::cos (std::clamp (theta, 0.0, kPi) * 0.5), 1.2)); }
-    inline double bendIfc (double theta, double open)
+    // Diffraction round an edge (Maekawa): the sound that has to go round gets a path longer by delta than the straight line; the Fresnel number at 1 kHz is
+    // N = 2 delta / lambda, the loss 10 log10 (3 + 20 N) dB (at most 24), eased in over the first 12 cm of delta so a line that just grazes the edge has no jump.
+    // The highs lose more: the cut-off falls as the way round gets longer. delta = 0 (the line goes through the opening) is no loss.
+    inline double fresnelN (double delta) { return 2.0 * std::max (delta, 0.0) / (kSound / 1000.0); }
+    inline double edgeGain (double delta)
     {
-        const double fcDiff = std::max (700.0, 14000.0 * std::exp (-std::clamp (theta, 0.0, kPi) * (180.0 / kPi) / 40.0));
+        if (delta <= 1.0e-6) return 1.0;
+        const double a = std::min (24.0, 10.0 * std::log10 (3.0 + 20.0 * fresnelN (delta))) * std::min (1.0, delta / 0.12);
+        return std::pow (10.0, -a / 20.0);
+    }
+    inline double edgeIfc (double delta, double open)
+    {
+        const double fcDiff = std::max (700.0, 14000.0 / (1.0 + 1.5 * fresnelN (delta)));
         const double o = std::clamp (open, 0.0, 1.0), fc = 1500.0 + (fcDiff - 1500.0) * o;   // closed: the leak is dull
         return 1.0 / (fc * fc);
     }
-
-    struct Route
-    {
-        bool ok = false;
-        int n = 0;                 // portals passed
-        int portalIdx[3] = { -1, -1, -1 };
-        V2 pt[3];                  // portal centres, from the start
-        double len = 0.0;          // 2D length of the whole way
-        double gain = 1.0;         // openings and bends
-        double ifc = 0.0;          // sum of 1/fc^2 from bends and leaks
-        V2 firstFromEnd;           // the point the end sees the sound arrive from (the last portal; the start itself when n = 0)
-        double bendAtEnd = 0.0;
-    };
 
     inline double angleAt (V2 a, V2 p, V2 b)   // the turn at p: 0 = straight on, pi = back where it came from
     {
@@ -94,58 +112,11 @@ namespace geo
         return std::acos (std::clamp ((ux * vx + uy * vy) / (lu * lv), -1.0, 1.0));
     }
 
-    // Best route from a point in node A to a point in node B (a room or kOutside). Same node: the straight line.
-    inline Route findRoute (const World& w, V2 from, int nodeA, V2 to, int nodeB)
-    {
-        Route best; double bestScore = -1.0;
-        auto consider = [&] (int n, const int* idx)
-        {
-            Route r; r.n = n; r.ok = true;
-            V2 prev = from; r.len = 0.0; r.gain = 1.0; r.ifc = 0.0;
-            for (int k = 0; k < n; ++k)
-            {
-                const Portal& P = w.portal[idx[k]]; const V2 c { P.x, P.y };
-                r.portalIdx[k] = idx[k]; r.pt[k] = c; r.len += dist (prev, c);
-                const V2 next = (k + 1 < n) ? V2 { w.portal[idx[k + 1]].x, w.portal[idx[k + 1]].y } : to;
-                const double th = angleAt (prev, c, next);
-                r.gain *= apertureGain (P.open) * bendGain (th); r.ifc += bendIfc (th, P.open);
-                prev = c;
-            }
-            r.len += dist (prev, to);
-            r.firstFromEnd = n > 0 ? r.pt[n - 1] : from;
-            r.bendAtEnd = n > 0 ? angleAt (n > 1 ? r.pt[n - 2] : from, r.pt[n - 1], to) : 0.0;
-            const double score = r.gain / std::max (1.0, r.len);
-            if (score > bestScore) { bestScore = score; best = r; }
-        };
-        if (nodeA == nodeB) { consider (0, nullptr); return best; }
-        // up to three portals through distinct nodes
-        for (int i = 0; i < kPortals; ++i)
-        {
-            if (! w.portal[i].on) continue;
-            const int n1 = w.portalOtherSide (w.portal[i], nodeA); if (n1 < 0) continue;
-            if (n1 == nodeB) { const int idx[1] = { i }; consider (1, idx); continue; }
-            for (int j = 0; j < kPortals; ++j)
-            {
-                if (j == i || ! w.portal[j].on) continue;
-                const int n2 = w.portalOtherSide (w.portal[j], n1); if (n2 < 0 || n2 == nodeA) continue;
-                if (n2 == nodeB) { const int idx[2] = { i, j }; consider (2, idx); continue; }
-                for (int k = 0; k < kPortals; ++k)
-                {
-                    if (k == i || k == j || ! w.portal[k].on) continue;
-                    const int n3 = w.portalOtherSide (w.portal[k], n2); if (n3 != nodeB) continue;
-                    const int idx[3] = { i, j, k }; consider (3, idx);
-                }
-            }
-        }
-        return best;
-    }
-
-    // ---- through the walls ------------------------------------------------------------------------------------------
-    // the entry and exit of a segment through a room's box (Liang-Barsky); returns false when it misses
-    inline bool clipBox (const Room& R, V2 a, V2 b, double& t0, double& t1)
+    // ---- objects ---------------------------------------------------------------------------------------------------
+    inline bool clipBoxXY (double bx, double by, double bx1, double by1, V2 a, V2 b, double& t0, double& t1)
     {
         t0 = 0.0; t1 = 1.0; const double dx = b.x - a.x, dy = b.y - a.y;
-        const double p[4] = { -dx, dx, -dy, dy }, q[4] = { a.x - R.x, R.x1() - a.x, a.y - R.y, R.y1() - a.y };
+        const double p[4] = { -dx, dx, -dy, dy }, q[4] = { a.x - bx, bx1 - a.x, a.y - by, by1 - a.y };
         for (int i = 0; i < 4; ++i)
         {
             if (std::abs (p[i]) < 1.0e-12) { if (q[i] < 0.0) return false; continue; }
@@ -155,6 +126,135 @@ namespace geo
         }
         return t1 > t0 + 1.0e-9;
     }
+    inline bool clipBox (const Room& R, V2 a, V2 b, double& t0, double& t1) { return clipBoxXY (R.x, R.y, R.x1(), R.y1(), a, b, t0, t1); }
+
+    struct Obstruction { double extra = 0.0, gain = 1.0, ifc = 0.0; bool blocked = false; };
+    // What the objects do to the leg a to b: where a box is in the way the sound either goes through it (its material's loss, dull) or round its nearest corner
+    // (a longer way and a turn); whichever is louder wins. The result is added to the route.
+    inline Obstruction obstruct (const World& w, V2 a, V2 b, double lossScale)
+    {
+        Obstruction r;
+        for (int o = 0; o < kObstacles; ++o)
+        {
+            const auto& O = w.obstacle[o]; if (! O.on) continue;
+            double t0, t1; if (! clipBoxXY (O.x, O.y, O.x1(), O.y1(), a, b, t0, t1)) continue;
+            const double straight = dist (a, b);
+            const double tl = kTransmissionLossDb[std::clamp (O.mat, 0, sk::room::kNumMaterials - 1)] * lossScale;
+            const double gThrough = std::pow (10.0, -tl / 20.0), fcT = 6000.0 / (1.0 + tl / 6.0);
+            // the corners, a little outside the box
+            const double pad = 0.05;
+            const V2 corner[4] = { { O.x - pad, O.y - pad }, { O.x1() + pad, O.y - pad }, { O.x1() + pad, O.y1() + pad }, { O.x - pad, O.y1() + pad } };
+            double bestLen = 1e18, bestTheta = 0.0;
+            for (const auto& c : corner)
+            {
+                const double len = dist (a, c) + dist (c, b);
+                if (len < bestLen) { bestLen = len; bestTheta = angleAt (a, c, b); }
+            }
+            (void) bestTheta;
+            const double gEdge = edgeGain (bestLen - straight);
+            r.blocked = true;
+            if (gEdge >= gThrough) { r.extra += bestLen - straight; r.gain *= gEdge; r.ifc += edgeIfc (bestLen - straight, 1.0); }
+            else { r.gain *= gThrough; r.ifc += 1.0 / (fcT * fcT); }
+        }
+        return r;
+    }
+
+    // ---- routes ----------------------------------------------------------------------------------------------------
+    struct Route
+    {
+        bool ok = false;
+        int n = 0;                 // portals passed
+        int portalIdx[3] = { -1, -1, -1 };
+        V2 pt[3];                  // where the sound goes through each opening (the straight crossing, or the nearest jamb)
+        double len = 0.0;          // 2D length of the whole way, detours round objects included
+        double gain = 1.0;         // openings, edges and objects
+        double ifc = 0.0;          // sum of 1/fc^2 from bends, leaks and objects
+        double score = 0.0;        // gain / length: which route is the louder
+        V2 firstFromEnd;           // the point the end sees the sound arrive from (the last opening; the start itself when n = 0)
+        double bendAtEnd = 0.0;
+    };
+
+    // where the leg prev -> next goes through the opening of portal P: the crossing of the line where it falls inside the jambs, else the nearer jamb
+    inline V2 passPoint (const Portal& P, V2 prev, V2 next)
+    {
+        const V2 c { P.x, P.y };
+        const double dx = next.x - prev.x, dy = next.y - prev.y;
+        if (P.horizontal)
+        {
+            if (std::abs (dy) < 1.0e-9) return c;
+            const double t = (P.y - prev.y) / dy; if (t < 0.0 || t > 1.0) return c;
+            const double x = prev.x + t * dx; return { std::clamp (x, P.e0.x, P.e1.x), P.y };
+        }
+        if (std::abs (dx) < 1.0e-9) return c;
+        const double t = (P.x - prev.x) / dx; if (t < 0.0 || t > 1.0) return c;
+        const double y = prev.y + t * dy; return { P.x, std::clamp (y, P.e0.y, P.e1.y) };
+    }
+
+    // the two best routes (distinct portal sets) from a point in node A to a point in node B; same node: the straight line. Returns how many (0 to 2).
+    inline int findRoutes (const World& w, V2 from, int nodeA, V2 to, int nodeB, Route* out, double lossScale)
+    {
+        Route cand[24]; int nc = 0;
+        auto consider = [&] (int n, const int* idx)
+        {
+            if (nc >= 24) return;
+            Route r; r.n = n; r.ok = true;
+            for (int k = 0; k < n; ++k) { r.portalIdx[k] = idx[k]; r.pt[k] = { w.portal[idx[k]].x, w.portal[idx[k]].y }; }
+            for (int it = 0; it < 3; ++it)   // where the sound goes through each opening depends on its neighbours: settle it
+                for (int k = 0; k < n; ++k)
+                {
+                    const V2 prev = k == 0 ? from : r.pt[k - 1], next = k == n - 1 ? to : r.pt[k + 1];
+                    r.pt[k] = passPoint (w.portal[idx[k]], prev, next);
+                }
+            V2 prev = from; r.len = 0.0; r.gain = 1.0; r.ifc = 0.0;
+            for (int k = 0; k < n; ++k)
+            {
+                const Portal& P = w.portal[idx[k]];
+                const V2 next = (k + 1 < n) ? r.pt[k + 1] : to;
+                const double delta = dist (prev, r.pt[k]) + dist (r.pt[k], next) - dist (prev, next);   // 0 where the line goes through the opening
+                const auto ob = obstruct (w, prev, r.pt[k], lossScale);
+                r.len += dist (prev, r.pt[k]) + ob.extra; r.gain *= apertureGain (P.open) * edgeGain (delta) * ob.gain; r.ifc += edgeIfc (delta, P.open) + ob.ifc;
+                prev = r.pt[k];
+            }
+            const auto ob = obstruct (w, prev, to, lossScale);
+            r.len += dist (prev, to) + ob.extra; r.gain *= ob.gain; r.ifc += ob.ifc;
+            r.firstFromEnd = n > 0 ? r.pt[n - 1] : from;
+            r.bendAtEnd = n > 0 ? angleAt (n > 1 ? r.pt[n - 2] : from, r.pt[n - 1], to) : 0.0;
+            r.score = r.gain / std::max (1.0, r.len);
+            cand[nc++] = r;
+        };
+        if (nodeA == nodeB) { consider (0, nullptr); }
+        else
+            for (int i = 0; i < kPortals; ++i)
+            {
+                if (! w.portal[i].on) continue;
+                const int n1 = w.portalOtherSide (w.portal[i], nodeA); if (n1 < 0) continue;
+                if (n1 == nodeB) { const int idx[1] = { i }; consider (1, idx); continue; }
+                for (int j = 0; j < kPortals; ++j)
+                {
+                    if (j == i || ! w.portal[j].on) continue;
+                    const int n2 = w.portalOtherSide (w.portal[j], n1); if (n2 < 0 || n2 == nodeA) continue;
+                    if (n2 == nodeB) { const int idx[2] = { i, j }; consider (2, idx); continue; }
+                    for (int k = 0; k < kPortals; ++k)
+                    {
+                        if (k == i || k == j || ! w.portal[k].on) continue;
+                        const int n3 = w.portalOtherSide (w.portal[k], n2); if (n3 != nodeB) continue;
+                        const int idx[3] = { i, j, k }; consider (3, idx);
+                    }
+                }
+            }
+        int best = -1, second = -1;
+        for (int i = 0; i < nc; ++i)
+        {
+            if (best < 0 || cand[i].score > cand[best].score) { second = best; best = i; }
+            else if (second < 0 || cand[i].score > cand[second].score) second = i;
+        }
+        int n = 0;
+        if (best >= 0) out[n++] = cand[best];
+        if (second >= 0) out[n++] = cand[second];
+        return n;
+    }
+
+    // ---- through the walls ------------------------------------------------------------------------------------------
     // transmission loss (dB) of the straight line between two points: every wall it crosses, by the material of that room's walls
     inline double wallLossDb (const World& w, V2 a, V2 b, double scale)
     {
@@ -164,7 +264,7 @@ namespace geo
             if (! w.room[r].on) continue;
             double t0, t1; if (! clipBox (w.room[r], a, b, t0, t1)) continue;
             const bool aIn = w.room[r].contains (a.x, a.y), bIn = w.room[r].contains (b.x, b.y);
-            const int crossings = (aIn ? 0 : 1) + (bIn ? 0 : 1);   // a segment that starts or ends inside crosses once; one that passes through crosses twice
+            const int crossings = (aIn ? 0 : 1) + (bIn ? 0 : 1);
             tl += crossings * kTransmissionLossDb[std::clamp (w.room[r].wall, 0, sk::room::kNumMaterials - 1)];
         }
         return tl * scale;

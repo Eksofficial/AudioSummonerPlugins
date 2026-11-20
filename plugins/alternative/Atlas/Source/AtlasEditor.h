@@ -23,7 +23,7 @@ public:
     juce::String status() const;
 
 private:
-    enum Kind { kNone = 0, kListener, kSource, kWaypoint, kPortal, kRoomBody, kRoomW, kRoomE, kRoomN, kRoomS };
+    enum Kind { kNone = 0, kListener, kSource, kWaypoint, kPortal, kObstacle, kRoomBody, kRoomW, kRoomE, kRoomN, kRoomS };
     struct Hit { Kind kind = kNone; int idx = -1; };
 
     void tick() override;
@@ -34,13 +34,14 @@ private:
     void popupFor (const Hit& h, juce::Point<int> where);
     void addRoom();
     void addDoor();
+    void addObject();
     double snap (double v) const { return std::round (v * 2.0) / 2.0; }
 
     AtlasProcessor& typed;
     atl::Dsp::View view {};
     bool haveView = false;
     atl::geo::World world;
-    sk::ui::TextButton roomButton { "+ ROOM" }, doorButton { "+ DOOR" }, restartButton { "PATH FROM 0" }, linkButton { "LINKED" };
+    sk::ui::TextButton roomButton { "+ ROOM" }, doorButton { "+ DOOR" }, objectButton { "+ OBJECT" }, restartButton { "PATH FROM 0" }, linkButton { "LINKED" };
     juce::Rectangle<float> viewR;
     double cx = 0, cy = 0, sc = 10.0;
     Hit hover, active;

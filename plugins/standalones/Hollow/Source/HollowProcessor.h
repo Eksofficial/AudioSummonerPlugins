@@ -25,6 +25,7 @@ namespace hp
         SourceRoom,
         Decay, Bright, Endless,   // 1.4: cinematic overrides
         Natural,                  // 1.9: the tail at its physical level for the source-listener distance
+        AutoTiming,               // pre-delay and onset follow the room
         Count
     };
 
@@ -38,7 +39,7 @@ namespace hp
         "mix", "preview",
         "sourceRoom",
         "decayMult", "brightness", "endless",
-        "natural"
+        "natural", "autoTiming"
     };
 }
 

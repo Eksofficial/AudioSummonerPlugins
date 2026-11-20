@@ -143,16 +143,16 @@ void AtlasMap::fit()
 
 AtlasMap::Hit AtlasMap::hitTest (juce::Point<float> p) const
 {
-    auto near = [&] (double x, double y, float r) { return toScreen (x, y).getDistanceFrom (p) <= r; };
+    auto nearTo = [&] (double x, double y, float r) { return toScreen (x, y).getDistanceFrom (p) <= r; };
     if (typed.getParam (pPathOn) > 0.5f)
     {
         const int n = juce::jlimit (2, kWay, (int) std::lround (typed.getParam (pPathCount)));
-        for (int w = 0; w < n; ++w) if (near (typed.getParam (pWay (w, 0)), typed.getParam (pWay (w, 1)), 8.0f)) return { kWaypoint, w };
+        for (int w = 0; w < n; ++w) if (nearTo (typed.getParam (pWay (w, 0)), typed.getParam (pWay (w, 1)), 8.0f)) return { kWaypoint, w };
     }
-    if (near (view.lisX, view.lisY, 11.0f) || near (typed.getParam (pLisX), typed.getParam (pLisY), 11.0f)) return { kListener, 0 };
+    if (nearTo (view.lisX, view.lisY, 11.0f) || nearTo (typed.getParam (pLisX), typed.getParam (pLisY), 11.0f)) return { kListener, 0 };
     for (int s = 0; s < kSources; ++s)
-        if (typed.getParam (pSource (s, sfOn)) > 0.5f && near (typed.getParam (pSource (s, sfX)), typed.getParam (pSource (s, sfY)), 10.0f)) return { kSource, s };
-    for (int q = 0; q < kPortals; ++q) if (world.portal[q].on && near (world.portal[q].x, world.portal[q].y, 9.0f)) return { kPortal, q };
+        if (typed.getParam (pSource (s, sfOn)) > 0.5f && nearTo (typed.getParam (pSource (s, sfX)), typed.getParam (pSource (s, sfY)), 10.0f)) return { kSource, s };
+    for (int q = 0; q < kPortals; ++q) if (world.portal[q].on && nearTo (world.portal[q].x, world.portal[q].y, 9.0f)) return { kPortal, q };
     for (int o = 0; o < kObstacles; ++o)
     {
         const auto& O = world.obstacle[o]; if (! O.on) continue;

@@ -15,21 +15,24 @@
 
 namespace atl
 {
-    constexpr int kRooms = 4, kPortals = 6, kSources = 8, kWay = 6;
+    constexpr int kRooms = 4, kPortals = 6, kSources = 8, kWay = 6, kObstacles = 4;
     constexpr int kOutside = kRooms;     // the node "outside" in the room graph
 
     enum RoomField   { rfOn = 0, rfX, rfY, rfW, rfD, rfH, rfWall, rfFloor, rfCeil, kRF };
-    enum PortalField { qfOn = 0, qfX, qfY, qfWidth, qfOpen, kQF };
+    enum PortalField { qfOn = 0, qfX, qfY, qfWidth, qfOpen, qfHeight, kQF };
+    enum ObstacleField { ofOn = 0, ofX, ofY, ofW, ofD, ofMat, kOF };   // an object in a room or in the open: a box that stops, passes and bends sound
     enum SourceField { sfOn = 0, sfX, sfY, sfZ, sfLevel, kSF };
 
     constexpr int pRoomBase = 0;
     constexpr int pPortalBase = pRoomBase + kRooms * kRF;         // 36
     constexpr int pSourceBase = pPortalBase + kPortals * kQF;     // 66
-    constexpr int pListenerBase = pSourceBase + kSources * kSF;   // 106
+    constexpr int pObstacleBase = pSourceBase + kSources * kSF;
+    constexpr int pListenerBase = pObstacleBase + kObstacles * kOF;
 
     inline constexpr int pRoom (int r, int f)   { return pRoomBase + r * kRF + f; }
     inline constexpr int pPortal (int q, int f) { return pPortalBase + q * kQF + f; }
     inline constexpr int pSource (int s, int f) { return pSourceBase + s * kSF + f; }
+    inline constexpr int pObstacle (int o, int f) { return pObstacleBase + o * kOF + f; }
 
     enum Global
     {
@@ -38,17 +41,23 @@ namespace atl
         pWayBase,                                                  // 3 each: x, y, time (s)
         pRolloff = pWayBase + kWay * 3, pRefDist, pMaxDist, pDoppler, pAir, pEarly, pReverb, pWallLoss,
         pEchoOn, pEchoAng, pEchoDist = pEchoAng + 3, pEchoRefl = pEchoDist + 3,
-        pOutput, pCeiling, kNumParams
+        pOutput, pCeiling,
+        pAutoTime, pTimeScale, pSmooth, pEarlyOrder, pScatter, pOutdoor, pOutdoorLevel,
+        kNumParams
     };
     inline constexpr int pWay (int w, int f) { return pWayBase + w * 3 + f; }
 
     enum FaceMode { faceFixed = 0, faceWalk, faceSource };
+    inline const char* const kOutdoorNames[] = { "None", "Courtyard", "Canyon", "Forest", "Open air" };
     enum LoopMode { loopOnce = 0, loopLoop, loopPingPong };
 
     inline const char* const kMatNames[sk::room::kNumMaterials] = { "Stone", "Wood", "Plaster", "Tapestry", "Glass", "Flagstone", "Vaulted stone", "Open air", "Carpet", "Metal", "Earth", "Water" };
     inline const char* const kFaceNames[] = { "Fixed", "Walking direction", "Source 1" };
     inline const char* const kLoopNames[] = { "Once", "Loop", "Ping-pong" };
     inline const char* const kSourceNames[kSources] = { "L", "R", "C", "LFE", "Ls", "Rs", "Lsr", "Rsr" };
+
+    // how rough each material is (the share of an early echo that is scattered instead of mirrored): a first guess
+    inline constexpr float kScatter[sk::room::kNumMaterials] = { 0.10f, 0.30f, 0.20f, 0.70f, 0.05f, 0.15f, 0.08f, 0.0f, 0.70f, 0.05f, 0.60f, 0.05f };
 
     // wall transmission loss at the mid frequencies (dB, one layer), for the material of a room's walls: a first guess from typical constructions
     inline constexpr float kTransmissionLossDb[sk::room::kNumMaterials] = { 45.f, 22.f, 32.f, 6.f, 26.f, 45.f, 50.f, 0.f, 6.f, 35.f, 40.f, 40.f };
@@ -88,6 +97,7 @@ namespace atl
                     cont (id + "Y", nm + " Y", -200.f, 400.f, 0.1f, 14.f, 1, "m");
                     cont (id + "Width", nm + " Width", 0.3f, 12.f, 0.05f, 1.0f, 2, "m", 1.5f);
                     cont (id + "Open", nm + " Open", 0.f, 100.f, 1.f, 100.f, 0, "%");
+                    cont (id + "Height", nm + " Height", 0.3f, 6.f, 0.05f, 2.1f, 2, "m", 2.1f);
                 }
                 static const float defX[kSources] = { 15.5f, 16.5f, 16.f, 16.f, 13.5f, 18.5f, 14.f, 18.f }, defY[kSources] = { 13.f, 13.f, 12.f, 12.f, 16.f, 16.f, 17.5f, 17.5f };
                 for (int s = 0; s < kSources; ++s)
@@ -98,6 +108,16 @@ namespace atl
                     cont (id + "Y", nm + " Y", -200.f, 400.f, 0.1f, defY[s], 1, "m");
                     cont (id + "Z", nm + " Height", 0.f, 30.f, 0.1f, 1.5f, 1, "m", 2.f);
                     cont (id + "Level", nm + " Level", -36.f, 12.f, 0.1f, 0.f, 1, "dB");
+                }
+                for (int o = 0; o < kObstacles; ++o)
+                {
+                    const std::string n = std::to_string (o + 1), id = "obj" + n, nm = "Object " + n;
+                    toggle (id + "On", nm, false);
+                    cont (id + "X", nm + " X", -200.f, 400.f, 0.1f, 14.f, 1, "m");
+                    cont (id + "Y", nm + " Y", -200.f, 400.f, 0.1f, 14.f, 1, "m");
+                    cont (id + "W", nm + " Width", 0.2f, 40.f, 0.1f, 1.5f, 1, "m", 2.f);
+                    cont (id + "D", nm + " Depth", 0.2f, 40.f, 0.1f, 1.5f, 1, "m", 2.f);
+                    v.push_back (sk::choice (keep (id + "Mat"), keep (nm + " Material"), kMatNames, sk::room::MatStone));
                 }
                 cont ("lisX", "Listener X", -200.f, 400.f, 0.1f, 16.f, 1, "m");
                 cont ("lisY", "Listener Y", -200.f, 400.f, 0.1f, 15.f, 1, "m");
@@ -132,6 +152,13 @@ namespace atl
                 cont ("echoRefl", "Echo Level", -24.f, 0.f, 0.1f, -6.f, 1, "dB");
                 cont ("output", "Output", -24.f, 12.f, 0.1f, 0.f, 1, "dB");
                 cont ("ceiling", "Ceiling", -12.f, 0.f, 0.1f, -1.f, 1, "dB");
+                toggle ("autoTime", "Auto Timing", true);
+                cont ("timeScale", "Timing Scale", 0.25f, 4.f, 0.01f, 1.f, 2, "x", 1.f);
+                cont ("smooth", "Smoothing", 10.f, 250.f, 1.f, 30.f, 0, "ms", 60.f);
+                cont ("earlyOrder", "Early Order", 1.f, 3.f, 1.f, 3.f, 0, "");
+                cont ("scatter", "Scattering", 0.f, 2.f, 0.01f, 1.f, 2, "x", 1.f);
+                choice ("outdoor", "Outdoor Air", kOutdoorNames, 0);
+                cont ("outdoorLevel", "Outdoor Level", -36.f, 12.f, 0.1f, 0.f, 1, "dB");
             }
         };
     }
@@ -145,7 +172,7 @@ namespace atl
     { v.push_back ({ pRoom (r, rfOn), 1.f }); v.push_back ({ pRoom (r, rfX), x }); v.push_back ({ pRoom (r, rfY), y }); v.push_back ({ pRoom (r, rfW), w }); v.push_back ({ pRoom (r, rfD), d });
       v.push_back ({ pRoom (r, rfH), h }); v.push_back ({ pRoom (r, rfWall), (float) wall }); v.push_back ({ pRoom (r, rfFloor), (float) floor }); v.push_back ({ pRoom (r, rfCeil), (float) ceil }); }
     inline void roomsOff (Vals& v, int from) { for (int r = from; r < kRooms; ++r) v.push_back ({ pRoom (r, rfOn), 0.f }); }
-    inline void door (Vals& v, int q, float x, float y, float w, float open) { v.push_back ({ pPortal (q, qfOn), 1.f }); v.push_back ({ pPortal (q, qfX), x }); v.push_back ({ pPortal (q, qfY), y });
+    inline void door (Vals& v, int q, float x, float y, float w, float open, float h = 2.1f) { v.push_back ({ pPortal (q, qfHeight), h }); v.push_back ({ pPortal (q, qfOn), 1.f }); v.push_back ({ pPortal (q, qfX), x }); v.push_back ({ pPortal (q, qfY), y });
       v.push_back ({ pPortal (q, qfWidth), w }); v.push_back ({ pPortal (q, qfOpen), open }); }
     inline void source (Vals& v, int s, float x, float y, float z, float level = 0.f) { v.push_back ({ pSource (s, sfOn), 1.f }); v.push_back ({ pSource (s, sfX), x }); v.push_back ({ pSource (s, sfY), y });
       v.push_back ({ pSource (s, sfZ), z }); v.push_back ({ pSource (s, sfLevel), level }); }
@@ -230,10 +257,16 @@ namespace atl
         {
             static const char* const t[kQF] = { "Puts this door or window in the scene. It must sit on a wall of a room (or between two rooms) to count.", "Where it is, east-west.", "Where it is, north-south.",
                                                 "How wide the opening is. Sound reaches you through it from its direction, bent around it (darker the sharper the turn), and the room's reverb leaks out in proportion to its area.",
-                                                "How open it is: 100 is open, 0 is a closed door (most of the sound is stopped, some leaks through the wood). Automate it, or drive it from Puppeteer, to open and close a door." };
+                                                "How open it is: 100 is open, 0 is a closed door (most of the sound is stopped, some leaks through the wood). Automate it, or drive it from Puppeteer, to open and close a door.",
+                                                "How high the opening is: a door is 2.1 m, a window 1 m or less (it sets the area that lets sound and reverb through)." };
             return t[(p - pPortalBase) % kQF];
         }
-        if (p >= pSourceBase && p < pListenerBase)
+        if (p >= pObstacleBase && p < pListenerBase)
+        {
+            static const char* const t[kOF] = { "Puts an object in the scene: a pillar, a car, a wall segment, a crowd. Sound that has to pass it is stopped by its material and bends round its corners.", "Where its west side is.", "Where its north side is.", "Its width, west to east.", "Its depth, north to south.", "What it is made of: how much it stops (stone 45 dB, wood 22, tapestry 6, ...)." };
+            return t[(p - pObstacleBase) % kOF];
+        }
+        if (p >= pSourceBase && p < pObstacleBase)
         {
             static const char* const t[kSF] = { "Plays this input channel as a sound in the scene. The channels are the track's own: mono is one source, stereo two, 5.1 six, 7.1 eight.", "Where it stands, east-west.", "Where it stands, north-south.", "How high it is (the distance counts it).", "Its level at the reference distance." };
             return t[(p - pSourceBase) % kSF];
@@ -259,6 +292,13 @@ namespace atl
             case pReverb: return "The reverb of every room; its level in the room you stand in is physical (it does not fall with distance, the direct sound does).";
             case pWallLoss: return "How much sound goes through walls: 1 is the material's number, 0 lets everything through, 2 doubles the loss.";
             case pEchoOn: return "Echoes from distant surfaces when the sound and you are outdoors: three cliffs, walls or tree lines at the directions and distances below.";
+            case pAutoTime: return "The pre-delay and the onset of every room's tail follow the room: the pre-delay is how much later the first echo comes than the direct sound, the onset when the echoes get dense (later in a big room). Timing Scale multiplies them.";
+            case pTimeScale: return "Scales the automatic pre-delay and onset (1 is what the room gives).";
+            case pSmooth: return "How fast gains, tones and places follow a change (a door moving, a source dragged, you walking): short is quick, long is smooth.";
+            case pEarlyOrder: return "How many bounces the early echoes follow in the room you are in (1 to 3).";
+            case pScatter: return "How much of each early echo is scattered by a rough wall instead of mirrored: 0 is smooth mirrors, 1 is the material's own roughness, 2 doubles it.";
+            case pOutdoor: return "The air outdoors: a faint tail for the open (a courtyard, a canyon, a forest, open air) when the sound and you are outside, also heard through doors from inside.";
+            case pOutdoorLevel: return "The level of the outdoor tail.";
             case pEchoRefl: return "How much of the sound each distant surface returns.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
