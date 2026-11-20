@@ -2,6 +2,7 @@
 #include "SkCard.h"
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 using namespace chn;
 
@@ -33,6 +34,64 @@ namespace
     private:
         juce::String text;
     };
+
+
+    using PV = std::function<float (int)>;
+
+    // card I: four bars, how far each of a roll's pitch, tone, level and decay may go
+    void artRanges (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
+    {
+        const float v[4] = { pv (pPitch) / 1200.0f, pv (pTone) / 12.0f, pv (pLevel) / 12.0f, pv (pDecay) / 100.0f };
+        const float bw = (r.getWidth() - 20.0f) / 4.0f;
+        for (int i = 0; i < 4; ++i)
+        {
+            const float x = r.getX() + 10.0f + (float) i * bw, h = juce::jlimit (0.04f, 1.0f, v[i]) * (r.getHeight() - 10.0f);
+            g.setColour (skc::border); g.drawRect (x + 3.0f, r.getY() + 4.0f, bw - 6.0f, r.getHeight() - 8.0f, 1.0f);
+            g.setColour (skc::brass.withAlpha (0.65f)); g.fillRect (x + 4.0f, r.getBottom() - 5.0f - h, bw - 8.0f, h);
+        }
+    }
+
+    // card II: a stereo spread (two dots round the middle) over a timing smear (ticks)
+    void artSpace (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
+    {
+        const float st = juce::jlimit (0.0f, 1.0f, pv (pStereo) * 0.01f), tm = juce::jlimit (0.0f, 1.0f, pv (pTiming) / 12.0f);
+        const float cx = r.getCentreX(), y1 = r.getY() + r.getHeight() * 0.32f, y2 = r.getY() + r.getHeight() * 0.78f;
+        g.setColour (skc::border); g.drawLine (r.getX() + 10.0f, y1, r.getRight() - 10.0f, y1, 1.0f);
+        for (float s : { -1.0f, 1.0f }) { g.setColour (skc::brass); g.fillEllipse (cx + s * st * (r.getWidth() * 0.4f) - 3.5f, y1 - 3.5f, 7.0f, 7.0f); }
+        g.setColour (skc::border); g.drawLine (r.getX() + 10.0f, y2, r.getRight() - 10.0f, y2, 1.0f);
+        for (int i = 0; i < 5; ++i)
+        {
+            const float x = cx + ((float) i - 2.0f) * (6.0f + tm * 18.0f);
+            g.setColour (skc::brass.withAlpha (0.8f)); g.drawLine (x, y2 - 6.0f, x, y2 + 6.0f, 1.6f);
+        }
+    }
+
+    // card III: a row of hits with the holdoff gap after each, and a floor line
+    void artHits (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
+    {
+        const float gap = 6.0f + juce::jlimit (0.0f, 1.0f, (pv (pHold) - 20.0f) / 480.0f) * 26.0f;
+        const float base = r.getBottom() - 6.0f - juce::jlimit (0.0f, 1.0f, (pv (pFloor) + 70.0f) / 50.0f) * (r.getHeight() - 14.0f) * 0.6f;
+        g.setColour (skc::border); g.drawLine (r.getX() + 6.0f, base, r.getRight() - 6.0f, base, 1.0f);
+        for (float x = r.getX() + 12.0f; x < r.getRight() - 10.0f; x += gap + 6.0f)
+        {
+            g.setColour (skc::brass.withAlpha (0.8f)); g.fillRect (x, r.getY() + 6.0f, 3.0f, r.getHeight() - 14.0f);
+            g.setColour (skc::brass.withAlpha (0.18f)); g.fillRect (x + 3.0f, r.getY() + 6.0f, gap, r.getHeight() - 14.0f);
+        }
+    }
+
+    // card IV: the cycle, as many dots in a ring as its length
+    void artLoop (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
+    {
+        const int n = juce::jlimit (2, 16, juce::roundToInt (pv (pCycle)));
+        const auto c = r.getCentre(); const float rad = juce::jmin (r.getWidth(), r.getHeight()) * 0.38f;
+        g.setColour (skc::border); g.drawEllipse (c.x - rad, c.y - rad, rad * 2.0f, rad * 2.0f, 1.0f);
+        for (int i = 0; i < n; ++i)
+        {
+            const float a = (float) i / (float) n * 2.0f * kPi;
+            g.setColour (skc::brass.withAlpha (i == 0 ? 1.0f : 0.6f));
+            g.fillEllipse (c.x + std::sin (a) * rad - 3.0f, c.y - std::cos (a) * rad - 3.0f, 6.0f, 6.0f);
+        }
+    }
 
     juce::Point<float> onCircle (juce::Point<float> c, float r, float a) { return { c.x + std::sin (a) * r, c.y - std::cos (a) * r }; }
 }
@@ -215,24 +274,29 @@ ChangelingEditor::ChangelingEditor (ChangelingProcessor& p)
     }
 
     // ---- the four cards: how far a roll may go, and the rest
-    wideCard (0, "I PITCH AND TONE", "how far a roll may go");
+    const PV pv = [this] (int i) { return typed.getParam (i); };
+    auto art = [pv] (void (*fn) (juce::Graphics&, juce::Rectangle<float>, const PV&))
+    {
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([pv, fn] (juce::Graphics& g, juce::Rectangle<float> box) { fn (g, box, pv); });
+    };
+    wideCard (0, "I PITCH AND TONE", "how far a roll may go", art (artRanges));
     row (0, pPitch, "Pitch");
     row (0, pTone, "Tone");
     row (0, pLevel, "Level");
     row (0, pDecay, "Decay");
 
-    wideCard (0, "II SPACE AND TIME", "where and when");
+    wideCard (0, "II SPACE AND TIME", "where and when", art (artSpace));
     row (0, pStereo, "Stereo");
     row (0, pTiming, "Timing");
     row (0, pAttack, "Attack");
 
-    wideCard (0, "III THE HITS", "what counts, and how often");
+    wideCard (0, "III THE HITS", "what counts, and how often", art (artHits));
     row (0, pSens, "Sensitivity");
     row (0, pHold, "Holdoff");
     row (0, pFloor, "Floor");
     row (0, pNoRepeat, "No-repeat");
 
-    wideCard (0, "IV THE LOOP", "cycle, drift and the end");
+    wideCard (0, "IV THE LOOP", "cycle, drift and the end", art (artLoop));
     row (0, pCycle, "Cycle length");
     row (0, pDrift, "Drift speed");
     row (0, pSeed, "Seed");
