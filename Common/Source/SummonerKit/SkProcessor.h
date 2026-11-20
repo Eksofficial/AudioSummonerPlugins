@@ -257,6 +257,9 @@ namespace sk
     struct HasSidechain<D, std::void_t<decltype (std::declval<D&>().sidechain ((const double*) nullptr, 0))>> : std::true_type {};
 
     // the live room link (opt-in: Traits kRoomLink = true, static void roomRead (SkProcessorBase&, sk::room::RoomData&), static void roomApply (SkProcessorBase&, const sk::room::RoomData&); see SkRoomLink.h)
+    template <class X, class = void> struct RoomLinkId { static constexpr int value = 1; };
+    template <class X> struct RoomLinkId<X, std::void_t<decltype (X::kRoomLinkId)>> { static constexpr int value = X::kRoomLinkId; };
+    template <class X> constexpr int roomLinkFileId() { return RoomLinkId<X>::value; }
     template <class X, class = void> struct HasRoomLink : std::false_type {};
     template <class X> struct HasRoomLink<X, std::void_t<decltype (X::kRoomLink)>> : std::bool_constant<X::kRoomLink> {};
     // Summoner Link (opt-in: Traits kLink = true; see SkLink.h)
@@ -307,7 +310,7 @@ namespace sk
             }
             if constexpr (HasRoomLink<T>::value)
                 roomSide = std::make_unique<sk::roomlink::Side> (apvts.state, [this] (sk::room::RoomData& r) { T::roomRead (*this, r); },
-                                                                 [this] (const sk::room::RoomData& r) { T::roomApply (*this, r); });
+                                                                 [this] (const sk::room::RoomData& r) { T::roomApply (*this, r); }, roomLinkFileId<T>());
         }
 
         ~SkProcessor() override

@@ -38,25 +38,27 @@ namespace sk::roomlink
         float v[kFloats];
     };
 
-    inline juce::File roomFile()
+    inline juce::File roomFile (int fileId = 1)
     {
         auto base = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
        #if JUCE_MAC
         base = base.getChildFile ("Application Support");
        #endif
-        return base.getChildFile ("Audio Summoner").getChildFile ("Link").getChildFile ("room-1.bin");
+        return base.getChildFile ("Audio Summoner").getChildFile ("Link").getChildFile ("room-" + juce::String (fileId) + ".bin");
     }
 
-    inline Shared* mapShared()
+    // fileId 1: Masonry, Hollow and Atlas; 2: their version B (so the two sets never share a room)
+    inline Shared* mapShared (int fileId = 1)
     {
         static juce::CriticalSection cs;
-        static std::unique_ptr<juce::MemoryMappedFile> mm;
-        static Shared* shared = nullptr;
-        static bool tried = false;
+        static std::unique_ptr<juce::MemoryMappedFile> mm[4];
+        static Shared* shared[4] = {};
+        static bool tried[4] = {};
+        const int k = fileId & 3;
         const juce::ScopedLock sl (cs);
-        if (tried) return shared;
-        tried = true;
-        const auto f = roomFile();
+        if (tried[k]) return shared[k];
+        tried[k] = true;
+        const auto f = roomFile (fileId);
         f.getParentDirectory().createDirectory();
         const auto need = (juce::int64) sizeof (Shared);
         if (f.getSize() < need)
@@ -69,7 +71,7 @@ namespace sk::roomlink
         auto* s = static_cast<Shared*> (m->getData());
         uint32_t zero = 0;
         s->magic.compare_exchange_strong (zero, kMagic);
-        mm = std::move (m); shared = s;
+        mm[k] = std::move (m); shared[k] = s;
         return s;
     }
 
@@ -103,7 +105,7 @@ namespace sk::roomlink
         using Read = std::function<void (sk::room::RoomData&)>;
         using Apply = std::function<void (const sk::room::RoomData&)>;
 
-        Side (juce::ValueTree& stateTree, Read r, Apply a) : state (stateTree), read (std::move (r)), apply (std::move (a)), id (sk::link::nowUs() ^ (uint64_t) juce::Random::getSystemRandom().nextInt64() | 1u)
+        Side (juce::ValueTree& stateTree, Read r, Apply a, int roomFileId = 1) : state (stateTree), read (std::move (r)), apply (std::move (a)), fileId (roomFileId), id (sk::link::nowUs() ^ (uint64_t) juce::Random::getSystemRandom().nextInt64() | 1u)
         {
             startTimerHz (10);
         }
@@ -120,7 +122,7 @@ namespace sk::roomlink
         void timerCallback() override
         {
             if (! linked()) { joining = true; return; }
-            auto* sh = mapShared();
+            auto* sh = mapShared (fileId);
             if (sh == nullptr) return;
             const int64_t now = sk::link::nowUs();
 
@@ -156,6 +158,7 @@ namespace sk::roomlink
         juce::ValueTree& state;
         Read read;
         Apply apply;
+        int fileId;
         uint64_t id;
         bool joining = true;
         int32_t lastVersion = 0;

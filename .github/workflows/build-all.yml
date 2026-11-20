@@ -85,6 +85,9 @@ jobs:
           - Augur
           - Whorl
           - Atlas
+          - HollowB
+          - MasonryB
+          - AtlasB
           - Leviathan
           - Puppeteer
           - Conjure
