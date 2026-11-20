@@ -1,55 +1,59 @@
 #pragma once
 
 #include "ChangelingProcessor.h"
-#include "SkRite.h"
+#include "SkUI.h"
 #include <array>
 #include <vector>
 
 //==============================================================================
-// The roll disc. Every hit leaves a sigil on it: how far round it stands is the
-// pitch it was rolled (left = lower, right = higher), how far out is its level,
-// its colour its tone, its size how hard it hit. They fade over a few seconds.
-// Drag up and down on the disc to turn Amount.
-class ChangelingStage : public sk::rite::Stage
+// The plate of the wide Hand (860 x 212), an old teal card: the roll disc in the middle. Every hit leaves a sigil on it:
+// how far round it stands is the pitch it was rolled (left = lower, right = higher), how far out is its level, its
+// colour its tone, its size how hard it hit. They fade over a few seconds. Drag up and down on the disc (or turn the
+// dial beside it) for Amount. Left: the Mode and Look-ahead lists. Right: the Amount dial, DELTA SOLO and RESET ROLLS.
+// Under the plate four cards: how far a roll may go (PITCH AND TONE), SPACE AND TIME, THE HITS, THE LOOP.
+class ChangelingMap : public sk::ui::MapBase
 {
 public:
-    explicit ChangelingStage (ChangelingProcessor& p);
+    explicit ChangelingMap (ChangelingProcessor& p);
 
-    chn::Dsp::View view {};
-    bool haveView = false;
+    void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent& e) override;
+    void mouseDrag (const juce::MouseEvent& e) override;
+    void mouseUp (const juce::MouseEvent&) override { dragEnd(); dragging = false; }
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override;
+
+    const chn::Dsp::View& currentView() const { return view; }
+    bool hasView() const { return haveView; }
 
 private:
-    void update (float dt) override;
-    void draw (juce::Graphics& g) override;
-    void stageDown (juce::Point<float> p, const juce::MouseEvent& e) override;
-    void stageDrag (juce::Point<float> p, const juce::MouseEvent& e) override;
-    void stageUp (juce::Point<float>, const juce::MouseEvent&) override { dragEnd(); dragging = false; }
-    void stageWheel (juce::Point<float>, const juce::MouseWheelDetails& w) override;
-    void stageDouble (juce::Point<float>) override { resetParam (chn::pAmount); }
+    void tick() override;
+    static constexpr float kCx = 430.0f, kCy = 106.0f, kS = 0.74f;   // the disc's centre and its scale against the old 252 px disc
+    bool onDisc (juce::Point<float> p) const { return std::hypot (p.x - kCx, p.y - kCy) < 135.0f * kS; }
 
     struct Dot { float x, y, size, warm, age; };
 
     ChangelingProcessor& typed;
+    chn::Dsp::View view {};
+    bool haveView = false;
     std::vector<Dot> dots;
-    float levelSm = 0.0f, hitSm = 0.0f, amtSm = 0.0f, startY = 0.0f;
-    float trailX = 0.0f, trailY = 0.0f;
+    float levelSm = 0.0f, hitSm = 0.0f, amtSm = 0.0f, startY = 0.0f, trailX = kCx, trailY = kCy;
     unsigned lastSeq = 0;
     bool seqInit = false, dragging = false;
+    juce::Image card;
 };
 
 //==============================================================================
-class ChangelingEditor : public sk::rite::Editor
+class ChangelingEditor : public sk::ui::Editor
 {
 public:
     explicit ChangelingEditor (ChangelingProcessor& p);
 
 private:
     void tick() override;
-    void status (juce::String& s) override;
+    void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
 
     ChangelingProcessor& typed;
-    ChangelingStage stage;
-    sk::rite::Node* nodeSens = nullptr;
-    sk::rite::RiteButton* modeButton = nullptr;
-    int lastMode = -1;
+    ChangelingMap map;
+    sk::ui::TextButton* deltaButton = nullptr;
 };
