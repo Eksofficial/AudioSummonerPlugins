@@ -5,7 +5,7 @@
 
 using namespace whl;
 
-// Whorl 1.0.0: the wide Hand on a card in rust. Syntax-checked only (no JUCE here); not seen in a build yet.
+// Whorl 1.2: the Tome (the wide Hand's layout 3) in rust: the scene or the matrix on the left page, five chapters of cards on the right, a margin under them.
 
 namespace
 {
@@ -206,17 +206,18 @@ void WhorlMap::tick()
 void WhorlMap::paint (juce::Graphics& g)
 {
     beginClip (g);
-    if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff0e0907), juce::Colour (0xffc8552a), 4417u);
+    if (! card.isValid()) card = sk::card::makeCard (426, 526, juce::Colour (0xff0e0907), juce::Colour (0xffc8552a), 4417u);
     g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
     if (hand == 1) paintMatrix (g); else paintScene (g);
+    endClip (g);   // (every beginClip needs its endClip: without it the clip and origin leak into the widgets painted after the map)
 }
 
 //==============================================================================
 // the whorl
 void WhorlMap::paintScene (juce::Graphics& g)
 {
-    const auto c = juce::Point<float> (440.0f, 106.0f);
-    const float R = 92.0f;
+    const auto c = juce::Point<float> (213.0f, 262.0f);
+    const float R = 150.0f;
     const float pit = haveView ? view.pitchEff : param (pPitch) * 0.01f, rvb = haveView ? view.reverbEff : param (pReverb) * 0.01f;
     const float dly = haveView ? view.delayEff : param (pDelay) * 0.01f, tex = haveView ? view.texEff : param (pTexture) * 0.01f;
     const float col = haveView ? view.colorEff : param (pColor) * 0.01f, frz = haveView ? view.freeze : 0.0f;
@@ -281,7 +282,7 @@ void WhorlMap::paintScene (juce::Graphics& g)
         for (int i = 0; i < n; ++i)
         {
             const float a = rn.nextFloat() * kTwoPi, r = R * (0.2f + 1.15f * rn.nextFloat());
-            const float x = c.x + std::cos (a) * r * 1.5f, y = c.y + std::sin (a) * r * 0.9f;
+            const float x = c.x + std::cos (a) * r, y = c.y + std::sin (a) * r;
             const float flick = 0.4f + 0.6f * std::sin (t * (1.0f + 3.0f * rn.nextFloat()) + (float) i);
             g.setColour ((tex < 0.0f ? skc::brass : skc::text).withAlpha (juce::jlimit (0.0f, 1.0f, (0.1f + 0.35f * live) * std::abs (flick))));
             if (tex < 0.0f) g.fillEllipse (x - 3.0f, y - 2.0f, 6.0f, 4.0f); else g.fillRect (x, y, 1.5f, 1.5f);
@@ -294,7 +295,7 @@ void WhorlMap::paintScene (juce::Graphics& g)
         if (col < 0.0f)
         {
             g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, c.x, c.y, skc::bg.withAlpha (0.75f * a), c.x + 330.0f, c.y, true));
-            g.fillRect (0.0f, 0.0f, 860.0f, 212.0f);
+            g.fillRect (getLocalBounds().toFloat());
         }
         else
         {
@@ -312,7 +313,7 @@ void WhorlMap::paintScene (juce::Graphics& g)
     g.setFont (skc::sans (10.5f, true));
     g.setColour (skc::dim);
     g.drawText (juce::String (juce::roundToInt (haveView ? view.bpm : 120.0f)) + " BPM   " + juce::String (juce::roundToInt (haveView ? view.delayMs : 0.0f)) + " MS",
-                juce::Rectangle<float> (c.x - 120.0f, 190.0f, 240.0f, 16.0f), juce::Justification::centred, false);
+                juce::Rectangle<float> (c.x - 120.0f, 494.0f, 240.0f, 16.0f), juce::Justification::centred, false);
 }
 
 //==============================================================================
@@ -321,28 +322,24 @@ void WhorlMap::paintMatrix (juce::Graphics& g)
 {
     g.setFont (captionFont());
     g.setColour (skc::brass);
-    g.drawText ("WHO MOVES WHAT", juce::Rectangle<float> (16.0f, 8.0f, 200.0f, 18.0f), juce::Justification::centredLeft, false);
-    g.setFont (skc::sans (10.0f));
-    g.setColour (skc::dim);
-    g.drawFittedText ("Drag across a cell to send a source to a destination (left lowers, right raises). Double-click clears it.",
-                      juce::Rectangle<int> (16, 32, 150, 66), juce::Justification::topLeft, 6, 0.9f);
+    g.drawText ("WHO MOVES WHAT", juce::Rectangle<float> (16.0f, 10.0f, 240.0f, 18.0f), juce::Justification::centredLeft, false);
     // the sources, live
     for (int s = 0; s < kSources; ++s)
     {
-        const float x = 256.0f + (float) s * 124.0f;
-        g.setFont (captionFont()); g.setColour (skc::brass);
-        g.drawText (kSrcLong[s], juce::Rectangle<float> (x, 6.0f, 120.0f, 16.0f), juce::Justification::centredLeft, false);
+        const float x = 84.0f + (float) s * 64.0f;
+        g.setFont (skc::sans (9.5f, true)); g.setColour (skc::brass);
+        g.drawText (kSrcLong[s], juce::Rectangle<float> (x, 38.0f, 60.0f, 14.0f), juce::Justification::centred, false);
         const float v = haveView ? view.src[(size_t) s] : 0.0f;
         const float u = s == sEnv ? juce::jlimit (0.0f, 1.0f, v) : juce::jlimit (0.0f, 1.0f, 0.5f + 0.5f * v);
-        g.setColour (skc::border); g.fillRect (x, 24.0f, 120.0f, 3.0f);
-        g.setColour (skc::spark); g.fillRect (x + u * 120.0f - 2.0f, 21.0f, 4.0f, 9.0f);
+        g.setColour (skc::border); g.fillRect (x, 58.0f, 60.0f, 3.0f);
+        g.setColour (skc::spark); g.fillRect (x + u * 60.0f - 2.0f, 55.0f, 4.0f, 9.0f);
     }
     // the destinations
     for (int d = 0; d < kDests; ++d)
     {
-        const float y = 36.0f + (float) d * 21.0f;
+        const float y = 72.0f + (float) d * 42.0f;
         g.setFont (skc::sans (11.0f, true)); g.setColour (skc::text);
-        g.drawText (kDestNames[d], juce::Rectangle<float> (176.0f, y, 76.0f, 19.0f), juce::Justification::centredRight, false);
+        g.drawText (kDestNames[d], juce::Rectangle<float> (4.0f, y, 76.0f, 30.0f), juce::Justification::centredRight, false);
         for (int s = 0; s < kSources; ++s)
         {
             const auto cr = cell (s, d);
@@ -355,49 +352,43 @@ void WhorlMap::paintMatrix (juce::Graphics& g)
                 const float cx = cr.getCentreX(), w = std::abs (a) * cr.getWidth() * 0.5f;
                 g.setColour ((a > 0.0f ? skc::brass : skc::steel).withAlpha (0.85f));
                 g.fillRect (a > 0.0f ? cx : cx - w, cr.getY() + 2.0f, w, cr.getHeight() - 4.0f);
-                g.setColour (skc::text); g.setFont (skc::sans (9.5f, true));
+                g.setColour (skc::text); g.setFont (skc::sans (10.0f, true));
                 g.drawText ((a > 0.0f ? "+" : "") + juce::String (juce::roundToInt (a * 100.0f)), cr.reduced (4.0f, 0.0f), a > 0.0f ? juce::Justification::centredLeft : juce::Justification::centredRight, false);
             }
             g.setColour (skc::border); g.fillRect (cr.getCentreX() - 0.5f, cr.getY() + 3.0f, 1.0f, cr.getHeight() - 6.0f);
         }
         // what is moving it now
         const float m = haveView ? view.mod[(size_t) d] : 0.0f;
-        const float bx = 760.0f, bw = 88.0f;
-        g.setColour (skc::panel.withAlpha (0.7f)); g.fillRoundedRectangle (bx, y, bw, 19.0f, 2.0f);
+        const float bx = 346.0f, bw = 72.0f;
+        g.setColour (skc::panel.withAlpha (0.7f)); g.fillRoundedRectangle (bx, y, bw, 30.0f, 2.0f);
         g.setColour (skc::spark.withAlpha (0.9f));
-        if (m >= 0.0f) g.fillRect (bx + bw * 0.5f, y + 4.0f, m * bw * 0.5f, 11.0f); else g.fillRect (bx + bw * 0.5f + m * bw * 0.5f, y + 4.0f, -m * bw * 0.5f, 11.0f);
-        g.setColour (skc::border); g.fillRect (bx + bw * 0.5f - 0.5f, y + 2.0f, 1.0f, 15.0f);
+        if (m >= 0.0f) g.fillRect (bx + bw * 0.5f, y + 6.0f, m * bw * 0.5f, 18.0f); else g.fillRect (bx + bw * 0.5f + m * bw * 0.5f, y + 6.0f, -m * bw * 0.5f, 18.0f);
+        g.setColour (skc::border); g.fillRect (bx + bw * 0.5f - 0.5f, y + 3.0f, 1.0f, 24.0f);
     }
     g.setFont (skc::sans (9.5f)); g.setColour (skc::dim);
-    g.drawText ("MOVING IT NOW", juce::Rectangle<float> (760.0f, 22.0f, 88.0f, 12.0f), juce::Justification::centred, false);
+    g.drawText ("MOVING NOW", juce::Rectangle<float> (346.0f, 38.0f, 72.0f, 14.0f), juce::Justification::centred, false);
+    g.setFont (skc::sans (10.5f)); g.setColour (skc::dim);
+    g.drawFittedText ("Drag across a cell to send a source to a destination: left lowers it, right raises it. Double-click clears the cell. The bars at the right show what is moving each destination now.",
+                      juce::Rectangle<int> (16, 432, 394, 70), juce::Justification::topLeft, 5, 0.9f);
 }
 
 //==============================================================================
 WhorlEditor::WhorlEditor (WhorlProcessor& p)
     : Editor (p, { "Who", "rl", "a delay, a reverb, a shimmer and a lot of motion",
-                   "WHORL", "MULTI-EFFECT", { "SOUND", "MOTION" }, sk::ui::Emblem::circles, 3, "BOOK III", 3, 6 }),
+                   "WHORL", "MULTI-EFFECT", { "ECHO", "TONE", "MIX", "MOTION", "SOURCES" }, sk::ui::Emblem::circles, 3, "BOOK III", 3, 2, false, false, 3 }),
       typed (p), map (p)
 {
-    setMap (map);
-    hideTabStrip();   // the two Hands are switched from the plate
+    setMap (map);   // the left page: the whorl, or the matrix in chapters IV and V
     setTightRows();
+    onTab = [this] (int i) { map.setHand (i >= 3 ? 1 : 0); };
 
-    // ---- the plate (860 x 212; map coordinates)
-    auto keep = [this] (juce::Component* c) { soundOnly.push_back (c); return c; };
-    keep (plate (std::make_unique<Caption> ("DELAY RANGE"), { 18, 8, 120, 18 }));
+    // ---- the margin (426 x 188): the delay Range and FREEZE on the left, three sliders on the right; it stays whatever the chapter
+    side (std::make_unique<Caption> ("DELAY RANGE"), { 16, 8, 150, 18 });
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pRange, 1);
         cg->setListStyle (true);
-        keep (plate (std::move (cg), { 14, 28, 128, 72 }));
+        side (std::move (cg), { 12, 28, 158, 72 });
     }
-    for (int h = 0; h < 2; ++h)
-    {
-        auto b = std::make_unique<sk::ui::TextButton> (h == 0 ? "SOUND" : "MOTION", true);
-        b->setTooltip (h == 0 ? "The first Hand: the six effects." : "The second Hand: the modulation matrix and the sources' own settings.");
-        b->onClick = [this, h] { switchHand (h); };
-        handButton[h] = plate (std::move (b), { 14, 128 + 34 * h, 128, 28 });
-    }
-    handButton[0]->setToggleState (true, juce::dontSendNotification);
     {
         auto b = std::make_unique<sk::ui::TextButton> ("FREEZE", true);
         b->setTooltip (proc.paramHelp (pFreeze));
@@ -410,10 +401,13 @@ WhorlEditor::WhorlEditor (WhorlProcessor& p)
                 prm->endChangeGesture();
             }
         };
-        freezeButton = plate (std::move (b), { 14, 102, 128, 22 });
+        freezeButton = side (std::move (b), { 12, 116, 158, 34 });
     }
+    sideRow (pMix, { 190, 14, 224, 33 });
+    sideRow (pMotion, { 190, 68, 224, 33 });
+    sideRow (pOutput, { 190, 122, 224, 33 });
 
-    // ---- the SOUND Hand: six cards with pictures
+    // ---- chapters I to III: the effects, with pictures that follow their settings
     const PV pv = [this] (int i) { return typed.getParam (i); };
     auto art = [this, pv] (int which)
     {
@@ -443,61 +437,50 @@ WhorlEditor::WhorlEditor (WhorlProcessor& p)
     row (0, pReverbSize, "Size");
     row (0, pReverbDamp, "Damping");
 
-    wideCard (0, "III PITCH, MOD", "octaves and sweeps", art (2));
-    row (0, pPitch, "Pitch");
-    row (0, pMod, "Mod");
-    choices (0, pModRate, 2);
+    wideCard (1, "III PITCH, MOD", "octaves and sweeps", art (2));
+    row (1, pPitch, "Pitch");
+    row (1, pMod, "Mod");
+    choices (1, pModRate, 2);
 
-    wideCard (0, "IV TEXTURE", "rumble or hiss", art (3));
-    row (0, pTexture, "Texture");
-    choices (0, pTexRoute, 2);
+    wideCard (1, "IV TEXTURE", "rumble or hiss", art (3));
+    row (1, pTexture, "Texture");
+    choices (1, pTexRoute, 2);
 
-    wideCard (0, "V COLOR", "the DJ filter", art (4));
-    row (0, pColor, "Color");
-    row (0, pColorReso, "Resonance");
-    choices (0, pColorMode, 1);
+    wideCard (2, "V COLOR", "the DJ filter", art (4));
+    row (2, pColor, "Color");
+    row (2, pColorReso, "Resonance");
+    choices (2, pColorMode, 1);
 
-    wideCard (0, "VI MIX", "blend and motion", art (5));
-    row (0, pMix, "Mix");
-    choices (0, pMixMode, 2);
-    row (0, pMotion, "Motion");
-    row (0, pOutput, "Output");
+    wideCard (2, "VI BLEND", "how the echo joins", art (5));
+    choices (2, pMixMode, 2);
 
-    // ---- the MOTION Hand: the sources (no pictures: the plate shows them live)
-    wideCard (1, "LFO 1", "a slow shape", {}, 2);
-    choices (1, pL1Shape, 3);
-    row (1, pL1Rate, "Rate");
-    toggle (1, pL1Sync, "Sync to tempo");
-    choices (1, pL1Div, 4);
-    row (1, pL1Phase, "Phase");
+    // ---- chapters IV and V: the sources (no pictures: the left page shows them live)
+    wideCard (3, "LFO 1", "a slow shape");
+    choices (3, pL1Shape, 3);
+    row (3, pL1Rate, "Rate");
+    toggle (3, pL1Sync, "Sync to tempo");
+    choices (3, pL1Div, 4);
+    row (3, pL1Phase, "Phase");
 
-    wideCard (1, "LFO 2", "another", {}, 2);
-    choices (1, pL2Shape, 3);
-    row (1, pL2Rate, "Rate");
-    toggle (1, pL2Sync, "Sync to tempo");
-    choices (1, pL2Div, 4);
-    row (1, pL2Phase, "Phase");
+    wideCard (3, "LFO 2", "another");
+    choices (3, pL2Shape, 3);
+    row (3, pL2Rate, "Rate");
+    toggle (3, pL2Sync, "Sync to tempo");
+    choices (3, pL2Div, 4);
+    row (3, pL2Phase, "Phase");
 
-    wideCard (1, "ENVELOPE", "follows your playing");
-    row (1, pEnvAtk, "Attack");
-    row (1, pEnvRel, "Release");
-    row (1, pEnvGain, "Sensitivity");
+    wideCard (4, "ENVELOPE", "follows your playing");
+    row (4, pEnvAtk, "Attack");
+    row (4, pEnvRel, "Release");
+    row (4, pEnvGain, "Sensitivity");
 
-    wideCard (1, "RANDOM, TEMPO", "steps and the clock");
-    choices (1, pRndDiv, 2);
-    row (1, pRndGlide, "Glide");
-    toggle (1, pSync, "Host tempo");
-    row (1, pTempo, "Free Tempo");
+    wideCard (4, "RANDOM, TEMPO", "steps and the clock");
+    choices (4, pRndDiv, 2);
+    row (4, pRndGlide, "Glide");
+    toggle (4, pSync, "Host tempo");
+    row (4, pTempo, "Free Tempo");
 
     finish();
-}
-
-void WhorlEditor::switchHand (int h)
-{
-    for (int i = 0; i < 2; ++i) if (handButton[i] != nullptr) handButton[i]->setToggleState (i == h, juce::dontSendNotification);
-    for (auto* c : soundOnly) c->setVisible (h == 0);
-    map.setHand (h);
-    selectTab (h);
 }
 
 void WhorlEditor::tick()

@@ -2,35 +2,38 @@
 
 #include "CanopyProcessor.h"
 #include "CanopyArt.h"
-#include "SkRite.h"
+#include "SkUI.h"
 #include "SkCard.h"
 #include <array>
 #include <vector>
 
 //==============================================================================
-// An old black card with a worn moss-green border. A great tree is drawn in stipple, and eight small lights stand
-// round it where the speakers are: left, centre, right, the sides, the rears and the LFE below. Each light brightens
-// with what its channel is playing, so you can see where the sound went. Lights for channels the track does not
-// have stay dark. The crown sways a little, and leaves come loose when the surround send is busy.
-class CanopyStage : public sk::rite::Stage
+// The Triptych (a layout of the wide Hand, EditorSpec::layout = 2): the scene in the middle (420 x 332), a panel of sliders on each side and a
+// drawer of three cards under them. The scene is an old black card with a worn moss-green border: a great tree in stipple, and eight small
+// lights round it where the speakers are: left, centre, right, the sides, the rears and the LFE below. Each light brightens with what its
+// channel is playing, so you can see where the sound went. Lights for channels the track does not have stay dark. The crown sways a little,
+// and leaves come loose when the surround send is busy. Left panel: the source and what stays in front (Centre, Front, Punch, Bass). Right
+// panel: what goes behind you (Surround, Depth, Room, Rear darkness, Level). The drawer: the room, the rears and the front.
+class CanopyMap : public sk::ui::MapBase
 {
 public:
-    explicit CanopyStage (CanopyProcessor& p);
+    explicit CanopyMap (CanopyProcessor& p);
 
-    cny::Dsp::View view {};
-    bool haveView = false;
+    void paint (juce::Graphics& g) override;
+    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override;
 
-    void paint (juce::Graphics& g) override { draw (g); }   // no ritual circle: the card is the picture
+    const cny::Dsp::View& currentView() const { return view; }
+    bool hasView() const { return haveView; }
 
 private:
-    void update (float dt) override;
-    void draw (juce::Graphics& g) override;
-    void stageWheel (juce::Point<float>, const juce::MouseWheelDetails& w) override;
+    void tick() override;
     void build();
 
     struct Leaf { float x, y, vx, vy, a, life; };
 
     CanopyProcessor& typed;
+    cny::Dsp::View view {};
+    bool haveView = false;
     juce::Image card, tree;
     std::vector<std::pair<float, float>> leafPts;
     std::array<float, 8> lamp {};
@@ -41,15 +44,14 @@ private:
 };
 
 //==============================================================================
-class CanopyEditor : public sk::rite::Editor
+class CanopyEditor : public sk::ui::Editor
 {
 public:
     explicit CanopyEditor (CanopyProcessor& p);
 
 private:
-    void tick() override;
-    void status (juce::String& s) override;
+    void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
 
     CanopyProcessor& typed;
-    CanopyStage stage;
+    CanopyMap map;
 };

@@ -65,7 +65,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reaver | 1.6.3 |
 | | | Revenant | 1.6.4 |
 | | | Slumber | 0.8.6 |
-| | | Canopy | 1.2.4 |
+| | | Canopy | 1.3.0 |
 | | | Leyline | 1.2.4 |
 | | | Hallmark | 1.1.3 |
 | | | BellOfSilence | 1.3.4 |
@@ -76,7 +76,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Visage | 1.1.4 |
 | | | Augur | 1.1.4 |
 | | | Puppeteer | 1.4.5 |
-| | | Whorl | 1.1.3 |
+| | | Whorl | 1.2.0 |
 | | | Atlas | 1.4.2 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.3 | Behemoth | 1.11.0 |
@@ -121,6 +121,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Version B retired (2026-11-20)
 - HollowB, MasonryB and AtlasB moved to `retired/` (in no CMake line or workflow; Build Version B is gone): the originals have all of their fixes, so B sounded the same and had nothing left to compare. `docs/VERSION_B.md` stays as the record of what changed. The Apothecary Track editor got two reviewer fixes (an ambiguous name, a dangling colour pointer).
+
+### Canopy 1.3.0 on the Triptych, Whorl 1.2.0 on the Tome: two new layouts of the wide Hand (2026-11-20; compiled and drawn by the screenshot tool, no layout faults; sound unchanged)
+- **Kit (opt-in, `EditorSpec::layout`, `docs/KIT.md`):** 2 = the Triptych (a left panel, a centre scene, a right panel, a drawer of cards under them; `side()`, `side2()`, `sideRow()`), 3 = the Tome (the scene as the left page, five chapters of cards on the right page with the tabs as bookmarks, and a margin under them that stays; `side()`). Plugins that do not set a layout are unchanged (Reaver and Changeling redrawn after the change). `sideRow` is a slider row with its label and value on one line and the slider under them.
+- **Canopy 1.3.0 (Triptych):** the tree and its eight speaker lights are the centre scene (420 x 332); the left panel holds the Source list and Centre, Front, Punch, Bass; the right panel Surround, Depth, Room, Rear Darkness, Level; the drawer three cards (THE ROOM, THE REARS, THE FRONT) with the rest. The Rite window and its gear are gone.
+- **Whorl 1.2.0 (Tome):** the left page is the whorl (bigger, 426 x 526) or, in the two MOTION chapters, the modulation matrix redrawn for the page; the right page is five chapters (ECHO, TONE, MIX, MOTION, SOURCES) of two cards each; the margin keeps the Delay Range list, FREEZE and the Mix, Motion and Output sliders in view. The SOUND / MOTION buttons are replaced by the tabs. A fix on the way: the map began a clip with `beginClip` and never ended it, which only matters once widgets stand outside the map (they were painted shifted and clipped).
+- The layouts page (`docs/layouts.html`) shows both.
 
 ### Changeling 1.10.1: the Rite Hand window polished for readability (2026-11-20; drawn by the screenshot tool, sound unchanged)
 - The roll disc readout uses lining digits (the display face drew 80 as "8o"), the rings and spokes are brighter, the disc has a soft fill, the card has a title, the pitch range reads at the two lower corners (-277 ct / +277 ct) and a one-line legend says how to read the disc (around: pitch, out: level, colour: tone, size: hit). The side plate's Amount dial and buttons line up on one centre; the cards use the normal 33 px row spacing. (A try with knobs on the cards and sliders on the plate was dropped.)

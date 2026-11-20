@@ -1910,6 +1910,10 @@ namespace sk::ui
         // Opt-in (frame 3): the Rite Hand. The plate becomes a tall card for the plugin's scene on the left (410 x 292, the map), a side plate
         // beside it (442 x 292: `side()`), and a shorter row of cards under both (226 high). The Rite's card with the Hand's cards.
         bool riteHand = false;
+        // Opt-in (frame 3): more layouts, as an id. 0 = the wide Hand, 1 = the Rite Hand (same as riteHand), 2 = the Triptych (a left panel, a centre
+        // scene and a right panel, `side()` and `side2()`, and a drawer of cards under them), 3 = the Tome (a left page that is the scene, a right page
+        // of chapters (the tabs, with cards) and, under them, a margin (`side()`) that stays whatever the chapter).
+        int layout = 0;
     };
 
     // The shared editor frame (Warband's layout, with a sigil-knob strip).
@@ -2060,7 +2064,7 @@ namespace sk::ui
             // `span` = how many of the row's units the card takes (spec.wideCards counts units): the grand layout's big card takes two
             auto& cu = posterCur[(size_t) page];
             const int n = juce::jmax (1, spec.wideCards);
-            const int unit = (plateRect.getWidth() - (n - 1) * kPosterGap) / n;
+            const int unit = (rowRect().getWidth() - (n - 1) * kPosterGap) / n;
             const int w = unit * span + kPosterGap * (span - 1);
             cu.x = cu.count * (unit + kPosterGap);
             cu.w = w;
@@ -2113,6 +2117,24 @@ namespace sk::ui
             addAndMakeVisible (*c);
             owned.push_back (std::unique_ptr<juce::Component> (c.release()));
             return raw;
+        }
+
+        // The Triptych's right panel: like side(), in the right panel's own coordinates.
+        template <class C>
+        C* side2 (std::unique_ptr<C> c, juce::Rectangle<int> r)
+        {
+            auto* raw = c.get();
+            c->setBounds (r.translated (side2Rect().getX(), side2Rect().getY()));
+            addAndMakeVisible (*c);
+            owned.push_back (std::unique_ptr<juce::Component> (c.release()));
+            return raw;
+        }
+        // A slider row on a side plate: the label and the value on one line, the slider under them. `r` is in the plate's coordinates; right = the right panel.
+        Row* sideRow (int param, juce::Rectangle<int> r, const juce::String& label = {}, bool right = false)
+        {
+            auto* row = right ? side2 (std::make_unique<Row> (proc, param, label), r) : side (std::make_unique<Row> (proc, param, label), r);
+            row->setStacked (true);
+            return row;
         }
 
         // Wide page only: the plugin's own area under the tabs (wideHost) and its permanent row (wideStrip)
@@ -2440,14 +2462,14 @@ namespace sk::ui
                     for (auto* k : plateKids) if (k != nullptr) k->setVisible (! blown);
                 }
                 const int th = posterTabsH();
-                const int tabW = juce::jmin (110, plateRect.getWidth() / juce::jmax (1, numTabs));
+                const int tabW = juce::jmin (110, rowRect().getWidth() / juce::jmax (1, numTabs));
                 for (int i = 0; i < numTabs; ++i)
                 {
                     tabs[(size_t) i]->setVisible (numTabs > 1 && ! tabsHidden);
-                    tabs[(size_t) i]->setBounds (plateRect.getX() + i * tabW, posterY() - 2, tabW, 22);
+                    tabs[(size_t) i]->setBounds (rowRect().getX() + i * tabW, posterY() - 2, tabW, 22);
                 }
                 for (auto& page : pages)
-                    page.setBounds (plateRect.getX(), posterY() + th, plateRect.getWidth(), posterPageH());
+                    page.setBounds (rowRect().getX(), posterY() + th, rowRect().getWidth(), posterPageH());
                 return;
             }
 
@@ -2596,12 +2618,16 @@ namespace sk::ui
             if (skc::wideHand)
             {
                 bookCorners (g, sceneRect().toFloat().expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);   // the plate's gilt corners
-                if (riteHandOn())   // the side plate beside the scene card
+                if (layoutId() >= 1)   // the side plate(s) beside the scene card (the Tome's margin under its page of cards)
                 {
-                    const auto sr = sideRect().toFloat();
-                    g.setColour (skc::panel.withAlpha (0.55f)); g.fillRoundedRectangle (sr, 3.0f);
-                    g.setColour (skc::border); g.drawRoundedRectangle (sr.reduced (0.5f), 3.0f, 1.0f);
-                    bookCorners (g, sr.expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);
+                    juce::Rectangle<int> plates[2] = { sideRect(), side2Rect() };
+                    for (int i = 0; i < (layoutId() == 2 ? 2 : 1); ++i)
+                    {
+                        const auto sr = plates[i].toFloat();
+                        g.setColour (skc::panel.withAlpha (0.55f)); g.fillRoundedRectangle (sr, 3.0f);
+                        g.setColour (skc::border); g.drawRoundedRectangle (sr.reduced (0.5f), 3.0f, 1.0f);
+                        bookCorners (g, sr.expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);
+                    }
                 }
                 return;
             }
@@ -2774,12 +2800,24 @@ namespace sk::ui
         std::vector<std::unique_ptr<juce::Component>> posterOwned;
         int posterTabsH() const { return numTabs > 1 && ! tabsHidden ? 24 : 0; }
         int posterPageH() const { return posterH() - posterTabsH(); }
-        // the Rite Hand (spec.riteHand): a tall scene card, a side plate, a shorter row of cards; otherwise the wide Hand's plate across the top
-        bool riteHandOn() const { return skc::wideHand && spec.riteHand; }
-        juce::Rectangle<int> sceneRect() const { return riteHandOn() ? juce::Rectangle<int> (20, 62, 410, 292) : plateRect; }
-        juce::Rectangle<int> sideRect() const { return { 438, 62, 442, 292 }; }
-        int posterY() const { return riteHandOn() ? 364 : kPosterY; }
-        int posterH() const { return riteHandOn() ? 226 : kPosterH; }
+        // the layouts of the wide Hand (frame 3), see EditorSpec::layout: where the scene, the side plates and the row of cards stand
+        int layoutId() const { return ! skc::wideHand ? 0 : (spec.riteHand ? 1 : spec.layout); }
+        bool riteHandOn() const { return layoutId() == 1; }
+        juce::Rectangle<int> sceneRect() const
+        {
+            switch (layoutId()) { case 1: return { 20, 62, 410, 292 }; case 2: return { 240, 62, 420, 332 }; case 3: return { 20, 62, 426, 526 }; default: return plateRect; }
+        }
+        juce::Rectangle<int> sideRect() const   // the first side plate (the margin of the Tome)
+        {
+            switch (layoutId()) { case 2: return { 20, 62, 212, 332 }; case 3: return { 454, 400, 426, 188 }; default: return { 438, 62, 442, 292 }; }
+        }
+        juce::Rectangle<int> side2Rect() const { return { 668, 62, 212, 332 }; }   // the Triptych's right panel
+        juce::Rectangle<int> rowRect() const   // where the row of cards (the pages) stands: x and width
+        {
+            return layoutId() == 3 ? juce::Rectangle<int> (454, 62, 426, 326) : plateRect;
+        }
+        int posterY() const { switch (layoutId()) { case 1: return 364; case 2: return 402; case 3: return 64; default: return kPosterY; } }
+        int posterH() const { switch (layoutId()) { case 1: return 226; case 2: return 186; case 3: return 324; default: return kPosterH; } }
         std::vector<std::unique_ptr<Knob>> knobs;
         std::vector<std::unique_ptr<juce::Component>> owned;
         bool tightRows = false, tabsHidden = false;

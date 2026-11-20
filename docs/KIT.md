@@ -133,3 +133,7 @@ Only Gauntlet includes it (its own stage, not the Backdrop), so other plugins ar
 
 ## The Rite Hand (opt-in, 2026-11-20)
 `EditorSpec::riteHand = true` (last field, frame 3): the map becomes a tall scene card (410 x 292 at 20, 62), `side (component, rect)` puts widgets on a side plate beside it (442 x 292; rect in its own coordinates) and the row of cards under both is 226 high (`wideCard`, `row` as before). Changeling is the first. Plugins that do not set it are unchanged (checked on Reaver).
+
+
+## The Triptych and the Tome (opt-in, 2026-11-20)
+`EditorSpec::layout` (the last field after `riteHand`): 2 = the **Triptych**: a centre scene (the map, 420 x 332), a left panel (`side (c, r)`, 212 x 332) and a right panel (`side2 (c, r)`, 212 x 332), and a drawer of cards under them (`wideCard`, `row`; 186 high). 3 = the **Tome**: the scene as the left page (map, 426 x 526), the pages (tabs) of cards on the right page (426 wide, two cards a page with `wideCards = 2`), and under them a margin (`side (c, r)`, 426 x 188) that stays whatever the chapter; use `onTab` to change the left page with the chapter. `sideRow (param, rect, label, right)` puts a stacked slider row on a plate. Canopy is the first Triptych, Whorl the first Tome. A map must pair every `beginClip` with an `endClip`.
