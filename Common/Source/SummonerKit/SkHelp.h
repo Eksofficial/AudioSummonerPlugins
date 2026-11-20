@@ -107,7 +107,7 @@ namespace sk::help
     class TooltipWindow : public juce::TooltipWindow
     {
     public:
-        using juce::TooltipWindow::TooltipWindow;
+        TooltipWindow (juce::Component* parent, int delayMs) : juce::TooltipWindow (parent, delayMs) { setOpaque (false); }   // see SoftTip
 
         juce::String getTipFor (juce::Component& c) override
         {

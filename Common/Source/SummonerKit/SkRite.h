@@ -412,11 +412,23 @@ namespace sk::rite
             g.drawText (skc::formatValue (info, getValue()), juce::Rectangle<float> (b.getWidth() - 62.0f, 0.0f, 62.0f, b.getHeight()), juce::Justification::centredRight, false);
         }
 
-        // jumps to where you click, so a choice is one click
+        // The painted track runs from x 156 to width - 64, so the value must follow THAT track, not JUCE's own slider track (the whole
+        // component), which put the knob offset from the mouse. It jumps to where you click, so a choice is one click, and a drag follows
+        // the mouse exactly (a choice kind snaps to a step).
+        double valueAt (float x) const
+        {
+            return proportionOfLengthToValue (juce::jlimit (0.0, 1.0, (x - 156.0) / juce::jmax (1.0, (double) getWidth() - 220.0)));
+        }
         void mouseDown (const juce::MouseEvent& e) override
         {
-            if (info.kind == 2 || e.mods.isPopupMenu()) { setValue (juce::jlimit (info.lo, info.hi, (float) proportionOfLengthToValue (juce::jlimit (0.0, 1.0, (e.position.x - 156.0) / juce::jmax (1.0, getWidth() - 220.0)))), juce::sendNotificationSync); return; }
-            juce::Slider::mouseDown (e);
+            if (info.kind == 2 || e.mods.isPopupMenu()) { setValue (juce::jlimit (info.lo, info.hi, (float) valueAt (e.position.x)), juce::sendNotificationSync); return; }
+            juce::Slider::mouseDown (e);                       // starts the gesture (and the double-click reset)
+            setValue (valueAt (e.position.x), juce::sendNotificationSync);
+        }
+        void mouseDrag (const juce::MouseEvent& e) override
+        {
+            if (info.kind == 2 || e.mods.isPopupMenu()) return;
+            setValue (valueAt (e.position.x), juce::sendNotificationSync);   // not Slider::mouseDrag: its track is not ours
         }
 
     private:
@@ -973,7 +985,8 @@ namespace sk::rite
         brand::Hook brandHook { *this };
         Glyph gear { Glyph::gear }, help { Glyph::help };
         juce::TextButton licenseButton { "ENTER KEY" };   // shown only while the plugin is unlicensed
-        juce::TooltipWindow tips;
+        struct SoftTip : juce::TooltipWindow { SoftTip (juce::Component* parent, int delayMs) : juce::TooltipWindow (parent, delayMs) { setOpaque (false); } };   // opaque tips left a black box in a scaled window
+        SoftTip tips;
         Stage* stage = nullptr;
         DragSet* dragSet = nullptr;
         std::vector<std::unique_ptr<Row>> rows;
