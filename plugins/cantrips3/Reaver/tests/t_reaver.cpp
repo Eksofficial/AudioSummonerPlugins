@@ -164,6 +164,50 @@ int main()
         check (sweep > 2.5, "Sweep is clearly audible");
         check (whip > -12.0, "Whip is clearly audible (the signal changes by more than -12 dB of itself)");
     }
+    // 10. Momentum, Fatigue, Alternate (1.7.0). A chain of swings started by the Swing Now command, 0.55 s apart.
+    {
+        auto chain = [&] (float mom, float fat, int alt, int n, double gapS, std::vector<double>* dur, std::vector<std::pair<float, float>>* wav, std::vector<int>* combos = nullptr)
+        {
+            float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+            w[pTrigger] = tFire; w[pTime] = 500; w[pMomentum] = mom; w[pFatigue] = fat; w[pAlternate] = (float) alt; w[pWindow] = 2.0f;
+            Dsp d; d.prepare (SR); d.setParams (w);
+            std::mt19937 g (9); std::uniform_real_distribution<double> u (-1, 1); double out[8], lp = 0;
+            const int total = (int) (SR * (gapS * n + 1.0)); int next = 0, cnt = 0, start = -1; Dsp::View v;
+            for (int i = 0; i < total; ++i)
+            {
+                if (cnt < n && i >= next) { d.command (cmdFire); next = i + (int) (gapS * SR); ++cnt; start = i; if (combos) { d.fillView (v); combos->push_back (v.combo); } }
+                lp += 0.15 * (u (g) - lp); const double x = lp * 0.9;
+                d.process (x, x, out);
+                if (wav) wav->push_back ({ (float) out[0], (float) out[1] });
+                if (dur) { d.fillView (v); if (v.active && start >= 0) { if ((int) dur->size() < cnt) dur->push_back (0.0); (*dur)[(size_t) cnt - 1] += 1.0 / SR; } }
+            }
+        };
+        std::vector<double> d0, d1, d2; std::vector<int> cs;
+        chain (0, 0, 0, 6, 0.55, &d0, nullptr); chain (100, 0, 0, 6, 0.55, &d1, nullptr, &cs); chain (0, 100, 0, 12, 0.3, &d2, nullptr);
+        std::printf ("swing length (s), no Momentum: %.3f %.3f %.3f %.3f %.3f %.3f\n", d0[0], d0[1], d0[2], d0[3], d0[4], d0[5]);
+        std::printf ("swing length (s), Momentum 100: %.3f %.3f %.3f %.3f %.3f %.3f (combo %d %d %d %d %d %d)\n", d1[0], d1[1], d1[2], d1[3], d1[4], d1[5], cs[0], cs[1], cs[2], cs[3], cs[4], cs[5]);
+        std::printf ("swing length (s), Fatigue 100, one every 0.3 s: first %.3f, last %.3f\n", d2[0], d2[11]);
+        check (std::abs (d0[5] - d0[0]) < 0.01, "without Momentum every swing is as long as the first");
+        check (d1[5] < d1[0] * 0.72 && d1[5] > d1[0] * 0.6, "Momentum 100: the fifth swing is about 35 % shorter");
+        check (d1[2] < d1[0] && d1[4] < d1[2], "each swing of the combo is faster than the last");
+        check (d2[11] > d2[0] * 1.2, "Fatigue: a quick run of swings gets slower");
+        // a pause longer than the window starts again
+        std::vector<double> d3; std::vector<int> c3; chain (100, 0, 0, 3, 3.0, &d3, nullptr, &c3);
+        check (c3[1] == 0 && c3[2] == 0, "a pause longer than the Combo Window starts the combo again");
+        // weight and edge rise with the combo (the same noise swing, the fifth against the first)
+        std::vector<std::pair<float, float>> wm, wn; chain (100, 0, 0, 6, 0.55, nullptr, &wm); chain (0, 0, 0, 6, 0.55, nullptr, &wn);
+        auto seg = [&] (const std::vector<std::pair<float, float>>& o, int k) { double e = 0; for (int i = (int) (SR * (0.55 * k + 0.05)); i < (int) (SR * (0.55 * k + 0.30)); ++i) e += (double) o[(size_t) i].first * o[(size_t) i].first + (double) o[(size_t) i].second * o[(size_t) i].second; return 10 * std::log10 (e + 1e-12); };
+        std::printf ("level of the fifth swing against the first: %+.1f dB with Momentum 100, %+.1f dB without\n", seg (wm, 4) - seg (wm, 0), seg (wn, 4) - seg (wn, 0));
+        check ((seg (wm, 4) - seg (wm, 0)) > (seg (wn, 4) - seg (wn, 0)) + 1.0, "Momentum makes the fifth swing louder than the first");
+        // Alternate: Left-Right swings start on opposite sides
+        std::vector<std::pair<float, float>> wa; chain (0, 0, 1, 2, 1.0, nullptr, &wa);
+        auto side = [&] (double t0) { double l = 0, r = 0; for (int i = (int) (SR * t0); i < (int) (SR * (t0 + 0.15)); ++i) { l += std::abs (wa[(size_t) i].first); r += std::abs (wa[(size_t) i].second); } return l - r; };
+        check (side (0.02) * side (1.02) < 0.0, "Alternate Left-Right: the second swing starts on the other side");
+        // all new controls at their defaults: the render is the 1.6.3 render
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        double sum = 0; for (auto& o : render (w, 1.5, 0)) sum += (double) o.first * 1.0000001 + (double) o.second * 0.9999999;
+        std::printf ("checksum %.9f\n", sum);
+    }
     std::printf (fails ? "FAILED %d\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;
 }

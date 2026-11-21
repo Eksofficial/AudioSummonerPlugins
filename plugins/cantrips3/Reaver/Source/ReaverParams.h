@@ -14,6 +14,7 @@ namespace rvr
         pDoppler, pKinetic, pWeight, pEdge, pWhip, pSweep,
         pSuck, pGap, pDepth,
         pMix, pOutput,
+        pMomentum, pWindow, pFatigue, pAlternate,   // 1.7.0 (last in the table): a fight builds up, and tires
         kNumParams
     };
 
@@ -22,6 +23,7 @@ namespace rvr
     enum Trigger { tLoop = 0, tFire = 1, tScrub = 2 };
 
     inline const char* const kSwingNames[5] = { "Cleaver", "Rapier", "Polearm", "Flail", "Riser" };
+    inline const char* const kAltNames[3] = { "Off", "Left-Right", "Random" };
     inline const char* const kTriggerNames[3] = { "Loop", "On Hit", "Scrub" };
     inline const char* const kDivNames[6] = { "1/16", "1/8", "1/4", "1/2", "1 Bar", "2 Bars" };
     inline constexpr double kDivBeats[6] = { 0.25, 0.5, 1.0, 2.0, 4.0, 8.0 };
@@ -56,6 +58,10 @@ namespace rvr
         sk::cont ("depth",     "Gap Depth",      0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont ("mix",       "Mix",            0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont ("output",    "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont ("momentum",  "Momentum",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("window",    "Combo Window",   0.5f, 6.0f, 0.1f, 2.0f, 1, "s"),
+        sk::cont ("fatigue",   "Fatigue",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("alt",     "Alternate",      kAltNames, 0),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -75,6 +81,8 @@ namespace rvr
             { "Fan Loop 1/8",     { { pSwing, sRapier }, { pSync, 1 }, { pDiv, 1 }, { pRest, 120 } } },
             { "Scrub Pad",        { { pTrigger, tScrub }, { pKinetic, 100 } } },
             { "Subtle Air",       { { pDoppler, 40 }, { pKinetic, 50 }, { pWeight, 25 }, { pEdge, 35 }, { pWhip, 15 }, { pSweep, 15 }, { pMix, 70 } } },
+            { "Combo Chain",      { { pTrigger, tFire }, { pTime, 520 }, { pMomentum, 80 }, { pWindow, 2.0f }, { pAlternate, 1 } } },
+            { "Desperate Flurry", { { pTrigger, tFire }, { pTime, 420 }, { pMomentum, 40 }, { pFatigue, 80 }, { pAlternate, 2 }, { pWindow, 3.0f } } },
             { "Wide Pass",        { { pN0x, -4 }, { pN0y, 0.5f }, { pN1x, -2 }, { pN1y, 2.2f }, { pN2x, 2 }, { pN2y, 2.2f }, { pN3x, 4 }, { pN3y, 0.5f }, { pTime, 1000 } } },
         };
         return p;
@@ -105,6 +113,10 @@ namespace rvr
             case pSuck:    return "The last stretch before the hit: the sound swells and brightens as if the air is pulled in. 0 = off.";
             case pGap:     return "A short hole in the sound right before the hit, so a hit sound on another track lands clean.";
             case pDepth:   return "How deep the gap is.";
+            case pMomentum: return "A combo builds: every swing that follows another within the Combo Window is a little faster, heavier (more low end) and sharper than the last, up to the fifth. 0 = every swing is the same.";
+            case pWindow:   return "How long after one swing starts the next still counts as part of the combo. A longer pause starts again from the first swing.";
+            case pFatigue:  return "Swinging a lot tires the arm: swings come slower, duller and a little softer, and the Gap lasts longer. It builds with how often you swing and fades in a few seconds of rest. 0 = never tires.";
+            case pAlternate: return "Left-Right: every other swing runs the path mirrored, as a back-hand does. Random: each swing picks a side by chance (the same every time you press play).";
             case pMix:     return "Original sound against the swing. At 100 % you hear only the swing, so between swings (On Hit, Loop's rest) it is silent.";
             case pOutput:  return "Output level.";
             default:       return "";

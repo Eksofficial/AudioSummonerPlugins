@@ -23,6 +23,7 @@
 #include "ReaverParams.h"
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 
 namespace rvr
@@ -33,7 +34,8 @@ namespace rvr
         struct View
         {
             float u = 0, x = 0, y = 0, speed = 0, level = 0, hit = 0;
-            int active = 0, seq = 0;
+            int active = 0, seq = 0, combo = 0;
+            float tire = 0;   // fatigue so far, 0..1 (0 when Fatigue is 0)
         };
 
         void prepare (double sampleRate)
@@ -55,7 +57,7 @@ namespace rvr
             for (auto& s : side) s = Side();
             lowA.fill ({}); lowB.fill ({}); hiA.fill ({}); hiB.fill ({});
             lastLow = lastHigh = 0.0;
-            tick = 0; u = 0.0; active = false; phaseT = 0.0; holdLeft = 0; hitPulse = 0.0;
+            tick = 0; u = 0.0; active = false; phaseT = 0.0; holdLeft = 0; hitPulse = 0.0; momentumReset();
             envIn.v = envSlow.v = 0.0; lvl = 0.0; speedSm = 0.0; prevX = prevY = 0.0; havePrev = false;
             gate.v = (trigger == tScrub) ? 1.0 : 0.0; gate.step = 0.0;
             for (auto* r : ramps) { r->step = 0.0; }
@@ -73,7 +75,7 @@ namespace rvr
         {
             const double nb = bpm > 20.0 ? bpm : 120.0;
             if (std::abs (nb - hostBpm) > 0.5) { hostBpm = nb; updatePathPeak(); }
-            if (playing && ! wasPlaying) phaseT = 0.0;
+            if (playing && ! wasPlaying) { phaseT = 0.0; momentumReset(); }
             if (playing && sync && trigger == tLoop)
             {
                 const double beats = kDivBeats[divIx], cyc = beats * 60.0 / hostBpm;
@@ -149,6 +151,7 @@ namespace rvr
             v.u = (float) u; v.x = (float) curX; v.y = (float) curY;
             v.speed = (float) std::min (1.5, speedSm / 25.0);
             v.level = (float) std::min (1.0, lvl * 1.5);
+            v.combo = combo; v.tire = (float) (prm[pFatigue] > 0.0f ? fatState : 0.0);
             v.hit = (float) hitPulse; v.active = active || trigger == tScrub ? 1 : 0; v.seq = swings;
         }
 
@@ -226,7 +229,7 @@ namespace rvr
         // the fastest speed along the path (a 128-step walk), for normalising the speed-driven effects
         void updatePathPeak()
         {
-            const double T = std::max (0.05, swingSeconds()), dt = T / 128.0;
+            const double T = std::max (0.05, baseSeconds()), dt = T / 128.0;
             float nodes[8];
             for (int i = 0; i < 8; ++i) nodes[i] = prm[(size_t) (pN0x + i)];
             const int sw = (int) std::lround (prm[pSwing]);
@@ -247,15 +250,39 @@ namespace rvr
             pathPeak = std::min (60.0, peak);
         }
 
+        void momentumReset()
+        {
+            combo = 0; sinceSwing = 1.0e9; fatState = 0.0; mom = fat = 0.0; tScale = 1.0; mirror = false; altFlip = false; rng = 12345u;
+        }
+
+        // a swing begins: count it in the combo and the tiredness, and fix what it will be like (speed, weight, edge, side)
+        void noteSwing()
+        {
+            const double win = std::max (0.5, (double) prm[pWindow]);
+            combo = sinceSwing > win ? 0 : std::min (combo + 1, 12);
+            sinceSwing = 0.0;
+            fatState = std::min (1.0, fatState + 0.17);
+            mom = prm[pMomentum] * 0.01 * std::min (1.0, combo / 5.0);
+            fat = prm[pFatigue] * 0.01 * fatState;
+            tScale = (1.0 - 0.35 * mom) * (1.0 + 0.4 * fat);
+            const int alt = (int) std::lround (prm[pAlternate]);
+            if (alt == 1) { altFlip = ! altFlip; mirror = altFlip; }
+            else if (alt == 2) { rng = rng * 1664525u + 1013904223u; mirror = (rng >> 24) & 1u; }
+            else mirror = false;
+        }
+
         void startSwing()
         {
+            noteSwing();
             u = 0.0; active = true; havePrev = false; ++swings; hitPulse = 1.0;
             holdLeft = (int) (holdS * sr);
             gate.step = (1.0 - gate.v) / (0.003 * sr);
             if (trigger == tLoop) phaseT = 0.0;
         }
 
-        double swingSeconds() const
+        double swingSeconds() const { return baseSeconds() * tScale; }
+
+        double baseSeconds() const
         {
             if (sync)
             {
@@ -267,14 +294,16 @@ namespace rvr
 
         void controlTick()
         {
-            const double dt = (double) kTick / sr, T = swingSeconds();
+            const double dt = (double) kTick / sr;
+            sinceSwing += dt; fatState *= std::exp (-dt / 5.0);
+            double T = swingSeconds();
             bool wasActive = active;
             if (trigger == tLoop)
             {
                 phaseT += dt;
                 const double period = T + (sync ? 0.0 : prm[pRest] * 0.001), cyc = sync ? kDivBeats[divIx] * 60.0 / hostBpm : period;
                 const double per = std::max(0.05, cyc);
-                if (phaseT >= per) { phaseT = std::fmod (phaseT, per); ++swings; hitPulse = 1.0; havePrev = false; }
+                if (phaseT >= per) { phaseT = std::fmod (phaseT, per); ++swings; hitPulse = 1.0; havePrev = false; noteSwing(); T = swingSeconds(); }
                 active = phaseT < T;
                 u = active ? phaseT / T : 1.0;
             }
@@ -312,6 +341,7 @@ namespace rvr
                 bezier (nodes, t, x, y);
                 flutter = 1.0;
             }
+            if (mirror) x = -x;
             curX = x; curY = y;
             const double d = std::max (0.25, std::hypot (x, y));
             const double theta = std::asin (sk::clampd (x / d, -1.0, 1.0));              // lateral angle, front/back folded
@@ -344,12 +374,13 @@ namespace rvr
             const double near = std::min (1.0, 0.8 / d), wgt = prm[pWeight] * 0.01, edg = prm[pEdge] * 0.01;
             // Weight: up to +16 dB of lows at the closest point. Edge: the highs fall to -14 dB at rest and rise to +12 dB at full speed.
             // Sweep: a bright band up to +18 dB climbing the spectrum with the speed.
-            double lowG = 1.0 + wgt * 5.0 * std::pow (near, 1.5);
-            double highG = 1.0 + edg * ((0.2 + 3.8 * sn1 * sn1) - 1.0);
+            double lowG = (1.0 + wgt * 5.0 * std::pow (near, 1.5)) * (1.0 + 0.8 * mom);
+            double highG = (1.0 + edg * ((0.2 + 3.8 * sn1 * sn1) - 1.0)) * (1.0 + 0.5 * mom) * (1.0 - 0.5 * fat);
+            level *= 1.0 - 0.25 * fat;
             double sweepDb = prm[pSweep] * 0.01 * 18.0 * sn1;
 
             // suction and gap before the hit (the swing's end)
-            const double left = (1.0 - u) * T, suck = prm[pSuck] * 0.001, gap = prm[pGap] * 0.001;
+            const double left = (1.0 - u) * T, suck = prm[pSuck] * 0.001, gap = prm[pGap] * 0.001 * (1.0 + 0.5 * fat);
             double duckT = 1.0;
             if (trigger == tScrub) { /* the end is where the slider ends */ }
             if (suck > 0.0 && left < suck)
@@ -386,7 +417,10 @@ namespace rvr
         double lastLow = 0, lastHigh = 0, whipAmt = 0, flutter = 1.0, pathPeak = 25.0;
         double u = 0.0, phaseT = 0.0, curX = 0, curY = 0, prevX = 0, prevY = 0, speedSm = 0, hostBpm = 120.0, sensT = 0.5, holdS = 0.25, mixT = 1.0, outGain = 1.0;
         double lvl = 0.0, hitPulse = 0.0;
-        int tick = 0, holdLeft = 0, swing = 0, trigger = -1, divIx = 2, swings = 0;
+        int tick = 0, holdLeft = 0, swing = 0, trigger = -1, divIx = 2, swings = 0, combo = 0;
+        double sinceSwing = 1.0e9, fatState = 0.0, mom = 0.0, fat = 0.0, tScale = 1.0;
+        bool mirror = false, altFlip = false;
+        uint32_t rng = 12345u;
         bool active = false, sync = false, havePrev = false, wasPlaying = false;
     };
 }

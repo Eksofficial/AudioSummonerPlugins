@@ -62,7 +62,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Coven | 1.5.6 |
 | | | Masquerade | 1.5.4 |
 | | | Aether | 1.6.0 |
-| | | Reaver | 1.6.3 |
+| | | Reaver | 1.7.0 |
 | | | Revenant | 1.6.4 |
 | | | Slumber | 0.8.6 |
 | | | Canopy | 1.3.0 |
@@ -88,6 +88,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.3 | | |
 
 ## Changelog
+
+### Reaver 1.7.0: Momentum, Combo Window, Fatigue, Alternate (2026-11-21; engine tested offline on a synthetic noise swing, editor not compiled, not heard)
+- Four controls appended (card IV MOMENTUM; the old sessions open and sound the same: at the defaults the render is bit for bit the 1.6.3 render, checked against the old engine). **Momentum:** a swing that starts within the **Combo Window** of the last one is part of a combo; each one up to the fifth is faster (up to 35 % shorter), heavier (lows up to +80 %), sharper (highs up to +50 %). **Fatigue:** every swing tires (0.17, fading over 5 s): swings up to 40 % slower, highs down to half, level down to 25 %, the Gap up to 50 % longer. **Alternate:** Left-Right mirrors every other swing; Random picks a side per swing (a fixed sequence, restarted on play). The state restarts when the transport starts.
+- Offline (`tests/t_reaver.cpp`): swing lengths with Momentum 100: 0.500, 0.465, 0.430, 0.395, 0.360, 0.325 s; without it all 0.500. Fatigue 100, a swing every 0.3 s: the swings stretch from 0.30 to 0.70 s. The fifth swing is +6.2 dB against the first with Momentum 100 (0.0 without). A pause over the window restarts the combo. Left-Right starts on opposite sides. Two presets (Combo Chain, Desperate Flurry). The first numbers are guesses: to audition on real swings and tune from notes.
+- Not done: a SAVE COMBO export (a chain of 3 or 5 swings as one file) and Link signals for Combo and Fatigue.
 
 ### Aether 1.6.0: attacks stay sharp, a steadier pitch tracker, steadier formants (2026-11-21; engine tested offline on synthetic signals only, not heard, editor unchanged)
 - **Attack (Transient Focus now also drives it; 0 % is off):** a time-domain onset detector (a fast against a slow envelope, full band and above 1.5 kHz) sees a hit one frame before the output reaches it (the latency is the look-ahead). From about 2 ms before the hit, for 5 ms, then out over 8 ms, the unshifted input above about 250 Hz replaces the shifted sound (the low end stays shifted, so a thump has no pitch seam). The spectral transient handling stays. Spectral and Voice only. Shared engine: Revenant leaves `Params::attack` at 0 and sounds as before.
