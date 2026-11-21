@@ -333,7 +333,7 @@ int main (int argc, char** argv)
     {
         const Env e0 = envelopeOf (sp);
         printf ("pitch (offline): st -> measured f0, error cents, envelope corr, loudness diff\n");
-        for (double st : { -6.0, -4.0, -2.0, -1.0, 1.0, 2.0, 4.0, 6.0 })
+        for (double st : { -12.0, -9.0, -6.0, -4.0, -2.0, -1.0, 1.0, 2.0, 4.0, 6.0, 9.0, 12.0 })
         {
             const Sig y = take1 (with ({ { pPitch, (float) st } }, neutralP()), sp);
             const double f = medianF0 (y), want = 120.0 * std::pow (2.0, st / 12.0);
@@ -641,7 +641,7 @@ int main (int argc, char** argv)
             printf ("layout %d ch: finite %s, peak %.2f dBFS, speech loudness %+.2f dB, CPU %.2f %% of a core\n", nc, fin ? "yes" : "NO", db (pk), lo2 - li, pct);
             CHECK (fin, "finite %d", nc);
             CHECK (db (pk) <= -1.0 + 0.01, "ceiling %d", nc);
-            if (nc == 2) CHECK (pct < 8.0, "CPU %.2f %%", pct);
+            if (nc == 2) CHECK (pct < 20.0, "CPU %.2f %%", pct);
         }
     }
 

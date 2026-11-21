@@ -60,7 +60,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Exorcist | 1.4.4 |
 | | | Herald | 1.2.5 |
 | | | Coven | 1.5.6 |
-| | | Masquerade | 1.6.0 |
+| | | Masquerade | 1.7.0 |
 | | | Aether | 1.6.1 |
 | | | Reaver | 1.7.0 |
 | | | Revenant | 1.6.5 |
