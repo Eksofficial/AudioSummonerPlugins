@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ScribeProcessor.h"
+#include "ScribeWav.h"
 
 // Scribe's window, in the Grimoire look: category search, name fields, a colour-coded ribbon of the next file name,
 // a drop zone (RENAME) and a recorder (EXPORT).
@@ -36,6 +37,7 @@ private:
     void paintListBoxItem (int row, juce::Graphics&, int w, int h, bool selected) override;
     void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override;
     void deleteKeyPressed (int row) override;
+    void selectedRowsChanged (int) override { repaint(); }
 
     void timerCallback() override;
     void pullFields();
@@ -56,9 +58,9 @@ private:
     std::vector<juce::File> files;
     std::vector<juce::String> fxOverride;
 
-    Btn renameTab { "RENAME" }, exportTab { "EXPORT" }, browseBtn { "BROWSE" }, folderBtn { "FOLDER" }, goBtn { "WRITE COPIES" }, clearBtn { "CLEAR" };
-    juce::TextEditor search, userCat, vendorCat, fx, creator, source, userData, startNum;
-    juce::ToggleButton numbering { "Number the files" };
+    Btn renameTab { "RENAME" }, exportTab { "EXPORT" }, checkTab { "CHECK" }, fxFromBtn { "FX FROM FILES" }, browseBtn { "BROWSE" }, folderBtn { "FOLDER" }, goBtn { "WRITE COPIES" }, clearBtn { "CLEAR" };
+    juce::TextEditor search, userCat, vendorCat, fx, creator, source, userData, startNum, description, keywords;
+    juce::ToggleButton numbering { "Number the files" }, metaToggle { "Write the fields into the file (iXML)" };
     juce::ListBox catList, fileList;
     std::unique_ptr<CatModel> catModel;
     std::vector<int> catHits;
@@ -66,6 +68,13 @@ private:
 
     std::vector<std::pair<juce::String, juce::Rectangle<int>>> captions;
     juce::Rectangle<int> ribbonR, zoneR, leftR, rightR;
+    std::vector<scribe::Lint> lints;                           // CHECK tab, one per file
+    std::vector<std::pair<int, juce::Rectangle<int>>> chipHits;   // category chips: list index, area
+    void mouseDown (const juce::MouseEvent&) override;
+    void pickCategory (int listIndex);
+    void sendBadToRename();
+    void applyMeta (const juce::File& wav);
+    juce::String firstStem() const;
     juce::String status, folderText, chosenText;
     bool statusBad = false, dragOver = false;
     int mode = 0;

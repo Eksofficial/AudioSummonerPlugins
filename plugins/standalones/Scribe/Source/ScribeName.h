@@ -18,6 +18,7 @@ namespace scribe
     struct Fields
     {
         std::string catId, userCategory, vendorCategory, fxName, creatorId, sourceId, userData;
+        std::string description, keywords;   // metadata only (iXML); never part of the file name
         bool numbering = true;      // append " 01", " 02"... to FXName when more than one file
         int  startNumber = 1;
         int  digits = 2;
@@ -114,6 +115,101 @@ namespace scribe
         std::stable_sort (hit.begin(), hit.end());
         std::vector<int> out;
         for (auto& h : hit) out.push_back (h.second);
+        return out;
+    }
+
+    // ---- reading a name back (the CHECK tab) -------------------------------------------------------------------
+    struct Lint { bool ok = false; std::string message; Fields f; };
+
+    inline std::vector<std::string> splitOn (const std::string& s, char sep)
+    {
+        std::vector<std::string> out; std::string cur;
+        for (char c : s) { if (c == sep) { out.push_back (cur); cur.clear(); } else cur += c; }
+        out.push_back (cur);
+        return out;
+    }
+
+    // Is this file name (without extension) a UCS name?  CatID(-User)_(Vendor-)FX_Creator_Source(_UserData)
+    inline Lint lint (const std::string& stem)
+    {
+        Lint r;
+        auto parts = splitOn (stem, '_');
+        if (parts.size() < 4) { r.message = "Needs at least four parts: CatID_FXName_CreatorID_SourceID."; return r; }
+        if (parts.size() > 5) { r.message = "Too many underscores: only one User data part may follow the SourceID."; return r; }
+        std::string cat = parts[0];
+        if (auto d = cat.find ('-'); d != std::string::npos) { r.f.userCategory = cat.substr (d + 1); cat = cat.substr (0, d); }
+        if (sk::ucs::find (cat) < 0) { r.message = "'" + cat + "' is not a CatID in the UCS list."; return r; }
+        r.f.catId = sk::ucs::kList[sk::ucs::find (cat)].id;
+        std::string fx = parts[1];
+        if (auto d = fx.find ('-'); d != std::string::npos) { r.f.vendorCategory = fx.substr (0, d); fx = fx.substr (d + 1); }
+        r.f.fxName = fx; r.f.creatorId = parts[2]; r.f.sourceId = parts[3];
+        if (parts.size() == 5) r.f.userData = parts[4];
+        if (clean (r.f.fxName).empty()) { r.message = "The FX name is empty."; return r; }
+        if (clean (r.f.creatorId).empty()) { r.message = "The Creator ID is empty."; return r; }
+        if (clean (r.f.sourceId).empty()) { r.message = "The Source ID is empty."; return r; }
+        r.ok = true;
+        return r;
+    }
+
+    // A short FX name from an old file name: "door_creak_03" -> "door creak". A UCS name gives its FX name.
+    inline std::string fxFromFilename (const std::string& stem)
+    {
+        if (auto l = lint (stem); l.ok) return l.f.fxName;
+        std::string t;
+        for (char c : stem) t += (c == '_' || c == '-' || c == '.') ? ' ' : c;
+        std::vector<std::string> words; std::string w;
+        for (char c : t + " ") { if (c == ' ') { if (! w.empty()) words.push_back (w); w.clear(); } else w += c; }
+        if (words.size() > 1 && sk::ucs::find (words[0]) >= 0) words.erase (words.begin());     // a CatID in front
+        auto allDigits = [] (const std::string& x) { return ! x.empty() && std::all_of (x.begin(), x.end(), [] (char c) { return c >= '0' && c <= '9'; }); };
+        while (words.size() > 1 && allDigits (words.back())) words.pop_back();
+        std::string out;
+        for (auto& x : words) out += (out.empty() ? "" : " ") + x;
+        return clean (out);
+    }
+
+    // The categories a file name most likely belongs to (best first, at most n). Words are matched against the
+    // CatID, category and sub-category names: an exact word counts most, a prefix less, a substring least.
+    inline std::vector<int> guess (const std::string& stem, int n = 3)
+    {
+        auto low = [] (std::string s) { for (auto& c : s) c = sk::ucs::lowerChar (c); return s; };
+        std::vector<std::string> words; std::string w;
+        for (size_t i = 0; i <= stem.size(); ++i)
+        {
+            const char c = i < stem.size() ? stem[i] : ' ';
+            const bool alnum = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+            const bool camel = alnum && ! w.empty() && c >= 'A' && c <= 'Z' && w.back() >= 'a' && w.back() <= 'z';
+            if (! alnum || camel) { if (w.size() >= 3) words.push_back (low (w)); w.clear(); }
+            if (alnum) w += c;
+        }
+        std::vector<std::pair<float, int>> hit;
+        const int count = (int) (sizeof (sk::ucs::kList) / sizeof (sk::ucs::kList[0]));
+        for (int i = 0; i < count; ++i)
+        {
+            const auto& e = sk::ucs::kList[i];
+            const auto id = low (e.id), cat = low (e.category), sub = low (e.sub);
+            float score = 0;
+            for (auto x : words)
+            {
+                bool digits = true; for (char c : x) if (c < '0' || c > '9') digits = false;
+                if (digits) continue;
+                std::string sing = (x.size() > 3 && x.back() == 's') ? x.substr (0, x.size() - 1) : x;
+                float best = 0;
+                for (const auto& v : { x, sing })
+                {
+                    if (id == v || sub == v) best = std::max (best, 6.0f);
+                    else if (cat == v || cat == v + "s") best = std::max (best, 5.0f);
+                    else if (sub.find (v) == 0 || cat.find (v) == 0) best = std::max (best, 3.0f);
+                    else if (sub.find (v) != std::string::npos || cat.find (v) != std::string::npos) best = std::max (best, 1.0f);
+                }
+                score += best;
+            }
+            if (score > 0 && sub == "misc") score -= 0.5f;
+            if (score > 0) hit.push_back ({ -score, i });
+        }
+        if (auto l = lint (stem); l.ok) hit.push_back ({ -100.0f, sk::ucs::find (l.f.catId) });   // already named: its own CatID first
+        std::stable_sort (hit.begin(), hit.end());
+        std::vector<int> out;
+        for (auto& h : hit) { if ((int) out.size() >= n) break; if (std::find (out.begin(), out.end(), h.second) == out.end()) out.push_back (h.second); }
         return out;
     }
 }

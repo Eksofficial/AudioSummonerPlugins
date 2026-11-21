@@ -24,6 +24,7 @@ target_sources(Scribe PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/Source/ScribeEditor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ScribeEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ScribeName.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ScribeWav.h
 )
 
 target_compile_definitions(Scribe PUBLIC

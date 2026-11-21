@@ -31,6 +31,18 @@ void ScribeEditor::Btn::paintButton (juce::Graphics& g, bool over, bool down)
 }
 
 // category results: "GUNRif   GUNS / RIFLE"
+namespace
+{
+    std::filesystem::path pathOf (const juce::File& f)
+    {
+       #if JUCE_WINDOWS
+        return std::filesystem::path (f.getFullPathName().toWideCharPointer());
+       #else
+        return std::filesystem::path (f.getFullPathName().toRawUTF8());
+       #endif
+    }
+}
+
 struct ScribeEditor::CatModel : juce::ListBoxModel
 {
     ScribeEditor& ed;
@@ -51,24 +63,29 @@ struct ScribeEditor::CatModel : juce::ListBoxModel
     void selectedRowsChanged (int row) override
     {
         if (row < 0 || row >= (int) ed.catHits.size()) return;
-        ed.proc.fields.catId = sk::ucs::kList[ed.catHits[(size_t) row]].id;
-        ed.pushFields();
-        ed.refreshPreview();
+        ed.pickCategory (ed.catHits[(size_t) row]);
     }
 };
 
 ScribeEditor::ScribeEditor (ScribeAudioProcessor& p) : juce::AudioProcessorEditor (&p), proc (p)
 {
-    setSize (780, 620);
+    setSize (780, 720);
     catModel = std::make_unique<CatModel> (*this);
 
-    for (auto* b : { &renameTab, &exportTab, &browseBtn, &folderBtn, &goBtn, &clearBtn }) addAndMakeVisible (*b);
+    for (auto* b : { &renameTab, &exportTab, &checkTab, &fxFromBtn, &browseBtn, &folderBtn, &goBtn, &clearBtn }) addAndMakeVisible (*b);
     goBtn.primary = true;
     renameTab.onClick = [this] { setMode (0); };
     exportTab.onClick = [this] { setMode (1); };
+    checkTab.onClick = [this] { setMode (2); };
+    fxFromBtn.onClick = [this]
+    {
+        for (size_t i = 0; i < files.size(); ++i) fxOverride[i] = juce::String (scribe::fxFromFilename (files[i].getFileNameWithoutExtension().toStdString()));
+        refreshPreview();
+        setStatus ("Each file now has an FX name taken from its old name. Double-click one to change it.");
+    };
     browseBtn.onClick = [this] { browse(); };
     folderBtn.onClick = [this] { pickFolder(); };
-    goBtn.onClick = [this] { if (mode == 0) runRename(); else toggleRecord(); };
+    goBtn.onClick = [this] { if (mode == 0) runRename(); else if (mode == 1) toggleRecord(); else sendBadToRename(); };
     clearBtn.onClick = [this] { files.clear(); fxOverride.clear(); fileList.updateContent(); refreshPreview(); };
 
     styleEditor (*this, search, "Type a word: gun, door, footstep, wind. Matches the CatID, category and sub-category.");
@@ -78,8 +95,15 @@ ScribeEditor::ScribeEditor (ScribeAudioProcessor& p) : juce::AudioProcessorEdito
     styleEditor (*this, userCat, "Optional. Your own sub-category, written after the CatID with a hyphen.");
     styleEditor (*this, vendorCat, "Optional. A label before the FX name, with a hyphen.");
     styleEditor (*this, userData, "Optional. Anything extra at the end of the name.");
+    styleEditor (*this, description, "Optional. Written into the file's iXML only, not into the name.");
+    styleEditor (*this, keywords, "Optional. Comma-separated, written into the file's iXML only.");
     styleEditor (*this, startNum, "Number of the first file (and the next take when recording).");
     startNum.setInputRestrictions (5, "0123456789");
+    addAndMakeVisible (metaToggle);
+    metaToggle.setColour (juce::ToggleButton::textColourId, fg);
+    metaToggle.setColour (juce::ToggleButton::tickColourId, ember);
+    metaToggle.setTooltip ("Puts the category, FX name, description, keywords, Creator and Source IDs in the file as iXML, so library tools can read them. The audio is copied untouched.");
+    metaToggle.onClick = [this] { proc.writeMeta = metaToggle.getToggleState(); proc.saveRemembered(); };
 
     addAndMakeVisible (numbering);
     numbering.setColour (juce::ToggleButton::textColourId, fg);
@@ -101,7 +125,7 @@ ScribeEditor::ScribeEditor (ScribeAudioProcessor& p) : juce::AudioProcessorEdito
 
     search.onTextChange = [this] { catHits = scribe::search (search.getText().toStdString()); catList.updateContent(); catList.repaint(); };
     auto changed = [this] { pullFields(); refreshPreview(); };
-    for (auto* t : { &userCat, &vendorCat, &fx, &creator, &source, &userData, &startNum }) t->onTextChange = changed;
+    for (auto* t : { &userCat, &vendorCat, &fx, &creator, &source, &userData, &startNum, &description, &keywords }) t->onTextChange = changed;
     numbering.onClick = changed;
 
     pushFields();
@@ -123,6 +147,9 @@ void ScribeEditor::pushFields()
     source.setText (f.sourceId, false);
     userData.setText (f.userData, false);
     startNum.setText (juce::String (f.startNumber), false);
+    description.setText (f.description, false);
+    keywords.setText (f.keywords, false);
+    metaToggle.setToggleState (proc.writeMeta, juce::dontSendNotification);
     numbering.setToggleState (f.numbering, juce::dontSendNotification);
     const int i = sk::ucs::find (f.catId);
     chosenText = i < 0 ? "No category yet. Search on the left and click one." : juce::String (sk::ucs::kList[i].category).toLowerCase() + "  /  " + juce::String (sk::ucs::kList[i].sub).toLowerCase();
@@ -139,6 +166,8 @@ void ScribeEditor::pullFields()
     f.creatorId = creator.getText().toStdString();
     f.sourceId = source.getText().toStdString();
     f.userData = userData.getText().toStdString();
+    f.description = description.getText().toStdString();
+    f.keywords = keywords.getText().toStdString();
     f.startNumber = juce::jlimit (0, 99999, startNum.getText().getIntValue());
     f.numbering = numbering.getToggleState();
     proc.saveRemembered();
@@ -149,8 +178,12 @@ void ScribeEditor::setMode (int m)
     mode = proc.mode = m;
     renameTab.lit = m == 0;
     exportTab.lit = m == 1;
-    for (auto* b : { &browseBtn, &clearBtn }) b->setVisible (m == 0);
-    fileList.setVisible (m == 0);
+    checkTab.lit = m == 2;
+    for (auto* b : { &browseBtn, &clearBtn }) b->setVisible (m != 1);
+    fxFromBtn.setVisible (m == 0);
+    for (auto* c : std::initializer_list<juce::Component*> { &fx, &creator, &source, &userCat, &vendorCat, &userData, &startNum, &description, &keywords, &numbering, &metaToggle, &search, &catList })
+        c->setVisible (m != 2);
+    fileList.setVisible (m != 1);
     refreshPreview();
     resized();
     repaint();
@@ -168,6 +201,18 @@ juce::String ScribeEditor::nameFor (int index) const
 
 void ScribeEditor::refreshPreview()
 {
+    if (mode == 2)
+    {
+        lints.clear();
+        int bad = 0;
+        for (auto& f : files) { lints.push_back (scribe::lint (f.getFileNameWithoutExtension().toStdString())); bad += lints.back().ok ? 0 : 1; }
+        goBtn.setEnabled (bad > 0);
+        setStatus (files.empty() ? "Drop WAVs to check their names against UCS." : juce::String ((int) files.size() - bad) + " of " + juce::String ((int) files.size()) + " are valid UCS names" + (bad ? ". The rest can go to RENAME." : ". Nothing to fix."), bad > 0);
+        fileList.setVisible (true);
+        fileList.repaint();
+        repaint();
+        return;
+    }
     const auto p = scribe::problem (proc.fields);
     std::vector<std::string> names;
     for (int i = 0; i < (int) files.size(); ++i) names.push_back (nameFor (i).toStdString());
@@ -182,6 +227,48 @@ void ScribeEditor::refreshPreview()
     repaint();
 }
 
+juce::String ScribeEditor::firstStem() const
+{
+    const int r = fileList.getSelectedRow();
+    if (files.empty()) return {};
+    return files[(size_t) (r >= 0 && r < (int) files.size() ? r : 0)].getFileNameWithoutExtension();
+}
+
+void ScribeEditor::pickCategory (int listIndex)
+{
+    proc.fields.catId = sk::ucs::kList[listIndex].id;
+    proc.noteRecent (proc.fields.catId);
+    pushFields();
+    refreshPreview();
+}
+
+void ScribeEditor::mouseDown (const juce::MouseEvent& e)
+{
+    for (auto& c : chipHits) if (c.second.contains (e.getPosition())) { pickCategory (c.first); return; }
+}
+
+void ScribeEditor::sendBadToRename()
+{
+    std::vector<juce::File> keep;
+    std::vector<juce::String> fxs;
+    for (size_t i = 0; i < files.size(); ++i)
+        if (i < lints.size() && ! lints[i].ok) { keep.push_back (files[i]); fxs.push_back (juce::String (scribe::fxFromFilename (files[i].getFileNameWithoutExtension().toStdString()))); }
+    files = keep;
+    fxOverride = fxs;
+    fileList.updateContent();
+    setMode (0);
+    setStatus (juce::String ((int) files.size()) + " file(s) moved over, each with an FX name from its old name. Pick a category (see GUESS) and write the copies.");
+}
+
+void ScribeEditor::applyMeta (const juce::File& wav)
+{
+    // rewrites the file with the fields as iXML; if that fails the file stays as it was
+    const auto tmp = wav.getSiblingFile (wav.getFileNameWithoutExtension() + ".scribe-tmp");
+    std::string err;
+    if (scribe::rewriteIxml (pathOf (wav), pathOf (tmp), scribe::buildIxml (proc.fields), err)) { tmp.moveFileTo (wav); }
+    else { tmp.deleteFile(); setStatus ("Saved without metadata: " + juce::String (err), true); }
+}
+
 void ScribeEditor::setStatus (const juce::String& s, bool b) { status = s; statusBad = b; repaint (0, getHeight() - 60, getWidth(), 24); }
 
 void ScribeEditor::stamp (const juce::String& line) { stampLine = line; stampStart = juce::Time::getMillisecondCounterHiRes() * 0.001; }
@@ -190,6 +277,18 @@ void ScribeEditor::paintListBoxItem (int row, juce::Graphics& g, int w, int h, b
 {
     if (row >= (int) files.size()) return;
     if (selected) { g.setColour (ember.withAlpha (0.2f)); g.fillRect (0, 0, w, h); }
+    if (mode == 2 && row < (int) lints.size())
+    {
+        const bool ok = lints[(size_t) row].ok;
+        g.setFont (grimoire::body (13.0f));
+        g.setColour (ok ? bone : blood.brighter (0.3f));
+        g.drawText (ok ? "OK" : "FIX", 6, 0, 34, h, juce::Justification::centredLeft);
+        g.setColour (ok ? fg : muted);
+        g.drawText (files[(size_t) row].getFileName(), 42, 0, w / 2 - 36, h, juce::Justification::centredLeft, true);
+        g.setColour (ok ? muted : emberHi);
+        g.drawText (ok ? juce::String (sk::ucs::kList[sk::ucs::find (lints[(size_t) row].f.catId)].category).toLowerCase() + " / " + juce::String (sk::ucs::kList[sk::ucs::find (lints[(size_t) row].f.catId)].sub).toLowerCase() : juce::String (lints[(size_t) row].message), w / 2 + 6, 0, w / 2 - 12, h, juce::Justification::centredLeft, true);
+        return;
+    }
     g.setFont (grimoire::body (13.0f));
     g.setColour (muted);
     g.drawText (files[(size_t) row].getFileName(), 8, 0, w / 2 - 22, h, juce::Justification::centredLeft, true);
@@ -201,7 +300,7 @@ void ScribeEditor::paintListBoxItem (int row, juce::Graphics& g, int w, int h, b
 
 void ScribeEditor::listBoxItemDoubleClicked (int row, const juce::MouseEvent&)
 {
-    if (row < 0 || row >= (int) files.size()) return;
+    if (mode != 0 || row < 0 || row >= (int) files.size()) return;
     auto* w = new juce::AlertWindow ("FX name for this file", files[(size_t) row].getFileName() + "  (empty = use the batch name)", juce::MessageBoxIconType::NoIcon);
     w->addTextEditor ("fx", fxOverride[(size_t) row]);
     w->addButton ("OK", 1);
@@ -225,7 +324,7 @@ void ScribeEditor::deleteKeyPressed (int row)
 
 bool ScribeEditor::isInterestedInFileDrag (const juce::StringArray& f)
 {
-    if (mode != 0) return false;
+    if (mode == 1) return false;
     for (auto& s : f) if (juce::File (s).hasFileExtension ("wav;WAV;wave") || juce::File (s).isDirectory()) return true;
     return false;
 }
@@ -273,14 +372,23 @@ void ScribeEditor::runRename()
     if (proc.outputFolder.isEmpty()) { setStatus ("Choose an output folder first.", true); return; }
     const juce::File out (proc.outputFolder);
     if (! out.isDirectory() && ! out.createDirectory().wasOk()) { setStatus ("Cannot use that output folder.", true); return; }
-    int done = 0, failed = 0;
+    int done = 0, failed = 0, noMeta = 0;
     for (int i = 0; i < (int) files.size(); ++i)
     {
         const auto target = out.getChildFile (nameFor (i) + ".wav");
         // the originals are never touched; an existing file is never replaced
-        if (target.exists() || target == files[(size_t) i] || ! files[(size_t) i].copyFileTo (target)) ++failed; else ++done;
+        if (target.exists() || target == files[(size_t) i]) { ++failed; continue; }
+        auto f = proc.fields;
+        if (i < fxOverride.size() && fxOverride[i].isNotEmpty()) f.fxName = fxOverride[i].toStdString();
+        std::string err;
+        const bool metaOk = proc.writeMeta && scribe::rewriteIxml (pathOf (files[i]), pathOf (target), scribe::buildIxml (f), err);
+        if (metaOk) { ++done; continue; }
+        if (proc.writeMeta) ++noMeta;                         // not a plain WAV: copied as it is
+        if (files[i].copyFileTo (target)) ++done; else ++failed;
     }
-    setStatus (juce::String (done) + " copied" + (failed ? ", " + juce::String (failed) + " skipped (the name already exists, or the copy failed)." : ". The originals are untouched."), failed > 0);
+    proc.noteRecent (proc.fields.catId);
+    setStatus (juce::String (done) + " copied" + (failed ? ", " + juce::String (failed) + " skipped (the name already exists, or the copy failed)." : ". The originals are untouched.")
+              + (noMeta ? " " + juce::String (noMeta) + " could not take metadata (RF64 or an unusual WAV) and were copied as they are." : ""), failed > 0 || noMeta > 0);
     if (done > 0) stamp (juce::String (done) + (done == 1 ? " scribed" : " scribed"));
 }
 
@@ -296,15 +404,16 @@ void ScribeEditor::toggleRecord()
     else
     {
         const auto f = proc.stopRecording (nameFor (0));
+        if (f.existsAsFile() && proc.writeMeta) applyMeta (f);
         setStatus (f.existsAsFile() ? "Saved " + f.getFileName() : "Nothing was saved.", ! f.existsAsFile());
-        if (f.existsAsFile()) stamp ("take saved");
+        if (f.existsAsFile()) { stamp ("take saved"); proc.noteRecent (proc.fields.catId); }
     }
     setMode (1);
 }
 
 void ScribeEditor::timerCallback()
 {
-    const auto want = mode == 0 ? "WRITE COPIES" : (proc.isRecording() ? "STOP AND SAVE" : "RECORD");
+    const auto want = mode == 0 ? "WRITE COPIES" : mode == 2 ? "SEND BAD ONES TO RENAME" : (proc.isRecording() ? "STOP AND SAVE" : "RECORD");
     if (goBtn.getButtonText() != want) goBtn.setButtonText (want);
     const bool stamping = juce::Time::getMillisecondCounterHiRes() * 0.001 - stampStart < 1.6;
     if (mode == 1 && proc.isRecording()) setStatus ("Recording " + juce::String (proc.recordedSeconds(), 1) + " s");
@@ -316,13 +425,22 @@ void ScribeEditor::timerCallback()
 void ScribeEditor::drawRibbon (juce::Graphics& g, juce::Rectangle<float> r)
 {
     grimoire::panel (g, r, 3.0f);
-    const bool ok = scribe::problem (proc.fields).empty();
-    auto name = ok ? nameFor (0) : juce::String();
+    juce::String name;
+    bool ok;
+    juce::String note = "Pick a category and fill in the fields: the name builds itself here.";
+    if (mode == 2)
+    {
+        const int row = fileList.getSelectedRow() >= 0 ? fileList.getSelectedRow() : 0;
+        ok = row < (int) lints.size() && lints[(size_t) row].ok;
+        if (ok) name = files[(size_t) row].getFileNameWithoutExtension();
+        note = files.empty() ? "Drop WAVs and click one: its name is read here, field by field." : (row < (int) lints.size() ? juce::String (lints[(size_t) row].message) : juce::String());
+    }
+    else { ok = scribe::problem (proc.fields).empty(); if (ok) name = nameFor (0); }
     if (! ok)
     {
-        g.setColour (muted);
+        g.setColour (mode == 2 && ! files.empty() ? emberHi : muted);
         g.setFont (grimoire::italic (17.0f));
-        g.drawText ("Pick a category and fill in the fields: the name builds itself here.", r.reduced (14, 0), juce::Justification::centredLeft);
+        g.drawFittedText (note, r.reduced (14, 0).toNearestInt(), juce::Justification::centredLeft, 1);
         return;
     }
     juce::StringArray parts;
@@ -362,18 +480,46 @@ void ScribeEditor::paint (juce::Graphics& g)
 {
     grimoire::background (g, getLocalBounds().toFloat());
     grimoire::title (g, "Scribe, ", "the namer", juce::Rectangle<float> (18, 10, 300, 34), 26.0f);
-    g.setColour (muted);
-    g.setFont (grimoire::italic (14.0f));
-    g.drawText ("Every sound gets its proper name.", 290, 14, 230, 26, juce::Justification::centredLeft);
     grimoire::ornament (g, 14, (float) getWidth() - 14, 52);
 
     drawRibbon (g, ribbonR.toFloat());
 
-    grimoire::heading (g, "CATEGORY", (float) leftR.getX(), (float) leftR.getY() - 22, (float) leftR.getWidth());
-    grimoire::heading (g, "THE NAME", (float) rightR.getX(), (float) rightR.getY() - 22, (float) rightR.getWidth(), bone);
-    g.setFont (grimoire::italic (13.0f));
-    g.setColour (chosenText.startsWith ("No") ? muted : bone);
-    g.drawFittedText (chosenText, leftR.getX(), leftR.getBottom() + 4, leftR.getWidth(), 20, juce::Justification::centredLeft, 1);
+    if (mode != 2)
+    {
+        grimoire::heading (g, "CATEGORY", (float) leftR.getX(), (float) leftR.getY() - 22, (float) leftR.getWidth());
+        grimoire::heading (g, "THE NAME", (float) rightR.getX(), (float) rightR.getY() - 22, (float) rightR.getWidth(), bone);
+        g.setFont (grimoire::italic (13.0f));
+        g.setColour (chosenText.startsWith ("No") ? muted : bone);
+        g.drawFittedText (chosenText, leftR.getX(), leftR.getBottom() + 4, leftR.getWidth(), 20, juce::Justification::centredLeft, 1);
+
+        // chips: a guess from the first file's old name, and the categories used last
+        chipHits.clear();
+        auto chips = [&] (const juce::String& label, const std::vector<int>& list, int y, juce::Colour col)
+        {
+            g.setFont (grimoire::display (11.0f));
+            g.setColour (muted);
+            g.drawText (label, leftR.getX(), y, 52, 20, juce::Justification::centredLeft);
+            int x = leftR.getX() + 54;
+            g.setFont (grimoire::display (12.0f));
+            for (int idx : list)
+            {
+                const int w = (int) juce::GlyphArrangement::getStringWidth (grimoire::display (12.0f), sk::ucs::kList[idx].id) + 14;
+                if (x + w > leftR.getRight()) break;
+                const juce::Rectangle<int> a (x, y, w, 20);
+                const bool on = proc.fields.catId == sk::ucs::kList[idx].id;
+                g.setColour (on ? col.withAlpha (0.35f) : bg); g.fillRoundedRectangle (a.toFloat(), 3.0f);
+                g.setColour (col); g.drawRoundedRectangle (a.toFloat().reduced (0.5f), 3.0f, 1.0f);
+                g.drawText (sk::ucs::kList[idx].id, a, juce::Justification::centred);
+                chipHits.push_back ({ idx, a });
+                x += w + 6;
+            }
+        };
+        std::vector<int> rec;
+        for (auto& id : proc.recent) if (sk::ucs::find (id) >= 0) rec.push_back (sk::ucs::find (id));
+        const auto stem = firstStem();
+        if (mode == 0 && stem.isNotEmpty()) chips ("GUESS", scribe::guess (stem.toStdString(), 4), leftR.getY() + 34, ember);
+        chips ("RECENT", rec, leftR.getY() + 58, bone);
+    }
 
     g.setColour (muted);
     g.setFont (grimoire::display (12.0f));
@@ -382,7 +528,7 @@ void ScribeEditor::paint (juce::Graphics& g)
     // the lower right: drop zone with the file list, or the recorder
     const auto z = zoneR.toFloat();
     const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
-    if (mode == 0)
+    if (mode != 1)
     {
         if (files.empty())
         {
@@ -397,10 +543,10 @@ void ScribeEditor::paint (juce::Graphics& g)
             grimoire::star (g, z.getCentreX(), z.getCentreY() - 24, dragOver ? 14.0f : 10.0f + 2.0f * pulse, dragOver ? emberHi : ember);
             g.setColour (fg);
             g.setFont (grimoire::display (18.0f));
-            g.drawText (dragOver ? "Let go. They are ours now." : "Drop your WAV files here", z.withTrimmedTop (z.getHeight() * 0.5f - 8).withHeight (26), juce::Justification::centred);
+            g.drawText (dragOver ? "Let go. They are ours now." : (mode == 2 ? "Drop WAVs to check their names" : "Drop your WAV files here"), z.withTrimmedTop (z.getHeight() * 0.5f - 8).withHeight (26), juce::Justification::centred);
             g.setColour (muted);
             g.setFont (grimoire::italic (14.0f));
-            g.drawText ("or a whole folder, or press BROWSE. Copies only: the originals are never touched.", z.withTrimmedTop (z.getHeight() * 0.5f + 20).withHeight (22), juce::Justification::centred);
+            g.drawText ((mode == 2 ? "or a whole folder. Nothing is changed: this only reads the names." : "or a whole folder, or press BROWSE. Copies only: the originals are never touched."), z.withTrimmedTop (z.getHeight() * 0.5f + 20).withHeight (22), juce::Justification::centred);
         }
         else if (dragOver)
         {
@@ -437,8 +583,7 @@ void ScribeEditor::paint (juce::Graphics& g)
     // folder and status
     g.setColour (muted);
     g.setFont (grimoire::body (13.0f));
-    const int folderRight = (mode == 0 ? browseBtn.getX() : goBtn.getX()) - 10;
-    g.drawFittedText (folderText, 150, getHeight() - 92 + 3, folderRight - 150, 22, juce::Justification::centredLeft, 1);
+    if (mode != 2) g.drawFittedText ("Writes to:  " + folderText, 18, getHeight() - 122, getWidth() - 36, 20, juce::Justification::centredLeft, 1);
     g.setColour (statusBad ? emberHi : fg.withAlpha (0.85f));
     g.setFont (grimoire::italic (15.0f));
     g.drawFittedText (status, 18, getHeight() - 58, getWidth() - 36, 22, juce::Justification::centredLeft, 1);
@@ -468,22 +613,26 @@ void ScribeEditor::paintOverChildren (juce::Graphics& g)
 void ScribeEditor::resized()
 {
     const int W = getWidth(), H = getHeight(), m = 18;
-    auto head = juce::Rectangle<int> (W - m - 230, 12, 230, 30);
-    renameTab.setBounds (head.removeFromLeft (110));
-    exportTab.setBounds (head.removeFromRight (110));
+    auto head = juce::Rectangle<int> (W - m - 330, 12, 330, 30);
+    renameTab.setBounds (head.removeFromLeft (104));
+    head.removeFromLeft (9);
+    exportTab.setBounds (head.removeFromLeft (104));
+    head.removeFromLeft (9);
+    checkTab.setBounds (head);
 
     ribbonR = { m, 64, W - 2 * m, 50 };
 
-    leftR = { m, 150, 300, H - 150 - 112 };
+    // left: search, two chip rows, the list, the chosen category
+    leftR = { m, 150, 300, H - 150 - 134 };
     search.setBounds (leftR.getX(), leftR.getY(), leftR.getWidth(), 28);
-    catList.setBounds (leftR.getX(), leftR.getY() + 34, leftR.getWidth(), leftR.getHeight() - 34 - 26);
-    leftR.setHeight (leftR.getHeight() - 26);                       // the chosen-category line sits under the list
+    catList.setBounds (leftR.getX(), leftR.getY() + 86, leftR.getWidth(), leftR.getHeight() - 86 - 26);
+    leftR.setHeight (leftR.getHeight() - 26);
 
     rightR = { m + 300 + 18, 150, W - 2 * m - 300 - 18, 0 };
     captions.clear();
     int y = rightR.getY();
     const int x = rightR.getX(), w = rightR.getWidth(), half = (w - 10) / 2;
-    auto cap = [this] (const juce::String& s, int cx, int cy, int cw) { captions.push_back ({ s, { cx, cy, cw, 14 } }); };
+    auto cap = [this] (const juce::String& s, int cx, int cy, int cw) { if (mode != 2) captions.push_back ({ s, { cx, cy, cw, 14 } }); };
     cap ("FX NAME", x, y, w);                                  fx.setBounds (x, y + 15, w, 28);                    y += 50;
     cap ("CREATOR ID", x, y, half);                            creator.setBounds (x, y + 15, half, 28);
     cap ("SOURCE ID", x + half + 10, y, half);                 source.setBounds (x + half + 10, y + 15, half, 28);  y += 50;
@@ -492,15 +641,24 @@ void ScribeEditor::resized()
     cap ("USER DATA (OPTIONAL)", x, y, half);                  userData.setBounds (x, y + 15, half, 28);
     cap ("FIRST NUMBER", x + half + 10, y, 90);                startNum.setBounds (x + half + 10, y + 15, 70, 28);
     numbering.setBounds (x + half + 90, y + 15, half - 80, 28);
-    y += 54;
+    y += 50;
+    cap ("DESCRIPTION (IN THE FILE ONLY)", x, y, half);        description.setBounds (x, y + 15, half, 28);
+    cap ("KEYWORDS (IN THE FILE ONLY)", x + half + 10, y, half); keywords.setBounds (x + half + 10, y + 15, half, 28); y += 50;
+    metaToggle.setBounds (x, y, w, 24);
+    y += 32;
     rightR.setHeight (y - rightR.getY());
-    zoneR = { x, y, w, H - 112 - y - 6 };
-    fileList.setBounds (mode == 0 ? zoneR : juce::Rectangle<int>());
-    fileList.setVisible (mode == 0 && ! files.empty());
+    zoneR = mode == 2 ? juce::Rectangle<int> (m, 134, W - 2 * m, H - 134 - 134)
+                      : juce::Rectangle<int> (x, y, w, H - 134 - y);
+    fileList.setBounds (mode == 1 ? juce::Rectangle<int>() : zoneR);
+    fileList.setVisible (mode == 2 || (mode == 0 && ! files.empty()));
 
     auto row = juce::Rectangle<int> (m, H - 92, W - 2 * m, 28);
     folderBtn.setBounds (row.removeFromLeft (120));
-    goBtn.setBounds (row.removeFromRight (190));
-    browseBtn.setBounds (W - m - 190 - 8 - 90 - 8 - 80, H - 92, 80, 28);
-    clearBtn.setBounds (W - m - 190 - 8 - 90, H - 92, 90, 28);
+    folderBtn.setVisible (mode != 2);
+    goBtn.setBounds (row.removeFromRight (mode == 2 ? 240 : 190));
+    row.removeFromRight (8);
+    if (mode == 0) { fxFromBtn.setBounds (row.removeFromRight (130)); row.removeFromRight (8); }
+    clearBtn.setBounds (row.removeFromRight (80));
+    row.removeFromRight (8);
+    browseBtn.setBounds (row.removeFromRight (90));
 }

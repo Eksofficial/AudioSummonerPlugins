@@ -4,6 +4,7 @@
 #include <atomic>
 #include <memory>
 #include "ScribeName.h"
+#include <algorithm>
 
 // Scribe: audio passes through untouched (no processing at all). In Export mode the editor can record what passes
 // to a 24-bit WAV, named with the UCS fields. Rename mode works on files and never touches the audio.
@@ -49,6 +50,15 @@ public:
     juce::String outputFolder;
     int mode = 0;                       // 0 rename, 1 export
     int takeCounter = 0;
+    bool writeMeta = true;              // put the UCS fields in the file as iXML
+    std::vector<std::string> recent;    // last categories used, newest first (remembered between sessions)
+    void noteRecent (const std::string& id)
+    {
+        recent.erase (std::remove (recent.begin(), recent.end(), id), recent.end());
+        recent.insert (recent.begin(), id);
+        if (recent.size() > 8) recent.resize (8);
+        saveRemembered();
+    }
 
     // Creator ID and Source ID are remembered across sessions in a small settings file.
     void loadRemembered();

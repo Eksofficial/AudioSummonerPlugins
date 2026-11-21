@@ -86,9 +86,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Hollow | 1.11.1 | | |
 | Pan71 | 1.5.4 | Sieve | 1.8.6 |
 | Conjure | 1.13.3 | | |
-| Scribe | 1.1.0 | | |
+| Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Scribe 1.2.0: metadata, CHECK tab, guesses and recents (2026-11-21; engine tested offline on synthetic WAVs and names; editor syntax-checked against JUCE 8.0.6 only, not built, not seen)
+- **Metadata:** the category, FX name, description, keywords, Creator and Source IDs are written into the WAV as an iXML chunk (`ScribeWav.h`; audio and other chunks copied byte for byte, an existing iXML replaced; RF64 and open-ended WAVs are copied as they are with a note). Recordings get it too. Description and keywords are metadata only. The `USER_*` tag names are from memory: check them against the UCS metadata notes, and open one file in a library tool.
+- **CHECK tab:** drop any WAVs; each row says OK or what is wrong with its UCS name; SEND BAD ONES TO RENAME moves them over with an FX name from the old name.
+- **GUESS chips** (a category from the first file's old name, e.g. `door_creak_03` -> DOORCreak) and **RECENT chips** (last 8 categories, remembered). FX FROM FILES gives every file an FX name from its old name. The guess is a first word-matching pass and is not tuned: `footsteps_gravel_run` gives FEETAnml first.
+- Window 780 x 720.
 
 ### Scribe 1.1.0: the Grimoire look (2026-11-21; syntax-checked against JUCE 8.0.6 only, not built, not seen)
 - New window: soot ground, engraved fonts, a colour-coded ribbon of the next file name (CatID gold, FX name bone, Creator ember, Source, User data), a pulsing drop zone, a wax seal stamped after a write, and in EXPORT a recording halo, timer and level meter. Peak meter reads the audio only.

@@ -46,6 +46,9 @@ void ScribeAudioProcessor::loadRemembered()
         fields.creatorId = xml->getStringAttribute ("creator").toStdString();
         fields.sourceId = xml->getStringAttribute ("source").toStdString();
         outputFolder = xml->getStringAttribute ("folder");
+        recent.clear();
+        for (auto& id : juce::StringArray::fromTokens (xml->getStringAttribute ("recent"), ",", ""))
+            if (sk::ucs::find (id.toStdString()) >= 0) recent.push_back (id.toStdString());
     }
 }
 
@@ -55,6 +58,9 @@ void ScribeAudioProcessor::saveRemembered() const
     xml.setAttribute ("creator", juce::String (fields.creatorId));
     xml.setAttribute ("source", juce::String (fields.sourceId));
     xml.setAttribute ("folder", outputFolder);
+    juce::StringArray r;
+    for (auto& id : recent) r.add (juce::String (id));
+    xml.setAttribute ("recent", r.joinIntoString (","));
     const auto f = settingsFile();
     f.getParentDirectory().createDirectory();
     xml.writeTo (f);
@@ -108,6 +114,9 @@ void ScribeAudioProcessor::getStateInformation (juce::MemoryBlock& dest)
     xml.setAttribute ("digits", fields.digits);
     xml.setAttribute ("folder", outputFolder);
     xml.setAttribute ("take", takeCounter);
+    xml.setAttribute ("meta", writeMeta);
+    xml.setAttribute ("desc", juce::String (fields.description));
+    xml.setAttribute ("keys", juce::String (fields.keywords));
     copyXmlToBinary (xml, dest);
 }
 
@@ -128,6 +137,9 @@ void ScribeAudioProcessor::setStateInformation (const void* data, int size)
         fields.digits = xml->getIntAttribute ("digits", 2);
         outputFolder = xml->getStringAttribute ("folder");
         takeCounter = xml->getIntAttribute ("take", 0);
+        writeMeta = xml->getBoolAttribute ("meta", true);
+        fields.description = xml->getStringAttribute ("desc").toStdString();
+        fields.keywords = xml->getStringAttribute ("keys").toStdString();
     }
 }
 
