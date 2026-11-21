@@ -7,10 +7,10 @@
 #include <vector>
 
 //==============================================================================
-// An augur's night sky on an old black card with a worn gold border. Your recording is the ring, read clockwise
-// from the top. Every event the augur found in it is a mark on the ring (further out when it is longer, paler
-// when it is brighter, bigger and haloed when it is rare). When one is placed, a bird flies from the eye to its
-// mark. The mist under the sky is the bed. Drop a sound on it.
+// An augur's night sky on an old black card with a worn gold border. The ring is the room: nine spokes, low to high,
+// each a band of its sound. The pale mark is the floor the augur learned, the cream bar is what the track holds
+// right now, and the gold light at the tip is how much the augur is filling in. The mist under the sky rises when
+// tone is being added. Drop a room tone on it.
 class AugurStage : public sk::rite::Stage, public juce::FileDragAndDropTarget
 {
 public:
@@ -31,15 +31,14 @@ private:
     void update (float dt) override;
     void draw (juce::Graphics& g) override;
     void stageWheel (juce::Point<float>, const juce::MouseWheelDetails& w) override;
-    void stageDouble (juce::Point<float>) override { typed.sendCommand (aug::cmdOmen); }
+    void stageDouble (juce::Point<float>) override { setParam (aug::pSolo, param (aug::pSolo) > 0.5f ? 0.0f : 1.0f); }
     void build();
 
     AugurProcessor& typed;
     juce::Image card;
     bool built = false, dropping = false;
-    float bedSm = 0.0f, evSm = 0.0f;
-    std::array<float, aug::kMaxEv> fly {};     // 0..1: a bird on its way to each mark
-    std::array<float, aug::kMaxEv> lastFlash {};
+    float fillSm = 0.0f;
+    std::array<float, aug::kBands> inSm {}, gSm {};
 };
 
 //==============================================================================
@@ -56,7 +55,7 @@ private:
     AugurStage stage;
     sk::rite::SoundBox<AugurProcessor> sound;
     sk::rite::RiteButton* armButton = nullptr;
-    std::array<sk::rite::Node*, 8> nodes8 {};
+    std::array<sk::rite::Node*, 7> nodes7 {};
     int lastCaptures = -1;
     juce::String msg;
     int msgTicks = 0;

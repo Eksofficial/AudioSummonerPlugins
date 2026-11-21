@@ -8,36 +8,36 @@ name: Build Set 4 (plugins 61-68)
 on:
   workflow_dispatch:
     inputs:
-      puppeteer:
-        description: '61. Puppeteer'
-        type: boolean
-        default: false
       aeolus:
-        description: '62. Aeolus'
+        description: '61. Aeolus'
         type: boolean
         default: false
       temper:
-        description: '63. Temper'
+        description: '62. Temper'
         type: boolean
         default: false
       atlas:
-        description: '64. Atlas'
+        description: '63. Atlas'
         type: boolean
         default: false
       rift:
-        description: '65. Rift'
+        description: '64. Rift'
         type: boolean
         default: false
       fracture:
-        description: '66. Fracture'
+        description: '65. Fracture'
         type: boolean
         default: false
       tumbler:
-        description: '67. Tumbler'
+        description: '66. Tumbler'
         type: boolean
         default: false
       brownout:
-        description: '68. Brownout'
+        description: '67. Brownout'
+        type: boolean
+        default: false
+      scribe:
+        description: '68. Scribe'
         type: boolean
         default: false
       mac:
@@ -50,14 +50,6 @@ on:
         default: false
 
 jobs:
-  puppeteer:
-    if: ${{ inputs.puppeteer }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Puppeteer
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
   aeolus:
     if: ${{ inputs.aeolus }}
     uses: ./.github/workflows/build-plugin.yml
@@ -111,5 +103,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Brownout
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  scribe:
+    if: ${{ inputs.scribe }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Scribe
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

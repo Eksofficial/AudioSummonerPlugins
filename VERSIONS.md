@@ -76,8 +76,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Fracture | 1.0.0 |
 | | | Tumbler | 1.0.0 |
 | | | Brownout | 1.0.0 |
-| | | Visage | 1.1.4 |
-| | | Augur | 1.1.4 |
+| | | Augur | 2.0.0 |
 | | | Puppeteer | 1.4.5 |
 | | | Whorl | 1.2.0 |
 | | | Atlas | 1.5.0 |
@@ -87,8 +86,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Apothecary | 1.3.5 | | |
 | Masonry | 1.12.3 | | |
 | Hollow | 1.11.1 | | |
-| Pan71 | 1.5.4 | Sieve | 1.8.6 |
+| Pan71 | 1.6.0 | Sieve | 1.8.6 |
 | Conjure | 1.13.3 | | |
+| Scribe | 1.2.0 | | |
 
 ## Changelog
 
@@ -128,6 +128,33 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Pitch tracker (Voice, PSOLA, Formant Tracking):** continuity against the last voiced period for any jump over 7 % (was octaves only); when no dip is clear, the dip at half the lag wins if it is nearly as deep (the octave-below error); a clear dip with a much deeper one at 2-4 times its lag means a weak fundamental; hysteresis (a note that goes on stays voiced to a dip of 0.38, 0.25 to start) and a hold of three estimates (6 ms) over a dropout; a median of three estimates and log-domain interpolation when the pitch is read; the tracker listens to L - R while the channels are out of phase (the mid used to cancel and the voice was unvoiced).
 - **Formants:** the formant gain is smoothed over frames in every use (it was only with Formant Tracking) and starts again on a hit.
 - Offline (`tests/t_attack.cpp`, `-DOLD_API` and the 1.5.7 header for the old numbers): a noise-burst hit at +7 st in Live: 10-90 % rise 112 -> 25 samples (the input's own is 25) and the loudest thing in the 20 ms before the hit -12.0 -> -21.7 dB; at -5 st the pre-echo is 17.5 -> 19.6 dB down and the 50 % point is where the input's is; a thump plus noise hit lands 29 samples earlier at +7 st (on the input's time). Drum loop: 12 of 12 hits found, no false hit on a sine, a pad, noise, a vibrato voice or a 41 Hz bass. Tracker on a hard synthetic voice (glide with a weak fundamental, noise, a slide with 2 % vibrato): octave errors 20.7 % -> 0, still no voice in the gaps; the same voice with R = -L: unvoiced -> 100 % voiced. Formant flutter (std of a band's level change per 10 ms, input 0.49): Balanced 0.62 -> 0.55, Live unchanged. The older tests (`t_aether`, `t_quality quick`) are unchanged apart from the out-of-phase voice now being tracked. None of this can say a real voice or a real kit sounds better: to audition on real drums, consonants, plucks and sung phrases (does the dry attack sound like a click on top of the shifted body? does a pad under a drum wobble?).
+### Visage retired (2026-11-21)
+- Moved to `retired/Visage` (version 1.1.4 was its last): out of `CMakeLists.txt`, `build-cantrips3.yml`, Build Set 3, the descriptions and DAW setup list. Source kept, never built from there. Its licence product 43 stays so existing keys stay valid.
+
+### Augur 2.0.0: reworked completely into a room-tone filler (2026-11-21; engine tested offline on synthetic rooms and voices, editor syntax-checked against JUCE 8.0.6 only, not built, not heard)
+- The ambience-event engine is gone (Rate, Regularity, Rarity, Spread, Distance, Sensitivity, Events, Bed, Shuffle, Dry, Output, Ceiling; OMEN NOW, NEW ORDER). Augur now learns a room's quiet sound (a dropped file, LEARN, or Auto Learn from the quiet moments of the dialogue) and tops the floor up in the gaps dialogue edits leave. Parameters: Level, Fill, Duck, Return, Look-ahead, Tilt, Width, Grain, Auto Learn, Tone Only. Eleven presets. Latency follows Look-ahead. Same card, same licence product, Puppeteer link kept (the parameters are new). Design, tests and limits: `docs/AUGUR.md`.
+- Old sessions: the old parameters no longer exist, so an old project's Augur settings do not carry over (MAJOR). The kept sound (memory slot 0) still loads and is read as a room recording.
+- The website file `website/plugins/Augur.json` still describes the old plugin.
+
+### Pan71 1.6.0: thirteen fly-by presets (2026-11-21; engine tested offline on a synthetic tone, preset code syntax-checked against JUCE 8.0.6 only, not built, not heard)
+- Appended after the old presets (their numbers are unchanged): Car Pass Left to Right / Right to Left, Passes Your Right (front to back), Passes Your Left (back to front), Motorbike, Jet, Helicopter, Train, Bullet Whiz, Creature Rushes Past, Runs Through You (rear to front), Pass and Return (there and back, loops), Pass Every 4 Beats (tempo-locked). Each is a Line motion with Doppler, air and the distance delay on, one pass per transport start (restart on play). Defined in `PanFlyby.h`, test `tests/flyby_test.cpp`.
+- Test numbers (1 kHz tone): the closest approach is 0 to 11 m, the loudest point falls at 50 % of the pass, pitch drops from about +200 cents to -200 cents for a car (physical for about 18 m/s) and much more for the jet (about 160 m/s) and bullet. The speeds, distances and spreads are my estimates of how such things pass; the level falls with distance by design (the jet is about 20 dB down at its closest), so trim Output to taste. Tell me which ones are too fast, too quiet or too wide.
+- Jet and Bullet Whiz run near the speed of sound in the model: their Doppler is exaggerated on purpose.
+
+### Scribe 1.2.0: metadata, CHECK tab, guesses and recents (2026-11-21; engine tested offline on synthetic WAVs and names; editor syntax-checked against JUCE 8.0.6 only, not built, not seen)
+- **Metadata:** the category, FX name, description, keywords, Creator and Source IDs are written into the WAV as an iXML chunk (`ScribeWav.h`; audio and other chunks copied byte for byte, an existing iXML replaced; RF64 and open-ended WAVs are copied as they are with a note). Recordings get it too. Description and keywords are metadata only. The `USER_*` tag names are from memory: check them against the UCS metadata notes, and open one file in a library tool.
+- **CHECK tab:** drop any WAVs; each row says OK or what is wrong with its UCS name; SEND BAD ONES TO RENAME moves them over with an FX name from the old name.
+- **GUESS chips** (a category from the first file's old name, e.g. `door_creak_03` -> DOORCreak) and **RECENT chips** (last 8 categories, remembered). FX FROM FILES gives every file an FX name from its old name. The guess is a first word-matching pass and is not tuned: `footsteps_gravel_run` gives FEETAnml first.
+- Window 780 x 720.
+
+### Scribe 1.1.0: the Grimoire look (2026-11-21; syntax-checked against JUCE 8.0.6 only, not built, not seen)
+- New window: soot ground, engraved fonts, a colour-coded ribbon of the next file name (CatID gold, FX name bone, Creator ember, Source, User data), a pulsing drop zone, a wax seal stamped after a write, and in EXPORT a recording halo, timer and level meter. Peak meter reads the audio only.
+
+### Scribe 1.0.0: UCS file renamer and exporter, free (2026-11-21; naming engine tested offline, editor and processor not compiled (no JUCE here), not heard or seen)
+- Group `standalones`, own code (no kit). RENAME: drop WAVs (or Browse...), search the official UCS v8.2.1 list (`SkUcs.h`), fill FX name, Creator ID, Source ID and optional fields, see every output name live, write renamed copies to a folder (originals never touched, existing files never replaced; per-file FX name by double-click; numbering). EXPORT: records what passes through to a 24-bit WAV named with the UCS fields, numbered per take. Audio is never changed. Creator and Source ID are remembered in `Scribe.settings` (Audio Summoner app-data folder).
+- The filename pattern (`CatID(-UserCategory)_(VendorCategory-)FXName_CreatorID_SourceID(_UserData)`) is from memory; the UCS spec page could not be fetched. Check it at universalcategorysystem.com. Note `WEAPGun` is not a CatID in v8.2.1 (rifles are `GUNRif`).
+- Engine: `ScribeName.h` (namespace `scribe`), test `tests/scribe_test.cpp`. Not done: BWF/iXML metadata, a standalone app target.
+- To do: a first build (send compile errors in one batch), then try drag-and-drop in the real DAWs, and a recording at stop.
 
 ### Lich 1.18.0: quieter noise, steadier level, mix-ready; all presets remade (2026-11-20; engine tested offline on synthetic voices only, not heard, window drawn on Linux)
 - Why it was quiet and noisy (measured on a synthetic speech-like voice): preset levels ranged from -10.9 to +8.4 dB against the input (a 19 dB spread; Auto Level measured plain power, so deep or thin creatures landed differently), the old gate (-60 dB, fixed) let ordinary room noise through (-52 dBFS room noise came out at +6.8 dB in the worst preset), compressors and drives lifted the floor between words, Rot's bit crushing put 40 dB more energy above 10 kHz, and Spirit, Hiss, Pre-Whisper and Idle were unfiltered noise or fizz.

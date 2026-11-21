@@ -1,20 +1,25 @@
-# Augur: one recording of an ambience becomes an ambience that never loops
+# Augur: the room-tone filler
 
-Group `alternative`, a Rite (an augur's night sky on an old black card). Licence product 44 (`augur`). Engine: `plugins/alternative/Augur/Source/AugurDsp.h` (namespace `aug`, plain C++); test `plugins/alternative/Augur/tests/t_aug.cpp`. Engine tested offline on synthetic input; the editor is not compiled (no JUCE here); not built or heard.
+Group `alternative`, a Rite (licence product 44, unchanged). Engine `AugurDsp.h` (namespace `aug`, plain C++), test `tests/t_aug.cpp`. 2.0.0 replaced the old ambience-event engine completely.
 
-## Use
-Drop a long ambience on the card (forest, city, wind, a room, the sea; up to 45 s, mono is kept), or press **ARM INPUT** and play it on the track. Augur reads it once, then plays an endless version by itself (it does not need input). **OMEN NOW** (or a double-click on the card) places one event at once; **NEW ORDER** rerolls the order and timing; Lock Randomness keeps them. Gear: Width, Shuffle, Dry, Output, Ceiling, LOAD FILE, FORGET SOUND.
+## What it is for
+A dialogue edit cuts between takes, and the room under the voice stops with the cut: the track drops to silence, or to a different room. Augur learns the room's quiet sound once and tops the floor back up wherever the track holds less than that. Full in a gap, nothing under a voice, partial where the track already holds some of it.
 
-## How it works
-1. **Find.** 10 ms frames of level; the **floor** is a one-second minimum smoothed over half a second. A frame is **active** when it is **Sensitivity** dB above the floor (and above -70 dBFS). Active frames with gaps under 40 ms are one **event**, given a 20 ms lead-in and a tail that runs until the level is back within 4 dB of the floor (at most 600 ms), and at most 3 s long; under 30 ms is dropped. Up to 64 are kept (the strongest), in time order. Each gets a **brightness** (zero crossings per sample, 0 to 1) and a **rarity** (the fewest events in any length-and-brightness bin divided by the count in its own bin, so every kind of event has the same total weight at Rarity 100 %).
-2. **Bed.** The recording with each event replaced by an equal-length clean stretch taken from just before it (or after it, or the nearest clean place), with 30 ms equal-power crossfades at both edges; a soft gate down to the floor where there is no clean stretch. A stretch with no event is bit-exact.
-3. **Play the bed.** Two read heads; every **Shuffle** seconds (a little random) the second head starts at a random place at least a quarter of the sound (or a segment) away and the heads crossfade equal-power over up to two seconds. **Width** reads the right channel up to 90 ms later than the left.
-4. **Direct the events.** The gap to the next is `mean x ((1 - Regularity) x Exp(1) + Regularity)` with `mean = 60 / Rate` (at least 0.4 s). The pick is weighted `(1 - Rarity) + Rarity x rarity score` and never one of the last three. A placed event is read from the original recording at a speed of up to ±2 semitones x **Spread**, a level of ±3 dB x Spread, a place left or right by Spread, and a distance drawn up to **Distance** (quieter by up to 9 dB, low-passed from 17 kHz down to 1.2 kHz). Six at once at most.
-5. **Out.** Dry + bed x Bed + events x Events, Output, a look-ahead limiter at the Ceiling (1.5 ms latency).
-Sensitivity changes re-find the events and rebuild the bed 0.3 s after you stop turning it (the old bed plays meanwhile).
+## Teaching it a room
+- Drop a few seconds of room tone on the card (a file, up to 30 s), or press LEARN, play it on the track and press LEARN again.
+- Or switch on Auto Learn: it picks the quiet moments out of the dialogue itself (10 ms frames that are not silence and no more than 4 dB over a running floor that rises 0.3 dB a second; runs of them are kept, the first frame of each skipped; it keeps the first 20 s and re-measures at 1, 2, 4, 8 and 16 s). Turning it on starts a new lesson.
+- The recording is measured in nine octave bands (62.5 Hz to 16 kHz): the average power of each, and how steady the whole is (the spread of 50 ms frame levels). The status line says if a word or a bump seems to be in it.
 
-## Numbers (synthetic, `t_aug.cpp`)
-8 placed events all found (9 found); every event at least 23.6 dB down in the bed; Rate 10 per minute placed 11; Regularity 100 % spread 0.000 s, 0 % 5.4 s; Rarity 100 % takes the rare kind from 20 % to 47 % of the picks; Sensitivity 3 / 8 / 18 dB found 32 / 9 / 8 events; Distance 100 % takes 8.9 dB off the highs; 212x real time.
+## How it fills
+- The track (L + R) is measured in the same nine bands: mean square over a couple of periods of the band, up at once, down 30 dB over **Return**.
+- Gain of a band = sqrt (1 - input power / learned power), times **Fill**. Silence gives 1, a band that already holds the floor gives 0. **Level** moves the learned floor.
+- **Duck** is about the time for a band's tone to be 40 dB down when sound arrives. **Look-ahead** (Off, 10, 20, 40 ms; default 20) delays the track by that much (reported as latency) so the tone has left before the sound.
+- The tone is the recording played without end: a grain reader that, every **Grain** seconds, crossfades to another place, choosing among six random places the one that lines up best with what is playing (so a 60 Hz hum stays a hum), crossfading equal-power for unlike places and linear for matching ones. The right side has its own reader; **Width** blends. Nine peaking filters set each band's gain, one overall gain follows the loudest band, **Tilt** darkens or brightens.
+- **Tone Only** plays just what is added.
+- The track itself is never altered (only delayed).
 
-## Not done
-A render of a never-looping file to drag out (an `ExportSet`, as Quarrel and Plate have); stereo in memory (it is mono); a view of the events with their times for editing (drop one, keep one). To tune from real recordings: whether Sensitivity finds the events you would, whether the bed holds traces of removed events, whether the crossfade shows on tonal ambiences (hum), and whether Rarity needs a different curve.
+## Tested (synthetic noise with a 60 Hz hum as the room, band-limited noise as the voice)
+Gaps filled to within 0.2 dB of the learned floor in bands 2 to 7; tone 17 to 25 dB down before a line arrives; nothing added under a line that holds the room; back to the floor within 1.4 s of a line's end at Return 250 ms; a room already present at its floor gets no doubling; a room 6 dB under the floor is topped up to within 1.4 dB; no repeat (correlation 0.07 at 3, 6 and 12 s), level within 0.5 dB over 30 s, hum within 0.5 dB; Auto Learn finds the floor within 0.1 dB across dialogue; same seed repeats; 0.3 % of one core. These show the maths. They do not show how it sounds on a real room (breath, mouth noise, a changing room, a hum that drifts).
+
+## To do
+A first build, then audition on real dialogue edits (room-tone jumps at cuts, noisy rooms, rooms with a hum, a train passing in the learned stretch) and tune from notes. Known limits: a learned room is one fixed colour (it does not follow a room that changes), the tone is a recording played in new order so a recording of a few seconds will start to sound repeated, and the input is measured as a mono sum.
