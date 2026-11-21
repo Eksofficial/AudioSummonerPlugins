@@ -74,7 +74,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Shroom | 1.2.4 |
 | | | Rift | 1.1.1 |
 | | | Fracture | 1.0.0 |
-| | | Tumbler | 1.0.0 |
+| | | Tumbler | 1.0.1 |
 | | | Brownout | 1.0.0 |
 | | | Augur | 2.0.0 |
 | | | Puppeteer | 1.4.5 |
@@ -91,6 +91,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Tumbler 1.0.1: the chip no longer says RENDERING THE SEQUENCE... with nothing loaded (2026-11-21)
+- Found in the screenshot pass: with no recordings the drag chip showed its busy text. It now shows it only while a sequence is really being made. Same fix as Temper 1.1.1.
 
 ### Masquerade 1.6.0: a mood (2026-11-21; engine tested offline on a synthetic voice, the new card not compiled (no JUCE here), not heard)
 - **THE MOOD** card (a seventh card; five parameters appended, kept by presets: **Mood Intensity**, **Calm - Panicked**, **Healthy - Injured**, **Fresh - Exhausted**, **Friendly - Hostile**). At Intensity 0 the sound is exactly 1.5.4's (checked bit for bit). The axes move the existing controls together, as a feeling does (the calm, healthy, fresh and friendly sides move a third as far): Panicked +2.5 st, rate x1.18, breath +25, tremor; Injured -0.6 st, rate x0.88, breath +35, duller, trembling and uneven; Exhausted rate x0.80, breath +40, intonation -35, duller; Hostile -1 st, formant -4 %, less breath, a little rough. Two new things inside the pitch contour: a **tremor** (a 4 to 6.5 Hz shake, up to 48 cents) and an **unevenness** (a new pitch every 10 ms, smoothly, up to 50 cents), seeded, so a take repeats. One Puppeteer macro on Intensity can drive many instances. Not done: a creak (every other period lower and quieter), and a Fearful axis (Panicked covers it).

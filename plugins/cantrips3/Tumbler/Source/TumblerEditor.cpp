@@ -256,7 +256,7 @@ TumblerEditor::TumblerEditor (TumblerProcessor& p)
     chip.readyText = "DRAG THE SEQUENCE";
     chip.busyText = "RENDERING THE SEQUENCE...";
     chip.files = [this] { return set.files(); };
-    chip.busy = [this] { return set.busy(); };
+    chip.busy = [this] { for (bool f : stage.filled) if (f) return set.busy(); return false; };   // idle with no recordings: not "rendering"
     chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
     chip.setTooltip ("Drag the files into your DAW or game project: the whole sequence, from a fresh mechanism to the open door, once per variation (Variations, in the gear). Stereo files. Right-click to save a copy.");
     setDragSet (chip);
