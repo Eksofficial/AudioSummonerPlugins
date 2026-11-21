@@ -27,8 +27,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.4.3 | Gauntlet | 1.13.4 |
 | Upmix71 | 1.6.3 | Castbound | 1.12.3 |
-| Matterize | 1.5.4 | Leviathan | 1.11.5 |
-| Warband | 1.7.1 | Loot | 2.2.0 |
+| Matterize | 1.5.4 | Leviathan | 1.11.6 |
+| Warband | 1.7.1 | Loot | 2.2.1 |
 | Beastiary | 1.13.3 | Lich | 1.18.0 |
 | Siegecraft | 2.3.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.14.4 |
@@ -40,43 +40,43 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.4.2 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.8.3 |
-| Legion | 3.3.3 | Corruption | 1.8.4 |
-| Inferno | 1.6.0 | Congregation | 1.9.3 |
-| Liturgy | 1.11.4 | Ono | 1.8.4 |
-| Harbinger | 1.16.4 | Grindstone | 1.9.3 |
-| | | Tongues | 1.8.4 |
-| | | Ouroboros | 1.10.3 |
+| Legion | 3.3.3 | Corruption | 1.8.5 |
+| Inferno | 1.6.0 | Congregation | 1.9.4 |
+| Liturgy | 1.11.4 | Ono | 1.8.5 |
+| Harbinger | 1.16.4 | Grindstone | 1.9.4 |
+| | | Tongues | 1.8.5 |
+| | | Ouroboros | 1.10.4 |
 | | | Farcall | 2.7.5 |
-| | | Penrose | 1.7.3 |
+| | | Penrose | 1.7.4 |
 | | | Changeling | 1.10.1 |
 | | | Wayfarer | 1.6.4 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.9.4 |
-| | | Plate | 1.7.3 |
-| | | Undercroft | 1.8.3 |
+| | | Quarrel | 1.9.5 |
+| | | Plate | 1.7.4 |
+| | | Undercroft | 1.8.4 |
 | | | Conflux | 1.17.3 |
 | | | Vessel | 1.14.0 |
 | | | Exorcist | 1.4.4 |
 | | | Herald | 1.2.5 |
 | | | Coven | 1.5.6 |
 | | | Masquerade | 1.6.0 |
-| | | Aether | 1.6.0 |
+| | | Aether | 1.6.1 |
 | | | Reaver | 1.7.0 |
-| | | Revenant | 1.6.4 |
+| | | Revenant | 1.6.5 |
 | | | Slumber | 0.8.6 |
 | | | Canopy | 1.3.0 |
 | | | Leyline | 1.2.4 |
-| | | Hallmark | 1.1.3 |
-| | | BellOfSilence | 1.3.4 |
-| | | Aeolus | 1.2.2 |
-| | | Temper | 1.1.4 |
-| | | Shroom | 1.2.4 |
-| | | Rift | 1.1.1 |
-| | | Fracture | 1.0.0 |
-| | | Tumbler | 1.0.0 |
-| | | Dwindling | 1.0.0 |
-| | | Augur | 2.0.0 |
+| | | Hallmark | 1.1.4 |
+| | | BellOfSilence | 1.3.5 |
+| | | Aeolus | 1.2.3 |
+| | | Temper | 1.1.5 |
+| | | Shroom | 1.2.5 |
+| | | Rift | 1.1.2 |
+| | | Fracture | 1.0.1 |
+| | | Tumbler | 1.0.2 |
+| | | Dwindling | 1.0.1 |
+| | | Augur | 2.0.1 |
 | | | Puppeteer | 1.4.5 |
 | | | Whorl | 1.2.0 |
 | | | Atlas | 1.5.0 |
@@ -91,6 +91,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Rite settings drawer and About text fixes (2026-11-21; kit fix, 24 Rite plugins bumped by a patch)
+- Found by drawing every popup and secondary page (`tools/screenshots/run-popups.sh`, new): in a Rite's settings drawer a long page (Temper has 14 rows) pushed the button row (NEW SEEDS, LOAD FILE, FORGET SOUND) half out of the drawer, and four buttons (Revenant) ran off the right edge; the "About this Rite" text was cut off at the bottom when long (Temper). The rows tighten further (floor 20 px, was 23), the buttons share the width and stay inside, and the About text steps its size down until all of it shows. Drawn on Linux; not seen in a host. Plugins: Aeolus, Aether, Augur, BellOfSilence, Dwindling, Congregation, Corruption, Fracture, Grindstone, Hallmark, Leviathan, Loot, Ono, Ouroboros, Penrose, Plate, Quarrel, Revenant, Rift, Shroom, Temper, Tongues, Tumbler, Undercroft.
+- Not fixed, not understood: in the screenshot tool Vessel's gear popup is cut off where its plate ends (the other plugins' popups are not); the same code opens the same kind of popup in every plugin, so it needs a look in a real window first.
+
+### Tumbler 1.0.1: the chip no longer says RENDERING THE SEQUENCE... with nothing loaded (2026-11-21)
+- Found in the screenshot pass: with no recordings the drag chip showed its busy text. It now shows it only while a sequence is really being made. Same fix as Temper 1.1.1.
 
 ### Masquerade 1.6.0: a mood (2026-11-21; engine tested offline on a synthetic voice, the new card not compiled (no JUCE here), not heard)
 - **THE MOOD** card (a seventh card; five parameters appended, kept by presets: **Mood Intensity**, **Calm - Panicked**, **Healthy - Injured**, **Fresh - Exhausted**, **Friendly - Hostile**). At Intensity 0 the sound is exactly 1.5.4's (checked bit for bit). The axes move the existing controls together, as a feeling does (the calm, healthy, fresh and friendly sides move a third as far): Panicked +2.5 st, rate x1.18, breath +25, tremor; Injured -0.6 st, rate x0.88, breath +35, duller, trembling and uneven; Exhausted rate x0.80, breath +40, intonation -35, duller; Hostile -1 st, formant -4 %, less breath, a little rough. Two new things inside the pitch contour: a **tremor** (a 4 to 6.5 Hz shake, up to 48 cents) and an **unevenness** (a new pitch every 10 ms, smoothly, up to 50 cents), seeded, so a take repeats. One Puppeteer macro on Intensity can drive many instances. Not done: a creak (every other period lower and quieter), and a Fearful axis (Panicked covers it).
