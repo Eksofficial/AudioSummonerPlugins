@@ -39,12 +39,11 @@ namespace
     }
 
     const char* const kAbout =
-        "Augur listens to a long ambience once (forest, city, wind, a room, the sea) and then makes a version that never loops. It finds the one-off events in it (a bird call, a knock, a drip, a distant shout), takes them out to leave the quiet bed, plays the bed without end, and places the events back by rules.\n\n"
-        "Drop a sound on the card, or press ARM INPUT and play the ambience on the track (up to 45 seconds).\n\n"
-        "Rate is how many events a minute. Regularity is how steady the timing is (0 random, 100 like a clock). Rarity favours the unusual events, so the rare one comes back more often than it did. Spread varies each event (pitch up to about two semitones, level, place). "
-        "Distance makes them sound further away (duller and quieter). Sensitivity is how far above the bed a sound must rise to count as an event: lower finds more. Events and Bed are the two levels. In the gear: Width, Shuffle (how long the bed plays one stretch before moving to another), Dry.\n\n"
-        "OMEN NOW places one event right away. NEW ORDER picks a different order and timing; Lock Randomness keeps it.\n\n"
-        "On the card: your recording is the ring, read clockwise from the top. Each event found is a mark on it (further out when longer, paler when brighter, bigger and haloed when rare). When one is placed, a bird flies to its mark.";
+        "Augur fills the gaps that dialogue edits leave. When you cut between takes, the room under the voice stops and the track drops to silence for a moment. Augur learns the room's quiet sound once, then tops the floor back up wherever the track has less than that: full in a gap, nothing under a voice.\n\n"
+        "Teach it a room: drop a few seconds of room tone on the card (a file, or LEARN and play it on the track, press LEARN again to stop), or switch on Auto Learn and let it pick the quiet moments out of the dialogue itself (it keeps the first 20 seconds). Longer is better; a steady stretch with no breaths or words in it is best.\n\n"
+        "Level sets how loud the room is against what it learned. Fill is how completely a gap is filled. Duck is how fast the tone steps aside when a sound arrives, and Look-ahead delays the track a little so it is already gone before the word starts. Return is how long it waits after a sound before coming back. Tilt makes the room darker or brighter. Width is how wide it is. Grain is how long one stretch of the recording plays before it moves to another place, so it never loops. "
+        "TONE ONLY (or a double-click on the card) plays just what is being added, so you can hear it.\n\n"
+        "On the card: the nine spokes are the room from low to high. The pale mark is the floor it learned, the cream bar is what the track holds now, the gold light is the filling.";
 }
 
 juce::AudioProcessorEditor* AugurTraits::createEditor (sk::SkProcessorBase& p)
@@ -160,21 +159,18 @@ void AugurStage::build()
 
 void AugurStage::stageWheel (juce::Point<float>, const juce::MouseWheelDetails& w)
 {
-    setParam (pRate, param (pRate) + w.deltaY * 12.0f);
+    setParam (pLevel, param (pLevel) + w.deltaY * 6.0f);
 }
 
-void AugurStage::update (float dt)
+void AugurStage::update (float)
 {
     if (typed.copyView (view)) haveView = true;
     if (! haveView) return;
-    bedSm += (view.bed - bedSm) * 0.25f;
-    evSm += (view.events - evSm) * 0.25f;
-    for (int i = 0; i < kMaxEv; ++i)
+    fillSm += (view.fill - fillSm) * 0.25f;
+    for (int b = 0; b < kBands; ++b)
     {
-        const float f = view.flash[(size_t) i];
-        if (f > lastFlash[(size_t) i] + 0.2f) fly[(size_t) i] = 1.0f;   // a new placement
-        lastFlash[(size_t) i] = f;
-        fly[(size_t) i] = std::max (0.0f, fly[(size_t) i] - dt * 1.2f);
+        inSm[(size_t) b] += (view.in[(size_t) b] - inSm[(size_t) b]) * 0.3f;
+        gSm[(size_t) b] += (view.gain[(size_t) b] - gSm[(size_t) b]) * 0.3f;
     }
 }
 
@@ -188,73 +184,71 @@ void AugurStage::draw (juce::Graphics& g)
 
     g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
 
-    // the mist: wavering lines under the sky, calmer and brighter with the bed
+    // the mist: wavering lines under the sky, brighter while tone is being added
     for (int k = 0; k < 5; ++k)
     {
         juce::Path m;
         const float y0 = kCy + 150.0f + 7.0f * (float) k;
         for (float x = 40.0f; x <= kCardW - 40.0f; x += 6.0f)
         {
-            const float y = y0 + (2.0f + 3.0f * bedSm) * std::sin (x * 0.03f + t * (0.4f + 0.1f * (float) k) + (float) k);
+            const float y = y0 + (2.0f + 3.0f * fillSm) * std::sin (x * 0.03f + t * (0.4f + 0.1f * (float) k) + (float) k);
             if (x == 40.0f) m.startNewSubPath (x, y); else m.lineTo (x, y);
         }
-        g.setColour (P.accent.withAlpha (0.08f + 0.22f * bedSm - 0.012f * (float) k));
+        g.setColour (P.accent.withAlpha (0.05f + 0.35f * fillSm - 0.012f * (float) k));
         g.strokePath (m, juce::PathStrokeType (1.0f));
     }
 
-    glow (g, c, 120.0f, P.glow, 0.03f + 0.10f * evSm);
+    const bool sound = haveView && view.hasSound;
+    float top = -200.0f;
+    if (sound) for (int b = 0; b < kBands; ++b) top = std::max (top, view.tone[(size_t) b]);
+    auto len = [&] (float db) { return std::clamp ((db - (top - 36.0f)) / 36.0f, 0.0f, 1.0f); };   // 36 dB of the room, from the quietest
 
-    const int n = haveView ? view.nEvents : 0;
-    if (haveView && view.hasSound)
+    // nine spokes: the room from low (the top, clockwise) to high
+    for (int b = 0; b < kBands; ++b)
     {
-        for (int i = 0; i < n; ++i)
-        {
-            const float ang = kTwoPi * ((float) i + 0.5f) / (float) std::max (1, n);
-            const float r = 70.0f + 56.0f * std::min (1.0f, view.len[(size_t) i] / 1.2f);
-            const auto q = onCircle (c, r, ang);
-            const float bright = view.bright[(size_t) i], rare = view.rarity[(size_t) i];
-            const auto col = juce::Colour (0xff8a5a3c).interpolatedWith (juce::Colour (0xfff0e3b0), bright);
-            const float sz = 2.2f + 3.6f * rare;
-            const float fl = std::max (view.flash[(size_t) i], fly[(size_t) i]);
-            if (rare > 0.6f) { g.setColour (col.withAlpha (0.35f)); g.drawEllipse (q.x - sz - 2.5f, q.y - sz - 2.5f, (sz + 2.5f) * 2.0f, (sz + 2.5f) * 2.0f, 0.8f); }
-            glow (g, q, 10.0f + 14.0f * fl, P.glow, 0.05f + 0.7f * fl);
-            g.setColour (col.withAlpha (0.55f + 0.45f * fl));
-            g.fillEllipse (q.x - sz * 0.5f, q.y - sz * 0.5f, sz, sz);
-            if (fly[(size_t) i] > 0.0f)   // the bird: a small chevron flying out from the eye
-            {
-                const float u = 1.0f - fly[(size_t) i];
-                const juce::Point<float> b (c.x + (q.x - c.x) * u, c.y + (q.y - c.y) * u - 12.0f * std::sin (kPi * u));
-                const float wing = 3.0f + 1.5f * std::sin (t * 30.0f);
-                juce::Path bird; bird.startNewSubPath (b.x - 5.0f, b.y - wing); bird.lineTo (b.x, b.y); bird.lineTo (b.x + 5.0f, b.y - wing);
-                g.setColour (P.accent2.withAlpha (std::sin (kPi * u)));
-                g.strokePath (bird, juce::PathStrokeType (1.3f));
-            }
-        }
+        const float ang = kTwoPi * ((float) b + 0.5f) / (float) kBands;
+        const float r0 = 66.0f, span = 62.0f;
+        const auto a0 = onCircle (c, r0, ang);
+        g.setColour (P.line.withAlpha (0.7f));
+        g.drawLine (a0.x, a0.y, onCircle (c, r0 + span, ang).x, onCircle (c, r0 + span, ang).y, 0.8f);
+        if (! sound) continue;
+        const auto floorP = onCircle (c, r0 + span * len (view.tone[(size_t) b]), ang);
+        const auto inP = onCircle (c, r0 + span * len (inSm[(size_t) b]), ang);
+        g.setColour (P.accent.withAlpha (0.55f));                          // the learned floor: a pale mark
+        g.drawEllipse (floorP.x - 3.5f, floorP.y - 3.5f, 7.0f, 7.0f, 1.2f);
+        g.setColour (P.accent2.withAlpha (0.85f));                         // what the track holds now
+        g.drawLine (a0.x, a0.y, inP.x, inP.y, 3.0f);
+        const float gain = gSm[(size_t) b];
+        glow (g, floorP, 6.0f + 14.0f * gain, P.glow, 0.05f + 0.8f * gain);   // the filling
+        g.setColour (P.glow.withAlpha (0.25f + 0.75f * gain));
+        g.fillEllipse (floorP.x - 2.2f, floorP.y - 2.2f, 4.4f, 4.4f);
     }
 
-    // the eye in the middle: opens with the sound it is watching
-    const float open = haveView && view.hasSound ? 0.45f + 0.55f * std::min (1.0f, evSm * 2.0f + bedSm) : 0.25f;
+    // the eye in the middle: opens as the room is filled
+    const float open = sound ? 0.3f + 0.7f * std::min (1.0f, fillSm * 2.0f) : 0.18f;
     juce::Path eye;
     eye.startNewSubPath (c.x - 26.0f, c.y);
     eye.quadraticTo (c.x, c.y - 22.0f * open, c.x + 26.0f, c.y);
     eye.quadraticTo (c.x, c.y + 22.0f * open, c.x - 26.0f, c.y);
     g.setColour (P.bg.withAlpha (0.9f)); g.fillPath (eye);
     g.setColour (P.accent.withAlpha (0.9f)); g.strokePath (eye, juce::PathStrokeType (1.5f));
-    glow (g, c, 12.0f, P.glow, 0.25f + 0.6f * evSm);
+    glow (g, c, 12.0f, P.glow, 0.1f + 0.7f * fillSm);
     g.setColour (P.accent2.withAlpha (0.8f)); g.fillEllipse (c.x - 4.0f, c.y - 4.0f, 8.0f, 8.0f);
 
-    // recording: a gold arc fills round the sky
-    if (haveView && view.recording)
+    // learning: a gold arc fills round the sky
+    if (haveView && view.learning)
     {
         juce::Path a; a.addCentredArc (c.x, c.y, 140.0f, 140.0f, 0.0f, 0.0f, kTwoPi * std::min (1.0f, view.recProgress), true);
         g.setColour (P.accent.withAlpha (0.8f)); g.strokePath (a, juce::PathStrokeType (2.0f));
     }
 
-    if (haveView && ! view.hasSound)
+    if (haveView && ! sound)
     {
         g.setColour (P.dim.withAlpha (0.9f));
         g.setFont (cinzel (12.0f));
-        g.drawFittedText (view.recording ? "Listening..." : (view.analysing ? "Reading the sky..." : (dropping ? "Let go to listen" : "Drop an ambience here, or press ARM INPUT")),
+        g.drawFittedText (view.learning ? "Listening to the room... press LEARN again to stop"
+                                        : (view.analysing ? "Measuring the room..." : (dropping ? "Let go to learn this room"
+                                        : (view.autoOn ? "Listening for the quiet moments..." : "Drop a room tone here, or press LEARN and play a few seconds of it"))),
                           juce::Rectangle<int> ((int) c.x - 150, (int) c.y + 40, 300, 40), juce::Justification::centred, 2, 0.9f);
     }
     if (dropping) { g.setColour (P.accent.withAlpha (0.6f)); g.drawRect (juce::Rectangle<float> (18.0f, 18.0f, kCardW - 36.0f, kCardH - 36.0f), 1.5f); }
@@ -266,29 +260,27 @@ AugurEditor::AugurEditor (AugurProcessor& p)
 {
     setStage (stage);
 
-    static const struct { int param; const char* label; } dials[8] = {
-        { pRate, "Rate" }, { pRegular, "Regularity" }, { pRarity, "Rarity" }, { pSpread, "Spread" },
-        { pDistance, "Distance" }, { pSense, "Sensitivity" }, { pEvents, "Events" }, { pBed, "Bed" } };
-    for (int i = 0; i < 8; ++i) nodes8[(size_t) i] = node (dials[i].param, dials[i].label, 45.0f * (float) i, i == 4 ? 152.0f : 164.0f);   // the bottom label stays off the frame
+    static const struct { int param; const char* label; } dials[7] = {
+        { pLevel, "Level" }, { pFill, "Fill" }, { pDuck, "Duck" }, { pReturn, "Return" },
+        { pTilt, "Tilt" }, { pWidth, "Width" }, { pGrain, "Grain" } };
+    for (int i = 0; i < 7; ++i) nodes7[(size_t) i] = node (dials[i].param, dials[i].label, 360.0f * (float) i / 7.0f, (i == 3 || i == 4) ? 152.0f : 164.0f);   // the bottom labels stay off the frame
 
-    armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
-    armButton->setTooltip ("Arm, then play the ambience on the track (up to 45 seconds): it is recorded and read. Click again to cancel.");
-    button ("OMEN NOW", [this] { typed.sendCommand (cmdOmen); })->setTooltip ("Place one event right now (double-click the card does the same).");
-    button ("NEW ORDER", [this] { typed.reroll(); })->setTooltip ("A different order and timing of the events. Lock Randomness keeps the ones you have.");
+    armButton = button ("LEARN", [this] { typed.sendCommand (cmdLearn); });
+    armButton->setTooltip ("Press, play a few seconds of the room's quiet sound on the track, press again to stop (up to 30 seconds). Longer and steadier is better.");
+    button ("FORGET", [this] { typed.sendCommand (cmdForget); })->setTooltip ("Forget the room that was learned.");
+    button ("TONE ONLY", [this] { typed.setParamFromUi (pSolo, typed.getParam (pSolo) > 0.5f ? 0.0f : 1.0f); })->setTooltip ("Hear only the room tone being added (a double-click on the card does the same).");
 
     stage.onFile = [this] (const juce::File& f)
     {
         juce::String err;
-        if (sound.load (f, err)) msg = "Listening to: " + f.getFileNameWithoutExtension();
+        if (sound.load (f, err)) msg = "Learning the room from: " + f.getFileNameWithoutExtension();
         else msg = err;
         msgTicks = 30;
     };
 
-    setting (pWidth, "Width");
-    setting (pShuffle, "Shuffle");
-    setting (pDry, "Dry");
-    setting (pOutput, "Output");
-    setting (pCeiling, "Ceiling");
+    setting (pLook, "Look-ahead");
+    setting (pAuto, "Auto Learn");
+    setting (pSolo, "Tone Only");
     outputSettings();
     settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
     settingButton ("FORGET SOUND", [this] { sound.forget(); });
@@ -302,12 +294,10 @@ void AugurEditor::tick()
         sound.poll (v.memVersion);
         if (lastCaptures >= 0 && v.captures != lastCaptures) sound.captured();
         lastCaptures = v.captures;
-        armButton->setToggleState (v.armed || v.recording, juce::dontSendNotification);
-        armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
-        nodes8[0]->lit = v.events;
-        nodes8[7]->lit = v.bed;
-        nodes8[0]->repaint();
-        nodes8[7]->repaint();
+        armButton->setToggleState (v.learning, juce::dontSendNotification);
+        armButton->setButtonText (v.learning ? "STOP" : "LEARN");
+        nodes7[1]->lit = v.fill;
+        nodes7[1]->repaint();
     }
     if (msgTicks > 0) --msgTicks;
 }
@@ -316,11 +306,12 @@ void AugurEditor::status (juce::String& s)
 {
     if (msgTicks > 0 && msg.isNotEmpty()) { s = msg; return; }
     const auto& v = stage.view;
-    if (! stage.haveView) { s = "Drop an ambience on the card, or arm input"; return; }
-    if (v.recording) { s = "Recording... play the ambience"; return; }
-    if (v.armed) { s = "Armed: play the ambience on the track"; return; }
-    if (v.analysing) { s = "Reading the sky..."; return; }
-    if (! v.hasSound) { s = "Drop an ambience on the card (up to 45 s), or arm input"; return; }
-    s = juce::String (v.nEvents) + (v.nEvents == 1 ? " event" : " events") + " found in " + juce::String (v.seconds, 1) + " s";
-    if (v.nEvents == 0) s += ": lower Sensitivity to find more";
+    if (! stage.haveView) { s = "Drop a room tone on the card, or press LEARN"; return; }
+    if (v.learning) { s = "Listening to the room... press STOP when you have enough"; return; }
+    if (v.analysing) { s = "Measuring the room..."; return; }
+    if (v.autoOn && ! v.hasSound) { s = "Auto Learn: listening for the quiet moments"; return; }
+    if (! v.hasSound) { s = "Drop a room tone on the card (up to 30 s), press LEARN, or switch on Auto Learn"; return; }
+    s = "Room learned: " + juce::String (v.seconds, 1) + " s" + (v.autoOn ? " so far (Auto Learn)" : "");
+    if (v.steady < 0.5f) s += ". It is not steady: a word or a bump is in it. Try a quieter stretch";
+    else if (v.seconds < 2.0f) s += ". Short: a longer stretch will sound less repeated";
 }

@@ -11,11 +11,11 @@ struct AugurTraits
     static constexpr sk::lic::Product product = sk::lic::augur;
     static constexpr bool hasMemory = true;   // your ambience is saved with the session
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
-    static constexpr int kCeilingParam = aug::pCeiling;
+    static constexpr int kCeilingParam = -1;   // no limiter: the tone only fills gaps
     static const sk::ParamInfo* params() { return aug::kParams; }
     static const std::vector<sk::Preset>& presets() { return aug::presets(); }
     static const char* name() { return "Augur"; }
-    static double tailSeconds() { return 2.0; }
+    static double tailSeconds() { return 0.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return aug::help (i); }
 };

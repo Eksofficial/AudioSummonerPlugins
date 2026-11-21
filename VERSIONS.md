@@ -74,7 +74,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Shroom | 1.2.4 |
 | | | Rift | 1.1.1 |
 | | | Visage | 1.1.4 |
-| | | Augur | 1.1.4 |
+| | | Augur | 2.0.0 |
 | | | Puppeteer | 1.4.5 |
 | | | Whorl | 1.2.0 |
 | | | Atlas | 1.4.2 |
@@ -89,6 +89,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Augur 2.0.0: reworked completely into a room-tone filler (2026-11-21; engine tested offline on synthetic rooms and voices, editor syntax-checked against JUCE 8.0.6 only, not built, not heard)
+- The ambience-event engine is gone (Rate, Regularity, Rarity, Spread, Distance, Sensitivity, Events, Bed, Shuffle, Dry, Output, Ceiling; OMEN NOW, NEW ORDER). Augur now learns a room's quiet sound (a dropped file, LEARN, or Auto Learn from the quiet moments of the dialogue) and tops the floor up in the gaps dialogue edits leave. Parameters: Level, Fill, Duck, Return, Look-ahead, Tilt, Width, Grain, Auto Learn, Tone Only. Eleven presets. Latency follows Look-ahead. Same card, same licence product, Puppeteer link kept (the parameters are new). Design, tests and limits: `docs/AUGUR.md`.
+- Old sessions: the old parameters no longer exist, so an old project's Augur settings do not carry over (MAJOR). The kept sound (memory slot 0) still loads and is read as a room recording.
+- The website file `website/plugins/Augur.json` still describes the old plugin.
 
 ### Pan71 1.6.0: thirteen fly-by presets (2026-11-21; engine tested offline on a synthetic tone, preset code syntax-checked against JUCE 8.0.6 only, not built, not heard)
 - Appended after the old presets (their numbers are unchanged): Car Pass Left to Right / Right to Left, Passes Your Right (front to back), Passes Your Left (back to front), Motorbike, Jet, Helicopter, Train, Bullet Whiz, Creature Rushes Past, Runs Through You (rear to front), Pass and Return (there and back, loops), Pass Every 4 Beats (tempo-locked). Each is a Line motion with Doppler, air and the distance delay on, one pass per transport start (restart on play). Defined in `PanFlyby.h`, test `tests/flyby_test.cpp`.

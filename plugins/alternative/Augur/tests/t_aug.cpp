@@ -1,227 +1,258 @@
-// Offline test for the Augur engine (plain C++, no JUCE).
+// Offline test for the Augur room-tone filler (plain C++, no JUCE).
 //   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Augur/Source plugins/alternative/Augur/tests/t_aug.cpp -o t_aug && ./t_aug
-// SYNTHETIC ambience only (low-passed noise with slow swells, plus 5 bird chirps and 3 low thumps at known times):
-// it shows the maths, the finding of events and the rules work, not how it sounds on a real recording in a DAW.
+// SYNTHETIC sounds only (pink-ish noise with a 60 Hz hum as the room, band-limited noise as a "voice"): it shows the
+// maths works (the floor is filled in gaps, leaves before a line arrives, does not double the room under a line, the
+// tone does not loop, learning finds the floor), not how it sounds on real dialogue in a DAW.
 
 #include "AugurDsp.h"
 #include <chrono>
 #include <cstdio>
+#include <random>
 
 using namespace aug;
 static int fails = 0;
 #define CHECK(c, ...) do { if (!(c)) { ++fails; std::printf ("FAIL: "); std::printf (__VA_ARGS__); std::printf ("\n"); } } while (0)
 
 static const double SR = 48000.0;
-struct Truth { double t, len; bool chirp; };
-static const Truth kTruth[] = { { 3.0, 0.25, true }, { 7.5, 0.20, false }, { 11.0, 0.25, true }, { 15.5, 0.25, true }, { 19.0, 0.18, false },
-                                { 22.5, 0.25, true }, { 26.0, 0.20, false }, { 29.0, 0.25, true } };
+static double dbOf (double p) { return 10.0 * std::log10 (p + 1.0e-20); }
 
-static std::vector<float> ambience (double secs, const std::vector<Truth>& truth)
+struct Bp   // same shape as the engine's analysis filters
 {
-    sk::Rng r; r.seed (9);
-    std::vector<float> y ((size_t) (secs * SR));
-    sk::Biquad lp; lp.lowpass (SR, 900.0, 0.7);
-    double sw = 0.0;
-    for (size_t i = 0; i < y.size(); ++i)
+    double b0, b2, a1, a2, z1 = 0, z2 = 0;
+    Bp (double f, double q = 1.4) { const double w = 6.283185307179586 * f / SR, al = std::sin (w) / (2 * q), a0 = 1 + al; b0 = al / a0; b2 = -al / a0; a1 = -2 * std::cos (w) / a0; a2 = (1 - al) / a0; }
+    double process (double x) { const double y = b0 * x + z1; z1 = -a1 * y + z2; z2 = b2 * x - a2 * y; return y; }
+};
+
+// mean power of x[a..b) in band k (62.5 * 2^k Hz)
+static double bandPow (const std::vector<double>& x, int a, int b, int k)
+{
+    Bp f (62.5 * std::pow (2.0, k));
+    double s = 0; int n = 0;
+    for (int i = std::max(0, a - 4800); i < b; ++i) { const double y = f.process (x[(size_t) i]); if (i >= a) { s += y * y; ++n; } }
+    return n ? s / n : 0.0;
+}
+static double rms (const std::vector<double>& x, int a, int b) { double s = 0; for (int i = a; i < b; ++i) s += x[(size_t) i] * x[(size_t) i]; return std::sqrt (s / std::max (1, b - a)); }
+
+// the room: pink-ish noise (octave bands of noise, 3 dB per octave down) + 60 Hz hum, about -45 dBFS rms
+static std::vector<double> room (int n, unsigned seed, double gainDb = 0.0)
+{
+    std::mt19937 g (seed); std::normal_distribution<double> nd (0, 1);
+    std::vector<double> x ((size_t) n, 0.0);
+    std::vector<Bp> bands; for (int k = 0; k < 9; ++k) bands.emplace_back (62.5 * std::pow (2.0, k), 0.9);
+    for (int i = 0; i < n; ++i)
     {
-        sw += 0.3 / SR; const double swell = 0.8 + 0.2 * std::sin (sk::twoPi * sw);
-        y[i] = (float) (0.02 * swell * lp.process (r.bip() * 1.7));
+        double s = 0; const double w = nd (g);
+        for (int k = 0; k < 9; ++k) s += bands[(size_t) k].process (w) * std::pow (10.0, -0.15 * k);
+        x[(size_t) i] = s + 0.8 * std::sin (6.283185307179586 * 60.0 * i / SR) + 0.3 * std::sin (6.283185307179586 * 120.0 * i / SR);
     }
-    for (const auto& e : truth)
-    {
-        const size_t s = (size_t) (e.t * SR), n = (size_t) (e.len * SR);
-        double ph = 0.0;
-        for (size_t k = 0; k < n && s + k < y.size(); ++k)
-        {
-            const double u = (double) k / n, env = std::sin (3.14159 * u) * std::sin (3.14159 * u);
-            double a;
-            if (e.chirp) { ph += sk::twoPi * (2500.0 + 1500.0 * u) / SR; a = std::sin (ph); }
-            else { ph += sk::twoPi * 95.0 / SR; a = std::sin (ph) + 0.4 * std::sin (2.0 * ph); }
-            y[s + k] += (float) (0.12 * env * a);
-        }
-    }
-    return y;
+    double r = rms (x, 0, n); const double want = std::pow (10.0, (-45.0 + gainDb) / 20.0);
+    for (auto& v : x) v *= want / r;
+    return x;
 }
 
-static void load (Dsp& d, const std::vector<float>& a)
+// a "voice": noise through a few formant bands, steady level, -20 dBFS rms
+static std::vector<double> voice (int n, unsigned seed)
 {
-    std::copy (a.begin(), a.end(), d.memAudio().begin());
-    d.memMeta()[0] = (float) a.size(); d.memMeta()[1] = 0.2f; d.memMeta()[2] = 1.0f;
-    d.memorySwapped();
+    std::mt19937 g (seed); std::normal_distribution<double> nd (0, 1);
+    std::vector<double> x ((size_t) n, 0.0);
+    Bp f1 (500), f2 (1500), f3 (2800);
+    for (int i = 0; i < n; ++i) { const double w = nd (g); x[(size_t) i] = f1.process (w) + 0.7 * f2.process (w) + 0.4 * f3.process (w); }
+    double r = rms (x, 0, n); for (auto& v : x) v *= std::pow (10.0, -20.0 / 20.0) / r;
+    return x;
 }
-static std::vector<float> defaults() { std::vector<float> v (kNumParams); for (int i = 0; i < kNumParams; ++i) v[(size_t) i] = kParams[i].def; return v; }
-static void settle (Dsp& d)
+
+struct Run { std::vector<double> l, r; };
+
+static void defaults (Dsp& d, std::vector<std::pair<int, float>> over = {})
 {
-    double o[sk::MaxOut];
-    for (int i = 0; i < (int) (3.0 * SR) && ! d.isReady(); ++i) d.process (0, 0, o);
+    float v[kNumParams];
+    for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
+    for (auto& o : over) v[o.first] = o.second;
+    d.setParams (v);
 }
-static void render (Dsp& d, double secs, std::vector<double>& L, std::vector<double>& R)
+
+static Run feed (Dsp& d, const std::vector<double>& in)
 {
-    L.assign ((size_t) (secs * SR), 0.0); R = L;
-    double o[sk::MaxOut];
-    for (size_t i = 0; i < L.size(); ++i) { d.process (0, 0, o); L[i] = o[0]; R[i] = o[1]; }
+    Run o; o.l.resize (in.size()); o.r.resize (in.size());
+    double out[sk::MaxOut];
+    for (size_t i = 0; i < in.size(); ++i) { d.process (in[i], in[i], out); o.l[i] = out[0]; o.r[i] = out[1]; }
+    return o;
 }
-static double rms (const std::vector<double>& v, size_t a, size_t b) { double s = 0; for (size_t i = a; i < b; ++i) s += v[i] * v[i]; return std::sqrt (s / std::max<size_t> (1, b - a)); }
-static double rmsf (const std::vector<float>& v, size_t a, size_t b) { double s = 0; for (size_t i = a; i < b; ++i) s += (double) v[i] * v[i]; return std::sqrt (s / std::max<size_t> (1, b - a)); }
-static double db (double x) { return 20.0 * std::log10 (std::max (x, 1.0e-12)); }
+
+// teach it a room: LEARN, play the room, LEARN again, let the analysis finish
+static void teach (Dsp& d, const std::vector<double>& tone)
+{
+    d.command (cmdLearn);
+    feed (d, tone);
+    d.command (cmdLearn);
+    feed (d, std::vector<double> ((size_t) (SR * 0.6), 0.0));
+}
 
 int main()
 {
-    const std::vector<Truth> truth (std::begin (kTruth), std::end (kTruth));
-    const auto amb = ambience (32.0, truth);
-    // many chirps and two thumps: for the rarity test
-    std::vector<Truth> lop; for (int i = 0; i < 10; ++i) lop.push_back ({ 2.0 + 2.8 * i, 0.25, true }); lop.push_back ({ 9.5, 0.2, false }); lop.push_back ({ 21.0, 0.2, false });
-    const auto amb2 = ambience (32.0, lop);
+    // ---------- learning ----------
+    const auto tone = room ((int) (6 * SR), 1);
+    Dsp d; d.prepare (SR); defaults (d);
+    CHECK (d.getLatencySamples() == (int) std::lround (0.020 * SR), "latency %d", d.getLatencySamples());
+    teach (d, tone);
+    CHECK (d.isReady(), "ready after learning");
+    CHECK (d.memLength() >= (int) (5.9 * SR), "memory length %d", d.memLength());
+    CHECK (d.steadiness() > 0.8f, "steady room reads %.2f", d.steadiness());
+    std::printf ("learned %.2f s, steadiness %.2f; floor per band (dB):", d.memLength() / SR, d.steadiness());
+    for (int b = 0; b < kBands; ++b) std::printf (" %.1f", dbOf (d.bandPower (b)));
+    std::printf ("\n");
+    for (int b = 1; b < 8; ++b) { const double truth = dbOf (bandPow (tone, (int) SR, (int) (5 * SR), b)); CHECK (std::abs (dbOf (d.bandPower (b)) - truth) < 1.0, "band %d: %.1f vs %.1f", b, dbOf (d.bandPower (b)), truth); }
 
-    // 1. finding the events: all eight known events are found, nothing else of note
-    {
-        Dsp d; d.prepare (SR); d.regenerate (5); d.reset(); auto p = defaults(); d.setParams (p.data()); load (d, amb); settle (d);
-        CHECK (d.isReady(), "analysis did not finish");
-        int found = 0;
-        for (const auto& e : kTruth)
+    // a room with a voice in it is flagged unsteady
+    { auto bad = room ((int) (6 * SR), 2); auto v = voice ((int) (1.5 * SR), 9); for (size_t i = 0; i < v.size(); ++i) bad[(size_t) (2 * SR) + i] += v[i];
+      Dsp e; e.prepare (SR); defaults (e); teach (e, bad); CHECK (e.steadiness() < 0.5f, "a voice in the learning reads steady (%.2f)", e.steadiness()); std::printf ("with a voice in it: steadiness %.2f\n", e.steadiness()); }
+
+    // ---------- gaps of digital silence between lines, the room under the lines (what a dialogue edit gives) ----------
+    const int n = (int) (24 * SR);
+    auto rt = room (n, 3);
+    auto vc = voice (n, 4);
+    const double lines[4][2] = { { 3, 5 }, { 8, 10.5 }, { 13, 14.5 }, { 18, 21 } };
+    std::vector<double> in ((size_t) n, 0.0);
+    for (auto& l : lines) for (int i = (int) (l[0] * SR); i < (int) (l[1] * SR); ++i) in[(size_t) i] = rt[(size_t) i] + vc[(size_t) i];
+    auto toneOnly = [&] (std::vector<std::pair<int, float>> over = {}) { over.push_back ({ pSolo, 1 }); Dsp e; e.prepare (SR); defaults (e, over); teach (e, tone); return feed (e, in); };
+    Dsp mix; mix.prepare (SR); defaults (mix); teach (mix, tone);
+    auto full = feed (mix, in);
+    auto solo = toneOnly();
+    const int la = (int) std::lround (0.020 * SR);
+
+    // 1. the gaps are filled to the learned floor
+    int gaps[3][2] = { { (int) (5.6 * SR), (int) (7.6 * SR) }, { (int) (11.1 * SR), (int) (12.6 * SR) }, { (int) (15 * SR), (int) (17.5 * SR) } };
+    std::printf ("gap floor, output vs learned (dB, bands 2-7):");
+    for (auto& g : gaps)
+        for (int b = 2; b <= 7; ++b)
         {
-            bool hit = false;
-            for (int i = 0; i < d.eventCount(); ++i)
-            {
-                const double s = d.eventStart (i) / SR, en = d.eventEnd (i) / SR;
-                if (s < e.t + e.len && en > e.t) hit = true;
-            }
-            found += hit; CHECK (hit, "missed the event at %.1f s", e.t);
+            const double o = dbOf (bandPow (full.l, g[0], g[1], b)), t = dbOf (d.bandPower (b));
+            if (&g == &gaps[0]) std::printf (" %+.1f", o - t);
+            CHECK (std::abs (o - t) < 3.0, "gap band %d: output %.1f vs learned %.1f", b, o, t);
         }
-        std::printf ("events: %d found for 8 placed (%d of the 8 hit)\n", d.eventCount(), found);
-        CHECK (d.eventCount() >= 8 && d.eventCount() <= 12, "unexpected number of events: %d", d.eventCount());
-
-        // 2. the bed: events gone, the rest untouched
-        const auto& bed = d.bedBuffer();
-        double worst = -1e9, quietDiff = 0;
-        for (const auto& e : kTruth)
-        {
-            const size_t a = (size_t) ((e.t + 0.03) * SR), b = (size_t) ((e.t + e.len - 0.03) * SR);
-            const double drop = db (rmsf (amb, a, b)) - db (rmsf (bed, a, b));
-            worst = std::max (worst, -drop);
-            CHECK (drop > 10.0, "the bed still has the event at %.1f s (only %.1f dB down)", e.t, drop);
-        }
-        for (size_t i = (size_t) (1.0 * SR); i < (size_t) (2.5 * SR); ++i) quietDiff = std::max (quietDiff, (double) std::abs (bed[i] - amb[i]));
-        std::printf ("bed: every event at least %.1f dB down; a quiet stretch is unchanged (max difference %.1e)\n", -worst, quietDiff);
-        CHECK (quietDiff == 0.0, "the bed changed a stretch with no event");
-        double mx = 0; for (int i = 0; i < d.bedLength(); ++i) mx = std::max (mx, (double) std::abs (bed[(size_t) i]));
-        CHECK (mx < 0.12 * 0.6, "the bed still has a loud peak (%.3f)", mx);
-    }
-
-    // 3. the bed alone: no NaN, steady level, no jump at the crossfades
+    std::printf ("\n");
+    // 2. the tone is gone before a line arrives (in the output the line starts at start + look-ahead)
+    for (auto& l : lines)
     {
-        Dsp d; d.prepare (SR); d.regenerate (5); d.reset(); auto p = defaults(); p[pRate] = 0.0f; p[pShuffle] = 3.0f; d.setParams (p.data()); load (d, amb); settle (d);
-        std::vector<double> L, R; render (d, 40.0, L, R);
-        double mn = 1e9, mxr = 0, jump = 0;
-        for (size_t i = 0; i < L.size(); ++i) { CHECK (std::isfinite (L[i]) && std::isfinite (R[i]), "NaN"); if (i) jump = std::max (jump, std::abs (L[i] - L[i - 1])); }
-        for (size_t t = 0; t + (size_t) SR <= L.size(); t += (size_t) SR) { const double r = rms (L, t, t + (size_t) SR); mn = std::min (mn, r); mxr = std::max (mxr, r); }
-        double imn = 1e9, imx = 0; for (size_t t = 0; t + (size_t) SR <= amb.size(); t += (size_t) SR / 2) { const double r = rmsf (amb, t, t + (size_t) SR); imn = std::min (imn, r); imx = std::max (imx, r); }
-        std::printf ("bed only: 1 s levels span %.1f dB (the recording's own swell spans %.1f dB), largest step %.4f\n", db (mxr) - db (mn), db (imx) - db (imn), jump);
-        CHECK (db (mxr) - db (mn) < db (imx) - db (imn) + 1.5, "the bed level wanders by %.1f dB", db (mxr) - db (mn));
-        CHECK (jump < 0.06, "a jump of %.3f in the bed", jump);
+        const int s = (int) (l[0] * SR) + la;                       // where the line sounds in the output
+        const double before = rms (solo.l, s - (int) (0.004 * SR), s), nominal = rms (tone, (int) SR, (int) (5 * SR));
+        std::printf ("line at %.1f s: tone in the last 4 ms before it arrives %.1f dB re the room\n", l[0], 20 * std::log10 (before / nominal + 1e-12));
+        CHECK (before < 0.2 * nominal, "tone still %.1f dB up when the line arrives", 20 * std::log10 (before / nominal));
     }
-
-    // 4. the director: rate, regularity, no repeats, rarity
+    // 3. under a line the room is not doubled
+    for (auto& l : lines)
     {
-        auto run = [&] (float rate, float regular, float rarity, std::vector<int>& times, std::vector<int>& picks, unsigned seed, Dsp** keep = nullptr)
-        {
-            static Dsp d; d = Dsp(); d.prepare (SR); d.regenerate (seed); d.reset(); auto p = defaults(); p[pRate] = rate; p[pRegular] = regular; p[pRarity] = rarity; d.setParams (p.data()); load (d, amb); settle (d);
-            d.sampleCount = 0; std::vector<double> L, R; render (d, 180.0, L, R);
-            times.clear(); picks.clear();
-            for (int i = 0; i < d.logCount(); ++i) { times.push_back (d.spawnTime (i)); picks.push_back (d.pickOf (i)); }
-            (void) keep;
-        };
-        std::vector<int> t, pk;
-        run (10.0f, 30.0f, 50.0f, t, pk, 3);
-        const double perMin = (double) t.size() / 3.0;
-        std::printf ("director: Rate 10/min over 3 min placed %zu events (%.1f per minute)\n", t.size(), perMin);
-        CHECK (perMin > 6.0 && perMin < 14.0, "rate %.1f per minute", perMin);
-        int repeats = 0; for (size_t i = 1; i < pk.size(); ++i) repeats += pk[i] == pk[i - 1];
-        CHECK (repeats == 0, "the same event twice in a row %d times", repeats);
-
-        run (10.0f, 100.0f, 50.0f, t, pk, 3);
-        double m = 0, v = 0; std::vector<double> gaps;
-        for (size_t i = 1; i < t.size(); ++i) { gaps.push_back ((t[i] - t[i - 1]) / SR); }
-        for (double g : gaps) { m += g; }
-        m /= std::max<size_t> (1, gaps.size());
-        for (double g : gaps) { v += (g - m) * (g - m); }
-        v = std::sqrt (v / std::max<size_t> (1, gaps.size()));
-        std::printf ("regularity 100 %%: mean gap %.2f s, spread %.3f s\n", m, v);
-        CHECK (v < 0.35, "clockwork gaps vary by %.2f s", v);
-        run (10.0f, 0.0f, 50.0f, t, pk, 3);
-        gaps.clear(); for (size_t i = 1; i < t.size(); ++i) gaps.push_back ((t[i] - t[i - 1]) / SR);
-        m = 0; v = 0;
-        for (double g : gaps) { m += g; }
-        m /= std::max<size_t> (1, gaps.size());
-        for (double g : gaps) { v += (g - m) * (g - m); }
-        v = std::sqrt (v / std::max<size_t> (1, gaps.size()));
-        std::printf ("regularity   0 %%: mean gap %.2f s, spread %.3f s\n", m, v);
-        CHECK (v > 1.5, "random gaps vary by only %.2f s", v);
-
-        // rarity: the thumps (dark, 3 of 8) come back more often when rarity is 100 %
-        auto thumpShare = [&] (float rarity)
-        {
-            Dsp d; d.prepare (SR); d.regenerate (3); d.reset(); auto p = defaults(); p[pRate] = 30.0f; p[pRegular] = 0.0f; p[pRarity] = rarity; d.setParams (p.data()); load (d, amb2); settle (d);
-            std::vector<double> L, R; d.sampleCount = 0; render (d, 240.0, L, R);
-            int dark = 0, n = d.logCount();
-            for (int i = 0; i < n; ++i) dark += d.eventBright (d.pickOf (i)) < 0.15f;
-            return (double) dark / std::max (1, n);
-        };
-        int darkEvents = 0; { Dsp d; d.prepare (SR); d.regenerate (3); d.reset(); auto p = defaults(); d.setParams (p.data()); load (d, amb2); settle (d); for (int i = 0; i < d.eventCount(); ++i) darkEvents += d.eventBright (i) < 0.15f; std::printf ("rarity: %d of %d events are dark\n", darkEvents, d.eventCount()); }
-        const double a = thumpShare (0.0f), b = thumpShare (100.0f);
-        std::printf ("rarity: dark share %.0f %% at Rarity 0, %.0f %% at Rarity 100\n", a * 100.0, b * 100.0);
-        CHECK (b > a + 0.15, "rarity did not favour the rarer kind (%.2f vs %.2f)", a, b);
+        const int a = (int) ((l[0] + 0.5) * SR) + la, b = (int) (l[1] * SR) + la - 2400;
+        const double t = rms (solo.l, a, b), nominal = rms (tone, (int) SR, (int) (5 * SR));
+        std::printf ("line %.1f s: added tone %.1f dB re the room\n", l[0], 20 * std::log10 (t / nominal + 1e-12));
+        CHECK (t < 0.25 * nominal, "tone under the line is %.1f dB re the room", 20 * std::log10 (t / nominal));
     }
+    // 4. it returns after the line, over about Return
+    { const int e = (int) (5 * SR) + la; const double nominal = rms (tone, (int) SR, (int) (5 * SR));
+      const double early = rms (solo.l, e + 200, e + 4800), late = rms (solo.l, e + (int) (0.9 * SR), e + (int) (1.4 * SR));
+      std::printf ("after a line: tone %.1f dB at 0-0.1 s, %.1f dB at 0.9-1.4 s (re the room)\n", 20 * std::log10 (early / nominal), 20 * std::log10 (late / nominal));
+      CHECK (early < late, "no gradual return"); CHECK (late > 0.7 * nominal, "tone back only to %.1f dB", 20 * std::log10 (late / nominal)); }
 
-    // 5. seeds repeat; others differ; Sensitivity finds more
-    {
-        auto make = [&] (unsigned seed, std::vector<double>& L)
-        {
-            Dsp d; d.prepare (SR); d.regenerate (seed); d.reset(); auto p = defaults(); p[pRate] = 20.0f; d.setParams (p.data()); load (d, amb); settle (d);
-            std::vector<double> R; render (d, 20.0, L, R);
-        };
-        std::vector<double> a, b, c; make (7, a); make (7, b); make (8, c);
-        double same = 0, other = 0; for (size_t i = 0; i < a.size(); ++i) { same = std::max (same, std::abs (a[i] - b[i])); other = std::max (other, std::abs (a[i] - c[i])); }
-        std::printf ("seed: same max diff %.1e, other %.3f\n", same, other);
-        CHECK (same == 0.0, "the same seed did not repeat"); CHECK (other > 1.0e-3, "another seed is the same");
+    // ---------- the room already there: nothing doubled; half of it there: topped up ----------
+    { auto full6 = room ((int) (10 * SR), 5, 0.0);
+      auto half = room ((int) (10 * SR), 6, -6.0);
+      for (int pass = 0; pass < 2; ++pass)
+      {
+          Dsp e; e.prepare (SR); defaults (e, { { pSolo, 1 } }); teach (e, tone);
+          auto o = feed (e, pass ? half : full6);
+          const double t = rms (o.l, (int) (4 * SR), (int) (9 * SR)), nominal = rms (tone, (int) SR, (int) (5 * SR));
+          Dsp f; f.prepare (SR); defaults (f); teach (f, tone);
+          auto m = feed (f, pass ? half : full6);
+          std::printf ("%s: added tone %.1f dB re the room", pass ? "input 6 dB under the floor" : "input at the floor", 20 * std::log10 (t / nominal));
+          double worst = 0;
+          for (int b = 2; b <= 7; ++b) worst = std::max (worst, std::abs (dbOf (bandPow (m.l, (int) (4 * SR), (int) (9 * SR), b)) - dbOf (d.bandPower (b))));
+          std::printf ("; total floor within %.1f dB of the learned in bands 2-7\n", worst);
+          if (! pass) CHECK (t < 0.4 * nominal, "room doubled: tone %.1f dB", 20 * std::log10 (t / nominal));
+          else CHECK (worst < 3.0, "topped-up floor off by %.1f dB", worst);
+      } }
 
-        Dsp d; d.prepare (SR); d.regenerate (5); d.reset(); auto p = defaults(); d.setParams (p.data()); load (d, amb); settle (d);
-        const int n8 = d.eventCount();
-        p[pSense] = 3.0f; d.setParams (p.data()); double o[sk::MaxOut]; for (int i = 0; i < (int) (2.0 * SR); ++i) d.process (0, 0, o);
-        const int n3 = d.eventCount();
-        p[pSense] = 18.0f; d.setParams (p.data()); for (int i = 0; i < (int) (2.0 * SR); ++i) d.process (0, 0, o);
-        const int n18 = d.eventCount();
-        std::printf ("sensitivity: %d events at 3 dB, %d at 8 dB, %d at 18 dB\n", n3, n8, n18);
-        CHECK (n3 >= n8 && n8 >= n18, "Sensitivity does not order the events"); CHECK (n18 >= 1, "nothing found at 18 dB");
-    }
+    // ---------- the tone does not loop ----------
+    { Dsp e; e.prepare (SR); defaults (e, { { pSolo, 1 } }); teach (e, tone);
+      auto o = feed (e, std::vector<double> ((size_t) (30 * SR), 0.0));
+      Bp hp1 (1000), hp2 (2000);
+      std::vector<double> h (o.l.size());
+      for (size_t i = 0; i < h.size(); ++i) h[i] = hp1.process (o.l[i]) + hp2.process (o.l[i]);
+      auto corr = [&] (int a, int b, int len) { double xy = 0, xx = 1e-20, yy = 1e-20; for (int i = 0; i < len; ++i) { const double x = h[(size_t) (a + i)], y = h[(size_t) (b + i)]; xy += x * x * 0 + x * y; xx += x * x; yy += y * y; } return xy / std::sqrt (xx * yy); };
+      double worst = 0;
+      for (double lagS : { 6.0, 3.0, 12.0 }) for (double at : { 2.0, 9.0, 15.0 }) worst = std::max (worst, std::abs (corr ((int) (at * SR), (int) ((at + lagS) * SR), (int) SR)));
+      std::printf ("tone against itself 3, 6 and 12 s later (highs): worst correlation %.2f\n", worst);
+      CHECK (worst < 0.2, "the tone repeats (%.2f)", worst);
+      // level steady across the 30 s
+      double mn = 1e9, mx = 0; for (int s = 1; s < 29; ++s) { const double r = rms (o.l, (int) (s * SR), (int) ((s + 1) * SR)); mn = std::min (mn, r); mx = std::max (mx, r); }
+      std::printf ("tone level over 30 s: %.2f dB spread (second to second)\n", 20 * std::log10 (mx / mn));
+      CHECK (20 * std::log10 (mx / mn) < 2.5, "level wanders %.1f dB", 20 * std::log10 (mx / mn));
+      // the hum holds together through the crossfades: the 60 Hz band keeps its level
+      double h0 = 1e9, h1 = 0; for (int s = 1; s < 29; ++s) { const double p = bandPow (o.l, (int) (s * SR), (int) ((s + 1) * SR), 0); h0 = std::min (h0, p); h1 = std::max (h1, p); }
+      std::printf ("60 Hz band over 30 s: %.1f dB spread\n", dbOf (h1 / h0));
+      CHECK (dbOf (h1 / h0) < 4.0, "hum wobbles %.1f dB", dbOf (h1 / h0));
+      for (double v : o.l) if (! std::isfinite (v) || std::abs (v) > 0.5) { CHECK (false, "bad sample %g", v); break; } }
 
-    // 6. distance: the events get duller and quieter; spread moves pitch (output differs)
-    {
-        auto energy = [&] (float dist)
-        {
-            Dsp d; d.prepare (SR); d.regenerate (3); d.reset(); auto p = defaults(); p[pRate] = 30.0f; p[pBed] = -24.0f; p[pDistance] = dist; p[pSpread] = 0.0f; d.setParams (p.data()); load (d, amb); settle (d);
-            std::vector<double> L, R; render (d, 60.0, L, R);
-            sk::Biquad hp; hp.highpass (SR, 2000.0); double e = 0; for (double x : L) { const double y = hp.process (x); e += y * y; }
-            return std::sqrt (e / L.size());
-        };
-        const double near = energy (0.0f), far = energy (100.0f);
-        std::printf ("distance: highs %.1f dB at 0 %%, %.1f dB at 100 %% (%.1f dB down)\n", db (near), db (far), db (near) - db (far));
-        CHECK (db (near) - db (far) > 8.0, "Distance does not dull the events (%.1f dB)", db (near) - db (far));
-    }
+    // ---------- width, fill, level ----------
+    { Dsp e; e.prepare (SR); defaults (e, { { pSolo, 1 }, { pWidth, 0 } }); teach (e, tone);
+      auto o = feed (e, std::vector<double> ((size_t) (3 * SR), 0.0));
+      double dmax = 0; for (size_t i = (size_t) SR; i < o.l.size(); ++i) dmax = std::max (dmax, std::abs (o.l[i] - o.r[i]));
+      CHECK (dmax < 1e-9, "width 0 not mono (%g)", dmax);
+      Dsp w; w.prepare (SR); defaults (w, { { pSolo, 1 }, { pWidth, 100 } }); teach (w, tone);
+      auto p = feed (w, std::vector<double> ((size_t) (3 * SR), 0.0));
+      double xy = 0, xx = 1e-20, yy = 1e-20; for (size_t i = (size_t) SR; i < p.l.size(); ++i) { xy += p.l[i] * p.r[i]; xx += p.l[i] * p.l[i]; yy += p.r[i] * p.r[i]; }
+      std::printf ("width 100: L/R correlation %.2f\n", xy / std::sqrt (xx * yy));
+      CHECK (std::abs (xy / std::sqrt (xx * yy)) < 0.5, "width 100 not wide");
+      for (float lv : { -6.0f, 6.0f }) { Dsp q; q.prepare (SR); defaults (q, { { pSolo, 1 }, { pLevel, lv } }); teach (q, tone);
+        auto z = feed (q, std::vector<double> ((size_t) (3 * SR), 0.0));
+        const double got = 20 * std::log10 (rms (z.l, (int) (1.5 * SR), (int) (3 * SR)) / rms (tone, (int) SR, (int) (5 * SR)));
+        CHECK (std::abs (got - lv) < 1.2, "level %+.0f dB reads %+.1f", lv, got); }
+      Dsp f0; f0.prepare (SR); defaults (f0, { { pSolo, 1 }, { pFill, 0 } }); teach (f0, tone);
+      auto z0 = feed (f0, std::vector<double> ((size_t) (2 * SR), 0.0));
+      CHECK (rms (z0.l, (int) SR, (int) (2 * SR)) < 1e-9, "fill 0 still adds tone"); }
 
-    // 7. nothing loaded: silence; a short sound: handled; CPU
-    {
-        Dsp d; d.prepare (SR); d.regenerate (1); d.reset(); auto p = defaults(); d.setParams (p.data());
-        std::vector<double> L, R; render (d, 2.0, L, R);
-        CHECK (rms (L, 0, L.size()) == 0.0, "sound out with nothing loaded");
-        std::vector<float> shortA (amb.begin(), amb.begin() + (size_t) (1.0 * SR)); Dsp e; e.prepare (SR); e.regenerate (1); e.reset(); e.setParams (p.data()); load (e, shortA); settle (e);
-        render (e, 10.0, L, R); for (double x : L) CHECK (std::isfinite (x), "NaN on a short sound");
-        Dsp f; f.prepare (SR); f.regenerate (1); f.reset(); p[pRate] = 24.0f; f.setParams (p.data()); load (f, amb); settle (f);
-        const auto t0 = std::chrono::steady_clock::now(); render (f, 30.0, L, R);
-        const double sec = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
-        std::printf ("cpu: 30 s rendered in %.0f ms (%.0fx real time)\n", sec * 1000.0, 30.0 / sec);
-    }
+    // ---------- the same seed repeats, another seed does not ----------
+    { auto run = [&] (unsigned s) { Dsp e; e.prepare (SR); defaults (e, { { pSolo, 1 } }); e.regenerate (s); teach (e, tone); return feed (e, std::vector<double> ((size_t) (4 * SR), 0.0)); };
+      auto a = run (5), b = run (5), c = run (9);
+      CHECK (a.l == b.l, "the same seed differs"); CHECK (a.l != c.l, "another seed is the same"); }
 
-    std::printf (fails ? "%d FAILED\n" : "all passed\n", fails);
+    // ---------- Auto Learn: dialogue over a room, with the room alone between the lines ----------
+    { const int m = (int) (45 * SR);
+      auto rr = room (m, 7); auto vv = voice (m, 8);
+      std::vector<double> prog = rr;
+      // a line of 1.5 s every 3.2 s, and a short pause of digital silence now and then
+      for (double t = 2.0; t < 43.0; t += 3.2) for (int i = (int) (t * SR); i < (int) ((t + 1.5) * SR); ++i) prog[(size_t) i] += vv[(size_t) i];
+      for (int i = (int) (14 * SR); i < (int) (14.4 * SR); ++i) prog[(size_t) i] = 0.0;
+      Dsp e; e.prepare (SR); defaults (e, { { pAuto, 1 } });
+      auto o = feed (e, prog);
+      feed (e, std::vector<double> ((size_t) (0.6 * SR), 0.0));
+      std::printf ("auto learn: kept %.1f s of floor\n", e.memLength() / SR);
+      CHECK (e.isReady(), "auto learn never produced a sound");
+      CHECK (e.memLength() > (int) (6 * SR), "auto learn kept only %.1f s", e.memLength() / SR);
+      double worst = 0;
+      for (int b = 2; b <= 7; ++b) worst = std::max (worst, std::abs (dbOf (e.bandPower (b)) - dbOf (bandPow (rr, (int) SR, (int) (40 * SR), b))));
+      std::printf ("auto learn: floor per band within %.1f dB of the truth (a voice in it would raise bands 3-5)\n", worst);
+      CHECK (worst < 2.0, "auto-learned floor off by %.1f dB", worst);
+      CHECK (e.steadiness() > 0.7f, "auto-learned floor reads unsteady (%.2f)", e.steadiness()); }
+
+    // ---------- noise, silence, odd input ----------
+    { Dsp e; e.prepare (SR); defaults (e); teach (e, tone);
+      std::mt19937 g (3); std::uniform_real_distribution<double> u (-1, 1);
+      std::vector<double> x ((size_t) (3 * SR)); for (auto& v : x) v = u (g);
+      x[1000] = 1e6; x[2000] = -1e6;
+      auto o = feed (e, x); bool ok = true; for (double v : o.l) if (! std::isfinite (v)) ok = false;
+      CHECK (ok, "NaN on loud noise");
+      Dsp q; q.prepare (SR); defaults (q);       // nothing learned: the input passes unchanged (delayed)
+      auto p = feed (q, std::vector<double> (x.begin(), x.begin() + 4000));
+      bool same = true; for (int i = 2000; i < 4000; ++i) if (std::abs (p.l[(size_t) i] - x[(size_t) (i - la)]) > 1e-12) same = false;
+      CHECK (same, "with nothing learned the sound is not passed through untouched"); }
+
+    // ---------- CPU ----------
+    { Dsp e; e.prepare (SR); defaults (e, { { pAuto, 0 } }); teach (e, tone);
+      auto sig = room ((int) (30 * SR), 11); const auto t0 = std::chrono::steady_clock::now();
+      auto o = feed (e, sig); const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+      std::printf ("CPU: 30 s in %.2f s (%.2f %% of one core)\n", s, 100.0 * s / 30.0);
+      CHECK (s / 30.0 < 0.05, "CPU %.1f %%", 100.0 * s / 30.0); }
+
+    std::printf (fails ? "\n%d FAILURE(S)\n" : "\nALL PASSED\n", fails);
     return fails ? 1 : 0;
 }

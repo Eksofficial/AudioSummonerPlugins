@@ -1,6 +1,7 @@
 #pragma once
 
-// Augur parameter table and presets: one recording of an ambience becomes an ambience that never loops.
+// Augur parameter table and presets: a room-tone filler. It learns the quiet sound of a room and, where a dialogue
+// edit leaves a gap, tops the floor back up to it.
 
 #include "SkParams.h"
 
@@ -8,46 +9,45 @@ namespace aug
 {
     enum ParamIndex
     {
-        pRate, pRegular, pRarity, pSpread, pDistance, pSense, pEvents, pBed,
-        pWidth, pShuffle, pDry, pOutput, pCeiling,
+        pLevel, pFill, pDuck, pReturn, pLook, pTilt, pWidth, pGrain, pAuto, pSolo,
         kNumParams
     };
 
-    enum Command { cmdArm = 0, cmdOmen = 1 };
+    enum Command { cmdLearn = 0, cmdForget = 1 };
+
+    inline const char* const kLookNames[4] = { "Off", "10 ms", "20 ms", "40 ms" };
+    inline constexpr double kLookSeconds[4] = { 0.0, 0.010, 0.020, 0.040 };
+    constexpr int kMaxLookIndex = 3;
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
-        sk::cont ("rate",     "Rate",        0.0f, 30.0f, 0.1f, 6.0f, 1, "/min", 6.0f),
-        sk::cont ("regular",  "Regularity",  0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
-        sk::cont ("rarity",   "Rarity",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
-        sk::cont ("spread",   "Spread",      0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
-        sk::cont ("distance", "Distance",    0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
-        sk::cont ("sense",    "Sensitivity", 3.0f, 20.0f, 0.5f, 8.0f, 1, "dB"),
-        sk::cont ("events",   "Events",      -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
-        sk::cont ("bed",      "Bed",         -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
-        sk::cont ("width",    "Width",       0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
-        sk::cont ("shuffle",  "Shuffle",     2.0f, 20.0f, 0.5f, 8.0f, 1, "s", 8.0f),
-        sk::cont ("dry",      "Dry",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::cont ("output",   "Output",      -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
-        sk::cont ("ceiling",  "Ceiling",     -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::cont ("level",  "Level",       -12.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont ("fill",   "Fill",        0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("duck",   "Duck",        1.0f, 100.0f, 1.0f, 15.0f, 0, "ms", 15.0f),
+        sk::cont ("return", "Return",      20.0f, 2000.0f, 10.0f, 250.0f, 0, "ms", 250.0f),
+        sk::choice ("look", "Look-ahead",  kLookNames, 2),
+        sk::cont ("tilt",   "Tilt",        -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("width",  "Width",       0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("grain",  "Grain",       1.0f, 12.0f, 0.5f, 3.0f, 1, "s", 3.0f),
+        sk::toggle ("auto", "Auto Learn",  false),
+        sk::toggle ("solo", "Tone Only",   false),
     };
 
     inline const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p =
         {
-            { "Augur",           { } },
-            { "Sparse Omens",    { { pRate, 2.0f }, { pRegular, 10 }, { pRarity, 90 }, { pDistance, 45 } } },
-            { "Restless Night",  { { pRate, 14.0f }, { pRegular, 10 }, { pRarity, 30 }, { pSpread, 55 } } },
-            { "Clockwork",       { { pRate, 8.0f }, { pRegular, 100 }, { pRarity, 0 }, { pSpread, 10 }, { pDistance, 20 } } },
-            { "Far Off",         { { pRate, 5.0f }, { pDistance, 90 }, { pEvents, -4.0f } } },
-            { "Close and Strange", { { pRate, 6.0f }, { pRarity, 80 }, { pSpread, 80 }, { pDistance, 0 } } },
-            { "Slow Tide",       { { pRate, 3.0f }, { pWidth, 90 }, { pShuffle, 18.0f }, { pDistance, 50 } } },
-            { "Dense Weather",   { { pRate, 24.0f }, { pRegular, 0 }, { pSpread, 60 }, { pSense, 5.0f } } },
-            { "Only the Omens",  { { pBed, -24.0f }, { pRate, 8.0f } } },
-            { "Only the Bed",    { { pRate, 0.0f } } },
-            { "Picky Eye",       { { pSense, 14.0f }, { pRarity, 70 } } },
-            { "Wide Open",       { { pWidth, 100 }, { pSpread, 70 }, { pDistance, 40 } } },
+            { "Augur",          { } },
+            { "Gentle Fill",    { { pFill, 70 }, { pLevel, -2.0f } } },
+            { "Hold the Floor", { { pReturn, 120.0f }, { pDuck, 8.0f } } },
+            { "Slow Return",    { { pReturn, 900.0f } } },
+            { "Tight Edits",    { { pLook, 3 }, { pDuck, 8.0f }, { pReturn, 150.0f } } },
+            { "Dark Room",      { { pTilt, -50 } } },
+            { "Airy Room",      { { pTilt, 50 } } },
+            { "Mono Room",      { { pWidth, 0 } } },
+            { "Wide Room",      { { pWidth, 100 }, { pGrain, 6.0f } } },
+            { "Learn As You Go", { { pAuto, 1 } } },
+            { "Hear the Fill",  { { pSolo, 1 } } },
         };
         return p;
     }
@@ -56,19 +56,16 @@ namespace aug
     {
         switch (p)
         {
-            case pRate: return "How many of the sound's one-off events (a bird call, a knock, a drip) are placed each minute. 0 is only the bed.";
-            case pRegular: return "How steady the timing is. 0 is random, like real life. 100 is like a clock.";
-            case pRarity: return "0 plays the events as often as they were in your recording. 100 favours the unusual ones, so the rare event comes back more often than it did.";
-            case pSpread: return "How much each placed event is varied: pitch up to about two semitones, level, and where it stands.";
-            case pDistance: return "How far away the events can sound: duller and quieter. Each one gets its own distance up to this much.";
-            case pSense: return "How far above the quiet bed a sound has to rise to count as an event. Lower finds more events (and small ones), higher only the clear ones.";
-            case pEvents: return "Level of the placed events.";
-            case pBed: return "Level of the bed: your recording with the events taken out, played without end.";
-            case pWidth: return "How wide the bed is. 0 is the same on both sides.";
-            case pShuffle: return "How long the bed plays one stretch of your recording before it crossfades to another place in it.";
-            case pDry: return "Level of the sound on the track, as it comes in.";
-            case pOutput: return "Output level.";
-            case pCeiling: return "Maximum output level (look-ahead limiter).";
+            case pLevel: return "How loud the room tone is, against what you taught it. 0 dB fills the floor back up to exactly the level it learned. Raise it to make the room noisier, lower to make it quieter.";
+            case pFill: return "How much of the missing floor is filled. 100 tops it up completely. Lower leaves the gaps a little emptier.";
+            case pDuck: return "How fast the room tone steps out of the way when sound arrives. With Look-ahead it is already gone before the word starts.";
+            case pReturn: return "How long the room tone waits after a sound ends before it comes back. Short is tight and obvious, long is smooth.";
+            case pLook: return "Delays the sound on the track a little so the room tone can leave before it arrives. This adds that delay as latency; the host lines the tracks up.";
+            case pTilt: return "Makes the room tone darker (negative) or brighter (positive) than what was learned.";
+            case pWidth: return "How wide the room tone is. 0 is the same on both sides, 100 is a separate stretch on each side.";
+            case pGrain: return "How long the room tone plays one stretch of the recording before it moves to another place in it. Longer sounds steadier, shorter hides a recording with only a few seconds in it.";
+            case pAuto: return "Learns the room tone by itself from the quiet moments in the sound passing through (the first 20 seconds of it). Turning it on starts a fresh lesson. A learned or dropped recording is better when you have one.";
+            case pSolo: return "Plays only the room tone being added, so you can hear exactly what is filling the gaps.";
             default: return "";
         }
     }
