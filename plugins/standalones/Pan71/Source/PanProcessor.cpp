@@ -1,4 +1,5 @@
 #include "PanProcessor.h"
+#include "PanFlyby.h"
 #include "PanEditor.h"
 #include <cmath>
 #include <algorithm>
@@ -84,6 +85,8 @@ namespace
               p.angle = 0.0f; p.dist = 0.3f; p.spread = 1.0f; }
             { auto& p = make ("Slow Weave");
               p.mode = ModeSweep; p.angle = 0.0f; p.pathA = -60.0f; p.pathB = 60.0f; p.sync = 1; p.syncBeats = 8.0f; p.dist = 0.35f; p.spread = 0.1f; }
+            // the fly-bys are appended, so the numbers of the presets above do not change (PanFlyby.h)
+            for (const auto& f : kFlybys) applyFlyby (f, make (f.name));
             return L;
         }();
         return list;

@@ -84,11 +84,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Apothecary | 1.3.5 | | |
 | Masonry | 1.12.3 | | |
 | Hollow | 1.11.1 | | |
-| Pan71 | 1.5.4 | Sieve | 1.8.6 |
+| Pan71 | 1.6.0 | Sieve | 1.8.6 |
 | Conjure | 1.13.3 | | |
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Pan71 1.6.0: thirteen fly-by presets (2026-11-21; engine tested offline on a synthetic tone, preset code syntax-checked against JUCE 8.0.6 only, not built, not heard)
+- Appended after the old presets (their numbers are unchanged): Car Pass Left to Right / Right to Left, Passes Your Right (front to back), Passes Your Left (back to front), Motorbike, Jet, Helicopter, Train, Bullet Whiz, Creature Rushes Past, Runs Through You (rear to front), Pass and Return (there and back, loops), Pass Every 4 Beats (tempo-locked). Each is a Line motion with Doppler, air and the distance delay on, one pass per transport start (restart on play). Defined in `PanFlyby.h`, test `tests/flyby_test.cpp`.
+- Test numbers (1 kHz tone): the closest approach is 0 to 11 m, the loudest point falls at 50 % of the pass, pitch drops from about +200 cents to -200 cents for a car (physical for about 18 m/s) and much more for the jet (about 160 m/s) and bullet. The speeds, distances and spreads are my estimates of how such things pass; the level falls with distance by design (the jet is about 20 dB down at its closest), so trim Output to taste. Tell me which ones are too fast, too quiet or too wide.
+- Jet and Bullet Whiz run near the speed of sound in the model: their Doppler is exaggerated on purpose.
 
 ### Scribe 1.2.0: metadata, CHECK tab, guesses and recents (2026-11-21; engine tested offline on synthetic WAVs and names; editor syntax-checked against JUCE 8.0.6 only, not built, not seen)
 - **Metadata:** the category, FX name, description, keywords, Creator and Source IDs are written into the WAV as an iXML chunk (`ScribeWav.h`; audio and other chunks copied byte for byte, an existing iXML replaced; RF64 and open-ended WAVs are copied as they are with a note). Recordings get it too. Description and keywords are metadata only. The `USER_*` tag names are from memory: check them against the UCS metadata notes, and open one file in a library tool.

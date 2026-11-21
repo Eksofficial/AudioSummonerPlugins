@@ -24,6 +24,7 @@ target_sources(Pan71 PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/Source/PanEditor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/PanEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/PanDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/PanFlyby.h
     ${CMAKE_CURRENT_LIST_DIR}/../Upmix71/Source/FabUI.h
 )
 
