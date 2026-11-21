@@ -26,8 +26,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.4.3 | Gauntlet | 1.13.4 |
-| Upmix71 | 1.6.4 | Castbound | 1.12.3 |
-| Matterize | 1.5.5 | Leviathan | 1.11.7 |
+| Upmix71 | 1.6.5 | Castbound | 1.12.3 |
+| Matterize | 1.5.6 | Leviathan | 1.11.7 |
 | Warband | 1.7.1 | Loot | 2.2.2 |
 | Beastiary | 1.13.3 | Lich | 1.18.0 |
 | Siegecraft | 2.3.3 |  |  |
@@ -81,16 +81,19 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Whorl | 1.2.0 |
 | | | Atlas | 1.5.2 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.4.4 | Behemoth | 1.11.0 |
-| Loudmark | 1.5.4 | | |
+| DownmixCheck | 1.4.5 | Behemoth | 1.11.0 |
+| Loudmark | 1.5.5 | | |
 | Apothecary | 1.3.5 | | |
-| Masonry | 1.12.6 | | |
-| Hollow | 1.11.4 | | |
-| Pan71 | 1.6.1 | Sieve | 1.8.7 |
+| Masonry | 1.12.7 | | |
+| Hollow | 1.11.5 | | |
+| Pan71 | 1.6.2 | Sieve | 1.8.7 |
 | Conjure | 1.13.3 | | |
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### ScaledWindow hardened (2026-11-21; a blind fix, syntax-checked only, not built, not timed): DownmixCheck 1.4.5, Hollow 1.11.5, Loudmark 1.5.5, Masonry 1.12.7, Matterize 1.5.6, Pan71 1.6.2, Upmix71 1.6.5
+- Report: the standalones (Matterize, Pan71, Hollow and the rest, all opened through `sk::extra::ScaledWindow`) lag the whole DAW with the window open; Rites and the kit's Hand windows do not, though the Rites had the same software renderer. So something in `ScaledWindow` itself. It asked for the renderer from `resized()`, which a resizable window gets over and over, and a renderer switch can itself resize the window: a loop would starve the host's UI thread at low CPU. Now: the renderer (off by default since the commit before) is only asked for once per native window, and never from `resized()`; the scaling transform is only set when the scale actually changed. If the lag is still there with the renderer off, `ScaledWindow` is still the place to look (the scaling transform, the fixed aspect ratio with the host's resizing), and the timing harness (`tools/screenshots`, perf mode) is the next step.
 
 ### The software renderer is off again, 42 plugins bumped by a patch (2026-11-21; a blind fix, syntax-checked only, not built, not timed)
 - Report: with Hollow or Masonry loaded REAPER itself lagged as if at 5 fps with no CPU load (closing the plugin window cured it), then that the other plugins do too. The one change that all of them got on 2026-11-20 is JUCE's software renderer (`SkRenderer.h`, used by the kit's Rite and Cantrip windows and by `ScaledWindow` in the standalones). It is now off unless `SK_SOFTWARE_RENDERER=1` is defined: the windows draw with the host's own renderer (Direct2D on Windows) as before 2026-11-20. Other systems have one renderer: no change there.

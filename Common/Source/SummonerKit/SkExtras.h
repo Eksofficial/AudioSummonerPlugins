@@ -323,13 +323,24 @@ namespace sk::extra
         // right after creating the window and keeps the host's own renderer.
         bool softwareRenderer = true;
 
-        void parentHierarchyChanged() override { if (softwareRenderer) sk::useSoftwareRenderer (*this); }
+        // The renderer is asked for once per native window, here and never from resized(): a resizable window is resized all the time, and a
+        // renderer switch can itself resize the window (a loop that would starve the host's UI thread). Off by default anyway (SkRenderer.h).
+        void parentHierarchyChanged() override
+        {
+            if (softwareRenderer)
+                if (auto* peer = getPeer())
+                    if (peer != styledPeer) { styledPeer = peer; sk::useSoftwareRenderer (*this); }
+        }
 
+        // The transform is only set when the scale really changed (a resize that only repeats the same size costs nothing).
         void resized() override
         {
-            if (softwareRenderer) sk::useSoftwareRenderer (*this);   // see SkRenderer.h
             const float sc = (float) getWidth() / (float) dw;
-            content->setTransform (juce::AffineTransform::scale (sc));
+            if (std::abs (sc - appliedScale) > 1.0e-4f)
+            {
+                appliedScale = sc;
+                content->setTransform (juce::AffineTransform::scale (sc));
+            }
             if (ready) scale = sc;
         }
 
@@ -339,6 +350,8 @@ namespace sk::extra
         std::unique_ptr<juce::Component> content;
         int dw, dh;
         float& scale;
+        float appliedScale = -1.0f;
+        juce::ComponentPeer* styledPeer = nullptr;
         bool ready = false;
     };
 
