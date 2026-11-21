@@ -58,6 +58,47 @@ static Gen impulseIn (long long at, int onlyCh = 0) { return [=] (long long i, i
 
 int main()
 {
+    // 0. impossible doors (1.5.0): a door that leads to a room it does not touch
+    {
+        auto build = [&] (bool impossible, bool exitWest)
+        {
+            Scene sc; sc.noRooms(); sc.only (0); sc.set (pAir, 0); sc.set (pCeiling, 0); sc.set (pRolloff, 1); sc.set (pRefDist, 1); sc.set (pReverb, -60);
+            if (impossible) { sc.room (0, 0, 0, 8, 8, 3, 2, 5, 1); sc.room (1, 100, 100, 8, 8, 3, 2, 5, 1); }
+            else { sc.room (0, 0, 0, 8, 8, 3, 2, 5, 1); sc.room (1, 8, 0, 8, 8, 3, 2, 5, 1); }
+            sc.door (0, 8, 4, 1.2f, 100.f);
+            if (impossible) { sc.set (pTwist (0, twTo), 2.f); sc.set (pTwist (0, twX), exitWest ? -3.f : 3.f); sc.set (pTwist (0, twY), 0.f); }
+            sc.src (0, 4, 4, 1.5f);
+            if (impossible) sc.lis (104.f, 104.f); else sc.lis (11.f, 4.f);
+            return sc;
+        };
+        auto firstArrival = [&] (const Out& o, int ch) { double pk = 0; for (auto& f : o.y) pk = std::max (pk, std::abs (f[(size_t) ch])); for (size_t i = 0; i < o.y.size(); ++i) if (std::abs (o.y[i][(size_t) ch]) > 0.3 * pk) return (double) i / SR; return -1.0; };
+        double t[3], lvl[3]; Out oo[3];
+        for (int k = 0; k < 3; ++k)
+        {
+            Scene sc = k == 0 ? build (false, true) : build (true, k == 1);
+            if (k == 2) sc.set (pTwist (0, twTo), 0.f);   // the same far rooms, the door as built
+            Dsp d; d.prepare (SR);
+            oo[k] = run (d, sc, (long long) (SR * 0.6), 1, impulseIn (2000));
+            const double peakA = firstArrival (oo[k], 0), peakB = firstArrival (oo[k], 1);
+            t[k] = peakA < 0 ? peakB : (peakB < 0 ? peakA : std::min (peakA, peakB)) - 2000.0 / SR; lvl[k] = powDb (oo[k], 0.0, 0.5);
+        }
+        std::printf ("impossible door: arrival %.2f ms (real neighbour %.2f ms; 7 m = %.2f ms), level %.1f dB (neighbour %.1f dB), door as built between far rooms %.1f dB\n", 1000 * t[1], 1000 * t[0], 7.0 / 343.0 * 1000, lvl[1], lvl[0], lvl[2]);
+        CHECK (std::abs (t[1] - t[0]) < 0.0005, "an impossible door: only the 7 m either side counted, the same arrival as through a real door (the 150 m between the rooms is not)");
+        CHECK (std::abs (lvl[1] - lvl[0]) < 3.0, "an impossible door: as loud as the same way through a real door");
+        CHECK (lvl[2] < lvl[1] - 30.0, "the door as built between far rooms: almost nothing arrives");
+        const double lw = rmsDb (oo[1], 0, 0.0, 0.1), rw = rmsDb (oo[1], 1, 0.0, 0.1);
+        std::printf ("exit west of you: left %.1f dB, right %.1f dB\n", lw, rw);
+        CHECK (lw > rw + 3.0, "the sound arrives from the exit's side (west: left)");
+        Scene se = build (true, false); Dsp d2; d2.prepare (SR); const auto oe = run (d2, se, (long long) (SR * 0.6), 1, impulseIn (2000));
+        CHECK (rmsDb (oe, 1, 0.0, 0.1) > rmsDb (oe, 0, 0.0, 0.1) + 3.0, "exit east: right");
+        CHECK (finite (oo[1]) && finite (oe), "no NaN");
+        // swapping source and listener: the way back through the door (entered at the exit, left at the door)
+        Scene sb = build (true, true); sb.src (0, 104, 104, 1.5f); sb.lis (4.f, 4.f); sb.set (pSource (0, sfX), 104.f);
+        Dsp d3; d3.prepare (SR); const auto ob = run (d3, sb, (long long) (SR * 0.6), 1, impulseIn (2000));
+        const double tb = std::min (firstArrival (ob, 0), firstArrival (ob, 1)) - 2000.0 / SR;
+        std::printf ("the way back: %.2f ms\n", 1000 * tb);
+        CHECK (std::abs (tb - t[0]) < 0.0008, "an impossible door works both ways: the way back is also 7 m");
+    }
     // 1. distance: 6 dB per doubling, no rooms, no air (doppler off so nothing moves)
     {
         double lv[3]; const double ds[3] = { 2.0, 4.0, 8.0 };

@@ -77,7 +77,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 1.1.4 |
 | | | Puppeteer | 1.4.5 |
 | | | Whorl | 1.2.0 |
-| | | Atlas | 1.4.2 |
+| | | Atlas | 1.5.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.3 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.3 | | |
@@ -88,6 +88,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.3 | | |
 
 ## Changelog
+
+### Atlas 1.5.0: impossible doors (2026-11-21; engine tested offline on synthetic impulses, window not compiled, not heard)
+- **Leads To** on every door (appended parameters: Leads To, Exit East, Exit South per door, 18 in all, so old sessions open and sound the same: the first eight scenes render bit for bit as in 1.4.2). Set to a room, the door opens into THAT room wherever it stands (not the one its wall touches); the sound goes in at the door and comes out at the exit point in the target room (the room's centre plus the two offsets), so it arrives from there, and only the distance on either side is counted (a hall's door to a cell 150 m away is 7 m of way). It works both ways. Nothing else about the door changes: width, height and Open still apply.
+- Clear on the plan: the door is violet and ringed (pulsing), a dashed violet way curves to its exit (a ring with the door's number, drag it), the target room is outlined in dashed violet and says "DOOR n OPENS HERE", and a violet pill at the foot of the plan reads "IMPOSSIBLE DOORS ON: 1, 3". Nothing else on the plan is violet. Double-click the door for Leads To and the exit offsets. New scene: Impossible Door.
+- Offline (`tests/atlas_test.cpp`): the arrival through an impossible door matches a real neighbouring room's to 0.5 ms and 0.0 dB (7 m of way, not the 150 m between the rooms), the way back is the same, the sound comes from the exit's side (west exit: left -55 dB, right -200 dB), the door as built between the far rooms gives almost nothing (-165 dB). The window code (colours, the pulse, the drag of the exit) is not compiled (no JUCE here): expect a possible compile error on the first build. Not done: the other rules from the plan (Breathing, Pre-echo, Fear, Listener heading, Odd distance, Memory) were dropped on request.
 
 ### Reaver 1.7.0: Momentum, Combo Window, Fatigue, Alternate (2026-11-21; engine tested offline on a synthetic noise swing, editor not compiled, not heard)
 - Four controls appended (card IV MOMENTUM; the old sessions open and sound the same: at the defaults the render is bit for bit the 1.6.3 render, checked against the old engine). **Momentum:** a swing that starts within the **Combo Window** of the last one is part of a combo; each one up to the fifth is faster (up to 35 % shorter), heavier (lows up to +80 %), sharper (highs up to +50 %). **Fatigue:** every swing tires (0.17, fading over 5 s): swings up to 40 % slower, highs down to half, level down to 25 %, the Gap up to 50 % longer. **Alternate:** Left-Right mirrors every other swing; Random picks a side per swing (a fixed sequence, restarted on play). The state restarts when the transport starts.

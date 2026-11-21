@@ -347,7 +347,7 @@ namespace atl
                 {
                     const auto& P = S.world.portal[q];
                     if (! P.on || (P.a != S.lisRoom && P.b != S.lisRoom) || P.open < 0.05) continue;
-                    erWeight = std::min (erWeight, 1.0 - std::exp (-geo::dist ({ P.x, P.y }, lis) / 1.2));
+                    erWeight = std::min (erWeight, 1.0 - std::exp (-geo::dist (P.pointIn (S.lisRoom), lis) / 1.2));
                 }
             const double earlyLin = std::pow (10.0, v[pEarly] / 20.0) * erWeight, echoLin = std::pow (10.0, v[pEchoRefl] / 20.0);
             const int earlyOrder = std::clamp ((int) std::lround (v[pEarlyOrder]), 1, 3);
@@ -524,7 +524,7 @@ namespace atl
                         const auto& P = S.world.portal[q];
                         if (! P.on || (P.a != r && P.b != r) || P.open < 0.05) continue;
                         const double c0 = std::sqrt (P.area() / (8.0 * geo::kPi)) * geo::apertureGain (P.open);
-                        const double dm = geo::dist ({ P.x, P.y }, lis);
+                        const double dm = geo::dist (P.pointIn (r), lis);
                         w = std::min (w, 1.0 - (1.0 - std::min (c0, 1.0)) * std::exp (-dm / 1.5));
                     }
                     S.wDiffuseT[r] = w;

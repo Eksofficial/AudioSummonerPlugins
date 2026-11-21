@@ -126,7 +126,7 @@ public:
     juce::String status() const;
 
 private:
-    enum Kind { kNone = 0, kListener, kSource, kWaypoint, kPortal, kPortalJamb, kObstacle, kRoomBody, kRoomW, kRoomE, kRoomN, kRoomS };
+    enum Kind { kNone = 0, kListener, kSource, kWaypoint, kPortal, kPortalJamb, kPortalExit, kObstacle, kRoomBody, kRoomW, kRoomE, kRoomN, kRoomS };
     struct Hit { Kind kind = kNone; int idx = -1; };
 
     void timerCallback() override;
@@ -165,6 +165,7 @@ private:
     double cx = 0, cy = 0, sc = 10.0;
     Hit hover, active;
     bool moved = false;
+    float twistPhase = 0.0f;      // 0..1, the pulse of the impossible doors' markers
     int dragA = -1, dragB = -1;
     juce::Point<double> grab;     // where in the room the mouse took hold
     double grabRoom[4] = {};      // the room as it was (x, y, right, bottom) when an edge was taken
