@@ -319,11 +319,15 @@ namespace sk::extra
             ready = true;
         }
 
-        void parentHierarchyChanged() override { sk::useSoftwareRenderer (*this); }
+        // Opt-out (default on, as it has been since 2026-11-20): a plugin whose window is heavy to paint on the CPU (Hollow, Masonry) sets this false
+        // right after creating the window and keeps the host's own renderer.
+        bool softwareRenderer = true;
+
+        void parentHierarchyChanged() override { if (softwareRenderer) sk::useSoftwareRenderer (*this); }
 
         void resized() override
         {
-            sk::useSoftwareRenderer (*this);   // see SkRenderer.h
+            if (softwareRenderer) sk::useSoftwareRenderer (*this);   // see SkRenderer.h
             const float sc = (float) getWidth() / (float) dw;
             content->setTransform (juce::AffineTransform::scale (sc));
             if (ready) scale = sc;

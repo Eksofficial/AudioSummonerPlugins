@@ -84,13 +84,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.4.3 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.3 | | |
 | Apothecary | 1.3.5 | | |
-| Masonry | 1.12.4 | | |
-| Hollow | 1.11.2 | | |
+| Masonry | 1.12.5 | | |
+| Hollow | 1.11.3 | | |
 | Pan71 | 1.6.0 | Sieve | 1.8.6 |
 | Conjure | 1.13.3 | | |
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Hollow 1.11.3, Masonry 1.12.5: back to the host's renderer (2026-11-21; a blind fix, syntax-checked against JUCE 8.0.6 only, not built, not timed)
+- Report, second time: with Hollow or Masonry loaded REAPER itself (knobs, windows) lags as if at 5 fps, no CPU load; closing the plugin window cures it; the 1.11.2 / 1.12.4 "repaint only what changed" fix did not help. The engines cost 3 % and 5 % of a core offline and the window's engine query costs 10 microseconds, so it is the window. The one thing that changed for these two windows on 2026-11-20 is JUCE's software renderer (`SkRenderer.h`), so they now keep the host's own renderer (Direct2D on Windows), as before. `sk::extra::ScaledWindow` has a new opt-out, `softwareRenderer` (default true: every other standalone is unchanged). The 1.11.2 / 1.12.4 repaint gating stays.
+- This is a guess. The old stale-block and ghosting problem the software renderer was added for may come back in these two windows (it was seen on kit windows, never reported on these). If the lag is still there, it is not the renderer: the timing harness (`tools/screenshots`, perf mode, needs a permission rule or a run on your side) is the next step.
 
 ### Atlas 1.5.1: objects that block, walls that let sound through (2026-11-21; engine tested offline on synthetic sines, not heard; made on 1.4.2 and merged with 1.5.0)
 - Report: an object between source and listener did nothing, even a thick one or one from wall to wall; two rooms side by side with no door did not bleed into each other at all.

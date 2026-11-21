@@ -523,8 +523,10 @@ bool MasonryAudioProcessor::applyRoomText (const juce::String& text)
 //==============================================================================
 juce::AudioProcessorEditor* MasonryAudioProcessor::createEditor()
 {
-    return new sk::extra::ScaledWindow (*this, std::make_unique<MasonryAudioProcessorEditor> (*this),
-                                        MasonryAudioProcessorEditor::designW, MasonryAudioProcessorEditor::designH, editorState.uiScale);
+    auto* w = new sk::extra::ScaledWindow (*this, std::make_unique<MasonryAudioProcessorEditor> (*this),
+                                           MasonryAudioProcessorEditor::designW, MasonryAudioProcessorEditor::designH, editorState.uiScale);
+    w->softwareRenderer = false;   // 1.12.5: the host's own renderer, as before 2026-11-20 (the window lagged the whole DAW on the software one)
+    return w;
 }
 
 void MasonryAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
