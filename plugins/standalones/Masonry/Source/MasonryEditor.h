@@ -326,6 +326,11 @@ private:
 
     MasonryAudioProcessor& proc;
     masonry::View view {};
+    // what the live graphs last drew: they repaint only when this changes (the software renderer made a 30 Hz repaint of all of them slow)
+    std::array<float, mp::Count> shownParams {};
+    masonry::View shownKey {};
+    float shownPeaks[8] {};
+    bool haveShown = false;
     bool shownSlap = false;
 
     EchogramView echo;

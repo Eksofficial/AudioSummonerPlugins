@@ -81,13 +81,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.4.3 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.3 | | |
 | Apothecary | 1.3.5 | | |
-| Masonry | 1.12.3 | | |
-| Hollow | 1.11.1 | | |
+| Masonry | 1.12.4 | | |
+| Hollow | 1.11.2 | | |
 | Pan71 | 1.6.0 | Sieve | 1.8.6 |
 | Conjure | 1.13.3 | | |
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Hollow 1.11.2, Masonry 1.12.4: the windows no longer lag the DAW (2026-11-21; syntax-checked against JUCE 8.0.6 only, not built, not timed)
+- Report: with Hollow or Masonry loaded the whole DAW ran as if at 5 fps with no CPU load; closing the plugin window cured it, unlinking the room did not. Both editors redrew every live graph (echogram, plan, decay curve, sketch, readouts) 30 times a second whether or not anything had changed, and since 2026-11-20 the kit windows draw with JUCE's software renderer, so that full repaint ran on the host's UI thread. Now a graph repaints only when the parameters or the model (the View) changed; the speaker view (Hollow) and the readout panel with the meters (Masonry) also follow the meters. An idle window repaints nothing. This is a diagnosis from the symptoms and the code, not a measurement: if the lag is still there with a window open while sound plays, tell me and I will time the real paint on Linux.
 
 ### Visage retired (2026-11-21)
 - Moved to `retired/Visage` (version 1.1.4 was its last): out of `CMakeLists.txt`, `build-cantrips3.yml`, Build Set 3, the descriptions and DAW setup list. Source kept, never built from there. Its licence product 43 stays so existing keys stay valid.

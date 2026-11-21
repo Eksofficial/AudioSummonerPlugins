@@ -1080,9 +1080,22 @@ void MasonryAudioProcessorEditor::timerCallback()
         lastFocusKey = focusKey;
         for (auto& m : mats) m->repaint();
     }
-    echo.repaint();
-    plan.repaint();
-    repaint (panelC.toNearestInt());
+    // repaint only what changed: the echogram and the plan depend on the parameters and the model (the View); the readout panel
+    // also draws the output meters, so it follows them too (it is small).
+    std::array<float, mp::Count> now {};
+    for (int i = 0; i < mp::Count; ++i) now[(size_t) i] = proc.raw (i);
+    masonry::View key = view;
+    std::fill (std::begin (key.outPeakDb), std::end (key.outPeakDb), 0.0f);
+    const bool changed = ! haveShown || now != shownParams || std::memcmp (&key, &shownKey, sizeof key) != 0;
+    const bool peaksChanged = ! haveShown || std::memcmp (view.outPeakDb, shownPeaks, sizeof shownPeaks) != 0;
+    haveShown = true;
+    shownParams = now; shownKey = key; std::memcpy (shownPeaks, view.outPeakDb, sizeof shownPeaks);
+    if (changed)
+    {
+        echo.repaint();
+        plan.repaint();
+    }
+    if (changed || peaksChanged) repaint (panelC.toNearestInt());
 }
 
 void MasonryAudioProcessorEditor::styleChanged()

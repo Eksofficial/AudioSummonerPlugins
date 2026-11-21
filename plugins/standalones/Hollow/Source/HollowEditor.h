@@ -212,6 +212,11 @@ private:
 
     HollowAudioProcessor& proc;
     hollow::View view {};
+    // what the live graphs last drew: they repaint only when this changes (the software renderer made a 30 Hz repaint of all of them slow)
+    std::array<float, hp::Count> shownParams {};
+    hollow::View shownKey {};
+    float shownPeaks[8] {};
+    bool haveShown = false;
 
     EdcView edc;
     SketchView sketch;

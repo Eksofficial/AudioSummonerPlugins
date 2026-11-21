@@ -614,12 +614,24 @@ void HollowAudioProcessorEditor::timerCallback()
         repaint (roomPanel.toNearestInt());
     }
 
-    edc.repaint();
-    sketch.repaint();
-    rt.repaint();
-    spk.repaint();
-    repaint (openPanel.toNearestInt());    // live open-area readout
-    repaint (anisoPanel.toNearestInt());   // live axis shares
+    // repaint only what changed: the graphs depend on the parameters and the model (the View), and the speaker view also on the meters
+    std::array<float, hp::Count> now {};
+    for (int i = 0; i < hp::Count; ++i) now[(size_t) i] = proc.raw (i);
+    hollow::View key = view;
+    std::fill (std::begin (key.outPeakDb), std::end (key.outPeakDb), 0.0f);
+    const bool modelChanged = ! haveShown || now != shownParams || std::memcmp (&key, &shownKey, sizeof key) != 0;
+    const bool peaksChanged = ! haveShown || std::memcmp (view.outPeakDb, shownPeaks, sizeof shownPeaks) != 0;
+    haveShown = true;
+    shownParams = now; shownKey = key; std::memcpy (shownPeaks, view.outPeakDb, sizeof shownPeaks);
+    if (modelChanged)
+    {
+        edc.repaint();
+        sketch.repaint();
+        rt.repaint();
+        repaint (openPanel.toNearestInt());    // live open-area readout
+        repaint (anisoPanel.toNearestInt());   // live axis shares
+    }
+    if (modelChanged || peaksChanged) spk.repaint();
 }
 
 void HollowAudioProcessorEditor::styleChanged()
