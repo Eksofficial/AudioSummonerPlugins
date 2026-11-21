@@ -76,7 +76,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.0.0 |
 | | | Puppeteer | 1.4.5 |
 | | | Whorl | 1.2.0 |
-| | | Atlas | 1.4.2 |
+| | | Atlas | 1.4.3 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.3 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.3 | | |
@@ -88,6 +88,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Atlas 1.4.3: objects that block, walls that let sound through (2026-11-21; engine tested offline on synthetic sines, not heard)
+- Report: an object between source and listener did nothing, even a thick one or one from wall to wall; two rooms side by side with no door did not bleed into each other at all.
+- **Objects:** the sound could go round an object's corners even when the corner was outside the room, so a block from wall to wall was "passed" through the room walls. A corner now only counts if there is 30 cm of free space beyond it in the same room as the block; with no way round, only the block's material stops the sound (stone: 55 dB down in the test; before 27). The room's first echoes now follow the direct sound by half its dB (a free-standing block takes little of them, a wall-to-wall one most). The reverb of the room is still one field for the whole room (an object does not split it).
+- **Walls:** the line between two rooms was charged for each room's wall, so two plaster rooms side by side lost 64 dB (heard as nothing) and two stone rooms 90. A wall shared by two rooms (the way out and the way in within 60 cm) now counts once, the heavier of the two. Test, 1 kHz sine, 4 m apart: plaster 38 dB down, wood 26, stone 55 (was 78, 53, 108). The transmission numbers are still first guesses: tell me which material should let more or less through, and Wall Loss scales them all.
+- Tests 13b and 13c in `tests/atlas_test.cpp`. `docs/ATLAS.md` updated.
 
 ### Hollow 1.11.2, Masonry 1.12.4: the windows no longer lag the DAW (2026-11-21; syntax-checked against JUCE 8.0.6 only, not built, not timed)
 - Report: with Hollow or Masonry loaded the whole DAW ran as if at 5 fps with no CPU load; closing the plugin window cured it, unlinking the room did not. Both editors redrew every live graph (echogram, plan, decay curve, sketch, readouts) 30 times a second whether or not anything had changed, and since 2026-11-20 the kit windows draw with JUCE's software renderer, so that full repaint ran on the host's UI thread. Now a graph repaints only when the parameters or the model (the View) changed; the speaker view (Hollow) and the readout panel with the meters (Masonry) also follow the meters. An idle window repaints nothing. This is a diagnosis from the symptoms and the code, not a measurement: if the lag is still there with a window open while sound plays, tell me and I will time the real paint on Linux.

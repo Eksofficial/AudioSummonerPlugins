@@ -153,20 +153,26 @@ namespace geo
             const double tl = kTransmissionLossDb[std::clamp (O.mat, 0, sk::room::kNumMaterials - 1)] * lossScale;
             const double gThrough = std::pow (10.0, -tl / 20.0), fcT = 6000.0 / (1.0 + tl / 6.0);
             // the corners, a little outside the box; the best one on each side of the line
-            const double pad = 0.05;
+            // (1.4.3: a corner only counts if there is room to go round it, in the same room as the box: a block that touches a wall, or leaves less
+            // than 30 cm to it, cannot be passed on that side, and one from wall to wall cannot be passed at all, so only its material stops the sound)
+            const double pad = 0.05, clear = 0.3;
+            const int host = w.roomAt (O.x + 0.5 * O.w, O.y + 0.5 * O.d);
             const V2 corner[4] = { { O.x - pad, O.y - pad }, { O.x1() + pad, O.y - pad }, { O.x1() + pad, O.y1() + pad }, { O.x - pad, O.y1() + pad } };
+            const V2 probe[4] = { { O.x - clear, O.y - clear }, { O.x1() + clear, O.y - clear }, { O.x1() + clear, O.y1() + clear }, { O.x - clear, O.y1() + clear } };
             double bestLen[2] = { 1e18, 1e18 };
-            for (const auto& c : corner)
+            for (int ci = 0; ci < 4; ++ci)
             {
+                if (w.roomAt (probe[ci].x, probe[ci].y) != host) continue;
+                const V2 c = corner[ci];
                 const double len = dist (a, c) + dist (c, b);
                 const int side = ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) >= 0.0 ? 0 : 1;
                 bestLen[side] = std::min (bestLen[side], len);
             }
-            const double nearLen = std::min (bestLen[0], bestLen[1]);
+            const double nearLen = std::min (bestLen[0], bestLen[1]);   // 1e18 when nothing can be passed: the edge gain is then 0 and the material decides
             double p = 0.0; for (double len : bestLen) if (len < 1e17) { const double g = objectEdgeGain (len - straight); p += g * g; }
             const double gEdge = std::min (1.0, std::sqrt (p));
             r.blocked = true;
-            if (gEdge >= gThrough) { r.extra += nearLen - straight; r.gain *= gEdge; r.ifc += edgeIfc (nearLen - straight, 1.0); }
+            if (gEdge >= gThrough && nearLen < 1.0e17) { r.extra += nearLen - straight; r.gain *= gEdge; r.ifc += edgeIfc (nearLen - straight, 1.0); }
             else { r.gain *= gThrough; r.ifc += 1.0 / (fcT * fcT); }
         }
         return r;
@@ -271,14 +277,28 @@ namespace geo
     // transmission loss (dB) of the straight line between two points: every wall it crosses, by the material of that room's walls
     inline double wallLossDb (const World& w, V2 a, V2 b, double scale)
     {
-        double tl = 0.0;
+        // Every wall the line crosses, by the material of the room it belongs to. Two rooms side by side share one wall: where the way out of one and
+        // the way into the next are within 60 cm of each other it is one wall, and the heavier of the two counts (1.4.3: both were counted, so two
+        // plaster rooms lost 64 dB and two stone rooms 90).
+        struct Cross { double t, loss; };
+        Cross xs[2 * kRooms]; int n = 0;
         for (int r = 0; r < kRooms; ++r)
         {
             if (! w.room[r].on) continue;
             double t0, t1; if (! clipBox (w.room[r], a, b, t0, t1)) continue;
             const bool aIn = w.room[r].contains (a.x, a.y), bIn = w.room[r].contains (b.x, b.y);
-            const int crossings = (aIn ? 0 : 1) + (bIn ? 0 : 1);
-            tl += crossings * kTransmissionLossDb[std::clamp (w.room[r].wall, 0, sk::room::kNumMaterials - 1)];
+            const double loss = kTransmissionLossDb[std::clamp (w.room[r].wall, 0, sk::room::kNumMaterials - 1)];
+            if (! aIn) xs[n++] = { t0, loss };
+            if (! bIn) xs[n++] = { t1, loss };
+        }
+        std::sort (xs, xs + n, [] (const Cross& p, const Cross& q) { return p.t < q.t; });
+        const double len = std::max (dist (a, b), 1.0e-6);
+        double tl = 0.0;
+        for (int i = 0; i < n;)
+        {
+            double heavy = xs[i].loss; int j = i + 1;
+            while (j < n && (xs[j].t - xs[i].t) * len < 0.6) { heavy = std::max (heavy, xs[j].loss); ++j; }
+            tl += heavy; i = j;
         }
         return tl * scale;
     }

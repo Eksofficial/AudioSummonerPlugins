@@ -369,6 +369,9 @@ namespace atl
                 geo::Route rt[2]; const int nrt = geo::findRoutes (S.world, src, A, lis, B, rt, wallScale);
                 S.srcDist[s] = straight; S.srcHops[s] = nrt > 0 ? rt[0].n : -1;
                 double Lref = straight;
+                // an object in the way takes the room's first echoes too, by half its dB (they come by other ways, so a free-standing block takes little of them
+                // and one from wall to wall takes most)
+                const double earlyOcc = nrt > 0 ? std::sqrt (std::min (1.0, rt[0].gain)) : 1.0;
 
                 // the direct way (or the ways through the doors): the best two, blended by how nearly equal they are
                 double w1 = 1.0;
@@ -435,7 +438,7 @@ namespace atl
                         const double dd = std::max (0.3, std::sqrt (vx * vx + vy * vy + vz * vz));
                         const double sc = hits > 0 ? std::clamp (rs / hits * scatterAmt, 0.0, 0.9) : 0.0;
                         const double h = std::sin ((double) (uint32_t) ((uint32_t) (nx + 4) * 73856093u ^ (uint32_t) (ny + 4) * 19349663u ^ (uint32_t) (nz + 4) * 83492791u ^ (uint32_t) s * 7919u));   // a fixed sign and delay per image
-                        cand[nc++] = { S.srcLin[s] * distGain (dd) * rp * earlyLin, dd, airIfc (dd) + ifcw, azimuthOf (vx, vy, S.heading), h < 0.0 ? -sc : sc, (2.0 + 6.0 * std::abs (h)) * 0.001 * sr * sc };
+                        cand[nc++] = { S.srcLin[s] * distGain (dd) * rp * earlyLin * earlyOcc, dd, airIfc (dd) + ifcw, azimuthOf (vx, vy, S.heading), h < 0.0 ? -sc : sc, (2.0 + 6.0 * std::abs (h)) * 0.001 * sr * sc };
                     }
                     std::sort (cand, cand + nc, [] (const Img& a, const Img& b) { return a.g > b.g; });
                 }

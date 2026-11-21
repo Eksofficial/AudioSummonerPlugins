@@ -266,6 +266,39 @@ int main()
         std::printf("a source walking past the object's edge: the biggest change between 100 ms windows %.1f dB\n", worst);
         CHECK (worst < 8.0, "stepping out from behind an object is smooth (the shadow edge is steep: 6 dB in 0.3 m at 1 kHz)");
     }
+    // 13b. an object in a room: a free-standing one dims the direct sound, one from wall to wall (nothing to go round) all but stops it
+    {
+        auto level = [] (int kind)
+        {
+            Scene sc; sc.only (0); sc.room (0, 10, 10, 12, 9, 3, sk::room::MatPlaster, sk::room::MatCarpet, sk::room::MatPlaster);
+            sc.set (pDoppler, 0); sc.set (pAir, 0); sc.set (pCeiling, 0); sc.set (pEarly, -90); sc.set (pReverb, -90); sc.src (0, 13, 14.5f, 1.7f); sc.lis (19, 14.5f);
+            if (kind == 1) { sc.set (pObstacle (0, ofOn), 1); sc.set (pObstacle (0, ofX), 15.f); sc.set (pObstacle (0, ofY), 13.5f); sc.set (pObstacle (0, ofW), 2.f); sc.set (pObstacle (0, ofD), 2.f); sc.set (pObstacle (0, ofMat), (float) sk::room::MatStone); }
+            if (kind == 2) { sc.set (pObstacle (0, ofOn), 1); sc.set (pObstacle (0, ofX), 15.f); sc.set (pObstacle (0, ofY), 10.f); sc.set (pObstacle (0, ofW), 2.f); sc.set (pObstacle (0, ofD), 9.f); sc.set (pObstacle (0, ofMat), (float) sk::room::MatStone); }
+            if (kind == 3) { sc.set (pObstacle (0, ofOn), 1); sc.set (pObstacle (0, ofX), 15.f); sc.set (pObstacle (0, ofY), 10.f); sc.set (pObstacle (0, ofW), 2.f); sc.set (pObstacle (0, ofD), 8.7f); sc.set (pObstacle (0, ofMat), (float) sk::room::MatStone); }   // a 30 cm gap by the wall
+            Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 1.0), 1, sineIn (1000, 0.1)); return powDb (o, 0.5, 1.0);
+        };
+        const double none = level (0), pillar = level (1), full = level (2), gap = level (3);
+        std::printf ("in a room, direct sound: no object %.1f dB, a 2 m stone block %.1f dB, a block from wall to wall %.1f dB, a block with a 30 cm gap %.1f dB\n", none, pillar, full, gap);
+        CHECK (pillar < none - 3.0, "a free-standing block dims the sound");
+        CHECK (full < none - 20.0, "a block from wall to wall stops the sound (it was %.1f dB down)", none - full);
+        CHECK (gap < none - 6.0 && gap > full - 1.0, "a narrow gap lets a little round");
+    }
+    // 13c. rooms side by side with no door: the one wall between them lets some through (it is counted once, not once for each room)
+    {
+        auto level = [] (int wallMat, bool rooms)
+        {
+            Scene sc; sc.only (0);
+            if (rooms) { sc.room (0, 10, 10, 8, 8, 3, wallMat, sk::room::MatCarpet, sk::room::MatPlaster); sc.room (1, 18, 10, 8, 8, 3, wallMat, sk::room::MatCarpet, sk::room::MatPlaster); }
+            else sc.noRooms();
+            sc.set (pOutdoor, 0); sc.set (pDoppler, 0); sc.set (pAir, 0); sc.set (pCeiling, 0); sc.set (pEarly, -90); sc.set (pReverb, -90); sc.src (0, 16, 14.f, 1.7f); sc.lis (20, 14.f);
+            Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 1.0), 1, sineIn (1000, 0.1)); return powDb (o, 0.5, 1.0);
+        };
+        const double open = level (0, false), plaster = level (sk::room::MatPlaster, true), wood = level (sk::room::MatWood, true), stone = level (sk::room::MatStone, true);
+        std::printf ("through the wall between two rooms, 4 m apart: open air %.1f dB, plaster %.1f dB (%.1f down), wood %.1f dB (%.1f down), stone %.1f dB (%.1f down)\n", open, plaster, open - plaster, wood, open - wood, stone, open - stone);
+        CHECK (open - plaster < 40.0 && open - plaster > 15.0, "plaster: a heard, muffled sound (%.1f dB down)", open - plaster);
+        CHECK (open - wood < open - plaster, "wood lets more through than plaster");
+        CHECK (open - stone < 55.0, "even stone lets a trace through (%.1f dB down)", open - stone);
+    }
     // 14. timing follows the room: a big room's tail starts later than a small one's
     {
         double t10[2];
