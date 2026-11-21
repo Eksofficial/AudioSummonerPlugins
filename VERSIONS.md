@@ -61,7 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.2.5 |
 | | | Coven | 1.5.6 |
 | | | Masquerade | 1.5.4 |
-| | | Aether | 1.5.7 |
+| | | Aether | 1.6.0 |
 | | | Reaver | 1.6.3 |
 | | | Revenant | 1.6.4 |
 | | | Slumber | 0.8.6 |
@@ -88,6 +88,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.3 | | |
 
 ## Changelog
+
+### Aether 1.6.0: attacks stay sharp, a steadier pitch tracker, steadier formants (2026-11-21; engine tested offline on synthetic signals only, not heard, editor unchanged)
+- **Attack (Transient Focus now also drives it; 0 % is off):** a time-domain onset detector (a fast against a slow envelope, full band and above 1.5 kHz) sees a hit one frame before the output reaches it (the latency is the look-ahead). From about 2 ms before the hit, for 5 ms, then out over 8 ms, the unshifted input above about 250 Hz replaces the shifted sound (the low end stays shifted, so a thump has no pitch seam). The spectral transient handling stays. Spectral and Voice only. Shared engine: Revenant leaves `Params::attack` at 0 and sounds as before.
+- **Pitch tracker (Voice, PSOLA, Formant Tracking):** continuity against the last voiced period for any jump over 7 % (was octaves only); when no dip is clear, the dip at half the lag wins if it is nearly as deep (the octave-below error); a clear dip with a much deeper one at 2-4 times its lag means a weak fundamental; hysteresis (a note that goes on stays voiced to a dip of 0.38, 0.25 to start) and a hold of three estimates (6 ms) over a dropout; a median of three estimates and log-domain interpolation when the pitch is read; the tracker listens to L - R while the channels are out of phase (the mid used to cancel and the voice was unvoiced).
+- **Formants:** the formant gain is smoothed over frames in every use (it was only with Formant Tracking) and starts again on a hit.
+- Offline (`tests/t_attack.cpp`, `-DOLD_API` and the 1.5.7 header for the old numbers): a noise-burst hit at +7 st in Live: 10-90 % rise 112 -> 25 samples (the input's own is 25) and the loudest thing in the 20 ms before the hit -12.0 -> -21.7 dB; at -5 st the pre-echo is 17.5 -> 19.6 dB down and the 50 % point is where the input's is; a thump plus noise hit lands 29 samples earlier at +7 st (on the input's time). Drum loop: 12 of 12 hits found, no false hit on a sine, a pad, noise, a vibrato voice or a 41 Hz bass. Tracker on a hard synthetic voice (glide with a weak fundamental, noise, a slide with 2 % vibrato): octave errors 20.7 % -> 0, still no voice in the gaps; the same voice with R = -L: unvoiced -> 100 % voiced. Formant flutter (std of a band's level change per 10 ms, input 0.49): Balanced 0.62 -> 0.55, Live unchanged. The older tests (`t_aether`, `t_quality quick`) are unchanged apart from the out-of-phase voice now being tracked. None of this can say a real voice or a real kit sounds better: to audition on real drums, consonants, plucks and sung phrases (does the dry attack sound like a click on top of the shifted body? does a pad under a drum wobble?).
 
 ### Lich 1.18.0: quieter noise, steadier level, mix-ready; all presets remade (2026-11-20; engine tested offline on synthetic voices only, not heard, window drawn on Linux)
 - Why it was quiet and noisy (measured on a synthetic speech-like voice): preset levels ranged from -10.9 to +8.4 dB against the input (a 19 dB spread; Auto Level measured plain power, so deep or thin creatures landed differently), the old gate (-60 dB, fixed) let ordinary room noise through (-52 dBFS room noise came out at +6.8 dB in the worst preset), compressors and drives lifted the floor between words, Rot's bit crushing put 40 dB more energy above 10 kHz, and Spirit, Hiss, Pre-Whisper and Idle were unfiltered noise or fizz.

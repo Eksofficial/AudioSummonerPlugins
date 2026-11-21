@@ -92,7 +92,7 @@ namespace aet
             aether::Params p;
             p.semitones = prm[pPitch]; p.cents = prm[pFine]; p.formant = prm[pFormant];
             p.formantLock = prm[pLock] > 0.5f; p.tonalityHz = prm[pTonal];
-            p.transient = prm[pTrans] * 0.01f; p.link = prm[pLink] > 0.5f;
+            p.transient = prm[pTrans] * 0.01f; p.attack = prm[pTrans] * 0.01f; p.link = prm[pLink] > 0.5f;
             p.mix = prm[pMix] * 0.01f; p.quality = (int) std::lround (prm[pQuality]);
             p.weight = prm[pWeight] * 0.01f; p.punch = prm[pPunch] * 0.01f;      // (1.1.0 never passed these on)
             p.mode = (int) std::lround (prm[pMode]); p.body = prm[pBody] * 0.01f;
