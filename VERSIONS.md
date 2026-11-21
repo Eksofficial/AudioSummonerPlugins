@@ -27,56 +27,56 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.4.3 | Gauntlet | 1.13.4 |
 | Upmix71 | 1.6.5 | Castbound | 1.12.3 |
-| Matterize | 1.5.6 | Leviathan | 1.11.7 |
-| Warband | 1.7.1 | Loot | 2.2.2 |
+| Matterize | 1.5.6 | Leviathan | 1.11.8 |
+| Warband | 1.7.1 | Loot | 2.2.3 |
 | Beastiary | 1.13.3 | Lich | 1.18.0 |
 | Siegecraft | 2.3.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.14.4 |
-| Incant | 1.3.1 | Gnomicide | 1.7.4 |
-| Hearth | 1.5.1 | Mimic | 1.10.4 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.10.4 |
+| Incant | 1.3.1 | Gnomicide | 1.7.5 |
+| Hearth | 1.5.1 | Mimic | 1.10.5 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.10.5 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.7.6 |
-|  |  | Bramble | 1.4.3 |
+|  |  | GoblinGate | 1.7.7 |
+|  |  | Bramble | 1.4.4 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.8.4 |
-| Legion | 3.3.3 | Corruption | 1.8.6 |
-| Inferno | 1.6.0 | Congregation | 1.9.5 |
-| Liturgy | 1.11.4 | Ono | 1.8.6 |
-| Harbinger | 1.16.4 | Grindstone | 1.9.5 |
-| | | Tongues | 1.8.6 |
-| | | Ouroboros | 1.10.5 |
+|  |  | SirLongbody | 1.8.5 |
+| Legion | 3.3.3 | Corruption | 1.8.7 |
+| Inferno | 1.6.0 | Congregation | 1.9.6 |
+| Liturgy | 1.11.4 | Ono | 1.8.7 |
+| Harbinger | 1.16.4 | Grindstone | 1.9.6 |
+| | | Tongues | 1.8.7 |
+| | | Ouroboros | 1.10.6 |
 | | | Farcall | 2.7.5 |
-| | | Penrose | 1.7.5 |
+| | | Penrose | 1.7.6 |
 | | | Changeling | 1.10.1 |
-| | | Wayfarer | 1.6.5 |
+| | | Wayfarer | 1.6.6 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.9.6 |
-| | | Plate | 1.7.5 |
-| | | Undercroft | 1.8.5 |
-| | | Conflux | 1.17.4 |
+| | | Quarrel | 1.9.7 |
+| | | Plate | 1.7.6 |
+| | | Undercroft | 1.8.6 |
+| | | Conflux | 1.17.5 |
 | | | Vessel | 1.14.0 |
 | | | Exorcist | 1.4.4 |
 | | | Herald | 1.2.5 |
 | | | Coven | 1.5.6 |
 | | | Masquerade | 1.7.0 |
-| | | Aether | 1.6.2 |
+| | | Aether | 1.6.3 |
 | | | Reaver | 1.7.0 |
-| | | Revenant | 1.6.6 |
+| | | Revenant | 1.6.7 |
 | | | Slumber | 0.8.6 |
 | | | Canopy | 1.3.0 |
-| | | Leyline | 1.2.5 |
-| | | Hallmark | 1.1.5 |
-| | | BellOfSilence | 1.3.6 |
-| | | Aeolus | 1.2.4 |
-| | | Temper | 1.1.6 |
-| | | Shroom | 1.2.6 |
-| | | Rift | 1.1.3 |
-| | | Fracture | 1.0.2 |
-| | | Tumbler | 1.0.3 |
-| | | Dwindling | 1.0.2 |
-| | | Augur | 2.0.2 |
+| | | Leyline | 1.2.6 |
+| | | Hallmark | 1.1.6 |
+| | | BellOfSilence | 1.3.7 |
+| | | Aeolus | 1.2.5 |
+| | | Temper | 1.1.7 |
+| | | Shroom | 1.2.7 |
+| | | Rift | 1.1.4 |
+| | | Fracture | 1.0.3 |
+| | | Tumbler | 1.0.4 |
+| | | Dwindling | 1.0.3 |
+| | | Augur | 2.0.3 |
 | | | Puppeteer | 1.4.5 |
 | | | Whorl | 1.2.0 |
 | | | Atlas | 1.5.2 |
@@ -86,11 +86,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Apothecary | 1.3.5 | | |
 | Masonry | 1.12.7 | | |
 | Hollow | 1.11.5 | | |
-| Pan71 | 1.6.2 | Sieve | 1.8.7 |
+| Pan71 | 1.6.2 | Sieve | 1.8.8 |
 | Conjure | 1.13.3 | | |
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### The software renderer is back for the Rite and Cantrip windows, off for the standalones (2026-11-21; a blind fix, syntax-checked only, not built, not timed): 34 plugins bumped by a patch
+- The lag (the whole DAW at 5 fps with no CPU load while the window is open) was only reported on the standalones that open through `ScaledWindow` (Matterize, Pan71, Hollow and the rest); the Rites and the kit's Hand windows were fine. So `SkRenderer.h` is back to its 2026-11-20 default (the software renderer on, `SK_DIRECT2D=1` turns it off) and only `ScaledWindow` stays off it (`softwareRenderer`, default false). The stale-block and ghosting fix therefore holds again on the Rite and Cantrip windows; the standalones draw with the host's own renderer as before 2026-11-20.
+- Plugins: Aether, Augur, Conflux, Leviathan, Revenant, Loot, Bonecrawl, Bramble, Gnomicide, GoblinGate, Hallmark, Leyline, Mimic, Sieve, SirLongbody, Congregation, Corruption, Grindstone, Ono, Ouroboros, Penrose, Tongues, Wayfarer, Aeolus, BellOfSilence, Dwindling, Fracture, Plate, Quarrel, Rift, Shroom, Temper, Tumbler, Undercroft.
 
 ### ScaledWindow hardened (2026-11-21; a blind fix, syntax-checked only, not built, not timed): DownmixCheck 1.4.5, Hollow 1.11.5, Loudmark 1.5.5, Masonry 1.12.7, Matterize 1.5.6, Pan71 1.6.2, Upmix71 1.6.5
 - Report: the standalones (Matterize, Pan71, Hollow and the rest, all opened through `sk::extra::ScaledWindow`) lag the whole DAW with the window open; Rites and the kit's Hand windows do not, though the Rites had the same software renderer. So something in `ScaledWindow` itself. It asked for the renderer from `resized()`, which a resizable window gets over and over, and a renderer switch can itself resize the window: a loop would starve the host's UI thread at low CPU. Now: the renderer (off by default since the commit before) is only asked for once per native window, and never from `resized()`; the scaling transform is only set when the scale actually changed. If the lag is still there with the renderer off, `ScaledWindow` is still the place to look (the scaling transform, the fixed aspect ratio with the host's resizing), and the timing harness (`tools/screenshots`, perf mode) is the next step.

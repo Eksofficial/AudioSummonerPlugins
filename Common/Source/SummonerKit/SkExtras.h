@@ -319,12 +319,12 @@ namespace sk::extra
             ready = true;
         }
 
-        // Opt-out (default on, as it has been since 2026-11-20): a plugin whose window is heavy to paint on the CPU (Hollow, Masonry) sets this false
-        // right after creating the window and keeps the host's own renderer.
-        bool softwareRenderer = true;
+        // Default off (2026-11-21): the standalones' windows lagged the whole DAW on the software renderer (SkRenderer.h). Set true right after
+        // creating the window to ask for it anyway.
+        bool softwareRenderer = false;
 
         // The renderer is asked for once per native window, here and never from resized(): a resizable window is resized all the time, and a
-        // renderer switch can itself resize the window (a loop that would starve the host's UI thread). Off by default anyway (SkRenderer.h).
+        // renderer switch can itself resize the window (a loop that would starve the host's UI thread).
         void parentHierarchyChanged() override
         {
             if (softwareRenderer)
