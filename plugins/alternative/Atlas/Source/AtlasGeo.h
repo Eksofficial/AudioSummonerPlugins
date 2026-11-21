@@ -32,7 +32,10 @@ namespace geo
         bool on = false; double x = 0, y = 0, width = 1, open = 1, height = 2.1; int a = -1, b = -1;   // the two nodes it joins (a room index, or kOutside); -1 = not on a wall
         bool horizontal = true;    // the wall runs east-west (a north or south wall)
         V2 e0, e1;                 // the two jambs
+        bool warp = false;         // an impossible door: it joins the room it stands in (a) and a room it does not touch (b); the sound comes out at 'exit'
+        V2 exitPt;                 // where it comes out, inside room b
         double area() const { return width * height; }
+        V2 pointIn (int node) const { return warp && node == b ? exitPt : V2 { x, y }; }   // where the door is, as seen from a room
     };
     struct Obstacle { bool on = false; double x = 0, y = 0, w = 1, d = 1; int mat = 0;
                       double x1() const { return x + w; } double y1() const { return y + d; } };
@@ -74,6 +77,15 @@ namespace geo
                 const double dW = std::abs (P.x - R.x), dE = std::abs (P.x - R.x1()), dN = std::abs (P.y - R.y), dS = std::abs (P.y - R.y1());
                 const double m = std::min (std::min (dW, dE), std::min (dN, dS));
                 P.horizontal = (m == dN || m == dS);
+                // an impossible door (1.5.0): it leaves the room it stands in for another room, wherever that is
+                P.warp = false;
+                const int lead = (int) std::lround (v[pTwist (q, twTo)]) - 1;
+                if (lead >= 0 && lead < kRooms && lead != P.a && room[lead].on)
+                {
+                    const auto& T = room[lead];
+                    P.warp = true; P.b = lead;
+                    P.exitPt = { std::clamp (T.x + 0.5 * T.w + (double) v[pTwist (q, twX)], T.x + 0.3, T.x1() - 0.3), std::clamp (T.y + 0.5 * T.d + (double) v[pTwist (q, twY)], T.y + 0.3, T.y1() - 0.3) };
+                }
                 const double hw = 0.5 * P.width;
                 P.e0 = P.horizontal ? V2 { P.x - hw, P.y } : V2 { P.x, P.y - hw };
                 P.e1 = P.horizontal ? V2 { P.x + hw, P.y } : V2 { P.x, P.y + hw };
@@ -185,6 +197,7 @@ namespace geo
         int n = 0;                 // portals passed
         int portalIdx[3] = { -1, -1, -1 };
         V2 pt[3];                  // where the sound goes through each opening (the straight crossing, or the nearest jamb)
+        V2 out[3];                 // where it comes out of each (the same point, except through an impossible door: its exit)
         double len = 0.0;          // 2D length of the whole way, detours round objects included
         double gain = 1.0;         // openings, edges and objects
         double ifc = 0.0;          // sum of 1/fc^2 from bends, leaks and objects
@@ -217,27 +230,31 @@ namespace geo
         {
             if (nc >= 24) return;
             Route r; r.n = n; r.ok = true;
-            for (int k = 0; k < n; ++k) { r.portalIdx[k] = idx[k]; r.pt[k] = { w.portal[idx[k]].x, w.portal[idx[k]].y }; }
+            // which way each opening is taken: an impossible door is entered at its door and left at its exit, or the other way round
+            bool wp[3] = { false, false, false };
+            { int node = nodeA; for (int k = 0; k < n; ++k) { const Portal& P = w.portal[idx[k]]; wp[k] = P.warp; r.portalIdx[k] = idx[k];
+                                 r.pt[k] = P.warp && node == P.b ? P.exitPt : V2 { P.x, P.y }; r.out[k] = P.warp ? (node == P.b ? V2 { P.x, P.y } : P.exitPt) : r.pt[k]; node = w.portalOtherSide (P, node); } }
             for (int it = 0; it < 3; ++it)   // where the sound goes through each opening depends on its neighbours: settle it
                 for (int k = 0; k < n; ++k)
                 {
-                    const V2 prev = k == 0 ? from : r.pt[k - 1], next = k == n - 1 ? to : r.pt[k + 1];
-                    r.pt[k] = passPoint (w.portal[idx[k]], prev, next);
+                    if (wp[k]) continue;   // an impossible door is a point: nothing to settle
+                    const V2 prev = k == 0 ? from : r.out[k - 1], next = k == n - 1 ? to : r.pt[k + 1];
+                    r.pt[k] = passPoint (w.portal[idx[k]], prev, next); r.out[k] = r.pt[k];
                 }
             V2 prev = from; r.len = 0.0; r.gain = 1.0; r.ifc = 0.0;
             for (int k = 0; k < n; ++k)
             {
                 const Portal& P = w.portal[idx[k]];
                 const V2 next = (k + 1 < n) ? r.pt[k + 1] : to;
-                const double delta = dist (prev, r.pt[k]) + dist (r.pt[k], next) - dist (prev, next);   // 0 where the line goes through the opening
+                const double delta = wp[k] ? 0.0 : dist (prev, r.pt[k]) + dist (r.pt[k], next) - dist (prev, next);   // 0 where the line goes through the opening
                 const auto ob = obstruct (w, prev, r.pt[k], lossScale);
                 r.len += dist (prev, r.pt[k]) + ob.extra; r.gain *= apertureGain (P.open) * edgeGain (delta) * ob.gain; r.ifc += edgeIfc (delta, P.open) + ob.ifc;
-                prev = r.pt[k];
+                prev = r.out[k];   // through an impossible door the way goes on from its exit: nothing is counted between the two
             }
             const auto ob = obstruct (w, prev, to, lossScale);
             r.len += dist (prev, to) + ob.extra; r.gain *= ob.gain; r.ifc += ob.ifc;
-            r.firstFromEnd = n > 0 ? r.pt[n - 1] : from;
-            r.bendAtEnd = n > 0 ? angleAt (n > 1 ? r.pt[n - 2] : from, r.pt[n - 1], to) : 0.0;
+            r.firstFromEnd = n > 0 ? r.out[n - 1] : from;
+            r.bendAtEnd = n > 0 ? angleAt (n > 1 ? r.out[n - 2] : from, r.out[n - 1], to) : 0.0;
             r.score = r.gain / std::max (1.0, r.len);
             cand[nc++] = r;
         };

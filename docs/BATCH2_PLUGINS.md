@@ -195,3 +195,6 @@ deleted. Dragged ones are kept, because many DAWs play the file from there.
   and optional `Dsp::saveExtra()` / `loadExtra()` engine state saved with the
   session (Gauntlet's takes; see `KIT.md`).
 - CI: `.github/workflows/build-gauntlet.yml`, `-castbound`, `-leviathan`, `-loot`, `-lich`, `-portal`.
+
+## Loot 2.2.0 additions: Rarity Blend, Mythic, Flavour
+**Rarity Blend** moves the rarity between two steps (-100 to +100 %); the note pattern follows the nearest step, the scale of everything else (sparkle rate and decay, the shine, the tail, the thump, the length of a note) follows the blended value `rarityF` (0 to 5). **Mythic** is rarity 5: Legendary's notes with `rarityF` 5 (thump x1.25). **Flavour** (Pure, Cursed, Corrupted, Divine, Ancient) is a stage on the loot bus after the tail is mixed in and before the level and the dry input: Cursed (a 4.5 Hz tremolo up to 40 %, a low-pass falling to 2.8 kHz, a 4 ms wobbling delay mixed in), Corrupted (sample-rate hold up to 6, 12 down to 5 bits, a stutter of the last 60 ms for 0.1 to 0.35 s about 2.5 times a second at full amount), Divine (+air above 4 kHz, two chorus delays of 8 and 11 ms), Ancient (a 6 ms delay with a 0.7 Hz wow, a low-pass falling to 3 kHz, dust). Pure is bit for bit the old sound. Tests: `tests/t_rarity.cpp`.

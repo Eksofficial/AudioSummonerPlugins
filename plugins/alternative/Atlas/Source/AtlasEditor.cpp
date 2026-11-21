@@ -77,6 +77,9 @@ namespace
         std::vector<std::unique_ptr<Row>> rows;
         juce::TextButton remove;
     };
+
+    // the colour of everything impossible: nothing else on the plan is violet
+    juce::Colour impossible() { return juce::Colour (0xffb98cff); }
 }
 
 //==============================================================================
@@ -118,6 +121,7 @@ void AtlasMap::resized()
 void AtlasMap::timerCallback()
 {
     haveView = typed.copyView (view) || haveView;
+    twistPhase = std::fmod (twistPhase + 0.07f, 1.0f);
     repaint();
     if (auto* l = typed.roomLink()) { const juce::String t = l->linked() ? "LINKED" : "UNLINKED"; if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
     float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i);
@@ -156,6 +160,7 @@ AtlasMap::Hit AtlasMap::hitTest (juce::Point<float> p) const
     for (int q = 0; q < kPortals; ++q)
     {
         const auto& P = world.portal[q]; if (! P.on) continue;
+        if (P.warp && nearTo (P.exitPt.x, P.exitPt.y, 9.0f)) return { kPortalExit, q };
         if (nearTo (P.x, P.y, 7.0f)) return { kPortal, q };
         if (nearTo (P.e0.x, P.e0.y, 6.0f) || nearTo (P.e1.x, P.e1.y, 6.0f)) return { kPortalJamb, q };
     }
@@ -189,6 +194,7 @@ juce::String AtlasMap::status() const
         case kObstacle: return juce::String ("Object ") + juce::String (hover.idx + 1) + ": drag to move it, double-click for its size and material";
         case kPortal: return juce::String ("Door ") + juce::String (hover.idx + 1) + ": click to open or close it, drag it along a wall, wheel for how open, double-click for its numbers";
         case kPortalJamb: return juce::String ("Door ") + juce::String (hover.idx + 1) + ": drag this end to make the door wider or narrower";
+        case kPortalExit: return juce::String ("IMPOSSIBLE DOOR ") + juce::String (hover.idx + 1) + ": this is where its sound comes out, in Room " + juce::String (world.portal[hover.idx].b + 1) + ". Drag to move it";
         case kRoomBody: return juce::String ("Room ") + juce::String (hover.idx + 1) + ": drag to move it, drag an edge to resize it, double-click for walls and materials";
         case kRoomW: case kRoomE: case kRoomN: case kRoomS: return "Drag the edge to resize the room";
         default: return {};
@@ -234,11 +240,49 @@ void AtlasMap::paint (juce::Graphics& g)
         bool horizontal = true;
         for (int r = 0; r < kRooms; ++r) if (world.room[r].on && (std::abs (P.x - world.room[r].x) < 0.45 || std::abs (P.x - world.room[r].x1()) < 0.45) && P.y > world.room[r].y + 0.3 && P.y < world.room[r].y1() - 0.3) horizontal = false;
         const float half = (float) (0.5 * P.width * sc);
-        const auto col = atui::gold().interpolatedWith (juce::Colour (0xffe06a5a), (float) (1.0 - P.open));
+        const auto col = P.warp ? impossible().interpolatedWith (juce::Colour (0xff3a2d55), (float) (1.0 - P.open))
+                                : atui::gold().interpolatedWith (juce::Colour (0xffe06a5a), (float) (1.0 - P.open));
         g.setColour (fab::bg); g.drawLine (horizontal ? c.x - half : c.x, horizontal ? c.y : c.y - half, horizontal ? c.x + half : c.x, horizontal ? c.y : c.y + half, 6.0f);
         g.setColour (col); g.drawLine (horizontal ? c.x - half : c.x, horizontal ? c.y : c.y - half, horizontal ? c.x + half : c.x, horizontal ? c.y : c.y + half, 3.0f);
         g.setFont (fab::sans (9.0f, true)); g.setColour (fab::text);
         g.drawText (juce::String (q + 1), juce::Rectangle<float> (c.x - 8.0f, c.y - 18.0f, 16.0f, 12.0f), juce::Justification::centred, false);
+    }
+    // impossible doors: the door is violet and ringed, a dashed violet way runs from it to its exit in the other room, which is
+    // outlined in violet and says which door opens into it. A pill at the foot of the plan counts them, so it is never missed.
+    {
+        const float pulse = 0.5f + 0.5f * std::sin (twistPhase * juce::MathConstants<float>::twoPi);
+        juce::String list; int nWarp = 0;
+        for (int q = 0; q < kPortals; ++q)
+        {
+            const auto& P = world.portal[q]; if (! P.on || ! P.warp) continue;
+            ++nWarp; list += (list.isEmpty() ? "" : ", ") + juce::String (q + 1);
+            const auto a = toScreen (P.x, P.y), b = toScreen (P.exitPt.x, P.exitPt.y);
+            const auto& T = world.room[P.b];
+            const juce::Rectangle<float> box (toScreen (T.x, T.y), toScreen (T.x1(), T.y1()));
+            g.setColour (impossible().withAlpha (0.07f + 0.05f * pulse)); g.fillRect (box);
+            { juce::Path rp; rp.addRectangle (box.reduced (2.0f)); const float dd[2] = { 6.0f, 4.0f }; juce::Path dp; juce::PathStrokeType (2.0f).createDashedStroke (dp, rp, dd, 2); g.setColour (impossible().withAlpha (0.9f)); g.fillPath (dp); }
+            g.setFont (fab::sans (9.0f, true)); g.setColour (impossible());
+            g.drawText (juce::String ("DOOR ") + juce::String (q + 1) + " OPENS HERE", box.withTrimmedTop (16.0f).withHeight (13.0f).translated (6.0f, 0.0f), juce::Justification::centredLeft, false);
+            // the way: a curve that bulges to one side, so it cannot be mistaken for a wall or a path
+            const juce::Point<float> mid { 0.5f * (a.x + b.x) + 0.18f * (b.y - a.y), 0.5f * (a.y + b.y) - 0.18f * (b.x - a.x) };
+            juce::Path way; way.startNewSubPath (a); way.quadraticTo (mid, b);
+            const float dd[2] = { 7.0f, 5.0f }; juce::Path dashed; juce::PathStrokeType (2.2f).createDashedStroke (dashed, way, dd, 2);
+            g.setColour (fab::bg); g.strokePath (way, juce::PathStrokeType (4.5f)); g.setColour (impossible()); g.fillPath (dashed);
+            // the ring on the door
+            g.setColour (impossible().withAlpha (0.35f + 0.4f * pulse)); g.drawEllipse (a.x - 10.0f - 3.0f * pulse, a.y - 10.0f - 3.0f * pulse, 20.0f + 6.0f * pulse, 20.0f + 6.0f * pulse, 2.0f);
+            // the exit: a filled ring with the door's number, pulsing
+            glow (g, b, 14.0f + 6.0f * pulse, impossible(), 0.35f);
+            g.setColour (fab::bg); g.fillEllipse (b.x - 9.0f, b.y - 9.0f, 18.0f, 18.0f);
+            g.setColour (impossible()); g.drawEllipse (b.x - 9.0f, b.y - 9.0f, 18.0f, 18.0f, 2.4f);
+            g.setFont (fab::sans (10.0f, true)); g.drawText (juce::String (q + 1), juce::Rectangle<float> (b.x - 8.0f, b.y - 7.0f, 16.0f, 14.0f), juce::Justification::centred, false);
+        }
+        if (nWarp > 0)
+        {
+            const juce::Rectangle<float> pill (viewR.getCentreX() - 105.0f, viewR.getBottom() - 25.0f, 210.0f, 18.0f);
+            g.setColour (impossible().withAlpha (0.92f)); g.fillRoundedRectangle (pill, 9.0f);
+            g.setColour (juce::Colour (0xff1a1230)); g.setFont (fab::sans (10.0f, true));
+            g.drawText (juce::String ("IMPOSSIBLE DOORS ON: ") + list, pill, juce::Justification::centred, false);
+        }
     }
     // objects
     for (int o = 0; o < kObstacles; ++o)
@@ -313,6 +357,7 @@ void AtlasMap::mouseDown (const juce::MouseEvent& e)
         case kWaypoint: dragBegin (pWay (active.idx, 1), pWay (active.idx, 0)); break;
         case kPortal: dragBegin (pPortal (active.idx, qfY), pPortal (active.idx, qfX)); break;
         case kPortalJamb: dragBegin (pPortal (active.idx, qfWidth), -1); break;
+        case kPortalExit: dragBegin (pTwist (active.idx, twY), pTwist (active.idx, twX)); break;
         case kObstacle: dragBegin (pObstacle (active.idx, ofY), pObstacle (active.idx, ofX)); grab = { w.x - world.obstacle[active.idx].x, w.y - world.obstacle[active.idx].y }; break;
         case kRoomBody: dragBegin (pRoom (active.idx, rfY), pRoom (active.idx, rfX)); grab = { w.x - world.room[active.idx].x, w.y - world.room[active.idx].y }; break;
         case kRoomW: dragBegin (pRoom (active.idx, rfX), pRoom (active.idx, rfW)); break;
@@ -356,6 +401,12 @@ void AtlasMap::mouseDrag (const juce::MouseEvent& e)
             const double half = P.horizontal ? std::abs (w.x - P.x) : std::abs (w.y - P.y);
             const double step = snapStep > 0.0 && ! fine ? snapStep : 0.05;
             dragSet (pPortal (active.idx, qfWidth), (float) std::max (0.3, std::round (2.0 * half / step) * step)); break;
+        }
+        case kPortalExit:
+        {
+            const auto& P = world.portal[active.idx]; if (P.b < 0 || P.b >= kRooms) break;
+            const auto& T = world.room[P.b];
+            dragSet (pTwist (active.idx, twX), (float) snap (w.x - (T.x + 0.5 * T.w))); dragSet (pTwist (active.idx, twY), (float) snap (w.y - (T.y + 0.5 * T.d))); break;
         }
         case kObstacle: dragSet (pObstacle (active.idx, ofX), (float) snap (w.x - grab.x)); dragSet (pObstacle (active.idx, ofY), (float) snap (w.y - grab.y)); break;
         case kRoomBody:
@@ -413,10 +464,11 @@ void AtlasMap::popupFor (const Hit& h, juce::Point<int> where)
                       { pRoom (r, rfWall), "Walls" }, { pRoom (r, rfFloor), "Floor" }, { pRoom (r, rfCeil), "Ceiling" } };
             removeFn = off (pRoom (r, rfOn)); break;
         }
-        case kPortal:
+        case kPortal: case kPortalExit:
         {
             const int q = h.idx; title = "DOOR " + juce::String (q + 1);
-            items = { { pPortal (q, qfX), "x" }, { pPortal (q, qfY), "y" }, { pPortal (q, qfWidth), "Width" }, { pPortal (q, qfHeight), "Height" }, { pPortal (q, qfOpen), "Open" } };
+            items = { { pPortal (q, qfX), "x" }, { pPortal (q, qfY), "y" }, { pPortal (q, qfWidth), "Width" }, { pPortal (q, qfHeight), "Height" }, { pPortal (q, qfOpen), "Open" },
+                      { pTwist (q, twTo), "Leads to" }, { pTwist (q, twX), "Exit east of centre" }, { pTwist (q, twY), "Exit south of centre" } };
             removeFn = off (pPortal (q, qfOn)); break;
         }
         case kSource:

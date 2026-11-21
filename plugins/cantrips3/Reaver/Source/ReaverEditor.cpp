@@ -86,6 +86,29 @@ namespace
         g.setColour (skc::brass);
         g.strokePath (p, juce::PathStrokeType (1.8f));
     }
+
+    // card IV, MOMENTUM: five swings that get quicker and heavier (bars rise and narrow), lit up to the combo you are on,
+    // and a tiredness bar underneath
+    void artMomentum (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
+    {
+        const float mom = pv (pMomentum) * 0.01f, fat = pv (pFatigue) * 0.01f;
+        const int combo = v != nullptr ? juce::jmin (5, v->combo) : 0;
+        const float x0 = r.getX() + 10.0f, w = r.getWidth() - 20.0f, base = r.getBottom() - 18.0f, hgt = r.getHeight() - 32.0f;
+        float x = x0;
+        for (int i = 0; i < 5; ++i)
+        {
+            const float bw = w * (0.24f - 0.05f * mom * (float) i / 4.0f) * 0.78f, bh = hgt * (0.35f + 0.65f * mom * (float) i / 4.0f);
+            const bool lit = v != nullptr && v->active != 0 && i <= combo;
+            g.setColour (lit ? skc::brass : skc::brass.withAlpha (0.45f));
+            g.fillRoundedRectangle (x, base - bh, bw, bh, 2.0f);
+            x += bw + w * 0.04f;
+        }
+        const float tire = v != nullptr ? v->tire : 0.0f;
+        g.setColour (skc::brass.withAlpha (0.35f));
+        g.drawRect (x0, base + 6.0f, w, 6.0f, 1.0f);
+        g.setColour (skc::brass.withAlpha (fat > 0.0f ? 0.9f : 0.3f));
+        g.fillRect (x0, base + 6.0f, w * juce::jlimit (0.0f, 1.0f, tire), 6.0f);
+    }
 }
 
 juce::AudioProcessorEditor* ReaverTraits::createEditor (sk::SkProcessorBase& p)
@@ -275,7 +298,7 @@ void ReaverMap::mouseDoubleClick (const juce::MouseEvent& e)
 //==============================================================================
 ReaverEditor::ReaverEditor (ReaverProcessor& p)
     : Editor (p, { "Rea", "ver", "throws your sound past you",
-                   "REAVER", "MELEE SWING DESIGNER", { "SWING" }, sk::ui::Emblem::sword, 3, "BOOK III", 3, 3 }),
+                   "REAVER", "MELEE SWING DESIGNER", { "SWING" }, sk::ui::Emblem::sword, 3, "BOOK III", 3, 4 }),
       typed (p), map (p)
 {
     setMap (map);
@@ -322,7 +345,8 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
             const Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
             if (which == 0) artTiming (g, box, pv, v);
             else if (which == 1) artSound (g, box, pv, v);
-            else artHit (g, box, pv, v);
+            else if (which == 2) artHit (g, box, pv, v);
+            else artMomentum (g, box, pv, v);
         });
     };
 
@@ -347,6 +371,12 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
     row (0, pDepth, "Gap depth");
     row (0, pMix, "Mix");
     row (0, pOutput, "Output");
+
+    wideCard (0, "IV MOMENTUM", "a fight builds, and tires", art (3));
+    row (0, pMomentum, "Momentum");
+    row (0, pWindow, "Combo window");
+    row (0, pFatigue, "Fatigue");
+    row (0, pAlternate, "Alternate");
 
     finish();
 }

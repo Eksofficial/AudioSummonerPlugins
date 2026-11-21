@@ -29,6 +29,11 @@
 //    allows +-30 dB of smoothed formant gain (+-20 dB, unsmoothed, without it).
 //  * Low Detail (opt-in): a second STFT twice as long handles the partials below 1 kHz (each partial is
 //    shifted by one of the two, by its input frequency); latency doubles.
+//  * Attack (1.6.0, off unless Params::attack > 0): a time-domain onset detector watches the input (a fast
+//    against a slow envelope, full band and above 1.5 kHz). The engine's latency is its look-ahead: the
+//    detector sees a hit one frame before the output reaches it, so the unshifted input is crossfaded in from
+//    about 2 ms before the hit for about 5 ms and out again over 8 ms (the shifted body takes over). The
+//    spectral transient handling stays as it was; this sits on top of it. Spectral and Voice only.
 //  1 Voice: as Spectral, but while a pitch tracker (YIN on the low-passed mid, with a confidence gate and
 //    octave-error protection) hears one voiced note, the regions are the harmonics n f0 +- f0 / 2 and
 //    each moves to exactly n f0 ratio with its own continuous phase (harmonics stay locked). Unvoiced,
@@ -68,6 +73,7 @@ namespace aether
         float body = 0.0f;          // 0..1: breath and noise between the partials follow the shift (Spectral, Voice)
         bool formantTrack = false;  // the formant envelope's detail follows the voice's pitch; +-30 dB of formant gain
         bool lowDetail = false;     // a second STFT twice as long below 1 kHz (Spectral, Voice); latency doubles
+        float attack = 0.0f;        // 0..1: the unshifted attack of a hit is let through (Spectral, Voice); 0 = off
     };
 
     namespace detail
@@ -117,9 +123,11 @@ namespace aether
         // Pitch tracker for one voice: YIN (cumulative mean normalised difference) on the mid signal,
         // low-passed at 1.1 kHz and decimated to about 8 kHz, refined at the full rate. Every 16 decimated
         // samples it writes an estimate for the time lag() samples back (the middle of what it looked at).
-        // Confidence gate: voiced only when the normalised dip is below 0.25 and the level above -66 dBFS.
-        // Octave protection: a jump of an octave against the last voiced estimate is taken only when the
-        // dip at the old period is clearly worse.
+        // Confidence gate: voiced when the normalised dip is below 0.25 (0.38 while the note goes on: hysteresis)
+        // and the level is above -66 dBFS; a dropout of up to three estimates (6 ms) keeps the last period.
+        // Continuity: a candidate that jumps away from the last voiced period (an octave, or anything over 7 %)
+        // is taken only when the dip at the old period is clearly worse. at() takes the median of three
+        // neighbouring estimates (one stray estimate cannot move the pitch) and interpolates in the log domain.
         class Tracker
         {
         public:
@@ -156,7 +164,7 @@ namespace aether
                 std::fill (dring.begin(), dring.end(), 0.0f);
                 std::fill (hist.begin(), hist.end(), Est());
                 for (auto& s : st) s[0] = s[1] = 0.0f;
-                nd = 0; dcount = 0; hcount = 0; nHist = 0; prevTau = 0.0f;
+                nd = 0; dcount = 0; hcount = 0; nHist = 0; prevTau = 0.0f; lastPeriod = 0.0f; hold = 0;
             }
 
             int lag() const { return pMax; }
@@ -180,20 +188,38 @@ namespace aether
                 if (nHist == 0) return;
                 const Est& L = hist[(size_t) ((nHist - 1) % kHist)];
                 double back = ((double) L.t - t) / (double) hopIn;
-                if (back <= 0.0) { period = L.period; voiced = L.voiced; return; }
                 const int64_t maxBack = std::min<int64_t> (nHist - 1, kHist - 1);
+                if (back <= 0.0) { period = steady (0, maxBack); voiced = L.voiced; return; }
                 if (back >= (double) maxBack) back = (double) maxBack;
                 const int64_t i0 = (int64_t) std::floor (back);
                 const float f = (float) (back - (double) i0);
+                const int64_t i1 = std::min (i0 + 1, maxBack);
                 const Est& A = hist[(size_t) ((nHist - 1 - i0) % kHist)];
-                const Est& B = hist[(size_t) ((nHist - 1 - std::min (i0 + 1, maxBack)) % kHist)];
-                if (A.voiced && B.voiced) { voiced = true; period = A.period + f * (B.period - A.period); }
-                else { const Est& n = f < 0.5f ? A : B; voiced = n.voiced; period = n.period; }
+                const Est& B = hist[(size_t) ((nHist - 1 - i1) % kHist)];
+                if (A.voiced && B.voiced)
+                {
+                    voiced = true;
+                    const float pa = steady (i0, maxBack), pb = steady (i1, maxBack);
+                    period = pa > 0.0f && pb > 0.0f ? pa * std::pow (pb / pa, f) : pa + f * (pb - pa);
+                }
+                else { const Est& n = f < 0.5f ? A : B; voiced = n.voiced; period = n.voiced ? steady (f < 0.5f ? i0 : i1, maxBack) : n.period; }
             }
 
         private:
             struct Est { int64_t t = 0; float period = 0.0f; bool voiced = false; };
             static constexpr int kHist = 256;
+
+            // the period of the estimate j back from the newest, as the median of it and its two neighbours
+            // while all three are voiced (a single stray estimate, such as an octave flip, is dropped)
+            float steady (int64_t j, int64_t maxBack) const
+            {
+                const Est& c = hist[(size_t) ((nHist - 1 - j) % kHist)];
+                if (! c.voiced || j < 1 || j + 1 > maxBack) return c.period;
+                const Est& a = hist[(size_t) ((nHist - j) % kHist)];
+                const Est& b = hist[(size_t) ((nHist - 2 - j) % kHist)];
+                if (! a.voiced || ! b.voiced) return c.period;
+                return std::max (std::min (a.period, b.period), std::min (std::max (a.period, b.period), c.period));
+            }
 
             float dsample (int64_t i) const { return dring[(size_t) (i & (int64_t) (dring.size() - 1))]; }
 
@@ -211,7 +237,7 @@ namespace aether
                 if (base < 0) { record (e); return; }
                 double energy = 0.0;
                 for (int j = 0; j < winD + tauMaxD; ++j) { const float v = dsample (base + j); energy += (double) v * v; }
-                if (energy / (double) (winD + tauMaxD) < 2.5e-7) { record (e); return; }
+                if (energy / (double) (winD + tauMaxD) < 2.5e-7) { prevTau = 0.0f; hold = 0; record (e); return; }
                 for (int tau = 1; tau <= tauMaxD; ++tau)
                 {
                     float s = 0.0f;
@@ -224,19 +250,43 @@ namespace aether
                 int best = -1;
                 for (int tau = tauMinD; tau < tauMaxD; ++tau)
                     if (dn[(size_t) tau] < 0.15f) { while (tau + 1 < tauMaxD && dn[(size_t) tau + 1] < dn[(size_t) tau]) ++tau; best = tau; break; }
-                if (best < 0) best = (int) localMin (tauMinD, tauMaxD - 1);
-                // octave protection against the last voiced estimate
-                if (prevTau > 0.0f)
+                if (best < 0)
                 {
-                    const float r = (float) best / prevTau;
-                    if (std::fabs (r - 0.5f) < 0.06f || std::fabs (r - 2.0f) < 0.2f)
-                    {
-                        const int c = (int) localMin ((int) (prevTau * 0.94f), (int) (prevTau * 1.06f + 1.0f));
-                        if (dn[(size_t) c] < dn[(size_t) best] + 0.12f && dn[(size_t) c] < 0.3f) best = c;
-                    }
+                    best = (int) localMin (tauMinD, tauMaxD - 1);
+                    // no clear dip: the deepest one is often the octave below (a lag of two periods looks as good, or
+                    // better once the pitch moves), so the dip at half that lag wins when it is nearly as deep
+                    const int h = (int) localMin ((int) (best * 0.47f), (int) (best * 0.53f + 1.0f));
+                    if (best / 2 >= tauMinD && h >= tauMinD && dn[(size_t) h] < dn[(size_t) best] + 0.08f && dn[(size_t) h] < 0.3f) best = h;
                 }
+                else
+                {
+                    // a clear dip at tau, but one at a multiple that is much deeper means tau was the second harmonic of a
+                    // weak fundamental (the period is the multiple)
+                    int pick = best;
+                    for (int m = 2; m <= 4 && best * m < tauMaxD - 1; ++m)
+                    {
+                        const int c = (int) localMin ((int) (best * m * 0.97f), (int) (best * m * 1.03f + 1.0f));
+                        if (dn[(size_t) best] > 0.03f && dn[(size_t) c] < 0.5f * dn[(size_t) best] - 0.01f && dn[(size_t) c] < dn[(size_t) pick]) pick = c;
+                    }
+                    best = pick;
+                }
+                // continuity against the last voiced estimate: a candidate more than 7 % away from it (an octave error is
+                // the usual one) is taken only when the dip near the old period is clearly worse
+                if (prevTau > 0.0f && std::fabs ((float) best - prevTau) > 0.07f * prevTau)
+                {
+                    const int c = (int) localMin ((int) (prevTau * 0.93f), (int) (prevTau * 1.07f + 1.0f));
+                    if (dn[(size_t) c] < dn[(size_t) best] + 0.12f && dn[(size_t) c] < 0.3f) best = c;
+                }
+                // hysteresis: a note that goes on stays voiced to a dip of 0.38 (a note starts below 0.25); a dropout
+                // of up to three estimates (6 ms) keeps the last period, so a breath or a rough edge does not cut it
                 const float dmin = dn[(size_t) best];
-                if (dmin > 0.25f) { prevTau = 0.0f; record (e); return; }
+                const bool goes = prevTau > 0.0f && std::fabs ((float) best - prevTau) <= 0.07f * prevTau;
+                if (dmin > (goes ? 0.38f : 0.25f))
+                {
+                    if (prevTau > 0.0f && lastPeriod > 0.0f && hold < 3 && dmin < 0.55f) { ++hold; e.period = lastPeriod; e.voiced = true; record (e); return; }
+                    prevTau = 0.0f; hold = 0; record (e); return;
+                }
+                hold = 0;
                 // parabolic refinement on the decimated curve, then on the full-rate difference function
                 float tauD = (float) best;
                 if (best > 1 && best < tauMaxD)
@@ -266,7 +316,7 @@ namespace aether
                 }
                 if (std::fabs (period - tf) > (float) dec * 1.5f) period = tf;
                 e.period = period; e.voiced = true;
-                prevTau = tauD;
+                prevTau = tauD; lastPeriod = period;
                 record (e);
             }
 
@@ -280,7 +330,8 @@ namespace aether
             std::vector<Est> hist;
             int64_t nd = 0, nHist = 0;
             int dcount = 0, hcount = 0;
-            float prevTau = 0.0f;
+            float prevTau = 0.0f, lastPeriod = 0.0f;
+            int hold = 0;
         };
     }
 
@@ -297,6 +348,7 @@ namespace aether
             {
                 for (auto& r : ring) r.assign ((size_t) kRing, 0.0f);
                 for (auto& r : pacc) r.assign ((size_t) kRing, 0.0f);
+                gate.assign ((size_t) kRing, 0.0f);
                 for (auto& c : core) c.allocate (this, kMaxN);
                 cep.assign ((size_t) kMaxN, Cx());
                 cepT.assign ((size_t) kMaxN / 2 + 2, 0.0f);
@@ -312,6 +364,9 @@ namespace aether
         {
             for (auto& r : ring) std::fill (r.begin(), r.end(), 0.0f);
             for (auto& r : pacc) std::fill (r.begin(), r.end(), 0.0f);
+            std::fill (gate.begin(), gate.end(), 0.0f);
+            on = Onset(); lpW[0] = lpW[1] = lpD[0] = lpD[1] = 0.0f;
+            lrCorr = lrEnergy = 0.0f; midSign = 1.0f;
             for (auto& c : core) c.reset();
             trk.reset();
             wp = 0; shiftUntil = 0; psCounter = 0;
@@ -331,6 +386,7 @@ namespace aether
             cur.formant = std::clamp (cur.formant, -12.0f, 12.0f);
             cur.mix = std::clamp (cur.mix, 0.0f, 1.0f);
             cur.body = std::clamp (cur.body, 0.0f, 1.0f);
+            cur.attack = std::clamp (cur.attack, 0.0f, 1.0f);
             ratioT = std::pow (2.0f, (cur.semitones + cur.cents * 0.01f) / 12.0f);
             formantT = std::pow (2.0f, cur.formant / 12.0f);
             if (restructure) { configure(); reset(); }
@@ -345,7 +401,14 @@ namespace aether
             if (! std::isfinite (inR)) inR = 0.0f;
             const size_t m = (size_t) kRing - 1;
             ring[0][wp & m] = inL; ring[1][wp & m] = inR;
-            if (tracking()) trk.push (0.5f * (inL + inR), (int64_t) wp);
+            if (tracking())
+            {
+                // the pitch is read from L + R, or L - R while the channels are mostly out of phase (the mid would cancel)
+                lrCorr += (inL * inR - lrCorr) * 0.0008f; lrEnergy += (0.5f * (inL * inL + inR * inR) - lrEnergy) * 0.0008f;
+                if (lrEnergy > 1.0e-9f && lrCorr * midSign < -0.3f * lrEnergy) midSign = -midSign;
+                trk.push (0.5f * (inL + midSign * inR), (int64_t) wp);
+            }
+            if (cur.attack > 0.0f && cur.mode != 2) detectOnset (inL, inR, (int64_t) wp);
             ++wp;
             const int64_t rpa = (int64_t) wp - 1 - (int64_t) L;   // the sample that is final now: exactly L samples late
             const size_t rp = (size_t) rpa & m;
@@ -371,6 +434,16 @@ namespace aether
             if (rpa >= shiftUntil) { wl = ring[0][rp]; wr = ring[1][rp]; }   // nothing shifted reaches this sample: the input, bit for bit
             mixSm += (cur.mix - mixSm) * 0.002f;
             const float dl = ring[0][rp], dr = ring[1][rp];
+            const float ga = gate[rp]; gate[rp] = 0.0f;
+            // (the high-pass states below follow every sample while Attack is on, so a gate never starts from stale ones)
+            if (cur.attack > 0.0f && cur.mode != 2)
+            {
+                // a hit: above about 250 Hz the unshifted input replaces the shifted sound by the gate's amount; the low end
+                // stays shifted (a thump that jumped from its own pitch to the shifted one would be heard as a seam)
+                const float cH = 1.0f - std::exp (-2.0f * kPi * 250.0f / (float) sr);
+                lpW[0] += cH * (wl - lpW[0]); lpW[1] += cH * (wr - lpW[1]); lpD[0] += cH * (dl - lpD[0]); lpD[1] += cH * (dr - lpD[1]);
+                if (ga > 0.0f) { wl += ga * ((dl - lpD[0]) - (wl - lpW[0])); wr += ga * ((dr - lpD[1]) - (wr - lpW[1])); }
+            }
             outL = dl + mixSm * (wl - dl);
             outR = dr + mixSm * (wr - dr);
         }
@@ -378,6 +451,7 @@ namespace aether
         // for the editor: what the engine is doing now
         float ratio() const { return ratioSm; }
         float transientAmount() const { return transientView; }
+        int onsetCount() const { return on.count; }   // hits the time-domain detector has found (tests)
         // the tracked voice pitch now (Hz; 0 when unvoiced or not tracking)
         float voiceHz() const { if (! tracking()) return 0.0f; float P = 0.0f; bool v = false; trk.at (1.0e300, P, v); return v && P > 1.0f ? (float) (sr / P) : 0.0f; }
         int lifterNow() const { return core[0].lifterQ; }
@@ -390,6 +464,46 @@ namespace aether
         static float wrap (float x) { return detail::wrap (x); }
 
         bool tracking() const { return cur.mode >= 1 || cur.formantTrack; }
+
+        // Time-domain onset detector (Attack). Two peak followers (full band, and above about 1.5 kHz) against a slow
+        // average of themselves: a hit is a jump of the fast one to several times the slow one. t is the input
+        // sample just written; the output reaches it one latency later, so the gate can be laid down ahead.
+        struct Onset
+        {
+            float lpL = 0.0f, lpR = 0.0f, fB = 0.0f, sB = 0.0f, fH = 0.0f, sH = 0.0f;
+            int dead = 0, count = 0;
+        };
+
+        void detectOnset (float inL, float inR, int64_t t)
+        {
+            const float cLp = 1.0f - std::exp (-2.0f * kPi * 1500.0f / (float) sr);
+            on.lpL += cLp * (inL - on.lpL); on.lpR += cLp * (inR - on.lpR);
+            const float aB = std::max (std::fabs (inL), std::fabs (inR));
+            const float aH = std::max (std::fabs (inL - on.lpL), std::fabs (inR - on.lpR));
+            const float dec = std::exp (-1.0f / (0.004f * (float) sr));
+            const float up = 1.0f - std::exp (-1.0f / (0.040f * (float) sr)), dn = 1.0f - std::exp (-1.0f / (0.060f * (float) sr));
+            on.fB = std::max (aB, on.fB * dec); on.fH = std::max (aH, on.fH * dec);
+            const float k = 2.2f + 2.0f * (1.0f - cur.attack);                      // how far the jump must be: 2.8 at 70 %
+            const bool hit = (on.fB > k * on.sB + 0.004f) || (on.fH > k * on.sH + 0.002f);
+            on.sB += (on.fB - on.sB) * (on.fB > on.sB ? up : dn);
+            on.sH += (on.fH - on.sH) * (on.fH > on.sH ? up : dn);
+            if (on.dead > 0) { --on.dead; return; }
+            if (! hit) return;
+            on.dead = (int) (0.025 * sr); ++on.count;
+            // the gate: a rise ending 0.5 ms before the sample that fired, a hold to 5 ms after it, a fall over 8 ms
+            const int rise = std::max (1, (int) (0.0015 * sr)), hold = (int) (0.005 * sr), fall = std::max (1, (int) (0.008 * sr));
+            const int64_t t0 = t - (int64_t) (0.0005 * sr) - rise, t1 = t + hold + fall;
+            const size_t m = (size_t) kRing - 1;
+            for (int64_t j = t0; j <= t1; ++j)
+            {
+                float g = 1.0f;
+                if (j < t0 + rise) g = 0.5f - 0.5f * std::cos (kPi * (float) (j - t0) / (float) rise);
+                else if (j > t + hold) g = 0.5f + 0.5f * std::cos (kPi * (float) (j - (t + hold)) / (float) fall);
+                g *= std::min (1.0f, 1.5f * cur.attack);   // 70 % and up lets the whole attack through
+                float& d = gate[(size_t) j & m];
+                d = std::max (d, g);
+            }
+        }
 
         void smoothStep()
         {
@@ -908,6 +1022,7 @@ namespace aether
                 else if (! cur.formantTrack) lifterQ = std::clamp ((int) (sr / 220.0), 8, N / 4);
                 if (doFormant)
                 {
+                    if (transient) g.glValid = false;   // a hit: the envelope starts again
                     for (int k = 0; k <= K; ++k) g.logm[(size_t) k] = std::log (g.mag[(size_t) k] + 1.0e-6f * (float) N * 0.01f + 1.0e-9f);
                     if (cur.formantTrack && f0Sm > 0.0f)
                     {
@@ -928,8 +1043,8 @@ namespace aether
                     {
                         float gl = env ((float) k / target) - env ((float) k / ratio);
                         gl = std::clamp (gl, -lim, lim);
-                        if (cur.formantTrack)
                         {
+                            // smoothed over frames (the cepstral envelope flutters from frame to frame, which is heard as warble)
                             float& s = g.glSm[(size_t) k];
                             s = g.glValid ? s + 0.5f * (gl - s) : gl;
                             gl = s;
@@ -1072,7 +1187,10 @@ namespace aether
         float ratioT = 1.0f, ratioSm = 1.0f, formantT = 1.0f, formantSm = 1.0f, mixSm = 1.0f, transientView = 0.0f;
         uint64_t wp = 0;
         int64_t shiftUntil = 0;
-        std::vector<float> ring[2], pacc[2], cepT;
+        std::vector<float> ring[2], pacc[2], cepT, gate;
+        Onset on;
+        float lpW[2] {}, lpD[2] {};
+        float lrCorr = 0.0f, lrEnergy = 0.0f, midSign = 1.0f;
         std::vector<Cx> cep;
         Core core[2];
         detail::Tracker trk;

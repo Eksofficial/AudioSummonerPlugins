@@ -42,6 +42,7 @@
 #include "SkLayout.h"
 #include "SkCapture.h"
 #include "MasqueradeAnalysis.h"
+#include "../../Aether/Source/AetherEngine.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -403,6 +404,7 @@ namespace mum
             refInit = false; refLg = 0.0; corrSt = 0.0; lastR = 1.0;
             rng.seed (set.seed ^ 0xb5297a4du);
             q[0] = OutMark{}; q[1] = OutMark{}; started = false;
+            std::fill (shSt.begin(), shSt.end(), 0.0f); std::fill (shW.begin(), shW.end(), 0.0f);
         }
 
         void setTake (const TakeSettings& s)
@@ -433,6 +435,26 @@ namespace mum
             seedDrift (drift, s.seed);
             if (newSeed) rng.seed (s.seed ^ 0xb5297a4du);
         }
+        // External shift (the Dsp and the take renderer set it): the grains are cut at the voice's own pitch and
+        // formants, and the pitch to apply (Pitch + Intonation + Drift + mood, in semitones) and how voiced the
+        // sound is (0..1) are logged every kShHop samples of output time for the shifter that follows
+        static constexpr int kShHop = 64, kShLog = 8192;
+        void setExternalShift (bool b) { extShift = b; if (b && shSt.empty()) { shSt.assign ((size_t) kShLog, 0.0f); shW.assign ((size_t) kShLog, 0.0f); } }
+        // the shifter works on frames: its ratio set at time t acts on sound centred aeLat / 2 earlier, and its mix on
+        // sound aeLat earlier (its own delay): so each is read from there
+        void shiftFor (int64_t t, int aeLat, double& st, double& w) const
+        {
+            double s0, w0, s1, w1;
+            shiftAt (t - aeLat / 2, s0, w0); shiftAt (t - aeLat, s1, w1);
+            st = s0; w = w1;
+        }
+        void shiftAt (int64_t t, double& st, double& w) const
+        {
+            if (! extShift || t < 0) { st = 0.0; w = 0.0; return; }
+            const size_t i = (size_t) ((t / kShHop) & (kShLog - 1));
+            st = shSt[i]; w = shW[i];
+        }
+        double formantRatio() const { return fRatio; }
         void setFixedRef (double f0Hz) { fixedRefLg = f0Hz > 0.0 ? std::log2 (f0Hz) : 0.0; }
 
         // ---- input ----
@@ -479,7 +501,7 @@ namespace mum
         }
 
     private:
-        struct OutMark { double s = 0, a = 0, tl = 0, tr = 0, ps = 0, r = 1; int64_t m = -1; bool voiced = false; };   // ps: the period the output spacing follows (tr, smoothed by Glide)
+        struct OutMark { double s = 0, a = 0, tl = 0, tr = 0, ps = 0, r = 1, st = 0; int64_t m = -1; bool voiced = false; };   // ps: the period the output spacing follows (tr, smoothed by Glide)
         struct Tab { int N = 0; Fft fft; std::vector<double> oct, toneV, toneU, soft, shape, breathS; };
 
         template <class Map>
@@ -520,7 +542,23 @@ namespace mum
                 else c.voiced = false;
             }
             if (! c.voiced) corrSt *= 0.8;
+            if (extShift) logSpan (b, c);
             return c;
+        }
+
+        // the shift and the voicing between two output marks, per kShHop block (a voiced mark carries its own pitch, an unvoiced one takes its neighbour's)
+        void logSpan (const OutMark& b, const OutMark& c)
+        {
+            const int64_t h0 = (int64_t) std::ceil (b.s / kShHop), h1 = (int64_t) std::ceil (c.s / kShHop);
+            if (h1 <= h0) return;
+            const double sb = b.voiced ? b.st : (c.voiced ? c.st : 0.0), sc = c.voiced ? c.st : sb;
+            const double wb = b.voiced ? 1.0 : 0.0, wc = c.voiced ? 1.0 : 0.0, span = std::max (1.0, c.s - b.s);
+            for (int64_t h = std::max<int64_t> (h0, 0); h < h1; ++h)
+            {
+                const double f = std::clamp ((double) (h * kShHop) - b.s, 0.0, span) / span;
+                const size_t i = (size_t) (h & (kShLog - 1));
+                shSt[i] = (float) (sb + (sc - sb) * f); shW[i] = (float) (wb + (wc - wb) * f);
+            }
         }
 
         void checkLate (double a) { if (! ext && a + tr.Tmax > (double) tr.known()) ++nLate; }
@@ -563,9 +601,20 @@ namespace mum
             }
             else corrSt = 0.0;
             const double cents = set.drift > 0.0f ? set.drift / 100.0 * 25.0 * drift.at (c.s / sr) : 0.0;
-            const double st = (double) set.pitchSt + corr + cents / 100.0;
-            c.r = st == 0.0 ? 1.0 : std::pow (2.0, st / 12.0);
-            lastR = c.r;
+            // the mood's tremor (a shake of the pitch at 4 to 6.5 Hz) and unevenness (a different pitch every 10 ms or so, smoothly)
+            double mood = 0.0;
+            if (set.tremorCents > 0.0f)
+                mood += (double) set.tremorCents * std::sin (2.0 * 3.14159265358979 * (4.0 + 2.5 * (double) (set.seed & 255u) / 255.0) * c.s / sr + (double) (set.seed >> 24) * 0.0245);
+            if (set.rough > 0.0f)
+            {
+                const double q = c.s / (0.01 * sr); const int64_t i0 = (int64_t) std::floor (q); const double f = q - (double) i0;
+                auto h = [&] (int64_t k) { uint32_t x = (uint32_t) k * 2654435761u ^ set.seed; x ^= x >> 15; x *= 0x2c1b3c6du; x ^= x >> 12; return (double) (x >> 8) * (2.0 / 16777216.0) - 1.0; };
+                mood += (double) set.rough * ((1.0 - f) * h (i0) + f * h (i0 + 1));
+            }
+            const double st = (double) set.pitchSt + corr + (cents + mood) / 100.0;
+            c.st = st;
+            lastR = st == 0.0 ? 1.0 : std::pow (2.0, st / 12.0);
+            c.r = extShift ? 1.0 : lastR;   // external shift: the grains stay at the voice's own pitch and formants (Aether moves them after)
         }
 
         static inline double cubic (double ym1, double y0, double y1, double y2, double t)
@@ -612,7 +661,7 @@ namespace mum
             double hL = DL, hR = DR, Fr = 1.0, g = 1.0;
             if (B.voiced)
             {
-                Fr = fRatio;
+                Fr = extShift ? 1.0 : fRatio;
                 hL = std::min (DL, B.tl / Fr); hR = std::min (DR, B.tr / Fr);
                 g = std::clamp (std::sqrt ((DL + DR) / std::max (1e-9, hL + hR)), 1.0, 2.0);
             }
@@ -758,6 +807,7 @@ namespace mum
         const float* ea[MaxCh] {}; int en = 0; bool ext = false;
         int64_t nIn = 0, floorT = 0, nLate = 0;
         double fRatio = 1.0, sRatio = 1.0, breath = 0.0, lastTone = -1e9, lastBreath = -1e9;
+        bool extShift = false; std::vector<float> shSt, shW;
         bool refInit = false; double refLg = 0.0, fixedRefLg = 0.0, corrSt = 0.0, lastR = 1.0;
         OutMark q[2]; bool started = false;
     };
@@ -800,6 +850,59 @@ namespace mum
 
     //==========================================================================
     // The plugin engine: take playback, ARM INPUT, and the live insert.
+    //==========================================================================
+    // The shift: Aether's Voice mode (harmonic-locked partials, a true-envelope formant, formants kept while the
+    // pitch moves), tuned for what an NPC voice needs, up to about an octave either way. One engine per channel pair
+    // (a centre or a lone channel is fed to both sides). The engine decides the pitch (Pitch + Intonation + Drift + mood)
+    // and how voiced each moment is; the unvoiced part (S, T, breaths) is not shifted (Aether's mix follows the voicing).
+    class Shifter
+    {
+    public:
+        static constexpr int kPairs = MaxCh / 2;
+        void prepare (double sampleRate)
+        {
+            for (auto& e : e_) { e.prepare (sampleRate); }
+            base = aether::Params();
+            base.mode = 1;             // Voice
+            base.quality = 1;          // Balanced: 2048-sample frames, enough bins between the harmonics of a low male voice
+            base.formantLock = true;   // the formants stay where they are unless Formant moves them
+            base.formantTrack = true;  // the envelope follows the pitch (clean up to an octave)
+            base.tonalityHz = 8000.0f;
+            base.transient = 0.5f;
+            base.link = true;
+            base.mix = 1.0f;
+            for (auto& e : e_) e.set (base);
+            reset();
+        }
+        void reset() { for (auto& e : e_) e.reset(); }
+        int latency() const { return e_[0].latency(); }
+        void setChannels (int n) { np = std::clamp ((n + 1) / 2, 1, kPairs); }
+        // st semitones, w voicing 0..1, fRatio the formant ratio (1 = as recorded)
+        void setShift (double st, double w, double fRatio)
+        {
+            aether::Params p = base;
+            p.semitones = (float) std::clamp (st, -24.0, 24.0);
+            p.formant = (float) std::clamp (12.0 * std::log2 (std::max (0.25, fRatio)), -12.0, 12.0);
+            p.mix = (float) std::clamp (w, 0.0, 1.0);
+            for (int i = 0; i < np; ++i) e_[i].set (p);
+        }
+        // in / out: the nProc processed channels in order (pairs: 0-1, 2-3 ...)
+        inline void process (const double* in, double* out, int nProc)
+        {
+            for (int i = 0; i < np; ++i)
+            {
+                const int a = 2 * i, b = a + 1 < nProc ? a + 1 : a;
+                float ol = 0.0f, orr = 0.0f;
+                e_[i].process ((float) in[a], (float) in[b], ol, orr);
+                out[a] = ol; if (b != a) out[b] = orr;
+            }
+        }
+    private:
+        aether::Engine e_[kPairs];
+        aether::Params base;
+        int np = 1;
+    };
+
     class Dsp
     {
     public:
@@ -835,11 +938,16 @@ namespace mum
             sr = sampleRate;
             eng = std::make_shared<Engine>();
             eng->prepare (sr, (int) std::lround (0.25 * sr));
+            eng->setExternalShift (true);
+            sh = std::make_shared<Shifter>();
+            sh->prepare (sr);
+            sh->setChannels (nProc);
+            aeLat = sh->latency();
             Jmax = eng->jitterMax();
             coreLatency = eng->latency();
             limiter.prepare (sr, 1.5);
-            latency = coreLatency + limiter.latency();
-            ringSize = nextPow2 (coreLatency + 2 * Jmax + 64); rMask = ringSize - 1;
+            latency = coreLatency + aeLat + limiter.latency();
+            ringSize = nextPow2 (coreLatency + aeLat + 2 * Jmax + 64); rMask = ringSize - 1;
             for (int c = 0; c < MaxCh; ++c) ring[c].assign ((size_t) ringSize, 0.0);
             histEvery = 2 * eng->tracker().Ha;
             cap = (int) (kSlotSeconds * sr);
@@ -954,19 +1062,26 @@ namespace mum
                 const auto amap = [this] (double s) { return liveMap (s); };
                 eng->synth ((double) now + eng->lookAhead(), amap);
                 double wet[MaxCh] {};
-                for (int q = 0; q < nProc; ++q) wet[procCh[q]] = eng->take (q, now);
+                {
+                    // the grains, then the shift (Aether's Voice mode) at the pitch and voicing the engine decided for this moment
+                    double g[MaxCh] {}, sg[MaxCh] {};
+                    for (int q = 0; q < nProc; ++q) g[q] = eng->take (q, now);
+                    if ((now & (Engine::kShHop - 1)) == 0) { double st, w; eng->shiftFor (now, aeLat, st, w); sh->setShift (st, w, eng->formantRatio()); }
+                    sh->process (g, sg, nProc);
+                    for (int q = 0; q < nProc; ++q) wet[procCh[q]] = sg[q];
+                }
                 eng->advanceFloor (now);
                 if (now % histEvery == 0) pushHist();
-                const int ri = (int) ((now - coreLatency) & rMask);
+                const int ri = (int) ((now - coreLatency - aeLat) & rMask);
                 // to and from the engine: a 20 ms crossfade; at rest on the dry side it is exactly the delayed input
                 const double tgt = neutral ? 0.0 : 1.0;
                 if (xf < tgt) xf = std::min (tgt, xf + xfStep); else if (xf > tgt) xf = std::max (tgt, xf - xfStep);
                 // loudness, measured where it is heard: the K-weighted speech power of the wet output against the (aligned) dry
                 double dd = 0.0, ww = 0.0;
-                if (lay.hasC) { dd = now >= coreLatency ? ring[2][(size_t) ri] : 0.0; ww = wet[2]; }
+                if (lay.hasC) { dd = now >= coreLatency + aeLat ? ring[2][(size_t) ri] : 0.0; ww = wet[2]; }
                 else
                 {
-                    for (int q = 0; q < nProc; ++q) { const int c = procCh[q]; dd += now >= coreLatency ? ring[c][(size_t) ri] : 0.0; ww += wet[c]; }
+                    for (int q = 0; q < nProc; ++q) { const int c = procCh[q]; dd += now >= coreLatency + aeLat ? ring[c][(size_t) ri] : 0.0; ww += wet[c]; }
                     dd /= nProc; ww /= nProc;
                 }
                 { const double yd = kdH.run (kdS.run (dd)), yw = kwH.run (kwS.run (ww)); aD += yd * yd; aW += yw * yw; }
@@ -987,7 +1102,7 @@ namespace mum
                 // the floor guard against the input the output was made from (jitter included)
                 double pr = 0.0, po = 0.0;
                 {
-                    const int64_t ai = (int64_t) std::lround (liveMap ((double) now));
+                    const int64_t ai = (int64_t) std::lround (liveMap ((double) (now - aeLat)));
                     const bool ok = ai >= 0 && ai > now - ringSize && ai <= now;
                     for (int q = 0; q < nProc; ++q)
                     {
@@ -999,7 +1114,7 @@ namespace mum
                 const double gg = fg.run (pr, po) * corrS;
                 for (int c = 0; c < nch; ++c)
                 {
-                    const double dry = now >= coreLatency ? ring[c][(size_t) ri] : 0.0;
+                    const double dry = now >= coreLatency + aeLat ? ring[c][(size_t) ri] : 0.0;
                     if (lay.hasLfe && c == 3) { o[c] = dry; continue; }
                     const double w = wet[c] * gg;
                     o[c] = xf == 0.0 ? dry : (xf == 1.0 ? w : dry + (w - dry) * xf);
@@ -1074,7 +1189,7 @@ namespace mum
         }
 
         // tests
-        int coreLatencySamples() const { return coreLatency; }
+        int coreLatencySamples() const { return coreLatency + aeLat; }
         int64_t lateDecisions() const { return eng->late(); }
 
     private:
@@ -1085,6 +1200,7 @@ namespace mum
             nProc = 0;
             for (int c = 0; c < nch; ++c) if (lay.processed (c)) procCh[nProc++] = c;
             eng->setChannels (nProc);
+            if (sh) sh->setChannels (nProc);
         }
 
         void resetLive()
@@ -1092,6 +1208,7 @@ namespace mum
             for (int c = 0; c < MaxCh; ++c) std::fill (ring[c].begin(), ring[c].end(), 0.0);
             eng->setChannels (nProc);
             eng->reset();
+            if (sh) { sh->setChannels (nProc); sh->reset(); }
             now = 0; xf = neutral ? 0.0 : 1.0;
             lastF = Tracker::Frame{};
             kdS.reset(); kdH.reset(); kwS.reset(); kwH.reset();
@@ -1104,7 +1221,7 @@ namespace mum
         void pushHist()
         {
             const Tracker& t = eng->tracker();
-            const int64_t f = (int64_t) std::lround (liveMap ((double) now) / t.Ha);
+            const int64_t f = (int64_t) std::lround (liveMap ((double) (now - aeLat)) / t.Ha);
             lastF = f >= 0 && f < t.frames() ? t.frame (f) : Tracker::Frame{};
             histF0[(size_t) histHead] = lastF.cls == fcVoiced ? lastF.f0Final : 0.0f;
             histLevel[(size_t) histHead] = lastF.levelDb;
@@ -1120,7 +1237,7 @@ namespace mum
         }
 
         double sr = 48000.0;
-        int Jmax = 576, coreLatency = 5340, latency = 5412, histEvery = 480, hopM = 512;
+        int Jmax = 576, coreLatency = 5340, aeLat = 0, latency = 5412, histEvery = 480, hopM = 512;
         int nch = 2, nProc = 2, procCh[MaxCh] { 0, 1, 2, 3, 4, 5, 6, 7 };
         sk::Layout lay;
         int mode = kModeTakes, liveTake = 0;
@@ -1129,6 +1246,7 @@ namespace mum
         sk::OutMode outMode = sk::OutMode::stereo;
 
         std::shared_ptr<Engine> eng = std::make_shared<Engine>();   // shared so a test can copy a Dsp cheaply
+        std::shared_ptr<Shifter> sh;
         Wobble jit; double jitterAmt = 0.0;
         std::vector<double> ring[MaxCh];
         int ringSize = 0, rMask = 0;
@@ -1254,6 +1372,9 @@ namespace mum
         auto eng = std::make_unique<Engine>();
         const int pad = (int) std::lround (0.25 * sampleRate);
         eng->prepare (sampleRate, n + pad + 4096);
+        eng->setExternalShift (true);
+        Shifter sh; sh.prepare (sampleRate); sh.setChannels (nProc);
+        const int aeLat = sh.latency();
         eng->setChannels (nProc);
         eng->setTake (s);
         eng->reset();
@@ -1266,17 +1387,24 @@ namespace mum
 
         std::vector<std::vector<double>> acc ((size_t) nc, std::vector<double> ((size_t) L, 0.0));
         std::vector<float> refP ((size_t) L);
-        for (int t = 0; t < L; ++t)
+        // the grains at the voice's own pitch run aeLat samples ahead of the shifter's output (its latency)
+        for (int t = 0; t < L + aeLat; ++t)
         {
             if (cancel != nullptr && (t & 16383) == 0 && cancel->load()) return false;
             eng->synth ((double) t + eng->lookAhead(), amap);
-            for (int q = 0; q < nProc; ++q) acc[(size_t) procCh[q]][(size_t) t] = eng->take (q, t);
+            double g[MaxCh] {}, sg[MaxCh] {};
+            for (int q = 0; q < nProc; ++q) g[q] = eng->take (q, t);
             eng->advanceFloor (t);
-            const int64_t ai = (int64_t) std::lround (amap ((double) t));
+            if ((t & (Engine::kShHop - 1)) == 0) { double st, w; eng->shiftFor (t, aeLat, st, w); sh.setShift (st, w, eng->formantRatio()); }
+            sh.process (g, sg, nProc);
+            const int j = t - aeLat;
+            if (j < 0 || j >= L) continue;
+            for (int q = 0; q < nProc; ++q) acc[(size_t) procCh[q]][(size_t) j] = sg[q];
+            const int64_t ai = (int64_t) std::lround (amap ((double) j));
             double pr = 0.0;
             if (ai >= 0 && ai < n) for (int q = 0; q < nProc; ++q) { const double v = in[(size_t) procCh[q]][(size_t) ai]; pr += v * v; }
-            refP[(size_t) t] = (float) pr;
-            if (surround) acc[3][(size_t) t] = ai >= 0 && ai < n ? (double) in[3][(size_t) ai] : 0.0;   // LFE: follows the map, untouched
+            refP[(size_t) j] = (float) pr;
+            if (surround) acc[3][(size_t) j] = ai >= 0 && ai < n ? (double) in[3][(size_t) ai] : 0.0;   // LFE: follows the map, untouched
         }
 
         // loudness: the take's speech loudness = the line's (integrated, on the detector channel)

@@ -163,7 +163,10 @@ namespace lot
             if (! changed && ! dirty) return;
 
             kind      = std::max (0, std::min (7, (int) std::lround (v[pKind])));
-            rarity    = std::max (0, std::min (4, (int) std::lround (v[pRarity])));
+            rarityF   = std::clamp ((double) std::lround (v[pRarity]) + v[pRarityBlend] / 100.0, 0.0, 5.0);   // 0..5: Mythic is 5; the blend moves it between two
+            rarity    = std::clamp ((int) std::lround (rarityF), 0, 4);                                          // the note pattern
+            flavour   = std::clamp ((int) std::lround (v[pFlavour]), 0, 4);
+            flavAmt   = v[pFlavourAmt] / 100.0;
             rootRat   = std::pow (2.0, v[pRoot] / 12.0);
             step      = v[pSpeed] * 0.001;
             seedLv    = v[pSeed] / 100.0;
@@ -177,7 +180,7 @@ namespace lot
             dryAmt    = v[pDry] / 100.0;
             outGain   = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
-            const double rk = rarity / 4.0;
+            const double rk = rarityF / 4.0;
             reverb.set (1.0 + 0.6 * rk, 0.6 + 2.4 * rk + 1.5 * shineLv, 9000.0, 1.0);
             spatial.place (centre, 0.0, 0.0, 0.7071, 0.7071);
             holdN = 1 + (int) std::lround (7.0 * retro * retro);
@@ -217,7 +220,7 @@ namespace lot
                 }
 
                 // sparkles while it plays
-                if (sparkleLv > 0.0 && playT < sparkleUntil && rng.chance (sparkleLv * (6.0 + 16.0 * rarity) / sr))
+                if (sparkleLv > 0.0 && playT < sparkleUntil && rng.chance (sparkleLv * (6.0 + 16.0 * rarityF) / sr))
                     spawnSpark (0.6);
 
                 for (auto& v : voices)
@@ -275,7 +278,7 @@ namespace lot
 
                 // the shine
                 const double back = shimSh.process (shimRing, 1.0);
-                const double loop = std::tanh ((back - shimHp.process (back)) * shineLv * (0.25 + 0.15 * rarity));
+                const double loop = std::tanh ((back - shimHp.process (back)) * shineLv * (0.25 + 0.15 * rarityF));
                 double lines[8], rL = 0.0, rR = 0.0;
                 reverb.processMulti (send * (0.15 + 0.6 * shineLv) + loop, lines, rL, rR);
                 shimRing.push (0.5 * (rL + rR));
@@ -294,12 +297,86 @@ namespace lot
             }
 
             bus.mix (tailBus);
+            if (flavour > 0 && flavAmt > 0.0) touch (bus);
             bus.scaleAll (outGain * (playT >= 0 ? fadeGain : 0.0));
             bus.dryL = inL * dryAmt;
             bus.dryR = inR * dryAmt;
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
         }
+
+        // ---- Flavour (2.2.0): what has touched the loot, on every channel of the loot bus (the dry input is not touched) ----
+        void touch (sk::Bus& b)
+        {
+            const double a = flavAmt, t = (double) flavT / sr;
+            ++flavT;
+            const int mask = kFlav - 1;
+            const int n = std::min (b.n, 8);
+            const double tau2 = 2.0 * 3.14159265358979;
+            if (flavour == 4 || flavour == 3 || flavour == 1)
+            {   // a modulated delay (wow, chorus or the cursed wobble): written first, read from here
+                for (int i = 0; i < n; ++i) flavRing[(size_t) i][(size_t) (flavW & mask)] = (float) b.v[i];
+            }
+            for (int i = 0; i < n; ++i)
+            {
+                double x = b.v[i];
+                auto tap = [&] (double delaySamples) -> double
+                {
+                    const double rp = (double) flavW - delaySamples; const double fl = std::floor (rp); const int k = (int) fl; const double f = rp - fl;
+                    return (1.0 - f) * flavRing[(size_t) i][(size_t) (k & mask)] + f * flavRing[(size_t) i][(size_t) ((k + 1) & mask)];
+                };
+                switch (flavour)
+                {
+                    case 1:   // Cursed: darker, a slow tremble, a wobbling copy beating against it
+                    {
+                        x *= 1.0 - 0.4 * a * (0.5 + 0.5 * std::sin (tau2 * 4.5 * t));
+                        x += 0.35 * a * (tap (0.004 * sr * (1.0 + 0.45 * std::sin (tau2 * 0.35 * t + (double) i))) - x);
+                        flavLp[(size_t) i] += (1.0 - std::exp (-tau2 * (9000.0 - 6200.0 * a) / sr)) * (x - flavLp[(size_t) i]); x = flavLp[(size_t) i];
+                        break;
+                    }
+                    case 2:   // Corrupted: a lower sample rate and fewer bits, and now and then a stutter of the last 60 ms
+                    {
+                        const double hf = 1.0 + 5.0 * a, lv = std::pow (2.0, 12.0 - 7.0 * a);
+                        if (i == 0) { flavHold += 1.0; if (flavHold >= hf) flavHold -= hf; }
+                        if (flavHold < 1.0) flavSrc[(size_t) i] = std::round (x * lv) / lv;
+                        x = flavSrc[(size_t) i];
+                        break;
+                    }
+                    case 3:   // Divine: air above 4 kHz and a slow chorus
+                    {
+                        flavLp[(size_t) i] += (1.0 - std::exp (-tau2 * 4000.0 / sr)) * (x - flavLp[(size_t) i]);
+                        const double air = x - flavLp[(size_t) i];
+                        const double c1 = tap (0.008 * sr * (1.0 + 0.25 * std::sin (tau2 * 0.23 * t + (double) i))), c2 = tap (0.011 * sr * (1.0 + 0.25 * std::sin (tau2 * 0.31 * t + 2.0 + (double) i)));
+                        x += 0.6 * a * air + 0.45 * a * (0.5 * (c1 + c2) - x);
+                        break;
+                    }
+                    case 4:   // Ancient: dull, worn by a slow wow, with a little dust
+                    {
+                        x += a * (tap (0.006 * sr * (1.0 + 0.5 * a * std::sin (tau2 * 0.7 * t + (double) i))) - x);
+                        flavLp[(size_t) i] += (1.0 - std::exp (-tau2 * (10000.0 - 7000.0 * a) / sr)) * (x - flavLp[(size_t) i]); x = flavLp[(size_t) i];
+                        if (flavNoise() < 8.0 * a / sr) flavDust = (flavNoise() * 2.0 - 1.0) * 0.05;
+                        flavDust *= 0.93; x += flavDust * (playT >= 0 ? 1.0 : 0.0);
+                        break;
+                    }
+                    default: break;
+                }
+                b.v[i] = x;
+            }
+            if (flavour == 2)
+            {   // the stutter: the last 60 ms over and over, for a moment
+                const int len = (int) (0.06 * sr);
+                for (int i = 0; i < n; ++i) flavHist[(size_t) i][(size_t) (flavW & mask)] = (float) b.v[i];
+                if (flavStut <= 0 && flavNoise() < 2.5 * a / sr) { flavStut = (int) ((0.1 + 0.25 * flavNoise()) * sr); flavFrom = flavW; }
+                if (flavStut > 0)
+                {
+                    --flavStut;
+                    const int idx = (int) ((flavFrom - len + ((flavW - flavFrom + len) % len)) & mask);
+                    for (int i = 0; i < n; ++i) b.v[i] = flavHist[(size_t) i][(size_t) idx];
+                }
+            }
+            ++flavW;
+        }
+        double flavNoise() { flavR = flavR * 1664525u + 1013904223u; return (double) (flavR >> 8) * (1.0 / 16777216.0); }
 
         bool finished() const { return playT < 0; }
         double playLengthSeconds() const { return (double) endT / sr + 0.4; }
@@ -396,14 +473,15 @@ namespace lot
             ++playCount;
             for (auto& v : voices) v.on = false;
             const double last = (numNotes + (chord ? 1.0 : 0.0)) * step;
-            const double tail = chord ? 1.4 + 0.5 * rarity : step * 1.5 + 0.25;
+            const double tail = chord ? 1.4 + 0.5 * rarityF : step * 1.5 + 0.25;
             sparkleUntil = (long long) ((last + tail * 0.7) * sr);
-            endT = (long long) ((last + tail + 0.4 + (0.6 + 2.4 * rarity / 4.0 + 1.5 * shineLv) * shineLv * 1.1) * sr);
+            endT = (long long) ((last + tail + 0.4 + (0.6 + 2.4 * rarityF / 4.0 + 1.5 * shineLv) * shineLv * 1.1) * sr);
             if (! usingStarter()) endT = std::max (endT, (long long) ((last + std::min (1.2, seedLen() / sr)) * sr));
             if (slotLen (3) > 0) endT = std::max (endT, (long long) ((last + slotLen (3) / sr / rootRat + 0.5) * sr));
             shineT = -1;
-            const double subK[5] = { 0.15, 0.3, 0.5, 0.8, 1.0 };
-            subAmp = subLv * subK[rarity] * 0.9;
+            const double subK[6] = { 0.15, 0.3, 0.5, 0.8, 1.0, 1.25 };
+            const int rb = std::min (4, (int) std::floor (rarityF)); const double rf = rarityF - (double) rb;
+            subAmp = subLv * (subK[rb] + rf * (subK[rb + 1] - subK[rb])) * 0.9;
             if (subAmp > 0.01 && kind != 3) { subT = 0; subPh = 0.0; } else subT = -1;
             level = tailLevel = 0.0;
         }
@@ -426,7 +504,7 @@ namespace lot
             v->chordVoice = chordVoice;
             v->semi = notes[(size_t) k];
             v->n = 0;
-            const double noteS = chordVoice ? 1.3 + 0.5 * rarity : step * (1.3 + 0.45 * rarity) + 0.07;
+            const double noteS = chordVoice ? 1.3 + 0.5 * rarityF : step * (1.3 + 0.45 * rarityF) + 0.07;
             v->len = (int) (noteS * sr);
             v->chimeLen = v->len;
             v->att = (kind == 5 ? 0.012 : 0.0015) * sr;
@@ -451,7 +529,7 @@ namespace lot
             sk::panGains (pan, gl, gr);
             spatial.place (v->pan, pan * 1.1, 0.0, gl, gr);
             // a little burst of sparkle on each note
-            const int burst = (int) std::lround (sparkleLv * (1 + rarity) * (chordVoice ? 0.5 : 1.0));
+            const int burst = (int) std::lround (sparkleLv * (1.0 + rarityF) * (chordVoice ? 0.5 : 1.0));
             for (int i = 0; i < burst; ++i) spawnSpark (1.0);
         }
 
@@ -462,7 +540,7 @@ namespace lot
                 if (s.on) continue;
                 s.on = true; s.n = 0; s.ph = 0.0;
                 s.f = rng.range (4200.0, 11500.0);
-                s.decay = rng.range (0.02, 0.09) * (1.0 + 0.3 * rarity);
+                s.decay = rng.range (0.02, 0.09) * (1.0 + 0.3 * rarityF);
                 s.len = (int) (s.decay * 6.0 * sr);
                 s.amp = sparkleLv * rng.range (0.06, 0.15) * ampK;
                 if (slotLen (2) > 0)
@@ -598,6 +676,10 @@ namespace lot
         int cap = 192000;
         std::vector<float> mAudio, mMeta, starter;
         sk::Rng rng;
+        static constexpr int kFlav = 8192;   // the Flavour's delay lines (about 170 ms at 48 kHz)
+        std::array<std::array<float, kFlav>, 8> flavRing {}, flavHist {};
+        std::array<double, 8> flavLp {}, flavSrc {};
+        int flavW = 0, flavStut = 0, flavFrom = 0; long long flavT = 0; double flavHold = 0.0, flavDust = 0.0; uint32_t flavR = 12345u;
         sk::Env fastEnv, slowEnv, recEnv;
         sk::Ring preRing;
         int holdoff = 0, recLen = 0, quiet = 0, memVersion = 0, playCount = 0, capSlot = 0, captures = 0, lastCapSlot = 0;
@@ -605,7 +687,8 @@ namespace lot
         bool armed = false, recording = false, captureAllowed = true, inputTrig = false, dirty = true, chord = false;
         std::array<float, kNumParams> last {};
 
-        int kind = 0, rarity = 2, numNotes = 0, nextNote = 0;
+        int kind = 0, rarity = 2, numNotes = 0, nextNote = 0, flavour = 0;
+        double rarityF = 2.0, flavAmt = 0.6;
         double rootRat = 1, step = 0.07, seedLv = 0.7, chimeLv = 0.6, sparkleLv = 0.5, shineLv = 0.4, subLv = 0.35, retro = 0;
         double width = 1, dryAmt = 1, outGain = 1, seedGain = 1, bits = 32768.0;
         std::array<float, MAXN> notes {};

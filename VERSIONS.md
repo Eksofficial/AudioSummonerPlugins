@@ -27,8 +27,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.4.3 | Gauntlet | 1.13.4 |
 | Upmix71 | 1.6.3 | Castbound | 1.12.3 |
-| Matterize | 1.5.4 | Leviathan | 1.11.5 |
-| Warband | 1.7.1 | Loot | 2.1.4 |
+| Matterize | 1.5.4 | Leviathan | 1.11.6 |
+| Warband | 1.7.1 | Loot | 2.2.1 |
 | Beastiary | 1.13.3 | Lich | 1.18.0 |
 | Siegecraft | 2.3.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.14.4 |
@@ -40,43 +40,46 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.4.2 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.8.3 |
-| Legion | 3.3.3 | Corruption | 1.8.4 |
-| Inferno | 1.6.0 | Congregation | 1.9.3 |
-| Liturgy | 1.11.4 | Ono | 1.8.4 |
-| Harbinger | 1.16.4 | Grindstone | 1.9.3 |
-| | | Tongues | 1.8.4 |
-| | | Ouroboros | 1.10.3 |
+| Legion | 3.3.3 | Corruption | 1.8.5 |
+| Inferno | 1.6.0 | Congregation | 1.9.4 |
+| Liturgy | 1.11.4 | Ono | 1.8.5 |
+| Harbinger | 1.16.4 | Grindstone | 1.9.4 |
+| | | Tongues | 1.8.5 |
+| | | Ouroboros | 1.10.4 |
 | | | Farcall | 2.7.5 |
-| | | Penrose | 1.7.3 |
+| | | Penrose | 1.7.4 |
 | | | Changeling | 1.10.1 |
 | | | Wayfarer | 1.6.4 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.9.4 |
-| | | Plate | 1.7.3 |
-| | | Undercroft | 1.8.3 |
+| | | Quarrel | 1.9.5 |
+| | | Plate | 1.7.4 |
+| | | Undercroft | 1.8.4 |
 | | | Conflux | 1.17.3 |
 | | | Vessel | 1.14.0 |
 | | | Exorcist | 1.4.4 |
 | | | Herald | 1.2.5 |
 | | | Coven | 1.5.6 |
-| | | Masquerade | 1.5.4 |
-| | | Aether | 1.5.7 |
-| | | Reaver | 1.6.3 |
-| | | Revenant | 1.6.4 |
+| | | Masquerade | 1.7.0 |
+| | | Aether | 1.6.1 |
+| | | Reaver | 1.7.0 |
+| | | Revenant | 1.6.5 |
 | | | Slumber | 0.8.6 |
 | | | Canopy | 1.3.0 |
 | | | Leyline | 1.2.4 |
-| | | Hallmark | 1.1.3 |
-| | | BellOfSilence | 1.3.4 |
-| | | Aeolus | 1.2.2 |
-| | | Temper | 1.1.4 |
-| | | Shroom | 1.2.4 |
-| | | Rift | 1.1.1 |
-| | | Augur | 2.0.0 |
+| | | Hallmark | 1.1.4 |
+| | | BellOfSilence | 1.3.5 |
+| | | Aeolus | 1.2.3 |
+| | | Temper | 1.1.5 |
+| | | Shroom | 1.2.5 |
+| | | Rift | 1.1.2 |
+| | | Fracture | 1.0.1 |
+| | | Tumbler | 1.0.2 |
+| | | Dwindling | 1.0.1 |
+| | | Augur | 2.0.1 |
 | | | Puppeteer | 1.4.5 |
 | | | Whorl | 1.2.0 |
-| | | Atlas | 1.4.3 |
+| | | Atlas | 1.5.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.3 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.3 | | |
@@ -89,7 +92,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
-### Atlas 1.4.3: objects that block, walls that let sound through (2026-11-21; engine tested offline on synthetic sines, not heard)
+### Atlas 1.5.1: objects that block, walls that let sound through (2026-11-21; engine tested offline on synthetic sines, not heard; made on 1.4.2 and merged with 1.5.0)
 - Report: an object between source and listener did nothing, even a thick one or one from wall to wall; two rooms side by side with no door did not bleed into each other at all.
 - **Objects:** the sound could go round an object's corners even when the corner was outside the room, so a block from wall to wall was "passed" through the room walls. A corner now only counts if there is 30 cm of free space beyond it in the same room as the block; with no way round, only the block's material stops the sound (stone: 55 dB down in the test; before 27). The room's first echoes now follow the direct sound by half its dB (a free-standing block takes little of them, a wall-to-wall one most). The reverb of the room is still one field for the whole room (an object does not split it).
 - **Walls:** the line between two rooms was charged for each room's wall, so two plaster rooms side by side lost 64 dB (heard as nothing) and two stone rooms 90. A wall shared by two rooms (the way out and the way in within 60 cm) now counts once, the heavier of the two. Test, 1 kHz sine, 4 m apart: plaster 38 dB down, wood 26, stone 55 (was 78, 53, 108). The transmission numbers are still first guesses: tell me which material should let more or less through, and Wall Loss scales them all.
@@ -98,6 +101,53 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ### Hollow 1.11.2, Masonry 1.12.4: the windows no longer lag the DAW (2026-11-21; syntax-checked against JUCE 8.0.6 only, not built, not timed)
 - Report: with Hollow or Masonry loaded the whole DAW ran as if at 5 fps with no CPU load; closing the plugin window cured it, unlinking the room did not. Both editors redrew every live graph (echogram, plan, decay curve, sketch, readouts) 30 times a second whether or not anything had changed, and since 2026-11-20 the kit windows draw with JUCE's software renderer, so that full repaint ran on the host's UI thread. Now a graph repaints only when the parameters or the model (the View) changed; the speaker view (Hollow) and the readout panel with the meters (Masonry) also follow the meters. An idle window repaints nothing. This is a diagnosis from the symptoms and the code, not a measurement: if the lag is still there with a window open while sound plays, tell me and I will time the real paint on Linux.
 
+### Rite settings drawer and About text fixes (2026-11-21; kit fix, 24 Rite plugins bumped by a patch)
+- Found by drawing every popup and secondary page (`tools/screenshots/run-popups.sh`, new): in a Rite's settings drawer a long page (Temper has 14 rows) pushed the button row (NEW SEEDS, LOAD FILE, FORGET SOUND) half out of the drawer, and four buttons (Revenant) ran off the right edge; the "About this Rite" text was cut off at the bottom when long (Temper). The rows tighten further (floor 20 px, was 23), the buttons share the width and stay inside, and the About text steps its size down until all of it shows. Drawn on Linux; not seen in a host. Plugins: Aeolus, Aether, Augur, BellOfSilence, Dwindling, Congregation, Corruption, Fracture, Grindstone, Hallmark, Leviathan, Loot, Ono, Ouroboros, Penrose, Plate, Quarrel, Revenant, Rift, Shroom, Temper, Tongues, Tumbler, Undercroft.
+- Not fixed, not understood: in the screenshot tool Vessel's gear popup is cut off where its plate ends (the other plugins' popups are not); the same code opens the same kind of popup in every plugin, so it needs a look in a real window first.
+
+### Tumbler 1.0.1: the chip no longer says RENDERING THE SEQUENCE... with nothing loaded (2026-11-21)
+- Found in the screenshot pass: with no recordings the drag chip showed its busy text. It now shows it only while a sequence is really being made. Same fix as Temper 1.1.1.
+
+### Masquerade 1.7.0: the shift is Aether's Voice mode (2026-11-21; engine tested offline on a synthetic voice, not compiled in JUCE (no JUCE here), not heard)
+- From a note that the shift sounded fake and moved the frequencies, even at small values. The grains are now cut at the voice's own pitch and formants (Rate, Steadiness, Glide, Tone, Breath, S Follow, Sibilance, Plosives, the floor guard, loudness matching: as before), and the pitch (Pitch + Intonation + Drift + the mood) and the Formant are applied afterwards by Aether's engine (`aether::Engine`, Voice mode, Balanced, formants kept unless Formant moves them, formant tracking on), one per channel pair. S, T and breaths are not shifted (the shifter's mix follows the voicing the engine decided). Tuned for shifts up to about an octave either way (Pitch is -12..+12 as before).
+- **Latency grows by Aether's frame**: live 160.5 ms at 48 kHz (was 112.8); takes are not affected. Live CPU about 11 to 14 % of a core in stereo here (was 6 %), 27 to 31 % on 7.1: the limit in `t_mum` is 20 %.
+- Offline (`tests/t_mum.cpp`, 238 checks, 0 failed; `t_emotion` ALL OK): pitch within 3 cents from -9 to +12 semitones (9 cents at -12), the vowel envelope correlation 0.97 to 0.99, formant shifts as before, Intonation as before, the bit-exact neutral path unchanged. These are synthetic numbers: they cannot say the new shift sounds natural on a real voice. Needs listening on real dialogue (low male voices, whispers, fast speech) and tuning from notes.
+### Masquerade 1.6.0: a mood (2026-11-21; engine tested offline on a synthetic voice, the new card not compiled (no JUCE here), not heard)
+- **THE MOOD** card (a seventh card; five parameters appended, kept by presets: **Mood Intensity**, **Calm - Panicked**, **Healthy - Injured**, **Fresh - Exhausted**, **Friendly - Hostile**). At Intensity 0 the sound is exactly 1.5.4's (checked bit for bit). The axes move the existing controls together, as a feeling does (the calm, healthy, fresh and friendly sides move a third as far): Panicked +2.5 st, rate x1.18, breath +25, tremor; Injured -0.6 st, rate x0.88, breath +35, duller, trembling and uneven; Exhausted rate x0.80, breath +40, intonation -35, duller; Hostile -1 st, formant -4 %, less breath, a little rough. Two new things inside the pitch contour: a **tremor** (a 4 to 6.5 Hz shake, up to 48 cents) and an **unevenness** (a new pitch every 10 ms, smoothly, up to 50 cents), seeded, so a take repeats. One Puppeteer macro on Intensity can drive many instances. Not done: a creak (every other period lower and quieter), and a Fearful axis (Panicked covers it).
+- Offline (`tests/t_emotion.cpp`, a synthetic 110 Hz voice): Intensity 0 settings and render identical to before; each axis moves the right numbers; at the extremes everything stays in range; Panicked raises the median pitch 108 -> 124 Hz; Exhausted makes the take 25 % longer; Injured widens the pitch spread 85 -> 94 cents; `t_mum.cpp`: 226 checks, 0 failed. The card has no picture and five rows in a narrower row of cards: expect to look at it on the first build.
+
+### Loot 2.2.0: Rarity Blend, Mythic, Flavour (2026-11-21; engine tested offline on the built-in chimes, the gear entries not compiled (no JUCE here), not heard)
+- **Rarity Blend** (-100 to +100 %, in the gear): between two rarities, so 49 % past Epic is nearly Legendary: the notes change halfway, the size, the ring, the glitter, the shine and the thump change smoothly. **Mythic** appended to Rarity (Legendary's notes, taken further: ring, glitter, thump x1.25). **Flavour** (Pure, Cursed, Corrupted, Divine, Ancient) and **Flavour Amount**: Cursed (a slow tremble, darker, a wobbling copy beating against it), Corrupted (a lower sample rate and fewer bits, now and then a stutter of the last 60 ms), Divine (air above 4 kHz and a slow chorus), Ancient (dull, a slow wow, a little dust). They touch the loot only, not the dry input. Six presets (Mythic Drop, Almost Legendary, Cursed Relic, Corrupted Chest, Divine Blessing, Ancient Coin).
+- Offline (`tests/t_rarity.cpp`): the default render is the 2.1.4 render (the same checksum from the old headers); Epic +49 % rings 0.28 s longer than Epic; Mythic rings 0.4 s longer and is louder than Legendary; Pure is bit for bit unflavoured; Cursed and Ancient are 4x duller, Divine 2x brighter; every preset finite. Not done: SAVE LADDER (Common to Mythic as files, one seed).
+
+### Dwindling 1.0.0 (was Brownout, renamed 2026-11-21, before any build): new, a signal or a machine losing power (2026-11-21; engine tested offline on synthetic signals, editor not compiled (no JUCE here), not built or heard)
+- **Dwindling** (`plugins/cantrips3/Dwindling`, free, Cantrips III, docs in `CANTRIPS.md`; Signalworn and Malfunction of `docs/PLAN_STATE_PLUGINS.md` as one plugin): **Radio** (a voice through a Device: Handheld, Helmet, Field Phone, Ship Comms) or **Machine** (an engine, generator, reactor). **Health** (100 healthy, 0 dead; automatable, a Link target) or a **Course** over Length started by RUN (Steady Fade, Slow Then Sudden, Intermittent, Sudden Death; the dot on the curve on the card) takes it down. With severity: Noise (static and crackle; or electrical crackle and a flickering hum), Dropouts (lost packets: silence, a repeated scrap, a scramble; or misfires), Grit (a lower sample rate and fewer bits; or harmonics and a loose rattle), Sag (the pitch droops up to 3 st; or the speed falls up to 7 st), Dullness (the band closes in; or the highs go). **Scar** keeps the worst it got as a floor of that share (REPAIR lifts what is not scarred). **Flatline**: at the very end the pitch falls two octaves in 1.2 s, the highs close, and it goes silent. The static is generated (shaped noise and impulses), as allowed. Exports: ARM INPUT or a dropped file; the chip drags out the sound at steps of Health from Clean to Dead and the whole Course. Latency: Aether's frame + the limiter, the same at any setting.
+- Offline (`tests/t_bro.cpp`): a healthy Machine passes the sound exactly (-200 dB); a Radio has no low end even when healthy (100 Hz 42 dB under 1 kHz); static is absent healthy and rises as health falls; misfires 0 healthy, 14 in 10 s at Health 35; Sag moves 440 Hz to 315 Hz; a Steady Fade over 6 s ends dead and silent after the spin-down; Scar 100 keeps severity 0.90 after health returns, Scar 0 recovers; REPAIR heals; the same seed repeats; all modes, devices and courses at the extremes finite, worst CPU 2.6 %. The window (the gauge, the course curve, the pills, the dials) is not compiled: expect a possible compile error on the first build. Not heard: whether the dropouts and the spin-down sound like real failures (the numbers are first guesses).
+
+### Tumbler 1.0.0: new, a mechanism of your own recordings that remembers how it was operated (2026-11-21; engine tested offline on synthetic recordings, editor not compiled (no JUCE here), not built or heard)
+- **Tumbler** (`plugins/cantrips3/Tumbler`, free, Cantrips III, docs in `CANTRIPS.md`): eight slots (Click, Pin, Spring, Scrape, Catch, Servo, Jam, Release) take your recordings: drop files on the tiles (several at once fill from the tile you drop on), or click a tile and ARM INPUT and play it on the track. An empty slot borrows the nearest loaded one (pitched), so one recording is enough. It never generates a sound: it chooses, times, pitches and layers them. Five mechanisms (Lock, Safe, Puzzle Box, Airlock, Machine) of 3 to 8 parts: an attempt sets the next part or fails as a slip (set parts come undone; in a Safe every wheel), a wrong setting or a jam (JIGGLE or luck frees it); every failure wears it (looser pitch, level and timing, duller, fails more); the spring tightens as parts set (clicks rise in pitch); every part set, the next action opens it; one more on an open one overwinds it and it breaks. **SOLVE** is the automatic sequencer (it works the mechanism by itself until it opens, breaks or gives up after Persistence attempts); PICK, WRONG, JIGGLE and RESET are buttons; **Trigger: Input Hits** makes every loud sound on the track one action. The chip drags out the whole sequence (fresh mechanism to open door) as stereo files, Variations of them with their own seeds. Solve On Play restarts and solves with the song. Same seed, same sequence.
+- Offline (`tests/t_tmb.cpp`, synthetic clicks, scrapes, whines and thuds): Skill 100 sets 5 pins in 5 attempts and opens; a clumsy operator takes more attempts than parts and wears it (0.48); the same seed repeats sample for sample; three PICKs leave three parts set; RESET starts again; one more action overwinds an open lock; with a single recording every mechanism still opens and makes sound; every template finite, worst CPU 0.8 % of a core; six hits on the track are six actions. Not heard: whether the layering reads as one object with real locks (alignment, how the Servo is fitted to a length, how much the wear should soften). The window is not compiled: expect a possible compile error on the first build.
+
+### Fracture 1.0.0: new, an impact that remembers every hit (2026-11-21; engine tested offline on synthetic hits, editor not compiled (no JUCE here), not built or heard)
+- **Fracture** (`plugins/cantrips3/Fracture`, free, Cantrips III, docs in `CANTRIPS.md`): put it on a hit sound. A time-domain detector counts the hits; each lands on a cell of a 5 x 5 grid (the object seen from the front; Strike X / Y, Scatter) and damages it and its neighbours (Wear, Radius). The damage the sound shows (the struck cell plus a share of the mean, plus the Damage dial) drives: **Holes** (seeded notches, more and deeper as it grows), **Detune** (a detuned copy through Aether's engine, Live quality; attack stays sharp), **Brittleness** (a low-pass that falls, and an expander that shortens the ring), **Rattle** (three feedback combs round the material's rattle frequency), **Debris** (grains of the hit's own tail, denser with damage, dying in 0.4 s). Seven Materials set the numbers. A hit that takes the damage to 1 **Collapses** once: the body fades over 150 ms and a burst of fragments falls for 1.6 s; the object is then Broken until **REPAIR** (or the song starts: Repair On Play). **STRIKE** plays your kept sound through it; **ARM INPUT** (or a dropped file) keeps a hit, and the chip drags out its **stages** (Whole to Shatter, 3 to 8 files, the same hit at steps of damage, mono). Damage and the dials are Link targets (Puppeteer), so one control can drive a health value. Latency: Aether's frame + the limiter (1096 samples at 48 kHz), the same at any setting. 11 presets.
+- Offline (`tests/t_frc.cpp`, a synthetic struck bar): Wear 0 and Damage 0 is the input delayed, exactly (-200 dB); 12 hits counted as 12; Brittleness at Damage 90: the tail 9.7 dB lower; Ceramic's 3.4 kHz partial 7.7 dB lower; Holes cut up to 29 dB (Metal, Damage 90); Detune puts a copy at +1.4 dB beside the 310 Hz partial (-40 dB on a whole object); the same seed gives the same sound sample for sample; Wear 100 with Radius 100 collapses on the third hit, not before; REPAIR leaves one hit's damage (0.41); every material and extreme setting is finite; worst CPU 3.9 % of a core; a steady tone is not counted as hits. The window (the tile and its cracks, the nine dials, the pills, the drag chip) is not compiled: expect a possible compile error on the first build.
+- Not done: Link signals for the hit count and the damage (Puppeteer can drive Damage but not read it); a Material-specific card; per-cell sound (every cell shares the same dials; the cell chooses which holes and which detune).
+
+### Atlas 1.5.0: impossible doors (2026-11-21; engine tested offline on synthetic impulses, window not compiled, not heard)
+- **Leads To** on every door (appended parameters: Leads To, Exit East, Exit South per door, 18 in all, so old sessions open and sound the same: the first eight scenes render bit for bit as in 1.4.2). Set to a room, the door opens into THAT room wherever it stands (not the one its wall touches); the sound goes in at the door and comes out at the exit point in the target room (the room's centre plus the two offsets), so it arrives from there, and only the distance on either side is counted (a hall's door to a cell 150 m away is 7 m of way). It works both ways. Nothing else about the door changes: width, height and Open still apply.
+- Clear on the plan: the door is violet and ringed (pulsing), a dashed violet way curves to its exit (a ring with the door's number, drag it), the target room is outlined in dashed violet and says "DOOR n OPENS HERE", and a violet pill at the foot of the plan reads "IMPOSSIBLE DOORS ON: 1, 3". Nothing else on the plan is violet. Double-click the door for Leads To and the exit offsets. New scene: Impossible Door.
+- Offline (`tests/atlas_test.cpp`): the arrival through an impossible door matches a real neighbouring room's to 0.5 ms and 0.0 dB (7 m of way, not the 150 m between the rooms), the way back is the same, the sound comes from the exit's side (west exit: left -55 dB, right -200 dB), the door as built between the far rooms gives almost nothing (-165 dB). The window code (colours, the pulse, the drag of the exit) is not compiled (no JUCE here): expect a possible compile error on the first build. Not done: the other rules from the plan (Breathing, Pre-echo, Fear, Listener heading, Odd distance, Memory) were dropped on request.
+
+### Reaver 1.7.0: Momentum, Combo Window, Fatigue, Alternate (2026-11-21; engine tested offline on a synthetic noise swing, editor not compiled, not heard)
+- Four controls appended (card IV MOMENTUM; the old sessions open and sound the same: at the defaults the render is bit for bit the 1.6.3 render, checked against the old engine). **Momentum:** a swing that starts within the **Combo Window** of the last one is part of a combo; each one up to the fifth is faster (up to 35 % shorter), heavier (lows up to +80 %), sharper (highs up to +50 %). **Fatigue:** every swing tires (0.17, fading over 5 s): swings up to 40 % slower, highs down to half, level down to 25 %, the Gap up to 50 % longer. **Alternate:** Left-Right mirrors every other swing; Random picks a side per swing (a fixed sequence, restarted on play). The state restarts when the transport starts.
+- Offline (`tests/t_reaver.cpp`): swing lengths with Momentum 100: 0.500, 0.465, 0.430, 0.395, 0.360, 0.325 s; without it all 0.500. Fatigue 100, a swing every 0.3 s: the swings stretch from 0.30 to 0.70 s. The fifth swing is +6.2 dB against the first with Momentum 100 (0.0 without). A pause over the window restarts the combo. Left-Right starts on opposite sides. Two presets (Combo Chain, Desperate Flurry). The first numbers are guesses: to audition on real swings and tune from notes.
+- Not done: a SAVE COMBO export (a chain of 3 or 5 swings as one file) and Link signals for Combo and Fatigue.
+
+### Aether 1.6.0: attacks stay sharp, a steadier pitch tracker, steadier formants (2026-11-21; engine tested offline on synthetic signals only, not heard, editor unchanged)
+- **Attack (Transient Focus now also drives it; 0 % is off):** a time-domain onset detector (a fast against a slow envelope, full band and above 1.5 kHz) sees a hit one frame before the output reaches it (the latency is the look-ahead). From about 2 ms before the hit, for 5 ms, then out over 8 ms, the unshifted input above about 250 Hz replaces the shifted sound (the low end stays shifted, so a thump has no pitch seam). The spectral transient handling stays. Spectral and Voice only. Shared engine: Revenant leaves `Params::attack` at 0 and sounds as before.
+- **Pitch tracker (Voice, PSOLA, Formant Tracking):** continuity against the last voiced period for any jump over 7 % (was octaves only); when no dip is clear, the dip at half the lag wins if it is nearly as deep (the octave-below error); a clear dip with a much deeper one at 2-4 times its lag means a weak fundamental; hysteresis (a note that goes on stays voiced to a dip of 0.38, 0.25 to start) and a hold of three estimates (6 ms) over a dropout; a median of three estimates and log-domain interpolation when the pitch is read; the tracker listens to L - R while the channels are out of phase (the mid used to cancel and the voice was unvoiced).
+- **Formants:** the formant gain is smoothed over frames in every use (it was only with Formant Tracking) and starts again on a hit.
+- Offline (`tests/t_attack.cpp`, `-DOLD_API` and the 1.5.7 header for the old numbers): a noise-burst hit at +7 st in Live: 10-90 % rise 112 -> 25 samples (the input's own is 25) and the loudest thing in the 20 ms before the hit -12.0 -> -21.7 dB; at -5 st the pre-echo is 17.5 -> 19.6 dB down and the 50 % point is where the input's is; a thump plus noise hit lands 29 samples earlier at +7 st (on the input's time). Drum loop: 12 of 12 hits found, no false hit on a sine, a pad, noise, a vibrato voice or a 41 Hz bass. Tracker on a hard synthetic voice (glide with a weak fundamental, noise, a slide with 2 % vibrato): octave errors 20.7 % -> 0, still no voice in the gaps; the same voice with R = -L: unvoiced -> 100 % voiced. Formant flutter (std of a band's level change per 10 ms, input 0.49): Balanced 0.62 -> 0.55, Live unchanged. The older tests (`t_aether`, `t_quality quick`) are unchanged apart from the out-of-phase voice now being tracked. None of this can say a real voice or a real kit sounds better: to audition on real drums, consonants, plucks and sung phrases (does the dry attack sound like a click on top of the shifted body? does a pad under a drum wobble?).
 ### Visage retired (2026-11-21)
 - Moved to `retired/Visage` (version 1.1.4 was its last): out of `CMakeLists.txt`, `build-cantrips3.yml`, Build Set 3, the descriptions and DAW setup list. Source kept, never built from there. Its licence product 43 stays so existing keys stay valid.
 

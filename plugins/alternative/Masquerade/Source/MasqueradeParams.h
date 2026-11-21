@@ -32,6 +32,8 @@ namespace mum
         pGlide,                   // how slowly the output pitch may move (kept by presets)
         pTrack,                   // pitch tracking on / off (kept by presets)
         pSibilance, pPlosive,     // S sounds and plosive bursts, softer or sharper (kept by presets)
+        pEmotion,                 // 1.6.0: how much the mood below is applied (0 = none; kept by presets)
+        pEmPanic, pEmInjured, pEmTired, pEmHostile,   // the mood: Calm - Panicked, Healthy - Injured, Fresh - Exhausted, Friendly - Hostile (kept by presets)
         kNumParams
     };
 
@@ -107,6 +109,11 @@ namespace mum
         sk::toggle ("track",     "Pitch Tracking", true),
         sk::cont   ("sibilance", "Sibilance",   -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("plosive",   "Plosives",    -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("emotion",   "Mood Intensity", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("emPanic",   "Calm - Panicked",   -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("emInjured", "Healthy - Injured", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("emTired",   "Fresh - Exhausted", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("emHostile", "Friendly - Hostile", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     // The parameter values a character writes (editor: one undo step).
@@ -197,6 +204,11 @@ namespace mum
             case pMatch: return "Keeps the speech loudness of every take (and of the live output) the same as your line.";
             case pOutput: return "Output level, before the ceiling.";
             case pCeiling: return "A look-ahead limiter at the end: the output never goes above this.";
+            case pEmotion: return "How much of the mood below is applied to the voice (0 = none, the voice is as it was). The mood moves the pitch, speed, breath, tone, melody and wobble together the way a feeling does, and adds a tremor and an unevenness of the voice's own pitch. Try Panicked with Intensity 70 on a calm line.";
+            case pEmPanic: return "Calm to Panicked: panicked is higher, faster, breathier and shakier, with a tremor in the pitch; calm is a little slower and steadier.";
+            case pEmInjured: return "Healthy to Injured: injured is slower and lower, breathy, duller, with a trembling, uneven pitch.";
+            case pEmTired: return "Fresh to Exhausted: exhausted is slower, lower, breathy and flat (less speech melody), a little duller.";
+            case pEmHostile: return "Friendly to Hostile: hostile is lower, darker in the throat, harder (less breath), flatter and a little rough; friendly is lighter and more melodic.";
             case pLiveTake: return "Which take the live insert plays the character of: 0 is the character itself, 1 to 16 a take's offsets.";
             case pSteady: return "How steadily the voice's pitch is followed. 0 follows every flicker of the pitch detector (the old behaviour, which can warble); higher smooths how fast the pitch marks may change, 100 is rock steady (the melody still moves, just slowly). If a voice sounds wobbly or warbly, turn this up.";
             case pGlide: return "Slows down how fast the pitch of the output can move. 0 follows the voice exactly (every quick jump in the pitch is heard); higher rounds off sudden pitch changes into glides, from about 20 ms at 10 % to almost half a second at 100 %. Turn it up when the pitch jumps unnaturally fast.";

@@ -31,9 +31,9 @@ namespace
 
     juce::Colour rarityColour (int r)
     {
-        const juce::Colour c[5] = { juce::Colour (0xffb9b4aa), juce::Colour (0xff62d36e), juce::Colour (0xff4f9dff),
-                                    juce::Colour (0xffb763ff), juce::Colour (0xffffa63a) };
-        return c[juce::jlimit (0, 4, r)];
+        const juce::Colour c[6] = { juce::Colour (0xffb9b4aa), juce::Colour (0xff62d36e), juce::Colour (0xff4f9dff),
+                                    juce::Colour (0xffb763ff), juce::Colour (0xffffa63a), juce::Colour (0xffff4d66) };
+        return c[juce::jlimit (0, 5, r)];
     }
 
     // a thin red-ish and cyan-ish ghost either side of a stroke: a cheap chromatic aberration
@@ -319,7 +319,7 @@ void LootStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
     const auto& P = pal();
-    const int kind = kindIndex (param (pKind)), rarity = juce::jlimit (0, 4, (int) std::lround (param (pRarity)));
+    const int kind = kindIndex (param (pKind)), rarity = juce::jlimit (0, 5, (int) std::lround (param (pRarity)));
     const auto rc = rarityColour (rarity);
     const auto card = cardRect();
 
@@ -353,7 +353,7 @@ void LootStage::draw (juce::Graphics& g)
         const juce::Rectangle<float> lr (172.0f, 274.0f, 176.0f, 40.0f);
         std::array<float, Dsp::MAXN> notes {};
         bool chord = false;
-        const int n = Dsp::pattern (kind, rarity, notes, chord);
+        const int n = Dsp::pattern (kind, juce::jmin (4, rarity), notes, chord);
         float lo = 0.0f, hi = 12.0f;
         for (int i = 0; i < n; ++i) { lo = juce::jmin (lo, notes[(size_t) i]); hi = juce::jmax (hi, notes[(size_t) i]); }
         auto pos = [&] (int i)
@@ -445,6 +445,9 @@ LootEditor::LootEditor (LootProcessor& p)
     setDragSet (drag);
 
     // the gear: what the old window kept off the plate
+    setting (pRarityBlend, "Rarity blend");
+    setting (pFlavour, "Flavour");
+    setting (pFlavourAmt, "Flavour amount");
     setting (pTrigger, "Trigger");
     setting (pDry, "Dry input");
     setting (pWidth, "Width");

@@ -315,6 +315,7 @@ namespace mum
         float glide = 0;                     // 0..1: how slowly the output pitch may move
         bool trackOff = false;               // the output pitch follows only the slow mean of the voice
         float sib = 0, plos = 0;             // -1..1: S sounds (-30 dB .. +6 dB) and plosive bursts (-12 dB .. +6 dB)
+        float tremorCents = 0, rough = 0;    // the mood's tremor (a 4 to 6.5 Hz pitch shake, cents) and the unevenness of the pitch (cents, per about 10 ms)
     };
 
     inline TakeSettings takeSettings (const float* p, int take)
@@ -354,6 +355,27 @@ namespace mum
             s.pitchSt += s.offPitch; s.formantPct += s.offFormant; s.rate *= 1.0f + s.offRate;
             s.tone += s.offTone; s.breath += s.offBreath;
         }
+        // the mood: Calm - Panicked, Healthy - Injured, Fresh - Exhausted, Friendly - Hostile move the voice together, as a feeling does
+        {
+            const float e = std::clamp (p[pEmotion], 0.0f, 100.0f) / 100.0f;
+            const float a[4] = { std::clamp (p[pEmPanic], -100.0f, 100.0f) / 100.0f, std::clamp (p[pEmInjured], -100.0f, 100.0f) / 100.0f,
+                                 std::clamp (p[pEmTired], -100.0f, 100.0f) / 100.0f, std::clamp (p[pEmHostile], -100.0f, 100.0f) / 100.0f };
+            if (e > 0.0f && (a[0] != 0.0f || a[1] != 0.0f || a[2] != 0.0f || a[3] != 0.0f))
+            {
+                auto up = [] (float v) { return v > 0.0f ? v : 0.35f * v; };   // the calm, healthy, fresh, friendly side moves less
+                const float pa = up (a[0]), in = up (a[1]), ti = up (a[2]), ho = up (a[3]);
+                s.pitchSt += e * (2.5f * pa - 0.6f * in - 1.0f * ti - 1.0f * ho);
+                s.rate *= 1.0f + e * (0.18f * pa - 0.12f * in - 0.20f * ti + 0.04f * ho);
+                s.breath += e * (25.0f * pa + 35.0f * in + 40.0f * ti - 12.0f * ho);
+                s.tone += e * (10.0f * pa - 15.0f * in - 15.0f * ti + 8.0f * ho);
+                s.intonation += e * (30.0f * pa - 35.0f * ti - 20.0f * ho);
+                s.jitter += e * (30.0f * std::max (0.0f, a[0]) + 30.0f * std::max (0.0f, a[1]));
+                s.drift += e * (35.0f * std::max (0.0f, a[0]) + 20.0f * std::max (0.0f, a[1]) + 15.0f * std::max (0.0f, a[2]));
+                s.formantPct += e * (-4.0f * ho);
+                s.tremorCents = e * (18.0f * std::max (0.0f, a[0]) + 30.0f * std::max (0.0f, a[1]));
+                s.rough = e * (30.0f * std::max (0.0f, a[1]) + 20.0f * std::max (0.0f, a[3]));
+            }
+        }
         s.pitchSt = std::clamp (s.pitchSt, -12.0f, 12.0f);
         s.formantPct = std::clamp (s.formantPct, -30.0f, 30.0f);
         s.rate = std::clamp (s.rate, 0.7f, 1.4f);
@@ -371,7 +393,7 @@ namespace mum
     {
         return s.pitchSt == 0.0f && s.formantPct == 0.0f && s.breath == 0.0f && s.tone == 0.0f
             && s.intonation == 100.0f && s.jitter == 0.0f && s.drift == 0.0f
-            && s.glide == 0.0f && ! s.trackOff && s.sib == 0.0f && s.plos == 0.0f;
+            && s.glide == 0.0f && ! s.trackOff && s.sib == 0.0f && s.plos == 0.0f && s.tremorCents == 0.0f && s.rough == 0.0f;
     }
 
     // what a render measured (for the take cards)

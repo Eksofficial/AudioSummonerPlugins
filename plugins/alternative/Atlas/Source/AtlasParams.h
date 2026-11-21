@@ -43,8 +43,11 @@ namespace atl
         pEchoOn, pEchoAng, pEchoDist = pEchoAng + 3, pEchoRefl = pEchoDist + 3,
         pOutput, pCeiling,
         pAutoTime, pTimeScale, pSmooth, pEarlyOrder, pScatter, pOutdoor, pOutdoorLevel,
-        kNumParams
+        pTwistBase,                                                // 1.5.0: impossible doors, 3 each (where it leads, exit x, exit y), last in the table
+        kNumParams = pTwistBase + kPortals * 3
     };
+    enum TwistField { twTo = 0, twX, twY, kTW };
+    inline constexpr int pTwist (int q, int f) { return pTwistBase + q * kTW + f; }
     inline constexpr int pWay (int w, int f) { return pWayBase + w * 3 + f; }
 
     enum FaceMode { faceFixed = 0, faceWalk, faceSource };
@@ -52,6 +55,7 @@ namespace atl
     enum LoopMode { loopOnce = 0, loopLoop, loopPingPong };
 
     inline const char* const kMatNames[sk::room::kNumMaterials] = { "Stone", "Wood", "Plaster", "Tapestry", "Glass", "Flagstone", "Vaulted stone", "Open air", "Carpet", "Metal", "Earth", "Water" };
+    inline const char* const kLeadsNames[] = { "As built", "Room 1", "Room 2", "Room 3", "Room 4" };
     inline const char* const kFaceNames[] = { "Fixed", "Walking direction", "Source 1" };
     inline const char* const kLoopNames[] = { "Once", "Loop", "Ping-pong" };
     inline const char* const kSourceNames[kSources] = { "L", "R", "C", "LFE", "Ls", "Rs", "Lsr", "Rsr" };
@@ -159,6 +163,13 @@ namespace atl
                 cont ("scatter", "Scattering", 0.f, 2.f, 0.01f, 1.f, 2, "x", 1.f);
                 choice ("outdoor", "Outdoor Air", kOutdoorNames, 0);
                 cont ("outdoorLevel", "Outdoor Level", -36.f, 12.f, 0.1f, 0.f, 1, "dB");
+                for (int q = 0; q < kPortals; ++q)
+                {
+                    const std::string n = std::to_string (q + 1), id = "portal" + n, nm = "Door " + n;
+                    choice (id + "Leads", nm + " Leads To", kLeadsNames, 0);
+                    cont (id + "ExitX", nm + " Exit East", -30.f, 30.f, 0.1f, 0.f, 1, "m");
+                    cont (id + "ExitY", nm + " Exit South", -30.f, 30.f, 0.1f, 0.f, 1, "m");
+                }
             }
         };
     }
@@ -239,6 +250,15 @@ namespace atl
             for (int r = 0; r < kRooms; ++r) v.push_back ({ pRoom (r, rfOn), 0.f });
             v.push_back ({ pDoppler, 1.f });
         });
+        add ("Impossible Door", [] (Vals& v)
+        {   // a hall, and a stone cell 50 m away that the hall's east door opens into: walk through the hall and the sound of the cell comes out of the door
+            room (v, 0, 10, 10, 12, 9, 4, MatPlaster, MatFlagstone, MatWood);
+            room (v, 1, 60, 40, 7, 6, 3.2f, MatStone, MatFlagstone, MatVaultedStone); roomsOff (v, 2);
+            door (v, 0, 22.f, 14.5f, 1.1f, 100.f);
+            v.push_back ({ pTwist (0, twTo), 2.f }); v.push_back ({ pTwist (0, twX), -2.f }); v.push_back ({ pTwist (0, twY), 0.f });
+            source (v, 0, 16.f, 14.5f, 1.4f); for (int s = 1; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
+            listener (v, 63.5f, 43.f); way (v, 0, 63.5f, 43.f, 0.f); way (v, 1, 61.f, 43.f, 6.f); way (v, 2, 66.f, 44.f, 11.f); walk (v, 3, loopPingPong);
+        });
         return ps;
     }
     inline const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p = makePresets(); return p; }
@@ -260,6 +280,13 @@ namespace atl
                                                 "How open it is: 100 is open, 0 is a closed door (most of the sound is stopped, some leaks through the wood). Automate it, or drive it from Puppeteer, to open and close a door.",
                                                 "How high the opening is: a door is 2.1 m, a window 1 m or less (it sets the area that lets sound and reverb through)." };
             return t[(p - pPortalBase) % kQF];
+        }
+        if (p >= pTwistBase && p < kNumParams)
+        {
+            static const char* const t[kTW] = { "Where this door really leads. As built: into the room (or the open) the wall says. A room: the door opens into THAT room instead, wherever it stands, at the exit point. An impossible door: walk through and you are somewhere the map cannot place. Sound goes in at the door and comes out at the exit, so it arrives from there, with the distance only counted on either side of it.",
+                                                "Where the sound comes out, east of the target room's centre (metres). Drag the ring on the map.",
+                                                "Where the sound comes out, south of the target room's centre (metres). Drag the ring on the map." };
+            return t[(p - pTwistBase) % kTW];
         }
         if (p >= pObstacleBase && p < pListenerBase)
         {
