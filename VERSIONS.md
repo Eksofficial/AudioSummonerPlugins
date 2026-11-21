@@ -26,71 +26,76 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.4.3 | Gauntlet | 1.13.4 |
-| Upmix71 | 1.6.3 | Castbound | 1.12.3 |
-| Matterize | 1.5.4 | Leviathan | 1.11.6 |
-| Warband | 1.7.1 | Loot | 2.2.1 |
+| Upmix71 | 1.6.4 | Castbound | 1.12.3 |
+| Matterize | 1.5.5 | Leviathan | 1.11.7 |
+| Warband | 1.7.1 | Loot | 2.2.2 |
 | Beastiary | 1.13.3 | Lich | 1.18.0 |
 | Siegecraft | 2.3.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.14.4 |
-| Incant | 1.3.1 | Gnomicide | 1.7.3 |
-| Hearth | 1.5.1 | Mimic | 1.10.3 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.10.3 |
+| Incant | 1.3.1 | Gnomicide | 1.7.4 |
+| Hearth | 1.5.1 | Mimic | 1.10.4 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.10.4 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.7.5 |
-|  |  | Bramble | 1.4.2 |
+|  |  | GoblinGate | 1.7.6 |
+|  |  | Bramble | 1.4.3 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.8.3 |
-| Legion | 3.3.3 | Corruption | 1.8.5 |
-| Inferno | 1.6.0 | Congregation | 1.9.4 |
-| Liturgy | 1.11.4 | Ono | 1.8.5 |
-| Harbinger | 1.16.4 | Grindstone | 1.9.4 |
-| | | Tongues | 1.8.5 |
-| | | Ouroboros | 1.10.4 |
+|  |  | SirLongbody | 1.8.4 |
+| Legion | 3.3.3 | Corruption | 1.8.6 |
+| Inferno | 1.6.0 | Congregation | 1.9.5 |
+| Liturgy | 1.11.4 | Ono | 1.8.6 |
+| Harbinger | 1.16.4 | Grindstone | 1.9.5 |
+| | | Tongues | 1.8.6 |
+| | | Ouroboros | 1.10.5 |
 | | | Farcall | 2.7.5 |
-| | | Penrose | 1.7.4 |
+| | | Penrose | 1.7.5 |
 | | | Changeling | 1.10.1 |
-| | | Wayfarer | 1.6.4 |
+| | | Wayfarer | 1.6.5 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.9.5 |
-| | | Plate | 1.7.4 |
-| | | Undercroft | 1.8.4 |
-| | | Conflux | 1.17.3 |
+| | | Quarrel | 1.9.6 |
+| | | Plate | 1.7.5 |
+| | | Undercroft | 1.8.5 |
+| | | Conflux | 1.17.4 |
 | | | Vessel | 1.14.0 |
 | | | Exorcist | 1.4.4 |
 | | | Herald | 1.2.5 |
 | | | Coven | 1.5.6 |
 | | | Masquerade | 1.7.0 |
-| | | Aether | 1.6.1 |
+| | | Aether | 1.6.2 |
 | | | Reaver | 1.7.0 |
-| | | Revenant | 1.6.5 |
+| | | Revenant | 1.6.6 |
 | | | Slumber | 0.8.6 |
 | | | Canopy | 1.3.0 |
-| | | Leyline | 1.2.4 |
-| | | Hallmark | 1.1.4 |
-| | | BellOfSilence | 1.3.5 |
-| | | Aeolus | 1.2.3 |
-| | | Temper | 1.1.5 |
-| | | Shroom | 1.2.5 |
-| | | Rift | 1.1.2 |
-| | | Fracture | 1.0.1 |
-| | | Tumbler | 1.0.2 |
-| | | Dwindling | 1.0.1 |
-| | | Augur | 2.0.1 |
+| | | Leyline | 1.2.5 |
+| | | Hallmark | 1.1.5 |
+| | | BellOfSilence | 1.3.6 |
+| | | Aeolus | 1.2.4 |
+| | | Temper | 1.1.6 |
+| | | Shroom | 1.2.6 |
+| | | Rift | 1.1.3 |
+| | | Fracture | 1.0.2 |
+| | | Tumbler | 1.0.3 |
+| | | Dwindling | 1.0.2 |
+| | | Augur | 2.0.2 |
 | | | Puppeteer | 1.4.5 |
 | | | Whorl | 1.2.0 |
-| | | Atlas | 1.5.1 |
+| | | Atlas | 1.5.2 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.4.3 | Behemoth | 1.11.0 |
-| Loudmark | 1.5.3 | | |
+| DownmixCheck | 1.4.4 | Behemoth | 1.11.0 |
+| Loudmark | 1.5.4 | | |
 | Apothecary | 1.3.5 | | |
-| Masonry | 1.12.5 | | |
-| Hollow | 1.11.3 | | |
-| Pan71 | 1.6.0 | Sieve | 1.8.6 |
+| Masonry | 1.12.6 | | |
+| Hollow | 1.11.4 | | |
+| Pan71 | 1.6.1 | Sieve | 1.8.7 |
 | Conjure | 1.13.3 | | |
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### The software renderer is off again, 42 plugins bumped by a patch (2026-11-21; a blind fix, syntax-checked only, not built, not timed)
+- Report: with Hollow or Masonry loaded REAPER itself lagged as if at 5 fps with no CPU load (closing the plugin window cured it), then that the other plugins do too. The one change that all of them got on 2026-11-20 is JUCE's software renderer (`SkRenderer.h`, used by the kit's Rite and Cantrip windows and by `ScaledWindow` in the standalones). It is now off unless `SK_SOFTWARE_RENDERER=1` is defined: the windows draw with the host's own renderer (Direct2D on Windows) as before 2026-11-20. Other systems have one renderer: no change there.
+- This is a guess from what changed and what is shared. The problem the software renderer was added for (stale black blocks where a help tip showed, old text left under new on cards, seen in Vessel) may come back: the tooltip fix from the same day (not opaque) stays. If the lag is still there, it was not the renderer: the timing harness (`tools/screenshots`, perf mode) is the next step.
+- Plugins: Aether, Atlas, Augur, Conflux, Leviathan, Revenant, Loot, Bonecrawl, Bramble, Gnomicide, GoblinGate, Hallmark, Leyline, Mimic, Sieve, SirLongbody, Congregation, Corruption, Grindstone, Ono, Ouroboros, Penrose, Tongues, Wayfarer, Aeolus, BellOfSilence, Dwindling, Fracture, Plate, Quarrel, Rift, Shroom, Temper, Tumbler, Undercroft, DownmixCheck, Hollow, Loudmark, Masonry, Matterize, Pan71, Upmix71.
 
 ### Hollow 1.11.3, Masonry 1.12.5: back to the host's renderer (2026-11-21; a blind fix, syntax-checked against JUCE 8.0.6 only, not built, not timed)
 - Report, second time: with Hollow or Masonry loaded REAPER itself (knobs, windows) lags as if at 5 fps, no CPU load; closing the plugin window cures it; the 1.11.2 / 1.12.4 "repaint only what changed" fix did not help. The engines cost 3 % and 5 % of a core offline and the window's engine query costs 10 microseconds, so it is the window. The one thing that changed for these two windows on 2026-11-20 is JUCE's software renderer (`SkRenderer.h`), so they now keep the host's own renderer (Direct2D on Windows), as before. `sk::extra::ScaledWindow` has a new opt-out, `softwareRenderer` (default true: every other standalone is unchanged). The 1.11.2 / 1.12.4 repaint gating stays.

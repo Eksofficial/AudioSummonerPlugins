@@ -9,7 +9,7 @@ namespace sk
 {
     inline void useSoftwareRenderer (juce::Component& c)
     {
-#ifndef SK_DIRECT2D
+#if defined (SK_SOFTWARE_RENDERER) && ! defined (SK_DIRECT2D)
         if (auto* peer = c.getPeer())
         {
             const int sw = peer->getAvailableRenderingEngines().indexOf ("Software Renderer");
