@@ -152,7 +152,8 @@ static int popupMode (juce::AudioProcessor& p, int argc, char** argv)
     juce::MessageManager::getInstance()->runDispatchLoopUntil (800);   // slower transitions (a page that fades or slides in)
     const auto img2 = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.5f);
     const uint64_t hLate = hashImage (img2);
-    if (hEarly == h0 && hLate != h0) {   // only when nothing showed at 130 ms (animated windows never repeat a picture) savePng (img2, dir.getChildFile (stem + "_late.png")); ++saved; }
+    // only when nothing showed at 130 ms (an animated window never repeats a picture)
+    if (hEarly == h0 && hLate != h0) { savePng (img2, dir.getChildFile (stem + "_late.png")); ++saved; }
     juce::PopupMenu::dismissAllActiveMenus();
     std::printf ("%s %s %s\n", saved > 0 ? "SHOT" : "same", argv[2], stem.toRawUTF8());
     return 0;
