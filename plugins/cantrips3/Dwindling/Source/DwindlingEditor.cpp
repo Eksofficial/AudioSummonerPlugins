@@ -1,4 +1,4 @@
-#include "BrownoutEditor.h"
+#include "DwindlingEditor.h"
 #include <algorithm>
 #include <cmath>
 
@@ -8,7 +8,7 @@ namespace
 {
     const juce::Colour kGold (0xffb9a56b), kGreen (0xff7fb07a), kAmber (0xffe0a53a), kRed (0xffd9503a);
 
-    void brownoutPalette()
+    void dwindlingPalette()
     {
         auto& P = sk::rite::pal();
         P.bg = juce::Colour (0xff0b0c0b);
@@ -36,32 +36,32 @@ namespace
     }
 
     const char* const kAbout =
-        "Brownout is a signal or a machine losing power. In Radio mode a voice goes through a comms device (Handheld, Helmet, Field Phone, Ship Comms) that loses its signal: the band closes in, static and crackle rise, packets are lost (silence, a repeated scrap, a scramble), the sample rate and bit depth fall and the battery sags, so the voice droops in pitch. In Machine mode an engine, generator or reactor wears out: it loses speed, rattles, misfires (it stutters and dips), crackles electrically with a flickering hum and loses its highs. At the very end it spins down and goes silent (Flatline).\n\n"
+        "Dwindling is a signal or a machine losing power. In Radio mode a voice goes through a comms device (Handheld, Helmet, Field Phone, Ship Comms) that loses its signal: the band closes in, static and crackle rise, packets are lost (silence, a repeated scrap, a scramble), the sample rate and bit depth fall and the battery sags, so the voice droops in pitch. In Machine mode an engine, generator or reactor wears out: it loses speed, rattles, misfires (it stutters and dips), crackles electrically with a flickering hum and loses its highs. At the very end it spins down and goes silent (Flatline).\n\n"
         "Health is how well it is (100 healthy, 0 dead; a healthy Machine passes the sound untouched). Set it by hand, automate it, or drive it from Puppeteer to tie it to a health value in your game. A Course runs health down by itself over Length when you press RUN: Steady Fade, Slow Then Sudden, Intermittent (it fails, recovers, fails again and dies) or Sudden Death. The curve on the card shows it, with a dot walking along it.\n\n"
         "Scar (in the gear) keeps damage: the worst it got stays as a floor of that share, so a reactor that melted stays ruined while an engine that only coughed recovers fully. REPAIR lifts what is not scarred.\n\n"
         "ARM INPUT keeps the next sound you play on the track (or drop a file on the card). The chip below then gives you that sound at steps of health, from Clean to Dead (Stages, in the gear), and the whole Course as one file.\n\n"
         "The sound is delayed by about 23 ms at any setting, and reported to the host.";
 }
 
-juce::AudioProcessorEditor* BrownoutTraits::createEditor (sk::SkProcessorBase& p)
+juce::AudioProcessorEditor* DwindlingTraits::createEditor (sk::SkProcessorBase& p)
 {
-    brownoutPalette();
-    return sk::rite::makeEditor<BrownoutEditor> (static_cast<BrownoutProcessor&> (p));
+    dwindlingPalette();
+    return sk::rite::makeEditor<DwindlingEditor> (static_cast<DwindlingProcessor&> (p));
 }
 
 //==============================================================================
 static constexpr float kCardW = 520.0f, kCardH = 420.0f;
 
-BrownoutStage::BrownoutStage (BrownoutProcessor& p) : Stage (p), typed (p) {}
+DwindlingStage::DwindlingStage (DwindlingProcessor& p) : Stage (p), typed (p) {}
 
-void BrownoutStage::filesDropped (const juce::StringArray& files, int, int)
+void DwindlingStage::filesDropped (const juce::StringArray& files, int, int)
 {
     dropping = false;
     for (auto& f : files)
         if (sk::render::isAudioFile (f)) { if (onFile) onFile (juce::File (f)); return; }
 }
 
-void BrownoutStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
+void DwindlingStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
 {
     if (modeRect().contains (p)) { setParam (pMode, param (pMode) > 0.5f ? 0.0f : 1.0f); return; }
     if (deviceRect().contains (p) && param (pMode) < 0.5f) { setParam (pDevice, (float) ((juce::roundToInt (param (pDevice)) + 1) % 4)); return; }
@@ -70,7 +70,7 @@ void BrownoutStage::stageDown (juce::Point<float> p, const juce::MouseEvent&)
     if (repairRect().contains (p)) { typed.sendCommand (cmdRepair); return; }
 }
 
-void BrownoutStage::update (float)
+void DwindlingStage::update (float)
 {
     if (typed.copyView (view)) haveView = true;
     if (! haveView) return;
@@ -80,7 +80,7 @@ void BrownoutStage::update (float)
     flick *= 0.82f;
 }
 
-void BrownoutStage::draw (juce::Graphics& g)
+void DwindlingStage::draw (juce::Graphics& g)
 {
     using namespace sk::rite;
     if (! built) { built = true; card = sk::card::makeCard ((int) kCardW, (int) kCardH, pal().bg, kGold); }
@@ -161,9 +161,9 @@ void BrownoutStage::draw (juce::Graphics& g)
 }
 
 //==============================================================================
-BrownoutEditor::BrownoutEditor (BrownoutProcessor& p)
-    : Editor (p, { "Brownout", kAbout, drawMark }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
-      set (p, "Brownout", [] (const sk::rite::TakeSet<BrownoutProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<BrownoutProcessor>::Out& out)
+DwindlingEditor::DwindlingEditor (DwindlingProcessor& p)
+    : Editor (p, { "Dwindling", kAbout, drawMark }), typed (p), stage (p), sound (p, Dsp::kMaxSeconds),
+      set (p, "Dwindling", [] (const sk::rite::TakeSet<DwindlingProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<DwindlingProcessor>::Out& out)
       {
           // the sound, at the plugin's rate
           const double ratio = s.meta[0] > 1000.0f ? s.meta[0] / s.rate : 1.0;
@@ -253,7 +253,7 @@ BrownoutEditor::BrownoutEditor (BrownoutProcessor& p)
     settingButton ("FORGET SOUND", [this] { sound.forget(); });
 }
 
-void BrownoutEditor::footer (juce::String& left, juce::String& right)
+void DwindlingEditor::footer (juce::String& left, juce::String& right)
 {
     if (! stage.haveView) { left = "HEALTH"; right = "COURSE"; return; }
     const auto& v = stage.view;
@@ -261,7 +261,7 @@ void BrownoutEditor::footer (juce::String& left, juce::String& right)
     right = v.running ? "RUNNING " + juce::String (juce::roundToInt (100.0f * v.run)) + " %" : (v.ended ? juce::String ("ENDED") : juce::String ("HOLD"));
 }
 
-void BrownoutEditor::tick()
+void DwindlingEditor::tick()
 {
     if (stage.haveView)
     {
@@ -276,7 +276,7 @@ void BrownoutEditor::tick()
     if (msgTicks > 0) --msgTicks;
 }
 
-void BrownoutEditor::status (juce::String& s)
+void DwindlingEditor::status (juce::String& s)
 {
     if (msgTicks > 0 && msg.isNotEmpty()) { s = msg; return; }
     if (! sound.hasSound()) { s = stage.view.recording ? juce::String ("recording...") : (stage.view.armed ? juce::String ("armed: play a sound on the track") : juce::String ("ARM INPUT or drop a sound on the card for the exports")); return; }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "BrownoutProcessor.h"
+#include "DwindlingProcessor.h"
 #include "SkRite.h"
 #include "SkCard.h"
 #include "SkRiteSound.h"
@@ -13,10 +13,10 @@
 // scar as a line the curve cannot go under. Pills for the Mode (Radio or Machine), the Device and the Course; RUN and REPAIR.
 // Six dials: Health, Noise, Dropouts, Grit, Sag and Dullness. ARM INPUT keeps a sound whose exports (clean to dead, and the
 // whole course) you can drag out.
-class BrownoutStage : public sk::rite::Stage, public juce::FileDragAndDropTarget
+class DwindlingStage : public sk::rite::Stage, public juce::FileDragAndDropTarget
 {
 public:
-    explicit BrownoutStage (BrownoutProcessor& p);
+    explicit DwindlingStage (DwindlingProcessor& p);
 
     bro::Dsp::View view {};
     bool haveView = false;
@@ -40,7 +40,7 @@ private:
     void draw (juce::Graphics& g) override;
     void stageDown (juce::Point<float> p, const juce::MouseEvent&) override;
 
-    BrownoutProcessor& typed;
+    DwindlingProcessor& typed;
     juce::Image card;
     bool built = false, dropping = false;
     float needle = 1.0f, flick = 0.0f;
@@ -48,20 +48,20 @@ private:
 };
 
 //==============================================================================
-class BrownoutEditor : public sk::rite::Editor
+class DwindlingEditor : public sk::rite::Editor
 {
 public:
-    explicit BrownoutEditor (BrownoutProcessor& p);
+    explicit DwindlingEditor (DwindlingProcessor& p);
 
 private:
     void tick() override;
     void status (juce::String& s) override;
     void footer (juce::String& left, juce::String& right) override;
 
-    BrownoutProcessor& typed;
-    BrownoutStage stage;
-    sk::rite::SoundBox<BrownoutProcessor> sound;
-    sk::rite::TakeSet<BrownoutProcessor> set;
+    DwindlingProcessor& typed;
+    DwindlingStage stage;
+    sk::rite::SoundBox<DwindlingProcessor> sound;
+    sk::rite::TakeSet<DwindlingProcessor> set;
     sk::rite::DragSet chip;
     sk::rite::RiteButton* armButton = nullptr;
     int lastCaptures = -1, msgTicks = 0;

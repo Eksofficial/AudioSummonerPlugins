@@ -24,20 +24,20 @@ on:
         description: '64. Rift'
         type: boolean
         default: false
+      scribe:
+        description: '65. Scribe'
+        type: boolean
+        default: false
       fracture:
-        description: '65. Fracture'
+        description: '66. Fracture'
         type: boolean
         default: false
       tumbler:
-        description: '66. Tumbler'
+        description: '67. Tumbler'
         type: boolean
         default: false
-      brownout:
-        description: '67. Brownout'
-        type: boolean
-        default: false
-      scribe:
-        description: '68. Scribe'
+      dwindling:
+        description: '68. Dwindling'
         type: boolean
         default: false
       mac:
@@ -82,6 +82,14 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
+  scribe:
+    if: ${{ inputs.scribe }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Scribe
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
   fracture:
     if: ${{ inputs.fracture }}
     uses: ./.github/workflows/build-plugin.yml
@@ -98,18 +106,10 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  brownout:
-    if: ${{ inputs.brownout }}
+  dwindling:
+    if: ${{ inputs.dwindling }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Brownout
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  scribe:
-    if: ${{ inputs.scribe }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Scribe
+      plugin: Dwindling
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

@@ -52,8 +52,8 @@ on:
         description: 'Tumbler'
         type: boolean
         default: false
-      brownout:
-        description: 'Brownout'
+      dwindling:
+        description: 'Dwindling'
         type: boolean
         default: false
       mac:
@@ -154,10 +154,10 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  brownout:
-    if: ${{ inputs.brownout }}
+  dwindling:
+    if: ${{ inputs.dwindling }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Brownout
+      plugin: Dwindling
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

@@ -1,9 +1,9 @@
 #pragma once
 
 #include "SkProcessor.h"
-#include "BrownoutDsp.h"
+#include "DwindlingDsp.h"
 
-struct BrownoutTraits
+struct DwindlingTraits
 {
     using Dsp  = bro::Dsp;
     using View = bro::Dsp::View;
@@ -13,10 +13,10 @@ struct BrownoutTraits
     static constexpr int kCeilingParam = bro::pCeiling;
     static const sk::ParamInfo* params() { return bro::kParams; }
     static const std::vector<sk::Preset>& presets() { return bro::presets(); }
-    static const char* name() { return "Brownout"; }
+    static const char* name() { return "Dwindling"; }
     static double tailSeconds() { return 1.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return bro::help (i); }
 };
 
-using BrownoutProcessor = sk::SkProcessor<BrownoutTraits>;
+using DwindlingProcessor = sk::SkProcessor<DwindlingTraits>;

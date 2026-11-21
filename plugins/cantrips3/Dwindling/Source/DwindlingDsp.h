@@ -1,6 +1,6 @@
 #pragma once
 
-// Brownout DSP (plain C++): a signal or a machine losing power. It only damages the sound it is given.
+// Dwindling DSP (plain C++): a signal or a machine losing power. It only damages the sound it is given.
 //
 //   Severity  - 0 healthy .. 1 dead: the larger of (1 - Health) and the Course (a run over Length: steady, slow then sudden,
 //               intermittent, sudden death), kept above a floor of Scar x the worst it has been (REPAIR lowers the floor
@@ -19,7 +19,7 @@
 #include "SkDsp.h"
 #include "SkCapture.h"
 #include "SkSpatial.h"
-#include "BrownoutParams.h"
+#include "DwindlingParams.h"
 #include "../../../alternative/Aether/Source/AetherEngine.h"
 #include <algorithm>
 #include <array>

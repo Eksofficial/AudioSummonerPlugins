@@ -1,6 +1,6 @@
 #pragma once
 
-// Brownout parameter table and presets: a signal or a machine losing power.
+// Dwindling parameter table and presets: a signal or a machine losing power.
 
 #include "SkParams.h"
 #include <vector>
@@ -49,7 +49,7 @@ namespace bro
         using V = std::vector<std::pair<int, float>>;
         std::vector<sk::Preset> ps;
         auto add = [&] (const char* name, V v) { ps.push_back ({ name, v }); };
-        add ("Brownout", {});
+        add ("Dwindling", {});
         add ("Dying Battery",     { { pMode, 0 }, { pCourse, 1 }, { pLength, 20 }, { pSag, 80 }, { pNoise, 40 }, { pDrop, 40 } });
         add ("Intermittent Comms", { { pMode, 0 }, { pCourse, 3 }, { pLength, 14 }, { pDrop, 90 }, { pNoise, 70 } });
         add ("Jammed Signal",     { { pMode, 0 }, { pHealth, 35 }, { pNoise, 90 }, { pGrit, 70 }, { pDrop, 50 }, { pDevice, 2 } });

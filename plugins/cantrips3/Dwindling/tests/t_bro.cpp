@@ -1,6 +1,6 @@
-// Brownout offline test (synthetic signals only: this cannot say a real voice or engine sounds right).
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Brownout/Source plugins/cantrips3/Brownout/tests/t_bro.cpp
-#include "BrownoutDsp.h"
+// Dwindling offline test (synthetic signals only: this cannot say a real voice or engine sounds right).
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Dwindling/Source plugins/cantrips3/Dwindling/tests/t_bro.cpp
+#include "DwindlingDsp.h"
 #include <chrono>
 #include <cstdio>
 #include <functional>
