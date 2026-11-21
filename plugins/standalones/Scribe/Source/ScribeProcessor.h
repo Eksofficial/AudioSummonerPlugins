@@ -40,6 +40,7 @@ public:
     juce::String startRecording (const juce::File& folder);
     // Stops, and moves the take to `finalName` (no extension) in the same folder; never overwrites. Returns the file.
     juce::File stopRecording (const juce::String& finalName);
+    float peakLevel() const { return peak.load(); }       // 0..1, for the meter
     bool isRecording() const { return recording.load(); }
     double recordedSeconds() const { return (double) recordedSamples.load() / juce::jmax (1.0, sampleRateHz.load()); }
 
@@ -59,6 +60,7 @@ private:
     std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> writer;
     juce::SpinLock writerLock;
     juce::File tempFile;
+    std::atomic<float> peak { 0.0f };
     std::atomic<bool> recording { false };
     std::atomic<juce::int64> recordedSamples { 0 };
     std::atomic<double> sampleRateHz { 44100.0 };

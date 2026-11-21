@@ -20,7 +20,10 @@ void ScribeAudioProcessor::prepareToPlay (double sr, int) { sampleRateHz = sr; }
 
 void ScribeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
-    // the audio is never changed; the recorder only reads it
+    // the audio is never changed; the meter and the recorder only read it
+    float m = 0.0f;
+    for (int ch = 0; ch < buffer.getNumChannels(); ++ch) m = juce::jmax (m, buffer.getMagnitude (ch, 0, buffer.getNumSamples()));
+    peak = juce::jmax (m, peak.load() * 0.85f);
     if (! recording.load()) return;
     const juce::SpinLock::ScopedTryLockType lock (writerLock);
     if (lock.isLocked() && writer != nullptr)

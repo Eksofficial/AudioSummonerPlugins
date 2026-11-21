@@ -86,9 +86,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Hollow | 1.11.1 | | |
 | Pan71 | 1.5.4 | Sieve | 1.8.6 |
 | Conjure | 1.13.3 | | |
-| Scribe | 1.0.0 | | |
+| Scribe | 1.1.0 | | |
 
 ## Changelog
+
+### Scribe 1.1.0: the Grimoire look (2026-11-21; syntax-checked against JUCE 8.0.6 only, not built, not seen)
+- New window: soot ground, engraved fonts, a colour-coded ribbon of the next file name (CatID gold, FX name bone, Creator ember, Source, User data), a pulsing drop zone, a wax seal stamped after a write, and in EXPORT a recording halo, timer and level meter. Peak meter reads the audio only.
 
 ### Scribe 1.0.0: UCS file renamer and exporter, free (2026-11-21; naming engine tested offline, editor and processor not compiled (no JUCE here), not heard or seen)
 - Group `standalones`, own code (no kit). RENAME: drop WAVs (or Browse...), search the official UCS v8.2.1 list (`SkUcs.h`), fill FX name, Creator ID, Source ID and optional fields, see every output name live, write renamed copies to a folder (originals never touched, existing files never replaced; per-file FX name by double-click; numbering). EXPORT: records what passes through to a 24-bit WAV named with the UCS fields, numbered per take. Audio is never changed. Creator and Source ID are remembered in `Scribe.settings` (Audio Summoner app-data folder).
