@@ -73,7 +73,6 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Temper | 1.1.4 |
 | | | Shroom | 1.2.4 |
 | | | Rift | 1.1.1 |
-| | | Visage | 1.1.4 |
 | | | Augur | 2.0.0 |
 | | | Puppeteer | 1.4.5 |
 | | | Whorl | 1.2.0 |
@@ -89,6 +88,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Visage retired (2026-11-21)
+- Moved to `retired/Visage` (version 1.1.4 was its last): out of `CMakeLists.txt`, `build-cantrips3.yml`, Build Set 3, the descriptions and DAW setup list. Source kept, never built from there. Its licence product 43 stays so existing keys stay valid.
 
 ### Augur 2.0.0: reworked completely into a room-tone filler (2026-11-21; engine tested offline on synthetic rooms and voices, editor syntax-checked against JUCE 8.0.6 only, not built, not heard)
 - The ambience-event engine is gone (Rate, Regularity, Rarity, Spread, Distance, Sensitivity, Events, Bed, Shuffle, Dry, Output, Ceiling; OMEN NOW, NEW ORDER). Augur now learns a room's quiet sound (a dropped file, LEARN, or Auto Learn from the quiet moments of the dialogue) and tops the floor up in the gaps dialogue edits leave. Parameters: Level, Fill, Duck, Return, Look-ahead, Tilt, Width, Grain, Auto Learn, Tone Only. Eleven presets. Latency follows Look-ahead. Same card, same licence product, Puppeteer link kept (the parameters are new). Design, tests and limits: `docs/AUGUR.md`.

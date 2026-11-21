@@ -83,7 +83,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/BellOfSilence/plugin.cmake
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Temper/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Aeolus/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Shroom/plugin.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Visage/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Rift/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Reaver/plugin.cmake)
 

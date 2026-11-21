@@ -11,7 +11,7 @@ def full(name, w):
     return thumb(name, w)[0]
 groups=[
  ("Rite","560 × 612","The small card window. A near-black card with a worn gold border; the plugin draws its own scene on the stage (a picture you drag on, or dials standing on a ritual ring). Top right: a preset chip, a gear that opens the settings drawer, and a help button. Along the foot: up to two buttons and a drag chip. Wears only the family marks, no Book. Used by Cantrips II and III, and the newer plugins that are one idea with a few dials.",
-  ['Aether','Revenant','Loot','Augur','Shroom','Temper','Aeolus','Visage','BellOfSilence','Plate','Quarrel','Undercroft','Hallmark','Corruption','Congregation','Grindstone','Ono','Ouroboros','Penrose','Tongues'],360,
+  ['Aether','Revenant','Loot','Augur','Shroom','Temper','Aeolus','BellOfSilence','Plate','Quarrel','Undercroft','Hallmark','Corruption','Congregation','Grindstone','Ono','Ouroboros','Penrose','Tongues'],360,
   "Rift (Cantrips III, new) uses this layout too; it has no screenshot yet."),
  ("Cantrip (pixel scene)","417 × 365","The first, smallest windows: a pixel-art scene with a corner dot, a wax seal and drawer cards. Kept as it was.",
   ['Bonecrawl','Bramble','Gnomicide','GoblinGate','Leyline','Mimic','Sieve','SirLongbody','Wayfarer'],300,""),
