@@ -1,0 +1,65 @@
+#pragma once
+
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <atomic>
+#include <memory>
+#include "ScribeName.h"
+
+// Scribe: audio passes through untouched (no processing at all). In Export mode the editor can record what passes
+// to a 24-bit WAV, named with the UCS fields. Rename mode works on files and never touches the audio.
+class ScribeAudioProcessor : public juce::AudioProcessor
+{
+public:
+    ScribeAudioProcessor();
+    ~ScribeAudioProcessor() override;
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    bool isBusesLayoutSupported (const BusesLayout& l) const override
+    {
+        return l.getMainInputChannelSet() == l.getMainOutputChannelSet() && ! l.getMainOutputChannelSet().isDisabled();
+    }
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlockBypassed (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { processBlock (b, m); }
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return "Scribe"; }
+    bool acceptsMidi() const override { return false; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 0.0; }
+    int getNumPrograms() override { return 1; }
+    int getCurrentProgram() override { return 0; }
+    void setCurrentProgram (int) override {}
+    const juce::String getProgramName (int) override { return "Default"; }
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+
+    // Recording (message thread). Returns an error text, or empty when it started.
+    juce::String startRecording (const juce::File& folder);
+    // Stops, and moves the take to `finalName` (no extension) in the same folder; never overwrites. Returns the file.
+    juce::File stopRecording (const juce::String& finalName);
+    bool isRecording() const { return recording.load(); }
+    double recordedSeconds() const { return (double) recordedSamples.load() / juce::jmax (1.0, sampleRateHz.load()); }
+
+    // What the editor shows and the state saves.
+    scribe::Fields fields;
+    juce::String outputFolder;
+    int mode = 0;                       // 0 rename, 1 export
+    int takeCounter = 0;
+
+    // Creator ID and Source ID are remembered across sessions in a small settings file.
+    void loadRemembered();
+    void saveRemembered() const;
+
+private:
+    static juce::File settingsFile();
+    juce::TimeSliceThread writerThread { "Scribe writer" };
+    std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> writer;
+    juce::SpinLock writerLock;
+    juce::File tempFile;
+    std::atomic<bool> recording { false };
+    std::atomic<juce::int64> recordedSamples { 0 };
+    std::atomic<double> sampleRateHz { 44100.0 };
+};

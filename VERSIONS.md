@@ -86,8 +86,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Hollow | 1.11.1 | | |
 | Pan71 | 1.5.4 | Sieve | 1.8.6 |
 | Conjure | 1.13.3 | | |
+| Scribe | 1.0.0 | | |
 
 ## Changelog
+
+### Scribe 1.0.0: UCS file renamer and exporter, free (2026-11-21; naming engine tested offline, editor and processor not compiled (no JUCE here), not heard or seen)
+- Group `standalones`, own code (no kit). RENAME: drop WAVs (or Browse...), search the official UCS v8.2.1 list (`SkUcs.h`), fill FX name, Creator ID, Source ID and optional fields, see every output name live, write renamed copies to a folder (originals never touched, existing files never replaced; per-file FX name by double-click; numbering). EXPORT: records what passes through to a 24-bit WAV named with the UCS fields, numbered per take. Audio is never changed. Creator and Source ID are remembered in `Scribe.settings` (Audio Summoner app-data folder).
+- The filename pattern (`CatID(-UserCategory)_(VendorCategory-)FXName_CreatorID_SourceID(_UserData)`) is from memory; the UCS spec page could not be fetched. Check it at universalcategorysystem.com. Note `WEAPGun` is not a CatID in v8.2.1 (rifles are `GUNRif`).
+- Engine: `ScribeName.h` (namespace `scribe`), test `tests/scribe_test.cpp`. Not done: BWF/iXML metadata, a standalone app target.
+- To do: a first build (send compile errors in one batch), then try drag-and-drop in the real DAWs, and a recording at stop.
 
 ### Lich 1.18.0: quieter noise, steadier level, mix-ready; all presets remade (2026-11-20; engine tested offline on synthetic voices only, not heard, window drawn on Linux)
 - Why it was quiet and noisy (measured on a synthetic speech-like voice): preset levels ranged from -10.9 to +8.4 dB against the input (a 19 dB spread; Auto Level measured plain power, so deep or thin creatures landed differently), the old gate (-60 dB, fixed) let ordinary room noise through (-52 dBFS room noise came out at +6.8 dB in the worst preset), compressors and drives lifted the floor between words, Rot's bit crushing put 40 dB more energy above 10 kHz, and Spirit, Hiss, Pre-Whisper and Idle were unfiltered noise or fizz.

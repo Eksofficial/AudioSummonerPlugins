@@ -35,6 +35,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/standalones/Masonry/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/standalones/Pan71/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/standalones/Hollow/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/standalones/Apothecary/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/standalones/Scribe/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch1/Beastiary/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch1/Siegecraft/plugin.cmake)
 # Batch II

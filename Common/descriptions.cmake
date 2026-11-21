@@ -66,3 +66,4 @@ set(SUMMONER_DESC_Coven "A layer-stack coordinator for sound-effect layering: pu
 set(SUMMONER_DESC_Liturgy "A deep, cold machine voice intoned on a root note: vocoder, invented machine speech, choir, glitch and metal")
 set(SUMMONER_DESC_Harbinger "Rise-and-impact designer: build, pre-hit gap, hit and tail, composed for stereo, binaural, 5.1 and 7.1 and dragged out as a file")
 set(SUMMONER_DESC_Conjure "Sound-effects instrument for game audio: layered one-shots and loops with seeded variation, RTPC lanes, switches and batch render")
+set(SUMMONER_DESC_Scribe "Names sound files the UCS way: renamed copies of your WAVs, or a recording of what passes through, with the category searched from the official list")

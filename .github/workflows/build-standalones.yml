@@ -31,6 +31,10 @@ on:
         description: 'Loudmark'
         type: boolean
         default: false
+      scribe:
+        description: 'Scribe'
+        type: boolean
+        default: false
       masonry:
         description: 'Masonry'
         type: boolean
@@ -102,6 +106,14 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Loudmark
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  scribe:
+    if: ${{ inputs.scribe }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Scribe
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
