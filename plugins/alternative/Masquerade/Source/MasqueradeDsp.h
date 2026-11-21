@@ -563,7 +563,17 @@ namespace mum
             }
             else corrSt = 0.0;
             const double cents = set.drift > 0.0f ? set.drift / 100.0 * 25.0 * drift.at (c.s / sr) : 0.0;
-            const double st = (double) set.pitchSt + corr + cents / 100.0;
+            // the mood's tremor (a shake of the pitch at 4 to 6.5 Hz) and unevenness (a different pitch every 10 ms or so, smoothly)
+            double mood = 0.0;
+            if (set.tremorCents > 0.0f)
+                mood += (double) set.tremorCents * std::sin (2.0 * 3.14159265358979 * (4.0 + 2.5 * (double) (set.seed & 255u) / 255.0) * c.s / sr + (double) (set.seed >> 24) * 0.0245);
+            if (set.rough > 0.0f)
+            {
+                const double q = c.s / (0.01 * sr); const int64_t i0 = (int64_t) std::floor (q); const double f = q - (double) i0;
+                auto h = [&] (int64_t k) { uint32_t x = (uint32_t) k * 2654435761u ^ set.seed; x ^= x >> 15; x *= 0x2c1b3c6du; x ^= x >> 12; return (double) (x >> 8) * (2.0 / 16777216.0) - 1.0; };
+                mood += (double) set.rough * ((1.0 - f) * h (i0) + f * h (i0 + 1));
+            }
+            const double st = (double) set.pitchSt + corr + (cents + mood) / 100.0;
             c.r = st == 0.0 ? 1.0 : std::pow (2.0, st / 12.0);
             lastR = c.r;
         }

@@ -1325,7 +1325,7 @@ namespace
 //==============================================================================
 MasqueradeEditor::MasqueradeEditor (MasqueradeProcessor& p)
     : Editor (p, { "Masque", "rade", "one voice, many mouths",
-                   "MASQUERADE", "NPC VOICES", { "VARY" }, sk::ui::Emblem::hat, 3, "BOOK IV", 4, 6 }),
+                   "MASQUERADE", "NPC VOICES", { "VARY" }, sk::ui::Emblem::hat, 3, "BOOK IV", 4, 7 }),
       map (p)
 {
     setMap (map);
@@ -1374,6 +1374,13 @@ MasqueradeEditor::MasqueradeEditor (MasqueradeProcessor& p)
     dial (0, pVariation, "Variation", 46);
     row (0, pSeed);
     row (0, pTakes);
+
+    wideCard (0, "THE MOOD", "how it feels");   // no picture: five rows from the top
+    row (0, pEmotion, "Intensity");
+    row (0, pEmPanic, "Panic");
+    row (0, pEmInjured, "Injured");
+    row (0, pEmTired, "Tired");
+    row (0, pEmHostile, "Hostile");
 
     wideCard (0, "THE OUT", "level and ceiling", art (5));
     dial (0, pOutput, "Output", 46);

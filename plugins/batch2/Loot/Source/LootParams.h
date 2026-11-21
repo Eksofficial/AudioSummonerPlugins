@@ -11,13 +11,15 @@ namespace lot
         pKind, pRarity, pRoot, pSpeed,
         pSeed, pChime, pSparkle, pShimmer, pSub, pRetro,
         pTrigger, pWidth, pDry, pOutput, pCeiling,
+        pRarityBlend, pFlavour, pFlavourAmt,   // 2.2.0 (last in the table): between two rarities, Mythic, and what the loot is touched by
         kNumParams
     };
 
     enum Command { cmdPlay = 0, cmdArm, cmdForget, cmdArmChime, cmdArmSparkle, cmdArmShine };
 
     inline const char* const kKinds[]    = { "Coin", "Gem", "Level Up", "Menu", "Power-Up", "Heal", "Unlock", "Error" };
-    inline const char* const kRarities[] = { "Common", "Uncommon", "Rare", "Epic", "Legendary" };
+    inline const char* const kRarities[] = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" };
+    inline const char* const kFlavours[] = { "Pure", "Cursed", "Corrupted", "Divine", "Ancient" };
     inline const char* const kTriggers[] = { "Play Button", "Input Hits" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
@@ -37,6 +39,9 @@ namespace lot
         sk::cont   ("dry",     "Dry Input",   0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",  "Loot Level",  -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling", "Ceiling",     -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::cont   ("rarityBlend", "Rarity Blend", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("flavour", "Flavour",     kFlavours, 0),
+        sk::cont   ("flavourAmt", "Flavour Amount", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -63,6 +68,12 @@ namespace lot
             { "Crystal Shard",     { { pKind, 1 }, { pRarity, 1 }, { pRoot, 7 }, { pSpeed, 50 }, { pChime, 80 }, { pSparkle, 55 }, { pShimmer, 40 }, { pSub, 0 } } },
             { "Dragon Gem",        { { pKind, 1 }, { pRarity, 4 }, { pRoot, -5 }, { pSpeed, 110 }, { pSparkle, 55 }, { pShimmer, 85 }, { pSub, 85 }, { pWidth, 130 } } },
             { "Skill Unlocked",    { { pKind, 2 }, { pRarity, 2 }, { pSpeed, 65 }, { pChime, 80 }, { pSparkle, 60 }, { pShimmer, 45 }, { pSub, 20 } } },
+            { "Mythic Drop",       { { pKind, 1 }, { pRarity, 5 }, { pSpeed, 110 }, { pSparkle, 85 }, { pShimmer, 85 }, { pSub, 85 } } },
+            { "Almost Legendary",  { { pKind, 1 }, { pRarity, 3 }, { pRarityBlend, 80 }, { pSpeed, 95 }, { pSparkle, 75 }, { pShimmer, 70 }, { pSub, 60 } } },
+            { "Cursed Relic",      { { pKind, 1 }, { pRarity, 4 }, { pFlavour, 1 }, { pFlavourAmt, 80 }, { pRoot, -3 }, { pSpeed, 120 } } },
+            { "Corrupted Chest",   { { pKind, 6 }, { pRarity, 3 }, { pFlavour, 2 }, { pFlavourAmt, 70 } } },
+            { "Divine Blessing",   { { pKind, 5 }, { pRarity, 5 }, { pFlavour, 3 }, { pFlavourAmt, 80 }, { pShimmer, 80 } } },
+            { "Ancient Coin",      { { pKind, 0 }, { pRarity, 3 }, { pFlavour, 4 }, { pFlavourAmt, 75 }, { pSpeed, 90 } } },
             { "Boss Defeated",     { { pKind, 2 }, { pRarity, 4 }, { pRoot, -3 }, { pSpeed, 120 }, { pChime, 70 }, { pSparkle, 70 }, { pShimmer, 80 }, { pSub, 90 } } },
             { "Menu Back",         { { pKind, 3 }, { pRarity, 0 }, { pRoot, -4 }, { pSpeed, 45 }, { pSparkle, 0 }, { pShimmer, 5 }, { pSub, 0 }, { pChime, 40 } } },
             { "Toggle Click",      { { pKind, 3 }, { pRarity, 0 }, { pRoot, 3 }, { pSpeed, 22 }, { pSparkle, 0 }, { pShimmer, 0 }, { pSub, 0 }, { pChime, 25 }, { pRetro, 40 } } },
@@ -86,7 +97,10 @@ namespace lot
         switch (p)
         {
             case pKind: return "The note pattern and chime: coin, gem, level up, menu, power-up, heal, unlock or error.";
-            case pRarity: return "Common is a blip; Legendary climbs further, lands on a chord and adds a thump.";
+            case pRarity: return "Common is a blip; Legendary climbs further, lands on a chord and adds a thump; Mythic is Legendary taken further (a longer ring, more glitter, a heavier thump).";
+            case pRarityBlend: return "Between two rarities: +100 % is the next one up, -100 % the one below, so 73 % past Epic is nearly Legendary. The notes change halfway; the size, the ring, the glitter and the thump change smoothly.";
+            case pFlavour: return "What has touched the loot: Cursed (darker, a slow tremble, a wobbling pitch), Corrupted (crushed, with a stutter of its own sound), Divine (airy, a slow chorus) or Ancient (dull, worn, with dust). Pure leaves it as made.";
+            case pFlavourAmt: return "How strongly the Flavour is applied.";
             case pRoot: return "Transposes the whole thing.";
             case pSpeed: return "Time between notes.";
             case pSeed: return "Level of your sound on each note.";

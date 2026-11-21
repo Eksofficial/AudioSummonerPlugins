@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.4.3 | Gauntlet | 1.13.4 |
 | Upmix71 | 1.6.3 | Castbound | 1.12.3 |
 | Matterize | 1.5.4 | Leviathan | 1.11.5 |
-| Warband | 1.7.1 | Loot | 2.1.4 |
+| Warband | 1.7.1 | Loot | 2.2.0 |
 | Beastiary | 1.13.3 | Lich | 1.18.0 |
 | Siegecraft | 2.3.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.14.4 |
@@ -60,7 +60,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Exorcist | 1.4.4 |
 | | | Herald | 1.2.5 |
 | | | Coven | 1.5.6 |
-| | | Masquerade | 1.5.4 |
+| | | Masquerade | 1.6.0 |
 | | | Aether | 1.6.0 |
 | | | Reaver | 1.7.0 |
 | | | Revenant | 1.6.4 |
@@ -91,6 +91,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.3 | | |
 
 ## Changelog
+
+### Masquerade 1.6.0: a mood (2026-11-21; engine tested offline on a synthetic voice, the new card not compiled (no JUCE here), not heard)
+- **THE MOOD** card (a seventh card; five parameters appended, kept by presets: **Mood Intensity**, **Calm - Panicked**, **Healthy - Injured**, **Fresh - Exhausted**, **Friendly - Hostile**). At Intensity 0 the sound is exactly 1.5.4's (checked bit for bit). The axes move the existing controls together, as a feeling does (the calm, healthy, fresh and friendly sides move a third as far): Panicked +2.5 st, rate x1.18, breath +25, tremor; Injured -0.6 st, rate x0.88, breath +35, duller, trembling and uneven; Exhausted rate x0.80, breath +40, intonation -35, duller; Hostile -1 st, formant -4 %, less breath, a little rough. Two new things inside the pitch contour: a **tremor** (a 4 to 6.5 Hz shake, up to 48 cents) and an **unevenness** (a new pitch every 10 ms, smoothly, up to 50 cents), seeded, so a take repeats. One Puppeteer macro on Intensity can drive many instances. Not done: a creak (every other period lower and quieter), and a Fearful axis (Panicked covers it).
+- Offline (`tests/t_emotion.cpp`, a synthetic 110 Hz voice): Intensity 0 settings and render identical to before; each axis moves the right numbers; at the extremes everything stays in range; Panicked raises the median pitch 108 -> 124 Hz; Exhausted makes the take 25 % longer; Injured widens the pitch spread 85 -> 94 cents; `t_mum.cpp`: 226 checks, 0 failed. The card has no picture and five rows in a narrower row of cards: expect to look at it on the first build.
+
+### Loot 2.2.0: Rarity Blend, Mythic, Flavour (2026-11-21; engine tested offline on the built-in chimes, the gear entries not compiled (no JUCE here), not heard)
+- **Rarity Blend** (-100 to +100 %, in the gear): between two rarities, so 49 % past Epic is nearly Legendary: the notes change halfway, the size, the ring, the glitter, the shine and the thump change smoothly. **Mythic** appended to Rarity (Legendary's notes, taken further: ring, glitter, thump x1.25). **Flavour** (Pure, Cursed, Corrupted, Divine, Ancient) and **Flavour Amount**: Cursed (a slow tremble, darker, a wobbling copy beating against it), Corrupted (a lower sample rate and fewer bits, now and then a stutter of the last 60 ms), Divine (air above 4 kHz and a slow chorus), Ancient (dull, a slow wow, a little dust). They touch the loot only, not the dry input. Six presets (Mythic Drop, Almost Legendary, Cursed Relic, Corrupted Chest, Divine Blessing, Ancient Coin).
+- Offline (`tests/t_rarity.cpp`): the default render is the 2.1.4 render (the same checksum from the old headers); Epic +49 % rings 0.28 s longer than Epic; Mythic rings 0.4 s longer and is louder than Legendary; Pure is bit for bit unflavoured; Cursed and Ancient are 4x duller, Divine 2x brighter; every preset finite. Not done: SAVE LADDER (Common to Mythic as files, one seed).
 
 ### Brownout 1.0.0: new, a signal or a machine losing power (2026-11-21; engine tested offline on synthetic signals, editor not compiled (no JUCE here), not built or heard)
 - **Brownout** (`plugins/cantrips3/Brownout`, free, Cantrips III, docs in `CANTRIPS.md`; Signalworn and Malfunction of `docs/PLAN_STATE_PLUGINS.md` as one plugin): **Radio** (a voice through a Device: Handheld, Helmet, Field Phone, Ship Comms) or **Machine** (an engine, generator, reactor). **Health** (100 healthy, 0 dead; automatable, a Link target) or a **Course** over Length started by RUN (Steady Fade, Slow Then Sudden, Intermittent, Sudden Death; the dot on the curve on the card) takes it down. With severity: Noise (static and crackle; or electrical crackle and a flickering hum), Dropouts (lost packets: silence, a repeated scrap, a scramble; or misfires), Grit (a lower sample rate and fewer bits; or harmonics and a loose rattle), Sag (the pitch droops up to 3 st; or the speed falls up to 7 st), Dullness (the band closes in; or the highs go). **Scar** keeps the worst it got as a floor of that share (REPAIR lifts what is not scarred). **Flatline**: at the very end the pitch falls two octaves in 1.2 s, the highs close, and it goes silent. The static is generated (shaped noise and impulses), as allowed. Exports: ARM INPUT or a dropped file; the chip drags out the sound at steps of Health from Clean to Dead and the whole Course. Latency: Aether's frame + the limiter, the same at any setting.

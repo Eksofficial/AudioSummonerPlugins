@@ -359,3 +359,6 @@ line, one with intonation (+-12 % between syllables, +-8 % glides).
 - Memory: 17 slots x 12 s (39 MB at 48 kHz, 78 MB at 96 kHz) saved with the
   session; fewer or shorter slots if that is too heavy.
 - Live CPU on 7.1 is 13 % of a core (every channel but the LFE is vocoded).
+
+## The mood (1.6.0)
+Five parameters appended: Mood Intensity and four axes, Calm - Panicked, Healthy - Injured, Fresh - Exhausted, Friendly - Hostile (-100 to +100 %). In `takeSettings` (so a take, the live insert and the take cards agree) the axes, scaled by the Intensity, are added to the take's pitch, rate, breath, tone, intonation, jitter, drift and formant; the calm, healthy, fresh and friendly sides move 0.35 as far. Two new engine terms in the pitch ratio (`Engine`, with Pitch Drift): a tremor (a sine at 4 to 6.5 Hz by seed, up to 48 cents) and an unevenness (smooth value noise every 10 ms, up to 50 cents). At Intensity 0 nothing changes. Tests: `tests/t_emotion.cpp`. Presets leave the mood alone.
