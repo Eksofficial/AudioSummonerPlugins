@@ -2,6 +2,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cstdio>
+#include <ctime>
 #include <cxxabi.h>
 #include <typeinfo>
 juce::AudioProcessor* createPluginFilter_plugin();
@@ -198,6 +199,18 @@ int main (int argc, char** argv)
     if (ed == nullptr) { std::printf ("%-14s NO EDITOR\n", argv[2]); return 2; }
     ed->setVisible (true);
     juce::MessageManager::getInstance()->runDispatchLoopUntil (700);
+    if (argc > 3 && juce::String (argv[3]) == "perf")
+    {
+        // how much of the message thread the open window uses: the CPU time of the process over 6 s of an idle window, and the cost of one full paint
+        const double w0 = juce::Time::getMillisecondCounterHiRes(); const std::clock_t c0 = std::clock();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (6000);
+        const double wall = (juce::Time::getMillisecondCounterHiRes() - w0) / 1000.0, cpu = (double) (std::clock() - c0) / CLOCKS_PER_SEC;
+        const double t0 = juce::Time::getMillisecondCounterHiRes();
+        for (int i = 0; i < 20; ++i) ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+        std::printf ("%-10s idle window: %.0f %% of a core (cpu %.2f s in %.2f s); one full paint %.1f ms\n", argv[2], 100.0 * cpu / wall, cpu, wall, (juce::Time::getMillisecondCounterHiRes() - t0) / 20.0);
+        ed.reset(); p.reset();
+        return 0;
+    }
     const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
     const auto f = out.getChildFile (juce::String (argv[2]) + suffix + ".png");
     f.deleteFile();
