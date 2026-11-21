@@ -70,6 +70,15 @@ static void collectButtons (juce::Component& c, std::vector<juce::Button*>& out)
     }
 }
 
+static void findCallout (juce::Component& c)
+{
+    for (auto* k : c.getChildren())
+    {
+        if (dynamic_cast<juce::CallOutBox*> (k)) std::printf ("CALLOUT %s in parent %s (%s) size %s\n", k->getBounds().toString().toRawUTF8(), nameOf (&c).toRawUTF8(), c.getBounds().toString().toRawUTF8(), c.getLocalBounds().toString().toRawUTF8());
+        findCallout (*k);
+    }
+}
+
 static juce::String labelOf (juce::Button* b)
 {
     juce::String t = b->getButtonText();
@@ -145,6 +154,7 @@ static int popupMode (juce::AudioProcessor& p, int argc, char** argv)
     const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.5f);
     const uint64_t hEarly = hashImage (img);
     if (hEarly != h0) { savePng (img, dir.getChildFile (stem + ".png")); ++saved; }
+    findCallout (*ed);
     auto& desk = juce::Desktop::getInstance();
     for (int k = 0; k < desk.getNumComponents(); ++k)
         if (auto* d = desk.getComponent (k))

@@ -944,7 +944,7 @@ namespace sk::rite
                 // the rows of this page, inside the card (a long page tightens its row spacing to fit)
                 const int n = (int) pages[(size_t) page].size();
                 const int bspace = (page == 0 && ! btns.empty()) ? 48 : 0;
-                const int pitch = juce::jlimit (23, 30, (getHeight() - 44 - 26 - 10 - bspace) / juce::jmax (1, n)), rh = pitch >= 28 ? 24 : 22;
+                const int pitch = juce::jlimit (20, 30, (getHeight() - 44 - 26 - 10 - bspace) / juce::jmax (1, n)), rh = pitch >= 28 ? 24 : (pitch >= 22 ? 22 : 18);   // 1.x: floor 20 (was 23): 14 rows pushed the button row out of the drawer
                 int y = 44 + 26;
                 for (int pi = 0; pi < (int) pages.size(); ++pi)
                     for (auto* c : pages[(size_t) pi])
@@ -953,8 +953,11 @@ namespace sk::rite
                         if (pi == page) { c->setBounds (26, y, getWidth() - 52, rh); y += pitch; }
                     }
                 cardBottom = y + 2;
+                // the button row: narrower when there are many (four did not fit), and always inside the drawer
+                const int nb = juce::jmax (1, (int) btns.size()), bw = juce::jmin (150, (getWidth() - 40 - 8 * (nb - 1)) / nb);
+                const int by = juce::jmin (cardBottom + 8, getHeight() - 34 - 10);
                 int x = 20;
-                for (auto* b : btns) { b->setVisible (page == 0); b->setBounds (x, cardBottom + 8, 150, 34); x += 158; }
+                for (auto* b : btns) { b->setVisible (page == 0); b->setBounds (x, by, bw, 34); x += bw + 8; }
             }
             Glyph close { Glyph::close };
             RiteButton more { "MORE" };
@@ -976,8 +979,17 @@ namespace sk::rite
                 g.setFont (cinzel (13.0f).withExtraKerningFactor (0.3f));
                 g.drawText ("ABOUT THIS RITE", 20, 14, 300, 18, juce::Justification::centredLeft, false);
                 g.setColour (P.ink);
-                g.setFont (juce::Font (juce::FontOptions (14.5f * sk::kTextScale)));
-                g.drawFittedText (text, getLocalBounds().reduced (20).withTrimmedTop (30), juce::Justification::topLeft, 18);
+                // the longest text that fits: start at the normal size and step down until it does (a long help text was cut off)
+                const auto area = getLocalBounds().reduced (20).withTrimmedTop (30);
+                float size = 14.5f * sk::kTextScale;
+                for (; size > 9.0f; size -= 0.5f)
+                {
+                    juce::GlyphArrangement ga;
+                    ga.addFittedText (juce::Font (juce::FontOptions (size)), text, (float) area.getX(), (float) area.getY(), (float) area.getWidth(), 10000.0f, juce::Justification::topLeft, 200, 1.0f);
+                    if (ga.getBoundingBox (0, -1, true).getBottom() <= (float) area.getBottom()) break;
+                }
+                g.setFont (juce::Font (juce::FontOptions (size)));
+                g.drawFittedText (text, area, juce::Justification::topLeft, 200, 1.0f);
             }
             void mouseDown (const juce::MouseEvent&) override { setVisible (false); }
             juce::String text;
