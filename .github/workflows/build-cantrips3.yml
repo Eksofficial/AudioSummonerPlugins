@@ -48,6 +48,10 @@ on:
         description: 'Rift'
         type: boolean
         default: false
+      fracture:
+        description: 'Fracture'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -135,5 +139,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Rift
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  fracture:
+    if: ${{ inputs.fracture }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Fracture
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

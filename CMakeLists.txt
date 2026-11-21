@@ -85,6 +85,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Shroom/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Visage/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Rift/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Reaver/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Fracture/plugin.cmake)
 
 # Alternative (Conflux, Vessel, Exorcist, Herald, Masquerade, Coven, Aether, Revenant, Slumber, Canopy, Augur, Whorl, Atlas, Leviathan, Puppeteer)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Conflux/plugin.cmake)

@@ -73,6 +73,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Temper | 1.1.4 |
 | | | Shroom | 1.2.4 |
 | | | Rift | 1.1.1 |
+| | | Fracture | 1.0.0 |
 | | | Visage | 1.1.4 |
 | | | Augur | 1.1.4 |
 | | | Puppeteer | 1.4.5 |
@@ -88,6 +89,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Conjure | 1.13.3 | | |
 
 ## Changelog
+
+### Fracture 1.0.0: new, an impact that remembers every hit (2026-11-21; engine tested offline on synthetic hits, editor not compiled (no JUCE here), not built or heard)
+- **Fracture** (`plugins/cantrips3/Fracture`, free, Cantrips III, docs in `CANTRIPS.md`): put it on a hit sound. A time-domain detector counts the hits; each lands on a cell of a 5 x 5 grid (the object seen from the front; Strike X / Y, Scatter) and damages it and its neighbours (Wear, Radius). The damage the sound shows (the struck cell plus a share of the mean, plus the Damage dial) drives: **Holes** (seeded notches, more and deeper as it grows), **Detune** (a detuned copy through Aether's engine, Live quality; attack stays sharp), **Brittleness** (a low-pass that falls, and an expander that shortens the ring), **Rattle** (three feedback combs round the material's rattle frequency), **Debris** (grains of the hit's own tail, denser with damage, dying in 0.4 s). Seven Materials set the numbers. A hit that takes the damage to 1 **Collapses** once: the body fades over 150 ms and a burst of fragments falls for 1.6 s; the object is then Broken until **REPAIR** (or the song starts: Repair On Play). **STRIKE** plays your kept sound through it; **ARM INPUT** (or a dropped file) keeps a hit, and the chip drags out its **stages** (Whole to Shatter, 3 to 8 files, the same hit at steps of damage, mono). Damage and the dials are Link targets (Puppeteer), so one control can drive a health value. Latency: Aether's frame + the limiter (1096 samples at 48 kHz), the same at any setting. 11 presets.
+- Offline (`tests/t_frc.cpp`, a synthetic struck bar): Wear 0 and Damage 0 is the input delayed, exactly (-200 dB); 12 hits counted as 12; Brittleness at Damage 90: the tail 9.7 dB lower; Ceramic's 3.4 kHz partial 7.7 dB lower; Holes cut up to 29 dB (Metal, Damage 90); Detune puts a copy at +1.4 dB beside the 310 Hz partial (-40 dB on a whole object); the same seed gives the same sound sample for sample; Wear 100 with Radius 100 collapses on the third hit, not before; REPAIR leaves one hit's damage (0.41); every material and extreme setting is finite; worst CPU 3.9 % of a core; a steady tone is not counted as hits. The window (the tile and its cracks, the nine dials, the pills, the drag chip) is not compiled: expect a possible compile error on the first build.
+- Not done: Link signals for the hit count and the damage (Puppeteer can drive Damage but not read it); a Material-specific card; per-cell sound (every cell shares the same dials; the cell chooses which holes and which detune).
 
 ### Atlas 1.5.0: impossible doors (2026-11-21; engine tested offline on synthetic impulses, window not compiled, not heard)
 - **Leads To** on every door (appended parameters: Leads To, Exit East, Exit South per door, 18 in all, so old sessions open and sound the same: the first eight scenes render bit for bit as in 1.4.2). Set to a room, the door opens into THAT room wherever it stands (not the one its wall touches); the sound goes in at the door and comes out at the exit point in the target room (the room's centre plus the two offsets), so it arrives from there, and only the distance on either side is counted (a hall's door to a cell 150 m away is 7 m of way). It works both ways. Nothing else about the door changes: width, height and Open still apply.
