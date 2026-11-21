@@ -1,5 +1,7 @@
 # Plan: plugins whose sound remembers (2026-11-21)
 
+**Decisions (2026-11-21):** Fracture (1) and the Reaver Momentum (9) are built (Fracture 1.0.0, Reaver 1.7.0). Signalworn (7) and Malfunction (12) become one plugin (a degrading signal or machine on a timeline; generated static is allowed), not started. Emotion (5) goes into Masquerade, not started. Loot Rarity (6) not started. Aftermath (3) is dropped. From Elsewhere (10) only the impossible doors are built, in Atlas 1.5.0, clearly marked on the plan. The text below is the plan as first written.
+
 Status: plan only, no code. Everything here processes sound you give it (a hit, a machine loop, a voice, a pickup). Nothing is generated from nothing; where a plugin needs a little noise or a click it says so. Numbers are first guesses; nothing is auditioned.
 
 ## The shared idea, and its one limit
