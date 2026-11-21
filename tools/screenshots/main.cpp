@@ -57,6 +57,107 @@ static juce::Button* findButton (juce::Component& c, const juce::String& tipStar
     return nullptr;
 }
 
+
+// ---- popups, settings drawers and secondary tabs: click a button, draw what opens (see run-popups.sh)
+static void collectButtons (juce::Component& c, std::vector<juce::Button*>& out)
+{
+    for (auto* k : c.getChildren())
+    {
+        if (! k->isVisible() || k->getWidth() < 6 || k->getHeight() < 6) continue;
+        if (auto* b = dynamic_cast<juce::Button*> (k))
+            if (! b->getClickingTogglesState()) out.push_back (b);
+        collectButtons (*k, out);
+    }
+}
+
+static juce::String labelOf (juce::Button* b)
+{
+    juce::String t = b->getButtonText();
+    if (t.isEmpty()) if (auto* tc = dynamic_cast<juce::SettableTooltipClient*> (b)) t = tc->getTooltip();
+    if (t.isEmpty()) t = b->getName();
+    juce::String o; for (auto ch : t.substring (0, 28)) o << (juce::CharacterFunctions::isLetterOrDigit (ch) ? juce::String::charToString (ch) : juce::String ("_"));
+    return o.isEmpty() ? juce::String ("button") : o;
+}
+
+static uint64_t hashImage (const juce::Image& im)
+{
+    juce::Image::BitmapData d (im, juce::Image::BitmapData::readOnly);
+    uint64_t h = 1469598103934665603ull;
+    for (int y = 0; y < d.height; ++y)
+    {
+        const auto* row = d.getLinePointer (y);
+        for (int x = 0; x < d.width * d.pixelStride; ++x) { h ^= row[x]; h *= 1099511628211ull; }
+    }
+    return h;
+}
+
+static void savePng (const juce::Image& img, const juce::File& f)
+{
+    f.deleteFile(); juce::FileOutputStream fos (f); juce::PNGImageFormat png; png.writeImageToStream (img, fos);
+}
+
+// argv: <outdir> <Name> list[:i]   prints "path<TAB>label" for each button (or, with :i, each button that appears after clicking i)
+//       <outdir> <Name> click:i[.j]  clicks the button (and then the one that appeared), draws the window and any popup
+static int popupMode (juce::AudioProcessor& p, int argc, char** argv)
+{
+    const juce::String mode (argv[3]);
+    auto openEditor = [&] { std::unique_ptr<juce::AudioProcessorEditor> e (p.createEditor()); e->setVisible (true);
+                            juce::MessageManager::getInstance()->runDispatchLoopUntil (600); return e; };
+    auto ed = openEditor();
+    std::vector<juce::Button*> base; collectButtons (*ed, base);
+    // a call-out box dismisses itself after 200 ms when the window has no peer (as here): look at it at 130 ms, and again at 900 ms
+    auto settle = [] { juce::MessageManager::getInstance()->runDispatchLoopUntil (130); };
+    if (mode == "list")
+    {
+        for (size_t i = 0; i < base.size(); ++i) std::printf ("%zu\t%s\n", i, labelOf (base[i]).toRawUTF8());
+        return 0;
+    }
+    if (mode.startsWith ("list:"))
+    {
+        const int i = mode.substring (5).getIntValue();
+        if (i < 0 || i >= (int) base.size()) return 0;
+        base[(size_t) i]->triggerClick(); settle();
+        std::vector<juce::Button*> now; collectButtons (*ed, now);
+        int j = 0;
+        for (auto* b : now) { if (std::find (base.begin(), base.end(), b) == base.end()) std::printf ("%d.%d\t%s\n", i, j++, labelOf (b).toRawUTF8()); }
+        return 0;
+    }
+    // click:i or click:i.j
+    const auto path = mode.substring (6);
+    const int i = path.upToFirstOccurrenceOf (".", false, false).getIntValue();
+    const int j = path.contains (".") ? path.fromFirstOccurrenceOf (".", false, false).getIntValue() : -1;
+    if (i < 0 || i >= (int) base.size()) return 0;
+    const auto img0 = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.5f);
+    const uint64_t h0 = hashImage (img0);
+    juce::String label = labelOf (base[(size_t) i]);
+    base[(size_t) i]->triggerClick(); settle();
+    if (j >= 0)
+    {
+        std::vector<juce::Button*> now; collectButtons (*ed, now);
+        std::vector<juce::Button*> fresh; for (auto* b : now) if (std::find (base.begin(), base.end(), b) == base.end()) fresh.push_back (b);
+        if (j >= (int) fresh.size()) return 0;
+        label << "__" << labelOf (fresh[(size_t) j]);
+        fresh[(size_t) j]->triggerClick(); settle();
+    }
+    const juce::File dir = juce::File (argv[1]).getChildFile (argv[2]); dir.createDirectory();
+    const juce::String stem = juce::String (path).replace (".", "_") + "_" + label;
+    int saved = 0;
+    const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.5f);
+    const uint64_t hEarly = hashImage (img);
+    if (hEarly != h0) { savePng (img, dir.getChildFile (stem + ".png")); ++saved; }
+    auto& desk = juce::Desktop::getInstance();
+    for (int k = 0; k < desk.getNumComponents(); ++k)
+        if (auto* d = desk.getComponent (k))
+            if (d != ed.get() && d->getWidth() > 4 && d->getHeight() > 4) { savePng (d->createComponentSnapshot (d->getLocalBounds(), true, 1.5f), dir.getChildFile (stem + "_popup" + juce::String (k) + ".png")); ++saved; }
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (800);   // slower transitions (a page that fades or slides in)
+    const auto img2 = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.5f);
+    const uint64_t hLate = hashImage (img2);
+    if (hEarly == h0 && hLate != h0) {   // only when nothing showed at 130 ms (animated windows never repeat a picture) savePng (img2, dir.getChildFile (stem + "_late.png")); ++saved; }
+    juce::PopupMenu::dismissAllActiveMenus();
+    std::printf ("%s %s %s\n", saved > 0 ? "SHOT" : "same", argv[2], stem.toRawUTF8());
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -66,6 +167,7 @@ int main (int argc, char** argv)
     std::unique_ptr<juce::AudioProcessor> p (createPluginFilter_plugin());
     p->setPlayConfigDetails (2, 2, 48000.0, 512);
     p->prepareToPlay (48000.0, 512);
+    if (argc > 3 && (juce::String (argv[3]) == "list" || juce::String (argv[3]).startsWith ("list:") || juce::String (argv[3]).startsWith ("click:"))) { const int r = popupMode (*p, argc, argv); p.reset(); return r; }
     // third argument "set:name=value" (fourth = file suffix): sets one attribute of the saved state before the window opens
     // (for a plugin that asks first, such as Apothecary's mode: `shot_Apothecary out Apothecary set:mode=2 Track`)
     juce::String suffix;
