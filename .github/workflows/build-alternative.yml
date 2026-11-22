@@ -64,6 +64,10 @@ on:
         description: 'Atlas'
         type: boolean
         default: false
+      cataclysm:
+        description: 'Cataclysm'
+        type: boolean
+        default: false
       leviathan:
         description: 'Leviathan'
         type: boolean
@@ -187,6 +191,14 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Atlas
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  cataclysm:
+    if: ${{ inputs.cataclysm }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Cataclysm
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
