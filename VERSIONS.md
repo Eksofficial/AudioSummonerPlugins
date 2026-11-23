@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.2.0 |
 | | | BellOfSilence | 1.4.0 |
 | | | Aeolus | 1.4.0 |
-| | | Temper | 2.1.0 |
+| | | Temper | 2.1.1 |
 | | | Shroom | 1.3.0 |
 | | | Rift | 1.3.0 |
 | | | Fracture | 1.2.0 |
@@ -106,6 +106,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The window has a fifth card, V WHORL (Mix, Delay, Reverb, Pitch, Mod, Texture), and a second gear on the plate (left of the first) with a scrolling list of every other Whorl parameter: Delay Range and Time, Color and Motion, the alternate modes, the details, the tempo, the two LFOs, the follower, the random source and the 32 matrix amounts. Tail 14 s.
 - The 35 Whorl presets are in Slumber's list as "Whorl: ..." (the bed's Mix, Echo, Fog and Follow at 0 under them).
 - Tests (`t_slumber.cpp`): at Mix 0 it adds nothing, at Mix 60 its echo and reverb ring after the phrase (tail energy 79 against 0), the shared Freeze is finite, and every preset (the bed's and Whorl's) renders finite and bounded; the old checks pass; the stage costs nothing at its default.
+
+### Temper 2.1.1 (2026-11-24; compiled and drawn on Linux, not heard)
+- The old anvil's look is back on the window: soot, bone and sage green, the gold stipple card on the plate and the stipple anvil that throws sparks on a sharp rise in the level and glows with it (the pink console and the tape reels are gone). The four streams are coloured ember, sage, bone and steel.
+- **The sliders of THE SPLIT (and the Gain and Pan of every stream) work:** they were unstacked rows squeezed into a column too narrow for a track, so they showed only a value and could not be dragged. They are stacked rows now (label and value on a line, the slider under them).
 
 ### Tactile controls, 56 plugins MINOR (2026-11-24; compiled and drawn on Linux, not heard or used in a DAW)
 - **Kit change (`SkTactile.h`, in `SkUI.h` and `SkRite.h`), in every plugin's own colours:** a slider has ten **detents**: as the thumb is dragged over one its notch flashes and the thumb gives a small bump (visual only; the value is not pulled to the notch). A dial held at its **maximum** gives off a few small **runes** that drift off the ring and fade (about three a second; not on choice dials). A button has four small **runes in its corners** that wake one after another when the mouse is over it and flash when pressed (not on tabs, and not on buttons narrower than 60 px). All of it is faint, stops when motion is off (`sk::motion::on()`), and runs a 30 Hz timer only while something is moving.

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "TemperProcessor.h"
+#include "TemperArt.h"
+#include "SkCard.h"
 #include "SkUI.h"
 #include "SkRite.h"
 #include "SkRiteSound.h"
@@ -12,7 +14,7 @@
 //==============================================================================
 // The Grand Hand, as a little handheld console: a pink body, and on it a teal screen. The screen (the plate, 860 x 212) shows the spectrum
 // as it is split: every bar is coloured by the stream it belongs to (pink, teal, amber, violet) and the four modes are its tabs (TRANSIENT, FREQ,
-// LOUD, HARMONIC). Two tape reels turn with the sound. Under it: THE SPLIT (the dials of the chosen mode), THE BLEND (Mix, Output, Quality),
+// LOUD, HARMONIC). The old anvil stands at its right and throws sparks on every attack. Under it: THE SPLIT (the dials of the chosen mode), THE BLEND (Mix, Output, Quality),
 // THE EXPORT (ARM INPUT and the chip that drags out each stream as its own file) and, two units wide, THE STREAMS (Gain, Pan, Mute, Solo of each).
 class TemperMap : public sk::ui::MapBase, public juce::FileDragAndDropTarget
 {
@@ -39,7 +41,16 @@ private:
     TemperProcessor& typed;
     tpr::Dsp::View view {};
     bool haveView = false;
-    float reel = 0.0f, levelSm = 0.0f;
+    // the anvil (1.0.1: back from the old Temper) at the right of the plate (860 x 212), its sparks and its glow
+    static constexpr float kAnvilS = 0.42f, kAnvilX = 745.0f, kAnvilY = 6.0f;
+    static constexpr float kFaceX = kAnvilX + tpr::art::faceX * kAnvilS, kFaceY = kAnvilY + tpr::art::faceY * kAnvilS;
+    struct Spark { float x = 0, y = 0, vx = 0, vy = 0, life = 0, max = 1; };
+    std::array<Spark, 48> sparks {};
+    int nextSpark = 0;
+    juce::Image card, anvil;
+    float levelSm = 0.0f, prevLv = 0.0f, heat = 0.0f;
+    uint32_t sparkSeed = 12345u;
+    float sparkRnd() { sparkSeed = sparkSeed * 1664525u + 1013904223u; return (float) (sparkSeed >> 8) / 16777216.0f; }
     int hoverTab = -1;
     bool dropping = false;
 };

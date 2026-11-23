@@ -6,17 +6,18 @@ using namespace tpr;
 
 namespace
 {
-    // the four stream colours: pink, teal, amber, violet
-    const juce::Colour kStreamCol[kStreams] = { juce::Colour (0xfff08aa8), juce::Colour (0xff4fe3d4), juce::Colour (0xffffc060), juce::Colour (0xffa890ff) };
-    const juce::Colour kScreen (0xff071012), kScreenLine (0xff1d4b50);
+    // the four stream colours: ember, sage, bone, steel (the old anvil's palette)
+    const juce::Colour kStreamCol[kStreams] = { juce::Colour (0xffe07a3a), juce::Colour (0xff77ad88), juce::Colour (0xffe6d09a), juce::Colour (0xff7fa6b8) };
+    const juce::Colour kScreen (0xff0b0b09), kScreenLine (0xff4b4730);
+    const juce::Colour kGold (0xffb9a56b), kEmber (0xffe07a3a), kHot (0xfff6c27a);
 
     void temperPalette()
     {
-        // accent (the cards, the frame), text, dim, ground: a pink body
-        skc::grimoireAccent() = { juce::Colour (0xffe8a0b4), juce::Colour (0xffeaf6f2), juce::Colour (0xffa8a0b0), juce::Colour (0xff0d1214) };
+        // 2.0.1: the old anvil's look again: soot, bone and a sage green, gold on the card, embers for the sparks
+        skc::grimoireAccent() = { juce::Colour (0xff77ad88), juce::Colour (0xfff0e3c4), juce::Colour (0xffa39a7c), juce::Colour (0xff0b0b09) };
         auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff071012); P.panel = juce::Colour (0xff10191c); P.line = juce::Colour (0xff1d4b50);
-        P.ink = juce::Colour (0xffeaf6f2); P.dim = juce::Colour (0xff8fb0b0); P.accent = juce::Colour (0xff4fe3d4); P.accent2 = juce::Colour (0xfff08aa8); P.glow = juce::Colour (0xff4fe3d4);
+        P.bg = juce::Colour (0xff0b0b09); P.panel = juce::Colour (0xff15160f); P.line = juce::Colour (0xff4b4730);
+        P.ink = juce::Colour (0xfff0e3c4); P.dim = juce::Colour (0xffa39a7c); P.accent = juce::Colour (0xff77ad88); P.accent2 = juce::Colour (0xfff0e3c4); P.glow = juce::Colour (0xff8fd0a4);
     }
 
     juce::Font captionFont() { return (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f); }
@@ -72,6 +73,7 @@ public:
         auto add = [&] (int mode, int param, const char* label)
         {
             rows.push_back (std::make_unique<sk::ui::Row> (p, param, label)); modes.push_back (mode);
+            rows.back()->setStacked (true);   // the label and the value on one line, the slider under them (unstacked, the track had no room)
             addChildComponent (*rows.back());
         };
         add (mTransient, pTrTilt, "Tilt"); add (mTransient, pTrDecay, "Decay"); add (mTransient, pTrSmooth, "Smoothing");
@@ -88,7 +90,7 @@ public:
         {
             const bool on = modes[i] == mode;
             rows[i]->setVisible (on);
-            if (on) { rows[i]->setBounds (0, y, getWidth(), 22); y += 26; }
+            if (on) { rows[i]->setBounds (0, y, getWidth(), 27); y += 30; }
         }
     }
     void resized() override { shown = -1; update (lastMode); }
@@ -110,6 +112,7 @@ public:
         {
             gain[(size_t) s] = std::make_unique<sk::ui::Row> (p, streamParam (s, fGain), "Gain");
             pan[(size_t) s] = std::make_unique<sk::ui::Row> (p, streamParam (s, fPan), "Pan");
+            gain[(size_t) s]->setStacked (true); pan[(size_t) s]->setStacked (true);
             mute[(size_t) s] = std::make_unique<sk::ui::TextButton> ("M");
             solo[(size_t) s] = std::make_unique<sk::ui::TextButton> ("S");
             mute[(size_t) s]->onClick = [this, s] { flip (streamParam (s, fMute)); };
@@ -127,8 +130,8 @@ public:
             const int y = s * h;
             mute[(size_t) s]->setBounds (w - 62, y + 2, 28, 24);
             solo[(size_t) s]->setBounds (w - 30, y + 2, 28, 24);
-            gain[(size_t) s]->setBounds (0, y + 28, w / 2 - 4, 22);
-            pan[(size_t) s]->setBounds (w / 2 + 4, y + 28, w / 2 - 4, 22);
+            gain[(size_t) s]->setBounds (0, y + 24, w / 2 - 4, 30);
+            pan[(size_t) s]->setBounds (w / 2 + 4, y + 24, w / 2 - 4, 30);
         }
     }
     void update (int mode)
@@ -243,16 +246,42 @@ void TemperMap::tick()
     if (typed.copyView (view)) haveView = true;
     const float lv = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f;
     levelSm += (lv - levelSm) * 0.3f;
-    reel += 0.01f + 0.12f * levelSm;
+    // a sharp rise in the level throws sparks off the anvil, and it glows with the level
+    {
+        const float rise = lv - prevLv;
+        prevLv = lv;
+        if (rise > 0.06f)
+        {
+            const int n = 6 + (int) (18.0f * juce::jmin (1.0f, rise * 3.0f));
+            for (int i = 0; i < n; ++i)
+            {
+                auto& s = sparks[(size_t) nextSpark]; nextSpark = (nextSpark + 1) % (int) sparks.size();
+                const float a = (sparkRnd() - 0.5f) * 2.6f, sp = 50.0f + 150.0f * sparkRnd() * (0.4f + juce::jmin (1.0f, rise * 3.0f));
+                s.x = kFaceX + (sparkRnd() - 0.5f) * 14.0f; s.y = kFaceY - 2.0f;
+                s.vx = std::sin (a) * sp; s.vy = -std::cos (a) * sp * 0.9f;
+                s.max = s.life = 0.35f + 0.7f * sparkRnd();
+            }
+        }
+        constexpr float dt = 1.0f / 30.0f;
+        for (auto& s : sparks)
+            if (s.life > 0.0f) { s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 320.0f * dt; s.vx *= 0.99f; }
+        heat += (juce::jmin (1.0f, lv * 1.6f) - heat) * 0.2f;
+    }
     repaint();
 }
 
 void TemperMap::paint (juce::Graphics& g)
 {
     beginClip (g);
+    if (! card.isValid())
+    {
+        card = sk::card::makeCard (860, 212, skc::bg, kGold, 4107u);
+        anvil = sk::card::stipple ((int) tpr::art::W, (int) tpr::art::H, tpr::art::makeDots());
+    }
+    g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
     const int mode = juce::jlimit (0, kNumModes - 1, juce::roundToInt (param (pMode)));
     const int nS = kStreamCount[mode];
-    const auto text = skc::text, dim = skc::dim, pink = skc::brass;
+    const auto text = skc::text, dim = skc::dim, pink = skc::brass;   // (pink is the accent, whatever the colour)
 
     // the tabs, like the console's menu line
     for (int i = 0; i < kNumModes; ++i)
@@ -305,31 +334,24 @@ void TemperMap::paint (juce::Graphics& g)
                     g.fillRect (xOfHz (view.f0 * (float) h) - 1.0f, in.getY(), 2.0f, 6.0f);
                 }
         }
-        // scanlines
-        g.setColour (juce::Colours::black.withAlpha (0.18f));
-        for (float y = scr.getY() + 2.0f; y < scr.getBottom(); y += 3.0f) g.drawHorizontalLine ((int) y, scr.getX() + 2.0f, scr.getRight() - 2.0f);
     }
 
-    // two tape reels, turning with the sound
-    for (int k = 0; k < 2; ++k)
+    // the anvil, with its sparks and its glow
     {
-        const juce::Point<float> c (730.0f + 88.0f * (float) k, 76.0f);
-        const float R = 32.0f;
-        g.setColour (kScreen); g.fillEllipse (c.x - R, c.y - R, R * 2.0f, R * 2.0f);
-        g.setColour (pink); g.drawEllipse (c.x - R, c.y - R, R * 2.0f, R * 2.0f, 2.0f);
-        for (int b = 0; b < 3; ++b)
+        const juce::Point<float> face (kFaceX, kFaceY);
+        glow (g, { face.x, face.y + 30.0f }, 70.0f, skc::brass, 0.05f);
+        if (heat > 0.01f) glow (g, face, 46.0f, kEmber, 0.08f + 0.45f * heat);
+        g.drawImageTransformed (anvil, juce::AffineTransform::scale (kAnvilS * 0.5f).translated (kAnvilX, kAnvilY));
+        if (heat > 0.01f) glow (g, { face.x, face.y - 2.0f }, 22.0f, kHot, 0.22f * heat);
+        for (const auto& s : sparks)
         {
-            const float a = reel * (k == 0 ? 1.0f : -1.0f) + (float) b * juce::MathConstants<float>::twoPi / 3.0f;
-            juce::Path blade;
-            blade.addPieSegment (c.x - R * 0.82f, c.y - R * 0.82f, R * 1.64f, R * 1.64f, a - 0.45f, a + 0.45f, 0.22f);
-            g.setColour (text.withAlpha (0.9f)); g.fillPath (blade);
+            if (s.life <= 0.0f) continue;
+            const float u = s.life / s.max;
+            g.setColour (kHot.interpolatedWith (kEmber, 1.0f - u).withAlpha (juce::jmin (1.0f, u * 1.6f)));
+            g.drawLine (s.x, s.y, s.x - s.vx * 0.03f, s.y - s.vy * 0.03f, 1.3f);
         }
-        g.setColour (pink); g.fillEllipse (c.x - 4.0f, c.y - 4.0f, 8.0f, 8.0f);
     }
-    g.setColour (dim); g.setFont (skc::sans (9.5f));
-    g.drawText ("IN", juce::Rectangle<float> (698.0f, 112.0f, 64.0f, 12.0f), juce::Justification::centred, false);
-    g.drawText ("OUT", juce::Rectangle<float> (786.0f, 112.0f, 64.0f, 12.0f), juce::Justification::centred, false);
-    // the stream meters under the reels
+    // the stream meters under the anvil
     for (int s = 0; s < nS; ++s)
     {
         const float x = 690.0f + (float) s * 40.0f;
@@ -345,7 +367,7 @@ void TemperMap::paint (juce::Graphics& g)
 //==============================================================================
 TemperEditor::TemperEditor (TemperProcessor& p)
     : Editor (p, { "Tem", "per", "takes a sound apart and lets you rebuild it",
-                   "TEMPER", "SPECTRAL SPLITTER", { "SPLIT" }, sk::ui::Emblem::circles, 3, "BOOK IV", 4, 5 }),
+                   "TEMPER", "SPECTRAL SPLITTER", { "SPLIT" }, sk::ui::Emblem::circles, 3, "BOOK III", 3, 5 }),
       typed (p), map (p), sound (p, Dsp::kMaxSeconds),
       set (p, "Temper", [] (const sk::rite::TakeSet<TemperProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<TemperProcessor>::Out& out)
       {
@@ -415,7 +437,7 @@ TemperEditor::TemperEditor (TemperProcessor& p)
     };
 
     wideCard (0, "I THE SPLIT", "how it is cut", art (0));
-    modeRows = custom (0, std::make_unique<ModeRows> (p), 6 * 26);
+    modeRows = custom (0, std::make_unique<ModeRows> (p), 6 * 30);
 
     wideCard (0, "II THE BLEND", "what comes back", art (1));
     row (0, pMix, "Mix");
