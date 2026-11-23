@@ -635,7 +635,7 @@ namespace sk::rite
             draw (g);
             // meter embers (SkAnim.h): when the output runs hot the top of the ring throws sparks, in the plugin's own colours
             const auto& P = pal();
-            embers.feed ({ kCx, kCy - kRing - 14.0f }, std::sqrt (proc.envAgo (0.0f, true)) * 1.4f);
+            embers.feed ({ kCx, kCy - kRing - 14.0f }, std::sqrt (proc.envAgo (0.0f, true)) * 1.7f);   // (sparks from about -5 dB RMS up)
             embers.draw (g, P.accent2, P.glow);
         }
 

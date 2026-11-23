@@ -15,7 +15,9 @@
 #include "SkHelp.h"
 #include "SkSigilUI.h"
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <algorithm>
 #include <functional>
+#include <vector>
 #include <cstring>
 #include "Grimoire.h"
 #include "SkMotion.h"
@@ -1053,6 +1055,7 @@ namespace sk::ui
             const int sel = current();
             const int n = proc.info (idx).numChoices;
             slide.to ((float) sel);
+            if (listStyle && lastSel != sel) { if (lastSel >= 0) pick.fire(); lastSel = sel; }
             if (listStyle)
             {
                 for (int i = 0; i < n; ++i)
@@ -1064,11 +1067,14 @@ namespace sk::ui
                     d.addQuadrilateral (c.x, c.y - 4.0f, c.x + 4.0f, c.y, c.x, c.y + 4.0f, c.x - 4.0f, c.y);
                     if (on)
                     {
-                        const auto m = slideRect (slide.get(), n);   // the glowing diamond travels
-                        const juce::Point<float> mc (m.getX() + 8.0f, m.getCentreY());
-                        juce::Path md;
-                        md.addQuadrilateral (mc.x, mc.y - 4.0f, mc.x + 4.0f, mc.y, mc.x, mc.y + 4.0f, mc.x - 4.0f, mc.y);
-                        g.setColour (skc::brass.withAlpha (0.35f)); g.fillEllipse (mc.x - 8.0f, mc.y - 8.0f, 16.0f, 16.0f); g.setColour (skc::brass); g.fillPath (md);
+                        // a choice is not a switch: the lit diamond stays where it is and a ring pulses out of it when it is picked (SkAnim.h)
+                        g.setColour (skc::brass.withAlpha (0.35f)); g.fillEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f); g.setColour (skc::brass); g.fillPath (d);
+                        if (pick.get() > 0.01f)
+                        {
+                            const float rr = 6.0f + (1.0f - pick.get()) * 14.0f * sk::anim::k();
+                            g.setColour (skc::brass.withAlpha (0.75f * pick.get()));
+                            g.drawEllipse (c.x - rr, c.y - rr, rr * 2.0f, rr * 2.0f, 1.3f);
+                        }
                     }
                     else { g.setColour (i == hover ? skc::dim : skc::border); g.strokePath (d, juce::PathStrokeType (1.0f)); }
                     g.setColour (on ? skc::text : (i == hover ? skc::text.withAlpha (0.8f) : skc::dim));
@@ -1142,6 +1148,8 @@ namespace sk::ui
         bool listStyle = false;
         juce::String note;
         sk::anim::Spring slide { *this, 1.3f };
+        sk::anim::Pulse pick { *this, 0.6f };
+        int lastSel = -1;
     };
 
     //==========================================================================
@@ -1329,6 +1337,17 @@ namespace sk::ui
                 else
                     g.drawFittedText (skc::tr (getButtonText()), b.reduced (5.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
                 if (tu > 0.001f) g.fillRect (b.getCentreX() - 14.0f * tu, b.getBottom() - 2.0f, 28.0f * tu, 2.0f);
+                return;
+            }
+            if (grimoire::on() && on)
+            {
+                // a switched-on button is lit: a filled brass face, a bright edge and a soft glow (not just an outline)
+                g.setColour (skc::brass.withAlpha (0.16f)); g.fillRoundedRectangle (b.expanded (2.0f), 4.0f);
+                g.setColour (skc::brass.withAlpha (down ? 0.5f : 0.32f)); g.fillRoundedRectangle (b, 2.0f);
+                g.setColour (skc::brass.brighter (0.25f)); g.drawRoundedRectangle (b, 2.0f, 1.6f);
+                g.setColour (skc::text);
+                g.setFont (grimoire::display (12.0f));
+                g.drawFittedText (skc::tr (getButtonText()), b.toNearestInt().reduced (14, 0), juce::Justification::centred, 1, 0.8f);
                 return;
             }
             if (grimoire::on() && ! on)
@@ -2392,7 +2411,28 @@ namespace sk::ui
             {
                 for (int i = 0; i < numTabs; ++i) tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
                 started = true;
+                // the plugin swaps its own pages in onTab: whatever it makes visible fades in (55 ms, as the narrow pages do)
+                std::vector<juce::Component*> before;
+                std::function<void (juce::Component&, int)> gather = [&] (juce::Component& c, int depth)
+                {
+                    for (auto* k : c.getChildren()) { if (k->isVisible()) { before.push_back (k); if (depth < 3) gather (*k, depth + 1); } }
+                };
+                gather (*this, 0);
                 if (onTab) onTab (index);
+                if (sk::motion::on())
+                {
+                    std::function<void (juce::Component&, int)> fade = [&] (juce::Component& c, int depth)
+                    {
+                        for (auto* k : c.getChildren())
+                        {
+                            if (! k->isVisible()) continue;
+                            if (std::find (before.begin(), before.end(), k) == before.end() && k->getWidth() * k->getHeight() > 1500)
+                                juce::Desktop::getInstance().getAnimator().fadeIn (k, 55);   // newly shown: do not look inside it
+                            else if (depth < 3) fade (*k, depth + 1);
+                        }
+                    };
+                    fade (*this, 0);
+                }
                 return;
             }
             for (int i = 0; i < numTabs; ++i)

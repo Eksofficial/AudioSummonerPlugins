@@ -180,20 +180,21 @@ namespace sk::tactile
 
         void paint (juce::Graphics& g, juce::Rectangle<float> b, juce::Colour dim, juce::Colour lit, bool isOn) const
         {
-            if (b.getWidth() < 60.0f || b.getHeight() < 20.0f) return;   // too small for a rune beside the text
-            const juce::Point<float> pos[4] = { { b.getX() + 8.0f, b.getY() + 8.0f }, { b.getRight() - 8.0f, b.getY() + 8.0f },
-                                                { b.getX() + 8.0f, b.getBottom() - 8.0f }, { b.getRight() - 8.0f, b.getBottom() - 8.0f } };
+            if (b.getWidth() < 80.0f || b.getHeight() < 22.0f) return;   // too small for a rune clear of the text and the edge
+            const float in = 12.0f;
+            const juce::Point<float> pos[4] = { { b.getX() + in, b.getY() + in }, { b.getRight() - in, b.getY() + in },
+                                                { b.getX() + in, b.getBottom() - in }, { b.getRight() - in, b.getBottom() - in } };
             for (int i = 0; i < 4; ++i)
             {
                 const float k = isOn ? 1.0f : juce::jlimit (0.0f, 1.0f, (held - 0.05f * (float) i) / 0.15f);
-                auto p = runePath (i, 0.62f);
+                auto p = runePath (i, 0.55f);
                 p.applyTransform (juce::AffineTransform::translation (pos[(size_t) i].x, pos[(size_t) i].y));
                 if (k > 0.05f || flashV > 0.02f)
                 {
                     g.setColour (lit.withAlpha (juce::jmin (1.0f, 0.18f * k + 0.5f * flashV)));
                     g.strokePath (p, juce::PathStrokeType (3.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
                 }
-                g.setColour ((k > 0.0f ? lit : dim).withAlpha (0.32f + 0.68f * k));
+                g.setColour ((k > 0.0f ? lit : dim).withAlpha (0.2f + 0.8f * k));
                 g.strokePath (p, juce::PathStrokeType (1.1f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             }
         }

@@ -158,8 +158,11 @@ namespace sk::anim
             for (const auto& p : parts)
             {
                 const float u = p.life / p.max, al = juce::jmin (1.0f, u * 1.6f);
-                g.setColour ((p.hue ? a : b).withAlpha (al * 0.9f));
-                g.fillRect (p.x, p.y, p.size, p.size);
+                const auto c = p.hue ? a : b;
+                g.setColour (c.withAlpha (al * 0.28f));   // a soft halo round each spark so it reads at a glance
+                g.fillEllipse (p.x - p.size * 1.4f, p.y - p.size * 1.4f, p.size * 3.8f, p.size * 3.8f);
+                g.setColour (c.withAlpha (al));
+                g.fillEllipse (p.x - p.size * 0.5f, p.y - p.size * 0.5f, p.size, p.size);
             }
         }
 
@@ -175,13 +178,13 @@ namespace sk::anim
             for (auto& e : em)
             {
                 if (e.heat <= 0.0f) { e.carry = 0.0f; continue; }
-                e.carry += dt * 16.0f * k() * e.heat;
-                while (e.carry >= 1.0f && parts.size() < 120)
+                e.carry += dt * 30.0f * k() * e.heat;
+                while (e.carry >= 1.0f && parts.size() < 200)
                 {
                     e.carry -= 1.0f;
-                    const float sp = 22.0f + rnd.nextFloat() * 34.0f, ml = 0.5f + rnd.nextFloat() * 0.6f;
-                    parts.push_back ({ e.at.x, e.at.y, e.dx * sp + (rnd.nextFloat() - 0.5f) * 34.0f, e.dy * sp + (rnd.nextFloat() - 0.5f) * 34.0f,
-                                       ml, ml, (rnd.nextFloat() < 0.3f ? 2.0f : 1.5f) * (0.7f + 0.3f * k()), rnd.nextBool() });
+                    const float sp = 40.0f + rnd.nextFloat() * 60.0f, ml = 0.8f + rnd.nextFloat() * 0.8f;
+                    parts.push_back ({ e.at.x, e.at.y, e.dx * sp + (rnd.nextFloat() - 0.5f) * 60.0f, e.dy * sp + (rnd.nextFloat() - 0.5f) * 60.0f,
+                                       ml, ml, (rnd.nextFloat() < 0.35f ? 4.5f : 3.0f) * (0.75f + 0.25f * k()), rnd.nextBool() });
                 }
                 e.carry = juce::jmin (e.carry, 2.0f);
                 e.heat = 0.0f;   // painting feeds it again while the level stays hot
