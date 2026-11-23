@@ -2,9 +2,13 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <cxxabi.h>
 #include <typeinfo>
+#if __has_include("Common/Source/Grimoire.h")
+ #include "Common/Source/Grimoire.h"
+#endif
 juce::AudioProcessor* createPluginFilter_plugin();
 
 static juce::String nameOf (juce::Component* c)
@@ -170,12 +174,134 @@ static int popupMode (juce::AudioProcessor& p, int argc, char** argv)
     return 0;
 }
 
+
+// ---- record mode: drives the real window through the seven animations and saves frames (see record.sh)
+//   <outdir> <Name> record  ->  <outdir>/<Name>_rec/f0000.jpg ... , times.txt (seconds per frame) and events.txt (when each demo starts)
+static void collectSliders (juce::Component& c, std::vector<juce::Slider*>& out)
+{
+    for (auto* k : c.getChildren())
+    {
+        if (! k->isVisible() || k->getWidth() < 12 || k->getHeight() < 8) continue;
+        if (auto* s = dynamic_cast<juce::Slider*> (k)) out.push_back (s);
+        collectSliders (*k, out);
+    }
+}
+static void collectTabs (juce::Component& c, std::vector<juce::Button*>& out)
+{
+    // tab buttons: a row of buttons (same parent, same y and height) that do not toggle themselves, one of which is on
+    for (auto* k : c.getChildren())
+    {
+        if (! k->isVisible()) continue;
+        if (auto* b = dynamic_cast<juce::Button*> (k))
+            if (! b->getClickingTogglesState() && b->getWidth() > 20 && b->getHeight() > 12)
+                for (auto* o : c.getChildren())
+                    if (auto* ob = dynamic_cast<juce::Button*> (o))
+                        if (ob != b && ob->isVisible() && ob->getToggleState() && ob->getY() == b->getY() && ob->getHeight() == b->getHeight() && ! b->getToggleState())
+                        { out.push_back (b); out.push_back (ob); return; }
+        collectTabs (*k, out);
+        if (! out.empty()) return;
+    }
+    // fallback: two or more plain buttons side by side (same y and height, 40+ px wide): a button row such as ARMY / CAMPAIGN; click the second, then the first
+    std::vector<juce::Button*> row;
+    for (auto* k : c.getChildren())
+        if (auto* b = dynamic_cast<juce::Button*> (k))
+            if (b->isVisible() && ! b->getClickingTogglesState() && b->getWidth() >= 40 && b->getHeight() >= 14)
+            { if (row.empty() || (b->getY() == row[0]->getY() && b->getHeight() == row[0]->getHeight())) row.push_back (b); }
+    if (row.size() >= 2 && out.empty()) { out.push_back (row[1]); out.push_back (row[0]); }
+}
+
+static int recordMode (juce::AudioProcessor& p, juce::AudioProcessorEditor& ed, const juce::File& outDir, const juce::String& name)
+{
+    auto dir = outDir.getChildFile (name + "_rec"); dir.deleteRecursively(); dir.createDirectory();
+    std::vector<juce::Slider*> sliders; collectSliders (ed, sliders);
+    std::vector<juce::Slider*> rotary, linear;
+    for (auto* s : sliders) { if (s->isRotary()) { if (rotary.size() < 4) rotary.push_back (s); } else if (linear.size() < 4) linear.push_back (s); }
+    std::vector<juce::Button*> tabs; collectTabs (ed, tabs);
+    std::vector<juce::AudioParameterChoice*> choices; std::vector<juce::AudioParameterBool*> bools;
+    for (auto* prm : p.getParameters())
+    {
+        if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (prm)) { if (c->choices.size() >= 2 && choices.size() < 8) choices.push_back (c); }
+        else if (auto* b = dynamic_cast<juce::AudioParameterBool*> (prm))
+        { if (! b->getName (64).containsIgnoreCase ("bypass") && ! b->getName (64).containsIgnoreCase ("lock") && bools.size() < 6) bools.push_back (b); }
+    }
+    std::vector<int> choiceOrig; for (auto* c : choices) choiceOrig.push_back (c->getIndex());
+    std::vector<bool> boolOrig; for (auto* b : bools) boolOrig.push_back (b->get());
+    // a window with no Slider components (the Cantrips' pixel bars): sweep a few continuous parameters instead
+    std::vector<juce::AudioProcessorParameter*> sweep; std::vector<float> sweepOrig;
+    if (rotary.empty() && linear.empty())
+        for (auto* prm : p.getParameters()) if (! prm->isDiscrete() && ! prm->getName (64).containsIgnoreCase ("bypass") && sweep.size() < 4) { sweep.push_back (prm); sweepOrig.push_back (prm->getValue()); }
+    std::vector<double> sOrig; for (auto* s : rotary) sOrig.push_back (s->valueToProportionOfLength (s->getValue()));
+    std::vector<double> lOrig; for (auto* s : linear) lOrig.push_back (s->valueToProportionOfLength (s->getValue()));
+    const int program0 = p.getCurrentProgram(), nProg = p.getNumPrograms();
+    juce::String events;
+    const int nOut = juce::jmax (2, p.getTotalNumOutputChannels()), nIn = juce::jmax (0, p.getTotalNumInputChannels());
+    juce::AudioBuffer<float> buf (juce::jmax (nOut, nIn), 512);
+    juce::MidiBuffer midi; juce::Random rnd (7);
+    auto audio = [&] (float amp, int blocks)
+    {
+        for (int b = 0; b < blocks; ++b)
+        {
+            for (int ch = 0; ch < buf.getNumChannels(); ++ch) for (int i = 0; i < 512; ++i) buf.setSample (ch, i, amp * (rnd.nextFloat() * 2.0f - 1.0f));
+            p.processBlock (buf, midi);
+        }
+    };
+    struct Ev { double t; const char* label; std::function<void()> fn; bool done = false; };
+    auto setChoices = [&] (bool next) { for (size_t i = 0; i < choices.size(); ++i) { const int n = choices[i]->choices.size(); *choices[i] = next ? (choiceOrig[i] + 1) % n : choiceOrig[i]; } };
+    auto setBools = [&] (bool flip) { for (size_t i = 0; i < bools.size(); ++i) *bools[i] = flip ? ! boolOrig[i] : boolOrig[i]; };
+    auto setSliders = [&] (double frac, bool toMax) { for (auto* prm : sweep) prm->setValueNotifyingHost (toMax ? 1.0f : (float) juce::jlimit (0.0, 1.0, frac));  for (size_t i = 0; i < rotary.size(); ++i) rotary[i]->setValue (rotary[i]->proportionOfLengthToValue (toMax ? 1.0 : juce::jlimit (0.0, 1.0, frac)), juce::sendNotificationSync);
+                                                      for (size_t i = 0; i < linear.size(); ++i) linear[i]->setValue (linear[i]->proportionOfLengthToValue (juce::jlimit (0.0, 1.0, frac)), juce::sendNotificationSync); };
+    std::vector<Ev> evs;
+    evs.push_back ({ 0.8, "1 Toggle snap", [&] { setBools (true); } });
+    evs.push_back ({ 1.8, "", [&] { setBools (false); } });
+    evs.push_back ({ 2.4, "3 Value tick", [&] {} });
+    evs.push_back ({ 4.0, "4 Choice slide", [&] { setChoices (true); } });
+    evs.push_back ({ 4.8, "", [&] { setChoices (false); } });
+    evs.push_back ({ 5.4, "6 Tab turn", [&] { if (tabs.size() == 2) tabs[0]->triggerClick(); } });
+    evs.push_back ({ 6.0, "", [&] { if (tabs.size() == 2) tabs[1]->triggerClick(); } });
+    evs.push_back ({ 6.6, "7 Preset flip", [&] { if (nProg > 1) p.setCurrentProgram ((program0 + 1) % nProg); } });
+    evs.push_back ({ 7.8, "", [&] { if (nProg > 1) p.setCurrentProgram (program0 < 0 ? 0 : program0); } });
+    evs.push_back ({ 8.4, "9 Level breath", [&] {} });
+    evs.push_back ({ 10.6, "8 Meter embers", [&] {} });
+    const double total = 13.0;
+    const double t0 = juce::Time::getMillisecondCounterHiRes();
+    juce::JPEGImageFormat jpg; jpg.setQuality (0.82f);
+    juce::String times; int frame = 0;
+    for (;;)
+    {
+        const double t = (juce::Time::getMillisecondCounterHiRes() - t0) * 0.001;
+        if (t > total) break;
+        for (auto& e : evs) if (! e.done && t >= e.t) { e.done = true; e.fn(); if (e.label[0] != 0) events << juce::String (t, 2) << "\t" << e.label << "\n"; }
+        // the sliders: a sweep up and down while 3 Value tick plays, then the dials held at their maximum (runes) until 6.4 s
+        if (t >= 2.4 && t < 3.6) setSliders (0.2 + 0.6 * ((t - 2.4) / 1.2), false);
+        else if (t >= 3.6 && t < 4.0) setSliders (0.8 - 0.6 * ((t - 3.6) / 0.4), false);
+        else if (t >= 4.0 && t < 4.1) setSliders (0.5, true);
+        else if (t >= 6.4 && t < 6.5) for (size_t i = 0; i < sweep.size(); ++i) sweep[i]->setValueNotifyingHost (sweepOrig[i]);
+        else if (t >= 6.4 && t < 6.5) for (size_t i = 0; i < rotary.size(); ++i) rotary[i]->setValue (rotary[i]->proportionOfLengthToValue (sOrig[i]), juce::sendNotificationSync);
+        // the sound: a level that rises (level breath), then full scale (the meters run hot)
+        if (t >= 8.4 && t < 10.6) audio ((float) (0.05 + 0.8 * (t - 8.4) / 2.2), 3);
+        else if (t >= 10.6) audio (1.0f, 3);
+        else audio (0.0f, 1);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (25);
+        const auto img = ed.createComponentSnapshot (ed.getLocalBounds(), true, 0.62f);
+        juce::FileOutputStream fos (dir.getChildFile (juce::String::formatted ("f%04d.jpg", frame))); jpg.writeImageToStream (img, fos);
+        times << juce::String (t, 3) << "\n"; ++frame;
+    }
+    dir.getChildFile ("times.txt").replaceWithText (times);
+    dir.getChildFile ("events.txt").replaceWithText (events);
+    std::printf ("%-14s recorded %d frames (%d tab buttons, %d choices, %d switches, %d dials, %d sliders, %d presets)\n", name.toRawUTF8(), frame,
+                 (int) tabs.size(), (int) choices.size(), (int) bools.size(), (int) rotary.size(), (int) linear.size(), nProg);
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
     if (argc < 3) { std::printf ("usage: shot <outdir> <Name>\n"); return 1; }
     const juce::File out (argv[1]);
     out.createDirectory();
+#if __has_include("Common/Source/Grimoire.h")
+    if (std::getenv ("SHOT_GRIMOIRE") != nullptr) grimoire::setStyle (grimoire::Style::grimoire);   // a standalone in its Grimoire style (the kit plugins always are)
+#endif
     std::unique_ptr<juce::AudioProcessor> p (createPluginFilter_plugin());
     p->setPlayConfigDetails (2, 2, 48000.0, 512);
     p->prepareToPlay (48000.0, 512);
@@ -205,6 +331,7 @@ int main (int argc, char** argv)
     if (ed == nullptr) { std::printf ("%-14s NO EDITOR\n", argv[2]); return 2; }
     ed->setVisible (true);
     juce::MessageManager::getInstance()->runDispatchLoopUntil (700);
+    if (argc > 3 && juce::String (argv[3]) == "record") { const int r = recordMode (*p, *ed, out, argv[2]); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "perf")
     {
         // how much of the message thread the open window uses: the CPU time of the process over 6 s of an idle window, and the cost of one full paint
