@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ScribeProcessor.h"
+#include "SummonerKit/SkTactile.h"
 #include "ScribeWav.h"
 
 // Scribe's window, in the Grimoire look: category search, name fields, a colour-coded ribbon of the next file name,
@@ -29,6 +30,7 @@ private:
     {
         bool primary = false, lit = false;
         explicit Btn (const juce::String& t) : juce::Button (t) {}
+        sk::tactile::CornerFx corners { *this };
         void paintButton (juce::Graphics&, bool over, bool down) override;
     };
     struct CatModel;

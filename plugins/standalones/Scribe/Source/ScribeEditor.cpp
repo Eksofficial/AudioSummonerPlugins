@@ -25,6 +25,8 @@ namespace
 void ScribeEditor::Btn::paintButton (juce::Graphics& g, bool over, bool down)
 {
     auto r = getLocalBounds().toFloat();
+    corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
+    juce::ScopeGuard cornersLast { [&] { corners.paint (g, r.reduced (0.5f), grimoire::col::muted, ember, lit); } };
     if (! isEnabled()) g.setOpacity (0.4f);
     if (lit) { g.setColour (ember.withAlpha (0.28f)); g.fillRoundedRectangle (r.reduced (0.5f), 2.0f); }
     grimoire::button (g, down ? r.translated (0, 1) : r, getButtonText(), primary, over || down, 14.0f);

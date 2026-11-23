@@ -38,10 +38,13 @@ class AtButton : public juce::Button
 {
 public:
     explicit AtButton (const juce::String& t) : juce::Button (t) {}
+    sk::tactile::CornerFx corners { *this };
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
         const auto b = getLocalBounds().toFloat().reduced (0.5f);
         const auto acc = atui::gold();
+        corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
+        juce::ScopeGuard cornersLast { [&] { corners.paint (g, b, fab::dim, acc, getToggleState()); } };
         g.setColour (down ? acc.withAlpha (0.3f) : (over ? acc.withAlpha (0.14f) : juce::Colours::transparentBlack));
         g.fillRoundedRectangle (b, 4.0f);
         g.setColour (acc);

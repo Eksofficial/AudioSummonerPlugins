@@ -16,10 +16,13 @@ class PnTextButton : public juce::Button
 {
 public:
     explicit PnTextButton (const juce::String& t) : juce::Button (t) {}
+    sk::tactile::CornerFx corners { *this };
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
         const auto b = getLocalBounds().toFloat().reduced (0.5f);
         const auto acc = grimoire::on() ? grimoire::col::ember : fab::blue;
+        corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
+        juce::ScopeGuard cornersLast { [&] { corners.paint (g, b, fab::dim, acc, getToggleState()); } };
         g.setColour (down ? acc.withAlpha (0.3f) : (over ? acc.withAlpha (0.12f) : juce::Colours::transparentBlack));
         g.fillRoundedRectangle (b, 4.0f);
         g.setColour (acc);
@@ -54,6 +57,11 @@ public:
         g.setFont (valueFont);
         g.drawText (valueText, b.withHeight (14.0f), juce::Justification::centredRight, false);
         const float y = b.getBottom() - 7.0f, x0 = b.getX() + 4.0f, x1 = b.getRight() - 4.0f;
+        // ten detents: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
+        auto& tac = sk::tactile::of (*this);
+        tac.detents ((float) valueToProportionOfLength (getValue()), isMouseButtonDown());
+        sk::tactile::drawDetents (g, tac, x0, x1, y, fab::dim, fab::text);
+        const float lift = tac.bump * 2.2f;
         g.setColour (fab::track);
         g.fillRoundedRectangle (x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
         const juce::Colour acc = *accentRef;
@@ -61,7 +69,7 @@ public:
         sk::motion::drawHalo (g, { xv, y }, 6.0f, acc, mo.hot, mo.flash);
         g.setColour (isMouseOverOrDragging() ? acc.brighter (0.25f) : acc);
         g.fillRoundedRectangle (x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
-        g.fillEllipse (xv - 5.0f, y - 5.0f, 10.0f, 10.0f);
+        g.fillEllipse (xv - 5.0f, y - 5.0f - lift, 10.0f, 10.0f);
     }
 private:
     juce::String label, suffix;

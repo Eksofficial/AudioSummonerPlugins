@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <cmath>
 #include "SummonerKit/SkSigilUI.h"
+#include "SummonerKit/SkTactile.h"
 #include <functional>
 #include "Grimoire.h"
 #include "SkMotion.h"
@@ -106,6 +107,18 @@ public:
         const float endAngle = startA + pos * (endA - startA);
         const bool hot       = isMouseOverOrDragging();
         sk::motion::drawHalo (g, { cx, cy }, R + 2.0f, accent, mo.hot, mo.flash);
+
+        // a dial at its maximum gives off a few small runes (SkTactile.h); drawn last, over whichever knob this is
+        auto& tac = sk::tactile::of (*this);
+        {
+            const double steps = (getMaximum() - getMinimum()) / juce::jmax (1.0e-9, getInterval());
+            tac.maxed (steps > 12.0 && valueToProportionOfLength (getValue()) >= 0.995);
+        }
+        struct RuneOverlay
+        {
+            juce::Graphics& g; sk::tactile::State& st; juce::Point<float> c; float r; juce::Colour col;
+            ~RuneOverlay() { sk::tactile::drawRunes (g, st, c, r, startA, endA, 8.0f, col, fab::text); }
+        } runeOverlay { g, tac, { cx, cy }, R, accent };
 
         if (grimoire::on())
         {

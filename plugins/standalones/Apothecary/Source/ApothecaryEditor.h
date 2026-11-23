@@ -43,10 +43,13 @@ public:
     std::function<juce::Colour()> colour = [] { return apui::accent(); };
     float fontH = 10.0f;
     explicit ApButton (const juce::String& t) : juce::Button (t) {}
+    sk::tactile::CornerFx corners { *this };
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
         const auto b = getLocalBounds().toFloat().reduced (0.5f);
         const auto acc = isEnabled() ? colour() : fab::dim;
+        corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
+        juce::ScopeGuard cornersLast { [&] { corners.paint (g, b, fab::dim, acc, getToggleState()); } };
         g.setColour (down ? acc.withAlpha (0.35f) : (over ? acc.withAlpha (0.18f) : acc.withAlpha (0.06f)));
         g.fillRoundedRectangle (b, 4.0f);
         g.setColour (acc);
@@ -108,6 +111,11 @@ public:
         fab::fitText (g, label, top.withTrimmedRight (vw + 4.0f), juce::Justification::centredLeft, 0.7f);
 
         const float y = b.getBottom() - 5.0f, x0 = b.getX() + 5.0f, x1 = b.getRight() - 5.0f;
+        // ten detents: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
+        auto& tac = sk::tactile::of (*this);
+        tac.detents ((float) valueToProportionOfLength (getValue()), isMouseButtonDown());
+        sk::tactile::drawDetents (g, tac, x0, x1, y, fab::dim, fab::text);
+        const float lift = tac.bump * 2.2f;
         g.setColour (fab::track);
         g.fillRoundedRectangle (x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
         const juce::Colour acc = *accentRef;
@@ -118,10 +126,10 @@ public:
         if (grimoire::on())
         {
             juce::Path d;   // diamond thumb (design system: Slider)
-            d.addQuadrilateral (xv, y - 5.0f, xv + 5.0f, y, xv, y + 5.0f, xv - 5.0f, y);
+            d.addQuadrilateral (xv, y - lift - 5.0f, xv + 5.0f, y - lift, xv, y - lift + 5.0f, xv - 5.0f, y - lift);
             g.fillPath (d);
         }
-        else g.fillEllipse (xv - 4.5f, y - 4.5f, 9.0f, 9.0f);
+        else g.fillEllipse (xv - 4.5f, y - 4.5f - lift, 9.0f, 9.0f);
     }
 
 private:

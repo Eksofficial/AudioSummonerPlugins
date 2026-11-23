@@ -8,6 +8,7 @@
 #include "SkText.h"
 #include "Grimoire.h"
 #include "SkMotion.h"
+#include "SummonerKit/SkTactile.h"
 #include "SummonerKit/SkSigil.h"
 
 // Palette. Classic: soft light panel on the left (white knobs, pale-blue arcs)
@@ -134,6 +135,18 @@ public:
         const juce::Colour accent = *accentRef;
         const bool light = look == Look::light;
         const auto mo = sk::motion::animate (*this, (float) valueToProportionOfLength (getValue()), 0.002f);   // glides, glows, rings
+
+        // a dial at its maximum gives off a few small runes (SkTactile.h); drawn last, over whichever knob this is
+        auto& tac = sk::tactile::of (*this);
+        {
+            const double steps = (getMaximum() - getMinimum()) / juce::jmax (1.0e-9, getInterval());
+            tac.maxed (! inactive && steps > 12.0 && valueToProportionOfLength (getValue()) >= 0.995);
+        }
+        struct RuneOverlay
+        {
+            juce::Graphics& g; sk::tactile::State& st; juce::Point<float> c; float r; juce::Colour col;
+            ~RuneOverlay() { sk::tactile::drawRunes (g, st, c, r, startA, endA, 8.0f, col, mzui::text); }
+        } runeOverlay { g, tac, { (float) getWidth() * 0.5f, 18.0f + dia * 0.5f + 5.0f }, dia * 0.5f + 5.0f, accent };
 
         if (grimoire::on())
         {
@@ -271,6 +284,11 @@ public:
         const float x  = mo.v;
         const float y  = 30.0f;
         sk::motion::drawHalo (g, { x, y }, 9.0f, mzui::lightAccent, mo.hot, mo.flash);
+        // ten detents: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
+        auto& tac = sk::tactile::of (*this);
+        tac.detents ((float) valueToProportionOfLength (getValue()), isMouseButtonDown());
+        sk::tactile::drawDetents (g, tac, x0, x1, y, mzui::lightDim, mzui::lightAccent);
+        const float lift = tac.bump * 2.2f;
 
         if (grimoire::on())
         {
@@ -279,7 +297,7 @@ public:
             g.setColour (grimoire::col::ember);
             g.fillRect (x0, y - 1.0f, x - x0, 2.0f);
             juce::Path d;
-            d.addQuadrilateral (x, y - 8.0f, x + 6.0f, y, x, y + 8.0f, x - 6.0f, y);
+            d.addQuadrilateral (x, y - lift - 8.0f, x + 6.0f, y - lift, x, y - lift + 8.0f, x - 6.0f, y - lift);
             g.setColour (isMouseOverOrDragging() ? grimoire::col::emberHi : grimoire::col::ember);
             g.fillPath (d);
             return;
@@ -290,7 +308,7 @@ public:
         g.setColour (mzui::lightAccent);
         g.fillRoundedRectangle (x0, y - 1.5f, x - x0, 3.0f, 1.5f);
 
-        const auto thumb = juce::Rectangle<float> (16.0f, 16.0f).withCentre ({ x, y });
+        const auto thumb = juce::Rectangle<float> (16.0f, 16.0f).withCentre ({ x, y - lift });
         juce::Path tp;
         tp.addEllipse (thumb);
         juce::DropShadow (juce::Colour (0x55303a4c), 6, { 0, 2 }).drawForPath (g, tp);

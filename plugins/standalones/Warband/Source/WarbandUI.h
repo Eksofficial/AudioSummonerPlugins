@@ -8,6 +8,7 @@
 #include "Grimoire.h"
 #include "SkText.h"
 #include "SkMotion.h"
+#include "SummonerKit/SkTactile.h"
 #include "SummonerKit/SkSigilUI.h"
 
 #if __has_include ("BinaryData.h")
@@ -143,6 +144,12 @@ public:
             sk::motion::drawHalo (g, { sliderPos, cy }, 7.0f, wt::brass, mo.hot, mo.flash);
         }
 
+        // ten detents: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
+        auto& tac = sk::tactile::of (s);
+        tac.detents ((float) s.valueToProportionOfLength (s.getValue()), s.isMouseButtonDown());
+        sk::tactile::drawDetents (g, tac, (float) x, (float) (x + w), cy, wt::dim, wt::brass.brighter (0.3f));
+        const float lift = tac.bump * 2.2f;
+
         g.setColour (wt::border);
         g.fillRoundedRectangle ((float) x, cy - 2.0f, (float) w, 4.0f, 2.0f);
 
@@ -159,7 +166,7 @@ public:
         }
 
         g.setColour (wt::text);
-        g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ sliderPos, cy }));
+        g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ sliderPos, cy - lift }));
     }
 
     int getSliderThumbRadius (juce::Slider&) override { return 6; }
@@ -566,6 +573,8 @@ public:
             return;
         }
 
+        corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
+        juce::ScopeGuard cornersLast { [&] { corners.paint (g, b, wt::dim, wt::brass, on); } };
         g.setColour (down ? wt::brass.withAlpha (0.3f) : wt::panel);
         g.fillRoundedRectangle (b, 6.0f);
         g.setColour (on ? wt::alert : (over ? wt::brass : wt::line));
@@ -577,4 +586,5 @@ public:
 
 private:
     bool tab;
+    sk::tactile::CornerFx corners { *this };
 };

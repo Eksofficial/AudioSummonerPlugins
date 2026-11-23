@@ -732,10 +732,15 @@ void AtMini::paint (juce::Graphics& g)
     g.setColour (fab::text); fab::fitText (g, vt, top.withTrimmedLeft (top.getWidth() - vw), juce::Justification::centredRight, 0.75f);
     g.setColour (fab::dim); g.setFont (fab::caps (8.0f)); fab::fitText (g, label, top.withTrimmedRight (vw + 4.0f), juce::Justification::centredLeft, 0.7f);
     const float y = b.getBottom() - 5.0f, x0 = b.getX() + 5.0f, x1 = b.getRight() - 5.0f, xv = x0 + pos * (x1 - x0);
+    // ten detents: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
+    auto& tac = sk::tactile::of (*this);
+    tac.detents ((float) valueToProportionOfLength (getValue()), isMouseButtonDown());
+    sk::tactile::drawDetents (g, tac, x0, x1, y, fab::dim, fab::text);
+    const float lift = tac.bump * 2.2f;
     const auto acc = atui::gold();
     g.setColour (fab::track); g.fillRoundedRectangle (x0, y - 1.5f, x1 - x0, 3.0f, 1.5f);
     g.setColour (isMouseOverOrDragging() ? acc.brighter (0.25f) : acc); g.fillRoundedRectangle (x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
-    juce::Path d; d.addQuadrilateral (xv, y - 5.0f, xv + 5.0f, y, xv, y + 5.0f, xv - 5.0f, y); g.fillPath (d);   // a diamond thumb
+    juce::Path d; d.addQuadrilateral (xv, y - lift - 5.0f, xv + 5.0f, y - lift, xv, y - lift + 5.0f, xv - 5.0f, y - lift); g.fillPath (d);   // a diamond thumb
 }
 
 AtToggle::AtToggle (sk::SkProcessorBase& p, int paramIndex, const juce::String& labelText) : juce::Button (labelText), param (paramIndex), proc (p)

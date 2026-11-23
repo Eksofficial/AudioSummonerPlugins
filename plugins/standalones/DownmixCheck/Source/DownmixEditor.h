@@ -74,9 +74,12 @@ class DmxFixButton : public juce::Button
 {
 public:
     DmxFixButton() : juce::Button ("fix") {}
+    sk::tactile::CornerFx corners { *this };
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
         const auto r = getLocalBounds().toFloat().reduced (0.5f);
+        corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
+        juce::ScopeGuard cornersLast { [&] { corners.paint (g, r, fab::dim, fab::amber, getToggleState()); } };
         if (grimoire::on()) { grimoire::button (g, r, getButtonText(), true, over, 10.0f); return; }
         g.setColour (down ? fab::amber.withAlpha (0.55f) : (over ? fab::amber.withAlpha (0.35f) : fab::pillOff));
         g.fillRoundedRectangle (r, 5.0f);

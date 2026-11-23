@@ -14,10 +14,13 @@ public:
     std::function<juce::Colour()> accent = [] { return grimoire::on() ? grimoire::col::ember : fab::blue; };
     bool big = false;
     explicit LmButton (const juce::String& t) : juce::Button (t) {}
+    sk::tactile::CornerFx corners { *this };
     void paintButton (juce::Graphics& g, bool over, bool down) override
     {
         const auto b = getLocalBounds().toFloat().reduced (0.5f);
         const auto acc = isEnabled() ? accent() : fab::dim;
+        corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
+        juce::ScopeGuard cornersLast { [&] { corners.paint (g, b, fab::dim, acc, getToggleState()); } };
         g.setColour (down ? acc.withAlpha (0.35f) : (over ? acc.withAlpha (0.18f) : acc.withAlpha (big ? 0.10f : 0.0f)));
         g.fillRoundedRectangle (b, 5.0f);
         g.setColour (acc);

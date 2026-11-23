@@ -26,9 +26,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.4.3 | Gauntlet | 1.14.0 |
-| Upmix71 | 1.6.5 | Castbound | 1.14.0 |
-| Matterize | 1.5.6 | Leviathan | 1.12.0 |
-| Warband | 1.7.1 | Loot | 2.4.0 |
+| Upmix71 | 1.7.0 | Castbound | 1.14.0 |
+| Matterize | 1.6.0 | Leviathan | 1.12.0 |
+| Warband | 1.8.0 | Loot | 2.4.0 |
 | Beastiary | 1.15.0 | Lich | 1.20.0 |
 | Siegecraft | 2.4.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.16.0 |
@@ -79,17 +79,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.2.0 |
 | | | Puppeteer | 1.5.0 |
 | | |  |  |
-| | | Atlas | 1.7.0 |
+| | | Atlas | 1.8.0 |
 | | | Cataclysm | 1.3.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.4.5 | Behemoth | 1.11.0 |
-| Loudmark | 1.5.5 | | |
-| Apothecary | 1.3.5 | | |
-| Masonry | 1.13.0 | | |
-| Hollow | 1.12.0 | | |
-| Pan71 | 1.6.2 | Sieve | 1.9.0 |
+| DownmixCheck | 1.5.0 | Behemoth | 1.11.0 |
+| Loudmark | 1.6.0 | | |
+| Apothecary | 1.4.0 | | |
+| Masonry | 1.14.0 | | |
+| Hollow | 1.13.0 | | |
+| Pan71 | 1.7.0 | Sieve | 1.9.0 |
 | Conjure | 1.14.0 | | |
-| Scribe | 1.2.0 | | |
+| Scribe | 1.3.0 | | |
 
 ## Changelog
 
@@ -106,6 +106,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The window has a fifth card, V WHORL (Mix, Delay, Reverb, Pitch, Mod, Texture), and a second gear on the plate (left of the first) with a scrolling list of every other Whorl parameter: Delay Range and Time, Color and Motion, the alternate modes, the details, the tempo, the two LFOs, the follower, the random source and the 32 matrix amounts. Tail 14 s.
 - The 35 Whorl presets are in Slumber's list as "Whorl: ..." (the bed's Mix, Echo, Fog and Follow at 0 under them).
 - Tests (`t_slumber.cpp`): at Mix 0 it adds nothing, at Mix 60 its echo and reverb ring after the phrase (tail energy 79 against 0), the shared Freeze is finite, and every preset (the bed's and Whorl's) renders finite and bounded; the old checks pass; the stage costs nothing at its default.
+
+### Tactile controls for the standalones: Masonry 1.14.0, Hollow 1.13.0, Apothecary 1.4.0, Pan71 1.7.0, Atlas 1.8.0, Loudmark 1.6.0, DownmixCheck 1.5.0, Upmix71 1.7.0, Scribe 1.3.0, Matterize 1.6.0, Warband 1.8.0 (2026-11-24; compiled and drawn on Linux, not heard)
+- The same three touches as the kit plugins (`SkTactile.h`), in each plugin's own colours: ten detents on the mini sliders (Warband's sliders too), a few runes off a dial held at its maximum (`FabKnob`, Matterize's knobs), four corner runes on the text buttons. The pill switches, segmented switches and Matterize's power button are left as they are. QuickSolo71 has no sliders, dials or buttons of this kind and is unchanged.
 
 ### Temper 2.1.1 (2026-11-24; compiled and drawn on Linux, not heard)
 - The old anvil's look is back on the window: soot, bone and sage green, the gold stipple card on the plate and the stipple anvil that throws sparks on a sharp rise in the level and glows with it (the pink console and the tape reels are gone). The four streams are coloured ember, sage, bone and steel.
