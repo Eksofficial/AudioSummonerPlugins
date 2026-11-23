@@ -22,7 +22,7 @@ namespace plt
     class Dsp
     {
     public:
-        static constexpr int kPings = 64, kCreaks = 4, kModes = 4;
+        static constexpr int kPings = 64, kCreaks = 4, kModes = 4, kBursts = 10;
 
         struct View
         {
@@ -69,8 +69,10 @@ namespace plt
             limiter.reset();
             for (auto& p : pings) p.on = false;
             for (auto& c : creaks) c.on = false;
+            for (auto& b : bursts) b.on = false;
             for (auto& v : svoices) v.on = false;
             for (auto& b : bp) b.reset();
+            for (auto& b : bpLo) b.reset();
             envOut.v = 0.0; outLvl = 0.0;
             ctl = 0; act = 0.0; nextPulse = 0; sideNow = 1; cooldown = 0; fast = slow = 0.0;
             pendingStep = false; stepPrev = false; lastAge = 99.0; lastStrength = 0.0; pulses = 0;
@@ -152,11 +154,18 @@ namespace plt
                     holdCount = holdN;
                     for (int c = 0; c < 2; ++c) { const double u = rng.uni(); hold[c] = 0.25 + 0.75 * u * u; }
                 }
+                // 1.7: a second, lower layer of the rustle (the cloth or leather swishing underneath) with its own slower gate
+                if (--holdLoCount <= 0)
+                {
+                    holdLoCount = holdN * 2 + 3;
+                    for (int c = 0; c < 2; ++c) { const double u = rng.uni(); holdLo[c] = 0.2 + 0.8 * u * u; }
+                }
                 double r[2];
                 for (int c = 0; c < 2; ++c)
                 {
                     gate[c] += (hold[c] - gate[c]) * 0.2;
-                    r[c] = bp[c].process (rng.bip()) * gate[c];
+                    gateLo[c] += (holdLo[c] - gateLo[c]) * 0.08;
+                    r[c] = bp[c].process (rng.bip()) * gate[c] * (1.0 - 0.3 * loMix) + bpLo[c].process (rng.bip()) * gateLo[c] * loMix * loGain;
                 }
                 const double mono = 0.5 * (r[0] + r[1]), w = prm[pWidth] * 0.01;
                 const double a = std::pow (std::min (1.5, act), 1.4) * rustleG * 0.55;
@@ -165,6 +174,7 @@ namespace plt
             }
             for (auto& p : pings) if (p.on) tickPing (p);
             for (auto& c : creaks) if (c.on) tickCreak (c);
+            for (auto& b : bursts) if (b.on) tickBurst (b);
             for (auto& v : svoices) if (v.on) tickSample (v);
 
             bus.dryL += inL * dryG;
@@ -230,16 +240,31 @@ namespace plt
             double click = 0.0, clickLp = 0.0, clickC = 0.5, clickS = 0.0;
             sk::Pan pan;
         };
+        // 1.7: a creak is stick-slip friction: the surface sticks, then slips, and each slip rings the body of the thing (two modes).
+        // The slips come at a rate that glides and jitters, which is why a creak is rough and never a clean tone.
         struct Creak
         {
             bool on = false;
-            double ph = 0.0, f = 800.0, glide = 1.0, env = 0.0, envInc = 0.0, amp = 0.0;
+            double ph = 0.0, f = 800.0, glide = 1.0, env = 0.0, envInc = 0.0, amp = 0.0, jit = 0.0;
+            sk::Resonator r1, r2;
+            sk::Pan pan;
+        };
+        // a short swept burst of noise with an envelope: a scrape of steel, a slap of leather, a flap of cloth, a buckle's tick
+        struct Burst
+        {
+            bool on = false;
+            int wait = 0, age = 0, len = 0, attN = 1;
+            double env = 0.0, dec = 0.99, amp = 0.0, f = 1000.0, fk = 1.0, q = 1.0;
+            sk::Biquad bp;
             sk::Pan pan;
         };
 
         void reseed()
         {
             rng.seed (1u + (unsigned) std::lround (prm[pSeed]) * 2654435761u);
+            // 1.7: this wearer's habits: how often a movement is firm, loose and rattling, or heavy
+            pers[0] = rng.range (0.4, 1.0); pers[1] = rng.range (0.1, 0.7); pers[2] = rng.range (0.1, 0.7);
+            curVar = 0;
         }
 
         void rebuildPans()
@@ -259,6 +284,10 @@ namespace plt
             lastAge = 0.0; lastStrength = s; ++pulses;
             act = std::max (act, s);
 
+            {   // 1.7: firm, loose and rattling, or heavy: by this wearer's habits
+                const double tot = pers[0] + pers[1] + pers[2], u = rng.uni() * tot;
+                curVar = u < pers[0] ? 0 : (u < pers[0] + pers[1] ? 1 : 2);
+            }
             const int n = std::max (1, (int) std::lround (g.rate * s * (0.4 + loose * 2.0) * (0.6 + 0.8 * rng.uni())));
             const double spreadS = (0.015 + loose * 0.11) * sr;
             const double crowd = 1.0 / std::sqrt (0.5 * n + 0.5);   // a dense cluster is not louder in proportion
@@ -267,6 +296,10 @@ namespace plt
                 const int wait = k == 0 ? 0 : (int) (spreadS * rng.uni());
                 spawnPing (g, s * (k == 0 ? 1.0 : 0.3 + 0.6 * rng.uni()) * crowd, wait);
             }
+            if (curVar == 1)   // the gear settles and rattles again a moment later
+                for (int k = 0, m = std::min (6, n + 1); k < m; ++k)
+                    spawnPing (g, s * 0.3 * (0.4 + 0.6 * rng.uni()) * crowd, (int) ((0.05 + 0.12 * rng.uni() + (0.01 + loose * 0.1) * rng.uni()) * sr));
+            extras ((int) std::lround (prm[pGear]), std::min (1.0, s));
             const double wear = prm[pWear] * 0.01;
             if (g.creak > 0.0 && rng.uni() < std::min (1.0, g.creak * (0.25 + 1.2 * wear) * (0.5 + s)))
                 spawnCreak (g, s);
@@ -290,9 +323,14 @@ namespace plt
             pg = Ping{};
             pg.on = true; pg.wait = wait; pg.nm = g.nm;
             const double w = prm[pWeight] * 0.01, wear = prm[pWear] * 0.01;
-            const double fk = std::pow (2.0, -(w - 0.5) * 1.0) * (1.0 + g.spread * rng.bip()) * (1.0 + 0.02 * strength);
-            const double dk = (0.6 + 0.8 * w) * (1.0 - 0.45 * wear);
-            const double lvl = strength * g.level * (0.25 + 0.75 * w);
+            const double fk = std::pow (2.0, -(w - 0.5) * 1.0) * (1.0 + g.spread * rng.bip()) * (1.0 + 0.02 * strength) * (curVar == 2 ? 0.88 : 1.0);
+            const double dk = (0.6 + 0.8 * w) * (1.0 - 0.45 * wear) * (curVar == 2 ? 1.3 : 1.0);
+            const double lvl = strength * g.level * (0.25 + 0.75 * w) * (curVar == 2 ? 1.15 : 1.0);
+            // 1.7: the contact lasts a moment (a Hann force pulse; harder and faster means shorter, a softer thing means longer), so it
+            // excites the high modes less than the low ones: the spectrum of that pulse is applied to each mode
+            static const double soft[kNumGears] = { 1.0, 0.7, 1.6, 2.2, 0.6, 0.8, 0.7, 1.4 };
+            const int gi = (int) std::lround (prm[pGear]);
+            const double tcRel = 0.12 * soft[gi < 0 ? 0 : (gi >= kNumGears ? kNumGears - 1 : gi)] * std::pow (std::max (0.2, strength), -0.2) * (0.8 + 0.4 * w) * (curVar == 2 ? 1.25 : 1.0);
             for (int k = 0; k < g.nm; ++k)
             {
                 const double f = g.f[k] * fk * (1.0 + 0.03 * rng.bip());
@@ -300,7 +338,7 @@ namespace plt
                 pg.c[k] = std::cos (ph); pg.s[k] = std::sin (ph);
                 pg.rc[k] = std::cos (om); pg.rs[k] = std::sin (om);
                 const double hiLoss = 1.0 - 0.5 * wear * (g.nm > 1 ? (double) k / (g.nm - 1) : 0.0);
-                pg.a[k] = lvl * g.amp[k] * hiLoss * (0.5 + 0.5 * rng.uni()) * 0.35;
+                pg.a[k] = lvl * g.amp[k] * hiLoss * (0.5 + 0.5 * rng.uni()) * 0.35 * hannMag (tcRel * f / std::max (60.0, g.f[0] * fk));
                 pg.dec[k] = std::exp (-1.0 / (std::max (0.003, g.dec[k] * dk) * sr));
             }
             pg.clickLeft = (int) (0.003 * sr);
@@ -310,6 +348,83 @@ namespace plt
             const double x = (0.55 * sideNow + 0.9 * rng.bip()) * width;   // feet to one side, the rest across the body
             const double xc = std::max (-1.0, std::min (1.0, x));
             spatial.placePan (pg.pan, std::asin (xc) * 0.9, 0.0, xc);
+        }
+
+        // |spectrum| of a Hann pulse of length T at frequency f, x = f * T (1 at 0 Hz, 0.5 at x = 1, then falling)
+        static double hannMag (double x)
+        {
+            if (x < 1.0e-4) return 1.0;
+            const double d = 1.0 - x * x;
+            if (std::abs (d) < 1.0e-3) return 0.5;
+            const double px = sk::pi * x;
+            return std::abs (std::sin (px) / px / d);
+        }
+
+        // 1.7: a thing that is dropped or shaken bounces: the gaps shrink by the restitution each time (coins, chain links, keys)
+        void cascade (const GearDef& g, double s, int bounces, double restitution, double gap)
+        {
+            double t = gap, a = s * 0.3;
+            for (int k = 0; k < bounces; ++k)
+            {
+                spawnPing (g, a, (int) (t * sr));
+                t += gap * std::pow (restitution, k + 1); a *= restitution * 1.05;
+            }
+        }
+
+        void spawnBurst (double f0, double f1, double q, double attS, double tauS, double lenS, double amp, double waitS, double x)
+        {
+            Burst* b = nullptr;
+            for (auto& q2 : bursts) if (! q2.on) { b = &q2; break; }
+            if (b == nullptr) return;
+            const double dull = 1.0 - 0.3 * prm[pWear] * 0.01;   // worn gear is duller
+            f0 *= dull; f1 *= dull;
+            *b = Burst{};
+            b->on = true; b->wait = (int) (waitS * sr); b->len = std::max (16, (int) (lenS * sr));
+            b->f = f0; b->q = q; b->bp.bandpass (sr, f0, q);
+            b->fk = std::pow (f1 / f0, 32.0 / std::max (64.0, lenS * sr));
+            b->attN = std::max (1, (int) (attS * sr)); b->dec = std::exp (-1.0 / (std::max (0.0005, tauS) * sr));
+            b->amp = amp * std::sqrt (q * sr / f0) * 0.3 * 0.1;
+            const double xc = std::max (-1.0, std::min (1.0, x));
+            spatial.placePan (b->pan, std::asin (xc) * 0.9, 0.0, xc);
+        }
+
+        // 1.7: the small events of a movement: a scrape of plate on plate, a slap of leather, a flap of cloth, a buckle's tick
+        void extras (int gear, double s)
+        {
+            const double width = prm[pWidth] * 0.01, wear = prm[pWear] * 0.01;
+            auto X = [&] { return (0.55 * sideNow + 0.9 * rng.bip()) * width; };
+            switch (gear)
+            {
+                case gPlate:   // plates sliding over each other: a rising shing
+                    if (rng.chance (0.28 * s)) spawnBurst (rng.range (1400.0, 2200.0), rng.range (3200.0, 5200.0), 4.0, 0.012, 0.05, rng.range (0.09, 0.2), 0.3 * s, rng.range (0.0, 0.05), X());
+                    break;
+                case gMail:    // links pulled across links
+                    if (rng.chance (0.3 * s)) spawnBurst (rng.range (3500.0, 5000.0), rng.range (6000.0, 8500.0), 2.0, 0.02, 0.06, rng.range (0.1, 0.22), 0.2 * s, rng.range (0.0, 0.06), X());
+                    if (rng.chance (0.2)) cascade (gearDef (gMail), s * 0.7, 3, 0.62, rng.range (0.015, 0.035));
+                    break;
+                case gLeather: // a strap slapping and the leather creasing
+                    if (rng.chance (0.4 * s)) spawnBurst (rng.range (250.0, 600.0), rng.range (180.0, 400.0), 0.8, 0.002, 0.014, 0.08, 0.5 * s, rng.range (0.0, 0.04), X());
+                    if (rng.chance (0.3 * wear + 0.1)) spawnBurst (rng.range (900.0, 1600.0), rng.range (600.0, 1200.0), 2.5, 0.01, 0.03, 0.12, 0.16 * s, rng.range (0.02, 0.1), X());
+                    break;
+                case gCloth:   // a flap and a snap of the cloth
+                    if (rng.chance (0.5 * s)) spawnBurst (rng.range (500.0, 1000.0), rng.range (1800.0, 3200.0), 0.7, 0.012, 0.04, 0.16, 0.45 * s, rng.range (0.0, 0.06), X());
+                    if (rng.chance (0.25 * s)) spawnBurst (rng.range (2000.0, 3500.0), rng.range (1200.0, 2000.0), 1.2, 0.001, 0.01, 0.05, 0.3 * s, rng.range (0.08, 0.2), X());
+                    break;
+                case gCoins:   // the purse is shaken: coins fall back onto each other
+                    if (rng.chance (0.55)) cascade (gearDef (gCoins), s, 3 + rng.below (4), rng.range (0.55, 0.72), rng.range (0.02, 0.05));
+                    break;
+                case gChains:  // links run over each other and the slack drops
+                    if (rng.chance (0.4 * s)) spawnBurst (rng.range (2500.0, 4000.0), rng.range (1500.0, 2500.0), 1.6, 0.02, 0.08, rng.range (0.15, 0.3), 0.22 * s, rng.range (0.0, 0.08), X());
+                    if (rng.chance (0.4)) cascade (gearDef (gChains), s * 0.8, 3 + rng.below (3), rng.range (0.6, 0.75), rng.range (0.025, 0.06));
+                    break;
+                case gKeys:    // the ring settles
+                    if (rng.chance (0.5)) cascade (gearDef (gKeys), s, 3 + rng.below (3), rng.range (0.6, 0.78), rng.range (0.02, 0.045));
+                    break;
+                default:       // satchel: a buckle's two ticks, the flap of the bag, the bottles clinking
+                    if (rng.chance (0.35 * s)) { const double f = rng.range (2800.0, 4200.0), t0 = rng.range (0.0, 0.05); spawnBurst (f, f, 14.0, 0.0005, 0.006, 0.03, 0.4 * s, t0, X()); spawnBurst (f * 1.4, f * 1.4, 14.0, 0.0005, 0.005, 0.03, 0.3 * s, t0 + rng.range (0.015, 0.04), X()); }
+                    if (rng.chance (0.3 * s)) spawnBurst (rng.range (300.0, 700.0), rng.range (200.0, 400.0), 0.8, 0.003, 0.02, 0.1, 0.4 * s, rng.range (0.0, 0.05), X());
+                    break;
+            }
         }
 
         void spawnCreak (const GearDef& g, double s)
@@ -326,11 +441,21 @@ namespace plt
             Creak& cr = *c;
             cr = Creak{};
             cr.on = true;
-            cr.f = g.creakHz * (0.7 + 0.8 * rng.uni()) * (1.0 - 0.3 * (prm[pWeight] * 0.01 - 0.5));
+            const double body = g.creakHz * (0.7 + 0.8 * rng.uni()) * (1.0 - 0.3 * (prm[pWeight] * 0.01 - 0.5));
+            cr.f = rng.range (90.0, 340.0) * (0.8 + 0.4 * (1.0 - prm[pWeight] * 0.01));   // the slip rate
             cr.glide = 1.0 + (rng.bip() * 0.00012);
             const double len = 0.08 + 0.22 * rng.uni();
             cr.envInc = 1.0 / (len * sr);
             cr.amp = 0.06 * std::min (1.0, s) * (0.4 + 0.6 * prm[pWear] * 0.01 + 0.3 * g.creak);
+            {   // the body of the thing: two modes
+                auto mode = [&] (sk::Resonator& r, double hz, double dec)
+                {
+                    const double rr = std::exp (-6.9078 / (dec * sr));
+                    r.reset(); r.set (sr, std::min (hz, sr * 0.44), dec, 0.5 / (1.0 - rr));
+                };
+                mode (cr.r1, body, 0.02 + 0.015 * rng.uni());
+                mode (cr.r2, body * rng.range (1.9, 2.7), 0.012);
+            }
             const double xc = std::max (-1.0, std::min (1.0, rng.bip() * prm[pWidth] * 0.01));
             spatial.placePan (cr.pan, std::asin (xc) * 0.9, 0.0, xc);
         }
@@ -360,13 +485,25 @@ namespace plt
 
         inline void tickCreak (Creak& c)
         {
-            c.ph += c.f / sr; c.ph -= std::floor (c.ph);
+            c.ph += c.f * (1.0 + c.jit) / sr; c.ph -= std::floor (c.ph);
             c.f *= c.glide;
             c.env += c.envInc;
             if (c.env >= 1.0) { c.on = false; return; }
             const double e = std::sin (sk::pi * c.env);
-            const double y = (std::sin (sk::twoPi * c.ph) + 0.35 * std::sin (sk::twoPi * 2.0 * c.ph)) * e * e * c.amp;
+            // (the sine's phase is now the stick-slip clock: each wrap is a slip)
+            double x = 0.0;
+            if (c.ph < c.f / sr) { c.jit = 0.05 * rng.bip(); x = (0.5 + 0.5 * rng.uni()) * e * e * c.amp * 0.35; }
+            const double y = c.r1.process (x) + 0.6 * c.r2.process (x);
             bus.add (y, c.pan);
+        }
+
+        inline void tickBurst (Burst& b)
+        {
+            if (b.wait > 0) { --b.wait; return; }
+            if (b.age < b.attN) b.env = (double) (b.age + 1) / b.attN; else b.env *= b.dec;
+            if ((b.age & 31) == 0 && b.fk != 1.0) { b.f = std::min (sr * 0.4, b.f * b.fk); b.bp.bandpass (sr, b.f, b.q); }
+            bus.add (b.bp.process (rng.bip()) * b.env * b.amp, b.pan);
+            if (++b.age >= b.len || (b.age > b.attN && b.env < 1.0e-4)) b.on = false;
         }
 
         //----------------------------------------------------------------------
@@ -430,6 +567,14 @@ namespace plt
             actDecay = std::exp (-1.0 / (g.actTime * (0.7 + 0.6 * P (pLoose) * 0.01) * sr));
             holdN = std::max (4, (int) (sr / g.grainHz));
             for (int c = 0; c < 2; ++c) bp[c].bandpass (sr, g.rustleHz * (1.0 - 0.25 * P (pWear) * 0.01), g.rustleQ);
+            // 1.7: the lower layer sits an octave and a bit under (more for cloth, leather and satchel, less for metal)
+            {
+                const int gi = (int) std::lround (P (pGear));
+                static const double lo[kNumGears] = { 0.25, 0.1, 0.45, 0.5, 0.1, 0.2, 0.15, 0.4 };
+                loMix = lo[gi < 0 ? 0 : (gi >= kNumGears ? kNumGears - 1 : gi)];
+                for (int c = 0; c < 2; ++c) bpLo[c].bandpass (sr, g.rustleHz * 0.4 * (1.0 - 0.25 * P (pWear) * 0.01), 0.8);
+                loGain = 1.7;
+            }
             snap = false;
         }
 
@@ -437,12 +582,15 @@ namespace plt
         std::array<float, kNumParams> prm {};
         std::array<Ping, kPings> pings;
         std::array<Creak, kCreaks> creaks;
+        std::array<Burst, kBursts> bursts;
         sk::Rng rng;
         sk::Limiter limiter;
         sk::Spatial spatial;
         sk::Bus bus;
         sk::Pan panBedL, panBedR;
-        sk::Biquad bp[2];
+        sk::Biquad bp[2], bpLo[2];
+        double holdLo[2] {}, gateLo[2] {}, loMix = 0.3, loGain = 1.0, pers[3] = { 0.7, 0.4, 0.4 };
+        int holdLoCount = 0, curVar = 0;
         sk::Env envOut;
         int ctl = 0, nextPulse = 0, sideNow = 1, cooldown = 0, holdN = 32, holdCount = 0, pulses = 0;
         bool pendingStep = false, stepPrev = false, playing = false, snap = true;

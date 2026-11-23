@@ -71,7 +71,7 @@ namespace wyf
             for (auto& l : lp2) l.s = 0.0;
             for (auto& h : hp) h.reset();
             walkTimer = 0; wasWalking = false; holdoff = 0; lastGo = false; pendingStep = false;
-            nextFoot = 0; ctl = 0; sinceStep = 99.0; lastIdx = -1000000;
+            nextFoot = 0; ctl = 0; sinceStep = 99.0; lastIdx = -1000000; pack = 0.0;
             dg = -1.0;
             dirty = true;
         }
@@ -391,7 +391,7 @@ namespace wyf
         struct Voice
         {
             bool on = false, sweep = false, useLp = false;
-            int kind = 0, shape = 0, delay = 0, n = 0, len = 1, lane = 0, att = 1, nres = 0;
+            int kind = 0, shape = 0, delay = 0, n = 0, len = 1, lane = 0, att = 1, nres = 0, pulse = 0;
             double amp = 0, env = 1, dec = 0.99, mix2 = 0, f0 = 1000, f1 = 1000, q = 1, amHz = 0, amPh = 0;
             double ph = 0, glide = 1, gd = 0.99, pos = 0, inc = 1, sign = 1;
             sk::Biquad bp, bp2;
@@ -440,7 +440,7 @@ namespace wyf
 
         // impulse through modes: f[], decay[] and gain[]
         template <size_t N>
-        Voice* modalV (std::array<Voice, N>& a, int delay, int lane, double amp, int nr, const double* f, const double* dec, const double* g, double exHz)
+        Voice* modalV (std::array<Voice, N>& a, int delay, int lane, double amp, int nr, const double* f, const double* dec, const double* g, double exHz, double pulseMs = 0.0)
         {
             Voice* v = alloc (a);
             if (v == nullptr) return nullptr;
@@ -450,6 +450,9 @@ namespace wyf
             v->ex.c = sk::lpCoef (exHz, sr); v->ex.s = 0.0;
             v->len = std::max (16, (int) (mx * 1.05 * sr));
             v->sign = rng.chance (0.5) ? 1.0 : -1.0;
+            // 1.5: a contact is a force pulse of finite length (a Hann pulse), not an impulse: a soft or heavy contact lasts longer and
+            // so excites the high modes less, which is what makes a sole soft or hard
+            if (pulseMs > 0.0) { v->pulse = std::max (3, (int) (pulseMs * 0.001 * sr)); v->len += v->pulse; }
             v->amp = amp; v->delay = std::max (0, delay); v->lane = lane;
             return v;
         }
@@ -503,7 +506,9 @@ namespace wyf
                 }
                 case 1:
                 {
-                    const double e = v.ex.process (n == 0 ? v.sign : 0.0);
+                    double x = n == 0 ? v.sign : 0.0;
+                    if (v.pulse > 0) x = n < v.pulse ? v.sign * (0.5 - 0.5 * std::cos (sk::twoPi * (n + 0.5) / v.pulse)) * (2.0 / v.pulse) : 0.0;
+                    const double e = v.ex.process (x);
                     for (int m = 0; m < v.nres; ++m) y += v.res[m].process (e) * v.rg[m];
                     if (v.mix2 > 0.0) { v.env *= v.dec; y += v.mix2 * v.bp2.process (rng.bip() * v.env); }
                     break;
@@ -548,6 +553,9 @@ namespace wyf
             footPit[0] = -s * b; footPit[1] = s * (0.5 + 0.5 * b);
             footTime[0] = s * c; footTime[1] = -s * c;
             nextFoot = rng.chance (0.5) ? 1 : 0;
+            // 1.5: this walker's habits: how often a step is firm, scuffed or crisp
+            pers[0] = rng.range (0.4, 1.0); pers[1] = rng.range (0.1, 0.7); pers[2] = rng.range (0.1, 0.7);
+            pack = 0.0; curVar = 0;
         }
 
         double gauss() { return sk::clampd ((rng.uni() + rng.uni() + rng.uni() + rng.uni() - 2.0) * 1.732, -2.2, 2.2); }
@@ -559,7 +567,13 @@ namespace wyf
         {
             const int foot = footOverride >= 0 ? footOverride : nextFoot;
             nextFoot = foot ^ 1;
+            pack *= std::exp (-std::min (30.0, sinceStep) / 6.0);   // loose ground packs down under you and loosens again
             ++stepCount; lastFoot = foot; sinceStep = 0.0;
+            {   // 1.5: firm, scuffed or crisp, by this walker's habits
+                const double tot = pers[0] + pers[1] + pers[2];
+                const double u = rng.uni() * tot;
+                curVar = u < pers[0] ? 0 : (u < pers[0] + pers[1] ? 1 : 2);
+            }
             const GaitDef& G = gaitTab (gait);
 
             double heelA = G.heel, toeA = G.toe, gap = G.gapMs * 0.001, f = G.force;
@@ -602,6 +616,7 @@ namespace wyf
             // later in the step: drag, lift
             if (drag) dragScuff (F, dToe + (int) (0.03 * sr), foot, pitch);
             lift (F, d0 + (int) (std::min (0.6, curInterval * 0.82) * sr), foot, lane, pitch);
+            pack += 0.3 * (1.0 - pack) * std::min (1.0, F);
             // leather speaks as the weight rolls on
             const Shoe& S = shoeTab (footwear);
             const double creakP = S.creak * creakMult() * (0.4 + 0.6 * F);
@@ -630,11 +645,26 @@ namespace wyf
             const bool rec = recLen > 0 && recMix > 0.0;
             const double recK = rec ? recMix : 0.0;
             if (rec) playRecorded (heel, delay, a, pitch, lane);
+            // a scuffed step drags the sole in before it lands
+            if (curVar == 1 && heel)
+                noiseV (voices, rng.range (900.0, 2500.0), 0.8, 0.02, 0.006, 0.07, a * 0.3 * shoeAmt * (S.loose ? 0.5 : 1.0), std::max (0, delay - (int) (0.012 * sr)), lane);
             thump (heel, delay, a * (1.0 - 0.8 * recK), pitch, lane);
             footwearContact (heel, delay, a * (1.0 - recK), pitch, foot, lane);
             if (S.loose) looseContact (heel, delay, a, pitch, foot, lane);
             else hardContact (heel, delay, a * (1.0 - 0.5 * recK), pitch, foot, lane);
+            // a crisp step lands twice, a hair apart (the heel rocks)
+            if (curVar == 2 && ! S.loose)
+                hardContact (heel, delay + (int) (rng.range (0.003, 0.009) * sr), a * 0.3, pitch * rng.range (1.02, 1.08), foot, lane);
             splash (heel, delay, a, lane);
+        }
+
+        // 1.5: how long a contact lasts (ms): a Hertz contact, T ~ m^0.4 v^-0.2, longer on soft shoes and soft ground
+        double contactMs (bool heel, double a, double surfScale) const
+        {
+            static const double shoeMs[kNumFootwear] = { 2.2, 1.4, 0.5, 0.35, 1.0, 0.6 };
+            static const double surfK[kNumSurfaces] = { 1.4, 1.4, 1.5, 1.4, 1.5, 1.5, 0.75, 1.2, 0.7, 0.7, 0.8, 0.75 };
+            const double vk = curVar == 1 ? 1.5 : (curVar == 2 ? 0.65 : 1.0);
+            return shoeMs[footwear] * surfK[surface] * surfScale * vk * std::pow (std::max (0.4, mass), 0.4) * std::pow (std::max (0.15, a), -0.2) * (heel ? 1.0 : 0.8);
         }
 
         void playRecorded (bool heel, int delay, double a, double pitch, int lane)
@@ -683,7 +713,10 @@ namespace wyf
                 const double fk = H.knockHz * pitch * (1.2 - 0.3 * w) * rng.range (0.9, 1.12);
                 const double dk = H.knockMs * 0.001 * rng.range (0.8, 1.2);
                 const double f[1] = { fk }, d[1] = { dk }, g[1] = { 1.0 };
-                modalV (voices, delay, lane, a * H.knockAmt * shoeAmt * 0.4 * (S.loose ? 0.6 : 0.5) * (heel ? 1.0 : 0.7), 1, f, d, g, 2500.0);
+                modalV (voices, delay, lane, a * H.knockAmt * shoeAmt * 0.4 * (S.loose ? 0.6 : 0.5) * (heel ? 1.0 : 0.7), 1, f, d, g, 2500.0, contactMs (heel, a, 1.0) * 1.2);
+            // 1.5: a second layer under the click, by the step's variant: a dull thud when scuffed, a bright tick when crisp
+            if (curVar == 1) noiseV (voices, rng.range (250.0, 500.0), 0.8, 0.02, 0.002, 0.08, a * 0.35 * H.amt * shoeAmt, delay, lane);
+            else if (curVar == 2) noiseV (voices, rng.range (5000.0, 8000.0), 2.0, 0.0015, 0.0001, 0.01, a * 0.25 * H.amt * shoeAmt * H.bright, delay, lane);
             }
             // hobnails: a few bright ticks, hard ground rings them
             if (H.nails)
@@ -796,13 +829,14 @@ namespace wyf
             const double vary = (surface == sCobbles ? 0.22 : (surface == sStone ? 0.08 : 0.04));
             const double base = S.mBase * pitch * (1.18 - 0.3 * w) * std::exp (vary * (rng.uni() * 2.0 - 1.0));
             double f[6], d[6], g[6];
+            const double morph = 1.0 + 0.035 * gauss();   // 1.5: the plank or slab never rings with exactly the same stretch twice
             for (int m = 0; m < 6; ++m)
             {
-                f[m] = base * S.mRatio[m] * rng.range (0.97, 1.03);
+                f[m] = base * std::pow (S.mRatio[m], morph) * rng.range (0.97, 1.03);
                 d[m] = S.mDecay * (1.0 - 0.45 * wet) * (heel ? 1.0 : 0.8) * rng.range (0.8, 1.3) / (1.0 + 0.4 * m);
                 g[m] = S.mGain[m] * std::pow (bright, 0.55 * m);
             }
-            modalV (voices, delay, lane, amp, 6, f, d, g, 1500.0 + 9000.0 * bright);
+            modalV (voices, delay, lane, amp, 6, f, d, g, 1500.0 + 9000.0 * bright, contactMs (heel, a, 1.0));
             // the surface's own short tail (no room)
             if (S.tailAmt > 0.0)
             {
@@ -830,7 +864,8 @@ namespace wyf
             const double amp = a * S.gAmp * texAmt * S.level * (heel ? 1.0 : 0.8);
             if (amp < 1.0e-5) return;
             const double dur = S.durMs * 0.001 * (0.7 + 0.6 * w) * (heel ? 1.0 : 0.7) * rng.range (0.85, 1.15);
-            const double peak = S.rate * (0.5 + 1.0 * w) * rng.range (0.85, 1.15);
+            // 1.5: the harder you step, the more ground is crushed (more grains); ground you have just packed crunches brighter and denser
+            const double peak = S.rate * (0.5 + 1.0 * w) * rng.range (0.85, 1.15) * std::pow (sk::clampd (a / 0.7, 0.3, 2.0), 0.6) * (1.0 + 0.25 * pack);
             if (surface == sMud)
             {
                 startStream (3, lane, delay, dur, peak, 0.1, amp, pitch);
@@ -840,7 +875,7 @@ namespace wyf
                 if (v != nullptr) { v->shape = 1; v->sweep = true; v->f0 = f0; v->f1 = rng.range (500.0, 900.0); v->q = 3.5; v->amHz = rng.range (14.0, 24.0); }
                 return;
             }
-            startStream (0, lane, delay, dur, peak, S.att, amp, pitch);
+            startStream (0, lane, delay, dur, peak, S.att, amp, pitch * (1.0 + 0.08 * pack));
             if (S.hiss > 0.0)
             {
                 const double tau = dur * 0.35;
@@ -882,6 +917,38 @@ namespace wyf
             }
             if (H.flop)
                 noiseV (voices, rng.range (2400.0, 3400.0), 1.0, 0.008, 0.001, 0.05, a * 0.5 * shoeAmt * (surf().loose ? 0.4 : 1.0), delay, lane);
+            debris (a, delay, lane, pitch);
+            // wet ground lets go with a suck and a plip
+            if (wet > 0.25 && surface != sMud && rng.chance (wet))
+            {
+                const double f0 = rng.range (180.0, 320.0);
+                Voice* v = noiseV (voices, f0, 3.0, 1.0, 0.006, rng.range (0.08, 0.16), a * 0.5 * wet * texAmt, delay, lane);
+                if (v != nullptr) { v->shape = 1; v->sweep = true; v->f0 = f0; v->f1 = f0 * rng.range (2.2, 3.5); v->q = 3.0; v->amHz = rng.range (16.0, 28.0); }
+                blipV (voices, f0 * 1.6, f0 * 3.8, 0.04, 0.03, a * 0.25 * wet, delay + (int) (rng.range (0.05, 0.12) * sr), lane);
+            }
+        }
+
+        // 1.5: what the foot throws as it leaves. Loose ground: a flick of grains. Hard ground: a pebble skitters, bouncing with the
+        // gaps shrinking by a restitution of about 0.6 (a ball bouncing).
+        void debris (double a, int delay, int lane, double pitch)
+        {
+            const Surf& S = surf();
+            if (S.loose)
+            {
+                // (heavy and bare feet dig and fling it; a sole that slips over the top does not)
+                if (surface != sMud && (footwear == fHobnail || footwear == fPlate || footwear == fBarefoot)) startStream (0, lane, delay, 0.1 + 0.06 * rng.uni(), S.rate * 0.6, 0.15, a * S.gAmp * 0.22 * texAmt * S.level, pitch * 1.15);
+                return;
+            }
+            if (surface == sWood || surface == sPlate || ! rng.chance (0.55)) return;
+            const int nb = 3 + rng.below (3);
+            double gap = rng.range (0.025, 0.06), t = rng.range (0.0, 0.03), amp = a * rng.range (0.05, 0.1) * texAmt;
+            const double f = rng.range (2600.0, 6500.0);
+            for (int k = 0; k < nb; ++k)
+            {
+                const double ff[1] = { f * rng.range (0.9, 1.1) }, dd[1] = { rng.range (0.003, 0.007) }, gg[1] = { 1.0 };
+                modalV (voices, delay + (int) (t * sr), lane, amp, 1, ff, dd, gg, 9000.0);
+                t += gap; gap *= 0.6; amp *= 0.7;
+            }
         }
 
         void dragScuff (double a, int delay, int foot, double pitch)
@@ -1029,6 +1096,8 @@ namespace wyf
         double footLvl[2] = { 0.5, -0.5 }, footPit[2] = { -0.5, 0.5 }, footTime[2] = { 0.5, -0.5 };
         int stepCount = 0, lastFoot = 0;
         double lastForce = 0, lastGap = 0.05, sinceStep = 99.0, lvl = 0.0;
+        double pers[3] = { 0.7, 0.4, 0.4 }, pack = 0.0;
+        int curVar = 0;
 
         std::array<Voice, 56> voices {};
         std::array<Voice, 200> grains {};

@@ -49,11 +49,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Farcall | 2.7.5 |
 | | | Penrose | 1.7.6 |
 | | | Changeling | 1.10.1 |
-| | | Wayfarer | 1.6.6 |
+| | | Wayfarer | 1.7.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.9.7 |
-| | | Plate | 1.7.6 |
+| | | Quarrel | 1.10.0 |
+| | | Plate | 1.8.0 |
 | | | Undercroft | 1.8.6 |
 | | | Conflux | 1.17.5 |
 | | | Vessel | 1.14.0 |
@@ -92,6 +92,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Quarrel 1.10.0, Wayfarer 1.7.0, Plate 1.8.0: physical models, layered variants, impact and step detail (2026-11-23; engines tested offline on synthetic input, no JUCE side changed, not heard)
+- **Physical models.** Quarrel: the whistle's pitch follows the speed (Strouhal, softened), the shaft of an arrow, bolt or spear rings its bending mode from the release (shakes the whistle's level and pitch, a faint thrum with a 6.27x overtone), and the fletching is three wind-driven damped flutters instead of one sine. Wayfarer: a contact is a Hann force pulse whose length follows the shoe, the ground, the weight and how hard the step is (Hertz: T ~ m^0.4 v^-0.2), so soft contacts excite the high modes less; loose ground counts crushed grains by step force and keeps a packing memory (it crunches denser and brighter after steps and loosens over about 6 s). Plate: each ping's modes are weighted by the spectrum of a Hann contact pulse (soft gear is duller, hard gear brighter), creaks are stick-slip friction (jittery slips ringing two body modes) instead of a gliding sine, and coins, chains, keys and mail bounce (gaps shrink by a restitution of 0.55 to 0.78).
+- **Layered variants by seed.** Quarrel: each shot picks one of three body variants (airy, plain, heavy) layered under the standard band, and each impact one of three strikes (clean, glancing, deep). Wayfarer: each walker has habits (firm, scuffed, crisp steps: a scuff before the heel, a dull or bright second layer under the click, a flam on hard ground, a stretch that varies each step). Plate: each wearer has habits (firm, loose and rattling with a second cluster, heavy: lower, longer, louder) and the rustle has a second, lower layer.
+- **Detail.** Quarrel impacts: wood and stone splinters and chips as a Poisson rain, flesh squelch (a sweeping band shaken at 20 Hz) and a plip, beating twin modes in metal and shield, a shield's loose rattle, a ricochet whine off stone and metal for fast shots, a water plop with droplets. Wayfarer: pebbles that skitter off hard ground (bounce gaps shrink), grains flung by bare, hobnailed and plate feet, a wet suck and plip at toe-off. Plate: plate-on-plate shing, mail slide, leather slap, cloth flap and snap, chain slide, buckle ticks, bag flap.
+- No parameter changed: old sessions open and sound similar (levels within about 1.5 dB on every preset), but not the same: the random draws changed. Footwear distinctness test passes (dirt 3.13, margin thin); CPU: Wayfarer worst case 3.9 to 4.5 % of a core, Plate and Quarrel unchanged. Numbers (pulse lengths, probabilities, levels of the new events) are first guesses: audition and tune from notes.
 
 ### Cataclysm 1.0.0: a bass and sub generator (2026-11-22; engine tested offline on synthetic sounds, editor not compiled, not heard)
 - New: `plugins/alternative/Cataclysm` (group `alternative`, a Rite, free, docs in `docs/CATACLYSM.md`). It low-passes the input (Detect, 100 to 500 Hz), reads its loudness and guesses its pitch, and builds bass and sub from them: ten Types (Pure Sub, Saw Stack, Pulse Wall, Reese, FM Growl, Wavetable, Throat Choir, Iron, Rumble, Boom), pitch tracking that can be switched off for a fixed Note, Transpose, Quantize, Fold to Range, Glide, Hit Drop, a clean sub that skips the drive, a filter that opens with the level, six distortions, a mono-lows / wide-highs split at 140 Hz, a dark Cavern, Slam, Look-ahead (Off, 30, 60, 100 ms; reported latency) and a bass-safe limiter. 42 parameters, 23 presets, linked to Puppeteer.

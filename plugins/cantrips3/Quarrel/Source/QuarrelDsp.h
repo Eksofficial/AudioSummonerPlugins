@@ -24,7 +24,7 @@ namespace qrl
     class Dsp
     {
     public:
-        static constexpr int kProj = 6, kImp = 8, kModes = 32;
+        static constexpr int kProj = 6, kImp = 8, kModes = 48;
 
         struct View
         {
@@ -178,8 +178,11 @@ namespace qrl
             int ctlCount = 0;
             unsigned impactSeed = 1u;
             double hissLp2 = 0.0, turb = 0.0, turbLp = 0.0, drift = 0.0, flutterPh = 0.0, zipPh = 0.0;
+            // 1.8: a second layer of the body (a variant chosen by the shot's seed), the shaft's own vibration, a feathered fletching
+            int variant = 0;
+            double mixB = 0.0, shaftHz = 0.0, shaftPh = 0.0, shaftPh2 = 0.0, flutG[3] {};
             sk::Ring ring;
-            sk::Biquad bp;
+            sk::Biquad bp, bp2, flut[3];
             sk::Pan pan, panT;
         };
 
@@ -193,6 +196,13 @@ namespace qrl
             double nEnv = 0.0, nDec = 0.0, nLp = 0.0, nS = 0.0, nAmp = 0.0, nSweep = 1.0;
             double tPh = 0.0, tF = 0.0, tFk = 1.0, tAmp = 0.0, tDec = 0.0;
             double gain = 1.0, lpS = 0.0, lpC = 0.5, x = 0.0, z = 0.0;
+            // 1.8: a second noise voice (splinters and chips as a Poisson rain, or a squelch that sucks and slaps) and a gliding sine
+            // (a ricochet whine falling, a bubble rising)
+            int q2Left = 0, q2Wait = 0;
+            double q2Env = 0.0, q2Dec = 0.99, q2Amp = 0.0, q2Rate = 0.0, q2F = 1000.0, q2Fk = 1.0, q2Q = 2.0, q2AmHz = 0.0, q2AmPh = 0.0, q2Burst = 1.0;
+            sk::Biquad q2Bp;
+            int zWait = 0;
+            double zPh = 0.0, zF = 0.0, zFk = 1.0, zAmp = 0.0, zDec = 0.99;
             sk::Pan pan;
         };
 
@@ -253,6 +263,22 @@ namespace qrl
             p->panT = p->pan;
             p->bp.reset();
             p->lpS = p->lpS2 = 0.0;
+            // 1.8: each shot picks one of three body variants (a thin airy one, a plain one, a heavy dull one) and layers it under the
+            // standard band: the same projectile no longer has one voice. The seed decides, so a seed repeats.
+            p->variant = rng.below (3);
+            p->mixB = (p->variant == 0 ? 0.22 : (p->variant == 1 ? 0.38 : 0.45)) * (0.7 + 0.6 * rng.uni()) * (p->type == jSpell || p->type == jFireball ? 0.5 : 1.0);
+            // the shaft of an arrow, bolt or spear: its bending mode (a stiffer, shorter shaft is higher) rings from the release
+            p->shaftHz = (p->type == jArrow ? 85.0 : (p->type == jBolt ? 125.0 : (p->type == jSpear ? 38.0 : 0.0))) * p->sizeK * (0.85 + 0.3 * rng.uni());
+            p->shaftPh = rng.uni() * sk::twoPi; p->shaftPh2 = rng.uni() * sk::twoPi;
+            {   // the feather vanes: three damped flutters, driven by the wind, instead of one clean sine
+                const double fh[3] = { 70.0, 135.0, 215.0 };
+                for (int k = 0; k < 3; ++k)
+                {
+                    const double f = fh[k] * (0.8 + 0.4 * rng.uni()) * (1.0 + 0.6 * p->spin);
+                    p->flut[k].reset(); p->flut[k].bandpass (sr, f, 5.0);
+                    p->flutG[k] = std::sqrt (5.0 * sr / f);   // unit spread (the band-pass of white noise has sd = sqrt (f / (Q * sr)))
+                }
+            }
             p->impactSeed = (unsigned) rng.next();
         }
 
@@ -295,6 +321,9 @@ namespace qrl
                 const double sw = 1.0 + 0.45 * p.spin * std::sin (p.spinPh);
                 const double fc = td.bpHz * p.sizeK * p.f0 * sw * (0.8 + 0.2 * clampd (p.speed / 70.0, 0.4, 3.0));
                 p.bp.bandpass (sr, clampd (fc, 80.0, sr * 0.4), td.bpQ);
+                // the second layer: a thin airy band, a plain one lower down, or a heavy dull one
+                const double vf = p.variant == 1 ? 1.9 : (p.variant == 2 ? 0.32 : 0.55), vq = p.variant == 1 ? 2.4 : (p.variant == 2 ? 1.0 : 1.7);
+                p.bp2.bandpass (sr, clampd (fc * vf, 60.0, sr * 0.4), td.bpQ * vq * 0.5);
                 if (p.t >= p.T) p.endDelay = p.delayTgt / sr;
             }
 
@@ -304,14 +333,27 @@ namespace qrl
             {
                 const double n = rng.bip();
                 p.hissLp += (n - p.hissLp) * 0.35;
-                double sum = p.bp.process (n) * td.body * 2.2 + (n - p.hissLp) * td.hiss * 0.6;
+                double sum = (p.bp.process (n) * (1.0 - p.mixB) + p.bp2.process (n) * p.mixB * 1.15) * td.body * 2.2 + (n - p.hissLp) * td.hiss * 0.6 * (p.variant == 1 ? 1.35 : 1.0);
+                // 1.8: the shaft's vibration since the release: it fades over about half a second, shakes the whistle (level and pitch)
+                // and is itself faintly heard as a low thrum with a higher overtone (a clamped beam: 6.27 times its first mode)
+                double shaftAm = 1.0, shaftFm = 1.0;
+                if (p.shaftHz > 0.0)
+                {
+                    p.shaftPh += sk::twoPi * p.shaftHz * dt; if (p.shaftPh > sk::twoPi) p.shaftPh -= sk::twoPi;
+                    p.shaftPh2 += sk::twoPi * p.shaftHz * 6.27 * dt; if (p.shaftPh2 > sk::twoPi) p.shaftPh2 -= sk::twoPi;
+                    const double sa = std::exp (-p.t / 0.45);
+                    shaftAm = 1.0 + 0.4 * sa * std::sin (p.shaftPh);
+                    shaftFm = 1.0 + 0.03 * sa * std::sin (p.shaftPh + 1.1);
+                    sum += (std::sin (p.shaftPh) * 0.16 + std::sin (p.shaftPh2) * 0.07 * std::exp (-p.t / 0.18)) * sa * (0.4 + 0.6 * td.body);
+                }
                 if (td.tone > 0.0)
                 {
                     // 1.4: the whistle of air over a shaft is turbulent: its pitch wanders a little and its level flutters
                     // (the wake sheds in gusts), it has an overtone, and it lifts with the speed. Spell keeps its own tone.
                     p.drift += (rng.bip() - p.drift) * 0.0008; p.turb += (rng.bip() - p.turb) * 0.004; p.turbLp += (p.turb - p.turbLp) * 0.02;
                     const double wob = 1.0 + 0.04 * std::sin (p.spinPh * 0.5) + 0.03 * p.drift * (p.type == jSpell ? 0.0 : 1.0);
-                    const double f = td.toneHz * p.sizeK * p.f0 * wob * (p.type == jSpell ? 1.0 : (0.85 + 0.15 * clampd (p.speed / 70.0, 0.4, 3.0)));
+                    // 1.8: the shedding frequency of a thin shaft rises with the speed (Strouhal: f = St v / d), softened so a fast one is not a squeal
+                    const double f = td.toneHz * p.sizeK * p.f0 * wob * shaftFm * (p.type == jSpell ? 1.0 : std::pow (clampd (p.speed / 70.0, 0.3, 3.5), 0.35));
                     p.ph += f * dt; p.ph -= std::floor (p.ph);
                     double tone = std::sin (sk::twoPi * p.ph);
                     if (p.type == jSpell)
@@ -322,15 +364,17 @@ namespace qrl
                     else
                     {
                         tone += 0.3 * std::sin (2.0 * sk::twoPi * p.ph + 0.7);
-                        tone *= clampd (0.85 + 24.0 * p.turbLp, 0.3, 1.4);   // (turbLp is small: about +-0.015)
+                        tone *= clampd (0.85 + 24.0 * p.turbLp, 0.3, 1.4) * shaftAm;   // (turbLp is small: about +-0.015)
                     }
                     sum += tone * td.tone;
                 }
                 // 1.4: the fletching of an arrow or bolt flutters (a fast, shallow buzz at the spin rate's multiple)
                 if (p.type == jArrow || p.type == jBolt)
                 {
-                    p.flutterPh += sk::twoPi * (60.0 + 40.0 * p.spin) * dt; if (p.flutterPh > sk::twoPi) p.flutterPh -= sk::twoPi;
-                    sum *= 1.0 + 0.18 * std::sin (p.flutterPh);
+                    // 1.8: three vanes, each a lightly damped flutter driven by the air, so it shimmers rather than buzzes at one rate
+                    const double nw = rng.bip();
+                    const double fl = p.flut[0].process (nw) * p.flutG[0] + 0.7 * p.flut[1].process (nw) * p.flutG[1] + 0.5 * p.flut[2].process (nw) * p.flutG[2];
+                    sum *= 1.0 + 0.2 * std::tanh (0.55 * fl);
                 }
                 // 1.4: a bullet's zip: a thin falling chirp riding on the hiss as it passes
                 if (p.type == jBullet)
@@ -408,15 +452,19 @@ namespace qrl
             Imp& i = *ip;
             i = Imp{};
             i.on = true;
-            const double ringK = 0.5 + 1.8 * prm[pRing] * 0.01;
-            const double fk = p.sizeK * (1.0 + 0.1 * rng.bip());
+            // 1.8: three ways to strike (clean, glancing, deep), by the shot's seed: the same hit is not the same twice
+            const int strike = rng.below (3);
+            const double ringK = (0.5 + 1.8 * prm[pRing] * 0.01) * (strike == 1 ? 0.75 : (strike == 2 ? 1.3 : 1.0));
+            const double fk = p.sizeK * (1.0 + 0.1 * rng.bip()) * (strike == 1 ? 1.22 : (strike == 2 ? 0.8 : 1.0));
+            const double secs = 1.0 / sr;
             // each resonance is a cluster, not a pure tone: the main mode plus two inharmonic neighbours that die faster,
             // so an impact is a dense knock instead of a beep. Hard, ringing things (metal) keep their long decays.
             const bool ringing = mat == iMetal || mat == iShield;
-            auto m = [&] (double f, double d, double a)
+            auto m = [&] (double f, double d, double a, double beat = 0.0)
             {
                 const double ff = f * fk * (1.0 + 0.04 * rng.bip());
                 addMode (i, ff, d, a, 0, ringK);
+                if (beat > 0.0) addMode (i, ff * (1.0 + beat * (1.0 + rng.uni())), d * 0.9, a * 0.4, 0, ringK);   // 1.8: a twin a few Hz away: the ring beats
                 addMode (i, ff * (1.38 + 0.25 * rng.uni()), d * (ringing ? 0.7 : 0.45), a * 0.55, 0, ringK);
                 addMode (i, ff * (2.1 + 0.6 * rng.uni()), d * (ringing ? 0.5 : 0.3), a * 0.3, 0, ringK);
             };
@@ -425,12 +473,59 @@ namespace qrl
                 case iWood:   m (180, 0.08, 1.0); m (420, 0.05, 0.6); m (760, 0.03, 0.35); i.nLp = 3000; i.nAmp = 0.6; i.nDec = 0.012; i.tF = 95; i.tFk = 0.9995; i.tAmp = 0.9; i.tDec = 0.05; break;
                 case iFlesh:  m (95, 0.06, 0.7); m (1500, 0.01, 0.2); i.nLp = 700; i.nAmp = 0.9; i.nDec = 0.045; i.tF = 70; i.tFk = 0.9997; i.tAmp = 1.0; i.tDec = 0.09; break;
                 case iStone:  m (1100, 0.05, 1.0); m (2350, 0.04, 0.7); m (3900, 0.025, 0.4); i.nLp = 5000; i.nAmp = 0.8; i.nDec = 0.008; i.tF = 120; i.tFk = 0.9995; i.tAmp = 0.5; i.tDec = 0.04; break;
-                case iMetal:  m (820, 0.6, 1.0); m (1650, 0.5, 0.7); m (2730, 0.35, 0.5); m (4150, 0.25, 0.35); i.nLp = 7000; i.nAmp = 0.7; i.nDec = 0.006; break;
-                case iShield: m (140, 0.12, 1.0); m (310, 0.10, 0.7); m (910, 0.35, 0.4); m (1720, 0.2, 0.3); i.nLp = 2500; i.nAmp = 0.6; i.nDec = 0.015; i.tF = 70; i.tFk = 0.9997; i.tAmp = 0.8; i.tDec = 0.09; break;
+                case iMetal:  m (820, 0.6, 1.0, 0.004); m (1650, 0.5, 0.7, 0.004); m (2730, 0.35, 0.5); m (4150, 0.25, 0.35); i.nLp = 7000; i.nAmp = 0.7; i.nDec = 0.006; break;
+                case iShield: m (140, 0.12, 1.0); m (310, 0.10, 0.7); m (910, 0.35, 0.4, 0.005); m (1720, 0.2, 0.3); i.nLp = 2500; i.nAmp = 0.6; i.nDec = 0.015; i.tF = 70; i.tFk = 0.9997; i.tAmp = 0.8; i.tDec = 0.09; break;
                 case iWater:
                     for (int b = 0; b < 5; ++b) addMode (i, (400.0 + 1400.0 * rng.uni()) * fk, 0.03 + 0.05 * rng.uni(), 0.3 + 0.3 * rng.uni(), (int) ((0.005 + 0.18 * rng.uni()) * sr), ringK);
                     i.nLp = 4000; i.nAmp = 0.8; i.nDec = 0.14; i.nSweep = 0.99985; i.tF = 160; i.tFk = 0.9996; i.tAmp = 0.6; i.tDec = 0.05; break;
                 default:      m (140, 0.10, 0.3); i.nLp = 900; i.nAmp = 1.0; i.nDec = 0.08; i.tF = 60; i.tFk = 0.99985; i.tAmp = 1.0; i.tDec = 0.12; break;
+            }
+            // 1.8: the detail of an impact. Splinters, chips and sparks are a rain of tiny bursts (a Poisson stream through a band);
+            // flesh squelches (a band that sweeps up, shaken at 20 Hz) and plips; a ricochet whines off hard things; water plops and drips.
+            {
+                auto crackle = [&] (double f, double q, double rate, double left, double tau, double amp, double wait)
+                {
+                    i.q2Bp.bandpass (sr, f, q); i.q2F = f; i.q2Fk = 1.0; i.q2Q = q; i.q2Rate = rate; i.q2Left = (int) (left * sr);
+                    i.q2Wait = (int) (wait * sr); i.q2Dec = std::exp (-secs / std::max (0.0003, tau)); i.q2Amp = amp * std::sqrt (q * sr / f) * 0.3;
+                    i.q2Burst = 1.0; i.q2AmHz = 0.0;
+                };
+                auto squelch = [&] (double f0, double f1, double q, double dur, double tau, double amHz, double amp, double wait)
+                {
+                    crackle (f0, q, 0.0, 0.0, tau, amp, wait);
+                    i.q2Fk = std::pow (f1 / f0, 32.0 / std::max (64.0, dur * sr)); i.q2AmHz = amHz;
+                };
+                auto whine = [&] (double f0, double f1, double dur, double tau, double amp, double wait)
+                {
+                    i.zF = f0; i.zFk = std::pow (f1 / f0, secs / dur); i.zAmp = amp; i.zDec = std::exp (-secs / tau); i.zWait = (int) (wait * sr); i.zPh = rng.uni();
+                };
+                const bool fast = p.type == jBullet || p.type == jArrow || p.type == jBolt || p.type == jStar;
+                switch (mat)
+                {
+                    case iWood:   crackle (3500.0 * fk, 1.4, 70.0 + 80.0 * rng.uni(), 0.18 + 0.12 * rng.uni(), 0.002, 0.55, 0.006); break;
+                    case iFlesh:
+                        squelch (150.0 * fk, 480.0 * fk, 3.5, 0.11, 0.06, 18.0 + 14.0 * rng.uni(), 1.0, 0.005);
+                        whine (230.0 * fk, 680.0 * fk, 0.07, 0.045, 0.3, 0.03 + 0.07 * rng.uni());
+                        break;
+                    case iStone:
+                        crackle (5500.0 * fk, 1.2, 120.0 + 80.0 * rng.uni(), 0.25 + 0.1 * rng.uni(), 0.0013, 0.6, 0.004);
+                        if (fast && (strike == 1 || rng.chance (0.35))) whine (3800.0 * fk, 1300.0 * fk, 0.28, 0.16, 0.25, 0.012);
+                        break;
+                    case iMetal:
+                        crackle (8500.0 * fk, 1.0, 60.0 + 40.0 * rng.uni(), 0.15, 0.0009, 0.3, 0.003);
+                        if (fast && (strike == 1 || rng.chance (0.5))) whine (4600.0 * fk, 1500.0 * fk, 0.3, 0.18, 0.25, 0.01);
+                        break;
+                    case iShield:
+                        crackle (1800.0 * fk, 1.0, 30.0, 0.3, 0.004, 0.35, 0.02);
+                        for (int r = 0; r < 5; ++r)   // the boss and the straps rattle loose
+                            addMode (i, rng.range (500.0, 2500.0) * fk, rng.range (0.015, 0.04), 0.22 + 0.2 * rng.uni(), (int) (rng.range (0.012, 0.13) * sr), 1.0);
+                        break;
+                    case iWater:
+                        whine (280.0 * fk, 900.0 * fk, 0.075, 0.05, 0.55, 0.0);
+                        crackle (3500.0, 4.0, 30.0 + 20.0 * rng.uni(), 0.5, 0.004, 0.3, 0.1);
+                        break;
+                    default:      crackle (1400.0 * fk, 0.9, 70.0, 0.3, 0.003, 0.5, 0.01); break;
+                }
+                if (strike == 1 && mat != iWater && mat != iFlesh && i.zAmp == 0.0 && mat != iNone) i.nAmp *= 1.3;   // a glancing blow is more scrape than knock
             }
             // 1.4: more to an impact than one knock. A shaft that sticks in wood, flesh or a shield keeps vibrating (a beam: its
             // second mode is 6.3 times the first); stone, wood and ground throw chips and grit a moment later; flesh squelches.
@@ -488,6 +583,27 @@ namespace qrl
                 i.tPh += i.tF / sr; i.tPh -= std::floor (i.tPh);
                 y += std::sin (sk::twoPi * i.tPh) * i.tAmp;
                 i.tAmp *= i.tDec; i.tF *= i.tFk;
+            }
+            // 1.8: the second noise voice (splinters, squelch) and the whine or plip
+            if (i.q2Wait > 0) { if (--i.q2Wait == 0 && i.q2Rate <= 0.0) i.q2Env = i.q2Burst; }
+            else
+            {
+                if (i.q2Left > 0) { --i.q2Left; if (i.q2Rate > 0.0 && rng.uni() < i.q2Rate / sr) i.q2Env = i.q2Burst * (0.4 + 0.6 * rng.uni()); }
+                if (i.q2Env > 1.0e-4)
+                {
+                    double m = 1.0;
+                    if (i.q2AmHz > 0.0) { i.q2AmPh += i.q2AmHz / sr; i.q2AmPh -= std::floor (i.q2AmPh); m = 0.35 + 0.65 * (0.5 - 0.5 * std::cos (sk::twoPi * i.q2AmPh)); }
+                    y += i.q2Bp.process (rng.bip()) * i.q2Env * i.q2Amp * m;
+                    i.q2Env *= i.q2Dec;
+                    if (i.q2Fk != 1.0 && (i.age & 31) == 0) { i.q2F = std::min (sr * 0.4, i.q2F * i.q2Fk); i.q2Bp.bandpass (sr, i.q2F, i.q2Q); }
+                }
+            }
+            if (i.zWait > 0) --i.zWait;
+            else if (i.zAmp > 1.0e-4)
+            {
+                i.zPh += i.zF / sr; i.zPh -= std::floor (i.zPh);
+                y += std::sin (sk::twoPi * i.zPh) * i.zAmp;
+                i.zAmp *= i.zDec; i.zF = std::min (sr * 0.4, i.zF * i.zFk);
             }
             i.lpS += (y - i.lpS) * (1.0 - i.lpC);
             if (! (std::abs (i.lpS) < 16.0)) i.lpS = 0.0;
