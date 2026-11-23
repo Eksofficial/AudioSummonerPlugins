@@ -80,7 +80,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 1.4.6 |
 | | |  |  |
 | | | Atlas | 1.7.0 |
-| | | Cataclysm | 1.2.0 |
+| | | Cataclysm | 1.2.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.5 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.5 | | |
@@ -106,6 +106,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The window has a fifth card, V WHORL (Mix, Delay, Reverb, Pitch, Mod, Texture), and a second gear on the plate (left of the first) with a scrolling list of every other Whorl parameter: Delay Range and Time, Color and Motion, the alternate modes, the details, the tempo, the two LFOs, the follower, the random source and the 32 matrix amounts. Tail 14 s.
 - The 35 Whorl presets are in Slumber's list as "Whorl: ..." (the bed's Mix, Echo, Fog and Follow at 0 under them).
 - Tests (`t_slumber.cpp`): at Mix 0 it adds nothing, at Mix 60 its echo and reverb ring after the phrase (tail energy 79 against 0), the shared Freeze is finite, and every preset (the bed's and Whorl's) renders finite and bounded; the old checks pass; the stage costs nothing at its default.
+
+### Cataclysm 1.2.1 (2026-11-24)
+- The note in the middle of the window draws its octave number in the plain font: the title font draws a 1 like a capital I, so A1 read "AI".
 
 ### Corruption 1.9.0, Fracture 1.1.0 (2026-11-24; compiled and drawn on Linux, not heard or used in a DAW)
 - **Skins in the Rite kit (`SkRite.h`):** `skc::skin` now also dresses a Rite: the sigil dials become the rune ring (1) or the flask (2) (a choice dial and a dial whose meaning changes keep their look; the value shows in place of the name while the mouse is on a dial), the drawer's rows become rune sliders, its on / off rows lanterns and the buttons iron. The colours are the Rite's own palette. `SkSkin.h` takes the colours as a parameter (default: `skc`). Off unless a plugin sets it, so no other Rite changes.

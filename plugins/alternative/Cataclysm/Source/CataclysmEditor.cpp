@@ -268,8 +268,18 @@ void CataclysmMap::paint (juce::Graphics& g)
         const bool tr = haveView ? view.tracking : param (pTrack) > 0.5f;
         const float midi = haveView ? view.midi : 33.0f, hz = haveView ? view.pitchHz : 55.0f;
         g.setColour (text);
-        g.setFont (skc::title (26.0f));
-        g.drawText (noteName (midi), juce::Rectangle<float> (c.x - 90.0f, c.y - 76.0f, 180.0f, 32.0f), juce::Justification::centred, false);
+        {   // the note letter in the title font, the octave number in the plain font (the title font draws a 1 like a capital I: "A1" read "AI")
+            const auto nn = noteName (midi);
+            const auto letter = nn.dropLastCharacters (juce::String (juce::roundToInt (midi) / 12 - 1).length()), octave = nn.substring (letter.length());
+            const auto f1 = skc::title (26.0f), f2 = skc::sans (24.0f, true);
+            auto width = [] (const juce::Font& f, const juce::String& t) { juce::GlyphArrangement ga; ga.addLineOfText (f, t, 0.0f, 0.0f); return ga.getBoundingBox (0, -1, true).getWidth(); };
+            const float w1 = width (f1, letter), w2 = width (f2, octave), x0 = c.x - (w1 + w2 + 2.0f) * 0.5f;
+            const juce::Rectangle<float> row (c.x - 90.0f, c.y - 76.0f, 180.0f, 32.0f);
+            g.setFont (f1);
+            g.drawText (letter, juce::Rectangle<float> (x0, row.getY(), w1 + 4.0f, row.getHeight()), juce::Justification::centredLeft, false);
+            g.setFont (f2);
+            g.drawText (octave, juce::Rectangle<float> (x0 + w1 + 2.0f, row.getY(), w2 + 4.0f, row.getHeight()), juce::Justification::centredLeft, false);
+        }
         g.setColour (dim);
         g.setFont (skc::sans (10.0f));
         g.drawText (juce::String (hz, 1) + " HZ", juce::Rectangle<float> (c.x - 90.0f, c.y - 46.0f, 180.0f, 12.0f), juce::Justification::centred, false);
