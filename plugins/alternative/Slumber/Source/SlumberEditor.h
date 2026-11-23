@@ -36,7 +36,7 @@ private:
     std::vector<slm::art::Eye> eyes;
     std::array<float, kEyes> open {};
     std::array<float, kEyes> blink {};
-    float bedSm = 0.0f, levelSm = 0.0f, freezeSm = 0.0f, nextBlink = 3.0f, time = 0.0f, waveT = 0.0f;
+    float bedSm = 0.0f, levelSm = 0.0f, freezeSm = 0.0f, nextBlink = 3.0f, time = 0.0f;
     int blinkEye = 0;
 };
 

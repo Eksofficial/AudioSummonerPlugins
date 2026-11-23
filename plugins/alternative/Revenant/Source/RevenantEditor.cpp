@@ -9,7 +9,6 @@ namespace
 {
     void revenantPalette()
     {
-        skc::skin = 1;   // the rune ring skin (SkSkin.h), in this plugin's own colours
         auto& P = sk::rite::pal();
         P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
         P.panel = juce::Colour (0xff131622);

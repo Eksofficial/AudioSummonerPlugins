@@ -38,7 +38,6 @@ namespace
 juce::AudioProcessorEditor* CanopyTraits::createEditor (sk::SkProcessorBase& p)
 {
     canopyPalette();
-    skc::skin = 2;   // 1.4: the flask skin (SkSkin.h), in this plugin's own colours
     return sk::ui::makeEditor<CanopyEditor> (static_cast<CanopyProcessor&> (p));
 }
 

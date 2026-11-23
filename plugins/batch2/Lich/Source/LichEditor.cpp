@@ -9,7 +9,6 @@ namespace
 
     void lichPalette()
     {
-        skc::skin = 2;   // the flask skin (SkSkin.h), in this plugin's own colours
         // Classic: soot black, vermilion, warm paper
         skc::classic() = { juce::Colour (0xff0b0706), juce::Colour (0xff130b09), juce::Colour (0xff090504), juce::Colour (0xff3a1a10),
                            juce::Colour (0xff5a2814), juce::Colour (0xfff2dccb), juce::Colour (0xff9a6a52), juce::Colour (0xffff4d14),

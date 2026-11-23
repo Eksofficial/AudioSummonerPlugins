@@ -10,7 +10,6 @@ namespace
 
     void dwindlingPalette()
     {
-        skc::skin = 2;   // 1.2: the flask knob (organic), the rune slider, the lantern and the iron button, in this plugin's amber
         // the wide Hand's look, and the Rite palette for the drag chip
         skc::grimoireAccent() = { juce::Colour (0xffe0a53a), juce::Colour (0xffeee6c8), juce::Colour (0xff9fa385), juce::Colour (0xff0b0c0b) };
         auto& P = sk::rite::pal();
@@ -317,10 +316,11 @@ DwindlingEditor::DwindlingEditor (DwindlingProcessor& p)
     };
 
     wideCard (0, "I THE COURSE", "how far gone", art (0));
-    dial (0, pHealth, "Health", 44);   // the flask: it empties as the health goes
+    row (0, pHealth, "Health");
     row (0, pLength, "Length");
     row (0, pScar, "Scar");
     row (0, pSeed, "Seed");
+    row (0, pStages, "Stages");
 
     wideCard (0, "II THE DAMAGE", "what it does", art (1));
     row (0, pNoise, "Noise");
@@ -330,9 +330,8 @@ DwindlingEditor::DwindlingEditor (DwindlingProcessor& p)
     row (0, pDull, "Dullness");
 
     wideCard (0, "III THE END", "and the level", art (2));
-    toggle (0, pFlat, "Flatline");
-    toggle (0, pRunOnPlay, "Run on play");
-    row (0, pStages, "Stages");
+    row (0, pFlat, "Flatline");
+    row (0, pRunOnPlay, "Run on play");
     row (0, pMix, "Mix");
     row (0, pOutput, "Output");
     row (0, pCeiling, "Ceiling");

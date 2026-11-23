@@ -8,7 +8,6 @@ namespace
 
     void beastiaryPalette()
     {
-        skc::skin = 2;   // the flask skin (SkSkin.h), in this plugin's own colours
         // Classic: moss, bone and amber eyes
         skc::classic() = { juce::Colour (0xff11130e), juce::Colour (0xff191c15), juce::Colour (0xff1c2117), juce::Colour (0xff323929),
                            juce::Colour (0xff434c36), juce::Colour (0xffe3e0cc), juce::Colour (0xff98977c), juce::Colour (0xffd0a640),

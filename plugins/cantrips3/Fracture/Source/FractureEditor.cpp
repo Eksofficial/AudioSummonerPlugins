@@ -11,7 +11,6 @@ namespace
 
     void fracturePalette()
     {
-        skc::skin = 1;   // 1.1: the rune ring dial (abstract), the rune slider, the lantern and the iron button, in this plugin's own colours
         auto& P = sk::rite::pal();
         P.bg = juce::Colour (0xff0d0b0a);
         P.panel = juce::Colour (0xff171310);

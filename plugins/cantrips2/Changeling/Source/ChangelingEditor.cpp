@@ -15,7 +15,6 @@ namespace
 
     void changelingPalette()
     {
-        skc::skin = 1;   // 1.12: the rune ring skin (SkSkin.h), in this plugin's own colours
         skc::grimoireAccent() = { juce::Colour (0xff3fd0b5), juce::Colour (0xffe6f2ea), juce::Colour (0xff86aaa2), juce::Colour (0xff58f0d0) };   // accent, accent hi, second, glow
     }
 

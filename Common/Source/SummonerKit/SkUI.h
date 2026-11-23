@@ -51,8 +51,6 @@ namespace skc
     // a row under it, each with a numeral, a small picture, its controls and its name along the foot.
     inline bool wideHand = false;
     inline int bookNo = 2;
-    // Opt-in skin (see SkSkin.h): 0 = none, 1 = the rune ring knob (abstract plugins), 2 = the flask knob (organic ones). Either also gives sliders, toggles and buttons the rune slider, lantern and iron frame, in the plugin's own colours.
-    inline int skin = 0;
 
     inline Palette& classic()
     {
@@ -135,8 +133,6 @@ namespace skc
         return s + (p.unit[0] == '%' ? " %" : juce::String (" ") + tr (p.unit));
     }
 }
-
-#include "SkSkin.h"
 
 namespace sk::ui
 {
@@ -710,11 +706,6 @@ namespace sk::ui
                 sliderPos = mo.v;
                 sk::motion::drawHalo (g, { sliderPos, cy }, 7.0f, skc::brass, mo.hot, mo.flash);
             }
-            if (skc::skin != 0)
-            {
-                sk::skin::runeSlider (g, x, y, w, h, sliderPos, minPos, s, s.isMouseOverOrDragging());
-                return;
-            }
             if (skc::codex)
             {
                 // Batch II: a hairline track, a gilt fill and a diamond thumb
@@ -775,9 +766,6 @@ namespace sk::ui
                 pos = mo.v;
                 sk::motion::drawHalo (g, c, r + 4.0f, skc::brass, mo.hot, mo.flash);
             }
-
-            if (skc::skin == 1) { sk::skin::runeKnob (g, c, r, pos, hot); return; }
-            if (skc::skin == 2) { sk::skin::flaskKnob (g, c, r, pos, hot); return; }
 
             if (skc::codex)
             {
@@ -952,11 +940,7 @@ namespace sk::ui
             button.onStateChange = [this] { repaint(); };
         }
 
-        void resized() override
-        {
-            if (skc::skin != 0) { const int d = juce::jmin (26, getHeight()); button.setBounds (getWidth() - d - 4, (getHeight() - d) / 2, d, d); }   // the lantern
-            else button.setBounds (getWidth() - 46, (getHeight() - 18) / 2, 46, 18);
-        }
+        void resized() override { button.setBounds (getWidth() - 46, (getHeight() - 18) / 2, 46, 18); }
 
         void paint (juce::Graphics& g) override
         {
@@ -966,18 +950,11 @@ namespace sk::ui
         }
 
     private:
-        struct Pill : public juce::Button, private juce::Timer
+        struct Pill : public juce::Button
         {
-            Pill() : juce::Button ("pill") { if (skc::skin != 0) startTimerHz (12); }   // (the lantern's flame breathes)
-            void timerCallback() override { if (getToggleState()) repaint(); }
+            Pill() : juce::Button ("pill") {}
             void paintButton (juce::Graphics& g, bool over, bool) override
             {
-                if (skc::skin != 0)
-                {
-                    sk::skin::lantern (g, getLocalBounds().toFloat(), getToggleState(), over,
-                                       (float) std::fmod (juce::Time::getMillisecondCounterHiRes() * 0.0011, 1.0));
-                    return;
-                }
                 const auto b = getLocalBounds().toFloat().reduced (0.5f);
                 const bool on = getToggleState();
                 g.setColour (on ? skc::brass.withAlpha (0.35f) : skc::panel);
@@ -1286,11 +1263,6 @@ namespace sk::ui
                 else
                     g.drawFittedText (skc::tr (getButtonText()), b.reduced (5.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
                 if (on) g.fillRect (b.getCentreX() - 14.0f, b.getBottom() - 2.0f, 28.0f, 2.0f);
-                return;
-            }
-            if (skc::skin != 0)
-            {
-                sk::skin::ironButton (g, b, skc::tr (getButtonText()), over, down, on);
                 return;
             }
             if (grimoire::on() && ! on)

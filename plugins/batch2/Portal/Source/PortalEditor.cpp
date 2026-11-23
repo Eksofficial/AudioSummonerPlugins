@@ -6,7 +6,6 @@ namespace
 {
     void portalPalette()
     {
-        skc::skin = 1;   // 1.15: the rune ring knob (abstract), the rune slider, the lantern and the iron button, in this plugin's own violet
         // Classic: night stone, gate violet, old silver
         skc::classic() = { juce::Colour (0xff0d0c12), juce::Colour (0xff16141e), juce::Colour (0xff121019), juce::Colour (0xff2e2a3d),
                            juce::Colour (0xff403a55), juce::Colour (0xffe8e4f2), juce::Colour (0xff958fa8), juce::Colour (0xffa47cff),

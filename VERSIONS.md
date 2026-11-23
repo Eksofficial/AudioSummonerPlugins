@@ -26,12 +26,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.4.3 | Gauntlet | 1.13.5 |
-| Upmix71 | 1.6.5 | Castbound | 1.13.0 |
+| Upmix71 | 1.6.5 | Castbound | 1.13.1 |
 | Matterize | 1.5.6 | Leviathan | 1.11.9 |
-| Warband | 1.7.1 | Loot | 2.3.0 |
-| Beastiary | 1.14.0 | Lich | 1.19.0 |
+| Warband | 1.7.1 | Loot | 2.3.1 |
+| Beastiary | 1.14.1 | Lich | 1.19.1 |
 | Siegecraft | 2.3.4 |  |  |
-| Haunt | 1.4.1 | Portal | 1.15.0 |
+| Haunt | 1.4.1 | Portal | 1.15.1 |
 | Incant | 1.3.1 | Gnomicide | 1.7.5 |
 | Hearth | 1.5.1 | Mimic | 1.10.5 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.5 |
@@ -40,15 +40,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.4.4 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.8.5 |
-| Legion | 3.3.4 | Corruption | 1.9.0 |
-| Inferno | 1.6.0 | Congregation | 1.10.0 |
+| Legion | 3.3.4 | Corruption | 1.9.1 |
+| Inferno | 1.6.0 | Congregation | 1.10.1 |
 | Liturgy | 1.11.5 | Ono | 1.8.8 |
-| Harbinger | 1.17.0 | Grindstone | 1.9.7 |
-| | | Tongues | 1.9.0 |
+| Harbinger | 1.17.1 | Grindstone | 1.9.7 |
+| | | Tongues | 1.9.1 |
 | | | Ouroboros | 1.10.7 |
 | | | Farcall | 2.7.6 |
 | | | Penrose | 1.7.7 |
-| | | Changeling | 1.12.0 |
+| | | Changeling | 1.12.1 |
 | | | Wayfarer | 1.7.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,16 +56,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.8.1 |
 | | | Undercroft | 1.8.7 |
 | | | Conflux | 1.17.5 |
-| | | Vessel | 1.15.0 |
+| | | Vessel | 1.15.1 |
 | | | Exorcist | 1.4.5 |
 | | | Herald | 1.2.6 |
 | | | Coven | 1.5.7 |
 | | | Masquerade | 1.8.0 |
-| | | Aether | 1.8.0 |
+| | | Aether | 1.8.1 |
 | | | Reaver | 1.7.1 |
-| | | Revenant | 1.7.0 |
-| | | Slumber | 0.11.0 |
-| | | Canopy | 1.4.0 |
+| | | Revenant | 1.7.1 |
+| | | Slumber | 0.11.1 |
+| | | Canopy | 1.4.1 |
 | | | Leyline | 1.2.6 |
 | | | Hallmark | 1.1.7 |
 | | | BellOfSilence | 1.3.8 |
@@ -73,14 +73,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Temper | 2.0.0 |
 | | | Shroom | 1.2.8 |
 | | | Rift | 1.2.0 |
-| | | Fracture | 1.1.0 |
+| | | Fracture | 1.1.1 |
 | | | Tumbler | 1.0.5 |
-| | | Dwindling | 1.3.0 |
+| | | Dwindling | 1.3.1 |
 | | | Augur | 2.1.0 |
 | | | Puppeteer | 1.4.6 |
 | | |  |  |
 | | | Atlas | 1.7.0 |
-| | | Cataclysm | 1.2.1 |
+| | | Cataclysm | 1.2.2 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.5 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.5 | | |
@@ -106,6 +106,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The window has a fifth card, V WHORL (Mix, Delay, Reverb, Pitch, Mod, Texture), and a second gear on the plate (left of the first) with a scrolling list of every other Whorl parameter: Delay Range and Time, Color and Motion, the alternate modes, the details, the tempo, the two LFOs, the follower, the random source and the 32 matrix amounts. Tail 14 s.
 - The 35 Whorl presets are in Slumber's list as "Whorl: ..." (the bed's Mix, Echo, Fog and Follow at 0 under them).
 - Tests (`t_slumber.cpp`): at Mix 0 it adds nothing, at Mix 60 its echo and reverb ring after the phrase (tail energy 79 against 0), the shared Freeze is finite, and every preset (the bed's and Whorl's) renders finite and bounded; the old checks pass; the stage costs nothing at its default.
+
+### Skins removed (Aether 1.8.1, Canopy 1.4.1, Cataclysm 1.2.2, Revenant 1.7.1, Slumber 0.11.1, Vessel 1.15.1, Beastiary 1.14.1, Castbound 1.13.1, Lich 1.19.1, Loot 2.3.1, Portal 1.15.1, Harbinger 1.17.1, Changeling 1.12.1, Congregation 1.10.1, Corruption 1.9.1, Tongues 1.9.1, Dwindling 1.3.1, Fracture 1.1.1) (2026-11-24)
+- The rune ring and flask knobs, the rune slider, the lantern and the iron button are taken out of the kit (`SkSkin.h` is deleted, the skin branches in `SkUI.h` and `SkRite.h` are gone): every plugin has its original controls again. Dwindling keeps its live scope but its cards are back to rows (Health, Flatline, Run on play, Stages as before); Slumber loses the wave along the plate. Changeling and Canopy stay on the wide Hand.
 
 ### Canopy 1.4.0 (2026-11-24; compiled and drawn on Linux, not heard)
 - Moves from the Triptych to the wide Hand (Step 2 of the visuals plan): the tree and its eight lights sit in the middle of the plate with the source list on its left, and the two side panels' sliders are now rows in three cards (the front, behind you, the room). The flask skin, in its own moss green. Parameters are unchanged.

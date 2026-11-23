@@ -10,7 +10,6 @@ namespace
 {
     void corruptionPalette()
     {
-        skc::skin = 2;   // 1.9: the flask dial (organic), the rune slider, the lantern and the iron button, in this plugin's own colours
         auto& P = sk::rite::pal();
         P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
         P.panel = juce::Colour (0xff1b1122);

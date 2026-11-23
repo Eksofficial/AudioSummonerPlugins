@@ -219,7 +219,6 @@ namespace
 
 juce::AudioProcessorEditor* LootTraits::createEditor (sk::SkProcessorBase& p)
 {
-    skc::skin = 1;   // the rune ring skin (SkSkin.h), in this plugin's own colours
     return sk::rite::makeEditor<LootEditor> (static_cast<LootProcessor&> (p));
 }
 
