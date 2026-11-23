@@ -128,8 +128,8 @@ public:
         for (int s = 0; s < kStreams; ++s)
         {
             const int y = s * h;
-            mute[(size_t) s]->setBounds (w - 62, y + 2, 28, 24);
-            solo[(size_t) s]->setBounds (w - 30, y + 2, 28, 24);
+            mute[(size_t) s]->setBounds (w - 62, y, 28, 24);
+            solo[(size_t) s]->setBounds (w - 30, y, 28, 24);
             gain[(size_t) s]->setBounds (0, y + 24, w / 2 - 4, 30);
             pan[(size_t) s]->setBounds (w / 2 + 4, y + 24, w / 2 - 4, 30);
         }
