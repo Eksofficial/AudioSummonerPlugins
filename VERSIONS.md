@@ -26,10 +26,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.4.3 | Gauntlet | 1.13.5 |
-| Upmix71 | 1.6.5 | Castbound | 1.12.4 |
+| Upmix71 | 1.6.5 | Castbound | 1.13.0 |
 | Matterize | 1.5.6 | Leviathan | 1.11.9 |
-| Warband | 1.7.1 | Loot | 2.2.4 |
-| Beastiary | 1.13.4 | Lich | 1.18.1 |
+| Warband | 1.7.1 | Loot | 2.3.0 |
+| Beastiary | 1.14.0 | Lich | 1.19.0 |
 | Siegecraft | 2.3.4 |  |  |
 | Haunt | 1.4.1 | Portal | 1.15.0 |
 | Incant | 1.3.1 | Gnomicide | 1.7.5 |
@@ -41,14 +41,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.8.5 |
 | Legion | 3.3.4 | Corruption | 1.9.0 |
-| Inferno | 1.6.0 | Congregation | 1.9.7 |
+| Inferno | 1.6.0 | Congregation | 1.10.0 |
 | Liturgy | 1.11.5 | Ono | 1.8.8 |
-| Harbinger | 1.16.5 | Grindstone | 1.9.7 |
-| | | Tongues | 1.8.8 |
+| Harbinger | 1.17.0 | Grindstone | 1.9.7 |
+| | | Tongues | 1.9.0 |
 | | | Ouroboros | 1.10.7 |
 | | | Farcall | 2.7.6 |
 | | | Penrose | 1.7.7 |
-| | | Changeling | 1.11.1 |
+| | | Changeling | 1.12.0 |
 | | | Wayfarer | 1.7.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,16 +56,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.8.1 |
 | | | Undercroft | 1.8.7 |
 | | | Conflux | 1.17.5 |
-| | | Vessel | 1.14.1 |
+| | | Vessel | 1.15.0 |
 | | | Exorcist | 1.4.5 |
 | | | Herald | 1.2.6 |
 | | | Coven | 1.5.7 |
 | | | Masquerade | 1.8.0 |
-| | | Aether | 1.7.0 |
+| | | Aether | 1.8.0 |
 | | | Reaver | 1.7.1 |
-| | | Revenant | 1.6.8 |
+| | | Revenant | 1.7.0 |
 | | | Slumber | 0.11.0 |
-| | | Canopy | 1.3.1 |
+| | | Canopy | 1.4.0 |
 | | | Leyline | 1.2.6 |
 | | | Hallmark | 1.1.7 |
 | | | BellOfSilence | 1.3.8 |
@@ -106,6 +106,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The window has a fifth card, V WHORL (Mix, Delay, Reverb, Pitch, Mod, Texture), and a second gear on the plate (left of the first) with a scrolling list of every other Whorl parameter: Delay Range and Time, Color and Motion, the alternate modes, the details, the tempo, the two LFOs, the follower, the random source and the 32 matrix amounts. Tail 14 s.
 - The 35 Whorl presets are in Slumber's list as "Whorl: ..." (the bed's Mix, Echo, Fog and Follow at 0 under them).
 - Tests (`t_slumber.cpp`): at Mix 0 it adds nothing, at Mix 60 its echo and reverb ring after the phrase (tail energy 79 against 0), the shared Freeze is finite, and every preset (the bed's and Whorl's) renders finite and bounded; the old checks pass; the stage costs nothing at its default.
+
+### Canopy 1.4.0 (2026-11-24; compiled and drawn on Linux, not heard)
+- Moves from the Triptych to the wide Hand (Step 2 of the visuals plan): the tree and its eight lights sit in the middle of the plate with the source list on its left, and the two side panels' sliders are now rows in three cards (the front, behind you, the room). The flask skin, in its own moss green. Parameters are unchanged.
+
+### Changeling 1.12.0 (2026-11-24; compiled and drawn on Linux, not heard)
+- Back to the wide Hand (Step 2 of the visuals plan: fewer frames): the roll disc in the middle of the plate, Mode and Look-ahead on its left, the Amount, Cycle and Drift dials with DELTA SOLO and RESET ROLLS on its right, four cards under it. The rune ring skin, in its own teal. Parameters are unchanged.
+
+### Skins, group 1 of Step 1: Aether 1.8.0, Revenant 1.7.0, Loot 2.3.0, Castbound 1.13.0, Harbinger 1.17.0, Congregation 1.10.0, Tongues 1.9.0, Beastiary 1.14.0, Vessel 1.15.0, Lich 1.19.0 (2026-11-24; compiled and drawn on Linux, not heard)
+- Each of these wears a skin in its own colours: Aether rune ring; Revenant rune ring; Loot rune ring; Castbound rune ring; Harbinger rune ring; Congregation flask; Tongues flask; Beastiary flask; Vessel flask; Lich flask. The dials (where the window has them), sliders, lanterns and buttons change; nothing else does.
 
 ### Cataclysm 1.2.1 (2026-11-24)
 - The note in the middle of the window draws its octave number in the plain font: the title font draws a 1 like a capital I, so A1 read "AI".

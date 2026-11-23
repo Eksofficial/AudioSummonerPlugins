@@ -6,6 +6,7 @@ namespace
 {
     void castPalette()
     {
+        skc::skin = 1;   // the rune ring skin (SkSkin.h), in this plugin's own colours
         // Classic: night-sky indigo, spell blue, candle gold
         skc::classic() = { juce::Colour (0xff0f1018), juce::Colour (0xff171a26), juce::Colour (0xff131624), juce::Colour (0xff2c3247),
                            juce::Colour (0xff3d4560), juce::Colour (0xffe4e8f5), juce::Colour (0xff8e96ad), juce::Colour (0xff6f9bff),

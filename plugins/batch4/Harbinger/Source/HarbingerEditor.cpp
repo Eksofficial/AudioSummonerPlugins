@@ -15,6 +15,7 @@ namespace
     // Harbinger's colours: a deep storm blue over bone. Ember belongs to Warband and its siblings.
     void harbingerPalette()
     {
+        skc::skin = 1;   // the rune ring skin (SkSkin.h), in this plugin's own colours
         // Classic: dark blue-black ink, steel and a storm-blue accent
         skc::classic() = { juce::Colour (0xff090d13), juce::Colour (0xff0f1620), juce::Colour (0xff0b1119), juce::Colour (0xff233042),
                            juce::Colour (0xff2f4058), juce::Colour (0xffdde5ee), juce::Colour (0xff8593a6), juce::Colour (0xff6c98cf),

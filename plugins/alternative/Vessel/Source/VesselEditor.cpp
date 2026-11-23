@@ -13,6 +13,7 @@ namespace
     // black and gold, as the chalice has always been
     void vesselPalette()
     {
+        skc::skin = 2;   // the flask skin (SkSkin.h), in this plugin's own colours
         skc::grimoireAccent() = { juce::Colour (0xffd9a441), juce::Colour (0xfff2d58a), juce::Colour (0xffb59a8f), juce::Colour (0xff1a1012) };
     }
 

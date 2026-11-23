@@ -6,8 +6,8 @@
 
 using namespace chn;
 
-// Changeling 1.11: the Hand (frame 2: the codex with cards). The roll disc is the map on the right, the Amount, Cycle and Drift dials stand under it,
-// and three pages of cards stand on the left: ROLL (Mode, Look-ahead, DELTA SOLO, RESET ROLLS), TONE (every range) and HITS (what counts, level, seed).
+// Changeling 1.12: the wide Hand (frame 3). The plate holds the roll disc in the middle, Mode and Look-ahead on its left and the Amount, Cycle and
+// Drift dials with DELTA SOLO and RESET ROLLS on its right; four cards under it hold every range.
 
 namespace
 {
@@ -15,6 +15,7 @@ namespace
 
     void changelingPalette()
     {
+        skc::skin = 1;   // 1.12: the rune ring skin (SkSkin.h), in this plugin's own colours
         skc::grimoireAccent() = { juce::Colour (0xff3fd0b5), juce::Colour (0xffe6f2ea), juce::Colour (0xff86aaa2), juce::Colour (0xff58f0d0) };   // accent, accent hi, second, glow
     }
 
@@ -92,7 +93,7 @@ void ChangelingMap::tick()
 void ChangelingMap::paint (juce::Graphics& g)
 {
     beginClip (g);
-    if (! card.isValid()) card = sk::card::makeCard (540, 340, juce::Colour (0xff09100f), juce::Colour (0xff2f8f80), 7331u);
+    if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff09100f), juce::Colour (0xff2f8f80), 7331u);
     g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
 
     const juce::Point<float> c (kCx, kCy);
@@ -100,7 +101,7 @@ void ChangelingMap::paint (juce::Graphics& g)
 
     g.setColour (accent);   // the card's title
     g.setFont (captionFont());
-    g.drawText ("THE ROLL DISC", juce::Rectangle<float> (18.0f, 12.0f, 200.0f, 18.0f), juce::Justification::centredLeft, false);
+    g.drawText ("THE ROLL DISC", juce::Rectangle<float> (kCx - 100.0f, 6.0f, 200.0f, 16.0f), juce::Justification::centred, false);
 
     glow (g, c, 130.0f, accent, 0.08f + 0.22f * levelSm + 0.2f * hitSm);
     g.setGradientFill (juce::ColourGradient (skc::panel.brighter (0.12f).withAlpha (0.95f), c.x, c.y, skc::panel.withAlpha (0.9f), c.x + 126.0f * kS, c.y, true));
@@ -120,10 +121,10 @@ void ChangelingMap::paint (juce::Graphics& g)
         const int range = juce::roundToInt (juce::jmax (1.0f, param (pPitch) * amtSm));
         g.setColour (dim);
         g.setFont (skc::sans (10.5f, true));
-        g.drawText (juce::String::fromUTF8 ("\xe2\x88\x92") + juce::String (range) + " ct", juce::Rectangle<float> (18.0f, c.y + 100.0f * kS, 96.0f, 14.0f), juce::Justification::centredLeft, false);
-        g.drawText ("+" + juce::String (range) + " ct", juce::Rectangle<float> (426.0f, c.y + 100.0f * kS, 96.0f, 14.0f), juce::Justification::centredRight, false);
+        g.drawText (juce::String::fromUTF8 ("\xe2\x88\x92") + juce::String (range) + " ct", juce::Rectangle<float> (kCx - 214.0f, 176.0f, 100.0f, 14.0f), juce::Justification::centredRight, false);
+        g.drawText ("+" + juce::String (range) + " ct", juce::Rectangle<float> (kCx + 114.0f, 176.0f, 100.0f, 14.0f), juce::Justification::centredLeft, false);
         g.setFont (skc::sans (9.5f).withExtraKerningFactor (0.06f));
-        g.drawText ("AROUND: PITCH    OUT: LEVEL    COLOUR: TONE    SIZE: HIT", juce::Rectangle<float> (10.0f, 324.0f, 520.0f, 14.0f), juce::Justification::centred, false);
+        g.drawText ("AROUND: PITCH    OUT: LEVEL    COLOUR: TONE    SIZE: HIT", juce::Rectangle<float> (230.0f, 197.0f, 400.0f, 14.0f), juce::Justification::centred, false);
     }
 
     for (const auto& d : dots)   // the sigils, one per hit
@@ -186,55 +187,66 @@ void ChangelingMap::mouseDoubleClick (const juce::MouseEvent& e)
 //==============================================================================
 ChangelingEditor::ChangelingEditor (ChangelingProcessor& p)
     : Editor (p, { "Change", "ling", "every hit, a different roll",
-                   "CHANGELING", "REPETITION KILLER", { "ROLL", "TONE", "HITS" }, sk::ui::Emblem::dice, 2, "BOOK III", 3 }),
+                   "CHANGELING", "REPETITION KILLER", { "ROLL" }, sk::ui::Emblem::dice, 3, "BOOK III", 3, 4 }),
       typed (p), map (p)
 {
-    setMap (map);   // the roll disc (540 x 340)
+    setMap (map);   // the plate (860 x 212): the roll disc in the middle
 
-    // ---- page 1, ROLL: Mode and Look-ahead, and the two buttons
-    heading (0, "MODE");
-    choices (0, pMode, 1)->setListStyle (true);
-    heading (0, "LOOK-AHEAD");
-    choices (0, pLook, 3);
-    heading (0, "THE ROLL");
-    deltaButton = button (0, "DELTA SOLO", [this]
+    // ---- the plate: Mode and Look-ahead on the left, the dials and the two buttons on the right
+    plate (std::make_unique<Caption> ("MODE"), { 16, 6, 120, 18 });
     {
-        if (auto* prm = typed.state->getParameter (typed.info (pDelta).id))
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pMode, 1);
+        cg->setListStyle (true);
+        plate (std::move (cg), { 12, 24, 150, 24 * 3 });
+    }
+    plate (std::make_unique<Caption> ("LOOK-AHEAD"), { 16, 102, 130, 18 });
+    plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pLook, 3), { 12, 122, 200, 50 });
+    plate (std::make_unique<sk::ui::Knob> (proc, pAmount, "Amount"), { 546, 8, 92, 96 });
+    plate (std::make_unique<sk::ui::Knob> (proc, pCycle, "Cycle length"), { 640, 8, 92, 96 });
+    plate (std::make_unique<sk::ui::Knob> (proc, pDrift, "Drift speed"), { 734, 8, 92, 96 });
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("DELTA SOLO");
+        b->setTooltip (proc.paramHelp (pDelta));
+        b->onClick = [this]
         {
-            prm->beginChangeGesture();
-            prm->setValueNotifyingHost (typed.getParam (pDelta) > 0.5f ? 0.0f : 1.0f);
-            prm->endChangeGesture();
-        }
-    });
-    deltaButton->setTooltip (proc.paramHelp (pDelta));
-    button (0, "RESET ROLLS", [this] { typed.sendCommand (cmdReset); })->setTooltip ("Start the hit count again from Seed + 0, as it does when playback starts.");
+            if (auto* prm = typed.state->getParameter (typed.info (pDelta).id))
+            {
+                prm->beginChangeGesture();
+                prm->setValueNotifyingHost (typed.getParam (pDelta) > 0.5f ? 0.0f : 1.0f);
+                prm->endChangeGesture();
+            }
+        };
+        deltaButton = plate (std::move (b), { 560, 118, 130, 28 });
+    }
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("RESET ROLLS");
+        b->setTooltip ("Start the hit count again from Seed + 0, as it does when playback starts.");
+        b->onClick = [this] { typed.sendCommand (cmdReset); };
+        plate (std::move (b), { 700, 118, 130, 28 });
+    }
 
-    // ---- page 2, TONE: how far a roll may go, and where and when
-    heading (1, "PITCH AND TONE");
-    row (1, pPitch, "Pitch");
-    row (1, pTone, "Tone");
-    row (1, pLevel, "Level");
-    row (1, pDecay, "Decay");
-    heading (1, "SPACE AND TIME");
-    row (1, pStereo, "Stereo");
-    row (1, pTiming, "Timing");
-    row (1, pAttack, "Attack");
+    // ---- the four cards: how far a roll may go, and the rest
+    wideCard (0, "I PITCH AND TONE", "how far a roll may go");
+    row (0, pPitch, "Pitch");
+    row (0, pTone, "Tone");
+    row (0, pLevel, "Level");
+    row (0, pDecay, "Decay");
 
-    // ---- page 3, HITS: what counts, and the end
-    heading (2, "THE HITS");
-    row (2, pSens, "Sensitivity");
-    row (2, pHold, "Holdoff");
-    row (2, pFloor, "Floor");
-    row (2, pNoRepeat, "No-repeat");
-    heading (2, "THE END");
-    row (2, pSeed, "Seed");
-    row (2, pMix, "Mix");
-    row (2, pOutput, "Output");
+    wideCard (0, "II SPACE AND TIME", "where and when");
+    row (0, pStereo, "Stereo");
+    row (0, pTiming, "Timing");
+    row (0, pAttack, "Attack");
 
-    // ---- the dials under the map
-    knob (pAmount, "Amount");
-    knob (pCycle, "Cycle length");
-    knob (pDrift, "Drift speed");
+    wideCard (0, "III THE HITS", "what counts, and how often");
+    row (0, pSens, "Sensitivity");
+    row (0, pHold, "Holdoff");
+    row (0, pFloor, "Floor");
+    row (0, pNoRepeat, "No-repeat");
+
+    wideCard (0, "IV THE END", "level and the roll's seed");
+    row (0, pSeed, "Seed");
+    row (0, pMix, "Mix");
+    row (0, pOutput, "Output");
 
     finish();
 }

@@ -38,6 +38,7 @@ namespace
 juce::AudioProcessorEditor* CanopyTraits::createEditor (sk::SkProcessorBase& p)
 {
     canopyPalette();
+    skc::skin = 2;   // 1.4: the flask skin (SkSkin.h), in this plugin's own colours
     return sk::ui::makeEditor<CanopyEditor> (static_cast<CanopyProcessor&> (p));
 }
 
@@ -100,6 +101,11 @@ void CanopyMap::paint (juce::Graphics& g)
 {
     if (! built) build();
     beginClip (g);
+    // 1.4: the scene card (420 x 332) is drawn scaled into the middle of the wide Hand's plate (860 x 212)
+    const float sc = (float) getHeight() / kCardH;
+    {
+    juce::Graphics::ScopedSaveState sceneState (g);
+    g.addTransform (juce::AffineTransform::scale (sc).translated (((float) getWidth() - kCardW * sc) * 0.5f, 0.0f));
 
     g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
 
@@ -158,50 +164,49 @@ void CanopyMap::paint (juce::Graphics& g)
     g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.0f * sk::kTextScale, juce::Font::plain)));
     g.drawText ("Two speakers in.", juce::Rectangle<float> (kCardW * 0.5f - 90.0f, 264.0f, 180.0f, 14.0f), juce::Justification::centred);
     g.drawText ("The whole forest out.", juce::Rectangle<float> (kCardW * 0.5f - 90.0f, 279.0f, 180.0f, 14.0f), juce::Justification::centred);
+    }
     endClip (g);
 }
 
 //==============================================================================
 CanopyEditor::CanopyEditor (CanopyProcessor& p)
     : Editor (p, { "Can", "opy", "two speakers in, the whole forest out",
-                   "CANOPY", "LIVE UPMIXER", { "UPMIX" }, sk::ui::Emblem::leaf, 3, "BOOK III", 3, 3, false, false, 2 }),
+                   "CANOPY", "LIVE UPMIXER", { "UPMIX" }, sk::ui::Emblem::leaf, 3, "BOOK III", 3, 3 }),
       typed (p), map (p)
 {
-    setMap (map);   // the scene in the middle (420 x 332)
+    setMap (map);   // the scene in the middle of the plate (860 x 212)
     setTightRows();
 
-    // ---- the left panel (212 x 332): the source, and what stays in front
-    side (std::make_unique<Caption> ("THE SOURCE"), { 16, 8, 180, 18 });
+    // ---- the plate: the source on the left, the forest in the middle
+    plate (std::make_unique<Caption> ("THE SOURCE"), { 16, 8, 180, 18 });
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pSource, 1);
         cg->setListStyle (true);
-        side (std::move (cg), { 10, 28, 192, 24 * 4 });
-    }
-    {
-        int y = 138;
-        for (int prm : { pCentre, pFront, pPunch, pBass }) { sideRow (prm, { 12, y, 188, 33 }); y += 46; }
+        plate (std::move (cg), { 12, 28, 190, 24 * 4 });
     }
 
-    // ---- the right panel (212 x 332): what goes behind you
-    side2 (std::make_unique<Caption> ("BEHIND YOU"), { 16, 8, 180, 18 });
-    {
-        int y = 36;
-        for (int prm : { pSurround, pDepth, pRoom, pRearDark, pLevel }) { sideRow (prm, { 12, y, 188, 33 }, {}, true); y += 56; }
-    }
+    // ---- the three cards (1.4: the Triptych's two side panels are rows now)
+    wideCard (0, "I THE FRONT", "what stays in front");
+    row (0, pCentre, "Centre");
+    row (0, pFront, "Front");
+    row (0, pPunch, "Punch");
+    row (0, pBass, "Bass");
+    row (0, pFrontTake, "Take from front");
+    row (0, pCross, "Bass crossover");
 
-    // ---- the drawer: three cards
-    wideCard (0, "I THE ROOM", "air behind you");
-    row (0, pRoomSize, "Room size");
-    row (0, pRoomDecay, "Room decay");
-    row (0, pDecorr, "Decorrelation");
-
-    wideCard (0, "II THE REARS", "what reaches them");
+    wideCard (0, "II BEHIND YOU", "what goes behind");
+    row (0, pSurround, "Surround");
+    row (0, pDepth, "Depth");
+    row (0, pLevel, "Level");
+    row (0, pRearDark, "Rear dark");
     row (0, pSurHp, "Surround low-cut");
     row (0, pMovement, "Movement");
 
-    wideCard (0, "III THE FRONT", "what the front keeps");
-    row (0, pFrontTake, "Take from front");
-    row (0, pCross, "Bass crossover");
+    wideCard (0, "III THE ROOM", "air behind you");
+    row (0, pRoom, "Room");
+    row (0, pRoomSize, "Room size");
+    row (0, pRoomDecay, "Room decay");
+    row (0, pDecorr, "Decorrelation");
 
     finish();
 }

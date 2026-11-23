@@ -8,12 +8,11 @@
 #include <vector>
 
 //==============================================================================
-// The Triptych (a layout of the wide Hand, EditorSpec::layout = 2): the scene in the middle (420 x 332), a panel of sliders on each side and a
-// drawer of three cards under them. The scene is an old black card with a worn moss-green border: a great tree in stipple, and eight small
-// lights round it where the speakers are: left, centre, right, the sides, the rears and the LFE below. Each light brightens with what its
-// channel is playing, so you can see where the sound went. Lights for channels the track does not have stay dark. The crown sways a little,
-// and leaves come loose when the surround send is busy. Left panel: the source and what stays in front (Centre, Front, Punch, Bass). Right
-// panel: what goes behind you (Surround, Depth, Room, Rear darkness, Level). The drawer: the room, the rears and the front.
+// The wide Hand's plate (860 x 212): the scene in the middle (an old black card scaled in, 420 x 332 in its own units) and the source list on the
+// left; three cards under it (the front, behind you, the room). The scene is an old black card with a worn moss-green border: a great tree in
+// stipple, and eight small lights round it where the speakers are: left, centre, right, the sides, the rears and the LFE below. Each light
+// brightens with what its channel is playing, so you can see where the sound went. Lights for channels the track does not have stay dark. The
+// crown sways a little, and leaves come loose when the surround send is busy.
 class CanopyMap : public sk::ui::MapBase
 {
 public:
