@@ -1,0 +1,188 @@
+{
+ "name": "Canopy",
+ "tagline": "A live stereo or quad to 5.1 / 7.1 upmixer for film and games: the centre of the mix to the centre speaker, the room and the wide ambience behind you, a room built for the surrounds, hits kept in front, and the LFE from the low end",
+ "stats": [
+  [
+   "12",
+   "presets"
+  ],
+  [
+   "17",
+   "controls"
+  ],
+  [
+   "1.3.0",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Canopy 1.3.0",
+ "cover": {
+  "motif": "speakers",
+  "seed": 19
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Canopy turns a stereo or quad signal into a 5.1 or 7.1 bed as you play: it finds the centre, sends the ambience behind you, adds a room and feeds the LFE.",
+    "It is made for dialogue, score and ambience in film and game work. The window is a tree with eight speaker lights; the light under each speaker shows what that speaker is getting.",
+    "Free: no key needed."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Canopy.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Dialogue Scene**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Centre",
+      "0–100 %",
+      "How much of what both front speakers share (voices, a centred lead, a kick) moves to the centre speaker. 0 leaves the front pair as it was; 100 puts all of the middle in the centre."
+     ],
+     [
+      "Front",
+      "0–200 %",
+      "Level of the front left and right speakers."
+     ],
+     [
+      "Surround",
+      "0–200 %",
+      "How much of the ambience (reverb, room, wide pads, whatever is not in one place) is sent behind you. 0 is nothing."
+     ],
+     [
+      "Depth",
+      "0–100 %",
+      "How far back the ambience sits: later, darker and more of it in the rears (7.1) the higher it goes."
+     ],
+     [
+      "Room",
+      "0–100 %",
+      "A room built for the surrounds from the ambience and a little of the direct sound, so every scene has air behind it."
+     ],
+     [
+      "Punch",
+      "0–100 %",
+      "Keeps hits, steps and attacks in the front: the surround send ducks for a moment on every transient. 0 lets everything through."
+     ],
+     [
+      "Bass",
+      "0–100 %",
+      "Level of the LFE (sub) channel, from the low end of the front pair. The front speakers keep their bass."
+     ],
+     [
+      "Level",
+      "-24–12 dB",
+      "Output level of every channel."
+     ],
+     [
+      "Source",
+      "Auto / Stereo / Quad / Mono (left)",
+      "What is on the track. Auto notices a quad file (channels 3 and 4 carry the rears); Stereo and Quad force it; Mono uses the left channel only. Put Canopy on a 5.1 or 7.1 track with the stereo or quad file on it."
+     ],
+     [
+      "Bass Crossover",
+      "40–140 Hz",
+      "The LFE takes everything below this."
+     ],
+     [
+      "Surround Low-cut",
+      "60–400 Hz",
+      "The surrounds do not play below this, so they never rumble or smear the bass."
+     ],
+     [
+      "Rear Darkness",
+      "0–100 %",
+      "How much darker the rear speakers are than the sides (7.1), for a sense of distance."
+     ],
+     [
+      "Room Size",
+      "0–100 %",
+      "Size of the room behind you."
+     ],
+     [
+      "Room Decay",
+      "0.3–4 s",
+      "How long the room rings."
+     ],
+     [
+      "Decorrelation",
+      "0–100 %",
+      "How different the surround channels are from each other and from the front. More is wider and less like a copy; less is safer when folded to stereo."
+     ],
+     [
+      "Movement",
+      "0–100 %",
+      "A very slow drift in the level of each surround speaker, so the ambience breathes and never sits still."
+     ],
+     [
+      "Take From Front",
+      "0–100 %",
+      "How much of what goes to the centre and behind you is also taken out of the front left and right. At 0 (the default) the front pair is exactly the input, with no change in level or tone: the centre and the surrounds are only added. Raise it to clear the middle and the ambience out of the front; the stereo fold-down then stays near the input."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**12 presets** ship with Canopy 1.3.0."
+   ],
+   "bullets": [
+    "Film Score",
+    "Dialogue Scene",
+    "Action Trailer",
+    "Game Ambience",
+    "Game Music",
+    "Cave",
+    "Open Air",
+    "Subtle Safe",
+    "Concert Hall",
+    "Horror Bed",
+    "Narration",
+    "Wide Front, Calm"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.3.0."
+  }
+ ],
+ "readme": {
+  "intro": "A live stereo or quad to 5.1 / 7.1 upmixer for film and games: the centre of the mix to the centre speaker, the room and the wide ambience behind you, a room built for the surrounds, hits kept in front, and the LFE from the low end",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Dialogue Scene.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.3.0."
+  ]
+ }
+}

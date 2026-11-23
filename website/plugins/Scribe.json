@@ -1,0 +1,103 @@
+{
+ "name": "Scribe",
+ "tagline": "Names sound files the UCS way",
+ "stats": [
+  [
+   "UCS",
+   "official category list"
+  ],
+  [
+   "2",
+   "modes (rename, export)"
+  ],
+  [
+   "1.2.0",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Scribe 1.2.0",
+ "cover": {
+  "motif": "meter",
+  "seed": 1
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Scribe names sound-effect files the Universal Category System way. RENAME mode writes renamed copies of WAVs you drop on it (never the originals); EXPORT mode records the audio passing through (which is never changed) to a 24-bit WAV with the UCS name.",
+    "Category search runs over the official UCS list. A CHECK tab lints existing names, and iXML metadata is written into the files.",
+    "Free: no key needed."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Scribe.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **a preset**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Mode",
+      "Rename / Export",
+      "RENAME writes renamed copies of dropped WAVs. EXPORT records what passes through to a 24-bit WAV."
+     ],
+     [
+      "Category",
+      "search",
+      "Search the official UCS list; the CatID goes into the name."
+     ],
+     [
+      "Name",
+      "text",
+      "CatID(-UserCategory)_(VendorCategory-)FXName_, then creator, source and number fields."
+     ],
+     [
+      "CHECK",
+      "tab",
+      "Lints existing names against the UCS rules and suggests categories."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.2.0."
+  }
+ ],
+ "readme": {
+  "intro": "Names sound files the UCS way: renamed copies of your WAVs, or a recording of what passes through, with the category searched from the official list",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset .",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.2.0."
+  ]
+ }
+}

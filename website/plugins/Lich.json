@@ -231,7 +231,7 @@
      [
       "Gate",
       "-90–-20 dB",
-      "Below this level the input is silenced, so room noise and breaths don't become monsters."
+      "Below this level the input is silenced. Polish also closes the gaps by itself, following your room's noise."
      ],
      [
       "De-Ess",
@@ -241,7 +241,7 @@
      [
       "Auto Level",
       "on / off",
-      "Keeps the creature as loud as your voice (a little above it, measured the way the ear hears loudness), whatever the settings."
+      "Keeps the creature as loud as your voice (a little above it, measured the way the ear hears loudness, so a deep creature is not quieter than a thin one), whatever the settings."
      ],
      [
       "Second Voice",
@@ -346,22 +346,22 @@
      [
       "Leveler",
       "0–100 %",
-      "Rides your level before the creature hears it, so a quiet take and a loud one give the same creature. Slow, so words keep their shape. 0 is off."
+      "Rides your level before the creature hears it, so a quiet take and a loud one give the same creature (it also keeps the growl and the chest steady). Slow, so words keep their shape. 0 is off."
      ],
      [
       "Polish",
       "0–100 %",
-      "Clean-up: closes the gaps so room noise and breaths do not become monsters (it learns your room's noise), takes hiss and fizz off Spirit, whispers, Hiss and Idle, softens Rot's crushing and the top of the wet voice. 0 is the old, noisier sound."
+      "Clean-up: closes the gaps so room noise and breaths do not become monsters (it learns how noisy your room is), takes the hiss and fizz off the airy layers (Spirit, whispers, Hiss, Idle), softens Rot's bit crushing and the top of the wet voice. 0 is the old, noisier sound."
      ],
      [
       "Glue",
       "0–100 %",
-      "Glue compression on the creature after the layers, so the voice sits steady in a mix. 0 is off. (Gear popup.)"
+      "Glue compression on the creature, after the layers: pulls the loud syllables toward the quiet ones so the voice sits steady in a mix. 0 is off."
      ],
      [
       "Weight",
       "0–100 %",
-      "Body and harmonics on the bass, so a low voice is heard on small speakers too. 0 is off. (Gear popup.)"
+      "Bass weight: a little body low down and harmonics on the bass, so the low voice is heard on small speakers too (it follows your level). 0 is off."
      ]
     ]
    }
@@ -380,45 +380,10 @@
   {
    "title": "Presets and version 1.18.0",
    "paras": [
-    "**36 presets** ship with Lich 1.18.0, all remade to sit at the same loudness, close to your voice, with no noise in the gaps."
+    "**1 presets** ship with Lich 1.18.0."
    ],
    "bullets": [
-    "Init",
-    "Goblin: Scrapper",
-    "Goblin: Chieftain",
-    "Imp: Cackler",
-    "Gremlin: Swarm",
-    "Orc: Grunt",
-    "Orc: Warlord",
-    "Troll: Cave Dweller",
-    "Giant: Mountain",
-    "Demon: Lesser",
-    "Demon: Pit Lord",
-    "Demon: Archdemon",
-    "Demon: Whispering Tempter",
-    "Demon: Possessed Host",
-    "Dragon: Young Wyrm",
-    "Dragon: Ancient",
-    "Dragon: Speaking",
-    "Lich: Archlich",
-    "Lich: Tomb King",
-    "Ghoul: Crypt Feeder",
-    "Zombie: Shambler",
-    "Revenant: Fallen Knight",
-    "Wraith: Haunting",
-    "Ghost: Whisper",
-    "Banshee: Wail",
-    "Golem: Stone Guardian",
-    "Construct: Sentinel",
-    "Insectoid: Hive Drone",
-    "Insectoid: Hive Queen",
-    "Eldritch: Elder Thing",
-    "Eldritch: Murmuring Voices",
-    "Game: Minion Attack",
-    "Game: Elite Pain",
-    "Game: Distant Warning",
-    "Game: Sleeping Troll",
-    "Game: Crypt Breather"
+    "Init"
    ]
   },
   {

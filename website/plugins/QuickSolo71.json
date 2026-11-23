@@ -130,6 +130,12 @@
     "**Trim parameters:** the plugin still contains a hidden Trim per speaker (-12 to +12 dB, default 0). It has no control in the window and exists so old sessions load the same.",
     "**Licence:** free, no key needed."
    ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "QuickSolo71 is free: no key is needed. Version 1.4.3."
+   ]
   }
  ],
  "readme": {

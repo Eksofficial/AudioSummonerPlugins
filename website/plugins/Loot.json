@@ -11,7 +11,7 @@
    "rarities"
   ],
   [
-   "33",
+   "39",
    "presets, Init included"
   ],
   [
@@ -228,9 +228,9 @@
    ]
   },
   {
-   "title": "Presets and version 2.1.0",
+   "title": "Presets and version 2.2.3",
    "paras": [
-    "**33 presets** ship with Loot 2.1.0."
+    "**39 presets** ship with Loot 2.2.3."
    ],
    "bullets": [
     "Init",
@@ -253,6 +253,12 @@
     "Crystal Shard",
     "Dragon Gem",
     "Skill Unlocked",
+    "Mythic Drop",
+    "Almost Legendary",
+    "Cursed Relic",
+    "Corrupted Chest",
+    "Divine Blessing",
+    "Ancient Coin",
     "Boss Defeated",
     "Menu Back",
     "Toggle Click",
@@ -271,7 +277,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Loot is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.1.0."
+    "Loot is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.2.3."
    ]
   }
  ],

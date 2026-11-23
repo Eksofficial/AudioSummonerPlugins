@@ -2,7 +2,7 @@
 
 *A battle you walk through, built from your own sounds: shield walls, arrows, cavalry and siege fire around you.*
 
-**8** banks of your sounds · **4** regiments on the map · **32** presets · **Licence key** unlicensed copies mute 5 s in 50
+**8** banks of your sounds · **4** regiments on the map · **32** presets · **Free** no key needed
 
 ## What it is
 

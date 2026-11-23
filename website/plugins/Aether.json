@@ -92,7 +92,7 @@
      [
       "Transient Focus",
       "0–100 %",
-      "How readily a hit (a drum, a consonant, a pick) is kept sharp. Higher keeps hits crisp; lower lets them blend into the shifted sound."
+      "How readily a hit (a drum, a consonant, a pick) is kept sharp. Higher keeps hits crisp: the hit is found before it reaches the output and its own attack above about 250 Hz is let through unshifted for a few milliseconds; lower lets them blend into the shifted sound. 0 turns it off."
      ],
      [
       "Stereo Link",
@@ -156,15 +156,15 @@
    ]
   },
   {
-   "title": "New in 1.4.1",
+   "title": "New in 1.6.3",
    "bullets": [
     "Keep Formants works: its id clashed with the kit's Lock Randomness, so clicking it used to freeze pitch and formant."
    ]
   },
   {
-   "title": "Presets and version 1.4.1",
+   "title": "Presets and version 1.6.3",
    "paras": [
-    "**23 presets** ship with Aether 1.4.1."
+    "**23 presets** ship with Aether 1.6.3."
    ],
    "bullets": [
     "Neutral",
@@ -195,7 +195,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Aether is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.4.1."
+    "Aether is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.6.3."
    ]
   }
  ],

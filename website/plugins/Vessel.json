@@ -220,7 +220,7 @@
      [
       "Ceiling",
       "-12–0 dB",
-      "The highest the output may go (a soft clip that is transparent below about 90% of it)."
+      "The highest the output may go: a look-ahead limiter (8 ms, true peak, slow release) that holds loud bass without pops. Adds 8 ms of latency, which the host compensates."
      ],
      [
       "Hear Change",
@@ -256,9 +256,15 @@
    ]
   },
   {
-   "title": "Presets and version 1.12.1",
+   "title": "New in 1.14.0",
+   "bullets": [
+    "**Storm** now adds as well as removes: a rising tide everywhere and a pour into whatever stands out."
+   ]
+  },
+  {
+   "title": "Presets and version 1.14.0",
    "paras": [
-    "**127 presets** ship with Vessel 1.12.1."
+    "**127 presets** ship with Vessel 1.14.0."
    ],
    "bullets": [
     "Vessel",
@@ -300,100 +306,13 @@
     "Keys: Sit Back",
     "Keys: Living Pad",
     "Master: Gentle Lift",
-    "Master: Loud Safe",
-    "Master: Warm",
-    "Master: Transparent Glue",
-    "Sound Design: Underwater",
-    "Sound Design: Telephone",
-    "Sound Design: Lo-fi Cup",
-    "Sound Design: Huge",
-    "Sound Design: Squashed Sea",
-    "Sound Design: Radio",
-    "Sound Design: Megaphone",
-    "Sound Design: Gate Garden",
-    "Sound Design: Glass",
-    "Problem: Harsh Fix",
-    "Problem: Muddy Fix",
-    "Problem: Thin Fix",
-    "Problem: Boxy Fix",
-    "Problem: Sibilance Fix",
-    "Problem: Boom Fix",
-    "Problem: Noise Fix",
-    "Problem: Dull Fix",
-    "Font: Clean Water",
-    "Chrism: Silk",
-    "Mead: Mead Bus",
-    "Quicksilver: Slam",
-    "Elixir: Air",
-    "Ichor: Spike Hunter",
-    "Pitch: The Pitch",
-    "Storm: Drizzle",
-    "Storm: Front",
-    "Storm: Rolling",
-    "Storm: Whiplash",
-    "Storm: Overflow",
-    "Remove: Take Away",
-    "Remove: Deep Clean",
-    "Add: Give Life",
-    "Add: Body",
-    "Add: Maximum",
-    "Mix Bus: Wide Open",
-    "Mix Bus: Vintage Console",
-    "Mix Bus: Loud Pop",
-    "Mix Bus: Rock Glue",
-    "Mix Bus: Dance Pump",
-    "Drums: Gated Room",
-    "Drums: Crisp Hats",
-    "Drums: Vintage Kit",
-    "Drums: Snare Crack",
-    "Drums: Big Toms",
-    "Drums: Lo-fi Loop",
-    "Bass: Synth Weight",
-    "Bass: Finger Pop",
-    "Bass: Dirty Grit",
-    "Vocals: Rap Forward",
-    "Vocals: Soft Whisper",
-    "Vocals: Backing Pad",
-    "Vocals: Choir Blend",
-    "Vocals: Radio Pop",
-    "Guitars: Acoustic Sparkle",
-    "Guitars: Wall of Rhythm",
-    "Guitars: Clean Chime",
-    "Keys: Electric Piano",
-    "Keys: Organ Glue",
-    "Master: Streaming Ready",
-    "Master: Wide Air",
-    "Master: Low End Control",
-    "Strings: Smooth Section",
-    "Strings: Attack Bite",
-    "Strings: Wide Pad",
-    "Synth: Tame Lead",
-    "Synth: Pluck Snap",
-    "Synth: Fat Pad",
-    "Synth: Saw Tamer",
-    "Podcast: Warm Voice",
-    "Podcast: Clear Talk",
-    "Podcast: Fix Bad Room",
-    "Podcast: Voice Over",
-    "Lo-fi: Dusty Tape",
-    "Lo-fi: Crushed Radio",
-    "Lo-fi: Vinyl Warmth",
-    "Cinematic: Big Trailer",
-    "Cinematic: Tension Bed",
-    "Cinematic: Impact Tail",
-    "Cinematic: Dialogue Lift",
-    "Sound Design: Alien Shimmer",
-    "Sound Design: Pumping Cave",
-    "Sound Design: Broken Speaker",
-    "Problem: Harsh Vocal Sibilance",
-    "Problem: Flat Mix",
-    "Problem: Honky Fix"
+    "Master: Loud Safe"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.12.1."
+    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.14.0."
    ]
   }
  ],

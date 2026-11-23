@@ -15,8 +15,8 @@
    "presets"
   ],
   [
-   "Licence key",
-   "unlicensed copies mute 5 s in 50"
+   "Free",
+   "no key needed"
   ]
  ],
  "caption": "Siegecraft, the battle map and its six cards (map shown small)",
@@ -72,129 +72,154 @@
     ],
     "rows": [
      [
-      "Shield Wall (The Lines)",
-      "0–100 % (80)",
-      "Shield Wall: your Steel sounds, in flurries of clashes. 0 = absent."
-     ],
-     [
-      "Archers",
-      "0–100 % (35)",
-      "Archers: volleys of your Flight sounds that arc in and land around you (your Impacts). 0 = absent."
-     ],
-     [
-      "Cavalry",
-      "0–100 % (20)",
-      "Cavalry: charges of your Hooves sounds sweeping across the field, galloping closer. 0 = absent."
-     ],
-     [
-      "Siege Engines",
-      "0–100 % (20)",
-      "Siege Engines: your Siege sounds heard after their time of flight, a shell (a Flight sound slowed right down) and a landing. 0 = absent."
-     ],
-     [
-      "Fury (The Fury)",
-      "0–100 % (55)",
+      "Fury",
+      "0–100 %",
       "How fierce the whole battle is: how fast every regiment acts, how loud, how close the fighting comes."
      ],
      [
       "Swell",
-      "0–100 % (45)",
+      "0–100 %",
       "Slow random swells of the battle: how much Fury rises and falls on its own."
      ],
      [
       "Spread",
-      "0–100 % (40)",
+      "0–100 %",
       "How far each regiment spreads out around its place on the map."
      ],
      [
+      "Battle Flow",
+      "Endless / Waves",
+      "Endless: the battle rages on, rising and falling with Swell. Waves: it has an arc that repeats every Wave Length: the muster (drums and horns), the clash (a roar, everyone at once), the melee, the falter and a lull with the wounded."
+     ],
+     [
       "Wave Length",
-      "20–240 s (75)",
+      "20–240 s",
       "How long one wave of the battle takes, from muster to lull (Battle Flow: Waves)."
      ],
      [
-      "Army Roar (The Host)",
-      "0–100 % (50)",
-      "The swell of the whole field: overlapping slices of your Ambience sounds from where the fighting is. It rises with Fury and bursts at the clash."
-     ],
-     [
-      "Murmur",
-      "0–100 % (30)",
-      "A low, dark, steady bed of your Ambience sounds under everything, whatever the fight is doing (Warband's Murmur): far-off wind, a field, a camp. It is there when the Army Roar is off, so a quiet scene is never empty. 0 = none."
-     ],
-     [
-      "War Drums",
-      "0–100 % (45)",
-      "War drums, from your Drums sounds: the enemy's drummers by their lines, yours behind you at the muster. They beat faster and harder as Fury rises, and stop in the lull."
-     ],
-     [
-      "War Horns",
-      "0–100 % (50)",
-      "War horns, from your Horns sounds: the call to arms, the advance, the charge, and the recall when the enemy falls back."
-     ],
-     [
-      "Journey (The March)",
-      "0–100 % (0)",
+      "Journey",
+      "0–100 %",
       "Where you stand on your route through the battlefield: 0 at the start, 100 at the end. The regiments stay put and you walk past them. Automate it, or use Walk Time."
      ],
      [
+      "Route",
+      "Advance / Flank Left / Flank Right",
+      "Advance: straight ahead through the lines. Flank: an arc round the side, looking at the fight."
+     ],
+     [
+      "Route Length",
+      "20–300 m",
+      "How long the route is."
+     ],
+     [
       "Walk Time",
-      "0–120 s (0)",
+      "0–120 s",
       "Walk the route by itself, there and back, in this many seconds each way. 0 = you place yourself with Journey."
      ],
      [
       "Tide",
-      "-100–100 % (0)",
+      "-100–100 %",
       "Pushes the whole battle toward you (+) or away from you (-). Automate it."
      ],
      [
       "Ebb and Flow",
-      "0–100 % (35)",
+      "0–100 %",
       "How much the front surges and falls back on its own, slowly."
      ],
      [
-      "Distance Haze (The Field)",
-      "0–100 % (80)",
-      "How far away everything sounds. Even the near sounds lose their top end and sit back, and the far ones are mostly low end. Low is a clear, close battle; high is a battle heard across a valley."
+      "Shield Wall",
+      "0–100 %",
+      "Shield Wall: your Steel sounds, in flurries of clashes. 0 = absent."
      ],
      [
-      "Distant Echo",
-      "0–100 % (50)",
-      "The echo of a far army: everything that is going on comes back dark and late (a third of a second, then a little over half a second) from the hills and the walls, and it rises with the distance. 0 = none."
+      "Archers",
+      "0–100 %",
+      "Archers: volleys of your Flight sounds that arc in and land around you (your Impacts). 0 = absent."
      ],
      [
-      "Reverb",
-      "0–100 % (25)",
-      "Amount of battlefield reverb."
+      "Cavalry",
+      "0–100 %",
+      "Cavalry: charges of your Hooves sounds sweeping across the field, galloping closer. 0 = absent."
      ],
      [
-      "Reverb Decay",
-      "0.3–6 s (2.2)",
-      "Length of the battlefield reverb."
+      "Siege Engines",
+      "0–100 %",
+      "Siege Engines: your Siege sounds heard after their time of flight, a shell (a Flight sound slowed right down) and a landing. 0 = absent."
+     ],
+     [
+      "Murmur",
+      "0–100 %",
+      "A low, dark, steady bed of your Ambience sounds under everything, whatever the fight is doing (Warband's Murmur): far-off wind, a field, a camp. It is there when the Army Roar is off, so a quiet scene is never empty. 0 = none."
+     ],
+     [
+      "Army Roar",
+      "0–100 %",
+      "The swell of the whole field: overlapping slices of your Ambience sounds from where the fighting is. It rises with Fury and bursts at the clash."
+     ],
+     [
+      "War Drums",
+      "0–100 %",
+      "War drums, from your Drums sounds: the enemy's drummers by their lines, yours behind you at the muster. They beat faster and harder as Fury rises, and stop in the lull."
+     ],
+     [
+      "War Horns",
+      "0–100 %",
+      "War horns, from your Horns sounds: the call to arms, the advance, the charge, and the recall when the enemy falls back."
+     ],
+     [
+      "Drums on Tempo",
+      "on / off",
+      "The drums keep the host tempo (8th notes) instead of following Fury."
      ],
      [
       "Pitch Spread",
-      "0–100 % (50)",
+      "0–100 %",
       "How far apart the pitches of your sounds are, each time one plays (evenly spread, plus a little random)."
      ],
      [
       "Variation",
-      "0–100 % (60)",
+      "0–100 %",
       "How different every play of a sound is from the next: where it starts, how long it lasts, how it fades in and out, its level, its tone and a slow wobble."
      ],
      [
-      "Battle Level (The Spoils)",
-      "-24–12 dB (4)",
+      "Reverb",
+      "0–100 %",
+      "Amount of battlefield reverb."
+     ],
+     [
+      "Reverb Decay",
+      "0.3–6 s",
+      "Length of the battlefield reverb."
+     ],
+     [
+      "Battle Level",
+      "-24–12 dB",
       "Level of the battle."
      ],
      [
       "Dry",
-      "0–100 % (0)",
+      "0–100 %",
       "Your original sound mixed in."
      ],
      [
       "Ceiling",
-      "-12–0 dB (-1)",
+      "-12–0 dB",
       "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Build From Input",
+      "on / off",
+      "Siegecraft listens to its track and builds its banks from what it hears: hits become steel, impacts, hooves, drums and siege booms, pads and tones become horns and the ambience, noise becomes arrows in flight; renewed as you play. Sounds you load always come first; an empty slot fills from your input. Off: only your loaded sounds."
+     ],
+     [
+      "Distance Haze",
+      "0–100 %",
+      "How far away everything sounds. Even the near sounds lose their top end and sit back, and the far ones are mostly low end. Low is a clear, close battle; high is a battle heard across a valley."
+     ],
+     [
+      "Distant Echo",
+      "0–100 %",
+      "The echo of a far army: everything that is going on comes back dark and late (a third of a second, then a little over half a second) from the hills and the walls, and it rises with the distance. 0 = none."
      ]
     ]
    }
@@ -300,6 +325,52 @@
     "**Licence:** needs a licence key. Without one it works fully, but the sound goes silent for 5 seconds every 50 seconds. Enter the key with the button in the window. One key unlocks Siegecraft, and a bundle or all-plugins key does too.",
     "**Your sounds are checked and matched** (2.2): each sound you give is cleaned (a DC offset taken off, the head and tail faded so there is no click, the silence at the start and end trimmed), and every sound in a bank is brought to the bank's median loudness, so no file stands out. The files on disk are never changed.",
     "**Loudness** (2.3): each bank is also matched by a loudness check close to LUFS (a K-weighted measure that counts the lows less and the highs a little more), so the files in a bank sit at about the same loudness whatever their peak level. The sounds that run all the time under the hits are premixed per bank."
+   ]
+  },
+  {
+   "title": "Presets and version 2.3.3",
+   "paras": [
+    "**32 presets** ship with Siegecraft 2.3.3."
+   ],
+   "bullets": [
+    "Init",
+    "Shield Wall Clash",
+    "Distant Siege",
+    "Arrow Storm",
+    "Castle Breach",
+    "Cavalry Charge",
+    "Duel",
+    "Aftermath",
+    "Night Raid",
+    "Endless War",
+    "Siege Engines Only",
+    "Skirmish at Dawn",
+    "Gate Battering",
+    "Trebuchet Barrage",
+    "Tournament Melee",
+    "Ambush in the Forest",
+    "Last Stand",
+    "Boarding the Ship",
+    "Raid on the Village",
+    "War in the Far Hills",
+    "March Through the Lines",
+    "Flanking the Wall",
+    "The Tide Turns",
+    "Besieged",
+    "The Battle Unfolds",
+    "War Drums at Dawn",
+    "Horns of the Host",
+    "Roar of Ten Thousand",
+    "Field of the Wounded",
+    "Drummers' Duel",
+    "Rout",
+    "Arena Gladiators"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Siegecraft is free: no key is needed. Version 2.3.3."
    ]
   }
  ],

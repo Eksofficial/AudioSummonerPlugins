@@ -1,9 +1,29 @@
 {
  "name": "Gauntlet",
  "tagline": "A rhythm run on your own track: strike the hits as they fall, and each strike throws an effect onto that exact hit.",
- "stats": [["4", "lanes"], ["46", "presets, Init incl."], ["8×", "Fury tiers"], ["Free", "no key needed"]],
+ "stats": [
+  [
+   "4",
+   "lanes"
+  ],
+  [
+   "46",
+   "presets, Init included"
+  ],
+  [
+   "8×",
+   "Fury tiers"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
  "caption": "Gauntlet: the highway stage over its six cards",
- "cover": { "motif": "solo", "seed": 33 },
+ "cover": {
+  "motif": "solo",
+  "seed": 33
+ },
  "sections": [
   {
    "title": "What it is",
@@ -25,7 +45,19 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Your track", "Chart finds hits", "Lookahead delay", "Well", "Brazier", "Bones", "Wisp", "Fury layers", "Time + colour", "Dry / Wet + Width", "Output + limiter"],
+   "flow": [
+    "Your track",
+    "Chart finds hits",
+    "Lookahead delay",
+    "Well",
+    "Brazier",
+    "Bones",
+    "Wisp",
+    "Fury layers",
+    "Time + colour",
+    "Dry / Wet + Width",
+    "Output + limiter"
+   ],
    "paras": [
     "The chart sees the hits in your input before you hear them. The audio is delayed by the **Lookahead** so the notes can fall toward you in time. A strike is judged against the note at the line (Perfect, Good or Late) and throws its lane's gesture onto that hit. Fury comes next; then the time and colour controls (Ease In, Relax, Wet Tilt, Duck, Drift) shape what the effects add, and the final blend comes last.",
     "The ??? lane appears only in a boss round. In the gear popup, LFE Send is dimmed unless the output is 5.1 or 7.1, and Headphones is dimmed on surround output."
@@ -42,28 +74,252 @@
   {
    "title": "The controls",
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
     "rows": [
-     ["Wisp (dial)", "0–100 % (55)", "How loud the Wisp lane's echo throws are."],
-     ["Feedback", "0–95 % (45)", "How long a throw keeps echoing."],
-     ["Throw", "20–2000 ms (220)", "How much of the hit each Wisp strike throws into the echoes."],
-     ["Tone (Wisp)", "−100 to +100 % (0)", "Darker or brighter echoes."],
-     ["Well (dial)", "0–100 % (100)", "How much of the Well's sweeps you hear."],
-     ["Depth", "0–100 % (75)", "How dark a Well sweep starts."],
-     ["Resonance", "0–100 % (45)", "Resonance of the sweep. Perfect strikes ring harder."],
-     ["Brazier (dial)", "0–100 % (100)", "How much of the Brazier you hear."],
-     ["Heat", "0–100 % (0)", "Heat the Brazier keeps when nothing stokes it: a little drive all the time."],
-     ["Overheat", "0–100 % (40)", "How soon it overheats (chokes and spits)."],
-     ["Cooling", "2–60 s (8)", "How long the heat takes to fade."],
-     ["Bones (dial)", "0–100 % (100)", "How much of the stutters and runes you hear."],
-     ["Smoothing", "0.5–20 ms (3)", "Fade length at the edges of each Bones slice."],
-     ["Lookahead (dial)", "1/2 Beat, 1 Beat, 2 Beats, 1 Bar (1 Beat)", "How far ahead the plugin sees the hits. The audio is delayed this much."],
-     ["Predict", "Off / On (Off)", "Zero latency: learns the bar-by-bar pattern and shows what is coming from earlier bars. Good for loops, weaker on free material."],
-     ["SENSITIVITY button", "opens a popup", "Sensitivity and band per lane (below)."],
-     ["Output (dial)", "−24 to +12 dB (0)", "Output level."],
-     ["Width", "0–150 % (100)", "Stereo width of the whole chain."],
-     ["Dry/Wet", "0–100 % (100)", "Dry input against the whole chain."],
-     ["Ceiling", "−12 to 0 dB (−1)", "Maximum output level (look-ahead limiter)."]
+     [
+      "Echo Sync",
+      "on / off",
+      "Echo time as a note value of the host tempo."
+     ],
+     [
+      "Echo Note",
+      "1/2 / 1/4 / 1/4 D / 1/8 / 1/8 D / 1/8 T / 1/16",
+      "The Wisp echoes' note value when synced."
+     ],
+     [
+      "Echo Time",
+      "20–2000 ms",
+      "How far apart the Wisp echoes are when not synced."
+     ],
+     [
+      "Throw Length",
+      "20–2000 ms",
+      "How much of the hit each Wisp strike throws into the echoes (velocity stretches it)."
+     ],
+     [
+      "Echo Feedback",
+      "0–95 %",
+      "How long a throw keeps echoing (velocity and Perfects push it further)."
+     ],
+     [
+      "Echo Tone",
+      "-100–100 %",
+      "Darker or brighter echoes."
+     ],
+     [
+      "Wisp Mix",
+      "0–100 %",
+      "How loud the Wisp lane's echo throws are."
+     ],
+     [
+      "Filter Type",
+      "Low-pass / Band-pass / High-pass",
+      "The filter a Well strike sweeps: low-pass, band-pass or high-pass."
+     ],
+     [
+      "Sweep Range",
+      "0–100 %",
+      "How dark a Well sweep starts."
+     ],
+     [
+      "Resonance",
+      "0–100 %",
+      "The resonance of the Well sweep. Perfect strikes ring harder."
+     ],
+     [
+      "Well Mix",
+      "0–100 %",
+      "How much of the Well's sweeps you hear."
+     ],
+     [
+      "Base Heat",
+      "0–100 %",
+      "Heat the Brazier keeps even when nothing stokes it: a little drive all the time."
+     ],
+     [
+      "Overheat",
+      "0–100 %",
+      "How soon it overheats (chokes and spits), and how much it boils at the higher tiers."
+     ],
+     [
+      "Cooling Time",
+      "2–60 s",
+      "How long the heat takes to fade."
+     ],
+     [
+      "Fire Tone",
+      "-100–100 %",
+      "Darker or brighter fire."
+     ],
+     [
+      "Brazier Mix",
+      "0–100 %",
+      "How much of the Brazier you hear."
+     ],
+     [
+      "Slice Smoothing",
+      "0.5–20 ms",
+      "Fade length at the edges of each Bones slice."
+     ],
+     [
+      "Bones Mix",
+      "0–100 %",
+      "How much of the Bones stutters and runes you hear."
+     ],
+     [
+      "Lookahead",
+      "1/2 Beat / 1 Beat / 2 Beats / 1 Bar",
+      "How far ahead the plugin sees the hits. The audio is delayed this much (reported to the host as latency, so it stays in time)."
+     ],
+     [
+      "Prediction",
+      "on / off",
+      "Zero latency: learns the bar-by-bar pattern and shows what is coming from earlier bars. Good for loops, weaker on free material."
+     ],
+     [
+      "Wisp Sensitivity",
+      "0–100 %",
+      "How easily hats and highs become Wisp notes."
+     ],
+     [
+      "Well Sensitivity",
+      "0–100 %",
+      "How easily pads and held sounds become Well notes."
+     ],
+     [
+      "Brazier Sensitivity",
+      "0–100 %",
+      "How easily kicks and lows become Brazier notes."
+     ],
+     [
+      "Bones Sensitivity",
+      "0–100 %",
+      "How easily snares and the mid body become Bones notes."
+     ],
+     [
+      "Wisp Band",
+      "2000–14000 Hz",
+      "Wisp notes come from above this frequency."
+     ],
+     [
+      "Well Band",
+      "120–2000 Hz",
+      "Well notes come from sustained sound above this frequency."
+     ],
+     [
+      "Brazier Band",
+      "60–400 Hz",
+      "Brazier notes come from below this frequency."
+     ],
+     [
+      "Bones Band",
+      "300–3000 Hz",
+      "Bones notes come from around this frequency."
+     ],
+     [
+      "Familiar",
+      "on / off",
+      "The Familiar plays the lanes nobody plays (and fills in where a take is empty), so the plugin always sounds like an effect."
+     ],
+     [
+      "Familiar Skill",
+      "0–100 %",
+      "How well the Familiar plays: how many notes it strikes and how close to the beat."
+     ],
+     [
+      "Take",
+      "Take I / Take II / Take III / Take IV",
+      "The take that plays back (and that recording writes into)."
+     ],
+     [
+      "Fury Width",
+      "on / off",
+      "From streak tier 2 the sound widens."
+     ],
+     [
+      "Fury Bloom",
+      "on / off",
+      "From tier 3 strikes bloom into reverb."
+     ],
+     [
+      "Fury Drive",
+      "on / off",
+      "From tier 4 a parallel drive joins in."
+     ],
+     [
+      "Octave Halo",
+      "on / off",
+      "From tier 6 an octave halo shines above it all."
+     ],
+     [
+      "Ascension",
+      "on / off",
+      "At tier 8 all lanes strike together for 8 beats."
+     ],
+     [
+      "Ghost Echo",
+      "on / off",
+      "Ghost Echo: a Perfect on Wisp leaves an echo that repeats next bar."
+     ],
+     [
+      "Width",
+      "0–150 %",
+      "Stereo width of the whole chain."
+     ],
+     [
+      "Dry/Wet",
+      "0–100 %",
+      "Dry input against the whole chain."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Ease In",
+      "0–8 s",
+      "How slowly the effects come in. After a quiet stretch the whole wet signal rises over this long instead of at once. 0 is instant, as before."
+     ],
+     [
+      "Relax",
+      "0–100 %",
+      "Lowers the layers over time. While the Familiar plays perfectly, the effects would stay at full strength for ever; with Relax they sink (by up to 18 dB) the longer they have been playing, and come back after a quiet moment or when the transport restarts. 0 is off."
+     ],
+     [
+      "Relax Time",
+      "2–90 s",
+      "How long Relax takes to sink the layers (most of it is done after about three times this)."
+     ],
+     [
+      "Wet Tilt",
+      "-100–100 %",
+      "The colour of everything the effects add: darker to the left, brighter to the right. Your own sound is untouched."
+     ],
+     [
+      "Duck",
+      "0–100 %",
+      "The effects get out of the way of your own sound: they dip when it hits and come back between hits, like a pump."
+     ],
+     [
+      "Drift",
+      "0–100 %",
+      "The effects drift slowly from side to side across the stereo field."
+     ],
+     [
+      "Level Match",
+      "0–100 %",
+      "Keeps the output as loud as your own sound, whatever the effects add: it turns the whole chain down (or up) slowly so a preset never jumps out louder than the track. 0 is off (the old behaviour)."
+     ]
     ]
    },
    "paras": [
@@ -74,30 +330,87 @@
   {
    "title": "The gear",
    "paras": [
-    "The small gear in the plate's top right corner opens a popup with what the cards have no room for. The last six rows (under TIME AND COLOUR, WET SIGNAL) act on everything the effects add, not on your own delayed sound. All at 0 sounds exactly like the older Gauntlet."
+    "**Along the top:** Bypass, undo and redo (Ctrl/Cmd + Z and Ctrl/Cmd + Shift + Z), the help button and the preset bar. The footer shows the host **Tempo** and the **Latency** in milliseconds."
    ],
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range (default)",
+     "What it does"
+    ],
     "rows": [
-     ["Sync to Tempo", "On / Off (On)", "Wisp echo time as a note value of the host tempo."],
-     ["Echo note", "1/2, 1/4, 1/4 D, 1/8, 1/8 D, 1/8 T, 1/16 (1/8 D)", "The echo spacing when synced."],
-     ["Echo (free)", "20–2000 ms (375)", "The echo spacing when not synced."],
-     ["Well filter type", "Low-pass, Band-pass, High-pass (Low-pass)", "The filter a Well strike sweeps."],
-     ["Brazier Tone", "−100 to +100 % (0)", "Darker or brighter fire."],
-     ["Headphones (Binaural)", "Off / On", "Binaural output. Dimmed with 5.1 or 7.1 output."],
-     ["LFE Send", "level", "Bass sent to the LFE channel. 5.1 and 7.1 only."],
-     ["Lock Randomness", "Off / On", "Makes the random parts repeat, so a render matches the next."],
-     ["Ease In", "0–8 s (0)", "After a quiet stretch the effects rise over this long instead of at once. 0 is instant."],
-     ["Relax", "0–100 % (0)", "The effects sink by up to 18 dB the longer they have been playing, and return after a quiet moment or when the transport restarts. 0 is off."],
-     ["Relax Time", "2–90 s (16)", "How long Relax takes to sink the effects."],
-     ["Wet Tilt", "−100 to +100 % (0)", "The colour of everything the effects add: darker to the left, brighter to the right. Your own sound is untouched."],
-     ["Duck", "0–100 % (0)", "The effects dip under your own hits and come back between them, like a pump."],
-     ["Drift", "0–100 % (0)", "The effects wander slowly from side to side across the stereo field."]
+     [
+      "Sync to Tempo",
+      "On / Off (On)",
+      "Wisp echo time as a note value of the host tempo."
+     ],
+     [
+      "Echo note",
+      "1/2, 1/4, 1/4 D, 1/8, 1/8 D, 1/8 T, 1/16 (1/8 D)",
+      "The echo spacing when synced."
+     ],
+     [
+      "Echo (free)",
+      "20–2000 ms (375)",
+      "The echo spacing when not synced."
+     ],
+     [
+      "Well filter type",
+      "Low-pass, Band-pass, High-pass (Low-pass)",
+      "The filter a Well strike sweeps."
+     ],
+     [
+      "Brazier Tone",
+      "−100 to +100 % (0)",
+      "Darker or brighter fire."
+     ],
+     [
+      "Headphones (Binaural)",
+      "Off / On",
+      "Binaural output. Dimmed with 5.1 or 7.1 output."
+     ],
+     [
+      "LFE Send",
+      "level",
+      "Bass sent to the LFE channel. 5.1 and 7.1 only."
+     ],
+     [
+      "Lock Randomness",
+      "Off / On",
+      "Makes the random parts repeat, so a render matches the next."
+     ],
+     [
+      "Ease In",
+      "0–8 s (0)",
+      "After a quiet stretch the effects rise over this long instead of at once. 0 is instant."
+     ],
+     [
+      "Relax",
+      "0–100 % (0)",
+      "The effects sink by up to 18 dB the longer they have been playing, and return after a quiet moment or when the transport restarts. 0 is off."
+     ],
+     [
+      "Relax Time",
+      "2–90 s (16)",
+      "How long Relax takes to sink the effects."
+     ],
+     [
+      "Wet Tilt",
+      "−100 to +100 % (0)",
+      "The colour of everything the effects add: darker to the left, brighter to the right. Your own sound is untouched."
+     ],
+     [
+      "Duck",
+      "0–100 % (0)",
+      "The effects dip under your own hits and come back between them, like a pump."
+     ],
+     [
+      "Drift",
+      "0–100 % (0)",
+      "The effects wander slowly from side to side across the stereo field."
+     ]
     ]
-   },
-   "paras": [
-    "**Along the top:** Bypass, undo and redo (Ctrl/Cmd + Z and Ctrl/Cmd + Shift + Z), the help button and the preset bar. The footer shows the host **Tempo** and the **Latency** in milliseconds."
-   ]
+   }
   },
   {
    "title": "Presets and tips",
@@ -125,6 +438,60 @@
     "**CPU:** moderate. The highway animation lowers its quality and frame rate by itself if your machine is busy.",
     "**Saved with the project:** all settings, the preset, takes and best scores, Bypass and the window size. The window is resizable from 70 % to 250 %.",
     "**Licence:** free, no key needed."
+   ]
+  },
+  {
+   "title": "Presets and version 1.13.4",
+   "paras": [
+    "**46 presets** ship with Gauntlet 1.13.4."
+   ],
+   "bullets": [
+    "Init",
+    "The Coven",
+    "Echo Hall",
+    "Meat Grinder",
+    "Glitch Run",
+    "Drowned Well",
+    "Rising Dark",
+    "Witch's Brew",
+    "Bone Reading",
+    "Swarm of Wisps",
+    "Long Grains",
+    "Slow Ping",
+    "Full Gauntlet",
+    "Gentle Familiar",
+    "The Hungering Maw",
+    "Void Devourer",
+    "The Complete Rite",
+    "Wisp Cathedral",
+    "Well of Glass",
+    "Brazier Only",
+    "Stutter Engine",
+    "Light Touch",
+    "Everything Hit",
+    "Sparse Omens",
+    "Low Tide",
+    "Speaking Stones",
+    "Drum Bus Pyre",
+    "Wide Procession",
+    "Quick Eyes",
+    "Oracle",
+    "Scorched Choir",
+    "Crypt Whisper",
+    "Wall of Fire",
+    "Shatter Glass",
+    "Dry Ghosts",
+    "Vocal Haunt",
+    "Full Mix Rite",
+    "Slow Burn",
+    "Breathing Ghosts",
+    "Drowning Pad"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Gauntlet is free: no key is needed. Version 1.13.4."
    ]
   }
  ],

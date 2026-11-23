@@ -1,0 +1,119 @@
+{
+ "name": "Puppeteer",
+ "tagline": "Modulates the other Audio Summoner plugins",
+ "stats": [
+  [
+   "8",
+   "presets"
+  ],
+  [
+   "25",
+   "sources"
+  ],
+  [
+   "1.4.5",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Puppeteer 1.4.5",
+ "cover": {
+  "motif": "army",
+  "seed": 35
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Puppeteer is a modulator that lives on its own track. It has 25 sources (8 macros, 4 LFOs, 2 step sequencers, a follower, hits, 2 randoms, chaos, 2 maths and 4 Listen inputs) and threads them to any parameter of any linked plugin on any track.",
+    "The link works through shared memory on one computer, so there is no routing: insert Puppeteer, press LINK on the plugin you want to move, and drag a source onto one of its knobs.",
+    "Free: no key needed."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Puppeteer.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Slow Breath**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Sources",
+      "25",
+      "Eight macros, four LFOs, two step sequencers, a follower, hits, two randoms, chaos, two maths and four Listen inputs."
+     ],
+     [
+      "Targets",
+      "up to 384",
+      "Every parameter of every linked plugin, on any track (the Book plugins, Cantrips II and III, Loot, Matterize, Slumber, Aether and more)."
+     ],
+     [
+      "LINK",
+      "button",
+      "Connects a plugin on another track to Puppeteer so its knobs get a ring you can drag a source onto."
+     ],
+     [
+      "Picker and thread menu",
+      "menu",
+      "Choose the plugin and the parameter a source drives, and how far it moves it."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**8 presets** ship with Puppeteer 1.4.5."
+   ],
+   "bullets": [
+    "Blank Strings",
+    "Slow Breath",
+    "Pulse Grid",
+    "Polyrhythm 3 Over 4",
+    "Restless",
+    "Hit Driven",
+    "Voice Rider",
+    "Strange Attractor"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.4.5."
+  }
+ ],
+ "readme": {
+  "intro": "Modulates the other Audio Summoner plugins: 8 macros, 4 LFOs, 2 step sequencers, a follower, a hit envelope, randoms, chaos, math and the linked plugins' own signals, threaded to any parameter of any linked plugin on any track",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Slow Breath.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.4.5."
+  ]
+ }
+}

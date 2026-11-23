@@ -68,94 +68,74 @@
    "table": {
     "cols": [
      "Control",
-     "Range (default)",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
       "Horde",
-      "1–200 (40)",
-      "How many gnomes, from one small friend to a stampede."
-     ],
-     [
-      "React",
-      "0–100 % (60)",
-      "How easily peaks scare them. Only a sharp, sudden peak counts: about −1 dB at 1 %, −9 dB at 100 %. At 0 % nothing scares them. After a scare they ignore peaks for 1.2 s."
-     ],
-     [
-      "Squeak",
-      "0–100 % (60)",
-      "How small they are: higher, thinner voices."
-     ],
-     [
-      "Mix",
-      "0–100 % (50)",
-      "Your track against the gnomes. 50 % is both at full level, 0 % only your track, 100 % only the gnomes."
-     ],
-     [
-      "SMASH",
-      "button",
-      "Drops a hammer on a random gnome: a squeak, the hit, shards, gasps, and last the hat lands with its little bell. Sometimes it survives."
-     ],
-     [
-      "Chatter (drawer)",
-      "0–100 % (70)",
-      "How loud and busy the gnomes are."
-     ],
-     [
-      "Mimic (drawer)",
-      "0–100 % (60)",
-      "How much they say what your track says: your last phrase, played back in pieces, tiny and very high."
-     ],
-     [
-      "Babble (drawer)",
-      "0–100 % (35)",
-      "Your sound chopped into gnome talk, or gnome babble shaped by your sound. Best for drums and music."
-     ],
-     [
-      "Moods Change (drawer)",
-      "on / off (on)",
-      "The mood follows events: peaks make them panic, a smash makes a big mob furious (a small one panics), clicking makes them happy, long silence makes them curious."
-     ],
-     [
-      "Distance (drawer)",
-      "0–100 % (30)",
-      "Gnomes at your feet, or far across the garden: quieter, darker and more reverb."
-     ],
-     [
-      "Smash Level (drawer)",
-      "0–100 % (80)",
-      "How loud the smash is."
-     ],
-     [
-      "Output (drawer)",
-      "−24–+12 dB (0)",
-      "Output level."
-     ],
-     [
-      "Ceiling (drawer)",
-      "−12–0 dB (−1)",
-      "The most the output can reach (look-ahead limiter)."
-     ],
-     [
-      "Lock random (drawer)",
-      "on / off (off)",
-      "On: playing from the same point gives the same gnome talk every time."
-     ],
-     [
-      "RESEED (drawer)",
-      "button",
-      "Rolls a new random seed, so the gnomes talk differently."
+      "1–200",
+      "How many gnomes. From one little friend to a stampede."
      ],
      [
       "Mood",
-      "Curious, Mischief, Panic, Fury, Joy (Mischief)",
-      "Their temper: Curious is slow and asking, Mischief giggles, Panic is fast and squeaky, Fury shouts, Joy cheers. Set by presets or host automation."
+      "Curious / Mischief / Panic / Fury / Joy",
+      "Their temper: Curious (slow, asking), Mischief (giggling), Panic (fast and squeaky), Fury (shouting) or Joy (cheering). With Moods Change on, it is the mood they come back to."
      ],
      [
-      "Smash",
-      "switch (off)",
-      "Automate this switch to smash at the same spot every time. It smashes when it turns on."
+      "Squeak",
+      "0–100 %",
+      "How small they are: higher, thinner, tinier voices."
+     ],
+     [
+      "Chatter",
+      "0–100 %",
+      "How loud the gnomes are."
+     ],
+     [
+      "Babble",
+      "0–100 %",
+      "Your sound chopped into gnome talk, or gnome babble shaped by your sound (best for drums and music)."
+     ],
+     [
+      "React",
+      "0–100 %",
+      "How easily your track scares them. Only peaks frighten them (around -1 dB at 1%, -9 dB at 100%; at 0% nothing scares them): they scatter, screaming."
+     ],
+     [
+      "Distance",
+      "0–100 %",
+      "Gnomes at your feet, or far across the garden."
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "Your track against the gnomes. 50% is both at full level, 0% is only your track, 100% is only the gnomes."
+     ],
+     [
+      "Smash Level",
+      "0–100 %",
+      "How loud the smash is."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Mimic",
+      "0–100 %",
+      "How much the gnomes say what your track says: your words played back tiny and very high, in their own little phrases."
+     ],
+     [
+      "Moods Change",
+      "on / off",
+      "Their mood follows what happens: peaks make them panic, a smash makes a big mob furious, clicking them makes them happy, silence makes them curious."
      ]
     ]
    }
@@ -181,6 +161,32 @@
     "**Latency:** about 1.5 ms (the limiter look-ahead), reported to the host. Bypass stays in time.",
     "**Automation:** every setting can be automated, including the Smash switch.",
     "**Saved with the project:** all settings and the current preset. **Licence:** free, no key needed."
+   ]
+  },
+  {
+   "title": "Presets and version 1.7.5",
+   "paras": [
+    "**12 presets** ship with Gnomicide 1.7.5."
+   ],
+   "bullets": [
+    "Garden Party",
+    "Curious Few",
+    "Mischief Makers",
+    "Gnome Stampede",
+    "Angry Mob",
+    "One Small Friend",
+    "Distant Village",
+    "Only Babble",
+    "Fury Practice",
+    "Happy Little Choir",
+    "Parrot Gnomes",
+    "Moody Mob"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Gnomicide is free: no key is needed. Version 1.7.5."
    ]
   }
  ],

@@ -3,7 +3,7 @@
  "tagline": "A ten-band frequency shaper with two curves, Calm and Gale",
  "stats": [
   [
-   "18",
+   "26",
    "presets"
   ],
   [
@@ -107,6 +107,16 @@
       "Ceiling",
       "-12–0 dB",
       ""
+     ],
+     [
+      "Delta Listen",
+      "on / off",
+      ""
+     ],
+     [
+      "Speaker",
+      "Off / Phone / Handheld / Laptop / Earbuds / TV / Small radio",
+      ""
      ]
     ]
    },
@@ -147,6 +157,46 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.0.0."
+  },
+  {
+   "title": "Presets and version 1.2.5",
+   "paras": [
+    "**26 presets** ship with Aeolus 1.2.5."
+   ],
+   "bullets": [
+    "Aeolus",
+    "Loudness Contour",
+    "Open When Loud",
+    "Tame the Shout",
+    "Warm When Soft",
+    "Bass Opens Up",
+    "Vocal Rider",
+    "Drum Bus Breathes",
+    "Telephone When Quiet",
+    "Mix Bus Gentle",
+    "Mid Scoop on Peaks",
+    "Air on Whisper",
+    "Dark Quiet Bright Loud",
+    "Thin When Loud",
+    "Dialogue Presence",
+    "Smooth Peaks",
+    "Loud Gets Boom",
+    "Side Opens Up",
+    "Distance 5 m",
+    "Distance 15 m",
+    "Distance 40 m",
+    "Distance 100 m",
+    "Through a Wall",
+    "Around a Corner",
+    "Far Room Indoors",
+    "Under a Blanket"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Aeolus is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.2.5."
+   ]
   }
  ],
  "readme": {

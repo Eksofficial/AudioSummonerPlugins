@@ -2,7 +2,7 @@
 
 *An army on the march, and you in the middle of it: footsteps, gear, drums and horns from your own sounds, placed all around you.*
 
-**26** sound slots in 7 banks · **10** environments · **35** presets · **Free** no licence key needed
+**26** sound slots in 7 banks · **10** environments · **35** presets · **Free** no key needed
 
 ## What it is
 

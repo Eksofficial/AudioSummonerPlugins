@@ -67,29 +67,159 @@
    "table": {
     "cols": [
      "Control",
-     "Range (default)",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
-      "Mode (list)",
-      "Hold · Loop · Teleport · Teleport on Hits · Transition (Hold)",
-      "What moves Crossing. Hold: it stays put. Loop: it swings in and out. Teleport: pulled in, held, thrown back (CROSS, or every hit). Transition: CROSS plays one crossing."
+      "Crossing",
+      "0–100 %",
+      "How far across you are: 0 is our world, 100 is deep in the other realm, with the sound pulled in to the gate. Automate it. In Transition mode it is the near side the transition starts from or comes back to."
      ],
      [
-      "Realm (list)",
-      "Void · Drowned · Ethereal · Burning · Mirror · Shattered · Inverted · Dreaming (Void)",
-      "What is on the other side: Void (dark, swallowed), Drowned (muffled), Ethereal (shimmer), Burning (heat haze), Mirror (backwards shards), Shattered (grains thrown at random pitches and places, then bit-crushed), Inverted (the spectrum turned upside down: lows cut, ringing, inharmonic echo), Dreaming (warbling tape drift, a shadow echo and a very long soft tail)."
+      "Mode",
+      "Hold / Loop / Teleport / Teleport on Hits / Transition",
+      "Hold: Crossing stays where you set it. Loop: the sound swings in and out by itself. Teleport: pulled into the gate, held, thrown back (button, or on every input hit)."
+     ],
+     [
+      "Realm",
+      "Void / Drowned / Ethereal / Burning / Mirror / Shattered / Inverted / Dreaming",
+      "What's on the other side of the gate. Crossing warps the sound."
+     ],
+     [
+      "Warp",
+      "0–100 %",
+      "How strongly the other realm changes the sound."
+     ],
+     [
+      "Direction",
+      "-180–180 deg",
+      "Where the sound is: 0 ahead, negative left, positive right, 180 behind (drag it on the map)."
+     ],
+     [
+      "Distance",
+      "0.4–28 m",
+      "How far away the sound is."
+     ],
+     [
+      "Height",
+      "-30–60 deg",
+      "How high the sound is (heard in binaural and surround)."
+     ],
+     [
+      "Gate Direction",
+      "-180–180 deg",
+      "Which way the gate stands (drag it on the map)."
+     ],
+     [
+      "Gate Distance",
+      "0.4–28 m",
+      "How far away the gate stands. Crossing pulls the sound toward it."
+     ],
+     [
+      "Orbit",
+      "-4–4 turns",
+      "Spin the sound around you: whole turns per Loop Time (negative = the other way)."
+     ],
+     [
+      "Loop Time",
+      "0.5–60 s",
+      "How long one loop takes: the Orbit turns and the Loop mode swing (when not synced)."
+     ],
+     [
+      "Tempo Sync",
+      "Free / 1 Bar / 2 Bars / 4 Bars / 8 Bars / 16 Bars",
+      "Lock the loop to the host's tempo."
+     ],
+     [
+      "Time Inside",
+      "0.1–6 s",
+      "Teleport: how long the sound stays on the other side. Transition, There and back: how long it rests on the far side (at most 80 % of the length)."
+     ],
+     [
+      "Doppler",
+      "on / off",
+      "Pitch bends as the sound flies towards or away from you."
+     ],
+     [
+      "Our World",
+      "0–100 %",
+      "How much of our world's room you hear (more as the sound gets farther away)."
+     ],
+     [
+      "Width",
+      "0–100 %",
+      "Keeps a stereo input wide instead of one point."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Pull Time",
+      "0.3–4 s",
+      "How long the pull into the gate takes (the rise). The way back out takes half as long."
+     ],
+     [
+      "Generated Layer",
+      "0–100 %",
+      "Off (0) by default: the crossing only transforms your sound (a rising, then falling, resonant sweep of the input, the wormhole, the realm). Raise it to add an optional synthesised layer on top: a noise and tone rise, a boom as it crosses and a whoosh on arrival. Silent input stays silent only at 0."
+     ],
+     [
+      "Wormhole",
+      "0–100 %",
+      "The wormhole: inside the crossing your sound is pitched down, smeared and sent round a tunnel; and it comes out at the Exit instead of where it went in, then drifts home. 0 is no tunnel and the same place."
+     ],
+     [
+      "Exit Direction",
+      "-180–180 deg",
+      "Where the sound comes out of the gate (0 ahead, 180 behind). Scaled by Wormhole."
+     ],
+     [
+      "Exit Distance",
+      "0.4–28 m",
+      "How far away it comes out. Scaled by Wormhole."
+     ],
+     [
+      "Transition Length",
+      "0.5–30 s",
+      "How long the transition takes, in seconds (when Length Unit is Seconds)."
+     ],
+     [
+      "Length Unit",
+      "Seconds / Bars",
+      "Measure the transition in seconds or in bars of the host tempo (120 BPM when the host does not say)."
+     ],
+     [
+      "Bars",
+      "1–16 bars",
+      "Bars of the host tempo the transition lasts (four beats to a bar), when Length Unit is Bars."
+     ],
+     [
+      "Curve",
+      "Linear / Ease In / Ease Out / S-Curve / Slam",
+      "How Crossing moves: Linear; Ease In (slow start); Ease Out (slow end); S-Curve (slow at both ends); Slam (a slow build, then sudden)."
+     ],
+     [
+      "Transition Direction",
+      "To the other world / Back to our world / There and back",
+      "To the other world: 0 to 100 %. Back to our world: 100 to 0 %. There and back: across, rest on the far side for Time Inside, and back."
+     ],
+     [
+      "Start with Host",
+      "on / off",
+      "Start the transition by itself every time the host starts playing (Transition mode)."
      ],
      [
       "Strange",
-      "0–100 % (0)",
-      "Under the realm list. Tears whatever the realm is doing with a slipping, drifting tape and a wandering ring modulator, so the sound turns inharmonic and bell-like. Works in every realm. 0 is off."
-     ],
-     [
-      "Gear (Realm)",
-      "popup",
-      "Exit Direction (−180–180°, 70) and Exit Distance (0.4–28 m, 5): where the sound comes out of the gate, scaled by Wormhole. Also Headphones (Binaural), LFE Send, Lock Randomness and RESEED."
+      "0–100 %",
+      "Tears whatever the realm is doing: a slipping, drifting tape and a wandering ring modulator that turn the sound inharmonic and bell-like. Works in every realm. 0 is off."
      ]
     ]
    }
@@ -253,6 +383,60 @@
     "**Automation:** all the controls above can be automated, Crossing most of all.",
     "**Saved with the project:** all settings and the preset. Portal does not store any sound; it crosses what plays on the track.",
     "**Licence:** free, no key needed."
+   ]
+  },
+  {
+   "title": "Presets and version 1.14.4",
+   "paras": [
+    "**50 presets** ship with Portal 1.14.4."
+   ],
+   "bullets": [
+    "Init",
+    "Circle the Listener",
+    "Into the Void",
+    "Drowned Gate",
+    "Ethereal Orbit",
+    "Through the Fire",
+    "Mirror Walk",
+    "Teleport: Void",
+    "Teleport on Hits",
+    "Bar-Synced Orbit",
+    "Far and High",
+    "Whisper in Your Ear",
+    "Behind You",
+    "Fly-By",
+    "Slow Orbit Overhead",
+    "Lost in the Woods",
+    "Ghost Passing Through",
+    "Swallowed by the Void",
+    "Fire Gate",
+    "Burning Orbit",
+    "Hell Beckons",
+    "Under the Lake",
+    "Heaven's Door",
+    "Mirror Stutter",
+    "Synced Gate Run",
+    "Void Crossing",
+    "Drowned Crossing",
+    "Ethereal Ascension",
+    "Burning Gate Slam",
+    "Mirror Wormhole",
+    "Arrive Behind You",
+    "Gate on Every Hit",
+    "Gate Slam",
+    "Burning Ascent",
+    "Drowned Cut",
+    "Mirror Flip",
+    "Void Fade Out",
+    "There and Back",
+    "Return to the Light",
+    "Eight Bar Ascent"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Portal is free: no key is needed. Version 1.14.4."
    ]
   }
  ],

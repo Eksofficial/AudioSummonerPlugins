@@ -292,16 +292,7 @@
    }
   },
   {
-   "title": "New in 1.8 to 1.10",
-   "bullets": [
-    "**Live room link** with Masonry and Atlas (a LINKED / UNLINKED button replaces Save, Load and Use last room).",
-    "**Seven-band decay** (125 Hz to 8 kHz): the decay of each band follows the walls' real absorption, with air absorption per band. The crossovers moved to 350 Hz and 2.8 kHz, so the mids are cleaner. Sessions saved before 1.10 sound a little different: a shorter top and a longer low end.",
-    "**Auto Timing** (on for new instances): Pre-delay and Onset scale a time that follows the room's size, so a big room starts later by itself.",
-    "**Natural Level** (options menu, off by default): the tail sits where a room of this size and absorption would put it for the distance between Source and Listener (6 dB per doubling)."
-   ]
-  },
-  {
-   "title": "New in 1.7.0",
+   "title": "New in 1.11.5",
    "bullets": [
     "Presets glide between rooms much faster.",
     "Wood, Plaster and Water absorb more, mostly in the highs, so they no longer ring like metal.",
@@ -311,7 +302,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Hollow is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.7.0."
+    "Hollow is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.11.5."
    ]
   }
  ],

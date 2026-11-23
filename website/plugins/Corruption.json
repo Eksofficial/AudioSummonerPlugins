@@ -1,9 +1,29 @@
 {
  "name": "Corruption",
  "tagline": "Drag the eclipse and take any sound from clean to cursed, one stage at a time.",
- "stats": [["5", "corruption stages"], ["13", "presets"], ["7", "stage files per sound"], ["Free", "no key needed"]],
+ "stats": [
+  [
+   "5",
+   "corruption stages"
+  ],
+  [
+   "13",
+   "presets"
+  ],
+  [
+   "7",
+   "stage files per sound"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
  "caption": "Corruption with the The Hunger Below preset",
- "cover": { "motif": "hollow", "seed": 41 },
+ "cover": {
+  "motif": "hollow",
+  "seed": 41
+ },
  "sections": [
   {
    "title": "What it is",
@@ -24,7 +44,17 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Your track or bound sound", "Wither", "Whisper", "Rot", "Hunger", "Void", "Clean Bleed mix", "Output", "Ceiling limiter"],
+   "flow": [
+    "Your track or bound sound",
+    "Wither",
+    "Whisper",
+    "Rot",
+    "Hunger",
+    "Void",
+    "Clean Bleed mix",
+    "Output",
+    "Ceiling limiter"
+   ],
    "paras": [
     "The **Corruption** dial decides how far along the five stages you are. Dial positions 20, 40, 60, 80 and 100 % are the centres of Wither, Whisper, Rot, Hunger and Void. The five stage dials on the ring scale how hard each stage hits when the dial reaches it. **Clean Bleed** then keeps some of your clean sound in the mix at full corruption, so the sound is never simply gone. Everything goes through **Output** and a look-ahead limiter at the **Ceiling**.",
     "When you bind a sound, it is played through the same chain. With no sound bound, the status line reminds you that Corruption still works on the track live."
@@ -36,27 +66,42 @@
     "**On the main window:** the eclipse and its readout in the middle, the five stage dials and Clean Bleed on the ring, a preset bar (arrows, name and menu), a gear button for settings, a **?** button that explains the plugin, and the drag chip at the lower right. A status line and a footer sit at the bottom. The footer shows the preset name and the output mode (Stereo, 5.1 or 7.1)."
    ],
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
     "rows": [
-     ["Corruption (the eclipse)", "0–100 % (45)", "Clean to cursed. Drag up and down on the eclipse, or use the wheel. The sun is eaten by a dark disc as it goes up."],
-     ["Wither", "0–100 % (85)", "Stage 1: how hard the sound ages. Tape wow, a sagging pitch and the highs dying."],
-     ["Whisper", "0–100 % (85)", "Stage 2: a ghost voice made of your sound's own spectrum, whispered in breath and wide around you."],
-     ["Rot", "0–100 % (85)", "Stage 3: bit and sample decay, dropouts and a crackle that only comes with sound."],
-     ["Hunger", "0–100 % (85)", "Stage 4: your sound dragged two octaves down into a many-throated, growling, breathing voice in a black room, while the clean sound turns dull and far."],
-     ["Void", "0–100 % (85)", "Stage 5: an eclipse gates the sound, it swells backwards and a huge cavern swallows the rest."],
-     ["Clean Bleed", "0–100 % (25)", "How much of your clean sound is left at full corruption. It fades in as the dial goes up, so low dial settings are not affected."],
-     ["Preset bar", "13 presets", "Left and right arrows step through the presets. Click the name for the list. Each preset has its own small sigil."],
-     ["Gear button", "button", "Opens the settings: Delta Solo, Output, Ceiling, Lock random and three buttons (below)."],
-     ["? button", "button", "Opens a short explanation of the plugin. Hovering a control also shows a tip."],
-     ["Drag chip (DRAG THE STAGES)", "drag", "Shows BINDING STAGES... while the files render. When ready, drag it into your DAW or game project to drop the sound at every stage (Clean and I to V) plus the dial as it is now. Right-click to save copies to a folder."],
-     ["Eclipse drop zone", "audio file", "Drop a sound file (wav, aif, aiff, flac, ogg, mp3, m4a) on the eclipse. It is bound, plays through the corruption at once, and the stage files are rendered."],
-     ["Delta Solo (settings)", "on / off (off)", "Plays only what the plugin changes: the corrupted sound minus the original, lined up in time. Presets leave it alone."],
-     ["Output (settings)", "−24 to +12 dB (0)", "Output level."],
-     ["Ceiling (settings)", "−12 to 0 dB (−1)", "The most the output can reach (look-ahead limiter)."],
-     ["Lock random (settings)", "on / off", "Makes the random parts repeat the same way every playback from the same point, so renders and bounces match."],
-     ["PLAY SOUND (settings)", "button", "Plays the bound sound through the corruption again."],
-     ["LOAD FILE (settings)", "button", "Opens a file chooser to bind a sound, as an alternative to dropping it."],
-     ["FORGET SOUND (settings)", "button", "Removes the bound sound, so only the live track is corrupted."]
+     [
+      "Corruption",
+      "0–100 %",
+      "Clean to cursed. The dial passes five stages in order: Wither, Whisper, Rot, Hunger, Void. Drag the eclipse, or the ring."
+     ],
+     [
+      "Wither",
+      "0–100 %",
+      "Stage 1: the sound ages: tape wow, a sagging pitch, the highs dying."
+     ],
+     [
+      "Clean Bleed",
+      "0–100 %",
+      "How much of your clean sound is left at full corruption (it is always the sound, never silence)."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Delta Solo",
+      "on / off",
+      "Plays only what the plugin is changing: the corrupted sound minus the original, lined up in time. Whatever it leaves alone is silent."
+     ]
     ]
    }
   },
@@ -93,6 +138,33 @@
     "**Automation:** Corruption, the five stage dials, Clean Bleed, Output, Ceiling and Delta Solo can be automated.",
     "**Saved with the project:** your bound sound (up to 10 seconds) and its name are saved with the session.",
     "**Licence:** free, no key needed."
+   ]
+  },
+  {
+   "title": "Presets and version 1.8.7",
+   "paras": [
+    "**13 presets** ship with Corruption 1.8.7."
+   ],
+   "bullets": [
+    "Cursed Relic",
+    "First Whisper",
+    "Dying Light",
+    "Rotting Shrine",
+    "The Hunger Below",
+    "Void Choir",
+    "Plague Bell",
+    "Eclipse",
+    "Whisper Network",
+    "Hollow King",
+    "Slow Decay",
+    "Total Corruption",
+    "Barely Touched"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Corruption is free: no key is needed. Version 1.8.7."
    ]
   }
  ],

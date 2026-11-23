@@ -64,39 +64,54 @@
    "table": {
     "cols": [
      "Control",
-     "Range (default)",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
       "Stretch",
-      "0.25–8× (2)",
-      "How long the sound becomes. The pitch never changes. Drag the brass slider on the measuring rod (it clicks onto 0.25, 0.5, 1, 2, 4 and 8× when close; hold Shift for fine steps), scroll over the scene (Shift: finer), or use the Stretch bar."
+      "0.25–8 x",
+      "How long he is: 0.25x (a quarter of the length) to 8x. The pitch never changes. Drag his back end, or scroll over the scene (Shift: fine)."
      ],
      [
       "Smear",
-      "0–100 % (0)",
-      "From clean to ghostly (sparks, steam and a fog over the armoury). Scatters the phases and grain positions toward random, so long stretches turn washed out and floating."
+      "0–100 %",
+      "From clean to ghostly. As you turn it up the phases are scattered more and more, which at long stretches gives a washed-out, floating sound. 0 = clean."
      ],
      [
       "Wag",
-      "0–100 % (0)",
-      "A speed wobble (his tail sweeps and helmets fall off the shelf). The sound also sways left and right and swells a little, so you hear it on a held note. The pitch never moves."
+      "0–100 %",
+      "The tail wag: the speed wobbles (no change of pitch) and the sound sways left and right and swells a little with it, so you hear it even on a held note. 0 = steady, 100 = a happy hound."
      ],
      [
-      "ARM INPUT",
-      "button",
-      "Records the next sound from the track (stereo, up to 30 s). Press again to stop, or while it records to finish early."
+      "Keep Attacks",
+      "0–100 %",
+      "Drum hits, plucks and consonants are copied in at their own speed, so only what is held between them is stretched. 0 = stretch everything, 100 = full protection."
      ],
      [
-      "Forge",
-      "click",
-      "Plays or stops the stretched sound. Needs a sound first."
+      "Single Voice",
+      "Auto / Off / Always",
+      "Auto: when the sound is a single clear voice or instrument, the stretch switches to pitch-synchronous grains, which are cleanest for it. Off: never. Always: use them on any sound."
      ],
      [
-      "DRAG TO DAW",
-      "button",
-      "Drag the stretched sound out as a stereo 24-bit WAV. Right-click to save a copy."
+      "Stop After Silence",
+      "0.3–5 s",
+      "When recording from the track (ARM INPUT), it stops after this much silence (or at 30 seconds, or when you press it again)."
+     ],
+     [
+      "Level",
+      "-24–12 dB",
+      "Level of the sound (also in the dragged file)."
+     ],
+     [
+      "Track",
+      "0–100 %",
+      "Your track passing through, under the sound when you listen."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter, also in the dragged file)."
      ]
     ]
    }
@@ -184,9 +199,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.8.0",
+   "title": "Presets and version 1.8.5",
    "paras": [
-    "**16 presets** ship with Sir Longbody 1.8.0."
+    "**16 presets** ship with Sir Longbody 1.8.5."
    ],
    "bullets": [
     "Init",
@@ -210,7 +225,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Sir Longbody is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.0."
+    "Sir Longbody is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.5."
    ]
   }
  ],

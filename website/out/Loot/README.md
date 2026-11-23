@@ -2,7 +2,7 @@
 
 *Any short sound becomes loot: a coin, a gem, a level-up or a menu blip, climbing a ladder of notes.*
 
-**8** kinds of loot · **5** rarities · **33** presets, Init included · **Key** one-time, works offline
+**8** kinds of loot · **5** rarities · **39** presets, Init included · **Key** one-time, works offline
 
 ## What it is
 

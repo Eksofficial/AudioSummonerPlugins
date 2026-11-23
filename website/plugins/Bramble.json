@@ -65,89 +65,129 @@
    "table": {
     "cols": [
      "Control",
-     "Range (default)",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
       "Bush",
-      "Shrub · Hedge · Tall Grass · Dry Bramble · Pine Bush · Reeds (Shrub)",
-      "The kind of bush. Each has its own leaf size, stiffness, wood and density."
+      "Shrub / Hedge / Tall Grass / Dry Bramble / Pine Bush / Reeds",
+      "The kind of bush. Each has its own leaves, stiffness, wood and density; the sliders fine-tune from there."
      ],
      [
       "Mode",
-      "Sway · Brush Through · Impact (Sway)",
-      "Wind in the bush, someone pushing through, or something landing in it."
+      "Sway / Brush Through / Impact",
+      "Sway: the bush in the wind (exports seamless loops). Brush Through: someone pushing through it. Impact: something lands in it."
      ],
      [
-      "Rustle",
-      "off / on (off)",
-      "The same as the button, for automation. It goes when it turns on."
+      "Amount",
+      "-100–100 %",
+      "Sparse to dense: how many leaves touch, compared with this bush's own."
      ],
      [
-      "Seed",
-      "1–9999 (1)",
-      "Same seed and settings, same sound. Click the number to type one."
+      "Leaf Size",
+      "-100–100 %",
+      "Small and crisp to big and floppy, compared with this bush's own leaves."
      ],
      [
-      "Amount · Leaf Size · Dryness",
-      "−100 to +100 % (0)",
-      "Sparse to dense; small and crisp to big and floppy; green and soft to dry and crunchy."
+      "Dryness",
+      "-100–100 %",
+      "Green and soft to dry and crunchy, like autumn leaves."
      ],
      [
       "Creak",
-      "0–100 % (45)",
-      "Branches bending: woody creaks that stretch up under pressure."
+      "0–100 %",
+      "Branches bending: woody creaks that stretch under pressure."
      ],
      [
       "Snap",
-      "0–100 % (30)",
+      "0–100 %",
       "Twigs breaking. High values let a big branch go now and then."
      ],
      [
-      "Recording",
-      "0–100 % (100)",
-      "How many contacts come from your own leaf recording."
+      "Wind",
+      "0–100 %",
+      "Sway mode: how hard the wind gusts. The leaves and creaks follow the gusts."
      ],
      [
-      "Width · Distance",
-      "0–100 % (70 · 15)",
-      "How wide the bush sounds; right next to you, or across the clearing."
+      "Air",
+      "0–100 %",
+      "Sway mode: the sound of the air itself moving through the bush."
      ],
      [
-      "Wind · Air",
-      "0–100 % (45 · 25)",
-      "Sway: how hard the wind gusts; the sound of the air itself."
+      "Speed",
+      "0–100 %",
+      "Brush Through: how fast the character moves through the bush."
      ],
      [
-      "Speed · Force",
-      "0–100 % (50 · 60)",
-      "Brush Through: how fast. Brush Through and Impact: how hard, or how big the thing that lands."
+      "Force",
+      "0–100 %",
+      "Brush Through and Impact: how hard they push, or how big the thing that lands is."
      ],
      [
       "Impact",
-      "Small Rustle · Thrown Object · Body Fall (Thrown Object)",
-      "What lands in the bush."
+      "Small Rustle / Thrown Object / Body Fall",
+      "What lands in the bush: a small rustle, a thrown object falling through, or a body."
      ],
      [
-      "Trigger · Sensitivity",
-      "Button · Input Hits (Button) · 0–100 % (50)",
-      "Input Hits: every hit on the track sets it off. Sensitivity: how quiet a hit can be."
+      "Trigger",
+      "Button / Input Hits",
+      "Button: the big button (or the Rustle switch) sets it off. Input Hits: every hit on the track does, e.g. a footstep track."
      ],
      [
-      "Variations · Loop Length",
-      "1–10 (5) · 2–30 s (8)",
-      "How many files the export renders; the length of each Sway loop."
+      "Sensitivity",
+      "0–100 %",
+      "Input Hits: how quiet a hit on the track can be and still trigger."
      ],
      [
-      "Dry · Output · Ceiling",
-      "0–100 % (100) · −24 to +12 dB (0) · −12 to 0 dB (−1)",
-      "Your own track's level; output level; highest live level (look-ahead limiter)."
+      "Rustle",
+      "on / off",
+      "Automate this to rustle at a set point in your song (it goes when it turns on)."
      ],
      [
-      "Lock random",
-      "off / on (off)",
-      "On: each time playback starts, the live sound starts from the same state."
+      "Recording",
+      "0–100 %",
+      "With a leaf recording loaded: how many leaf contacts come from your recording instead of the synthesised leaves."
+     ],
+     [
+      "Width",
+      "0–100 %",
+      "How wide the bush sounds."
+     ],
+     [
+      "Distance",
+      "0–100 %",
+      "Right next to you, or across the clearing."
+     ],
+     [
+      "Seed",
+      "1–9999",
+      "The random seed. The same seed and settings always give the same sound; export variation N uses seed + N - 1."
+     ],
+     [
+      "Variations",
+      "1–10",
+      "How many variations the export renders, each with its own seed."
+     ],
+     [
+      "Loop Length",
+      "2–30 s",
+      "Sway: the length of each exported loop. Loops wrap seamlessly."
+     ],
+     [
+      "Dry",
+      "0–100 %",
+      "Level of your own track."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
      ]
     ]
    }
@@ -170,6 +210,35 @@
     "**Latency:** reported to the host (the limiter's look-ahead); the dry signal is delayed to match. **CPU:** low to moderate; the export runs on a background thread.",
     "**Automation:** every control, including Rustle.",
     "**Saved with the project:** all settings, the preset and your leaf recording (up to 12 s). **Licence:** free, no key needed."
+   ]
+  },
+  {
+   "title": "Presets and version 1.4.4",
+   "paras": [
+    "**15 presets** ship with Bramble 1.4.4."
+   ],
+   "bullets": [
+    "Garden Shrub",
+    "Gentle Breeze",
+    "Hedge in a Gale",
+    "Meadow Grass",
+    "Autumn Bramble",
+    "Pine in a Storm",
+    "Reed Bed",
+    "Sneaking Through",
+    "Running Through",
+    "Wading the Grass",
+    "Crunching Dead Brush",
+    "Footsteps in Leaves",
+    "Pinecone Drop",
+    "Rock Thrown In",
+    "Body in the Bushes"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Bramble is free: no key is needed. Version 1.4.4."
    ]
   }
  ],

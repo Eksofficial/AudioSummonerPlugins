@@ -1,9 +1,29 @@
 {
  "name": "Quarrel",
  "tagline": "Arrows, bullets and fireballs that fly past your head and hit something, made as sound.",
- "stats": [["8", "projectiles"], ["14", "presets"], ["7", "impacts"], ["Free", "no key needed"]],
+ "stats": [
+  [
+   "8",
+   "projectiles"
+  ],
+  [
+   "14",
+   "presets"
+  ],
+  [
+   "7",
+   "impacts"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
  "caption": "Quarrel with the Ricochet preset",
- "cover": { "motif": "pan", "seed": 71 },
+ "cover": {
+  "motif": "pan",
+  "seed": 71
+ },
  "sections": [
   {
    "title": "What it is",
@@ -26,7 +46,15 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Fire", "Flight sound", "Doppler and position", "Crack", "Impact", "Output", "Ceiling limiter"],
+   "flow": [
+    "Fire",
+    "Flight sound",
+    "Doppler and position",
+    "Crack",
+    "Impact",
+    "Output",
+    "Ceiling limiter"
+   ],
    "paras": [
     "When a shot fires, Quarrel builds its flight sound from noise and a tone that suit the projectile: the whistle of an arrow, the snap of a bullet, a tumbling axe, the roar of a fireball. The sound is then played through a moving delay, which gives true Doppler. It gets louder as it nears, duller as it goes away, and it pans along its path. A fast shot adds its crack as it passes the closest point.",
     "When the path ends, the impact sound is made. It reaches you after its own travel time, so a far-away hit comes later than the flight. Up to six shots can fly at once. Everything goes through **Output** and a look-ahead limiter at the **Ceiling**. Your own track is mixed in at the **Dry** level (it is off by default)."
@@ -39,36 +67,127 @@
     "**In the gear drawer:** two pages of rows. The first page has Projectile, Path, Impact, Trigger, Repeat every, Sensitivity, Seed, Variations, Length, Output and Ceiling. The second page has Height, Doppler, Dry and Lock random."
    ],
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
     "rows": [
-     ["Speed (dial)", "10–1000 m/s (70)", "How fast it flies. Faster is shorter, higher and more shifted by Doppler. Above about 343 m/s a crack goes with it."],
-     ["Range (dial)", "10–300 m (60)", "How far it travels. A crossing path covers this much sideways. Toward and Away cover it in depth."],
-     ["Closest (dial)", "1–40 m (4.0)", "How near it comes to you: the sideways distance when it crosses, or the distance it ends at (Toward) or starts at (Away)."],
-     ["Size (dial)", "0–100 % (40)", "Small and thin to big and heavy. A bigger projectile is lower and has more body."],
-     ["Spin (dial)", "0–100 % (30)", "How much it tumbles or whirls: the swish of a spinning axe or star, a quiver in an arrow."],
-     ["Crack (dial)", "0–100 % (40)", "The snap as a fast projectile passes. It is strongest above the speed of sound and does nothing below it."],
-     ["Impact (dial)", "0–100 % (70)", "How loud the impact is. This is the Impact Level setting."],
-     ["Ring (dial)", "0–100 % (40)", "How long the impact rings or splashes afterward."],
-     ["Variation (dial)", "0–100 % (35)", "How much each shot differs: speed, tone, size, spin and path. The same seed and settings always give the same shots."],
-     ["FIRE", "button", "Fires one shot. Clicking the map does the same."],
-     ["NEXT SHOT", "button", "Steps to the next projectile in the list and wraps around after the last one."],
-     ["DRAG VARIATIONS", "chip", "Shows RENDERING... while it works in the background. When ready, drag it into your DAW or a folder to drop one WAV file per variation. Right-click to save copies."],
-     ["Projectile (drawer)", "8 choices (Arrow)", "Arrow, Crossbow Bolt, Bullet, Thrown Axe, Spear, Spell Bolt, Fireball or Throwing Star."],
-     ["Path (drawer)", "4 choices (Left to Right)", "Left to Right, Right to Left, Toward You or Away From You. The impact is where the path ends."],
-     ["Impact (drawer)", "8 choices (Wood)", "None, Wood, Flesh, Stone, Metal, Shield, Water or Ground. None leaves just the flight."],
-     ["Trigger (drawer)", "3 choices (Fire Button)", "Fire Button: fire by hand or by the Fire switch. Input Hits: every hit on the track fires a shot. Repeat: fire again and again while the song plays."],
-     ["Repeat every (drawer)", "0.3–8 s (2.0)", "Seconds between shots in Repeat mode, with some looseness. Fast rates overlap, up to six at once."],
-     ["Sensitivity (drawer)", "0–100 % (50)", "Input Hits: how quiet a hit can be and still fire."],
-     ["Seed (drawer)", "1–9999 (1)", "The random seed. The same seed and settings always give the same shot sequence."],
-     ["Variations (drawer)", "1–10 (5)", "How many files the DRAG VARIATIONS chip renders, each with its own seed (the seed plus one for each file)."],
-     ["Length (drawer)", "2–30 s (8)", "The length of each exported file. The quiet end is trimmed and faded."],
-     ["Output (drawer)", "−24 to +12 dB (0)", "Output level."],
-     ["Ceiling (drawer)", "−12 to 0 dB (−1)", "The most the output can reach (look-ahead limiter)."],
-     ["Height (drawer, page 2)", "0–20 m (1.5)", "How high it flies above your ears. In headphone (binaural) output a high pass sounds overhead."],
-     ["Doppler (drawer, page 2)", "0–100 % (100)", "The pitch change as it passes. 0 turns it off."],
-     ["Dry (drawer, page 2)", "0–100 % (0)", "Level of your own track in the output."],
-     ["Lock random (drawer, page 2)", "on / off", "Makes the random parts repeat from the same start every time you play, so renders and bounces match."],
-     ["Fire (not on screen)", "switch", "A switch your DAW can automate. The shot fires when it turns on."]
+     [
+      "Projectile",
+      "Arrow / Crossbow Bolt / Bullet / Thrown Axe / Spear / Spell Bolt / Fireball / Throwing Star",
+      "What flies: an arrow's shaft whistle and fletching hiss, a bolt, a bullet's snap, a tumbling axe, a spear, a spell bolt or a roaring fireball. Each has its own tone and sound, moving through the air with true Doppler."
+     ],
+     [
+      "Path",
+      "Left to Right / Right to Left / Toward You / Away From You",
+      "Across you left to right, right to left, straight at you, or away from you. The impact is where the path ends."
+     ],
+     [
+      "Speed",
+      "10–1000 m/s",
+      "How fast it flies, in metres per second. Faster is shorter, higher and more shifted by Doppler. Over about 340 it is faster than sound, and a crack goes with it."
+     ],
+     [
+      "Range",
+      "10–300 m",
+      "How far it travels (a crossing path covers this much sideways; Toward and Away cover it in depth)."
+     ],
+     [
+      "Closest",
+      "1–40 m",
+      "How near to you it comes: the sideways distance when it crosses, the distance it ends at when it comes toward you or starts at when it leaves."
+     ],
+     [
+      "Height",
+      "0–20 m",
+      "How high it flies above your ears. In binaural output a high pass sounds overhead."
+     ],
+     [
+      "Size",
+      "0–100 %",
+      "Small and thin to big and heavy: a bigger projectile is lower and has more body."
+     ],
+     [
+      "Spin",
+      "0–100 %",
+      "How much it tumbles or whirls: the swish of a spinning axe or star, a quiver in an arrow."
+     ],
+     [
+      "Crack",
+      "0–100 %",
+      "The sharp snap of a fast projectile as it passes. It is strongest above the speed of sound."
+     ],
+     [
+      "Impact",
+      "None / Wood / Flesh / Stone / Metal / Shield / Water / Ground",
+      "What it hits at the end of its path: wood, flesh, stone, metal, a shield, water or the ground. None leaves just the flight."
+     ],
+     [
+      "Impact Level",
+      "0–100 %",
+      "How loud the impact is."
+     ],
+     [
+      "Ring",
+      "0–100 %",
+      "How long the impact rings or splashes afterward."
+     ],
+     [
+      "Doppler",
+      "0–100 %",
+      "The pitch change as it passes. 0 turns it off."
+     ],
+     [
+      "Trigger",
+      "Fire Button / Input Hits / Repeat",
+      "Fire Button: fire by hand (or by automating Fire). Input Hits: every hit on the track fires one. Repeat: fire again and again, every Repeat seconds."
+     ],
+     [
+      "Repeat",
+      "0.3–8 s",
+      "Repeat mode: seconds between shots, with a little looseness. Faster rates overlap, up to six at once."
+     ],
+     [
+      "Sensitivity",
+      "0–100 %",
+      "Input Hits: how quiet a hit can be and still fire."
+     ],
+     [
+      "Variation",
+      "0–100 %",
+      "How much each shot differs: speed, tone, size, spin and the path. The same seed and settings always give the same shots."
+     ],
+     [
+      "Seed",
+      "1–9999",
+      "The random seed. The same seed and settings always give the same shot sequence."
+     ],
+     [
+      "Dry",
+      "0–100 %",
+      "Level of your own track (Input Hits: the track passes through when this is up)."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Variations",
+      "1–10",
+      "How many variations the export renders, each with its own seed (the chip under the circle drags them all out at once)."
+     ],
+     [
+      "Length",
+      "2–30 s",
+      "The length of each exported file, in seconds. Quiet at the end is trimmed."
+     ]
     ]
    }
   },
@@ -104,6 +223,34 @@
     "**Automation:** every setting and the Fire switch can be automated.",
     "**Saved with the project:** all settings, including Lock random.",
     "**Licence:** free, no key needed."
+   ]
+  },
+  {
+   "title": "Presets and version 1.9.7",
+   "paras": [
+    "**14 presets** ship with Quarrel 1.9.7."
+   ],
+   "bullets": [
+    "Arrow Past Your Ear",
+    "Volley Incoming",
+    "Crossbow Bolt",
+    "Bullet Crack",
+    "Ricochet",
+    "Thrown Axe",
+    "Javelin",
+    "Spell Bolt",
+    "Fireball",
+    "Shuriken Volley",
+    "Shield Block",
+    "Splash Down",
+    "Cannonball Overhead",
+    "Magic Missile Swarm"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Quarrel is free: no key is needed. Version 1.9.7."
    ]
   }
  ],

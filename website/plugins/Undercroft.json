@@ -68,99 +68,79 @@
    "table": {
     "cols": [
      "Control",
-     "Range (default)",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
+      "Chamber",
+      "Crypt / Nave / Cistern / Catacomb / Ossuary / The Between",
+      "The place you are in: a crypt, a long nave, a drowned cistern, catacombs, a bone-lined ossuary, or the Between, a vast dim emptiness with a hum. Each has its own size, tail, tone and drone."
+     ],
+     [
+      "Slip To",
+      "Crypt / Nave / Cistern / Catacomb / Ossuary / The Between",
+      "The chamber you slip into when Slip is turned on."
+     ],
+     [
+      "Slip",
+      "on / off",
+      "Turn on to slip through the floor into the Slip To chamber, and off to slip back. The sound dives, muffled, under a swelling dive, and comes up somewhere else. Automate it for a scene cut."
+     ],
+     [
+      "Slip Time",
+      "1–12 s",
+      "How long a slip takes, in seconds."
+     ],
+     [
       "Hall",
-      "0–100 % (60)",
-      "How much of the chamber's reverb there is. Mouse wheel over the circle changes it too."
+      "0–100 %",
+      "How much of the chamber's reverb there is, for your sound and for the presences."
      ],
      [
       "Dim",
-      "0–100 % (40)",
-      "Light to dark: the walls swallow more of the high end as it goes up."
+      "0–100 %",
+      "Light to dark: the chamber's walls swallow more of the high end as this goes up."
      ],
      [
       "Wrongness",
-      "0–100 % (15)",
-      "How wrong the place feels. The hall wobbles, and now and then the air goes missing for a moment. The dial glows with it."
+      "0–100 %",
+      "How wrong the place feels: the reverb wobbles, the drone beats against itself a hair out of tune, and now and then the air goes missing."
      ],
      [
       "Dry",
-      "0–100 % (100)",
-      "Level of your own sound. Lower it to hear more of the place and less of the source."
+      "0–100 %",
+      "Level of your own sound."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
      ],
      [
       "Ghost Choir",
-      "0–100 % (0)",
+      "0–100 %",
       "Two ghosts of your sound, a fifth above and an octave below, drifting out of tune, sung into the walls."
      ],
      [
       "Backwards",
-      "0–100 % (0)",
+      "0–100 %",
       "Your sound comes back backwards: swells that rise out of the walls before the echo."
      ],
      [
       "Warp",
-      "0–100 % (0)",
-      "The place bends. Your sound drifts and bends in pitch on its way into the hall, like a tape of the room that is not quite flat."
+      "0–100 %",
+      "The place bends: your sound drifts and bends in pitch on its way into the hall, slowly, like a tape of the room that is not quite flat."
      ],
      [
       "Stuck",
-      "0–100 % (0)",
-      "Now and then the hall sticks. The tail refuses to die for a few seconds and swells, then lets go."
-     ],
-     [
-      "SLIP",
-      "button / switch",
-      "Slip through the floor into the Slip To chamber. Press again to slip back. Double-clicking the circle does the same, and the Slip parameter can be automated."
-     ],
-     [
-      "NEXT CHAMBER",
-      "button",
-      "Moves to the next of the six chambers, then wraps round to the first."
-     ],
-     [
-      "Chamber (drawer)",
-      "6 chambers (Crypt)",
-      "The place you are in: Crypt, Nave, Cistern, Catacomb, Ossuary or The Between."
-     ],
-     [
-      "Slip to (drawer)",
-      "6 chambers (The Between)",
-      "The chamber you slip into when Slip is on."
-     ],
-     [
-      "Slip time (drawer)",
-      "1–12 s (4)",
-      "How long a slip takes."
-     ],
-     [
-      "Output (drawer)",
-      "−24 to +12 dB (0)",
-      "Output level."
-     ],
-     [
-      "Ceiling (drawer)",
-      "−12 to 0 dB (−1)",
-      "The most the output can reach (look-ahead limiter)."
-     ],
-     [
-      "Lock random (drawer)",
-      "on / off",
-      "Makes the random parts of the sound (the air going missing, the sticking tail) repeat from the same start every time you play, so renders and bounces match."
-     ],
-     [
-      "Preset chip",
-      "17 presets",
-      "Opens the preset list. The arrows step through it. Each preset has its own small sigil."
-     ],
-     [
-      "? (help)",
-      "button",
-      "Opens a short explanation of the plugin. Hover over a control for its help text."
+      "0–100 %",
+      "Now and then the hall sticks: the tail refuses to die for a few seconds and swells, then lets go."
      ]
     ]
    }
@@ -201,9 +181,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.7.0",
+   "title": "Presets and version 1.8.6",
    "paras": [
-    "**17 presets** ship with Undercroft 1.7.0."
+    "**17 presets** ship with Undercroft 1.8.6."
    ],
    "bullets": [
     "Empty Crypt",
@@ -228,7 +208,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Undercroft is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.7.0."
+    "Undercroft is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.6."
    ]
   }
  ],

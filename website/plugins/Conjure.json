@@ -426,6 +426,12 @@
     "**Automation:** the macros, Era, Vary amounts, Take mode, Trigger, the eight lanes, Switch A and B, Auto-repeat, and the master controls. Layer controls are saved but not in the host's list; automate them through lanes, mods or routes.",
     "**Older sessions:** Kit mode opens as Chromatic. A rack effect or switch override saved before still plays but cannot be edited."
    ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Conjure is free: no key is needed. Version 1.13.3."
+   ]
   }
  ],
  "readme": {

@@ -16,7 +16,7 @@
   ],
   [
    "Free",
-   "no licence key needed"
+   "no key needed"
   ]
  ],
  "caption": "Legion with the Forest Patrol preset: the field, the lists and the six cards",
@@ -314,6 +314,55 @@
     "**Automation, saving, licence:** every control is automatable; settings and sounds are saved with the project. Legion is free: no key needed. Turn on Lock Randomness before you bounce.",
     "**Every soldier is someone** (3.2): each soldier has its own pitch, brightness and level, and two favourite sounds in each bank that it plays most of the time (the same boots every step). The army's strength swells and ebbs over ten to twenty-five seconds, how well it keeps step drifts, and now and then everyone stops for a moment and sets off again together. The army is heard wider than it stands. On the map, every play flashes where it comes from, in the look of its kind (a ripple for a step, a glint for gear, a spark for a clash, a ring for a drum, arcs for a horn), and the status line says HALT while the army stands.",
     "**Your sounds are checked and matched** (3.2 and 3.3): each sound is cleaned (a DC offset taken off, the head and tail faded, the silence at the start and end trimmed) and every sound in a bank is brought to the bank's loudness, measured close to LUFS, so no file stands out. The endless beds (fire, murmur, beasts, air) go through the same check. The files on disk are never changed."
+   ]
+  },
+  {
+   "title": "Presets and version 3.3.3",
+   "paras": [
+    "**35 presets** ship with Legion 3.3.3."
+   ],
+   "bullets": [
+    "Init",
+    "Column on the Road",
+    "Weary Retreat",
+    "Parade Ground",
+    "Forest Patrol",
+    "Mountain Pass March",
+    "Through the Streets",
+    "Muster in the Hall",
+    "Snowbound Column",
+    "Desert Host",
+    "Crossing the Bridge",
+    "Charge Across the Plain",
+    "Shield Wall Melee",
+    "Surrounded",
+    "Panic in the Camp",
+    "Siege of the Gate",
+    "Victory March",
+    "Marching in the Dark",
+    "Walk Among Them",
+    "Flanking the Host",
+    "Closing In",
+    "Raiders at the Ford",
+    "Two Armies Meet",
+    "Foe on the Ridge",
+    "Battle Line",
+    "Ambushed in the Forest",
+    "Rout",
+    "After the Battle",
+    "Night Camp",
+    "Camp in the Pass",
+    "Campaign: Patrol",
+    "Campaign: Pursuit",
+    "Campaign: Siege",
+    "Campaign: Invasion",
+    "One Giant"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Legion is free: no key is needed. Version 3.3.3."
    ]
   }
  ],

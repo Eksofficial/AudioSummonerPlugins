@@ -15,8 +15,8 @@
    "output formats"
   ],
   [
-   "Licence key",
-   "removes the pauses"
+   "Free",
+   "no key needed"
   ]
  ],
  "caption": "Warband with the Thousand Strong preset: each dot on the map is a voice",
@@ -334,6 +334,12 @@
     "**Saved with the project:** settings, preset, random seed (the army returns the same) and window size (70 to 250 %). A Classic | Grimoire switch changes the look.",
     "**Licence:** works fully before activation, but from 45 seconds in the output goes silent for 5 seconds in every 50. Click UNLICENSED - ENTER KEY (bottom left), paste your key (AS-…), click Activate. It is checked offline and saved in %APPDATA%\\Audio Summoner\\License\\keys.txt, shared by all plugins. An everything key also unlocks it; the bundle of six does not.",
     "**Support:** info@audiosummoner.com."
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Warband is free: no key is needed. Version 1.7.1."
    ]
   }
  ],

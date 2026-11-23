@@ -66,109 +66,64 @@
    "table": {
     "cols": [
      "Control",
-     "Range (default)",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
-      "Language tablets",
-      "Elvish, Dwarvish, Orcish, Goblin, Draconic, Spirit, Critter (Elvish)",
-      "Click one to choose the language. A short line under the cards describes it: soft, open and flowing; low, round and guttural; harsh, flat and barked; high, nasal and quick; slow, vast and hissing; whispered, hollow, half-heard; tiny, bright and bubbly. Changing language plays the first take when it is ready."
+      "Language",
+      "Elvish / Dwarvish / Orcish / Goblin / Draconic / Spirit / Critter",
+      "Which invented language your voice is re-spoken in: Elvish, Dwarvish, Orcish, Goblin, Draconic, Spirit or Critter (a tiny, bubbly voice that talks in blips, like the villagers of a cosy game)."
+     ],
+     [
+      "Takes",
+      "1–8",
+      "How many different takes to make (1 to 8). Each says it differently."
      ],
      [
       "Size",
-      "0–100 % (50)",
-      "The size of the speaker: a longer throat and a lower voice, or a smaller, higher one."
+      "0–100 %",
+      "Size of the speaker: a longer throat and a lower voice, or a smaller, higher one."
      ],
      [
       "Pitch",
-      "−12 to +12 st (0)",
+      "-12–12 st",
       "Shifts the whole voice up or down, in semitones."
      ],
      [
       "Lilt",
-      "0–100 % (50)",
-      "How much of your speech melody is kept. 50 % is as you said it, 0 % is flat, 100 % is sing-song."
+      "0–100 %",
+      "How much the melody of your speech is kept. 50% is as you said it, 0% is flat, 100% is sing-song."
      ],
      [
       "Mumble",
-      "0–100 % (30)",
+      "0–100 %",
       "From crisp syllables to mumbling and slurring them together."
      ],
      [
       "Rasp",
-      "0–100 % (50)",
+      "0–100 %",
       "Grit in the voice: jitter, rough edges, saturation."
      ],
      [
       "Chirp",
-      "0–100 % (0)",
-      "Turns syllables into short pitched blips with a gap after each, every one on its own note, like the babble of characters in cosy games. 0 % is speech as it is, 100 % is all blips."
+      "0–100 %",
+      "Turns every syllable into a short, pitched blip with a gap after it, each on its own note, the way characters in cosy games babble. 0% is speech as it is; 100% is all blips."
      ],
      [
       "Variety",
-      "0–100 % (70)",
-      "How different the takes are from each other. At 0 every take says the same thing, at 100 each says something else."
+      "0–100 %",
+      "How different the takes are from each other. 0 = the same words every time, 100 = every take says something else."
      ],
      [
-      "Take cards",
-      "8 cards",
-      "Each card shows the shape of its take. Click one to hear it, and a line moves across it as it plays. Cards stay empty if fewer takes are asked for in the drawer."
+      "Output",
+      "-24–12 dB",
+      "Output level."
      ],
      [
-      "ARM INPUT",
-      "button",
-      "Arms recording. The next sound on the track is recorded as your speech (it starts on the first sound and stops when you go quiet, up to 8 seconds). The button reads RECORDING and then ARMED... while it works. Click again to cancel."
-     ],
-     [
-      "SUMMON",
-      "button",
-      "Makes a fresh batch of takes from the same speech and settings, with new syllables, and plays the first."
-     ],
-     [
-      "Take chip",
-      "DRAG THE TAKES",
-      "Drag it into your DAW or game project to drop all the takes in as mono 24-bit WAV files. It reads SPEAKING... while takes are being made. Right-click for more, such as saving copies."
-     ],
-     [
-      "Drop on the tablets",
-      "audio file",
-      "Drop a WAV, AIFF, FLAC, OGG, MP3 or M4A file on the tablets to use it as your speech instead of recording. Files are cut to 10 seconds."
-     ],
-     [
-      "Takes (drawer)",
-      "1–8 (6)",
-      "How many takes to make in each batch."
-     ],
-     [
-      "Output (drawer)",
-      "−24 to +12 dB (0)",
-      "Output level. Changing it does not re-render the takes."
-     ],
-     [
-      "Ceiling (drawer)",
-      "−12 to 0 dB (−1)",
-      "The most the output can reach (look-ahead limiter)."
-     ],
-     [
-      "Lock random (drawer)",
-      "on / off",
-      "Makes the random parts repeat from the same start, and keeps the recorded speech as it is: arming will not replace it while it is on."
-     ],
-     [
-      "LOAD FILE (drawer)",
-      "button",
-      "Choose an audio file to use as your speech."
-     ],
-     [
-      "FORGET SPEECH (drawer)",
-      "button",
-      "Throws away the stored speech and the takes in memory."
-     ],
-     [
-      "Preset arrows and menu",
-      "19 presets",
-      "Step through or pick a preset. Each has its own small sigil."
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
      ]
     ]
    }
@@ -203,9 +158,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.7.0",
+   "title": "Presets and version 1.8.7",
    "paras": [
-    "**19 presets** ship with Tongues 1.7.0."
+    "**19 presets** ship with Tongues 1.8.7."
    ],
    "bullets": [
     "Elven Courtier",
@@ -232,7 +187,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Tongues is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.7.0."
+    "Tongues is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.7."
    ]
   }
  ],

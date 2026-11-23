@@ -91,11 +91,6 @@
       "How much the air eats the highs on the way (more with distance). 0 is perfectly clear air; at the top, anything far away is a dull thud."
      ],
      [
-      "Make-up",
-      "0–100 % (60)",
-      "Puts back some of the level the distance takes off, so a far sound is not too quiet: 0 is the natural fall (a far sound is very quiet), 100 keeps it about as loud as it was. The ceiling still holds. Sessions saved before 2.4 load with 60 %, so far sounds are a little louder than they were."
-     ],
-     [
       "Room",
       "0–100 %",
       "How much of the place you hear. Near, the sound is dry; far, the place takes over."
@@ -204,6 +199,11 @@
       "Jitter",
       "0–100 %",
       "Early reflections that arrive just ahead of the place, with each tap nudged in time by a different amount for every instance, so two copies on two tracks never phase together. 0 is off."
+     ],
+     [
+      "Make-up",
+      "0–100 %",
+      "Puts back some of the level the distance takes off, so a far sound is not too quiet: 0 is the natural fall (a far sound is very quiet), 100 keeps it about as loud as it was. The ceiling still holds."
      ]
     ]
    }
@@ -227,9 +227,15 @@
    ]
   },
   {
-   "title": "Presets and version 2.7.1",
+   "title": "New in 2.7.5",
+   "bullets": [
+    "A glowing orange \"bloom\" now sits behind the bell: it shrinks and dims as the Distance grows and darkens behind a wall."
+   ]
+  },
+  {
+   "title": "Presets and version 2.7.5",
    "paras": [
-    "**37 presets** ship with Farcall 2.7.1."
+    "**37 presets** ship with Farcall 2.7.5."
    ],
    "bullets": [
     "Across the Field",
@@ -274,7 +280,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Farcall is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.7.1."
+    "Farcall is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.7.5."
    ]
   }
  ],

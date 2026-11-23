@@ -66,54 +66,69 @@
    "table": {
     "cols": [
      "Control",
-     "Range (default)",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
+      "Chest",
+      "Wooden / Iron / Gilded / Cursed",
+      "Which chest OPEN opens. Wooden: warm echoes and filters. Iron: crushed and metallic."
+     ],
+     [
+      "Rarity",
+      "Common / Uncommon / Rare / Epic / Legendary / Mythic",
+      "The rarity of the item you're wearing (set when you open a chest or equip from your stash)."
+     ],
+     [
+      "Item From",
+      "Wooden / Iron / Gilded / Cursed",
+      ""
+     ],
+     [
+      "Item Seed",
+      "0–999",
+      ""
+     ],
+     [
+      "Affix 1",
+      "choice",
+      ""
+     ],
+     [
+      "Affix 1 Amount",
+      "0–100 %",
+      ""
+     ],
+     [
       "Effect",
-      "0–100 % (100)",
-      "How much of the worn item's effect you hear. 0 is your dry track."
+      "0–100 %",
+      "How much of the item's effect you hear."
      ],
      [
       "Fanfare",
-      "0–100 % (70)",
-      "Level of the chest sounds: rumble, creaks, bells, thump, shine and coins."
+      "0–100 %",
+      "Level of the chest-opening fanfare."
      ],
      [
-      "OPEN",
-      "button",
-      "Opens a random chest. Ignored while a chest is still trembling or a mimic is biting."
-     ],
-     [
-      "Stash row",
-      "6 slots",
-      "Kept items. **+** keeps what you wear. Click an item to stack it on what you wear, or take it off the stack. Drag to reorder. Right-click: stack, solo, wear or throw away. Click **STASH** to solo what you wear."
-     ],
-     [
-      "Pity",
-      "0–20",
-      "Counts chests since your last Epic or better. At 20 the chest is guaranteed to hold an Epic or better."
-     ],
-     [
-      "Output (drawer)",
-      "−24 to +12 dB (0)",
+      "Output",
+      "-24–12 dB",
       "Output level."
      ],
      [
-      "Ceiling (drawer)",
-      "−12 to 0 dB (−1)",
-      "The most the output can reach (look-ahead limiter)."
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
      ],
      [
-      "Lock random (drawer)",
+      "Worn Item On",
       "on / off",
-      "Makes the random parts of the sound (chewing, creaks, coins) repeat from the same start every time you play, so renders and bounces match."
+      "Whether the item you're wearing is heard (off while you solo a stash item)."
      ],
      [
-      "RESET (drawer)",
-      "button",
-      "Empties the stash, the pity counter and the found list, and takes off the worn item."
+      "Stack: Echo",
+      "0–100 %",
+      ""
      ]
     ]
    }
@@ -156,7 +171,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Mimic is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.10.0."
+    "Mimic is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.10.5."
    ]
   }
  ],

@@ -68,114 +68,104 @@
    "table": {
     "cols": [
      "Control",
-     "Range (default)",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
       "Climb",
-      "0–48 st/s (7.0)",
-      "How fast it rises, in semitones per second. 12 is an octave every second. With Sync on, the song position sets the speed instead."
+      "0–48 st/s",
+      "How fast it rises, in semitones per second (12 = an octave every second). With Sync on, the song position sets the speed instead."
      ],
      [
       "Reach",
-      "3–8 oct (6)",
-      "How tall the stair is: one voice per octave. Taller is smoother and harder to place. Shorter is more obvious."
+      "3–8 oct",
+      "How tall the stair is, in octaves (one voice per octave). Taller is smoother and harder to place; shorter is more obvious."
      ],
      [
       "Weave",
-      "0–100 % (0)",
-      "0 is the Stack (pitch-shifted copies). 100 is the Sweep (climbing filters). In between uses both."
+      "0–100 %",
+      "0 = a stack of pitch-shifted copies of your sound, all climbing (best on pads, voices, tones). 100 = a stack of sweeping filters that climb through your sound (best on noise, drums, cymbals). In between uses both."
      ],
      [
       "Bell",
-      "0–100 % (35)",
-      "How few octaves are heard at once. Low is wide and smooth, so the climb is hard to follow. High is narrow, and each rising line stands out."
+      "0–100 %",
+      "How few octaves are heard at once. Low = wide and smooth, the climb is hard to follow. High = narrow, and each rising line stands out."
      ],
      [
       "Centre",
-      "−12 to +12 st (0.0)",
-      "Moves the whole stair: the stack up or down in pitch, or the sweep up or down in frequency."
+      "-12–12 st",
+      "Where the stair is centred: moves the whole stack up or down in pitch, or the sweep up or down in frequency."
      ],
      [
       "Feedback",
-      "0–90 % (0)",
-      "How much of the climbing sound goes round again. Each repeat climbs further. Keep it under about 80 %."
+      "0–90 %",
+      "How much of the climbing sound goes round again. Each repeat climbs further, so echoes rise forever. Keep it under about 80%."
      ],
      [
       "Echo",
-      "60–1000 ms (300)",
-      "Time between repeats. With Sync on it snaps to a note length at the host tempo."
+      "60–1000 ms",
+      "Time between repeats. With Sync on it snaps to a note length at the host's tempo."
      ],
      [
       "Spread",
-      "0–100 % (30)",
-      "Left and right climb out of step, for a wide, shimmering stereo image."
+      "0–100 %",
+      "Moves the left and right sides of the climb out of step with each other, for a wide, shimmering stereo image."
      ],
      [
       "Mix",
-      "0–100 % (100)",
+      "0–100 %",
       "Dry (your sound, delayed to line up) to wet (the climb)."
      ],
      [
-      "FREEZE",
-      "button",
-      "Holds the last moment of the input and climbs it forever. Click again to let go. Also automatable as Freeze."
+      "Direction",
+      "Up / Down / Up and down",
+      "Up, Down, or Up and down (it climbs a few octaves, then comes back)."
      ],
      [
-      "RESET CLIMB",
-      "button",
-      "Starts the climb again from the bottom of the stair. Double-clicking the stair does the same."
+      "Sync to tempo",
+      "on / off",
+      "Locks the climb to the song position, so it repeats exactly every time the song loops or you start from the same place. Climb is then set by Bars per octave."
      ],
      [
-      "Direction (drawer)",
-      "Up, Down, Up and down (Up)",
-      "Which way it climbs. Up and down climbs a few octaves, then comes back."
+      "Bars per octave",
+      "1/2 bar / 1 bar / 2 bars / 4 bars / 8 bars / 16 bars",
+      "With Sync on: how many bars each octave of climb takes (assumes 4/4)."
      ],
      [
-      "Sync to tempo (drawer)",
-      "on / off (off)",
-      "Locks the climb to the song position, so it repeats exactly each time the song loops or you start from the same place."
+      "Grain",
+      "0–100 %",
+      "Size of the grains of the shifted stack. Tight is sharper and more percussive; smooth is softer and better on sustained sounds."
      ],
      [
-      "Bars per octave (drawer)",
-      "1/2, 1, 2, 4, 8, 16 bars (1 bar)",
-      "With Sync on: how many bars each octave of climb takes. Assumes 4/4."
+      "Sharpness",
+      "0–100 %",
+      "How narrow the sweeping filters are. Low = broad colour; high = clear rising lines."
      ],
      [
-      "Grain (drawer)",
-      "0–100 % (50)",
-      "Size of the grains of the Stack. Tight is sharper and more percussive. Smooth is softer and better on sustained sounds."
+      "Notches",
+      "on / off",
+      "The sweep cuts rising notches in your sound instead of lifting rising peaks."
      ],
      [
-      "Sharpness (drawer)",
-      "0–100 % (45)",
-      "How narrow the Sweep filters are. Low is broad colour. High is clear rising lines."
+      "Tone",
+      "1000–20000 Hz",
+      "Softens the climbing sound, and what goes round again, so repeats stay smooth."
      ],
      [
-      "Notches (drawer)",
-      "on / off (off)",
-      "The Sweep cuts rising notches instead of lifting rising peaks."
+      "Freeze",
+      "on / off",
+      "Holds the last moment of the input and climbs it forever, until you let go."
      ],
      [
-      "Tone (drawer)",
-      "1000–20000 Hz (12000)",
-      "Softens the climbing sound and what goes round again, so repeats stay smooth."
-     ],
-     [
-      "Output (drawer)",
-      "−24 to +12 dB (0.0)",
+      "Output",
+      "-24–12 dB",
       "Output level."
      ],
      [
-      "Ceiling (drawer)",
-      "−12 to 0 dB (−1.0)",
-      "The most the output can reach (look-ahead limiter). Presets leave it alone."
-     ],
-     [
-      "Lock random (drawer)",
-      "on / off",
-      "A setting every kit plugin has. Penrose has no random parts of its own that this changes, as far as the code shows."
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
      ]
     ]
    }
@@ -208,9 +198,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.6.0",
+   "title": "Presets and version 1.7.6",
    "paras": [
-    "**16 presets** ship with Penrose 1.6.0."
+    "**16 presets** ship with Penrose 1.7.6."
    ],
    "bullets": [
     "Barber Pole",
@@ -234,7 +224,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Penrose is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.6.0."
+    "Penrose is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.7.6."
    ]
   }
  ],

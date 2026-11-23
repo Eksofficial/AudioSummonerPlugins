@@ -1,0 +1,194 @@
+{
+ "name": "Dwindling",
+ "tagline": "A signal or a machine losing power",
+ "stats": [
+  [
+   "11",
+   "presets"
+  ],
+  [
+   "18",
+   "controls"
+  ],
+  [
+   "1.0.3",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Dwindling 1.0.3",
+ "cover": {
+  "motif": "meter",
+  "seed": 9
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Dwindling is a signal or a machine losing power. In Radio mode a voice goes through a comms device (Handheld, Helmet, Field Phone, Ship Comms) that loses its signal: the band closes in, static and crackle rise, packets are lost (silence, a repeated scrap, a scramble), the sample rate and bit depth fall and the battery sags, so the voice droops in pitch. In Machine mode an engine, generator or reactor wears out: it loses speed, rattles, misfires (it stutters and dips), crackles electrically with a flickering hum and loses its highs. At the very end it spins down and goes silent (Flatline).",
+    "Health is how well it is (100 healthy, 0 dead; a healthy Machine passes the sound untouched). Set it by hand, automate it, or drive it from Puppeteer to tie it to a health value in your game. A Course runs health down by itself over Length when you press RUN: Steady Fade, Slow Then Sudden, Intermittent (it fails, recovers, fails again and dies) or Sudden Death. The curve on the card shows it, with a dot walking along it.",
+    "Scar (in the gear) keeps damage: the worst it got stays as a floor of that share, so a reactor that melted stays ruined while an engine that only coughed recovers fully. REPAIR lifts what is not scarred.",
+    "ARM INPUT keeps the next sound you play on the track (or drop a file on the card). The chip below then gives you that sound at steps of health, from Clean to Dead (Stages, in the gear), and the whole Course as one file.",
+    "The sound is delayed by about 23 ms at any setting, and reported to the host."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Dwindling.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Dying Battery**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Mode",
+      "Radio / Machine",
+      "Radio: a voice or signal through a comms device that loses its signal: the band closes in, static and crackle rise, packets drop, the battery sags. Machine: an engine, generator or reactor losing health: wow and a falling speed, a rattle, misfires, electrical crackle, a spin-down."
+     ],
+     [
+      "Device",
+      "Handheld / Helmet / Field Phone / Ship Comms",
+      "Radio only: the device the voice comes through. Handheld, Helmet (a boxy cavity), Field Phone (narrow, a little saturated), Ship Comms (clean and wide)."
+     ],
+     [
+      "Health",
+      "0–100 %",
+      "How healthy it is: 100 is perfect (Machine passes the sound untouched), 0 is dead. Automate it, or drive it from Puppeteer, to tie it to a health value in your game."
+     ],
+     [
+      "Course",
+      "Hold / Steady Fade / Slow Then Sudden / Intermittent / Sudden Death",
+      "A run of health over Length, started with RUN: Steady Fade, Slow Then Sudden (a long decline and a cliff), Intermittent (it fails, recovers, fails again, and dies), Sudden Death. Hold uses only the Health dial."
+     ],
+     [
+      "Length",
+      "2–60 s",
+      "How long a Course takes from healthy to dead."
+     ],
+     [
+      "Scar",
+      "0–100 %",
+      "How much damage stays: the worst it got is kept as a floor of this share. At 100 % a reactor that melted stays ruined; at 0 it recovers fully. REPAIR lifts what is not scarred."
+     ],
+     [
+      "Noise",
+      "0–100 %",
+      "Radio: static and crackle. Machine: electrical crackle and a flickering hum. Rises as health falls."
+     ],
+     [
+      "Dropouts",
+      "0–100 %",
+      "Radio: lost packets (silence, a repeated scrap, a scramble). Machine: misfires (the sound stutters and dips). More and longer as health falls."
+     ],
+     [
+      "Grit",
+      "0–100 %",
+      "Radio: a lower sample rate and fewer bits. Machine: harmonics and a loose rattle. Rises as health falls."
+     ],
+     [
+      "Sag",
+      "0–100 %",
+      "Radio: the battery sags, the voice droops in pitch. Machine: it loses speed. Rises as health falls."
+     ],
+     [
+      "Dullness",
+      "0–100 %",
+      "Radio: the band closes in (the highs and then the lows go). Machine: the highs go. Rises as health falls."
+     ],
+     [
+      "Flatline",
+      "on / off",
+      "At the very end the sound spins down (pitch falls two octaves, the highs close) and goes silent. Off: it stays at its worst."
+     ],
+     [
+      "Run On Play",
+      "on / off",
+      "Starts the Course each time the song starts."
+     ],
+     [
+      "Seed",
+      "0–100",
+      "Which dropouts and crackles: the same seed gives the same ones."
+     ],
+     [
+      "Stages",
+      "3–8",
+      "How many files the export makes at steps of health, from Clean to Dead (the whole Course is made too)."
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "Original against processed (time aligned)."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**11 presets** ship with Dwindling 1.0.3."
+   ],
+   "bullets": [
+    "Dwindling",
+    "Dying Battery",
+    "Intermittent Comms",
+    "Jammed Signal",
+    "Helmet Radio Dies",
+    "Ship Comms Failing",
+    "Engine Wearing Out",
+    "Machine Misfires",
+    "Reactor Meltdown",
+    "Power Cut",
+    "Repairable Fault"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.0.3."
+  }
+ ],
+ "readme": {
+  "intro": "A signal or a machine losing power: a radio that loses its signal or a machine that wears out, on a health you set or a course it runs by itself; noise, dropouts, grit, a sagging pitch, a scar that stays and a flatline; exports the same sound from clean to dead and the whole course",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Dying Battery.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.0.3."
+  ]
+ }
+}

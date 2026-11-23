@@ -72,69 +72,34 @@
    "table": {
     "cols": [
      "Control",
-     "Range (default)",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
-      "Weapon",
-      "Drive, Crush, Ring or Stutter (Drive, 15 %)",
-      "Weapons distort, bit-crush, ring-modulate or chop the track on the beat."
-     ],
-     [
-      "Ring",
-      "Echo, Reverse, Tremolo or Chorus (none)",
-      "Rings add a synced echo, a backward glimpse, a synced tremolo or a doubled chorus."
-     ],
-     [
-      "Amulet",
-      "Reverb, Shimmer or Drown (none)",
-      "Amulets add a room, an octave-up shimmer or an underwater wobble."
-     ],
-     [
-      "Boots",
-      "Wide, Pitch Up, Chorus or Tremolo (none)",
-      "Boots widen the image, raise the pitch (+3, +5, +7 or +12 semitones, set by strength), double or tremble the track."
-     ],
-     [
-      "Helm",
-      "Muffle, Pitch Down or Crush (none)",
-      "Helms close the top end, lower the pitch (−3 to −12 semitones) or crush."
-     ],
-     [
-      "Amount (each slot)",
-      "0–100 % (0; Weapon 15)",
-      "How strong that piece's effect is. A gear piece's rarity sets the range it rolls in, from 15–35 % (Common) up to 70–100 % (Mythic)."
-     ],
-     [
-      "Rarity (each slot)",
-      "Common to Mythic (Common)",
-      "Stored with the gear. Rarer gear also hits harder and takes more punishment."
-     ],
-     [
       "Effect",
-      "0–100 % (100)",
-      "How much of the gear's effect you hear. In the gear drawer."
-     ],
-     [
-      "Battle Sounds",
-      "0–100 % (0)",
-      "Level of the fight sounds: swings, hits, deaths, loot, coins. At 0 the dungeon is silent. In the gear drawer."
-     ],
-     [
-      "Output",
-      "−24 to +12 dB (0)",
-      "Output level. In the gear drawer."
-     ],
-     [
-      "Ceiling",
-      "−12 to 0 dB (−1)",
-      "The most the output can reach (look-ahead limiter). In the gear drawer."
+      "0–100 %",
+      "How much of your gear's effect you hear."
      ],
      [
       "Rest at Camp",
-      "On / off (off)",
-      "Set by the big button. Camp heals you fast and opens the stalls. It is stored as a parameter."
+      "on / off",
+      "On while you rest at camp (set by the game; camp is only possible when no monster is in the room)."
+     ],
+     [
+      "Battle Sounds",
+      "0–100 %",
+      "Level of the fight sounds (swings, hits, loot) while you play. 0: silent dungeon."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
      ]
     ]
    },
@@ -165,6 +130,28 @@
     "**Automation:** every gear parameter, Effect, Rest at Camp, Battle Sounds, Output and Ceiling are host parameters and can be automated. Pitch and echo settings change in steps, not smoothly.",
     "**Saved with the project:** the gear, the settings and the run (level, gold, depth, bag).",
     "**Licence:** free, no key needed."
+   ]
+  },
+  {
+   "title": "Presets and version 1.10.5",
+   "paras": [
+    "**8 presets** ship with Bonecrawl 1.10.5."
+   ],
+   "bullets": [
+    "Fresh Recruit",
+    "Veteran's Kit",
+    "Lich Slayer",
+    "Drowned Depths",
+    "Silent Dungeon Crawl",
+    "Berzerker's Frenzy",
+    "Astral Paladin",
+    "Shadow Assassin"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Bonecrawl is free: no key is needed. Version 1.10.5."
    ]
   }
  ],

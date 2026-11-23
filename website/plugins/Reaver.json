@@ -11,7 +11,7 @@
    "triggers"
   ],
   [
-   "14",
+   "16",
    "presets"
   ],
   [
@@ -193,6 +193,26 @@
       "Output",
       "-24–12 dB",
       "Output level."
+     ],
+     [
+      "Momentum",
+      "0–100 %",
+      "A combo builds: every swing that follows another within the Combo Window is a little faster, heavier (more low end) and sharper than the last, up to the fifth. 0 = every swing is the same."
+     ],
+     [
+      "Combo Window",
+      "0.5–6 s",
+      "How long after one swing starts the next still counts as part of the combo. A longer pause starts again from the first swing."
+     ],
+     [
+      "Fatigue",
+      "0–100 %",
+      "Swinging a lot tires the arm: swings come slower, duller and a little softer, and the Gap lasts longer. It builds with how often you swing and fades in a few seconds of rest. 0 = never tires."
+     ],
+     [
+      "Alternate",
+      "Off / Left-Right / Random",
+      "Left-Right: every other swing runs the path mirrored, as a back-hand does. Random: each swing picks a side by chance (the same every time you press play)."
      ]
     ]
    }
@@ -208,9 +228,9 @@
    "note": "Reaver adds no delay to the track."
   },
   {
-   "title": "Presets and version 1.3.0",
+   "title": "Presets and version 1.7.0",
    "paras": [
-    "**14 presets** ship with Reaver 1.3.0."
+    "**16 presets** ship with Reaver 1.7.0."
    ],
    "bullets": [
     "Heavy Cleaver",
@@ -226,13 +246,15 @@
     "Fan Loop 1/8",
     "Scrub Pad",
     "Subtle Air",
+    "Combo Chain",
+    "Desperate Flurry",
     "Wide Pass"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Reaver is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.3.0."
+    "Reaver is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.7.0."
    ]
   }
  ],

@@ -1,0 +1,307 @@
+{
+ "name": "Whorl",
+ "tagline": "A stereo multi-effect with a lot of built-in modulation",
+ "stats": [
+  [
+   "26",
+   "presets"
+  ],
+  [
+   "38",
+   "controls"
+  ],
+  [
+   "1.2.0",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Whorl 1.2.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 5
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Whorl is a stereo effect with a delay, a reverb, a pitch shifter, modulation, a texture section, a DJ filter, a Freeze and a Motion control, gathered around one spinning whorl.",
+    "A modulation matrix (two LFOs, an envelope follower and a random source) moves eight destinations; each cell is a bar you drag. The right page of the window has five chapters of cards, with a margin that stays: the delay range, freeze, mix, motion and output.",
+    "Free: no key needed."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Whorl.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Dub Echo**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Mix",
+      "0–100 %",
+      "The balance between your sound and the effects. In Blend the level stays even all the way across; in Add your sound stays at full level and Mix sets how much effect is laid on top."
+     ],
+     [
+      "Delay Range",
+      "Long / Mid / Short",
+      "The overall delay range: Long (up to about 10 seconds, for washes and loops), Mid (the usual musical echo) or Short (tight slapback down to metallic tones). The ranges overlap."
+     ],
+     [
+      "Delay Time",
+      "0–9",
+      "One of ten tempo-synced time steps of the Range. Changing it slides the echoes into the new time like a tape machine speeding up or slowing down."
+     ],
+     [
+      "Delay",
+      "-100–100 %",
+      "Up: clean echoes with long tails. Centre: no repeats. Down: distorted echoes, each repeat grittier and darker, like a worn tape."
+     ],
+     [
+      "Reverb",
+      "-100–100 %",
+      "Up: a natural, sustained hall. Centre: no reverb. Down: a gated reverb that sounds while you play and cuts off when you stop."
+     ],
+     [
+      "Pitch",
+      "-100–100 %",
+      "Up: one octave up. Centre: no shift. Down: one octave down."
+     ],
+     [
+      "Mod",
+      "-100–100 %",
+      "Up: a wide chorus. Centre: at rest. Down: a deep flanger."
+     ],
+     [
+      "Texture",
+      "-100–100 %",
+      "Left: a deep grainy rumble. Centre: none. Right: bright white noise."
+     ],
+     [
+      "Color",
+      "-100–100 %",
+      "A DJ filter with a little resonance. Left: low-pass. Centre: no filtering."
+     ],
+     [
+      "Motion",
+      "-100–100 %",
+      "Animates the Mix, the delay time, the repeats, the pitch, the mod and the texture at once. Left: random rhythmic steps (0.25 to 8 Hz). Right: a smooth sweep (0.05 to 2 Hz)."
+     ],
+     [
+      "Freeze",
+      "on / off",
+      "Holds what is in the delay and the reverb right now and loops it for ever. You can keep playing over it and sweep the Color; moving the Delay control afterwards does not lose it."
+     ],
+     [
+      "Mix Mode",
+      "Blend / Add",
+      "Blend: the classic dry and wet crossfade. Add: your sound stays at full level and Mix adds the effects on top (good under modulation)."
+     ],
+     [
+      "Texture Route",
+      "Post / Pre",
+      "Post: the texture sits on top of the finished mix. Pre: the texture feeds the effects, so the delay and reverb work on it. With nothing playing in, Pre makes Whorl a sound source: bring up Texture and sweep Color."
+     ],
+     [
+      "Color Acts On",
+      "Master / Wet Only",
+      "Master: the filter sweeps the whole mix, dry included. Wet Only: it shapes just the effects and leaves your sound alone."
+     ],
+     [
+      "Delay Tone",
+      "800–18000 Hz",
+      "How dark each repeat gets (a low-pass in the echo loop)."
+     ],
+     [
+      "Delay Spread",
+      "0–100 %",
+      "0: two separate echoes, one for each side. 100: the echoes bounce from left to right."
+     ],
+     [
+      "Reverb Size",
+      "0–100 %",
+      "The size of the room: small to a huge hall."
+     ],
+     [
+      "Reverb Damping",
+      "0–100 %",
+      "How much the reverb darkens as it fades."
+     ],
+     [
+      "Color Resonance",
+      "0–100 %",
+      "How much the Color filter sings at its cutoff."
+     ],
+     [
+      "Mod Rate",
+      "2 bars / 1 bar / 1/2 bar / 1 beat / 1/2 beat / 1/4 beat",
+      "How long one sweep of the chorus or flanger takes, in tempo divisions."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Follow Host Tempo",
+      "on / off",
+      "On: the delay and the tempo-synced modulation follow the host's tempo. Off, or if the host gives none: Free Tempo."
+     ],
+     [
+      "Free Tempo",
+      "40–240 bpm",
+      "The tempo used when Follow Host Tempo is off."
+     ],
+     [
+      "LFO 1 Shape",
+      "Sine / Triangle / Saw Up / Saw Down / Square / Smooth Random / Sample & Hold",
+      ""
+     ],
+     [
+      "LFO 1 Rate",
+      "0.02–20 Hz",
+      ""
+     ],
+     [
+      "LFO 1 Sync",
+      "on / off",
+      ""
+     ],
+     [
+      "LFO 1 Division",
+      "8 bars / 4 bars / 2 bars / 1 bar / 1/2 / 1/4 / 1/8 / 1/16",
+      ""
+     ],
+     [
+      "LFO 1 Phase",
+      "0–100 %",
+      ""
+     ],
+     [
+      "LFO 2 Shape",
+      "Sine / Triangle / Saw Up / Saw Down / Square / Smooth Random / Sample & Hold",
+      "The shape of the LFO: sine, triangle, saw up or down, square, smooth random (a wandering line) or sample and hold (random steps)."
+     ],
+     [
+      "LFO 2 Rate",
+      "0.02–20 Hz",
+      "The LFO speed in Hz (when Sync is off)."
+     ],
+     [
+      "LFO 2 Sync",
+      "on / off",
+      "On: the LFO runs in time with the tempo (Division) instead of in Hz."
+     ],
+     [
+      "LFO 2 Division",
+      "8 bars / 4 bars / 2 bars / 1 bar / 1/2 / 1/4 / 1/8 / 1/16",
+      "The length of one LFO cycle in tempo divisions (when Sync is on)."
+     ],
+     [
+      "LFO 2 Phase",
+      "0–100 %",
+      "Where in its cycle the LFO starts when playback starts, or the shift between the two LFOs."
+     ],
+     [
+      "Env Attack",
+      "1–500 ms",
+      "How fast the envelope follower rises when your sound gets louder."
+     ],
+     [
+      "Env Release",
+      "20–3000 ms",
+      "How fast the envelope follower falls when your sound gets quieter."
+     ],
+     [
+      "Env Sensitivity",
+      "0–100 %",
+      "How sensitive the envelope follower is. Higher reaches full from a quieter sound."
+     ],
+     [
+      "Random Rate",
+      "8 bars / 4 bars / 2 bars / 1 bar / 1/2 / 1/4 / 1/8 / 1/16",
+      "How often the random source picks a new value, in tempo divisions."
+     ],
+     [
+      "Random Glide",
+      "0–100 %",
+      "How much the random source glides between its values (0 steps, 100 a slow wander)."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**26 presets** ship with Whorl 1.2.0."
+   ],
+   "bullets": [
+    "Init",
+    "Dub Echo",
+    "Tape Rot",
+    "Slapback",
+    "Metal Tone",
+    "Long Wash",
+    "Shimmer Cloud",
+    "Octave Down Pad",
+    "Angel Stack",
+    "Gated Room",
+    "Gated Echo",
+    "Big Hall",
+    "Wide Chorus",
+    "Jet Flanger",
+    "Granular Bed",
+    "Static Swell",
+    "Breathing Texture",
+    "Drifting Echo",
+    "Pumping Space",
+    "Autopan Pitch",
+    "Random Steps",
+    "Motion Sickness",
+    "Slow Sweep",
+    "Frozen Pad",
+    "Sound Source",
+    "DJ Filter Only"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.2.0."
+  }
+ ],
+ "readme": {
+  "intro": "A stereo multi-effect with a lot of built-in modulation: a tempo-synced delay (clean or distorted repeats), a Hall or Gated reverb, an octave shifter that stacks into a shimmer, a chorus or flanger, a granular or white-noise texture that follows your playing, a DJ filter, Freeze, and a modulation matrix of two LFOs, an envelope follower and a random source.",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Dub Echo.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.2.0."
+  ]
+ }
+}

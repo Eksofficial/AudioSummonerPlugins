@@ -1,0 +1,205 @@
+{
+ "name": "Fracture",
+ "tagline": "An impact sound that remembers every hit",
+ "stats": [
+  [
+   "12",
+   "presets"
+  ],
+  [
+   "20",
+   "controls"
+  ],
+  [
+   "1.0.3",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Fracture 1.0.3",
+ "cover": {
+  "motif": "impact",
+  "seed": 29
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Fracture is an impact that remembers every hit. Put it on a hit sound (a crate, a door, a statue, a pot): it counts the hits it hears, and each one damages the object. The first hit sounds whole; the tenth sounds like something that has been beaten.",
+    "The tile on the card is the object seen from the front, 5 by 5 cells. A hit lands on the cell at Strike X and Y (click the tile to choose; Scatter makes it wander) and cracks it and the cells round it (Radius). Wear is how much each hit does; a hard hit does more than a soft one. Damage is the same thing by hand: automate it, or drive it from Puppeteer, to tie the sound to a health value.",
+    "What damage does: Holes (frequencies the object has lost), Detune (a sour copy of the sound beside the real one), Brittleness (duller, and the ring dies sooner), Rattle (a loose part buzzing), Debris (fragments of the hit's own tail scattered after it). The Material decides which frequencies are lost, how far it goes out of tune and what the fragments sound like. A hit that finishes the object off makes it Collapse: the body gives way and a burst of fragments falls. REPAIR (or starting the song, with Repair On Play) makes it whole.",
+    "STRIKE plays your kept sound through it as if it came in on the track, so you can test it without playing anything. ARM INPUT keeps the next hit you play (or drop a file on the card); the chip below then gives you the stages: the same hit from Whole to Shatter, in the number of steps set by Stages (in the gear), as mono files.",
+    "The sound is delayed by about 23 ms at any setting, and reported to the host. With Damage 0 and no hits the sound passes untouched."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Fracture.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Wooden Crate**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Material",
+      "Wood / Ceramic / Metal / Stone / Ice / Bone / Plastic",
+      "What the object is made of. It sets which frequencies it loses, how far it goes out of tune, how it dulls, what it rattles like and what its fragments sound like."
+     ],
+     [
+      "Wear",
+      "0–100 %",
+      "How much damage each hit does. At 100 % three solid hits ruin the spot they land on; at 10 % it takes a dozen. A hard hit does more than a soft one."
+     ],
+     [
+      "Damage",
+      "0–100 %",
+      "Damage you set by hand, added to what the hits did: automate it, or drive it from Puppeteer, to tie it to a health value in your game."
+     ],
+     [
+      "Radius",
+      "0–100 %",
+      "How far a hit's damage spreads over the object (the tile on the card): small is a chip, large cracks the whole thing."
+     ],
+     [
+      "Scatter",
+      "0–100 %",
+      "How far hits wander from Strike X and Y. 0 = every hit lands on the same spot."
+     ],
+     [
+      "Strike X",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Strike Y",
+      "0–100 %",
+      "Where on the object hits land (click the tile on the card). Damage is kept per spot: a spot that has been hit a lot sounds worse than one that has not."
+     ],
+     [
+      "Holes",
+      "0–100 %",
+      "Frequencies the damaged object has lost (notches in the spectrum, different for each spot and each material): more of them, deeper, as damage grows."
+     ],
+     [
+      "Detune",
+      "0–100 %",
+      "A cracked ringing object goes sour: a detuned copy of the sound beats against the original. How much it does as damage grows."
+     ],
+     [
+      "Brittleness",
+      "0–100 %",
+      "The damaged sound gets dull and its ring dies sooner, as a cracked or dusty thing does. How much it does as damage grows."
+     ],
+     [
+      "Rattle",
+      "0–100 %",
+      "A loose part that buzzes while the sound rings: short echoes tuned to the material, louder the more damage."
+     ],
+     [
+      "Debris",
+      "0–100 %",
+      "Fragments of the hit's own tail scattered after it (grains of your sound): more and denser the more damage."
+     ],
+     [
+      "Collapse",
+      "on / off",
+      "When a hit finishes the object off, the sound comes apart: the body fades and a burst of fragments falls. It happens once; REPAIR makes the object whole again."
+     ],
+     [
+      "Sensitivity",
+      "0–100 %",
+      "How loud against its own recent level a sound must get to count as a hit."
+     ],
+     [
+      "Repair On Play",
+      "on / off",
+      "Repair the object each time the song starts, so every play gives the same result."
+     ],
+     [
+      "Seed",
+      "0–100",
+      "Which cracks, holes and fragments: the same seed gives the same ones."
+     ],
+     [
+      "Stages",
+      "3–8",
+      "How many files the export makes: from Whole to Shatter, the same hit at steps of damage."
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "Original against damaged sound (time aligned)."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**12 presets** ship with Fracture 1.0.3."
+   ],
+   "bullets": [
+    "Fracture",
+    "Wooden Crate",
+    "Clay Pot",
+    "Iron Door",
+    "Stone Statue",
+    "Ice Wall",
+    "Old Bone",
+    "Plastic Case",
+    "One Hit Smash",
+    "Slow Wear",
+    "Cracked Already",
+    "No Collapse"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.0.3."
+  }
+ ],
+ "readme": {
+  "intro": "An impact sound that remembers every hit: each hit damages a grid on the object, and the damage shows in the sound as holes in the spectrum, a sour detuned copy, a duller shorter ring, a rattle and fragments of its own tail, until a hit makes it collapse; exports the same hit from whole to shattered",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Wooden Crate.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.0.3."
+  ]
+ }
+}

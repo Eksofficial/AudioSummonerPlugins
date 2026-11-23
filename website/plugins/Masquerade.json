@@ -156,7 +156,7 @@
      ],
      [
       "Live Take",
-      "0–16 (on the plate, beside Mode)",
+      "see the window",
       "Which take the live insert plays the character of: 0 is the character itself, 1 to 16 a take's offsets."
      ],
      [
@@ -188,6 +188,31 @@
       "Plosives",
       "-100–100 %",
       "The plosive bursts of P, T, K and B, softer (down to -12 dB) or harder (up to +6 dB). Below 0 takes the pop out; 0 leaves them as recorded."
+     ],
+     [
+      "Mood Intensity",
+      "0–100 %",
+      "How much of the mood below is applied to the voice (0 = none, the voice is as it was). The mood moves the pitch, speed, breath, tone, melody and wobble together the way a feeling does, and adds a tremor and an unevenness of the voice's own pitch. Try Panicked with Intensity 70 on a calm line."
+     ],
+     [
+      "Calm - Panicked",
+      "-100–100 %",
+      "Calm to Panicked: panicked is higher, faster, breathier and shakier, with a tremor in the pitch; calm is a little slower and steadier."
+     ],
+     [
+      "Healthy - Injured",
+      "-100–100 %",
+      "Healthy to Injured: injured is slower and lower, breathy, duller, with a trembling, uneven pitch."
+     ],
+     [
+      "Fresh - Exhausted",
+      "-100–100 %",
+      "Fresh to Exhausted: exhausted is slower, lower, breathy and flat (less speech melody), a little duller."
+     ],
+     [
+      "Friendly - Hostile",
+      "-100–100 %",
+      "Friendly to Hostile: hostile is lower, darker in the throat, harder (less breath), flatter and a little rough; friendly is lighter and more melodic."
      ]
     ]
    }
@@ -204,9 +229,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.4.0",
+   "title": "Presets and version 1.7.0",
    "paras": [
-    "**27 presets** ship with Masquerade 1.4.0."
+    "**27 presets** ship with Masquerade 1.7.0."
    ],
    "bullets": [
     "Masquerade",
@@ -241,7 +266,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Masquerade is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.4.0."
+    "Masquerade is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.7.0."
    ]
   }
  ],

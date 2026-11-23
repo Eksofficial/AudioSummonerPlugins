@@ -216,15 +216,15 @@
    ]
   },
   {
-   "title": "New in 1.8.1",
+   "title": "New in 1.8.8",
    "bullets": [
     "The Heat bar under the big button has its left border."
    ]
   },
   {
-   "title": "Presets and version 1.8.1",
+   "title": "Presets and version 1.8.8",
    "paras": [
-    "**11 presets** ship with Sieve 1.8.1."
+    "**11 presets** ship with Sieve 1.8.8."
    ],
    "bullets": [
     "Sieve",
@@ -243,7 +243,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Sieve is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.1."
+    "Sieve is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.8."
    ]
   }
  ],

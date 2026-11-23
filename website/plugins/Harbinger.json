@@ -16,7 +16,7 @@
   ],
   [
    "Free",
-   "no licence key needed"
+   "no key needed"
   ]
  ],
  "caption": "Harbinger with the Sci-fi Charge preset: the speaker map, the layer timeline, the hand of layers and the four cards",
@@ -374,6 +374,60 @@
     "**Latency:** about 1.5 ms (limiter look-ahead). **Tail:** 12 seconds, reported to the host.",
     "**Channels:** mono, stereo, 5.1 or 7.1 in; stereo, 5.1 or 7.1 out. The input is not passed through; it is only used to record your own sound. The 7.1 file order is L R C LFE Lsr Rsr Lss Rss.",
     "**Automation, saving, licence:** every control is automatable; settings and your own sound are saved with the project. Harbinger is free: no key needed."
+   ]
+  },
+  {
+   "title": "Presets and version 1.16.4",
+   "paras": [
+    "**60 presets** ship with Harbinger 1.16.4."
+   ],
+   "bullets": [
+    "Cinematic Hit",
+    "Horror Stinger",
+    "Epic Drum Rise",
+    "Bass Drop",
+    "Sci-fi Charge",
+    "Fantasy Doom",
+    "Slow Dread",
+    "Short Impact",
+    "Orbit Rise",
+    "Trailer Slam",
+    "Wide Hall Hit",
+    "Front Punch",
+    "Rise on the Bar",
+    "Two Bars Epic",
+    "Glass Cathedral",
+    "Subterranean",
+    "Saw Riser",
+    "Dark Square Swell",
+    "Noise Wash In, Boom Out",
+    "Your Sound, Filtered Rise",
+    "Trailer Thick",
+    "Dark Thick Stinger",
+    "Supersaw Anthem",
+    "Ring-Mod Machine",
+    "Braam Trailer",
+    "Choir of the Damned",
+    "Granular Tension",
+    "Air Raid",
+    "Heartbeat Countdown",
+    "String Dread",
+    "Whoosh and Punch",
+    "Laser Charge Shot",
+    "Slide Whistle Gag",
+    "Clock Tower",
+    "Reverse Cymbal Lift",
+    "Tension Drone",
+    "Engine Rev",
+    "Gunshot, Dry",
+    "Gunshot, Canyon",
+    "Stone Crumble"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Harbinger is free: no key is needed. Version 1.16.4."
    ]
   }
  ],

@@ -3,7 +3,7 @@
  "tagline": "One recording of an ambience becomes an ambience that never loops: it finds the one-off events in it (a bird call, a knock, a drip), takes them out to leave a quiet bed that plays without end, and places the events back by rules (rate, regularity, rarity, spread, distance)",
  "stats": [
   [
-   "12",
+   "11",
    "presets"
   ],
   [
@@ -15,8 +15,8 @@
    "current version"
   ],
   [
-   "Key",
-   "one-time, works offline"
+   "Free",
+   "no key needed"
   ]
  ],
  "caption": "Augur 1.0.0",
@@ -55,69 +55,54 @@
     ],
     "rows": [
      [
-      "Rate",
-      "0–30 /min",
-      "How many of the sound's one-off events (a bird call, a knock, a drip) are placed each minute. 0 is only the bed."
+      "Level",
+      "-12–6 dB",
+      "How loud the room tone is, against what you taught it. 0 dB fills the floor back up to exactly the level it learned. Raise it to make the room noisier, lower to make it quieter."
      ],
      [
-      "Regularity",
+      "Fill",
       "0–100 %",
-      "How steady the timing is. 0 is random, like real life. 100 is like a clock."
+      "How much of the missing floor is filled. 100 tops it up completely. Lower leaves the gaps a little emptier."
      ],
      [
-      "Rarity",
-      "0–100 %",
-      "0 plays the events as often as they were in your recording. 100 favours the unusual ones, so the rare event comes back more often than it did."
+      "Duck",
+      "1–100 ms",
+      "How fast the room tone steps out of the way when sound arrives. With Look-ahead it is already gone before the word starts."
      ],
      [
-      "Spread",
-      "0–100 %",
-      "How much each placed event is varied: pitch up to about two semitones, level, and where it stands."
+      "Return",
+      "20–2000 ms",
+      "How long the room tone waits after a sound ends before it comes back. Short is tight and obvious, long is smooth."
      ],
      [
-      "Distance",
-      "0–100 %",
-      "How far away the events can sound: duller and quieter. Each one gets its own distance up to this much."
+      "Look-ahead",
+      "Off / 10 ms / 20 ms / 40 ms",
+      "Delays the sound on the track a little so the room tone can leave before it arrives. This adds that delay as latency; the host lines the tracks up."
      ],
      [
-      "Sensitivity",
-      "3–20 dB",
-      "How far above the quiet bed a sound has to rise to count as an event. Lower finds more events (and small ones), higher only the clear ones."
-     ],
-     [
-      "Events",
-      "-24–6 dB",
-      "Level of the placed events."
-     ],
-     [
-      "Bed",
-      "-24–6 dB",
-      "Level of the bed: your recording with the events taken out, played without end."
+      "Tilt",
+      "-100–100 %",
+      "Makes the room tone darker (negative) or brighter (positive) than what was learned."
      ],
      [
       "Width",
       "0–100 %",
-      "How wide the bed is. 0 is the same on both sides."
+      "How wide the room tone is. 0 is the same on both sides, 100 is a separate stretch on each side."
      ],
      [
-      "Shuffle",
-      "2–20 s",
-      "How long the bed plays one stretch of your recording before it crossfades to another place in it."
+      "Grain",
+      "1–12 s",
+      "How long the room tone plays one stretch of the recording before it moves to another place in it. Longer sounds steadier, shorter hides a recording with only a few seconds in it."
      ],
      [
-      "Dry",
-      "0–100 %",
-      "Level of the sound on the track, as it comes in."
+      "Auto Learn",
+      "on / off",
+      "Learns the room tone by itself from the quiet moments in the sound passing through (the first 20 seconds of it). Turning it on starts a fresh lesson. A learned or dropped recording is better when you have one."
      ],
      [
-      "Output",
-      "-24–12 dB",
-      "Output level."
-     ],
-     [
-      "Ceiling",
-      "-12–0 dB",
-      "Maximum output level (look-ahead limiter)."
+      "Tone Only",
+      "on / off",
+      "Plays only the room tone being added, so you can hear exactly what is filling the gaps."
      ]
     ]
    }
@@ -149,6 +134,31 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.0.0."
+  },
+  {
+   "title": "Presets and version 2.0.3",
+   "paras": [
+    "**11 presets** ship with Augur 2.0.3."
+   ],
+   "bullets": [
+    "Augur",
+    "Gentle Fill",
+    "Hold the Floor",
+    "Slow Return",
+    "Tight Edits",
+    "Dark Room",
+    "Airy Room",
+    "Mono Room",
+    "Wide Room",
+    "Learn As You Go",
+    "Hear the Fill"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Augur is free: no key is needed. Version 2.0.3."
+   ]
   }
  ],
  "readme": {

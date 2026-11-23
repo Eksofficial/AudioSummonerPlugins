@@ -110,6 +110,28 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.1.0."
+  },
+  {
+   "title": "Presets and version 1.1.6",
+   "paras": [
+    "**8 presets** ship with Hallmark 1.1.6."
+   ],
+   "bullets": [
+    "Hallmark",
+    "Mix -9 (loud)",
+    "Mix -12",
+    "Mix -15",
+    "Mix -18",
+    "Mix -21 (quiet)",
+    "Mix -12, Push 3",
+    "Mix -21, Push 6"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Hallmark is free: no key is needed. Version 1.1.6."
+   ]
   }
  ],
  "readme": {

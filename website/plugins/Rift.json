@@ -1,0 +1,194 @@
+{
+ "name": "Rift",
+ "tagline": "A stereo width tool on a drawn curve",
+ "stats": [
+  [
+   "15",
+   "presets"
+  ],
+  [
+   "17",
+   "controls"
+  ],
+  [
+   "1.1.4",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Rift 1.1.4",
+ "cover": {
+  "motif": "pan",
+  "seed": 6
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Rift is a width tool. A crack runs down the card: the mono axis. The scope above is a phase scope: a mono sound is a vertical line, a wide one is a cloud, and the crack glows and opens as the sound spreads.",
+    "Width curve: eight bars, one per band (100 Hz to 12 kHz). 100 % (the line across) leaves a band as it is, 0 % makes it mono, 200 % doubles its side. Drag a bar up to widen that band and down to narrow it; drag sideways to paint across several bands; double-click a bar to reset it; the wheel nudges it. Keep the bass narrow and open the highs. The dot on each bar is the width that band has right now.",
+    "Span (left, top): scales the whole curve. Anchor (left, below): keeps the middle still. The more centred the sound is right now (dialogue, a lead, a kick), the less the curve may move it, while the wide parts around it still open fully.",
+    "Conjure (right, top): makes width from a sound that has none. It engages on a mono or nearly mono input (a lone voice, a mono ambience): a decorrelated copy of the middle (a slow seeded drift and all-pass smear, nothing under 250 Hz) is added to the sides. The mono sum does not change. A sound that is already wide is left alone.",
+    "Ward (right, below): the mono safety. The widening is held back whenever the fold-down to mono would lose more than the dial says (3 dB is a safe start), and never below the width the sound arrived with. Click WARD to switch it off. At the foot, FOLD-DOWN shows what a mono speaker is losing right now, and CORRELATION runs from +1 (mono) to -1 (out of phase).",
+    "Match Level (in the gear, on by default) keeps the output as loud as the input while you widen, so you hear width and not extra level or brightness. MONO CHECK plays the sound as a mono speaker would hear it (presets never touch it). With every band at 100 % and Conjure off the sound passes untouched. A look-ahead limiter at the Ceiling follows (1.5 ms)."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Rift.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Gentle Wide**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Width 100",
+      "0–300 %",
+      ""
+     ],
+     [
+      "Width 200",
+      "0–300 %",
+      ""
+     ],
+     [
+      "Width 400",
+      "0–300 %",
+      ""
+     ],
+     [
+      "Width 800",
+      "0–300 %",
+      ""
+     ],
+     [
+      "Width 1.6k",
+      "0–300 %",
+      ""
+     ],
+     [
+      "Width 3.2k",
+      "0–300 %",
+      ""
+     ],
+     [
+      "Width 6.4k",
+      "0–300 %",
+      ""
+     ],
+     [
+      "Width 12k",
+      "0–300 %",
+      ""
+     ],
+     [
+      "Span",
+      "0–200 %",
+      ""
+     ],
+     [
+      "Conjure",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Anchor",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Ward",
+      "on / off",
+      ""
+     ],
+     [
+      "Ward Limit",
+      "0.5–12 dB",
+      ""
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      ""
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      ""
+     ],
+     [
+      "Match Level",
+      "on / off",
+      ""
+     ],
+     [
+      "Mono Check",
+      "on / off",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**15 presets** ship with Rift 1.1.4."
+   ],
+   "bullets": [
+    "Rift",
+    "Gentle Wide",
+    "Wide Top",
+    "Big Mix Bus",
+    "Mono Bass, Wide Air",
+    "Narrow It",
+    "Mono",
+    "Ambience Spread",
+    "Dialogue Anchor",
+    "Conjure Gently",
+    "Conjure Wide",
+    "Conjure Mono Ambience",
+    "Hollow Sides",
+    "Mid Focus",
+    "Extra Wide, Warded"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.1.4."
+  }
+ ],
+ "readme": {
+  "intro": "A stereo width tool on a drawn curve: width per frequency (keep the bass mono, open the highs), an Anchor that keeps the middle still, a Conjure mode that makes width from a mono sound, a Ward that keeps the mono fold-down safe, and a phase scope",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Gentle Wide.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.1.4."
+  ]
+ }
+}

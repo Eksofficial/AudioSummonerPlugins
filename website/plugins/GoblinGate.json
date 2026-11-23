@@ -69,29 +69,59 @@
    "table": {
     "cols": [
      "Control",
-     "Range (default)",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
       "Speed",
-      "-36 to +36 st (-12)",
-      "Tape speed. Pitch and time move together. -12 is half speed, +12 double. Also the wheel."
+      "-36–36 st",
+      "The wheel: tape speed. Pitch and speed move together, like a tape or record (-12 st = half speed, an octave down). Drag the wheel (Shift: fine), or scroll over the scene."
      ],
      [
-      "Wow",
-      "0–100 % (0)",
-      "A worn tape's slow wobble and fast shimmer (wow and flutter). 0 is perfectly clean."
+      "Wow & Flutter",
+      "0–100 %",
+      "A worn tape's slow wobble (wow) and fast shimmer (flutter). 0 = perfectly clean."
      ],
      [
       "Ramp",
-      "None, Tape Start, Tape Stop, Start + Stop (None)",
-      "Tape Start spins up to speed. Tape Stop slows to a halt exactly at the end. Or both."
+      "None / Tape Start / Tape Stop / Start + Stop",
+      "Tape Start: it spins up to speed. Tape Stop: it slows to a halt at the end. Or both."
+     ],
+     [
+      "Ramp Time",
+      "0.05–4 s",
+      "How long the tape takes to spin up or stop."
+     ],
+     [
+      "Stumbles",
+      "0–100 %",
+      "The tape catches: short drags in speed (and, higher up, dropouts). Click a goblin to trip it (more stumbles); right-click one to steady it (fewer)."
+     ],
+     [
+      "Stop After Silence",
+      "0.3–5 s",
+      "When recording from the track (ARM INPUT), it stops after this much silence (or at 30 seconds, or when you press it again)."
+     ],
+     [
+      "Level",
+      "-24–12 dB",
+      "Level of the sound (also in the dragged file)."
+     ],
+     [
+      "Track",
+      "0–100 %",
+      "Your track passing through, under the sound when you listen."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter, also in the dragged file)."
      ],
      [
       "Loop",
-      "Off / On (Off)",
-      "The tape loops once around instead of stopping at the end. The dragged file is one loop long."
+      "on / off",
+      "When turned on, the tape loops continuously instead of stopping at the end."
      ]
     ]
    }
@@ -181,9 +211,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.7.0",
+   "title": "Presets and version 1.7.7",
    "paras": [
-    "**17 presets** ship with Goblin Gate 1.7.0."
+    "**17 presets** ship with Goblin Gate 1.7.7."
    ],
    "bullets": [
     "Init",
@@ -208,7 +238,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Goblin Gate is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.7.0."
+    "Goblin Gate is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.7.7."
    ]
   }
  ],

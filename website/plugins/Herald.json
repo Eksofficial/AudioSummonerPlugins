@@ -16,7 +16,7 @@
   ],
   [
    "Free",
-   "no licence key needed"
+   "no key needed"
   ]
  ],
  "caption": "Herald in Auto mode: eight lines learned, the next pass plays them exactly",
@@ -75,104 +75,79 @@
     ],
     "rows": [
      [
-      "Character",
-      "Hero, Villain, Narrator, Whisperer, Crowd, NPC, Custom",
-      "Who speaks. Sets a target offset (Crowd -10 dB, Whisperer -6 dB, NPC -2 dB, Villain -1 dB) and how whispers are read; picking one also sets Keep, Ride and Range."
-     ],
-     [
-      "Anchor (Spec)",
-      "Game -24, Broadcast -24, Streaming -16, Cinema -27, Custom",
-      "A delivery spec the Target follows. Custom uses the Target dial."
-     ],
-     [
       "Target",
-      "-40 to -10 LUFS",
-      "The dialogue loudness every line is brought to, measured on speech only."
+      "-40–-10 LUFS",
+      "The dialogue loudness every line is brought to (LUFS, K-weighted, measured on speech only). Used when Spec is Custom; MATCH LINE sets it from a line."
+     ],
+     [
+      "Spec",
+      "Game dialogue -24 / Broadcast dialogue -24 / Streaming dialogue -16 / Cinema dialogue -27 / Custom",
+      "A delivery spec: Game dialogue -24, Broadcast -24, Streaming -16 or Cinema -27 LKFS sets the target (the Target dial is used only with Custom)."
+     ],
+     [
+      "Character",
+      "Hero / Villain / Narrator / Whisperer / Crowd / NPC / Custom",
+      "Who is speaking. A crowd sits 10 dB under the hero, an NPC 2 dB, a whisperer 6 dB; the Whisperer's whispers count as their normal voice. Picking one from the list also sets Keep, Ride and Range."
      ],
      [
       "Keep Performance",
-      "0 to 100 %",
-      "How much of the acting is kept. 100: a shout stays as far above a whisper as it was. 0: every line to the target."
+      "0–100 %",
+      "How much of the acting is kept. Herald reads each line's vocal effort (brightness and pitch against this voice's normal lines, whisper or not) and keeps that part of its loudness: at 100% a shout stays as much louder than a whisper as it was, at 0% every line goes to the target."
      ],
      [
       "Level Lines",
-      "0 to 100 %",
-      "Share of each line's correction applied. 0 leaves the lines as they are."
+      "0–100 %",
+      "How much of each line's correction is applied (one gain per line, like an editor's clip gain). 0 leaves the lines as they are."
      ],
      [
       "Ride",
-      "0 to 100 %",
-      "Gentle riding inside a line so its words are even. Only voiced sound moves it."
+      "0–100 %",
+      "Gentle riding inside a line, so the words of a line are even too. Only voiced sound moves it (an S or a pop never does), slowly, within the Ride range."
      ],
      [
       "Ride Range",
-      "1 to 6 dB",
-      "The most the ride may move a word up or down."
+      "1–6 dB",
+      "The most the ride may move a word up or down inside a line."
      ],
      [
       "Max Boost",
-      "0 to 24 dB",
+      "0–24 dB",
       "The most a line may be raised."
      ],
      [
       "Max Cut",
-      "0 to 24 dB",
+      "0–24 dB",
       "The most a line may be lowered."
      ],
      [
       "Pause Lift",
-      "0 to 12 dB",
-      "The most the gain may stay up in pauses. 0 never lifts the room tone; higher holds a raised line's gain through its pauses so the room tone does not step."
+      "0–12 dB",
+      "The most the gain may stay up in pauses. 0: pauses are never lifted (the room tone between lines stays where it was). Higher holds a raised line's gain through its pauses, so the room tone does not step."
      ],
      [
       "Line Gap",
-      "0.2 to 2.0 s",
-      "A pause this long ends a line. Shorter for barks and quick exchanges, longer for slow reads."
-     ],
-     [
-      "Output",
-      "-12 to +12 dB",
-      "Output level, before the ceiling."
+      "0.2–2 s",
+      "A pause at least this long ends a line. Shorter for quick exchanges and barks, longer for slow reads."
      ],
      [
       "Ceiling",
-      "-12 to 0 dBTP",
-      "A look-ahead true-peak limiter at the end."
+      "-12–0 dBTP",
+      "A look-ahead true-peak limiter at the end: the output never goes above this."
+     ],
+     [
+      "Output",
+      "-12–12 dB",
+      "Output level, before the ceiling."
      ],
      [
       "Mode",
-      "Auto, Live, Scanned",
-      "Auto (default): levels live while the DAW plays and remembers every line; a replay of the same stretch is exact. Live: levels from the delay, remembers nothing. Scanned: plays a map you record with Scan."
-     ],
-     [
-      "Scan",
-      "on / off",
-      "Scanned mode only (hidden otherwise): while on, playing the timeline records its lines into the map. It turns itself off when the transport stops or jumps. Not automatable."
+      "Auto / Live / Scanned",
+      "Auto (use this): press play and Herald levels each line live and remembers it by its place on the timeline; the next time that stretch plays (a loop, a replay, a bounce) it plays the remembered lines exactly. Edit or move the audio and those lines are learned again. Live: levels from the delay only, remembers nothing."
      ],
      [
       "Delay",
-      "250 ms, 600 ms, 1.5 s",
-      "How far ahead Herald listens before it sets a line's level. Your DAW compensates it (the track stays in sync). Changing it restarts the rider briefly."
-     ],
-     [
-      "MATCH LINE",
-      "button",
-      "Sets Target (and Spec to Custom) so the line playing now, or the last one heard, stays exactly where it is."
-     ],
-     [
-      "CLEAR MAP",
-      "button",
-      "Forgets every learned or scanned line (click twice to confirm); the next pass learns them again."
-     ],
-     [
-      "Gear",
-      "popup",
-      "Clear map, clear nudges, reset analysis (count from now), forget the dropped take."
-     ],
-     [
-      "Take chip",
-      "drop / drag",
-      "Drop an audio file on the plate (first 2 channels, up to 10 minutes): it is leveled with these settings and again 0.6 s after any change. Drag the chip to a track, or right-click to save a copy."
+      "250 ms / 600 ms / 1.5 s",
+      "Scanned mode only: while on, playing the timeline records its lines into the map saved with the session. Play the region once, then turn it off."
      ]
     ]
    }
@@ -205,6 +180,41 @@
     "The map holds up to 2048 lines (about 30 minutes of speech); then it stops learning and rides new lines live.",
     "With Level Lines 0 and Ride 0 the output is the input delayed, bit for bit.",
     "Rhythmic music under the dialogue can open false lines; steady beds are kept out. All settings were tuned on synthetic speech first, so listen and adjust."
+   ]
+  },
+  {
+   "title": "Presets and version 1.2.5",
+   "paras": [
+    "**21 presets** ship with Herald 1.2.5."
+   ],
+   "bullets": [
+    "Herald",
+    "Even Lines",
+    "Hero VO",
+    "Villain Menace",
+    "Narrator Steady",
+    "Whispered Line Keep",
+    "Crowd Bed",
+    "NPC Barks",
+    "Game Dialogue -24",
+    "Broadcast Dialogue -24",
+    "Streaming Dialogue -16",
+    "Cinema Dialogue -27",
+    "Pickup Match",
+    "Gentle Ride",
+    "Full Performance",
+    "Hold Room Tone",
+    "Just Ride Words",
+    "Long Pauses",
+    "Fast Exchange",
+    "Noisy Room Safe",
+    "Just Listen"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Herald is free: no key is needed. Version 1.2.5."
    ]
   }
  ],

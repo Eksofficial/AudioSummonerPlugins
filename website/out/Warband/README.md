@@ -2,7 +2,7 @@
 
 *One voice, summoned into an army: a battle cry, a chant or a crowd, multiplied into a host of up to 128 voices, placed in a real outdoor space.*
 
-**128** voices · **51** presets · **Stereo – 7.1** output formats · **Licence key** removes the pauses
+**128** voices · **51** presets · **Stereo – 7.1** output formats · **Free** no key needed
 
 ## What it is
 

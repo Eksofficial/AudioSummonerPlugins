@@ -1,9 +1,29 @@
 {
  "name": "Plate",
  "tagline": "The sound of armour, cloth and gear: clank, jingle, creak and swish, made fresh for every movement.",
- "stats": [["8", "gears"], ["6", "movements"], ["16", "presets"], ["Free", "no key needed"]],
+ "stats": [
+  [
+   "8",
+   "gears"
+  ],
+  [
+   "6",
+   "movements"
+  ],
+  [
+   "16",
+   "presets"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
  "caption": "Plate with the Mail Skirmish preset",
- "cover": { "motif": "army", "seed": 71 },
+ "cover": {
+  "motif": "army",
+  "seed": 71
+ },
  "sections": [
   {
    "title": "What it is",
@@ -26,7 +46,15 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Pulse (pace, movement)", "Contacts (gear pings)", "Rustle and creaks", "Stereo body", "Dry track", "Output", "Ceiling limiter"],
+   "flow": [
+    "Pulse (pace, movement)",
+    "Contacts (gear pings)",
+    "Rustle and creaks",
+    "Stereo body",
+    "Dry track",
+    "Output",
+    "Ceiling limiter"
+   ],
    "paras": [
     "Pulses come from the transport, from the **Move** switch, from **STEP**, or from hits on your input (Input Hits). Each pulse sets off contacts. Looseness spreads them over a moment, Effort and Weight set their strength and pitch, and Wear dulls and damps them. The rustle and creak layers swell with the movement and are added under the contacts. The feet alternate left and right, and **Width** sets how far apart the sides sound.",
     "Your own track is added at the **Dry** level (0 by default, so you hear only Plate). The sum goes through **Output** and a look-ahead limiter at the **Ceiling**. If you load your own recordings, Plate plays them in place of the built-in contacts, rustle or creaks."
@@ -38,38 +66,112 @@
     "**On the main window:** nine dials on the ring, the figure in the middle (click it for one movement), the **STEP** and **NEXT GEAR** buttons, the **DRAG VARIATIONS** chip, and a status line under them. At the top are the preset bar (arrows and a menu), the gear button for the settings drawer and a **?** help button. The footer shows the preset, the output layout and the credit line. The gear button opens the drawer over the circle."
    ],
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
     "rows": [
-     ["Pace", "30–200 spm (100)", "Movements per minute. Each movement type sets its own speed from this, so Run is quicker than Walk at the same Pace."],
-     ["Effort", "0–100 % (50)", "How hard the body moves, from soft and slow to violent. More effort is louder and shakes more of the gear loose. The mouse wheel over the figure changes it too."],
-     ["Looseness", "0–100 % (50)", "How loosely it all fits. Tight gives one clean contact. Loose rattles on for a moment after every move."],
-     ["Weight", "0–100 % (50)", "Light to heavy. Heavier gear is lower, rings longer and hits harder."],
-     ["Wear", "0–100 % (25)", "New and well kept to old and rusted. Old gear is duller and damped, and creaks and squeaks."],
-     ["Rustle", "0–100 % (60)", "The continuous layer under the contacts (cloth swish, leather rub, mail shimmer, chain slide). It swells with every movement."],
-     ["Stagger", "0–100 % (30)", "Human looseness: timing, force and pitch drift from move to move."],
-     ["Width", "0–100 % (60)", "How far apart the left and right sides of the body sound. The feet alternate sides."],
-     ["Dry", "0–100 % (0)", "Level of your own track. With Input Hits, it lets the track pass through."],
-     ["Figure (click)", "click", "Makes one movement, the same as STEP."],
-     ["STEP", "button", "Makes one movement. It is also an automatable switch (see Good to know)."],
-     ["NEXT GEAR", "button", "Moves to the next gear in the list, and back to the start after the last."],
-     ["DRAG VARIATIONS", "chip", "Drag the rendered files into your DAW or game project. It reads RENDERING... while it works. Right-click to save copies."],
-     ["Preset bar", "16 presets", "Arrows step through the presets and the name opens the menu. Each preset has its own small sigil."],
-     ["Gear (drawer)", "8 kinds (Plate Armour)", "Plate Armour, Chainmail, Leather Armour, Cloth & Robes, Coin Purse, Chains & Shackles, Keys & Buckles, Satchel & Bottles."],
-     ["Movement (drawer)", "6 kinds (Walk)", "Walk, Sneak, Run, Fight (uneven bursts), Idle Shifting (an occasional adjustment), Ride (a quick two-beat bounce)."],
-     ["Trigger (drawer)", "Moving / Input Hits (Moving)", "Moving: it moves by itself while the transport plays or Move is on. Input Hits: every hit on the track is one movement."],
-     ["Sensitivity (drawer)", "0–100 % (50)", "For Input Hits: how quiet a hit can be and still trigger a movement."],
-     ["Move (drawer)", "on / off (off)", "Starts and stops the movement by hand. It also moves whenever the host plays. Automate it to start at a set point."],
-     ["Seed (drawer)", "1–9999 (1)", "The random seed. The same seed and settings always give the same movement."],
-     ["Variations (drawer)", "1–10 (5)", "How many files the export renders. Each has its own seed."],
-     ["Length (drawer)", "2–30 s (8)", "The length of each exported file. Quiet at the end is trimmed."],
-     ["Your sounds (drawer)", "0–100 % (100)", "How much of the sound is your own recordings. 100 % uses only your sounds in a bank that has some. Less mixes in the built-in sound. A bank with nothing loaded always uses the built-in sound."],
-     ["Output (drawer)", "−24 to +12 dB (0)", "Output level."],
-     ["Ceiling (drawer)", "−12 to 0 dB (−1)", "The most the output can reach (look-ahead limiter)."],
-     ["Lock random (drawer)", "on / off", "Makes the random parts repeat from the same start every time you play, so renders and bounces match."],
-     ["LOAD CONTACTS... (drawer)", "button", "Choose up to four recordings of the gear's hits: clinks, thuds, clanks. They replace the built-in contact sound."],
-     ["LOAD RUSTLE... (drawer)", "button", "Choose up to four recordings of cloth, mail or leather moving. Grains of them replace the built-in rustle."],
-     ["LOAD CREAKS... (drawer)", "button", "Choose up to four recordings of a creak or squeak. They replace the built-in creak."],
-     ["CLEAR MY SOUNDS (drawer)", "button", "Removes all your recordings and goes back to the built-in sound for everything."]
+     [
+      "Gear",
+      "Plate Armour / Chainmail / Leather Armour / Cloth & Robes / Coin Purse / Chains & Shackles / Keys & Buckles / Satchel & Bottles",
+      "What is being worn or carried: plate armour (clank and slide), chainmail (a shimmer of tiny rings), leather (creak and thud), cloth (swish), a coin purse, chains, keys and buckles, or a satchel of bottles and tools."
+     ],
+     [
+      "Movement",
+      "Walk / Sneak / Run / Fight / Idle Shifting / Ride",
+      "How the wearer moves: a walk, a sneak, a run, a fight (uneven bursts), idle shifting (an occasional adjustment), or riding (a quick two-beat bounce)."
+     ],
+     [
+      "Pace",
+      "30–200 spm",
+      "Movements per minute. Each movement sets its own speed from this."
+     ],
+     [
+      "Effort",
+      "0–100 %",
+      "How hard the body moves: soft and slow to violent. More effort is louder and shakes more of the gear loose."
+     ],
+     [
+      "Looseness",
+      "0–100 %",
+      "How loosely it all fits: a tight fit gives one clean contact, a loose one rattles on for a moment after every move."
+     ],
+     [
+      "Weight",
+      "0–100 %",
+      "Light to heavy: heavier gear is lower, rings longer and hits harder."
+     ],
+     [
+      "Wear",
+      "0–100 %",
+      "New and well kept to old and rusted: old gear is duller, damped, and creaks and squeaks."
+     ],
+     [
+      "Rustle",
+      "0–100 %",
+      "The continuous layer under the contacts: cloth swish, leather rub, mail shimmer, chain slide. It swells with every movement."
+     ],
+     [
+      "Stagger",
+      "0–100 %",
+      "Human looseness: timing, force and pitch drift from move to move."
+     ],
+     [
+      "Width",
+      "0–100 %",
+      "How far the left and right of the body sound."
+     ],
+     [
+      "Trigger",
+      "Moving / Input Hits",
+      "Moving: it moves by itself while the transport plays or Move is on. Input Hits: every hit on the track is one movement."
+     ],
+     [
+      "Sensitivity",
+      "0–100 %",
+      "Input Hits: how quiet a hit on the track can be and still trigger a movement."
+     ],
+     [
+      "Move",
+      "on / off",
+      "Start and stop moving by hand (it also moves whenever the host plays). Automate it to start at a set point."
+     ],
+     [
+      "Seed",
+      "1–9999",
+      "The random seed. The same seed and settings always give the same movement."
+     ],
+     [
+      "Dry",
+      "0–100 %",
+      "Level of your own track (Input Hits: the track passes through when this is up)."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Variations",
+      "1–10",
+      "How many variations the export renders, each with its own seed (the chip under the circle drags them all out at once)."
+     ],
+     [
+      "Length",
+      "2–30 s",
+      "The length of each exported file, in seconds. Quiet at the end is trimmed."
+     ],
+     [
+      "Your Sounds",
+      "0–100 %",
+      "How much of the gear's sound is your own recordings (load them in the settings). 100% uses only your sounds in a bank that has some; less mixes in the built-in synthesised sound. A bank with nothing loaded always uses the built-in sound."
+     ]
     ]
    }
   },
@@ -105,6 +207,36 @@
     "**Automation:** every dial and drawer setting can be automated. Automate **Step** (a switch) to make a single movement at a set point in your song: it goes when it turns on. Automate **Move** to start and stop the movement.",
     "**Saved with the project:** the settings and your loaded sounds.",
     "**Licence:** free, no key needed."
+   ]
+  },
+  {
+   "title": "Presets and version 1.7.6",
+   "paras": [
+    "**16 presets** ship with Plate 1.7.6."
+   ],
+   "bullets": [
+    "Knight on Patrol",
+    "Knight Charging",
+    "Rusted Armour",
+    "Chainmail Hauberk",
+    "Mail Skirmish",
+    "Leather Scout",
+    "Worn Leather Jerkin",
+    "Robes in Corridor",
+    "Cloak in the Wind",
+    "Coin Purse Run",
+    "Treasure Hoard Shift",
+    "Prisoner's Chains",
+    "Jailer's Keys",
+    "Merchant's Satchel",
+    "Rider's Tack",
+    "Fidgeting Guard"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Plate is free: no key is needed. Version 1.7.6."
    ]
   }
  ],

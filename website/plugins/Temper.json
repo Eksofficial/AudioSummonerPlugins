@@ -100,8 +100,18 @@
       ""
      ],
      [
-      "Export Stems",
-      "Bands / Parts",
+      "Export",
+      "Stem bands / Stem parts / Variations",
+      ""
+     ],
+     [
+      "Variations",
+      "2–8",
+      ""
+     ],
+     [
+      "Variance",
+      "0–100 %",
       ""
      ],
      [
@@ -151,6 +161,39 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.0.0."
+  },
+  {
+   "title": "Presets and version 1.1.7",
+   "paras": [
+    "**19 presets** ship with Temper 1.1.7."
+   ],
+   "bullets": [
+    "Temper",
+    "Punch",
+    "Full Punch",
+    "Tight Kick",
+    "Snappy Drums",
+    "Crack and Hush",
+    "Fatten",
+    "Roomy",
+    "Dry Room",
+    "Soft Touch",
+    "De-click",
+    "Bass Control",
+    "Footstep Weight",
+    "Impact Body",
+    "Sword Ring",
+    "Ambience Lift",
+    "Gentle Glue",
+    "Gate-ish",
+    "Transients Only"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Temper is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.1.7."
+   ]
   }
  ],
  "readme": {

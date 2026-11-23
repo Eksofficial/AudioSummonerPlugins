@@ -1,0 +1,183 @@
+{
+ "name": "Tumbler",
+ "tagline": "A mechanism made of your own recordings that remembers how it was operated: pins, wheels, stages, seals or gears are set one at a time, with slips, jams, wear and an overwind, an automatic sequencer that works it by itself, and the whole sequence exported",
+ "stats": [
+  [
+   "10",
+   "presets"
+  ],
+  [
+   "16",
+   "controls"
+  ],
+  [
+   "1.0.4",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Tumbler 1.0.4",
+ "cover": {
+  "motif": "solo",
+  "seed": 12
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Tumbler is a mechanism made of your own recordings. It never makes a sound of its own: it chooses, times and layers the clicks, pins, springs, scrapes, catches, servos, jams and releases you give it, and it remembers how it has been operated.",
+    "Load recordings: drop sound files on the eight tiles (several files at once fill the tiles from the one you drop on), or click a tile, press ARM INPUT and play the sound on the track. Right-click a tile to clear it. An empty tile borrows the nearest recording (a jam from a catch, pitched down), so a handful of sounds is enough.",
+    "The mechanism: a Lock (pins set one at a time), a Safe (wheels: dial ticks, a catch; a wrong number spins everything back), a Puzzle Box (stages that slide and catch), an Airlock (seals that whir and latch) or a Machine (gears that engage). Each attempt sets the next part, or fails: a slip (set parts come undone), a wrong setting, a jam you must struggle free from. Every failure wears it: looser, duller, and it fails more. The spring tightens as parts set, and your clicks rise in pitch with it. When every part is set the next action opens it. One more action on an open mechanism overwinds it, and it breaks.",
+    "Operate it: PICK does one action, WRONG forces a failed one, JIGGLE works a jam free, SOLVE operates it by itself until it opens, breaks or gives up (Persistence), RESET starts a new mechanism. Set Trigger to Input Hits and every loud sound on the track does one action instead. The same seed gives the same sequence.",
+    "The chip at the bottom gives you the whole sequence, from a fresh mechanism to the open door, as stereo files (Variations of them, each with its own seed)."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Tumbler.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Careful Lockpick**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Mechanism",
+      "Lock / Safe / Puzzle Box / Airlock / Machine",
+      "What it is: a Lock (pins set one at a time), a Safe (wheels: dial ticks, a catch, a wrong number spins it back), a Puzzle Box (stages that slide and catch), an Airlock (seals that whir and latch) or a Machine (gears that engage). It chooses which of your recordings play at each moment."
+     ],
+     [
+      "Parts",
+      "3–8",
+      "How many pins, wheels, stages, seals or gears it has. Every one has to be set before it opens."
+     ],
+     [
+      "Skill",
+      "0–100 %",
+      "How often an attempt works. A low Skill means many failures: slips that unset pins, wrong settings, jams."
+     ],
+     [
+      "Wear",
+      "0–100 %",
+      "How much each failure wears the mechanism. A worn mechanism fails more often, sounds looser and duller, and its parts drift out of tune."
+     ],
+     [
+      "Pace",
+      "60–800 ms",
+      "The time between one action and the next."
+     ],
+     [
+      "Looseness",
+      "0–100 %",
+      "How much each sound varies (pitch, level and timing), and more so as it wears. 0 plays your recordings exactly."
+     ],
+     [
+      "Spring",
+      "0–100 %",
+      "As the parts set, the spring tightens: your clicks and springs rise in pitch with it. 0 keeps them where they were recorded."
+     ],
+     [
+      "Trigger",
+      "Buttons / Input Hits",
+      "Buttons: you work the mechanism with PICK, SOLVE, WRONG and JIGGLE. Input Hits: every sound that gets loud on the track does one action, so a track of taps works the mechanism."
+     ],
+     [
+      "Sensitivity",
+      "0–100 %",
+      "Input Hits: how loud against its own recent level a sound must get to count."
+     ],
+     [
+      "Solve On Play",
+      "on / off",
+      "Starts a fresh mechanism and solves it automatically each time the song starts."
+     ],
+     [
+      "Persistence",
+      "3–60",
+      "SOLVE gives up after this many attempts and leaves the mechanism as it is (jammed, half set)."
+     ],
+     [
+      "Seed",
+      "0–100",
+      "Which slips and which wrong settings happen: the same seed gives the same attempt every time."
+     ],
+     [
+      "Variations",
+      "1–6",
+      "How many whole sequences the export makes, each with its own seed."
+     ],
+     [
+      "Dry",
+      "0–100 %",
+      "How much of the track's own sound you hear besides the mechanism (0 = only the mechanism, which is what you want when the track just triggers it)."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**10 presets** ship with Tumbler 1.0.4."
+   ],
+   "bullets": [
+    "Tumbler",
+    "Careful Lockpick",
+    "Clumsy Lockpick",
+    "Safe Cracker",
+    "Puzzle Box",
+    "Ancient Door",
+    "Airlock Cycle",
+    "Machine Start-Up",
+    "Failing Machine",
+    "Hurried Escape"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.0.4."
+  }
+ ],
+ "readme": {
+  "intro": "A mechanism made of your own recordings that remembers how it was operated: pins, wheels, stages, seals or gears are set one at a time, with slips, jams, wear and an overwind, an automatic sequencer that works it by itself, and the whole sequence exported",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Careful Lockpick.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.0.4."
+  ]
+ }
+}

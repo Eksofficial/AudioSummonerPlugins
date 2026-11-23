@@ -1,0 +1,167 @@
+{
+ "name": "Shroom",
+ "tagline": "An EQ, a compressor and a transient shaper woven into one grid: eight bands by the three phases of a hit (attack, body, tail), each cell with a gain and a squeeze that compresses or expands against the band's own level",
+ "stats": [
+  [
+   "38",
+   "presets"
+  ],
+  [
+   "7",
+   "controls"
+  ],
+  [
+   "1.2.7",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Shroom 1.2.7",
+ "cover": {
+  "motif": "wave",
+  "seed": 33
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Shroom is an EQ, a compressor and a transient shaper grown into one grid. The gills under the cap are eight bands (across) by the three phases of a hit (down): Attack, the first few milliseconds; Body, what follows; Tail, everything steady and what is left. Every square is one cell with a Gain and a Squeeze.",
+    "Gain: drag a square up to raise that band during that phase, down to cut it. Raising the Attack of the highs is a snap; cutting the Tail of the low mids is a drier room. The response at each band's centre is the gain you see, to a fraction of a dB (the two end bands are shelves).",
+    "Squeeze: shift-drag or right-drag a square. It works against that band's own recent level, so there is no threshold to set. Above 0 it compresses (100 % holds the band to its average: the gills draw close together), below 0 it expands (louder moments get louder, quieter ones quieter: the gills loosen and wave). Because it works per phase, compressing the attack of the lows is one square.",
+    "Drag a row's name or a band's label to move the whole line; double-click a square, a name or a label to reset it. The wheel is gain (shift: squeeze).",
+    "In the gear: Sense (how readily a sound counts as a hit), Attack Length, Body Length, Mix (parallel), Match Level (keeps the output as loud as the input so you judge the shaping and not the loudness), Output and Ceiling. With every square flat the sound passes untouched, and there is no crossover phase shift: it is a bank of ordinary EQ filters whose gains move with the phase of the hit.",
+    "On the card: the ribbon across the cap is the gain being applied now, spores fall from the gills with each band's level, and the three bars at the foot show which phase of a hit the sound is in."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Shroom.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Punch**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Sense",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Attack Length",
+      "1–40 ms",
+      ""
+     ],
+     [
+      "Body Length",
+      "10–400 ms",
+      ""
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Match Level",
+      "on / off",
+      ""
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      ""
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**38 presets** ship with Shroom 1.2.7."
+   ],
+   "bullets": [
+    "Shroom",
+    "Punch",
+    "Snap",
+    "Weight",
+    "Tame the Tail",
+    "Smooth Top",
+    "Open Air",
+    "Dry the Room",
+    "Glue",
+    "Even Out",
+    "Boom Control",
+    "Dialogue Presence",
+    "Kick Thump",
+    "Snare Crack",
+    "Footsteps Forward",
+    "Soften Everything",
+    "Wide Open",
+    "Hard Squeeze",
+    "Bass Body",
+    "Vocal Air",
+    "De-Mud",
+    "Boxy Cut",
+    "Hi-Hat Sparkle",
+    "Tight Room",
+    "Crunchy Foley",
+    "Impact Weight",
+    "Sword Ring",
+    "Door Slam",
+    "Gunshot Crack",
+    "Warm Tape",
+    "Radio Voice",
+    "Telephone",
+    "More Attack",
+    "Less Attack",
+    "Sustain Up",
+    "Gate the Tail",
+    "Bright Hit, Dark Tail",
+    "Dark Hit, Bright Tail"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.2.7."
+  }
+ ],
+ "readme": {
+  "intro": "An EQ, a compressor and a transient shaper woven into one grid: eight bands by the three phases of a hit (attack, body, tail), each cell with a gain and a squeeze that compresses or expands against the band's own level",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Punch.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.2.7."
+  ]
+ }
+}

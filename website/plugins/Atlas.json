@@ -16,7 +16,7 @@
   ],
   [
    "Free",
-   "works offline"
+   "no key needed"
   ]
  ],
  "caption": "Atlas, a scene of rooms and doors",
@@ -78,6 +78,30 @@
    "title": "Free",
    "paras": [
     "Atlas is free: no licence key."
+   ]
+  },
+  {
+   "title": "Presets and version 1.5.2",
+   "paras": [
+    "**10 presets** ship with Atlas 1.5.2."
+   ],
+   "bullets": [
+    "Atlas (one hall)",
+    "Cottage and Yard",
+    "Two Rooms and a Door",
+    "Corridor Walk",
+    "Cathedral Nave",
+    "Courtyard Echoes",
+    "Cave Mouth",
+    "Behind the Wall",
+    "Dry Studio (no rooms)",
+    "Impossible Door"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Atlas is free: no key is needed. Version 1.5.2."
    ]
   }
  ],

@@ -2,7 +2,7 @@
 
 *A rhythm run on your own track: strike the hits as they fall, and each strike throws an effect onto that exact hit.*
 
-**4** lanes · **46** presets, Init incl. · **8×** Fury tiers · **Free** no key needed
+**4** lanes · **46** presets, Init included · **8×** Fury tiers · **Free** no key needed
 
 ## What it is
 

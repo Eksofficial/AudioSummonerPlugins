@@ -1,9 +1,29 @@
 {
  "name": "Congregation",
  "tagline": "A cult in a box: up to 32 hooded voices whispering, murmuring and chanting around you, in the key of your score.",
- "stats": [["32", "voices"], ["15", "presets"], ["64 s", "seamless loops"], ["Free", "no key needed"]],
+ "stats": [
+  [
+   "32",
+   "voices"
+  ],
+  [
+   "15",
+   "presets"
+  ],
+  [
+   "64 s",
+   "seamless loops"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
  "caption": "Congregation with the preset The Congregation Wakes",
- "cover": { "motif": "army", "seed": 61 },
+ "cover": {
+  "motif": "army",
+  "seed": 61
+ },
  "sections": [
   {
    "title": "What it is",
@@ -26,7 +46,15 @@
   },
   {
    "title": "How the sound flows",
-   "flow": ["Faithful voices", "Fervour: whisper, murmur, chant", "Swell cycle", "Distance and room", "Spatial placement", "Dry mix + Level", "Ceiling limiter"],
+   "flow": [
+    "Faithful voices",
+    "Fervour: whisper, murmur, chant",
+    "Swell cycle",
+    "Distance and room",
+    "Spatial placement",
+    "Dry mix + Level",
+    "Ceiling limiter"
+   ],
    "paras": [
     "Every person makes a voice from a sawtooth and some breath through three vowel filters, on a note picked from your Key and Scale. Fervour decides how much of each person is breath, murmur or chant. The Swell and Cadence controls make the whole crowd rise and fall together.",
     "**Distance** sets each person's level, brightness, how much room reverb they get and how far around you they stand. The spatial stage then places them in stereo, or around you in 5.1 and 7.1. Your track (the **Dry** control) is added, then **Level**, then a look-ahead limiter at the **Ceiling**.",
@@ -40,33 +68,92 @@
     "You can also **drag up and down on the circle** to change Fervour, and use the **mouse wheel** on the circle to change Faithful."
    ],
    "table": {
-    "cols": ["Control", "Range (default)", "What it does"],
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
     "rows": [
-     ["Faithful", "1–32 (12)", "How many are in the congregation. Each has their own voice, place and breath."],
-     ["Fervour", "0–100 % (55)", "From whisper, through murmur, to full chant. Voices change one by one. The status line says whispering below 25 %, murmuring below 60 %, and chanting above."],
-     ["Distance", "0–100 % (35)", "Near: bright, dry and all around you. Far: dull, quiet and drowned in the room."],
-     ["Discord", "0–100 % (25)", "How out of tune they are, and how far they stray from the scale. Low is a drilled choir, high is a bad omen."],
-     ["Key", "C to B, 12 keys (D)", "The key they chant in."],
-     ["Scale", "Open Fifths, Minor, Phrygian, Dirge, Cluster (Open Fifths)", "The notes they pick from and wander between."],
-     ["Vowel", "0–100 % (25)", "What they chant, from open to closed: A, O, U, E, I. Does not apply to Your Voice."],
-     ["Cadence", "4–40 s (14)", "How long one swell of the rite takes. Everyone breathes in time, and a little out of it."],
-     ["Swell", "0–100 % (55)", "How deep the swells are. 0 is a steady drone. 100 is a tide that nearly falls silent between."],
-     ["REROLL", "button", "A different congregation: new voices, places and rhythms."],
-     ["BIND LOOP", "button", "Renders a seamless loop of the length set in the drawer. It uses the current settings and your loaded voice, with no dry sound."],
-     ["DRAG THE LOOP", "chip", "Shows BINDING LOOP... while it renders. When ready, drag it into your DAW or game project. Right-click to save a copy."],
-     ["Preset arrows and name", "15 presets", "Step through the presets, or click the name to pick one. Each preset has its own small sigil."],
-     ["Gear (settings drawer)", "button", "Opens the settings below."],
-     ["? (help)", "button", "Opens a short description of the plugin."],
-     ["Loop (drawer)", "8 s, 16 s, 32 s, 64 s (16 s)", "Length of the loop BIND LOOP renders. Click to cycle through the four."],
-     ["LOAD VOICE (drawer)", "button", "Pick a recording of a voice for the congregation to sing. You can also drop an audio file on the circle."],
-     ["FORGET VOICE (drawer)", "button", "Removes the voice and goes back to the invented voices."],
-     ["Your voice (drawer)", "0–100 % (100)", "With a voice loaded: how much of the chant is your voice. 0 is the invented voices alone."],
-     ["Follow input (drawer)", "0–100 % (0)", "The congregation follows your track: at 100 % it is silent until your sound plays, and swells and falls with it. The opposite of Hush. A loop render ignores it."],
-     ["Hush (drawer)", "0–100 % (0)", "The congregation falls quiet when your track is loud and returns when it stops."],
-     ["Dry (drawer)", "0–100 % (100)", "How much of your own sound passes through."],
-     ["Level (drawer)", "−24 to +12 dB (0)", "Level of the congregation."],
-     ["Ceiling (drawer)", "−12 to 0 dB (−1)", "Maximum output level (look-ahead limiter). Presets do not change it."],
-     ["Lock random (drawer)", "on / off", "Makes the random parts repeat from the same start every time you play, so bounces match."]
+     [
+      "Faithful",
+      "1–32",
+      "How many are in the congregation (1 to 32). Each has their own voice, place and breath."
+     ],
+     [
+      "Fervour",
+      "0–100 %",
+      "From a whisper, through a murmur, to a full chant. The voices change one by one, so it never snaps."
+     ],
+     [
+      "Distance",
+      "0–100 %",
+      "How far away they are: near is bright, dry and all around you; far is dull, quiet and drowned in the room."
+     ],
+     [
+      "Discord",
+      "0–100 %",
+      "How out of tune they are, and how far they stray from the scale. Low is a drilled choir, high is a bad omen."
+     ],
+     [
+      "Key",
+      "C / C# / D / D# / E / F / F# / G / G# / A / A# / B",
+      "The key they chant in. Set it to your score's key."
+     ],
+     [
+      "Scale",
+      "Open Fifths / Minor / Phrygian / Dirge / Cluster",
+      "The notes they pick from, and wander between: open fifths, minor, phrygian, a dirge, or a cluster."
+     ],
+     [
+      "Vowel",
+      "0–100 %",
+      "What they chant: A, O, U, E, I, from open to closed."
+     ],
+     [
+      "Cadence",
+      "4–40 s",
+      "How long one swell of the rite takes, in seconds. Everyone breathes in time, and a little out of it."
+     ],
+     [
+      "Swell",
+      "0–100 %",
+      "How deep the swells are: 0 is a steady drone, 100 a tide that nearly falls silent between."
+     ],
+     [
+      "Hush",
+      "0–100 %",
+      "The congregation falls quiet when your track is loud and returns when it stops."
+     ],
+     [
+      "Dry",
+      "0–100 %",
+      "Your own sound passing through."
+     ],
+     [
+      "Level",
+      "-24–12 dB",
+      "Level of the congregation."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Loop Length",
+      "8 s / 16 s / 32 s / 64 s",
+      "How long a loop BIND LOOP renders. Loops are seamless: the end is faded into the start."
+     ],
+     [
+      "Follow",
+      "0–100 %",
+      "The congregation's volume follows your track: at 100% they are silent until your sound plays, and swell and fall with it. The opposite of Hush."
+     ],
+     [
+      "Your Voice",
+      "0–100 %",
+      "With a voice loaded (drop a recording on the circle, or LOAD VOICE in the settings): how much of the congregation's chant is your voice. Congregation finds the steadiest stretch of it, loops it seamlessly, and every person sings it on their own note of the key, a little detuned, from a breath of their own. 0 is the invented voices alone."
+     ]
     ]
    }
   },
@@ -103,6 +190,35 @@
     "**Saved with the project:** all settings and your loaded voice.",
     "**BIND LOOP** loops are written as WAV files. Keep the ones you like by dragging them out; only the last three loops are kept otherwise.",
     "**Licence:** free, no key needed."
+   ]
+  },
+  {
+   "title": "Presets and version 1.9.6",
+   "paras": [
+    "**15 presets** ship with Congregation 1.9.6."
+   ],
+   "bullets": [
+    "Midnight Mass",
+    "Vigil",
+    "Cellar Murmur",
+    "Whispered Oath",
+    "The Congregation Wakes",
+    "Distant Chant",
+    "Dirge of the Hollow",
+    "Cluster Dread",
+    "Crowd at the Gate",
+    "Choir in the Walls",
+    "Fervent Hymn",
+    "The Last Few",
+    "Behind the Door",
+    "Your Voice, Choir",
+    "Your Voice, Hushed"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Congregation is free: no key is needed. Version 1.9.6."
    ]
   }
  ],

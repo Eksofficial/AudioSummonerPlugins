@@ -267,6 +267,12 @@
     "**Automation:** all settings can be automated. Mode changes crossfade without clicks.",
     "**Saved:** all settings, the preset and the window size are saved with the project. Free, no key needed."
    ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "DownmixCheck is free: no key is needed. Version 1.4.5."
+   ]
   }
  ],
  "readme": {

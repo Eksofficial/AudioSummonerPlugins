@@ -2,7 +2,7 @@
 
 *A ten-band frequency shaper with two curves, Calm and Gale*
 
-**18** presets · **11** controls · **1.0.0** current version · **Key** one-time, works offline
+**26** presets · **11** controls · **1.0.0** current version · **Key** one-time, works offline
 
 ## What it is
 

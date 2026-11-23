@@ -2,7 +2,7 @@
 
 *The rise before the impact, placed in the room around you: build, silent gasp, hit and tail, made for stereo, binaural, 5.1 and 7.1.*
 
-**14** layers: 10 composed, 4 synths · **6** characters · **22** presets · **Free** no licence key needed
+**14** layers: 10 composed, 4 synths · **6** characters · **22** presets · **Free** no key needed
 
 ## What it is
 

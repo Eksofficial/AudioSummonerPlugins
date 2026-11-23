@@ -70,164 +70,129 @@
     ],
     "rows": [
      [
-      "Plate · Formation",
-      "Circle, Stalk, Flank, Behind, Brood, Scatter (default Circle)",
-      "How the pack arranges itself: circling, stalking ahead, flanking, behind you, flying overhead (Brood) or scattered."
+      "Pack Size",
+      "1–32",
+      "How many creatures are in the pack (1 to 32)."
      ],
      [
-      "Plate · Harmony",
-      "Random, Octaves, Fifths, Minor, Dissonant (default Random)",
-      "Random gives every creature its own size. The others lock the sizes to those intervals, so the pack sings as a choir of beasts."
+      "Size",
+      "-24–12 st",
+      "Pitch and body of every creature together: down for huge beasts, up for small ones."
      ],
      [
-      "Plate · The map",
-      "drag; double-click resets",
-      "Up and down set Distance, sideways sets Prowl. Creatures show where the engine has them, and their eyes light as they answer."
+      "Throat",
+      "-12–12 st",
+      "Throat resonance, independent of pitch: down is a bigger chest, up is a narrower snout."
      ],
      [
-      "The Pack · Pack Size",
-      "1–32 (default 6)",
-      "How many creatures are in the pack."
-     ],
-     [
-      "The Pack · Size",
-      "−24 to +12 st (default −5)",
-      "Pitch and body of every creature together. Down is a huge beast, up is a small one."
-     ],
-     [
-      "The Pack · Throat",
-      "−12 to +12 st (default 0)",
-      "Chest and throat resonance without changing pitch. Down is a bigger chest, up is a narrower snout."
-     ],
-     [
-      "The Pack · Size Variety",
-      "0–1200 cents (default 350)",
-      "How different the creatures are in size from one another. 0 makes them all the same."
-     ],
-     [
-      "The Hunger · Hunger",
-      "0–100 % (default 35)",
+      "Hunger",
+      "0–100 %",
       "Aggression: snarl flutter, grit and a biting presence peak."
      ],
      [
-      "The Hunger · Vibrato",
-      "0–150 cents (default 25)",
+      "Size Variety",
+      "0–1200 cents",
+      "How different the creatures are in size from one another."
+     ],
+     [
+      "Vibrato",
+      "0–150 cents",
       "Pitch vibrato on every creature, each at its own rate."
      ],
      [
-      "The Hunger · Reaction Spread",
-      "0–1500 ms (default 220)",
-      "How long the creatures take to answer you. Each has its own delay, so a larger value spreads the pack in time."
+      "Reaction Spread",
+      "0–1500 ms",
+      "How long the creatures take to answer you; each has its own delay."
      ],
      [
-      "The Hunt · Distance",
-      "1–120 m (default 12)",
+      "Formation",
+      "Circle / Stalk / Flank / Behind / Brood / Scatter",
+      "How the pack arranges itself around you: circling, stalking ahead, flanking, behind, flying overhead or scattered."
+     ],
+     [
+      "Distance",
+      "1–120 m",
       "How far the pack is. Far away is much quieter and duller."
      ],
      [
-      "The Hunt · Pack Depth",
-      "0–60 m (default 14)",
+      "Pack Depth",
+      "0–60 m",
       "How spread out the pack is in distance, from a tight group to a long line."
      ],
      [
-      "The Hunt · Prowl",
-      "0–100 % (default 35)",
+      "Prowl",
+      "0–100 %",
       "How restlessly the creatures move around."
      ],
      [
-      "The Hunt · Follow Input",
-      "0–100 % (default 50)",
-      "How much your loudness draws the pack in and speeds it up."
+      "Follow Input",
+      "0–100 %",
+      "How much your loudness draws them in and speeds them up."
      ],
      [
-      "The Hunt · Move Time",
-      "0–10 s (default 1)",
-      "How long Distance and Pack Depth take to reach a new value. The pack moves while they do."
-     ],
-     [
-      "The Den · Reverb",
-      "0–100 % (default 18)",
-      "Amount of the lair reverb."
-     ],
-     [
-      "The Den · Reverb Decay",
-      "0.3–6 s (default 1.4)",
-      "Length of the reverb."
-     ],
-     [
-      "The Den · Air Damping",
-      "0–100 % (default 50)",
-      "How much distance dulls the highs. It also darkens the reverb."
-     ],
-     [
-      "The Howl · Pack Level",
-      "−24 to +12 dB (default 0)",
-      "Level of the pack."
-     ],
-     [
-      "The Howl · Width",
-      "0–100 % (default 100)",
+      "Width",
+      "0–100 %",
       "How wide the pack spreads left and right."
      ],
      [
-      "The Howl · Dry",
-      "0–100 % (default 0)",
+      "Reverb",
+      "0–100 %",
+      "Amount of the lair reverb."
+     ],
+     [
+      "Reverb Decay",
+      "0.3–6 s",
+      "Length of the lair reverb."
+     ],
+     [
+      "Air Damping",
+      "0–100 %",
+      "How much distance dulls the highs (air absorption)."
+     ],
+     [
+      "Pack Level",
+      "-24–12 dB",
+      "Level of the pack."
+     ],
+     [
+      "Dry",
+      "0–100 %",
       "Your original sound mixed in."
      ],
      [
-      "The Howl · Ceiling",
-      "−12 to 0 dB (default −1)",
-      "Maximum output level, held by a look-ahead limiter. Presets never change it."
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
      ],
      [
-      "Gear popup · Headphones (Binaural)",
-      "off / on",
-      "On a stereo output, renders the pack through virtual speakers with a head model, so Behind and Brood read as behind and above you. For headphones only."
+      "Move Time",
+      "0–10 s",
+      "How long Distance and Pack Depth take to reach a new value; the pack moves with them."
      ],
      [
-      "Gear popup · LFE Send",
-      "slider",
-      "Feeds a low-passed mix to the LFE channel. Active only on a 5.1 or 7.1 output."
+      "Harmony",
+      "Random / Octaves / Fifths / Minor / Dissonant",
+      "How the creatures' sizes relate: Random, or locked to Octaves, Fifths, a Minor chord or Dissonant intervals (a choir of beasts)."
      ],
      [
-      "Gear popup · Lock Randomness",
-      "off / on",
-      "Every play restarts from the same state, so each bounce matches the last."
+      "Answer Each Other",
+      "0–100 %",
+      "After you stop, the creatures answer your last note one after another, each starting a little after the one before. 0 is off."
      ],
      [
-      "Gear popup · Reroll Creatures",
-      "button",
-      "Draws new personalities for the creatures."
+      "Charge / Flee",
+      "-100–100 %",
+      "What a loud sound does to the pack: right, they charge in and speed up; left, they flee away. 0 is off, and Follow Input still works as before."
      ],
      [
-      "Gear popup · Answer Each Other",
-      "0–100 % (default 0)",
-      "After you stop, the creatures answer your last note one after another, each starting a little after the one before. The answers thin out and fade along the chain. 0 is off."
+      "Fly-by Time",
+      "0.5–8 s",
+      "How long the pack takes to run past you for a Fly-by."
      ],
      [
-      "Gear popup · Charge / Flee",
-      "−100 to +100 % (default 0)",
-      "What a loud sound does to the pack. Right: they charge in and speed up. Left: they flee away. 0 is off, and Follow Input still works as before."
-     ],
-     [
-      "Gear popup · CHARGE NOW / Charge Cue",
-      "button / automatable switch",
-      "Sends the pack rushing at you once (away if Charge / Flee is below 0). The Charge Cue switch does it on cue from automation; it fires when it turns on."
-     ],
-     [
-      "Gear popup · FLY-BY NOW / Fly-by",
-      "button / automatable switch",
-      "Sends the whole pack running past you, staggered, with a stronger doppler. The Fly-by switch fires when it turns on, never at load."
-     ],
-     [
-      "Gear popup · Fly-by Time",
-      "0.5–8 s (default 2.5)",
-      "How long the pack takes to run past."
-     ],
-     [
-      "Gear popup · Fly-by Path",
-      "L to R, R to L, Over you",
-      "Which way the pack runs: left to right, right to left, or from in front to behind you."
+      "Fly-by Path",
+      "L to R / R to L / Over you",
+      "Which way the pack runs past: left to right, right to left, or from in front to behind you."
      ]
     ]
    }
@@ -260,9 +225,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.12.0",
+   "title": "Presets and version 1.13.3",
    "paras": [
-    "**30 presets** ship with Beastiary 1.12.0."
+    "**30 presets** ship with Beastiary 1.13.3."
    ],
    "bullets": [
     "Init",
@@ -300,7 +265,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Beastiary is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.12.0."
+    "Beastiary is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.13.3."
    ]
   }
  ],
