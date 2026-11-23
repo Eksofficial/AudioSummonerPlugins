@@ -146,9 +146,9 @@
    "note": "Version 1.0.0."
   },
   {
-   "title": "Presets and version 2.3.0",
+   "title": "Presets and version 2.3.1",
    "paras": [
-    "**11 presets** ship with Augur 2.3.0."
+    "**11 presets** ship with Augur 2.3.1."
    ],
    "bullets": [
     "Augur",
@@ -167,7 +167,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Augur is free: no key is needed. Version 2.3.0."
+    "Augur is free: no key is needed. Version 2.3.1."
    ]
   }
  ],

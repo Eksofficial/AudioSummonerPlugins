@@ -100,9 +100,9 @@
    "note": "Version 1.4.5."
   },
   {
-   "title": "Presets and version 1.6.0",
+   "title": "Presets and version 1.6.1",
    "paras": [
-    "**8 presets** ship with Puppeteer 1.6.0."
+    "**8 presets** ship with Puppeteer 1.6.1."
    ],
    "bullets": [
     "Blank Strings",
@@ -118,7 +118,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Puppeteer is free: no key is needed. Version 1.6.0."
+    "Puppeteer is free: no key is needed. Version 1.6.1."
    ]
   }
  ],
