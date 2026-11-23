@@ -50,10 +50,11 @@ private:
     void tick() override;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
     void openExtras();
+    void openWhorl();
     void flip (int param);
 
     SlumberProcessor& typed;
     SlumberMap map;
-    juce::Component* gearButton = nullptr;
+    juce::Component *gearButton = nullptr, *whorlButton = nullptr;
     sk::ui::TextButton *freezeButton = nullptr, *recButton = nullptr;
 };

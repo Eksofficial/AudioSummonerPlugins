@@ -64,7 +64,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Aether | 1.7.0 |
 | | | Reaver | 1.7.1 |
 | | | Revenant | 1.6.8 |
-| | | Slumber | 0.9.0 |
+| | | Slumber | 0.10.0 |
 | | | Canopy | 1.3.1 |
 | | | Leyline | 1.2.6 |
 | | | Hallmark | 1.1.7 |
@@ -78,7 +78,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Dwindling | 1.1.0 |
 | | | Augur | 2.1.0 |
 | | | Puppeteer | 1.4.6 |
-| | | Whorl | 1.2.1 |
+| | |  |  |
 | | | Atlas | 1.7.0 |
 | | | Cataclysm | 1.1.0 |
 | | | Thalassa | 1.1.0 |
@@ -92,6 +92,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Slumber 0.10.0: Whorl is merged into it (2026-11-23; engine tested offline on synthetic sounds; the window change is NOT compiled (no JUCE here); not heard)
+- **Whorl is retired** (`retired/Whorl`, see its README entry) and is now Slumber's second stage: the bed (drone, loop, filter, resonator, echo, fog) feeds Whorl (delay, reverb, pitch, mod, texture, DJ filter, Motion, and its modulation matrix of two LFOs, a follower and a random source). Whorl's whole parameter table follows the bed's (ids `w_...`, names `Whorl ...`, 71 more parameters; `slm::params()`), its engine is `WhorlDsp.h` here. **Whorl's Mix starts at 0 and the stage is skipped while it is 0 and nothing in the matrix moves it (4 s of tail are kept), so a new Slumber sounds and costs what it did.** Freeze is shared: the bed's Freeze also freezes Whorl. The host tempo reaches Whorl.
+- The window has a fifth card, V WHORL (Mix, Delay, Reverb, Pitch, Mod, Texture), and a second gear on the plate (left of the first) with a scrolling list of every other Whorl parameter: Delay Range and Time, Color and Motion, the alternate modes, the details, the tempo, the two LFOs, the follower, the random source and the 32 matrix amounts. Tail 14 s.
+- The 35 Whorl presets are in Slumber's list as "Whorl: ..." (the bed's Mix, Echo, Fog and Follow at 0 under them).
+- Tests (`t_slumber.cpp`): at Mix 0 it adds nothing, at Mix 60 its echo and reverb ring after the phrase (tail energy 79 against 0), the shared Freeze is finite, and every preset (the bed's and Whorl's) renders finite and bounded; the old checks pass; the stage costs nothing at its default.
 
 ### Cataclysm 1.1.0, Dwindling 1.1.0, Masquerade 1.8.0, Rift 1.2.0, Slumber 0.9.0, Hollow 1.12.0, Masonry 1.13.0, Atlas 1.7.0 (2026-11-23; engines tested offline on synthetic sounds; every editor change is NOT compiled (no JUCE here); not heard)
 - **Cataclysm 1.1.0:** quieter by default (Output -9 dB, was 0; Bass 55, was 70; Sub 45, was 60: it adds to the sound, like Slumber's bed). It is a wide Hand now (a Rite had too many settings): the plate is the seismograph with the Type and Distortion lists and TRACK PITCH and SUB OCTAVE; four cards (THE BODY, THE PITCH, THE FOLLOW, THE DIRT); the gear has the rest (fixed note, fold, quantize, key, detection, window, curve, hit sensitivity, filter follow, top cut, cavern time, dry lows cut, ceiling, follow source).

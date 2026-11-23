@@ -233,6 +233,36 @@ int main()
         std::printf ("   cost: %.1f %% of one core (heavy settings, 48 kHz)\n", sec / 20.0 * 100.0);
         check (sec / 20.0 < 0.15 && o.finite, "CPU under 15 % of a core at heavy settings");
     }
+    // 0.10.0: Whorl as a second stage: transparent at its default Mix of 0, an echo tail laid over the bed at Mix 60, finite, and its presets render
+    {
+        auto run = [&] (float wMix, float wDelay, float wReverb, bool freezeShared) -> Out
+        {
+            std::array<float, kNumParams> q; for (int i = 0; i < kNumParams; ++i) q[(size_t) i] = kParams[i].def;
+            q[pEcho] = 0; q[pFog] = 0; q[pMix] = 0; q[pFollow] = 0;     // the bed passes the input
+            q[pW0 + whl::pMix] = wMix; q[pW0 + whl::pDelay] = wDelay; q[pW0 + whl::pReverb] = wReverb;
+            if (freezeShared) q[pFreeze] = 1;
+            cur = q; Dsp d; d.prepare (48000.0); d.setParams (cur.data());
+            return render (d, 48000.0, 3.0, 1);
+        };
+        const Out off = run (0, 35, 30, false), on = run (60, 70, 40, false);
+        auto tail = [] (const Out& o) { double e = 0; for (size_t i = (size_t) (1.4 * 48000); i < o.l.size(); ++i) e += o.l[i] * o.l[i]; return e; };
+        std::printf ("Whorl stage: tail energy after the phrase %.2e off, %.2e at Mix 60\n", tail (off), tail (on));
+        check (tail (on) > 20.0 * tail (off) + 1.0e-9 && on.finite, "Whorl's echo and reverb ring after the phrase when its Mix is up");
+        check (off.finite && tail (off) < 1.0e-6, "Whorl at Mix 0 adds nothing");
+        const Out fr = run (60, 50, 60, true);
+        check (fr.finite, "the shared Freeze with Whorl on is finite");
+        bool ok = true;
+        for (size_t k = 0; k < presets().size(); ++k)
+        {
+            std::array<float, kNumParams> q; for (int i = 0; i < kNumParams; ++i) q[(size_t) i] = kParams[i].def;
+            for (auto& kv : presets()[k].values) q[(size_t) kv.first] = kv.second;
+            cur = q; Dsp d; d.prepare (48000.0); d.setParams (cur.data());
+            const Out o = render (d, 48000.0, 2.0, 2);
+            if (! o.finite || o.peak > 4.0) { std::printf ("  preset %zu (%s) bad: finite %d peak %.2f\n", k, presets()[k].name, (int) o.finite, o.peak); ok = false; }
+        }
+        check (ok, "every preset (the bed's and Whorl's) renders finite and bounded");
+    }
+
     std::printf ("%d failure(s)\n", fails);
     return fails ? 1 : 0;
 }

@@ -89,6 +89,43 @@ namespace
         sk::ui::ChoiceGrid wobble, loopSrc, loopPost;
     };
 
+    // Whorl, the second stage: everything of it that is not on its card (the other dials, the sources and the whole modulation matrix), in a scrolling list
+    class WhorlPanel : public juce::Component
+    {
+    public:
+        explicit WhorlPanel (SlumberProcessor& p)
+        {
+            addAndMakeVisible (vp);
+            vp.setViewedComponent (&inner, false);
+            vp.setScrollBarsShown (true, false);
+            int y = 6;
+            for (int i = 0; i < whl::kNumParams; ++i)
+            {
+                if (i == whl::pMix || i == whl::pDelay || i == whl::pReverb || i == whl::pPitch || i == whl::pMod || i == whl::pTexture || i == whl::pFreeze) continue;
+                juce::String label (p.info (pW0 + i).name);
+                if (label.startsWith ("Whorl ")) label = label.substring (6);
+                rows.push_back (std::make_unique<sk::ui::Row> (p, pW0 + i, label));
+                inner.addAndMakeVisible (*rows.back());
+                rows.back()->setBounds (8, y, 424, 26);
+                y += 28;
+            }
+            inner.setSize (440, y + 6);
+            setSize (460, 560);
+        }
+        void resized() override { vp.setBounds (getLocalBounds().withTrimmedTop (26)); }
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (skc::bg);
+            g.setColour (skc::brass);
+            g.setFont (captionFont());
+            g.drawText ("WHORL: THE REST (SOURCES AND THE MODULATION MATRIX)", 10, 6, getWidth() - 20, 16, juce::Justification::centredLeft, false);
+        }
+    private:
+        juce::Viewport vp;
+        juce::Component inner;
+        std::vector<std::unique_ptr<sk::ui::Row>> rows;
+    };
+
     //==========================================================================
     // small pictures for the cards
     void artDrone (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
@@ -139,6 +176,21 @@ namespace
             g.fillRect (x, r.getBottom() - 10.0f - h, 6.0f, h);
             h *= 0.55f + 0.4f * fb;
         }
+    }
+
+    // Whorl's card: a spiral that opens with its Mix and quickens with Motion
+    void artWhorl (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View*)
+    {
+        const float mix = juce::jlimit (0.0f, 1.0f, pv (pW0 + whl::pMix) * 0.01f);
+        const auto c = r.getCentre();
+        juce::Path p;
+        for (int i = 0; i <= 80; ++i)
+        {
+            const float u = (float) i / 80.0f, a = u * 9.0f, rad = 3.0f + u * (8.0f + 22.0f * mix);
+            const juce::Point<float> q (c.x + std::cos (a) * rad * 1.4f, c.y + std::sin (a) * rad);
+            if (i == 0) p.startNewSubPath (q); else p.lineTo (q);
+        }
+        g.setColour (skc::brass.withAlpha (0.35f + 0.6f * mix)); g.strokePath (p, juce::PathStrokeType (1.6f));
     }
 
     void artFog (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
@@ -277,7 +329,7 @@ void SlumberMap::paint (juce::Graphics& g)
 //==============================================================================
 SlumberEditor::SlumberEditor (SlumberProcessor& p)
     : Editor (p, { "Slum", "ber", "holds the room while you sleep",
-                   "SLUMBER", "AMBIENCE BED", { "BED" }, sk::ui::Emblem::eye, 3, "BOOK III", 3, 4 }),
+                   "SLUMBER", "AMBIENCE BED", { "BED" }, sk::ui::Emblem::eye, 3, "BOOK III", 3, 5 }),
       typed (p), map (p)
 {
     setMap (map);
@@ -318,6 +370,12 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
         gear->onClick = [this] { openExtras(); };
         gearButton = plate (std::move (gear), { 124, 182, 24, 24 });
     }
+    {
+        auto gear = std::make_unique<GearButton>();
+        gear->setTooltip ("Whorl, the second stage: its details, its modulation sources (two LFOs, a follower, a random) and the whole modulation matrix.");
+        gear->onClick = [this] { openWhorl(); };
+        whorlButton = plate (std::move (gear), { 96, 182, 24, 24 });
+    }
 
     // ---- the four cards
     const PV pv = [this] (int i) { return typed.getParam (i); };
@@ -329,7 +387,8 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
             if (which == 0) artDrone (g, box, pv, v);
             else if (which == 1) artFilter (g, box, pv, v);
             else if (which == 2) artEcho (g, box, pv, v);
-            else artFog (g, box, pv, v);
+            else if (which == 3) artFog (g, box, pv, v);
+        else artWhorl (g, box, pv, v);
         });
     };
 
@@ -362,7 +421,21 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
     row (0, pMix, "Mix");
     row (0, pOutput, "Output");
 
+    wideCard (0, "V WHORL", "a second stage", art (4));
+    row (0, pW0 + whl::pMix, "Mix");
+    row (0, pW0 + whl::pDelay, "Delay");
+    row (0, pW0 + whl::pReverb, "Reverb");
+    row (0, pW0 + whl::pPitch, "Pitch");
+    row (0, pW0 + whl::pMod, "Mod");
+    row (0, pW0 + whl::pTexture, "Texture");
+
     finish();
+}
+
+void SlumberEditor::openWhorl()
+{
+    if (whorlButton == nullptr) return;
+    juce::CallOutBox::launchAsynchronously (std::make_unique<WhorlPanel> (typed), getLocalArea (whorlButton, whorlButton->getLocalBounds()), this);
 }
 
 void SlumberEditor::openExtras()

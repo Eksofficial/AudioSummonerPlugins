@@ -15,6 +15,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SlumberParams.h"
+#include "WhorlDsp.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -87,6 +88,7 @@ namespace slm
             for (auto& r : resRing) r.init ((int) (sr / 25.0) + 16);
             for (auto& t : resDamp) t.c = sk::lpCoef (5500.0, sr);
             fdn.prepare (sr, 2.5, 7717u);
+            whorl.prepare (sr);
             for (auto* s : { &sDrone, &sLoop, &sEcho, &sFog, &sMix, &sOut, &sResMix, &sNoise, &sDrive, &sFbDry }) s->set (sr, 20.0);
             sPitch.set (sr, 30.0); sSpeed.set (sr, 120.0); sTone.set (sr, 25.0); sReso.set (sr, 25.0);
             sFreeze.set (sr, 60.0); sWobDepth.set (sr, 40.0);
@@ -99,6 +101,7 @@ namespace slm
             rng.seed (0x51u);
             derive();
             snapSmoothers();
+            syncWhorl();
             reset();
         }
 
@@ -107,7 +110,7 @@ namespace slm
             for (auto& b : loopBuf) std::fill (b.begin(), b.end(), 0.0f);
             for (auto& r : echo) r.clear();
             for (auto& r : comb) r.clear();
-            fdn.reset();
+            fdn.reset(); whorl.reset(); whorlHold = 0;
             for (auto& s : svf) s.reset();
             for (auto& r : resRing) r.clear();
             for (auto& t : resDamp) t.s = 0.0;
@@ -127,10 +130,10 @@ namespace slm
             applyControl();
         }
 
-        void regenerate (unsigned int seed) { rng.seed (seed ? seed * 2654435761u + 7u : 0x51u); }
+        void regenerate (unsigned int seed) { rng.seed (seed ? seed * 2654435761u + 7u : 0x51u); whorl.regenerate (seed); }
         void setOutput (sk::OutMode, double) {}
         void command (int c) { if (c == cmdClearLoop) { hasLoop = false; loopLen = 0; recording = false; recPos = 0; } }
-        void setTransport (double, double, bool) {}
+        void setTransport (double bpm, double ppq, bool playing) { whorl.setTransport (bpm, ppq, playing); }
         int getLatencySamples() const { return 0; }
         int maxLatencySamples() const { return 0; }
 
@@ -139,6 +142,7 @@ namespace slm
             if (std::memcmp (prm.data(), v, sizeof (float) * (size_t) kNumParams) == 0) return;
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
             derive();
+            syncWhorl();
         }
 
         // Summoner Link (Puppeteer can listen to these): 0 = the echo's level, 1 = the fog's
@@ -312,6 +316,16 @@ namespace slm
             yl = softClip (yl); yr = softClip (yr);
             if (! std::isfinite (yl)) yl = 0.0;
             if (! std::isfinite (yr)) yr = 0.0;
+            // ---- 0.10.0: Whorl, a second stage on the finished bed (it is skipped, and costs nothing, while its Mix is 0 and nothing in its matrix moves the Mix) ----
+            if (whorlOn) whorlHold = (int) (4.0 * sr);
+            if (whorlHold > 0)
+            {
+                --whorlHold;
+                double ow[8]; whorl.process (yl, yr, ow);
+                yl = ow[0]; yr = ow[1];
+                if (! std::isfinite (yl)) yl = 0.0;
+                if (! std::isfinite (yr)) yr = 0.0;
+            }
             outPrev = { yl, yr };
             out[0] = yl; out[1] = yr;
             for (int k = 2; k < 8; ++k) out[k] = 0.0;
@@ -480,6 +494,20 @@ namespace slm
 
         // drone
         double droneSine = 0, droneP1 = 0, droneP2 = 0, droneHz = 0;
+        // Whorl as a second stage: its parameters are the table's tail (Freeze is shared with the bed's own Freeze)
+        whl::Dsp whorl;
+        std::array<float, whl::kNumParams> wprm {};
+        bool whorlOn = false;
+        int whorlHold = 0;
+        void syncWhorl()
+        {
+            for (int i = 0; i < whl::kNumParams; ++i) wprm[(size_t) i] = prm[(size_t) (pW0 + i)];
+            if (prm[pFreeze] > 0.5f) wprm[whl::pFreeze] = 1.0f;
+            whorl.setParams (wprm.data());
+            bool on = wprm[whl::pMix] > 0.0f;
+            for (int s = 0; s < whl::kSources && ! on; ++s) if (wprm[(size_t) whl::matIndex (s, whl::dMix)] != 0.0f) on = true;
+            whorlOn = on;
+        }
         double followEnv = 0, followGain = 1, followAmt = 0, followAtk = 0, followRel = 0;   // the drone follows the input's level
         std::array<sk::Lp1, 2> sawLp {};
 
