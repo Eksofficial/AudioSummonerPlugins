@@ -1,6 +1,6 @@
 # Cataclysm: a bass and sub generator that follows what you play into it
 
-`plugins/alternative/Cataclysm`, group `alternative`, a Rite, free, 1.0.0. Engine tested offline on synthetic sounds; the editor is not compiled (no JUCE here); not heard.
+`plugins/alternative/Cataclysm`, group `alternative`, a wide Hand, free, 1.4.0. Engine tested offline on synthetic sounds; the editor is not compiled (no JUCE here); not heard. This page describes the engine as of 1.4.0; the changelog in `VERSIONS.md` has the history.
 
 ## What it does
 Put it on a track or a bus. It makes bass and sub from the sound's own loudness and pitch, and your sound still passes through (Dry; Dry Lows Cut clears its bottom end for the new bass).
@@ -29,3 +29,13 @@ Nothing here was heard. The numbers come from synthetic bass lines and thumps. S
 
 ## To do
 A first build (send compile errors in one batch), then audition on kicks, impacts, footsteps, a growl and a voice, and tune from notes.
+
+
+## 1.4.0 additions (the changelog has the numbers)
+- **Glue** (bus compressor on the bass and your sound, deaf below 90 Hz) and **Squeeze** (compressor on the bass alone) are in the chain after the bass is summed and before the final limiter; both are exactly off at 0.
+- **Edge**: a parallel hard saturation of the body, band-passed to 120 Hz to 1 kHz, stronger for 70 ms after a hit. **Sub Warmth** warms the sub.
+- **Pitch**: a result every 10 ms from four window lengths, an octave-down check, a stability stage (Pitch Stability). Transpose is applied after the fold.
+- **Level**: a peak detector that holds half a period, then **Auto Level** (the full bass at the recent loudest part of the input).
+- **Defaults** are lower and darker (Floor 26, Span 1.4, Filter 200, Top Cut 800 at 24 dB per octave).
+- **Pictures**: the four cards draw live data from the engine's `View` (a cycle of the voice before and after the drive, 3 s trails of the pitch, the level and the hits, the compressors' gain reduction).
+- Tests: `tests/t_cataclysm.cpp` (everything) and `tests/t_track.cpp` (the pitch battery and the level follower).

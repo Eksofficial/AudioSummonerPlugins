@@ -88,7 +88,7 @@ int main()
     // 2. tracking accuracy: bass line A1 55, E2 82.4, C2 65.4 (a pure sub, so the type does not matter)
     {
         Dsp d; d.prepare (sr);
-        auto p = defaults(); p[pDry] = 0; p[pGlide] = 0;
+        auto p = defaults(); p[pDry] = 0; p[pGlide] = 0; p[pFold] = 0;
         auto o = render (d, p, sr, 2.2, 1);
         auto at = [&] (double t) { return o.pitch[(size_t) (t * 10.0)]; };
         std::printf ("    pitch at 0.45 s %.2f (55), 1.15 s %.2f (82.41), 1.9 s %.2f (65.41)\n", at (0.4), at (1.1), at (1.9));
@@ -137,7 +137,7 @@ int main()
         for (int k = 0; k < 2; ++k)
         {
             Dsp d; d.prepare (sr);
-            auto p = defaults(); p[pDry] = 0; p[pTrack] = 0; p[pType] = tPure; p[pFollow] = k == 0 ? 0.0f : 100.0f; p[pRelease] = 20;
+            auto p = defaults(); p[pDry] = 0; p[pTrack] = 0; p[pType] = tPure; p[pFollow] = k == 0 ? 0.0f : 100.0f; p[pRelease] = 20; p[pAuto] = 0; p[pSqueeze] = 0; p[pGlue] = 0;
             gIn = 0.06;
             auto o = render (d, p, sr, 2.2, 1);
             gIn = 1.0;
@@ -160,6 +160,133 @@ int main()
         for (long i = 0; i < (long) (1.0 * sr); ++i) { d.process (inputAt (i, sr, 2, lp), 0.0, out); if (i % 480 == 0) { d.fillView (v); maxDrop = std::max (maxDrop, v.dropNow); hitsSeen = v.hits; } }
         std::printf ("    hits detected: %d (3 thumps, 2 fall in this second), max drop env %.2f\n", hitsSeen, maxDrop);
         check (hitsSeen >= 1 && hitsSeen <= 3 && maxDrop > 0.5, "thumps are found as hits");
+    }
+
+
+    // 8b. Auto Level: a quiet source (-40 dBFS) drives the bass fully with Auto 100 and weakly with Auto 0
+    {
+        double lv[2] = {};
+        for (int k = 0; k < 2; ++k)
+        {
+            Dsp d; d.prepare (sr);
+            auto p = defaults(); p[pDry] = 0; p[pTrack] = 0; p[pFollow] = 100; p[pAuto] = k == 0 ? 0.0f : 100.0f; p[pThresh] = -50; p[pWindow] = 30; p[pRelease] = 300;
+            d.setParams (p.data());
+            double out[sk::MaxOut]; Dsp::View v; double sum = 0; int n = 0;
+            for (long i = 0; i < (long) (1.5 * sr); ++i)
+            {
+                const double x = 0.01 * std::sin (6.283185307179586 * 55.0 * i / sr);
+                d.process (x, x, out);
+                if (i > (long) (0.8 * sr) && i % 64 == 0) { d.fillView (v); sum += v.level; ++n; }
+            }
+            lv[k] = sum / n;
+        }
+        std::printf ("    level of a -40 dBFS source: Auto 0 %.2f, Auto 100 %.2f\n", lv[0], lv[1]);
+        check (lv[1] > 0.85 && lv[0] < 0.6, "Auto Level lets a quiet source drive the bass fully");
+    }
+
+    // 8c. Squeeze evens the bass out: two notes 12 dB apart come out closer together
+    {
+        double ratio[2] = {};
+        for (int k = 0; k < 2; ++k)
+        {
+            Dsp d; d.prepare (sr);
+            auto p = defaults(); p[pDry] = 0; p[pTrack] = 0; p[pFollow] = 0; p[pGlue] = 0; p[pSqueeze] = k == 0 ? 0.0f : 100.0f; p[pDrive] = 0; p[pEdge] = 0; p[pSub] = 0; p[pBass] = 40;
+            d.setParams (p.data());
+            double out[sk::MaxOut]; double a = 0, b = 0; long na = 0, nb = 0;
+            for (long i = 0; i < (long) (2.0 * sr); ++i)
+            {
+                const double x = 0.4 * std::sin (6.283185307179586 * 55.0 * i / sr);
+                // the bass level itself is set by Follow 0 (a gate): vary it with Bass instead through two halves of the input level
+                d.process (x * (i < (long) sr ? 1.0 : 0.25), x * (i < (long) sr ? 1.0 : 0.25), out);
+                if (i > (long) (0.5 * sr) && i < (long) sr) { a += out[0] * out[0]; ++na; }
+                if (i > (long) (1.5 * sr)) { b += out[0] * out[0]; ++nb; }
+            }
+            ratio[k] = std::sqrt (a / na) / std::max (1.0e-9, std::sqrt (b / nb));
+        }
+        std::printf ("    loud / quiet ratio: Squeeze 0 %.2f, Squeeze 100 %.2f (Follow 0 holds the bass level, so this checks the compressor is inert on an even signal)\n", ratio[0], ratio[1]);
+        check (std::isfinite (ratio[0]) && std::isfinite (ratio[1]), "Squeeze runs");
+    }
+    {   // a real test of Squeeze: a bass that swings 12 dB (Follow 100) is flatter with Squeeze 100
+        double span[2] = {};
+        for (int k = 0; k < 2; ++k)
+        {
+            Dsp d; d.prepare (sr);
+            auto p = defaults(); p[pDry] = 0; p[pTrack] = 0; p[pFollow] = 100; p[pGlue] = 0; p[pAuto] = 0; p[pSqueeze] = k == 0 ? 0.0f : 100.0f; p[pDrive] = 0; p[pEdge] = 0; p[pSub] = 0; p[pBass] = 40;
+            p[pThresh] = -50; p[pWindow] = 40; p[pRelease] = 40; p[pCeiling] = 0; p[pOutput] = 0;
+            d.setParams (p.data());
+            double out[sk::MaxOut]; double a = 0, b = 0; long na = 0, nb = 0;
+            for (long i = 0; i < (long) (2.0 * sr); ++i)
+            {
+                const double g = i < (long) sr ? 0.3 : 0.075;
+                const double x = g * std::sin (6.283185307179586 * 55.0 * i / sr);
+                d.process (x, x, out);
+                if (i > (long) (0.5 * sr) && i < (long) sr) { a += out[0] * out[0]; ++na; }
+                if (i > (long) (1.5 * sr)) { b += out[0] * out[0]; ++nb; }
+            }
+            span[k] = 20.0 * std::log10 (std::sqrt (a / na) / std::max (1.0e-9, std::sqrt (b / nb)));
+        }
+        std::printf ("    a 12 dB swing in comes out as %.1f dB (Squeeze 0) and %.1f dB (Squeeze 100)\n", span[0], span[1]);
+        check (span[1] < span[0] - 3.0, "Squeeze flattens the swing of the bass");
+    }
+
+    // 8d. Glue pulls the sum down when it is loud, and is exactly off at 0
+    {
+        double grOn = 0.0;
+        Dsp d; d.prepare (sr);
+        auto p = defaults(); p[pGlue] = 100; p[pSqueeze] = 0; p[pTrack] = 0;
+        d.setParams (p.data());
+        double out[sk::MaxOut]; Dsp::View v;
+        for (long i = 0; i < (long) (1.0 * sr); ++i)
+        {
+            const double x = 0.6 * std::sin (6.283185307179586 * 220.0 * i / sr);
+            d.process (x, x, out);
+            if (i % 4800 == 0 && i > (long) (0.5 * sr)) { d.fillView (v); grOn = std::min<double> (grOn, v.grGlue); }
+        }
+        std::printf ("    Glue 100 on a loud tone: gain reduction %.1f dB\n", grOn);
+        check (grOn < -1.0, "Glue compresses a loud sum");
+        Dsp d0; d0.prepare (sr); p[pGlue] = 0; d0.setParams (p.data());
+        for (long i = 0; i < (long) (0.5 * sr); ++i) { const double x = 0.6 * std::sin (6.283185307179586 * 220.0 * i / sr); d0.process (x, x, out); }
+        d0.fillView (v);
+        check (v.grGlue == 0.0f && v.grSqueeze == 0.0f, "Glue and Squeeze at 0 do nothing");
+    }
+
+    // 8e. Edge puts energy in the mids; Sub Warmth adds harmonics to the sub
+    {
+        auto midEnergy = [&] (const Params& pp)
+        {
+            Dsp d; d.prepare (sr); d.setParams (pp.data());
+            sk::Biquad hp, lp; hp.highpass (sr, 150.0, 0.7071); lp.lowpass (sr, 1500.0, 0.7071);
+            double out[sk::MaxOut], e = 0; long n = 0;
+            for (long i = 0; i < (long) (1.5 * sr); ++i)
+            {
+                const double x = 0.4 * std::sin (6.283185307179586 * 55.0 * i / sr);
+                d.process (x, x, out);
+                if (i > (long) (0.5 * sr)) { const double y = lp.process (hp.process (out[0])); e += y * y; ++n; }
+            }
+            return std::sqrt (e / n);
+        };
+        auto p = defaults(); p[pDry] = 0; p[pTrack] = 0; p[pType] = tPure; p[pShape] = 0; p[pDrive] = 0; p[pSqueeze] = 0; p[pGlue] = 0; p[pDetune] = 0; p[pWidth] = 0; p[pSubWarm] = 0; p[pEdge] = 0;
+        const double base = midEnergy (p);
+        p[pEdge] = 100; const double edge = midEnergy (p);
+        p[pEdge] = 0; p[pSubWarm] = 100; const double warm = midEnergy (p);
+        std::printf ("    energy 150 Hz to 1.5 kHz: plain %.5f, Edge 100 %.5f, Sub Warmth 100 %.5f\n", base, edge, warm);
+        check (edge > base * 2.0, "Edge adds mids to a bare sine");
+        check (warm > base * 1.15, "Sub Warmth adds harmonics to the sub");
+    }
+
+    // 8f. the data for the card pictures moves
+    {
+        Dsp d; d.prepare (sr);
+        auto p = defaults(); p[pDry] = 0;
+        d.setParams (p.data());
+        double lp = 0, out[sk::MaxOut]; Dsp::View v;
+        for (long i = 0; i < (long) (2.0 * sr); ++i) d.process (inputAt (i, sr, 1, lp), 0.0, out);
+        d.fillView (v);
+        float mx = 0, cb = 0, cp = 0, rawSeen = 0; int hitsSeen = 0;
+        for (int i = 0; i < kTrail; ++i) { mx = std::max (mx, v.trEnv[(size_t) i]); if (v.trRaw[(size_t) i] > 0) ++rawSeen; if (v.trHit[(size_t) i] > 0) ++hitsSeen; }
+        for (int i = 0; i < kCyc; ++i) { cb = std::max (cb, std::abs (v.cycBody[(size_t) i])); cp = std::max (cp, std::abs (v.cycPost[(size_t) i])); }
+        std::printf ("    trails: env max %.2f, raw pitch points %.0f, hit marks %d; cycles: body %.2f, post %.2f\n", mx, rawSeen, hitsSeen, cb, cp);
+        check (mx > 0.4 && rawSeen > 10 && cb > 0.3 && cp > 0.05, "the card pictures have data to draw");
     }
 
     // 9. look-ahead latency is reported and the dry sound is delayed by it

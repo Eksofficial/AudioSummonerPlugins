@@ -57,7 +57,7 @@ namespace
         }
     };
 
-    // everything that is not on the window: the rarely used settings
+    // everything that is not on the window: the rarely used settings (two columns of rows, then the three choices)
     class ExtrasPanel : public juce::Component
     {
     public:
@@ -65,18 +65,19 @@ namespace
             : quant (p, pQuant, 4), key (p, pKey, 6), src (p, pFollowSrc, 2)
         {
             static const struct { int param; const char* label; } rs[] = {
-                { pNote, "Fixed note" }, { pFold, "Fold to range" }, { pDetect, "Detect low-pass" }, { pConfidence, "Pitch strictness" },
-                { pWindow, "Window" }, { pCurve, "Curve" }, { pHitSens, "Hit sensitivity" }, { pFiltFollow, "Filter follow" },
-                { pTone, "Top cut" }, { pCavTime, "Cavern time" }, { pDryLows, "Dry lows cut" }, { pCeiling, "Ceiling" } };
+                { pNote, "Fixed note" }, { pFold, "Fold to range" }, { pDetect, "Detect low-pass" }, { pLook, "Look-ahead" },
+                { pWindow, "Window" }, { pCurve, "Curve" }, { pHitSens, "Hit sensitivity" }, { pDropTime, "Drop time" },
+                { pFiltFollow, "Filter follow" }, { pReso, "Resonance" }, { pSubWarm, "Sub warmth" }, { pTone, "Top cut" },
+                { pCavTime, "Cavern time" }, { pDryLows, "Dry lows cut" }, { pCavern, "Cavern" }, { pCeiling, "Ceiling" } };
             for (const auto& r : rs) { rows.push_back (std::make_unique<sk::ui::Row> (p, r.param, r.label)); addAndMakeVisible (*rows.back()); }
             for (juce::Component* c : { (juce::Component*) &quant, (juce::Component*) &key, (juce::Component*) &src }) addAndMakeVisible (c);
-            setSize (440, 12 + (int) rows.size() * 28 + 3 * 70 + 10);
+            setSize (2 * kColW + 30, 10 + kPerCol * 28 + 22 + 3 * 70 + 10);
         }
         void resized() override
         {
-            int y = 10;
-            for (auto& r : rows) { r->setBounds (10, y, getWidth() - 20, 26); y += 28; }
-            y += 22;
+            for (size_t i = 0; i < rows.size(); ++i)
+                rows[i]->setBounds (10 + (int) (i / kPerCol) * (kColW + 10), 10 + (int) (i % kPerCol) * 28, kColW, 26);
+            int y = 10 + kPerCol * 28 + 22;
             for (juce::Component* c : { (juce::Component*) &quant, (juce::Component*) &key, (juce::Component*) &src }) { c->setBounds (10, y, getWidth() - 20, 44); y += 70; }
         }
         void paint (juce::Graphics& g) override
@@ -84,67 +85,338 @@ namespace
             g.fillAll (skc::bg);
             g.setColour (skc::brass);
             g.setFont (captionFont());
-            const int y0 = 10 + (int) rows.size() * 28 + 4;
+            const int y0 = 10 + kPerCol * 28 + 4;
             const char* names[3] = { "QUANTIZE", "KEY", "FOLLOW SOURCE" };
             for (int i = 0; i < 3; ++i) g.drawText (names[i], 10, y0 + i * 70, getWidth() - 20, 16, juce::Justification::centredLeft, false);
         }
 
     private:
+        static constexpr int kPerCol = 8, kColW = 330;
         std::vector<std::unique_ptr<sk::ui::Row>> rows;
         sk::ui::ChoiceGrid quant, key, src;
     };
 
     //==========================================================================
-    // small pictures for the cards
-    void artBody (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const cat::Dsp::View* v)
+    // The four pictures on the cards (each box is about 190 x 44). They draw what the engine sees, live (30 frames a second).
+    using V = cat::Dsp::View;
+    const juce::Colour kHot (0xffffc27a), kRed (0xffd8341a);
+
+    float nowSec() { return (float) (juce::Time::getMillisecondCounterHiRes() * 0.001); }
+    float hash01 (float a, float b) { const float s = std::sin (a * 12.9898f + b * 78.233f) * 43758.5453f; return std::abs (s - std::floor (s)); }
+
+    void glowDot (juce::Graphics& g, juce::Point<float> p, float r, juce::Colour c, float a)
     {
-        const float bass = juce::jlimit (0.0f, 1.0f, pv (pBass) * 0.01f), sub = juce::jlimit (0.0f, 1.0f, pv (pSub) * 0.01f);
-        const float lvl = v != nullptr ? juce::jlimit (0.0f, 1.0f, v->outLevel * 2.0f) : 0.0f;
-        const float x0 = r.getX() + 14.0f, base = r.getBottom() - 8.0f, h = r.getHeight() - 20.0f;
-        g.setColour (skc::brass.withAlpha (0.35f + 0.5f * lvl)); g.fillRect (x0, base - h * sub, 22.0f, h * sub);
-        g.setColour (skc::brass); g.fillRect (x0 + 30.0f, base - h * bass, 22.0f, h * bass);
-        g.setColour (skc::dim); g.setFont (skc::sans (9.0f));
-        g.drawText ("SUB", (int) x0, (int) base - 1, 22, 10, juce::Justification::centred, false);
+        g.setGradientFill (juce::ColourGradient (c.withAlpha (a), p.x, p.y, c.withAlpha (0.0f), p.x + r, p.y, true));
+        g.fillEllipse (p.x - r, p.y - r, r * 2.0f, r * 2.0f);
     }
 
-    void artPitch (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const cat::Dsp::View* v)
+    // a cycle stored in 64 points, read at a position in cycles (wraps)
+    float cycAt (const std::array<float, kCyc>& c, float pos)
     {
-        const float x0 = r.getX() + 10.0f, w = r.getWidth() - 20.0f, y0 = r.getY() + 8.0f, h = r.getHeight() - 16.0f;
-        const float floorHz = pv (pFloor), span = pv (pSpan);
-        const float lo = y0 + h, hi = y0 + h * (1.0f - juce::jlimit (0.1f, 1.0f, span / 3.0f));
-        g.setColour (skc::brass.withAlpha (0.25f)); g.fillRect (x0, hi, w, lo - hi);
-        g.setColour (skc::dim); g.setFont (skc::sans (9.0f));
-        g.drawText (juce::String (juce::roundToInt (floorHz)) + " Hz", (int) x0 + 2, (int) lo - 11, 60, 10, juce::Justification::centredLeft, false);
-        if (v != nullptr)
+        pos -= std::floor (pos);
+        const float x = pos * (float) kCyc;
+        const int i = (int) x;
+        const float fr = x - (float) i;
+        return c[(size_t) (i % kCyc)] + (c[(size_t) ((i + 1) % kCyc)] - c[(size_t) (i % kCyc)]) * fr;
+    }
+
+    // the engine's Drive curves (the same maths as CataclysmDsp.h), for the picture
+    float shaper (int mode, float drive01, float x)
+    {
+        if (drive01 < 0.005f) return x;
+        const float d = 1.0f + 29.0f * std::pow (drive01, 1.6f), norm = 1.0f / std::tanh (d * 0.7f);
+        switch (mode)
         {
-            const float f = juce::jlimit (0.0f, 1.0f, (v->midi - 12.0f) / 60.0f);
-            g.setColour (skc::text); g.fillEllipse (x0 + w * 0.5f - 4.0f, lo - f * h - 4.0f, 8.0f, 8.0f);
+            case dTube:    return (std::tanh (d * x + 0.4f) - std::tanh (0.4f)) * norm;
+            case dFold:    return std::sin (d * x * 1.2f) * 0.8f;
+            case dHard:    return juce::jlimit (-1.0f, 1.0f, d * x) * 0.8f;
+            case dRectify: { const float t = std::tanh (d * x); return (0.5f * t + 0.8f * std::abs (t)) * norm * 0.7f; }
+            case dCrush:   { const float q = std::pow (2.0f, 9.0f - 6.0f * drive01); return std::round (juce::jlimit (-1.0f, 1.0f, x * 1.2f) * q) / q; }
+            default:       return std::tanh (d * x) * norm;
         }
     }
 
-    void artFollow (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const cat::Dsp::View* v)
+    // spikes standing on a wave: the Edge
+    void edgeSpikes (juce::Graphics& g, juce::Rectangle<float> r, float amount, float t, float yAt (float, void*), void* ctx)
     {
-        const float atk = juce::jlimit (0.0f, 1.0f, pv (pAttack) / 200.0f), rel = juce::jlimit (0.0f, 1.0f, pv (pRelease) / 2000.0f);
-        const float x0 = r.getX() + 10.0f, w = r.getWidth() - 20.0f, base = r.getBottom() - 10.0f, h = r.getHeight() - 24.0f;
-        juce::Path p; p.startNewSubPath (x0, base);
-        p.lineTo (x0 + w * (0.08f + 0.3f * atk), base - h);
-        p.quadraticTo (x0 + w * 0.5f, base - h * 0.15f, x0 + w * (0.55f + 0.4f * rel), base);
-        g.setColour (skc::brass); g.strokePath (p, juce::PathStrokeType (1.8f));
-        if (v != nullptr) { const float lv = juce::jlimit (0.0f, 1.0f, v->level); g.setColour (skc::text.withAlpha (0.7f)); g.fillRect (r.getRight() - 16.0f, base - h * lv, 6.0f, h * lv); }
+        if (amount < 0.04f) return;
+        const int n = 34;
+        const float frame = std::floor (t * 22.0f);
+        for (int k = 0; k < n; ++k)
+        {
+            const float u = (float) k / (float) (n - 1), h = hash01 ((float) k, frame);
+            if (h < 0.35f) continue;
+            const float x = r.getX() + u * r.getWidth(), y = yAt (u, ctx), len = amount * (3.0f + 11.0f * h);
+            g.setColour (kRed.withAlpha (0.35f + 0.5f * h));
+            g.drawLine (x, y, x + (h - 0.6f) * 3.0f, y - len * (hash01 ((float) k, 3.0f) > 0.5f ? 1.0f : -1.0f), 1.0f);
+        }
     }
 
-    void artDirt (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const cat::Dsp::View*)
+    //---- I THE BODY: the voice's own wave, a clean sub sine behind it, heat shimmer and teeth
+    void artBody (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const V* v)
     {
+        const float t = nowSec();
+        const float cy = r.getCentreY(), hh = r.getHeight() * 0.44f, x0 = r.getX() + 2.0f, w = r.getWidth() - 4.0f;
+        const float bass = juce::jlimit (0.0f, 1.0f, pv (pBass) * 0.01f), sub = juce::jlimit (0.0f, 1.0f, pv (pSub) * 0.01f), wid = pv (pWidth) * 0.01f;
+        const float lvl = v != nullptr ? juce::jlimit (0.0f, 1.0f, v->level) : 0.4f;
+        const float edge = v != nullptr ? v->edgeNow : pv (pEdge) * 0.01f;
+        const int type = juce::jlimit (0, kNumTypes - 1, juce::roundToInt (pv (pType)));
+        const float scroll = t * 0.45f;
+
+        // a heat haze behind everything, brighter with the level
+        g.setGradientFill (juce::ColourGradient (skc::brass.withAlpha (0.05f + 0.22f * lvl), r.getCentreX(), cy, juce::Colours::transparentBlack, r.getX(), r.getY(), true));
+        g.fillRect (r);
+        g.setColour (skc::border.withAlpha (0.6f));
+        g.drawHorizontalLine ((int) cy, x0, x0 + w);
+
+        // the sub: a clean sine, two cycles, with a glow under it
+        {
+            juce::Path p;
+            const float amp = hh * (0.2f + 0.8f * sub) * (0.3f + 0.7f * lvl);
+            for (int i = 0; i <= 64; ++i)
+            {
+                const float u = (float) i / 64.0f, y = cy - std::sin (juce::MathConstants<float>::twoPi * (u * 2.0f - scroll * 0.8f)) * amp;
+                if (i == 0) p.startNewSubPath (x0 + u * w, y); else p.lineTo (x0 + u * w, y);
+            }
+            g.setColour (skc::brass.withAlpha (0.16f + 0.2f * sub)); g.strokePath (p, juce::PathStrokeType (5.0f));
+            g.setColour (skc::brass.withAlpha (0.55f)); g.strokePath (p, juce::PathStrokeType (1.4f));
+        }
+
+        // the body: the shape the voice is making right now (what the Type, Shape and Detune have made of it)
+        struct Ctx { std::array<float, 81> y; };
+        static thread_local Ctx cx;
+        {
+            juce::Path line;
+            const float amp = hh * (0.25f + 0.75f * bass) * (0.35f + 0.65f * lvl);
+            for (int i = 0; i <= 80; ++i)
+            {
+                const float u = (float) i / 80.0f;
+                float val;
+                if (v != nullptr) val = cycAt (v->cycBody, u * 2.0f - scroll);
+                else { const float q = u * 2.0f - scroll; val = 2.0f * (q - std::floor (q)) - 1.0f; val *= 0.8f; }
+                const float shimmer = lvl * 1.3f * std::sin (u * 55.0f + t * 46.0f) * (0.4f + 0.6f * hash01 (u * 10.0f, std::floor (t * 18.0f)));
+                const float y = cy - val * amp + shimmer;
+                cx.y[(size_t) i] = y;
+                if (i == 0) line.startNewSubPath (x0 + u * w, y); else line.lineTo (x0 + u * w, y);
+            }
+            juce::Path area (line);
+            area.lineTo (x0 + w, cy); area.lineTo (x0, cy); area.closeSubPath();
+            juce::ColourGradient gr (skc::brass.withAlpha (0.5f), 0.0f, cy - hh, skc::brass.withAlpha (0.5f), 0.0f, cy + hh, false);
+            gr.addColour (0.5, skc::brass.withAlpha (0.0f));
+            g.setGradientFill (gr);
+            g.fillPath (area);
+            // the stereo hint: a ghost of the wave a little out of step, as wide as Width
+            if (wid > 0.03f)
+            {
+                juce::Path gh;
+                for (int i = 0; i <= 80; ++i)
+                {
+                    const float u = (float) i / 80.0f, val = v != nullptr ? cycAt (v->cycBody, u * 2.0f - scroll + 0.07f * wid) : 0.0f;
+                    const float y = cy - val * amp * 0.9f;
+                    if (i == 0) gh.startNewSubPath (x0 + u * w, y); else gh.lineTo (x0 + u * w, y);
+                }
+                g.setColour (skc::text.withAlpha (0.15f + 0.3f * wid)); g.strokePath (gh, juce::PathStrokeType (1.0f));
+            }
+            g.setColour (kHot.withAlpha (0.35f + 0.5f * lvl)); g.strokePath (line, juce::PathStrokeType (3.2f));
+            g.setColour (kHot); g.strokePath (line, juce::PathStrokeType (1.2f));
+            edgeSpikes (g, juce::Rectangle<float> (x0, r.getY(), w, r.getHeight()), edge,
+                        t, [] (float u, void* c) { return static_cast<Ctx*> (c)->y[(size_t) juce::jlimit (0, 80, (int) (u * 80.0f))]; }, &cx);
+        }
+        g.setColour (skc::dim.withAlpha (0.8f)); g.setFont (skc::sans (8.5f));
+        g.drawText (juce::String (kTypeNames[type]).toUpperCase(), (int) x0 + 2, (int) r.getY() + 1, 120, 10, juce::Justification::centredLeft, false);
+    }
+
+    //---- II THE PITCH: a piano roll of the last three seconds: what it heard (ghost dots), the note it plays (the line), the allowed range
+    void artPitch (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const V* v)
+    {
+        const float t = nowSec();
+        const float x0 = r.getX() + 3.0f, w = r.getWidth() - 6.0f, y0 = r.getY() + 3.0f, h = r.getHeight() - 6.0f;
+        const float tr = pv (pTranspose);
+        const bool fold = pv (pFold) > 0.5f, tracking = pv (pTrack) > 0.5f;
+        const float mLo = (float) hzToMidi ((double) pv (pFloor)) + tr, mHi = (float) hzToMidi ((double) pv (pFloor) * std::pow (2.0, (double) pv (pSpan))) + tr;
+        const float yLo = mLo - 3.0f, yHi = juce::jmax (mHi + 3.0f, yLo + 15.0f);
+        auto Y = [&] (float m) { return juce::jlimit (y0, y0 + h, y0 + h - (m - yLo) / (yHi - yLo) * h); };
+
+        // the allowed range, and a line for every semitone (the Cs brighter)
+        g.setColour (skc::brass.withAlpha (fold ? 0.14f : 0.05f));
+        g.fillRect (x0, Y (mHi), w, Y (mLo) - Y (mHi));
+        for (int m = (int) std::ceil (yLo); m <= (int) yHi; ++m)
+        {
+            g.setColour (skc::border.withAlpha (m % 12 == 0 ? 0.9f : 0.28f));
+            g.drawHorizontalLine ((int) Y ((float) m), x0, x0 + w);
+        }
+        g.setColour (skc::brass.withAlpha (0.5f));
+        { const float dash[2] = { 3.0f, 3.0f }; g.drawDashedLine (juce::Line<float> (x0, Y (mHi), x0 + w, Y (mHi)), dash, 2, 1.0f); g.drawDashedLine (juce::Line<float> (x0, Y (mLo), x0 + w, Y (mLo)), dash, 2, 1.0f); }
+
+        if (v == nullptr)
+        {
+            const float m = tracking ? (mLo + mHi) * 0.5f : pv (pNote) + tr;
+            glowDot (g, { x0 + w - 6.0f, Y (m) }, 8.0f, skc::brass, 0.6f);
+            return;
+        }
+        // what it heard, folded into the same octaves (the gap between a ghost and the line is the Glide, Quantize and Stability at work)
+        for (int k = 0; k < kTrail; ++k)
+        {
+            const int idx = (v->trPos + k) % kTrail;
+            float m = v->trRaw[(size_t) idx];
+            if (m < 0.0f) continue;
+            if (fold) { int guard = 0; while (m > mHi - tr && guard++ < 8) m -= 12.0f; guard = 0; while (m < mLo - tr && guard++ < 8) m += 12.0f; }
+            m += tr;   // the engine folds first and transposes after
+            g.setColour (skc::text.withAlpha (0.12f + 0.4f * (float) k / (float) kTrail));
+            g.fillRect (x0 + w * (float) k / (float) (kTrail - 1) - 0.8f, Y (m) - 0.8f, 1.8f, 1.8f);
+        }
+        // hits at the foot
+        for (int k = 0; k < kTrail; ++k)
+        {
+            const int idx = (v->trPos + k) % kTrail;
+            if (v->trHit[(size_t) idx] > 0.0f) { g.setColour (kRed.withAlpha (0.8f)); g.fillRect (x0 + w * (float) k / (float) (kTrail - 1) - 0.5f, y0 + h - 5.0f, 1.5f, 5.0f); }
+        }
+        // the note it plays: older is fainter, and the head burns
+        juce::Point<float> head;
+        for (int k = 1; k < kTrail; ++k)
+        {
+            const float m0 = v->trMidi[(size_t) ((v->trPos + k - 1) % kTrail)], m1 = v->trMidi[(size_t) ((v->trPos + k) % kTrail)];
+            if (m0 < 1.0f || m1 < 1.0f) continue;
+            const float u = (float) k / (float) (kTrail - 1);
+            const juce::Point<float> a (x0 + w * (u - 1.0f / (float) (kTrail - 1)), Y (m0)), b (x0 + w * u, Y (m1));
+            g.setColour (kHot.withAlpha (0.15f + 0.8f * u * u)); g.drawLine (a.x, a.y, b.x, b.y, 1.0f + 1.6f * u);
+            head = b;
+        }
+        if (head.x > 0.0f)
+        {
+            const float pulse = 0.7f + 0.3f * std::sin (t * 9.0f);
+            glowDot (g, head, 9.0f + 4.0f * v->level, kHot, (v->voiced ? 0.65f : 0.25f) * pulse);
+            g.setColour (v->voiced ? kHot : skc::dim); g.fillEllipse (head.x - 2.5f, head.y - 2.5f, 5.0f, 5.0f);
+            if (! v->voiced) { g.setColour (skc::bg); g.fillEllipse (head.x - 1.2f, head.y - 1.2f, 2.4f, 2.4f); }
+            g.setColour (skc::text.withAlpha (0.85f)); g.setFont (skc::sans (8.5f));
+            g.drawText (noteName (v->midi), (int) head.x - 38, (int) head.y - 6, 32, 11, juce::Justification::centredRight, false);
+        }
+    }
+
+    //---- III THE FOLLOW: the sound going in (ash), the bass it makes (fire), the Threshold, the Window (which Auto Level slides), the hits
+    void artFollow (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const V* v)
+    {
+        const float x0 = r.getX() + 3.0f, w = r.getWidth() - 6.0f, y0 = r.getY() + 3.0f, h = r.getHeight() - 6.0f;
+        auto yDb = [&] (float db) { return y0 + h - juce::jlimit (0.0f, 1.0f, (db + 72.0f) / 72.0f) * h; };
+        const float thr = pv (pThresh), win = pv (pWindow);
+        const float top = v != nullptr ? v->topDb : thr + win;
+
+        // the window the level is read in: from (top - Window) to top
+        g.setColour (skc::brass.withAlpha (0.1f));
+        g.fillRect (x0, yDb (top), w, yDb (top - win) - yDb (top));
+        g.setColour (skc::brass.withAlpha (0.45f));
+        g.drawHorizontalLine ((int) yDb (top), x0, x0 + w);
+        { const float dash[2] = { 2.0f, 3.0f }; g.setColour (skc::text.withAlpha (0.55f)); g.drawDashedLine (juce::Line<float> (x0, yDb (thr), x0 + w, yDb (thr)), dash, 2, 1.0f); }
+
+        if (v == nullptr)
+        {
+            const float atk = juce::jlimit (0.0f, 1.0f, pv (pAttack) / 200.0f), rel = juce::jlimit (0.0f, 1.0f, pv (pRelease) / 2000.0f);
+            juce::Path p; p.startNewSubPath (x0, y0 + h);
+            p.lineTo (x0 + w * (0.08f + 0.3f * atk), y0 + 2.0f);
+            p.quadraticTo (x0 + w * 0.5f, y0 + h * 0.85f, x0 + w * (0.55f + 0.4f * rel), y0 + h);
+            g.setColour (skc::brass); g.strokePath (p, juce::PathStrokeType (1.8f));
+            return;
+        }
+        juce::Path inArea, lvlLine, lvlArea;
+        for (int k = 0; k < kTrail; ++k)
+        {
+            const int idx = (v->trPos + k) % kTrail;
+            const float x = x0 + w * (float) k / (float) (kTrail - 1);
+            const float yi = y0 + h - v->trEnv[(size_t) idx] * h, yl = y0 + h - juce::jlimit (0.0f, 1.0f, v->trLvl[(size_t) idx]) * h;
+            if (k == 0) { inArea.startNewSubPath (x, y0 + h); inArea.lineTo (x, yi); lvlArea.startNewSubPath (x, y0 + h); lvlArea.lineTo (x, yl); lvlLine.startNewSubPath (x, yl); }
+            else { inArea.lineTo (x, yi); lvlArea.lineTo (x, yl); lvlLine.lineTo (x, yl); }
+        }
+        inArea.lineTo (x0 + w, y0 + h); inArea.closeSubPath();
+        lvlArea.lineTo (x0 + w, y0 + h); lvlArea.closeSubPath();
+        g.setColour (skc::dim.withAlpha (0.3f)); g.fillPath (inArea);
+        g.setGradientFill (juce::ColourGradient (kHot.withAlpha (0.6f), 0.0f, y0, skc::brass.withAlpha (0.1f), 0.0f, y0 + h, false));
+        g.fillPath (lvlArea);
+        g.setColour (kHot.withAlpha (0.4f)); g.strokePath (lvlLine, juce::PathStrokeType (3.4f));
+        g.setColour (kHot); g.strokePath (lvlLine, juce::PathStrokeType (1.3f));
+        // the hits
+        for (int k = 0; k < kTrail; ++k)
+        {
+            const int idx = (v->trPos + k) % kTrail;
+            if (v->trHit[(size_t) idx] <= 0.0f) continue;
+            const float x = x0 + w * (float) k / (float) (kTrail - 1);
+            g.setColour (kRed.withAlpha (0.75f)); g.drawLine (x, y0 + h, x, y0, 1.2f);
+            juce::Path tri; tri.addTriangle (x - 3.0f, y0, x + 3.0f, y0, x, y0 + 4.5f); g.fillPath (tri);
+        }
+        // now
+        const float yn = y0 + h - juce::jlimit (0.0f, 1.0f, v->level) * h;
+        glowDot (g, { x0 + w, yn }, 9.0f, kHot, 0.55f);
+    }
+
+    //---- IV THE DIRT: the Drive curve with the signal sliding on it, what comes out of it (clipped, folded, toothed) and the two compressors
+    struct DirtState { std::array<juce::Point<float>, 9> trail {}; int n = 0; };
+    void artDirt (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const V* v, DirtState& st)
+    {
+        const float t = nowSec();
         const float drive = juce::jlimit (0.0f, 1.0f, pv (pDrive) * 0.01f);
-        const float cx = r.getCentreX(), cy = r.getCentreY(), w = r.getWidth() * 0.4f, h = r.getHeight() * 0.35f;
-        juce::Path p;
-        for (int i = 0; i <= 40; ++i)
+        const int mode = juce::roundToInt (pv (pDistMode));
+        const float edge = v != nullptr ? v->edgeNow : pv (pEdge) * 0.01f;
+        const float lvl = v != nullptr ? juce::jlimit (0.0f, 1.0f, v->level) : 0.4f;
+
+        // left: the transfer curve
+        const juce::Rectangle<float> cb (r.getX() + 4.0f, r.getY() + 3.0f, r.getHeight() - 6.0f + 18.0f, r.getHeight() - 6.0f);
+        const float cx = cb.getCentreX(), cy = cb.getCentreY(), sx = cb.getWidth() * 0.5f, sy = cb.getHeight() * 0.5f;
+        g.setColour (skc::border.withAlpha (0.7f));
+        g.drawHorizontalLine ((int) cy, cb.getX(), cb.getRight()); g.drawVerticalLine ((int) cx, cb.getY(), cb.getBottom());
+        g.setColour (skc::border); g.drawLine (cb.getX(), cb.getBottom(), cb.getRight(), cb.getY(), 0.8f);
+        juce::Path curve;
+        for (int i = 0; i <= 72; ++i)
         {
-            const float u = (float) i / 40.0f * 2.0f - 1.0f, k = 1.0f + 6.0f * drive;
-            const float y = std::tanh (u * k) / std::tanh (k);
-            if (i == 0) p.startNewSubPath (cx + u * w, cy - y * h); else p.lineTo (cx + u * w, cy - y * h);
+            const float u = (float) i / 72.0f * 2.0f - 1.0f, y = juce::jlimit (-1.1f, 1.1f, shaper (mode, drive, u));
+            const juce::Point<float> p (cx + u * sx, cy - y * sy);
+            if (i == 0) curve.startNewSubPath (p); else curve.lineTo (p);
         }
-        g.setColour (skc::brass); g.strokePath (p, juce::PathStrokeType (1.8f));
+        g.setColour (kHot.withAlpha (0.3f)); g.strokePath (curve, juce::PathStrokeType (3.4f));
+        g.setColour (kHot); g.strokePath (curve, juce::PathStrokeType (1.3f));
+        // the signal on the curve: a bright dot with a comet tail
+        {
+            const float x = v != nullptr ? juce::jlimit (-1.0f, 1.0f, v->xNow) : std::sin (t * 3.0f) * 0.6f * lvl;
+            const juce::Point<float> p (cx + x * sx, cy - juce::jlimit (-1.1f, 1.1f, shaper (mode, drive, x)) * sy);
+            for (int i = (int) st.trail.size() - 1; i > 0; --i) st.trail[(size_t) i] = st.trail[(size_t) i - 1];
+            st.trail[0] = p; st.n = juce::jmin (st.n + 1, (int) st.trail.size());
+            for (int i = st.n - 1; i >= 0; --i) glowDot (g, st.trail[(size_t) i], 2.0f + 3.0f * (1.0f - (float) i / 9.0f), kHot, 0.5f * (1.0f - (float) i / 9.0f));
+            glowDot (g, p, 7.0f, kHot, 0.7f);
+            g.setColour (skc::text); g.fillEllipse (p.x - 2.0f, p.y - 2.0f, 4.0f, 4.0f);
+        }
+
+        // middle: what comes out, the cycle after the Drive (and the teeth)
+        const juce::Rectangle<float> wb (cb.getRight() + 8.0f, r.getY() + 3.0f, r.getRight() - cb.getRight() - 8.0f - 18.0f, r.getHeight() - 6.0f);
+        {
+            struct Ctx { std::array<float, 61> y; };
+            static thread_local Ctx c2;
+            juce::Path line;
+            const float mid = wb.getCentreY(), amp = wb.getHeight() * 0.42f;
+            for (int i = 0; i <= 60; ++i)
+            {
+                const float u = (float) i / 60.0f;
+                float val = v != nullptr ? cycAt (v->cycPost, u * 1.5f - t * 0.3f) : std::sin (juce::MathConstants<float>::twoPi * u * 1.5f);
+                val = juce::jlimit (-1.0f, 1.0f, val);
+                const float y = mid - val * amp * (0.35f + 0.65f * lvl);
+                c2.y[(size_t) i] = y;
+                if (i == 0) line.startNewSubPath (wb.getX() + u * wb.getWidth(), y); else line.lineTo (wb.getX() + u * wb.getWidth(), y);
+            }
+            g.setColour (skc::border.withAlpha (0.6f)); g.drawHorizontalLine ((int) mid, wb.getX(), wb.getRight());
+            g.setColour (kRed.withAlpha (0.25f + 0.3f * edge)); g.strokePath (line, juce::PathStrokeType (3.2f));
+            g.setColour (kHot); g.strokePath (line, juce::PathStrokeType (1.2f));
+            edgeSpikes (g, wb, edge, t, [] (float u, void* c) { return static_cast<Ctx*> (c)->y[(size_t) juce::jlimit (0, 60, (int) (u * 60.0f))]; }, &c2);
+        }
+
+        // right: the two compressors, gain reduction hanging from the top
+        {
+            const float sq = v != nullptr ? juce::jlimit (0.0f, 1.0f, -v->grSqueeze / 18.0f) : 0.0f, gl = v != nullptr ? juce::jlimit (0.0f, 1.0f, -v->grGlue / 12.0f) : 0.0f;
+            const float bx = r.getRight() - 14.0f, by = r.getY() + 3.0f, bh = r.getHeight() - 6.0f;
+            const bool sqOn = pv (pSqueeze) > 0.5f, glOn = pv (pGlue) > 0.5f;
+            for (int k = 0; k < 2; ++k)
+            {
+                const float x = bx + (float) k * 7.0f, a = k == 0 ? sq : gl;
+                g.setColour (skc::border.withAlpha (0.9f)); g.fillRect (x, by, 4.0f, bh);
+                g.setColour ((k == 0 ? sqOn : glOn) ? kRed.withAlpha (0.9f) : skc::dim.withAlpha (0.4f)); g.fillRect (x, by, 4.0f, juce::jmax (1.0f, a * bh));
+            }
+        }
     }
 }
 
@@ -172,6 +444,7 @@ void CataclysmMap::tick()
     const float dt = 1.0f / 30.0f;
     time += dt;
     if (typed.copyView (view)) haveView = true;
+    if (onFrame) onFrame();
     if (! haveView) { repaint(); return; }
     levelSm += (view.level - levelSm) * 0.25f;
     shake += (view.outLevel - shake) * 0.3f;
@@ -326,33 +599,37 @@ CataclysmEditor::CataclysmEditor (CataclysmProcessor& p)
         b->onClick = [this] { flip (pSubOct); };
         subButton = plate (std::move (b), { 724, 112, 124, 26 });
     }
+    plate (std::make_unique<sk::ui::Row> (proc, pWidth, "Width"), { 594, 146, 222, 26 });
+    plate (std::make_unique<sk::ui::Row> (proc, pCavern, "Cavern"), { 594, 176, 222, 26 });
     {
         auto gear = std::make_unique<GearButton>();
-        gear->setTooltip ("More: fixed note, folding, quantize and key, detection, the follower's window and curve, filter follow, top cut, cavern time, dry lows cut, ceiling.");
+        gear->setTooltip ("More: fixed note, folding, quantize and key, detection, look-ahead, the follower's window and curve, hit sensitivity and drop time, filter follow, resonance, sub warmth, top cut, cavern time, dry lows cut, ceiling.");
         gear->onClick = [this] { openExtras(); };
         gearButton = plate (std::move (gear), { 824, 182, 24, 24 });
     }
 
     // ---- the four cards
     const PV pv = [this] (int i) { return typed.getParam (i); };
-    auto art = [this, pv] (int which)
+    auto dirt = std::make_shared<DirtState>();
+    auto art = [this, pv, dirt] (int which)
     {
-        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, pv, which] (juce::Graphics& g, juce::Rectangle<float> box)
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, pv, which, dirt] (juce::Graphics& g, juce::Rectangle<float> box)
         {
             const cat::Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
             if (which == 0) artBody (g, box, pv, v);
             else if (which == 1) artPitch (g, box, pv, v);
             else if (which == 2) artFollow (g, box, pv, v);
-            else artDirt (g, box, pv, v);
+            else artDirt (g, box, pv, v, *dirt);
         });
     };
+    map.onFrame = [this] { repaintCardPictures(); };   // the pictures are live: 30 frames a second
 
     wideCard (0, "I THE BODY", "what plays", art (0));
     row (0, pBass, "Bass");
     row (0, pSub, "Sub");
     row (0, pShape, "Shape");
     row (0, pDetune, "Detune");
-    row (0, pWidth, "Width");
+    row (0, pEdge, "Edge");
     row (0, pDry, "Dry");
 
     wideCard (0, "II THE PITCH", "which note", art (1));
@@ -361,21 +638,21 @@ CataclysmEditor::CataclysmEditor (CataclysmProcessor& p)
     row (0, pSpan, "Span");
     row (0, pGlide, "Glide");
     row (0, pConfidence, "Strictness");
-    row (0, pLook, "Look-ahead");
+    row (0, pStability, "Stability");
 
     wideCard (0, "III THE FOLLOW", "how loud", art (2));
     row (0, pFollow, "Follow");
     row (0, pAttack, "Attack");
     row (0, pRelease, "Release");
     row (0, pThresh, "Threshold");
+    row (0, pAuto, "Auto level");
     row (0, pDrop, "Hit drop");
-    row (0, pDropTime, "Drop time");
 
-    wideCard (0, "IV THE DIRT", "and the room", art (3));
+    wideCard (0, "IV THE DIRT", "and the glue", art (3));
     row (0, pDrive, "Drive");
     row (0, pCutoff, "Filter");
-    row (0, pReso, "Resonance");
-    row (0, pCavern, "Cavern");
+    row (0, pSqueeze, "Squeeze");
+    row (0, pGlue, "Glue");
     row (0, pSlam, "Slam");
     row (0, pOutput, "Output");
 

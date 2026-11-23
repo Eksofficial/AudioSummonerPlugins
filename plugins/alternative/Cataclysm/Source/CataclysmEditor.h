@@ -3,13 +3,17 @@
 #include "CataclysmProcessor.h"
 #include "SkUI.h"
 #include <array>
+#include <functional>
+#include <memory>
 
 //==============================================================================
 // The plate of the wide Hand (860 x 212): a seismograph on a cracked floor. In the middle the note it is playing (name, octave and Hz) over the
 // trace of the output (about two seconds, a needle that shakes with the level); cracks run out from the centre as the level rises and
 // shockwave rings leave it on every hit. A dot says whether the pitch tracker is sure. Left: the Type (what makes the bass). Right: the
 // Distortion, TRACK PITCH and SUB OCTAVE. Double-click the plate to switch pitch tracking on or off; the wheel turns Shape. Under the plate
-// four cards: THE BODY, THE PITCH, THE FOLLOW, THE DIRT; the rest is in the gear.
+// four cards: THE BODY, THE PITCH, THE FOLLOW, THE DIRT; the rest is in the gear. The four pictures on the cards are live: the voice's own wave
+// with the sub and the teeth (Edge), a piano roll of the tracked pitch against the note it plays, the level it follows with the Threshold,
+// the Window and the hits, and the Drive curve with the signal sliding on it beside the two compressors' gain reduction.
 class CataclysmMap : public sk::ui::MapBase
 {
 public:
@@ -19,6 +23,7 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
 
+    std::function<void()> onFrame;   // called at 30 Hz (the editor repaints the pictures on the cards)
     const cat::Dsp::View& currentView() const { return view; }
     bool hasView() const { return haveView; }
 

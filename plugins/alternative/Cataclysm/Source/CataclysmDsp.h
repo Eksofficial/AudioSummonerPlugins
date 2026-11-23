@@ -30,7 +30,7 @@
 
 namespace cat
 {
-    constexpr int kScope = 160;
+    constexpr int kScope = 160, kTrail = 96, kCyc = 64;
 
     struct SinTab
     {
@@ -61,17 +61,23 @@ namespace cat
     inline double midiToHz (double m) { return 440.0 * std::pow (2.0, (m - 69.0) / 12.0); }
 
     //==========================================================================
-    // YIN on a copy of the low band, decimated to about 4 kHz. Feeds a median of the last three estimates.
+    // YIN on a copy of the low band, decimated to about 4 kHz, every 10 ms.
+    // Four window lengths (32, 50, 80 and 120 ms): the shortest one that holds 2.4 periods of the note decides, so a note change is
+    // heard in about 30 ms and a very low note still gets a long window. A found period is checked an octave down (a strong second
+    // harmonic must not win over the fundamental). Then a stability stage: a small move follows at once, a jump must be seen again
+    // (twice, three times for an octave jump) before the pitch changes; after silence the first note is taken as it comes.
     struct Tracker
     {
-        static constexpr int N = 1024, W = 320, Hop = 80;
+        static constexpr int N = 1024, Hop = 40, NW = 4;
+        static constexpr int Wl[NW] = { 128, 200, 320, 480 };
 
         void prepare (double sr)
         {
             dec = std::max (1, (int) std::lround (sr / 4000.0));
             dsr = sr / dec;
-            maxLag = std::min (N - W - 2, (int) (dsr / 22.0));
+            maxLag = std::min (N - Wl[NW - 1] - 2, (int) (dsr / 22.0));
             setDetect (sr, detectHz, true);
+            hp.highpass (sr, 22.0, 0.7071);
             reset();
         }
         void setDetect (double sr, double hz, bool force = false)
@@ -84,10 +90,11 @@ namespace cat
         void reset()
         {
             buf.fill (0.0f); pos = 0; acc = 0; accSum = 0.0; hop = 0;
-            f0 = 0.0; conf = 0.0; voiced = false; hn = 0; fMed = 0.0;
-            lp[0].reset(); lp[1].reset();
+            f0 = 0.0; conf = 0.0; voiced = false; fMed = 0.0; have = false; pending = 0; miss = 0;
+            lp[0].reset(); lp[1].reset(); hp.reset();
         }
-        inline double filter (double x) { return lp[1].process (lp[0].process (x)); }
+        // the low band of x (what the level and the pitch are read from)
+        inline double filter (double x) { return lp[1].process (lp[0].process (hp.process (x))); }
         inline void push (double low)
         {
             accSum += low;
@@ -101,68 +108,160 @@ namespace cat
         }
 
         double f0 = 0.0, fMed = 0.0, conf = 0.0, thr = 0.18, detectHz = 500.0;
+        int stabNeed = 1;          // 0..3: extra sightings a jump needs (Pitch Stability)
         bool voiced = false;
 
     private:
-        void analyse()
+        // the normalised difference for a window of W samples and lags up to tm (newest samples)
+        void diff (int len, int W, int tm)
         {
-            const int len = W + maxLag;
-            double e = 0.0;
-            for (int j = 0; j < len; ++j)
-            {
-                x[(size_t) j] = buf[(size_t) ((pos - len + j) & (N - 1))];
-                if (j < W) e += x[(size_t) j] * x[(size_t) j];
-            }
-            if (e / W < 1.0e-8) { voiced = false; return; }
-
+            const int o = len - (W + tm);
             double running = 0.0;
             cmnd[0] = 1.0;
-            for (int t = 1; t <= maxLag; ++t)
+            for (int t = 1; t <= tm; ++t)
             {
                 double d = 0.0;
-                for (int j = 0; j < W; ++j) { const double df = x[(size_t) j] - x[(size_t) (j + t)]; d += df * df; }
+                for (int j = 0; j < W; ++j) { const double df = x[(size_t) (o + j)] - x[(size_t) (o + j + t)]; d += df * df; }
                 running += d;
                 cmnd[(size_t) t] = running > 1.0e-12 ? d * t / running : 1.0;
             }
-            int best = -1;
-            for (int t = minLag; t < maxLag; ++t)
-                if (cmnd[(size_t) t] < thr)
+        }
+        int firstDip (int tm, double th) const
+        {
+            for (int t = minLag; t < tm; ++t)
+                if (cmnd[(size_t) t] < th)
                 {
-                    best = t;
-                    while (best + 1 < maxLag && cmnd[(size_t) (best + 1)] < cmnd[(size_t) best]) ++best;
-                    break;
+                    int b = t;
+                    while (b + 1 < tm && cmnd[(size_t) (b + 1)] < cmnd[(size_t) b]) ++b;
+                    return b;
                 }
-            if (best < 0) { voiced = false; return; }
-
+            return -1;
+        }
+        double refine (int best, int tm) const
+        {
             double tau = best;
-            if (best > 1 && best < maxLag)
+            if (best > 1 && best < tm)
             {
                 const double a = cmnd[(size_t) (best - 1)], b = cmnd[(size_t) best], c = cmnd[(size_t) (best + 1)];
                 const double den = a - 2.0 * b + c;
                 if (std::abs (den) > 1.0e-9) tau += sk::clampd (0.5 * (a - c) / den, -1.0, 1.0);
             }
-            f0 = dsr / tau;
-            conf = 1.0 - cmnd[(size_t) best];
-            voiced = true;
-
-            // median of the last three, in log pitch
-            hist[(size_t) (hn % 3)] = std::log2 (f0);
-            ++hn;
-            if (hn >= 3)
-            {
-                double a = hist[0], b = hist[1], c = hist[2];
-                const double med = std::max (std::min (a, b), std::min (std::max (a, b), c));
-                fMed = std::pow (2.0, med);
-            }
-            else fMed = f0;
+            return tau;
         }
 
-        sk::Biquad lp[2];
+        void analyse()
+        {
+            const int len = Wl[NW - 1] + maxLag;
+            double e = 0.0;
+            for (int j = 0; j < len; ++j)
+            {
+                x[(size_t) j] = buf[(size_t) ((pos - len + j) & (N - 1))];
+                if (j >= len - 160) e += x[(size_t) j] * x[(size_t) j];
+            }
+            if (e / 160.0 < 1.0e-8) { lost(); return; }
+
+            double tau = 0.0, c = 0.0;
+            int usedW = -1;
+            for (int w = 0; w < NW && usedW < 0; ++w)
+            {
+                const int W = Wl[w];
+                const int tm = std::min (maxLag, (int) (0.42 * W));
+                if (tm <= minLag + 2) continue;
+                diff (len, W, tm);
+                const int b = firstDip (tm, thr);
+                if (b < 0) continue;
+                tau = refine (b, tm); c = 1.0 - cmnd[(size_t) b]; usedW = w;
+            }
+            if (usedW < 0) { lost(); return; }
+
+            // an octave down: a longer window may show that twice the period is just as good
+            for (int w = usedW + 1; w < NW; ++w)
+            {
+                const int W = Wl[w], tm = std::min (maxLag, (int) (0.42 * W));
+                const int t2 = (int) std::lround (2.0 * tau);
+                if (t2 + 2 > tm) continue;
+                diff (len, W, tm);
+                int b = t2;
+                for (int t = std::max (minLag, t2 - 2); t <= std::min (tm - 1, t2 + 2); ++t) if (cmnd[(size_t) t] < cmnd[(size_t) b]) b = t;
+                const double c2 = cmnd[(size_t) b];
+                int bt = (int) std::lround (tau);
+                for (int t = std::max (minLag, bt - 2); t <= std::min (tm - 1, bt + 2); ++t) if (cmnd[(size_t) t] < cmnd[(size_t) bt]) bt = t;
+                if (c2 < thr && c2 + 0.06 < cmnd[(size_t) bt]) { tau = refine (b, tm); c = 1.0 - c2; }
+                break;
+            }
+
+            f0 = dsr / tau;
+            conf = c;
+            voiced = true;
+            miss = 0;
+            stabilise (std::log2 (f0));
+        }
+
+        void lost()
+        {
+            voiced = false;
+            if (++miss > 12) { have = false; pending = 0; }   // after 120 ms of nothing the next note is taken as it comes
+        }
+
+        void stabilise (double lg)
+        {
+            if (! have) { stable = lg; have = true; pending = 0; }
+            else
+            {
+                const double ac = std::abs (1200.0 * (lg - stable));
+                if (ac <= 200.0) { stable += (lg - stable) * 0.6; pending = 0; }
+                else
+                {
+                    const bool octave = std::abs (ac - 1200.0) < 120.0 || std::abs (ac - 2400.0) < 120.0;
+                    const int need = 1 + stabNeed + (octave ? 1 : 0);
+                    if (pending > 0 && std::abs (1200.0 * (lg - pendingLg)) < 100.0) { ++pending; pendingLg = lg; }
+                    else { pending = 1; pendingLg = lg; }
+                    if (pending >= need) { stable = pendingLg; pending = 0; }
+                }
+            }
+            fMed = std::pow (2.0, stable);
+        }
+
+        sk::Biquad lp[2], hp;
         std::array<float, N> buf {};
         std::array<double, N> x {}, cmnd {};
-        double hist[3] = { 0, 0, 0 };
-        double accSum = 0.0, dsr = 4000.0;
-        int pos = 0, acc = 0, hop = 0, dec = 12, minLag = 8, maxLag = 180, hn = 0;
+        double accSum = 0.0, dsr = 4000.0, stable = 5.0, pendingLg = 5.0;
+        int pos = 0, acc = 0, hop = 0, dec = 12, minLag = 8, maxLag = 180, pending = 0, miss = 0;
+        bool have = false;
+    };
+
+    //==========================================================================
+    // A feed-forward compressor in dB with a soft knee, a ripple-free peak detector (a bass sine must not be followed wave by wave),
+    // and, optionally, a release that quickens with the depth (a bus glue).
+    struct Comp
+    {
+        double thr = 0.0, ratio = 1.0, knee = 6.0, makeupDb = 0.0, aC = 0.1, rC = 0.001, relFast = 0.01, relSlow = 0.001, pkFall = 0.999;
+        double gr = 0.0, pk = 0.0;   // gr: the gain reduction now, in dB (never above 0)
+        bool adaptive = false;
+
+        void setTimes (double sr, double attackMs, double releaseMs, double fastMs = 0.0, double slowMs = 0.0)
+        {
+            aC = 1.0 - sk::timeCoef (attackMs * 0.001, sr);
+            rC = 1.0 - sk::timeCoef (releaseMs * 0.001, sr);
+            adaptive = fastMs > 0.0;
+            if (adaptive) { relFast = 1.0 - sk::timeCoef (fastMs * 0.001, sr); relSlow = 1.0 - sk::timeCoef (slowMs * 0.001, sr); }
+            pkFall = sk::timeCoef (0.030, sr);
+        }
+        void reset() { gr = 0.0; pk = 0.0; }
+        inline double process (double det)
+        {
+            pk = std::max (det, pk * pkFall);
+            const double over = 20.0 * std::log10 (pk + 1.0e-9) - thr;
+            const double sl = 1.0 - 1.0 / ratio;
+            double g;
+            if (2.0 * over < -knee) g = 0.0;
+            else if (2.0 * std::abs (over) <= knee) { const double q = over + knee * 0.5; g = -sl * q * q / (2.0 * knee); }
+            else g = -sl * over;
+            double rc = rC;
+            if (adaptive) rc = relSlow + (relFast - relSlow) * std::min (1.0, -gr / 8.0);
+            gr += (g - gr) * (g < gr ? aC : rc);
+            return std::pow (10.0, (gr + makeupDb) / 20.0);
+        }
     };
 
     //==========================================================================
@@ -175,6 +274,11 @@ namespace cat
             bool voiced = false, tracking = true;
             int hits = 0, type = 0, scopePos = 0;
             std::array<float, 2 * kScope> scope {};
+            // 1.4.0: what the four card pictures draw
+            std::array<float, kTrail> trMidi {}, trRaw {}, trEnv {}, trLvl {}, trHit {};   // about 3 s, a point every 31 ms
+            int trPos = 0;
+            std::array<float, kCyc> cycBody {}, cycPost {};                                 // one cycle of the voice, before and after the drive
+            float grSqueeze = 0.0f, grGlue = 0.0f, edgeNow = 0.0f, xNow = 0.0f, topDb = -12.0f, subLevel = 0.0f, bodyLevel = 0.0f;
         };
 
         //======================================================================
@@ -195,6 +299,11 @@ namespace cat
             dcC = std::exp (-sk::twoPi * 8.0 / sr);
             cL = 1.0 - sk::timeCoef (0.0015, sr);
             cLo.lowpass (sr, 140.0, 0.7071);
+            trailStep = std::max (1, (int) (sr / 32.0));
+            pkFall = sk::timeCoef (0.012, sr);
+            biteC = sk::timeCoef (0.07, sr);
+            edHp.highpass (sr, 120.0, 0.7071); edHp2.highpass (sr, 120.0, 0.7071); edLp.lowpass (sr, 1000.0, 0.7071); edLp2.lowpass (sr, 1600.0, 0.7071);
+            for (auto& b : glueHp) b.highpass (sr, 90.0, 0.7071);
             reseed();
             reset();
             applied = false;
@@ -207,7 +316,12 @@ namespace cat
             for (auto& b : flt) b.reset();
             for (auto& b : bp) b.reset();
             for (auto& b : dryHp) b.reset();
-            cLo.reset(); toneBq.reset();
+            cLo.reset(); toneBq.reset(); toneBq2.reset(); edHp.reset(); edHp2.reset(); edLp.reset(); edLp2.reset();
+            for (auto& b : glueHp) b.reset();
+            sq.reset(); glue.reset();
+            pk = 0.0; pkHold = 0; refDb = -60.0; biteEnv = 0.0; edgeNowV = 0.0; xNowV = 0.0;
+            cycBody.fill (0.0f); cycPost.fill (0.0f);
+            trMidi.fill (0.0f); trRaw.fill (-1.0f); trEnv.fill (0.0f); trLvl.fill (0.0f); trHit.fill (0.0f); trPos = 0; trailCnt = 0; hitSince = 0.0f;
             env = eFast = eSlow = 0.0; Lsm = 0.0; gateOpen = false; hold = 0;
             ph = phS = phB = phC = 0.0; phR = phP1 = phP2 = phM1 = phM2 = 0.0; lfo1 = lfo2 = 0.0; chPh1 = chPh2 = 0.0;
             dropEnv = 0.0; boomEnv = 0.0; clickEnv = 0.0; hitAmp = 0.5;
@@ -251,6 +365,26 @@ namespace cat
             lookSamples = (int) (kLookSecs[juce_clamp ((int) std::lround (p[pLook]), 0, 3)] * sr);
 
             trk.thr = 0.28 - 0.2 * (p[pConfidence] * 0.01);
+            trk.stabNeed = (int) std::lround (p[pStability] * 0.03);
+
+            // Squeeze (on the bass alone) and Glue (on the bass and your sound, deaf below 90 Hz)
+            {
+                const double a = p[pSqueeze] * 0.01;
+                sqOn = a > 0.001;
+                sq.thr = -6.0 - 24.0 * a; sq.ratio = 1.8 + 7.2 * a; sq.knee = 8.0;
+                sq.makeupDb = 0.6 * (-sq.thr) * (1.0 - 1.0 / sq.ratio);
+                sq.setTimes (sr, 4.0, 120.0 - 60.0 * a);
+                const double g = p[pGlue] * 0.01;
+                glueOn = g > 0.001;
+                glue.thr = -6.0 - 18.0 * g; glue.ratio = 1.4 + 2.6 * g; glue.knee = 10.0;
+                glue.makeupDb = 0.5 * (-glue.thr) * (1.0 - 1.0 / glue.ratio);
+                glue.setTimes (sr, 30.0 - 15.0 * g, 400.0, 60.0, 400.0);
+                if (! sqOn) sq.reset();
+                if (! glueOn) glue.reset();
+            }
+            edgeAmt = p[pEdge] * 0.01;
+            subWarm = p[pSubWarm] * 0.01;
+            autoAmt = p[pAuto] * 0.01;
             trk.setDetect (sr, p[pDetect]);
 
             const double aS = p[pAttack] * 0.001, rS = p[pRelease] * 0.001;
@@ -276,7 +410,7 @@ namespace cat
             const double q2 = 0.5 + p[pReso] * 0.01 * 8.0;
             filtQ = q2;
             filtComp = 1.0 / (1.0 + 0.18 * (q2 - 0.7));
-            toneBq.lowpass (sr, p[pTone], 0.7071);
+            toneBq.lowpass (sr, p[pTone], 0.7071); toneBq2.lowpass (sr, p[pTone], 0.7071);   // 24 dB per octave
 
             fdn.set (1.0 + 1.2 * std::min (1.0, p[pCavTime] / 6.0), p[pCavTime], 2200.0, 1.0);
             slam.set (p[pSlam] * 0.01, 0.6 * p[pSlam] * 0.01, 0.5 * p[pSlam] * 0.01, 0.8 * p[pSlam] * 0.01);
@@ -296,9 +430,13 @@ namespace cat
             if (tracking) trk.push (low);
             const double det = p[pFollowSrc] > 0.5 ? x : low;
             const double a = std::abs (det);
-            env += (a - env) * (a > env ? aC : rC);
-            eFast += (a - eFast) * (a > eFast ? fastA : fastR);
-            eSlow += (a - eSlow) * (a > eSlow ? slowA : slowR);
+            // a peak that holds for half a period of the note and then falls quickly: no ripple at twice the frequency of a low sine
+            if (a >= pk) { pk = a; pkHold = holdSamples; }
+            else if (pkHold > 0) --pkHold;
+            else pk *= pkFall;
+            env += (pk - env) * (pk > env ? aC : rC);
+            eFast += (pk - eFast) * (pk > eFast ? fastA : fastR);
+            eSlow += (pk - eSlow) * (pk > eSlow ? slowA : slowR);
 
             double trig = 0.0;
             if (--ctl <= 0) { ctl = kCtl; trig = control(); }
@@ -316,9 +454,11 @@ namespace cat
                 dropEnv = 1.0;
                 boomEnv = 1.0;
                 clickEnv = 1.0;
+                biteEnv = 1.0;
+                hitSince = 1.0f;
                 ++hits;
             }
-            dropEnv *= dropC; boomEnv *= boomC; clickEnv *= clickC;
+            dropEnv *= dropC; boomEnv *= boomC; clickEnv *= clickC; biteEnv *= biteC;
             if (dropEnv < 1.0e-5) dropEnv = 0.0;
             if (boomEnv < 1.0e-5) boomEnv = 0.0;
 
@@ -328,19 +468,35 @@ namespace cat
             const double L = type == tBoom ? boomEnv * (0.4 + 0.6 * hitAmp) : Ld;
             Lcur = L;
 
-            const double body = gen (f, L) * L;
-            // the sub: a clean sine
+            const double genOut = gen (f, L);
+            const double body = genOut * L;
+            cycBody[(size_t) ((int) (ph * kCyc) & (kCyc - 1))] += (float) ((genOut - cycBody[(size_t) ((int) (ph * kCyc) & (kCyc - 1))]) * 0.25);
+
+            // the sub: a clean sine, warmed with a little third and second harmonic if you ask
             phS += f * (p[pSubOct] > 0.5 ? 0.5 : 1.0) / sr;
             phS -= std::floor (phS);
-            const double sub = sinT (phS) * L * gSub;
+            const double s1 = sinT (phS);
+            const double subWave = subWarm > 0.001 ? (1.0 - subWarm) * s1 + subWarm * (std::tanh (2.6 * s1) * 1.0057 + 0.2 * sinT (2.0 * phS + 0.25)) * 0.9 : s1;
+            const double sub = subWave * L * gSub;
 
-            // body -> filter -> drive -> top cut -> DC block
-            double y = flt[1].process (flt[0].process (body)) * filtComp;
-            y = distort (y);
-            y = toneBq.process (y);
+            // body -> filter -> drive (+ the edge, in parallel) -> top cut -> DC block
+            const double yf = flt[1].process (flt[0].process (body)) * filtComp;
+            double y = distort (yf);
+            if (edgeAmt > 0.001)
+            {
+                const double amt = std::min (1.4, edgeAmt * (1.0 + biteEnv));
+                const double g = 2.0 + 12.0 * amt, t = std::tanh (g * yf);
+                y += edLp2.process (edLp.process (edHp2.process (edHp.process (t + 0.5 * std::abs (t))))) * 1.0 * amt;
+                edgeNowV = (float) amt;
+            }
+            else edgeNowV = 0.0f;
+            y = toneBq2.process (toneBq.process (y));
             const double yd = y - dcXb + dcC * dcYb; dcXb = y; dcYb = yd; y = yd * gBass;
+            xNowV = (float) yf;
+            cycPost[(size_t) ((int) (ph * kCyc) & (kCyc - 1))] += (float) ((sk::clampd (yd / std::max (L, 0.1), -1.5, 1.5) - cycPost[(size_t) ((int) (ph * kCyc) & (kCyc - 1))]) * 0.25);
 
-            const double bass = y + sub;
+            double bass = y + sub;
+            if (sqOn) bass *= sq.process (std::abs (bass));
 
             // lows mono, highs wide
             const double lo = cLo.process (bass), hi = bass - lo;
@@ -362,10 +518,28 @@ namespace cat
             double dl = dryRing[0].readInt (lookSamples), dr = dryRing[1].readInt (lookSamples);
             if (dryHpOn) { dl = dryHp[0].process (dl); dr = dryHp[1].process (dr); }
 
-            double io[2] = { (bL + dl * gDry) * gOut, (bR + dr * gDry) * gOut };
+            double sumL = bL + dl * gDry, sumR = bR + dr * gDry;
+            if (glueOn)
+            {
+                const double gg = glue.process (std::max (std::abs (glueHp[0].process (sumL)), std::abs (glueHp[1].process (sumR))));
+                sumL *= gg; sumR *= gg;
+            }
+            double io[2] = { sumL * gOut, sumR * gOut };
             lim.process (io, 2);
             out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
+
+            // the trails for the card pictures
+            if (++trailCnt >= trailStep)
+            {
+                trailCnt = 0;
+                trMidi[(size_t) trPos] = (float) hzToMidi (std::pow (2.0, lf));
+                trRaw[(size_t) trPos] = trk.voiced && p[pTrack] > 0.5 ? (float) hzToMidi (trk.f0) : -1.0f;
+                trEnv[(size_t) trPos] = (float) sk::clampd ((envDbNow + 72.0) / 72.0, 0.0, 1.0);
+                trLvl[(size_t) trPos] = (float) Lcur;
+                trHit[(size_t) trPos] = hitSince; hitSince = 0.0f;
+                trPos = (trPos + 1) % kTrail;
+            }
 
             // the trace
             const double m = 0.5 * (io[0] + io[1]);
@@ -397,6 +571,11 @@ namespace cat
             v.type = type;
             v.scopePos = scopeWr;
             v.scope = scopeArr;
+            v.trMidi = trMidi; v.trRaw = trRaw; v.trEnv = trEnv; v.trLvl = trLvl; v.trHit = trHit; v.trPos = trPos;
+            v.cycBody = cycBody; v.cycPost = cycPost;
+            v.grSqueeze = (float) sq.gr; v.grGlue = (float) glue.gr; v.edgeNow = edgeNowV; v.xNow = xNowV;
+            v.topDb = (float) topEffDb;
+            v.subLevel = (float) (Lcur * gSub); v.bodyLevel = (float) (Lcur * gBass);
         }
 
     private:
@@ -489,7 +668,12 @@ namespace cat
             if (! gateOpen && envDbNow > thrDb) gateOpen = true;
             else if (gateOpen && envDbNow < thrDb - 4.0) gateOpen = false;
 
-            const double prop = std::pow (sk::clampd ((envDbNow - thrDb) / std::max (winDb, 1.0), 0.0, 1.0), curveExp);
+            // Auto Level: the full bass sits at the recent loudest part (it falls back at 6 dB a second), not at a fixed level
+            if (envDbNow > refDb) refDb = envDbNow; else refDb -= 6.0 * dt;
+            refDb = std::max (refDb, thrDb + 6.0);
+            const double top = thrDb + winDb;
+            topEffDb = top + autoAmt * (refDb - top);
+            const double prop = std::pow (sk::clampd ((envDbNow - (topEffDb - winDb)) / std::max (winDb, 1.0), 0.0, 1.0), curveExp);
             Ltarget = gateOpen ? (1.0 - follow) + follow * prop : 0.0;
 
             double trig = 0.0;
@@ -501,13 +685,15 @@ namespace cat
             }
 
             // pitch
+            const double inHz = p[pTrack] > 0.5 && trk.fMed > 0.0 ? trk.fMed : std::pow (2.0, lf);
+            holdSamples = (int) sk::clampd (0.55 * sr / inHz, 0.003 * sr, 0.022 * sr);
             double midi = lastMidi;
             if (p[pTrack] > 0.5)
             {
                 if (trk.voiced && gateOpen) { lastMidi = hzToMidi (trk.fMed); midi = lastMidi; }
             }
             else midi = p[pNote];
-            midi = quantise (midi + p[pTranspose]);
+            midi = quantise (midi);
             double f = midiToHz (midi);
             if (p[pFold] > 0.5)
             {
@@ -515,13 +701,13 @@ namespace cat
                 while (f > fCeil && guard++ < 12) f *= 0.5;
                 while (f < fFloor && guard++ < 24) f *= 2.0;
             }
-            f = sk::clampd (f, 18.0, 500.0);
+            f = sk::clampd (f * std::pow (2.0, p[pTranspose] / 12.0), 16.0, 500.0);   // Transpose is after the fold, so it really moves the bass
             const double target = std::log2 (f);
             if (glideS <= 0.001) lf = target;
             else lf += (target - lf) * (1.0 - std::exp (-dt / (glideS * 0.45)));
 
             // the filter
-            const double fc = sk::clampd (p[pCutoff] * std::pow (2.0, p[pFiltFollow] * 0.01 * 4.0 * Lsm), 30.0, 12000.0);
+            const double fc = sk::clampd (p[pCutoff] * std::pow (2.0, p[pFiltFollow] * 0.01 * 3.0 * Lsm), 30.0, 12000.0);
             flt[0].lowpass (sr, fc, 0.7071);
             flt[1].lowpass (sr, fc, filtQ);
 
@@ -698,7 +884,14 @@ namespace cat
 
         Tracker trk;
         sk::Rng rng;
-        sk::Biquad flt[2], bp[2], dryHp[2], cLo, toneBq;
+        sk::Biquad flt[2], bp[2], dryHp[2], cLo, toneBq, toneBq2, edHp, edHp2, edLp, edLp2, glueHp[2];
+        Comp sq, glue;
+        bool sqOn = false, glueOn = false;
+        double edgeAmt = 0.3, subWarm = 0.25, autoAmt = 0.35, pk = 0.0, pkFall = 0.99, biteC = 0.999, biteEnv = 0.0, refDb = -60.0, topEffDb = -12.0;
+        int pkHold = 0, holdSamples = 200, trailStep = 1500, trailCnt = 0, trPos = 0;
+        float edgeNowV = 0.0f, xNowV = 0.0f, hitSince = 0.0f;
+        std::array<float, kTrail> trMidi {}, trRaw {}, trEnv {}, trLvl {}, trHit {};
+        std::array<float, kCyc> cycBody {}, cycPost {};
         sk::Ring lRing, tRing, dryRing[2], chRing;
         sk::Fdn8 fdn;
         sk::Limiter lim;

@@ -2238,6 +2238,10 @@ namespace sk::ui
         // Show one of the pages (e.g. the settings of the game you're playing).
         void selectTab (int index) { if (juce::isPositiveAndBelow (index, numTabs)) showTab (index); }
 
+        // Opt-in, wide Hand: repaint the small pictures on the cards. They repaint only when a setting moves, so a plugin whose pictures
+        // follow its sound calls this from its map's timer (30 Hz). Nothing calls it unless a plugin does.
+        void repaintCardPictures() { for (auto& pg : pages) if (pg.isVisible()) pg.repaint (0, 24, pg.getWidth(), 50); }
+
         void finish()
         {
             if (skc::hand)
