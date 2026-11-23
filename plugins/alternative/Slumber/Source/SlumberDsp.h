@@ -91,7 +91,7 @@ namespace slm
             sPitch.set (sr, 30.0); sSpeed.set (sr, 120.0); sTone.set (sr, 25.0); sReso.set (sr, 25.0);
             sFreeze.set (sr, 60.0); sWobDepth.set (sr, 40.0);
             envIn.set (sr, 0.005, 0.15);
-            followAtk = 1.0 - sk::timeCoef (0.9, sr); followRel = 1.0 - sk::timeCoef (3.0, sr);   // the drone follows the sound slowly
+            followAtk = 1.0 - sk::timeCoef (0.06, sr); followRel = 1.0 - sk::timeCoef (0.5, sr);   // the drone follows the sound (0.7.1: 60 ms up, 0.5 s down; was 0.9 s and 3 s)
             wobSlew.c = sk::lpCoef (300.0, sr);
             dRnd.set (sr, 1.0);
             prm.fill (0.0f);
@@ -171,7 +171,7 @@ namespace slm
             const double noiseAmt = sNoise.next (noiseT), driveAmt = sDrive.next (driveT);
             const double semis = sPitch.next (pitchT), toneS = sTone.next (toneT), resoS = sReso.next (resoT);
             const double wobD = sWobDepth.next (wobDepthT);
-            // the drone's level follows the input's: a slow peak follower (about 1 s up, 3 s down), mapped -60 dBFS to 0 and -20 dBFS to 1
+            // the drone's level follows the input's: a peak follower (0.7.1: about 60 ms up, 0.5 s down), mapped -60 dBFS to 0 and -20 dBFS to 1
             {
                 const double a = std::max (std::abs (dryL), std::abs (dryR));
                 followEnv += (a - followEnv) * (a > followEnv ? followAtk : followRel);

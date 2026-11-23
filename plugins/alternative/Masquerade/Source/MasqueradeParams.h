@@ -13,7 +13,7 @@
 
 namespace mum
 {
-    constexpr int kMaxTakes = 16;
+    constexpr int kMaxTakes = 8;   // 1.8.0: at most 8 takes (was 16)
 
     enum ParamIndex
     {
@@ -109,7 +109,7 @@ namespace mum
         sk::toggle ("track",     "Pitch Tracking", true),
         sk::cont   ("sibilance", "Sibilance",   -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("plosive",   "Plosives",    -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::cont   ("emotion",   "Mood Intensity", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("emotion",   "Mood Intensity", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),   // 1.8.0: default 100 (was 0, which made the four sliders do nothing until it was raised)
         sk::cont   ("emPanic",   "Calm - Panicked",   -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("emInjured", "Healthy - Injured", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("emTired",   "Fresh - Exhausted", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
@@ -169,12 +169,12 @@ namespace mum
             charPreset ("Ghost-ish",         12),
             charPreset ("Robot-ish",         13),
             charPreset ("Tavern Walla 8",     6, { { pTakes, 8 },  { pVariation, 80 }, { pRate, 1.04f }, { pJitter, 35 }, { pSeed, 8 } }),
-            charPreset ("Tavern Walla 16",    6, { { pTakes, 16 }, { pVariation, 90 }, { pRate, 1.04f }, { pJitter, 40 }, { pSeed, 16 } }),
+            charPreset ("Tavern Walla Wide",  6, { { pTakes, 8 }, { pVariation, 90 }, { pRate, 1.04f }, { pJitter, 40 }, { pSeed, 16 } }),
             charPreset ("Guards Shout",       5, { { pTakes, 6 },  { pVariation, 55 }, { pTone, 25 }, { pRate, 1.0f }, { pJitter, 25 }, { pSeed, 6 } }),
             charPreset ("Village Gossip",     1, { { pTakes, 8 },  { pVariation, 70 }, { pRate, 1.1f }, { pIntonation, 130 }, { pSeed, 21 } }),
-            charPreset ("Goblin Horde",       8, { { pTakes, 16 }, { pVariation, 85 }, { pSeed, 66 } }),
+            charPreset ("Goblin Horde",       8, { { pTakes, 8 }, { pVariation, 85 }, { pSeed, 66 } }),
             charPreset ("Ogre Grumbles",      9, { { pTakes, 6 },  { pVariation, 50 }, { pRate, 0.78f }, { pSeed, 3 } }),
-            charPreset ("Market Crowd",       7, { { pTakes, 12 }, { pVariation, 90 }, { pPitch, 0.0f }, { pFormant, 0.0f }, { pSeed, 12 } }),
+            charPreset ("Market Crowd",       7, { { pTakes, 8 }, { pVariation, 90 }, { pPitch, 0.0f }, { pFormant, 0.0f }, { pSeed, 12 } }),
             charPreset ("Soldiers March",     5, { { pTakes, 8 },  { pVariation, 45 }, { pIntonation, 60 }, { pJitter, 20 }, { pSeed, 44 } }),
             charPreset ("Ghostly Chorus",    12, { { pTakes, 8 },  { pVariation, 60 }, { pSeed, 13 } }),
             charPreset ("Children Playing",   4, { { pTakes, 8 },  { pVariation, 70 }, { pSeed, 7 } }),
@@ -204,7 +204,7 @@ namespace mum
             case pMatch: return "Keeps the speech loudness of every take (and of the live output) the same as your line.";
             case pOutput: return "Output level, before the ceiling.";
             case pCeiling: return "A look-ahead limiter at the end: the output never goes above this.";
-            case pEmotion: return "How much of the mood below is applied to the voice (0 = none, the voice is as it was). The mood moves the pitch, speed, breath, tone, melody and wobble together the way a feeling does, and adds a tremor and an unevenness of the voice's own pitch. Try Panicked with Intensity 70 on a calm line.";
+            case pEmotion: return "How much of the mood below is applied to the voice (0 = none, the voice is as it was; 100 by default, so the four sliders work at once). The mood moves the pitch, speed, breath, tone, melody and wobble together the way a feeling does, and adds a tremor and an unevenness of the voice's own pitch. Try Panicked with Intensity 70 on a calm line.";
             case pEmPanic: return "Calm to Panicked: panicked is higher, faster, breathier and shakier, with a tremor in the pitch; calm is a little slower and steadier.";
             case pEmInjured: return "Healthy to Injured: injured is slower and lower, breathy, duller, with a trembling, uneven pitch.";
             case pEmTired: return "Fresh to Exhausted: exhausted is slower, lower, breathy and flat (less speech melody), a little duller.";

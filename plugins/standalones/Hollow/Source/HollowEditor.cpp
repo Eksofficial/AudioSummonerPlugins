@@ -357,17 +357,20 @@ void SpeakerView::paint (juce::Graphics& g)
     const Spk spks[7] = { { "L", hollow::OutL }, { "R", hollow::OutR }, { "C", hollow::OutC }, { "Ls", hollow::OutLs },
                           { "Rs", hollow::OutRs }, { "Lsr", hollow::OutLsr }, { "Rsr", hollow::OutRsr } };
     const float cell = (b.getWidth() - 24.0f) / 7.0f;
+    // only the speakers the track really has show a level (1.12.0: on a stereo track all seven lit, though only two of them exist)
+    const int nOut = proc.outputChannels();
+    auto exists = [nOut] (int i) { return nOut >= 7 || (nOut >= 5 ? i != 5 && i != 6 : (nOut == 4 ? (i == 0 || i == 1 || i == 3 || i == 4) : (nOut == 2 ? i < 2 : i == 0))); };
     for (int i = 0; i < 7; ++i)
     {
-        const float db = view.outPeakDb[spks[i].engineCh];
+        const float db = exists (i) ? view.outPeakDb[spks[i].engineCh] : -120.0f;
         const float f = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
         const float cx = 12.0f + cell * ((float) i + 0.5f);
         const juce::Rectangle<float> bar (cx - 9.0f, 24.0f, 18.0f, 34.0f);
         g.setColour (fab::barBg);
         g.fillRoundedRectangle (bar, 3.0f);
         g.setColour (i < 3 ? fab::blue : (i < 5 ? fab::teal : fab::violet));
-        g.fillRoundedRectangle (bar.withTop (bar.getBottom() - std::max (2.0f, bar.getHeight() * f)), 3.0f);
-        g.setColour (fab::dim);
+        if (exists (i)) g.fillRoundedRectangle (bar.withTop (bar.getBottom() - std::max (2.0f, bar.getHeight() * f)), 3.0f);
+        g.setColour (exists (i) ? fab::dim : fab::dim.withAlpha (0.35f));
         g.setFont (fab::caps (8.5f));
         g.drawText (spks[i].name, juce::Rectangle<float> (cx - cell * 0.5f, 60.0f, cell, 14.0f), juce::Justification::centred, false);
     }

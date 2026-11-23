@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.4.3 | Gauntlet | 1.13.4 |
-| Upmix71 | 1.6.5 | Castbound | 1.12.3 |
+| QuickSolo71 | 1.4.3 | Gauntlet | 1.13.5 |
+| Upmix71 | 1.6.5 | Castbound | 1.12.4 |
 | Matterize | 1.5.6 | Leviathan | 1.11.9 |
 | Warband | 1.7.1 | Loot | 2.2.4 |
-| Beastiary | 1.13.3 | Lich | 1.18.0 |
-| Siegecraft | 2.3.3 |  |  |
-| Haunt | 1.4.1 | Portal | 1.14.4 |
+| Beastiary | 1.13.4 | Lich | 1.18.1 |
+| Siegecraft | 2.3.4 |  |  |
+| Haunt | 1.4.1 | Portal | 1.14.5 |
 | Incant | 1.3.1 | Gnomicide | 1.7.5 |
 | Hearth | 1.5.1 | Mimic | 1.10.5 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.5 |
@@ -40,15 +40,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.4.4 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.8.5 |
-| Legion | 3.3.3 | Corruption | 1.8.8 |
+| Legion | 3.3.4 | Corruption | 1.8.8 |
 | Inferno | 1.6.0 | Congregation | 1.9.7 |
-| Liturgy | 1.11.4 | Ono | 1.8.8 |
-| Harbinger | 1.16.4 | Grindstone | 1.9.7 |
+| Liturgy | 1.11.5 | Ono | 1.8.8 |
+| Harbinger | 1.16.5 | Grindstone | 1.9.7 |
 | | | Tongues | 1.8.8 |
 | | | Ouroboros | 1.10.7 |
-| | | Farcall | 2.7.5 |
+| | | Farcall | 2.7.6 |
 | | | Penrose | 1.7.7 |
-| | | Changeling | 1.10.1 |
+| | | Changeling | 1.10.2 |
 | | | Wayfarer | 1.7.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,42 +56,51 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.8.1 |
 | | | Undercroft | 1.8.7 |
 | | | Conflux | 1.17.5 |
-| | | Vessel | 1.14.0 |
-| | | Exorcist | 1.4.4 |
-| | | Herald | 1.2.5 |
-| | | Coven | 1.5.6 |
-| | | Masquerade | 1.7.0 |
+| | | Vessel | 1.14.1 |
+| | | Exorcist | 1.4.5 |
+| | | Herald | 1.2.6 |
+| | | Coven | 1.5.7 |
+| | | Masquerade | 1.8.0 |
 | | | Aether | 1.7.0 |
-| | | Reaver | 1.7.0 |
+| | | Reaver | 1.7.1 |
 | | | Revenant | 1.6.8 |
-| | | Slumber | 0.8.6 |
-| | | Canopy | 1.3.0 |
+| | | Slumber | 0.9.0 |
+| | | Canopy | 1.3.1 |
 | | | Leyline | 1.2.6 |
 | | | Hallmark | 1.1.7 |
 | | | BellOfSilence | 1.3.8 |
 | | | Aeolus | 1.3.0 |
 | | | Temper | 1.1.8 |
 | | | Shroom | 1.2.8 |
-| | | Rift | 1.1.5 |
+| | | Rift | 1.2.0 |
 | | | Fracture | 1.0.4 |
 | | | Tumbler | 1.0.5 |
-| | | Dwindling | 1.0.4 |
+| | | Dwindling | 1.1.0 |
 | | | Augur | 2.1.0 |
-| | | Puppeteer | 1.4.5 |
-| | | Whorl | 1.2.0 |
-| | | Atlas | 1.6.0 |
-| | | Cataclysm | 1.0.1 |
+| | | Puppeteer | 1.4.6 |
+| | | Whorl | 1.2.1 |
+| | | Atlas | 1.7.0 |
+| | | Cataclysm | 1.1.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.5 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.5 | | |
 | Apothecary | 1.3.5 | | |
-| Masonry | 1.12.7 | | |
-| Hollow | 1.11.5 | | |
+| Masonry | 1.13.0 | | |
+| Hollow | 1.12.0 | | |
 | Pan71 | 1.6.2 | Sieve | 1.8.8 |
-| Conjure | 1.13.3 | | |
+| Conjure | 1.13.4 | | |
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Cataclysm 1.1.0, Dwindling 1.1.0, Masquerade 1.8.0, Rift 1.2.0, Slumber 0.9.0, Hollow 1.12.0, Masonry 1.13.0, Atlas 1.7.0 (2026-11-23; engines tested offline on synthetic sounds; every editor change is NOT compiled (no JUCE here); not heard)
+- **Cataclysm 1.1.0:** quieter by default (Output -9 dB, was 0; Bass 55, was 70; Sub 45, was 60: it adds to the sound, like Slumber's bed). It is a wide Hand now (a Rite had too many settings): the plate is the seismograph with the Type and Distortion lists and TRACK PITCH and SUB OCTAVE; four cards (THE BODY, THE PITCH, THE FOLLOW, THE DIRT); the gear has the rest (fixed note, fold, quantize, key, detection, window, curve, hit sensitivity, filter follow, top cut, cavern time, dry lows cut, ceiling, follow source).
+- **Dwindling 1.1.0:** Machine is the default Mode. Ten Noise Types (Auto, Static, Pink Hiss, Mains Hum, Buzz, Crackle, Whine, Sparks, Rattle, Wind; every one finite and audible on silence in both modes) and eight presets that use them. A wide Hand now (a bigger window): the gauge and the Course on the plate with the Mode, Device, Course and Noise lists, RUN, REPAIR, ARM INPUT and the drag chip for the exports; three cards (THE COURSE, THE DAMAGE, THE END). Drop a sound on the plate to keep it.
+- **Masquerade 1.8.0:** at most 8 takes (was 16; the presets that used more use 8). The mood panel did nothing because Mood Intensity defaulted to 0: it defaults to 100 now, so the four sliders work at once. (Takes already rendered do not change: render again.)
+- **Rift 1.2.0:** the width curve widens a mono source: a really mono sound (within a fraction of a dB) gets the decorrelated copy as sides in every band the curve makes wider than 1, where before it had no sides to scale and only Conjure did anything. A mono track (one channel) still has nowhere to put sides: use it on a stereo track.
+- **Slumber 0.9.0:** the drone follows the input's level much faster (60 ms up, 0.5 s down; was 0.9 s and 3 s). The kit's tooltip window now brings itself to the front when it shows a tip (a dial or row painted after it drew over a long tip on Slumber); 27 plugins on the kit's window bumped by a patch. A blind fix: not seen.
+- **Hollow 1.12.0, Masonry 1.13.0:** the speaker meters only light the speakers the track has (a stereo track lit all seven). Both plugins list the same 32 rooms with the same names in the same order (`SkRoomPresets.h`; a room one already had keeps its numbers, one it lacked is built from the table), then their own extras (Hollow's chambers and openings, Masonry's slapbacks and moving sources); Masonry's Stone Corridor, Throne Hall and Cathedral Nave are Corridor, Throne Room and Cathedral. Linked, a room picked in one is in the other's list too.
+- **Atlas 1.7.0:** 15 more scenes (50 in all): Boiler Room, School Corridor, Classroom, Hospital Ward, Theatre Backstage, Greenhouse, Lighthouse, Bunker Corridors, Airlock, Antechamber and Throne, Cabin in the Woods, Mountain Pass, Rooftop, City Alley, Cloister.
 
 ### Rite settings, Aeolus 1.3.0, Aether 1.7.0, Atlas 1.6.0, Augur 2.1.0 (2026-11-23; engines tested offline on synthetic sounds; every editor change is NOT compiled (no JUCE here); not heard)
 - **Rite settings (kit, `SkRite.h`; 24 Rites bumped by a patch, the four below by a minor):** an on / off setting is a two-step slider like the choice rows, so it can be clicked or dragged (it was a checkbox that only clicked), and a choice row can be dragged too. A setting that is on the main page is never also in the drawer: `claimMain (param)`, and `node()` removes a drawer row that was added first and `setting()` skips one that is already a dial. Removed from the drawers as duplicates of main-page controls: Aeolus Match level, Delta listen, Speaker preview; Aether Pitch, Keep formants, Stereo link; Augur Tone Only; Cataclysm Track pitch; Bell of Silence Silence; Fracture Collapse, Strike X and Y; Rift Ward; Temper Stereo, Delta listen, Match level, Export; Tumbler Trigger.

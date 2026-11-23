@@ -75,6 +75,8 @@ namespace bro
             wp = 0; dp = 0; combW = 0; tick = 0; outG = tOut;
             dropLeft = 0; dropType = 0; crackleL = crackleR = 0.0; noiseL = noiseR = 0.0; holdCount = 0; hold = 1.0; holdFrac = 0.0;
             bitSrcL = bitSrcR = 0.0; surge = 0.0;
+            for (int i = 0; i < 3; ++i) pinkL[i] = pinkR[i] = 0.0;
+            humPh = humSlow = buzzPh = sawL = whinePh = sparkEnv = rattlePh = rLp = windPh = windLpL = windLpR = 0.0;
             repairNow (true);
             rng = hash ((uint32_t) prm[pSeed] * 2654435761u + 5u);
         }
@@ -223,7 +225,45 @@ namespace bro
             {
                 if (rnd() < crackleRate / sr) { crackleL = (rnd() * 2.0 - 1.0) * 0.8; crackleR = (rnd() * 2.0 - 1.0) * 0.8; }
                 crackleL *= 0.9; crackleR *= 0.9;
-                if (radio)
+                const int nType = (int) std::lround (prm[pNoiseType]);
+                if (nType > 0 && nType <= 9)
+                {
+                    // 1.1.0: a chosen noise (the same loudness law as Auto: noiseAmt rises as health falls; a machine has its own, lower scale)
+                    double nl = 0.0, nr = 0.0;
+                    const double w0 = rnd() * 2.0 - 1.0, w1 = rnd() * 2.0 - 1.0;
+                    constexpr double tp = 6.283185307179586;
+                    switch (nType)
+                    {
+                        case 1: noiseL += 0.5 * (w0 - noiseL); noiseR += 0.5 * (w1 - noiseR); nl = noiseL * 0.8 + crackleL * 0.6; nr = noiseR * 0.8 + crackleR * 0.6; break;      // static
+                        case 2:   // pink hiss (Paul Kellet's filter)
+                            pinkL[0] = 0.99765 * pinkL[0] + w0 * 0.0990460; pinkL[1] = 0.96300 * pinkL[1] + w0 * 0.2965164; pinkL[2] = 0.57000 * pinkL[2] + w0 * 1.0526913;
+                            pinkR[0] = 0.99765 * pinkR[0] + w1 * 0.0990460; pinkR[1] = 0.96300 * pinkR[1] + w1 * 0.2965164; pinkR[2] = 0.57000 * pinkR[2] + w1 * 1.0526913;
+                            nl = 0.35 * (pinkL[0] + pinkL[1] + pinkL[2] + w0 * 0.1848); nr = 0.35 * (pinkR[0] + pinkR[1] + pinkR[2] + w1 * 0.1848); break;
+                        case 3:   // mains hum: 50 Hz and its harmonics, drifting a little
+                            humPh += tp * (50.0 + 0.4 * std::sin (0.7 * humSlow)) / sr; if (humPh > tp) humPh -= tp; humSlow += tp * 0.1 / sr;
+                            nl = nr = 0.55 * (std::sin (humPh) + 0.5 * std::sin (2.0 * humPh) + 0.33 * std::sin (3.0 * humPh) + 0.2 * std::sin (5.0 * humPh)); break;
+                        case 4:   // buzz: a 100 Hz saw, softened, swelling
+                            buzzPh += 100.0 / sr; if (buzzPh >= 1.0) buzzPh -= 1.0;
+                            sawL += 0.2 * ((2.0 * buzzPh - 1.0) - sawL);
+                            nl = nr = 0.9 * sawL * (0.7 + 0.3 * std::sin (2.0 * buzzPh * 3.14159265 + 0.4 * humSlow)); humSlow += tp * 0.3 / sr; break;
+                        case 5: nl = crackleL * 1.8; nr = crackleR * 1.8; break;   // only pops
+                        case 6:   // whine: a squeal that climbs as it fails
+                            whinePh += tp * (1500.0 + 2600.0 * sevSm + 120.0 * std::sin (0.9 * humSlow)) / sr; if (whinePh > tp) whinePh -= tp; humSlow += tp * 0.5 / sr;
+                            nl = nr = 0.5 * std::sin (whinePh); break;
+                        case 7:   // sparks: short bursts of bright noise
+                            if (rnd() < (0.6 + 0.5 * crackleRate) / sr) sparkEnv = 0.6 + 0.4 * rnd();
+                            sparkEnv *= 0.9985; nl = w0 * sparkEnv * 1.4; nr = w1 * sparkEnv * 1.4; break;
+                        case 8:   // rattle: low chatter at about 24 Hz
+                            rattlePh += 24.0 * (1.0 + 0.3 * std::sin (0.8 * humSlow)) / sr; if (rattlePh >= 1.0) rattlePh -= 1.0; humSlow += tp * 0.2 / sr;
+                            rLp += 0.06 * (w0 - rLp); nl = nr = 2.2 * rLp * std::max (0.0, std::sin (tp * rattlePh)); break;
+                        default:  // wind: a slow gusting hiss
+                            windPh += 0.27 / sr; if (windPh >= 1.0) windPh -= 1.0; windLpL += 0.03 * (w0 - windLpL); windLpR += 0.03 * (w1 - windLpR);
+                            nl = 2.0 * windLpL * (0.55 + 0.45 * std::sin (tp * windPh)); nr = 2.0 * windLpR * (0.55 + 0.45 * std::sin (tp * windPh + 0.9)); break;
+                    }
+                    const double k = noiseAmt * (radio ? 1.0 : 0.35);
+                    l += k * nl; r += k * nr;
+                }
+                else if (radio)
                 {
                     noiseL += 0.5 * ((rnd() * 2.0 - 1.0) - noiseL); noiseR += 0.5 * ((rnd() * 2.0 - 1.0) - noiseR);
                     l += noiseAmt * (noiseL * 0.8 + crackleL * 0.6); r += noiseAmt * (noiseR * 0.8 + crackleR * 0.6);
@@ -390,6 +430,7 @@ namespace bro
         bool dropping = false, bitsOn = false;
         double dropRate = 0.0, crackleRate = 0.0, noiseAmt = 0.0, gritAmt = 0.0, surgeRate = 0.0, surge = 0.0, hum = 0.0;
         double crackleL = 0.0, crackleR = 0.0, noiseL = 0.0, noiseR = 0.0;
+        double pinkL[3] {}, pinkR[3] {}, humPh = 0.0, humSlow = 0.0, buzzPh = 0.0, sawL = 0.0, whinePh = 0.0, sparkEnv = 0.0, rattlePh = 0.0, rLp = 0.0, windPh = 0.0, windLpL = 0.0, windLpR = 0.0;
         double holdCount = 0.0, hold = 1.0, holdFrac = 0.0, levels = 32768.0, bitSrcL = 0.0, bitSrcR = 0.0;
     };
 }

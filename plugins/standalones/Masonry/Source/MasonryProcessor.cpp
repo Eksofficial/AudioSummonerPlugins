@@ -1,6 +1,8 @@
 #include "MasonryProcessor.h"
 #include "MasonryEditor.h"
 #include "SummonerKit/SkRoom.h"
+#include "SummonerKit/SkRoomPresets.h"
+#include <string>
 #include <cmath>
 #include <algorithm>
 #include <vector>
@@ -48,7 +50,7 @@ namespace
         return v;
     }
 
-    const std::vector<Preset>& presets()
+    const std::vector<Preset>& ownPresets()
     {
         static const std::vector<Preset> list = []
         {
@@ -76,7 +78,7 @@ namespace
                 L.push_back ({ name, p });
             };
 
-            room ("Stone Corridor", 3.0f, 22.0f, 3.5f, 1.5f, 6.0f, 1.5f, 12.0f,
+            room ("Corridor", 3.0f, 22.0f, 3.5f, 1.5f, 6.0f, 1.5f, 12.0f,
                   MatStone, MatStone, MatStone, MatStone, MatFlagstone, MatVaultedStone, 600.f, 100.f, 0.25f, 11, 0.f);
             room ("Crypt", 6.0f, 10.0f, 3.0f, 3.0f, 2.5f, 3.0f, 7.0f,
                   MatVaultedStone, MatVaultedStone, MatVaultedStone, MatVaultedStone, MatFlagstone, MatVaultedStone, 900.f, 110.f, 0.4f, 7, 6.f);
@@ -86,7 +88,7 @@ namespace
                   MatWood, MatWood, MatPlaster, MatTapestry, MatWood, MatWood, 220.f, 95.f, 0.5f, 9, 0.f);
             room ("Cellar", 5.0f, 6.0f, 2.4f, 2.5f, 1.8f, 2.5f, 4.4f,
                   MatStone, MatStone, MatStone, MatStone, MatEarth, MatWood, 250.f, 100.f, 0.3f, 13, 0.f);
-            room ("Throne Hall", 18.0f, 40.0f, 14.0f, 9.0f, 6.0f, 9.0f, 30.0f,
+            room ("Throne Room", 18.0f, 40.0f, 14.0f, 9.0f, 6.0f, 9.0f, 30.0f,
                   MatStone, MatStone, MatTapestry, MatStone, MatFlagstone, MatVaultedStone, 1200.f, 105.f, 0.35f, 3, 12.f);
             room ("Cave Mouth", 14.0f, 22.0f, 8.0f, 7.0f, 8.0f, 7.0f, 17.0f,
                   MatStone, MatStone, MatStone, MatOpenAir, MatEarth, MatStone, 800.f, 100.f, 0.6f, 21, 0.f);
@@ -107,7 +109,7 @@ namespace
                   MatWood, MatWood, MatWood, MatWood, MatWood, MatWood, 450.f, 100.f, 0.4f, 23, 0.f);
             room ("Bathhouse", 12.0f, 14.0f, 6.0f, 6.0f, 4.0f, 6.0f, 10.0f,
                   MatFlagstone, MatFlagstone, MatStone, MatStone, MatWater, MatVaultedStone, 900.f, 105.f, 0.3f, 27, 0.f);
-            room ("Cathedral Nave", 24.0f, 60.0f, 25.0f, 12.0f, 8.0f, 12.0f, 44.0f,
+            room ("Cathedral", 24.0f, 60.0f, 25.0f, 12.0f, 8.0f, 12.0f, 44.0f,
                   MatStone, MatStone, MatStone, MatStone, MatFlagstone, MatVaultedStone, 1800.f, 105.f, 0.4f, 5, 30.f);
             room ("Padded Booth", 2.5f, 2.5f, 2.3f, 1.2f, 0.8f, 1.2f, 1.7f,
                   MatTapestry, MatTapestry, MatTapestry, MatTapestry, MatCarpet, MatTapestry, 100.f, 100.f, 0.2f, 33, 0.f);
@@ -136,6 +138,36 @@ namespace
                 p.lineAx = 1.5f; p.lineAy = 3.0f; p.lineBx = 22.5f; p.lineBy = 3.0f;
             }
             return L;
+        }();
+        return list;
+    }
+
+    // 1.13.0: the rooms Masonry and Hollow share (SkRoomPresets.h) come first, in the same order and with the same names in both plugins; a room
+    // Masonry already had keeps its own numbers, one it did not have is built from the shared table. Masonry's own extras (the slapbacks and the
+    // moving sources) follow.
+    const std::vector<Preset>& presets()
+    {
+        static const std::vector<Preset> list = []
+        {
+            const auto& own = ownPresets();
+            std::vector<Preset> out; std::vector<bool> used (own.size(), false);
+            for (const auto& rp : sk::room::roomPresets())
+            {
+                bool found = false;
+                for (size_t i = 0; i < own.size(); ++i)
+                    if (! used[i] && std::string (own[i].name) == rp.name) { out.push_back (own[i]); used[i] = true; found = true; break; }
+                if (found) continue;
+                Params p;
+                p.mode = ModeRoom; p.preDelayMs = rp.preDelayMs;
+                p.roomW = rp.w; p.roomD = rp.d; p.roomH = rp.h;
+                p.srcX = rp.w * 0.5f; p.srcY = rp.d * 0.3f; p.srcZ = 1.6f; p.lisX = rp.w * 0.5f; p.lisY = rp.d * 0.62f; p.lisZ = 1.6f;
+                for (int k = 0; k < 4; ++k) p.material[k] = rp.walls[k];
+                p.material[4] = rp.floor; p.material[5] = rp.ceil;
+                p.fadeOutMs = std::clamp (80.0f * std::cbrt (rp.w * rp.d * rp.h), 100.0f, 1800.0f); p.reflectPct = 100.0f; p.diffuse = 0.35f; p.seed = rp.seed;
+                out.push_back ({ rp.name, p });
+            }
+            for (size_t i = 0; i < own.size(); ++i) if (! used[i]) out.push_back (own[i]);
+            return out;
         }();
         return list;
     }

@@ -1279,16 +1279,18 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
             g.drawFittedText (lines[i], juce::Rectangle<float> (x, y + 13.0f * (float) i, 120.0f, 13.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
 
         // output meters (the 8 speakers, wet only)
+        const int nOut = proc.outputChannels();   // 1.13.0: only the speakers the track has show a level
+        auto exists = [nOut] (int i) { return nOut >= 8 || (nOut >= 6 ? i <= 5 : (nOut == 5 ? (i <= 2 || i == 4 || i == 5) : (nOut == 4 ? (i <= 1 || i == 4 || i == 5) : (nOut == 2 ? i < 2 : i == 0)))); };
         for (int i = 0; i < 8; ++i)
         {
-            const float db = view.outPeakDb[meterEngineIdx[i]];
+            const float db = exists (i) ? view.outPeakDb[meterEngineIdx[i]] : -120.0f;
             const float f = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
             const juce::Rectangle<float> r (panelC.getRight() - 12.0f - 8.0f * 9.0f + 9.0f * (float) i, panelC.getY() + 26.0f, 7.0f, 64.0f);
             g.setColour (fab::barBg);
             g.fillRoundedRectangle (r, 2.0f);
             const juce::Colour c = i <= 2 ? fab::blue : (i == 3 ? fab::violet : fab::teal);
             g.setColour (c);
-            g.fillRoundedRectangle (r.withTop (r.getBottom() - std::max (2.0f, r.getHeight() * f)), 2.0f);
+            if (exists (i)) g.fillRoundedRectangle (r.withTop (r.getBottom() - std::max (2.0f, r.getHeight() * f)), 2.0f);
         }
     }
 

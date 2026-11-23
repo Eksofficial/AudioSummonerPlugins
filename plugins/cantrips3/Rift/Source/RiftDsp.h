@@ -84,7 +84,7 @@ namespace rft
         void prepare (double sampleRate)
         {
             sr = sampleRate;
-            splitM.prepare (sr); splitS.prepare (sr);
+            splitM.prepare (sr); splitS.prepare (sr); splitC.prepare (sr);
             hp.highpass (sr, 250.0);
             hp2.highpass (sr, 250.0);
             cE = sk::timeCoef (0.030, sr);
@@ -101,14 +101,14 @@ namespace rft
 
         void reset()
         {
-            splitM.reset(); splitS.reset();
+            splitM.reset(); splitS.reset(); splitC.reset();
             hp.reset(); hp2.reset();
             for (auto& g : gain) g = 0.0;
             act = 0.0;
             std::fill (dly.begin(), dly.end(), 0.0);
             dpos = 0; lfo = 0.37;
             for (auto& a : ap) a = {};
-            eM = eS = eSo = 0.0; gW = 1.0; gate = 0.0; cen = 0.0; eIn = eOut = 0.0; mG = 1.0;
+            eM = eS = eSo = 0.0; gW = 1.0; gate = 0.0; gateS = 0.0; cen = 0.0; eIn = eOut = 0.0; mG = 1.0;
             sLL = sRR = sLR = 0.0; foldDb = 0.0;
             ring.fill ({}); rpos = 0;
             limiter.reset();
@@ -166,6 +166,7 @@ namespace rft
             // Conjure: only for a really mono sound
             const double gt = std::min (1.0, std::max (0.0, (c - 0.75) / 0.22));
             gate += (1.0 - cC) * (gt - gate);
+            gateS += (1.0 - cC) * (std::min (1.0, std::max (0.0, (c - 0.97) / 0.025)) - gateS);   // (1.2.0: only a sound that is mono to within a fraction of a dB)
             {
                 dly[(size_t) dpos] = M;
                 lfo += 0.17 / sr; if (lfo >= 1.0) lfo -= 1.0;
@@ -183,6 +184,11 @@ namespace rft
                 }
                 x = hp2.process (hp.process (x));
                 sOut += x * conj * gate * 0.7;
+                // 1.2.0: the width curve works on a mono source too. A mono sound has no sides to widen, so the decorrelated copy is split
+                // into the same eight bands and every band the curve makes wider than 1 gets that much of it as sides (the mono sum stays as it was)
+                double xb[kBands]; splitC.process (x, xb);
+                double syn = 0.0; for (int k = 0; k < kBands; ++k) syn += std::max (0.0, gain[(size_t) k]) * xb[k];
+                sOut += syn * gateS * 0.7;
             }
 
             // the Ward: the mono fold-down (M against M+S) may lose wardDb at most, and never less than the sound arrived with
@@ -241,7 +247,7 @@ namespace rft
         struct AP { double x1 = 0, y1 = 0; };
 
         double sr = 48000.0;
-        Split splitM, splitS;
+        Split splitM, splitS, splitC;
         sk::Biquad hp, hp2;
         bool flat = true, monoCheck = false, matchOn = true;
         double eIn = 0, eOut = 0, mG = 1.0, cM = 0;
@@ -254,7 +260,7 @@ namespace rft
         double anchor = 0, conj = 0, wardK = 1.0, outG = 1.0;
         bool wardOn = true;
         double cE = 0, cG = 0, cAtt = 0, cRel = 0, cCorr = 0, cC = 0;
-        double eM = 0, eS = 0, eSo = 0, gW = 1.0, gate = 0, cen = 0;
+        double eM = 0, eS = 0, eSo = 0, gW = 1.0, gate = 0, gateS = 0, cen = 0;
         double sLL = 0, sRR = 0, sLR = 0, foldDb = 0;
         std::array<Pt, kRing> ring {};
         int rpos = 0;

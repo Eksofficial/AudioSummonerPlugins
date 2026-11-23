@@ -113,7 +113,9 @@ namespace sk::help
         {
             if (! enabled() && dynamic_cast<Button*> (&c) == nullptr)
                 return {};
-            return juce::TooltipWindow::getTipFor (c);
+            auto tip = juce::TooltipWindow::getTipFor (c);
+            if (tip.isNotEmpty()) toFront (false);   // a dial or row painted after the tip must not draw over it (seen on Slumber)
+            return tip;
         }
     };
 }

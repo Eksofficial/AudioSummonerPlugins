@@ -130,7 +130,7 @@ namespace slm
             case pLoopSrc: return "What the loop records: the input, or the whole output (to build layers).";
             case pLoopPost: return "Where the loop plays: before the filter (it is shaped by it) or after the resonator.";
             case pOutput:  return "Output level.";
-            case pFollow:  return "How much the drone's level follows the level of what goes in, slowly (about a second to rise, three to fall). 0 is a steady drone; 100 fades it away in silence and brings it up with the sound.";
+            case pFollow:  return "How much the drone's level follows the level of what goes in, quickly (about 60 ms to rise, half a second to fall). 0 is a steady drone; 100 fades it away in silence and brings it up with the sound.";
             default:       return "";
         }
     }
