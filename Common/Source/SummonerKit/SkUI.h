@@ -51,6 +51,8 @@ namespace skc
     // a row under it, each with a numeral, a small picture, its controls and its name along the foot.
     inline bool wideHand = false;
     inline int bookNo = 2;
+    // Opt-in skin (see SkSkin.h): 0 = none, 1 = the rune ring knob (abstract plugins), 2 = the flask knob (organic ones). Either also gives sliders, toggles and buttons the rune slider, lantern and iron frame, in the plugin's own colours.
+    inline int skin = 0;
 
     inline Palette& classic()
     {
@@ -133,6 +135,8 @@ namespace skc
         return s + (p.unit[0] == '%' ? " %" : juce::String (" ") + tr (p.unit));
     }
 }
+
+#include "SkSkin.h"
 
 namespace sk::ui
 {
@@ -706,6 +710,11 @@ namespace sk::ui
                 sliderPos = mo.v;
                 sk::motion::drawHalo (g, { sliderPos, cy }, 7.0f, skc::brass, mo.hot, mo.flash);
             }
+            if (skc::skin != 0)
+            {
+                sk::skin::runeSlider (g, x, y, w, h, sliderPos, minPos, s, s.isMouseOverOrDragging());
+                return;
+            }
             if (skc::codex)
             {
                 // Batch II: a hairline track, a gilt fill and a diamond thumb
@@ -766,6 +775,9 @@ namespace sk::ui
                 pos = mo.v;
                 sk::motion::drawHalo (g, c, r + 4.0f, skc::brass, mo.hot, mo.flash);
             }
+
+            if (skc::skin == 1) { sk::skin::runeKnob (g, c, r, pos, hot); return; }
+            if (skc::skin == 2) { sk::skin::flaskKnob (g, c, r, pos, hot); return; }
 
             if (skc::codex)
             {
@@ -940,7 +952,11 @@ namespace sk::ui
             button.onStateChange = [this] { repaint(); };
         }
 
-        void resized() override { button.setBounds (getWidth() - 46, (getHeight() - 18) / 2, 46, 18); }
+        void resized() override
+        {
+            if (skc::skin != 0) { const int d = juce::jmin (26, getHeight()); button.setBounds (getWidth() - d - 4, (getHeight() - d) / 2, d, d); }   // the lantern
+            else button.setBounds (getWidth() - 46, (getHeight() - 18) / 2, 46, 18);
+        }
 
         void paint (juce::Graphics& g) override
         {
@@ -950,11 +966,18 @@ namespace sk::ui
         }
 
     private:
-        struct Pill : public juce::Button
+        struct Pill : public juce::Button, private juce::Timer
         {
-            Pill() : juce::Button ("pill") {}
+            Pill() : juce::Button ("pill") { if (skc::skin != 0) startTimerHz (12); }   // (the lantern's flame breathes)
+            void timerCallback() override { if (getToggleState()) repaint(); }
             void paintButton (juce::Graphics& g, bool over, bool) override
             {
+                if (skc::skin != 0)
+                {
+                    sk::skin::lantern (g, getLocalBounds().toFloat(), getToggleState(), over,
+                                       (float) std::fmod (juce::Time::getMillisecondCounterHiRes() * 0.0011, 1.0));
+                    return;
+                }
                 const auto b = getLocalBounds().toFloat().reduced (0.5f);
                 const bool on = getToggleState();
                 g.setColour (on ? skc::brass.withAlpha (0.35f) : skc::panel);
@@ -1263,6 +1286,11 @@ namespace sk::ui
                 else
                     g.drawFittedText (skc::tr (getButtonText()), b.reduced (5.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
                 if (on) g.fillRect (b.getCentreX() - 14.0f, b.getBottom() - 2.0f, 28.0f, 2.0f);
+                return;
+            }
+            if (skc::skin != 0)
+            {
+                sk::skin::ironButton (g, b, skc::tr (getButtonText()), over, down, on);
                 return;
             }
             if (grimoire::on() && ! on)
@@ -1907,10 +1935,7 @@ namespace sk::ui
         // plugin's own `setHost()` component fills the area under it (860 x 432, laid out with `Page::addCard` cards), and
         // `setStrip()` gives it a permanent row at the foot of the window (760 x 40). `onTab` says which tab was chosen.
         bool widePage = false;
-        // Opt-in (frame 3): the Rite Hand. The plate becomes a tall card for the plugin's scene on the left (410 x 292, the map), a side plate
-        // beside it (442 x 292: `side()`), and a shorter row of cards under both (226 high). The Rite's card with the Hand's cards.
-        bool riteHand = false;
-        // Opt-in (frame 3): more layouts, as an id. 0 = the wide Hand, 1 = the Rite Hand (same as riteHand), 2 = the Triptych (a left panel, a centre
+        // Opt-in (frame 3): more layouts, as an id. 0 = the wide Hand, (1 was the Rite Hand, deleted 2026-11-24), 2 = the Triptych (a left panel, a centre
         // scene and a right panel, `side()` and `side2()`, and a drawer of cards under them), 3 = the Tome (a left page that is the scene, a right page
         // of chapters (the tabs, with cards) and, under them, a margin (`side()`) that stays whatever the chapter).
         int layout = 0;
@@ -2108,7 +2133,7 @@ namespace sk::ui
             return raw;
         }
 
-        // The Rite Hand (spec.riteHand): anything on the side plate beside the scene card; `r` is in the side plate's own coordinates.
+        // The Triptych's left panel (the Tome's margin): anything on the first side plate; `r` is in the side plate's own coordinates.
         template <class C>
         C* side (std::unique_ptr<C> c, juce::Rectangle<int> r)
         {
@@ -2618,7 +2643,7 @@ namespace sk::ui
             if (skc::wideHand)
             {
                 bookCorners (g, sceneRect().toFloat().expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);   // the plate's gilt corners
-                if (layoutId() >= 1)   // the side plate(s) beside the scene card (the Tome's margin under its page of cards)
+                if (layoutId() >= 2)   // the side plate(s) beside the scene card (the Tome's margin under its page of cards)
                 {
                     juce::Rectangle<int> plates[2] = { sideRect(), side2Rect() };
                     for (int i = 0; i < (layoutId() == 2 ? 2 : 1); ++i)
@@ -2801,11 +2826,10 @@ namespace sk::ui
         int posterTabsH() const { return numTabs > 1 && ! tabsHidden ? 24 : 0; }
         int posterPageH() const { return posterH() - posterTabsH(); }
         // the layouts of the wide Hand (frame 3), see EditorSpec::layout: where the scene, the side plates and the row of cards stand
-        int layoutId() const { return ! skc::wideHand ? 0 : (spec.riteHand ? 1 : spec.layout); }
-        bool riteHandOn() const { return layoutId() == 1; }
+        int layoutId() const { return ! skc::wideHand ? 0 : spec.layout; }
         juce::Rectangle<int> sceneRect() const
         {
-            switch (layoutId()) { case 1: return { 20, 62, 410, 292 }; case 2: return { 240, 62, 420, 332 }; case 3: return { 20, 62, 426, 526 }; default: return plateRect; }
+            switch (layoutId()) { case 2: return { 240, 62, 420, 332 }; case 3: return { 20, 62, 426, 526 }; default: return plateRect; }
         }
         juce::Rectangle<int> sideRect() const   // the first side plate (the margin of the Tome)
         {
@@ -2816,8 +2840,8 @@ namespace sk::ui
         {
             return layoutId() == 3 ? juce::Rectangle<int> (454, 62, 426, 326) : plateRect;
         }
-        int posterY() const { switch (layoutId()) { case 1: return 364; case 2: return 402; case 3: return 64; default: return kPosterY; } }
-        int posterH() const { switch (layoutId()) { case 1: return 226; case 2: return 186; case 3: return 324; default: return kPosterH; } }
+        int posterY() const { switch (layoutId()) { case 2: return 402; case 3: return 64; default: return kPosterY; } }
+        int posterH() const { switch (layoutId()) { case 2: return 186; case 3: return 324; default: return kPosterH; } }
         std::vector<std::unique_ptr<Knob>> knobs;
         std::vector<std::unique_ptr<juce::Component>> owned;
         bool tightRows = false, tabsHidden = false;

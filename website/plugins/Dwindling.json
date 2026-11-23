@@ -7,11 +7,11 @@
    "presets"
   ],
   [
-   "18",
+   "19",
    "controls"
   ],
   [
-   "1.0.3",
+   "1.2.0",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "no key needed"
   ]
  ],
- "caption": "Dwindling 1.0.3",
+ "caption": "Dwindling 1.2.0",
  "cover": {
   "motif": "meter",
   "seed": 9
@@ -180,9 +180,9 @@
    "note": "Version 1.0.3."
   },
   {
-   "title": "Presets and version 1.1.0",
+   "title": "Presets and version 1.2.0",
    "paras": [
-    "**19 presets** ship with Dwindling 1.1.0."
+    "**19 presets** ship with Dwindling 1.2.0."
    ],
    "bullets": [
     "Dwindling",
@@ -209,7 +209,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Dwindling is free: no key is needed. Version 1.1.0."
+    "Dwindling is free: no key is needed. Version 1.2.0."
    ]
   }
  ],

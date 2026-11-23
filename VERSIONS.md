@@ -31,7 +31,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Warband | 1.7.1 | Loot | 2.2.4 |
 | Beastiary | 1.13.4 | Lich | 1.18.1 |
 | Siegecraft | 2.3.4 |  |  |
-| Haunt | 1.4.1 | Portal | 1.14.5 |
+| Haunt | 1.4.1 | Portal | 1.15.0 |
 | Incant | 1.3.1 | Gnomicide | 1.7.5 |
 | Hearth | 1.5.1 | Mimic | 1.10.5 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.5 |
@@ -48,7 +48,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ouroboros | 1.10.7 |
 | | | Farcall | 2.7.6 |
 | | | Penrose | 1.7.7 |
-| | | Changeling | 1.10.2 |
+| | | Changeling | 1.11.0 |
 | | | Wayfarer | 1.7.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -75,7 +75,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Rift | 1.2.0 |
 | | | Fracture | 1.0.4 |
 | | | Tumbler | 1.0.5 |
-| | | Dwindling | 1.1.0 |
+| | | Dwindling | 1.2.0 |
 | | | Augur | 2.1.0 |
 | | | Puppeteer | 1.4.6 |
 | | |  |  |
@@ -106,6 +106,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The window has a fifth card, V WHORL (Mix, Delay, Reverb, Pitch, Mod, Texture), and a second gear on the plate (left of the first) with a scrolling list of every other Whorl parameter: Delay Range and Time, Color and Motion, the alternate modes, the details, the tempo, the two LFOs, the follower, the random source and the 32 matrix amounts. Tail 14 s.
 - The 35 Whorl presets are in Slumber's list as "Whorl: ..." (the bed's Mix, Echo, Fog and Follow at 0 under them).
 - Tests (`t_slumber.cpp`): at Mix 0 it adds nothing, at Mix 60 its echo and reverb ring after the phrase (tail energy 79 against 0), the shared Freeze is finite, and every preset (the bed's and Whorl's) renders finite and bounded; the old checks pass; the stage costs nothing at its default.
+
+### Skins, Changeling 1.11.0, Dwindling 1.2.0, Portal 1.15.0 (2026-11-24; the JUCE side was compiled and drawn on Linux, not heard or used in a DAW)
+- **Skins (kit, opt-in, `SkSkin.h`):** `skc::skin = 1` is the rune ring knob (twelve runes that light up round a dark glass lens: for abstract plugins), `skc::skin = 2` the flask knob (a glass flask that fills with a glowing liquid: for organic ones). Either skin also gives every slider the rune slider (a lit line with ticks and a diamond thumb), every toggle a lantern (a flame when on) and every button an iron frame. The skins use no colours of their own (the light is the plugin's `skc::brass`, the bright `skc::text`, the glass `skc::panel`, the iron `skc::line`), so a plugin keeps its palette. `skc::skin` is 0 unless a plugin's palette function sets it, so no other plugin changes.
+- **Dwindling 1.2.0:** skin 2 (flask) in its own amber: Health is a flask dial on card I (it empties as the health goes), the sliders, lanterns and buttons follow; Stages moved to card III to make room.
+- **Portal 1.15.0:** skin 1 (rune ring) in its own violet: the card dials, sliders, toggles and buttons.
+- **Changeling 1.11.0:** moved to the Hand (frame 2, the codex with cards): the roll disc is the map (540 x 340), the Amount, Cycle and Drift dials stand under it, three pages on the left: ROLL (Mode, Look-ahead, DELTA SOLO, RESET ROLLS), TONE and HITS. Parameters are unchanged.
+- **The Rite Hand layout is deleted** (`EditorSpec::riteHand`, layout 1): Changeling was its only user. The Triptych (2) and the Tome (3) keep their ids.
 
 ### Cataclysm 1.1.0, Dwindling 1.1.0, Masquerade 1.8.0, Rift 1.2.0, Slumber 0.9.0, Hollow 1.12.0, Masonry 1.13.0, Atlas 1.7.0 (2026-11-23; engines tested offline on synthetic sounds; every editor change is NOT compiled (no JUCE here); not heard)
 - **Cataclysm 1.1.0:** quieter by default (Output -9 dB, was 0; Bass 55, was 70; Sub 45, was 60: it adds to the sound, like Slumber's bed). It is a wide Hand now (a Rite had too many settings): the plate is the seismograph with the Type and Distortion lists and TRACK PITCH and SUB OCTAVE; four cards (THE BODY, THE PITCH, THE FOLLOW, THE DIRT); the gear has the rest (fixed note, fold, quantize, key, detection, window, curve, hit sensitivity, filter follow, top cut, cavern time, dry lows cut, ceiling, follow source).
