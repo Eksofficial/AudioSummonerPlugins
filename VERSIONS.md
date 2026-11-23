@@ -48,7 +48,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Ouroboros | 1.10.7 |
 | | | Farcall | 2.7.6 |
 | | | Penrose | 1.7.7 |
-| | | Changeling | 1.11.0 |
+| | | Changeling | 1.11.1 |
 | | | Wayfarer | 1.7.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -64,7 +64,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Aether | 1.7.0 |
 | | | Reaver | 1.7.1 |
 | | | Revenant | 1.6.8 |
-| | | Slumber | 0.10.0 |
+| | | Slumber | 0.11.0 |
 | | | Canopy | 1.3.1 |
 | | | Leyline | 1.2.6 |
 | | | Hallmark | 1.1.7 |
@@ -75,12 +75,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Rift | 1.2.0 |
 | | | Fracture | 1.0.4 |
 | | | Tumbler | 1.0.5 |
-| | | Dwindling | 1.2.0 |
+| | | Dwindling | 1.3.0 |
 | | | Augur | 2.1.0 |
 | | | Puppeteer | 1.4.6 |
 | | |  |  |
 | | | Atlas | 1.7.0 |
-| | | Cataclysm | 1.1.1 |
+| | | Cataclysm | 1.2.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.5 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.5 | | |
@@ -106,6 +106,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The window has a fifth card, V WHORL (Mix, Delay, Reverb, Pitch, Mod, Texture), and a second gear on the plate (left of the first) with a scrolling list of every other Whorl parameter: Delay Range and Time, Color and Motion, the alternate modes, the details, the tempo, the two LFOs, the follower, the random source and the 32 matrix amounts. Tail 14 s.
 - The 35 Whorl presets are in Slumber's list as "Whorl: ..." (the bed's Mix, Echo, Fog and Follow at 0 under them).
 - Tests (`t_slumber.cpp`): at Mix 0 it adds nothing, at Mix 60 its echo and reverb ring after the phrase (tail energy 79 against 0), the shared Freeze is finite, and every preset (the bed's and Whorl's) renders finite and bounded; the old checks pass; the stage costs nothing at its default.
+
+### Dwindling 1.3.0, Slumber 0.11.0, Cataclysm 1.2.0, Changeling 1.11.1 (2026-11-24; compiled and drawn on Linux, not heard or used in a DAW)
+- **Dwindling 1.3.0:** the plate's gauge is replaced by a live scope of the signal (amber, with a grid): its height is the Health, Noise roughens it, Dropouts tear gaps in it, Sag slows it, a flatline flattens it, a scar is marked on its left edge and the tag says RADIO or MACHINE and the health. The Course curve is a thin strip under it.
+- **Slumber 0.11.0:** the rune skin (`skc::skin = 1`) in its own red: rune sliders, lanterns and iron buttons (its cards are sliders, so no knob shows); a slow wave drifts along the foot of the plate (it stops when frozen).
+- **Cataclysm 1.2.0:** the rune skin in its own embers.
+- **Changeling 1.11.1:** the roll disc is larger in the map.
 
 ### Skins, Changeling 1.11.0, Dwindling 1.2.0, Portal 1.15.0 (2026-11-24; the JUCE side was compiled and drawn on Linux, not heard or used in a DAW)
 - **Skins (kit, opt-in, `SkSkin.h`):** `skc::skin = 1` is the rune ring knob (twelve runes that light up round a dark glass lens: for abstract plugins), `skc::skin = 2` the flask knob (a glass flask that fills with a glowing liquid: for organic ones). Either skin also gives every slider the rune slider (a lit line with ticks and a diamond thumb), every toggle a lantern (a flame when on) and every button an iron frame. The skins use no colours of their own (the light is the plugin's `skc::brass`, the bright `skc::text`, the glass `skc::panel`, the iron `skc::line`), so a plugin keeps its palette. `skc::skin` is 0 unless a plugin's palette function sets it, so no other plugin changes.

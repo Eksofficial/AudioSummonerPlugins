@@ -123,7 +123,7 @@ void ChangelingMap::paint (juce::Graphics& g)
         g.drawText (juce::String::fromUTF8 ("\xe2\x88\x92") + juce::String (range) + " ct", juce::Rectangle<float> (18.0f, c.y + 100.0f * kS, 96.0f, 14.0f), juce::Justification::centredLeft, false);
         g.drawText ("+" + juce::String (range) + " ct", juce::Rectangle<float> (426.0f, c.y + 100.0f * kS, 96.0f, 14.0f), juce::Justification::centredRight, false);
         g.setFont (skc::sans (9.5f).withExtraKerningFactor (0.06f));
-        g.drawText ("AROUND: PITCH    OUT: LEVEL    COLOUR: TONE    SIZE: HIT", juce::Rectangle<float> (10.0f, 318.0f, 520.0f, 14.0f), juce::Justification::centred, false);
+        g.drawText ("AROUND: PITCH    OUT: LEVEL    COLOUR: TONE    SIZE: HIT", juce::Rectangle<float> (10.0f, 324.0f, 520.0f, 14.0f), juce::Justification::centred, false);
     }
 
     for (const auto& d : dots)   // the sigils, one per hit

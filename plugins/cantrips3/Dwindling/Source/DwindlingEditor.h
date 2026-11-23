@@ -33,7 +33,7 @@ private:
     DwindlingProcessor& typed;
     bro::Dsp::View view {};
     bool haveView = false, dropping = false;
-    float needle = 1.0f, flick = 0.0f;
+    float needle = 1.0f, flick = 0.0f, phase = 0.0f;
     int lastDrops = -1;
 };
 

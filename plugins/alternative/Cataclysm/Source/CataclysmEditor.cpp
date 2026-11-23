@@ -8,6 +8,7 @@ namespace
 {
     void cataclysmPalette()
     {
+        skc::skin = 1;   // 1.2: the rune ring knob, the rune slider, the lantern and the iron button, in this plugin's embers
         // accent, text, dim, ground: embers on soot
         skc::grimoireAccent() = { juce::Colour (0xffe8742a), juce::Colour (0xfff4e2cf), juce::Colour (0xffae8a6c), juce::Colour (0xff120a06) };
     }

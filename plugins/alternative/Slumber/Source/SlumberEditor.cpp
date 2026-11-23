@@ -16,6 +16,7 @@ namespace
 
     void slumberPalette()
     {
+        skc::skin = 1;   // 0.11: the rune slider, the lantern and the iron button (and the rune ring knob), in this plugin's red
         skc::grimoireAccent() = { juce::Colour (0xffdc2b21), juce::Colour (0xfff0d8d2), juce::Colour (0xffa0716a), juce::Colour (0xff140a0a) };
     }
 
@@ -239,6 +240,7 @@ void SlumberMap::tick()
     if (! built) build();
     const float dt = 1.0f / 30.0f;
     time += dt;
+    waveT += dt * (1.0f - 0.9f * freezeSm);   // (frozen: the wave on the plate stops)
     if (typed.copyView (view)) haveView = true;
 
     // how big the bed is: the dials that make it, and what is coming out
@@ -281,6 +283,20 @@ void SlumberMap::paint (juce::Graphics& g)
         juce::ColourGradient grad (juce::Colour (0xffff4b3b).withAlpha (a), mid.x, mid.y, juce::Colour (0xffff4b3b).withAlpha (0.0f), mid.x + 150.0f, mid.y, true);
         g.setGradientFill (grad);
         g.fillEllipse (mid.x - 150.0f, mid.y - 150.0f, 300.0f, 300.0f);
+    }
+
+    // a slow wave along the foot of the plate, between the lists: it drifts with the bed and stops when frozen
+    {
+        const float amp = 3.0f + 9.0f * bedSm, y0 = 196.0f;
+        juce::Path w;
+        for (float x = 170.0f; x <= 690.0f; x += 4.0f)
+        {
+            const float env = std::exp (-std::pow ((x - 430.0f) / 190.0f, 2.0f));
+            const float y = y0 + amp * env * std::sin (x * 0.045f + waveT * 2.2f);
+            if (x == 170.0f) w.startNewSubPath (x, y); else w.lineTo (x, y);
+        }
+        g.setColour (juce::Colour (0xffdc2b21).withAlpha (0.22f)); g.strokePath (w, juce::PathStrokeType (4.0f));
+        g.setColour (juce::Colour (0xfff0d8d2).withAlpha (0.55f)); g.strokePath (w, juce::PathStrokeType (1.2f));
     }
 
     // the sleeper breathes

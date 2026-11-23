@@ -108,6 +108,7 @@ void DwindlingMap::tick()
     if (haveView)
     {
         needle += ((1.0f - view.severity) - needle) * 0.35f;
+        phase += (1.0f / 30.0f) * (1.6f - 1.1f * juce::jlimit (0.0f, 1.0f, param (pSag) * 0.01f) * view.severity);   // the scope's trace runs slower as Sag takes hold
         if (lastDrops < 0) lastDrops = view.drops;
         if (view.drops != lastDrops) { lastDrops = view.drops; flick = 1.0f; }
         flick *= 0.82f;
@@ -122,37 +123,57 @@ void DwindlingMap::paint (juce::Graphics& g)
     const bool radio = param (pMode) < 0.5f;
     const auto text = skc::text, dim = skc::dim, brass = skc::brass;
 
-    // the gauge: an arc from 210 to -30 degrees, coloured by health, and a needle
+    // the scope: the signal itself, drawn live. It gets smaller as the health falls, rougher with Noise, torn by Dropouts, slower with Sag,
+    // and goes flat on a flatline. (1.3.0: it replaces the gauge)
     {
-        const juce::Point<float> c (430.0f, 140.0f); const float R = 78.0f;
-        for (int i = 0; i < 24; ++i)
+        const juce::Rectangle<float> r (324.0f, 12.0f, 330.0f, 138.0f);
+        g.setColour (skc::mapBg.withAlpha (0.9f)); g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (brass.withAlpha (0.12f));
+        for (int k = 1; k < 4; ++k) g.drawHorizontalLine (juce::roundToInt (r.getY() + r.getHeight() * (float) k / 4.0f), r.getX() + 2.0f, r.getRight() - 2.0f);
+        for (int k = 1; k < 8; ++k) g.drawVerticalLine (juce::roundToInt (r.getX() + r.getWidth() * (float) k / 8.0f), r.getY() + 2.0f, r.getBottom() - 2.0f);
+        g.setColour (brass.withAlpha (0.4f)); g.drawRoundedRectangle (r, 3.0f, 1.0f);
+
+        const float health = 1.0f - sev;
+        const float nz = juce::jlimit (0.0f, 1.0f, param (pNoise) * 0.01f) * (0.15f + 0.85f * sev);
+        const float dr = juce::jlimit (0.0f, 1.0f, param (pDrop) * 0.01f) * sev;
+        const bool dead = haveView && view.death > 0.0f;
+        const float full = 0.44f * r.getHeight();
+        float amp = full * health;
+        if (dead) amp *= juce::jmax (0.0f, 1.0f - view.death);
+        juce::Random rnd ((int) (juce::Time::getMillisecondCounter() / 33u));
+        const float cy = r.getCentreY();
+        juce::Path pth;
+        constexpr int N = 150;
+        for (int i = 0; i <= N; ++i)
         {
-            const float a0 = juce::degreesToRadians (210.0f - 240.0f * (float) i / 24.0f), a1 = juce::degreesToRadians (210.0f - 240.0f * (float) (i + 1) / 24.0f - 1.2f);
-            const float hSev = 1.0f - (float) i / 24.0f;   // left is healthy
-            juce::Path seg; seg.addCentredArc (c.x, c.y, R, R, 0.0f, 1.5707963f - a0, 1.5707963f - a1, true);
-            const bool lit = (float) i / 24.0f <= (1.0f - sev) + 0.02f;
-            g.setColour (healthColour (1.0f - hSev).withAlpha (lit ? 0.95f : 0.22f)); g.strokePath (seg, juce::PathStrokeType (7.0f));
+            const float u = (float) i / (float) N;
+            float a = amp;
+            if (dr > 0.02f && sev > 0.15f && std::sin ((float) i * 0.21f + phase * 3.0f) > 1.0f - dr * 1.4f) a *= 0.05f;   // a dropout
+            const float s = std::sin (u * 16.3f - phase * 3.0f) * (0.7f + 0.3f * std::sin (u * 5.6f + phase));
+            const float y = cy - a * s + (dead ? 0.0f : (rnd.nextFloat() - 0.5f) * r.getHeight() * 0.45f * nz);
+            const juce::Point<float> q (r.getX() + 2.0f + u * (r.getWidth() - 4.0f), y);
+            if (i == 0) pth.startNewSubPath (q); else pth.lineTo (q);
         }
-        const float ang = juce::degreesToRadians (210.0f - 240.0f * (1.0f - juce::jlimit (0.0f, 1.0f, needle)));
-        const float jitter = flick * std::sin (juce::Time::getMillisecondCounterHiRes() * 0.08f) * 0.12f;
-        const juce::Point<float> tip (c.x + std::cos (ang + jitter) * (R - 10.0f), c.y - std::sin (ang + jitter) * (R - 10.0f));
-        g.setColour (skc::mapBg); g.drawLine (c.x, c.y, tip.x, tip.y, 5.0f);
-        g.setColour (healthColour (sev)); g.drawLine (c.x, c.y, tip.x, tip.y, 2.6f);
-        g.setColour (text); g.fillEllipse (c.x - 5.0f, c.y - 5.0f, 10.0f, 10.0f);
+        g.setColour (healthColour (sev).withAlpha (0.3f)); g.strokePath (pth, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (text); g.strokePath (pth, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         if (haveView && view.floorSev > 0.01f)
-        {   // the scar: a mark on the rim where it cannot go back past
-            const float fa = juce::degreesToRadians (210.0f - 240.0f * (1.0f - view.floorSev));
-            g.setColour (kRed); g.drawLine (c.x + std::cos (fa) * (R + 6.0f), c.y - std::sin (fa) * (R + 6.0f), c.x + std::cos (fa) * (R + 14.0f), c.y - std::sin (fa) * (R + 14.0f), 2.4f);
+        {   // the scar: the most it can ever recover is marked on the left edge
+            const float fy = full * (1.0f - view.floorSev);
+            g.setColour (kRed);
+            g.drawLine (r.getX() + 2.0f, cy - fy, r.getX() + 12.0f, cy - fy, 2.0f);
+            g.drawLine (r.getX() + 2.0f, cy + fy, r.getX() + 12.0f, cy + fy, 2.0f);
         }
-        g.setColour (text); g.setFont (skc::title (15.0f));
-        g.drawText (juce::String (juce::roundToInt (100.0f * (1.0f - sev))) + " %", juce::Rectangle<float> (c.x - 50.0f, c.y + 14.0f, 100.0f, 20.0f), juce::Justification::centred, false);
-        g.setColour (dim); g.setFont (skc::sans (9.0f));
-        g.drawText (haveView && view.death > 0.0f ? "FLATLINE" : (radio ? "SIGNAL" : "HEALTH"), juce::Rectangle<float> (c.x - 50.0f, c.y + 34.0f, 100.0f, 12.0f), juce::Justification::centred, false);
-        if (haveView && view.dropping) { g.setColour (kRed.withAlpha (0.9f)); g.drawText (radio ? "PACKET LOST" : "MISFIRE", juce::Rectangle<float> (c.x - 60.0f, c.y - R - 24.0f, 120.0f, 12.0f), juce::Justification::centred, false); }
+        g.setColour (text); g.setFont (skc::title (11.0f));
+        g.drawText ((radio ? "RADIO " : "MACHINE ") + juce::String (juce::roundToInt (100.0f * health)) + " %", r.reduced (8.0f, 5.0f), juce::Justification::topRight, false);
+        if (dead || (haveView && view.dropping))
+        {
+            g.setColour (kRed.withAlpha (0.95f));
+            g.drawText (dead ? "FLATLINE" : (radio ? "PACKET LOST" : "MISFIRE"), r.reduced (8.0f, 5.0f), juce::Justification::topLeft, false);
+        }
     }
     // the course
     {
-        const juce::Rectangle<float> r (532.0f, 120.0f, 110.0f, 70.0f);
+        const juce::Rectangle<float> r (324.0f, 156.0f, 330.0f, 34.0f);
         g.setColour (skc::mapBg.withAlpha (0.9f)); g.fillRoundedRectangle (r, 3.0f);
         g.setColour (brass.withAlpha (0.45f)); g.drawRoundedRectangle (r, 3.0f, 1.0f);
         const int cs = juce::jlimit (0, 4, juce::roundToInt (param (pCourse)));
