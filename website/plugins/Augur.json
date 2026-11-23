@@ -57,7 +57,7 @@
      [
       "Level",
       "-12–6 dB",
-      "How loud the room tone is, against what you taught it. 0 dB fills the floor back up to exactly the level it learned. Raise it to make the room noisier, lower to make it quieter."
+      "How loud the room tone is, against its natural level (the Room Level, or the level you taught it when Natural Level is off). 0 dB fills the floor back up to exactly that level. Raise it to make the room noisier, lower to make it quieter."
      ],
      [
       "Fill",
@@ -103,6 +103,16 @@
       "Tone Only",
       "on / off",
       "Plays only the room tone being added, so you can hear exactly what is filling the gaps."
+     ],
+     [
+      "Natural Level",
+      "on / off",
+      "On: whatever level the recording had, the room tone is played at a normal room-tone level, the Room Level, so a hot file or a loud capture does not come out as loud as it was recorded. Off: it is played at the level it was recorded at. A room learned by Auto Learn from the track itself always keeps the level it had there."
+     ],
+     [
+      "Room Level",
+      "-80–-30 dB",
+      "The level of a normal room tone, in dBFS (RMS): about -60 for a quiet studio, -55 for a room with some air conditioning, -50 for a noisy location. Used when Natural Level is on."
      ]
     ]
    }
@@ -136,9 +146,9 @@
    "note": "Version 1.0.0."
   },
   {
-   "title": "Presets and version 2.0.3",
+   "title": "Presets and version 2.1.0",
    "paras": [
-    "**11 presets** ship with Augur 2.0.3."
+    "**11 presets** ship with Augur 2.1.0."
    ],
    "bullets": [
     "Augur",
@@ -157,7 +167,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Augur is free: no key is needed. Version 2.0.3."
+    "Augur is free: no key is needed. Version 2.1.0."
    ]
   }
  ],

@@ -98,6 +98,28 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.4.5."
+  },
+  {
+   "title": "Presets and version 1.4.6",
+   "paras": [
+    "**8 presets** ship with Puppeteer 1.4.6."
+   ],
+   "bullets": [
+    "Blank Strings",
+    "Slow Breath",
+    "Pulse Grid",
+    "Polyrhythm 3 Over 4",
+    "Restless",
+    "Hit Driven",
+    "Voice Rider",
+    "Strange Attractor"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Puppeteer is free: no key is needed. Version 1.4.6."
+   ]
   }
  ],
  "readme": {

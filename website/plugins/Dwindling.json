@@ -3,7 +3,7 @@
  "tagline": "A signal or a machine losing power",
  "stats": [
   [
-   "11",
+   "19",
    "presets"
   ],
   [
@@ -143,6 +143,11 @@
       "Ceiling",
       "-12–0 dB",
       "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Noise Type",
+      "Auto / Static / Pink Hiss / Mains Hum / Buzz / Crackle / Whine / Sparks / Rattle / Wind",
+      "What the Noise is. Auto: static and crackle for a radio, a flickering hum and crackle for a machine. Static, Pink Hiss (tape), Mains Hum (50 Hz and its harmonics), Buzz (a 100 Hz electrical buzz), Crackle (only pops), Whine (a high squeal that climbs as it fails), Sparks (bursts of arcing), Rattle (a loose chatter), Wind (a slow gusting hiss)."
      ]
     ]
    }
@@ -173,6 +178,39 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.0.3."
+  },
+  {
+   "title": "Presets and version 1.1.0",
+   "paras": [
+    "**19 presets** ship with Dwindling 1.1.0."
+   ],
+   "bullets": [
+    "Dwindling",
+    "Dying Battery",
+    "Intermittent Comms",
+    "Jammed Signal",
+    "Helmet Radio Dies",
+    "Ship Comms Failing",
+    "Engine Wearing Out",
+    "Machine Misfires",
+    "Reactor Meltdown",
+    "Power Cut",
+    "Repairable Fault",
+    "Humming Generator",
+    "Failing Transmitter",
+    "Sparking Panel",
+    "Rattling Engine",
+    "Tape Hiss Fading",
+    "Buzzing Reactor",
+    "Storm on the Line",
+    "Crackling Field Radio"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Dwindling is free: no key is needed. Version 1.1.0."
+   ]
   }
  ],
  "readme": {

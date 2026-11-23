@@ -167,6 +167,32 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.3.0."
+  },
+  {
+   "title": "Presets and version 1.3.1",
+   "paras": [
+    "**12 presets** ship with Canopy 1.3.1."
+   ],
+   "bullets": [
+    "Film Score",
+    "Dialogue Scene",
+    "Action Trailer",
+    "Game Ambience",
+    "Game Music",
+    "Cave",
+    "Open Air",
+    "Subtle Safe",
+    "Concert Hall",
+    "Horror Bed",
+    "Narration",
+    "Wide Front, Calm"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Canopy is free: no key is needed. Version 1.3.1."
+   ]
   }
  ],
  "readme": {

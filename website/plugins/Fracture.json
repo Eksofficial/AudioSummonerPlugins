@@ -184,6 +184,32 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.0.3."
+  },
+  {
+   "title": "Presets and version 1.0.4",
+   "paras": [
+    "**12 presets** ship with Fracture 1.0.4."
+   ],
+   "bullets": [
+    "Fracture",
+    "Wooden Crate",
+    "Clay Pot",
+    "Iron Door",
+    "Stone Statue",
+    "Ice Wall",
+    "Old Bone",
+    "Plastic Case",
+    "One Hit Smash",
+    "Slow Wear",
+    "Cracked Already",
+    "No Collapse"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Fracture is free: no key is needed. Version 1.0.4."
+   ]
   }
  ],
  "readme": {

@@ -82,6 +82,12 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.2.0."
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Scribe is free: no key is needed. Version 1.2.0."
+   ]
   }
  ],
  "readme": {

@@ -192,7 +192,7 @@
      [
       "Mood Intensity",
       "0–100 %",
-      "How much of the mood below is applied to the voice (0 = none, the voice is as it was). The mood moves the pitch, speed, breath, tone, melody and wobble together the way a feeling does, and adds a tremor and an unevenness of the voice's own pitch. Try Panicked with Intensity 70 on a calm line."
+      "How much of the mood below is applied to the voice (0 = none, the voice is as it was; 100 by default, so the four sliders work at once). The mood moves the pitch, speed, breath, tone, melody and wobble together the way a feeling does, and adds a tremor and an unevenness of the voice's own pitch. Try Panicked with Intensity 70 on a calm line."
      ],
      [
       "Calm - Panicked",
@@ -229,9 +229,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.7.0",
+   "title": "Presets and version 1.8.0",
    "paras": [
-    "**27 presets** ship with Masquerade 1.7.0."
+    "**27 presets** ship with Masquerade 1.8.0."
    ],
    "bullets": [
     "Masquerade",
@@ -250,7 +250,7 @@
     "Ghost-ish",
     "Robot-ish",
     "Tavern Walla 8",
-    "Tavern Walla 16",
+    "Tavern Walla Wide",
     "Guards Shout",
     "Village Gossip",
     "Goblin Horde",
@@ -266,7 +266,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Masquerade is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.7.0."
+    "Masquerade is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.0."
    ]
   }
  ],

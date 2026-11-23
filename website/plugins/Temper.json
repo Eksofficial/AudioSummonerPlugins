@@ -1,17 +1,17 @@
 {
  "name": "Temper",
- "tagline": "A three-band transient shaper on a differential envelope (no threshold): Attack and Sustain per band, Delta Listen to hear only what it changes, Mid-Side shaping, and stems of the bands or of the transient, body and sustain",
+ "tagline": "A spectral splitter: it pulls a sound apart into streams (transient and body, low and high, loud and quiet, harmonic and noise) that you balance, pan, solo and export",
  "stats": [
   [
-   "19",
+   "18",
    "presets"
   ],
   [
-   "12",
+   "22",
    "controls"
   ],
   [
-   "1.0.0",
+   "2.0.0",
    "current version"
   ],
   [
@@ -19,7 +19,7 @@
    "one-time, works offline"
   ]
  ],
- "caption": "Temper 1.0.0",
+ "caption": "Temper 2.0.0",
  "cover": {
   "motif": "impact",
   "seed": 22
@@ -28,11 +28,9 @@
   {
    "title": "What it is",
    "paras": [
-    "Temper is a three-band transient shaper. It splits the sound into Low, Mid and High (the crossovers are in the gear) and gives each band two dials: Attack and Sustain.",
-    "How it works: for every band it compares the band's level now with its own slower average. When the level is rising faster than the average, that is an attack; when it is falling away faster, that is a sustain. Attack lifts or softens the first, Sustain lifts or shortens the second. Because it only looks at how a sound moves against itself, there is no threshold: a quiet hit and a loud one are shaped alike. Attack Time is how long a sound counts as attacking (short is the click, long takes in the body of a hit); Sustain Time is how long a decay counts as sustain. Below the Floor nothing is shaped, so a boosted sustain does not raise the noise.",
-    "Level is each band's gain after shaping. SOLO under a column plays only that band (you can solo more than one). DELTA plays only what the shaper changes, which is silent when everything is flat: the quickest way to hear what a setting does. STEREO is Linked (both channels get the same gain), Dual (each channel on its own) or Mid-Side (the middle and the sides are shaped separately). MATCH keeps the output as loud as the input. Mix and Output are in the gear.",
-    "Stems: ARM INPUT and play something on the track (or drop a file on the card). The chip at the bottom then holds three mono files to drag into your DAW: with STEMS: BANDS the shaped Low, Mid and High (they add up to the plugin's sound), with STEMS: PARTS the Transient, Body and Sustain of the sound before shaping.",
-    "With every dial flat the sound passes untouched. On the card: the anvil throws sparks on every attack and glows while one is lifted, and the bar under a column shows the gain being applied now."
+    "Temper 2.0 splits one sound into streams, after the idea of a spectral splitter. Pick a Mode and it separates the sound by what it is doing: Transient (the attack against the body), Freq (low against high, with a crossover you can nudge and spin), Loud (the loud parts against the quiet parts), or Harmonic Split (the tonal part against the noise).",
+    "Each stream has its own gain, pan, mute and solo, so you can lift only the clicks, darken only the body, or hear the noise on its own. Quality trades latency for a cleaner split.",
+    "Every stream can be exported as a file (the Export button), so a layered design can be taken apart and rebuilt in your DAW. The window is the Grand Hand: a plate, three macro cards, and a big card for the stream you have selected."
    ]
   },
   {
@@ -55,149 +53,136 @@
     ],
     "rows": [
      [
-      "Low Crossover",
-      "40–400 Hz",
-      ""
+      "Mode",
+      "Transient / Freq / Loud / Harmonic",
+      "How the sound is taken apart. Transient: hits against tones. Freq: the spectrum dealt out to four streams, like a bank of filters."
      ],
      [
-      "High Crossover",
-      "1000–8000 Hz",
-      ""
+      "Quality",
+      "Fast / Normal / Fine",
+      "How finely the spectrum is cut: Fast is 21 ms of delay, Normal 43 ms, Fine 85 ms (finer sounds cleaner on low, steady notes). The delay is reported to the host."
      ],
      [
-      "Attack Time",
-      "0.5–40 ms",
-      ""
+      "Transient Tilt",
+      "-100–100 %",
+      "Transient Split: tips the balance. Up calls more of the sound a hit, down leaves more as tone."
      ],
      [
-      "Sustain Time",
-      "30–800 ms",
-      ""
+      "Transient Decay",
+      "5–500 ms",
+      "Transient Split: how long a hit stays a hit before its sound counts as tone."
      ],
      [
-      "Floor",
-      "-80–-30 dB",
-      ""
-     ],
-     [
-      "Stereo",
-      "Linked / Dual / Mid-Side",
-      ""
-     ],
-     [
-      "Delta Listen",
-      "on / off",
-      ""
-     ],
-     [
-      "Match Level",
-      "on / off",
-      ""
-     ],
-     [
-      "Mix",
+      "Transient Smoothing",
       "0–100 %",
-      ""
+      "Transient Split: smooths the split over frequency and time, so the sound does not flicker between the two streams."
      ],
      [
-      "Export",
-      "Stem bands / Stem parts / Variations",
-      ""
+      "Splits",
+      "1–40",
+      "Freq Split: how many times the four streams are dealt out across the spectrum (low to high). More makes finer combs."
      ],
      [
-      "Variations",
-      "2–8",
-      ""
+      "Nudge",
+      "-100–100 %",
+      "Freq Split: slides the pattern up or down the spectrum."
      ],
      [
-      "Variance",
+      "Spin",
+      "-100–100 %",
+      "Freq Split: how fast the pattern turns by itself (it slides through the spectrum). 0 holds it still."
+     ],
+     [
+      "Loud Level",
+      "-90–0 dB",
+      "Loud Split: above this level (per frequency) a part of the sound is Loud."
+     ],
+     [
+      "Quiet Level",
+      "-110–-10 dB",
+      "Loud Split: below this level a part of the sound is Quiet. In between is Mid."
+     ],
+     [
+      "Rise",
+      "1–500 ms",
+      "Loud Split: how fast a frequency counts as louder when its sound swells."
+     ],
+     [
+      "Fall",
+      "10–8000 ms",
+      "Loud Split: how long a frequency stays loud after its sound stops."
+     ],
+     [
+      "Loud Tilt",
+      "-12–12 dB/oct",
+      "Loud Split: tips the judgement toward the highs (up) or the lows (down), in dB per octave around 1 kHz: highs are usually quieter than they seem."
+     ],
+     [
+      "Relative Loudness",
+      "on / off",
+      "Loud Split: judge each frequency against the loudest one now, instead of against absolute levels."
+     ],
+     [
+      "Low",
+      "30–400 Hz",
+      "Harmonic Split: the lowest note it looks for."
+     ],
+     [
+      "High",
+      "100–2000 Hz",
+      "Harmonic Split: the highest note it looks for."
+     ],
+     [
+      "Harmonics",
+      "Every 2nd / Every 3rd / Fundamental",
+      "Harmonic Split: how the harmonics are dealt into the first two streams: Every 2nd (odds and evens), Every 3rd (the 1st, 4th, 7th ... against the rest) or the fundamental against all its overtones."
+     ],
+     [
+      "Sensitivity",
       "0–100 %",
-      ""
+      "Harmonic Split: how wide a harmonic is taken to be. Higher catches a wavering or vibrato note, lower is exact."
+     ],
+     [
+      "Harmonic Tilt",
+      "-12–12 dB/oct",
+      "Harmonic Split: tips the threshold toward the highs (up) or the lows (down), in dB per octave around 1 kHz."
+     ],
+     [
+      "Threshold",
+      "-110–-20 dB",
+      "Harmonic Split: parts quieter than this are never taken for a harmonic (they go to the non-harmonic stream)."
      ],
      [
       "Output",
       "-24–12 dB",
-      ""
+      "The split sound against the sound as it came in (time aligned). With every stream at 0 dB the two are the same."
      ],
      [
-      "Ceiling",
-      "-12–0 dB",
-      ""
+      "Export",
+      "This mode / All four modes",
+      "Output level."
      ]
     ]
    }
   },
   {
-   "title": "Presets",
-   "paras": [
-    "**19 presets** ship with Temper 1.0.0."
-   ],
-   "bullets": [
-    "Temper",
-    "Punch",
-    "Full Punch",
-    "Tight Kick",
-    "Snappy Drums",
-    "Crack and Hush",
-    "Fatten",
-    "Roomy",
-    "Dry Room",
-    "Soft Touch",
-    "De-click",
-    "Bass Control",
-    "Footstep Weight",
-    "Impact Body",
-    "Sword Ring",
-    "Ambience Lift",
-    "Gentle Glue",
-    "Gate-ish",
-    "Transients Only"
-   ]
-  },
-  {
    "title": "Good to know",
    "bullets": [
-    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
-    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+    "With the streams at 0 dB and nothing muted, the streams add back to the original.",
+    "Use Solo on a stream to hear what a setting is separating before you change the balance.",
+    "Changing Quality changes the delay your DAW compensates for."
    ],
-   "note": "Version 1.0.0."
-  },
-  {
-   "title": "Presets and version 1.1.7",
-   "paras": [
-    "**19 presets** ship with Temper 1.1.7."
-   ],
-   "bullets": [
-    "Temper",
-    "Punch",
-    "Full Punch",
-    "Tight Kick",
-    "Snappy Drums",
-    "Crack and Hush",
-    "Fatten",
-    "Roomy",
-    "Dry Room",
-    "Soft Touch",
-    "De-click",
-    "Bass Control",
-    "Footstep Weight",
-    "Impact Body",
-    "Sword Ring",
-    "Ambience Lift",
-    "Gentle Glue",
-    "Gate-ish",
-    "Transients Only"
-   ]
+   "note": "Settings are saved with your project."
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Temper is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.1.7."
+    "Temper is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.0.0."
    ]
   }
  ],
  "readme": {
-  "intro": "A three-band transient shaper on a differential envelope (no threshold): Attack and Sustain per band, Delta Listen to hear only what it changes, Mid-Side shaping, and stems of the bands or of the transient, body and sustain",
+  "intro": "A spectral splitter: it pulls a sound apart into streams (transient and body, low and high, loud and quiet, harmonic and noise) that you balance, pan, solo and export",
   "install": [
    "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
    "Rescan plugins in your DAW."
@@ -209,7 +194,7 @@
   ],
   "notes": [
    "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
-   "Version 1.0.0."
+   "Version 2.0.0."
   ]
  }
 }

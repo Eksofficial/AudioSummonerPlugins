@@ -173,6 +173,35 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.1.4."
+  },
+  {
+   "title": "Presets and version 1.2.0",
+   "paras": [
+    "**15 presets** ship with Rift 1.2.0."
+   ],
+   "bullets": [
+    "Rift",
+    "Gentle Wide",
+    "Wide Top",
+    "Big Mix Bus",
+    "Mono Bass, Wide Air",
+    "Narrow It",
+    "Mono",
+    "Ambience Spread",
+    "Dialogue Anchor",
+    "Conjure Gently",
+    "Conjure Wide",
+    "Conjure Mono Ambience",
+    "Hollow Sides",
+    "Mid Focus",
+    "Extra Wide, Warded"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Rift is free: no key is needed. Version 1.2.0."
+   ]
   }
  ],
  "readme": {

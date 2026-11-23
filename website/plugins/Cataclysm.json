@@ -305,6 +305,43 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.0.0."
+  },
+  {
+   "title": "Presets and version 1.1.1",
+   "paras": [
+    "**23 presets** ship with Cataclysm 1.1.1."
+   ],
+   "bullets": [
+    "Earthquake",
+    "Clean Sub",
+    "Warm Sub",
+    "808 Boom",
+    "Kick Reinforcer",
+    "Saw Wall",
+    "Reese Rot",
+    "Pulse Tectonic",
+    "Growler",
+    "Morph Machine",
+    "Throat of Giants",
+    "Anvil Fall",
+    "Dragon Breath",
+    "Subterranean",
+    "Fixed Drone",
+    "Follow the Bass",
+    "Minor Dread",
+    "Power Fifths",
+    "Trailer Hit",
+    "Meteor",
+    "Gearbox",
+    "Pressure Wave",
+    "Wide and Heavy"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Cataclysm is free: no key is needed. Version 1.1.1."
+   ]
   }
  ],
  "readme": {

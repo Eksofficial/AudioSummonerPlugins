@@ -2,7 +2,7 @@
 
 *A signal or a machine losing power*
 
-**11** presets · **18** controls · **1.0.3** current version · **Free** no key needed
+**19** presets · **18** controls · **1.0.3** current version · **Free** no key needed
 
 ## What it is
 

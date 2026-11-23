@@ -1,12 +1,12 @@
 # Temper
 
-*A three-band transient shaper on a differential envelope (no threshold): Attack and Sustain per band, Delta Listen to hear only what it changes, Mid-Side shaping, and stems of the bands or of the transient, body and sustain*
+*A spectral splitter: it pulls a sound apart into streams (transient and body, low and high, loud and quiet, harmonic and noise) that you balance, pan, solo and export*
 
-**19** presets · **12** controls · **1.0.0** current version · **Key** one-time, works offline
+**18** presets · **22** controls · **2.0.0** current version · **Key** one-time, works offline
 
 ## What it is
 
-A three-band transient shaper on a differential envelope (no threshold): Attack and Sustain per band, Delta Listen to hear only what it changes, Mid-Side shaping, and stems of the bands or of the transient, body and sustain
+A spectral splitter: it pulls a sound apart into streams (transient and body, low and high, loud and quiet, harmonic and noise) that you balance, pan, solo and export
 
 
 ## Install
@@ -23,7 +23,7 @@ A three-band transient shaper on a differential envelope (no threshold): Attack 
 ## Good to know
 
 - Licence key: paste it with the button in the window (starts with AS-); it works offline.
-- Version 1.0.0.
+- Version 2.0.0.
 
 ## More
 

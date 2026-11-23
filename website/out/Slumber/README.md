@@ -2,7 +2,7 @@
 
 *An ambience bed from any sound*
 
-**27** presets · **29** controls · **0.8.2** current version · **Key** one-time, works offline
+**26** presets · **29** controls · **0.8.2** current version · **Key** one-time, works offline
 
 ## What it is
 

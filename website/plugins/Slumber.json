@@ -3,7 +3,7 @@
  "tagline": "An ambience bed from any sound",
  "stats": [
   [
-   "27",
+   "26",
    "presets"
   ],
   [
@@ -31,7 +31,8 @@
     "Slumber makes a long, slow bed out of any sound: a field recording, a footstep, a voice, a hit. It is an effect for ambience, dream sequences and anything that should hang in the air.",
     "The dials. **Drone** is a soft oscillator under your sound; **Pitch** sets its note (and the resonator's); **Drone Follow** makes the drone's level follow the input's, slowly (0 is the steady drone, 100 fades after each phrase). **Loop** mixes in the loop: switch LOOP REC on, play, switch it off, and the last stretch (up to 5 s) repeats at **Speed** (negative is backwards, 0 stops it). **Tone** closes or opens the filter in one dial. **Echo** is the repeats, **Fog** is a big soft reverb, **Mix** is dry and wet.",
     "**FREEZE** holds the echo and the fog where they are and lets no new sound in; turn it off to let go. **CLEAR** empties the loop. **Drift** moves the drone, filter and echo time very slowly.",
-    "**The window.** The plate is the sleeper under sixteen eyes (they open from the head backward as the bed grows, the pupils widen with the level, and Freeze opens them all), with the echo **Model** and **Spread** lists, the **Filter** list, FREEZE, LOOP REC and CLEAR. Under it are four cards: **I Drone and Loop** (Drone, Drone Follow, Pitch, Drift, Loop, Speed), **II Filter** (Tone, Resonance, Resonator, Ring decay, Drive), **III Echo** (Echo, Time, Wobble depth and rate, Noise) and **IV Fog** (Fog, the echo's high-pass and low-pass, Mix, Output). The gear keeps Wobble Shape, Loop Source, Loop Position and the lock."
+    "**The window.** The plate is the sleeper under sixteen eyes (they open from the head backward as the bed grows, the pupils widen with the level, and Freeze opens them all), with the echo **Model** and **Spread** lists, the **Filter** list, FREEZE, LOOP REC and CLEAR. Under it are four cards: **I Drone and Loop** (Drone, Drone Follow, Pitch, Drift, Loop, Speed), **II Filter** (Tone, Resonance, Resonator, Ring decay, Drive), **III Echo** (Echo, Time, Wobble depth and rate, Noise) and **IV Fog** (Fog, the echo's high-pass and low-pass, Mix, Output). The gear keeps Wobble Shape, Loop Source, Loop Position and the lock.",
+    "Since version 0.10.0 Slumber has a second stage: the former plugin Whorl (delay, reverb, pitch, modulation, texture, DJ filter, Motion and a modulation matrix) now sits after the bed. Whorl's Mix starts at 0, so nothing changes until you turn it up; the card is **V WHORL**, and a second gear on the plate holds the rest of its settings. The 35 Whorl presets are in the list as \"Whorl: ...\"."
    ]
   },
   {
@@ -54,149 +55,154 @@
     ],
     "rows": [
      [
-      "Drone",
+      "Mix",
       "0–100 %",
       "A soft oscillator bed (a sine and slightly detuned saws) under your sound. 0 is none."
      ],
      [
-      "Pitch",
-      "-24–24 st",
-      "Pitch of the drone and the resonator, in semitones from a low C."
+      "Delay Range",
+      "Long / Mid / Short",
+      "Up: one octave up. Centre: no shift. Down: one octave down."
      ],
      [
-      "Loop",
-      "0–100 %",
+      "Delay Time",
+      "0–9",
       "How much of the captured loop is mixed in. Switch Loop Rec on, play, switch it off: the last stretch (up to 5 s) loops."
      ],
      [
-      "Speed",
-      "-2–2 x",
+      "Delay",
+      "-100–100 %",
       "Loop speed: 1 is normal, negative plays backwards, 0 stops it."
      ],
      [
-      "Tone",
-      "0–100 %",
+      "Reverb",
+      "-100–100 %",
       "One dial for the filter. Centre is open. Lower closes it (a darker sound), higher thins out the lows."
      ],
      [
-      "Echo",
-      "0–100 %",
+      "Pitch",
+      "-100–100 %",
       "How much the echo repeats and how loud it is."
      ],
      [
-      "Fog",
-      "0–100 %",
+      "Mod",
+      "-100–100 %",
       "A big soft reverb that smears everything. Higher is longer and wider."
      ],
      [
-      "Mix",
-      "0–100 %",
-      "Dry and wet. The drone, loop, echo and fog are all on the wet side."
+      "Texture",
+      "-100–100 %",
+      "The balance between your sound and the effects. In Blend the level stays even all the way across; in Add your sound stays at full level and Mix sets how much effect is laid on top."
+     ],
+     [
+      "Color",
+      "-100–100 %",
+      "Holds what is in the delay and the reverb right now and loops it for ever. You can keep playing over it and sweep the Color; moving the Delay control afterwards does not lose it."
+     ],
+     [
+      "Motion",
+      "-100–100 %",
+      "On: records into the loop (up to 5 s). Off: the recorded sound starts looping."
      ],
      [
       "Freeze",
       "on / off",
-      "Holds the echo and fog tails where they are, and stops new sound going in. Turn it off to let go."
-     ],
-     [
-      "Loop Rec",
-      "on / off",
-      "On: records into the loop (up to 5 s). Off: the recorded sound starts looping."
-     ],
-     [
-      "Model",
-      "Tape / BBD / Digital",
       "The character of the echo: Tape (warm, wobbling, darker each repeat), BBD (dark, gritty, old pedal) or Digital (clean)."
      ],
      [
-      "Echo Time",
-      "20–2000 ms",
-      "Echo time."
+      "Mix Mode",
+      "Blend / Add",
+      "One of ten tempo-synced time steps of the Range. Changing it slides the echoes into the new time like a tape machine speeding up or slowing down."
      ],
      [
-      "Spread",
-      "Ping-Pong / Dual / Wide",
-      "Ping-Pong bounces left and right. Dual runs two independent echoes (the right one a little shorter). Wide makes a stereo image from one echo."
+      "Texture Route",
+      "Post / Pre",
+      "0: two separate echoes, one for each side. 100: the echoes bounce from left to right."
      ],
      [
-      "Wobble Shape",
-      "Sine / Triangle / Smooth Random / Sample & Hold / Wow & Flutter / Follower",
+      "Color Acts On",
+      "Master / Wet Only",
       "The shape of the wobble on the echo time."
      ],
      [
-      "Wobble Rate",
-      "0.05–12 Hz",
+      "Delay Tone",
+      "800–18000 Hz",
       "How fast the echo time wobbles."
      ],
      [
-      "Wobble Depth",
+      "Delay Spread",
       "0–100 %",
       "How far the echo time wobbles. A little is tape age; a lot is seasick."
      ],
      [
-      "Drive",
+      "Reverb Size",
       "0–100 %",
       "Warm saturation inside the echo loop. It builds with the repeats."
      ],
      [
-      "Noise",
+      "Reverb Damping",
       "0–100 %",
       "Hiss and crackle inside the echo loop."
      ],
      [
-      "Echo High-pass",
-      "20–2000 Hz",
+      "Color Resonance",
+      "0–100 %",
       "Thins the lows out of each repeat so the echo does not turn to mud."
      ],
      [
-      "Echo Low-pass",
-      "500–18000 Hz",
+      "Mod Rate",
+      "2 bars / 1 bar / 1/2 bar / 1 beat / 1/2 beat / 1/4 beat",
       "Darkens each repeat. Lower is a softer, older echo."
-     ],
-     [
-      "Filter",
-      "Sweep / Low-pass / High-pass / Band-pass / Comb",
-      "Sweep: the Tone dial closes or opens the sound. The others are a plain filter with Tone as the cutoff. Comb rings at a pitch."
-     ],
-     [
-      "Resonance",
-      "0–100 %",
-      "How sharp the filter is."
-     ],
-     [
-      "Resonator",
-      "0–100 %",
-      "A ringing tuned body at the Pitch: the sound plays a note."
-     ],
-     [
-      "Resonator Decay",
-      "0.1–6 s",
-      "How long the ring lasts."
-     ],
-     [
-      "Drift",
-      "0–100 %",
-      "A slow random wander of the drone pitch, the filter and the echo time. It stops the bed sounding fixed."
-     ],
-     [
-      "Loop Source",
-      "Input / Output",
-      "What the loop records: the input, or the whole output (to build layers)."
-     ],
-     [
-      "Loop Position",
-      "Before Filter / After Resonator",
-      "Where the loop plays: before the filter (it is shaped by it) or after the resonator."
      ],
      [
       "Output",
       "-24–12 dB",
+      "Sweep: the Tone dial closes or opens the sound. The others are a plain filter with Tone as the cutoff. Comb rings at a pitch."
+     ],
+     [
+      "Follow Host Tempo",
+      "on / off",
+      "How sharp the filter is."
+     ],
+     [
+      "Free Tempo",
+      "40–240 bpm",
+      "A ringing tuned body at the Pitch: the sound plays a note."
+     ],
+     [
+      "LFO 1 Shape",
+      "Sine / Triangle / Saw Up / Saw Down / Square / Smooth Random / Sample & Hold",
+      "How long the ring lasts."
+     ],
+     [
+      "LFO 1 Rate",
+      "0.02–20 Hz",
+      "A slow random wander of the drone pitch, the filter and the echo time. It stops the bed sounding fixed."
+     ],
+     [
+      "LFO 1 Sync",
+      "on / off",
+      "What the loop records: the input, or the whole output (to build layers)."
+     ],
+     [
+      "LFO 1 Division",
+      "8 bars / 4 bars / 2 bars / 1 bar / 1/2 / 1/4 / 1/8 / 1/16",
+      "Where the loop plays: before the filter (it is shaped by it) or after the resonator."
+     ],
+     [
+      "LFO 1 Phase",
+      "0–100 %",
       "Output level."
      ],
      [
-      "Drone Follow",
-      "0–100 %",
-      "How much the drone's level follows the level of what goes in, slowly (about a second to rise, three to fall). 0 is a steady drone; 100 fades it away in silence and brings it up with the sound."
+      "LFO 2 Shape",
+      "Sine / Triangle / Saw Up / Saw Down / Square / Smooth Random / Sample & Hold",
+      "How much the drone's level follows the level of what goes in, quickly (about 60 ms to rise, half a second to fall). 0 is a steady drone; 100 fades it away in silence and brings it up with the sound."
+     ],
+     [
+      "LFO 2 Rate",
+      "0.02–20 Hz",
+      ""
      ]
     ]
    }
@@ -245,44 +251,43 @@
    "note": "Version 0.8.2."
   },
   {
-   "title": "Presets and version 0.8.6",
+   "title": "Presets and version 0.10.0",
    "paras": [
-    "**27 presets** ship with Slumber 0.8.6."
+    "**26 presets** ship with Slumber 0.10.0."
    ],
    "bullets": [
-    "Room Hold",
-    "Dream Sequence",
-    "Underworld Bed",
-    "Slow Tape Loop",
-    "Frozen Breath",
-    "Glass Pad",
-    "Radio Memory",
-    "Cave Drone",
-    "Dust",
-    "Long Ghost",
-    "Wide Fog",
-    "Clean Hold",
-    "Forest Floor",
-    "Ship's Hold",
-    "Cold Room Tone",
-    "Distant City",
-    "Rewind Dream",
-    "Haunted Radio",
-    "Glass Cathedral",
-    "Sleeping Machine",
-    "Rain on Tin",
-    "Slow Motion",
-    "Sub Bed",
-    "Underwater",
-    "Comb Hum",
-    "Echo Chamber",
-    "Frozen Choir"
+    "Init",
+    "Dub Echo",
+    "Tape Rot",
+    "Slapback",
+    "Metal Tone",
+    "Long Wash",
+    "Shimmer Cloud",
+    "Octave Down Pad",
+    "Angel Stack",
+    "Gated Room",
+    "Gated Echo",
+    "Big Hall",
+    "Wide Chorus",
+    "Jet Flanger",
+    "Granular Bed",
+    "Static Swell",
+    "Breathing Texture",
+    "Drifting Echo",
+    "Pumping Space",
+    "Autopan Pitch",
+    "Random Steps",
+    "Motion Sickness",
+    "Slow Sweep",
+    "Frozen Pad",
+    "Sound Source",
+    "DJ Filter Only"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Slumber is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 0.8.6."
+    "Slumber is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 0.10.0."
    ]
   }
  ],

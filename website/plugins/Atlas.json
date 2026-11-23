@@ -81,9 +81,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.5.2",
+   "title": "Presets and version 1.7.0",
    "paras": [
-    "**10 presets** ship with Atlas 1.5.2."
+    "**50 presets** ship with Atlas 1.7.0."
    ],
    "bullets": [
     "Atlas (one hall)",
@@ -95,13 +95,43 @@
     "Cave Mouth",
     "Behind the Wall",
     "Dry Studio (no rooms)",
-    "Impossible Door"
+    "Impossible Door",
+    "Bathroom",
+    "Bedroom, Carpet",
+    "Open-Plan Loft",
+    "Warehouse",
+    "Sports Hall",
+    "Throne Room",
+    "Dungeon Cell Block",
+    "Tavern and Kitchen",
+    "Hallway, Flat Door Shut",
+    "Closed Door, Next Room",
+    "Open Door, Next Room",
+    "Window to the Yard",
+    "Street Corner",
+    "Forest Clearing",
+    "Canyon Shout",
+    "Open Field",
+    "Pillared Hall",
+    "Market Square",
+    "Car Park",
+    "Subway Platform",
+    "Elevator Shaft",
+    "Concert Hall",
+    "Cave System",
+    "Castle Gate",
+    "Ship Cabin and Deck",
+    "Boiler Room",
+    "School Corridor",
+    "Classroom",
+    "Hospital Ward",
+    "Theatre Backstage"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Atlas is free: no key is needed. Version 1.5.2."
+    "Atlas is free: no key is needed. Version 1.7.0."
    ]
   }
  ],
