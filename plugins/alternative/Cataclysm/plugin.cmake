@@ -1,4 +1,4 @@
-# Cataclysm: a bass and sub generator that follows the amplitude and pitch of what goes in (a low-passed pitch tracker, ten voices, filter, six distortions, width, a dark Cavern, Slam; Rite, VST3)
+# Cataclysm: a bass and sub generator that follows the amplitude and pitch of what goes in (a low-passed pitch tracker, ten voices, filter, six distortions, width, a dark Cavern, Slam; wide Hand, VST3)
 
 summoner_add_plugin(Cataclysm Ctcl "Fx|Distortion"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CataclysmProcessor.cpp

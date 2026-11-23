@@ -41,7 +41,7 @@ namespace
     const char* const kAbout =
         "Augur fills the gaps that dialogue edits leave. When you cut between takes, the room under the voice stops and the track drops to silence for a moment. Augur learns the room's quiet sound once, then tops the floor back up wherever the track has less than that: full in a gap, nothing under a voice.\n\n"
         "Teach it a room: drop a few seconds of room tone on the card (a file, or LEARN and play it on the track, press LEARN again to stop), or switch on Auto Learn and let it pick the quiet moments out of the dialogue itself (it keeps the first 20 seconds). Longer is better; a steady stretch with no breaths or words in it is best.\n\n"
-        "Level sets how loud the room is against what it learned. Fill is how completely a gap is filled. Duck is how fast the tone steps aside when a sound arrives, and Look-ahead delays the track a little so it is already gone before the word starts. Return is how long it waits after a sound before coming back. Tilt makes the room darker or brighter. Width is how wide it is. Grain is how long one stretch of the recording plays before it moves to another place, so it never loops. "
+        "The tone is played at a normal room-tone level (Room Level in the settings, -58 dB by default) whatever level the recording had, and it is made new from the recording, with no loop point and no repeat: a hot capture does not come out hot, and a cough in it is not heard again and again. Natural Level off plays it as recorded. Level moves it up or down from there. Fill is how completely a gap is filled. Duck is how fast the tone steps aside when a sound arrives, and Look-ahead delays the track a little so it is already gone before the word starts. Return is how long it waits after a sound before coming back. Tilt makes the room darker or brighter. Width is how wide it is. Grain is how long one stretch of the recording plays before it moves to another place, so it never repeats. "
         "TONE ONLY (or a double-click on the card) plays just what is being added, so you can hear it.\n\n"
         "On the card: the nine spokes are the room from low to high. The pale mark is the floor it learned, the cream bar is what the track holds now, the gold light is the filling.";
 }
@@ -280,7 +280,8 @@ AugurEditor::AugurEditor (AugurProcessor& p)
 
     setting (pLook, "Look-ahead");
     setting (pAuto, "Auto Learn");
-    setting (pSolo, "Tone Only");
+    setting (pNatural, "Natural level");
+    setting (pRoom, "Room level");
     outputSettings();
     settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
     settingButton ("FORGET SOUND", [this] { sound.forget(); });

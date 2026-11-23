@@ -3,37 +3,16 @@
 #include <cmath>
 
 using namespace cat;
-using sk::rite::kPi;
-using sk::rite::kTwoPi;
 
 namespace
 {
     void cataclysmPalette()
     {
-        auto& P = sk::rite::pal();
-        P.bg = grimoire::col::bg;   // the shared ground (docs/design-system); the rest of this palette stays unique
-        P.panel = juce::Colour (0xff1d120c);
-        P.line = juce::Colour (0xff523220);
-        P.ink = juce::Colour (0xfff4e2cf);
-        P.dim = juce::Colour (0xffae8a6c);
-        P.accent = juce::Colour (0xffe8742a);
-        P.accent2 = juce::Colour (0xffffc58a);
-        P.glow = juce::Colour (0xffff6a1c);
+        // accent, text, dim, ground: embers on soot
+        skc::grimoireAccent() = { juce::Colour (0xffe8742a), juce::Colour (0xfff4e2cf), juce::Colour (0xffae8a6c), juce::Colour (0xff120a06) };
     }
 
-    // the little mark beside the title: a fault line with a wave across it
-    void drawMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
-    {
-        g.setColour (c);
-        juce::Path p;
-        p.startNewSubPath (r.getX(), r.getCentreY());
-        p.lineTo (r.getX() + r.getWidth() * 0.25f, r.getCentreY());
-        p.lineTo (r.getX() + r.getWidth() * 0.38f, r.getBottom());
-        p.lineTo (r.getX() + r.getWidth() * 0.55f, r.getY());
-        p.lineTo (r.getX() + r.getWidth() * 0.68f, r.getCentreY());
-        p.lineTo (r.getRight(), r.getCentreY());
-        g.strokePath (p, juce::PathStrokeType (1.6f));
-    }
+    juce::Font captionFont() { return (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f); }
 
     juce::String noteName (float midi)
     {
@@ -42,39 +21,158 @@ namespace
         return juce::String (names[((n % 12) + 12) % 12]) + juce::String (n / 12 - 1);
     }
 
-    const char* const kAbout =
-        "Cataclysm listens to a sound and builds a bass and a sub under it. It reads the loudness of the low end of what goes in (it low-passes the sound first, at 500 Hz) and "
-        "it guesses the pitch from the same low band. The bass plays that note, folded by octaves into a low range, as loud as the sound is.\n\n"
-        "The voice: ten Types, from a clean sine to saw stacks, pulses, a Reese, FM, wavetables, a throat choir, an inharmonic iron ring, resonant noise rumble and a boom that rings out on every hit. "
-        "Shape and Detune change each one. The sub stays a clean sine under a body that you can filter, drive, widen and put in a dark cavern.\n\n"
-        "Following: Follow is how closely the bass tracks the level; Threshold, Window and Curve shape it. Hit Drop starts the bass high on every hit and drops it onto its note.\n\n"
-        "Pitch: TRACK turns the tracker off and plays a fixed Note. Quantize snaps it to a scale, Glide slides, Floor and Span set the range. Look-ahead gives the tracker time to hear a note before the bass for it starts (it costs latency).\n\n"
-        "Use it on a bus or on one sound: kicks, impacts, footsteps, a growl, a voice.";
+    using PV = std::function<float (int)>;
+
+    class Caption : public juce::Component
+    {
+    public:
+        explicit Caption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override
+        {
+            g.setColour (skc::brass);
+            g.setFont (captionFont());
+            g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
+        }
+    private:
+        juce::String text;
+    };
+
+    class GearButton : public juce::Button
+    {
+    public:
+        GearButton() : juce::Button ("extras") {}
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            const auto b = getLocalBounds().toFloat().reduced (3.0f);
+            const auto c = b.getCentre();
+            const float r = b.getWidth() * 0.5f;
+            g.setColour (down || over ? skc::text : skc::brass);
+            for (int i = 0; i < 8; ++i)
+            {
+                const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+                g.drawLine (c.x + std::cos (a) * r * 0.7f, c.y + std::sin (a) * r * 0.7f, c.x + std::cos (a) * r, c.y + std::sin (a) * r, 2.2f);
+            }
+            g.drawEllipse (c.x - r * 0.68f, c.y - r * 0.68f, r * 1.36f, r * 1.36f, 1.4f);
+            g.drawEllipse (c.x - r * 0.26f, c.y - r * 0.26f, r * 0.52f, r * 0.52f, 1.2f);
+        }
+    };
+
+    // everything that is not on the window: the rarely used settings
+    class ExtrasPanel : public juce::Component
+    {
+    public:
+        explicit ExtrasPanel (CataclysmProcessor& p)
+            : quant (p, pQuant, 4), key (p, pKey, 6), src (p, pFollowSrc, 2)
+        {
+            static const struct { int param; const char* label; } rs[] = {
+                { pNote, "Fixed note" }, { pFold, "Fold to range" }, { pDetect, "Detect low-pass" }, { pConfidence, "Pitch strictness" },
+                { pWindow, "Window" }, { pCurve, "Curve" }, { pHitSens, "Hit sensitivity" }, { pFiltFollow, "Filter follow" },
+                { pTone, "Top cut" }, { pCavTime, "Cavern time" }, { pDryLows, "Dry lows cut" }, { pCeiling, "Ceiling" } };
+            for (const auto& r : rs) { rows.push_back (std::make_unique<sk::ui::Row> (p, r.param, r.label)); addAndMakeVisible (*rows.back()); }
+            for (juce::Component* c : { (juce::Component*) &quant, (juce::Component*) &key, (juce::Component*) &src }) addAndMakeVisible (c);
+            setSize (440, 12 + (int) rows.size() * 28 + 3 * 70 + 10);
+        }
+        void resized() override
+        {
+            int y = 10;
+            for (auto& r : rows) { r->setBounds (10, y, getWidth() - 20, 26); y += 28; }
+            y += 22;
+            for (juce::Component* c : { (juce::Component*) &quant, (juce::Component*) &key, (juce::Component*) &src }) { c->setBounds (10, y, getWidth() - 20, 44); y += 70; }
+        }
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (skc::bg);
+            g.setColour (skc::brass);
+            g.setFont (captionFont());
+            const int y0 = 10 + (int) rows.size() * 28 + 4;
+            const char* names[3] = { "QUANTIZE", "KEY", "FOLLOW SOURCE" };
+            for (int i = 0; i < 3; ++i) g.drawText (names[i], 10, y0 + i * 70, getWidth() - 20, 16, juce::Justification::centredLeft, false);
+        }
+
+    private:
+        std::vector<std::unique_ptr<sk::ui::Row>> rows;
+        sk::ui::ChoiceGrid quant, key, src;
+    };
+
+    //==========================================================================
+    // small pictures for the cards
+    void artBody (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const cat::Dsp::View* v)
+    {
+        const float bass = juce::jlimit (0.0f, 1.0f, pv (pBass) * 0.01f), sub = juce::jlimit (0.0f, 1.0f, pv (pSub) * 0.01f);
+        const float lvl = v != nullptr ? juce::jlimit (0.0f, 1.0f, v->outLevel * 2.0f) : 0.0f;
+        const float x0 = r.getX() + 14.0f, base = r.getBottom() - 8.0f, h = r.getHeight() - 20.0f;
+        g.setColour (skc::brass.withAlpha (0.35f + 0.5f * lvl)); g.fillRect (x0, base - h * sub, 22.0f, h * sub);
+        g.setColour (skc::brass); g.fillRect (x0 + 30.0f, base - h * bass, 22.0f, h * bass);
+        g.setColour (skc::dim); g.setFont (skc::sans (9.0f));
+        g.drawText ("SUB", (int) x0, (int) base - 1, 22, 10, juce::Justification::centred, false);
+    }
+
+    void artPitch (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const cat::Dsp::View* v)
+    {
+        const float x0 = r.getX() + 10.0f, w = r.getWidth() - 20.0f, y0 = r.getY() + 8.0f, h = r.getHeight() - 16.0f;
+        const float floorHz = pv (pFloor), span = pv (pSpan);
+        const float lo = y0 + h, hi = y0 + h * (1.0f - juce::jlimit (0.1f, 1.0f, span / 3.0f));
+        g.setColour (skc::brass.withAlpha (0.25f)); g.fillRect (x0, hi, w, lo - hi);
+        g.setColour (skc::dim); g.setFont (skc::sans (9.0f));
+        g.drawText (juce::String (juce::roundToInt (floorHz)) + " Hz", (int) x0 + 2, (int) lo - 11, 60, 10, juce::Justification::centredLeft, false);
+        if (v != nullptr)
+        {
+            const float f = juce::jlimit (0.0f, 1.0f, (v->midi - 12.0f) / 60.0f);
+            g.setColour (skc::text); g.fillEllipse (x0 + w * 0.5f - 4.0f, lo - f * h - 4.0f, 8.0f, 8.0f);
+        }
+    }
+
+    void artFollow (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const cat::Dsp::View* v)
+    {
+        const float atk = juce::jlimit (0.0f, 1.0f, pv (pAttack) / 200.0f), rel = juce::jlimit (0.0f, 1.0f, pv (pRelease) / 2000.0f);
+        const float x0 = r.getX() + 10.0f, w = r.getWidth() - 20.0f, base = r.getBottom() - 10.0f, h = r.getHeight() - 24.0f;
+        juce::Path p; p.startNewSubPath (x0, base);
+        p.lineTo (x0 + w * (0.08f + 0.3f * atk), base - h);
+        p.quadraticTo (x0 + w * 0.5f, base - h * 0.15f, x0 + w * (0.55f + 0.4f * rel), base);
+        g.setColour (skc::brass); g.strokePath (p, juce::PathStrokeType (1.8f));
+        if (v != nullptr) { const float lv = juce::jlimit (0.0f, 1.0f, v->level); g.setColour (skc::text.withAlpha (0.7f)); g.fillRect (r.getRight() - 16.0f, base - h * lv, 6.0f, h * lv); }
+    }
+
+    void artDirt (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const cat::Dsp::View*)
+    {
+        const float drive = juce::jlimit (0.0f, 1.0f, pv (pDrive) * 0.01f);
+        const float cx = r.getCentreX(), cy = r.getCentreY(), w = r.getWidth() * 0.4f, h = r.getHeight() * 0.35f;
+        juce::Path p;
+        for (int i = 0; i <= 40; ++i)
+        {
+            const float u = (float) i / 40.0f * 2.0f - 1.0f, k = 1.0f + 6.0f * drive;
+            const float y = std::tanh (u * k) / std::tanh (k);
+            if (i == 0) p.startNewSubPath (cx + u * w, cy - y * h); else p.lineTo (cx + u * w, cy - y * h);
+        }
+        g.setColour (skc::brass); g.strokePath (p, juce::PathStrokeType (1.8f));
+    }
 }
 
 juce::AudioProcessorEditor* CataclysmTraits::createEditor (sk::SkProcessorBase& p)
 {
     cataclysmPalette();
-    return sk::rite::makeEditor<CataclysmEditor> (static_cast<CataclysmProcessor&> (p));
+    return sk::ui::makeEditor<CataclysmEditor> (static_cast<CataclysmProcessor&> (p));
 }
 
 //==============================================================================
-CataclysmStage::CataclysmStage (CataclysmProcessor& p) : Stage (p), typed (p) {}
+CataclysmMap::CataclysmMap (CataclysmProcessor& p) : MapBase (p), typed (p) {}
 
-void CataclysmStage::stageDouble (juce::Point<float>)
+void CataclysmMap::mouseDoubleClick (const juce::MouseEvent&)
 {
-    setParam (pTrack, param (pTrack) < 0.5f ? 1.0f : 0.0f);
+    proc.setParamFromUi (pTrack, param (pTrack) < 0.5f ? 1.0f : 0.0f);
 }
 
-void CataclysmStage::stageWheel (juce::Point<float>, const juce::MouseWheelDetails& w)
+void CataclysmMap::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
 {
-    setParam (pShape, param (pShape) + w.deltaY * 20.0f);
+    proc.setParamFromUi (pShape, juce::jlimit (0.0f, 100.0f, param (pShape) + w.deltaY * 20.0f));
 }
 
-void CataclysmStage::update (float dt)
+void CataclysmMap::tick()
 {
+    const float dt = 1.0f / 30.0f;
+    time += dt;
     if (typed.copyView (view)) haveView = true;
-    if (! haveView) return;
+    if (! haveView) { repaint(); return; }
     levelSm += (view.level - levelSm) * 0.25f;
     shake += (view.outLevel - shake) * 0.3f;
     if (lastHits >= 0 && view.hits != lastHits)
@@ -84,26 +182,27 @@ void CataclysmStage::update (float dt)
     }
     lastHits = view.hits;
     for (auto& w : waves) w.age += dt;
+    repaint();
 }
 
-void CataclysmStage::draw (juce::Graphics& g)
+void CataclysmMap::paint (juce::Graphics& g)
 {
-    using namespace sk::rite;
-    const auto& P = pal();
-    const auto c = centre();
-    const float t = (float) time;
-    const float lv = levelSm;
+    beginClip (g);
+    const juce::Point<float> c (430.0f, 106.0f);
+    const float lv = levelSm, t = time;
+    const auto accent = skc::brass, line = skc::border, text = skc::text, dim = skc::dim;
+    auto onCircle = [] (juce::Point<float> o, float r, float a) { return juce::Point<float> (o.x + r * std::sin (a), o.y - r * std::cos (a)); };
+    constexpr float twoPi = juce::MathConstants<float>::twoPi;
 
-    // the cracks: a fixed set of fault lines that open as the level rises
+    // the cracks: a fixed set of fault lines that open as the level rises (they run out to the sides of the plate)
     {
         juce::Random rnd (1234);
-        for (int k = 0; k < 11; ++k)
+        for (int k = 0; k < 14; ++k)
         {
-            const float a0 = kTwoPi * (float) k / 11.0f + rnd.nextFloat() * 0.4f;
-            const float reach = 50.0f + 120.0f * juce::jlimit (0.0f, 1.0f, lv * (0.6f + 0.5f * rnd.nextFloat()) * 1.15f);
+            const float a0 = twoPi * (float) k / 14.0f + rnd.nextFloat() * 0.4f;
+            const float reach = 50.0f + 190.0f * juce::jlimit (0.0f, 1.0f, lv * (0.6f + 0.5f * rnd.nextFloat()) * 1.15f);
             juce::Path p;
-            auto q = onCircle (c, 34.0f, a0);
-            p.startNewSubPath (q);
+            p.startNewSubPath (onCircle (c, 34.0f, a0));
             float r = 34.0f, a = a0;
             while (r < reach)
             {
@@ -111,9 +210,9 @@ void CataclysmStage::draw (juce::Graphics& g)
                 a += (rnd.nextFloat() - 0.5f) * 0.32f;
                 p.lineTo (onCircle (c, juce::jmin (r, reach), a));
             }
-            g.setColour (P.glow.withAlpha (0.10f + 0.5f * lv));
+            g.setColour (accent.withAlpha (0.10f + 0.5f * lv));
             g.strokePath (p, juce::PathStrokeType (1.0f + 1.6f * lv));
-            g.setColour (P.line.withAlpha (0.7f));
+            g.setColour (line.withAlpha (0.7f));
             g.strokePath (p, juce::PathStrokeType (0.6f));
         }
     }
@@ -122,25 +221,26 @@ void CataclysmStage::draw (juce::Graphics& g)
     for (auto& w : waves)
     {
         if (w.age > 1.2f) continue;
-        const float u = w.age / 1.2f, r = 40.0f + 130.0f * std::sqrt (u);
-        g.setColour (P.accent.withAlpha (0.55f * (1.0f - u) * w.power));
+        const float u = w.age / 1.2f, r = 40.0f + 170.0f * std::sqrt (u);
+        g.setColour (accent.withAlpha (0.55f * (1.0f - u) * w.power));
         g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 2.0f * (1.0f - u) + 0.6f);
     }
-
-    // the card's rings
     for (int k = 0; k < 2; ++k)
     {
-        const float r = 100.0f + 14.0f * (float) k;
-        g.setColour (P.line.withAlpha (0.8f));
+        const float r = 76.0f + 12.0f * (float) k;
+        g.setColour (line.withAlpha (0.8f));
         g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 0.9f);
     }
-    tickRing (g, c, 118.0f, 60, 3.0f, P.line.withAlpha (0.8f), t * 0.01f, 5, 1.0f);
-    glow (g, c, 70.0f + 30.0f * lv, P.glow, 0.10f + 0.35f * lv);
+    {
+        juce::ColourGradient grad (accent.withAlpha (0.10f + 0.35f * lv), c.x, c.y, accent.withAlpha (0.0f), c.x + 90.0f + 30.0f * lv, c.y, true);
+        g.setGradientFill (grad);
+        g.fillEllipse (c.x - 120.0f, c.y - 120.0f, 240.0f, 240.0f);
+    }
 
     // the seismograph: the last two seconds of the output
     {
-        const float x0 = c.x - 92.0f, w = 184.0f, yMid = c.y + 6.0f, hh = 36.0f;
-        g.setColour (P.line.withAlpha (0.8f));
+        const float x0 = c.x - 140.0f, w = 280.0f, yMid = c.y + 6.0f, hh = 34.0f;
+        g.setColour (line.withAlpha (0.8f));
         g.drawHorizontalLine ((int) yMid, x0, x0 + w);
         if (haveView)
         {
@@ -156,10 +256,8 @@ void CataclysmStage::draw (juce::Graphics& g)
             const float jitter = shake * 1.2f * std::sin (t * 60.0f);
             g.saveState();
             g.addTransform (juce::AffineTransform::translation (0.0f, jitter));
-            g.setColour (P.accent2.withAlpha (0.9f));
-            g.strokePath (top, juce::PathStrokeType (1.2f));
-            g.setColour (P.accent.withAlpha (0.8f));
-            g.strokePath (bot, juce::PathStrokeType (1.2f));
+            g.setColour (text.withAlpha (0.9f)); g.strokePath (top, juce::PathStrokeType (1.2f));
+            g.setColour (accent.withAlpha (0.8f)); g.strokePath (bot, juce::PathStrokeType (1.2f));
             g.restoreState();
         }
     }
@@ -168,121 +266,143 @@ void CataclysmStage::draw (juce::Graphics& g)
     {
         const bool tr = haveView ? view.tracking : param (pTrack) > 0.5f;
         const float midi = haveView ? view.midi : 33.0f, hz = haveView ? view.pitchHz : 55.0f;
-        g.setColour (P.ink);
-        g.setFont (cinzel (26.0f).withExtraKerningFactor (0.06f));
-        g.drawText (noteName (midi), juce::Rectangle<float> (c.x - 90.0f, c.y - 66.0f, 180.0f, 32.0f), juce::Justification::centred, false);
-        g.setColour (P.dim);
-        g.setFont (mono (9.5f));
-        g.drawText (juce::String (hz, 1) + " HZ", juce::Rectangle<float> (c.x - 90.0f, c.y - 36.0f, 180.0f, 12.0f), juce::Justification::centred, false);
-
+        g.setColour (text);
+        g.setFont (skc::title (26.0f));
+        g.drawText (noteName (midi), juce::Rectangle<float> (c.x - 90.0f, c.y - 76.0f, 180.0f, 32.0f), juce::Justification::centred, false);
+        g.setColour (dim);
+        g.setFont (skc::sans (10.0f));
+        g.drawText (juce::String (hz, 1) + " HZ", juce::Rectangle<float> (c.x - 90.0f, c.y - 46.0f, 180.0f, 12.0f), juce::Justification::centred, false);
         const int ty = juce::jlimit (0, kNumTypes - 1, juce::roundToInt (param (pType)));
-        g.setColour (P.ink);
-        g.setFont (cinzel (13.0f).withExtraKerningFactor (0.1f));
+        g.setColour (text);
+        g.setFont (skc::title (13.0f));
         g.drawText (juce::String (kTypeNames[ty]).toUpperCase(), juce::Rectangle<float> (c.x - 100.0f, c.y + 50.0f, 200.0f, 18.0f), juce::Justification::centred, false);
-
         const bool sure = haveView && view.voiced && tr;
-        g.setColour (P.dim);
-        g.setFont (mono (8.5f));
-        g.drawText (tr ? (sure ? "TRACKING" : "LISTENING") : "FIXED NOTE", juce::Rectangle<float> (c.x - 90.0f, c.y + 70.0f, 180.0f, 12.0f), juce::Justification::centred, false);
-        const float dx = c.x - 48.0f;
-        if (tr)
-        {
-            glow (g, { dx, c.y + 76.0f }, 8.0f, sure ? P.glow : P.dim, sure ? 0.7f : 0.2f);
-            g.setColour (sure ? P.accent2 : P.line);
-            g.fillEllipse (dx - 2.0f, c.y + 74.0f, 4.0f, 4.0f);
-        }
+        g.setColour (dim);
+        g.setFont (skc::sans (9.5f));
+        g.drawText (tr ? (sure ? "TRACKING" : "LISTENING") : "FIXED NOTE", juce::Rectangle<float> (c.x - 90.0f, c.y + 72.0f, 180.0f, 12.0f), juce::Justification::centred, false);
+        if (tr) { g.setColour (sure ? text : line); g.fillEllipse (c.x - 54.0f, c.y + 76.0f, 4.0f, 4.0f); }
     }
+    endClip (g);
 }
 
 //==============================================================================
 CataclysmEditor::CataclysmEditor (CataclysmProcessor& p)
-    : Editor (p, { "Cataclysm", kAbout, drawMark }), typed (p), stage (p)
+    : Editor (p, { "Cata", "clysm", "makes the floor shake under the sound",
+                   "CATACLYSM", "BASS AND SUB", { "BASS" }, sk::ui::Emblem::bolt, 3, "BOOK III", 3, 4 }),
+      typed (p), map (p)
 {
-    setStage (stage);
+    setMap (map);
+    setTightRows();
 
-    static const struct { int param; const char* label; float deg; } dials[8] = {
-        { pShape, "Shape", 0.0f }, { pBass, "Bass", 45.0f }, { pSub, "Sub", 90.0f }, { pDrive, "Drive", 135.0f },
-        { pCavern, "Cavern", 180.0f }, { pWidth, "Width", 225.0f }, { pDry, "Dry", 270.0f }, { pFollow, "Follow", 315.0f } };
-    for (const auto& d : dials) node (d.param, d.label, d.deg);
-
-    trackButton = button ("TRACK", [this] { toggleTrack(); });
-    trackButton->setTooltip ("Pitch tracking on or off. Off plays the fixed Note (double-click the card too).");
-    button ("NEXT TYPE", [this] { nextType(); })->setTooltip ("Change what makes the bass.");
-
-    // page 1: the voice and the pitch
-    setting (pType, "Type");
-    setting (pDetune, "Detune");
-    setting (pSubOct, "Sub octave");
-    setting (pTrack, "Track pitch");
-    setting (pNote, "Fixed note");
-    setting (pTranspose, "Transpose");
-    setting (pFold, "Fold to range");
-    setting (pFloor, "Floor");
-    setting (pSpan, "Span");
-    setting (pGlide, "Glide");
-    setting (pQuant, "Quantize");
-    setting (pKey, "Key");
-    setting (pConfidence, "Pitch strictness");
-    setting (pDetect, "Detect low-pass");
-    setting (pLook, "Look-ahead");
-    settingsPage();
-    // page 2: following the amplitude
-    setting (pFollowSrc, "Follow source");
-    setting (pAttack, "Attack");
-    setting (pRelease, "Release");
-    setting (pThresh, "Threshold");
-    setting (pWindow, "Window");
-    setting (pCurve, "Curve");
-    setting (pDrop, "Hit drop");
-    setting (pDropTime, "Drop time");
-    setting (pHitSens, "Hit sensitivity");
-    settingsPage();
-    // page 3: the sound and the output
-    setting (pCutoff, "Filter");
-    setting (pReso, "Resonance");
-    setting (pFiltFollow, "Filter follow");
-    setting (pDistMode, "Distortion");
-    setting (pTone, "Top cut");
-    setting (pCavTime, "Cavern time");
-    setting (pSlam, "Slam");
-    setting (pDryLows, "Dry lows cut");
-    setting (pOutput, "Output");
-    setting (pCeiling, "Ceiling");
-    outputSettings();
-}
-
-void CataclysmEditor::toggleTrack()
-{
-    if (auto* prm = typed.state->getParameter (typed.info (pTrack).id))
+    // ---- the plate (860 x 212): the Type on the left, the Distortion and two switches on the right, the seismograph in the middle
+    auto list = [this] (int param, int cols, juce::Rectangle<int> r)
     {
-        prm->beginChangeGesture();
-        prm->setValueNotifyingHost (typed.getParam (pTrack) < 0.5f ? 1.0f : 0.0f);
-        prm->endChangeGesture();
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    const int rowH = 24;
+    plate (std::make_unique<Caption> ("TYPE"), { 16, 6, 130, 18 });          list (pType, 2, { 12, 24, 270, rowH * 5 });
+    plate (std::make_unique<Caption> ("DISTORTION"), { 598, 6, 130, 18 });   list (pDistMode, 2, { 594, 24, 254, rowH * 3 });
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("TRACK PITCH");
+        b->setTooltip ("Pitch tracking on or off. Off plays the fixed Note (double-click the plate too).");
+        b->onClick = [this] { flip (pTrack); };
+        trackButton = plate (std::move (b), { 594, 112, 124, 26 });
     }
+    {
+        auto b = std::make_unique<sk::ui::TextButton> ("SUB OCTAVE");
+        b->setTooltip ("Plays the sub sine an octave under the body.");
+        b->onClick = [this] { flip (pSubOct); };
+        subButton = plate (std::move (b), { 724, 112, 124, 26 });
+    }
+    {
+        auto gear = std::make_unique<GearButton>();
+        gear->setTooltip ("More: fixed note, folding, quantize and key, detection, the follower's window and curve, filter follow, top cut, cavern time, dry lows cut, ceiling.");
+        gear->onClick = [this] { openExtras(); };
+        gearButton = plate (std::move (gear), { 824, 182, 24, 24 });
+    }
+
+    // ---- the four cards
+    const PV pv = [this] (int i) { return typed.getParam (i); };
+    auto art = [this, pv] (int which)
+    {
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, pv, which] (juce::Graphics& g, juce::Rectangle<float> box)
+        {
+            const cat::Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
+            if (which == 0) artBody (g, box, pv, v);
+            else if (which == 1) artPitch (g, box, pv, v);
+            else if (which == 2) artFollow (g, box, pv, v);
+            else artDirt (g, box, pv, v);
+        });
+    };
+
+    wideCard (0, "I THE BODY", "what plays", art (0));
+    row (0, pBass, "Bass");
+    row (0, pSub, "Sub");
+    row (0, pShape, "Shape");
+    row (0, pDetune, "Detune");
+    row (0, pWidth, "Width");
+    row (0, pDry, "Dry");
+
+    wideCard (0, "II THE PITCH", "which note", art (1));
+    row (0, pTranspose, "Transpose");
+    row (0, pFloor, "Floor");
+    row (0, pSpan, "Span");
+    row (0, pGlide, "Glide");
+    row (0, pConfidence, "Strictness");
+    row (0, pLook, "Look-ahead");
+
+    wideCard (0, "III THE FOLLOW", "how loud", art (2));
+    row (0, pFollow, "Follow");
+    row (0, pAttack, "Attack");
+    row (0, pRelease, "Release");
+    row (0, pThresh, "Threshold");
+    row (0, pDrop, "Hit drop");
+    row (0, pDropTime, "Drop time");
+
+    wideCard (0, "IV THE DIRT", "and the room", art (3));
+    row (0, pDrive, "Drive");
+    row (0, pCutoff, "Filter");
+    row (0, pReso, "Resonance");
+    row (0, pCavern, "Cavern");
+    row (0, pSlam, "Slam");
+    row (0, pOutput, "Output");
+
+    finish();
 }
 
-void CataclysmEditor::nextType()
+void CataclysmEditor::openExtras()
 {
-    if (auto* prm = typed.state->getParameter (typed.info (pType).id))
+    if (gearButton == nullptr) return;
+    juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), getLocalArea (gearButton, gearButton->getLocalBounds()), this);
+}
+
+void CataclysmEditor::flip (int param)
+{
+    if (auto* prm = typed.state->getParameter (typed.info (param).id))
     {
-        const int n = (juce::roundToInt (typed.getParam (pType)) + 1) % kNumTypes;
         prm->beginChangeGesture();
-        prm->setValueNotifyingHost (prm->convertTo0to1 ((float) n));
+        prm->setValueNotifyingHost (typed.getParam (param) < 0.5f ? 1.0f : 0.0f);
         prm->endChangeGesture();
     }
 }
 
 void CataclysmEditor::tick()
 {
-    if (trackButton != nullptr)
-        trackButton->setToggleState (typed.getParam (pTrack) > 0.5f, juce::dontSendNotification);
+    if (trackButton != nullptr) trackButton->setToggleState (typed.getParam (pTrack) > 0.5f, juce::dontSendNotification);
+    if (subButton != nullptr) subButton->setToggleState (typed.getParam (pSubOct) > 0.5f, juce::dontSendNotification);
 }
 
-void CataclysmEditor::status (juce::String& s)
+void CataclysmEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
-    if (! stage.haveView) { s = "Put it on a track and play something low, or just listen"; return; }
-    const auto& v = stage.view;
-    const int ty = juce::jlimit (0, kNumTypes - 1, juce::roundToInt (typed.getParam (pType)));
-    s = juce::String (kTypeNames[ty]) + (v.tracking ? (v.voiced ? "   pitch " + juce::String (v.conf * 100.0f, 0) + " % sure" : "   no pitch yet") : "   fixed note")
-        + (v.gr < 0.97f ? "   limiter " + juce::String (juce::roundToInt (-20.0f * std::log10 (juce::jmax (0.01f, v.gr)))) + " dB" : juce::String());
+    labels.add ("PITCH");
+    if (! map.hasView()) values.add ("Listening");
+    else
+    {
+        const auto& v = map.currentView();
+        values.add (v.tracking ? (v.voiced ? "Tracking, " + juce::String (v.conf * 100.0f, 0) + " % sure" : "No pitch yet") : "Fixed note");
+    }
+    rightLabel = "TYPE";
+    rightValue = fmt (pType);
 }

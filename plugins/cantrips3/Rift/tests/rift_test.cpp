@@ -55,6 +55,13 @@ int main()
         const double db = 20.0 * std::log10 (r.mRms / (0.2 / std::sqrt (2.0))); if (std::abs (db) > std::abs (worst)) { worst = db; wf = hz; } }
       check (std::abs (worst) < 0.6, "the bands add back flat (worst error in dB, at Hz)", worst, wf); }
 
+    // 1c. 1.2.0: the width curve widens a mono source (before, it had no sides to scale and did nothing unless Conjure was up)
+    { float q[kNumParams]; defaults (q); for (int k = 0; k < kBands; ++k) q[pW0 + k] = 160; q[pAnchor] = 0; q[pConjure] = 0;
+      const auto r = run (q, noiseMono, 96000, 24000);
+      check (r.sRms > 0.15 * r.mRms, "a mono source gets sides from the width curve (S against M)", r.sRms, r.mRms);
+      check (r.finite, "finite");
+      float z[kNumParams]; defaults (z); const auto r0 = run (z, noiseMono, 96000, 24000); check (r0.sRms < 0.001 * r0.mRms, "a flat curve leaves a mono source mono", r0.sRms, r0.mRms); }
+
     // 2. mono curve: width 0 in every band gives S = 0
     { float q[kNumParams]; defaults (q); for (int k = 0; k < kBands; ++k) q[pW0 + k] = 0; q[pWard] = 0;
       const auto r = run (q, noiseStereo); check (r.sRms < 0.002 * r.mRms, "all widths 0 % -> mono", r.sRms, r.mRms); check (r.finite, "finite"); }

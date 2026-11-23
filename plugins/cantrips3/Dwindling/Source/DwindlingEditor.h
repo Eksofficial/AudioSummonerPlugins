@@ -1,69 +1,58 @@
 #pragma once
 
 #include "DwindlingProcessor.h"
+#include "SkUI.h"
 #include "SkRite.h"
-#include "SkCard.h"
 #include "SkRiteSound.h"
 #include <array>
 #include <functional>
 
 //==============================================================================
-// An old black card. In the middle a gauge: a needle that falls from healthy to dead (a green arc, then amber, then red), with a
-// flicker and a crack when a dropout happens. Under it the Course drawn as a curve, a dot walking along it while it runs, and the
-// scar as a line the curve cannot go under. Pills for the Mode (Radio or Machine), the Device and the Course; RUN and REPAIR.
-// Six dials: Health, Noise, Dropouts, Grit, Sag and Dullness. ARM INPUT keeps a sound whose exports (clean to dead, and the
-// whole course) you can drag out.
-class DwindlingStage : public sk::rite::Stage, public juce::FileDragAndDropTarget
+// The plate of the wide Hand (860 x 212): a gauge, a needle that falls from healthy to dead (a green arc, then amber, then red), with a
+// flicker and a crack when a dropout happens, and the Course drawn as a curve with a dot walking along it and the scar as a line it cannot go
+// under. Left: the Mode and the Device. Next: the Course, RUN and REPAIR. Right: the Noise Type, ARM INPUT and the chip that drags out the
+// kept sound at steps of health. Drop a sound on the plate to keep it. Under the plate three cards: THE COURSE, THE DAMAGE, THE END.
+class DwindlingMap : public sk::ui::MapBase, public juce::FileDragAndDropTarget
 {
 public:
-    explicit DwindlingStage (DwindlingProcessor& p);
+    explicit DwindlingMap (DwindlingProcessor& p);
 
-    bro::Dsp::View view {};
-    bool haveView = false;
-    std::function<void (const juce::File&)> onFile;
-
-    void paint (juce::Graphics& g) override { draw (g); }
+    void paint (juce::Graphics& g) override;
     bool isInterestedInFileDrag (const juce::StringArray& files) override { return sk::rite::wantsAudio (files); }
     void filesDropped (const juce::StringArray& files, int, int) override;
     void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; }
     void fileDragExit (const juce::StringArray&) override { dropping = false; }
 
-    static juce::Rectangle<float> modeRect()    { return { 38.0f, 20.0f, 96.0f, 18.0f }; }
-    static juce::Rectangle<float> deviceRect()  { return { 142.0f, 20.0f, 116.0f, 18.0f }; }
-    static juce::Rectangle<float> courseRect()  { return { 266.0f, 20.0f, 150.0f, 18.0f }; }
-    static juce::Rectangle<float> runRect()     { return { 38.0f, 284.0f, 90.0f, 18.0f }; }
-    static juce::Rectangle<float> repairRect()  { return { 136.0f, 284.0f, 90.0f, 18.0f }; }
-    static juce::Rectangle<float> graphRect()   { return { 60.0f, 206.0f, 400.0f, 66.0f }; }
+    const bro::Dsp::View& currentView() const { return view; }
+    bool hasView() const { return haveView; }
+    std::function<void (const juce::File&)> onFile;
 
 private:
-    void update (float dt) override;
-    void draw (juce::Graphics& g) override;
-    void stageDown (juce::Point<float> p, const juce::MouseEvent&) override;
+    void tick() override;
 
     DwindlingProcessor& typed;
-    juce::Image card;
-    bool built = false, dropping = false;
+    bro::Dsp::View view {};
+    bool haveView = false, dropping = false;
     float needle = 1.0f, flick = 0.0f;
     int lastDrops = -1;
 };
 
 //==============================================================================
-class DwindlingEditor : public sk::rite::Editor
+class DwindlingEditor : public sk::ui::Editor
 {
 public:
     explicit DwindlingEditor (DwindlingProcessor& p);
 
 private:
     void tick() override;
-    void status (juce::String& s) override;
-    void footer (juce::String& left, juce::String& right) override;
+    void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
 
     DwindlingProcessor& typed;
-    DwindlingStage stage;
+    DwindlingMap map;
     sk::rite::SoundBox<DwindlingProcessor> sound;
     sk::rite::TakeSet<DwindlingProcessor> set;
-    sk::rite::DragSet chip;
-    sk::rite::RiteButton* armButton = nullptr;
+    sk::ui::TextButton* armButton = nullptr;
+    sk::rite::DragSet* chip = nullptr;
     int lastCaptures = -1, msgTicks = 0;
     juce::String msg;
 };

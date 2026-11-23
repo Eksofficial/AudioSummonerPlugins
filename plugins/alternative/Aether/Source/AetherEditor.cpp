@@ -186,9 +186,6 @@ AetherEditor::AetherEditor (AetherProcessor& p)
     });
     modeButton->setTooltip ("Spectral: anything. Voice: the harmonics of one voice move as a locked set. PSOLA: one voice cut into grains at each period (33 ms).");
 
-    setting (pPitch, "Pitch");
-    setting (pLock, "Keep formants");
-    setting (pLink, "Stereo link");
     setting (pQuality, "Quality");
     setting (pTonal, "Tonality limit");
     setting (pTrans, "Transient focus");

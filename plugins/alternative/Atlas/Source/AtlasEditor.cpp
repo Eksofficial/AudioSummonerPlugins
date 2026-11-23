@@ -86,36 +86,32 @@ namespace
 AtlasMap::AtlasMap (AtlasProcessor& p) : typed (p)
 {
     startTimerHz (15);
-    roomButton.setTooltip ("Adds a room (the first free one of four) in the middle of the scene.");
-    doorButton.setTooltip ("Adds a door on the first room's east wall. Drag it along any wall; click it to open or close it; double-click it for its width and openness.");
-    restartButton.setTooltip ("Starts the path again from its first waypoint.");
+    roomButton.setTooltip ("Adds a room (the first free one of four) in the middle of the view.");
+    doorButton.setTooltip ("Adds a door on the first room's east wall. Drag it along any wall, click it to open or close it, drag an end to make it wider; its numbers are in the panel on the right.");
     roomButton.onClick = [this] { addRoom(); };
     doorButton.onClick = [this] { addDoor(); };
-    restartButton.onClick = [this] { typed.sendCommand (0); };
     linkButton.setTooltip ("Linked: Room 1, Source 1 and you follow the room in Masonry and Hollow (change one, the others follow), and they follow you. Click to unlink this Atlas.");
     linkButton.onClick = [this]
     {
         if (auto* l = typed.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "LINKED" : "UNLINKED"); }
     };
-    objectButton.setTooltip ("Adds an object (a pillar, a car, a block) in the middle of the scene: sound that has to pass it is stopped by its material and bends round its corners. Drag it; double-click for its size and material.");
+    objectButton.setTooltip ("Adds an object (a pillar, a car, a block) in the middle of the view. It fills the whole height of the space, like a pillar: sound that has to pass it is stopped by its material and bends round its corners. Drag it; its size and material are in the panel on the right.");
     objectButton.onClick = [this] { addObject(); };
     snapButton.setTooltip ("The grid everything snaps to: off, 0.25, 0.5, 1, 2 or 5 m. Hold Alt while dragging to move freely. Room edges also pull onto other rooms' edges.");
     snapButton.onClick = [this] { cycleSnap(); };
-    doorWButton.setTooltip ("The width + DOOR gives a new door (click to step through 0.6 to 6 m). Drag a door's end on the plan, or double-click it, to change one that is placed.");
-    doorWButton.onClick = [this] { cycleDoorW(); };
-    doorHButton.setTooltip ("The height + DOOR gives a new door (click to step through 2 to 6 m).");
-    doorHButton.onClick = [this] { cycleDoorH(); };
-    materialsButton.setTooltip ("The walls, floor and ceiling of every room and the material of every object, in one list. (Double-click a room or an object for the same plus its numbers.)");
+    fitButton.setTooltip ("Zooms the plan to show the whole scene. The plan never zooms by itself: the wheel zooms (over a door it sets how open it is), dragging the empty plan moves it.");
+    fitButton.onClick = [this] { needFit = true; repaint(); };
+    materialsButton.setTooltip ("The walls, floor and ceiling of every room and the material of every object, in one list. (Click a room or an object for the same plus its numbers, in the panel on the right.)");
     materialsButton.onClick = [this] { materialsPopup(); };
     addAndMakeVisible (materialsButton);
-    addAndMakeVisible (snapButton); addAndMakeVisible (doorWButton); addAndMakeVisible (doorHButton);
-    addAndMakeVisible (roomButton); addAndMakeVisible (doorButton); addAndMakeVisible (objectButton); addAndMakeVisible (restartButton); addAndMakeVisible (linkButton);
+    addAndMakeVisible (snapButton); addAndMakeVisible (fitButton);
+    addAndMakeVisible (roomButton); addAndMakeVisible (doorButton); addAndMakeVisible (objectButton); addAndMakeVisible (linkButton);
 }
 
 void AtlasMap::resized()
 {
-    roomButton.setBounds (8, 6, 64, 22); doorButton.setBounds (76, 6, 64, 22); objectButton.setBounds (144, 6, 76, 22); restartButton.setBounds (224, 6, 96, 22); linkButton.setBounds (324, 6, 80, 22);
-    snapButton.setBounds (412, 6, 76, 22); doorWButton.setBounds (492, 6, 84, 22); doorHButton.setBounds (580, 6, 52, 22); materialsButton.setBounds (636, 6, 84, 22);
+    roomButton.setBounds (8, 6, 64, 22); doorButton.setBounds (76, 6, 64, 22); objectButton.setBounds (144, 6, 76, 22); linkButton.setBounds (224, 6, 80, 22);
+    snapButton.setBounds (308, 6, 76, 22); fitButton.setBounds (388, 6, 40, 22); materialsButton.setBounds (432, 6, 84, 22);
 }
 
 void AtlasMap::timerCallback()
@@ -125,12 +121,34 @@ void AtlasMap::timerCallback()
     repaint();
     if (auto* l = typed.roomLink()) { const juce::String t = l->linked() ? "LINKED" : "UNLINKED"; if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
     float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i);
-    world.read (v);
+    world.read (v); worldRead = true;
+    if (fitPending) { needFit = true; fitPending = false; }   // (after the world was read: a new scene frames itself once)
+    // what was selected may have been removed (or a scene loaded): then nothing is selected
+    if (sel.kind != kNone)
+    {
+        bool ok = true;
+        switch (sel.kind)
+        {
+            case kRoomBody: case kRoomW: case kRoomE: case kRoomN: case kRoomS: ok = world.room[sel.idx].on; break;
+            case kPortal: case kPortalJamb: case kPortalExit: ok = world.portal[sel.idx].on; break;
+            case kSource: ok = typed.getParam (pSource (sel.idx, sfOn)) > 0.5f; break;
+            case kObstacle: ok = world.obstacle[sel.idx].on; break;
+            case kWaypoint: ok = sel.idx < juce::jlimit (2, kWay, (int) std::lround (typed.getParam (pPathCount))); break;
+            default: break;
+        }
+        if (! ok) select ({});
+    }
 }
 
-void AtlasMap::fit()
+// The plan's frame. The zoom is the user's: it only changes when they ask (the wheel, FIT), when a scene is loaded, and the first time it is shown.
+void AtlasMap::updateView()
 {
     viewR = getLocalBounds().toFloat().reduced (10.0f).withTrimmedTop (22.0f);
+    if (needFit && worldRead) { fitToScene(); needFit = false; }
+}
+
+void AtlasMap::fitToScene()
+{
     double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     auto add = [&] (double x, double y) { x0 = std::min (x0, x); x1 = std::max (x1, x); y0 = std::min (y0, y); y1 = std::max (y1, y); };
     for (int r = 0; r < kRooms; ++r) if (world.room[r].on) { add (world.room[r].x, world.room[r].y); add (world.room[r].x1(), world.room[r].y1()); }
@@ -188,14 +206,14 @@ juce::String AtlasMap::status() const
 {
     switch (hover.kind)
     {
-        case kListener: return "You: drag to move (when the path is off), double-click for height and facing";
-        case kSource: return juce::String ("Source ") + juce::String (hover.idx + 1) + " (" + kSourceNames[hover.idx] + "): drag to place it, double-click for its numbers";
-        case kWaypoint: return juce::String ("Waypoint ") + juce::String (hover.idx + 1) + ": drag to move, double-click for its time";
-        case kObstacle: return juce::String ("Object ") + juce::String (hover.idx + 1) + ": drag to move it, double-click for its size and material";
-        case kPortal: return juce::String ("Door ") + juce::String (hover.idx + 1) + ": click to open or close it, drag it along a wall, wheel for how open, double-click for its numbers";
+        case kListener: return "You: drag to move (when the path is off); the numbers are in the panel on the right";
+        case kSource: return juce::String ("Source ") + juce::String (hover.idx + 1) + " (" + kSourceNames[hover.idx] + "): drag to place it, right-click to remove it";
+        case kWaypoint: return juce::String ("Waypoint ") + juce::String (hover.idx + 1) + ": drag to move, right-click to remove it";
+        case kObstacle: return juce::String ("Object ") + juce::String (hover.idx + 1) + ": drag to move it, right-click to remove it";
+        case kPortal: return juce::String ("Door ") + juce::String (hover.idx + 1) + ": click to open or close it, drag it along a wall, wheel for how open, right-click to remove it";
         case kPortalJamb: return juce::String ("Door ") + juce::String (hover.idx + 1) + ": drag this end to make the door wider or narrower";
         case kPortalExit: return juce::String ("IMPOSSIBLE DOOR ") + juce::String (hover.idx + 1) + ": this is where its sound comes out, in Room " + juce::String (world.portal[hover.idx].b + 1) + ". Drag to move it";
-        case kRoomBody: return juce::String ("Room ") + juce::String (hover.idx + 1) + ": drag to move it, drag an edge to resize it, double-click for walls and materials";
+        case kRoomBody: return juce::String ("Room ") + juce::String (hover.idx + 1) + ": drag to move it, drag an edge to resize it, right-click to remove it";
         case kRoomW: case kRoomE: case kRoomN: case kRoomS: return "Drag the edge to resize the room";
         default: return {};
     }
@@ -205,7 +223,7 @@ juce::String AtlasMap::status() const
 void AtlasMap::paint (juce::Graphics& g)
 {
     beginClip (g);
-    fit();
+    updateView();
     grid (g);
 
     // scale bar and compass
@@ -332,23 +350,49 @@ void AtlasMap::paint (juce::Graphics& g)
         g.setColour (fab::bg); g.strokePath (tri, juce::PathStrokeType (1.2f));
         if (haveView && view.walking) { g.setColour (fab::dim); g.setFont (fab::sans (9.0f, false)); g.drawText (juce::String (view.speed, 1) + " m/s", juce::Rectangle<float> (p.x + 10.0f, p.y + 4.0f, 60.0f, 12.0f), juce::Justification::centredLeft, false); }
     }
+    // what is selected: a gold ring (its numbers are in the panel on the right)
+    {
+        juce::Rectangle<float> r; bool circle = false;
+        switch (sel.kind)
+        {
+            case kRoomBody: case kRoomW: case kRoomE: case kRoomN: case kRoomS: { const auto& R = world.room[sel.idx]; r = juce::Rectangle<float> (toScreen (R.x, R.y), toScreen (R.x1(), R.y1())).expanded (4.0f); break; }
+            case kObstacle: { const auto& O = world.obstacle[sel.idx]; r = juce::Rectangle<float> (toScreen (O.x, O.y), toScreen (O.x1(), O.y1())).expanded (4.0f); break; }
+            case kPortal: case kPortalJamb: { const auto c = toScreen (world.portal[sel.idx].x, world.portal[sel.idx].y); r = juce::Rectangle<float> (c.x - 13.0f, c.y - 13.0f, 26.0f, 26.0f); circle = true; break; }
+            case kPortalExit: { const auto c = toScreen (world.portal[sel.idx].exitPt.x, world.portal[sel.idx].exitPt.y); r = juce::Rectangle<float> (c.x - 15.0f, c.y - 15.0f, 30.0f, 30.0f); circle = true; break; }
+            case kSource: { const auto c = toScreen (typed.getParam (pSource (sel.idx, sfX)), typed.getParam (pSource (sel.idx, sfY))); r = juce::Rectangle<float> (c.x - 12.0f, c.y - 12.0f, 24.0f, 24.0f); circle = true; break; }
+            case kWaypoint: { const auto c = toScreen (typed.getParam (pWay (sel.idx, 0)), typed.getParam (pWay (sel.idx, 1))); r = juce::Rectangle<float> (c.x - 11.0f, c.y - 11.0f, 22.0f, 22.0f); circle = true; break; }
+            case kListener: { const auto c = toScreen (haveView ? view.lisX : typed.getParam (pLisX), haveView ? view.lisY : typed.getParam (pLisY)); r = juce::Rectangle<float> (c.x - 14.0f, c.y - 14.0f, 28.0f, 28.0f); circle = true; break; }
+            default: break;
+        }
+        if (! r.isEmpty())
+        {
+            g.setColour (atui::goldHi().withAlpha (0.9f));
+            if (circle) g.drawEllipse (r, 1.6f);
+            else { const float dd[2] = { 6.0f, 3.0f }; juce::Path rp; rp.addRectangle (r); juce::Path dp; juce::PathStrokeType (1.6f).createDashedStroke (dp, rp, dd, 2); g.fillPath (dp); }
+        }
+    }
     g.setColour (fab::dim); g.setFont (fab::sans (10.0f, false));
-    g.drawText (status(), juce::Rectangle<float> (412.0f, 8.0f, std::max (60.0f, viewR.getWidth() - 452.0f), 14.0f), juce::Justification::centredLeft, true);
+    g.drawText (status(), juce::Rectangle<float> (528.0f, 8.0f, std::max (60.0f, viewR.getWidth() - 560.0f), 14.0f), juce::Justification::centredLeft, true);
     endClip (g);
 }
 
 //------------------------------------------------------------------------------
 void AtlasMap::mouseMove (const juce::MouseEvent& e)
 {
-    fit(); hover = hitTest (e.position);
+    updateView(); hover = hitTest (e.position);
     setMouseCursor (hover.kind == kNone ? juce::MouseCursor::NormalCursor : (hover.kind == kRoomW || hover.kind == kRoomE || (hover.kind == kPortalJamb && world.portal[hover.idx].horizontal) ? juce::MouseCursor::LeftRightResizeCursor
                     : (hover.kind == kRoomN || hover.kind == kRoomS || hover.kind == kPortalJamb ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::DraggingHandCursor)));
 }
 
 void AtlasMap::mouseDown (const juce::MouseEvent& e)
 {
-    fit(); active = hitTest (e.position); moved = false;
-    if (active.kind == kNone) return;
+    updateView(); active = hitTest (e.position); moved = false; panning = false;
+    if (e.mods.isPopupMenu()) { removeHit (active); active = {}; return; }   // right-click removes what is under it
+    if (active.kind == kNone)
+    {   // the empty plan: a click selects nothing, a drag moves the view
+        select ({}); panning = true; panFrom = e.position; panC0 = { cx, cy }; return;
+    }
+    select (active);
     const auto w = toWorld (e.position);
     switch (active.kind)
     {
@@ -371,6 +415,7 @@ void AtlasMap::mouseDown (const juce::MouseEvent& e)
 
 void AtlasMap::mouseDrag (const juce::MouseEvent& e)
 {
+    if (panning) { cx = panC0.x - (e.position.x - panFrom.x) / sc; cy = panC0.y - (e.position.y - panFrom.y) / sc; return; }
     if (active.kind == kNone) return;
     if (e.getDistanceFromDragStart() > 3) moved = true;
     if (! moved) return;
@@ -432,6 +477,7 @@ void AtlasMap::mouseDrag (const juce::MouseEvent& e)
 
 void AtlasMap::mouseUp (const juce::MouseEvent&)
 {
+    panning = false;
     if (active.kind != kNone) dragEnd();
     if (active.kind == kPortal && ! moved)
         typed.setParamFromUi (pPortal (active.idx, qfOpen), typed.getParam (pPortal (active.idx, qfOpen)) > 50.0f ? 0.0f : 100.0f);
@@ -440,21 +486,29 @@ void AtlasMap::mouseUp (const juce::MouseEvent&)
 
 void AtlasMap::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
-    fit(); const auto h = hitTest (e.position);
+    updateView(); const auto h = hitTest (e.position);
     if (h.kind == kPortal)
+    {
         typed.setParamFromUi (pPortal (h.idx, qfOpen), juce::jlimit (0.0f, 100.0f, typed.getParam (pPortal (h.idx, qfOpen)) + w.deltaY * 100.0f));
+        return;
+    }
+    // elsewhere the wheel zooms, about the pointer (the point under it stays under it)
+    const auto before = toWorld (e.position);
+    sc = juce::jlimit (0.4, 300.0, sc * std::exp ((double) w.deltaY * 1.1));
+    cx = before.x - (e.position.x - viewR.getCentreX()) / sc; cy = before.y - (e.position.y - viewR.getCentreY()) / sc;
+    repaint();
 }
 
 void AtlasMap::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    fit(); const auto h = hitTest (e.position);
-    if (h.kind != kNone) popupFor (h, e.getPosition());
+    updateView(); const auto h = hitTest (e.position);
+    if (h.kind != kNone) select (h);   // (the numbers are in the panel on the right)
 }
 
-void AtlasMap::popupFor (const Hit& h, juce::Point<int> where)
+// what the panel on the right shows for a thing on the plan: the parameters, with the names to give them
+std::vector<std::pair<int, juce::String>> AtlasMap::itemsFor (const Hit& h, juce::String& title, bool& removable)
 {
-    std::vector<std::pair<int, juce::String>> items; juce::String title; std::function<void()> removeFn;
-    auto off = [this] (int p) { return [this, p] { typed.setParamFromUi (p, 0.0f); }; };
+    std::vector<std::pair<int, juce::String>> items; removable = true;
     switch (h.kind)
     {
         case kRoomBody: case kRoomW: case kRoomE: case kRoomN: case kRoomS:
@@ -462,40 +516,61 @@ void AtlasMap::popupFor (const Hit& h, juce::Point<int> where)
             const int r = h.idx; title = "ROOM " + juce::String (r + 1);
             items = { { pRoom (r, rfX), "West wall x" }, { pRoom (r, rfY), "North wall y" }, { pRoom (r, rfW), "Width" }, { pRoom (r, rfD), "Depth" }, { pRoom (r, rfH), "Height" },
                       { pRoom (r, rfWall), "Walls" }, { pRoom (r, rfFloor), "Floor" }, { pRoom (r, rfCeil), "Ceiling" } };
-            removeFn = off (pRoom (r, rfOn)); break;
+            break;
         }
-        case kPortal: case kPortalExit:
+        case kPortal: case kPortalJamb: case kPortalExit:
         {
             const int q = h.idx; title = "DOOR " + juce::String (q + 1);
-            items = { { pPortal (q, qfX), "x" }, { pPortal (q, qfY), "y" }, { pPortal (q, qfWidth), "Width" }, { pPortal (q, qfHeight), "Height" }, { pPortal (q, qfOpen), "Open" },
+            items = { { pPortal (q, qfOpen), "Open" }, { pPortal (q, qfWidth), "Width" }, { pPortal (q, qfHeight), "Height" }, { pPortal (q, qfX), "x" }, { pPortal (q, qfY), "y" },
                       { pTwist (q, twTo), "Leads to" }, { pTwist (q, twX), "Exit east of centre" }, { pTwist (q, twY), "Exit south of centre" } };
-            removeFn = off (pPortal (q, qfOn)); break;
+            break;
         }
         case kSource:
         {
             const int s = h.idx; title = juce::String ("SOURCE ") + juce::String (s + 1) + " (" + kSourceNames[s] + ")";
-            items = { { pSource (s, sfX), "x" }, { pSource (s, sfY), "y" }, { pSource (s, sfZ), "Height" }, { pSource (s, sfLevel), "Level" } };
-            removeFn = off (pSource (s, sfOn)); break;
+            items = { { pSource (s, sfLevel), "Level" }, { pSource (s, sfZ), "Height" }, { pSource (s, sfX), "x" }, { pSource (s, sfY), "y" } };
+            break;
         }
         case kObstacle:
         {
             const int o = h.idx; title = "OBJECT " + juce::String (o + 1);
-            items = { { pObstacle (o, ofX), "West side x" }, { pObstacle (o, ofY), "North side y" }, { pObstacle (o, ofW), "Width" }, { pObstacle (o, ofD), "Depth" }, { pObstacle (o, ofMat), "Material" } };
-            removeFn = off (pObstacle (o, ofOn)); break;
+            items = { { pObstacle (o, ofMat), "Material" }, { pObstacle (o, ofW), "Width" }, { pObstacle (o, ofD), "Depth" }, { pObstacle (o, ofX), "West side x" }, { pObstacle (o, ofY), "North side y" } };
+            break;
         }
         case kWaypoint:
         {
             const int w = h.idx; title = "WAYPOINT " + juce::String (w + 1);
-            items = { { pWay (w, 0), "x" }, { pWay (w, 1), "y" }, { pWay (w, 2), "Time" } }; break;
+            items = { { pWay (w, 2), "Time" }, { pWay (w, 0), "x" }, { pWay (w, 1), "y" } }; break;
         }
         case kListener:
-            title = "YOU";
-            items = { { pLisX, "x" }, { pLisY, "y" }, { pLisZ, "Ear height" }, { pFace, "Facing" }, { pFaceMode, "Face" }, { pPathOn, "Walk the path" }, { pPathLoop, "At the end" }, { pPathCount, "Waypoints" }, { pPathSync, "Follow the host" }, { pPathSpeed, "Speed" } };
+            title = "YOU"; removable = false;
+            items = { { pLisZ, "Ear height" }, { pFace, "Facing" }, { pFaceMode, "Face" }, { pLisX, "x" }, { pLisY, "y" } };
             break;
-        default: return;
+        default: title = {}; removable = false; break;
     }
-    auto content = std::make_unique<ParamPopup> (typed, title, std::move (items), removeFn);
-    juce::CallOutBox::launchAsynchronously (std::move (content), localAreaToGlobal (juce::Rectangle<int> (where.x, where.y, 1, 1)), nullptr);
+    return items;
+}
+
+// right-click: take it away (a door's exit ring goes back to the door the wall says; a waypoint closes the gap in the path)
+void AtlasMap::removeHit (const Hit& h)
+{
+    switch (h.kind)
+    {
+        case kRoomBody: case kRoomW: case kRoomE: case kRoomN: case kRoomS: typed.setParamFromUi (pRoom (h.idx, rfOn), 0.0f); break;
+        case kPortal: case kPortalJamb: typed.setParamFromUi (pPortal (h.idx, qfOn), 0.0f); break;
+        case kPortalExit: typed.setParamFromUi (pTwist (h.idx, twTo), 0.0f); break;
+        case kSource: typed.setParamFromUi (pSource (h.idx, sfOn), 0.0f); break;
+        case kObstacle: typed.setParamFromUi (pObstacle (h.idx, ofOn), 0.0f); break;
+        case kWaypoint:
+        {
+            const int n = juce::jlimit (2, kWay, (int) std::lround (typed.getParam (pPathCount)));
+            if (n <= 2) break;
+            for (int w = h.idx; w < n - 1; ++w) for (int f = 0; f < 3; ++f) typed.setParamFromUi (pWay (w, f), typed.getParam (pWay (w + 1, f)));
+            typed.setParamFromUi (pPathCount, (float) (n - 1));
+            break;
+        }
+        default: break;
+    }
 }
 
 void AtlasMap::materialsPopup()
@@ -521,18 +596,6 @@ void AtlasMap::cycleSnap()
     snapStep = steps[(i + 1) % 6];
     snapButton.setButtonText (snapStep <= 0.0 ? juce::String ("SNAP OFF") : "SNAP " + juce::String (snapStep, snapStep < 1.0 ? 2 : 0) + " m"); repaint();
 }
-void AtlasMap::cycleDoorW()
-{
-    static const double ws[] = { 0.6, 0.8, 0.9, 1.0, 1.2, 1.5, 2.0, 3.0, 4.0, 6.0 }; int i = 0;
-    for (int k = 0; k < 10; ++k) if (std::abs (ws[k] - newDoorW) < 1.0e-9) i = k;
-    newDoorW = ws[(i + 1) % 10]; doorWButton.setButtonText ("DOOR W " + juce::String (newDoorW, 1));
-}
-void AtlasMap::cycleDoorH()
-{
-    static const double hs[] = { 2.0, 2.1, 2.5, 3.0, 4.0, 6.0 }; int i = 0;
-    for (int k = 0; k < 6; ++k) if (std::abs (hs[k] - newDoorH) < 1.0e-9) i = k;
-    newDoorH = hs[(i + 1) % 6]; doorHButton.setButtonText ("H " + juce::String (newDoorH, 1));
-}
 double AtlasMap::magnet (double v, bool isX, int exclude) const
 {
     double best = 0.4, out = v;
@@ -550,11 +613,12 @@ void AtlasMap::addRoom()
     for (int r = 0; r < kRooms; ++r)
         if (typed.getParam (pRoom (r, rfOn)) < 0.5f)
         {
-            fit();
+            updateView();
             typed.setParamFromUi (pRoom (r, rfX), (float) snap (cx - 0.5 * typed.info (pRoom (r, rfW)).def));
             typed.setParamFromUi (pRoom (r, rfY), (float) snap (cy - 0.5 * typed.info (pRoom (r, rfD)).def));
             typed.setParamFromUi (pRoom (r, rfW), typed.info (pRoom (r, rfW)).def); typed.setParamFromUi (pRoom (r, rfD), typed.info (pRoom (r, rfD)).def);
             typed.setParamFromUi (pRoom (r, rfOn), 1.0f);
+            select ({ kRoomBody, r });
             return;
         }
 }
@@ -564,10 +628,11 @@ void AtlasMap::addObject()
     for (int o = 0; o < kObstacles; ++o)
         if (typed.getParam (pObstacle (o, ofOn)) < 0.5f)
         {
-            fit();
+            updateView();
             typed.setParamFromUi (pObstacle (o, ofX), (float) snap (cx)); typed.setParamFromUi (pObstacle (o, ofY), (float) snap (cy));
             typed.setParamFromUi (pObstacle (o, ofW), typed.info (pObstacle (o, ofW)).def); typed.setParamFromUi (pObstacle (o, ofD), typed.info (pObstacle (o, ofD)).def);
             typed.setParamFromUi (pObstacle (o, ofOn), 1.0f);
+            select ({ kObstacle, o });
             return;
         }
 }
@@ -580,8 +645,9 @@ void AtlasMap::addDoor()
             double x = cx, y = cy;
             for (int r = 0; r < kRooms; ++r) if (world.room[r].on) { x = world.room[r].x1(); y = world.room[r].y + 0.5 * world.room[r].d; break; }
             typed.setParamFromUi (pPortal (q, qfX), (float) snap (x)); typed.setParamFromUi (pPortal (q, qfY), (float) snap (y));
-            typed.setParamFromUi (pPortal (q, qfWidth), (float) newDoorW); typed.setParamFromUi (pPortal (q, qfHeight), (float) newDoorH);
+            typed.setParamFromUi (pPortal (q, qfWidth), typed.info (pPortal (q, qfWidth)).def); typed.setParamFromUi (pPortal (q, qfHeight), typed.info (pPortal (q, qfHeight)).def);   // (a new door is the default size: change it in the panel on the right)
             typed.setParamFromUi (pPortal (q, qfOpen), 100.0f); typed.setParamFromUi (pPortal (q, qfOn), 1.0f);
+            select ({ kPortal, q });
             return;
         }
 }
@@ -741,6 +807,7 @@ void AtPresets::step (int d)
 {
     const int n = proc.numPresets(); if (n <= 0) return;
     proc.applyPreset (((proc.getPresetIndex() + d) % n + n) % n); repaint();
+    if (onApplied) onApplied();
 }
 void AtPresets::mouseDown (const juce::MouseEvent& e)
 {
@@ -754,7 +821,7 @@ void AtPresets::mouseDown (const juce::MouseEvent& e)
         m.addItem (i + 1, proc.presetName (i), true, i == proc.getPresetIndex());
     }
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<AtPresets> (this)] (int r)
-    { if (safe != nullptr && r > 0) { safe->proc.applyPreset (r - 1); safe->repaint(); } });
+    { if (safe != nullptr && r > 0) { safe->proc.applyPreset (r - 1); safe->repaint(); if (safe->onApplied) safe->onApplied(); } });
 }
 
 //==============================================================================
@@ -774,23 +841,28 @@ AtlasEditor::AtlasEditor (AtlasProcessor& p) : typed (p), map (p), presets (p)
     helpButton.accent = [] { return atui::gold(); }; helpButton.ink = [] { return fab::text; }; helpButton.edge = [] { return fab::border; }; helpButton.fill = [] { return fab::bar; };
     addAndMakeVisible (helpButton);
 
-    // the panels: two rows of three, a control in each cell of two columns
+    // the panels: a control in each cell of two columns. The tall one on the right shows the numbers of whatever was clicked last on the plan.
     const int pw = 286, ph = 160, gx = 14, y1 = 348, y2 = 516;
     auto P = [this] (const char* n, int x, int y, int w, int h) { panels.push_back ({ n, { x, y, w, h } }); return (int) panels.size() - 1; };
-    P ("WORLD", gx, y1, pw, ph); P ("ROOMS", gx + pw + 7, y1, pw, ph); P ("DOORS", gx + 2 * (pw + 7), y1, pw, ph);
-    P ("THE WALK", gx, y2, pw, ph); P ("OUTDOORS", gx + pw + 7, y2, pw, ph); P ("OUTPUT", gx + 2 * (pw + 7), y2, pw, ph);
+    P ("WORLD", gx, y1, pw, ph); P ("ROOMS", gx + pw + 7, y1, pw, ph); P ("SELECTED", gx + 2 * (pw + 7), y1, pw, 2 * ph + 8);
+    P ("THE WALK", gx, y2, pw, ph); P ("OUTDOORS", gx + pw + 7, y2, pw, ph);
     layout.resize (panels.size());
     auto add = [this] (int panel, juce::Component& c) { layout[(size_t) panel].push_back (&c); addAndMakeVisible (c); };
     add (0, mini (pRolloff, "ROLLOFF")); add (0, mini (pRefDist, "REFERENCE")); add (0, mini (pMaxDist, "MAX DISTANCE")); add (0, mini (pSmooth, "SMOOTHING"));
-    add (0, toggle (pDoppler, "Doppler")); add (0, toggle (pAir, "Air absorption"));
+    add (0, toggle (pDoppler, "Doppler")); add (0, toggle (pAir, "Air absorption")); add (0, mini (pOutput, "OUTPUT")); add (0, mini (pCeiling, "CEILING"));
     add (1, mini (pReverb, "REVERB")); add (1, mini (pEarly, "EARLY ECHOES")); add (1, mini (pEarlyOrder, "EARLY ORDER")); add (1, mini (pScatter, "SCATTERING"));
     add (1, mini (pWallLoss, "WALL LOSS")); add (1, mini (pTimeScale, "TIMING SCALE")); add (1, toggle (pAutoTime, "Auto timing"));
-    for (int q = 0; q < kPortals; ++q) add (2, mini (pPortal (q, qfOpen), "DOOR " + juce::String (q + 1) + " OPEN"));
     add (3, toggle (pPathOn, "Walk the path")); add (3, toggle (pPathSync, "Follow the host")); add (3, mini (pPathSpeed, "SPEED")); add (3, mini (pPathCount, "WAYPOINTS"));
-    add (3, choice (pPathLoop, "At the end")); add (3, choice (pFaceMode, "Facing"));
+    add (3, choice (pPathLoop, "At the end")); add (3, choice (pFaceMode, "Facing")); add (3, pathButton);
+    pathButton.setTooltip ("Starts the walk again from its first waypoint.");
+    pathButton.onClick = [this] { typed.sendCommand (0); };
     add (4, toggle (pEchoOn, "Outdoor echoes")); add (4, mini (pEchoRefl, "ECHO LEVEL")); add (4, mini (pEchoDist, "SURFACE 1")); add (4, mini (pEchoDist + 1, "SURFACE 2"));
     add (4, choice (pOutdoor, "Outdoor air")); add (4, mini (pOutdoorLevel, "AIR LEVEL"));
-    add (5, mini (pOutput, "OUTPUT")); add (5, mini (pCeiling, "CEILING"));
+    removeButton.setTooltip ("Takes the selected thing away (right-clicking it on the plan does the same).");
+    removeButton.onClick = [this] { map.removeHit (map.selected()); };
+    addChildComponent (removeButton);
+    map.onSelect = [this] { rebuildContext(); };
+    presets.onApplied = [this] { map.requestFit(); };
     resized();   // setSize() above ran before the panels existed, so lay the controls out now (1.3.1: the cards were empty)
     startTimerHz (10);
 }
@@ -798,6 +870,29 @@ AtlasEditor::AtlasEditor (AtlasProcessor& p) : typed (p), map (p), presets (p)
 AtMini& AtlasEditor::mini (int param, const juce::String& label) { minis.push_back (std::make_unique<AtMini> (typed, param, label)); return *minis.back(); }
 AtToggle& AtlasEditor::toggle (int param, const juce::String& label) { toggles.push_back (std::make_unique<AtToggle> (typed, param, label)); return *toggles.back(); }
 AtChoice& AtlasEditor::choice (int param, const juce::String& label) { choices.push_back (std::make_unique<AtChoice> (typed, param, label)); return *choices.back(); }
+
+// the numbers of the selected thing: one control for each of its parameters, in the panel on the right
+void AtlasEditor::rebuildContext()
+{
+    for (auto& m : ctxMinis) removeChildComponent (m.get());
+    for (auto& t : ctxToggles) removeChildComponent (t.get());
+    for (auto& c : ctxChoices) removeChildComponent (c.get());
+    ctxMinis.clear(); ctxToggles.clear(); ctxChoices.clear(); layout[(size_t) ctxPanel].clear();
+    juce::String title; bool removable = false;
+    const auto items = AtlasMap::itemsFor (map.selected(), title, removable);
+    for (const auto& it : items)
+    {
+        const auto& in = typed.info (it.first);
+        const juce::String label = in.kind == 1 || in.kind == 2 ? it.second : it.second.toUpperCase();
+        if (in.kind == 1) { ctxToggles.push_back (std::make_unique<AtToggle> (typed, it.first, it.second)); addAndMakeVisible (*ctxToggles.back()); layout[(size_t) ctxPanel].push_back (ctxToggles.back().get()); }
+        else if (in.kind == 2) { ctxChoices.push_back (std::make_unique<AtChoice> (typed, it.first, label)); addAndMakeVisible (*ctxChoices.back()); layout[(size_t) ctxPanel].push_back (ctxChoices.back().get()); }
+        else { ctxMinis.push_back (std::make_unique<AtMini> (typed, it.first, label)); addAndMakeVisible (*ctxMinis.back()); layout[(size_t) ctxPanel].push_back (ctxMinis.back().get()); }
+    }
+    ctxEmpty = items.empty();
+    panels[(size_t) ctxPanel].name = ctxEmpty ? juce::String ("SELECTED") : title;
+    removeButton.setVisible (removable);
+    resized(); repaint();
+}
 
 void AtlasEditor::resized()
 {
@@ -812,10 +907,13 @@ void AtlasEditor::resized()
         {
             const int col = n % 2, row = n / 2, x = r.getX() + col * (colW + 10), y = r.getY() + 30 + row * 31;
             const bool slider = dynamic_cast<AtMini*> (c) != nullptr;
+            const bool button = dynamic_cast<AtButton*> (c) != nullptr;
             c->setBounds (x, slider ? y : y + 3, colW, slider ? 28 : 24);
+            (void) button;
             ++n;
         }
     }
+    removeButton.setBounds (panels[(size_t) ctxPanel].r.getX() + 12, panels[(size_t) ctxPanel].r.getBottom() - 34, 96, 24);
 }
 
 void AtlasEditor::timerCallback()
@@ -823,6 +921,9 @@ void AtlasEditor::timerCallback()
     for (auto& m : minis) m->sync();
     for (auto& t : toggles) t->sync();
     for (auto& c : choices) c->sync();
+    for (auto& m : ctxMinis) m->sync();
+    for (auto& t : ctxToggles) t->sync();
+    for (auto& c : ctxChoices) c->sync();
     atl::Dsp::View v;
     if (typed.copyView (v))
         footerText = juce::String ("ROOM  ") + (v.lisRoom >= 0 && v.lisRoom < kRooms ? juce::String (v.lisRoom + 1) : juce::String ("outside")) + "      SPEED  " + juce::String (v.speed, 1) + " m/s      VOICES  " + juce::String ((int) v.voices)
@@ -851,6 +952,12 @@ void AtlasEditor::paint (juce::Graphics& g)
         t.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 172.0f, 40.0f));
     }
     for (const auto& p : panels) atui::panel (g, p.r.toFloat(), p.name);
+    g.setColour (fab::dim); g.setFont (fab::sans (9.5f));
+    if (ctxEmpty)
+        g.drawFittedText ("Click a room, a door, an object, a source, a waypoint or yourself on the plan to set its numbers here.\n\nRight-click a thing to remove it.\n\nThe wheel zooms the plan (over a door it sets how open it is); drag the empty plan to move it; FIT shows the whole scene.\n\nA new scene frames itself once, then the view stays where you put it.",
+                          panels[(size_t) ctxPanel].r.reduced (14, 0).withTrimmedTop (34).withTrimmedBottom (12), juce::Justification::topLeft, 12, 1.0f);
+    g.drawFittedText ("Outdoor air and echoes are heard only when you and the sound are outside every room (move a room away, or turn it off).",
+                      panels[4].r.reduced (14, 0).withTrimmedTop (126).withTrimmedBottom (4), juce::Justification::topLeft, 3, 1.0f);
     g.setColour (fab::dim); g.setFont (fab::caps (8.5f));
     g.drawText (footerText, juce::Rectangle<int> (20, designH - 24, designW - 40, 18), juce::Justification::centredLeft, false);
     {

@@ -393,12 +393,38 @@ int main()
             Scene sc; sc.only (0); sc.room (0, 10, 10, 8, 6, 3, sk::room::MatPlaster, sk::room::MatCarpet, sk::room::MatPlaster); sc.room (1, 18, 10, 8, 6, 3, sk::room::MatPlaster, sk::room::MatCarpet, sk::room::MatPlaster);
             sc.door (0, 18, 13.5f, 1.0f, 0.f); sc.src (0, 23, 13.5f, 1.7f); sc.lis (16, 13.5f); sc.set (pSmooth, sm[k]); sc.set (pCeiling, 0); sc.set (pDoppler, 0); sc.set (pReverb, -36); sc.set (pEarly, -36);
             Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 2.0), 1, sineIn (500, 0.1), sk::OutMode::stereo, [] (long long i, Scene& s) { s.set (pPortal (0, qfOpen), i > (long long) SR ? 100.f : 0.f); });
-            // the time the level takes to rise 12 dB after the step
+            // the time the level takes to rise 6 dB after the step (1.6.0: the wall and the closed door leak more, so the whole step is smaller)
             const double base = powDb (o, 0.8, 0.95); step[k] = -1;
-            for (int w = 0; w < 100 && step[k] < 0; ++w) if (powDb (o, 1.0 + w * 0.01, 1.01 + w * 0.01) > base + 12.0) step[k] = w * 10.0;
+            for (int w = 0; w < 100 && step[k] < 0; ++w) if (powDb (o, 1.0 + w * 0.01, 1.01 + w * 0.01) > base + 6.0) step[k] = w * 10.0;
         }
-        std::printf("smoothing: a door opened at once takes %.0f ms to rise 12 dB with Smoothing 10 ms and %.0f ms with 250 ms\n", step[0], step[1]);
+        std::printf("smoothing: a door opened at once takes %.0f ms to rise 6 dB with Smoothing 10 ms and %.0f ms with 250 ms\n", step[0], step[1]);
         CHECK (step[0] >= 0 && step[1] > step[0] + 30.0, "the smoothing time is felt");
+    }
+    // 18. the scenes (1.6.0: 25 more): rooms do not overlap, every door stands on a wall or between two rooms, and each scene is heard (a level well
+    //     above silence) from where you start, in the first seconds
+    {
+        int bad = 0; double lo = 0; int loAt = -1;
+        for (size_t k = 0; k < presets().size(); ++k)
+        {
+            Scene sc; sc.apply (presets()[k].values);
+            geo::World w; w.read (sc.p.data());
+            for (int a = 0; a < kRooms; ++a) for (int b = a + 1; b < kRooms; ++b)
+                if (w.room[a].on && w.room[b].on && w.room[a].x < w.room[b].x1() - 0.01 && w.room[b].x < w.room[a].x1() - 0.01 && w.room[a].y < w.room[b].y1() - 0.01 && w.room[b].y < w.room[a].y1() - 0.01)
+                { std::printf ("  scene %zu (%s): rooms %d and %d overlap\n", k, presets()[k].name, a + 1, b + 1); ++bad; }
+            for (int q = 0; q < kPortals; ++q)
+            {
+                if (! w.portal[q].on) continue;
+                const auto& P = w.portal[q];
+                if (P.a == P.b || (P.a < 0 && P.b < 0)) { std::printf ("  scene %zu (%s): door %d is not on a wall\n", k, presets()[k].name, q + 1); ++bad; }
+            }
+            if (k < 10) continue;   // the older scenes are heard in their own checks
+            Dsp d; d.prepare (SR); const auto o = run (d, sc, (long long) (SR * 2.0), 2, noiseIn (0.1, 2.0, 9));
+            const double db = powDb (o, 0.5, 2.0);
+            std::printf ("  scene %2zu %-26s %.1f dB\n", k, presets()[k].name, db);
+            if (loAt < 0 || db < lo) { lo = db; loAt = (int) k; }
+            if (db < -100.0) { std::printf ("  scene %zu (%s) is silent\n", k, presets()[k].name); ++bad; }
+        }
+        CHECK (bad == 0, "%d scene problems", bad);
     }
     std::printf (fails ? "%d FAILED\n" : "all ok\n", fails);
     return fails ? 1 : 0;

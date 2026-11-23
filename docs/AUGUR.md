@@ -18,6 +18,9 @@ A dialogue edit cuts between takes, and the room under the voice stops with the 
 - **Tone Only** plays just what is added.
 - The track itself is never altered (only delayed).
 
+## 2.1.0: the tone
+The recording is re-synthesised into a circular buffer (0.34 s frames, half overlap, new phases except at steady partials, bins held to 1.5 times their usual level), measured again, and played at **Room Level** (default -58 dBFS) when **Natural Level** is on (a room learned by Auto Learn keeps its level). No loop point, no repeat, and a cough or a bump in the recording comes out a few dB over the room instead of 16.
+
 ## Tested (synthetic noise with a 60 Hz hum as the room, band-limited noise as the voice)
 Gaps filled to within 0.2 dB of the learned floor in bands 2 to 7; tone 17 to 25 dB down before a line arrives; nothing added under a line that holds the room; back to the floor within 1.4 s of a line's end at Return 250 ms; a room already present at its floor gets no doubling; a room 6 dB under the floor is topped up to within 1.4 dB; no repeat (correlation 0.07 at 3, 6 and 12 s), level within 0.5 dB over 30 s, hum within 0.5 dB; Auto Learn finds the floor within 0.1 dB across dialogue; same seed repeats; 0.3 % of one core. These show the maths. They do not show how it sounds on a real room (breath, mouth noise, a changing room, a hum that drifts).
 

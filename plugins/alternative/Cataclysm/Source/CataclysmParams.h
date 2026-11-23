@@ -37,8 +37,8 @@ namespace cat
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
-        sk::cont ("bass",     "Bass",         0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
-        sk::cont ("sub",      "Sub",          0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont ("bass",     "Bass",         0.0f, 100.0f, 1.0f, 55.0f, 0, "%"),
+        sk::cont ("sub",      "Sub",          0.0f, 100.0f, 1.0f, 45.0f, 0, "%"),
         sk::cont ("shape",    "Shape",        0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
         sk::cont ("follow",   "Follow",       0.0f, 100.0f, 1.0f, 80.0f, 0, "%"),
         sk::cont ("drive",    "Drive",        0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
@@ -82,7 +82,7 @@ namespace cat
         sk::cont ("slam",     "Slam",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("dryLows",  "Dry Lows Cut", 20.0f, 300.0f, 1.0f, 20.0f, 0, "Hz", 80.0f),
 
-        sk::cont ("output",   "Output",       -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont ("output",   "Output",       -24.0f, 12.0f, 0.1f, -9.0f, 1, "dB"),   // 1.1.0: quieter by default (was 0 dB, Bass 70, Sub 60): it adds to the sound, like Slumber's bed
         sk::cont ("ceiling",  "Ceiling",      -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
     };
 

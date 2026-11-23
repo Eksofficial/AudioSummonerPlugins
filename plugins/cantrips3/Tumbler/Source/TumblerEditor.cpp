@@ -269,7 +269,6 @@ TumblerEditor::TumblerEditor (TumblerProcessor& p)
     };
 
     setting (pTension, "Spring");
-    setting (pTrigger, "Trigger");
     setting (pSens, "Sensitivity");
     setting (pStart, "Solve on play");
     setting (pPersist, "Persistence");

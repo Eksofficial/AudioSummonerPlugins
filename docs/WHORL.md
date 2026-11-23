@@ -1,3 +1,5 @@
+**Merged into Slumber 0.10.0 (2026-11-23): this is now Slumber's second stage (V WHORL card and the second gear). Whorl itself is retired (`retired/Whorl`). What follows describes the engine.**
+
 # Whorl
 
 A stereo multi-effect with a lot of built-in modulation. The functions follow the controls of a hardware multi-effect module; the name, the window and the text are Audio Summoner's own. Group `alternative`, free, a wide Hand in rust. Engine: `plugins/alternative/Whorl/Source/WhorlDsp.h` (plain C++; test: `tests/t_whl.cpp`).

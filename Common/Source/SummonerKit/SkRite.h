@@ -13,6 +13,7 @@
 
 #include "SkUI.h"
 #include "SkRenderer.h"
+#include <algorithm>
 #include <functional>
 #include <vector>
 
@@ -381,8 +382,9 @@ namespace sk::rite
     class Row : public juce::Slider
     {
     public:
+        int paramIndex = -1;
         Row (SkProcessorBase& p, int param, juce::String label)
-            : info (p.info (param)), name (label.isEmpty() ? juce::String (p.info (param).name) : std::move (label))
+            : paramIndex (param), info (p.info (param)), name (label.isEmpty() ? juce::String (p.info (param).name) : std::move (label))
         {
             setSliderStyle (juce::Slider::LinearHorizontal);
             setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -421,15 +423,16 @@ namespace sk::rite
         {
             return proportionOfLengthToValue (juce::jlimit (0.0, 1.0, (x - 156.0) / juce::jmax (1.0, (double) getWidth() - 220.0)));
         }
+        // (since 1.x a choice and an on / off row are dragged like any other row: a click jumps to the nearest step, a drag follows)
         void mouseDown (const juce::MouseEvent& e) override
         {
-            if (info.kind == 2 || e.mods.isPopupMenu()) { setValue (juce::jlimit (info.lo, info.hi, (float) valueAt (e.position.x)), juce::sendNotificationSync); return; }
+            if (e.mods.isPopupMenu()) { setValue (juce::jlimit (info.lo, info.hi, (float) valueAt (e.position.x)), juce::sendNotificationSync); return; }
             juce::Slider::mouseDown (e);                       // starts the gesture (and the double-click reset)
             setValue (valueAt (e.position.x), juce::sendNotificationSync);
         }
         void mouseDrag (const juce::MouseEvent& e) override
         {
-            if (info.kind == 2 || e.mods.isPopupMenu()) return;
+            if (e.mods.isPopupMenu()) return;
             setValue (valueAt (e.position.x), juce::sendNotificationSync);   // not Slider::mouseDrag: its track is not ours
         }
 
@@ -442,8 +445,9 @@ namespace sk::rite
     class ToggleRow : public juce::Button
     {
     public:
+        int paramIndex = -1;
         ToggleRow (SkProcessorBase& p, int param, juce::String label)
-            : juce::Button (label.isEmpty() ? juce::String (p.info (param).name) : label)
+            : juce::Button (label.isEmpty() ? juce::String (p.info (param).name) : label), paramIndex (param)
         {
             setClickingTogglesState (true);
             setTooltip (p.paramHelp (param));
@@ -736,6 +740,7 @@ namespace sk::rite
         // a dial standing on the ring at 'degrees' (0 = top, clockwise)
         Node* node (int param, const juce::String& label, float degrees, float radius = 164.0f)
         {
+            claimMain (param);
             nodes.push_back (std::make_unique<Node> (proc, param, label));
             addAndMakeVisible (*nodes.back());
             const auto pt = onCircle ({ stageRect.getX() + Stage::kCx, stageRect.getY() + Stage::kCy }, radius, degrees * kPi / 180.0f);
@@ -754,11 +759,20 @@ namespace sk::rite
         }
         void setDragSet (DragSet& d) { dragSet = &d; addAndMakeVisible (d); resized(); }
 
+        // A setting that is already on the main page (a dial, or a button the plugin has told us about with claimMain) is never also
+        // in the settings drawer: claimMain removes it if it was added first, and setting() skips it if it comes later.
+        void claimMain (int param)
+        {
+            if (std::find (mainParams.begin(), mainParams.end(), param) == mainParams.end()) mainParams.push_back (param);
+            for (auto it = rows.begin(); it != rows.end();) { if ((*it)->paramIndex == param) { drawer.remove (**it); it = rows.erase (it); } else ++it; }
+            for (auto it = toggles.begin(); it != toggles.end();) { if ((*it)->paramIndex == param) { drawer.remove (**it); it = toggles.erase (it); } else ++it; }
+        }
+        // a setting is a row you click or drag, on or off included (an on / off setting is a two-step slider)
         void setting (int param, const juce::String& label = {})
         {
-            const auto& in = proc.info (param);
-            if (in.kind == 1) { toggles.push_back (std::make_unique<ToggleRow> (proc, param, label)); drawer.add (*toggles.back()); }
-            else { rows.push_back (std::make_unique<Row> (proc, param, label)); drawer.add (*rows.back()); }
+            if (std::find (mainParams.begin(), mainParams.end(), param) != mainParams.end()) return;
+            rows.push_back (std::make_unique<Row> (proc, param, label));
+            drawer.add (*rows.back());
         }
         RiteButton* settingButton (const juce::String& text, std::function<void()> fn)
         {
@@ -904,6 +918,13 @@ namespace sk::rite
                 more.onClick = [this] { page = (page + 1) % (int) pages.size(); resized(); repaint(); };
             }
             void add (juce::Component& c) { addChildComponent (c); pages.back().push_back (&c); resized(); }
+            void remove (juce::Component& c)
+            {
+                for (auto& pg : pages) pg.erase (std::remove (pg.begin(), pg.end(), &c), pg.end());
+                removeChildComponent (&c);
+                if (pages.size() > 1 && pages.back().empty()) { pages.pop_back(); page = juce::jmin (page, (int) pages.size() - 1); }
+                resized();
+            }
             void addButton (juce::Component& c) { addAndMakeVisible (c); btns.push_back (&c); resized(); }
             // opt-in: the rows added after this go on a second page (a button in the corner flips between them)
             void newPage() { if (! pages.back().empty()) pages.emplace_back(); resized(); }
@@ -1005,6 +1026,7 @@ namespace sk::rite
         SoftTip tips;
         Stage* stage = nullptr;
         DragSet* dragSet = nullptr;
+        std::vector<int> mainParams;   // parameters already on the main page (see claimMain)
         std::vector<std::unique_ptr<Row>> rows;
         std::vector<std::unique_ptr<ToggleRow>> toggles;
         std::vector<std::unique_ptr<RiteButton>> dButtons;

@@ -1,6 +1,8 @@
 #include "HollowProcessor.h"
 #include "HollowEditor.h"
 #include "SkRoom.h"
+#include "SkRoomPresets.h"
+#include <string>
 #include <cmath>
 #include <algorithm>
 #include <vector>
@@ -43,7 +45,7 @@ namespace
         v[hp::PreDelay] = p.preDelayMs; v[hp::Onset] = p.onsetMs; v[hp::TailLevel] = p.tailLevelDb;
     }
 
-    const std::vector<Preset>& presets()
+    const std::vector<Preset>& ownPresets()
     {
         static const std::vector<Preset> list = []
         {
@@ -158,6 +160,36 @@ namespace
                 p.openness = 0.2f; p.outsideType = hollow::OutsideForest; p.outsideLevelDb = -3.f; p.occupancy = 0.15f;
             }
             return L;
+        }();
+        return list;
+    }
+
+    // 1.12.0: the rooms Hollow and Masonry share (SkRoomPresets.h) come first, in the same order and with the same names in both plugins; a room
+    // Hollow already had keeps its own numbers, one it did not have is built from the shared table. Hollow's own extras (the coupled chambers and
+    // the openings) follow.
+    const std::vector<Preset>& presets()
+    {
+        static const std::vector<Preset> list = []
+        {
+            const auto& own = ownPresets();
+            std::vector<Preset> out; std::vector<bool> used (own.size(), false);
+            for (const auto& rp : sk::room::roomPresets())
+            {
+                bool found = false;
+                for (size_t i = 0; i < own.size(); ++i)
+                    if (! used[i] && std::string (own[i].name) == rp.name) { out.push_back (own[i]); used[i] = true; found = true; break; }
+                if (found) continue;
+                Params p;
+                p.roomW = rp.w; p.roomD = rp.d; p.roomH = rp.h;
+                p.srcX = rp.w * 0.5f; p.srcY = rp.d * 0.33f; p.srcZ = std::min (1.6f, rp.h);
+                p.lisX = rp.w * 0.5f; p.lisY = rp.d * 0.66f; p.lisZ = std::min (1.6f, rp.h);
+                for (int k = 0; k < 4; ++k) p.material[k] = rp.walls[k];
+                p.material[4] = rp.floor; p.material[5] = rp.ceil;
+                p.seed = rp.seed; p.preDelayMs = rp.preDelayMs; p.onsetMs = rp.onsetMs; p.axisAmount = rp.axis;
+                out.push_back ({ rp.name, p });
+            }
+            for (size_t i = 0; i < own.size(); ++i) if (! used[i]) out.push_back (own[i]);
+            return out;
         }();
         return list;
     }

@@ -906,7 +906,7 @@ namespace mum
     class Dsp
     {
     public:
-        static constexpr int SLOTS = 1 + kMaxTakes;     // slot 0: your line, 1..16: the takes
+        static constexpr int SLOTS = 1 + kMaxTakes;     // slot 0: your line, 1..8: the takes
         static constexpr double kSourceSeconds = 8.0;   // longest line (loads and ARM INPUT)
         static constexpr double kSlotSeconds = 12.0;    // longest take (8 s at 0.7x is 11.4 s)
         static constexpr int kHist = 128;

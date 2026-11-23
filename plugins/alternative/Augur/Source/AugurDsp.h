@@ -48,7 +48,9 @@ namespace aug
             sr = sampleRate;
             cap = (int) (kMaxSeconds * sr);
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
+            mTone.assign ((size_t) cap, 0.0f); mNorm.assign ((size_t) cap, 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
+            sre.reserve (16384); sim.reserve (16384); swin.reserve (16384); smag.reserve (8193); smask.reserve ((size_t) cap + 16384); smagAll.reserve ((size_t) cap + 16384); smed.reserve (8193); scol.reserve (512);
             maxLa = (int) std::lround (kLookSeconds[kMaxLookIndex] * sr) + 4;
             dl.assign ((size_t) maxLa + 2, 0.0); dr.assign ((size_t) maxLa + 2, 0.0);
             frameLen = std::max (64, (int) std::lround (0.01 * sr));
@@ -69,7 +71,7 @@ namespace aug
             std::fill (dl.begin(), dl.end(), 0.0); std::fill (dr.begin(), dr.end(), 0.0);
             wp = 0;
             for (int b = 0; b < kBands; ++b) { bpIn[b].reset(); bpTone[b].reset(); pIn[b] = 0.0; mIn[b] = 0.0; gS[b] = 0.0; eqL[b].bypass(); eqR[b].bypass(); eqL[b].reset(); eqR[b].reset(); eqDb[b] = 0.0; }
-            gAll = gAllPrev = 0.0; ctl = 0; phase = 0; analysedVersion = -1; ready = false; N = 0;
+            gAll = gAllPrev = 0.0; ctl = 0; phase = 0; analysedVersion = -1; ready = false; N = 0; toneReady = false;
             learning = false; learnPos = 0; autoLen = 0; frameFill = 0; frameP = 0.0; prevFloorLike = false; lastAppended = false; floorDb = 0.0; haveFloor = false;
             nextPublish = 0;
             if (mMeta.size() >= 3 && mMeta[0] >= 4096.0f) startAnalysis();   // a sound restored with the session
@@ -112,6 +114,8 @@ namespace aug
                 mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
                 mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             }
+            if ((int) mTone.size() < cap) { mTone.assign ((size_t) cap, 0.0f); mNorm.assign ((size_t) cap, 0.0f); }
+            toneReady = false;
             ++memVersion;
         }
 
@@ -153,12 +157,13 @@ namespace aug
                 double a = readerNext (rd[0]), b2 = a;
                 if (widthV > 0.0) { const double c = readerNext (rd[1]); b2 = cW * a + sW * c; }
                 for (int b = 0; b < kBands; ++b) { a = eqL[b].process (a); b2 = eqR[b].process (b2); }
-                toneL = a * gAllPrev * lvl; toneR = b2 * gAllPrev * lvl;
+                if (toneRamp < 1.0) toneRamp = std::min (1.0, toneRamp + 1.0 / (0.05 * sr));
+                toneL = a * gAllPrev * lvl * norm * toneRamp; toneR = b2 * gAllPrev * lvl * norm * toneRamp;
             }
             if (solo) { out[0] = toneL; out[1] = toneR; }
             else { out[0] = dryL + toneL; out[1] = dryR + toneR; }
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
-            toneMeter += (std::min (1.0, std::abs (toneL) * 8.0) - toneMeter) * 0.002;
+            toneMeter += (std::min (1.0, gAllPrev) - toneMeter) * 0.002;   // (the fill, not the level: the tone is now quiet by design)
         }
 
         void fillView (View& v) const
@@ -169,7 +174,7 @@ namespace aug
             v.seconds = (float) ((double) N / sr); v.steady = steady; v.fill = (float) toneMeter;
             for (int b = 0; b < kBands; ++b)
             {
-                v.tone[(size_t) b] = (float) (10.0 * std::log10 (tPow[b] + 1.0e-12));
+                v.tone[(size_t) b] = (float) (10.0 * std::log10 (tPow[b] * norm * norm + 1.0e-12));
                 v.in[(size_t) b] = (float) (10.0 * std::log10 (pIn[b] + 1.0e-12));
                 v.gain[(size_t) b] = (float) gS[b];
             }
@@ -228,6 +233,7 @@ namespace aug
             // a few random places; the one that lines up best with what is playing wins
             const int range = std::max (1, N - 2 * r.xfLen - r.segLen - 1);
             const int step = 3, n = r.xfLen / step;
+            const float* src = toneReady ? mTone.data() : mAudio.data();
             int best = -1; double bestC = -2.0;
             for (int t = 0; t < 6; ++t)
             {
@@ -236,7 +242,7 @@ namespace aug
                 double xy = 0.0, xx = 1.0e-12, yy = 1.0e-12;
                 for (int i = 0; i < n; ++i)
                 {
-                    const double x = mAudio[(size_t) (r.a + i * step)], y = mAudio[(size_t) (q + i * step)];
+                    const double x = src[(size_t) (r.a + i * step)], y = src[(size_t) (q + i * step)];
                     xy += x * y; xx += x * x; yy += y * y;
                 }
                 const double c = xy / std::sqrt (xx * yy);
@@ -251,10 +257,11 @@ namespace aug
         {
             if (r.nUsed != N) initReader (r);                  // the recording changed
             if (r.xfLen == 0) return 0.0;
-            double y = (double) mAudio[(size_t) r.a++];
+            const float* src = toneReady ? mTone.data() : mAudio.data();
+            double y = (double) src[(size_t) r.a++];
             if (r.fading)
             {
-                const double w = (double) r.fadeT / r.xfLen, yb = (double) mAudio[(size_t) r.b++];
+                const double w = (double) r.fadeT / r.xfLen, yb = (double) src[(size_t) r.b++];
                 const double ea = std::cos (w * 1.5707963267948966), eb = std::sin (w * 1.5707963267948966);
                 y = ((1.0 - r.k) * ea + r.k * (1.0 - w)) * y + ((1.0 - r.k) * eb + r.k * w) * yb;
                 if (++r.fadeT >= r.xfLen) { r.a = r.b; r.fading = false; r.segLeft = r.segLen; }
@@ -313,7 +320,7 @@ namespace aug
             if (autoLen >= nextPublish && autoLen >= (int) sr)
             {
                 nextPublish = std::max (autoLen * 2, (int) sr * 2);
-                mMeta[0] = (float) autoLen; mMeta[1] = 0.0f; mMeta[2] = 1.0f;
+                mMeta[0] = (float) autoLen; mMeta[1] = 0.0f; mMeta[2] = 2.0f;   // 2: learned from the track itself
                 ++captures; ++memVersion;
             }
         }
@@ -321,7 +328,8 @@ namespace aug
         //---- analysis of the recording (a slice per control tick) -----------
         void startAnalysis()
         {
-            analysedVersion = memVersion;
+            analysedVersion = memVersion; toneReady = false; anTone = false;
+            anTot = 0.0;
             phase = 1; anPos = 0; anN = std::min (cap, (int) mMeta[0]);
             for (int b = 0; b < kBands; ++b) { bpTone[b].reset(); anSum[b] = 0.0; }
             frameDb.clear(); anFrameP = 0.0; anFrameN = 0;
@@ -333,15 +341,20 @@ namespace aug
             const int end = std::min (anN, anPos + 2048), settle = (int) (0.05 * sr), fl = (int) (0.05 * sr);
             for (int i = anPos; i < end; ++i)
             {
-                const double x = (double) mAudio[(size_t) i];
+                const double x = (double) (anTone ? mTone[(size_t) i] : mAudio[(size_t) i]);
                 for (int b = 0; b < kBands; ++b) { const double y = bpTone[b].process (x); if (i >= settle) anSum[b] += y * y; }
-                anFrameP += x * x;
+                anFrameP += x * x; if (i >= settle) anTot += x * x;
                 if (++anFrameN >= fl) { frameDb.push_back ((float) (10.0 * std::log10 (anFrameP / anFrameN + 1.0e-12))); anFrameP = 0.0; anFrameN = 0; }
             }
             anPos = end;
             if (anPos < anN) return;
             const int count = std::max (1, anN - settle);
             for (int b = 0; b < kBands; ++b) tPow[b] = anSum[b] / count;
+            if (anTone)   // the second look, at the tone that was made (no event in it): its floor is the floor, its level the level
+            {
+                recDb = 10.0 * std::log10 (anTot / count + 1.0e-14); anTone = false; phase = 0; applied = false;
+                return;
+            }
             std::vector<float> d = frameDb;
             d.erase (std::remove_if (d.begin(), d.end(), [] (float x) { return x < -90.0f; }), d.end());
             if (d.size() >= 4)
@@ -351,9 +364,148 @@ namespace aug
                 steady = std::clamp (1.0f - (spread - 2.0f) / 6.0f, 0.0f, 1.0f);
             }
             else steady = 1.0f;
-            N = anN; phase = 0; ready = true;
+            N = anN; ready = true;
+            recDb = 10.0 * std::log10 (anTot / count + 1.0e-14);
             initReader (rd[0]); initReader (rd[1]);
             for (int b = 0; b < kBands; ++b) { gS[b] = 0.0; }
+            applied = false;      // (the natural level depends on what was measured)
+            synthBegin();
+        }
+
+        //---- the tone: a seamless texture made from the recording ------------------
+        // The recording is re-synthesised, one frame per control tick, into a circular buffer of the same length: each frame (sine window,
+        // half overlap, wrapping round the end) keeps its magnitudes, and the phases are made new, except at the steady partials (a hum and
+        // its harmonics keep theirs, so they stay one steady tone). The result has the same spectrum from place to place but no event in it
+        // (a cough, a bump, a click becomes a faint swell of noise) and no seam: it is periodic in N, and the reader's random hops in it
+        // never repeat anything you can pick out.
+        struct Fft
+        {
+            int n = 0; std::vector<double> cs, sn; std::vector<int> rev;
+            void init (int size)
+            {
+                n = size; cs.resize ((size_t) n / 2); sn.resize ((size_t) n / 2); rev.resize ((size_t) n);
+                for (int i = 0; i < n / 2; ++i) { cs[(size_t) i] = std::cos (6.283185307179586 * i / n); sn[(size_t) i] = std::sin (6.283185307179586 * i / n); }
+                int lg = 0; while ((1 << lg) < n) ++lg;
+                for (int i = 0; i < n; ++i) { int r = 0; for (int b = 0; b < lg; ++b) if (i & (1 << b)) r |= 1 << (lg - 1 - b); rev[(size_t) i] = r; }
+            }
+            void run (double* re, double* im, bool inverse)
+            {
+                for (int i = 0; i < n; ++i) { const int j = rev[(size_t) i]; if (j > i) { std::swap (re[i], re[j]); std::swap (im[i], im[j]); } }
+                for (int len = 2; len <= n; len <<= 1)
+                {
+                    const int half = len / 2, step = n / len;
+                    for (int i = 0; i < n; i += len)
+                        for (int k = 0; k < half; ++k)
+                        {
+                            const double wr = cs[(size_t) (k * step)], wi = inverse ? sn[(size_t) (k * step)] : -sn[(size_t) (k * step)];
+                            const int a = i + k, b = a + half;
+                            const double tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+                            re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+                        }
+                }
+            }
+        };
+
+        void synthBegin()
+        {
+            toneReady = false;
+            if (N < 4096) { phase = 0; return; }
+            synF = 2048; while (synF * 2 <= std::min (16384, N / 2)) synF *= 2;
+            synM = 0; synPass = 0; synCount = std::max (2, (int) std::ceil ((double) N / (synF / 2))); synHop = (double) N / synCount;
+            fft.init (synF);
+            sre.assign ((size_t) synF, 0.0); sim.assign ((size_t) synF, 0.0); smag.assign ((size_t) synF / 2 + 1, 0.0); swin.assign ((size_t) synF, 0.0);
+            smask.assign ((size_t) synCount * (size_t) (synF / 2 + 1), 0);
+            smagAll.assign ((size_t) synCount * (size_t) (synF / 2 + 1), 0.0f); smed.assign ((size_t) synF / 2 + 1, 0.0f); medK = 0;
+            for (int i = 0; i < synF; ++i) swin[(size_t) i] = std::sin (3.141592653589793 * (i + 0.5) / synF);
+            std::fill (mTone.begin(), mTone.begin() + N, 0.0f); std::fill (mNorm.begin(), mNorm.begin() + N, 0.0f);
+            phase = 2;
+        }
+
+        // frame m of the recording, windowed, transformed: its magnitudes in smag
+        void synthAnalyse (int m)
+        {
+            const int s = (int) std::lround (m * synHop), K = synF / 2;
+            for (int i = 0; i < synF; ++i) { sre[(size_t) i] = (double) mAudio[(size_t) ((s + i) % N)] * swin[(size_t) i]; sim[(size_t) i] = 0.0; }
+            fft.run (sre.data(), sim.data(), false);
+            for (int k = 0; k <= K; ++k) smag[(size_t) k] = std::hypot (sre[(size_t) k], sim[(size_t) k]);
+        }
+
+        void synthSlice()
+        {
+            const int K = synF / 2;
+            const double noiseGain = std::sqrt (2.0 * ((double) synF / (2.0 * synHop)));   // power-complementary windows, summed with random phases
+            for (int rep = 0; rep < 2 && synM < synCount && synPass != 1; ++rep, ++synM)
+            {
+                const int m = synM, s = (int) std::lround (m * synHop);
+                synthAnalyse (m);
+                if (synPass == 0)
+                {
+                    // pass 1: which bins hold a steady partial (a peak 15 dB over the bins around it, and the two bins either side of it)
+                    char* mk = smask.data() + (size_t) m * (size_t) (K + 1);
+                    float* ma = smagAll.data() + (size_t) m * (size_t) (K + 1);
+                    for (int k = 0; k <= K; ++k) ma[k] = (float) smag[(size_t) k];
+                    for (int k = 1; k < K; ++k)
+                    {
+                        double mean = 0.0; int c = 0;
+                        for (int j = std::max (1, k - 6); j <= std::min (K - 1, k + 6); ++j) if (j != k) { mean += smag[(size_t) j]; ++c; }
+                        if (c > 0 && smag[(size_t) k] > 6.0 * (mean / c) + 1.0e-9) for (int j = std::max (1, k - 2); j <= std::min (K - 1, k + 2); ++j) mk[j] = 1;
+                    }
+                    continue;
+                }
+                // pass 3: a bin keeps its phase only if it is a partial in the frame before and the frame after too (a hum is; a bump, a
+                // click or a cough is in one or two frames only and is made into noise like everything else)
+                const char* mc = smask.data() + (size_t) m * (size_t) (K + 1);
+                const char* mp = smask.data() + (size_t) ((m + synCount - 1) % synCount) * (size_t) (K + 1);
+                const char* mn = smask.data() + (size_t) ((m + 1) % synCount) * (size_t) (K + 1);
+                for (int k = 1; k < K; ++k)
+                {
+                    const double cap2 = 1.5 * (double) smed[(size_t) k];
+                    if (! (mc[k] && mp[k] && mn[k]))
+                    {
+                        const double ph = 6.283185307179586 * rng.uni(), mg = std::min (smag[(size_t) k], cap2 + 1.0e-12) * noiseGain;
+                        sre[(size_t) k] = mg * std::cos (ph); sim[(size_t) k] = mg * std::sin (ph);
+                    }
+                    else if (smag[(size_t) k] > cap2)   // a steady partial that is far over its usual level (a bump that rode in on one) is brought down
+                    {
+                        const double sc = cap2 / smag[(size_t) k];
+                        sre[(size_t) k] *= sc; sim[(size_t) k] *= sc;
+                    }
+                    sre[(size_t) (synF - k)] = sre[(size_t) k]; sim[(size_t) (synF - k)] = -sim[(size_t) k];
+                }
+                sim[0] = 0.0; sim[(size_t) K] = 0.0;
+                fft.run (sre.data(), sim.data(), true);
+                for (int i = 0; i < synF; ++i)
+                {
+                    const size_t idx = (size_t) ((s + i) % N);
+                    mTone[idx] += (float) (sre[(size_t) i] / synF * swin[(size_t) i]);
+                    mNorm[idx] += (float) (swin[(size_t) i] * swin[(size_t) i]);
+                }
+            }
+            if (synPass == 1)
+            {
+                // the middle magnitude of every bin over all the frames (a few hundred bins a tick): the level a bin keeps to, so a bump or a cough
+                // that is far over its bin's usual level comes out at about that level (a steady room is changed by a fraction of a dB)
+                std::vector<float>& col = scol; col.resize ((size_t) synCount);
+                for (int n = 0; n < 256 && medK <= K; ++n, ++medK)
+                {
+                    for (int m = 0; m < synCount; ++m) col[(size_t) m] = smagAll[(size_t) m * (size_t) (K + 1) + (size_t) medK];
+                    std::nth_element (col.begin(), col.begin() + synCount / 2, col.end());
+                    smed[(size_t) medK] = col[(size_t) (synCount / 2)];
+                }
+                if (medK > K) { synPass = 2; synM = 0; }
+                return;
+            }
+            if (synM >= synCount)
+            {
+                if (synPass == 0) { synPass = 1; synM = 0; return; }
+                for (int i = 0; i < N; ++i) mTone[(size_t) i] = mNorm[(size_t) i] > 1.0e-6f ? mTone[(size_t) i] / mNorm[(size_t) i] : 0.0f;
+                toneReady = true; toneRamp = 0.0;
+                initReader (rd[0]); initReader (rd[1]);
+                // measure the room again, from the tone (a bump or a cough in the recording must not set its level)
+                anTone = true; phase = 1; anPos = 0; anN = N;
+                for (int b = 0; b < kBands; ++b) { bpTone[b].reset(); anSum[b] = 0.0; }
+                anTot = 0.0; frameDb.clear(); anFrameP = 0.0; anFrameN = 0;
+            }
         }
 
         //---- control rate ---------------------------------------------------
@@ -361,6 +513,9 @@ namespace aug
         {
             applied = true;
             lvl = std::pow (10.0, prm[pLevel] * 0.05);
+            // Natural Level: the room tone is played at the Room Level whatever the recording's own level was (a room learned by Auto Learn
+            // from the track keeps its level: it is already the track's room)
+            norm = (prm[pNatural] > 0.5f && mMeta[2] < 1.5f && ready) ? std::clamp (std::pow (10.0, ((double) prm[pRoom] - recDb) * 0.05), 1.0e-3, 100.0) : 1.0;
             fill = prm[pFill] * 0.01;
             cDuck = 1.0 - std::exp (-4.6 * (double) kCtl / (std::max (0.001, (double) prm[pDuck] * 0.001) * sr));   // Duck: about the time to be 40 dB down
             cUp = 1.0 - std::exp (-(double) kCtl / (0.005 * sr));
@@ -381,13 +536,14 @@ namespace aug
 
         void control()
         {
-            if (memVersion != analysedVersion && ! learning && phase == 0) startAnalysis();
-            if (phase) analyseSlice();
+            if (memVersion != analysedVersion && ! learning && (phase == 0 || phase == 2)) startAnalysis();
+            if (phase == 1) analyseSlice();
+            else if (phase == 2) synthSlice();
 
             double top = 0.0;
             for (int b = 0; b < kBands; ++b)
             {
-                const double floorP = tPow[b] * lvl * lvl;
+                const double floorP = tPow[b] * lvl * lvl * norm * norm;
                 double g = 0.0;
                 if (ready && ! learning)
                 {
@@ -426,8 +582,16 @@ namespace aug
         int cap = 0, N = 0, la = 1, maxLa = 1, wp = 0, ctl = 0, frameLen = 480, captures = 0, memVersion = 0, analysedVersion = -1, phase = 0;
         std::array<float, kNumParams> prm {};
         bool applied = false, ready = false, captureAllowed = true, learning = false, autoOn = false, solo = false;
-        std::vector<float> mAudio, mMeta;
+        std::vector<float> mAudio, mMeta, mTone, mNorm;
         std::vector<double> dl, dr;
+        bool toneReady = false, anTone = false;
+        double norm = 1.0, recDb = -60.0, anTot = 0.0, toneRamp = 1.0, synHop = 8192.0;
+        int synF = 0, synM = 0, synCount = 0, synPass = 0;
+        Fft fft;
+        std::vector<double> sre, sim, smag, swin;
+        std::vector<char> smask;
+        std::vector<float> smagAll, smed, scol;
+        int medK = 0;
         Xs rng;
         unsigned int seedV = 1;
 

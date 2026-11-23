@@ -111,6 +111,18 @@ int main()
         check (! bad && cpu < 10.0, "finite and under 10 % of a core");
     }
     { bool bad = false; for (const auto& pr : presets()) { std::vector<std::pair<int, float>> s (pr.values.begin(), pr.values.end()); bad = bad || run (s440, s, [] (Dsp& d, int i, float*) { if (i == 0) d.command (cmdRun); }).bad; } check (! bad, "every preset renders clean"); }
+    // 1.1.0: every noise type is finite, makes a noise of its own on silence at low health, and the machine and the radio both have it
+    for (int mode = 0; mode < 2; ++mode)
+        for (int t = 0; t <= 9; ++t)
+        {
+            float q[kNumParams]; for (int i = 0; i < kNumParams; ++i) q[i] = kParams[i].def;
+            q[pMode] = (float) mode; q[pHealth] = 20.0f; q[pNoise] = 100.0f; q[pNoiseType] = (float) t; q[pDrop] = 0.0f; q[pFlat] = 0.0f;
+            Dsp d; d.prepare (48000.0); d.setParams (q); double o[8], s2 = 0; bool fin = true; int n = 48000 * 2;
+            for (int i = 0; i < n; ++i) { d.process (0.0, 0.0, o); if (! std::isfinite (o[0])) fin = false; if (i > 24000) s2 += o[0] * o[0]; }
+            const double db = 10.0 * std::log10 (s2 / (n - 24000) + 1e-20);
+            std::printf ("  noise type %d (%s) %s: %.1f dB\n", t, kNoiseNames[t], mode ? "machine" : "radio", db);
+            if (! fin || (t > 0 && db < -90.0)) { std::printf ("FAIL noise type %d\n", t); ++fails; }
+        }
     std::printf (fails ? "FAILED %d\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;
 }

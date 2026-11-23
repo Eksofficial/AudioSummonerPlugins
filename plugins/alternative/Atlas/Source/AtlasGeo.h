@@ -98,7 +98,7 @@ namespace geo
 
     // ---- openings -------------------------------------------------------------------------------------------------
     // what an opening lets through: an open one all of it, a closed one a leak (-18 dB) that keeps the lows
-    inline double apertureGain (double open) { const double o = std::clamp (open, 0.0, 1.0); return std::pow (o, 0.8) + (1.0 - o) * 0.126; }
+    inline double apertureGain (double open) { const double o = std::clamp (open, 0.0, 1.0); return std::pow (o, 0.8) + (1.0 - o) * 0.22; }   // 1.6.0: a closed door leaks -13 dB (was -18)
     // Diffraction round an edge (Maekawa): the sound that has to go round gets a path longer by delta than the straight line; the Fresnel number at 1 kHz is
     // N = 2 delta / lambda, the loss 10 log10 (3 + 20 N) dB (at most 24), eased in over the first 12 cm of delta so a line that just grazes the edge has no jump.
     // The highs lose more: the cut-off falls as the way round gets longer. delta = 0 (the line goes through the opening) is no loss.
@@ -112,7 +112,7 @@ namespace geo
     inline double edgeIfc (double delta, double open)
     {
         const double fcDiff = std::max (700.0, 14000.0 / (1.0 + 1.5 * fresnelN (delta)));
-        const double o = std::clamp (open, 0.0, 1.0), fc = 1500.0 + (fcDiff - 1500.0) * o;   // closed: the leak is dull
+        const double o = std::clamp (open, 0.0, 1.0), fc = 2800.0 + (fcDiff - 2800.0) * o;   // closed: the leak is dull (1.6.0: 2.8 kHz, was 1.5)
         return 1.0 / (fc * fc);
     }
 
@@ -163,7 +163,7 @@ namespace geo
             double t0, t1; if (! clipBoxXY (O.x, O.y, O.x1(), O.y1(), a, b, t0, t1)) continue;
             const double straight = dist (a, b);
             const double tl = kTransmissionLossDb[std::clamp (O.mat, 0, sk::room::kNumMaterials - 1)] * lossScale;
-            const double gThrough = std::pow (10.0, -tl / 20.0), fcT = 6000.0 / (1.0 + tl / 6.0);
+            const double gThrough = std::pow (10.0, -tl / 20.0), fcT = 9000.0 / (1.0 + tl / 9.0);
             // the corners, a little outside the box; the best one on each side of the line
             // (1.4.3: a corner only counts if there is room to go round it, in the same room as the box: a block that touches a wall, or leaves less
             // than 30 cm to it, cannot be passed on that side, and one from wall to wall cannot be passed at all, so only its material stops the sound)

@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.4.3 | Gauntlet | 1.13.4 |
-| Upmix71 | 1.6.5 | Castbound | 1.12.3 |
-| Matterize | 1.5.6 | Leviathan | 1.11.8 |
-| Warband | 1.7.1 | Loot | 2.2.3 |
-| Beastiary | 1.13.3 | Lich | 1.18.0 |
-| Siegecraft | 2.3.3 |  |  |
-| Haunt | 1.4.1 | Portal | 1.14.4 |
+| QuickSolo71 | 1.4.3 | Gauntlet | 1.13.5 |
+| Upmix71 | 1.6.5 | Castbound | 1.12.4 |
+| Matterize | 1.5.6 | Leviathan | 1.11.9 |
+| Warband | 1.7.1 | Loot | 2.2.4 |
+| Beastiary | 1.13.4 | Lich | 1.18.1 |
+| Siegecraft | 2.3.4 |  |  |
+| Haunt | 1.4.1 | Portal | 1.14.5 |
 | Incant | 1.3.1 | Gnomicide | 1.7.5 |
 | Hearth | 1.5.1 | Mimic | 1.10.5 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.10.5 |
@@ -40,58 +40,95 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.4.4 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.8.5 |
-| Legion | 3.3.3 | Corruption | 1.8.7 |
-| Inferno | 1.6.0 | Congregation | 1.9.6 |
-| Liturgy | 1.11.4 | Ono | 1.8.7 |
-| Harbinger | 1.16.4 | Grindstone | 1.9.6 |
-| | | Tongues | 1.8.7 |
-| | | Ouroboros | 1.10.6 |
-| | | Farcall | 2.7.5 |
-| | | Penrose | 1.7.6 |
-| | | Changeling | 1.10.1 |
-| | | Wayfarer | 1.6.6 |
+| Legion | 3.3.4 | Corruption | 1.8.8 |
+| Inferno | 1.6.0 | Congregation | 1.9.7 |
+| Liturgy | 1.11.5 | Ono | 1.8.8 |
+| Harbinger | 1.16.5 | Grindstone | 1.9.7 |
+| | | Tongues | 1.8.8 |
+| | | Ouroboros | 1.10.7 |
+| | | Farcall | 2.7.6 |
+| | | Penrose | 1.7.7 |
+| | | Changeling | 1.10.2 |
+| | | Wayfarer | 1.7.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.9.7 |
-| | | Plate | 1.7.6 |
-| | | Undercroft | 1.8.6 |
+| | | Quarrel | 1.10.1 |
+| | | Plate | 1.8.1 |
+| | | Undercroft | 1.8.7 |
 | | | Conflux | 1.17.5 |
-| | | Vessel | 1.14.0 |
-| | | Exorcist | 1.4.4 |
-| | | Herald | 1.2.5 |
-| | | Coven | 1.5.6 |
-| | | Masquerade | 1.7.0 |
-| | | Aether | 1.6.3 |
-| | | Reaver | 1.7.0 |
-| | | Revenant | 1.6.7 |
-| | | Slumber | 0.8.6 |
-| | | Canopy | 1.3.0 |
+| | | Vessel | 1.14.1 |
+| | | Exorcist | 1.4.5 |
+| | | Herald | 1.2.6 |
+| | | Coven | 1.5.7 |
+| | | Masquerade | 1.8.0 |
+| | | Aether | 1.7.0 |
+| | | Reaver | 1.7.1 |
+| | | Revenant | 1.6.8 |
+| | | Slumber | 0.10.0 |
+| | | Canopy | 1.3.1 |
 | | | Leyline | 1.2.6 |
-| | | Hallmark | 1.1.6 |
-| | | BellOfSilence | 1.3.7 |
-| | | Aeolus | 1.2.5 |
-| | | Temper | 1.1.7 |
-| | | Shroom | 1.2.7 |
-| | | Rift | 1.1.4 |
-| | | Fracture | 1.0.3 |
-| | | Tumbler | 1.0.4 |
-| | | Dwindling | 1.0.3 |
-| | | Augur | 2.0.3 |
-| | | Puppeteer | 1.4.5 |
-| | | Whorl | 1.2.0 |
-| | | Atlas | 1.5.2 |
-| | | Cataclysm | 1.0.0 |
+| | | Hallmark | 1.1.7 |
+| | | BellOfSilence | 1.3.8 |
+| | | Aeolus | 1.3.0 |
+| | | Temper | 2.0.0 |
+| | | Shroom | 1.2.8 |
+| | | Rift | 1.2.0 |
+| | | Fracture | 1.0.4 |
+| | | Tumbler | 1.0.5 |
+| | | Dwindling | 1.1.0 |
+| | | Augur | 2.1.0 |
+| | | Puppeteer | 1.4.6 |
+| | |  |  |
+| | | Atlas | 1.7.0 |
+| | | Cataclysm | 1.1.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.5 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.5 | | |
 | Apothecary | 1.3.5 | | |
-| Masonry | 1.12.7 | | |
-| Hollow | 1.11.5 | | |
+| Masonry | 1.13.0 | | |
+| Hollow | 1.12.0 | | |
 | Pan71 | 1.6.2 | Sieve | 1.8.8 |
-| Conjure | 1.13.3 | | |
+| Conjure | 1.13.4 | | |
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Temper 2.0.0: a spectral splitter on the Grand Hand (2026-11-23; engine tested offline on synthetic sounds; the window is NOT compiled (no JUCE here); not heard)
+- **What it does now:** it takes a sound apart in one of four ways after Bitwig's Spectral Suite (Transient, Freq, Loud, Harmonic Split; see `docs/CANTRIPS.md`) and lets you rebuild it with a Gain, Pan, Mute and Solo for each stream; **Export** gives each stream (of the mode you are in, or of all four) as its own file. The three-band transient shaper (and its Delta Listen, template Match, variations) is gone: the old plugin is in `retired/TemperOld`. Every parameter changed (MAJOR); the licence product is unchanged.
+- **Window:** the Grand Hand as a little handheld console (a pink body, a teal screen after the picture you sent): the plate is the screen with the four mode tabs, a spectrum coloured by stream and two tape reels; cards THE SPLIT, THE BLEND, THE EXPORT, and THE STREAMS (two units wide).
+- Tests: the streams add back to the input in every mode and quality (-300 dB); each mode puts the right thing in the right stream; Mix 0 is the input; 17 presets render; 1.3 % of a core at the finest setting. Delay 21 / 43 / 85 ms (reported).
+
+### Cataclysm 1.1.1: build fix (2026-11-23)
+- The wide Hand editor still had two `using sk::rite::...` lines from the Rite version (MSVC error C3083); removed.
+
+### Slumber 0.10.0: Whorl is merged into it (2026-11-23; engine tested offline on synthetic sounds; the window change is NOT compiled (no JUCE here); not heard)
+- **Whorl is retired** (`retired/Whorl`, see its README entry) and is now Slumber's second stage: the bed (drone, loop, filter, resonator, echo, fog) feeds Whorl (delay, reverb, pitch, mod, texture, DJ filter, Motion, and its modulation matrix of two LFOs, a follower and a random source). Whorl's whole parameter table follows the bed's (ids `w_...`, names `Whorl ...`, 71 more parameters; `slm::params()`), its engine is `WhorlDsp.h` here. **Whorl's Mix starts at 0 and the stage is skipped while it is 0 and nothing in the matrix moves it (4 s of tail are kept), so a new Slumber sounds and costs what it did.** Freeze is shared: the bed's Freeze also freezes Whorl. The host tempo reaches Whorl.
+- The window has a fifth card, V WHORL (Mix, Delay, Reverb, Pitch, Mod, Texture), and a second gear on the plate (left of the first) with a scrolling list of every other Whorl parameter: Delay Range and Time, Color and Motion, the alternate modes, the details, the tempo, the two LFOs, the follower, the random source and the 32 matrix amounts. Tail 14 s.
+- The 35 Whorl presets are in Slumber's list as "Whorl: ..." (the bed's Mix, Echo, Fog and Follow at 0 under them).
+- Tests (`t_slumber.cpp`): at Mix 0 it adds nothing, at Mix 60 its echo and reverb ring after the phrase (tail energy 79 against 0), the shared Freeze is finite, and every preset (the bed's and Whorl's) renders finite and bounded; the old checks pass; the stage costs nothing at its default.
+
+### Cataclysm 1.1.0, Dwindling 1.1.0, Masquerade 1.8.0, Rift 1.2.0, Slumber 0.9.0, Hollow 1.12.0, Masonry 1.13.0, Atlas 1.7.0 (2026-11-23; engines tested offline on synthetic sounds; every editor change is NOT compiled (no JUCE here); not heard)
+- **Cataclysm 1.1.0:** quieter by default (Output -9 dB, was 0; Bass 55, was 70; Sub 45, was 60: it adds to the sound, like Slumber's bed). It is a wide Hand now (a Rite had too many settings): the plate is the seismograph with the Type and Distortion lists and TRACK PITCH and SUB OCTAVE; four cards (THE BODY, THE PITCH, THE FOLLOW, THE DIRT); the gear has the rest (fixed note, fold, quantize, key, detection, window, curve, hit sensitivity, filter follow, top cut, cavern time, dry lows cut, ceiling, follow source).
+- **Dwindling 1.1.0:** Machine is the default Mode. Ten Noise Types (Auto, Static, Pink Hiss, Mains Hum, Buzz, Crackle, Whine, Sparks, Rattle, Wind; every one finite and audible on silence in both modes) and eight presets that use them. A wide Hand now (a bigger window): the gauge and the Course on the plate with the Mode, Device, Course and Noise lists, RUN, REPAIR, ARM INPUT and the drag chip for the exports; three cards (THE COURSE, THE DAMAGE, THE END). Drop a sound on the plate to keep it.
+- **Masquerade 1.8.0:** at most 8 takes (was 16; the presets that used more use 8). The mood panel did nothing because Mood Intensity defaulted to 0: it defaults to 100 now, so the four sliders work at once. (Takes already rendered do not change: render again.)
+- **Rift 1.2.0:** the width curve widens a mono source: a really mono sound (within a fraction of a dB) gets the decorrelated copy as sides in every band the curve makes wider than 1, where before it had no sides to scale and only Conjure did anything. A mono track (one channel) still has nowhere to put sides: use it on a stereo track.
+- **Slumber 0.9.0:** the drone follows the input's level much faster (60 ms up, 0.5 s down; was 0.9 s and 3 s). The kit's tooltip window now brings itself to the front when it shows a tip (a dial or row painted after it drew over a long tip on Slumber); 27 plugins on the kit's window bumped by a patch. A blind fix: not seen.
+- **Hollow 1.12.0, Masonry 1.13.0:** the speaker meters only light the speakers the track has (a stereo track lit all seven). Both plugins list the same 32 rooms with the same names in the same order (`SkRoomPresets.h`; a room one already had keeps its numbers, one it lacked is built from the table), then their own extras (Hollow's chambers and openings, Masonry's slapbacks and moving sources); Masonry's Stone Corridor, Throne Hall and Cathedral Nave are Corridor, Throne Room and Cathedral. Linked, a room picked in one is in the other's list too.
+- **Atlas 1.7.0:** 15 more scenes (50 in all): Boiler Room, School Corridor, Classroom, Hospital Ward, Theatre Backstage, Greenhouse, Lighthouse, Bunker Corridors, Airlock, Antechamber and Throne, Cabin in the Woods, Mountain Pass, Rooftop, City Alley, Cloister.
+
+### Rite settings, Aeolus 1.3.0, Aether 1.7.0, Atlas 1.6.0, Augur 2.1.0 (2026-11-23; engines tested offline on synthetic sounds; every editor change is NOT compiled (no JUCE here); not heard)
+- **Rite settings (kit, `SkRite.h`; 24 Rites bumped by a patch, the four below by a minor):** an on / off setting is a two-step slider like the choice rows, so it can be clicked or dragged (it was a checkbox that only clicked), and a choice row can be dragged too. A setting that is on the main page is never also in the drawer: `claimMain (param)`, and `node()` removes a drawer row that was added first and `setting()` skips one that is already a dial. Removed from the drawers as duplicates of main-page controls: Aeolus Match level, Delta listen, Speaker preview; Aether Pitch, Keep formants, Stereo link; Augur Tone Only; Cataclysm Track pitch; Bell of Silence Silence; Fracture Collapse, Strike X and Y; Rift Ward; Temper Stereo, Delta listen, Match level, Export; Tumbler Trigger.
+- **Aeolus 1.3.0:** the card shows what four dials do. A loudness strip (-70 to 0 dB) has Calm Level and Gale Level as its two ticks (verdigris below the first, gold above the second, a gradient between), a cream triangle for the loudness now, and a diamond for where the EQ has actually got to: the gap between them is Gust, which is also written out in ms. Width draws a bell round every string at the gain being applied: Width 100 % reaches about to the next string, 200 % overlaps them, 50 % is narrow.
+- **Aether 1.7.0:** PSOLA no longer passes sound through where it finds no voice: it lays marks at a fixed period (9 ms) and shifts the same way, so noise, effects and instruments out of the tracker's range are shifted (tests: noise level within 3 dB, a 1500 Hz tone lands on the interval). Weight is up to +18 dB (was 9; full from -6 st down, below 150 Hz fading out by 600 Hz), Punch up to +15 dB (was 6; full from -4 st down, below 250 Hz fading out by 1 kHz) and finds hits by itself, so it works with Transient Focus at 0 (it did nothing then), Transient Focus lets the attack through for up to 25 ms (was 5) and above 70 % the whole band above 80 Hz (was 250 Hz). The three now default to 0 (were 70, 50 and 40), so the plugin changes nothing until asked; the presets that shift carry 50, 25 and 16 for them (the old defaults, scaled to the stronger action) and Octave Down, Giant, Bass Octave Down and Ogre have new Weight and Punch values with about the old effect.
+- **Atlas 1.6.0:** less muffling through walls and closed doors (wall loss two thirds of what it was: plaster 20 dB, stone 30; the cut-off through a wall 9 kHz / (1 + loss / 9), a plaster wall about 2.8 kHz instead of 950 Hz; a closed door leaks -13 dB, was -18, and keeps 2.8 kHz, was 1.5). The plan no longer zooms by itself: it frames a scene once when one is loaded and when FIT is pressed; the wheel zooms about the pointer (over a door it still sets how open it is) and dragging the empty plan moves it. The DOORS panel is a panel on the right (full height) that shows the numbers of whatever was clicked last (room, door, source, object, waypoint, you; the same list the double-click window had, which is gone), with a gold ring on the plan and a REMOVE button; right-click removes a thing (a door's exit ring goes back to the wall's door, a waypoint closes the gap). DOOR W and H are gone (a new door is the default size; resize it in the panel or by its end). PATH FROM 0 is in THE WALK; OUTPUT and CEILING moved into WORLD. 25 more scenes (35 in all): Bathroom, Bedroom Carpet, Open-Plan Loft, Warehouse, Sports Hall, Throne Room, Dungeon Cell Block, Tavern and Kitchen, Hallway with the flat door shut, Closed Door and Open Door next room, Window to the Yard, Street Corner, Forest Clearing, Canyon Shout, Open Field, Pillared Hall, Market Square, Car Park, Subway Platform, Elevator Shaft, Concert Hall, Cave System, Castle Gate, Ship Cabin and Deck (each audible from where you start; no overlapping rooms). Objects already fill the whole height of the space (they block in plan, whatever the heights of the source and you).
+- **Augur 2.1.0:** the tone is re-synthesised from the recording into a buffer that is circular, so it has no loop point and no repeat (frames of 0.34 s, half overlap, wrapping round the end; the magnitudes are kept and the phases made new, except at steady partials (a hum keeps its phase); a bin is brought down to 1.5 times its usual level over the recording, so a cough or a bump is reduced from 16 dB over the room to a few dB); the room is measured again from that tone. New Natural Level (default on) and Room Level (-80 to -30 dB, default -58): the tone plays at the Room Level whatever level was recorded (a -25 dBFS recording fills a gap at -58.0 dBFS), Level moves it from there; a room learned by Auto Learn from the track keeps its own level. Tests: level steady within 1.1 dB over 18 s in 100 ms steps, no click (largest step 1.3 x rms), correlation at the recording's length 0.00, the 60 Hz hum kept, old checks pass.
+- Numbers (Room Level, the clamp, the cut-offs, the loss tables, Weight and Punch ranges) are first guesses: tune from notes.
+
+### Quarrel 1.10.0, Wayfarer 1.7.0, Plate 1.8.0: physical models, layered variants, impact and step detail (2026-11-23; engines tested offline on synthetic input, no JUCE side changed, not heard)
+- **Physical models.** Quarrel: the whistle's pitch follows the speed (Strouhal, softened), the shaft of an arrow, bolt or spear rings its bending mode from the release (shakes the whistle's level and pitch, a faint thrum with a 6.27x overtone), and the fletching is three wind-driven damped flutters instead of one sine. Wayfarer: a contact is a Hann force pulse whose length follows the shoe, the ground, the weight and how hard the step is (Hertz: T ~ m^0.4 v^-0.2), so soft contacts excite the high modes less; loose ground counts crushed grains by step force and keeps a packing memory (it crunches denser and brighter after steps and loosens over about 6 s). Plate: each ping's modes are weighted by the spectrum of a Hann contact pulse (soft gear is duller, hard gear brighter), creaks are stick-slip friction (jittery slips ringing two body modes) instead of a gliding sine, and coins, chains, keys and mail bounce (gaps shrink by a restitution of 0.55 to 0.78).
+- **Layered variants by seed.** Quarrel: each shot picks one of three body variants (airy, plain, heavy) layered under the standard band, and each impact one of three strikes (clean, glancing, deep). Wayfarer: each walker has habits (firm, scuffed, crisp steps: a scuff before the heel, a dull or bright second layer under the click, a flam on hard ground, a stretch that varies each step). Plate: each wearer has habits (firm, loose and rattling with a second cluster, heavy: lower, longer, louder) and the rustle has a second, lower layer.
+- **Detail.** Quarrel impacts: wood and stone splinters and chips as a Poisson rain, flesh squelch (a sweeping band shaken at 20 Hz) and a plip, beating twin modes in metal and shield, a shield's loose rattle, a ricochet whine off stone and metal for fast shots, a water plop with droplets. Wayfarer: pebbles that skitter off hard ground (bounce gaps shrink), grains flung by bare, hobnailed and plate feet, a wet suck and plip at toe-off. Plate: plate-on-plate shing, mail slide, leather slap, cloth flap and snap, chain slide, buckle ticks, bag flap.
+- No parameter changed: old sessions open and sound similar (levels within about 1.5 dB on every preset), but not the same: the random draws changed. Footwear distinctness test passes (dirt 3.13, margin thin); CPU: Wayfarer worst case 3.9 to 4.5 % of a core, Plate and Quarrel unchanged. Numbers (pulse lengths, probabilities, levels of the new events) are first guesses: audition and tune from notes.
 
 ### Cataclysm 1.0.0: a bass and sub generator (2026-11-22; engine tested offline on synthetic sounds, editor not compiled, not heard)
 - New: `plugins/alternative/Cataclysm` (group `alternative`, a Rite, free, docs in `docs/CATACLYSM.md`). It low-passes the input (Detect, 100 to 500 Hz), reads its loudness and guesses its pitch, and builds bass and sub from them: ten Types (Pure Sub, Saw Stack, Pulse Wall, Reese, FM Growl, Wavetable, Throat Choir, Iron, Rumble, Boom), pitch tracking that can be switched off for a fixed Note, Transpose, Quantize, Fold to Range, Glide, Hit Drop, a clean sub that skips the drive, a filter that opens with the level, six distortions, a mono-lows / wide-highs split at 140 Hz, a dark Cavern, Slam, Look-ahead (Off, 30, 60, 100 ms; reported latency) and a bass-safe limiter. 42 parameters, 23 presets, linked to Puppeteer.

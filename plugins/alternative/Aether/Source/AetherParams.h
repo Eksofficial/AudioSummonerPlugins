@@ -31,13 +31,13 @@ namespace aet
         sk::cont ("formant",  "Formant",          -12.0f, 12.0f, 0.01f, 0.0f, 2, "st"),
         sk::toggle ("keepFormants", "Keep Formants", false),
         sk::cont ("tonal",    "Tonality Limit",   1000.0f, 20000.0f, 10.0f, 8000.0f, 0, "Hz", 6000.0f),
-        sk::cont ("trans",    "Transient Focus",  0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::cont ("trans",    "Transient Focus",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::toggle ("link",   "Stereo Link", true),
         sk::choice ("quality", "Quality",         kQualityNames, 1),
         sk::cont ("mix",      "Mix",              0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont ("output",   "Output",          -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
-        sk::cont ("weight",   "Weight",           0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
-        sk::cont ("punch",    "Punch",            0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont ("weight",   "Weight",           0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("punch",    "Punch",            0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("mode",   "Mode",             kModeNames, 0),
         sk::cont ("body",     "Body",             0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::toggle ("ftrack", "Formant Tracking", false),
@@ -50,7 +50,7 @@ namespace aet
         {
             { "Neutral",             {} },
             { "Octave Up",           { { pPitch, 12 } } },
-            { "Octave Down",         { { pPitch, -12 }, { pWeight, 70 }, { pPunch, 60 } } },
+            { "Octave Down",         { { pPitch, -12 }, { pWeight, 35 }, { pPunch, 25 } } },
             { "Fifth Up",            { { pPitch, 7 } } },
             { "Fourth Down",         { { pPitch, -5 } } },
             { "Minor Third Up",      { { pPitch, 3 } } },
@@ -58,10 +58,10 @@ namespace aet
             { "Voice Down (Natural)", { { pPitch, -4 }, { pLock, 1 }, { pQuality, 0 } } },
             { "Gender Up",           { { pPitch, 3 }, { pFormant, 3 }, { pLock, 1 }, { pQuality, 0 } } },
             { "Gender Down",         { { pPitch, -3 }, { pFormant, -3 }, { pLock, 1 }, { pQuality, 0 } } },
-            { "Ogre",                { { pPitch, -9 }, { pFormant, -5 }, { pLock, 1 }, { pWeight, 60 } } },
+            { "Ogre",                { { pPitch, -9 }, { pFormant, -5 }, { pLock, 1 }, { pWeight, 30 } } },
             { "Imp",                 { { pPitch, 9 }, { pFormant, 5 }, { pLock, 1 } } },
             { "Chipmunk",            { { pPitch, 12 } } },
-            { "Giant",               { { pPitch, -12 }, { pWeight, 80 }, { pPunch, 60 } } },
+            { "Giant",               { { pPitch, -12 }, { pWeight, 40 }, { pPunch, 25 } } },
             { "Fifth Harmony",       { { pPitch, 7 }, { pMix, 45 } } },
             { "Wide Detune",         { { pPitch, 0 }, { pFine, 14 }, { pMix, 50 } } },
             { "Whisper Safe",        { { pTonal, 4500 }, { pTrans, 85 } } },
@@ -69,10 +69,25 @@ namespace aet
             { "Voice Up (Locked)",   { { pPitch, 4 }, { pLock, 1 }, { pMode, 1 }, { pFTrack, 1 }, { pBody, 40 } } },
             { "Voice Down (Grains)", { { pPitch, -5 }, { pLock, 1 }, { pMode, 2 } } },
             { "Singer Up (Grains)",  { { pPitch, 3 }, { pLock, 1 }, { pMode, 2 } } },
-            { "Bass Octave Down",    { { pPitch, -12 }, { pLowDetail, 1 }, { pWeight, 70 }, { pPunch, 60 } } },
+            { "Bass Octave Down",    { { pPitch, -12 }, { pLowDetail, 1 }, { pWeight, 35 }, { pPunch, 25 } } },
             { "Airy Fifth Up",       { { pPitch, 7 }, { pBody, 60 } } },
         };
-        return p;
+        // 1.7.0: Transient Focus, Weight and Punch now start at 0 (the plugin changes nothing it was not asked to), but the presets
+        // that shift keep about what the old defaults gave them (a Transient Focus of 50 now stands for the old 70, Weight 25 and Punch 16 for the old 50 and 40, which are twice as strong now), unless they set their own
+        static const std::vector<sk::Preset> q = [&]
+        {
+            auto out = p;
+            for (size_t i = 1; i < out.size(); ++i)
+            {
+                auto& v = out[i].values;
+                const auto has = [&] (int k) { for (auto& x : v) if (x.first == k) return true; return false; };
+                if (! has (pTrans)) v.push_back ({ pTrans, 50 });
+                if (! has (pWeight)) v.push_back ({ pWeight, 25 });
+                if (! has (pPunch)) v.push_back ({ pPunch, 16 });
+            }
+            return out;
+        }();
+        return q;
     }
 
     inline const char* help (int i)
@@ -84,14 +99,14 @@ namespace aet
             case pFormant: return "Moves the body of the sound (the formants) up or down by itself, in semitones. With Keep Formants on, 0 leaves the voice's character exactly where it was; moving it makes a voice smaller or larger.";
             case pLock:    return "On: the character of the sound (a voice's vowels and size, an instrument's body) stays where it was while the pitch moves: a voice sings higher without turning into a chipmunk. Off: the character moves with the pitch, like a tape (best for music, chords and effects).";
             case pTonal:   return "Above this frequency the sound is left alone and only the part below it is shifted. Cymbals, hiss and air stay clean, and the shifted part is the part you hear as pitch.";
-            case pTrans:   return "How readily a hit (a drum, a consonant, a pick) is kept sharp. Higher keeps hits crisp: the hit is found before it reaches the output and its own attack above about 250 Hz is let through unshifted for a few milliseconds; lower lets them blend into the shifted sound. 0 turns it off.";
+            case pTrans:   return "How readily a hit (a drum, a consonant, a pick) is kept sharp. Higher keeps hits crisp: the hit is found before it reaches the output and its own attack above about 250 Hz is let through unshifted for a few milliseconds (up to 25 ms, and the whole band above 70 %); lower lets them blend into the shifted sound. 0 turns it off.";
             case pLink:    return "On: both channels move together, so the stereo image and the phase between them survive the shift. Off: each channel is shifted on its own.";
             case pQuality: return "Live: 21 ms of delay, for playing through it. Balanced: 43 ms. Ultra: 85 ms and the cleanest, and the only one that keeps chords of low, close notes apart (or turn on Low Detail). The delay is reported to your host, which lines the tracks up. PSOLA mode ignores it (33 ms).";
             case pMix:     return "Dry against shifted (the dry sound is delayed to line up, so a half mix is a true harmony, not a comb filter).";
             case pOutput:  return "Output level.";
-            case pWeight:  return "Pitching down makes a sound thinner. This adds the low end back (a shelf below about 200 Hz, up to +9 dB for an octave down), more the further you go down. Does nothing when pitching up.";
-            case pPunch:   return "Pitching down also softens hits. This lifts the lows of every hit by up to 6 dB so kicks, thumps and impacts keep their punch. Does nothing when pitching up.";
-            case pMode:    return "Spectral: anything (music, chords, effects). Voice: as Spectral, but while it hears one sung or spoken note its harmonics are moved as one locked set (steadier for a single voice or instrument); anything else is handled as Spectral. PSOLA: cuts a single voice into grains at each period and lays them closer or further apart; the most natural for speech with Keep Formants on, 33 ms of delay at any Quality; not for chords or music.";
+            case pWeight:  return "Pitching down makes a sound thinner. This adds the low end back (a shelf below about 150 Hz, up to +18 dB, fully in from a tritone down), more the further you go down. Does nothing when pitching up. 0 is off.";
+            case pPunch:   return "Pitching down also softens hits. This lifts the lows (below about 250 Hz) of every hit by up to 15 dB so kicks, thumps and impacts keep their punch. Does nothing when pitching up. 0 is off.";
+            case pMode:    return "Spectral: anything (music, chords, effects). Voice: as Spectral, but while it hears one sung or spoken note its harmonics are moved as one locked set (steadier for a single voice or instrument); anything else is handled as Spectral. PSOLA: cuts the sound into grains at each period (a fixed 9 ms where it finds no voice, so it shifts anything) and lays them closer or further apart; the most natural for speech with Keep Formants on, 33 ms of delay at any Quality; not for chords or music.";
             case pBody:    return "Pitching up spreads the harmonics apart and leaves silent gaps between them. Body fills the gaps with the sound's own breath and noise, moved with the pitch, so a voice keeps its air. 0 is off.";
             case pFTrack:  return "With Keep Formants or Formant: the voice's character is measured with a detail that follows its pitch, so a high voice keeps an even tone instead of a comb-like one, and the formants can move further (+-30 dB, smoothed).";
             case pLowDetail: return "A second analysis twice as long for everything below 1 kHz: bass notes and low, close chords stay apart and clean. Doubles the delay (Live 43 ms, Balanced 85 ms, Ultra 171 ms) and the work.";

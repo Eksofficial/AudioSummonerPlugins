@@ -3,6 +3,9 @@
 // Slumber parameter table and presets: an ambience bed from any sound.
 
 #include "SkParams.h"
+#include "WhorlParams.h"
+#include <deque>
+#include <string>
 #include <vector>
 
 namespace slm
@@ -15,8 +18,10 @@ namespace slm
         pFilter, pReso, pResMix, pResDecay,
         pDrift, pLoopSrc, pLoopPost,
         pOutput,
-        pFollow,                                                   // how much the drone follows the input's level (added last)
-        kNumParams
+        pFollow,                                                   // how much the drone follows the input's level
+        kNumBase,                                                  // the bed's own parameters end here
+        pW0 = kNumBase,                                            // 0.10.0: Whorl's whole table follows (a second stage after the bed)
+        kNumParams = pW0 + whl::kNumParams
     };
 
     enum Model { mTape = 0, mBbd = 1, mDigital = 2 };
@@ -30,7 +35,7 @@ namespace slm
     inline const char* const kLoopSrcNames[2] = { "Input", "Output" };
     inline const char* const kLoopPostNames[2] = { "Before Filter", "After Resonator" };
 
-    inline const sk::ParamInfo kParams[kNumParams] =
+    inline const sk::ParamInfo kBaseParams[kNumBase] =
     {
         sk::cont ("drone",     "Drone",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("pitch",     "Pitch",       -24.0f, 24.0f, 0.1f, 0.0f, 1, "st"),
@@ -63,7 +68,32 @@ namespace slm
         sk::cont ("follow",    "Drone Follow", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
     };
 
-    inline const std::vector<sk::Preset>& presets()
+    // 0.10.0: the whole table: the bed's own, then Whorl's (ids "w_...", names "Whorl ..."; Whorl's Mix starts at 0, so a new Slumber sounds as it did)
+    namespace detail
+    {
+        struct Table
+        {
+            std::deque<std::string> strings;
+            std::vector<sk::ParamInfo> v;
+            const char* keep (const std::string& s) { strings.push_back (s); return strings.back().c_str(); }
+            Table()
+            {
+                for (int i = 0; i < kNumBase; ++i) v.push_back (kBaseParams[i]);
+                for (int i = 0; i < whl::kNumParams; ++i)
+                {
+                    sk::ParamInfo q = whl::kParams[i];
+                    q.id = keep (std::string ("w_") + whl::kParams[i].id);
+                    q.name = keep (std::string ("Whorl ") + whl::kParams[i].name);
+                    if (i == whl::pMix) q.def = 0.0f;
+                    v.push_back (q);
+                }
+            }
+        };
+    }
+    inline const sk::ParamInfo* params() { static const detail::Table t; return t.v.data(); }
+    inline const sk::ParamInfo* const kParams = params();
+
+    inline const std::vector<sk::Preset>& bedPresets()
     {
         static const std::vector<sk::Preset> p =
         {
@@ -98,8 +128,30 @@ namespace slm
         return p;
     }
 
+    // the bed's presets, then Whorl's (the bed switched off under them: its Mix, Echo and Fog at 0)
+    inline const std::vector<sk::Preset>& presets()
+    {
+        static std::deque<std::string> names;
+        static const std::vector<sk::Preset> all = []
+        {
+            std::vector<sk::Preset> out = bedPresets();
+            for (const auto& wp : whl::presets())
+            {
+                sk::Preset q;
+                names.push_back (std::string ("Whorl: ") + wp.name);
+                q.name = names.back().c_str();
+                q.values.push_back ({ pMix, 0.0f }); q.values.push_back ({ pEcho, 0.0f }); q.values.push_back ({ pFog, 0.0f }); q.values.push_back ({ pFollow, 0.0f });
+                for (const auto& kv : wp.values) q.values.push_back ({ kv.first + pW0, kv.second });
+                out.push_back (q);
+            }
+            return out;
+        }();
+        return all;
+    }
+
     inline const char* help (int i)
     {
+        if (i >= pW0) return whl::help (i - pW0);
         switch (i)
         {
             case pDrone:   return "A soft oscillator bed (a sine and slightly detuned saws) under your sound. 0 is none.";
@@ -130,7 +182,7 @@ namespace slm
             case pLoopSrc: return "What the loop records: the input, or the whole output (to build layers).";
             case pLoopPost: return "Where the loop plays: before the filter (it is shaped by it) or after the resonator.";
             case pOutput:  return "Output level.";
-            case pFollow:  return "How much the drone's level follows the level of what goes in, slowly (about a second to rise, three to fall). 0 is a steady drone; 100 fades it away in silence and brings it up with the sound.";
+            case pFollow:  return "How much the drone's level follows the level of what goes in, quickly (about 60 ms to rise, half a second to fall). 0 is a steady drone; 100 fades it away in silence and brings it up with the sound.";
             default:       return "";
         }
     }

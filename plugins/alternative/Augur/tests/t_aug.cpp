@@ -67,6 +67,7 @@ static void defaults (Dsp& d, std::vector<std::pair<int, float>> over = {})
 {
     float v[kNumParams];
     for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
+    v[pNatural] = 0.0f;   // (the older checks measure against the level that was learned; Natural Level has its own checks below)
     for (auto& o : over) v[o.first] = o.second;
     d.setParams (v);
 }
@@ -245,6 +246,63 @@ int main()
       auto p = feed (q, std::vector<double> (x.begin(), x.begin() + 4000));
       bool same = true; for (int i = 2000; i < 4000; ++i) if (std::abs (p.l[(size_t) i] - x[(size_t) (i - la)]) > 1e-12) same = false;
       CHECK (same, "with nothing learned the sound is not passed through untouched"); }
+
+    // ---------- 2.1: a seamless tone at a natural level ----------
+    {
+        // a loud recording (-25 dBFS: a hot capture) of a 5 s room
+        const auto loud = room ((int) (5 * SR), 21, 20.0);
+        const std::vector<double> gapIn ((size_t) (20 * SR), 0.0);
+        Dsp nat; nat.prepare (SR);
+        { float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pSolo] = 1; nat.setParams (v); }
+        teach (nat, loud);
+        feed (nat, std::vector<double> ((size_t) (1.0 * SR), 0.0));   // the texture is built and the readers settle
+        const auto o = feed (nat, gapIn);
+        const double lvDb = 20.0 * std::log10 (rms (o.l, (int) (2 * SR), (int) (20 * SR)) + 1.0e-12);
+        std::printf ("natural level: a -25 dBFS recording fills a gap at %.1f dBFS (Room Level -58)\n", lvDb);
+        CHECK (std::abs (lvDb - (-58.0)) < 2.5, "natural level %.1f dBFS", lvDb);
+        // every 100 ms of the tone is as loud as every other (a seam or a dip would show): spread under 1.5 dB
+        double lo = 1e9, hi = -1e9;
+        for (int a = (int) (2 * SR); a + 4800 <= (int) (20 * SR); a += 4800) { const double r = 20.0 * std::log10 (rms (o.l, a, a + 4800) + 1e-12); lo = std::min (lo, r); hi = std::max (hi, r); }
+        std::printf ("tone level over 18 s in 100 ms steps: %.1f to %.1f dBFS\n", lo, hi);
+        CHECK (hi - lo < 3.0, "tone level wobbles %.1f dB", hi - lo);
+        // no step: the largest sample-to-sample jump against the signal's own rms stays like noise's (a seam would show as a click)
+        double maxJump = 0; for (size_t i = (size_t) (2 * SR) + 1; i < o.l.size(); ++i) maxJump = std::max (maxJump, std::abs (o.l[i] - o.l[i - 1]));
+        const double r0 = rms (o.l, (int) (2 * SR), (int) (20 * SR));
+        std::printf ("largest step %.1f x rms\n", maxJump / r0);
+        CHECK (maxJump / r0 < 12.0, "a click in the tone: %.1f x rms", maxJump / r0);
+        // it is not the recording looped: no repeat at the recording's length (correlation at lag N and 2N stays low)
+        const int N = nat.memLength();
+        std::vector<double> hp (o.l.size(), 0.0); for (size_t i = 2; i < o.l.size(); ++i) hp[i] = o.l[i] - 2 * o.l[i - 1] + o.l[i - 2];   // (second difference: the highs, so the hum does not correlate at every lag)
+        auto corr = [&] (int lag) { double xy = 0, xx = 1e-30, yy = 1e-30; for (int i = (int) (2 * SR); i + lag < (int) (20 * SR) && i < (int) (2 * SR) + 96000; ++i) { xy += hp[(size_t) i] * hp[(size_t) (i + lag)]; xx += hp[(size_t) i] * hp[(size_t) i]; yy += hp[(size_t) (i + lag)] * hp[(size_t) (i + lag)]; } return xy / std::sqrt (xx * yy); };
+        std::printf ("repeat: correlation at one recording length %.2f, at 3 s %.2f\n", corr (N), corr ((int) (3 * SR)));
+        CHECK (std::abs (corr (N)) < 0.35, "the recording repeats");
+        // the hum is still a hum: a 60 Hz line stays within 3 dB of the recording's, relative to the whole
+        auto line = [&] (const std::vector<double>& x, int a, int b, double f) { double re = 0, im = 0; for (int i = a; i < b; ++i) { re += x[(size_t) i] * std::cos (6.283185307179586 * f * i / SR); im += x[(size_t) i] * std::sin (6.283185307179586 * f * i / SR); } return std::hypot (re, im) / (b - a) * 2; };
+        const double hum = line (o.l, (int) (3 * SR), (int) (18 * SR), 60.0), tot = rms (o.l, (int) (3 * SR), (int) (18 * SR)), humIn = line (loud, 0, (int) (5 * SR), 60.0), totIn = rms (loud, 0, (int) (5 * SR));
+        std::printf ("hum at 60 Hz against the whole: %.1f dB in the tone, %.1f dB in the recording\n", 20 * std::log10 (hum / tot), 20 * std::log10 (humIn / totIn));
+        CHECK (std::abs (20 * std::log10 (hum / tot) - 20 * std::log10 (humIn / totIn)) < 4.0, "the hum is not kept");
+        // a room with an event in it (a loud bump at 2.5 s) does not carry it into the tone
+        auto bumpy = room ((int) (5 * SR), 22); const auto plain = bumpy;
+        for (int i = 0; i < 2400; ++i) bumpy[(size_t) (2.5 * SR) + i] += 0.2 * std::sin (6.283185307179586 * 300.0 * i / SR) * std::exp (-i / 600.0);
+        auto peakOver = [&] (const std::vector<double>& rec)
+        {
+            Dsp bd; bd.prepare (SR); { float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pSolo] = 1; bd.setParams (v); }
+            teach (bd, rec); feed (bd, std::vector<double> ((size_t) (1.0 * SR), 0.0));
+            const auto ob = feed (bd, gapIn);
+            double mx = 0; for (int a = (int) (2 * SR); a + 2400 <= (int) (20 * SR); a += 2400) mx = std::max (mx, rms (ob.l, a, a + 2400));
+            return 20 * std::log10 (mx / rms (ob.l, (int) (2 * SR), (int) (20 * SR)));
+        };
+        const double withBump = peakOver (bumpy), without = peakOver (plain);
+        std::printf ("bump (30 dB over the room) in the recording: loudest 50 ms of the tone is %.1f dB over its average (%.1f without the bump)\n", withBump, without);
+        CHECK (withBump < 5.0, "the bump is in the tone");   // (in the recording that 50 ms is about 16 dB over: events are brought down to a few dB, not removed)
+        // Natural Level off: it plays as recorded (the same recording, -25 dBFS)
+        Dsp off; off.prepare (SR); { float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pSolo] = 1; v[pNatural] = 0; off.setParams (v); }
+        teach (off, loud); feed (off, std::vector<double> ((size_t) (1.0 * SR), 0.0));
+        const auto oo = feed (off, gapIn);
+        const double offDb = 20.0 * std::log10 (rms (oo.l, (int) (2 * SR), (int) (20 * SR)) + 1e-12);
+        std::printf ("natural level off: %.1f dBFS (recorded -25)\n", offDb);
+        CHECK (std::abs (offDb - (-25.0)) < 3.0, "as recorded %.1f", offDb);
+    }
 
     // ---------- CPU ----------
     { Dsp e; e.prepare (SR); defaults (e, { { pAuto, 0 } }); teach (e, tone);

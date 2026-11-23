@@ -155,7 +155,7 @@ int main()
     {
         auto kick = [&] (float weight, float punch, std::vector<float>& L)
         {
-            Engine e; e.prepare (SR); Params p; p.semitones = -7; p.weight = weight; p.punch = punch; p.transient = 0.8f; e.set (p);
+            Engine e; e.prepare (SR); Params p; p.semitones = -7; p.weight = weight; p.punch = punch; p.transient = 0.0f; e.set (p);   // (1.7.0: Punch works with Transient Focus at 0, its default)
             L.assign ((size_t) N, 0.0f);
             for (int h = 0; h < N; h += 24000) for (int i = 0; i < 12000 && h + i < N; ++i)
             {
@@ -166,13 +166,18 @@ int main()
             std::vector<float> R = L; run (e, L, R);
         };
         std::vector<float> a, b, in;
-        kick (0.0f, 0.0f, a); kick (0.7f, 0.6f, b);
+        kick (0.0f, 0.0f, a); kick (0.35f, 0.25f, b);
         auto low = [&] (const std::vector<float>& x) { double s = 0; for (int i = 48000; i < N - 12000; ++i) s += (double) x[(size_t) i] * x[(size_t) i]; return s; };
         auto pk = [&] (const std::vector<float>& x) { float m = 0; for (int i = 48000; i < N - 12000; ++i) m = std::max (m, std::fabs (x[(size_t) i])); return m; };
         const double gain = 10 * std::log10 (low (b) / low (a));
-        std::printf ("kick -7 st: Weight 70 and Punch 60 add %.1f dB of low energy, peak %.2f -> %.2f\n", gain, pk (a), pk (b));
+        std::printf ("kick -7 st: Weight 35 and Punch 25 add %.1f dB of low energy, peak %.2f -> %.2f\n", gain, pk (a), pk (b));
         check (gain > 2.0 && gain < 12.0, "Weight and Punch add a few dB of low end when pitching down");
-        check (pk (b) < pk (a) * 2.0f, "the peak grows by less than 6 dB");
+        check (pk (b) < pk (a) * 2.3f, "the peak grows by less than 7 dB");
+        // 1.7.0: the two are stronger: at full they add well over 8 dB, and each does something by itself
+        std::vector<float> w1, p1, f1; kick (1.0f, 1.0f, f1); kick (1.0f, 0.0f, w1); kick (0.0f, 1.0f, p1);
+        std::printf ("kick -7 st at full: both %+.1f dB, Weight alone %+.1f dB, Punch alone %+.1f dB\n", 10 * std::log10 (low (f1) / low (a)), 10 * std::log10 (low (w1) / low (a)), 10 * std::log10 (low (p1) / low (a)));
+        check (10 * std::log10 (low (f1) / low (a)) > 8.0, "Weight and Punch at 100 % add more than 8 dB");
+        check (10 * std::log10 (low (w1) / low (a)) > 4.0 && 10 * std::log10 (low (p1) / low (a)) > 2.0, "each of them is audible alone");
         std::vector<float> c; { Engine e; e.prepare (SR); Params p; p.semitones = 7; p.weight = 1.0f; p.punch = 1.0f; e.set (p); std::vector<float> L ((size_t) N), R; for (int i = 0; i < N; ++i) L[(size_t) i] = 0.3f * (float) std::sin (2 * PI * 110 * i / SR); R = L; run (e, L, R); double A, P; tone (L, N - 16384, 8192, 110 * std::pow (2.0, 7 / 12.0), A, P); check (A > 0.27 && A < 0.33, "pitching up is untouched by Weight and Punch"); }
     }
     // 9. the pitch tracker (Voice and PSOLA modes, Formant Tracking): synthetic voices, a missing fundamental, noise
@@ -240,7 +245,16 @@ int main()
         double err = 0, ref = 0; const int d = n.latency();
         for (int i = 0; i < N; ++i) { float a, b; n.process (x[(size_t) i], x[(size_t) i], a, b); if (i > d + 4000) { err += (a - x[(size_t) (i - d)]) * (a - x[(size_t) (i - d)]); ref += x[(size_t) (i - d)] * x[(size_t) (i - d)]; } }
         std::printf ("PSOLA on unvoiced noise: error %.1f dB\n", 10 * std::log10 (err / ref + 1e-30));
-        check (err / ref < 1e-6, "PSOLA passes unvoiced sound through");
+        // 1.7.0: it no longer passes noise through: it is granulated at a fixed period and still moved, at about the same level
+        double ei = 0, eo = 0; { Engine n2; n2.prepare (SR); n2.set (p); for (int i = 0; i < N; ++i) { float a, b; n2.process (x[(size_t) i], x[(size_t) i], a, b); if (i > d + 4000) { eo += a * a; ei += x[(size_t) (i - d)] * x[(size_t) (i - d)]; } } }
+        std::printf ("PSOLA on noise: level %+.1f dB against the input\n", 10 * std::log10 (eo / ei));
+        check (std::fabs (10 * std::log10 (eo / ei)) < 3.0 && err / ref > 1e-3, "PSOLA moves unvoiced sound at about the same level");
+        // and a tone the tracker cannot call a voice (1500 Hz, above its range) still goes up by the interval
+        std::vector<float> T ((size_t) N), TR; for (int i = 0; i < N; ++i) T[(size_t) i] = 0.3f * (float) std::sin (2 * PI * 1500 * i / SR);
+        TR = T; Params p3 = p; p3.formantLock = false; Engine e3; e3.prepare (SR); e3.set (p3); run (e3, T, TR);   // (Keep Formants off: the grains are read faster, so the tone moves)
+        const double want2 = 1500 * std::pow (2.0, 7 / 12.0), got2 = peakHz (T, N - 16384, 8192, 1500, 3200);
+        std::printf ("PSOLA +7 st on a 1500 Hz tone (no voice): peak %.0f Hz (want %.0f)\n", got2, want2);
+        check (std::fabs (got2 - want2) < 0.04 * want2, "PSOLA shifts a non-voice tone");
     }
     std::printf (fails ? "FAILED %d\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;

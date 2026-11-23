@@ -1,239 +1,143 @@
-// Offline test for the Temper engine (plain C++, no JUCE).
-//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Temper/Source plugins/cantrips3/Temper/tests/t_tpr.cpp -o t_tpr && ./t_tpr
-// SYNTHETIC sounds only (decaying tone bursts, noise-burst hits, sines): this shows the maths and timing work, not how it
-// sounds on real drums, foley or a mix in a DAW.
-
+// Temper 2.0 offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Temper/Source plugins/cantrips3/Temper/tests/t_tpr.cpp
+// SYNTHETIC sounds only: it shows the maths (the streams add back to the input, each mode puts the right thing in the right stream, stems by solo);
+// it cannot show how it sounds on real material.
 #include "TemperDsp.h"
 #include <chrono>
 #include <cstdio>
-
+#include <memory>
+#include <random>
 using namespace tpr;
+static const double SR = 48000.0;
 static int fails = 0;
-#define CHECK(c, ...) do { if (!(c)) { ++fails; std::printf ("FAIL: "); std::printf (__VA_ARGS__); std::printf ("\n"); } } while (0)
+static void check (bool ok, const char* w, double a = 0, double b = 0) { std::printf ("%s %s (%.4g, %.4g)\n", ok ? "ok  " : "FAIL", w, a, b); if (! ok) ++fails; }
 
-static std::vector<float> defaults() { std::vector<float> v (kNumParams); for (int i = 0; i < kNumParams; ++i) v[(size_t) i] = kParams[i].def; v[(size_t) pCeiling] = 0; return v; }
-static void setBand (std::vector<float>& p, int b, float atk, float sus, float lvl = 0.0f) { p[(size_t) bandParam (b, fAttack)] = atk; p[(size_t) bandParam (b, fSustain)] = sus; p[(size_t) bandParam (b, fLevel)] = lvl; }
-static std::vector<double> run (Dsp& d, const std::vector<double>& in, const std::vector<float>& p, std::vector<double>* outR = nullptr, const std::vector<double>* inR = nullptr)
+static std::vector<float> defaults() { std::vector<float> p ((size_t) kNumParams); for (int i = 0; i < kNumParams; ++i) p[(size_t) i] = kParams[i].def; return p; }
+struct Res { std::vector<double> l, r; int lat = 0; bool finite = true; };
+template <class G> static Res run (const std::vector<float>& p, int n, G gen)
 {
-    d.setParams (p.data()); std::vector<double> y (in.size()); if (outR) outR->assign (in.size(), 0.0); double o[sk::MaxOut];
-    for (size_t i = 0; i < in.size(); ++i) { d.process (in[i], inR ? (*inR)[i] : in[i], o); y[i] = o[0]; if (outR) (*outR)[i] = o[1]; }
-    return y;
+    Dsp d; d.prepare (SR); d.setParams (p.data());
+    Res o; o.lat = d.getLatencySamples(); o.l.resize ((size_t) n); o.r.resize ((size_t) n);
+    double out[8];
+    for (int i = 0; i < n; ++i) { double a, b; gen (i, a, b); d.process (a, b, out); o.l[(size_t) i] = out[0]; o.r[(size_t) i] = out[1]; if (! std::isfinite (out[0]) || ! std::isfinite (out[1])) o.finite = false; }
+    return o;
 }
-static double peakDb (const std::vector<double>& x, size_t a, size_t b) { double m = 0; for (size_t i = a; i < b && i < x.size(); ++i) m = std::max (m, std::abs (x[i])); return 20 * std::log10 (m + 1e-12); }
-static double rmsDb (const std::vector<double>& x, size_t a, size_t b) { double s = 0; for (size_t i = a; i < b && i < x.size(); ++i) s += x[i] * x[i]; return 10 * std::log10 (s / std::max<size_t> (1, b - a) + 1e-18); }
-static bool finite (const std::vector<double>& x) { for (double v : x) if (! std::isfinite (v)) return false; return true; }
-static std::vector<double> sine (double sr, double len, double f, double amp) { std::vector<double> x ((size_t) (len * sr)); for (size_t i = 0; i < x.size(); ++i) x[i] = amp * std::sin (6.2831853 * f * (double) i / sr); return x; }
-// a tone burst with a fast attack and an exponential decay (tau seconds), at times t0, t0 + 1, ...; each lasts 0.6 s
-static std::vector<double> bursts (double sr, double len, double f, double amp, double tau = 0.08)
-{
-    std::vector<double> x ((size_t) (len * sr), 0.0);
-    for (double t0 = 0.5; t0 + 0.7 < len; t0 += 1.0)
-        for (size_t i = (size_t) (t0 * sr); i < (size_t) ((t0 + 0.6) * sr); ++i)
-        { const double t = (double) i / sr - t0; x[i] = amp * std::sin (6.2831853 * f * t) * std::exp (-t / tau) * std::min (1.0, t / 0.0005); }
-    return x;
-}
-[[maybe_unused]] static double goertzel (const std::vector<double>& x, size_t a, size_t b, double f, double sr)
-{
-    double re = 0, im = 0; for (size_t i = a; i < b && i < x.size(); ++i) { const double w = 6.2831853 * f * (double) i / sr; re += x[i] * std::cos (w); im += x[i] * std::sin (w); }
-    return 20 * std::log10 (std::sqrt (re * re + im * im) / std::max<size_t> (1, b - a) + 1e-12);
-}
+static double rms (const std::vector<double>& x, int a, int b) { double s = 0; for (int i = a; i < b; ++i) s += x[(size_t) i] * x[(size_t) i]; return std::sqrt (s / std::max (1, b - a)); }
+static double db (double x) { return 20.0 * std::log10 (x + 1e-12); }
 
 int main()
 {
-    const double sr = 48000.0; const double len = 4.5;
-    const auto mid = bursts (sr, len, 1000.0, 0.3), low = bursts (sr, len, 70.0, 0.3), high = bursts (sr, len, 6000.0, 0.3);
+    std::mt19937 rg (3); std::normal_distribution<double> nd (0, 1);
+    const int N = (int) (3 * SR);
+    // a drum-like signal: a steady 220 Hz harmonic tone (with harmonics) plus clicks of noise every 0.25 s
+    std::vector<double> sig ((size_t) N), sigR ((size_t) N);
+    for (int i = 0; i < N; ++i)
+    {
+        const double t = i / SR; double s = 0;
+        for (int h = 1; h <= 8; ++h) s += 0.12 / h * std::sin (6.283185307 * 220.0 * h * t);
+        const double ph = std::fmod (t, 0.25);
+        if (ph < 0.02) s += 0.5 * nd (rg) * std::exp (-ph / 0.004);
+        sig[(size_t) i] = s; sigR[(size_t) i] = 0.9 * s;
+    }
+    auto gen = [&] (int i, double& a, double& b) { a = sig[(size_t) i]; b = sigR[(size_t) i]; };
 
-    // 1. flat: the input, delayed, exactly (and Mix 0 and a Match with everything flat)
-    {
-        std::vector<double> in = mid; const auto s = sine (sr, len, 300.0, 0.05); for (size_t i = 0; i < in.size(); ++i) in[i] += s[i];
-        Dsp d; d.prepare (sr); auto y = run (d, in, defaults());
-        const int lat = d.getLatencySamples(); double md = 0;
-        for (size_t i = (size_t) lat + 4800; i < in.size(); ++i) md = std::max (md, std::abs (y[i] - in[i - (size_t) lat]));
-        std::printf ("flat: biggest difference from the delayed input %.2e (latency %d)\n", md, lat);
-        CHECK (md < 1e-9, "not transparent when flat");
-    }
-    // 2. Attack: lifts the first moments of a burst in its band; steady sound is untouched
-    {
-        auto flat = defaults(); Dsp a; a.prepare (sr); auto y0 = run (a, mid, flat);
-        auto up = defaults(); setBand (up, bMid, 100, 0); Dsp b; b.prepare (sr); auto y1 = run (b, mid, up);
-        auto dn = defaults(); setBand (dn, bMid, -100, 0); Dsp c; c.prepare (sr); auto y2 = run (c, mid, dn);
-        const size_t t0 = (size_t) (2.5 * sr) + (size_t) a.getLatencySamples(), t1 = t0 + (size_t) (0.015 * sr);
-        const double p0 = peakDb (y0, t0, t1), p1 = peakDb (y1, t0, t1), p2 = peakDb (y2, t0, t1);
-        std::printf ("a 1 kHz burst, Attack on the Mid band: first 15 ms peak %.1f dB flat, %.1f dB (+100 %%), %.1f dB (-100 %%)\n", p0, p1, p2);
-        CHECK (p1 > p0 + 4.0, "Attack +100 does not lift the attack (%.1f dB)", p1 - p0);
-        CHECK (p2 < p0 - 4.0, "Attack -100 does not soften the attack (%.1f dB)", p2 - p0);
-        // a steady sine is the same with or without Attack
-        const auto st = sine (sr, 3.0, 1000.0, 0.1); Dsp e, f2; e.prepare (sr); f2.prepare (sr); auto s0 = run (e, st, flat), s1 = run (f2, st, up);
-        const double dd = rmsDb (s1, (size_t) (2 * sr), st.size()) - rmsDb (s0, (size_t) (2 * sr), st.size());
-        std::printf ("a steady sine with Attack +100: %+.2f dB\n", dd);
-        CHECK (std::abs (dd) < 0.3, "Attack changes a steady sound by %.2f dB", dd);
-    }
-    // 3. Sustain: lifts or shortens the tail
-    {
-        auto flat = defaults(); Dsp a; a.prepare (sr); auto y0 = run (a, mid, flat);
-        auto up = defaults(); setBand (up, bMid, 0, 100); Dsp b; b.prepare (sr); auto y1 = run (b, mid, up);
-        auto dn = defaults(); setBand (dn, bMid, 0, -100); Dsp c; c.prepare (sr); auto y2 = run (c, mid, dn);
-        const size_t lat = (size_t) a.getLatencySamples();
-        const size_t t0 = (size_t) (2.5 * sr) + lat + (size_t) (0.15 * sr), t1 = t0 + (size_t) (0.15 * sr);   // the decay, 150 to 300 ms after the attack
-        const double r0 = rmsDb (y0, t0, t1), r1 = rmsDb (y1, t0, t1), r2 = rmsDb (y2, t0, t1);
-        std::printf ("the tail 150 to 300 ms after the attack, Sustain on the Mid band: %.1f dB flat, %.1f dB (+100 %%), %.1f dB (-100 %%)\n", r0, r1, r2);
-        CHECK (r1 > r0 + 3.0, "Sustain +100 does not lift the tail");
-        CHECK (r2 < r0 - 3.0, "Sustain -100 does not shorten the tail");
-    }
-    // 4. no threshold: a quiet hit and a loud one are shaped alike
-    {
-        auto up = defaults(); setBand (up, bMid, 100, 0);
-        double d[2]; int k = 0;
-        for (double amp : { 0.01, 0.06 })
+    // 1. every mode, every quality: the streams add back to the input (defaults: all 0 dB)
+    for (int mode = 0; mode < kNumModes; ++mode)
+        for (int q = 0; q < 3; ++q)
         {
-            const auto in = bursts (sr, len, 1000.0, amp);
-            Dsp a, b; a.prepare (sr); b.prepare (sr); auto y0 = run (a, in, defaults()), y1 = run (b, in, up);
-            const size_t t0 = (size_t) (2.5 * sr) + (size_t) a.getLatencySamples(), t1 = t0 + (size_t) (0.015 * sr);
-            d[k++] = peakDb (y1, t0, t1) - peakDb (y0, t0, t1);
+            auto p = defaults(); p[pMode] = (float) mode; p[pQuality] = (float) q;
+            const auto o = run (p, N, gen);
+            double err = 0, ref = 0;
+            for (int i = (int) (0.5 * SR); i < N - o.lat; ++i) { const double e = o.l[(size_t) (i + o.lat)] - sig[(size_t) i]; err += e * e; ref += sig[(size_t) i] * sig[(size_t) i]; const double e2 = o.r[(size_t) (i + o.lat)] - sigR[(size_t) i]; err += e2 * e2; ref += sigR[(size_t) i] * sigR[(size_t) i]; }
+            char w[96]; std::snprintf (w, sizeof w, "mode %d quality %d: the streams add back to the input (error dB)", mode, q);
+            check (o.finite && 10 * std::log10 (err / ref + 1e-30) < -60.0, w, 10 * std::log10 (err / ref + 1e-30));
         }
-        std::printf ("Attack +100 on a hit at 0.01 and at 0.06: %+.1f dB and %+.1f dB\n", d[0], d[1]);
-        CHECK (std::abs (d[0] - d[1]) < 2.0, "the shaping depends on the level (%.1f against %.1f)", d[0], d[1]);
-    }
-    // 5. the bands are independent: a hit in the Low band is only shaped by the Low band
+
+    // 2. Transient: the clicks are in stream 0, the tone in stream 1
     {
-        auto lowUp = defaults(); setBand (lowUp, bLow, 100, 0);
-        auto highUp = defaults(); setBand (highUp, bHigh, 100, 0);
-        Dsp a, b, c; a.prepare (sr); b.prepare (sr); c.prepare (sr);
-        auto y0 = run (a, low, defaults()), yl = run (b, low, lowUp), yh = run (c, low, highUp);
-        const size_t t0 = (size_t) (2.5 * sr) + (size_t) a.getLatencySamples(), t1 = t0 + (size_t) (0.04 * sr);
-        std::printf ("a 70 Hz hit: Attack on Low %+.1f dB, Attack on High %+.1f dB\n", peakDb (yl, t0, t1) - peakDb (y0, t0, t1), peakDb (yh, t0, t1) - peakDb (y0, t0, t1));
-        CHECK (peakDb (yl, t0, t1) - peakDb (y0, t0, t1) > 3.0, "the Low band does not shape a low hit");
-        CHECK (std::abs (peakDb (yh, t0, t1) - peakDb (y0, t0, t1)) < 1.0, "the High band shapes a low hit");
+        auto pt = defaults(); pt[pMode] = mTransient; pt[streamParam (0, fSolo)] = 1;
+        auto pn = defaults(); pn[pMode] = mTransient; pn[streamParam (1, fSolo)] = 1;
+        const auto a = run (pt, N, gen), b = run (pn, N, gen);
+        // the tone's harmonic energy at 220 Hz in each (a click has little there)
+        auto tone = [&] (const Res& r) { double re = 0, im = 0; for (int i = (int) (1.0 * SR); i < (int) (2.5 * SR); ++i) { re += r.l[(size_t) i] * std::cos (6.283185307 * 220 * i / SR); im += r.l[(size_t) i] * std::sin (6.283185307 * 220 * i / SR); } return std::hypot (re, im) / (1.5 * SR) * 2; };
+        std::printf ("  transients stream: 220 Hz %.4f; tones stream: 220 Hz %.4f\n", tone (a), tone (b));
+        check (tone (b) > 5.0 * tone (a), "Transient: the steady tone is in Tones, not in Transients");
+        // the click bursts: energy just after a click against between clicks
+        auto burst = [&] (const Res& r) { double e = 0; int n = 0; for (int c = 4; c < 11; ++c) { const int s = (int) (c * 0.25 * SR) + a.lat; e += rms (r.l, s, s + 600); ++n; } return e / n; };
+        auto gap = [&] (const Res& r) { double e = 0; int n = 0; for (int c = 4; c < 11; ++c) { const int s = (int) ((c * 0.25 + 0.1) * SR) + a.lat; e += rms (r.l, s, s + 2000); ++n; } return e / n; };
+        std::printf ("  transients stream: burst %.1f dB, gap %.1f dB\n", db (burst (a)), db (gap (a)));
+        check (burst (a) > 3.0 * gap (a), "Transient: the transients stream is loud on the clicks and quiet between them");
     }
-    // 6. the split adds back flat: Level 0.1 dB turns the bands on; a sweep of sines keeps its level
+    // 3. Freq: each stream is a comb of the spectrum, and the four are different
     {
-        auto p = defaults(); setBand (p, bMid, 0, 0, 0.1f);
-        double worst = 0;
-        for (double f : { 40.0, 100.0, 150.0, 300.0, 1000.0, 2500.0, 3000.0, 4000.0, 9000.0, 15000.0 })
+        double e[4];
+        for (int s = 0; s < 4; ++s)
         {
-            const auto in = sine (sr, 1.5, f, 0.1); Dsp d; d.prepare (sr); auto y = run (d, in, p);
-            worst = std::max (worst, std::abs (rmsDb (y, (size_t) (0.8 * sr), in.size()) - rmsDb (in, (size_t) (0.8 * sr), in.size()) - (f > 400 && f < 2500 ? 0.1 : 0.0)));
+            auto p = defaults(); p[pMode] = mFreq; p[pFqSpin] = 0; p[streamParam (s, fSolo)] = 1;
+            const auto o = run (p, N, [&] (int i, double& a, double& b) { a = b = 0.3 * nd (rg); });
+            e[s] = rms (o.l, (int) SR, N - 4000);
         }
-        std::printf ("the three bands summed: worst level error across 40 Hz to 15 kHz %.2f dB\n", worst);
-        CHECK (worst < 0.5, "the split does not add back flat (%.2f dB)", worst);
+        std::printf ("  freq streams (noise in): %.1f %.1f %.1f %.1f dB\n", db (e[0]), db (e[1]), db (e[2]), db (e[3]));
+        double mn = 1, mx = 0; for (double v : e) { mn = std::min (mn, v); mx = std::max (mx, v); }
+        check (mx < 2.0 * mn && mn > 0.05 * 0.3, "Freq: the four streams carry about a quarter of the noise each");
     }
-    // 7. Solo, Delta Listen and Floor
+    // 4. Loud: a loud tone and a quiet tone at different frequencies go to Loud and Quiet
     {
-        const auto in = sine (sr, 2.0, 12000.0, 0.1);
-        auto p = defaults(); p[(size_t) bandParam (bMid, fSolo)] = 1;
-        Dsp d; d.prepare (sr); auto y = run (d, in, p);
-        std::printf ("a 12 kHz sine with only Mid soloed: %.1f dB\n", rmsDb (y, (size_t) (1 * sr), in.size()));
-        CHECK (rmsDb (y, (size_t) (1 * sr), in.size()) < -55.0, "Solo lets another band through");
-        auto q = defaults(); q[(size_t) pDelta] = 1;
-        Dsp e; e.prepare (sr); auto yd = run (e, mid, q);
-        CHECK (rmsDb (yd, 0, yd.size()) < -120.0, "Delta Listen is not silent when everything is flat (%.1f dB)", rmsDb (yd, 0, yd.size()));
-        std::vector<double> mq (mid.size()); for (size_t i = 0; i < mid.size(); ++i) mq[i] = mid[i] * 0.1;
-        auto q2 = q; setBand (q2, bMid, 100, 0); Dsp f; f.prepare (sr); auto yd2 = run (f, mq, q2);
-        const size_t t0 = (size_t) (2.5 * sr) + (size_t) f.getLatencySamples();
-        const double during = peakDb (yd2, t0, t0 + (size_t) (0.02 * sr)), between = peakDb (yd2, (size_t) (3.5 * sr) + (size_t) (0.9 * sr), (size_t) (3.5 * sr) + (size_t) (0.99 * sr));
-        std::printf ("Delta Listen with Attack +100: %.1f dB during the attack, %.1f dB in the silence\n", during, between);
-        CHECK (during > -40.0 && between < -90.0, "Delta Listen does not show just the change");
-        // Floor: noise under the floor is not boosted by Sustain +100
-        sk::Rng r; r.seed (4); std::vector<double> nz ((size_t) (3 * sr)); for (auto& v : nz) v = 0.0003 * r.bip();   // about -70 dB
-        auto u = defaults(); setBand (u, bMid, 0, 100); setBand (u, bHigh, 0, 100); setBand (u, bLow, 0, 100);
-        Dsp g; g.prepare (sr); auto yn = run (g, nz, u);
-        std::printf ("-70 dB noise with Sustain +100 and Floor -60: %+.2f dB\n", rmsDb (yn, (size_t) sr, nz.size()) - rmsDb (nz, (size_t) sr, nz.size()));
-        CHECK (std::abs (rmsDb (yn, (size_t) sr, nz.size()) - rmsDb (nz, (size_t) sr, nz.size())) < 1.0, "Floor does not hold the noise");
+        auto two = [&] (int i, double& a, double& b) { const double t = i / SR; a = b = 0.3 * std::sin (6.283185307 * 1000 * t) + 0.0006 * std::sin (6.283185307 * 3000 * t); };
+        auto lvl = [&] (int stream, double hz) { auto p = defaults(); p[pMode] = mLoud; p[streamParam (stream, fSolo)] = 1; const auto o = run (p, N, two);
+            double re = 0, im = 0; for (int i = (int) SR; i < (int) (2.5 * SR); ++i) { re += o.l[(size_t) i] * std::cos (6.283185307 * hz * i / SR); im += o.l[(size_t) i] * std::sin (6.283185307 * hz * i / SR); } return std::hypot (re, im) / (1.5 * SR) * 2; };
+        const double l1 = lvl (0, 1000), l3 = lvl (0, 3000), q1 = lvl (2, 1000), q3 = lvl (2, 3000);
+        std::printf ("  loud stream: 1 kHz %.4f, 3 kHz %.5f; quiet stream: 1 kHz %.4f, 3 kHz %.5f\n", l1, l3, q1, q3);
+        check (l1 > 10.0 * l3 && q3 > 10.0 * q1, "Loud: the loud tone is in Loud, the quiet one in Quiet");
     }
-    // 8. stereo: Linked gives both channels the same gain; Dual shapes a hit in one channel only; Mid-Side shapes the sides on their own
+    // 5. Harmonic: a 200 Hz tone with harmonics 1..8: odds in stream 0, evens in 1, noise in 2
     {
-        const auto z = std::vector<double> (mid.size(), 0.0);
-        auto p = defaults(); setBand (p, bMid, 100, 0);
-        auto peakL = [&] (int mode, const std::vector<double>& l, const std::vector<double>& r, int ch)
+        std::vector<double> hs ((size_t) N);
+        for (int i = 0; i < N; ++i) { const double t = i / SR; double s = 0; for (int h = 1; h <= 8; ++h) s += 0.1 * std::sin (6.283185307 * 200.0 * h * t); hs[(size_t) i] = s + 0.004 * nd (rg); }
+        auto g2 = [&] (int i, double& a, double& b) { a = b = hs[(size_t) i]; };
+        auto amp = [&] (int stream, int h) { auto p = defaults(); p[pMode] = mHarmonic; p[pHaLow] = 80; p[pHaHigh] = 400; p[streamParam (stream, fSolo)] = 1; const auto o = run (p, N, g2);
+            double re = 0, im = 0; for (int i = (int) SR; i < (int) (2.5 * SR); ++i) { re += o.l[(size_t) i] * std::cos (6.283185307 * 200 * h * i / SR); im += o.l[(size_t) i] * std::sin (6.283185307 * 200 * h * i / SR); } return std::hypot (re, im) / (1.5 * SR) * 2; };
+        const double odd1 = amp (0, 1), odd2 = amp (0, 2), ev2 = amp (1, 2), ev1 = amp (1, 1), odd3 = amp (0, 3), ev4 = amp (1, 4);
+        std::printf ("  odds stream: h1 %.4f h2 %.4f h3 %.4f; evens stream: h1 %.4f h2 %.4f h4 %.4f\n", odd1, odd2, odd3, ev1, ev2, ev4);
+        check (odd1 > 4.0 * odd2 && ev2 > 4.0 * ev1 && odd3 > 4.0 * amp (1, 3) && ev4 > 4.0 * amp (0, 4), "Harmonic: odd harmonics are in stream 1, even ones in stream 2");
+    }
+    // 6. gains: a muted stream is gone, a stream at +6 dB is louder, Mix 0 is the input
+    {
+        auto p = defaults(); p[pMode] = mTransient; p[streamParam (0, fMute)] = 1;
+        auto q = defaults(); q[pMode] = mTransient;
+        const auto a = run (p, N, gen), b = run (q, N, gen);
+        check (rms (a.l, (int) SR, N - 100) < rms (b.l, (int) SR, N - 100), "muting the transients stream lowers the sound", rms (a.l, (int) SR, N - 100), rms (b.l, (int) SR, N - 100));
+        auto m = defaults(); m[pMode] = mHarmonic; m[streamParam (0, fMute)] = 1; m[pMix] = 0;
+        const auto c = run (m, N, gen); double err = 0; for (int i = (int) SR; i < N - c.lat; ++i) err = std::max (err, std::abs (c.l[(size_t) (i + c.lat)] - sig[(size_t) i]));
+        check (err < 1e-9, "Mix 0 is the input, whatever the streams do (max error)", err);
+        auto pn = defaults(); pn[pMode] = mFreq; pn[streamParam (0, fPan)] = 100; pn[streamParam (1, fPan)] = 100; pn[streamParam (2, fPan)] = 100; pn[streamParam (3, fPan)] = 100;
+        const auto d = run (pn, N, [&] (int i, double& x, double& y) { x = y = sig[(size_t) i]; });
+        check (rms (d.l, (int) SR, N - 100) < 0.05 * rms (d.r, (int) SR, N - 100), "Pan 100 puts the streams on the right");
+    }
+    // 7. CPU and extremes
+    {
+        auto p = defaults(); p[pQuality] = 2;
+        for (int mode = 0; mode < kNumModes; ++mode)
         {
-            auto q = p; q[(size_t) pStereo] = (float) mode; Dsp d, d0; d.prepare (sr); d0.prepare (sr); std::vector<double> yr, y0r;
-            auto yl = run (d, l, q, &yr, &r); auto zl = run (d0, l, defaults(), &y0r, &r);
-            const size_t t0 = (size_t) (2.5 * sr) + (size_t) d.getLatencySamples(), t1 = t0 + (size_t) (0.015 * sr);
-            return ch == 0 ? peakDb (yl, t0, t1) - peakDb (zl, t0, t1) : peakDb (yr, t0, t1) - peakDb (y0r, t0, t1);
-        };
-        // a hit in the left only
-        const double linkedR = peakL (smLinked, mid, z, 1), dualR = peakL (smDual, mid, z, 1), dualL = peakL (smDual, mid, z, 0);
-        std::printf ("a hit in the left only, Attack +100: Dual shapes the left %+.1f dB; Linked gives the (silent) right %+.0f dB of gain\n", dualL, linkedR);
-        CHECK (dualL > 4.0, "Dual does not shape the hit");
-        (void) dualR;
-        // a hit that is only in the sides (L = -R): Mid-Side shapes it, Linked also (the louder channel), both lift it
-        std::vector<double> negMid (mid.size()); for (size_t i = 0; i < mid.size(); ++i) negMid[i] = -mid[i];
-        const double ms = peakL (smMidSide, mid, negMid, 0), lk = peakL (smLinked, mid, negMid, 0);
-        std::printf ("a hit only in the sides (L = -R): Mid-Side %+.1f dB, Linked %+.1f dB\n", ms, lk);
-        CHECK (ms > 4.0 && lk > 4.0, "a side-only hit is not shaped");
-        // Mid-Side shapes a middle-only hit just as Linked does
-        const double msMid = peakL (smMidSide, mid, mid, 0);
-        CHECK (msMid > 4.0, "Mid-Side does not shape a middle hit");
-    }
-    // 9. Match, Mix 0
-    {
-        const auto in = sine (sr, 4.0, 900.0, 0.1);
-        auto p = defaults(); setBand (p, bMid, 0, 0, 9.0f);
-        Dsp a; a.prepare (sr); auto y = run (a, in, p);
-        auto q = p; q[(size_t) pMatch] = 1; Dsp b; b.prepare (sr); auto ym = run (b, in, q);
-        const double lin = rmsDb (in, (size_t) (3 * sr), in.size());
-        std::printf ("Mid level +9 dB: %+.1f dB without Match, %+.1f dB with Match\n", rmsDb (y, (size_t) (3 * sr), y.size()) - lin, rmsDb (ym, (size_t) (3 * sr), ym.size()) - lin);
-        CHECK (std::abs (rmsDb (ym, (size_t) (3 * sr), ym.size()) - lin) < 1.0, "Match does not hold the level");
-        auto m = p; m[(size_t) pMix] = 0; Dsp c; c.prepare (sr); auto y0 = run (c, in, m);
-        double md = 0; const int lat = c.getLatencySamples(); for (size_t i = (size_t) lat + 4800; i < in.size(); ++i) md = std::max (md, std::abs (y0[i] - in[i - (size_t) lat]));
-        CHECK (md < 1e-9, "Mix 0 is not the original (%.2e)", md);
-    }
-    // 10. stems: the three shaped bands add up to what the plugin plays (before the limiter); the parts add up to the sound
-    {
-        std::vector<double> in = mid; for (size_t i = 0; i < in.size(); ++i) in[i] = 0.2 * (mid[i] + low[i] + 0.3 * high[i]);
-        auto p = defaults(); setBand (p, bLow, 40, -20); setBand (p, bMid, 60, -30, 1.0f); setBand (p, bHigh, 50, 20);
-        Dsp a; a.prepare (sr); auto out = run (a, in, p);
-        Dsp b; b.prepare (sr); b.setStemMode (true); b.setParams (p.data());
-        std::vector<double> sumB (in.size()), sumP (in.size()); double o[sk::MaxOut];
-        for (size_t i = 0; i < in.size(); ++i) { b.process (in[i], in[i], o); sumB[i] = b.stem (0, 0) + b.stem (1, 0) + b.stem (2, 0); sumP[i] = b.stem (3, 0) + b.stem (4, 0) + b.stem (5, 0); }
-        const int shift = a.getLatencySamples() - b.stemLatency();
-        double md = 0; for (size_t i = (size_t) shift + 4800; i < in.size(); ++i) md = std::max (md, std::abs (out[i] - sumB[i - (size_t) shift]));
-        std::printf ("the band stems add up to the plugin's sound: biggest difference %.2e\n", md);
-        CHECK (md < 1e-6, "the band stems do not add up to the output");
-        const double rp = rmsDb (sumP, (size_t) sr, in.size()), ri = rmsDb (in, (size_t) sr, in.size());
-        std::printf ("the three parts: %.2f dB rms against %.2f dB for the sound\n", rp, ri);
-        CHECK (std::abs (rp - ri) < 0.3, "the parts are not the same sound");
-    }
-    // 11. ARM INPUT
-    {
-        Dsp d; d.prepare (sr); auto p = defaults(); d.setParams (p.data()); d.command (0);
-        double o[sk::MaxOut]; const size_t N = (size_t) (3 * sr);
-        for (size_t i = 0; i < N; ++i)
-        {
-            const double t = (double) i / sr; double x = 0.0;
-            if (t > 0.4 && t < 0.9) x = 0.4 * std::sin (6.2831853 * 330.0 * t) * std::min (1.0, (t - 0.4) / 0.005) * std::exp (-(t - 0.4) * 2.0);
-            d.process (x, x, o);
+            p[pMode] = (float) mode;
+            const auto t0 = std::chrono::steady_clock::now();
+            const auto o = run (p, (int) (10 * SR), [&] (int i, double& a, double& b) { a = b = 0.5 * nd (rg); });
+            const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+            char w[96]; std::snprintf (w, sizeof w, "mode %d at Fine: finite, CPU under 10 %% of a core (%.1f %%)", mode, s / 10.0 * 100.0);
+            check (o.finite && s / 10.0 < 0.10, w, s / 10.0 * 100.0);
         }
-        Dsp::View v; d.fillView (v); const float len2 = d.memMeta()[0];
-        CHECK (v.captures == 1 && len2 > 0.45 * sr && len2 < 1.2 * sr, "the capture is wrong (%d captures, %.2f s)", v.captures, len2 / sr);
-    }
-    // 12. every preset and the extremes: finite, bounded, repeatable; CPU; rates; silence; changing while running
-    {
-        std::vector<double> mixed (mid.size()); for (size_t i = 0; i < mixed.size(); ++i) mixed[i] = mid[i] + low[i] + 0.5 * high[i] + 0.02 * std::sin (0.04 * (double) i);
-        std::vector<std::vector<float>> sets; std::vector<const char*> names;
-        for (const auto& pr : presets()) { auto q = defaults(); for (auto& pv : pr.values) q[(size_t) pv.first] = pv.second; sets.push_back (q); names.push_back (pr.name); }
-        for (int mode = 0; mode < 3; ++mode) { auto q = defaults(); for (int b2 = 0; b2 < kBands; ++b2) setBand (q, b2, 100, 100, 18.0f); q[(size_t) pStereo] = (float) mode; sets.push_back (q); names.push_back ("everything +100, +18 dB"); }
-        { auto q = defaults(); for (int b2 = 0; b2 < kBands; ++b2) setBand (q, b2, -100, -100, -18.0f); sets.push_back (q); names.push_back ("everything -100, -18 dB"); }
-        double worst = 0;
-        for (size_t k = 0; k < sets.size(); ++k)
+        bool ok = true;
+        for (auto& pr : presets())
         {
-            Dsp a, b; a.prepare (sr); b.prepare (sr);
-            const auto t0 = std::chrono::steady_clock::now(); auto ya = run (a, mixed, sets[k]); auto yb = run (b, mixed, sets[k]);
-            worst = std::max (worst, std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count() / 2 / (mixed.size() / sr) * 100.0);
-            double pk = 0; for (double v : ya) pk = std::max (pk, std::abs (v));
-            CHECK (finite (ya), "%s not finite", names[k]); CHECK (pk <= 1.0 + 1e-9, "%s peaks %.3f", names[k], pk); CHECK (ya == yb, "%s not repeatable", names[k]);
+            auto q = defaults(); for (auto& kv : pr.values) q[(size_t) kv.first] = kv.second;
+            const auto o = run (q, (int) (2 * SR), gen);
+            double pk = 0; for (double v : o.l) pk = std::max (pk, std::abs (v));
+            if (! o.finite || pk > 4.0) { std::printf ("  preset %s bad\n", pr.name); ok = false; }
         }
-        std::printf ("%zu settings ok; worst CPU %.2f %% of real time\n", sets.size(), worst);
-        std::vector<double> sil ((size_t) (2 * sr), 0.0); Dsp s; s.prepare (sr); auto ys = run (s, sil, sets.back());
-        double pk = 0; for (double v : ys) pk = std::max (pk, std::abs (v)); CHECK (pk < 1e-12, "silence in is not silence out");
-        for (double r : { 44100.0, 96000.0 }) { Dsp d; d.prepare (r); auto yy = run (d, bursts (r, 3.0, 1000.0, 0.3), sets[sets.size() - 2]); CHECK (finite (yy), "not finite at %.0f", r); }
-        Dsp d; d.prepare (sr); double o[sk::MaxOut]; auto q = defaults(); sk::Rng rg; rg.seed (5);
-        for (size_t i = 0; i < mixed.size(); ++i)
-        {
-            if (i % 6000 == 0) { for (int k = 0; k < kNumParams; ++k) q[(size_t) k] = (float) rg.range (kParams[k].lo, kParams[k].hi); q[(size_t) pStereo] = (float) rg.below (3); d.setParams (q.data()); }
-            d.process (mixed[i], mixed[i], o); CHECK (std::isfinite (o[0]), "not finite while the settings change");
-        }
+        check (ok, "every preset renders finite and bounded");
+        // same input, same output
+        const auto a = run (defaults(), (int) SR, gen), b = run (defaults(), (int) SR, gen);
+        check (a.l == b.l, "the same input gives the same output");
     }
-    std::printf (fails ? "%d FAILED\n" : "all ok\n", fails);
+    std::printf (fails ? "%d FAILED\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;
 }
