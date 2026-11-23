@@ -176,6 +176,13 @@ namespace sk::rite
                 g.fillEllipse (mt.x - 2.0f, mt.y - 2.0f, 4.0f, 4.0f);
             }
 
+            // a dial at its maximum gives off a few small runes (SkTactile.h)
+            {
+                auto& tac = sk::tactile::of (*this);
+                tac.maxed (info.kind != 2 && ! valueFn && norm >= 0.995f);
+                sk::tactile::drawRunes (g, tac, c, R, from, to, 9.0f, P.glow, P.accent2);
+            }
+
             // the value, in the middle
             g.setColour (hot ? P.ink : P.accent2.withAlpha (0.9f));
             const auto txt = valueFn ? valueFn (getValue()) : skc::formatValue (info, getValue());
@@ -223,12 +230,15 @@ namespace sk::rite
         explicit RiteButton (const juce::String& text) : juce::Button (text) {}
         bool busy = false;
         int wantW = 0;   // opt-in: a width of its own in the bottom row (the others share what is left)
+        sk::tactile::CornerFx corners { *this };
 
         void paintButton (juce::Graphics& g, bool over, bool down) override
         {
             const auto& P = pal();
             const auto b = getLocalBounds().toFloat().reduced (1.5f);
             const bool on = getToggleState();
+            corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
+            juce::ScopeGuard cornersLast { [&] { corners.paint (g, b, P.line, P.accent, on); } };
             g.setColour (on ? P.accent.withAlpha (0.28f) : (down ? P.accent.withAlpha (0.2f) : P.bg.withAlpha (0.9f)));
             g.fillRoundedRectangle (b, 4.0f);
             g.setColour (on || over || down ? P.accent : P.line);
@@ -403,14 +413,19 @@ namespace sk::rite
             g.drawText (name.toUpperCase(), juce::Rectangle<float> (0.0f, 0.0f, 150.0f, b.getHeight()), juce::Justification::centredLeft, false);
             const float x0 = 156.0f, x1 = b.getWidth() - 64.0f;
             const float norm = juce::jlimit (0.0f, 1.0f, (float) valueToProportionOfLength (getValue()));
+            // ten detents: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
+            auto& tac = sk::tactile::of (*this);
+            tac.detents (norm, isMouseButtonDown());
+            sk::tactile::drawDetents (g, tac, x0, x1, b.getCentreY(), P.line, P.accent2);
+            const float lift = tac.bump * 2.2f;
             g.setColour (P.line);
             g.fillRect (x0, b.getCentreY() - 1.0f, x1 - x0, 2.0f);
             g.setColour (P.accent);
             g.fillRect (x0, b.getCentreY() - 1.0f, (x1 - x0) * norm, 2.0f);
             const float hx = x0 + (x1 - x0) * norm;
-            glow (g, { hx, b.getCentreY() }, 8.0f, P.glow, hot ? 0.6f : 0.3f);
+            glow (g, { hx, b.getCentreY() - lift }, 8.0f, P.glow, hot ? 0.6f : 0.3f);
             g.setColour (P.accent2);
-            g.fillEllipse (hx - 4.0f, b.getCentreY() - 4.0f, 8.0f, 8.0f);
+            g.fillEllipse (hx - 4.0f, b.getCentreY() - 4.0f - lift, 8.0f, 8.0f);
             g.setColour (P.accent2);
             g.setFont (mono (10.0f, 0.0f));
             g.drawText (skc::formatValue (info, getValue()), juce::Rectangle<float> (b.getWidth() - 62.0f, 0.0f, 62.0f, b.getHeight()), juce::Justification::centredRight, false);

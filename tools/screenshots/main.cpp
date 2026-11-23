@@ -195,6 +195,12 @@ int main (int argc, char** argv)
         }
         if (argc > 4) suffix = juce::String ("_") + argv[4];
     }
+    // third argument "allmax": every continuous parameter at its maximum before the window opens (to see what a dial at 100 does); the file is <Name>_allmax.png
+    if (argc > 3 && juce::String (argv[3]) == "allmax")
+    {
+        for (auto* prm : p->getParameters()) if (! prm->isDiscrete()) prm->setValueNotifyingHost (1.0f);
+        suffix = "_allmax";
+    }
     std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
     if (ed == nullptr) { std::printf ("%-14s NO EDITOR\n", argv[2]); return 2; }
     ed->setVisible (true);

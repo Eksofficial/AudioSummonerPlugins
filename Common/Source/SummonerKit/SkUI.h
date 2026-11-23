@@ -19,6 +19,7 @@
 #include <cstring>
 #include "Grimoire.h"
 #include "SkMotion.h"
+#include "SkTactile.h"
 #include "SkParams.h"
 #include "SkProcessor.h"
 
@@ -706,6 +707,11 @@ namespace sk::ui
                 sliderPos = mo.v;
                 sk::motion::drawHalo (g, { sliderPos, cy }, 7.0f, skc::brass, mo.hot, mo.flash);
             }
+            // ten detents along the track: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
+            auto& tac = sk::tactile::of (s);
+            tac.detents ((float) s.valueToProportionOfLength (s.getValue()), s.isMouseButtonDown());
+            sk::tactile::drawDetents (g, tac, (float) x, (float) (x + w), cy, skc::dim, skc::brass.brighter (0.3f));
+            const float lift = tac.bump * 2.2f;
             if (skc::codex)
             {
                 // Batch II: a hairline track, a gilt fill and a diamond thumb
@@ -725,12 +731,12 @@ namespace sk::ui
                 }
                 juce::Path d;
                 const float k = s.isMouseOverOrDragging() ? 7.0f : 6.0f;
-                d.addQuadrilateral (sliderPos, cy - k, sliderPos + k, cy, sliderPos, cy + k, sliderPos - k, cy);
+                d.addQuadrilateral (sliderPos, cy - lift - k, sliderPos + k, cy - lift, sliderPos, cy - lift + k, sliderPos - k, cy - lift);
                 g.setColour (skc::bg);
                 g.fillPath (d);
                 g.setColour (skc::brass);
                 g.strokePath (d, juce::PathStrokeType (1.5f));
-                g.fillEllipse (sliderPos - 1.5f, cy - 1.5f, 3.0f, 3.0f);
+                g.fillEllipse (sliderPos - 1.5f, cy - lift - 1.5f, 3.0f, 3.0f);
                 return;
             }
             g.setColour (skc::border);
@@ -751,7 +757,7 @@ namespace sk::ui
                 g.fillRect (juce::Rectangle<float> (dx - 0.75f, cy + 3.0f, 1.5f, 3.5f));
             }
             g.setColour (skc::text);
-            g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ sliderPos, cy }));
+            g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ sliderPos, cy - lift }));
         }
 
         int getSliderThumbRadius (juce::Slider&) override { return 6; }
@@ -766,6 +772,18 @@ namespace sk::ui
                 pos = mo.v;
                 sk::motion::drawHalo (g, c, r + 4.0f, skc::brass, mo.hot, mo.flash);
             }
+
+            // a dial at its maximum gives off a few small runes (SkTactile.h); they are drawn last, over whichever knob this plugin has
+            auto& tac = sk::tactile::of (s);
+            {
+                const double steps = (s.getMaximum() - s.getMinimum()) / juce::jmax (1.0e-9, s.getInterval());
+                tac.maxed (steps > 12.0 && s.valueToProportionOfLength (s.getValue()) >= 0.995);
+            }
+            struct RuneOverlay
+            {
+                juce::Graphics& g; sk::tactile::State& st; juce::Point<float> c; float r;
+                ~RuneOverlay() { sk::tactile::drawRunes (g, st, c, r, juce::MathConstants<float>::pi * 1.2f, juce::MathConstants<float>::pi * 2.8f, 11.0f, skc::brass, skc::text); }
+            } runeOverlay { g, tac, c, r };
 
             if (skc::codex)
             {
@@ -1230,6 +1248,8 @@ namespace sk::ui
         {
             const auto b = getLocalBounds().toFloat().reduced (0.5f);
             const bool on = getToggleState();
+            if (! tab) corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
+            juce::ScopeGuard cornersLast { [&] { if (! tab) corners.paint (g, b, skc::dim, skc::brass, on); } };
             if (tab && skc::codex)
             {
                 // Batch II bookmark tabs
@@ -1291,6 +1311,7 @@ namespace sk::ui
 
     private:
         bool tab;
+        sk::tactile::CornerFx corners { *this };
     };
 
     //==========================================================================
