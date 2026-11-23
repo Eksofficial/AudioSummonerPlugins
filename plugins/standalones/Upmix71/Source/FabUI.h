@@ -112,7 +112,7 @@ public:
         auto& tac = sk::tactile::of (*this);
         {
             const double steps = (getMaximum() - getMinimum()) / juce::jmax (1.0e-9, getInterval());
-            tac.maxed (steps > 12.0 && valueToProportionOfLength (getValue()) >= 0.995);
+            tac.maxed (grimoire::on() && steps > 12.0 && valueToProportionOfLength (getValue()) >= 0.995);
         }
         struct RuneOverlay
         {

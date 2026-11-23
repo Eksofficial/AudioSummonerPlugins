@@ -573,8 +573,8 @@ public:
             return;
         }
 
-        corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
-        juce::ScopeGuard cornersLast { [&] { corners.paint (g, b, wt::dim, wt::brass, on); } };
+        if (grimoire::on()) corners.set (over, down);   // four small runes in the corners wake on hover, in Grimoire only (SkTactile.h); drawn last
+        juce::ScopeGuard cornersLast { [&] { if (grimoire::on()) corners.paint (g, b, wt::dim, wt::brass, on); } };
         g.setColour (down ? wt::brass.withAlpha (0.3f) : wt::panel);
         g.fillRoundedRectangle (b, 6.0f);
         g.setColour (on ? wt::alert : (over ? wt::brass : wt::line));
