@@ -11,7 +11,7 @@
    "characters"
   ],
   [
-   "22",
+   "60",
    "presets"
   ],
   [
@@ -377,9 +377,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.16.4",
+   "title": "Presets and version 1.19.0",
    "paras": [
-    "**60 presets** ship with Harbinger 1.16.4."
+    "**60 presets** ship with Harbinger 1.19.0."
    ],
    "bullets": [
     "Cinematic Hit",
@@ -427,7 +427,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Harbinger is free: no key is needed. Version 1.16.4."
+    "Harbinger is free: no key is needed. Version 1.19.0."
    ]
   }
  ],

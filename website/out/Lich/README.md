@@ -2,7 +2,7 @@
 
 *Your voice, undead: speak into it and a ghoul, wraith, demon or dragon answers.*
 
-**12** creatures · **12** chain modules · **36** presets, Init included · **Key** one-time, works offline
+**12** creatures · **12** chain modules · **1** presets, Init included · **Key** one-time, works offline
 
 ## What it is
 
