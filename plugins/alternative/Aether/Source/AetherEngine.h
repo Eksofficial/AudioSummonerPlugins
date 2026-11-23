@@ -40,8 +40,9 @@
 //    polyphonic or very low notes fall back to Spectral, frame by frame.
 //  2 PSOLA: time-domain pitch-synchronous overlap-add for one voice. Grains two periods long (Hann) are
 //    cut at pitch marks one tracked period apart and laid down period / ratio apart; formants stay where
-//    they were by nature (Keep Formants off resamples the grains so they follow the pitch). Unvoiced
-//    sound passes through. Latency 2.5 longest periods (75 Hz): 33 ms at any rate. Tonality Limit,
+//    they were by nature (Keep Formants off resamples the grains so they follow the pitch). Where no
+//    voice is found (noise, effects, a drum, an instrument out of range) the marks come at a fixed
+//    period (about 9 ms) and the same grains are laid down, so it shifts anything (1.7.0). Latency 2.5 longest periods (75 Hz): 33 ms at any rate. Tonality Limit,
 //    Stereo Link, Quality, Body, Weight and Punch do not apply.
 // Two real channels are transformed with one complex FFT. No allocation after prepare().
 // Dry/wet is time aligned (the dry path has the same latency), and while nothing is shifted the output
@@ -387,6 +388,8 @@ namespace aether
             cur.mix = std::clamp (cur.mix, 0.0f, 1.0f);
             cur.body = std::clamp (cur.body, 0.0f, 1.0f);
             cur.attack = std::clamp (cur.attack, 0.0f, 1.0f);
+            // 1.7.0: above 70 % the crossover below which the low end stays shifted comes down from 250 Hz to 80 Hz (the whole attack)
+            cHcross = 1.0f - std::exp (-2.0f * kPi * (250.0f - 170.0f * std::clamp ((cur.attack - 0.7f) / 0.3f, 0.0f, 1.0f)) / (float) sr);
             ratioT = std::pow (2.0f, (cur.semitones + cur.cents * 0.01f) / 12.0f);
             formantT = std::pow (2.0f, cur.formant / 12.0f);
             if (restructure) { configure(); reset(); }
@@ -440,7 +443,7 @@ namespace aether
             {
                 // a hit: above about 250 Hz the unshifted input replaces the shifted sound by the gate's amount; the low end
                 // stays shifted (a thump that jumped from its own pitch to the shifted one would be heard as a seam)
-                const float cH = 1.0f - std::exp (-2.0f * kPi * 250.0f / (float) sr);
+                const float cH = cHcross;
                 lpW[0] += cH * (wl - lpW[0]); lpW[1] += cH * (wr - lpW[1]); lpD[0] += cH * (dl - lpD[0]); lpD[1] += cH * (dr - lpD[1]);
                 if (ga > 0.0f) { wl += ga * ((dl - lpD[0]) - (wl - lpW[0])); wr += ga * ((dr - lpD[1]) - (wr - lpW[1])); }
             }
@@ -491,7 +494,8 @@ namespace aether
             if (! hit) return;
             on.dead = (int) (0.025 * sr); ++on.count;
             // the gate: a rise ending 0.5 ms before the sample that fired, a hold to 5 ms after it, a fall over 8 ms
-            const int rise = std::max (1, (int) (0.0015 * sr)), hold = (int) (0.005 * sr), fall = std::max (1, (int) (0.008 * sr));
+            // 1.7.0: the higher Transient Focus, the longer the attack is let through (5 ms hold and 8 ms fall at 0 %, 25 and 30 ms at 100 %)
+            const int rise = std::max (1, (int) (0.0015 * sr)), hold = (int) ((0.005 + 0.020 * cur.attack) * sr), fall = std::max (1, (int) ((0.008 + 0.022 * cur.attack) * sr));
             const int64_t t0 = t - (int64_t) (0.0005 * sr) - rise, t1 = t + hold + fall;
             const size_t m = (size_t) kRing - 1;
             for (int64_t j = t0; j <= t1; ++j)
@@ -591,7 +595,7 @@ namespace aether
             std::vector<unsigned char> hasH;
             std::vector<Peak> peaks, prevPeaks;
             int nPeaks = 0, nPrev = 0;
-            float fluxAvg = 0.0f, hPrev = 0.0f;
+            float fluxAvg = 0.0f, hPrev = 0.0f, punchEnv = 0.0f;
             bool voicePrev = false, glValid = false;
         };
 
@@ -651,7 +655,7 @@ namespace aether
                     std::fill (g.prevAng.begin(), g.prevAng.end(), 0.0f);
                     std::fill (g.prevMag.begin(), g.prevMag.end(), 0.0f);
                     std::fill (g.hasH.begin(), g.hasH.end(), 0);
-                    g.nPrev = 0; g.fluxAvg = 0.0f; g.voicePrev = false; g.glValid = false; g.hPrev = 0.0f;
+                    g.nPrev = 0; g.fluxAvg = 0.0f; g.punchEnv = 0.0f; g.voicePrev = false; g.glValid = false; g.hPrev = 0.0f;
                 }
                 counter = 0; f0Sm = 0.0f; linkSign = 1.0f;
                 lifterQ = std::clamp ((int) (E->sr / 220.0), 8, N / 4);
@@ -803,6 +807,9 @@ namespace aether
                 { float base = 0.0f; for (int k = 0; k <= K; ++k) base += std::sqrt (g.mag[(size_t) k]); fl = flux / (base + 1.0e-9f); }
                 bool transient = false;
                 if (cur.transient > 0.0f && fl > 0.18f && fl > g.fluxAvg * (4.5f - 3.0f * cur.transient)) transient = true;
+                // 1.7.0: Punch finds hits by itself (it used to need Transient Focus above 0) and keeps its lift for a few frames
+                if (cur.punch > 0.0f && fl > 0.18f && fl > g.fluxAvg * (4.5f - 3.0f * std::max (cur.transient, 0.7f))) g.punchEnv = 1.0f;
+                else g.punchEnv *= 0.65f;
                 g.fluxAvg += 0.15f * (fl - g.fluxAvg);
                 E->transientView = std::max (E->transientView * 0.9f, transient ? 1.0f : 0.0f);
 
@@ -1056,19 +1063,20 @@ namespace aether
                     g.glValid = true;
                 }
                 else g.glValid = false;
-                // pitching down thins the low end and softens hits: Weight adds a low shelf (up to +9 dB at -12 st or more, below
-                // about 200 Hz), Punch lifts the lows of a frame that holds a hit (up to +6 dB)
+                // pitching down thins the low end and softens hits: Weight adds a low shelf (1.7.0: up to +18 dB, full from -6 st down,
+                // below about 150 Hz and fading out by 600 Hz), Punch lifts the lows of a frame that holds a hit (up to +15 dB, full
+                // from -4 st down, below about 250 Hz and fading out by 1 kHz)
                 if (ratio < 0.999f && (cur.weight > 0.0f || cur.punch > 0.0f))
                 {
                     const float drop = std::clamp (-12.0f * std::log2 (ratio) / 12.0f, 0.0f, 2.0f);
-                    const float shelfDb = cur.weight * 9.0f * std::min (1.0f, drop);
-                    const float punchDb = transient ? cur.punch * 6.0f * std::min (1.0f, drop * 2.0f) : 0.0f;
-                    const int kHi = std::min (K, (int) (800.0f / binHz));
+                    const float shelfDb = cur.weight * 18.0f * std::min (1.0f, drop * 2.0f);
+                    const float punchDb = cur.punch * 15.0f * std::min (1.0f, drop * 3.0f) * g.punchEnv;
+                    const int kHi = std::min (K, (int) (1000.0f / binHz));
                     for (int k = 1; k <= kHi; ++k)
                     {
                         const float f = (float) k * binHz;
-                        const float sh = std::clamp (std::log2 (400.0f / f) * 0.5f, 0.0f, 1.0f);          // 1 below 100 Hz, 0 at 400 Hz and up
-                        const float pu = std::clamp (std::log2 (800.0f / f) * 0.5f, 0.0f, 1.0f);          // 1 below 200 Hz, 0 at 800 Hz
+                        const float sh = std::clamp (std::log2 (600.0f / f) * 0.5f, 0.0f, 1.0f);          // 1 below 150 Hz, 0 at 600 Hz and up
+                        const float pu = std::clamp (std::log2 (1000.0f / f) * 0.5f, 0.0f, 1.0f);         // 1 below 250 Hz, 0 at 1 kHz
                         const float gn = std::pow (10.0f, (shelfDb * sh + punchDb * pu) / 20.0f);
                         oa[(size_t) k].re *= gn; oa[(size_t) k].im *= gn;
                         if (both) { ob[(size_t) k].re *= gn; ob[(size_t) k].im *= gn; }
@@ -1114,7 +1122,13 @@ namespace aether
                     marks[(size_t) (nMarks % kMarks)] = { (double) bt, P }; ++nMarks;
                     markNext = (double) bt + P; chainOn = true;
                 }
-                else { markNext += 32.0; chainOn = false; }
+                else
+                {
+                    // 1.7.0: no voice here: marks at a fixed period (a granular shift: the sound is still moved), no peak search
+                    const double Pf = std::min ((double) pMax * 0.75, 0.009 * sr);
+                    marks[(size_t) (nMarks % kMarks)] = { markNext, (float) Pf }; ++nMarks;
+                    markNext += Pf; chainOn = false;
+                }
             }
             const double tOut = (double) ((int64_t) wp - 1 - (int64_t) L);
             if (synNext < tOut) synNext = tOut + pMax;   // after a reset
@@ -1124,7 +1138,8 @@ namespace aether
                 const double ts = synNext;
                 float P = 0.0f; bool v = false; trk.at (ts, P, v);
                 const Mark* best = nullptr;
-                if (v && ! ident && nMarks > 0)
+                (void) v;
+                if (! ident && nMarks > 0)
                 {
                     if (markScan < nMarks - kMarks + 1) markScan = std::max<int64_t> (0, nMarks - kMarks + 1);
                     while (markScan + 1 < nMarks && marks[(size_t) ((markScan + 1) % kMarks)].t <= ts) ++markScan;
@@ -1184,6 +1199,7 @@ namespace aether
         double sr = 48000.0;
         int L = 2048, nCores = 1, psCounter = 0;
         Params cur;
+        float cHcross = 0.03f;
         float ratioT = 1.0f, ratioSm = 1.0f, formantT = 1.0f, formantSm = 1.0f, mixSm = 1.0f, transientView = 0.0f;
         uint64_t wp = 0;
         int64_t shiftUntil = 0;

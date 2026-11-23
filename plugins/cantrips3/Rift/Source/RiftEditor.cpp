@@ -345,7 +345,6 @@ RiftEditor::RiftEditor (RiftProcessor& p)
     setting (pSpan, "Span");
     setting (pConjure, "Conjure");
     setting (pAnchor, "Anchor");
-    setting (pWard, "Ward");
     setting (pWardDb, "Ward limit");
     setting (pMatch, "Match level");
     setting (pOutput, "Output");

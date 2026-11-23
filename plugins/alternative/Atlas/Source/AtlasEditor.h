@@ -101,6 +101,7 @@ public:
     explicit AtPresets (sk::SkProcessorBase& p) : proc (p) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override;
+    std::function<void()> onApplied;     // a scene was loaded: the plan frames it once
 private:
     void step (int d);
     sk::SkProcessorBase& proc;
@@ -109,10 +110,13 @@ private:
 //==============================================================================
 // The scene from above (north up, x east, y south): rooms as boxes, doors on their walls, objects, a dot for each source, you with a heading, and the
 // path you walk. Drag anything: a room by its body (or an edge to resize it), a door along the walls (click it to open or close it), an object, a source,
-// you, a waypoint. Double-click anything for its numbers. + ROOM, + DOOR and + OBJECT add one.
+// you, a waypoint. Click anything to select it: its numbers are in the panel beside the plan. Right-click removes it. The wheel zooms (over a door it sets
+// how open it is), dragging the empty plan pans it, FIT frames the whole scene. + ROOM, + DOOR and + OBJECT add one.
 class AtlasMap : public juce::Component, private juce::Timer
 {
 public:
+    enum Kind { kNone = 0, kListener, kSource, kWaypoint, kPortal, kPortalJamb, kPortalExit, kObstacle, kRoomBody, kRoomW, kRoomE, kRoomN, kRoomS };
+    struct Hit { Kind kind = kNone; int idx = -1; };
     explicit AtlasMap (AtlasProcessor& p);
     ~AtlasMap() override { stopTimer(); }
     void paint (juce::Graphics& g) override;
@@ -125,22 +129,27 @@ public:
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override;
     juce::String status() const;
 
-private:
-    enum Kind { kNone = 0, kListener, kSource, kWaypoint, kPortal, kPortalJamb, kPortalExit, kObstacle, kRoomBody, kRoomW, kRoomE, kRoomN, kRoomS };
-    struct Hit { Kind kind = kNone; int idx = -1; };
+    // the thing last clicked (the panel beside the plan shows its numbers), and the list of what to show for any thing
+    Hit selected() const { return sel; }
+    std::function<void()> onSelect;
+    void requestFit() { fitPending = true; }
+    static std::vector<std::pair<int, juce::String>> itemsFor (const Hit& h, juce::String& title, bool& removable);
+    void removeHit (const Hit& h);
 
+private:
     void timerCallback() override;
-    void fit();
+    void updateView();         // the plan's frame, and (once, when asked) the zoom that fits the whole scene
+    void fitToScene();
+    void select (const Hit& h) { if (sel.kind != h.kind || sel.idx != h.idx) { sel = h; if (onSelect) onSelect(); } repaint(); }
     juce::Point<float> toScreen (double x, double y) const { return { viewR.getCentreX() + (float) ((x - cx) * sc), viewR.getCentreY() + (float) ((y - cy) * sc) }; }
     juce::Point<double> toWorld (juce::Point<float> p) const { return { cx + (p.x - viewR.getCentreX()) / sc, cy + (p.y - viewR.getCentreY()) / sc }; }
     Hit hitTest (juce::Point<float> p) const;
-    void popupFor (const Hit& h, juce::Point<int> where);
     void addRoom();
     void addDoor();
     void addObject();
     double snap (double v) const { return snapStep > 0.0 ? std::round (v / snapStep) * snapStep : v; }
     double magnet (double v, bool isX, int exclude) const;     // pulls a room edge onto another room's edge when it is within 40 cm
-    void cycleSnap(); void cycleDoorW(); void cycleDoorH();
+    void cycleSnap();
     void materialsPopup();     // the walls, floor and ceiling of every room and the material of every object, in one list
 
     // the look: a dark plate with a faint grid and a gold frame
@@ -158,13 +167,16 @@ private:
     atl::Dsp::View view {};
     bool haveView = false;
     atl::geo::World world;
-    AtButton roomButton { "+ ROOM" }, doorButton { "+ DOOR" }, objectButton { "+ OBJECT" }, restartButton { "PATH FROM 0" }, linkButton { "LINKED" },
-             snapButton { "SNAP 1 m" }, materialsButton { "MATERIALS" }, doorWButton { "DOOR W 1.0" }, doorHButton { "H 2.1" };
-    double snapStep = 1.0, newDoorW = 1.0, newDoorH = 2.1;     // the grid the plan snaps to (Alt held: free), and the size + DOOR gives a new door
+    AtButton roomButton { "+ ROOM" }, doorButton { "+ DOOR" }, objectButton { "+ OBJECT" }, linkButton { "LINKED" },
+             snapButton { "SNAP 1 m" }, fitButton { "FIT" }, materialsButton { "MATERIALS" };
+    double snapStep = 1.0;     // the grid the plan snaps to (Alt held: free)
     juce::Rectangle<float> viewR;
     double cx = 0, cy = 0, sc = 10.0;
-    Hit hover, active;
+    Hit hover, active, sel;
     bool moved = false;
+    bool needFit = true, fitPending = true, worldRead = false, panning = false;     // the zoom is the user's: it only fits when asked (FIT, a new scene, the first look)
+    juce::Point<float> panFrom;
+    juce::Point<double> panC0;
     float twistPhase = 0.0f;      // 0..1, the pulse of the impossible doors' markers
     int dragA = -1, dragB = -1;
     juce::Point<double> grab;     // where in the room the mouse took hold
@@ -194,6 +206,7 @@ private:
     AtlasProcessor& typed;
     AtlasMap map;
     AtPresets presets;
+    AtButton pathButton { "PATH FROM 0" }, removeButton { "REMOVE" };
     sk::help::Button helpButton;
     sk::help::TooltipWindow tooltips { this, 650 };
     std::vector<std::unique_ptr<AtMini>> minis;
@@ -201,6 +214,13 @@ private:
     std::vector<std::unique_ptr<AtChoice>> choices;
     std::vector<Panel> panels;
     std::vector<std::vector<juce::Component*>> layout;
+    // the panel beside the plan: the numbers of whatever was clicked last (rebuilt when the selection changes)
+    void rebuildContext();
+    int ctxPanel = 2;
+    std::vector<std::unique_ptr<AtMini>> ctxMinis;
+    std::vector<std::unique_ptr<AtToggle>> ctxToggles;
+    std::vector<std::unique_ptr<AtChoice>> ctxChoices;
+    bool ctxEmpty = true;
     juce::String footerText;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AtlasEditor)
 };

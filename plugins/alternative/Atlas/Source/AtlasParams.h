@@ -64,7 +64,8 @@ namespace atl
     inline constexpr float kScatter[sk::room::kNumMaterials] = { 0.10f, 0.30f, 0.20f, 0.70f, 0.05f, 0.15f, 0.08f, 0.0f, 0.70f, 0.05f, 0.60f, 0.05f };
 
     // wall transmission loss at the mid frequencies (dB, one layer), for the material of a room's walls: a first guess from typical constructions
-    inline constexpr float kTransmissionLossDb[sk::room::kNumMaterials] = { 45.f, 22.f, 32.f, 6.f, 26.f, 45.f, 50.f, 0.f, 6.f, 35.f, 40.f, 40.f };
+    // (1.6.0: about two thirds of what it was: through a wall or a closed door the sound was too dull and too quiet; Wall Loss still scales it)
+    inline constexpr float kTransmissionLossDb[sk::room::kNumMaterials] = { 30.f, 14.f, 20.f, 4.f, 16.f, 30.f, 34.f, 0.f, 4.f, 24.f, 28.f, 28.f };
 
     namespace detail
     {
@@ -189,6 +190,10 @@ namespace atl
       v.push_back ({ pSource (s, sfZ), z }); v.push_back ({ pSource (s, sfLevel), level }); }
     inline void listener (Vals& v, float x, float y) { v.push_back ({ pLisX, x }); v.push_back ({ pLisY, y }); }
     inline void way (Vals& v, int w, float x, float y, float t) { v.push_back ({ pWay (w, 0), x }); v.push_back ({ pWay (w, 1), y }); v.push_back ({ pWay (w, 2), t }); }
+    inline void object (Vals& v, int o, float x, float y, float w, float d, int mat) { v.push_back ({ pObstacle (o, ofOn), 1.f }); v.push_back ({ pObstacle (o, ofX), x }); v.push_back ({ pObstacle (o, ofY), y });
+      v.push_back ({ pObstacle (o, ofW), w }); v.push_back ({ pObstacle (o, ofD), d }); v.push_back ({ pObstacle (o, ofMat), (float) mat }); }
+    inline void srcOnly (Vals& v, int n) { for (int s = n; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f }); }   // the first n inputs play, the rest are left out
+    inline void noRooms (Vals& v) { roomsOff (v, 0); }
     inline void walk (Vals& v, int count, int loop = loopLoop) { v.push_back ({ pPathOn, 1.f }); v.push_back ({ pPathCount, (float) count }); v.push_back ({ pPathLoop, (float) loop }); v.push_back ({ pFaceMode, (float) faceWalk }); }
 
     inline std::vector<sk::Preset> makePresets()
@@ -258,6 +263,171 @@ namespace atl
             v.push_back ({ pTwist (0, twTo), 2.f }); v.push_back ({ pTwist (0, twX), -2.f }); v.push_back ({ pTwist (0, twY), 0.f });
             source (v, 0, 16.f, 14.5f, 1.4f); for (int s = 1; s < kSources; ++s) v.push_back ({ pSource (s, sfOn), 0.f });
             listener (v, 63.5f, 43.f); way (v, 0, 63.5f, 43.f, 0.f); way (v, 1, 61.f, 43.f, 6.f); way (v, 2, 66.f, 44.f, 11.f); walk (v, 3, loopPingPong);
+        });
+
+        // ---- 1.6.0: 25 more scenes ------------------------------------------------------------------------------------------------------------
+        add ("Bathroom", [] (Vals& v)
+        {   // a tiled box: every wall is hard and close
+            room (v, 0, 10, 10, 3, 2.5f, 2.4f, MatFlagstone, MatFlagstone, MatPlaster); roomsOff (v, 1);
+            source (v, 0, 11.f, 11.f, 1.0f); source (v, 1, 11.4f, 11.f, 1.0f); srcOnly (v, 2); listener (v, 12.2f, 11.6f);
+        });
+        add ("Bedroom, Carpet", [] (Vals& v)
+        {   // soft and dead: a carpet and a TV in the corner
+            room (v, 0, 10, 10, 4, 3.5f, 2.6f, MatPlaster, MatCarpet, MatPlaster); roomsOff (v, 1);
+            source (v, 0, 10.8f, 10.8f, 1.0f); source (v, 1, 11.4f, 10.8f, 1.0f); srcOnly (v, 2); listener (v, 12.6f, 12.4f);
+        });
+        add ("Open-Plan Loft", [] (Vals& v)
+        {
+            room (v, 0, 10, 10, 14, 9, 3.6f, MatWood, MatWood, MatPlaster); roomsOff (v, 1);
+            source (v, 0, 12.5f, 12.f, 1.3f); source (v, 1, 13.5f, 12.f, 1.3f); srcOnly (v, 2); listener (v, 21.f, 16.f);
+            way (v, 0, 21.f, 16.f, 0.f); way (v, 1, 16.f, 14.f, 6.f); way (v, 2, 13.f, 15.f, 11.f); walk (v, 3, loopPingPong);
+        });
+        add ("Warehouse", [] (Vals& v)
+        {   // a big metal shed: long, bright and flat
+            room (v, 0, 10, 10, 40, 22, 10, MatMetal, MatFlagstone, MatMetal); roomsOff (v, 1);
+            source (v, 0, 14.f, 20.f, 1.5f); source (v, 1, 14.f, 22.f, 1.5f); srcOnly (v, 2); listener (v, 44.f, 21.f);
+        });
+        add ("Sports Hall", [] (Vals& v)
+        {
+            room (v, 0, 10, 10, 30, 18, 9, MatWood, MatWood, MatPlaster); roomsOff (v, 1);
+            source (v, 0, 14.f, 18.f, 1.5f); source (v, 1, 14.f, 20.f, 1.5f); srcOnly (v, 2); listener (v, 36.f, 19.f);
+        });
+        add ("Throne Room", [] (Vals& v)
+        {   // a long stone hall; you walk the aisle toward the throne
+            room (v, 0, 10, 10, 22, 12, 12, MatStone, MatFlagstone, MatVaultedStone); roomsOff (v, 1);
+            source (v, 0, 29.f, 15.5f, 1.5f); source (v, 1, 29.f, 16.5f, 1.5f); srcOnly (v, 2); listener (v, 12.f, 16.f);
+            way (v, 0, 12.f, 16.f, 0.f); way (v, 1, 26.f, 16.f, 14.f); walk (v, 2, loopPingPong);
+        });
+        add ("Dungeon Cell Block", [] (Vals& v)
+        {   // a corridor with a cell on its south side; the first door stands open, the second is shut
+            room (v, 0, 10, 10, 26, 3, 2.8f, MatStone, MatFlagstone, MatVaultedStone);
+            room (v, 1, 12, 13, 4, 4, 2.8f, MatStone, MatEarth, MatStone); room (v, 2, 20, 13, 4, 4, 2.8f, MatStone, MatEarth, MatStone); roomsOff (v, 3);
+            door (v, 0, 14.f, 13.f, 0.9f, 100.f); door (v, 1, 22.f, 13.f, 0.9f, 0.f);
+            source (v, 0, 14.f, 15.5f, 0.8f); source (v, 1, 22.f, 15.5f, 0.8f); srcOnly (v, 2); listener (v, 26.f, 11.5f);
+            way (v, 0, 26.f, 11.5f, 0.f); way (v, 1, 14.f, 11.5f, 8.f); way (v, 2, 24.f, 11.5f, 16.f); walk (v, 3, loopPingPong);
+        });
+        add ("Tavern and Kitchen", [] (Vals& v)
+        {   // the noise from the kitchen reaches the bar through a door that stands open
+            room (v, 0, 10, 10, 14, 10, 3, MatWood, MatWood, MatWood); room (v, 1, 24, 12, 6, 6, 3, MatPlaster, MatFlagstone, MatWood); roomsOff (v, 2);
+            door (v, 0, 24.f, 15.f, 1.0f, 100.f);
+            source (v, 0, 28.f, 14.f, 1.2f); source (v, 1, 28.f, 16.f, 1.2f); srcOnly (v, 2); listener (v, 14.f, 15.f);
+            way (v, 0, 14.f, 15.f, 0.f); way (v, 1, 22.f, 15.f, 6.f); way (v, 2, 26.f, 15.f, 10.f); walk (v, 3, loopPingPong);
+        });
+        add ("Hallway, Flat Door Shut", [] (Vals& v)
+        {   // a TV in a flat, a closed door, you in the hall
+            room (v, 0, 10, 10, 14, 2.2f, 2.5f, MatPlaster, MatCarpet, MatPlaster); room (v, 1, 10, 12.2f, 6, 5, 2.5f, MatPlaster, MatWood, MatPlaster); roomsOff (v, 2);
+            door (v, 0, 13.f, 12.2f, 0.9f, 0.f);
+            source (v, 0, 12.f, 15.f, 1.0f); source (v, 1, 14.f, 15.f, 1.0f); srcOnly (v, 2); listener (v, 18.f, 11.1f);
+        });
+        add ("Closed Door, Next Room", [] (Vals& v)
+        {   // automate the door's Open to hear it swing
+            room (v, 0, 10, 10, 8, 6, 3, MatPlaster, MatWood, MatPlaster); room (v, 1, 18, 10, 8, 6, 3, MatPlaster, MatWood, MatPlaster); roomsOff (v, 2);
+            door (v, 0, 18.f, 13.f, 1.0f, 0.f);
+            source (v, 0, 23.f, 13.f, 1.4f); source (v, 1, 23.f, 14.f, 1.4f); srcOnly (v, 2); listener (v, 13.f, 13.f);
+        });
+        add ("Open Door, Next Room", [] (Vals& v)
+        {
+            room (v, 0, 10, 10, 8, 6, 3, MatPlaster, MatWood, MatPlaster); room (v, 1, 18, 10, 8, 6, 3, MatPlaster, MatWood, MatPlaster); roomsOff (v, 2);
+            door (v, 0, 18.f, 13.f, 1.0f, 100.f);
+            source (v, 0, 23.f, 13.f, 1.4f); source (v, 1, 23.f, 14.f, 1.4f); srcOnly (v, 2); listener (v, 13.f, 15.f);
+            way (v, 0, 13.f, 15.f, 0.f); way (v, 1, 16.f, 13.f, 4.f); way (v, 2, 21.f, 13.f, 8.f); walk (v, 3, loopPingPong);
+        });
+        add ("Window to the Yard", [] (Vals& v)
+        {   // a low, small opening: a window, not a door
+            room (v, 0, 10, 10, 6, 5, 2.6f, MatPlaster, MatWood, MatWood); roomsOff (v, 1);
+            door (v, 0, 16.f, 12.5f, 1.2f, 100.f, 1.0f);
+            source (v, 0, 24.f, 12.f, 1.5f); source (v, 1, 24.f, 13.f, 1.5f); srcOnly (v, 2); listener (v, 12.f, 12.5f);
+            v.push_back ({ pOutdoor, 1.f }); v.push_back ({ pOutdoorLevel, -6.f });
+        });
+        add ("Street Corner", [] (Vals& v)
+        {   // two blocks of houses; the sound is round the corner and you walk toward it
+            noRooms (v);
+            object (v, 0, -14.f, -20.f, 12.f, 18.f, MatStone); object (v, 1, 2.f, -20.f, 12.f, 12.f, MatStone);
+            source (v, 0, 0.f, -12.f, 1.5f); source (v, 1, 0.5f, -12.f, 1.5f); srcOnly (v, 2); listener (v, -8.f, 4.f);
+            way (v, 0, -8.f, 4.f, 0.f); way (v, 1, 0.f, 4.f, 6.f); way (v, 2, 0.f, -4.f, 12.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pOutdoor, 1.f }); v.push_back ({ pOutdoorLevel, -9.f });
+        });
+        add ("Forest Clearing", [] (Vals& v)
+        {   // outdoors: trunks around you, the air of a forest and a tree line that answers
+            noRooms (v);
+            object (v, 0, 5.f, -3.f, 0.8f, 0.8f, MatWood); object (v, 1, -6.f, -8.f, 0.8f, 0.8f, MatWood); object (v, 2, 3.f, -14.f, 0.9f, 0.9f, MatWood); object (v, 3, -3.f, 4.f, 0.8f, 0.8f, MatWood);
+            source (v, 0, 0.f, -10.f, 1.5f); source (v, 1, 1.f, -10.f, 1.5f); srcOnly (v, 2); listener (v, 0.f, 0.f);
+            v.push_back ({ pOutdoor, 3.f }); v.push_back ({ pOutdoorLevel, -3.f }); v.push_back ({ pEchoOn, 1.f }); v.push_back ({ pEchoDist, 45.f }); v.push_back ({ pEchoDist + 1, 80.f }); v.push_back ({ pEchoDist + 2, 0.f });
+        });
+        add ("Canyon Shout", [] (Vals& v)
+        {   // three cliffs answer a call
+            noRooms (v);
+            source (v, 0, 0.f, -6.f, 1.5f); source (v, 1, 1.f, -6.f, 1.5f); srcOnly (v, 2); listener (v, 0.f, 0.f);
+            v.push_back ({ pOutdoor, 2.f }); v.push_back ({ pOutdoorLevel, -3.f }); v.push_back ({ pEchoOn, 1.f });
+            v.push_back ({ pEchoDist, 90.f }); v.push_back ({ pEchoDist + 1, 150.f }); v.push_back ({ pEchoDist + 2, 220.f }); v.push_back ({ pEchoRefl, -3.f });
+        });
+        add ("Open Field", [] (Vals& v)
+        {   // nothing for miles: a long fall-off, and a faint open air
+            noRooms (v);
+            source (v, 0, 0.f, -40.f, 1.5f); source (v, 1, 1.f, -40.f, 1.5f); srcOnly (v, 2); listener (v, 0.f, 0.f);
+            way (v, 0, 0.f, 0.f, 0.f); way (v, 1, 0.f, -36.f, 20.f); walk (v, 2, loopPingPong);
+            v.push_back ({ pOutdoor, 4.f }); v.push_back ({ pOutdoorLevel, -6.f });
+        });
+        add ("Pillared Hall", [] (Vals& v)
+        {   // four stone columns between the sound and you: it goes round them and through them
+            room (v, 0, 10, 10, 26, 14, 9, MatStone, MatFlagstone, MatVaultedStone); roomsOff (v, 1);
+            object (v, 0, 17.f, 14.f, 1.4f, 1.4f, MatStone); object (v, 1, 17.f, 19.f, 1.4f, 1.4f, MatStone); object (v, 2, 25.f, 14.f, 1.4f, 1.4f, MatStone); object (v, 3, 25.f, 19.f, 1.4f, 1.4f, MatStone);
+            source (v, 0, 12.f, 16.5f, 1.6f); source (v, 1, 12.f, 17.5f, 1.6f); srcOnly (v, 2); listener (v, 33.f, 17.f);
+            way (v, 0, 33.f, 17.f, 0.f); way (v, 1, 21.f, 14.5f, 8.f); way (v, 2, 14.f, 17.f, 16.f); walk (v, 3, loopPingPong);
+        });
+        add ("Market Square", [] (Vals& v)
+        {   // stalls in an open square; you walk between them
+            noRooms (v);
+            object (v, 0, -9.f, -7.f, 4.f, 2.5f, MatWood); object (v, 1, 5.f, -7.f, 4.f, 2.5f, MatWood); object (v, 2, -9.f, 5.f, 4.f, 2.5f, MatWood); object (v, 3, 5.f, 5.f, 4.f, 2.5f, MatWood);
+            source (v, 0, -7.f, -9.f, 1.5f); source (v, 1, 7.f, -9.f, 1.5f); srcOnly (v, 2); listener (v, 0.f, 10.f);
+            way (v, 0, 0.f, 10.f, 0.f); way (v, 1, 0.f, 0.f, 8.f); way (v, 2, 0.f, -10.f, 16.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pOutdoor, 1.f }); v.push_back ({ pOutdoorLevel, -3.f }); v.push_back ({ pEchoOn, 1.f }); v.push_back ({ pEchoDist, 40.f }); v.push_back ({ pEchoDist + 1, 70.f }); v.push_back ({ pEchoDist + 2, 0.f });
+        });
+        add ("Car Park", [] (Vals& v)
+        {   // a low concrete deck with cars: long, hard, cluttered
+            room (v, 0, 10, 10, 40, 20, 2.6f, MatStone, MatStone, MatStone); roomsOff (v, 1);
+            object (v, 0, 16.f, 13.f, 4.5f, 1.9f, MatMetal); object (v, 1, 16.f, 22.f, 4.5f, 1.9f, MatMetal); object (v, 2, 28.f, 13.f, 4.5f, 1.9f, MatMetal); object (v, 3, 28.f, 22.f, 4.5f, 1.9f, MatMetal);
+            source (v, 0, 46.f, 20.f, 0.8f); source (v, 1, 46.f, 21.f, 0.8f); srcOnly (v, 2); listener (v, 14.f, 20.f);
+            way (v, 0, 14.f, 20.f, 0.f); way (v, 1, 40.f, 20.f, 18.f); walk (v, 2, loopPingPong);
+        });
+        add ("Subway Platform", [] (Vals& v)
+        {   // a long tiled platform with a row of steel columns
+            room (v, 0, 10, 10, 40, 7, 4.5f, MatFlagstone, MatFlagstone, MatFlagstone); roomsOff (v, 1);
+            object (v, 0, 20.f, 13.f, 0.8f, 0.8f, MatMetal); object (v, 1, 28.f, 13.f, 0.8f, 0.8f, MatMetal); object (v, 2, 36.f, 13.f, 0.8f, 0.8f, MatMetal);
+            source (v, 0, 47.f, 13.5f, 1.5f); source (v, 1, 47.f, 14.5f, 1.5f); srcOnly (v, 2); listener (v, 13.f, 13.5f);
+            way (v, 0, 13.f, 13.5f, 0.f); way (v, 1, 40.f, 13.5f, 20.f); walk (v, 2, loopPingPong);
+        });
+        add ("Elevator Shaft", [] (Vals& v)
+        {   // a steel box: tiny and ringing
+            room (v, 0, 10, 10, 2, 2, 2.4f, MatMetal, MatMetal, MatMetal); roomsOff (v, 1);
+            source (v, 0, 10.6f, 10.8f, 1.2f); source (v, 1, 11.4f, 10.8f, 1.2f); srcOnly (v, 2); listener (v, 11.f, 11.4f);
+        });
+        add ("Concert Hall", [] (Vals& v)
+        {   // a big wooden hall: the stage at one end, you in the stalls
+            room (v, 0, 10, 10, 30, 22, 14, MatWood, MatWood, MatPlaster); roomsOff (v, 1);
+            source (v, 0, 14.f, 20.f, 1.5f); source (v, 1, 14.f, 22.f, 1.5f); srcOnly (v, 2); listener (v, 32.f, 21.f);
+        });
+        add ("Cave System", [] (Vals& v)
+        {   // three chambers joined by wide openings; the sound is in the last one
+            room (v, 0, 10, 10, 12, 8, 5, MatStone, MatEarth, MatStone); room (v, 1, 22, 12, 10, 6, 4, MatStone, MatEarth, MatStone); room (v, 2, 32, 10, 12, 10, 7, MatStone, MatEarth, MatStone); roomsOff (v, 3);
+            door (v, 0, 22.f, 15.f, 3.f, 100.f, 3.f); door (v, 1, 32.f, 15.f, 2.5f, 100.f, 3.f);
+            source (v, 0, 40.f, 14.f, 1.2f); source (v, 1, 40.f, 16.f, 1.2f); srcOnly (v, 2); listener (v, 12.f, 14.f);
+            way (v, 0, 12.f, 14.f, 0.f); way (v, 1, 21.f, 15.f, 8.f); way (v, 2, 28.f, 15.f, 14.f); way (v, 3, 36.f, 15.f, 20.f); walk (v, 4, loopPingPong);
+        });
+        add ("Castle Gate", [] (Vals& v)
+        {   // a vaulted gatehouse between the road and the courtyard; you walk in
+            room (v, 0, 10, 10, 10, 6, 6, MatStone, MatFlagstone, MatVaultedStone); roomsOff (v, 1);
+            door (v, 0, 10.f, 13.f, 3.f, 100.f, 4.f); door (v, 1, 20.f, 13.f, 3.f, 100.f, 4.f);
+            source (v, 0, 28.f, 12.f, 1.5f); source (v, 1, 28.f, 14.f, 1.5f); srcOnly (v, 2); listener (v, 0.f, 13.f);
+            way (v, 0, 0.f, 13.f, 0.f); way (v, 1, 15.f, 13.f, 8.f); way (v, 2, 26.f, 13.f, 16.f); walk (v, 3, loopPingPong);
+            v.push_back ({ pOutdoor, 1.f }); v.push_back ({ pOutdoorLevel, -3.f }); v.push_back ({ pEchoOn, 1.f }); v.push_back ({ pEchoDist, 30.f }); v.push_back ({ pEchoDist + 1, 0.f }); v.push_back ({ pEchoDist + 2, 0.f });
+        });
+        add ("Ship Cabin and Deck", [] (Vals& v)
+        {   // a small wooden cabin with the deck outside its door
+            room (v, 0, 10, 10, 5, 3, 2.2f, MatWood, MatWood, MatWood); roomsOff (v, 1);
+            door (v, 0, 15.f, 11.5f, 0.7f, 100.f);
+            source (v, 0, 22.f, 11.f, 1.5f); source (v, 1, 22.f, 12.f, 1.5f); srcOnly (v, 2); listener (v, 12.f, 11.5f);
+            v.push_back ({ pOutdoor, 4.f }); v.push_back ({ pOutdoorLevel, -6.f });
         });
         return ps;
     }

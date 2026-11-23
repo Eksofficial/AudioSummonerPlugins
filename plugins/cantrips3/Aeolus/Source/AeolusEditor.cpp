@@ -174,6 +174,21 @@ void AeolusStage::draw (juce::Graphics& g)
     g.setColour (P.dim.withAlpha (0.7f)); g.setFont (mono (8.0f));
     for (float db : { -12.0f, 12.0f }) g.drawText ((db > 0 ? "+" : "") + juce::String ((int) db), juce::Rectangle<float> (60.0f, yOf (db) - 6.0f, 18.0f, 11.0f), juce::Justification::centredRight, false);
 
+    // the width: each band's bell (the gain being applied, spread over its neighbours): Width 100 % reaches about to the next string
+    {
+        const float hw = art::stringDx * 0.9f * param (pWidth) / 100.0f, y0 = yOf (0.0f);
+        for (int b = 0; b < kBands; ++b)
+        {
+            const float x0 = stringX (b), yn = yOf (haveView ? gainSm[(size_t) b] : param (calmParam (b)));
+            if (std::abs (yn - y0) < 0.6f) continue;
+            juce::Path bell; bell.startNewSubPath (x0 - hw * 1.7f, y0);
+            for (float dx = -hw * 1.7f; dx <= hw * 1.7f; dx += 3.0f) { const float u = dx / hw; bell.lineTo (x0 + dx, y0 + (yn - y0) * std::exp (-u * u * 0.7f)); }
+            bell.lineTo (x0 + hw * 1.7f, y0); bell.closeSubPath();
+            g.setColour (P.accent.withAlpha (0.12f)); g.fillPath (bell);
+            g.setColour (P.accent.withAlpha (0.28f)); g.strokePath (bell, juce::PathStrokeType (0.8f));
+        }
+    }
+
     // the strings
     for (int b = 0; b < kBands; ++b)
     {
@@ -219,16 +234,43 @@ void AeolusStage::draw (juce::Graphics& g)
         g.setColour (P.ink); g.drawText (kBandNames[b], r, juce::Justification::centred, false);
     }
 
-    // the wind meter (the switches moved to the bottom row in 1.2.0)
+    // the loudness strip (1.2.0 showed only the wind): the level scale from -70 to 0 dB. Calm Level and Gale Level are its two ticks
+    // (the verdigris zone below the first is all Calm, the gold zone above the second is all Gale, the gradient between is the morph),
+    // the cream triangle is the loudness now, and the diamond is where the EQ has actually got to: Gust is how far it lags behind.
     {
-        const juce::Rectangle<float> r (66.0f, 27.0f, 150.0f, 6.0f);
-        g.setColour (P.bg.withAlpha (0.85f)); g.fillRoundedRectangle (r.expanded (10.0f, 7.0f).withHeight (32.0f), 4.0f);
-        g.setColour (P.line.withAlpha (0.8f)); g.fillRect (r);
-        g.setColour (P.accent.withAlpha (0.9f)); g.fillRect (r.getX(), r.getY(), r.getWidth() * (1.0f - morphSm), r.getHeight());
-        g.setColour (kBright.withAlpha (0.9f)); g.fillRect (r.getX() + r.getWidth() * (1.0f - morphSm), r.getY(), r.getWidth() * morphSm, r.getHeight());
+        const float sx0 = 74.0f, sx1 = 446.0f, sy = 29.0f, sh = 7.0f;
+        const auto xl = [&] (float db) { return sx0 + (sx1 - sx0) * juce::jlimit (0.0f, 1.0f, (db + 70.0f) / 70.0f); };
+        const float calm = param (pCalmAt), gale = std::max (param (pGaleAt), calm + 3.0f);
+        const float xc = xl (calm), xg = xl (gale);
+        g.setColour (P.bg.withAlpha (0.88f)); g.fillRoundedRectangle (juce::Rectangle<float> (sx0 - 14.0f, sy - 16.0f, sx1 - sx0 + 28.0f, 48.0f), 4.0f);
+        g.setColour (P.line.withAlpha (0.8f)); g.fillRect (sx0, sy, sx1 - sx0, sh);
+        g.setColour (P.accent.withAlpha (0.85f)); g.fillRect (sx0, sy, xc - sx0, sh);
+        g.setColour (kBright.withAlpha (0.85f)); g.fillRect (xg, sy, sx1 - xg, sh);
+        g.setGradientFill (juce::ColourGradient (P.accent.withAlpha (0.85f), xc, 0.0f, kBright.withAlpha (0.85f), xg, 0.0f, false)); g.fillRect (xc, sy, xg - xc, sh);
+        g.setColour (P.dim.withAlpha (0.8f)); g.setFont (mono (7.5f));
+        for (float db : { -60.0f, -40.0f, -20.0f, 0.0f }) { g.drawLine (xl (db), sy + sh, xl (db), sy + sh + 3.0f, 0.8f); }
+        // the two ticks and their numbers
+        g.setColour (P.accent); g.fillRect (xc - 1.0f, sy - 5.0f, 2.0f, sh + 10.0f);
+        g.setColour (kBright); g.fillRect (xg - 1.0f, sy - 5.0f, 2.0f, sh + 10.0f);
+        g.setFont (cinzel (7.5f).withExtraKerningFactor (0.06f));
+        g.setColour (P.accent); g.drawText ("CALM " + juce::String (juce::roundToInt (calm)), juce::Rectangle<float> (xc - 52.0f, sy + sh + 3.0f, 52.0f, 10.0f), juce::Justification::centredRight, false);
+        g.setColour (kBright); g.drawText ("GALE " + juce::String (juce::roundToInt (gale)), juce::Rectangle<float> (xg, sy + sh + 3.0f, 52.0f, 10.0f), juce::Justification::centredLeft, false);
+        if (haveView)
+        {
+            // the loudness now: a cream triangle over the bar
+            const float xlv = xl (view.levelDb);
+            juce::Path tri; tri.addTriangle (xlv - 4.0f, sy - 12.0f, xlv + 4.0f, sy - 12.0f, xlv, sy - 4.0f);
+            g.setColour (P.accent2); g.fillPath (tri);
+            // where the EQ has got to (the morph), on the bar between the ticks: the gap to the triangle is the Gust lag
+            const float xm = xc + (xg - xc) * morphSm;
+            glow (g, { xm, sy + sh * 0.5f }, 7.0f, P.glow, 0.5f);
+            juce::Path dia; dia.addQuadrilateral (xm - 4.0f, sy + sh * 0.5f, xm, sy - 1.0f, xm + 4.0f, sy + sh * 0.5f, xm, sy + sh + 1.0f);
+            g.setColour (P.accent2); g.fillPath (dia);
+            if (std::abs (xm - xlv) > 3.0f) { g.setColour (P.accent2.withAlpha (0.45f)); g.drawLine (xlv, sy - 4.0f, xm, sy + 1.0f, 0.8f); }
+        }
         g.setColour (P.dim); g.setFont (cinzel (7.0f).withExtraKerningFactor (0.08f));
-        g.drawText ("CALM", juce::Rectangle<float> (r.getX(), r.getBottom() + 1.0f, 60.0f, 10.0f), juce::Justification::centredLeft, false);
-        g.drawText ("GALE", juce::Rectangle<float> (r.getRight() - 60.0f, r.getBottom() + 1.0f, 60.0f, 10.0f), juce::Justification::centredRight, false);
+        g.drawText ("GUST " + juce::String (juce::roundToInt (param (pGust))) + " MS", juce::Rectangle<float> (sx1 - 90.0f, sy - 14.0f, 90.0f, 9.0f), juce::Justification::centredRight, false);
+        g.drawText ("LEVEL", juce::Rectangle<float> (sx0, sy - 14.0f, 60.0f, 9.0f), juce::Justification::centredLeft, false);
     }
 }
 
@@ -265,9 +307,6 @@ AeolusEditor::AeolusEditor (AeolusProcessor& p)
     setting (pFollow, "Follow");
     setting (pProcess, "Process");
     setting (pMix, "Mix");
-    setting (pMatch, "Match level");
-    setting (pDelta, "Delta listen");
-    setting (pSpeaker, "Speaker preview");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();

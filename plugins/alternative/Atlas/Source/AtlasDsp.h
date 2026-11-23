@@ -400,7 +400,7 @@ namespace atl
                 if (tl > 0.0 && tl < 100.0)
                 {
                     const double g = S.srcLin[s] * distGain (straight) * std::pow (10.0, -tl / 20.0);
-                    const double fcTl = 6000.0 / (1.0 + tl / 6.0);
+                    const double fcTl = 9000.0 / (1.0 + tl / 9.0);   // (1.6.0: was 6000 / (1 + tl / 6): a plaster wall left under 1 kHz)
                     setVoice (base + 1, true, 0, s, doppler ? straight / geo::kSound * sr : 0.0, g, airIfc (straight) + 1.0 / (fcTl * fcTl), azimuthOf (src.x - lis.x, src.y - lis.y, S.heading));
                 }
                 else setVoice (base + 1, false, 0, s, 0, 0, 0, 0);

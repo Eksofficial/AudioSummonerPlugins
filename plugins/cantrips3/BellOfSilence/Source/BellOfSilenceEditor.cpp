@@ -282,7 +282,6 @@ BellOfSilenceEditor::BellOfSilenceEditor (BellOfSilenceProcessor& p)
     silenceButton = button ("SILENCE", [this] { toggleSilence(); });
     silenceButton->setTooltip ("Ring the bell: the silence closes over everything, and press again to open it (click the bell or double-click the card too).");
 
-    setting (pSilence, "Silence");
     setting (pOutput, "Output");
     setting (pCeiling, "Ceiling");
     outputSettings();

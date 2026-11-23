@@ -9,7 +9,7 @@ namespace aug
 {
     enum ParamIndex
     {
-        pLevel, pFill, pDuck, pReturn, pLook, pTilt, pWidth, pGrain, pAuto, pSolo,
+        pLevel, pFill, pDuck, pReturn, pLook, pTilt, pWidth, pGrain, pAuto, pSolo, pNatural, pRoom,
         kNumParams
     };
 
@@ -31,6 +31,8 @@ namespace aug
         sk::cont ("grain",  "Grain",       1.0f, 12.0f, 0.5f, 3.0f, 1, "s", 3.0f),
         sk::toggle ("auto", "Auto Learn",  false),
         sk::toggle ("solo", "Tone Only",   false),
+        sk::toggle ("natural", "Natural Level", true),
+        sk::cont ("room",   "Room Level",  -80.0f, -30.0f, 0.5f, -58.0f, 1, "dB"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -56,7 +58,7 @@ namespace aug
     {
         switch (p)
         {
-            case pLevel: return "How loud the room tone is, against what you taught it. 0 dB fills the floor back up to exactly the level it learned. Raise it to make the room noisier, lower to make it quieter.";
+            case pLevel: return "How loud the room tone is, against its natural level (the Room Level, or the level you taught it when Natural Level is off). 0 dB fills the floor back up to exactly that level. Raise it to make the room noisier, lower to make it quieter.";
             case pFill: return "How much of the missing floor is filled. 100 tops it up completely. Lower leaves the gaps a little emptier.";
             case pDuck: return "How fast the room tone steps out of the way when sound arrives. With Look-ahead it is already gone before the word starts.";
             case pReturn: return "How long the room tone waits after a sound ends before it comes back. Short is tight and obvious, long is smooth.";
@@ -66,6 +68,8 @@ namespace aug
             case pGrain: return "How long the room tone plays one stretch of the recording before it moves to another place in it. Longer sounds steadier, shorter hides a recording with only a few seconds in it.";
             case pAuto: return "Learns the room tone by itself from the quiet moments in the sound passing through (the first 20 seconds of it). Turning it on starts a fresh lesson. A learned or dropped recording is better when you have one.";
             case pSolo: return "Plays only the room tone being added, so you can hear exactly what is filling the gaps.";
+            case pNatural: return "On: whatever level the recording had, the room tone is played at a normal room-tone level, the Room Level, so a hot file or a loud capture does not come out as loud as it was recorded. Off: it is played at the level it was recorded at. A room learned by Auto Learn from the track itself always keeps the level it had there.";
+            case pRoom: return "The level of a normal room tone, in dBFS (RMS): about -60 for a quiet studio, -55 for a room with some air conditioning, -50 for a noisy location. Used when Natural Level is on.";
             default: return "";
         }
     }

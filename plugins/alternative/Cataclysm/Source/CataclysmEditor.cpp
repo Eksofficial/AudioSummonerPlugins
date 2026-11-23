@@ -213,7 +213,6 @@ CataclysmEditor::CataclysmEditor (CataclysmProcessor& p)
     setting (pType, "Type");
     setting (pDetune, "Detune");
     setting (pSubOct, "Sub octave");
-    setting (pTrack, "Track pitch");
     setting (pNote, "Fixed note");
     setting (pTranspose, "Transpose");
     setting (pFold, "Fold to range");

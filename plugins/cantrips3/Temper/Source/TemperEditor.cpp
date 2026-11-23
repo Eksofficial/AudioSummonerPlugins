@@ -420,11 +420,7 @@ TemperEditor::TemperEditor (TemperProcessor& p)
     setting (pAtkTime, "Attack time");
     setting (pSusTime, "Sustain time");
     setting (pFloor, "Floor");
-    setting (pStereo, "Stereo");
-    setting (pDelta, "Delta listen");
-    setting (pMatch, "Match level");
     setting (pMix, "Mix");
-    setting (pExport, "Export");
     setting (pVarCount, "Variations");
     setting (pVariance, "Variance");
     setting (pOutput, "Output");

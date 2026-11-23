@@ -263,10 +263,7 @@ FractureEditor::FractureEditor (FractureProcessor& p)
     };
 
     setting (pSens, "Sensitivity");
-    setting (pCollapse, "Collapse");
     setting (pAutoReset, "Repair on play");
-    setting (pPosX, "Strike X");
-    setting (pPosY, "Strike Y");
     setting (pSeed, "Seed");
     setting (pStages, "Stages");
     setting (pMix, "Mix");
