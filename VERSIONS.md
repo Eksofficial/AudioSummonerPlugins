@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.4.4 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.8.5 |
-| Legion | 3.3.4 | Corruption | 1.8.8 |
+| Legion | 3.3.4 | Corruption | 1.9.0 |
 | Inferno | 1.6.0 | Congregation | 1.9.7 |
 | Liturgy | 1.11.5 | Ono | 1.8.8 |
 | Harbinger | 1.16.5 | Grindstone | 1.9.7 |
@@ -73,7 +73,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Temper | 2.0.0 |
 | | | Shroom | 1.2.8 |
 | | | Rift | 1.2.0 |
-| | | Fracture | 1.0.4 |
+| | | Fracture | 1.1.0 |
 | | | Tumbler | 1.0.5 |
 | | | Dwindling | 1.3.0 |
 | | | Augur | 2.1.0 |
@@ -106,6 +106,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The window has a fifth card, V WHORL (Mix, Delay, Reverb, Pitch, Mod, Texture), and a second gear on the plate (left of the first) with a scrolling list of every other Whorl parameter: Delay Range and Time, Color and Motion, the alternate modes, the details, the tempo, the two LFOs, the follower, the random source and the 32 matrix amounts. Tail 14 s.
 - The 35 Whorl presets are in Slumber's list as "Whorl: ..." (the bed's Mix, Echo, Fog and Follow at 0 under them).
 - Tests (`t_slumber.cpp`): at Mix 0 it adds nothing, at Mix 60 its echo and reverb ring after the phrase (tail energy 79 against 0), the shared Freeze is finite, and every preset (the bed's and Whorl's) renders finite and bounded; the old checks pass; the stage costs nothing at its default.
+
+### Corruption 1.9.0, Fracture 1.1.0 (2026-11-24; compiled and drawn on Linux, not heard or used in a DAW)
+- **Skins in the Rite kit (`SkRite.h`):** `skc::skin` now also dresses a Rite: the sigil dials become the rune ring (1) or the flask (2) (a choice dial and a dial whose meaning changes keep their look; the value shows in place of the name while the mouse is on a dial), the drawer's rows become rune sliders, its on / off rows lanterns and the buttons iron. The colours are the Rite's own palette. `SkSkin.h` takes the colours as a parameter (default: `skc`). Off unless a plugin sets it, so no other Rite changes.
+- **Corruption 1.9.0:** the flask (organic), in its own colours. **Fracture 1.1.0:** the rune ring (abstract), in its own colours.
 
 ### Dwindling 1.3.0, Slumber 0.11.0, Cataclysm 1.2.0, Changeling 1.11.1 (2026-11-24; compiled and drawn on Linux, not heard or used in a DAW)
 - **Dwindling 1.3.0:** the plate's gauge is replaced by a live scope of the signal (amber, with a grid): its height is the Health, Noise roughens it, Dropouts tear gaps in it, Sag slows it, a flatline flattens it, a scar is marked on its left edge and the tag says RADIO or MACHINE and the health. The Course curve is a thin strip under it.

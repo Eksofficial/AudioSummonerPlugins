@@ -26,6 +26,8 @@ namespace sk::rite
                      accent { 0xffe0482f }, accent2 { 0xffefe3cf }, glow { 0xffff7a4a };
     };
     inline Palette& pal() { static Palette p; return p; }
+    // the colours a skin (SkSkin.h, skc::skin) draws with in a Rite: this plugin's own palette
+    inline sk::skin::Cols skinCols() { const auto& P = pal(); return { P.accent, P.accent2, P.panel, P.bg, P.line, P.line, P.dim }; }
 
     constexpr float kPi = juce::MathConstants<float>::pi;
     constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
@@ -136,6 +138,16 @@ namespace sk::rite
             g.setColour (P.bg.withAlpha (0.88f));
             g.fillEllipse (c.x - R - 5.0f, c.y - R - 5.0f, (R + 5.0f) * 2.0f, (R + 5.0f) * 2.0f);
             glow (g, c, R * 1.7f, P.glow, 0.10f + 0.4f * lit + (hot ? 0.12f : 0.0f));
+            if (skc::skin != 0 && info.kind != 2 && ! valueFn)
+            {   // opt-in skin: the rune ring (1) or the flask (2); the value shows in place of the name while the mouse is on the dial
+                const auto k = skinCols();
+                if (skc::skin == 1) sk::skin::runeKnob (g, c, 17.0f, norm, hot, k); else sk::skin::flaskKnob (g, c, 19.0f, norm, hot, k);
+                g.setColour (hot ? P.ink : P.dim);
+                g.setFont (hot ? mono (10.0f, 0.0f) : cinzel (10.0f).withExtraKerningFactor (0.1f));
+                g.drawFittedText (hot ? skc::formatValue (info, getValue()) : (labelFn ? labelFn() : name).toUpperCase(),
+                                  juce::Rectangle<float> (0.0f, 64.0f, b.getWidth(), 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+                return;
+            }
             arc (g, c, R, from, to, P.line, 1.8f);
             for (int t = 0; t <= 6; ++t)
             {
@@ -229,6 +241,10 @@ namespace sk::rite
             const auto& P = pal();
             const auto b = getLocalBounds().toFloat().reduced (1.5f);
             const bool on = getToggleState();
+            if (skc::skin != 0)   // opt-in skin: the iron button
+                sk::skin::ironButton (g, b, getButtonText().toUpperCase(), over, down, on, skinCols(), cinzel (11.0f).withExtraKerningFactor (0.1f));
+            else
+            {
             g.setColour (on ? P.accent.withAlpha (0.28f) : (down ? P.accent.withAlpha (0.2f) : P.bg.withAlpha (0.9f)));
             g.fillRoundedRectangle (b, 4.0f);
             g.setColour (on || over || down ? P.accent : P.line);
@@ -237,6 +253,7 @@ namespace sk::rite
             g.setColour (on || over ? P.ink : P.accent2.withAlpha (0.85f));
             g.setFont (cinzel (11.5f).withExtraKerningFactor (0.14f));
             g.drawFittedText (getButtonText().toUpperCase(), b.toNearestInt().reduced (6, 0), juce::Justification::centred, 1, 0.75f);
+            }
             if (busy)
             {
                 const float a = (float) (juce::Time::getMillisecondCounter() % 1200) / 1200.0f * kTwoPi;
@@ -403,6 +420,14 @@ namespace sk::rite
             g.drawText (name.toUpperCase(), juce::Rectangle<float> (0.0f, 0.0f, 150.0f, b.getHeight()), juce::Justification::centredLeft, false);
             const float x0 = 156.0f, x1 = b.getWidth() - 64.0f;
             const float norm = juce::jlimit (0.0f, 1.0f, (float) valueToProportionOfLength (getValue()));
+            if (skc::skin != 0)   // opt-in skin: the rune slider
+            {
+                sk::skin::runeTrack (g, x0, x1, b.getCentreY(), x0 + (x1 - x0) * norm, x0, hot, skinCols());
+                g.setColour (P.accent2);
+                g.setFont (mono (10.0f, 0.0f));
+                g.drawText (skc::formatValue (info, getValue()), juce::Rectangle<float> (b.getWidth() - 62.0f, 0.0f, 62.0f, b.getHeight()), juce::Justification::centredRight, false);
+                return;
+            }
             g.setColour (P.line);
             g.fillRect (x0, b.getCentreY() - 1.0f, x1 - x0, 2.0f);
             g.setColour (P.accent);
@@ -461,6 +486,11 @@ namespace sk::rite
             g.setColour (over ? P.ink : P.dim);
             g.setFont (cinzel (11.0f).withExtraKerningFactor (0.08f));
             g.drawText (getButtonText().toUpperCase(), juce::Rectangle<float> (0.0f, 0.0f, 200.0f, b.getHeight()), juce::Justification::centredLeft, false);
+            if (skc::skin != 0)   // opt-in skin: the lantern
+            {
+                sk::skin::lantern (g, { 152.0f, b.getCentreY() - 12.0f, 24.0f, 24.0f }, getToggleState(), over, 0.0f, skinCols());
+                return;
+            }
             const juce::Rectangle<float> box (156.0f, b.getCentreY() - 8.0f, 16.0f, 16.0f);
             g.setColour (P.line);
             g.drawRoundedRectangle (box, 3.0f, 1.2f);
