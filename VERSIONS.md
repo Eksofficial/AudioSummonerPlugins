@@ -25,70 +25,70 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.4.3 | Gauntlet | 1.14.0 |
-| Upmix71 | 1.7.0 | Castbound | 1.14.0 |
-| Matterize | 1.6.0 | Leviathan | 1.12.0 |
-| Warband | 1.8.0 | Loot | 2.4.0 |
-| Beastiary | 1.15.0 | Lich | 1.20.0 |
-| Siegecraft | 2.4.0 |  |  |
-| Haunt | 1.4.1 | Portal | 1.16.0 |
-| Incant | 1.3.1 | Gnomicide | 1.8.0 |
-| Hearth | 1.5.1 | Mimic | 1.11.0 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.11.0 |
+| QuickSolo71 | 1.4.3 | Gauntlet | 1.15.0 |
+| Upmix71 | 1.8.0 | Castbound | 1.15.0 |
+| Matterize | 1.7.0 | Leviathan | 1.13.0 |
+| Warband | 1.9.0 | Loot | 2.5.0 |
+| Beastiary | 1.16.0 | Lich | 1.21.0 |
+| Siegecraft | 2.5.0 |  |  |
+| Haunt | 1.4.1 | Portal | 1.17.0 |
+| Incant | 1.3.1 | Gnomicide | 1.9.0 |
+| Hearth | 1.5.1 | Mimic | 1.12.0 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.12.0 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.8.0 |
-|  |  | Bramble | 1.5.0 |
+|  |  | GoblinGate | 1.9.0 |
+|  |  | Bramble | 1.6.0 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.9.0 |
-| Legion | 3.4.0 | Corruption | 1.10.0 |
-| Inferno | 1.6.0 | Congregation | 1.11.0 |
-| Liturgy | 1.12.0 | Ono | 1.9.0 |
-| Harbinger | 1.18.0 | Grindstone | 1.10.0 |
-| | | Tongues | 1.10.0 |
-| | | Ouroboros | 1.11.0 |
-| | | Farcall | 2.8.0 |
-| | | Penrose | 1.8.0 |
-| | | Changeling | 1.13.0 |
-| | | Wayfarer | 1.8.0 |
+|  |  | SirLongbody | 1.10.0 |
+| Legion | 3.5.0 | Corruption | 1.11.0 |
+| Inferno | 1.6.0 | Congregation | 1.12.0 |
+| Liturgy | 1.13.0 | Ono | 1.10.0 |
+| Harbinger | 1.19.0 | Grindstone | 1.11.0 |
+| | | Tongues | 1.11.0 |
+| | | Ouroboros | 1.12.0 |
+| | | Farcall | 2.9.0 |
+| | | Penrose | 1.9.0 |
+| | | Changeling | 1.14.0 |
+| | | Wayfarer | 1.9.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.11.0 |
-| | | Plate | 1.9.0 |
-| | | Undercroft | 1.9.0 |
-| | | Conflux | 1.18.0 |
-| | | Vessel | 1.16.0 |
-| | | Exorcist | 1.5.0 |
-| | | Herald | 1.3.0 |
-| | | Coven | 1.6.0 |
-| | | Masquerade | 1.9.0 |
-| | | Aether | 1.9.0 |
-| | | Reaver | 1.8.0 |
-| | | Revenant | 1.8.0 |
-| | | Slumber | 0.12.0 |
-| | | Canopy | 1.5.0 |
-| | | Leyline | 1.3.0 |
-| | | Hallmark | 1.2.0 |
-| | | BellOfSilence | 1.4.0 |
-| | | Aeolus | 1.4.0 |
-| | | Temper | 2.1.1 |
-| | | Shroom | 1.3.0 |
-| | | Rift | 1.3.0 |
-| | | Fracture | 1.2.0 |
-| | | Tumbler | 1.1.0 |
-| | | Dwindling | 1.4.0 |
-| | | Augur | 2.2.0 |
-| | | Puppeteer | 1.5.0 |
+| | | Quarrel | 1.12.0 |
+| | | Plate | 1.10.0 |
+| | | Undercroft | 1.10.0 |
+| | | Conflux | 1.19.0 |
+| | | Vessel | 1.17.0 |
+| | | Exorcist | 1.6.0 |
+| | | Herald | 1.4.0 |
+| | | Coven | 1.7.0 |
+| | | Masquerade | 1.10.0 |
+| | | Aether | 1.10.0 |
+| | | Reaver | 1.9.0 |
+| | | Revenant | 1.9.0 |
+| | | Slumber | 0.13.0 |
+| | | Canopy | 1.6.0 |
+| | | Leyline | 1.4.0 |
+| | | Hallmark | 1.3.0 |
+| | | BellOfSilence | 1.5.0 |
+| | | Aeolus | 1.5.0 |
+| | | Temper | 2.2.0 |
+| | | Shroom | 1.4.0 |
+| | | Rift | 1.4.0 |
+| | | Fracture | 1.3.0 |
+| | | Tumbler | 1.2.0 |
+| | | Dwindling | 1.5.0 |
+| | | Augur | 2.3.0 |
+| | | Puppeteer | 1.6.0 |
 | | |  |  |
-| | | Atlas | 1.8.0 |
-| | | Cataclysm | 1.3.0 |
+| | | Atlas | 1.9.0 |
+| | | Cataclysm | 1.4.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.5.0 | Behemoth | 1.11.0 |
-| Loudmark | 1.6.0 | | |
-| Apothecary | 1.4.0 | | |
-| Masonry | 1.14.0 | | |
-| Hollow | 1.13.0 | | |
-| Pan71 | 1.7.0 | Sieve | 1.9.0 |
-| Conjure | 1.14.0 | | |
+| DownmixCheck | 1.6.0 | Behemoth | 1.11.0 |
+| Loudmark | 1.7.0 | | |
+| Apothecary | 1.5.0 | | |
+| Masonry | 1.15.0 | | |
+| Hollow | 1.14.0 | | |
+| Pan71 | 1.8.0 | Sieve | 1.10.0 |
+| Conjure | 1.15.0 | | |
 | Scribe | 1.3.0 | | |
 
 ## Changelog
@@ -106,6 +106,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The window has a fifth card, V WHORL (Mix, Delay, Reverb, Pitch, Mod, Texture), and a second gear on the plate (left of the first) with a scrolling list of every other Whorl parameter: Delay Range and Time, Color and Motion, the alternate modes, the details, the tempo, the two LFOs, the follower, the random source and the 32 matrix amounts. Tail 14 s.
 - The 35 Whorl presets are in Slumber's list as "Whorl: ..." (the bed's Mix, Echo, Fog and Follow at 0 under them).
 - Tests (`t_slumber.cpp`): at Mix 0 it adds nothing, at Mix 60 its echo and reverb ring after the phrase (tail energy 79 against 0), the shared Freeze is finite, and every preset (the bed's and Whorl's) renders finite and bounded; the old checks pass; the stage costs nothing at its default.
+
+### Animations: toggle snap, value tick, choice slide, tab turn, preset flip, meter embers, level breath (66 plugins MINOR; 2026-11-24; compiled and drawn on Linux, the motion itself not seen running and not heard or used in a DAW)
+- **Kit change (`SkAnim.h`, new; `SkMotion.h`, `SkUI.h`, `SkRite.h`, `SkCantrip.h`, `SkProcessor.h`), always in the plugin's own colours, stopped when motion is off, a timer only while something moves:** **1 toggle snap** (a switch's knob springs across with a small overshoot and a ring leaves it: the Hand's pill, the Rite's tick box, the Cantrip's pixel box); **3 value tick** (the number beside a slider or dial hops up and brightens for 0.2 s when it changes: Hand rows and dials, Rite rows and dials); **4 choice slide** (the brass block of a button grid, or the glowing diamond of an option list, slides to the new choice); **6 tab turn** (a tab's underline grows from its middle, or the bookmark tab fills, in 0.15 s; the page fades in in 55 ms: twice as fast as the demo); **7 preset flip** (loading a preset sets a 0.8 s window in which every dial and slider glides slowly, 0.11 s time constant instead of 0.035, to its new place; the Cantrip bars slide too); **8 meter embers** (a Rite's output at full level throws sparks from the top of its ring); **9 level breath** (the motes behind the Hand's window rise 4.5 times faster at full level instead of 3.2, and its glow follows the level more).
+- Which ones where: Hands and Grand Hands 1 3 4 6 7 9, Rites 1 3 7 8, Cantrips 1 7. **2 seal press, 5 open ritual, 10 hit pulse and 11 idle life are not built.** The Rites have no choice or tab control of their own (a choice is a row), so they have no 4 and 6.
+- **Cataclysm calls `sk::motion::setIntensity (2.0f)`:** every one of these is twice as strong there (more overshoot, a bigger hop and ring, more and bigger sparks, a stronger breath).
+- **Standalones** (Masonry, Hollow, Apothecary, Pan71, Atlas, Loudmark, DownmixCheck, Upmix71, Matterize, Warband): 1 (pill switches: the knob springs and a ring leaves it, both styles), 3 (the dials of `FabKnob` and the mini sliders of Masonry, Hollow and Pan71), 4 (the segmented switches of Masonry, Pan71, Apothecary, Loudmark and Upmix71) in both styles; 7 (the preset bars of Upmix71's family, Matterize and Warband) and 8 (DownmixCheck's channel meters throw sparks at the clip line) in the Grimoire style only. Not done: the other mini sliders (Apothecary, Atlas), Warband's value rows, the other meters, and tab turns (no standalone has tabs worth it). Scribe and QuickSolo71 are unchanged.
+- Plugins: the 56 of "Tactile controls" and the ten standalones above.
 
 ### Tactile controls for the standalones: Masonry 1.14.0, Hollow 1.13.0, Apothecary 1.4.0, Pan71 1.7.0, Atlas 1.8.0, Loudmark 1.6.0, DownmixCheck 1.5.0, Upmix71 1.7.0, Scribe 1.3.0, Matterize 1.6.0, Warband 1.8.0 (2026-11-24; compiled and drawn on Linux, not heard)
 - The same three touches as the kit plugins (`SkTactile.h`), in each plugin's own colours: ten detents on the mini sliders (Warband's sliders too), a few runes off a dial held at its maximum (`FabKnob`, Matterize's knobs), four corner runes on the text buttons (the runes only in the Grimoire style; Classic keeps just the detents). The pill switches, segmented switches and Matterize's power button are left as they are. QuickSolo71 has no sliders, dials or buttons of this kind and is unchanged.

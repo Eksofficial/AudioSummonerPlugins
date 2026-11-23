@@ -129,7 +129,8 @@ namespace sk::rite
             const auto b = getLocalBounds().toFloat();
             const juce::Point<float> c (b.getCentreX(), 33.0f);
             const float R = 24.0f;
-            const float norm = juce::jlimit (0.0f, 1.0f, (float) valueToProportionOfLength (getValue()));
+            // a preset glides the dial slowly to its new place (preset flip, SkAnim.h); a drag follows the hand exactly
+            const float norm = juce::jlimit (0.0f, 1.0f, sk::motion::animate (*this, (float) valueToProportionOfLength (getValue()), 0.002f).v);
             const bool hot = isMouseOverOrDragging();
             const float from = -kPi * 0.75f, to = kPi * 0.75f;
 
@@ -186,15 +187,17 @@ namespace sk::rite
             // the value, in the middle
             g.setColour (hot ? P.ink : P.accent2.withAlpha (0.9f));
             const auto txt = valueFn ? valueFn (getValue()) : skc::formatValue (info, getValue());
+            vtick.changed (txt);   // value tick: the number hops and brightens when it changes
+            g.setColour (vtick.colour (hot ? P.ink : P.accent2.withAlpha (0.9f), P.ink));
             if (info.kind == 2 || valueFn)
             {
                 g.setFont (cinzel (choiceFont));
-                g.drawFittedText (valueFn ? txt : txt.toUpperCase(), juce::Rectangle<int> ((int) (c.x - choiceBoxW * 0.5f), (int) (c.y - 11), (int) choiceBoxW, 22), juce::Justification::centred, 2, 0.8f);
+                g.drawFittedText (valueFn ? txt : txt.toUpperCase(), juce::Rectangle<int> ((int) (c.x - choiceBoxW * 0.5f), (int) (c.y - 11 + vtick.offset()), (int) choiceBoxW, 22), juce::Justification::centred, 2, 0.8f);
             }
             else
             {
                 g.setFont (mono (txt.length() > 6 ? 8.5f : 10.0f, 0.0f));
-                g.drawText (txt, juce::Rectangle<float> (c.x - 22.0f, c.y - 7.0f, 44.0f, 14.0f), juce::Justification::centred, false);
+                g.drawText (txt, juce::Rectangle<float> (c.x - 22.0f, c.y - 7.0f + vtick.offset(), 44.0f, 14.0f), juce::Justification::centred, false);
             }
 
             g.setColour (hot ? P.ink : P.dim);
@@ -220,6 +223,7 @@ namespace sk::rite
         int index = 0;
         float ringOff = 0.0f;
         Ring ring;
+        sk::anim::ValueTick vtick { *this };
     };
 
     //==========================================================================
@@ -412,10 +416,11 @@ namespace sk::rite
             g.setFont (cinzel (11.0f).withExtraKerningFactor (0.08f));
             g.drawText (name.toUpperCase(), juce::Rectangle<float> (0.0f, 0.0f, 150.0f, b.getHeight()), juce::Justification::centredLeft, false);
             const float x0 = 156.0f, x1 = b.getWidth() - 64.0f;
-            const float norm = juce::jlimit (0.0f, 1.0f, (float) valueToProportionOfLength (getValue()));
+            const float real = juce::jlimit (0.0f, 1.0f, (float) valueToProportionOfLength (getValue()));
+            const float norm = juce::jlimit (0.0f, 1.0f, sk::motion::animate (*this, real, 0.002f).v);   // preset flip: a slow glide to a loaded preset
             // ten detents: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
             auto& tac = sk::tactile::of (*this);
-            tac.detents (norm, isMouseButtonDown());
+            tac.detents (real, isMouseButtonDown());
             sk::tactile::drawDetents (g, tac, x0, x1, b.getCentreY(), P.line, P.accent2);
             const float lift = tac.bump * 2.2f;
             g.setColour (P.line);
@@ -426,9 +431,11 @@ namespace sk::rite
             glow (g, { hx, b.getCentreY() - lift }, 8.0f, P.glow, hot ? 0.6f : 0.3f);
             g.setColour (P.accent2);
             g.fillEllipse (hx - 4.0f, b.getCentreY() - 4.0f - lift, 8.0f, 8.0f);
-            g.setColour (P.accent2);
+            const auto vt = skc::formatValue (info, getValue());
+            vtick.changed (vt);   // value tick
+            g.setColour (vtick.colour (P.accent2, P.ink));
             g.setFont (mono (10.0f, 0.0f));
-            g.drawText (skc::formatValue (info, getValue()), juce::Rectangle<float> (b.getWidth() - 62.0f, 0.0f, 62.0f, b.getHeight()), juce::Justification::centredRight, false);
+            g.drawText (vt, juce::Rectangle<float> (b.getWidth() - 62.0f, vtick.offset(), 62.0f, b.getHeight()), juce::Justification::centredRight, false);
         }
 
         // The painted track runs from x 156 to width - 64, so the value must follow THAT track, not JUCE's own slider track (the whole
@@ -455,6 +462,7 @@ namespace sk::rite
         const ParamInfo& info;
         juce::String name;
         std::unique_ptr<juce::SliderParameterAttachment> attachment;
+        sk::anim::ValueTick vtick { *this };
     };
 
     class ToggleRow : public juce::Button
@@ -479,16 +487,31 @@ namespace sk::rite
             const juce::Rectangle<float> box (156.0f, b.getCentreY() - 8.0f, 16.0f, 16.0f);
             g.setColour (P.line);
             g.drawRoundedRectangle (box, 3.0f, 1.2f);
-            if (getToggleState())
+            // toggle snap (SkAnim.h): the mark springs in (and overshoots a little) and a ring leaves the box
+            const bool on = getToggleState();
+            if (seen && on != wasOn) ring.fire();
+            wasOn = on; seen = true;
+            pop.to (on ? 1.0f : 0.0f);
+            const float sc = juce::jmax (0.0f, pop.get());
+            if (sc > 0.01f)
             {
-                glow (g, box.getCentre(), 12.0f, P.glow, 0.5f);
+                glow (g, box.getCentre(), 12.0f, P.glow, 0.5f * juce::jmin (1.0f, sc));
                 g.setColour (P.accent);
-                g.fillRoundedRectangle (box.reduced (4.0f), 2.0f);
+                g.fillRoundedRectangle (box.reduced (4.0f).withSizeKeepingCentre (8.0f * sc, 8.0f * sc), 2.0f);
+            }
+            if (ring.get() > 0.01f)
+            {
+                const float rr = 9.0f + (1.0f - ring.get()) * 10.0f * sk::anim::k();
+                g.setColour (P.accent.withAlpha (0.6f * ring.get()));
+                g.drawEllipse (box.getCentreX() - rr, box.getCentreY() - rr, rr * 2.0f, rr * 2.0f, 1.2f);
             }
         }
 
     private:
         std::unique_ptr<juce::ButtonParameterAttachment> attachment;
+        sk::anim::Spring pop { *this };
+        sk::anim::Pulse ring { *this, 0.55f };
+        bool wasOn = false, seen = false;
     };
 
     //==========================================================================
@@ -610,6 +633,10 @@ namespace sk::rite
         {
             drawBase (g);
             draw (g);
+            // meter embers (SkAnim.h): when the output runs hot the top of the ring throws sparks, in the plugin's own colours
+            const auto& P = pal();
+            embers.feed ({ kCx, kCy - kRing - 14.0f }, std::sqrt (proc.envAgo (0.0f, true)) * 1.4f);
+            embers.draw (g, P.accent2, P.glow);
         }
 
         void mouseDown (const juce::MouseEvent& e) override { stageDown (e.position, e); }
@@ -688,6 +715,7 @@ namespace sk::rite
         double time = 0.0;
         int dragIndex = -1;
         float dragStartValue = 0.0f;
+        sk::anim::Embers embers { *this };
 
     private:
         void timerCallback() override

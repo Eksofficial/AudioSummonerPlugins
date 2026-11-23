@@ -4,6 +4,7 @@
 #include <cmath>
 #include "SummonerKit/SkSigilUI.h"
 #include "SummonerKit/SkTactile.h"
+#include "SummonerKit/SkAnim.h"
 #include <functional>
 #include "Grimoire.h"
 #include "SkMotion.h"
@@ -123,10 +124,11 @@ public:
         if (grimoire::on())
         {
             grimoire::sigilKnob (g, { cx, cy }, R - 4.0f, pos, hot, false, accent);
-            g.setColour (fab::text);
+            const auto vtxt = juce::String (getValue(), decimals) + suffix;
+            vtick.changed (vtxt);   // value tick (SkAnim.h)
+            g.setColour (vtick.colour (fab::text, accent));
             g.setFont (fab::sans (11.0f, true));
-            g.drawText (juce::String (getValue(), decimals) + suffix,
-                        juce::Rectangle<float> (0.0f, 98.0f, w, 20.0f), juce::Justification::centred, false);
+            g.drawText (vtxt, juce::Rectangle<float> (0.0f, 98.0f + vtick.offset(), w, 20.0f), juce::Justification::centred, false);
             return;
         }
 
@@ -161,16 +163,18 @@ public:
                     cx + 22.0f * std::sin (endAngle), cy - 22.0f * std::cos (endAngle), 2.0f);
 
         // Value readout
-        g.setColour (fab::text);
+        const auto vtxt = juce::String (getValue(), decimals) + suffix;
+        vtick.changed (vtxt);   // value tick (SkAnim.h)
+        g.setColour (vtick.colour (fab::text, accent));
         g.setFont (fab::sans (11.0f, true));
-        g.drawText (juce::String (getValue(), decimals) + suffix,
-                    juce::Rectangle<float> (0.0f, 98.0f, w, 20.0f),
+        g.drawText (vtxt, juce::Rectangle<float> (0.0f, 98.0f + vtick.offset(), w, 20.0f),
                     juce::Justification::centred, false);
     }
 
     void setScale (float s) { scale = s; repaint(); }
 
 private:
+    sk::anim::ValueTick vtick { *this };
     float scale = 1.0f;
     static constexpr float startA = juce::MathConstants<float>::pi * 1.2f;
     static constexpr float endA   = juce::MathConstants<float>::pi * 2.8f;
@@ -202,11 +206,19 @@ public:
         const float pillW = 64.0f, pillH = 18.0f;
         const juce::Rectangle<float> pill (b.getRight() - pillW, b.getCentreY() - pillH * 0.5f, pillW, pillH);
         const bool on = getToggleState();
+        if (seen && on != wasOn) ring.fire();   // toggle snap (SkAnim.h): both styles get a ring; the Classic knob springs
+        wasOn = on; seen = true;
+        pos.to (on ? 1.0f : 0.0f);
 
         g.setColour (fab::dim);
         g.setFont (fab::caps (9.0f));
         fab::fitText (g, getButtonText(), b.withTrimmedRight (pillW + 12.0f),
                     juce::Justification::centredRight);
+        if (ring.get() > 0.01f)
+        {
+            g.setColour (accent.withAlpha (0.5f * ring.get()));
+            g.drawRoundedRectangle (pill.expanded ((1.0f - ring.get()) * 6.0f * sk::anim::k()), pillH * 0.5f + (1.0f - ring.get()) * 6.0f, 1.2f);
+        }
 
         if (grimoire::on())
         {
@@ -220,12 +232,15 @@ public:
         g.drawRoundedRectangle (pill.reduced (0.5f), pillH * 0.5f, 1.0f);
 
         const float kd = pillH - 6.0f;
-        const float kx = on ? pill.getRight() - 3.0f - kd : pill.getX() + 3.0f;
+        const float kx = pill.getX() + 3.0f + (pill.getWidth() - 6.0f - kd) * pos.get();
         g.setColour (on ? accent : fab::dim);
         g.fillEllipse (kx, pill.getY() + 3.0f, kd, kd);
     }
 
 private:
+    sk::anim::Spring pos { *this };
+    sk::anim::Pulse ring { *this, 0.55f };
+    bool wasOn = false, seen = false;
     const juce::Colour* accentRef;   // follows the style switch
 };
 
@@ -254,7 +269,8 @@ public:
         g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
 
         const auto half = b.getWidth() * 0.5f;
-        const juce::Rectangle<float> sel (b.getX() + half * (float) index, b.getY(), half, b.getHeight());
+        slide.to ((float) index);   // choice slide (SkAnim.h)
+        const juce::Rectangle<float> sel (b.getX() + half * juce::jlimit (0.0f, 1.0f, slide.get()), b.getY(), half, b.getHeight());
         g.setColour (acc.withAlpha (0.30f));
         g.fillRoundedRectangle (sel.reduced (1.5f), (b.getHeight() - 3.0f) * 0.5f);
         g.setColour (acc);
@@ -283,6 +299,7 @@ public:
 private:
     juce::String nameA, nameB;
     int index = 0;
+    sk::anim::Spring slide { *this, 1.3f };
     juce::ParameterAttachment attach;
 };
 
@@ -351,7 +368,7 @@ public:
         if ((float) e.x > (float) getWidth() - arrowsW)
         {
             const int step = (float) e.x < (float) getWidth() - arrowsW * 0.5f ? -1 : 1;
-            if (onSelect) onSelect ((index + step + n) % n);
+            { if (grimoire::on()) sk::motion::presetLoaded(); if (onSelect) onSelect ((index + step + n) % n); }
             return;
         }
         juce::PopupMenu m;
@@ -364,7 +381,7 @@ public:
                          {
                              if (safe == nullptr || result <= 0) return;
                              if (result >= 1000) { if (safe->onExtra) safe->onExtra (result); return; }
-                             if (safe->onSelect) safe->onSelect (result - 1);
+                             { if (grimoire::on()) sk::motion::presetLoaded(); if (safe->onSelect) safe->onSelect (result - 1); }
                          });
     }
 

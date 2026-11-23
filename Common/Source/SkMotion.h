@@ -17,6 +17,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <chrono>
 
 #ifndef SK_MOTION_CORE_ONLY
  #include <juce_gui_basics/juce_gui_basics.h>
@@ -48,6 +49,22 @@ namespace sk::motion
     inline void setReduced (bool r) { reducedFlag().store (r); saveReduced (r); }
     // true: animate. false: the user asked for less motion (everything snaps, nothing drifts).
     inline bool on() { return kMaster && ! reducedFlag().load (std::memory_order_relaxed); }
+
+    // How strong this plugin's animations are (1 = normal). Every plugin is its own binary, so a window sets its own:
+    // Cataclysm calls setIntensity (2.0f) and gets twice the overshoot, glow, sparks and breath (SkAnim.h).
+    inline std::atomic<float>& intensityRef() { static std::atomic<float> f { 1.0f }; return f; }
+    inline float intensity() { return intensityRef().load (std::memory_order_relaxed); }
+    inline void setIntensity (float v) { intensityRef().store (std::max (0.25f, std::min (4.0f, v))); }
+
+    // A preset has just been loaded (SkProcessor::applyPreset): for the next 0.8 s the dials and sliders glide slowly to their new places
+    inline std::atomic<int64_t>& presetClock()
+    {
+        static std::atomic<int64_t> t { -100000 };
+        return t;
+    }
+    inline int64_t nowMs() { return (int64_t) std::chrono::duration_cast<std::chrono::milliseconds> (std::chrono::steady_clock::now().time_since_epoch()).count(); }
+    inline void presetLoaded() { presetClock().store (nowMs()); }
+    inline bool presetRecent() { return nowMs() - presetClock().load() < 800; }
 
     //==========================================================================
     // Frame-rate independent glide toward a target (tau = time constant in seconds).
@@ -199,11 +216,11 @@ namespace sk::motion
             }
         }
 
-        void step (float dt, float energy, float tempo = 1.0f)
+        void step (float dt, float energy, float tempo = 1.0f, float breath = 2.2f)
         {
             dt *= tempo;
             const float e = std::min (1.0f, std::max (0.0f, energy));
-            const float boost = 1.0f + 2.2f * e;
+            const float boost = 1.0f + breath * e;   // (breath: how much the sound speeds the motes up)
             for (auto& a : m)
             {
                 a.phase += dt * (0.5f + 1.3f * a.speed * 20.0f * (style == Style::embers ? 0.7f : 1.0f));
@@ -295,7 +312,7 @@ namespace sk::motion
             last = now;
             bool moving = false;
             if (dragging) { e.v = target; e.primed = true; }
-            else moving |= e.step (target, dt, 0.035f, eps, anim);
+            else moving |= e.step (target, dt, presetRecent() ? 0.11f : 0.035f, eps, anim);   // a preset flip is a slow glide
             if (seen && anim && ! dragging && std::fabs (prop - lastProportion) > 0.004f) flash.fire();
             lastProportion = prop;
             moving |= hot.step (hovering, dt, anim);
@@ -568,7 +585,7 @@ namespace sk::motion
             if (hasGlow)
             {
                 const float br = 0.5f + 0.5f * std::sin (t * 0.9f);
-                const float a = 0.05f + 0.07f * br + 0.10f * energy + 0.25f * flash;
+                const float a = 0.05f + 0.07f * br + 0.18f * intensity() * energy + 0.25f * flash;
                 g.setGradientFill (juce::ColourGradient (col.withAlpha (a), glowC.x, glowC.y, col.withAlpha (0.0f), glowC.x + glowR, glowC.y, true));
                 g.fillEllipse (glowC.x - glowR, glowC.y - glowR, glowR * 2.0f, glowR * 2.0f);
             }
@@ -601,7 +618,7 @@ namespace sk::motion
             energy = e > energy ? e : approach (energy, e, dt, 0.35f);
             const auto b = getLocalBounds().toFloat();
             dirty (b);
-            motes.step (dt, energy, look.tempo);
+            motes.step (dt, energy, look.tempo, 4.5f * intensity());   // the level breath: the motes rise with the sound
             dirty (b);
             if (look.lightning)
             {

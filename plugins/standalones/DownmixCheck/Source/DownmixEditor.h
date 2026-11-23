@@ -117,6 +117,7 @@ private:
     void applyFix (int row, int slot);
     void updateVerdict();
     void drawMeters (juce::Graphics&);
+    sk::anim::Embers embers { *this };
     void drawAnalysis (juce::Graphics&);
     void drawGuardReadout (juce::Graphics&);
 

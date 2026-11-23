@@ -289,6 +289,8 @@ void DownmixCheckAudioProcessorEditor::drawMeters (juce::Graphics& g)
             g.setColour (col);
             g.fillRoundedRectangle (bar.reduced (4.0f, 0.0f).withTop (bar.getBottom() - h * rms), 2.0f);
         }
+        if (grimoire::on())   // meter embers (SkAnim.h): a channel at the clip line throws sparks
+            embers.feed ({ cx, bar.getBottom() - h * pk - 2.0f }, an.inPeakDb[ch] > -1.0f ? 1.0f : 0.0f, 0.0f, -1.0f, ch);
         if (pk > 0.002f)
         {
             g.setColour (an.inPeakDb[ch] > -0.5f ? fab::amber : fab::text);
@@ -305,6 +307,7 @@ void DownmixCheckAudioProcessorEditor::drawMeters (juce::Graphics& g)
                     juce::Justification::centred, false);
     }
 
+    if (grimoire::on()) embers.draw (g, fab::amber, fab::text);
     g.setColour (gone != 0 ? fab::amber : fab::dim);
     g.setFont (fab::sans (9.0f));
     g.drawText (gone != 0 ? "Amber names: cancel against another channel in this fold-down"

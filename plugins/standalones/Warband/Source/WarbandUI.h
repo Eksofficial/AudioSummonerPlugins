@@ -9,6 +9,7 @@
 #include "SkText.h"
 #include "SkMotion.h"
 #include "SummonerKit/SkTactile.h"
+#include "SummonerKit/SkAnim.h"
 #include "SummonerKit/SkSigilUI.h"
 
 #if __has_include ("BinaryData.h")
@@ -284,14 +285,27 @@ private:
         {
             const auto b = getLocalBounds().toFloat().reduced (0.5f);
             const bool on = getToggleState();
+            if (seen && on != wasOn) ring.fire();   // toggle snap (SkAnim.h)
+            wasOn = on; seen = true;
+            pos.to (on ? 1.0f : 0.0f);
             g.setColour (on ? wt::brass.withAlpha (0.35f) : wt::panel);
             g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
             g.setColour (on ? wt::brass : (over ? wt::dim : wt::border));
             g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
             const float d = b.getHeight() - 6.0f;
+            const float kx = b.getX() + 3.0f + (b.getWidth() - 6.0f - d) * pos.get();
+            if (ring.get() > 0.01f)
+            {
+                const float rr = d * 0.5f + (1.0f - ring.get()) * 9.0f * sk::anim::k();
+                g.setColour (wt::brass.withAlpha (0.6f * ring.get()));
+                g.drawEllipse (kx + d * 0.5f - rr, b.getCentreY() - rr, rr * 2.0f, rr * 2.0f, 1.2f);
+            }
             g.setColour (on ? wt::brass : wt::dim);
-            g.fillEllipse (on ? b.getRight() - 3.0f - d : b.getX() + 3.0f, b.getY() + 3.0f, d, d);
+            g.fillEllipse (kx, b.getY() + 3.0f, d, d);
         }
+        sk::anim::Spring pos { *this };
+        sk::anim::Pulse ring { *this, 0.55f };
+        bool wasOn = false, seen = false;
     };
 
     juce::String label;
@@ -439,7 +453,7 @@ public:
         {
             const int step = e.x < 34 ? -1 : 1;
             const int from = juce::isPositiveAndBelow (index, n) ? index : (step > 0 ? -1 : 0);
-            if (onSelect) onSelect ((from + step + n) % n);
+            { if (grimoire::on()) sk::motion::presetLoaded(); if (onSelect) onSelect ((from + step + n) % n); }
             return;
         }
 
@@ -480,7 +494,7 @@ private:
         else if (result == kSaveOver) { proc.saveUserPreset (proc.presetName (cur)); repaint(); }
         else if (result == kDelete) confirmDelete (cur);
         else if (result == kReveal) { auto f = proc.userPresetFolder(); f.createDirectory(); f.startAsProcess(); }
-        else if (onSelect) onSelect (result - 1);
+        else { if (grimoire::on()) sk::motion::presetLoaded(); if (onSelect) onSelect (result - 1); }
     }
 
     void askName()

@@ -53,9 +53,10 @@ public:
         g.setColour (fab::dim);
         g.setFont (fab::caps (9.0f));
         fab::fitText (g, label, b.withHeight (14.0f).withTrimmedRight (valueW), juce::Justification::centredLeft);   // label gives way to the value
-        g.setColour (fab::text);
+        vtick.changed (valueText);   // value tick (SkAnim.h)
+        g.setColour (vtick.colour (fab::text, *accentRef));
         g.setFont (valueFont);
-        g.drawText (valueText, b.withHeight (14.0f), juce::Justification::centredRight, false);
+        g.drawText (valueText, b.withHeight (14.0f).translated (0.0f, vtick.offset()), juce::Justification::centredRight, false);
         const float y = b.getBottom() - 7.0f, x0 = b.getX() + 4.0f, x1 = b.getRight() - 4.0f;
         // ten detents: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
         auto& tac = sk::tactile::of (*this);
@@ -72,6 +73,7 @@ public:
         g.fillEllipse (xv - 5.0f, y - 5.0f - lift, 10.0f, 10.0f);
     }
 private:
+    sk::anim::ValueTick vtick { *this };
     juce::String label, suffix;
     int decimals;
     const juce::Colour* accentRef;
@@ -96,7 +98,8 @@ public:
         g.fillRoundedRectangle (b, r);
         g.setColour (fab::border);
         g.drawRoundedRectangle (b, r, 1.0f);
-        const juce::Rectangle<float> sel (b.getX() + seg * (float) index, b.getY(), seg, b.getHeight());
+        slide.to ((float) index);   // choice slide (SkAnim.h)
+        const juce::Rectangle<float> sel (b.getX() + seg * juce::jlimit (0.0f, (float) names.size() - 1.0f, slide.get()), b.getY(), seg, b.getHeight());
         g.setColour (acc.withAlpha (0.30f));
         g.fillRoundedRectangle (sel.reduced (1.5f), r - 1.5f);
         g.setColour (acc);
@@ -116,6 +119,7 @@ public:
 private:
     juce::StringArray names;
     int index = 0;
+    sk::anim::Spring slide { *this, 1.3f };
     juce::ParameterAttachment attach;
 };
 

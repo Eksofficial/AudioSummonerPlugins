@@ -67,9 +67,10 @@ public:
         g.setColour (fab::dim);
         g.setFont (fab::caps (9.0f));
         fab::fitText (g, label, b.withHeight (14.0f).withTrimmedRight (valueW), juce::Justification::centredLeft);   // label gives way to the value
-        g.setColour (fab::text);
+        vtick.changed (valueText);   // value tick (SkAnim.h)
+        g.setColour (vtick.colour (fab::text, *accentRef));
         g.setFont (valueFont);
-        g.drawText (valueText, b.withHeight (14.0f), juce::Justification::centredRight, false);
+        g.drawText (valueText, b.withHeight (14.0f).translated (0.0f, vtick.offset()), juce::Justification::centredRight, false);
         const float y = b.getBottom() - 7.0f, x0 = b.getX() + 4.0f, x1 = b.getRight() - 4.0f;
         // ten detents: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
         auto& tac = sk::tactile::of (*this);
@@ -86,6 +87,7 @@ public:
         g.fillEllipse (xv - 5.0f, y - 5.0f - lift, 10.0f, 10.0f);
     }
 private:
+    sk::anim::ValueTick vtick { *this };
     juce::String label, suffix;
     int decimals;
     const juce::Colour* accentRef;

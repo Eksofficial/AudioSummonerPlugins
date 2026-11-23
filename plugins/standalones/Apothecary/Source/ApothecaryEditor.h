@@ -163,7 +163,8 @@ public:
         g.fillRoundedRectangle (b, r);
         g.setColour (fab::border);
         g.drawRoundedRectangle (b, r, 1.0f);
-        const juce::Rectangle<float> sel (b.getX() + seg * (float) index, b.getY(), seg, b.getHeight());
+        slide.to ((float) index);   // choice slide (SkAnim.h)
+        const juce::Rectangle<float> sel (b.getX() + seg * juce::jlimit (0.0f, (float) names.size() - 1.0f, slide.get()), b.getY(), seg, b.getHeight());
         g.setColour (acc.withAlpha (0.30f));
         g.fillRoundedRectangle (sel.reduced (1.5f), juce::jmax (1.0f, r - 1.5f));
         g.setColour (acc);
@@ -187,6 +188,7 @@ private:
     juce::StringArray names;
     juce::String caption;
     int index = 0;
+    sk::anim::Spring slide { *this, 1.3f };
     juce::ParameterAttachment attach;
 };
 

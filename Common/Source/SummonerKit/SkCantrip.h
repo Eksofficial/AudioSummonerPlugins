@@ -7,6 +7,7 @@
 // The engine side is the same Summoner Kit processor as the big plugins.
 
 #include "SkUI.h"
+#include "SkAnim.h"
 #include "SkRenderer.h"
 #include <map>
 
@@ -395,7 +396,10 @@ namespace sk::cantrip
             {
                 g.setColour (P.well); g.fillRect (bx, 3, 16, 16);
                 g.setColour (P.edge); g.drawRect (bx, 3, 16, 16, 2);
-                if (v > 0.5f) { g.setColour (P.gold); g.fillRect (bx + 5, 8, 6, 6); }
+                // toggle snap (SkAnim.h): the mark pops in with a small overshoot, in steps of a pixel
+                mark.to (v > 0.5f ? 1.0f : 0.0f);
+                const int ms = (int) std::lround (6.0f * juce::jmax (0.0f, mark.get()));
+                if (ms > 0) { g.setColour (P.gold); g.fillRect (bx + 8 - ms / 2, 11 - ms / 2, ms, ms); }
             }
             else
             {
@@ -404,7 +408,9 @@ namespace sk::cantrip
                 const float n = prm != nullptr ? prm->getValue() : 0.0f;
                 g.setColour (P.well); g.fillRect (bx, 6, barW, 10);
                 g.setColour (P.edge); g.drawRect (bx - 2, 4, barW + 4, 14, 2);
-                const int fw = (int) std::lround ((barW) * n);
+                // preset flip (SkAnim.h): a loaded preset (a big jump) slides the bar to its new length; a drag follows exactly
+                if (dragging || (! sk::motion::presetRecent() && std::abs (n - fillPos.get()) < 0.15f)) fillPos.snap (n); else fillPos.to (n);
+                const int fw = (int) std::lround ((barW) * juce::jlimit (0.0f, 1.0f, fillPos.get()));
                 g.setColour (P.gold); g.fillRect (bx, 6, fw, 10);
                 g.setColour (P.gold.brighter (0.5f)); g.fillRect (bx, 6, fw, 2);
                 // notches every 8 px, like a gauge
@@ -478,6 +484,7 @@ namespace sk::cantrip
         int index;
         juce::String name;
         bool hover = false, dragging = false;
+        sk::anim::Spring mark { *this }, fillPos { *this, 0.8f };
     };
 
     //==========================================================================

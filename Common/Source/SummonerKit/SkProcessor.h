@@ -791,6 +791,7 @@ namespace sk
         {
             if (! juce::isPositiveAndBelow (index, numPresets())) return;
             dipRequest.store (true);
+            sk::motion::presetLoaded();   // the dials glide slowly to the new preset (SkMotion.h)
             const bool user = isUserPreset (index);
             const auto v = user ? userValues[(size_t) (index - numFactoryPresets())] : presetValues (T::presets()[(size_t) index], T::params(), N);
             for (int i = 0; i < N; ++i)

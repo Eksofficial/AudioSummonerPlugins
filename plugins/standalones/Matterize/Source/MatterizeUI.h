@@ -474,7 +474,7 @@ public:
         {
             const int step = (x < w - arrowsW * 0.5f) ? -1 : 1;
             const int next = (index + step + mz::kNumPresets) % mz::kNumPresets;
-            if (onSelect) onSelect (next);
+            { if (grimoire::on()) sk::motion::presetLoaded(); if (onSelect) onSelect (next); }
             return;
         }
 
@@ -493,7 +493,7 @@ public:
                             {
                                 if (safe == nullptr || result <= 0) return;
                                 if (result >= 1000) { if (safe->onExtra) safe->onExtra (result); return; }
-                                if (safe->onSelect) safe->onSelect (result - 1);
+                                { if (grimoire::on()) sk::motion::presetLoaded(); if (safe->onSelect) safe->onSelect (result - 1); }
                             });
     }
 

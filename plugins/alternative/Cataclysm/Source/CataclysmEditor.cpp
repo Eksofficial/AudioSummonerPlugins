@@ -301,6 +301,7 @@ CataclysmEditor::CataclysmEditor (CataclysmProcessor& p)
                    "CATACLYSM", "BASS AND SUB", { "BASS" }, sk::ui::Emblem::bolt, 3, "BOOK III", 3, 4 }),
       typed (p), map (p)
 {
+    sk::motion::setIntensity (2.0f);   // the animations (SkAnim.h) are twice as strong here: more overshoot, hop, rings, sparks and breath
     setMap (map);
     setTightRows();
 

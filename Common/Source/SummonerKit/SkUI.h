@@ -20,6 +20,7 @@
 #include "Grimoire.h"
 #include "SkMotion.h"
 #include "SkTactile.h"
+#include "SkAnim.h"
 #include "SkParams.h"
 #include "SkProcessor.h"
 
@@ -829,11 +830,12 @@ namespace sk::ui
             slider.setTooltip (getTooltip());
             slider.setSliderStyle (juce::Slider::LinearHorizontal);
             slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-            slider.onValueChange = [this] { repaint(); };
+            slider.onValueChange = [this] { vtick.changed (skc::formatValue (info, slider.getValue())); repaint(); };
             addAndMakeVisible (slider);
             attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), slider, nullptr);
             slider.setDoubleClickReturnValue (true, info.def);
             sk::motion::SliderFeel::attach (slider);   // shift = fine
+            vtick.last = skc::formatValue (info, slider.getValue());
         }
 
         // click the value to type it
@@ -883,7 +885,8 @@ namespace sk::ui
                 else
                 {
                     g.setFont (skc::sans (11.5f, true));
-                    g.drawText (skc::formatValue (info, slider.getValue()), getWidth() - valueW, 0, valueW, 15, juce::Justification::centredRight, false);
+                    g.setColour (vtick.colour (skc::text, skc::brass.brighter (0.5f)));   // value tick (SkAnim.h): it hops and brightens when it changes
+                    g.drawText (skc::formatValue (info, slider.getValue()), getWidth() - valueW, (int) vtick.offset(), valueW, 15, juce::Justification::centredRight, false);
                 }
                 return;
             }
@@ -899,7 +902,8 @@ namespace sk::ui
             else
             {
                 g.setFont (skc::sans (11.5f, true));
-                g.drawText (skc::formatValue (info, slider.getValue()), getWidth() - valueW, 0, valueW, getHeight(),
+                g.setColour (vtick.colour (skc::text, skc::brass.brighter (0.5f)));
+                g.drawText (skc::formatValue (info, slider.getValue()), getWidth() - valueW, (int) vtick.offset(), valueW, getHeight(),
                             juce::Justification::centredRight, false);
             }
         }
@@ -941,6 +945,7 @@ namespace sk::ui
         int linkIndex = 0;
         float linkOff = 0.0f;
         LinkRing linkRing;
+        sk::anim::ValueTick vtick { *this };
     };
 
     //==========================================================================
@@ -975,14 +980,27 @@ namespace sk::ui
             {
                 const auto b = getLocalBounds().toFloat().reduced (0.5f);
                 const bool on = getToggleState();
+                if (seen && on != wasOn) ring.fire();   // toggle snap (SkAnim.h): the knob springs across and a ring leaves it
+                wasOn = on; seen = true;
+                pos.to (on ? 1.0f : 0.0f);
                 g.setColour (on ? skc::brass.withAlpha (0.35f) : skc::panel);
                 g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
                 g.setColour (on ? skc::brass : (over ? skc::dim : skc::border));
                 g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
                 const float d = b.getHeight() - 6.0f;
+                const float kx = b.getX() + 3.0f + (b.getWidth() - 6.0f - d) * pos.get();
+                if (ring.get() > 0.01f)
+                {
+                    const float rr = d * 0.5f + (1.0f - ring.get()) * 9.0f * sk::anim::k();
+                    g.setColour (skc::brass.withAlpha (0.6f * ring.get()));
+                    g.drawEllipse (kx + d * 0.5f - rr, b.getCentreY() - rr, rr * 2.0f, rr * 2.0f, 1.2f);
+                }
                 g.setColour (on ? skc::brass : skc::dim);
-                g.fillEllipse (on ? b.getRight() - 3.0f - d : b.getX() + 3.0f, b.getY() + 3.0f, d, d);
+                g.fillEllipse (kx, b.getY() + 3.0f, d, d);
             }
+            sk::anim::Spring pos { *this };
+            sk::anim::Pulse ring { *this, 0.55f };
+            bool wasOn = false, seen = false;
         };
 
         juce::String label;
@@ -1020,10 +1038,21 @@ namespace sk::ui
         // the wide Hand's option list: a diamond, the name and a hairline under each, instead of buttons
         void setListStyle (bool on) { if (on != listStyle) { listStyle = on; repaint(); } }
 
+        // where the mark of the choice is now, as a (fractional) cell index: it slides from the old choice to the new (choice slide, SkAnim.h)
+        juce::Rectangle<float> slideRect (float fi, int n) const
+        {
+            fi = juce::jlimit (0.0f, (float) juce::jmax (0, n - 1), fi);
+            const int i0 = (int) std::floor (fi), i1 = juce::jmin (n - 1, i0 + 1);
+            const float f = fi - (float) i0;
+            const auto a = cell (i0).toFloat(), b = cell (i1).toFloat();
+            return { a.getX() + (b.getX() - a.getX()) * f, a.getY() + (b.getY() - a.getY()) * f, a.getWidth(), a.getHeight() };
+        }
+
         void paint (juce::Graphics& g) override
         {
             const int sel = current();
             const int n = proc.info (idx).numChoices;
+            slide.to ((float) sel);
             if (listStyle)
             {
                 for (int i = 0; i < n; ++i)
@@ -1033,7 +1062,14 @@ namespace sk::ui
                     const auto c = juce::Point<float> (r.getX() + 8.0f, r.getCentreY());
                     juce::Path d;
                     d.addQuadrilateral (c.x, c.y - 4.0f, c.x + 4.0f, c.y, c.x, c.y + 4.0f, c.x - 4.0f, c.y);
-                    if (on) { g.setColour (skc::brass.withAlpha (0.35f)); g.fillEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f); g.setColour (skc::brass); g.fillPath (d); }
+                    if (on)
+                    {
+                        const auto m = slideRect (slide.get(), n);   // the glowing diamond travels
+                        const juce::Point<float> mc (m.getX() + 8.0f, m.getCentreY());
+                        juce::Path md;
+                        md.addQuadrilateral (mc.x, mc.y - 4.0f, mc.x + 4.0f, mc.y, mc.x, mc.y + 4.0f, mc.x - 4.0f, mc.y);
+                        g.setColour (skc::brass.withAlpha (0.35f)); g.fillEllipse (mc.x - 8.0f, mc.y - 8.0f, 16.0f, 16.0f); g.setColour (skc::brass); g.fillPath (md);
+                    }
                     else { g.setColour (i == hover ? skc::dim : skc::border); g.strokePath (d, juce::PathStrokeType (1.0f)); }
                     g.setColour (on ? skc::text : (i == hover ? skc::text.withAlpha (0.8f) : skc::dim));
                     g.setFont (grimoire::on() ? grimoire::display (14.0f) : skc::sans (11.5f, on));
@@ -1043,17 +1079,24 @@ namespace sk::ui
                 }
                 return;
             }
+            const float rad = skc::codex ? 1.5f : 4.0f;
             for (int i = 0; i < n; ++i)
             {
                 const auto r = cell (i).toFloat().reduced (2.0f);
-                const bool on = i == sel;
-                const float rad = skc::codex ? 1.5f : 4.0f;
-                g.setColour (on ? skc::brass : skc::panel);
+                g.setColour (skc::panel);
                 g.fillRoundedRectangle (r, rad);
-                g.setColour (on ? skc::brass : (i == hover ? skc::dim : skc::border));
+                g.setColour (i == sel ? skc::brass : (i == hover ? skc::dim : skc::border));
                 g.drawRoundedRectangle (r, rad, 1.0f);
-                g.setColour (on ? skc::bg : skc::dim);
-                g.setFont (skc::sans (10.5f, on));
+            }
+            const auto hl = slideRect (slide.get(), n).reduced (2.0f);   // the brass block slides to the new choice
+            g.setColour (skc::brass);
+            g.fillRoundedRectangle (hl, rad);
+            for (int i = 0; i < n; ++i)
+            {
+                const auto r = cell (i).toFloat().reduced (2.0f);
+                const float ov = juce::jlimit (0.0f, 1.0f, 1.0f - std::hypot ((hl.getX() - r.getX()) / juce::jmax (1.0f, r.getWidth()), (hl.getY() - r.getY()) / juce::jmax (1.0f, r.getHeight())) * 1.6f);
+                g.setColour (skc::dim.interpolatedWith (skc::bg, ov));
+                g.setFont (skc::sans (10.5f, i == sel));
                 g.drawFittedText (skc::tr (proc.info (idx).choices[i]), r.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.75f);
             }
             if (note.isNotEmpty())
@@ -1098,6 +1141,7 @@ namespace sk::ui
         int idx, cols, hover = -1;
         bool listStyle = false;
         juce::String note;
+        sk::anim::Spring slide { *this, 1.3f };
     };
 
     //==========================================================================
@@ -1248,25 +1292,27 @@ namespace sk::ui
         {
             const auto b = getLocalBounds().toFloat().reduced (0.5f);
             const bool on = getToggleState();
+            if (tab) turn.to (on ? 1.0f : 0.0f);   // tab turn (SkAnim.h): the underline grows from the middle, in 0.15 s
+            const float tu = turn.get();
             if (! tab) corners.set (over, down);   // four small runes in the corners wake on hover (SkTactile.h); drawn last
             juce::ScopeGuard cornersLast { [&] { if (! tab) corners.paint (g, b, skc::dim, skc::brass, on); } };
             if (tab && skc::codex)
             {
                 // Batch II bookmark tabs
                 const auto t = b.reduced (1.5f, 0.0f);
-                if (on)
-                {
-                    juce::Path m;
-                    m.addRoundedRectangle (t.getX(), t.getY(), t.getWidth(), t.getHeight(), 3.0f, 3.0f, true, true, false, false);
-                    g.setColour (skc::brass);
-                    g.fillPath (m);
-                }
-                else
+                if (tu < 0.999f)
                 {
                     g.setColour (over ? skc::brass.withAlpha (0.14f) : skc::panel);
                     g.fillRoundedRectangle (t.withTrimmedTop (3.0f), 2.0f);
                 }
-                g.setColour (on ? skc::bg : (over ? skc::text : skc::dim));
+                if (tu > 0.001f)
+                {
+                    juce::Path m;
+                    m.addRoundedRectangle (t.getX(), t.getY() + 3.0f * (1.0f - tu), t.getWidth(), t.getHeight() - 3.0f * (1.0f - tu), 3.0f, 3.0f, true, true, false, false);
+                    g.setColour (skc::brass.withAlpha (tu));
+                    g.fillPath (m);
+                }
+                g.setColour ((over ? skc::text : skc::dim).interpolatedWith (skc::bg, tu));
                 g.setFont (grimoire::on() ? grimoire::display (12.5f) : skc::title (10.5f));
                 g.drawFittedText (skc::tr (getButtonText()), t.toNearestInt(), juce::Justification::centred, 1, 0.7f);
                 return;
@@ -1282,7 +1328,7 @@ namespace sk::ui
                     g.drawFittedText (skc::tr (getButtonText()), b.reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.5f);
                 else
                     g.drawFittedText (skc::tr (getButtonText()), b.reduced (5.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
-                if (on) g.fillRect (b.getCentreX() - 14.0f, b.getBottom() - 2.0f, 28.0f, 2.0f);
+                if (tu > 0.001f) g.fillRect (b.getCentreX() - 14.0f * tu, b.getBottom() - 2.0f, 28.0f * tu, 2.0f);
                 return;
             }
             if (grimoire::on() && ! on)
@@ -1312,6 +1358,7 @@ namespace sk::ui
     private:
         bool tab;
         sk::tactile::CornerFx corners { *this };
+        sk::anim::Ramp turn { *this, 0.15f };
     };
 
     //==========================================================================
@@ -1328,7 +1375,7 @@ namespace sk::ui
             slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
             slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             slider.setMouseDragSensitivity (220);
-            slider.onValueChange = [this] { repaint(); };
+            slider.onValueChange = [this] { vtick.changed (skc::formatValue (info, slider.getValue())); repaint(); };
             addAndMakeVisible (slider);
             attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), slider, nullptr);
             slider.setDoubleClickReturnValue (true, info.def);
@@ -1354,9 +1401,9 @@ namespace sk::ui
             g.setColour (skc::text);
             g.setFont (grimoire::on() ? grimoire::display (14.0f) : skc::title (10.5f));
             g.drawFittedText (skc::tr (label), b.getX(), b.getBottom() - 32, b.getWidth(), 16, juce::Justification::centred, 1, 0.7f);
-            g.setColour (skc::brass);
+            g.setColour (vtick.colour (skc::brass, skc::brass.brighter (0.6f)));   // value tick (SkAnim.h)
             g.setFont (skc::sans (10.5f, true));
-            g.drawText (skc::formatValue (info, slider.getValue()), b.getX(), b.getBottom() - 16, b.getWidth(), 14,
+            g.drawText (skc::formatValue (info, slider.getValue()), b.getX(), b.getBottom() - 16 + (int) vtick.offset(), b.getWidth(), 14,
                         juce::Justification::centred, false);
         }
 
@@ -1401,6 +1448,7 @@ namespace sk::ui
         int linkIndex = 0;
         float linkOff = 0.0f;
         LinkRing linkRing;
+        sk::anim::ValueTick vtick { *this };
     };
 
     //==========================================================================
@@ -2352,9 +2400,9 @@ namespace sk::ui
                 tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
                 if (i != index) pages[(size_t) i].setVisible (false);
             }
-            // the new page fades in (90 ms)
+            // the new page fades in (55 ms, twice as fast as the tab turn demo)
             if (sk::motion::on() && started && ! pages[(size_t) index].isVisible())
-                juce::Desktop::getInstance().getAnimator().fadeIn (&pages[(size_t) index], 90);
+                juce::Desktop::getInstance().getAnimator().fadeIn (&pages[(size_t) index], 55);
             else
             {
                 pages[(size_t) index].setAlpha (1.0f);
