@@ -80,7 +80,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 1.4.6 |
 | | |  |  |
 | | | Atlas | 1.7.0 |
-| | | Cataclysm | 1.1.0 |
+| | | Cataclysm | 1.1.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.4.5 | Behemoth | 1.11.0 |
 | Loudmark | 1.5.5 | | |
@@ -92,6 +92,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Cataclysm 1.1.1: build fix (2026-11-23)
+- The wide Hand editor still had two `using sk::rite::...` lines from the Rite version (MSVC error C3083); removed.
 
 ### Slumber 0.10.0: Whorl is merged into it (2026-11-23; engine tested offline on synthetic sounds; the window change is NOT compiled (no JUCE here); not heard)
 - **Whorl is retired** (`retired/Whorl`, see its README entry) and is now Slumber's second stage: the bed (drone, loop, filter, resonator, echo, fog) feeds Whorl (delay, reverb, pitch, mod, texture, DJ filter, Motion, and its modulation matrix of two LFOs, a follower and a random source). Whorl's whole parameter table follows the bed's (ids `w_...`, names `Whorl ...`, 71 more parameters; `slm::params()`), its engine is `WhorlDsp.h` here. **Whorl's Mix starts at 0 and the stage is skipped while it is 0 and nothing in the matrix moves it (4 s of tail are kept), so a new Slumber sounds and costs what it did.** Freeze is shared: the bed's Freeze also freezes Whorl. The host tempo reaches Whorl.

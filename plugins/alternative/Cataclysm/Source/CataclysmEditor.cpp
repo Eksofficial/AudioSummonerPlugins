@@ -3,8 +3,6 @@
 #include <cmath>
 
 using namespace cat;
-using sk::rite::kPi;
-using sk::rite::kTwoPi;
 
 namespace
 {
