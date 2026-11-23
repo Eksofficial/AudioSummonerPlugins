@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.1.7 |
 | | | BellOfSilence | 1.3.8 |
 | | | Aeolus | 1.3.0 |
-| | | Temper | 1.1.8 |
+| | | Temper | 2.0.0 |
 | | | Shroom | 1.2.8 |
 | | | Rift | 1.2.0 |
 | | | Fracture | 1.0.4 |
@@ -92,6 +92,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.2.0 | | |
 
 ## Changelog
+
+### Temper 2.0.0: a spectral splitter on the Grand Hand (2026-11-23; engine tested offline on synthetic sounds; the window is NOT compiled (no JUCE here); not heard)
+- **What it does now:** it takes a sound apart in one of four ways after Bitwig's Spectral Suite (Transient, Freq, Loud, Harmonic Split; see `docs/CANTRIPS.md`) and lets you rebuild it with a Gain, Pan, Mute and Solo for each stream; **Export** gives each stream (of the mode you are in, or of all four) as its own file. The three-band transient shaper (and its Delta Listen, template Match, variations) is gone: the old plugin is in `retired/TemperOld`. Every parameter changed (MAJOR); the licence product is unchanged.
+- **Window:** the Grand Hand as a little handheld console (a pink body, a teal screen after the picture you sent): the plate is the screen with the four mode tabs, a spectrum coloured by stream and two tape reels; cards THE SPLIT, THE BLEND, THE EXPORT, and THE STREAMS (two units wide).
+- Tests: the streams add back to the input in every mode and quality (-300 dB); each mode puts the right thing in the right stream; Mix 0 is the input; 17 presets render; 1.3 % of a core at the finest setting. Delay 21 / 43 / 85 ms (reported).
 
 ### Cataclysm 1.1.1: build fix (2026-11-23)
 - The wide Hand editor still had two `using sk::rite::...` lines from the Rite version (MSVC error C3083); removed.

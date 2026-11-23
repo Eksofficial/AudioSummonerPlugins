@@ -11,7 +11,7 @@ struct TemperTraits
     static constexpr sk::lic::Product product = sk::lic::temper;
     static constexpr bool hasMemory = true;   // the sound the stems are rendered from is saved with the session
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
-    static constexpr int kCeilingParam = tpr::pCeiling;
+    static constexpr int kCeilingParam = -1;
     static const sk::ParamInfo* params() { return tpr::kParams; }
     static const std::vector<sk::Preset>& presets() { return tpr::presets(); }
     static const char* name() { return "Temper"; }
