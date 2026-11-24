@@ -165,7 +165,7 @@ void ReaverMap::paint (juce::Graphics& g)
     // the path
     const int swing = juce::roundToInt (param (pSwing));
     juce::Path path;
-    if (swing == sFlail)
+    if (isOrbit (swing))
     {
         const float rad = 0.7f + 0.25f * (std::hypot (param (pN1x), param (pN1y)) + std::hypot (param (pN2x), param (pN2y)));
         path.addEllipse (c.x - rad * kMetre, c.y - rad * kMetre, rad * 2.0f * kMetre, rad * 2.0f * kMetre);
@@ -185,7 +185,7 @@ void ReaverMap::paint (juce::Graphics& g)
     g.strokePath (path, juce::PathStrokeType (2.0f));
 
     // the control polygon and the nodes
-    if (swing != sFlail)
+    if (! isOrbit (swing))
     {
         g.setColour (dim.withAlpha (0.35f));
         for (int i = 0; i < 3; ++i)
@@ -312,8 +312,13 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
         plate (std::move (cg), r);
     };
     const int rowH = 24;
-    plate (std::make_unique<Caption> ("SWING"),       { 16, 8, 120, 18 });    list (pSwing,   { 12, 28, 130, rowH * 5 });
-    plate (std::make_unique<Caption> ("TRIGGER"),     { 156, 8, 100, 18 });   list (pTrigger, { 152, 28, 110, rowH * 3 });
+    plate (std::make_unique<Caption> ("SWING"),       { 16, 8, 120, 18 });
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pSwing, 2);   // ten swings, two columns
+        cg->setListStyle (true);
+        plate (std::move (cg), { 12, 28, 204, rowH * 5 });
+    }
+    plate (std::make_unique<Caption> ("TRIGGER"),     { 226, 8, 90, 18 });   list (pTrigger, { 222, 28, 100, rowH * 3 });
     {
         auto b = std::make_unique<sk::ui::TextButton> ("TEMPO SYNC");
         b->setTooltip (proc.paramHelp (pSync));
@@ -326,15 +331,21 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
                 prm->endChangeGesture();
             }
         };
-        syncButton = plate (std::move (b), { 152, 108, 110, 28 });
+        syncButton = plate (std::move (b), { 222, 108, 100, 28 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("SWING NOW");
-        b->setTooltip ("Start one swing now (in On Hit mode).");
+        b->setTooltip ("Start one swing now (in Manual mode this is the only way a swing starts; in On Hit mode it adds one).");
         b->onClick = [this] { typed.sendCommand (cmdFire); };
-        plate (std::move (b), { 152, 142, 110, 28 });
+        plate (std::move (b), { 222, 142, 100, 28 });
     }
-    plate (std::make_unique<Caption> ("NOTE LENGTH"), { 712, 8, 110, 18 });   list (pDiv, { 708, 28, 116, rowH * 6 });
+    divCaption = plate (std::make_unique<Caption> ("NOTE LENGTH (SYNC)"), { 712, 8, 140, 18 });
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pDiv, 1);
+        cg->setListStyle (true);
+        cg->setTooltip (proc.paramHelp (pDiv));
+        divGrid = plate (std::move (cg), { 708, 28, 116, rowH * 6 });
+    }
 
     // ---- the three cards
     const PV pv = [this] (int i) { return typed.getParam (i); };
@@ -351,9 +362,9 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
     };
 
     wideCard (0, "I TIMING", "when and how long", art (0));
-    row (0, pTime, "Swing time");
+    timeRow = row (0, pTime, "Swing time");
     row (0, pRest, "Rest");
-    row (0, pPos, "Position (Scrub)");
+    row (0, pPos, "Start offset");
     row (0, pSens, "Sensitivity");
     row (0, pHold, "Holdoff");
 
@@ -383,7 +394,12 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
 
 void ReaverEditor::tick()
 {
-    if (syncButton != nullptr) syncButton->setToggleState (typed.getParam (pSync) > 0.5f, juce::dontSendNotification);
+    const bool sync = typed.getParam (pSync) > 0.5f;
+    if (syncButton != nullptr) syncButton->setToggleState (sync, juce::dontSendNotification);
+    // Note Length only counts with Tempo Sync on; Swing Time only counts with it off
+    if (divGrid != nullptr) divGrid->setAlpha (sync ? 1.0f : 0.35f);
+    if (divCaption != nullptr) divCaption->setAlpha (sync ? 1.0f : 0.45f);
+    if (timeRow != nullptr) timeRow->setDimmed (sync, "Tempo Sync is on: Note Length sets it");
 }
 
 void ReaverEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

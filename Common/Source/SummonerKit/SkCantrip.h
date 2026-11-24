@@ -1016,7 +1016,8 @@ namespace sk::cantrip
         brand::Hook brandHook { *this };
         IconButton gearButton { "Settings", '*' }, helpButton { "Help", '?' };
         juce::TextButton licenseButton { "ENTER KEY" };   // shown only while the plugin is unlicensed
-        struct SoftTip : juce::TooltipWindow { SoftTip (juce::Component* parent, int delayMs) : juce::TooltipWindow (parent, delayMs) { setOpaque (false); } };   // opaque tips left a black box in a scaled window
+        // 1.x: the tip is a window of its own (no parent): as a child of the scaled editor it was painted under or over its neighbours and left blocks (Reaver, Vessel, Slumber)
+        struct SoftTip : juce::TooltipWindow { SoftTip (juce::Component*, int delayMs) : juce::TooltipWindow (nullptr, delayMs) {} };
         SoftTip tips;
         Scene* scene = nullptr;
         std::vector<std::unique_ptr<Bar>> bars;

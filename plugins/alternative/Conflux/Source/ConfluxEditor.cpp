@@ -2546,7 +2546,7 @@ void RitualPanel::onRoll()
 }
 
 //==============================================================================
-ConfluxEditor::ConfluxEditor (ConfluxProcessor& p) : proc (p), tips (this, 600), chip (p)
+ConfluxEditor::ConfluxEditor (ConfluxProcessor& p) : proc (p), tips (nullptr, 600), chip (p)
 {
     setLookAndFeel (&lnf);
     tips.setLookAndFeel (&lnf);

@@ -25,73 +25,73 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.5.0 | Gauntlet | 1.15.2 |
-| Upmix71 | 1.9.0 | Castbound | 1.15.2 |
-| Matterize | 1.7.1 | Leviathan | 1.13.2 |
-| Warband | 1.9.1 | Loot | 2.5.2 |
-| Beastiary | 1.16.2 | Lich | 1.21.2 |
-| Siegecraft | 2.5.2 |  |  |
-| Haunt | 1.4.1 | Portal | 1.18.1 |
-| Incant | 1.3.1 | Gnomicide | 1.9.2 |
-| Hearth | 1.5.1 | Mimic | 1.12.2 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.12.2 |
+| QuickSolo71 | 1.5.1 | Gauntlet | 1.15.3 |
+| Upmix71 | 1.9.1 | Castbound | 1.15.3 |
+| Matterize | 1.7.2 | Leviathan | 1.13.3 |
+| Warband | 1.9.2 | Loot | 2.5.3 |
+| Beastiary | 1.16.3 | Lich | 1.21.3 |
+| Siegecraft | 2.5.3 |  |  |
+| Haunt | 1.4.1 | Portal | 1.18.2 |
+| Incant | 1.3.1 | Gnomicide | 1.9.3 |
+| Hearth | 1.5.1 | Mimic | 1.12.3 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.9.2 |
-|  |  | Bramble | 1.6.2 |
+|  |  | GoblinGate | 1.9.3 |
+|  |  | Bramble | 1.6.3 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.10.2 |
-| Legion | 3.6.1 | Corruption | 1.11.2 |
-| Inferno | 1.6.0 | Congregation | 1.12.2 |
-| Liturgy | 1.13.2 | Ono | 1.10.2 |
-| Harbinger | 1.19.2 | Grindstone | 1.11.2 |
-| | | Tongues | 1.11.2 |
-| | | Ouroboros | 1.12.2 |
-| | | Farcall | 2.9.2 |
-| | | Penrose | 1.9.2 |
-| | | Changeling | 1.14.2 |
-| | | Wayfarer | 1.9.2 |
+|  |  | SirLongbody | 1.10.3 |
+| Legion | 3.6.2 | Corruption | 1.11.3 |
+| Inferno | 1.6.0 | Congregation | 1.12.3 |
+| Liturgy | 1.13.3 | Ono | 1.10.3 |
+| Harbinger | 1.19.3 | Grindstone | 1.11.3 |
+| | | Tongues | 1.11.3 |
+| | | Ouroboros | 1.12.3 |
+| | | Farcall | 2.9.3 |
+| | | Penrose | 1.9.3 |
+| | | Changeling | 1.14.3 |
+| | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.12.2 |
-| | | Plate | 1.10.2 |
-| | | Undercroft | 1.10.2 |
-| | | Conflux | 1.19.3 |
-| | | Vessel | 1.18.0 |
-| | | Exorcist | 1.6.2 |
-| | | Herald | 1.4.2 |
-| | | Coven | 1.7.2 |
-| | | Masquerade | 1.10.2 |
-| | | Aether | 1.10.2 |
-| | | Reaver | 1.9.2 |
-| | | Revenant | 1.9.2 |
-| | | Slumber | 0.13.2 |
-| | | Canopy | 1.7.1 |
-| | | Leyline | 1.4.2 |
-| | | Hallmark | 1.3.2 |
-| | | BellOfSilence | 1.5.2 |
-| | | Aeolus | 1.5.2 |
-| | | Temper | 2.2.2 |
-| | | Shroom | 1.5.1 |
-| | | Rift | 1.5.1 |
-| | | Fracture | 1.4.1 |
-| | | Tumbler | 1.2.2 |
-| | | Dwindling | 1.6.1 |
-| | | Shellshock | 1.0.1 |
-| | | Augur | 2.3.2 |
-| | | Puppeteer | 1.6.2 |
+| | | Quarrel | 1.12.3 |
+| | | Plate | 1.10.3 |
+| | | Undercroft | 1.10.3 |
+| | | Conflux | 1.19.4 |
+| | | Vessel | 1.18.1 |
+| | | Exorcist | 1.6.3 |
+| | | Herald | 1.4.3 |
+| | | Coven | 1.7.3 |
+| | | Masquerade | 1.10.3 |
+| | | Aether | 1.10.3 |
+| | | Reaver | 1.10.0 |
+| | | Revenant | 1.9.3 |
+| | | Slumber | 0.13.3 |
+| | | Canopy | 1.7.2 |
+| | | Leyline | 1.4.3 |
+| | | Hallmark | 1.3.3 |
+| | | BellOfSilence | 1.5.3 |
+| | | Aeolus | 1.5.3 |
+| | | Temper | 2.2.3 |
+| | | Shroom | 1.5.2 |
+| | | Rift | 1.5.2 |
+| | | Fracture | 1.4.2 |
+| | | Tumbler | 1.2.3 |
+| | | Dwindling | 1.6.2 |
+| | | Shellshock | 1.0.2 |
+| | | Augur | 2.3.3 |
+| | | Puppeteer | 1.6.3 |
 | | |  |  |
-| | | Atlas | 1.11.0 |
-| | | Cataclysm | 1.7.1 |
-| | | Orbit | 1.0.1 |
+| | | Atlas | 1.11.1 |
+| | | Cataclysm | 1.7.2 |
+| | | Orbit | 1.0.2 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.7.0 | Behemoth | 1.11.0 |
-| Loudmark | 1.7.1 | | |
-| Apothecary | 1.5.1 | | |
-| Masonry | 1.15.1 | | |
-| Hollow | 1.14.1 | | |
-| Pan71 | 1.8.1 | Sieve | 1.10.2 |
-| Conjure | 1.15.2 | | |
-| Scribe | 1.3.1 | | |
+| DownmixCheck | 1.7.1 | Behemoth | 1.11.0 |
+| Loudmark | 1.7.2 | | |
+| Apothecary | 1.5.2 | | |
+| Masonry | 1.15.2 | | |
+| Hollow | 1.14.2 | | |
+| Pan71 | 1.8.2 | Sieve | 1.10.3 |
+| Conjure | 1.15.3 | | |
+| Scribe | 1.3.2 | | |
 
 ## Changelog
 
@@ -118,6 +118,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Atlas has its own window** (not the kit's), so it got its own UNLICENSED button beside the help button (a click opens the same key dialog). While adding it I found and fixed a crash when the window opens: `resized()` ran from `setSize` in the constructor and read a panel that did not exist yet (seen in the Linux harness; it may have crashed some hosts too).
 - **Existing builds are not gated:** a zip made before this change (the ones in the download bucket now) never asks for a key; run a Build All and upload it before these are sold. The site's `keys.js` has the same product numbers.
 - Plugins: Canopy 1.7.0, Cataclysm 1.5.0, Atlas 1.10.0, Legion 3.6.0, Portal 1.18.0, Rift 1.5.0, Shroom 1.5.0, Fracture 1.4.0, Dwindling 1.6.0.
+
+### Reaver 1.10.0 and a tooltip window of its own (kit PATCH, about 65 plugins) (2026-11-24; engine tested offline on synthetic sounds; the window drawn on Linux; not heard, not tried in a host)
+- **Hover tips are a window of their own now** (`sk::help::TooltipWindow`, the Rite and Cantrip `SoftTip`, Conflux): no parent, so they are no longer painted as a child of the scaled editor, where the cards and rows around them drew over or under them and left blocks and cut text (seen on Reaver, Vessel, Slumber). Not seen in a host yet.
+- **Reaver: Scrub is gone.** Trigger is Loop, On Hit or **Manual** (a swing starts only on SWING NOW); the old Position (Scrub) slider is **Start Offset** (default 0): every swing starts that far along the path and covers the rest in the same Swing Time. Old sessions that had Scrub load as Manual.
+- **Reaver in 5.1, 7.1 and quad:** on those tracks the wet is panned round the speakers to where the swing is (front to back, left to right; Doppler, weight and edge stay), the dry stays in the front pair. Test: a swing that starts behind on the left ends on the right, in Ls and then R / Rs. Stereo and headphones are unchanged. (If you meant a rendered file export: there is none; say so.)
+- **Five new swings:** Hammer (a slow lift, a fast drop that stops dead), Whip (a long wind-up and a flick), Thrust (fast out, easing in), Whirl (circles you two and a half times), Scythe (a smooth wide arc); the Swing list is two columns. **25 new presets** (hammers, whips, thrusts, whirls, scythes, fly-bys, combos, synced loops; Scrub Pad is now Manual Pad).
+- **Tempo Sync is clearer:** Note Length (list and caption) is dimmed while Tempo Sync is off and its tip says it only works with Tempo Sync on; the Swing time row is dimmed and says "Tempo Sync is on: Note Length sets it" while it is on.
 
 ### Cataclysm 1.7.1: a second Hand instead of a crowded gear (2026-11-24; the window drawn on Linux; not compiled in a host)
 - The gear popup is down to five rows (Filter follow, Top cut, Cavern time, Dry lows cut, Ceiling). The rest moved to a **second Hand**, switched from the plate with MAIN and MORE (like Legion's ARMY / CAMPAIGN): V THE NOTE (Fixed note, Fold to range, Quantize, Key), VI THE EAR (Range, Detect low-pass, Follow source, Window, Curve), VII THE TRIGGER (Trigger filter, band, width, level, Hit sensitivity) and VIII THE HIT (Hit attack, decay, sustain, Duck, Duck below, Duck release). Same parameters.

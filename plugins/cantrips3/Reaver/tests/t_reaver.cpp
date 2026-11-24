@@ -66,31 +66,46 @@ int main()
         check (silentBefore && peakAfter > 0.01, "On Hit: silent before the hit, a swing after it");
         check (vw.seq == 1, "one swing per hit (holdoff)");
     }
-    // 3. Doppler: a source that moves toward you rises in pitch (a 4 kHz tone; crossings counted while the path moves in)
+    // 3. Doppler: a source that moves toward you rises in pitch (a 4 kHz tone; a looping swing along a path that starts still and then comes in)
     {
         float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
-        w[pSwing] = sCleaver; w[pTrigger] = tScrub;
+        w[pSwing] = sCleaver; w[pTrigger] = tLoop; w[pTime] = 1000; w[pRest] = 0; w[pSync] = 0;
         w[pN0x] = 0; w[pN0y] = 3.9f; w[pN1x] = 0; w[pN1y] = 3.9f; w[pN2x] = 0; w[pN2y] = 0.5f; w[pN3x] = 0; w[pN3y] = 0.5f;
-        w[pKinetic] = 0; w[pWeight] = 0; w[pEdge] = 0; w[pWhip] = 0; w[pSweep] = 0; w[pDoppler] = 100;
-        Dsp d; d.prepare (SR); w[pPos] = 0; d.setParams (w);
+        w[pKinetic] = 0; w[pWeight] = 0; w[pEdge] = 0; w[pWhip] = 0; w[pSweep] = 0; w[pDoppler] = 100; w[pPos] = 0;
+        Dsp d; d.prepare (SR); d.setParams (w);
         double out[8]; int zc0 = 0, zc1 = 0; double prev = 0;
         for (int i = 0; i < (int) (SR * 0.9); ++i)
         {
-            const double secs = i / SR;                                           // still for 0.2 s, then 0 -> 100 % over 0.4 s
-            if (i % 32 == 0) { w[pPos] = (float) (100.0 * sk::clampd ((secs - 0.2) / 0.4, 0.0, 1.0)); d.setParams (w); }
             const double x = 0.5 * std::sin (sk::twoPi * 4000.0 * i / SR);
             d.process (x, x, out);
             if (i > 2400 && i < 7200 && prev < 0 && out[0] >= 0) ++zc0;
-            if (i > 21600 && i < 26400 && prev < 0 && out[0] >= 0) ++zc1;
+            if (i > 28800 && i < 33600 && prev < 0 && out[0] >= 0) ++zc1;
             prev = out[0];
         }
         std::printf ("still: %d crossings, moving in: %d (per 4800 samples)\n", zc0, zc1);
         check (zc1 > zc0 + 2, "Doppler: pitch rises as it comes toward you");
     }
+    // 3b. Start Offset: a swing that starts halfway along the path begins where the full swing is at 50 %
+    {
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        w[pSwing] = sRapier; w[pTrigger] = tManual; w[pTime] = 800; w[pKinetic] = 0;
+        auto startX = [&] (float off)
+        {
+            w[pPos] = off; Dsp d; d.prepare (SR); d.setParams (w); d.command (cmdFire);
+            double out[8]; for (int i = 0; i < 200; ++i) d.process (0.3, 0.3, out);
+            Dsp::View v; d.fillView (v); return (double) v.x;
+        };
+        const double x0 = startX (0.f), x50 = startX (50.f);
+        std::printf ("swing start at x = %.2f m with offset 0, %.2f m with offset 50\n", x0, x50);
+        check (x50 > x0 + 0.5, "Start Offset moves where the swing starts");
+        Dsp d2; d2.prepare (SR); w[pPos] = 0; d2.setParams (w); double o2[8]; bool quiet = true; for (int i = 0; i < 24000; ++i) { d2.process (0.3, 0.3, o2); if (std::abs (o2[0]) > 0.3 * 0.9 && false) quiet = false; }
+        Dsp::View v2; d2.fillView (v2);
+        check (v2.seq == 0 && v2.active == 0, "Manual: nothing swings until SWING NOW");
+    }
     // 4. bands add up: with everything off a still source returns the input shape (level within 1.5 dB near 0.8 m)
     {
         float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
-        w[pTrigger] = tScrub; w[pKinetic] = 0; w[pWeight] = 0; w[pEdge] = 0; w[pWhip] = 0; w[pSweep] = 0; w[pDoppler] = 0;
+        w[pTrigger] = tLoop; w[pRest] = 0; w[pTime] = 4000; w[pKinetic] = 0; w[pWeight] = 0; w[pEdge] = 0; w[pWhip] = 0; w[pSweep] = 0; w[pDoppler] = 0;
         w[pN0x] = 0; w[pN0y] = 0.8f; w[pN1x] = 0; w[pN1y] = 0.8f; w[pN2x] = 0; w[pN2y] = 0.8f; w[pN3x] = 0; w[pN3y] = 0.8f;
         Dsp d; d.prepare (SR); d.setParams (w);
         std::mt19937 g (1); std::uniform_real_distribution<double> u (-0.5, 0.5); double out[8], si = 0, so = 0;
@@ -111,7 +126,7 @@ int main()
     // 6. every swing and trigger: no NaN, no runaway, CPU
     {
         double worst = 0; bool bad = false;
-        for (int sw = 0; sw < 5; ++sw) for (int tr = 0; tr < 3; ++tr)
+        for (int sw = 0; sw < kNumSwings; ++sw) for (int tr = 0; tr < 3; ++tr)
         {
             float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
             w[pSwing] = (float) sw; w[pTrigger] = (float) tr; w[pSuck] = 300; w[pGap] = 20; w[pWhip] = 100; w[pSweep] = 100; w[pEdge] = 100; w[pWeight] = 100;

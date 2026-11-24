@@ -107,15 +107,13 @@ namespace sk::help
     class TooltipWindow : public juce::TooltipWindow
     {
     public:
-        TooltipWindow (juce::Component* parent, int delayMs) : juce::TooltipWindow (parent, delayMs) { setOpaque (false); }   // see SoftTip
+        TooltipWindow (juce::Component*, int delayMs) : juce::TooltipWindow (nullptr, delayMs) {}   // a window of its own, not a child of the (scaled) editor: as a child it was drawn under or over its neighbours and left blocks
 
         juce::String getTipFor (juce::Component& c) override
         {
             if (! enabled() && dynamic_cast<Button*> (&c) == nullptr)
                 return {};
-            auto tip = juce::TooltipWindow::getTipFor (c);
-            if (tip.isNotEmpty()) toFront (false);   // a dial or row painted after the tip must not draw over it (seen on Slumber)
-            return tip;
+            return juce::TooltipWindow::getTipFor (c);
         }
     };
 }

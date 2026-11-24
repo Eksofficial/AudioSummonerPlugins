@@ -15,7 +15,7 @@
 //   * Suction: in the last stretch before the swing's end (the hit) the sound swells and brightens; Gap:
 //     a raised-cosine hole just before the hit.
 // Trigger: Loop (with a Rest; locks to the host's song position when synced), On Hit (a transient in the
-// input starts one swing), Scrub (Position holds the sound at one place on the path).
+// input starts one swing), Manual (a swing starts only on SWING NOW). Start Offset: where on the path a swing starts. 5.1 and 7.1: the swing is panned round the speakers.
 // Latency 0. No allocation in process().
 
 #include "SkDsp.h"
@@ -41,6 +41,7 @@ namespace rvr
         void prepare (double sampleRate)
         {
             sr = sampleRate;
+            spatial.prepare (sr); bus.n = spatial.channels();
             for (auto& r : ring) r.init ((int) (sr * 0.06) + 64);
             envIn.set (sr, 0.0008, 0.060);
             envSlow.set (sr, 0.040, 0.600);
@@ -59,14 +60,20 @@ namespace rvr
             lastLow = lastHigh = 0.0;
             tick = 0; u = 0.0; active = false; phaseT = 0.0; holdLeft = 0; hitPulse = 0.0; momentumReset();
             envIn.v = envSlow.v = 0.0; lvl = 0.0; speedSm = 0.0; prevX = prevY = 0.0; havePrev = false;
-            gate.v = (trigger == tScrub) ? 1.0 : 0.0; gate.step = 0.0;
+            gate.v = 0.0; gate.step = 0.0;
             for (auto* r : ramps) { r->step = 0.0; }
             controlTick();
             for (auto* r : ramps) r->v = r->t;
         }
 
         void regenerate (unsigned int) {}
-        void setOutput (sk::OutMode, double) {}
+        // 5.1 and 7.1 (quad and 5.0 come as 5.1): the wet is one signal panned round the speakers to where the swing is (the Doppler, weight and edge stay);
+        // stereo and headphones keep the two-ear rendering
+        void setOutput (sk::OutMode m, double lfe)
+        {
+            if (m != outMode) { outMode = m; spatial.setMode (m); bus.n = spatial.channels(); curPan = sk::Pan(); }
+            spatial.setLfe (lfe);
+        }
         void command (int c) { if (c == cmdFire) startSwing(); }
         int getLatencySamples() const { return 0; }
         int maxLatencySamples() const { return 0; }
@@ -141,7 +148,18 @@ namespace rvr
             const double dryW = 1.0 - mixT;
             const double yl = (inL * dryW + ol * mixT) * outGain, yr = (inR * dryW + orr * mixT) * outGain;
             out[0] = std::isfinite (yl) ? yl : 0.0; out[1] = std::isfinite (yr) ? yr : 0.0;
-            for (int k = 2; k < 8; ++k) out[k] = 0.0;      // the host's other channels (7.1 tracks): silent
+            for (int k = 2; k < 8; ++k) out[k] = 0.0;      // the host's other channels: silent (stereo)
+            if (outMode == sk::OutMode::surround51 || outMode == sk::OutMode::surround71)
+            {
+                const double wet = (ol + orr) * 0.70710678 * mixT * outGain;
+                sk::Pan tgt; spatial.place (tgt, std::atan2 (curX, curY), 0.0, 1.0, 0.0);   // 0 = front, + = right
+                sk::approach (curPan, tgt, 0.002, bus.n);
+                spatial.begin (bus);
+                bus.add (wet, curPan);
+                bus.dryL = inL * dryW * outGain; bus.dryR = inR * dryW * outGain;
+                double o8[8]; spatial.render (bus, o8);
+                for (int k = 0; k < 8; ++k) out[k] = std::isfinite (o8[k]) ? o8[k] : 0.0;
+            }
             lvl = std::max (lvl * 0.9995, std::abs (ol) + std::abs (orr));
             hitPulse *= 0.9996;
         }
@@ -152,7 +170,7 @@ namespace rvr
             v.speed = (float) std::min (1.5, speedSm / 25.0);
             v.level = (float) std::min (1.0, lvl * 1.5);
             v.combo = combo; v.tire = (float) (prm[pFatigue] > 0.0f ? fatState : 0.0);
-            v.hit = (float) hitPulse; v.active = active || trigger == tScrub ? 1 : 0; v.seq = swings;
+            v.hit = (float) hitPulse; v.active = active ? 1 : 0; v.seq = swings;
         }
 
         // for tests and the editor: the swing curves and path
@@ -165,6 +183,10 @@ namespace rvr
                 case sRapier:  return (std::exp (4.0 * u) - 1.0) / (std::exp (4.0) - 1.0);
                 case sPolearm: return 0.5 - 0.5 * std::cos (sk::twoPi * u);
                 case sRiser:   return std::pow (u, 3.5);
+                case sHammer:  return u < 0.55 ? 0.12 * (u / 0.55) : 0.12 + 0.88 * std::pow ((u - 0.55) / 0.45, 1.6);                     // a slow lift, a fast drop that stops dead
+                case sWhip:    return u < 0.7 ? 0.25 * std::pow (u / 0.7, 1.5) : 0.25 + 0.75 * (1.0 - std::pow (1.0 - (u - 0.7) / 0.3, 3.0));   // a long wind-up, a flick
+                case sThrust:  return 1.0 - std::pow (1.0 - u, 3.0);
+                case sScythe:  return 0.5 - 0.5 * std::cos (sk::pi * u);
                 default:       return u;
             }
         }
@@ -210,11 +232,12 @@ namespace rvr
             {
                 trigger = newTrigger;                       // a new mode starts from rest
                 active = false; u = 0.0; phaseT = 0.0; havePrev = false;
-                gate.v = trigger == tScrub ? 1.0 : 0.0; gate.step = 0.0;
+                gate.v = 0.0; gate.step = 0.0;
             }
             swing = (int) std::lround (prm[pSwing]);
             sync = prm[pSync] > 0.5f; divIx = std::clamp ((int) std::lround (prm[pDiv]), 0, 5);
             sensT = prm[pSens] * 0.01;
+            startOff = sk::clampd (prm[pPos] * 0.01, 0.0, 0.95);
             holdS = prm[pHold] * 0.001;
             mixT = prm[pMix] * 0.01; outGain = sk::dbToLin (prm[pOutput]);
             updatePathPeak();
@@ -237,10 +260,10 @@ namespace rvr
             for (int i = 0; i <= 128; ++i)
             {
                 const double uu = i / 128.0; double x, y;
-                if (sw == sFlail)
+                if (isOrbit (sw))
                 {
                     const double rad = 0.7 + 0.25 * (std::hypot ((double) nodes[2], (double) nodes[3]) + std::hypot ((double) nodes[4], (double) nodes[5]));
-                    const double ph = sk::twoPi * (0.15 + 3.0 * std::pow (uu, 1.6));
+                    const double ph = sw == sWhirl ? sk::twoPi * (0.5 + 2.5 * uu) : sk::twoPi * (0.15 + 3.0 * std::pow (uu, 1.6));
                     x = rad * std::sin (ph); y = rad * std::cos (ph);
                 }
                 else bezier (nodes, curve (sw, uu), x, y);
@@ -307,32 +330,27 @@ namespace rvr
                 active = phaseT < T;
                 u = active ? phaseT / T : 1.0;
             }
-            else if (trigger == tFire)
-            {
-                if (active) { u += dt / T; if (u >= 1.0) { u = 1.0; active = false; } }
-            }
             else
             {
-                const double target = prm[pPos] * 0.01;
-                u += (target - u) * 0.35; active = true;
+                if (active) { u += dt / T; if (u >= 1.0) { u = 1.0; active = false; } }
             }
             (void) wasActive;
             // the gate (a short fade at the start, none at the end: the gap handles it)
             const double gateT = active ? 1.0 : 0.0;
-            if (trigger == tScrub) { gate.v = 1.0; gate.step = 0.0; }
-            else if (gateT < gate.v) { gate.v = std::max (0.0, gate.v - dt / 0.004); gate.step = 0.0; }
+            if (gateT < gate.v) { gate.v = std::max (0.0, gate.v - dt / 0.004); gate.step = 0.0; }
             else gate.step = std::min (1.0 - gate.v, dt / 0.003) / (double) kTick;
 
             // where the sound is
             double x, y;
-            const double t = curve (swing, u);
-            if (swing == sFlail)
+            const double uu = startOff + (1.0 - startOff) * u;   // Start Offset: the swing covers the path from there to its end
+            const double t = curve (swing, uu);
+            if (isOrbit (swing))
             {
                 const float* n = &prm[pN0x];
                 const double rad = 0.7 + 0.25 * (std::hypot ((double) n[2], (double) n[3]) + std::hypot ((double) n[4], (double) n[5]));
-                const double ph = sk::twoPi * (0.15 + 3.0 * std::pow (u, 1.6));
+                const double ph = swing == sWhirl ? sk::twoPi * (0.5 + 2.5 * uu) : sk::twoPi * (0.15 + 3.0 * std::pow (uu, 1.6));
                 x = rad * std::sin (ph); y = rad * std::cos (ph);
-                flutter = 0.8 + 0.2 * std::cos (ph * 3.0);
+                flutter = swing == sWhirl ? 0.9 + 0.1 * std::cos (ph * 2.0) : 0.8 + 0.2 * std::cos (ph * 3.0);
             }
             else
             {
@@ -382,7 +400,6 @@ namespace rvr
             // suction and gap before the hit (the swing's end)
             const double left = (1.0 - u) * T, suck = prm[pSuck] * 0.001, gap = prm[pGap] * 0.001 * (1.0 + 0.5 * fat);
             double duckT = 1.0;
-            if (trigger == tScrub) { /* the end is where the slider ends */ }
             if (suck > 0.0 && left < suck)
             {
                 const double r = 1.0 - left / suck;
@@ -415,7 +432,8 @@ namespace rvr
         Ramp dL, dR, gainL, gainR, gLow, gMid, gHigh, apCoef, lvlGain, duck, gate;
         std::array<Ramp*, 10> ramps { &dL, &dR, &gainL, &gainR, &gLow, &gMid, &gHigh, &apCoef, &lvlGain, &duck };
         double lastLow = 0, lastHigh = 0, whipAmt = 0, flutter = 1.0, pathPeak = 25.0;
-        double u = 0.0, phaseT = 0.0, curX = 0, curY = 0, prevX = 0, prevY = 0, speedSm = 0, hostBpm = 120.0, sensT = 0.5, holdS = 0.25, mixT = 1.0, outGain = 1.0;
+        sk::Spatial spatial; sk::Bus bus; sk::Pan curPan; sk::OutMode outMode = sk::OutMode::stereo;
+        double startOff = 0.0, u = 0.0, phaseT = 0.0, curX = 0, curY = 0, prevX = 0, prevY = 0, speedSm = 0, hostBpm = 120.0, sensT = 0.5, holdS = 0.25, mixT = 1.0, outGain = 1.0;
         double lvl = 0.0, hitPulse = 0.0;
         int tick = 0, holdLeft = 0, swing = 0, trigger = -1, divIx = 2, swings = 0, combo = 0;
         double sinceSwing = 1.0e9, fatState = 0.0, mom = 0.0, fat = 0.0, tScale = 1.0;

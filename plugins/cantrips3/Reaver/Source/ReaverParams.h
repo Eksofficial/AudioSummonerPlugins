@@ -19,12 +19,13 @@ namespace rvr
     };
 
     enum Command { cmdFire = 0 };
-    enum Swing { sCleaver = 0, sRapier, sPolearm, sFlail, sRiser };
-    enum Trigger { tLoop = 0, tFire = 1, tScrub = 2 };
+    enum Swing { sCleaver = 0, sRapier, sPolearm, sFlail, sRiser, sHammer, sWhip, sThrust, sWhirl, sScythe, kNumSwings };   // 1.10.0: five more
+    enum Trigger { tLoop = 0, tFire = 1, tManual = 2 };   // 1.10.0: Manual replaces Scrub (a swing only starts when you press SWING NOW)
 
-    inline const char* const kSwingNames[5] = { "Cleaver", "Rapier", "Polearm", "Flail", "Riser" };
+    inline const char* const kSwingNames[kNumSwings] = { "Cleaver", "Rapier", "Polearm", "Flail", "Riser", "Hammer", "Whip", "Thrust", "Whirl", "Scythe" };
+    inline bool isOrbit (int swing) { return swing == sFlail || swing == sWhirl; }   // swings that circle you instead of following the path
     inline const char* const kAltNames[3] = { "Off", "Left-Right", "Random" };
-    inline const char* const kTriggerNames[3] = { "Loop", "On Hit", "Scrub" };
+    inline const char* const kTriggerNames[3] = { "Loop", "On Hit", "Manual" };
     inline const char* const kDivNames[6] = { "1/16", "1/8", "1/4", "1/2", "1 Bar", "2 Bars" };
     inline constexpr double kDivBeats[6] = { 0.25, 0.5, 1.0, 2.0, 4.0, 8.0 };
 
@@ -32,7 +33,7 @@ namespace rvr
     {
         sk::choice ("swing",   "Swing",          kSwingNames, 0),
         sk::choice ("trigger", "Trigger",        kTriggerNames, 0),
-        sk::cont ("pos",       "Position",       0.0f, 100.0f, 0.1f, 50.0f, 1, "%"),
+        sk::cont ("pos",       "Start Offset",   0.0f, 100.0f, 0.1f, 0.0f, 1, "%"),
         sk::cont ("time",      "Swing Time",     80.0f, 4000.0f, 1.0f, 700.0f, 0, "ms", 600.0f),
         sk::toggle ("sync",    "Tempo Sync", false),
         sk::choice ("div",     "Note Length",    kDivNames, 2),
@@ -79,11 +80,36 @@ namespace rvr
             { "Big Swing, Clean Gap", { { pTrigger, tFire }, { pTime, 1200 }, { pSuck, 350 }, { pGap, 40 }, { pWeight, 80 } } },
             { "Blade Loop 1/4",   { { pSync, 1 }, { pDiv, 2 }, { pRest, 250 } } },
             { "Fan Loop 1/8",     { { pSwing, sRapier }, { pSync, 1 }, { pDiv, 1 }, { pRest, 120 } } },
-            { "Scrub Pad",        { { pTrigger, tScrub }, { pKinetic, 100 } } },
+            { "Manual Pad",       { { pTrigger, tManual }, { pKinetic, 100 } } },
             { "Subtle Air",       { { pDoppler, 40 }, { pKinetic, 50 }, { pWeight, 25 }, { pEdge, 35 }, { pWhip, 15 }, { pSweep, 15 }, { pMix, 70 } } },
             { "Combo Chain",      { { pTrigger, tFire }, { pTime, 520 }, { pMomentum, 80 }, { pWindow, 2.0f }, { pAlternate, 1 } } },
             { "Desperate Flurry", { { pTrigger, tFire }, { pTime, 420 }, { pMomentum, 40 }, { pFatigue, 80 }, { pAlternate, 2 }, { pWindow, 3.0f } } },
             { "Wide Pass",        { { pN0x, -4 }, { pN0y, 0.5f }, { pN1x, -2 }, { pN1y, 2.2f }, { pN2x, 2 }, { pN2y, 2.2f }, { pN3x, 4 }, { pN3y, 0.5f }, { pTime, 1000 } } },
+            // ---- 1.10.0: the new swings and more starting points
+            { "Hammer Slam",      { { pSwing, sHammer }, { pTrigger, tFire }, { pTime, 1100 }, { pSuck, 280 }, { pGap, 30 }, { pDepth, 100 }, { pWeight, 90 }, { pDoppler, 80 } } },
+            { "Maul Overhead",    { { pSwing, sHammer }, { pTime, 1500 }, { pRest, 500 }, { pWeight, 100 }, { pEdge, 40 }, { pKinetic, 90 } } },
+            { "Siege Hammer On Hit", { { pSwing, sHammer }, { pTrigger, tFire }, { pTime, 1800 }, { pSuck, 500 }, { pGap, 45 }, { pWeight, 100 }, { pMomentum, 40 } } },
+            { "Bullwhip Crack",   { { pSwing, sWhip }, { pTrigger, tFire }, { pTime, 600 }, { pEdge, 100 }, { pWhip, 100 }, { pSweep, 70 }, { pWeight, 5 }, { pGap, 15 } } },
+            { "Lash Loop",        { { pSwing, sWhip }, { pTime, 700 }, { pRest, 400 }, { pEdge, 90 }, { pWhip, 90 }, { pWeight, 10 } } },
+            { "Spear Thrust",     { { pSwing, sThrust }, { pTrigger, tFire }, { pTime, 380 }, { pDoppler, 85 }, { pEdge, 70 }, { pWeight, 40 }, { pSuck, 120 } } },
+            { "Fast Jab",         { { pSwing, sThrust }, { pTrigger, tFire }, { pTime, 200 }, { pEdge, 80 }, { pWeight, 15 }, { pMomentum, 60 }, { pWindow, 1.5f } } },
+            { "Dagger Stab",      { { pSwing, sThrust }, { pTrigger, tFire }, { pTime, 260 }, { pEdge, 60 }, { pWeight, 25 }, { pDoppler, 40 }, { pGap, 20 } } },
+            { "Whirlwind",        { { pSwing, sWhirl }, { pTime, 1600 }, { pRest, 200 }, { pDoppler, 90 }, { pKinetic, 90 }, { pEdge, 70 }, { pSweep, 50 } } },
+            { "Spinning Blades",  { { pSwing, sWhirl }, { pTime, 900 }, { pRest, 100 }, { pEdge, 90 }, { pWhip, 60 }, { pWeight, 20 } } },
+            { "Staff Twirl",      { { pSwing, sWhirl }, { pTime, 1300 }, { pDoppler, 60 }, { pWeight, 30 }, { pEdge, 35 }, { pKinetic, 60 } } },
+            { "Scythe Reap",      { { pSwing, sScythe }, { pTime, 1400 }, { pRest, 350 }, { pWeight, 70 }, { pDoppler, 80 }, { pEdge, 60 } } },
+            { "Slow Reaper",      { { pSwing, sScythe }, { pTime, 2600 }, { pRest, 900 }, { pWeight, 90 }, { pEdge, 30 }, { pDoppler, 90 }, { pMix, 85 } } },
+            { "Cloak Swish",      { { pSwing, sScythe }, { pTrigger, tFire }, { pTime, 700 }, { pWeight, 10 }, { pEdge, 20 }, { pKinetic, 60 }, { pDoppler, 40 }, { pMix, 75 } } },
+            { "Arrow Fly-By",     { { pSwing, sThrust }, { pTrigger, tFire }, { pTime, 500 }, { pN0x, -4 }, { pN0y, -3.5f }, { pN1x, -1 }, { pN1y, -1 }, { pN2x, 1 }, { pN2y, 1 }, { pN3x, 4 }, { pN3y, 3.5f }, { pDoppler, 100 }, { pEdge, 85 }, { pWeight, 10 } } },
+            { "Bat Swing",        { { pSwing, sCleaver }, { pTrigger, tFire }, { pTime, 550 }, { pWeight, 60 }, { pEdge, 70 }, { pDoppler, 70 } } },
+            { "Kick Whoosh",      { { pSwing, sRiser }, { pTrigger, tFire }, { pTime, 420 }, { pWeight, 55 }, { pEdge, 50 }, { pSuck, 180 } } },
+            { "Wing Flap",        { { pSwing, sScythe }, { pTime, 900 }, { pRest, 150 }, { pWeight, 20 }, { pEdge, 25 }, { pKinetic, 50 }, { pDoppler, 50 }, { pMix, 80 } } },
+            { "Sword Combo Four", { { pSwing, sCleaver }, { pTrigger, tFire }, { pTime, 480 }, { pMomentum, 70 }, { pWindow, 2.0f }, { pAlternate, 1 }, { pEdge, 80 } } },
+            { "Heavy Combo",      { { pSwing, sHammer }, { pTrigger, tFire }, { pTime, 1000 }, { pMomentum, 50 }, { pWindow, 2.5f }, { pAlternate, 1 }, { pFatigue, 40 }, { pWeight, 90 } } },
+            { "Synced Whip 1/8",  { { pSwing, sWhip }, { pSync, 1 }, { pDiv, 1 }, { pRest, 80 }, { pEdge, 90 }, { pWhip, 80 } } },
+            { "Synced Hammer 1 Bar", { { pSwing, sHammer }, { pSync, 1 }, { pDiv, 4 }, { pRest, 200 }, { pWeight, 90 } } },
+            { "Synced Whirl 2 Bars", { { pSwing, sWhirl }, { pSync, 1 }, { pDiv, 5 }, { pRest, 0 }, { pKinetic, 80 } } },
+            { "Offset Start",     { { pTrigger, tManual }, { pPos, 40 }, { pTime, 800 }, { pEdge, 70 } } },
         };
         return p;
     }
@@ -92,12 +118,12 @@ namespace rvr
     {
         switch (i)
         {
-            case pSwing:   return "How the swing moves along its path. Cleaver: slow wind-up, a violent snap at the end, a dragged tail. Rapier: a tight, razor-sharp whip. Polearm: two passes by you, forward and back. Flail: it spins round you, faster and faster. Riser: it gathers speed toward the hit.";
-            case pTrigger: return "Loop: swings over and over (with a Rest between). On Hit: your sound starts a swing when it gets loud, and the swing plays once. Scrub: you hold the swing still at Position (or automate it) and the sound is placed there.";
-            case pPos:     return "Scrub: where on the path the sound is, 0 to 100 %. Moving it fast is a fast swing.";
-            case pTime:    return "How long one swing lasts.";
+            case pSwing:   return "How the swing moves along its path. Cleaver: slow wind-up, a violent snap at the end, a dragged tail. Rapier: a tight, razor-sharp whip. Polearm: two passes by you, forward and back. Flail: it spins round you, faster and faster. Riser: it gathers speed toward the hit. Hammer: a slow lift, then a fast overhead drop that stops dead. Whip: a long wind-up, then a flick at the end. Thrust: fast out, easing to the target. Whirl: circles you two and a half times, faster than the Flail. Scythe: a smooth, wide, even arc.";
+            case pTrigger: return "Loop: swings over and over (with a Rest between). On Hit: your sound starts a swing when it gets loud, and the swing plays once. Manual: a swing starts only when you press SWING NOW (or the Reaver command is sent), and plays once.";
+            case pPos:     return "Where on the path every swing starts, 0 to 100 %. 0 starts at the first node; 50 starts halfway along and swings the rest of the way in the same Swing Time.";
+            case pTime:    return "How long one swing lasts. Not used while Tempo Sync is on: Note Length sets the length then.";
             case pSync:    return "Loop and On Hit swing lengths follow the host tempo (Note Length), and Loop locks to the song position.";
-            case pDiv:     return "Tempo sync: how long one swing cycle is.";
+            case pDiv:     return "Only used with Tempo Sync on: how long one swing cycle is, in note lengths of the host tempo. With Tempo Sync off it does nothing (Swing Time sets the length).";
             case pRest:    return "Loop: silence after each swing, before the next one starts.";
             case pSens:    return "On Hit: how loud (against the sound's recent level) it must get to start a swing.";
             case pHold:    return "On Hit: after a swing starts, how long to ignore more hits.";
