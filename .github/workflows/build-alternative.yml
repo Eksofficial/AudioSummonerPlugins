@@ -64,6 +64,10 @@ on:
         description: 'Cataclysm'
         type: boolean
         default: false
+      orbit:
+        description: 'Orbit'
+        type: boolean
+        default: false
       leviathan:
         description: 'Leviathan'
         type: boolean
@@ -187,6 +191,14 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Cataclysm
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  orbit:
+    if: ${{ inputs.orbit }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Orbit
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

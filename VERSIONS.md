@@ -76,11 +76,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Fracture | 1.4.0 |
 | | | Tumbler | 1.2.1 |
 | | | Dwindling | 1.6.0 |
+| | | Shellshock | 1.0.0 |
 | | | Augur | 2.3.1 |
 | | | Puppeteer | 1.6.1 |
 | | |  |  |
 | | | Atlas | 1.10.0 |
 | | | Cataclysm | 1.5.0 |
+| | | Orbit | 1.0.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.6.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.7.0 | | |
@@ -92,6 +94,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.0 | | |
 
 ## Changelog
+
+### Shellshock 1.0.0 and Orbit 1.0.0: new (2026-11-24; engines tested offline on synthetic signals; the windows and processors are NOT compiled (no JUCE here); not heard)
+- **Shellshock** (`plugins/cantrips3/Shellshock`, free, wide Hand, docs in `CANTRIPS.md`): what the world sounds like when the listener is hurt. Five Effects (Concussion, Underwater, Drunk, Panic, Dying); a state that is the larger of the Stun dial and a blow (started by TRIGGER, by a loud hit on the track above Threshold, or by the song starting; it rises over Onset and wears off over Recover as Even, Lingering or Waves). The world is swayed (a modulated delay, a smeared double for Drunk), low-passed, thinned (Panic) and ducked up to 24 dB; the plugin also makes sounds of its own, with no samples: a ring in the ears (two close tones and a thin hiss that outlast the blow; in Dying a pure flatline tone at the end), a heartbeat, breath, bubbles, a low thump at each blow and a sub rumble. 19 presets, linked to Puppeteer (`kLink`). Tests (`tests/shellshock_test.cpp`): bit-exact transparent at rest at 44.1, 48 and 96 kHz; every Effect and every preset finite and in range; a blow changes the sound and it returns to zero; concussion takes 62 dB off 6 kHz and the ring is at its pitch; Hit triggers twice for two bursts and not on quiet sound; the same seed repeats; heartbeat rate right for Panic; flatline at Ring Pitch; 50 x real time. Latency 11.5 ms (10 ms of delay for the sway plus the limiter), the same at every setting.
+- **Orbit** (`plugins/alternative/Orbit`, free, wide Hand, docs in `docs/ORBIT.md`): first-order ambisonics (AmbiX: W Y Z X, SN3D) on a track of four or more channels. Encode (the speakers of a quad, 5.0, 5.1 or 7.1 track become W Y Z X in the first four channels), Object (the first channel placed by Azimuth, Elevation, Distance and Size), Rotate and Decode (Speakers: a sampling decoder with a Sharpness dial; Binaural: eight virtual speakers through the kit's `BinObj`; Stereo: two virtual microphones). Yaw, Pitch, Roll and a Spin in every mode. 18 presets, linked to Puppeteer. Tests (`tests/orbit_test.cpp`): Encode then Decode keeps each speaker within 2.1 dB (quad exact), an object lands on the nearest speaker with its power kept (within 1 dB), rotation keeps power (0.00 dB) and moves a front sound right (Yaw), up (Pitch) and a right sound up (Roll), a Spin of 6 rpm turns 86 degrees in 2.5 s, binaural is even in front and 12.9 dB louder in the near ear at 90 degrees, a track of fewer than four channels passes through unchanged, the latency is the same in every mode and preset (1.5 ms), 40 x real time for the binaural decode of 8 channels. **Orbit does not make other plugins ambisonic:** the kit's own plugins fold a multichannel track to stereo (and silence the rest) unless they say otherwise, so they do not belong between Encode and Decode. Use them on the normal tracks first, then Orbit last.
 
 ### Temper 2.0.0: a spectral splitter on the Grand Hand (2026-11-23; engine tested offline on synthetic sounds; the window is NOT compiled (no JUCE here); not heard)
 - **What it does now:** it takes a sound apart in one of four ways after Bitwig's Spectral Suite (Transient, Freq, Loud, Harmonic Split; see `docs/CANTRIPS.md`) and lets you rebuild it with a Gain, Pan, Mute and Solo for each stream; **Export** gives each stream (of the mode you are in, or of all four) as its own file. The three-band transient shaper (and its Delta Listen, template Match, variations) is gone: the old plugin is in `retired/TemperOld`. Every parameter changed (MAJOR); the licence product is unchanged.
