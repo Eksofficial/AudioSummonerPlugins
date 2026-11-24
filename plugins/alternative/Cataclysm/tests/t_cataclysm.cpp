@@ -210,6 +210,69 @@ int main()
             check (r1 / r0 > 0.4 && r1 / r0 < 0.65 && r2 / r0 > 0.15 && r2 / r0 < 0.4, "the bass level follows the input's amplitude");
         }
     }
+
+    // 9. 1.7.0: subharmonic, duck, trigger band, hit shape
+    {
+        auto runSine = [&] (const Params& p, double hz, double secs, double amp, std::vector<float>* outv = nullptr, int* hitsOut = nullptr)
+        {
+            Dsp d; d.prepare (sr); d.setParams (p.data());
+            double o[sk::MaxOut]; std::vector<float> y; Dsp::View v;
+            for (long i = 0; i < (long) (secs * sr); ++i) { const double x = amp * std::sin (6.283185307179586 * hz * (double) i / sr); d.process (x, x, o); y.push_back ((float) o[0]); }
+            d.fillView (v); if (hitsOut) *hitsOut = v.hits; if (outv) *outv = y;
+            return y;
+        };
+        auto freqOf = [&] (const std::vector<float>& y)
+        {   // zero-crossing rate of the last 1.5 s of a low-passed copy
+            double lp = 0, prev = 0; int zc = 0; const size_t a = y.size() - (size_t) (1.5 * sr);
+            for (size_t i = a; i < y.size(); ++i) { lp += 0.02 * (y[i] - lp); if (prev <= 0 && lp > 0) ++zc; prev = lp; }
+            return zc / 1.5;
+        };
+        for (double hz : { 55.0, 80.0, 110.0, 200.0 })
+        {
+            auto p = defaults(); p[pDry] = 0; p[pBass] = 0; p[pSub] = 100; p[pSubSrc] = 1; p[pRange] = 3; p[pFollow] = 100; p[pThresh] = -60; p[pOutput] = 0;
+            const auto y = runSine (p, hz, 4.0, 0.5);
+            const double f = freqOf (y);
+            std::printf ("    subharmonic of %.0f Hz: %.1f Hz out\n", hz, f);
+            check (f > 12.0 && f <= 42.5, "the subharmonic is no higher than E1");
+        }
+        {   // duck: a 60 Hz sine with the bass under it; the dry 60 Hz is turned down with Duck
+            auto lvl60 = [&] (float duck)
+            {
+                auto p = defaults(); p[pDry] = 100; p[pBass] = 0; p[pSub] = 100; p[pDuck] = duck; p[pDuckFreq] = 120; p[pOutput] = 0; p[pThresh] = -60;
+                const auto y = runSine (p, 60.0, 4.0, 0.3); double c = 0, sn = 0; for (size_t i = y.size() - (size_t) sr; i < y.size(); ++i) { const double ph = 6.283185307179586 * 60.0 * (double) i / sr; c += y[i] * std::cos (ph); sn += y[i] * std::sin (ph); }
+                return 20 * std::log10 (std::hypot (c, sn) / sr * 2.0 + 1e-9);
+            };
+            const double a0 = lvl60 (0.f), a1 = lvl60 (100.f);
+            std::printf ("    dry 60 Hz in the output: Duck 0 %.1f dB, Duck 100 %.1f dB\n", a0, a1);
+            check (a1 < a0 - 4.0, "Duck turns the dry lows down while the bass plays");
+        }
+        {   // trigger band: a steady 50 Hz tone with three 1 kHz bursts; with the trigger on 1 kHz the three bursts are the hits
+            auto hitsFor = [&] (bool on)
+            {
+                auto p = defaults(); p[pDry] = 0; p[pTrigOn] = on ? 1.f : 0.f; p[pTrigFreq] = 1000; p[pTrigWidth] = 1.0f; p[pTrigThr] = -40; p[pThresh] = -50;
+                Dsp d; d.prepare (sr); d.setParams (p.data()); double o[sk::MaxOut];
+                for (long i = 0; i < (long) (3.0 * sr); ++i)
+                {
+                    const double t = (double) i / sr; double x = 0.2 * std::sin (6.283185307179586 * 50.0 * t);
+                    for (double b : { 0.5, 1.2, 2.0 }) if (t > b && t < b + 0.05) x += 0.4 * std::sin (6.283185307179586 * 1000.0 * t) * std::min (1.0, (t - b) * 400.0);
+                    d.process (x, x, o);
+                }
+                Dsp::View v; d.fillView (v); return v.hits;
+            };
+            const int h1 = hitsFor (true), h0 = hitsFor (false);
+            std::printf ("    hits found: trigger band 1 kHz %d, low band %d (3 bursts)\n", h1, h0);
+            check (h1 == 3, "the trigger band finds the three bursts");
+        }
+        {   // hit shape: Sustain 0, Decay 300 ms: the bass falls after the hit
+            auto p = defaults(); p[pDry] = 0; p[pType] = tPure; p[pBass] = 0; p[pSub] = 100; p[pHitSus] = 0; p[pHitDec] = 300; p[pThresh] = -50; p[pRelease] = 1500; p[pAttack] = 1; p[pOutput] = 0;
+            Dsp d; d.prepare (sr); d.setParams (p.data()); double o[sk::MaxOut]; std::vector<float> y;
+            for (long i = 0; i < (long) (2.0 * sr); ++i) { const double t = (double) i / sr; const double x = t < 0.3 ? 0.0 : 0.6 * std::sin (6.283185307179586 * 55.0 * t); d.process (x, x, o); y.push_back ((float) o[0]); }
+            auto rms = [&] (double a, double b) { double s2 = 0; long n2 = 0; for (long i = (long) (a * sr); i < (long) (b * sr); ++i) { s2 += (double) y[(size_t) i] * y[(size_t) i]; ++n2; } return std::sqrt (s2 / (double) n2); };
+            const double early = rms (0.31, 0.41), late = rms (1.4, 1.8);
+            std::printf ("    hit shape: rms %.4f just after the hit, %.4f a second later\n", early, late);
+            check (late < early * 0.4, "Hit Sustain 0 lets the bass fall after the hit");
+        }
+    }
     std::printf ("\n  type / preset table (rms, peak; synthetic bass line in)\n");
     double worstCpu = 0.0;
     auto run = [&] (const char* label, const Params& p, bool print)

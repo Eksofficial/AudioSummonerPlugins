@@ -20,6 +20,11 @@ namespace cat
         // the sound
         pCutoff, pReso, pFiltFollow, pDistMode, pTone, pCavTime, pSlam, pDryLows,
         pOutput, pCeiling,
+        // 1.7.0 (after Lowender and Enforcer; appended, so older sessions load the same)
+        pSubSrc, pRange,                       // where the sub comes from (oscillator, subharmonic, both); which range of the input it listens to
+        pDuck, pDuckFreq, pDuckRel,            // the dry lows give way to the bass
+        pTrigOn, pTrigFreq, pTrigWidth, pTrigThr,   // hits are found in a band of their own
+        pHitAtk, pHitDec, pHitSus,             // the shape of the bass on each hit
         kNumParams
     };
 
@@ -28,6 +33,9 @@ namespace cat
     enum Dist { dSoft = 0, dTube, dFold, dHard, dRectify, dCrush };
 
     inline const char* const kTypeNames[kNumTypes] = { "Pure Sub", "Saw Stack", "Pulse Wall", "Reese", "FM Growl", "Wavetable", "Throat Choir", "Iron", "Rumble", "Boom" };
+    inline const char* const kSubSrcNames[3] = { "Oscillator", "Subharmonic", "Both" };
+    inline const char* const kRangeNames[4] = { "Custom", "Sub", "Low", "Mid" };
+    inline const double kRangeDetect[4] = { 0.0, 90.0, 150.0, 260.0 };   // the low-pass the input is read through (Custom: the Detect Low-pass dial)
     inline const char* const kQuantNames[7] = { "Off", "Chromatic", "Major", "Minor", "Pentatonic", "Fifths", "Octaves" };
     inline const char* const kKeyNames[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     inline const char* const kSrcNames[2] = { "Low Band", "Full Band" };
@@ -84,6 +92,19 @@ namespace cat
 
         sk::cont ("output",   "Output",       -24.0f, 12.0f, 0.1f, -9.0f, 1, "dB"),   // 1.1.0: quieter by default (was 0 dB, Bass 70, Sub 60): it adds to the sound, like Slumber's bed
         sk::cont ("ceiling",  "Ceiling",      -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+
+        sk::choice ("subSrc", "Sub Source",   kSubSrcNames, 0),
+        sk::choice ("range",  "Range",        kRangeNames, 0),
+        sk::cont ("duck",     "Duck",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("duckFreq", "Duck Below",   40.0f, 300.0f, 1.0f, 120.0f, 0, "Hz", 100.0f),
+        sk::cont ("duckRel",  "Duck Release", 20.0f, 500.0f, 1.0f, 120.0f, 0, "ms", 120.0f),
+        sk::toggle ("trigOn", "Trigger Filter", false),
+        sk::cont ("trigFreq", "Trigger Band", 40.0f, 8000.0f, 1.0f, 100.0f, 0, "Hz", 400.0f),
+        sk::cont ("trigWidth","Trigger Width", 0.3f, 3.0f, 0.1f, 1.0f, 1, "oct"),
+        sk::cont ("trigThr",  "Trigger Level", -60.0f, 0.0f, 0.5f, -36.0f, 1, "dB"),
+        sk::cont ("hitAtk",   "Hit Attack",   0.0f, 40.0f, 0.5f, 0.0f, 1, "ms"),
+        sk::cont ("hitDec",   "Hit Decay",    30.0f, 2000.0f, 1.0f, 400.0f, 0, "ms", 300.0f),
+        sk::cont ("hitSus",   "Hit Sustain",  0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -113,6 +134,29 @@ namespace cat
             { "Gearbox",          { { pType, tFm }, { pShape, 70 }, { pDetune, 60 }, { pDistMode, dCrush }, { pDrive, 40 }, { pCutoff, 1200 }, { pWidth, 20 } } },
             { "Pressure Wave",    { { pType, tPure }, { pShape, 20 }, { pBass, 40 }, { pSub, 100 }, { pAttack, 30 }, { pRelease, 400 }, { pSlam, 60 }, { pDryLows, 60 } } },
             { "Wide and Heavy",   { { pType, tStack }, { pShape, 100 }, { pDetune, 55 }, { pWidth, 90 }, { pDrive, 50 }, { pSlam, 45 }, { pCavern, 15 }, { pSub, 70 } } },
+            // ---- 1.7.0: after Lowender and Enforcer (Output set by ear-free rules: the loudness of the old presets; not heard)
+            { "Kick Sub",           { { pType, tPure }, { pSubSrc, 2 }, { pRange, 2 }, { pShape, 0 }, { pBass, 25 }, { pSub, 85 }, { pDuck, 70 }, { pDuckFreq, 110 }, { pTrigOn, 1 }, { pTrigFreq, 70 }, { pTrigWidth, 1.2f }, { pHitAtk, 1 }, { pHitDec, 260 }, { pHitSus, 15 }, { pDrop, 8 }, { pDropTime, 60 }, { pWidth, 0 }, { pDryLows, 60 } } },
+            { "Kick Boom",          { { pType, tBoom }, { pSubSrc, 0 }, { pShape, 40 }, { pBass, 60 }, { pSub, 80 }, { pDuck, 80 }, { pDuckFreq, 130 }, { pDuckRel, 160 }, { pTrigOn, 1 }, { pTrigFreq, 65 }, { pHitDec, 350 }, { pHitSus, 0 }, { pDrop, 14 }, { pDropTime, 80 }, { pSlam, 25 } } },
+            { "Impact Sub",         { { pType, tIron }, { pSubSrc, 2 }, { pRange, 3 }, { pShape, 55 }, { pBass, 55 }, { pSub, 85 }, { pDuck, 60 }, { pTrigOn, 1 }, { pTrigFreq, 120 }, { pTrigWidth, 1.5f }, { pHitAtk, 2 }, { pHitDec, 900 }, { pHitSus, 10 }, { pDrop, 12 }, { pDropTime, 160 }, { pCavern, 25 }, { pCavTime, 4 } } },
+            { "Subharmonic Warm",   { { pType, tPure }, { pSubSrc, 1 }, { pRange, 2 }, { pShape, 15 }, { pBass, 15 }, { pSub, 90 }, { pDuck, 40 }, { pDuckFreq, 100 }, { pDrive, 10 }, { pWidth, 0 } } },
+            { "Subharmonic Dual",   { { pType, tPure }, { pSubSrc, 2 }, { pRange, 3 }, { pShape, 20 }, { pBass, 25 }, { pSub, 75 }, { pDuck, 50 }, { pDrive, 15 } } },
+            { "Voice Sub",          { { pType, tPure }, { pSubSrc, 1 }, { pRange, 3 }, { pBass, 0 }, { pSub, 70 }, { pDuck, 25 }, { pDuckFreq, 150 }, { pFollowSrc, 0 }, { pRelease, 140 } } },
+            { "Creature Weight",    { { pType, tRumble }, { pSubSrc, 2 }, { pRange, 3 }, { pShape, 65 }, { pBass, 65 }, { pSub, 70 }, { pDuck, 55 }, { pDuckFreq, 160 }, { pDrive, 35 }, { pDistMode, dTube }, { pWidth, 40 } } },
+            { "Roar Floor",         { { pType, tChoir }, { pSubSrc, 2 }, { pRange, 3 }, { pShape, 50 }, { pBass, 60 }, { pSub, 65 }, { pDuck, 45 }, { pHitAtk, 8 }, { pHitDec, 600 }, { pHitSus, 60 }, { pCavern, 20 } } },
+            { "Foot Thud",          { { pType, tPure }, { pSubSrc, 0 }, { pRange, 2 }, { pBass, 30 }, { pSub, 90 }, { pDuck, 60 }, { pDuckFreq, 140 }, { pTrigOn, 1 }, { pTrigFreq, 90 }, { pTrigWidth, 1.0f }, { pHitDec, 220 }, { pHitSus, 0 }, { pDrop, 6 }, { pDropTime, 50 } } },
+            { "Giant Step",         { { pType, tBoom }, { pSubSrc, 2 }, { pRange, 1 }, { pShape, 70 }, { pBass, 70 }, { pSub, 90 }, { pDuck, 75 }, { pTrigOn, 1 }, { pTrigFreq, 60 }, { pHitDec, 700 }, { pHitSus, 0 }, { pDrop, 16 }, { pDropTime, 140 }, { pCavern, 35 }, { pCavTime, 5 } } },
+            { "Door Slam Low",      { { pType, tIron }, { pSubSrc, 0 }, { pShape, 40 }, { pBass, 45 }, { pSub, 75 }, { pDuck, 55 }, { pTrigOn, 1 }, { pTrigFreq, 150 }, { pTrigWidth, 1.5f }, { pHitDec, 500 }, { pHitSus, 0 }, { pDrop, 10 }, { pDropTime, 90 } } },
+            { "Explosion Floor",    { { pType, tRumble }, { pSubSrc, 2 }, { pRange, 3 }, { pShape, 60 }, { pBass, 75 }, { pSub, 80 }, { pDuck, 65 }, { pDrive, 30 }, { pSlam, 40 }, { pHitAtk, 4 }, { pHitDec, 1400 }, { pHitSus, 25 }, { pCavern, 30 }, { pCavTime, 6 } } },
+            { "Trailer Drop",       { { pType, tBoom }, { pSubSrc, 2 }, { pRange, 1 }, { pShape, 90 }, { pBass, 85 }, { pSub, 95 }, { pDuck, 80 }, { pTrigOn, 1 }, { pTrigFreq, 80 }, { pTrigWidth, 1.5f }, { pHitDec, 1800 }, { pHitSus, 0 }, { pDrop, 24 }, { pDropTime, 300 }, { pSlam, 50 }, { pCavern, 45 }, { pCavTime, 8 } } },
+            { "Gun Thump",          { { pType, tPure }, { pSubSrc, 0 }, { pBass, 25 }, { pSub, 80 }, { pDuck, 45 }, { pTrigOn, 1 }, { pTrigFreq, 110 }, { pTrigWidth, 2.0f }, { pHitDec, 240 }, { pHitSus, 0 }, { pDrop, 10 }, { pDropTime, 40 } } },
+            { "Engine Bed",         { { pType, tReese }, { pSubSrc, 2 }, { pRange, 3 }, { pShape, 45 }, { pBass, 45 }, { pSub, 60 }, { pDuck, 35 }, { pFollow, 70 }, { pRelease, 400 }, { pDrive, 30 } } },
+            { "Synth Bass Weight",  { { pType, tStack }, { pSubSrc, 1 }, { pRange, 3 }, { pBass, 35 }, { pSub, 80 }, { pDuck, 50 }, { pDuckFreq, 160 }, { pDryLows, 20 } } },
+            { "808 Under Kick",     { { pType, tBoom }, { pSubSrc, 0 }, { pShape, 55 }, { pBass, 50 }, { pSub, 90 }, { pDuck, 85 }, { pDuckFreq, 140 }, { pTrigOn, 1 }, { pTrigFreq, 55 }, { pTrigWidth, 1.0f }, { pHitAtk, 2 }, { pHitDec, 600 }, { pHitSus, 30 }, { pDrop, 10 }, { pDropTime, 70 } } },
+            { "Gated Sub",          { { pType, tPure }, { pSubSrc, 2 }, { pRange, 2 }, { pBass, 20 }, { pSub, 85 }, { pDuck, 55 }, { pTrigOn, 1 }, { pTrigFreq, 100 }, { pTrigThr, -30 }, { pHitDec, 180 }, { pHitSus, 0 }, { pRelease, 90 } } },
+            { "Thin Source Fix",    { { pType, tPure }, { pSubSrc, 1 }, { pRange, 3 }, { pBass, 20 }, { pSub, 90 }, { pDuck, 30 }, { pDuckFreq, 90 }, { pDry, 100 } } },
+            { "Heavy Tail",         { { pType, tIron }, { pSubSrc, 2 }, { pRange, 2 }, { pShape, 50 }, { pBass, 50 }, { pSub, 80 }, { pDuck, 50 }, { pHitDec, 1200 }, { pHitSus, 40 }, { pCavern, 40 }, { pCavTime, 7 } } },
+            { "Sub Only",           { { pType, tPure }, { pSubSrc, 2 }, { pRange, 2 }, { pBass, 0 }, { pSub, 100 }, { pDuck, 60 }, { pDuckFreq, 110 }, { pDry, 100 } } },
+            { "Dry Out Of The Way", { { pType, tPure }, { pSubSrc, 2 }, { pRange, 2 }, { pBass, 30 }, { pSub, 80 }, { pDuck, 100 }, { pDuckFreq, 160 }, { pDuckRel, 200 } } },
         };
         return p;
     }
@@ -162,6 +206,18 @@ namespace cat
             case pSlam:    return "A three-band squash and push on the bass (the kit's Slam): denser, heavier, never quieter.";
             case pDryLows: return "Cuts the lows of your own sound so the generated bass has the bottom to itself. 20 is off.";
             case pOutput:  return "Level of the whole thing.";
+            case pSubSrc:  return "Where the sub comes from. Oscillator: a clean sine at the tracked pitch. Subharmonic: the input's own waveform divided down by octaves in two bands (the sub stays locked to the input even when the pitch tracker is unsure; never above E1). Both: the two together.";
+            case pRange:   return "Which part of the input is read: Sub (below about 90 Hz), Low (150 Hz), Mid (260 Hz), or Custom (the Detect Low-pass dial). It sets the low-pass in front of the pitch tracker, the level reader and the subharmonic bands.";
+            case pDuck:    return "Makes room: the lows of your own sound (below Duck Below) are turned down by as much bass as is playing, so the bass and your sound do not pile up.";
+            case pDuckFreq: return "Your own sound is ducked below this frequency.";
+            case pDuckRel: return "How fast your sound's lows come back after the bass lets go.";
+            case pTrigOn:  return "On: hits are found in a band of the input (Trigger Band and Width) instead of in the whole low band, so a kick can fire the hit shape and the Hit Drop while a bass line under it does not.";
+            case pTrigFreq: return "The centre of the band the hits are found in.";
+            case pTrigWidth: return "How wide that band is, in octaves.";
+            case pTrigThr: return "A hit only counts when its band is louder than this.";
+            case pHitAtk:  return "How fast the bass swells at the start of each hit.";
+            case pHitDec:  return "How long the bass takes to fall from the top of a hit to its sustain level.";
+            case pHitSus:  return "The level the bass settles at after a hit's decay. 100 leaves the bass as it is; lower makes every hit a thump that dies away.";
             case pCeiling: return "Maximum output level (a slow, true-peak limiter made for bass).";
             default:       return "";
         }

@@ -166,12 +166,56 @@ namespace cat
     };
 
     //==========================================================================
+    // One band of the subharmonic generator (1.7.0): the band of the input is turned into a square at the input's frequency, divided down by octaves with
+    // flip-flops until it is no higher than E1 (41.2 Hz), and low-passed into a sine-like sub. It stays locked to the input without a pitch tracker.
+    struct SubBand
+    {
+        sk::Biquad f1, f2, o1, o2;
+        double sr = 48000.0, peak = 0.0, act = 0.0, fEst = 0.0, out = 0.0;
+        long cnt = 0;
+        bool hi = false, ff[3] = { false, false, false };
+        void prepare (double sampleRate) { sr = sampleRate; o1.lowpass (sr, 60.0, 0.7071); o2.lowpass (sr, 60.0, 0.7071); }
+        void reset() { f1.reset(); f2.reset(); o1.reset(); o2.reset(); peak = act = fEst = out = 0.0; cnt = 0; hi = false; ff[0] = ff[1] = ff[2] = false; }
+        void lowband (double hz) { f1.lowpass (sr, hz, 0.7071); f2.lowpass (sr, hz, 0.7071); }
+        void bandband (double hz) { f1.bandpass (sr, hz, 0.7); f2.bandpass (sr, hz * 1.2, 0.7); }
+        inline double run (double x)
+        {
+            const double y = f2.process (f1.process (x));
+            const double a = std::abs (y);
+            peak = std::max (a, peak * 0.9997);
+            act += (a - act) * 0.002;
+            const double thr = 0.12 * peak;
+            ++cnt;
+            if (! hi && y > thr && peak > 1.0e-4)
+            {
+                hi = true;
+                if (cnt > 0)
+                {
+                    const double f = sr / (double) cnt;
+                    if (f > 15.0 && f < 500.0) fEst = fEst <= 0.0 ? f : fEst + (f - fEst) * 0.5;
+                }
+                cnt = 0;
+                ff[0] = ! ff[0];
+                if (ff[0]) { ff[1] = ! ff[1]; if (ff[1]) ff[2] = ! ff[2]; }
+            }
+            else if (hi && y < -thr) hi = false;
+            // how many octaves down to be at or under E1
+            int n = 0;
+            if (fEst > 41.2) n = std::min(3, (int) std::ceil (std::log2 (fEst / 41.2)));
+            const bool st = n == 0 ? hi : ff[n - 1];
+            const double g = std::min (1.0, std::max (0.0, (act - 0.0004) / 0.003));
+            out = o2.process (o1.process ((st ? 1.0 : -1.0) * g));
+            return out;
+        }
+    };
+
     class Dsp
     {
     public:
         struct View
         {
             float level = 0.0f, envDb = -90.0f, pitchHz = 0.0f, midi = 0.0f, conf = 0.0f, gr = 1.0f, outLevel = 0.0f, dropNow = 0.0f, boom = 0.0f;
+            float actA = 0.0f, actB = 0.0f;   // how much each subharmonic band is working
             bool voiced = false, tracking = true;
             int hits = 0, type = 0, scopePos = 0;
             std::array<float, 2 * kScope> scope {};
@@ -195,6 +239,7 @@ namespace cat
             dcC = std::exp (-sk::twoPi * 8.0 / sr);
             cL = 1.0 - sk::timeCoef (0.0015, sr);
             cLo.lowpass (sr, 140.0, 0.7071);
+            subA.prepare (sr); subB.prepare (sr);
             reseed();
             reset();
             applied = false;
@@ -208,6 +253,8 @@ namespace cat
             for (auto& b : bp) b.reset();
             for (auto& b : dryHp) b.reset();
             cLo.reset(); toneBq.reset();
+            subA.reset(); subB.reset(); for (auto& b : duckLp) b.reset(); for (auto& b : duckHp) b.reset(); for (auto& b : trigBp) b.reset();
+            tFast = tSlow = 0.0; duckEnv = 0.0; hitT = 1.0e9; decEnv = 0.0; hitG = 1.0;
             env = eFast = eSlow = peakRef = 0.0; Lsm = 0.0; gateOpen = false; hold = 0;
             ph = phS = phB = phC = 0.0; phR = phP1 = phP2 = phM1 = phM2 = 0.0; lfo1 = lfo2 = 0.0; chPh1 = chPh2 = 0.0;
             dropEnv = 0.0; boomEnv = 0.0; clickEnv = 0.0; hitAmp = 0.5;
@@ -251,7 +298,25 @@ namespace cat
             lookSamples = (int) (kLookSecs[juce_clamp ((int) std::lround (p[pLook]), 0, 3)] * sr);
 
             trk.thr = 0.28 - 0.2 * (p[pConfidence] * 0.01);
-            trk.setDetect (sr, p[pDetect]);
+            {
+                const int rg = juce_clamp ((int) std::lround (p[pRange]), 0, 3);
+                detectHz = rg == 0 ? (double) p[pDetect] : kRangeDetect[rg];
+                trk.setDetect (sr, detectHz);
+                const double fa = std::min (300.0, std::max (60.0, detectHz));
+                subA.lowband (fa); subB.bandband (fa * 2.0);
+                subSrc = juce_clamp ((int) std::lround (p[pSubSrc]), 0, 2);
+                const double dk = std::max (1.0, (double) p[pDuckRel]) * 0.001;
+                duckAmt = p[pDuck] * 0.01; rDk = 1.0 - sk::timeCoef (dk, sr); aDk = 1.0 - sk::timeCoef (0.003, sr);
+                for (auto& b : duckLp) b.lowpass (sr, p[pDuckFreq], 0.7071);
+                for (auto& b : duckHp) b.highpass (sr, p[pDuckFreq], 0.7071);
+                trigOn = p[pTrigOn] > 0.5;
+                trigThrLin = sk::dbToLin (p[pTrigThr]);
+                const double tw = std::max (0.3, (double) p[pTrigWidth]);
+                const double tq = 1.0 / (2.0 * std::sinh (0.34657359 * tw));   // octave bandwidth to Q
+                for (auto& b : trigBp) b.bandpass (sr, p[pTrigFreq], std::max (0.2, tq));
+                hitAtkS = p[pHitAtk] * 0.001 * sr; hitSus = p[pHitSus] * 0.01;
+                hitC = std::exp (-6.9 / (std::max (30.0, (double) p[pHitDec]) * 0.001 * sr));
+            }
 
             const double aS = p[pAttack] * 0.001, rS = p[pRelease] * 0.001;
             pkC = std::exp (-1.0 / (8.0 * sr));
@@ -301,6 +366,13 @@ namespace cat
             peakRef = std::max (env, peakRef * pkC);   // the loudest the input has been lately (about 8 s): the level is measured against it
             eFast += (a - eFast) * (a > eFast ? fastA : fastR);
             eSlow += (a - eSlow) * (a > eSlow ? slowA : slowR);
+            if (trigOn)
+            {
+                const double ta = std::abs (trigBp[1].process (trigBp[0].process (x)));
+                tFast += (ta - tFast) * (ta > tFast ? fastA : fastR);
+                tSlow += (ta - tSlow) * (ta > tSlow ? slowA : slowR);
+            }
+            const double shA = subA.run (low), shB = subB.run (x);   // the subharmonic bands (read before the pitch tracker's own low-pass)
 
             double trig = 0.0;
             if (--ctl <= 0) { ctl = kCtl; trig = control(); }
@@ -318,6 +390,7 @@ namespace cat
                 dropEnv = 1.0;
                 boomEnv = 1.0;
                 clickEnv = 1.0;
+                hitT = 0.0; decEnv = 1.0;
                 ++hits;
             }
             dropEnv *= dropC; boomEnv *= boomC; clickEnv *= clickC;
@@ -327,14 +400,25 @@ namespace cat
             // pitch of this sample
             const double dropNow = (type == tBoom ? std::max (dropSt, 10.0) : dropSt) * dropEnv;
             const double f = std::pow (2.0, lf + dropNow / 12.0);
-            const double L = type == tBoom ? boomEnv * (0.4 + 0.6 * hitAmp) : Ld;
+            double L = type == tBoom ? boomEnv * (0.4 + 0.6 * hitAmp) : Ld;
+            if (hitSus < 0.999)
+            {
+                // the shape of every hit: swell over Hit Attack, fall over Hit Decay to the Hit Sustain level
+                if (hitT < hitAtkS) hitG = hitAtkS > 0.0 ? hitT / hitAtkS : 1.0;
+                else { decEnv *= hitC; hitG = hitSus + (1.0 - hitSus) * decEnv; }
+                hitT += 1.0;
+                L *= hitG;
+            }
+            else hitG = 1.0;
             Lcur = L;
 
             const double body = gen (f, L) * L;
             // the sub: a clean sine
             phS += f * (p[pSubOct] > 0.5 ? 0.5 : 1.0) / sr;
             phS -= std::floor (phS);
-            const double sub = sinT (phS) * L * gSub;
+            const double oscSub = sinT (phS) * L * gSub;
+            const double shSub = (shA + shB) * 0.6 * L * gSub * 1.2;
+            const double sub = subSrc == 0 ? oscSub : (subSrc == 1 ? shSub : 0.7 * oscSub + 0.7 * shSub);
 
             // body -> filter -> drive -> top cut -> DC block
             double y = flt[1].process (flt[0].process (body)) * filtComp;
@@ -363,6 +447,17 @@ namespace cat
             dryRing[0].push (inL); dryRing[1].push (inR);
             double dl = dryRing[0].readInt (lookSamples), dr = dryRing[1].readInt (lookSamples);
             if (dryHpOn) { dl = dryHp[0].process (dl); dr = dryHp[1].process (dr); }
+            if (duckAmt > 0.0)
+            {
+                // the dry lows give way to the bass (1.7.0): below Duck Below they are turned down by as much bass as is playing
+                const double ab = std::abs (bass);
+                duckEnv += (ab - duckEnv) * (ab > duckEnv ? aDk : rDk);
+                const double dg = 1.0 - duckAmt * std::min (1.0, duckEnv * 12.0);
+                // a Linkwitz-Riley split (two Butterworth stages each side), so the part that gives way is really below Duck Below
+                const double ll = duckLp[1].process (duckLp[0].process (dl)), lr = duckLp[3].process (duckLp[2].process (dr));
+                const double hl = duckHp[1].process (duckHp[0].process (dl)), hr = duckHp[3].process (duckHp[2].process (dr));
+                dl = hl + ll * dg; dr = hr + lr * dg;
+            }
 
             double io[2] = { (bL + dl * gDry) * gOut, (bR + dr * gDry) * gOut };
             lim.process (io, 2);
@@ -395,6 +490,7 @@ namespace cat
             v.outLevel = (float) outPk;
             v.dropNow = (float) dropEnv;
             v.boom = (float) boomEnv;
+            v.actA = (float) std::min (1.0, subA.act * 12.0); v.actB = (float) std::min (1.0, subB.act * 12.0);
             v.hits = hits;
             v.type = type;
             v.scopePos = scopeWr;
@@ -501,7 +597,7 @@ namespace cat
 
             double trig = 0.0;
             if (hold > 0) hold -= kCtl;
-            if (gateOpen && hold <= 0 && eFast > eSlow * hitRatio && eFast > thrLin)
+            if (hold <= 0 && (trigOn ? (tFast > tSlow * hitRatio && tFast > trigThrLin) : (gateOpen && eFast > eSlow * hitRatio && eFast > thrLin)))
             {
                 trig = 1.0;
                 hold = (int) (0.07 * sr);
@@ -736,6 +832,11 @@ namespace cat
         static constexpr int kHarm = 24;
         std::array<double, kHarm> choirAmp {};
         double dropEnv = 0.0, boomEnv = 0.0, clickEnv = 0.0, hitAmp = 0.5;
+        SubBand subA, subB;
+        sk::Biquad duckLp[4], duckHp[4], trigBp[2];
+        double detectHz = 500.0, duckAmt = 0.0, rDk = 0.01, aDk = 0.1, duckEnv = 0.0, tFast = 0.0, tSlow = 0.0, trigThrLin = 0.01;
+        double hitAtkS = 0.0, hitSus = 1.0, hitC = 0.9999, hitT = 1.0e9, decEnv = 0.0, hitG = 1.0;
+        bool trigOn = false; int subSrc = 0;
         double lastMidi = 33.0, lf = 5.0;
         double brown = 0.0, dcXb = 0.0, dcYb = 0.0;
         double outPk = 0.0, scopeMin = 0.0, scopeMax = 0.0, lastOut = 0.0, peakView = 0.0;

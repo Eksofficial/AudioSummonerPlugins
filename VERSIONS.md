@@ -81,7 +81,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 1.6.2 |
 | | |  |  |
 | | | Atlas | 1.11.0 |
-| | | Cataclysm | 1.6.0 |
+| | | Cataclysm | 1.7.0 |
 | | | Orbit | 1.0.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.7.0 | Behemoth | 1.11.0 |
@@ -118,6 +118,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Atlas has its own window** (not the kit's), so it got its own UNLICENSED button beside the help button (a click opens the same key dialog). While adding it I found and fixed a crash when the window opens: `resized()` ran from `setSize` in the constructor and read a panel that did not exist yet (seen in the Linux harness; it may have crashed some hosts too).
 - **Existing builds are not gated:** a zip made before this change (the ones in the download bucket now) never asks for a key; run a Build All and upload it before these are sold. The site's `keys.js` has the same product numbers.
 - Plugins: Canopy 1.7.0, Cataclysm 1.5.0, Atlas 1.10.0, Legion 3.6.0, Portal 1.18.0, Rift 1.5.0, Shroom 1.5.0, Fracture 1.4.0, Dwindling 1.6.0.
+
+### Cataclysm 1.7.0: after Lowender and Enforcer (2026-11-24; engine tested offline on synthetic sounds; the window drawn on Linux; not heard)
+- **Duck** (Duck, Duck below, Duck release; in the gear): the lows of your own sound give way to the bass (a Linkwitz-Riley split at Duck below, the low part turned down by as much bass as is playing). A 60 Hz dry tone with the bass under it falls 25 dB at Duck 100. Default 0.
+- **Trigger band** (Trigger filter, Trigger band, width, level): hits are found in a band of the input (a band-pass) instead of the low band, so a kick fires the Hit Drop and the hit shape while a bass line under it does not. Test: three 1 kHz bursts over a steady 50 Hz tone give 3 hits with the trigger on, 1 without. **No MIDI trigger**: the kit does not give MIDI to effect plugins.
+- **Hit shape** (Hit attack, Hit decay, Hit sustain): every hit swells over the attack and falls over the decay to the sustain level (100 % leaves the bass as it was); with the existing Hit Drop (pitch) and Drop time this is Enforcer's pitch and amplitude envelopes.
+- **Sub Source** (on the plate: Oscillator, Subharmonic, Both): the Subharmonic source divides the input's own waveform down by octaves in two bands (flip-flops after a low band and a wider band-pass), never above E1 (a 55 / 80 / 110 / 200 Hz input gives 28 / 41 / 28 / 25 Hz); it stays locked to the input when the pitch tracker is unsure. Two small bars on the plate (LOW, MID) show how hard each band is working.
+- **Range** (in the gear: Custom, Sub 90 Hz, Low 150 Hz, Mid 260 Hz): sets the low-pass in front of the tracker, the level reader and the subharmonic bands; Custom uses the Detect low-pass dial.
+- 23 new presets (Kick Sub, Kick Boom, Impact Sub, Subharmonic Warm and Dual, Voice Sub, Creature Weight, Roar Floor, Foot Thud, Giant Step, Door Slam Low, Explosion Floor, Trailer Drop, Gun Thump, Engine Bed, Synth Bass Weight, 808 Under Kick, Gated Sub, Thin Source Fix, Heavy Tail, Sub Only, Dry Out Of The Way, Creature and trailer starting points); their levels are the old presets' and not set by ear. Parameters were appended (old sessions load the same). Not done, on request: a gate on the generated sub and an output filter that keeps harmonics.
 
 ### Vessel 1.18.0: back on the wide Hand, eleven creature and polish presets (2026-11-24; presets calibrated on the synthetic vocal only; the window drawn on Linux; not heard)
 - **The window is the wide Hand again** (the four equal cards, every control in sight), as before 1.14.0. The Grand Hand layout of 1.14.0 (one stage at a time, a plate that hid the controls) is gone: `VesselEditor.cpp/.h` are those of 1.13.0.
