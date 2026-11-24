@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.12.2 |
 | | | Plate | 1.10.2 |
 | | | Undercroft | 1.10.2 |
-| | | Conflux | 1.19.2 |
+| | | Conflux | 1.19.3 |
 | | | Vessel | 1.17.2 |
 | | | Exorcist | 1.6.2 |
 | | | Herald | 1.4.2 |
