@@ -76,7 +76,7 @@ namespace atl
             st->hollowFill = 0; st->wpos = 0; st->ctl = 0; st->pathT = 0.0; st->haveHeading = false;
             st->lisX = st->lisY = 0.0; st->first = true; st->geomChanged = true;
             for (auto& m : st->meter) m = 0.0;
-            limiter.reset(); outG = tOut;
+            limiter.reset(); outG = tOut; inP = outP = 0.0; klG = 1.0;
             st->bus.n = spatial.channels(); st->bus.clear();
         }
         int getLatencySamples() const { return limiter.latency(); }
@@ -94,7 +94,7 @@ namespace atl
             if (! changed && ! dirty) return;
             dirty = false;
             st->world.read (v);
-            tOut = std::pow (10.0, v[pOutput] / 20.0); limiter.setCeiling (std::pow (10.0, v[pCeiling] / 20.0));
+            tOut = std::pow (10.0, v[pOutput] / 20.0); limiter.setCeiling (std::pow (10.0, v[pCeiling] / 20.0)); keepLevel = v[pKeepLevel] > 0.5f;
             kS = 1.0 - std::exp (-1.0 / (std::max (0.002, (double) v[pSmooth] * 0.001) * (sr > 0 ? sr : 48000.0)));
             st->geomChanged = true;
         }
@@ -168,7 +168,24 @@ namespace atl
             spatial.render (S.bus, o8);
             foldReverb (hv, o8);
             outG += (tOut - outG) * 0.002;
-            for (int c = 0; c < 8; ++c) o8[c] *= outG;
+            if (keepLevel)
+            {
+                // never louder than what went in (1.7.0): compare the power of the sources (with their Level) with the power coming out, 150 ms windows;
+                // the gain only ever turns down, quickly, and comes back slowly. Quiet input holds it, so a tail is not eaten.
+                double pi = 0.0, po = 0.0;
+                for (int s = 0; s < kSources; ++s) if (S.srcOn[s]) { const double x = (double) S.srcRing[(size_t) s][(size_t) ((S.wpos - 1) & ringMask)] * S.srcLin[s]; pi += x * x; }
+                for (int c = 0; c < 8; ++c) po += o8[c] * o8[c];
+                const double a = 1.0 / (0.15 * sr);
+                inP += (pi - inP) * a; outP += (po - outP) * a;
+                if (inP > 1.0e-9 && outP > 1.0e-12)
+                {
+                    const double target = std::min (1.0, std::sqrt (inP / outP));
+                    klG += (target - klG) * (target < klG ? 1.0 / (0.02 * sr) : 1.0 / (1.0 * sr));
+                }
+                else klG += (1.0 - klG) * (1.0 / (4.0 * sr));
+            }
+            else klG += (1.0 - klG) * 0.002;
+            for (int c = 0; c < 8; ++c) o8[c] *= outG * klG;
             limiter.process (o8, 8);
             for (int c = 0; c < 8; ++c) { out[c] = o8[c]; S.peak[(size_t) c] = std::max (std::abs (o8[c]), S.peak[(size_t) c] * 0.99995); }
         }
@@ -407,7 +424,7 @@ namespace atl
 
                 // the first echoes of the room you are in, to order 3, a share of each scattered by the material's roughness
                 struct Img { double g, dd, ifc, az, scat, sdelay; };
-                Img cand[64]; int nc = 0;
+                Img cand[96]; int nc = 0;
                 if (A == B && A >= 0 && A < kRooms && earlyLin > 1.0e-4)
                 {
                     const auto& R = S.world.room[A];
@@ -440,8 +457,35 @@ namespace atl
                         const double h = std::sin ((double) (uint32_t) ((uint32_t) (nx + 4) * 73856093u ^ (uint32_t) (ny + 4) * 19349663u ^ (uint32_t) (nz + 4) * 83492791u ^ (uint32_t) s * 7919u));   // a fixed sign and delay per image
                         cand[nc++] = { S.srcLin[s] * distGain (dd) * rp * earlyLin * earlyOcc, dd, airIfc (dd) + ifcw, azimuthOf (vx, vy, S.heading), h < 0.0 ? -sc : sc, (2.0 + 6.0 * std::abs (h)) * 0.001 * sr * sc };
                     }
-                    std::sort (cand, cand + nc, [] (const Img& a, const Img& b) { return a.g > b.g; });
                 }
+                // objects bounce sound too (1.7.0): the four faces of each box are mirrors, with the material's reflectance, weaker the less dense the object is (a thin screen hardly bounces anything)
+                if (A == B && earlyLin > 1.0e-4)
+                    for (int o = 0; o < kObstacles; ++o)
+                    {
+                        const auto& O = S.world.obstacle[o]; if (! O.on) continue;
+                        const auto ps = sk::room::physicalSurface (O.mat);
+                        const double refl = std::clamp ((double) ps.reflectance * std::pow (std::min (O.density, 1.0), 0.7), 0.0, 0.97);
+                        if (refl < 0.02) continue;
+                        for (int f = 0; f < 4 && nc < 96; ++f)
+                        {
+                            const bool vert = f < 2;                                   // west and east faces: a plane x = c; north and south: y = c
+                            const double c = f == 0 ? O.x : f == 1 ? O.x1() : f == 2 ? O.y : O.y1();
+                            const double side = (f == 0 || f == 2) ? -1.0 : 1.0;      // which side of the plane is outside the box
+                            const double sv = vert ? src.x : src.y, lv = vert ? lis.x : lis.y;
+                            if ((sv - c) * side <= 0.0 || (lv - c) * side <= 0.0) continue;
+                            const geo::V2 img = vert ? geo::V2 { 2.0 * c - src.x, src.y } : geo::V2 { src.x, 2.0 * c - src.y };
+                            const double den = vert ? lis.x - img.x : lis.y - img.y;
+                            if (std::abs (den) < 1.0e-9) continue;
+                            const double t = (c - (vert ? img.x : img.y)) / den;
+                            if (t <= 0.0 || t >= 1.0) continue;
+                            const double hit = vert ? img.y + t * (lis.y - img.y) : img.x + t * (lis.x - img.x);
+                            if (vert ? (hit < O.y || hit > O.y1()) : (hit < O.x || hit > O.x1())) continue;
+                            const double vx = img.x - lis.x, vy = img.y - lis.y;
+                            const double dd = std::max (0.3, std::sqrt (vx * vx + vy * vy + dz * dz));
+                            cand[nc++] = { S.srcLin[s] * distGain (dd) * refl * earlyLin, dd, airIfc (dd) + 1.0 / ((double) ps.cutoffHz * ps.cutoffHz), azimuthOf (vx, vy, S.heading), 0.0, 0.0 };
+                        }
+                    }
+                std::sort (cand, cand + nc, [] (const Img& a, const Img& b) { return a.g > b.g; });
                 for (int k = 0; k < kEarly; ++k)
                 {
                     if (k < nc)
@@ -563,7 +607,7 @@ namespace atl
         sk::Spatial spatial;
         sk::OutMode mode = sk::OutMode::stereo;
         sk::Limiter limiter;
-        double sr = 0.0, tOut = 1.0, outG = 1.0, kS = 0.001, kScatterLp = 0.3;
+        double sr = 0.0, tOut = 1.0, outG = 1.0, inP = 0.0, outP = 0.0, klG = 1.0; bool keepLevel = true; double kS = 0.001, kScatterLp = 0.3;
         int ringLen = 1, ringMask = 0;
         bool prepared = false, dirty = true, doppler = true, transportPlaying = true, haveTransport = false, hostValid = false;
         long long hostPos = 0;

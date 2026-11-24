@@ -534,7 +534,7 @@ std::vector<std::pair<int, juce::String>> AtlasMap::itemsFor (const Hit& h, juce
         case kObstacle:
         {
             const int o = h.idx; title = "OBJECT " + juce::String (o + 1);
-            items = { { pObstacle (o, ofMat), "Material" }, { pObstacle (o, ofW), "Width" }, { pObstacle (o, ofD), "Depth" }, { pObstacle (o, ofX), "West side x" }, { pObstacle (o, ofY), "North side y" } };
+            items = { { pObstacle (o, ofMat), "Material" }, { pDensity (o), "Density" }, { pObstacle (o, ofW), "Width" }, { pObstacle (o, ofD), "Depth" }, { pObstacle (o, ofX), "West side x" }, { pObstacle (o, ofY), "North side y" } };
             break;
         }
         case kWaypoint:
@@ -862,7 +862,7 @@ AtlasEditor::AtlasEditor (AtlasProcessor& p) : typed (p), map (p), presets (p)
     layout.resize (panels.size());
     auto add = [this] (int panel, juce::Component& c) { layout[(size_t) panel].push_back (&c); addAndMakeVisible (c); };
     add (0, mini (pRolloff, "ROLLOFF")); add (0, mini (pRefDist, "REFERENCE")); add (0, mini (pMaxDist, "MAX DISTANCE")); add (0, mini (pSmooth, "SMOOTHING"));
-    add (0, toggle (pDoppler, "Doppler")); add (0, toggle (pAir, "Air absorption")); add (0, mini (pOutput, "OUTPUT")); add (0, mini (pCeiling, "CEILING"));
+    add (0, toggle (pDoppler, "Doppler")); add (0, toggle (pAir, "Air absorption")); add (0, mini (pOutput, "OUTPUT")); add (0, mini (pCeiling, "CEILING")); add (0, toggle (pKeepLevel, "Keep level"));
     add (1, mini (pReverb, "REVERB")); add (1, mini (pEarly, "EARLY ECHOES")); add (1, mini (pEarlyOrder, "EARLY ORDER")); add (1, mini (pScatter, "SCATTERING"));
     add (1, mini (pWallLoss, "WALL LOSS")); add (1, mini (pTimeScale, "TIMING SCALE")); add (1, toggle (pAutoTime, "Auto timing"));
     add (3, toggle (pPathOn, "Walk the path")); add (3, toggle (pPathSync, "Follow the host")); add (3, mini (pPathSpeed, "SPEED")); add (3, mini (pPathCount, "WAYPOINTS"));

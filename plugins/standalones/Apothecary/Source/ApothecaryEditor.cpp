@@ -218,6 +218,8 @@ ApothecaryAudioProcessorEditor::ApothecaryAudioProcessorEditor (ApothecaryAudioP
                              [this] { licenseButton.setVisible (false); });
     };
     licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
+    modeButton.setLookAndFeel (&fab::lnf());
+    licenseButton.setLookAndFeel (&fab::lnf());
     modeButton.onClick = [this] { if (onMode) onMode(); };
     modeButton.setTooltip ("Back to the choice between Bus and Track. Nothing is lost: every dial keeps its value.");
     addAndMakeVisible (modeButton);

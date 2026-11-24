@@ -43,9 +43,12 @@ namespace atl
         pEchoOn, pEchoAng, pEchoDist = pEchoAng + 3, pEchoRefl = pEchoDist + 3,
         pOutput, pCeiling,
         pAutoTime, pTimeScale, pSmooth, pEarlyOrder, pScatter, pOutdoor, pOutdoorLevel,
-        pTwistBase,                                                // 1.5.0: impossible doors, 3 each (where it leads, exit x, exit y), last in the table
-        kNumParams = pTwistBase + kPortals * 3
+        pTwistBase,                                                // 1.5.0: impossible doors, 3 each (where it leads, exit x, exit y)
+        pDensityBase = pTwistBase + kPortals * 3,                  // 1.7.0: how dense each object is (appended, so old sessions keep their numbers)
+        pKeepLevel = pDensityBase + kObstacles,                    // 1.7.0: never louder than the input
+        kNumParams
     };
+    inline constexpr int pDensity (int o) { return pDensityBase + o; }
     enum TwistField { twTo = 0, twX, twY, kTW };
     inline constexpr int pTwist (int q, int f) { return pTwistBase + q * kTW + f; }
     inline constexpr int pWay (int w, int f) { return pWayBase + w * 3 + f; }
@@ -171,6 +174,9 @@ namespace atl
                     cont (id + "ExitX", nm + " Exit East", -30.f, 30.f, 0.1f, 0.f, 1, "m");
                     cont (id + "ExitY", nm + " Exit South", -30.f, 30.f, 0.1f, 0.f, 1, "m");
                 }
+                for (int o = 0; o < kObstacles; ++o)
+                    cont ("obj" + std::to_string (o + 1) + "Density", "Object " + std::to_string (o + 1) + " Density", 0.1f, 4.f, 0.01f, 1.f, 2, "x", 1.f);
+                toggle ("keepLevel", "Keep Level", true);
             }
         };
     }
@@ -569,6 +575,10 @@ namespace atl
                                                 "Where the sound comes out, south of the target room's centre (metres). Drag the ring on the map." };
             return t[(p - pTwistBase) % kTW];
         }
+        if (p >= pDensityBase && p < pKeepLevel)
+            return "How dense this object is. 1 is what its material is (a stone block stops 45 dB, wood 22). Higher stops more sound (a thick, heavy thing) and bounces more of it back; lower lets more through (a thin screen, a crowd). The sound that goes round its corners is shadowed deeper the denser it is.";
+        if (p == pKeepLevel)
+            return "On: the sound is never louder than what went in. A small hard room piles the direct sound, echoes and reverb on top of each other and can come out 10 dB louder than it went in; this holds that down (slowly, so it does not pump) and leaves everything quieter than the input alone. Off: the physical level, which may clip.";
         if (p >= pObstacleBase && p < pListenerBase)
         {
             static const char* const t[kOF] = { "Puts an object in the scene: a pillar, a car, a wall segment, a crowd. Sound that has to pass it is stopped by its material and bends round its corners.", "Where its west side is.", "Where its north side is.", "Its width, west to east.", "Its depth, north to south.", "What it is made of: how much it stops (stone 45 dB, wood 22, tapestry 6, ...)." };

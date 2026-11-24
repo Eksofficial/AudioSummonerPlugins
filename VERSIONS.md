@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.4.3 | Gauntlet | 1.15.1 |
-| Upmix71 | 1.8.0 | Castbound | 1.15.1 |
+| Upmix71 | 1.8.1 | Castbound | 1.15.1 |
 | Matterize | 1.7.0 | Leviathan | 1.13.1 |
 | Warband | 1.9.0 | Loot | 2.5.1 |
 | Beastiary | 1.16.1 | Lich | 1.21.1 |
@@ -80,16 +80,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.1 |
 | | | Puppeteer | 1.6.1 |
 | | |  |  |
-| | | Atlas | 1.10.0 |
+| | | Atlas | 1.11.0 |
 | | | Cataclysm | 1.5.0 |
 | | | Orbit | 1.0.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.6.1 | Behemoth | 1.11.0 |
-| Loudmark | 1.7.0 | | |
-| Apothecary | 1.5.0 | | |
-| Masonry | 1.15.0 | | |
-| Hollow | 1.14.0 | | |
-| Pan71 | 1.8.0 | Sieve | 1.10.1 |
+| DownmixCheck | 1.6.2 | Behemoth | 1.11.0 |
+| Loudmark | 1.7.1 | | |
+| Apothecary | 1.5.1 | | |
+| Masonry | 1.15.1 | | |
+| Hollow | 1.14.1 | | |
+| Pan71 | 1.8.1 | Sieve | 1.10.1 |
 | Conjure | 1.15.1 | | |
 | Scribe | 1.3.0 | | |
 
@@ -118,6 +118,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Atlas has its own window** (not the kit's), so it got its own UNLICENSED button beside the help button (a click opens the same key dialog). While adding it I found and fixed a crash when the window opens: `resized()` ran from `setSize` in the constructor and read a panel that did not exist yet (seen in the Linux harness; it may have crashed some hosts too).
 - **Existing builds are not gated:** a zip made before this change (the ones in the download bucket now) never asks for a key; run a Build All and upload it before these are sold. The site's `keys.js` has the same product numbers.
 - Plugins: Canopy 1.7.0, Cataclysm 1.5.0, Atlas 1.10.0, Legion 3.6.0, Portal 1.18.0, Rift 1.5.0, Shroom 1.5.0, Fracture 1.4.0, Dwindling 1.6.0.
+
+### Atlas 1.11.0: Keep Level, object Density and reflections; licence dialogs in the window's look (2026-11-24; engine tested offline on synthetic noise; editors NOT compiled; not heard)
+- **Keep level** (new toggle in WORLD, on): the output is never louder than the input (150 ms power windows, turns down quickly, back up in about 1 s, holds on silence). Measured on noise through the 49 scenes, small hard rooms came out up to +14 dB (Bathroom +13, Elevator Shaft +14, one hall +6) because direct sound, early echoes and reverb all add; now every scene is at or below the input.
+- **Object Density** (0.1 to 4, default 1, in the object's SELECTED panel; appended parameters, old sessions load the same): scales the material's loss through the object and how deep it shadows the sound going round it (4 x wood is a wall).
+- **Objects reflect**: the four faces of every box are mirrors for the first echoes (the material's reflectance, weaker below density 1). A slab beside the path added about 1.5 dB of incoherent echo in the test.
+- The licence box, its "Thank you" and "Not activated" notes and the MODE / ENTER KEY buttons use the window's palette and fonts (`fab::Lnf` in FabUI.h, `sk::lic::dialogLnf`, `showNote`; no icon). Apothecary 1.5.1, DownmixCheck 1.6.2, Hollow 1.14.1, Loudmark 1.7.1, Masonry 1.15.1, Pan71 1.8.1 and Upmix71 1.8.1 pick it up from FabUI.h. Kit windows are unchanged apart from the note boxes losing the icon.
 
 ### Animation fixes, 56 plugins and DownmixCheck PATCH (2026-11-24; compiled and drawn on Linux, the motion seen only in recorded clips, not heard or used in a DAW)
 - **A choice is not a switch:** the option lists of the wide Hand (Cataclysm's Type and Distortion, and the rest) keep the lit diamond where it is and pulse a ring out of the chosen one; the sliding block stays only on the button grids and the segmented switches.

@@ -63,6 +63,8 @@ ApTrackEditor::ApTrackEditor (ApothecaryAudioProcessor& p, std::function<void()>
     addAndMakeVisible (undoButton); addAndMakeVisible (redoButton);
     helpButton.accent = [] { return fab::blue; }; helpButton.ink = [] { return fab::text; }; helpButton.edge = [] { return fab::border; }; helpButton.fill = [] { return fab::bar; };
     addAndMakeVisible (helpButton);
+    modeButton.setLookAndFeel (&fab::lnf());
+    licenseButton.setLookAndFeel (&fab::lnf());
     modeButton.onClick = [onMode] { if (onMode) onMode(); };
     modeButton.setTooltip ("Back to the choice between Bus and Track. Nothing is lost: every dial keeps its value.");
     addAndMakeVisible (modeButton);

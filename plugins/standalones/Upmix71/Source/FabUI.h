@@ -5,6 +5,7 @@
 #include "SummonerKit/SkSigilUI.h"
 #include "SummonerKit/SkTactile.h"
 #include "SummonerKit/SkAnim.h"
+#include "SummonerKit/SkLicenseUI.h"
 #include <functional>
 #include "Grimoire.h"
 #include "SkMotion.h"
@@ -19,6 +20,7 @@ namespace fab
     inline juce::Colour displayTop, displayBot, faint, spoke, body, outline, dimBody, dimText;
     inline juce::Colour listenerFill, listenerLine, barBg;
 
+    inline void refreshLnf();
     inline void applyStyle()
     {
         if (grimoire::on())
@@ -46,6 +48,7 @@ namespace fab
             dimBody = juce::Colour (0xff1f2024); dimText = juce::Colour (0xff5a5e68);
             listenerFill = juce::Colour (0xff2b2d34); listenerLine = juce::Colour (0xff4a4e59); barBg = juce::Colour (0xff24262b);
         }
+        refreshLnf();
     }
 
     inline juce::Font sans (float height, bool bold = false)
@@ -70,6 +73,52 @@ namespace fab
             return grimoire::display (height + 4.0f);
         return sans (height, true);
     }
+
+    // Look for the plain JUCE buttons and dialogs (MODE, ENTER KEY, the licence boxes): the window's palette and fonts.
+    class Lnf : public juce::LookAndFeel_V4
+    {
+    public:
+        void refresh()
+        {
+            const auto acc = grimoire::on() ? amber : blue;
+            setColour (juce::AlertWindow::backgroundColourId, bar);
+            setColour (juce::AlertWindow::textColourId, text);
+            setColour (juce::AlertWindow::outlineColourId, acc);
+            setColour (juce::TextEditor::backgroundColourId, bg);
+            setColour (juce::TextEditor::textColourId, text);
+            setColour (juce::TextEditor::outlineColourId, border);
+            setColour (juce::TextEditor::focusedOutlineColourId, acc);
+            setColour (juce::TextEditor::highlightColourId, acc.withAlpha (0.35f));
+            setColour (juce::CaretComponent::caretColourId, acc);
+            setColour (juce::Label::textColourId, text);
+            setColour (juce::TextButton::buttonColourId, bar);
+            setColour (juce::TextButton::textColourOffId, text);
+            setColour (juce::TextButton::textColourOnId, text);
+        }
+        juce::Font getAlertWindowTitleFont() override { return caps (13.0f); }
+        juce::Font getAlertWindowMessageFont() override { return sans (11.5f); }
+        juce::Font getAlertWindowFont() override { return sans (11.5f); }
+        juce::Font getTextButtonFont (juce::TextButton&, int) override { return sans (10.0f, true); }
+        juce::Font getLabelFont (juce::Label&) override { return sans (11.0f); }
+        void drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&, bool over, bool down) override
+        {
+            const auto r = b.getLocalBounds().toFloat().reduced (0.5f);
+            const auto acc = grimoire::on() ? amber : blue;
+            g.setColour (down ? acc.withAlpha (0.3f) : (over ? acc.withAlpha (0.14f) : juce::Colours::transparentBlack));
+            g.fillRoundedRectangle (r, 4.0f);
+            g.setColour (acc);
+            g.drawRoundedRectangle (r, 4.0f, 1.0f);
+        }
+        void drawButtonText (juce::Graphics& g, juce::TextButton& b, bool over, bool) override
+        {
+            const auto acc = grimoire::on() ? amber : blue;
+            g.setColour (over ? text : acc.interpolatedWith (text, 0.3f));
+            g.setFont (sans (10.0f, true));
+            g.drawFittedText (b.getButtonText(), b.getLocalBounds().reduced (3, 0), juce::Justification::centred, 1, 0.7f);
+        }
+    };
+    inline Lnf& lnf() { static Lnf l; return l; }
+    inline void refreshLnf() { lnf().refresh(); sk::lic::dialogLnf = &lnf(); }
 }
 
 //==============================================================================

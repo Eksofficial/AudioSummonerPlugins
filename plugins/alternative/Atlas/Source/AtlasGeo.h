@@ -37,7 +37,7 @@ namespace geo
         double area() const { return width * height; }
         V2 pointIn (int node) const { return warp && node == b ? exitPt : V2 { x, y }; }   // where the door is, as seen from a room
     };
-    struct Obstacle { bool on = false; double x = 0, y = 0, w = 1, d = 1; int mat = 0;
+    struct Obstacle { bool on = false; double x = 0, y = 0, w = 1, d = 1; int mat = 0; double density = 1.0;
                       double x1() const { return x + w; } double y1() const { return y + d; } };
 
     struct World
@@ -59,6 +59,7 @@ namespace geo
                 auto& O = obstacle[o];
                 O.on = v[pObstacle (o, ofOn)] > 0.5f; O.x = v[pObstacle (o, ofX)]; O.y = v[pObstacle (o, ofY)]; O.w = v[pObstacle (o, ofW)]; O.d = v[pObstacle (o, ofD)];
                 O.mat = (int) std::lround (v[pObstacle (o, ofMat)]);
+                O.density = std::clamp ((double) v[pDensity (o)], 0.1, 4.0);
             }
             for (int q = 0; q < kPortals; ++q)
             {
@@ -143,11 +144,11 @@ namespace geo
     // What a box in the way does is not what an endless wall does: the lows pass round a pillar or a car almost untouched, the highs are shadowed, and the
     // sound goes round both sides at once. So the loss is the Maekawa number at 500 Hz (not 1 kHz), capped at 15 dB, eased in over the first 25 cm of extra
     // path, and the two sides add as power; the highs lose more through the low-pass (edgeIfc), as before. (1.4.0; before, 1 m of object cost 6 dB flat.)
-    inline double objectEdgeGain (double delta)
+    inline double objectEdgeGain (double delta, double density = 1.0)
     {
         if (delta <= 1.0e-6) return 1.0;
         const double n = 2.0 * delta / (kSound / 500.0);
-        const double a = std::min (15.0, 10.0 * std::log10 (3.0 + 20.0 * n)) * std::min (1.0, delta / 0.25);
+        const double a = std::min (15.0, 10.0 * std::log10 (3.0 + 20.0 * n)) * std::min (1.0, delta / 0.25) * density;   // 1.7.0: a denser object shadows deeper
         return std::pow (10.0, -a / 20.0);
     }
 
@@ -162,7 +163,7 @@ namespace geo
             const auto& O = w.obstacle[o]; if (! O.on) continue;
             double t0, t1; if (! clipBoxXY (O.x, O.y, O.x1(), O.y1(), a, b, t0, t1)) continue;
             const double straight = dist (a, b);
-            const double tl = kTransmissionLossDb[std::clamp (O.mat, 0, sk::room::kNumMaterials - 1)] * lossScale;
+            const double tl = kTransmissionLossDb[std::clamp (O.mat, 0, sk::room::kNumMaterials - 1)] * lossScale * O.density;
             const double gThrough = std::pow (10.0, -tl / 20.0), fcT = 9000.0 / (1.0 + tl / 9.0);
             // the corners, a little outside the box; the best one on each side of the line
             // (1.4.3: a corner only counts if there is room to go round it, in the same room as the box: a block that touches a wall, or leaves less
@@ -181,7 +182,7 @@ namespace geo
                 bestLen[side] = std::min (bestLen[side], len);
             }
             const double nearLen = std::min (bestLen[0], bestLen[1]);   // 1e18 when nothing can be passed: the edge gain is then 0 and the material decides
-            double p = 0.0; for (double len : bestLen) if (len < 1e17) { const double g = objectEdgeGain (len - straight); p += g * g; }
+            double p = 0.0; for (double len : bestLen) if (len < 1e17) { const double g = objectEdgeGain (len - straight, O.density); p += g * g; }
             const double gEdge = std::min (1.0, std::sqrt (p));
             r.blocked = true;
             if (gEdge >= gThrough && nearLen < 1.0e17) { r.extra += nearLen - straight; r.gain *= gEdge; r.ifc += edgeIfc (nearLen - straight, 1.0); }

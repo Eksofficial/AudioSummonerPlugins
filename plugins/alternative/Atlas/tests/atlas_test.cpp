@@ -16,7 +16,7 @@ static const double SR = 48000.0;
 struct Scene
 {
     std::vector<float> p;
-    Scene() { p.resize ((size_t) numParams()); for (int i = 0; i < numParams(); ++i) p[(size_t) i] = params()[i].def; }
+    Scene() { p.resize ((size_t) numParams()); for (int i = 0; i < numParams(); ++i) p[(size_t) i] = params()[i].def; p[(size_t) pKeepLevel] = 0.f; }
     void apply (const Vals& v) { for (auto& kv : v) p[(size_t) kv.first] = kv.second; }
     void noRooms() { for (int r = 0; r < kRooms; ++r) p[(size_t) pRoom (r, rfOn)] = 0; }
     void room (int r, float x, float y, float w, float d, float h, int wall, int fl, int ce) { Vals v; atl::room (v, r, x, y, w, d, h, wall, fl, ce); apply (v); }
