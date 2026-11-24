@@ -46,9 +46,10 @@ private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
     void openExtras();
     void flip (int param);
+    void switchHand (int h);
 
     CataclysmProcessor& typed;
     CataclysmMap map;
     juce::Component* gearButton = nullptr;
-    sk::ui::TextButton *trackButton = nullptr, *subButton = nullptr;
+    sk::ui::TextButton *trackButton = nullptr, *subButton = nullptr, *handButton[2] = { nullptr, nullptr };
 };

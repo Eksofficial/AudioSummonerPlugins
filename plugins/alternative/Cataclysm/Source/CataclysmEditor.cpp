@@ -57,62 +57,26 @@ namespace
         }
     };
 
-    // everything that is not on the window: the rarely used settings (two columns since 1.7.0: the old ones, and Make room / Trigger / Hit shape / Range)
+    // what is still in the gear: the five settings nobody needs often (the rest moved to the second Hand, MORE)
     class ExtrasPanel : public juce::Component
     {
     public:
         explicit ExtrasPanel (CataclysmProcessor& p)
-            : quant (p, pQuant, 4), key (p, pKey, 6), src (p, pFollowSrc, 2), range (p, pRange, 4), trigToggle (p, pTrigOn, "Trigger filter")
         {
             static const struct { int param; const char* label; } rs[] = {
-                { pNote, "Fixed note" }, { pFold, "Fold to range" }, { pDetect, "Detect low-pass" }, { pConfidence, "Pitch strictness" },
-                { pWindow, "Window" }, { pCurve, "Curve" }, { pHitSens, "Hit sensitivity" }, { pFiltFollow, "Filter follow" },
-                { pTone, "Top cut" }, { pCavTime, "Cavern time" }, { pDryLows, "Dry lows cut" }, { pCeiling, "Ceiling" } };
+                { pFiltFollow, "Filter follow" }, { pTone, "Top cut" }, { pCavTime, "Cavern time" }, { pDryLows, "Dry lows cut" }, { pCeiling, "Ceiling" } };
             for (const auto& r : rs) { rows.push_back (std::make_unique<sk::ui::Row> (p, r.param, r.label)); addAndMakeVisible (*rows.back()); }
-            static const struct { int param; const char* label; } rs2[] = {
-                { pDuck, "Duck" }, { pDuckFreq, "Duck below" }, { pDuckRel, "Duck release" },
-                { pTrigFreq, "Trigger band" }, { pTrigWidth, "Trigger width" }, { pTrigThr, "Trigger level" },
-                { pHitAtk, "Hit attack" }, { pHitDec, "Hit decay" }, { pHitSus, "Hit sustain" } };
-            for (const auto& r : rs2) { rows2.push_back (std::make_unique<sk::ui::Row> (p, r.param, r.label)); addAndMakeVisible (*rows2.back()); }
-            for (juce::Component* c : { (juce::Component*) &quant, (juce::Component*) &key, (juce::Component*) &src, (juce::Component*) &range, (juce::Component*) &trigToggle }) addAndMakeVisible (c);
-            setSize (840, 12 + (int) rows.size() * 28 + 3 * 70 + 10);
+            setSize (440, 12 + (int) rows.size() * 28 + 6);
         }
         void resized() override
         {
-            const int colW = (getWidth() - 30) / 2;
             int y = 10;
-            for (auto& r : rows) { r->setBounds (10, y, colW, 26); y += 28; }
-            y += 22;
-            for (juce::Component* c : { (juce::Component*) &quant, (juce::Component*) &key, (juce::Component*) &src }) { c->setBounds (10, y, colW, 44); y += 70; }
-            const int x2 = 20 + colW;
-            y2 = 10; secY[0] = y2; y2 += 22;
-            for (int i = 0; i < 3; ++i) { rows2[(size_t) i]->setBounds (x2, y2, colW, 26); y2 += 28; }
-            y2 += 8; secY[1] = y2; y2 += 22;
-            trigToggle.setBounds (x2, y2, colW, 26); y2 += 28;
-            for (int i = 3; i < 6; ++i) { rows2[(size_t) i]->setBounds (x2, y2, colW, 26); y2 += 28; }
-            y2 += 8; secY[2] = y2; y2 += 22;
-            for (int i = 6; i < 9; ++i) { rows2[(size_t) i]->setBounds (x2, y2, colW, 26); y2 += 28; }
-            y2 += 8; secY[3] = y2; y2 += 22;
-            range.setBounds (x2, y2, colW, 44);
+            for (auto& r : rows) { r->setBounds (10, y, getWidth() - 20, 26); y += 28; }
         }
-        void paint (juce::Graphics& g) override
-        {
-            g.fillAll (skc::bg);
-            g.setColour (skc::brass);
-            g.setFont (captionFont());
-            const int colW = (getWidth() - 30) / 2, x2 = 20 + colW;
-            const int y0 = 10 + (int) rows.size() * 28 + 4;
-            const char* names[3] = { "QUANTIZE", "KEY", "FOLLOW SOURCE" };
-            for (int i = 0; i < 3; ++i) g.drawText (names[i], 10, y0 + i * 70, colW, 16, juce::Justification::centredLeft, false);
-            const char* names2[4] = { "MAKE ROOM (DUCK THE DRY LOWS)", "TRIGGER", "HIT SHAPE", "RANGE (WHAT THE INPUT IS READ THROUGH)" };
-            for (int i = 0; i < 4; ++i) g.drawText (names2[i], x2, secY[i], colW, 16, juce::Justification::centredLeft, false);
-        }
+        void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
 
     private:
-        std::vector<std::unique_ptr<sk::ui::Row>> rows, rows2;
-        sk::ui::ChoiceGrid quant, key, src, range;
-        sk::ui::ToggleRow trigToggle;
-        int secY[4] = {}, y2 = 0;
+        std::vector<std::unique_ptr<sk::ui::Row>> rows;
     };
 
     // two small bars: how hard each subharmonic band is working (1.7.0)
@@ -352,11 +316,12 @@ void CataclysmMap::paint (juce::Graphics& g)
 //==============================================================================
 CataclysmEditor::CataclysmEditor (CataclysmProcessor& p)
     : Editor (p, { "Cata", "clysm", "makes the floor shake under the sound",
-                   "CATACLYSM", "BASS AND SUB", { "BASS" }, sk::ui::Emblem::bolt, 3, "BOOK III", 3, 4 }),
+                   "CATACLYSM", "BASS AND SUB", { "MAIN", "MORE" }, sk::ui::Emblem::bolt, 3, "BOOK III", 3, 4 }),
       typed (p), map (p)
 {
     sk::motion::setIntensity (2.0f);   // the animations (SkAnim.h) are twice as strong here: more overshoot, hop, rings, sparks and breath
     setMap (map);
+    hideTabStrip();   // the two Hands are switched from the plate (MAIN / MORE), so both keep the full card height
     setTightRows();
 
     // ---- the plate (860 x 212): the Type on the left, the Distortion and two switches on the right, the seismograph in the middle
@@ -381,12 +346,19 @@ CataclysmEditor::CataclysmEditor (CataclysmProcessor& p)
         b->onClick = [this] { flip (pSubOct); };
         subButton = plate (std::move (b), { 724, 112, 124, 26 });
     }
+    for (int h = 0; h < 2; ++h)
+    {
+        auto b = std::make_unique<sk::ui::TextButton> (h == 0 ? "MAIN" : "MORE");
+        b->setTooltip (h == 0 ? "The first Hand: the body, the pitch, the follow and the dirt." : "The second Hand: the note and key, what it listens to, the trigger, the hit shape and making room.");
+        b->onClick = [this, h] { switchHand (h); };
+        handButton[h] = plate (std::move (b), { 16 + h * 134, 172, 124, 26 });
+    }
     plate (std::make_unique<Caption> ("SUB SOURCE"), { 598, 142, 130, 16 });
     plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pSubSrc, 3), { 594, 158, 254, 24 });
     plate (std::make_unique<ActMeters> (map), { 598, 188, 210, 16 });
     {
         auto gear = std::make_unique<GearButton>();
-        gear->setTooltip ("More: Duck (make room for the bass), the Trigger band, the Hit shape, Range, fixed note, folding, quantize and key, detection, the follower's window and curve, filter follow, top cut, cavern time, dry lows cut, ceiling.");
+        gear->setTooltip ("More: filter follow, top cut, cavern time, dry lows cut, ceiling. (The rest is on the second Hand: MORE.)");
         gear->onClick = [this] { openExtras(); };
         gearButton = plate (std::move (gear), { 824, 182, 24, 24 });
     }
@@ -437,13 +409,49 @@ CataclysmEditor::CataclysmEditor (CataclysmProcessor& p)
     row (0, pSlam, "Slam");
     row (0, pOutput, "Output");
 
+    // ---- the second Hand (MORE): what used to be in the gear
+    wideCard (1, "V THE NOTE", "fixed note, scale");
+    row (1, pNote, "Fixed note");
+    toggle (1, pFold, "Fold to range");
+    choices (1, pQuant, 4, 22);
+    choices (1, pKey, 6, 22);
+
+    wideCard (1, "VI THE EAR", "what it listens to");
+    choices (1, pRange, 2, 22);
+    row (1, pDetect, "Detect low-pass");
+    choices (1, pFollowSrc, 2, 22);
+    row (1, pWindow, "Window");
+    row (1, pCurve, "Curve");
+
+    wideCard (1, "VII THE TRIGGER", "where the hits are");
+    toggle (1, pTrigOn, "Trigger filter");
+    row (1, pTrigFreq, "Band");
+    row (1, pTrigWidth, "Width");
+    row (1, pTrigThr, "Level");
+    row (1, pHitSens, "Hit sensitivity");
+
+    wideCard (1, "VIII THE HIT", "shape and room");
+    row (1, pHitAtk, "Hit attack");
+    row (1, pHitDec, "Hit decay");
+    row (1, pHitSus, "Hit sustain");
+    row (1, pDuck, "Duck");
+    row (1, pDuckFreq, "Duck below");
+    row (1, pDuckRel, "Duck release");
+
     finish();
+    switchHand (0);
 }
 
 void CataclysmEditor::openExtras()
 {
     if (gearButton == nullptr) return;
     juce::CallOutBox::launchAsynchronously (std::make_unique<ExtrasPanel> (typed), getLocalArea (gearButton, gearButton->getLocalBounds()), this);
+}
+
+void CataclysmEditor::switchHand (int h)
+{
+    for (int i = 0; i < 2; ++i) if (handButton[i] != nullptr) handButton[i]->setToggleState (i == h, juce::dontSendNotification);
+    selectTab (h);
 }
 
 void CataclysmEditor::flip (int param)

@@ -81,7 +81,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 1.6.2 |
 | | |  |  |
 | | | Atlas | 1.11.0 |
-| | | Cataclysm | 1.7.0 |
+| | | Cataclysm | 1.7.1 |
 | | | Orbit | 1.0.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.7.0 | Behemoth | 1.11.0 |
@@ -118,6 +118,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Atlas has its own window** (not the kit's), so it got its own UNLICENSED button beside the help button (a click opens the same key dialog). While adding it I found and fixed a crash when the window opens: `resized()` ran from `setSize` in the constructor and read a panel that did not exist yet (seen in the Linux harness; it may have crashed some hosts too).
 - **Existing builds are not gated:** a zip made before this change (the ones in the download bucket now) never asks for a key; run a Build All and upload it before these are sold. The site's `keys.js` has the same product numbers.
 - Plugins: Canopy 1.7.0, Cataclysm 1.5.0, Atlas 1.10.0, Legion 3.6.0, Portal 1.18.0, Rift 1.5.0, Shroom 1.5.0, Fracture 1.4.0, Dwindling 1.6.0.
+
+### Cataclysm 1.7.1: a second Hand instead of a crowded gear (2026-11-24; the window drawn on Linux; not compiled in a host)
+- The gear popup is down to five rows (Filter follow, Top cut, Cavern time, Dry lows cut, Ceiling). The rest moved to a **second Hand**, switched from the plate with MAIN and MORE (like Legion's ARMY / CAMPAIGN): V THE NOTE (Fixed note, Fold to range, Quantize, Key), VI THE EAR (Range, Detect low-pass, Follow source, Window, Curve), VII THE TRIGGER (Trigger filter, band, width, level, Hit sensitivity) and VIII THE HIT (Hit attack, decay, sustain, Duck, Duck below, Duck release). Same parameters.
 
 ### Cataclysm 1.7.0: after Lowender and Enforcer (2026-11-24; engine tested offline on synthetic sounds; the window drawn on Linux; not heard)
 - **Duck** (Duck, Duck below, Duck release; in the gear): the lows of your own sound give way to the bass (a Linkwitz-Riley split at Duck below, the low part turned down by as much bass as is playing). A 60 Hz dry tone with the bass under it falls 25 dB at Duck 100. Default 0.
