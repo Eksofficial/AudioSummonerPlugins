@@ -58,6 +58,7 @@ public:
     void soloGroup (const std::vector<int>& chans, bool add);
 
     // 5.1 (6 channels) or 7.1 (8): the buttons past the track's last channel are inactive; on 5.1 slots 5 and 6 are Ls Rs
+    static int countFor (int n) { return n >= numCh ? numCh : (n >= 6 ? 6 : 4); }   // 7.1, 5.1 or quad
     int channelCount() const { return chanCount.load(); }
     juce::String defaultName (int ch) const;
 

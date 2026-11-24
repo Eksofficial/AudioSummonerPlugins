@@ -60,16 +60,16 @@ QuickSolo71AudioProcessor::QuickSolo71AudioProcessor()
 
 bool QuickSolo71AudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    // 5.1 (6 channels) or 7.1 (8, or any 8-channel layout), same on input and output.
+    // quad (4), 5.1 (6) or 7.1 (8, or any 8-channel layout), same on input and output.
     const auto& in  = layouts.getMainInputChannelSet();
     const auto& out = layouts.getMainOutputChannelSet();
-    return in == out && (in.size() == numCh || in.size() == 6);
+    return in == out && (in.size() == numCh || in.size() == 6 || in.size() == 4);
 }
 
 void QuickSolo71AudioProcessor::prepareToPlay (double sampleRate, int)
 {
     currentSampleRate = sampleRate > 0.0 ? sampleRate : 44100.0;
-    chanCount.store (getTotalNumInputChannels() >= numCh ? numCh : 6);
+    chanCount.store (countFor (getTotalNumInputChannels()));
 
     const bool any = anySoloActive();
     for (int i = 0; i < numCh; ++i)
@@ -88,7 +88,7 @@ void QuickSolo71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
 
     const int numSamples = buffer.getNumSamples();
     const int chans = juce::jmin (numCh, buffer.getNumChannels());
-    chanCount.store (buffer.getNumChannels() >= numCh ? numCh : 6);
+    chanCount.store (countFor (buffer.getNumChannels()));
     const bool any = anySoloActive();
 
     const float meterDecay = std::exp (-(float) numSamples / (0.4f * (float) currentSampleRate));
@@ -218,6 +218,7 @@ void QuickSolo71AudioProcessor::setLabel (int ch, const juce::String& name)
 
 juce::String QuickSolo71AudioProcessor::defaultName (int ch) const
 {
+    if (channelCount() == 4 && (ch == 2 || ch == 3)) return ch == 2 ? "Ls" : "Rs";   // quad: L R Ls Rs (1.5.0; it used to be taken for 5.1 and showed C and LFE)
     if (channelCount() < numCh && (ch == 4 || ch == 5)) return ch == 4 ? "Ls" : "Rs";   // 5.1: the surrounds sit where 7.1 has the backs
     return channelNames[ch];
 }

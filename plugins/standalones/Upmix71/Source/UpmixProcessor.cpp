@@ -243,13 +243,13 @@ Upmix71AudioProcessor::Upmix71AudioProcessor()
 
 bool Upmix71AudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    // 7.1 (8 outputs), 5.1 (6 outputs: sides and rears share the surrounds), or
+    // 7.1 (8 outputs), 5.1 (6 outputs: sides and rears share the surrounds), quad (4: the centre and LFE fold into the fronts), or
     // stereo (2 outputs: always the headphone preview). The input can be anything
     // from mono up to 8 channels (only the first two are used).
     const auto& in  = layouts.getMainInputChannelSet();
     const auto& out = layouts.getMainOutputChannelSet();
     const int o = out.size();
-    return (o == numOut || o == 6 || o == 2) && in.size() >= 1 && in.size() <= numOut;
+    return (o == numOut || o == 6 || o == 4 || o == 2) && in.size() >= 1 && in.size() <= numOut;
 }
 
 bool Upmix71AudioProcessor::anySoloActive() const
@@ -669,6 +669,14 @@ void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             ch[0][n] = (float) y8[0]; ch[1][n] = (float) y8[1]; ch[2][n] = (float) y8[2]; ch[3][n] = (float) y8[3];
             ch[4][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, (y8[6] + y8[4]) * 0.7071);
             ch[5][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, (y8[7] + y8[5]) * 0.7071);
+        }
+        else if (outCh == 4)
+        {
+            // quad: L R Ls Rs. The centre folds into the fronts (-3 dB), the LFE into both (-6 dB), the sides and rears share the surrounds
+            ch[0][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, y8[0] + y8[2] * 0.7071 + y8[3] * 0.5);
+            ch[1][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, y8[1] + y8[2] * 0.7071 + y8[3] * 0.5);
+            ch[2][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, (y8[6] + y8[4]) * 0.7071);
+            ch[3][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, (y8[7] + y8[5]) * 0.7071);
         }
         else
             for (int i = 0; i < numOut; ++i) ch[i][n] = (float) y8[i];

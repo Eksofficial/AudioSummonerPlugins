@@ -25,8 +25,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.4.3 | Gauntlet | 1.15.1 |
-| Upmix71 | 1.8.1 | Castbound | 1.15.1 |
+| QuickSolo71 | 1.5.0 | Gauntlet | 1.15.1 |
+| Upmix71 | 1.9.0 | Castbound | 1.15.1 |
 | Matterize | 1.7.0 | Leviathan | 1.13.1 |
 | Warband | 1.9.0 | Loot | 2.5.1 |
 | Beastiary | 1.16.1 | Lich | 1.21.1 |
@@ -118,6 +118,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Atlas has its own window** (not the kit's), so it got its own UNLICENSED button beside the help button (a click opens the same key dialog). While adding it I found and fixed a crash when the window opens: `resized()` ran from `setSize` in the constructor and read a panel that did not exist yet (seen in the Linux harness; it may have crashed some hosts too).
 - **Existing builds are not gated:** a zip made before this change (the ones in the download bucket now) never asks for a key; run a Build All and upload it before these are sold. The site's `keys.js` has the same product numbers.
 - Plugins: Canopy 1.7.0, Cataclysm 1.5.0, Atlas 1.10.0, Legion 3.6.0, Portal 1.18.0, Rift 1.5.0, Shroom 1.5.0, Fracture 1.4.0, Dwindling 1.6.0.
+
+### QuickSolo71 1.5.0 and Upmix71 1.9.0: quad (2026-11-24; JUCE side NOT compiled; not tried in a DAW)
+- QuickSolo71 takes a quad track (4 channels) and labels it L R Ls Rs; before, only 5.1 and 7.1 were accepted and a quad track was padded and read as L R C LFE.
+- Upmix71 takes a quad output (L R Ls Rs: the centre folds into the fronts at -3 dB, the LFE into both at -6 dB, the sides and rears share the surrounds). Its input already took mono, stereo, quad (as a source), 5.1 and 7.1 (mono is the Mono Input switch or any one-channel track).
+- Checked and left alone: Masonry, Hollow and Pan71 already take a quad output (`SkOutStage.h`: the centre folds into the fronts, no LFE, sides and rears share the surrounds); their input is mono or stereo (a quad track reads L and R).
 
 ### DownmixCheck 1.7.0: a real quad (2026-11-24; JUCE side NOT compiled; not tried in a DAW)
 - A quad track (4 channels) is accepted now and read as L R Ls Rs. Before, the plugin only took 5.1 or 7.1, so a host padded a quad track to six channels and the back pair played as a centre and an LFE (meters L R C LFE). Now C, LFE and the rears read silence and the quad's back pair is Ls and Rs (the surround coefficients), so Stereo listen folds the quad to two channels without losing the back.
