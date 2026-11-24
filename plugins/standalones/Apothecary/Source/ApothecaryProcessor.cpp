@@ -60,6 +60,7 @@ ApothecaryAudioProcessor::ApothecaryAudioProcessor()
 
 ApothecaryAudioProcessor::~ApothecaryAudioProcessor()
 {
+    sk::closeEditorFirst (*this);
     stopTimer();
     cancelPendingUpdate();
     for (auto* id : { "spec", "target", "ceiling", "maxLra", "specLfeCeil" }) apvts.removeParameterListener (id, this);

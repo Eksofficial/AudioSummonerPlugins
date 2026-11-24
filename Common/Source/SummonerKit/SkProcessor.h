@@ -67,6 +67,7 @@
 #include "SkRoomLink.h"
 #include "SkSpatial.h"
 #include "SkLicense.h"
+#include "SkSafeClose.h"
 #include <algorithm>
 #include <vector>
 #include "../SkMotion.h"
@@ -315,6 +316,7 @@ namespace sk
 
         ~SkProcessor() override
         {
+            sk::closeEditorFirst (*this);
             const juce::ScopedLock sl (liveLock());
             auto& v = liveInstances();
             v.erase (std::remove (v.begin(), v.end(), static_cast<SkProcessorBase*> (this)), v.end());

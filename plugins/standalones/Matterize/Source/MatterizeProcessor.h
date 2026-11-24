@@ -1,4 +1,5 @@
 #pragma once
+#include "SummonerKit/SkSafeClose.h"
 #include "SummonerKit/SkLicense.h"
 
 #include "SummonerKit/SkExtras.h"
@@ -16,7 +17,7 @@ public:
     static constexpr int ringSize = 4096;     // power of two (display only)
 
     MatterizeAudioProcessor();
-    ~MatterizeAudioProcessor() override = default;
+    ~MatterizeAudioProcessor() override { sk::closeEditorFirst (*this); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}

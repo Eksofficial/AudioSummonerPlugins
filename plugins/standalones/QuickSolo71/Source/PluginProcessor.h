@@ -1,4 +1,5 @@
 #pragma once
+#include "SummonerKit/SkSafeClose.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <array>
@@ -11,7 +12,7 @@ public:
     static const char* channelNames[numCh];
 
     QuickSolo71AudioProcessor();
-    ~QuickSolo71AudioProcessor() override = default;
+    ~QuickSolo71AudioProcessor() override { sk::closeEditorFirst (*this); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}

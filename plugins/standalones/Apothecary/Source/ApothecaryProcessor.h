@@ -1,4 +1,5 @@
 #pragma once
+#include "SummonerKit/SkSafeClose.h"
 #include "SummonerKit/SkLicense.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>

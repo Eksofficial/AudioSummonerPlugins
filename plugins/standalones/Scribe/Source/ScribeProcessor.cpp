@@ -12,6 +12,7 @@ ScribeAudioProcessor::ScribeAudioProcessor()
 
 ScribeAudioProcessor::~ScribeAudioProcessor()
 {
+    sk::closeEditorFirst (*this);
     if (recording.load()) stopRecording ("Scribe take");
     writerThread.stopThread (2000);
 }

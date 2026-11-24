@@ -321,7 +321,7 @@ static int churnMode (const juce::String& name, int rounds)
                 juce::Thread::sleep (2);
             }
         });
-        std::unique_ptr<juce::AudioProcessorEditor> ed (a->createEditor());
+        std::unique_ptr<juce::AudioProcessorEditor> ed (a->createEditorIfNeeded());   // as the plugin wrappers do: this registers it as the active editor
         if (ed != nullptr)
         {
             ed->setVisible (true);
@@ -332,7 +332,8 @@ static int churnMode (const juce::String& name, int rounds)
         }
         if (r % 4 == 1) juce::MessageManager::getInstance()->runDispatchLoopUntil (30);
         run = false; audio.join();
-        ed.reset(); a.reset(); b.reset();                     // the window goes before its processor (JUCE's rule; the other order crashes in ChoiceGrid)
+        if (r % 2 == 0) { ed.reset(); a.reset(); b.reset(); } // the window goes before its processor (JUCE's rule)
+        else { a.reset(); ed.release(); b.reset(); }          // a host that removes the plugin with its window open: the processor closes the window itself
         juce::MessageManager::getInstance()->runDispatchLoopUntil (rnd.nextInt (60));   // callbacks queued by the dead plugin run now
     }
     std::printf ("%s: %d open / remove rounds, no crash\n", name.toRawUTF8(), rounds);

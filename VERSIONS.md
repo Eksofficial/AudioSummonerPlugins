@@ -25,73 +25,73 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.5.0 | Gauntlet | 1.15.1 |
-| Upmix71 | 1.9.0 | Castbound | 1.15.1 |
-| Matterize | 1.7.0 | Leviathan | 1.13.1 |
-| Warband | 1.9.0 | Loot | 2.5.1 |
-| Beastiary | 1.16.1 | Lich | 1.21.1 |
-| Siegecraft | 2.5.1 |  |  |
-| Haunt | 1.4.1 | Portal | 1.18.0 |
-| Incant | 1.3.1 | Gnomicide | 1.9.1 |
-| Hearth | 1.5.1 | Mimic | 1.12.1 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.12.1 |
+| QuickSolo71 | 1.5.0 | Gauntlet | 1.15.2 |
+| Upmix71 | 1.9.0 | Castbound | 1.15.2 |
+| Matterize | 1.7.1 | Leviathan | 1.13.2 |
+| Warband | 1.9.1 | Loot | 2.5.2 |
+| Beastiary | 1.16.2 | Lich | 1.21.2 |
+| Siegecraft | 2.5.2 |  |  |
+| Haunt | 1.4.1 | Portal | 1.18.1 |
+| Incant | 1.3.1 | Gnomicide | 1.9.2 |
+| Hearth | 1.5.1 | Mimic | 1.12.2 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.12.2 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.9.1 |
-|  |  | Bramble | 1.6.1 |
+|  |  | GoblinGate | 1.9.2 |
+|  |  | Bramble | 1.6.2 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.10.1 |
-| Legion | 3.6.0 | Corruption | 1.11.1 |
-| Inferno | 1.6.0 | Congregation | 1.12.1 |
-| Liturgy | 1.13.1 | Ono | 1.10.1 |
-| Harbinger | 1.19.1 | Grindstone | 1.11.1 |
-| | | Tongues | 1.11.1 |
-| | | Ouroboros | 1.12.1 |
-| | | Farcall | 2.9.1 |
-| | | Penrose | 1.9.1 |
-| | | Changeling | 1.14.1 |
-| | | Wayfarer | 1.9.1 |
+|  |  | SirLongbody | 1.10.2 |
+| Legion | 3.6.1 | Corruption | 1.11.2 |
+| Inferno | 1.6.0 | Congregation | 1.12.2 |
+| Liturgy | 1.13.2 | Ono | 1.10.2 |
+| Harbinger | 1.19.2 | Grindstone | 1.11.2 |
+| | | Tongues | 1.11.2 |
+| | | Ouroboros | 1.12.2 |
+| | | Farcall | 2.9.2 |
+| | | Penrose | 1.9.2 |
+| | | Changeling | 1.14.2 |
+| | | Wayfarer | 1.9.2 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
-| | | Quarrel | 1.12.1 |
-| | | Plate | 1.10.1 |
-| | | Undercroft | 1.10.1 |
-| | | Conflux | 1.19.1 |
-| | | Vessel | 1.17.1 |
-| | | Exorcist | 1.6.1 |
-| | | Herald | 1.4.1 |
-| | | Coven | 1.7.1 |
-| | | Masquerade | 1.10.1 |
-| | | Aether | 1.10.1 |
-| | | Reaver | 1.9.1 |
-| | | Revenant | 1.9.1 |
-| | | Slumber | 0.13.1 |
-| | | Canopy | 1.7.0 |
-| | | Leyline | 1.4.1 |
-| | | Hallmark | 1.3.1 |
-| | | BellOfSilence | 1.5.1 |
-| | | Aeolus | 1.5.1 |
-| | | Temper | 2.2.1 |
-| | | Shroom | 1.5.0 |
-| | | Rift | 1.5.0 |
-| | | Fracture | 1.4.0 |
-| | | Tumbler | 1.2.1 |
-| | | Dwindling | 1.6.0 |
-| | | Shellshock | 1.0.0 |
-| | | Augur | 2.3.1 |
-| | | Puppeteer | 1.6.1 |
+| | | Quarrel | 1.12.2 |
+| | | Plate | 1.10.2 |
+| | | Undercroft | 1.10.2 |
+| | | Conflux | 1.19.2 |
+| | | Vessel | 1.17.2 |
+| | | Exorcist | 1.6.2 |
+| | | Herald | 1.4.2 |
+| | | Coven | 1.7.2 |
+| | | Masquerade | 1.10.2 |
+| | | Aether | 1.10.2 |
+| | | Reaver | 1.9.2 |
+| | | Revenant | 1.9.2 |
+| | | Slumber | 0.13.2 |
+| | | Canopy | 1.7.1 |
+| | | Leyline | 1.4.2 |
+| | | Hallmark | 1.3.2 |
+| | | BellOfSilence | 1.5.2 |
+| | | Aeolus | 1.5.2 |
+| | | Temper | 2.2.2 |
+| | | Shroom | 1.5.1 |
+| | | Rift | 1.5.1 |
+| | | Fracture | 1.4.1 |
+| | | Tumbler | 1.2.2 |
+| | | Dwindling | 1.6.1 |
+| | | Shellshock | 1.0.1 |
+| | | Augur | 2.3.2 |
+| | | Puppeteer | 1.6.2 |
 | | |  |  |
 | | | Atlas | 1.11.0 |
-| | | Cataclysm | 1.5.0 |
-| | | Orbit | 1.0.0 |
+| | | Cataclysm | 1.6.0 |
+| | | Orbit | 1.0.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.7.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.7.1 | | |
 | Apothecary | 1.5.1 | | |
 | Masonry | 1.15.1 | | |
 | Hollow | 1.14.1 | | |
-| Pan71 | 1.8.1 | Sieve | 1.10.1 |
-| Conjure | 1.15.1 | | |
-| Scribe | 1.3.0 | | |
+| Pan71 | 1.8.1 | Sieve | 1.10.2 |
+| Conjure | 1.15.2 | | |
+| Scribe | 1.3.1 | | |
 
 ## Changelog
 
@@ -118,6 +118,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Atlas has its own window** (not the kit's), so it got its own UNLICENSED button beside the help button (a click opens the same key dialog). While adding it I found and fixed a crash when the window opens: `resized()` ran from `setSize` in the constructor and read a panel that did not exist yet (seen in the Linux harness; it may have crashed some hosts too).
 - **Existing builds are not gated:** a zip made before this change (the ones in the download bucket now) never asks for a key; run a Build All and upload it before these are sold. The site's `keys.js` has the same product numbers.
 - Plugins: Canopy 1.7.0, Cataclysm 1.5.0, Atlas 1.10.0, Legion 3.6.0, Portal 1.18.0, Rift 1.5.0, Shroom 1.5.0, Fracture 1.4.0, Dwindling 1.6.0.
+
+### Window open at removal: no more crash; Cataclysm 1.6.0 (2026-11-24; reproduced and fixed on Linux with the screenshot harness `churn` mode; the engine tested offline; not heard, not tried in REAPER)
+- **Removing a plugin while its window is open crashed** (REAPER, Castbound and others): the window's destructor and timers talked to a processor that was already gone. Every processor now closes its own window first thing in its destructor (`sk::closeEditorFirst`, `SkSafeClose.h`; kit processors in `SkProcessor.h`, and every standalone). Reproduced with `shot_<Name> out <Name> churn 80` (crashed before, 80 rounds clean after). All kit plugins and standalones: PATCH.
+- **Cataclysm 1.6.0:** the bass never goes above E1 (41.2 Hz) whatever the Note, Floor, Span, Fold or Transpose (a note folds down by octaves; the Floor counts only when it leaves at least an octave below E1). **Transpose** now shifts after the fold into the range (before, the fold put an octave shift straight back, so Transpose did nothing at the defaults) and a shift above E1 drops by octaves. **Follow** is the input's amplitude: the level is measured against the loudest the input has been in the last 8 s, linearly (half the input, half the bass at Curve 50; before it was a straight line in dB across the Window); Window is the floor under that peak; defaults Follow 100, Attack 3 ms, Release 100 ms. Test: a 55 Hz tone at 1, 1/2, 1/4: the bass follows at 0.54 and 0.30 (ideal 0.5, 0.25). The Hit Drop (the start of a hit sweeps down from higher) may still start above E1.
 
 ### QuickSolo71 1.5.0 and Upmix71 1.9.0: quad (2026-11-24; JUCE side NOT compiled; not tried in a DAW)
 - QuickSolo71 takes a quad track (4 channels) and labels it L R Ls Rs; before, only 5.1 and 7.1 were accepted and a quad track was padded and read as L R C LFE.

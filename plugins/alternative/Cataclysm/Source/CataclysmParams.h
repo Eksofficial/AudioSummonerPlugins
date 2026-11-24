@@ -40,7 +40,7 @@ namespace cat
         sk::cont ("bass",     "Bass",         0.0f, 100.0f, 1.0f, 55.0f, 0, "%"),
         sk::cont ("sub",      "Sub",          0.0f, 100.0f, 1.0f, 45.0f, 0, "%"),
         sk::cont ("shape",    "Shape",        0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
-        sk::cont ("follow",   "Follow",       0.0f, 100.0f, 1.0f, 80.0f, 0, "%"),
+        sk::cont ("follow",   "Follow",       0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont ("drive",    "Drive",        0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
         sk::cont ("width",    "Width",        0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
         sk::cont ("cavern",   "Cavern",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
@@ -64,8 +64,8 @@ namespace cat
         sk::choice ("look",   "Look-ahead",   kLookNames, 0),
 
         sk::choice ("followSrc", "Follow Source", kSrcNames, 0),
-        sk::cont ("attack",   "Attack",       1.0f, 200.0f, 1.0f, 8.0f, 0, "ms", 30.0f),
-        sk::cont ("release",  "Release",      20.0f, 2000.0f, 1.0f, 220.0f, 0, "ms", 300.0f),
+        sk::cont ("attack",   "Attack",       1.0f, 200.0f, 1.0f, 3.0f, 0, "ms", 30.0f),
+        sk::cont ("release",  "Release",      20.0f, 2000.0f, 1.0f, 100.0f, 0, "ms", 300.0f),
         sk::cont ("thresh",   "Threshold",    -60.0f, 0.0f, 0.5f, -42.0f, 1, "dB"),
         sk::cont ("window",   "Window",       12.0f, 60.0f, 1.0f, 30.0f, 0, "dB"),
         sk::cont ("curve",    "Curve",        0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
@@ -134,8 +134,8 @@ namespace cat
             case pSubOct:  return "Plays the sub sine an octave under the body.";
             case pTrack:   return "On: the pitch of the bass follows the pitch of the input (the input is low-passed first). Off: it plays the fixed Note.";
             case pNote:    return "The note played when Track Pitch is off (a MIDI number: 33 is A1, 55 Hz).";
-            case pTranspose: return "Shifts the tracked or fixed pitch, in semitones.";
-            case pFold:    return "Folds the pitch by octaves into the range between Floor and Floor times 2 to the Span, so a high note still gives a bass of the same note name.";
+            case pTranspose: return "Shifts the pitch after it has been folded into the range, in semitones (a shift of 12 is a real octave). The bass never goes above E1 (41.2 Hz): a shift that would go above it drops by octaves.";
+            case pFold:    return "Folds the pitch by octaves into the range between Floor and Floor times 2 to the Span, so a high note still gives a bass of the same note name. The range never goes above E1 (41.2 Hz).";
             case pFloor:   return "The lowest note the bass is allowed to play.";
             case pSpan:    return "How many octaves above the Floor the bass may go.";
             case pGlide:   return "How quickly the bass slides to a new pitch. 0 jumps.";
@@ -148,8 +148,8 @@ namespace cat
             case pAttack:  return "How fast the bass rises with the input.";
             case pRelease: return "How slowly the bass lets go.";
             case pThresh:  return "Below this input level there is no bass.";
-            case pWindow:  return "How many dB above the Threshold the input must be to reach the full bass.";
-            case pCurve:   return "The shape of the follow: below the middle only loud parts get bass; above it quiet parts get bass too.";
+            case pWindow:  return "How far below the loudest recent input the level can fall before the bass is gone: a window of 30 dB means an input 30 dB under its recent peak gives no bass; in between the bass follows the input's amplitude.";
+            case pCurve:   return "The shape of the follow: 50 follows the amplitude one to one (half the input, half the bass); below that only loud parts get bass; above it quiet parts get bass too.";
             case pDrop:    return "On every hit in the input the bass starts higher and falls to its note, by this many semitones.";
             case pDropTime: return "How long the fall takes.";
             case pHitSens: return "How easily a sudden rise in the input counts as a hit (it fires the Hit Drop and the Boom).";

@@ -1,4 +1,5 @@
 #pragma once
+#include "SummonerKit/SkSafeClose.h"
 #include "SummonerKit/SkLicense.h"
 #include "SummonerKit/SkRoomLink.h"
 
@@ -50,7 +51,7 @@ public:
     static constexpr int chunk  = 512;
 
     HollowAudioProcessor();
-    ~HollowAudioProcessor() override = default;
+    ~HollowAudioProcessor() override { sk::closeEditorFirst (*this); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}

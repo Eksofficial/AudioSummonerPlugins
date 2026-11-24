@@ -1,4 +1,5 @@
 #pragma once
+#include "SummonerKit/SkSafeClose.h"
 
 #include "SummonerKit/SkLicense.h"
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -16,7 +17,7 @@ public:
     using VoiceView = wb::WarbandDsp::VoiceView;
 
     WarbandAudioProcessor();
-    ~WarbandAudioProcessor() override = default;
+    ~WarbandAudioProcessor() override { sk::closeEditorFirst (*this); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}

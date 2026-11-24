@@ -91,10 +91,10 @@ int main()
         auto p = defaults(); p[pDry] = 0; p[pGlide] = 0;
         auto o = render (d, p, sr, 2.2, 1);
         auto at = [&] (double t) { return o.pitch[(size_t) (t * 10.0)]; };
-        std::printf ("    pitch at 0.45 s %.2f (55), 1.15 s %.2f (82.41), 1.9 s %.2f (65.41)\n", at (0.4), at (1.1), at (1.9));
-        check (std::abs (at (0.4) - 55.0) < 1.5, "tracks A1");
-        check (std::abs (at (1.1) - 82.41) < 2.0, "tracks E2");
-        check (std::abs (at (1.9) - 65.41) < 1.8, "tracks C2");
+        std::printf ("    pitch at 0.45 s %.2f (A1 55 -> 27.5), 1.15 s %.2f (E2 82.41 -> 41.2), 1.9 s %.2f (C2 65.41 -> 32.7); the bass never goes above E1\n", at (0.4), at (1.1), at (1.9));
+        check (std::abs (at (0.4) - 27.5) < 1.0, "tracks A1 (folded below E1)");
+        check (std::abs (at (1.1) - 41.2) < 1.2, "tracks E2 (folded to E1)");
+        check (std::abs (at (1.9) - 32.7) < 1.0, "tracks C2 (folded)");
     }
     // 3. a 440 Hz tone folds into the range (110 Hz = A2, an octave pair of 440)
     {
@@ -102,14 +102,14 @@ int main()
         auto p = defaults(); p[pDry] = 0; p[pGlide] = 0; p[pDetect] = 500; p[pFollowSrc] = 1;
         auto o = render (d, p, sr, 1.0, 4);
         std::printf ("    440 Hz folds to %.2f Hz\n", o.pitch.back());
-        check (std::abs (o.pitch.back() - 110.0) < 3.0 || std::abs (o.pitch.back() - 55.0) < 2.0, "440 Hz folds to A (110 or 55)");
+        check (std::abs (o.pitch.back() - 27.5) < 1.0, "440 Hz folds to A0 (27.5)");
     }
     // 4. fixed note: Track off plays Note 33 = 55 Hz whatever goes in
     {
         Dsp d; d.prepare (sr);
         auto p = defaults(); p[pDry] = 0; p[pTrack] = 0; p[pNote] = 33; p[pGlide] = 0;
         auto o = render (d, p, sr, 1.0, 3);
-        check (std::abs (o.pitch.back() - 55.0) < 0.5, "fixed note is 55 Hz");
+        check (std::abs (o.pitch.back() - 27.5) < 0.5, "fixed note 33 (55 Hz) folds to 27.5");
     }
     // 5. quantise to a minor key (A minor): a tracked 65.41 (C2) stays; Transpose +1 gives C#2 -> snaps to D2 or C2
     {
@@ -118,7 +118,7 @@ int main()
         auto o = render (d, p, sr, 0.5, 0);
         const double m = hzToMidi (o.pitch.back());
         std::printf ("    A# in A minor snaps to midi %.2f\n", m);
-        check (std::abs (m - 33.0) < 0.05 || std::abs (m - 35.0) < 0.05, "quantise snaps to a scale note");
+        check (std::abs (m - 21.0) < 0.05 || std::abs (m - 23.0) < 0.05, "quantise snaps to a scale note");
     }
 
     // 6. the level follows the input: a fixed note, thumps in, bass loud on the thump and quiet between
@@ -173,6 +173,43 @@ int main()
     }
 
     // 10. every type and every preset: finite, under the ceiling, not silent, repeatable; CPU
+    // 8. 1.6.0: never above E1, Transpose works, the level follows the amplitude
+    {
+        double worst = 0.0;
+        for (int note = 12; note <= 72; ++note)
+            for (float tr : { -36.f, -12.f, 0.f, 7.f, 12.f })
+                for (int fold : { 0, 1 })
+                {
+                    Dsp d; d.prepare (sr);
+                    auto p = defaults(); p[pDry] = 0; p[pTrack] = 0; p[pNote] = (float) note; p[pTranspose] = tr; p[pFold] = (float) fold; p[pGlide] = 0;
+                    auto o = render (d, p, sr, 0.3, 0);
+                    worst = std::max (worst, (double) o.pitch.back());
+                }
+        std::printf("    highest pitch over every Note, Transpose and Fold: %.2f Hz (E1 is 41.20)\n", worst);
+        check (worst <= 41.21, "the pitch never goes above E1");
+        auto pitchFor = [&] (float tr) { Dsp d; d.prepare (sr); auto p = defaults(); p[pDry] = 0; p[pTrack] = 0; p[pNote] = 28; p[pTranspose] = tr; p[pGlide] = 0; return (double) render (d, p, sr, 0.3, 0).pitch.back(); };
+        std::printf("    E1 transposed by -5, -12, +7: %.2f, %.2f, %.2f Hz\n", pitchFor (-5.f), pitchFor (-12.f), pitchFor (7.f));
+        check (std::abs (pitchFor (-5.f) - 30.87) < 0.3 && std::abs (pitchFor (-12.f) - 20.60) < 0.3, "Transpose moves the pitch (fold first, then shift)");
+        check (pitchFor (7.f) <= 41.21, "a shift above E1 drops by octaves");
+        // the level follows the amplitude: a 55 Hz tone at 1, 0.5 and 0.25 of full level, 1 s each; the bass level (not the loudness of anything else) follows it
+        {
+            Dsp d; d.prepare (sr);
+            auto p = defaults(); p[pDry] = 0; p[pDetect] = 500; p[pGlide] = 0; p[pType] = tPure; p[pShape] = 0; p[pDrive] = 0; p[pSub] = 100; p[pBass] = 0;
+            d.setParams (p.data());
+            double acc[3] = { 0, 0, 0 }; long cnt[3] = { 0, 0, 0 }; double out[sk::MaxOut];
+            for (long i = 0; i < (long) (3.0 * sr); ++i)
+            {
+                const int seg = std::min (2, (int) (i / sr));
+                const double amp = seg == 0 ? 0.5 : (seg == 1 ? 0.25 : 0.125);
+                const double x = amp * std::sin (6.283185307179586 * 55.0 * (double) i / sr);
+                d.process (x, x, out);
+                if ((double) i / sr - seg > 0.5) { acc[seg] += out[0] * out[0]; ++cnt[seg]; }
+            }
+            const double r0 = std::sqrt (acc[0] / (double) cnt[0]), r1 = std::sqrt (acc[1] / (double) cnt[1]), r2 = std::sqrt (acc[2] / (double) cnt[2]);
+            std::printf ("    bass rms at input 1, 1/2, 1/4: %.4f, %.4f, %.4f (ratios %.2f, %.2f; amplitude following wants 0.5 and 0.25)\n", r0, r1, r2, r1 / r0, r2 / r0);
+            check (r1 / r0 > 0.4 && r1 / r0 < 0.65 && r2 / r0 > 0.15 && r2 / r0 < 0.4, "the bass level follows the input's amplitude");
+        }
+    }
     std::printf ("\n  type / preset table (rms, peak; synthetic bass line in)\n");
     double worstCpu = 0.0;
     auto run = [&] (const char* label, const Params& p, bool print)

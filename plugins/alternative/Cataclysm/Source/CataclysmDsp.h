@@ -16,7 +16,7 @@
 // Look-ahead delays the level and the hits (and the dry sound) while the pitch tracker is not delayed, so the pitch of a note is known
 // when the bass for it starts.
 //
-// View: level, pitch, note, confidence, hits, gain reduction, a 160-point min/max trace of the output (about 2 s).
+// View: level, pitch, note, confidence, hits, gain reduction, a 160-point min/max trace of the output (about 8 s).
 
 #include "SkDsp.h"
 #include "SkSlam.h"
@@ -208,7 +208,7 @@ namespace cat
             for (auto& b : bp) b.reset();
             for (auto& b : dryHp) b.reset();
             cLo.reset(); toneBq.reset();
-            env = eFast = eSlow = 0.0; Lsm = 0.0; gateOpen = false; hold = 0;
+            env = eFast = eSlow = peakRef = 0.0; Lsm = 0.0; gateOpen = false; hold = 0;
             ph = phS = phB = phC = 0.0; phR = phP1 = phP2 = phM1 = phM2 = 0.0; lfo1 = lfo2 = 0.0; chPh1 = chPh2 = 0.0;
             dropEnv = 0.0; boomEnv = 0.0; clickEnv = 0.0; hitAmp = 0.5;
             lastMidi = 33.0; lf = std::log2 (midiToHz (33.0));
@@ -254,6 +254,7 @@ namespace cat
             trk.setDetect (sr, p[pDetect]);
 
             const double aS = p[pAttack] * 0.001, rS = p[pRelease] * 0.001;
+            pkC = std::exp (-1.0 / (8.0 * sr));
             aC = 1.0 - sk::timeCoef (aS, sr);
             rC = 1.0 - sk::timeCoef (rS, sr);
             fastA = 1.0 - sk::timeCoef (0.001, sr); fastR = 1.0 - sk::timeCoef (0.015, sr);
@@ -297,6 +298,7 @@ namespace cat
             const double det = p[pFollowSrc] > 0.5 ? x : low;
             const double a = std::abs (det);
             env += (a - env) * (a > env ? aC : rC);
+            peakRef = std::max (env, peakRef * pkC);   // the loudest the input has been lately (about 8 s): the level is measured against it
             eFast += (a - eFast) * (a > eFast ? fastA : fastR);
             eSlow += (a - eSlow) * (a > eSlow ? slowA : slowR);
 
@@ -401,6 +403,7 @@ namespace cat
 
     private:
         static constexpr int kCtl = 16;
+        static constexpr double kMaxHz = 41.2034;   // E1: the bass never goes above it
         static int juce_clamp (int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
         void reseed()
@@ -489,7 +492,11 @@ namespace cat
             if (! gateOpen && envDbNow > thrDb) gateOpen = true;
             else if (gateOpen && envDbNow < thrDb - 4.0) gateOpen = false;
 
-            const double prop = std::pow (sk::clampd ((envDbNow - thrDb) / std::max (winDb, 1.0), 0.0, 1.0), curveExp);
+            // 1.6.0: the level follows the AMPLITUDE of the input (a half-amplitude input gives half the bass at Curve 50), measured against the loudest the
+            // input has been lately, with the Window as the floor below it (before, it was a straight line in dB across the Window, so a 6 dB drop moved the level by a fifth)
+            const double top = std::max (peakRef, thrLin * 3.0);
+            const double flo = std::pow (10.0, -std::max (winDb, 1.0) / 20.0);
+            const double prop = std::pow (sk::clampd ((env / top - flo) / (1.0 - flo), 0.0, 1.0), curveExp);
             Ltarget = gateOpen ? (1.0 - follow) + follow * prop : 0.0;
 
             double trig = 0.0;
@@ -507,15 +514,21 @@ namespace cat
                 if (trk.voiced && gateOpen) { lastMidi = hzToMidi (trk.fMed); midi = lastMidi; }
             }
             else midi = p[pNote];
-            midi = quantise (midi + p[pTranspose]);
+            midi = quantise (midi);
             double f = midiToHz (midi);
+            // the bass never goes above E1 (41.2 Hz). Fold into the range first (the Floor and Span, never above E1), and only then transpose,
+            // so Transpose is not undone by the fold (1.5.0 transposed first, and the fold put an octave shift straight back); a result above E1 drops by octaves
+            const double ceilHz = std::min (fCeil, kMaxHz), floorHz = std::min (fFloor, ceilHz * 0.5);   // at least an octave, so every note name has a place in it
             if (p[pFold] > 0.5)
             {
                 int guard = 0;
-                while (f > fCeil && guard++ < 12) f *= 0.5;
-                while (f < fFloor && guard++ < 24) f *= 2.0;
+                while (f > ceilHz * 1.003 && guard++ < 12) f *= 0.5;
+                while (f < floorHz && guard++ < 24) f *= 2.0;
+                if (f > ceilHz) f = ceilHz;
             }
-            f = sk::clampd (f, 18.0, 500.0);
+            f *= std::pow (2.0, p[pTranspose] / 12.0);
+            { int guard = 0; while (f > kMaxHz && guard++ < 12) f *= 0.5; while (f < 18.0 && guard++ < 24) f *= 2.0; }
+            f = sk::clampd (f, 18.0, kMaxHz);
             const double target = std::log2 (f);
             if (glideS <= 0.001) lf = target;
             else lf += (target - lf) * (1.0 - std::exp (-dt / (glideS * 0.45)));
@@ -709,7 +722,7 @@ namespace cat
         int type = 0, distMode = 0, lookSamples = 0;
         double gBass = 0.9, gSub = 0.5, shape = 0.4, follow = 0.8, detune = 0.25, width = 0.4, cavern = 0.0, gDry = 1.0, gOut = 1.0;
         double driveAmt = 0.0, driveG = 1.0, driveNorm = 1.0, filtQ = 1.0, filtComp = 1.0, rumbleGain = 1.0;
-        double aC = 0.01, rC = 0.001, fastA = 0.1, fastR = 0.01, slowA = 0.01, slowR = 0.002, cL = 0.02;
+        double peakRef = 0.0, pkC = 0.99999, aC = 0.01, rC = 0.001, fastA = 0.1, fastR = 0.01, slowA = 0.01, slowR = 0.002, cL = 0.02;
         double thrDb = -42.0, thrLin = 0.008, winDb = 30.0, curveExp = 1.0, hitRatio = 1.8, dropSt = 0.0, dropC = 0.999, boomTail = 0.2, boomC = 0.999, clickC = 0.99;
         double fFloor = 30.0, fCeil = 120.0, glideS = 0.06, dcC = 0.999;
         bool dryHpOn = false;

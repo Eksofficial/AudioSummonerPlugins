@@ -67,6 +67,7 @@ LoudmarkAudioProcessor::LoudmarkAudioProcessor()
 
 LoudmarkAudioProcessor::~LoudmarkAudioProcessor()
 {
+    sk::closeEditorFirst (*this);
     cancelPendingUpdate();
     for (auto* id : { "spec", "target", "ceiling", "tolerance", "mode" })
         apvts.removeParameterListener (id, this);

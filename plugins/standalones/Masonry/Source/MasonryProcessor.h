@@ -1,4 +1,5 @@
 #pragma once
+#include "SummonerKit/SkSafeClose.h"
 #include "SummonerKit/SkLicense.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -48,7 +49,7 @@ public:
     static const char* channelNames[numOut];   // processor order L R C LFE Lb Rb Ls Rs
 
     MasonryAudioProcessor();
-    ~MasonryAudioProcessor() override = default;
+    ~MasonryAudioProcessor() override { sk::closeEditorFirst (*this); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
