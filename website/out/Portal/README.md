@@ -2,7 +2,7 @@
 
 *A sound that moves between two worlds: pan it round you, then pull it through a gate into another realm.*
 
-**8** realms behind the gate · **5** modes, Transition included · **50** presets, Init included · **Free** no key needed
+**8** realms behind the gate · **5** modes, Transition included · **50** presets, Init included · **Key** one-time, works offline
 
 ## What it is
 

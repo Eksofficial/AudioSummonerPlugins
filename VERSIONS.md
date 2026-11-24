@@ -31,7 +31,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Warband | 1.9.0 | Loot | 2.5.1 |
 | Beastiary | 1.16.1 | Lich | 1.21.1 |
 | Siegecraft | 2.5.1 |  |  |
-| Haunt | 1.4.1 | Portal | 1.17.1 |
+| Haunt | 1.4.1 | Portal | 1.18.0 |
 | Incant | 1.3.1 | Gnomicide | 1.9.1 |
 | Hearth | 1.5.1 | Mimic | 1.12.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.12.1 |
@@ -40,7 +40,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.6.1 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.10.1 |
-| Legion | 3.5.1 | Corruption | 1.11.1 |
+| Legion | 3.6.0 | Corruption | 1.11.1 |
 | Inferno | 1.6.0 | Congregation | 1.12.1 |
 | Liturgy | 1.13.1 | Ono | 1.10.1 |
 | Harbinger | 1.19.1 | Grindstone | 1.11.1 |
@@ -65,22 +65,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reaver | 1.9.1 |
 | | | Revenant | 1.9.1 |
 | | | Slumber | 0.13.1 |
-| | | Canopy | 1.6.1 |
+| | | Canopy | 1.7.0 |
 | | | Leyline | 1.4.1 |
 | | | Hallmark | 1.3.1 |
 | | | BellOfSilence | 1.5.1 |
 | | | Aeolus | 1.5.1 |
 | | | Temper | 2.2.1 |
-| | | Shroom | 1.4.1 |
-| | | Rift | 1.4.1 |
-| | | Fracture | 1.3.1 |
+| | | Shroom | 1.5.0 |
+| | | Rift | 1.5.0 |
+| | | Fracture | 1.4.0 |
 | | | Tumbler | 1.2.1 |
-| | | Dwindling | 1.5.1 |
+| | | Dwindling | 1.6.0 |
 | | | Augur | 2.3.1 |
 | | | Puppeteer | 1.6.1 |
 | | |  |  |
-| | | Atlas | 1.9.0 |
-| | | Cataclysm | 1.4.1 |
+| | | Atlas | 1.10.0 |
+| | | Cataclysm | 1.5.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.6.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.7.0 | | |
@@ -106,6 +106,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The window has a fifth card, V WHORL (Mix, Delay, Reverb, Pitch, Mod, Texture), and a second gear on the plate (left of the first) with a scrolling list of every other Whorl parameter: Delay Range and Time, Color and Motion, the alternate modes, the details, the tempo, the two LFOs, the follower, the random source and the 32 matrix amounts. Tail 14 s.
 - The 35 Whorl presets are in Slumber's list as "Whorl: ..." (the bed's Mix, Echo, Fog and Follow at 0 under them).
 - Tests (`t_slumber.cpp`): at Mix 0 it adds nothing, at Mix 60 its echo and reverb ring after the phrase (tail energy 79 against 0), the shared Freeze is finite, and every preset (the bed's and Whorl's) renders finite and bounded; the old checks pass; the stage costs nothing at its default.
+
+### Nine plugins become paid products: Canopy 15, Cataclysm 30, Atlas 50, Legion 40, Portal 20, Rift 10, Shroom 10, Fracture 10, Dwindling 10 CAD (2026-11-24; MINOR each; the gate is compiled on Linux, not built for Windows or tried with a key)
+- Each gets its own licence product id (`SkLicense.h`; `tools/keygen.py`): canopy 45, cataclysm 46, atlas 47, legion 48, portal 49, rift 50, shroom 51, fracture 52, dwindling 53, and `Traits::product` so it asks for a key like the other paid plugins (5 s of silence in every 50 s while unlicensed, an ENTER KEY button; an `everything` key unlocks them). Siegecraft (40), Augur (5), Temper (15), Aeolus (10) and Masquerade (30) already had their products. Puppeteer, Scribe, Tumbler, Quarrel, Plate and Wayfarer stay free; Harbinger and Hallmark are taken off the site's schedule.
+- **Atlas has its own window** (not the kit's), so it got its own UNLICENSED button beside the help button (a click opens the same key dialog). While adding it I found and fixed a crash when the window opens: `resized()` ran from `setSize` in the constructor and read a panel that did not exist yet (seen in the Linux harness; it may have crashed some hosts too).
+- **Existing builds are not gated:** a zip made before this change (the ones in the download bucket now) never asks for a key; run a Build All and upload it before these are sold. The site's `keys.js` has the same product numbers.
+- Plugins: Canopy 1.7.0, Cataclysm 1.5.0, Atlas 1.10.0, Legion 3.6.0, Portal 1.18.0, Rift 1.5.0, Shroom 1.5.0, Fracture 1.4.0, Dwindling 1.6.0.
 
 ### Animation fixes, 56 plugins and DownmixCheck PATCH (2026-11-24; compiled and drawn on Linux, the motion seen only in recorded clips, not heard or used in a DAW)
 - **A choice is not a switch:** the option lists of the wide Hand (Cataclysm's Type and Distortion, and the rest) keep the lit diamond where it is and pulse a ring out of the chosen one; the sliding block stays only on the button grids and the segmented switches.

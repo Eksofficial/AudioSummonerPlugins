@@ -8,6 +8,7 @@ struct DwindlingTraits
     using Dsp  = bro::Dsp;
     using View = bro::Dsp::View;
     static constexpr int kNumParams = bro::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::dwindling;
     static constexpr bool hasMemory = true;   // the sound the exports are made from is saved with the session
     static constexpr bool kLink = true;       // Summoner Link: Puppeteer can drive Health
     static constexpr int kCeilingParam = bro::pCeiling;

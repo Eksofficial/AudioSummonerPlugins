@@ -2,7 +2,7 @@
 
 *A live stereo or quad to 5.1 / 7.1 upmixer for film and games: the centre of the mix to the centre speaker, the room and the wide ambience behind you, a room built for the surrounds, hits kept in front, and the LFE from the low end*
 
-**12** presets · **17** controls · **1.3.0** current version · **Free** no key needed
+**12** presets · **17** controls · **1.3.0** current version · **Key** one-time, works offline
 
 ## What it is
 

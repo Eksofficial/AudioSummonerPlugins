@@ -2,7 +2,7 @@
 
 *An impact sound that remembers every hit*
 
-**12** presets · **20** controls · **1.0.3** current version · **Free** no key needed
+**12** presets · **20** controls · **1.0.3** current version · **Key** one-time, works offline
 
 ## What it is
 

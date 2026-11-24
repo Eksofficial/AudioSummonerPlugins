@@ -8,6 +8,7 @@ struct CanopyTraits
     using Dsp  = cny::Dsp;
     using View = cny::Dsp::View;
     static constexpr int kNumParams = cny::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::canopy;
     static constexpr bool hasMemory = false;
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = -1;

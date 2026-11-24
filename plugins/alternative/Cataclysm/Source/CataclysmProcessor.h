@@ -8,6 +8,7 @@ struct CataclysmTraits
     using Dsp  = cat::Dsp;
     using View = cat::Dsp::View;
     static constexpr int kNumParams = cat::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::cataclysm;
     static constexpr bool hasMemory = false;
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = cat::pCeiling;

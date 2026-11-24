@@ -2,7 +2,7 @@
 
 *An EQ, a compressor and a transient shaper woven into one grid: eight bands by the three phases of a hit (attack, body, tail), each cell with a gain and a squeeze that compresses or expands against the band's own level*
 
-**38** presets · **7** controls · **1.2.7** current version · **Free** no key needed
+**38** presets · **7** controls · **1.2.7** current version · **Key** one-time, works offline
 
 ## What it is
 

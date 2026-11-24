@@ -8,6 +8,7 @@ struct AtlasTraits
     using Dsp  = atl::Dsp;
     using View = atl::Dsp::View;
     static constexpr int kNumParams = atl::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::atlas;
     static constexpr bool hasMemory = false;
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can open and close a door, move a source or the listener
     static constexpr int kCeilingParam = atl::pCeiling;

@@ -2,7 +2,7 @@
 
 *A scene of rooms, doors and sources with a listener who walks a path: sound travels the way it does in a game.*
 
-**4** rooms in a scene · **6** doors, each open or shut · **8** sources (your input channels) · **Free** no key needed
+**4** rooms in a scene · **6** doors, each open or shut · **8** sources (your input channels) · **Key** one-time, works offline
 
 ## What it is
 

@@ -3,12 +3,12 @@
 #include "SkProcessor.h"
 #include "LegionDsp.h"
 
-// Legion is free: no Traits::product, so it never asks for a licence.
 struct LegionTraits
 {
     using Dsp  = lgn::Dsp;
     using View = lgn::Dsp::View;
     static constexpr int kNumParams = lgn::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::legion;
     static constexpr bool hasMemory = true;   // your sounds are saved with the session
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = lgn::pCeiling;

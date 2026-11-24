@@ -2,7 +2,7 @@
 
 *A stereo width tool on a drawn curve*
 
-**15** presets · **17** controls · **1.1.4** current version · **Free** no key needed
+**15** presets · **17** controls · **1.1.4** current version · **Key** one-time, works offline
 
 ## What it is
 

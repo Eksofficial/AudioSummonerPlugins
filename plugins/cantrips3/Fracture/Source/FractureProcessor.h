@@ -8,6 +8,7 @@ struct FractureTraits
     using Dsp  = frc::Dsp;
     using View = frc::Dsp::View;
     static constexpr int kNumParams = frc::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::fracture;
     static constexpr bool hasMemory = true;   // the sound the stages are made from (and STRIKE plays) is saved with the session
     static constexpr bool kLink = true;       // Summoner Link: Puppeteer can drive Damage
     static constexpr int kCeilingParam = frc::pCeiling;

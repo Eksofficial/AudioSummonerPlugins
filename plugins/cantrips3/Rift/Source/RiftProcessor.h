@@ -8,6 +8,7 @@ struct RiftTraits
     using Dsp  = rft::Dsp;
     using View = rft::Dsp::View;
     static constexpr int kNumParams = rft::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::rift;
     static constexpr bool hasMemory = false;
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = rft::pCeiling;

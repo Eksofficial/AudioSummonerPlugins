@@ -7,6 +7,7 @@
 #include "AtlasProcessor.h"
 #include "SkExtras.h"
 #include "SkHelp.h"
+#include "SkLicenseUI.h"
 #include "../../../standalones/Upmix71/Source/FabUI.h"
 #include "Brand.h"
 #include <functional>
@@ -211,6 +212,7 @@ private:
     AtPresets presets;
     AtButton pathButton { "PATH FROM 0" }, removeButton { "REMOVE" };
     sk::help::Button helpButton;
+    AtButton licenseButton { "UNLICENSED" };   // a paid plugin: it asks for a key like the others (shown only while unlicensed)
     sk::help::TooltipWindow tooltips { this, 650 };
     std::vector<std::unique_ptr<AtMini>> minis;
     std::vector<std::unique_ptr<AtToggle>> toggles;

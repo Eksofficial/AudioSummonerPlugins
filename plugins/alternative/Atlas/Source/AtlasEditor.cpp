@@ -845,6 +845,14 @@ AtlasEditor::AtlasEditor (AtlasProcessor& p) : typed (p), map (p), presets (p)
     addAndMakeVisible (presets);
     helpButton.accent = [] { return atui::gold(); }; helpButton.ink = [] { return fab::text; }; helpButton.edge = [] { return fab::border; }; helpButton.fill = [] { return fab::bar; };
     addAndMakeVisible (helpButton);
+    licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
+    licenseButton.onClick = [this]
+    {
+        sk::lic::showDialog (*this, "Atlas", [this] (const juce::String& k) { return typed.activateLicense (k); }, [this] { licenseButton.setVisible (false); });
+    };
+    typed.recheckLicense();
+    addChildComponent (licenseButton);
+    licenseButton.setVisible (! typed.licensed.load());
 
     // the panels: a control in each cell of two columns. The tall one on the right shows the numbers of whatever was clicked last on the plan.
     const int pw = 286, ph = 160, gx = 14, y1 = 348, y2 = 516;
@@ -903,6 +911,7 @@ void AtlasEditor::resized()
 {
     presets.setBounds (196, 7, 300, 26);
     helpButton.setBounds (504, 8, 24, 24);
+    licenseButton.setBounds (540, 8, 130, 24);
     map.setBounds (14, 48, designW - 28, 292);
     for (size_t i = 0; i < panels.size(); ++i)
     {
@@ -918,7 +927,8 @@ void AtlasEditor::resized()
             ++n;
         }
     }
-    removeButton.setBounds (panels[(size_t) ctxPanel].r.getX() + 12, panels[(size_t) ctxPanel].r.getBottom() - 34, 96, 24);
+    if (juce::isPositiveAndBelow ((int) ctxPanel, (int) panels.size()))   // (resized() runs from setSize in the constructor, before the panels exist: the harness crashed here)
+        removeButton.setBounds (panels[(size_t) ctxPanel].r.getX() + 12, panels[(size_t) ctxPanel].r.getBottom() - 34, 96, 24);
 }
 
 void AtlasEditor::timerCallback()

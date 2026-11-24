@@ -8,6 +8,7 @@ struct PortalTraits
     using Dsp  = prt::Dsp;
     using View = prt::Dsp::View;
     static constexpr int kNumParams = prt::kNumParams;
+    static constexpr sk::lic::Product product = sk::lic::portal;
     static constexpr bool hasMemory = false;   // (1.10: a real-time effect: no recorded or loaded sound)
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kCeilingParam = prt::pCeiling;

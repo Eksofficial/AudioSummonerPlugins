@@ -15,8 +15,8 @@
    "presets, Init included"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Portal with the Ethereal Orbit preset",
@@ -386,9 +386,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.17.1",
+   "title": "Presets and version 1.18.0",
    "paras": [
-    "**50 presets** ship with Portal 1.17.1."
+    "**50 presets** ship with Portal 1.18.0."
    ],
    "bullets": [
     "Init",
@@ -436,7 +436,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Portal is free: no key is needed. Version 1.17.1."
+    "Portal is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.18.0."
    ]
   }
  ],

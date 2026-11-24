@@ -2,7 +2,7 @@
 
 *One recording of an ambience becomes an ambience that never loops: it finds the one-off events in it (a bird call, a knock, a drip), takes them out to leave a quiet bed that plays without end, and places the events back by rules (rate, regularity, rarity, spread, distance)*
 
-**11** presets · **13** controls · **1.0.0** current version · **Free** no key needed
+**11** presets · **13** controls · **1.0.0** current version · **Key** one-time, works offline
 
 ## What it is
 

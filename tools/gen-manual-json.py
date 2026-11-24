@@ -14,7 +14,7 @@ PAID = {  # CAD, from VERSIONS.md "Licensing"
  'Aether':25,'Apothecary':30,'Beastiary':35,'Castbound':20,'Changeling':5,'Conflux':40,'Coven':40,'Exorcist':25,'Farcall':10,
  'Temper':15,'GoblinGate':5,'Grindstone':10,'Hollow':40,'Leyline':10,'Lich':40,'Liturgy':20,'Loot':10,'Masonry':35,
  'Masquerade':30,'Matterize':20,'Mimic':5,'Ono':5,'Ouroboros':10,'Pan71':20,'Penrose':5,'Reaver':10,'Revenant':10,
- 'Aeolus':10,'Sieve':10,'SirLongbody':5,'Slumber':15,'Tongues':5,'Undercroft':5,'Upmix71':15,'Vessel':10,'Leviathan':10}
+ 'Aeolus':10,'Siegecraft':40,'Augur':5,'Canopy':15,'Cataclysm':30,'Atlas':50,'Legion':40,'Portal':20,'Rift':10,'Shroom':10,'Fracture':10,'Dwindling':10,'Sieve':10,'SirLongbody':5,'Slumber':15,'Tongues':5,'Undercroft':5,'Upmix71':15,'Vessel':10,'Leviathan':10}
 SHOW = {'BellOfSilence':'Bell of Silence','SirLongbody':'Sir Longbody','GoblinGate':'Goblin Gate','Ono':'ONO','Upmix71':'Upmix71'}
 MOTIF = {'Apothecary':'meter','BellOfSilence':'hollow','Exorcist':'wave','Temper':'impact','Hallmark':'meter','Leviathan':'wave','Leyline':'meter','Aeolus':'hollow','Slumber':'room'}
 
