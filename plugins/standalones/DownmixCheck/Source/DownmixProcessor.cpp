@@ -117,10 +117,10 @@ DownmixCheckAudioProcessor::DownmixCheckAudioProcessor()
 
 bool DownmixCheckAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
-    // 7.1 (JUCE 7.1 or 8 discrete channels) or 5.1, the same on input and output.
+    // 7.1 (JUCE 7.1 or 8 discrete channels), 5.1 or quad, the same on input and output.
     const auto& in  = layouts.getMainInputChannelSet();
     const auto& out = layouts.getMainOutputChannelSet();
-    return in == out && (in.size() == numCh || in.size() == 6);
+    return in == out && (in.size() == numCh || in.size() == 6 || in.size() == 4);
 }
 
 dmx::Params DownmixCheckAudioProcessor::buildParams() const
@@ -175,7 +175,7 @@ void DownmixCheckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     juce::ScopedNoDenormals noDenormals;
 
     const int n = buffer.getNumSamples();
-    if (buffer.getNumChannels() < 6)
+    if (buffer.getNumChannels() < 4)
     {
         buffer.clear();
         return;
@@ -202,6 +202,29 @@ void DownmixCheckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         }
 
         engine.process (in, out, n);
+        return;
+    }
+
+    // quad (1.7.0): L R Ls Rs, the way a quad track is ordered, are engine channels L R Ls Rs; the centre, the LFE and the rears read silence
+    // (before this a quad track was read as L R C LFE, so its back pair played as a centre and a bass channel)
+    if (buffer.getNumChannels() < 6)
+    {
+        const int chunk = (int) pad.size();
+        for (int off = 0; off < n; off += chunk)
+        {
+            const int len = juce::jmin (chunk, n - off);
+            const float* in[numCh];
+            float* out[numCh];
+            for (int c = 0; c < numCh; ++c) { in[c] = pad.data(); out[c] = padOut.data(); }
+            static constexpr int quadToEngine[4] = { dmx::chL, dmx::chR, dmx::chLs, dmx::chRs };
+            for (int c = 0; c < 4; ++c)
+            {
+                float* w = buffer.getWritePointer (c) + off;
+                in[quadToEngine[c]] = w;
+                out[quadToEngine[c]] = w;
+            }
+            engine.process (in, out, len);
+        }
         return;
     }
 

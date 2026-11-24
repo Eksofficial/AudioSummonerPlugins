@@ -84,7 +84,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Cataclysm | 1.5.0 |
 | | | Orbit | 1.0.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.6.2 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.7.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.7.1 | | |
 | Apothecary | 1.5.1 | | |
 | Masonry | 1.15.1 | | |
@@ -118,6 +118,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Atlas has its own window** (not the kit's), so it got its own UNLICENSED button beside the help button (a click opens the same key dialog). While adding it I found and fixed a crash when the window opens: `resized()` ran from `setSize` in the constructor and read a panel that did not exist yet (seen in the Linux harness; it may have crashed some hosts too).
 - **Existing builds are not gated:** a zip made before this change (the ones in the download bucket now) never asks for a key; run a Build All and upload it before these are sold. The site's `keys.js` has the same product numbers.
 - Plugins: Canopy 1.7.0, Cataclysm 1.5.0, Atlas 1.10.0, Legion 3.6.0, Portal 1.18.0, Rift 1.5.0, Shroom 1.5.0, Fracture 1.4.0, Dwindling 1.6.0.
+
+### DownmixCheck 1.7.0: a real quad (2026-11-24; JUCE side NOT compiled; not tried in a DAW)
+- A quad track (4 channels) is accepted now and read as L R Ls Rs. Before, the plugin only took 5.1 or 7.1, so a host padded a quad track to six channels and the back pair played as a centre and an LFE (meters L R C LFE). Now C, LFE and the rears read silence and the quad's back pair is Ls and Rs (the surround coefficients), so Stereo listen folds the quad to two channels without losing the back.
 
 ### Atlas 1.11.0: Keep Level, object Density and reflections; licence dialogs in the window's look (2026-11-24; engine tested offline on synthetic noise; editors NOT compiled; not heard)
 - **Keep level** (new toggle in WORLD, on): the output is never louder than the input (150 ms power windows, turns down quickly, back up in about 1 s, holds on silence). Measured on noise through the 49 scenes, small hard rooms came out up to +14 dB (Bathroom +13, Elevator Shaft +14, one hall +6) because direct sound, early echoes and reverb all add; now every scene is at or below the input.
