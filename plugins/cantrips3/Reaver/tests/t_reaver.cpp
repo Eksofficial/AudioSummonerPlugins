@@ -123,6 +123,21 @@ int main()
         std::printf ("before %.3f, suction %.3f, gap %.4f\n", before, suck, hole);
         check (hole < before * 0.1, "the gap is a hole before the hit");
     }
+    // 7. 1.10.1: the limiter: a loud input through a swing that passes close with Weight 100 and Suction never goes past the ceiling
+    {
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        w[pTrigger] = tLoop; w[pTime] = 600; w[pRest] = 0; w[pWeight] = 100; w[pEdge] = 100; w[pSuck] = 300; w[pOutput] = 6; w[pCeiling] = -1;
+        w[pN0x] = -0.4f; w[pN0y] = 0.4f; w[pN1x] = -0.2f; w[pN1y] = 0.5f; w[pN2x] = 0.2f; w[pN2y] = 0.5f; w[pN3x] = 0.4f; w[pN3y] = 0.4f;
+        auto peakFor = [&] (float ceil)
+        {
+            w[pCeiling] = ceil; Dsp d; d.prepare (SR); d.setParams (w); double out[8], pk = 0;
+            for (int i = 0; i < 96000; ++i) { const double x = 0.9 * std::sin (sk::twoPi * 110.0 * i / SR) + 0.1 * std::sin (sk::twoPi * 3000.0 * i / SR); d.process (x, x, out); if (i > 4000) pk = std::max (pk, std::max (std::abs (out[0]), std::abs (out[1]))); }
+            return pk;
+        };
+        const double lim1 = peakFor (-1.f), lim6 = peakFor (-6.f);
+        std::printf ("loudest sample with the ceiling at -1 dB: %.3f (limit 0.891), at -6 dB: %.3f (limit 0.501)\n", lim1, lim6);
+        check (lim1 <= 0.8915 && lim6 <= 0.5015, "the limiter keeps the output under its ceiling");
+    }
     // 6. every swing and trigger: no NaN, no runaway, CPU
     {
         double worst = 0; bool bad = false;

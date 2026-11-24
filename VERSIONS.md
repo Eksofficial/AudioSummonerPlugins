@@ -62,7 +62,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Coven | 1.7.3 |
 | | | Masquerade | 1.10.3 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.10.0 |
+| | | Reaver | 1.10.1 |
 | | | Revenant | 1.9.3 |
 | | | Slumber | 0.13.3 |
 | | | Canopy | 1.7.2 |
@@ -118,6 +118,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Atlas has its own window** (not the kit's), so it got its own UNLICENSED button beside the help button (a click opens the same key dialog). While adding it I found and fixed a crash when the window opens: `resized()` ran from `setSize` in the constructor and read a panel that did not exist yet (seen in the Linux harness; it may have crashed some hosts too).
 - **Existing builds are not gated:** a zip made before this change (the ones in the download bucket now) never asks for a key; run a Build All and upload it before these are sold. The site's `keys.js` has the same product numbers.
 - Plugins: Canopy 1.7.0, Cataclysm 1.5.0, Atlas 1.10.0, Legion 3.6.0, Portal 1.18.0, Rift 1.5.0, Shroom 1.5.0, Fracture 1.4.0, Dwindling 1.6.0.
+
+### Reaver 1.10.1: a limiter (2026-11-24; tested offline on a synthetic loud input; not heard)
+- A **Ceiling** (Output card, -12 to 0 dB, default -1; appended parameter) with the kit's true-peak limiter (1.5 ms look-ahead, 80 ms release) on the output, for the loud middle of a swing, where the sound is closest and Weight, Edge and Suction stack up. Test: a loud input through a close, heavy swing at +6 dB Output peaks at 0.891 with the ceiling at -1 dB and 0.501 at -6 dB. It adds the limiter's 1.5 ms of latency (reported to the host).
 
 ### Reaver 1.10.0 and a tooltip window of its own (kit PATCH, about 65 plugins) (2026-11-24; engine tested offline on synthetic sounds; the window drawn on Linux; not heard, not tried in a host)
 - **Hover tips are a window of their own now** (`sk::help::TooltipWindow`, the Rite and Cantrip `SoftTip`, Conflux): no parent, so they are no longer painted as a child of the scaled editor, where the cards and rows around them drew over or under them and left blocks and cut text (seen on Reaver, Vessel, Slumber). Not seen in a host yet.

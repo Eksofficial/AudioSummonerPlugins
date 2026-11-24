@@ -42,6 +42,7 @@ namespace rvr
         {
             sr = sampleRate;
             spatial.prepare (sr); bus.n = spatial.channels();
+            lim.prepare (sr, 1.5, 80.0, true);
             for (auto& r : ring) r.init ((int) (sr * 0.06) + 64);
             envIn.set (sr, 0.0008, 0.060);
             envSlow.set (sr, 0.040, 0.600);
@@ -54,6 +55,7 @@ namespace rvr
         void reset()
         {
             for (auto& r : ring) r.clear();
+            lim.reset();
             for (auto& l : lp) l = LP();
             for (auto& s : side) s = Side();
             lowA.fill ({}); lowB.fill ({}); hiA.fill ({}); hiB.fill ({});
@@ -75,8 +77,8 @@ namespace rvr
             spatial.setLfe (lfe);
         }
         void command (int c) { if (c == cmdFire) startSwing(); }
-        int getLatencySamples() const { return 0; }
-        int maxLatencySamples() const { return 0; }
+        int getLatencySamples() const { return lim.latency(); }
+        int maxLatencySamples() const { return lim.latency(); }
 
         void setTransport (double bpm, double ppq, bool playing)
         {
@@ -160,6 +162,7 @@ namespace rvr
                 double o8[8]; spatial.render (bus, o8);
                 for (int k = 0; k < 8; ++k) out[k] = std::isfinite (o8[k]) ? o8[k] : 0.0;
             }
+            lim.process (out, outMode == sk::OutMode::surround51 ? 6 : (outMode == sk::OutMode::surround71 ? 8 : 2));   // the ceiling (1.10.1)
             lvl = std::max (lvl * 0.9995, std::abs (ol) + std::abs (orr));
             hitPulse *= 0.9996;
         }
@@ -240,6 +243,7 @@ namespace rvr
             startOff = sk::clampd (prm[pPos] * 0.01, 0.0, 0.95);
             holdS = prm[pHold] * 0.001;
             mixT = prm[pMix] * 0.01; outGain = sk::dbToLin (prm[pOutput]);
+            lim.setCeiling (sk::dbToLin (prm[pCeiling]));
             updatePathPeak();
             // crossovers: complementary (low = LR4 low-pass, high = LR4 high-pass of the rest), so the bands add back to the input
             for (int i = 0; i < 1; ++i)
@@ -432,6 +436,7 @@ namespace rvr
         Ramp dL, dR, gainL, gainR, gLow, gMid, gHigh, apCoef, lvlGain, duck, gate;
         std::array<Ramp*, 10> ramps { &dL, &dR, &gainL, &gainR, &gLow, &gMid, &gHigh, &apCoef, &lvlGain, &duck };
         double lastLow = 0, lastHigh = 0, whipAmt = 0, flutter = 1.0, pathPeak = 25.0;
+        sk::Limiter lim;
         sk::Spatial spatial; sk::Bus bus; sk::Pan curPan; sk::OutMode outMode = sk::OutMode::stereo;
         double startOff = 0.0, u = 0.0, phaseT = 0.0, curX = 0, curY = 0, prevX = 0, prevY = 0, speedSm = 0, hostBpm = 120.0, sensT = 0.5, holdS = 0.25, mixT = 1.0, outGain = 1.0;
         double lvl = 0.0, hitPulse = 0.0;

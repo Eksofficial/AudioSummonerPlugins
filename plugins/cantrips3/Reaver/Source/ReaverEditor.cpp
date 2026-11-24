@@ -382,6 +382,7 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
     row (0, pDepth, "Gap depth");
     row (0, pMix, "Mix");
     row (0, pOutput, "Output");
+    row (0, pCeiling, "Ceiling");
 
     wideCard (0, "IV MOMENTUM", "a fight builds, and tires", art (3));
     row (0, pMomentum, "Momentum");
