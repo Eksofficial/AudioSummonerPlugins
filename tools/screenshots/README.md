@@ -26,3 +26,6 @@ NODE_PATH=$(npm root -g) node website/build.mjs      # covers and manuals use th
 
 ## Recording the animations (`record.sh`, on request only)
 `tools/screenshots/record.sh Legion Sieve` runs each plugin's real window for 13 s under Xvfb, driven by the program itself (switches flipped, values swept, choices changed, a tab or button row clicked, a preset loaded, then noise at a rising and then full level), saves JPEG frames with real time stamps and encodes `build-shots/rec/<Name>.mp4` (about 100 KB each; needs ffmpeg). `SHOT_GRIMOIRE=1` records a standalone in its Grimoire style. Values are set in code, not dragged, so slider detent flashes are not in the clips. The caption times are in `<Name>.events.txt`.
+
+## Removing a plugin over and over (`churn`, on request only)
+`build-shots/build/shot_Castbound out Castbound churn 150` opens and removes the plugin 150 times the way a host does: the audio thread runs, the window opens, parameters move, the window closes, the processor is deleted; every third round a second instance lives alongside (the Summoner Link). Run it under `valgrind -q` for memory errors. Window deleted after its processor crashes in `ChoiceGrid::~ChoiceGrid` (JUCE's rule is window first). 2026-11-24, Castbound: 360 rounds, no crash.

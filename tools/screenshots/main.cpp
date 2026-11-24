@@ -1,3 +1,5 @@
+#include <thread>
+#include <atomic>
 // Throwaway screenshot harness (not part of the repo): draws one plugin's editor to a PNG.
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -293,6 +295,50 @@ static int recordMode (juce::AudioProcessor& p, juce::AudioProcessorEditor& ed, 
     return 0;
 }
 
+
+// "churn": what a host does when you remove a plugin, over and over: the audio thread runs while the window opens, is used and closes,
+// then the audio stops and the processor is deleted; sometimes the window outlives a short wait, sometimes two instances live together (the Summoner Link).
+static int churnMode (const juce::String& name, int rounds)
+{
+    juce::Random rnd (7);
+    for (int r = 0; r < rounds; ++r)
+    {
+        std::unique_ptr<juce::AudioProcessor> a (createPluginFilter_plugin()), b;
+        if (r % 3 == 0) b.reset (createPluginFilter_plugin());
+        for (auto* q : { a.get(), b.get() }) if (q != nullptr) { q->setPlayConfigDetails (2, 2, 48000.0, 512); q->prepareToPlay (48000.0, 512); }
+        std::atomic<bool> run { true };
+        std::thread audio ([&]
+        {
+            juce::AudioBuffer<float> buf (8, 512); juce::MidiBuffer midi; juce::Random rr (3);
+            while (run.load())
+            {
+                for (auto* q : { a.get(), b.get() })
+                {
+                    if (q == nullptr) continue;
+                    for (int c = 0; c < 8; ++c) for (int i = 0; i < 512; ++i) buf.setSample (c, i, rr.nextFloat() * 0.5f - 0.25f);
+                    q->processBlock (buf, midi);
+                }
+                juce::Thread::sleep (2);
+            }
+        });
+        std::unique_ptr<juce::AudioProcessorEditor> ed (a->createEditor());
+        if (ed != nullptr)
+        {
+            ed->setVisible (true);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (rnd.nextInt (120));
+            for (auto* prm : a->getParameters()) if (rnd.nextInt (4) == 0) prm->setValueNotifyingHost (rnd.nextFloat());
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (rnd.nextInt (80));
+            if (r % 2 == 0) { ed.reset(); }                 // window closed first (the usual way)
+        }
+        if (r % 4 == 1) juce::MessageManager::getInstance()->runDispatchLoopUntil (30);
+        run = false; audio.join();
+        ed.reset(); a.reset(); b.reset();                     // the window goes before its processor (JUCE's rule; the other order crashes in ChoiceGrid)
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (rnd.nextInt (60));   // callbacks queued by the dead plugin run now
+    }
+    std::printf ("%s: %d open / remove rounds, no crash\n", name.toRawUTF8(), rounds);
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -302,6 +348,7 @@ int main (int argc, char** argv)
 #if __has_include("Common/Source/Grimoire.h")
     if (std::getenv ("SHOT_GRIMOIRE") != nullptr) grimoire::setStyle (grimoire::Style::grimoire);   // a standalone in its Grimoire style (the kit plugins always are)
 #endif
+    if (argc > 3 && juce::String (argv[3]) == "churn") return churnMode (argv[2], argc > 4 ? juce::String (argv[4]).getIntValue() : 100);
     std::unique_ptr<juce::AudioProcessor> p (createPluginFilter_plugin());
     p->setPlayConfigDetails (2, 2, 48000.0, 512);
     p->prepareToPlay (48000.0, 512);
