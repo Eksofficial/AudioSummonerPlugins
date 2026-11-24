@@ -1,7 +1,7 @@
 name: Build All
 
 # Builds only the plugins that changed since the last successful Build All run on this branch
-# (tools/changed-plugins.py; a change to Common/ or CMakeLists.txt rebuilds all). Tick 'all' to build
+# (tools/changed-plugins.py; a change to Common/ rebuilds all, a CMakeLists.txt edit that only adds plugins builds just those). Tick 'all' to build
 # every plugin in CMakeLists.txt. One job each with its own download.
 # Builds only when you ask: Actions tab > "Build All" > Run workflow. Windows always builds;
 # tick macOS and / or Linux to add those too. This workflow is workflow_dispatch only: nothing
