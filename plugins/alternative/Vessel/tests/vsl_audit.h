@@ -258,15 +258,18 @@ namespace vslaudit
     {
         if (startsWith (n, "Drums:")) return 1;
         if (startsWith (n, "Bass:")) return 2;
-        if (startsWith (n, "Vocals:")) return 4;
+        if (startsWith (n, "Vocals:") || startsWith (n, "Creature:")) return 4;
         if (startsWith (n, "Guitars:") || startsWith (n, "Keys:")) return 4 | 8;
         return 1 | 4 | 8;
     }
     inline double targetLoud (const char* n)
     {
         const std::string s (n);
-        if (s == "Vocals: Loud Voice" || s == "Guitars: Loud Solo" || s == "Quicksilver: Slam" || s == "Sound Design: Squashed Sea") return 3.0;
+        if (s == "Vocals: Loud Voice" || s == "Vocals: Polish Loud" || s == "Guitars: Loud Solo" || s == "Quicksilver: Slam" || s == "Sound Design: Squashed Sea") return 3.0;
         if (s == "Master: Loud Safe" || s == "Storm: Overflow" || s == "Drums: Parallel Smash") return 2.0;
+        if (s.rfind ("Creature:", 0) == 0 && s != "Creature: Tame the Harsh" && s != "Creature: Spirit Whisper") return 3.0;
+        if (s == "Vocals: Polish Bright") return 2.0;
+        if (s == "Vocals: Air and Body") return 1.0;
         if (s == "Master: Gentle Lift" || s == "Storm: Whiplash" || s == "Mix Bus: Parallel Squeeze") return 1.0;
         return 0.0;
     }

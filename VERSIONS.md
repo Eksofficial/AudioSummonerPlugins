@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.2 |
 | | | Undercroft | 1.10.2 |
 | | | Conflux | 1.19.3 |
-| | | Vessel | 1.17.2 |
+| | | Vessel | 1.18.0 |
 | | | Exorcist | 1.6.2 |
 | | | Herald | 1.4.2 |
 | | | Coven | 1.7.2 |
@@ -118,6 +118,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Atlas has its own window** (not the kit's), so it got its own UNLICENSED button beside the help button (a click opens the same key dialog). While adding it I found and fixed a crash when the window opens: `resized()` ran from `setSize` in the constructor and read a panel that did not exist yet (seen in the Linux harness; it may have crashed some hosts too).
 - **Existing builds are not gated:** a zip made before this change (the ones in the download bucket now) never asks for a key; run a Build All and upload it before these are sold. The site's `keys.js` has the same product numbers.
 - Plugins: Canopy 1.7.0, Cataclysm 1.5.0, Atlas 1.10.0, Legion 3.6.0, Portal 1.18.0, Rift 1.5.0, Shroom 1.5.0, Fracture 1.4.0, Dwindling 1.6.0.
+
+### Vessel 1.18.0: back on the wide Hand, eleven creature and polish presets (2026-11-24; presets calibrated on the synthetic vocal only; the window drawn on Linux; not heard)
+- **The window is the wide Hand again** (the four equal cards, every control in sight), as before 1.14.0. The Grand Hand layout of 1.14.0 (one stage at a time, a plate that hid the controls) is gone: `VesselEditor.cpp/.h` are those of 1.13.0.
+- **New presets** (11, Output set by `tests/t_calib.cpp`-style calibration to a loudness target on the synthetic vocal): Creature: Beast Body, Growl Bite, Ogre Chest, Goblin Shriek, Demon Throat, Spirit Whisper, Monster Glue, Tame the Harsh (a body in Zone 1, bite and air in Zone 3, Brand or Chalice heat, Squash and Loudness up; most land 3 dB above the input), and Vocals: Polish Bright, Polish Loud, Air and Body.
+- **Checked, not changed:** the engine between 2026-11-17 and now (the bass-safe limiter, 1.13.0; the presets' Output re-calibration) on the 75 presets both versions have, through the audit signals: the vocal loudness and its top three octaves move by 0.0 dB in the median (mean +0.36 dB loudness, -0.01 dB tilt), so on synthetic voices nothing got quieter or duller. A new Vessel starts with Tame / Emphasize at -40 % (it tames by default; the presets that do not set Amount inherit it): move it to 0 or above for a bright result.
 
 ### Window open at removal: no more crash; Cataclysm 1.6.0 (2026-11-24; reproduced and fixed on Linux with the screenshot harness `churn` mode; the engine tested offline; not heard, not tried in REAPER)
 - **Removing a plugin while its window is open crashed** (REAPER, Castbound and others): the window's destructor and timers talked to a processor that was already gone. Every processor now closes its own window first thing in its destructor (`sk::closeEditorFirst`, `SkSafeClose.h`; kit processors in `SkProcessor.h`, and every standalone). Reproduced with `shot_<Name> out <Name> churn 80` (crashed before, 80 rounds clean after). All kit plugins and standalones: PATCH.

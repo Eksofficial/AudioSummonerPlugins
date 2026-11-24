@@ -50,12 +50,8 @@ private:
     void tick() override;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
     void openExtras();
-    void selectStage (int s);
 
     VesselProcessor& typed;
-    juce::Component* chain = nullptr;      // the stage list on the plate
-    juce::Component* stageCard = nullptr;  // the big card
-    int stage = 0;
     VesselMap map;
     juce::Component* gearButton = nullptr;
     sk::ui::TextButton* hearButton = nullptr;
