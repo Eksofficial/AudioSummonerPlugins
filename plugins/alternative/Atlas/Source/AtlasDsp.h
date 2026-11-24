@@ -412,13 +412,17 @@ namespace atl
                 }
 
                 // through the walls
-                const double tl = (A == B && A != kOutside) ? 0.0 : geo::wallLossDb (S.world, src, lis, wallScale);
-                S.srcThrough[s] = tl > 0.0;
-                if (tl > 0.0 && tl < 100.0)
+                // 1.11.1: whether the line crosses a wall is asked at Wall Loss 1, so Wall Loss 0 lets everything through (it used to switch the voice off,
+                // as if the wall were not there at all: Behind the Wall was silent whatever the setting)
+                const double tl1 = (A == B && A != kOutside) ? 0.0 : geo::wallLossDb (S.world, src, lis, 1.0);
+                const bool crosses = tl1 > 0.0;
+                const double tl = tl1 * wallScale;
+                S.srcThrough[s] = crosses;
+                if (crosses && tl1 < 100.0)
                 {
                     const double g = S.srcLin[s] * distGain (straight) * std::pow (10.0, -tl / 20.0);
-                    const double fcTl = 9000.0 / (1.0 + tl / 9.0);   // (1.6.0: was 6000 / (1 + tl / 6): a plaster wall left under 1 kHz)
-                    setVoice (base + 1, true, 0, s, doppler ? straight / geo::kSound * sr : 0.0, g, airIfc (straight) + 1.0 / (fcTl * fcTl), azimuthOf (src.x - lis.x, src.y - lis.y, S.heading));
+                    const double fcTl = 9000.0 / (1.0 + tl / 9.0) + 11000.0 * std::exp (-tl / 3.0);   // (1.6.0: was 6000 / (1 + tl / 6): a plaster wall left under 1 kHz); no loss: no dulling
+                    setVoice (base + 1, true, 0, s, doppler ? straight / geo::kSound * sr : 0.0, g, airIfc (straight) + std::max (0.0, 1.0 / (fcTl * fcTl) - 1.0 / (20000.0 * 20000.0)), azimuthOf (src.x - lis.x, src.y - lis.y, S.heading));
                 }
                 else setVoice (base + 1, false, 0, s, 0, 0, 0, 0);
 

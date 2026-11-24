@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Loudmark | 1.7.2 | | |
 | Apothecary | 1.5.2 | | |
 | Masonry | 1.15.2 | | |
-| Hollow | 1.14.2 | | |
+| Hollow | 1.14.3 | | |
 | Pan71 | 1.8.2 | Sieve | 1.10.3 |
 | Conjure | 1.15.3 | | |
 | Scribe | 1.3.2 | | |
@@ -118,6 +118,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Atlas has its own window** (not the kit's), so it got its own UNLICENSED button beside the help button (a click opens the same key dialog). While adding it I found and fixed a crash when the window opens: `resized()` ran from `setSize` in the constructor and read a panel that did not exist yet (seen in the Linux harness; it may have crashed some hosts too).
 - **Existing builds are not gated:** a zip made before this change (the ones in the download bucket now) never asks for a key; run a Build All and upload it before these are sold. The site's `keys.js` has the same product numbers.
 - Plugins: Canopy 1.7.0, Cataclysm 1.5.0, Atlas 1.10.0, Legion 3.6.0, Portal 1.18.0, Rift 1.5.0, Shroom 1.5.0, Fracture 1.4.0, Dwindling 1.6.0.
+
+### Atlas 1.11.1 and Hollow 1.14.3: open doors, walls at Wall Loss 0, a tail that does not glide (2026-11-24; tested offline on synthetic noise; not heard)
+- **An open door does not darken the sound** (Atlas): an opening the line goes straight through added a 14 kHz low-pass at 100 % open (3 dB of white noise); now it adds nothing (the cut-off at delta 0 is 20 kHz, and the opening only adds what is beyond the 20 kHz every voice already has). A 3.5 m or wider door, open, straight in front of the source: +0.1 dB against the free field (was -3.3); closed it still leaks -20 dB. A narrow door with the listener off to the side still diffracts as before.
+- **Wall Loss 0 lets everything through** (Atlas): the through-the-wall voice was switched off when the loss was 0, as if the wall were not there (Behind the Wall was silent at any Wall Loss below the point where it rounds to nothing, and at 0). Whether the line crosses a wall is now asked at Wall Loss 1. Behind the Wall: -72 dB at Wall Loss 1, -55 at 0.5, -33 at 0 (the distance only).
+- **The reverb tail no longer glides up or down** (Hollow, and the Atlas room tails built on it): on 2026-11-20 the delay lines were modulated by up to 1.8 ms at up to 1 Hz (against the metallic ring), which shifts the pitch of whatever passes by up to 19 cents. The depth is cut so no line shifts more than 1 cent (`pitchSafe`, 0.0006): a sustained 440 Hz tone had its sidebands 5.6 dB under the carrier, now far lower. Ordinary rooms decay the same (-60 dB at 1.62 s, 1.59 s); the extreme stone room with a coupled chamber rings about 1.7 s longer. The metallic sound the stronger modulation was meant to cure needs a listen: say if it comes back.
 
 ### Reaver 1.10.1: a limiter (2026-11-24; tested offline on a synthetic loud input; not heard)
 - A **Ceiling** (Output card, -12 to 0 dB, default -1; appended parameter) with the kit's true-peak limiter (1.5 ms look-ahead, 80 ms release) on the output, for the loud middle of a swing, where the sound is closest and Weight, Edge and Suction stack up. Test: a loud input through a close, heavy swing at +6 dB Output peaks at 0.891 with the ceiling at -1 dB and 0.501 at -6 dB. It adds the limiter's 1.5 ms of latency (reported to the host).

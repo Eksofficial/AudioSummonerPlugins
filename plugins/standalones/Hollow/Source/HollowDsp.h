@@ -773,6 +773,19 @@ private:
         sampleCount_ += len;
     }
 
+    // A delay that sweeps by +-D samples at f Hz shifts the pitch of what passes by up to 2 pi f D / sr (1.14.3: the modulation made the tail glide up and
+    // down, 19 cents at 1 Hz). The depth is cut so no line shifts more than kModPitch (0.0006 = 1 cent): slow lines keep their depth, fast ones get less.
+    float pitchSafe (float rateHz, float depthSamples) const
+    {
+#ifndef HOLLOW_MOD_PITCH
+        constexpr float kModPitch = 0.0006f;
+#else
+        constexpr float kModPitch = HOLLOW_MOD_PITCH;
+#endif
+        const float cap = kModPitch * (float) sr_ / (6.2831853f * std::max (rateHz, 0.01f));
+        return std::min (depthSamples, cap);
+    }
+
     void regenRandoms()
     {
         using namespace detail;
@@ -840,7 +853,7 @@ private:
             const int rank = (l % 4) * 4 + l / 4;   // spread every group over the whole length range
             const float f = 0.62f * std::pow (2.9f, (float) rank / (kMainLines - 1)) * (1.f + 0.05f * urand (p_.seed, 60, l));
             main_.dTarget[l] = (float) pick (tau[l / 4] * f);
-            main_.modDepth[l] = std::min (0.0018f * (float) sr_, 0.08f * main_.dTarget[l]);   // 2026-11-20: was 0.35 ms / 3 %
+            main_.modDepth[l] = pitchSafe (main_.modRate[l], std::min (0.0018f * (float) sr_, 0.08f * main_.dTarget[l]));   // 2026-11-20: was 0.35 ms / 3 %; 1.14.3: never more than ~1 cent of pitch
         }
         const float k = std::cbrt (p_.chamberSize);
         taus (W * k, D * k, H * k, tau);
@@ -848,14 +861,14 @@ private:
         {
             const float f = 0.62f * std::pow (2.9f, (float) l / (kSideLines - 1)) * (1.f + 0.05f * urand (p_.seed, 61, l));
             ch_.dTarget[l] = (float) pick (tau[l % 3] * f);
-            ch_.modDepth[l] = std::min (0.0018f * (float) sr_, 0.08f * ch_.dTarget[l]);
+            ch_.modDepth[l] = pitchSafe (ch_.modRate[l], std::min (0.0018f * (float) sr_, 0.08f * ch_.dTarget[l]));
         }
         const auto& o = outside (extType_);
         for (int l = 0; l < kSideLines; ++l)
         {
             const float f = 0.62f * std::pow (2.9f, (float) l / (kSideLines - 1)) * (1.f + 0.05f * urand (p_.seed, 62, l));
             ext_.dTarget[l] = (float) pick (o.tauMs * 0.001f * f);
-            ext_.modDepth[l] = std::min (0.0006f * (float) sr_, 0.03f * ext_.dTarget[l]);
+            ext_.modDepth[l] = pitchSafe (ext_.modRate[l], std::min (0.0006f * (float) sr_, 0.03f * ext_.dTarget[l]));
         }
         if (snapExt) ext_.snapDelays ((double) sampleCount_ / sr_);
     }

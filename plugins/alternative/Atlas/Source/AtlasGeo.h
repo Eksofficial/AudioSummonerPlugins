@@ -112,9 +112,9 @@ namespace geo
     }
     inline double edgeIfc (double delta, double open)
     {
-        const double fcDiff = std::max (700.0, 14000.0 / (1.0 + 1.5 * fresnelN (delta)));
+        const double fcDiff = std::max (700.0, 20000.0 / (1.0 + 2.5 * fresnelN (delta)));   // 1.11.1: an opening the line goes straight through (delta 0) does not darken the sound at all (it was 14 kHz, -3 dB on white noise)
         const double o = std::clamp (open, 0.0, 1.0), fc = 2800.0 + (fcDiff - 2800.0) * o;   // closed: the leak is dull (1.6.0: 2.8 kHz, was 1.5)
-        return 1.0 / (fc * fc);
+        return std::max (0.0, 1.0 / (fc * fc) - 1.0 / (20000.0 * 20000.0));   // 20 kHz is where every voice already sits (airIfc): an open, straight opening adds nothing
     }
 
     inline double angleAt (V2 a, V2 p, V2 b)   // the turn at p: 0 = straight on, pi = back where it came from
