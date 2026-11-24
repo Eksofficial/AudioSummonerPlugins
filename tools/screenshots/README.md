@@ -29,3 +29,8 @@ NODE_PATH=$(npm root -g) node website/build.mjs      # covers and manuals use th
 
 ## Removing a plugin over and over (`churn`, on request only)
 `build-shots/build/shot_Castbound out Castbound churn 150` opens and removes the plugin 150 times the way a host does: the audio thread runs, the window opens, parameters move, the window closes, the processor is deleted; every third round a second instance lives alongside (the Summoner Link). Run it under `valgrind -q` for memory errors. Window deleted after its processor crashes in `ChoiceGrid::~ChoiceGrid` (JUCE's rule is window first). 2026-11-24, Castbound: 360 rounds, no crash.
+
+## Checking that the controls work (on request only)
+- `shot_<Name> out <Name> dragtest`: real mouse events through the window's native peer on every slider (press, drag, release); lists the ones that did not move a parameter.
+- `... slidertest`: sets every slider through its own range and checks a parameter followed (is it wired). `... hittest` (with `HIT_LIST=1` to list everything): is any slider or button covered by another component.
+- `... audiotest <Parameter name> <0..1>`: runs the real processor on a voiced test tone with Mode = Live (when it has one), at the default and with that parameter set; prints the pitch and level out.

@@ -340,6 +340,106 @@ static int churnMode (const juce::String& name, int rounds)
     return 0;
 }
 
+// "hittest": for every slider and button in the window, which component is really under its centre (a control covered by another one never gets the mouse)
+static void collectAll (juce::Component& c, juce::Array<juce::Component*>& out) { for (auto* k : c.getChildren()) { out.add (k); collectAll (*k, out); } }
+static int hitTestMode (juce::AudioProcessorEditor& ed, const juce::String& name)
+{
+    juce::Array<juce::Component*> all; collectAll (ed, all); int bad = 0, n = 0;
+    if (std::getenv ("HIT_LIST")) for (auto* c : all) std::printf ("    %s %dx%d showing=%d\n", typeid (*c).name(), c->getWidth(), c->getHeight(), (int) c->isShowing());
+    for (auto* c : all)
+    {
+        if (! c->isVisible() || c->getWidth() < 6 || c->getHeight() < 6) continue;
+        if (dynamic_cast<juce::Slider*> (c) == nullptr && dynamic_cast<juce::Button*> (c) == nullptr) continue;
+        ++n;
+        const auto centre = ed.getLocalPoint (c, c->getLocalBounds().getCentre().toFloat()).toInt();
+        auto* top = ed.getComponentAt (centre);
+        // the component that gets the mouse: the deepest one at that point, or one of its parents; it must be the control or one of its own children
+        bool ok = top == c; for (auto* p = top; p != nullptr && ! ok; p = p->getParentComponent()) ok = (p == c);
+        if (! ok) { ++bad; std::printf ("  COVERED: %s \"%s\" at (%d,%d) is under %s\n", typeid (*c).name(), c->getName().toRawUTF8(), centre.x, centre.y, top ? typeid (*top).name() : "nothing"); }
+    }
+    std::printf ("%s: %d controls, %d covered\n", name.toRawUTF8(), n, bad);
+    return 0;
+}
+
+// "slidertest": move every visible slider in the window through its own range and check the plugin's parameter followed (the control is wired to a parameter)
+static int sliderTestMode (juce::AudioProcessor& proc, juce::AudioProcessorEditor& ed, const juce::String& name)
+{
+    juce::Array<juce::Component*> all; collectAll (ed, all); int n = 0, dead = 0;
+    for (auto* c : all)
+    {
+        auto* sl = dynamic_cast<juce::Slider*> (c); if (sl == nullptr || ! sl->isVisible()) continue;
+        std::vector<float> before; for (auto* prm : proc.getParameters()) before.push_back (prm->getValue());
+        const double lo = sl->getMinimum(), hi = sl->getMaximum(), v0 = sl->getValue();
+        sl->setValue (v0 > 0.5 * (lo + hi) ? lo + 0.2 * (hi - lo) : lo + 0.8 * (hi - lo), juce::sendNotificationSync);
+        int moved = -1, k = 0; for (auto* prm : proc.getParameters()) { if (std::abs (prm->getValue() - before[(size_t) k]) > 1.0e-6f) moved = k; ++k; }
+        ++n;
+        if (moved < 0) { ++dead; std::printf ("  DEAD slider %dx%d (%s): moving it changed no parameter\n", sl->getWidth(), sl->getHeight(), sl->getTooltip().substring (0, 50).toRawUTF8()); }
+        sl->setValue (v0, juce::sendNotificationSync);
+    }
+    std::printf ("%s: %d sliders, %d not wired to a parameter\n", name.toRawUTF8(), n, dead);
+    return 0;
+}
+
+// "dragtest": real mouse events through the window's peer: press on every visible slider, drag 40 px and 90 px sideways and up, release; the plugin's parameter must move
+static int dragTestMode (juce::AudioProcessor& proc, juce::AudioProcessorEditor& ed, const juce::String& name)
+{
+    ed.addToDesktop (0); ed.setVisible (true); ed.toFront (false);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+    auto* peer = ed.getPeer(); if (peer == nullptr) { std::printf ("%s: no peer\n", name.toRawUTF8()); return 1; }
+    juce::Array<juce::Component*> all; collectAll (ed, all); int n = 0, dead = 0;
+    auto send = [&] (juce::Point<float> posInEd, bool down)
+    {
+        const auto pos = peer->getComponent().getLocalPoint (&ed, posInEd);
+        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, pos, down ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys(), 1.0f, 0.0f, juce::Time::currentTimeMillis());
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (15);
+    };
+    for (auto* c : all)
+    {
+        auto* sl = dynamic_cast<juce::Slider*> (c); if (sl == nullptr || ! sl->isVisible() || ! sl->isShowing() || sl->getWidth() < 20) continue;
+        std::vector<float> before; for (auto* prm : proc.getParameters()) before.push_back (prm->getValue());
+        const auto c0 = ed.getLocalPoint (sl, sl->getLocalBounds().getCentre().toFloat());
+        send (c0, false);                                   // move onto it
+        send (c0, true);                                    // press
+        for (int i = 1; i <= 12; ++i) send (c0 + juce::Point<float> (7.0f * (float) i, -7.0f * (float) i), true);   // drag
+        send (c0 + juce::Point<float> (84.0f, -84.0f), false);   // release
+        int moved = -1, k = 0; for (auto* prm : proc.getParameters()) { if (std::abs (prm->getValue() - before[(size_t) k]) > 1.0e-6f) moved = k; ++k; }
+        ++n;
+        if (moved < 0) { ++dead; std::printf ("  NO RESPONSE: slider %dx%d at (%d,%d) %s\n", sl->getWidth(), sl->getHeight(), (int) c0.x, (int) c0.y, typeid (*sl).name()); }
+        else std::printf ("  ok: slider %dx%d at (%d,%d) moved '%s'\n", sl->getWidth(), sl->getHeight(), (int) c0.x, (int) c0.y, proc.getParameters()[moved]->getName (40).toRawUTF8());
+    }
+    std::printf ("%s: %d sliders dragged with the mouse, %d did not respond\n", name.toRawUTF8(), n, dead);
+    return 0;
+}
+
+// "audiotest <param> <value>": run the real processor (no window) on a voiced test tone with Mode = Live (parameter named "Mode" set to 1 when it exists), once at the
+// default and once with the named parameter set (a real value, 0..1 of its range), and print the pitch and level of what comes out
+static int audioTestMode (juce::AudioProcessor& proc, const juce::String& pname, float norm)
+{
+    auto setByName = [&] (const juce::String& n, float v) { for (auto* prm : proc.getParameters()) if (prm->getName (60) == n) { prm->setValueNotifyingHost (v); return true; } return false; };
+    auto f0 = [] (const std::vector<float>& x, double sr)
+    { double best = 0, bl = 1; for (int lag = (int) (sr / 400); lag < (int) (sr / 70); ++lag) { double c = 0; for (size_t i = 0; i + (size_t) lag < x.size(); i += 2) c += (double) x[i] * x[i + (size_t) lag]; if (c > best) { best = c; bl = lag; } } return sr / bl; };
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        proc.reset(); proc.prepareToPlay (48000.0, 512);
+        setByName ("Mode", 1.0f);
+        if (pass == 1) setByName (pname, norm);
+        juce::AudioBuffer<float> buf (8, 512); juce::MidiBuffer midi; std::vector<float> out; double ph = 0; double rms = 0; long cnt = 0;
+        for (int blk = 0; blk < 48000 * 4 / 512; ++blk)
+        {
+            for (int i = 0; i < 512; ++i)
+            {
+                const double t = (double) (blk * 512 + i) / 48000.0, f = 150.0 + 8.0 * std::sin (t * 3.0); ph += 6.2831853 * f / 48000.0;
+                double x = 0; for (int h = 1; h <= 12; ++h) x += std::sin (h * ph) / h; x *= 0.25 * (0.6 + 0.4 * std::sin (t * 5.0));
+                for (int c = 0; c < 8; ++c) buf.setSample (c, i, c < 2 ? (float) x : 0.0f);
+            }
+            proc.processBlock (buf, midi);
+            if (blk * 512 > 48000 * 5 / 2) for (int i = 0; i < 512; ++i) { out.push_back (buf.getSample (0, i)); rms += (double) buf.getSample (0, i) * buf.getSample (0, i); ++cnt; }
+        }
+        std::printf ("%s: %s, output pitch %.1f Hz, level %.1f dB\n", pass == 0 ? "default " : (pname + "=" + juce::String (norm, 2)).toRawUTF8(), pass == 0 ? "" : "", f0 (out, 48000.0), 10 * std::log10 (rms / (double) cnt + 1e-12));
+    }
+    return 0;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -375,10 +475,15 @@ int main (int argc, char** argv)
         for (auto* prm : p->getParameters()) if (! prm->isDiscrete()) prm->setValueNotifyingHost (1.0f);
         suffix = "_allmax";
     }
+    if (argc > 5 && juce::String (argv[3]) == "audiotest") return audioTestMode (*p, argv[4], (float) juce::String (argv[5]).getDoubleValue());
     std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
     if (ed == nullptr) { std::printf ("%-14s NO EDITOR\n", argv[2]); return 2; }
     ed->setVisible (true);
     juce::MessageManager::getInstance()->runDispatchLoopUntil (700);
+    if (argc > 5 && juce::String (argv[3]) == "audiotest") return audioTestMode (*p, argv[4], (float) juce::String (argv[5]).getDoubleValue());
+    if (argc > 3 && juce::String (argv[3]) == "dragtest") { const int r = dragTestMode (*p, *ed, argv[2]); ed.reset(); p.reset(); return r; }
+    if (argc > 3 && juce::String (argv[3]) == "slidertest") { const int r = sliderTestMode (*p, *ed, argv[2]); ed.reset(); p.reset(); return r; }
+    if (argc > 3 && juce::String (argv[3]) == "hittest") { const int r = hitTestMode (*ed, argv[2]); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "record") { const int r = recordMode (*p, *ed, out, argv[2]); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "perf")
     {
