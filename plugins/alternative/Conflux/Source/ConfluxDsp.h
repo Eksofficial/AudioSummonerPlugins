@@ -254,13 +254,13 @@ namespace cfx
             if (gateWhere != 0) dryPad.process (dl, dr, maxLook);
             double ol = dl * (1.0 - mix) + l * mix, orr = dr * (1.0 - mix) + r * mix;
             // Match Loudness: the ring and lane lose level (reverbs, filters, compressors), so the output is brought back to the
-            // loudness of the input, slowly (about 0.4 s to measure, 0.3 s to follow), by at most -6 / +15 dB; held while the input is silent
+            // loudness of the input, slowly (about 0.4 s to measure, 0.3 s to follow), by at most -24 / +15 dB; held while the input is silent
             if (matchOn && (nOrder + nLane) > 0 && mix > 0.0)
             {
-                matchIn += (mono * mono - matchIn) * matchK;
+                matchIn += (0.5 * (inL * inL + inR * inR) - matchIn) * matchK;   // 1.19.3: the same measure as the output (a mono sum read far too low for wide or out-of-phase input)
                 const double o = 0.5 * (ol * ol + orr * orr);
                 matchOut += (o - matchOut) * matchK;
-                if (matchIn > 1.0e-6 && matchOut > 1.0e-9) matchT = std::clamp (std::sqrt (matchIn / matchOut), 0.5, 5.6);
+                if (matchIn > 1.0e-6 && matchOut > 1.0e-9) matchT = std::clamp (std::sqrt (matchIn / matchOut), 0.0631, 5.6);   // -24 dB to +15 dB (was -6)
             }
             else matchT = 1.0;
             matchG += (matchT - matchG) * matchF;

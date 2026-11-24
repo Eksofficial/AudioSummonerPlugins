@@ -446,6 +446,7 @@ namespace cfx::ui
         brand::Hook brandHook { *this };
         sk::rite::Chip chip;
         sk::rite::RiteButton rollBtn { "ROLL" };
+        sk::rite::RiteButton licenseBtn { "ENTER KEY" };   // a paid plugin: shown only while unlicensed (1.19.3; the window had nowhere to enter a key)
         juce::TextEditor seedBox;
         std::unique_ptr<RitualPanel> ritual;
         std::array<std::unique_ptr<ConfluxPanel>, 3> others;

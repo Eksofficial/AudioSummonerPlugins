@@ -2565,6 +2565,16 @@ ConfluxEditor::ConfluxEditor (ConfluxProcessor& p) : proc (p), tips (this, 600),
     addAndMakeVisible (seedBox);
     rollBtn.setTooltip ("Divination: build a new Ritual from the seed (one undo step). Each roll moves on to the next seed.");
     rollBtn.onClick = [this] { roll(); };
+    licenseBtn.onClick = [this]
+    {
+        sk::lic::showDialog (*this, juce::String (proc.getName()),
+                             [this] (const juce::String& k) { return proc.activateLicense (k); },
+                             [this] { licenseBtn.setVisible (false); });
+    };
+    licenseBtn.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
+    proc.recheckLicense();
+    addChildComponent (licenseBtn);
+    licenseBtn.setVisible (! proc.licensed.load());
 
     if (proc.state != nullptr)
     {
@@ -2602,6 +2612,7 @@ void ConfluxEditor::resized()
 {
     chip.setBounds (608, 18, 160, 30);
     rollBtn.setBounds (774, 18, 52, 30);
+    licenseBtn.setBounds (508, 20, 92, 26);
     seedBox.setBounds (830, 19, 50, 28);
 }
 

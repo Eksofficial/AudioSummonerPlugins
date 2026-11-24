@@ -1,5 +1,6 @@
 // Offline test for the Conflux engine (plain C++), Conflux 1.2 to 1.4.
 // g++ -std=c++17 -O2 -Wall -I Common/Source/SummonerKit -I plugins/alternative/Conflux/Source plugins/alternative/Conflux/tests/conflux_test.cpp -o conflux_test
+#include <random>
 #include "ConfluxDsp.h"
 #include "ConfluxDivine.h"
 #include <chrono>
@@ -117,6 +118,28 @@ int main()
         const double inR = std::sqrt (a / n), dOff = 20 * std::log10 (rmsOf (off) / inR), dOn = 20 * std::log10 (rmsOf (on) / inR);
         std::printf ("Match Loudness: Void + Echo + Veil is %+.1f dB against the input without it, %+.1f dB with it\n", dOff, dOn);
         CHECK (std::abs (dOn) < 2.5, "Match Loudness: the ring comes within 2.5 dB of the input (%+.1f)", dOn);
+    }
+    // Match Loudness on WIDE input (1.19.3: it measured a mono sum, which reads far too low for wide or out-of-phase material): independent noise on L and R,
+    // and the same noise with R inverted; the output stays within 2.5 dB of the input's per-channel level, with and without a ring that loses level
+    {
+        for (int mode = 0; mode < 3; ++mode)
+        {
+            auto v = defaults(); ring (v, { iVoid, iEcho, iVeil }); v[(size_t) pMatch] = 1.0f;
+            Dsp d; d.prepare (SR); d.setParams (v.data());
+            std::mt19937 rg (11); std::uniform_real_distribution<double> u (-1, 1);
+            double ai = 0, ao = 0; long n = 0, cnt = 0; double out[8];
+            for (long i = 0; i < (long) (8.0 * SR); ++i)
+            {
+                const double a = 0.2 * u (rg), b = 0.2 * u (rg);
+                const double l = a, r = mode == 0 ? b : (mode == 1 ? -a : a);   // 0 independent, 1 out of phase, 2 mono
+                d.process (l, r, out);
+                if (i >= (long) (6.0 * SR)) { ai += 0.5 * (l * l + r * r); ao += 0.5 * (out[0] * out[0] + out[1] * out[1]); ++n; }
+                (void) cnt;
+            }
+            const double dB = 10 * std::log10 (ao / ai);
+            std::printf ("Match Loudness, %s input: output %+.1f dB against the input\n", mode == 0 ? "wide (independent L and R)" : (mode == 1 ? "out-of-phase" : "mono"), dB);
+            CHECK (std::abs (dB) < 2.5, "Match Loudness on %s input within 2.5 dB (%+.1f)", mode == 0 ? "wide" : (mode == 1 ? "out-of-phase" : "mono"), dB);
+        }
     }
     // 1. each Invocation alone, defaults
     for (int inv = 0; inv < kNumInv; ++inv)
