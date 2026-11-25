@@ -84,6 +84,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Cataclysm | 1.7.2 |
 | | | Orbit | 1.0.2 |
 | | | Gallows | 1.0.0 |
+| | | Conflagration | 0.3.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.7.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.7.2 | | |
@@ -95,6 +96,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Conflagration 0.3.0: the patch, the Slots, four engine modules, the processor and the window (2026-11-25; engine tested offline on synthetic sounds; the processor and the window are NOT compiled (no JUCE here); nothing heard)
+- **Plugin** (`plugins/alternative/Conflagration`, paid: licence product 54 added to `SkLicense.h` and `tools/keygen.py`, no key committed; Summoner Link on): in CMake, the Alternative workflow, `descriptions.cmake`, DAW_SETUP and Build Set 4 (by hand). Host parameters: 16 **Slots** and Output; the patch is saved as the session's extra state (`saveExtra` / `loadExtra`), so the kit's Lock Randomness restart keeps it (the graph sits behind a shared pointer).
+- **Four more modules from engines the suite has:** **Stair** (an endless Shepard tone, `SkShepard.h` voice layout; Climb, Base, Narrow, Rate CV), **Echo** (the kit's `Ring`; Time with a glide, Feedback, Tone in the loop, Wow turns it into a tape, a Time CV), **Reverb** (the eight-line FDN of Hollow and Warband: Size, Decay 0.3 to 12 s, Tone) and **Pitch** (Aether's Live engine; +-24 semitones, a Formant, a Pitch CV; its 1024 samples of latency are reported to the host). Corruption and Aeolus are not modules yet.
+- **The patch as text** (`Graph::saveText` / `loadText`): modules, positions, dials, Morse text, fuses and Slot assignments in one readable text; text that is not a patch is refused and the patch left alone. **Slots:** a Slot moves one dial of one module when its own host value changes (the first block only learns the values, so saved dials are not overwritten); a module's removal frees its Slots. **Latency:** the plan reports the longest path from Input to Out (no compensation of the shorter paths yet).
+- **Safe freeing:** plans and removed modules are freed only once the audio thread has moved to a later plan (an epoch), replacing the first version's ring of four plans. Tested with a thread that plays audio while another makes 14,000 to 19,000 random edits in 3 s (adding, removing, connecting, disconnecting, turning dials, assigning Slots, saving and loading): no non-finite or runaway sample. Also run once under the thread sanitizer (slowed to a few hundred edits): no report. Not covered: Morse's `setText` twice in one sample.
+- **Starter patches** (6): First Light, Morse Code, Breathing Bed, Hound and Bones, Endless Stair, Rosary. All load without a refused fuse, render finite and audible (RMS 0.1 to 0.4, peaks under 1), repeat exactly, and save and load back unchanged.
+- **The window** (`ConflagrationEditor`, the approved canvas prototype in JUCE, NOT compiled): cards with jacks and dials on a pannable, zoomable canvas; fuses are cords with sparks on live ones (dim when nothing feeds them) and a line pattern and jack shape per type; dragging a fuse lights the jacks it fits; drop on empty space adds a module that fits; right-click a fuse or double-click removes it; right-click a card removes it (or Delete); double-click a dial resets it; double-click Morse edits its text. Top buttons for use without a mouse: ADD, PATCHES (starters, clear, copy and paste as text), FUSES (list and remove, or connect two jacks from menus), SLOTS (gives the dial you touched last to a Slot), FIT. Resizable.
+- Tests: `t_graph.cpp` 32, `t_modules.cpp` 73 (the ten stage 2 and 3 modules and a patch), `t_patch.cpp` 28 (Stair, Echo, Reverb, Pitch, patch text, Slots, the thread test), `t_starters.cpp` 13 (the starters, the kit-facing Dsp and the restart). **Synthetic sounds only; the processor and the window are written to the kit's patterns but have never been compiled: expect compile errors on the first build (send them in one batch).** Not done: Corruption and Aeolus as modules, delay compensation of the shorter paths, undo in the window, a module's own dial values shown as numbers, ~14 more starter patches, the manual, a screenshot.
 
 ### Conflagration 0.2.0: stages 2 and 3, ten more modules (2026-11-25; engine only, tested offline on synthetic sounds; not in CMake, no editor or processor; nothing heard)
 - Graph: 8 outputs a module, the host position in quarter notes (`ppq`) in the context, and each module knows which of its inputs have a fuse (so Bones, Morse, Beads and Vigil switch between a patched clock or key and their own).

@@ -92,6 +92,7 @@ namespace cfl
             gen.store ((gen.load() + 1) % 3, std::memory_order_release);
             text_ = text;
         }
+        std::string getText() const override { return text_; }
         const std::string& text() const { return text_; }
         int units() const { return (int) buf[(size_t) gen.load()].units.size(); }
 

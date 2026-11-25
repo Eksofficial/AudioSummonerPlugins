@@ -1,0 +1,18 @@
+# Conflagration: a patch rack: draw fuses between sources, modulators, sequencers and effects (paid, VST3)
+
+summoner_add_plugin(Conflagration Cflg "Fx|Modulation"
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationProcessor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationProcessor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationEditor.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationEditor.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationParams.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationGraph.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationModules.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationControl.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationTime.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationAudio.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationEngines.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationRack.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ConflagrationStarters.h
+)

@@ -112,6 +112,7 @@ Audio into a control port runs through an envelope follower; gate into control g
 
 ## Build progress
 - **Stage 1 (2026-11-25):** the graph core and Input, Out, Return, Filter, Drive.
-- **Stages 2 and 3 (2026-11-25):** Tide, Hound, Bones, Relics, Candle, Morse, Beads, Vigil, Offering, Static (VERSIONS.md "Conflagration 0.2.0"). 94 offline checks pass. Each module has one twist of its own (Wander and Moon, Bite and Howl, Luck and the Lorenz butterfly, Light and Snuff, Burn and Wind, Morse text, Doubt, a key-driven duck with a Ghost, a Tithe, crackle).
-- Engine only: not in CMake, no editor or processor.
-- **Next:** Stair (the endless Shepard oscillator, from `SkShepard.h`), Delay (Slumber's Tape / BBD / Digital echoes), Reverb (`Fdn8`), Pitch (Aether's engine) and the other plugin engines as modules (Corruption, Aeolus); a Gate module; a threaded stress test of the plan swap; patch save and load with `saveExtra`; the 16 automation Slots; then the editor from the approved canvas prototype, the kit processor and the licence.
+- **Stages 2 and 3 (2026-11-25):** Tide, Hound, Bones, Relics, Candle, Morse, Beads, Vigil, Offering, Static, each with a twist of its own.
+- **Stage 4 (2026-11-25, VERSIONS.md "Conflagration 0.3.0"):** Stair, Echo, Reverb and Pitch from the suite's engines; the patch as text; the 16 host Slots; safe freeing by epoch and a thread test; six starter patches; the kit processor (paid, licence product 54, Link on); the window (the prototype in JUCE); registered in CMake, the workflow, descriptions and Build Set 4. 146 offline checks pass on synthetic sounds.
+- **Not compiled:** the processor and the window (no JUCE here). First build next: send the errors in one batch, then audition (do the starters sound good? is dragging fuses as good as in the prototype? a DAW test of saving and reopening, the Slots under automation, Pitch's latency in the host).
+- **Still to do:** Corruption and Aeolus as modules; delay compensation of the shorter paths; undo in the window; about 14 more starter patches; a manual and a website file; a price and bundle.

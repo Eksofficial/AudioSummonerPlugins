@@ -6,6 +6,7 @@
 #include "ConflagrationControl.h"
 #include "ConflagrationTime.h"
 #include "ConflagrationAudio.h"
+#include "ConflagrationEngines.h"
 
 namespace cfl
 {
@@ -26,10 +27,14 @@ namespace cfl
         if (type == "vigil") return std::make_unique<VigilModule>();
         if (type == "offering") return std::make_unique<OfferingModule>();
         if (type == "static") return std::make_unique<StaticModule>();
+        if (type == "stair") return std::make_unique<StairModule>();
+        if (type == "echo") return std::make_unique<EchoModule>();
+        if (type == "reverb") return std::make_unique<ReverbModule>();
+        if (type == "pitch") return std::make_unique<PitchModule>();
         return nullptr;
     }
     inline std::vector<std::string> moduleTypes()
     {
-        return { "input", "out", "return", "filter", "drive", "tide", "hound", "bones", "relics", "candle", "morse", "beads", "vigil", "offering", "static" };
+        return { "input", "out", "return", "filter", "drive", "tide", "hound", "bones", "relics", "candle", "morse", "beads", "vigil", "offering", "static", "stair", "echo", "reverb", "pitch" };
     }
 }

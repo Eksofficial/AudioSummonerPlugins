@@ -17,7 +17,9 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -38,6 +40,7 @@ namespace cfl
     struct PortDef { const char* id; const char* name; Sig type; };
     struct ParamDef { const char* id; const char* name; float def; };   // every module dial is 0..1
 
+    constexpr int kSlots = 16;
     constexpr int kMaxModules = 32, kMaxIn = 4, kMaxOut = 8, kMaxParams = 8, kMaxFuses = 64;
 
     struct Context { double sr = 48000.0, inL = 0.0, inR = 0.0, bpm = 120.0, ppq = 0.0; bool playing = false; };   // ppq: the host's position in quarter notes
@@ -62,6 +65,8 @@ namespace cfl
         virtual void process (const Context& c, const Val* in, Val* out) = 0;   // one sample
 
         virtual void setText (const std::string&) {}           // a module with writing (Morse)
+        virtual std::string getText() const { return {}; }
+        virtual int latency() const { return 0; }               // samples (Pitch)
         // which inputs have a fuse on them (set by the graph whenever the patch changes)
         void setConnected (unsigned mask) { conn.store (mask, std::memory_order_relaxed); }
         bool connected (int i) const { return (conn.load (std::memory_order_relaxed) >> i) & 1u; }
@@ -82,6 +87,9 @@ namespace cfl
     struct Plan
     {
         struct In { int sm = -1, sp = 0; bool delayed = false; int conv = 0; };   // conv: 0 none, 1 follower, 2 clock pulse
+        int version = 0, latency = 0;
+        Module* slotMod[kSlots] {};
+        int slotParam[kSlots] {};
         int count = 0;
         int order[kMaxModules] {};
         bool used[kMaxModules] {}, live[kMaxModules] {};
@@ -97,6 +105,7 @@ namespace cfl
     {
     public:
         struct Fuse { int fm, fp, tm, tp; };
+        using Factory = std::function<std::unique_ptr<Module> (const std::string&)>;
 
         void prepare (double sampleRate)
         {
@@ -111,29 +120,37 @@ namespace cfl
         // ---- message thread ----
         int add (std::unique_ptr<Module> m)
         {
-            if (! m) return -1;
-            for (int i = 0; i < kMaxModules; ++i)
-                if (! slots[(size_t) i].m)
-                {
-                    auto& s = slots[(size_t) i];
-                    m->applyDefaults(); m->prepare (sr); m->reset();
-                    s.ins = m->ins(); s.outs = m->outs();
-                    if ((int) s.ins.size() > kMaxIn || (int) s.outs.size() > kMaxOut) return -1;
-                    s.m = std::move (m);
-                    compile();
-                    return i;
-                }
+            for (int i = 0; i < kMaxModules; ++i) if (! slots[(size_t) i].m) return addAt (i, std::move (m));
             return -1;   // 32 modules at most
+        }
+
+        int addAt (int id, std::unique_ptr<Module> m)
+        {
+            if (! m || id < 0 || id >= kMaxModules || slots[(size_t) id].m) return -1;
+            auto& s = slots[(size_t) id];
+            m->applyDefaults(); m->prepare (sr); m->reset();
+            s.ins = m->ins(); s.outs = m->outs(); s.x = s.y = 0.0f;
+            if ((int) s.ins.size() > kMaxIn || (int) s.outs.size() > kMaxOut) { s.ins.clear(); s.outs.clear(); return -1; }
+            s.m = std::move (m);
+            compile();
+            return id;
         }
 
         bool remove (int id)
         {
             if (! valid (id)) return false;
             fuses.erase (std::remove_if (fuses.begin(), fuses.end(), [id] (const Fuse& f) { return f.fm == id || f.tm == id; }), fuses.end());
-            compile();                                         // the plan stops using it first
-            grave.push_back ({ std::move (slots[(size_t) id].m), compiles });
-            slots[(size_t) id].ins.clear(); slots[(size_t) id].outs.clear();
+            for (auto& a : assign) if (a.m == id) a = {};
+            retire (id);
+            compile();                                         // the new plan no longer has it; it is freed once the audio thread has moved on
             return true;
+        }
+
+        void removeAll()
+        {
+            fuses.clear(); for (auto& a : assign) a = {};
+            for (int i = 0; i < kMaxModules; ++i) if (slots[(size_t) i].m) retire (i);
+            compile();
         }
 
         Refusal connect (int fm, int fp, int tm, int tp)
@@ -164,23 +181,110 @@ namespace cfl
             compile();
         }
 
+        // the 16 host automation Slots: a Slot moves one dial of one module
+        void assignSlot (int slot, int module, int param)
+        {
+            if (slot < 0 || slot >= kSlots) return;
+            assign[slot] = (valid (module) && param >= 0 && param < kMaxParams) ? Assign { module, param } : Assign {};
+            compile();
+        }
+        int slotModule (int slot) const { return slot >= 0 && slot < kSlots ? assign[slot].m : -1; }
+        int slotParam (int slot) const { return slot >= 0 && slot < kSlots ? assign[slot].p : -1; }
+
+        void setPos (int id, float x, float y) { if (valid (id)) { slots[(size_t) id].x = x; slots[(size_t) id].y = y; } }
+        void getPos (int id, float& x, float& y) const { x = valid (id) ? slots[(size_t) id].x : 0.0f; y = valid (id) ? slots[(size_t) id].y : 0.0f; }
+        const std::vector<PortDef>& insOf (int id) const { return slots[(size_t) id].ins; }
+        const std::vector<PortDef>& outsOf (int id) const { return slots[(size_t) id].outs; }
+
         bool valid (int id) const { return id >= 0 && id < kMaxModules && slots[(size_t) id].m != nullptr; }
         Module* get (int id) const { return valid (id) ? slots[(size_t) id].m.get() : nullptr; }
+        std::vector<int> ids() const { std::vector<int> o; for (int i = 0; i < kMaxModules; ++i) if (slots[(size_t) i].m) o.push_back (i); return o; }
         const std::vector<Fuse>& allFuses() const { return fuses; }
         bool isLive (int id) const { const Plan* p = cur.load (std::memory_order_acquire); return p != nullptr && id >= 0 && id < kMaxModules && p->live[id]; }
         std::vector<int> order() const { std::vector<int> o; const Plan* p = cur.load (std::memory_order_acquire); if (p) for (int i = 0; i < p->count; ++i) o.push_back (p->order[i]); return o; }
         int moduleCount() const { int n = 0; for (auto& s : slots) if (s.m) ++n; return n; }
+        int latency() const { const Plan* p = cur.load (std::memory_order_acquire); return p ? p->latency : 0; }
+        int patchVersion() const { return compiles; }
+        void collect() { purge(); }                            // frees what the audio thread has moved on from (the editor's timer calls it)
+
+        // ---- the patch as text ----
+        std::string saveText() const
+        {
+            std::ostringstream o; o.precision (6);
+            o << "CFL1\n";
+            for (int i = 0; i < kMaxModules; ++i)
+            {
+                const auto& s = slots[(size_t) i];
+                if (! s.m) continue;
+                o << "m " << i << ' ' << s.m->type() << ' ' << s.x << ' ' << s.y;
+                const int np = (int) s.m->params().size();
+                for (int k = 0; k < np; ++k) o << ' ' << s.m->param (k);
+                o << '\n';
+                const std::string t = s.m->getText();
+                if (! t.empty()) { o << "t " << i << ' '; for (char ch : t) { if (ch == '\n') o << "\\n"; else if (ch == '\\') o << "\\\\"; else o << ch; } o << '\n'; }
+            }
+            for (const auto& f : fuses) o << "f " << f.fm << ' ' << f.fp << ' ' << f.tm << ' ' << f.tp << '\n';
+            for (int i = 0; i < kSlots; ++i) if (assign[i].m >= 0) o << "s " << i << ' ' << assign[i].m << ' ' << assign[i].p << '\n';
+            return o.str();
+        }
+
+        // false (and the patch untouched) if the text is not a patch
+        bool loadText (const std::string& text, const Factory& make)
+        {
+            if (text.rfind ("CFL1", 0) != 0) return false;     // not a patch: leave the one we have alone
+            removeAll();
+            std::istringstream in (text); std::string line;
+            std::getline (in, line);
+            struct F { int a, b, c, d; }; std::vector<F> fs; std::vector<std::array<int, 3>> sl;
+            while (std::getline (in, line))
+            {
+                std::istringstream ls (line); std::string tag; ls >> tag;
+                if (tag == "m")
+                {
+                    int id; std::string type; float x, y; ls >> id >> type >> x >> y;
+                    auto m = make (type);
+                    if (! m || addAt (id, std::move (m)) < 0) continue;
+                    setPos (id, x, y);
+                    const int np = (int) slots[(size_t) id].m->params().size();
+                    for (int k = 0; k < np; ++k) { float v; if (ls >> v) slots[(size_t) id].m->setParam (k, v); }
+                }
+                else if (tag == "t")
+                {
+                    int id; ls >> id; std::string rest; std::getline (ls, rest);
+                    if (! rest.empty() && rest[0] == ' ') rest.erase (0, 1);
+                    std::string t; for (size_t i = 0; i < rest.size(); ++i) { if (rest[i] == '\\' && i + 1 < rest.size()) { ++i; t += rest[i] == 'n' ? '\n' : rest[i]; } else t += rest[i]; }
+                    if (valid (id)) slots[(size_t) id].m->setText (t);
+                }
+                else if (tag == "f") { F f; if (ls >> f.a >> f.b >> f.c >> f.d) fs.push_back (f); }
+                else if (tag == "s") { int a, b, c; if (ls >> a >> b >> c) sl.push_back ({ a, b, c }); }
+            }
+            for (const auto& f : fs) connect (f.a, f.b, f.c, f.d);
+            for (const auto& q : sl) assignSlot (q[0], q[1], q[2]);
+            return true;
+        }
 
         // ---- audio thread ----
+        // the host's Slot values (0..1): a changed Slot moves the dial it is assigned to
+        inline void applySlots (const float* v)
+        {
+            if (active == nullptr) return;
+            for (int i = 0; i < kSlots; ++i)
+            {
+                if (slotInit && v[i] != slotLast[i] && active->slotMod[i] != nullptr) active->slotMod[i]->setParam (active->slotParam[i], v[i]);
+                slotLast[i] = v[i];
+            }
+            slotInit = true;
+        }
+
         inline void process (const Context& c, double& outL, double& outR)
         {
             const Plan* want = cur.load (std::memory_order_acquire);
-            if (active == nullptr) active = want;
+            if (active == nullptr) { active = want; if (active) activeVersion.store (active->version, std::memory_order_release); }
             else if (want != active && fadeDir == 0) { fadeDir = -1; }
             if (fadeDir < 0)
             {
                 fade -= 1.0 / (double) fadeN;
-                if (fade <= 0.0) { fade = 0.0; active = cur.load (std::memory_order_acquire); fadeDir = 1; }
+                if (fade <= 0.0) { fade = 0.0; active = cur.load (std::memory_order_acquire); activeVersion.store (active->version, std::memory_order_release); fadeDir = 1; }
             }
             else if (fadeDir > 0)
             {
@@ -227,14 +331,31 @@ namespace cfl
         }
 
     private:
-        struct Slot { std::unique_ptr<Module> m; std::vector<PortDef> ins, outs; };
+        struct Slot { std::unique_ptr<Module> m; std::vector<PortDef> ins, outs; float x = 0.0f, y = 0.0f; };
         struct Grave { std::unique_ptr<Module> m; int at; };
+        struct Assign { int m = -1, p = -1; };
+
+        void retire (int id)
+        {
+            grave.push_back ({ std::move (slots[(size_t) id].m), compiles + 1 });   // gone from the next plan: freed once the audio thread runs that plan or a later one
+            slots[(size_t) id].ins.clear(); slots[(size_t) id].outs.clear();
+        }
+
+        // plans and modules the audio thread can no longer be using
+        void purge()
+        {
+            const int av = activeVersion.load (std::memory_order_acquire);
+            const Plan* c = cur.load (std::memory_order_acquire);
+            plans.erase (std::remove_if (plans.begin(), plans.end(), [&] (const std::unique_ptr<Plan>& p) { return p.get() != c && p->version < av; }), plans.end());
+            grave.erase (std::remove_if (grave.begin(), grave.end(), [&] (const Grave& g) { return g.at <= av; }), grave.end());
+        }
 
         // builds a plan from the modules and fuses; false if there is a loop with no Return in it
         bool compile()
         {
-            Plan& pl = plans[(size_t) (planNext++ % 4)];
-            pl = Plan();
+            auto up = std::make_unique<Plan>();
+            Plan& pl = *up;
+            pl.version = compiles + 1;
             for (int i = 0; i < kMaxModules; ++i)
                 if (slots[(size_t) i].m)
                 {
@@ -244,7 +365,6 @@ namespace cfl
             int indeg[kMaxModules] {};
             unsigned mask[kMaxModules] {};
             for (const auto& f : fuses) mask[f.tm] |= 1u << f.tp;
-            for (int i = 0; i < kMaxModules; ++i) if (pl.used[i]) pl.mod[i]->setConnected (mask[i]);
             for (const auto& f : fuses)
             {
                 Plan::In e; e.sm = f.fm; e.sp = f.fp; e.delayed = slots[(size_t) f.fm].m->breaksCycle();
@@ -263,34 +383,43 @@ namespace cfl
             }
             // order: lowest id first among those ready (stable)
             bool done[kMaxModules] {};
-            int placed = 0, usedCount = 0;
+            int placed = 0, usedCount = 0, lat[kMaxModules] {};
             for (int i = 0; i < kMaxModules; ++i) if (pl.used[i]) ++usedCount;
             while (placed < usedCount)
             {
                 int pick = -1;
                 for (int i = 0; i < kMaxModules; ++i) if (pl.used[i] && ! done[i] && indeg[i] == 0) { pick = i; break; }
-                if (pick < 0) { --planNext; return false; }   // a loop: this plan is thrown away
+                if (pick < 0) return false;                    // a loop: this plan is thrown away
                 done[pick] = true; ++placed;
-                if (pl.live[pick]) pl.order[pl.count++] = pick;
+                int inLat = 0;
+                for (int k = 0; k < pl.nIn[pick]; ++k) { const auto& e = pl.in[pick][k]; if (e.sm >= 0 && ! e.delayed) inLat = std::max (inLat, lat[e.sm]); }
+                lat[pick] = inLat + pl.mod[pick]->latency();
+                if (pl.live[pick]) { pl.order[pl.count++] = pick; if (pl.mod[pick]->isSink()) pl.latency = std::max (pl.latency, lat[pick]); }
                 for (const auto& f : fuses) if (f.fm == pick && ! slots[(size_t) f.fm].m->breaksCycle()) --indeg[f.tm];
             }
+            for (int i = 0; i < kMaxModules; ++i) if (pl.used[i]) pl.mod[i]->setConnected (mask[i]);
+            for (int i = 0; i < kSlots; ++i) if (assign[i].m >= 0 && valid (assign[i].m)) { pl.slotMod[i] = slots[(size_t) assign[i].m].m.get(); pl.slotParam[i] = assign[i].p; }
             ++compiles;
-            for (size_t i = 0; i < grave.size();) { if (compiles - grave[i].at >= 3) grave.erase (grave.begin() + (long) i); else ++i; }
-            cur.store (&pl, std::memory_order_release);
+            plans.push_back (std::move (up));
+            cur.store (plans.back().get(), std::memory_order_release);
+            purge();
             return true;
         }
 
         double sr = 48000.0;
         std::array<Slot, kMaxModules> slots;
+        Assign assign[kSlots];
         std::vector<Fuse> fuses;
         std::vector<Grave> grave;
-        Plan plans[4];
-        int planNext = 0, compiles = 0;
+        std::vector<std::unique_ptr<Plan>> plans;
+        int compiles = 0;
         std::atomic<const Plan*> cur { nullptr };
+        std::atomic<int> activeVersion { 0 };
         // audio thread
         const Plan* active = nullptr;
         Val vals[kMaxModules][kMaxOut] {}, held[kMaxModules][kMaxOut] {};
         double conv[kMaxModules][kMaxIn] {};
+        float slotLast[kSlots] {}; bool slotInit = false;
         double fade = 1.0; int fadeDir = 0, fadeN = 144;
     };
 }

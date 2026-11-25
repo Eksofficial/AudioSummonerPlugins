@@ -72,6 +72,10 @@ on:
         description: 'Gallows'
         type: boolean
         default: false
+      conflagration:
+        description: 'Conflagration'
+        type: boolean
+        default: false
       leviathan:
         description: 'Leviathan'
         type: boolean
@@ -211,6 +215,14 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Gallows
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  conflagration:
+    if: ${{ inputs.conflagration }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Conflagration
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
