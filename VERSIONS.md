@@ -84,7 +84,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Cataclysm | 1.7.2 |
 | | | Orbit | 1.0.2 |
 | | | Gallows | 1.0.1 |
-| | | Conflagration | 0.3.0 |
+| | | Conflagration | 0.3.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.7.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.7.2 | | |
@@ -96,6 +96,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Conflagration 0.3.1: the window on the family's Rite frame, with magical cords (2026-11-25; compiled and drawn on Linux with JUCE 8.0.6, no layout faults; not used with a mouse, not heard)
+- **Look:** the window is a Rite now: the shared frame (title with a fuse mark, preset bar, settings drawer with Output and COPY / PASTE / CLEAR PATCH, help overlay, Enter key button, credit line and version, status line, scaling and tooltips), the shared dial drawing (ticks, track, lit arc with a glowing tip, value inside, name under), the shared fonts (IM Fell English SC, Spectral, IM Fell italic) and the shared big buttons (ADD, PATCHES, FUSES, SLOTS, FIT). Cards have the family's gilt corners.
+- **Cords:** a fuse is a thread of light: a soft glow, a bright core, comets that run from the output to the input and embers that lift off it and fade; dim and still when nothing feeds it. Colours: flame (audio), gold (control), arcane violet (gate), starlight (clock), still told apart by line pattern and jack shape. Fuses run over the cards (none is hidden any more), turn back with a wide loop when the input is left of the output and bow gently over short spans (no kink); the jack or fuse under the mouse lights.
+- **Kit (opt-in, `SkRite.h`):** `Spec` has optional `w` and `h` for a wider Rite window; the stage, the bottom row and the footer follow it, and the scaling `Window` takes its size from its content. Every other Rite is unchanged: Gallows, Revenant, Corruption and Loot were redrawn before and after and are pixel-identical apart from the drag button's busy spinner.
+- Default window 900 x 610 (1035 x 702 at the default scale), fits a patch under the Enter key button. Not done: undo, a numeric entry for dials, hover tooltips on jacks.
 
 ### Gallows 1.0.1: the disc's Hush label read 399 ms for 400 (2026-11-25)
 - The label under the disc truncated 0.4 s x 1000 to 399; it rounds now. First real window drawn on Linux (compiled with JUCE 8.0.6, no layout faults); both Gallows and Conflagration compiled on the first try.

@@ -130,14 +130,15 @@ juce::Point<float> PatchCanvas::knobPos (int id, int k) const
 void PatchCanvas::bezier (juce::Point<float> a, juce::Point<float> b, juce::Point<float>& c1, juce::Point<float>& c2)
 {
     const float dx = b.x - a.x;
-    if (dx < 40.0f)
+    if (dx < 30.0f)
     {
         const float k = 90.0f + std::abs (dx) * 0.3f, sag = 60.0f + std::abs (dx) * 0.08f;
         c1 = { a.x + k, a.y + sag }; c2 = { b.x - k, b.y + sag };
     }
     else
     {
-        const float sag = 22.0f + std::min (dx, 400.0f) * 0.1f, k = std::max (40.0f, dx * 0.38f);
+        // short spans bow gently (the handles never cross, so no kink); long ones sag more
+        const float k = dx * 0.42f, sag = dx < 140.0f ? dx * 0.16f : 22.0f + std::min (dx, 400.0f) * 0.1f;
         c1 = { a.x + k, a.y + sag }; c2 = { b.x - k, b.y + sag };
     }
 }
@@ -740,17 +741,18 @@ void PatchCanvas::fit()
     if (infos.empty()) { view = ViewT(); return; }
     float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
     for (auto& kv : infos) { const auto r = cardRect (kv.first); x0 = std::min (x0, r.getX()); y0 = std::min (y0, r.getY()); x1 = std::max (x1, r.getRight()); y1 = std::max (y1, r.getBottom()); }
-    const float availW = (float) getWidth() - 50.0f, availH = (float) getHeight() - 50.0f;
+    const float top = 44.0f;                                                // room for the 'Enter key' button while the copy is unlicensed
+    const float availW = (float) getWidth() - 50.0f, availH = (float) getHeight() - 50.0f - top;
     const float s = juce::jlimit (0.4f, 1.2f, std::min (availW / std::max (1.0f, x1 - x0), availH / std::max (1.0f, y1 - y0)));
     view.s = s;
     view.x = ((float) getWidth() - (x1 - x0) * s) * 0.5f - x0 * s;
-    view.y = ((float) getHeight() - (y1 - y0) * s) * 0.5f - y0 * s;
+    view.y = top + (((float) getHeight() - top) - (y1 - y0) * s) * 0.5f - y0 * s;
     repaint();
 }
 
 //==============================================================================
 ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
-    : sk::rite::Editor (p, { "Conflagration", kAbout, drawMark, 980, 660 }), typed (p), canvas (p.engineForUi().graph())
+    : sk::rite::Editor (p, { "Conflagration", kAbout, drawMark, 900, 610 }), typed (p), canvas (p.engineForUi().graph())
 {
     addAndMakeVisible (canvas);
     canvas.toBack();
