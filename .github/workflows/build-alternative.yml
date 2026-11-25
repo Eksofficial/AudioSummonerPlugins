@@ -68,6 +68,10 @@ on:
         description: 'Orbit'
         type: boolean
         default: false
+      gallows:
+        description: 'Gallows'
+        type: boolean
+        default: false
       leviathan:
         description: 'Leviathan'
         type: boolean
@@ -199,6 +203,14 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Orbit
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  gallows:
+    if: ${{ inputs.gallows }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Gallows
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

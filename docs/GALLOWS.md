@@ -1,6 +1,8 @@
 # Gallows: design note (2026-11-25)
 
-Not built, nothing heard. Group `alternative`, a Rite, free. Subtitle: *Gallows (Build and Hit)*.
+**Built 2026-11-25 as Gallows 1.0.0** (`plugins/alternative/Gallows`; group `alternative`, a Rite, free; VERSIONS.md "Gallows 1.0.0"). The engine is tested offline on synthetic sounds (`tests/t_gallows.cpp`); the window and processor are NOT compiled (no JUCE here) and nothing is heard. Render mode only, as suggested; Live mode, the Link and the Variants strip are not built. Subtitle: *Gallows (Build and Hit)*.
+
+**As built, in short:** Arc over Length (Shape curves it), the filter closes, the pitch sags (tape-style resampling), a pulse quickens, then Hush, then the blow (sub drop, thump, your own sound, an Fdn8 aftermath). Takes: full, build only, blow only. To do: a first build (send compile errors in one batch), then audition on real hits and stingers and tune the presets and levels from notes.
 
 Makes any sound hold its breath before the blow lands.
 
