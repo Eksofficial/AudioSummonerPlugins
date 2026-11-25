@@ -576,11 +576,18 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
 {
     setMap (map);
 
-    // the plate: a strip of chips across the top (Formation, Harmony), the pack's field scaled under it, the gear in the right column
-    setPlateStrip (52);
-    chips ("FORMATION", pFormation, 6, { 12, 22, 340, 26 });
-    chips ("HARMONY",   pHarmony,   5, { 366, 22, 350, 26 });
-    gear = plateTop (std::make_unique<BeastGear>(), { 826, 8, 24, 24 });
+    // the plate: Formation on the left, Harmony on the right, the gear in the corner (plate coordinates)
+    auto list = [this] (int param, int cols, juce::Rectangle<int> r)
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    plate (std::make_unique<BeastCaption> ("FORMATION"), { 20, 14, 200, 18 });
+    list (pFormation, 2, { 20, 38, 200, 99 });
+    plate (std::make_unique<BeastCaption> ("HARMONY"), { 636, 14, 140, 18 });
+    list (pHarmony, 1, { 636, 38, 200, 150 });
+    gear = plate (std::make_unique<BeastGear>(), { 812, 6, 24, 24 });
     gear->onClick = [this] { openSettings(); };
 
     auto art = [this] (int which)

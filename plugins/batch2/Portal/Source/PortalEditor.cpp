@@ -837,25 +837,33 @@ PortalEditor::PortalEditor (PortalProcessor& p)
 {
     setMap (map);
 
-    // ---- the plate (860 x 212): a strip of chips across the top (Mode, Realm), the arena and the curve scaled under it, Strange and the gears on the right
-    setPlateStrip (78);
-    chips ("MODE",  pMode,  5, { 12, 22, 374, 26 });
-    chips ("REALM", pRealm, 4, { 400, 22, 316, 52 });   // eight realms, two rows
+    // ---- the plate (860 x 212): Mode and Realm as lists, gears in the corners
+    auto list = [this] (int param, juce::Rectangle<int> r)
     {
-        auto* row = plateTop (std::make_unique<sk::ui::Row> (proc, pStrange, "Strange"), { 724, 8, 124, 32 });
-        row->setStacked (true);
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, 1);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    plate (std::make_unique<Caption> ("MODE"),  { 18, 84, 150, 18 });
+    list (pMode, { 14, 102, 192, 105 });
+    plate (std::make_unique<Caption> ("REALM"), { 690, 6, 130, 18 });
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pRealm, 2);   // (1.11: eight realms, two columns)
+        cg->setListStyle (true);
+        plate (std::move (cg), { 686, 24, 164, 105 });
     }
+    plate (std::make_unique<sk::ui::Row> (proc, pStrange, "Strange"), { 686, 138, 164, 22 });
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("More: where the wormhole lets the sound out (exit direction and distance), headphones (binaural), LFE send, lock randomness and RESEED.");
         gear->onClick = [this] { openExtras (false); };
-        gearA = plateTop (std::move (gear), { 826, 180, 22, 22 });
+        gearA = plate (std::move (gear), { 830, 5, 22, 22 });
     }
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("The transition's options: Length Unit (seconds or bars), what crosses (the input or your sound), Loop Sound and Start with Host.");
         gear->onClick = [this] { openExtras (true); };
-        gearB = plateTop (std::move (gear), { 796, 180, 22, 22 });
+        gearB = plate (std::move (gear), { 654, 180, 22, 22 });
     }
 
     // ---- the row of six cards (78 px header and picture, a 181 px body, a 46 px foot)

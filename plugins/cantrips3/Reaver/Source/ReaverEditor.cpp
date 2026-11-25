@@ -304,13 +304,21 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
     setMap (map);
     setTightRows();   // six rows (or a dial and three) fit a card only at 30 px apart
 
-    // ---- the plate (860 x 212): a strip of chips across the top (Swing, Trigger, Note Length), the arena scaled under it, the buttons on the right
-    setPlateStrip (78);
-    chips ("SWING",   pSwing,   5, { 12, 22, 330, 52 });      // ten swings, two rows
-    chips ("TRIGGER", pTrigger, 3, { 356, 22, 174, 26 });
-    auto* dg = chips ("NOTE LENGTH (SYNC)", pDiv, 3, { 544, 22, 170, 52 });
-    dg->setTooltip (proc.paramHelp (pDiv));
-    divGrid = dg;
+    // ---- the plate (860 x 212): Swing and Trigger on the left, the arena in the middle, Note Length on the right
+    auto list = [this] (int param, juce::Rectangle<int> r)
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, 1);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    const int rowH = 24;
+    plate (std::make_unique<Caption> ("SWING"),       { 16, 8, 120, 18 });
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pSwing, 2);   // ten swings, two columns
+        cg->setListStyle (true);
+        plate (std::move (cg), { 12, 28, 204, rowH * 5 });
+    }
+    plate (std::make_unique<Caption> ("TRIGGER"),     { 226, 8, 90, 18 });   list (pTrigger, { 222, 28, 100, rowH * 3 });
     {
         auto b = std::make_unique<sk::ui::TextButton> ("TEMPO SYNC");
         b->setTooltip (proc.paramHelp (pSync));
@@ -323,13 +331,20 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
                 prm->endChangeGesture();
             }
         };
-        syncButton = plateTop (std::move (b), { 724, 8, 124, 28 });
+        syncButton = plate (std::move (b), { 222, 108, 100, 28 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("SWING NOW");
         b->setTooltip ("Start one swing now (in Manual mode this is the only way a swing starts; in On Hit mode it adds one).");
         b->onClick = [this] { typed.sendCommand (cmdFire); };
-        plateTop (std::move (b), { 724, 42, 124, 28 });
+        plate (std::move (b), { 222, 142, 100, 28 });
+    }
+    divCaption = plate (std::make_unique<Caption> ("NOTE LENGTH (SYNC)"), { 712, 8, 140, 18 });
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pDiv, 1);
+        cg->setListStyle (true);
+        cg->setTooltip (proc.paramHelp (pDiv));
+        divGrid = plate (std::move (cg), { 708, 28, 116, rowH * 6 });
     }
 
     // ---- the three cards
@@ -384,6 +399,7 @@ void ReaverEditor::tick()
     if (syncButton != nullptr) syncButton->setToggleState (sync, juce::dontSendNotification);
     // Note Length only counts with Tempo Sync on; Swing Time only counts with it off
     if (divGrid != nullptr) divGrid->setAlpha (sync ? 1.0f : 0.35f);
+    if (divCaption != nullptr) divCaption->setAlpha (sync ? 1.0f : 0.45f);
     if (timeRow != nullptr) timeRow->setDimmed (sync, "Tempo Sync is on: Note Length sets it");
 }
 

@@ -5,7 +5,7 @@
 
 using namespace vsl;
 
-// Vessel 2.0: the wide Hand (frame 3) on a card: a plate (Liquid and Heat style as rows of chips, the vessel, the buttons) over four cards,
+// Vessel 2.0: the wide Hand (frame 3) on a card: a plate (Liquid list, the vessel, Heat style and buttons) over four cards,
 // TONE, ZONES, DYNAMICS and FINISH, so nothing needs the settings window for everyday work. Syntax-checked only (no JUCE here); not seen in a build yet.
 
 namespace
@@ -14,7 +14,6 @@ namespace
     void vesselPalette()
     {
         skc::grimoireAccent() = { juce::Colour (0xffd9a441), juce::Colour (0xfff2d58a), juce::Colour (0xffb59a8f), juce::Colour (0xff1a1012) };
-        skc::dimAtDefault = true;   // a value still at its default reads quiet; what you moved reads bright
     }
 
     juce::Font captionFont() { return (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f); }
@@ -319,11 +318,6 @@ void VesselMap::paint (juce::Graphics& g)
         g.drawText (m.label, juce::Rectangle<float> (x - 14.0f, st.getBottom() + 1.0f, 28.0f, 11.0f), juce::Justification::centred, false);
     }
 
-    // how to play it
-    g.setColour (skc::dim.withAlpha (0.8f));
-    g.setFont (skc::sans (9.5f));
-    g.drawText ("DRAG TO POUR   SHIFT SCOOPS   ALT STIRS   DOUBLE-CLICK LEVELS", juce::Rectangle<float> (st.getX(), st.getBottom() + 12.0f, st.getWidth(), 12.0f), juce::Justification::centredLeft, false);
-
     // the three zones' gain, above the tank
     if (haveView)
     {
@@ -336,13 +330,6 @@ void VesselMap::paint (juce::Graphics& g)
             g.setColour (std::abs (view.zoneGain[z]) > 0.5f ? skc::text : skc::dim.withAlpha (0.6f));
             g.drawText (juce::String (view.zoneGain[z], 1), juce::Rectangle<float> (xa, tk.getY() - 15.0f, xb - xa, 12.0f), juce::Justification::centred, false);
         }
-        // the two crossovers, as dotted lines down through the vessel and its strip
-        g.setColour (skc::brass.withAlpha (0.45f));
-        for (const float hz : { c1, c2 })
-        {
-            const float x = st.getX() + std::log (hz / 20.0f) / std::log (1000.0f) * st.getWidth();
-            for (float y = tk.getY(); y < st.getBottom(); y += 6.0f) g.fillRect (x - 0.5f, y, 1.0f, 3.0f);
-        }
     }
 }
 
@@ -352,14 +339,19 @@ VesselEditor::VesselEditor (VesselProcessor& p)
                    "VESSEL", "TONE AND DYNAMICS", { "VESSEL" }, sk::ui::Emblem::gem, 3, "BOOK IV", 4, 4 }),
       typed (p), map (p)
 {
-    skc::dimAtDefault = true;   // (also here: a host that builds the editor without createEditor, and the screenshot program)
     setMap (map);
     setTightRows();   // six rows (or a dial and three) fit a card only at 30 px apart
 
-    // ---- the plate (860 x 212): a strip of chips across the top (Liquid, Heat style), the vessel scaled under it, the buttons on the right
-    setPlateStrip (52);
-    chips ("LIQUID",     pLiquid,    kNumLiquids, { 12, 22, 574, 26 });
-    chips ("HEAT STYLE", pHeatStyle, 3,           { 610, 22, 238, 26 });
+    // ---- the plate (860 x 212): Liquid on the left, the vessel in the middle, Heat style and the buttons on the right
+    auto list = [this] (int param, juce::Rectangle<int> r)
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, 1);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    const int rowH = 24;
+    plate (std::make_unique<Caption> ("LIQUID"),     { 16, 8, 130, 18 });    list (pLiquid,    { 12, 28, 150, rowH * 7 });
+    plate (std::make_unique<Caption> ("HEAT STYLE"), { 708, 8, 110, 18 });   list (pHeatStyle, { 704, 28, 118, rowH * 3 });
     {
         auto b = std::make_unique<sk::ui::TextButton> ("HEAR CHANGE");
         b->setTooltip ("Play only what Vessel adds or removes (processed minus original).");
@@ -372,19 +364,19 @@ VesselEditor::VesselEditor (VesselProcessor& p)
                 prm->endChangeGesture();
             }
         };
-        hearButton = plateTop (std::move (b), { 724, 64, 124, 28 });
+        hearButton = plate (std::move (b), { 704, 108, 140, 28 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("LEVEL IT");
         b->setTooltip ("Level the liquid back to flat (or double-click the vessel).");
         b->onClick = [this] { typed.postEvent (evFlatten); };
-        plateTop (std::move (b), { 724, 98, 124, 28 });
+        plate (std::move (b), { 704, 142, 108, 28 });
     }
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("More: Range, Bands, Lift Cool Bands, the walls (extra wall, height, leak), the ceiling and lock randomness.");
         gear->onClick = [this] { openExtras(); };
-        gearButton = plateTop (std::move (gear), { 824, 156, 24, 24 });
+        gearButton = plate (std::move (gear), { 820, 144, 24, 24 });
     }
 
     // ---- the four cards (a wide Hand of four: each 208 px, 78 px of picture)

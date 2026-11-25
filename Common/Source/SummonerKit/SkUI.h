@@ -54,7 +54,6 @@ namespace skc
     // Set by editors on the wide Hand (EditorSpec::frame = 3): the map is a wide plate across the top and the cards stand in
     // a row under it, each with a numeral, a small picture, its controls and its name along the foot.
     inline bool wideHand = false;
-    inline bool dimAtDefault = false;   // opt-in (Vessel): a Row's value reads quiet while it is still at its default
     inline int bookNo = 2;
 
     inline Palette& classic()
@@ -888,7 +887,7 @@ namespace sk::ui
                 else
                 {
                     g.setFont (skc::sans (11.5f, true));
-                    g.setColour (valueColour());   // value tick (SkAnim.h): it hops and brightens when it changes
+                    g.setColour (vtick.colour (skc::text, skc::brass.brighter (0.5f)));   // value tick (SkAnim.h): it hops and brightens when it changes
                     g.drawText (skc::formatValue (info, slider.getValue()), getWidth() - valueW, (int) vtick.offset(), valueW, 15, juce::Justification::centredRight, false);
                 }
                 return;
@@ -905,7 +904,7 @@ namespace sk::ui
             else
             {
                 g.setFont (skc::sans (11.5f, true));
-                g.setColour (valueColour());
+                g.setColour (vtick.colour (skc::text, skc::brass.brighter (0.5f)));
                 g.drawText (skc::formatValue (info, slider.getValue()), getWidth() - valueW, (int) vtick.offset(), valueW, getHeight(),
                             juce::Justification::centredRight, false);
             }
@@ -939,11 +938,6 @@ namespace sk::ui
                 if (std::abs (o - r->linkOff) > 0.002f || (o == 0.0f) != (r->linkOff == 0.0f)) { r->linkOff = o; r->repaint(); }
             }
         };
-        juce::Colour valueColour()
-        {
-            const auto c = vtick.colour (skc::text, skc::brass.brighter (0.5f));   // value tick (SkAnim.h)
-            return skc::dimAtDefault && std::abs (slider.getValue() - (double) info.def) < 1.0e-4 ? skc::dim : c;
-        }
         static constexpr int labelW = 100, valueW = 58;
         const ParamInfo& info;
         juce::String label, note;
@@ -2199,42 +2193,6 @@ namespace sk::ui
             return raw;
         }
 
-        // Opt-in (frame 3): the shared plate of the wide Hand family (Vessel 1.20). A strip of `h` px across the top of the plate holds the choices
-        // as chips and the buttons (add them with plateTop(), in plate coordinates, they are not scaled); the map (the plugin's own art, drawn as always for
-        // 860 x 212) is scaled to fit the rest, left of the right column (x 724 and on, 124 wide). A blown-up map is not scaled.
-        void setPlateStrip (int h, int foot = 0) { plateStripH = h; plateFootH = foot; }   // foot: px kept free at the bottom of the plate (a row of sliders)
-        template <class C>
-        C* plateTop (std::unique_ptr<C> c, juce::Rectangle<int> r)
-        {
-            auto* raw = c.get();
-            c->setBounds (r.translated (plateRect.getX(), plateRect.getY()));
-            addAndMakeVisible (*raw);
-            // (behind the map in the paint order: the plugins' maps open a saved graphics state in beginClip() and never close it, so anything painted after
-            // a map would be drawn in the map's own, here scaled, coordinates)
-            if (map != nullptr) raw->toBehind (map);
-            plateKids.push_back (raw);   // (hidden while the map is blown up)
-            owned.push_back (std::unique_ptr<juce::Component> (c.release()));
-            return raw;
-        }
-
-        // a group of chips on the strip: a small caption above `r` (the chips' own rectangle, in plate coordinates) and the choice as a row (or rows) of buttons
-        ChoiceGrid* chips (const juce::String& caption, int param, int cols, juce::Rectangle<int> r)
-        {
-            struct Cap : juce::Component
-            {
-                explicit Cap (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
-                void paint (juce::Graphics& g) override
-                {
-                    g.setColour (skc::brass);
-                    g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f));
-                    g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
-                }
-                juce::String text;
-            };
-            plateTop (std::make_unique<Cap> (caption), { r.getX() + 4, r.getY() - 16, juce::jmax (40, r.getWidth() - 4), 16 });
-            return plateTop (std::make_unique<ChoiceGrid> (proc, param, cols), r);
-        }
-
         // The Triptych's left panel (the Tome's margin): anything on the first side plate; `r` is in the side plate's own coordinates.
         template <class C>
         C* side (std::unique_ptr<C> c, juce::Rectangle<int> r)
@@ -2608,21 +2566,6 @@ namespace sk::ui
                 {
                     const bool blown = map != nullptr && (bool) map->getProperties().getWithDefault ("skExpanded", false);
                     for (auto* k : plateKids) if (k != nullptr) k->setVisible (! blown);
-                    if (map != nullptr && plateStripH > 0)
-                    {
-                        // the art, scaled into the plate under the strip and left of the right column
-                        if (blown) map->setTransform ({});
-                        else
-                        {
-                            const float availW = 704.0f, availH = (float) (plateRect.getHeight() - plateStripH - plateFootH - 4);
-                            const float s = juce::jmin (availW / (float) plateRect.getWidth(), availH / (float) plateRect.getHeight());
-                            const float tx = (float) plateRect.getX() + 12.0f + (availW - (float) plateRect.getWidth() * s) * 0.5f;
-                            const float ty = (float) (plateRect.getY() + plateStripH + 2);
-                            map->setBounds (0, 0, plateRect.getWidth(), plateRect.getHeight());
-                            map->setTransform (juce::AffineTransform::scale (s).translated (tx, ty));
-                            map->toFront (false);   // last in the paint order (see plateTop): its saved graphics state is never closed
-                        }
-                    }
                 }
                 const int th = posterTabsH();
                 const int tabW = juce::jmin (110, rowRect().getWidth() / juce::jmax (1, numTabs));
@@ -2780,14 +2723,7 @@ namespace sk::ui
             // a hairline under the bookmark tabs
             if (skc::wideHand)
             {
-                if (plateStripH > 0 && layoutId() == 0)
-                {
-                    // the family plate (setPlateStrip): one raised stage panel holds the chips, the art and the buttons
-                    const auto sr = plateRect.toFloat();
-                    g.setColour (skc::panel); g.fillRoundedRectangle (sr, 8.0f);
-                    g.setColour (skc::border); g.drawRoundedRectangle (sr.reduced (0.5f), 8.0f, 1.0f);
-                }
-                else bookCorners (g, sceneRect().toFloat().expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);   // the plate's gilt corners
+                bookCorners (g, sceneRect().toFloat().expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);   // the plate's gilt corners
                 if (layoutId() >= 2)   // the side plate(s) beside the scene card (the Tome's margin under its page of cards)
                 {
                     juce::Rectangle<int> plates[2] = { sideRect(), side2Rect() };
@@ -2990,9 +2926,7 @@ namespace sk::ui
         std::vector<std::unique_ptr<Knob>> knobs;
         std::vector<std::unique_ptr<juce::Component>> owned;
         bool tightRows = false, tabsHidden = false;
-        std::vector<juce::Component*> plateKids;   // plate() widgets (children of the map) and plateTop() widgets
-        int plateFootH = 0;
-        int plateStripH = 0;                       // setPlateStrip(): 0 = the plate as it always was
+        std::vector<juce::Component*> plateKids;   // plate() widgets (children of the map)
         std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;
         Row* lfeRow = nullptr;
         ToggleRow* headphonesRow = nullptr;

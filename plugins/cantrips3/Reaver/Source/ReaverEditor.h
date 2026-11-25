@@ -57,6 +57,6 @@ private:
     ReaverProcessor& typed;
     ReaverMap map;
     sk::ui::TextButton* syncButton = nullptr;
-    juce::Component* divGrid = nullptr;   // Note Length: only with Tempo Sync on
+    juce::Component *divGrid = nullptr, *divCaption = nullptr;   // Note Length: only with Tempo Sync on
     sk::ui::Row* timeRow = nullptr;                             // Swing Time: not used with Tempo Sync on
 };

@@ -710,16 +710,24 @@ CastboundEditor::CastboundEditor (CastboundProcessor& p)
 {
     setMap (map);
 
-    // ---- the plate: a strip of chips across the top (Element, Direction, Trigger), the field with the sound and the buttons scaled under it
-    setPlateStrip (52);
-    chips ("ELEMENT",   pElement,   6, { 12, 22, 330, 26 });
-    chips ("DIRECTION", pDirection, 2, { 352, 22, 150, 26 });
-    chips ("TRIGGER",   pTrigger,   2, { 516, 22, 200, 26 });
+    // ---- the plate: option lists and captions (plate coordinates, 860 x 212)
+    auto list = [this] (int param, int cols, juce::Rectangle<int> r)
+    {
+        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
+        cg->setListStyle (true);
+        plate (std::move (cg), r);
+    };
+    plate (std::make_unique<Caption> ("ELEMENT"),   { 18, 6, 200, 18 });
+    list (pElement, 2, { 14, 24, 208, 84 });                              // two columns of three: Arcane Fire / Frost Shadow / Storm Holy
+    plate (std::make_unique<Caption> ("DIRECTION"), { 690, 6, 130, 18 });
+    list (pDirection, 1, { 686, 24, 164, 48 });
+    plate (std::make_unique<Caption> ("TRIGGER"),   { 690, 78, 150, 18 });
+    list (pTrigger, 1, { 686, 94, 164, 48 });
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("More: the target's exact distance and angle, headphones (binaural), LFE send, lock randomness and RESEED.");
         gear->onClick = [this] { openExtras(); };
-        gearButton = plateTop (std::move (gear), { 826, 8, 22, 22 });
+        gearButton = plate (std::move (gear), { 830, 5, 22, 22 });
     }
 
     // ---- the row of six cards (78 px header and picture, dial = diameter + 53, rows 36, notes measured, 46 px foot, card 308)

@@ -6,10 +6,10 @@
 #include <vector>
 
 //==============================================================================
-// The plate of the wide Hand (860 x 212), on an old card with a worn gold border. Above it (outside the map, in the shared plate strip): the Liquid and Heat style as chips. The map is scaled under them: the
+// The plate of the wide Hand (860 x 212), on an old card with a worn gold border. Left: the Liquid list. Middle: the
 // vessel, a tank of liquid across the spectrum (low left, high right) with its walls, and under it the EQ it makes
 // (bars: how far each band sits above or below what it is compared with; line: the gain applied). Drag in the water
-// to pour; shift scoops; alt or right-drag stirs; double-click levels it. Right: HEAR CHANGE, LEVEL IT
+// to pour; shift scoops; alt or right-drag stirs; double-click levels it. Right: the Heat style, HEAR CHANGE, LEVEL IT
 // and the gear. Under the plate four cards: TONE, ZONES, DYNAMICS, FINISH.
 class VesselMap : public sk::ui::MapBase
 {
@@ -27,8 +27,8 @@ public:
 
 private:
     void tick() override;
-    juce::Rectangle<float> tank() const { return { 18.0f, 34.0f, 824.0f, 92.0f }; }
-    juce::Rectangle<float> strip() const { return { 18.0f, 138.0f, 824.0f, 36.0f }; }
+    juce::Rectangle<float> tank() const { return { 188.0f, 30.0f, 480.0f, 94.0f }; }
+    juce::Rectangle<float> strip() const { return { 188.0f, 136.0f, 480.0f, 38.0f }; }
     float xToUnit (float x) const { return juce::jlimit (0.0f, 1.0f, (x - tank().getX()) / tank().getWidth()); }
 
     VesselProcessor& typed;
