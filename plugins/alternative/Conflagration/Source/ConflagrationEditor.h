@@ -60,6 +60,10 @@ public:
     void copyPatch();
     void pastePatch();
     void clearPatch();
+    void undo();
+    void redo();
+    bool canUndo() const { return graph.canUndo(); }
+    bool canRedo() const { return graph.canRedo(); }
     juce::String statusText() const;
     int moduleCount() const { return graph.moduleCount(); }
     int fuseCount() const { return (int) graph.allFuses().size(); }

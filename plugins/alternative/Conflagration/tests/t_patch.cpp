@@ -315,6 +315,42 @@ int main()
         check (edits > 1000 && samples.load() > (long long) SR, "threads: and a lot of both happened");
     }
 
+    // ---------------------------------------------------------------- delay compensation and undo
+    {
+        Graph g; g.prepare (SR);
+        const int in = g.add (makeModule ("input")), pit = g.add (makeModule ("pitch")), off = g.add (makeModule ("offering")), out = g.add (makeModule ("out"));
+        g.connect (in, 0, pit, 0); g.connect (pit, 0, off, 0); g.connect (in, 0, off, 1); g.connect (off, 0, out, 0);
+        const int lat = g.latency();
+        check (lat >= 1000, "delay compensation: the plan reports the longer path's latency");
+        Context c; c.sr = SR;
+        std::vector<double> y;
+        double l, r;
+        for (int i = 0; i < 3000; ++i) { c.inL = c.inR = (i == 0 ? 1.0 : 0.0); g.process (c, l, r); y.push_back (l); }
+        double early = 0.0; for (int i = 1; i < lat - 2; ++i) early = std::max (early, std::abs (y[(size_t) i]));
+        check (std::abs (y[(size_t) lat]) > 0.3 && early < 0.05, "delay compensation: the short path arrives with the long one, not before it");
+        g.setAmount (off, 0, 0.0f);
+
+        Graph u; u.prepare (SR);
+        const int a = u.add (makeModule ("siren")), o = u.add (makeModule ("out"));
+        u.connect (a, 0, o, 0);
+        check (u.canUndo() && ! u.canRedo(), "undo: edits are kept");
+        u.undo (makeModule);                                         // the fuse is gone
+        check (u.allFuses().empty() && u.moduleCount() == 2, "undo: a fuse comes back off");
+        u.undo (makeModule); u.undo (makeModule);
+        check (u.moduleCount() == 0, "undo: modules added come back off, one step each");
+        u.redo (makeModule); u.redo (makeModule); u.redo (makeModule);
+        check (u.moduleCount() == 2 && u.allFuses().size() == 1, "undo: redo puts them all back");
+        const float before = u.get (a)->param (0);
+        u.mark(); u.get (a)->setParam (0, 0.9f);
+        u.undo (makeModule);
+        check (std::abs (u.get (a)->param (0) - before) < 0.01f, "undo: a dial turn after mark() goes back");
+        u.removeAll(); u.undo (makeModule);
+        check (u.moduleCount() == 2 && u.allFuses().size() == 1, "undo: clearing the patch can be undone");
+        u.mark ("k"); u.setAmount (o, 0, 0.5f); u.mark ("k"); u.setAmount (o, 0, 0.2f);   // one gesture
+        u.undo (makeModule);
+        check (std::abs (u.amount (o, 0) - 1.0f) < 0.01f, "undo: a wheel gesture is one step");
+    }
+
     std::printf ("%d failed\n", fails);
     return fails ? 1 : 0;
 }

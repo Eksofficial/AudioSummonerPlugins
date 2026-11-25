@@ -725,7 +725,7 @@ void PatchCanvas::mouseDown (const juce::MouseEvent& e)
     int km, kk;
     if (hitKnob (w, km, kk) && ! e.mods.isPopupMenu())
     {
-        drag = Drag::knob; dragM = km; dragK = kk; dragVal0 = graph.get (km)->param (kk); lastM = km; lastK = kk; return;
+        graph.mark(); drag = Drag::knob; dragM = km; dragK = kk; dragVal0 = graph.get (km)->param (kk); lastM = km; lastK = kk; return;
     }
     bool header = false;
     const int cid = hitCard (w, header);
@@ -741,7 +741,7 @@ void PatchCanvas::mouseDown (const juce::MouseEvent& e)
                              [self, cid] (int r) { if (self == nullptr) return; if (r == 1) { self->graph.remove (cid); self->say ("Module removed."); } else if (r == 2) self->editText (cid); });
             return;
         }
-        if (header) { drag = Drag::card; dragM = cid; float x, y; graph.getPos (cid, x, y); cardAt0 = { x, y }; dragWorld0 = w; }
+        if (header) { graph.mark(); drag = Drag::card; dragM = cid; float x, y; graph.getPos (cid, x, y); cardAt0 = { x, y }; dragWorld0 = w; }
         return;
     }
     const int fi = hitFuse (w);
@@ -794,7 +794,7 @@ void PatchCanvas::mouseDoubleClick (const juce::MouseEvent& e)
     int km, kk;
     if (hitKnob (w, km, kk))
     {
-        auto* in = info (km); if (in != nullptr) graph.get (km)->setParam (kk, in->params[(size_t) kk].def);
+        auto* in = info (km); if (in != nullptr) { graph.mark(); graph.get (km)->setParam (kk, in->params[(size_t) kk].def); }
         return;
     }
     bool header = false;
@@ -812,7 +812,7 @@ void PatchCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
         const auto f = graph.allFuses()[(size_t) fi];
         const float step = e.mods.isShiftDown() ? 0.01f : 0.05f, cur = graph.amount (f.tm, f.tp);
         const float nv = std::round ((cur + (d.deltaY > 0.0f ? step : (d.deltaY < 0.0f ? -step : 0.0f))) / step) * step;
-        graph.setAmount (f.tm, f.tp, nv);
+        graph.mark ("amt" + std::to_string (f.tm * 8 + f.tp)); graph.setAmount (f.tm, f.tp, nv);
         say ("Amount " + signed2 (graph.amount (f.tm, f.tp)) + (graph.amount (f.tm, f.tp) < 0.0f ? "  (the signal is turned over)" : ""));
         return;
     }
@@ -825,6 +825,9 @@ void PatchCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
 
 bool PatchCanvas::keyPressed (const juce::KeyPress& k)
 {
+    const auto cmd = juce::ModifierKeys::commandModifier, shift = juce::ModifierKeys::shiftModifier;
+    if (k == juce::KeyPress ('z', cmd, 0)) { undo(); return true; }
+    if (k == juce::KeyPress ('z', cmd | shift, 0) || k == juce::KeyPress ('y', cmd, 0)) { redo(); return true; }
     if ((k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey) && selected >= 0) { graph.remove (selected); selected = -1; say ("Module removed."); return true; }
     return false;
 }
@@ -914,6 +917,9 @@ void PatchCanvas::pastePatch()
     else say ("The clipboard does not hold a Conflagration patch.");
 }
 
+void PatchCanvas::undo() { if (graph.undo (makeModule)) { refreshInfo(); say ("Undone."); } else say ("Nothing to undo."); repaint(); }
+void PatchCanvas::redo() { if (graph.redo (makeModule)) { refreshInfo(); say ("Redone."); } else say ("Nothing to redo."); repaint(); }
+
 void PatchCanvas::clearPatch() { graph.removeAll(); say ("Patch cleared."); }
 
 void PatchCanvas::slotMenu (juce::Component* anchor)
@@ -933,7 +939,7 @@ void PatchCanvas::slotMenu (juce::Component* anchor)
     m.showMenuAsync (menuOptions().withTargetComponent (anchor), [self] (int r)
     {
         if (self == nullptr || r <= 0) return;
-        if (r == 100) { for (int s = 0; s < kSlots; ++s) self->graph.assignSlot (s, -1, -1); self->say ("Slots cleared."); return; }
+        if (r == 100) { self->graph.clearSlots(); self->say ("Slots cleared."); return; }
         self->graph.assignSlot (r - 1, self->lastM, self->lastK);
         self->say ("Slot " + juce::String (r) + " now moves that dial. Automate it in your host.");
     });
@@ -957,7 +963,7 @@ void PatchCanvas::editText (int id)
     cb->f = [self, w, id] (int r)
     {
         if (self == nullptr || r != 1) return;
-        if (auto* mod = self->graph.get (id)) mod->setText (w->getTextEditorContents ("text").toStdString());
+        if (auto* mod = self->graph.get (id)) { self->graph.mark(); mod->setText (w->getTextEditorContents ("text").toStdString()); }
     };
     if (auto* ed = findParentComponentOfClass<sk::rite::Editor>()) { ed->addAndMakeVisible (w); w->setCentrePosition (ed->getLocalBounds().getCentre()); }
     w->enterModalState (true, cb, true);
@@ -1106,7 +1112,7 @@ void MatrixPanel::toggle (int row, int col)
 void MatrixPanel::setAmount (int row, int col, float a)
 {
     const auto o = outs[(size_t) row], in = ins[(size_t) col];
-    for (const auto& f : graph.allFuses()) if (f.tm == in.m && f.tp == in.p && f.fm == o.m && f.fp == o.p) { graph.setAmount (in.m, in.p, std::round (a * 100.0f) / 100.0f); return; }
+    for (const auto& f : graph.allFuses()) if (f.tm == in.m && f.tp == in.p && f.fm == o.m && f.fp == o.p) { graph.mark ("amt" + std::to_string (in.m * 8 + in.p)); graph.setAmount (in.m, in.p, std::round (a * 100.0f) / 100.0f); return; }
 }
 
 void MatrixPanel::paint (juce::Graphics& g)
@@ -1236,7 +1242,7 @@ void MatrixPanel::mouseDown (const juce::MouseEvent& e)
     curRow = r; curCol = c;
     const auto o = outs[(size_t) r], in = ins[(size_t) c];
     bool fused = false; for (const auto& f : graph.allFuses()) if (f.tm == in.m && f.tp == in.p && f.fm == o.m && f.fp == o.p) fused = true;
-    if (e.mods.isPopupMenu()) { if (fused) graph.setAmount (in.m, in.p, 1.0f); repaint(); return; }
+    if (e.mods.isPopupMenu()) { if (fused) { graph.mark(); graph.setAmount (in.m, in.p, 1.0f); } repaint(); return; }
     if (fused) { dragging = true; dragAmount0 = graph.amount (in.m, in.p); dragFrom = e.getPosition(); }
     else if (o.m != in.m && compatible (graph.outsOf (o.m)[(size_t) o.p].type, graph.insOf (in.m)[(size_t) in.p].type)) toggle (r, c);
     repaint();
@@ -1264,7 +1270,7 @@ void MatrixPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
     {
         const auto o = outs[(size_t) r], in = ins[(size_t) c];
         for (const auto& f : graph.allFuses()) if (f.tm == in.m && f.tp == in.p && f.fm == o.m && f.fp == o.p)
-        { graph.setAmount (in.m, in.p, juce::jlimit (-1.0f, 1.0f, std::round ((graph.amount (in.m, in.p) + (d.deltaY > 0 ? 0.05f : -0.05f)) * 20.0f) / 20.0f)); repaint(); return; }
+        { graph.mark ("amt" + std::to_string (in.m * 8 + in.p)); graph.setAmount (in.m, in.p, juce::jlimit (-1.0f, 1.0f, std::round ((graph.amount (in.m, in.p) + (d.deltaY > 0 ? 0.05f : -0.05f)) * 20.0f) / 20.0f)); repaint(); return; }
     }
     const auto a = gridArea();
     if (e.mods.isShiftDown()) scrollX = juce::jlimit (0, std::max (0, (int) ins.size() * kCell - a.getWidth()), scrollX - juce::roundToInt (d.deltaY * 160.0f));
@@ -1274,6 +1280,9 @@ void MatrixPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWh
 
 bool MatrixPanel::keyPressed (const juce::KeyPress& k)
 {
+    const auto cmd = juce::ModifierKeys::commandModifier, shift = juce::ModifierKeys::shiftModifier;
+    if (k == juce::KeyPress ('z', cmd, 0)) { graph.undo (makeModule); repaint(); return true; }
+    if (k == juce::KeyPress ('z', cmd | shift, 0) || k == juce::KeyPress ('y', cmd, 0)) { graph.redo (makeModule); repaint(); return true; }
     if (outs.empty() || ins.empty()) return false;
     if (k == juce::KeyPress::escapeKey) { if (onClose) onClose(); return true; }
     if (k == juce::KeyPress::upKey) curRow = std::max (0, curRow - 1);
@@ -1329,6 +1338,11 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     auto* fitB = button ("FIT", [this] { canvas.fit(); });
     fitB->setTooltip ("Fit the whole patch in the window");
 
+    auto* undoB = button ("UNDO", [this] { canvas.undo(); });
+    undoB->wantW = 74; undoB->setTooltip ("Take back the last change (Ctrl+Z, or Cmd+Z)");
+    auto* redoB = button ("REDO", [this] { canvas.redo(); });
+    redoB->wantW = 74; redoB->setTooltip ("Put back what was taken back (Ctrl+Shift+Z, or Ctrl+Y)");
+
     setting (cfl::pLevel, "Output");
     settingButton ("COPY PATCH", [this] { canvas.copyPatch(); });
     settingButton ("PASTE PATCH", [this] { canvas.pastePatch(); });
@@ -1348,7 +1362,10 @@ void ConflagrationEditor::resized()
     matrix.setBounds (stageR);
 }
 
-void ConflagrationEditor::tick() {}
+void ConflagrationEditor::tick()
+{
+    if (buttons.size() > 5) { buttons[4]->setEnabled (canvas.canUndo()); buttons[5]->setEnabled (canvas.canRedo()); }
+}
 
 void ConflagrationEditor::showGhost (const std::string& type, juce::Point<int> screen)
 {

@@ -97,6 +97,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Conflagration 0.5.0: undo and redo, delay compensation (2026-11-25; engine tested offline, 189 checks, TSAN clean; the window compiled, not drawn or seen; nothing heard)
+- Undo and redo: every edit that changes the patch keeps it as text first (100 steps): adding or removing a module, a fuse, a Slot, clearing, pasting, a preset; a dial turn, a card drag, a Morse word and a fuse's amount are one step per gesture. Ctrl+Z (Cmd+Z), Ctrl+Shift+Z or Ctrl+Y in the patch and in the matrix; UNDO and REDO buttons in the bottom row (dimmed when there is nothing to do).
+- Delay compensation: where audio paths of different latency meet (a dry path beside a Pitch), the shorter ones are held back by the difference, so they arrive together; the plugin still reports the longest path. Control, gate and clock fuses are not delayed.
+
 ### Conflagration 0.4.1: a tiny scope on every card, no key while testing, the kit's value hop and ring (2026-11-25; engine tested offline, 180 checks; the window compiled, not drawn or seen this time; nothing heard)
 - Every card has a scope in its head, right of the name: audio is a wave (held still at a rising zero crossing, small sounds drawn larger), a control signal a line about its zero (warm above, cool below), a gate or a clock a stepped pulse (a one-sample pulse still shows); the Out shows what it sends; a module with no road to the Out shows a flat line. The engine keeps a short ring per module (`Graph::scopeCopy`).
 - The copy no longer asks for a key: the licence product is off in `ConflagrationProcessor.h` (a comment shows the line to restore), so no ENTER KEY button and no silent dips.

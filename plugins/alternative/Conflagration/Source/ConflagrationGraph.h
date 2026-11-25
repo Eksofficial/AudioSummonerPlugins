@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -87,9 +88,16 @@ namespace cfl
 
     //==========================================================================
     // What the audio thread runs. Built on the message thread, never changed once published.
+    // delay compensation: a short path that meets a longer one (Pitch has latency) is held back so both arrive together
+    struct DelayLine
+    {
+        explicit DelayLine (int need) { unsigned n = 2048; while ((int) n <= need) n <<= 1; buf.assign (n, Val {}); mask = n - 1; }
+        std::vector<Val> buf; unsigned mask = 0, w = 0;
+    };
+
     struct Plan
     {
-        struct In { int sm = -1, sp = 0; bool delayed = false; int conv = 0; int srcType = 0; };   // conv: 0 none, 1 follower, 2 clock pulse; srcType: 0 audio, 1 control, 2 gate, 3 clock
+        struct In { int sm = -1, sp = 0; bool delayed = false; int conv = 0; int srcType = 0; int comp = 0; DelayLine* dl = nullptr; };   // conv: 0 none, 1 follower, 2 clock pulse; srcType: 0 audio, 1 control, 2 gate, 3 clock
         int version = 0, latency = 0;
         Module* slotMod[kSlots] {};
         int slotParam[kSlots] {};
@@ -99,6 +107,7 @@ namespace cfl
         Module* mod[kMaxModules] {};
         int nIn[kMaxModules] {}, nOut[kMaxModules] {};
         In in[kMaxModules][kMaxIn];
+        std::vector<std::shared_ptr<DelayLine>> keep;   // the delay lines this plan uses stay alive as long as it does
     };
 
     struct Refusal { bool ok = true; std::string why; };
@@ -121,8 +130,26 @@ namespace cfl
             for (auto& g : vals) for (auto& v : g) v = {};
             for (auto& g : held) for (auto& v : g) v = {};
             std::memset (conv, 0, sizeof conv);
+            for (auto& row : delays) for (auto& d : row) d.reset();
             compile();
         }
+
+        // ---- undo (message thread) ----
+        // Every edit that changes the patch first keeps the patch as text; dial and card drags and wheel turns call mark() themselves, once per gesture.
+        void mark (const std::string& key = std::string())
+        {
+            if (noMark > 0) return;
+            const auto now = std::chrono::duration<double> (std::chrono::steady_clock::now().time_since_epoch()).count();
+            if (! key.empty() && key == markKey && now - markAt < 1.0) { markAt = now; return; }
+            markKey = key; markAt = now;
+            undoText.push_back (saveText()); if (undoText.size() > 100) undoText.erase (undoText.begin());
+            redoText.clear();
+        }
+        bool canUndo() const { return ! undoText.empty(); }
+        bool canRedo() const { return ! redoText.empty(); }
+        bool undo (const Factory& make) { return step (undoText, redoText, make); }
+        bool redo (const Factory& make) { return step (redoText, undoText, make); }
+        void clearHistory() { undoText.clear(); redoText.clear(); markKey.clear(); }
 
         // ---- message thread ----
         int add (std::unique_ptr<Module> m)
@@ -134,6 +161,7 @@ namespace cfl
         int addAt (int id, std::unique_ptr<Module> m)
         {
             if (! m || id < 0 || id >= kMaxModules || slots[(size_t) id].m) return -1;
+            mark();
             auto& s = slots[(size_t) id];
             m->applyDefaults(); m->prepare (sr); m->reset();
             s.ins = m->ins(); s.outs = m->outs(); s.x = s.y = 0.0f;
@@ -146,6 +174,7 @@ namespace cfl
         bool remove (int id)
         {
             if (! valid (id)) return false;
+            mark();
             fuses.erase (std::remove_if (fuses.begin(), fuses.end(), [id] (const Fuse& f) { return f.fm == id || f.tm == id; }), fuses.end());
             for (auto& a : assign) if (a.m == id) a = {};
             retire (id);
@@ -155,6 +184,7 @@ namespace cfl
 
         void removeAll()
         {
+            mark();
             fuses.clear(); for (auto& a : assign) a = {};
             for (auto& row : amt) for (auto& a : row) a.store (1.0f);
             for (int i = 0; i < kMaxModules; ++i) if (slots[(size_t) i].m) retire (i);
@@ -172,6 +202,7 @@ namespace cfl
             if (! compatible (a, b))
                 return { false, std::string ("a ") + sigName (a) + " fuse cannot feed a " + sigName (b) + " jack" };
             if ((int) fuses.size() >= kMaxFuses) return { false, "too many fuses" };
+            mark();
             const auto saved = fuses;
             fuses.erase (std::remove_if (fuses.begin(), fuses.end(), [&] (const Fuse& f) { return f.tm == tm && f.tp == tp; }), fuses.end());   // an input takes one fuse
             fuses.push_back ({ fm, fp, tm, tp });
@@ -187,6 +218,7 @@ namespace cfl
 
         void disconnect (int tm, int tp)
         {
+            mark(); NoMark quiet (*this);
             fuses.erase (std::remove_if (fuses.begin(), fuses.end(), [&] (const Fuse& f) { return f.tm == tm && f.tp == tp; }), fuses.end());
             setAmount (tm, tp, 1.0f);
             compile();
@@ -196,9 +228,11 @@ namespace cfl
         void assignSlot (int slot, int module, int param)
         {
             if (slot < 0 || slot >= kSlots) return;
+            mark();
             assign[slot] = (valid (module) && param >= 0 && param < kMaxParams) ? Assign { module, param } : Assign {};
             compile();
         }
+        void clearSlots() { mark(); NoMark quiet (*this); for (int i = 0; i < kSlots; ++i) assignSlot (i, -1, -1); }
         int slotModule (int slot) const { return slot >= 0 && slot < kSlots ? assign[slot].m : -1; }
         int slotParam (int slot) const { return slot >= 0 && slot < kSlots ? assign[slot].p : -1; }
 
@@ -256,6 +290,7 @@ namespace cfl
         bool loadText (const std::string& text, const Factory& make)
         {
             if (text.rfind ("CFL1", 0) != 0) return false;     // not a patch: leave the one we have alone
+            mark(); NoMark quiet (*this);
             removeAll();
             std::istringstream in (text); std::string line;
             std::getline (in, line);
@@ -327,6 +362,7 @@ namespace cfl
                     const Plan::In& e = pl.in[m][i];
                     if (e.sm < 0) { in[i] = {}; continue; }
                     Val v = e.delayed ? held[e.sm][e.sp] : vals[e.sm][e.sp];
+                    if (e.comp > 0) { DelayLine& d = *e.dl; d.buf[d.w & d.mask] = v; v = d.buf[(d.w - (unsigned) e.comp) & d.mask]; ++d.w; }
                     if (e.srcType <= 1) { const float a = amt[m][i].load (std::memory_order_relaxed); if (a != 1.0f) { v.l *= (double) a; v.r *= (double) a; } }
                     if (e.conv == 1)
                     {
@@ -393,6 +429,24 @@ namespace cfl
         static constexpr unsigned kScopeFast = 512, kScopeSlow = 128;
 
     private:
+        struct NoMark { Graph& g; explicit NoMark (Graph& x) : g (x) { ++g.noMark; } ~NoMark() { --g.noMark; } };
+        bool step (std::vector<std::string>& from, std::vector<std::string>& to, const Factory& make)
+        {
+            const std::string cur = saveText();
+            while (! from.empty())
+            {
+                const std::string t = from.back(); from.pop_back();
+                if (t == cur) continue;                          // an edit that changed nothing
+                to.push_back (cur);
+                markKey.clear();
+                NoMark quiet (*this);
+                return loadText (t, make);
+            }
+            return false;
+        }
+        std::vector<std::string> undoText, redoText;
+        std::string markKey; double markAt = 0.0; int noMark = 0;
+
         struct Slot { std::unique_ptr<Module> m; std::vector<PortDef> ins, outs; float x = 0.0f, y = 0.0f; };
         struct Grave { std::unique_ptr<Module> m; int at; };
         struct Assign { int m = -1, p = -1; };
@@ -455,7 +509,19 @@ namespace cfl
                 if (pick < 0) return false;                    // a loop: this plan is thrown away
                 done[pick] = true; ++placed;
                 int inLat = 0;
-                for (int k = 0; k < pl.nIn[pick]; ++k) { const auto& e = pl.in[pick][k]; if (e.sm >= 0 && ! e.delayed) inLat = std::max (inLat, lat[e.sm]); }
+                auto isAudioEdge = [] (const Plan::In& e) { return e.sm >= 0 && ! e.delayed && e.conv == 0 && e.srcType == 0; };
+                for (int k = 0; k < pl.nIn[pick]; ++k) { const auto& e = pl.in[pick][k]; if (isAudioEdge (e)) inLat = std::max (inLat, lat[e.sm]); }
+                for (int k = 0; k < pl.nIn[pick]; ++k)           // hold the earlier audio paths back to meet the latest one
+                {
+                    auto& e = pl.in[pick][k]; auto& dl = delays[pick][k];
+                    const int d = (pl.live[pick] && isAudioEdge (e)) ? inLat - lat[e.sm] : 0;
+                    if (d > 0 && d < 65536)
+                    {
+                        if (! dl || (int) dl->buf.size() <= d) dl = std::make_shared<DelayLine> (d);
+                        e.comp = d; e.dl = dl.get(); pl.keep.push_back (dl);
+                    }
+                    else dl.reset();
+                }
                 lat[pick] = inLat + pl.mod[pick]->latency();
                 if (pl.live[pick]) { pl.order[pl.count++] = pick; if (pl.mod[pick]->isSink()) pl.latency = std::max (pl.latency, lat[pick]); }
                 for (const auto& f : fuses) if (f.fm == pick && ! slots[(size_t) f.fm].m->breaksCycle()) --indeg[f.tm];
@@ -474,6 +540,7 @@ namespace cfl
         Assign assign[kSlots];
         std::vector<Fuse> fuses;
         std::vector<Grave> grave;
+        std::shared_ptr<DelayLine> delays[kMaxModules][kMaxIn];
         std::vector<std::unique_ptr<Plan>> plans;
         int compiles = 0;
         std::atomic<const Plan*> cur { nullptr };
