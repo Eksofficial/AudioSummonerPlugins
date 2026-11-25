@@ -308,14 +308,12 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
     auto list = [this] (int param, juce::Rectangle<int> r)
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, 1);
-        cg->setListStyle (true);
         plate (std::move (cg), r);
     };
     const int rowH = 24;
     plate (std::make_unique<Caption> ("SWING"),       { 16, 8, 120, 18 });
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pSwing, 2);   // ten swings, two columns
-        cg->setListStyle (true);
         plate (std::move (cg), { 12, 28, 204, rowH * 5 });
     }
     plate (std::make_unique<Caption> ("TRIGGER"),     { 226, 8, 90, 18 });   list (pTrigger, { 222, 28, 100, rowH * 3 });
@@ -342,7 +340,6 @@ ReaverEditor::ReaverEditor (ReaverProcessor& p)
     divCaption = plate (std::make_unique<Caption> ("NOTE LENGTH (SYNC)"), { 712, 8, 140, 18 });
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pDiv, 1);
-        cg->setListStyle (true);
         cg->setTooltip (proc.paramHelp (pDiv));
         divGrid = plate (std::move (cg), { 708, 28, 116, rowH * 6 });
     }

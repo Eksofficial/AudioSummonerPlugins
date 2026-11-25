@@ -339,7 +339,6 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
     auto list = [this] (int param, juce::Rectangle<int> r)
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, 1);
-        cg->setListStyle (true);
         plate (std::move (cg), r);
     };
     const int rowH = 24;
@@ -368,13 +367,13 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("More: Wobble Shape, what the loop records and where it plays, lock randomness.");
         gear->onClick = [this] { openExtras(); };
-        gearButton = plate (std::move (gear), { 124, 182, 24, 24 });
+        gearButton = plate (std::move (gear), { 156, 100, 22, 22 });   // (on the Spread caption row: the chips run to the foot of the plate)
     }
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("Whorl, the second stage: its details, its modulation sources (two LFOs, a follower, a random) and the whole modulation matrix.");
         gear->onClick = [this] { openWhorl(); };
-        whorlButton = plate (std::move (gear), { 96, 182, 24, 24 });
+        whorlButton = plate (std::move (gear), { 130, 100, 22, 22 });
     }
 
     // ---- the four cards

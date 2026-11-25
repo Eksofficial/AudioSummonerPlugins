@@ -893,7 +893,6 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
     auto list = [this] (int param, int cols, juce::Rectangle<int> r)
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
-        cg->setListStyle (true);
         plate (std::move (cg), r);
     };
     plate (std::make_unique<LiturgyCaption> ("SCALE"), { 18, 6, 200, 18 });

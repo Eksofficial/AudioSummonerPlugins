@@ -714,13 +714,12 @@ CastboundEditor::CastboundEditor (CastboundProcessor& p)
     auto list = [this] (int param, int cols, juce::Rectangle<int> r)
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
-        cg->setListStyle (true);
         plate (std::move (cg), r);
     };
     plate (std::make_unique<Caption> ("ELEMENT"),   { 18, 6, 200, 18 });
     list (pElement, 2, { 14, 24, 208, 84 });                              // two columns of three: Arcane Fire / Frost Shadow / Storm Holy
     plate (std::make_unique<Caption> ("DIRECTION"), { 690, 6, 130, 18 });
-    list (pDirection, 1, { 686, 24, 164, 48 });
+    list (pDirection, 1, { 686, 29, 164, 44 });
     plate (std::make_unique<Caption> ("TRIGGER"),   { 690, 78, 150, 18 });
     list (pTrigger, 1, { 686, 94, 164, 48 });
     {

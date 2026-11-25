@@ -580,7 +580,6 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     auto list = [this] (int param, int cols, juce::Rectangle<int> r)
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
-        cg->setListStyle (true);
         plate (std::move (cg), r);
     };
     plate (std::make_unique<BeastCaption> ("FORMATION"), { 20, 14, 200, 18 });

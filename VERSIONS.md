@@ -26,12 +26,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.5.1 | Gauntlet | 1.15.3 |
-| Upmix71 | 1.9.1 | Castbound | 1.15.3 |
+| Upmix71 | 1.9.1 | Castbound | 1.16.0 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.16.3 | Lich | 1.21.3 |
+| Beastiary | 1.17.0 | Lich | 1.21.3 |
 | Siegecraft | 2.5.3 |  |  |
-| Haunt | 1.4.1 | Portal | 1.18.2 |
+| Haunt | 1.4.1 | Portal | 1.19.0 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | SirLongbody | 1.10.3 |
 | Legion | 3.6.2 | Corruption | 1.11.3 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.13.3 | Ono | 1.10.3 |
+| Liturgy | 1.14.0 | Ono | 1.10.3 |
 | Harbinger | 1.19.3 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
@@ -62,9 +62,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Coven | 1.7.3 |
 | | | Masquerade | 1.10.3 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.10.1 |
+| | | Reaver | 1.11.0 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.13.3 |
+| | | Slumber | 0.14.0 |
 | | | Canopy | 1.7.2 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
@@ -244,6 +244,11 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 - **Sub Source** (on the plate: Oscillator, Subharmonic, Both): the Subharmonic source divides the input's own waveform down by octaves in two bands (flip-flops after a low band and a wider band-pass), never above E1 (a 55 / 80 / 110 / 200 Hz input gives 28 / 41 / 28 / 25 Hz); it stays locked to the input when the pitch tracker is unsure. Two small bars on the plate (LOW, MID) show how hard each band is working.
 - **Range** (in the gear: Custom, Sub 90 Hz, Low 150 Hz, Mid 260 Hz): sets the low-pass in front of the tracker, the level reader and the subharmonic bands; Custom uses the Detect low-pass dial.
 - 23 new presets (Kick Sub, Kick Boom, Impact Sub, Subharmonic Warm and Dual, Voice Sub, Creature Weight, Roar Floor, Foot Thud, Giant Step, Door Slam Low, Explosion Floor, Trailer Drop, Gun Thump, Engine Bed, Synth Bass Weight, 808 Under Kick, Gated Sub, Thin Source Fix, Heavy Tail, Sub Only, Dry Out Of The Way, Creature and trailer starting points); their levels are the old presets' and not set by ear. Parameters were appended (old sessions load the same). Not done, on request: a gate on the generated sub and an output filter that keeps harmonics.
+
+### Chips instead of lists: Beastiary 1.17.0, Castbound 1.16.0, Portal 1.19.0, Liturgy 1.14.0, Slumber 0.14.0, Reaver 1.11.0 (2026-11-25; UI only, parameters, IDs and sound unchanged; the windows drawn on Linux, not seen in a host)
+- **The plate's option lists are button chips now** (the kit's plain `ChoiceGrid`, the brass block slides), in the same places as the lists were: Formation and Harmony, Element, Direction and Trigger, Mode and Realm, Scale, Glitch Sync, Carrier and Room, Echo Model, Echo Spread and Filter, Swing, Trigger and Note Length. This is the look Vessel 1.19.0 has. No kit change.
+- Small moves so a chip is not covered: Slumber's two gear buttons stand on the Echo Spread caption row; Castbound's Direction and Portal's Realm chips start 5 px lower, clear of the gear.
+- Not done: Gauntlet has no lists; Siegecraft, Legion and Farcall keep their lists (they get their own layouts); the quiet-default values (`skc::dimAtDefault`) are Vessel's only for now.
 
 ### Vessel 1.19.0: chips instead of lists, a wider vessel (2026-11-25; UI only, parameters, IDs and sound unchanged; the window drawn on Linux, not seen in a host; first of the shared-layout pilots)
 - **Liquid and Heat style are rows of chips** (a one-row `ChoiceGrid`, the brass block slides) across the top of the plate instead of two option lists. The vessel is 666 px wide (was 480), HEAR CHANGE and LEVEL IT stand on its right, the gear under them. The crossovers show as dotted lines through the vessel and its strip, and a line under it says how to play it (pour, scoop, stir, level).

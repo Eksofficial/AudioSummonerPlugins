@@ -841,7 +841,6 @@ PortalEditor::PortalEditor (PortalProcessor& p)
     auto list = [this] (int param, juce::Rectangle<int> r)
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, 1);
-        cg->setListStyle (true);
         plate (std::move (cg), r);
     };
     plate (std::make_unique<Caption> ("MODE"),  { 18, 84, 150, 18 });
@@ -849,8 +848,7 @@ PortalEditor::PortalEditor (PortalProcessor& p)
     plate (std::make_unique<Caption> ("REALM"), { 690, 6, 130, 18 });
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pRealm, 2);   // (1.11: eight realms, two columns)
-        cg->setListStyle (true);
-        plate (std::move (cg), { 686, 24, 164, 105 });
+        plate (std::move (cg), { 686, 29, 164, 100 });
     }
     plate (std::make_unique<sk::ui::Row> (proc, pStrange, "Strange"), { 686, 138, 164, 22 });
     {
