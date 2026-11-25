@@ -1,6 +1,8 @@
 # Conflagration: design note (2026-11-25)
 
-Not built, nothing heard. Group `alternative`. Subtitle: *Conflagration (Patch Rack)*. Free or paid: undecided.
+Not built, nothing heard. Group `alternative`. Subtitle: *Conflagration (Patch Rack)*.
+
+**Decided (2026-11-25):** a **paid** plugin (needs a licence product; the number is to be assigned; keys are never committed, `tools/keygen.py` makes them). **Audio, control and sequencers in 1.0.0.** **Plugin only**, no standalone.
 
 Patch your own ritual: draw fuses between sources, effects and sequencers, and let the signal burn down them.
 
@@ -46,11 +48,13 @@ Later: Temper (split), Hollow (reverb), Corruption (damage), Aeolus (dynamic EQ)
 6. **Small screens.** Zoom, pan and List view are required, not optional. Test at 1280 x 720.
 
 ## Staged scope
-1. **MVP.** Seven modules (Input, LFO, Envelope follower, Filter, Drive, Delay, Out), jacks, fuses, audio and control only, save and load. Goal: prove that patching feels good. Build a throwaway canvas prototype first, with three modules.
-2. **Next.** Clock, Sequencer, Euclid, the Gate type, Macros, a module browser.
-3. **Later.** Reverb, Pitch, Temper / Corruption engines, the Link, a patch library with tags.
+1. **Prototype (throwaway).** A canvas with three modules to prove that dragging fuses feels good. Not shipped.
+2. **1.0.0 (paid).** Signal types Audio, Control, Gate and Clock. About 15 modules: Input, Noise, Drone oscillator, 2 LFOs, Envelope follower, Random, Macros, Clock, Sequencer, Euclid, Filter, Drive, Delay, Gate, Mixer / VCA, Out. Zoom, pan, List view, save and load patches, 16 generic automation Slots, starter patches.
+3. **Later.** Reverb, Pitch (Aether's engine), Sample, Temper / Corruption / Aeolus engines, the Summoner Link (Puppeteer sources as modules), a patch library with tags.
 
-Patches ship as presets (a patched curse, a patched drone). The first ones must be excellent, because modular players expect hundreds of modules and the suite's strength is recipes.
+Because it is paid, the first release needs more than the engine: about 20 starter patches (a patched curse, a patched drone, a sequenced pulse), a manual, a demo, and a licence check like the other paid Rites. Modular players expect hundreds of modules; the suite's strength is recipes, so the starter patches must be excellent.
+
+Sequencer details to fix in the design: 8 and 16 steps, per-step gate, pitch/control value and probability, swing, clock from the host tempo or free-running, a reset input, and Euclid with rotation.
 
 ## Offline tests (synthetic only)
 Every module and every starter patch renders without NaN; the same seed gives the same result; a loop without a Return is refused; the processing order is stable; CPU is measured per patch. None of this shows it sounds good.
@@ -60,7 +64,7 @@ Every module and every starter patch renders without NaN; the same seed gives th
 - Overlap with Conflux, Puppeteer and Conjure's rack.
 - Scope: a rack invites endless module requests.
 
-## To decide
-1. Is a free patch worth the UI cost over improving Conflux?
-2. Audio and control only first, or sequencers too?
-3. Plugin only, or also a standalone?
+## Still to decide
+1. Price and bundle (a licence product number must be assigned).
+2. Latency policy: report the longest path, or refuse look-ahead modules in a patch.
+3. Whether sequencer pitch outputs follow host MIDI input too (a plugin can receive MIDI notes; the Conjure instrument already does).
