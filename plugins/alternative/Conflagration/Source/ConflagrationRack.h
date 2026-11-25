@@ -31,10 +31,11 @@ namespace cfl
         if (type == "echo") return std::make_unique<EchoModule>();
         if (type == "reverb") return std::make_unique<ReverbModule>();
         if (type == "pitch") return std::make_unique<PitchModule>();
+        if (type == "siren") return std::make_unique<SirenModule>();
         return nullptr;
     }
     inline std::vector<std::string> moduleTypes()
     {
-        return { "input", "out", "return", "filter", "drive", "tide", "hound", "bones", "relics", "candle", "morse", "beads", "vigil", "offering", "static", "stair", "echo", "reverb", "pitch" };
+        return { "input", "out", "return", "filter", "drive", "tide", "hound", "bones", "relics", "candle", "morse", "beads", "vigil", "offering", "static", "stair", "echo", "reverb", "pitch", "siren" };
     }
 }

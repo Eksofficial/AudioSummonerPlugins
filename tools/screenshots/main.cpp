@@ -497,12 +497,33 @@ int main (int argc, char** argv)
         ed.reset(); p.reset();
         return 0;
     }
+    if (std::getenv ("SHOT_AUDIO") != nullptr)   // run a second of sound (a tone and a little noise) first, so meters, signals and animations have something to show
+    {
+        juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi; juce::Random rnd (7); int n = 0;
+        for (int blk = 0; blk < 110; ++blk)
+        {
+            for (int i = 0; i < 512; ++i, ++n) { const float v = 0.3f * std::sin (0.0288f * (float) n) + 0.05f * (rnd.nextFloat() - 0.5f); buf.setSample (0, i, v); buf.setSample (1, i, v); }
+            midi.clear(); p->processBlock (buf, midi);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (4);
+        }
+    }
     const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
     const auto f = out.getChildFile (juce::String (argv[2]) + suffix + ".png");
     f.deleteFile();
     juce::FileOutputStream fos (f);
     juce::PNGImageFormat png;
     png.writeImageToStream (img, fos);
+    if (argc > 3 && juce::String (argv[3]).startsWith ("view:"))   // view:<start of a button's tooltip>:<file suffix>: click it, then draw the window again
+    {
+        const auto parts = juce::StringArray::fromTokens (juce::String (argv[3]).substring (5), ":", "");
+        if (auto* b = findButton (*ed, parts[0])) { b->triggerClick(); juce::MessageManager::getInstance()->runDispatchLoopUntil (900); }
+        const auto imgV = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
+        const auto fv = out.getChildFile (juce::String (argv[2]) + "_" + (parts.size() > 1 ? parts[1] : juce::String ("view")) + ".png");
+        fv.deleteFile();
+        juce::FileOutputStream fosV (fv);
+        juce::PNGImageFormat pngV;
+        pngV.writeImageToStream (imgV, fosV);
+    }
     if (argc > 3 && juce::String (argv[3]) == "page2")
     {
         if (auto* b = findButton (*ed, "Page 2")) { b->triggerClick(); juce::MessageManager::getInstance()->runDispatchLoopUntil (900); }

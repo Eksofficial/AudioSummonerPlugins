@@ -64,6 +64,9 @@ namespace cfl
 
         void fillView (View& v) const { v.level = (float) std::min (1.0, level * 1.5); v.version = sh->patchVersion(); v.latency = sh->latency(); }
 
+        // a factory preset is a starter patch
+        void presetApplied (int index) { started = true; loadStarter (*sh, index); }
+
         // the patch, saved with the session
         std::string saveExtra() const { return sh->saveText(); }
         bool loadExtra (const std::string& s) { started = true; sh->loadText (s, makeModule); return true; }   // text that is not a patch leaves the patch alone

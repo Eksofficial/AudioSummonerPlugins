@@ -82,4 +82,53 @@ namespace cfl
         using Pink = sk::Pink; using Brown = sk::Brown;
         sk::Rng rl, rr; Pink pl, pr; Brown bl, br; double popL = 0.0, popR = 0.0;
     };
+
+    // Siren: a plain tone generator to try the rest of the rack with. Five waves, a pitch you can bend with a control (1.0 = two octaves up),
+    // and a gate: with nothing on Gate it drones; with a gate it plays a note that dies away over Decay.
+    class SirenModule : public Module
+    {
+    public:
+        static inline const char* const kWaves[5] = { "Sine", "Triangle", "Saw", "Square", "Pulse" };
+        const char* type() const override { return "siren"; }
+        const char* title() const override { return "Siren"; }
+        std::vector<PortDef> ins() const override { return { { "pitch", "Pitch CV", Sig::Control }, { "gate", "Gate", Sig::Gate } }; }
+        std::vector<PortDef> outs() const override { return { { "out", "Out", Sig::Audio } }; }
+        std::vector<ParamDef> params() const override
+        {
+            return { { "wave", "Wave", 0.0f, kWaves, 5 }, { "pitch", "Pitch", 0.45f }, { "decay", "Decay", 0.4f }, { "level", "Level", 0.5f }, { "width", "Width", 0.5f } };
+        }
+        void reset() override { ph = 0.0; env = 0.0; lastGate = false; }
+        static double hzOf (double v) { return 27.5 * std::pow (2.0, v * 6.0); }        // A0 up six octaves (55 Hz is a fifth of the way)
+        void process (const Context&, const Val* in, Val* out) override
+        {
+            const int wave = stepOf (param (0), 5);
+            const double f = std::clamp (hzOf (param (1)) * std::pow (2.0, in[0].l * 2.0), 8.0, sr * 0.45), dt = f / sr;
+            const bool gated = connected (1), gate = in[1].l > 0.5;
+            if (gate && ! lastGate) env = 1.0;
+            lastGate = gate;
+            double amp = 1.0;
+            if (gated) { env *= std::exp (-1.0 / (sr * (0.02 + param (2) * param (2) * 3.0))); amp = env; }
+            double v;
+            const double pw = 0.1 + 0.8 * param (4);
+            switch (wave)
+            {
+                case 0: v = std::sin (sk::twoPi * ph); break;
+                case 1: v = ph < 0.5 ? 4.0 * ph - 1.0 : 3.0 - 4.0 * ph; break;
+                case 2: v = 2.0 * ph - 1.0 - blep (ph, dt); break;
+                case 3: v = (ph < 0.5 ? 1.0 : -1.0) + blep (ph, dt) - blep (std::fmod (ph + 0.5, 1.0), dt); break;
+                default: v = (ph < pw ? 1.0 : -1.0) + blep (ph, dt) - blep (std::fmod (ph + 1.0 - pw, 1.0), dt); break;
+            }
+            ph += dt; ph -= std::floor (ph);
+            const double o = v * amp * param (3) * 1.2;
+            out[0] = { o, o };
+        }
+    private:
+        static double blep (double t, double dt)                                         // a band-limited step
+        {
+            if (t < dt) { t /= dt; return t + t - t * t - 1.0; }
+            if (t > 1.0 - dt) { t = (t - 1.0) / dt; return t * t + t + t + 1.0; }
+            return 0.0;
+        }
+        double ph = 0.0, env = 0.0; bool lastGate = false;
+    };
 }

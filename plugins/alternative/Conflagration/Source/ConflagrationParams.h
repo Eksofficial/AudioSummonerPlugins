@@ -23,9 +23,14 @@ namespace cfl
         sk::cont ("level",  "Output",  -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
     };
 
+    // the presets are the starter patches (the patch is loaded by Dsp::presetApplied); they leave the Slots and the output where they are
     inline const std::vector<sk::Preset>& presets()
     {
-        static const std::vector<sk::Preset> p = { { "Init", {} } };
+        static const std::vector<sk::Preset> p =
+        {
+            { "First Light", {} }, { "Morse Code", {} }, { "Breathing Bed", {} }, { "Hound and Bones", {} }, { "Endless Stair", {} }, { "Rosary", {} },
+            { "Siren Lab", {} }, { "Meridian Sweep", {} },
+        };
         return p;
     }
 

@@ -214,6 +214,12 @@ namespace sk
     template <class D>
     struct HasMaxLatency<D, std::void_t<decltype (std::declval<const D&>().maxLatencySamples())>> : std::true_type {};
 
+    // Does the engine want to know when a factory preset is applied? (optional Dsp::presetApplied (int index), message thread;
+    // Conflagration loads its starter patch with it)
+    template <class D, class = void> struct HasPresetHook : std::false_type {};
+    template <class D>
+    struct HasPresetHook<D, std::void_t<decltype (std::declval<D&>().presetApplied (0))>> : std::true_type {};
+
     // Does the engine keep extra state of its own? (optional Dsp::saveExtra() -> std::string,
     // Dsp::loadExtra (const std::string&) -> bool). Saved as the "extra" property of the state
     // tree, read under memoryLock (the audio thread only try-enters it). Engines without both
@@ -817,6 +823,7 @@ namespace sk
                 currentUserName = userNames[index - numFactoryPresets()];
             }
             else currentUserName.clear();
+            if constexpr (HasPresetHook<Dsp>::value) { if (! user) dsp.presetApplied (index); }
             currentPreset.store (index);
             apvts.state.setProperty ("preset", user ? -1 : index, nullptr);
             apvts.state.setProperty ("userPreset", currentUserName, nullptr);

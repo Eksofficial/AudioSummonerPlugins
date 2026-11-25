@@ -84,7 +84,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Cataclysm | 1.7.2 |
 | | | Orbit | 1.0.2 |
 | | | Gallows | 1.0.1 |
-| | | Conflagration | 0.3.1 |
+| | | Conflagration | 0.4.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.7.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.7.2 | | |
@@ -96,6 +96,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Conflagration 0.4.0: a sidebar of modules, the fuse matrix, signed signals, a Meridian-style Filter, Siren, hover help, patches as presets (2026-11-25; engine tested offline on synthetic sounds; the window compiled and drawn on Linux with sound running; menus, tooltips and mouse use not seen; nothing heard)
+- **Presets are the starter patches** (the PATCHES button is gone): the kit's preset bar lists them (8 now, with Siren Lab and Meridian Sweep) and a preset loads its patch. Kit, opt-in: `SkProcessor.h` calls an engine's optional `presetApplied (index)`; no other plugin has it (Gallows and Revenant redrawn: unchanged).
+- **ADD opens a sidebar** with a picture and a few words for every module (20): drag one into the canvas (a ghost follows the pointer) or click it. **Hover tooltips** on jacks (what it is, the signal now, what feeds it), dials (what it does, the value), fuses (from, to, amount, arriving now) and cards. **FUSES is a matrix**: every output down the side, every input along the top; a dot is a fuse, its size the amount, a ring with a minus a negative amount, its colour the signal now; click to burn or select, drag or scroll to set the amount, Backspace or double-click removes, arrow keys, Enter, + and - from the keyboard. **Every popup** (menus, the Morse text box) is in the family's look (the Rite palette, IM Fell and Spectral type, gilt corners) and draws inside the plugin window.
+- **Control signals run both ways.** Every fuse has an **amount from -1 to 1** (`Graph::setAmount`, read by the audio thread without a new plan; saved in the patch text; scroll over a fuse or use the matrix; a negative amount turns the signal over, so a unipolar source such as Hound's Level can go below zero). The window shows the signal: a small bar by each control jack (up and warm above zero, down and blue below), the fuse itself warm above and blue below and brighter the bigger it is, and a badge with the number on the fuse. The engine hands the window each output's latest value (`peekOut`, `peekIn`).
+- **Filter, after Modbap's Meridian** (not Trinity: Trinity is Modbap's drum synth): four types (OTA, Ladder, Comb, Formant) and four modes (LP, HP, BP, Notch; in Formant the voice: bass, tenor, alto, soprano), Drive, Phase (an all-pass sweep with the cutoff), LPG (a vactrol-style low-pass gate), Ping (a gate clicks the filter so a high Reso rings) and a Ping jack. Dials with names show the step ("OTA", "LP").
+- **Siren**: a plain tone to test with (sine, triangle, saw, square, pulse; band-limited), a Pitch CV (1.0 = two octaves), a gate that plays notes with a Decay. Starters Siren Lab (Candle and Morse play it) and Meridian Sweep (a Tide sweeps the Filter backwards through a -0.7 amount).
+- Tests: `t_patch.cpp` 56 checks, `t_starters.cpp` 17 (8 starters), the older files unchanged: 178 in all, including the Filter's slopes (OTA -24 dB, Ladder -50 dB two octaves above the cutoff), mode shapes, the comb's teeth, the formant, ping, LPG, every type and mode finite under random dials, Siren pitch, amounts and the live signal. **Synthetic sounds only: the Filter's types are first guesses of the Meridian's, nothing has been heard.**
+- **Not seen:** menus, the Morse dialog and hover tooltips (they open system windows and this display cannot draw them: they were written, not looked at); dragging from the sidebar, the matrix with the mouse, scrolling a fuse's amount. Not done: Corruption and Aeolus as modules, undo.
 
 ### Conflagration 0.3.1: the window on the family's Rite frame, with magical cords (2026-11-25; compiled and drawn on Linux with JUCE 8.0.6, no layout faults; not used with a mouse, not heard)
 - **Look:** the window is a Rite now: the shared frame (title with a fuse mark, preset bar, settings drawer with Output and COPY / PASTE / CLEAR PATCH, help overlay, Enter key button, credit line and version, status line, scaling and tooltips), the shared dial drawing (ticks, track, lit arc with a glowing tip, value inside, name under), the shared fonts (IM Fell English SC, Spectral, IM Fell italic) and the shared big buttons (ADD, PATCHES, FUSES, SLOTS, FIT). Cards have the family's gilt corners.

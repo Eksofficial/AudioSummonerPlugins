@@ -38,7 +38,10 @@ namespace cfl
 
     struct Val { double l = 0.0, r = 0.0; };                 // audio: stereo; control, gate and clock use l only
     struct PortDef { const char* id; const char* name; Sig type; };
-    struct ParamDef { const char* id; const char* name; float def; };   // every module dial is 0..1
+    // every module dial is 0..1; a dial with names (Filter's Type) is a row of steps and shows the name of the step
+    struct ParamDef { const char* id; const char* name; float def; const char* const* names = nullptr; int nNames = 0; };
+    inline int stepOf (float v, int n) { return std::clamp ((int) (v * (float) n), 0, n - 1); }
+    inline float stepValue (int i, int n) { return ((float) i + 0.5f) / (float) n; }
 
     constexpr int kSlots = 16;
     constexpr int kMaxModules = 32, kMaxIn = 4, kMaxOut = 8, kMaxParams = 8, kMaxFuses = 64;
@@ -86,7 +89,7 @@ namespace cfl
     // What the audio thread runs. Built on the message thread, never changed once published.
     struct Plan
     {
-        struct In { int sm = -1, sp = 0; bool delayed = false; int conv = 0; };   // conv: 0 none, 1 follower, 2 clock pulse
+        struct In { int sm = -1, sp = 0; bool delayed = false; int conv = 0; int srcType = 0; };   // conv: 0 none, 1 follower, 2 clock pulse; srcType: 0 audio, 1 control, 2 gate, 3 clock
         int version = 0, latency = 0;
         Module* slotMod[kSlots] {};
         int slotParam[kSlots] {};
@@ -106,6 +109,8 @@ namespace cfl
     public:
         struct Fuse { int fm, fp, tm, tp; };
         using Factory = std::function<std::unique_ptr<Module> (const std::string&)>;
+
+        Graph() { for (auto& row : amt) for (auto& a : row) a.store (1.0f); for (auto& row : peek) for (auto& a : row) a.store (0.0f); }
 
         void prepare (double sampleRate)
         {
@@ -149,6 +154,7 @@ namespace cfl
         void removeAll()
         {
             fuses.clear(); for (auto& a : assign) a = {};
+            for (auto& row : amt) for (auto& a : row) a.store (1.0f);
             for (int i = 0; i < kMaxModules; ++i) if (slots[(size_t) i].m) retire (i);
             compile();
         }
@@ -167,9 +173,11 @@ namespace cfl
             const auto saved = fuses;
             fuses.erase (std::remove_if (fuses.begin(), fuses.end(), [&] (const Fuse& f) { return f.tm == tm && f.tp == tp; }), fuses.end());   // an input takes one fuse
             fuses.push_back ({ fm, fp, tm, tp });
+            const float keep = amt[tm][tp].load();
+            amt[tm][tp].store (1.0f);
             if (! compile())
             {
-                fuses = saved; compile();
+                fuses = saved; amt[tm][tp].store (keep); compile();
                 return { false, "that would make a loop: put a Return in it" };
             }
             return {};
@@ -178,6 +186,7 @@ namespace cfl
         void disconnect (int tm, int tp)
         {
             fuses.erase (std::remove_if (fuses.begin(), fuses.end(), [&] (const Fuse& f) { return f.tm == tm && f.tp == tp; }), fuses.end());
+            setAmount (tm, tp, 1.0f);
             compile();
         }
 
@@ -190,6 +199,19 @@ namespace cfl
         }
         int slotModule (int slot) const { return slot >= 0 && slot < kSlots ? assign[slot].m : -1; }
         int slotParam (int slot) const { return slot >= 0 && slot < kSlots ? assign[slot].p : -1; }
+
+        // how much of a fuse gets through (-1 to 1, 1 = all of it; audio and control fuses): read by the audio thread directly, so turning it needs no new plan
+        float amount (int tm, int tp) const { return (tm >= 0 && tm < kMaxModules && tp >= 0 && tp < kMaxIn) ? amt[tm][tp].load (std::memory_order_relaxed) : 1.0f; }
+        void setAmount (int tm, int tp, float a) { if (tm >= 0 && tm < kMaxModules && tp >= 0 && tp < kMaxIn) amt[tm][tp].store (std::clamp (a, -1.0f, 1.0f), std::memory_order_relaxed); }
+
+        // the latest value at an output (control and gate: the signal, -1 to 1; audio: its level) and what arrives at an input after its fuse's amount:
+        // for the window to draw, refreshed every 16 samples
+        float peekOut (int m, int o) const { return (m >= 0 && m < kMaxModules && o >= 0 && o < kMaxOut) ? peek[m][o].load (std::memory_order_relaxed) : 0.0f; }
+        float peekIn (int tm, int tp) const
+        {
+            for (const auto& f : fuses) if (f.tm == tm && f.tp == tp) return peekOut (f.fm, f.fp) * amount (tm, tp);
+            return 0.0f;
+        }
 
         void setPos (int id, float x, float y) { if (valid (id)) { slots[(size_t) id].x = x; slots[(size_t) id].y = y; } }
         void getPos (int id, float& x, float& y) const { x = valid (id) ? slots[(size_t) id].x : 0.0f; y = valid (id) ? slots[(size_t) id].y : 0.0f; }
@@ -223,7 +245,7 @@ namespace cfl
                 const std::string t = s.m->getText();
                 if (! t.empty()) { o << "t " << i << ' '; for (char ch : t) { if (ch == '\n') o << "\\n"; else if (ch == '\\') o << "\\\\"; else o << ch; } o << '\n'; }
             }
-            for (const auto& f : fuses) o << "f " << f.fm << ' ' << f.fp << ' ' << f.tm << ' ' << f.tp << '\n';
+            for (const auto& f : fuses) { o << "f " << f.fm << ' ' << f.fp << ' ' << f.tm << ' ' << f.tp; const float a = amount (f.tm, f.tp); if (a != 1.0f) o << ' ' << a; o << '\n'; }
             for (int i = 0; i < kSlots; ++i) if (assign[i].m >= 0) o << "s " << i << ' ' << assign[i].m << ' ' << assign[i].p << '\n';
             return o.str();
         }
@@ -235,7 +257,7 @@ namespace cfl
             removeAll();
             std::istringstream in (text); std::string line;
             std::getline (in, line);
-            struct F { int a, b, c, d; }; std::vector<F> fs; std::vector<std::array<int, 3>> sl;
+            struct F { int a, b, c, d; float amount; }; std::vector<F> fs; std::vector<std::array<int, 3>> sl;
             while (std::getline (in, line))
             {
                 std::istringstream ls (line); std::string tag; ls >> tag;
@@ -255,10 +277,10 @@ namespace cfl
                     std::string t; for (size_t i = 0; i < rest.size(); ++i) { if (rest[i] == '\\' && i + 1 < rest.size()) { ++i; t += rest[i] == 'n' ? '\n' : rest[i]; } else t += rest[i]; }
                     if (valid (id)) slots[(size_t) id].m->setText (t);
                 }
-                else if (tag == "f") { F f; if (ls >> f.a >> f.b >> f.c >> f.d) fs.push_back (f); }
+                else if (tag == "f") { F f; f.amount = 1.0f; if (ls >> f.a >> f.b >> f.c >> f.d) { float am; if (ls >> am) f.amount = am; fs.push_back (f); } }
                 else if (tag == "s") { int a, b, c; if (ls >> a >> b >> c) sl.push_back ({ a, b, c }); }
             }
-            for (const auto& f : fs) connect (f.a, f.b, f.c, f.d);
+            for (const auto& f : fs) if (connect (f.a, f.b, f.c, f.d).ok) setAmount (f.c, f.d, f.amount);
             for (const auto& q : sl) assignSlot (q[0], q[1], q[2]);
             return true;
         }
@@ -303,6 +325,7 @@ namespace cfl
                     const Plan::In& e = pl.in[m][i];
                     if (e.sm < 0) { in[i] = {}; continue; }
                     Val v = e.delayed ? held[e.sm][e.sp] : vals[e.sm][e.sp];
+                    if (e.srcType <= 1) { const float a = amt[m][i].load (std::memory_order_relaxed); if (a != 1.0f) { v.l *= (double) a; v.r *= (double) a; } }
                     if (e.conv == 1)
                     {
                         const double x = std::max (std::abs (v.l), std::abs (v.r)), s = conv[m][i];
@@ -327,6 +350,12 @@ namespace cfl
                 const int m = pl.order[k];
                 if (pl.mod[m]->breaksCycle()) for (int o = 0; o < pl.nOut[m]; ++o) held[m][o] = vals[m][o];   // read one sample late
             }
+            if ((++peekTick & 15) == 0)
+                for (int k = 0; k < pl.count; ++k)
+                {
+                    const int m = pl.order[k];
+                    for (int o = 0; o < pl.nOut[m]; ++o) peek[m][o].store ((float) vals[m][o].l, std::memory_order_relaxed);
+                }
             outL *= fade; outR *= fade;
         }
 
@@ -370,6 +399,7 @@ namespace cfl
                 Plan::In e; e.sm = f.fm; e.sp = f.fp; e.delayed = slots[(size_t) f.fm].m->breaksCycle();
                 const Sig a = slots[(size_t) f.fm].outs[(size_t) f.fp].type, b = slots[(size_t) f.tm].ins[(size_t) f.tp].type;
                 e.conv = (a == Sig::Audio && b == Sig::Control) ? 1 : (a == Sig::Clock && b == Sig::Gate) ? 2 : 0;
+                e.srcType = a == Sig::Audio ? 0 : a == Sig::Control ? 1 : a == Sig::Gate ? 2 : 3;
                 pl.in[f.tm][f.tp] = e;
                 if (! e.delayed) ++indeg[f.tm];
             }
@@ -420,6 +450,9 @@ namespace cfl
         Val vals[kMaxModules][kMaxOut] {}, held[kMaxModules][kMaxOut] {};
         double conv[kMaxModules][kMaxIn] {};
         float slotLast[kSlots] {}; bool slotInit = false;
+        std::atomic<float> amt[kMaxModules][kMaxIn];
+        std::atomic<float> peek[kMaxModules][kMaxOut];
+        unsigned peekTick = 0;
         double fade = 1.0; int fadeDir = 0, fadeN = 144;
     };
 }

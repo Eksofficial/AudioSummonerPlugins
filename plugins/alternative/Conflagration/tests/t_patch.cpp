@@ -139,6 +139,126 @@ int main()
         check (g.slotModule (0) == -1, "Slots: removing a module frees its Slots");
     }
 
+
+    // ---------------------------------------------------------------- Filter (after Modbap's Meridian)
+    {
+        auto gain = [] (int type, int mode, double fcHz, double testHz, double reso = 0.3)
+        {
+            One f ("filter", 0u);
+            f.p (0, (float) (std::log (fcHz / 80.0) / std::log (250.0))); f.p (1, (float) reso); f.p (2, stepValue (type, 4)); f.p (3, stepValue (mode, 4));
+            double s = 0, in = 0;
+            for (int i = 0; i < (int) (SR * 0.6); ++i)
+            {
+                const double x = 0.2 * std::sin (sk::twoPi * testHz * i / SR); f.in[0] = { x, x }; f.step();
+                if (i > (int) (SR * 0.3)) { s += f.out[0].l * f.out[0].l; in += x * x; }
+            }
+            return std::sqrt (s / std::max (1e-12, in));
+        };
+        auto db = [] (double g) { return 20.0 * std::log10 (std::max (1e-9, g)); };
+        const double ota4 = db (gain (0, 0, 1000, 4000, 0.1)), lad4 = db (gain (1, 0, 1000, 4000, 0.1));
+        std::printf ("     two octaves above the cutoff: OTA %.1f dB, Ladder %.1f dB\n", ota4, lad4);
+        check (ota4 < -18 && ota4 > -32, "Filter OTA: a low-pass falls about 12 dB an octave");
+        check (lad4 < ota4 - 14, "Filter Ladder: falls much faster than the OTA (24 dB an octave)");
+        check (db (gain (0, 1, 1000, 250)) < -18 && db (gain (0, 1, 1000, 4000)) > -3, "Filter: high-pass keeps highs and cuts lows");
+        check (db (gain (1, 1, 1000, 250, 0.1)) < -30 && db (gain (1, 1, 1000, 4000, 0.1)) > -4, "Filter Ladder: high-pass the same");
+        check (db (gain (0, 2, 1000, 1000)) > db (gain (0, 2, 1000, 120)) + 10 && db (gain (0, 2, 1000, 1000)) > db (gain (0, 2, 1000, 8000)) + 10, "Filter: band-pass peaks at the cutoff");
+        check (db (gain (0, 3, 1000, 1000, 0.5)) < db (gain (0, 3, 1000, 120, 0.5)) - 10, "Filter: the notch cuts at the cutoff and passes around it");
+        check (db (gain (1, 0, 1000, 1000, 0.9)) > db (gain (1, 0, 1000, 1000, 0.0)) + 6, "Filter Ladder: Reso makes a peak at the cutoff");
+        // comb: a pitched response, peaks at the harmonics of the cutoff frequency
+        check (db (gain (2, 0, 500, 500, 0.8)) > db (gain (2, 0, 500, 750, 0.8)) + 6, "Filter Comb: a peak at the tuned pitch, a dip between the teeth");
+        check (db (gain (2, 3, 500, 500, 0.8)) < db (gain (2, 3, 500, 750, 0.8)) - 3, "Filter Comb: the notch mode cuts at the tuned pitch");
+        // formant: noise through the vowel A has more energy near 650 Hz than near 150 Hz or 6 kHz
+        {
+            One f ("filter"); f.p (0, 0.0f); f.p (1, 0.7f); f.p (2, stepValue (3, 4)); f.p (3, stepValue (1, 4));
+            sk::Rng rng; rng.seed (3); std::vector<double> y;
+            for (int i = 0; i < (int) (SR * 1.0); ++i) { const double x = rng.bip() * 0.3; f.in[0] = { x, x }; f.step(); y.push_back (f.out[0].l); }
+            auto band = [&] (double hz) { double sc = 0, ss = 0; for (size_t i = 24000; i < y.size(); ++i) { sc += y[i] * std::cos (sk::twoPi * hz * i / SR); ss += y[i] * std::sin (sk::twoPi * hz * i / SR); } return sc * sc + ss * ss; };
+            check (band (650) > 3.0 * band (150) && band (650) > 3.0 * band (6000), "Filter Formant: noise through the vowel A rings near its first formant");
+        }
+        // drive, phase, ping and the low-pass gate
+        {
+            One f ("filter"); f.p (0, 1.0f); f.p (4, 1.0f); double hv = 0, lv = 0;
+            One g ("filter"); g.p (0, 1.0f);
+            for (int i = 0; i < (int) (SR * 0.3); ++i) { const double x = 0.4 * std::sin (sk::twoPi * 300.0 * i / SR); f.in[0] = { x, x }; g.in[0] = { x, x }; f.step(); g.step(); if (i > 6000) { double d = f.out[0].l; hv += d * d; d = g.out[0].l; lv += d * d; } }
+            check (hv > 0.5 * lv, "Filter: Drive keeps the level near the same");
+        }
+        {
+            One f ("filter", 4u); f.p (0, 0.5f); f.p (1, 0.95f); f.p (7, 1.0f); double rms0 = 0, rms1 = 0;
+            for (int i = 0; i < (int) (SR * 0.6); ++i) { f.in[0] = { 0.0, 0.0 }; f.in[2] = { (i == 1000) ? 1.0 : 0.0, 0.0 }; f.step(); if (i < 1000) rms0 += f.out[0].l * f.out[0].l; else if (i < 4000) rms1 += f.out[0].l * f.out[0].l; }
+            check (rms0 == 0.0 && rms1 > 1e-6, "Filter Ping: a gate with nothing at the input makes it ring");
+        }
+        {
+            One f ("filter", 4u); f.p (0, 0.9f); f.p (6, 1.0f); double closed = 0, open = 0;
+            for (int i = 0; i < (int) (SR * 1.0); ++i)
+            {
+                const double x = 0.3 * std::sin (sk::twoPi * 200.0 * i / SR); f.in[0] = { x, x }; f.in[2] = { (i >= 24000 && i < 25000) ? 1.0 : 0.0, 0.0 }; f.step();
+                if (i > 12000 && i < 20000) closed += f.out[0].l * f.out[0].l; if (i > 24200 && i < 25000) open += f.out[0].l * f.out[0].l;
+            }
+            check (open > 20.0 * closed, "Filter LPG: shut until a gate opens it, then it closes again");
+        }
+        {
+            bool fin = true; sk::Rng rng; rng.seed (9);
+            for (int ty = 0; ty < 4; ++ty) for (int md = 0; md < 4; ++md)
+            {
+                One f ("filter", 7u); f.p (2, stepValue (ty, 4)); f.p (3, stepValue (md, 4));
+                for (int i = 0; i < 100000; ++i)
+                {
+                    if (i % 500 == 0) { f.p (0, (float) rng.uni()); f.p (1, (float) rng.uni()); f.p (4, (float) rng.uni()); f.p (5, (float) rng.uni()); f.p (6, (float) rng.uni()); }
+                    f.in[0] = { rng.bip(), rng.bip() }; f.in[1] = { rng.bip(), 0.0 }; f.in[2] = { (i % 3000 < 100) ? 1.0 : 0.0, 0.0 }; f.step();
+                    if (! std::isfinite (f.out[0].l) || ! std::isfinite (f.out[0].r) || std::abs (f.out[0].l) > 60.0) fin = false;
+                }
+            }
+            check (fin, "Filter: every type and mode stays finite and bounded while every dial is thrown about");
+        }
+    }
+
+    // ---------------------------------------------------------------- Siren
+    {
+        auto hz = [] (int wave, double pitchCv)
+        {
+            One s ("siren"); s.p (0, stepValue (wave, 5)); s.p (1, 0.5f); s.in[0] = { pitchCv, 0.0 }; std::vector<double> y;
+            for (int i = 0; i < (int) (SR * 2); ++i) { s.step(); y.push_back (s.out[0].l); }
+            int z = 0; for (size_t i = (size_t) SR + 1; i < y.size(); ++i) if (y[i - 1] < 0 && y[i] >= 0) ++z;
+            return std::make_pair (z, y);
+        };
+        const double base = SirenModule::hzOf (0.5);
+        for (int w = 0; w < 5; ++w)
+        {
+            const auto r = hz (w, 0.0); bool fin = true; double pk = 0; for (double v : r.second) { if (! std::isfinite (v)) fin = false; pk = std::max (pk, std::abs (v)); }
+            check (fin && pk > 0.3 && pk < 1.0 && std::abs (r.first - base) < 2.5, (std::string ("Siren: ") + SirenModule::kWaves[w] + " is steady at the pitch set").c_str());
+        }
+        check (std::abs (hz (0, 0.5).first - base * 2.0) < 4.0, "Siren: Pitch CV 0.5 is an octave up");
+        check (std::abs (hz (0, -0.5).first - base * 0.5) < 2.0, "Siren: a negative Pitch CV is down");
+        One g ("siren", 2u); g.p (2, 0.3f); std::vector<double> y;
+        for (int i = 0; i < (int) (SR * 2); ++i) { g.in[1] = { (i == 100) ? 1.0 : 0.0, 0.0 }; g.step(); y.push_back (g.out[0].l); }
+        check (rmsOf (y, 100, 4800) > 3.0 * rmsOf (y, 48000, 96000) && rmsOf (y, 48000, 96000) < 0.02, "Siren: with a gate it plays a note that dies away");
+    }
+
+    // ---------------------------------------------------------------- fuse amounts and the live signal
+    {
+        Graph g; g.prepare (SR);
+        const int sir = g.add (makeModule ("siren")), tide = g.add (makeModule ("tide")), flt = g.add (makeModule ("filter")), out = g.add (makeModule ("out"));
+        g.connect (sir, 0, flt, 0); g.connect (flt, 0, out, 0); g.connect (tide, 0, flt, 1);
+        g.get (tide)->setParam (1, 0.6f); g.get (tide)->setParam (2, 1.0f); g.get (tide)->setParam (0, 0.5f);      // a square wave
+        check (g.amount (flt, 1) == 1.0f, "amount: a new fuse lets all of it through");
+        double lo = 1e9, hi = -1e9, l, r; Context c; c.sr = SR;
+        for (int i = 0; i < (int) (SR * 4); ++i) { g.process (c, l, r); if (i > 4800 && i % 16 == 3) { const float v = g.peekOut (tide, 0); lo = std::min (lo, (double) v); hi = std::max (hi, (double) v); } }
+        check (lo < -0.9 && hi > 0.9, "peek: the window can read a control swinging negative and positive");
+        g.setAmount (flt, 1, -0.5f);
+        for (int i = 0; i < 4800; ++i) g.process (c, l, r);
+        const float arriving = g.peekIn (flt, 1), src = g.peekOut (tide, 0);
+        check (std::abs (arriving + 0.5f * src) < 1e-4f && std::abs (src) > 0.9f, "amount: a negative amount turns the signal over and scales it");
+        const auto y1 = renderGraph (g, 12000, 300.0, 0.0);
+        g.setAmount (flt, 1, 0.0f);
+        const auto y2 = renderGraph (g, 12000, 300.0, 0.0);
+        check (y1 != y2, "amount: 0 switches the modulation off");
+        const std::string txt = g.saveText(); g.setAmount (flt, 1, -0.5f);
+        Graph h; h.prepare (SR); h.loadText (g.saveText(), makeModule);
+        check (std::abs (h.amount (flt, 1) + 0.5f) < 1e-5f && h.saveText() == g.saveText(), "amount: saved with the patch and loaded back");
+        g.disconnect (flt, 1);
+        check (g.amount (flt, 1) == 1.0f, "amount: back to 1 when the fuse is removed");
+    }
+
     // ---------------------------------------------------------------- threads: the audio thread runs while the patch is edited
     {
         Graph g; g.prepare (SR);

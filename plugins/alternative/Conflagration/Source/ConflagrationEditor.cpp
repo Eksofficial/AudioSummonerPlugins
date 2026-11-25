@@ -1,4 +1,6 @@
 #include "ConflagrationEditor.h"
+#include "ConflagrationArt.h"
+#include "ConflagrationDocs.h"
 #include <algorithm>
 #include <cmath>
 
@@ -11,19 +13,39 @@ using sk::rite::kPi;
 namespace
 {
     constexpr float kCardW = 190.0f, kHead = 44.0f, kRow = 24.0f, kKnobRow = 70.0f, kJackR = 6.5f, kDialR = 15.0f;
+    const juce::Colour kNegative (0xff7d8cff);                                    // a signal below zero: cool blue; above zero: warm
 
     const char* tagline (const std::string& t)
     {
         static const std::map<std::string, const char*> m =
         {
-            { "input", "the track" }, { "out", "the world" }, { "return", "one sample late" }, { "filter", "closes the throat" }, { "drive", "heat" },
+            { "input", "the track" }, { "out", "the world" }, { "return", "one sample late" }, { "filter", "four ways to close the throat" }, { "drive", "heat" },
             { "tide", "slow movement" }, { "hound", "follows the sound" }, { "bones", "dice and chaos" }, { "relics", "your hands" },
             { "candle", "the pulse that burns down" }, { "morse", "sends a word" }, { "beads", "a rosary rhythm" }, { "vigil", "ducks on a key" },
             { "offering", "a mix and a tithe" }, { "static", "noise and crackle" }, { "stair", "climbs forever" }, { "echo", "repeats, a tape if you wish" },
-            { "reverb", "a dark room" }, { "pitch", "moves the pitch" }
+            { "reverb", "a dark room" }, { "pitch", "moves the pitch" }, { "siren", "a tone to test with" }
         };
         auto it = m.find (t); return it == m.end() ? "" : it->second;
     }
+
+    juce::String titleOf (const std::string& type)
+    {
+        auto m = makeModule (type);
+        return m ? juce::String (m->title()) : juce::String (type);
+    }
+
+    juce::Colour sigCol (Sig t)
+    {
+        switch (t)
+        {
+            case Sig::Audio:   return juce::Colour (0xffff5a3c);   // flame
+            case Sig::Control: return juce::Colour (0xffe8b84e);   // gold (warm above zero, blue below)
+            case Sig::Gate:    return juce::Colour (0xffa98bff);   // arcane violet
+            default:           return juce::Colour (0xffbfeaff);   // starlight
+        }
+    }
+
+    juce::String signed2 (float v) { return (v >= 0.0f ? "+" : "-") + juce::String (std::abs (v), 2); }
 
     // the family palette, with Conflagration's fire
     void conflagrationPalette()
@@ -49,19 +71,126 @@ namespace
         for (int i = 0; i < 4; ++i) { const float a = kPi * 0.5f * (float) i; g.drawLine (s.x + std::cos (a) * 2.0f, s.y + std::sin (a) * 2.0f, s.x + std::cos (a) * 5.0f, s.y + std::sin (a) * 5.0f, 1.2f); }
     }
 
+    void giltCorners (juce::Graphics& g, juce::Rectangle<float> r, float len, juce::Colour c)
+    {
+        g.setColour (c);
+        for (int i = 0; i < 4; ++i)
+        {
+            const float x = (i & 1) ? r.getRight() - 4.0f : r.getX() + 4.0f, y = (i >> 1) ? r.getBottom() - 4.0f : r.getY() + 4.0f, dx = (i & 1) ? -1.0f : 1.0f, dy = (i >> 1) ? -1.0f : 1.0f;
+            g.drawLine (x, y, x + dx * len, y, 1.2f); g.drawLine (x, y, x, y + dy * len, 1.2f);
+        }
+    }
+
     const char* const kAbout =
         "Conflagration is a patch rack. Modules are cards; fuses join them. Burn a fuse by dragging from a jack to a jack. The sound goes along the fuses that glow; a module with no road to an Out does nothing and its fuses are dark.\n\n"
-        "Four kinds of fuse: audio (flame red, a solid line, a round jack), control (gold, dashed, a diamond), gate (violet, dotted, a square) and clock (pale, dot and dash, a ringed jack). Audio can feed a control jack (it is followed), a gate can feed a control jack and a clock can feed a gate jack. A loop needs a Return in it.\n\n"
-        "Drop a fuse on empty space to add a module that fits. Right-click or double-click a fuse to remove it; right-click a card to remove it. Drag a card by its head; drag a dial to turn it (double-click resets it); double-click a Morse card to type its word. Drag empty space to pan and scroll to zoom.\n\n"
-        "PATCHES holds six starters, and copies and pastes a patch as text. FUSES lists the fuses (choose one to remove it) and connects two jacks from menus, for use without a mouse. SLOTS gives the dial you touched last to one of the 16 host Slots, which your host can automate (also from Puppeteer).";
+        "Four kinds of fuse: audio (flame red, a solid line, a round jack), control (gold when it is above zero and blue below, dashed, a diamond), gate (violet, dotted, a square) and clock (pale, dot and dash, a ringed jack). Audio can feed a control jack (it is followed), a gate can feed a control jack and a clock can feed a gate jack. A loop needs a Return in it.\n\n"
+        "Control signals run both ways, below and above zero. A small bar by each control jack shows the signal now (up is above zero, down is below), and a badge on the fuse says the number. Every fuse has an amount from -1 to 1: scroll over a fuse to change it, or set it in the matrix. A negative amount turns the signal over.\n\n"
+        "ADD opens the sidebar: drag a module into the canvas. FUSES opens the matrix of every fuse and its amount. SLOTS gives the dial you touched last to one of the 16 host Slots, which your host can automate (also from Puppeteer). The presets are the starter patches. Hover anything to read what it does.";
 }
 
 //==============================================================================
-PatchCanvas::PatchCanvas (cfl::Graph& g) : graph (g)
+// the family's look for menus, message boxes and buttons
+ConflagrationLnf::ConflagrationLnf() { refresh(); }
+
+juce::Font ConflagrationLnf::getPopupMenuFont() { return grimoire::body (13.5f); }
+
+void ConflagrationLnf::drawPopupMenuBackground (juce::Graphics& g, int w, int h)
+{
+    const auto& P = pal();
+    g.fillAll (P.panel.darker (0.2f));
+    g.setGradientFill (juce::ColourGradient (P.glow.withAlpha (0.08f), (float) w * 0.5f, 0.0f, P.bg.withAlpha (0.0f), (float) w * 0.5f, (float) h, true));
+    g.fillRect (0, 0, w, h);
+    g.setColour (P.accent.withAlpha (0.8f)); g.drawRect (0, 0, w, h, 1);
+    giltCorners (g, juce::Rectangle<float> (0.0f, 0.0f, (float) w, (float) h), 7.0f, P.accent2.withAlpha (0.7f));
+}
+
+void ConflagrationLnf::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted, bool isTicked, bool hasSubMenu,
+                                          const juce::String& text, const juce::String& shortcutKeyText, const juce::Drawable*, const juce::Colour* textColour)
+{
+    const auto& P = pal();
+    if (isSeparator)
+    {
+        g.setColour (P.line); g.fillRect (area.getX() + 10, area.getCentreY(), area.getWidth() - 20, 1);
+        return;
+    }
+    auto r = area.reduced (3, 1);
+    if (isHighlighted && isActive)
+    {
+        g.setColour (P.line.brighter (0.15f)); g.fillRect (r);
+        g.setColour (P.accent); g.fillRect (r.getX(), r.getY(), 2, r.getHeight());
+    }
+    const auto col = (textColour != nullptr ? *textColour : (isHighlighted && isActive ? P.ink : P.accent2.withAlpha (0.92f))).withMultipliedAlpha (isActive ? 1.0f : 0.4f);
+    g.setColour (col);
+    g.setFont (getPopupMenuFont());
+    auto tr = r.reduced (12, 0);
+    if (isTicked) { g.setColour (P.accent); juce::Path d; d.addTriangle ((float) r.getX() + 4.5f, (float) r.getCentreY(), (float) r.getX() + 8.0f, (float) r.getCentreY() - 3.5f, (float) r.getX() + 11.5f, (float) r.getCentreY()); d.addTriangle ((float) r.getX() + 4.5f, (float) r.getCentreY(), (float) r.getX() + 8.0f, (float) r.getCentreY() + 3.5f, (float) r.getX() + 11.5f, (float) r.getCentreY()); g.fillPath (d); g.setColour (col); }
+    if (hasSubMenu) { juce::Path t; t.addTriangle ((float) r.getRight() - 12.0f, (float) r.getCentreY() - 4.0f, (float) r.getRight() - 12.0f, (float) r.getCentreY() + 4.0f, (float) r.getRight() - 7.0f, (float) r.getCentreY()); g.fillPath (t); tr.removeFromRight (12); }
+    if (shortcutKeyText.isNotEmpty()) { g.setColour (P.dim); g.setFont (getPopupMenuFont().withHeight (11.5f)); g.drawText (shortcutKeyText, tr, juce::Justification::centredRight, true); g.setColour (col); g.setFont (getPopupMenuFont()); }
+    g.drawText (text, tr, juce::Justification::centredLeft, true);
+}
+
+void ConflagrationLnf::drawPopupMenuSectionHeader (juce::Graphics& g, const juce::Rectangle<int>& area, const juce::String& sectionName)
+{
+    const auto& P = pal();
+    g.setColour (P.accent); g.setFont (cinzel (10.0f).withExtraKerningFactor (0.14f));
+    g.drawText (sectionName.toUpperCase(), area.reduced (12, 0), juce::Justification::centredLeft, true);
+    g.setColour (P.line); g.fillRect (area.getX() + 10, area.getBottom() - 2, area.getWidth() - 20, 1);
+}
+
+void ConflagrationLnf::getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int standardMenuItemHeight, int& idealWidth, int& idealHeight)
+{
+    if (isSeparator) { idealWidth = 50; idealHeight = 9; return; }
+    juce::ignoreUnused (standardMenuItemHeight);
+    idealWidth = juce::roundToInt (getPopupMenuFont().getStringWidthFloat (text)) + 44;
+    idealHeight = 27;
+}
+
+void ConflagrationLnf::drawAlertBox (juce::Graphics& g, juce::AlertWindow& alert, const juce::Rectangle<int>& textArea, juce::TextLayout& layout)
+{
+    const auto& P = pal();
+    const auto b = alert.getLocalBounds().toFloat();
+    g.fillAll (P.panel.darker (0.15f));
+    g.setGradientFill (juce::ColourGradient (P.glow.withAlpha (0.09f), b.getCentreX(), 0.0f, P.bg.withAlpha (0.0f), b.getCentreX(), b.getHeight(), true));
+    g.fillRect (b);
+    g.setColour (P.accent.withAlpha (0.85f)); g.drawRect (b, 1.0f);
+    giltCorners (g, b, 10.0f, P.accent2.withAlpha (0.75f));
+    g.setColour (P.ink);
+    layout.draw (g, textArea.toFloat());
+}
+
+juce::Font ConflagrationLnf::getAlertWindowTitleFont() { return cinzel (17.0f).withExtraKerningFactor (0.12f); }
+juce::Font ConflagrationLnf::getAlertWindowMessageFont() { return grimoire::body (14.0f); }
+juce::Font ConflagrationLnf::getAlertWindowFont() { return grimoire::body (13.0f); }
+juce::Font ConflagrationLnf::getTextButtonFont (juce::TextButton&, int) { return cinzel (12.0f).withExtraKerningFactor (0.14f); }
+
+void ConflagrationLnf::drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&, bool isHighlighted, bool isDown)
+{
+    const auto& P = pal();
+    const auto r = b.getLocalBounds().toFloat().reduced (0.5f);
+    g.setColour (isDown ? P.line : P.bg); g.fillRoundedRectangle (r, 2.0f);
+    g.setColour (isHighlighted || isDown ? P.accent : P.line); g.drawRoundedRectangle (r, 2.0f, 1.2f);
+}
+
+void ConflagrationLnf::drawButtonText (juce::Graphics& g, juce::TextButton& b, bool isHighlighted, bool)
+{
+    const auto& P = pal();
+    g.setColour (isHighlighted ? P.ink : P.accent2); g.setFont (getTextButtonFont (b, b.getHeight()));
+    g.drawText (b.getButtonText().toUpperCase(), b.getLocalBounds(), juce::Justification::centred, false);
+}
+
+void ConflagrationLnf::fillTextEditorBackground (juce::Graphics& g, int w, int h, juce::TextEditor&) { g.setColour (pal().bg); g.fillRect (0, 0, w, h); }
+
+void ConflagrationLnf::drawTextEditorOutline (juce::Graphics& g, int w, int h, juce::TextEditor& e)
+{
+    g.setColour (e.hasKeyboardFocus (true) ? pal().accent : pal().line); g.drawRect (0, 0, w, h, 1);
+}
+
+//==============================================================================
+PatchCanvas::PatchCanvas (cfl::Graph& g, ConflagrationLnf& look) : graph (g), lnf (look)
 {
     setWantsKeyboardFocus (true);
     setTitle ("Conflagration patch");
-    setDescription ("A canvas of modules joined by fuses. The buttons under it add modules, load patches and list or remove fuses, for use without a mouse.");
+    setDescription ("A canvas of modules joined by fuses. The ADD sidebar adds modules, the FUSES matrix lists and edits the fuses, for use without a mouse.");
     refreshInfo();
     startTimerHz (30);
 }
@@ -92,8 +221,8 @@ void PatchCanvas::refreshInfo()
 juce::String PatchCanvas::statusText() const
 {
     if (juce::Time::getMillisecondCounterHiRes() < toastUntil) return toast;
-    if (graph.moduleCount() == 0) return "An empty patch: choose ADD for a module, or PATCHES for a starter";
-    return "Drag from a jack to a jack to burn a fuse   .   right-click a fuse to remove it   .   scroll to zoom";
+    if (graph.moduleCount() == 0) return "An empty patch: choose ADD and drag a module in, or pick a preset for a starter patch";
+    return "Drag from a jack to a jack to burn a fuse   .   scroll over a fuse for its amount   .   hover for what things do";
 }
 
 //==============================================================================
@@ -137,7 +266,6 @@ void PatchCanvas::bezier (juce::Point<float> a, juce::Point<float> b, juce::Poin
     }
     else
     {
-        // short spans bow gently (the handles never cross, so no kink); long ones sag more
         const float k = dx * 0.42f, sag = dx < 140.0f ? dx * 0.16f : 22.0f + std::min (dx, 400.0f) * 0.1f;
         c1 = { a.x + k, a.y + sag }; c2 = { b.x - k, b.y + sag };
     }
@@ -148,13 +276,6 @@ juce::Point<float> PatchCanvas::bezierAt (juce::Point<float> a, juce::Point<floa
     const float u = 1.0f - t;
     return { u * u * u * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t * t * t * b.x,
              u * u * u * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t * t * t * b.y };
-}
-
-juce::Path PatchCanvas::fusePath (juce::Point<float> a, juce::Point<float> b) const
-{
-    juce::Point<float> c1, c2; bezier (a, b, c1, c2);
-    juce::Path p; p.startNewSubPath (a); p.cubicTo (c1, c2, b);
-    return p;
 }
 
 PatchCanvas::JackHit PatchCanvas::hitJack (juce::Point<float> w) const
@@ -209,16 +330,7 @@ int PatchCanvas::hitFuse (juce::Point<float> w) const
 
 //==============================================================================
 // drawing
-juce::Colour PatchCanvas::sigColour (Sig t)
-{
-    switch (t)
-    {
-        case Sig::Audio:   return juce::Colour (0xffff5a3c);   // flame
-        case Sig::Control: return juce::Colour (0xffe8b84e);   // gold
-        case Sig::Gate:    return juce::Colour (0xffa98bff);   // arcane violet
-        default:           return juce::Colour (0xffbfeaff);   // starlight
-    }
-}
+juce::Colour PatchCanvas::sigColour (Sig t) { return sigCol (t); }
 
 void PatchCanvas::drawJack (juce::Graphics& g, juce::Point<float> c, Sig t, bool used, int state, bool hot) const
 {
@@ -241,19 +353,36 @@ void PatchCanvas::drawJack (juce::Graphics& g, juce::Point<float> c, Sig t, bool
     if (t == Sig::Clock) { g.setColour (used ? P.bg : col.withAlpha (a)); g.fillEllipse (c.x - 2.2f, c.y - 2.2f, 4.4f, 4.4f); }
 }
 
+// a small bar by a control jack: up and warm above zero, down and blue below
+void PatchCanvas::drawSignalBar (juce::Graphics& g, juce::Point<float> jack, bool isOut, float v) const
+{
+    const auto& P = pal();
+    const float bx = jack.x + (isOut ? 13.0f : -17.0f), h = 12.0f;
+    g.setColour (P.line); g.fillRect (bx, jack.y - h, 4.0f, h * 2.0f);
+    g.setColour (P.dim.withAlpha (0.7f)); g.fillRect (bx - 1.0f, jack.y - 0.5f, 6.0f, 1.0f);
+    const float m = juce::jlimit (-1.0f, 1.0f, v);
+    if (std::abs (m) > 0.01f)
+    {
+        g.setColour ((m >= 0.0f ? sigColour (Sig::Control) : kNegative));
+        if (m >= 0.0f) g.fillRect (bx, jack.y - h * m, 4.0f, h * m); else g.fillRect (bx, jack.y, 4.0f, -h * m);
+    }
+}
+
 // A fuse is a thread of light: a soft glow, a bright core, comets of light running along it and embers lifting off it.
-void PatchCanvas::drawCord (juce::Graphics& g, juce::Point<float> a, juce::Point<float> b, Sig t, bool live, bool hot, double now, int seed) const
+// A control fuse is warm above zero and blue below it, brighter the bigger the signal.
+void PatchCanvas::drawCord (juce::Graphics& g, juce::Point<float> a, juce::Point<float> b, Sig t, float value, bool live, bool hot, double now, int seed) const
 {
     const auto& P = pal();
     juce::Point<float> c1, c2; bezier (a, b, c1, c2);
     juce::Path path; path.startNewSubPath (a); path.cubicTo (c1, c2, b);
-    const auto col = sigColour (t);
-    const float boost = hot ? 1.6f : 1.0f, on = live ? 1.0f : 0.32f;
+    auto col = sigColour (t);
+    float strength = 1.0f;
+    if (t == Sig::Control && live) { col = value >= 0.0f ? col : kNegative; strength = 0.55f + 0.45f * std::min (1.0f, std::abs (value) * 1.4f); }
+    const float boost = hot ? 1.6f : 1.0f, on = (live ? 1.0f : 0.32f) * strength;
 
-    // the glow (two soft widths), then the core
     g.setColour (col.withAlpha (0.07f * on * boost)); g.strokePath (path, juce::PathStrokeType (13.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     g.setColour (col.withAlpha (0.14f * on * boost)); g.strokePath (path, juce::PathStrokeType (7.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-    const auto core = col.interpolatedWith (P.accent2, live ? 0.4f : 0.0f).withAlpha (live ? 0.95f : 0.5f);
+    const auto core = col.interpolatedWith (P.accent2, live ? 0.4f : 0.0f).withAlpha (live ? 0.95f * (0.6f + 0.4f * strength) : 0.5f);
     g.setColour (core);
     if (t == Sig::Audio) g.strokePath (path, juce::PathStrokeType (2.3f * (hot ? 1.3f : 1.0f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     else
@@ -266,7 +395,6 @@ void PatchCanvas::drawCord (juce::Graphics& g, juce::Point<float> a, juce::Point
     }
     if (! live) return;
 
-    // comets: a head with a fading tail, running from the output to the input
     const float len = a.getDistanceFrom (b) + 80.0f;
     const int comets = len > 260.0f ? 4 : 3;
     for (int i = 0; i < comets; ++i)
@@ -279,15 +407,12 @@ void PatchCanvas::drawCord (juce::Graphics& g, juce::Point<float> a, juce::Point
             if (tt < 0.0f) break;
             const auto p = bezierAt (a, c1, c2, b, tt);
             const float f = 1.0f - (float) k / 9.0f;
-            g.setColour (P.accent2.interpolatedWith (col, 1.0f - f).withAlpha (0.85f * f * f));
+            g.setColour (P.accent2.interpolatedWith (col, 1.0f - f).withAlpha (0.85f * f * f * strength));
             const float r = 1.0f + 2.6f * f;
             g.fillEllipse (p.x - r, p.y - r, r * 2.0f, r * 2.0f);
         }
-        const auto h = bezierAt (a, c1, c2, b, head);
-        sk::rite::glow (g, h, 9.0f, col, 0.55f);
+        sk::rite::glow (g, bezierAt (a, c1, c2, b, head), 9.0f, col, 0.55f * strength);
     }
-
-    // embers: tiny sparks that lift off the thread, drift up and fade
     for (int k = 0; k < 6; ++k)
     {
         const float life = (float) std::fmod (now * 0.42 + 0.19 * (double) k + 0.31 * (double) seed, 1.0);
@@ -295,14 +420,14 @@ void PatchCanvas::drawCord (juce::Graphics& g, juce::Point<float> a, juce::Point
         auto p = bezierAt (a, c1, c2, b, u);
         p.y -= life * 24.0f; p.x += std::sin (life * 7.0f + (float) k * 2.1f) * 4.0f;
         const float fade = std::sin (life * kPi);
-        g.setColour ((k & 1 ? P.accent2 : col).withAlpha (0.8f * fade));
+        g.setColour ((k & 1 ? P.accent2 : col).withAlpha (0.8f * fade * strength));
         const float r = 0.8f + 1.3f * fade;
         g.fillEllipse (p.x - r, p.y - r, r * 2.0f, r * 2.0f);
     }
 }
 
 // a dial, as the Rite dials are drawn (docs/design-system): ticks, a track, a lit arc with a glowing tip, the value inside, the name under
-void PatchCanvas::drawDial (juce::Graphics& g, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit) const
+void PatchCanvas::drawDial (juce::Graphics& g, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice) const
 {
     const auto& P = pal();
     const float R = kDialR, from = -kPi * 0.75f, to = kPi * 0.75f;
@@ -310,10 +435,9 @@ void PatchCanvas::drawDial (juce::Graphics& g, juce::Point<float> c, float norm,
     sk::rite::glow (g, c, R * 1.7f, P.glow, 0.10f + (lit ? 0.3f : 0.0f) + (hot ? 0.12f : 0.0f));
     auto arc = [&] (float a0, float a1, juce::Colour col, float w)
     {
-        juce::Path p; p.addCentredArc (c.x, c.y, R, R, 0.0f, a0 + kPi * 0.0f, a1, true);
+        juce::Path p; p.addCentredArc (c.x, c.y, R, R, 0.0f, a0, a1, true);
         g.setColour (col); g.strokePath (p, juce::PathStrokeType (w));
     };
-    // (addCentredArc measures from straight up, clockwise: the same as the dial's own angles)
     arc (from, to, P.line, 1.6f);
     for (int t = 0; t <= 6; ++t)
     {
@@ -327,8 +451,8 @@ void PatchCanvas::drawDial (juce::Graphics& g, juce::Point<float> c, float norm,
     sk::rite::glow (g, tip, 7.5f, P.glow, 0.7f);
     g.setColour (P.accent2); g.fillEllipse (tip.x - 2.2f, tip.y - 2.2f, 4.4f, 4.4f);
     g.setColour (hot ? P.ink : P.accent2.withAlpha (0.9f));
-    g.setFont (mono (value.length() > 3 ? 8.0f : 9.0f, 0.0f));
-    g.drawText (value, juce::Rectangle<float> (c.x - 16.0f, c.y - 6.0f, 32.0f, 12.0f), juce::Justification::centred, false);
+    if (choice) { g.setFont (cinzel (7.5f).withExtraKerningFactor (0.04f)); g.drawFittedText (value.toUpperCase(), juce::Rectangle<float> (c.x - 14.0f, c.y - 6.0f, 28.0f, 12.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f); }
+    else { g.setFont (mono (value.length() > 3 ? 8.0f : 9.0f, 0.0f)); g.drawText (value, juce::Rectangle<float> (c.x - 16.0f, c.y - 6.0f, 32.0f, 12.0f), juce::Justification::centred, false); }
     g.setColour (hot ? P.ink : P.dim);
     g.setFont (cinzel (8.5f).withExtraKerningFactor (0.08f));
     g.drawFittedText (label.toUpperCase(), juce::Rectangle<float> (c.x - 25.0f, c.y + R + 5.0f, 50.0f, 11.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
@@ -344,20 +468,14 @@ void PatchCanvas::drawCard (juce::Graphics& g, int id)
     g.setGradientFill (juce::ColourGradient (P.panel.brighter (0.05f), r.getX(), r.getY(), P.panel.darker (0.35f), r.getX(), r.getBottom(), false));
     g.fillRoundedRectangle (r, 3.0f);
     g.setColour (id == selected ? P.accent2 : P.line); g.drawRoundedRectangle (r, 3.0f, id == selected ? 1.8f : 1.0f);
-    // the family's gilt corners, small
-    g.setColour (P.accent.withAlpha (0.7f));
-    for (int i = 0; i < 4; ++i)
-    {
-        const float x = (i & 1) ? r.getRight() - 4.0f : r.getX() + 4.0f, y = (i >> 1) ? r.getBottom() - 4.0f : r.getY() + 4.0f, dx = (i & 1) ? -1.0f : 1.0f, dy = (i >> 1) ? -1.0f : 1.0f;
-        g.drawLine (x, y, x + dx * 8.0f, y, 1.2f); g.drawLine (x, y, x, y + dy * 8.0f, 1.2f);
-    }
+    giltCorners (g, r, 8.0f, P.accent.withAlpha (0.7f));
     g.setColour (P.ink); g.setFont (cinzel (12.0f).withExtraKerningFactor (0.12f));
     g.drawText (juce::String (in->title).toUpperCase(), (int) r.getX() + 14, (int) r.getY() + 8, (int) r.getWidth() - 40, 16, juce::Justification::centredLeft, false);
     g.setColour (P.dim); g.setFont (grimoire::italic (10.0f));
     g.drawText (tagline (in->type), (int) r.getX() + 14, (int) r.getY() + 25, (int) r.getWidth() - 28, 13, juce::Justification::centredLeft, false);
-    if (graph.isLive (id)) sk::rite::glow (g, { r.getRight() - 16.0f, r.getY() + 15.0f }, 9.0f, P.glow, 0.8f);     // an ember: this module is doing work
-    if (graph.isLive (id)) { g.setColour (P.accent2); g.fillEllipse (r.getRight() - 18.5f, r.getY() + 12.5f, 5.0f, 5.0f); }
-    else { g.setColour (P.line); g.fillEllipse (r.getRight() - 18.5f, r.getY() + 12.5f, 5.0f, 5.0f); }
+    if (graph.isLive (id)) { sk::rite::glow (g, { r.getRight() - 16.0f, r.getY() + 15.0f }, 9.0f, P.glow, 0.8f); g.setColour (P.accent2); }
+    else g.setColour (P.line);
+    g.fillEllipse (r.getRight() - 18.5f, r.getY() + 12.5f, 5.0f, 5.0f);
 
     const auto& ins = graph.insOf (id); const auto& outs = graph.outsOf (id);
     g.setFont (cinzel (9.0f).withExtraKerningFactor (0.08f));
@@ -372,8 +490,13 @@ void PatchCanvas::drawCard (juce::Graphics& g, int id)
         g.setColour (P.dim); g.drawText (juce::String (outs[(size_t) o].name).toUpperCase(), (int) c.x - 102, (int) c.y - 8, 90, 16, juce::Justification::centredRight, false);
     }
     for (int k = 0; k < (int) in->params.size(); ++k)
-        drawDial (g, knobPos (id, k), m->param (k), juce::String (juce::roundToInt (m->param (k) * 100.0f)) + "%", in->params[(size_t) k].name,
-                  drag == Drag::knob && dragM == id && dragK == k, id == lastM && k == lastK);
+    {
+        const auto& pd = in->params[(size_t) k];
+        const float v = m->param (k);
+        const bool choice = pd.names != nullptr && pd.nNames > 0;
+        const juce::String txt = choice ? juce::String (pd.names[stepOf (v, pd.nNames)]) : juce::String (juce::roundToInt (v * 100.0f)) + "%";
+        drawDial (g, knobPos (id, k), v, txt, pd.name, drag == Drag::knob && dragM == id && dragK == k, id == lastM && k == lastK, choice);
+    }
     if (in->type == "morse")
     {
         g.setColour (P.accent2); g.setFont (grimoire::italic (10.5f));
@@ -385,7 +508,6 @@ void PatchCanvas::paint (juce::Graphics& g)
 {
     const auto& P = pal();
     const auto bounds = getLocalBounds().toFloat();
-    // the canvas card: the family's panel with a hairline and an inner glow
     g.setColour (P.bg.darker (0.2f)); g.fillRoundedRectangle (bounds, 3.0f);
     g.setGradientFill (juce::ColourGradient (P.glow.withAlpha (0.07f), bounds.getCentreX(), 0.0f, P.bg.withAlpha (0.0f), bounds.getCentreX(), bounds.getHeight() * 0.9f, true));
     g.fillRoundedRectangle (bounds, 3.0f);
@@ -400,12 +522,27 @@ void PatchCanvas::paint (juce::Graphics& g)
 
     for (int id : z) drawCard (g, id);
 
-    // the fuses run over the cards, so none is ever hidden; the jacks go over the fuses
     const auto& fs = graph.allFuses();
     for (int i = 0; i < (int) fs.size(); ++i)
     {
         const auto& f = fs[(size_t) i];
-        drawCord (g, jackPos (f.fm, f.fp, true), jackPos (f.tm, f.tp, false), graph.outsOf (f.fm)[(size_t) f.fp].type, graph.isLive (f.fm), i == hoverFuse, now, f.fm * 7 + f.tm * 3 + f.fp);
+        const Sig t = graph.outsOf (f.fm)[(size_t) f.fp].type;
+        const auto a = jackPos (f.fm, f.fp, true), b = jackPos (f.tm, f.tp, false);
+        const float value = t == Sig::Control ? graph.peekIn (f.tm, f.tp) : 0.0f;
+        drawCord (g, a, b, t, value, graph.isLive (f.fm), i == hoverFuse, now, f.fm * 7 + f.tm * 3 + f.fp);
+        if (t == Sig::Control && graph.isLive (f.fm) && view.s > 0.55f)                // the number, on the fuse
+        {
+            juce::Point<float> c1, c2; bezier (a, b, c1, c2);
+            const auto mid = bezierAt (a, c1, c2, b, 0.5f);
+            const float amt = graph.amount (f.tm, f.tp);
+            const juce::String txt = amt != 1.0f ? "x" + signed2 (amt) + "  " + signed2 (value) : signed2 (value);
+            g.setFont (mono (9.0f, 0.0f));
+            const float tw = g.getCurrentFont().getStringWidthFloat (txt) + 10.0f;
+            const juce::Rectangle<float> badge (mid.x - tw * 0.5f, mid.y - 8.0f, tw, 16.0f);
+            g.setColour (P.bg.withAlpha (0.88f)); g.fillRoundedRectangle (badge, 3.0f);
+            g.setColour ((value >= 0.0f ? sigColour (Sig::Control) : kNegative).withAlpha (0.9f)); g.drawRoundedRectangle (badge, 3.0f, 1.0f);
+            g.drawText (txt, badge, juce::Justification::centred, false);
+        }
     }
     for (int id : z)
     {
@@ -415,29 +552,76 @@ void PatchCanvas::paint (juce::Graphics& g)
             bool used = false; for (const auto& f : fs) if (f.tm == id && f.tp == i) used = true;
             int state = 0;
             if (drag == Drag::fuse) state = (fuseFrom.isOut && compatible (fuseType, ins[(size_t) i].type) && fuseFrom.m != id) ? 1 : 2;
-            drawJack (g, jackPos (id, i, false), ins[(size_t) i].type, used, state, hoverJack.m == id && hoverJack.port == i && ! hoverJack.isOut);
+            const auto c = jackPos (id, i, false);
+            drawJack (g, c, ins[(size_t) i].type, used, state, hoverJack.m == id && hoverJack.port == i && ! hoverJack.isOut);
+            if (ins[(size_t) i].type == Sig::Control && used) drawSignalBar (g, c, false, graph.peekIn (id, i));
         }
         for (int o = 0; o < (int) outs.size(); ++o)
         {
             bool used = false; for (const auto& f : fs) if (f.fm == id && f.fp == o) used = true;
             int state = 0;
             if (drag == Drag::fuse) state = (! fuseFrom.isOut && compatible (outs[(size_t) o].type, fuseType) && fuseFrom.m != id) ? 1 : 2;
-            drawJack (g, jackPos (id, o, true), outs[(size_t) o].type, used, state, hoverJack.m == id && hoverJack.port == o && hoverJack.isOut);
+            const auto c = jackPos (id, o, true);
+            drawJack (g, c, outs[(size_t) o].type, used, state, hoverJack.m == id && hoverJack.port == o && hoverJack.isOut);
+            if (outs[(size_t) o].type == Sig::Control && graph.isLive (id)) drawSignalBar (g, c, true, graph.peekOut (id, o));
         }
     }
     if (drag == Drag::fuse)
     {
         const auto w = toWorld (mouseNow);
         const auto from = jackPos (fuseFrom.m, fuseFrom.port, fuseFrom.isOut);
-        if (fuseFrom.isOut) drawCord (g, from, w, fuseType, true, true, now, 5); else drawCord (g, w, from, fuseType, true, true, now, 5);
+        if (fuseFrom.isOut) drawCord (g, from, w, fuseType, 0.0f, true, true, now, 5); else drawCord (g, w, from, fuseType, 0.0f, true, true, now, 5);
     }
     g.restoreState();
 
     if (graph.moduleCount() == 0)
     {
         g.setColour (P.dim); g.setFont (grimoire::italic (14.0f));
-        g.drawText ("An empty patch. Choose ADD for a module, or PATCHES for a starter.", getLocalBounds(), juce::Justification::centred);
+        g.drawText ("An empty patch. Choose ADD and drag a module in, or pick a preset for a starter.", getLocalBounds(), juce::Justification::centred);
     }
+}
+
+//==============================================================================
+// the words under the mouse
+juce::String PatchCanvas::getTooltip()
+{
+    const auto w = toWorld (getMouseXYRelative().toFloat());
+    const auto jh = hitJack (w);
+    if (jh.m >= 0)
+    {
+        const auto& list = jh.isOut ? graph.outsOf (jh.m) : graph.insOf (jh.m);
+        const auto& pd = list[(size_t) jh.port];
+        juce::String s = portName (jh.m, jh.port, jh.isOut) + (jh.isOut ? "  (output)" : "  (input)") + "\n" + sigWords (pd.type);
+        if (pd.type == Sig::Control) s << "\nNow " << signed2 (jh.isOut ? graph.peekOut (jh.m, jh.port) : graph.peekIn (jh.m, jh.port));
+        if (! jh.isOut)
+            for (const auto& f : graph.allFuses())
+                if (f.tm == jh.m && f.tp == jh.port) s << "\nFrom " << portName (f.fm, f.fp, true) << ", amount " << signed2 (graph.amount (f.tm, f.tp));
+        return s;
+    }
+    int km, kk;
+    if (hitKnob (w, km, kk))
+    {
+        auto* in = info (km); auto* m = graph.get (km);
+        if (in == nullptr || m == nullptr) return {};
+        const auto& pd = in->params[(size_t) kk];
+        const float v = m->param (kk);
+        const juce::String val = pd.names != nullptr ? juce::String (pd.names[stepOf (v, pd.nNames)]) : juce::String (juce::roundToInt (v * 100.0f)) + " %";
+        return juce::String (in->title) + " . " + pd.name + "   " + val + "\n" + paramHelp (in->type, kk) + "\nDrag to turn, double-click to reset.";
+    }
+    const int fi = hitFuse (w);
+    if (fi >= 0)
+    {
+        const auto f = graph.allFuses()[(size_t) fi];
+        const Sig t = graph.outsOf (f.fm)[(size_t) f.fp].type;
+        juce::String s = portName (f.fm, f.fp, true) + "  ->  " + portName (f.tm, f.tp, false) + "\n" + sigWords (t);
+        if (t == Sig::Audio || t == Sig::Control) s << "\nAmount " << signed2 (graph.amount (f.tm, f.tp)) << " (scroll over the fuse to change it; below 0 it turns the signal over)";
+        if (t == Sig::Control) s << "\nArriving now " << signed2 (graph.peekIn (f.tm, f.tp));
+        return s + "\nRight-click to remove.";
+    }
+    bool header = false;
+    const int cid = hitCard (w, header);
+    if (cid >= 0 && info (cid) != nullptr) return juce::String (info (cid)->title) + "\n" + blurbOf (info (cid)->type) + (graph.isLive (cid) ? "" : "\nNo road to an Out: it is doing nothing.");
+    return {};
 }
 
 //==============================================================================
@@ -458,7 +642,6 @@ void PatchCanvas::mouseDown (const juce::MouseEvent& e)
     const auto jh = hitJack (w);
     if (jh.m >= 0 && ! e.mods.isPopupMenu())
     {
-        // picking up the end of an input fuse moves it
         fuseFrom = jh; auto& list = jh.isOut ? graph.outsOf (jh.m) : graph.insOf (jh.m);
         fuseType = list[(size_t) jh.port].type;
         if (! jh.isOut)
@@ -481,9 +664,9 @@ void PatchCanvas::mouseDown (const juce::MouseEvent& e)
         z.erase (std::remove (z.begin(), z.end(), cid), z.end()); z.push_back (cid);
         if (e.mods.isPopupMenu())
         {
-            juce::PopupMenu m; m.addItem (1, "Remove this module"); if (info (cid)->type == "morse") m.addItem (2, "Edit the text...");
+            juce::PopupMenu m; m.setLookAndFeel (&lnf); m.addItem (1, "Remove this module"); if (info (cid)->type == "morse") m.addItem (2, "Edit the text...");
             juce::Component::SafePointer<PatchCanvas> self (this);
-            m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (juce::Rectangle<int> (e.getScreenX(), e.getScreenY(), 1, 1)),
+            m.showMenuAsync (menuOptions().withTargetScreenArea (juce::Rectangle<int> (e.getScreenX(), e.getScreenY(), 1, 1)),
                              [self, cid] (int r) { if (self == nullptr) return; if (r == 1) { self->graph.remove (cid); self->say ("Module removed."); } else if (r == 2) self->editText (cid); });
             return;
         }
@@ -504,7 +687,15 @@ void PatchCanvas::mouseDrag (const juce::MouseEvent& e)
     {
         case Drag::pan:  view.x = viewAt0.x + (e.position.x - dragScreen0.x); view.y = viewAt0.y + (e.position.y - dragScreen0.y); break;
         case Drag::card: { const auto w = toWorld (e.position); graph.setPos (dragM, cardAt0.x + w.x - dragWorld0.x, cardAt0.y + w.y - dragWorld0.y); break; }
-        case Drag::knob: if (auto* m = graph.get (dragM)) m->setParam (dragK, dragVal0 + (dragScreen0.y - e.position.y) / 150.0f); break;
+        case Drag::knob:
+            if (auto* m = graph.get (dragM))
+            {
+                float v = dragVal0 + (dragScreen0.y - e.position.y) / 150.0f;
+                if (auto* in = info (dragM); in != nullptr && in->params[(size_t) dragK].names != nullptr)        // a row of steps: it snaps
+                    { const int n = in->params[(size_t) dragK].nNames; v = stepValue (stepOf (juce::jlimit (0.0f, 1.0f, v), n), n); }
+                m->setParam (dragK, v);
+            }
+            break;
         default: break;
     }
     repaint();
@@ -532,7 +723,7 @@ void PatchCanvas::mouseDoubleClick (const juce::MouseEvent& e)
     int km, kk;
     if (hitKnob (w, km, kk))
     {
-        auto* in = info (km); if (in != nullptr) graph.get (km)->setParam (kk, in->params[(size_t) kk].def);   // back to the module's default
+        auto* in = info (km); if (in != nullptr) graph.get (km)->setParam (kk, in->params[(size_t) kk].def);
         return;
     }
     bool header = false;
@@ -544,6 +735,16 @@ void PatchCanvas::mouseDoubleClick (const juce::MouseEvent& e)
 
 void PatchCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& d)
 {
+    const int fi = e.mods.isCommandDown() ? -1 : hitFuse (toWorld (e.position));
+    if (fi >= 0)                                             // over a fuse: its amount, -1 to 1 in steps of 0.05
+    {
+        const auto f = graph.allFuses()[(size_t) fi];
+        const float step = e.mods.isShiftDown() ? 0.01f : 0.05f, cur = graph.amount (f.tm, f.tp);
+        const float nv = std::round ((cur + (d.deltaY > 0.0f ? step : (d.deltaY < 0.0f ? -step : 0.0f))) / step) * step;
+        graph.setAmount (f.tm, f.tp, nv);
+        say ("Amount " + signed2 (graph.amount (f.tm, f.tp)) + (graph.amount (f.tm, f.tp) < 0.0f ? "  (the signal is turned over)" : ""));
+        return;
+    }
     const float s2 = juce::jlimit (0.4f, 2.0f, view.s * std::exp (d.deltaY * 1.2f));
     view.x = e.position.x - (e.position.x - view.x) * (s2 / view.s);
     view.y = e.position.y - (e.position.y - view.y) * (s2 / view.s);
@@ -587,10 +788,29 @@ int PatchCanvas::addModuleAt (const std::string& type, juce::Point<float> world)
     return id;
 }
 
+juce::PopupMenu::Options PatchCanvas::menuOptions() const
+{
+    // menus draw inside the plugin window (in its own scale), not as separate system windows
+    return juce::PopupMenu::Options().withParentComponent (findParentComponentOfClass<sk::rite::Editor>());
+}
+
+void PatchCanvas::addAtMiddle (const std::string& type)
+{
+    const auto centre = toWorld ({ (float) getWidth() * 0.5f - kCardW * 0.5f * view.s, (float) getHeight() * 0.35f });
+    const float off = (float) (graph.moduleCount() % 5) * 14.0f;
+    addModuleAt (type, { centre.x + off, centre.y + off });
+}
+
+void PatchCanvas::dropModule (const std::string& type, juce::Point<int> localPos)
+{
+    const auto w = toWorld (localPos.toFloat());
+    addModuleAt (type, { w.x - kCardW * 0.5f, w.y - kHead * 0.5f });
+}
+
 void PatchCanvas::dropMenu (juce::Point<float> screen, const JackHit& from)
 {
     struct Item { std::string type; int port; };
-    std::vector<Item> items; juce::PopupMenu m; m.addSectionHeader ("Add and connect");
+    std::vector<Item> items; juce::PopupMenu m; m.setLookAndFeel (&lnf); m.addSectionHeader ("Add and connect");
     const Sig t = fuseType;
     for (const auto& type : moduleTypes())
     {
@@ -603,7 +823,7 @@ void PatchCanvas::dropMenu (juce::Point<float> screen, const JackHit& from)
     if (items.empty()) { say ("Nothing fits there."); return; }
     const auto world = toWorld (screen);
     juce::Component::SafePointer<PatchCanvas> self (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (juce::Rectangle<int> ((int) (getScreenX() + screen.x), (int) (getScreenY() + screen.y), 1, 1)),
+    m.showMenuAsync (menuOptions().withTargetScreenArea (juce::Rectangle<int> ((int) (getScreenX() + screen.x), (int) (getScreenY() + screen.y), 1, 1)),
                      [self, items, from, world] (int r)
                      {
                          if (self == nullptr || r <= 0 || r > (int) items.size()) return;
@@ -612,20 +832,6 @@ void PatchCanvas::dropMenu (juce::Point<float> screen, const JackHit& from)
                          if (id < 0) return;
                          self->tryConnect (from, { id, it.port, ! from.isOut });
                      });
-}
-
-void PatchCanvas::addMenu (juce::Component* anchor)
-{
-    juce::PopupMenu m; const auto types = moduleTypes();
-    for (size_t i = 0; i < types.size(); ++i) { auto t = makeModule (types[i]); if (t) m.addItem ((int) i + 1, juce::String (t->title()) + "   " + tagline (types[i])); }
-    const auto centre = toWorld ({ (float) getWidth() * 0.5f - kCardW * 0.5f * view.s, (float) getHeight() * 0.4f });
-    juce::Component::SafePointer<PatchCanvas> self (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor), [self, types, centre] (int r)
-    {
-        if (self == nullptr || r <= 0) return;
-        const float off = (float) (self->graph.moduleCount() % 5) * 14.0f;
-        self->addModuleAt (types[(size_t) r - 1], { centre.x + off, centre.y + off });
-    });
 }
 
 void PatchCanvas::copyPatch() { juce::SystemClipboard::copyTextToClipboard (graph.saveText()); say ("The patch is on the clipboard."); }
@@ -639,60 +845,9 @@ void PatchCanvas::pastePatch()
 
 void PatchCanvas::clearPatch() { graph.removeAll(); say ("Patch cleared."); }
 
-void PatchCanvas::patchMenu (juce::Component* anchor)
-{
-    juce::PopupMenu m; m.addSectionHeader ("Starter patches");
-    for (size_t i = 0; i < starters().size(); ++i) m.addItem ((int) i + 1, juce::String (starters()[i].name) + "   " + starters()[i].about);
-    m.addSeparator();
-    m.addItem (100, "Clear the patch");
-    m.addItem (101, "Copy the patch as text");
-    m.addItem (102, "Paste a patch from text");
-    juce::Component::SafePointer<PatchCanvas> self (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor), [self] (int r)
-    {
-        if (self == nullptr || r <= 0) return;
-        if (r <= (int) starters().size()) { loadStarter (self->graph, r - 1); self->refreshInfo(); self->fit(); self->say (juce::String ("Loaded: ") + starters()[(size_t) r - 1].name); }
-        else if (r == 100) self->clearPatch();
-        else if (r == 101) self->copyPatch();
-        else if (r == 102) self->pastePatch();
-    });
-}
-
-void PatchCanvas::fuseMenu (juce::Component* anchor)
-{
-    juce::PopupMenu m;
-    const auto fs = graph.allFuses();
-    m.addSectionHeader (fs.empty() ? "No fuses yet" : "Choose a fuse to remove it");
-    for (size_t i = 0; i < fs.size(); ++i)
-        m.addItem ((int) i + 1, portName (fs[i].fm, fs[i].fp, true) + "  ->  " + portName (fs[i].tm, fs[i].tp, false));
-    m.addSeparator(); m.addItem (1000, "Connect two jacks...");
-    juce::Component::SafePointer<PatchCanvas> self (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor), [self, fs, anchor] (int r)
-    {
-        if (self == nullptr || r <= 0) return;
-        if (r <= (int) fs.size()) { self->graph.disconnect (fs[(size_t) r - 1].tm, fs[(size_t) r - 1].tp); self->say ("Fuse removed."); return; }
-        // step one: an output
-        std::vector<JackHit> outs; juce::PopupMenu a; a.addSectionHeader ("From which output?");
-        for (int id : self->graph.ids()) for (int o = 0; o < (int) self->graph.outsOf (id).size(); ++o) { outs.push_back ({ id, o, true }); a.addItem ((int) outs.size(), self->portName (id, o, true)); }
-        a.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor), [self, outs, anchor] (int ro)
-        {
-            if (self == nullptr || ro <= 0 || ro > (int) outs.size()) return;
-            const auto from = outs[(size_t) ro - 1]; const Sig t = self->graph.outsOf (from.m)[(size_t) from.port].type;
-            std::vector<JackHit> ins; juce::PopupMenu b; b.addSectionHeader ("To which input?");
-            for (int id : self->graph.ids()) for (int i = 0; i < (int) self->graph.insOf (id).size(); ++i)
-                if (id != from.m && compatible (t, self->graph.insOf (id)[(size_t) i].type)) { ins.push_back ({ id, i, false }); b.addItem ((int) ins.size(), self->portName (id, i, false)); }
-            b.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor), [self, from, ins] (int ri)
-            {
-                if (self == nullptr || ri <= 0 || ri > (int) ins.size()) return;
-                self->tryConnect (from, ins[(size_t) ri - 1]);
-            });
-        });
-    });
-}
-
 void PatchCanvas::slotMenu (juce::Component* anchor)
 {
-    juce::PopupMenu m;
+    juce::PopupMenu m; m.setLookAndFeel (&lnf);
     if (lastM < 0 || info (lastM) == nullptr) m.addSectionHeader ("Turn a dial first, then choose a Slot");
     else m.addSectionHeader ("Give " + juce::String (info (lastM)->title) + " . " + info (lastM)->params[(size_t) lastK].name + " to:");
     for (int s = 0; s < kSlots; ++s)
@@ -704,7 +859,7 @@ void PatchCanvas::slotMenu (juce::Component* anchor)
     }
     m.addSeparator(); m.addItem (100, "Clear every Slot");
     juce::Component::SafePointer<PatchCanvas> self (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (anchor), [self] (int r)
+    m.showMenuAsync (menuOptions().withTargetComponent (anchor), [self] (int r)
     {
         if (self == nullptr || r <= 0) return;
         if (r == 100) { for (int s = 0; s < kSlots; ++s) self->graph.assignSlot (s, -1, -1); self->say ("Slots cleared."); return; }
@@ -717,6 +872,7 @@ void PatchCanvas::editText (int id)
 {
     auto* m = graph.get (id); if (m == nullptr) return;
     auto* w = new juce::AlertWindow ("Morse", "Type the word or words to send. Letters and numbers are sent; a space is a word gap.", juce::MessageBoxIconType::NoIcon, this);
+    w->setLookAndFeel (&lnf);
     w->addTextEditor ("text", juce::String (m->getText()));
     w->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
     w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
@@ -732,6 +888,7 @@ void PatchCanvas::editText (int id)
         if (self == nullptr || r != 1) return;
         if (auto* mod = self->graph.get (id)) mod->setText (w->getTextEditorContents ("text").toStdString());
     };
+    if (auto* ed = findParentComponentOfClass<sk::rite::Editor>()) { ed->addAndMakeVisible (w); w->setCentrePosition (ed->getLocalBounds().getCentre()); }
     w->enterModalState (true, cb, true);
 }
 
@@ -751,20 +908,352 @@ void PatchCanvas::fit()
 }
 
 //==============================================================================
+// the sidebar
+Sidebar::Sidebar() { setTitle ("Modules"); setDescription ("Every module: drag one into the patch, or click it to add it."); }
+
+int Sidebar::cardAt (juce::Point<int> p) const
+{
+    if (p.y < 34) return -1;
+    const int i = (p.y - 34 + scroll) / kCard;
+    return i >= 0 && i < (int) moduleDocs().size() ? i : -1;
+}
+
+void Sidebar::paint (juce::Graphics& g)
+{
+    const auto& P = pal();
+    const auto b = getLocalBounds().toFloat();
+    g.setColour (P.panel.darker (0.2f)); g.fillRoundedRectangle (b, 3.0f);
+    g.setColour (P.line); g.drawRoundedRectangle (b.reduced (0.5f), 3.0f, 1.0f);
+    g.setColour (P.accent); g.setFont (cinzel (10.0f).withExtraKerningFactor (0.2f));
+    g.drawText ("MODULES   .   DRAG ONE IN", 12, 8, getWidth() - 24, 18, juce::Justification::centredLeft, false);
+    g.setColour (P.line); g.fillRect (10, 30, getWidth() - 20, 1);
+    juce::Graphics::ScopedSaveState ss (g);
+    g.reduceClipRegion (juce::Rectangle<int> (1, 32, getWidth() - 2, getHeight() - 34));
+    const auto& docs = moduleDocs();
+    for (int i = 0; i < (int) docs.size(); ++i)
+    {
+        const int y = 34 + i * kCard - scroll;
+        if (y + kCard < 32 || y > getHeight()) continue;
+        const juce::Rectangle<float> card (8.0f, (float) y + 2.0f, (float) getWidth() - 16.0f, (float) kCard - 5.0f);
+        g.setColour (i == hover ? P.line.brighter (0.1f) : P.bg.withAlpha (0.55f)); g.fillRoundedRectangle (card, 3.0f);
+        g.setColour (i == hover ? P.accent : P.line); g.drawRoundedRectangle (card, 3.0f, 1.0f);
+        drawModuleArt (g, docs[(size_t) i].type, { card.getX() + 5.0f, card.getY() + 5.0f, 64.0f, card.getHeight() - 10.0f });
+        g.setColour (P.ink); g.setFont (cinzel (11.0f).withExtraKerningFactor (0.1f));
+        g.drawText (titleOf (docs[(size_t) i].type).toUpperCase(), (int) card.getX() + 76, (int) card.getY() + 5, (int) card.getWidth() - 82, 14, juce::Justification::centredLeft, false);
+        g.setColour (P.dim); g.setFont (grimoire::italic (10.0f));
+        g.drawFittedText (docs[(size_t) i].blurb, juce::Rectangle<int> ((int) card.getX() + 76, (int) card.getY() + 21, (int) card.getWidth() - 82, (int) card.getHeight() - 24), juce::Justification::topLeft, 3, 0.9f);
+    }
+    // a slim scroll bar
+    const int total = (int) docs.size() * kCard, view = getHeight() - 34;
+    if (total > view)
+    {
+        const float th = (float) view * (float) view / (float) total, ty = 34.0f + (float) scroll / (float) (total - view) * ((float) view - th);
+        g.setColour (P.accent.withAlpha (0.5f)); g.fillRoundedRectangle ((float) getWidth() - 5.0f, ty, 2.5f, th, 1.2f);
+    }
+}
+
+void Sidebar::mouseMove (const juce::MouseEvent& e) { const int c = cardAt (e.getPosition()); if (c != hover) { hover = c; repaint(); } }
+
+void Sidebar::mouseDown (const juce::MouseEvent& e) { down = cardAt (e.getPosition()); dragging = false; }
+
+void Sidebar::mouseDrag (const juce::MouseEvent& e)
+{
+    if (down < 0) return;
+    if (! dragging && e.getDistanceFromDragStart() > 5) dragging = true;
+    if (dragging && onDrag) onDrag (moduleDocs()[(size_t) down].type, e.getScreenPosition());
+}
+
+void Sidebar::mouseUp (const juce::MouseEvent& e)
+{
+    if (down >= 0)
+    {
+        const std::string type = moduleDocs()[(size_t) down].type;
+        if (dragging) { if (onDrop) onDrop (type, e.getScreenPosition()); }
+        else if (onPick) onPick (type);
+    }
+    down = -1; dragging = false;
+}
+
+void Sidebar::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& d)
+{
+    const int total = (int) moduleDocs().size() * kCard, view = getHeight() - 34;
+    scroll = juce::jlimit (0, std::max (0, total - view), scroll - juce::roundToInt (d.deltaY * 260.0f));
+    repaint();
+}
+
+void DragGhost::paint (juce::Graphics& g)
+{
+    const auto& P = pal();
+    const auto b = getLocalBounds().toFloat().reduced (2.0f);
+    g.setColour (P.panel.withAlpha (0.94f)); g.fillRoundedRectangle (b, 3.0f);
+    g.setColour (P.accent); g.drawRoundedRectangle (b, 3.0f, 1.4f);
+    drawModuleArt (g, type, { b.getX() + 5.0f, b.getY() + 5.0f, 64.0f, b.getHeight() - 10.0f });
+    g.setColour (P.ink); g.setFont (cinzel (12.0f).withExtraKerningFactor (0.12f));
+    g.drawText (titleOf (type).toUpperCase(), (int) b.getX() + 76, (int) b.getY(), (int) b.getWidth() - 80, (int) b.getHeight(), juce::Justification::centredLeft, false);
+}
+
+//==============================================================================
+// the fuse matrix
+MatrixPanel::MatrixPanel (cfl::Graph& g, ConflagrationLnf& look) : graph (g), lnf (look)
+{
+    setWantsKeyboardFocus (true);
+    setTitle ("Fuse matrix");
+    setDescription ("Every output against every input. Arrow keys move, Enter makes or removes a fuse, plus and minus change its amount, zero sets it to one.");
+}
+
+void MatrixPanel::rebuild()
+{
+    outs.clear(); ins.clear(); titles.clear();
+    for (int id : graph.ids())
+    {
+        if (auto* m = graph.get (id)) titles[id] = m->title();
+        for (int o = 0; o < (int) graph.outsOf (id).size(); ++o) outs.push_back ({ id, o });
+        for (int i = 0; i < (int) graph.insOf (id).size(); ++i) ins.push_back ({ id, i });
+    }
+    version = graph.patchVersion();
+    curRow = juce::jlimit (0, std::max (0, (int) outs.size() - 1), curRow);
+    curCol = juce::jlimit (0, std::max (0, (int) ins.size() - 1), curCol);
+}
+
+juce::Rectangle<int> MatrixPanel::gridArea() const { return { kRowHead, kTop + kColHead, getWidth() - kRowHead - 14, getHeight() - kTop - kColHead - kBottom }; }
+
+bool MatrixPanel::cellAt (juce::Point<int> p, int& row, int& col) const
+{
+    const auto a = gridArea();
+    if (! a.contains (p)) return false;
+    col = (p.x - a.getX() + scrollX) / kCell; row = (p.y - a.getY() + scrollY) / kCell;
+    return row >= 0 && row < (int) outs.size() && col >= 0 && col < (int) ins.size();
+}
+
+void MatrixPanel::toggle (int row, int col)
+{
+    const auto o = outs[(size_t) row], in = ins[(size_t) col];
+    bool has = false; for (const auto& f : graph.allFuses()) if (f.tm == in.m && f.tp == in.p && f.fm == o.m && f.fp == o.p) has = true;
+    if (has) graph.disconnect (in.m, in.p); else graph.connect (o.m, o.p, in.m, in.p);
+}
+
+void MatrixPanel::setAmount (int row, int col, float a)
+{
+    const auto o = outs[(size_t) row], in = ins[(size_t) col];
+    for (const auto& f : graph.allFuses()) if (f.tm == in.m && f.tp == in.p && f.fm == o.m && f.fp == o.p) { graph.setAmount (in.m, in.p, std::round (a * 100.0f) / 100.0f); return; }
+}
+
+void MatrixPanel::paint (juce::Graphics& g)
+{
+    if (version != graph.patchVersion()) rebuild();
+    const auto& P = pal();
+    const auto b = getLocalBounds().toFloat();
+    g.setColour (P.panel.darker (0.25f)); g.fillRoundedRectangle (b, 3.0f);
+    g.setGradientFill (juce::ColourGradient (P.glow.withAlpha (0.08f), b.getCentreX(), 0.0f, P.bg.withAlpha (0.0f), b.getCentreX(), b.getHeight(), true));
+    g.fillRoundedRectangle (b, 3.0f);
+    g.setColour (P.accent.withAlpha (0.7f)); g.drawRoundedRectangle (b.reduced (0.5f), 3.0f, 1.0f);
+    giltCorners (g, b, 9.0f, P.accent2.withAlpha (0.7f));
+    g.setColour (P.ink); g.setFont (cinzel (15.0f).withExtraKerningFactor (0.18f));
+    g.drawText ("THE FUSES", 18, 10, 200, 24, juce::Justification::centredLeft, false);
+    g.setColour (P.dim); g.setFont (grimoire::italic (11.0f));
+    g.drawText ("each output down the side, each input along the top; a dot is a fuse and its size is the amount; a ring with a minus is a negative amount; the colour is the signal now, warm above zero and blue below", 140, 14, getWidth() - 200, 18, juce::Justification::centredLeft, true);
+    const auto cr = closeRect().toFloat();
+    g.setColour (P.line); g.drawEllipse (cr.reduced (1.0f), 1.2f); g.setColour (P.accent2);
+    g.drawLine (cr.getX() + 8, cr.getY() + 8, cr.getRight() - 8, cr.getBottom() - 8, 1.5f); g.drawLine (cr.getRight() - 8, cr.getY() + 8, cr.getX() + 8, cr.getBottom() - 8, 1.5f);
+
+    const auto a = gridArea();
+    std::map<std::pair<int, int>, int> fuseAt;                                   // (target module, input) -> output row
+    for (const auto& f : graph.allFuses())
+        for (int r = 0; r < (int) outs.size(); ++r) if (outs[(size_t) r].m == f.fm && outs[(size_t) r].p == f.fp) fuseAt[{ f.tm, f.tp }] = r;
+
+    juce::Graphics::ScopedSaveState ss (g);
+    // the labels
+    {
+        juce::Graphics::ScopedSaveState s2 (g);
+        g.reduceClipRegion (juce::Rectangle<int> (0, a.getY(), kRowHead, a.getHeight()));
+        for (int r = 0; r < (int) outs.size(); ++r)
+        {
+            const int y = a.getY() + r * kCell - scrollY;
+            if (y + kCell < a.getY() || y > a.getBottom()) continue;
+            const auto t = graph.outsOf (outs[(size_t) r].m)[(size_t) outs[(size_t) r].p].type;
+            g.setColour (r == hoverRow || r == curRow ? P.glow.withAlpha (0.14f) : juce::Colours::transparentBlack); g.fillRect (8, y, kRowHead - 12, kCell);
+            g.setColour (sigCol (t)); g.fillEllipse (14.0f, (float) y + 7.0f, 8.0f, 8.0f);
+            g.setColour (r == curRow ? P.ink : P.dim); g.setFont (cinzel (9.0f).withExtraKerningFactor (0.06f));
+            g.drawText ((juce::String (titles[outs[(size_t) r].m]) + " . " + graph.outsOf (outs[(size_t) r].m)[(size_t) outs[(size_t) r].p].name).toUpperCase(), 28, y, kRowHead - 34, kCell, juce::Justification::centredLeft, true);
+        }
+    }
+    {
+        juce::Graphics::ScopedSaveState s2 (g);
+        g.reduceClipRegion (juce::Rectangle<int> (a.getX(), kTop, a.getWidth(), kColHead));
+        for (int c = 0; c < (int) ins.size(); ++c)
+        {
+            const int x = a.getX() + c * kCell - scrollX;
+            if (x + kCell < a.getX() || x > a.getRight()) continue;
+            const auto t = graph.insOf (ins[(size_t) c].m)[(size_t) ins[(size_t) c].p].type;
+            g.setColour (c == hoverCol || c == curCol ? P.glow.withAlpha (0.14f) : juce::Colours::transparentBlack); g.fillRect (x, kTop + 4, kCell, kColHead - 6);
+            g.setColour (sigCol (t)); g.fillEllipse ((float) x + 7.0f, (float) kTop + (float) kColHead - 16.0f, 8.0f, 8.0f);
+            juce::Graphics::ScopedSaveState s3 (g);
+            g.addTransform (juce::AffineTransform::rotation (-kPi * 0.5f, (float) x + (float) kCell * 0.5f, (float) kTop + (float) kColHead - 20.0f));
+            g.setColour (c == curCol ? P.ink : P.dim); g.setFont (cinzel (9.0f).withExtraKerningFactor (0.06f));
+            g.drawText ((juce::String (titles[ins[(size_t) c].m]) + " . " + graph.insOf (ins[(size_t) c].m)[(size_t) ins[(size_t) c].p].name).toUpperCase(),
+                        (int) ((float) x + (float) kCell * 0.5f), (int) ((float) kTop + (float) kColHead - 20.0f - (float) kCell * 0.5f), kColHead - 26, kCell, juce::Justification::centredLeft, true);
+        }
+    }
+    // the grid
+    {
+        juce::Graphics::ScopedSaveState s2 (g);
+        g.reduceClipRegion (a);
+        for (int r = 0; r < (int) outs.size(); ++r)
+            for (int c = 0; c < (int) ins.size(); ++c)
+            {
+                const int x = a.getX() + c * kCell - scrollX, y = a.getY() + r * kCell - scrollY;
+                if (x + kCell < a.getX() || x > a.getRight() || y + kCell < a.getY() || y > a.getBottom()) continue;
+                const auto o = outs[(size_t) r], in = ins[(size_t) c];
+                const auto ot = graph.outsOf (o.m)[(size_t) o.p].type, it = graph.insOf (in.m)[(size_t) in.p].type;
+                const bool ok = o.m != in.m && compatible (ot, it);
+                const juce::Rectangle<float> cell ((float) x, (float) y, (float) kCell, (float) kCell);
+                g.setColour (P.line.withAlpha (r == hoverRow || c == hoverCol ? 0.7f : 0.3f)); g.drawRect (cell, 1.0f);
+                if (r == curRow && c == curCol) { g.setColour (P.accent); g.drawRect (cell.reduced (1.0f), 1.5f); }
+                auto fit = fuseAt.find ({ in.m, in.p });
+                const bool fused = fit != fuseAt.end() && fit->second == r;
+                if (fused)
+                {
+                    const float amt = graph.amount (in.m, in.p);
+                    const bool live = graph.isLive (o.m);
+                    const float rad = 3.5f + 5.5f * std::abs (amt);
+                    auto col = sigCol (ot);
+                    if (ot == Sig::Control) { const float v = graph.peekIn (in.m, in.p); col = (v >= 0.0f ? sigCol (Sig::Control) : juce::Colour (0xff7d8cff)); }
+                    if (live) sk::rite::glow (g, cell.getCentre(), rad * 2.4f, col, 0.5f);
+                    if (amt >= 0.0f) { g.setColour (col.withAlpha (live ? 1.0f : 0.5f)); g.fillEllipse (cell.getCentreX() - rad, cell.getCentreY() - rad, rad * 2.0f, rad * 2.0f); }
+                    else
+                    {
+                        g.setColour (juce::Colour (0xff7d8cff).withAlpha (live ? 1.0f : 0.5f)); g.drawEllipse (cell.getCentreX() - rad, cell.getCentreY() - rad, rad * 2.0f, rad * 2.0f, 1.8f);
+                        g.drawLine (cell.getCentreX() - rad * 0.55f, cell.getCentreY(), cell.getCentreX() + rad * 0.55f, cell.getCentreY(), 1.8f);
+                    }
+                }
+                else if (ok) { g.setColour (P.dim.withAlpha (0.25f)); g.drawEllipse (cell.getCentreX() - 2.5f, cell.getCentreY() - 2.5f, 5.0f, 5.0f, 1.0f); }
+                else { g.setColour (P.line.withAlpha (0.5f)); g.fillRect (cell.getCentreX() - 1.0f, cell.getCentreY() - 1.0f, 2.0f, 2.0f); }
+            }
+    }
+    // the line under the grid: what the cell under the pointer (or the cursor) is
+    const int rr = hoverRow >= 0 ? hoverRow : curRow, cc = hoverCol >= 0 ? hoverCol : curCol;
+    juce::String note = outs.empty() || ins.empty() ? "No modules yet." : "";
+    if (rr >= 0 && rr < (int) outs.size() && cc >= 0 && cc < (int) ins.size())
+    {
+        const auto o = outs[(size_t) rr], in = ins[(size_t) cc];
+        const auto ot = graph.outsOf (o.m)[(size_t) o.p].type, it = graph.insOf (in.m)[(size_t) in.p].type;
+        note = juce::String (titles[o.m]) + " . " + graph.outsOf (o.m)[(size_t) o.p].name + "   ->   " + titles[in.m] + " . " + graph.insOf (in.m)[(size_t) in.p].name + "      ";
+        bool fused = false;
+        for (const auto& f : graph.allFuses()) if (f.tm == in.m && f.tp == in.p && f.fm == o.m && f.fp == o.p) fused = true;
+        if (fused) note << "amount " << signed2 (graph.amount (in.m, in.p)) << (ot == Sig::Control ? "      now " + signed2 (graph.peekIn (in.m, in.p)) : juce::String())
+                        << "      (drag up or down, or scroll, to change it; Backspace removes it)";
+        else if (o.m == in.m) note << "a module cannot feed itself";
+        else if (! compatible (ot, it)) note << "a " << sigName (ot) << " fuse cannot feed a " << sigName (it) << " jack";
+        else note << "click to burn a fuse";
+    }
+    g.setColour (P.dim); g.setFont (mono (10.5f, 0.0f));
+    g.drawText (note, 18, getHeight() - kBottom + 4, getWidth() - 36, 20, juce::Justification::centredLeft, true);
+}
+
+void MatrixPanel::mouseMove (const juce::MouseEvent& e)
+{
+    int r = -1, c = -1; cellAt (e.getPosition(), r, c);
+    if (r != hoverRow || c != hoverCol) { hoverRow = r; hoverCol = c; repaint(); }
+}
+
+void MatrixPanel::mouseDown (const juce::MouseEvent& e)
+{
+    grabKeyboardFocus();
+    if (closeRect().contains (e.getPosition())) { if (onClose) onClose(); return; }
+    int r, c;
+    if (! cellAt (e.getPosition(), r, c)) return;
+    curRow = r; curCol = c;
+    const auto o = outs[(size_t) r], in = ins[(size_t) c];
+    bool fused = false; for (const auto& f : graph.allFuses()) if (f.tm == in.m && f.tp == in.p && f.fm == o.m && f.fp == o.p) fused = true;
+    if (e.mods.isPopupMenu()) { if (fused) graph.setAmount (in.m, in.p, 1.0f); repaint(); return; }
+    if (fused) { dragging = true; dragAmount0 = graph.amount (in.m, in.p); dragFrom = e.getPosition(); }
+    else if (o.m != in.m && compatible (graph.outsOf (o.m)[(size_t) o.p].type, graph.insOf (in.m)[(size_t) in.p].type)) toggle (r, c);
+    repaint();
+}
+
+void MatrixPanel::mouseDrag (const juce::MouseEvent& e)
+{
+    if (dragging) setAmount (curRow, curCol, juce::jlimit (-1.0f, 1.0f, dragAmount0 + (float) (dragFrom.y - e.y) / 60.0f));
+    repaint();
+}
+
+void MatrixPanel::mouseUp (const juce::MouseEvent&) { dragging = false; }
+
+void MatrixPanel::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    int r, c;
+    if (cellAt (e.getPosition(), r, c)) { const auto o = outs[(size_t) r], in = ins[(size_t) c]; for (const auto& f : graph.allFuses()) if (f.tm == in.m && f.tp == in.p && f.fm == o.m && f.fp == o.p) { graph.disconnect (in.m, in.p); break; } }
+    repaint();
+}
+
+void MatrixPanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& d)
+{
+    int r, c;
+    if (cellAt (e.getPosition(), r, c))
+    {
+        const auto o = outs[(size_t) r], in = ins[(size_t) c];
+        for (const auto& f : graph.allFuses()) if (f.tm == in.m && f.tp == in.p && f.fm == o.m && f.fp == o.p)
+        { graph.setAmount (in.m, in.p, juce::jlimit (-1.0f, 1.0f, std::round ((graph.amount (in.m, in.p) + (d.deltaY > 0 ? 0.05f : -0.05f)) * 20.0f) / 20.0f)); repaint(); return; }
+    }
+    const auto a = gridArea();
+    if (e.mods.isShiftDown()) scrollX = juce::jlimit (0, std::max (0, (int) ins.size() * kCell - a.getWidth()), scrollX - juce::roundToInt (d.deltaY * 160.0f));
+    else scrollY = juce::jlimit (0, std::max (0, (int) outs.size() * kCell - a.getHeight()), scrollY - juce::roundToInt (d.deltaY * 160.0f));
+    repaint();
+}
+
+bool MatrixPanel::keyPressed (const juce::KeyPress& k)
+{
+    if (outs.empty() || ins.empty()) return false;
+    if (k == juce::KeyPress::escapeKey) { if (onClose) onClose(); return true; }
+    if (k == juce::KeyPress::upKey) curRow = std::max (0, curRow - 1);
+    else if (k == juce::KeyPress::downKey) curRow = std::min ((int) outs.size() - 1, curRow + 1);
+    else if (k == juce::KeyPress::leftKey) curCol = std::max (0, curCol - 1);
+    else if (k == juce::KeyPress::rightKey) curCol = std::min ((int) ins.size() - 1, curCol + 1);
+    else if (k == juce::KeyPress::returnKey || k == juce::KeyPress::spaceKey) toggle (curRow, curCol);
+    else if (k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey) { const auto in = ins[(size_t) curCol]; const auto o = outs[(size_t) curRow]; for (const auto& f : graph.allFuses()) if (f.tm == in.m && f.tp == in.p && f.fm == o.m && f.fp == o.p) { graph.disconnect (in.m, in.p); break; } }
+    else if (k.getTextCharacter() == '+' || k.getTextCharacter() == '=' || k.getTextCharacter() == '-' || k.getTextCharacter() == '0')
+    {
+        const auto in = ins[(size_t) curCol]; const auto o = outs[(size_t) curRow];
+        const float cur = graph.amount (in.m, in.p);
+        setAmount (curRow, curCol, k.getTextCharacter() == '0' ? 1.0f : juce::jlimit (-1.0f, 1.0f, cur + (k.getTextCharacter() == '-' ? -0.1f : 0.1f)));
+        juce::ignoreUnused (o);
+    }
+    else return false;
+    // keep the cursor in view
+    const auto a = gridArea();
+    if (curCol * kCell < scrollX) scrollX = curCol * kCell; else if ((curCol + 1) * kCell > scrollX + a.getWidth()) scrollX = (curCol + 1) * kCell - a.getWidth();
+    if (curRow * kCell < scrollY) scrollY = curRow * kCell; else if ((curRow + 1) * kCell > scrollY + a.getHeight()) scrollY = (curRow + 1) * kCell - a.getHeight();
+    repaint();
+    return true;
+}
+
+//==============================================================================
 ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
-    : sk::rite::Editor (p, { "Conflagration", kAbout, drawMark, 900, 610 }), typed (p), canvas (p.engineForUi().graph())
+    : sk::rite::Editor (p, { "Conflagration", kAbout, drawMark, 900, 610 }), typed (p), canvas (p.engineForUi().graph(), lnf), sidebar(), matrix (p.engineForUi().graph(), lnf)
 {
     addAndMakeVisible (canvas);
     canvas.toBack();
+    addChildComponent (sidebar);
+    addChildComponent (matrix);
+    addChildComponent (ghost);
+
+    sidebar.onPick = [this] (const std::string& t) { canvas.addAtMiddle (t); };
+    sidebar.onDrag = [this] (const std::string& t, juce::Point<int> s) { showGhost (t, s); };
+    sidebar.onDrop = [this] (const std::string& t, juce::Point<int> s) { endDrag (t, s); };
+    matrix.onClose = [this] { matrix.setVisible (false); if (buttons.size() > 1) buttons[1]->setToggleState (false, juce::dontSendNotification); canvas.grabKeyboardFocus(); };
 
     // the bottom row: the same big buttons as the other rites
-    auto* add = button ("ADD", [this] { canvas.addMenu (buttons[0].get()); });
-    add->setTooltip ("Add a module to the canvas");
-    auto* patches = button ("PATCHES", [this] { canvas.patchMenu (buttons[1].get()); });
-    patches->setTooltip ("Six starter patches; copy or paste the patch as text");
-    auto* fuses = button ("FUSES", [this] { canvas.fuseMenu (buttons[2].get()); });
-    fuses->setTooltip ("List the fuses (choose one to remove it) or connect two jacks from menus: the way without a mouse");
-    auto* slots = button ("SLOTS", [this] { canvas.slotMenu (buttons[3].get()); });
+    auto* add = button ("ADD", [this]
+    {
+        sidebarOpen = ! sidebarOpen; sidebar.setVisible (sidebarOpen); buttons[0]->setToggleState (sidebarOpen, juce::dontSendNotification); resized(); if (sidebarOpen) canvas.fit();
+    });
+    add->setTooltip ("A sidebar with a picture of every module: drag one into the patch, or click it");
+    auto* fuses = button ("FUSES", [this]
+    {
+        const bool show = ! matrix.isVisible(); matrix.setVisible (show); buttons[1]->setToggleState (show, juce::dontSendNotification); if (show) { matrix.toFront (false); matrix.grabKeyboardFocus(); }
+    });
+    fuses->setTooltip ("The matrix of every fuse: see the whole flow, and set each fuse's amount, below or above zero");
+    auto* slots = button ("SLOTS", [this] { canvas.slotMenu (buttons[2].get()); });
     slots->setTooltip ("Give the dial you touched last to one of the 16 host automation Slots");
     auto* fitB = button ("FIT", [this] { canvas.fit(); });
     fitB->setTooltip ("Fit the whole patch in the window");
@@ -777,10 +1266,32 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     canvas.fit();
 }
 
+ConflagrationEditor::~ConflagrationEditor() = default;
+
 void ConflagrationEditor::resized()
 {
     sk::rite::Editor::resized();
-    canvas.setBounds (stageR);
+    auto r = stageR;
+    if (sidebarOpen) { sidebar.setBounds (r.removeFromLeft (238)); r.removeFromLeft (6); }
+    canvas.setBounds (r);
+    matrix.setBounds (stageR);
+}
+
+void ConflagrationEditor::tick() {}
+
+void ConflagrationEditor::showGhost (const std::string& type, juce::Point<int> screen)
+{
+    ghost.type = type;
+    ghost.setSize (228, 56);
+    ghost.setCentrePosition (getLocalPoint (nullptr, screen));
+    ghost.setVisible (true); ghost.toFront (false); ghost.repaint();
+}
+
+void ConflagrationEditor::endDrag (const std::string& type, juce::Point<int> screen)
+{
+    ghost.setVisible (false);
+    const auto local = canvas.getLocalPoint (nullptr, screen);
+    if (canvas.getLocalBounds().contains (local)) canvas.dropModule (type, local);
 }
 
 void ConflagrationEditor::status (juce::String& s) { s = canvas.statusText(); }

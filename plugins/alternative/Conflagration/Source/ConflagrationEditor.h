@@ -2,19 +2,45 @@
 
 // Conflagration's window: the family's Rite frame (title, preset bar, settings drawer, help, credit line, scaling), wide, with a patch
 // canvas in the middle: module cards joined by fuses.
-//   drag from a jack to a jack to burn a fuse; drop on empty space to add a module that fits; right-click or double-click a fuse to remove it;
-//   drag a card by its header; turn a dial by dragging it (double-click resets it); drag empty space to pan, scroll to zoom.
-// The buttons under the canvas are the keyboard route: ADD, PATCHES, FUSES (list, remove, connect), SLOTS, FIT.
+//   ADD opens a sidebar with a picture of every module: drag one into the canvas (or click it to add it at the middle).
+//   FUSES opens the matrix: every output down the side, every input along the top, a dot where a fuse runs, its size and sign the amount.
+//   SLOTS gives the dial you touched last to a host automation Slot. FIT fits the patch in the window.
+//   On the canvas: drag from a jack to a jack to burn a fuse; drop on empty space to add a module that fits; right-click or double-click a
+//   fuse to remove it; scroll over a fuse to change its amount (it can be negative); drag a card by its head; turn a dial by dragging it
+//   (double-click resets it); double-click a Morse card to type its word; drag empty space to pan; scroll to zoom. Hover for what things do.
 
 #include "ConflagrationProcessor.h"
 #include "SkRite.h"
 #include <map>
 
 //==============================================================================
-class PatchCanvas : public juce::Component, private juce::Timer
+// the family's look for menus, message boxes and their buttons
+class ConflagrationLnf : public sk::rite::LookAndFeel
 {
 public:
-    explicit PatchCanvas (cfl::Graph& g);
+    ConflagrationLnf();
+    juce::Font getPopupMenuFont() override;
+    void drawPopupMenuBackground (juce::Graphics&, int width, int height) override;
+    void drawPopupMenuItem (juce::Graphics&, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted, bool isTicked, bool hasSubMenu,
+                            const juce::String& text, const juce::String& shortcutKeyText, const juce::Drawable* icon, const juce::Colour* textColour) override;
+    void drawPopupMenuSectionHeader (juce::Graphics&, const juce::Rectangle<int>& area, const juce::String& sectionName) override;
+    void getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int standardMenuItemHeight, int& idealWidth, int& idealHeight) override;
+    void drawAlertBox (juce::Graphics&, juce::AlertWindow&, const juce::Rectangle<int>& textArea, juce::TextLayout&) override;
+    juce::Font getAlertWindowTitleFont() override;
+    juce::Font getAlertWindowMessageFont() override;
+    juce::Font getAlertWindowFont() override;
+    juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
+    void drawButtonBackground (juce::Graphics&, juce::Button&, const juce::Colour&, bool isHighlighted, bool isDown) override;
+    void drawButtonText (juce::Graphics&, juce::TextButton&, bool isHighlighted, bool isDown) override;
+    void fillTextEditorBackground (juce::Graphics&, int width, int height, juce::TextEditor&) override;
+    void drawTextEditorOutline (juce::Graphics&, int width, int height, juce::TextEditor&) override;
+};
+
+//==============================================================================
+class PatchCanvas : public juce::Component, public juce::TooltipClient, private juce::Timer
+{
+public:
+    PatchCanvas (cfl::Graph& g, ConflagrationLnf& look);
     ~PatchCanvas() override;
 
     void paint (juce::Graphics&) override;
@@ -25,10 +51,10 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     bool keyPressed (const juce::KeyPress&) override;
+    juce::String getTooltip() override;
 
-    void addMenu (juce::Component* anchor);
-    void patchMenu (juce::Component* anchor);
-    void fuseMenu (juce::Component* anchor);
+    void addAtMiddle (const std::string& type);
+    void dropModule (const std::string& type, juce::Point<int> localPos);
     void slotMenu (juce::Component* anchor);
     void fit();
     void copyPatch();
@@ -56,7 +82,6 @@ private:
     juce::Point<float> toWorld (juce::Point<float> screen) const { return { (screen.x - view.x) / view.s, (screen.y - view.y) / view.s }; }
     static void bezier (juce::Point<float> a, juce::Point<float> b, juce::Point<float>& c1, juce::Point<float>& c2);
     static juce::Point<float> bezierAt (juce::Point<float> a, juce::Point<float> c1, juce::Point<float> c2, juce::Point<float> b, float t);
-    juce::Path fusePath (juce::Point<float> a, juce::Point<float> b) const;
     JackHit hitJack (juce::Point<float> w) const;
     bool hitKnob (juce::Point<float> w, int& m, int& k) const;
     int hitCard (juce::Point<float> w, bool& inHeader) const;
@@ -64,9 +89,10 @@ private:
 
     // drawing
     void drawCard (juce::Graphics&, int id);
-    void drawDial (juce::Graphics&, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit) const;
+    void drawDial (juce::Graphics&, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice) const;
     void drawJack (juce::Graphics&, juce::Point<float> c, cfl::Sig t, bool used, int state, bool hot) const;   // state: 0 normal, 1 a place the fuse can go, 2 not
-    void drawCord (juce::Graphics&, juce::Point<float> a, juce::Point<float> b, cfl::Sig t, bool live, bool hot, double now, int seed) const;
+    void drawSignalBar (juce::Graphics&, juce::Point<float> jack, bool isOut, float v) const;
+    void drawCord (juce::Graphics&, juce::Point<float> a, juce::Point<float> b, cfl::Sig t, float value, bool live, bool hot, double now, int seed) const;
     static juce::Colour sigColour (cfl::Sig t);
 
     // actions
@@ -76,8 +102,10 @@ private:
     void editText (int id);
     int addModuleAt (const std::string& type, juce::Point<float> world);
     juce::String portName (int id, int port, bool isOut) const;
+    juce::PopupMenu::Options menuOptions() const;
 
     cfl::Graph& graph;
+    ConflagrationLnf& lnf;
     std::map<int, Info> infos;
     int infoVersion = -1;
     std::vector<int> z;                                      // back to front
@@ -99,16 +127,94 @@ private:
 };
 
 //==============================================================================
+// every module as a picture and a few words; drag one into the canvas
+class Sidebar : public juce::Component
+{
+public:
+    Sidebar();
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override { hover = -1; repaint(); }
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+    std::function<void (const std::string&, juce::Point<int>)> onDrag, onDrop;   // the module, the pointer on screen
+    std::function<void (const std::string&)> onPick;                              // a click: add it at the middle
+
+private:
+    int cardAt (juce::Point<int> p) const;
+    static constexpr int kCard = 70;
+    int scroll = 0, hover = -1, down = -1;
+    bool dragging = false;
+};
+
+//==============================================================================
+// the picture that follows the pointer while a module is dragged out of the sidebar
+class DragGhost : public juce::Component
+{
+public:
+    DragGhost() { setInterceptsMouseClicks (false, false); }
+    void paint (juce::Graphics&) override;
+    std::string type;
+};
+
+//==============================================================================
+// the fuse matrix: every output down the side, every input along the top; a dot where a fuse runs
+class MatrixPanel : public juce::Component
+{
+public:
+    MatrixPanel (cfl::Graph& g, ConflagrationLnf& look);
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    bool keyPressed (const juce::KeyPress&) override;
+    void visibilityChanged() override { if (isVisible()) { grabKeyboardFocus(); repaint(); } }
+    std::function<void()> onClose;
+
+private:
+    struct Ref { int m, p; };
+    void rebuild();
+    juce::Rectangle<int> gridArea() const;
+    bool cellAt (juce::Point<int> p, int& row, int& col) const;
+    void toggle (int row, int col);
+    void setAmount (int row, int col, float a);
+    juce::Rectangle<int> closeRect() const { return { getWidth() - 40, 10, 26, 26 }; }
+
+    cfl::Graph& graph;
+    ConflagrationLnf& lnf;
+    std::vector<Ref> outs, ins;                                // rows: outputs; columns: inputs
+    std::map<int, std::string> titles;
+    int version = -1, scrollX = 0, scrollY = 0, curRow = 0, curCol = 0, hoverRow = -1, hoverCol = -1;
+    bool dragging = false; float dragAmount0 = 0.0f; juce::Point<int> dragFrom;
+    static constexpr int kCell = 22, kRowHead = 176, kColHead = 136, kTop = 44, kBottom = 34;
+};
+
+//==============================================================================
 class ConflagrationEditor : public sk::rite::Editor
 {
 public:
     explicit ConflagrationEditor (ConflagrationProcessor& p);
+    ~ConflagrationEditor() override;
     void resized() override;
 
 private:
     void status (juce::String& s) override;
     void footer (juce::String& left, juce::String& right) override;
+    void tick() override;
+    void showGhost (const std::string& type, juce::Point<int> screen);
+    void endDrag (const std::string& type, juce::Point<int> screen);
 
     ConflagrationProcessor& typed;
+    ConflagrationLnf lnf;
     PatchCanvas canvas;
+    Sidebar sidebar;
+    MatrixPanel matrix;
+    DragGhost ghost;
+    bool sidebarOpen = false;
 };
