@@ -54,6 +54,7 @@ namespace skc
     // Set by editors on the wide Hand (EditorSpec::frame = 3): the map is a wide plate across the top and the cards stand in
     // a row under it, each with a numeral, a small picture, its controls and its name along the foot.
     inline bool wideHand = false;
+    inline bool dimAtDefault = false;   // opt-in (Vessel): a Row's value reads quiet while it is still at its default
     inline int bookNo = 2;
 
     inline Palette& classic()
@@ -887,7 +888,7 @@ namespace sk::ui
                 else
                 {
                     g.setFont (skc::sans (11.5f, true));
-                    g.setColour (vtick.colour (skc::text, skc::brass.brighter (0.5f)));   // value tick (SkAnim.h): it hops and brightens when it changes
+                    g.setColour (valueColour());   // value tick (SkAnim.h): it hops and brightens when it changes
                     g.drawText (skc::formatValue (info, slider.getValue()), getWidth() - valueW, (int) vtick.offset(), valueW, 15, juce::Justification::centredRight, false);
                 }
                 return;
@@ -904,7 +905,7 @@ namespace sk::ui
             else
             {
                 g.setFont (skc::sans (11.5f, true));
-                g.setColour (vtick.colour (skc::text, skc::brass.brighter (0.5f)));
+                g.setColour (valueColour());
                 g.drawText (skc::formatValue (info, slider.getValue()), getWidth() - valueW, (int) vtick.offset(), valueW, getHeight(),
                             juce::Justification::centredRight, false);
             }
@@ -938,6 +939,11 @@ namespace sk::ui
                 if (std::abs (o - r->linkOff) > 0.002f || (o == 0.0f) != (r->linkOff == 0.0f)) { r->linkOff = o; r->repaint(); }
             }
         };
+        juce::Colour valueColour()
+        {
+            const auto c = vtick.colour (skc::text, skc::brass.brighter (0.5f));   // value tick (SkAnim.h)
+            return skc::dimAtDefault && std::abs (slider.getValue() - (double) info.def) < 1.0e-4 ? skc::dim : c;
+        }
         static constexpr int labelW = 100, valueW = 58;
         const ParamInfo& info;
         juce::String label, note;
