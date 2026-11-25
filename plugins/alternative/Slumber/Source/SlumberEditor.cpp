@@ -335,45 +335,40 @@ SlumberEditor::SlumberEditor (SlumberProcessor& p)
     setMap (map);
     setTightRows();   // six rows fit a card only at 30 px apart
 
-    // ---- the plate (860 x 212): the echo Model and Spread on the left, the sleeper in the middle, the Filter on the right
-    auto list = [this] (int param, juce::Rectangle<int> r)
-    {
-        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, 1);
-        plate (std::move (cg), r);
-    };
-    const int rowH = 24;
-    plate (std::make_unique<Caption> ("ECHO MODEL"), { 16, 6, 130, 18 });    list (pModel,  { 12, 24, 140, rowH * 3 });
-    plate (std::make_unique<Caption> ("ECHO SPREAD"), { 16, 104, 130, 18 }); list (pSpread, { 12, 122, 140, rowH * 3 });
-    plate (std::make_unique<Caption> ("FILTER"),     { 712, 6, 130, 18 });   list (pFilter, { 708, 24, 140, rowH * 5 });
+    // ---- the plate (860 x 212): a strip of chips across the top (Echo Model, Echo Spread, Filter), the sleeper scaled under it, the buttons on the right
+    setPlateStrip (52);
+    chips ("ECHO MODEL",  pModel,  3, { 12, 22, 200, 26 });
+    chips ("ECHO SPREAD", pSpread, 3, { 226, 22, 200, 26 });
+    chips ("FILTER",      pFilter, 5, { 440, 22, 276, 26 });
     {
         auto b = std::make_unique<sk::ui::TextButton> ("FREEZE");
         b->setTooltip ("Hold the echo and the fog where they are and let no new sound in. Press again to let go (double-click the card too).");
         b->onClick = [this] { flip (pFreeze); };
-        freezeButton = plate (std::move (b), { 708, 150, 140, 26 });
+        freezeButton = plateTop (std::move (b), { 724, 8, 124, 28 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("LOOP REC");
         b->setTooltip ("On: record into the loop (up to 5 s). Off: the recorded sound starts looping.");
         b->onClick = [this] { flip (pLoopRec); };
-        recButton = plate (std::move (b), { 708, 180, 86, 26 });
+        recButton = plateTop (std::move (b), { 724, 42, 74, 28 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("CLEAR");
         b->setTooltip ("Forget the recorded loop.");
         b->onClick = [this] { typed.sendCommand (Dsp::cmdClearLoop); };
-        plate (std::move (b), { 798, 180, 50, 26 });
+        plateTop (std::move (b), { 802, 42, 46, 28 });
     }
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("More: Wobble Shape, what the loop records and where it plays, lock randomness.");
         gear->onClick = [this] { openExtras(); };
-        gearButton = plate (std::move (gear), { 156, 100, 22, 22 });   // (on the Spread caption row: the chips run to the foot of the plate)
+        gearButton = plateTop (std::move (gear), { 826, 180, 22, 22 });
     }
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("Whorl, the second stage: its details, its modulation sources (two LFOs, a follower, a random) and the whole modulation matrix.");
         gear->onClick = [this] { openWhorl(); };
-        whorlButton = plate (std::move (gear), { 130, 100, 22, 22 });
+        whorlButton = plateTop (std::move (gear), { 796, 180, 22, 22 });
     }
 
     // ---- the four cards

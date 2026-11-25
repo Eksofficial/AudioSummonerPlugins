@@ -889,31 +889,23 @@ LiturgyEditor::LiturgyEditor (LiturgyProcessor& p)
 {
     setMap (map);
 
-    // ---- the plate (860 x 212): option lists left and right, Awakening under the gears, the gear in the corner
-    auto list = [this] (int param, int cols, juce::Rectangle<int> r)
-    {
-        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols);
-        plate (std::move (cg), r);
-    };
-    plate (std::make_unique<LiturgyCaption> ("SCALE"), { 18, 6, 200, 18 });
-    list (pScale, 2, { 14, 24, 208, 75 });
-    plate (std::make_unique<LiturgyCaption> ("GLITCH SYNC"), { 18, 106, 200, 18 });
-    list (pGlitchSync, 3, { 14, 124, 208, 50 });
-    plate (std::make_unique<LiturgyCaption> ("CARRIER"), { 654, 6, 150, 18 });
-    list (pCarrier, 1, { 650, 24, 176, 100 });
-    plate (std::make_unique<LiturgyCaption> ("ROOM"), { 654, 130, 150, 18 });
-    list (pRoom, 2, { 650, 148, 176, 25 });
+    // ---- the plate (860 x 212): a strip of chips across the top (Scale, Carrier; Room and Glitch Sync in the right column), the gears scaled under it, the four sliders along the foot
+    setPlateStrip (52, 40);
+    chips ("SCALE",   pScale,   5, { 12, 22, 330, 26 });
+    chips ("CARRIER", pCarrier, 4, { 356, 22, 300, 26 });
+    chips ("ROOM",    pRoom,    2, { 724, 22, 124, 26 });
+    chips ("GLITCH SYNC", pGlitchSync, 3, { 724, 80, 124, 52 });
     // the bottom line of the plate: Robot, Awakening (the main control, widest), Generated, Tuned Voice. Stacked (the name and the value on one
-    // line, the slider under them) like the sliders in the cards, so the track has the whole width (in one line it was left with about 40 px).
-    auto strip = [this] (int param, const char* label, juce::Rectangle<int> r)
+    // line, the slider under them) like the sliders in the cards, so the track has the whole width.
+    auto foot = [this] (int param, const char* label, juce::Rectangle<int> r)
     {
-        auto* row = plate (std::make_unique<sk::ui::Row> (proc, param, label), r);
+        auto* row = plateTop (std::make_unique<sk::ui::Row> (proc, param, label), r);
         row->setStacked (true);
     };
-    strip (pRobot,     "Robot",       { 14, 176, 172, 32 });
-    strip (pAwakening, "Awakening",   { 204, 176, 280, 32 });
-    strip (pSource,    "Generated",   { 502, 176, 172, 32 });
-    strip (pLead,      "Tuned Voice", { 692, 176, 154, 32 });
+    foot (pRobot,     "Robot",       { 14, 176, 172, 32 });
+    foot (pAwakening, "Awakening",   { 204, 176, 280, 32 });
+    foot (pSource,    "Generated",   { 502, 176, 172, 32 });
+    foot (pLead,      "Tuned Voice", { 692, 176, 154, 32 });
 
     auto art = [this] (int which)
     {
