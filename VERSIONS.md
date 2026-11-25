@@ -97,6 +97,23 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Conflagration 0.6.0: thirteen modules after eurorack, four more presets (2026-11-25; engine tested offline, 230 checks; the window compiled and drawn on Linux with sound running; nothing heard)
+Each is built from the maker's description (ModularGrid) and simplified; none is the maker's code, and the sound is not matched against the real module.
+- Ember (Arcaico Invictus M.E.G.): two envelopes, Cycle / AR / ASR, end-of-cycle gates, a blend. Not built: six envelopes, quadrature.
+- Shroud (Ritual Electronics Fascina): two linear VCAs with attenuverters, anti-click slew, a gain that saturates or hard-limits. Not built: the audio-control (ducking) input.
+- Gathering (After Later Bartender): four channels with level and balance, two returns, a post-fader and a pre-fader send. Not built: mute, cue, per-channel sends, CV.
+- Bell: a clock divider (/2 /3 /4 /8 /N) and multiplier (x2 x3 x4, swing).
+- Runes (Malekko Varigate 4+): four channels of eight steps, a gate and a quantised CV each, glide per step, seven scales, four orders; drawn and edited on the card (click a cell for the gate, drag for the value, right-click for glide). Not built: preset banks, per-channel lengths.
+- Sigil (Bela Gliss): a drawn wave (96 points) to loop, fire once or scrub under a gate; a Touch output while you draw. Not built: recording gestures in time, the keys, the 5-step sequencer.
+- Altar (NANO CEQ): a DJ-style three band EQ (each band can be killed) and a compressor that saturates when pushed.
+- Scythe (Cosmotronic Messor): a feed-forward compressor with a key input, key filter, Warm, a ratio past infinity, and the reduction as an output. Not built: the CV inputs.
+- Scorch (Cosmotronic Aphelion): soft clip, wavefolder and RAT-style distortions blended by Character, low cut, +12 dB, DJ filter. Not oversampled.
+- Labyrinth (Make Noise Plexiphon): eight delay lines from separate echoes to a reverb (Plexus), Size, Decay, Diffuse, Color, Couple.
+- Mimic (Mimeophon): four zones, Rate, Skew, Repeats to beyond infinite, Halo, Color, backward repeats, clock sync. Not built: Hold, microrate.
+- Canticle (Echophon): an echo with a pitch shifter in the feedback (+-2 octaves), a saturating loop, freeze, clock sync. One feedback loop, not two.
+- Crypt (Erbe-Verb): the kit's feedback network with Size, Decay to infinite, pre-delay, absorption, modulation, tilt; Reverse plays the tail backwards in windows (it swells, it is not a true reverse reverb).
+- More: 33 module types; up to 6 inputs and 10 dials on a card; the cards of Runes and Sigil are taller; long titles shrink to fit; four presets (Played by Runes, Tone Shop, Space Lab, Sigil Wah), 21 in all.
+
 ### Conflagration 0.5.1: nine more presets (2026-11-25; offline checks only; nothing heard)
 - Dub Tape (a Return loop through Echo and Filter), Gated Pad (a pump: a Siren key ducks a pad through Vigil), Stutter Gun (Candle and Beads open the Filter's gate), Choir of One (two Pitch voices and the dry track, delay-compensated), Telegraph (Morse on a pulse Siren), Rot (Static and Drive, Hound opens a Filter), Auto-Wah (Hound moves a Formant Filter), Cathedral Swell (Reverb, an octave ghost, a slow Filter), Instrument (Siren, Candle and Relics, needs no input). 17 in all. Levels are first guesses from a synthetic test.
 

@@ -32,6 +32,7 @@ namespace cfl
             { "Siren Lab", {} }, { "Meridian Sweep", {} },
             { "Dub Tape", {} }, { "Gated Pad", {} }, { "Stutter Gun", {} }, { "Choir of One", {} }, { "Telegraph", {} }, { "Rot", {} }, { "Auto-Wah", {} },
             { "Cathedral Swell", {} }, { "Instrument", {} },
+            { "Played by Runes", {} }, { "Tone Shop", {} }, { "Space Lab", {} }, { "Sigil Wah", {} },
         };
         return p;
     }

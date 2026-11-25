@@ -23,7 +23,7 @@ namespace
             { "tide", "slow movement" }, { "hound", "follows the sound" }, { "bones", "dice and chaos" }, { "relics", "your hands" },
             { "candle", "burns down" }, { "morse", "sends a word" }, { "beads", "a rosary rhythm" }, { "vigil", "ducks on a key" },
             { "offering", "a mix and a tithe" }, { "static", "noise and crackle" }, { "stair", "climbs forever" }, { "echo", "a tape, if you wish" },
-            { "reverb", "a dark room" }, { "pitch", "moves the pitch" }, { "siren", "a test tone" }
+            { "reverb", "a dark room" }, { "pitch", "moves the pitch" }, { "siren", "a test tone" }, { "runes", "eight steps" }, { "sigil", "a drawn wave" }, { "ember", "two envelopes" }, { "bell", "divides the pulse" }, { "shroud", "a clean VCA" }, { "gathering", "the mix" }, { "altar", "EQ and squeeze" }, { "scythe", "cuts the peaks" }, { "scorch", "three fires" }, { "labyrinth", "echo into reverb" }, { "mimic", "repeats in zones" }, { "canticle", "echo that sings" }, { "crypt", "a hiding place" }
         };
         auto it = m.find (t); return it == m.end() ? "" : it->second;
     }
@@ -232,7 +232,7 @@ float PatchCanvas::cardHeight (int id) const
     auto* in = info (id); if (in == nullptr) return 100.0f;
     const int rows = std::max ((int) graph.insOf (id).size(), (int) graph.outsOf (id).size());
     const int np = (int) in->params.size(), knobRows = (np + 3) / 4;
-    return kHead + (float) rows * kRow + 6.0f + (float) knobRows * kKnobRow + (in->type == "morse" ? 24.0f : 0.0f) + 4.0f;
+    return kHead + (float) rows * kRow + 6.0f + (float) knobRows * kKnobRow + widgetHeight (in->type) + 4.0f;
 }
 
 juce::Rectangle<float> PatchCanvas::cardRect (int id) const
@@ -536,7 +536,7 @@ void PatchCanvas::drawCard (juce::Graphics& g, int id)
     g.setColour (id == selected ? P.accent2 : P.line); g.drawRoundedRectangle (r, 3.0f, id == selected ? 1.8f : 1.0f);
     giltCorners (g, r, 8.0f, P.accent.withAlpha (0.7f));
     g.setColour (P.ink); g.setFont (cinzel (12.0f).withExtraKerningFactor (0.12f));
-    g.drawText (juce::String (in->title).toUpperCase(), (int) r.getX() + 14, (int) r.getY() + 8, (int) r.getWidth() - 100, 16, juce::Justification::centredLeft, true);
+    g.drawFittedText (juce::String (in->title).toUpperCase(), (int) r.getX() + 14, (int) r.getY() + 8, (int) r.getWidth() - 104, 16, juce::Justification::centredLeft, 1, 0.62f);
     g.setColour (P.dim); g.setFont (grimoire::italic (10.0f));
     g.drawText (tagline (in->type), (int) r.getX() + 14, (int) r.getY() + 25, (int) r.getWidth() - 100, 13, juce::Justification::centredLeft, true);
     drawScope (g, id, { r.getRight() - 90.0f, r.getY() + 7.0f, 62.0f, 30.0f });
@@ -573,6 +573,124 @@ void PatchCanvas::drawCard (juce::Graphics& g, int id)
         g.setColour (P.accent2); g.setFont (grimoire::italic (10.5f));
         g.drawText ("\"" + juce::String (m->getText()) + "\"", (int) r.getX() + 12, (int) (r.getBottom() - 26.0f), (int) r.getWidth() - 24, 16, juce::Justification::centredLeft, true);
     }
+    drawWidget (g, id);
+}
+
+//==============================================================================
+// Runes' grid and Sigil's curve, drawn on the card
+juce::Rectangle<float> PatchCanvas::widgetRect (int id) const
+{
+    const auto r = cardRect (id); auto* in = info (id); const float h = in != nullptr ? widgetHeight (in->type) : 0.0f;
+    return { r.getX() + 10.0f, r.getBottom() - h - 2.0f, r.getWidth() - 20.0f, h - 6.0f };
+}
+
+bool PatchCanvas::hitWidget (juce::Point<float> w, int& id) const
+{
+    for (auto it = z.rbegin(); it != z.rend(); ++it)
+    {
+        auto* in = info (*it); if (in == nullptr || (in->type != "runes" && in->type != "sigil")) continue;
+        if (widgetRect (*it).contains (w)) { id = *it; return true; }
+    }
+    return false;
+}
+
+void PatchCanvas::drawWidget (juce::Graphics& g, int id)
+{
+    auto* in = info (id); if (in == nullptr) return;
+    const auto& P = pal(); const auto b = widgetRect (id);
+    if (in->type == "runes")
+    {
+        auto* rm = dynamic_cast<RunesModule*> (graph.get (id)); if (rm == nullptr) return;
+        const float cw = b.getWidth() / 8.0f, ch = b.getHeight() / 4.0f; const int cur = rm->currentStep(), len = rm->lengthNow();
+        for (int c = 0; c < 4; ++c)
+            for (int s = 0; s < 8; ++s)
+            {
+                const juce::Rectangle<float> cell (b.getX() + (float) s * cw + 1.0f, b.getY() + (float) c * ch + 1.0f, cw - 2.0f, ch - 2.0f);
+                const bool on = rm->gateAt (c, s), live = s < len;
+                g.setColour (P.bg.darker (0.3f).withAlpha (live ? 1.0f : 0.5f)); g.fillRoundedRectangle (cell, 1.5f);
+                const float v = rm->stepValueAt (c, s), bh = std::max (2.0f, v * (cell.getHeight() - 1.0f));
+                g.setColour ((on ? sigCol (Sig::Gate) : P.line).withAlpha (live ? (on ? 0.9f : 0.55f) : 0.25f));
+                g.fillRoundedRectangle (cell.getX(), cell.getBottom() - bh, cell.getWidth(), bh, 1.2f);
+                if (on) { g.setColour (P.accent2.withAlpha (live ? 0.9f : 0.3f)); g.drawRoundedRectangle (cell, 1.5f, 1.0f); }
+                if (rm->glideAt (c, s)) { g.setColour (P.glow); g.fillEllipse (cell.getX() + 1.5f, cell.getY() + 1.5f, 3.0f, 3.0f); }
+            }
+        if (cur >= 0 && cur < 8 && graph.isLive (id))
+        {
+            const juce::Rectangle<float> col (b.getX() + (float) cur * cw, b.getY(), cw, b.getHeight());
+            g.setColour (P.accent2.withAlpha (0.18f)); g.fillRect (col); g.setColour (P.accent2.withAlpha (0.8f)); g.drawRect (col, 1.0f);
+        }
+    }
+    else if (in->type == "sigil")
+    {
+        auto* sm = dynamic_cast<SigilModule*> (graph.get (id)); if (sm == nullptr) return;
+        g.setColour (P.bg.darker (0.3f)); g.fillRoundedRectangle (b, 2.0f); g.setColour (P.line); g.drawRoundedRectangle (b, 2.0f, 1.0f);
+        g.setColour (P.line.withAlpha (0.8f)); g.drawHorizontalLine ((int) b.getCentreY(), b.getX() + 2, b.getRight() - 2);
+        juce::Path p, fill; const int n = SigilModule::kPts;
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = b.getX() + 2.0f + (b.getWidth() - 4.0f) * (float) i / (float) (n - 1), y = b.getBottom() - 3.0f - sm->point (i) * (b.getHeight() - 6.0f);
+            if (i == 0) { p.startNewSubPath (x, y); fill.startNewSubPath (x, b.getBottom() - 3.0f); fill.lineTo (x, y); } else { p.lineTo (x, y); fill.lineTo (x, y); }
+        }
+        fill.lineTo (b.getRight() - 2.0f, b.getBottom() - 3.0f); fill.closeSubPath();
+        g.setColour (sigCol (Sig::Control).withAlpha (0.14f)); g.fillPath (fill);
+        g.setColour (sigCol (Sig::Control).withAlpha (0.35f)); g.strokePath (p, juce::PathStrokeType (3.0f));
+        g.setColour (sigCol (Sig::Control)); g.strokePath (p, juce::PathStrokeType (1.3f));
+        if (graph.isLive (id))
+        {
+            const float px = b.getX() + 2.0f + (b.getWidth() - 4.0f) * sm->phaseNow();
+            g.setColour (P.accent2.withAlpha (0.85f)); g.drawVerticalLine ((int) px, b.getY() + 1.0f, b.getBottom() - 1.0f);
+        }
+    }
+}
+
+void PatchCanvas::widgetDown (int id, juce::Point<float> w, bool right)
+{
+    auto* in = info (id); if (in == nullptr) return;
+    graph.mark(); drag = Drag::widget; dragM = id; wMoved = false; wLast = -1; wCh = wStep = -1;
+    const auto b = widgetRect (id);
+    if (in->type == "runes")
+    {
+        auto* rm = dynamic_cast<RunesModule*> (graph.get (id)); if (rm == nullptr) return;
+        wStep = std::clamp ((int) ((w.x - b.getX()) / (b.getWidth() / 8.0f)), 0, 7); wCh = std::clamp ((int) ((w.y - b.getY()) / (b.getHeight() / 4.0f)), 0, 3);
+        if (right) { rm->setGlideAt (wCh, wStep, ! rm->glideAt (wCh, wStep)); drag = Drag::none; }
+    }
+    else widgetDrag (w);
+}
+
+void PatchCanvas::widgetDrag (juce::Point<float> w)
+{
+    auto* in = info (dragM); if (in == nullptr) return;
+    const auto b = widgetRect (dragM);
+    if (in->type == "runes")
+    {
+        auto* rm = dynamic_cast<RunesModule*> (graph.get (dragM)); if (rm == nullptr || wCh < 0) return;
+        const float ch = b.getHeight() / 4.0f, top = b.getY() + (float) wCh * ch;
+        if (! wMoved && std::abs (w.y - dragWorld0.y) > 3.0f) wMoved = true;
+        if (wMoved) rm->setStepValue (wCh, wStep, 1.0f - (w.y - top - 1.0f) / (ch - 2.0f));
+    }
+    else if (auto* sm = dynamic_cast<SigilModule*> (graph.get (dragM)))
+    {
+        const int n = SigilModule::kPts;
+        const int idx = std::clamp ((int) std::lround ((w.x - b.getX() - 2.0f) / (b.getWidth() - 4.0f) * (float) (n - 1)), 0, n - 1);
+        const float v = std::clamp (1.0f - (w.y - b.getY() - 3.0f) / (b.getHeight() - 6.0f), 0.0f, 1.0f);
+        if (wLast < 0) wLast = idx;
+        const int a = std::min (wLast, idx), z2 = std::max (wLast, idx);
+        const float v0 = wCh < 0 ? v : (float) wCh / 1000.0f;                       // the value at the last point, for filling in between
+        for (int i = a; i <= z2; ++i) sm->setPoint (i, z2 == a ? v : (i == idx ? v : v0 + (v - v0) * (float) std::abs (i - wLast) / (float) std::max (1, std::abs (idx - wLast))));
+        wLast = idx; wCh = (int) std::lround (v * 1000.0f);
+        sm->touch (v, true);
+    }
+}
+
+void PatchCanvas::widgetUp()
+{
+    auto* in = info (dragM);
+    if (in != nullptr && in->type == "runes")
+    {
+        if (auto* rm = dynamic_cast<RunesModule*> (graph.get (dragM))) if (! wMoved && wCh >= 0) rm->setGateAt (wCh, wStep, ! rm->gateAt (wCh, wStep));
+    }
+    else if (auto* sm = dynamic_cast<SigilModule*> (graph.get (dragM))) sm->touch (0.5f, false);
+    wCh = wStep = wLast = -1; wMoved = false;
 }
 
 void PatchCanvas::paint (juce::Graphics& g)
@@ -727,6 +845,8 @@ void PatchCanvas::mouseDown (const juce::MouseEvent& e)
     {
         graph.mark(); drag = Drag::knob; dragM = km; dragK = kk; dragVal0 = graph.get (km)->param (kk); lastM = km; lastK = kk; return;
     }
+    int wid = -1;
+    if (hitWidget (w, wid)) { selected = wid; z.erase (std::remove (z.begin(), z.end(), wid), z.end()); z.push_back (wid); dragWorld0 = w; widgetDown (wid, w, e.mods.isPopupMenu()); return; }
     bool header = false;
     const int cid = hitCard (w, header);
     if (cid >= 0)
@@ -767,6 +887,7 @@ void PatchCanvas::mouseDrag (const juce::MouseEvent& e)
                 m->setParam (dragK, v);
             }
             break;
+        case Drag::widget: widgetDrag (toWorld (e.position)); break;
         default: break;
     }
     repaint();
@@ -784,6 +905,7 @@ void PatchCanvas::mouseUp (const juce::MouseEvent& e)
         else if (jh.m >= 0) say ("Drop on a jack of the opposite kind: outputs go to inputs.");
         else if (didDrag) dropMenu (e.position, from);
     }
+    if (drag == Drag::widget) widgetUp();
     drag = Drag::none;
     repaint();
 }

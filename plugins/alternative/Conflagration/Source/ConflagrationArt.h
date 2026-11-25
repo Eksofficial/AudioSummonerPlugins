@@ -134,6 +134,76 @@ namespace cfl
             px += w3; { juce::Path s; s.startNewSubPath (px, cy + 9); s.lineTo (px + w3, cy - 9); s.lineTo (px + w3, cy + 9); line (s, P.accent2); }
             px += w3; { juce::Path s; s.startNewSubPath (px, cy + 9); s.lineTo (px, cy - 9); s.lineTo (px + w3 * 0.5f, cy - 9); s.lineTo (px + w3 * 0.5f, cy + 9); s.lineTo (px + w3, cy + 9); line (s, P.accent2); }
         }
+        else if (type == "runes")
+        {
+            for (int c = 0; c < 4; ++c) for (int i = 0; i < 8; ++i)
+            {
+                const float px = x + 8 + (float) i * (w - 16) / 8.0f, py = y + 9 + (float) c * (h - 18) / 4.0f; const bool on = ((i * 3 + c * 5) % 7) < 3;
+                g.setColour (on ? P.accent : P.line); g.fillRoundedRectangle (px, py, (w - 16) / 8.0f - 2, (h - 18) / 4.0f - 2, 1.5f);
+            }
+        }
+        else if (type == "sigil")
+        {
+            juce::Path p; for (int i = 0; i <= 40; ++i) { const float t = (float) i / 40.0f, px = x + 8 + (w - 16) * t, py = cy - h * 0.28f * (std::sin (t * 9.0f) * 0.6f + std::sin (t * 3.1f + 1.0f) * 0.5f); if (i == 0) p.startNewSubPath (px, py); else p.lineTo (px, py); }
+            line (p, P.accent2, true); g.setColour (P.accent); g.fillEllipse (x + w * 0.62f - 3, cy - 3, 6, 6);
+        }
+        else if (type == "ember")
+        {
+            juce::Path a, b; a.startNewSubPath (x + 8, y + h - 9); a.lineTo (x + w * 0.3f, y + 9); a.quadraticTo (x + w * 0.5f, y + h - 12, x + w * 0.62f, y + h - 9); line (a, P.accent, true);
+            b.startNewSubPath (x + w * 0.3f, y + h - 9); b.quadraticTo (x + w * 0.5f, y + 14, x + w - 8, y + h - 9); line (b, P.accent2);
+        }
+        else if (type == "bell")
+        {
+            for (int i = 0; i < 4; ++i) { g.setColour (P.accent); g.fillRect (x + 8 + (float) i * (w - 16) / 4.0f, y + h * 0.28f, 2.0f, h * 0.18f); }
+            for (int i = 0; i < 8; ++i) { g.setColour (P.accent2.withAlpha (0.8f)); g.fillRect (x + 8 + (float) i * (w - 16) / 8.0f, y + h * 0.62f, 2.0f, h * 0.18f); }
+        }
+        else if (type == "shroud")
+        {
+            juce::Path a; a.startNewSubPath (x + 8, cy + 8); a.lineTo (cx - 6, cy + 8); a.lineTo (cx + 6, cy - 8); a.lineTo (x + w - 8, cy - 8); line (a, P.accent, true);
+            wave (x + 8, cx, h * 0.12f, 3.0f, 0.0f, P.accent2); g.setColour (P.accent2); g.drawEllipse (cx - 5, cy - 5, 10, 10, 1.4f);
+        }
+        else if (type == "gathering")
+        {
+            for (int i = 0; i < 4; ++i)
+            {
+                const float px = x + 14 + (float) i * (w - 28) / 3.0f; g.setColour (P.line); g.fillRect (px - 1, y + 9, 2.0f, h - 18);
+                g.setColour (P.accent); g.fillRoundedRectangle (px - 5, y + 12 + (float) ((i * 5) % 9) * (h - 34) / 9.0f, 10, 6, 1.5f);
+            }
+        }
+        else if (type == "altar")
+        {
+            juce::Path a; a.startNewSubPath (x + 7, cy); a.quadraticTo (x + w * 0.25f, cy - h * 0.34f, x + w * 0.4f, cy); a.quadraticTo (x + w * 0.55f, cy + h * 0.3f, x + w * 0.7f, cy); a.quadraticTo (x + w * 0.85f, cy - h * 0.24f, x + w - 7, cy); line (a, P.accent, true);
+            g.setColour (P.accent2.withAlpha (0.6f)); g.drawLine (x + 7, y + 9, x + w - 7, y + 9, 1.0f);
+        }
+        else if (type == "scythe")
+        {
+            juce::Path a; a.addCentredArc (cx + 6, cy + 4, h * 0.34f, h * 0.34f, 0.0f, kPi * 1.05f, kPi * 1.95f, true); line (a, P.accent2, true);
+            g.setColour (P.accent); g.drawLine (cx - 6, cy - 6, x + 8, y + h - 8, 2.0f);
+        }
+        else if (type == "scorch")
+        {
+            juce::Path a, b; for (int i = 0; i <= 30; ++i) { const float t = (float) i / 30.0f, px = x + 8 + (w - 16) * t, v = std::sin (t * 6.2832f * 1.5f); const float py = cy - h * 0.3f * std::clamp (v * 2.2f, -1.0f, 1.0f); if (i == 0) a.startNewSubPath (px, py); else a.lineTo (px, py); }
+            line (a, P.accent, true); b.startNewSubPath (cx - 4, y + h - 8); b.quadraticTo (cx - 12, cy + 6, cx, y + 8); b.quadraticTo (cx + 2, cy + 2, cx + 8, y + h - 8); line (b, P.accent2);
+        }
+        else if (type == "labyrinth")
+        {
+            for (int i = 0; i < 4; ++i) { const float r = h * (0.1f + 0.08f * (float) i); juce::Path a; a.addCentredArc (cx, cy, r * 1.4f, r, 0.0f, 0.3f * (float) i, 0.3f * (float) i + kPi * 1.6f, true); line (a, i & 1 ? P.accent : P.accent2); }
+        }
+        else if (type == "mimic")
+        {
+            for (int i = 0; i < 5; ++i) { g.setColour (P.accent.withAlpha (1.0f - 0.18f * (float) i)); g.fillRect (x + 8 + (float) i * (w - 16) / 5.0f, cy - h * (0.3f - 0.05f * (float) i), 3.0f, h * (0.6f - 0.1f * (float) i)); }
+            g.setColour (P.accent2); g.drawLine (x + 8, y + h - 8, x + w - 8, y + h - 8, 1.0f);
+        }
+        else if (type == "canticle")
+        {
+            for (int i = 0; i < 4; ++i) { const float px = x + 10 + (float) i * (w - 24) / 3.5f, py = y + h - 12 - (float) i * h * 0.18f; g.setColour (P.accent.withAlpha (1.0f - 0.15f * (float) i)); g.fillEllipse (px, py - 4, 8, 8); }
+            juce::Path a; a.startNewSubPath (x + 12, y + h - 12); a.lineTo (x + w - 12, y + h * 0.3f); line (a, P.accent2);
+        }
+        else if (type == "crypt")
+        {
+            juce::Path a; a.startNewSubPath (x + 12, y + h - 8); a.lineTo (x + 12, cy - 4); a.addCentredArc (cx, cy - 4, (w - 24) * 0.5f, h * 0.36f, 0.0f, -kPi * 0.5f, kPi * 0.5f, false); a.lineTo (x + w - 12, y + h - 8); line (a, P.accent2, true);
+            sk::rite::glow (g, { cx, cy + 4 }, 12.0f, P.glow, 0.6f);
+        }
         else
         {
             g.setColour (P.accent); g.fillEllipse (cx - 4, cy - 4, 8, 8);

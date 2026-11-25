@@ -7,6 +7,9 @@
 #include "ConflagrationTime.h"
 #include "ConflagrationAudio.h"
 #include "ConflagrationEngines.h"
+#include "ConflagrationUtility.h"
+#include "ConflagrationDynamics.h"
+#include "ConflagrationSpace.h"
 
 namespace cfl
 {
@@ -32,10 +35,23 @@ namespace cfl
         if (type == "reverb") return std::make_unique<ReverbModule>();
         if (type == "pitch") return std::make_unique<PitchModule>();
         if (type == "siren") return std::make_unique<SirenModule>();
+        if (type == "ember") return std::make_unique<EmberModule>();
+        if (type == "shroud") return std::make_unique<ShroudModule>();
+        if (type == "gathering") return std::make_unique<GatheringModule>();
+        if (type == "bell") return std::make_unique<BellModule>();
+        if (type == "runes") return std::make_unique<RunesModule>();
+        if (type == "sigil") return std::make_unique<SigilModule>();
+        if (type == "altar") return std::make_unique<AltarModule>();
+        if (type == "scythe") return std::make_unique<ScytheModule>();
+        if (type == "scorch") return std::make_unique<ScorchModule>();
+        if (type == "labyrinth") return std::make_unique<LabyrinthModule>();
+        if (type == "mimic") return std::make_unique<MimicModule>();
+        if (type == "canticle") return std::make_unique<CanticleModule>();
+        if (type == "crypt") return std::make_unique<CryptModule>();
         return nullptr;
     }
     inline std::vector<std::string> moduleTypes()
     {
-        return { "input", "out", "return", "filter", "drive", "tide", "hound", "bones", "relics", "candle", "morse", "beads", "vigil", "offering", "static", "stair", "echo", "reverb", "pitch", "siren" };
+        return { "input", "out", "return", "filter", "drive", "tide", "hound", "bones", "relics", "candle", "morse", "beads", "vigil", "offering", "static", "stair", "echo", "reverb", "pitch", "siren", "ember", "shroud", "gathering", "bell", "runes", "sigil", "altar", "scythe", "scorch", "labyrinth", "mimic", "canticle", "crypt" };
     }
 }

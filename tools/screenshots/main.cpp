@@ -497,6 +497,11 @@ int main (int argc, char** argv)
         ed.reset(); p.reset();
         return 0;
     }
+    if (const char* sp = std::getenv ("SHOT_PRESET"))   // SHOT_PRESET=n: load factory preset n first (and fit the window around it)
+    {
+        p->setCurrentProgram (std::atoi (sp)); juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+        if (auto* b = findButton (*ed, "Fit the whole")) b->triggerClick();
+    }
     if (std::getenv ("SHOT_AUDIO") != nullptr)   // run a second of sound (a tone and a little noise) first, so meters, signals and animations have something to show
     {
         juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi; juce::Random rnd (7); int n = 0;

@@ -45,7 +45,7 @@ namespace cfl
     inline float stepValue (int i, int n) { return ((float) i + 0.5f) / (float) n; }
 
     constexpr int kSlots = 16;
-    constexpr int kMaxModules = 32, kMaxIn = 4, kMaxOut = 8, kMaxParams = 8, kMaxFuses = 64;
+    constexpr int kMaxModules = 32, kMaxIn = 6, kMaxOut = 8, kMaxParams = 10, kMaxFuses = 64;
 
     struct Context { double sr = 48000.0, inL = 0.0, inR = 0.0, bpm = 120.0, ppq = 0.0; bool playing = false; };   // ppq: the host's position in quarter notes
 

@@ -28,6 +28,10 @@ namespace cfl
             { "Auto-Wah",        "A Hound follows the track's loudness and moves a Formant Filter, so the vowel opens as you play." },
             { "Cathedral Swell", "A huge Reverb with a ghost an octave above, breathing through a slow Filter." },
             { "Instrument",      "A Siren played by a Candle with the Relics for pitch and brightness: a voice that needs nothing on the track." },
+            { "Played by Runes", "A Candle clocks Runes: one voice plays a Siren through an Ember envelope and a Shroud, another rings the Filter." },
+            { "Tone Shop",       "The track through Scorch, Altar and Scythe: three kinds of fire, an EQ and a compressor." },
+            { "Space Lab",       "The track into a Canticle, a Mimic, a Labyrinth and a Crypt, all mixed in a Gathering." },
+            { "Sigil Wah",       "A drawn wave (Sigil) sweeps the Filter, a Bell divides the clock for a second Ember." },
         };
         return s;
     }
@@ -172,6 +176,36 @@ namespace cfl
                 set (re, 0, 0.5f); set (re, 1, 0.7f);
                 ok &= fuse (si, 0, fl, 0); ok &= fuse (fl, 0, rv, 0); ok &= fuse (rv, 0, out, 0); ok &= fuse (cd, 0, si, 1); ok &= fuse (re, 0, si, 0); ok &= fuse (re, 1, fl, 1);
                 g.setAmount (si, 0, 0.5f);
+                break;
+            }
+            case 17:
+            {
+                const int cd = add ("candle", 20, 40), ru = add ("runes", 260, 40), si = add ("siren", 500, 40), em = add ("ember", 740, 40), sh = add ("shroud", 980, 40), fl = add ("filter", 1220, 40), out = add ("out", 1460, 40);
+                set (cd, 0, 0.5f); set (cd, 3, 0.5f); set (si, 0, stepValue (2, 5)); set (si, 1, 0.3f); set (si, 3, 0.3f); set (em, 1, 0.1f); set (em, 2, 0.3f); set (fl, 0, 0.5f); set (fl, 1, 0.4f);
+                ok &= fuse (cd, 0, ru, 0); ok &= fuse (ru, 4, si, 0); ok &= fuse (ru, 0, em, 0); ok &= fuse (em, 0, sh, 1); ok &= fuse (si, 0, sh, 0); ok &= fuse (sh, 0, fl, 0); ok &= fuse (fl, 0, out, 0); ok &= fuse (ru, 5, fl, 1);
+                g.setAmount (si, 0, 0.5f); g.setAmount (fl, 1, 0.6f);
+                break;
+            }
+            case 18:
+            {
+                const int in = add ("input", 20, 40), sc = add ("scorch", 260, 40), al = add ("altar", 500, 40), sy = add ("scythe", 740, 40), out = add ("out", 980, 40);
+                set (sc, 0, 0.5f); set (sc, 1, 0.5f); set (sc, 5, 0.6f); set (al, 0, 0.6f); set (al, 2, 0.55f); set (al, 3, 0.5f); set (sy, 2, 0.5f); set (sy, 3, 0.5f); set (sy, 4, 0.2f);
+                ok &= fuse (in, 0, sc, 0); ok &= fuse (sc, 0, al, 0); ok &= fuse (al, 0, sy, 0); ok &= fuse (sy, 0, out, 0);
+                break;
+            }
+            case 19:
+            {
+                const int in = add ("input", 20, 190), ca = add ("canticle", 260, 40), mi = add ("mimic", 500, 40), la = add ("labyrinth", 260, 560), cr = add ("crypt", 500, 560), ga = add ("gathering", 740, 190), out = add ("out", 980, 190);
+                set (ca, 0, 0.55f); set (ca, 1, 0.4f); set (ca, 2, 0.5f + 7.0f / 48.0f); set (ca, 3, 0.5f); set (mi, 3, 0.4f); set (mi, 7, 0.4f); set (la, 6, 0.6f); set (cr, 7, 0.6f);
+                set (ga, 0, 0.6f); set (ga, 1, 0.5f); set (ga, 2, 0.5f); set (ga, 3, 0.5f);
+                ok &= fuse (in, 0, ca, 0); ok &= fuse (ca, 0, mi, 0); ok &= fuse (mi, 0, ga, 0); ok &= fuse (in, 0, la, 0); ok &= fuse (la, 0, ga, 1); ok &= fuse (in, 0, cr, 0); ok &= fuse (cr, 0, ga, 2); ok &= fuse (ga, 0, out, 0);
+                break;
+            }
+            case 20:
+            {
+                const int in = add ("input", 20, 40), fl = add ("filter", 260, 40), out = add ("out", 500, 40), sg = add ("sigil", 260, 350), cd = add ("candle", 20, 350), bl = add ("bell", 500, 350);
+                set (fl, 0, 0.35f); set (fl, 1, 0.5f); set (sg, 0, 0.35f); set (cd, 0, 0.4f); set (cd, 3, 0.5f);
+                ok &= fuse (in, 0, fl, 0); ok &= fuse (fl, 0, out, 0); ok &= fuse (sg, 0, fl, 1); ok &= fuse (cd, 0, bl, 0); ok &= fuse (bl, 0, sg, 0);
                 break;
             }
             default:

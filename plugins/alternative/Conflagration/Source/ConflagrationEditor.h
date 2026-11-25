@@ -72,7 +72,7 @@ public:
 private:
     struct Info { std::string type, title; std::vector<cfl::ParamDef> params; };
     struct JackHit { int m = -1, port = -1; bool isOut = false; };
-    enum class Drag { none, pan, card, knob, fuse };
+    enum class Drag { none, pan, card, knob, fuse, widget };
 
     void timerCallback() override;
     void refreshInfo();
@@ -90,6 +90,14 @@ private:
     bool hitKnob (juce::Point<float> w, int& m, int& k) const;
     int hitCard (juce::Point<float> w, bool& inHeader) const;
     int hitFuse (juce::Point<float> w) const;
+    // the two modules with something to draw on: Runes (a grid of steps) and Sigil (a curve)
+    static float widgetHeight (const std::string& type) { return type == "morse" ? 24.0f : type == "runes" ? 84.0f : type == "sigil" ? 76.0f : 0.0f; }
+    juce::Rectangle<float> widgetRect (int id) const;
+    bool hitWidget (juce::Point<float> w, int& id) const;
+    void drawWidget (juce::Graphics&, int id);
+    void widgetDown (int id, juce::Point<float> world, bool right);
+    void widgetDrag (juce::Point<float> world);
+    void widgetUp();
 
     // drawing
     void drawCard (juce::Graphics&, int id);
@@ -124,6 +132,7 @@ private:
     JackHit fuseFrom;
     cfl::Sig fuseType = cfl::Sig::Audio;
     bool didDrag = false;
+    int wCh = -1, wStep = -1, wLast = -1; bool wMoved = false;
     struct Tick { juce::String text; double at = -10.0; };
     std::map<int, Tick> ticks;                               // a dial's number just changed: the hop and the ring (SkAnim.h)
     std::vector<float> scopeBuf = std::vector<float> (512);
