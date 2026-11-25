@@ -83,7 +83,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Atlas | 1.11.2 |
 | | | Cataclysm | 1.7.2 |
 | | | Orbit | 1.0.2 |
-| | | Gallows | 1.0.0 |
+| | | Gallows | 1.0.1 |
 | | | Conflagration | 0.3.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.7.1 | Behemoth | 1.11.0 |
@@ -96,6 +96,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Gallows 1.0.1: the disc's Hush label read 399 ms for 400 (2026-11-25)
+- The label under the disc truncated 0.4 s x 1000 to 399; it rounds now. First real window drawn on Linux (compiled with JUCE 8.0.6, no layout faults); both Gallows and Conflagration compiled on the first try.
 
 ### Conflagration 0.3.0: the patch, the Slots, four engine modules, the processor and the window (2026-11-25; engine tested offline on synthetic sounds; the processor and the window are NOT compiled (no JUCE here); nothing heard)
 - **Plugin** (`plugins/alternative/Conflagration`, paid: licence product 54 added to `SkLicense.h` and `tools/keygen.py`, no key committed; Summoner Link on): in CMake, the Alternative workflow, `descriptions.cmake`, DAW_SETUP and Build Set 4 (by hand). Host parameters: 16 **Slots** and Output; the patch is saved as the session's extra state (`saveExtra` / `loadExtra`), so the kit's Lock Randomness restart keeps it (the graph sits behind a shared pointer).

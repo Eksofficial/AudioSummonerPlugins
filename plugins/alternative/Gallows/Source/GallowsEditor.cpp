@@ -138,7 +138,7 @@ void GallowsStage::draw (juce::Graphics& g)
     g.drawText (label, juce::Rectangle<float> (c.x - 115.0f, c.y - 84.0f, 230.0f, 14.0f), juce::Justification::centred, false);
     g.setColour (P.dim);
     g.setFont (cinzel (9.0f).withExtraKerningFactor (0.2f));
-    g.drawText (juce::String (length, 1) + " S  .  HUSH " + juce::String ((int) (hush * 1000.0f)) + " MS", juce::Rectangle<float> (c.x - 100.0f, c.y - 66.0f, 200.0f, 12.0f), juce::Justification::centred, false);
+    g.drawText (juce::String (length, 1) + " S  .  HUSH " + juce::String (juce::roundToInt (hush * 1000.0f)) + " MS", juce::Rectangle<float> (c.x - 100.0f, c.y - 66.0f, 200.0f, 12.0f), juce::Justification::centred, false);
     if (dropping)
     {
         g.setColour (P.ink);
