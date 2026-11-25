@@ -354,6 +354,49 @@ namespace cfl
             return o.str();
         }
 
+        // one card as text, to copy it or to duplicate it (it starts CFLM1, so a card is never mistaken for a whole patch)
+        std::string cardText (int id) const
+        {
+            if (! valid (id)) return {};
+            const auto& s = slots[(size_t) id];
+            std::ostringstream o; o.precision (6);
+            o << "CFLM1\nm 0 " << s.m->type() << ' ' << s.x << ' ' << s.y;
+            const int np = (int) s.m->params().size();
+            for (int k = 0; k < np; ++k) o << ' ' << s.m->base (k);
+            o << '\n';
+            const std::string t = s.m->getText();
+            if (! t.empty()) { o << "t 0 "; for (char ch : t) { if (ch == '\n') o << "\\n"; else if (ch == '\\') o << "\\\\"; else o << ch; } o << '\n'; }
+            return o.str();
+        }
+        // adds the card in `text` (no cables), moved by dx, dy; -1 if it is not a card or the patch is full
+        int pasteCard (const std::string& text, const Factory& make, float dx, float dy)
+        {
+            if (text.rfind ("CFLM1", 0) != 0) return -1;
+            std::istringstream in (text); std::string line; std::getline (in, line);
+            std::unique_ptr<Module> mod; float x = 0, y = 0; std::vector<float> pv; std::string txt; bool hasText = false;
+            while (std::getline (in, line))
+            {
+                std::istringstream ls (line); std::string tag; ls >> tag;
+                if (tag == "m") { int id; std::string type; ls >> id >> type >> x >> y; mod = make (type); float v; while (ls >> v) pv.push_back (v); }
+                else if (tag == "t")
+                {
+                    int id; ls >> id; std::string rest; std::getline (ls, rest);
+                    if (! rest.empty() && rest[0] == ' ') rest.erase (0, 1);
+                    for (size_t i = 0; i < rest.size(); ++i) { if (rest[i] == '\\' && i + 1 < rest.size()) { ++i; txt += rest[i] == 'n' ? '\n' : rest[i]; } else txt += rest[i]; }
+                    hasText = true;
+                }
+            }
+            if (! mod) return -1;
+            Batch batched (*this);
+            const int id = add (std::move (mod));
+            if (id < 0) return -1;
+            setPos (id, x + dx, y + dy);
+            for (size_t k = 0; k < pv.size() && k < (size_t) slots[(size_t) id].m->paramCount(); ++k) slots[(size_t) id].m->setParam ((int) k, pv[k]);
+            if (hasText) slots[(size_t) id].m->setText (txt);
+            return id;
+        }
+        int duplicate (int id, const Factory& make) { return pasteCard (cardText (id), make, 36.0f, 36.0f); }
+
         // false (and the patch untouched) if the text is not a patch
         bool loadText (const std::string& text, const Factory& make)
         {

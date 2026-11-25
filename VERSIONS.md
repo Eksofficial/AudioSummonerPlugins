@@ -97,6 +97,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Conflagration 0.8.0: presets of your own, copy and duplicate a card (2026-11-25; engine tested offline, 270 checks; the window compiled and drawn on Linux)
+- MY PRESETS (bottom row): "Save this patch as..." names the patch and keeps it as a file in your presets folder (Audio Summoner / Conflagration / Presets in your application data folder: AppData\Roaming on Windows), so it is there in every project; the menu lists them to load, has Delete a preset, and Show the folder. Files are the patch text (`.cflpatch`), so they can be shared; loading is one undo step.
+- Cards: right-click a card for Duplicate and Copy card; Ctrl+D duplicates the selected card (its dials and text, a little to the side, no cables), Ctrl+C copies it to the clipboard, Ctrl+V (or right-click empty space, Paste card here) pastes it, in this patch or another. A card is text that starts CFLM1, so a card is never taken for a whole patch (PASTE PATCH refuses it, and a whole patch is not pasted as a card). Each is one undo step.
+
 ### Conflagration 0.7.0: every dial takes a signal, anything patches into anything, smoother, a limiter, 31 showcase presets (2026-11-25; engine tested offline, 260 checks, TSAN clean; the window compiled and drawn on Linux; tooltips, menus and mouse use not seen; nothing heard)
 - Every dial has a small jack: patch any output into it and the signal moves the dial (the dial keeps its own setting; the cable's amount, -1 to +1, is how much of the dial's range it sweeps). A bead on the dial shows where it really is.
 - Audio, control, gate and clock patch into any jack, so a gate can play a pitch. The colours still say what a jack is for. Audio into a control jack is now audio-rate (no follower); a clock is stretched to 2 ms for a jack that wants a level; a control or gate signal into an audio jack is heard as a signal.

@@ -62,6 +62,12 @@ public:
     void clearPatch();
     void undo();
     void redo();
+    void duplicateSelected();                                  // a copy of the selected card, with its dials and text (no cables)
+    void copySelected();                                       // the selected card to the clipboard
+    void pasteCard (bool atMouse);                             // a card from the clipboard
+    bool loadPatchText (const std::string& text);              // a whole patch (a user preset)
+    std::string patchText() const { return graph.saveText(); }
+    void notify (const juce::String& s) { say (s); }
     bool canUndo() const { return graph.canUndo(); }
     bool canRedo() const { return graph.canRedo(); }
     juce::String statusText() const;
@@ -229,6 +235,9 @@ private:
     void status (juce::String& s) override;
     void footer (juce::String& left, juce::String& right) override;
     void tick() override;
+    void myPresetsMenu();
+    void savePresetDialog();
+    juce::File userDir() const;
     void showGhost (const std::string& type, juce::Point<int> screen);
     void endDrag (const std::string& type, juce::Point<int> screen);
 

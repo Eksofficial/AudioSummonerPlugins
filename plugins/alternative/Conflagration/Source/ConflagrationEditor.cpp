@@ -972,10 +972,10 @@ void PatchCanvas::mouseDown (const juce::MouseEvent& e)
         z.erase (std::remove (z.begin(), z.end(), cid), z.end()); z.push_back (cid);
         if (e.mods.isPopupMenu())
         {
-            juce::PopupMenu m; m.setLookAndFeel (&lnf); m.addItem (1, "Remove this module"); if (info (cid)->type == "morse") m.addItem (2, "Edit the text...");
+            juce::PopupMenu m; m.setLookAndFeel (&lnf); m.addItem (3, "Duplicate  (Ctrl+D)"); m.addItem (4, "Copy card  (Ctrl+C)"); m.addSeparator(); m.addItem (1, "Remove this module"); if (info (cid)->type == "morse") m.addItem (2, "Edit the text...");
             juce::Component::SafePointer<PatchCanvas> self (this);
             m.showMenuAsync (menuOptions().withTargetScreenArea (juce::Rectangle<int> (e.getScreenX(), e.getScreenY(), 1, 1)),
-                             [self, cid] (int r) { if (self == nullptr) return; if (r == 1) { self->graph.remove (cid); self->say ("Module removed."); } else if (r == 2) self->editText (cid); });
+                             [self, cid] (int r) { if (self == nullptr) return; if (r == 1) { self->graph.remove (cid); self->say ("Module removed."); } else if (r == 2) self->editText (cid); else if (r == 3) { self->selected = cid; self->duplicateSelected(); } else if (r == 4) { self->selected = cid; self->copySelected(); } });
             return;
         }
         if (header) { graph.mark(); drag = Drag::card; dragM = cid; float x, y; graph.getPos (cid, x, y); cardAt0 = { x, y }; dragWorld0 = w; }
@@ -984,6 +984,13 @@ void PatchCanvas::mouseDown (const juce::MouseEvent& e)
     const int fi = hitFuse (w);
     if (fi >= 0 && e.mods.isPopupMenu()) { const auto f = graph.allFuses()[(size_t) fi]; graph.disconnect (f.tm, f.tp); say ("Fuse removed."); return; }
     selected = -1;
+    if (e.mods.isPopupMenu() && juce::SystemClipboard::getTextFromClipboard().startsWith ("CFLM1"))
+    {
+        juce::PopupMenu m; m.setLookAndFeel (&lnf); m.addItem (1, "Paste card here  (Ctrl+V)");
+        juce::Component::SafePointer<PatchCanvas> self (this);
+        m.showMenuAsync (menuOptions().withTargetScreenArea (juce::Rectangle<int> (e.getScreenX(), e.getScreenY(), 1, 1)), [self] (int r) { if (self != nullptr && r == 1) self->pasteCard (true); });
+        return;
+    }
     drag = Drag::pan; viewAt0 = { view.x, view.y };
 }
 
@@ -1067,6 +1074,9 @@ bool PatchCanvas::keyPressed (const juce::KeyPress& k)
     const auto cmd = juce::ModifierKeys::commandModifier, shift = juce::ModifierKeys::shiftModifier;
     if (k == juce::KeyPress ('z', cmd, 0)) { undo(); return true; }
     if (k == juce::KeyPress ('z', cmd | shift, 0) || k == juce::KeyPress ('y', cmd, 0)) { redo(); return true; }
+    if (k == juce::KeyPress ('d', cmd, 0)) { duplicateSelected(); return true; }
+    if (k == juce::KeyPress ('c', cmd, 0)) { copySelected(); return true; }
+    if (k == juce::KeyPress ('v', cmd, 0)) { pasteCard (true); return true; }
     if ((k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey) && selected >= 0) { graph.remove (selected); selected = -1; say ("Module removed."); return true; }
     return false;
 }
@@ -1165,6 +1175,37 @@ void PatchCanvas::pastePatch()
 
 void PatchCanvas::undo() { if (graph.undo (makeModule)) { refreshInfo(); say ("Undone."); } else say ("Nothing to undo."); repaint(); }
 void PatchCanvas::redo() { if (graph.redo (makeModule)) { refreshInfo(); say ("Redone."); } else say ("Nothing to redo."); repaint(); }
+
+void PatchCanvas::duplicateSelected()
+{
+    if (selected < 0 || graph.get (selected) == nullptr) { say ("Click a card first."); return; }
+    const int id = graph.duplicate (selected, makeModule);
+    if (id < 0) { say ("The patch is full: 32 modules at most."); return; }
+    selected = id; refreshInfo(); say ("Duplicated.");
+}
+
+void PatchCanvas::copySelected()
+{
+    if (selected < 0 || graph.get (selected) == nullptr) { say ("Click a card first."); return; }
+    juce::SystemClipboard::copyTextToClipboard (graph.cardText (selected)); say ("The card is on the clipboard: Ctrl+V pastes it, here or in another patch.");
+}
+
+void PatchCanvas::pasteCard (bool atMouse)
+{
+    const auto text = juce::SystemClipboard::getTextFromClipboard().toStdString();
+    if (text.rfind ("CFLM1", 0) != 0) { say ("The clipboard does not hold a card. Right-click a card and choose Copy card."); return; }
+    const auto w = toWorld (atMouse && isMouseOver() ? getMouseXYRelative().toFloat() : juce::Point<float> ((float) getWidth() * 0.5f, (float) getHeight() * 0.4f));
+    float x = 0, y = 0; { std::istringstream in (text); std::string l; std::getline (in, l); std::getline (in, l); std::istringstream ls (l); std::string t, ty; int id; ls >> t >> id >> ty >> x >> y; }
+    const int id = graph.pasteCard (text, makeModule, w.x - kCardW * 0.5f - x, w.y - kHead * 0.5f - y);
+    if (id < 0) { say ("The patch is full, or that card is from a newer version."); return; }
+    selected = id; refreshInfo(); say ("Pasted.");
+}
+
+bool PatchCanvas::loadPatchText (const std::string& text)
+{
+    if (! graph.loadText (text, makeModule)) return false;
+    refreshInfo(); fit(); return true;
+}
 
 void PatchCanvas::clearPatch() { graph.removeAll(); say ("Patch cleared."); }
 
@@ -1590,6 +1631,9 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     auto* redoB = button ("REDO", [this] { canvas.redo(); });
     redoB->wantW = 74; redoB->setTooltip ("Put back what was taken back (Ctrl+Shift+Z, or Ctrl+Y)");
 
+    auto* mine = button ("MY PRESETS", [this] { myPresetsMenu(); });
+    mine->wantW = 130; mine->setTooltip ("Save this patch as a preset of your own, and load the ones you saved");
+
     setting (cfl::pLevel, "Output");
     settingButton ("COPY PATCH", [this] { canvas.copyPatch(); });
     settingButton ("PASTE PATCH", [this] { canvas.pastePatch(); });
@@ -1607,6 +1651,73 @@ void ConflagrationEditor::resized()
     if (sidebarOpen) { sidebar.setBounds (r.removeFromLeft (238)); r.removeFromLeft (6); }
     canvas.setBounds (r);
     matrix.setBounds (stageR);
+}
+
+juce::File ConflagrationEditor::userDir() const
+{
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("Audio Summoner").getChildFile ("Conflagration").getChildFile ("Presets");
+}
+
+void ConflagrationEditor::savePresetDialog()
+{
+    auto* w = new juce::AlertWindow ("Save a preset", "Name this patch. It is kept in your presets folder, whichever project you open.", juce::MessageBoxIconType::NoIcon, this);
+    w->setLookAndFeel (&lnf);
+    w->addTextEditor ("name", "My patch");
+    w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    struct Done : juce::ModalComponentManager::Callback
+    {
+        std::function<void (int)> f;
+        void modalStateFinished (int r) override { if (f) f (r); }
+    };
+    juce::Component::SafePointer<ConflagrationEditor> self (this);
+    auto* cb = new Done();
+    cb->f = [self, w] (int r)
+    {
+        if (self == nullptr || r != 1) return;
+        auto name = w->getTextEditorContents ("name").trim();
+        name = juce::File::createLegalFileName (name);
+        if (name.isEmpty()) { self->canvas.notify ("Give it a name."); return; }
+        auto dir = self->userDir(); dir.createDirectory();
+        const auto f = dir.getChildFile (name + ".cflpatch");
+        if (f.replaceWithText (juce::String (self->canvas.patchText()))) self->canvas.notify ("Saved: " + name + ". It is under MY PRESETS.");
+        else self->canvas.notify ("Could not save to " + dir.getFullPathName());
+    };
+    addAndMakeVisible (w); w->setCentrePosition (getLocalBounds().getCentre());
+    w->enterModalState (true, cb, true);
+}
+
+void ConflagrationEditor::myPresetsMenu()
+{
+    juce::PopupMenu m; m.setLookAndFeel (&lnf);
+    auto files = userDir().findChildFiles (juce::File::findFiles, false, "*.cflpatch");
+    files.sort();
+    m.addItem (1, "Save this patch as...");
+    m.addSeparator();
+    if (files.isEmpty()) m.addSectionHeader ("No presets of your own yet");
+    else m.addSectionHeader ("Your presets");
+    for (int i = 0; i < files.size(); ++i) m.addItem (100 + i, files[i].getFileNameWithoutExtension());
+    if (! files.isEmpty())
+    {
+        juce::PopupMenu del; del.setLookAndFeel (&lnf);
+        for (int i = 0; i < files.size(); ++i) del.addItem (1000 + i, files[i].getFileNameWithoutExtension());
+        m.addSeparator(); m.addSubMenu ("Delete a preset", del);
+    }
+    m.addSeparator(); m.addItem (2, "Show the folder");
+    juce::Component::SafePointer<ConflagrationEditor> self (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetComponent (buttons.size() > 6 ? buttons[6].get() : nullptr),
+                     [self, files] (int r)
+                     {
+                         if (self == nullptr || r <= 0) return;
+                         if (r == 1) self->savePresetDialog();
+                         else if (r == 2) { self->userDir().createDirectory(); self->userDir().revealToUser(); }
+                         else if (r >= 1000 && r - 1000 < files.size()) { const auto n = files[r - 1000].getFileNameWithoutExtension(); files[r - 1000].deleteFile(); self->canvas.notify ("Deleted: " + n); }
+                         else if (r >= 100 && r - 100 < files.size())
+                         {
+                             if (self->canvas.loadPatchText (files[r - 100].loadFileAsString().toStdString())) self->canvas.notify ("Loaded: " + files[r - 100].getFileNameWithoutExtension());
+                             else self->canvas.notify ("That file is not a Conflagration patch.");
+                         }
+                     });
 }
 
 void ConflagrationEditor::tick()

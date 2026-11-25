@@ -292,6 +292,28 @@ int main()
         check (hits > 0.0 && body > 0.0, "Sunder: in Hits mode the hit and the body come out of different jacks");
     }
 
+    // ---------------------------------------------------------------- copy and duplicate a card
+    {
+        Graph g; g.prepare (SR);
+        const int mo = g.add (makeModule ("morse")), fl = g.add (makeModule ("filter")), out = g.add (makeModule ("out"));
+        g.get (mo)->setText ("HELLO WORLD"); g.get (mo)->setParam (1, 0.8f); g.get (fl)->setParam (0, 0.2f); g.connect (fl, 0, out, 0); g.connect (mo, 1, fl, kParamBase + 0);
+        const int n0 = g.moduleCount(); const size_t f0 = g.allFuses().size();
+        const int d = g.duplicate (mo, makeModule);
+        float x0, y0, x1, y1; g.getPos (mo, x0, y0); g.getPos (d, x1, y1);
+        check (d >= 0 && g.moduleCount() == n0 + 1 && g.get (d)->getText() == "HELLO WORLD" && std::abs (g.get (d)->base (1) - 0.8f) < 1e-5f, "duplicate: a copy with the same dials and text");
+        check (std::abs (x1 - x0 - 36.0f) < 0.01f && std::abs (y1 - y0 - 36.0f) < 0.01f && g.allFuses().size() == f0, "duplicate: moved a little, and without cables");
+        const std::string card = g.cardText (fl);
+        Graph other; other.prepare (SR);
+        const int p = other.pasteCard (card, makeModule, 0.0f, 0.0f);
+        check (p >= 0 && std::string (other.get (p)->type()) == "filter" && std::abs (other.get (p)->base (0) - 0.2f) < 1e-5f, "copy: a card pastes into another patch with its dials");
+        check (! other.loadText (card, makeModule) && other.moduleCount() == 1, "copy: pasting a card as a whole patch is refused and changes nothing");
+        check (other.pasteCard (g.saveText(), makeModule, 0, 0) < 0 && other.moduleCount() == 1, "copy: a whole patch is not a card");
+        other.undo (makeModule);
+        check (other.moduleCount() == 0, "copy: a pasted card is one undo step");
+        g.undo (makeModule);
+        check (g.moduleCount() == n0, "duplicate: and so is a duplicate");
+    }
+
     std::printf ("%d failed\n", fails);
     return fails ? 1 : 0;
 }
