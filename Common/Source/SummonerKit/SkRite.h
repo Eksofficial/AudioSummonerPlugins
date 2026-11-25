@@ -733,6 +733,7 @@ namespace sk::rite
         juce::String title;
         juce::String about;                                                  // shown when you press "?"
         std::function<void (juce::Graphics&, juce::Rectangle<float>, juce::Colour)> mark;   // the little sigil beside the title
+        int w = 0, h = 0;                                                    // opt-in: a wider window (Conflagration); 0 = the usual 560 x 612. The stage grows with it.
     };
 
     // The whole Rite window.
@@ -767,7 +768,8 @@ namespace sk::rite
             addChildComponent (about);
             about.text = spec.about;
             drawer.close.onClick = [this] { drawer.setVisible (false); };
-            setSize (kW, kH);
+            if (spec.w > 0 && spec.h > 0) { W = spec.w; H = spec.h; stageR = { 20, 70, W - 40, H - 192 }; }
+            setSize (W, H);
             startTimerHz (10);
         }
         ~Editor() override
@@ -833,37 +835,38 @@ namespace sk::rite
 
         void resized() override
         {
-            chip.setBounds (kW - 18 - 28 - 6 - 28 - 8 - 182, 14, 182, 28);   // 182 wide (was 172): a little more room for long preset names, still clear of the "RITE" tag (196 clipped it)
-            gear.setBounds (kW - 18 - 28 - 6 - 28, 14, 28, 28);
-            help.setBounds (kW - 18 - 28, 14, 28, 28);
-            licenseButton.setBounds (stageRect.getRight() - 150, stageRect.getY() + 16, 108, 20);   // inside the card's top-right corner (clear of the corner flourish), only while unlicensed
+            chip.setBounds (W - 18 - 28 - 6 - 28 - 8 - 182, 14, 182, 28);   // 182 wide (was 172): a little more room for long preset names, still clear of the "RITE" tag (196 clipped it)
+            gear.setBounds (W - 18 - 28 - 6 - 28, 14, 28, 28);
+            help.setBounds (W - 18 - 28, 14, 28, 28);
+            licenseButton.setBounds (stageR.getRight() - 150, stageR.getY() + 16, 108, 20);   // inside the card's top-right corner (clear of the corner flourish), only while unlicensed
             licenseButton.toFront (false);
-            if (stage != nullptr) stage->setBounds (stageRect);
-            drawer.setBounds (stageRect);
-            about.setBounds (stageRect);
+            if (stage != nullptr) stage->setBounds (stageR);
+            drawer.setBounds (stageR);
+            about.setBounds (stageR);
             // the buttons keep clear of the drag chip: narrower when there is not room for 150 each
             const int nb = (int) buttons.size();
-            const int room = (dragSet != nullptr ? kW - 18 - 214 - 10 : kW - 18) - 18;
+            const int room = (dragSet != nullptr ? W - 18 - 214 - 10 : W - 18) - 18;
+            const int by = stageR.getBottom() + 10;
             int fixedW = 0, nFree = 0;
             for (auto& b : buttons) { if (b->wantW > 0) fixedW += b->wantW; else ++nFree; }
             const int bw = nb > 0 ? juce::jlimit (60, dragSet != nullptr ? 150 : 200, (room - 8 * (nb - 1) - fixedW) / juce::jmax (1, nFree)) : 150;   // with no drag chip the buttons fill more of the row (up to 200 each)
             int x = 18;
-            for (auto& b : buttons) { const int w = b->wantW > 0 ? b->wantW : bw; b->setBounds (x, 500, w, 36); x += w + 8; }
-            if (dragSet != nullptr) dragSet->setBounds (kW - 18 - 214, 500, 214, 36);
+            for (auto& b : buttons) { const int w = b->wantW > 0 ? b->wantW : bw; b->setBounds (x, by, w, 36); x += w + 8; }
+            if (dragSet != nullptr) dragSet->setBounds (W - 18 - 214, by, 214, 36);
         }
 
         void paint (juce::Graphics& g) override
         {
             const auto& P = pal();
             g.fillAll (P.bg);
-            g.setGradientFill (juce::ColourGradient (P.panel.withAlpha (0.9f), (float) kW * 0.5f, 270.0f, P.bg, 0.0f, 0.0f, true));
+            g.setGradientFill (juce::ColourGradient (P.panel.withAlpha (0.9f), (float) W * 0.5f, 270.0f, P.bg, 0.0f, 0.0f, true));
             g.fillRect (getLocalBounds());
             g.setColour (P.line.withAlpha (0.7f));
             g.drawRect (getLocalBounds(), 1);
             // the family's gilt corners with their dot (the circle itself is unchanged)
             {
                 g.setColour (P.accent.withAlpha (0.8f));
-                const float L = 16.0f, m = 6.0f, w = (float) kW, h = (float) kH;
+                const float L = 16.0f, m = 6.0f, w = (float) W, h = (float) H;
                 const float xs[2] = { m, w - m }, ys[2] = { m, h - m };
                 for (int i = 0; i < 4; ++i)
                 {
@@ -874,7 +877,7 @@ namespace sk::rite
                 }
             }
 
-            grimoire::credit (g, juce::Rectangle<float> (18.0f, (float) kH - 24.0f, (float) kW - 36.0f, 16.0f), P.dim.withAlpha (0.8f));
+            grimoire::credit (g, juce::Rectangle<float> (18.0f, (float) H - 24.0f, (float) W - 36.0f, 16.0f), P.dim.withAlpha (0.8f));
 
             // the mark, eyebrow and title
             const juce::Rectangle<float> markR (18.0f, 12.0f, 36.0f, 36.0f);
@@ -891,7 +894,7 @@ namespace sk::rite
             brand::mark (brand::logo, markR.expanded (2.0f));
             brand::mark (brand::name, { 64.0f, 10.0f, 112.0f, 14.0f });
             {
-                const auto vr = juce::Rectangle<float> ((float) kW - 18.0f - 64.0f, 1.0f, 64.0f, 11.0f);
+                const auto vr = juce::Rectangle<float> ((float) W - 18.0f - 64.0f, 1.0f, 64.0f, 11.0f);
                 g.setFont (cinzel (8.5f));
                 g.drawText (brand::versionLabel(), vr, juce::Justification::centredRight, false);
                 brand::mark (brand::versionTag, vr);
@@ -913,15 +916,15 @@ namespace sk::rite
             status (st);
             g.setColour (P.dim);
             g.setFont (mono (10.0f));
-            g.drawText (st.toUpperCase(), 18, 543, kW - 36, 14, juce::Justification::centredLeft, false);
+            g.drawText (st.toUpperCase(), 18, H - 69, W - 36, 14, juce::Justification::centredLeft, false);
             g.setColour (P.line);
-            g.fillRect (18, 566, kW - 36, 1);
+            g.fillRect (18, H - 46, W - 36, 1);
             juce::String left, right;
             footer (left, right);
             g.setColour (P.dim);
             g.setFont (cinzel (10.0f).withExtraKerningFactor (0.12f));
-            g.drawText (left.toUpperCase(), 18, 570, 320, 16, juce::Justification::centredLeft, false);
-            g.drawText (right.toUpperCase(), kW - 18 - 200, 570, 200, 16, juce::Justification::centredRight, false);
+            g.drawText (left.toUpperCase(), 18, H - 42, 320, 16, juce::Justification::centredLeft, false);
+            g.drawText (right.toUpperCase(), W - 18 - 200, H - 42, 200, 16, juce::Justification::centredRight, false);
         }
 
     protected:
@@ -936,6 +939,8 @@ namespace sk::rite
         }
         juce::String fmt (int param) const { return skc::formatValue (proc.info (param), proc.getParam (param)); }
         SkProcessorBase& proc;
+        int W = kW, H = kH;                                          // this window's size (kW x kH unless Spec asks for a wider one)
+        juce::Rectangle<int> stageR = stageRect;
 
         std::vector<std::unique_ptr<Node>> nodes;
         std::vector<std::unique_ptr<RiteButton>> buttons;
@@ -944,8 +949,8 @@ namespace sk::rite
         void timerCallback() override
         {
             tick();
-            repaint (0, 538, kW, 24);
-            repaint (0, kH - 48, kW, 48);
+            repaint (0, H - 74, W, 24);
+            repaint (0, H - 48, W, 48);
             chip.repaint();
             if (dragSet != nullptr) dragSet->repaint();
             for (auto& b : buttons) if (b->busy) b->repaint();
@@ -1087,12 +1092,14 @@ namespace sk::rite
             : juce::AudioProcessorEditor (&p), proc (p), content (std::move (c))
         {
             const float sc = juce::jlimit (0.7f, 2.5f, p.uiScale);
-            content->setBounds (0, 0, Editor::kW, Editor::kH);
+            baseW = content->getWidth() > 0 ? content->getWidth() : Editor::kW;     // the content's own size (a wide Rite sets its own)
+            baseH = content->getHeight() > 0 ? content->getHeight() : Editor::kH;
+            content->setBounds (0, 0, baseW, baseH);
             addAndMakeVisible (*content);
             setResizable (true, true);
-            setResizeLimits ((int) (Editor::kW * 0.7f), (int) (Editor::kH * 0.7f), (int) (Editor::kW * 2.5f), (int) (Editor::kH * 2.5f));
-            if (auto* cons = getConstrainer()) cons->setFixedAspectRatio ((double) Editor::kW / (double) Editor::kH);
-            setSize (juce::roundToInt (Editor::kW * sc), juce::roundToInt (Editor::kH * sc));
+            setResizeLimits ((int) (baseW * 0.7f), (int) (baseH * 0.7f), (int) (baseW * 2.5f), (int) (baseH * 2.5f));
+            if (auto* cons = getConstrainer()) cons->setFixedAspectRatio ((double) baseW / (double) baseH);
+            setSize (juce::roundToInt (baseW * sc), juce::roundToInt (baseH * sc));
             ready = true;
         }
 
@@ -1101,7 +1108,7 @@ namespace sk::rite
         void resized() override
         {
             sk::useSoftwareRenderer (*this);   // see SkRenderer.h
-            const float sc = (float) getWidth() / (float) Editor::kW;
+            const float sc = (float) getWidth() / (float) baseW;
             content->setTransform (juce::AffineTransform::scale (sc));
             if (ready) proc.uiScale = sc;
         }
@@ -1109,6 +1116,7 @@ namespace sk::rite
     private:
         SkProcessorBase& proc;
         std::unique_ptr<juce::Component> content;
+        int baseW = Editor::kW, baseH = Editor::kH;
         bool ready = false;
     };
 
