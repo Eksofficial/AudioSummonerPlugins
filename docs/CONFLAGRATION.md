@@ -68,3 +68,44 @@ Every module and every starter patch renders without NaN; the same seed gives th
 1. Price and bundle (a licence product number must be assigned).
 2. Latency policy: report the longest path, or refuse look-ahead modules in a patch.
 3. Whether sequencer pitch outputs follow host MIDI input too (a plugin can receive MIDI notes; the Conjure instrument already does).
+
+## Prototype result (2026-11-25)
+The throwaway canvas (a browser page, no sound) was tried and approved ("looks great"). Rules to carry into the real build:
+- Drag from a jack to a jack. While dragging, compatible jacks glow and the others dim. Dragging the end of an existing input fuse moves it; each input takes one fuse.
+- Dropping on empty space opens an "add and connect" menu of modules that fit the dragged type.
+- A refused fuse says why (type) and the jack shakes (not with reduced motion).
+- Compatibility: same type; audio into control (a follower); gate into control; clock into gate. All else refused.
+- Right-click or double-click a fuse removes it. Sparks run only on fuses whose source is live; idle fuses dim.
+- A List view (table + From/To/Connect form) is the keyboard, screen-reader and small-screen route.
+- Knobs: drag vertical, arrow keys, double-click resets, a mod dot shows control movement on the rim.
+- Pan by dragging empty space, zoom by scroll (0.4x to 2x), Fit button.
+- Fuse types differ by line pattern and jack shape as well as colour.
+
+## Engine design (not built)
+
+**Model.** A patch is a directed graph. Modules are plain C++ classes (no JUCE, like every kit engine) with named ports of four types. At most 32 modules and 64 fuses in 1.0.0, all storage preallocated; nothing allocates in `process`.
+
+**Signals.**
+- *Audio*: stereo float buffers, one block long.
+- *Control*: one float per block per port, linearly ramped across the block (smooth, cheap). Fast modulation (audio-rate) is not in 1.0.0.
+- *Gate*: an on/off level plus the sample offsets of edges inside the block.
+- *Clock*: a list of tick offsets inside the block, with the tick's step count.
+Audio into a control port runs through an envelope follower; gate into control gives 0 or 1; clock into gate gives a short pulse per tick.
+
+**Order and compilation.** The graph is sorted topologically on the message thread whenever a fuse or module changes, producing a *plan*: a flat list of (module, input buffers, output buffers). The audio thread picks up a new plan at a block boundary through an atomic pointer swap, with a 10 ms cross-fade of the output so edits do not click. Old plans are freed on the message thread after a delay, never on the audio thread. Modules not reachable from Out (or from a Macro or automation slot) are skipped, which is also what dims their fuses.
+
+**Loops.** A cycle is refused when the user draws it, unless it passes through a **Return** module, which delays its signal by exactly one block and breaks the cycle for sorting. The UI shows the refusal like any other mismatch.
+
+**Latency.** 1.0.0 has no look-ahead modules, so latency is zero. When Pitch arrives, the plan reports the longest audio path from Input to Out; the plugin calls `setLatencySamples` only when the plan swaps, and the other paths are delay-compensated inside the plan.
+
+**Parameters.** The kit's `SkProcessor` expects a fixed list, so Conflagration exposes: 8 Macros, 16 generic **Slots** (each one is assigned to any dial in the patch), Level and Bypass. A module's own dials are stored in the patch, not as host parameters; a Slot maps 0..1 onto a dial's range. Parameter IDs are stable (Puppeteer depends on them).
+
+**State.** The patch is saved as one string through `saveExtra` / `loadExtra` (the kit's optional extra state): module IDs, type, position, dial values, fuses, Slot assignments and a patch version number. Loading stages the patch and builds the plan off the audio thread.
+
+**Sequencer and clock.** The Clock follows the host tempo and transport when playing (`setTransport`), and free-runs at its own tempo otherwise. The Sequencer reads ticks, keeps a step index, and emits a gate and a pitch control; it resets on transport start or a reset input. Steps, probability and swing are patch data.
+
+**Kit fit.** One Traits struct and one `Dsp` (the graph engine) as usual. The editor is a custom component and not a kit Hand layout, since the canvas is free-form; it reuses kit colours and fonts. Host layouts: stereo only in 1.0.0.
+
+**Tests (offline, no JUCE).** Every module renders silent and loud input without NaN; a patch with a cycle and no Return is refused; the topological order is stable; a plan swap mid-render stays click-free (peak step below a threshold); the same seed repeats; CPU per block for a 32-module patch is measured. These cannot show it sounds good.
+
+**Build order.** 1) the graph core and four modules (Input, Filter, Drive, Out) with the tests; 2) control and the LFO, follower and Macros; 3) Clock, Sequencer, Euclid and the gate and clock types; 4) the editor (canvas, fuses, List view); 5) the patch save and the Slots; 6) starter patches, manual and the licence.
