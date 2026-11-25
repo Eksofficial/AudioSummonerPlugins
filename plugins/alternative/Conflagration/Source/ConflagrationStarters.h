@@ -19,6 +19,15 @@ namespace cfl
             { "Rosary",          "A guttering Candle clocks Beads; each prayer hits the Drive on brown Static." },
             { "Siren Lab",       "A Siren played by a Candle and Morse, through the Filter: a bench for trying the sequencers." },
             { "Meridian Sweep",  "A saw Siren through the Filter, a Tide sweeping the cutoff, a Bones gate pinging it, then Echo." },
+            { "Dub Tape",        "The track into an Echo and a Filter, fed back through a Return so each repeat is darker; a Tide wobbles the tape." },
+            { "Gated Pad",       "A pad of two Sirens that ducks every time a Candle-played Siren sounds (a pump)." },
+            { "Stutter Gun",     "A Candle and Beads open the Filter's gate for a moment: the track chopped into a rhythm." },
+            { "Choir of One",    "The track beside a Pitch a third up and a Pitch a fourth down, mixed in an Offering and thrown into a Reverb." },
+            { "Telegraph",       "Morse keys a pulse Siren through an Echo and a Reverb: a machine calling out." },
+            { "Rot",             "The track and a bed of Static, crushed by Drive; the track's own loudness opens a Filter." },
+            { "Auto-Wah",        "A Hound follows the track's loudness and moves a Formant Filter, so the vowel opens as you play." },
+            { "Cathedral Swell", "A huge Reverb with a ghost an octave above, breathing through a slow Filter." },
+            { "Instrument",      "A Siren played by a Candle with the Relics for pitch and brightness: a voice that needs nothing on the track." },
         };
         return s;
     }
@@ -86,6 +95,83 @@ namespace cfl
                 set (ti, 0, 0.25f); set (ti, 2, 0.8f); set (cd, 0, 0.3f); set (cd, 3, 0.34f); set (bo, 0, 0.3f); set (ec, 4, 0.35f);
                 ok &= fuse (si, 0, fl, 0); ok &= fuse (fl, 0, ec, 0); ok &= fuse (ec, 0, out, 0); ok &= fuse (ti, 0, fl, 1); ok &= fuse (cd, 0, bo, 0);
                 g.setAmount (fl, 1, -0.7f);                                  // the Tide sweeps the cutoff the other way
+                break;
+            }
+            case 8:
+            {
+                const int in = add ("input", 20, 40), mx = add ("offering", 260, 40), ec = add ("echo", 500, 40), fl = add ("filter", 740, 40), out = add ("out", 980, 40),
+                          rt = add ("return", 740, 350), ti = add ("tide", 500, 350);
+                set (mx, 0, 0.6f); set (mx, 1, 0.45f); set (ec, 0, 0.45f); set (ec, 1, 0.2f); set (ec, 3, 0.3f); set (ec, 4, 0.5f); set (out, 0, 0.5f); set (fl, 0, 0.42f); set (fl, 1, 0.25f);
+                set (ti, 0, 0.1f); set (ti, 2, 0.5f);
+                ok &= fuse (in, 0, mx, 0); ok &= fuse (mx, 0, ec, 0); ok &= fuse (ec, 0, fl, 0); ok &= fuse (fl, 0, out, 0); ok &= fuse (fl, 0, rt, 0); ok &= fuse (rt, 0, mx, 1); ok &= fuse (ti, 0, ec, 1);
+                break;
+            }
+            case 9:
+            {
+                const int p1 = add ("siren", 20, 40), p2 = add ("siren", 20, 350), mx = add ("offering", 260, 40), fl = add ("filter", 500, 40), vg = add ("vigil", 740, 40), out = add ("out", 980, 40),
+                          cd = add ("candle", 260, 350), ks = add ("siren", 500, 350);
+                set (p1, 0, stepValue (2, 5)); set (p1, 1, 0.22f); set (p1, 3, 0.15f); set (p2, 0, stepValue (2, 5)); set (p2, 1, 0.225f); set (p2, 3, 0.15f);
+                set (fl, 0, 0.5f); set (cd, 0, 0.4f); set (cd, 3, 0.5f); set (ks, 0, stepValue (0, 5)); set (ks, 1, 0.3f); set (ks, 2, 0.4f); set (ks, 3, 0.6f);
+                set (vg, 0, 0.1f); set (vg, 1, 0.1f); set (vg, 2, 0.05f); set (vg, 3, 0.5f);
+                ok &= fuse (p1, 0, mx, 0); ok &= fuse (p2, 0, mx, 1); ok &= fuse (mx, 0, fl, 0); ok &= fuse (fl, 0, vg, 0); ok &= fuse (vg, 0, out, 0);
+                ok &= fuse (cd, 0, ks, 1); ok &= fuse (ks, 0, vg, 1);
+                break;
+            }
+            case 10:
+            {
+                const int in = add ("input", 20, 40), fl = add ("filter", 260, 40), out = add ("out", 500, 40), cd = add ("candle", 20, 350), be = add ("beads", 260, 350);
+                set (fl, 0, 0.8f); set (fl, 1, 0.2f); set (fl, 6, 1.0f); set (fl, 7, 0.0f); set (cd, 0, 0.5f); set (cd, 3, 0.34f); set (be, 0, 0.6f); set (be, 1, 0.5f); set (be, 3, 0.3f);
+                ok &= fuse (in, 0, fl, 0); ok &= fuse (fl, 0, out, 0); ok &= fuse (cd, 0, be, 0); ok &= fuse (be, 0, fl, 2);
+                break;
+            }
+            case 11:
+            {
+                const int in = add ("input", 20, 190), up = add ("pitch", 260, 40), dn = add ("pitch", 260, 350), mx = add ("offering", 500, 190), rv = add ("reverb", 740, 190), out = add ("out", 980, 190);
+                set (up, 0, 0.5f + 4.0f / 48.0f); set (dn, 0, 0.5f - 5.0f / 48.0f); set (up, 2, 1.0f); set (dn, 2, 1.0f);
+                set (mx, 0, 0.7f); set (mx, 1, 0.55f); set (mx, 2, 0.55f); set (rv, 0, 0.7f); set (rv, 1, 0.7f); set (rv, 3, 0.4f);
+                ok &= fuse (in, 0, up, 0); ok &= fuse (in, 0, dn, 0); ok &= fuse (in, 0, mx, 0); ok &= fuse (up, 0, mx, 1); ok &= fuse (dn, 0, mx, 2); ok &= fuse (mx, 0, rv, 0); ok &= fuse (rv, 0, out, 0);
+                break;
+            }
+            case 12:
+            {
+                const int si = add ("siren", 20, 40), ec = add ("echo", 260, 40), rv = add ("reverb", 500, 40), out = add ("out", 740, 40), cd = add ("candle", 20, 350), mo = add ("morse", 260, 350);
+                if (auto* m = g.get (mo)) m->setText ("COME HOME COME HOME");
+                set (si, 0, stepValue (4, 5)); set (si, 3, 0.3f); set (si, 2, 0.2f); set (si, 4, 0.3f); set (cd, 0, 0.5f); set (cd, 3, 0.5f); set (ec, 0, 0.4f); set (ec, 1, 0.5f); set (ec, 4, 0.4f); set (rv, 3, 0.3f);
+                ok &= fuse (si, 0, ec, 0); ok &= fuse (ec, 0, rv, 0); ok &= fuse (rv, 0, out, 0); ok &= fuse (cd, 0, mo, 0); ok &= fuse (mo, 1, si, 0); ok &= fuse (mo, 0, si, 1);
+                g.setAmount (si, 0, 0.5f);
+                break;
+            }
+            case 13:
+            {
+                const int in = add ("input", 20, 40), st = add ("static", 20, 350), mx = add ("offering", 260, 40), dr = add ("drive", 500, 40), fl = add ("filter", 740, 40), out = add ("out", 980, 40),
+                          ho = add ("hound", 500, 350);
+                set (st, 0, 1.0f); set (st, 1, 0.5f); set (st, 2, 0.3f); set (mx, 0, 0.5f); set (mx, 1, 0.3f); set (out, 0, 0.5f); set (dr, 0, 0.5f); set (fl, 0, 0.3f); set (fl, 1, 0.35f); set (fl, 4, 0.3f); set (ho, 2, 0.7f);
+                ok &= fuse (in, 0, mx, 0); ok &= fuse (st, 0, mx, 1); ok &= fuse (mx, 0, dr, 0); ok &= fuse (dr, 0, fl, 0); ok &= fuse (fl, 0, out, 0); ok &= fuse (in, 0, ho, 0); ok &= fuse (ho, 0, fl, 1);
+                break;
+            }
+            case 14:
+            {
+                const int in = add ("input", 20, 40), fl = add ("filter", 260, 40), out = add ("out", 500, 40), ho = add ("hound", 260, 350);
+                set (fl, 0, 0.4f); set (fl, 1, 0.6f); set (fl, 2, stepValue (3, 4)); set (fl, 3, stepValue (0, 4)); set (ho, 0, 0.1f); set (ho, 1, 0.35f); set (ho, 2, 0.7f);
+                ok &= fuse (in, 0, fl, 0); ok &= fuse (fl, 0, out, 0); ok &= fuse (in, 0, ho, 0); ok &= fuse (ho, 0, fl, 1);
+                break;
+            }
+            case 15:
+            {
+                const int in = add ("input", 20, 40), rv = add ("reverb", 260, 40), pi = add ("pitch", 500, 40), mx = add ("offering", 740, 40), fl = add ("filter", 980, 40), out = add ("out", 1220, 40),
+                          ti = add ("tide", 980, 350);
+                set (rv, 0, 0.95f); set (rv, 1, 0.9f); set (rv, 2, 0.5f); set (rv, 3, 0.8f); set (pi, 0, 0.75f); set (pi, 2, 1.0f); set (mx, 0, 0.8f); set (mx, 1, 0.45f);
+                set (fl, 0, 0.5f); set (fl, 1, 0.2f); set (ti, 0, 0.08f); set (ti, 2, 0.5f);
+                ok &= fuse (in, 0, rv, 0); ok &= fuse (rv, 0, pi, 0); ok &= fuse (rv, 0, mx, 0); ok &= fuse (pi, 0, mx, 1); ok &= fuse (mx, 0, fl, 0); ok &= fuse (fl, 0, out, 0); ok &= fuse (ti, 0, fl, 1);
+                break;
+            }
+            case 16:
+            {
+                const int si = add ("siren", 20, 40), fl = add ("filter", 260, 40), rv = add ("reverb", 500, 40), out = add ("out", 740, 40), cd = add ("candle", 20, 350), re = add ("relics", 260, 350);
+                set (si, 0, stepValue (2, 5)); set (si, 2, 0.45f); set (si, 3, 0.35f); set (cd, 0, 0.4f); set (cd, 3, 0.5f); set (fl, 0, 0.35f); set (fl, 1, 0.45f); set (rv, 3, 0.2f);
+                set (re, 0, 0.5f); set (re, 1, 0.7f);
+                ok &= fuse (si, 0, fl, 0); ok &= fuse (fl, 0, rv, 0); ok &= fuse (rv, 0, out, 0); ok &= fuse (cd, 0, si, 1); ok &= fuse (re, 0, si, 0); ok &= fuse (re, 1, fl, 1);
+                g.setAmount (si, 0, 0.5f);
                 break;
             }
             default:

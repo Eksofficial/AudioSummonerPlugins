@@ -97,6 +97,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Conflagration 0.5.1: nine more presets (2026-11-25; offline checks only; nothing heard)
+- Dub Tape (a Return loop through Echo and Filter), Gated Pad (a pump: a Siren key ducks a pad through Vigil), Stutter Gun (Candle and Beads open the Filter's gate), Choir of One (two Pitch voices and the dry track, delay-compensated), Telegraph (Morse on a pulse Siren), Rot (Static and Drive, Hound opens a Filter), Auto-Wah (Hound moves a Formant Filter), Cathedral Swell (Reverb, an octave ghost, a slow Filter), Instrument (Siren, Candle and Relics, needs no input). 17 in all. Levels are first guesses from a synthetic test.
+
 ### Conflagration 0.5.0: undo and redo, delay compensation (2026-11-25; engine tested offline, 189 checks, TSAN clean; the window compiled, not drawn or seen; nothing heard)
 - Undo and redo: every edit that changes the patch keeps it as text first (100 steps): adding or removing a module, a fuse, a Slot, clearing, pasting, a preset; a dial turn, a card drag, a Morse word and a fuse's amount are one step per gesture. Ctrl+Z (Cmd+Z), Ctrl+Shift+Z or Ctrl+Y in the patch and in the matrix; UNDO and REDO buttons in the bottom row (dimmed when there is nothing to do).
 - Delay compensation: where audio paths of different latency meet (a dry path beside a Pitch), the shorter ones are held back by the difference, so they arrive together; the plugin still reports the longest path. Control, gate and clock fuses are not delayed.

@@ -30,6 +30,8 @@ namespace cfl
         {
             { "First Light", {} }, { "Morse Code", {} }, { "Breathing Bed", {} }, { "Hound and Bones", {} }, { "Endless Stair", {} }, { "Rosary", {} },
             { "Siren Lab", {} }, { "Meridian Sweep", {} },
+            { "Dub Tape", {} }, { "Gated Pad", {} }, { "Stutter Gun", {} }, { "Choir of One", {} }, { "Telegraph", {} }, { "Rot", {} }, { "Auto-Wah", {} },
+            { "Cathedral Swell", {} }, { "Instrument", {} },
         };
         return p;
     }
