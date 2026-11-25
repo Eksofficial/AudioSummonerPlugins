@@ -10,10 +10,10 @@ using namespace vsl;
 
 namespace
 {
-    // black and gold, as the chalice has always been
+    // lilac on violet-black (was black and gold until 1.19.0)
     void vesselPalette()
     {
-        skc::grimoireAccent() = { juce::Colour (0xffd9a441), juce::Colour (0xfff2d58a), juce::Colour (0xffb59a8f), juce::Colour (0xff1a1012) };
+        skc::grimoireAccent() = { juce::Colour (0xffbf9df0), juce::Colour (0xffe4d4fb), juce::Colour (0xff9d8cc0), juce::Colour (0xff231a36) };
     }
 
     juce::Font captionFont() { return (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f); }
@@ -26,7 +26,7 @@ namespace
             juce::Colour (0xffd9a441),   // Chrism: anointing oil
             juce::Colour (0xffe8b84a),   // Mead
             juce::Colour (0xffc9d3d8),   // Quicksilver
-            juce::Colour (0xffb98cf0),   // Elixir
+            juce::Colour (0xffe07ac8),   // Elixir (pink-violet: the whole window is lilac now)
             juce::Colour (0xffa8283a),   // Ichor
             juce::Colour (0xff6b5a52) }; // Pitch
         return c[juce::jlimit (0, kNumLiquids - 1, liquid)];
@@ -214,7 +214,7 @@ void VesselMap::paint (juce::Graphics& g)
     beginClip (g);
     // the plate is an old card with a worn gold border (the rites' card, in the chalice's black and gold)
     {
-        if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff0c0809), juce::Colour (0xffb98a35), 7717u);
+        if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff0b090f), juce::Colour (0xff9a7fcb), 7717u);
         g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
     }
 
@@ -395,9 +395,9 @@ VesselEditor::VesselEditor (VesselProcessor& p)
 
     wideCard (0, "I TONE", "the water decides", art (0));
     dial (0, pAmount, "Tame/Emphasize", 46);
+    row (0, pThreshold, "Threshold");
     row (0, pFocus, "Focus");
     row (0, pSpeed, "Speed");
-    row (0, pThreshold, "Threshold");
 
     wideCard (0, "II ZONES", "three parts of the spectrum", art (1));
     row (0, pCross1, "Zone 1 | 2");
@@ -408,18 +408,18 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     row (0, pWall3, "Extra wall");
 
     wideCard (0, "III DYNAMICS", "squash, splash, pool", art (2));
-    row (0, pSquash, "Squash");
     row (0, pDynThresh, "Threshold");
-    row (0, pLoudness, "Loudness");
+    row (0, pSquash, "Squash");
     row (0, pSplash, "Splash");
     row (0, pPool, "Pool");
     row (0, pHush, "Hush");
+    row (0, pLoudness, "Loudness");
 
     wideCard (0, "IV FINISH", "heat, air, storm", art (3));
-    row (0, pTake, "Remove / Add");
     row (0, pHeat, "Heat");
     row (0, pSizzle, "Sizzle");
     row (0, pStorm, "Storm");
+    row (0, pTake, "Remove / Add");
     row (0, pMix, "Mix");
     row (0, pOutput, "Output");
 
