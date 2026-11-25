@@ -109,3 +109,7 @@ Audio into a control port runs through an envelope follower; gate into control g
 **Tests (offline, no JUCE).** Every module renders silent and loud input without NaN; a patch with a cycle and no Return is refused; the topological order is stable; a plan swap mid-render stays click-free (peak step below a threshold); the same seed repeats; CPU per block for a 32-module patch is measured. These cannot show it sounds good.
 
 **Build order.** 1) the graph core and four modules (Input, Filter, Drive, Out) with the tests; 2) control and the LFO, follower and Macros; 3) Clock, Sequencer, Euclid and the gate and clock types; 4) the editor (canvas, fuses, List view); 5) the patch save and the Slots; 6) starter patches, manual and the licence.
+
+## Build progress
+- **Stage 1 done (2026-11-25, engine only):** the graph core and Input, Out, Return, Filter and Drive, 32 offline checks pass (VERSIONS.md "Conflagration 0.1.0"). Not in CMake: no editor or processor yet.
+- Next (stage 2): LFO, Envelope follower, Random, Macros. Then stage 3: Clock, Sequencer, Euclid, Gate, Mixer / VCA. Also still to do: Noise, Drone oscillator, Delay, a threaded stress test of the plan swap, patch save and load.
