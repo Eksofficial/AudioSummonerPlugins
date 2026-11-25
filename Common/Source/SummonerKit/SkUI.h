@@ -54,6 +54,7 @@ namespace skc
     // Set by editors on the wide Hand (EditorSpec::frame = 3): the map is a wide plate across the top and the cards stand in
     // a row under it, each with a numeral, a small picture, its controls and its name along the foot.
     inline bool wideHand = false;
+    inline bool dimAtDefault = false;   // opt-in (Vessel): a Row's value reads quiet while it is still at its default
     inline int bookNo = 2;
 
     inline Palette& classic()
@@ -887,7 +888,7 @@ namespace sk::ui
                 else
                 {
                     g.setFont (skc::sans (11.5f, true));
-                    g.setColour (vtick.colour (skc::text, skc::brass.brighter (0.5f)));   // value tick (SkAnim.h): it hops and brightens when it changes
+                    g.setColour (valueColour());   // value tick (SkAnim.h): it hops and brightens when it changes
                     g.drawText (skc::formatValue (info, slider.getValue()), getWidth() - valueW, (int) vtick.offset(), valueW, 15, juce::Justification::centredRight, false);
                 }
                 return;
@@ -904,7 +905,7 @@ namespace sk::ui
             else
             {
                 g.setFont (skc::sans (11.5f, true));
-                g.setColour (vtick.colour (skc::text, skc::brass.brighter (0.5f)));
+                g.setColour (valueColour());
                 g.drawText (skc::formatValue (info, slider.getValue()), getWidth() - valueW, (int) vtick.offset(), valueW, getHeight(),
                             juce::Justification::centredRight, false);
             }
@@ -938,6 +939,11 @@ namespace sk::ui
                 if (std::abs (o - r->linkOff) > 0.002f || (o == 0.0f) != (r->linkOff == 0.0f)) { r->linkOff = o; r->repaint(); }
             }
         };
+        juce::Colour valueColour()
+        {
+            const auto c = vtick.colour (skc::text, skc::brass.brighter (0.5f));   // value tick (SkAnim.h)
+            return skc::dimAtDefault && std::abs (slider.getValue() - (double) info.def) < 1.0e-4 ? skc::dim : c;
+        }
         static constexpr int labelW = 100, valueW = 58;
         const ParamInfo& info;
         juce::String label, note;
@@ -2138,6 +2144,8 @@ namespace sk::ui
         // ---- the wide Hand (frame 3) ----
         // Opt-in (call before the first card): rows stand 30 px apart instead of 33, so a card holds a dial and three rows, or six rows (at 33 the sixth overlaps the card's name).
         void setTightRows (bool on = true) { tightRows = on; }
+        // Opt-in (frame 3): where the plate (the map) stands, instead of 20, 62, 860 x 212 (Vessel: a taller plate, its own cards under it). Call before setMap().
+        void setPlateArea (juce::Rectangle<int> r) { customPlate = r; }
         // Opt-in (call before the first card): with several pages the strip of page tabs under the plate is not drawn and the cards keep the
         // full height; the plugin puts its own switch on the plate and calls selectTab(). (A second set of cards: Legion's two Hands.)
         void hideTabStrip (bool on = true) { tabsHidden = on; }
@@ -2910,7 +2918,7 @@ namespace sk::ui
         int layoutId() const { return ! skc::wideHand ? 0 : spec.layout; }
         juce::Rectangle<int> sceneRect() const
         {
-            switch (layoutId()) { case 2: return { 240, 62, 420, 332 }; case 3: return { 20, 62, 426, 526 }; default: return plateRect; }
+            switch (layoutId()) { case 2: return { 240, 62, 420, 332 }; case 3: return { 20, 62, 426, 526 }; default: return customPlate.isEmpty() ? plateRect : customPlate; }
         }
         juce::Rectangle<int> sideRect() const   // the first side plate (the margin of the Tome)
         {
@@ -2926,6 +2934,7 @@ namespace sk::ui
         std::vector<std::unique_ptr<Knob>> knobs;
         std::vector<std::unique_ptr<juce::Component>> owned;
         bool tightRows = false, tabsHidden = false;
+        juce::Rectangle<int> customPlate;
         std::vector<juce::Component*> plateKids;   // plate() widgets (children of the map)
         std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;
         Row* lfeRow = nullptr;

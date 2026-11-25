@@ -4,6 +4,7 @@
 #include "SkUI.h"
 #include <array>
 #include <vector>
+#include <memory>
 
 //==============================================================================
 // The plate of the wide Hand (860 x 212), on an old card with a worn gold border. Left: the Liquid list. Middle: the
@@ -27,8 +28,8 @@ public:
 
 private:
     void tick() override;
-    juce::Rectangle<float> tank() const { return { 188.0f, 30.0f, 480.0f, 94.0f }; }
-    juce::Rectangle<float> strip() const { return { 188.0f, 136.0f, 480.0f, 38.0f }; }
+    juce::Rectangle<float> tank() const { return { 28.0f, 66.0f, 812.0f, 92.0f }; }
+    juce::Rectangle<float> strip() const { return { 28.0f, 168.0f, 812.0f, 30.0f }; }
     float xToUnit (float x) const { return juce::jlimit (0.0f, 1.0f, (x - tank().getX()) / tank().getWidth()); }
 
     VesselProcessor& typed;
@@ -54,5 +55,6 @@ private:
     VesselProcessor& typed;
     VesselMap map;
     juce::Component* gearButton = nullptr;
+    std::vector<std::unique_ptr<juce::Component>> cardRow;   // TONE, PRESS, SHAPE, FIRE
     sk::ui::TextButton* hearButton = nullptr;
 };

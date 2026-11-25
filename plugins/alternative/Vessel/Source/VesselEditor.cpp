@@ -5,7 +5,7 @@
 
 using namespace vsl;
 
-// Vessel 2.0: the wide Hand (frame 3) on a card: a plate (Liquid list, the vessel, Heat style and buttons) over four cards,
+// Vessel 2.1: the wide Hand (frame 3) with a taller plate: a bar (the liquids as flasks, Heat style, HEAR CHANGE, LEVEL IT) over the vessel, and four cards,
 // TONE, ZONES, DYNAMICS and FINISH, so nothing needs the settings window for everyday work. Syntax-checked only (no JUCE here); not seen in a build yet.
 
 namespace
@@ -14,6 +14,7 @@ namespace
     void vesselPalette()
     {
         skc::grimoireAccent() = { juce::Colour (0xffd9a441), juce::Colour (0xfff2d58a), juce::Colour (0xffb59a8f), juce::Colour (0xff1a1012) };
+        skc::dimAtDefault = true;   // a value still at its default reads quiet; what you moved reads bright
     }
 
     juce::Font captionFont() { return (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f); }
@@ -97,6 +98,137 @@ namespace
         sk::ui::ToggleRow walls;
         sk::ui::Row wallHeight, wallLeak, ceiling;
         sk::ui::ToggleRow lock;
+    };
+
+    //==========================================================================
+    // the seven liquids as little flasks in their own colours (a choice, not a list of words)
+    class FlaskPicker : public juce::Component, public juce::SettableTooltipClient,
+                        private juce::AudioProcessorValueTreeState::Listener, private juce::AsyncUpdater
+    {
+    public:
+        explicit FlaskPicker (VesselProcessor& p) : proc (p)
+        {
+            setTooltip (p.paramHelp (pLiquid));
+            proc.state->addParameterListener (proc.info (pLiquid).id, this);
+        }
+        ~FlaskPicker() override { proc.state->removeParameterListener (proc.info (pLiquid).id, this); }
+
+        void paint (juce::Graphics& g) override
+        {
+            const int sel = (int) std::lround (proc.getParam (pLiquid));
+            for (int i = 0; i < kNumLiquids; ++i)
+            {
+                const auto r = cell (i).toFloat();
+                const float cx = r.getCentreX(), y0 = r.getY() + 1.0f;
+                juce::Path body;
+                body.startNewSubPath (cx - 4.0f, y0 + 1.0f);
+                body.lineTo (cx - 4.0f, y0 + 12.0f);
+                body.lineTo (cx - 12.0f, y0 + 28.0f);
+                body.quadraticTo (cx - 13.0f, y0 + 33.0f, cx - 8.0f, y0 + 33.0f);
+                body.lineTo (cx + 8.0f, y0 + 33.0f);
+                body.quadraticTo (cx + 13.0f, y0 + 33.0f, cx + 12.0f, y0 + 28.0f);
+                body.lineTo (cx + 4.0f, y0 + 12.0f);
+                body.lineTo (cx + 4.0f, y0 + 1.0f);
+                body.closeSubPath();
+                const bool on = i == sel;
+                g.saveState();
+                g.reduceClipRegion (body, {});
+                g.setColour (liquidColour (i).withAlpha (on ? 0.95f : (i == hover ? 0.7f : 0.5f)));
+                g.fillRect (r.getX(), y0 + 19.0f, r.getWidth(), 20.0f);
+                g.restoreState();
+                g.setColour (on ? skc::brass : (i == hover ? skc::dim : skc::border));
+                g.strokePath (body, juce::PathStrokeType (on ? 1.8f : 1.3f, juce::PathStrokeType::curved));
+            }
+        }
+        void mouseMove (const juce::MouseEvent& e) override { setHover (indexAt (e.getPosition())); }
+        void mouseExit (const juce::MouseEvent&) override { setHover (-1); }
+        void mouseDown (const juce::MouseEvent& e) override { const int i = indexAt (e.getPosition()); if (i >= 0) proc.setParamFromUi (pLiquid, (float) i); repaint(); }
+
+    private:
+        juce::Rectangle<int> cell (int i) const { return { i * (getWidth() / kNumLiquids), 0, getWidth() / kNumLiquids, getHeight() }; }
+        int indexAt (juce::Point<int> pt) const { for (int i = 0; i < kNumLiquids; ++i) if (cell (i).contains (pt)) return i; return -1; }
+        void setHover (int h) { if (h != hover) { hover = h; setTooltip (h >= 0 ? juce::String (kLiquidNames[h]) : proc.paramHelp (pLiquid)); repaint(); } }
+        void parameterChanged (const juce::String&, float) override { triggerAsyncUpdate(); }
+        void handleAsyncUpdate() override { repaint(); }
+        VesselProcessor& proc;
+        int hover = -1;
+    };
+
+    // the rest of a card's controls, in a small window of their own
+    struct CardItem { int param; juce::String label; };
+
+    class MoreList : public juce::Component
+    {
+    public:
+        MoreList (VesselProcessor& p, const std::vector<CardItem>& items)
+        {
+            for (const auto& it : items) { rows.push_back (std::make_unique<sk::ui::Row> (p, it.param, it.label)); addAndMakeVisible (*rows.back()); }
+            setSize (320, 12 + 28 * (int) rows.size());
+        }
+        void resized() override { int y = 8; for (auto& r : rows) { r->setBounds (10, y, getWidth() - 20, 22); y += 28; } }
+        void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
+    private:
+        std::vector<std::unique_ptr<sk::ui::Row>> rows;
+    };
+
+    // a card of the row: its name and what it is for, a dial (or a small picture), three sliders, and the rest behind a count
+    class VesselCard : public juce::Component
+    {
+    public:
+        VesselCard (VesselProcessor& p, const juce::String& nameText, const juce::String& capText, int dialParam, const juce::String& dialLabel,
+                    std::function<void (juce::Graphics&, juce::Rectangle<float>)> artFn,
+                    const std::vector<CardItem>& visible, const std::vector<CardItem>& more)
+            : name (nameText), caption (capText), art (std::move (artFn))
+        {
+            if (dialParam >= 0) { knob = std::make_unique<sk::ui::Knob> (p, dialParam, dialLabel); addAndMakeVisible (*knob); }
+            for (const auto& it : visible)
+            {
+                rows.push_back (std::make_unique<sk::ui::Row> (p, it.param, it.label));
+                rows.back()->setStacked (true);
+                addAndMakeVisible (*rows.back());
+            }
+            if (! more.empty())
+            {
+                moreBtn = std::make_unique<sk::ui::TextButton> ("+" + juce::String ((int) more.size()));
+                juce::String names;
+                for (const auto& it : more) names << (names.isEmpty() ? "" : ", ") << it.label;
+                moreBtn->setTooltip ("More: " + names);
+                moreBtn->onClick = [this, &p, more]
+                {
+                    juce::CallOutBox::launchAsynchronously (std::make_unique<MoreList> (p, more), getLocalArea (moreBtn.get(), moreBtn->getLocalBounds()), getParentComponent());
+                };
+                addAndMakeVisible (*moreBtn);
+            }
+        }
+        void resized() override
+        {
+            const int w = getWidth();
+            if (moreBtn != nullptr) moreBtn->setBounds (w - 12 - 34, 9, 34, 20);
+            if (knob != nullptr) knob->setBounds (10, 38, w - 20, 122);
+            int y = 166;
+            for (auto& r : rows) { r->setBounds (14, y, w - 28, 32); y += 34; }
+        }
+        void paint (juce::Graphics& g) override
+        {
+            const auto b = getLocalBounds().toFloat();
+            g.setColour (skc::panel);
+            g.fillRoundedRectangle (b, 8.0f);
+            g.setColour (skc::border);
+            g.drawRoundedRectangle (b.reduced (0.5f), 8.0f, 1.0f);
+            g.setColour (skc::text);
+            g.setFont (grimoire::on() ? grimoire::display (16.0f) : skc::title (12.0f));
+            g.drawText (name, 14, 8, 100, 22, juce::Justification::centredLeft, false);
+            g.setColour (skc::dim);
+            g.setFont (skc::sans (11.0f));
+            g.drawText (caption, 14, 28, getWidth() - 28, 14, juce::Justification::centredLeft, true);
+            if (art) art (g, juce::Rectangle<float> (14.0f, 52.0f, (float) getWidth() - 28.0f, 96.0f));
+        }
+    private:
+        juce::String name, caption;
+        std::function<void (juce::Graphics&, juce::Rectangle<float>)> art;
+        std::unique_ptr<sk::ui::Knob> knob;
+        std::vector<std::unique_ptr<sk::ui::Row>> rows;
+        std::unique_ptr<sk::ui::TextButton> moreBtn;
     };
 
     //==========================================================================
@@ -214,12 +346,17 @@ void VesselMap::paint (juce::Graphics& g)
     beginClip (g);
     // the plate is an old card with a worn gold border (the rites' card, in the chalice's black and gold)
     {
-        if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff0c0809), juce::Colour (0xffb98a35), 7717u);
+        if (! card.isValid()) card = sk::card::makeCard (868, 236, juce::Colour (0xff0c0809), juce::Colour (0xffb98a35), 7717u);
         g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
     }
 
     const auto tk = tank(), st = strip();
     const juce::Colour liquid = liquidColour ((int) std::lround (param (pLiquid)));
+
+    // the liquid's name, beside the flasks
+    g.setColour (skc::brass);
+    g.setFont (grimoire::on() ? grimoire::display (16.0f) : skc::title (12.0f));
+    g.drawText (kLiquidNames[juce::jlimit (0, kNumLiquids - 1, (int) std::lround (param (pLiquid)))], juce::Rectangle<float> (314.0f, 12.0f, 112.0f, 24.0f), juce::Justification::centredLeft, false);
 
     // the vessel's body
     g.setColour (skc::panel.withAlpha (0.92f));
@@ -318,6 +455,11 @@ void VesselMap::paint (juce::Graphics& g)
         g.drawText (m.label, juce::Rectangle<float> (x - 14.0f, st.getBottom() + 1.0f, 28.0f, 11.0f), juce::Justification::centred, false);
     }
 
+    // how to play it
+    g.setColour (skc::dim.withAlpha (0.8f));
+    g.setFont (skc::sans (9.5f));
+    g.drawText ("DRAG TO POUR   SHIFT SCOOPS   ALT STIRS   DOUBLE-CLICK LEVELS", juce::Rectangle<float> (st.getX(), st.getBottom() + 14.0f, st.getWidth(), 12.0f), juce::Justification::centredLeft, false);
+
     // the three zones' gain, above the tank
     if (haveView)
     {
@@ -330,6 +472,13 @@ void VesselMap::paint (juce::Graphics& g)
             g.setColour (std::abs (view.zoneGain[z]) > 0.5f ? skc::text : skc::dim.withAlpha (0.6f));
             g.drawText (juce::String (view.zoneGain[z], 1), juce::Rectangle<float> (xa, tk.getY() - 15.0f, xb - xa, 12.0f), juce::Justification::centred, false);
         }
+        // the two crossovers, as dotted lines down through the vessel and its strip
+        g.setColour (skc::brass.withAlpha (0.45f));
+        for (const float hz : { c1, c2 })
+        {
+            const float x = st.getX() + std::log (hz / 20.0f) / std::log (1000.0f) * st.getWidth();
+            for (float y = tk.getY(); y < st.getBottom(); y += 6.0f) g.fillRect (x - 0.5f, y, 1.0f, 3.0f);
+        }
     }
 }
 
@@ -339,19 +488,15 @@ VesselEditor::VesselEditor (VesselProcessor& p)
                    "VESSEL", "TONE AND DYNAMICS", { "VESSEL" }, sk::ui::Emblem::gem, 3, "BOOK IV", 4, 4 }),
       typed (p), map (p)
 {
+    skc::dimAtDefault = true;   // (also here: the screenshot program builds the editor without createEditor)
+    setPlateArea ({ 16, 64, 868, 236 });   // a taller plate: the bar of liquids and tools on top, the vessel under it
     setMap (map);
-    setTightRows();   // six rows (or a dial and three) fit a card only at 30 px apart
 
-    // ---- the plate (860 x 212): Liquid on the left, the vessel in the middle, Heat style and the buttons on the right
-    auto list = [this] (int param, juce::Rectangle<int> r)
-    {
-        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, 1);
-        cg->setListStyle (true);
-        plate (std::move (cg), r);
-    };
-    const int rowH = 24;
-    plate (std::make_unique<Caption> ("LIQUID"),     { 16, 8, 130, 18 });    list (pLiquid,    { 12, 28, 150, rowH * 7 });
-    plate (std::make_unique<Caption> ("HEAT STYLE"), { 708, 8, 110, 18 });   list (pHeatStyle, { 704, 28, 118, rowH * 3 });
+    // ---- the plate (868 x 244): a bar across the top (the flasks, Heat style, the tools), the vessel and its strip under it
+    plate (std::make_unique<Caption> ("LIQUID"), { 14, 14, 60, 18 });
+    plate (std::make_unique<FlaskPicker> (typed), { 72, 4, 238, 38 });
+    plate (std::make_unique<Caption> ("HEAT"), { 436, 14, 44, 18 });
+    plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pHeatStyle, 3), { 478, 10, 126, 26 });
     {
         auto b = std::make_unique<sk::ui::TextButton> ("HEAR CHANGE");
         b->setTooltip ("Play only what Vessel adds or removes (processed minus original).");
@@ -364,64 +509,47 @@ VesselEditor::VesselEditor (VesselProcessor& p)
                 prm->endChangeGesture();
             }
         };
-        hearButton = plate (std::move (b), { 704, 108, 140, 28 });
+        hearButton = plate (std::move (b), { 616, 8, 124, 28 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("LEVEL IT");
         b->setTooltip ("Level the liquid back to flat (or double-click the vessel).");
         b->onClick = [this] { typed.postEvent (evFlatten); };
-        plate (std::move (b), { 704, 142, 108, 28 });
+        plate (std::move (b), { 746, 8, 92, 28 });
     }
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("More: Range, Bands, Lift Cool Bands, the walls (extra wall, height, leak), the ceiling and lock randomness.");
         gear->onClick = [this] { openExtras(); };
-        gearButton = plate (std::move (gear), { 820, 144, 24, 24 });
+        gearButton = plate (std::move (gear), { 842, 10, 24, 24 });
     }
 
-    // ---- the four cards (a wide Hand of four: each 208 px, 78 px of picture)
+    // ---- the row of four cards under the plate: each a dial (or a picture) and three sliders, the rest behind a count
     const PV pv = [this] (int i) { return typed.getParam (i); };
-    auto art = [this, pv] (int which)
+    auto zones = [this, pv] (juce::Graphics& g, juce::Rectangle<float> box)
     {
-        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, pv, which] (juce::Graphics& g, juce::Rectangle<float> box)
-        {
-            const Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
-            if (which == 0) artTone (g, box, pv, v);
-            else if (which == 1) artZones (g, box, pv, v);
-            else if (which == 2) artDynamics (g, box, pv, v);
-            else artFinish (g, box, pv, v);
-        });
+        const Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
+        artZones (g, box, pv, v);
     };
-
-    wideCard (0, "I TONE", "the water decides", art (0));
-    dial (0, pAmount, "Tame/Emphasize", 46);
-    row (0, pFocus, "Focus");
-    row (0, pSpeed, "Speed");
-    row (0, pThreshold, "Threshold");
-
-    wideCard (0, "II ZONES", "three parts of the spectrum", art (1));
-    row (0, pCross1, "Zone 1 | 2");
-    row (0, pCross2, "Zone 2 | 3");
-    row (0, pLow, "Low push");
-    row (0, pMid, "Mid push");
-    row (0, pHigh, "High push");
-    row (0, pWall3, "Extra wall");
-
-    wideCard (0, "III DYNAMICS", "squash, splash, pool", art (2));
-    row (0, pSquash, "Squash");
-    row (0, pDynThresh, "Threshold");
-    row (0, pLoudness, "Loudness");
-    row (0, pSplash, "Splash");
-    row (0, pPool, "Pool");
-    row (0, pHush, "Hush");
-
-    wideCard (0, "IV FINISH", "heat, air, storm", art (3));
-    row (0, pTake, "Remove / Add");
-    row (0, pHeat, "Heat");
-    row (0, pSizzle, "Sizzle");
-    row (0, pStorm, "Storm");
-    row (0, pMix, "Mix");
-    row (0, pOutput, "Output");
+    using VC = VesselCard;
+    cardRow.push_back (std::make_unique<VC> (typed, "TONE", "tame or lift", pAmount, "Tame / Emphasize", nullptr,
+        std::vector<CardItem> { { pFocus, "Focus" }, { pSpeed, "Speed" }, { pThreshold, "Threshold" } },
+        std::vector<CardItem> { { pTake, "Remove / Add" } }));
+    cardRow.push_back (std::make_unique<VC> (typed, "PRESS", "squash the loud", pSquash, "Squash", nullptr,
+        std::vector<CardItem> { { pDynThresh, "Threshold" }, { pLoudness, "Loudness" }, { pSplash, "Splash" } },
+        std::vector<CardItem> { { pPool, "Pool" }, { pHush, "Hush" } }));
+    cardRow.push_back (std::make_unique<VC> (typed, "SHAPE", "three zones", -1, juce::String(), zones,
+        std::vector<CardItem> { { pCross1, "Zone 1 | 2" }, { pCross2, "Zone 2 | 3" }, { pLow, "Low push" } },
+        std::vector<CardItem> { { pMid, "Mid push" }, { pHigh, "High push" }, { pWall3, "Extra wall" } }));
+    cardRow.push_back (std::make_unique<VC> (typed, "FIRE", "heat and the output", pHeat, "Heat", nullptr,
+        std::vector<CardItem> { { pSizzle, "Sizzle" }, { pMix, "Mix" }, { pOutput, "Output" } },
+        std::vector<CardItem> { { pStorm, "Storm" } }));
+    for (size_t i = 0; i < cardRow.size(); ++i)
+    {
+        cardRow[i]->setBounds (16 + (int) i * 220, 310, 208, 274);
+        addAndMakeVisible (*cardRow[i]);
+        cardRow[i]->toBehind (&map);   // (behind the map in the paint order: the map's graphics state is not closed, see SkUI.h MapBase::beginClip)
+    }
 
     finish();
 }
@@ -434,6 +562,7 @@ void VesselEditor::openExtras()
 
 void VesselEditor::tick()
 {
+    if (cardRow.size() > 2) cardRow[2]->repaint();   // the zones' gains move with the sound
     if (hearButton != nullptr)
     {
         const bool on = typed.getParam (pListen) > 0.5f;

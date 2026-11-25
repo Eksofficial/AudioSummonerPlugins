@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.18.1 |
+| | | Vessel | 1.19.0 |
 | | | Exorcist | 1.6.3 |
 | | | Herald | 1.4.3 |
 | | | Coven | 1.7.3 |
@@ -244,6 +244,13 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 - **Sub Source** (on the plate: Oscillator, Subharmonic, Both): the Subharmonic source divides the input's own waveform down by octaves in two bands (flip-flops after a low band and a wider band-pass), never above E1 (a 55 / 80 / 110 / 200 Hz input gives 28 / 41 / 28 / 25 Hz); it stays locked to the input when the pitch tracker is unsure. Two small bars on the plate (LOW, MID) show how hard each band is working.
 - **Range** (in the gear: Custom, Sub 90 Hz, Low 150 Hz, Mid 260 Hz): sets the low-pass in front of the tracker, the level reader and the subharmonic bands; Custom uses the Detect low-pass dial.
 - 23 new presets (Kick Sub, Kick Boom, Impact Sub, Subharmonic Warm and Dual, Voice Sub, Creature Weight, Roar Floor, Foot Thud, Giant Step, Door Slam Low, Explosion Floor, Trailer Drop, Gun Thump, Engine Bed, Synth Bass Weight, 808 Under Kick, Gated Sub, Thin Source Fix, Heavy Tail, Sub Only, Dry Out Of The Way, Creature and trailer starting points); their levels are the old presets' and not set by ear. Parameters were appended (old sessions load the same). Not done, on request: a gate on the generated sub and an output filter that keeps harmonics.
+
+### Vessel 1.19.0: a bigger vessel, flasks, four cards of a dial and three sliders (2026-11-25; UI only, parameters, IDs and sound unchanged; the window drawn on Linux, not seen in a host)
+- **The vessel is the window's centre**: a plate 868 x 236 (was 860 x 212) with a bar across the top (the seven liquids as flasks in their own colours, Heat style as three chips, HEAR CHANGE, LEVEL IT and the gear) and the vessel and its strip under it, 812 px wide (was 480). The crossovers show as dotted lines through them, and a line says how to play it (pour, scoop, stir, level). No option lists any more.
+- **Four cards, each a dial (or the zones' picture) and three sliders**, the rest behind a count: TONE (Tame / Emphasize; Focus, Speed, Threshold; +1 Remove / Add), PRESS (Squash; Threshold, Loudness, Splash; +2 Pool, Hush), SHAPE (the three zones' gains; Zone 1 | 2, Zone 2 | 3, Low push; +3 Mid push, High push, Extra wall), FIRE (Heat; Sizzle, Mix, Output; +1 Storm). Every control is still reachable; the same 24 parameters as before.
+- **A value at its default reads quiet**, one that you moved reads bright (kit, opt-in: `skc::dimAtDefault`, false elsewhere; Vessel sets it). The dials are not dimmed yet.
+- Kit (opt-in, nothing else changes): `Editor::setPlateArea (rect)` moves the plate. New in the plugin's own editor: `FlaskPicker`, `VesselCard`, `MoreList`.
+- Not done: the header and the licence button are the kit's (the sketch moved the licence to the footer); the card pictures of Tone, Dynamics and Finish are gone (the dial replaces them).
 
 ### Vessel 1.18.0: back on the wide Hand, eleven creature and polish presets (2026-11-24; presets calibrated on the synthetic vocal only; the window drawn on Linux; not heard)
 - **The window is the wide Hand again** (the four equal cards, every control in sight), as before 1.14.0. The Grand Hand layout of 1.14.0 (one stage at a time, a plate that hid the controls) is gone: `VesselEditor.cpp/.h` are those of 1.13.0.
