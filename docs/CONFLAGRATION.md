@@ -111,5 +111,7 @@ Audio into a control port runs through an envelope follower; gate into control g
 **Build order.** 1) the graph core and four modules (Input, Filter, Drive, Out) with the tests; 2) control and the LFO, follower and Macros; 3) Clock, Sequencer, Euclid and the gate and clock types; 4) the editor (canvas, fuses, List view); 5) the patch save and the Slots; 6) starter patches, manual and the licence.
 
 ## Build progress
-- **Stage 1 done (2026-11-25, engine only):** the graph core and Input, Out, Return, Filter and Drive, 32 offline checks pass (VERSIONS.md "Conflagration 0.1.0"). Not in CMake: no editor or processor yet.
-- Next (stage 2): LFO, Envelope follower, Random, Macros. Then stage 3: Clock, Sequencer, Euclid, Gate, Mixer / VCA. Also still to do: Noise, Drone oscillator, Delay, a threaded stress test of the plan swap, patch save and load.
+- **Stage 1 (2026-11-25):** the graph core and Input, Out, Return, Filter, Drive.
+- **Stages 2 and 3 (2026-11-25):** Tide, Hound, Bones, Relics, Candle, Morse, Beads, Vigil, Offering, Static (VERSIONS.md "Conflagration 0.2.0"). 94 offline checks pass. Each module has one twist of its own (Wander and Moon, Bite and Howl, Luck and the Lorenz butterfly, Light and Snuff, Burn and Wind, Morse text, Doubt, a key-driven duck with a Ghost, a Tithe, crackle).
+- Engine only: not in CMake, no editor or processor.
+- **Next:** Stair (the endless Shepard oscillator, from `SkShepard.h`), Delay (Slumber's Tape / BBD / Digital echoes), Reverb (`Fdn8`), Pitch (Aether's engine) and the other plugin engines as modules (Corruption, Aeolus); a Gate module; a threaded stress test of the plan swap; patch save and load with `saveExtra`; the 16 automation Slots; then the editor from the approved canvas prototype, the kit processor and the licence.

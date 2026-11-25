@@ -38,9 +38,9 @@ namespace cfl
     struct PortDef { const char* id; const char* name; Sig type; };
     struct ParamDef { const char* id; const char* name; float def; };   // every module dial is 0..1
 
-    constexpr int kMaxModules = 32, kMaxIn = 4, kMaxOut = 4, kMaxParams = 8, kMaxFuses = 64;
+    constexpr int kMaxModules = 32, kMaxIn = 4, kMaxOut = 8, kMaxParams = 8, kMaxFuses = 64;
 
-    struct Context { double sr = 48000.0, inL = 0.0, inR = 0.0, bpm = 120.0; bool playing = false; };
+    struct Context { double sr = 48000.0, inL = 0.0, inR = 0.0, bpm = 120.0, ppq = 0.0; bool playing = false; };   // ppq: the host's position in quarter notes
 
     //==========================================================================
     class Module
@@ -61,6 +61,11 @@ namespace cfl
         virtual void reset() {}
         virtual void process (const Context& c, const Val* in, Val* out) = 0;   // one sample
 
+        virtual void setText (const std::string&) {}           // a module with writing (Morse)
+        // which inputs have a fuse on them (set by the graph whenever the patch changes)
+        void setConnected (unsigned mask) { conn.store (mask, std::memory_order_relaxed); }
+        bool connected (int i) const { return (conn.load (std::memory_order_relaxed) >> i) & 1u; }
+
         float param (int i) const { return p[(size_t) i].load (std::memory_order_relaxed); }
         void setParam (int i, float v) { p[(size_t) i].store (std::clamp (v, 0.0f, 1.0f), std::memory_order_relaxed); }
         void applyDefaults() { const auto d = params(); for (size_t i = 0; i < d.size() && i < (size_t) kMaxParams; ++i) setParam ((int) i, d[i].def); }
@@ -69,6 +74,7 @@ namespace cfl
         double sr = 48000.0;
     private:
         std::array<std::atomic<float>, kMaxParams> p;
+        std::atomic<unsigned> conn { 0u };
     };
 
     //==========================================================================
@@ -236,6 +242,9 @@ namespace cfl
                     pl.nIn[i] = (int) slots[(size_t) i].ins.size(); pl.nOut[i] = (int) slots[(size_t) i].outs.size();
                 }
             int indeg[kMaxModules] {};
+            unsigned mask[kMaxModules] {};
+            for (const auto& f : fuses) mask[f.tm] |= 1u << f.tp;
+            for (int i = 0; i < kMaxModules; ++i) if (pl.used[i]) pl.mod[i]->setConnected (mask[i]);
             for (const auto& f : fuses)
             {
                 Plan::In e; e.sm = f.fm; e.sp = f.fp; e.delayed = slots[(size_t) f.fm].m->breaksCycle();

@@ -1,5 +1,5 @@
 // Conflagration graph test (stage 1). g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Conflagration/Source plugins/alternative/Conflagration/tests/t_graph.cpp
-#include "ConflagrationModules.h"
+#include "ConflagrationRack.h"
 #include <chrono>
 #include <cstdio>
 using namespace cfl;

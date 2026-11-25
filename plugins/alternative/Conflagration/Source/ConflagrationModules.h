@@ -95,14 +95,4 @@ namespace cfl
             out[0] = { std::tanh (in[0].l * g) * comp, std::tanh (in[0].r * g) * comp };
         }
     };
-
-    inline std::unique_ptr<Module> makeModule (const std::string& type)
-    {
-        if (type == "input") return std::make_unique<InputModule>();
-        if (type == "out") return std::make_unique<OutModule>();
-        if (type == "return") return std::make_unique<ReturnModule>();
-        if (type == "filter") return std::make_unique<FilterModule>();
-        if (type == "drive") return std::make_unique<DriveModule>();
-        return nullptr;
-    }
 }
