@@ -108,7 +108,7 @@ private:
 
     // drawing
     void drawCard (juce::Graphics&, int id);
-    void drawDial (juce::Graphics&, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice, float tick, float modNorm) const;
+    void drawDial (juce::Graphics&, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice, float tick, float curNorm, bool patched) const;
     void drawToggle (juce::Graphics&, juce::Point<float> c, bool on, const juce::String& word, const juce::String& label, bool hot, float tick) const;
     void drawScope (juce::Graphics&, int id, juce::Rectangle<float> box);
     void drawJack (juce::Graphics&, juce::Point<float> c, cfl::Sig t, bool used, int state, bool hot, float sc = 1.0f) const;   // state: 0 normal, 1 a place the fuse can go, 2 not

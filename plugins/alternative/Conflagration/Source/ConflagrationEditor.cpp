@@ -438,7 +438,7 @@ void PatchCanvas::drawCord (juce::Graphics& g, juce::Point<float> a, juce::Point
 }
 
 // a dial, as the Rite dials are drawn (docs/design-system): ticks, a track, a lit arc with a glowing tip, the value inside, the name under
-void PatchCanvas::drawDial (juce::Graphics& g, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice, float tick, float modNorm) const
+void PatchCanvas::drawDial (juce::Graphics& g, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice, float tick, float curNorm, bool patched) const
 {
     const auto& P = pal();
     const float R = kDialR, from = -kPi * 0.75f, to = kPi * 0.75f;
@@ -461,11 +461,18 @@ void PatchCanvas::drawDial (juce::Graphics& g, juce::Point<float> c, float norm,
     const auto tip = sk::rite::onCircle (c, R, va);
     sk::rite::glow (g, tip, 7.5f, P.glow, 0.7f);
     g.setColour (P.accent2); g.fillEllipse (tip.x - 2.2f, tip.y - 2.2f, 4.4f, 4.4f);
-    if (modNorm >= 0.0f)                                                              // something is patched into the dial: a bead rides where the sound really is
-    {
-        const float ma = from + (to - from) * juce::jlimit (0.0f, 1.0f, modNorm); const auto mp = sk::rite::onCircle (c, R + 0.5f, ma);
-        sk::rite::glow (g, mp, 6.0f, sigCol (Sig::Control), 0.8f); g.setColour (sigCol (Sig::Control)); g.fillEllipse (mp.x - 2.6f, mp.y - 2.6f, 5.2f, 5.2f);
-        g.setColour (P.bg); g.drawEllipse (mp.x - 2.6f, mp.y - 2.6f, 5.2f, 5.2f, 1.0f);
+    {   // the second layer: a thin ring just outside the dial for where the dial really is now (what the sound hears): it follows a patched signal,
+        // a Slot's automation and the glide, with a bead at its tip. The main arc stays where the dial is set.
+        const float ca = from + (to - from) * juce::jlimit (0.0f, 1.0f, curNorm), alive = patched || std::abs (curNorm - norm) > 0.004f ? 1.0f : 0.6f;
+        auto ring = [&] (float a0, float a1, juce::Colour col, float w)
+        {
+            juce::Path pr; pr.addCentredArc (c.x, c.y, R + 2.4f, R + 2.4f, 0.0f, a0, a1, true); g.setColour (col); g.strokePath (pr, juce::PathStrokeType (w));
+        };
+        if (curNorm > 0.004f) ring (from, ca, sigCol (Sig::Control).withAlpha (0.95f * alive), 2.3f);
+        const auto mp = sk::rite::onCircle (c, R + 2.4f, ca);
+        if (alive > 0.9f) sk::rite::glow (g, mp, 6.0f, sigCol (Sig::Control), 0.7f);
+        g.setColour (sigCol (Sig::Control).withAlpha (alive)); g.fillEllipse (mp.x - 3.0f, mp.y - 3.0f, 6.0f, 6.0f);
+        g.setColour (P.bg); g.drawEllipse (mp.x - 3.0f, mp.y - 3.0f, 6.0f, 6.0f, 0.9f);
     }
     const float kk = sk::motion::on() ? sk::motion::intensity() : 0.0f;
     const float hop = -3.0f * kk * tick;                                              // the value hops and brightens when it changes (SkAnim ValueTick)
@@ -618,15 +625,17 @@ void PatchCanvas::drawCard (juce::Graphics& g, int id)
         const auto& pd = in->params[(size_t) k];
         const float v = m->base (k);
         const bool choice = pd.names != nullptr && pd.nNames > 0;
-        float modNorm = -1.0f;
-        for (const auto& f : graph.allFuses()) if (f.tm == id && f.tp == kParamBase + k) { modNorm = m->param (k); break; }
-        const juce::String txt = choice ? juce::String (pd.names[stepOf (v, pd.nNames)]) : juce::String (juce::roundToInt (v * 100.0f)) + "%";
+        bool patched = false;
+        for (const auto& f : graph.allFuses()) if (f.tm == id && f.tp == kParamBase + k) { patched = true; break; }
+        const float cur = m->param (k);                                                  // where the dial is now: set value plus what is patched in, after the glide
+        const float shown = patched ? cur : v;                                           // the number says what the sound hears
+        const juce::String txt = choice ? juce::String (pd.names[stepOf (shown, pd.nNames)]) : juce::String (juce::roundToInt (shown * 100.0f)) + "%";
         auto& tk = ticks[id * 16 + k];
         const double nowMs = juce::Time::getMillisecondCounterHiRes() * 0.001;
         if (txt != tk.text) { if (tk.text.isNotEmpty()) tk.at = nowMs; tk.text = txt; }
         const float tick = (float) juce::jlimit (0.0, 1.0, 1.0 - (nowMs - tk.at) / (choice ? 0.55 : 0.2));
         if (choice && pd.nNames == 2) drawToggle (g, knobPos (id, k), v > 0.5f, txt, pd.name, id == lastM && k == lastK, tick);
-        else drawDial (g, knobPos (id, k), v, txt, pd.name, drag == Drag::knob && dragM == id && dragK == k, id == lastM && k == lastK, choice, tick, modNorm);
+        else drawDial (g, knobPos (id, k), v, txt, pd.name, drag == Drag::knob && dragM == id && dragK == k, id == lastM && k == lastK, choice, tick, cur, patched);
     }
     if (in->type == "morse")
     {

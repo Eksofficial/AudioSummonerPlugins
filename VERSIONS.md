@@ -97,6 +97,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Conflagration 0.8.1: a second layer on every dial (2026-11-25; the window compiled and drawn on Linux)
+- Every dial has a thin gold ring just outside its orange arc, with a bead at its tip: where the dial is right now (what the sound hears), after a patched signal, a host Slot's automation and the glide. The orange arc stays where the dial is set. A dial with something patched into it also shows the current value as its number; the ring is brighter when it differs from the setting.
+
 ### Conflagration 0.8.0: presets of your own, copy and duplicate a card (2026-11-25; engine tested offline, 270 checks; the window compiled and drawn on Linux)
 - MY PRESETS (bottom row): "Save this patch as..." names the patch and keeps it as a file in your presets folder (Audio Summoner / Conflagration / Presets in your application data folder: AppData\Roaming on Windows), so it is there in every project; the menu lists them to load, has Delete a preset, and Show the folder. Files are the patch text (`.cflpatch`), so they can be shared; loading is one undo step.
 - Cards: right-click a card for Duplicate and Copy card; Ctrl+D duplicates the selected card (its dials and text, a little to the side, no cables), Ctrl+C copies it to the clipboard, Ctrl+V (or right-click empty space, Paste card here) pastes it, in this patch or another. A card is text that starts CFLM1, so a card is never taken for a whole patch (PASTE PATCH refuses it, and a whole patch is not pasted as a card). Each is one undo step.
