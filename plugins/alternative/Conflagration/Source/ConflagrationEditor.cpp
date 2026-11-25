@@ -19,11 +19,11 @@ namespace
     {
         static const std::map<std::string, const char*> m =
         {
-            { "input", "the track" }, { "out", "the world" }, { "return", "one sample late" }, { "filter", "four ways to close the throat" }, { "drive", "heat" },
+            { "input", "the track" }, { "out", "the world" }, { "return", "one sample late" }, { "filter", "closes the throat" }, { "drive", "heat" },
             { "tide", "slow movement" }, { "hound", "follows the sound" }, { "bones", "dice and chaos" }, { "relics", "your hands" },
-            { "candle", "the pulse that burns down" }, { "morse", "sends a word" }, { "beads", "a rosary rhythm" }, { "vigil", "ducks on a key" },
-            { "offering", "a mix and a tithe" }, { "static", "noise and crackle" }, { "stair", "climbs forever" }, { "echo", "repeats, a tape if you wish" },
-            { "reverb", "a dark room" }, { "pitch", "moves the pitch" }, { "siren", "a tone to test with" }
+            { "candle", "burns down" }, { "morse", "sends a word" }, { "beads", "a rosary rhythm" }, { "vigil", "ducks on a key" },
+            { "offering", "a mix and a tithe" }, { "static", "noise and crackle" }, { "stair", "climbs forever" }, { "echo", "a tape, if you wish" },
+            { "reverb", "a dark room" }, { "pitch", "moves the pitch" }, { "siren", "a test tone" }
         };
         auto it = m.find (t); return it == m.end() ? "" : it->second;
     }
@@ -427,7 +427,7 @@ void PatchCanvas::drawCord (juce::Graphics& g, juce::Point<float> a, juce::Point
 }
 
 // a dial, as the Rite dials are drawn (docs/design-system): ticks, a track, a lit arc with a glowing tip, the value inside, the name under
-void PatchCanvas::drawDial (juce::Graphics& g, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice) const
+void PatchCanvas::drawDial (juce::Graphics& g, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice, float tick) const
 {
     const auto& P = pal();
     const float R = kDialR, from = -kPi * 0.75f, to = kPi * 0.75f;
@@ -450,12 +450,78 @@ void PatchCanvas::drawDial (juce::Graphics& g, juce::Point<float> c, float norm,
     const auto tip = sk::rite::onCircle (c, R, va);
     sk::rite::glow (g, tip, 7.5f, P.glow, 0.7f);
     g.setColour (P.accent2); g.fillEllipse (tip.x - 2.2f, tip.y - 2.2f, 4.4f, 4.4f);
-    g.setColour (hot ? P.ink : P.accent2.withAlpha (0.9f));
-    if (choice) { g.setFont (cinzel (7.5f).withExtraKerningFactor (0.04f)); g.drawFittedText (value.toUpperCase(), juce::Rectangle<float> (c.x - 14.0f, c.y - 6.0f, 28.0f, 12.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f); }
-    else { g.setFont (mono (value.length() > 3 ? 8.0f : 9.0f, 0.0f)); g.drawText (value, juce::Rectangle<float> (c.x - 16.0f, c.y - 6.0f, 32.0f, 12.0f), juce::Justification::centred, false); }
+    const float kk = sk::motion::on() ? sk::motion::intensity() : 0.0f;
+    const float hop = -3.0f * kk * tick;                                              // the value hops and brightens when it changes (SkAnim ValueTick)
+    if (choice && tick > 0.0f && kk > 0.0f)                                           // a choice pulses a ring instead of sliding
+    {
+        const float rr = R + 2.0f + (1.0f - tick) * 9.0f;
+        g.setColour (P.glow.withAlpha (0.55f * tick)); g.drawEllipse (c.x - rr, c.y - rr, rr * 2.0f, rr * 2.0f, 1.4f);
+    }
+    g.setColour ((hot ? P.ink : P.accent2.withAlpha (0.9f)).interpolatedWith (P.ink, juce::jlimit (0.0f, 1.0f, 0.6f * kk * tick)));
+    if (choice) { g.setFont (cinzel (7.5f).withExtraKerningFactor (0.04f)); g.drawFittedText (value.toUpperCase(), juce::Rectangle<float> (c.x - 14.0f, c.y - 6.0f + hop, 28.0f, 12.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f); }
+    else { g.setFont (mono (value.length() > 3 ? 8.0f : 9.0f, 0.0f)); g.drawText (value, juce::Rectangle<float> (c.x - 16.0f, c.y - 6.0f + hop, 32.0f, 12.0f), juce::Justification::centred, false); }
     g.setColour (hot ? P.ink : P.dim);
     g.setFont (cinzel (8.5f).withExtraKerningFactor (0.08f));
     g.drawFittedText (label.toUpperCase(), juce::Rectangle<float> (c.x - 25.0f, c.y + R + 5.0f, 50.0f, 11.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+}
+
+
+// the tiny scope in a card's head: what the module's first output is doing now (the Out shows what it sends). Audio is a wave, a control signal a
+// line about its zero (warm above, cool below), a gate or a clock a stepped pulse.
+void PatchCanvas::drawScope (juce::Graphics& g, int id, juce::Rectangle<float> b)
+{
+    const auto& P = pal();
+    const auto& outs = graph.outsOf (id);
+    const bool isOutModule = outs.empty();
+    const Sig t = isOutModule ? Sig::Audio : outs[0].type;
+    const bool live = graph.isLive (id);
+    g.setColour (P.bg.darker (0.3f)); g.fillRoundedRectangle (b, 2.5f);
+    g.setColour (P.line.withAlpha (0.9f)); g.drawRoundedRectangle (b, 2.5f, 1.0f);
+    const bool pulse = (t == Sig::Gate || t == Sig::Clock);
+    const float mid = b.getCentreY(), half = b.getHeight() * 0.5f - 3.0f;
+    const auto inner = b.reduced (3.0f, 3.0f);
+    g.setColour (P.line.withAlpha (0.8f));
+    if (pulse) g.drawHorizontalLine ((int) (b.getBottom() - 4.0f), inner.getX(), inner.getRight());
+    else g.drawHorizontalLine ((int) mid, inner.getX(), inner.getRight());
+    if (! live) return;
+
+    const int n = (int) inner.getWidth();
+    const bool fast = (t == Sig::Audio);
+    int span = fast ? 160 : 96;
+    auto& buf = scopeBuf;
+    graph.scopeCopy (id, fast, buf.data(), std::min<int> ((int) buf.size(), fast ? 400 : 128));
+    const int total = fast ? 400 : 128;
+    int start = total - span;
+    float gain = 1.0f;
+    if (fast)
+    {
+        for (int i = 0; i < total - span; ++i)                                           // hold the picture still: begin at a rising zero crossing
+            if (buf[(size_t) i] <= 0.0f && buf[(size_t) i + 1] > 0.0f) { start = i; break; }
+        float pk = 0.0f; for (int i = 0; i < span; ++i) pk = std::max (pk, std::abs (buf[(size_t) (start + i)]));
+        gain = pk > 0.0005f ? std::min (6.0f, 0.9f / pk) : 1.0f;                        // small sounds are drawn larger, so you can see what they are
+    }
+    juce::Path p;
+    for (int i = 0; i < n; ++i)
+    {
+        const float v = buf[(size_t) (start + (int) ((float) i / (float) std::max (1, n - 1) * (float) (span - 1)))];
+        const float x = inner.getX() + (float) i;
+        const float y = pulse ? b.getBottom() - 4.0f - juce::jlimit (0.0f, 1.0f, v) * (b.getHeight() - 9.0f)
+                              : mid - juce::jlimit (-1.0f, 1.0f, v * gain) * half;
+        if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
+    }
+    juce::Graphics::ScopedSaveState keep (g);
+    g.reduceClipRegion (inner.toNearestInt());
+    auto stroke = [&] (juce::Colour c)
+    {
+        g.setColour (c.withAlpha (0.35f)); g.strokePath (p, juce::PathStrokeType (3.0f));
+        g.setColour (c); g.strokePath (p, juce::PathStrokeType (1.2f));
+    };
+    if (t == Sig::Control)
+    {
+        { juce::Graphics::ScopedSaveState s2 (g); g.reduceClipRegion (juce::Rectangle<int> ((int) b.getX(), (int) b.getY(), (int) b.getWidth(), (int) mid - (int) b.getY())); stroke (sigCol (Sig::Control)); }
+        { juce::Graphics::ScopedSaveState s2 (g); g.reduceClipRegion (juce::Rectangle<int> ((int) b.getX(), (int) mid, (int) b.getWidth(), (int) b.getBottom() - (int) mid)); stroke (kNegative); }
+    }
+    else stroke (sigCol (t));
 }
 
 void PatchCanvas::drawCard (juce::Graphics& g, int id)
@@ -470,9 +536,10 @@ void PatchCanvas::drawCard (juce::Graphics& g, int id)
     g.setColour (id == selected ? P.accent2 : P.line); g.drawRoundedRectangle (r, 3.0f, id == selected ? 1.8f : 1.0f);
     giltCorners (g, r, 8.0f, P.accent.withAlpha (0.7f));
     g.setColour (P.ink); g.setFont (cinzel (12.0f).withExtraKerningFactor (0.12f));
-    g.drawText (juce::String (in->title).toUpperCase(), (int) r.getX() + 14, (int) r.getY() + 8, (int) r.getWidth() - 40, 16, juce::Justification::centredLeft, false);
+    g.drawText (juce::String (in->title).toUpperCase(), (int) r.getX() + 14, (int) r.getY() + 8, (int) r.getWidth() - 100, 16, juce::Justification::centredLeft, true);
     g.setColour (P.dim); g.setFont (grimoire::italic (10.0f));
-    g.drawText (tagline (in->type), (int) r.getX() + 14, (int) r.getY() + 25, (int) r.getWidth() - 28, 13, juce::Justification::centredLeft, false);
+    g.drawText (tagline (in->type), (int) r.getX() + 14, (int) r.getY() + 25, (int) r.getWidth() - 100, 13, juce::Justification::centredLeft, true);
+    drawScope (g, id, { r.getRight() - 90.0f, r.getY() + 7.0f, 62.0f, 30.0f });
     if (graph.isLive (id)) { sk::rite::glow (g, { r.getRight() - 16.0f, r.getY() + 15.0f }, 9.0f, P.glow, 0.8f); g.setColour (P.accent2); }
     else g.setColour (P.line);
     g.fillEllipse (r.getRight() - 18.5f, r.getY() + 12.5f, 5.0f, 5.0f);
@@ -495,7 +562,11 @@ void PatchCanvas::drawCard (juce::Graphics& g, int id)
         const float v = m->param (k);
         const bool choice = pd.names != nullptr && pd.nNames > 0;
         const juce::String txt = choice ? juce::String (pd.names[stepOf (v, pd.nNames)]) : juce::String (juce::roundToInt (v * 100.0f)) + "%";
-        drawDial (g, knobPos (id, k), v, txt, pd.name, drag == Drag::knob && dragM == id && dragK == k, id == lastM && k == lastK, choice);
+        auto& tk = ticks[id * 16 + k];
+        const double nowMs = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        if (txt != tk.text) { if (tk.text.isNotEmpty()) tk.at = nowMs; tk.text = txt; }
+        const float tick = (float) juce::jlimit (0.0, 1.0, 1.0 - (nowMs - tk.at) / (choice ? 0.55 : 0.2));
+        drawDial (g, knobPos (id, k), v, txt, pd.name, drag == Drag::knob && dragM == id && dragK == k, id == lastM && k == lastK, choice, tick);
     }
     if (in->type == "morse")
     {

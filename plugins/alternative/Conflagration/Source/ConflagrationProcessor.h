@@ -8,7 +8,8 @@ struct ConflagrationTraits
     using Dsp  = cfl::Dsp;
     using View = cfl::Dsp::View;
     static constexpr int kNumParams = cfl::kNumParams;
-    static constexpr sk::lic::Product product = sk::lic::conflagration;   // paid
+    // Free while testing: no key, no silent dips, no ENTER KEY button. To sell it again, restore:
+    //   static constexpr sk::lic::Product product = sk::lic::conflagration;
     static constexpr bool hasMemory = false;
     static constexpr bool kLink = true;                                   // Summoner Link: Puppeteer can move the Slots
     static constexpr int kCeilingParam = -1;

@@ -89,7 +89,8 @@ private:
 
     // drawing
     void drawCard (juce::Graphics&, int id);
-    void drawDial (juce::Graphics&, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice) const;
+    void drawDial (juce::Graphics&, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice, float tick) const;
+    void drawScope (juce::Graphics&, int id, juce::Rectangle<float> box);
     void drawJack (juce::Graphics&, juce::Point<float> c, cfl::Sig t, bool used, int state, bool hot) const;   // state: 0 normal, 1 a place the fuse can go, 2 not
     void drawSignalBar (juce::Graphics&, juce::Point<float> jack, bool isOut, float v) const;
     void drawCord (juce::Graphics&, juce::Point<float> a, juce::Point<float> b, cfl::Sig t, float value, bool live, bool hot, double now, int seed) const;
@@ -119,6 +120,9 @@ private:
     JackHit fuseFrom;
     cfl::Sig fuseType = cfl::Sig::Audio;
     bool didDrag = false;
+    struct Tick { juce::String text; double at = -10.0; };
+    std::map<int, Tick> ticks;                               // a dial's number just changed: the hop and the ring (SkAnim.h)
+    std::vector<float> scopeBuf = std::vector<float> (512);
 
     juce::String toast;
     double toastUntil = 0.0;

@@ -110,7 +110,9 @@ namespace cfl
         struct Fuse { int fm, fp, tm, tp; };
         using Factory = std::function<std::unique_ptr<Module> (const std::string&)>;
 
-        Graph() { for (auto& row : amt) for (auto& a : row) a.store (1.0f); for (auto& row : peek) for (auto& a : row) a.store (0.0f); }
+        Graph() { for (auto& row : amt) for (auto& a : row) a.store (1.0f); for (auto& row : peek) for (auto& a : row) a.store (0.0f);
+                   for (auto& row : scopeF) for (auto& a : row) a.store (0.0f);
+                   for (auto& row : scopeS) for (auto& a : row) a.store (0.0f); }
 
         void prepare (double sampleRate)
         {
@@ -343,7 +345,9 @@ namespace cfl
                 for (int o = 0; o < kMaxOut; ++o) out[o] = {};
                 pl.mod[m]->process (c, in, out);
                 for (int o = 0; o < pl.nOut[m]; ++o) vals[m][o] = out[o];
-                if (pl.mod[m]->isSink()) { const Val s = pl.mod[m]->sinkValue(); outL += s.l; outR += s.r; }
+                scopeNow[m] = pl.nOut[m] > 0 ? (float) out[0].l : 0.0f;
+                if (pl.mod[m]->isSink()) { const Val s = pl.mod[m]->sinkValue(); outL += s.l; outR += s.r; scopeNow[m] = (float) s.l; }
+                if (std::abs (scopeNow[m]) >= std::abs (scopeHold[m])) scopeHold[m] = scopeNow[m];       // a one-sample pulse still shows on the slow scope
             }
             for (int k = 0; k < pl.count; ++k)
             {
@@ -356,8 +360,37 @@ namespace cfl
                     const int m = pl.order[k];
                     for (int o = 0; o < pl.nOut[m]; ++o) peek[m][o].store ((float) vals[m][o].l, std::memory_order_relaxed);
                 }
+            // the tiny scopes: the first output (the sound going in, for the Out), every other sample for audio-rate views and one per 256 for slow ones
+            const unsigned n = ++scopeTick;
+            if ((n & 1u) == 0)
+            {
+                const unsigned w = (n >> 1) & (kScopeFast - 1);
+                for (int k = 0; k < pl.count; ++k) scopeF[pl.order[k]][w].store (scopeNow[pl.order[k]], std::memory_order_relaxed);
+                scopeFW.store ((w + 1) & (kScopeFast - 1), std::memory_order_release);
+            }
+            if ((n & 255u) == 0)
+            {
+                const unsigned w = (n >> 8) & (kScopeSlow - 1);
+                for (int k = 0; k < pl.count; ++k) { scopeS[pl.order[k]][w].store (scopeHold[pl.order[k]], std::memory_order_relaxed); scopeHold[pl.order[k]] = 0.0f; }
+                scopeSW.store ((w + 1) & (kScopeSlow - 1), std::memory_order_release);
+            }
             outL *= fade; outR *= fade;
         }
+
+        // editor thread: the last `n` scope points of a module, oldest first. fast = audio rate (every 2nd sample, 512 kept); slow = every 256th sample (128 kept)
+        void scopeCopy (int m, bool fast, float* dst, int n) const
+        {
+            if (m < 0 || m >= kMaxModules) { for (int i = 0; i < n; ++i) dst[i] = 0.0f; return; }
+            const unsigned size = fast ? kScopeFast : kScopeSlow;
+            n = std::min<int> (n, (int) size);
+            const unsigned w = (fast ? scopeFW : scopeSW).load (std::memory_order_acquire);
+            for (int i = 0; i < n; ++i)
+            {
+                const unsigned idx = (w + size - (unsigned) n + (unsigned) i) & (size - 1);
+                dst[i] = (fast ? scopeF[m][idx] : scopeS[m][idx]).load (std::memory_order_relaxed);
+            }
+        }
+        static constexpr unsigned kScopeFast = 512, kScopeSlow = 128;
 
     private:
         struct Slot { std::unique_ptr<Module> m; std::vector<PortDef> ins, outs; float x = 0.0f, y = 0.0f; };
@@ -452,7 +485,10 @@ namespace cfl
         float slotLast[kSlots] {}; bool slotInit = false;
         std::atomic<float> amt[kMaxModules][kMaxIn];
         std::atomic<float> peek[kMaxModules][kMaxOut];
-        unsigned peekTick = 0;
+        unsigned peekTick = 0, scopeTick = 0;
+        float scopeNow[kMaxModules] {}, scopeHold[kMaxModules] {};
+        std::atomic<float> scopeF[kMaxModules][kScopeFast], scopeS[kMaxModules][kScopeSlow];
+        std::atomic<unsigned> scopeFW { 0 }, scopeSW { 0 };
         double fade = 1.0; int fadeDir = 0, fadeN = 144;
     };
 }

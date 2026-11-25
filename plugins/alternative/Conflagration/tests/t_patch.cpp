@@ -244,6 +244,15 @@ int main()
         double lo = 1e9, hi = -1e9, l, r; Context c; c.sr = SR;
         for (int i = 0; i < (int) (SR * 4); ++i) { g.process (c, l, r); if (i > 4800 && i % 16 == 3) { const float v = g.peekOut (tide, 0); lo = std::min (lo, (double) v); hi = std::max (hi, (double) v); } }
         check (lo < -0.9 && hi > 0.9, "peek: the window can read a control swinging negative and positive");
+        {
+            std::vector<float> w (400), sl (128);
+            g.scopeCopy (sir, true, w.data(), 400); g.scopeCopy (tide, false, sl.data(), 128);
+            float wlo = 9, whi = -9, slo = 9, shi = -9;
+            for (float v : w) { wlo = std::min (wlo, v); whi = std::max (whi, v); }
+            for (float v : sl) { slo = std::min (slo, v); shi = std::max (shi, v); }
+            check (wlo < -0.1f && whi > 0.1f, "scope: a Siren's wave shows as a wave");
+            check (slo < -0.9f && shi > 0.9f, "scope: a slow control signal shows both its signs");
+        }
         g.setAmount (flt, 1, -0.5f);
         for (int i = 0; i < 4800; ++i) g.process (c, l, r);
         const float arriving = g.peekIn (flt, 1), src = g.peekOut (tide, 0);
