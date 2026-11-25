@@ -95,19 +95,27 @@ namespace cfl
         std::vector<PortDef> outs() const override { return { { "out", "Out", Sig::Audio } }; }
         std::vector<ParamDef> params() const override
         {
-            return { { "wave", "Wave", 0.0f, kWaves, 5 }, { "pitch", "Pitch", 0.45f }, { "decay", "Decay", 0.4f }, { "level", "Level", 0.5f }, { "width", "Width", 0.5f } };
+            return { { "wave", "Wave", 0.0f, kWaves, 5 }, { "pitch", "Pitch", 0.45f }, { "decay", "Release", 0.4f }, { "level", "Level", 0.5f }, { "width", "Width", 0.5f }, { "attack", "Attack", 0.1f }, { "sustain", "Sustain", 0.8f } };
         }
-        void reset() override { ph = 0.0; env = 0.0; lastGate = false; }
+        void reset() override { ph = 0.0; env = 0.0; lastGate = false; stage = 0; }
         static double hzOf (double v) { return 27.5 * std::pow (2.0, v * 6.0); }        // A0 up six octaves (55 Hz is a fifth of the way)
         void process (const Context&, const Val* in, Val* out) override
         {
             const int wave = stepOf (param (0), 5);
             const double f = std::clamp (hzOf (param (1)) * std::pow (2.0, in[0].l * 2.0), 8.0, sr * 0.45), dt = f / sr;
+            // with a gate patched in, the Siren has its own VCA: attack, a short fall to the sustain, and the release when the gate lets go
             const bool gated = connected (1), gate = in[1].l > 0.5;
-            if (gate && ! lastGate) env = 1.0;
+            if (gate && ! lastGate) stage = 1;
+            if (! gate) stage = 3;
             lastGate = gate;
             double amp = 1.0;
-            if (gated) { env *= std::exp (-1.0 / (sr * (0.02 + param (2) * param (2) * 3.0))); amp = env; }
+            if (gated)
+            {
+                if (stage == 1) { env += 1.0 / (sr * (0.001 + param (5) * param (5) * 1.5)); if (env >= 1.0) { env = 1.0; stage = 2; } }
+                else if (stage == 2) { const double sus = param (6); env = sus + (env - sus) * std::exp (-1.0 / (sr * 0.12)); }
+                else env *= std::exp (-1.0 / (sr * (0.02 + param (2) * param (2) * 3.0)));
+                amp = env;
+            }
             double v;
             const double pw = 0.1 + 0.8 * param (4);
             switch (wave)
@@ -129,6 +137,6 @@ namespace cfl
             if (t > 1.0 - dt) { t = (t - 1.0) / dt; return t * t + t + t + 1.0; }
             return 0.0;
         }
-        double ph = 0.0, env = 0.0; bool lastGate = false;
+        double ph = 0.0, env = 0.0; int stage = 0; bool lastGate = false;
     };
 }

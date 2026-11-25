@@ -3,11 +3,12 @@
 // Starter patches: each one builds a patch in an empty graph. Positions are for the editor's canvas (a card is 190 wide).
 
 #include "ConflagrationRack.h"
+#include "ConflagrationPresets.h"
 
 namespace cfl
 {
     struct Starter { const char* name; const char* about; };
-    inline const std::vector<Starter>& starters()
+    inline const std::vector<Starter>& classicList()
     {
         static const std::vector<Starter> s =
         {
@@ -36,8 +37,9 @@ namespace cfl
         return s;
     }
 
-    inline bool loadStarter (Graph& g, int which)
+    inline bool loadClassic (Graph& g, int which)
     {
+        Graph::Batch batched (g);
         g.removeAll();
         auto add = [&] (const char* type, float x, float y) { const int id = g.add (makeModule (type)); g.setPos (id, x, y); return id; };
         auto fuse = [&] (int a, int ap, int b, int bp) { return g.connect (a, ap, b, bp).ok; };
@@ -217,5 +219,30 @@ namespace cfl
             }
         }
         return ok;
+    }
+
+    // the order in the preset menu: a showcase for every module, then the longer ones
+    inline const std::vector<Starter>& starters()
+    {
+        static const std::vector<Starter> all = []
+        {
+            std::vector<Starter> v;
+            for (const auto& so : soloList()) v.push_back ({ so.name, so.about });
+            for (const auto& c : classicList()) v.push_back (c);
+            for (const auto& c : creativeList()) v.push_back ({ c.name, c.about });
+            return v;
+        }();
+        return all;
+    }
+    inline int defaultStarter() { return (int) soloList().size(); }              // First Light
+
+    inline bool loadStarter (Graph& g, int which)
+    {
+        const int ns = (int) soloList().size(), nc = (int) classicList().size();
+        if (which < 0) which = 0;
+        if (which < ns) { Graph::Batch batched (g); g.removeAll(); return loadSolo (g, which); }
+        if (which < ns + nc) return loadClassic (g, which - ns);
+        Graph::Batch batched (g); g.removeAll();
+        return loadCreative2 (g, which - ns - nc);
     }
 }

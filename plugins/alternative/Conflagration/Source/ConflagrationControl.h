@@ -20,7 +20,7 @@ namespace cfl
         std::vector<ParamDef> params() const override
         {
             return { { "rate", "Rate", 0.4f }, { "shape", "Shape", 0.0f }, { "depth", "Depth", 0.8f },
-                     { "wander", "Wander", 0.0f }, { "wane", "Wane", 0.0f }, { "moon", "Moon", 0.0f } };
+                     { "wander", "Wander", 0.0f }, { "wane", "Wane", 0.0f }, { "moon", "Moon", 0.25f, kOffOn, 2 } };
         }
         void prepare (double s) override { Module::prepare (s); drift.set (s, 3.0); rng.seed (4242u); reset(); }
         void reset() override { phase = 0.0; age = 0.0; wasPlaying = false; }
@@ -70,7 +70,7 @@ namespace cfl
         const char* title() const override { return "Hound"; }
         std::vector<PortDef> ins() const override { return { { "in", "In", Sig::Audio } }; }
         std::vector<PortDef> outs() const override { return { { "level", "Level", Sig::Control }, { "bite", "Bite", Sig::Gate }, { "howl", "Howl", Sig::Control } }; }
-        std::vector<ParamDef> params() const override { return { { "attack", "Attack", 0.2f }, { "release", "Release", 0.4f }, { "gain", "Gain", 0.5f }, { "scent", "Scent", 0.5f } }; }
+        std::vector<ParamDef> params() const override { return { { "attack", "Attack", 0.2f }, { "release", "Release", 0.4f }, { "gain", "Gain", 0.5f }, { "scent", "Scent", 0.5f }, { "depth", "Depth", 1.0f } }; }
         void prepare (double s) override { Module::prepare (s); yin.prepare (s); reset(); }
         void reset() override { env.v = fast.v = slow.v = 0.0; yin.reset(); biteHold = 0; refractory = 0; howl = 0.0; }
         void process (const Context&, const Val* in, Val* out) override
@@ -91,9 +91,9 @@ namespace cfl
                 const double t = std::clamp (std::log2 (yin.f0 / 55.0) / 4.0, 0.0, 1.0);   // 55 Hz .. 880 Hz
                 howl += (t - howl) * 0.001;
             }
-            out[0] = { std::min (1.0, e * gain), 0.0 };
+            out[0] = { std::min (1.0, e * gain) * param (4), 0.0 };
             out[1] = { bite ? 1.0 : 0.0, 0.0 };
-            out[2] = { howl * 2.0 - 1.0, 0.0 };
+            out[2] = { (howl * 2.0 - 1.0) * param (4), 0.0 };
         }
     private:
         sk::Env env, fast, slow; sk::Yin yin;
@@ -108,7 +108,7 @@ namespace cfl
         const char* title() const override { return "Bones"; }
         std::vector<PortDef> ins() const override { return { { "clock", "Clock", Sig::Clock } }; }
         std::vector<PortDef> outs() const override { return { { "dice", "Dice", Sig::Control }, { "x", "X", Sig::Control }, { "y", "Y", Sig::Control }, { "z", "Z", Sig::Control } }; }
-        std::vector<ParamDef> params() const override { return { { "rate", "Rate", 0.4f }, { "smooth", "Smooth", 0.3f }, { "luck", "Luck", 0.0f }, { "chaos", "Chaos", 0.4f }, { "seed", "Seed", 0.0f } }; }
+        std::vector<ParamDef> params() const override { return { { "rate", "Rate", 0.4f }, { "smooth", "Smooth", 0.3f }, { "luck", "Luck", 0.0f }, { "chaos", "Chaos", 0.4f }, { "seed", "Seed", 0.0f }, { "depth", "Depth", 1.0f } }; }
         void prepare (double s) override { Module::prepare (s); reset(); }
         void reset() override
         {
@@ -136,10 +136,10 @@ namespace cfl
             const double glide = std::min (1.0, (double) since / (param (1) * (double) lastInterval + 1.0));
             cur = prev + (target - prev) * (0.5 - 0.5 * std::cos (3.14159265358979 * glide));
             stepLorenz ((0.05 + 4.0 * param (3) * param (3)) / sr);                                    // Chaos: about 0.05 to 4 wing loops a second
-            out[0] = { cur, 0.0 };
-            out[1] = { std::clamp (lx / 20.0, -1.0, 1.0), 0.0 };
-            out[2] = { std::clamp (ly / 28.0, -1.0, 1.0), 0.0 };
-            out[3] = { std::clamp ((lz - 25.0) / 25.0, -1.0, 1.0), 0.0 };
+            out[0] = { cur * param (5), 0.0 };
+            out[1] = { std::clamp (lx / 20.0, -1.0, 1.0) * param (5), 0.0 };
+            out[2] = { std::clamp (ly / 28.0, -1.0, 1.0) * param (5), 0.0 };
+            out[3] = { std::clamp ((lz - 25.0) / 25.0, -1.0, 1.0) * param (5), 0.0 };
         }
     private:
         void stepLorenz (double dt)                                               // one RK4 step of the Lorenz system (sigma 10, rho 28, beta 8/3)
@@ -169,7 +169,7 @@ namespace cfl
         std::vector<ParamDef> params() const override
         {
             return { { "m1", "I", 0.5f }, { "m2", "II", 0.5f }, { "m3", "III", 0.5f }, { "m4", "IV", 0.5f }, { "m5", "V", 0.5f }, { "m6", "VI", 0.5f },
-                     { "light", "Light", 0.0f }, { "snuff", "Snuff", 0.0f } };
+                     { "light", "Light", 0.25f, kOffOn, 2 }, { "snuff", "Snuff", 0.25f, kOffOn, 2 } };
         }
         void process (const Context&, const Val*, Val* out) override
         {

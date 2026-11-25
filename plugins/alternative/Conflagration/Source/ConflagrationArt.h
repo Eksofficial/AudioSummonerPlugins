@@ -199,6 +199,12 @@ namespace cfl
             for (int i = 0; i < 4; ++i) { const float px = x + 10 + (float) i * (w - 24) / 3.5f, py = y + h - 12 - (float) i * h * 0.18f; g.setColour (P.accent.withAlpha (1.0f - 0.15f * (float) i)); g.fillEllipse (px, py - 4, 8, 8); }
             juce::Path a; a.startNewSubPath (x + 12, y + h - 12); a.lineTo (x + w - 12, y + h * 0.3f); line (a, P.accent2);
         }
+        else if (type == "sunder")
+        {
+            juce::Path a; a.startNewSubPath (x + 8, cy); a.lineTo (cx - 4, cy);
+            for (int i = 0; i < 3; ++i) { const float yy = y + h * (0.22f + 0.28f * (float) i); a.startNewSubPath (cx - 4, cy); a.lineTo (cx + 6, yy); a.lineTo (x + w - 8, yy); }
+            line (a, P.accent2, true); g.setColour (P.accent); g.fillEllipse (cx - 7, cy - 3, 6, 6);
+        }
         else if (type == "crypt")
         {
             juce::Path a; a.startNewSubPath (x + 12, y + h - 8); a.lineTo (x + 12, cy - 4); a.addCentredArc (cx, cy - 4, (w - 24) * 0.5f, h * 0.36f, 0.0f, -kPi * 0.5f, kPi * 0.5f, false); a.lineTo (x + w - 12, y + h - 8); line (a, P.accent2, true);

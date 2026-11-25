@@ -25,16 +25,17 @@ namespace cfl
         {
             sr = sampleRate;
             sh->prepare (sr);
-            if (! started) { started = true; if (sh->moduleCount() == 0) loadStarter (*sh, 0); }
+            lim.prepare (sr, 1.5, 120.0, true); lim.setCeiling (0.95);                  // the brickwall: 1.5 ms of look-ahead, true-peak, -0.45 dBFS
+            if (! started) { started = true; if (sh->moduleCount() == 0) loadStarter (*sh, defaultStarter()); }
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
             gain = 1.0;
         }
-        void reset() { level = 0.0; }
+        void reset() { level = 0.0; lim.reset(); }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
         void command (int) {}
         void setTransport (double b, double q, bool playing_) { bpm = b > 1.0 ? b : 120.0; ppqBlock = q; playing = playing_; sinceBlock = 0; }
-        int getLatencySamples() const { return sh->latency(); }
+        int getLatencySamples() const { return sh->latency() + lim.latency(); }
         int maxLatencySamples() const { return 16384; }
 
         void setParams (const float* v)
@@ -54,7 +55,8 @@ namespace cfl
             l *= gain; r *= gain;
             if (! std::isfinite (l)) l = 0.0;
             if (! std::isfinite (r)) r = 0.0;
-            const double a = std::abs (l), b = std::abs (r);                          // a soft ceiling: a patch that runs away must not blow up a speaker
+            lim.process (l, r, l, r);                                                  // a global look-ahead brickwall: no patch gets past the ceiling, and the gain moves slowly
+            const double a = std::abs (l), b = std::abs (r);                          // what slips past it (a very fast peak) is rounded, not clipped flat
             if (a > 0.9) l = (l < 0 ? -1.0 : 1.0) * (0.9 + 0.1 * std::tanh ((a - 0.9) / 0.1));
             if (b > 0.9) r = (r < 0 ? -1.0 : 1.0) * (0.9 + 0.1 * std::tanh ((b - 0.9) / 0.1));
             out[0] = l; out[1] = r;
@@ -76,6 +78,7 @@ namespace cfl
 
     private:
         std::shared_ptr<Graph> sh;
+        sk::Limiter lim;
         double sr = 48000.0, bpm = 120.0, ppqBlock = 0.0, gain = 1.0, level = 0.0;
         bool playing = false, started = false;
         long long sinceBlock = 0;

@@ -16,8 +16,8 @@ struct One
     {
         m = makeModule (type); m->applyDefaults(); m->prepare (SR); m->reset(); m->setConnected (connectedMask); c.sr = SR;
     }
-    void p (int i, float v) { m->setParam (i, v); }
-    void step() { m->process (c, in, out); }
+    void p (int i, float v) { m->setParam (i, v); m->tickParams (1.0); }
+    void step() { m->tickParams (1.0); m->process (c, in, out); }
 };
 static int upCrossings (const std::vector<double>& x) { int n = 0; for (size_t i = 1; i < x.size(); ++i) if (x[i - 1] < 0 && x[i] >= 0) ++n; return n; }
 static double rmsOf (const std::vector<double>& x, size_t a, size_t b) { double s = 0; for (size_t i = a; i < b && i < x.size(); ++i) s += x[i] * x[i]; return std::sqrt (s / std::max<size_t> (1, b - a)); }
@@ -292,9 +292,7 @@ int main()
             check (g.connect (tide, 0, flt, 1).ok, "patch: Tide into Cutoff CV");
             check (g.connect (flt, 0, drv, 0).ok && g.connect (morse, 1, drv, 1).ok, "patch: Filter into Drive, Morse's Pitch into Drive's Amount");
             check (g.connect (candle, 0, morse, 0).ok && g.connect (candle, 0, beads, 0).ok && g.connect (candle, 0, bones, 0).ok, "patch: one Candle clocks Morse, Beads and Bones");
-            check (g.connect (morse, 0, vig, 1).ok == false, "patch: a gate cannot feed the Vigil's audio key");
             check (g.connect (drv, 0, vig, 0).ok && g.connect (drv, 0, hound, 0).ok, "patch: Drive into Vigil and Hound");
-            check (g.connect (beads, 0, off, 1).ok == false, "patch: a gate cannot feed Offering");
             check (g.connect (vig, 0, off, 0).ok && g.connect (off, 0, out, 0).ok, "patch: Vigil into Offering into Out");
             check (g.connect (bones, 1, flt, 1).ok, "patch: Bones' X into the Cutoff CV (replaces Tide's)");
             return std::vector<int> { stat, tide, candle, morse, flt, drv, vig, hound, bones, beads, off, out };

@@ -10,7 +10,7 @@ struct One
 {
     std::unique_ptr<Module> m; Val in[kMaxIn]; Val out[kMaxOut]; Context c;
     One (const char* type, unsigned conn = 0) { m = makeModule (type); m->applyDefaults(); m->prepare (SR); m->reset(); m->setConnected (conn); c.sr = SR; }
-    void p (int i, float v) { m->setParam (i, v); }
+    void p (int i, float v) { m->setParam (i, v); m->tickParams (1.0); }
     void step() { for (auto& o : out) o = {}; m->process (c, in, out); }
 };
 static double rms (const std::vector<double>& x, size_t a, size_t b) { double s = 0; for (size_t i = a; i < b && i < x.size(); ++i) s += x[i] * x[i]; return std::sqrt (s / std::max<size_t> (1, b - a)); }
@@ -27,7 +27,7 @@ static bool finiteAll (const std::vector<double>& y, double lim = 8.0) { for (do
 int main()
 {
     // ---------------------------------------------------------------- every new module is sane
-    for (const char* t : { "ember", "shroud", "gathering", "bell", "runes", "sigil", "altar", "scythe", "scorch", "labyrinth", "mimic", "canticle", "crypt" })
+    for (const char* t : { "ember", "shroud", "gathering", "bell", "runes", "sigil", "altar", "scythe", "scorch", "labyrinth", "mimic", "canticle", "crypt", "sunder" })
     {
         One o (t, 0xffu); bool ok = true; double pk = 0;
         for (int k = 0; k < 8 && ok; ++k)
@@ -224,6 +224,74 @@ int main()
         for (int i = 0; i < 48000 * 4; ++i) { cv.in[0] = { i < 100 ? 0.8 : 0.0, i < 100 ? 0.8 : 0.0 }; cv.step(); if (! std::isfinite (cv.out[0].l)) fin = false; pk2 = std::max (pk2, std::abs (cv.out[0].l)); }
         check (fin && pk2 > 0.001 && pk2 < 4.0, "Crypt: Reverse plays the tail back and stays bounded");
     }
+
+    // ---------------------------------------------------------------- patch anything into anything; every module on its own
+    {
+        // a dial takes a signal: a constant control moves the Filter's cutoff dial, the amount scales it, a gate can play a pitch
+        Graph g; g.prepare (SR);
+        int sir, flt, out, tide, gate;
+        {
+            Graph::Batch b (g);
+            sir = g.add (makeModule ("siren")); flt = g.add (makeModule ("filter")); out = g.add (makeModule ("out")); tide = g.add (makeModule ("relics")); gate = g.add (makeModule ("relics"));
+            g.get (sir)->setParam (0, stepValue (2, 5)); g.get (sir)->setParam (1, 0.85f); g.get (flt)->setParam (0, 0.05f); g.get (tide)->setParam (0, 1.0f);
+            g.connect (sir, 0, flt, 0); g.connect (flt, 0, out, 0);
+        }
+        Context c; c.sr = SR; double l, r; auto level = [&] { double e = 0; for (int i = 0; i < 24000; ++i) { g.process (c, l, r); if (i > 12000) e += l * l; } return std::sqrt (e / 12000.0); };
+        const double closed = level();
+        check (g.connect (tide, 0, flt, kParamBase + 0).ok, "dials: a signal patches into the cutoff dial");
+        const double open = level();
+        check (g.get (flt)->base (0) < 0.06f && open > closed * 1.5, "dials: the patched signal opens the filter without moving the dial");
+        g.setAmount (flt, kParamBase + 0, 0.0f);
+        check (level() < closed * 1.2, "dials: the fuse's amount at zero lets none of it through");
+        check (g.connect (gate, 6, sir, 0).ok && g.connect (gate, 7, flt, kParamBase + 1).ok, "dials: a gate can play a pitch, a gate can move a dial");
+    }
+    // every module that wants a clock keeps time by itself at the host's tempo
+    {
+        Context c; c.sr = SR; c.bpm = 120.0; c.playing = false;
+        One b ("bell");                                                        // nothing patched in
+        int ticks = 0; for (int i = 0; i < 48000 * 4; ++i) { b.c = c; b.step(); ticks += b.out[4].l > 0.5; }
+        check (ticks >= 15 && ticks <= 17, "clock: Bell with nothing patched ticks with the host's tempo (a quarter note, times two)");
+        One r ("runes"); int gates = 0; bool prev = false;
+        for (int i = 0; i < 48000 * 4; ++i) { r.c = c; r.step(); const bool g = r.out[0].l > 0.5; if (g && ! prev) ++gates; prev = g; }
+        check (gates >= 12, "clock: Runes plays by itself");
+        One m ("morse"); int on = 0; for (int i = 0; i < 48000 * 6; ++i) { m.c = c; m.step(); on += m.out[0].l > 0.5; }
+        One be ("beads"); be.p (1, 0.6f); int beads = 0; for (int i = 0; i < 48000 * 4; ++i) { be.c = c; be.step(); beads += be.out[1].l > 0.5; }
+        check (on > 1000 && beads > 3, "clock: Morse and Beads keep time by themselves");
+        One p ("runes"); c.playing = true; int g2 = 0; bool pv = false;
+        for (int i = 0; i < 48000 * 2; ++i) { c.ppq = (double) i / SR * 2.0; p.c = c; p.step(); const bool g = p.out[0].l > 0.5; if (g && ! pv) ++g2; pv = g; }
+        check (g2 >= 6, "clock: while the song plays it follows the song's position");
+    }
+    // Siren with a gate has its own VCA
+    {
+        One s ("siren", 2u); s.p (2, 0.0f);
+        double held = 0, rel = 1; std::vector<double> y;
+        for (int i = 0; i < 48000; ++i) { s.in[1] = { i < 24000 ? 1.0 : 0.0, 0.0 }; s.step(); y.push_back (s.out[0].l); }
+        check (rms (y, 12000, 24000) > 0.05 && rms (y, 40000, 48000) < 0.005, "Siren: a gate held plays the note, letting go releases it");
+        (void) held; (void) rel;
+    }
+    // dials glide: no step when a dial is thrown across its range while sound plays
+    {
+        Graph g; g.prepare (SR); int in, f, out;
+        { Graph::Batch b (g); in = g.add (makeModule ("siren")); f = g.add (makeModule ("filter")); out = g.add (makeModule ("out")); g.connect (in, 0, f, 0); g.connect (f, 0, out, 0); g.get (f)->setParam (0, 0.2f); g.get (f)->setParam (1, 0.1f); }
+        Context c; c.sr = SR; double l, r, prev = 0, worst = 0, before = 0;
+        for (int i = 0; i < 48000; ++i) { g.process (c, l, r); if (i > 4800 && i < 24000) before = std::max (before, std::abs (l - prev)); prev = l; }
+        for (int i = 0; i < 48000; ++i) { if (i == 100) g.get (f)->setParam (0, 1.0f); g.process (c, l, r); worst = std::max (worst, std::abs (l - prev)); prev = l; }
+        check (worst < before * 2.0 + 0.02, "glide: a dial thrown across its range makes no click");
+    }
+    // Sunder
+    {
+        One s ("sunder"); s.p (1, 0.4f); s.p (2, 0.6f);
+        std::vector<double> sum, ref; double ph = 0;
+        for (int i = 0; i < 24000; ++i) { const double v = 0.4 * std::sin (ph) + 0.2 * std::sin (ph * 7.3); ph += 0.06; s.in[0] = { v, v }; s.step(); sum.push_back (s.out[0].l + s.out[1].l + s.out[2].l); ref.push_back (v); }
+        check (std::abs (rms (sum, 12000, 24000) / rms (ref, 12000, 24000) - 1.0) < 0.1, "Sunder: low, mid and high add back to the sound");
+        One lo ("sunder"); lo.p (1, 0.5f); auto y = run (lo, 80, 0.4, 12000, 0); One hi ("sunder"); hi.p (1, 0.5f); auto z = run (hi, 80, 0.4, 12000, 2);
+        check (rms (y, 6000, 12000) > 0.2 && rms (z, 6000, 12000) < 0.02, "Sunder: a bass tone comes out of the low output and not the high one");
+        One t ("sunder"); t.p (0, stepValue (1, 3)); double e = 0, hits = 0, body = 0;
+        for (int i = 0; i < 48000; ++i) { const double v = (i % 12000 < 400 ? 0.8 : 0.1) * std::sin (i * 0.07); t.in[0] = { v, v }; t.step(); e = std::max (e, std::abs (t.out[0].l + t.out[1].l - v)); if (i % 12000 < 300) hits += std::abs (t.out[0].l); else if (i % 12000 > 6000) body += std::abs (t.out[1].l); }
+        check (e < 1e-9, "Sunder: in Hits mode the two outputs add back exactly");
+        check (hits > 0.0 && body > 0.0, "Sunder: in Hits mode the hit and the body come out of different jacks");
+    }
+
     std::printf ("%d failed\n", fails);
     return fails ? 1 : 0;
 }

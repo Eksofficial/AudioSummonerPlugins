@@ -15,7 +15,7 @@ namespace cfl
         const char* title() const override { return "Candle"; }
         std::vector<PortDef> ins() const override { return { { "light", "Light", Sig::Gate } }; }
         std::vector<PortDef> outs() const override { return { { "tick", "Tick", Sig::Clock }, { "flame", "Flame", Sig::Control } }; }
-        std::vector<ParamDef> params() const override { return { { "tempo", "Tempo", 0.4f }, { "burn", "Burn", 0.0f }, { "wind", "Wind", 0.0f }, { "beat", "Beat", 0.67f }, { "follow", "Follow", 0.0f } }; }
+        std::vector<ParamDef> params() const override { return { { "tempo", "Tempo", 0.4f }, { "burn", "Burn", 0.0f }, { "wind", "Wind", 0.0f }, { "beat", "Beat", 0.67f }, { "follow", "Follow", 0.25f, kOffOn, 2 } }; }
         void prepare (double s) override { Module::prepare (s); drift.set (s, 2.0); rng.seed (99u); reset(); }
         void reset() override { phase = 0.0; odd = false; age = 0.0; lastLight = false; wasPlaying = false; }
         static double bpmOf (double v) { return 40.0 + v * 160.0; }
@@ -53,9 +53,9 @@ namespace cfl
         const char* title() const override { return "Morse"; }
         std::vector<PortDef> ins() const override { return { { "clock", "Clock", Sig::Clock } }; }
         std::vector<PortDef> outs() const override { return { { "gate", "Gate", Sig::Gate }, { "pitch", "Pitch", Sig::Control }, { "word", "Word", Sig::Clock } }; }
-        std::vector<ParamDef> params() const override { return { { "scale", "Scale", 0.0f }, { "range", "Range", 0.34f }, { "loop", "Loop", 1.0f } }; }
+        std::vector<ParamDef> params() const override { return { { "scale", "Scale", 0.0f }, { "range", "Range", 0.34f }, { "loop", "Loop", 0.75f, kOffOn, 2 }, { "rate", "Rate", stepValue (2, 4), kRateNames, 4 } }; }
         MorseModule() { setText ("SOS"); }
-        void reset() override { pos = 0; clockHigh = false; wasPlaying = false; }
+        void reset() override { pos = 0; clockHigh = false; wasPlaying = false; hc.reset(); }
 
         // message thread: the text becomes a list of units (1 = on, 0 = off), each with a letter number
         void setText (const std::string& text) override
@@ -103,7 +103,8 @@ namespace cfl
             wasPlaying = c.playing;
             double word = 0.0;
             const int n = (int) s.units.size();
-            const bool hi = in[0].l > 0.5, tick = hi && ! clockHigh; clockHigh = hi;
+            const double ck = connected (0) ? in[0].l : (hc.step (c, HostClock::perQuarterOf (param (3))) ? 1.0 : 0.0);        // no Clock patched: the host's beat
+            const bool hi = ck > 0.5, tick = hi && ! clockHigh; clockHigh = hi;
             if (n > 0 && tick)
             {
                 if (pos >= n) { if (param (2) > 0.5f) pos = 0; }
@@ -121,6 +122,7 @@ namespace cfl
             out[0] = { cur, 0.0 }; out[1] = { pitch, 0.0 }; out[2] = { word, 0.0 };
         }
     private:
+        HostClock hc;
         struct Seq { std::vector<uint8_t> units; std::vector<int> letter; std::vector<int> letters; int degree = 0; };
         double pitchOf (int letter) const
         {
@@ -144,17 +146,18 @@ namespace cfl
         const char* title() const override { return "Beads"; }
         std::vector<PortDef> ins() const override { return { { "clock", "Clock", Sig::Clock } }; }
         std::vector<PortDef> outs() const override { return { { "gate", "Gate", Sig::Gate }, { "bead", "Bead", Sig::Clock }, { "miss", "Miss", Sig::Clock } }; }
-        std::vector<ParamDef> params() const override { return { { "beads", "Beads", 0.47f }, { "prayers", "Prayers", 0.4f }, { "rotate", "Rotate", 0.0f }, { "doubt", "Doubt", 0.0f }, { "seed", "Seed", 0.0f } }; }
+        std::vector<ParamDef> params() const override { return { { "beads", "Beads", 0.47f }, { "prayers", "Prayers", 0.4f }, { "rotate", "Rotate", 0.0f }, { "doubt", "Doubt", 0.0f }, { "seed", "Seed", 0.0f }, { "rate", "Rate", stepValue (2, 4), kRateNames, 4 } }; }
         void prepare (double s) override { Module::prepare (s); reset(); }
-        void reset() override { step = 0; clockHigh = false; sinceTick = 0; interval = (int) (0.25 * sr); gateLeft = 0; rng.seed ((unsigned) (param (4) * 999.0f) + 1u); lastSeed = (unsigned) (param (4) * 999.0f); }
+        void reset() override { step = 0; clockHigh = false; sinceTick = 0; interval = (int) (0.25 * sr); gateLeft = 0; rng.seed ((unsigned) (base (4) * 999.0f) + 1u); lastSeed = (unsigned) (base (4) * 999.0f); hc.reset(); }
         static int beadsOf (double v) { return 2 + (int) std::lround (v * 14.0); }                    // 2 .. 16
 
-        void process (const Context&, const Val* in, Val* out) override
+        void process (const Context& c, const Val* in, Val* out) override
         {
-            if ((unsigned) (param (4) * 999.0f) != lastSeed) reset();
+            if ((unsigned) (base (4) * 999.0f) != lastSeed) reset();
             ++sinceTick;
             double bead = 0.0, miss = 0.0;
-            const bool hi = in[0].l > 0.5, tick = hi && ! clockHigh; clockHigh = hi;
+            const double ck = connected (0) ? in[0].l : (hc.step (c, HostClock::perQuarterOf (param (5))) ? 1.0 : 0.0);        // no Clock patched: the host's beat
+            const bool hi = ck > 0.5, tick = hi && ! clockHigh; clockHigh = hi;
             if (tick)
             {
                 interval = std::max (1, sinceTick); sinceTick = 0;
@@ -172,6 +175,7 @@ namespace cfl
             out[0] = { gateLeft > 0 || bead > 0.5 ? 1.0 : 0.0, 0.0 }; out[1] = { bead, 0.0 }; out[2] = { miss, 0.0 };
         }
     private:
+        HostClock hc;
         int step = 0, sinceTick = 0, interval = 12000, gateLeft = 0; unsigned lastSeed = 0; bool clockHigh = false; sk::Rng rng;
     };
 }

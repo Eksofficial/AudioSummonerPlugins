@@ -97,6 +97,21 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Conflagration 0.7.0: every dial takes a signal, anything patches into anything, smoother, a limiter, 31 showcase presets (2026-11-25; engine tested offline, 260 checks, TSAN clean; the window compiled and drawn on Linux; tooltips, menus and mouse use not seen; nothing heard)
+- Every dial has a small jack: patch any output into it and the signal moves the dial (the dial keeps its own setting; the cable's amount, -1 to +1, is how much of the dial's range it sweeps). A bead on the dial shows where it really is.
+- Audio, control, gate and clock patch into any jack, so a gate can play a pitch. The colours still say what a jack is for. Audio into a control jack is now audio-rate (no follower); a clock is stretched to 2 ms for a jack that wants a level; a control or gate signal into an audio jack is heard as a signal.
+- Dials glide (about 6 ms) to where they are set and a row of steps snaps: no zipper noise or clicks when a dial is thrown while sound plays; a new module starts with its dials where they are set; a preset or pasted patch makes one plan swap, not dozens.
+- A global look-ahead brickwall limiter (1.5 ms, true-peak, -0.45 dBFS) with a soft round-off for what slips past; the plugin reports 72 samples more latency.
+- Two-way dials are switches (Candle Follow, Tide Moon, Morse Loop, Relics Light and Snuff, Altar Speed, Scythe Warm, Scorch Boost and Low cut, Mimic Flip, Canticle Freeze, Shroud Clip, Ember none).
+- The window opens at 1360 x 860 (was 900 x 610); cards are wider and each has its picture, very small, left of its name.
+- Every module that needs a clock keeps time at the host's tempo (following the song's position while it plays) when nothing is patched in: Bell, Runes, Morse, Beads (a Rate dial, 1/4 to 1/32). Candle follows the host by default.
+- Siren: with a gate patched in it has its own VCA (Attack, Sustain, Release). Ember, Hound and Bones have a Depth dial; Tide, Sigil, Runes and Morse already scale what they send.
+- Sunder (after Temper's splitters): one sound in, three out, adding back to the sound: Freq (lows, mids, highs), Hits (hits, body), Loud (loud, quiet).
+- Cords show what is really running: the thread's brightness, light and speed follow the output's level (a silent signal is a faint thread with nothing moving on it); the tiny scopes are steadier (a trigger on a rising crossing, two cycles shown, a gain that follows slowly).
+- Hovering a jack says what it is for, what is influencing it now (the source, its amount, the value arriving) and what to do to change that; an output says where it goes and which dials shape it.
+- The fuse matrix has a column for every dial that has a cable.
+- Presets: a showcase for every module (Solo Siren to Solo Sunder, 31, each plays by itself), then the earlier 21, then 8 new long ones (Clockwork Orchestra, Drowned Bell, Glass Cathedral, Hex Drums, Wasp Nest, Machine Choir, Tape Ghost, Breathing Machine): 60 in all. A preset builder takes dial and jack names.
+
 ### Conflagration 0.6.0: thirteen modules after eurorack, four more presets (2026-11-25; engine tested offline, 230 checks; the window compiled and drawn on Linux with sound running; nothing heard)
 Each is built from the maker's description (ModularGrid) and simplified; none is the maker's code, and the sound is not matched against the real module.
 - Ember (Arcaico Invictus M.E.G.): two envelopes, Cycle / AR / ASR, end-of-cycle gates, a blend. Not built: six envelopes, quadrature.

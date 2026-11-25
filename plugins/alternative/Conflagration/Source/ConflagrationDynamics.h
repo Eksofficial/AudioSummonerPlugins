@@ -183,4 +183,63 @@ namespace cfl
         struct Chan { sk::Biquad hp, lp, f1, f2; double rat = 0.0; };
         Chan ch[2]; double lastFilt = -1.0; int lastCut = -1, tick = 0;
     };
+
+    //==========================================================================
+    // Sunder (after Temper's splitters, in the time domain, no latency): one sound in, up to three out, and the three add back to the input.
+    //   Freq: low, mid and high (24 dB crossovers).   Transient: the hits, and the body.   Loud: the loud parts, and the quiet ones.
+    class SunderModule : public Module
+    {
+    public:
+        const char* type() const override { return "sunder"; }
+        const char* title() const override { return "Sunder"; }
+        std::vector<PortDef> ins() const override { return { { "in", "In", Sig::Audio } }; }
+        std::vector<PortDef> outs() const override { return { { "a", "A low", Sig::Audio }, { "b", "B mid", Sig::Audio }, { "c", "C high", Sig::Audio } }; }
+        static inline const char* const kModes[3] = { "Freq", "Hits", "Loud" };
+        std::vector<ParamDef> params() const override
+        {
+            return { { "mode", "Mode", stepValue (0, 3), kModes, 3 }, { "lo", "Low Hz", 0.35f }, { "hi", "High Hz", 0.55f }, { "amount", "Amount", 0.5f } };
+        }
+        void prepare (double s) override { Module::prepare (s); reset(); }
+        void reset() override { for (auto& c : ch) { c.a.reset(); c.b.reset(); } fast = slow = lv = g = 0.0; lastLo = lastHi = -1.0; tick = 0; }
+        void process (const Context&, const Val* in, Val* out) override
+        {
+            const int mode = stepOf (param (0), 3);
+            if (mode == 0)
+            {
+                if ((tick++ & 31) == 0 && (param (1) != lastLo || param (2) != lastHi))
+                {
+                    lastLo = param (1); lastHi = param (2);
+                    const double f1 = 40.0 * std::pow (25.0, param (1)), f2 = std::max (f1 * 1.5, 400.0 * std::pow (30.0, param (2)));      // 40 Hz .. 1 kHz, 400 Hz .. 12 kHz
+                    for (auto& c : ch) { c.a.set (sr, f1); c.b.set (sr, f2); }
+                }
+                double lo[2], mid[2], hi[2];
+                for (int k = 0; k < 2; ++k) { double rest; ch[k].a.split (k == 0 ? in[0].l : in[0].r, lo[k], rest); ch[k].b.split (rest, mid[k], hi[k]); }
+                out[0] = { lo[0], lo[1] }; out[1] = { mid[0], mid[1] }; out[2] = { hi[0], hi[1] };
+                return;
+            }
+            const double x = std::max (std::abs (in[0].l), std::abs (in[0].r)), amount = param (3);
+            double target;
+            if (mode == 1)
+            {
+                const double af = std::exp (-1.0 / (0.0005 * sr)), rf = std::exp (-1.0 / (0.008 * sr)), as = std::exp (-1.0 / (0.02 * sr)), rs = std::exp (-1.0 / (0.15 * sr));
+                fast = x > fast ? af * fast + (1.0 - af) * x : rf * fast + (1.0 - rf) * x;
+                slow = x > slow ? as * slow + (1.0 - as) * x : rs * slow + (1.0 - rs) * x;
+                const double r = fast / (slow + 1.0e-5), u = std::clamp ((r - (1.0 + 1.6 * (1.0 - amount))) / 0.8, 0.0, 1.0);
+                target = u * u * (3.0 - 2.0 * u);
+            }
+            else
+            {
+                const double a = std::exp (-1.0 / (0.004 * sr)), r = std::exp (-1.0 / (0.08 * sr));
+                lv = x > lv ? a * lv + (1.0 - a) * x : r * lv + (1.0 - r) * x;
+                const double thr = -50.0 + amount * 45.0, u = std::clamp ((dyn::dbOf (lv) - thr) / 8.0 + 0.5, 0.0, 1.0);
+                target = u * u * (3.0 - 2.0 * u);
+            }
+            const double c = std::exp (-1.0 / ((target > g ? 0.0003 : 0.006) * sr));
+            g = c * g + (1.0 - c) * target;
+            out[0] = { in[0].l * g, in[0].r * g }; out[1] = { in[0].l * (1.0 - g), in[0].r * (1.0 - g) }; out[2] = {};
+        }
+    private:
+        struct Chan { dyn::Lr4 a, b; };
+        Chan ch[2]; double fast = 0, slow = 0, lv = 0, g = 0, lastLo = -1, lastHi = -1; int tick = 0;
+    };
 }

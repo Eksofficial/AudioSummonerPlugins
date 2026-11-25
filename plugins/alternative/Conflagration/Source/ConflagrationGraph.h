@@ -28,10 +28,9 @@ namespace cfl
 {
     enum class Sig { Audio, Control, Gate, Clock };
 
-    inline bool compatible (Sig from, Sig to)
-    {
-        return from == to || (from == Sig::Audio && to == Sig::Control) || (from == Sig::Gate && to == Sig::Control) || (from == Sig::Clock && to == Sig::Gate);
-    }
+    // everything can be patched into everything: a gate can play a pitch, a control signal can be heard, audio can steer a dial.
+    // (the colours still say what a jack is meant for)
+    inline bool compatible (Sig, Sig) { return true; }
     inline const char* sigName (Sig s)
     {
         switch (s) { case Sig::Audio: return "audio"; case Sig::Control: return "control"; case Sig::Gate: return "gate"; default: return "clock"; }
@@ -45,15 +44,42 @@ namespace cfl
     inline float stepValue (int i, int n) { return ((float) i + 0.5f) / (float) n; }
 
     constexpr int kSlots = 16;
-    constexpr int kMaxModules = 32, kMaxIn = 6, kMaxOut = 8, kMaxParams = 10, kMaxFuses = 64;
+    constexpr int kMaxModules = 32, kMaxIn = 6, kMaxOut = 8, kMaxParams = 10, kMaxFuses = 96;
+    // a fuse's target is an input jack (0 .. kMaxIn - 1) or a dial: kParamBase + the dial's number
+    constexpr int kParamBase = 16, kMaxTargets = kParamBase + kMaxParams;
 
     struct Context { double sr = 48000.0, inL = 0.0, inR = 0.0, bpm = 120.0, ppq = 0.0; bool playing = false; };   // ppq: the host's position in quarter notes
+
+    // The host's beat as a clock, for a module that needs one when nothing is patched into its Clock jack: it follows the song's position while the
+    // transport plays, and keeps time at the host's tempo when it does not. Returns true on a tick, `perQuarter` ticks to a quarter note.
+    struct HostClock
+    {
+        double acc = 0.0, lastQ = 0.0; bool was = false;
+        void reset() { acc = 0.0; lastQ = 0.0; was = false; }
+        bool step (const Context& c, double perQuarter)
+        {
+            if (c.playing)
+            {
+                const double q = std::floor (c.ppq * perQuarter + 1.0e-9);
+                bool t = false;
+                if (! was) lastQ = q; else if (q != lastQ) { t = true; lastQ = q; }
+                was = true; return t;
+            }
+            was = false;
+            acc += c.bpm / 60.0 * perQuarter / c.sr;
+            if (acc >= 1.0) { acc -= 1.0; return true; }
+            return false;
+        }
+        static double perQuarterOf (float v) { static const double d[4] = { 1.0, 2.0, 4.0, 8.0 }; return d[std::clamp ((int) (v * 4.0f), 0, 3)]; }
+    };
+    inline const char* const kRateNames[4] = { "1/4", "1/8", "1/16", "1/32" };
+    inline const char* const kOffOn[2] = { "Off", "On" };
 
     //==========================================================================
     class Module
     {
     public:
-        Module() { for (auto& v : p) v.store (0.0f, std::memory_order_relaxed); }
+        Module() { for (auto& v : p) v.store (0.0f, std::memory_order_relaxed); for (auto& v : eff) v.store (0.0f, std::memory_order_relaxed); }
         virtual ~Module() = default;
 
         virtual const char* type() const = 0;
@@ -75,14 +101,41 @@ namespace cfl
         void setConnected (unsigned mask) { conn.store (mask, std::memory_order_relaxed); }
         bool connected (int i) const { return (conn.load (std::memory_order_relaxed) >> i) & 1u; }
 
-        float param (int i) const { return p[(size_t) i].load (std::memory_order_relaxed); }
+        // param(): what the dial means right now (the audio thread's view: smoothed, plus whatever is patched into the dial).
+        // base(): where the dial is set (the window's, the saved patch's, a Slot's view).
+        float param (int i) const { return eff[(size_t) i].load (std::memory_order_relaxed); }
+        float base (int i) const { return p[(size_t) i].load (std::memory_order_relaxed); }
         void setParam (int i, float v) { p[(size_t) i].store (std::clamp (v, 0.0f, 1.0f), std::memory_order_relaxed); }
-        void applyDefaults() { const auto d = params(); for (size_t i = 0; i < d.size() && i < (size_t) kMaxParams; ++i) setParam ((int) i, d[i].def); }
+        void applyDefaults()
+        {
+            const auto d = params(); nParams = (int) std::min (d.size(), (size_t) kMaxParams);
+            for (int i = 0; i < kMaxParams; ++i) { stepMask[(size_t) i] = i < nParams && d[(size_t) i].names != nullptr; }
+            for (int i = 0; i < nParams; ++i) { setParam (i, d[(size_t) i].def); sm[(size_t) i] = d[(size_t) i].def; eff[(size_t) i].store (d[(size_t) i].def, std::memory_order_relaxed); last[(size_t) i] = d[(size_t) i].def; }
+        }
+        // audio thread, once a sample: the dials glide to where they are set (no zipper noise; a row of steps snaps), and what is patched into them is added
+        void beginParams() { for (int i = 0; i < nParams; ++i) mod[(size_t) i] = 0.0f; }
+        void addMod (int i, double v) { if (i >= 0 && i < nParams) mod[(size_t) i] += (float) v; }
+        void tickParams (double k)
+        {
+            for (int i = 0; i < nParams; ++i)
+            {
+                const float t = p[(size_t) i].load (std::memory_order_relaxed);
+                float& s = sm[(size_t) i];
+                if (s != t) { s = stepMask[(size_t) i] || std::abs (t - s) < 1.0e-5f ? t : s + (t - s) * (float) k; }
+                const float e = std::clamp (s + mod[(size_t) i], 0.0f, 1.0f);
+                if (e != last[(size_t) i]) { last[(size_t) i] = e; eff[(size_t) i].store (e, std::memory_order_relaxed); }
+            }
+        }
+        int paramCount() const { return nParams; }
+        void snapParams() { for (int i = 0; i < nParams; ++i) { sm[(size_t) i] = p[(size_t) i].load(); last[(size_t) i] = sm[(size_t) i]; eff[(size_t) i].store (sm[(size_t) i], std::memory_order_relaxed); } }   // a module that is about to start playing: its dials are where they are set, no glide
 
     protected:
         double sr = 48000.0;
     private:
-        std::array<std::atomic<float>, kMaxParams> p;
+        std::array<std::atomic<float>, kMaxParams> p, eff;
+        std::array<float, kMaxParams> sm {}, mod {}, last {};
+        std::array<bool, kMaxParams> stepMask {};
+        int nParams = 0;
         std::atomic<unsigned> conn { 0u };
     };
 
@@ -97,7 +150,7 @@ namespace cfl
 
     struct Plan
     {
-        struct In { int sm = -1, sp = 0; bool delayed = false; int conv = 0; int srcType = 0; int comp = 0; DelayLine* dl = nullptr; };   // conv: 0 none, 1 follower, 2 clock pulse; srcType: 0 audio, 1 control, 2 gate, 3 clock
+        struct In { int sm = -1, sp = 0; bool delayed = false; int conv = 0; int srcType = 0; int comp = 0; DelayLine* dl = nullptr; bool mono = false, dup = false; };   // conv: 0 none, 2 a clock pulse stretched to 2 ms; srcType: 0 audio, 1 control, 2 gate, 3 clock; mono: audio into a non-audio jack; dup: a non-audio signal into an audio jack
         int version = 0, latency = 0;
         Module* slotMod[kSlots] {};
         int slotParam[kSlots] {};
@@ -106,7 +159,8 @@ namespace cfl
         bool used[kMaxModules] {}, live[kMaxModules] {};
         Module* mod[kMaxModules] {};
         int nIn[kMaxModules] {}, nOut[kMaxModules] {};
-        In in[kMaxModules][kMaxIn];
+        In in[kMaxModules][kMaxTargets];
+        std::vector<int> par[kMaxModules];               // the dials that have something patched into them
         std::vector<std::shared_ptr<DelayLine>> keep;   // the delay lines this plan uses stay alive as long as it does
     };
 
@@ -119,13 +173,13 @@ namespace cfl
         struct Fuse { int fm, fp, tm, tp; };
         using Factory = std::function<std::unique_ptr<Module> (const std::string&)>;
 
-        Graph() { for (auto& row : amt) for (auto& a : row) a.store (1.0f); for (auto& row : peek) for (auto& a : row) a.store (0.0f);
+        Graph() { for (auto& row : amt) for (auto& a : row) a.store (1.0f); for (auto& row : peek) for (auto& a : row) a.store (0.0f); for (auto& row : lvl) for (auto& a : row) a.store (0.0f);
                    for (auto& row : scopeF) for (auto& a : row) a.store (0.0f);
                    for (auto& row : scopeS) for (auto& a : row) a.store (0.0f); }
 
         void prepare (double sampleRate)
         {
-            sr = sampleRate; fadeN = std::max (8, (int) (0.003 * sr));
+            sr = sampleRate; fadeN = std::max (8, (int) (0.003 * sr)); smoothK = 1.0 - std::exp (-1.0 / (0.006 * sr));   // dials glide over about 6 ms
             for (auto& s : slots) if (s.m) s.m->prepare (sr);
             for (auto& g : vals) for (auto& v : g) v = {};
             for (auto& g : held) for (auto& v : g) v = {};
@@ -133,6 +187,9 @@ namespace cfl
             for (auto& row : delays) for (auto& d : row) d.reset();
             compile();
         }
+
+        // while a Batch is alive, edits only check the patch; one plan is published when the last Batch ends (a preset or a pasted patch then makes one swap, not dozens)
+        struct Batch { Graph& g; explicit Batch (Graph& x) : g (x) { ++g.batch; } ~Batch() { if (--g.batch == 0) g.flush(); } };
 
         // ---- undo (message thread) ----
         // Every edit that changes the patch first keeps the patch as text; dial and card drags and wheel turns call mark() themselves, once per gesture.
@@ -197,8 +254,9 @@ namespace cfl
             if (fm == tm) return { false, "a module cannot feed itself" };
             const auto& fs = slots[(size_t) fm]; const auto& ts = slots[(size_t) tm];
             if (fp < 0 || fp >= (int) fs.outs.size()) return { false, "no such output" };
-            if (tp < 0 || tp >= (int) ts.ins.size()) return { false, "no such input" };
-            const Sig a = fs.outs[(size_t) fp].type, b = ts.ins[(size_t) tp].type;
+            const bool toDial = tp >= kParamBase;
+            if (tp < 0 || (! toDial && tp >= (int) ts.ins.size()) || (toDial && tp - kParamBase >= ts.m->paramCount())) return { false, "no such input" };
+            const Sig a = fs.outs[(size_t) fp].type, b = toDial ? Sig::Control : ts.ins[(size_t) tp].type;
             if (! compatible (a, b))
                 return { false, std::string ("a ") + sigName (a) + " fuse cannot feed a " + sigName (b) + " jack" };
             if ((int) fuses.size() >= kMaxFuses) return { false, "too many fuses" };
@@ -237,12 +295,14 @@ namespace cfl
         int slotParam (int slot) const { return slot >= 0 && slot < kSlots ? assign[slot].p : -1; }
 
         // how much of a fuse gets through (-1 to 1, 1 = all of it; audio and control fuses): read by the audio thread directly, so turning it needs no new plan
-        float amount (int tm, int tp) const { return (tm >= 0 && tm < kMaxModules && tp >= 0 && tp < kMaxIn) ? amt[tm][tp].load (std::memory_order_relaxed) : 1.0f; }
-        void setAmount (int tm, int tp, float a) { if (tm >= 0 && tm < kMaxModules && tp >= 0 && tp < kMaxIn) amt[tm][tp].store (std::clamp (a, -1.0f, 1.0f), std::memory_order_relaxed); }
+        float amount (int tm, int tp) const { return (tm >= 0 && tm < kMaxModules && tp >= 0 && tp < kMaxTargets) ? amt[tm][tp].load (std::memory_order_relaxed) : 1.0f; }
+        void setAmount (int tm, int tp, float a) { if (tm >= 0 && tm < kMaxModules && tp >= 0 && tp < kMaxTargets) amt[tm][tp].store (std::clamp (a, -1.0f, 1.0f), std::memory_order_relaxed); }
 
         // the latest value at an output (control and gate: the signal, -1 to 1; audio: its level) and what arrives at an input after its fuse's amount:
         // for the window to draw, refreshed every 16 samples
         float peekOut (int m, int o) const { return (m >= 0 && m < kMaxModules && o >= 0 && o < kMaxOut) ? peek[m][o].load (std::memory_order_relaxed) : 0.0f; }
+        // how loud an output has been lately, 0 up (audio: the peak; the others: the size of the value)
+        float levelOut (int m, int o) const { return (m >= 0 && m < kMaxModules && o >= 0 && o < kMaxOut) ? lvl[m][o].load (std::memory_order_relaxed) : 0.0f; }
         float peekIn (int tm, int tp) const
         {
             for (const auto& f : fuses) if (f.tm == tm && f.tp == tp) return peekOut (f.fm, f.fp) * amount (tm, tp);
@@ -254,6 +314,14 @@ namespace cfl
         const std::vector<PortDef>& insOf (int id) const { return slots[(size_t) id].ins; }
         const std::vector<PortDef>& outsOf (int id) const { return slots[(size_t) id].outs; }
 
+        // the type and the name of a target: an input jack, or a dial (kParamBase + its number)
+        Sig inType (int id, int port) const { return port >= kParamBase ? Sig::Control : slots[(size_t) id].ins[(size_t) port].type; }
+        std::string inName (int id, int port) const
+        {
+            if (port < kParamBase) return slots[(size_t) id].ins[(size_t) port].name;
+            const auto pd = slots[(size_t) id].m->params(); const int k = port - kParamBase;
+            return k < (int) pd.size() ? std::string (pd[(size_t) k].name) : std::string();
+        }
         bool valid (int id) const { return id >= 0 && id < kMaxModules && slots[(size_t) id].m != nullptr; }
         Module* get (int id) const { return valid (id) ? slots[(size_t) id].m.get() : nullptr; }
         std::vector<int> ids() const { std::vector<int> o; for (int i = 0; i < kMaxModules; ++i) if (slots[(size_t) i].m) o.push_back (i); return o; }
@@ -276,7 +344,7 @@ namespace cfl
                 if (! s.m) continue;
                 o << "m " << i << ' ' << s.m->type() << ' ' << s.x << ' ' << s.y;
                 const int np = (int) s.m->params().size();
-                for (int k = 0; k < np; ++k) o << ' ' << s.m->param (k);
+                for (int k = 0; k < np; ++k) o << ' ' << s.m->base (k);
                 o << '\n';
                 const std::string t = s.m->getText();
                 if (! t.empty()) { o << "t " << i << ' '; for (char ch : t) { if (ch == '\n') o << "\\n"; else if (ch == '\\') o << "\\\\"; else o << ch; } o << '\n'; }
@@ -290,7 +358,7 @@ namespace cfl
         bool loadText (const std::string& text, const Factory& make)
         {
             if (text.rfind ("CFL1", 0) != 0) return false;     // not a patch: leave the one we have alone
-            mark(); NoMark quiet (*this);
+            mark(); NoMark quiet (*this); Batch batched (*this);
             removeAll();
             std::istringstream in (text); std::string line;
             std::getline (in, line);
@@ -354,35 +422,44 @@ namespace cfl
             if (active == nullptr) return;
             const Plan& pl = *active;
             Val in[kMaxIn], out[kMaxOut];
+                        // one fuse's signal arriving: delay compensation, the fuse's amount, the clock stretch, and mono or stereo to suit the jack
+            auto fetch = [&] (int m, int t, const Plan::In& e) -> Val
+            {
+                Val v = e.delayed ? held[e.sm][e.sp] : vals[e.sm][e.sp];
+                if (e.comp > 0) { DelayLine& d = *e.dl; d.buf[d.w & d.mask] = v; v = d.buf[(d.w - (unsigned) e.comp) & d.mask]; ++d.w; }
+                if (e.srcType <= 2) { const float a = amt[m][t].load (std::memory_order_relaxed); if (a != 1.0f) { v.l *= (double) a; v.r *= (double) a; } }
+                if (e.conv == 2)
+                {
+                    if (v.l > 0.5) conv[m][t] = 0.002 * c.sr;
+                    v = { conv[m][t] > 0.0 ? 1.0 : 0.0, 0.0 };
+                    if (conv[m][t] > 0.0) conv[m][t] -= 1.0;
+                }
+                if (e.mono) v = { 0.5 * (v.l + v.r), 0.0 };
+                else if (e.dup) v.r = v.l;
+                return v;
+            };
             for (int k = 0; k < pl.count; ++k)
             {
                 const int m = pl.order[k];
+                Module& mod = *pl.mod[m];
+                mod.beginParams();
+                for (int pk : pl.par[m]) { const Plan::In& e = pl.in[m][kParamBase + pk]; if (e.sm >= 0) mod.addMod (pk, fetch (m, kParamBase + pk, e).l); }
+                mod.tickParams (smoothK);
                 for (int i = 0; i < pl.nIn[m]; ++i)
                 {
                     const Plan::In& e = pl.in[m][i];
-                    if (e.sm < 0) { in[i] = {}; continue; }
-                    Val v = e.delayed ? held[e.sm][e.sp] : vals[e.sm][e.sp];
-                    if (e.comp > 0) { DelayLine& d = *e.dl; d.buf[d.w & d.mask] = v; v = d.buf[(d.w - (unsigned) e.comp) & d.mask]; ++d.w; }
-                    if (e.srcType <= 1) { const float a = amt[m][i].load (std::memory_order_relaxed); if (a != 1.0f) { v.l *= (double) a; v.r *= (double) a; } }
-                    if (e.conv == 1)
-                    {
-                        const double x = std::max (std::abs (v.l), std::abs (v.r)), s = conv[m][i];
-                        conv[m][i] = s + (x - s) * (x > s ? 0.2 : 0.002);
-                        v = { std::min (1.0, conv[m][i] * 2.0), 0.0 };
-                    }
-                    else if (e.conv == 2)
-                    {
-                        if (v.l > 0.5) conv[m][i] = 0.002 * c.sr;
-                        v = { conv[m][i] > 0.0 ? 1.0 : 0.0, 0.0 };
-                        if (conv[m][i] > 0.0) conv[m][i] -= 1.0;
-                    }
-                    in[i] = v;
+                    in[i] = e.sm < 0 ? Val {} : fetch (m, i, e);
                 }
                 for (int o = 0; o < kMaxOut; ++o) out[o] = {};
-                pl.mod[m]->process (c, in, out);
-                for (int o = 0; o < pl.nOut[m]; ++o) vals[m][o] = out[o];
+                mod.process (c, in, out);
+                for (int o = 0; o < pl.nOut[m]; ++o)
+                {
+                    vals[m][o] = out[o];
+                    const float a = (float) std::max (std::abs (out[o].l), std::abs (out[o].r));
+                    if (a > lvlAcc[m][o]) lvlAcc[m][o] = a;
+                }
                 scopeNow[m] = pl.nOut[m] > 0 ? (float) out[0].l : 0.0f;
-                if (pl.mod[m]->isSink()) { const Val s = pl.mod[m]->sinkValue(); outL += s.l; outR += s.r; scopeNow[m] = (float) s.l; }
+                if (mod.isSink()) { const Val s = mod.sinkValue(); outL += s.l; outR += s.r; scopeNow[m] = (float) s.l; }
                 if (std::abs (scopeNow[m]) >= std::abs (scopeHold[m])) scopeHold[m] = scopeNow[m];       // a one-sample pulse still shows on the slow scope
             }
             for (int k = 0; k < pl.count; ++k)
@@ -396,11 +473,16 @@ namespace cfl
                     const int m = pl.order[k];
                     for (int o = 0; o < pl.nOut[m]; ++o) peek[m][o].store ((float) vals[m][o].l, std::memory_order_relaxed);
                 }
-            // the tiny scopes: the first output (the sound going in, for the Out), every other sample for audio-rate views and one per 256 for slow ones
+            if ((peekTick & 255) == 0)                                                    // how loud each output has been lately (a peak with a short release): what the cords show
+                for (int k = 0; k < pl.count; ++k)
+                {
+                    const int m = pl.order[k];
+                    for (int o = 0; o < pl.nOut[m]; ++o) { lvl[m][o].store (std::max (lvlAcc[m][o], lvl[m][o].load (std::memory_order_relaxed) * 0.9f), std::memory_order_relaxed); lvlAcc[m][o] = 0.0f; }
+                }
+            // the tiny scopes: the first output (the sound going in, for the Out): every sample for audio-rate views, one per 256 for slow ones
             const unsigned n = ++scopeTick;
-            if ((n & 1u) == 0)
             {
-                const unsigned w = (n >> 1) & (kScopeFast - 1);
+                const unsigned w = n & (kScopeFast - 1);
                 for (int k = 0; k < pl.count; ++k) scopeF[pl.order[k]][w].store (scopeNow[pl.order[k]], std::memory_order_relaxed);
                 scopeFW.store ((w + 1) & (kScopeFast - 1), std::memory_order_release);
             }
@@ -426,9 +508,11 @@ namespace cfl
                 dst[i] = (fast ? scopeF[m][idx] : scopeS[m][idx]).load (std::memory_order_relaxed);
             }
         }
-        static constexpr unsigned kScopeFast = 512, kScopeSlow = 128;
+        static constexpr unsigned kScopeFast = 1024, kScopeSlow = 128;
 
     private:
+        int batch = 0; bool dirty = false;
+        void flush() { if (dirty) { dirty = false; compileImpl (true); } }
         struct NoMark { Graph& g; explicit NoMark (Graph& x) : g (x) { ++g.noMark; } ~NoMark() { --g.noMark; } };
         bool step (std::vector<std::string>& from, std::vector<std::string>& to, const Factory& make)
         {
@@ -467,7 +551,10 @@ namespace cfl
         }
 
         // builds a plan from the modules and fuses; false if there is a loop with no Return in it
-        bool compile()
+        bool compile() { if (batch > 0) { dirty = true; return compileImpl (false); } return compileImpl (true); }
+
+        // builds a plan from the modules and fuses; false if there is a loop with no Return in it. publish = false only checks the patch (used while a whole patch is being built)
+        bool compileImpl (bool publish)
         {
             auto up = std::make_unique<Plan>();
             Plan& pl = *up;
@@ -480,13 +567,15 @@ namespace cfl
                 }
             int indeg[kMaxModules] {};
             unsigned mask[kMaxModules] {};
-            for (const auto& f : fuses) mask[f.tm] |= 1u << f.tp;
+            for (const auto& f : fuses) if (f.tp < kMaxIn) mask[f.tm] |= 1u << f.tp;
             for (const auto& f : fuses)
             {
                 Plan::In e; e.sm = f.fm; e.sp = f.fp; e.delayed = slots[(size_t) f.fm].m->breaksCycle();
-                const Sig a = slots[(size_t) f.fm].outs[(size_t) f.fp].type, b = slots[(size_t) f.tm].ins[(size_t) f.tp].type;
-                e.conv = (a == Sig::Audio && b == Sig::Control) ? 1 : (a == Sig::Clock && b == Sig::Gate) ? 2 : 0;
+                const Sig a = slots[(size_t) f.fm].outs[(size_t) f.fp].type, b = f.tp >= kParamBase ? Sig::Control : slots[(size_t) f.tm].ins[(size_t) f.tp].type;
+                e.conv = (a == Sig::Clock && b != Sig::Clock) ? 2 : 0;
+                e.mono = (a == Sig::Audio && b != Sig::Audio); e.dup = (a != Sig::Audio && b == Sig::Audio);
                 e.srcType = a == Sig::Audio ? 0 : a == Sig::Control ? 1 : a == Sig::Gate ? 2 : 3;
+                if (f.tp >= kParamBase) pl.par[f.tm].push_back (f.tp - kParamBase);
                 pl.in[f.tm][f.tp] = e;
                 if (! e.delayed) ++indeg[f.tm];
             }
@@ -509,7 +598,7 @@ namespace cfl
                 if (pick < 0) return false;                    // a loop: this plan is thrown away
                 done[pick] = true; ++placed;
                 int inLat = 0;
-                auto isAudioEdge = [] (const Plan::In& e) { return e.sm >= 0 && ! e.delayed && e.conv == 0 && e.srcType == 0; };
+                auto isAudioEdge = [] (const Plan::In& e) { return e.sm >= 0 && ! e.delayed && e.conv == 0 && e.srcType == 0 && ! e.mono; };
                 for (int k = 0; k < pl.nIn[pick]; ++k) { const auto& e = pl.in[pick][k]; if (isAudioEdge (e)) inLat = std::max (inLat, lat[e.sm]); }
                 for (int k = 0; k < pl.nIn[pick]; ++k)           // hold the earlier audio paths back to meet the latest one
                 {
@@ -528,6 +617,11 @@ namespace cfl
             }
             for (int i = 0; i < kMaxModules; ++i) if (pl.used[i]) pl.mod[i]->setConnected (mask[i]);
             for (int i = 0; i < kSlots; ++i) if (assign[i].m >= 0 && valid (assign[i].m)) { pl.slotMod[i] = slots[(size_t) assign[i].m].m.get(); pl.slotParam[i] = assign[i].p; }
+            if (! publish) return true;
+            {
+                const Plan* prev = cur.load (std::memory_order_acquire);                 // a module new to the patch starts with its dials where they are set
+                for (int i = 0; i < kMaxModules; ++i) if (pl.used[i] && (prev == nullptr || ! prev->used[i])) pl.mod[i]->snapParams();
+            }
             ++compiles;
             plans.push_back (std::move (up));
             cur.store (plans.back().get(), std::memory_order_release);
@@ -548,14 +642,15 @@ namespace cfl
         // audio thread
         const Plan* active = nullptr;
         Val vals[kMaxModules][kMaxOut] {}, held[kMaxModules][kMaxOut] {};
-        double conv[kMaxModules][kMaxIn] {};
+        double conv[kMaxModules][kMaxTargets] {};
         float slotLast[kSlots] {}; bool slotInit = false;
-        std::atomic<float> amt[kMaxModules][kMaxIn];
-        std::atomic<float> peek[kMaxModules][kMaxOut];
+        std::atomic<float> amt[kMaxModules][kMaxTargets];
+        std::atomic<float> peek[kMaxModules][kMaxOut], lvl[kMaxModules][kMaxOut];
+        float lvlAcc[kMaxModules][kMaxOut] {};
         unsigned peekTick = 0, scopeTick = 0;
         float scopeNow[kMaxModules] {}, scopeHold[kMaxModules] {};
         std::atomic<float> scopeF[kMaxModules][kScopeFast], scopeS[kMaxModules][kScopeSlow];
         std::atomic<unsigned> scopeFW { 0 }, scopeSW { 0 };
-        double fade = 1.0; int fadeDir = 0, fadeN = 144;
+        double fade = 1.0, smoothK = 0.003; int fadeDir = 0, fadeN = 144;
     };
 }

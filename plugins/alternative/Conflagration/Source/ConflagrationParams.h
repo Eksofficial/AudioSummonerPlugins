@@ -4,6 +4,7 @@
 // The patch itself (modules, dials, fuses, Slot assignments) is saved as extra state, not as host parameters.
 
 #include "SkParams.h"
+#include "ConflagrationStarters.h"
 #include <vector>
 
 namespace cfl
@@ -26,14 +27,12 @@ namespace cfl
     // the presets are the starter patches (the patch is loaded by Dsp::presetApplied); they leave the Slots and the output where they are
     inline const std::vector<sk::Preset>& presets()
     {
-        static const std::vector<sk::Preset> p =
+        static const std::vector<sk::Preset> p = []
         {
-            { "First Light", {} }, { "Morse Code", {} }, { "Breathing Bed", {} }, { "Hound and Bones", {} }, { "Endless Stair", {} }, { "Rosary", {} },
-            { "Siren Lab", {} }, { "Meridian Sweep", {} },
-            { "Dub Tape", {} }, { "Gated Pad", {} }, { "Stutter Gun", {} }, { "Choir of One", {} }, { "Telegraph", {} }, { "Rot", {} }, { "Auto-Wah", {} },
-            { "Cathedral Swell", {} }, { "Instrument", {} },
-            { "Played by Runes", {} }, { "Tone Shop", {} }, { "Space Lab", {} }, { "Sigil Wah", {} },
-        };
+            std::vector<sk::Preset> v;
+            for (const auto& st : starters()) v.push_back ({ st.name, {} });
+            return v;
+        }();
         return p;
     }
 

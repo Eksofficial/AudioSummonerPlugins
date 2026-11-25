@@ -29,7 +29,7 @@ namespace cfl
         {
             return { { "modeA", "Mode A", 1.0f / 6.0f * 3.0f, kModeNames, kModes }, { "atkA", "Attack A", 0.3f }, { "decA", "Decay A", 0.45f },
                      { "modeB", "Mode B", 0.5f, kModeNames, kModes }, { "atkB", "Attack B", 0.2f }, { "decB", "Decay B", 0.6f },
-                     { "blend", "Blend", 0.0f }, { "curve", "Curve", 0.5f } };
+                     { "blend", "Blend", 0.0f }, { "curve", "Curve", 0.5f }, { "depth", "Depth", 1.0f } };
         }
         void reset() override { e[0] = e[1] = {}; prevTrig[0] = prevTrig[1] = false; }
         static double timeOf (double v) { return 0.002 * std::pow (30000.0, v); }       // 2 ms .. 60 s
@@ -48,7 +48,8 @@ namespace cfl
                 y[k] = std::pow (std::clamp (e[k].x, 0.0, 1.0), curve);
             }
             const double b = param (6);
-            out[0] = { y[0], 0.0 }; out[2] = { y[1], 0.0 }; out[4] = { y[0] * (1.0 - b) + y[1] * b, 0.0 };
+            const double dp = param (8);
+            out[0] = { y[0] * dp, 0.0 }; out[2] = { y[1] * dp, 0.0 }; out[4] = { (y[0] * (1.0 - b) + y[1] * b) * dp, 0.0 };
             out[1] = { e[0].eoc > 0 ? 1.0 : 0.0, 0.0 }; out[3] = { e[1].eoc > 0 ? 1.0 : 0.0, 0.0 };
             for (auto& s : e) if (s.eoc > 0) --s.eoc;
         }
@@ -155,12 +156,13 @@ namespace cfl
             return { { "d2", "/2", Sig::Clock }, { "d3", "/3", Sig::Clock }, { "d4", "/4", Sig::Clock }, { "d8", "/8", Sig::Clock },
                      { "m2", "x2", Sig::Clock }, { "m3", "x3", Sig::Clock }, { "m4", "x4", Sig::Clock }, { "dn", "/N", Sig::Clock } };
         }
-        std::vector<ParamDef> params() const override { return { { "n", "N", 0.3f }, { "swing", "Swing", 0.0f } }; }
-        void reset() override { k = 0; since = 0.0; period = 0.0; for (auto& f : fired) f[0] = f[1] = f[2] = f[3] = true; prevClock = prevReset = false; }
-        void process (const Context&, const Val* in, Val* out) override
+        std::vector<ParamDef> params() const override { return { { "n", "N", 0.3f }, { "swing", "Swing", 0.0f }, { "rate", "Rate", stepValue (0, 4), kRateNames, 4 } }; }
+        void reset() override { k = 0; since = 0.0; period = 0.0; for (auto& f : fired) f[0] = f[1] = f[2] = f[3] = true; prevClock = prevReset = false; hc.reset(); }
+        void process (const Context& c, const Val* in, Val* out) override
         {
             for (int o = 0; o < 8; ++o) out[o] = {};
-            const bool tick = in[0].l > 0.5 && ! prevClock; prevClock = in[0].l > 0.5;
+            const double ck = connected (0) ? in[0].l : (hc.step (c, HostClock::perQuarterOf (param (2))) ? 1.0 : 0.0);        // no Clock patched: the host's beat
+            const bool tick = ck > 0.5 && ! prevClock; prevClock = ck > 0.5;
             const bool rs = in[1].l > 0.5 && ! prevReset; prevReset = in[1].l > 0.5;
             if (rs) k = 0;
             const int divs[4] = { 2, 3, 4, 8 }, nDiv = 2 + (int) std::lround (param (0) * 14.0);
@@ -187,7 +189,7 @@ namespace cfl
             }
         }
     private:
-        long long k = 0; double since = 0.0, period = 0.0; bool fired[3][4] {}, prevClock = false, prevReset = false;
+        long long k = 0; double since = 0.0, period = 0.0; bool fired[3][4] {}, prevClock = false, prevReset = false; HostClock hc;
     };
 
     //==========================================================================
@@ -216,9 +218,9 @@ namespace cfl
         std::vector<ParamDef> params() const override
         {
             return { { "len", "Steps", 1.0f }, { "dir", "Order", 0.125f, kDirs, 4 }, { "scale", "Scale", stepValue (1, 7), kScales, 7 }, { "range", "Range", 0.34f },
-                     { "glide", "Glide", 0.35f }, { "gate", "Gate", 0.5f } };
+                     { "glide", "Glide", 0.35f }, { "gate", "Gate", 0.5f }, { "rate", "Rate", stepValue (2, 4), kRateNames, 4 } };
         }
-        void reset() override { pos = -1; ds = 1; for (auto& g : gateLeft) g = 0; for (auto& c : cvOut) c = 0.0; target[0] = target[1] = target[2] = target[3] = 0.0; prevClock = prevReset = false; since = 0.0; period = 0.0; rng.seed (99u); }
+        void reset() override { pos = -1; ds = 1; for (auto& g : gateLeft) g = 0; for (auto& c : cvOut) c = 0.0; target[0] = target[1] = target[2] = target[3] = 0.0; prevClock = prevReset = false; since = 0.0; period = 0.0; rng.seed (99u); hc.reset(); }
 
         // the step data: edited by the window, read by the audio thread
         float stepValueAt (int c, int s) const { return cv[c][s].load (std::memory_order_relaxed); }
@@ -247,10 +249,11 @@ namespace cfl
             }
         }
 
-        void process (const Context&, const Val* in, Val* out) override
+        void process (const Context& c, const Val* in, Val* out) override
         {
             since += 1.0;
-            const bool high = in[0].l > 0.5, tick = high && ! prevClock; prevClock = high;
+            const double ck = connected (0) ? in[0].l : (hc.step (c, HostClock::perQuarterOf (param (6))) ? 1.0 : 0.0);        // no Clock patched: the host's beat
+            const bool high = ck > 0.5, tick = high && ! prevClock; prevClock = high;
             const bool rs = in[1].l > 0.5 && ! prevReset; prevReset = in[1].l > 0.5;
             const int dir = stepOf (param (1), 4);
             if (rs) { pos = dir == 1 ? 0 : -1; ds = 1; }
@@ -304,7 +307,7 @@ namespace cfl
         }
         std::atomic<float> cv[kCh][kSteps]; std::atomic<int> fl[kCh][kSteps]; std::atomic<int> cur { -1 };
         int pos = -1, ds = 1, gateLeft[kCh] {}; double cvOut[kCh] {}, target[kCh] {}, since = 0.0, period = 0.0; bool glideNow[kCh] {}, prevClock = false, prevReset = false;
-        sk::Rng rng;
+        sk::Rng rng; HostClock hc;
     };
 
     //==========================================================================

@@ -18,7 +18,7 @@ int main()
         const int n = (int) (SR * 12);
         for (int i = 0; i < n; ++i)
         {
-            a.setTransport (120.0, i / SR * 2.0, true);
+            a.setTransport (120.0, i / SR * 2.0, true); b.setTransport (120.0, i / SR * 2.0, true);
             const double x = 0.3 * std::sin (0.04 * i) * (0.5 + 0.5 * std::sin (0.0002 * i)) + 0.05 * std::sin (0.31 * i);
             a.process (x, x, out); b.process (x, x, outB);
             if (out[0] != outB[0] || out[1] != outB[1]) same = false;

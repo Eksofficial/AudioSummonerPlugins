@@ -83,6 +83,7 @@ private:
     juce::Rectangle<float> cardRect (int id) const;
     juce::Point<float> jackPos (int id, int port, bool isOut) const;
     juce::Point<float> knobPos (int id, int k) const;
+    juce::Point<float> paramJackPos (int id, int k) const;     // the small jack by a dial: patch anything into it
     juce::Point<float> toWorld (juce::Point<float> screen) const { return { (screen.x - view.x) / view.s, (screen.y - view.y) / view.s }; }
     static void bezier (juce::Point<float> a, juce::Point<float> b, juce::Point<float>& c1, juce::Point<float>& c2);
     static juce::Point<float> bezierAt (juce::Point<float> a, juce::Point<float> c1, juce::Point<float> c2, juce::Point<float> b, float t);
@@ -101,11 +102,12 @@ private:
 
     // drawing
     void drawCard (juce::Graphics&, int id);
-    void drawDial (juce::Graphics&, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice, float tick) const;
+    void drawDial (juce::Graphics&, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice, float tick, float modNorm) const;
+    void drawToggle (juce::Graphics&, juce::Point<float> c, bool on, const juce::String& word, const juce::String& label, bool hot, float tick) const;
     void drawScope (juce::Graphics&, int id, juce::Rectangle<float> box);
-    void drawJack (juce::Graphics&, juce::Point<float> c, cfl::Sig t, bool used, int state, bool hot) const;   // state: 0 normal, 1 a place the fuse can go, 2 not
+    void drawJack (juce::Graphics&, juce::Point<float> c, cfl::Sig t, bool used, int state, bool hot, float sc = 1.0f) const;   // state: 0 normal, 1 a place the fuse can go, 2 not
     void drawSignalBar (juce::Graphics&, juce::Point<float> jack, bool isOut, float v) const;
-    void drawCord (juce::Graphics&, juce::Point<float> a, juce::Point<float> b, cfl::Sig t, float value, bool live, bool hot, double now, int seed) const;
+    void drawCord (juce::Graphics&, juce::Point<float> a, juce::Point<float> b, cfl::Sig t, float value, float energy, bool live, bool hot, double now, int seed) const;
     static juce::Colour sigColour (cfl::Sig t);
 
     // actions
@@ -135,7 +137,10 @@ private:
     int wCh = -1, wStep = -1, wLast = -1; bool wMoved = false;
     struct Tick { juce::String text; double at = -10.0; };
     std::map<int, Tick> ticks;                               // a dial's number just changed: the hop and the ring (SkAnim.h)
-    std::vector<float> scopeBuf = std::vector<float> (512);
+    std::vector<float> scopeBuf = std::vector<float> (1024);
+    std::map<int, float> scopeGain, cordLevel;            // smoothed over frames, so the scopes and the cords do not flicker
+    juce::String jackTooltip (const JackHit& jh) const;
+    std::string listDialsOf (int id) const { std::string d; if (auto* in = info (id)) for (size_t k = 0; k < in->params.size(); ++k) d += std::string (k ? ", " : "") + in->params[k].name; return d; }
 
     juce::String toast;
     double toastUntil = 0.0;

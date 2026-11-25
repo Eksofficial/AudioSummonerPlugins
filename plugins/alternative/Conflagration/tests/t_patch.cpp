@@ -14,8 +14,8 @@ struct One
 {
     std::unique_ptr<Module> m; Context c; Val in[kMaxIn], out[kMaxOut];
     explicit One (const char* type, unsigned mask = 0) { m = makeModule (type); m->applyDefaults(); m->prepare (SR); m->reset(); m->setConnected (mask); c.sr = SR; }
-    void p (int i, float v) { m->setParam (i, v); }
-    void step() { m->process (c, in, out); }
+    void p (int i, float v) { m->setParam (i, v); m->tickParams (1.0); }
+    void step() { m->tickParams (1.0); m->process (c, in, out); }
 };
 static double rmsOf (const std::vector<double>& x, size_t a, size_t b) { double s = 0; for (size_t i = a; i < b && i < x.size(); ++i) s += x[i] * x[i]; return std::sqrt (s / std::max<size_t> (1, b - a)); }
 static std::vector<float> renderGraph (Graph& g, int n, double hz = 300.0, double amp = 0.4)
@@ -103,6 +103,7 @@ int main()
         a.connect (in, 0, f, 0); a.connect (f, 0, d, 0); a.connect (d, 0, out, 0); a.connect (t, 0, f, 1); a.connect (cd, 0, mo, 0); a.connect (mo, 1, d, 1);
         a.get (f)->setParam (0, 0.31f); a.get (d)->setParam (0, 0.77f); a.get (mo)->setText ("HELLO WORLD\\ x");
         a.setPos (f, 240.0f, 60.0f); a.assignSlot (3, f, 1);
+        for (int id : a.ids()) a.get (id)->snapParams();                 // the dials start where they are set, as in a loaded patch
         const std::string txt = a.saveText();
         Graph b; b.prepare (SR);
         check (b.loadText (txt, makeModule), "patch text: it loads");
@@ -127,14 +128,14 @@ int main()
         g.get (f)->setParam (0, 0.2f);
         renderGraph (g, 1000);
         g.applySlots (v);                                                        // the first call only learns the values
-        check (std::abs (g.get (f)->param (0) - 0.2f) < 1e-6f, "Slots: the first block does not overwrite the saved dials");
+        check (std::abs (g.get (f)->base (0) - 0.2f) < 1e-6f, "Slots: the first block does not overwrite the saved dials");
         g.assignSlot (0, f, 0); renderGraph (g, 1000);                           // the new plan takes over after its 6 ms dip
         v[0] = 0.5f; g.applySlots (v);
-        check (std::abs (g.get (f)->param (0) - 0.2f) < 1e-6f, "Slots: an assigned Slot that has not moved leaves the dial alone");
+        check (std::abs (g.get (f)->base (0) - 0.2f) < 1e-6f, "Slots: an assigned Slot that has not moved leaves the dial alone");
         v[0] = 0.9f; g.applySlots (v);
-        check (std::abs (g.get (f)->param (0) - 0.9f) < 1e-6f, "Slots: a moved Slot moves its dial");
+        check (std::abs (g.get (f)->base (0) - 0.9f) < 1e-6f, "Slots: a moved Slot moves its dial");
         v[1] = 0.1f; g.applySlots (v);
-        check (std::abs (g.get (f)->param (0) - 0.9f) < 1e-6f, "Slots: an unassigned Slot does nothing");
+        check (std::abs (g.get (f)->base (0) - 0.9f) < 1e-6f, "Slots: an unassigned Slot does nothing");
         g.remove (f);
         check (g.slotModule (0) == -1, "Slots: removing a module frees its Slots");
     }
@@ -340,10 +341,10 @@ int main()
         check (u.moduleCount() == 0, "undo: modules added come back off, one step each");
         u.redo (makeModule); u.redo (makeModule); u.redo (makeModule);
         check (u.moduleCount() == 2 && u.allFuses().size() == 1, "undo: redo puts them all back");
-        const float before = u.get (a)->param (0);
+        const float before = u.get (a)->base (0);
         u.mark(); u.get (a)->setParam (0, 0.9f);
         u.undo (makeModule);
-        check (std::abs (u.get (a)->param (0) - before) < 0.01f, "undo: a dial turn after mark() goes back");
+        check (std::abs (u.get (a)->base (0) - before) < 0.01f, "undo: a dial turn after mark() goes back");
         u.removeAll(); u.undo (makeModule);
         check (u.moduleCount() == 2 && u.allFuses().size() == 1, "undo: clearing the patch can be undone");
         u.mark ("k"); u.setAmount (o, 0, 0.5f); u.mark ("k"); u.setAmount (o, 0, 0.2f);   // one gesture
