@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.19.0 |
+| | | Vessel | 1.20.0 |
 | | | Exorcist | 1.6.3 |
 | | | Herald | 1.4.3 |
 | | | Coven | 1.7.3 |
@@ -245,8 +245,8 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 - **Range** (in the gear: Custom, Sub 90 Hz, Low 150 Hz, Mid 260 Hz): sets the low-pass in front of the tracker, the level reader and the subharmonic bands; Custom uses the Detect low-pass dial.
 - 23 new presets (Kick Sub, Kick Boom, Impact Sub, Subharmonic Warm and Dual, Voice Sub, Creature Weight, Roar Floor, Foot Thud, Giant Step, Door Slam Low, Explosion Floor, Trailer Drop, Gun Thump, Engine Bed, Synth Bass Weight, 808 Under Kick, Gated Sub, Thin Source Fix, Heavy Tail, Sub Only, Dry Out Of The Way, Creature and trailer starting points); their levels are the old presets' and not set by ear. Parameters were appended (old sessions load the same). Not done, on request: a gate on the generated sub and an output filter that keeps harmonics.
 
-### The shared plate: Beastiary 1.18.0, Castbound 1.17.0, Portal 1.20.0, Liturgy 1.15.0, Slumber 0.15.0, Reaver 1.12.0 (2026-11-25; UI only, parameters, IDs and sound unchanged; the windows drawn on Linux, not seen in a host)
-- **One plate for the family** (the layout of the sketch, Vessel 1.19.0 first): a strip of chips across the top holds every choice (no option lists), the plugin's own art (the map: arena, field, gears, sleeper) is scaled to fit under it, and the buttons stand in a column on the right. Formation / Harmony, Element / Direction / Trigger, Mode / Realm (two rows), Scale / Carrier (Room and Glitch Sync on the right, the four sliders along the foot) in Liturgy, Echo Model / Echo Spread / Filter (FREEZE, LOOP REC, CLEAR and the two gears on the right) in Slumber, Swing (two rows) / Trigger / Note Length with TEMPO SYNC and SWING NOW in Reaver. Gears move to the right column.
+### The shared plate: Vessel 1.20.0, Beastiary 1.18.0, Castbound 1.17.0, Portal 1.20.0, Liturgy 1.15.0, Slumber 0.15.0, Reaver 1.12.0 (2026-11-25; UI only, parameters, IDs and sound unchanged; the windows drawn on Linux, not seen in a host)
+- **One plate for the family** (the layout of the sketch): one raised stage panel (the kit paints it behind the plate instead of the gilt corners), a strip of chips across the top holds every choice (no option lists), the plugin's own art (the map: arena, field, gears, sleeper) is scaled to fit under it, and the buttons stand in a column on the right. Formation / Harmony, Element / Direction / Trigger, Mode / Realm (two rows), Scale / Carrier (Room and Glitch Sync on the right, the four sliders along the foot) in Liturgy, Echo Model / Echo Spread / Filter (FREEZE, LOOP REC, CLEAR and the two gears on the right) in Slumber, Swing (two rows) / Trigger / Note Length with TEMPO SYNC and SWING NOW in Reaver. Gears move to the right column. Vessel moved onto the same strip (its vessel and EQ strip are scaled like the others' art).
 - **Kit, opt-in** (`SkUI.h`): `setPlateStrip (height, foot)`, `chips (caption, param, columns, rect)` and `plateTop()` (widgets in plate coordinates that are not scaled). Off by default, so no other plugin changes. The map keeps its own 860 x 212 drawing and mouse code; the kit scales it with a component transform, and puts it last in the paint order, because the maps open a graphics state in `beginClip()` and never close it (anything painted after one is drawn in its coordinates). A blown-up map is not scaled.
 - Art and its small text are drawn at 0.6 to 0.75 of their old size (Reaver and Portal the smallest, with the two-row strip). Not done: Gauntlet (no lists), Siegecraft, Legion and Farcall (their own layouts); the quiet-default values are Vessel's only.
 

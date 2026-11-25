@@ -2780,7 +2780,14 @@ namespace sk::ui
             // a hairline under the bookmark tabs
             if (skc::wideHand)
             {
-                bookCorners (g, sceneRect().toFloat().expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);   // the plate's gilt corners
+                if (plateStripH > 0 && layoutId() == 0)
+                {
+                    // the family plate (setPlateStrip): one raised stage panel holds the chips, the art and the buttons
+                    const auto sr = plateRect.toFloat();
+                    g.setColour (skc::panel); g.fillRoundedRectangle (sr, 8.0f);
+                    g.setColour (skc::border); g.drawRoundedRectangle (sr.reduced (0.5f), 8.0f, 1.0f);
+                }
+                else bookCorners (g, sceneRect().toFloat().expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);   // the plate's gilt corners
                 if (layoutId() >= 2)   // the side plate(s) beside the scene card (the Tome's margin under its page of cards)
                 {
                     juce::Rectangle<int> plates[2] = { sideRect(), side2Rect() };

@@ -356,13 +356,10 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     setMap (map);
     setTightRows();   // six rows (or a dial and three) fit a card only at 30 px apart
 
-    // ---- the plate (860 x 212): the two choices as rows of chips across the top, the vessel under them (wide), the buttons on the right
-    auto chips = [this] (int param, int cols, juce::Rectangle<int> r)
-    {
-        plate (std::make_unique<sk::ui::ChoiceGrid> (proc, param, cols), r);
-    };
-    plate (std::make_unique<Caption> ("LIQUID"),     { 16, 6, 130, 16 });    chips (pLiquid,    kNumLiquids, { 12, 22, 574, 26 });
-    plate (std::make_unique<Caption> ("HEAT STYLE"), { 614, 6, 110, 16 });   chips (pHeatStyle, 3,            { 610, 22, 238, 26 });
+    // ---- the plate (860 x 212): a strip of chips across the top (Liquid, Heat style), the vessel scaled under it, the buttons on the right
+    setPlateStrip (52);
+    chips ("LIQUID",     pLiquid,    kNumLiquids, { 12, 22, 574, 26 });
+    chips ("HEAT STYLE", pHeatStyle, 3,           { 610, 22, 238, 26 });
     {
         auto b = std::make_unique<sk::ui::TextButton> ("HEAR CHANGE");
         b->setTooltip ("Play only what Vessel adds or removes (processed minus original).");
@@ -375,19 +372,19 @@ VesselEditor::VesselEditor (VesselProcessor& p)
                 prm->endChangeGesture();
             }
         };
-        hearButton = plate (std::move (b), { 724, 64, 124, 28 });
+        hearButton = plateTop (std::move (b), { 724, 64, 124, 28 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("LEVEL IT");
         b->setTooltip ("Level the liquid back to flat (or double-click the vessel).");
         b->onClick = [this] { typed.postEvent (evFlatten); };
-        plate (std::move (b), { 724, 98, 124, 28 });
+        plateTop (std::move (b), { 724, 98, 124, 28 });
     }
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("More: Range, Bands, Lift Cool Bands, the walls (extra wall, height, leak), the ceiling and lock randomness.");
         gear->onClick = [this] { openExtras(); };
-        gearButton = plate (std::move (gear), { 824, 156, 24, 24 });
+        gearButton = plateTop (std::move (gear), { 824, 156, 24, 24 });
     }
 
     // ---- the four cards (a wide Hand of four: each 208 px, 78 px of picture)

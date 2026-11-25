@@ -6,7 +6,7 @@
 #include <vector>
 
 //==============================================================================
-// The plate of the wide Hand (860 x 212), on an old card with a worn gold border. Top: the Liquid and Heat style as chips. Under them: the
+// The plate of the wide Hand (860 x 212), on an old card with a worn gold border. Above it (outside the map, in the shared plate strip): the Liquid and Heat style as chips. The map is scaled under them: the
 // vessel, a tank of liquid across the spectrum (low left, high right) with its walls, and under it the EQ it makes
 // (bars: how far each band sits above or below what it is compared with; line: the gain applied). Drag in the water
 // to pour; shift scoops; alt or right-drag stirs; double-click levels it. Right: HEAR CHANGE, LEVEL IT
@@ -27,8 +27,8 @@ public:
 
 private:
     void tick() override;
-    juce::Rectangle<float> tank() const { return { 40.0f, 64.0f, 666.0f, 74.0f }; }
-    juce::Rectangle<float> strip() const { return { 40.0f, 150.0f, 666.0f, 34.0f }; }
+    juce::Rectangle<float> tank() const { return { 18.0f, 34.0f, 824.0f, 92.0f }; }
+    juce::Rectangle<float> strip() const { return { 18.0f, 138.0f, 824.0f, 36.0f }; }
     float xToUnit (float x) const { return juce::jlimit (0.0f, 1.0f, (x - tank().getX()) / tank().getWidth()); }
 
     VesselProcessor& typed;
