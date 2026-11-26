@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.24.0 |
+| | | Vessel | 1.25.0 |
 | | | Exorcist | 1.6.3 |
 | | | Herald | 1.4.3 |
 | | | Coven | 1.7.3 |
@@ -250,6 +250,10 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 - **Sub Source** (on the plate: Oscillator, Subharmonic, Both): the Subharmonic source divides the input's own waveform down by octaves in two bands (flip-flops after a low band and a wider band-pass), never above E1 (a 55 / 80 / 110 / 200 Hz input gives 28 / 41 / 28 / 25 Hz); it stays locked to the input when the pitch tracker is unsure. Two small bars on the plate (LOW, MID) show how hard each band is working.
 - **Range** (in the gear: Custom, Sub 90 Hz, Low 150 Hz, Mid 260 Hz): sets the low-pass in front of the tracker, the level reader and the subharmonic bands; Custom uses the Detect low-pass dial.
 - 23 new presets (Kick Sub, Kick Boom, Impact Sub, Subharmonic Warm and Dual, Voice Sub, Creature Weight, Roar Floor, Foot Thud, Giant Step, Door Slam Low, Explosion Floor, Trailer Drop, Gun Thump, Engine Bed, Synth Bass Weight, 808 Under Kick, Gated Sub, Thin Source Fix, Heavy Tail, Sub Only, Dry Out Of The Way, Creature and trailer starting points); their levels are the old presets' and not set by ear. Parameters were appended (old sessions load the same). Not done, on request: a gate on the generated sub and an output filter that keeps harmonics.
+
+### Vessel 1.25.0: all factory presets remade (2026-11-26; on branch `claude/vessel-presets`; NOT VERIFIED, NOT HEARD)
+- All 137 presets were rewritten from scratch against the current engine (`tests/remake_presets.py` holds the recipes and writes the table; names and categories are kept, so the manual and the loudness targets still apply). Each is one job with three to eight controls, Amount stated in every one, Output set by `tests/t_audit.cpp calib`.
+- **Status:** the first `t_presets` run found six problems (four Bass presets had Zone 2 | 3 at 900 Hz, under its 1000 minimum; Add: Maximum was 2.7 dB over its level; Vocals: Smooth and Creature: Tame the Harsh were 0.34 dB apart). The recipes were fixed (Zone 2 | 3 to 1000; Tame the Harsh remade) and the Outputs recalibrated, but **`t_presets` was not run again** and nothing was heard. Run it before this goes to main.
 
 ### Vessel 1.24.0: the new window and Heat at 4x oversampling together (2026-11-26; not heard)
 - Merge of the window work (1.21.0 to 1.23.0: output strip, big knobs, card pictures) with Heat at 4x oversampling (1.20.0). `tests/golden/render_summary.txt` was re-baselined for the Heat renders (84 of 288 changed on purpose).
