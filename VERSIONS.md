@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
 | Beastiary | 1.19.0 | Lich | 1.21.3 |
-| Siegecraft | 2.6.0 |  |  |
+| Siegecraft | 2.7.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.18.2 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
@@ -96,6 +96,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Siegecraft 2.7.0: Reverb Decay and Dry glide (2026-11-26; tested offline on synthetic signals and in process; not heard)
+- **Clicks:** a new Reverb Decay (or the damping that follows Haze) reached the reverb's feedback at once, which steps a ringing tail (4.7 times the signal's own step in the click scan); it now glides over about 20 ms a step in 32-sample steps. Dry followed the parameter at once; it now follows over about 7 ms. Reverb Decay no longer shows a jump; Dry still reads 2.5 because switching it on adds your (steady, loud) input to a quiet battle, which is a real change in the signal, not a step. Sound at rest is bit for bit the same (33 reference renders identical, made with the scan's sound bank).
+- Checks: `t_sgc` passes (93 s), host test 554 checks 0 failed, pluginval 10 in process passes.
 
 ### Siegecraft 2.6.0: the Spoils is the output block, a colour for each card, cards that light up (2026-11-26; drawn on Linux; not heard)
 - THE SPOILS: the Ceiling row on a frosted-glass block with the limiter's light and its gain reduction in dB. No peak meter (the limiter holds the level).
