@@ -50,7 +50,7 @@ plain-C++ engine (`Dsp`) and an editor; `SkProcessor<Traits>` does the rest.
 ## Traits (in `<Plugin>Processor.h`)
 `Dsp`, `View`, `kNumParams`, `hasMemory`, `kCeilingParam` (presets leave it
 alone, -1 none), optional `kKeepFirst` / `kKeepLast` (a run of parameters presets leave alone: Harbinger's Mute / Solo), `params()`, `presets()`, `name()`, `tailSeconds()`,
-`createEditor()`, optional `help(i)`, optional `product` (licensed; omit = free), optional `kLink` (Summoner Link: Puppeteer can modulate it).
+`createEditor()`, optional `help(i)`, optional `product` (licensed; omit = free), optional `kLink` (Summoner Link: Puppeteer can modulate it). Optional `kSnapToggles` (toggles, Bypass, Headphones and Lock are `SnapBool`, always 0 or 1: a host writing 0.26 no longer breaks a state restore; Vessel).
 
 ## Dsp contract (plain C++, no JUCE)
 `prepare(sr)`, `reset()`, `regenerate(seed)`, `setParams(const float*)`

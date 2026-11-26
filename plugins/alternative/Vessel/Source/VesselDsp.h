@@ -56,10 +56,16 @@ namespace vsl
             limiter.prepareBassSafe (sr);
             lastC1 = lastC2 = -1.0; liquidIdx = -1;
             for (int c = 0; c < 2; ++c) { szHp1[c].highpass (sr, 4000.0); szHp2[c].highpass (sr, 6000.0); }
+            smC = 1.0 - std::exp (-1.0 / (sr * 0.010));                 // Output, Mix, Hear Change, Ceiling: 10 ms
+            gC = 1.0 - std::exp (-32.0 / (sr * 0.050));                 // the zone crossovers (every 32 samples): 50 ms
+            fadeStep = 1.0 / (sr * 0.005); fadeUp = 1.0 / (sr * 0.008);  // a change of Bands: out over 5 ms, 3 ms of silence, back over 8 ms
+            holdLen = (int) std::lround (sr * 0.003);
+            haveParams = false; pendingB = 32;
             reset();
         }
 
-        void reset()
+        // the band analysers and the EQ chain only (a change of Bands): the tank, the zones and the limiter keep going
+        void resetBank()
         {
             for (int b = 0; b < kMaxB; ++b)
             {
@@ -67,6 +73,12 @@ namespace vsl
                 pw[b] = 0.0; gDb[b] = gTgt[b] = lastDb[b] = 0.0; hotB[b] = 0.0; relB[b] = 0.0; dbPrev[b] = -120.0;
                 eqL[b].peaking (sr, fc[b], q, 0.0); copyCoefs (eqR[b], eqL[b]);
             }
+        }
+
+        void reset()
+        {
+            resetBank();
+            toneFade = 1.0; pendingB = B; holdCnt = 0;
             for (int i = 0; i < kN; ++i) { h[i] = 0.5; u[i] = 0.0; cvv[i] = 0.0; hotCell[i] = 0.0; fluxCell[i] = 0.0; }
             clearDyn();
             splitL.reset(); splitR.reset();
@@ -87,7 +99,8 @@ namespace vsl
         {
             for (int i = 0; i < kNumParams; ++i) prm[i] = v[i];
             const int nb = prm[pBands] > 0.5f ? 64 : 32;
-            if (nb != B) { prepareBands (nb); reset(); }
+            if (! haveParams) { if (nb != B) { prepareBands (nb); reset(); } pendingB = nb; }   // nothing sounds yet
+            else pendingB = nb;                                                                  // later: process() fades the tone out, swaps the bank, fades in
 
             const int li = std::max (0, std::min (kNumLiquids - 1, (int) std::lround (prm[pLiquid])));
             if (li != liquidIdx) { liquidIdx = li; setLiquid(); }
@@ -128,10 +141,10 @@ namespace vsl
             outGain = std::pow (10.0, prm[pOutput] / 20.0);
             ceilLin = std::pow (10.0, prm[pCeiling] / 20.0);
             ceilDb = prm[pCeiling];
-            limiter.setCeiling (ceilLin);
 
             const double c1 = prm[pCross1], c2 = std::max ((double) prm[pCross2], c1 * 1.5);
-            if (c1 != lastC1 || c2 != lastC2) { lastC1 = c1; lastC2 = c2; buildSplit (c1, c2); }
+            tgtC1 = c1; tgtC2 = c2;
+            if (! haveParams) { c1s = c1; c2s = c2; lastC1 = c1; lastC2 = c2; buildSplit (c1, c2); }   // later changes glide (see glide())
             cross1 = c1; cross2 = c2;
 
             nWalls = 0; wallAt.fill (0);
@@ -143,6 +156,12 @@ namespace vsl
             };
             if (prm[pWalls] > 0.5f) { addWall (c1); addWall (c2); }
             addWall (prm[pWall3]);
+
+            if (! haveParams)   // the first call: start from the values themselves, nothing to glide from
+            {
+                outS = outGain; mixS = mixT; lisS = listen ? 1.0 : 0.0; ceilS = ceilLin;
+                haveParams = true;
+            }
         }
 
         // UI events: pour / scoop / stir by hand. a = position 0..1 across the spectrum,
@@ -167,6 +186,15 @@ namespace vsl
             // every filter, the tank and the limiter for good
             if (! std::isfinite (inL)) inL = 0.0;
             if (! std::isfinite (inR)) inR = 0.0;
+            // a change of Bands: the output dips to silence over 5 ms, the bank is swapped (new analysers, an EQ chain that starts from the
+            // curve the tank has now, so the sound goes on unchanged) and the output comes back after 3 ms over 8 ms; the tank, zones and limiter keep going
+            if (pendingB != B) { toneFade -= fadeStep; if (toneFade <= 0.0) { toneFade = 0.0; prepareBands (pendingB); resetBank(); seedBank(); holdCnt = holdLen; } }
+            else if (holdCnt > 0) --holdCnt;                                                 // 3 ms of silence while the new filters settle
+            else if (toneFade < 1.0) toneFade = std::min (1.0, toneFade + fadeUp);
+            // Output, Mix, Hear Change and Ceiling follow their targets over 10 ms (a jump from the host would click)
+            outS += (outGain - outS) * smC; mixS += (mixT - mixS) * smC; lisS += ((listen ? 1.0 : 0.0) - lisS) * smC; ceilS += (ceilLin - ceilS) * smC;
+            limiter.setCeiling (ceilS);
+
             const double m = 0.5 * (inL + inR);
             for (int b = 0; b < B; ++b)
             {
@@ -220,10 +248,11 @@ namespace vsl
             else if (dynWasOn) { clearDyn(); splitL.reset(); splitR.reset(); dynWasOn = false; }
 
             // --- mix, then the bass-safe limiter at the ceiling (8 ms look-ahead, true peak, slow release: loud bass is not modulated into pops)
-            double oL, oR;
-            if (listen) { oL = yL - inL; oR = yR - inR; }
-            else { oL = inL + (yL - inL) * mixT; oR = inR + (yR - inR) * mixT; }
-            double io[2] = { oL * outGain, oR * outGain };
+            double oL = inL + (yL - inL) * mixS, oR = inR + (yR - inR) * mixS;
+            if (lisS >= 1.0) { oL = yL - inL; oR = yR - inR; }
+            else if (lisS > 0.0) { oL += ((yL - inL) - oL) * lisS; oR += ((yR - inR) - oR) * lisS; }
+            const double og = toneFade < 1.0 ? outS * toneFade : outS;
+            double io[2] = { oL * og, oR * og };
             limiter.process (io, 2);
             if (! std::isfinite (io[0]) || ! std::isfinite (io[1])) poisoned = true;   // (a safety net: the inputs are cleaned above)
             if (poisoned) { poisoned = false; reset(); io[0] = io[1] = 0.0; }          // start again from silence, never leave a non-finite state behind
@@ -321,11 +350,11 @@ namespace vsl
         // Sizzle: saturate only the highs (relative to their own level, so it works at any volume) and add back the new harmonics
         inline double excite (double x, int c)
         {
-            const double h = szHp1[c].process (x);
-            szEnv[c] = std::max (std::abs (h), szEnv[c] * 0.9995);
-            const double n = h / (szEnv[c] + 1.0e-9);
+            const double hf = szHp1[c].process (x);
+            szEnv[c] = std::max (std::abs (hf), szEnv[c] * 0.9995);
+            const double n = hf / (szEnv[c] + 1.0e-9);
             const double sat = std::tanh (3.0 * n) / std::tanh (3.0) * szEnv[c];
-            return x + sizzle * 0.6 * szHp2[c].process (sat - h);
+            return x + sizzle * 0.6 * szHp2[c].process (sat - hf);
         }
         [[maybe_unused]] inline double softCeil (double x) const
         {
@@ -349,9 +378,37 @@ namespace vsl
             }
         }
 
+        // the gain each band should have: the tank's curve, at the band's place, times Range
+        void bandTargets()
+        {
+            for (int b = 0; b < B; ++b)
+            {
+                const double cp = clampd ((b + 0.5) / B * kN - 0.5, 0.0, kN - 1.001);
+                const int i = (int) cp; const double f = cp - i;
+                gTgt[b] = clampd ((cvv[i] * (1.0 - f) + cvv[i + 1] * f) * range, -range, range);
+            }
+        }
+        // a new bank starts at that curve, not flat (flat would be a jump of up to Range dB)
+        void seedBank()
+        {
+            bandTargets();
+            for (int b = 0; b < B; ++b)
+            {
+                gDb[b] = lastDb[b] = gTgt[b];
+                eqL[b].peaking (sr, fc[b], q, gDb[b]); copyCoefs (eqR[b], eqL[b]);
+            }
+        }
+
         // glide the band gains and refresh the coefficients that moved
         void glide()
         {
+            if (c1s != tgtC1 || c2s != tgtC2)   // the zone crossovers move to a new setting over 50 ms, in the log domain
+            {
+                c1s *= std::pow (tgtC1 / c1s, gC); c2s *= std::pow (tgtC2 / c2s, gC);
+                if (std::abs (c1s / tgtC1 - 1.0) < 1.0e-4) c1s = tgtC1;
+                if (std::abs (c2s / tgtC2 - 1.0) < 1.0e-4) c2s = tgtC2;
+                buildSplit (c1s, std::max (c2s, c1s * 1.5));
+            }
             for (int b = 0; b < B; ++b)
             {
                 gDb[b] += (gTgt[b] - gDb[b]) * 0.06;
@@ -472,12 +529,7 @@ namespace vsl
             }
             for (int i = 0; i < kN; ++i) cvv[i] = clampd ((h[i] - 0.5) * 2.2, -1.0, 1.0);
 
-            for (int b = 0; b < B; ++b)
-            {
-                const double cp = clampd ((b + 0.5) / B * kN - 0.5, 0.0, kN - 1.001);
-                const int i = (int) cp; const double f = cp - i;
-                gTgt[b] = clampd ((cvv[i] * (1.0 - f) + cvv[i + 1] * f) * range, -range, range);
-            }
+            bandTargets();
 
             // --- a state that is no longer a number (from anything the input cleaning did not catch): start again
             {
@@ -512,7 +564,11 @@ namespace vsl
         double loud = 0, squash = 0, heat = 0, splash = 0, pool = 0, hush = 0, thrDyn = -18, ratio = 1;
         double pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
         double fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wRel = 40, zeta = 0.85;
-        bool dynWasOn = false, poisoned = false;
+        bool dynWasOn = false, poisoned = false, haveParams = false;
+        // smoothed controls and the Bands fade
+        double smC = 0.002, gC = 0.05, fadeStep = 0.004, fadeUp = 0.0025, toneFade = 1.0;
+        double outS = 1.0, mixS = 1.0, lisS = 0.0, ceilS = 0.966, c1s = 250.0, c2s = 2500.0, tgtC1 = 250.0, tgtC2 = 2500.0;
+        int pendingB = 32, holdCnt = 0, holdLen = 144;
         sk::Limiter limiter;
         double mixT = 1.0, outGain = 1.0, outLvl = 0.0, ceilLin = 0.966, ceilDb = -0.3, xpL = 0.0, xpR = 0.0;
         double heatT = 1.0, makeup = 1.0, sizzle = 0.0, szEnv[2] = { 0.0, 0.0 };

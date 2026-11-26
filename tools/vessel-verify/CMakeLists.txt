@@ -16,3 +16,9 @@ include(${CMAKE_SOURCE_DIR}/plugins/alternative/Vessel/plugin.cmake)
 
 # warnings on Vessel's own files (kit headers produce their own; they are counted separately by build.sh)
 target_compile_options(Vessel PRIVATE -Wall -Wextra -Wshadow)
+
+# the plugin-level host test (host_test.cpp): the real processor, in process
+juce_add_console_app(VesselHostTest PRODUCT_NAME "VesselHostTest")
+target_sources(VesselHostTest PRIVATE ${CMAKE_SOURCE_DIR}/tools/vessel-verify/host_test.cpp)
+target_compile_definitions(VesselHostTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(VesselHostTest PRIVATE Vessel juce::juce_audio_utils juce::juce_recommended_config_flags)
