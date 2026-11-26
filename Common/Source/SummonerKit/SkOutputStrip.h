@@ -53,7 +53,11 @@ namespace sk::ui
 
         void resized() override
         {
-            if (ceiling != nullptr) if (stacked) ceiling->setBounds (glass ? 7 : 0, glass ? 4 : 0, getWidth() - (glass ? 14 : 0), 27); else ceiling->setBounds (0, 0, ceilW, getHeight());
+            if (ceiling != nullptr)
+            {
+                if (stacked) ceiling->setBounds (glass ? 7 : 0, glass ? 4 : 0, getWidth() - (glass ? 14 : 0), 27);
+                else ceiling->setBounds (0, 0, ceilW, getHeight());
+            }
         }
 
         void paint (juce::Graphics& g) override

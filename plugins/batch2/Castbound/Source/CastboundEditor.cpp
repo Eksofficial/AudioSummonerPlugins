@@ -474,13 +474,20 @@ void CastMap::paint (juce::Graphics& g)
             g.drawLine (t.x - 16.0f + o, t.y, t.x + 16.0f + o, t.y, 1.0f);
             g.drawLine (t.x + o, t.y - 16.0f, t.x + o, t.y + 16.0f, 1.0f);
         }
+        for (int k = 3; k >= 1; --k) { g.setColour (ec.withAlpha (0.07f)); g.fillEllipse (t.x - 11.0f - 5.0f * (float) k, t.y - 11.0f - 5.0f * (float) k, 22.0f + 10.0f * (float) k, 22.0f + 10.0f * (float) k); }   // glow
         g.setColour (skc::steel.withAlpha (0.9f));
         g.drawEllipse (t.x - 11.0f, t.y - 11.0f, 22.0f, 22.0f, 1.5f);
         g.drawEllipse (t.x - 5.0f, t.y - 5.0f, 10.0f, 10.0f, 1.0f);
         g.drawLine (t.x - 16.0f, t.y, t.x + 16.0f, t.y, 1.0f);
         g.drawLine (t.x, t.y - 16.0f, t.x, t.y + 16.0f, 1.0f);
         g.setFont (skc::sans (11.5f, true));
-        g.drawText (incoming ? "THE CASTER" : "TARGET", juce::Rectangle<float> (t.x - 55.0f, t.y + 14.0f, 110.0f, 15.0f), juce::Justification::centred, false);
+        {   // on a dark backing: a distance ring's "5 m" no longer runs through the word
+            const juce::String word = incoming ? "THE CASTER" : "TARGET";
+            const float tw = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), word) + 10.0f;
+            g.setColour (skc::bg.withAlpha (0.82f)); g.fillRoundedRectangle (t.x - tw * 0.5f, t.y + 14.0f, tw, 15.0f, 4.0f);
+            g.setColour (skc::steel.withAlpha (0.9f));
+            g.drawText (word, juce::Rectangle<float> (t.x - 55.0f, t.y + 14.0f, 110.0f, 15.0f), juce::Justification::centred, false);
+        }
     }
 
     // charge motes gathering round you
@@ -583,7 +590,8 @@ void CastMap::paint (juce::Graphics& g)
             const juce::Rectangle<float> r (xAt (s.t0), tl.getY() + (thin ? 2.0f : 8.0f), juce::jmax (3.0f, xAt (s.t1) - xAt (s.t0)), thin ? 6.0f : 16.0f);
             const float lv = view.active ? view.stageLevel[(size_t) s.stage] : 0.0f;
             const float lvlParam = param (i == 0 ? pCharge : (i == 1 ? pCast : (i == 2 ? pFlight : (i == 3 ? pImpact : pAura)))) / 100.0f;
-            const juce::Colour tint = thin ? skc::steel : (i == 0 ? ec.darker (0.5f) : (i == 2 ? ec : ec.brighter (0.5f).withMultipliedSaturation (0.6f)));
+            juce::Colour tint = thin ? skc::steel : (i == 0 ? ec.darker (0.5f) : (i == 2 ? ec : ec.brighter (0.5f).withMultipliedSaturation (0.6f)));
+            if (! stageTint[(size_t) s.stage].isTransparent()) tint = stageTint[(size_t) s.stage];   // the cards' own colours
             g.setColour (kWarmGhost.withAlpha (0.14f));
             g.fillRect (r.translated (-1.0f, 0.0f));
             g.setColour (kCoolGhost.withAlpha (0.14f));
@@ -731,6 +739,7 @@ CastboundEditor::CastboundEditor (CastboundProcessor& p)
         gearButton = plate (std::move (gear), { 830, 5, 22, 22 });
     }
 
+    setCardAccents (sk::ui::arcAccents (elementColour (elementIndex (typed.getParam (pElement))), 6));   // each card its own tint, round the Element's colour
     // ---- the row of six cards (78 px header and picture, dial = diameter + 53, rows 36, notes measured, 46 px foot, card 308)
     constexpr int d = 46;
     auto el = [this] { return elementColour (elementIndex (typed.getParam (pElement))); };
@@ -775,7 +784,16 @@ CastboundEditor::CastboundEditor (CastboundProcessor& p)
     finish();
     lastEl = elementIndex (typed.getParam (pElement));
     applyElement (lastEl);
+    applyArc (lastEl);
     repaintAll (*this);
+}
+
+void CastboundEditor::applyArc (int el)
+{
+    const auto arc = sk::ui::arcAccents (elementColour (el), 6);
+    for (int i = 0; i < 6; ++i) setCardAccent (0, i, arc[(size_t) i]);
+    for (int i = 0; i < 5; ++i) map.stageTint[(size_t) i] = arc[(size_t) i];
+    map.repaint();
 }
 
 void CastboundEditor::openExtras()
@@ -792,7 +810,16 @@ void CastboundEditor::tick()
     {
         lastEl = el;
         applyElement (el);
+        applyArc (el);
         repaintAll (*this);
+    }
+    // the stage that is playing lights its card (CHARGE, CAST, FLIGHT, IMPACT, AURA = cards I to V), easing in and out
+    Dsp::View v; const bool have = typed.copyView (v);
+    for (int i = 0; i < 6; ++i)
+    {
+        const float target = (have && v.active && i < 5 && v.stage == i) ? 1.0f : 0.0f;
+        cardGlow[(size_t) i] += (target - cardGlow[(size_t) i]) * 0.35f;
+        setCardGlow (0, i, cardGlow[(size_t) i] < 0.02f ? 0.0f : cardGlow[(size_t) i]);
     }
 }
 

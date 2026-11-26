@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.5.1 | Gauntlet | 1.15.3 |
-| Upmix71 | 1.9.1 | Castbound | 1.15.4 |
+| Upmix71 | 1.9.1 | Castbound | 1.17.0 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
 | Beastiary | 1.16.3 | Lich | 1.21.3 |
@@ -96,6 +96,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Castbound 1.17.0: a colour for each card, a glow for the stage that plays (2026-11-26; drawn on Linux; not heard)
+- Each card has its own tint: an arc of hues round the Element's colour (Arcane: blue-violet to pink; Fire: crimson to yellow), kept to the same saturation and brightness, so the window still reads as one plugin. The tint is on the card's border, numeral, dials, sliders and values, and on the stage strip under the field (CHARGE, CAST, FLIGHT, IMPACT, AURA take the colours of cards I to V). It follows the Element.
+- While a spell plays, the card of the stage that is running glows (it eases in and out); the target on the field has a soft glow; the TARGET label has a dark backing so a distance ring's "5 m" no longer runs through it.
+- Kit (opt-in, no other plugin changes): `setCardAccents`, `setCardAccent`, `setCardGlow`, `arcAccents`, `setAccent`, `setGlow` (docs/KIT.md). Sound unchanged (29 reference renders identical).
+- Checks: UI check at the default size passes (0 issues); at the 0.7x minimum the text is under 11 px everywhere (15 notes, as before: a kit-wide limit of the Wide Hand) and one button's contrast is 4.50 (limit 4.5). Host test 332 checks, pluginval 10 in process passes.
+
+### Castbound 1.16.0: the Seal is the output block (2026-11-26; drawn on Linux; not heard)
+- THE SEAL holds a frosted-glass output block: the Ceiling row and a limiter light that shows the gain reduction in dB. No peak meter (the limiter holds the level). Kit: `OutputStrip` gained opt-in `setMeterShown (false)`, `setStacked (true)` and `setGlass (true)`; strips that do not call them are unchanged.
 
 ### Castbound 1.15.4: toggles restore, a bad input sample is dropped (2026-11-26; tested in process and offline on synthetic signals; not heard)
 - Traits `kSnapToggles` and `kSanitizeInput` on (the kit's opt-in switches from Vessel). Bypass, Headphones and Lock hold 0 or 1, and a NaN or infinite input sample counts as silence (it no longer reaches the output for the one sample the dry path passed it). Sound with normal input is bit for bit the same (29 reference renders identical).

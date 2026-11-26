@@ -466,7 +466,7 @@ namespace sk::ui
 
     // Batch II gem knob: a faceted octagon inside a ring of pips that light up.
     // Ring knob (Book II/III/IV frame): a thin value arc round a dark disc, a bead on the arc, the pointer inside.
-    inline void ringKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot)
+    inline void ringKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot, juce::Colour accent = skc::brass, float glow = 0.0f)
     {
         constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;   // the design system's 288 degree sweep
         pos = juce::jlimit (0.0f, 1.0f, pos);
@@ -490,9 +490,14 @@ namespace sk::ui
         if (pos > 0.002f)
         {
             val.addCentredArc (c.x, c.y, ar, ar, 0.0f, a0, a, true);
-            g.setColour ((hot ? skc::brass.brighter (0.25f) : skc::brass).withAlpha (0.25f));
+            if (glow > 0.0f)   // opt-in glow (setGlow): a wide soft stroke and a faint disc behind the dial
+            {
+                g.setColour (accent.withAlpha (0.10f * glow)); g.fillEllipse (c.x - r - 6.0f, c.y - r - 6.0f, (r + 6.0f) * 2.0f, (r + 6.0f) * 2.0f);
+                g.setColour (accent.withAlpha (0.16f * glow)); g.strokePath (val, juce::PathStrokeType (13.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            }
+            g.setColour ((hot ? accent.brighter (0.25f) : accent).withAlpha (0.25f));
             g.strokePath (val, juce::PathStrokeType (7.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            g.setColour (hot ? skc::brass.brighter (0.25f) : skc::brass);
+            g.setColour (hot ? accent.brighter (0.25f) : accent);
             g.strokePath (val, juce::PathStrokeType (3.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
         g.setColour (skc::text);
@@ -662,6 +667,24 @@ namespace sk::ui
         g.fillPath (p);
     }
 
+    // Opt-in per-control looks (nothing set = the plugin's own brass, as before): a slider's property "skAccent" is the colour its fill and thumb take,
+    // "skGlow" (0..1) a soft glow round its value arc. Set them with setAccent / setGlow (Row and Knob pass them to their slider).
+    inline juce::Colour accentOf (const juce::Component& c)
+    {
+        const auto& v = c.getProperties()["skAccent"];
+        return v.isInt64() ? juce::Colour ((juce::uint32) (juce::int64) v) : skc::brass;
+    }
+    inline float glowOf (const juce::Component& c) { const auto& v = c.getProperties()["skGlow"]; return v.isDouble() ? (float) (double) v : 0.0f; }
+    inline void setAccent (juce::Component& c, juce::Colour a) { c.getProperties().set ("skAccent", (juce::int64) a.getARGB()); c.repaint(); }
+    inline void setGlow (juce::Component& c, float g) { c.getProperties().set ("skGlow", (double) g); c.repaint(); }
+    // n tints spread over an arc of `spanDegrees` of hue centred on `base` (the plugin's own colour): same saturation and brightness, a different hue
+    inline std::vector<juce::Colour> arcAccents (juce::Colour base, int n, float spanDegrees = 70.0f)
+    {
+        std::vector<juce::Colour> out;
+        for (int i = 0; i < n; ++i) out.push_back (base.withRotatedHue ((n > 1 ? -0.5f * spanDegrees + spanDegrees * (float) i / (float) (n - 1) : 0.0f) / 360.0f));
+        return out;
+    }
+
     //==========================================================================
     class LookAndFeel : public juce::LookAndFeel_V4
     {
@@ -704,16 +727,22 @@ namespace sk::ui
                                juce::Slider::SliderStyle, juce::Slider& s) override
         {
             const float cy = (float) y + (float) h * 0.5f;
+            const auto ac = accentOf (s);
+            if (const float gl = glowOf (s); gl > 0.0f)   // opt-in glow: a soft band under the filled part
+            {
+                const auto range0 = s.getRange(); float f0 = minPos; if (range0.getStart() < 0.0 && range0.getEnd() > 0.0) f0 = (float) s.getPositionOfValue (0.0);
+                g.setColour (ac.withAlpha (0.18f * gl)); g.fillRoundedRectangle (juce::jmin (f0, sliderPos) - 1.0f, cy - 4.0f, std::abs (sliderPos - f0) + 2.0f, 8.0f, 4.0f);
+            }
             {
                 // glides to a new value (presets, automation), glows under the mouse, rings when it moved by itself
                 const auto mo = sk::motion::animate (s, sliderPos, 0.3f);
                 sliderPos = mo.v;
-                sk::motion::drawHalo (g, { sliderPos, cy }, 7.0f, skc::brass, mo.hot, mo.flash);
+                sk::motion::drawHalo (g, { sliderPos, cy }, 7.0f, ac, mo.hot, mo.flash);
             }
             // ten detents along the track: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
             auto& tac = sk::tactile::of (s);
             tac.detents ((float) s.valueToProportionOfLength (s.getValue()), s.isMouseButtonDown());
-            sk::tactile::drawDetents (g, tac, (float) x, (float) (x + w), cy, skc::dim, skc::brass.brighter (0.3f));
+            sk::tactile::drawDetents (g, tac, (float) x, (float) (x + w), cy, skc::dim, ac.brighter (0.3f));
             const float lift = tac.bump * 2.2f;
             if (skc::codex)
             {
@@ -724,7 +753,7 @@ namespace sk::ui
                 float from = minPos;
                 if (range.getStart() < 0.0 && range.getEnd() > 0.0)
                     from = (float) s.getPositionOfValue (0.0);
-                g.setColour (s.isMouseOverOrDragging() ? skc::brass.brighter (0.2f) : skc::brass);
+                g.setColour (s.isMouseOverOrDragging() ? ac.brighter (0.2f) : ac);
                 g.fillRect (juce::jmin (from, sliderPos), cy - 1.5f, std::abs (sliderPos - from), 3.0f);
                 if (s.isDoubleClickReturnEnabled())
                 {
@@ -737,7 +766,7 @@ namespace sk::ui
                 d.addQuadrilateral (sliderPos, cy - lift - k, sliderPos + k, cy - lift, sliderPos, cy - lift + k, sliderPos - k, cy - lift);
                 g.setColour (skc::bg);
                 g.fillPath (d);
-                g.setColour (skc::brass);
+                g.setColour (ac);
                 g.strokePath (d, juce::PathStrokeType (1.5f));
                 g.fillEllipse (sliderPos - 1.5f, cy - lift - 1.5f, 3.0f, 3.0f);
                 return;
@@ -749,7 +778,7 @@ namespace sk::ui
             float from = minPos;
             if (range.getStart() < 0.0 && range.getEnd() > 0.0)
                 from = (float) s.getPositionOfValue (0.0);
-            g.setColour (s.isMouseOverOrDragging() ? skc::brass.brighter (0.2f) : skc::brass);
+            g.setColour (s.isMouseOverOrDragging() ? ac.brighter (0.2f) : ac);
             g.fillRoundedRectangle (juce::jmin (from, sliderPos), cy - 2.0f, std::abs (sliderPos - from), 4.0f, 2.0f);
             // notch at the default value (double-click returns there)
             if (s.isDoubleClickReturnEnabled())
@@ -770,10 +799,11 @@ namespace sk::ui
             const auto c = juce::Rectangle<float> ((float) x, (float) y, (float) w, (float) h).getCentre();
             const float r = (float) juce::jmin (w, h) * 0.5f - 12.0f;
             const bool hot = s.isMouseOverOrDragging();
+            const auto ac = accentOf (s);
             {
                 const auto mo = sk::motion::animate (s, pos, 0.002f);
                 pos = mo.v;
-                sk::motion::drawHalo (g, c, r + 4.0f, skc::brass, mo.hot, mo.flash);
+                sk::motion::drawHalo (g, c, r + 4.0f, ac, mo.hot, mo.flash);
             }
 
             // a dial at its maximum gives off a few small runes (SkTactile.h); they are drawn last, over whichever knob this plugin has
@@ -784,19 +814,19 @@ namespace sk::ui
             }
             struct RuneOverlay
             {
-                juce::Graphics& g; sk::tactile::State& st; juce::Point<float> c; float r;
-                ~RuneOverlay() { sk::tactile::drawRunes (g, st, c, r, juce::MathConstants<float>::pi * 1.2f, juce::MathConstants<float>::pi * 2.8f, 11.0f, skc::brass, skc::text); }
-            } runeOverlay { g, tac, c, r };
+                juce::Graphics& g; sk::tactile::State& st; juce::Point<float> c; float r; juce::Colour ac;
+                ~RuneOverlay() { sk::tactile::drawRunes (g, st, c, r, juce::MathConstants<float>::pi * 1.2f, juce::MathConstants<float>::pi * 2.8f, 11.0f, ac, skc::text); }
+            } runeOverlay { g, tac, c, r, ac };
 
             if (skc::codex)
             {
-                ringKnob (g, c, r, pos, hot);
+                ringKnob (g, c, r, pos, hot, ac, glowOf (s));
                 return;
             }
 
             if (grimoire::on())
             {
-                grimoire::sigilKnob (g, c, r, pos, hot, true, skc::brass);
+                grimoire::sigilKnob (g, c, r, pos, hot, true, ac);
                 return;
             }
 
@@ -809,7 +839,7 @@ namespace sk::ui
             val.addCentredArc (c.x, c.y, r + 4.0f, r + 4.0f, 0.0f, a0, a, true);
             g.setColour (skc::border);
             g.strokePath (track, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            g.setColour (hot ? skc::brass.brighter (0.2f) : skc::brass);
+            g.setColour (hot ? ac.brighter (0.2f) : ac);
             g.strokePath (val, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
             g.setColour (skc::line);
             g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 1.0f);
@@ -1420,7 +1450,7 @@ namespace sk::ui
             g.setColour (skc::text);
             g.setFont (grimoire::on() ? grimoire::display (14.0f) : skc::title (10.5f));
             g.drawFittedText (skc::tr (label), b.getX(), b.getBottom() - 32, b.getWidth(), 16, juce::Justification::centred, 1, 0.7f);
-            g.setColour (vtick.colour (skc::brass, skc::brass.brighter (0.6f)));   // value tick (SkAnim.h)
+            g.setColour (vtick.colour (accentOf (slider), accentOf (slider).brighter (0.6f)));   // value tick (SkAnim.h)
             g.setFont (skc::sans (10.5f, true));
             g.drawText (skc::formatValue (info, slider.getValue()), b.getX(), b.getBottom() - 16 + (int) vtick.offset(), b.getWidth(), 14,
                         juce::Justification::centred, false);
@@ -1509,11 +1539,14 @@ namespace sk::ui
         void clearCards() { cards.clear(); }
         // The wide Hand: a card of a row, full height, with a picture at the top and its name along the foot
         void addPoster (const juce::String& name, const juce::String& sub, int x, int w, int h,
-                        std::function<void (juce::Graphics&, juce::Rectangle<float>)> art)
+                        std::function<void (juce::Graphics&, juce::Rectangle<float>)> art, juce::Colour accent = {})
         {
-            Card c { name, 0, h, 26, x, w, sub, std::move (art), true };
+            Card c { name, 0, h, 26, x, w, sub, std::move (art), true, accent, 0.0f };
             cards.push_back (std::move (c));
         }
+
+        void setPosterAccent (int i, juce::Colour a) { if (i >= 0 && i < (int) cards.size()) { cards[(size_t) i].accent = a; repaint(); } }
+        void setPosterGlow (int i, float g) { if (i >= 0 && i < (int) cards.size() && std::abs (cards[(size_t) i].glow - g) > 0.01f) { cards[(size_t) i].glow = g; repaint(); } }
 
         void paint (juce::Graphics& g) override
         {
@@ -1564,12 +1597,16 @@ namespace sk::ui
             juce::String sub;                                                   // the wide Hand: the line under the name
             std::function<void (juce::Graphics&, juce::Rectangle<float>)> art;   // the wide Hand: the small picture
             bool poster = false;
+            juce::Colour accent;   // opt-in (setCardAccents): transparent = the plugin's own brass
+            float glow = 0.0f;     // opt-in (setCardGlow): 0..1, a soft light round the card
         };
 
         void paintPoster (juce::Graphics& g, const Card& c, int number)
         {
             const bool gr = grimoire::on();
             const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (1.0f);
+            const bool tinted = ! c.accent.isTransparent();
+            const juce::Colour ac = tinted ? c.accent : skc::brass;
             juce::Path p;
             switch (skc::bookNo)
             {
@@ -1578,10 +1615,15 @@ namespace sk::ui
                 case 4:  p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 22.0f, 22.0f, true, false, false, true); break;
                 default: p.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 40.0f, 40.0f, true, true, false, false); break;
             }
-            const auto top = gr ? skc::panel.interpolatedWith (bookTint(), 0.5f) : skc::panel.brighter (0.04f);
+            if (c.glow > 0.0f)   // opt-in: the stage that is playing lights its card
+            {
+                for (int k = 4; k >= 1; --k) { g.setColour (ac.withAlpha (0.12f * c.glow)); g.strokePath (p, juce::PathStrokeType (3.0f * (float) k + 1.0f)); }
+            }
+            auto top = gr ? skc::panel.interpolatedWith (bookTint(), 0.5f) : skc::panel.brighter (0.04f);
+            if (tinted) top = top.interpolatedWith (ac, 0.22f);
             g.setGradientFill (juce::ColourGradient (top, 0.0f, r.getY(), skc::panel.darker (0.3f), 0.0f, r.getBottom(), false));
             g.fillPath (p);
-            g.setColour (skc::border);
+            g.setColour (tinted ? skc::border.interpolatedWith (ac, 0.55f + 0.3f * c.glow) : skc::border);
             g.strokePath (p, juce::PathStrokeType (1.0f));
             if (skc::bookNo == 3) { g.setColour (skc::border.withAlpha (0.6f)); g.drawRect (r.reduced (3.0f), 1.0f); }
             // pip, numeral, pip
@@ -1589,10 +1631,10 @@ namespace sk::ui
             const auto num = romanNumeral (number);
             const juce::Font nf = gr ? grimoire::display (13.0f) : skc::title (10.5f);
             const float nw = juce::GlyphArrangement::getStringWidth (nf, num);
-            bookPip (g, { cx - nw * 0.5f - 10.0f, ny }, 6.0f, skc::brass);
-            bookPip (g, { cx + nw * 0.5f + 10.0f, ny }, 6.0f, skc::brass);
+            bookPip (g, { cx - nw * 0.5f - 10.0f, ny }, 6.0f, ac);
+            bookPip (g, { cx + nw * 0.5f + 10.0f, ny }, 6.0f, ac);
             g.setFont (nf);
-            g.setColour (skc::brass);
+            g.setColour (ac);
             g.drawText (num, juce::Rectangle<float> (cx - 30.0f, ny - 8.0f, 60.0f, 16.0f), juce::Justification::centred, false);
             // the picture
             if (c.art)
@@ -2158,14 +2200,34 @@ namespace sk::ui
             cu.x = cu.count * (unit + kPosterGap);
             cu.w = w;
             cu.y = art ? 74 : 34;
+            cu.idx = cu.count;
+            cu.accent = cu.idx < (int) cardAccents.size() ? cardAccents[(size_t) cu.idx] : juce::Colour();
             cu.count += span;
-            pages[(size_t) page].addPoster (name, subtitle, cu.x, w, posterPageH(), std::move (art));
+            pages[(size_t) page].addPoster (name, subtitle, cu.x, w, posterPageH(), std::move (art), cu.accent);
+        }
+
+        // Opt-in per-card colours (call before the first wideCard): card i takes accents[i] for its border, tint, numeral and the arcs, fills and thumbs of the
+        // dials and rows put in it (sk::ui::arcAccents (skc::brass, n) gives n tints round the plugin's own colour). Not called: nothing changes.
+        void setCardAccents (std::vector<juce::Colour> accents) { cardAccents = std::move (accents); }
+        // changes one card's colour at run time (a colour that follows a setting): the card and everything put in it
+        void setCardAccent (int page, int card, juce::Colour a)
+        {
+            if (card >= 0 && card < (int) cardAccents.size()) cardAccents[(size_t) card] = a;
+            pages[(size_t) page].setPosterAccent (card, a);
+            for (auto& k : cardKids) if (k.page == page && k.card == card) setAccent (*k.c, a);
+        }
+        // opt-in glow: 0..1 round a card (the stage that is playing); the dials and rows in it take it too
+        void setCardGlow (int page, int card, float level)
+        {
+            pages[(size_t) page].setPosterGlow (card, level);
+            for (auto& k : cardKids) if (k.page == page && k.card == card && std::abs (glowOf (*k.c) - level) > 0.01f) setGlow (*k.c, level);
         }
 
         Knob* dial (int page, int param, const juce::String& label = {}, int diameter = 56)
         {
             auto& cu = posterCur[(size_t) page];
             auto k = std::make_unique<Knob> (proc, param, label);
+            if (! cu.accent.isTransparent()) { setAccent (k->slider, cu.accent); cardKids.push_back ({ page, cu.idx, &k->slider }); }
             const int h = diameter + 40;
             k->setBounds (cu.x + 10, cu.y + 2, cu.w - 20, h);
             pages[(size_t) page].addAndMakeVisible (*k);
@@ -2346,7 +2408,7 @@ namespace sk::ui
             {
                 auto& cu = posterCur[(size_t) page];
                 int hh = h, adv = advance;
-                if (auto* r = dynamic_cast<Row*> (c.get())) { r->setStacked (true); hh = tightRows ? 27 : 30; adv = tightRows ? 30 : 33; }
+                if (auto* r = dynamic_cast<Row*> (c.get())) { r->setStacked (true); hh = tightRows ? 27 : 30; adv = tightRows ? 30 : 33; if (! cu.accent.isTransparent()) { setAccent (r->slider, cu.accent); cardKids.push_back ({ page, cu.idx, &r->slider }); } }
                 else if (auto* n = dynamic_cast<Note*> (c.get())) { hh = n->heightFor (cu.w - 20); adv = hh + 4; }
                 c->setBounds (cu.x + 10, cu.y, cu.w - 20, hh);
                 pg.addAndMakeVisible (*c);
@@ -2905,7 +2967,10 @@ namespace sk::ui
         struct HandItem { juce::Component* c; juce::String name; int h, adv; bool inside; };   // c == nullptr: a card heading
         std::array<std::vector<HandItem>, maxTabs> handItems;
         static constexpr int kHandPageH = 432;
-        struct PosterCur { int x = 0, w = 0, y = 0, count = 0; };
+        struct PosterCur { int x = 0, w = 0, y = 0, count = 0, idx = 0; juce::Colour accent; };
+        struct CardKid { int page, card; juce::Component* c; };
+        std::vector<CardKid> cardKids;
+        std::vector<juce::Colour> cardAccents;
         std::array<PosterCur, maxTabs> posterCur;
         std::vector<std::unique_ptr<juce::Component>> posterOwned;
         int posterTabsH() const { return numTabs > 1 && ! tabsHidden ? 24 : 0; }

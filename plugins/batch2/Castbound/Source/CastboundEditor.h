@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 
 #include "CastboundProcessor.h"
 #include "SkUI.h"
@@ -16,6 +17,8 @@
 class CastMap : public sk::ui::MapBase, public juce::FileDragAndDropTarget
 {
 public:
+    // the stage strip's colours (CHARGE, CAST, FLIGHT, IMPACT, AURA), the same as the cards' tints; transparent = the Element's own shades
+    std::array<juce::Colour, 5> stageTint {};
     explicit CastMap (CastboundProcessor& p);
 
     void paint (juce::Graphics& g) override;
@@ -77,6 +80,8 @@ private:
     CastboundProcessor& typed;
     CastMap map;
     juce::Colour elementTint() const;
+    void applyArc (int el);                 // the cards' colours: an arc of hues round the Element's colour (the stage strip follows)
+    std::array<float, 6> cardGlow {};       // 0..1 per card: the stage that is playing lights its card
     void openExtras();
     int lastEl = -1;
     juce::Component* gearButton = nullptr;

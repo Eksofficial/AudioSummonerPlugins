@@ -5,6 +5,7 @@
 //   3. a NaN and an Inf input sample in the real processor (default settings and the first three programs): the output must be finite again within
 //      a second (needs Traits kSanitizeInput; a plugin without it stays poisoned and fails here)
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "SkProcessor.h"
 #include <cxxabi.h>
 #include <cmath>
 #include <cstdio>
@@ -53,8 +54,21 @@ int main (int argc, char** argv)
                 p->processBlock (buf, midi);
             }
         }
+        // SHOT_COMMAND=<n>[,<seconds>]: send the plugin's command n (Castbound: 0 = cast), then run that many seconds (default 1.2) of a 220 Hz tone so the effect is under way
+        if (const char* sc = std::getenv ("SHOT_COMMAND"))
+        {
+            const auto parts = juce::StringArray::fromTokens (juce::String (sc), ",", "");
+            if (auto* sp = dynamic_cast<sk::SkProcessorBase*> (p.get())) sp->sendCommand (parts[0].getIntValue());
+            const int blocks = (int) ((parts.size() > 1 ? parts[1].getDoubleValue() : 1.2) * 48000.0 / 512.0); juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi; long t = 0;
+            for (int blk = 0; blk < blocks; ++blk)
+            {
+                for (int i = 0; i < 512; ++i, ++t) { const float x = 0.3f * std::sin (6.2831853f * 220.0f * (float) t / 48000.0f); buf.setSample (0, i, x); buf.setSample (1, i, x); }
+                p->processBlock (buf, midi);
+            }
+        }
         std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
         ed->setVisible (true); pump(); if (std::getenv ("SHOT_PLAY")) { pump(); pump(); }
+        if (std::getenv ("SHOT_COMMAND")) for (int k = 0; k < 12; ++k) pump();   // the editor's timer ticks (easing, glows) before the picture
         const float scale = argc > 3 ? (float) std::atof (argv[3]) : 2.0f, sizeF = argc > 4 ? (float) std::atof (argv[4]) : 1.0f;
         if (sizeF != 1.0f) { ed->setSize (juce::roundToInt ((float) ed->getWidth() * sizeF), juce::roundToInt ((float) ed->getHeight() * sizeF)); pump(); pump(); }
         const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, scale);
