@@ -48,6 +48,7 @@ namespace kit
     {
         template <class D> static void setup (D&) {}
         template <class D> static void tick (D&, long) {}
+        static void tune (std::vector<float>&) {}   // optional: change the starting settings of every render (the click scan's jumps start from them)
         static constexpr int maxThreads = 1024;   // an engine with shared static state (Coven) sets 1: threaded renders would differ from single-threaded ones
         template <class D> static void feed (D& d, double x, double* out) { d.process (x, x, out); }   // a multichannel engine (processMulti) overrides this
     };
@@ -105,7 +106,7 @@ namespace kit
     template <class A>
     std::vector<float> defaults()
     {
-        std::vector<float> p ((size_t) A::numParams()); for (int i = 0; i < A::numParams(); ++i) p[(size_t) i] = A::params()[i].def; return p;
+        std::vector<float> p ((size_t) A::numParams()); for (int i = 0; i < A::numParams(); ++i) p[(size_t) i] = A::params()[i].def; A::tune (p); return p;
     }
 
     inline void parallelFor (int n, int threads, const std::function<void (int)>& fn)
