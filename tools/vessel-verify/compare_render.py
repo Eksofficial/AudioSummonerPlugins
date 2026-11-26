@@ -2,7 +2,7 @@
 """Compare two sets of Vessel reference renders (t_render).
   compare_render.py GOLDEN NEW [--max-err-db -120]
 GOLDEN / NEW are either two directories of .f32 files (error of each render against the golden, in dB relative to the golden's rms),
-or two summary files (hash equal = identical; otherwise the rms / peak change is shown). Exit 1 on any difference above the limit.
+or two summary files (hash equal = identical; any other hash is a change, shown with its rms / peak change; --allow-rounding lets a hash that differs with rms and peak within 0.005 dB pass). Exit 1 on any difference above the limit.
 Bit-identical renders always pass."""
 import argparse, array, math, os, sys
 
@@ -20,7 +20,7 @@ def summary(path):
     return d
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('golden'); ap.add_argument('new'); ap.add_argument('--max-err-db', type=float, default=-120.0)
+    ap = argparse.ArgumentParser(); ap.add_argument('golden'); ap.add_argument('new'); ap.add_argument('--max-err-db', type=float, default=-120.0); ap.add_argument('--allow-rounding', action='store_true', help='summary mode: a changed hash with rms and peak within 0.005 dB passes (another compiler or flags)')
     a = ap.parse_args(); bad = 0; worst = -999.0; same = 0; rounding = 0
     if os.path.isdir(a.golden):
         names = sorted(f for f in os.listdir(a.golden) if f.endswith('.f32'))
@@ -40,9 +40,9 @@ def main():
         for k in sorted(g):
             if k not in n: print('MISSING', k); bad += 1; continue
             if g[k][3] == n[k][3] and g[k][0] == n[k][0]: same += 1; continue
-            # another compiler or flags can round floats differently: a changed hash with rms and peak within 0.005 dB is that, not a sound change
+            # (--allow-rounding only) another compiler or flags can round floats differently: a changed hash with rms and peak within 0.005 dB is that, not a sound change
             # (decide real changes with the directory mode, which measures the error itself)
-            if g[k][0] == n[k][0] and abs(g[k][1] - n[k][1]) < 0.005 and abs(g[k][2] - n[k][2]) < 0.005: rounding += 1; continue
+            if a.allow_rounding and g[k][0] == n[k][0] and abs(g[k][1] - n[k][1]) < 0.005 and abs(g[k][2] - n[k][2]) < 0.005: rounding += 1; continue
             print('DIFF %-44s lat %d->%d  rms %+.2f->%+.2f dB  peak %+.2f->%+.2f dB' % (k, g[k][0], n[k][0], g[k][1], n[k][1], g[k][2], n[k][2])); bad += 1
         print('%d renders: %d identical, %d equal to rounding, %d changed' % (len(g), same, rounding, bad))
     return 1 if bad else 0
