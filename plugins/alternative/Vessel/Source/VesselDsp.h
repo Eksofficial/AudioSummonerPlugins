@@ -267,6 +267,12 @@ namespace vsl
             outLvl = std::max (outLvl * 0.9996, std::abs (out[0]) + std::abs (out[1]));
         }
 
+        // the curve Heat draws, for the window's picture: the shaper's output for an input x at this Heat (0..1) and style (0 = no Heat: a straight line)
+        static double heatCurve (int style, double heat01, double x)
+        {
+            return heat01 <= 0.0 ? x : shapeWith (style, 1.0 / (1.0 + 3.0 * heat01), x);
+        }
+
         void fillView (View& v) const
         {
             for (int i = 0; i < kN; ++i)
@@ -334,9 +340,9 @@ namespace vsl
         // Heat: three clippers with unity gain for small signals and a threshold t that falls as Heat rises
         // (Ember: tanh; Brand: a hard knee; Chalice: lopsided tanh, so even harmonics), 2x, then a makeup
         // fitted so the level of a typical signal (about -18 dBFS rms) stays put.
-        inline double shape (double x) const
+        inline double shape (double x) const { return shapeWith (style, heatT, x); }
+        static inline double shapeWith (int style, double t, double x)
         {
-            const double t = heatT;
             if (style == 0) return t * std::tanh (x / t);
             if (style == 1)
             {

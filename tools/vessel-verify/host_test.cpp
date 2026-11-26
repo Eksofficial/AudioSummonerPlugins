@@ -28,6 +28,16 @@ int main (int argc, char** argv)
     // bounds in the editor's own coordinates (for tools/vessel-verify/ui_check.py)
     if (argc > 2 && std::string (argv[1]) == "--shot")
     {
+        // SHOT_SET=id=value,id=value: set parameters (by id, in their own units) before the window opens, e.g. SHOT_SET=splash=60,pool=-50,heat=40
+        if (const char* ss = std::getenv ("SHOT_SET"))
+            for (const auto& kv : juce::StringArray::fromTokens (juce::String (ss), ",", ""))
+            {
+                const auto parts = juce::StringArray::fromTokens (kv, "=", "");
+                if (parts.size() == 2)
+                    for (auto* prm : p->getParameters())
+                        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm); rp != nullptr && rp->paramID == parts[0])
+                            rp->setValueNotifyingHost (rp->convertTo0to1 ((float) parts[1].getDoubleValue()));
+            }
         // SHOT_PLAY=<amplitude>: first run 2 s of a two-tone signal (100 Hz + 3 kHz) of that amplitude through the processor, so the tank, the
         // zone gains and the output meter have something to show (2.0 or more drives the limiter)
         if (const char* pl = std::getenv ("SHOT_PLAY"))

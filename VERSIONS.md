@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.22.0 |
+| | | Vessel | 1.23.0 |
 | | | Exorcist | 1.6.3 |
 | | | Herald | 1.4.3 |
 | | | Coven | 1.7.3 |
@@ -250,6 +250,10 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 - **Sub Source** (on the plate: Oscillator, Subharmonic, Both): the Subharmonic source divides the input's own waveform down by octaves in two bands (flip-flops after a low band and a wider band-pass), never above E1 (a 55 / 80 / 110 / 200 Hz input gives 28 / 41 / 28 / 25 Hz); it stays locked to the input when the pitch tracker is unsure. Two small bars on the plate (LOW, MID) show how hard each band is working.
 - **Range** (in the gear: Custom, Sub 90 Hz, Low 150 Hz, Mid 260 Hz): sets the low-pass in front of the tracker, the level reader and the subharmonic bands; Custom uses the Detect low-pass dial.
 - 23 new presets (Kick Sub, Kick Boom, Impact Sub, Subharmonic Warm and Dual, Voice Sub, Creature Weight, Roar Floor, Foot Thud, Giant Step, Door Slam Low, Explosion Floor, Trailer Drop, Gun Thump, Engine Bed, Synth Bass Weight, 808 Under Kick, Gated Sub, Thin Source Fix, Heavy Tail, Sub Only, Dry Out Of The Way, Creature and trailer starting points); their levels are the old presets' and not set by ear. Parameters were appended (old sessions load the same). Not done, on request: a gate on the generated sub and an output filter that keeps harmonics.
+
+### Vessel 1.23.0: the cards say what they show (2026-11-26; drawn on Linux; not heard)
+- **TONE:** the EQ graph has a +18 / -18 dB scale. **ZONES:** the three boxes are named LOW, MID and HIGH and read in dB. **DYNAMICS:** the picture shows the most any zone is turned down, in dB. **FINISH:** the picture is the curve Heat draws now (a straight line with no Heat; Ember, Brand or Chalice as Heat rises), with the storm rain over it; it was an empty box at rest. The engine exposes the shaper as `Dsp::heatCurve` (the same code the shaper uses; 288 reference renders bit for bit).
+- Correction to the audit: the sliders with a centre (Splash, Pool, the Zone Pushes) already fill from the centre (the earlier note said they did not; it was read off a window with every value at 0).
 
 ### Vessel 1.22.0: the two big knobs, Liquid as chips (2026-11-26; drawn on Linux; not heard)
 - **Tame / Emphasize** (left) and **Remove / Add** (right) are big ring knobs either side of the vessel. The **Liquid** is a row of seven chips above the vessel (it was a list on the left). **Heat Style** is a three-way switch on the FINISH card; **Hear Change**, **Level It** and the gear are under the right knob. The TONE card now holds Range, Bands (32 / 64) and Lift Cool Bands, which were in the gear popup; the popup keeps the walls and Lock Randomness. The three zone gains drawn above the vessel are gone (the ZONES card shows them).

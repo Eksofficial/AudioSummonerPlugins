@@ -139,6 +139,10 @@ namespace
         }
         g.setColour (skc::brass);
         g.strokePath (eq, juce::PathStrokeType (1.8f));
+        g.setFont (skc::sans (11.0f));
+        g.setColour (skc::dim);
+        g.drawText ("+18", juce::Rectangle<float> (r.getX() + 6.0f, r.getY() + 1.0f, 40.0f, 14.0f), juce::Justification::centredLeft, false);
+        g.drawText ("-18 dB", juce::Rectangle<float> (r.getX() + 6.0f, r.getBottom() - 15.0f, 60.0f, 14.0f), juce::Justification::centredLeft, false);
     }
 
     // card II, ZONES: the three zones between the crossovers, each with its gain now
@@ -153,9 +157,14 @@ namespace
             const float gdb = v != nullptr ? v->zoneGain[z] : 0.0f;
             g.setColour (skc::brass.withAlpha (0.10f + 0.5f * juce::jlimit (0.0f, 1.0f, std::abs (gdb) / 8.0f)));
             g.fillRoundedRectangle (xa + 1.0f, r.getY() + 8.0f, xb - xa - 2.0f, r.getHeight() - 16.0f, 3.0f);
+            static const char* names[3] = { "LOW", "MID", "HIGH" };
+            juce::Rectangle<float> cell (xa, r.getY() + 8.0f, xb - xa, r.getHeight() - 16.0f);
+            g.setFont (skc::sans (11.0f));
+            g.setColour (skc::text.withAlpha (0.75f));
+            g.drawText (names[z], cell.removeFromTop (cell.getHeight() * 0.42f), juce::Justification::centred, false);
             g.setColour (skc::text);
-            g.setFont (skc::sans (10.0f));
-            g.drawText (juce::String (gdb, 1), juce::Rectangle<float> (xa, r.getY() + 8.0f, xb - xa, r.getHeight() - 16.0f), juce::Justification::centred, false);
+            g.setFont (skc::sans (12.5f, true));
+            g.drawText (juce::String (gdb, 1) + " dB", cell, juce::Justification::centredTop, false);
         }
     }
 
@@ -171,16 +180,39 @@ namespace
         const float amount = juce::jlimit (0.0f, 1.0f, (pv (pSquash) + pv (pLoudness)) * 0.005f);
         g.setColour (skc::brass.withAlpha (0.25f + 0.4f * amount));
         g.fillRect (juce::Rectangle<float> (r.getX() + 15.0f, lid + 2.0f, r.getWidth() - 30.0f, r.getBottom() - 9.0f - lid));
+        // the most any zone is turned down right now, in dB
+        const float gr = v != nullptr ? juce::jmin (0.0f, juce::jmin (v->zoneGain[0], juce::jmin (v->zoneGain[1], v->zoneGain[2]))) : 0.0f;
+        g.setFont (skc::sans (12.5f, true));
+        g.setColour (skc::text);
+        g.drawText (juce::String (gr, 1) + " dB", r.reduced (14.0f, 8.0f), juce::Justification::centred, false);
     }
 
-    // card IV, FINISH: heat as a glow, the storm as rain
+    // card IV, FINISH: the curve Heat draws (a straight line with no Heat), and the storm as rain
     void artFinish (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
     {
         const float heat = juce::jlimit (0.0f, 1.0f, pv (pHeat) * 0.01f), storm = v != nullptr ? v->storm : pv (pStorm) * 0.01f;
-        const auto c = r.getCentre();
-        juce::ColourGradient grad (skc::brass.withAlpha (0.15f + 0.6f * heat), c.x, r.getBottom(), skc::brass.withAlpha (0.0f), c.x, r.getY(), false);
+        const int style = juce::jlimit (0, 2, juce::roundToInt (pv (pHeatStyle)));
+        const auto box = r.reduced (10.0f, 6.0f);
+        const auto c = box.getCentre();
+        juce::ColourGradient grad (skc::brass.withAlpha (0.12f + 0.45f * heat), c.x, r.getBottom(), skc::brass.withAlpha (0.0f), c.x, r.getY(), false);
         g.setGradientFill (grad);
-        g.fillRect (r.reduced (10.0f, 4.0f));
+        g.fillRect (box);
+        g.setColour (skc::border);
+        g.drawLine (box.getX(), c.y, box.getRight(), c.y, 1.0f);   // the axes
+        g.drawLine (c.x, box.getY(), c.x, box.getBottom(), 1.0f);
+        const float half = box.getHeight() * 0.5f - 2.0f, xr = 1.3f;   // input from -1.3 to 1.3
+        juce::Path unity, curve;
+        for (int i = 0; i <= 48; ++i)
+        {
+            const float x = -xr + 2.0f * xr * (float) i / 48.0f, px = c.x + x / xr * (box.getWidth() * 0.5f - 2.0f);
+            const float yl = juce::jlimit (-1.0f, 1.0f, x), yc = juce::jlimit (-1.0f, 1.0f, (float) Dsp::heatCurve (style, (double) heat, (double) x));
+            if (i == 0) { unity.startNewSubPath (px, c.y - yl * half); curve.startNewSubPath (px, c.y - yc * half); }
+            else { unity.lineTo (px, c.y - yl * half); curve.lineTo (px, c.y - yc * half); }
+        }
+        g.setColour (skc::dim.withAlpha (0.55f));
+        g.strokePath (unity, juce::PathStrokeType (1.0f));
+        g.setColour (skc::brass);
+        g.strokePath (curve, juce::PathStrokeType (2.0f));
         g.setColour (skc::text.withAlpha (0.45f));
         const int n = (int) (storm * 14.0f);
         for (int k = 0; k < n; ++k)
