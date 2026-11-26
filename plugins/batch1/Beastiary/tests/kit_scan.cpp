@@ -10,6 +10,6 @@ struct Adaptor : kit::AdaptorBase
     static int numParams() { return bst::kNumParams; }
     static const sk::ParamInfo* params() { return bst::kParams; }
     static const std::vector<sk::Preset>& presets() { return bst::presets(); }
-    static constexpr kit::Stim stim = kit::Stim::Voice;   // a voice-like phrase: it answers what it hears
+    static constexpr kit::Stim stim = kit::Stim::Hum;   // a steady vowel (Voice has a gap at the click)
 };
 int main (int c, char** v) { return kit::scanMain<Adaptor> (c, v); }

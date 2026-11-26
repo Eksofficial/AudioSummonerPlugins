@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.9.1 | Castbound | 1.17.0 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.18.0 | Lich | 1.21.3 |
+| Beastiary | 1.19.0 | Lich | 1.21.3 |
 | Siegecraft | 2.5.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.18.2 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
@@ -96,6 +96,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Beastiary 1.19.0: no staircase when a creature ducks (2026-11-26; tested offline on synthetic signals; not heard)
+- A creature that must jump (a Reaction Spread change, or a move that changes its time of flight by over 0.25 s) dips to silence, moves its delay, and comes back. The dip was set every 32 samples in steps of 15 %, so it stepped the sound (about 2 times the signal's own step on a steady tone); it is now followed per sample (about 1.4 ms), and the delay moves only once the sound is down. Reaction Spread no longer shows a jump in the click scan (it was 2.1). Fourteen of the 31 reference renders change, by at most 0.09 dB rms and 0.14 dB peak (the first milliseconds of a render).
+- Not changed: Harmony (3.7) and Size Variety (2.8) still step when switched, because the pitch changes at once by design; sliding it would alter how a switch sounds, so that waits for your listening.
+- Correction to the earlier scan numbers: Reaction Spread "22 times" and Pack Size "14 times" came from a stimulus that is silent at the moment of the jump (the scan's Voice phrase has a gap there). With a steady vowel (the scan's Hum) Pack Size does not jump and Reaction Spread was 2.1.
+- Checks: `t_bst` and `t_bst_extras` all ok, host test 428 checks 0 failed, pluginval 10 in process passes. The scan's reference renders for Beastiary are now made with the steady vowel (a new baseline).
 
 ### Beastiary 1.18.0: a colour for each card, Charge / Flee on the plate (2026-11-26; drawn on Linux; not heard)
 - Each card has its own tint, an arc of hues round Beastiary's green (khaki on THE PACK to leaf green on THE HOWL), at the plugin's own saturation and brightness, on the card's border, numeral, dials, sliders and values. THE HOWL lights while the limiter is taking level off; "you" on the plot has a soft glow.
