@@ -23,8 +23,8 @@ static std::vector<double> run (double sr, int style, double f0, double amp)
 int main()
 {
     const double f0 = 9700.0;
-    // folded positions at 48 kHz of the 3rd..6th harmonic: 29100 -> 18900, 38800 -> 9200, 48500 -> 500, 58200 -> 10200
-    const double alias[] = { 18900.0, 9200.0, 500.0, 10200.0 };
+    // folded positions at 48 kHz of the 3rd..6th harmonic: 29100 -> 18900, 38800 -> 9200, 48500 -> 500, 58200 -> 10200; the 9th (87300) folds to 8700 at 96 kHz
+    const double alias[] = { 18900.0, 9200.0, 500.0, 10200.0, 8700.0 };   // 8700: the 9th, folded at 96 kHz (a 2x oversampler would show it)
     for (int st = 0; st < 3; ++st)
         for (double amp : { 0.3, 0.7 })
         {
