@@ -77,6 +77,8 @@ namespace cfl
             { "canticle",  "Solo Canticle",  "An echo that rises a fifth with every repeat." },
             { "crypt",     "Solo Crypt",     "A voice in a very large reverb, with a reversed tail." },
             { "sunder",    "Solo Sunder",    "The sound split in three: the lows are heated, the highs are echoed, the mids stay." },
+            { "atten",     "Solo Atten",     "A tiny attenuator turns a Tide down to a gentle vibrato and a gentle resonance sweep." },
+            { "invert",    "Solo Invert",    "One Tide sweeps a low-pass up while an Invert sweeps a high-pass the other way; one sound, panned apart." },
         };
         return s;
     }
@@ -97,6 +99,9 @@ namespace cfl
         };
         auto drone = [&] (float x, float y, int wave = 2, float pitch = 0.4f, float level = 0.25f) { const int si = p.add ("siren", x, y); p.pick (si, "wave", wave); p.v (si, "pitch", pitch); p.v (si, "level", level); return si; };
         const float X0 = 20, X1 = 270, X2 = 520, X3 = 770, X4 = 1020, X5 = 1270;
+        // a slow wave for patching into dials (rate 0..1), and a tiny Atten to turn it down on the way
+        auto lfo = [&] (float x, float y, float rate, int shape = 0) { const int t = p.add ("tide", x, y); p.v (t, "rate", rate); p.pick (t, "shape", shape); p.v (t, "depth", 1.0f); return t; };
+        auto atten = [&] (float x, float y, float amount) { const int a = p.add ("atten", x, y); p.v (a, "amount", amount); return a; };
 
         if (type == "siren")
         {
@@ -108,6 +113,7 @@ namespace cfl
             const int st = p.add ("static", X0, 40), fl = p.add ("filter", X1, 40), ti = p.add ("tide", X1, 380), out = p.add ("out", X2, 40);
             p.v (st, "colour", 0.2f); p.v (st, "crackle", 0.4f); p.v (st, "level", 0.4f); p.v (fl, "cut", 0.4f); p.v (fl, "res", 0.5f); p.v (ti, "rate", 0.2f);
             p.f (st, "out", fl, "in"); p.f (ti, "out", fl, "cv"); p.f (fl, "out", out, "in");
+            const int l2 = lfo (X0, 380, 0.12f, 4); p.f (l2, "out", st, "dial:crackle", 0.8f);
         }
         else if (type == "stair")
         {
@@ -184,6 +190,7 @@ namespace cfl
             const auto v = voice (X0, 40, 2, 0.3f, 0.45f, 0.35f); const int fl = p.add ("filter", X1, 40), ti = p.add ("tide", X1, 380), out = p.add ("out", X2, 40);
             p.v (fl, "cut", 0.4f); p.v (fl, "res", 0.6f); p.pick (fl, "type", 1); p.v (ti, "rate", 0.25f);
             p.f (v.si, "out", fl, "in"); p.f (ti, "out", fl, "cv"); p.f (fl, "out", out, "in");
+            const int l2 = lfo (X2, 380, 0.17f), at = atten (X2, 560, 0.3f); p.f (l2, "out", at, "in"); p.f (at, "out", fl, "dial:res");
         }
         else if (type == "drive")
         {
@@ -202,6 +209,7 @@ namespace cfl
             p.v (cd, "tempo", 0.4f); p.pick (cd, "follow", 1); p.pick (key, "wave", 0); p.v (key, "pitch", 0.1f); p.v (key, "level", 0.6f); p.v (key, "decay", 0.2f);
             p.v (vg, "thresh", 0.2f); p.v (vg, "hold", 0.15f); p.v (vg, "ghost", 0.05f);
             p.f (cd, "tick", key, "gate"); p.f (pad, "out", vg, "in"); p.f (key, "out", vg, "key"); p.f (vg, "out", out, "in");
+            const int l = lfo (X1, 40, 0.1f), at = atten (X1, 200, 0.25f); p.f (l, "out", at, "in"); p.f (at, "out", vg, "dial:fade");
         }
         else if (type == "offering")
         {
@@ -215,12 +223,14 @@ namespace cfl
             const int a = drone (X0, 40, 2, 0.3f, 0.25f), b = drone (X0, 380, 3, 0.4f, 0.15f), c = drone (X0, 720, 1, 0.5f, 0.2f), ga = p.add ("gathering", X1, 190), out = p.add ("out", X2, 190);
             p.v (ga, "p1", 0.15f); p.v (ga, "p2", 0.85f); p.v (ga, "p3", 0.5f);
             p.f (a, "out", ga, "in1"); p.f (b, "out", ga, "in2"); p.f (c, "out", ga, "in3"); p.f (ga, "main", out, "in");
+            const int l = lfo (X1, 560, 0.2f), iv = p.add ("invert", X2, 560); p.f (l, "out", ga, "dial:p1", 0.8f); p.f (l, "out", iv, "in"); p.f (iv, "out", ga, "dial:p2", 0.8f);
         }
         else if (type == "altar")
         {
             const auto v = voice (X0, 40, 2, 0.25f, 0.45f, 0.3f); const int st = p.add ("static", X0, 700), mx = p.add ("offering", X1, 190), al = p.add ("altar", X2, 40), out = p.add ("out", X3, 40);
             p.v (st, "level", 0.2f); p.v (al, "low", 0.7f); p.v (al, "high", 0.0f); p.v (al, "comp", 0.45f);
             p.f (v.si, "out", mx, "a"); p.f (st, "out", mx, "b"); p.f (mx, "out", al, "in"); p.f (al, "out", out, "in");
+            const int l = lfo (X2, 380, 0.12f), at = atten (X2, 540, 0.4f); p.f (l, "out", at, "in"); p.f (at, "out", al, "dial:low");
         }
         else if (type == "scythe")
         {
@@ -228,6 +238,7 @@ namespace cfl
             p.v (cd, "tempo", 0.4f); p.pick (cd, "follow", 1); p.pick (key, "wave", 0); p.v (key, "pitch", 0.1f); p.v (key, "level", 0.6f); p.v (key, "decay", 0.2f);
             p.v (sy, "thresh", 0.5f); p.v (sy, "ratio", 0.7f); p.v (sy, "release", 0.45f);
             p.f (cd, "tick", key, "gate"); p.f (pad, "out", sy, "in"); p.f (key, "out", sy, "key"); p.f (sy, "out", out, "in");
+            const int l = lfo (X1, 40, 0.1f), at = atten (X1, 200, 0.3f); p.f (l, "out", at, "in"); p.f (at, "out", sy, "dial:ratio");
         }
         else if (type == "scorch")
         {
@@ -239,16 +250,19 @@ namespace cfl
         {
             const auto v = voice (X0, 40, 4, 0.4f, 0.4f); const int ec = p.add ("echo", X1, 40), out = p.add ("out", X2, 40);
             p.v (ec, "fb", 0.55f); p.v (ec, "wow", 0.4f); p.v (ec, "mix", 0.6f); p.f (v.si, "out", ec, "in"); p.f (ec, "out", out, "in");
+            const int l = lfo (X1, 380, 0.15f), at = atten (X1, 540, 0.2f); p.f (l, "out", at, "in"); p.f (at, "out", ec, "dial:fb");
         }
         else if (type == "reverb")
         {
             const auto v = voice (X0, 40, 1, 0.4f, 0.35f); const int rv = p.add ("reverb", X1, 40), out = p.add ("out", X2, 40);
             p.v (rv, "size", 0.8f); p.v (rv, "decay", 0.7f); p.v (rv, "mix", 0.6f); p.f (v.si, "out", rv, "in"); p.f (rv, "out", out, "in");
+            const int l = lfo (X1, 380, 0.1f), at = atten (X1, 540, 0.3f); p.f (l, "out", at, "in"); p.f (at, "out", rv, "dial:size");
         }
         else if (type == "pitch")
         {
             const auto v = voice (X0, 40, 2, 0.3f, 0.4f); const int pi = p.add ("pitch", X1, 40), out = p.add ("out", X2, 40);
             p.v (pi, "semi", 0.5f + 7.0f / 48.0f); p.v (pi, "mix", 0.5f); p.f (v.si, "out", pi, "in"); p.f (pi, "out", out, "in");
+            const int l = lfo (X1, 380, 0.45f), at = atten (X1, 540, 0.05f); p.f (l, "out", at, "in"); p.f (at, "out", pi, "dial:semi");
         }
         else if (type == "labyrinth")
         {
@@ -260,16 +274,19 @@ namespace cfl
         {
             const auto v = voice (X0, 40, 4, 0.4f, 0.4f); const int mi = p.add ("mimic", X1, 40), out = p.add ("out", X2, 40);
             p.v (mi, "repeats", 0.6f); p.v (mi, "halo", 0.5f); p.v (mi, "mix", 0.7f); p.v (mi, "rate", 0.55f); p.f (v.si, "out", mi, "in"); p.f (mi, "out", out, "in");
+            const int l = lfo (X1, 380, 0.12f), at = atten (X1, 540, 0.4f); p.f (l, "out", at, "in"); p.f (at, "out", mi, "dial:halo");
         }
         else if (type == "canticle")
         {
             const auto v = voice (X0, 40, 1, 0.4f, 0.4f); const int ca = p.add ("canticle", X1, 40), out = p.add ("out", X2, 40);
             p.v (ca, "pitch", 0.5f + 7.0f / 48.0f); p.v (ca, "fb", 0.6f); p.v (ca, "mix", 0.6f); p.v (ca, "time", 0.5f); p.f (v.si, "out", ca, "in"); p.f (ca, "out", out, "in");
+            const int l = lfo (X1, 380, 0.1f), at = atten (X1, 540, 0.3f); p.f (l, "out", at, "in"); p.f (at, "out", ca, "dial:time");
         }
         else if (type == "crypt")
         {
             const auto v = voice (X0, 40, 1, 0.35f, 0.3f); const int cr = p.add ("crypt", X1, 40), out = p.add ("out", X2, 40);
             p.v (cr, "size", 0.8f); p.v (cr, "decay", 0.75f); p.v (cr, "rev", 0.5f); p.v (cr, "mix", 0.7f); p.f (v.si, "out", cr, "in"); p.f (cr, "out", out, "in");
+            const int l = lfo (X1, 380, 0.08f), at = atten (X1, 540, 0.5f); p.f (l, "out", at, "in"); p.f (at, "out", cr, "dial:rev");
         }
         else if (type == "sunder")
         {
@@ -278,6 +295,21 @@ namespace cfl
             p.v (st, "level", 0.15f); p.v (st, "colour", 0.1f); p.v (su, "lo", 0.4f); p.v (su, "hi", 0.5f); p.v (dr, "amt", 0.6f); p.v (ec, "mix", 0.7f); p.v (ec, "fb", 0.5f);
             p.f (v.si, "out", mx0, "a"); p.f (st, "out", mx0, "b"); p.f (mx0, "out", su, "in");
             p.f (su, "a", dr, "in"); p.f (su, "c", ec, "in"); p.f (dr, "out", mx, "a"); p.f (ec, "out", mx, "b"); p.f (su, "b", mx, "c"); p.f (mx, "out", out, "in");
+            const int l = lfo (X2, 560, 0.1f), at = atten (X2, 720, 0.3f); p.f (l, "out", at, "in"); p.f (at, "out", su, "dial:lo");
+        }
+        else if (type == "atten")
+        {
+            const auto v = voice (X0, 40, 0, 0.4f, 0.4f, 0.35f); const int fl = p.add ("filter", X1, 40), out = p.add ("out", X2, 40), l = lfo (X0, 640, 0.3f);
+            const int a1 = atten (X1, 400, 0.12f), a2 = atten (X1, 520, 0.25f);
+            p.v (fl, "cut", 0.35f); p.v (fl, "res", 0.4f);
+            p.f (v.si, "out", fl, "in"); p.f (fl, "out", out, "in"); p.f (l, "out", a1, "in"); p.f (a1, "out", v.si, "pitch"); p.f (l, "out", a2, "in"); p.f (a2, "out", fl, "dial:res");
+        }
+        else if (type == "invert")
+        {
+            const auto v = voice (X0, 40, 2, 0.3f, 0.4f, 0.3f); const int fa = p.add ("filter", X1, 40), fb = p.add ("filter", X1, 420), l = lfo (X0, 640, 0.15f), iv = p.add ("invert", X1, 640);
+            const int ga = p.add ("gathering", X2, 190), out = p.add ("out", X3, 190);
+            p.v (fa, "cut", 0.5f); p.v (fa, "res", 0.4f); p.v (fb, "cut", 0.5f); p.v (fb, "res", 0.4f); p.pick (fb, "mode", 1); p.v (ga, "p1", 0.1f); p.v (ga, "p2", 0.9f);
+            p.f (v.si, "out", fa, "in"); p.f (v.si, "out", fb, "in"); p.f (l, "out", fa, "cv"); p.f (l, "out", iv, "in"); p.f (iv, "out", fb, "cv"); p.f (fa, "out", ga, "in1"); p.f (fb, "out", ga, "in2"); p.f (ga, "main", out, "in");
         }
         else p.ok = false;
         return p.ok;
@@ -317,6 +349,7 @@ namespace cfl
                 p.v (ga, "p1", 0.3f); p.v (ga, "p2", 0.5f); p.v (ga, "p3", 0.75f); p.v (cr, "mix", 0.3f); p.v (cr, "decay", 0.6f);
                 p.f (cd, "tick", bl, "clock"); p.f (bl, "m2", ru, "clock"); p.f (ru, "g1", lead, "gate"); p.f (ru, "c1", lead, "pitch", 0.5f); p.f (ru, "g2", bass, "gate"); p.f (ru, "c2", bass, "pitch", 0.5f);
                 p.f (bl, "d2", pul, "gate"); p.f (lead, "out", ga, "in1"); p.f (bass, "out", ga, "in2"); p.f (pul, "out", ga, "in3"); p.f (ga, "main", cr, "in"); p.f (cr, "out", out, "in");
+                const int t = p.add ("tide", X5, 560), at = p.add ("atten", X5, 760); p.v (t, "rate", 0.08f); p.f (t, "out", at, "in"); p.f (at, "out", cr, "dial:size", 0.6f);
                 break;
             }
             case 1:     // Drowned Bell
@@ -325,6 +358,7 @@ namespace cfl
                 p.v (sg, "time", 0.7f); p.v (cd, "tempo", 0.2f); p.pick (cd, "follow", 1); p.pick (si, "wave", 0); p.v (si, "pitch", 0.35f); p.v (si, "level", 0.45f);
                 p.v (em, "atkA", 0.05f); p.v (em, "decA", 0.7f); p.v (mi, "zone", stepValue (3, 4)); p.v (mi, "repeats", 0.7f); p.v (mi, "halo", 0.6f); p.v (mi, "mix", 0.6f); p.v (cr, "size", 0.9f); p.v (cr, "decay", 0.85f); p.v (cr, "mix", 0.6f);
                 p.f (cd, "tick", em, "trigA"); p.f (sg, "curve", si, "pitch", 0.15f); p.f (em, "a", sh, "cv1"); p.f (si, "out", sh, "in1"); p.f (sh, "out1", mi, "in"); p.f (mi, "out", cr, "in"); p.f (cr, "out", out, "in");
+                const int at = p.add ("atten", X3, 380); p.v (at, "amount", 0.3f); p.f (sg, "curve", at, "in"); p.f (at, "out", mi, "dial:halo");
                 break;
             }
             case 2:     // Glass Cathedral
@@ -333,6 +367,8 @@ namespace cfl
                 p.v (st, "colour", 0.3f); p.v (st, "crackle", 0.3f); p.v (st, "level", 0.4f); p.v (ti, "rate", 0.08f); p.v (su, "lo", 0.35f); p.v (su, "hi", 0.6f);
                 p.v (la, "mix", 1.0f); p.v (ca, "pitch", 0.5f + 7.0f / 48.0f); p.v (ca, "mix", 1.0f); p.v (ca, "fb", 0.6f); p.v (cr, "size", 0.85f); p.v (cr, "decay", 0.8f); p.v (cr, "mix", 0.55f);
                 p.f (st, "out", su, "in"); p.f (ti, "out", su, "dial:lo", 0.4f); p.f (su, "a", la, "in"); p.f (su, "c", ca, "in"); p.f (la, "out", mx, "a"); p.f (ca, "out", mx, "b"); p.f (su, "b", mx, "c"); p.f (mx, "out", cr, "in"); p.f (cr, "out", out, "in");
+                const int l = p.add ("tide", X0, 760), at = p.add ("atten", X1, 760), iv = p.add ("invert", X2, 760); p.v (l, "rate", 0.06f);
+                p.f (l, "out", at, "in"); p.f (at, "out", la, "dial:size", 0.5f); p.f (l, "out", iv, "in"); p.f (iv, "out", cr, "dial:decay", 0.3f);
                 break;
             }
             case 3:     // Hex Drums
@@ -344,6 +380,7 @@ namespace cfl
                 p.v (sc, "drive", 0.4f); p.v (sc, "char", 0.4f); p.v (sc, "mix", 0.5f); p.v (al, "low", 0.65f); p.v (al, "comp", 0.4f); p.v (sy, "thresh", 0.4f); p.v (sy, "ratio", 0.5f);
                 p.f (cd, "tick", be, "clock"); p.f (be, "gate", kick, "gate"); p.f (be, "gate", em, "trigA"); p.f (em, "a", kick, "pitch", 0.6f); p.f (be, "miss", fl, "ping"); p.f (st, "out", fl, "in");
                 p.f (kick, "out", ga, "in1"); p.f (fl, "out", ga, "in2"); p.f (ga, "main", sc, "in"); p.f (sc, "out", al, "in"); p.f (al, "out", sy, "in"); p.f (sy, "out", out, "in");
+                const int tl = p.add ("tide", X1, 760), at = p.add ("atten", X2, 760); p.v (tl, "rate", 0.1f); p.f (tl, "out", at, "in"); p.f (at, "out", sc, "dial:char", 0.7f);
                 break;
             }
             case 4:     // Wasp Nest
@@ -352,6 +389,7 @@ namespace cfl
                 p.v (ru, "len", 0.45f); p.pick (ru, "rate", 3); p.pick (ru, "dir", 2); p.pick (si, "wave", 3); p.v (si, "pitch", 0.4f); p.v (si, "level", 0.25f); p.v (si, "decay", 0.1f);
                 p.v (sc, "drive", 0.5f); p.v (sc, "char", 0.5f); p.v (la, "mix", 0.4f); p.v (la, "plexus", 0.85f); p.v (ti, "rate", 0.6f);
                 p.f (ru, "g1", si, "gate"); p.f (ru, "c1", si, "pitch", 0.7f); p.f (si, "out", sc, "in"); p.f (ti, "out", sc, "dial:char", 0.5f); p.f (sc, "out", la, "in"); p.f (la, "out", out, "in");
+                const int iv = p.add ("invert", X3, 420); p.f (ti, "out", iv, "in"); p.f (iv, "out", la, "dial:plexus", 0.5f);
                 break;
             }
             case 5:     // Machine Choir
@@ -362,6 +400,7 @@ namespace cfl
                 p.v (pa, "semi", 0.5f + 4.0f / 48.0f); p.v (pb, "semi", 0.5f + 7.0f / 48.0f); p.v (ga, "p1", 0.35f); p.v (ga, "p2", 0.5f); p.v (ga, "p3", 0.65f); p.v (cr, "mix", 0.4f);
                 p.f (mo, "gate", a, "gate"); p.f (mo, "pitch", a, "pitch", 0.3f); p.f (mo, "gate", b, "gate"); p.f (mo, "pitch", b, "pitch", 0.3f); p.f (mo, "gate", c, "gate"); p.f (mo, "pitch", c, "pitch", 0.3f);
                 p.f (b, "out", pa, "in"); p.f (c, "out", pb, "in"); p.f (a, "out", ga, "in1"); p.f (pa, "out", ga, "in2"); p.f (pb, "out", ga, "in3"); p.f (ga, "main", cr, "in"); p.f (cr, "out", out, "in");
+                const int t = p.add ("tide", X3, 760), at = p.add ("atten", X4, 760); p.v (t, "rate", 0.07f); p.f (t, "out", at, "in"); p.f (at, "out", cr, "dial:mix", 0.4f);
                 break;
             }
             case 6:     // Tape Ghost
@@ -370,6 +409,7 @@ namespace cfl
                 p.v (ca, "time", 0.55f); p.v (ca, "fb", 0.5f); p.v (ca, "pitch", 0.5f + 5.0f / 48.0f); p.v (ca, "mix", 0.4f); p.v (mi, "zone", stepValue (2, 4)); p.v (mi, "repeats", 0.5f); p.v (mi, "halo", 0.5f); p.v (mi, "mix", 0.4f);
                 p.v (la, "mix", 0.4f); p.v (ti, "rate", 0.07f);
                 p.f (in, "out", ca, "in"); p.f (ca, "out", mi, "in"); p.f (mi, "out", la, "in"); p.f (ti, "out", la, "dial:plexus", 0.5f); p.f (la, "out", out, "in");
+                const int t2 = p.add ("tide", X1, 420), iv = p.add ("invert", X2, 420); p.v (t2, "rate", 0.05f); p.f (t2, "out", ca, "dial:time", 0.15f); p.f (t2, "out", iv, "in"); p.f (iv, "out", mi, "dial:color", 0.3f);
                 break;
             }
             default:    // Breathing Machine
@@ -378,6 +418,7 @@ namespace cfl
                 const int sc = p.add ("scorch", X4, 190), al = p.add ("altar", X5, 190), sy = p.add ("scythe", X6, 190), out = p.add ("out", X6, 560);
                 p.pick (su, "mode", 1); p.v (mi, "repeats", 0.5f); p.v (mi, "mix", 0.6f); p.v (cr, "mix", 0.5f); p.v (cr, "decay", 0.6f); p.v (sc, "drive", 0.3f); p.v (al, "comp", 0.3f); p.v (sy, "thresh", 0.4f); p.v (sy, "ratio", 0.4f);
                 p.f (in, "out", su, "in"); p.f (su, "a", mi, "in"); p.f (su, "b", cr, "in"); p.f (mi, "out", mx, "a"); p.f (cr, "out", mx, "b"); p.f (in, "out", ho, "in"); p.f (ho, "level", sc, "dial:drive", 0.5f);
+                p.f (ho, "level", mi, "dial:mix", 0.4f);
                 p.f (mx, "out", sc, "in"); p.f (sc, "out", al, "in"); p.f (al, "out", sy, "in"); p.f (sy, "out", out, "in");
                 break;
             }

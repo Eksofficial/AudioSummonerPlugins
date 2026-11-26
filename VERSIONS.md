@@ -97,6 +97,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Conflagration 0.9.0: Atten and Invert, presets that use the dial inputs and route cleanly (2026-11-26; engine tested offline; the window compiled and drawn on Linux)
+- Atten and Invert: two tiny cards (120 x 66) that fit between modules. Atten turns a control or gate signal down (one dial); Invert turns it over (CV mode), or swaps on and off (Gate mode, a switch). Each has its own picture, a dial jack, and a jack each side.
+- Presets: 62 now (Solo Atten and Solo Invert added). Most showcases and all the long ones patch a Tide, Hound or Sigil into dials (Res, Fb, Size, Semi, Halo, Time, Rev, Lo, Thresh, Ratio, Fade, Mix, Character, Plexus, Color, Decay, Pan...), often through an Atten, and Invert makes opposite sweeps (two filters swept the other way, two pans, Plexus against Decay).
+- Layout: every preset's cards are placed so that no cable runs over a card and no cards overlap (a worked-out place for each, in `ConflagrationLayouts.h`, written by `tests/gen_layouts.cpp`; run `gen_layouts write <path>` after changing a preset, then `gen_layouts` to check: it must say 0 of N). Card sizes and jack places are now shared (`ConflagrationLayout.h`) between the window and the layouts. FIT can zoom out to 20 % for the long chains.
+- Why a Tide into the Cutoff CV jack and into the Cutoff dial differ: the jack is exponential, 2 to the power (CV x 2), so a full signal moves the cutoff two octaves either way; a cable into the dial adds to the dial's position (0 to 1, which spans about eight octaves, 80 Hz to 20 kHz) so the same signal sweeps about four times as far and flattens at the ends. A dial cable at amount 0.25 matches the jack.
+
 ### Conflagration 0.8.1: a second layer on every dial (2026-11-25; the window compiled and drawn on Linux)
 - Every dial has a thin gold ring just outside its orange arc, with a bead at its tip: where the dial is right now (what the sound hears), after a patched signal, a host Slot's automation and the glide. The orange arc stays where the dial is set. A dial with something patched into it also shows the current value as its number; the ring is brighter when it differs from the setting.
 

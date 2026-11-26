@@ -48,11 +48,13 @@ namespace cfl
         if (type == "mimic") return std::make_unique<MimicModule>();
         if (type == "canticle") return std::make_unique<CanticleModule>();
         if (type == "crypt") return std::make_unique<CryptModule>();
+        if (type == "atten") return std::make_unique<AttenModule>();
+        if (type == "invert") return std::make_unique<InvertModule>();
         if (type == "sunder") return std::make_unique<SunderModule>();
         return nullptr;
     }
     inline std::vector<std::string> moduleTypes()
     {
-        return { "input", "out", "return", "filter", "drive", "tide", "hound", "bones", "relics", "candle", "morse", "beads", "vigil", "offering", "static", "stair", "echo", "reverb", "pitch", "siren", "ember", "shroud", "gathering", "bell", "runes", "sigil", "altar", "scythe", "scorch", "labyrinth", "mimic", "canticle", "crypt", "sunder" };
+        return { "input", "out", "return", "filter", "drive", "tide", "hound", "bones", "relics", "candle", "morse", "beads", "vigil", "offering", "static", "stair", "echo", "reverb", "pitch", "siren", "ember", "shroud", "gathering", "bell", "runes", "sigil", "altar", "scythe", "scorch", "labyrinth", "mimic", "canticle", "crypt", "sunder", "atten", "invert" };
     }
 }

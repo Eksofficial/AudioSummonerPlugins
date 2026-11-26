@@ -4,6 +4,7 @@
 
 #include "ConflagrationRack.h"
 #include "ConflagrationPresets.h"
+#include "ConflagrationLayouts.h"
 
 namespace cfl
 {
@@ -236,7 +237,7 @@ namespace cfl
     }
     inline int defaultStarter() { return (int) soloList().size(); }              // First Light
 
-    inline bool loadStarter (Graph& g, int which)
+    inline bool loadStarterRaw (Graph& g, int which)
     {
         const int ns = (int) soloList().size(), nc = (int) classicList().size();
         if (which < 0) which = 0;
@@ -244,5 +245,22 @@ namespace cfl
         if (which < ns + nc) return loadClassic (g, which - ns);
         Graph::Batch batched (g); g.removeAll();
         return loadCreative2 (g, which - ns - nc);
+    }
+
+    // the places of a preset's cards, worked out so no cable runs over a card (tests/gen_layouts.cpp writes ConflagrationLayouts.h)
+    inline void applyLayout (Graph& g, int which)
+    {
+        const auto& all = presetLayouts();
+        if (which < 0 || which >= (int) all.size()) return;
+        const auto ids = g.ids();
+        if (all[(size_t) which].size() != ids.size()) return;
+        for (size_t i = 0; i < ids.size(); ++i) g.setPos (ids[i], all[(size_t) which][i].first, all[(size_t) which][i].second);
+    }
+    inline bool loadStarter (Graph& g, int which)
+    {
+        Graph::Batch batched (g);
+        const bool ok = loadStarterRaw (g, which);
+        applyLayout (g, which);
+        return ok;
     }
 }

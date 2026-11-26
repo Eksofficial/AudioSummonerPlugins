@@ -11,6 +11,7 @@
 
 #include "ConflagrationProcessor.h"
 #include "SkRite.h"
+#include "ConflagrationLayout.h"
 #include <map>
 
 //==============================================================================
@@ -98,7 +99,7 @@ private:
     int hitCard (juce::Point<float> w, bool& inHeader) const;
     int hitFuse (juce::Point<float> w) const;
     // the two modules with something to draw on: Runes (a grid of steps) and Sigil (a curve)
-    static float widgetHeight (const std::string& type) { return type == "morse" ? 24.0f : type == "runes" ? 84.0f : type == "sigil" ? 76.0f : 0.0f; }
+    static float widgetHeight (const std::string& type) { return cfl::lay::widgetHeight (type); }
     juce::Rectangle<float> widgetRect (int id) const;
     bool hitWidget (juce::Point<float> w, int& id) const;
     void drawWidget (juce::Graphics&, int id);
@@ -108,6 +109,7 @@ private:
 
     // drawing
     void drawCard (juce::Graphics&, int id);
+    void drawCompact (juce::Graphics&, int id);
     void drawDial (juce::Graphics&, juce::Point<float> c, float norm, const juce::String& value, const juce::String& label, bool hot, bool lit, bool choice, float tick, float curNorm, bool patched) const;
     void drawToggle (juce::Graphics&, juce::Point<float> c, bool on, const juce::String& word, const juce::String& label, bool hot, float tick) const;
     void drawScope (juce::Graphics&, int id, juce::Rectangle<float> box);

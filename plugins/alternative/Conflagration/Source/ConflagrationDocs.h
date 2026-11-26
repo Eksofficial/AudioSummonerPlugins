@@ -41,6 +41,8 @@ namespace cfl
             { "vigil",    "Ducks its input while a key sound is loud, and opens again after a hold." },
             { "offering", "Four inputs in one, with a tithe sent to a second output." },
             { "sunder",   "Splits one sound in three: lows, mids and highs; or hits and body; or loud and quiet. They add back to the original." },
+            { "atten",    "A tiny attenuator for a control or gate signal: turn it down on its way. Fits between modules." },
+            { "invert",   "A tiny inverter: a control signal turned over; in Gate mode, on becomes off. Fits between modules." },
             { "gathering", "A four channel mixer: level and balance, two sends, two returns." },
             { "labyrinth", "Eight delay lines that tangle: with the Plexus down they are separate echoes, with it up they are one reverb." },
             { "mimic", "A stereo repeater in four zones, from a plucked-string ring to a ten second loop. Skew, halo, color, and a reverse." },
@@ -95,6 +97,8 @@ namespace cfl
             { "canticle", { "The echo time, 7 ms to 1.7 s. A clock patched in locks it to the beat.", "How many repeats.", "Moves every repeat up or down, two octaves either way. A control on Pitch CV adds up to an octave.", "How much is heard.", "On: the echo holds and plays on, shifting each time round.", "Pushes the feedback into saturation.", "How dark the repeats are." } },
             { "crypt", { "From a coffin to the heavens.", "How long it lasts. All the way up is forever.", "Time before the reverb starts, 7 to 500 ms.", "Plays the tail backwards: it swells into the sound.", "How quickly the highs die.", "How much the lines wobble: chorus, doppler, shimmer.", "Down: warm and dark. Up: thin and bright.", "How much is heard." } },
             { "sunder",   { "Freq splits by pitch, Hits by attack (hits and body), Loud by level (loud and quiet).", "Where the lows end (Freq mode).", "Where the highs begin (Freq mode).", "Hits: how easily a hit is found. Loud: where loud begins." } },
+            { "atten",    { "How much of the signal gets through, 0 to all." } },
+            { "invert",   { "CV turns the signal over (up becomes down); Gate swaps on and off." } },
         };
         auto it = m.find (type);
         if (it == m.end() || i < 0 || i >= (int) it->second.size()) return {};
@@ -123,7 +127,7 @@ namespace cfl
             { "scorch.in", "The sound to burn." }, { "scorch.drive", "Adds to the Drive dial." }, { "canticle.in", "The sound to echo." }, { "canticle.clock", "Locks the echo to a beat." }, { "canticle.pitch", "Moves every repeat: 1.0 is an octave." },
             { "mimic.in", "The sound to repeat." }, { "mimic.clock", "Locks the repeats to a beat." }, { "crypt.in", "The sound to put in the crypt." }, { "labyrinth.in", "The sound to tangle." },
             { "altar.in", "The sound to shape." }, { "sunder.in", "The sound to split." }, { "gathering.retA", "Comes back to the mix, as if from Send A." }, { "gathering.retB", "Comes back to the mix, as if from Send B." },
-            { "out.in", "What you hear." },
+            { "out.in", "What you hear." }, { "atten.in", "A control or gate signal to turn down." }, { "invert.in", "A control or gate signal to turn over." },
         };
         auto it = m.find (type + "." + port);
         return it == m.end() ? std::string() : std::string (it->second);

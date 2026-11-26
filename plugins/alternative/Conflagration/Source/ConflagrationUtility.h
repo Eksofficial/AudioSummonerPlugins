@@ -377,4 +377,32 @@ namespace cfl
         std::atomic<float> pts[kPts]; std::atomic<float> touchY { 0.5f }; std::atomic<bool> touchDown { false }; std::atomic<double> uiPhase { 0.0 };
         double phase = 0.0, y = 0.5; bool running = false, prevTrig = false;
     };
+
+    //==========================================================================
+    // Atten and Invert: two tiny cards for between modules. Atten turns a control or gate signal down; Invert turns it over (a gate becomes its opposite).
+    class AttenModule : public Module
+    {
+    public:
+        const char* type() const override { return "atten"; }
+        const char* title() const override { return "Atten"; }
+        std::vector<PortDef> ins() const override { return { { "in", "In", Sig::Control } }; }
+        std::vector<PortDef> outs() const override { return { { "out", "Out", Sig::Control } }; }
+        std::vector<ParamDef> params() const override { return { { "amount", "Amount", 0.5f } }; }
+        void process (const Context&, const Val* in, Val* out) override { out[0] = { in[0].l * param (0), 0.0 }; }
+    };
+
+    class InvertModule : public Module
+    {
+    public:
+        const char* type() const override { return "invert"; }
+        const char* title() const override { return "Invert"; }
+        std::vector<PortDef> ins() const override { return { { "in", "In", Sig::Control } }; }
+        std::vector<PortDef> outs() const override { return { { "out", "Out", Sig::Control } }; }
+        static inline const char* const kModes[2] = { "CV", "Gate" };
+        std::vector<ParamDef> params() const override { return { { "mode", "Mode", 0.25f, kModes, 2 } }; }
+        void process (const Context&, const Val* in, Val* out) override
+        {
+            out[0] = { stepOf (param (0), 2) == 1 ? (in[0].l > 0.5 ? 0.0 : 1.0) : -in[0].l, 0.0 };     // CV: turned over; Gate: on becomes off
+        }
+    };
 }
