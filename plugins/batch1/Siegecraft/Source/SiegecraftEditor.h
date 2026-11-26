@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 
 #include "SiegecraftProcessor.h"
 #include "SkUI.h"
@@ -68,6 +69,7 @@ private:
     SiegecraftProcessor& typed;
     SiegeMap map;
     sk::ui::Row* waveRow = nullptr;
+    std::array<float, 6> cardGlow {};   // THE LINES lights when a regiment acts, THE HOST with the drums, horns and roar, THE SPOILS while the limiter takes level off
     juce::Component* gearButton = nullptr;
     juce::Component* soundsButton = nullptr;
     juce::Component::SafePointer<juce::CallOutBox> soundsBox;

@@ -57,6 +57,7 @@ namespace sgc
             float lx = 0, ly = 0, heading = 0, tide = 0;   // where you are on your route, and the tide
             int flow = 1, phase = phMelee;                  // Battle Flow and where the wave is
             float phaseU = 0, drum = 0, horn = 0, roar = 0; // how far through the wave; drum, horn and roar activity
+            float limGr = 0;   // the limiter's gain reduction in dB (>= 0), for the output block's light
         };
 
         //======================================================================
@@ -275,6 +276,7 @@ namespace sgc
                 vw.slotFlag[(size_t) s] = meta (s, 0) > 64.0f ? (unsigned char) std::lround (std::min (2.0f, std::max (0.0f, meta (s, 2)))) : 0;
             }
             for (int s = 0; s < SLOTS; ++s) vw.slotWarn[(size_t) s] = prep.get (s).warn;
+            vw.limGr = (float) std::max (0.0, -20.0 * std::log10 (std::max (limiter.gainReduction(), 1.0e-6)));
             vw.surge = (float) surge;
             vw.intensityNow = (float) iNow;
             for (int u = 0; u < kUnits; ++u) vw.pulse[(size_t) u] = (float) pulse[(size_t) u];

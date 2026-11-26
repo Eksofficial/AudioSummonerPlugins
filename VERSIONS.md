@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
 | Beastiary | 1.19.0 | Lich | 1.21.3 |
-| Siegecraft | 2.5.4 |  |  |
+| Siegecraft | 2.6.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.18.2 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
@@ -96,6 +96,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Siegecraft 2.6.0: the Spoils is the output block, a colour for each card, cards that light up (2026-11-26; drawn on Linux; not heard)
+- THE SPOILS: the Ceiling row on a frosted-glass block with the limiter's light and its gain reduction in dB. No peak meter (the limiter holds the level).
+- Each card has its own tint, an arc of hues round Siegecraft's crimson (magenta on THE LINES to amber on THE SPOILS), on the card's border, numeral, dials, sliders and values. THE LINES lights when a regiment acts, THE HOST with the drums, horns and roar, THE SPOILS while the limiter takes level off.
+- Not done from the proposal: Reverb and Decay moved off THE FIELD (THE SPOILS has no room left for two rows beside the output block) and a large Fury ring on the plate (THE FURY card already has Fury as its dial, and the plate's gauge there shows the live intensity, which is another thing).
+- Same sound (33 reference renders identical); host test 554 checks, 0 failed; pluginval 10 in process passes. UI check at the default size reads two row labels (Haze, Ceiling) at 10.6 px against 11: drawn at the same font size as their neighbours (the checker's ink threshold loses the top of the label on a tinted or glass background); at the 0.7x minimum all text is under 11 px (kit-wide).
 
 ### Siegecraft 2.5.4: Build From Input and the toggles restore, a bad input sample is dropped (2026-11-26; tested in process and offline on synthetic signals; not heard)
 - Traits `kSnapToggles` and `kSanitizeInput` on. Before: pluginval strictness 10 failed "Build From Input not restored on setStateInformation" (a host writing a fractional value left the switch between 0 and 1). After: pluginval 10 in process passes; host test 554 checks, 0 failed. Sound with normal input is bit for bit the same (33 reference renders identical, made with the sound bank the scan loads, not your recordings).

@@ -1,4 +1,5 @@
 #include "SiegecraftEditor.h"
+#include "SkOutputStrip.h"
 #include "SkBank.h"
 #include "SkFolderUI.h"
 #include "SiegecraftFolder.h"
@@ -961,6 +962,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
                                                                                { drawArt (which, g, box, proc); });
     };
 
+    setCardAccents (sk::ui::arcAccents (skc::brass, 6));   // each card its own tint, an arc of hues round Siegecraft's crimson
     wideCard (0, "THE LINES", "who stands where", art (0));
     dial (0, pWall, "Shield Wall", d);
     row (0, pArchers, "Archers");
@@ -996,7 +998,11 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     wideCard (0, "THE SPOILS", "what you carry off", art (5));
     dial (0, pLevel, "Battle Level", d);
     row (0, pDry, "Dry");
-    row (0, pCeiling, "Ceiling");
+    {   // the output block: the Ceiling row and the limiter's light (no meter: the limiter holds the level), on glass
+        auto os = std::make_unique<sk::ui::OutputStrip> (typed, pCeiling, [this] { sgc::Dsp::View v; return typed.copyView (v) ? v.limGr : 0.0f; });
+        os->setMeterShown (false); os->setStacked (true); os->setGlass (true);
+        custom (0, std::move (os), 54);
+    }
 
     finish();
 }
@@ -1024,6 +1030,15 @@ void SiegecraftEditor::tick()
 {
     // (Wave Length only matters in Waves)
     if (waveRow != nullptr) waveRow->setDimmed (proc.getParam (pFlow) < 0.5f, "Endless");
+    // the cards that have something going on light up, easing in and out
+    sgc::Dsp::View v; const bool have = typed.copyView (v);
+    float act = 0.0f; if (have) for (float p : v.pulse) act = juce::jmax (act, p);
+    const float target[6] = { have ? juce::jlimit (0.0f, 1.0f, act) : 0.0f, 0.0f, have ? juce::jlimit (0.0f, 1.0f, juce::jmax (v.drum, juce::jmax (v.horn, v.roar))) : 0.0f, 0.0f, 0.0f, (have && v.limGr > 0.1f) ? 1.0f : 0.0f };
+    for (int i = 0; i < 6; ++i)
+    {
+        cardGlow[(size_t) i] += (target[i] - cardGlow[(size_t) i]) * 0.3f;
+        setCardGlow (0, i, cardGlow[(size_t) i] < 0.02f ? 0.0f : cardGlow[(size_t) i]);
+    }
 }
 
 void SiegecraftEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
