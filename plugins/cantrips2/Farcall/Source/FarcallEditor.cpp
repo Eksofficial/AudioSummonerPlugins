@@ -96,6 +96,7 @@ namespace
         std::array<juce::Component*, 8> all() { return { &closest, &doppler, &ground, &scatter, &match, &phones, &lfe, &lock }; }
         void timerCallback() override
         {
+            closest.setDimmed (juce::roundToInt (proc.getParam (pMotion)) == 0, "needs a Motion");   // Closest is where Approach, Recede and Pass By end
             const bool surround = proc.getOutputMode() >= 2;
             lfe.setDimmed (! surround, "5.1 / 7.1 only");
             phones.setAlpha (surround ? 0.4f : 1.0f);
@@ -522,14 +523,14 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
     wideCard (0, "II WHAT'S BETWEEN", "the wall, the gap", art (1));
     dial (0, pAmount, "Amount", 46);
     row (0, pOpening, "Opening");
-    row (0, pBody, "Barrier Body");
+    bodyRow = row (0, pBody, "Barrier Body");
 
     wideCard (0, "III WHAT HEARS IT", "the place, the haunting", art (2));
     row (0, pRoom, "Room");
-    row (0, pHEchoes, "Echoes");
-    row (0, pHWhispers, "Whispers");
-    row (0, pHPresence, "Presence");
-    row (0, pHWeather, "Weather");
+    echoRow = row (0, pHEchoes, "Echoes");
+    whisperRow = row (0, pHWhispers, "Whispers");
+    presenceRow = row (0, pHPresence, "Presence");
+    weatherRow = row (0, pHWeather, "Weather");
     row (0, pJitter, "Jitter");
 
     wideCard (0, "IV OUTPUT", "what leaves", [pv] (juce::Graphics& g, juce::Rectangle<float> box) { artOutput (g, box, pv); });
@@ -558,6 +559,11 @@ void FarcallEditor::tick()
         outGlow  += (((have && v.limGr > 0.1f) ? 1.0f : 0.0f) - outGlow) * 0.3f;
         setCardGlow (0, 0, moveGlow < 0.02f ? 0.0f : moveGlow);
         setCardGlow (0, 3, outGlow < 0.02f ? 0.0f : outGlow);
+    }
+    {   // controls with no effect while their switch is off say so (the scan found them: Barrier Body behind no barrier, the four haunting levels with Haunted Off)
+        const bool haunted = juce::roundToInt (typed.getParam (pHaunt)) > 0, barrier = juce::roundToInt (typed.getParam (pBarrier)) > 0;
+        if (bodyRow != nullptr) bodyRow->setDimmed (! barrier, "needs a Barrier");
+        for (auto* r : { echoRow, whisperRow, presenceRow, weatherRow }) if (r != nullptr) r->setDimmed (! haunted, "needs Haunted");
     }
     if (goButton == nullptr || ! map.hasView()) return;
     static const char* const kMotionWord[] = { "GO", "APPROACH >", "RECEDE >", "PASS BY >" };

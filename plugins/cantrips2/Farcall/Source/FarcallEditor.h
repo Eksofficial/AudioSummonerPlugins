@@ -57,5 +57,6 @@ private:
     FarcallMap map;
     juce::Component* gearButton = nullptr;
     sk::ui::TextButton* goButton = nullptr;
+    sk::ui::Row *bodyRow = nullptr, *echoRow = nullptr, *whisperRow = nullptr, *presenceRow = nullptr, *weatherRow = nullptr;   // greyed while their switch is off
     float moveGlow = 0.0f, outGlow = 0.0f;   // card I lights while the sound moves, card IV while the limiter takes level off
 };

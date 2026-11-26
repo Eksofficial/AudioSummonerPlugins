@@ -382,7 +382,7 @@ namespace fcl
             const int bar = std::max (0, std::min (5, (int) std::lround (P (pBarrier))));
             const double a = std::pow (P (pAmount) * 0.01, 1.7);   // builds slowly, bites at the top
             const double goal[kBar] = { bar == 1 ? 1.0 : 0.0, bar == 2 ? 1.0 : 0.0, bar == 3 ? 1.0 : 0.0, bar == 4 ? 1.0 : 0.0, bar == 5 ? 1.0 : 0.0 };
-            for (int i = 0; i < kBar; ++i) pw[(size_t) i] += (goal[i] - pw[(size_t) i]) * (snap ? 1.0 : 0.15);
+            for (int i = 0; i < kBar; ++i) pw[(size_t) i] += (goal[i] - pw[(size_t) i]) * (snap ? 1.0 : 0.05);
 
             const double lnOpen = std::log (20000.0);
             double lnC = lnOpen;
@@ -434,7 +434,7 @@ namespace fcl
                 const double lossDb = -(10.0 * std::log10 (std::max (1.0e-9, lin)));
                 const double frac = std::min (1.0, body * 1.7) * std::min (1.0, pw[0] + pw[1] + pw[2] + pw[3] + pw[4]);   // Open is left alone
                 const double tgt = sk::clampd (lossDb * frac + (CA + CB * dShare) * frac + (1.4 * (1.0 - 0.85 * a) * pw[1] + 2.7 * pw[4]) * dShare * frac - 1.4 * pw[1] * (1.0 - dShare) * frac, -8.0, 16.0);
-                bodyG += (sk::dbToLin (tgt) - bodyG) * (snap ? 1.0 : 0.15);
+                bodyG += (sk::dbToLin (tgt) - bodyG) * (snap ? 1.0 : 0.05);
             }
             dirG = dg * sk::dbToLin (barDb);
             // the place is always there, so its share grows as the direct sound falls
@@ -533,7 +533,7 @@ namespace fcl
         void controlMaterial()
         {
             const auto P = [this] (int i) { return (double) prm[(size_t) i]; };
-            const double k = snap ? 1.0 : 0.15;
+            const double k = snap ? 1.0 : 0.05;
             const int mi = std::max (0, std::min (6, (int) std::lround (P (pMaterial))));
             const double op = sk::clampd (P (pOpening) * 0.01, 0.0, 1.0);
             const double occ = sk::clampd (P (pAmount) * 0.01, 0.0, 1.0);
@@ -590,7 +590,7 @@ namespace fcl
             const double whHz = sk::clampd ((2900.0 - 1800.0 * op) / std::sqrt (1.0 + 0.015 * thickCm), 550.0, 4800.0);
             mc[0].hp.highpass (sr, hpHz, 0.85);
             mc[0].bp.bandpass (sr, whHz, 7.5 - 5.7 * op);
-            gC = std::pow (op, 0.85) * 0.8;
+            gC = std::pow (openW, 0.85) * 0.8;   // (the smoothed opening: the leak fades in with the filters, it does not step)
             copyMat();
             // Woodworth: the far ear hears it later
             const double th = sk::clampd (sideNow, -1.0, 1.0) * 1.2;
@@ -608,7 +608,7 @@ namespace fcl
             }
             const double lossDb = -10.0 * std::log10 (std::max (1.0e-9, pOut / pIn));
             const double gT = sk::dbToLin (sk::clampd (lossDb - 0.5 * occ, -6.0, 18.0));
-            matG += (gT - matG) * (snap ? 1.0 : 0.15);
+            matG += (gT - matG) * (snap ? 1.0 : 0.05);
         }
 
         //======================================================================

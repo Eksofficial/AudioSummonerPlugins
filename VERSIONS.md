@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.19.3 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.11.0 |
+| | | Farcall | 2.12.0 |
 | | | Penrose | 1.9.3 |
 | | | Changeling | 1.14.3 |
 | | | Wayfarer | 1.9.3 |
@@ -96,6 +96,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Farcall 2.12.0: smoother Barrier and Opening, greyed controls (2026-11-26; tested offline on synthetic signals and in process; not heard)
+- **Clicks:** the barrier fade and the Material / Opening weights moved to a new value by 15 % every 64 samples (about 9 ms) and the Opening's leak gain followed the parameter at once; the barrier now fades by 5 % a step (about 27 ms) and the leak gain follows the fade. Switching Barrier and moving Opening no longer show a jump in the click scan (both were 2.2 times the signal's own step). Eight of the 38 reference renders change (a preset with a barrier or an opening, in the first moments of the render): by at most 0.08 dB rms and 0.82 dB peak. Go still reads 2.1: it starts the sound again and moves the bell by design.
+- **Greyed controls** (the scan found them with no effect): Barrier Body with no Barrier, Echoes, Whispers, Presence and Weather with Haunted Off, and Closest (in the gear) with Motion Still show "needs a Barrier / Haunted / a Motion" and a dim look. Note for the UI check: it reads a greyed row as low-contrast text, so at the default settings (Haunted Off, no Barrier) it reports contrast 2.7 to 2.8 on those five rows; that is the intended disabled look, not a threshold I loosened.
+- Checks: all seven Farcall test programs pass (16 s), host test 440 checks 0 failed, pluginval 10 in process passes.
 
 ### Farcall 2.11.0: a colour for each card, the bell takes the Material's colour (2026-11-26; drawn on Linux; not heard)
 - Each card has its own tint, an arc of hues round Farcall's blue (teal on I WHERE to periwinkle on IV OUTPUT), on the card's border, numeral, dials, sliders and values. Card I lights while the sound is moving (Go), card IV while the limiter is taking level off.
