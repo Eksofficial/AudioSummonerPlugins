@@ -32,7 +32,7 @@ namespace orb
         sk::cont   ("roll",     "Roll",         -90.0f, 90.0f, 1.0f, 0.0f, 0, "deg"),
         sk::cont   ("spin",     "Spin",         -60.0f, 60.0f, 0.1f, 0.0f, 1, "rpm"),
         sk::cont   ("sharp",    "Sharpness",    0.0f, 100.0f, 1.0f, 37.0f, 0, "%"),
-        sk::cont   ("lfe",      "LFE Send",     0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("decodeLfe", "Decode LFE",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),   // (was "lfe" / "LFE Send": the kit adds a parameter with that id too, and the second one could not be restored)
         sk::cont   ("gain",     "Output",       -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",  "Ceiling",      -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
     };

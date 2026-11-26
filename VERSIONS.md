@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | |  |  |
 | | | Atlas | 1.11.2 |
 | | | Cataclysm | 1.7.3 |
-| | | Orbit | 1.0.3 |
+| | | Orbit | 1.1.0 |
 | | | Gallows | 1.0.1 |
 | | | Conflagration | 0.4.0 |
 | | | Thalassa | 1.1.0 |
@@ -97,8 +97,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
-### Toggles restore, a bad input sample is dropped: Canopy 1.7.3, Cataclysm 1.7.3, Coven 1.7.4, Exorcist 1.6.4, Herald 1.4.4, Masquerade 1.10.4, Orbit 1.0.3, Slumber 0.13.4, Gauntlet 1.15.4, Portal 1.18.3, Legion 3.6.3, Liturgy 1.13.4, Changeling 1.14.4, Dwindling 1.6.3, Reaver 1.10.2, Shellshock 1.0.3 (2026-11-26; checks in progress, results to follow in this entry; not heard)
-- Traits `kSnapToggles` and `kSanitizeInput` on, as in Castbound 1.15.4, Beastiary 1.16.4, Farcall 2.9.4 and Siegecraft 2.5.4. pluginval strictness 10 failed "not restored on setStateInformation" for Cataclysm (3), Coven, Slumber (3), Gauntlet (4), Legion (2) and Dwindling, and the toggles of the others were only passing by luck; a NaN or infinite input sample stayed in Cataclysm, Coven, Exorcist, Herald, Portal and Liturgy until the host re-prepared them. Sound with normal input is unchanged.
+### Orbit 1.1.0: its own LFE parameter no longer shares the kit's id (2026-11-26; tested in process; not heard)
+- Orbit declared a parameter with the id `lfe` ("LFE Send") while the kit adds one with the same id: two parameters with one id, so the second never restored (pluginval strictness 10 failed "LFE Send not restored", host test 2 checks). Orbit's own is now `decodeLfe`, "Decode LFE" (the window row still says "LFE send"). Parameter renamed before any release: a saved Orbit session loses that one value (default 0). Host test 254 checks, 0 failed; pluginval passes; 19 reference renders identical.
+
+### Toggles restore, a bad input sample is dropped: Canopy 1.7.3, Cataclysm 1.7.3, Coven 1.7.4, Exorcist 1.6.4, Herald 1.4.4, Masquerade 1.10.4, Orbit 1.1.0, Slumber 0.13.4, Gauntlet 1.15.4, Portal 1.18.3, Legion 3.6.3, Liturgy 1.13.4, Changeling 1.14.4, Dwindling 1.6.3, Reaver 1.10.2, Shellshock 1.0.3 (2026-11-26; tested in process and offline on synthetic signals; not heard)
+- Traits `kSnapToggles` and `kSanitizeInput` on, as in Castbound 1.15.4, Beastiary 1.16.4, Farcall 2.9.4 and Siegecraft 2.5.4. pluginval strictness 10 failed "not restored on setStateInformation" for Cataclysm (3), Coven, Slumber (3), Gauntlet (4), Legion (2) and Dwindling, and the toggles of the others were only passing by luck; a NaN or infinite input sample stayed in Cataclysm, Coven, Exorcist, Herald, Portal and Liturgy until the host re-prepared them. Sound with normal input is unchanged. Checks on each of the 16: host test (state restore of every parameter, whole steps, a NaN and an Inf input into the real processor) 0 failed, 284 to 1394 checks each; pluginval strictness 10 in process passes.
 
 ### Siegecraft 2.7.0: Reverb Decay and Dry glide (2026-11-26; tested offline on synthetic signals and in process; not heard)
 - **Clicks:** a new Reverb Decay (or the damping that follows Haze) reached the reverb's feedback at once, which steps a ringing tail (4.7 times the signal's own step in the click scan); it now glides over about 20 ms a step in 32-sample steps. Dry followed the parameter at once; it now follows over about 7 ms. Reverb Decay no longer shows a jump; Dry still reads 2.5 because switching it on adds your (steady, loud) input to a quiet battle, which is a real change in the signal, not a step. Sound at rest is bit for bit the same (33 reference renders identical, made with the scan's sound bank).
