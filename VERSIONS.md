@@ -62,7 +62,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Coven | 1.7.4 |
 | | | Masquerade | 1.10.4 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.10.2 |
+| | | Reaver | 1.10.3 |
 | | | Revenant | 1.9.3 |
 | | | Slumber | 0.13.4 |
 | | | Canopy | 1.7.3 |
@@ -76,12 +76,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
 | | | Dwindling | 1.6.3 |
-| | | Shellshock | 1.0.3 |
+| | | Shellshock | 1.0.4 |
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.6.3 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.7.3 |
+| | | Cataclysm | 1.7.4 |
 | | | Orbit | 1.1.0 |
 | | | Gallows | 1.0.1 |
 | | | Conflagration | 0.4.0 |
@@ -96,6 +96,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Cataclysm 1.7.4, Reaver 1.10.3, Shellshock 1.0.4: gains glide instead of stepping (2026-11-26; tested offline on synthetic signals and in process; not heard)
+- **Cataclysm:** Output, Bass, Sub, Dry, Width and Cavern followed the parameter at once, which stepped the bass (Output 27.6 times the signal's own step in the click scan, Width 4.3, Sub 3.3, Bass 2.6); they now glide over about 7 ms. Output still reads 2.6 (a large gain change is a large change). Top Cut (4.4) and Type (3.8) still step: a filter and a choice that switches the whole voice; they need a decision, not a smoother. The 46 reference renders are identical.
+- **Reaver:** Mix (2.7) and Output (4.7) glide over about 7 ms and no longer show a jump. Four of the 41 reference renders change by 0.02 dB rms. Start X, Start Offset, Tempo Sync and Trigger (7 to 21) are swing-path settings that move the swing while it runs, by design; Doppler (4.3) is a pitch effect of that. Not changed.
+- **Shellshock:** Mix glides over about 7 ms (2.2, no jump now). The 20 reference renders are identical.
+- Checks: host test 794, 500 and 344 checks, 0 failed; pluginval 10 in process passes; `t_cataclysm` and `t_reaver` pass; `shellshock_test` passes alone (it printed "too slow" once while three tests ran at once on four cores: a timing check, not a result).
+- Not fixed in the other plugins, all choice or mode switches or path changes that would need a redesign: Dwindling Mode (14), Changeling Look-ahead (6.7: it changes the latency), Exorcist Listen (4.9: already glides, at control rate), Liturgy Crush (3.8: control-rate steps), Gauntlet Filter Type (2.5).
 
 ### Orbit 1.1.0: its own LFE parameter no longer shares the kit's id (2026-11-26; tested in process; not heard)
 - Orbit declared a parameter with the id `lfe` ("LFE Send") while the kit adds one with the same id: two parameters with one id, so the second never restored (pluginval strictness 10 failed "LFE Send not restored", host test 2 checks). Orbit's own is now `decodeLfe`, "Decode LFE" (the window row still says "LFE send"). Parameter renamed before any release: a saved Orbit session loses that one value (default 0). Host test 254 checks, 0 failed; pluginval passes; 19 reference renders identical.

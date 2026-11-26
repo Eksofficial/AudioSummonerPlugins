@@ -40,7 +40,7 @@ namespace rvr
 
         void prepare (double sampleRate)
         {
-            sr = sampleRate;
+            sr = sampleRate; mixPrimed = false;
             spatial.prepare (sr); bus.n = spatial.channels();
             lim.prepare (sr, 1.5, 80.0, true);
             for (auto& r : ring) r.init ((int) (sr * 0.06) + 64);
@@ -147,18 +147,19 @@ namespace rvr
             ol = softClip (ol * g); orr = softClip (orr * g);          // big settings stack up: past 1 the wet bends toward 2 and never beyond
             gate.v += gate.step;
 
-            const double dryW = 1.0 - mixT;
-            const double yl = (inL * dryW + ol * mixT) * outGain, yr = (inR * dryW + orr * mixT) * outGain;
+            mixS += (mixT - mixS) * 0.0033; outS += (outGain - outS) * 0.0033;   // Mix and Output glide to a new setting (about 7 ms): a jump stepped the sound
+            const double dryW = 1.0 - mixS;
+            const double yl = (inL * dryW + ol * mixS) * outS, yr = (inR * dryW + orr * mixS) * outS;
             out[0] = std::isfinite (yl) ? yl : 0.0; out[1] = std::isfinite (yr) ? yr : 0.0;
             for (int k = 2; k < 8; ++k) out[k] = 0.0;      // the host's other channels: silent (stereo)
             if (outMode == sk::OutMode::surround51 || outMode == sk::OutMode::surround71)
             {
-                const double wet = (ol + orr) * 0.70710678 * mixT * outGain;
+                const double wet = (ol + orr) * 0.70710678 * mixS * outS;
                 sk::Pan tgt; spatial.place (tgt, std::atan2 (curX, curY), 0.0, 1.0, 0.0);   // 0 = front, + = right
                 sk::approach (curPan, tgt, 0.002, bus.n);
                 spatial.begin (bus);
                 bus.add (wet, curPan);
-                bus.dryL = inL * dryW * outGain; bus.dryR = inR * dryW * outGain;
+                bus.dryL = inL * dryW * outS; bus.dryR = inR * dryW * outS;
                 double o8[8]; spatial.render (bus, o8);
                 for (int k = 0; k < 8; ++k) out[k] = std::isfinite (o8[k]) ? o8[k] : 0.0;
             }
@@ -243,6 +244,7 @@ namespace rvr
             startOff = sk::clampd (prm[pPos] * 0.01, 0.0, 0.95);
             holdS = prm[pHold] * 0.001;
             mixT = prm[pMix] * 0.01; outGain = sk::dbToLin (prm[pOutput]);
+            if (! mixPrimed) { mixS = mixT; outS = outGain; mixPrimed = true; }
             lim.setCeiling (sk::dbToLin (prm[pCeiling]));
             updatePathPeak();
             // crossovers: complementary (low = LR4 low-pass, high = LR4 high-pass of the rest), so the bands add back to the input
@@ -438,7 +440,7 @@ namespace rvr
         double lastLow = 0, lastHigh = 0, whipAmt = 0, flutter = 1.0, pathPeak = 25.0;
         sk::Limiter lim;
         sk::Spatial spatial; sk::Bus bus; sk::Pan curPan; sk::OutMode outMode = sk::OutMode::stereo;
-        double startOff = 0.0, u = 0.0, phaseT = 0.0, curX = 0, curY = 0, prevX = 0, prevY = 0, speedSm = 0, hostBpm = 120.0, sensT = 0.5, holdS = 0.25, mixT = 1.0, outGain = 1.0;
+        double startOff = 0.0, u = 0.0, phaseT = 0.0, curX = 0, curY = 0, prevX = 0, prevY = 0, speedSm = 0, hostBpm = 120.0, sensT = 0.5, holdS = 0.25, mixT = 1.0, outGain = 1.0, mixS = 1.0, outS = 1.0; bool mixPrimed = false;
         double lvl = 0.0, hitPulse = 0.0;
         int tick = 0, holdLeft = 0, swing = 0, trigger = -1, divIx = 2, swings = 0, combo = 0;
         double sinceSwing = 1.0e9, fatState = 0.0, mom = 0.0, fat = 0.0, tScale = 1.0;

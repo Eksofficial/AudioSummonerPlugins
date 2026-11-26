@@ -12,7 +12,7 @@ Big_Swing,_Clean_Gap 72 -24.219 -12.358 20cec526da3c49dd
 Blade_Loop_1/4 72 -25.469 -15.748 fd9f7d13ff28ae3d
 Fan_Loop_1/8 72 -26.822 -15.660 ae68e9e7e8478632
 Manual_Pad 72 -27.050 -15.745 6b4dedc1823550eb
-Subtle_Air 72 -22.497 -13.892 6bacac132f7e4d81
+Subtle_Air 72 -22.522 -13.892 476cc823226eafbc
 Combo_Chain 72 -25.777 -14.972 80a5b9f7093f88af
 Desperate_Flurry 72 -26.703 -16.063 f39d30c3f08a1fb0
 Wide_Pass 72 -24.360 -16.871 d43efbd7bb6f810a
@@ -28,12 +28,12 @@ Whirlwind 72 -23.010 -14.507 555f3d158560f981
 Spinning_Blades 72 -21.611 -14.710 dba53a9e48fdaa28
 Staff_Twirl 72 -21.882 -14.586 f885c01d09f2e502
 Scythe_Reap 72 -23.477 -13.618 cd0acfc677f59c5f
-Slow_Reaper 72 -26.466 -16.597 7df1233609f4ffff
-Cloak_Swish 72 -22.594 -13.141 db01c9291a31c060
+Slow_Reaper 72 -26.482 -16.597 af079a60b4ae0dbb
+Cloak_Swish 72 -22.611 -13.141 575ccffe8e132bb1
 Arrow_Fly-By 72 -21.918 -4.006 a29cd545bd602be3
 Bat_Swing 72 -25.447 -15.058 6460130522695172
 Kick_Whoosh 72 -29.765 -15.765 f9ca2ae26339219f
-Wing_Flap 72 -22.362 -14.986 9ecf6786381ee7c1
+Wing_Flap 72 -22.375 -14.986 02bd65b07c56e195
 Sword_Combo_Four 72 -26.075 -15.164 e59fc202b8b7f982
 Heavy_Combo 72 -32.968 -15.698 c548b82e5d6ed45a
 Synced_Whip_1/8 72 -27.638 -15.686 f630adc52279f6da

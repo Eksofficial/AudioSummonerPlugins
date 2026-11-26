@@ -242,7 +242,7 @@ namespace cat
             subA.prepare (sr); subB.prepare (sr);
             reseed();
             reset();
-            applied = false;
+            applied = false; gPrimed = false;
         }
 
         void reset()
@@ -294,6 +294,7 @@ namespace cat
             driveNorm = 1.0 / std::tanh (driveG * 0.7);
             distMode = (int) std::lround (p[pDistMode]);
             gOut = sk::dbToLin (p[pOutput]);
+            if (! gPrimed) { gOutS = gOut; gBassS = gBass; gSubS = gSub; gDryS = gDry; widthS = width; cavernS = cavern; gPrimed = true; }
             lim.setCeiling (sk::dbToLin (p[pCeiling]));
             lookSamples = (int) (kLookSecs[juce_clamp ((int) std::lround (p[pLook]), 0, 3)] * sr);
 
@@ -416,15 +417,20 @@ namespace cat
             // the sub: a clean sine
             phS += f * (p[pSubOct] > 0.5 ? 0.5 : 1.0) / sr;
             phS -= std::floor (phS);
-            const double oscSub = sinT (phS) * L * gSub;
-            const double shSub = (shA + shB) * 0.6 * L * gSub * 1.2;
+            {   // the gains glide to a new setting (about 7 ms): a jump from the host or a preset step steps the bass (27 times the signal's own step on Output)
+                constexpr double kG = 0.0033;
+                gOutS += (gOut - gOutS) * kG; gBassS += (gBass - gBassS) * kG; gSubS += (gSub - gSubS) * kG;
+                gDryS += (gDry - gDryS) * kG; widthS += (width - widthS) * kG; cavernS += (cavern - cavernS) * kG;
+            }
+            const double oscSub = sinT (phS) * L * gSubS;
+            const double shSub = (shA + shB) * 0.6 * L * gSubS * 1.2;
             const double sub = subSrc == 0 ? oscSub : (subSrc == 1 ? shSub : 0.7 * oscSub + 0.7 * shSub);
 
             // body -> filter -> drive -> top cut -> DC block
             double y = flt[1].process (flt[0].process (body)) * filtComp;
             y = distort (y);
             y = toneBq.process (y);
-            const double yd = y - dcXb + dcC * dcYb; dcXb = y; dcYb = yd; y = yd * gBass;
+            const double yd = y - dcXb + dcC * dcYb; dcXb = y; dcYb = yd; y = yd * gBassS;
 
             const double bass = y + sub;
 
@@ -434,13 +440,13 @@ namespace cat
             chPh1 += 0.23 / sr; chPh2 += 0.31 / sr;
             if (chPh1 >= 1.0) chPh1 -= 1.0;
             if (chPh2 >= 1.0) chPh2 -= 1.0;
-            const double depth = (0.002 + 0.004 * width) * sr;
+            const double depth = (0.002 + 0.004 * widthS) * sr;
             const double dL = chRing.read (0.013 * sr + depth * sinT (chPh1)), dR = chRing.read (0.016 * sr + depth * sinT (chPh2 + 0.25));
-            const double mixW = 0.5 * width;
+            const double mixW = 0.5 * widthS;
             double hL = hi * (1.0 - mixW) + 0.75 * mixW * dL, hR = hi * (1.0 - mixW) + 0.75 * mixW * dR;
             double cvL = 0.0, cvR = 0.0;
             fdn.process (hi, cvL, cvR);
-            double bL = lo + hL + cavern * 0.9 * cvL, bR = lo + hR + cavern * 0.9 * cvR;
+            double bL = lo + hL + cavernS * 0.9 * cvL, bR = lo + hR + cavernS * 0.9 * cvR;
             slam.process (bL, bR);
 
             // your own sound, delayed with the look-ahead
@@ -459,7 +465,7 @@ namespace cat
                 dl = hl + ll * dg; dr = hr + lr * dg;
             }
 
-            double io[2] = { (bL + dl * gDry) * gOut, (bR + dr * gDry) * gOut };
+            double io[2] = { (bL + dl * gDryS) * gOutS, (bR + dr * gDryS) * gOutS };
             lim.process (io, 2);
             out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
@@ -817,6 +823,7 @@ namespace cat
         // derived
         int type = 0, distMode = 0, lookSamples = 0;
         double gBass = 0.9, gSub = 0.5, shape = 0.4, follow = 0.8, detune = 0.25, width = 0.4, cavern = 0.0, gDry = 1.0, gOut = 1.0;
+        double gOutS = 1.0, gBassS = 0.9, gSubS = 0.5, gDryS = 1.0, widthS = 0.4, cavernS = 0.0; bool gPrimed = false;   // the gains as heard (glided)
         double driveAmt = 0.0, driveG = 1.0, driveNorm = 1.0, filtQ = 1.0, filtComp = 1.0, rumbleGain = 1.0;
         double peakRef = 0.0, pkC = 0.99999, aC = 0.01, rC = 0.001, fastA = 0.1, fastR = 0.01, slowA = 0.01, slowR = 0.002, cL = 0.02;
         double thrDb = -42.0, thrLin = 0.008, winDb = 30.0, curveExp = 1.0, hitRatio = 1.8, dropSt = 0.0, dropC = 0.999, boomTail = 0.2, boomC = 0.999, clickC = 0.99;
