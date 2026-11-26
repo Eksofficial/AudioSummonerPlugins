@@ -275,6 +275,11 @@ namespace sk
     // as 0, so a state restore leaves the toggle where it was (pluginval: "not restored on setStateInformation").
     template <class X, class = void> struct SnapsToggles : std::false_type {};
     template <class X> struct SnapsToggles<X, std::void_t<decltype (X::kSnapToggles)>> : std::bool_constant<X::kSnapToggles> {};
+    // Opt-in (Traits `static constexpr bool kSanitizeInput = true;`): a NaN or infinite input sample counts as silence (one such sample from a failing plugin
+    // upstream stays in every filter and delay of most engines until the host re-prepares them), and an engine whose output turns non-finite is
+    // restarted from its clean copy (the Lock Randomness restart) with silence in its place for that block. Costs one isfinite per input and output sample.
+    template <class X, class = void> struct SanitizesInput : std::false_type {};
+    template <class X> struct SanitizesInput<X, std::void_t<decltype (X::kSanitizeInput)>> : std::bool_constant<X::kSanitizeInput> {};
     template <class X, class = void> struct HasLink : std::false_type {};
     template <class X> struct HasLink<X, std::void_t<decltype (X::kLink)>> : std::bool_constant<X::kLink> {};
     template <class D, class = void> struct HasLinkSignals : std::false_type {};
@@ -645,6 +650,8 @@ namespace sk
                 }
                 float in[sk::MaxOut] = {};
                 for (int c = 0; c < inUse; ++c) in[c] = ch[c][i];
+                if constexpr (SanitizesInput<T>::value)
+                    for (int c = 0; c < inUse; ++c) if (! std::isfinite (in[c])) in[c] = 0.0f;
                 if (inUse == 1) in[1] = in[0];
 
                 if constexpr (HasSidechain<Dsp>::value)
@@ -668,6 +675,11 @@ namespace sk
                     dsp.process (inL, inR, out);
                 }
 
+                if constexpr (SanitizesInput<T>::value)
+                {
+                    for (int k = 0; k < sk::MaxOut; ++k)
+                        if (! std::isfinite (out[k])) { out[k] = 0.0; engineNonFinite = true; }
+                }
                 const float w = wetSmooth.getNextValue();
                 const float dg = presetDip.next();
                 const float ng = nag.next (isLicensedNow);
@@ -717,6 +729,7 @@ namespace sk
                     linkSide->target.publish (linkLvlIn, linkLvlOut, sig);
                 }
 
+            if constexpr (SanitizesInput<T>::value) { if (engineNonFinite) { restartPending = true; engineNonFinite = false; } }   // the engine started again from its clean copy at the next block
             if (memLocked) memoryLock.exit();
 
             // the map's snapshot, at most 120 times a second (it redraws at 30)
@@ -1371,7 +1384,7 @@ namespace sk
         Dsp dsp;
         std::unique_ptr<Dsp> pristine;
         std::vector<float> memHoldA, memHoldM;
-        bool wasPlaying = false, restartPending = false;
+        bool wasPlaying = false, restartPending = false, engineNonFinite = false;
         juce::StringArray userNames;
         std::vector<std::vector<float>> userValues;
         std::vector<unsigned int> userSeeds;

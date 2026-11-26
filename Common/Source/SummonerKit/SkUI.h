@@ -1999,6 +1999,9 @@ namespace sk::ui
         // scene and a right panel, `side()` and `side2()`, and a drawer of cards under them), 3 = the Tome (a left page that is the scene, a right page
         // of chapters (the tabs, with cards) and, under them, a margin (`side()`) that stays whatever the chapter).
         int layout = 0;
+        // Opt-in (the Hand frames): the smallest the window may be dragged to, as a share of its design size. 0.7 (the default) is the kit's old limit; a plugin
+        // whose text is too small at 0.7 can raise it (0.85 keeps the smallest text at 11 px or more).
+        float minScale = 0.7f;
     };
 
     // The shared editor frame (Warband's layout, with a sigil-knob strip).
@@ -2046,6 +2049,7 @@ namespace sk::ui
     {
     public:
         static constexpr int kW = 900, kH = 624, footY = 546;
+        float minScale() const { return spec.minScale; }   // EditorSpec::minScale (the smallest window, as a share of the design size)
         static inline const juce::Rectangle<int> mapRect   { 20, 64, 540, 472 };
         static inline const juce::Rectangle<int> panelRect { 578, 64, 302, 472 };
         static constexpr int knobH = 108, pagesY = 64 + knobH + 42, pagesH = 536 - pagesY;
@@ -2939,14 +2943,15 @@ namespace sk::ui
     class ScaledEditor : public juce::AudioProcessorEditor
     {
     public:
-        ScaledEditor (SkProcessorBase& p, std::unique_ptr<juce::Component> c, int designW, int designH)
+        ScaledEditor (SkProcessorBase& p, std::unique_ptr<juce::Component> c, int designW, int designH, float minScale = 0.7f)
             : juce::AudioProcessorEditor (&p), proc (p), content (std::move (c)), dw (designW), dh (designH)
         {
-            const float sc = juce::jlimit (0.7f, 2.5f, p.uiScale);   // (read before any resize below overwrites it)
+            minScale = juce::jlimit (0.7f, 1.5f, minScale);
+            const float sc = juce::jlimit (minScale, 2.5f, p.uiScale);   // (read before any resize below overwrites it)
             content->setBounds (0, 0, dw, dh);
             addAndMakeVisible (*content);
             setResizable (true, true);
-            setResizeLimits ((int) (dw * 0.7f), (int) (dh * 0.7f), (int) (dw * 2.5f), (int) (dh * 2.5f));
+            setResizeLimits ((int) (dw * minScale), (int) (dh * minScale), (int) (dw * 2.5f), (int) (dh * 2.5f));
             if (auto* cons = getConstrainer()) cons->setFixedAspectRatio ((double) dw / (double) dh);
             setSize (juce::roundToInt (dw * sc), juce::roundToInt (dh * sc));
             ready = true;
@@ -2971,6 +2976,8 @@ namespace sk::ui
     template <class E, class P>
     juce::AudioProcessorEditor* makeEditor (P& p)
     {
-        return new ScaledEditor (p, std::make_unique<E> (p), Editor::kW, Editor::kH);
+        auto content = std::make_unique<E> (p);
+        const float minScale = content->minScale();
+        return new ScaledEditor (p, std::move (content), Editor::kW, Editor::kH, minScale);
     }
 }

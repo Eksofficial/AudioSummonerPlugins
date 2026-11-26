@@ -22,3 +22,9 @@ juce_add_console_app(VesselHostTest PRODUCT_NAME "VesselHostTest")
 target_sources(VesselHostTest PRIVATE ${CMAKE_SOURCE_DIR}/tools/vessel-verify/host_test.cpp)
 target_compile_definitions(VesselHostTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
 target_link_libraries(VesselHostTest PRIVATE Vessel juce::juce_audio_utils juce::juce_recommended_config_flags)
+
+# kit-wide checks on a dummy plugin (tools/kit-verify/kit_test.cpp): the opt-in flags and the output strip, no real plugin involved
+juce_add_console_app(KitVerifyTest PRODUCT_NAME "KitVerifyTest")
+target_sources(KitVerifyTest PRIVATE ${CMAKE_SOURCE_DIR}/tools/kit-verify/kit_test.cpp)
+target_compile_definitions(KitVerifyTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+target_link_libraries(KitVerifyTest PRIVATE SummonerKit juce::juce_audio_utils juce::juce_recommended_config_flags)
