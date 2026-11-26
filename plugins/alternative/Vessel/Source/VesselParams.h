@@ -97,7 +97,7 @@ namespace vsl
             { "Mix Bus: Open",                 { { pAmount, 0 }, { pTake, 35 }, { pFocus, 20 }, { pCross2, 7500 }, { pHigh, 2 }, { pSizzle, 18 }, { pLiquid, 4 }, { pSpeed, 45 }, { pOutput, -4.1f } } },
             { "Mix Bus: Warm",                 { { pAmount, 0 }, { pTake, -10 }, { pHeat, 28 }, { pHeatStyle, 2 }, { pLow, 2 }, { pHigh, -2.5f }, { pLiquid, 1 }, { pSpeed, 25 }, { pOutput, 0.2f } } },
             { "Mix Bus: Tight",                { { pAmount, -10 }, { pSquash, 33 }, { pDynThresh, -23 }, { pPool, -40 }, { pCross1, 140 }, { pLow, -3 }, { pLiquid, 3 }, { pOutput, 6.3f } } },
-            { "Mix Bus: Even Out",             { { pAmount, 0 }, { pTake, -35 }, { pFocus, 8 }, { pThreshold, 1.5f }, { pRange, 8 }, { pSpeed, 12 }, { pLift, 1 }, { pLiquid, 1 }, { pOutput, 1.6f } } },
+            { "Mix Bus: Even Out",             { { pAmount, 0 }, { pTake, -48 }, { pFocus, 5 }, { pThreshold, 1 }, { pRange, 11 }, { pSpeed, 10 }, { pLift, 1 }, { pLiquid, 1 }, { pOutput, 2.2f } } },
             { "Mix Bus: Punchy Glue",          { { pAmount, 0 }, { pSquash, 42 }, { pDynThresh, -21 }, { pSplash, 85 }, { pLow, 1.5f }, { pLiquid, 3 }, { pSpeed, 60 }, { pOutput, 3.2f } } },
             { "Mix Bus: Smooth Top",           { { pAmount, -28 }, { pFocus, 45 }, { pCross2, 4500 }, { pHigh, -5 }, { pSquash, 10 }, { pDynThresh, -16 }, { pLiquid, 1 }, { pOutput, 2.4f } } },
             // Drums
@@ -217,7 +217,7 @@ namespace vsl
             { "Keys: Electric Piano",          { { pAmount, -14 }, { pHeat, 24 }, { pHeatStyle, 2 }, { pLow, 2 }, { pPool, 28 }, { pCross2, 4000 }, { pHigh, -2 }, { pLiquid, 1 }, { pOutput, -0.2f } } },
             { "Keys: Organ Glue",              { { pAmount, -38 }, { pFocus, 25 }, { pSquash, 33 }, { pDynThresh, -21 }, { pMid, -3 }, { pCross1, 400 }, { pLiquid, 2 }, { pSpeed, 12 }, { pOutput, 4.5f } } },
             // Master
-            { "Master: Streaming Ready",       { { pAmount, 0 }, { pTake, 4 }, { pFocus, 35 }, { pLoudness, 38 }, { pSquash, 24 }, { pDynThresh, -18 }, { pCeiling, -1 }, { pLiquid, 2 }, { pOutput, -1.1f } } },
+            { "Master: Streaming Ready",       { { pAmount, 0 }, { pTake, 4 }, { pFocus, 35 }, { pLoudness, 38 }, { pSquash, 24 }, { pDynThresh, -18 }, { pHigh, 1.5f }, { pCeiling, -1 }, { pLiquid, 1 }, { pOutput, -1.6f } } },
             { "Master: Wide Air",              { { pAmount, 0 }, { pTake, 20 }, { pLift, 1 }, { pCross2, 8000 }, { pHigh, 3 }, { pSizzle, 28 }, { pLiquid, 4 }, { pSpeed, 40 }, { pOutput, -2.5f } } },
             { "Master: Low End Control",       { { pAmount, 0 }, { pTake, -15 }, { pFocus, 70 }, { pCross1, 120 }, { pLow, -3 }, { pSquash, 28 }, { pDynThresh, -20 }, { pPool, -30 }, { pLiquid, 1 }, { pOutput, 4.6f } } },
             // Strings

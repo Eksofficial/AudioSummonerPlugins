@@ -17,7 +17,7 @@ R = {
  'Mix Bus: Open':            dict(Amount=0, Take=35, Focus=20, Cross2=7500, High=2, Sizzle=18, Liquid=4, Speed=45),
  'Mix Bus: Warm':            dict(Amount=0, Take=-10, Heat=28, Style=2, Low=2, High=-2.5, Liquid=1, Speed=25),
  'Mix Bus: Tight':           dict(Amount=-10, Squash=33, DynThr=-23, Pool=-40, Cross1=140, Low=-3, Liquid=3),
- 'Mix Bus: Even Out':        dict(Amount=0, Take=-35, Focus=8, Threshold=1.5, Range=8, Speed=12, Lift=1, Liquid=1),
+ 'Mix Bus: Even Out':        dict(Amount=0, Take=-48, Focus=5, Threshold=1.0, Range=11, Speed=10, Lift=1, Liquid=1),
  'Mix Bus: Punchy Glue':     dict(Amount=0, Squash=42, DynThr=-21, Splash=85, Low=1.5, Liquid=3, Speed=60),
  'Mix Bus: Smooth Top':      dict(Amount=-28, Focus=45, Cross2=4500, High=-5, Squash=10, DynThr=-16, Liquid=1),
  'Mix Bus: Wide Open':       dict(Amount=0, Take=28, Focus=15, Lift=1, Cross1=200, Cross2=4200, Mid=-1.5, High=3, Sizzle=28, Liquid=4, Speed=55),
@@ -86,7 +86,7 @@ R = {
  'Master: Loud Safe':        dict(Amount=8, Focus=40, Lift=1, Loudness=58, Squash=28, DynThr=-18, Heat=18, Ceiling=-1, Liquid=2),
  'Master: Warm':             dict(Amount=-14, Heat=32, Style=2, Low=2.5, High=-2, Squash=14, Liquid=2),
  'Master: Transparent Glue': dict(Amount=0, Squash=14, DynThr=-18, Liquid=2, Speed=30),
- 'Master: Streaming Ready':  dict(Amount=0, Take=4, Focus=35, Loudness=38, Squash=24, DynThr=-18, Ceiling=-1, Liquid=2),
+ 'Master: Streaming Ready':  dict(Amount=0, Take=4, Focus=35, Loudness=38, Squash=24, DynThr=-18, High=1.5, Ceiling=-1, Liquid=1),
  'Master: Wide Air':         dict(Amount=0, Take=20, Lift=1, Cross2=8000, High=3, Sizzle=28, Liquid=4, Speed=40),
  'Master: Low End Control':  dict(Amount=0, Take=-15, Focus=70, Cross1=120, Low=-3, Squash=28, DynThr=-20, Pool=-30, Liquid=1),
  # ---- Sound design

@@ -1,9 +1,11 @@
-// Preset checks: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Vessel/Source -I plugins/alternative/Vessel/tests plugins/alternative/Vessel/tests/t_presets.cpp
+// Preset checks: g++ -std=c++17 -O2 -pthread -I Common/Source/SummonerKit -I plugins/alternative/Vessel/Source -I plugins/alternative/Vessel/tests plugins/alternative/Vessel/tests/t_presets.cpp
 // Renders every factory preset on four synthesised signals (drum loop, bass line, vocal-like, full mix) and checks:
 // names and categories, values in range, finite, never silent, peaks under 0 dBFS, level-matched to the input
 // (+-1.5 dB on the signals that preset is for, except the presets that are meant to be louder), not too subtle,
 // and that no two presets are near-duplicates.
 #include "vsl_audit.h"
+#include <atomic>
+#include <thread>
 #include <map>
 #include <set>
 using namespace vslaudit;
@@ -17,7 +19,14 @@ int main()
     std::map<std::string, int> count; std::set<std::string> seen;
     CHECK (P.size() >= 50, "only %zu presets", P.size());
     CHECK (std::string (P[0].name) == "Vessel" && P[0].values.empty(), "first preset must be the default state");
-    std::vector<Feat> F;
+    std::vector<Feat> F (P.size());
+    {   // the features of every preset, rendered on all cores (the checks below are unchanged): the signals and references are built once first
+        signals(); for (int s = 0; s < kSig; ++s) ref (s);
+        std::atomic<size_t> next { 0 }; std::vector<std::thread> pool;
+        for (unsigned t = 0; t < std::max (1u, std::min (8u, std::thread::hardware_concurrency())); ++t)
+            pool.emplace_back ([&] { for (size_t i; (i = next++) < P.size();) F[i] = render (sk::presetValues (P[i], kParams, kNumParams)); });
+        for (auto& th : pool) th.join();
+    }
     for (size_t i = 0; i < P.size(); ++i)
     {
         const std::string n = P[i].name; CHECK (seen.insert (n).second, "duplicate name %s", P[i].name);
@@ -27,7 +36,6 @@ int main()
             if (c != std::string::npos) ++count[n.substr (0, c)];
         }
         for (auto& kv : P[i].values) CHECK (kv.first >= 0 && kv.first < kNumParams && kv.second >= kParams[kv.first].lo && kv.second <= kParams[kv.first].hi, "%s: value out of range (%s = %g)", P[i].name, kParams[kv.first].id, kv.second);
-        F.push_back (render (sk::presetValues (P[i], kParams, kNumParams)));
     }
     double worstLoud = 0, worstPeak = -99, minStrength = 99;
     for (size_t i = 0; i < P.size(); ++i)

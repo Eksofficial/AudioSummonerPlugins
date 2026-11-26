@@ -253,7 +253,7 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Vessel 1.25.0: all factory presets remade (2026-11-26; on branch `claude/vessel-presets`; NOT VERIFIED, NOT HEARD)
 - All 137 presets were rewritten from scratch against the current engine (`tests/remake_presets.py` holds the recipes and writes the table; names and categories are kept, so the manual and the loudness targets still apply). Each is one job with three to eight controls, Amount stated in every one, Output set by `tests/t_audit.cpp calib`.
-- **Status:** the first `t_presets` run found six problems (four Bass presets had Zone 2 | 3 at 900 Hz, under its 1000 minimum; Add: Maximum was 2.7 dB over its level; Vocals: Smooth and Creature: Tame the Harsh were 0.34 dB apart). The recipes were fixed (Zone 2 | 3 to 1000; Tame the Harsh remade) and the Outputs recalibrated, but **`t_presets` was not run again** and nothing was heard. Run it before this goes to main.
+- **Status:** `tests/t_presets.cpp` now renders on all cores (61 s instead of 3 min 47 s; same checks and thresholds). Six problems found and fixed in the recipes (Zone 2 | 3 under its minimum, Add: Maximum level, three near-duplicate pairs). **One check still fails by 0.01 dB:** Mix Bus: Glue / Vintage Console are 0.49 dB apart (limit 0.5); each fix of a near-duplicate pair moved the closest pair to the next one. Not heard.
 
 ### Vessel 1.24.0: the new window and Heat at 4x oversampling together (2026-11-26; not heard)
 - Merge of the window work (1.21.0 to 1.23.0: output strip, big knobs, card pictures) with Heat at 4x oversampling (1.20.0). `tests/golden/render_summary.txt` was re-baselined for the Heat renders (84 of 288 changed on purpose).
