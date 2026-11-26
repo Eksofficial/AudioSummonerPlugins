@@ -25,13 +25,14 @@ def main():
     a = ap.parse_args()
     im = np.array(Image.open(a.png).convert('RGB')).astype(int); d = json.load(open(a.dump))
     ww, wh = d['window']; s = im.shape[1] / ww; k = ww / 900.0   # design -> window pixels
-    kinds = ('Row', 'ToggleRow', 'TextButton', 'ChoiceGrid', 'Caption', 'OutputReadout')
+    kinds = ('Row', 'ToggleRow', 'TextButton', 'ChoiceGrid', 'Caption', 'OutputReadout', 'Knob')
     bad = 0; rows = []
     for c in d['components']:
         cls = c['cls'].split('::')[-1]
         if not any(cls == t or cls.endswith(t) for t in kinds) or c['w'] < 20 or c['h'] < 8: continue
         x0, y0 = int(c['x'] * s), int(c['y'] * s); x1, y1 = int((c['x'] + c['w']) * s), int((c['y'] + c['h']) * s)
         band = int(min(c['h'], 16 * k) * s) if cls in ('Row', 'ToggleRow') else (y1 - y0)
+        if cls == 'Knob': y0 = y1 - int(34 * k * s); band = y1 - y0   # the dial is the top of a Knob; its label and value are the bottom 34
         reg = im[y0:y0 + band, x0:x1]
         if reg.size == 0: continue
         flat = reg.reshape(-1, 3); vals, cnt = np.unique(flat, axis=0, return_counts=True); bg = vals[cnt.argmax()]

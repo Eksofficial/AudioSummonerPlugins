@@ -16,7 +16,6 @@ namespace
         skc::grimoireAccent() = { juce::Colour (0xffbf9df0), juce::Colour (0xffe4d4fb), juce::Colour (0xff9d8cc0), juce::Colour (0xff231a36) };
     }
 
-    juce::Font captionFont() { return (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f); }
 
     // the colour of what is in the vessel
     juce::Colour liquidColour (int liquid)
@@ -33,21 +32,6 @@ namespace
     }
 
     using PV = std::function<float (int)>;
-
-    // a small gold caption on the plate: paints text, takes no clicks
-    class Caption : public juce::Component
-    {
-    public:
-        explicit Caption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
-        void paint (juce::Graphics& g) override
-        {
-            g.setColour (skc::brass);
-            g.setFont (captionFont());
-            g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
-        }
-    private:
-        juce::String text;
-    };
 
     // The output strip's meter, on the plate beside the Ceiling slider: the peak of each channel after the limiter (60 dB range, falling 20 dB a
     // second), the louder one as a number, and a light that comes on while the limiter is taking level off. Reads the map's snapshot.
@@ -113,17 +97,16 @@ namespace
         }
     };
 
-    // the rest of the old window: Range, Bands, Lift, the walls and lock (the Ceiling is on the plate, in the output strip)
+    // the rest of the old window: the walls and lock (Range, Bands and Lift are on the TONE card, the Ceiling in the output strip)
     class ExtrasPanel : public juce::Component
     {
     public:
         explicit ExtrasPanel (VesselProcessor& p)
-            : range (p, pRange, kParams[pRange].name), bands (p, pBands, 2), lift (p, pLift, kParams[pLift].name),
-              wall3 (p, pWall3, kParams[pWall3].name), walls (p, pWalls, kParams[pWalls].name), wallHeight (p, pWallHeight, kParams[pWallHeight].name),
+            : walls (p, pWalls, kParams[pWalls].name), wallHeight (p, pWallHeight, kParams[pWallHeight].name),
               wallLeak (p, pWallLeak, kParams[pWallLeak].name), lock (p, p.lockParam(), "Lock Randomness")
         {
             for (juce::Component* c : all()) addAndMakeVisible (c);
-            setSize (340, 10 + 26 * 8 + 10);
+            setSize (340, 10 + 26 * 4 + 10);
         }
         void resized() override
         {
@@ -133,11 +116,7 @@ namespace
         void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
 
     private:
-        std::array<juce::Component*, 8> all() { return { &range, &bands, &lift, &wall3, &walls, &wallHeight, &wallLeak, &lock }; }
-        sk::ui::Row range;
-        sk::ui::ChoiceGrid bands;
-        sk::ui::ToggleRow lift;
-        sk::ui::Row wall3;
+        std::array<juce::Component*, 4> all() { return { &walls, &wallHeight, &wallLeak, &lock }; }
         sk::ui::ToggleRow walls;
         sk::ui::Row wallHeight, wallLeak;
         sk::ui::ToggleRow lock;
@@ -362,19 +341,6 @@ void VesselMap::paint (juce::Graphics& g)
         g.drawText (m.label, juce::Rectangle<float> (x - 14.0f, st.getBottom() + 1.0f, 28.0f, 11.0f), juce::Justification::centred, false);
     }
 
-    // the three zones' gain, above the tank
-    if (haveView)
-    {
-        const float c1 = juce::jlimit (60.0f, 1000.0f, param (pCross1)), c2 = juce::jlimit (1000.0f, 10000.0f, juce::jmax (param (pCross2), c1 * 1.5f));
-        const float edges[4] = { 20.0f, c1, c2, 20000.0f };
-        for (int z = 0; z < 3; ++z)
-        {
-            const float xa = st.getX() + std::log (edges[z] / 20.0f) / std::log (1000.0f) * st.getWidth();
-            const float xb = st.getX() + std::log (edges[z + 1] / 20.0f) / std::log (1000.0f) * st.getWidth();
-            g.setColour (std::abs (view.zoneGain[z]) > 0.5f ? skc::text : skc::dim.withAlpha (0.6f));
-            g.drawText (juce::String (view.zoneGain[z], 1), juce::Rectangle<float> (xa, tk.getY() - 15.0f, xb - xa, 12.0f), juce::Justification::centred, false);
-        }
-    }
 }
 
 //==============================================================================
@@ -386,16 +352,11 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     setMap (map);
     setTightRows();   // six rows (or a dial and three) fit a card only at 30 px apart
 
-    // ---- the plate (860 x 212): Liquid on the left, the vessel in the middle, Heat style and the buttons on the right
-    auto list = [this] (int param, juce::Rectangle<int> r)
-    {
-        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, param, 1);
-        cg->setListStyle (true);
-        plate (std::move (cg), r);
-    };
-    const int rowH = 24;
-    plate (std::make_unique<Caption> ("LIQUID"),     { 16, 8, 130, 18 });    list (pLiquid,    { 12, 28, 150, rowH * 7 });
-    plate (std::make_unique<Caption> ("HEAT STYLE"), { 708, 8, 110, 18 });   list (pHeatStyle, { 704, 28, 118, rowH * 3 });
+    // ---- the plate (860 x 212): the two big knobs (Tame / Emphasize on the left, Remove / Add on the right) either side of the vessel, the
+    // Liquid as a row of chips above it, and under the right knob the Hear Change and Level It buttons and the gear
+    plate (std::make_unique<sk::ui::Knob> (proc, pAmount, juce::String()), { 14, 18, 160, 128 });
+    plate (std::make_unique<sk::ui::Knob> (proc, pTake, juce::String()), { 698, 18, 148, 128 });
+    plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pLiquid, 7), { 188, 5, 480, 22 });
     {
         auto b = std::make_unique<sk::ui::TextButton> ("HEAR CHANGE");
         b->setTooltip ("Play only what Vessel adds or removes (processed minus original).");
@@ -408,19 +369,19 @@ VesselEditor::VesselEditor (VesselProcessor& p)
                 prm->endChangeGesture();
             }
         };
-        hearButton = plate (std::move (b), { 704, 108, 140, 28 });
+        hearButton = plate (std::move (b), { 698, 149, 148, 22 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("LEVEL IT");
         b->setTooltip ("Level the liquid back to flat (or double-click the vessel).");
         b->onClick = [this] { typed.postEvent (evFlatten); };
-        plate (std::move (b), { 704, 142, 108, 28 });
+        plate (std::move (b), { 698, 174, 112, 22 });
     }
     {
         auto gear = std::make_unique<GearButton>();
-        gear->setTooltip ("More: Range, Bands, Lift Cool Bands, the walls (extra wall, height, leak) and lock randomness.");
+        gear->setTooltip ("More: the walls (on / off, height, leak) and lock randomness.");
         gear->onClick = [this] { openExtras(); };
-        gearButton = plate (std::move (gear), { 820, 144, 24, 24 });
+        gearButton = plate (std::move (gear), { 820, 173, 24, 24 });
     }
     // the output strip, under the EQ strip: the Ceiling, the output level, the limiter light
     plate (std::make_unique<sk::ui::Row> (proc, pCeiling, juce::String()), { 188, 181, 294, 22 });
@@ -441,10 +402,12 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     };
 
     wideCard (0, "I TONE", "the water decides", art (0));
-    dial (0, pAmount, kParams[pAmount].name, 46);
     row (0, pThreshold, kParams[pThreshold].name);
     row (0, pFocus, kParams[pFocus].name);
     row (0, pSpeed, kParams[pSpeed].name);
+    row (0, pRange, kParams[pRange].name);
+    choices (0, pBands, 2, 24);
+    toggle (0, pLift, kParams[pLift].name);
 
     wideCard (0, "II ZONES", "three parts of the spectrum", art (1));
     row (0, pCross1, kParams[pCross1].name);
@@ -464,9 +427,9 @@ VesselEditor::VesselEditor (VesselProcessor& p)
 
     wideCard (0, "IV FINISH", "heat, air, storm", art (3));
     row (0, pHeat, kParams[pHeat].name);
+    choices (0, pHeatStyle, 3, 24);
     row (0, pSizzle, kParams[pSizzle].name);
     row (0, pStorm, kParams[pStorm].name);
-    row (0, pTake, kParams[pTake].name);
     row (0, pMix, kParams[pMix].name);
     row (0, pOutput, kParams[pOutput].name);
 
