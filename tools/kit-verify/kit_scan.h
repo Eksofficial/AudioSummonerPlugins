@@ -48,6 +48,7 @@ namespace kit
     {
         template <class D> static void setup (D&) {}
         template <class D> static void tick (D&, long) {}
+        static constexpr int maxThreads = 1024;   // an engine with shared static state (Coven) sets 1: threaded renders would differ from single-threaded ones
         template <class D> static void feed (D& d, double x, double* out) { d.process (x, x, out); }   // a multichannel engine (processMulti) overrides this
     };
 
@@ -148,19 +149,21 @@ namespace kit
         std::vector<std::vector<float>> sets; std::vector<std::string> names;
         sets.push_back (defaults<A>()); names.push_back ("default");
         for (size_t k = 0; k < std::min<size_t> (3, P.size()); ++k) { sets.push_back (sk::presetValues (P[k], A::params(), A::numParams())); names.push_back (P[k].name); }
-        std::vector<std::string> res (sets.size() * 2); std::vector<int> poisoned (sets.size() * 2, 0);
+        std::vector<std::string> res (sets.size() * 2); std::vector<int> poisoned (sets.size() * 2, 0), passed (sets.size() * 2, 0);
         parallelFor ((int) res.size(), threads, [&] (int k)
         {
             const auto& p = sets[(size_t) k / 2]; const double bad = (k % 2) ? std::numeric_limits<double>::infinity() : std::numeric_limits<double>::quiet_NaN();
             const auto ctl = render<A> (p, n), hit = render<A> (p, n, -1, nullptr, at, bad);
             char buf[220];
             if (hit.l == ctl.l && hit.r == ctl.r) std::snprintf (buf, sizeof buf, "  %-26s %s input: no effect on the output (input unused, or ignored here)", names[(size_t) k / 2].c_str(), (k % 2) ? "Inf" : "NaN");
+            else if (hit.lastBad >= 0 && hit.lastBad - at < 96) { std::snprintf (buf, sizeof buf, "  %-26s %s input: passes through (non-finite for under 2 ms, then recovers)", names[(size_t) k / 2].c_str(), (k % 2) ? "Inf" : "NaN"); passed[(size_t) k] = 1; }
             else if (hit.finite) std::snprintf (buf, sizeof buf, "  %-26s %s input: survives (output stays finite)", names[(size_t) k / 2].c_str(), (k % 2) ? "Inf" : "NaN");
             else { poisoned[(size_t) k] = 1; std::snprintf (buf, sizeof buf, "  %-26s %s input: POISONED (last non-finite sample at %.2f s of 1.5 s)", names[(size_t) k / 2].c_str(), (k % 2) ? "Inf" : "NaN", (double) hit.lastBad / kSr); }
             res[(size_t) k] = buf;
         });
         std::printf ("nan:\n"); int p = 0; for (size_t k = 0; k < res.size(); ++k) { std::printf ("%s\n", res[k].c_str()); p += poisoned[k]; }
-        std::printf ("nan: %d of %zu runs poisoned\n", p, res.size());
+        int q = 0; for (int v : passed) q += v;
+        std::printf ("nan: %d of %zu runs poisoned (the output stays non-finite), %d pass the one sample through and recover\n", p, res.size(), q);
         return 0;
     }
 
@@ -203,6 +206,7 @@ namespace kit
     {
         std::string mode = argc > 1 && argv[1][0] != '-' ? argv[1] : "all"; int threads = (int) std::max (1u, std::thread::hardware_concurrency()); const char* gfile = nullptr;
         for (int a = 1; a < argc; ++a) { if (! std::strcmp (argv[a], "--threads") && a + 1 < argc) threads = std::atoi (argv[++a]); else if (! std::strcmp (argv[a], "--golden") && a + 1 < argc) gfile = argv[++a]; }
+        threads = std::min (threads, A::maxThreads);
         const auto t0 = std::chrono::steady_clock::now();
         std::printf ("kit_scan %s: %d parameters, %zu presets, %d thread(s)\n", A::name(), A::numParams(), A::presets().size(), threads);
         int rc = 0;

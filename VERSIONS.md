@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.5.1 | Gauntlet | 1.15.3 |
-| Upmix71 | 1.9.1 | Castbound | 1.15.3 |
+| Upmix71 | 1.9.1 | Castbound | 1.15.4 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
 | Beastiary | 1.16.3 | Lich | 1.21.3 |
@@ -96,6 +96,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Castbound 1.15.4: toggles restore, a bad input sample is dropped (2026-11-26; tested in process and offline on synthetic signals; not heard)
+- Traits `kSnapToggles` and `kSanitizeInput` on (the kit's opt-in switches from Vessel). Bypass, Headphones and Lock hold 0 or 1, and a NaN or infinite input sample counts as silence (it no longer reaches the output for the one sample the dry path passed it). Sound with normal input is bit for bit the same (29 reference renders identical).
+- Checks: `tools/vessel-verify/host_test.cpp` (now also feeds a NaN and an Inf sample into the real processor: 332 checks, 0 failed) and pluginval strictness 10 in process (passes). The scan showed Castbound's engine does not stay poisoned by a NaN (it passes the one sample through), so the NaN check is a guard, not a fix.
+- Open: pluginval crashed once in a Fuzz parameters run before this change (1 in about 50 runs; none in 50 later runs, 32 of them under gdb). Not reproduced, no backtrace.
 
 ### Conflagration 0.9.0: Atten and Invert, presets that use the dial inputs and route cleanly (2026-11-26; engine tested offline; the window compiled and drawn on Linux)
 - Atten and Invert: two tiny cards (120 x 66) that fit between modules. Atten turns a control or gate signal down (one dial); Invert turns it over (CV mode), or swaps on and off (Gate mode, a switch). Each has its own picture, a dial jack, and a jack each side.

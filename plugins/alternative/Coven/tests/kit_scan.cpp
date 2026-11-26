@@ -10,6 +10,7 @@ struct Adaptor : kit::AdaptorBase
     static int numParams() { return cov::kNumParams; }
     static const sk::ParamInfo* params() { return cov::kParams; }
     static const std::vector<sk::Preset>& presets() { return cov::presets(); }
+    static constexpr int maxThreads = 1;   // Coven's engine keeps its state in a static (st()): threaded renders would not match single-threaded ones
     static constexpr kit::Stim stim = kit::Stim::Hum;
 };
 int main (int c, char** v) { return kit::scanMain<Adaptor> (c, v); }

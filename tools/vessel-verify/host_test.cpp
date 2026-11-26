@@ -2,9 +2,13 @@
 //   1. a discrete parameter (toggle, choice) written with a fractional value, as a host's fuzz or a stepped lane can, holds a whole step
 //   2. the state round trip pluginval's "Plugin state restoration" does: set a parameter, save, write another value, restore:
 //      the parameter must be back (within 0.1), for every parameter and several values (as a host or pluginval writes them)
+//   3. a NaN and an Inf input sample in the real processor (default settings and the first three programs): the output must be finite again within
+//      a second (needs Traits kSanitizeInput; a plugin without it stays poisoned and fails here)
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cxxabi.h>
+#include <cmath>
 #include <cstdio>
+#include <limits>
 #include <cstdlib>
 #include <functional>
 #include <typeinfo>
@@ -104,6 +108,25 @@ int main (int argc, char** argv)
                     ++fails; std::printf ("FAIL %-28s saved %.0f, raw %.3f written, restored to %.4f\n", prm->getName (64).toRawUTF8(), v0, v1, prm->getValue());
                     break;
                 }
+            }
+    }
+    // 3. NaN / Inf input
+    {
+        const int nch = std::max (2, std::max (p->getTotalNumInputChannels(), p->getTotalNumOutputChannels()));
+        for (int prog = -1; prog < std::min (3, p->getNumPrograms()); ++prog)
+            for (float bad : { std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() })
+            {
+                if (prog >= 0) p->setCurrentProgram (prog); pump();
+                p->reset(); p->prepareToPlay (48000.0, 512);
+                juce::AudioBuffer<float> b (nch, 512); juce::MidiBuffer m; bool poisoned = false; long n = 0;
+                for (int blk = 0; blk < 120; ++blk)   // 1.3 s; the bad sample is in block 20
+                {
+                    b.clear(); for (int c = 0; c < std::min (2, nch); ++c) for (int i = 0; i < 512; ++i) b.setSample (c, i, 0.3f * std::sin (0.03f * (float) (n + i)));
+                    if (blk == 20) for (int c = 0; c < std::min (2, nch); ++c) b.setSample (c, 100, bad);
+                    p->processBlock (b, m); n += 512;
+                    if (blk >= 100) for (int c = 0; c < nch; ++c) for (int i = 0; i < 512; ++i) if (! std::isfinite (b.getSample (c, i))) poisoned = true;
+                }
+                ++checks; if (poisoned) { ++fails; std::printf ("FAIL NaN/Inf input (%s, program %d): the output is still not finite a second later\n", std::isnan (bad) ? "NaN" : "Inf", prog); }
             }
     }
     std::printf ("%d parameters, %d checks, %d failed\n", p->getParameters().size(), checks, fails);
