@@ -24,7 +24,7 @@ mkdir -p "$WORK/src" "$OUT"
 ln -sfn "$REPO/plugins" "$WORK/src/plugins"
 ln -sfn "$REPO/Common" "$WORK/src/Common"
 ln -sf "$REPO/CMakeLists.txt" "$WORK/src/repo_CMakeLists.txt"
-cp "$REPO/tools/screenshots/CMakeLists.txt" "$REPO/tools/screenshots/main.cpp" "$WORK/src/"
+cp "$REPO/tools/screenshots/CMakeLists.txt" "$REPO/tools/screenshots/main.cpp" "$REPO/tools/screenshots/kitstyle.cpp" "$WORK/src/"
 EXTRA=""; [ -n "$FETCHCONTENT_SOURCE_DIR_JUCE" ] && EXTRA="-DFETCHCONTENT_SOURCE_DIR_JUCE=$FETCHCONTENT_SOURCE_DIR_JUCE"
 cmake -S "$WORK/src" -B "$WORK/build" -G Ninja $EXTRA >"$WORK/configure.log" 2>&1 || { tail -20 "$WORK/configure.log"; exit 1; }
 if [ ${#NAMES[@]} -eq 0 ]; then TARGETS=all_shots; else TARGETS=""; for n in "${NAMES[@]}"; do TARGETS="$TARGETS shot_$n"; done; fi
