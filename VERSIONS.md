@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.19.3 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.9.4 |
+| | | Farcall | 2.10.0 |
 | | | Penrose | 1.9.3 |
 | | | Changeling | 1.14.3 |
 | | | Wayfarer | 1.9.3 |
@@ -96,6 +96,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Farcall 2.10.0: an OUTPUT card (2026-11-26; drawn on Linux; not heard)
+- A fourth card, IV OUTPUT (what leaves): Output, Make-up (moved off I WHERE, where it did not belong: it is the level the distance takes off) and the Ceiling row with the limiter's light (gain reduction in dB) on a frosted-glass block; its picture shows five bars and the Ceiling as a dashed line. No peak meter (the limiter holds the level). Output and Ceiling left the gear (no second copy); Match levels stays there. The four cards are each a quarter of the row.
+- Same sound (38 reference renders identical); host test 440 checks, 0 failed; pluginval 10 in process passes. UI check at the default size passes (0 issues); at the 0.7x minimum all text is under 11 px (a kit-wide limit).
 
 ### Farcall 2.9.4: Go and the toggles restore, a bad input sample is dropped (2026-11-26; tested in process and offline on synthetic signals; not heard)
 - Traits `kSnapToggles` and `kSanitizeInput` on. Before: Go, Match levels, Bypass, Headphones and Lock were not restored when a host wrote a fractional value (pluginval strictness 10 failed on "Go"; host test 15 of 31 toggle checks), and a NaN or infinite input sample stayed in the engine for good. After: pluginval 10 in process passes; host test 440 checks, 0 failed. Sound with normal input is bit for bit the same (38 reference renders identical). An unused helper (`rmsOf`, a compiler warning) was removed.

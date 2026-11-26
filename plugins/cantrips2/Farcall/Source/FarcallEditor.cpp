@@ -1,4 +1,5 @@
 #include "FarcallEditor.h"
+#include "SkOutputStrip.h"
 #include "SkCard.h"
 #include <algorithm>
 #include <cmath>
@@ -75,12 +76,12 @@ namespace
     public:
         explicit ExtrasPanel (FarcallProcessor& p)
             : proc (p), closest (p, pClosest, "Closest"), doppler (p, pDoppler, "Doppler"), ground (p, pGround, "Ground"), scatter (p, pScatter, "Scatter"),
-              match (p, pMatch, "Match levels (renders)"), output (p, pOutput, "Output"), ceiling (p, pCeiling, "Ceiling"),
+              match (p, pMatch, "Match levels (renders)"),
               phones (p, p.headphonesParam(), "Headphones (Binaural)"), lfe (p, p.lfeParam(), "LFE Send"),
               lock (p, p.lockParam(), "Lock Randomness (repeatable)")
         {
             for (juce::Component* c : all()) addAndMakeVisible (c);
-            setSize (340, 10 + 26 * 10 + 10);
+            setSize (340, 10 + 26 * 8 + 10);
             timerCallback();
             startTimerHz (5);
         }
@@ -92,7 +93,7 @@ namespace
         void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
 
     private:
-        std::array<juce::Component*, 10> all() { return { &closest, &doppler, &ground, &scatter, &match, &output, &ceiling, &phones, &lfe, &lock }; }
+        std::array<juce::Component*, 8> all() { return { &closest, &doppler, &ground, &scatter, &match, &phones, &lfe, &lock }; }
         void timerCallback() override
         {
             const bool surround = proc.getOutputMode() >= 2;
@@ -103,7 +104,6 @@ namespace
         FarcallProcessor& proc;
         sk::ui::Row closest, doppler, ground, scatter;
         sk::ui::ToggleRow match;
-        sk::ui::Row output, ceiling;
         sk::ui::ToggleRow phones;
         sk::ui::Row lfe;
         sk::ui::ToggleRow lock;
@@ -210,6 +210,25 @@ namespace
         g.setFont (skc::sans (9.5f, true));
         g.drawText (mat > 0 ? juce::String (kMaterials[mat]).toUpperCase() : (bar > 0 ? juce::String (kBarriers[bar]).toUpperCase() : juce::String ("OPEN")),
                     juce::Rectangle<float> (r.getX() + 4.0f, r.getY() + 1.0f, 120.0f, 12.0f), juce::Justification::centredLeft, false);
+    }
+
+    // card IV, OUTPUT: the level the sound leaves at: Output and Make-up raise the bar, the Ceiling is the line it stops at
+    void artOutput (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
+    {
+        const auto box = r.reduced (12.0f, 6.0f);
+        const float out = juce::jlimit (0.0f, 1.0f, (pv (pOutput) + 24.0f) / 36.0f), mk = juce::jlimit (0.0f, 1.0f, pv (pMakeup) * 0.01f);
+        const float ceil = juce::jlimit (0.0f, 1.0f, (pv (pCeiling) + 12.0f) / 12.0f);
+        const float w = box.getWidth() / 9.0f;
+        for (int i = 0; i < 5; ++i)   // five bars, the nearer the taller, as a sound arriving closer
+        {
+            const float h = box.getHeight() * juce::jlimit (0.05f, 0.95f, (0.15f + 0.55f * out) * (0.45f + 0.55f * (float) i / 4.0f) * (0.7f + 0.3f * mk));
+            g.setColour (skc::brass.withAlpha (0.35f + 0.1f * (float) i));
+            g.fillRect (box.getX() + w * (1.0f + 2.0f * (float) i - 0.0f), box.getBottom() - h, w, h);
+        }
+        const float y = box.getBottom() - box.getHeight() * (0.25f + 0.7f * ceil);
+        g.setColour (skc::text.withAlpha (0.7f));
+        const float dash[] = { 3.0f, 3.0f }; juce::Path line, dashed; line.startNewSubPath (box.getX(), y); line.lineTo (box.getRight(), y);
+        juce::PathStrokeType (1.0f).createDashedStroke (dashed, line, dash, 2); g.fillPath (dashed);
     }
 
     // card III, WHAT HEARS IT: a small room with echoes, early reflections, a haunting and weather
@@ -442,7 +461,7 @@ void FarcallMap::mouseDoubleClick (const juce::MouseEvent& e)
 //==============================================================================
 FarcallEditor::FarcallEditor (FarcallProcessor& p)
     : Editor (p, { "Far", "call", "far away, behind a wall, around a corner",
-                   "FARCALL", "DISTANCE DESIGNER", { "FIELD" }, sk::ui::Emblem::bell, 3, "BOOK II", 2, 3 }),
+                   "FARCALL", "DISTANCE DESIGNER", { "FIELD" }, sk::ui::Emblem::bell, 3, "BOOK II", 2, 4 }),
       typed (p), map (p)
 {
     setMap (map);
@@ -471,7 +490,7 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
     goButton->setTooltip ("Send the sound on its way: Approach, Recede or Pass By (the Motion list), starting from where the bell is, at the Speed you set, with the pitch bending as it moves. Plays your bound sound too.");
     {
         auto gear = std::make_unique<GearButton>();
-        gear->setTooltip ("More: Closest, Doppler, Ground, Scatter, Match levels, Output, Ceiling, headphones (binaural), LFE send and lock randomness.");
+        gear->setTooltip ("More: Closest, Doppler, Ground, Scatter, Match levels, headphones (binaural), LFE send and lock randomness.");
         gear->onClick = [this] { openExtras(); };
         gearButton = plate (std::move (gear), { 654, 178, 24, 24 });   // under the Barrier list
     }
@@ -493,7 +512,6 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
     dial (0, pDistance, "Distance", 46);
     row (0, pRange, "Range");
     row (0, pAir, "Air");
-    row (0, pMakeup, "Make-up");
 
     wideCard (0, "II WHAT'S BETWEEN", "the wall, the gap", art (1));
     dial (0, pAmount, "Amount", 46);
@@ -507,6 +525,15 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
     row (0, pHPresence, "Presence");
     row (0, pHWeather, "Weather");
     row (0, pJitter, "Jitter");
+
+    wideCard (0, "IV OUTPUT", "what leaves", [pv] (juce::Graphics& g, juce::Rectangle<float> box) { artOutput (g, box, pv); });
+    dial (0, pOutput, "Output", 46);
+    row (0, pMakeup, "Make-up");   // (it was on WHERE: it is the level the distance takes off, put back)
+    {   // the Ceiling row and the limiter's light (no meter: the limiter holds the level), on glass
+        auto os = std::make_unique<sk::ui::OutputStrip> (typed, pCeiling, [this] { Dsp::View v; return typed.copyView (v) ? v.limGr : 0.0f; });
+        os->setMeterShown (false); os->setStacked (true); os->setGlass (true);
+        custom (0, std::move (os), 54);
+    }
 
     finish();
 }

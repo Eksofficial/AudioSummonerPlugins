@@ -48,6 +48,7 @@ namespace fcl
             bool moving = false; float motionU = 0.0f;
             float matW = 0.0f, openW = 0.0f, pathB = 0.0f, pathA = 0.0f, pathC = 0.0f, ring = 0.0f, jitter = 0.0f;   // 2.0 (the pictures)
             int material = 0;
+            float limGr = 0.0f;   // the limiter's gain reduction in dB (>= 0), for the output card's light
         };
 
         //======================================================================
@@ -266,6 +267,7 @@ namespace fcl
 
         void fillView (View& v) const
         {
+            v.limGr = (float) std::max (0.0, -20.0 * std::log10 (std::max (limiter.gainReduction(), 1.0e-6)));
             v.moving = moving; v.motionU = (float) (moving ? mT / mDur : (held ? 1.0 : 0.0));
             v.level = (float) std::min (1.0, outLvl * 1.6);
             v.in = (float) std::min (1.0, inLvl * 3.0);
