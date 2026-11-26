@@ -27,6 +27,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "VesselOversample.h"
 #include "VesselParams.h"
 #include <algorithm>
 #include <array>
@@ -38,6 +39,11 @@ namespace vsl
     {
     public:
         static constexpr int kN = 96, kMaxB = 64, kMaxW = 8, kSub = 32, kCtl = 16;
+#ifndef VSL_HEAT_OS
+        static constexpr int kHeatOS = 4;          // Heat's shapers run at 4x the sample rate (VesselOversample.h)
+#else
+        static constexpr int kHeatOS = VSL_HEAT_OS;   // (tests: 2 or 4)
+#endif
 
         struct View
         {
@@ -79,6 +85,7 @@ namespace vsl
         {
             resetBank();
             toneFade = 1.0; pendingB = B; holdCnt = 0;
+            osL.reset(); osR.reset(); osLive = false;
             for (int i = 0; i < kN; ++i) { h[i] = 0.5; u[i] = 0.0; cvv[i] = 0.0; hotCell[i] = 0.0; fluxCell[i] = 0.0; }
             clearDyn();
             splitL.reset(); splitR.reset();
@@ -242,7 +249,8 @@ namespace vsl
                     const double gl = std::exp ((z.g + z.gx) * 0.11512925);
                     dL += bl * gl; dR += br * gl;
                 }
-                if (heat > 0.0) { dL = saturate (dL, xpL); dR = saturate (dR, xpR); }
+                if (heat > 0.0) { dL = saturateOS (dL, osL); dR = saturateOS (dR, osR); osLive = true; }
+                else if (osLive) { osL.reset(); osR.reset(); osLive = false; }   // so it starts clean next time
                 if (sizzle > 0.0) { dL = excite (dL, 0); dR = excite (dR, 1); }
                 yL = tL + dynMix * (dL - tL); yR = tR + dynMix * (dR - tR);
                 dynWasOn = true;
@@ -288,7 +296,7 @@ namespace vsl
             void reset() { for (auto* f : { &l1a, &l1b, &h1a, &h1b, &mla, &mlb, &mha, &mhb, &cla, &clb, &cha, &chb }) f->reset(); }
         };
 
-        static constexpr double kMakeup[3] = { 0.40, 0.25, 0.33 };   // x Heat: keeps a -15 dBFS rms signal's level (fitted offline)
+        static constexpr double kMakeup[3] = { 0.352, 0.190, 0.275 };   // x Heat: keeps a -15 dBFS rms pink signal's level (fitted offline; refitted for the 4x oversampling: the old two-point average was a mild low-pass, 0.3 to 0.4 dB of noise level)
         static double clampd (double x, double lo, double hi) { return x < lo ? lo : (x > hi ? hi : x); }
         static void copyCoefs (sk::Biquad& d, const sk::Biquad& s) { d.b0 = s.b0; d.b1 = s.b1; d.b2 = s.b2; d.a1 = s.a1; d.a2 = s.a2; }
 
@@ -343,11 +351,11 @@ namespace vsl
             const double b = 0.35, n = 1.0 / (1.0 - std::tanh (b) * std::tanh (b));   // sech^2 normalisation: small-signal gain 1
             return t * n * (std::tanh (x / t + b) - std::tanh (b));
         }
-        inline double saturate (double x, double& prev) const
+        // the shaper at kHeatOS times the sample rate, with half-band filters around it (the old two-point average folded harmonics
+        // back into the band: 16 to 29 dB under a 9.7 kHz tone at Heat 100)
+        inline double saturateOS (double x, Oversampler<kHeatOS>& os) const
         {
-            const double mid = 0.5 * (prev + x);
-            prev = x;
-            return 0.5 * (shape (mid) + shape (x)) * makeup;
+            return os.process (x, [this] (double v) { return shape (v); }) * makeup;
         }
         // Sizzle: saturate only the highs (relative to their own level, so it works at any volume) and add back the new harmonics
         inline double excite (double x, int c)
@@ -576,6 +584,8 @@ namespace vsl
         double heatT = 1.0, makeup = 1.0, sizzle = 0.0, szEnv[2] = { 0.0, 0.0 };
         int style = 0;
         sk::Biquad szHp1[2], szHp2[2];
+        Oversampler<kHeatOS> osL, osR;
+        bool osLive = false;
         Zone zone[3];
         Split splitL, splitR;
 

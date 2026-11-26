@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.19.4 |
+| | | Vessel | 1.20.0 |
 | | | Exorcist | 1.6.3 |
 | | | Herald | 1.4.3 |
 | | | Coven | 1.7.3 |
@@ -250,6 +250,11 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 - **Sub Source** (on the plate: Oscillator, Subharmonic, Both): the Subharmonic source divides the input's own waveform down by octaves in two bands (flip-flops after a low band and a wider band-pass), never above E1 (a 55 / 80 / 110 / 200 Hz input gives 28 / 41 / 28 / 25 Hz); it stays locked to the input when the pitch tracker is unsure. Two small bars on the plate (LOW, MID) show how hard each band is working.
 - **Range** (in the gear: Custom, Sub 90 Hz, Low 150 Hz, Mid 260 Hz): sets the low-pass in front of the tracker, the level reader and the subharmonic bands; Custom uses the Detect low-pass dial.
 - 23 new presets (Kick Sub, Kick Boom, Impact Sub, Subharmonic Warm and Dual, Voice Sub, Creature Weight, Roar Floor, Foot Thud, Giant Step, Door Slam Low, Explosion Floor, Trailer Drop, Gun Thump, Engine Bed, Synth Bass Weight, 808 Under Kick, Gated Sub, Thin Source Fix, Heavy Tail, Sub Only, Dry Out Of The Way, Creature and trailer starting points); their levels are the old presets' and not set by ear. Parameters were appended (old sessions load the same). Not done, on request: a gate on the generated sub and an output filter that keeps harmonics.
+
+### Vessel 1.20.0: Heat at 4x oversampling (2026-11-26; tested offline on synthetic signals; NOT heard; on branch `claude/vessel-heat-os`, waiting for a listening decision)
+- Heat's three shapers (Ember, Brand, Chalice) now run at 4x the sample rate between polyphase allpass half-band filters (`VesselOversample.h`; no added latency; 6 + 3 coefficients; flat to 1e-8 dB up to 20 kHz, folded images under -86 dB). Before, "2x" was a two-point average: at Heat 100 a 9.7 kHz tone put folded harmonics only 16 to 29 dB under the fundamental at 48 kHz; now they are under -105 dB (`tests/t_alias.cpp`; 2x oversampling alone left -41 to -49 dB from the 9th harmonic). Unit test of the filters: `tests/t_os.cpp`.
+- Heat's makeup was refitted so pink noise keeps its old level (0.40 / 0.25 / 0.33 -> 0.352 / 0.190 / 0.275 per Heat; sines and very hard drive come out up to 0.4 dB quieter). Nothing else changes: 204 of 288 reference renders are bit for bit the same; the 84 that change are every Heat render and the Storm 100 one (Storm raises Heat).
+- Known: with Heat on, the wet path is about 3 samples late at low frequencies compared with the dry (Mix under 100, Hear Change and Heat at a few percent show it at high frequencies); no preset was retuned: 33 presets moved 0.1 to 0.5 dB in loudness and two pairs are now under the 0.5 dB near-duplicate limit (Quicksilver: Slam / Podcast: Voice Over 0.36, Vocals: Radio Pop / Polish Bright 0.48), so `tests/t_presets.cpp` fails one check until that is decided.
 
 ### Vessel 1.19.4: window labels are the host's parameter names (2026-11-26; drawn on Linux; not heard)
 - The window's rows now read their labels from the parameter table, so the window and the host's automation list use the same words (they differed: "Low push" / "Zone 1 Push", "Threshold" twice / "Tone Threshold" and "Squash Threshold", "Tame/Emphasize" / "Tame / Emphasize"). IDs and values are unchanged, so sessions and presets load the same.
