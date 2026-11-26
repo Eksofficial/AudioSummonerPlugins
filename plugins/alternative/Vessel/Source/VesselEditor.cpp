@@ -6,7 +6,7 @@
 using namespace vsl;
 
 // Vessel 2.0: the wide Hand (frame 3) on a card: a plate (Liquid list, the vessel, Heat style and buttons) over four cards,
-// TONE, ZONES, DYNAMICS and FINISH, so nothing needs the settings window for everyday work. Syntax-checked only (no JUCE here); not seen in a build yet.
+// TONE, ZONES, DYNAMICS and FINISH, so nothing needs the settings window for everyday work.
 
 namespace
 {
@@ -74,9 +74,9 @@ namespace
     {
     public:
         explicit ExtrasPanel (VesselProcessor& p)
-            : range (p, pRange, "Range"), bands (p, pBands, 2), lift (p, pLift, "Lift cool bands"),
-              wall3 (p, pWall3, "Extra wall"), walls (p, pWalls, "Walls in the vessel"), wallHeight (p, pWallHeight, "Wall height"),
-              wallLeak (p, pWallLeak, "Wall leak"), ceiling (p, pCeiling, "Ceiling"), lock (p, p.lockParam(), "Lock Randomness (repeatable)")
+            : range (p, pRange, kParams[pRange].name), bands (p, pBands, 2), lift (p, pLift, kParams[pLift].name),
+              wall3 (p, pWall3, kParams[pWall3].name), walls (p, pWalls, kParams[pWalls].name), wallHeight (p, pWallHeight, kParams[pWallHeight].name),
+              wallLeak (p, pWallLeak, kParams[pWallLeak].name), ceiling (p, pCeiling, kParams[pCeiling].name), lock (p, p.lockParam(), "Lock Randomness")
         {
             for (juce::Component* c : all()) addAndMakeVisible (c);
             setSize (340, 10 + 26 * 9 + 10);
@@ -394,34 +394,34 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     };
 
     wideCard (0, "I TONE", "the water decides", art (0));
-    dial (0, pAmount, "Tame/Emphasize", 46);
-    row (0, pThreshold, "Threshold");
-    row (0, pFocus, "Focus");
-    row (0, pSpeed, "Speed");
+    dial (0, pAmount, kParams[pAmount].name, 46);
+    row (0, pThreshold, kParams[pThreshold].name);
+    row (0, pFocus, kParams[pFocus].name);
+    row (0, pSpeed, kParams[pSpeed].name);
 
     wideCard (0, "II ZONES", "three parts of the spectrum", art (1));
-    row (0, pCross1, "Zone 1 | 2");
-    row (0, pCross2, "Zone 2 | 3");
-    row (0, pLow, "Low push");
-    row (0, pMid, "Mid push");
-    row (0, pHigh, "High push");
-    row (0, pWall3, "Extra wall");
+    row (0, pCross1, kParams[pCross1].name);
+    row (0, pCross2, kParams[pCross2].name);
+    row (0, pLow, kParams[pLow].name);
+    row (0, pMid, kParams[pMid].name);
+    row (0, pHigh, kParams[pHigh].name);
+    row (0, pWall3, kParams[pWall3].name);
 
     wideCard (0, "III DYNAMICS", "squash, splash, pool", art (2));
-    row (0, pDynThresh, "Threshold");
-    row (0, pSquash, "Squash");
-    row (0, pSplash, "Splash");
-    row (0, pPool, "Pool");
-    row (0, pHush, "Hush");
-    row (0, pLoudness, "Loudness");
+    row (0, pDynThresh, kParams[pDynThresh].name);
+    row (0, pSquash, kParams[pSquash].name);
+    row (0, pSplash, kParams[pSplash].name);
+    row (0, pPool, kParams[pPool].name);
+    row (0, pHush, kParams[pHush].name);
+    row (0, pLoudness, kParams[pLoudness].name);
 
     wideCard (0, "IV FINISH", "heat, air, storm", art (3));
-    row (0, pHeat, "Heat");
-    row (0, pSizzle, "Sizzle");
-    row (0, pStorm, "Storm");
-    row (0, pTake, "Remove / Add");
-    row (0, pMix, "Mix");
-    row (0, pOutput, "Output");
+    row (0, pHeat, kParams[pHeat].name);
+    row (0, pSizzle, kParams[pSizzle].name);
+    row (0, pStorm, kParams[pStorm].name);
+    row (0, pTake, kParams[pTake].name);
+    row (0, pMix, kParams[pMix].name);
+    row (0, pOutput, kParams[pOutput].name);
 
     finish();
 }
