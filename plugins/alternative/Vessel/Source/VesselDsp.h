@@ -163,6 +163,10 @@ namespace vsl
         //======================================================================
         inline void process (double inL, double inR, double* out)
         {
+            // a NaN or infinite sample (a plugin before this one failing) counts as silence; one such sample would otherwise stay in
+            // every filter, the tank and the limiter for good
+            if (! std::isfinite (inL)) inL = 0.0;
+            if (! std::isfinite (inR)) inR = 0.0;
             const double m = 0.5 * (inL + inR);
             for (int b = 0; b < B; ++b)
             {
@@ -221,6 +225,8 @@ namespace vsl
             else { oL = inL + (yL - inL) * mixT; oR = inR + (yR - inR) * mixT; }
             double io[2] = { oL * outGain, oR * outGain };
             limiter.process (io, 2);
+            if (! std::isfinite (io[0]) || ! std::isfinite (io[1])) poisoned = true;   // (a safety net: the inputs are cleaned above)
+            if (poisoned) { poisoned = false; reset(); io[0] = io[1] = 0.0; }          // start again from silence, never leave a non-finite state behind
             out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
             outLvl = std::max (outLvl * 0.9996, std::abs (out[0]) + std::abs (out[1]));
@@ -473,6 +479,15 @@ namespace vsl
                 gTgt[b] = clampd ((cvv[i] * (1.0 - f) + cvv[i + 1] * f) * range, -range, range);
             }
 
+            // --- a state that is no longer a number (from anything the input cleaning did not catch): start again
+            {
+                double chk = 0.0;
+                for (int i = 0; i < kN; ++i) chk += h[i] + u[i];
+                for (int b = 0; b < B; ++b) chk += pw[b] + gDb[b];
+                for (const auto& z : zone) chk += z.g + z.gv + z.gx + z.gxv + z.ef + z.ec + z.es;
+                if (! std::isfinite (chk)) poisoned = true;
+            }
+
             // --- keep filter states out of the denormals
             for (int b = 0; b < B; ++b)
             {
@@ -497,7 +512,7 @@ namespace vsl
         double loud = 0, squash = 0, heat = 0, splash = 0, pool = 0, hush = 0, thrDyn = -18, ratio = 1;
         double pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
         double fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wRel = 40, zeta = 0.85;
-        bool dynWasOn = false;
+        bool dynWasOn = false, poisoned = false;
         sk::Limiter limiter;
         double mixT = 1.0, outGain = 1.0, outLvl = 0.0, ceilLin = 0.966, ceilDb = -0.3, xpL = 0.0, xpR = 0.0;
         double heatT = 1.0, makeup = 1.0, sizzle = 0.0, szEnv[2] = { 0.0, 0.0 };
