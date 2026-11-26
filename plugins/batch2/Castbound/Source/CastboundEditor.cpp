@@ -1,4 +1,5 @@
 #include "CastboundEditor.h"
+#include "SkOutputStrip.h"
 
 using namespace cbd;
 
@@ -765,7 +766,11 @@ CastboundEditor::CastboundEditor (CastboundProcessor& p)
     wideCard (0, "THE SEAL", "what leaves", [pv] (juce::Graphics& g, juce::Rectangle<float> r) { artSeal (g, r, pv); });
     dial (0, pOutput, "Spell Level", d);
     row (0, pDry, "Dry Input");
-    row (0, pCeiling, "Ceiling");
+    {   // the output block: the Ceiling row and the limiter's light (no meter: the limiter holds the level); glass
+        auto os = std::make_unique<sk::ui::OutputStrip> (typed, pCeiling, [this] { Dsp::View v; return typed.copyView (v) ? v.limGr : 0.0f; });
+        os->setMeterShown (false); os->setStacked (true); os->setGlass (true);
+        custom (0, std::move (os), 54);
+    }
 
     finish();
     lastEl = elementIndex (typed.getParam (pElement));

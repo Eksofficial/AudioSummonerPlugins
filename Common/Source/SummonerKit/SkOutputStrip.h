@@ -8,6 +8,11 @@
 //
 // ceilingParam: the index of the Ceiling parameter (-1: no slider, the meter alone). limiterGainDb: optional, called on the message thread, the
 // limiter's gain reduction in dB (>= 0) for the light. Text is 11 px by the design size, like the footer.
+//
+// Opt-in looks (all off by default; existing strips are unchanged), for a plugin that already has a Ceiling and a limiter and so needs no meter:
+//   setMeterShown (false)  the meter and its number are left out: the Ceiling row and the limiter light with its reduction in dB
+//   setStacked (true)      for a card: the Ceiling row on top at the full width, the light line under it (put it with custom (page, strip, 46))
+//   setGlass (true)        a frosted panel behind the strip (a gradient, a hairline highlight and an inner shadow; drawn, no blur, no CPU to speak of)
 
 #include "SkUI.h"
 #include <functional>
@@ -40,15 +45,43 @@ namespace sk::ui
         float peakLinear() const { return peak; }
         float limiterGr() const { return gr; }
 
+        void setMeterShown (bool on) { showMeter = on; repaint(); }
+        void setStacked (bool on) { stacked = on; if (ceiling != nullptr) ceiling->setStacked (on); resized(); repaint(); }
+        void setGlass (bool on) { glass = on; resized(); repaint(); }
+
         int preferredWidth() const { return ceilW + (ceilW > 0 ? 8 : 0) + kMeterWidth; }
 
         void resized() override
         {
-            if (ceiling != nullptr) ceiling->setBounds (0, 0, ceilW, getHeight());
+            if (ceiling != nullptr) if (stacked) ceiling->setBounds (glass ? 7 : 0, glass ? 4 : 0, getWidth() - (glass ? 14 : 0), 27); else ceiling->setBounds (0, 0, ceilW, getHeight());
         }
 
         void paint (juce::Graphics& g) override
         {
+            if (glass)
+            {
+                const auto r = getLocalBounds().toFloat().reduced (0.5f);
+                g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), r.getX(), r.getY(), juce::Colours::white.withAlpha (0.05f), r.getX(), r.getBottom(), false));
+                g.fillRoundedRectangle (r, 8.0f);
+                g.setColour (juce::Colours::white.withAlpha (0.26f)); g.drawRoundedRectangle (r, 8.0f, 1.0f);
+                g.setColour (juce::Colours::white.withAlpha (0.34f)); g.drawLine (r.getX() + 8.0f, r.getY() + 1.0f, r.getRight() - 8.0f, r.getY() + 1.0f, 1.0f);
+                g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, r.getX(), r.getBottom() - 10.0f, juce::Colours::black.withAlpha (0.28f), r.getX(), r.getBottom(), false));
+                g.fillRoundedRectangle (r.withTop (r.getBottom() - 10.0f), 8.0f);
+            }
+            if (! showMeter)
+            {
+                if (limiterFn)
+                {
+                    const bool on = gr > 0.1f;
+                    const float y = stacked ? 36.0f : (float) (getHeight() - 8) * 0.5f, x = stacked ? 12.0f : (float) (ceilW + 14);
+                    const juce::Rectangle<float> led (x, y, 8.0f, 8.0f);
+                    if (on) { g.setColour (skc::rust.withAlpha (0.35f)); g.fillEllipse (led.expanded (4.0f)); g.setColour (skc::rust.withAlpha (0.25f)); g.fillEllipse (led.expanded (7.0f)); }
+                    g.setColour (on ? skc::rust : skc::border); g.fillEllipse (led);
+                    g.setFont (skc::sans (11.0f)); g.setColour (on ? skc::text : skc::dim);
+                    g.drawText (on ? "LIMITER  -" + juce::String (gr, 1) + " dB" : juce::String ("LIMITER"), (int) x + 14, (int) y - 4, getWidth() - (int) x - 18, 16, juce::Justification::centredLeft, false);
+                }
+                return;
+            }
             const int x0 = ceilW > 0 ? ceilW + 8 : 0;
             auto fill = [] (float db) { return juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f); };
             const float db = peak > 1.0e-4f ? juce::Decibels::gainToDecibels (peak) : -100.0f, bw = 112.0f;
@@ -82,6 +115,7 @@ namespace sk::ui
         std::function<float()> limiterFn;
         std::unique_ptr<Row> ceiling;
         int ceilW = 0, lastFrame = 0;
+        bool showMeter = true, stacked = false, glass = false;
         float peak = 0.0f, gr = 0.0f;
     };
 }

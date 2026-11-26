@@ -48,6 +48,7 @@ namespace cbd
             bool armed = false, recording = false;
             int captures = 0;
             float recProgress = 0;
+            float limGr = 0;   // the limiter's gain reduction in dB (>= 0), for the output block's light
         };
 
         //======================================================================
@@ -378,6 +379,7 @@ namespace cbd
             vw.armed = capture.armed; vw.recording = capture.recording;
             vw.captures = capture.captures; vw.recProgress = capture.progress();
             vw.element = element;
+            vw.limGr = (float) std::max (0.0, -20.0 * std::log10 (std::max (limiter.gainReduction(), 1.0e-6)));
             vw.t = castT >= 0 ? (float) (castT / sr) : 0.0f;
             vw.tc = (float) (castT >= 0 ? tc : (lvCharge > 0.001 ? tCharge : 0.0));
             vw.tf = (float) tFlight;
