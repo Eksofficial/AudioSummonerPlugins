@@ -217,7 +217,8 @@ void BeastMap::paint (juce::Graphics& g)
         }
     }
 
-    // you: a bright point in a gold ring
+    // you: a bright point in a gold ring, with a soft glow
+    glow (g, c, 26.0f, skc::brass, 0.22f);
     g.setColour (skc::brass.withAlpha (0.8f));
     g.drawEllipse (c.x - 10.0f, c.y - 10.0f, 20.0f, 20.0f, 0.8f);
     if (inNow > 0.02f)
@@ -516,7 +517,6 @@ namespace
             // the pack's extra behaviours (all off by default)
             extrasY = y + 6 + 28 + 14;
             answer = std::make_unique<Row> (p, pAnswer, "Answer Each Other");
-            charge = std::make_unique<Row> (p, pCharge, "Charge / Flee");
             flyTime = std::make_unique<Row> (p, pFlyTime, "Fly-by Time");
             flyPath = std::make_unique<sk::ui::ChoiceGrid> (p, pFlyPath, 3);
             chargeNow = std::make_unique<sk::ui::TextButton> ("CHARGE NOW");
@@ -526,7 +526,7 @@ namespace
             flyNow->onClick = [this] { proc.sendCommand (cmdFly); };
             flyNow->setTooltip ("Send the pack running past you now. Automate the Fly-by switch to do it on cue.");
             int y2 = extrasY + 24;
-            for (juce::Component* c : { (juce::Component*) answer.get(), (juce::Component*) charge.get(), (juce::Component*) flyTime.get() })
+            for (juce::Component* c : { (juce::Component*) answer.get(), (juce::Component*) flyTime.get() })
             {
                 c->setBounds (14, y2, 272, 22);
                 addAndMakeVisible (*c);
@@ -569,7 +569,7 @@ namespace
         std::unique_ptr<sk::ui::ToggleRow> headphones, lock;
         std::unique_ptr<Row> lfe;
         std::unique_ptr<sk::ui::TextButton> reroll, chargeNow, flyNow;
-        std::unique_ptr<Row> answer, charge, flyTime;
+        std::unique_ptr<Row> answer, flyTime;
         std::unique_ptr<sk::ui::ChoiceGrid> flyPath;
         int extrasY = 150;
     };
@@ -579,7 +579,7 @@ namespace
 BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     : Editor (p, { "Beast", "iary", "a pack circling you",
                    "BEASTIARY", "CREATURE PACK SUMMONER", { "PACK" }, sk::ui::Emblem::claw, 3, "BOOK I", 1, 5 }),
-      map (p)
+      typed (p), map (p)
 {
     setMap (map);
 
@@ -594,6 +594,11 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     list (pFormation, 2, { 20, 38, 200, 99 });
     plate (std::make_unique<BeastCaption> ("HARMONY"), { 636, 14, 140, 18 });
     list (pHarmony, 1, { 636, 38, 200, 150 });
+    {   // Charge / Flee, up from the gear (the pack rushes at you above 0 and runs from you below): it fills from the centre
+        auto cf = std::make_unique<Row> (proc, pCharge, "Charge / Flee");
+        cf->setStacked (true);
+        plate (std::move (cf), { 20, 146, 200, 28 });
+    }
     gear = plate (std::make_unique<BeastGear>(), { 812, 6, 24, 24 });
     gear->onClick = [this] { openSettings(); };
 
@@ -608,6 +613,7 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
         custom (0, std::make_unique<CardBody> (proc, dialParam, std::move(rows), noteText, std::move (extra), extraH), 181);   // 78 + 181 + 4 < 308 - 46
     };
 
+    setCardAccents (sk::ui::arcAccents (skc::brass, 5));   // each card its own tint, an arc of hues round Beastiary's green
     wideCard (0, "THE PACK", "how many, how big", art (0));
     body (pPack, { { pSize, {} }, { pThroat, {} }, { pVariety, "Variety" } }, {});
 
@@ -646,6 +652,10 @@ void BeastiaryEditor::tick()
     bool changed = false;
     for (size_t i = 0; i < now.size(); ++i) if (now[i] != lastArt[i]) { lastArt[i] = now[i]; changed = true; }
     if (changed) repaint (20, kPosterY + 26, 860, 46);
+    BeastiaryProcessor::View v;
+    const bool taking = typed.copyView (v) && v.limGr > 0.1f;
+    howlGlow += ((taking ? 1.0f : 0.0f) - howlGlow) * 0.3f;
+    setCardGlow (0, 4, howlGlow < 0.02f ? 0.0f : howlGlow);
 }
 
 void BeastiaryEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)

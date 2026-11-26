@@ -67,7 +67,9 @@ private:
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
     void openSettings();
 
+    BeastiaryProcessor& typed;
     BeastMap map;
     BeastGear* gear = nullptr;
     std::array<float, 5> lastArt {};
+    float howlGlow = 0.0f;   // THE HOWL lights while the limiter is taking level off
 };

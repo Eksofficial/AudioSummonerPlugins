@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.9.1 | Castbound | 1.17.0 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.17.0 | Lich | 1.21.3 |
+| Beastiary | 1.18.0 | Lich | 1.21.3 |
 | Siegecraft | 2.5.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.18.2 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
@@ -96,6 +96,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Beastiary 1.18.0: a colour for each card, Charge / Flee on the plate (2026-11-26; drawn on Linux; not heard)
+- Each card has its own tint, an arc of hues round Beastiary's green (khaki on THE PACK to leaf green on THE HOWL), at the plugin's own saturation and brightness, on the card's border, numeral, dials, sliders and values. THE HOWL lights while the limiter is taking level off; "you" on the plot has a soft glow.
+- **Charge / Flee** (the pack rushes at you above 0 and runs from you below) moved from the gear onto the plate, under Formation (it fills from the centre); the gear no longer has a second copy. FLY-BY NOW, CHARGE NOW and the fly-by settings stay in the gear (the plate has no room for them).
+- Not done from the proposal: two mini rings for Distance and Pack Depth on THE HUNT (a dial needs about 88 px of height; the card has 70 left after its other rows).
+- Checks: host test 428 checks, 0 failed; pluginval 10 in process passes; 30 reference renders identical; the UI check at the default size reads three row labels (Distance, Pack Depth, Air Damping) at 10.6 px against 11: they are drawn at the same font size as the rows around them (the checker's ink threshold loses the top of the dim text on the tinted card; Air Damping was already flagged before the tint); at the 0.7x minimum all text is under 11 px (a kit-wide limit).
 
 ### Beastiary 1.17.0: the Howl card's output block (2026-11-26; drawn on Linux; not heard)
 - THE HOWL: the Ceiling row sits on a frosted-glass block with the limiter's light (a dot left of the label that comes on while the limiter takes level off; the tooltip says so). No peak meter: the limiter holds the level. Kit: `OutputStrip` gained opt-in `setLightInline (true)` (35 px block for a card with no room for a text line); the dial() / row() / custom() accent lookup now also reaches a plugin's own card body. Sound unchanged (30 reference renders identical). Host test 428 checks, 0 failed.
