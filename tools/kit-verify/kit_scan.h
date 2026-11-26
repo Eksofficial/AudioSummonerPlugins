@@ -9,7 +9,7 @@
 //         static int numParams() { return bst::kNumParams; }
 //         static const sk::ParamInfo* params() { return bst::kParams; }
 //         static const std::vector<sk::Preset>& presets() { return bst::presets(); }
-//         static constexpr kit::Stim stim = kit::Stim::Voice;          // Tone, Pink or Voice
+//         static constexpr kit::Stim stim = kit::Stim::Hum;            // Tone, Pink, Voice or Hum (a steady vowel: use it unless the engine needs gaps)
 //         static void setup (Dsp&) {}                                   // optional: load a sound, start a render ...
 //         static void tick (Dsp&, long sample) {}                       // optional: called before every sample (retrigger ...)
 //     };
@@ -42,12 +42,13 @@
 
 namespace kit
 {
-    enum class Stim { Tone, Pink, Voice };
+    enum class Stim { Tone, Pink, Voice, Hum };   // Voice: 0.8 s on, 0.7 s off (the 0.9 s change falls in the gap); Hum: the same vowel, on for 2.4 s of every 3 s
 
     struct AdaptorBase
     {
         template <class D> static void setup (D&) {}
         template <class D> static void tick (D&, long) {}
+        template <class D> static void feed (D& d, double x, double* out) { d.process (x, x, out); }   // a multichannel engine (processMulti) overrides this
     };
 
     constexpr double kSr = 48000.0;
@@ -65,6 +66,7 @@ namespace kit
             {
                 case Stim::Tone:  return 0.3 * std::sin (tp * 220.0 * t) + 0.1 * std::sin (tp * 1100.0 * t);
                 case Stim::Voice: { const double env = std::fmod (t, 1.5) < 0.8 ? 1.0 : 0.0; return 0.3 * env * (std::sin (tp * 180.0 * t) + 0.5 * std::sin (tp * 360.0 * t) + 0.25 * std::sin (tp * 900.0 * t)); }
+                case Stim::Hum:   { const double env = std::fmod (t, 3.0) < 2.4 ? 1.0 : 0.0; return 0.3 * env * (std::sin (tp * 180.0 * t) + 0.5 * std::sin (tp * 360.0 * t) + 0.25 * std::sin (tp * 900.0 * t)); }
                 case Stim::Pink:
                 {
                     const double w = bip();
@@ -92,9 +94,9 @@ namespace kit
             if (i == changeAt && p1 != nullptr) d->setParams (p1->data());
             A::tick (*d, i);
             double x = st.next (i); if (i == badAt) x = bad;
-            d->process (x, x, out);
+            A::feed (*d, x, out);
             o.l[(size_t) i] = (float) out[0]; o.r[(size_t) i] = (float) out[1];
-            if (! std::isfinite (out[0]) || ! std::isfinite (out[1])) { o.finite = false; o.lastBad = i; }
+            for (int c = 0; c < sk::MaxOut; ++c) if (! std::isfinite (out[c])) { o.finite = false; o.lastBad = i; }
         }
         return o;
     }

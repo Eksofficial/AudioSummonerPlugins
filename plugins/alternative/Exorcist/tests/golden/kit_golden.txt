@@ -1,0 +1,25 @@
+# name  latency  rms_dB  peak_dB  hash(L+R float32)   (kit_scan golden, Exorcist)
+default 1776 -27.760 -8.289 5bb1bbb96c47c6bd
+Exorcist 1776 -27.760 -8.289 5bb1bbb96c47c6bd
+Just_Listen 1776 -12.393 -8.049 0e52ebafa55d4423
+Clean_Take 1776 -23.406 -8.198 a80521cce171ddd6
+Gentle_Touch 1776 -21.543 -8.174 98197f82b278e9a4
+Noisy_Room_Fix 1776 -33.311 -8.393 1ec69aef2ecb7fdf
+Mic_Hum_Fix 1776 -27.543 -8.198 9d0da628d93f0480
+Hum_50_Hz_(Europe) 1776 -26.679 -8.286 ae00da6aa77b7c5f
+Hum_60_Hz_(Americas) 1776 -32.698 -8.284 d93e7a36328924ea
+Sibilant_Voice 1776 -27.783 -8.289 3857b11a30c8dde0
+Breathy_Whisper 1776 -23.346 -8.146 acd5aead8c49067c
+Creature_Mutter 1776 -27.659 -8.229 8d45225a5c51709f
+Phone_Line 1776 -34.916 -8.432 489f09b2e31a1ea3
+Narrator 1776 -27.726 -8.266 691c84a4c61b43fd
+Game_Barks 1776 -27.760 -8.289 5bb1bbb96c47c6bd
+Lip_Smack_Remover 1776 -27.760 -8.289 5bb1bbb96c47c6bd
+Pop_Shield 1776 -27.760 -8.289 5bb1bbb96c47c6bd
+Dry_the_Room 1776 -27.760 -8.289 5bb1bbb96c47c6bd
+Early_Reflections 1776 -27.760 -8.289 5bb1bbb96c47c6bd
+Warm_Male_VO 1776 -27.760 -8.289 5bb1bbb96c47c6bd
+Bright_Female_VO 1776 -27.783 -8.289 3857b11a30c8dde0
+Child_Actor 1776 -27.785 -8.280 065cb7f85b40d9b0
+Field_ADR 1776 -32.411 -8.373 4ce899c532d3eabd
+Full_Exorcism 1776 -34.812 -8.413 526967f00de3ddbd

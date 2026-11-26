@@ -1,0 +1,21 @@
+# name  latency  rms_dB  peak_dB  hash(L+R float32)   (kit_scan golden, Shellshock)
+default 552 -15.412 -3.145 bc7dbc583e6c98fd
+Shellshock 552 -15.412 -3.145 bc7dbc583e6c98fd
+Grenade_Nearby 552 -14.688 -1.786 1aa67dce220dfa25
+Ringing_Ears 552 -14.823 -3.188 f358237724e43c26
+Blast_Waves 552 -15.423 -3.171 2f292444f832308d
+Knocked_Down 552 -14.287 -1.000 8d38a4826315b2ee
+Dive_Under 552 -14.168 -2.296 754721d17e03c09f
+Drowning 552 -16.386 -4.486 5fd79ac05936f8aa
+Pool_Floor 552 -14.499 -2.189 85cc19f1c2e00184
+Three_Drinks_In 552 -12.590 -2.457 bc40715f37adea99
+Barely_Standing 552 -14.720 -3.109 f73c5afc57ecbca0
+Poisoned 552 -15.191 -2.892 c342afd318887ec1
+Heart_in_Throat 552 -13.503 -1.456 0d5d2d6580f12577
+Panic_Run 552 -14.495 -1.000 91fc051b75ef2799
+Tunnel_Vision 552 -17.034 -3.815 9281d26d0ede86c4
+Bleeding_Out 552 -14.758 -2.659 e78df00b30304b82
+Last_Breath 552 -21.335 -7.415 71976d9fce95a92a
+Flatline 552 -19.255 -5.759 9053d6dad966e586
+Gunfire_Daze 552 -15.521 -4.390 96fbdf735b8b815e
+Hit_by_a_Truck 552 -13.674 -1.000 98d5e0511840925e

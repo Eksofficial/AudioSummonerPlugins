@@ -1,0 +1,23 @@
+# name  latency  rms_dB  peak_dB  hash(L+R float32)   (kit_scan golden, Herald)
+default 28902 -14.519 -8.049 671b47d379ce1ed3
+Herald 28902 -14.519 -8.049 671b47d379ce1ed3
+Even_Lines 28902 -14.519 -8.049 671b47d379ce1ed3
+Hero_VO 28902 -14.519 -8.049 671b47d379ce1ed3
+Villain_Menace 28902 -14.519 -8.049 671b47d379ce1ed3
+Narrator_Steady 28902 -14.519 -8.049 671b47d379ce1ed3
+Whispered_Line_Keep 28902 -14.519 -8.049 671b47d379ce1ed3
+Crowd_Bed 28902 -14.519 -8.049 671b47d379ce1ed3
+NPC_Barks 28902 -14.519 -8.049 671b47d379ce1ed3
+Game_Dialogue_-24 28902 -14.519 -8.049 671b47d379ce1ed3
+Broadcast_Dialogue_-24 28902 -14.519 -8.049 671b47d379ce1ed3
+Streaming_Dialogue_-16 28902 -14.519 -8.049 671b47d379ce1ed3
+Cinema_Dialogue_-27 28902 -14.519 -8.049 671b47d379ce1ed3
+Pickup_Match 28902 -14.519 -8.049 671b47d379ce1ed3
+Gentle_Ride 28902 -14.519 -8.049 671b47d379ce1ed3
+Full_Performance 28902 -14.519 -8.049 671b47d379ce1ed3
+Hold_Room_Tone 28902 -14.519 -8.049 671b47d379ce1ed3
+Just_Ride_Words 28902 -14.519 -8.049 671b47d379ce1ed3
+Long_Pauses 28902 -14.519 -8.049 671b47d379ce1ed3
+Fast_Exchange 28902 -14.519 -8.049 671b47d379ce1ed3
+Noisy_Room_Safe 28902 -14.519 -8.049 671b47d379ce1ed3
+Just_Listen 28902 -14.519 -8.049 671b47d379ce1ed3

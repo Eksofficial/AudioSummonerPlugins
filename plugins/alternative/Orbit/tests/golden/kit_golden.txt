@@ -1,0 +1,20 @@
+# name  latency  rms_dB  peak_dB  hash(L+R float32)   (kit_scan golden, Orbit)
+default 72 -5.544 5.554 a7d843ac944869ca
+Orbit 72 -5.544 5.554 a7d843ac944869ca
+Mix_To_Ambisonics 72 -5.544 5.554 a7d843ac944869ca
+Ambisonics_To_Headphones 72 -16.913 -6.042 100e23b0744422e2
+Ambisonics_To_Speakers 72 -21.435 -10.338 84816d3548e598a6
+Ambisonics_To_Stereo 72 -17.445 -6.348 0d294ef6e80a8ce8
+Object_In_Front 72 -22.119 -11.021 1fe418a46102a738
+Object_On_The_Right 72 -25.668 -14.547 dbd0fa12ca619793
+Object_Behind_You 72 -25.668 -14.547 56e5f09825a57c13
+Object_Overhead 72 -28.195 -17.050 f1a23e769c669f95
+Far_Away 72 -48.513 -37.140 30784ef0c2725bcf
+Big_Close_Sound 72 -19.620 -8.523 c49ed1dfa857949a
+Slow_Orbit 72 -25.668 -14.547 8c5d383e55c8824b
+Fast_Orbit 72 -22.119 -11.021 af1381cf3468e6e6
+Turn_Around 72 -16.098 -5.001 993525ef0cbbae5f
+Look_Up 72 -16.098 -5.001 5963fa304f179b5f
+Slow_Scene_Turn 72 -16.098 -5.001 78edd860575888c0
+Dizzy 72 -16.098 -5.001 3f28329990811f83
+Headphones,_Sharp 72 -17.460 -6.677 6887835bd39c5199

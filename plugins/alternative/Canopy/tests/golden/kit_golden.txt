@@ -1,0 +1,14 @@
+# name  latency  rms_dB  peak_dB  hash(L+R float32)   (kit_scan golden, Canopy)
+default 0 -16.095 -5.001 933d1135f7ddfda5
+Film_Score 0 -16.095 -5.001 933d1135f7ddfda5
+Dialogue_Scene 0 -16.095 -5.001 933d1135f7ddfda5
+Action_Trailer 0 -16.095 -5.001 933d1135f7ddfda5
+Game_Ambience 0 -16.095 -5.001 933d1135f7ddfda5
+Game_Music 0 -16.095 -5.001 933d1135f7ddfda5
+Cave 0 -16.095 -5.001 933d1135f7ddfda5
+Open_Air 0 -16.095 -5.001 933d1135f7ddfda5
+Subtle_Safe 0 -16.095 -5.001 933d1135f7ddfda5
+Concert_Hall 0 -16.095 -5.001 933d1135f7ddfda5
+Horror_Bed 0 -16.095 -5.001 933d1135f7ddfda5
+Narration 0 -16.095 -5.001 933d1135f7ddfda5
+Wide_Front,_Calm 0 -16.095 -5.001 933d1135f7ddfda5

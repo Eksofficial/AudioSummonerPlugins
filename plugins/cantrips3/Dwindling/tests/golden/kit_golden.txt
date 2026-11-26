@@ -1,0 +1,21 @@
+# name  latency  rms_dB  peak_dB  hash(L+R float32)   (kit_scan golden, Dwindling)
+default 1096 -12.354 -8.049 b674f3dad42c76cc
+Dwindling 1096 -12.354 -8.049 b674f3dad42c76cc
+Dying_Battery 1096 -20.998 -14.122 9ab425b1a1b274ca
+Intermittent_Comms 1096 -21.074 -14.122 847e9ccf2450d6ec
+Jammed_Signal 1096 -26.498 -21.225 78ef9534ad23c627
+Helmet_Radio_Dies 1096 -18.203 -12.728 6377a5e5610eeec4
+Ship_Comms_Failing 1096 -14.768 -8.052 730ae5c503113140
+Engine_Wearing_Out 1096 -10.995 -5.991 5a691c0d76466b64
+Machine_Misfires 1096 -7.626 -1.000 24d285d72bf9a48c
+Reactor_Meltdown 1096 -10.986 -5.981 39e9cb56d454cd5b
+Power_Cut 1096 -11.035 -6.008 6c938949e79feb09
+Repairable_Fault 1096 -10.506 -2.256 c6917eb1bcc9de63
+Humming_Generator 1096 -10.731 -5.083 da2c1fd02e76948b
+Failing_Transmitter 1096 -20.937 -14.122 7313360cd5f4e3ba
+Sparking_Panel 1096 -10.270 -1.000 f80431aca5258ea7
+Rattling_Engine 1096 -10.922 -5.939 c9f25d9d94114724
+Tape_Hiss_Fading 1096 -20.984 -14.122 035e72d06358b11a
+Buzzing_Reactor 1096 -11.004 -5.984 90c4979fef635994
+Storm_on_the_Line 1096 -25.442 -20.311 f711825428401d94
+Crackling_Field_Radio 1096 -26.010 -20.305 c623d5e4ca08d7f4

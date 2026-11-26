@@ -1,0 +1,26 @@
+# name  latency  rms_dB  peak_dB  hash(L+R float32)   (kit_scan golden, Changeling)
+default 384 -17.971 -7.205 9ea45205bb3f2e94
+Footsteps 384 -17.971 -7.205 9ea45205bb3f2e94
+Gunfire 384 -17.980 -7.730 f55bf78385188961
+UI_Clicks 192 -14.703 -7.741 40cc6f5af0d5c027
+Impacts 384 -18.803 -7.569 692ffeb9d8e7c524
+Sword_Hits 576 -17.990 -7.163 8666efe6f54774fd
+Voice_Barks 384 -14.682 -7.554 500ef83f92c33dcc
+Rapid_Fire 576 -10.192 -3.947 8fe836dd56e0b76b
+Subtle 384 -15.255 -7.659 d84e1f06f2f6b89f
+Wild 384 -19.921 -5.639 22904aa35d0dabd5
+Cycle_4 384 -13.351 -7.575 23ac15dcc524756d
+Cycle_8 384 -13.351 -7.575 23ac15dcc524756d
+Drift_Only 384 -12.238 -7.861 5725f52909e0e001
+Slow_Drift 384 -12.295 -8.003 7d519e3ec70d756b
+Zero_Latency 0 -17.805 -6.778 261ec22b2ffe3708
+Growl_Variations 384 -17.362 -7.709 66d83ce7738cab31
+Monster_Roars 768 -18.523 -7.230 26ea88fc2df5d51d
+Creature_Snarls 384 -16.315 -7.310 3fd998a711ade217
+Hiss_and_Screech 384 -16.899 -6.970 282dfda51f29907f
+Zombie_Moans 384 -12.250 -7.880 dd6083a6b17acce3
+Pain_Grunts 384 -15.137 -7.682 e49f98e85e366b54
+Efforts_and_Breaths 384 -15.663 -7.710 ae489796166f7f8d
+Crowd_Shouts 384 -13.682 -6.907 d4299595da97b3d4
+Laugh_and_Giggle 384 -15.829 -7.390 ac6a19fd66cbae89
+Vocal_Chops 576 -17.164 -6.973 7611f8b2514b6d59
