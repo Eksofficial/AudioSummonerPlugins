@@ -13,3 +13,4 @@ website/.tmp-*.html
 *.f64
 build-shots/
 build-vessel/
+build-verify/
