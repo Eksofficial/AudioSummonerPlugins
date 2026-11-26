@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.19.3 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.9.3 |
+| | | Farcall | 2.9.4 |
 | | | Penrose | 1.9.3 |
 | | | Changeling | 1.14.3 |
 | | | Wayfarer | 1.9.3 |
@@ -96,6 +96,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Farcall 2.9.4: Go and the toggles restore, a bad input sample is dropped (2026-11-26; tested in process and offline on synthetic signals; not heard)
+- Traits `kSnapToggles` and `kSanitizeInput` on. Before: Go, Match levels, Bypass, Headphones and Lock were not restored when a host wrote a fractional value (pluginval strictness 10 failed on "Go"; host test 15 of 31 toggle checks), and a NaN or infinite input sample stayed in the engine for good. After: pluginval 10 in process passes; host test 440 checks, 0 failed. Sound with normal input is bit for bit the same (38 reference renders identical). An unused helper (`rmsOf`, a compiler warning) was removed.
 
 ### Beastiary 1.19.0: no staircase when a creature ducks (2026-11-26; tested offline on synthetic signals; not heard)
 - A creature that must jump (a Reaction Spread change, or a move that changes its time of flight by over 0.25 s) dips to silence, moves its delay, and comes back. The dip was set every 32 samples in steps of 15 %, so it stepped the sound (about 2 times the signal's own step on a steady tone); it is now followed per sample (about 1.4 ms), and the delay moves only once the sound is down. Reaction Spread no longer shows a jump in the click scan (it was 2.1). Fourteen of the 31 reference renders change, by at most 0.09 dB rms and 0.14 dB peak (the first milliseconds of a render).
