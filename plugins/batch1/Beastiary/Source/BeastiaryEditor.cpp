@@ -1,4 +1,5 @@
 #include "BeastiaryEditor.h"
+#include "SkOutputStrip.h"
 
 using namespace bst;
 
@@ -295,8 +296,11 @@ namespace
     class CardBody : public juce::Component
     {
     public:
-        CardBody (sk::SkProcessorBase& p, int dialParam, std::vector<std::pair<int, juce::String>> rowsIn, const juce::String& noteText)
+        CardBody (sk::SkProcessorBase& p, int dialParam, std::vector<std::pair<int, juce::String>> rowsIn, const juce::String& noteText,
+                  std::unique_ptr<juce::Component> extraIn = {}, int extraHeight = 0)
+            : extra (std::move (extraIn)), extraH (extraHeight)
         {
+            if (extra != nullptr) addAndMakeVisible (*extra);
             knob = std::make_unique<Knob> (p, dialParam, juce::String());
             addAndMakeVisible (*knob);
             for (auto& r : rowsIn)
@@ -319,12 +323,15 @@ namespace
             int y = knobH;
             for (auto& r : rows) { r->setBounds (0, y, getWidth(), rowH); y += adv; }
             if (note != nullptr) note->setBounds (0, y, getWidth(), juce::jmin (note->heightFor (getWidth()), getHeight() - y));
+            if (extra != nullptr) extra->setBounds (0, y, getWidth(), extraH);   // under the rows (the output block)
         }
 
     private:
         std::unique_ptr<Knob> knob;
         std::vector<std::unique_ptr<Row>> rows;
         std::unique_ptr<sk::ui::Note> note;
+        std::unique_ptr<juce::Component> extra;
+        int extraH = 0;
     };
 
     // The small pictures at the top of the cards (viewBox 150 x 46), reading a few parameters.
@@ -595,9 +602,10 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
         return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, which] (juce::Graphics& g, juce::Rectangle<float> box)
                                                                                { drawArt (which, g, box, proc); });
     };
-    auto body = [this] (int dialParam, std::vector<std::pair<int, juce::String>> rows, const juce::String& noteText)
+    auto body = [this] (int dialParam, std::vector<std::pair<int, juce::String>> rows, const juce::String& noteText,
+                        std::unique_ptr<juce::Component> extra = {}, int extraH = 0)
     {
-        custom (0, std::make_unique<CardBody> (proc, dialParam, std::move(rows), noteText), 181);   // 78 + 181 + 4 < 308 - 46
+        custom (0, std::make_unique<CardBody> (proc, dialParam, std::move(rows), noteText, std::move (extra), extraH), 181);   // 78 + 181 + 4 < 308 - 46
     };
 
     wideCard (0, "THE PACK", "how many, how big", art (0));
@@ -617,7 +625,11 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     body (pReverb, { { pDecay, "Decay" }, { pAir, {} } }, "Distance sets level and air.");
 
     wideCard (0, "THE HOWL", "what leaves", art (4));
-    body (pLevel, { { pWidth, {} }, { pDry, {} }, { pCeiling, {} } }, {});
+    {   // the output block: the Ceiling row with the limiter's light (no meter: the limiter holds the level), on glass
+        auto os = std::make_unique<sk::ui::OutputStrip> (p, pCeiling, [&p] { BeastiaryProcessor::View v; return p.copyView (v) ? v.limGr : 0.0f; });
+        os->setMeterShown (false); os->setStacked (true); os->setLightInline (true); os->setGlass (true);
+        body (pLevel, { { pWidth, {} }, { pDry, {} } }, {}, std::move (os), 35);
+    }
 
     finish();
 }

@@ -47,6 +47,7 @@ namespace bst
             std::array<BeastView, NB> b {};
             float excite = 0.0f, elev = 0.0f, dist = 12.0f;
             int formation = 0;
+            float limGr = 0.0f;   // the limiter's gain reduction in dB (>= 0), for the output block's light
         };
 
         void prepare (double sampleRate)
@@ -305,6 +306,7 @@ namespace bst
             vw.dist = (float) distNow;
             vw.elev = (float) elevNow;
             vw.formation = formation;
+            vw.limGr = (float) std::max (0.0, -20.0 * std::log10 (std::max (limiter.gainReduction(), 1.0e-6)));
         }
 
     private:

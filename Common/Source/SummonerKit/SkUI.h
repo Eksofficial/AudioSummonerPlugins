@@ -669,12 +669,25 @@ namespace sk::ui
 
     // Opt-in per-control looks (nothing set = the plugin's own brass, as before): a slider's property "skAccent" is the colour its fill and thumb take,
     // "skGlow" (0..1) a soft glow round its value arc. Set them with setAccent / setGlow (Row and Knob pass them to their slider).
+    // (a control without its own property takes its nearest parent's: a card's body sets it once for its dials and rows)
     inline juce::Colour accentOf (const juce::Component& c)
     {
-        const auto& v = c.getProperties()["skAccent"];
-        return v.isInt64() ? juce::Colour ((juce::uint32) (juce::int64) v) : skc::brass;
+        for (const juce::Component* q = &c; q != nullptr; q = q->getParentComponent())
+        {
+            const auto& v = q->getProperties()["skAccent"];
+            if (v.isInt64()) return juce::Colour ((juce::uint32) (juce::int64) v);
+        }
+        return skc::brass;
     }
-    inline float glowOf (const juce::Component& c) { const auto& v = c.getProperties()["skGlow"]; return v.isDouble() ? (float) (double) v : 0.0f; }
+    inline float glowOf (const juce::Component& c)
+    {
+        for (const juce::Component* q = &c; q != nullptr; q = q->getParentComponent())
+        {
+            const auto& v = q->getProperties()["skGlow"];
+            if (v.isDouble()) return (float) (double) v;
+        }
+        return 0.0f;
+    }
     inline void setAccent (juce::Component& c, juce::Colour a) { c.getProperties().set ("skAccent", (juce::int64) a.getARGB()); c.repaint(); }
     inline void setGlow (juce::Component& c, float g) { c.getProperties().set ("skGlow", (double) g); c.repaint(); }
     // n tints spread over an arc of `spanDegrees` of hue centred on `base` (the plugin's own colour): same saturation and brightness, a different hue
@@ -2227,7 +2240,7 @@ namespace sk::ui
         {
             auto& cu = posterCur[(size_t) page];
             auto k = std::make_unique<Knob> (proc, param, label);
-            if (! cu.accent.isTransparent()) { setAccent (k->slider, cu.accent); cardKids.push_back ({ page, cu.idx, &k->slider }); }
+            if (! cu.accent.isTransparent()) { setAccent (*k, cu.accent); cardKids.push_back ({ page, cu.idx, k.get() }); }
             const int h = diameter + 40;
             k->setBounds (cu.x + 10, cu.y + 2, cu.w - 20, h);
             pages[(size_t) page].addAndMakeVisible (*k);
@@ -2408,10 +2421,11 @@ namespace sk::ui
             {
                 auto& cu = posterCur[(size_t) page];
                 int hh = h, adv = advance;
-                if (auto* r = dynamic_cast<Row*> (c.get())) { r->setStacked (true); hh = tightRows ? 27 : 30; adv = tightRows ? 30 : 33; if (! cu.accent.isTransparent()) { setAccent (r->slider, cu.accent); cardKids.push_back ({ page, cu.idx, &r->slider }); } }
+                if (auto* r = dynamic_cast<Row*> (c.get())) { r->setStacked (true); hh = tightRows ? 27 : 30; adv = tightRows ? 30 : 33; }
                 else if (auto* n = dynamic_cast<Note*> (c.get())) { hh = n->heightFor (cu.w - 20); adv = hh + 4; }
                 c->setBounds (cu.x + 10, cu.y, cu.w - 20, hh);
                 pg.addAndMakeVisible (*c);
+                if (! cu.accent.isTransparent()) { setAccent (*c, cu.accent); cardKids.push_back ({ page, cu.idx, c.get() }); }
                 cu.y += adv;
                 auto* raw = c.get();
                 owned.push_back (std::unique_ptr<juce::Component> (c.release()));

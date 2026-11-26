@@ -12,6 +12,7 @@
 // Opt-in looks (all off by default; existing strips are unchanged), for a plugin that already has a Ceiling and a limiter and so needs no meter:
 //   setMeterShown (false)  the meter and its number are left out: the Ceiling row and the limiter light with its reduction in dB
 //   setStacked (true)      for a card: the Ceiling row on top at the full width, the light line under it (put it with custom (page, strip, 46))
+//   setLightInline (true)  with setStacked: the light is a dot left of the Ceiling label (no line of its own, no text): a 35 px block instead of 54
 //   setGlass (true)        a frosted panel behind the strip (a gradient, a hairline highlight and an inner shadow; drawn, no blur, no CPU to speak of)
 
 #include "SkUI.h"
@@ -47,6 +48,7 @@ namespace sk::ui
 
         void setMeterShown (bool on) { showMeter = on; repaint(); }
         void setStacked (bool on) { stacked = on; if (ceiling != nullptr) ceiling->setStacked (on); resized(); repaint(); }
+        void setLightInline (bool on) { inlineLight = on; resized(); repaint(); }
         void setGlass (bool on) { glass = on; resized(); repaint(); }
 
         int preferredWidth() const { return ceilW + (ceilW > 0 ? 8 : 0) + kMeterWidth; }
@@ -55,7 +57,7 @@ namespace sk::ui
         {
             if (ceiling != nullptr)
             {
-                if (stacked) ceiling->setBounds (glass ? 7 : 0, glass ? 4 : 0, getWidth() - (glass ? 14 : 0), 27);
+                if (stacked) { const int l = (glass ? 7 : 0) + (inlineLight ? 14 : 0); ceiling->setBounds (l, glass ? 4 : 0, getWidth() - l - (glass ? 7 : 0), 27); }
                 else ceiling->setBounds (0, 0, ceilW, getHeight());
             }
         }
@@ -77,10 +79,11 @@ namespace sk::ui
                 if (limiterFn)
                 {
                     const bool on = gr > 0.1f;
-                    const float y = stacked ? 36.0f : (float) (getHeight() - 8) * 0.5f, x = stacked ? 12.0f : (float) (ceilW + 14);
+                    const float y = inlineLight ? 4.0f + 7.5f + (glass ? 0.0f : -3.0f) : (stacked ? 36.0f : (float) (getHeight() - 8) * 0.5f), x = stacked ? (inlineLight ? 8.0f : 12.0f) : (float) (ceilW + 14);
                     const juce::Rectangle<float> led (x, y, 8.0f, 8.0f);
                     if (on) { g.setColour (skc::rust.withAlpha (0.35f)); g.fillEllipse (led.expanded (4.0f)); g.setColour (skc::rust.withAlpha (0.25f)); g.fillEllipse (led.expanded (7.0f)); }
                     g.setColour (on ? skc::rust : skc::border); g.fillEllipse (led);
+                    if (inlineLight) return;
                     g.setFont (skc::sans (11.0f)); g.setColour (on ? skc::text : skc::dim);
                     g.drawText (on ? "LIMITER  -" + juce::String (gr, 1) + " dB" : juce::String ("LIMITER"), (int) x + 14, (int) y - 4, getWidth() - (int) x - 18, 16, juce::Justification::centredLeft, false);
                 }
@@ -119,7 +122,7 @@ namespace sk::ui
         std::function<float()> limiterFn;
         std::unique_ptr<Row> ceiling;
         int ceilW = 0, lastFrame = 0;
-        bool showMeter = true, stacked = false, glass = false;
+        bool showMeter = true, stacked = false, glass = false, inlineLight = false;
         float peak = 0.0f, gr = 0.0f;
     };
 }

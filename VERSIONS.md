@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.9.1 | Castbound | 1.17.0 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.16.4 | Lich | 1.21.3 |
+| Beastiary | 1.17.0 | Lich | 1.21.3 |
 | Siegecraft | 2.5.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.18.2 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
@@ -96,6 +96,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Beastiary 1.17.0: the Howl card's output block (2026-11-26; drawn on Linux; not heard)
+- THE HOWL: the Ceiling row sits on a frosted-glass block with the limiter's light (a dot left of the label that comes on while the limiter takes level off; the tooltip says so). No peak meter: the limiter holds the level. Kit: `OutputStrip` gained opt-in `setLightInline (true)` (35 px block for a card with no room for a text line); the dial() / row() / custom() accent lookup now also reaches a plugin's own card body. Sound unchanged (30 reference renders identical). Host test 428 checks, 0 failed.
 
 ### Beastiary 1.16.4: toggles restore, a bad input sample no longer kills the plugin (2026-11-26; tested in process and offline on synthetic signals; not heard)
 - Traits `kSnapToggles` and `kSanitizeInput` on. Before: Charge Cue, Fly-by, Bypass, Headphones and Lock were not restored when a host wrote a fractional value (host test: 5 of 31 toggles), and a NaN or infinite input sample stayed in the engine for good (the output stayed NaN until the host re-prepared the plugin: 8 of 8 host-test runs). After: host test 428 checks, 0 failed; pluginval strictness 10 in process passes. Sound with normal input is bit for bit the same (30 reference renders identical).
