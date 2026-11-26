@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.19.4 |
+| | | Vessel | 1.21.0 |
 | | | Exorcist | 1.6.3 |
 | | | Herald | 1.4.3 |
 | | | Coven | 1.7.3 |
@@ -250,6 +250,10 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 - **Sub Source** (on the plate: Oscillator, Subharmonic, Both): the Subharmonic source divides the input's own waveform down by octaves in two bands (flip-flops after a low band and a wider band-pass), never above E1 (a 55 / 80 / 110 / 200 Hz input gives 28 / 41 / 28 / 25 Hz); it stays locked to the input when the pitch tracker is unsure. Two small bars on the plate (LOW, MID) show how hard each band is working.
 - **Range** (in the gear: Custom, Sub 90 Hz, Low 150 Hz, Mid 260 Hz): sets the low-pass in front of the tracker, the level reader and the subharmonic bands; Custom uses the Detect low-pass dial.
 - 23 new presets (Kick Sub, Kick Boom, Impact Sub, Subharmonic Warm and Dual, Voice Sub, Creature Weight, Roar Floor, Foot Thud, Giant Step, Door Slam Low, Explosion Floor, Trailer Drop, Gun Thump, Engine Bed, Synth Bass Weight, 808 Under Kick, Gated Sub, Thin Source Fix, Heavy Tail, Sub Only, Dry Out Of The Way, Creature and trailer starting points); their levels are the old presets' and not set by ear. Parameters were appended (old sessions load the same). Not done, on request: a gate on the generated sub and an output filter that keeps harmonics.
+
+### Vessel 1.21.0: output strip with a meter and the Ceiling on the plate (2026-11-26; drawn on Linux; not heard)
+- A strip under the EQ graph: the **Ceiling** slider (it was in the gear popup), a stereo **output meter** (peak after the limiter, 60 dB range, falling 20 dB a second, the louder side as a number) and a **LIMITER light** that comes on while the limiter is taking level off. The engine hands the meter its data in the View (`peakL`, `peakR`, `limGr`); test `tests/t_meter.cpp`. The tank is 6 px shorter to make room; the sound is unchanged (288 reference renders bit for bit).
+- First slice of the Wide Hand redesign (layout B with the original ring knobs): next the hero knobs, then the cards.
 
 ### Vessel 1.19.4: window labels are the host's parameter names (2026-11-26; drawn on Linux; not heard)
 - The window's rows now read their labels from the parameter table, so the window and the host's automation list use the same words (they differed: "Low push" / "Zone 1 Push", "Threshold" twice / "Tone Threshold" and "Squash Threshold", "Tame/Emphasize" / "Tame / Emphasize"). IDs and values are unchanged, so sessions and presets load the same.

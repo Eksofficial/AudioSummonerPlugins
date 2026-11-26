@@ -3,8 +3,11 @@
 //   2. the state round trip pluginval's "Plugin state restoration" does: set a parameter, save, write another value, restore:
 //      the parameter must be back (within 0.1), for every parameter and several values (as a host or pluginval writes them)
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <cxxabi.h>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
+#include <typeinfo>
 #include <memory>
 #include <string>
 
@@ -20,16 +23,49 @@ int main (int argc, char** argv)
     p->setPlayConfigDetails (2, 2, 48000.0, 512);
     p->prepareToPlay (48000.0, 512);
 
-    // --shot FILE.png [scale]: the editor of the real processor (the plugin's own code path), drawn to a PNG (run under xvfb-run)
+    // --shot FILE.png [scale [sizeFactor [dump.json]]]: the editor of the real processor (the plugin's own code path) drawn to a PNG (run under
+    // xvfb-run). sizeFactor resizes the window first (1 = default, 0.7 = the smallest the kit allows); dump.json lists every component with its
+    // bounds in the editor's own coordinates (for tools/vessel-verify/ui_check.py)
     if (argc > 2 && std::string (argv[1]) == "--shot")
     {
+        // SHOT_PLAY=<amplitude>: first run 2 s of a two-tone signal (100 Hz + 3 kHz) of that amplitude through the processor, so the tank, the
+        // zone gains and the output meter have something to show (2.0 or more drives the limiter)
+        if (const char* pl = std::getenv ("SHOT_PLAY"))
+        {
+            const float amp = (float) std::atof (pl); juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi; long t = 0;
+            for (int blk = 0; blk < 190; ++blk)
+            {
+                for (int i = 0; i < 512; ++i, ++t) { const float x = amp * (0.6f * std::sin (6.2831853f * 100.0f * (float) t / 48000.0f) + 0.4f * std::sin (6.2831853f * 3000.0f * (float) t / 48000.0f)); buf.setSample (0, i, x); buf.setSample (1, i, x); }
+                p->processBlock (buf, midi);
+            }
+        }
         std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
-        ed->setVisible (true); pump();
-        const float scale = argc > 3 ? (float) std::atof (argv[3]) : 2.0f;
+        ed->setVisible (true); pump(); if (std::getenv ("SHOT_PLAY")) { pump(); pump(); }
+        const float scale = argc > 3 ? (float) std::atof (argv[3]) : 2.0f, sizeF = argc > 4 ? (float) std::atof (argv[4]) : 1.0f;
+        if (sizeF != 1.0f) { ed->setSize (juce::roundToInt ((float) ed->getWidth() * sizeF), juce::roundToInt ((float) ed->getHeight() * sizeF)); pump(); pump(); }
         const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, scale);
         juce::File f (argv[2]); f.deleteFile(); juce::FileOutputStream out (f);
         juce::PNGImageFormat().writeImageToStream (img, out);
-        std::printf ("%dx%d -> %s\n", img.getWidth(), img.getHeight(), argv[2]);
+        std::printf ("%dx%d (window %dx%d) -> %s\n", img.getWidth(), img.getHeight(), ed->getWidth(), ed->getHeight(), argv[2]);
+        if (argc > 5)
+        {
+            FILE* fp = std::fopen (argv[5], "w"); std::fprintf (fp, "{\"window\":[%d,%d],\"scale\":%g,\"components\":[\n", ed->getWidth(), ed->getHeight(), (double) scale);
+            bool first = true;
+            std::function<void (juce::Component&, int)> walk = [&] (juce::Component& c, int depth)
+            {
+                for (auto* ch : c.getChildren())
+                {
+                    if (! ch->isVisible()) continue;
+                    const auto b = ed->getLocalArea (ch, ch->getLocalBounds());
+                    int st = 0; char* dm = abi::__cxa_demangle (typeid (*ch).name(), nullptr, nullptr, &st);
+                    juce::String tip; if (auto* tc = dynamic_cast<juce::SettableTooltipClient*> (ch)) tip = tc->getTooltip().substring (0, 40).replaceCharacters ("\"\\\n", "'/ ");
+                    std::fprintf (fp, "%s{\"cls\":\"%s\",\"x\":%d,\"y\":%d,\"w\":%d,\"h\":%d,\"depth\":%d,\"tip\":\"%s\"}", first ? "" : ",\n", dm ? dm : "?", b.getX(), b.getY(), b.getWidth(), b.getHeight(), depth, tip.toRawUTF8());
+                    std::free (dm); first = false;
+                    walk (*ch, depth + 1);
+                }
+            };
+            walk (*ed, 0); std::fprintf (fp, "\n]}\n"); std::fclose (fp);
+        }
         return 0;
     }
 

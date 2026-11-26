@@ -27,8 +27,8 @@ public:
 
 private:
     void tick() override;
-    juce::Rectangle<float> tank() const { return { 188.0f, 30.0f, 480.0f, 94.0f }; }
-    juce::Rectangle<float> strip() const { return { 188.0f, 136.0f, 480.0f, 38.0f }; }
+    juce::Rectangle<float> tank() const { return { 188.0f, 30.0f, 480.0f, 88.0f }; }
+    juce::Rectangle<float> strip() const { return { 188.0f, 128.0f, 480.0f, 38.0f }; }
     float xToUnit (float x) const { return juce::jlimit (0.0f, 1.0f, (x - tank().getX()) / tank().getWidth()); }
 
     VesselProcessor& typed;

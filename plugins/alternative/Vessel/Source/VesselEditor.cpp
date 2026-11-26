@@ -49,6 +49,50 @@ namespace
         juce::String text;
     };
 
+    // The output strip's meter, on the plate beside the Ceiling slider: the peak of each channel after the limiter (60 dB range, falling 20 dB a
+    // second), the louder one as a number, and a light that comes on while the limiter is taking level off. Reads the map's snapshot.
+    class OutputMeter : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        explicit OutputMeter (const VesselMap& m) : map (m)
+        {
+            setTooltip ("Output level after the limiter (peak of each side, falling 20 dB a second). The light comes on while the limiter is taking level off: the Ceiling is where it holds.");
+        }
+        void paint (juce::Graphics& g) override
+        {
+            const bool have = map.hasView();
+            const auto& v = map.currentView();
+            auto dbOf = [] (float lin) { return lin > 1.0e-4f ? juce::Decibels::gainToDecibels (lin) : -100.0f; };
+            auto fill = [] (float db) { return juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f); };
+            const float bw = 72.0f;
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const float y = 3.0f + 9.0f * (float) ch, db = have ? dbOf (ch == 0 ? v.peakL : v.peakR) : -100.0f;
+                g.setColour (skc::bg);
+                g.fillRoundedRectangle (0.0f, y, bw, 7.0f, 2.0f);
+                g.setColour (db >= -1.0f ? skc::rust : (db >= -6.0f ? skc::alert : skc::brass));
+                g.fillRoundedRectangle (0.0f, y, bw * fill (db), 7.0f, 2.0f);
+                g.setColour (skc::border);
+                g.drawRoundedRectangle (0.5f, y + 0.5f, bw - 1.0f, 6.0f, 2.0f, 1.0f);
+            }
+            g.setColour (skc::dim.withAlpha (0.8f));   // a tick at -6 dB
+            g.fillRect (bw * fill (-6.0f) - 0.5f, 1.0f, 1.0f, 19.0f);
+            const float pk = have ? juce::jmax (v.peakL, v.peakR) : 0.0f;
+            g.setFont (skc::sans (11.0f));
+            g.setColour (pk > 1.0e-3f ? skc::text : skc::dim);
+            g.drawText (pk > 1.0e-3f ? juce::String (juce::Decibels::gainToDecibels (pk), 1) + " dB" : juce::String ("-inf"), 78, 0, 52, getHeight(), juce::Justification::centredLeft, false);
+            const bool on = have && v.limGr > 0.1f;
+            const juce::Rectangle<float> led (134.0f, 7.0f, 8.0f, 8.0f);
+            if (on) { g.setColour (skc::rust.withAlpha (0.3f)); g.fillEllipse (led.expanded (3.0f)); }
+            g.setColour (on ? skc::rust : skc::border);
+            g.fillEllipse (led);
+            g.setColour (on ? skc::text : skc::dim);
+            g.drawText ("LIMITER", 148, 0, 44, getHeight(), juce::Justification::centredLeft, false);
+        }
+    private:
+        const VesselMap& map;
+    };
+
     class GearButton : public juce::Button
     {
     public:
@@ -69,17 +113,17 @@ namespace
         }
     };
 
-    // the rest of the old window: Range, Bands, Lift, the walls, the ceiling and lock
+    // the rest of the old window: Range, Bands, Lift, the walls and lock (the Ceiling is on the plate, in the output strip)
     class ExtrasPanel : public juce::Component
     {
     public:
         explicit ExtrasPanel (VesselProcessor& p)
             : range (p, pRange, kParams[pRange].name), bands (p, pBands, 2), lift (p, pLift, kParams[pLift].name),
               wall3 (p, pWall3, kParams[pWall3].name), walls (p, pWalls, kParams[pWalls].name), wallHeight (p, pWallHeight, kParams[pWallHeight].name),
-              wallLeak (p, pWallLeak, kParams[pWallLeak].name), ceiling (p, pCeiling, kParams[pCeiling].name), lock (p, p.lockParam(), "Lock Randomness")
+              wallLeak (p, pWallLeak, kParams[pWallLeak].name), lock (p, p.lockParam(), "Lock Randomness")
         {
             for (juce::Component* c : all()) addAndMakeVisible (c);
-            setSize (340, 10 + 26 * 9 + 10);
+            setSize (340, 10 + 26 * 8 + 10);
         }
         void resized() override
         {
@@ -89,13 +133,13 @@ namespace
         void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
 
     private:
-        std::array<juce::Component*, 9> all() { return { &range, &bands, &lift, &wall3, &walls, &wallHeight, &wallLeak, &ceiling, &lock }; }
+        std::array<juce::Component*, 8> all() { return { &range, &bands, &lift, &wall3, &walls, &wallHeight, &wallLeak, &lock }; }
         sk::ui::Row range;
         sk::ui::ChoiceGrid bands;
         sk::ui::ToggleRow lift;
         sk::ui::Row wall3;
         sk::ui::ToggleRow walls;
-        sk::ui::Row wallHeight, wallLeak, ceiling;
+        sk::ui::Row wallHeight, wallLeak;
         sk::ui::ToggleRow lock;
     };
 
@@ -374,10 +418,13 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     }
     {
         auto gear = std::make_unique<GearButton>();
-        gear->setTooltip ("More: Range, Bands, Lift Cool Bands, the walls (extra wall, height, leak), the ceiling and lock randomness.");
+        gear->setTooltip ("More: Range, Bands, Lift Cool Bands, the walls (extra wall, height, leak) and lock randomness.");
         gear->onClick = [this] { openExtras(); };
         gearButton = plate (std::move (gear), { 820, 144, 24, 24 });
     }
+    // the output strip, under the EQ strip: the Ceiling, the output level, the limiter light
+    plate (std::make_unique<sk::ui::Row> (proc, pCeiling, juce::String()), { 188, 181, 294, 22 });
+    plate (std::make_unique<OutputMeter> (map), { 490, 181, 192, 22 });
 
     // ---- the four cards (a wide Hand of four: each 208 px, 78 px of picture)
     const PV pv = [this] (int i) { return typed.getParam (i); };

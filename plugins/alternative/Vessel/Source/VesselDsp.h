@@ -45,6 +45,7 @@ namespace vsl
             float zoneGain[3] = {}, zoneLevel[3] = { -90, -90, -90 };
             int bands = 32, nWalls = 0, walls[kMaxW] = {};
             float hotHz = 0.0f, hotDb = 0.0f, level = 0.0f, rim = 0.9f, storm = 0.0f, dynMix = 0.0f;
+            float peakL = 0.0f, peakR = 0.0f, limGr = 0.0f;   // the output meter: peak after the limiter (linear, falls 20 dB a second) and the limiter's gain reduction (dB)
         };
 
         //======================================================================
@@ -56,6 +57,7 @@ namespace vsl
             limiter.prepareBassSafe (sr);
             lastC1 = lastC2 = -1.0; liquidIdx = -1;
             for (int c = 0; c < 2; ++c) { szHp1[c].highpass (sr, 4000.0); szHp2[c].highpass (sr, 6000.0); }
+            meterFall = std::pow (10.0, -1.0 / sr);                      // the output meter's peak falls 20 dB a second
             smC = 1.0 - std::exp (-1.0 / (sr * 0.010));                 // Output, Mix, Hear Change, Ceiling: 10 ms
             gC = 1.0 - std::exp (-32.0 / (sr * 0.050));                 // the zone crossovers (every 32 samples): 50 ms
             fadeStep = 1.0 / (sr * 0.005); fadeUp = 1.0 / (sr * 0.008);  // a change of Bands: out over 5 ms, 3 ms of silence, back over 8 ms
@@ -79,6 +81,7 @@ namespace vsl
         {
             resetBank();
             toneFade = 1.0; pendingB = B; holdCnt = 0;
+            pkL = pkR = 0.0;
             for (int i = 0; i < kN; ++i) { h[i] = 0.5; u[i] = 0.0; cvv[i] = 0.0; hotCell[i] = 0.0; fluxCell[i] = 0.0; }
             clearDyn();
             splitL.reset(); splitR.reset();
@@ -258,6 +261,7 @@ namespace vsl
             limiter.process (io, 2);
             if (! std::isfinite (io[0]) || ! std::isfinite (io[1])) poisoned = true;   // (a safety net: the inputs are cleaned above)
             if (poisoned) { poisoned = false; reset(); io[0] = io[1] = 0.0; }          // start again from silence, never leave a non-finite state behind
+            pkL = std::max (std::abs (io[0]), pkL * meterFall); pkR = std::max (std::abs (io[1]), pkR * meterFall);
             out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
             outLvl = std::max (outLvl * 0.9996, std::abs (out[0]) + std::abs (out[1]));
@@ -278,6 +282,7 @@ namespace vsl
             for (int k = 0; k < kMaxW; ++k) v.walls[k] = k < nWalls ? walls[k] : 0;
             v.hotHz = (float) hotHz; v.hotDb = (float) hotDb; v.level = (float) std::min (1.0, outLvl * 1.6);
             v.rim = (float) rim; v.storm = (float) storm; v.dynMix = (float) dynMix;
+            v.peakL = (float) pkL; v.peakR = (float) pkR; v.limGr = (float) std::max (0.0, -20.0 * std::log10 (std::max (limiter.gainReduction(), 1.0e-6)));
         }
 
     private:
@@ -567,6 +572,7 @@ namespace vsl
         double pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
         double fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wRel = 40, zeta = 0.85;
         bool dynWasOn = false, poisoned = false, haveParams = false;
+        double pkL = 0.0, pkR = 0.0, meterFall = 0.99995;   // the output meter
         // smoothed controls and the Bands fade
         double smC = 0.002, gC = 0.05, fadeStep = 0.004, fadeUp = 0.0025, toneFade = 1.0;
         double outS = 1.0, mixS = 1.0, lisS = 0.0, ceilS = 0.966, c1s = 250.0, c2s = 2500.0, tgtC1 = 250.0, tgtC2 = 2500.0;
