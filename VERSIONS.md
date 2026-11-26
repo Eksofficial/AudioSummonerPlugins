@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.5.1 | Gauntlet | 1.15.3 |
+| QuickSolo71 | 1.5.1 | Gauntlet | 1.15.4 |
 | Upmix71 | 1.9.1 | Castbound | 1.17.0 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
 | Beastiary | 1.19.0 | Lich | 1.21.3 |
 | Siegecraft | 2.7.0 |  |  |
-| Haunt | 1.4.1 | Portal | 1.18.2 |
+| Haunt | 1.4.1 | Portal | 1.18.3 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
@@ -40,15 +40,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.6.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.10.3 |
-| Legion | 3.6.2 | Corruption | 1.11.3 |
+| Legion | 3.6.3 | Corruption | 1.11.3 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.13.3 | Ono | 1.10.3 |
+| Liturgy | 1.13.4 | Ono | 1.10.3 |
 | Harbinger | 1.19.3 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
 | | | Farcall | 2.12.0 |
 | | | Penrose | 1.9.3 |
-| | | Changeling | 1.14.3 |
+| | | Changeling | 1.14.4 |
 | | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -57,15 +57,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
 | | | Vessel | 1.24.0 |
-| | | Exorcist | 1.6.3 |
-| | | Herald | 1.4.3 |
-| | | Coven | 1.7.3 |
-| | | Masquerade | 1.10.3 |
+| | | Exorcist | 1.6.4 |
+| | | Herald | 1.4.4 |
+| | | Coven | 1.7.4 |
+| | | Masquerade | 1.10.4 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.10.1 |
+| | | Reaver | 1.10.2 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.13.3 |
-| | | Canopy | 1.7.2 |
+| | | Slumber | 0.13.4 |
+| | | Canopy | 1.7.3 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -75,14 +75,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
-| | | Dwindling | 1.6.2 |
-| | | Shellshock | 1.0.2 |
+| | | Dwindling | 1.6.3 |
+| | | Shellshock | 1.0.3 |
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.6.3 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.7.2 |
-| | | Orbit | 1.0.2 |
+| | | Cataclysm | 1.7.3 |
+| | | Orbit | 1.0.3 |
 | | | Gallows | 1.0.1 |
 | | | Conflagration | 0.4.0 |
 | | | Thalassa | 1.1.0 |
@@ -96,6 +96,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Toggles restore, a bad input sample is dropped: Canopy 1.7.3, Cataclysm 1.7.3, Coven 1.7.4, Exorcist 1.6.4, Herald 1.4.4, Masquerade 1.10.4, Orbit 1.0.3, Slumber 0.13.4, Gauntlet 1.15.4, Portal 1.18.3, Legion 3.6.3, Liturgy 1.13.4, Changeling 1.14.4, Dwindling 1.6.3, Reaver 1.10.2, Shellshock 1.0.3 (2026-11-26; checks in progress, results to follow in this entry; not heard)
+- Traits `kSnapToggles` and `kSanitizeInput` on, as in Castbound 1.15.4, Beastiary 1.16.4, Farcall 2.9.4 and Siegecraft 2.5.4. pluginval strictness 10 failed "not restored on setStateInformation" for Cataclysm (3), Coven, Slumber (3), Gauntlet (4), Legion (2) and Dwindling, and the toggles of the others were only passing by luck; a NaN or infinite input sample stayed in Cataclysm, Coven, Exorcist, Herald, Portal and Liturgy until the host re-prepared them. Sound with normal input is unchanged.
 
 ### Siegecraft 2.7.0: Reverb Decay and Dry glide (2026-11-26; tested offline on synthetic signals and in process; not heard)
 - **Clicks:** a new Reverb Decay (or the damping that follows Haze) reached the reverb's feedback at once, which steps a ringing tail (4.7 times the signal's own step in the click scan); it now glides over about 20 ms a step in 32-sample steps. Dry followed the parameter at once; it now follows over about 7 ms. Reverb Decay no longer shows a jump; Dry still reads 2.5 because switching it on adds your (steady, loud) input to a quiet battle, which is a real change in the signal, not a step. Sound at rest is bit for bit the same (33 reference renders identical, made with the scan's sound bank).
