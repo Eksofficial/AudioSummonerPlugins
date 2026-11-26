@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.19.3 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.10.0 |
+| | | Farcall | 2.11.0 |
 | | | Penrose | 1.9.3 |
 | | | Changeling | 1.14.3 |
 | | | Wayfarer | 1.9.3 |
@@ -96,6 +96,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Farcall 2.11.0: a colour for each card, the bell takes the Material's colour (2026-11-26; drawn on Linux; not heard)
+- Each card has its own tint, an arc of hues round Farcall's blue (teal on I WHERE to periwinkle on IV OUTPUT), on the card's border, numeral, dials, sliders and values. Card I lights while the sound is moving (Go), card IV while the limiter is taking level off.
+- The bell's flower on the plate takes the colour of the Material: Off keeps its orange; stone grey, iron rust, oak brown, flesh pink, mist blue, stained glass violet.
+- Not done from the proposal: Room as a hero ring on III WHAT HEARS IT with Echoes, Whispers and Presence as small rings (the card has six rows and no room for a 92 px dial); the HAUNTED list stays on the plate.
+- Same sound (38 reference renders identical); host test 440 checks, 0 failed; pluginval 10 in process passes; the UI check at the default size passes (0 issues), at the 0.7x minimum all text is under 11 px (kit-wide).
 
 ### Farcall 2.10.0: an OUTPUT card (2026-11-26; drawn on Linux; not heard)
 - A fourth card, IV OUTPUT (what leaves): Output, Make-up (moved off I WHERE, where it did not belong: it is the level the distance takes off) and the Ceiling row with the limiter's light (gain reduction in dB) on a frosted-glass block; its picture shows five bars and the Ceiling as a dashed line. No peak meter (the limiter holds the level). Output and Ceiling left the gear (no second copy); Match levels stays there. The four cards are each a quarter of the row.

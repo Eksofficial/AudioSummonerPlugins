@@ -323,10 +323,15 @@ void FarcallMap::tick()
 
 // A glowing orange flower of fine curved strands around a bright core (the bell). The same strands every time
 // (a fixed seed); they only breathe, and swell a little with the level.
-void FarcallMap::drawBloom (juce::Graphics& g, juce::Point<float> c, float R, float energy, float vis)
+void FarcallMap::drawBloom (juce::Graphics& g, juce::Point<float> c, float R, float energy, float vis, int material)
 {
     const double t = juce::Time::getMillisecondCounterHiRes() * 0.001;
-    const juce::Colour core (0xfffff0b8), amber (0xfff39a1e), rust (0xff7a2406);
+    // what is between you and the bell tints the flower: Off = its own orange; stone grey, iron rust, oak brown, flesh pink, mist blue, stained glass violet
+    static const juce::uint32 kCore[7]  = { 0xfffff0b8, 0xffeee6d4, 0xffffe0c0, 0xfffff0c8, 0xffffe4e0, 0xfff0fbff, 0xfff6e4ff };
+    static const juce::uint32 kAmber[7] = { 0xfff39a1e, 0xffa8a290, 0xffe0562a, 0xffd49a48, 0xffe8909a, 0xff9cc4dc, 0xffb070f0 };
+    static const juce::uint32 kRust[7]  = { 0xff7a2406, 0xff433f3a, 0xff5c1a10, 0xff5a3612, 0xff6e2a38, 0xff3c5668, 0xff32206c };
+    const int mi = juce::jlimit (0, 6, material);
+    const juce::Colour core (kCore[mi]), amber (kAmber[mi]), rust (kRust[mi]);
     {
         juce::ColourGradient cg (amber.withAlpha (vis * (0.22f + 0.3f * energy)), c.x, c.y, rust.withAlpha (0.0f), c.x + R * 1.3f, c.y, true);
         g.setGradientFill (cg);
@@ -381,7 +386,7 @@ void FarcallMap::paint (juce::Graphics& g)
         const float block = (bar0 > 0 || mat0 > 0) ? 0.35f : 0.0f;
         g.saveState();
         g.reduceClipRegion (juce::Rectangle<int> (326, 4, 316, 204));
-        drawBloom (g, { fieldX (param (pDistance)), 92.0f }, 74.0f * (1.0f - 0.5f * d), levelSm, (1.0f - 0.55f * d) * (1.0f - block));
+        drawBloom (g, { fieldX (param (pDistance)), 92.0f }, 74.0f * (1.0f - 0.5f * d), levelSm, (1.0f - 0.55f * d) * (1.0f - block), mat0);
         g.restoreState();
     }
 
@@ -508,6 +513,7 @@ FarcallEditor::FarcallEditor (FarcallProcessor& p)
         });
     };
 
+    setCardAccents (sk::ui::arcAccents (skc::brass, 4));   // each card its own tint, an arc of hues round Farcall's blue
     wideCard (0, "I WHERE", "how far, which way", art (0));
     dial (0, pDistance, "Distance", 46);
     row (0, pRange, "Range");
@@ -546,6 +552,13 @@ void FarcallEditor::openExtras()
 
 void FarcallEditor::tick()
 {
+    {   // card I lights while the sound is moving, card IV while the limiter is taking level off
+        Dsp::View v; const bool have = typed.copyView (v);
+        moveGlow += (((have && v.moving) ? 1.0f : 0.0f) - moveGlow) * 0.3f;
+        outGlow  += (((have && v.limGr > 0.1f) ? 1.0f : 0.0f) - outGlow) * 0.3f;
+        setCardGlow (0, 0, moveGlow < 0.02f ? 0.0f : moveGlow);
+        setCardGlow (0, 3, outGlow < 0.02f ? 0.0f : outGlow);
+    }
     if (goButton == nullptr || ! map.hasView()) return;
     static const char* const kMotionWord[] = { "GO", "APPROACH >", "RECEDE >", "PASS BY >" };
     const int mo = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMotion)));

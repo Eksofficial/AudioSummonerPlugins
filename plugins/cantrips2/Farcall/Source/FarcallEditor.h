@@ -32,7 +32,7 @@ private:
     void tick() override;
     juce::Rectangle<float> fieldRect() const { return { 332.0f, 128.0f, 304.0f, 76.0f }; }
     float fieldX (float distPct) const;
-    void drawBloom (juce::Graphics& g, juce::Point<float> centre, float radius, float energy, float visibility);
+    void drawBloom (juce::Graphics& g, juce::Point<float> centre, float radius, float energy, float visibility, int material = 0);   // material: the flower takes its colour (0 = the orange it always had)
 
     FarcallProcessor& typed;
     fcl::Dsp::View view {};
@@ -57,4 +57,5 @@ private:
     FarcallMap map;
     juce::Component* gearButton = nullptr;
     sk::ui::TextButton* goButton = nullptr;
+    float moveGlow = 0.0f, outGlow = 0.0f;   // card I lights while the sound moves, card IV while the limiter takes level off
 };
