@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
 | Beastiary | 1.19.0 | Lich | 1.21.3 |
-| Siegecraft | 2.5.3 |  |  |
+| Siegecraft | 2.5.4 |  |  |
 | Haunt | 1.4.1 | Portal | 1.18.2 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
@@ -96,6 +96,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Siegecraft 2.5.4: Build From Input and the toggles restore, a bad input sample is dropped (2026-11-26; tested in process and offline on synthetic signals; not heard)
+- Traits `kSnapToggles` and `kSanitizeInput` on. Before: pluginval strictness 10 failed "Build From Input not restored on setStateInformation" (a host writing a fractional value left the switch between 0 and 1). After: pluginval 10 in process passes; host test 554 checks, 0 failed. Sound with normal input is bit for bit the same (33 reference renders identical, made with the sound bank the scan loads, not your recordings).
 
 ### Farcall 2.12.0: smoother Barrier and Opening, greyed controls (2026-11-26; tested offline on synthetic signals and in process; not heard)
 - **Clicks:** the barrier fade and the Material / Opening weights moved to a new value by 15 % every 64 samples (about 9 ms) and the Opening's leak gain followed the parameter at once; the barrier now fades by 5 % a step (about 27 ms) and the leak gain follows the fade. Switching Barrier and moving Opening no longer show a jump in the click scan (both were 2.2 times the signal's own step). Eight of the 38 reference renders change (a preset with a barrier or an opening, in the first moments of the render): by at most 0.08 dB rms and 0.82 dB peak. Go still reads 2.1: it starts the sound again and moves the bell by design.
