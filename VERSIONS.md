@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.19.2 |
+| | | Vessel | 1.19.3 |
 | | | Exorcist | 1.6.3 |
 | | | Herald | 1.4.3 |
 | | | Coven | 1.7.3 |
@@ -250,6 +250,10 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 - **Sub Source** (on the plate: Oscillator, Subharmonic, Both): the Subharmonic source divides the input's own waveform down by octaves in two bands (flip-flops after a low band and a wider band-pass), never above E1 (a 55 / 80 / 110 / 200 Hz input gives 28 / 41 / 28 / 25 Hz); it stays locked to the input when the pitch tracker is unsure. Two small bars on the plate (LOW, MID) show how hard each band is working.
 - **Range** (in the gear: Custom, Sub 90 Hz, Low 150 Hz, Mid 260 Hz): sets the low-pass in front of the tracker, the level reader and the subharmonic bands; Custom uses the Detect low-pass dial.
 - 23 new presets (Kick Sub, Kick Boom, Impact Sub, Subharmonic Warm and Dual, Voice Sub, Creature Weight, Roar Floor, Foot Thud, Giant Step, Door Slam Low, Explosion Floor, Trailer Drop, Gun Thump, Engine Bed, Synth Bass Weight, 808 Under Kick, Gated Sub, Thin Source Fix, Heavy Tail, Sub Only, Dry Out Of The Way, Creature and trailer starting points); their levels are the old presets' and not set by ear. Parameters were appended (old sessions load the same). Not done, on request: a gate on the generated sub and an output filter that keeps harmonics.
+
+### Vessel 1.19.3: less CPU when the tone is flat (2026-11-26; tested offline on synthetic signals; not heard)
+- A band of the tone EQ that has never moved is an exact pass-through, so it is skipped: with Amount, Remove / Add and Storm at 0 (presets that only use the dynamics) all 32 or 64 band filters are skipped (4.9 % to 4.5 % of one core on the test machine, 48 kHz); a band that has moved keeps running. The sound is bit for bit the same (288 reference renders). `tests/t_vsl.cpp` check 18 has the new "dynamics only, tone flat" case.
+- **Measured, not changed:** Heat is called 2x but is a two-point average, not oversampling: at Heat 100 a 9.7 kHz tone puts folded harmonics only 16 to 29 dB under the fundamental at 48 kHz (none at 192 kHz). Tool: `tests/t_alias.cpp`. A fix needs real oversampling and changes the sound of every preset that uses Heat; left for a decision.
 
 ### Vessel 1.19.2: no clicks on automation, toggles restore (2026-11-26; tested offline on synthetic signals and in process; not heard)
 - **Clicks:** Output, Mix, Hear Change and Ceiling now follow a new value over 10 ms (a jump from the host made a step in the sound: up to 70 times the signal's own step on Output and Hear Change). The two zone crossovers glide to a new setting over 50 ms (so a fast Puppeteer modulation of a crossover is now smoothed: it follows with about 50 ms of lag; 20 ms still clicked on a 3 kHz tone). Changing Bands (32 / 64) used to wipe the whole engine in one sample (a step 600 times the signal's own, and the tank and limiter restarted): the output now dips to silence over 5 ms, the bank is swapped with the new EQ chain starting from the curve the tank has now, and the output returns after 3 ms over 8 ms; the tank, zones and limiter keep going. With nothing changing the sound is bit for bit the same (288 reference renders). Test: `tests/t_click.cpp` (11 cases, all within 1.5 to 2 times the signal's own step).

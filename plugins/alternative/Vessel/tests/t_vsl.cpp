@@ -353,15 +353,16 @@ int main (int argc, char** argv)
     }
 
     // 18. CPU
-    for (int mode = 0; mode < 3; ++mode)
+    for (int mode = 0; mode < 4; ++mode)
     {
-        auto p = with ({ { pAmount, -50 }, { pBands, mode == 2 ? 1.0f : 0.0f } });
-        if (mode) p = with ({ { pSquash, 50 }, { pSplash, 30 }, { pLoudness, 30 }, { pHush, 20 }, { pHeat, 20 }, { pStorm, 30 } }, p);
+        auto p = with ({ { pAmount, mode == 3 ? 0.0f : -50.0f }, { pBands, mode == 2 ? 1.0f : 0.0f } });
+        if (mode == 3) p = with ({ { pSquash, 50 }, { pSplash, 30 }, { pLoudness, 30 }, { pHush, 20 }, { pHeat, 20 } }, p);   // dynamics only: the tone stays flat
+        else if (mode) p = with ({ { pSquash, 50 }, { pSplash, 30 }, { pLoudness, 30 }, { pHush, 20 }, { pHeat, 20 }, { pStorm, 30 } }, p);
         auto d = make (p); Pink pk; double o[8];
         const int n = (int) (10 * sr); const auto t0 = std::chrono::steady_clock::now();
         for (int i = 0; i < n; ++i) d->process (pk.next(), pk.next(), o);
         const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
-        printf ("18. %s: %.2f%% of one core\n", mode == 0 ? "tone only, 32 bands" : mode == 1 ? "everything on, 32 bands" : "everything on, 64 bands", 100.0 * s / 10.0);
+        printf ("18. %s: %.2f%% of one core\n", mode == 0 ? "tone only, 32 bands" : mode == 1 ? "everything on, 32 bands" : mode == 2 ? "everything on, 64 bands" : "dynamics only, tone flat, 32 bands", 100.0 * s / 10.0);
     }
 
     printf (fails ? "\n%d FAILED\n" : "\nall passed\n", fails);

@@ -206,7 +206,9 @@ namespace vsl
 
             // --- Tone
             double tL = inL, tR = inR;
-            for (int b = 0; b < B; ++b) { tL = eqL[b].process (tL); tR = eqR[b].process (tR); }
+            // a band that has never moved is an exact pass-through (coefficients of 0 dB, states still zero): skip it. With the tank flat
+            // (Amount, Remove / Add and Storm at 0) that is every band; one that has moved keeps running, whatever it settles at.
+            for (int b = 0; b < B; ++b) if (lastDb[b] != 0.0) { tL = eqL[b].process (tL); tR = eqR[b].process (tR); }
 
             // --- Dynamics
             dynMix += (dynTarget - dynMix) * 0.002;

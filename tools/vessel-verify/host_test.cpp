@@ -4,19 +4,34 @@
 //      the parameter must be back (within 0.1), for every parameter and several values (as a host or pluginval writes them)
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
+#include <string>
 
 extern juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter();
 
 // JUCE copies a parameter's value into the saved state asynchronously (on the message thread), as in a host
 static void pump() { juce::MessageManager::getInstance()->runDispatchLoopUntil (30); }
 
-int main()
+int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
     std::unique_ptr<juce::AudioProcessor> p (createPluginFilter());
     p->setPlayConfigDetails (2, 2, 48000.0, 512);
     p->prepareToPlay (48000.0, 512);
+
+    // --shot FILE.png [scale]: the editor of the real processor (the plugin's own code path), drawn to a PNG (run under xvfb-run)
+    if (argc > 2 && std::string (argv[1]) == "--shot")
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
+        ed->setVisible (true); pump();
+        const float scale = argc > 3 ? (float) std::atof (argv[3]) : 2.0f;
+        const auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, scale);
+        juce::File f (argv[2]); f.deleteFile(); juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (img, out);
+        std::printf ("%dx%d -> %s\n", img.getWidth(), img.getHeight(), argv[2]);
+        return 0;
+    }
 
     int fails = 0, checks = 0;
     const float raws[] = { 0.0f, 0.259f, 0.499f, 0.51f, 0.68f, 1.0f };
