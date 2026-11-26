@@ -55,4 +55,5 @@ private:
     VesselMap map;
     juce::Component* gearButton = nullptr;
     sk::ui::TextButton* hearButton = nullptr;
+    std::array<float, 4> cardGlow {};
 };

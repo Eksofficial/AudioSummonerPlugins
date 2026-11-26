@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.24.0 |
+| | | Vessel | 1.26.0 |
 | | | Exorcist | 1.6.4 |
 | | | Herald | 1.4.4 |
 | | | Coven | 1.7.4 |
@@ -97,6 +97,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Vessel 1.26.0: a colour for each card, a glass output strip, glow (2026-11-26; drawn on Linux; not heard)
+- The four cards have their own tints, an arc of hues round Vessel's lilac (blue-violet on I TONE to pink on IV FINISH), on the card's border, numeral, dials, sliders and values. The two big knobs take the ends of the arc and glow a little. The Ceiling row and the output meter stand on a frosted-glass panel. The cards light while they have something to do: I TONE with the hottest band, III DYNAMICS while the limiter takes level off, IV FINISH with the Storm.
+- Same sound (the engine is untouched). Host test 494 checks, 0 failed; pluginval 10 in process passes. UI check at the default size reads four row labels at 10.6 px (or lower: it loses the top of the dim label on the tint); they are drawn at the same size as before; at the 0.7x minimum all text is under 11 px (kit-wide). Version 1.25.0 is held by the unmerged preset remake (`claude/vessel-presets`).
 ### Cataclysm 1.7.4, Reaver 1.10.3, Shellshock 1.0.4: gains glide instead of stepping (2026-11-26; tested offline on synthetic signals and in process; not heard)
 - **Cataclysm:** Output, Bass, Sub, Dry, Width and Cavern followed the parameter at once, which stepped the bass (Output 27.6 times the signal's own step in the click scan, Width 4.3, Sub 3.3, Bass 2.6); they now glide over about 7 ms. Output still reads 2.6 (a large gain change is a large change). Top Cut (4.4) and Type (3.8) still step: a filter and a choice that switches the whole voice; they need a decision, not a smoother. The 46 reference renders are identical.
 - **Reaver:** Mix (2.7) and Output (4.7) glide over about 7 ms and no longer show a jump. Four of the 41 reference renders change by 0.02 dB rms. Start X, Start Offset, Tempo Sync and Trigger (7 to 21) are swing-path settings that move the swing while it runs, by design; Doppler (4.3) is a pitch effect of that. Not changed.

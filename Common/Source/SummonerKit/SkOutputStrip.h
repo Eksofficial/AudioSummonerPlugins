@@ -20,6 +20,18 @@
 
 namespace sk::ui
 {
+    // a frosted-glass panel (opt-in look): a gradient, a hairline highlight and an inner shadow; drawn, no blur
+    inline void drawGlass (juce::Graphics& g, juce::Rectangle<float> r, float radius = 8.0f)
+    {
+        r = r.reduced (0.5f);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), r.getX(), r.getY(), juce::Colours::white.withAlpha (0.05f), r.getX(), r.getBottom(), false));
+        g.fillRoundedRectangle (r, radius);
+        g.setColour (juce::Colours::white.withAlpha (0.26f)); g.drawRoundedRectangle (r, radius, 1.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.34f)); g.drawLine (r.getX() + radius, r.getY() + 1.0f, r.getRight() - radius, r.getY() + 1.0f, 1.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, r.getX(), r.getBottom() - 10.0f, juce::Colours::black.withAlpha (0.28f), r.getX(), r.getBottom(), false));
+        g.fillRoundedRectangle (r.withTop (r.getBottom() - 10.0f), radius);
+    }
+
     class OutputStrip : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
     {
     public:
@@ -64,16 +76,7 @@ namespace sk::ui
 
         void paint (juce::Graphics& g) override
         {
-            if (glass)
-            {
-                const auto r = getLocalBounds().toFloat().reduced (0.5f);
-                g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), r.getX(), r.getY(), juce::Colours::white.withAlpha (0.05f), r.getX(), r.getBottom(), false));
-                g.fillRoundedRectangle (r, 8.0f);
-                g.setColour (juce::Colours::white.withAlpha (0.26f)); g.drawRoundedRectangle (r, 8.0f, 1.0f);
-                g.setColour (juce::Colours::white.withAlpha (0.34f)); g.drawLine (r.getX() + 8.0f, r.getY() + 1.0f, r.getRight() - 8.0f, r.getY() + 1.0f, 1.0f);
-                g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, r.getX(), r.getBottom() - 10.0f, juce::Colours::black.withAlpha (0.28f), r.getX(), r.getBottom(), false));
-                g.fillRoundedRectangle (r.withTop (r.getBottom() - 10.0f), 8.0f);
-            }
+            if (glass) drawGlass (g, getLocalBounds().toFloat());
             if (! showMeter)
             {
                 if (limiterFn)

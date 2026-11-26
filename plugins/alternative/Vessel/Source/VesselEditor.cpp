@@ -1,4 +1,5 @@
 #include "VesselEditor.h"
+#include "SkOutputStrip.h"
 #include "SkCard.h"
 #include <algorithm>
 #include <cmath>
@@ -75,6 +76,14 @@ namespace
         }
     private:
         const VesselMap& map;
+    };
+
+    // a frosted-glass panel behind the Ceiling row and the output meter (put on the plate first, so the controls stand on it)
+    class GlassBack : public juce::Component
+    {
+    public:
+        GlassBack() { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override { sk::ui::drawGlass (g, getLocalBounds().toFloat()); }
     };
 
     class GearButton : public juce::Button
@@ -386,8 +395,13 @@ VesselEditor::VesselEditor (VesselProcessor& p)
 
     // ---- the plate (860 x 212): the two big knobs (Tame / Emphasize on the left, Remove / Add on the right) either side of the vessel, the
     // Liquid as a row of chips above it, and under the right knob the Hear Change and Level It buttons and the gear
-    plate (std::make_unique<sk::ui::Knob> (proc, pAmount, juce::String()), { 14, 18, 160, 128 });
-    plate (std::make_unique<sk::ui::Knob> (proc, pTake, juce::String()), { 698, 18, 148, 128 });
+    const auto arc = sk::ui::arcAccents (skc::brass, 4);   // each card its own tint, an arc of hues round Vessel's lilac
+    {   // the two big knobs take the ends of the arc and glow a little
+        auto* tame = plate (std::make_unique<sk::ui::Knob> (proc, pAmount, juce::String()), { 14, 18, 160, 128 });
+        auto* take = plate (std::make_unique<sk::ui::Knob> (proc, pTake, juce::String()), { 698, 18, 148, 128 });
+        sk::ui::setAccent (*tame, arc.front()); sk::ui::setGlow (*tame, 0.7f);
+        sk::ui::setAccent (*take, arc.back());  sk::ui::setGlow (*take, 0.7f);
+    }
     plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pLiquid, 7), { 188, 5, 480, 22 });
     {
         auto b = std::make_unique<sk::ui::TextButton> ("HEAR CHANGE");
@@ -416,7 +430,8 @@ VesselEditor::VesselEditor (VesselProcessor& p)
         gearButton = plate (std::move (gear), { 820, 173, 24, 24 });
     }
     // the output strip, under the EQ strip: the Ceiling, the output level, the limiter light
-    plate (std::make_unique<sk::ui::Row> (proc, pCeiling, juce::String()), { 188, 181, 294, 22 });
+    plate (std::make_unique<GlassBack>(), { 182, 177, 506, 30 });
+    plate (std::make_unique<sk::ui::Row> (proc, pCeiling, juce::String()), { 190, 181, 292, 22 });
     plate (std::make_unique<OutputMeter> (map), { 490, 181, 192, 22 });
 
     // ---- the four cards (a wide Hand of four: each 208 px, 78 px of picture)
@@ -433,6 +448,7 @@ VesselEditor::VesselEditor (VesselProcessor& p)
         });
     };
 
+    setCardAccents (arc);
     wideCard (0, "I TONE", "the water decides", art (0));
     row (0, pThreshold, kParams[pThreshold].name);
     row (0, pFocus, kParams[pFocus].name);
@@ -481,6 +497,18 @@ void VesselEditor::tick()
         const bool on = typed.getParam (pListen) > 0.5f;
         hearButton->setToggleState (on, juce::dontSendNotification);
         hearButton->setButtonText (on ? "HEARING CHANGE" : "HEAR CHANGE");
+    }
+    // the cards with something going on light up, easing in and out: TONE while the EQ is moving the sound (the hottest band), DYNAMICS while the
+    // limiter takes level off, FINISH with the Storm
+    if (map.hasView())
+    {
+        const auto& v = map.currentView();
+        const float target[4] = { juce::jlimit (0.0f, 1.0f, v.hotDb / 12.0f), 0.0f, v.limGr > 0.1f ? 1.0f : 0.0f, juce::jlimit (0.0f, 1.0f, v.storm) };
+        for (int i = 0; i < 4; ++i)
+        {
+            cardGlow[(size_t) i] += (target[i] - cardGlow[(size_t) i]) * 0.3f;
+            setCardGlow (0, i, cardGlow[(size_t) i] < 0.02f ? 0.0f : cardGlow[(size_t) i]);
+        }
     }
 }
 
