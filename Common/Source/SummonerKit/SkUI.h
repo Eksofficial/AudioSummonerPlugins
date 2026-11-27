@@ -145,42 +145,60 @@ namespace skc
         auto h32 = [] (juce::uint32 x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; };
         juce::Graphics::ScopedSaveState ss (g);
         g.reduceClipRegion (r.toNearestInt());
-        const float size = 11.0f, rowH = 26.0f, step = 15.0f;
         juce::Path groove;
-        int row = 0;
-        for (float y = r.getY() + 12.0f; y < r.getBottom() - 8.0f; y += rowH, ++row)
+        auto addRune = [&] (const float* gl, juce::Point<float> c, float sz, float ang)
         {
-            juce::uint32 rs = h32 (seed + (juce::uint32) row * 7919u);
-            float x = r.getX() + 8.0f + (float) (rs % 40u);
-            int left = 0;   // runes left in the current word
-            while (x < r.getRight() - 10.0f)
+            juce::Path one;
+            for (int k = 0; k < 4; ++k)
             {
-                rs = h32 (rs + 1u);
-                if (left <= 0)
-                {
-                    if ((rs & 3u) == 0u) { x += step * (float) (3 + (int) (rs >> 8) % 6); rs = h32 (rs + 3u); }   // a gap between words
-                    left = 2 + (int) ((rs >> 4) % 5u);
-                }
-                const auto& gl = R[(rs >> 9) % (juce::uint32) kN];
-                const float sc = size * (0.85f + 0.3f * (float) ((rs >> 17) & 7u) / 7.0f), tilt = ((float) ((rs >> 20) & 7u) - 3.5f) * 0.012f;
-                for (int k = 0; k < 4; ++k)
-                {
-                    if (gl[k * 4] < 0.0f) break;
-                    const float x1 = x + gl[k * 4] * sc * 0.5f + gl[k * 4 + 1] * sc * tilt * 5.0f, y1 = y + gl[k * 4 + 1] * sc * 0.5f;
-                    const float x2 = x + gl[k * 4 + 2] * sc * 0.5f + gl[k * 4 + 3] * sc * tilt * 5.0f, y2 = y + gl[k * 4 + 3] * sc * 0.5f;
-                    groove.startNewSubPath (x1, y1); groove.lineTo (x2, y2);
-                }
-                x += step; --left;
+                if (gl[k * 4] < 0.0f) break;
+                one.startNewSubPath ((gl[k * 4] - 0.5f) * sz * 0.5f, (gl[k * 4 + 1] - 1.0f) * sz * 0.5f);
+                one.lineTo ((gl[k * 4 + 2] - 0.5f) * sz * 0.5f, (gl[k * 4 + 3] - 1.0f) * sz * 0.5f);
+            }
+            one.applyTransform (juce::AffineTransform::rotation (ang).translated (c.x, c.y));
+            groove.addPath (one);
+        };
+        juce::uint32 rs = h32 (seed);
+        auto rnd = [&] { rs = h32 (rs + 0x9e3779b9u); return (float) (rs >> 8) / 16777216.0f; };
+        // a few lone runes (or a pair) scattered over the panel, each turned any way
+        const int n = juce::jmax (4, (int) (r.getWidth() * r.getHeight() / 12000.0f));
+        for (int k = 0; k < n; ++k)
+        {
+            const juce::Point<float> c (r.getX() + 14.0f + rnd() * (r.getWidth() - 28.0f), r.getY() + 14.0f + rnd() * (r.getHeight() - 28.0f));
+            const int pair = rnd() < 0.3f ? 2 : 1;
+            const float ang0 = rnd() * juce::MathConstants<float>::twoPi;
+            for (int q = 0; q < pair; ++q)
+            {
+                const auto* gl = R[(int) (rnd() * (float) kN) % kN];
+                addRune (gl, { c.x + (float) q * 14.0f * std::cos (ang0), c.y + (float) q * 14.0f * std::sin (ang0) }, 10.0f + rnd() * 6.0f, rnd() * juce::MathConstants<float>::twoPi);
             }
         }
-        const float a = 0.5f * strength;
-        g.setColour (juce::Colours::white.withAlpha (0.045f * a * 2.0f));
+        // and, on some panels, a ritual circle cut into a corner: two rings, ticks, a ring of runes, cropped by the edge
+        if ((h32 (seed + 77u) & 1u) == 0u && r.getWidth() > 100.0f)
+        {
+            const float rad = 34.0f;
+            const juce::Point<float> c ((h32 (seed + 5u) & 1u) ? r.getX() + 6.0f : r.getRight() - 6.0f, (h32 (seed + 9u) & 1u) ? r.getY() + 6.0f : r.getBottom() - 6.0f);
+            groove.addEllipse (c.x - rad, c.y - rad, rad * 2.0f, rad * 2.0f);
+            groove.addEllipse (c.x - rad * 0.74f, c.y - rad * 0.74f, rad * 1.48f, rad * 1.48f);
+            for (int t = 0; t < 24; ++t)
+            {
+                const float a = juce::MathConstants<float>::twoPi * (float) t / 24.0f;
+                groove.startNewSubPath (c.x + std::cos (a) * rad * 0.74f, c.y + std::sin (a) * rad * 0.74f);
+                groove.lineTo (c.x + std::cos (a) * rad, c.y + std::sin (a) * rad);
+            }
+            for (int t = 0; t < 8; ++t)
+            {
+                const float a = juce::MathConstants<float>::twoPi * ((float) t + 0.5f) / 8.0f;
+                addRune (R[(int) (rnd() * (float) kN) % kN], { c.x + std::cos (a) * rad * 0.87f, c.y + std::sin (a) * rad * 0.87f }, 7.0f, a + juce::MathConstants<float>::halfPi);
+            }
+        }
+        g.setColour (juce::Colours::white.withAlpha (0.05f * strength));
         g.strokePath (groove, juce::PathStrokeType (1.1f), juce::AffineTransform::translation (0.7f, 0.9f));
-        g.setColour (juce::Colours::black.withAlpha (0.20f * a * 2.0f));
+        g.setColour (juce::Colours::black.withAlpha (0.24f * strength));
         g.strokePath (groove, juce::PathStrokeType (1.1f));
         if (tint.getAlpha() > 0)
         {
-            g.setColour (tint.withAlpha (0.035f * strength));
+            g.setColour (tint.withAlpha (0.04f * strength));
             g.strokePath (groove, juce::PathStrokeType (0.9f));
         }
     }
@@ -1991,7 +2009,6 @@ namespace sk::ui
                 g.setGradientFill (juce::ColourGradient (skc::bg.interpolatedWith (skc::brass, 0.16f), b.getCentreX(), b.getCentreY(), skc::bg.interpolatedWith (skc::brass, 0.04f).darker (0.3f), b.getX(), b.getY(), true));
                 g.fillRect (b);
                 skc::softTexture (g, b, skc::bookNo);
-                skc::softRunes (g, b, 90210u + (juce::uint32) skc::bookNo * 131u, 1.25f, skc::brass);
             }
             if (sk::motion::on())
             {
