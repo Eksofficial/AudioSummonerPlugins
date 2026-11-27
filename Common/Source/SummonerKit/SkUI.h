@@ -790,6 +790,14 @@ namespace sk::ui
                 float from = minPos;
                 if (range.getStart() < 0.0 && range.getEnd() > 0.0)
                     from = (float) s.getPositionOfValue (0.0);
+                if (skc::soft && std::abs (sliderPos - from) > 1.0f)
+                {
+                    // a soft glow under the filled part, and a halo round the thumb
+                    g.setColour (skc::brass.withAlpha (0.16f));
+                    g.fillRoundedRectangle (juce::jmin (from, sliderPos) - 1.0f, cy - 5.0f, std::abs (sliderPos - from) + 2.0f, 10.0f, 5.0f);
+                    g.setColour (skc::brass.withAlpha (0.10f)); g.fillEllipse (sliderPos - 11.0f, cy - 11.0f, 22.0f, 22.0f);
+                    g.setColour (skc::brass.withAlpha (0.14f)); g.fillEllipse (sliderPos - 7.0f, cy - 7.0f, 14.0f, 14.0f);
+                }
                 g.setColour (s.isMouseOverOrDragging() ? skc::brass.brighter (0.2f) : skc::brass);
                 g.fillRect (juce::jmin (from, sliderPos), cy - 1.5f, std::abs (sliderPos - from), 3.0f);
                 if (s.isDoubleClickReturnEnabled())
@@ -1659,7 +1667,17 @@ namespace sk::ui
                 juce::Path clip; clip.addRoundedRectangle (box.reduced (1.0f), ir - 1.0f);
                 g.reduceClipRegion (clip);
                 if (skc::softPlate) skc::softTexture (g, box, skc::bookNo);
-                c.art (g, box);
+                // the picture glows a little (a soft bloom in the accent): drawn off screen at 2x, blurred and laid over itself
+                juce::Image img (juce::Image::ARGB, juce::jmax (1, (int) box.getWidth() * 2), juce::jmax (1, (int) box.getHeight() * 2), true);
+                {
+                    juce::Graphics ig (img);
+                    ig.addTransform (juce::AffineTransform::scale (2.0f));
+                    c.art (ig, juce::Rectangle<float> (0.0f, 0.0f, box.getWidth(), box.getHeight()));
+                }
+                juce::GlowEffect glow;
+                glow.setGlowProperties (4.0f, skc::brass.withAlpha (0.55f));
+                g.addTransform (juce::AffineTransform::scale (0.5f).translated (box.getX(), box.getY()));
+                glow.applyEffect (img, g, 2.0f, 1.0f);
             }
             g.setColour (skc::text);
             g.setFont (skc::sans (11.0f).withExtraKerningFactor (0.14f));
@@ -2746,7 +2764,7 @@ namespace sk::ui
             g.setColour (skc::bg); g.fillRect (r);
             g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.035f), r.getCentreX(), 0.0f, juce::Colours::transparentBlack, r.getCentreX(), 260.0f, false));
             g.fillRect (r);
-            if (skc::softPlate)
+            if (skc::soft)
             {
                 // the plugin's emblem in a round badge, in its accent
                 const juce::Rectangle<float> badge (20.0f, 10.0f, 46.0f, 46.0f);
