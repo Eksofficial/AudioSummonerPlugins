@@ -36,23 +36,43 @@ namespace grimoire
     // Palette (the website's CSS variables)
     namespace col
     {
-        inline const juce::Colour bg       { 0xff120d0f };
-        inline const juce::Colour bg2      { 0xff1a1316 };
-        inline const juce::Colour glow     { 0xff2b1915 };
-        inline const juce::Colour line     { 0xff3a2a26 };
-        inline const juce::Colour lineSoft { 0xff2a1f1d };
-        inline const juce::Colour fg       { 0xffe8dfcd };
-        inline const juce::Colour muted    { 0xffa8977c };
-        inline const juce::Colour ember    { 0xffd9622e };
-        inline const juce::Colour emberHi  { 0xfff08a52 };
-        inline const juce::Colour ink      { 0xff1a0e08 };
-        inline const juce::Colour bone     { 0xffc9a46a };   // second accent (old gold)
-        inline const juce::Colour blood    { 0xffa8463c };   // third accent
+        // (not const since 2026-11-27: the standalones' second style, Slate, swaps them; see applyPalette)
+        inline juce::Colour bg       { 0xff120d0f };
+        inline juce::Colour bg2      { 0xff1a1316 };
+        inline juce::Colour glow     { 0xff2b1915 };
+        inline juce::Colour line     { 0xff3a2a26 };
+        inline juce::Colour lineSoft { 0xff2a1f1d };
+        inline juce::Colour fg       { 0xffe8dfcd };
+        inline juce::Colour muted    { 0xffa8977c };
+        inline juce::Colour ember    { 0xffd9622e };
+        inline juce::Colour emberHi  { 0xfff08a52 };
+        inline juce::Colour ink      { 0xff1a0e08 };
+        inline juce::Colour bone     { 0xffc9a46a };   // second accent (old gold)
+        inline juce::Colour blood    { 0xffa8463c };   // third accent
     }
 
     //==========================================================================
     // Style preference
+    // `classic` (the old Classic style, graphite and navy) is now Slate: the Grimoire drawing in the soft skin's charcoal panels with the same ember accent.
+    // The value 0 and the saved setting are unchanged; the old Classic drawing is no longer used by any plugin.
     enum class Style { classic = 0, grimoire = 1 };
+
+    // The palette of each style (the website's Grimoire, or Slate: cool charcoal, like the kit plugins' soft skin).
+    inline void applyPalette (Style s)
+    {
+        if (s == Style::classic)
+        {
+            col::bg = juce::Colour (0xff131519); col::bg2 = juce::Colour (0xff1f2328); col::glow = juce::Colour (0xff23272c);
+            col::line = juce::Colour (0xff353c44); col::lineSoft = juce::Colour (0xff2a3036);
+            col::fg = juce::Colour (0xffe9eaed); col::muted = juce::Colour (0xff8f9299); col::ink = juce::Colour (0xff15130f);
+        }
+        else
+        {
+            col::bg = juce::Colour (0xff120d0f); col::bg2 = juce::Colour (0xff1a1316); col::glow = juce::Colour (0xff2b1915);
+            col::line = juce::Colour (0xff3a2a26); col::lineSoft = juce::Colour (0xff2a1f1d);
+            col::fg = juce::Colour (0xffe8dfcd); col::muted = juce::Colour (0xffa8977c); col::ink = juce::Colour (0xff1a0e08);
+        }
+    }
 
     inline juce::PropertiesFile::Options settingsOptions()
     {
@@ -78,13 +98,17 @@ namespace grimoire
         static Style s = []
         {
             juce::PropertiesFile f (settingsOptions());
-            return f.getIntValue ("uiStyle", GRIMOIRE_DEFAULT_STYLE) == 1 ? Style::grimoire : Style::classic;
+            const Style st = f.getIntValue ("uiStyle", GRIMOIRE_DEFAULT_STYLE) == 1 ? Style::grimoire : Style::classic;
+            applyPalette (st);
+            return st;
         }();
         return s;
     }
    #endif
 
-    inline bool on() { return currentRef() == Style::grimoire; }
+    // Always true: both styles are drawn by the Grimoire code (Slate only changes the palette and rounds the panels). Kept for the plugins' old branches.
+    inline bool on() { (void) currentRef(); return true; }
+    inline bool slate() { return currentRef() == Style::classic; }
 
     // Every open editor of this plugin registers here to restyle on a switch.
     struct Listener
@@ -106,6 +130,7 @@ namespace grimoire
         return;
        #endif
         currentRef() = s;
+        applyPalette (s);
         juce::PropertiesFile f (settingsOptions());
         f.setValue ("uiStyle", (int) s);
         f.saveIfNeeded();
@@ -190,6 +215,16 @@ namespace grimoire
     // A panel: slightly lifted soot with a hairline border.
     inline void panel (juce::Graphics& g, juce::Rectangle<float> r, float radius = 3.0f)
     {
+        if (slate())
+        {
+            // Slate: a rounded charcoal panel with a soft shadow and a faint lit rim (the kit's soft skin)
+            const float rad = juce::jmax (radius, 9.0f);
+            for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.10f)); g.fillRoundedRectangle (r.expanded ((float) i * 1.2f).translated (0.0f, 1.5f + (float) i), rad + (float) i * 1.2f); }
+            g.setGradientFill (juce::ColourGradient (col::bg2.brighter (0.05f), 0.0f, r.getY(), col::bg2.darker (0.06f), 0.0f, r.getBottom(), false));
+            g.fillRoundedRectangle (r, rad);
+            g.setColour (juce::Colours::white.withAlpha (0.07f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
+            return;
+        }
         g.setColour (col::bg2);
         g.fillRoundedRectangle (r, radius);
         g.setColour (col::line);
@@ -371,35 +406,18 @@ namespace grimoire
         void paint (juce::Graphics& g) override
         {
             const auto b = getLocalBounds().toFloat().reduced (0.5f);
-            const bool grim = on();
+            const bool grim = ! slate();
             const auto left = b.withWidth (b.getWidth() * 0.5f);
             const auto right = b.withTrimmedLeft (b.getWidth() * 0.5f);
-
-            if (grim)
-            {
-                g.setColour (col::line);
-                g.drawRoundedRectangle (b, 2.0f, 1.0f);
-                g.setColour (col::ember);
-                g.fillRoundedRectangle (right.reduced (2.0f), 2.0f);
-                g.setFont (display (12.0f));
-                g.setColour (isMouseOver() ? col::fg : col::muted);
-                g.drawText ("Classic", left, juce::Justification::centred, false);
-                g.setColour (col::ink);
-                g.drawText ("Grimoire", right, juce::Justification::centred, false);
-            }
-            else
-            {
-                const juce::Colour edge (0xff3a3d46), dimText (0xff8b909b), on (0xffd5d8de);
-                g.setColour (edge);
-                g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
-                g.setColour (juce::Colour (0xff2c2f36));
-                g.fillRoundedRectangle (left.reduced (2.0f), (b.getHeight() - 4.0f) * 0.5f);
-                g.setFont (juce::Font (juce::FontOptions (10.0f)).boldened());
-                g.setColour (on);
-                g.drawText ("CLASSIC", left, juce::Justification::centred, false);
-                g.setColour (isMouseOver() ? juce::Colour (0xfff08a52) : dimText);
-                g.drawText ("GRIMOIRE", right, juce::Justification::centred, false);
-            }
+            g.setColour (col::line);
+            g.drawRoundedRectangle (b, slate() ? b.getHeight() * 0.5f : 2.0f, 1.0f);
+            g.setColour (col::ember);
+            g.fillRoundedRectangle ((grim ? right : left).reduced (2.0f), slate() ? (b.getHeight() - 4.0f) * 0.5f : 2.0f);
+            g.setFont (display (12.0f));
+            g.setColour (grim ? (isMouseOver() ? col::fg : col::muted) : col::ink);
+            g.drawText ("Slate", left, juce::Justification::centred, false);
+            g.setColour (grim ? col::ink : (isMouseOver() ? col::fg : col::muted));
+            g.drawText ("Grimoire", right, juce::Justification::centred, false);
         }
 
         void mouseUp (const juce::MouseEvent& e) override
@@ -407,7 +425,7 @@ namespace grimoire
             if (! getLocalBounds().contains (e.getPosition()))
                 return;
             const bool wantGrim = e.x >= getWidth() / 2;
-            if (wantGrim != on())
+            if (wantGrim != ! slate())
                 setStyle (wantGrim ? Style::grimoire : Style::classic);
         }
     };

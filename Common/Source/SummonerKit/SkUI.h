@@ -162,7 +162,7 @@ namespace skc
         juce::uint32 rs = h32 (seed);
         auto rnd = [&] { rs = h32 (rs + 0x9e3779b9u); return (float) (rs >> 8) / 16777216.0f; };
         // a few lone runes (or a pair) scattered over the panel, each turned any way
-        const int n = juce::jmax (4, (int) (r.getWidth() * r.getHeight() / 10000.0f));
+        const int n = juce::jmax (4, (int) (r.getWidth() * r.getHeight() / 7700.0f));
         for (int k = 0; k < n; ++k)
         {
             const juce::Point<float> c (r.getX() + 14.0f + rnd() * (r.getWidth() - 28.0f), r.getY() + 14.0f + rnd() * (r.getHeight() - 28.0f));
@@ -171,7 +171,7 @@ namespace skc
             for (int q = 0; q < pair; ++q)
             {
                 const auto* gl = R[(int) (rnd() * (float) kN) % kN];
-                addRune (gl, { c.x + (float) q * 14.0f * std::cos (ang0), c.y + (float) q * 14.0f * std::sin (ang0) }, 10.0f + rnd() * 6.0f, rnd() * juce::MathConstants<float>::twoPi);
+                addRune (gl, { c.x + (float) q * 18.0f * std::cos (ang0), c.y + (float) q * 18.0f * std::sin (ang0) }, 13.0f + rnd() * 7.8f, rnd() * juce::MathConstants<float>::twoPi);
             }
         }
         // and, on some panels, a ritual circle cut into a corner: two rings, ticks, a ring of runes, cropped by the edge
@@ -882,10 +882,10 @@ namespace sk::ui
                 if (skc::soft && std::abs (sliderPos - from) > 1.0f)
                 {
                     // a soft glow under the filled part, and a halo round the thumb
-                    g.setColour (skc::brass.withAlpha (0.16f));
+                    g.setColour (skc::brass.withAlpha (0.064f));   // (the glow is 60 % fainter than its first version)
                     g.fillRoundedRectangle (juce::jmin (from, sliderPos) - 1.0f, cy - 5.0f, std::abs (sliderPos - from) + 2.0f, 10.0f, 5.0f);
-                    g.setColour (skc::brass.withAlpha (0.10f)); g.fillEllipse (sliderPos - 11.0f, cy - 11.0f, 22.0f, 22.0f);
-                    g.setColour (skc::brass.withAlpha (0.14f)); g.fillEllipse (sliderPos - 7.0f, cy - 7.0f, 14.0f, 14.0f);
+                    g.setColour (skc::brass.withAlpha (0.04f)); g.fillEllipse (sliderPos - 11.0f, cy - 11.0f, 22.0f, 22.0f);
+                    g.setColour (skc::brass.withAlpha (0.056f)); g.fillEllipse (sliderPos - 7.0f, cy - 7.0f, 14.0f, 14.0f);
                 }
                 g.setColour (s.isMouseOverOrDragging() ? skc::brass.brighter (0.2f) : skc::brass);
                 g.fillRect (juce::jmin (from, sliderPos), cy - 1.5f, std::abs (sliderPos - from), 3.0f);
