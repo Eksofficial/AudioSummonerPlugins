@@ -29,8 +29,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.9.1 | Castbound | 1.16.6 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.17.6 | Lich | 1.23.4 |
-| Siegecraft | 2.6.5 |  |  |
+| Beastiary | 1.17.6 | Lich | 1.23.5 |
+| Siegecraft | 2.6.6 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.6 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
@@ -42,13 +42,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | SirLongbody | 1.10.3 |
 | Legion | 3.7.6 | Corruption | 1.11.3 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.14.5 | Ono | 1.10.3 |
-| Harbinger | 1.20.4 | Grindstone | 1.11.3 |
+| Liturgy | 1.14.6 | Ono | 1.10.3 |
+| Harbinger | 1.20.5 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
 | | | Farcall | 2.10.6 |
 | | | Penrose | 1.9.3 |
-| | | Changeling | 1.15.5 |
+| | | Changeling | 1.15.6 |
 | | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,16 +56,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.25.4 |
+| | | Vessel | 1.25.5 |
 | | | Exorcist | 1.7.6 |
-| | | Herald | 1.5.5 |
+| | | Herald | 1.5.6 |
 | | | Coven | 1.8.6 |
 | | | Masquerade | 1.11.6 |
 | | | Aether | 1.10.3 |
 | | | Reaver | 1.11.6 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.14.5 |
-| | | Canopy | 1.8.5 |
+| | | Slumber | 0.14.6 |
+| | | Canopy | 1.8.6 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -76,13 +76,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
 | | | Dwindling | 1.7.6 |
-| | | Shellshock | 1.1.5 |
+| | | Shellshock | 1.1.6 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.4 |
+| | | Puppeteer | 1.7.5 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
 | | | Cataclysm | 1.8.6 |
-| | | Orbit | 1.1.5 |
+| | | Orbit | 1.1.6 |
 | | | Gallows | 1.0.1 |
 | | | Conflagration | 0.4.0 |
 | | | Thalassa | 1.1.0 |
@@ -92,7 +92,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.15.2 | | |
 | Hollow | 1.14.3 | | |
 | Pan71 | 1.8.2 | Sieve | 1.10.3 |
-| Conjure | 1.16.4 | | |
+| Conjure | 1.16.5 | | |
 | Scribe | 1.3.2 | | |
 
 ## Changelog
@@ -343,6 +343,9 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Tactile controls for the standalones: Masonry 1.14.0, Hollow 1.13.0, Apothecary 1.4.0, Pan71 1.7.0, Atlas 1.8.0, Loudmark 1.6.0, DownmixCheck 1.5.0, Upmix71 1.7.0, Scribe 1.3.0, Matterize 1.6.0, Warband 1.8.0 (2026-11-24; compiled and drawn on Linux, not heard)
 - The same three touches as the kit plugins (`SkTactile.h`), in each plugin's own colours: ten detents on the mini sliders (Warband's sliders too), a few runes off a dial held at its maximum (`FabKnob`, Matterize's knobs), four corner runes on the text buttons (the runes only in the Grimoire style; Classic keeps just the detents). The pill switches, segmented switches and Matterize's power button are left as they are. QuickSolo71 has no sliders, dials or buttons of this kind and is unchanged.
+
+### Faint engraved runes on the panels (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
+- The soft skin's card panels carry a few procedural runes, cut into the surface (a dark groove, a lit lower edge, a trace of the accent): about five to twelve lone runes or pairs per card (20 % more than the first trial; cards of 90 px and up, so Masquerade's narrow ones too), each turned a random way, and on some cards a ritual circle (two rings, ticks, a ring of tiny runes) cropped into a corner. The same marks every time for the same card. Never on the plate screen. Strength 1.2 (20 % over the first trial). Kit, `skc::softRunes` in SkUI.h.
 
 ### Emblem badge on Lich and Vessel, and a soft glow (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
 - Lich and Vessel have their emblem badge in the header again (it was only on the plugins with the textured plate). A soft glow in the accent on the soft skin's moving parts: a halo under the filled part of every slider and round its thumb, and a bloom on the small picture of each card (drawn off screen, blurred, laid over itself). Not glowing yet: the plate scenes and meters, the lit keys, the toggles.

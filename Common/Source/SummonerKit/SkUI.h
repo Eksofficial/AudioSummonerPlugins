@@ -122,8 +122,89 @@ namespace skc
     // One line for a plugin's createEditor: the soft skin in the plugin's own accent (call after its palette is set).
     inline void useSoftSkin() { soft = true; softTheme = 1; softRadius = 10.0f; softPlate = true; }
 
+    // Faint procedural runes, engraved into a surface: lines of short "words" cut from a small alphabet of stroke shapes (the same every time for the same
+    // place), each a dark groove with a lit lower edge. `tint` is the plugin's accent mixed in very slightly; `strength` 1 is the card's own, 1.6 the plate's.
+    inline void softRunes (juce::Graphics& g, juce::Rectangle<float> r, juce::uint32 seed, float strength = 1.0f, juce::Colour tint = juce::Colours::transparentBlack)
+    {
+        // each rune: strokes (x1, y1, x2, y2) on a 0..1 wide, 0..2 tall grid
+        static const float R[][16] = {
+            { 0,0,0,2, 0,0,1,0.7, 0,0.8,1,1.5, -1,-1,-1,-1 },            // a stem, two diagonals up
+            { 0,0,0,2, 0,0,1,1, 1,1,0,2, -1,-1,-1,-1 },                  // a stem with a bow
+            { 0,0,0,2, 1,0,1,2, 0,0.4,1,1.2, -1,-1,-1,-1 },              // two stems joined
+            { 0,2,0.5,0, 0.5,0,1,2, 0.2,1.2,0.8,1.2, -1,-1,-1,-1 },      // a peak with a bar
+            { 0,0,1,1, 1,1,0,2, 0,0,0,2, -1,-1,-1,-1 },                  // a hook
+            { 0.5,0,0.5,2, 0,0.6,0.5,1, 1,0.6,0.5,1, -1,-1,-1,-1 },      // a tree
+            { 0,0,1,2, 1,0,0,2, -1,-1,-1,-1, -1,-1,-1,-1 },              // a cross
+            { 0,0,0,2, 0,0,1,0.5, 1,0.5,0,1, -1,-1,-1,-1 },              // a flag
+            { 0.5,0,0,1, 0,1,0.5,2, 0.5,0,1,1, 1,1,0.5,2 },              // a diamond
+            { 0,0.2,1,0.2, 0.5,0.2,0.5,2, -1,-1,-1,-1, -1,-1,-1,-1 },    // a lintel
+            { 0,0,0,2, 0,1,1,0, 0,1,1,2, -1,-1,-1,-1 },                  // a fork
+            { 0,2,1,0, 0,0.9,1,0.9, -1,-1,-1,-1, -1,-1,-1,-1 },          // a slash with a bar
+        };
+        constexpr int kN = (int) (sizeof (R) / sizeof (R[0]));
+        auto h32 = [] (juce::uint32 x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; };
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (r.toNearestInt());
+        juce::Path groove;
+        auto addRune = [&] (const float* gl, juce::Point<float> c, float sz, float ang)
+        {
+            juce::Path one;
+            for (int k = 0; k < 4; ++k)
+            {
+                if (gl[k * 4] < 0.0f) break;
+                one.startNewSubPath ((gl[k * 4] - 0.5f) * sz * 0.5f, (gl[k * 4 + 1] - 1.0f) * sz * 0.5f);
+                one.lineTo ((gl[k * 4 + 2] - 0.5f) * sz * 0.5f, (gl[k * 4 + 3] - 1.0f) * sz * 0.5f);
+            }
+            one.applyTransform (juce::AffineTransform::rotation (ang).translated (c.x, c.y));
+            groove.addPath (one);
+        };
+        juce::uint32 rs = h32 (seed);
+        auto rnd = [&] { rs = h32 (rs + 0x9e3779b9u); return (float) (rs >> 8) / 16777216.0f; };
+        // a few lone runes (or a pair) scattered over the panel, each turned any way
+        const int n = juce::jmax (4, (int) (r.getWidth() * r.getHeight() / 10000.0f));
+        for (int k = 0; k < n; ++k)
+        {
+            const juce::Point<float> c (r.getX() + 14.0f + rnd() * (r.getWidth() - 28.0f), r.getY() + 14.0f + rnd() * (r.getHeight() - 28.0f));
+            const int pair = rnd() < 0.3f ? 2 : 1;
+            const float ang0 = rnd() * juce::MathConstants<float>::twoPi;
+            for (int q = 0; q < pair; ++q)
+            {
+                const auto* gl = R[(int) (rnd() * (float) kN) % kN];
+                addRune (gl, { c.x + (float) q * 14.0f * std::cos (ang0), c.y + (float) q * 14.0f * std::sin (ang0) }, 10.0f + rnd() * 6.0f, rnd() * juce::MathConstants<float>::twoPi);
+            }
+        }
+        // and, on some panels, a ritual circle cut into a corner: two rings, ticks, a ring of runes, cropped by the edge
+        if ((h32 (seed + 77u) & 1u) == 0u && r.getWidth() > 100.0f)
+        {
+            const float rad = 34.0f;
+            const juce::Point<float> c ((h32 (seed + 5u) & 1u) ? r.getX() + 6.0f : r.getRight() - 6.0f, (h32 (seed + 9u) & 1u) ? r.getY() + 6.0f : r.getBottom() - 6.0f);
+            groove.addEllipse (c.x - rad, c.y - rad, rad * 2.0f, rad * 2.0f);
+            groove.addEllipse (c.x - rad * 0.74f, c.y - rad * 0.74f, rad * 1.48f, rad * 1.48f);
+            for (int t = 0; t < 24; ++t)
+            {
+                const float a = juce::MathConstants<float>::twoPi * (float) t / 24.0f;
+                groove.startNewSubPath (c.x + std::cos (a) * rad * 0.74f, c.y + std::sin (a) * rad * 0.74f);
+                groove.lineTo (c.x + std::cos (a) * rad, c.y + std::sin (a) * rad);
+            }
+            for (int t = 0; t < 8; ++t)
+            {
+                const float a = juce::MathConstants<float>::twoPi * ((float) t + 0.5f) / 8.0f;
+                addRune (R[(int) (rnd() * (float) kN) % kN], { c.x + std::cos (a) * rad * 0.87f, c.y + std::sin (a) * rad * 0.87f }, 7.0f, a + juce::MathConstants<float>::halfPi);
+            }
+        }
+        g.setColour (juce::Colours::white.withAlpha (0.05f * strength));
+        g.strokePath (groove, juce::PathStrokeType (1.1f), juce::AffineTransform::translation (0.7f, 0.9f));
+        g.setColour (juce::Colours::black.withAlpha (0.24f * strength));
+        g.strokePath (groove, juce::PathStrokeType (1.1f));
+        if (tint.getAlpha() > 0)
+        {
+            g.setColour (tint.withAlpha (0.04f * strength));
+            g.strokePath (groove, juce::PathStrokeType (0.9f));
+        }
+    }
+
     // The soft skin's two surfaces: a matt grey panel standing on the window (a soft shadow, a faint lit rim) and a dark screen set into it.
-    inline void softPanel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 24.0f)
+    inline void softPanel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 24.0f, bool runes = true)
     {
         for (int i = 4; i >= 1; --i)
         {
@@ -132,6 +213,13 @@ namespace skc
         }
         g.setGradientFill (juce::ColourGradient (panel.brighter (softTheme == 1 ? 0.04f : 0.07f), 0.0f, r.getY(), panel.darker (0.08f), 0.0f, r.getBottom(), false));
         g.fillRoundedRectangle (r, rad);
+        if (runes && r.getWidth() > 90.0f && r.getHeight() > 120.0f)
+        {
+            juce::Graphics::ScopedSaveState ss (g);
+            juce::Path clip; clip.addRoundedRectangle (r, rad);
+            g.reduceClipRegion (clip);
+            softRunes (g, r.reduced (4.0f), (juce::uint32) (r.getX() * 31.0f + r.getY() * 17.0f + r.getWidth() * 7.0f), 1.2f, brass);   // (1.2: 20 % bolder than the first trial)
+        }
         g.setColour (juce::Colours::white.withAlpha (0.07f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
     }
     inline void softInset (juce::Graphics& g, juce::Rectangle<float> r, float rad = 16.0f)
@@ -2777,7 +2865,7 @@ namespace sk::ui
             g.drawText (t, 74, 8, 300, 28, juce::Justification::centredLeft, false);
             g.setColour (skc::dim); g.setFont (skc::sans (9.5f).withExtraKerningFactor (0.12f));
             g.drawFittedText (spec.grimoireTagline, 75, 36, 215, 16, juce::Justification::centredLeft, 1, 0.55f);
-            if (skc::wideHand) skc::softPanel (g, sceneRect().toFloat(), skc::softRadius + 2.0f);
+            if (skc::wideHand) skc::softPanel (g, sceneRect().toFloat(), skc::softRadius + 2.0f, false);   // (no runes on the plate)
             // the old gilt borders, kept: a bracket in each corner of the window and of the plate, in the plugin's accent
             g.setColour (skc::brass.withAlpha (0.22f)); g.drawRect (r.reduced (6.5f), 1.0f);   // (the hairline frame)
             bookCorners (g, r.reduced (6.0f), skc::brass.withAlpha (0.8f), 18.0f, 1.5f);
