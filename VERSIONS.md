@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.5.1 | Gauntlet | 1.16.1 |
-| Upmix71 | 1.9.1 | Castbound | 1.16.1 |
+| QuickSolo71 | 1.5.1 | Gauntlet | 1.16.2 |
+| Upmix71 | 1.9.1 | Castbound | 1.16.2 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.17.1 | Lich | 1.23.1 |
-| Siegecraft | 2.6.1 |  |  |
-| Haunt | 1.4.1 | Portal | 1.19.1 |
+| Beastiary | 1.17.2 | Lich | 1.23.2 |
+| Siegecraft | 2.6.2 |  |  |
+| Haunt | 1.4.1 | Portal | 1.19.2 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
@@ -40,15 +40,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.6.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.10.3 |
-| Legion | 3.7.1 | Corruption | 1.11.3 |
+| Legion | 3.7.2 | Corruption | 1.11.3 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.14.1 | Ono | 1.10.3 |
-| Harbinger | 1.20.1 | Grindstone | 1.11.3 |
+| Liturgy | 1.14.2 | Ono | 1.10.3 |
+| Harbinger | 1.20.2 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.10.1 |
+| | | Farcall | 2.10.2 |
 | | | Penrose | 1.9.3 |
-| | | Changeling | 1.15.1 |
+| | | Changeling | 1.15.2 |
 | | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,16 +56,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.25.1 |
-| | | Exorcist | 1.7.1 |
-| | | Herald | 1.5.1 |
-| | | Coven | 1.8.1 |
-| | | Masquerade | 1.11.1 |
+| | | Vessel | 1.25.2 |
+| | | Exorcist | 1.7.2 |
+| | | Herald | 1.5.2 |
+| | | Coven | 1.8.2 |
+| | | Masquerade | 1.11.2 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.11.1 |
+| | | Reaver | 1.11.2 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.14.1 |
-| | | Canopy | 1.8.1 |
+| | | Slumber | 0.14.2 |
+| | | Canopy | 1.8.2 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -75,14 +75,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
-| | | Dwindling | 1.7.1 |
-| | | Shellshock | 1.1.1 |
+| | | Dwindling | 1.7.2 |
+| | | Shellshock | 1.1.2 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.1 |
+| | | Puppeteer | 1.7.2 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.8.1 |
-| | | Orbit | 1.1.1 |
+| | | Cataclysm | 1.8.2 |
+| | | Orbit | 1.1.2 |
 | | | Gallows | 1.0.1 |
 | | | Conflagration | 0.4.0 |
 | | | Thalassa | 1.1.0 |
@@ -92,7 +92,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.15.2 | | |
 | Hollow | 1.14.3 | | |
 | Pan71 | 1.8.2 | Sieve | 1.10.3 |
-| Conjure | 1.16.1 | | |
+| Conjure | 1.16.2 | | |
 | Scribe | 1.3.2 | | |
 
 ## Changelog
@@ -330,6 +330,9 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Tactile controls for the standalones: Masonry 1.14.0, Hollow 1.13.0, Apothecary 1.4.0, Pan71 1.7.0, Atlas 1.8.0, Loudmark 1.6.0, DownmixCheck 1.5.0, Upmix71 1.7.0, Scribe 1.3.0, Matterize 1.6.0, Warband 1.8.0 (2026-11-24; compiled and drawn on Linux, not heard)
 - The same three touches as the kit plugins (`SkTactile.h`), in each plugin's own colours: ten detents on the mini sliders (Warband's sliders too), a few runes off a dial held at its maximum (`FabKnob`, Matterize's knobs), four corner runes on the text buttons (the runes only in the Grimoire style; Classic keeps just the detents). The pill switches, segmented switches and Matterize's power button are left as they are. QuickSolo71 has no sliders, dials or buttons of this kind and is unchanged.
+
+### The Hands get their gilt borders back (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
+- The soft skin's window and plate wear the old brackets again (the Book's corners, with its diamond or notch) and a faint hairline frame, in each plugin's accent (`paintSoftChrome`, SkUI.h). Cards have no corner marks.
 
 ### Soft skin, character pass on the 23 Hand plugins (patch bump each) (2026-11-27; compiled and drawn on Linux, not used with a mouse)
 - Opinion-driven fixes to the first pass: the plate is now a dark screen tinted by the plugin's accent with a faint texture that differs by Book (I contour waves, II chevrons, III dot grid, IV hatching), and the old card picture behind it is gone (Canopy, Slumber, Changeling, Farcall, Reaver); each card keeps a small round badge with its Roman number; the header has the plugin's emblem in a round badge. Kit, opt-in (`skc::useSoftSkin()` sets `softPlate`; Lich and Vessel do not, so they are unchanged). Not done: the dim caption text is not brightened, the serif lettering is unchanged.
