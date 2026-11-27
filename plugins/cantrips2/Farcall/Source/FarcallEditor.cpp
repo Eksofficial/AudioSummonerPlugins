@@ -357,7 +357,7 @@ void FarcallMap::paint (juce::Graphics& g)
     // the plate is an old card: a worn border inside the gilt corners (the rites' card, in Book II's blue)
     {
         if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff080c12), juce::Colour (0xff4a86a8), 2311u);
-        g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
+        if (! skc::softPlate) g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));   // (the soft skin's plate is a textured screen, SkUI.h)
     }
     grid (g, 30.0f, 0.03f);
     // two dotted rules set the middle (the sound and the field) apart from the option lists either side

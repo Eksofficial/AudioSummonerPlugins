@@ -271,7 +271,7 @@ void SlumberMap::paint (juce::Graphics& g)
 {
     if (! built) build();
     beginClip (g);
-    g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
+    if (! skc::softPlate) g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));   // (the soft skin's plate is a textured screen, SkUI.h)
 
     constexpr float artX = 345.0f, artY = 4.0f;   // the sleeper on the plate (170 x 170 units), between the lists
     const juce::Point<float> mid (artX + 85.0f, artY + 100.0f);

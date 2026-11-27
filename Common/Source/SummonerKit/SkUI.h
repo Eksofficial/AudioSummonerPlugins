@@ -57,6 +57,7 @@ namespace skc
     // Opt-in (a plugin sets it before its editor opens): the soft skin, matt dark-grey rounded panels with dark inset screens and one accent glow (Lich).
     inline bool soft = false;
     inline int softTheme = 0;       // 0 = cool blue on grey, 1 = charcoal slate in the plugin's own accent (Lich red, Vessel lilac)
+    inline bool softPlate = false;     // the soft skin's plate: a dark textured screen tinted by the plugin's accent (set by useSoftSkin)
     inline float softRadius = 24.0f;   // how round the soft panels are
     inline int bookNo = 2;
 
@@ -119,7 +120,7 @@ namespace skc
     }
 
     // One line for a plugin's createEditor: the soft skin in the plugin's own accent (call after its palette is set).
-    inline void useSoftSkin() { soft = true; softTheme = 1; softRadius = 10.0f; }
+    inline void useSoftSkin() { soft = true; softTheme = 1; softRadius = 10.0f; softPlate = true; }
 
     // The soft skin's two surfaces: a matt grey panel standing on the window (a soft shadow, a faint lit rim) and a dark screen set into it.
     inline void softPanel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 24.0f)
@@ -138,6 +139,28 @@ namespace skc
         g.setColour (softTheme == 1 ? juce::Colour (0xff15171b) : juce::Colour (0xff131416)); g.fillRoundedRectangle (r, rad);
         g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.2f);
         g.setColour (juce::Colours::white.withAlpha (0.05f)); g.drawRoundedRectangle (r.expanded (0.5f), rad + 0.5f, 1.0f);
+    }
+
+    // A faint texture in the accent, a different one for each Book (I contour waves, II chevrons, III a dot grid, IV hatching): the screens' character.
+    inline void softTexture (juce::Graphics& g, juce::Rectangle<float> r, int book)
+    {
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (r.toNearestInt());
+        g.setColour (brass.withAlpha (0.07f));
+        if (book == 1)
+            for (float y = r.getY(); y < r.getBottom() + 12.0f; y += 11.0f)
+            {
+                juce::Path w; w.startNewSubPath (r.getX(), y);
+                for (float x = r.getX(); x <= r.getRight(); x += 6.0f) w.lineTo (x, y + 3.0f * std::sin ((x - r.getX()) * 0.035f + y * 0.05f));
+                g.strokePath (w, juce::PathStrokeType (1.0f));
+            }
+        else if (book == 3)
+            for (float y = r.getY() + 7.0f; y < r.getBottom(); y += 14.0f)
+                for (float x = r.getX() + 7.0f; x < r.getRight(); x += 14.0f) g.fillEllipse (x - 1.0f, y - 1.0f, 2.0f, 2.0f);
+        else if (book == 4)
+            for (float x = r.getX() - r.getHeight(); x < r.getRight(); x += 9.0f) g.drawLine (x, r.getBottom(), x + r.getHeight(), r.getY(), 1.0f);
+        else
+            for (float x = r.getX() - 200.0f; x < r.getRight(); x += 14.0f) { g.drawLine (x, r.getBottom(), x + 200.0f, r.getY(), 1.0f); g.drawLine (x + 200.0f, r.getBottom(), x, r.getY(), 1.0f); }
     }
 
     inline juce::Font sans (float height, bool bold = false)
@@ -1609,7 +1632,7 @@ namespace sk::ui
             bool poster = false;
         };
 
-        void paintSoftPoster (juce::Graphics& g, const Card& c)
+        void paintSoftPoster (juce::Graphics& g, const Card& c, int number)
         {
             const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (3.0f, 3.0f);
             skc::softPanel (g, r, skc::softRadius);
@@ -1621,7 +1644,17 @@ namespace sk::ui
                 juce::Graphics::ScopedSaveState ss (g);
                 juce::Path clip; clip.addRoundedRectangle (box.reduced (1.0f), ir - 1.0f);
                 g.reduceClipRegion (clip);
+                if (skc::softPlate) skc::softTexture (g, box, skc::bookNo);
                 c.art (g, box);
+            }
+            if (skc::softPlate)
+            {
+                // the card's number in a small round badge, in the accent (the Books' numbering, kept)
+                const juce::Rectangle<float> nb (r.getX() + 12.0f, r.getBottom() - 38.0f, 20.0f, 20.0f);
+                g.setColour (skc::bg.withAlpha (0.8f)); g.fillEllipse (nb);
+                g.setColour (skc::brass.withAlpha (0.7f)); g.drawEllipse (nb.reduced (0.5f), 1.0f);
+                g.setColour (skc::brass); g.setFont (skc::sans (8.5f, true));
+                g.drawText (romanNumeral (number), nb, juce::Justification::centred, false);
             }
             g.setColour (skc::text);
             g.setFont (skc::sans (11.0f).withExtraKerningFactor (0.14f));
@@ -1633,7 +1666,7 @@ namespace sk::ui
 
         void paintPoster (juce::Graphics& g, const Card& c, int number)
         {
-            if (skc::soft) { paintSoftPoster (g, c); return; }
+            if (skc::soft) { paintSoftPoster (g, c, number); return; }
             const bool gr = grimoire::on();
             const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (1.0f);
             juce::Path p;
@@ -1859,6 +1892,13 @@ namespace sk::ui
             g.reduceClipRegion (clip);
             g.setColour (skc::mapBg);
             g.fillAll();
+            if (skc::softPlate)
+            {
+                const auto b = getLocalBounds().toFloat();
+                g.setGradientFill (juce::ColourGradient (skc::bg.interpolatedWith (skc::brass, 0.16f), b.getCentreX(), b.getCentreY(), skc::bg.interpolatedWith (skc::brass, 0.04f).darker (0.3f), b.getX(), b.getY(), true));
+                g.fillRect (b);
+                skc::softTexture (g, b, skc::bookNo);
+            }
             if (sk::motion::on())
             {
                 // this plugin's own graphics, quiet, a little livelier with the sound
@@ -1877,7 +1917,7 @@ namespace sk::ui
                 g.setColour (skc::brass.withAlpha (0.4f * outSm));
                 g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), skc::codex ? 3.0f : 10.0f, 2.0f);
             }
-            if (skc::soft) return;   // (the soft skin's plate is drawn by the editor)
+            if (skc::soft) { if (skc::softPlate) { g.setColour (juce::Colours::black.withAlpha (0.55f)); g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 10.0f, 1.4f); } return; }   // (the soft skin's plate is drawn by the editor)
             if (skc::codex)
             {
                 const auto b = getLocalBounds().toFloat();
@@ -2701,6 +2741,14 @@ namespace sk::ui
             g.setColour (skc::bg); g.fillRect (r);
             g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.035f), r.getCentreX(), 0.0f, juce::Colours::transparentBlack, r.getCentreX(), 260.0f, false));
             g.fillRect (r);
+            if (skc::softPlate)
+            {
+                // the plugin's emblem in a round badge, in its accent
+                const juce::Rectangle<float> badge (20.0f, 10.0f, 46.0f, 46.0f);
+                skc::softPanel (g, badge, 23.0f);
+                g.setColour (skc::brass.withAlpha (0.35f)); g.drawEllipse (badge.reduced (4.0f), 1.0f);
+                drawEmblem (g, spec.emblem, badge.reduced (13.0f), skc::brass);
+            }
             const juce::String t = (spec.grimoireTitleA + spec.grimoireTitleB).toUpperCase();
             g.setColour (skc::text); g.setFont (skc::sans (21.0f).withExtraKerningFactor (0.3f));
             g.drawText (t, 74, 8, 300, 28, juce::Justification::centredLeft, false);
