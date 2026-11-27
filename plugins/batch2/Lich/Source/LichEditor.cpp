@@ -25,6 +25,7 @@ namespace
 juce::AudioProcessorEditor* LichTraits::createEditor (sk::SkProcessorBase& p)
 {
     lichPalette();
+    skc::soft = true; skc::softTheme = 1; skc::softRadius = 10.0f;   // the soft skin, coral on charcoal slate (as Vessel)
     return sk::ui::makeEditor<LichEditor> (static_cast<LichProcessor&> (p));
 }
 
@@ -406,7 +407,7 @@ void LichMap::paint (juce::Graphics& g)
     if (artW != getWidth() || artH != getHeight()) buildArt();
 
     // the backing of the creature list (the chain draws its own)
-    if (skc::soft) skc::softInset (g, listPanel.toFloat(), 18.0f);
+    if (skc::soft) skc::softInset (g, listPanel.toFloat(), 10.0f);
     else
     {
         g.setColour (skc::bg.withAlpha (0.88f));
@@ -418,12 +419,18 @@ void LichMap::paint (juce::Graphics& g)
     // the scene, in its own window in the middle of the plate
     {
         juce::Graphics::ScopedSaveState ss (g);
-        if (skc::soft) { juce::Path clip; clip.addRoundedRectangle (sceneRect.toFloat().reduced (0.0f, 8.0f), 18.0f); g.reduceClipRegion (clip); g.setColour (juce::Colour (0xff131416)); g.fillRect (sceneRect); }
+        if (skc::soft) { juce::Path clip; clip.addRoundedRectangle (sceneRect.toFloat().reduced (0.0f, 8.0f), 10.0f); g.reduceClipRegion (clip);
+                      // the scene stands in a dark-red display with a faint chevron texture (as Vessel's)
+                      const auto sr = sceneRect.toFloat();
+                      g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a2324), sr.getCentreX(), sr.getCentreY(), juce::Colour (0xff1c1213), sr.getX(), sr.getY(), true));
+                      g.fillRect (sr);
+                      g.setColour (skc::brass.withAlpha (0.07f));
+                      for (float x = sr.getX() - 200.0f; x < sr.getRight(); x += 14.0f) { g.drawLine (x, sr.getBottom(), x + 200.0f, sr.getY(), 1.0f); g.drawLine (x + 200.0f, sr.getBottom(), x, sr.getY(), 1.0f); } }
         else g.reduceClipRegion (sceneRect);
         g.addTransform (juce::AffineTransform::translation ((float) sceneRect.getX(), 0.0f));
         paintScene (g);
     }
-    if (skc::soft) { g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (sceneRect.toFloat().reduced (0.5f, 8.5f), 18.0f, 1.2f); }
+    if (skc::soft) { g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (sceneRect.toFloat().reduced (0.5f, 8.5f), 10.0f, 1.2f); }
     else { g.setColour (skc::border); g.drawRect (sceneRect.toFloat().expanded (0.0f, -1.0f), 1.0f); }
     endClip (g);
 }
@@ -1099,7 +1106,7 @@ void LichChain::togglePower (int m)
 void LichChain::paint (juce::Graphics& g)
 {
     const auto b = getLocalBounds().toFloat();
-    if (skc::soft) skc::softInset (g, b, 18.0f);
+    if (skc::soft) skc::softInset (g, b, 10.0f);
     else
     {
         g.setColour (skc::bg.withAlpha (0.88f));
@@ -1285,7 +1292,7 @@ LichEditor::LichEditor (LichProcessor& p)
     };
 
     // ---- the row of cards (74 px header and picture, a 181 px body, a 46 px foot)
-    wideCard (0, "THE VOICE", "its shape", art (0));
+    wideCard (0, "VOICE", "its shape", art (0));
     {
         auto d = std::make_unique<DialStack> (proc, pPitch, juce::String());
         d->stack.slider (pThroat);
@@ -1294,7 +1301,7 @@ LichEditor::LichEditor (LichProcessor& p)
         custom (0, std::move (d), 181);
     }
 
-    wideCard (0, "THE ROT", "its decay", art (1));
+    wideCard (0, "ROT", "its decay", art (1));
     {
         auto d = std::make_unique<DialStack> (proc, pRot, juce::String());
         d->stack.slider (pDead);
@@ -1303,7 +1310,7 @@ LichEditor::LichEditor (LichProcessor& p)
         custom (0, std::move (d), 181);
     }
 
-    wideCard (0, "THE OUTPUT", "where it goes", art (2));
+    wideCard (0, "OUTPUT", "where it goes", art (2));
     {
         auto d = std::make_unique<DialStack> (proc, pMix, juce::String());
         d->stack.slider (pWidth, "Spread");
@@ -1313,7 +1320,7 @@ LichEditor::LichEditor (LichProcessor& p)
     }
 
     // the big card takes two units: the stage picked on the chain
-    wideCard (0, "THE SPELL", "pick one on the chain",
+    wideCard (0, "SPELL", "pick one on the chain",
               [this] (juce::Graphics& g, juce::Rectangle<float> box) { drawStageArt (g, box, proc, stage); }, 2);
     stageCard = custom (0, std::make_unique<LichStageCard> (typed), 184);
 
