@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.28.0 |
+| | | Vessel | 1.29.0 |
 | | | Exorcist | 1.6.4 |
 | | | Herald | 1.4.4 |
 | | | Coven | 1.7.4 |
@@ -96,6 +96,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Vessel 1.29.0: the dark cult window: modules, sigils, wax seals (2026-11-27; drawn on Linux; not heard)
+- **Modules.** The four cards and the three parts of the plate are modules: a matte panel with a ribbon title tab (a notched end) carrying a wax seal and the name, smoke, a few embers and spire silhouettes behind the controls in the module's own colour, a faint grain and gilt corner marks. A lit seal (Tame / Emphasize or Remove / Add away from 0; a card that is working) wavers like a candle.
+- **Cards.** Each card keeps its live picture in a recessed window, then dials, then a slider where one is needed, then a strip of three captioned values along the foot (drag a value up or down, shift for fine, double-click for the default, click to type; a choice or a switch changes on a click). Tone: Focus and Speed dials, Tone Threshold slider, Range, Bands and Lift Cool values. Zones: the two crossover dials, Extra Wall slider, the three zone pushes. Dynamics: Squash, Splash and Pool dials, Squash Threshold slider, Hush and Loudness. Finish: Heat dial, the Heat style chips, Output slider, Sizzle, Storm and Mix. Every control is where the sketch put it except Output, which stays in Finish (not in the glass block).
+- **Plate.** Tame / Emphasize and Remove / Add are modules with their dials; Hear Change and Level It sit under the right dial and the gear is at the head of that module; the Liquid names are the tabs over the vessel; the glass strip with the Ceiling and the meter is unchanged.
+- **Dials.** The matte black dials of 1.28.0, each with a sigil engraved at its centre: scales (Tame / Emphasize), a moon (Remove / Add), an eye (Focus), chevrons (Speed), crossroads (the two crossovers), a press (Squash), a drop (Splash), rings (Pool), a flame (Heat). The runes at a maximum, the halo and the value tick still work.
+- Kit (opt-in, `Editor::setModuleCards`, `moduleFooter`, `dials`, `ValueStrip`, `drawSigil`): no other plugin changes. The wax seals are marks, not switches: nothing in Vessel turns a module off.
+- Checks: host test 494 checks, 0 failed; pluginval 10 in process passes; the UI check at the default size passes (0 issues); at the 0.7x minimum the text is under 11 px (kit-wide) and one slider label reads 3.9 against 4.5 contrast on the tint.
 
 ### Vessel 1.28.0: matte black dials (2026-11-27; drawn on Linux; not heard)
 - The dials are raised matte black discs in a black ring that carries the value arc (in the card's colour), with a tick at each end of the sweep and one at the top, a soft shadow under the whole dial, a light edge along the top left of the disc, a small pointer and a small diamond engraved at the centre. Kit: `matteKnob`, switched on per plugin with `Editor::setMatteKnobs()` (Vessel only; every other plugin keeps its dials). The runes round a dial at maximum, the halo and the value tick still work (checked with a dial at 100 %).

@@ -285,6 +285,13 @@ void VesselMap::paint (juce::Graphics& g)
         if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff0b090f), juce::Colour (0xff9a7fcb), 7717u);
         g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
     }
+    {   // the plate as three modules: the dial that tames or emphasizes, the vessel, the dial that removes or adds
+        const auto arc = sk::ui::arcAccents (skc::brass, 4);
+        const juce::Rectangle<float> left (8.0f, 4.0f, 172.0f, 204.0f), mid (184.0f, 2.0f, 498.0f, 208.0f), right (686.0f, 4.0f, 166.0f, 204.0f);
+        sk::ui::drawModuleBody (g, left, arc.front()); sk::ui::drawModuleHeader (g, left, {}, "Tame / Emphasize", arc.front(), std::abs (param (pAmount)) > 0.5f, false);
+        sk::ui::drawModuleBody (g, mid, skc::brass);
+        sk::ui::drawModuleBody (g, right, arc.back()); sk::ui::drawModuleHeader (g, right, {}, "Remove / Add", arc.back(), std::abs (param (pTake)) > 0.5f, false);
+    }
 
     const auto tk = tank(), st = strip();
     const juce::Colour liquid = liquidColour ((int) std::lround (param (pLiquid)));
@@ -402,8 +409,9 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     // Liquid as a row of chips above it, and under the right knob the Hear Change and Level It buttons and the gear
     const auto arc = sk::ui::arcAccents (skc::brass, 4);   // each card its own tint, an arc of hues round Vessel's lilac
     {   // the two big knobs take the ends of the arc and glow a little
-        auto* tame = plate (std::make_unique<sk::ui::Knob> (proc, pAmount, juce::String()), { 14, 18, 160, 128 });
-        auto* take = plate (std::make_unique<sk::ui::Knob> (proc, pTake, juce::String()), { 698, 18, 148, 128 });
+        auto* tame = plate (std::make_unique<sk::ui::Knob> (proc, pAmount, juce::String()), { 16, 46, 152, 124 });
+        auto* take = plate (std::make_unique<sk::ui::Knob> (proc, pTake, juce::String()), { 696, 46, 150, 124 });
+        sk::ui::setSigil (tame->slider, 1); sk::ui::setSigil (take->slider, 2);
         sk::ui::setAccent (*tame, arc.front()); sk::ui::setGlow (*tame, 0.7f);
         sk::ui::setAccent (*take, arc.back());  sk::ui::setGlow (*take, 0.7f);
     }
@@ -420,19 +428,19 @@ VesselEditor::VesselEditor (VesselProcessor& p)
                 prm->endChangeGesture();
             }
         };
-        hearButton = plate (std::move (b), { 698, 149, 148, 22 });
+        hearButton = plate (std::move (b), { 694, 176, 88, 24 });
     }
     {
         auto b = std::make_unique<sk::ui::TextButton> ("LEVEL IT");
         b->setTooltip ("Level the liquid back to flat (or double-click the vessel).");
         b->onClick = [this] { typed.postEvent (evFlatten); };
-        plate (std::move (b), { 698, 174, 112, 22 });
+        plate (std::move (b), { 786, 176, 62, 24 });
     }
     {
         auto gear = std::make_unique<GearButton>();
         gear->setTooltip ("More: the walls (on / off, height, leak) and lock randomness.");
         gear->onClick = [this] { openExtras(); };
-        gearButton = plate (std::move (gear), { 820, 173, 24, 24 });
+        gearButton = plate (std::move (gear), { 822, 12, 22, 22 });
     }
     // the output strip, under the EQ strip: the Ceiling, the output level, the limiter light
     // (on glass under the vessel and its band strip, not over the liquid)
@@ -455,37 +463,28 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     };
 
     setCardAccents (arc);
-    wideCard (0, "I TONE", "the water decides", art (0));
+    setModuleCards();   // the cards are modules: ribbon title with a wax seal, the live picture, dials, a slider or two, three captioned values along the foot
+    using VS = sk::ui::ValueStrip;
+    wideCard (0, "Tone", "I", art (0));
+    dials (0, { { pFocus, kParams[pFocus].name }, { pSpeed, kParams[pSpeed].name } }, 44, { 3, 4 });
     row (0, pThreshold, kParams[pThreshold].name);
-    row (0, pFocus, kParams[pFocus].name);
-    row (0, pSpeed, kParams[pSpeed].name);
-    row (0, pRange, kParams[pRange].name);
-    choices (0, pBands, 2, 24);
-    toggle (0, pLift, kParams[pLift].name);
+    moduleFooter (0, std::make_unique<VS> (typed, std::vector<std::pair<int, juce::String>> { { pRange, "Range" }, { pBands, "Bands" }, { pLift, "Lift cool" } }), VS::kHeight);
 
-    wideCard (0, "II ZONES", "three parts of the spectrum", art (1));
-    row (0, pCross1, kParams[pCross1].name);
-    row (0, pCross2, kParams[pCross2].name);
-    row (0, pLow, kParams[pLow].name);
-    row (0, pMid, kParams[pMid].name);
-    row (0, pHigh, kParams[pHigh].name);
+    wideCard (0, "Zones", "II", art (1));
+    dials (0, { { pCross1, kParams[pCross1].name }, { pCross2, kParams[pCross2].name } }, 44, { 5, 6 });
     row (0, pWall3, kParams[pWall3].name);
+    moduleFooter (0, std::make_unique<VS> (typed, std::vector<std::pair<int, juce::String>> { { pLow, "Zone 1" }, { pMid, "Zone 2" }, { pHigh, "Zone 3" } }), VS::kHeight);
 
-    wideCard (0, "III DYNAMICS", "squash, splash, pool", art (2));
+    wideCard (0, "Dynamics", "III", art (2));
+    dials (0, { { pSquash, kParams[pSquash].name }, { pSplash, kParams[pSplash].name }, { pPool, kParams[pPool].name } }, 36, { 7, 8, 9 });
     row (0, pDynThresh, kParams[pDynThresh].name);
-    row (0, pSquash, kParams[pSquash].name);
-    row (0, pSplash, kParams[pSplash].name);
-    row (0, pPool, kParams[pPool].name);
-    row (0, pHush, kParams[pHush].name);
-    row (0, pLoudness, kParams[pLoudness].name);
+    moduleFooter (0, std::make_unique<VS> (typed, std::vector<std::pair<int, juce::String>> { { pHush, "Hush" }, { pLoudness, "Loudness" } }), VS::kHeight);
 
-    wideCard (0, "IV FINISH", "heat, air, storm", art (3));
-    row (0, pHeat, kParams[pHeat].name);
+    wideCard (0, "Finish", "IV", art (3));
+    sk::ui::setSigil (dial (0, pHeat, kParams[pHeat].name, 44)->slider, 10);
     choices (0, pHeatStyle, 3, 24);
-    row (0, pSizzle, kParams[pSizzle].name);
-    row (0, pStorm, kParams[pStorm].name);
-    row (0, pMix, kParams[pMix].name);
     row (0, pOutput, kParams[pOutput].name);
+    moduleFooter (0, std::make_unique<VS> (typed, std::vector<std::pair<int, juce::String>> { { pSizzle, "Sizzle" }, { pStorm, "Storm" }, { pMix, "Mix" } }), VS::kHeight);
 
     finish();
 }

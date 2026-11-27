@@ -468,9 +468,41 @@ namespace sk::ui
     // Ring knob (Book II/III/IV frame): a thin value arc round a dark disc, a bead on the arc, the pointer inside.
     // Opt-in (Editor::setMatteKnobs (true), in the plugin's editor constructor): the dials are drawn as raised matte black discs in a black ring that carries the
     // value arc, with a tick at each end of the sweep and one at the top, a soft shadow and a pointer. Off: the dials look as they always did.
+
+    // sigils engraved at the centre of a matte dial, one per job (the id is the dial's `skSigil` property; 0 = none): 1 scales, 2 moon, 3 eye, 4 chevrons,
+    // 5 crossroads, 6 crossroads with two marks, 7 press, 8 drop, 9 rings, 10 flame. Drawn in a box of half-width h about c.
+    inline void drawSigil (juce::Graphics& g, juce::Point<float> c, float h, int id, juce::Colour col)
+    {
+        if (id <= 0) return;
+        juce::Path p; auto P = [&] (float x, float y) { return juce::Point<float> (c.x + x * h, c.y + y * h); };
+        switch (id)
+        {
+            case 1: p.startNewSubPath (P (0, -0.9f)); p.lineTo (P (0, 0.8f)); p.startNewSubPath (P (-0.8f, -0.5f)); p.lineTo (P (0.8f, -0.5f));
+                    p.startNewSubPath (P (-0.8f, -0.5f)); p.lineTo (P (-1.0f, 0.2f)); p.lineTo (P (-0.6f, 0.2f)); p.closeSubPath();
+                    p.startNewSubPath (P (0.8f, -0.5f)); p.lineTo (P (1.0f, 0.2f)); p.lineTo (P (0.6f, 0.2f)); p.closeSubPath();
+                    p.startNewSubPath (P (-0.5f, 0.85f)); p.lineTo (P (0.5f, 0.85f)); break;
+            case 2: p.addCentredArc (c.x + 0.2f * h, c.y, 0.85f * h, 0.85f * h, 0.0f, juce::MathConstants<float>::pi * 0.62f, juce::MathConstants<float>::pi * 1.38f + juce::MathConstants<float>::pi * 0.0f, true);
+                    p.addCentredArc (c.x + 0.55f * h, c.y, 0.62f * h, 0.62f * h, 0.0f, juce::MathConstants<float>::pi * 1.55f, juce::MathConstants<float>::pi * 0.45f + juce::MathConstants<float>::twoPi, false);
+                    p.startNewSubPath (P (0.55f, -0.3f)); p.lineTo (P (0.55f, 0.3f)); p.startNewSubPath (P (0.25f, 0.0f)); p.lineTo (P (0.85f, 0.0f)); break;
+            case 3: p.startNewSubPath (P (-1.0f, 0)); p.quadraticTo (P (0, -1.1f), P (1.0f, 0)); p.quadraticTo (P (0, 1.1f), P (-1.0f, 0)); p.addEllipse (c.x - 0.33f * h, c.y - 0.33f * h, 0.66f * h, 0.66f * h); break;
+            case 4: for (int i = 0; i < 3; ++i) { const float x = -0.8f + 0.55f * (float) i; p.startNewSubPath (P (x, -0.6f)); p.lineTo (P (x + 0.5f, 0)); p.lineTo (P (x, 0.6f)); } break;
+            case 5: p.startNewSubPath (P (0, -1.0f)); p.lineTo (P (0, 1.0f)); p.startNewSubPath (P (-1.0f, 0)); p.lineTo (P (1.0f, 0)); p.startNewSubPath (P (0, -0.5f)); p.lineTo (P (0.45f, 0)); p.lineTo (P (0, 0.5f)); break;
+            case 6: p.startNewSubPath (P (0, -1.0f)); p.lineTo (P (0, 1.0f)); p.startNewSubPath (P (-1.0f, 0)); p.lineTo (P (1.0f, 0));
+                    p.startNewSubPath (P (-0.45f, -0.4f)); p.lineTo (P (-0.85f, 0)); p.lineTo (P (-0.45f, 0.4f)); p.startNewSubPath (P (0.45f, -0.4f)); p.lineTo (P (0.85f, 0)); p.lineTo (P (0.45f, 0.4f)); break;
+            case 7: p.startNewSubPath (P (-1.0f, 0)); p.lineTo (P (-0.3f, 0)); p.startNewSubPath (P (1.0f, 0)); p.lineTo (P (0.3f, 0));
+                    p.startNewSubPath (P (-0.3f, -0.55f)); p.lineTo (P (0.1f, 0)); p.lineTo (P (-0.3f, 0.55f)); p.startNewSubPath (P (0.3f, -0.55f)); p.lineTo (P (-0.1f, 0)); p.lineTo (P (0.3f, 0.55f)); break;
+            case 8: p.startNewSubPath (P (0, -1.0f)); p.quadraticTo (P (0.9f, 0.1f), P (0, 0.8f)); p.quadraticTo (P (-0.9f, 0.1f), P (0, -1.0f)); break;
+            case 9: for (float rr : { 0.28f, 0.62f, 0.95f }) p.addEllipse (c.x - rr * h, c.y - rr * h, rr * 2.0f * h, rr * 2.0f * h); break;
+            case 10: p.startNewSubPath (P (0.05f, -1.0f)); p.quadraticTo (P (0.9f, -0.1f), P (0.5f, 0.55f)); p.quadraticTo (P (0.2f, 1.0f), P (-0.2f, 0.85f)); p.quadraticTo (P (-0.95f, 0.5f), P (-0.6f, -0.15f));
+                     p.quadraticTo (P (-0.4f, 0.2f), P (-0.2f, 0.25f)); p.quadraticTo (P (-0.3f, -0.5f), P (0.05f, -1.0f)); break;
+            default: return;
+        }
+        g.setColour (juce::Colours::white.withAlpha (0.10f)); g.strokePath (p, juce::PathStrokeType (1.5f), juce::AffineTransform::translation (0.0f, 1.0f));   // the engraved edge catches a little light below
+        g.setColour (col); g.strokePath (p, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
     inline bool& matteKnobs() { static bool on = false; return on; }
 
-    inline void matteKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot, juce::Colour accent, float glow)
+    inline void matteKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot, juce::Colour accent, float glow, int sigil = 0)
     {
         constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;
         pos = juce::jlimit (0.0f, 1.0f, pos);
@@ -502,14 +534,15 @@ namespace sk::ui
         g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), c.x - Rd * 0.6f, c.y - Rd * 0.8f, juce::Colours::white.withAlpha (0.0f), c.x + Rd * 0.2f, c.y + Rd * 0.2f, false));
         g.drawEllipse (c.x - Rd + 0.5f, c.y - Rd + 0.5f, Rd * 2.0f - 1.0f, Rd * 2.0f - 1.0f, 1.2f);
         g.setColour (juce::Colours::white.withAlpha (0.045f)); g.drawEllipse (c.x - Rd * 0.5f, c.y - Rd * 0.5f, Rd, Rd, 1.0f);     // an engraved inner ring
-        g.setColour (accent.withAlpha (0.30f)); { juce::Path d; d.addQuadrilateral (c.x, c.y - 3.2f, c.x + 2.2f, c.y, c.x, c.y + 3.2f, c.x - 2.2f, c.y); g.fillPath (d); }   // a small mark at the centre
+        if (sigil > 0) drawSigil (g, c, Rd * 0.34f, sigil, accent.withAlpha (hot ? 0.62f : 0.42f));
+        else { g.setColour (accent.withAlpha (0.30f)); juce::Path d; d.addQuadrilateral (c.x, c.y - 3.2f, c.x + 2.2f, c.y, c.x, c.y + 3.2f, c.x - 2.2f, c.y); g.fillPath (d); }   // a small mark at the centre
         g.setColour (hot ? juce::Colour (0xffd4d1e6) : juce::Colour (0xffa4a1b8));     // the pointer
         g.drawLine ({ at (a, Rd * 0.50f), at (a, Rd * 0.86f) }, 2.6f);
     }
 
-    inline void ringKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot, juce::Colour accent = skc::brass, float glow = 0.0f)
+    inline void ringKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot, juce::Colour accent = skc::brass, float glow = 0.0f, int sigil = 0)
     {
-        if (matteKnobs()) { matteKnob (g, c, r, pos, hot, accent, glow); return; }
+        if (matteKnobs()) { matteKnob (g, c, r, pos, hot, accent, glow, sigil); return; }
         constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;   // the design system's 288 degree sweep
         pos = juce::jlimit (0.0f, 1.0f, pos);
         const float a = a0 + pos * (a1 - a0), ar = r + 3.0f;
@@ -739,6 +772,8 @@ namespace sk::ui
     }
     inline void setAccent (juce::Component& c, juce::Colour a) { c.getProperties().set ("skAccent", (juce::int64) a.getARGB()); c.repaint(); }
     inline void setGlow (juce::Component& c, float g) { c.getProperties().set ("skGlow", (double) g); c.repaint(); }
+    // the sigil engraved at the centre of a matte dial (drawSigil; 0 = none): set on the Knob's slider
+    inline void setSigil (juce::Slider& s, int id) { s.getProperties().set ("skSigil", id); s.repaint(); }
     // n tints spread over an arc of `spanDegrees` of hue centred on `base` (the plugin's own colour): same saturation and brightness, a different hue
     inline std::vector<juce::Colour> arcAccents (juce::Colour base, int n, float spanDegrees = 70.0f)
     {
@@ -886,7 +921,7 @@ namespace sk::ui
 
             if (skc::codex)
             {
-                ringKnob (g, c, r, pos, hot, ac, glowOf (s));
+                ringKnob (g, c, r, pos, hot, ac, glowOf (s), (int) s.getProperties().getWithDefault ("skSigil", 0));
                 return;
             }
 
@@ -1591,11 +1626,199 @@ namespace sk::ui
         juce::String text;
     };
 
-    class Page : public juce::Component
+    //==========================================================================
+    // Module cards (opt-in, Editor::setModuleCards): a card is a matte panel with a ribbon title tab and a wax-seal mark, a settings glyph, smoke, embers and
+    // spire silhouettes behind its controls, a worn grain, gilt corner marks and (moduleFooter) a strip of captioned values along its foot.
+    inline const juce::Image& grainImage()
+    {
+        static juce::Image img = []
+        {
+            juce::Image im (juce::Image::ARGB, 128, 128, true); juce::Random rn (7);
+            for (int y = 0; y < 128; ++y) for (int x = 0; x < 128; ++x) { const auto v = (juce::uint8) rn.nextInt (256); im.setPixelAt (x, y, juce::Colour (v, v, v, (juce::uint8) 255)); }
+            return im;
+        }();
+        return img;
+    }
+
+    // a wax seal: an uneven blob with a pressed centre and a drip; `lit` warms it
+    inline void drawSeal (juce::Graphics& g, juce::Point<float> c, float r, juce::Colour col, bool lit)
+    {
+        juce::Path blob;
+        const int n = 9; juce::Point<float> pts[n];
+        for (int i = 0; i < n; ++i) { const float a = juce::MathConstants<float>::twoPi * (float) i / (float) n, k = 1.0f + 0.10f * std::sin (a * 3.0f + 1.0f) + 0.06f * std::sin (a * 5.0f); pts[i] = { c.x + r * k * std::sin (a), c.y - r * k * std::cos (a) }; }
+        blob.startNewSubPath ((pts[n - 1] + pts[0]) * 0.5f);
+        for (int i = 0; i < n; ++i) blob.quadraticTo (pts[i], (pts[i] + pts[(i + 1) % n]) * 0.5f);
+        juce::Path drip; drip.addRoundedRectangle (c.x + r * 0.35f, c.y + r * 0.55f, r * 0.42f, r * 0.95f, r * 0.2f);
+        g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillPath (blob, juce::AffineTransform::translation (0.0f, 1.5f));
+        g.setGradientFill (juce::ColourGradient (col.brighter (lit ? 0.5f : 0.2f), c.x - r * 0.4f, c.y - r * 0.5f, col.darker (0.55f), c.x + r * 0.5f, c.y + r * 0.8f, false));
+        g.fillPath (drip); g.fillPath (blob);
+        g.setColour (juce::Colours::black.withAlpha (0.35f)); g.drawEllipse (c.x - r * 0.45f, c.y - r * 0.45f, r * 0.9f, r * 0.9f, 1.1f);   // the pressed ring
+        g.setColour (juce::Colours::white.withAlpha (0.20f)); g.drawEllipse (c.x - r * 0.45f + 0.8f, c.y - r * 0.45f + 0.8f, r * 0.9f, r * 0.9f, 0.8f);
+        if (lit)   // a candle: the warm glow wavers a little
+        {
+            const double t = juce::Time::getMillisecondCounterHiRes() * 0.001;
+            const float fl = 0.78f + 0.22f * (float) std::sin (t * 11.0 + 2.0 * std::sin (t * 4.3));
+            g.setColour (juce::Colour (0xffff9a4a).interpolatedWith (col, 0.5f).withAlpha (0.20f * fl)); g.fillEllipse (c.x - r * 2.0f, c.y - r * 2.0f, r * 4.0f, r * 4.0f);
+        }
+    }
+
+    // the panel of a module: matte gradient, smoke and spires, grain, gilt corners. `r` is the whole card; the header band is drawn by drawModuleHeader
+    inline void drawModuleBody (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour ac, float radius = 14.0f)
+    {
+        juce::Path p; p.addRoundedRectangle (r, radius);
+        for (int k = 3; k >= 1; --k) { g.setColour (juce::Colours::black.withAlpha (0.10f)); g.fillPath (p, juce::AffineTransform::translation (0.0f, 2.0f * (float) k)); }   // a soft shadow
+        g.setGradientFill (juce::ColourGradient (skc::panel.interpolatedWith (ac, 0.24f).brighter (0.10f), r.getX(), r.getY(), skc::panel.interpolatedWith (ac, 0.10f).darker (0.10f), r.getX(), r.getBottom(), false));
+        g.fillPath (p);
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (p);
+        const float w = r.getWidth(), h = r.getHeight();
+        // smoke
+        juce::ColourGradient s1 (ac.withAlpha (0.26f), r.getX() + w * 0.2f, r.getBottom() + h * 0.05f, ac.withAlpha (0.0f), r.getX() + w * 0.2f + w * 0.7f, r.getBottom() - h * 0.3f, true);
+        g.setGradientFill (s1); g.fillRect (r);
+        juce::ColourGradient s2 (ac.withAlpha (0.16f), r.getX() + w * 0.85f, r.getBottom() - h * 0.05f, ac.withAlpha (0.0f), r.getX() + w * 0.85f - w * 0.6f, r.getBottom() - h * 0.35f, true);
+        g.setGradientFill (s2); g.fillRect (r);
+        // spires, low in the body
+        g.setColour (skc::bg.withAlpha (0.34f));
+        auto spire = [&] (float x, float wd, float ht, int kind)
+        {
+            juce::Path sp; const float b = r.getBottom() - 46.0f, t = b - ht;
+            if (kind == 0) { sp.startNewSubPath (x, b); sp.lineTo (x, t + ht * 0.4f); sp.lineTo (x + wd * 0.5f, t); sp.lineTo (x + wd, t + ht * 0.4f); sp.lineTo (x + wd, b); }
+            else { sp.startNewSubPath (x, b); sp.lineTo (x, b - ht * 0.45f); sp.lineTo (x + wd * 0.3f, b - ht * 0.45f); sp.lineTo (x + wd * 0.3f, t + ht * 0.2f); sp.lineTo (x + wd * 0.5f, t); sp.lineTo (x + wd * 0.7f, t + ht * 0.2f); sp.lineTo (x + wd * 0.7f, b - ht * 0.45f); sp.lineTo (x + wd, b - ht * 0.45f); sp.lineTo (x + wd, b); }
+            sp.closeSubPath(); g.fillPath (sp);
+        };
+        spire (r.getX() + w * 0.05f, w * 0.12f, h * 0.16f, 0); spire (r.getX() + w * 0.21f, w * 0.07f, h * 0.24f, 0); spire (r.getRight() - w * 0.20f, w * 0.14f, h * 0.15f, 1);
+        // a few embers
+        const juce::Colour fl = juce::Colour (0xffff9a4a);
+        const float ex[6] = { 0.18f, 0.72f, 0.46f, 0.88f, 0.30f, 0.60f }, ey[6] = { 0.42f, 0.30f, 0.62f, 0.55f, 0.74f, 0.80f };
+        for (int i = 0; i < 6; ++i) { g.setColour (fl.withAlpha (0.55f - 0.05f * (float) i)); g.fillEllipse (r.getX() + w * ex[i] - 1.0f, r.getY() + h * ey[i] - 1.0f, 2.0f, 2.0f); }
+        // the grain
+        g.setTiledImageFill (grainImage(), 0, 0, 0.028f); g.fillRect (r);
+        // the gilt corners
+        g.setColour (ac.withAlpha (0.42f));
+        const float m = 5.0f, L = 9.0f;
+        for (int sx = 0; sx < 2; ++sx) for (int sy = 0; sy < 2; ++sy)
+        {
+            const float x = sx ? r.getRight() - m : r.getX() + m, y = sy ? r.getBottom() - m : r.getY() + m, dx = sx ? -1.0f : 1.0f, dy = sy ? -1.0f : 1.0f;
+            g.drawLine (x, y, x + dx * L, y, 1.0f); g.drawLine (x, y, x, y + dy * L, 1.0f);
+        }
+        g.setColour (juce::Colours::white.withAlpha (0.10f)); g.drawLine (r.getX() + radius, r.getY() + 0.5f, r.getRight() - radius, r.getY() + 0.5f, 1.0f);
+    }
+
+    // the header band: a ribbon tab with a notched end carrying the seal, an optional numeral and the name, and a settings glyph at the right
+    inline void drawModuleHeader (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& numeral, const juce::String& name, juce::Colour ac, bool sealLit, bool settingsGlyph = true)
+    {
+        const float hh = 40.0f;
+        const auto band = juce::Rectangle<float> (r.getX(), r.getY(), r.getWidth(), hh);
+        {
+            juce::Graphics::ScopedSaveState ss (g);
+            juce::Path clip; clip.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 14.0f, 14.0f, true, true, false, false);
+            g.reduceClipRegion (clip);
+            g.setColour (skc::panel.interpolatedWith (ac, 0.10f).darker (0.28f).withAlpha (0.9f)); g.fillRect (band);
+            g.setColour (juce::Colours::black.withAlpha (0.28f)); g.fillRect (band.withTop (band.getBottom() - 1.0f));
+        }
+        const float fs = r.getWidth() < 200.0f ? 15.0f : 18.0f;
+        const juce::Font f = grimoire::on() ? grimoire::display (fs) : skc::title (fs * 0.7f);
+        const float nameW = juce::GlyphArrangement::getStringWidth (f, name), numW = numeral.isEmpty() ? 0.0f : juce::GlyphArrangement::getStringWidth (f, numeral) + 7.0f;
+        const float tabW = juce::jmin (band.getWidth() - 30.0f, 38.0f + numW + nameW + 24.0f);
+        juce::Path tab; tab.startNewSubPath (band.getX(), band.getY()); tab.lineTo (band.getX() + tabW, band.getY()); tab.lineTo (band.getX() + tabW - 12.0f, band.getCentreY()); tab.lineTo (band.getX() + tabW, band.getBottom()); tab.lineTo (band.getX(), band.getBottom()); tab.closeSubPath();
+        g.setGradientFill (juce::ColourGradient (skc::panel.interpolatedWith (ac, 0.30f).brighter (0.35f), band.getX(), band.getY(), skc::panel.interpolatedWith (ac, 0.22f).brighter (0.12f), band.getX(), band.getBottom(), false));
+        { juce::Graphics::ScopedSaveState ss (g); juce::Path clip; clip.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 14.0f, 14.0f, true, true, false, false); g.reduceClipRegion (clip); g.fillPath (tab); }
+        drawSeal (g, { band.getX() + 20.0f, band.getCentreY() - 1.0f }, 8.0f, ac, sealLit);
+        g.setFont (f);
+        float x = band.getX() + 38.0f;
+        if (numeral.isNotEmpty()) { g.setColour (ac); g.drawText (numeral, juce::Rectangle<float> (x, band.getY(), numW, hh), juce::Justification::centredLeft, false); x += numW; }
+        g.setColour (skc::text); g.drawText (name, juce::Rectangle<float> (x, band.getY(), nameW + 6.0f, hh), juce::Justification::centredLeft, false);
+        if (settingsGlyph) { g.setColour (ac.withAlpha (0.85f)); const float gx = band.getRight() - 28.0f, gy = band.getCentreY(); g.drawLine (gx, gy - 4.0f, gx + 16.0f, gy - 4.0f, 2.0f); g.drawLine (gx, gy + 4.0f, gx + 16.0f, gy + 4.0f, 2.0f); }
+    }
+
+    // one captioned value of a ValueStrip: the number over its name. Drag up and down to change it (shift = fine), double-click for the default, click to type;
+    // a choice cycles and a switch flips on a click. Same parameter binding as a Row.
+    class ValueCell : public juce::Component, public juce::SettableTooltipClient
     {
     public:
+        ValueCell (SkProcessorBase& p, int paramIndex, const juce::String& captionText)
+            : info (p.info (paramIndex)), caption (captionText.isEmpty() ? juce::String (info.name) : captionText), discrete (info.numChoices > 0 || info.kind == 1)
+        {
+            setTooltip (p.paramHelp (paramIndex));
+            slider.setSliderStyle (juce::Slider::LinearBarVertical);
+            slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            slider.setInterceptsMouseClicks (false, false);
+            slider.onValueChange = [this] { repaint(); };
+            addChildComponent (slider);
+            attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), slider, nullptr);
+            slider.setDoubleClickReturnValue (true, info.def);
+            setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+        }
+        void resized() override { slider.setBounds (getLocalBounds()); }
+        void paint (juce::Graphics& g) override
+        {
+            const bool hot = isMouseOverOrDragging();
+            g.setColour (hot ? skc::text : skc::text.withAlpha (0.94f));
+            g.setFont (skc::sans (16.0f, true));
+            g.drawText (skc::formatValue (info, slider.getValue()), 0, 6, getWidth(), 22, juce::Justification::centred, false);
+            g.setColour (skc::dim);
+            g.setFont (skc::sans (10.0f));
+            g.drawText (skc::tr (caption).toUpperCase(), 0, 27, getWidth(), 13, juce::Justification::centred, false);
+        }
+        void mouseDown (const juce::MouseEvent& e) override { startVal = slider.getValue(); startY = e.y; moved = false; }
+        void mouseDrag (const juce::MouseEvent& e) override
+        {
+            if (discrete) return;
+            if (std::abs (e.y - startY) > 2) moved = true;
+            const double range = slider.getMaximum() - slider.getMinimum(), px = e.mods.isShiftDown() ? 1200.0 : 220.0;
+            slider.setValue (juce::jlimit (slider.getMinimum(), slider.getMaximum(), startVal + (double) (startY - e.y) / px * range), juce::sendNotificationSync);
+        }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (! e.mouseWasClicked()) return;
+            if (info.kind == 1) slider.setValue (slider.getValue() > 0.5 ? 0.0 : 1.0, juce::sendNotificationSync);
+            else if (info.numChoices > 0) slider.setValue (std::fmod (std::round (slider.getValue()) + 1.0, (double) info.numChoices), juce::sendNotificationSync);
+            else sk::motion::typeValue (*this, slider, skc::tr (caption), [this] (double v) { return juce::String (v, info.decimals); });
+        }
+        void mouseDoubleClick (const juce::MouseEvent&) override { if (! discrete) slider.setValue (info.def, juce::sendNotificationSync); }
+        void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    private:
+        const sk::ParamInfo& info; juce::String caption; bool discrete; juce::Slider slider; std::unique_ptr<juce::SliderParameterAttachment> attachment;
+        double startVal = 0.0; int startY = 0; bool moved = false;
+    };
+
+    // the strip along the foot of a module: up to three cells (a parameter and the caption under its value)
+    class ValueStrip : public juce::Component
+    {
+    public:
+        static constexpr int kHeight = 44;
+        ValueStrip (SkProcessorBase& p, std::vector<std::pair<int, juce::String>> cells)
+        {
+            for (auto& c : cells) { auto v = std::make_unique<ValueCell> (p, c.first, c.second); addAndMakeVisible (*v); cellsOwned.push_back (std::move (v)); }
+        }
+        void resized() override
+        {
+            const int n = (int) cellsOwned.size(); if (n == 0) return;
+            for (int i = 0; i < n; ++i) cellsOwned[(size_t) i]->setBounds (getWidth() * i / n, 0, getWidth() * (i + 1) / n - getWidth() * i / n, getHeight());
+        }
+        void paint (juce::Graphics& g) override
+        {
+            const auto r = getLocalBounds().toFloat();
+            g.setColour (skc::bg.withAlpha (0.55f)); g.fillRect (r);
+            g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.32f), 0.0f, 0.0f, juce::Colours::transparentBlack, 0.0f, 9.0f, false)); g.fillRect (r.withHeight (9.0f));
+            const int n = (int) cellsOwned.size();
+            g.setColour (juce::Colours::white.withAlpha (0.05f));
+            for (int i = 1; i < n; ++i) g.fillRect ((float) (getWidth() * i / n), 5.0f, 1.0f, r.getHeight() - 10.0f);
+        }
+    private:
+        std::vector<std::unique_ptr<ValueCell>> cellsOwned;
+    };
+
+    class Page : public juce::Component, private juce::Timer
+    {
+    public:
+        // module cards: a lit seal wavers like a candle, so the header bands of the lit cards are redrawn a few times a second
+        void setModuleStyle (bool on) { moduleStyle = on; if (on) startTimerHz (8); else stopTimer(); }
+        ~Page() override { stopTimer(); }
         void addHeading (const juce::String& text, int y) { headings.push_back ({ text, y }); }
         int cursor = 0;
+        bool moduleStyle = false;   // opt-in (Editor::setModuleCards): the cards are drawn as modules (drawModuleBody and drawModuleHeader)
 
         // The Hand frame: every heading starts a card that runs to the next one
         void startCard (const juce::String& name, int y, int headerH = 26) { endCard (y); cards.push_back ({ name, y, -1, headerH, 0, -1 }); }
@@ -1667,8 +1890,29 @@ namespace sk::ui
             float glow = 0.0f;     // opt-in (setCardGlow): 0..1, a soft light round the card
         };
 
+        void timerCallback() override { for (const auto& c : cards) if (c.poster && c.glow > 0.35f) repaint (c.x, c.y0, c.w, 42); }
+
+        void paintModule (juce::Graphics& g, const Card& c, int number)
+        {
+            const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (1.0f);
+            const juce::Colour ac = c.accent.isTransparent() ? skc::brass : c.accent;
+            if (c.glow > 0.0f) { juce::Path p; p.addRoundedRectangle (r, 14.0f); for (int k = 5; k >= 1; --k) { g.setColour (ac.withAlpha (0.035f * c.glow)); g.strokePath (p, juce::PathStrokeType (3.0f * (float) k + 1.0f)); } }
+            drawModuleBody (g, r, ac);
+            const juce::String name = skc::tr (c.name);
+            drawModuleHeader (g, r, c.sub.isEmpty() ? juce::String() : c.sub, name, ac, c.glow > 0.35f, false);   // (the subtitle is the numeral in this style)
+            if (c.art)   // the live picture, in a recessed window under the header
+            {
+                const auto box = juce::Rectangle<float> (r.getX() + 10.0f, r.getY() + 46.0f, r.getWidth() - 20.0f, 44.0f);
+                juce::Path bp; bp.addRoundedRectangle (box, 8.0f);
+                g.setGradientFill (juce::ColourGradient (skc::bg.brighter (0.05f), box.getX(), box.getY(), skc::bg.darker (0.3f), box.getX(), box.getBottom(), false)); g.fillPath (bp);
+                { juce::Graphics::ScopedSaveState ss (g); g.reduceClipRegion (bp); c.art (g, box); g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRect (box.withHeight (3.0f)); }
+                g.setColour (juce::Colours::white.withAlpha (0.08f)); g.drawRoundedRectangle (box.translated (0.0f, 0.5f), 8.0f, 1.0f);
+            }
+        }
+
         void paintPoster (juce::Graphics& g, const Card& c, int number)
         {
+            if (moduleStyle) { paintModule (g, c, number); return; }
             const bool gr = grimoire::on();
             const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (1.0f);
             const bool tinted = ! c.accent.isTransparent();
@@ -2252,6 +2496,17 @@ namespace sk::ui
         void setTightRows (bool on = true) { tightRows = on; }
         // Opt-in (the editor's constructor): the dials are drawn as matte black raised discs in a black ring that carries the value arc (see matteKnob).
         void setMatteKnobs (bool on = true) { matteKnobs() = on; }
+        // Opt-in (call before the first card): the cards are modules (a ribbon title with a wax seal, smoke, spires, grain, gilt corners). The card's subtitle is
+        // its numeral ("I"), its name the title; no picture, no name along the foot. moduleFooter puts a ValueStrip along the foot of the last card.
+        void setModuleCards (bool on = true) { moduleCards = on; }
+        template <class C>
+        C* moduleFooter (int page, std::unique_ptr<C> c, int h)
+        {
+            auto& cu = posterCur[(size_t) page];
+            c->setBounds (cu.x + 1, posterPageH() - h - 1, cu.w - 2, h);
+            pages[(size_t) page].addAndMakeVisible (*c);
+            auto* raw = c.get(); owned.push_back (std::unique_ptr<juce::Component> (c.release())); return raw;
+        }
         // Opt-in (call before the first card): with several pages the strip of page tabs under the plate is not drawn and the cards keep the
         // full height; the plugin puts its own switch on the plate and calls selectTab(). (A second set of cards: Legion's two Hands.)
         void hideTabStrip (bool on = true) { tabsHidden = on; }
@@ -2267,7 +2522,8 @@ namespace sk::ui
             const int w = unit * span + kPosterGap * (span - 1);
             cu.x = cu.count * (unit + kPosterGap);
             cu.w = w;
-            cu.y = art ? 74 : 34;
+            cu.y = moduleCards ? (art ? 98 : 50) : (art ? 74 : 34);
+            pages[(size_t) page].setModuleStyle (moduleCards);
             cu.idx = cu.count;
             cu.accent = cu.idx < (int) cardAccents.size() ? cardAccents[(size_t) cu.idx] : juce::Colour();
             cu.count += span;
@@ -2304,6 +2560,23 @@ namespace sk::ui
             auto* raw = k.get();
             posterOwned.push_back (std::move (k));
             return raw;
+        }
+
+        // several dials side by side in the card (module cards): items = (parameter, label)
+        void dials (int page, std::vector<std::pair<int, juce::String>> items, int diameter = 46, std::vector<int> sigils = {})
+        {
+            auto& cu = posterCur[(size_t) page];
+            const int n = (int) items.size(), h = diameter + 40, cw = cu.w - 20;
+            for (int i = 0; i < n; ++i)
+            {
+                auto k = std::make_unique<Knob> (proc, items[(size_t) i].first, items[(size_t) i].second);
+                if (i < (int) sigils.size()) setSigil (k->slider, sigils[(size_t) i]);
+                if (! cu.accent.isTransparent()) { setAccent (*k, cu.accent); setGlow (*k, kGlowBase); cardKids.push_back ({ page, cu.idx, k.get() }); }
+                k->setBounds (cu.x + 10 + cw * i / n, cu.y + 2, cw / n, h);
+                pages[(size_t) page].addAndMakeVisible (*k);
+                posterOwned.push_back (std::move (k));
+            }
+            cu.y += h + 6;
         }
 
         // anything on the plate (the map): option lists, captions ... `r` is in the plate's own coordinates. Add after setMap().
@@ -3040,6 +3313,7 @@ namespace sk::ui
         struct PosterCur { int x = 0, w = 0, y = 0, count = 0, idx = 0; juce::Colour accent; };
         struct CardKid { int page, card; juce::Component* c; };
         std::vector<CardKid> cardKids;
+        bool moduleCards = false;
         static constexpr float kGlowBase = 0.6f;   // the glow every dial and slider of a tinted card has at rest; a lit card takes it to 1
         std::vector<juce::Colour> cardAccents;
         std::array<PosterCur, maxTabs> posterCur;
