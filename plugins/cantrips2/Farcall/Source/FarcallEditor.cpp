@@ -284,6 +284,7 @@ namespace
 juce::AudioProcessorEditor* FarcallTraits::createEditor (sk::SkProcessorBase& p)
 {
     farcallPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<FarcallEditor> (static_cast<FarcallProcessor&> (p));
 }
 

@@ -21,6 +21,7 @@ namespace
 juce::AudioProcessorEditor* BeastiaryTraits::createEditor (sk::SkProcessorBase& p)
 {
     beastiaryPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<BeastiaryEditor> (static_cast<BeastiaryProcessor&> (p));
 }
 

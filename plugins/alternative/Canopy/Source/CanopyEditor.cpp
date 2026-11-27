@@ -38,6 +38,7 @@ namespace
 juce::AudioProcessorEditor* CanopyTraits::createEditor (sk::SkProcessorBase& p)
 {
     canopyPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<CanopyEditor> (static_cast<CanopyProcessor&> (p));
 }
 

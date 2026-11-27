@@ -88,6 +88,7 @@ namespace
 juce::AudioProcessorEditor* DwindlingTraits::createEditor (sk::SkProcessorBase& p)
 {
     dwindlingPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<DwindlingEditor> (static_cast<DwindlingProcessor&> (p));
 }
 

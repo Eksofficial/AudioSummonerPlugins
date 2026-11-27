@@ -61,6 +61,7 @@ namespace
 juce::AudioProcessorEditor* CovenTraits::createEditor (sk::SkProcessorBase& p)
 {
     covenPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<CovenEditor> (static_cast<CovenProcessor&> (p));
 }
 

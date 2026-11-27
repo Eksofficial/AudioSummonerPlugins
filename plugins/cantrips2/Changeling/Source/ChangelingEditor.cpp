@@ -41,6 +41,7 @@ namespace
 juce::AudioProcessorEditor* ChangelingTraits::createEditor (sk::SkProcessorBase& p)
 {
     changelingPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<ChangelingEditor> (static_cast<ChangelingProcessor&> (p));
 }
 

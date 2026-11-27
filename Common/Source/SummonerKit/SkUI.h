@@ -118,6 +118,9 @@ namespace skc
         }
     }
 
+    // One line for a plugin's createEditor: the soft skin in the plugin's own accent (call after its palette is set).
+    inline void useSoftSkin() { soft = true; softTheme = 1; softRadius = 10.0f; }
+
     // The soft skin's two surfaces: a matt grey panel standing on the window (a soft shadow, a faint lit rim) and a dark screen set into it.
     inline void softPanel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 24.0f)
     {

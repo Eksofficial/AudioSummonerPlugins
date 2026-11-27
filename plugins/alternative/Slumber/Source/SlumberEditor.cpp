@@ -209,6 +209,7 @@ namespace
 juce::AudioProcessorEditor* SlumberTraits::createEditor (sk::SkProcessorBase& p)
 {
     slumberPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<SlumberEditor> (static_cast<SlumberProcessor&> (p));
 }
 

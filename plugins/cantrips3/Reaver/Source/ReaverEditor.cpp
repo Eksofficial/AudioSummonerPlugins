@@ -114,6 +114,7 @@ namespace
 juce::AudioProcessorEditor* ReaverTraits::createEditor (sk::SkProcessorBase& p)
 {
     reaverPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<ReaverEditor> (static_cast<ReaverProcessor&> (p));
 }
 

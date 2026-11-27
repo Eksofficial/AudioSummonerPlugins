@@ -169,6 +169,7 @@ namespace
 juce::AudioProcessorEditor* CataclysmTraits::createEditor (sk::SkProcessorBase& p)
 {
     cataclysmPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<CataclysmEditor> (static_cast<CataclysmProcessor&> (p));
 }
 

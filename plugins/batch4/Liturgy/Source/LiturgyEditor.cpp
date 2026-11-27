@@ -71,6 +71,7 @@ namespace
 juce::AudioProcessorEditor* LiturgyTraits::createEditor (sk::SkProcessorBase& p)
 {
     liturgyPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<LiturgyEditor> (static_cast<LiturgyProcessor&> (p));
 }
 
