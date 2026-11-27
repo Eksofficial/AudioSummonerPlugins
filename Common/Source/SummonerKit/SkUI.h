@@ -161,7 +161,7 @@ namespace skc
         juce::uint32 rs = h32 (seed);
         auto rnd = [&] { rs = h32 (rs + 0x9e3779b9u); return (float) (rs >> 8) / 16777216.0f; };
         // a few lone runes (or a pair) scattered over the panel, each turned any way
-        const int n = juce::jmax (4, (int) (r.getWidth() * r.getHeight() / 12000.0f));
+        const int n = juce::jmax (4, (int) (r.getWidth() * r.getHeight() / 10000.0f));
         for (int k = 0; k < n; ++k)
         {
             const juce::Point<float> c (r.getX() + 14.0f + rnd() * (r.getWidth() - 28.0f), r.getY() + 14.0f + rnd() * (r.getHeight() - 28.0f));
@@ -204,7 +204,7 @@ namespace skc
     }
 
     // The soft skin's two surfaces: a matt grey panel standing on the window (a soft shadow, a faint lit rim) and a dark screen set into it.
-    inline void softPanel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 24.0f)
+    inline void softPanel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 24.0f, bool runes = true)
     {
         for (int i = 4; i >= 1; --i)
         {
@@ -213,7 +213,7 @@ namespace skc
         }
         g.setGradientFill (juce::ColourGradient (panel.brighter (softTheme == 1 ? 0.04f : 0.07f), 0.0f, r.getY(), panel.darker (0.08f), 0.0f, r.getBottom(), false));
         g.fillRoundedRectangle (r, rad);
-        if (r.getWidth() > 120.0f && r.getHeight() > 120.0f)
+        if (runes && r.getWidth() > 90.0f && r.getHeight() > 120.0f)
         {
             juce::Graphics::ScopedSaveState ss (g);
             juce::Path clip; clip.addRoundedRectangle (r, rad);
@@ -2865,7 +2865,7 @@ namespace sk::ui
             g.drawText (t, 74, 8, 300, 28, juce::Justification::centredLeft, false);
             g.setColour (skc::dim); g.setFont (skc::sans (9.5f).withExtraKerningFactor (0.12f));
             g.drawFittedText (spec.grimoireTagline, 75, 36, 215, 16, juce::Justification::centredLeft, 1, 0.55f);
-            if (skc::wideHand) skc::softPanel (g, sceneRect().toFloat(), skc::softRadius + 2.0f);
+            if (skc::wideHand) skc::softPanel (g, sceneRect().toFloat(), skc::softRadius + 2.0f, false);   // (no runes on the plate)
             // the old gilt borders, kept: a bracket in each corner of the window and of the plate, in the plugin's accent
             g.setColour (skc::brass.withAlpha (0.22f)); g.drawRect (r.reduced (6.5f), 1.0f);   // (the hairline frame)
             bookCorners (g, r.reduced (6.0f), skc::brass.withAlpha (0.8f), 18.0f, 1.5f);
