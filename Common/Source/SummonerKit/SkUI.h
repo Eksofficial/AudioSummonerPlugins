@@ -122,6 +122,69 @@ namespace skc
     // One line for a plugin's createEditor: the soft skin in the plugin's own accent (call after its palette is set).
     inline void useSoftSkin() { soft = true; softTheme = 1; softRadius = 10.0f; softPlate = true; }
 
+    // Faint procedural runes, engraved into a surface: lines of short "words" cut from a small alphabet of stroke shapes (the same every time for the same
+    // place), each a dark groove with a lit lower edge. `tint` is the plugin's accent mixed in very slightly; `strength` 1 is the card's own, 1.6 the plate's.
+    inline void softRunes (juce::Graphics& g, juce::Rectangle<float> r, juce::uint32 seed, float strength = 1.0f, juce::Colour tint = juce::Colours::transparentBlack)
+    {
+        // each rune: strokes (x1, y1, x2, y2) on a 0..1 wide, 0..2 tall grid
+        static const float R[][16] = {
+            { 0,0,0,2, 0,0,1,0.7, 0,0.8,1,1.5, -1,-1,-1,-1 },            // a stem, two diagonals up
+            { 0,0,0,2, 0,0,1,1, 1,1,0,2, -1,-1,-1,-1 },                  // a stem with a bow
+            { 0,0,0,2, 1,0,1,2, 0,0.4,1,1.2, -1,-1,-1,-1 },              // two stems joined
+            { 0,2,0.5,0, 0.5,0,1,2, 0.2,1.2,0.8,1.2, -1,-1,-1,-1 },      // a peak with a bar
+            { 0,0,1,1, 1,1,0,2, 0,0,0,2, -1,-1,-1,-1 },                  // a hook
+            { 0.5,0,0.5,2, 0,0.6,0.5,1, 1,0.6,0.5,1, -1,-1,-1,-1 },      // a tree
+            { 0,0,1,2, 1,0,0,2, -1,-1,-1,-1, -1,-1,-1,-1 },              // a cross
+            { 0,0,0,2, 0,0,1,0.5, 1,0.5,0,1, -1,-1,-1,-1 },              // a flag
+            { 0.5,0,0,1, 0,1,0.5,2, 0.5,0,1,1, 1,1,0.5,2 },              // a diamond
+            { 0,0.2,1,0.2, 0.5,0.2,0.5,2, -1,-1,-1,-1, -1,-1,-1,-1 },    // a lintel
+            { 0,0,0,2, 0,1,1,0, 0,1,1,2, -1,-1,-1,-1 },                  // a fork
+            { 0,2,1,0, 0,0.9,1,0.9, -1,-1,-1,-1, -1,-1,-1,-1 },          // a slash with a bar
+        };
+        constexpr int kN = (int) (sizeof (R) / sizeof (R[0]));
+        auto h32 = [] (juce::uint32 x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; };
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (r.toNearestInt());
+        const float size = 11.0f, rowH = 26.0f, step = 15.0f;
+        juce::Path groove;
+        int row = 0;
+        for (float y = r.getY() + 12.0f; y < r.getBottom() - 8.0f; y += rowH, ++row)
+        {
+            juce::uint32 rs = h32 (seed + (juce::uint32) row * 7919u);
+            float x = r.getX() + 8.0f + (float) (rs % 40u);
+            int left = 0;   // runes left in the current word
+            while (x < r.getRight() - 10.0f)
+            {
+                rs = h32 (rs + 1u);
+                if (left <= 0)
+                {
+                    if ((rs & 3u) == 0u) { x += step * (float) (3 + (int) (rs >> 8) % 6); rs = h32 (rs + 3u); }   // a gap between words
+                    left = 2 + (int) ((rs >> 4) % 5u);
+                }
+                const auto& gl = R[(rs >> 9) % (juce::uint32) kN];
+                const float sc = size * (0.85f + 0.3f * (float) ((rs >> 17) & 7u) / 7.0f), tilt = ((float) ((rs >> 20) & 7u) - 3.5f) * 0.012f;
+                for (int k = 0; k < 4; ++k)
+                {
+                    if (gl[k * 4] < 0.0f) break;
+                    const float x1 = x + gl[k * 4] * sc * 0.5f + gl[k * 4 + 1] * sc * tilt * 5.0f, y1 = y + gl[k * 4 + 1] * sc * 0.5f;
+                    const float x2 = x + gl[k * 4 + 2] * sc * 0.5f + gl[k * 4 + 3] * sc * tilt * 5.0f, y2 = y + gl[k * 4 + 3] * sc * 0.5f;
+                    groove.startNewSubPath (x1, y1); groove.lineTo (x2, y2);
+                }
+                x += step; --left;
+            }
+        }
+        const float a = 0.5f * strength;
+        g.setColour (juce::Colours::white.withAlpha (0.045f * a * 2.0f));
+        g.strokePath (groove, juce::PathStrokeType (1.1f), juce::AffineTransform::translation (0.7f, 0.9f));
+        g.setColour (juce::Colours::black.withAlpha (0.20f * a * 2.0f));
+        g.strokePath (groove, juce::PathStrokeType (1.1f));
+        if (tint.getAlpha() > 0)
+        {
+            g.setColour (tint.withAlpha (0.035f * strength));
+            g.strokePath (groove, juce::PathStrokeType (0.9f));
+        }
+    }
+
     // The soft skin's two surfaces: a matt grey panel standing on the window (a soft shadow, a faint lit rim) and a dark screen set into it.
     inline void softPanel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 24.0f)
     {
@@ -132,6 +195,13 @@ namespace skc
         }
         g.setGradientFill (juce::ColourGradient (panel.brighter (softTheme == 1 ? 0.04f : 0.07f), 0.0f, r.getY(), panel.darker (0.08f), 0.0f, r.getBottom(), false));
         g.fillRoundedRectangle (r, rad);
+        if (r.getWidth() > 120.0f && r.getHeight() > 120.0f)
+        {
+            juce::Graphics::ScopedSaveState ss (g);
+            juce::Path clip; clip.addRoundedRectangle (r, rad);
+            g.reduceClipRegion (clip);
+            softRunes (g, r.reduced (4.0f), (juce::uint32) (r.getX() * 31.0f + r.getY() * 17.0f + r.getWidth() * 7.0f), 1.0f, brass);
+        }
         g.setColour (juce::Colours::white.withAlpha (0.07f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
     }
     inline void softInset (juce::Graphics& g, juce::Rectangle<float> r, float rad = 16.0f)
@@ -1921,6 +1991,7 @@ namespace sk::ui
                 g.setGradientFill (juce::ColourGradient (skc::bg.interpolatedWith (skc::brass, 0.16f), b.getCentreX(), b.getCentreY(), skc::bg.interpolatedWith (skc::brass, 0.04f).darker (0.3f), b.getX(), b.getY(), true));
                 g.fillRect (b);
                 skc::softTexture (g, b, skc::bookNo);
+                skc::softRunes (g, b, 90210u + (juce::uint32) skc::bookNo * 131u, 1.25f, skc::brass);
             }
             if (sk::motion::on())
             {
