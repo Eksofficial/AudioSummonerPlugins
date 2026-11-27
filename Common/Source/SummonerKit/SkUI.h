@@ -218,7 +218,7 @@ namespace skc
             juce::Graphics::ScopedSaveState ss (g);
             juce::Path clip; clip.addRoundedRectangle (r, rad);
             g.reduceClipRegion (clip);
-            softRunes (g, r.reduced (4.0f), (juce::uint32) (r.getX() * 31.0f + r.getY() * 17.0f + r.getWidth() * 7.0f), 1.0f, brass);
+            softRunes (g, r.reduced (4.0f), (juce::uint32) (r.getX() * 31.0f + r.getY() * 17.0f + r.getWidth() * 7.0f), 1.2f, brass);   // (1.2: 20 % bolder than the first trial)
         }
         g.setColour (juce::Colours::white.withAlpha (0.07f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
     }
