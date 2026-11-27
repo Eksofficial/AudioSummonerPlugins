@@ -2,8 +2,6 @@
 
 #include "VesselProcessor.h"
 #include "SkUI.h"
-#include "SkHelp.h"
-#include "VesselConsole.h"
 #include <array>
 #include <vector>
 
@@ -57,59 +55,4 @@ private:
     VesselMap map;
     juce::Component* gearButton = nullptr;
     sk::ui::TextButton* hearButton = nullptr;
-};
-
-//==============================================================================
-// The vessel on a console screen (the water, the walls, the EQ strip): drag in the water to pour; shift scoops; alt or right-drag stirs; double-click levels it.
-class VesselTank : public vcon::Screen, public juce::SettableTooltipClient
-{
-public:
-    explicit VesselTank (VesselProcessor& p);
-    void tick();
-    const vsl::Dsp::View& view() const { return v; }
-    bool haveView() const { return have; }
-    void mouseDown (const juce::MouseEvent& e) override;
-    void mouseDrag (const juce::MouseEvent& e) override;
-    void mouseUp (const juce::MouseEvent&) override { dragging = false; }
-    void mouseDoubleClick (const juce::MouseEvent&) override { typed.postEvent (vsl::evFlatten); }
-private:
-    void drawTank (juce::Graphics& g, juce::Rectangle<float> scr);
-    juce::Rectangle<float> tank() const { return { 12.0f, 30.0f, (float) getWidth() - 24.0f, 100.0f }; }
-    VesselProcessor& typed;
-    vsl::Dsp::View v {};
-    bool have = false, dragging = false;
-    int tool = 0;
-    juce::Point<float> pos {}, lastPos {};
-    float dragX = 0.0f, levelSm = 0.0f, t = 0.0f;
-};
-
-//==============================================================================
-// The console window: same controls as the classic window, laid out like Temper 2.5.
-class VesselConsole : public juce::Component, private juce::Timer
-{
-public:
-    VesselConsole (VesselProcessor& p, std::function<void()> onSwitch);
-    ~VesselConsole() override { stopTimer(); setLookAndFeel (nullptr); }
-    float minScale() const { return 0.7f; }
-    void paint (juce::Graphics& g) override;
-    void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }
-    static constexpr int kW = 900, kH = 624;
-
-private:
-    void timerCallback() override;
-    void flip (const char* id);
-    void presetMenu();
-    void openExtras();
-    template <class C> C* own (std::unique_ptr<C> c, juce::Rectangle<int> b) { auto* r = c.get(); c->setBounds (b); addAndMakeVisible (*c); owned.push_back (std::move (c)); return r; }
-
-    VesselProcessor& typed;
-    sk::ui::LookAndFeel lnf;
-    sk::help::TooltipWindow tooltips { this, 650 };
-    sk::help::Button helpButton;
-    vcon::Screen brand, presetScreen, statusScreen, monitorScreen;
-    vcon::Key prevKey, nextKey, bypassKey, licenceKey, layoutKey, hearKey, levelKey, moreKey;
-    std::unique_ptr<VesselTank> tankScreen;
-    std::vector<std::unique_ptr<juce::Component>> owned;
-    std::vector<vcon::Dial*> dials;
-    std::vector<vcon::Segment*> segments;
 };
