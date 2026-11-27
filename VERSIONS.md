@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.10.0 | Castbound | 1.16.7 |
 | Matterize | 1.8.0 | Leviathan | 1.13.3 |
 | Warband | 1.10.0 | Loot | 2.5.3 |
-| Beastiary | 1.17.7 | Lich | 1.23.6 |
+| Beastiary | 1.18.0 | Lich | 1.23.6 |
 | Siegecraft | 2.6.7 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.7 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
@@ -346,6 +346,9 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Fainter slider glow, bigger and more runes (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
 - The glow round the sliders is 60 % fainter; the runes on the card panels are 30 % bigger and 30 % more of them (the ritual circles are unchanged). Kit, SkUI.h.
+
+### Beastiary 1.18.0: the window keeps Book I's wine red (2026-11-27; a trial, local branch `bg-tint-local`, NOT pushed; drawn on Linux)
+- The window behind everything is a deep wine red with a soft light behind the plate and a faint woven lattice; panels, cards and the plate keep the charcoal soft skin. Opt-in: `skc::softBackTint` (SkUI.h), set only by Beastiary; Books II to IV take their own colour from `bookTint()` when it is switched on.
 
 ### Slate replaces Classic in the standalones (Apothecary 1.6.0, DownmixCheck 1.8.0, Hollow 1.15.0, Loudmark 1.8.0, Masonry 1.16.0, Matterize 1.8.0, Pan71 1.9.0, QuickSolo71 1.6.0, Scribe 1.4.0, Upmix71 1.10.0, Warband 1.10.0) (2026-11-27; an alternative, local branch `standalones-soft-local`, NOT pushed; drawn on Linux in both styles, not used)
 - The old Classic style (graphite and navy, its own drawing in each plugin) is gone: the switch now reads Slate | Grimoire. Slate is the Grimoire drawing in the kit plugins' soft palette (cool charcoal panels, rounded with a soft shadow and a lit rim, the ember accent), so every standalone has one look in two colourways. Done centrally in `Grimoire.h`: the `col::` palette is swapped by `applyPalette`, `grimoire::on()` is always true, `grimoire::slate()` says which one, `panel()` rounds in Slate. A saved Classic setting opens as Slate. Plugins' own Classic code paths (Matterize's navy panel, Warband Classic ...) are now dead and can be deleted later. Screenshot tool: `SHOT_SLATE=1`.

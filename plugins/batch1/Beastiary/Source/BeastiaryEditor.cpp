@@ -22,6 +22,7 @@ juce::AudioProcessorEditor* BeastiaryTraits::createEditor (sk::SkProcessorBase& 
 {
     beastiaryPalette();
     skc::useSoftSkin();   // the soft skin (SkUI.h)
+    skc::softBackTint = true;   // the window behind everything keeps Book I's wine red
     return sk::ui::makeEditor<BeastiaryEditor> (static_cast<BeastiaryProcessor&> (p));
 }
 

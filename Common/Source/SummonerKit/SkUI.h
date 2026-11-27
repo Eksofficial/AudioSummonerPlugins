@@ -57,6 +57,7 @@ namespace skc
     // Opt-in (a plugin sets it before its editor opens): the soft skin, matt dark-grey rounded panels with dark inset screens and one accent glow (Lich).
     inline bool soft = false;
     inline int softTheme = 0;       // 0 = cool blue on grey, 1 = charcoal slate in the plugin's own accent (Lich red, Vessel lilac)
+    inline bool softBackTint = false;  // the window behind everything keeps the Book's own colour (Beastiary's wine red) instead of neutral charcoal
     inline bool softPlate = false;     // the soft skin's plate: a dark textured screen tinted by the plugin's accent (set by useSoftSkin)
     inline float softRadius = 24.0f;   // how round the soft panels are
     inline int bookNo = 2;
@@ -2850,6 +2851,16 @@ namespace sk::ui
         {
             const auto r = getLocalBounds().toFloat();
             g.setColour (skc::bg); g.fillRect (r);
+            if (skc::softBackTint)
+            {
+                // the window keeps the Book's colour: a deep wine (Book I), slate, olive or violet, with a soft light behind the plate and a faint woven lattice
+                const auto tint = skc::bookNo == 1 ? juce::Colour (0xff4a1224) : bookTint();   // (Book I: a true wine red, a little more crimson than the Book's brick)
+                g.setColour (tint.darker (0.45f).interpolatedWith (skc::bg, 0.15f)); g.fillRect (r);
+                g.setGradientFill (juce::ColourGradient (tint.brighter (0.15f).withAlpha (0.55f), r.getCentreX(), 200.0f, tint.withAlpha (0.0f), r.getCentreX() + 520.0f, 200.0f, true));
+                g.fillRect (r);
+                g.setColour (tint.brighter (0.9f).withAlpha (0.05f));
+                for (float x = -r.getHeight(); x < r.getWidth(); x += 13.0f) { g.drawLine (x, 0.0f, x + r.getHeight(), r.getHeight(), 1.0f); g.drawLine (x + r.getHeight(), 0.0f, x, r.getHeight(), 1.0f); }
+            }
             g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.035f), r.getCentreX(), 0.0f, juce::Colours::transparentBlack, r.getCentreX(), 260.0f, false));
             g.fillRect (r);
             if (skc::soft)
