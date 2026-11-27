@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.3.1 |
+| | | Temper | 2.4.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -330,6 +330,9 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Tactile controls for the standalones: Masonry 1.14.0, Hollow 1.13.0, Apothecary 1.4.0, Pan71 1.7.0, Atlas 1.8.0, Loudmark 1.6.0, DownmixCheck 1.5.0, Upmix71 1.7.0, Scribe 1.3.0, Matterize 1.6.0, Warband 1.8.0 (2026-11-24; compiled and drawn on Linux, not heard)
 - The same three touches as the kit plugins (`SkTactile.h`), in each plugin's own colours: ten detents on the mini sliders (Warband's sliders too), a few runes off a dial held at its maximum (`FabKnob`, Matterize's knobs), four corner runes on the text buttons (the runes only in the Grimoire style; Classic keeps just the detents). The pill switches, segmented switches and Matterize's power button are left as they are. QuickSolo71 has no sliders, dials or buttons of this kind and is unchanged.
+
+### Temper 2.4.0 (2026-11-27; drawn on Linux, not clicked)
+- A DARK / LIGHT key in the header switches the console between cream plastic and a charcoal skin (screens, key glow and stream colours stay the same). Saved with the session (`darkSkin`); the light skin is the default. The skin colours are shared by all open Temper windows, so two windows with different skins would follow the last one switched.
 
 ### Temper 2.3.1 (2026-11-27; drawn on Linux, not used with a mouse)
 - The knobs are soft white caps on a black ring with an orange arc for the value, slate ticks at the top and the ends of the sweep and a short dark pointer (after a picture you sent). Same drag, double-click and wheel behaviour.

@@ -16,9 +16,25 @@
 namespace tcon
 {
     inline juce::Colour col (juce::uint32 v) { return juce::Colour (v); }
-    inline const juce::Colour kBack = col (0xff25221f), kCream = col (0xffd8d2c4), kCreamHi = col (0xfff0ebe0), kCreamLo = col (0xffa8a192),
-                              kWell = col (0xff9b988e), kInk = col (0xff4b473d), kInkDim = col (0xff6f6a5d),
-                              kScreen = col (0xff1a1f1d), kText = col (0xffe8f0e4), kTextDim = col (0xff86948b), kLit = col (0xffffe6a8), kRed = col (0xffff7a6a);
+    // the skin: light (cream plastic) or dark (charcoal); the screens, keys' glow and stream colours are the same in both
+    inline juce::Colour kBack = col (0xff25221f), kCream = col (0xffd8d2c4), kCreamHi = col (0xfff0ebe0), kCreamLo = col (0xffa8a192),
+                        kWell = col (0xff9b988e), kInk = col (0xff4b473d), kInkDim = col (0xff6f6a5d), kRing = col (0xff141618), kTick = col (0xff62748a);
+    inline const juce::Colour kScreen = col (0xff1a1f1d), kText = col (0xffe8f0e4), kTextDim = col (0xff86948b), kLit = col (0xffffe6a8), kRed = col (0xffff7a6a);
+    inline bool darkSkin = false;
+    inline void applySkin (bool dark)
+    {
+        darkSkin = dark;
+        if (dark)
+        {
+            kBack = col (0xff111214); kCream = col (0xff34363a); kCreamHi = col (0xff4a4d53); kCreamLo = col (0xff202226);
+            kWell = col (0xff2a2c30); kInk = col (0xffc9ccd2); kInkDim = col (0xff8c9097); kRing = col (0xff08090a); kTick = col (0xff9aa6b8);
+        }
+        else
+        {
+            kBack = col (0xff25221f); kCream = col (0xffd8d2c4); kCreamHi = col (0xfff0ebe0); kCreamLo = col (0xffa8a192);
+            kWell = col (0xff9b988e); kInk = col (0xff4b473d); kInkDim = col (0xff6f6a5d); kRing = col (0xff141618); kTick = col (0xff62748a);
+        }
+    }
     inline const juce::Colour kStream[4] = { col (0xffffc46b), col (0xff9fe0b4), col (0xffa9d4ff), col (0xffff8f84) };
 
     inline juce::Font mono (float h, bool bold = true)
@@ -153,7 +169,7 @@ private:
 
     // header
     tcon::Screen brand, presetScreen;
-    tcon::Key prevKey, nextKey, bypassKey, licenceKey;
+    tcon::Key prevKey, nextKey, bypassKey, licenceKey, skinKey;
     // the main screen, the modes, the readouts
     tcon::Screen mainScreen, statusScreen, hexScreen, exportScreen;
     std::array<std::unique_ptr<tcon::Key>, tpr::kNumModes> modeKeys;

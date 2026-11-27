@@ -36,7 +36,7 @@ namespace tcon
     {
         const auto b = getLocalBounds().toFloat().reduced (1.0f);
         const bool on = isOn && isOn();
-        g.setColour (col (0xff8c8576)); g.fillRoundedRectangle (b, 5.0f);
+        g.setColour (kCreamLo.darker (0.35f)); g.fillRoundedRectangle (b, 5.0f);
         const auto face = b.withTrimmedBottom (down ? 1.0f : 4.0f).withTrimmedTop (down ? 3.0f : 0.0f);
         if (on) { g.setColour (lit.withAlpha (0.28f)); g.fillRoundedRectangle (b.expanded (1.0f), 6.0f); }
         const juce::Colour top = on ? lit.brighter (0.35f) : (over ? kCreamHi.brighter (0.1f) : kCreamHi), bot = on ? lit : kCream;
@@ -86,14 +86,14 @@ namespace tcon
         auto dir = [] (float t) { const float a = juce::degreesToRadians (-135.0f + 270.0f * t); return juce::Point<float> (std::sin (a), -std::cos (a)); };
         const float ringR = R * 0.80f, ringW = R * 0.17f, capR = R * 0.62f;
         // slate ticks: top and the two ends of the sweep
-        g.setColour (col (0xff62748a));
+        g.setColour (kTick);
         for (float t : { 0.0f, 0.5f, 1.0f })
         {
             const auto d = dir (t);
             g.drawLine (cx + d.x * R * 0.84f, cy + d.y * R * 0.84f, cx + d.x * R * 1.04f, cy + d.y * R * 1.04f, 2.2f);
         }
         // the black ring, and the orange arc of the value on it
-        g.setColour (col (0xff141618)); g.drawEllipse (cx - ringR, cy - ringR, ringR * 2.0f, ringR * 2.0f, ringW);
+        g.setColour (kRing); g.drawEllipse (cx - ringR, cy - ringR, ringR * 2.0f, ringR * 2.0f, ringW);
         if (n > 0.002f)
         {
             juce::Path arc;
@@ -253,6 +253,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
 {
     using namespace tcon;
     typed.recheckLicense();
+    tcon::applySkin (typed.state->state.getProperty ("darkSkin", false));
     skc::applyStyle();
     lnf.refresh();
     setLookAndFeel (&lnf);
@@ -303,6 +304,19 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     };
     addChildComponent (licenceKey);
     licenceKey.setVisible (! typed.licensed.load());
+
+    skinKey.font = 9.5f;
+    skinKey.isOn = [] { return darkSkin; };
+    skinKey.text = darkSkin ? "LIGHT" : "DARK";
+    skinKey.setTooltip ("Switch between the cream console and the dark one. Remembered with the session.");
+    skinKey.onClick = [this]
+    {
+        applySkin (! darkSkin);
+        typed.state->state.setProperty ("darkSkin", darkSkin, nullptr);
+        skinKey.text = darkSkin ? "LIGHT" : "DARK";
+        repaint();
+    };
+    addAndMakeVisible (skinKey);
 
     helpButton.accent = [] { return kLit; };
     helpButton.ink = [] { return kText; };
@@ -412,7 +426,8 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     brand.setBounds (30, 19, 170, 30);
     prevKey.setBounds (214, 20, 34, 28); presetScreen.setBounds (252, 19, 290, 30); nextKey.setBounds (546, 20, 34, 28);
     helpButton.setBounds (592, 21, 26, 26);
-    licenceKey.setBounds (632, 20, 110, 28);
+    licenceKey.setBounds (632, 20, 96, 28);
+    skinKey.setBounds (734, 20, 50, 28);
     bypassKey.setBounds (790, 20, 80, 28);
 
     statusScreen.setBounds (28, 72, 246, 102);
@@ -524,7 +539,7 @@ void TemperConsole::timerCallback()
     const int m = mode();
     if (m != shownMode) { shownMode = m; setMode (m); }
 
-    for (auto* k : { &prevKey, &nextKey, &bypassKey, &licenceKey, &armKey }) k->refresh();
+    for (auto* k : { &prevKey, &nextKey, &bypassKey, &licenceKey, &armKey, &skinKey }) k->refresh();
     for (auto& k : modeKeys) k->refresh();
     exportSeg->refresh(); qualitySeg->refresh();
     mixDial->refresh(); outDial->refresh();
