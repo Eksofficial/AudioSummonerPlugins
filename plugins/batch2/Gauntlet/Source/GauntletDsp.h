@@ -100,7 +100,7 @@ namespace gnt
         //======================================================================
         void prepare (double sampleRate)
         {
-            sr = sampleRate;
+            sr = sampleRate; glPrimed = false;
             chart.prepare (sr);
             look.prepare (sr, kMaxLookSeconds);
             wisp.prepare (sr); well.prepare (sr); brazier.prepare (sr); bones.prepare (sr); rune.prepare (sr); fury.prepare (sr);
@@ -299,6 +299,7 @@ namespace gnt
             mainMix = v[pMix] / 100.0;
             outGain = sk::dbToLin (v[pOutput]);
             matchAmt = v[pLevelMatch] / 100.0;
+            if (! glPrimed) { outS = outGain; matchS = matchAmt; glPrimed = true; }
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
             // stereo out: the chain sits front left / right in surround and binaural
@@ -333,8 +334,9 @@ namespace gnt
             r = dr + (r - dr) * mainMix;
             const double m = 0.5 * (l + r), sd = 0.5 * (l - r) * width;
             l = (m + sd); r = (m - sd);
+            outS += (outGain - outS) * 0.0033; matchS += (matchAmt - matchS) * 0.0033;   // Output and Level Match glide (about 7 ms): a jump clicked
             const double gm = levelMatch (dl, dr, l, r);
-            l *= outGain * gm; r *= outGain * gm;
+            l *= outS * gm; r *= outS * gm;
             if (! std::isfinite (l) || ! std::isfinite (r)) { l = r = 0.0; }
 
             spatial.begin (bus);
@@ -625,7 +627,7 @@ namespace gnt
         double skill = 0.6, offsetS = 0.0;
         int take = 0;
         unsigned perks = 0;
-        double width = 1.0, mainMix = 1.0, outGain = 1.0;
+        double width = 1.0, mainMix = 1.0, outGain = 1.0, outS = 1.0, matchS = 1.0; bool glPrimed = false;
         // 1.11: time and colour on the wet signal
         bool timeActive = false;
         double easeSec = 0.0, relaxAmt = 0.0, relaxSec = 16.0, tiltAmt = 0.0, duckAmt = 0.0, driftAmt = 0.0;
@@ -654,7 +656,7 @@ namespace gnt
                 const double g = lmTarget < lmGain ? 0.003 : 0.00015;                     // per control block: ~0.1 s down, ~2 s up
                 lmGain += (lmTarget - lmGain) * g;
             }
-            return matchAmt > 0.001 ? std::pow (lmGain, matchAmt) : 1.0;
+            return matchS > 0.001 ? std::pow (lmGain, matchS) : 1.0;
         }
 
         // What the effects add (the chain output minus your own delayed sound) is shaped before it is mixed in: it eases in after a quiet

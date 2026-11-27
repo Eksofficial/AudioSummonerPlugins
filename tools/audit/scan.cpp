@@ -90,7 +90,7 @@ namespace
     double maxStep (const Result& r, int from, int to) { double m = 0; for (int i = std::max (1, from); i < to && i < (int) r.l.size(); ++i) m = std::fmax (m, std::fmax (std::fabs ((double) r.l[(size_t) i] - r.l[(size_t) i - 1]), std::fabs ((double) r.r[(size_t) i] - r.r[(size_t) i - 1]))); return m; }
 }
 
-int main()
+int main (int argc, char** argv)
 {
     const auto t0 = std::chrono::steady_clock::now();
     const int P = kNumParams; const auto* info = kParams; const auto& pre = presets();
@@ -114,6 +114,8 @@ int main()
         }
         rows.push_back (w);
     }
+
+    if (argc > 1 && std::strcmp (argv[1], "--hashes") == 0) { for (int k = 0; k < NP; ++k) std::printf ("%s %016llx\n", names[(size_t) k].c_str(), (unsigned long long) rows[(size_t) k].h); return 0; }
 
     // ---- preset report
     std::vector<double> rm; for (auto& w : rows) rm.push_back (w.rms);

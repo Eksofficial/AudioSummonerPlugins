@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.5.1 | Gauntlet | 1.15.4 |
-| Upmix71 | 1.9.1 | Castbound | 1.15.4 |
+| QuickSolo71 | 1.5.1 | Gauntlet | 1.15.5 |
+| Upmix71 | 1.9.1 | Castbound | 1.15.5 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.16.4 | Lich | 1.21.3 |
+| Beastiary | 1.16.5 | Lich | 1.21.3 |
 | Siegecraft | 2.5.4 |  |  |
-| Haunt | 1.4.1 | Portal | 1.18.3 |
+| Haunt | 1.4.1 | Portal | 1.18.4 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
@@ -40,13 +40,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.6.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.10.3 |
-| Legion | 3.6.3 | Corruption | 1.11.3 |
+| Legion | 3.6.4 | Corruption | 1.11.3 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
 | Liturgy | 1.13.4 | Ono | 1.10.3 |
 | Harbinger | 1.19.3 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.9.4 |
+| | | Farcall | 2.9.5 |
 | | | Penrose | 1.9.3 |
 | | | Changeling | 1.14.4 |
 | | | Wayfarer | 1.9.3 |
@@ -57,12 +57,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
 | | | Vessel | 1.24.0 |
-| | | Exorcist | 1.6.4 |
+| | | Exorcist | 1.6.5 |
 | | | Herald | 1.4.4 |
-| | | Coven | 1.7.4 |
-| | | Masquerade | 1.10.4 |
+| | | Coven | 1.7.5 |
+| | | Masquerade | 1.10.5 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.10.2 |
+| | | Reaver | 1.10.3 |
 | | | Revenant | 1.9.3 |
 | | | Slumber | 0.13.4 |
 | | | Canopy | 1.7.3 |
@@ -75,13 +75,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
-| | | Dwindling | 1.6.3 |
+| | | Dwindling | 1.6.4 |
 | | | Shellshock | 1.0.3 |
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.6.3 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.7.3 |
+| | | Cataclysm | 1.7.4 |
 | | | Orbit | 1.1.0 |
 | | | Gallows | 1.0.1 |
 | | | Conflagration | 0.4.0 |
@@ -96,6 +96,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Quick audit fixes (offline scan, `tools/audit/scan.cpp`): Beastiary 1.16.5, Gauntlet 1.15.5, Castbound 1.15.5, Portal 1.18.4, Farcall 2.9.5, Cataclysm 1.7.4, Coven 1.7.5, Exorcist 1.6.5, Masquerade 1.10.5, Legion 3.6.4, Reaver 1.10.3, Dwindling 1.6.4
+- **Gains glide (about 7 ms) instead of stepping**, found by the click scan (a steady sine, one control moved mid-stream; the step after the move over the signal's own step): Beastiary (Level and Dry, 20 and 24 times to none), Gauntlet (Output and Level Match, 30 and 5 times to none), Castbound (Dry, 30 times to none), Portal (Output, 7 times to none), Farcall (Output). Static settings are bit for bit the same (every preset of each rendered and hashed before and after). Farcall's other glides (Distance, Range, Air, Room, Barrier, Ground, Material, Makeup, Go) still move once per host block, so their speed depends on the block size: not changed.
+- **Compiler warnings (-Wall -Wextra -Wshadow) in the plugins' own files, 12 to 0, and the kit's one (`SkDsp.h`, `sk::Yin::push`):** renames and unused variables removed in Cataclysm, Coven, Exorcist, Masquerade, Legion, Reaver, Dwindling (Castbound and Portal as above). No sound change: all 20 plugins' presets render with the same hash as before.
+- Measured offline on synthetic input only; the host test, pluginval and a DAW were not run.
 
 ### Toggles restore, a bad input sample is dropped, smoother gains: Canopy 1.7.3, Cataclysm 1.7.3, Coven 1.7.4, Exorcist 1.6.4, Herald 1.4.4, Masquerade 1.10.4, Orbit 1.1.0, Slumber 0.13.4, Beastiary 1.16.4, Siegecraft 2.5.4, Castbound 1.15.4, Gauntlet 1.15.4, Portal 1.18.3, Legion 3.6.3, Liturgy 1.13.4, Changeling 1.14.4, Farcall 2.9.4, Dwindling 1.6.3, Reaver 1.10.2, Shellshock 1.0.3 (2026-11-27; tested in process and offline on synthetic signals; not heard; no change to any window)
 - **All 20:** Traits `kSnapToggles` and `kSanitizeInput` on. pluginval strictness 10 failed "not restored on setStateInformation" for Cataclysm (3), Coven, Slumber (3), Gauntlet (4), Legion (2), Dwindling, Farcall (Go) and Siegecraft (Build From Input), and the toggles of the others, Bypass, Headphones and Lock passed only by luck (a host writing 0.26 to a switch left it there); a NaN or infinite input sample stayed in the engine of Beastiary, Farcall, Cataclysm, Coven, Exorcist, Herald, Portal and Liturgy until the host re-prepared the plugin. Sound with normal input is unchanged. Host test (every parameter's state restore, whole steps, a NaN and an Inf into the real processor): 0 failed on each, 245 to 1394 checks; pluginval 10 in process passes on each.
