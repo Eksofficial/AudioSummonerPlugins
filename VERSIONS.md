@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.5.1 | Gauntlet | 1.16.6 |
-| Upmix71 | 1.9.1 | Castbound | 1.16.6 |
+| QuickSolo71 | 1.5.1 | Gauntlet | 1.16.7 |
+| Upmix71 | 1.9.1 | Castbound | 1.16.7 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.17.6 | Lich | 1.23.5 |
-| Siegecraft | 2.6.6 |  |  |
-| Haunt | 1.4.1 | Portal | 1.19.6 |
+| Beastiary | 1.17.7 | Lich | 1.23.6 |
+| Siegecraft | 2.6.7 |  |  |
+| Haunt | 1.4.1 | Portal | 1.19.7 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
@@ -40,15 +40,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.6.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.10.3 |
-| Legion | 3.7.6 | Corruption | 1.11.3 |
+| Legion | 3.7.7 | Corruption | 1.11.3 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.14.6 | Ono | 1.10.3 |
-| Harbinger | 1.20.5 | Grindstone | 1.11.3 |
+| Liturgy | 1.14.7 | Ono | 1.10.3 |
+| Harbinger | 1.20.6 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.10.6 |
+| | | Farcall | 2.10.7 |
 | | | Penrose | 1.9.3 |
-| | | Changeling | 1.15.6 |
+| | | Changeling | 1.15.7 |
 | | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,16 +56,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.25.5 |
-| | | Exorcist | 1.7.6 |
-| | | Herald | 1.5.6 |
-| | | Coven | 1.8.6 |
-| | | Masquerade | 1.11.6 |
+| | | Vessel | 1.25.6 |
+| | | Exorcist | 1.7.7 |
+| | | Herald | 1.5.7 |
+| | | Coven | 1.8.7 |
+| | | Masquerade | 1.11.7 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.11.6 |
+| | | Reaver | 1.11.7 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.14.6 |
-| | | Canopy | 1.8.6 |
+| | | Slumber | 0.14.7 |
+| | | Canopy | 1.8.7 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -75,14 +75,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
-| | | Dwindling | 1.7.6 |
-| | | Shellshock | 1.1.6 |
+| | | Dwindling | 1.7.7 |
+| | | Shellshock | 1.1.7 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.5 |
+| | | Puppeteer | 1.7.6 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.8.6 |
-| | | Orbit | 1.1.6 |
+| | | Cataclysm | 1.8.7 |
+| | | Orbit | 1.1.7 |
 | | | Gallows | 1.0.1 |
 | | | Conflagration | 0.4.0 |
 | | | Thalassa | 1.1.0 |
@@ -92,10 +92,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.15.2 | | |
 | Hollow | 1.14.3 | | |
 | Pan71 | 1.8.2 | Sieve | 1.10.3 |
-| Conjure | 1.16.5 | | |
+| Conjure | 1.16.6 | | |
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Hand windows ask for the software renderer (patch bump each of 25 plugins) (2026-11-27; kit only, NOT compiled (no JUCE here), the glitch is not reproducible on Linux; not tried in a DAW)
+- The card pictures and meters of the wide and Grand Hand windows (a bar drawn twice, a block left under the new one, jagged bar ends) are the stale blocks `SkRenderer.h` describes for JUCE 8's Direct2D with a scaled editor. The Rite and Cantrip windows ask for the software renderer; `ScaledEditor` (the Hand windows, `SkUI.h`) never did, so every Hand plugin drew with Direct2D. It now asks once per native window (`parentHierarchyChanged`, never from `resized()`), as `ScaledWindow` does. `SK_DIRECT2D=1` undoes it. Risk: the standalones' windows lagged the DAW on the software renderer (2026-11-21); the Rite and Cantrip windows were not reported to. If a Hand window lags, say so: the fix is then a different one (opaque card pictures, repaint only the picture's box).
+- Plugins: Canopy 1.8.7, Cataclysm 1.8.7, Coven 1.8.7, Exorcist 1.7.7, Herald 1.5.7, Masquerade 1.11.7, Orbit 1.1.7, Puppeteer 1.7.6, Slumber 0.14.7, Vessel 1.25.6, Beastiary 1.17.7, Siegecraft 2.6.7, Castbound 1.16.7, Gauntlet 1.16.7, Lich 1.23.6, Portal 1.19.7, Legion 3.7.7, Harbinger 1.20.6, Liturgy 1.14.7, Changeling 1.15.7, Farcall 2.10.7, Dwindling 1.7.7, Reaver 1.11.7, Shellshock 1.1.7, Conjure 1.16.6
 
 ### Quick audit fixes (offline scan, `tools/audit/scan.cpp`): Beastiary 1.17.6, Gauntlet 1.16.6, Castbound 1.16.6, Portal 1.19.6, Farcall 2.10.6, Cataclysm 1.8.6, Coven 1.8.6, Exorcist 1.7.6, Masquerade 1.11.6, Legion 3.7.6, Reaver 1.11.6, Dwindling 1.7.6
 - **Gains glide (about 7 ms) instead of stepping**, found by the click scan (a steady sine, one control moved mid-stream; the step after the move over the signal's own step): Beastiary (Level and Dry, 20 and 24 times to none), Gauntlet (Output and Level Match, 30 and 5 times to none), Castbound (Dry, 30 times to none), Portal (Output, 7 times to none), Farcall (Output). Static settings are bit for bit the same (every preset of each rendered and hashed before and after). Farcall's other glides (Distance, Range, Air, Room, Barrier, Ground, Material, Makeup, Go) still move once per host block, so their speed depends on the block size: not changed.

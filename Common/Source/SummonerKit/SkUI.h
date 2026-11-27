@@ -25,6 +25,7 @@
 #include "SkAnim.h"
 #include "SkParams.h"
 #include "SkProcessor.h"
+#include "SkRenderer.h"
 
 #if __has_include (<SkFonts.h>)
  #include <SkFonts.h>
@@ -3202,6 +3203,15 @@ namespace sk::ui
             ready = true;
         }
 
+        // The Hand windows draw live pictures and meters inside a scaled editor: under JUCE 8's Direct2D that leaves stale blocks (old bars and
+        // text under the new ones). Like the Rite and Cantrip windows, ask for the software renderer, once per native window and never from
+        // resized() (a renderer switch can itself resize the window). Define SK_DIRECT2D=1 to keep Direct2D (see SkRenderer.h).
+        void parentHierarchyChanged() override
+        {
+            if (auto* peer = getPeer())
+                if (peer != styledPeer) { styledPeer = peer; sk::useSoftwareRenderer (*this); }
+        }
+
         void resized() override
         {
             const float sc = (float) getWidth() / (float) dw;
@@ -3216,6 +3226,7 @@ namespace sk::ui
         std::unique_ptr<juce::Component> content;
         int dw, dh;
         bool ready = false;
+        juce::ComponentPeer* styledPeer = nullptr;
     };
 
     template <class E, class P>
