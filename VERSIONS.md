@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.27.1 |
+| | | Vessel | 1.28.0 |
 | | | Exorcist | 1.6.4 |
 | | | Herald | 1.4.4 |
 | | | Coven | 1.7.4 |
@@ -96,6 +96,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Vessel 1.28.0: matte black dials (2026-11-27; drawn on Linux; not heard)
+- The dials are raised matte black discs in a black ring that carries the value arc (in the card's colour), with a tick at each end of the sweep and one at the top, a soft shadow under the whole dial, a light edge along the top left of the disc, a small pointer and a small diamond engraved at the centre. Kit: `matteKnob`, switched on per plugin with `Editor::setMatteKnobs()` (Vessel only; every other plugin keeps its dials). The runes round a dial at maximum, the halo and the value tick still work (checked with a dial at 100 %).
+- Host test 494 checks, 0 failed; the UI check at the default size passes.
 
 ### Vessel 1.27.1, Castbound 1.18.1, Beastiary 1.20.1, Farcall 2.13.1, Siegecraft 2.8.1: the glow quieter, Vessel's glass under the liquid (2026-11-27; drawn on Linux; not heard)
 - **Glow** (after "the glow needs to be more subdued and faint"): the bloom round a dial is a third as strong, the halo along the arc and under a slider about a third, the core line half, the thumb's glow a third, and a card's edge glows in five fainter rings. Still visible, no longer a halo.

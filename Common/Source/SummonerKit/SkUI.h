@@ -466,8 +466,50 @@ namespace sk::ui
 
     // Batch II gem knob: a faceted octagon inside a ring of pips that light up.
     // Ring knob (Book II/III/IV frame): a thin value arc round a dark disc, a bead on the arc, the pointer inside.
+    // Opt-in (Editor::setMatteKnobs (true), in the plugin's editor constructor): the dials are drawn as raised matte black discs in a black ring that carries the
+    // value arc, with a tick at each end of the sweep and one at the top, a soft shadow and a pointer. Off: the dials look as they always did.
+    inline bool& matteKnobs() { static bool on = false; return on; }
+
+    inline void matteKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot, juce::Colour accent, float glow)
+    {
+        constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;
+        pos = juce::jlimit (0.0f, 1.0f, pos);
+        const float a = a0 + pos * (a1 - a0), Ro = r + 7.0f, Ra = r + 3.5f, Rd = r - 3.0f;
+        auto at = [&] (float ang, float rad) { return juce::Point<float> (c.x + rad * std::sin (ang), c.y - rad * std::cos (ang)); };
+        for (int k = 5; k >= 1; --k)   // the soft shadow under the whole dial
+        { g.setColour (juce::Colours::black.withAlpha (0.085f)); const float rr = Ro + 2.0f * (float) k; g.fillEllipse (c.x - rr, c.y + 4.0f - rr, rr * 2.0f, rr * 2.0f); }
+        // the ring that holds the arc: near black, a light edge along its top
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff23212c), c.x, c.y - Ro, juce::Colour (0xff07060a), c.x, c.y + Ro, false));
+        g.fillEllipse (c.x - Ro, c.y - Ro, Ro * 2.0f, Ro * 2.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.07f)); g.drawEllipse (c.x - Ro + 0.5f, c.y - Ro + 0.5f, Ro * 2.0f - 1.0f, Ro * 2.0f - 1.0f, 1.0f);
+        juce::Path track, val;
+        track.addCentredArc (c.x, c.y, Ra, Ra, 0.0f, a0, a1, true);
+        g.setColour (juce::Colour (0xff2b2937));
+        g.strokePath (track, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        if (pos > 0.002f)
+        {
+            val.addCentredArc (c.x, c.y, Ra, Ra, 0.0f, a0, a, true);
+            if (glow > 0.0f) { g.setColour (accent.withAlpha (0.06f * glow)); g.strokePath (val, juce::PathStrokeType (12.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); g.setColour (accent.withAlpha (0.11f * glow)); g.strokePath (val, juce::PathStrokeType (8.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); }
+            g.setColour (hot ? accent.brighter (0.2f) : accent);
+            g.strokePath (val, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        g.setColour (juce::Colour (0xff6a6880));   // a tick at each end of the sweep, one at the top
+        for (float ang : { a0, a1 }) g.drawLine ({ at (ang, Ro + 0.5f), at (ang, Ro + 4.5f) }, 2.2f);
+        g.setColour (juce::Colour (0xff55536b)); g.drawLine ({ at (0.0f, Ro + 0.5f), at (0.0f, Ro + 4.5f) }, 2.0f);
+        // the disc: matte black, a little light from the top left
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff35333f), c.x - Rd * 0.55f, c.y - Rd * 0.75f, juce::Colour (0xff0f0e14), c.x + Rd * 0.5f, c.y + Rd * 0.9f, false));
+        g.fillEllipse (c.x - Rd, c.y - Rd, Rd * 2.0f, Rd * 2.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), c.x - Rd * 0.6f, c.y - Rd * 0.8f, juce::Colours::white.withAlpha (0.0f), c.x + Rd * 0.2f, c.y + Rd * 0.2f, false));
+        g.drawEllipse (c.x - Rd + 0.5f, c.y - Rd + 0.5f, Rd * 2.0f - 1.0f, Rd * 2.0f - 1.0f, 1.2f);
+        g.setColour (juce::Colours::white.withAlpha (0.045f)); g.drawEllipse (c.x - Rd * 0.5f, c.y - Rd * 0.5f, Rd, Rd, 1.0f);     // an engraved inner ring
+        g.setColour (accent.withAlpha (0.30f)); { juce::Path d; d.addQuadrilateral (c.x, c.y - 3.2f, c.x + 2.2f, c.y, c.x, c.y + 3.2f, c.x - 2.2f, c.y); g.fillPath (d); }   // a small mark at the centre
+        g.setColour (hot ? juce::Colour (0xffd4d1e6) : juce::Colour (0xffa4a1b8));     // the pointer
+        g.drawLine ({ at (a, Rd * 0.50f), at (a, Rd * 0.86f) }, 2.6f);
+    }
+
     inline void ringKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot, juce::Colour accent = skc::brass, float glow = 0.0f)
     {
+        if (matteKnobs()) { matteKnob (g, c, r, pos, hot, accent, glow); return; }
         constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;   // the design system's 288 degree sweep
         pos = juce::jlimit (0.0f, 1.0f, pos);
         const float a = a0 + pos * (a1 - a0), ar = r + 3.0f;
@@ -2208,6 +2250,8 @@ namespace sk::ui
         // ---- the wide Hand (frame 3) ----
         // Opt-in (call before the first card): rows stand 30 px apart instead of 33, so a card holds a dial and three rows, or six rows (at 33 the sixth overlaps the card's name).
         void setTightRows (bool on = true) { tightRows = on; }
+        // Opt-in (the editor's constructor): the dials are drawn as matte black raised discs in a black ring that carries the value arc (see matteKnob).
+        void setMatteKnobs (bool on = true) { matteKnobs() = on; }
         // Opt-in (call before the first card): with several pages the strip of page tabs under the plate is not drawn and the cards keep the
         // full height; the plugin puts its own switch on the plate and calls selectTab(). (A second set of cards: Legion's two Hands.)
         void hideTabStrip (bool on = true) { tabsHidden = on; }

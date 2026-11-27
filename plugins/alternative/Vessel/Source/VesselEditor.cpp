@@ -396,6 +396,7 @@ VesselEditor::VesselEditor (VesselProcessor& p)
 {
     setMap (map);
     setTightRows();   // six rows (or a dial and three) fit a card only at 30 px apart
+    setMatteKnobs();  // the dials: matte black discs in a black ring that carries the arc
 
     // ---- the plate (860 x 212): the two big knobs (Tame / Emphasize on the left, Remove / Add on the right) either side of the vessel, the
     // Liquid as a row of chips above it, and under the right knob the Hear Change and Level It buttons and the gear
