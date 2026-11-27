@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.25.1 |
+| | | Vessel | 1.26.0 |
 | | | Exorcist | 1.6.3 |
 | | | Herald | 1.4.3 |
 | | | Coven | 1.7.3 |
@@ -330,6 +330,9 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Tactile controls for the standalones: Masonry 1.14.0, Hollow 1.13.0, Apothecary 1.4.0, Pan71 1.7.0, Atlas 1.8.0, Loudmark 1.6.0, DownmixCheck 1.5.0, Upmix71 1.7.0, Scribe 1.3.0, Matterize 1.6.0, Warband 1.8.0 (2026-11-24; compiled and drawn on Linux, not heard)
 - The same three touches as the kit plugins (`SkTactile.h`), in each plugin's own colours: ten detents on the mini sliders (Warband's sliders too), a few runes off a dial held at its maximum (`FabKnob`, Matterize's knobs), four corner runes on the text buttons (the runes only in the Grimoire style; Classic keeps just the detents). The pill switches, segmented switches and Matterize's power button are left as they are. QuickSolo71 has no sliders, dials or buttons of this kind and is unchanged.
+
+### Vessel 1.26.0: a console layout you can switch to (2026-11-27; compiled and drawn on Linux, not used with a mouse)
+- A CONSOLE key under the classic window (and a CLASSIC key in the console's header) swaps between two windows with the same controls, kept with the session; the classic window stays the default. The console is Temper 2.5's layout in Vessel's lilac: a status terminal, a monitor (limiter, output peaks), HEAR CHANGE / LEVEL IT / Bands / Lift on the left; the vessel and EQ strip on a big screen with the seven liquids as keys under it; Tame/Emphasize and Remove/Add, then Mix, Output and the heat style on the right; Tone, Zones, Dynamics and Finish as knobs along the bottom (Ceiling in Finish, the walls and lock under MORE...). Drag in the water to pour (Shift scoops, Alt or right-drag stirs, double-click levels). Not in the console: Undo / Redo buttons and the Summoner Link offset rings. The parts are Vessel's own (`VesselConsole.h`); no kit change.
 
 ### Lich 1.23.1 and Vessel 1.25.1: their own colours again (2026-11-27; compiled and drawn on Linux)
 - The soft skin's charcoal theme now takes the plugin's own accent instead of coral: Lich's vermilion red and Vessel's lilac (the dark-red / purple display tint follows it). Kit: `skc::softTheme` 1 reads `skc::grimoireAccent()`.
