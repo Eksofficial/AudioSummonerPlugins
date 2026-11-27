@@ -13,23 +13,87 @@
 //   setMeterShown (false)  the meter and its number are left out: the Ceiling row and the limiter light with its reduction in dB
 //   setStacked (true)      for a card: the Ceiling row on top at the full width, the light line under it (put it with custom (page, strip, 46))
 //   setLightInline (true)  with setStacked: the light is a dot left of the Ceiling label (no line of its own, no text): a 35 px block instead of 54
-//   setGlass (true)        a frosted panel behind the strip (a gradient, a hairline highlight and an inner shadow; drawn, no blur, no CPU to speak of)
+//   setGlass (true)        a frosted-glass panel: it blurs what the parent draws behind it and lays a reflection over it (a small blurred picture, refreshed 8 times a second))
 
 #include "SkUI.h"
 #include <functional>
+#include <memory>
 
 namespace sk::ui
 {
-    // a frosted-glass panel (opt-in look): a gradient, a hairline highlight and an inner shadow; drawn, no blur
-    inline void drawGlass (juce::Graphics& g, juce::Rectangle<float> r, float radius = 8.0f)
+    // Frosted glass (opt-in look): the panel blurs whatever its parent draws behind it and lays a reflection over it. A GlassBackdrop keeps a blurred
+    // picture of the parent's own painting (paint () without its child components) under the owner, refreshed about 8 times a second while it shows.
+    class GlassBackdrop : private juce::Timer
+    {
+    public:
+        explicit GlassBackdrop (juce::Component& ownerIn) : owner (ownerIn) { startTimerHz (8); }   // (it only works while the owner is showing)
+        ~GlassBackdrop() override { stopTimer(); }
+        void start() { startTimerHz (8); refresh(); }
+        void stop() { stopTimer(); }
+        const juce::Image& get() { if (! blurred.isValid()) refresh (false); return blurred; }   // (the first picture is made when first needed)
+
+        void refresh (bool repaintOwner = true)
+        {
+            auto* parent = owner.getParentComponent();
+            if (parent == nullptr || owner.getWidth() < 8 || owner.getHeight() < 8) return;
+            const float scale = 0.5f;
+            const auto b = owner.getBounds();
+            juce::Image src (juce::Image::ARGB, juce::jmax (2, (int) (b.getWidth() * scale)), juce::jmax (2, (int) (b.getHeight() * scale)), true);
+            {
+                juce::Graphics g (src);
+                g.addTransform (juce::AffineTransform::scale (scale).translated (-(float) b.getX() * scale, -(float) b.getY() * scale));
+                g.setColour (skc::bg); g.fillRect (parent->getLocalBounds());
+                g.reduceClipRegion (b);
+                parent->paint (g);
+            }
+            blurred = juce::Image (juce::Image::ARGB, src.getWidth(), src.getHeight(), true);
+            juce::ImageConvolutionKernel k (9);
+            k.createGaussianBlur (3.5f);
+            k.applyToImage (blurred, src, src.getBounds());
+            if (repaintOwner) owner.repaint();
+        }
+
+    private:
+        void timerCallback() override { if (owner.isShowing() && owner.getParentComponent() != nullptr) refresh(); }
+        juce::Component& owner;
+        juce::Image blurred;
+    };
+
+    // draws the glass: the blurred backdrop (if there is one) brightened a little, a frost, a diagonal reflection across the upper half, a bright rim, a
+    // hairline highlight along the top and an inner shadow along the foot
+    inline void drawGlass (juce::Graphics& g, juce::Rectangle<float> r, float radius = 8.0f, const juce::Image* backdrop = nullptr)
     {
         r = r.reduced (0.5f);
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), r.getX(), r.getY(), juce::Colours::white.withAlpha (0.05f), r.getX(), r.getBottom(), false));
-        g.fillRoundedRectangle (r, radius);
-        g.setColour (juce::Colours::white.withAlpha (0.26f)); g.drawRoundedRectangle (r, radius, 1.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.34f)); g.drawLine (r.getX() + radius, r.getY() + 1.0f, r.getRight() - radius, r.getY() + 1.0f, 1.0f);
-        g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, r.getX(), r.getBottom() - 10.0f, juce::Colours::black.withAlpha (0.28f), r.getX(), r.getBottom(), false));
-        g.fillRoundedRectangle (r.withTop (r.getBottom() - 10.0f), radius);
+        juce::Path p; p.addRoundedRectangle (r, radius);
+        {
+            juce::Graphics::ScopedSaveState ss (g);
+            g.reduceClipRegion (p);
+            if (backdrop != nullptr && backdrop->isValid())
+            {
+                g.setOpacity (1.0f);
+                g.drawImage (*backdrop, r, juce::RectanglePlacement::stretchToFit);
+                g.setColour (skc::bg.withAlpha (0.68f)); g.fillRect (r);                     // smoked: the blurred picture stays readable behind light text
+            }
+            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.14f), r.getX(), r.getY(), juce::Colours::white.withAlpha (0.04f), r.getX(), r.getBottom(), false));
+            g.fillRect (r);                                                                // the frost
+            // the reflection: a bright diagonal sheen over the upper half, fading to nothing
+            juce::Path sheen;
+            sheen.startNewSubPath (r.getX(), r.getY());
+            sheen.lineTo (r.getX() + r.getWidth() * 0.62f, r.getY());
+            sheen.lineTo (r.getX() + r.getWidth() * 0.34f, r.getY() + r.getHeight() * 0.52f);
+            sheen.lineTo (r.getX(), r.getY() + r.getHeight() * 0.52f);
+            sheen.closeSubPath();
+            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.34f), r.getX(), r.getY(), juce::Colours::white.withAlpha (0.0f), r.getX() + r.getWidth() * 0.5f, r.getY() + r.getHeight() * 0.5f, false));
+            g.fillPath (sheen);
+            // a second, thin streak
+            g.setColour (juce::Colours::white.withAlpha (0.10f));
+            juce::Path streak; streak.addQuadrilateral (r.getX() + r.getWidth() * 0.70f, r.getY(), r.getX() + r.getWidth() * 0.76f, r.getY(), r.getX() + r.getWidth() * 0.62f, r.getBottom(), r.getX() + r.getWidth() * 0.56f, r.getBottom());
+            g.fillPath (streak);
+            g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, r.getX(), r.getBottom() - 10.0f, juce::Colours::black.withAlpha (0.30f), r.getX(), r.getBottom(), false));
+            g.fillRect (r.withTop (r.getBottom() - 10.0f));
+        }
+        g.setColour (juce::Colours::white.withAlpha (0.45f)); g.drawRoundedRectangle (r, radius, 1.2f);
+        g.setColour (juce::Colours::white.withAlpha (0.65f)); g.drawLine (r.getX() + radius, r.getY() + 1.2f, r.getRight() - radius, r.getY() + 1.2f, 1.0f);
     }
 
     class OutputStrip : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
@@ -61,7 +125,7 @@ namespace sk::ui
         void setMeterShown (bool on) { showMeter = on; repaint(); }
         void setStacked (bool on) { stacked = on; if (ceiling != nullptr) ceiling->setStacked (on); resized(); repaint(); }
         void setLightInline (bool on) { inlineLight = on; resized(); repaint(); }
-        void setGlass (bool on) { glass = on; resized(); repaint(); }
+        void setGlass (bool on) { glass = on; if (on && backdrop == nullptr) backdrop = std::make_unique<GlassBackdrop> (*this); resized(); repaint(); }
 
         int preferredWidth() const { return ceilW + (ceilW > 0 ? 8 : 0) + kMeterWidth; }
 
@@ -76,7 +140,7 @@ namespace sk::ui
 
         void paint (juce::Graphics& g) override
         {
-            if (glass) drawGlass (g, getLocalBounds().toFloat());
+            if (glass) drawGlass (g, getLocalBounds().toFloat(), 8.0f, backdrop != nullptr ? &backdrop->get() : nullptr);
             if (! showMeter)
             {
                 if (limiterFn)
@@ -117,7 +181,7 @@ namespace sk::ui
             }
         }
 
-        void visibilityChanged() override { if (isShowing()) startTimerHz (30); else stopTimer(); }
+        void visibilityChanged() override { if (isShowing()) { startTimerHz (30); if (backdrop != nullptr) backdrop->start(); } else { stopTimer(); if (backdrop != nullptr) backdrop->stop(); } }
 
     private:
         void timerCallback() override { update(); repaint(); }
@@ -126,6 +190,7 @@ namespace sk::ui
         std::unique_ptr<Row> ceiling;
         int ceilW = 0, lastFrame = 0;
         bool showMeter = true, stacked = false, glass = false, inlineLight = false;
+        std::unique_ptr<GlassBackdrop> backdrop;
         float peak = 0.0f, gr = 0.0f;
     };
 }

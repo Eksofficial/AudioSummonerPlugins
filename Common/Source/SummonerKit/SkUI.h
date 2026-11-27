@@ -490,10 +490,17 @@ namespace sk::ui
         if (pos > 0.002f)
         {
             val.addCentredArc (c.x, c.y, ar, ar, 0.0f, a0, a, true);
-            if (glow > 0.0f)   // opt-in glow (setGlow): a wide soft stroke and a faint disc behind the dial
+            if (glow > 0.0f)   // opt-in glow (setGlow): a bloom round the dial and a layered halo along the value arc
             {
-                g.setColour (accent.withAlpha (0.10f * glow)); g.fillEllipse (c.x - r - 6.0f, c.y - r - 6.0f, (r + 6.0f) * 2.0f, (r + 6.0f) * 2.0f);
-                g.setColour (accent.withAlpha (0.16f * glow)); g.strokePath (val, juce::PathStrokeType (13.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                juce::ColourGradient bloom (accent.withAlpha (0.0f), c.x, c.y, accent.withAlpha (0.0f), c.x + r + 26.0f, c.y, true);
+                bloom.addColour (juce::jlimit (0.0, 1.0, (double) (ar - 2.0f) / (double) (r + 26.0f)), accent.withAlpha (0.0f));
+                bloom.addColour (juce::jlimit (0.0, 1.0, (double) (ar + 3.0f) / (double) (r + 26.0f)), accent.withAlpha (0.42f * glow));
+                g.setGradientFill (bloom); g.fillEllipse (c.x - r - 26.0f, c.y - r - 26.0f, (r + 26.0f) * 2.0f, (r + 26.0f) * 2.0f);
+                const float wd[3] = { 21.0f, 14.0f, 9.0f }, al[3] = { 0.10f, 0.17f, 0.30f };
+                for (int k = 0; k < 3; ++k) { g.setColour (accent.withAlpha (al[k] * glow)); g.strokePath (val, juce::PathStrokeType (wd[k], juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); }
+                g.setColour (accent.brighter (0.7f).withAlpha (0.9f * glow)); g.strokePath (val, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));   // a hot core
+                const float tx = c.x + ar * std::sin (a), ty = c.y - ar * std::cos (a);
+                g.setColour (accent.withAlpha (0.35f * glow)); g.fillEllipse (tx - 9.0f, ty - 9.0f, 18.0f, 18.0f);
             }
             g.setColour ((hot ? accent.brighter (0.25f) : accent).withAlpha (0.25f));
             g.strokePath (val, juce::PathStrokeType (7.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
@@ -741,10 +748,14 @@ namespace sk::ui
         {
             const float cy = (float) y + (float) h * 0.5f;
             const auto ac = accentOf (s);
-            if (const float gl = glowOf (s); gl > 0.0f)   // opt-in glow: a soft band under the filled part
+            if (const float gl = glowOf (s); gl > 0.0f)   // opt-in glow: a layered halo under the filled part and a bloom round the thumb
             {
                 const auto range0 = s.getRange(); float f0 = minPos; if (range0.getStart() < 0.0 && range0.getEnd() > 0.0) f0 = (float) s.getPositionOfValue (0.0);
-                g.setColour (ac.withAlpha (0.18f * gl)); g.fillRoundedRectangle (juce::jmin (f0, sliderPos) - 1.0f, cy - 4.0f, std::abs (sliderPos - f0) + 2.0f, 8.0f, 4.0f);
+                const float x0g = juce::jmin (f0, sliderPos), wg = std::abs (sliderPos - f0);
+                const float hh[3] = { 15.0f, 10.0f, 6.0f }, aa[3] = { 0.10f, 0.18f, 0.32f };
+                for (int k = 0; k < 3; ++k) { g.setColour (ac.withAlpha (aa[k] * gl)); g.fillRoundedRectangle (x0g - 2.0f, cy - hh[k] * 0.5f, wg + 4.0f, hh[k], hh[k] * 0.5f); }
+                juce::ColourGradient tb (ac.withAlpha (0.55f * gl), sliderPos, cy, ac.withAlpha (0.0f), sliderPos + 14.0f, cy, true);
+                g.setGradientFill (tb); g.fillEllipse (sliderPos - 14.0f, cy - 14.0f, 28.0f, 28.0f);
             }
             {
                 // glides to a new value (presets, automation), glows under the mouse, rings when it moved by itself
@@ -1630,7 +1641,7 @@ namespace sk::ui
             }
             if (c.glow > 0.0f)   // opt-in: the stage that is playing lights its card
             {
-                for (int k = 4; k >= 1; --k) { g.setColour (ac.withAlpha (0.12f * c.glow)); g.strokePath (p, juce::PathStrokeType (3.0f * (float) k + 1.0f)); }
+                for (int k = 7; k >= 1; --k) { g.setColour (ac.withAlpha (0.085f * c.glow)); g.strokePath (p, juce::PathStrokeType (3.5f * (float) k + 1.0f)); }
             }
             auto top = gr ? skc::panel.interpolatedWith (bookTint(), 0.5f) : skc::panel.brighter (0.04f);
             if (tinted) top = top.interpolatedWith (ac, 0.22f);
@@ -2232,15 +2243,16 @@ namespace sk::ui
         // opt-in glow: 0..1 round a card (the stage that is playing); the dials and rows in it take it too
         void setCardGlow (int page, int card, float level)
         {
-            pages[(size_t) page].setPosterGlow (card, level);
-            for (auto& k : cardKids) if (k.page == page && k.card == card && std::abs (glowOf (*k.c) - level) > 0.01f) setGlow (*k.c, level);
+            pages[(size_t) page].setPosterGlow (card, 0.3f + 0.7f * level);   // (a faint ring at rest)
+            const float lv = kGlowBase + (1.0f - kGlowBase) * level;
+            for (auto& k : cardKids) if (k.page == page && k.card == card && std::abs (glowOf (*k.c) - lv) > 0.01f) setGlow (*k.c, lv);
         }
 
         Knob* dial (int page, int param, const juce::String& label = {}, int diameter = 56)
         {
             auto& cu = posterCur[(size_t) page];
             auto k = std::make_unique<Knob> (proc, param, label);
-            if (! cu.accent.isTransparent()) { setAccent (*k, cu.accent); cardKids.push_back ({ page, cu.idx, k.get() }); }
+            if (! cu.accent.isTransparent()) { setAccent (*k, cu.accent); setGlow (*k, kGlowBase); cardKids.push_back ({ page, cu.idx, k.get() }); }
             const int h = diameter + 40;
             k->setBounds (cu.x + 10, cu.y + 2, cu.w - 20, h);
             pages[(size_t) page].addAndMakeVisible (*k);
@@ -2425,7 +2437,7 @@ namespace sk::ui
                 else if (auto* n = dynamic_cast<Note*> (c.get())) { hh = n->heightFor (cu.w - 20); adv = hh + 4; }
                 c->setBounds (cu.x + 10, cu.y, cu.w - 20, hh);
                 pg.addAndMakeVisible (*c);
-                if (! cu.accent.isTransparent()) { setAccent (*c, cu.accent); cardKids.push_back ({ page, cu.idx, c.get() }); }
+                if (! cu.accent.isTransparent()) { setAccent (*c, cu.accent); setGlow (*c, kGlowBase); cardKids.push_back ({ page, cu.idx, c.get() }); }
                 cu.y += adv;
                 auto* raw = c.get();
                 owned.push_back (std::unique_ptr<juce::Component> (c.release()));
@@ -2984,6 +2996,7 @@ namespace sk::ui
         struct PosterCur { int x = 0, w = 0, y = 0, count = 0, idx = 0; juce::Colour accent; };
         struct CardKid { int page, card; juce::Component* c; };
         std::vector<CardKid> cardKids;
+        static constexpr float kGlowBase = 0.6f;   // the glow every dial and slider of a tinted card has at rest; a lit card takes it to 1
         std::vector<juce::Colour> cardAccents;
         std::array<PosterCur, maxTabs> posterCur;
         std::vector<std::unique_ptr<juce::Component>> posterOwned;

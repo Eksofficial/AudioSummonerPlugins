@@ -26,11 +26,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.5.1 | Gauntlet | 1.15.4 |
-| Upmix71 | 1.9.1 | Castbound | 1.17.0 |
+| Upmix71 | 1.9.1 | Castbound | 1.18.0 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.19.0 | Lich | 1.21.3 |
-| Siegecraft | 2.7.0 |  |  |
+| Beastiary | 1.20.0 | Lich | 1.21.3 |
+| Siegecraft | 2.8.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.18.3 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.19.3 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.12.0 |
+| | | Farcall | 2.13.0 |
 | | | Penrose | 1.9.3 |
 | | | Changeling | 1.14.4 |
 | | | Wayfarer | 1.9.3 |
@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.26.0 |
+| | | Vessel | 1.27.0 |
 | | | Exorcist | 1.6.4 |
 | | | Herald | 1.4.4 |
 | | | Coven | 1.7.4 |
@@ -96,6 +96,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Glass that blurs, glow you can see: Vessel 1.27.0, Castbound 1.18.0, Beastiary 1.20.0, Farcall 2.13.0, Siegecraft 2.8.0 (2026-11-27; drawn on Linux; checks in progress; not heard)
+- **Glass:** the output panel now blurs what the window draws behind it (a small blurred picture of the parent's own painting, refreshed 8 times a second), smokes it so the text stays readable, and lays a reflection on it: a bright diagonal sheen over the upper half, a thin streak, a bright rim and a hairline highlight. Before it was a flat translucent tint, which on a flat background looked like nothing. Vessel's Ceiling row and meter now sit on the glass over the foot of the vessel, where the water shows through blurred.
+- **Glow:** dials get a bloom round the ring, a layered halo and a hot core along the value arc, and a glow on the thumb; sliders a layered halo under the filled part and a bloom round the thumb; every dial and slider of a tinted card glows at rest (0.6) and a lit card takes it to full; a card's edge glows in seven soft rings (a faint ring at rest). Before it was a single faint stroke.
+- Kit: `sk::ui::GlassBackdrop`, `drawGlass (..., backdrop)`; opt-in as before (nothing changes in a plugin that does not call `setGlass`, `setCardAccents` or `setGlow`).
 
 ### Vessel 1.26.0: a colour for each card, a glass output strip, glow (2026-11-26; drawn on Linux; not heard)
 - The four cards have their own tints, an arc of hues round Vessel's lilac (blue-violet on I TONE to pink on IV FINISH), on the card's border, numeral, dials, sliders and values. The two big knobs take the ends of the arc and glow a little. The Ceiling row and the output meter stand on a frosted-glass panel. The cards light while they have something to do: I TONE with the hottest band, III DYNAMICS while the limiter takes level off, IV FINISH with the Storm.

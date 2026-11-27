@@ -82,8 +82,12 @@ namespace
     class GlassBack : public juce::Component
     {
     public:
-        GlassBack() { setInterceptsMouseClicks (false, false); }
-        void paint (juce::Graphics& g) override { sk::ui::drawGlass (g, getLocalBounds().toFloat()); }
+        GlassBack() : backdrop (*this) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override { sk::ui::drawGlass (g, getLocalBounds().toFloat(), 9.0f, &backdrop.get()); }
+        void visibilityChanged() override { if (isShowing()) backdrop.start(); else backdrop.stop(); }
+        void resized() override { backdrop.refresh(); }
+    private:
+        sk::ui::GlassBackdrop backdrop;   // the blurred water behind it
     };
 
     class GearButton : public juce::Button
@@ -430,9 +434,10 @@ VesselEditor::VesselEditor (VesselProcessor& p)
         gearButton = plate (std::move (gear), { 820, 173, 24, 24 });
     }
     // the output strip, under the EQ strip: the Ceiling, the output level, the limiter light
-    plate (std::make_unique<GlassBack>(), { 182, 177, 506, 30 });
-    plate (std::make_unique<sk::ui::Row> (proc, pCeiling, juce::String()), { 190, 181, 292, 22 });
-    plate (std::make_unique<OutputMeter> (map), { 490, 181, 192, 22 });
+    // (on glass over the foot of the vessel: the water shows through it, blurred)
+    plate (std::make_unique<GlassBack>(), { 198, 82, 470, 32 });
+    plate (std::make_unique<sk::ui::Row> (proc, pCeiling, juce::String()), { 208, 87, 256, 22 });
+    plate (std::make_unique<OutputMeter> (map), { 474, 87, 192, 22 });
 
     // ---- the four cards (a wide Hand of four: each 208 px, 78 px of picture)
     const PV pv = [this] (int i) { return typed.getParam (i); };
