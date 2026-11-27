@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.2.3 |
+| | | Temper | 2.3.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -330,6 +330,11 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Tactile controls for the standalones: Masonry 1.14.0, Hollow 1.13.0, Apothecary 1.4.0, Pan71 1.7.0, Atlas 1.8.0, Loudmark 1.6.0, DownmixCheck 1.5.0, Upmix71 1.7.0, Scribe 1.3.0, Matterize 1.6.0, Warband 1.8.0 (2026-11-24; compiled and drawn on Linux, not heard)
 - The same three touches as the kit plugins (`SkTactile.h`), in each plugin's own colours: ten detents on the mini sliders (Warband's sliders too), a few runes off a dial held at its maximum (`FabKnob`, Matterize's knobs), four corner runes on the text buttons (the runes only in the Grimoire style; Classic keeps just the detents). The pill switches, segmented switches and Matterize's power button are left as they are. QuickSolo71 has no sliders, dials or buttons of this kind and is unchanged.
+
+### Temper 2.3.0: the control-room console window (2026-11-27; compiled and drawn on Linux, not used with a mouse, not heard)
+- The window is redone after a picture of a retro sci-fi console: cream plastic panels with screws, dark CRT screens with scanlines and terminal text, grey knobs on a printed scale (drag up and down, double-click resets, wheel steps), lit keycaps. Layout: a header (brand, preset prev / screen / next, help, licence, bypass); left a status terminal and the export unit (screen, ARM INPUT, drag chip, This mode / All four); centre the spectrum screen with the four mode keys under it; right a hexagon screen with the mode number and THE BLEND (Mix, Output, Quality); under them THE SPLIT (the chosen mode's dials) and THE STREAMS (four strips: name, lit meter, Gain, Pan, M and S).
+- No Hand frame, Book marks, anvil or sparks (`TemperArt.h` deleted); all of it is Temper's own code in `TemperEditor.h/.cpp` (kit untouched). The kit gives the scaled window, licence dialog, help button, drag chip and sound box. Parameters, engine and presets are unchanged. Dropped for now: Undo / Redo buttons (the host's undo still works, the knobs use host gestures), A/B.
+- Seen only with no sound: the spectrum, meters and stream colours still need a look on a live signal.
 
 ### Temper 2.1.1 (2026-11-24; compiled and drawn on Linux, not heard)
 - The old anvil's look is back on the window: soot, bone and sage green, the gold stipple card on the plate and the stipple anvil that throws sparks on a sharp rise in the level and glows with it (the pink console and the tape reels are gone). The four streams are coloured ember, sage, bone and steel.

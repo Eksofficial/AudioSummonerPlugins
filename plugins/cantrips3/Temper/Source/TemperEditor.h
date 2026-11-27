@@ -1,77 +1,172 @@
 #pragma once
 
 #include "TemperProcessor.h"
-#include "TemperArt.h"
-#include "SkCard.h"
 #include "SkUI.h"
 #include "SkRite.h"
 #include "SkRiteSound.h"
+#include "SkHelp.h"
 #include <array>
 #include <functional>
 #include <memory>
 #include <vector>
 
+// Temper 2.3: the window is a corner of a retro control room (cream plastic, dark CRT screens, grey knobs, lit keycaps), after a picture
+// of a sci-fi console. Everything here is Temper's own (no Hand frame, no Book marks): the kit supplies only the scaled window, the
+// licence dialog, the help button, the drag chip and the sound box.
+namespace tcon
+{
+    inline juce::Colour col (juce::uint32 v) { return juce::Colour (v); }
+    inline const juce::Colour kBack = col (0xff25221f), kCream = col (0xffd8d2c4), kCreamHi = col (0xfff0ebe0), kCreamLo = col (0xffa8a192),
+                              kWell = col (0xff9b988e), kInk = col (0xff4b473d), kInkDim = col (0xff6f6a5d),
+                              kScreen = col (0xff1a1f1d), kText = col (0xffe8f0e4), kTextDim = col (0xff86948b), kLit = col (0xffffe6a8), kRed = col (0xffff7a6a);
+    inline const juce::Colour kStream[4] = { col (0xffffc46b), col (0xff9fe0b4), col (0xffa9d4ff), col (0xffff8f84) };
+
+    inline juce::Font mono (float h, bool bold = true)
+    {
+        return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h, bold ? juce::Font::bold : juce::Font::plain));
+    }
+
+    //==========================================================================
+    // A lit keycap: off it is cream, on it glows. Clicking runs onClick; isOn says whether it is lit.
+    class Key : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        juce::String text;
+        std::function<bool()> isOn;
+        std::function<void()> onClick;
+        juce::Colour lit = kLit;
+        float font = 11.0f;
+
+        explicit Key (juce::String t = {}) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+        void paint (juce::Graphics& g) override;
+        void mouseDown (const juce::MouseEvent&) override { down = true; repaint(); }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            const bool hit = down && contains (e.getPosition());
+            down = false; repaint();
+            if (hit && onClick) onClick();
+        }
+        void mouseEnter (const juce::MouseEvent&) override { over = true; repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { over = false; repaint(); }
+        void refresh() { const bool o = isOn && isOn(); if (o != last) { last = o; repaint(); } }
+    private:
+        bool down = false, over = false, last = false;
+    };
+
+    //==========================================================================
+    // A grey knob on a printed scale, with its name and a small value window. Drag up and down; double-click resets; the wheel steps.
+    class Dial : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        Dial (sk::SkProcessorBase& p, int idx, juce::String label);
+        void paint (juce::Graphics& g) override;
+        void mouseDown (const juce::MouseEvent& e) override;
+        void mouseDrag (const juce::MouseEvent& e) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseDoubleClick (const juce::MouseEvent&) override;
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
+        void refresh() { const float v = proc.getParam (index); if (v != lastValue) { lastValue = v; repaint(); } }
+    private:
+        float norm() const;
+        void setNorm (float n);
+        sk::SkProcessorBase& proc;
+        int index;
+        juce::String label;
+        juce::RangedAudioParameter* prm = nullptr;
+        float lastValue = -1.0e9f, startNorm = 0.0f;
+        bool dragging = false;
+    };
+
+    //==========================================================================
+    // A choice (one key for each name, the chosen one lit) or an on / off setting (one key).
+    class Segment : public juce::Component
+    {
+    public:
+        Segment (sk::SkProcessorBase& p, int idx, const std::vector<juce::String>& names, bool vertical, juce::Colour lit = kLit);
+        void resized() override;
+        void refresh() { for (auto& k : keys) k->refresh(); }
+    private:
+        sk::SkProcessorBase& proc;
+        int index;
+        bool vertical;
+        std::vector<std::unique_ptr<Key>> keys;
+    };
+
+    // A dark screen that draws itself with a function (and repaints on every tick when dynamic).
+    class Screen : public juce::Component
+    {
+    public:
+        std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw;
+        bool dynamic = true;
+        Screen() { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override;
+    };
+}
+
 //==============================================================================
-// The Grand Hand, as a little handheld console: a pink body, and on it a teal screen. The screen (the plate, 860 x 212) shows the spectrum
-// as it is split: every bar is coloured by the stream it belongs to (pink, teal, amber, violet) and the four modes are its tabs (TRANSIENT, FREQ,
-// LOUD, HARMONIC). The old anvil stands at its right and throws sparks on every attack. Under it: THE SPLIT (the dials of the chosen mode), THE BLEND (Mix, Output, Quality),
-// THE EXPORT (ARM INPUT and the chip that drags out each stream as its own file) and, two units wide, THE STREAMS (Gain, Pan, Mute, Solo of each).
-class TemperMap : public sk::ui::MapBase, public juce::FileDragAndDropTarget
+class TemperConsole : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
-    explicit TemperMap (TemperProcessor& p);
+    explicit TemperConsole (TemperProcessor& p);
+    ~TemperConsole() override { stopTimer(); setLookAndFeel (nullptr); }
+    float minScale() const { return 0.7f; }
 
     void paint (juce::Graphics& g) override;
-    void mouseDown (const juce::MouseEvent& e) override;
-    void mouseMove (const juce::MouseEvent& e) override;
+    void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }
     bool isInterestedInFileDrag (const juce::StringArray& files) override { return sk::rite::wantsAudio (files); }
     void filesDropped (const juce::StringArray& files, int, int) override;
-    void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; }
-    void fileDragExit (const juce::StringArray&) override { dropping = false; }
-    std::function<void (const juce::File&)> onFile;
+    void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; repaint(); }
+    void fileDragExit (const juce::StringArray&) override { dropping = false; repaint(); }
 
-    const tpr::Dsp::View& currentView() const { return view; }
-    bool hasView() const { return haveView; }
-
-    static juce::Rectangle<int> tabRect (int i) { return { 22 + i * 124, 8, 118, 22 }; }
-    static juce::Rectangle<int> screenRect() { return { 16, 36, 640, 164 }; }
+    static constexpr int kW = 900, kH = 624;
 
 private:
-    void tick() override;
+    void timerCallback() override;
+    void setMode (int mode);
+    int mode() const { return juce::jlimit (0, tpr::kNumModes - 1, juce::roundToInt (typed.getParam (tpr::pMode))); }
+    void flip (const char* id);
+    void presetMenu();
+    void drawSpectrum (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawExportScreen (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawMeter (juce::Graphics& g, juce::Rectangle<float> r, int s);
+
+    template <class C> C* add (std::unique_ptr<C>& slot, std::unique_ptr<C> c, juce::Rectangle<int> b)
+    {
+        slot = std::move (c); slot->setBounds (b); addAndMakeVisible (*slot); return slot.get();
+    }
+
+    static constexpr int kQualityMs[3] = { 21, 43, 85 };
+    sk::ui::LookAndFeel lnf;
+    int shownMode = -1;
     TemperProcessor& typed;
-    tpr::Dsp::View view {};
-    bool haveView = false;
-    // the anvil (1.0.1: back from the old Temper) at the right of the plate (860 x 212), its sparks and its glow
-    static constexpr float kAnvilS = 0.42f, kAnvilX = 745.0f, kAnvilY = 6.0f;
-    static constexpr float kFaceX = kAnvilX + tpr::art::faceX * kAnvilS, kFaceY = kAnvilY + tpr::art::faceY * kAnvilS;
-    struct Spark { float x = 0, y = 0, vx = 0, vy = 0, life = 0, max = 1; };
-    std::array<Spark, 48> sparks {};
-    int nextSpark = 0;
-    juce::Image card, anvil;
-    float levelSm = 0.0f, prevLv = 0.0f, heat = 0.0f;
-    uint32_t sparkSeed = 12345u;
-    float sparkRnd() { sparkSeed = sparkSeed * 1664525u + 1013904223u; return (float) (sparkSeed >> 8) / 16777216.0f; }
-    int hoverTab = -1;
-    bool dropping = false;
-};
-
-//==============================================================================
-class TemperEditor : public sk::ui::Editor
-{
-public:
-    explicit TemperEditor (TemperProcessor& p);
-
-private:
-    void tick() override;
-    void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
-
-    TemperProcessor& typed;
-    TemperMap map;
     sk::rite::SoundBox<TemperProcessor> sound;
     sk::rite::TakeSet<TemperProcessor> set;
-    class ModeRows* modeRows = nullptr;
-    class StreamStrips* strips = nullptr;
-    class ExportCard* exportCard = nullptr;
-    int lastCaptures = -1, msgTicks = 0;
+    sk::help::TooltipWindow tooltips { this, 650 };
+    sk::help::Button helpButton;
+
+    tpr::Dsp::View view {};
+    bool haveView = false, dropping = false;
+    int lastCaptures = -1, msgTicks = 0, blink = 0;
     juce::String msg;
+
+    // header
+    tcon::Screen brand, presetScreen;
+    tcon::Key prevKey, nextKey, bypassKey, licenceKey;
+    // the main screen, the modes, the readouts
+    tcon::Screen mainScreen, statusScreen, hexScreen, exportScreen;
+    std::array<std::unique_ptr<tcon::Key>, tpr::kNumModes> modeKeys;
+    // the export unit
+    tcon::Key armKey;
+    sk::rite::DragSet chip;
+    std::unique_ptr<tcon::Segment> exportSeg, qualitySeg;
+    std::unique_ptr<tcon::Dial> mixDial, outDial;
+    // the split: one set of cells for every mode
+    struct Cell { int mode = 0, slot = 0; std::unique_ptr<juce::Component> comp; std::function<void()> refresh; };
+    std::vector<Cell> cells;
+    // the streams
+    struct Strip { tcon::Screen name, meter; std::unique_ptr<tcon::Dial> gain, pan; tcon::Key mute, solo; };
+    std::array<Strip, tpr::kStreams> strips;
+    tcon::Screen modeNote;
 };

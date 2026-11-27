@@ -4,371 +4,194 @@
 
 using namespace tpr;
 
+namespace tcon
+{
+    static void cream (juce::Graphics& g, juce::Rectangle<float> r, float rad = 10.0f)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (r.translated (0.0f, 3.0f), rad);
+        g.setGradientFill (juce::ColourGradient (kCreamHi, r.getX(), r.getY(), kCreamLo, r.getX(), r.getBottom(), false));
+        g.fillRoundedRectangle (r, rad);
+        g.setColour (kCream); g.fillRoundedRectangle (r.reduced (1.5f), rad - 1.0f);
+        g.setColour (kCreamHi.withAlpha (0.8f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
+        for (auto p : { juce::Point<float> (r.getX() + 8, r.getY() + 8), { r.getRight() - 8, r.getY() + 8 }, { r.getX() + 8, r.getBottom() - 8 }, { r.getRight() - 8, r.getBottom() - 8 } })
+        {
+            g.setColour (kCreamLo); g.fillEllipse (p.x - 2.5f, p.y - 2.5f, 5.0f, 5.0f);
+            g.setColour (kInkDim); g.drawLine (p.x - 1.5f, p.y + 1.0f, p.x + 1.5f, p.y - 1.0f, 0.8f);
+        }
+    }
+    static void well (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.3f)); g.fillRoundedRectangle (r.translated (0.0f, 2.0f), 9.0f);
+        g.setGradientFill (juce::ColourGradient (kWell.darker (0.25f), r.getX(), r.getY(), kWell.brighter (0.08f), r.getX(), r.getBottom(), false));
+        g.fillRoundedRectangle (r, 9.0f);
+        g.setColour (kWell.brighter (0.3f).withAlpha (0.6f)); g.drawRoundedRectangle (r.reduced (0.5f), 9.0f, 1.0f);
+    }
+    static void caption (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Colour c = kInkDim, juce::Justification j = juce::Justification::centredLeft)
+    {
+        g.setColour (c); g.setFont (mono (9.5f)); g.drawText (t, r, j, false);
+    }
+
+    //==========================================================================
+    void Key::paint (juce::Graphics& g)
+    {
+        const auto b = getLocalBounds().toFloat().reduced (1.0f);
+        const bool on = isOn && isOn();
+        g.setColour (col (0xff8c8576)); g.fillRoundedRectangle (b, 5.0f);
+        const auto face = b.withTrimmedBottom (down ? 1.0f : 4.0f).withTrimmedTop (down ? 3.0f : 0.0f);
+        if (on) { g.setColour (lit.withAlpha (0.28f)); g.fillRoundedRectangle (b.expanded (1.0f), 6.0f); }
+        const juce::Colour top = on ? lit.brighter (0.35f) : (over ? kCreamHi.brighter (0.1f) : kCreamHi), bot = on ? lit : kCream;
+        g.setGradientFill (juce::ColourGradient (top, face.getX(), face.getY(), bot, face.getX(), face.getBottom(), false));
+        g.fillRoundedRectangle (face, 4.5f);
+        g.setColour (juce::Colours::black.withAlpha (0.18f)); g.drawRoundedRectangle (face, 4.5f, 1.0f);
+        g.setColour (on ? lit.darker (0.9f) : kInk);
+        g.setFont (mono (font));
+        g.drawText (text, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
+    }
+
+    //==========================================================================
+    Dial::Dial (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), label (std::move (lbl))
+    {
+        prm = proc.state->getParameter (proc.info (idx).id);
+        setTooltip (proc.paramHelp (idx));
+        setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+    }
+    float Dial::norm() const { return prm != nullptr ? prm->convertTo0to1 (proc.getParam (index)) : 0.0f; }
+    void Dial::setNorm (float n) { if (prm != nullptr) prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, n)); }
+    void Dial::mouseDown (const juce::MouseEvent&) { if (prm == nullptr) return; dragging = true; startNorm = norm(); prm->beginChangeGesture(); }
+    void Dial::mouseDrag (const juce::MouseEvent& e)
+    {
+        if (! dragging) return;
+        setNorm (startNorm - (float) e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 700.0f : 170.0f));
+    }
+    void Dial::mouseUp (const juce::MouseEvent&) { if (dragging && prm != nullptr) prm->endChangeGesture(); dragging = false; }
+    void Dial::mouseDoubleClick (const juce::MouseEvent&)
+    {
+        if (prm == nullptr) return;
+        prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (proc.info (index).def)); prm->endChangeGesture();
+    }
+    void Dial::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+    {
+        if (prm == nullptr) return;
+        prm->beginChangeGesture(); setNorm (norm() + (w.deltaY > 0 ? 0.03f : -0.03f)); prm->endChangeGesture();
+    }
+
+    void Dial::paint (juce::Graphics& g)
+    {
+        const auto b = getLocalBounds().toFloat();
+        const float valueH = 14.0f, labelH = 11.0f;
+        const float s = juce::jmin (b.getWidth(), b.getHeight() - valueH - labelH - 2.0f);
+        const juce::Rectangle<float> kb = juce::Rectangle<float> (s, s).withCentre ({ b.getCentreX(), b.getY() + s * 0.5f });
+        const float cx = kb.getCentreX(), cy = kb.getCentreY(), R = s * 0.5f, kr = R * 0.60f;
+        const float n = norm();
+        auto dir = [] (float t) { const float a = juce::degreesToRadians (-135.0f + 270.0f * t); return juce::Point<float> (std::sin (a), -std::cos (a)); };
+        for (int i = 0; i <= 10; ++i)
+        {
+            const float t = (float) i / 10.0f;
+            const bool lit = n > 0.001f && t <= n + 0.001f;
+            g.setColour (lit ? col (0xffe9a23b) : kInk.withAlpha (0.55f));
+            const auto d = dir (t);
+            g.drawLine (cx + d.x * R * 0.76f, cy + d.y * R * 0.76f, cx + d.x * R * 0.98f, cy + d.y * R * 0.98f, lit ? 2.0f : 1.2f);
+        }
+        g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillEllipse (cx - kr, cy - kr + 2.5f, kr * 2.0f, kr * 2.0f);
+        g.setGradientFill (juce::ColourGradient (col (0xffc9cdd0), cx - kr, cy - kr, col (0xff72777b), cx + kr, cy + kr, false));
+        g.fillEllipse (cx - kr, cy - kr, kr * 2.0f, kr * 2.0f);
+        g.setColour (col (0xff5b5f62)); g.drawEllipse (cx - kr, cy - kr, kr * 2.0f, kr * 2.0f, 1.2f);
+        g.setColour (col (0xffdfe3e5).withAlpha (0.55f)); g.drawEllipse (cx - kr * 0.72f, cy - kr * 0.72f, kr * 1.44f, kr * 1.44f, 1.0f);
+        const auto d = dir (n);
+        g.setColour (col (0xff2f3235)); g.drawLine (cx + d.x * kr * 0.12f, cy + d.y * kr * 0.12f, cx + d.x * kr * 0.88f, cy + d.y * kr * 0.88f, 3.2f);
+        g.setColour (kCreamHi); g.drawLine (cx + d.x * kr * 0.12f, cy + d.y * kr * 0.12f, cx + d.x * kr * 0.88f, cy + d.y * kr * 0.88f, 1.8f);
+
+        caption (g, label.toUpperCase(), { 0.0f, kb.getBottom() + 1.0f, b.getWidth(), labelH }, kInk, juce::Justification::centred);
+        const float vw = juce::jmin (b.getWidth(), 66.0f);
+        const juce::Rectangle<float> vr (b.getCentreX() - vw * 0.5f, b.getBottom() - valueH, vw, valueH);
+        g.setColour (kScreen); g.fillRoundedRectangle (vr, 3.0f);
+        g.setColour (kText); g.setFont (mono (9.5f));
+        g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), vr, juce::Justification::centred, true);
+    }
+
+    //==========================================================================
+    Segment::Segment (sk::SkProcessorBase& p, int idx, const std::vector<juce::String>& names, bool vert, juce::Colour lit)
+        : proc (p), index (idx), vertical (vert)
+    {
+        const bool toggle = p.info (idx).kind == 1;
+        for (size_t i = 0; i < names.size(); ++i)
+        {
+            auto k = std::make_unique<Key> (names[i]);
+            k->lit = lit; k->font = 10.5f;
+            const int v = (int) i;
+            k->isOn = [this, toggle, v] { return toggle ? proc.getParam (index) > 0.5f : juce::roundToInt (proc.getParam (index)) == v; };
+            k->onClick = [this, toggle, v]
+            {
+                proc.setParamFromUi (index, toggle ? (proc.getParam (index) > 0.5f ? 0.0f : 1.0f) : (float) v);
+            };
+            k->setTooltip (p.paramHelp (idx));
+            addAndMakeVisible (*k);
+            keys.push_back (std::move (k));
+        }
+    }
+    void Segment::resized()
+    {
+        const int n = (int) keys.size();
+        if (n == 0) return;
+        for (int i = 0; i < n; ++i)
+            keys[(size_t) i]->setBounds (vertical ? juce::Rectangle<int> (0, i * getHeight() / n, getWidth(), getHeight() / n)
+                                                  : juce::Rectangle<int> (i * getWidth() / n, 0, getWidth() / n, getHeight()));
+    }
+
+    //==========================================================================
+    void Screen::paint (juce::Graphics& g)
+    {
+        const auto b = getLocalBounds().toFloat();
+        const float rad = juce::jmin (11.0f, b.getHeight() * 0.35f);
+        g.setColour (col (0xff0a0d0c)); g.fillRoundedRectangle (b, rad);
+        const auto in = b.reduced (1.5f);
+        g.setColour (kScreen); g.fillRoundedRectangle (in, rad - 1.5f);
+        {
+            juce::Graphics::ScopedSaveState ss (g);
+            juce::Path clip; clip.addRoundedRectangle (in, rad - 1.5f);
+            g.reduceClipRegion (clip);
+            if (draw) draw (g, in);
+            g.setColour (juce::Colours::black.withAlpha (0.16f));
+            for (float y = in.getY() + 1.0f; y < in.getBottom(); y += 3.0f) g.fillRect (in.getX(), y, in.getWidth(), 1.0f);
+            g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, in.getCentreX(), in.getCentreY(),
+                                                     juce::Colours::black.withAlpha (0.45f), in.getX(), in.getY(), true));
+            g.fillRect (in);
+            g.setColour (juce::Colours::white.withAlpha (0.025f));
+            g.fillRoundedRectangle (in.reduced (3.0f).withHeight (in.getHeight() * 0.35f), rad * 0.6f);
+        }
+    }
+}
+
+//==============================================================================
 namespace
 {
-    // the four stream colours: ember, sage, bone, steel (the old anvil's palette)
-    const juce::Colour kStreamCol[kStreams] = { juce::Colour (0xffe07a3a), juce::Colour (0xff77ad88), juce::Colour (0xffe6d09a), juce::Colour (0xff7fa6b8) };
-    const juce::Colour kScreen (0xff0b0b09), kScreenLine (0xff4b4730);
-    const juce::Colour kGold (0xffb9a56b), kEmber (0xffe07a3a), kHot (0xfff6c27a);
-
     void temperPalette()
     {
-        // 2.0.1: the old anvil's look again: soot, bone and a sage green, gold on the card, embers for the sparks
-        skc::grimoireAccent() = { juce::Colour (0xff77ad88), juce::Colour (0xfff0e3c4), juce::Colour (0xffa39a7c), juce::Colour (0xff0b0b09) };
+        skc::grimoireAccent() = { juce::Colour (0xffffe6a8), juce::Colour (0xfffff4d0), juce::Colour (0xffd8d2c4), juce::Colour (0xffffd98a) };
         auto& P = sk::rite::pal();
-        P.bg = juce::Colour (0xff0b0b09); P.panel = juce::Colour (0xff15160f); P.line = juce::Colour (0xff4b4730);
-        P.ink = juce::Colour (0xfff0e3c4); P.dim = juce::Colour (0xffa39a7c); P.accent = juce::Colour (0xff77ad88); P.accent2 = juce::Colour (0xfff0e3c4); P.glow = juce::Colour (0xff8fd0a4);
+        P.bg = tcon::kScreen; P.panel = juce::Colour (0xff232826); P.line = juce::Colour (0xff6f7a73);
+        P.ink = tcon::kText; P.dim = tcon::kTextDim; P.accent = juce::Colour (0xffffd98a); P.accent2 = tcon::kText; P.glow = juce::Colour (0xffffe6a8);
     }
 
-    juce::Font captionFont() { return (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f); }
-    using PV = std::function<float (int)>;
-
-    // small pictures for the cards
-    void artSplit (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const tpr::Dsp::View*)
+    const char* const kModeNote[kNumModes] =
     {
-        const int n = kStreamCount[juce::jlimit (0, kNumModes - 1, juce::roundToInt (pv (pMode)))];
-        const float x0 = r.getX() + 10.0f, w = r.getWidth() - 20.0f, h = r.getHeight() - 20.0f;
-        for (int i = 0; i < 24; ++i)
-        {
-            const float hh = h * (0.3f + 0.6f * std::abs (std::sin ((float) i * 0.7f)));
-            g.setColour (kStreamCol[i % n].withAlpha (0.85f));
-            g.fillRect (x0 + w * (float) i / 24.0f, r.getBottom() - 10.0f - hh, w / 24.0f - 2.0f, hh);
-        }
-    }
-    void artBlend (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const tpr::Dsp::View*)
-    {
-        const float mix = juce::jlimit (0.0f, 1.0f, pv (pMix) * 0.01f);
-        const auto c = r.getCentre();
-        g.setColour (kStreamCol[0].withAlpha (0.35f + 0.6f * (1.0f - mix))); g.drawEllipse (c.x - 30.0f, c.y - 16.0f, 36.0f, 36.0f, 2.0f);
-        g.setColour (kStreamCol[1].withAlpha (0.35f + 0.6f * mix)); g.drawEllipse (c.x - 6.0f, c.y - 16.0f, 36.0f, 36.0f, 2.0f);
-    }
-    void artExport (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const tpr::Dsp::View*)
-    {
-        const int n = pv (pExport) > 0.5f ? 12 : kStreamCount[juce::jlimit (0, kNumModes - 1, juce::roundToInt (pv (pMode)))];
-        const int shown = std::min (n, 6);
-        for (int i = 0; i < shown; ++i)
-        {
-            const float x = r.getX() + 12.0f + (float) i * (r.getWidth() - 36.0f) / (float) std::max (1, shown);
-            g.setColour (kStreamCol[i % 4].withAlpha (0.85f)); g.fillRoundedRectangle (x, r.getCentreY() - 12.0f, 14.0f, 24.0f, 2.0f);
-        }
-    }
-
-    class Caption : public juce::Component
-    {
-    public:
-        explicit Caption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
-        void paint (juce::Graphics& g) override { g.setColour (skc::brass); g.setFont (captionFont()); g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false); }
-    private:
-        juce::String text;
+        ">> TRANSIENT SPLIT\n   hits go to one stream,\n   the tones and the tail\n   to the other. Tilt moves\n   the cut, Decay is how long\n   a hit counts as a hit.",
+        ">> FREQ SPLIT\n   the spectrum is cut in\n   bands that are dealt out\n   to four streams in turn.\n   Splits sets how many bands,\n   Spin turns them round.",
+        "",
+        "",
     };
 }
 
-//==============================================================================
-// THE SPLIT: the dials of the chosen mode (one set of rows for each mode, only the chosen mode's are shown)
-class ModeRows : public juce::Component
-{
-public:
-    explicit ModeRows (TemperProcessor& p)
-    {
-        auto add = [&] (int mode, int param, const char* label)
-        {
-            rows.push_back (std::make_unique<sk::ui::Row> (p, param, label)); modes.push_back (mode);
-            rows.back()->setStacked (true);   // the label and the value on one line, the slider under them (unstacked, the track had no room)
-            addChildComponent (*rows.back());
-        };
-        add (mTransient, pTrTilt, "Tilt"); add (mTransient, pTrDecay, "Decay"); add (mTransient, pTrSmooth, "Smoothing");
-        add (mFreq, pFqSplits, "Splits"); add (mFreq, pFqNudge, "Nudge"); add (mFreq, pFqSpin, "Spin");
-        add (mLoud, pLdLoud, "Loud level"); add (mLoud, pLdQuiet, "Quiet level"); add (mLoud, pLdRise, "Rise"); add (mLoud, pLdFall, "Fall"); add (mLoud, pLdTilt, "Tilt"); add (mLoud, pLdRel, "Relative");
-        add (mHarmonic, pHaLow, "Low"); add (mHarmonic, pHaHigh, "High"); add (mHarmonic, pHaGroups, "Harmonics"); add (mHarmonic, pHaSens, "Sensitivity"); add (mHarmonic, pHaTilt, "Tilt"); add (mHarmonic, pHaThresh, "Threshold");
-    }
-    void update (int mode)
-    {
-        if (mode == shown) return;
-        shown = mode;
-        int y = 0;
-        for (size_t i = 0; i < rows.size(); ++i)
-        {
-            const bool on = modes[i] == mode;
-            rows[i]->setVisible (on);
-            if (on) { rows[i]->setBounds (0, y, getWidth(), 27); y += 30; }
-        }
-    }
-    void resized() override { shown = -1; update (lastMode); }
-    void setMode (int m) { lastMode = m; update (m); }
-private:
-    std::vector<std::unique_ptr<sk::ui::Row>> rows;
-    std::vector<int> modes;
-    int shown = -1, lastMode = 0;
-};
-
-//==============================================================================
-// THE STREAMS: for each stream, its name and meter, Gain and Pan, Mute and Solo
-class StreamStrips : public juce::Component
-{
-public:
-    StreamStrips (TemperProcessor& p, TemperMap& m) : proc (p), map (m)
-    {
-        for (int s = 0; s < kStreams; ++s)
-        {
-            gain[(size_t) s] = std::make_unique<sk::ui::Row> (p, streamParam (s, fGain), "Gain");
-            pan[(size_t) s] = std::make_unique<sk::ui::Row> (p, streamParam (s, fPan), "Pan");
-            gain[(size_t) s]->setStacked (true); pan[(size_t) s]->setStacked (true);
-            mute[(size_t) s] = std::make_unique<sk::ui::TextButton> ("M");
-            solo[(size_t) s] = std::make_unique<sk::ui::TextButton> ("S");
-            mute[(size_t) s]->onClick = [this, s] { flip (streamParam (s, fMute)); };
-            solo[(size_t) s]->onClick = [this, s] { flip (streamParam (s, fSolo)); };
-            mute[(size_t) s]->setTooltip (p.paramHelp (streamParam (s, fMute))); solo[(size_t) s]->setTooltip (p.paramHelp (streamParam (s, fSolo)));
-            for (juce::Component* c : { (juce::Component*) gain[(size_t) s].get(), (juce::Component*) pan[(size_t) s].get(), (juce::Component*) mute[(size_t) s].get(), (juce::Component*) solo[(size_t) s].get() })
-                addAndMakeVisible (c);
-        }
-    }
-    void resized() override
-    {
-        const int h = 56, w = getWidth();
-        for (int s = 0; s < kStreams; ++s)
-        {
-            const int y = s * h;
-            mute[(size_t) s]->setBounds (w - 62, y, 28, 24);
-            solo[(size_t) s]->setBounds (w - 30, y, 28, 24);
-            gain[(size_t) s]->setBounds (0, y + 24, w / 2 - 4, 30);
-            pan[(size_t) s]->setBounds (w / 2 + 4, y + 24, w / 2 - 4, 30);
-        }
-    }
-    void update (int mode)
-    {
-        const int n = kStreamCount[mode];
-        for (int s = 0; s < kStreams; ++s)
-        {
-            const bool on = s < n;
-            for (juce::Component* c : { (juce::Component*) gain[(size_t) s].get(), (juce::Component*) pan[(size_t) s].get(), (juce::Component*) mute[(size_t) s].get(), (juce::Component*) solo[(size_t) s].get() }) c->setVisible (on);
-            mute[(size_t) s]->setToggleState (proc.getParam (streamParam (s, fMute)) > 0.5f, juce::dontSendNotification);
-            solo[(size_t) s]->setToggleState (proc.getParam (streamParam (s, fSolo)) > 0.5f, juce::dontSendNotification);
-        }
-        if (mode != lastMode) { lastMode = mode; repaint(); }
-        repaint();
-    }
-    void paint (juce::Graphics& g) override
-    {
-        const int mode = juce::jlimit (0, kNumModes - 1, juce::roundToInt (proc.getParam (pMode)));
-        const int n = kStreamCount[mode];
-        for (int s = 0; s < n; ++s)
-        {
-            const int y = s * 56;
-            g.setColour (kStreamCol[s]); g.fillRoundedRectangle (0.0f, (float) y + 6.0f, 6.0f, 16.0f, 2.0f);
-            g.setFont (captionFont()); g.setColour (skc::text);
-            g.drawText (juce::String (kStreamNames[mode][s]).toUpperCase(), 12, y + 2, getWidth() / 2 - 20, 24, juce::Justification::centredLeft, false);
-            const float lv = map.hasView() ? map.currentView().stream[(size_t) s] : 0.0f;
-            const juce::Rectangle<float> m ((float) getWidth() / 2.0f - 6.0f, (float) y + 10.0f, (float) getWidth() / 2.0f - 74.0f, 8.0f);
-            g.setColour (skc::border); g.fillRoundedRectangle (m, 2.0f);
-            g.setColour (kStreamCol[s]); g.fillRoundedRectangle (m.withWidth (m.getWidth() * lv), 2.0f);
-        }
-    }
-
-private:
-    void flip (int param)
-    {
-        if (auto* prm = proc.state->getParameter (proc.info (param).id))
-        {
-            prm->beginChangeGesture();
-            prm->setValueNotifyingHost (proc.getParam (param) < 0.5f ? 1.0f : 0.0f);
-            prm->endChangeGesture();
-        }
-    }
-    TemperProcessor& proc;
-    TemperMap& map;
-    std::array<std::unique_ptr<sk::ui::Row>, kStreams> gain, pan;
-    std::array<std::unique_ptr<sk::ui::TextButton>, kStreams> mute, solo;
-    int lastMode = -1;
-};
-
-//==============================================================================
-// THE EXPORT: ARM INPUT, the status of the kept sound, and the chip to drag the streams out
-class ExportCard : public juce::Component
-{
-public:
-    ExportCard (std::function<void()> arm, std::function<std::vector<juce::File>()> files, std::function<bool()> busy, std::function<void (const std::vector<juce::File>&)> kept)
-        : armButton ("ARM INPUT")
-    {
-        armButton.onClick = std::move (arm);
-        armButton.setTooltip ("Arm, then play a sound on the track (or drop a file on the screen): it is kept, and the chip below gives you its streams as separate files.");
-        addAndMakeVisible (armButton);
-        chip.readyText = "DRAG THE STREAMS";
-        chip.busyText = "RENDERING...";
-        chip.files = std::move (files); chip.busy = std::move (busy); chip.onDragged = std::move (kept);
-        chip.setTooltip ("Drag the files into your DAW or game project: every stream of the mode you are in (or of all four modes, see Export) as its own mono file. Right-click to save a copy.");
-        addAndMakeVisible (chip);
-    }
-    void resized() override { armButton.setBounds (0, 0, getWidth(), 28); chip.setBounds (0, 34, getWidth(), 30); }
-    void setStatus (const juce::String& s, bool armed, const juce::String& button) { if (s != status) { status = s; repaint(); } armButton.setToggleState (armed, juce::dontSendNotification); if (armButton.getButtonText() != button) armButton.setButtonText (button); }
-    void paint (juce::Graphics& g) override
-    {
-        g.setColour (skc::dim); g.setFont (skc::sans (10.5f));
-        g.drawFittedText (status, 0, 70, getWidth(), 46, juce::Justification::topLeft, 3, 1.0f);
-    }
-private:
-    sk::ui::TextButton armButton;
-    sk::rite::DragSet chip;
-    juce::String status;
-};
-
-//==============================================================================
 juce::AudioProcessorEditor* TemperTraits::createEditor (sk::SkProcessorBase& p)
 {
     temperPalette();
-    return sk::ui::makeEditor<TemperEditor> (static_cast<TemperProcessor&> (p));
+    auto content = std::make_unique<TemperConsole> (static_cast<TemperProcessor&> (p));
+    return new sk::ui::ScaledEditor (p, std::move (content), TemperConsole::kW, TemperConsole::kH, 0.7f);
 }
 
 //==============================================================================
-TemperMap::TemperMap (TemperProcessor& p) : MapBase (p), typed (p) {}
-
-void TemperMap::mouseMove (const juce::MouseEvent& e)
-{
-    int h = -1;
-    for (int i = 0; i < kNumModes; ++i) if (tabRect (i).contains (e.getPosition())) h = i;
-    if (h != hoverTab) { hoverTab = h; setMouseCursor (h >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); repaint(); }
-}
-
-void TemperMap::mouseDown (const juce::MouseEvent& e)
-{
-    for (int i = 0; i < kNumModes; ++i)
-        if (tabRect (i).contains (e.getPosition())) { proc.setParamFromUi (pMode, (float) i); return; }
-}
-
-void TemperMap::filesDropped (const juce::StringArray& files, int, int)
-{
-    dropping = false;
-    for (auto& f : files)
-        if (sk::render::isAudioFile (f)) { if (onFile) onFile (juce::File (f)); return; }
-}
-
-void TemperMap::tick()
-{
-    if (typed.copyView (view)) haveView = true;
-    const float lv = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f;
-    levelSm += (lv - levelSm) * 0.3f;
-    // a sharp rise in the level throws sparks off the anvil, and it glows with the level
-    {
-        const float rise = lv - prevLv;
-        prevLv = lv;
-        if (rise > 0.06f)
-        {
-            const int n = 6 + (int) (18.0f * juce::jmin (1.0f, rise * 3.0f));
-            for (int i = 0; i < n; ++i)
-            {
-                auto& s = sparks[(size_t) nextSpark]; nextSpark = (nextSpark + 1) % (int) sparks.size();
-                const float a = (sparkRnd() - 0.5f) * 2.6f, sp = 50.0f + 150.0f * sparkRnd() * (0.4f + juce::jmin (1.0f, rise * 3.0f));
-                s.x = kFaceX + (sparkRnd() - 0.5f) * 14.0f; s.y = kFaceY - 2.0f;
-                s.vx = std::sin (a) * sp; s.vy = -std::cos (a) * sp * 0.9f;
-                s.max = s.life = 0.35f + 0.7f * sparkRnd();
-            }
-        }
-        constexpr float dt = 1.0f / 30.0f;
-        for (auto& s : sparks)
-            if (s.life > 0.0f) { s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 320.0f * dt; s.vx *= 0.99f; }
-        heat += (juce::jmin (1.0f, lv * 1.6f) - heat) * 0.2f;
-    }
-    repaint();
-}
-
-void TemperMap::paint (juce::Graphics& g)
-{
-    beginClip (g);
-    if (! card.isValid())
-    {
-        card = sk::card::makeCard (860, 212, skc::bg, kGold, 4107u);
-        anvil = sk::card::stipple ((int) tpr::art::W, (int) tpr::art::H, tpr::art::makeDots());
-    }
-    g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
-    const int mode = juce::jlimit (0, kNumModes - 1, juce::roundToInt (param (pMode)));
-    const int nS = kStreamCount[mode];
-    const auto text = skc::text, dim = skc::dim, pink = skc::brass;   // (pink is the accent, whatever the colour)
-
-    // the tabs, like the console's menu line
-    for (int i = 0; i < kNumModes; ++i)
-    {
-        const auto r = tabRect (i).toFloat();
-        const bool on = i == mode;
-        g.setColour (on ? pink : (hoverTab == i ? text : dim));
-        g.setFont (skc::title (12.5f));
-        g.drawText (juce::String (kModeNames[i]).toUpperCase(), r, juce::Justification::centredLeft, false);
-        if (on) g.fillRect (r.getX(), r.getBottom() + 1.0f, 28.0f, 2.0f);
-    }
-
-    // the screen
-    const auto scr = screenRect().toFloat();
-    g.setColour (kScreen); g.fillRoundedRectangle (scr, 6.0f);
-    g.setColour (kScreenLine); g.drawRoundedRectangle (scr, 6.0f, 1.2f);
-    {
-        const auto in = scr.reduced (10.0f, 8.0f);
-        const float bw = in.getWidth() / (float) Dsp::kDisp;
-        for (int b = 0; b < Dsp::kDisp; ++b)
-        {
-            float lvl = 0.0f; float cr = 0.0f, cg = 0.0f, cb = 0.0f, tot = 0.0f;
-            if (haveView)
-            {
-                lvl = view.level[(size_t) b];
-                for (int s = 0; s < nS; ++s) { const float w = view.share[(size_t) s][(size_t) b]; cr += w * kStreamCol[s].getFloatRed(); cg += w * kStreamCol[s].getFloatGreen(); cb += w * kStreamCol[s].getFloatBlue(); tot += w; }
-            }
-            const juce::Colour c = tot > 0.01f ? juce::Colour::fromFloatRGBA (cr / tot, cg / tot, cb / tot, 1.0f) : kScreenLine;
-            const float h = in.getHeight() * lvl;
-            g.setColour (c.withAlpha (0.9f));
-            g.fillRect (in.getX() + (float) b * bw + 1.0f, in.getBottom() - h, bw - 2.0f, h);
-        }
-        // what the mode is cutting on
-        auto yOf = [&] (float db) { return in.getBottom() - in.getHeight() * juce::jlimit (0.0f, 1.0f, (db + 90.0f) / 80.0f); };
-        auto xOfHz = [&] (float hz) { return in.getX() + in.getWidth() * juce::jlimit (0.0f, 1.0f, std::log (hz / 40.0f) / std::log (16000.0f / 40.0f)); };
-        g.setColour (text.withAlpha (0.55f));
-        if (mode == mLoud)
-        {
-            g.drawHorizontalLine ((int) yOf (param (pLdLoud) - 18.0f), in.getX(), in.getRight());
-            g.drawHorizontalLine ((int) yOf (param (pLdQuiet) - 18.0f), in.getX(), in.getRight());
-        }
-        else if (mode == mHarmonic)
-        {
-            g.drawVerticalLine ((int) xOfHz (param (pHaLow)), in.getY(), in.getBottom());
-            g.drawVerticalLine ((int) xOfHz (param (pHaHigh)), in.getY(), in.getBottom());
-            if (haveView && view.f0 > 20.0f)
-                for (int h = 1; h < 40 && view.f0 * (float) h < 16000.0f; ++h)
-                {
-                    g.setColour ((h % 2 == 1 ? kStreamCol[0] : kStreamCol[1]).withAlpha (0.8f));
-                    g.fillRect (xOfHz (view.f0 * (float) h) - 1.0f, in.getY(), 2.0f, 6.0f);
-                }
-        }
-    }
-
-    // the anvil, with its sparks and its glow
-    {
-        const juce::Point<float> face (kFaceX, kFaceY);
-        glow (g, { face.x, face.y + 30.0f }, 70.0f, skc::brass, 0.05f);
-        if (heat > 0.01f) glow (g, face, 46.0f, kEmber, 0.08f + 0.45f * heat);
-        g.drawImageTransformed (anvil, juce::AffineTransform::scale (kAnvilS * 0.5f).translated (kAnvilX, kAnvilY));
-        if (heat > 0.01f) glow (g, { face.x, face.y - 2.0f }, 22.0f, kHot, 0.22f * heat);
-        for (const auto& s : sparks)
-        {
-            if (s.life <= 0.0f) continue;
-            const float u = s.life / s.max;
-            g.setColour (kHot.interpolatedWith (kEmber, 1.0f - u).withAlpha (juce::jmin (1.0f, u * 1.6f)));
-            g.drawLine (s.x, s.y, s.x - s.vx * 0.03f, s.y - s.vy * 0.03f, 1.3f);
-        }
-    }
-    // the stream meters under the anvil
-    for (int s = 0; s < nS; ++s)
-    {
-        const float x = 690.0f + (float) s * 40.0f;
-        const juce::Rectangle<float> m (x, 132.0f, 24.0f, 54.0f);
-        g.setColour (kScreenLine); g.fillRoundedRectangle (m, 2.0f);
-        const float lv = haveView ? view.stream[(size_t) s] : 0.0f;
-        g.setColour (kStreamCol[s]); g.fillRoundedRectangle (m.withTrimmedTop (m.getHeight() * (1.0f - lv)), 2.0f);
-    }
-    if (dropping) { g.setColour (pink.withAlpha (0.2f)); g.fillRect (getLocalBounds().toFloat().reduced (8.0f)); g.setColour (pink); g.drawRect (getLocalBounds().toFloat().reduced (8.0f), 2.0f); }
-    endClip (g);
-}
-
-//==============================================================================
-TemperEditor::TemperEditor (TemperProcessor& p)
-    : Editor (p, { "Tem", "per", "takes a sound apart and lets you rebuild it",
-                   "TEMPER", "SPECTRAL SPLITTER", { "SPLIT" }, sk::ui::Emblem::circles, 3, "BOOK III", 3, 5 }),
-      typed (p), map (p), sound (p, Dsp::kMaxSeconds),
+TemperConsole::TemperConsole (TemperProcessor& p)
+    : typed (p), sound (p, Dsp::kMaxSeconds),
       set (p, "Temper", [] (const sk::rite::TakeSet<TemperProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<TemperProcessor>::Out& out)
       {
           // the sound, at the plugin's rate
@@ -416,74 +239,447 @@ TemperEditor::TemperEditor (TemperProcessor& p)
           return ! out.L.empty();
       })
 {
-    setMap (map);
-    setTightRows();
-    map.onFile = [this] (const juce::File& f)
-    {
-        juce::String err;
-        msg = sound.load (f, err) ? "Kept: " + f.getFileNameWithoutExtension() : err;
-        msgTicks = 30;
-    };
+    using namespace tcon;
+    typed.recheckLicense();
+    skc::applyStyle();
+    lnf.refresh();
+    setLookAndFeel (&lnf);
+    setSize (kW, kH);
+    setWantsKeyboardFocus (false);
 
-    // ---- the cards
-    const PV pv = [this] (int i) { return typed.getParam (i); };
-    auto art = [this, pv] (int which)
+    // ---- header
+    brand.dynamic = false;
+    brand.draw = [] (juce::Graphics& g, juce::Rectangle<float> r)
     {
-        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, pv, which] (juce::Graphics& g, juce::Rectangle<float> box)
+        g.setColour (kText); g.setFont (mono (17.0f)); g.drawText ("TEMPER", r.withTrimmedLeft (12.0f).withTrimmedBottom (8.0f), juce::Justification::centredLeft, false);
+        g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText ("SPECTRAL SPLITTER", r.withTrimmedLeft (13.0f).withTrimmedTop (r.getHeight() - 11.0f), juce::Justification::centredLeft, false);
+    };
+    addAndMakeVisible (brand);
+    presetScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        const int i = typed.getPresetIndex();
+        juce::String n = juce::isPositiveAndBelow (i, typed.numPresets()) ? typed.presetName (i) : juce::String ("Custom");
+        if (typed.presetIsEdited()) n << " *";
+        g.setColour (kTextDim); g.setFont (mono (10.0f)); g.drawText ("PRESET " + juce::String (i + 1).paddedLeft ('0', 2), r.withTrimmedLeft (10.0f), juce::Justification::centredLeft, false);
+        g.setColour (kText); g.setFont (mono (12.0f)); g.drawText (n.toUpperCase(), r.withTrimmedLeft (84.0f).withTrimmedRight (10.0f), juce::Justification::centredLeft, true);
+    };
+    addAndMakeVisible (presetScreen);
+    presetScreen.setInterceptsMouseClicks (true, false);
+    presetScreen.setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    presetScreen.addMouseListener (this, false);
+
+    prevKey.text = "<"; nextKey.text = ">";
+    prevKey.font = nextKey.font = 14.0f;
+    prevKey.setTooltip ("Previous preset"); nextKey.setTooltip ("Next preset");
+    prevKey.onClick = [this] { const int n = typed.numPresets(); if (n > 0) typed.applyPreset ((typed.getPresetIndex() + n - 1) % n); };
+    nextKey.onClick = [this] { const int n = typed.numPresets(); if (n > 0) typed.applyPreset ((typed.getPresetIndex() + 1) % n); };
+    addAndMakeVisible (prevKey); addAndMakeVisible (nextKey);
+
+    bypassKey.text = "BYPASS"; bypassKey.lit = kRed; bypassKey.font = 11.0f;
+    bypassKey.isOn = [this] { auto* b = typed.state->getParameter ("bypass"); return b != nullptr && b->getValue() > 0.5f; };
+    bypassKey.onClick = [this] { flip ("bypass"); };
+    bypassKey.setTooltip ("Pass the sound through untouched.");
+    addAndMakeVisible (bypassKey);
+
+    licenceKey.text = "ENTER KEY"; licenceKey.font = 10.5f; licenceKey.lit = kRed;
+    licenceKey.isOn = [] { return true; };
+    licenceKey.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
+    licenceKey.onClick = [this]
+    {
+        sk::lic::showDialog (*this, juce::String (typed.getName()), [this] (const juce::String& k) { return typed.activateLicense (k); },
+                             [this] { licenceKey.setVisible (false); });
+    };
+    addChildComponent (licenceKey);
+    licenceKey.setVisible (! typed.licensed.load());
+
+    helpButton.accent = [] { return kLit; };
+    helpButton.ink = [] { return kText; };
+    helpButton.edge = [] { return kInkDim; };
+    helpButton.fill = [] { return kScreen; };
+    addAndMakeVisible (helpButton);
+
+    // ---- the main screen, the modes
+    mainScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); };
+    addAndMakeVisible (mainScreen);
+    for (int i = 0; i < kNumModes; ++i)
+    {
+        auto k = std::make_unique<Key> (juce::String (kModeNames[i]).toUpperCase());
+        k->font = 12.0f;
+        k->isOn = [this, i] { return mode() == i; };
+        k->onClick = [this, i] { typed.setParamFromUi (pMode, (float) i); };
+        k->setTooltip (typed.paramHelp (pMode));
+        addAndMakeVisible (*k);
+        modeKeys[(size_t) i] = std::move (k);
+    }
+    statusScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); };
+    hexScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); };
+    exportScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawExportScreen (g, r); };
+    addAndMakeVisible (statusScreen); addAndMakeVisible (hexScreen); addAndMakeVisible (exportScreen);
+
+    // ---- the export unit
+    armKey.text = "ARM INPUT"; armKey.font = 11.5f; armKey.lit = kRed;
+    armKey.isOn = [this] { return haveView && (view.armed || view.recording); };
+    armKey.onClick = [this] { typed.sendCommand (0); };
+    armKey.setTooltip ("Arm, then play a sound on the track (or drop a file on the screen): it is kept, and the chip below gives you its streams as separate files.");
+    addAndMakeVisible (armKey);
+    chip.readyText = "DRAG THE STREAMS";
+    chip.busyText = "RENDERING...";
+    chip.files = [this] { return set.files(); };
+    chip.busy = [this] { return sound.seconds() > 0.0f && set.busy(); };
+    chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
+    chip.setTooltip ("Drag the files into your DAW or game project: every stream of the mode you are in (or of all four modes, see Export) as its own mono file. Right-click to save a copy.");
+    addAndMakeVisible (chip);
+    exportSeg = std::make_unique<Segment> (typed, pExport, std::vector<juce::String> { "THIS MODE", "ALL FOUR" }, false);
+    qualitySeg = std::make_unique<Segment> (typed, pQuality, std::vector<juce::String> { "FAST", "NORM", "FINE" }, false);
+    addAndMakeVisible (*exportSeg); addAndMakeVisible (*qualitySeg);
+    mixDial = std::make_unique<Dial> (typed, pMix, "Mix"); outDial = std::make_unique<Dial> (typed, pOutput, "Output");
+    addAndMakeVisible (*mixDial); addAndMakeVisible (*outDial);
+
+    // ---- the split: the dials of every mode (only the chosen mode's are shown)
+    auto dial = [this] (int m, int slot, int param, const char* label)
+    {
+        Cell c; c.mode = m; c.slot = slot;
+        auto d = std::make_unique<Dial> (typed, param, label);
+        auto* raw = d.get();
+        c.refresh = [raw] { raw->refresh(); };
+        c.comp = std::move (d);
+        addChildComponent (*c.comp);
+        cells.push_back (std::move (c));
+    };
+    auto seg = [this] (int m, int slot, int param, std::vector<juce::String> names, bool vertical)
+    {
+        Cell c; c.mode = m; c.slot = slot;
+        auto s = std::make_unique<Segment> (typed, param, names, vertical);
+        auto* raw = s.get();
+        c.refresh = [raw] { raw->refresh(); };
+        c.comp = std::move (s);
+        addChildComponent (*c.comp);
+        cells.push_back (std::move (c));
+    };
+    dial (mTransient, 0, pTrTilt, "Tilt"); dial (mTransient, 1, pTrDecay, "Decay"); dial (mTransient, 2, pTrSmooth, "Smoothing");
+    dial (mFreq, 0, pFqSplits, "Splits"); dial (mFreq, 1, pFqNudge, "Nudge"); dial (mFreq, 2, pFqSpin, "Spin");
+    dial (mLoud, 0, pLdLoud, "Loud level"); dial (mLoud, 1, pLdQuiet, "Quiet level"); dial (mLoud, 2, pLdRise, "Rise");
+    dial (mLoud, 3, pLdFall, "Fall"); dial (mLoud, 4, pLdTilt, "Tilt"); seg (mLoud, 5, pLdRel, { "RELATIVE" }, false);
+    dial (mHarmonic, 0, pHaLow, "Low"); dial (mHarmonic, 1, pHaHigh, "High"); seg (mHarmonic, 2, pHaGroups, { "EVERY 2ND", "EVERY 3RD", "FUNDAMENTAL" }, true);
+    dial (mHarmonic, 3, pHaSens, "Sensitivity"); dial (mHarmonic, 4, pHaTilt, "Tilt"); dial (mHarmonic, 5, pHaThresh, "Threshold");
+
+    modeNote.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        g.setColour (kText); g.setFont (mono (10.5f, false));
+        g.drawFittedText (kModeNote[mode()], r.reduced (12.0f, 8.0f).toNearestInt(), juce::Justification::topLeft, 8, 1.0f);
+    };
+    modeNote.dynamic = false;
+    addChildComponent (modeNote);
+
+    // ---- the streams
+    for (int s = 0; s < kStreams; ++s)
+    {
+        auto& st = strips[(size_t) s];
+        st.name.draw = [this, s] (juce::Graphics& g, juce::Rectangle<float> r)
         {
-            const tpr::Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
-            if (which == 0) artSplit (g, box, pv, v); else if (which == 1) artBlend (g, box, pv, v); else artExport (g, box, pv, v);
-        });
-    };
+            g.setColour (kStream[s]); g.fillEllipse (r.getX() + 7.0f, r.getCentreY() - 3.5f, 7.0f, 7.0f);
+            g.setColour (kText); g.setFont (mono (10.0f));
+            g.drawText (juce::String (s + 1).paddedLeft ('0', 2) + " " + juce::String (kStreamNames[mode()][s]).toUpperCase(), r.withTrimmedLeft (19.0f), juce::Justification::centredLeft, true);
+        };
+        st.meter.draw = [this, s] (juce::Graphics& g, juce::Rectangle<float> r) { drawMeter (g, r, s); };
+        st.gain = std::make_unique<Dial> (typed, streamParam (s, fGain), "Gain");
+        st.pan = std::make_unique<Dial> (typed, streamParam (s, fPan), "Pan");
+        st.mute.text = "M"; st.solo.text = "S";
+        st.mute.lit = kRed; st.solo.lit = kLit;
+        st.mute.isOn = [this, s] { return typed.getParam (streamParam (s, fMute)) > 0.5f; };
+        st.solo.isOn = [this, s] { return typed.getParam (streamParam (s, fSolo)) > 0.5f; };
+        st.mute.onClick = [this, s] { flip (typed.info (streamParam (s, fMute)).id); };
+        st.solo.onClick = [this, s] { flip (typed.info (streamParam (s, fSolo)).id); };
+        st.mute.setTooltip (typed.paramHelp (streamParam (s, fMute))); st.solo.setTooltip (typed.paramHelp (streamParam (s, fSolo)));
+        for (juce::Component* c : { (juce::Component*) &st.name, (juce::Component*) &st.meter, (juce::Component*) st.gain.get(), (juce::Component*) st.pan.get(),
+                                    (juce::Component*) &st.mute, (juce::Component*) &st.solo })
+            addAndMakeVisible (c);
+    }
 
-    wideCard (0, "I THE SPLIT", "how it is cut", art (0));
-    modeRows = custom (0, std::make_unique<ModeRows> (p), 6 * 30);
+    // ---- places
+    brand.setBounds (30, 19, 170, 30);
+    prevKey.setBounds (214, 20, 34, 28); presetScreen.setBounds (252, 19, 290, 30); nextKey.setBounds (546, 20, 34, 28);
+    helpButton.setBounds (592, 21, 26, 26);
+    licenceKey.setBounds (632, 20, 110, 28);
+    bypassKey.setBounds (790, 20, 80, 28);
 
-    wideCard (0, "II THE BLEND", "what comes back", art (1));
-    row (0, pMix, "Mix");
-    row (0, pOutput, "Output");
-    choices (0, pQuality, 3);
+    statusScreen.setBounds (28, 72, 246, 102);
+    exportScreen.setBounds (28, 198, 246, 54);
+    armKey.setBounds (28, 258, 246, 26);
+    chip.setBounds (28, 288, 246, 26);
+    exportSeg->setBounds (28, 320, 246, 24);
 
-    wideCard (0, "III THE EXPORT", "each stream a file", art (2));
-    choices (0, pExport, 1, 24);
-    exportCard = custom (0, std::make_unique<ExportCard> ([this] { typed.sendCommand (0); },
-                                                          [this] { return set.files(); },
-                                                          [this] { return sound.seconds() > 0.0f && set.busy(); },
-                                                          [this] (const std::vector<juce::File>& f) { set.keep (f); }), 120);
+    mainScreen.setBounds (298, 72, 414, 216);
+    for (int i = 0; i < kNumModes; ++i) modeKeys[(size_t) i]->setBounds (298 + i * 105, 310, 98, 36);
 
-    wideCard (0, "IV THE STREAMS", "gain, pan, mute and solo", {}, 2);
-    strips = custom (0, std::make_unique<StreamStrips> (p, map), 224);
+    hexScreen.setBounds (736, 72, 136, 124);
+    mixDial->setBounds (736, 228, 68, 70); outDial->setBounds (804, 228, 68, 70);
+    qualitySeg->setBounds (736, 316, 136, 26);
 
-    finish();
-}
-
-void TemperEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
-{
-    const int mode = juce::jlimit (0, kNumModes - 1, juce::roundToInt (typed.getParam (pMode)));
-    labels.add ("MODE"); values.add (kModeNames[mode]);
-    labels.add ("SOUND");
-    if (msgTicks > 0 && msg.isNotEmpty()) values.add (msg);
-    else values.add (sound.hasSound() ? sound.soundName() + " " + juce::String (sound.seconds(), 1) + " s, " + (set.busy() ? "rendering..." : "stems ready") : juce::String ("none kept"));
-    rightLabel = "DELAY";
-    const int q = juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pQuality)));
-    rightValue = juce::String (q == 0 ? 21 : (q == 1 ? 43 : 85)) + " ms";
-}
-
-void TemperEditor::tick()
-{
-    const int mode = juce::jlimit (0, kNumModes - 1, juce::roundToInt (typed.getParam (pMode)));
-    if (modeRows != nullptr) modeRows->setMode (mode);
-    if (strips != nullptr) strips->update (mode);
-    if (map.hasView())
+    for (int s = 0; s < kStreams; ++s)
     {
-        const auto& v = map.currentView();
-        const bool changed = sound.poll (v.memVersion);
-        if (lastCaptures >= 0 && v.captures != lastCaptures) sound.captured();
-        lastCaptures = v.captures;
+        const int x = 460 + s * 104;
+        auto& st = strips[(size_t) s];
+        st.name.setBounds (x, 384, 100, 20);
+        st.meter.setBounds (x + 4, 410, 16, 142);
+        st.gain->setBounds (x + 26, 408, 70, 70);
+        st.pan->setBounds (x + 26, 480, 70, 70);
+        st.mute.setBounds (x + 4, 558, 46, 24); st.solo.setBounds (x + 54, 558, 46, 24);
+    }
+    modeNote.setBounds (28, 484, 408, 100);
+
+    for (auto& c : cells)
+    {
+        const int col = c.slot % 3, row = c.slot / 3;
+        const int x = 28 + col * 136, y = 386 + row * 94;
+        if (dynamic_cast<Segment*> (c.comp.get()) != nullptr)
+            c.comp->setBounds (x + 4, y + (c.mode == mHarmonic ? 6 : 28), 128, c.mode == mHarmonic ? 78 : 30);
+        else
+            c.comp->setBounds (x + 18, y + 2, 100, 84);
+    }
+
+    setMode (mode());
+    startTimerHz (30);
+}
+
+void TemperConsole::flip (const char* id)
+{
+    if (auto* prm = typed.state->getParameter (id))
+    {
+        prm->beginChangeGesture();
+        prm->setValueNotifyingHost (prm->getValue() < 0.5f ? 1.0f : 0.0f);
+        prm->endChangeGesture();
+    }
+}
+
+void TemperConsole::presetMenu()
+{
+    juce::PopupMenu m;
+    const int cur = typed.getPresetIndex();
+    for (int i = 0; i < typed.numPresets(); ++i) m.addItem (i + 1, typed.presetName (i), true, i == cur);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
+                     [this] (int r) { if (r > 0) typed.applyPreset (r - 1); });
+}
+
+void TemperConsole::filesDropped (const juce::StringArray& files, int, int)
+{
+    dropping = false;
+    for (auto& f : files)
+        if (sk::render::isAudioFile (f))
+        {
+            juce::String err;
+            msg = sound.load (juce::File (f), err) ? "KEPT " + juce::File (f).getFileNameWithoutExtension() : err;
+            msgTicks = 60;
+            return;
+        }
+}
+
+void TemperConsole::setMode (int m)
+{
+    int shownCells = 0;
+    for (auto& c : cells)
+    {
+        const bool on = c.mode == m;
+        c.comp->setVisible (on);
+        if (on) ++shownCells;
+    }
+    modeNote.setVisible (shownCells <= 3);
+    const int n = kStreamCount[m];
+    for (int s = 0; s < kStreams; ++s)
+    {
+        auto& st = strips[(size_t) s];
+        const bool on = s < n;
+        for (juce::Component* c : { (juce::Component*) &st.meter, (juce::Component*) st.gain.get(), (juce::Component*) st.pan.get(), (juce::Component*) &st.mute, (juce::Component*) &st.solo })
+            c->setVisible (on);
+    }
+    repaint();
+}
+
+void TemperConsole::timerCallback()
+{
+    if (typed.copyView (view)) haveView = true;
+    blink = (blink + 1) % 30;
+    if (haveView)
+    {
+        const bool changed = sound.poll (view.memVersion);
+        if (lastCaptures >= 0 && view.captures != lastCaptures) sound.captured();
+        lastCaptures = view.captures;
         set.poll (changed, sound.hasSound());
-        if (exportCard != nullptr)
-            exportCard->setStatus (sound.hasSound() ? sound.soundName() + ", " + juce::String (sound.seconds(), 1) + " s" : juce::String ("ARM INPUT and play a sound, or drop a file on the screen: its streams are made for you to drag out."),
-                                   v.armed || v.recording, v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
+        armKey.text = view.recording ? "RECORDING" : (view.armed ? "ARMED..." : "ARM INPUT");
     }
     if (msgTicks > 0) --msgTicks;
+
+    const int m = mode();
+    if (m != shownMode) { shownMode = m; setMode (m); }
+
+    for (auto* k : { &prevKey, &nextKey, &bypassKey, &licenceKey, &armKey }) k->refresh();
+    for (auto& k : modeKeys) k->refresh();
+    exportSeg->refresh(); qualitySeg->refresh();
+    mixDial->refresh(); outDial->refresh();
+    for (auto& c : cells) if (c.refresh) c.refresh();
+    for (auto& st : strips) { st.gain->refresh(); st.pan->refresh(); st.mute.refresh(); st.solo.refresh(); }
+    for (tcon::Screen* s : { &presetScreen, &mainScreen, &statusScreen, &hexScreen, &exportScreen }) s->repaint();
+    for (auto& st : strips) { st.name.repaint(); st.meter.repaint(); }
+    if (licenceKey.isVisible() && typed.licensed.load()) licenceKey.setVisible (false);
+}
+
+//==============================================================================
+void TemperConsole::paint (juce::Graphics& g)
+{
+    using namespace tcon;
+    const auto b = getLocalBounds().toFloat();
+    g.setGradientFill (juce::ColourGradient (kBack.brighter (0.08f), b.getCentreX(), 0.0f, kBack.darker (0.4f), b.getCentreX(), b.getBottom(), false));
+    g.fillRect (b);
+    cream (g, { 20, 14, 860, 40 });
+    cream (g, { 20, 64, 262, 118 });
+    cream (g, { 20, 190, 262, 162 });
+    cream (g, { 290, 64, 430, 232 });
+    cream (g, { 290, 304, 430, 48 });
+    cream (g, { 728, 64, 152, 140 });
+    well (g, { 728, 212, 152, 140 });
+    cream (g, { 20, 362, 424, 230 });
+    cream (g, { 452, 362, 428, 230 });
+    caption (g, "BLEND", { 740, 215, 100, 12 }, kInk);
+    caption (g, "QUALITY", { 740, 300, 100, 12 }, kInk);
+    caption (g, "THE SPLIT", { 34, 367, 160, 14 }, kInk);
+    caption (g, "THE STREAMS", { 466, 367, 160, 14 }, kInk);
+    caption (g, "DELAY " + juce::String (kQualityMs[juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pQuality)))]) + " MS", { 290, 367, 138, 14 }, kInkDim, juce::Justification::centredRight);
+    grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
+}
+
+//==============================================================================
+void TemperConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> scr)
+{
+    using namespace tcon;
+    const int md = mode(), nS = kStreamCount[md];
+    const auto head = scr.withHeight (26.0f).reduced (12.0f, 0.0f);
+    g.setColour (kText); g.setFont (mono (11.0f));
+    g.drawText (">> " + juce::String (kModeNames[md]).toUpperCase() + " SPLIT", head, juce::Justification::centredLeft, false);
+    {
+        float x = head.getRight();
+        for (int s = nS - 1; s >= 0; --s)
+        {
+            const juce::String nm = juce::String (kStreamNames[md][s]).toUpperCase();
+            const float w = (float) nm.length() * 6.6f + 12.0f;
+            x -= w + 8.0f;
+            g.setColour (kStream[s]); g.fillRect (x, head.getCentreY() - 3.0f, 6.0f, 6.0f);
+            g.setColour (kTextDim); g.setFont (mono (9.5f)); g.drawText (nm, juce::Rectangle<float> (x + 9.0f, head.getY(), w, head.getHeight()), juce::Justification::centredLeft, false);
+        }
+    }
+    const auto in = scr.reduced (12.0f, 8.0f).withTrimmedTop (22.0f);
+    g.setColour (kTextDim.withAlpha (0.25f));
+    for (int i = 0; i <= 4; ++i) g.fillRect (in.getX(), in.getY() + in.getHeight() * (float) i / 4.0f, in.getWidth(), 1.0f);
+    const float bw = in.getWidth() / (float) Dsp::kDisp;
+    for (int b = 0; b < Dsp::kDisp; ++b)
+    {
+        float lvl = 0.0f, cr = 0.0f, cg = 0.0f, cb = 0.0f, tot = 0.0f;
+        if (haveView)
+        {
+            lvl = view.level[(size_t) b];
+            for (int s = 0; s < nS; ++s)
+            {
+                const float w = view.share[(size_t) s][(size_t) b];
+                cr += w * kStream[s].getFloatRed(); cg += w * kStream[s].getFloatGreen(); cb += w * kStream[s].getFloatBlue(); tot += w;
+            }
+        }
+        const juce::Colour c = tot > 0.01f ? juce::Colour::fromFloatRGBA (cr / tot, cg / tot, cb / tot, 1.0f) : kTextDim.withAlpha (0.5f);
+        const float h = juce::jmax (2.0f, in.getHeight() * lvl);
+        g.setColour (c.withAlpha (0.92f));
+        g.fillRect (in.getX() + (float) b * bw + 1.0f, in.getBottom() - h, bw - 2.0f, h);
+    }
+    // what the mode is cutting on
+    auto yOf = [&] (float db) { return in.getBottom() - in.getHeight() * juce::jlimit (0.0f, 1.0f, (db + 90.0f) / 80.0f); };
+    auto xOfHz = [&] (float hz) { return in.getX() + in.getWidth() * juce::jlimit (0.0f, 1.0f, std::log (hz / 40.0f) / std::log (16000.0f / 40.0f)); };
+    g.setColour (kText.withAlpha (0.6f));
+    if (md == mLoud)
+    {
+        g.drawHorizontalLine ((int) yOf (typed.getParam (pLdLoud) - 18.0f), in.getX(), in.getRight());
+        g.drawHorizontalLine ((int) yOf (typed.getParam (pLdQuiet) - 18.0f), in.getX(), in.getRight());
+    }
+    else if (md == mHarmonic)
+    {
+        g.drawVerticalLine ((int) xOfHz (typed.getParam (pHaLow)), in.getY(), in.getBottom());
+        g.drawVerticalLine ((int) xOfHz (typed.getParam (pHaHigh)), in.getY(), in.getBottom());
+        if (haveView && view.f0 > 20.0f)
+            for (int h = 1; h < 40 && view.f0 * (float) h < 16000.0f; ++h)
+            {
+                g.setColour ((h % 2 == 1 ? kStream[0] : kStream[1]).withAlpha (0.85f));
+                g.fillRect (xOfHz (view.f0 * (float) h) - 1.0f, in.getY(), 2.0f, 6.0f);
+            }
+    }
+    if (dropping)
+    {
+        g.setColour (kLit.withAlpha (0.18f)); g.fillRect (scr);
+        g.setColour (kLit); g.setFont (mono (14.0f)); g.drawText ("DROP A SOUND", scr, juce::Justification::centred, false);
+    }
+}
+
+void TemperConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace tcon;
+    const int md = mode(), q = juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pQuality)));
+    juce::String snd = msgTicks > 0 && msg.isNotEmpty() ? msg.toUpperCase()
+                     : sound.hasSound() ? (sound.soundName() + " " + juce::String (sound.seconds(), 1) + " S").toUpperCase() : juce::String ("NONE KEPT");
+    const juce::String lines[] = { "TEMPER / SPLIT", ">> IN PROGRESS...", "", ">> MODE    " + juce::String (kModeNames[md]).toUpperCase(),
+                                   ">> STREAMS " + juce::String (kStreamCount[md]) + "   DELAY " + juce::String (kQualityMs[q]) + " MS", ">> SOUND   " + snd };
+    float y = r.getY() + 9.0f;
+    for (int i = 0; i < 6; ++i)
+    {
+        g.setColour (i == 0 ? kText : (i == 1 ? kTextDim : kText));
+        g.setFont (mono (i == 0 ? 11.5f : 10.0f));
+        g.drawText (lines[i], juce::Rectangle<float> (r.getX() + 12.0f, y, r.getWidth() - 20.0f, 14.0f), juce::Justification::centredLeft, true);
+        y += i == 2 ? 6.0f : 14.0f;
+    }
+    if (blink < 18) { g.setColour (kText); g.fillRect (r.getX() + 12.0f, y + 2.0f, 6.0f, 9.0f); }
+}
+
+void TemperConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace tcon;
+    const int md = mode();
+    g.setColour (kTextDim); g.setFont (mono (9.5f));
+    g.drawText (">> MODE", r.withTrimmedLeft (10.0f).withHeight (20.0f), juce::Justification::centredLeft, false);
+    const auto c = juce::Point<float> (r.getCentreX(), r.getCentreY() + 2.0f);
+    const float R = 38.0f;
+    juce::Path hex;
+    for (int i = 0; i < 6; ++i)
+    {
+        const float a = juce::degreesToRadians (30.0f + 60.0f * (float) i);
+        const juce::Point<float> p (c.x + std::cos (a) * R * 0.92f, c.y + std::sin (a) * R);
+        if (i == 0) hex.startNewSubPath (p); else hex.lineTo (p);
+    }
+    hex.closeSubPath();
+    g.setColour (kText); g.strokePath (hex, juce::PathStrokeType (2.2f, juce::PathStrokeType::mitered));
+    g.setFont (mono (24.0f)); g.drawText (juce::String (md + 1).paddedLeft ('0', 2), juce::Rectangle<float> (c.x - 30.0f, c.y - 16.0f, 60.0f, 32.0f), juce::Justification::centred, false);
+    g.setColour (kTextDim); g.setFont (mono (9.5f));
+    g.drawText (juce::String (kModeNames[md]).toUpperCase(), r.withTrimmedTop (r.getHeight() - 20.0f), juce::Justification::centred, false);
+}
+
+void TemperConsole::drawExportScreen (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace tcon;
+    g.setColour (kTextDim); g.setFont (mono (9.5f));
+    g.drawText (">> EXPORT", r.withTrimmedLeft (10.0f).withHeight (16.0f), juce::Justification::centredLeft, false);
+    juce::String t;
+    if (haveView && view.recording) t = "RECORDING...";
+    else if (haveView && view.armed) t = "ARMED. PLAY A SOUND ON THE TRACK.";
+    else if (sound.hasSound()) t = (sound.soundName() + ", " + juce::String (sound.seconds(), 1) + " S\n" + (set.busy() ? "RENDERING STREAMS..." : "STREAMS READY: DRAG THEM OUT")).toUpperCase();
+    else t = "ARM INPUT AND PLAY A SOUND, OR DROP A FILE ON THE SCREEN.";
+    g.setColour (kText); g.setFont (mono (9.5f, false));
+    g.drawFittedText (t, r.reduced (10.0f, 0.0f).withTrimmedTop (16.0f).toNearestInt(), juce::Justification::topLeft, 3, 1.0f);
+}
+
+void TemperConsole::drawMeter (juce::Graphics& g, juce::Rectangle<float> r, int s)
+{
+    using namespace tcon;
+    const float lv = haveView ? juce::jlimit (0.0f, 1.0f, view.stream[(size_t) s]) : 0.0f;
+    const int n = 14;
+    const float h = (r.getHeight() - 8.0f) / (float) n;
+    for (int i = 0; i < n; ++i)
+    {
+        const bool on = (float) (i + 1) / (float) n <= lv + 0.001f;
+        const juce::Rectangle<float> seg (r.getX() + 3.0f, r.getBottom() - 4.0f - (float) (i + 1) * h + 1.0f, r.getWidth() - 6.0f, h - 2.0f);
+        g.setColour (on ? kStream[s] : kTextDim.withAlpha (0.22f));
+        g.fillRoundedRectangle (seg, 1.5f);
+    }
 }
