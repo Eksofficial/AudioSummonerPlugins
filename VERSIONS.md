@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.5.1 | Gauntlet | 1.15.3 |
-| Upmix71 | 1.9.1 | Castbound | 1.15.3 |
+| QuickSolo71 | 1.5.1 | Gauntlet | 1.15.4 |
+| Upmix71 | 1.9.1 | Castbound | 1.15.4 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.16.3 | Lich | 1.21.3 |
-| Siegecraft | 2.5.3 |  |  |
-| Haunt | 1.4.1 | Portal | 1.18.2 |
+| Beastiary | 1.16.4 | Lich | 1.21.3 |
+| Siegecraft | 2.5.4 |  |  |
+| Haunt | 1.4.1 | Portal | 1.18.3 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
@@ -40,15 +40,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.6.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.10.3 |
-| Legion | 3.6.2 | Corruption | 1.11.3 |
+| Legion | 3.6.3 | Corruption | 1.11.3 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.13.3 | Ono | 1.10.3 |
+| Liturgy | 1.13.4 | Ono | 1.10.3 |
 | Harbinger | 1.19.3 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.9.3 |
+| | | Farcall | 2.9.4 |
 | | | Penrose | 1.9.3 |
-| | | Changeling | 1.14.3 |
+| | | Changeling | 1.14.4 |
 | | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -57,15 +57,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
 | | | Vessel | 1.24.0 |
-| | | Exorcist | 1.6.3 |
-| | | Herald | 1.4.3 |
-| | | Coven | 1.7.3 |
-| | | Masquerade | 1.10.3 |
+| | | Exorcist | 1.6.4 |
+| | | Herald | 1.4.4 |
+| | | Coven | 1.7.4 |
+| | | Masquerade | 1.10.4 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.10.1 |
+| | | Reaver | 1.10.2 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.13.3 |
-| | | Canopy | 1.7.2 |
+| | | Slumber | 0.13.4 |
+| | | Canopy | 1.7.3 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -75,14 +75,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
-| | | Dwindling | 1.6.2 |
-| | | Shellshock | 1.0.2 |
+| | | Dwindling | 1.6.3 |
+| | | Shellshock | 1.0.3 |
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.6.3 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.7.2 |
-| | | Orbit | 1.0.2 |
+| | | Cataclysm | 1.7.3 |
+| | | Orbit | 1.1.0 |
 | | | Gallows | 1.0.1 |
 | | | Conflagration | 0.4.0 |
 | | | Thalassa | 1.1.0 |
@@ -96,6 +96,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Toggles restore, a bad input sample is dropped, smoother gains: Canopy 1.7.3, Cataclysm 1.7.3, Coven 1.7.4, Exorcist 1.6.4, Herald 1.4.4, Masquerade 1.10.4, Orbit 1.1.0, Slumber 0.13.4, Beastiary 1.16.4, Siegecraft 2.5.4, Castbound 1.15.4, Gauntlet 1.15.4, Portal 1.18.3, Legion 3.6.3, Liturgy 1.13.4, Changeling 1.14.4, Farcall 2.9.4, Dwindling 1.6.3, Reaver 1.10.2, Shellshock 1.0.3 (2026-11-27; tested in process and offline on synthetic signals; not heard; no change to any window)
+- **All 20:** Traits `kSnapToggles` and `kSanitizeInput` on. pluginval strictness 10 failed "not restored on setStateInformation" for Cataclysm (3), Coven, Slumber (3), Gauntlet (4), Legion (2), Dwindling, Farcall (Go) and Siegecraft (Build From Input), and the toggles of the others, Bypass, Headphones and Lock passed only by luck (a host writing 0.26 to a switch left it there); a NaN or infinite input sample stayed in the engine of Beastiary, Farcall, Cataclysm, Coven, Exorcist, Herald, Portal and Liturgy until the host re-prepared the plugin. Sound with normal input is unchanged. Host test (every parameter's state restore, whole steps, a NaN and an Inf into the real processor): 0 failed on each, 245 to 1394 checks; pluginval 10 in process passes on each.
+- **Orbit 1.1.0:** its own parameter had the id `lfe`, the same as the one the kit adds, so the second never restored. Orbit's own is now `decodeLfe` ("Decode LFE"); the window row still says "LFE send". Renamed before any release: a saved session loses that one value (default 0).
+- **Gains glide (about 7 ms) instead of stepping:** Cataclysm (Output, Bass, Sub, Dry, Width, Cavern; Output's jump in the click scan fell from 27.6 to 2.6 times the signal's own step), Reaver (Mix, Output), Shellshock (Mix), Siegecraft (Dry; Reverb Decay and damping over about 20 ms a step: 4.7 to under 2). Reference renders identical, except 4 Reaver renders by 0.02 dB rms.
+- **Beastiary:** a creature that jumps (a Reaction Spread change) dipped in 15 % steps every 32 samples; the dip is now followed per sample (Reaction Spread no longer shows a jump). 14 of 31 reference renders change by at most 0.09 dB rms, 0.14 dB peak (the first milliseconds).
+- **Farcall:** the barrier fade and the Material / Opening weights fade over about 27 ms instead of 9 ms, and the Opening's leak gain follows the fade (Barrier and Opening no longer show a jump). 8 of 38 reference renders change by at most 0.08 dB rms, 0.82 dB peak (the first moments of a barrier preset). An unused helper was removed.
+- Still stepping, by design or needing a decision: Cataclysm Top Cut and Type, Reaver's swing-path settings, Dwindling Mode, Changeling Look-ahead, Exorcist Listen, Liturgy Crush, Gauntlet Filter Type, Beastiary Harmony and Size Variety, Farcall Go, Siegecraft Dry (switching it on adds your input).
 
 ### Conflagration 0.9.0: Atten and Invert, presets that use the dial inputs and route cleanly (2026-11-26; engine tested offline; the window compiled and drawn on Linux)
 - Atten and Invert: two tiny cards (120 x 66) that fit between modules. Atten turns a control or gate signal down (one dial); Invert turns it over (CV mode), or swaps on and off (Gate mode, a switch). Each has its own picture, a dial jack, and a jack each side.
