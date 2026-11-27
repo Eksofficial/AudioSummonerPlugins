@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.10.0 | Castbound | 1.16.7 |
 | Matterize | 1.8.0 | Leviathan | 1.13.3 |
 | Warband | 1.10.0 | Loot | 2.5.3 |
-| Beastiary | 1.18.0 | Lich | 1.23.6 |
+| Beastiary | 1.18.0 | Lich | 1.23.7 |
 | Siegecraft | 2.6.7 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.7 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
@@ -346,6 +346,9 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Fainter slider glow, bigger and more runes (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
 - The glow round the sliders is 60 % fainter; the runes on the card panels are 30 % bigger and 30 % more of them (the ritual circles are unchanged). Kit, SkUI.h.
+
+### Lich 1.23.7: the window fades to Lich's deep red (2026-11-27; trial with Beastiary's, local branch `bg-tint-local`, NOT pushed)
+- Same gradient as Beastiary's: slate at the top, fading to a deep red from about 40 % down. `skc::softBackColour` (SkUI.h) gives each plugin its own back colour.
 
 ### Beastiary 1.18.0: the window keeps Book I's wine red (2026-11-27; a trial, local branch `bg-tint-local`, NOT pushed; drawn on Linux)
 - The window behind everything is slate at the top, fading to Book I's wine red from about 40 % down (a vertical gradient) with a very faint lattice; panels, cards and the plate keep the charcoal soft skin. Opt-in: `skc::softBackTint` (SkUI.h), set only by Beastiary; Books II to IV take their own colour from `bookTint()` when it is switched on.

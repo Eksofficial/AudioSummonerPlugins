@@ -57,6 +57,7 @@ namespace skc
     // Opt-in (a plugin sets it before its editor opens): the soft skin, matt dark-grey rounded panels with dark inset screens and one accent glow (Lich).
     inline bool soft = false;
     inline int softTheme = 0;       // 0 = cool blue on grey, 1 = charcoal slate in the plugin's own accent (Lich red, Vessel lilac)
+    inline juce::Colour softBackColour;   // (with softBackTint) the plugin's own back colour; transparent = the Book's (bookTint)
     inline bool softBackTint = false;  // the window behind everything keeps the Book's own colour (Beastiary's wine red) instead of neutral charcoal
     inline bool softPlate = false;     // the soft skin's plate: a dark textured screen tinted by the plugin's accent (set by useSoftSkin)
     inline float softRadius = 24.0f;   // how round the soft panels are
@@ -2854,7 +2855,7 @@ namespace sk::ui
             if (skc::softBackTint)
             {
                 // the window keeps the Book's colour: a deep wine (Book I), slate, olive or violet, with a soft light behind the plate and a faint woven lattice
-                const auto tint = skc::bookNo == 1 ? juce::Colour (0xff4a1224) : bookTint();   // (Book I: a true wine red, a little more crimson than the Book's brick)
+                const auto tint = skc::softBackColour.getAlpha() > 0 ? skc::softBackColour : bookTint();
                 // a merge of the two: slate at the top, fading to the Book's colour from halfway down (wine at the foot), a very faint lattice
                 {
                     juce::ColourGradient grad (skc::bg, 0.0f, 0.0f, skc::bg.interpolatedWith (tint, 0.5f), 0.0f, r.getHeight(), false);
