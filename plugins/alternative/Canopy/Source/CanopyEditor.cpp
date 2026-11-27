@@ -38,6 +38,7 @@ namespace
 juce::AudioProcessorEditor* CanopyTraits::createEditor (sk::SkProcessorBase& p)
 {
     canopyPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<CanopyEditor> (static_cast<CanopyProcessor&> (p));
 }
 
@@ -106,7 +107,7 @@ void CanopyMap::paint (juce::Graphics& g)
     juce::Graphics::ScopedSaveState sceneState (g);
     g.addTransform (juce::AffineTransform::scale (sc).translated (((float) getWidth() - kCardW * sc) * 0.5f, 0.0f));
 
-    g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
+    if (! skc::softPlate) g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));   // (the soft skin's plate is a textured screen, SkUI.h)
 
     // a green breath behind the tree: it rises with the surround send
     glow (g, { kArtX + 85.0f, kArtY + 70.0f }, 150.0f, juce::Colour (0xffb4d870), 0.04f + 0.16f * ambSm + 0.06f * centreSm);

@@ -2947,5 +2947,6 @@ juce::AudioProcessorEditor* ConjureTraits::createEditor (sk::SkProcessorBase& p)
 {
     skc::grimoireAccent() = { gc::ember, gc::emberHi, gc::bone, gc::glow };     // (other plugins' editors may have set their own)
     skc::applyStyle();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<ConjureEditor> (static_cast<ConjureProcessor&> (p));
 }

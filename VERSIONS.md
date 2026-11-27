@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.5.1 | Gauntlet | 1.15.5 |
-| Upmix71 | 1.9.1 | Castbound | 1.15.5 |
+| QuickSolo71 | 1.5.1 | Gauntlet | 1.16.6 |
+| Upmix71 | 1.9.1 | Castbound | 1.16.6 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.16.5 | Lich | 1.21.3 |
-| Siegecraft | 2.5.4 |  |  |
-| Haunt | 1.4.1 | Portal | 1.18.4 |
+| Beastiary | 1.17.6 | Lich | 1.23.4 |
+| Siegecraft | 2.6.5 |  |  |
+| Haunt | 1.4.1 | Portal | 1.19.6 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
@@ -40,15 +40,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.6.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.10.3 |
-| Legion | 3.6.4 | Corruption | 1.11.3 |
+| Legion | 3.7.6 | Corruption | 1.11.3 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.13.4 | Ono | 1.10.3 |
-| Harbinger | 1.19.3 | Grindstone | 1.11.3 |
+| Liturgy | 1.14.5 | Ono | 1.10.3 |
+| Harbinger | 1.20.4 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.9.5 |
+| | | Farcall | 2.10.6 |
 | | | Penrose | 1.9.3 |
-| | | Changeling | 1.14.4 |
+| | | Changeling | 1.15.5 |
 | | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,33 +56,33 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.24.0 |
-| | | Exorcist | 1.6.5 |
-| | | Herald | 1.4.4 |
-| | | Coven | 1.7.5 |
-| | | Masquerade | 1.10.5 |
+| | | Vessel | 1.25.4 |
+| | | Exorcist | 1.7.6 |
+| | | Herald | 1.5.5 |
+| | | Coven | 1.8.6 |
+| | | Masquerade | 1.11.6 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.10.3 |
+| | | Reaver | 1.11.6 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.13.4 |
-| | | Canopy | 1.7.3 |
+| | | Slumber | 0.14.5 |
+| | | Canopy | 1.8.5 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.2.3 |
+| | | Temper | 2.4.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
-| | | Dwindling | 1.6.4 |
-| | | Shellshock | 1.0.3 |
+| | | Dwindling | 1.7.6 |
+| | | Shellshock | 1.1.5 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.6.3 |
+| | | Puppeteer | 1.7.4 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.7.4 |
-| | | Orbit | 1.1.0 |
+| | | Cataclysm | 1.8.6 |
+| | | Orbit | 1.1.5 |
 | | | Gallows | 1.0.1 |
 | | | Conflagration | 0.4.0 |
 | | | Thalassa | 1.1.0 |
@@ -92,12 +92,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.15.2 | | |
 | Hollow | 1.14.3 | | |
 | Pan71 | 1.8.2 | Sieve | 1.10.3 |
-| Conjure | 1.15.3 | | |
+| Conjure | 1.16.4 | | |
 | Scribe | 1.3.2 | | |
 
 ## Changelog
 
-### Quick audit fixes (offline scan, `tools/audit/scan.cpp`): Beastiary 1.16.5, Gauntlet 1.15.5, Castbound 1.15.5, Portal 1.18.4, Farcall 2.9.5, Cataclysm 1.7.4, Coven 1.7.5, Exorcist 1.6.5, Masquerade 1.10.5, Legion 3.6.4, Reaver 1.10.3, Dwindling 1.6.4
+### Quick audit fixes (offline scan, `tools/audit/scan.cpp`): Beastiary 1.17.6, Gauntlet 1.16.6, Castbound 1.16.6, Portal 1.19.6, Farcall 2.10.6, Cataclysm 1.8.6, Coven 1.8.6, Exorcist 1.7.6, Masquerade 1.11.6, Legion 3.7.6, Reaver 1.11.6, Dwindling 1.7.6
 - **Gains glide (about 7 ms) instead of stepping**, found by the click scan (a steady sine, one control moved mid-stream; the step after the move over the signal's own step): Beastiary (Level and Dry, 20 and 24 times to none), Gauntlet (Output and Level Match, 30 and 5 times to none), Castbound (Dry, 30 times to none), Portal (Output, 7 times to none), Farcall (Output). Static settings are bit for bit the same (every preset of each rendered and hashed before and after). Farcall's other glides (Distance, Range, Air, Room, Barrier, Ground, Material, Makeup, Go) still move once per host block, so their speed depends on the block size: not changed.
 - **Compiler warnings (-Wall -Wextra -Wshadow) in the plugins' own files, 12 to 0, and the kit's one (`SkDsp.h`, `sk::Yin::push`):** renames and unused variables removed in Cataclysm, Coven, Exorcist, Masquerade, Legion, Reaver, Dwindling (Castbound and Portal as above). No sound change: all 20 plugins' presets render with the same hash as before.
 - Measured offline on synthetic input only; the host test, pluginval and a DAW were not run.
@@ -343,6 +343,44 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Tactile controls for the standalones: Masonry 1.14.0, Hollow 1.13.0, Apothecary 1.4.0, Pan71 1.7.0, Atlas 1.8.0, Loudmark 1.6.0, DownmixCheck 1.5.0, Upmix71 1.7.0, Scribe 1.3.0, Matterize 1.6.0, Warband 1.8.0 (2026-11-24; compiled and drawn on Linux, not heard)
 - The same three touches as the kit plugins (`SkTactile.h`), in each plugin's own colours: ten detents on the mini sliders (Warband's sliders too), a few runes off a dial held at its maximum (`FabKnob`, Matterize's knobs), four corner runes on the text buttons (the runes only in the Grimoire style; Classic keeps just the detents). The pill switches, segmented switches and Matterize's power button are left as they are. QuickSolo71 has no sliders, dials or buttons of this kind and is unchanged.
+
+### Emblem badge on Lich and Vessel, and a soft glow (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
+- Lich and Vessel have their emblem badge in the header again (it was only on the plugins with the textured plate). A soft glow in the accent on the soft skin's moving parts: a halo under the filled part of every slider and round its thumb, and a bloom on the small picture of each card (drawn off screen, blurred, laid over itself). Not glowing yet: the plate scenes and meters, the lit keys, the toggles.
+
+### Roman numerals back at the top of the cards (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
+- Each card of the soft skin has its number engraved at the top, between the Book's two pips (the card's own font, a lit lower edge); the picture screen moved down 16 px and is 44 px high (as before the soft skin). The round number badges at the foot are gone.
+
+### The Hands get their gilt borders back (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
+- The soft skin's window and plate wear the old brackets again (the Book's corners, with its diamond or notch) and a faint hairline frame, in each plugin's accent (`paintSoftChrome`, SkUI.h). Cards have no corner marks.
+
+### Soft skin, character pass on the 23 Hand plugins (patch bump each) (2026-11-27; compiled and drawn on Linux, not used with a mouse)
+- Opinion-driven fixes to the first pass: the plate is now a dark screen tinted by the plugin's accent with a faint texture that differs by Book (I contour waves, II chevrons, III dot grid, IV hatching), and the old card picture behind it is gone (Canopy, Slumber, Changeling, Farcall, Reaver); each card keeps a small round badge with its Roman number; the header has the plugin's emblem in a round badge. Kit, opt-in (`skc::useSoftSkin()` sets `softPlate`; Lich and Vessel do not, so they are unchanged). Not done: the dim caption text is not brightened, the serif lettering is unchanged.
+
+### The soft skin on every wide and grand Hand plugin (Canopy 1.8.0, Cataclysm 1.8.0, Coven 1.8.0, Exorcist 1.7.0, Herald 1.5.0, Masquerade 1.11.0, Orbit 1.1.0, Puppeteer 1.7.0, Slumber 0.14.0, Beastiary 1.17.0, Siegecraft 2.6.0, Castbound 1.16.0, Gauntlet 1.16.0, Portal 1.19.0, Legion 3.7.0, Harbinger 1.20.0, Liturgy 1.14.0, Changeling 1.15.0, Farcall 2.10.0, Dwindling 1.7.0, Reaver 1.11.0, Shellshock 1.1.0, Conjure 1.16.0) (2026-11-27; compiled and drawn on Linux, not used with a mouse)
+- Lich 1.23.1 and Vessel 1.25.1's look, in each plugin's own colour: matt charcoal rounded panels with a soft shadow and a faint lit rim, dark inset screens, lower-case card names, a plain wide-set title. One line in each `createEditor`: `skc::useSoftSkin()` (kit, opt-in; `SkUI.h`). Controls keep their shapes. Plugins that draw their own plate art keep it (Gauntlet's lane, Harbinger's list ...): look at those first. Cataclysm's hardware alternative (local branch `cataclysm-hardware-local`) was made before this and would conflict with it.
+
+### Lich 1.23.1 and Vessel 1.25.1: their own colours again (2026-11-27; compiled and drawn on Linux)
+- The soft skin's charcoal theme now takes the plugin's own accent instead of coral: Lich's vermilion red and Vessel's lilac (the dark-red / purple display tint follows it). Kit: `skc::softTheme` 1 reads `skc::grimoireAccent()`.
+
+### Lich 1.23.0: coral theme, like Vessel (2026-11-27; compiled and drawn on Linux, not used with a mouse)
+- Lich takes the soft skin's coral-on-charcoal theme (the blue one is gone): small-cornered panels, lower-case card names (voice, rot, output, spell), the scene standing in a dark-red display with the chevron texture, coral accents.
+
+### Vessel 1.25.0 and Lich 1.22.1: soft skin, coral theme (2026-11-27; compiled and drawn on Linux, not used with a mouse)
+- Vessel wears the soft skin in a second theme, coral on charcoal slate, after a picture you sent: flat dark panels with small corners, lower-case card names without numerals, the vessel standing in a dark-red display with a faint chevron texture and a coral liquid (the seven liquids all use the accent), coral dial arcs. Kit (opt-in, SkUI.h): `skc::softTheme` (0 blue on grey = Lich, 1 coral = Vessel) and `skc::softRadius`; the soft title tagline now fits its space. Lich's look is unchanged apart from that.
+
+### Lich 1.22.0: the soft skin (2026-11-27; compiled and drawn on Linux, not used with a mouse)
+- Every panel is a matt dark-grey rounded panel with a soft shadow and a faint lit rim; the pictures, the creature list, the scene and the chain sit in dark inset screens; one cool blue accent; a flat window with a plain spaced title (after a picture you sent). Kit, opt-in: `skc::soft` (set by Lich's palette), `skc::softPanel` / `softInset`, a soft branch in `paintPoster`, `paintCodexChrome` and the map frame; no other plugin changes. Controls keep their shapes and take the new colours.
+
+### Temper 2.4.0 (2026-11-27; drawn on Linux, not clicked)
+- A DARK / LIGHT key in the header switches the console between cream plastic and a charcoal skin (screens, key glow and stream colours stay the same). Saved with the session (`darkSkin`); the light skin is the default. The skin colours are shared by all open Temper windows, so two windows with different skins would follow the last one switched.
+
+### Temper 2.3.1 (2026-11-27; drawn on Linux, not used with a mouse)
+- The knobs are soft white caps on a black ring with an orange arc for the value, slate ticks at the top and the ends of the sweep and a short dark pointer (after a picture you sent). Same drag, double-click and wheel behaviour.
+
+### Temper 2.3.0: the control-room console window (2026-11-27; compiled and drawn on Linux, not used with a mouse, not heard)
+- The window is redone after a picture of a retro sci-fi console: cream plastic panels with screws, dark CRT screens with scanlines and terminal text, grey knobs on a printed scale (drag up and down, double-click resets, wheel steps), lit keycaps. Layout: a header (brand, preset prev / screen / next, help, licence, bypass); left a status terminal and the export unit (screen, ARM INPUT, drag chip, This mode / All four); centre the spectrum screen with the four mode keys under it; right a hexagon screen with the mode number and THE BLEND (Mix, Output, Quality); under them THE SPLIT (the chosen mode's dials) and THE STREAMS (four strips: name, lit meter, Gain, Pan, M and S).
+- No Hand frame, Book marks, anvil or sparks (`TemperArt.h` deleted); all of it is Temper's own code in `TemperEditor.h/.cpp` (kit untouched). The kit gives the scaled window, licence dialog, help button, drag chip and sound box. Parameters, engine and presets are unchanged. Dropped for now: Undo / Redo buttons (the host's undo still works, the knobs use host gestures), A/B.
+- Seen only with no sound: the spectrum, meters and stream colours still need a look on a live signal.
 
 ### Temper 2.1.1 (2026-11-24; compiled and drawn on Linux, not heard)
 - The old anvil's look is back on the window: soot, bone and sage green, the gold stipple card on the plate and the stipple anvil that throws sparks on a sharp rise in the level and glows with it (the pink console and the tape reels are gone). The four streams are coloured ember, sage, bone and steel.

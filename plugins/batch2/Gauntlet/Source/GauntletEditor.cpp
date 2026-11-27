@@ -113,6 +113,7 @@ namespace
 juce::AudioProcessorEditor* GauntletTraits::createEditor (sk::SkProcessorBase& p)
 {
     gauntletPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<GauntletEditor> (static_cast<GauntletProcessor&> (p));
 }
 

@@ -121,6 +121,7 @@ namespace
 juce::AudioProcessorEditor* ShellshockTraits::createEditor (sk::SkProcessorBase& p)
 {
     shellshockPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<ShellshockEditor> (static_cast<ShellshockProcessor&> (p));
 }
 

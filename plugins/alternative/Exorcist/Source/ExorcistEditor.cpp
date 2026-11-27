@@ -42,6 +42,7 @@ namespace
 juce::AudioProcessorEditor* ExorcistTraits::createEditor (sk::SkProcessorBase& p)
 {
     exorcistPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<ExorcistEditor> (static_cast<ExorcistProcessor&> (p));
 }
 
