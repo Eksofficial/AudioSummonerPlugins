@@ -494,13 +494,13 @@ namespace sk::ui
             {
                 juce::ColourGradient bloom (accent.withAlpha (0.0f), c.x, c.y, accent.withAlpha (0.0f), c.x + r + 26.0f, c.y, true);
                 bloom.addColour (juce::jlimit (0.0, 1.0, (double) (ar - 2.0f) / (double) (r + 26.0f)), accent.withAlpha (0.0f));
-                bloom.addColour (juce::jlimit (0.0, 1.0, (double) (ar + 3.0f) / (double) (r + 26.0f)), accent.withAlpha (0.42f * glow));
+                bloom.addColour (juce::jlimit (0.0, 1.0, (double) (ar + 3.0f) / (double) (r + 26.0f)), accent.withAlpha (0.13f * glow));
                 g.setGradientFill (bloom); g.fillEllipse (c.x - r - 26.0f, c.y - r - 26.0f, (r + 26.0f) * 2.0f, (r + 26.0f) * 2.0f);
-                const float wd[3] = { 21.0f, 14.0f, 9.0f }, al[3] = { 0.10f, 0.17f, 0.30f };
+                const float wd[3] = { 18.0f, 12.0f, 8.0f }, al[3] = { 0.03f, 0.06f, 0.11f };
                 for (int k = 0; k < 3; ++k) { g.setColour (accent.withAlpha (al[k] * glow)); g.strokePath (val, juce::PathStrokeType (wd[k], juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); }
-                g.setColour (accent.brighter (0.7f).withAlpha (0.9f * glow)); g.strokePath (val, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));   // a hot core
+                g.setColour (accent.brighter (0.7f).withAlpha (0.45f * glow)); g.strokePath (val, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));   // a hot core
                 const float tx = c.x + ar * std::sin (a), ty = c.y - ar * std::cos (a);
-                g.setColour (accent.withAlpha (0.35f * glow)); g.fillEllipse (tx - 9.0f, ty - 9.0f, 18.0f, 18.0f);
+                g.setColour (accent.withAlpha (0.14f * glow)); g.fillEllipse (tx - 8.0f, ty - 8.0f, 16.0f, 16.0f);
             }
             g.setColour ((hot ? accent.brighter (0.25f) : accent).withAlpha (0.25f));
             g.strokePath (val, juce::PathStrokeType (7.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
@@ -752,9 +752,9 @@ namespace sk::ui
             {
                 const auto range0 = s.getRange(); float f0 = minPos; if (range0.getStart() < 0.0 && range0.getEnd() > 0.0) f0 = (float) s.getPositionOfValue (0.0);
                 const float x0g = juce::jmin (f0, sliderPos), wg = std::abs (sliderPos - f0);
-                const float hh[3] = { 15.0f, 10.0f, 6.0f }, aa[3] = { 0.10f, 0.18f, 0.32f };
+                const float hh[3] = { 13.0f, 9.0f, 6.0f }, aa[3] = { 0.03f, 0.06f, 0.10f };
                 for (int k = 0; k < 3; ++k) { g.setColour (ac.withAlpha (aa[k] * gl)); g.fillRoundedRectangle (x0g - 2.0f, cy - hh[k] * 0.5f, wg + 4.0f, hh[k], hh[k] * 0.5f); }
-                juce::ColourGradient tb (ac.withAlpha (0.55f * gl), sliderPos, cy, ac.withAlpha (0.0f), sliderPos + 14.0f, cy, true);
+                juce::ColourGradient tb (ac.withAlpha (0.20f * gl), sliderPos, cy, ac.withAlpha (0.0f), sliderPos + 12.0f, cy, true);
                 g.setGradientFill (tb); g.fillEllipse (sliderPos - 14.0f, cy - 14.0f, 28.0f, 28.0f);
             }
             {
@@ -1641,7 +1641,7 @@ namespace sk::ui
             }
             if (c.glow > 0.0f)   // opt-in: the stage that is playing lights its card
             {
-                for (int k = 7; k >= 1; --k) { g.setColour (ac.withAlpha (0.085f * c.glow)); g.strokePath (p, juce::PathStrokeType (3.5f * (float) k + 1.0f)); }
+                for (int k = 5; k >= 1; --k) { g.setColour (ac.withAlpha (0.035f * c.glow)); g.strokePath (p, juce::PathStrokeType (3.0f * (float) k + 1.0f)); }
             }
             auto top = gr ? skc::panel.interpolatedWith (bookTint(), 0.5f) : skc::panel.brighter (0.04f);
             if (tinted) top = top.interpolatedWith (ac, 0.22f);

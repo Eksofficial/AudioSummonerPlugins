@@ -26,11 +26,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.5.1 | Gauntlet | 1.15.4 |
-| Upmix71 | 1.9.1 | Castbound | 1.18.0 |
+| Upmix71 | 1.9.1 | Castbound | 1.18.1 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.20.0 | Lich | 1.21.3 |
-| Siegecraft | 2.8.0 |  |  |
+| Beastiary | 1.20.1 | Lich | 1.21.3 |
+| Siegecraft | 2.8.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.18.3 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
@@ -46,7 +46,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.19.3 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.13.0 |
+| | | Farcall | 2.13.1 |
 | | | Penrose | 1.9.3 |
 | | | Changeling | 1.14.4 |
 | | | Wayfarer | 1.9.3 |
@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.27.0 |
+| | | Vessel | 1.27.1 |
 | | | Exorcist | 1.6.4 |
 | | | Herald | 1.4.4 |
 | | | Coven | 1.7.4 |
@@ -96,6 +96,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Vessel 1.27.1, Castbound 1.18.1, Beastiary 1.20.1, Farcall 2.13.1, Siegecraft 2.8.1: the glow quieter, Vessel's glass under the liquid (2026-11-27; drawn on Linux; not heard)
+- **Glow** (after "the glow needs to be more subdued and faint"): the bloom round a dial is a third as strong, the halo along the arc and under a slider about a third, the core line half, the thumb's glow a third, and a card's edge glows in five fainter rings. Still visible, no longer a halo.
+- **Vessel's glass panel** (Ceiling row and meter) is back under the vessel and its band strip, not over the liquid.
 
 ### Glass that blurs, glow you can see: Vessel 1.27.0, Castbound 1.18.0, Beastiary 1.20.0, Farcall 2.13.0, Siegecraft 2.8.0 (2026-11-27; drawn on Linux; checks in progress; not heard)
 - **Glass:** the output panel now blurs what the window draws behind it (a small blurred picture of the parent's own painting, refreshed 8 times a second), smokes it so the text stays readable, and lays a reflection on it: a bright diagonal sheen over the upper half, a thin streak, a bright rim and a hairline highlight. Before it was a flat translucent tint, which on a flat background looked like nothing. Vessel's Ceiling row and meter now sit on the glass over the foot of the vessel, where the water shows through blurred.
