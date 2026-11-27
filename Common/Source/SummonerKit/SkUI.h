@@ -204,8 +204,9 @@ namespace skc
     }
 
     // The soft skin's two surfaces: a matt grey panel standing on the window (a soft shadow, a faint lit rim) and a dark screen set into it.
-    inline void softPanel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 24.0f, bool runes = true)
+    inline void softPanel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 24.0f, bool runes = true, bool shadow = true)
     {
+        if (shadow)   // (ArtBox, SkUI.h, paints the panel's face alone: translucent shadows would pile up on whatever was there before)
         for (int i = 4; i >= 1; --i)
         {
             g.setColour (juce::Colours::black.withAlpha (0.10f));
@@ -1657,6 +1658,51 @@ namespace sk::ui
         juce::String text;
     };
 
+    //==========================================================================
+    // The soft skin's card picture, a component of its own. The wide Hand's pictures used to be painted by the Page with the rest of the
+    // card, and the whole row was repainted whenever anything changed; with a translucent bar, a blur and a texture over a panel that a
+    // partial repaint did not always clear first, old bars stayed under the new ones (a bar drawn twice, blocks left behind). This box is opaque
+    // and paints everything inside it, from the panel's own face up, every time, so nothing old can show through; and only this box is repainted.
+    class ArtBox : public juce::Component
+    {
+    public:
+        ArtBox (std::function<void (juce::Graphics&, juce::Rectangle<float>)> a, juce::Rectangle<float> cardRect, juce::Rectangle<float> boxRect)
+            : art (std::move (a)), card (cardRect), box (boxRect)
+        {
+            setOpaque (true);
+            setInterceptsMouseClicks (false, false);
+            setBounds (box.getSmallestIntegerContainer());
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            g.addTransform (juce::AffineTransform::translation (-(float) getX(), -(float) getY()));   // the card's own (page) coordinates
+            g.reduceClipRegion (getBounds());
+            skc::softPanel (g, card, skc::softRadius, true, false);   // the panel's face and runes under the picture, without its shadow
+            const float ir = skc::softRadius * 0.6f;
+            skc::softInset (g, box, ir);
+            juce::Graphics::ScopedSaveState ss (g);
+            juce::Path clip; clip.addRoundedRectangle (box.reduced (1.0f), ir - 1.0f);
+            g.reduceClipRegion (clip);
+            if (skc::softPlate) skc::softTexture (g, box, skc::bookNo);
+            // the picture glows a little (a soft bloom in the accent): drawn off screen at 2x, blurred and laid over itself
+            juce::Image img (juce::Image::ARGB, juce::jmax (1, (int) box.getWidth() * 2), juce::jmax (1, (int) box.getHeight() * 2), true);
+            {
+                juce::Graphics ig (img);
+                ig.addTransform (juce::AffineTransform::scale (2.0f));
+                art (ig, juce::Rectangle<float> (0.0f, 0.0f, box.getWidth(), box.getHeight()));
+            }
+            juce::GlowEffect glow;
+            glow.setGlowProperties (4.0f, skc::brass.withAlpha (0.55f));
+            g.addTransform (juce::AffineTransform::scale (0.5f).translated (box.getX(), box.getY()));
+            glow.applyEffect (img, g, 2.0f, 1.0f);
+        }
+
+    private:
+        std::function<void (juce::Graphics&, juce::Rectangle<float>)> art;
+        juce::Rectangle<float> card, box;
+    };
+
     class Page : public juce::Component
     {
     public:
@@ -1668,12 +1714,22 @@ namespace sk::ui
         // A card of its own place and size (a wide page, EditorSpec::widePage, lays cards out in columns)
         void addCard (const juce::String& name, int x, int y, int w, int h, int headerH = 26) { cards.push_back ({ name, y, y + h, headerH, x, w }); }
         void endCard (int y) { if (! cards.empty() && cards.back().y1 < 0) cards.back().y1 = y + 2; }
-        void clearCards() { cards.clear(); }
+        void clearCards() { cards.clear(); artBoxes.clear(); }
+        // the soft skin's pictures repaint on their own (each its own box); false if this page has none
+        bool repaintArt() { for (auto& a : artBoxes) a->repaint(); return ! artBoxes.empty(); }
         // The wide Hand: a card of a row, full height, with a picture at the top and its name along the foot
         void addPoster (const juce::String& name, const juce::String& sub, int x, int w, int h,
                         std::function<void (juce::Graphics&, juce::Rectangle<float>)> art)
         {
             Card c { name, 0, h, 26, x, w, sub, std::move (art), true };
+            if (skc::soft && c.art)
+            {
+                const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (3.0f, 3.0f);
+                const auto box = juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 28.0f, r.getWidth() - 24.0f, 44.0f);
+                artBoxes.push_back (std::make_unique<ArtBox> (c.art, r, box));
+                addAndMakeVisible (*artBoxes.back());
+                c.hasArtBox = true;
+            }
             cards.push_back (std::move (c));
         }
 
@@ -1726,6 +1782,7 @@ namespace sk::ui
             juce::String sub;                                                   // the wide Hand: the line under the name
             std::function<void (juce::Graphics&, juce::Rectangle<float>)> art;   // the wide Hand: the small picture
             bool poster = false;
+            bool hasArtBox = false;   // the soft skin: the picture is an ArtBox child, not drawn here
         };
 
         void paintSoftPoster (juce::Graphics& g, const Card& c, int number)
@@ -1746,7 +1803,7 @@ namespace sk::ui
                 g.setColour (juce::Colours::black.withAlpha (0.55f)); g.drawText (num, tb.translated (0.0f, -0.6f), juce::Justification::centred, false);
                 g.setColour (skc::brass.darker (0.15f)); g.drawText (num, tb, juce::Justification::centred, false);
             }
-            if (c.art)
+            if (c.art && ! c.hasArtBox)
             {
                 const auto box = juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 28.0f, r.getWidth() - 24.0f, 44.0f);
                 const float ir = skc::softRadius * 0.6f;
@@ -1880,6 +1937,7 @@ namespace sk::ui
 
         std::vector<std::pair<juce::String, int>> headings;
         std::vector<Card> cards;
+        std::vector<std::unique_ptr<ArtBox>> artBoxes;
     };
 
     //==========================================================================
@@ -2733,6 +2791,7 @@ namespace sk::ui
         }
 
         double lastParamSum = 0.0;
+        int artTick = 0;
 
         void timerCallback() override
         {
@@ -2752,7 +2811,12 @@ namespace sk::ui
                 // the pictures on the cards follow the settings: repaint the row when any value moved
                 double sum = 0.0;
                 for (int i = 0; i < proc.numParams(); ++i) sum += (double) proc.getParam (i) * (1.0 + 0.0001 * (double) i);
-                if (sum != lastParamSum) { lastParamSum = sum; repaint (0, posterY() - 4, kW, kH - posterY() + 4); }
+                // (the soft skin's pictures are boxes of their own: only they are repainted, not the whole row; live ones (levels, meters) about ten times a second)
+                const bool changed = sum != lastParamSum;
+                lastParamSum = sum;
+                bool boxed = false;
+                if (changed || ++artTick % 3 == 0) for (auto& pg : pages) boxed = pg.repaintArt() || boxed;
+                if (changed && ! boxed) repaint (0, posterY() - 4, kW, kH - posterY() + 4);
             }
             repaint (0, footY - 6, kW, kH - footY + 6);
         }

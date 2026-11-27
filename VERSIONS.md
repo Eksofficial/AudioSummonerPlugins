@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.6.0 | Gauntlet | 1.16.8 |
-| Upmix71 | 1.10.0 | Castbound | 1.16.8 |
+| QuickSolo71 | 1.6.0 | Gauntlet | 1.16.9 |
+| Upmix71 | 1.10.0 | Castbound | 1.16.9 |
 | Matterize | 1.8.0 | Leviathan | 1.13.3 |
 | Warband | 1.10.0 | Loot | 2.5.3 |
-| Beastiary | 1.17.8 | Lich | 1.23.7 |
-| Siegecraft | 2.6.8 |  |  |
-| Haunt | 1.4.1 | Portal | 1.19.8 |
+| Beastiary | 1.17.9 | Lich | 1.23.8 |
+| Siegecraft | 2.6.9 |  |  |
+| Haunt | 1.4.1 | Portal | 1.19.9 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
@@ -40,15 +40,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.6.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.10.3 |
-| Legion | 3.7.8 | Corruption | 1.11.3 |
+| Legion | 3.7.9 | Corruption | 1.11.3 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.14.8 | Ono | 1.10.3 |
-| Harbinger | 1.20.7 | Grindstone | 1.11.3 |
+| Liturgy | 1.14.9 | Ono | 1.10.3 |
+| Harbinger | 1.20.8 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.10.8 |
+| | | Farcall | 2.10.9 |
 | | | Penrose | 1.9.3 |
-| | | Changeling | 1.15.8 |
+| | | Changeling | 1.15.9 |
 | | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,16 +56,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.25.7 |
-| | | Exorcist | 1.7.8 |
-| | | Herald | 1.5.8 |
-| | | Coven | 1.8.8 |
-| | | Masquerade | 1.11.8 |
+| | | Vessel | 1.25.8 |
+| | | Exorcist | 1.7.9 |
+| | | Herald | 1.5.9 |
+| | | Coven | 1.8.9 |
+| | | Masquerade | 1.11.9 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.11.8 |
+| | | Reaver | 1.11.9 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.14.8 |
-| | | Canopy | 1.8.8 |
+| | | Slumber | 0.14.9 |
+| | | Canopy | 1.8.9 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -75,14 +75,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
-| | | Dwindling | 1.7.8 |
-| | | Shellshock | 1.1.8 |
+| | | Dwindling | 1.7.9 |
+| | | Shellshock | 1.1.9 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.7 |
+| | | Puppeteer | 1.7.8 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.8.8 |
-| | | Orbit | 1.1.8 |
+| | | Cataclysm | 1.8.9 |
+| | | Orbit | 1.1.9 |
 | | | Gallows | 1.0.1 |
 | | | Conflagration | 0.4.0 |
 | | | Thalassa | 1.1.0 |
@@ -92,10 +92,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Masonry | 1.16.0 | | |
 | Hollow | 1.15.0 | | |
 | Pan71 | 1.9.0 | Sieve | 1.10.3 |
-| Conjure | 1.16.7 | | |
+| Conjure | 1.16.8 | | |
 | Scribe | 1.4.0 | | |
 
 ## Changelog
+
+### Card pictures repaint on their own (patch bump each of 25 plugins) (2026-11-27; kit only; compiled with JUCE and drawn on Linux (Herald, Vessel); the glitch itself shows only on Windows, so NOT confirmed fixed there; not tried in a DAW)
+- On the soft skin the Hand windows' card pictures (a bar drawn twice, blocks left under the new ones) are now an `ArtBox` each (`SkUI.h`): an opaque child that paints everything inside its box, from the panel's face (without the shadow, `softPanel (..., shadow = false)`) up, every time, so no old frame can show through. The timer repaints only these boxes, not the whole card row, when a value moves, and about ten times a second for live pictures (before, a live picture only moved when a setting did). The renderer is the host's own (the software renderer made Reaper crawl, taken out). No sound or setting changes; the picture is drawn as before. If a Hand window lags or the glitch stays, say so.
+- Plugins: Canopy 1.8.9, Cataclysm 1.8.9, Coven 1.8.9, Exorcist 1.7.9, Herald 1.5.9, Masquerade 1.11.9, Orbit 1.1.9, Puppeteer 1.7.8, Slumber 0.14.9, Vessel 1.25.8, Beastiary 1.17.9, Siegecraft 2.6.9, Castbound 1.16.9, Gauntlet 1.16.9, Lich 1.23.8, Portal 1.19.9, Legion 3.7.9, Harbinger 1.20.8, Liturgy 1.14.9, Changeling 1.15.9, Farcall 2.10.9, Dwindling 1.7.9, Reaver 1.11.9, Shellshock 1.1.9, Conjure 1.16.8
 
 ### Hand windows back on the host's own renderer (patch bump each of 25 plugins) (2026-11-27; kit only)
 - The change before this one (the Hand windows asking for the software renderer, to stop stale blocks on the card pictures) made Reaper and the plugin window crawl at about 2 frames per second with the window open: the same lag the standalones had on 2026-11-21 (`SkRenderer.h`). It is taken out again: `ScaledEditor` (`SkUI.h`) is as it was. The stale-block glitch on the live card pictures (a bar drawn twice) is back and still open; the next try must not use the software renderer (opaque picture boxes, repaint only the picture's own box).
