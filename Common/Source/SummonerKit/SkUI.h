@@ -54,6 +54,8 @@ namespace skc
     // Set by editors on the wide Hand (EditorSpec::frame = 3): the map is a wide plate across the top and the cards stand in
     // a row under it, each with a numeral, a small picture, its controls and its name along the foot.
     inline bool wideHand = false;
+    // Opt-in (a plugin sets it before its editor opens): the soft skin, matt dark-grey rounded panels with dark inset screens and one accent glow (Lich).
+    inline bool soft = false;
     inline int bookNo = 2;
 
     inline Palette& classic()
@@ -77,6 +79,14 @@ namespace skc
 
     inline void applyStyle()
     {
+        if (soft)
+        {
+            bg = juce::Colour (0xff161719); panel = juce::Colour (0xff2b2c30); mapBg = juce::Colour (0xff1a1b1e); border = juce::Colour (0xff3d3e43);
+            line = juce::Colour (0xff3d3e43); text = juce::Colour (0xffe9eaed); dim = juce::Colour (0xff8f9299);
+            brass = juce::Colour (0xff7c9cff); alert = juce::Colour (0xffa8bdff); steel = juce::Colour (0xff9aa1ad); rust = juce::Colour (0xffe0786b);
+            tree = juce::Colour (0xff34353a); spark = juce::Colour (0xffdfe6ff); menuBg = juce::Colour (0xff222327); menuHi = juce::Colour (0xff34363c);
+            return;
+        }
         if (grimoire::on())
         {
             namespace gc = grimoire::col;
@@ -95,6 +105,25 @@ namespace skc
             brass = p.brass; steel = p.steel; rust = p.rust; tree = p.tree; spark = p.spark; alert = p.alert;
             menuBg = p.menuBg; menuHi = p.menuHi;
         }
+    }
+
+    // The soft skin's two surfaces: a matt grey panel standing on the window (a soft shadow, a faint lit rim) and a dark screen set into it.
+    inline void softPanel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 24.0f)
+    {
+        for (int i = 4; i >= 1; --i)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.10f));
+            g.fillRoundedRectangle (r.expanded ((float) i * 1.5f).translated (0.0f, 3.0f + (float) i), rad + (float) i * 1.5f);
+        }
+        g.setGradientFill (juce::ColourGradient (panel.brighter (0.07f), 0.0f, r.getY(), panel.darker (0.08f), 0.0f, r.getBottom(), false));
+        g.fillRoundedRectangle (r, rad);
+        g.setColour (juce::Colours::white.withAlpha (0.07f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
+    }
+    inline void softInset (juce::Graphics& g, juce::Rectangle<float> r, float rad = 16.0f)
+    {
+        g.setColour (juce::Colour (0xff131416)); g.fillRoundedRectangle (r, rad);
+        g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.2f);
+        g.setColour (juce::Colours::white.withAlpha (0.05f)); g.drawRoundedRectangle (r.expanded (0.5f), rad + 0.5f, 1.0f);
     }
 
     inline juce::Font sans (float height, bool bold = false)
@@ -1566,8 +1595,30 @@ namespace sk::ui
             bool poster = false;
         };
 
+        void paintSoftPoster (juce::Graphics& g, const Card& c)
+        {
+            const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (3.0f, 3.0f);
+            skc::softPanel (g, r, 24.0f);
+            if (c.art)
+            {
+                const auto box = juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 12.0f, r.getWidth() - 24.0f, 52.0f);
+                skc::softInset (g, box, 14.0f);
+                juce::Graphics::ScopedSaveState ss (g);
+                juce::Path clip; clip.addRoundedRectangle (box.reduced (1.0f), 13.0f);
+                g.reduceClipRegion (clip);
+                c.art (g, box);
+            }
+            g.setColour (skc::text);
+            g.setFont (skc::sans (11.0f).withExtraKerningFactor (0.14f));
+            g.drawFittedText (skc::tr (c.name).toUpperCase(), juce::Rectangle<float> (r.getX() + 8.0f, r.getBottom() - 36.0f, r.getWidth() - 16.0f, 16.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            g.setColour (skc::dim);
+            g.setFont (skc::sans (9.0f));
+            g.drawFittedText (skc::tr (c.sub), juce::Rectangle<float> (r.getX() + 8.0f, r.getBottom() - 20.0f, r.getWidth() - 16.0f, 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
+        }
+
         void paintPoster (juce::Graphics& g, const Card& c, int number)
         {
+            if (skc::soft) { paintSoftPoster (g, c); return; }
             const bool gr = grimoire::on();
             const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (1.0f);
             juce::Path p;
@@ -1811,6 +1862,7 @@ namespace sk::ui
                 g.setColour (skc::brass.withAlpha (0.4f * outSm));
                 g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), skc::codex ? 3.0f : 10.0f, 2.0f);
             }
+            if (skc::soft) return;   // (the soft skin's plate is drawn by the editor)
             if (skc::codex)
             {
                 const auto b = getLocalBounds().toFloat();
@@ -2628,8 +2680,23 @@ namespace sk::ui
                 page.setBounds (panelRect.getX(), tabsY + 36, panelRect.getWidth(), panelRect.getBottom() - tabsY - 36);
         }
 
+        void paintSoftChrome (juce::Graphics& g)
+        {
+            const auto r = getLocalBounds().toFloat();
+            g.setColour (skc::bg); g.fillRect (r);
+            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.035f), r.getCentreX(), 0.0f, juce::Colours::transparentBlack, r.getCentreX(), 260.0f, false));
+            g.fillRect (r);
+            const juce::String t = (spec.grimoireTitleA + spec.grimoireTitleB).toUpperCase();
+            g.setColour (skc::text); g.setFont (skc::sans (21.0f).withExtraKerningFactor (0.3f));
+            g.drawText (t, 74, 8, 300, 28, juce::Justification::centredLeft, false);
+            g.setColour (skc::dim); g.setFont (skc::sans (9.5f).withExtraKerningFactor (0.12f));
+            g.drawText (spec.grimoireTagline, 75, 36, 380, 16, juce::Justification::centredLeft, false);
+            if (skc::wideHand) skc::softPanel (g, sceneRect().toFloat(), 26.0f);
+        }
+
         void paintCodexChrome (juce::Graphics& g)
         {
+            if (skc::soft) { paintSoftChrome (g); return; }
             const auto r = getLocalBounds().toFloat();
             if (grimoire::on())
             {

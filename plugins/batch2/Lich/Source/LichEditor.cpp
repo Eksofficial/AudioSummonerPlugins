@@ -9,6 +9,7 @@ namespace
 
     void lichPalette()
     {
+        skc::soft = true;   // the soft skin: matt grey panels with dark inset screens (SkUI.h)
         // Classic: soot black, vermilion, warm paper
         skc::classic() = { juce::Colour (0xff0b0706), juce::Colour (0xff130b09), juce::Colour (0xff090504), juce::Colour (0xff3a1a10),
                            juce::Colour (0xff5a2814), juce::Colour (0xfff2dccb), juce::Colour (0xff9a6a52), juce::Colour (0xffff4d14),
@@ -405,20 +406,25 @@ void LichMap::paint (juce::Graphics& g)
     if (artW != getWidth() || artH != getHeight()) buildArt();
 
     // the backing of the creature list (the chain draws its own)
-    g.setColour (skc::bg.withAlpha (0.88f));
-    g.fillRoundedRectangle (listPanel.toFloat(), 3.0f);
-    g.setColour (skc::border);
-    g.drawRoundedRectangle (listPanel.toFloat().reduced (0.5f), 3.0f, 1.0f);
+    if (skc::soft) skc::softInset (g, listPanel.toFloat(), 18.0f);
+    else
+    {
+        g.setColour (skc::bg.withAlpha (0.88f));
+        g.fillRoundedRectangle (listPanel.toFloat(), 3.0f);
+        g.setColour (skc::border);
+        g.drawRoundedRectangle (listPanel.toFloat().reduced (0.5f), 3.0f, 1.0f);
+    }
 
     // the scene, in its own window in the middle of the plate
     {
         juce::Graphics::ScopedSaveState ss (g);
-        g.reduceClipRegion (sceneRect);
+        if (skc::soft) { juce::Path clip; clip.addRoundedRectangle (sceneRect.toFloat().reduced (0.0f, 8.0f), 18.0f); g.reduceClipRegion (clip); g.setColour (juce::Colour (0xff131416)); g.fillRect (sceneRect); }
+        else g.reduceClipRegion (sceneRect);
         g.addTransform (juce::AffineTransform::translation ((float) sceneRect.getX(), 0.0f));
         paintScene (g);
     }
-    g.setColour (skc::border);
-    g.drawRect (sceneRect.toFloat().expanded (0.0f, -1.0f), 1.0f);
+    if (skc::soft) { g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (sceneRect.toFloat().reduced (0.5f, 8.5f), 18.0f, 1.2f); }
+    else { g.setColour (skc::border); g.drawRect (sceneRect.toFloat().expanded (0.0f, -1.0f), 1.0f); }
     endClip (g);
 }
 
@@ -1093,10 +1099,14 @@ void LichChain::togglePower (int m)
 void LichChain::paint (juce::Graphics& g)
 {
     const auto b = getLocalBounds().toFloat();
-    g.setColour (skc::bg.withAlpha (0.88f));
-    g.fillRoundedRectangle (b, 3.0f);
-    g.setColour (skc::border);
-    g.drawRoundedRectangle (b.reduced (0.5f), 3.0f, 1.0f);
+    if (skc::soft) skc::softInset (g, b, 18.0f);
+    else
+    {
+        g.setColour (skc::bg.withAlpha (0.88f));
+        g.fillRoundedRectangle (b, 3.0f);
+        g.setColour (skc::border);
+        g.drawRoundedRectangle (b.reduced (0.5f), 3.0f, 1.0f);
+    }
 
     auto frame = [&] (juce::Rectangle<float> r, bool selected, bool hov, bool on)
     {
