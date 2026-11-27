@@ -288,9 +288,9 @@ void VesselMap::paint (juce::Graphics& g)
     {   // the plate as three modules: the dial that tames or emphasizes, the vessel, the dial that removes or adds
         const auto arc = sk::ui::arcAccents (skc::brass, 4);
         const juce::Rectangle<float> left (8.0f, 4.0f, 172.0f, 204.0f), mid (184.0f, 2.0f, 498.0f, 208.0f), right (686.0f, 4.0f, 166.0f, 204.0f);
-        sk::ui::drawModuleBody (g, left, arc.front()); sk::ui::drawModuleHeader (g, left, {}, "Tame / Emphasize", arc.front(), std::abs (param (pAmount)) > 0.5f, false);
-        sk::ui::drawModuleBody (g, mid, skc::brass);
-        sk::ui::drawModuleBody (g, right, arc.back()); sk::ui::drawModuleHeader (g, right, {}, "Remove / Add", arc.back(), std::abs (param (pTake)) > 0.5f, false);
+        sk::ui::drawModuleBody (g, left, arc.front(), 5); sk::ui::drawModuleHeader (g, left, {}, "Tame / Emphasize", arc.front(), std::abs (param (pAmount)) > 0.5f, false);
+        sk::ui::drawModuleBody (g, mid, skc::brass, 7);
+        sk::ui::drawModuleBody (g, right, arc.back(), 6); sk::ui::drawModuleHeader (g, right, {}, "Remove / Add", arc.back(), std::abs (param (pTake)) > 0.5f, false);
     }
 
     const auto tk = tank(), st = strip();
@@ -466,22 +466,22 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     setModuleCards();   // the cards are modules: ribbon title with a wax seal, the live picture, dials, a slider or two, three captioned values along the foot
     using VS = sk::ui::ValueStrip;
     wideCard (0, "Tone", "I", art (0));
-    dials (0, { { pFocus, kParams[pFocus].name }, { pSpeed, kParams[pSpeed].name } }, 44, { 3, 4 });
+    dials (0, { { pFocus, kParams[pFocus].name }, { pSpeed, kParams[pSpeed].name } }, 62, { 3, 4 });
     row (0, pThreshold, kParams[pThreshold].name);
     moduleFooter (0, std::make_unique<VS> (typed, std::vector<std::pair<int, juce::String>> { { pRange, "Range" }, { pBands, "Bands" }, { pLift, "Lift cool" } }), VS::kHeight);
 
     wideCard (0, "Zones", "II", art (1));
-    dials (0, { { pCross1, kParams[pCross1].name }, { pCross2, kParams[pCross2].name } }, 44, { 5, 6 });
+    dials (0, { { pCross1, kParams[pCross1].name }, { pCross2, kParams[pCross2].name } }, 62, { 5, 6 });
     row (0, pWall3, kParams[pWall3].name);
     moduleFooter (0, std::make_unique<VS> (typed, std::vector<std::pair<int, juce::String>> { { pLow, "Zone 1" }, { pMid, "Zone 2" }, { pHigh, "Zone 3" } }), VS::kHeight);
 
     wideCard (0, "Dynamics", "III", art (2));
-    dials (0, { { pSquash, kParams[pSquash].name }, { pSplash, kParams[pSplash].name }, { pPool, kParams[pPool].name } }, 36, { 7, 8, 9 });
+    dials (0, { { pSquash, kParams[pSquash].name }, { pSplash, kParams[pSplash].name }, { pPool, kParams[pPool].name } }, 50, { 7, 8, 9 });
     row (0, pDynThresh, kParams[pDynThresh].name);
     moduleFooter (0, std::make_unique<VS> (typed, std::vector<std::pair<int, juce::String>> { { pHush, "Hush" }, { pLoudness, "Loudness" } }), VS::kHeight);
 
     wideCard (0, "Finish", "IV", art (3));
-    sk::ui::setSigil (dial (0, pHeat, kParams[pHeat].name, 44)->slider, 10);
+    sk::ui::setSigil (dial (0, pHeat, kParams[pHeat].name, 58)->slider, 10);
     choices (0, pHeatStyle, 3, 24);
     row (0, pOutput, kParams[pOutput].name);
     moduleFooter (0, std::make_unique<VS> (typed, std::vector<std::pair<int, juce::String>> { { pSizzle, "Sizzle" }, { pStorm, "Storm" }, { pMix, "Mix" } }), VS::kHeight);

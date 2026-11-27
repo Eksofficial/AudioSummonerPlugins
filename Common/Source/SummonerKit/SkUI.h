@@ -17,6 +17,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <algorithm>
 #include <functional>
+#include <map>
 #include <vector>
 #include <cstring>
 #include "Grimoire.h"
@@ -1662,38 +1663,83 @@ namespace sk::ui
         }
     }
 
-    // the panel of a module: matte gradient, smoke and spires, grain, gilt corners. `r` is the whole card; the header band is drawn by drawModuleHeader
-    inline void drawModuleBody (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour ac, float radius = 14.0f)
+    // the matte slate of a module in the plugin's own hue, lifted from the window's black (v = how light, 0..1), a little of the module's colour in it
+    inline juce::Colour moduleSlate (juce::Colour accent, float v)
+    {
+        return juce::Colour::fromHSV (skc::brass.getHue(), 0.30f, v, 1.0f).interpolatedWith (accent, 0.12f);
+    }
+
+    // a rune: a few straight strokes in a box of half-size h about c, turned by `ang` (id 0..9, after the elder futhark's plain strokes)
+    inline void drawRune (juce::Graphics& g, juce::Point<float> c, float h, float ang, int id, float width)
+    {
+        static const float R[10][16] = {   // x0 y0 x1 y1 ... pairs of segments (a stroke is 4 numbers); 99 ends the list
+            { 0,-1, 0,1,   0,-1, 0.8f,-0.4f,   0,-0.2f, 0.8f,0.4f,   99 },
+            { -0.6f,1, -0.6f,-1,   -0.6f,-1, 0.6f,-0.2f,   0.6f,-0.2f, 0.6f,1,   99 },
+            { 0,-1, 0,1,   0,-0.6f, 0.8f,0,   0.8f,0, 0,0.4f,   99 },
+            { 0,-1, 0,1,   0,-1, 0.8f,-0.5f,   0,-0.1f, 0.8f,-0.6f,   99 },
+            { -0.5f,-1, -0.5f,1,   -0.5f,-1, 0.5f,-0.3f,   0.5f,-0.3f, -0.5f,0.2f,   -0.5f,0.2f, 0.5f,1 },
+            { 0.6f,-0.9f, -0.5f,0,   -0.5f,0, 0.6f,0.9f,   99 },
+            { -0.7f,-0.9f, 0.7f,0.9f,   0.7f,-0.9f, -0.7f,0.9f,   99 },
+            { -0.6f,-1, -0.6f,1,   0.6f,-1, 0.6f,1,   -0.6f,-0.6f, 0.6f,0.6f },
+            { 0,-1, 0,1,   -0.6f,-0.5f, 0.6f,0.5f,   99 },
+            { 0,-1, 0,1,   0,-1, -0.7f,-0.3f,   0,1, 0.7f,0.3f }
+        };
+        const float ca = std::cos (ang), sa = std::sin (ang);
+        auto T = [&] (float x, float y) { return juce::Point<float> (c.x + (x * ca - y * sa) * h, c.y + (x * sa + y * ca) * h); };
+        const auto& r = R[((id % 10) + 10) % 10];
+        for (int i = 0; i + 3 < 16; i += 4) { if (r[i] > 50) break; g.drawLine ({ T (r[i], r[i + 1]), T (r[i + 2], r[i + 3]) }, width); }
+    }
+
+    // a summoning circle, drawn large and faint behind a module's controls: a ring with ticks, a band of runes, an inner ring, a star (kind 0 pentagram,
+    // 1 hexagram, 2 two triangles, 3 octagram), the diameters and a little glow
+    inline void drawSummoningCircle (juce::Graphics& g, juce::Point<float> c, float R, juce::Colour col, int kind, float k = 1.0f)
+    {
+        const float pi = juce::MathConstants<float>::pi, tp = juce::MathConstants<float>::twoPi;
+        auto pt = [&] (float rad, float ang) { return juce::Point<float> (c.x + rad * std::sin (ang), c.y - rad * std::cos (ang)); };
+        { juce::ColourGradient glow (col.withAlpha (0.16f * k), c.x, c.y, col.withAlpha (0.0f * k), c.x + R * 1.15f, c.y, true); g.setGradientFill (glow); g.fillEllipse (c.x - R * 1.15f, c.y - R * 1.15f, R * 2.3f, R * 2.3f); }
+        g.setColour (col.withAlpha (0.50f * k)); g.drawEllipse (c.x - R, c.y - R, R * 2.0f, R * 2.0f, 2.0f);
+        g.setColour (col.withAlpha (0.34f * k)); g.drawEllipse (c.x - R * 0.97f, c.y - R * 0.97f, R * 1.94f, R * 1.94f, 0.8f);
+        for (int i = 0; i < 72; ++i) { const float a = tp * (float) i / 72.0f, l = (i % 6 == 0) ? 0.07f : 0.035f; g.setColour (col.withAlpha ((i % 6 == 0 ? 0.50f : 0.30f) * k)); g.drawLine ({ pt (R * 0.97f, a), pt (R * (0.97f - l), a) }, 1.0f); }
+        const float rb0 = R * 0.84f, rb1 = R * 0.66f;   // the band of runes
+        g.setColour (col.withAlpha (0.42f * k)); g.drawEllipse (c.x - rb0, c.y - rb0, rb0 * 2.0f, rb0 * 2.0f, 1.0f); g.drawEllipse (c.x - rb1, c.y - rb1, rb1 * 2.0f, rb1 * 2.0f, 1.0f);
+        g.setColour (col.withAlpha (0.58f * k));
+        for (int i = 0; i < 24; ++i) drawRune (g, pt ((rb0 + rb1) * 0.5f, tp * ((float) i + 0.5f) / 24.0f), (rb0 - rb1) * 0.30f, tp * ((float) i + 0.5f) / 24.0f, i * 7 + kind * 3, 1.3f);
+        const float rs = R * 0.60f;   // the star
+        g.setColour (col.withAlpha (0.48f * k)); g.drawEllipse (c.x - rs, c.y - rs, rs * 2.0f, rs * 2.0f, 1.0f);
+        auto star = [&] (int n, int step, float rot)
+        {
+            juce::Path sp; for (int i = 0; i <= n; ++i) { const auto q = pt (rs, rot + tp * (float) ((i * step) % n) / (float) n); if (i == 0) sp.startNewSubPath (q); else sp.lineTo (q); }
+            g.setColour (col.withAlpha (0.56f * k)); g.strokePath (sp, juce::PathStrokeType (1.4f));
+            for (int i = 0; i < n; ++i) { const auto q = pt (rs, rot + tp * (float) i / (float) n); g.setColour (col.withAlpha (0.70f * k)); g.fillEllipse (q.x - 2.4f, q.y - 2.4f, 4.8f, 4.8f); }
+        };
+        switch (kind % 4) { case 0: star (5, 2, 0.0f); break; case 1: star (6, 2, 0.0f); star (6, 1, 0.0f); break; case 2: star (3, 1, 0.0f); star (3, 1, pi); break; default: star (8, 3, 0.0f); break; }
+        const float ri = rs * 0.34f;   // the inner ring and the diameters
+        g.setColour (col.withAlpha (0.48f * k)); g.drawEllipse (c.x - ri, c.y - ri, ri * 2.0f, ri * 2.0f, 1.0f);
+        g.setColour (col.withAlpha (0.26f * k)); g.drawLine ({ pt (R, 0.0f), pt (R, pi) }, 0.8f); g.drawLine ({ pt (R, pi * 0.5f), pt (R, pi * 1.5f) }, 0.8f);
+    }
+
+    // the panel of a module: a matte slate gradient tinted with the module's colour, a summoning circle behind the controls, smoke and embers, grain,
+    // gilt corners. Cached as a picture per size and colour, so a plate that redraws 30 times a second does not redraw its circle.
+    inline void renderModuleBody (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour ac, int kind, float radius)
     {
         juce::Path p; p.addRoundedRectangle (r, radius);
         for (int k = 3; k >= 1; --k) { g.setColour (juce::Colours::black.withAlpha (0.10f)); g.fillPath (p, juce::AffineTransform::translation (0.0f, 2.0f * (float) k)); }   // a soft shadow
-        g.setGradientFill (juce::ColourGradient (skc::panel.interpolatedWith (ac, 0.24f).brighter (0.10f), r.getX(), r.getY(), skc::panel.interpolatedWith (ac, 0.10f).darker (0.10f), r.getX(), r.getBottom(), false));
+        g.setGradientFill (juce::ColourGradient (moduleSlate (ac, 0.245f), r.getX(), r.getY(), moduleSlate (ac, 0.200f), r.getX(), r.getBottom(), false));
         g.fillPath (p);
         juce::Graphics::ScopedSaveState ss (g);
         g.reduceClipRegion (p);
         const float w = r.getWidth(), h = r.getHeight();
-        // smoke
-        juce::ColourGradient s1 (ac.withAlpha (0.26f), r.getX() + w * 0.2f, r.getBottom() + h * 0.05f, ac.withAlpha (0.0f), r.getX() + w * 0.2f + w * 0.7f, r.getBottom() - h * 0.3f, true);
+        // smoke, low in the panel
+        juce::ColourGradient s1 (ac.withAlpha (0.11f), r.getX() + w * 0.2f, r.getBottom() + h * 0.05f, ac.withAlpha (0.0f), r.getX() + w * 0.2f + w * 0.7f, r.getBottom() - h * 0.3f, true);
         g.setGradientFill (s1); g.fillRect (r);
-        juce::ColourGradient s2 (ac.withAlpha (0.16f), r.getX() + w * 0.85f, r.getBottom() - h * 0.05f, ac.withAlpha (0.0f), r.getX() + w * 0.85f - w * 0.6f, r.getBottom() - h * 0.35f, true);
-        g.setGradientFill (s2); g.fillRect (r);
-        // spires, low in the body
-        g.setColour (skc::bg.withAlpha (0.34f));
-        auto spire = [&] (float x, float wd, float ht, int kind)
-        {
-            juce::Path sp; const float b = r.getBottom() - 46.0f, t = b - ht;
-            if (kind == 0) { sp.startNewSubPath (x, b); sp.lineTo (x, t + ht * 0.4f); sp.lineTo (x + wd * 0.5f, t); sp.lineTo (x + wd, t + ht * 0.4f); sp.lineTo (x + wd, b); }
-            else { sp.startNewSubPath (x, b); sp.lineTo (x, b - ht * 0.45f); sp.lineTo (x + wd * 0.3f, b - ht * 0.45f); sp.lineTo (x + wd * 0.3f, t + ht * 0.2f); sp.lineTo (x + wd * 0.5f, t); sp.lineTo (x + wd * 0.7f, t + ht * 0.2f); sp.lineTo (x + wd * 0.7f, b - ht * 0.45f); sp.lineTo (x + wd, b - ht * 0.45f); sp.lineTo (x + wd, b); }
-            sp.closeSubPath(); g.fillPath (sp);
-        };
-        spire (r.getX() + w * 0.05f, w * 0.12f, h * 0.16f, 0); spire (r.getX() + w * 0.21f, w * 0.07f, h * 0.24f, 0); spire (r.getRight() - w * 0.20f, w * 0.14f, h * 0.15f, 1);
+        // the summoning circle: centred on the part of the panel under the header and above the foot, larger than it, so the panel crops it
+        const float top = r.getY() + 40.0f, bot = r.getBottom() - 30.0f;
+        drawSummoningCircle (g, { r.getCentreX(), (top + bot) * 0.5f + 6.0f }, juce::jmax (w * 0.62f, (bot - top) * 0.62f), ac.interpolatedWith (juce::Colour (0xffe8dcff), 0.25f), kind, 0.36f);
         // a few embers
         const juce::Colour fl = juce::Colour (0xffff9a4a);
-        const float ex[6] = { 0.18f, 0.72f, 0.46f, 0.88f, 0.30f, 0.60f }, ey[6] = { 0.42f, 0.30f, 0.62f, 0.55f, 0.74f, 0.80f };
-        for (int i = 0; i < 6; ++i) { g.setColour (fl.withAlpha (0.55f - 0.05f * (float) i)); g.fillEllipse (r.getX() + w * ex[i] - 1.0f, r.getY() + h * ey[i] - 1.0f, 2.0f, 2.0f); }
-        // the grain
+        const float ex[6] = { 0.12f, 0.80f, 0.46f, 0.90f, 0.26f, 0.64f }, ey[6] = { 0.40f, 0.32f, 0.70f, 0.58f, 0.80f, 0.86f };
+        for (int i = 0; i < 6; ++i) { g.setColour (fl.withAlpha (0.50f - 0.05f * (float) i)); g.fillEllipse (r.getX() + w * ex[i] - 1.0f, r.getY() + h * ey[i] - 1.0f, 2.0f, 2.0f); }
         g.setTiledImageFill (grainImage(), 0, 0, 0.028f); g.fillRect (r);
-        // the gilt corners
         g.setColour (ac.withAlpha (0.42f));
         const float m = 5.0f, L = 9.0f;
         for (int sx = 0; sx < 2; ++sx) for (int sy = 0; sy < 2; ++sy)
@@ -1702,6 +1748,24 @@ namespace sk::ui
             g.drawLine (x, y, x + dx * L, y, 1.0f); g.drawLine (x, y, x, y + dy * L, 1.0f);
         }
         g.setColour (juce::Colours::white.withAlpha (0.10f)); g.drawLine (r.getX() + radius, r.getY() + 0.5f, r.getRight() - radius, r.getY() + 0.5f, 1.0f);
+    }
+
+    inline void drawModuleBody (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour ac, int kind = 0, float radius = 14.0f)
+    {
+        static std::map<juce::int64, juce::Image> cache;
+        const float scale = juce::jlimit (1.0f, 4.0f, (float) g.getInternalContext().getPhysicalPixelScaleFactor());
+        const juce::int64 key = ((juce::int64) ac.getARGB() << 24) ^ ((juce::int64) juce::roundToInt (r.getWidth()) * 100003) ^ ((juce::int64) juce::roundToInt (r.getHeight()) * 7919) ^ ((juce::int64) kind << 50) ^ ((juce::int64) juce::roundToInt (scale * 10.0f) << 56);
+        auto it = cache.find (key);
+        if (it == cache.end())
+        {
+            if (cache.size() > 24) cache.clear();
+            const int pad = 8, iw = juce::roundToInt ((r.getWidth() + 2 * pad) * scale), ih = juce::roundToInt ((r.getHeight() + 2 * pad) * scale);
+            juce::Image img (juce::Image::ARGB, juce::jmax (2, iw), juce::jmax (2, ih), true);
+            { juce::Graphics ig (img); ig.addTransform (juce::AffineTransform::scale (scale)); renderModuleBody (ig, { (float) pad, (float) pad, r.getWidth(), r.getHeight() }, ac, kind, radius); }
+            it = cache.emplace (key, img).first;
+        }
+        g.setOpacity (1.0f);   // (a drawImage takes the opacity of the last colour set: a glow stroke before it left it at a few percent)
+        g.drawImage (it->second, juce::Rectangle<float> (r.getX() - 8.0f, r.getY() - 8.0f, r.getWidth() + 16.0f, r.getHeight() + 16.0f));
     }
 
     // the header band: a ribbon tab with a notched end carrying the seal, an optional numeral and the name, and a settings glyph at the right
@@ -1713,7 +1777,7 @@ namespace sk::ui
             juce::Graphics::ScopedSaveState ss (g);
             juce::Path clip; clip.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 14.0f, 14.0f, true, true, false, false);
             g.reduceClipRegion (clip);
-            g.setColour (skc::panel.interpolatedWith (ac, 0.10f).darker (0.28f).withAlpha (0.9f)); g.fillRect (band);
+            g.setColour (moduleSlate (ac, 0.160f)); g.fillRect (band);
             g.setColour (juce::Colours::black.withAlpha (0.28f)); g.fillRect (band.withTop (band.getBottom() - 1.0f));
         }
         const float fs = r.getWidth() < 200.0f ? 15.0f : 18.0f;
@@ -1721,7 +1785,7 @@ namespace sk::ui
         const float nameW = juce::GlyphArrangement::getStringWidth (f, name), numW = numeral.isEmpty() ? 0.0f : juce::GlyphArrangement::getStringWidth (f, numeral) + 7.0f;
         const float tabW = juce::jmin (band.getWidth() - 30.0f, 38.0f + numW + nameW + 24.0f);
         juce::Path tab; tab.startNewSubPath (band.getX(), band.getY()); tab.lineTo (band.getX() + tabW, band.getY()); tab.lineTo (band.getX() + tabW - 12.0f, band.getCentreY()); tab.lineTo (band.getX() + tabW, band.getBottom()); tab.lineTo (band.getX(), band.getBottom()); tab.closeSubPath();
-        g.setGradientFill (juce::ColourGradient (skc::panel.interpolatedWith (ac, 0.30f).brighter (0.35f), band.getX(), band.getY(), skc::panel.interpolatedWith (ac, 0.22f).brighter (0.12f), band.getX(), band.getBottom(), false));
+        g.setGradientFill (juce::ColourGradient (moduleSlate (ac, 0.31f), band.getX(), band.getY(), moduleSlate (ac, 0.26f), band.getX(), band.getBottom(), false));
         { juce::Graphics::ScopedSaveState ss (g); juce::Path clip; clip.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 14.0f, 14.0f, true, true, false, false); g.reduceClipRegion (clip); g.fillPath (tab); }
         drawSeal (g, { band.getX() + 20.0f, band.getCentreY() - 1.0f }, 8.0f, ac, sealLit);
         g.setFont (f);
@@ -1800,8 +1864,8 @@ namespace sk::ui
         void paint (juce::Graphics& g) override
         {
             const auto r = getLocalBounds().toFloat();
-            g.setColour (skc::bg.withAlpha (0.55f)); g.fillRect (r);
-            g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.32f), 0.0f, 0.0f, juce::Colours::transparentBlack, 0.0f, 9.0f, false)); g.fillRect (r.withHeight (9.0f));
+            g.setColour (moduleSlate (skc::brass, 0.125f)); g.fillRect (r);
+            g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.30f), 0.0f, 0.0f, juce::Colours::transparentBlack, 0.0f, 9.0f, false)); g.fillRect (r.withHeight (9.0f));
             const int n = (int) cellsOwned.size();
             g.setColour (juce::Colours::white.withAlpha (0.05f));
             for (int i = 1; i < n; ++i) g.fillRect ((float) (getWidth() * i / n), 5.0f, 1.0f, r.getHeight() - 10.0f);
@@ -1897,7 +1961,7 @@ namespace sk::ui
             const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (1.0f);
             const juce::Colour ac = c.accent.isTransparent() ? skc::brass : c.accent;
             if (c.glow > 0.0f) { juce::Path p; p.addRoundedRectangle (r, 14.0f); for (int k = 5; k >= 1; --k) { g.setColour (ac.withAlpha (0.035f * c.glow)); g.strokePath (p, juce::PathStrokeType (3.0f * (float) k + 1.0f)); } }
-            drawModuleBody (g, r, ac);
+            drawModuleBody (g, r, ac, number);
             const juce::String name = skc::tr (c.name);
             drawModuleHeader (g, r, c.sub.isEmpty() ? juce::String() : c.sub, name, ac, c.glow > 0.35f, false);   // (the subtitle is the numeral in this style)
             if (c.art)   // the live picture, in a recessed window under the header

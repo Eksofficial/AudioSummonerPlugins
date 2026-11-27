@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.29.0 |
+| | | Vessel | 1.30.0 |
 | | | Exorcist | 1.6.4 |
 | | | Herald | 1.4.4 |
 | | | Coven | 1.7.4 |
@@ -96,6 +96,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.3.2 | | |
 
 ## Changelog
+
+### Vessel 1.30.0: summoning circles behind the modules, cleaner panels (2026-11-27; drawn on Linux; not heard)
+- **Backgrounds:** the spire silhouettes are gone. Each module has a large, faint summoning circle behind its controls: a ring with ticks, a band of 24 runes, an inner ring, a star (a pentagram, a hexagram, two triangles or an octagram, a different one per module) and the diameters, in the module's own colour at low strength, cropped by the panel. The circle is drawn once per size and colour and kept as a picture, so the plate (which redraws 30 times a second) does not redraw it.
+- **Panels:** the matte slate is lifted to the sketch's (a violet slate in Vessel's own hue, a little of each module's colour in it), the header band darker than the body and the ribbon lighter, the value strip darker; the smoke is fainter; the dials in the cards are bigger (62 px for the pairs, 50 for the three, 58 for Heat).
+- **Fixed:** a card that was glowing drew its panel almost invisibly (the picture took the 3 % opacity of the glow colour set just before it).
+- Host test 494 checks, 0 failed; pluginval 10 passes. The UI check at the default size now reads four knob labels (Tame / Emphasize, Remove / Add, Squash, Splash) as small: they are drawn at the same size as before; the checker takes a line of the circle next to the label for part of the text. At the 0.7x minimum all text is under 11 px (kit-wide).
 
 ### Vessel 1.29.0: the dark cult window: modules, sigils, wax seals (2026-11-27; drawn on Linux; not heard)
 - **Modules.** The four cards and the three parts of the plate are modules: a matte panel with a ribbon title tab (a notched end) carrying a wax seal and the name, smoke, a few embers and spire silhouettes behind the controls in the module's own colour, a faint grain and gilt corner marks. A lit seal (Tame / Emphasize or Remove / Add away from 0; a card that is working) wavers like a candle.
