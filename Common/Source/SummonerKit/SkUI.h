@@ -56,6 +56,8 @@ namespace skc
     inline bool wideHand = false;
     // Opt-in (a plugin sets it before its editor opens): the soft skin, matt dark-grey rounded panels with dark inset screens and one accent glow (Lich).
     inline bool soft = false;
+    inline int softTheme = 0;       // 0 = cool blue on grey (Lich), 1 = coral on charcoal slate (Vessel)
+    inline float softRadius = 24.0f;   // how round the soft panels are
     inline int bookNo = 2;
 
     inline Palette& classic()
@@ -79,6 +81,14 @@ namespace skc
 
     inline void applyStyle()
     {
+        if (soft && softTheme == 1)
+        {
+            bg = juce::Colour (0xff131519); panel = juce::Colour (0xff1f2328); mapBg = juce::Colour (0xff1f2328); border = juce::Colour (0xff2e343b);
+            line = juce::Colour (0xff343b43); text = juce::Colour (0xffd9dde2); dim = juce::Colour (0xff7d848c);
+            brass = juce::Colour (0xffee6e5a); alert = juce::Colour (0xffff8a76); steel = juce::Colour (0xff9aa1ab); rust = juce::Colour (0xffee6e5a);
+            tree = juce::Colour (0xff2a2f35); spark = juce::Colour (0xffffc2b4); menuBg = juce::Colour (0xff1a1d21); menuHi = juce::Colour (0xff3a2a29);
+            return;
+        }
         if (soft)
         {
             bg = juce::Colour (0xff161719); panel = juce::Colour (0xff2b2c30); mapBg = juce::Colour (0xff1a1b1e); border = juce::Colour (0xff3d3e43);
@@ -115,13 +125,13 @@ namespace skc
             g.setColour (juce::Colours::black.withAlpha (0.10f));
             g.fillRoundedRectangle (r.expanded ((float) i * 1.5f).translated (0.0f, 3.0f + (float) i), rad + (float) i * 1.5f);
         }
-        g.setGradientFill (juce::ColourGradient (panel.brighter (0.07f), 0.0f, r.getY(), panel.darker (0.08f), 0.0f, r.getBottom(), false));
+        g.setGradientFill (juce::ColourGradient (panel.brighter (softTheme == 1 ? 0.04f : 0.07f), 0.0f, r.getY(), panel.darker (0.08f), 0.0f, r.getBottom(), false));
         g.fillRoundedRectangle (r, rad);
         g.setColour (juce::Colours::white.withAlpha (0.07f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
     }
     inline void softInset (juce::Graphics& g, juce::Rectangle<float> r, float rad = 16.0f)
     {
-        g.setColour (juce::Colour (0xff131416)); g.fillRoundedRectangle (r, rad);
+        g.setColour (softTheme == 1 ? juce::Colour (0xff15171b) : juce::Colour (0xff131416)); g.fillRoundedRectangle (r, rad);
         g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.2f);
         g.setColour (juce::Colours::white.withAlpha (0.05f)); g.drawRoundedRectangle (r.expanded (0.5f), rad + 0.5f, 1.0f);
     }
@@ -1598,19 +1608,20 @@ namespace sk::ui
         void paintSoftPoster (juce::Graphics& g, const Card& c)
         {
             const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (3.0f, 3.0f);
-            skc::softPanel (g, r, 24.0f);
+            skc::softPanel (g, r, skc::softRadius);
             if (c.art)
             {
                 const auto box = juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 12.0f, r.getWidth() - 24.0f, 52.0f);
-                skc::softInset (g, box, 14.0f);
+                const float ir = skc::softRadius * 0.6f;
+                skc::softInset (g, box, ir);
                 juce::Graphics::ScopedSaveState ss (g);
-                juce::Path clip; clip.addRoundedRectangle (box.reduced (1.0f), 13.0f);
+                juce::Path clip; clip.addRoundedRectangle (box.reduced (1.0f), ir - 1.0f);
                 g.reduceClipRegion (clip);
                 c.art (g, box);
             }
             g.setColour (skc::text);
             g.setFont (skc::sans (11.0f).withExtraKerningFactor (0.14f));
-            g.drawFittedText (skc::tr (c.name).toUpperCase(), juce::Rectangle<float> (r.getX() + 8.0f, r.getBottom() - 36.0f, r.getWidth() - 16.0f, 16.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            g.drawFittedText (skc::softTheme == 1 ? skc::tr (c.name).toLowerCase() : skc::tr (c.name).toUpperCase(), juce::Rectangle<float> (r.getX() + 8.0f, r.getBottom() - 36.0f, r.getWidth() - 16.0f, 16.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
             g.setColour (skc::dim);
             g.setFont (skc::sans (9.0f));
             g.drawFittedText (skc::tr (c.sub), juce::Rectangle<float> (r.getX() + 8.0f, r.getBottom() - 20.0f, r.getWidth() - 16.0f, 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
@@ -2690,8 +2701,8 @@ namespace sk::ui
             g.setColour (skc::text); g.setFont (skc::sans (21.0f).withExtraKerningFactor (0.3f));
             g.drawText (t, 74, 8, 300, 28, juce::Justification::centredLeft, false);
             g.setColour (skc::dim); g.setFont (skc::sans (9.5f).withExtraKerningFactor (0.12f));
-            g.drawText (spec.grimoireTagline, 75, 36, 380, 16, juce::Justification::centredLeft, false);
-            if (skc::wideHand) skc::softPanel (g, sceneRect().toFloat(), 26.0f);
+            g.drawFittedText (spec.grimoireTagline, 75, 36, 215, 16, juce::Justification::centredLeft, 1, 0.55f);
+            if (skc::wideHand) skc::softPanel (g, sceneRect().toFloat(), skc::softRadius + 2.0f);
         }
 
         void paintCodexChrome (juce::Graphics& g)

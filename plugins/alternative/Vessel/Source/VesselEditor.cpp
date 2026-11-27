@@ -226,6 +226,7 @@ namespace
 juce::AudioProcessorEditor* VesselTraits::createEditor (sk::SkProcessorBase& p)
 {
     vesselPalette();
+    skc::soft = true; skc::softTheme = 1; skc::softRadius = 10.0f;   // the soft skin, coral on charcoal slate (SkUI.h)
     return sk::ui::makeEditor<VesselEditor> (static_cast<VesselProcessor&> (p));
 }
 
@@ -269,12 +270,27 @@ void VesselMap::paint (juce::Graphics& g)
     beginClip (g);
     // the plate is an old card with a worn gold border (the rites' card, in the chalice's black and gold)
     {
-        if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff0b090f), juce::Colour (0xff9a7fcb), 7717u);
-        g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
+        if (skc::soft)
+        {
+            // the display: a dark red screen with a faint chevron texture, the vessel standing in it
+            const juce::Rectangle<float> scr (178.0f, 4.0f, 500.0f, 204.0f);
+            skc::softInset (g, scr, 10.0f);
+            juce::Graphics::ScopedSaveState ss (g);
+            juce::Path clip; clip.addRoundedRectangle (scr.reduced (1.0f), 9.0f); g.reduceClipRegion (clip);
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a2324), scr.getCentreX(), scr.getCentreY(), juce::Colour (0xff1c1213), scr.getX(), scr.getY(), true));
+            g.fillRect (scr);
+            g.setColour (skc::brass.withAlpha (0.07f));
+            for (float x = scr.getX() - 200.0f; x < scr.getRight(); x += 14.0f) { g.drawLine (x, scr.getBottom(), x + 200.0f, scr.getY(), 1.0f); g.drawLine (x + 200.0f, scr.getBottom(), x, scr.getY(), 1.0f); }
+        }
+        else
+        {
+            if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff0b090f), juce::Colour (0xff9a7fcb), 7717u);
+            g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
+        }
     }
 
     const auto tk = tank(), st = strip();
-    const juce::Colour liquid = liquidColour ((int) std::lround (param (pLiquid)));
+    const juce::Colour liquid = skc::soft ? skc::brass : liquidColour ((int) std::lround (param (pLiquid)));
 
     // the vessel's body
     g.setColour (skc::panel.withAlpha (0.92f));
@@ -433,7 +449,7 @@ VesselEditor::VesselEditor (VesselProcessor& p)
         });
     };
 
-    wideCard (0, "I TONE", "the water decides", art (0));
+    wideCard (0, "TONE", "the water decides", art (0));
     row (0, pThreshold, kParams[pThreshold].name);
     row (0, pFocus, kParams[pFocus].name);
     row (0, pSpeed, kParams[pSpeed].name);
@@ -441,7 +457,7 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     choices (0, pBands, 2, 24);
     toggle (0, pLift, kParams[pLift].name);
 
-    wideCard (0, "II ZONES", "three parts of the spectrum", art (1));
+    wideCard (0, "ZONES", "three parts of the spectrum", art (1));
     row (0, pCross1, kParams[pCross1].name);
     row (0, pCross2, kParams[pCross2].name);
     row (0, pLow, kParams[pLow].name);
@@ -449,7 +465,7 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     row (0, pHigh, kParams[pHigh].name);
     row (0, pWall3, kParams[pWall3].name);
 
-    wideCard (0, "III DYNAMICS", "squash, splash, pool", art (2));
+    wideCard (0, "DYNAMICS", "squash, splash, pool", art (2));
     row (0, pDynThresh, kParams[pDynThresh].name);
     row (0, pSquash, kParams[pSquash].name);
     row (0, pSplash, kParams[pSplash].name);
@@ -457,7 +473,7 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     row (0, pHush, kParams[pHush].name);
     row (0, pLoudness, kParams[pLoudness].name);
 
-    wideCard (0, "IV FINISH", "heat, air, storm", art (3));
+    wideCard (0, "FINISH", "heat, air, storm", art (3));
     row (0, pHeat, kParams[pHeat].name);
     choices (0, pHeatStyle, 3, 24);
     row (0, pSizzle, kParams[pSizzle].name);

@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.9.1 | Castbound | 1.15.3 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.16.3 | Lich | 1.22.0 |
+| Beastiary | 1.16.3 | Lich | 1.22.1 |
 | Siegecraft | 2.5.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.18.2 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.24.0 |
+| | | Vessel | 1.25.0 |
 | | | Exorcist | 1.6.3 |
 | | | Herald | 1.4.3 |
 | | | Coven | 1.7.3 |
@@ -330,6 +330,9 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Tactile controls for the standalones: Masonry 1.14.0, Hollow 1.13.0, Apothecary 1.4.0, Pan71 1.7.0, Atlas 1.8.0, Loudmark 1.6.0, DownmixCheck 1.5.0, Upmix71 1.7.0, Scribe 1.3.0, Matterize 1.6.0, Warband 1.8.0 (2026-11-24; compiled and drawn on Linux, not heard)
 - The same three touches as the kit plugins (`SkTactile.h`), in each plugin's own colours: ten detents on the mini sliders (Warband's sliders too), a few runes off a dial held at its maximum (`FabKnob`, Matterize's knobs), four corner runes on the text buttons (the runes only in the Grimoire style; Classic keeps just the detents). The pill switches, segmented switches and Matterize's power button are left as they are. QuickSolo71 has no sliders, dials or buttons of this kind and is unchanged.
+
+### Vessel 1.25.0 and Lich 1.22.1: soft skin, coral theme (2026-11-27; compiled and drawn on Linux, not used with a mouse)
+- Vessel wears the soft skin in a second theme, coral on charcoal slate, after a picture you sent: flat dark panels with small corners, lower-case card names without numerals, the vessel standing in a dark-red display with a faint chevron texture and a coral liquid (the seven liquids all use the accent), coral dial arcs. Kit (opt-in, SkUI.h): `skc::softTheme` (0 blue on grey = Lich, 1 coral = Vessel) and `skc::softRadius`; the soft title tagline now fits its space. Lich's look is unchanged apart from that.
 
 ### Lich 1.22.0: the soft skin (2026-11-27; compiled and drawn on Linux, not used with a mouse)
 - Every panel is a matt dark-grey rounded panel with a soft shadow and a faint lit rim; the pictures, the creature list, the scene and the chain sit in dark inset screens; one cool blue accent; a flat window with a plain spaced title (after a picture you sent). Kit, opt-in: `skc::soft` (set by Lich's palette), `skc::softPanel` / `softInset`, a soft branch in `paintPoster`, `paintCodexChrome` and the map frame; no other plugin changes. Controls keep their shapes and take the new colours.
