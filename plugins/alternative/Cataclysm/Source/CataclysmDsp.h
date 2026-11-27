@@ -87,7 +87,7 @@ namespace cat
             f0 = 0.0; conf = 0.0; voiced = false; hn = 0; fMed = 0.0;
             lp[0].reset(); lp[1].reset();
         }
-        inline double filter (double x) { return lp[1].process (lp[0].process (x)); }
+        inline double filter (double in) { return lp[1].process (lp[0].process (in)); }
         inline void push (double low)
         {
             accSum += low;

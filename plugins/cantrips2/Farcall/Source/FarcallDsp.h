@@ -240,6 +240,7 @@ namespace fcl
             if (matActive) { oL = matProc (0, oL); oR = matProc (1, oR); }
             dcS[0] = dcC * dcS[0] + (1.0 - dcC) * oL; oL -= dcS[0];
             dcS[1] = dcC * dcS[1] + (1.0 - dcC) * oR; oR -= dcS[1];
+            gainS += (gainT - gainS) * 0.0033;
             oL *= kTrim * gainS * bodyG; oR *= kTrim * gainS * bodyG;
 
             spatial.begin (bus);
@@ -462,7 +463,7 @@ namespace fcl
             controlMaterial();
             gainT = sk::dbToLin (P (pOutput));
             limiter.setCeiling (sk::dbToLin (P (pCeiling)));
-            gainS += (gainT - gainS) * (snap ? 1.0 : 0.3);
+            if (snap) gainS = gainT;   // (otherwise Output glides per sample in process: a block-rate step clicked)
             snap = false;
         }
 

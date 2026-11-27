@@ -955,7 +955,7 @@ namespace lgn
         void layout (Entity& e, int k, int m, double D, double P, double dt)
         {
             const double F = frontage;
-            double lx = 0.0, ly = D, a = 0.0, rr = D;
+            double fx = 0.0, fy = D, a = 0.0, rr = D;
             bool polar = true;
             double fb = 0.0, lr = 0.5;
             m = std::max (m, k + 1);
@@ -1019,7 +1019,7 @@ namespace lgn
                     const double t = sk::frac ((colPos - k * s) / total) * total;
                     const double nx = t - total * 0.5;
                     if (std::abs (nx - e.tx) > total * 0.5 && ! e.fresh) e.fresh = true;   // wrapped round: jump while silent
-                    lx = nx; ly = D + ((k % 2) ? 0.8 : 0.0);
+                    fx = nx; fy = D + ((k % 2) ? 0.8 : 0.0);
                     e.tx = nx;
                     edge = sk::clampd ((total * 0.5 - std::abs (nx)) / 10.0, 0.0, 1.0);
                     fb = (double) k / std::max (1, m - 1); lr = fb;
@@ -1044,16 +1044,16 @@ namespace lgn
                     const int side = std::max (1, (int) std::ceil (std::sqrt ((double) m)));
                     const int col = k % side, row = k / side;
                     const double sp = 0.9 + P * 0.02;
-                    lx = (col - (side - 1) * 0.5) * sp; ly = D + row * sp;
+                    fx = (col - (side - 1) * 0.5) * sp; fy = D + row * sp;
                     fb = side > 1 ? (double) row / (side - 1) : 0.0; lr = side > 1 ? (double) col / (side - 1) : 0.5;
                     break;
                 }
             }
-            if (polar) { lx = rr * std::sin (a); ly = rr * std::cos (a); }
+            if (polar) { fx = rr * std::sin (a); fy = rr * std::cos (a); }
             e.keyFb = sk::clampd (fb, 0.0, 1.0);
             e.keyLr = sk::clampd (lr, 0.0, 1.0);
-            e.keyRip = sk::frac (std::atan2 (lx, ly) / sk::twoPi + bearing[e.banner] / sk::twoPi + 1.0);
-            locX = lx; locY = ly;
+            e.keyRip = sk::frac (std::atan2 (fx, fy) / sk::twoPi + bearing[e.banner] / sk::twoPi + 1.0);
+            locX = fx; locY = fy;
         }
 
         // ---- the campaign --------------------------------------------------------------
@@ -1588,9 +1588,7 @@ namespace lgn
                     if (e.lastStep < 0 || st < e.lastStep) e.lastStep = st;
                     else if (st > e.lastStep) { e.lastStep = st; footfall (e, st); }
 
-                    const auto& emo = moOf (e);
                     const double pb = e.foe ? foePerBody : perBody;
-                    const double vis = e.foe ? foeVis : 1.0;
                     if (e.fightNow > 0.0 && e.rng.uni() < e.fightNow * (0.5 + 0.9 * std::sqrt (pb)) * dt) fightEvent (e);
                     if (! e.foe && campNow > 0.05 && campAmt > 0.0 && e.rng.uni() < campNow * 0.045 * std::sqrt (pb) * dt) campEvent (e);
                 }

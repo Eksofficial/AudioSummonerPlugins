@@ -51,7 +51,7 @@ namespace bst
 
         void prepare (double sampleRate)
         {
-            sr = sampleRate;
+            sr = sampleRate; glPrimed = false;
             inRing.init ((int) (sr * 8.0));
             reverb.prepare (sr, 2.0, 777u);
             limiter.prepare (sr);
@@ -166,6 +166,7 @@ namespace bst
             air       = v[pAir] / 100.0;
             levelLin  = sk::dbToLin (v[pLevel]);
             dryAmt    = v[pDry] / 100.0;
+            if (! glPrimed) { levelS = levelLin; dryS = dryAmt; glPrimed = true; }
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             reverb.set (1.3, v[pDecay], 7000.0 - 4000.0 * air, 1.0);
 
@@ -271,7 +272,8 @@ namespace bst
                 rev  += v * c.send;
             }
 
-            const double norm = levelLin / std::pow (std::max (sumG, 1.0), 0.35);
+            levelS += (levelLin - levelS) * 0.0033; dryS += (dryAmt - dryS) * 0.0033;   // Level and Dry glide (about 7 ms): a jump clicked
+            const double norm = levelS / std::pow (std::max (sumG, 1.0), 0.35);
             bus.scaleAll (norm); rev *= norm;
 
             // Brood overhead cue (a lift around 8 kHz, a dip near 1 kHz)
@@ -284,8 +286,8 @@ namespace bst
             reverb.processMulti (rin - revHp.process (rin), lines, rl, rr);
             spatial.reverb (bus, lines, rl, rr);
 
-            bus.dryL = inL * dryAmt;
-            bus.dryR = inR * dryAmt;
+            bus.dryL = inL * dryS;
+            bus.dryR = inR * dryS;
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
         }
@@ -679,7 +681,7 @@ namespace bst
         bool talking = false;
         double talkT = 0.0, sinceLoud = 0.0;
         long long sampleCount = 0, lastVoiced = 0;
-        double distM = 12, depthM = 14, prowl = 0.35, follow = 0.5, width = 1.0, revAmt = 0.18, air = 0.5, levelLin = 1, dryAmt = 0;
+        double distM = 12, depthM = 14, prowl = 0.35, follow = 0.5, width = 1.0, revAmt = 0.18, air = 0.5, levelLin = 1, dryAmt = 0, levelS = 1, dryS = 0; bool glPrimed = false;
         double refPeak = 0.0, ambRef = 0.0, excite = 0.0, orbit = 0.0, elevNow = 0.0;
         double distNow = 12, depthNow = 14, distFrom = 12, depthFrom = 14, glideP = 1.0, glideS = 1.0;
         double aspK = 0.02;

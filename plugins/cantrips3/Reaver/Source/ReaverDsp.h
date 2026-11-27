@@ -262,7 +262,7 @@ namespace rvr
             float nodes[8];
             for (int i = 0; i < 8; ++i) nodes[i] = prm[(size_t) (pN0x + i)];
             const int sw = (int) std::lround (prm[pSwing]);
-            double px = 0, py = 0, peak = 1.0;
+            double px = 0, py = 0, peakV = 1.0;
             for (int i = 0; i <= 128; ++i)
             {
                 const double uu = i / 128.0; double x, y;
@@ -273,10 +273,10 @@ namespace rvr
                     x = rad * std::sin (ph); y = rad * std::cos (ph);
                 }
                 else bezier (nodes, curve (sw, uu), x, y);
-                if (i > 0) peak = std::max (peak, std::hypot (x - px, y - py) / dt);
+                if (i > 0) peakV = std::max (peakV, std::hypot (x - px, y - py) / dt);
                 px = x; py = y;
             }
-            pathPeak = std::min (60.0, peak);
+            pathPeak = std::min (60.0, peakV);
         }
 
         void momentumReset()

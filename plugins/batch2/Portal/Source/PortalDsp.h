@@ -52,7 +52,7 @@ namespace prt
         //======================================================================
         void prepare (double sampleRate)
         {
-            sr = sampleRate;
+            sr = sampleRate; glPrimed = false;
             flight.init ((int) (0.2 * sr) + 64);
             sideRing.init ((int) (0.2 * sr) + 64);
             realmRing.init ((int) (0.3 * sr));
@@ -163,6 +163,7 @@ namespace prt
             room     = v[pRoom] / 100.0;
             width    = v[pWidth] / 100.0;
             outGain  = sk::dbToLin (v[pOutput]);
+            if (! glPrimed) { outS = outGain; glPrimed = true; }
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             if (newRealm != realm || dirty)
             {
@@ -268,8 +269,8 @@ namespace prt
                 }
                 if (hitT >= 0.0)   // a boom that falls, and a crack
                 {
-                    const double f = 38.0 + 72.0 * std::exp (-hitT / 0.12);
-                    hitPh += f / sr; if (hitPh >= 1.0) hitPh -= 1.0;
+                    const double hf = 38.0 + 72.0 * std::exp (-hitT / 0.12);
+                    hitPh += hf / sr; if (hitPh >= 1.0) hitPh -= 1.0;
                     const double boom = sk::sin01 (hitPh) * std::exp (-hitT / 0.45) * std::min (1.0, hitT / 0.002);
                     const double crack = std::exp (-hitT / 0.05);
                     mL += boom * 1.1 + (mRng1.bip() - mBp1Lp.process (mRng1.bip())) * crack * 0.9;
@@ -299,7 +300,8 @@ namespace prt
             realmVerb.processMulti (x * wNow * warpAmt * realmSend() + madeM * 0.5, o2, ql, qr);
             spatial.reverb (bus, o2, ql, qr);
 
-            bus.scaleAll (outGain);
+            outS += (outGain - outS) * 0.0033;   // Output glides (about 7 ms): a jump clicked
+            bus.scaleAll (outS);
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
             lvl = lvlEnv.process (out[0] + out[1]);
@@ -634,7 +636,7 @@ namespace prt
         bool dirty = true, first = true, doppler = true, hostPlaying = false;
         int mode = 0, realm = 0, sync = 0, ctl = 0, holdoff = 0, tpState = 0, teleports = 0;
         double crossing = 0, dirR = -0.785, distM = 5.7, gateR = 0.7, gateM = 7.8, orbit = 0, height = 0, warpAmt = 0.8;
-        double loopS = 8, holdS = 1.2, room = 0.25, width = 0.3, outGain = 1;
+        double loopS = 8, holdS = 1.2, room = 0.25, width = 0.3, outGain = 1, outS = 1; bool glPrimed = false;
         double bpm = 120, ppqNow = 0, pathU = 0, tpT = 0;
         // the crossing's own sound, and the wormhole
         double pullS = 1.2, riseAmt = 0.6, wormAmt = 0.5, exitR = 1.2, exitM = 5.0;

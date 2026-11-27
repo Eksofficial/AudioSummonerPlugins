@@ -397,8 +397,8 @@ namespace exo
             if (v[pCeiling] >= 0.0f) ceilLin = 1.0;
             listen = v[pListen] > 0.5f;
             outT = v[pOutput] == 0.0f ? 1.0 : std::pow (10.0, v[pOutput] / 20.0);
-            const int vt = std::clamp ((int) std::lround (v[pVoiceType]), 0, kNumVoiceTypes - 1);
-            if (vt != voiceType || ! bandsReady) { voiceType = vt; setBands(); }
+            const int vtIdx = std::clamp ((int) std::lround (v[pVoiceType]), 0, kNumVoiceTypes - 1);
+            if (vtIdx != voiceType || ! bandsReady) { voiceType = vtIdx; setBands(); }
             setAir();
             an.v.voiceType = voiceType;
             an.v.listening = listen;
