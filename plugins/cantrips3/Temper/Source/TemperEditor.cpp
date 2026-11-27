@@ -81,25 +81,37 @@ namespace tcon
         const float valueH = 14.0f, labelH = 11.0f;
         const float s = juce::jmin (b.getWidth(), b.getHeight() - valueH - labelH - 2.0f);
         const juce::Rectangle<float> kb = juce::Rectangle<float> (s, s).withCentre ({ b.getCentreX(), b.getY() + s * 0.5f });
-        const float cx = kb.getCentreX(), cy = kb.getCentreY(), R = s * 0.5f, kr = R * 0.60f;
+        const float cx = kb.getCentreX(), cy = kb.getCentreY(), R = s * 0.5f;
         const float n = norm();
         auto dir = [] (float t) { const float a = juce::degreesToRadians (-135.0f + 270.0f * t); return juce::Point<float> (std::sin (a), -std::cos (a)); };
-        for (int i = 0; i <= 10; ++i)
+        const float ringR = R * 0.80f, ringW = R * 0.17f, capR = R * 0.62f;
+        // slate ticks: top and the two ends of the sweep
+        g.setColour (col (0xff62748a));
+        for (float t : { 0.0f, 0.5f, 1.0f })
         {
-            const float t = (float) i / 10.0f;
-            const bool lit = n > 0.001f && t <= n + 0.001f;
-            g.setColour (lit ? col (0xffe9a23b) : kInk.withAlpha (0.55f));
             const auto d = dir (t);
-            g.drawLine (cx + d.x * R * 0.76f, cy + d.y * R * 0.76f, cx + d.x * R * 0.98f, cy + d.y * R * 0.98f, lit ? 2.0f : 1.2f);
+            g.drawLine (cx + d.x * R * 0.84f, cy + d.y * R * 0.84f, cx + d.x * R * 1.04f, cy + d.y * R * 1.04f, 2.2f);
         }
-        g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillEllipse (cx - kr, cy - kr + 2.5f, kr * 2.0f, kr * 2.0f);
-        g.setGradientFill (juce::ColourGradient (col (0xffc9cdd0), cx - kr, cy - kr, col (0xff72777b), cx + kr, cy + kr, false));
-        g.fillEllipse (cx - kr, cy - kr, kr * 2.0f, kr * 2.0f);
-        g.setColour (col (0xff5b5f62)); g.drawEllipse (cx - kr, cy - kr, kr * 2.0f, kr * 2.0f, 1.2f);
-        g.setColour (col (0xffdfe3e5).withAlpha (0.55f)); g.drawEllipse (cx - kr * 0.72f, cy - kr * 0.72f, kr * 1.44f, kr * 1.44f, 1.0f);
+        // the black ring, and the orange arc of the value on it
+        g.setColour (col (0xff141618)); g.drawEllipse (cx - ringR, cy - ringR, ringR * 2.0f, ringR * 2.0f, ringW);
+        if (n > 0.002f)
+        {
+            juce::Path arc;
+            arc.addCentredArc (cx, cy, ringR, ringR, 0.0f, juce::degreesToRadians (-135.0f), juce::degreesToRadians (-135.0f + 270.0f * n), true);
+            g.setColour (col (0xffee8f2e)); g.strokePath (arc, juce::PathStrokeType (ringW * 0.8f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+        }
+        // the soft white cap, standing on its own shadow
+        for (int i = 4; i >= 1; --i)
+        {
+            const float e = (float) i * 1.6f;
+            g.setColour (juce::Colours::black.withAlpha (0.06f)); g.fillEllipse (cx - capR - e, cy - capR - e + 3.0f, (capR + e) * 2.0f, (capR + e) * 2.0f);
+        }
+        g.setGradientFill (juce::ColourGradient (col (0xfff6f9fd), cx - capR * 0.5f, cy - capR, col (0xffc3cfdf), cx + capR * 0.5f, cy + capR, false));
+        g.fillEllipse (cx - capR, cy - capR, capR * 2.0f, capR * 2.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.8f)); g.drawEllipse (cx - capR + 0.5f, cy - capR + 0.5f, capR * 2.0f - 1.0f, capR * 2.0f - 1.0f, 1.0f);
         const auto d = dir (n);
-        g.setColour (col (0xff2f3235)); g.drawLine (cx + d.x * kr * 0.12f, cy + d.y * kr * 0.12f, cx + d.x * kr * 0.88f, cy + d.y * kr * 0.88f, 3.2f);
-        g.setColour (kCreamHi); g.drawLine (cx + d.x * kr * 0.12f, cy + d.y * kr * 0.12f, cx + d.x * kr * 0.88f, cy + d.y * kr * 0.88f, 1.8f);
+        g.setColour (col (0xff4a5668));
+        g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f, 3.0f);
 
         caption (g, label.toUpperCase(), { 0.0f, kb.getBottom() + 1.0f, b.getWidth(), labelH }, kInk, juce::Justification::centred);
         const float vw = juce::jmin (b.getWidth(), 66.0f);
