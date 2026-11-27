@@ -116,10 +116,11 @@ namespace
     public:
         explicit ExtrasPanel (VesselProcessor& p)
             : walls (p, pWalls, kParams[pWalls].name), wallHeight (p, pWallHeight, kParams[pWallHeight].name),
-              wallLeak (p, pWallLeak, kParams[pWallLeak].name), lock (p, p.lockParam(), "Lock Randomness")
+              wallLeak (p, pWallLeak, kParams[pWallLeak].name), extraWall (p, pWall3, kParams[pWall3].name), lift (p, pLift, kParams[pLift].name),
+              lock (p, p.lockParam(), "Lock Randomness")
         {
             for (juce::Component* c : all()) addAndMakeVisible (c);
-            setSize (340, 10 + 26 * 4 + 10);
+            setSize (340, 10 + 26 * 6 + 10);
         }
         void resized() override
         {
@@ -129,10 +130,10 @@ namespace
         void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
 
     private:
-        std::array<juce::Component*, 4> all() { return { &walls, &wallHeight, &wallLeak, &lock }; }
+        std::array<juce::Component*, 6> all() { return { &walls, &wallHeight, &wallLeak, &extraWall, &lift, &lock }; }
         sk::ui::ToggleRow walls;
-        sk::ui::Row wallHeight, wallLeak;
-        sk::ui::ToggleRow lock;
+        sk::ui::Row wallHeight, wallLeak, extraWall;
+        sk::ui::ToggleRow lift, lock;
     };
 
     //==========================================================================
@@ -280,27 +281,38 @@ void VesselMap::tick()
 void VesselMap::paint (juce::Graphics& g)
 {
     beginClip (g);
-    // the plate is an old card with a worn gold border (the rites' card, in the chalice's black and gold)
-    {
-        if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff0b090f), juce::Colour (0xff9a7fcb), 7717u);
-        g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
-    }
-    {   // the plate as three modules: the dial that tames or emphasizes, the vessel, the dial that removes or adds
-        const auto arc = sk::ui::arcAccents (skc::brass, 4);
-        const juce::Rectangle<float> left (8.0f, 4.0f, 172.0f, 204.0f), mid (184.0f, 2.0f, 498.0f, 208.0f), right (686.0f, 4.0f, 166.0f, 204.0f);
-        sk::ui::drawModuleBody (g, left, arc.front(), 5); sk::ui::drawModuleHeader (g, left, {}, "Tame / Emphasize", arc.front(), std::abs (param (pAmount)) > 0.5f, false);
-        sk::ui::drawModuleBody (g, mid, skc::brass, 7);
-        sk::ui::drawModuleBody (g, right, arc.back(), 6); sk::ui::drawModuleHeader (g, right, {}, "Remove / Add", arc.back(), std::abs (param (pTake)) > 0.5f, false);
-    }
-
     const auto tk = tank(), st = strip();
     const juce::Colour liquid = liquidColour ((int) std::lround (param (pLiquid)));
+    const juce::Colour lilac = skc::brass;
+    auto hzText = [] (float hz) { return hz >= 1000.0f ? juce::String (hz / 1000.0f, hz >= 10000.0f ? 0 : 1) + " kHz" : juce::String (juce::roundToInt (hz)) + " Hz"; };
+    auto xOfHz = [&] (const juce::Rectangle<float>& r, float hz) { return r.getX() + std::log (hz / 20.0f) / std::log (1000.0f) * r.getWidth(); };
 
-    // the vessel's body
-    g.setColour (skc::panel.withAlpha (0.92f));
-    g.fillRoundedRectangle (tk.expanded (3.0f), 6.0f);
+    // the two big dials' captions (the dials are components on the plate): the name, the value, and what it does
+    {
+        const struct { float cx; int p; const char* name; const char* sub; } d[2] = {
+            { 62.0f, pAmount, "TAME / EMPHASIZE", "drains loud bands \xc2\xb7 fills them" },
+            { 798.0f, pTake, "REMOVE / ADD", "tidy and quiet \xc2\xb7 lift and open" } };
+        for (const auto& k : d)
+        {
+            const float v = param (k.p);
+            g.setColour (skc::text); g.setFont (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.0f));
+            g.drawText (k.name, juce::Rectangle<float> (k.cx - 62.0f, 139.0f, 124.0f, 20.0f), juce::Justification::centred, false);
+            g.setFont (grimoire::on() ? grimoire::display (23.0f) : skc::title (16.0f));
+            g.drawText ((v > 0.5f ? "+" : (v < -0.5f ? juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")) : "")) + juce::String (juce::roundToInt (std::abs (v))) + " %", juce::Rectangle<float> (k.cx - 62.0f, 157.0f, 124.0f, 26.0f), juce::Justification::centred, false);
+            g.setColour (skc::dim); g.setFont (grimoire::on() ? grimoire::italic (11.5f) : skc::sans (9.5f));
+            g.drawText (juce::String (juce::CharPointer_UTF8 (k.sub)), juce::Rectangle<float> (k.cx - 62.0f, 186.0f, 124.0f, 16.0f), juce::Justification::centred, false);
+        }
+        g.setColour (skc::dim); g.setFont (grimoire::on() ? grimoire::display (12.0f) : skc::title (8.5f).withExtraKerningFactor (0.15f));
+        g.drawText ("LIQUID", juce::Rectangle<float> (640.0f, 5.0f, 54.0f, 22.0f), juce::Justification::centredRight, false);
+    }
+
+    // the vessel's body: a dark rounded frame
+    g.setColour (juce::Colour (0xff100d1d));
+    g.fillRoundedRectangle (tk.expanded (2.0f), 10.0f);
 
     // the liquid
+    {
+        juce::Graphics::ScopedSaveState clipSave (g); juce::Path frame; frame.addRoundedRectangle (tk, 9.0f); g.reduceClipRegion (frame);
     auto height = [&] (int i)
     {
         // (plus a live shimmer that follows the level, so the surface is never still while sound plays)
@@ -338,7 +350,8 @@ void VesselMap::paint (juce::Graphics& g)
         }
     }
 
-    // the walls: up to the rim, with a gap at the foot
+    }
+    // the walls, each with its crossover tag
     if (haveView)
     {
         const float rimY = tk.getBottom() - juce::jlimit (0.0f, 1.0f, view.rim) * tk.getHeight();
@@ -347,147 +360,304 @@ void VesselMap::paint (juce::Graphics& g)
         {
             const float x = tk.getX() + (float) view.walls[k] / (float) Dsp::kN * tk.getWidth();
             g.setColour (skc::text.withAlpha (0.85f));
-            g.fillRect (x - 1.5f, rimY, 3.0f, tk.getBottom() - rimY - gap);
+            g.fillRect (x - 1.5f, juce::jmin (rimY, tk.getY() + 22.0f), 3.0f, tk.getBottom() - juce::jmin (rimY, tk.getY() + 22.0f) - gap);
             g.setColour (skc::text.withAlpha (0.3f));
             g.fillRect (x - 1.5f, tk.getBottom() - gap, 3.0f, gap);
+            if (k < 2)   // the first two walls are the crossovers: a tag with the frequency
+            {
+                const juce::String tag = hzText (param (k == 0 ? pCross1 : pCross2));
+                g.setFont (skc::sans (10.0f, true));
+                const float tw = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), tag) + 12.0f;
+                const juce::Rectangle<float> tr (x - tw * 0.5f, tk.getY() + 3.0f, tw, 16.0f);
+                g.setColour (lilac); g.fillRoundedRectangle (tr, 4.0f);
+                g.setColour (juce::Colour (0xff17122a)); g.drawText (tag, tr, juce::Justification::centred, false);
+            }
         }
     }
-    g.setColour (skc::border);
-    g.drawRoundedRectangle (tk.expanded (3.0f), 6.0f, 1.2f);
+    g.setColour (juce::Colour (0xff3a3452));
+    g.drawRoundedRectangle (tk.expanded (2.0f), 10.0f, 1.2f);
 
-    // the strip: how far each band is above / below, and the EQ applied
-    g.setColour (skc::panel.withAlpha (0.6f));
-    g.fillRoundedRectangle (st, 3.0f);
-    const float mid = st.getCentreY(), amp = st.getHeight() * 0.5f - 3.0f;
-    g.setColour (skc::border);
-    g.drawLine (st.getX(), mid, st.getRight(), mid, 0.8f);
+    // under the vessel: what each of the three zones does now (the gain it applies)
+    {
+        const float c1 = juce::jlimit (60.0f, 1000.0f, param (pCross1)), c2 = juce::jlimit (1000.0f, 10000.0f, juce::jmax (param (pCross2), c1 * 1.5f));
+        const float xs[4] = { tk.getX(), xOfHz (tk, c1), xOfHz (tk, c2), tk.getRight() };
+        static const char* names[3] = { "LOW", "MID", "HIGH" };
+        g.setFont (skc::sans (10.5f)); g.setColour (skc::dim);
+        for (int z = 0; z < 3; ++z)
+        {
+            const float gdb = haveView ? view.zoneGain[z] : 0.0f;
+            const juce::String txt = juce::String (names[z]) + " " + (gdb > 0.05f ? "+" : (gdb < -0.05f ? juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")) : "")) + juce::String (std::abs (gdb), 1) + " dB";
+            g.drawText (txt, juce::Rectangle<float> (xs[z], tk.getBottom() + 4.0f, xs[z + 1] - xs[z], 14.0f), juce::Justification::centred, false);
+        }
+    }
+
+    // the strip: the EQ applied (a line, +12 to -12 dB)
+    g.setColour (juce::Colour (0xff100d1d)); g.fillRoundedRectangle (st, 8.0f);
+    g.setColour (juce::Colour (0xff2d2742)); g.drawRoundedRectangle (st.reduced (0.5f), 8.0f, 1.0f);
+    const float mid = st.getCentreY(), amp = st.getHeight() * 0.5f - 5.0f;
+    g.setColour (skc::border); g.drawLine (st.getX() + 6.0f, mid, st.getRight() - 6.0f, mid, 0.8f);
     if (haveView)
     {
-        for (int b = 0; b < view.bands; ++b)
-        {
-            const float v = juce::jlimit (-1.0f, 1.0f, view.rel[b] / 12.0f);
-            const float bw = st.getWidth() / (float) view.bands;
-            g.setColour (skc::dim.withAlpha (v >= 0.0f ? 0.4f : 0.2f));
-            g.fillRect (st.getX() + (float) b * bw, v >= 0.0f ? mid - v * amp : mid, bw - 1.0f, std::abs (v) * amp);
-        }
         juce::Path eq;
         for (int i = 0; i < Dsp::kN; ++i)
         {
             const float x = st.getX() + ((float) i + 0.5f) / (float) Dsp::kN * st.getWidth();
-            const float y = mid - juce::jlimit (-1.0f, 1.0f, view.curveDb[i] / 24.0f) * amp;
+            const float y = mid - juce::jlimit (-1.0f, 1.0f, view.curveDb[i] / 12.0f) * amp;
             if (i == 0) eq.startNewSubPath (x, y); else eq.lineTo (x, y);
         }
-        g.setColour (skc::brass);
-        g.strokePath (eq, juce::PathStrokeType (1.8f));
+        g.setColour (lilac); g.strokePath (eq, juce::PathStrokeType (1.8f));
     }
-
-    // frequency marks
-    g.setFont (skc::sans (8.5f));
-    static const struct { float hz; const char* label; } marks[3] = { { 100.0f, "100" }, { 1000.0f, "1k" }, { 10000.0f, "10k" } };
+    g.setFont (skc::sans (9.0f)); g.setColour (skc::dim);
+    g.drawText ("+12", juce::Rectangle<float> (st.getRight() + 5.0f, st.getY() + 1.0f, 30.0f, 11.0f), juce::Justification::centredLeft, false);
+    g.drawText ("0", juce::Rectangle<float> (st.getRight() + 5.0f, mid - 5.5f, 30.0f, 11.0f), juce::Justification::centredLeft, false);
+    g.drawText (juce::String (juce::CharPointer_UTF8 ("\xe2\x88\x92")) + "12", juce::Rectangle<float> (st.getRight() + 5.0f, st.getBottom() - 12.0f, 30.0f, 11.0f), juce::Justification::centredLeft, false);
+    static const struct { float hz; const char* label; } marks[5] = { { 20.0f, "20" }, { 100.0f, "100" }, { 1000.0f, "1k" }, { 10000.0f, "10k" }, { 20000.0f, "20k" } };
     for (const auto& m : marks)
     {
-        const float x = st.getX() + std::log (m.hz / 20.0f) / std::log (1000.0f) * st.getWidth();
-        g.setColour (skc::border.withAlpha (0.8f));
-        g.drawLine (x, st.getY(), x, st.getBottom(), 0.7f);
+        const float x = xOfHz (st, m.hz);
+        if (m.hz > 20.0f && m.hz < 20000.0f) { g.setColour (skc::border.withAlpha (0.6f)); g.drawLine (x, st.getY() + 4.0f, x, st.getBottom() - 4.0f, 0.7f); }
         g.setColour (skc::dim);
-        g.drawText (m.label, juce::Rectangle<float> (x - 14.0f, st.getBottom() + 1.0f, 28.0f, 11.0f), juce::Justification::centred, false);
+        g.drawText (m.label, juce::Rectangle<float> (x - 16.0f, st.getBottom() + 2.0f, 32.0f, 11.0f), m.hz <= 20.0f ? juce::Justification::centredLeft : (m.hz >= 20000.0f ? juce::Justification::centredRight : juce::Justification::centred), false);
     }
+    g.setFont (grimoire::on() ? grimoire::italic (11.0f) : skc::sans (9.0f)); g.setColour (skc::dim.withAlpha (0.9f));
+    g.drawText (juce::String (juce::CharPointer_UTF8 ("Drag pours \xc2\xb7 Shift scoops \xc2\xb7 Alt or right-drag stirs \xc2\xb7 Double-click levels \xc2\xb7 Drag a wall to move a crossover")), juce::Rectangle<float> (tk.getX(), 224.0f, tk.getWidth(), 13.0f), juce::Justification::centred, false);
+}
 
+//==============================================================================
+namespace
+{
+    const juce::Colour kTeal (0xff8fd6c4), kLilac (0xffb79cf5), kAmber (0xfff0b36a), kRose (0xffef8fb1);
+    const juce::String kMinus (juce::CharPointer_UTF8 ("\xe2\x88\x92"));
+
+    // the Liquid names as pills across the top of the vessel
+    class LiquidPills : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+    {
+    public:
+        explicit LiquidPills (VesselProcessor& p) : proc (p) { startTimerHz (10); setMouseCursor (juce::MouseCursor::PointingHandCursor); setTooltip ("The liquid the tank is made of: it decides how the water answers."); }
+        void paint (juce::Graphics& g) override
+        {
+            const auto& info = proc.info (pLiquid);
+            const int sel = juce::roundToInt (proc.getParam (pLiquid));
+            g.setFont (skc::sans (12.5f));
+            float x = 0.0f;
+            for (int i = 0; i < info.numChoices; ++i)
+            {
+                const juce::String name = info.choices[i];
+                const float w = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), name) + 26.0f;
+                const juce::Rectangle<float> r (x, 1.0f, w, (float) getHeight() - 2.0f);
+                if (i == sel) { g.setColour (skc::brass); g.fillRoundedRectangle (r, r.getHeight() * 0.5f); g.setColour (juce::Colour (0xff17122a)); }
+                else { g.setColour (juce::Colour (0xff3a3452)); g.drawRoundedRectangle (r.reduced (0.5f), r.getHeight() * 0.5f, 1.0f); g.setColour (skc::text.withAlpha (0.85f)); }
+                g.drawText (name, r, juce::Justification::centred, false);
+                spans[(size_t) i] = { x, x + w }; x += w + 6.0f;
+            }
+        }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (! e.mouseWasClicked()) return;
+            for (int i = 0; i < proc.info (pLiquid).numChoices; ++i)
+                if ((float) e.x >= spans[(size_t) i].first && (float) e.x <= spans[(size_t) i].second)
+                    if (auto* prm = proc.state->getParameter (proc.info (pLiquid).id))
+                    { prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 ((float) i)); prm->endChangeGesture(); }
+        }
+    private:
+        void timerCallback() override { repaint(); }
+        VesselProcessor& proc; std::array<std::pair<float, float>, 8> spans {};
+    };
+
+    // "Bands" and its 32 / 64 switch on one line
+    class BandsRow : public juce::Component
+    {
+    public:
+        explicit BandsRow (VesselProcessor& p) : choice (p, pBands, 2) { addAndMakeVisible (choice); }
+        void resized() override { choice.setBounds (getWidth() - 132, 1, 132, getHeight() - 2); }
+        void paint (juce::Graphics& g) override { g.setColour (skc::text); g.setFont (skc::sans (12.5f)); g.drawText ("Bands", 0, 0, getWidth() - 140, getHeight(), juce::Justification::centredLeft, false); }
+    private:
+        sk::ui::ChoiceGrid choice;
+    };
+
+    // a name over a row of choices (the Heat style)
+    class LabelledChoice : public juce::Component
+    {
+    public:
+        LabelledChoice (VesselProcessor& p, int param, int cols, const juce::String& text) : choice (p, param, cols), label (text) { addAndMakeVisible (choice); }
+        void resized() override { choice.setBounds (0, 18, getWidth(), getHeight() - 18); }
+        void paint (juce::Graphics& g) override { g.setColour (skc::text); g.setFont (skc::sans (12.5f)); g.drawText (label, 0, 0, getWidth(), 16, juce::Justification::centredLeft, false); }
+    private:
+        sk::ui::ChoiceGrid choice; juce::String label;
+    };
+
+    // Hear Change and Level It side by side
+    class ButtonPair : public juce::Component
+    {
+    public:
+        ButtonPair (std::function<void()> hearClick, std::function<void()> levelClick)
+        {
+            hear = std::make_unique<sk::ui::TextButton> ("HEAR CHANGE"); level = std::make_unique<sk::ui::TextButton> ("LEVEL IT");
+            hear->setTooltip ("Play only what Vessel adds or removes (processed minus original)."); level->setTooltip ("Level the liquid back to flat (or double-click the vessel).");
+            hear->onClick = std::move (hearClick); level->onClick = std::move (levelClick);
+            addAndMakeVisible (*hear); addAndMakeVisible (*level);
+        }
+        void resized() override { const int w = (getWidth() - 8) / 2; hear->setBounds (0, 0, w, getHeight()); level->setBounds (w + 8, 0, w, getHeight()); }
+        std::unique_ptr<sk::ui::TextButton> hear, level;
+    };
+
+    // the three zones as tiles: the gain each applies now
+    class ZoneTiles : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+    {
+    public:
+        explicit ZoneTiles (const VesselMap& m) : map (m) { startTimerHz (15); }
+        void paint (juce::Graphics& g) override
+        {
+            static const char* names[3] = { "LOW", "MID", "HIGH" };
+            const juce::Colour cols[3] = { kTeal, kLilac, kAmber };
+            const float w = ((float) getWidth() - 12.0f) / 3.0f;
+            for (int z = 0; z < 3; ++z)
+            {
+                const juce::Rectangle<float> r ((float) z * (w + 6.0f), 0.0f, w, (float) getHeight());
+                g.setColour (juce::Colour (0xff100d1d)); g.fillRoundedRectangle (r, 8.0f);
+                g.setColour (juce::Colour (0xff2d2742)); g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, 1.0f);
+                g.setColour (skc::dim); g.setFont (grimoire::on() ? grimoire::display (12.0f) : skc::title (8.5f).withExtraKerningFactor (0.15f));
+                g.drawText (names[z], r.withHeight (17.0f).translated (0.0f, 3.0f), juce::Justification::centred, false);
+                const float gdb = map.hasView() ? map.currentView().zoneGain[z] : 0.0f;
+                g.setColour (cols[z]); g.setFont (skc::sans (21.0f).boldened());
+                g.drawText ((gdb < -0.05f ? kMinus : juce::String()) + juce::String (std::abs (gdb), 1), r.withTrimmedTop (16.0f).withHeight (26.0f), juce::Justification::centred, false);
+                g.setColour (skc::dim); g.setFont (skc::sans (9.5f));
+                g.drawText ("dB now", r.withTrimmedTop (41.0f).withHeight (12.0f), juce::Justification::centred, false);
+                g.setColour (cols[z]); g.fillRoundedRectangle (r.getX() + 12.0f, r.getBottom() - 8.0f, r.getWidth() - 24.0f, 3.0f, 1.5f);
+            }
+        }
+    private:
+        void timerCallback() override { repaint(); }
+        const VesselMap& map;
+    };
+
+    // "Zone edges 250 Hz . 2.5 kHz (drag the walls)"
+    class EdgesNote : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit EdgesNote (VesselProcessor& p) : proc (p) { startTimerHz (5); }
+        void paint (juce::Graphics& g) override
+        {
+            auto hz = [] (float f) { return f >= 1000.0f ? juce::String (f / 1000.0f, 1) + " kHz" : juce::String (juce::roundToInt (f)) + " Hz"; };
+            g.setColour (skc::dim); g.setFont (grimoire::on() ? grimoire::italic (11.5f) : skc::sans (9.5f));
+            g.drawText ("Zone edges " + hz (proc.getParam (pCross1)) + juce::String (juce::CharPointer_UTF8 (" \xc2\xb7 ")) + hz (proc.getParam (pCross2)) + " (drag the walls)", getLocalBounds(), juce::Justification::centred, false);
+        }
+    private:
+        void timerCallback() override { repaint(); }
+        VesselProcessor& proc;
+    };
+
+    // the Output row under the cards: Mix, Output, Ceiling, the level of each side and the limiter's light
+    class OutputBar : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+    {
+    public:
+        OutputBar (VesselProcessor& p, const VesselMap& m) : map (m), mix (p, pMix, "Mix"), output (p, pOutput, "Output"), ceiling (p, pCeiling, "Ceiling")
+        {
+            for (auto* r : { &mix, &output, &ceiling }) { r->setStacked (true); addAndMakeVisible (*r); }
+            setTooltip ("Output level after the limiter (peak of each side, falling 20 dB a second). The light comes on while the limiter is taking level off.");
+            startTimerHz (30);
+        }
+        void resized() override { mix.setBounds (91, 7, 140, 30); output.setBounds (255, 7, 139, 30); ceiling.setBounds (420, 7, 138, 30); }
+        void paint (juce::Graphics& g) override
+        {
+            const auto r = getLocalBounds().toFloat();
+            g.setColour (juce::Colour (0xff17142a)); g.fillRoundedRectangle (r, 10.0f);
+            g.setColour (juce::Colour (0xff2d2742)); g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+            g.setColour (skc::dim); g.setFont (grimoire::on() ? grimoire::display (13.0f) : skc::title (9.0f).withExtraKerningFactor (0.2f));
+            g.drawText ("OUTPUT", 18, 0, 70, getHeight(), juce::Justification::centredLeft, false);
+            const bool have = map.hasView(); const auto& v = map.currentView();
+            auto fill = [] (float db) { return juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f); };
+            auto dbOf = [] (float lin) { return lin > 1.0e-4f ? juce::Decibels::gainToDecibels (lin) : -100.0f; };
+            g.setColour (skc::dim); g.setFont (skc::sans (10.0f));
+            g.drawText ("L", 584, 8, 12, 12, juce::Justification::centred, false); g.drawText ("R", 584, 22, 12, 12, juce::Justification::centred, false);
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const float y = 10.0f + 14.0f * (float) ch, db = have ? dbOf (ch == 0 ? v.peakL : v.peakR) : -100.0f, bw = 178.0f;
+                g.setColour (juce::Colour (0xff100d1d)); g.fillRoundedRectangle (601.0f, y, bw, 7.0f, 3.5f);
+                g.setColour (db >= -1.0f ? skc::rust : kTeal); g.fillRoundedRectangle (601.0f, y, bw * fill (db), 7.0f, 3.5f);
+            }
+            g.setColour (skc::dim.withAlpha (0.8f)); g.fillRect (601.0f + 178.0f * fill (-6.0f) - 0.5f, 8.0f, 1.0f, 22.0f);
+            const float pk = have ? juce::jmax (v.peakL, v.peakR) : 0.0f;
+            g.setColour (skc::dim); g.setFont (skc::sans (10.0f));
+            g.drawText (pk > 1.0e-3f ? juce::String (juce::roundToInt (juce::Decibels::gainToDecibels (pk))) + " dBFS peak" : juce::String ("- dBFS peak"), 790, 6, 64, 14, juce::Justification::centredRight, false);
+            const bool on = have && v.limGr > 0.1f;
+            g.setColour (on ? skc::rust : juce::Colour (0xff2d2742)); g.fillEllipse (792.0f, 25.0f, 8.0f, 8.0f);
+            g.setColour (on ? skc::text : skc::dim); g.drawText ("LIMITER", 802, 21, 52, 16, juce::Justification::centredLeft, false);
+        }
+    private:
+        void timerCallback() override { repaint(); }
+        const VesselMap& map; sk::ui::Row mix, output, ceiling;
+    };
 }
 
 //==============================================================================
 VesselEditor::VesselEditor (VesselProcessor& p)
     : Editor (p, { "Ves", "sel", "EQ, compressor and transient shaper in one liquid",
-                   "VESSEL", "TONE AND DYNAMICS", { "VESSEL" }, sk::ui::Emblem::gem, 3, "BOOK IV", 4, 4 }),
+                   "VESSEL", "TONE AND DYNAMICS", { "VESSEL" }, sk::ui::Emblem::gem, 3, "", 4, 4, false, 4 }),
       typed (p), map (p)
 {
     setMap (map);
-    setTightRows();   // six rows (or a dial and three) fit a card only at 30 px apart
-    setMatteKnobs();  // the dials: matte black discs in a black ring that carries the arc
+    setTightRows();
+    setPillSliders();   // slim sliders with a small rounded thumb
 
-    // ---- the plate (860 x 212): the two big knobs (Tame / Emphasize on the left, Remove / Add on the right) either side of the vessel, the
-    // Liquid as a row of chips above it, and under the right knob the Hear Change and Level It buttons and the gear
-    const auto arc = sk::ui::arcAccents (skc::brass, 4);   // each card its own tint, an arc of hues round Vessel's lilac
-    {   // the two big knobs take the ends of the arc and glow a little
-        auto* tame = plate (std::make_unique<sk::ui::Knob> (proc, pAmount, juce::String()), { 16, 46, 152, 124 });
-        auto* take = plate (std::make_unique<sk::ui::Knob> (proc, pTake, juce::String()), { 696, 46, 150, 124 });
-        sk::ui::setSigil (tame->slider, 1); sk::ui::setSigil (take->slider, 2);
-        sk::ui::setAccent (*tame, arc.front()); sk::ui::setGlow (*tame, 0.7f);
-        sk::ui::setAccent (*take, arc.back());  sk::ui::setGlow (*take, 0.7f);
-    }
-    plate (std::make_unique<sk::ui::ChoiceGrid> (proc, pLiquid, 7), { 188, 5, 480, 22 });
+    // ---- the plate (860 x 238): the two big dials round the vessel, the Liquid as pills over it, the gear. The map draws the dials' names and values.
     {
-        auto b = std::make_unique<sk::ui::TextButton> ("HEAR CHANGE");
-        b->setTooltip ("Play only what Vessel adds or removes (processed minus original).");
-        b->onClick = [this]
-        {
-            if (auto* prm = typed.state->getParameter (typed.info (pListen).id))
-            {
-                prm->beginChangeGesture();
-                prm->setValueNotifyingHost (typed.getParam (pListen) > 0.5f ? 0.0f : 1.0f);
-                prm->endChangeGesture();
-            }
-        };
-        hearButton = plate (std::move (b), { 694, 176, 88, 24 });
+        auto* tame = plate (std::make_unique<sk::ui::Knob> (proc, pAmount, juce::String()), { 5, 11, 114, 114 });
+        auto* take = plate (std::make_unique<sk::ui::Knob> (proc, pTake, juce::String()), { 741, 11, 114, 114 });
+        tame->setTextShown (false); take->setTextShown (false);
     }
-    {
-        auto b = std::make_unique<sk::ui::TextButton> ("LEVEL IT");
-        b->setTooltip ("Level the liquid back to flat (or double-click the vessel).");
-        b->onClick = [this] { typed.postEvent (evFlatten); };
-        plate (std::move (b), { 786, 176, 62, 24 });
-    }
+    plate (std::make_unique<LiquidPills> (p), { 166, 3, 470, 24 });
     {
         auto gear = std::make_unique<GearButton>();
-        gear->setTooltip ("More: the walls (on / off, height, leak) and lock randomness.");
+        gear->setTooltip ("More: the walls (on / off, height, leak, Extra Wall), Lift Cool Bands and lock randomness.");
         gear->onClick = [this] { openExtras(); };
-        gearButton = plate (std::move (gear), { 822, 12, 22, 22 });
+        gearButton = plate (std::move (gear), { 832, 3, 24, 24 });
     }
-    // the output strip, under the EQ strip: the Ceiling, the output level, the limiter light
-    // (on glass under the vessel and its band strip, not over the liquid)
-    plate (std::make_unique<GlassBack>(), { 182, 177, 506, 30 });
-    plate (std::make_unique<sk::ui::Row> (proc, pCeiling, juce::String()), { 190, 181, 292, 22 });
-    plate (std::make_unique<OutputMeter> (map), { 490, 181, 192, 22 });
 
-    // ---- the four cards (a wide Hand of four: each 208 px, 78 px of picture)
-    const PV pv = [this] (int i) { return typed.getParam (i); };
-    auto art = [this, pv] (int which)
+    // ---- the four cards: flat panels with a coloured dot
+    setModuleCards (true, true);
+    setCardAccents ({ kLilac, kTeal, kAmber, kRose });
+    wideCard (0, "Tone", {}, {});
+    row (0, pThreshold, "Threshold");
+    row (0, pFocus, kParams[pFocus].name);
+    row (0, pSpeed, kParams[pSpeed].name);
+    row (0, pRange, kParams[pRange].name);
+    custom (0, std::make_unique<BandsRow> (p), 30);
+
+    wideCard (0, "Zones", {}, {});
+    custom (0, std::make_unique<ZoneTiles> (map), 58);
+    custom (0, std::make_unique<EdgesNote> (p), 14);
+    row (0, pLow, "Low push");
+    row (0, pMid, "Mid push");
+    row (0, pHigh, "High push");
+
+    wideCard (0, "Dynamics", {}, {});
+    row (0, pDynThresh, "Threshold");
+    row (0, pSquash, kParams[pSquash].name);
+    row (0, pSplash, kParams[pSplash].name);
+    row (0, pPool, kParams[pPool].name);
+    row (0, pHush, kParams[pHush].name);
+    row (0, pLoudness, kParams[pLoudness].name);
+
+    wideCard (0, "Finish", {}, {});
+    row (0, pHeat, kParams[pHeat].name);
+    custom (0, std::make_unique<LabelledChoice> (p, pHeatStyle, 3, "Heat style"), 44);
+    row (0, pSizzle, kParams[pSizzle].name);
+    row (0, pStorm, kParams[pStorm].name);
     {
-        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, pv, which] (juce::Graphics& g, juce::Rectangle<float> box)
+        auto bp = std::make_unique<ButtonPair> ([this]
         {
-            const Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
-            if (which == 0) artTone (g, box, pv, v);
-            else if (which == 1) artZones (g, box, pv, v);
-            else if (which == 2) artDynamics (g, box, pv, v);
-            else artFinish (g, box, pv, v);
-        });
-    };
-
-    setCardAccents (arc);
-    setModuleCards();   // the cards are modules: ribbon title with a wax seal, the live picture, dials, a slider or two, three captioned values along the foot
-    using VS = sk::ui::ValueStrip;
-    wideCard (0, "Tone", "I", art (0));
-    dials (0, { { pFocus, kParams[pFocus].name }, { pSpeed, kParams[pSpeed].name } }, 62, { 3, 4 });
-    row (0, pThreshold, kParams[pThreshold].name);
-    moduleFooter (0, std::make_unique<VS> (typed, std::vector<std::pair<int, juce::String>> { { pRange, "Range" }, { pBands, "Bands" }, { pLift, "Lift cool" } }), VS::kHeight);
-
-    wideCard (0, "Zones", "II", art (1));
-    dials (0, { { pCross1, kParams[pCross1].name }, { pCross2, kParams[pCross2].name } }, 62, { 5, 6 });
-    row (0, pWall3, kParams[pWall3].name);
-    moduleFooter (0, std::make_unique<VS> (typed, std::vector<std::pair<int, juce::String>> { { pLow, "Zone 1" }, { pMid, "Zone 2" }, { pHigh, "Zone 3" } }), VS::kHeight);
-
-    wideCard (0, "Dynamics", "III", art (2));
-    dials (0, { { pSquash, kParams[pSquash].name }, { pSplash, kParams[pSplash].name }, { pPool, kParams[pPool].name } }, 50, { 7, 8, 9 });
-    row (0, pDynThresh, kParams[pDynThresh].name);
-    moduleFooter (0, std::make_unique<VS> (typed, std::vector<std::pair<int, juce::String>> { { pHush, "Hush" }, { pLoudness, "Loudness" } }), VS::kHeight);
-
-    wideCard (0, "Finish", "IV", art (3));
-    sk::ui::setSigil (dial (0, pHeat, kParams[pHeat].name, 58)->slider, 10);
-    choices (0, pHeatStyle, 3, 24);
-    row (0, pOutput, kParams[pOutput].name);
-    moduleFooter (0, std::make_unique<VS> (typed, std::vector<std::pair<int, juce::String>> { { pSizzle, "Sizzle" }, { pStorm, "Storm" }, { pMix, "Mix" } }), VS::kHeight);
+            if (auto* prm = typed.state->getParameter (typed.info (pListen).id))
+            { prm->beginChangeGesture(); prm->setValueNotifyingHost (typed.getParam (pListen) > 0.5f ? 0.0f : 1.0f); prm->endChangeGesture(); }
+        }, [this] { typed.postEvent (evFlatten); });
+        hearButton = bp->hear.get();
+        custom (0, std::move (bp), 30);
+    }
 
     finish();
+    underCards (std::make_unique<OutputBar> (p, map), 42);
 }
+
 
 void VesselEditor::openExtras()
 {
@@ -503,31 +673,6 @@ void VesselEditor::tick()
         hearButton->setToggleState (on, juce::dontSendNotification);
         hearButton->setButtonText (on ? "HEARING CHANGE" : "HEAR CHANGE");
     }
-    // the cards with something going on light up, easing in and out: TONE while the EQ is moving the sound (the hottest band), DYNAMICS while the
-    // limiter takes level off, FINISH with the Storm
-    if (map.hasView())
-    {
-        const auto& v = map.currentView();
-        const float target[4] = { juce::jlimit (0.0f, 1.0f, v.hotDb / 12.0f), 0.0f, v.limGr > 0.1f ? 1.0f : 0.0f, juce::jlimit (0.0f, 1.0f, v.storm) };
-        for (int i = 0; i < 4; ++i)
-        {
-            cardGlow[(size_t) i] += (target[i] - cardGlow[(size_t) i]) * 0.3f;
-            setCardGlow (0, i, cardGlow[(size_t) i] < 0.02f ? 0.0f : cardGlow[(size_t) i]);
-        }
-    }
 }
 
-void VesselEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
-{
-    labels.add ("LIQUID");  values.add (fmt (pLiquid));
-    if (map.hasView())
-    {
-        const auto& v = map.currentView();
-        labels.add ("HOTTEST");
-        if (v.hotDb > 1.0f)
-            values.add ((v.hotHz >= 1000.0f ? juce::String (v.hotHz / 1000.0f, 1) + " kHz" : juce::String (juce::roundToInt (v.hotHz)) + " Hz") + " +" + juce::String (juce::roundToInt (v.hotDb)) + " dB");
-        else values.add ("-");
-    }
-    rightLabel = "HEAT";
-    rightValue = fmt (pHeatStyle);
-}
+void VesselEditor::footer (juce::StringArray&, juce::StringArray&, juce::String&, juce::String&) {}

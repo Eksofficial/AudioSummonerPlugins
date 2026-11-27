@@ -97,6 +97,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Vessel 1.31.0: the window rebuilt to layout W (2026-11-27; drawn on Linux; not heard)
+- Flat panels with a coloured dot (Tone lilac, Zones teal, Dynamics amber, Finish rose), slim pill sliders, the two big Tame / Remove dials either side of the vessel, the Liquid as pills over it, and an Output row under the cards (Mix, Output, Ceiling, L / R level, limiter light). Matte knobs, sigils, summoning circles and the glass strip are gone from this window.
+- Moved, nothing lost: Extra Wall and Lift Cool Bands are in the gear popup. Zone tiles show each zone's gain now.
+- Kit (opt-in, other plugins unchanged): tall-plate layout 4, `setPillSliders`, flat module cards, `Knob::setTextShown`, `underCards`.
+- Still differs from the mock-up: the kit's ornate frame, the book ribbon and the STEREO chip.
+
 ### Vessel 1.30.0: summoning circles behind the modules, cleaner panels (2026-11-27; drawn on Linux; not heard)
 - **Backgrounds:** the spire silhouettes are gone. Each module has a large, faint summoning circle behind its controls: a ring with ticks, a band of 24 runes, an inner ring, a star (a pentagram, a hexagram, two triangles or an octagram, a different one per module) and the diameters, in the module's own colour at low strength, cropped by the panel. The circle is drawn once per size and colour and kept as a picture, so the plate (which redraws 30 times a second) does not redraw it.
 - **Panels:** the matte slate is lifted to the sketch's (a violet slate in Vessel's own hue, a little of each module's colour in it), the header band darker than the body and the ribbon lighter, the value strip darker; the smoke is fainter; the dials in the cards are bigger (62 px for the pairs, 50 for the three, 58 for Heat).

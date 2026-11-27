@@ -3,6 +3,7 @@
 #include "VesselProcessor.h"
 #include "SkUI.h"
 #include <array>
+#include <memory>
 #include <vector>
 
 //==============================================================================
@@ -27,8 +28,8 @@ public:
 
 private:
     void tick() override;
-    juce::Rectangle<float> tank() const { return { 188.0f, 30.0f, 480.0f, 88.0f }; }
-    juce::Rectangle<float> strip() const { return { 188.0f, 128.0f, 480.0f, 38.0f }; }
+    juce::Rectangle<float> tank() const { return { 166.0f, 24.0f, 528.0f, 121.0f }; }
+    juce::Rectangle<float> strip() const { return { 166.0f, 166.0f, 528.0f, 42.0f }; }
     float xToUnit (float x) const { return juce::jlimit (0.0f, 1.0f, (x - tank().getX()) / tank().getWidth()); }
 
     VesselProcessor& typed;

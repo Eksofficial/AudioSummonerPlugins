@@ -502,6 +502,8 @@ namespace sk::ui
         g.setColour (col); g.strokePath (p, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
     inline bool& matteKnobs() { static bool on = false; return on; }
+    // Opt-in (Editor::setPillSliders): sliders are a slim dark track with a filled part and a small rounded thumb (no diamond).
+    inline bool& pillSliders() { static bool on = false; return on; }
 
     inline void matteKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot, juce::Colour accent, float glow, int sigil = 0)
     {
@@ -846,6 +848,17 @@ namespace sk::ui
             tac.detents ((float) s.valueToProportionOfLength (s.getValue()), s.isMouseButtonDown());
             sk::tactile::drawDetents (g, tac, (float) x, (float) (x + w), cy, skc::dim, ac.brighter (0.3f));
             const float lift = tac.bump * 2.2f;
+            if (pillSliders())
+            {
+                const auto rg = s.getRange(); float from0 = minPos; if (rg.getStart() < 0.0 && rg.getEnd() > 0.0) from0 = (float) s.getPositionOfValue (0.0);
+                g.setColour (juce::Colour (0xff2a2540)); g.fillRoundedRectangle ((float) x, cy - 2.0f, (float) w, 4.0f, 2.0f);
+                g.setColour (s.isMouseOverOrDragging() ? ac.brighter (0.15f) : ac); g.fillRoundedRectangle (juce::jmin (from0, sliderPos), cy - 2.0f, std::abs (sliderPos - from0), 4.0f, 2.0f);
+                const auto th = juce::Rectangle<float> (9.0f, 17.0f).withCentre ({ sliderPos, cy - lift });
+                g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (th.translated (0.0f, 1.2f), 4.0f);
+                g.setColour (ac.interpolatedWith (juce::Colours::white, 0.55f)); g.fillRoundedRectangle (th, 4.0f);
+                g.setColour (ac.withAlpha (0.6f)); g.drawRoundedRectangle (th, 4.0f, 1.0f);
+                return;
+            }
             if (skc::codex)
             {
                 // Batch II: a hairline track, a gilt fill and a diamond thumb
@@ -1540,14 +1553,17 @@ namespace sk::ui
         }
         void mouseUp (const juce::MouseEvent& e) override
         {
-            if (e.y >= getHeight() - 18 && e.mouseWasClicked())
+            if (showText && e.y >= getHeight() - 18 && e.mouseWasClicked())
                 sk::motion::typeValue (*this, slider, skc::tr (label), [this] (double v) { return juce::String (v, info.decimals); });
         }
 
-        void resized() override { slider.setBounds (getLocalBounds().withTrimmedTop (5).withHeight (getHeight() - 38).reduced (4, 0)); }
+        // opt-in: no label and no value under the dial (the plugin draws them itself): the dial takes the whole component
+        void setTextShown (bool on) { showText = on; resized(); repaint(); }
+        void resized() override { slider.setBounds (showText ? getLocalBounds().withTrimmedTop (5).withHeight (getHeight() - 38).reduced (4, 0) : getLocalBounds()); }
 
         void paint (juce::Graphics& g) override
         {
+            if (! showText) return;
             const auto b = getLocalBounds();
             g.setColour (skc::text);
             g.setFont (grimoire::on() ? grimoire::display (14.0f) : skc::title (10.5f));
@@ -1597,6 +1613,7 @@ namespace sk::ui
         std::unique_ptr<juce::SliderParameterAttachment> attachment;
         SkProcessorBase& linkProc;
         int linkIndex = 0;
+        bool showText = true;
         float linkOff = 0.0f;
         LinkRing linkRing;
         sk::anim::ValueTick vtick { *this };
@@ -1878,11 +1895,11 @@ namespace sk::ui
     {
     public:
         // module cards: a lit seal wavers like a candle, so the header bands of the lit cards are redrawn a few times a second
-        void setModuleStyle (bool on) { moduleStyle = on; if (on) startTimerHz (8); else stopTimer(); }
+        void setModuleStyle (bool on, bool flat = false) { moduleStyle = on; flatStyle = flat; if (on && ! flat) startTimerHz (8); else stopTimer(); }
         ~Page() override { stopTimer(); }
         void addHeading (const juce::String& text, int y) { headings.push_back ({ text, y }); }
         int cursor = 0;
-        bool moduleStyle = false;   // opt-in (Editor::setModuleCards): the cards are drawn as modules (drawModuleBody and drawModuleHeader)
+        bool moduleStyle = false, flatStyle = false;   // opt-in (Editor::setModuleCards): the cards are drawn as modules (drawModuleBody and drawModuleHeader)
 
         // The Hand frame: every heading starts a card that runs to the next one
         void startCard (const juce::String& name, int y, int headerH = 26) { endCard (y); cards.push_back ({ name, y, -1, headerH, 0, -1 }); }
@@ -1956,8 +1973,22 @@ namespace sk::ui
 
         void timerCallback() override { for (const auto& c : cards) if (c.poster && c.glow > 0.35f) repaint (c.x, c.y0, c.w, 42); }
 
+        // a flat card (Editor::setModuleCards (true, true)): a dark rounded panel with a thin border and, at the top, a dot in the card's colour and its name
+        void paintFlat (juce::Graphics& g, const Card& c)
+        {
+            const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (1.0f);
+            const juce::Colour dot = c.accent.isTransparent() ? skc::brass : c.accent;
+            g.setColour (skc::bg.interpolatedWith (juce::Colour (0xff1c1830), 0.85f)); g.fillRoundedRectangle (r, 10.0f);
+            g.setColour (juce::Colour (0xff2d2742)); g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
+            g.setColour (dot); g.fillEllipse (r.getX() + 14.0f, r.getY() + 17.0f, 13.0f, 13.0f);
+            g.setColour (dot.withAlpha (0.20f)); g.fillEllipse (r.getX() + 11.0f, r.getY() + 14.0f, 19.0f, 19.0f);
+            g.setColour (skc::text); g.setFont (grimoire::on() ? grimoire::display (17.0f) : skc::title (12.0f).withExtraKerningFactor (0.1f));
+            g.drawText (skc::tr (c.name).toUpperCase(), juce::Rectangle<float> (r.getX() + 36.0f, r.getY() + 8.0f, r.getWidth() - 44.0f, 30.0f), juce::Justification::centredLeft, false);
+        }
+
         void paintModule (juce::Graphics& g, const Card& c, int number)
         {
+            if (flatStyle) { paintFlat (g, c); return; }
             const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (1.0f);
             const juce::Colour ac = c.accent.isTransparent() ? skc::brass : c.accent;
             if (c.glow > 0.0f) { juce::Path p; p.addRoundedRectangle (r, 14.0f); for (int k = 5; k >= 1; --k) { g.setColour (ac.withAlpha (0.035f * c.glow)); g.strokePath (p, juce::PathStrokeType (3.0f * (float) k + 1.0f)); } }
@@ -2413,7 +2444,8 @@ namespace sk::ui
         bool widePage = false;
         // Opt-in (frame 3): more layouts, as an id. 0 = the wide Hand, (1 was the Rite Hand, deleted 2026-11-24), 2 = the Triptych (a left panel, a centre
         // scene and a right panel, `side()` and `side2()`, and a drawer of cards under them), 3 = the Tome (a left page that is the scene, a right page
-        // of chapters (the tabs, with cards) and, under them, a margin (`side()`) that stays whatever the chapter).
+        // of chapters (the tabs, with cards) and, under them, a margin (`side()`) that stays whatever the chapter), 4 = the tall plate (860 x 238) with shorter
+        // cards (242 px) under it and a 42 px row for the plugin's own bar at the foot (Vessel).
         int layout = 0;
         // Opt-in (the Hand frames): the smallest the window may be dragged to, as a share of its design size. 0.7 (the default) is the kit's old limit; a plugin
         // whose text is too small at 0.7 can raise it (0.85 keeps the smallest text at 11 px or more).
@@ -2560,9 +2592,17 @@ namespace sk::ui
         void setTightRows (bool on = true) { tightRows = on; }
         // Opt-in (the editor's constructor): the dials are drawn as matte black raised discs in a black ring that carries the value arc (see matteKnob).
         void setMatteKnobs (bool on = true) { matteKnobs() = on; }
+        void setPillSliders (bool on = true) { pillSliders() = on; }
         // Opt-in (call before the first card): the cards are modules (a ribbon title with a wax seal, smoke, spires, grain, gilt corners). The card's subtitle is
         // its numeral ("I"), its name the title; no picture, no name along the foot. moduleFooter puts a ValueStrip along the foot of the last card.
-        void setModuleCards (bool on = true) { moduleCards = on; }
+        // Opt-in (layout 4): a strip under the row of cards, inside the first page, h px tall
+        template <class C>
+        C* underCards (std::unique_ptr<C> c, int h)
+        {
+            underStrip = c.get(); underH = h; pages[0].addAndMakeVisible (*c);
+            auto* raw = c.get(); owned.push_back (std::unique_ptr<juce::Component> (c.release())); layoutAll(); return raw;
+        }
+        void setModuleCards (bool on = true, bool flat = false) { moduleCards = on; flatCards = on && flat; }
         template <class C>
         C* moduleFooter (int page, std::unique_ptr<C> c, int h)
         {
@@ -2586,8 +2626,8 @@ namespace sk::ui
             const int w = unit * span + kPosterGap * (span - 1);
             cu.x = cu.count * (unit + kPosterGap);
             cu.w = w;
-            cu.y = moduleCards ? (art ? 98 : 50) : (art ? 74 : 34);
-            pages[(size_t) page].setModuleStyle (moduleCards);
+            cu.y = moduleCards ? (flatCards ? 46 : (art ? 98 : 50)) : (art ? 74 : 34);
+            pages[(size_t) page].setModuleStyle (moduleCards, flatCards);
             cu.idx = cu.count;
             cu.accent = cu.idx < (int) cardAccents.size() ? cardAccents[(size_t) cu.idx] : juce::Colour();
             cu.count += span;
@@ -2616,7 +2656,7 @@ namespace sk::ui
         {
             auto& cu = posterCur[(size_t) page];
             auto k = std::make_unique<Knob> (proc, param, label);
-            if (! cu.accent.isTransparent()) { setAccent (*k, cu.accent); setGlow (*k, kGlowBase); cardKids.push_back ({ page, cu.idx, k.get() }); }
+            if (! cu.accent.isTransparent() && ! flatCards) { setAccent (*k, cu.accent); setGlow (*k, kGlowBase); cardKids.push_back ({ page, cu.idx, k.get() }); }
             const int h = diameter + 40;
             k->setBounds (cu.x + 10, cu.y + 2, cu.w - 20, h);
             pages[(size_t) page].addAndMakeVisible (*k);
@@ -2635,7 +2675,7 @@ namespace sk::ui
             {
                 auto k = std::make_unique<Knob> (proc, items[(size_t) i].first, items[(size_t) i].second);
                 if (i < (int) sigils.size()) setSigil (k->slider, sigils[(size_t) i]);
-                if (! cu.accent.isTransparent()) { setAccent (*k, cu.accent); setGlow (*k, kGlowBase); cardKids.push_back ({ page, cu.idx, k.get() }); }
+                if (! cu.accent.isTransparent() && ! flatCards) { setAccent (*k, cu.accent); setGlow (*k, kGlowBase); cardKids.push_back ({ page, cu.idx, k.get() }); }
                 k->setBounds (cu.x + 10 + cw * i / n, cu.y + 2, cw / n, h);
                 pages[(size_t) page].addAndMakeVisible (*k);
                 posterOwned.push_back (std::move (k));
@@ -2794,6 +2834,7 @@ namespace sk::ui
         }
 
     protected:
+        virtual void afterResized() {}
         // Per-plugin hooks
         virtual void tick() {}
         virtual void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
@@ -2818,7 +2859,7 @@ namespace sk::ui
                 else if (auto* n = dynamic_cast<Note*> (c.get())) { hh = n->heightFor (cu.w - 20); adv = hh + 4; }
                 c->setBounds (cu.x + 10, cu.y, cu.w - 20, hh);
                 pg.addAndMakeVisible (*c);
-                if (! cu.accent.isTransparent()) { setAccent (*c, cu.accent); setGlow (*c, kGlowBase); cardKids.push_back ({ page, cu.idx, c.get() }); }
+                if (! cu.accent.isTransparent() && ! flatCards) { setAccent (*c, cu.accent); setGlow (*c, kGlowBase); cardKids.push_back ({ page, cu.idx, c.get() }); }
                 cu.y += adv;
                 auto* raw = c.get();
                 owned.push_back (std::unique_ptr<juce::Component> (c.release()));
@@ -3018,7 +3059,9 @@ namespace sk::ui
                 for (auto* c : p.getChildren()) c->repaint();
         }
 
-        void resized() override
+        void resized() override { layoutAll(); afterResized(); }
+
+        void layoutAll()
         {
             ambient.setBounds (getLocalBounds());
             ambient.setGlow (skc::codex ? juce::Point<float> (42.0f, 33.0f) : juce::Point<float> (33.0f, 30.0f), 44.0f);
@@ -3048,7 +3091,8 @@ namespace sk::ui
                     tabs[(size_t) i]->setBounds (rowRect().getX() + i * tabW, posterY() - 2, tabW, 22);
                 }
                 for (auto& page : pages)
-                    page.setBounds (rowRect().getX(), posterY() + th, rowRect().getWidth(), posterPageH());
+                    page.setBounds (rowRect().getX(), posterY() + th, rowRect().getWidth(), posterPageH() + (underStrip != nullptr ? underH + 4 : 0));
+                if (underStrip != nullptr) underStrip->setBounds (0, posterPageH() + 4, rowRect().getWidth(), underH);
                 return;
             }
 
@@ -3197,7 +3241,7 @@ namespace sk::ui
             if (skc::wideHand)
             {
                 bookCorners (g, sceneRect().toFloat().expanded (3.0f), skc::brass.withAlpha (0.75f), 14.0f, 1.4f);   // the plate's gilt corners
-                if (layoutId() >= 2)   // the side plate(s) beside the scene card (the Tome's margin under its page of cards)
+                if (layoutId() == 2 || layoutId() == 3)   // the side plate(s) beside the scene card (the Tome's margin under its page of cards)
                 {
                     juce::Rectangle<int> plates[2] = { sideRect(), side2Rect() };
                     for (int i = 0; i < (layoutId() == 2 ? 2 : 1); ++i)
@@ -3377,7 +3421,7 @@ namespace sk::ui
         struct PosterCur { int x = 0, w = 0, y = 0, count = 0, idx = 0; juce::Colour accent; };
         struct CardKid { int page, card; juce::Component* c; };
         std::vector<CardKid> cardKids;
-        bool moduleCards = false;
+        bool moduleCards = false, flatCards = false;
         static constexpr float kGlowBase = 0.6f;   // the glow every dial and slider of a tinted card has at rest; a lit card takes it to 1
         std::vector<juce::Colour> cardAccents;
         std::array<PosterCur, maxTabs> posterCur;
@@ -3388,7 +3432,7 @@ namespace sk::ui
         int layoutId() const { return ! skc::wideHand ? 0 : spec.layout; }
         juce::Rectangle<int> sceneRect() const
         {
-            switch (layoutId()) { case 2: return { 240, 62, 420, 332 }; case 3: return { 20, 62, 426, 526 }; default: return plateRect; }
+            switch (layoutId()) { case 2: return { 240, 62, 420, 332 }; case 3: return { 20, 62, 426, 526 }; case 4: return { 20, 62, 860, 238 }; default: return plateRect; }
         }
         juce::Rectangle<int> sideRect() const   // the first side plate (the margin of the Tome)
         {
@@ -3399,11 +3443,12 @@ namespace sk::ui
         {
             return layoutId() == 3 ? juce::Rectangle<int> (454, 62, 426, 326) : plateRect;
         }
-        int posterY() const { switch (layoutId()) { case 2: return 402; case 3: return 64; default: return kPosterY; } }
-        int posterH() const { switch (layoutId()) { case 2: return 186; case 3: return 324; default: return kPosterH; } }
+        int posterY() const { switch (layoutId()) { case 2: return 402; case 3: return 64; case 4: return 306; default: return kPosterY; } }
+        int posterH() const { switch (layoutId()) { case 2: return 186; case 3: return 324; case 4: return 242; default: return kPosterH; } }
         std::vector<std::unique_ptr<Knob>> knobs;
         std::vector<std::unique_ptr<juce::Component>> owned;
         bool tightRows = false, tabsHidden = false;
+        juce::Component* underStrip = nullptr; int underH = 0;
         std::vector<juce::Component*> plateKids;   // plate() widgets (children of the map)
         std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;
         Row* lfeRow = nullptr;
