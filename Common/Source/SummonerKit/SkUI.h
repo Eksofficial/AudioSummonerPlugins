@@ -1636,9 +1636,23 @@ namespace sk::ui
         {
             const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (3.0f, 3.0f);
             skc::softPanel (g, r, skc::softRadius);
+            // the Roman number at the top, engraved (a lit lower edge, the letters set in), between two pips as in the Books
+            {
+                const bool gr = grimoire::on();
+                const juce::Font nf = gr ? grimoire::display (14.0f) : skc::title (11.0f);
+                const auto num = romanNumeral (number);
+                const float nw = juce::GlyphArrangement::getStringWidth (nf, num), cx = r.getCentreX(), ny = r.getY() + 15.0f;
+                const juce::Rectangle<float> tb (cx - 40.0f, ny - 9.0f, 80.0f, 18.0f);
+                bookPip (g, { cx - nw * 0.5f - 11.0f, ny }, 6.0f, skc::brass.withAlpha (0.8f));
+                bookPip (g, { cx + nw * 0.5f + 11.0f, ny }, 6.0f, skc::brass.withAlpha (0.8f));
+                g.setFont (nf);
+                g.setColour (juce::Colours::white.withAlpha (0.13f)); g.drawText (num, tb.translated (0.0f, 1.0f), juce::Justification::centred, false);
+                g.setColour (juce::Colours::black.withAlpha (0.55f)); g.drawText (num, tb.translated (0.0f, -0.6f), juce::Justification::centred, false);
+                g.setColour (skc::brass.darker (0.15f)); g.drawText (num, tb, juce::Justification::centred, false);
+            }
             if (c.art)
             {
-                const auto box = juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 12.0f, r.getWidth() - 24.0f, 52.0f);
+                const auto box = juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 28.0f, r.getWidth() - 24.0f, 44.0f);
                 const float ir = skc::softRadius * 0.6f;
                 skc::softInset (g, box, ir);
                 juce::Graphics::ScopedSaveState ss (g);
@@ -1647,18 +1661,9 @@ namespace sk::ui
                 if (skc::softPlate) skc::softTexture (g, box, skc::bookNo);
                 c.art (g, box);
             }
-            if (skc::softPlate)
-            {
-                // the card's number in a small round badge, in the accent (the Books' numbering, kept)
-                const juce::Rectangle<float> nb (r.getX() + 12.0f, r.getBottom() - 38.0f, 20.0f, 20.0f);
-                g.setColour (skc::bg.withAlpha (0.8f)); g.fillEllipse (nb);
-                g.setColour (skc::brass.withAlpha (0.7f)); g.drawEllipse (nb.reduced (0.5f), 1.0f);
-                g.setColour (skc::brass); g.setFont (skc::sans (8.5f, true));
-                g.drawText (romanNumeral (number), nb, juce::Justification::centred, false);
-            }
             g.setColour (skc::text);
             g.setFont (skc::sans (11.0f).withExtraKerningFactor (0.14f));
-            g.drawFittedText (skc::softTheme == 1 ? skc::tr (c.name).toLowerCase() : skc::tr (c.name).toUpperCase(), juce::Rectangle<float> (r.getX() + 8.0f, r.getBottom() - 36.0f, r.getWidth() - 16.0f, 16.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            g.drawFittedText (skc::softTheme >= 1 ? skc::tr (c.name).toLowerCase() : skc::tr (c.name).toUpperCase(), juce::Rectangle<float> (r.getX() + 8.0f, r.getBottom() - 36.0f, r.getWidth() - 16.0f, 16.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
             g.setColour (skc::dim);
             g.setFont (skc::sans (9.0f));
             g.drawFittedText (skc::tr (c.sub), juce::Rectangle<float> (r.getX() + 8.0f, r.getBottom() - 20.0f, r.getWidth() - 16.0f, 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
