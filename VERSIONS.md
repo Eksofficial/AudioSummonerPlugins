@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 1.9.1 | Castbound | 1.15.3 |
 | Matterize | 1.7.2 | Leviathan | 1.13.3 |
 | Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.16.3 | Lich | 1.23.0 |
+| Beastiary | 1.16.3 | Lich | 1.23.1 |
 | Siegecraft | 2.5.3 |  |  |
 | Haunt | 1.4.1 | Portal | 1.18.2 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.25.0 |
+| | | Vessel | 1.25.1 |
 | | | Exorcist | 1.6.3 |
 | | | Herald | 1.4.3 |
 | | | Coven | 1.7.3 |
@@ -330,6 +330,9 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Tactile controls for the standalones: Masonry 1.14.0, Hollow 1.13.0, Apothecary 1.4.0, Pan71 1.7.0, Atlas 1.8.0, Loudmark 1.6.0, DownmixCheck 1.5.0, Upmix71 1.7.0, Scribe 1.3.0, Matterize 1.6.0, Warband 1.8.0 (2026-11-24; compiled and drawn on Linux, not heard)
 - The same three touches as the kit plugins (`SkTactile.h`), in each plugin's own colours: ten detents on the mini sliders (Warband's sliders too), a few runes off a dial held at its maximum (`FabKnob`, Matterize's knobs), four corner runes on the text buttons (the runes only in the Grimoire style; Classic keeps just the detents). The pill switches, segmented switches and Matterize's power button are left as they are. QuickSolo71 has no sliders, dials or buttons of this kind and is unchanged.
+
+### Lich 1.23.1 and Vessel 1.25.1: their own colours again (2026-11-27; compiled and drawn on Linux)
+- The soft skin's charcoal theme now takes the plugin's own accent instead of coral: Lich's vermilion red and Vessel's lilac (the dark-red / purple display tint follows it). Kit: `skc::softTheme` 1 reads `skc::grimoireAccent()`.
 
 ### Lich 1.23.0: coral theme, like Vessel (2026-11-27; compiled and drawn on Linux, not used with a mouse)
 - Lich takes the soft skin's coral-on-charcoal theme (the blue one is gone): small-cornered panels, lower-case card names (voice, rot, output, spell), the scene standing in a dark-red display with the chevron texture, coral accents.

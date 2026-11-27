@@ -277,7 +277,7 @@ void VesselMap::paint (juce::Graphics& g)
             skc::softInset (g, scr, 10.0f);
             juce::Graphics::ScopedSaveState ss (g);
             juce::Path clip; clip.addRoundedRectangle (scr.reduced (1.0f), 9.0f); g.reduceClipRegion (clip);
-            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a2324), scr.getCentreX(), scr.getCentreY(), juce::Colour (0xff1c1213), scr.getX(), scr.getY(), true));
+            g.setGradientFill (juce::ColourGradient (skc::bg.interpolatedWith (skc::brass, 0.24f), scr.getCentreX(), scr.getCentreY(), skc::bg.interpolatedWith (skc::brass, 0.07f), scr.getX(), scr.getY(), true));
             g.fillRect (scr);
             g.setColour (skc::brass.withAlpha (0.07f));
             for (float x = scr.getX() - 200.0f; x < scr.getRight(); x += 14.0f) { g.drawLine (x, scr.getBottom(), x + 200.0f, scr.getY(), 1.0f); g.drawLine (x + 200.0f, scr.getBottom(), x, scr.getY(), 1.0f); }

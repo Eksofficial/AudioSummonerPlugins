@@ -56,7 +56,7 @@ namespace skc
     inline bool wideHand = false;
     // Opt-in (a plugin sets it before its editor opens): the soft skin, matt dark-grey rounded panels with dark inset screens and one accent glow (Lich).
     inline bool soft = false;
-    inline int softTheme = 0;       // 0 = cool blue on grey (Lich), 1 = coral on charcoal slate (Vessel)
+    inline int softTheme = 0;       // 0 = cool blue on grey, 1 = charcoal slate in the plugin's own accent (Lich red, Vessel lilac)
     inline float softRadius = 24.0f;   // how round the soft panels are
     inline int bookNo = 2;
 
@@ -85,8 +85,9 @@ namespace skc
         {
             bg = juce::Colour (0xff131519); panel = juce::Colour (0xff1f2328); mapBg = juce::Colour (0xff1f2328); border = juce::Colour (0xff2e343b);
             line = juce::Colour (0xff343b43); text = juce::Colour (0xffd9dde2); dim = juce::Colour (0xff7d848c);
-            brass = juce::Colour (0xffee6e5a); alert = juce::Colour (0xffff8a76); steel = juce::Colour (0xff9aa1ab); rust = juce::Colour (0xffee6e5a);
-            tree = juce::Colour (0xff2a2f35); spark = juce::Colour (0xffffc2b4); menuBg = juce::Colour (0xff1a1d21); menuHi = juce::Colour (0xff3a2a29);
+            const auto& ac = grimoireAccent();   // the plugin's own colour (Lich's red, Vessel's lilac)
+            brass = ac.accent; alert = ac.accentHi; steel = juce::Colour (0xff9aa1ab); rust = ac.accent;
+            tree = juce::Colour (0xff2a2f35); spark = ac.accentHi.brighter (0.4f); menuBg = juce::Colour (0xff1a1d21); menuHi = juce::Colour (0xff3a2a29);
             return;
         }
         if (soft)

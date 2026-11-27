@@ -422,7 +422,7 @@ void LichMap::paint (juce::Graphics& g)
         if (skc::soft) { juce::Path clip; clip.addRoundedRectangle (sceneRect.toFloat().reduced (0.0f, 8.0f), 10.0f); g.reduceClipRegion (clip);
                       // the scene stands in a dark-red display with a faint chevron texture (as Vessel's)
                       const auto sr = sceneRect.toFloat();
-                      g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a2324), sr.getCentreX(), sr.getCentreY(), juce::Colour (0xff1c1213), sr.getX(), sr.getY(), true));
+                      g.setGradientFill (juce::ColourGradient (skc::bg.interpolatedWith (skc::brass, 0.24f), sr.getCentreX(), sr.getCentreY(), skc::bg.interpolatedWith (skc::brass, 0.07f), sr.getX(), sr.getY(), true));
                       g.fillRect (sr);
                       g.setColour (skc::brass.withAlpha (0.07f));
                       for (float x = sr.getX() - 200.0f; x < sr.getRight(); x += 14.0f) { g.drawLine (x, sr.getBottom(), x + 200.0f, sr.getY(), 1.0f); g.drawLine (x + 200.0f, sr.getBottom(), x, sr.getY(), 1.0f); } }
