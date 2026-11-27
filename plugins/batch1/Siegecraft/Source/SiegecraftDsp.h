@@ -62,7 +62,7 @@ namespace sgc
         //======================================================================
         void prepare (double sampleRate)
         {
-            sr = sampleRate;
+            sr = sampleRate; revPrimed = false;
             cap = (int) (kSlotSeconds * sr);
             mAudio.assign ((size_t) SLOTS * (size_t) cap, 0.0f);
             mMeta.assign ((size_t) SLOTS * 3, 0.0f);
@@ -194,7 +194,8 @@ namespace sgc
             fromInput = v[pFromInput] > 0.5f;
             forge.setOn (fromInput);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
-            reverb.set (1.8, v[pDecay], 7500.0 - 4500.0 * air, 1.0);
+            decayTgt = v[pDecay]; dampTgt = 7500.0 - 4500.0 * air;   // the tail's decay and damping glide to a new setting (process ())
+            if (! revPrimed) { decayNow = decayTgt; dampNow = dampTgt; dryNow = dryAmt; reverb.set (1.8, decayNow, dampNow, 1.0); revPrimed = true; }
             const double occAmt = std::min (1.5, std::min (1.0, meanDist / 300.0) * 0.8 + 0.75 * haze);   // Warband's occlusion: a far army is dull and set back
             for (auto& o : occ) o.set (sr, occAmt, 2400.0);
             for (auto& o : occE) o.set (sr, occAmt, 2400.0);
@@ -204,6 +205,15 @@ namespace sgc
         //======================================================================
         inline void process (double inL, double inR, double* out)
         {
+            if (++revTick >= 32)   // the reverb's decay and damping glide to a new setting (about 20 ms a step in 32-sample steps)
+            {
+                revTick = 0;
+                if (std::abs (decayTgt - decayNow) > 1.0e-5 || std::abs (dampTgt - dampNow) > 1.0e-2)
+                {
+                    decayNow += (decayTgt - decayNow) * 0.03; dampNow += (dampTgt - dampNow) * 0.03;
+                    reverb.set (1.8, decayNow, dampNow, 1.0);
+                }
+            }
             // your input builds the banks (the empty slots, and renews what it built)
             if ((int) mAudio.size() >= SLOTS * cap && (int) mMeta.size() >= SLOTS * 3)
                 forge.process (0.5 * (inL + inR), mAudio.data(), mMeta.data(), [this] (int s)
@@ -250,8 +260,9 @@ namespace sgc
             double rl = 0.0, rr = 0.0, lines[8];
             reverb.processMulti (rev - revHp.process (rev), lines, rl, rr);
             spatial.reverb (bus, lines, rl, rr);
-            bus.dryL = inL * dryAmt;
-            bus.dryR = inR * dryAmt;
+            dryNow += (dryAmt - dryNow) * 0.003;   // about 7 ms
+            bus.dryL = inL * dryNow;
+            bus.dryR = inR * dryNow;
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
         }
@@ -1096,6 +1107,8 @@ namespace sgc
         int phaseNow = phMelee, prevPhase = phMelee, drumStep = 0;
         double drumT = 0.0, drumPulse = 0.0, hornPulse = 0.0, hornTimer = 8.0, roarBoost = 0.0;
         double levelLin = 1.0, dryAmt = 0.0, surge = 0.5, iNow = 0.5;
+        double decayTgt = 2.2, decayNow = 2.2, dampTgt = 6000.0, dampNow = 6000.0, dryNow = 0.0;   // glided to (a jump in the reverb's feedback or in the dry level steps the sound)
+        bool revPrimed = false; int revTick = 0;
         sk::Forge forge;
         bool fromInput = true;
     };

@@ -7,6 +7,8 @@ struct OrbitTraits
 {
     using Dsp  = orb::Dsp;
     using View = orb::Dsp::View;
+    static constexpr bool kSnapToggles = true;     // toggles hold 0 or 1 (a host writing 0.26 no longer breaks a state restore; see SkProcessor.h)
+    static constexpr bool kSanitizeInput = true;   // a NaN or infinite input sample counts as silence; the engine restarts if its output goes non-finite
     static constexpr int kNumParams = orb::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr bool kAllLayouts = true;   // quad, 5.0, 5.1, 7.1 (and the rest, passed through): channels placed by type

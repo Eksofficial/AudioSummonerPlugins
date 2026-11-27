@@ -271,14 +271,6 @@ namespace
         g.drawText (juce::String (kSpaces[sp]).toUpperCase() + (haunt > 0 ? "  -  " + juce::String (kHaunts[haunt]).toUpperCase() : juce::String()),
                     juce::Rectangle<float> (r.getX() + 4.0f, r.getY() + 1.0f, r.getWidth() - 8.0f, 12.0f), juce::Justification::centredLeft, false);
     }
-
-    double rmsOf (const std::vector<float>& L, const std::vector<float>& R, size_t n)
-    {
-        n = std::min ({ n, L.size(), R.size() });
-        double s = 0.0;
-        for (size_t i = 0; i < n; ++i) s += (double) L[i] * L[i] + (double) R[i] * R[i];
-        return std::sqrt (s / (double) std::max<size_t> (1, n * 2));
-    }
 }
 
 juce::AudioProcessorEditor* FarcallTraits::createEditor (sk::SkProcessorBase& p)

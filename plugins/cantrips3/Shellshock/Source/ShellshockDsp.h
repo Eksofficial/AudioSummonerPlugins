@@ -41,7 +41,7 @@ namespace shk
         //======================================================================
         void prepare (double sampleRate)
         {
-            sr = sampleRate;
+            sr = sampleRate; mixPrimed = false;
             D = std::max (8, (int) std::lround (0.010 * sr));
             wL.init (D + (int) (0.12 * sr)); wR.init (D + (int) (0.12 * sr));
             hitEnv.set (sr, 0.0005, 0.06);
@@ -101,7 +101,7 @@ namespace shk
             dirty = false;
             if (v[pSeed] != prm[pSeed]) rng.seed (hash ((uint32_t) v[pSeed] * 2654435761u + 11u));
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
-            mix = v[pMix] * 0.01;
+            mix = v[pMix] * 0.01; if (! mixPrimed) { mixS = mix; mixPrimed = true; }
             tOut = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             effect = clampi ((int) std::lround (v[pEffect]), 0, 4);
@@ -162,7 +162,8 @@ namespace shk
             if (bodyOn) body (bl, br);
 
             const double wl = xl + bl, wr = xr + br;
-            const double zl = (1.0 - mix) * dryL + mix * wl, zr = (1.0 - mix) * dryR + mix * wr;
+            mixS += (mix - mixS) * 0.0033;   // Mix glides to a new setting (about 7 ms)
+            const double zl = (1.0 - mixS) * dryL + mixS * wl, zr = (1.0 - mixS) * dryR + mixS * wr;
             outG += (tOut - outG) * (1.0 - cOut);
             double io[2] = { zl * outG, zr * outG };
             limiter.process (io, 2);
@@ -482,6 +483,7 @@ namespace shk
         sk::Limiter limiter;
         std::array<Biquad, 2> lp1, lp2, hp, brBp;   // (brBp: [0] used, [1] spare)
         int effect = 0;
+        double mixS = 1.0; bool mixPrimed = false;
         double mix = 1.0, tOut = 1.0, outG = 1.0, cOut = 0.99;
 
         // state

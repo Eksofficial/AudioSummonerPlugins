@@ -264,7 +264,8 @@ namespace bst
 
                 c.lvl += (c.tLvl - c.lvl) * 0.003;
                 sk::approach (c.cur, c.tgt, 0.003, nv);
-                v *= c.lvl * c.gain * (1.0 - c.duck);
+                c.duckS += (c.duck - c.duckS) * 0.015;   // the duck is set every 32 samples: followed per sample (about 1.4 ms) it no longer steps the sound
+                v *= c.lvl * c.gain * (1.0 - c.duckS);
                 if (bin) c.obj.process (v, 1.0, bus.earL, bus.earR);   // straight to the ears, exactly where it is
                 else bus.add (v, c.cur);
                 rev  += v * c.send;
@@ -318,7 +319,7 @@ namespace bst
             double x = 0, y = 10, tx = 0, ty = 10, phase = 0, wTimer = 0, wx = 0, wy = 10;
             // voice
             sk::Shifter sh;
-            double delay = 0, delayStep = 0, duck = 0, gain = 0, baseCents = 0, lfoPh = 0, lfoInc = 0;
+            double delay = 0, delayStep = 0, duck = 0, duckS = 0, gain = 0, baseCents = 0, lfoPh = 0, lfoInc = 0;
             sk::Lp1 hp, lpA, lpB, gLp, gSub;
             sk::Biquad f1, f2, body, pres, breathBp, brLo, brUp;
             sk::Env env;
@@ -348,7 +349,7 @@ namespace bst
             for (auto* b : { &c.f1, &c.f2, &c.body, &c.pres, &c.breathBp, &c.brLo, &c.brUp }) b->reset();
             c.wetRes.reset();
             c.obj.reset();
-            c.env.v = 0.0; c.aspEnv = 0.0; c.clickLeft = 0; c.duck = 0.0; c.jump = false;
+            c.env.v = 0.0; c.aspEnv = 0.0; c.clickLeft = 0; c.duck = 0.0; c.duckS = 0.0; c.jump = false;
             c.brEnv = c.brEnvT = c.brHi = c.brHiT = 0.0;
             c.gFlip = 1.0; c.gLast = c.gHys = 0.0; c.hLeft = 0; c.hWait = 0;
         }
@@ -583,7 +584,7 @@ namespace bst
                 {
                     c.duck = std::min (1.0, c.duck + 0.15);
                     c.delayStep = 0.0;
-                    if (c.duck >= 1.0) { c.delay = dT; c.jump = false; }
+                    if (c.duck >= 1.0 && c.duckS > 0.995) { c.delay = dT; c.jump = false; }   // (the delay moves only once the sound is down)
                 }
                 else
                 {
