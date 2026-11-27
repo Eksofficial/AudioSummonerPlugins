@@ -451,6 +451,7 @@ int main (int argc, char** argv)
 #if __has_include("Common/Source/Grimoire.h")
     // a kit plugin always opens in Grimoire (asked of the plugin's own object, see kitstyle.cpp); a standalone only with SHOT_GRIMOIRE
     if (std::getenv ("SHOT_GRIMOIRE") != nullptr || shotIsKitPlugin()) grimoire::setStyle (grimoire::Style::grimoire);
+    else if (std::getenv ("SHOT_SLATE") != nullptr) grimoire::setStyle (grimoire::Style::classic);
 #endif
     if (argc > 3 && juce::String (argv[3]) == "churn") return churnMode (argv[2], argc > 4 ? juce::String (argv[4]).getIntValue() : 100);
     std::unique_ptr<juce::AudioProcessor> p (createPluginFilter_plugin());

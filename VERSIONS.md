@@ -25,10 +25,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.5.1 | Gauntlet | 1.16.7 |
-| Upmix71 | 1.9.1 | Castbound | 1.16.7 |
-| Matterize | 1.7.2 | Leviathan | 1.13.3 |
-| Warband | 1.9.2 | Loot | 2.5.3 |
+| QuickSolo71 | 1.6.0 | Gauntlet | 1.16.7 |
+| Upmix71 | 1.10.0 | Castbound | 1.16.7 |
+| Matterize | 1.8.0 | Leviathan | 1.13.3 |
+| Warband | 1.10.0 | Loot | 2.5.3 |
 | Beastiary | 1.17.7 | Lich | 1.23.6 |
 | Siegecraft | 2.6.7 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.7 |
@@ -86,14 +86,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gallows | 1.0.1 |
 | | | Conflagration | 0.4.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.7.1 | Behemoth | 1.11.0 |
-| Loudmark | 1.7.2 | | |
-| Apothecary | 1.5.2 | | |
-| Masonry | 1.15.2 | | |
-| Hollow | 1.14.3 | | |
-| Pan71 | 1.8.2 | Sieve | 1.10.3 |
+| DownmixCheck | 1.8.0 | Behemoth | 1.11.0 |
+| Loudmark | 1.8.0 | | |
+| Apothecary | 1.6.0 | | |
+| Masonry | 1.16.0 | | |
+| Hollow | 1.15.0 | | |
+| Pan71 | 1.9.0 | Sieve | 1.10.3 |
 | Conjure | 1.16.6 | | |
-| Scribe | 1.3.2 | | |
+| Scribe | 1.4.0 | | |
 
 ## Changelog
 
@@ -346,6 +346,9 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Fainter slider glow, bigger and more runes (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
 - The glow round the sliders is 60 % fainter; the runes on the card panels are 30 % bigger and 30 % more of them (the ritual circles are unchanged). Kit, SkUI.h.
+
+### Slate replaces Classic in the standalones (Apothecary 1.6.0, DownmixCheck 1.8.0, Hollow 1.15.0, Loudmark 1.8.0, Masonry 1.16.0, Matterize 1.8.0, Pan71 1.9.0, QuickSolo71 1.6.0, Scribe 1.4.0, Upmix71 1.10.0, Warband 1.10.0) (2026-11-27; an alternative, local branch `standalones-soft-local`, NOT pushed; drawn on Linux in both styles, not used)
+- The old Classic style (graphite and navy, its own drawing in each plugin) is gone: the switch now reads Slate | Grimoire. Slate is the Grimoire drawing in the kit plugins' soft palette (cool charcoal panels, rounded with a soft shadow and a lit rim, the ember accent), so every standalone has one look in two colourways. Done centrally in `Grimoire.h`: the `col::` palette is swapped by `applyPalette`, `grimoire::on()` is always true, `grimoire::slate()` says which one, `panel()` rounds in Slate. A saved Classic setting opens as Slate. Plugins' own Classic code paths (Matterize's navy panel, Warband Classic ...) are now dead and can be deleted later. Screenshot tool: `SHOT_SLATE=1`.
 
 ### Faint engraved runes on the panels (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
 - The soft skin's card panels carry a few procedural runes, cut into the surface (a dark groove, a lit lower edge, a trace of the accent): about five to twelve lone runes or pairs per card (20 % more than the first trial; cards of 90 px and up, so Masquerade's narrow ones too), each turned a random way, and on some cards a ritual circle (two rings, ticks, a ring of tiny runes) cropped into a corner. The same marks every time for the same card. Never on the plate screen. Strength 1.2 (20 % over the first trial). Kit, `skc::softRunes` in SkUI.h.
