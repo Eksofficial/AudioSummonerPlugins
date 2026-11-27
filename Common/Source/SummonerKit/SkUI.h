@@ -2855,10 +2855,11 @@ namespace sk::ui
             {
                 // the window keeps the Book's colour: a deep wine (Book I), slate, olive or violet, with a soft light behind the plate and a faint woven lattice
                 const auto tint = skc::bookNo == 1 ? juce::Colour (0xff4a1224) : bookTint();   // (Book I: a true wine red, a little more crimson than the Book's brick)
-                g.setColour (tint.darker (0.45f).interpolatedWith (skc::bg, 0.15f)); g.fillRect (r);
-                g.setGradientFill (juce::ColourGradient (tint.brighter (0.15f).withAlpha (0.55f), r.getCentreX(), 200.0f, tint.withAlpha (0.0f), r.getCentreX() + 520.0f, 200.0f, true));
+                // a merge of the two: the slate, with the Book's colour only breathing through it (a faint wash, a soft light behind the plate, a very faint lattice)
+                g.setColour (skc::bg.interpolatedWith (tint, 0.26f)); g.fillRect (r);
+                g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.20f), r.getCentreX(), 200.0f, tint.withAlpha (0.0f), r.getCentreX() + 520.0f, 200.0f, true));
                 g.fillRect (r);
-                g.setColour (tint.brighter (0.9f).withAlpha (0.05f));
+                g.setColour (tint.brighter (0.9f).withAlpha (0.025f));
                 for (float x = -r.getHeight(); x < r.getWidth(); x += 13.0f) { g.drawLine (x, 0.0f, x + r.getHeight(), r.getHeight(), 1.0f); g.drawLine (x + r.getHeight(), 0.0f, x, r.getHeight(), 1.0f); }
             }
             g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.035f), r.getCentreX(), 0.0f, juce::Colours::transparentBlack, r.getCentreX(), 260.0f, false));
