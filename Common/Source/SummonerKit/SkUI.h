@@ -195,13 +195,13 @@ namespace skc
         const int n = juce::jmax (4, (int) (r.getWidth() * r.getHeight() / 7700.0f));
         for (int k = 0; k < n; ++k)
         {
-            const juce::Point<float> c (r.getX() + 14.0f + rnd() * (r.getWidth() - 28.0f), r.getY() + 14.0f + rnd() * (r.getHeight() - 28.0f));
+            const juce::Point<float> c (r.getX() + 24.0f + rnd() * (r.getWidth() - 48.0f), r.getY() + 24.0f + rnd() * (r.getHeight() - 48.0f));
             const int pair = rnd() < 0.3f ? 2 : 1;
             const float ang0 = rnd() * juce::MathConstants<float>::twoPi;
             for (int q = 0; q < pair; ++q)
             {
                 const juce::uint32 gs = (juce::uint32) (rnd() * 16777216.0f);
-                addRune (gs, { c.x + (float) q * 18.0f * std::cos (ang0), c.y + (float) q * 18.0f * std::sin (ang0) }, 13.0f + rnd() * 7.8f, rnd() * juce::MathConstants<float>::twoPi);
+                addRune (gs, { c.x + (float) q * 54.0f * std::cos (ang0), c.y + (float) q * 54.0f * std::sin (ang0) }, 39.0f + rnd() * 23.4f, rnd() * juce::MathConstants<float>::twoPi);
             }
         }
         // and, on some panels, a ritual circle cut into a corner: two rings, ticks, a ring of runes, cropped by the edge
@@ -224,9 +224,9 @@ namespace skc
             }
         }
         g.setColour (juce::Colours::white.withAlpha (0.05f * strength));
-        g.strokePath (groove, juce::PathStrokeType (1.1f), juce::AffineTransform::translation (0.7f, 0.9f));
+        g.strokePath (groove, juce::PathStrokeType (1.5f), juce::AffineTransform::translation (0.7f, 0.9f));
         g.setColour (juce::Colours::black.withAlpha (0.24f * strength));
-        g.strokePath (groove, juce::PathStrokeType (1.1f));
+        g.strokePath (groove, juce::PathStrokeType (1.5f));
         if (tint.getAlpha() > 0)
         {
             g.setColour (tint.withAlpha (0.04f * strength));
