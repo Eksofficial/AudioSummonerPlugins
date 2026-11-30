@@ -97,6 +97,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Prices are in US dollars (2026-11-30, site only; no plugin changed)
+- The website now charges and shows **US dollars** with the same numbers (a plugin that was 30 CAD is 30 USD). Older notes in this file that say CAD describe the prices before that date. Licence keys do not carry a price, so nothing already sold changes.
+
 ### Card pictures repaint on their own (patch bump each of 25 plugins) (2026-11-27; kit only; compiled with JUCE and drawn on Linux (Herald, Vessel); the glitch itself shows only on Windows, so NOT confirmed fixed there; not tried in a DAW)
 - On the soft skin the Hand windows' card pictures (a bar drawn twice, blocks left under the new ones) are now an `ArtBox` each (`SkUI.h`): an opaque child that paints everything inside its box, from the panel's face (without the shadow, `softPanel (..., shadow = false)`) up, every time, so no old frame can show through. The timer repaints only these boxes, not the whole card row, when a value moves, and about ten times a second for live pictures (before, a live picture only moved when a setting did). The renderer is the host's own (the software renderer made Reaper crawl, taken out). No sound or setting changes; the picture is drawn as before. If a Hand window lags or the glitch stays, say so.
 - Plugins: Canopy 1.8.9, Cataclysm 1.8.9, Coven 1.8.9, Exorcist 1.7.9, Herald 1.5.9, Masquerade 1.11.9, Orbit 1.1.9, Puppeteer 1.7.8, Slumber 0.14.9, Vessel 1.25.8, Beastiary 1.17.9, Siegecraft 2.6.9, Castbound 1.16.9, Gauntlet 1.16.9, Lich 1.23.8, Portal 1.19.9, Legion 3.7.9, Harbinger 1.20.8, Liturgy 1.14.9, Changeling 1.15.9, Farcall 2.10.9, Dwindling 1.7.9, Reaver 1.11.9, Shellshock 1.1.9, Conjure 1.16.8
