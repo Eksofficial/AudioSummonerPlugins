@@ -1,4 +1,5 @@
 #include "UpmixProcessor.h"
+#include "SummonerKit/SkGuard.h"
 #include "UpmixEditor.h"
 #include <cmath>
 #include <algorithm>
@@ -369,17 +370,8 @@ void Upmix71AudioProcessor::prepareToPlay (double sampleRate, int)
     }
 
     // Limiter
-    laSamples = std::max (1, std::min ((int) std::floor (lookaheadMs * 0.001 * fs), laSize - 2));
-    winLen    = laSamples + 1;
-    laPos     = 0;
-    limGain   = 1.0;
-
-    for (auto& v : aud)
-        v.assign ((size_t) laSize, 0.0f);
-
-    gBuf.assign ((size_t) laSize, 1.0);
-    mBuf.assign ((size_t) laSize, 1.0);
-    mSum = (double) winLen;
+    lim.prepare (fs, lookaheadMs, limiterReleaseMs);
+    laSamples = lim.latency();
 
     setLatencySamples (laSamples);
 
@@ -413,7 +405,15 @@ void Upmix71AudioProcessor::prepareToPlay (double sampleRate, int)
     grHold.store (1.0f);
 }
 
-void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    sk::guard::clean (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples());
+    if (needsReset) { needsReset = false; prepareToPlay (fs, 0); }   // a bad output last block: start clean (allocates, once, only then)
+    processInner (buffer, midi);
+    if (sk::guard::bad (buffer.getArrayOfReadPointers(), buffer.getNumChannels(), buffer.getNumSamples())) { needsReset = true; buffer.clear(); }
+}
+
+void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 
@@ -500,7 +500,6 @@ void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         ch[i] = buffer.getWritePointer (i);
 
     const int delayMask = delaySize - 1;
-    const int laMask    = laSize - 1;
 
     float blockMinGain = 1.0f;
 
@@ -612,40 +611,18 @@ void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         for (int i = 0; i < numOut; ++i)
             out[i] *= (double) smMute[(size_t) i].getNextValue();
 
-        // ---- Linked 8-channel lookahead limiter ----
-        double peak = 0.0;
-        for (int i = 0; i < numOut; ++i)
-            peak = std::max (peak, std::abs (out[i]));
-
-        const double g = (peak > ceilingLin && peak > 1.0e-9) ? ceilingLin / peak : 1.0;
-        gBuf[(size_t) laPos] = g;
-
-        // Minimum gain over the lookahead window
-        double wMin = g;
-        for (int k = 1; k < winLen; ++k)
-            wMin = std::min (wMin, gBuf[(size_t) ((laPos - k) & laMask)]);
-
-        // Moving average of that minimum so gain glides down before the peak
-        mBuf[(size_t) laPos] = wMin;
-        mSum += wMin - mBuf[(size_t) ((laPos - winLen) & laMask)];
-        const double env = mSum / (double) winLen;
-
-        // Instant follow downward, smooth release upward
-        limGain = (env < limGain) ? env : relCoeff * limGain + (1.0 - relCoeff) * env;
-        limGain = std::min (limGain, 1.0);
-        blockMinGain = std::min (blockMinGain, (float) limGain);
-
-        for (int i = 0; i < numOut; ++i)
-            aud[(size_t) i][(size_t) laPos] = (float) out[i];
-
-        const int rd = (laPos - laSamples) & laMask;
+        // ---- Linked 8-channel lookahead limiter (the kit's: the same 2 ms look-ahead and 120 ms release, an exact window minimum) ----
+        double lo[numOut];
+        for (int i = 0; i < numOut; ++i) lo[i] = out[i];
+        lim.setCeiling (ceilingLin);
+        lim.process (lo, numOut);
+        blockMinGain = std::min (blockMinGain, (float) lim.gainReduction());
 
         const float ng = nag.next (lic);
         double y8[numOut];
         for (int i = 0; i < numOut; ++i)
         {
-            const double y = juce::jlimit (-ceilingLin, ceilingLin,
-                                           (double) aud[(size_t) i][(size_t) rd] * limGain);
+            const double y = lo[i];
             y8[i] = y * masterLin * ng;
             blockPeak[i] = juce::jmax (blockPeak[i], (float) std::abs (y8[i]));
         }
@@ -681,7 +658,6 @@ void Upmix71AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         else
             for (int i = 0; i < numOut; ++i) ch[i][n] = (float) y8[i];
 
-        laPos = (laPos + 1) & laMask;
     }
 
     // Meters

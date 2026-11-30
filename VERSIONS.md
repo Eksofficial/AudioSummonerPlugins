@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
-| Upmix71 | 1.10.1 | Castbound | 1.16.10 |
+| Upmix71 | 1.11.0 | Castbound | 1.16.10 |
 | Matterize | 1.9.0 | Leviathan | 1.13.3 |
 | Warband | 1.12.1 | Loot | 2.5.3 |
 | Beastiary | 1.18.2 | Lich | 1.23.10 |
@@ -43,7 +43,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 3.7.10 | Corruption | 1.11.3 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
 | Liturgy | 1.14.10 | Ono | 1.10.3 |
-| Harbinger | 1.20.9 | Grindstone | 1.11.3 |
+| Harbinger | 1.21.0 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
 | | | Farcall | 2.10.12 |
@@ -55,7 +55,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.12.3 |
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
-| | | Conflux | 1.19.4 |
+| | | Conflux | 1.20.0 |
 | | | Vessel | 1.25.12 |
 | | | Exorcist | 1.7.12 |
 | | | Herald | 1.5.12 |
@@ -89,14 +89,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reach | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.8.1 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.6.1 | | |
 | Masonry | 1.16.1 | | |
 | Hollow | 1.15.1 | | |
-| Pan71 | 1.9.1 | Sieve | 1.10.3 |
+| Pan71 | 1.9.2 | Sieve | 1.10.3 |
 | Conjure | 1.16.9 | | |
-| Scribe | 1.4.1 | | |
+| Scribe | 1.4.2 | | |
 
 ## Changelog
 ### Starchaser 1.0.0, Horizon 1.0.0 and Reach 1.0.0: new (2026-11-30; engines tested offline on synthetic sounds; the processors and windows compiled with JUCE 8.0.6 and drawn on Linux with sound loaded (a scratch harness, not in the repo); not built as VST3 for a DAW; not heard)

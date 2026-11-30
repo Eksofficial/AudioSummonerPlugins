@@ -1,4 +1,5 @@
 #include "ScribeProcessor.h"
+#include "SummonerKit/SkGuard.h"
 #include "ScribeEditor.h"
 
 ScribeAudioProcessor::ScribeAudioProcessor()
@@ -29,7 +30,15 @@ void ScribeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
     const juce::SpinLock::ScopedTryLockType lock (writerLock);
     if (lock.isLocked() && writer != nullptr)
     {
-        writer->write (buffer.getArrayOfReadPointers(), buffer.getNumSamples());
+        if (sk::guard::bad (buffer.getArrayOfReadPointers(), buffer.getNumChannels(), buffer.getNumSamples()))
+        {
+            // a NaN / Inf in the audio is recorded as silence (the copy is made only now, when it happens; the audio itself is not changed)
+            juce::AudioBuffer<float> tmp (buffer.getNumChannels(), buffer.getNumSamples());
+            for (int c = 0; c < tmp.getNumChannels(); ++c) tmp.copyFrom (c, 0, buffer, c, 0, buffer.getNumSamples());
+            sk::guard::clean (tmp.getArrayOfWritePointers(), tmp.getNumChannels(), tmp.getNumSamples());
+            writer->write (tmp.getArrayOfReadPointers(), tmp.getNumSamples());
+        }
+        else writer->write (buffer.getArrayOfReadPointers(), buffer.getNumSamples());
         recordedSamples += buffer.getNumSamples();
     }
 }
