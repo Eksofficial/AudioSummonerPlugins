@@ -105,6 +105,8 @@ void WarbandAudioProcessor::prepareToPlay (double sampleRate, int)
     wetSmooth.reset (sampleRate, 0.02);
     wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
 
+    corrK = std::exp (-1.0 / (0.4 * sampleRate));
+    cLL = cRR = cLR = 0.0;
     hop = juce::jmax (1, (int) (sampleRate / 100.0));
     hopPos = 0;
 }
@@ -196,6 +198,8 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         dsp.setTone (pre, post, raw[(size_t) wb::pTame]->load() / 100.0, raw[(size_t) wb::pScatter]->load());
     }
 
+    dsp.setBabble (raw[(size_t) wb::pBabble]->load() > 0.5f, raw[(size_t) wb::pBabbleAmt]->load());
+
     float v[wb::kNumParams];
     for (int i = 0; i < wb::kNumParams; ++i)
         v[i] = raw[(size_t) i]->load();
@@ -207,6 +211,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     for (int c = 0; c < juce::jmin (buffer.getNumChannels(), sk::MaxOut); ++c) ch[c] = buffer.getWritePointer (c);
     const int dn = latency + 1;
     const int inUse = juce::jmin (inCh, sk::MaxOut);
+    float gMin = 1.0f, pkBlock = 0.0f;
     const bool isLicensedNow = licensed.load (std::memory_order_relaxed);
 
     for (int i = 0; i < n; ++i)
@@ -248,6 +253,12 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             pkOut = juce::jmax (pkOut, std::abs (ch[c][i]));
         }
         if (++dryPos >= dn) dryPos = 0;
+        {
+            const double l = outCh > 0 ? ch[0][i] : 0.0, r = outCh > 1 ? ch[1][i] : l;
+            cLL = corrK * cLL + (1.0 - corrK) * l * l; cRR = corrK * cRR + (1.0 - corrK) * r * r; cLR = corrK * cLR + (1.0 - corrK) * l * r;
+            gMin = juce::jmin (gMin, (float) dsp.limiterGain());
+            pkBlock = juce::jmax (pkBlock, pkOut);
+        }
 
         hopIn  = juce::jmax (hopIn, pkIn);
         hopOut = juce::jmax (hopOut, pkOut);
@@ -263,12 +274,30 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     }
 
     dsp.outLevel = 0.0;
+    {
+        const double e = cLL + cRR;
+        meterGr.store (20.0f * std::log10 (juce::jmax (gMin, 1.0e-4f)), std::memory_order_relaxed);
+        meterPeak.store (20.0f * std::log10 (juce::jmax (pkBlock, 1.0e-6f)), std::memory_order_relaxed);
+        meterMono.store (e > 1.0e-12 ? (float) (10.0 * std::log10 (juce::jmax ((e + 2.0 * cLR) / (2.0 * e), 1.0e-6))) : 0.0f, std::memory_order_relaxed);
+        meterCorr.store (e > 1.0e-12 ? (float) juce::jlimit (-1.0, 1.0, cLR / std::sqrt (juce::jmax (cLL * cRR, 1.0e-24))) : 1.0f, std::memory_order_relaxed);
+    }
 
     if (const juce::SpinLock::ScopedTryLockType lock (viewLock); lock.isLocked())
     {
         dsp.fillView (view);
         viewValid = true;
     }
+}
+
+void WarbandAudioProcessor::applySpace (int index)
+{
+    if (! juce::isPositiveAndBelow (index, wb::kNumSpaces)) return;
+    const auto& sp = wb::kSpaces[index];
+    const std::pair<int, float> set[] = { { wb::pReverb, sp.reverb }, { wb::pDecay, sp.decay }, { wb::pEcho, sp.echo }, { wb::pEchoTime, sp.echoTime },
+                                          { wb::pEchoFb, sp.echoFb }, { wb::pForest, sp.forest }, { wb::pAir, sp.air } };
+    for (const auto& kv : set)
+        if (auto* p = apvts.getParameter (wb::kParams[kv.first].id))
+            p->setValueNotifyingHost (p->convertTo0to1 (kv.second));
 }
 
 bool WarbandAudioProcessor::copyVoices (std::array<VoiceView, wb::WarbandDsp::NV>& dest) const

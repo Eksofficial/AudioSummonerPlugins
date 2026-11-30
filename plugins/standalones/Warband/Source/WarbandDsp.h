@@ -159,6 +159,7 @@ namespace wb
             eaLen[1] = clampLen (0.0277 * sr, DB * 2);
         }
 
+        double limiterGain() const { return limiterN.gainReduction(); }
         int getLatencySamples() const { return limiterN.latency(); }
 
         void reset()
@@ -199,6 +200,7 @@ namespace wb
                 v.gain = v.phi = v.hpS = v.z1 = v.z2 = v.lp1 = v.lp2 = v.lp3 = v.duck = 0.0;
                 v.outL = v.outR = v.phiInc = 0.0;
                 v.adOk = false; v.adx = v.adF = 0.0;
+                v.babRng = v.babSeed; v.babOff = 0.0; v.babT = 0; v.babJump = false;
             }
 
 
@@ -239,6 +241,8 @@ namespace wb
                 v.rDeep  = spread (8, 0.3588989435);
                 v.lfoPh  = r01();
                 v.amPh   = r01();
+                v.babSeed = (seed * 2654435761u + (unsigned) vi * 40503u + 1u) | 1u;
+                v.babRng = v.babSeed;
             }
 
             for (int b = 0; b < MaxBands; ++b)
@@ -295,6 +299,12 @@ namespace wb
             if (std::abs (scatterMs - scatter) > 1.0e-6) { scatter = scatterMs; dirty = true; }
         }
 
+        // Babble: each voice now and then hops to a different moment of the input (a different word), through the
+        // same fade the delay jumps use. Not part of the presets.
+        void setBabble (bool on, double amount) { babbleOn = on; babbleAmt = amount; }
+        // 0: off, 1: cubic reads for small crowds, 2: cubic reads and three taps (the default); for tests
+        void setSmallMode (int m) { smallMode = m; }
+
         // v[] = plain parameter values in ParamIndex order. Call once per block.
         void setParams (const float* v)
         {
@@ -306,6 +316,7 @@ namespace wb
                 return;
 
             nActive     = std::min ((int) std::floor (v[pSize] + 0.5f), GB);
+            smallCrowd  = nActive <= 16 && smallMode > 0;
             distM       = v[pDistance];
             depthM      = v[pDepth];
             pitchSpread = v[pPitch];
@@ -463,18 +474,20 @@ namespace wb
                 v.phi = phi;
 
                 const double vw = v.win;
-                const double s1 = readIn (v.delay + phi * vw);
-                double ph2 = phi + ((vi >= GB) ? 0.33333333 : 0.5);
+                const bool three = vi >= GB || (smallCrowd && smallMode > 1);
+                const bool cubic = smallCrowd || vi >= GB;
+                const double s1 = rdIn (cubic, v.delay + phi * vw);
+                double ph2 = phi + (three ? 0.33333333 : 0.5);
                 if (ph2 >= 1.0) ph2 -= 1.0;
-                const double s2 = readIn (v.delay + ph2 * vw);
+                const double s2 = rdIn (cubic, v.delay + ph2 * vw);
                 const double g1 = hann01 (phi);
                 double sv;
 
-                if (vi >= GB)
+                if (three)
                 {
                     double ph3 = phi + 0.66666667;
                     if (ph3 >= 1.0) ph3 -= 1.0;
-                    const double s3 = readIn (v.delay + ph3 * vw);
+                    const double s3 = rdIn (cubic, v.delay + ph3 * vw);
                     sv = (s1 * g1 + s2 * hann01 (ph2) + s3 * hann01 (ph3)) * 0.66666667;
                 }
                 else
@@ -700,17 +713,19 @@ namespace wb
                 v.phi = phi;
 
                 const double vw = v.win;
-                const double s1 = readIn (v.delay + phi * vw);
-                double ph2 = phi + ((vi >= GB) ? 0.33333333 : 0.5);
+                const bool three = vi >= GB || (smallCrowd && smallMode > 1);
+                const bool cubic = smallCrowd || vi >= GB;
+                const double s1 = rdIn (cubic, v.delay + phi * vw);
+                double ph2 = phi + (three ? 0.33333333 : 0.5);
                 if (ph2 >= 1.0) ph2 -= 1.0;
-                const double s2 = readIn (v.delay + ph2 * vw);
+                const double s2 = rdIn (cubic, v.delay + ph2 * vw);
                 const double g1 = hann01 (phi);
                 double sv;
-                if (vi >= GB)
+                if (three)
                 {
                     double ph3 = phi + 0.66666667;
                     if (ph3 >= 1.0) ph3 -= 1.0;
-                    const double s3 = readIn (v.delay + ph3 * vw);
+                    const double s3 = rdIn (cubic, v.delay + ph3 * vw);
                     sv = (s1 * g1 + s2 * hann01 (ph2) + s3 * hann01 (ph3)) * 0.66666667;
                 }
                 else sv = s1 * g1 + s2 * (1.0 - g1);
@@ -965,7 +980,10 @@ namespace wb
             double panEff = 0, totD = 0;
             int kind = 0;
             double outG = 0, lp3 = 0, adx = 0, adF = 0;
-            bool adOk = false;
+            bool adOk = false, babJump = false;
+            double babOff = 0;
+            int babT = 0;
+            uint32_t babRng = 1, babSeed = 1;
             int binA = 0, binB = 0, binAT = 0, binBT = 0;
             double wA = 0, wB = 0, wAT = 0, wBT = 0;
             sk::Pan panCur, panTgt;
@@ -1094,6 +1112,22 @@ namespace wb
             return inBuf[(size_t) (ri & (BUF - 1))] * (1.0 - fr) + inBuf[(size_t) ((ri + 1) & (BUF - 1))] * fr;
         }
 
+        inline double rdIn (bool cubic, double d) const { return cubic ? readInC (d) : readIn (d); }
+
+        // four-point cubic (Catmull-Rom): less top-end droop and imaging than the linear read, for small crowds
+        inline double readInC (double d) const
+        {
+            double rp = wp - d;
+            if (rp < 0.0) rp += BUF;
+            const int ri = (int) rp, m = BUF - 1;
+            const double f = rp - ri;
+            const double ym = inBuf[(size_t) ((ri - 1) & m)], y0 = inBuf[(size_t) (ri & m)], y1 = inBuf[(size_t) ((ri + 1) & m)], y2 = inBuf[(size_t) ((ri + 2) & m)];
+            const double c1 = 0.5 * (y1 - ym), c2 = ym - 2.5 * y0 + 2.0 * y1 - 0.5 * y2, c3 = 0.5 * (y2 - ym) + 1.5 * (y0 - y1);
+            return ((c3 * f + c2) * f + c1) * f + y0;
+        }
+
+        static inline uint32_t xs32 (uint32_t& x) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x; }
+
         static inline double readRing (const std::vector<double>& buf, int size, int pos, double d)
         {
             double rp = pos - d;
@@ -1188,11 +1222,25 @@ namespace wb
                     const double cents = v.pitch + sin01 (lph) * wobble * (v.kind >= 2 ? 0.6 : 1.0);
                     v.phiInc = (1.0 - std::pow (2.0, cents / 1200.0)) / v.win;
 
-                    double dd = v.delayT - v.delay;
-                    if (std::abs (dd) > 0.04 * sr)
+                    // Babble: a hop to another moment of the input every half second to two seconds
+                    if (babbleOn)
+                    {
+                        if (--v.babT <= 0)
+                        {
+                            const double span = babbleAmt * 0.007 * (chantOn ? 1.0 - 0.8 * chantLock : 1.0) * sr;   // up to 0.7 s
+                            v.babOff = (xs32 (v.babRng) * (1.0 / 4294967296.0)) * span;
+                            v.babT = std::max (1, (int) ((0.5 + 1.5 * (xs32 (v.babRng) * (1.0 / 4294967296.0))) * sr / ctlN));
+                            v.babJump = true;
+                        }
+                    }
+                    else if (v.babOff != 0.0) { v.babOff = 0.0; v.babJump = true; }
+                    const double tgtD = std::min (v.delayT + v.babOff, (double) BUF - 0.12 * sr - 8.0);
+
+                    double dd = tgtD - v.delay;
+                    if (std::abs (dd) > 0.04 * sr || v.babJump)
                     {
                         v.duck = std::min (v.duck + 0.12, 1.0);
-                        if (v.duck >= 1.0) v.delay = v.delayT;
+                        if (v.duck >= 1.0) { v.delay = tgtD; v.babJump = false; }
                     }
                     else
                     {
@@ -1220,7 +1268,8 @@ namespace wb
                 }
                 else
                 {
-                    v.delay = v.delayT;
+                    v.delay = std::min (v.delayT + v.babOff, (double) BUF - 0.12 * sr - 8.0);
+                    v.babJump = false;
                     v.lvlC  = v.lvlT;
                     v.panLC = v.panLT;
                     v.panRC = v.panRT;
@@ -1480,7 +1529,9 @@ namespace wb
         double muEff = 0, muSpanS = 2.0, muLpC = 0, muHpC = 0, muEA = 0, muER = 0, agA = 0, agR = 0, agS = 0;
         double amDepth = 0, tiltC = 0, tiltLo = 1, tiltHi = 1, limRelC = 0, echoLpC = 0, echoDiffG = 0.5, revLpC = 0;
         double rhpC = 0, rlpC = 0, erK = 0, emDepth = 0, revSend = 0, forestLpC = 0;
-        bool chantOn = false;
+        bool chantOn = false, smallCrowd = false, babbleOn = false;
+        double babbleAmt = 0.5;
+        int smallMode = 2;
         // smoothed copies of the parameters that act as plain gains (20 ms), and Echo Time (120 ms)
         double sArmy = 1, sDry = 0.1, sMake = 1, sRev = 0, sEcho = 0, sSwarm = 0, sSmear = 0, sForest = 0.4, sCrowd = 0, sMur = 0, sEchoT = 1000;
         double smK = 0.001, smEK = 0.0002, gainK = 0.002;

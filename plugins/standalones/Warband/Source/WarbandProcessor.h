@@ -71,6 +71,12 @@ public:
     bool deleteUserPreset (int index);
 
     void reroll();
+    void applySpace (int index);   // sets Reverb, Decay, Echo, Echo Time, Echo Feedback, Forest and Air to a space type
+    // output check (message thread reads): limiter gain reduction (dB, <= 0), output peak (dBFS), and what folding the front pair to mono costs (dB)
+    float getMeterGr() const   { return meterGr.load (std::memory_order_relaxed); }
+    float getMeterPeak() const { return meterPeak.load (std::memory_order_relaxed); }
+    float getMeterMono() const { return meterMono.load (std::memory_order_relaxed); }
+    float getMeterCorr() const { return meterCorr.load (std::memory_order_relaxed); }
     float getParam (int index) const { return raw[(size_t) index]->load(); }
     int getOutputMode() const { return outputMode.load(); }   // sk::OutMode as int
 
@@ -136,6 +142,8 @@ private:
     std::array<VoiceView, wb::WarbandDsp::NV> view {};
     bool viewValid = false;
     std::array<std::atomic<float>, envFrames> inEnv {}, outEnv {};
+    std::atomic<float> meterGr { 0.0f }, meterPeak { -120.0f }, meterMono { 0.0f }, meterCorr { 1.0f };
+    double cLL = 0, cRR = 0, cLR = 0, corrK = 0.9999;
     std::atomic<int> envCount { 0 };
     int hop = 480, hopPos = 0;
     float hopIn = 0.0f, hopOut = 0.0f;

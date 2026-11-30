@@ -122,6 +122,7 @@ namespace wb
 {
     enum ExtraParamIndex { pHeadphones = kNumParams, pLfe, pLock, pWrap,
                            pPreLow, pPreMid, pPreHigh, pPostLow, pPostMid, pPostHigh, pTame, pScatter,
+                           pBabble, pBabbleAmt,
                            kNumAllParams };
 
     inline const ParamInfo kExtraParams[kNumAllParams - kNumParams] =
@@ -138,7 +139,22 @@ namespace wb
         { "postHigh", "Post EQ High", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
         { "tame", "Tame", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%", 0 },
         { "scatter", "Voice Scatter", 0.0f, 30.0f, 0.1f, 6.0f, 1, "ms", 0 },
+        { "babble", "Babble", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
+        { "babbleAmt", "Babble Amount", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%", 0 },
     };
+
+    // Space types: they set the space controls below in one go (the controls stay free to change afterwards).
+    struct SpaceType { const char* name; float reverb, decay, echo, echoTime, echoFb, forest, air; };
+    inline const SpaceType kSpaces[] =
+    {
+        { "Open Field",       10.0f, 0.8f,  0.0f, 280.0f, 35.0f,  0.0f, 50.0f },
+        { "Forest",           20.0f, 1.6f, 15.0f, 220.0f, 35.0f, 85.0f, 75.0f },
+        { "Canyon",           18.0f, 3.0f, 55.0f, 500.0f, 55.0f,  0.0f, 55.0f },
+        { "Stone Courtyard",  30.0f, 2.2f, 30.0f, 160.0f, 45.0f,  0.0f, 40.0f },
+        { "Great Hall",       45.0f, 4.5f, 15.0f, 280.0f, 30.0f,  0.0f, 45.0f },
+        { "Snowfield",        15.0f, 1.2f,  0.0f, 280.0f, 35.0f, 20.0f, 85.0f },
+    };
+    inline constexpr int kNumSpaces = (int) (sizeof (kSpaces) / sizeof (kSpaces[0]));
 
     inline const ParamInfo& paramInfo (int index)
     {
@@ -198,6 +214,8 @@ namespace wb
             case pPostMid: return "EQ on the army itself, mids (around 1 kHz).";
             case pPostHigh: return "EQ on the army itself, highs (shelf at 4.5 kHz).";
             case pTame: return "Keeps the mids up front: when the lows pile up (mud) or the highs get sharp, they are held back, only while they do. 0: off.";
+            case pBabble: return "Every voice now and then jumps to a different moment of your sound, so the army says different words instead of one phrase answered late.";
+            case pBabbleAmt: return "How far the voices jump to a different part of your sound, and how often it feels like different words.";
             case pScatter: return "Gives each voice its own few milliseconds of delay, so voices singing together don't phase or comb.";
             default: return "";
         }

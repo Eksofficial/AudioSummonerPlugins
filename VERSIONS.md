@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 1.10.1 | Castbound | 1.16.10 |
 | Matterize | 1.8.1 | Leviathan | 1.13.3 |
-| Warband | 1.11.0 | Loot | 2.5.3 |
+| Warband | 1.12.0 | Loot | 2.5.3 |
 | Beastiary | 1.18.2 | Lich | 1.23.10 |
 | Siegecraft | 2.6.10 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -96,6 +96,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.1 | | |
 
 ## Changelog
+
+### Warband 1.12.0: small crowds, Babble, Space types, output check (2026-11-30; engine tested offline on synthetic sounds; the processor and the window are NOT compiled (no JUCE here); not heard)
+- **Small crowds (Army Size 16 or fewer):** four-point cubic reads (less top-end droop) and three overlapping taps instead of two. One voice shifted by its own pitch spread: level ripple 1.84 dB before, 0.29 dB now; at 4 and 12 voices the gain is small (2.09 to 1.88 dB, 2.44 to 2.39 dB: the remaining ripple is the voices beating against each other, which is part of a crowd). Crossing 16 voices while automating Size switches the method at that point (can click). Costs a little CPU at 16 voices or fewer only.
+- **Babble (VOICES page, off by default, Babble Amount 50 %):** every voice hops now and then (every half second to two) to a different moment of your sound, up to 0.7 s at 100 %, through the same short fade the delay jumps use, so the army says different words instead of one phrase answered late. Fixed seed per voice (repeatable with Lock Randomness); weakened by Chant Lock. Tested: no extra clicks (largest sample step the same with and without), no non-finite values, identical on repeat. At 100 % a syllable-gated source loses its gaps (envelope ripple 56 dB to 3 dB). Not heard: the right amount for one-shot shouts is a listening job.
+- **Space types (SPACE page, CHOOSE A SPACE):** Open Field, Forest, Canyon, Stone Courtyard, Great Hall, Snowfield. Each sets Reverb, Decay, Echo, Echo Time, Echo Feedback, Forest Density and Air Damping (the controls stay free afterwards; the first guesses of the values are untuned).
+- **Output check (TONE page):** limiter gain reduction with a bar, output peak held, and what folding the front pair to mono costs (dB and correlation).
+- Not done: the Summoner Link (Warband has its own processor, not the kit's: a port, not a quick change).
 
 ### Warband 1.11.0: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the processor changes are NOT compiled (no JUCE here); not heard)
 - **A bad sample no longer kills it:** NaN / Inf in the input is zeroed, and if the engine state ever goes non-finite it restarts clean (was: silent until reload).
