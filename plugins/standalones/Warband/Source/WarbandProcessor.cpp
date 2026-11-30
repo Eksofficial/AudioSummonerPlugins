@@ -93,9 +93,6 @@ void WarbandAudioProcessor::prepareToPlay (double sampleRate, int)
     dsp.regenerate (currentSeed);
     nag.prepare (sampleRate);
 
-    pristine = std::make_unique<wb::WarbandDsp>();
-    pristine->prepare (sampleRate);
-    pristine->regenerate (currentSeed);
     wasPlaying = false;
 
     latency = dsp.getLatencySamples();
@@ -154,11 +151,10 @@ void WarbandAudioProcessor::reroll()
     pendingSeed.store ((unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u);
 }
 
-// Back to the clean copy (no allocation: every buffer has the same size).
+// Back to the state prepare() made, in place (no copy, no second engine, no allocation).
 void WarbandAudioProcessor::restartEngine()
 {
-    if (pristine == nullptr) return;
-    dsp = *pristine;
+    dsp.reset();
     dsp.regenerate (currentSeed);
 }
 
@@ -216,7 +212,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     for (int i = 0; i < n; ++i)
     {
         float in[sk::MaxOut] = {};
-        for (int c = 0; c < inUse; ++c) in[c] = ch[c][i];
+        for (int c = 0; c < inUse; ++c) { const float x = ch[c][i]; in[c] = std::isfinite (x) ? x : 0.0f; }   // a NaN / Inf from upstream must not reach the feedback loops
         if (inUse == 1) in[1] = in[0];
 
         double inL = 0.0, inR = 0.0;
@@ -224,6 +220,15 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
         double out[sk::MaxOut];
         dsp.process (inL, inR, out);
+        {
+            double chk = 0.0;
+            for (int k = 0; k < sk::MaxOut; ++k) chk += out[k];
+            if (! std::isfinite (chk))   // state went bad: start clean instead of staying silent
+            {
+                dsp.reset(); dsp.regenerate (currentSeed);
+                for (int k = 0; k < sk::MaxOut; ++k) out[k] = 0.0;
+            }
+        }
 
         // bypass crossfade against the input on the same channel, delayed to match
         const float w = wetSmooth.getNextValue();

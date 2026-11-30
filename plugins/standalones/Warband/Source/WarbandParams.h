@@ -128,7 +128,7 @@ namespace wb
     {
         { "headphones", "Headphones (Binaural)", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
         { "lfe", "LFE Send", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%", 0 },
-        { "lock", "Lock Randomness", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
+        { "lock", "Lock Randomness", 0.0f, 1.0f, 1.0f, 1.0f, 0, "", 1 },
         { "wrap", "Surround Wrap", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%", 0 },
         { "preLow", "Pre EQ Low", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
         { "preMid", "Pre EQ Mid", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },

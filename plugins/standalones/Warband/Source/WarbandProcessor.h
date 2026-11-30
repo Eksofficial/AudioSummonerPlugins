@@ -31,7 +31,20 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 8.0; }
+    // from the settings: the reverb decay or the echo repeats (feedback to -60 dB), plus the army's own delay
+    double getTailLengthSeconds() const override
+    {
+        auto g = [this] (int i) { return raw[(size_t) i] != nullptr ? (double) raw[(size_t) i]->load() : 0.0; };
+        const double rev = g (wb::pDecay) * 1.3;
+        double echo = 0.0;
+        if (g (wb::pEcho) > 0.5)
+        {
+            const double fb = std::min (g (wb::pEchoFb) / 100.0, 0.8), trip = 2.0 * g (wb::pEchoTime) * 0.001;
+            echo = fb < 0.02 ? trip : trip * std::log (1000.0) / std::log (1.0 / fb);
+        }
+        const double mass = g (wb::pMass) / 100.0;
+        return std::min (60.0, std::max (rev, echo) + g (wb::pTiming) * 0.001 * (1.0 + mass) + g (wb::pDepth) * (1.0 + 0.5 * mass) / 343.0 + 0.5);
+    }
 
     // Host programs: the factory presets (their number never changes).
     int getNumPrograms() override { return wb::kNumPresets; }
@@ -92,7 +105,6 @@ private:
     void restartEngine();
 
     wb::WarbandDsp dsp;
-    std::unique_ptr<wb::WarbandDsp> pristine;     // clean copy: Lock Randomness restarts from it
     std::array<std::atomic<float>*, wb::kNumAllParams> raw {};
     juce::AudioParameterBool* bypassParam = nullptr;
     juce::SmoothedValue<float> wetSmooth;

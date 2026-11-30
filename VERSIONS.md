@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 1.10.1 | Castbound | 1.16.10 |
 | Matterize | 1.8.1 | Leviathan | 1.13.3 |
-| Warband | 1.10.1 | Loot | 2.5.3 |
+| Warband | 1.11.0 | Loot | 2.5.3 |
 | Beastiary | 1.18.2 | Lich | 1.23.10 |
 | Siegecraft | 2.6.10 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -96,6 +96,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.1 | | |
 
 ## Changelog
+
+### Warband 1.11.0: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the processor changes are NOT compiled (no JUCE here); not heard)
+- **A bad sample no longer kills it:** NaN / Inf in the input is zeroed, and if the engine state ever goes non-finite it restarts clean (was: silent until reload).
+- **No zipper on automation:** Army Level, Dry, Squash Makeup, Reverb send, Echo, Swarm, Smear, Forest, Crowd Squash and Murmur are smoothed (20 ms); Echo Time glides like a tape (120 ms). A -24 to 0 dB Army Level step now rises over about 20 ms (was instant).
+- **Lock Randomness** is on by default (new instances; saved sessions keep their setting) and restarts in place: bit-identical to a fresh engine (was: a second copy of the engine, copied on every play start, and the giants' rumble noise was not restored).
+- **Limiter** is the kit's bass-safe one: 8 ms look-ahead, 220 ms release, true-peak estimate (was 1.5 ms, sample peak). **Reported latency is now 8 ms** (was 1.5 ms). The kit limiter's window minimum is exact but no longer rescans every sample (same output, other plugins unchanged).
+- **Grit** at high drive is anti-aliased (first-order antiderivative): 5 kHz sine at Grit 100, 48 kHz: folded products 13 kHz -41 to -53 dB, 3 kHz -49 to -91 dB, 23 kHz -29 to -34 dB (re the 5 kHz line).
+- **Tail length** follows Decay, Echo Time / Feedback, Timing and Depth (was a fixed 8 s; Valley Echoes needs 9 s).
+- Sample-rate fixes: voice fade-in and the control rate are set in time, not samples (44.1, 96 and 192 kHz now match 48 kHz). Occlusion filter coefficient copy loop fixed.
+- **Sound changes to expect:** the 15 presets that touch the limiter (peaks up to +5 dB over the ceiling) now limit softer on bass; high-Grit presets are a little less fizzy; Echo Time moves glide.
+- Not changed: anti-phase stereo input still gives silence (the engine sums to mono); toggling Deep / Octave Up still steps the affected voices; a restart clears the buffers in one go (about 1 ms at 48 kHz, 4 ms at 192 kHz, which can drop out at a 512 buffer there). CPU on this VM measured 0.19 before and 0.23 to 0.37 after (noisy) for Thousand Strong at 48 kHz stereo; 96 and 192 kHz still cost far more than 2x and 4x (not diagnosed).
 
 ### Conflagration 0.10.0: Swing (touchable cords) and the patch generator (2026-11-30; engine and generator tested offline; the window compiled and drawn on Linux, the cord motion and menus not seen running)
 - Swing: drag any cord and let go and it swings back on a spring (about 1.6 swings a second, gone in two or three seconds). Right-click a cord for Swing (Off, 25, 50, 75, 100 %) or to remove it; Alt + scroll over a cord also sets it. The cord's bend moves its amount: amount x (1 + Swing x bend), so a cord at rest passes its amount and a swung one wobbles it up and down (a clock cord only swings to look at). The bend goes to the audio thread as an atomic and is followed over 25 ms, so a 30 Hz window gives no steps. Saved with the patch (a fuse line gets a second number), cleared when the fuse goes. Undoable
