@@ -128,36 +128,65 @@ namespace skc
     // place), each a dark groove with a lit lower edge. `tint` is the plugin's accent mixed in very slightly; `strength` 1 is the card's own, 1.6 the plate's.
     inline void softRunes (juce::Graphics& g, juce::Rectangle<float> r, juce::uint32 seed, float strength = 1.0f, juce::Colour tint = juce::Colours::transparentBlack)
     {
-        // each rune: strokes (x1, y1, x2, y2) on a 0..1 wide, 0..2 tall grid
-        static const float R[][16] = {
-            { 0,0,0,2, 0,0,1,0.7, 0,0.8,1,1.5, -1,-1,-1,-1 },            // a stem, two diagonals up
-            { 0,0,0,2, 0,0,1,1, 1,1,0,2, -1,-1,-1,-1 },                  // a stem with a bow
-            { 0,0,0,2, 1,0,1,2, 0,0.4,1,1.2, -1,-1,-1,-1 },              // two stems joined
-            { 0,2,0.5,0, 0.5,0,1,2, 0.2,1.2,0.8,1.2, -1,-1,-1,-1 },      // a peak with a bar
-            { 0,0,1,1, 1,1,0,2, 0,0,0,2, -1,-1,-1,-1 },                  // a hook
-            { 0.5,0,0.5,2, 0,0.6,0.5,1, 1,0.6,0.5,1, -1,-1,-1,-1 },      // a tree
-            { 0,0,1,2, 1,0,0,2, -1,-1,-1,-1, -1,-1,-1,-1 },              // a cross
-            { 0,0,0,2, 0,0,1,0.5, 1,0.5,0,1, -1,-1,-1,-1 },              // a flag
-            { 0.5,0,0,1, 0,1,0.5,2, 0.5,0,1,1, 1,1,0.5,2 },              // a diamond
-            { 0,0.2,1,0.2, 0.5,0.2,0.5,2, -1,-1,-1,-1, -1,-1,-1,-1 },    // a lintel
-            { 0,0,0,2, 0,1,1,0, 0,1,1,2, -1,-1,-1,-1 },                  // a fork
-            { 0,2,1,0, 0,0.9,1,0.9, -1,-1,-1,-1, -1,-1,-1,-1 },          // a slash with a bar
-        };
-        constexpr int kN = (int) (sizeof (R) / sizeof (R[0]));
         auto h32 = [] (juce::uint32 x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; };
         juce::Graphics::ScopedSaveState ss (g);
         g.reduceClipRegion (r.toNearestInt());
         juce::Path groove;
-        auto addRune = [&] (const float* gl, juce::Point<float> c, float sz, float ang)
+        // a sigil in the manner of old alchemical marks: a stem (mostly) carrying two or three signs (ring, ring with a dot or a cross, triangle either
+        // way, cup, cap, crossbar, plus, diamond, zigzag, trident) and sometimes a curl or a small loop on one side. Drawn on a 1 wide, 2 tall grid.
+        auto addRune = [&] (juce::uint32 gs, juce::Point<float> c, float sz, float ang)
         {
+            juce::uint32 q = h32 (gs * 2654435761u + 11u);
+            auto rq = [&] { q = h32 (q + 0x9e3779b9u); return (float) (q >> 8) / 16777216.0f; };
             juce::Path one;
-            for (int k = 0; k < 4; ++k)
+            auto L = [&] (float x1, float y1, float x2, float y2) { one.startNewSubPath (x1, y1); one.lineTo (x2, y2); };
+            auto arc = [&] (float cx, float cy, float rr, float a0, float a1)   // degrees, y down
             {
-                if (gl[k * 4] < 0.0f) break;
-                one.startNewSubPath ((gl[k * 4] - 0.5f) * sz * 0.5f, (gl[k * 4 + 1] - 1.0f) * sz * 0.5f);
-                one.lineTo ((gl[k * 4 + 2] - 0.5f) * sz * 0.5f, (gl[k * 4 + 3] - 1.0f) * sz * 0.5f);
+                one.startNewSubPath (cx + rr * std::cos (juce::degreesToRadians (a0)), cy + rr * std::sin (juce::degreesToRadians (a0)));
+                for (int i = 1; i <= 14; ++i)
+                {
+                    const float a = juce::degreesToRadians (a0 + (a1 - a0) * (float) i / 14.0f);
+                    one.lineTo (cx + rr * std::cos (a), cy + rr * std::sin (a));
+                }
+            };
+            auto poly = [&] (std::initializer_list<float> v)
+            {
+                const float* p = v.begin(); one.startNewSubPath (p[0], p[1]);
+                for (size_t i = 2; i + 1 < v.size(); i += 2) one.lineTo (p[i], p[i + 1]);
+            };
+            if (rq() < 0.88f) { const float y0 = rq() * 0.25f; L (0, y0, 0, 1.75f + rq() * 0.25f); }
+            const int nn = 2 + (int) (rq() * 1.99f);
+            float ys[3] = { 0.35f, 1.0f, 1.65f };
+            if (nn == 2) { const int drop = (int) (rq() * 2.99f) % 3; for (int i = drop; i < 2; ++i) ys[i] = ys[i + 1]; }
+            for (int k = 0; k < nn; ++k)
+            {
+                const float y = ys[k];
+                switch ((int) (rq() * 13.0f) % 13)
+                {
+                    case 0:  arc (0, y, 0.26f, 0, 360); break;
+                    case 1:  arc (0, y, 0.26f, 0, 360); arc (0, y, 0.05f, 0, 360); break;
+                    case 2:  arc (0, y, 0.28f, 0, 360); L (-0.28f, y, 0.28f, y); L (0, y - 0.28f, 0, y + 0.28f); break;
+                    case 3:  poly ({ -0.32f, y - 0.2f, 0.32f, y - 0.2f, 0, y + 0.28f, -0.32f, y - 0.2f }); break;
+                    case 4:  poly ({ -0.32f, y + 0.2f, 0.32f, y + 0.2f, 0, y - 0.28f, -0.32f, y + 0.2f }); break;
+                    case 5:  arc (0, y - 0.1f, 0.34f, 10, 170); break;
+                    case 6:  arc (0, y + 0.1f, 0.34f, 190, 350); break;
+                    case 7:  L (-0.4f, y, 0.4f, y); break;
+                    case 8:  L (-0.22f, y, 0.22f, y); L (0, y - 0.22f, 0, y + 0.22f); break;
+                    case 9:  { const float s9 = rq() < 0.5f ? 1.0f : -1.0f;
+                               one.startNewSubPath (s9 * 0.22f + s9 * 0.03f, y);
+                               for (int i = 1; i <= 30; ++i) { const float t = (float) i / 30.0f, rr = 0.03f + 0.2f * t;
+                                   one.lineTo (s9 * 0.22f + s9 * rr * std::cos (t * 9.0f), y + rr * std::sin (t * 9.0f)); } } break;
+                    case 10: poly ({ 0, y - 0.28f, 0.26f, y, 0, y + 0.28f, -0.26f, y, 0, y - 0.28f }); break;
+                    case 11: poly ({ -0.3f, y - 0.2f, 0.3f, y - 0.07f, -0.3f, y + 0.07f, 0.3f, y + 0.2f }); break;
+                    default: arc (0, y - 0.05f, 0.32f, 180, 360); L (-0.32f, y - 0.05f, -0.32f, y - 0.3f); L (0.32f, y - 0.05f, 0.32f, y - 0.3f); break;
+                }
             }
-            one.applyTransform (juce::AffineTransform::rotation (ang).translated (c.x, c.y));
+            if (rq() < 0.4f)
+            {
+                const float y = ys[(int) (rq() * (float) nn) % nn], s9 = rq() < 0.5f ? 1.0f : -1.0f;
+                L (0, y, s9 * 0.2f, y); arc (s9 * 0.34f, y, 0.14f, 0, 360);
+            }
+            one.applyTransform (juce::AffineTransform::translation (0.0f, -1.0f).scaled (sz * 0.5f, sz * 0.5f).rotated (ang).translated (c.x, c.y));
             groove.addPath (one);
         };
         juce::uint32 rs = h32 (seed);
@@ -166,13 +195,13 @@ namespace skc
         const int n = juce::jmax (4, (int) (r.getWidth() * r.getHeight() / 7700.0f));
         for (int k = 0; k < n; ++k)
         {
-            const juce::Point<float> c (r.getX() + 14.0f + rnd() * (r.getWidth() - 28.0f), r.getY() + 14.0f + rnd() * (r.getHeight() - 28.0f));
+            const juce::Point<float> c (r.getX() + 24.0f + rnd() * (r.getWidth() - 48.0f), r.getY() + 24.0f + rnd() * (r.getHeight() - 48.0f));
             const int pair = rnd() < 0.3f ? 2 : 1;
             const float ang0 = rnd() * juce::MathConstants<float>::twoPi;
             for (int q = 0; q < pair; ++q)
             {
-                const auto* gl = R[(int) (rnd() * (float) kN) % kN];
-                addRune (gl, { c.x + (float) q * 18.0f * std::cos (ang0), c.y + (float) q * 18.0f * std::sin (ang0) }, 13.0f + rnd() * 7.8f, rnd() * juce::MathConstants<float>::twoPi);
+                const juce::uint32 gs = (juce::uint32) (rnd() * 16777216.0f);
+                addRune (gs, { c.x + (float) q * 54.0f * std::cos (ang0), c.y + (float) q * 54.0f * std::sin (ang0) }, 39.0f + rnd() * 23.4f, rnd() * juce::MathConstants<float>::twoPi);
             }
         }
         // and, on some panels, a ritual circle cut into a corner: two rings, ticks, a ring of runes, cropped by the edge
@@ -191,13 +220,13 @@ namespace skc
             for (int t = 0; t < 8; ++t)
             {
                 const float a = juce::MathConstants<float>::twoPi * ((float) t + 0.5f) / 8.0f;
-                addRune (R[(int) (rnd() * (float) kN) % kN], { c.x + std::cos (a) * rad * 0.87f, c.y + std::sin (a) * rad * 0.87f }, 7.0f, a + juce::MathConstants<float>::halfPi);
+                addRune ((juce::uint32) (rnd() * 16777216.0f), { c.x + std::cos (a) * rad * 0.87f, c.y + std::sin (a) * rad * 0.87f }, 7.0f, a + juce::MathConstants<float>::halfPi);
             }
         }
         g.setColour (juce::Colours::white.withAlpha (0.05f * strength));
-        g.strokePath (groove, juce::PathStrokeType (1.1f), juce::AffineTransform::translation (0.7f, 0.9f));
+        g.strokePath (groove, juce::PathStrokeType (1.5f), juce::AffineTransform::translation (0.7f, 0.9f));
         g.setColour (juce::Colours::black.withAlpha (0.24f * strength));
-        g.strokePath (groove, juce::PathStrokeType (1.1f));
+        g.strokePath (groove, juce::PathStrokeType (1.5f));
         if (tint.getAlpha() > 0)
         {
             g.setColour (tint.withAlpha (0.04f * strength));

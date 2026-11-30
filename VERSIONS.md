@@ -46,9 +46,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.20.9 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.10.10 |
+| | | Farcall | 2.10.12 |
 | | | Penrose | 1.9.3 |
-| | | Changeling | 1.15.10 |
+| | | Changeling | 1.15.12 |
 | | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,16 +56,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.25.10 |
-| | | Exorcist | 1.7.10 |
-| | | Herald | 1.5.10 |
-| | | Coven | 1.8.10 |
-| | | Masquerade | 1.11.10 |
+| | | Vessel | 1.25.12 |
+| | | Exorcist | 1.7.12 |
+| | | Herald | 1.5.12 |
+| | | Coven | 1.8.12 |
+| | | Masquerade | 1.11.12 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.11.10 |
+| | | Reaver | 1.11.12 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.14.10 |
-| | | Canopy | 1.8.10 |
+| | | Slumber | 0.14.12 |
+| | | Canopy | 1.8.12 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -75,15 +75,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
-| | | Dwindling | 1.7.10 |
-| | | Shellshock | 1.1.10 |
+| | | Dwindling | 1.7.12 |
+| | | Shellshock | 1.1.12 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.9 |
+| | | Puppeteer | 1.7.11 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.8.10 |
-| | | Orbit | 1.1.10 |
+| | | Cataclysm | 1.8.12 |
+| | | Orbit | 1.1.12 |
 | | | Gallows | 1.0.1 |
+| | | Starchaser | 1.0.0 |
+| | | Horizon | 1.0.0 |
+| | | Reach | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.1 | Behemoth | 1.11.0 |
@@ -96,10 +99,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.1 | | |
 
 ## Changelog
+### Starchaser 1.0.0, Horizon 1.0.0 and Reach 1.0.0: new (2026-11-30; engines tested offline on synthetic sounds; the processors and windows compiled with JUCE 8.0.6 and drawn on Linux with sound loaded (a scratch harness, not in the repo); not built as VST3 for a DAW; not heard)
+- **Starchaser** (`plugins/cantrips3/Starchaser`, free, a Rite, docs in `CANTRIPS.md`): an ambience bed from your own one-shots. Eight slots (drop files or ARM INPUT), each with a Habit (when in the day), a Rate and a Level; the bed is Day Length long and lays Span hours from Start Hour over it. A seeded schedule (a Poisson process per slot, Density, Spacing, Flurries), a random pitch, place and distance for each play (Pitch Spread, Level Variation, Width, Distance, Room); the sky in the window shows every event as a star, you click it to place stars of your own (saved with the session). Loop has no seam (exact in the rendered file). AUDITION, Play With Song, Dry, DRAG THE BED (Variations beds, from the next seeds). 42 parameters, 10 presets (Dawn Chorus, Summer Evening, Deep Night, Busy Market, Distant Bells...). Tests `tests/t_stc.cpp`, 288 checks. The first two passes of a looped bed differ by 2e-9; 47 x real time at 200 % Density.
+- **Horizon** (`plugins/cantrips3/Horizon`, free, a Rite, docs in `CANTRIPS.md`): a sound falls into a black hole. Time dilates (the rate falls as (1 - u)^(Pull - 1) and never reaches zero), a tape reader and a grain stretcher blended by Redshift, the highs close, Lensing echoes bend and ring on as the last echo, a Disc of grains orbits the stereo field, Decay erodes the sound, a Tidal Sub swells. AUDITION, DRAG THE TAKES (full, fall only, last echo only, lined up sample for sample). 13 parameters, 10 presets. Tests `tests/t_hzn.cpp`, 72 checks; 73 x real time.
+- **Reach** (`plugins/cantrips3/Reach`, free, a Rite, docs in `CANTRIPS.md`): a voice reaches for a machine. A live effect (latency 512 samples): Reach is the gap between the plain voice (exactly, at 0) and a machine that sees the voice as a pixelated spectrogram (Bands, Frame Hold, Colours) and speaks it on a zero-phase buzz at Machine Pitch, with Grit and a Spark where the gap is smallest. ARM INPUT and AUDITION; DRAG THE STEPS (voice, Reach 25, 50, 75, machine, and a sweep from voice to machine). 9 parameters, 10 presets. Tests `tests/t_rch.cpp`, 41 checks; about 70 x real time at the worst case.
+- Wiring: three plugin.cmake files and lines in `CMakeLists.txt`, `Common/descriptions.cmake` and `docs/DAW_SETUP.md`; inputs and jobs in `build-cantrips3.yml` and (by hand: 73, 74, 75; running `tools/gen-build-sets.py` on the full history would reorder every set) `build-set-4.yml`. All `workflow_dispatch` only; nothing was built on GitHub.
+- **Numbers from synthetic sounds only: every level, rate, habit curve and preset is a first guess.** To do: a DAW build, then audition (Starchaser on real birds, drips, creaks and bells over a long bed, and its loop; Horizon on real hits and voices, the last echo's level; Reach on a real voice and breath, how intelligible Bands 8 to 16 stay) and tune from notes.
 
-### Matterize 1.9.0 and Vessel 1.25.10: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the Matterize processor change is NOT compiled (no JUCE here); not heard)
+### Matterize 1.9.0 and Vessel 1.25.12: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the Matterize processor change is NOT compiled (no JUCE here); not heard)
 - **Matterize 1.9.0:** a NaN / Inf in the input is zeroed, and if the core ever goes non-finite it restarts clean (was: silent until reload). The limiter is the kit's bass-safe one (8 ms look-ahead, 220 ms release, true-peak estimate; was 1.5 ms, sample peak), so the boom and sub are not modulated by the gain: **the sound of all 20 presets changes a little and the reported latency grows by about 6.5 ms**. Clip, Crunch (its mix, hold and steps), Ceiling, the crossovers and each band's make-up gain now glide (15 ms; the crossovers move over a few ms) instead of stepping at the block edge; steady settings sound the same. Not done: High Tame still switches with stale state; CPU (transcendentals at 4x) untouched.
-- **Vessel 1.25.10:** no sound change at 48 kHz. The header no longer says "zero latency" (it reports the limiter's 8 ms). The dynamics fade (`dynMix`) and the window's level-meter fall are set in time, not samples, so they match at 44.1, 96 and 192 kHz. `t_robust` and `t_click` pass.
+- **Vessel 1.25.12:** no sound change at 48 kHz. The header no longer says "zero latency" (it reports the limiter's 8 ms). The dynamics fade (`dynMix`) and the window's level-meter fall are set in time, not samples, so they match at 44.1, 96 and 192 kHz. `t_robust` and `t_click` pass.
 
 ### Warband 1.12.1: the Babble rows and the output check fit the page (2026-11-30; layout only, from a screenshot; not recompiled)
 - A page is 396 px tall: the VOICES and TONE pages are respaced (24 px rows) so Babble Amount and the output check are inside it.
@@ -398,6 +407,14 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Lich 1.23.7: the window fades to Lich's deep red (2026-11-27; trial with Beastiary's, local branch `bg-tint-local`, NOT pushed)
 - Same gradient as Beastiary's: slate at the top, fading to a deep red from about 40 % down. `skc::softBackColour` (SkUI.h) gives each plugin its own back colour.
+
+### Sigils three times bigger (patch bump each of 25)
+- The engraved sigils are 3x larger (39-62 px, pairs 3x apart, a slightly heavier groove). The ritual circle is unchanged. Drawn on Linux (Beastiary, Lich).
+- Plugins: Slumber 0.14.12, Cataclysm 1.8.12, Coven 1.8.12, Orbit 1.1.12, Exorcist 1.7.12, Masquerade 1.11.12, Vessel 1.25.11, Canopy 1.8.12, Herald 1.5.12, Puppeteer 1.7.11, Siegecraft 2.6.12, Beastiary 1.18.4, Legion 3.7.12, Changeling 1.15.12, Farcall 2.10.12, Harbinger 1.20.11, Liturgy 1.14.12, Conjure 1.16.11, Dwindling 1.7.12, Shellshock 1.1.12, Reaver 1.11.12, Castbound 1.16.12, Portal 1.19.12, Gauntlet 1.16.12, Lich 1.23.12
+
+### Sigils replace the runes (patch bump each of 25)
+- The faint engraved marks on panels are alchemical sigils now (a stem carrying rings, triangles, cups, bars, diamonds, zigzags, tridents, sometimes a curl or loop), not Nordic strokes. Drawn on Linux (Beastiary, Lich); a kit change (`softRunes`, SkUI.h).
+- Plugins: Slumber 0.14.11, Cataclysm 1.8.11, Coven 1.8.11, Orbit 1.1.11, Exorcist 1.7.11, Masquerade 1.11.11, Vessel 1.25.10, Canopy 1.8.11, Herald 1.5.11, Puppeteer 1.7.10, Changeling 1.15.11, Farcall 2.10.11, Dwindling 1.7.11, Shellshock 1.1.11, Reaver 1.11.11
 
 ### Background gradient on every plugin (patch bump each of 36) (2026-11-30; compiled and drawn on Linux)
 - The window behind everything is slate at the top and fades toward the plugin's own deep colour from about 40 % down (Beastiary wine, Lich deep red, the others their accent deepened). The 25 Hand plugins: `skc::useSoftSkin()` turns it on (`softBackColour` names a colour). The 11 standalones (Slate style): `grimoire::backdropWash` after the background fill; it shows mainly on Apothecary's picker, the others' panels cover most of the window. The Slate | Grimoire switch (Slate replaced Classic) is unchanged.
