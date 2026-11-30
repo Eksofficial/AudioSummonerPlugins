@@ -124,3 +124,6 @@ Patches are the presets; ADD is a sidebar of pictures to drag from; FUSES is a m
 **Swing.** Every cord is a spring in the window; drag one and let go. Its Swing setting (right-click the cord, or Alt + scroll) is how much the bend moves the cord's amount: amount x (1 + Swing x bend). The engine holds `swg` (the setting) and `bnd` (the bend, -1 to 1) per fuse as atomics and follows the bend over 25 ms.
 
 **ROLL.** `ConflagrationGenerator.h`: `gen::roll (liveText, options)` and `gen::breed (textA, textB, seed)` work on a scratch `Graph` on a worker thread, check the result by rendering two seconds (`makesSound`), place the cards with `autolay::place` and return the patch as text, which the window loads in one undo step. Styles: Drone, Rhythm, Pad, Drums, FX chain, Wild. Locked cards (L) keep their ids, dials and the cables between them. Tests: `tests/t_gen.cpp`.
+
+## 0.11.0 (2026-11-30): Nave
+A sink of eight channels. `NaveModule` (`ConflagrationSurround.h`) runs Canopy's `cny::Dsp::processMulti` on a stereo input (with a Spread decorrelator in front for mono sounds) and exposes the eight outputs through `Module::sinkMulti()`; `Graph::process` adds them to `multi[8]` (read with `hasMulti()` / `multiOut()`), and `cfl::Dsp::process` mixes them with the stereo Outs, folds by `setOutput`'s mode and limits four pairs. Test: `tests/t_nave.cpp`.

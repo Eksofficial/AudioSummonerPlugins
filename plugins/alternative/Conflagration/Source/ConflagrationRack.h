@@ -10,6 +10,7 @@
 #include "ConflagrationUtility.h"
 #include "ConflagrationDynamics.h"
 #include "ConflagrationSpace.h"
+#include "ConflagrationSurround.h"
 
 namespace cfl
 {
@@ -51,10 +52,11 @@ namespace cfl
         if (type == "atten") return std::make_unique<AttenModule>();
         if (type == "invert") return std::make_unique<InvertModule>();
         if (type == "sunder") return std::make_unique<SunderModule>();
+        if (type == "nave") return std::make_unique<NaveModule>();
         return nullptr;
     }
     inline std::vector<std::string> moduleTypes()
     {
-        return { "input", "out", "return", "filter", "drive", "tide", "hound", "bones", "relics", "candle", "morse", "beads", "vigil", "offering", "static", "stair", "echo", "reverb", "pitch", "siren", "ember", "shroud", "gathering", "bell", "runes", "sigil", "altar", "scythe", "scorch", "labyrinth", "mimic", "canticle", "crypt", "sunder", "atten", "invert" };
+        return { "input", "out", "return", "filter", "drive", "tide", "hound", "bones", "relics", "candle", "morse", "beads", "vigil", "offering", "static", "stair", "echo", "reverb", "pitch", "siren", "ember", "shroud", "gathering", "bell", "runes", "sigil", "altar", "scythe", "scorch", "labyrinth", "mimic", "canticle", "crypt", "sunder", "atten", "invert", "nave" };
     }
 }

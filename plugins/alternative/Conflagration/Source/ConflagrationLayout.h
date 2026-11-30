@@ -16,7 +16,7 @@ namespace cfl::lay
     constexpr float kCompW = 120.0f, kCompH = 66.0f, kCompHead = 22.0f, kCompDial = 0.7f;      // the two tiny cards (Atten, Invert) fit between modules
 
     inline bool compact (const std::string& type) { return type == "atten" || type == "invert"; }
-    inline float widgetHeight (const std::string& type) { return type == "morse" ? 24.0f : type == "runes" ? 84.0f : type == "sigil" ? 76.0f : 0.0f; }
+    inline float widgetHeight (const std::string& type) { return type == "morse" ? 24.0f : type == "runes" ? 84.0f : type == "sigil" ? 76.0f : type == "nave" ? 40.0f : 0.0f; }
     inline float dialScale (const std::string& type) { return compact (type) ? kCompDial : 1.0f; }
 
     inline float cardW (const std::string& type) { return compact (type) ? kCompW : kCardW; }

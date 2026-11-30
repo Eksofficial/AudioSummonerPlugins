@@ -79,6 +79,7 @@ namespace cfl
             { "sunder",    "Solo Sunder",    "The sound split in three: the lows are heated, the highs are echoed, the mids stay." },
             { "atten",     "Solo Atten",     "A tiny attenuator turns a Tide down to a gentle vibrato and a gentle resonance sweep." },
             { "invert",    "Solo Invert",    "One Tide sweeps a low-pass up while an Invert sweeps a high-pass the other way; one sound, panned apart." },
+            { "nave",      "Solo Nave",      "Two drones and noise spread over a 7.1 room: put the track on 7.1. On stereo you hear the fold." },
         };
         return s;
     }
@@ -296,6 +297,13 @@ namespace cfl
             p.f (v.si, "out", mx0, "a"); p.f (st, "out", mx0, "b"); p.f (mx0, "out", su, "in");
             p.f (su, "a", dr, "in"); p.f (su, "c", ec, "in"); p.f (dr, "out", mx, "a"); p.f (ec, "out", mx, "b"); p.f (su, "b", mx, "c"); p.f (mx, "out", out, "in");
             const int l = lfo (X2, 560, 0.1f), at = atten (X2, 720, 0.3f); p.f (l, "out", at, "in"); p.f (at, "out", su, "dial:lo");
+        }
+        else if (type == "nave")
+        {
+            const int d1 = drone (X0, 40, 2, 0.32f, 0.22f), d2 = drone (X0, 400, 0, 0.4f, 0.18f), st = p.add ("static", X0, 760), mx = p.add ("offering", X1, 190), nv = p.add ("nave", X2, 190);
+            p.v (st, "level", 0.12f); p.v (st, "colour", 0.3f); p.v (nv, "spread", 0.8f); p.v (nv, "room", 0.6f); p.v (nv, "surround", 0.8f);
+            p.f (d1, "out", mx, "a"); p.f (d2, "out", mx, "b"); p.f (st, "out", mx, "c"); p.f (mx, "out", nv, "in");
+            const int l = lfo (X1, 560, 0.1f), at = atten (X1, 720, 0.4f); p.f (l, "out", at, "in"); p.f (at, "out", nv, "dial:depth");
         }
         else if (type == "atten")
         {

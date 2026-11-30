@@ -90,6 +90,7 @@ namespace cfl
         virtual bool breaksCycle() const { return false; }     // a Return: its outputs are read one sample late
         virtual bool isSink() const { return false; }          // an Out: where the patch is heard
         virtual Val sinkValue() const { return {}; }
+        virtual const double* sinkMulti() const { return nullptr; }   // a sink of eight channels (L R C LFE Ls Rs Lsr Rsr): Nave; it is not added to the stereo Out
         virtual void prepare (double sampleRate) { sr = sampleRate; }
         virtual void reset() {}
         virtual void process (const Context& c, const Val* in, Val* out) = 0;   // one sample
@@ -468,7 +469,8 @@ namespace cfl
                 fade += 1.0 / (double) fadeN;
                 if (fade >= 1.0) { fade = 1.0; fadeDir = 0; }
             }
-            outL = outR = 0.0;
+            outL = outR = 0.0; anyMulti = false;
+            for (double& d : multi) d = 0.0;
             if (active == nullptr) return;
             const Plan& pl = *active;
             Val in[kMaxIn], out[kMaxOut];
@@ -515,7 +517,11 @@ namespace cfl
                     if (a > lvlAcc[m][o]) lvlAcc[m][o] = a;
                 }
                 scopeNow[m] = pl.nOut[m] > 0 ? (float) out[0].l : 0.0f;
-                if (mod.isSink()) { const Val s = mod.sinkValue(); outL += s.l; outR += s.r; scopeNow[m] = (float) s.l; }
+                if (mod.isSink())
+                {
+                    if (const double* mm = mod.sinkMulti()) { for (int q = 0; q < 8; ++q) multi[q] += mm[q]; anyMulti = true; scopeNow[m] = (float) mm[0]; }
+                    else { const Val s = mod.sinkValue(); outL += s.l; outR += s.r; scopeNow[m] = (float) s.l; }
+                }
                 if (std::abs (scopeNow[m]) >= std::abs (scopeHold[m])) scopeHold[m] = scopeNow[m];       // a one-sample pulse still shows on the slow scope
             }
             for (int k = 0; k < pl.count; ++k)
@@ -549,7 +555,11 @@ namespace cfl
                 scopeSW.store ((w + 1) & (kScopeSlow - 1), std::memory_order_release);
             }
             outL *= fade; outR *= fade;
+            if (anyMulti) for (double& d : multi) d *= fade;
         }
+        // the eight channels of a Nave (zero when there is none): valid after process()
+        bool hasMulti() const { return anyMulti; }
+        const double* multiOut() const { return multi; }
 
         // editor thread: the last `n` scope points of a module, oldest first. fast = audio rate (every 2nd sample, 512 kept); slow = every 256th sample (128 kept)
         void scopeCopy (int m, bool fast, float* dst, int n) const
@@ -699,6 +709,7 @@ namespace cfl
         const Plan* active = nullptr;
         Val vals[kMaxModules][kMaxOut] {}, held[kMaxModules][kMaxOut] {};
         double conv[kMaxModules][kMaxTargets] {};
+        double multi[8] {}; bool anyMulti = false;
         float slotLast[kSlots] {}; bool slotInit = false;
         std::atomic<float> amt[kMaxModules][kMaxTargets], swg[kMaxModules][kMaxTargets], bnd[kMaxModules][kMaxTargets];
         double bs[kMaxModules][kMaxTargets] {};      // the bend as the audio thread follows it

@@ -199,7 +199,7 @@ public:
 
 private:
     int cardAt (juce::Point<int> p) const;
-    static constexpr int kCard = 70;
+    static constexpr int kCard = 96;
     int scroll = 0, hover = -1, down = -1;
     bool dragging = false;
 };
