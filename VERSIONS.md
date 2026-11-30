@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.6.0 | Gauntlet | 1.16.9 |
-| Upmix71 | 1.10.0 | Castbound | 1.16.9 |
-| Matterize | 1.8.0 | Leviathan | 1.13.3 |
-| Warband | 1.10.0 | Loot | 2.5.3 |
-| Beastiary | 1.17.9 | Lich | 1.23.8 |
-| Siegecraft | 2.6.9 |  |  |
-| Haunt | 1.4.1 | Portal | 1.19.9 |
+| QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
+| Upmix71 | 1.10.1 | Castbound | 1.16.10 |
+| Matterize | 1.8.1 | Leviathan | 1.13.3 |
+| Warband | 1.10.1 | Loot | 2.5.3 |
+| Beastiary | 1.18.2 | Lich | 1.23.10 |
+| Siegecraft | 2.6.10 |  |  |
+| Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
@@ -40,15 +40,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.6.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.10.3 |
-| Legion | 3.7.9 | Corruption | 1.11.3 |
+| Legion | 3.7.10 | Corruption | 1.11.3 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.14.9 | Ono | 1.10.3 |
-| Harbinger | 1.20.8 | Grindstone | 1.11.3 |
+| Liturgy | 1.14.10 | Ono | 1.10.3 |
+| Harbinger | 1.20.9 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.10.9 |
+| | | Farcall | 2.10.12 |
 | | | Penrose | 1.9.3 |
-| | | Changeling | 1.15.9 |
+| | | Changeling | 1.15.12 |
 | | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,16 +56,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.25.8 |
-| | | Exorcist | 1.7.9 |
-| | | Herald | 1.5.9 |
-| | | Coven | 1.8.9 |
-| | | Masquerade | 1.11.9 |
+| | | Vessel | 1.25.11 |
+| | | Exorcist | 1.7.12 |
+| | | Herald | 1.5.12 |
+| | | Coven | 1.8.12 |
+| | | Masquerade | 1.11.12 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.11.9 |
+| | | Reaver | 1.11.12 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.14.9 |
-| | | Canopy | 1.8.9 |
+| | | Slumber | 0.14.12 |
+| | | Canopy | 1.8.12 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -75,28 +75,28 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
-| | | Dwindling | 1.7.9 |
-| | | Shellshock | 1.1.9 |
+| | | Dwindling | 1.7.12 |
+| | | Shellshock | 1.1.12 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.8 |
+| | | Puppeteer | 1.7.11 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.8.9 |
-| | | Orbit | 1.1.9 |
+| | | Cataclysm | 1.8.12 |
+| | | Orbit | 1.1.12 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.0.0 |
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
-| | | Conflagration | 0.4.0 |
+| | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.8.0 | Behemoth | 1.11.0 |
-| Loudmark | 1.8.0 | | |
-| Apothecary | 1.6.0 | | |
-| Masonry | 1.16.0 | | |
-| Hollow | 1.15.0 | | |
-| Pan71 | 1.9.0 | Sieve | 1.10.3 |
-| Conjure | 1.16.8 | | |
-| Scribe | 1.4.0 | | |
+| DownmixCheck | 1.8.1 | Behemoth | 1.11.0 |
+| Loudmark | 1.8.1 | | |
+| Apothecary | 1.6.1 | | |
+| Masonry | 1.16.1 | | |
+| Hollow | 1.15.1 | | |
+| Pan71 | 1.9.1 | Sieve | 1.10.3 |
+| Conjure | 1.16.9 | | |
+| Scribe | 1.4.1 | | |
 
 ## Changelog
 ### Starchaser 1.0.0, Horizon 1.0.0 and Reach 1.0.0: new (2026-11-30; engines tested offline on synthetic sounds; the processors and windows compiled with JUCE 8.0.6 and drawn on Linux with sound loaded (a scratch harness, not in the repo); not built as VST3 for a DAW; not heard)
@@ -105,6 +105,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Reach** (`plugins/cantrips3/Reach`, free, a Rite, docs in `CANTRIPS.md`): a voice reaches for a machine. A live effect (latency 512 samples): Reach is the gap between the plain voice (exactly, at 0) and a machine that sees the voice as a pixelated spectrogram (Bands, Frame Hold, Colours) and speaks it on a zero-phase buzz at Machine Pitch, with Grit and a Spark where the gap is smallest. ARM INPUT and AUDITION; DRAG THE STEPS (voice, Reach 25, 50, 75, machine, and a sweep from voice to machine). 9 parameters, 10 presets. Tests `tests/t_rch.cpp`, 41 checks; about 70 x real time at the worst case.
 - Wiring: three plugin.cmake files and lines in `CMakeLists.txt`, `Common/descriptions.cmake` and `docs/DAW_SETUP.md`; inputs and jobs in `build-cantrips3.yml` and (by hand: 73, 74, 75; running `tools/gen-build-sets.py` on the full history would reorder every set) `build-set-4.yml`. All `workflow_dispatch` only; nothing was built on GitHub.
 - **Numbers from synthetic sounds only: every level, rate, habit curve and preset is a first guess.** To do: a DAW build, then audition (Starchaser on real birds, drips, creaks and bells over a long bed, and its loop; Horizon on real hits and voices, the last echo's level; Reach on a real voice and breath, how intelligible Bands 8 to 16 stay) and tune from notes.
+
+### Conflagration 0.10.0: Swing (touchable cords) and the patch generator (2026-11-30; engine and generator tested offline; the window compiled and drawn on Linux, the cord motion and menus not seen running)
+- Swing: drag any cord and let go and it swings back on a spring (about 1.6 swings a second, gone in two or three seconds). Right-click a cord for Swing (Off, 25, 50, 75, 100 %) or to remove it; Alt + scroll over a cord also sets it. The cord's bend moves its amount: amount x (1 + Swing x bend), so a cord at rest passes its amount and a swung one wobbles it up and down (a clock cord only swings to look at). The bend goes to the audio thread as an atomic and is followed over 25 ms, so a 30 Hz window gives no steps. Saved with the patch (a fuse line gets a second number), cleared when the fuse goes. Undoable
+- ROLL (bottom row): builds a patch from a seed in a style (Drone, Rhythm, Pad, Drums, FX chain, Wild) and a size (about 5, 9 or 14 cards). Rules: voices, then shapers, then effects, then the Out; modulators (Tide, Hound, Bones, Sigil) go onto dials, half of them through an Atten; Rhythm and Drums use a Runes with a pattern of its own (or Candle, Beads and Bones), Drums add a noise hat through an Ember and a Shroud. It is built on a worker thread in a scratch patch, rendered for two seconds on a test signal and thrown away if it is silent, blows up or is far too loud (then it tries the next seed, up to 10), and the cards are placed by the same annealing as the presets, so no cable crosses a card. The seed is shown in the status line; Ctrl+R rolls again; "Roll from a seed..." repeats one. One step to undo
+- Lock: select a card and press L (or right-click, Lock): a padlock shows, and Roll keeps the card with its dials and text, and the cables between locked cards; the new patch is built around it (a locked Filter is used as a shaper, a locked Siren as a voice, a locked Tide as a modulator; a leftover shaper goes in front of the Out, a leftover voice into a mixer). ROLL > Unlock all
+- Breed: ROLL > Breed this patch with a preset (or one of MY PRESETS): the front of one patch joined to the back of the other (cut at a random depth of each), dials nudged, orphaned modulators given new targets, then the same sound check and layout
+- Code: `ConflagrationGenerator.h` (plain C++), `ConflagrationAutoLayout.h` (the layout code moved out of `tests/gen_layouts.cpp`), `tests/t_gen.cpp` (180 rolls over six styles and sizes: all make sound, one Out, no cable over a card, same seed same patch, locks kept, 52 of 54 breeds make sound) and a Swing test in `t_graph.cpp`. The screenshot tool takes SHOT_PATCH=file
+- Not heard: the rolled patches pass a level and silence check on a synthetic signal, which says nothing about whether they are good; the dial ranges and what counts as a "Drums" or "Pad" are my first guesses
+
+### Prices are in US dollars (2026-11-30, site only; no plugin changed)
+- The website now charges and shows **US dollars** with the same numbers (a plugin that was 30 CAD is 30 USD). Older notes in this file that say CAD describe the prices before that date. Licence keys do not carry a price, so nothing already sold changes.
 
 ### Card pictures repaint on their own (patch bump each of 25 plugins) (2026-11-27; kit only; compiled with JUCE and drawn on Linux (Herald, Vessel); the glitch itself shows only on Windows, so NOT confirmed fixed there; not tried in a DAW)
 - On the soft skin the Hand windows' card pictures (a bar drawn twice, blocks left under the new ones) are now an `ArtBox` each (`SkUI.h`): an opaque child that paints everything inside its box, from the panel's face (without the shadow, `softPanel (..., shadow = false)`) up, every time, so no old frame can show through. The timer repaints only these boxes, not the whole card row, when a value moves, and about ten times a second for live pictures (before, a live picture only moved when a setting did). The renderer is the host's own (the software renderer made Reaper crawl, taken out). No sound or setting changes; the picture is drawn as before. If a Hand window lags or the glitch stays, say so.
@@ -130,6 +141,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Beastiary:** a creature that jumps (a Reaction Spread change) dipped in 15 % steps every 32 samples; the dip is now followed per sample (Reaction Spread no longer shows a jump). 14 of 31 reference renders change by at most 0.09 dB rms, 0.14 dB peak (the first milliseconds).
 - **Farcall:** the barrier fade and the Material / Opening weights fade over about 27 ms instead of 9 ms, and the Opening's leak gain follows the fade (Barrier and Opening no longer show a jump). 8 of 38 reference renders change by at most 0.08 dB rms, 0.82 dB peak (the first moments of a barrier preset). An unused helper was removed.
 - Still stepping, by design or needing a decision: Cataclysm Top Cut and Type, Reaver's swing-path settings, Dwindling Mode, Changeling Look-ahead, Exorcist Listen, Liturgy Crush, Gauntlet Filter Type, Beastiary Harmony and Size Variety, Farcall Go, Siegecraft Dry (switching it on adds your input).
+
 
 ### Conflagration 0.9.0: Atten and Invert, presets that use the dial inputs and route cleanly (2026-11-26; engine tested offline; the window compiled and drawn on Linux)
 - Atten and Invert: two tiny cards (120 x 66) that fit between modules. Atten turns a control or gate signal down (one dial); Invert turns it over (CV mode), or swaps on and off (Gate mode, a switch). Each has its own picture, a dial jack, and a jack each side.
@@ -367,6 +379,23 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Fainter slider glow, bigger and more runes (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
 - The glow round the sliders is 60 % fainter; the runes on the card panels are 30 % bigger and 30 % more of them (the ritual circles are unchanged). Kit, SkUI.h.
+
+### Lich 1.23.7: the window fades to Lich's deep red (2026-11-27; trial with Beastiary's, local branch `bg-tint-local`, NOT pushed)
+- Same gradient as Beastiary's: slate at the top, fading to a deep red from about 40 % down. `skc::softBackColour` (SkUI.h) gives each plugin its own back colour.
+
+### Sigils three times bigger (patch bump each of 25)
+- The engraved sigils are 3x larger (39-62 px, pairs 3x apart, a slightly heavier groove). The ritual circle is unchanged. Drawn on Linux (Beastiary, Lich).
+- Plugins: Slumber 0.14.12, Cataclysm 1.8.12, Coven 1.8.12, Orbit 1.1.12, Exorcist 1.7.12, Masquerade 1.11.12, Vessel 1.25.11, Canopy 1.8.12, Herald 1.5.12, Puppeteer 1.7.11, Siegecraft 2.6.12, Beastiary 1.18.4, Legion 3.7.12, Changeling 1.15.12, Farcall 2.10.12, Harbinger 1.20.11, Liturgy 1.14.12, Conjure 1.16.11, Dwindling 1.7.12, Shellshock 1.1.12, Reaver 1.11.12, Castbound 1.16.12, Portal 1.19.12, Gauntlet 1.16.12, Lich 1.23.12
+
+### Sigils replace the runes (patch bump each of 25)
+- The faint engraved marks on panels are alchemical sigils now (a stem carrying rings, triangles, cups, bars, diamonds, zigzags, tridents, sometimes a curl or loop), not Nordic strokes. Drawn on Linux (Beastiary, Lich); a kit change (`softRunes`, SkUI.h).
+- Plugins: Slumber 0.14.11, Cataclysm 1.8.11, Coven 1.8.11, Orbit 1.1.11, Exorcist 1.7.11, Masquerade 1.11.11, Vessel 1.25.10, Canopy 1.8.11, Herald 1.5.11, Puppeteer 1.7.10, Changeling 1.15.11, Farcall 2.10.11, Dwindling 1.7.11, Shellshock 1.1.11, Reaver 1.11.11
+
+### Background gradient on every plugin (patch bump each of 36) (2026-11-30; compiled and drawn on Linux)
+- The window behind everything is slate at the top and fades toward the plugin's own deep colour from about 40 % down (Beastiary wine, Lich deep red, the others their accent deepened). The 25 Hand plugins: `skc::useSoftSkin()` turns it on (`softBackColour` names a colour). The 11 standalones (Slate style): `grimoire::backdropWash` after the background fill; it shows mainly on Apothecary's picker, the others' panels cover most of the window. The Slate | Grimoire switch (Slate replaced Classic) is unchanged.
+
+### Beastiary 1.18.0: the window keeps Book I's wine red (2026-11-27; a trial, local branch `bg-tint-local`, NOT pushed; drawn on Linux)
+- The window behind everything is slate at the top, fading to Book I's wine red from about 40 % down (a vertical gradient) with a very faint lattice; panels, cards and the plate keep the charcoal soft skin. Opt-in: `skc::softBackTint` (SkUI.h), set only by Beastiary; Books II to IV take their own colour from `bookTint()` when it is switched on.
 
 ### Slate replaces Classic in the standalones (Apothecary 1.6.0, DownmixCheck 1.8.0, Hollow 1.15.0, Loudmark 1.8.0, Masonry 1.16.0, Matterize 1.8.0, Pan71 1.9.0, QuickSolo71 1.6.0, Scribe 1.4.0, Upmix71 1.10.0, Warband 1.10.0) (2026-11-27; an alternative, local branch `standalones-soft-local`, NOT pushed; drawn on Linux in both styles, not used)
 - The old Classic style (graphite and navy, its own drawing in each plugin) is gone: the switch now reads Slate | Grimoire. Slate is the Grimoire drawing in the kit plugins' soft palette (cool charcoal panels, rounded with a soft shadow and a lit rim, the ember accent), so every standalone has one look in two colourways. Done centrally in `Grimoire.h`: the `col::` palette is swapped by `applyPalette`, `grimoire::on()` is always true, `grimoire::slate()` says which one, `panel()` rounds in Slate. A saved Classic setting opens as Slate. Plugins' own Classic code paths (Matterize's navy panel, Warband Classic ...) are now dead and can be deleted later. Screenshot tool: `SHOT_SLATE=1`.

@@ -139,6 +139,7 @@ void ApGroupPanel::resized()
 void ApGroupPanel::paint (juce::Graphics& g)
 {
     g.fillAll (fab::bg);
+    grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
     g.setColour (apui::accent());
     g.setFont (fab::caps (10.0f));
     fab::fitText (g, juce::String (kGroupNames[group]).toUpperCase() + ": TONE AND GLUE", { 14.0f, 6.0f, (float) getWidth() - 28.0f, 20.0f }, juce::Justification::centredLeft, 0.7f);
@@ -177,6 +178,7 @@ void ApMorePanel::resized()
 void ApMorePanel::paint (juce::Graphics& g)
 {
     g.fillAll (fab::bg);
+    grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
     g.setColour (apui::accent());
     g.setFont (fab::caps (10.0f));
     fab::fitText (g, "MORE: BED AND SPACE", { 14.0f, 6.0f, (float) getWidth() - 28.0f, 20.0f }, juce::Justification::centredLeft, 0.7f);
@@ -524,6 +526,7 @@ void ApothecaryAudioProcessorEditor::resized()
 void ApothecaryAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (fab::bg);
+    grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
     if (grimoire::on())
     {
         grimoire::background (g, getLocalBounds().toFloat());

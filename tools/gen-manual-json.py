@@ -10,7 +10,7 @@ Then:  NODE_PATH=$(npm root -g) node website/build.mjs <Name>
 import re, sys, json, glob, os
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-PAID = {  # CAD, from VERSIONS.md "Licensing"
+PAID = {  # prices (USD since 2026-11-30, the same numbers as before when they were CAD), from VERSIONS.md "Licensing"
  'Aether':25,'Apothecary':30,'Beastiary':35,'Castbound':20,'Changeling':5,'Conflux':40,'Coven':40,'Exorcist':25,'Farcall':10,
  'Temper':15,'GoblinGate':5,'Grindstone':10,'Hollow':40,'Leyline':10,'Lich':40,'Liturgy':20,'Loot':10,'Masonry':35,
  'Masquerade':30,'Matterize':20,'Mimic':5,'Ono':5,'Ouroboros':10,'Pan71':20,'Penrose':5,'Reaver':10,'Revenant':10,

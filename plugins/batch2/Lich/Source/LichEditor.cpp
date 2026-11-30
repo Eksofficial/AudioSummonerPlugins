@@ -26,6 +26,7 @@ juce::AudioProcessorEditor* LichTraits::createEditor (sk::SkProcessorBase& p)
 {
     lichPalette();
     skc::soft = true; skc::softTheme = 1; skc::softRadius = 10.0f;   // the soft skin, coral on charcoal slate (as Vessel)
+    skc::softBackTint = true; skc::softBackColour = juce::Colour (0xff5c1a12);   // the window fades to Lich's deep red from halfway down
     return sk::ui::makeEditor<LichEditor> (static_cast<LichProcessor&> (p));
 }
 

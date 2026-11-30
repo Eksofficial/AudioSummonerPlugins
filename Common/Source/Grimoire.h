@@ -231,6 +231,17 @@ namespace grimoire
         g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f);
     }
 
+    // Slate only: over the plugin's flat background, a wash of the accent that deepens from about 40 % down (the kit plugins' gradient). Call right after the background fill.
+    inline void backdropWash (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        if (! slate()) return;
+        const auto t = col::ember.darker (0.7f);
+        juce::ColourGradient grad (t.withAlpha (0.0f), 0.0f, r.getY(), t.withAlpha (0.40f), 0.0f, r.getBottom(), false);
+        grad.addColour (0.42, t.withAlpha (0.0f));
+        g.setGradientFill (grad);
+        g.fillRect (r);
+    }
+
     // Four-point star (the site's ✦)
     inline void star (juce::Graphics& g, float cx, float cy, float r, juce::Colour c)
     {
