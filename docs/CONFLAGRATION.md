@@ -119,3 +119,8 @@ Audio into a control port runs through an envelope follower; gate into control g
 
 ## 0.4.0 (2026-11-25)
 Patches are the presets; ADD is a sidebar of pictures to drag from; FUSES is a matrix with signed amounts (-1 to 1) so any control can run below or above zero, and the window draws the signal (bars at the jacks, warm above zero and blue below, a number on the fuse); hover help everywhere; menus and dialogs in the family look; a Filter after Modbap's Meridian (OTA, Ladder, Comb, Formant; LP, HP, BP, Notch; Drive, Phase, LPG, Ping); a Siren to test the sequencers with. See VERSIONS.md "Conflagration 0.4.0". Still to do: Corruption and Aeolus as modules, undo, a manual, a price.
+
+## 0.10.0 (2026-11-30): Swing and the patch generator
+**Swing.** Every cord is a spring in the window; drag one and let go. Its Swing setting (right-click the cord, or Alt + scroll) is how much the bend moves the cord's amount: amount x (1 + Swing x bend). The engine holds `swg` (the setting) and `bnd` (the bend, -1 to 1) per fuse as atomics and follows the bend over 25 ms.
+
+**ROLL.** `ConflagrationGenerator.h`: `gen::roll (liveText, options)` and `gen::breed (textA, textB, seed)` work on a scratch `Graph` on a worker thread, check the result by rendering two seconds (`makesSound`), place the cards with `autolay::place` and return the patch as text, which the window loads in one undo step. Styles: Drone, Rhythm, Pad, Drums, FX chain, Wild. Locked cards (L) keep their ids, dials and the cables between them. Tests: `tests/t_gen.cpp`.

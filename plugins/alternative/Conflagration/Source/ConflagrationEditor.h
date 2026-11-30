@@ -12,7 +12,10 @@
 #include "ConflagrationProcessor.h"
 #include "SkRite.h"
 #include "ConflagrationLayout.h"
+#include "ConflagrationGenerator.h"
+#include <atomic>
 #include <map>
+#include <set>
 
 //==============================================================================
 // the family's look for menus, message boxes and their buttons
@@ -67,6 +70,15 @@ public:
     void copySelected();                                       // the selected card to the clipboard
     void pasteCard (bool atMouse);                             // a card from the clipboard
     bool loadPatchText (const std::string& text);              // a whole patch (a user preset)
+    // Roll and Breed: built on a worker thread (ConflagrationGenerator.h), then loaded here in one step (Ctrl+Z takes it back); locked cards stay
+    void roll (cfl::gen::Style style, int size, unsigned seed);            // seed 0: a new one
+    void rollAgain() { roll (rollStyle, rollSize, 0); }
+    void breedWith (int presetIndex, const std::string& otherText);        // the patch now, crossed with a preset (index) or a text
+    void toggleLock (int id);
+    void unlockAll() { locks.clear(); repaint(); }
+    bool isLocked (int id) const { auto it = locks.find (id); return it != locks.end() && info (id) != nullptr && info (id)->type == it->second; }
+    int lockCount() const { int n = 0; for (const auto& kv : locks) if (isLocked (kv.first)) ++n; return n; }
+    cfl::gen::Style rollStyle = cfl::gen::Style::Drone; int rollSize = 9;
     std::string patchText() const { return graph.saveText(); }
     void notify (const juce::String& s) { say (s); }
     bool canUndo() const { return graph.canUndo(); }
@@ -79,7 +91,7 @@ public:
 private:
     struct Info { std::string type, title; std::vector<cfl::ParamDef> params; };
     struct JackHit { int m = -1, port = -1; bool isOut = false; };
-    enum class Drag { none, pan, card, knob, fuse, widget };
+    enum class Drag { none, pan, card, knob, fuse, widget, rope };
 
     void timerCallback() override;
     void refreshInfo();
@@ -92,7 +104,7 @@ private:
     juce::Point<float> knobPos (int id, int k) const;
     juce::Point<float> paramJackPos (int id, int k) const;     // the small jack by a dial: patch anything into it
     juce::Point<float> toWorld (juce::Point<float> screen) const { return { (screen.x - view.x) / view.s, (screen.y - view.y) / view.s }; }
-    static void bezier (juce::Point<float> a, juce::Point<float> b, juce::Point<float>& c1, juce::Point<float>& c2);
+    static void bezier (juce::Point<float> a, juce::Point<float> b, juce::Point<float>& c1, juce::Point<float>& c2, float sway = 0.0f);   // sway: how far the middle is pushed sideways (a swung cord)
     static juce::Point<float> bezierAt (juce::Point<float> a, juce::Point<float> c1, juce::Point<float> c2, juce::Point<float> b, float t);
     JackHit hitJack (juce::Point<float> w) const;
     bool hitKnob (juce::Point<float> w, int& m, int& k) const;
@@ -115,7 +127,7 @@ private:
     void drawScope (juce::Graphics&, int id, juce::Rectangle<float> box);
     void drawJack (juce::Graphics&, juce::Point<float> c, cfl::Sig t, bool used, int state, bool hot, float sc = 1.0f) const;   // state: 0 normal, 1 a place the fuse can go, 2 not
     void drawSignalBar (juce::Graphics&, juce::Point<float> jack, bool isOut, float v) const;
-    void drawCord (juce::Graphics&, juce::Point<float> a, juce::Point<float> b, cfl::Sig t, float value, float energy, bool live, bool hot, double now, int seed) const;
+    void drawCord (juce::Graphics&, juce::Point<float> a, juce::Point<float> b, cfl::Sig t, float value, float energy, bool live, bool hot, double now, int seed, float sway = 0.0f) const;
     static juce::Colour sigColour (cfl::Sig t);
 
     // actions
@@ -146,6 +158,18 @@ private:
     struct Tick { juce::String text; double at = -10.0; };
     std::map<int, Tick> ticks;                               // a dial's number just changed: the hop and the ring (SkAnim.h)
     std::vector<float> scopeBuf = std::vector<float> (1024);
+    // a cord is a spring: let go of a dragged one and it swings back; the swing is what the Swing setting turns into sound
+    struct Rope { float x = 0.0f, v = 0.0f, target = 0.0f; bool held = false; };
+    std::map<int, Rope> ropes;                            // by target module * 32 + input; x is how far the middle is off its rest place, in world units
+    std::map<int, std::string> locks;                     // locked cards (id -> type, so a new patch's card with the same number is not locked)
+    std::atomic<bool> rolling { false };
+    void applyRolled (const cfl::gen::Report& r, const juce::String& what);
+    void drawLock (juce::Graphics&, juce::Point<float> at) const;
+    int heldRope = -1; juce::Point<float> ropeMid, ropeNormal;
+    static constexpr float kMaxSway = 110.0f;
+    void stepRopes();
+    float swayOf (int tm, int tp) const { auto it = ropes.find (tm * 32 + tp); return it == ropes.end() ? 0.0f : it->second.x; }
+    void swingMenu (int fuseIndex, juce::Point<float> screen);
     std::map<int, float> scopeGain, cordLevel;            // smoothed over frames, so the scopes and the cords do not flicker
     juce::String jackTooltip (const JackHit& jh) const;
     std::string listDialsOf (int id) const { std::string d; if (auto* in = info (id)) for (size_t k = 0; k < in->params.size(); ++k) d += std::string (k ? ", " : "") + in->params[k].name; return d; }
@@ -239,6 +263,8 @@ private:
     void tick() override;
     void myPresetsMenu();
     void savePresetDialog();
+    void rollMenu();
+    void seedDialog();
     juce::File userDir() const;
     void showGhost (const std::string& type, juce::Point<int> screen);
     void endDrag (const std::string& type, juce::Point<int> screen);

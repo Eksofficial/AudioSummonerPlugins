@@ -173,13 +173,13 @@ namespace cfl
         struct Fuse { int fm, fp, tm, tp; };
         using Factory = std::function<std::unique_ptr<Module> (const std::string&)>;
 
-        Graph() { for (auto& row : amt) for (auto& a : row) a.store (1.0f); for (auto& row : peek) for (auto& a : row) a.store (0.0f); for (auto& row : lvl) for (auto& a : row) a.store (0.0f);
+        Graph() { for (auto& row : amt) for (auto& a : row) a.store (1.0f); for (auto& row : swg) for (auto& a : row) a.store (0.0f); for (auto& row : bnd) for (auto& a : row) a.store (0.0f); for (auto& row : peek) for (auto& a : row) a.store (0.0f); for (auto& row : lvl) for (auto& a : row) a.store (0.0f);
                    for (auto& row : scopeF) for (auto& a : row) a.store (0.0f);
                    for (auto& row : scopeS) for (auto& a : row) a.store (0.0f); }
 
         void prepare (double sampleRate)
         {
-            sr = sampleRate; fadeN = std::max (8, (int) (0.003 * sr)); smoothK = 1.0 - std::exp (-1.0 / (0.006 * sr));   // dials glide over about 6 ms
+            sr = sampleRate; fadeN = std::max (8, (int) (0.003 * sr)); smoothK = 1.0 - std::exp (-1.0 / (0.006 * sr)); swingK = 1.0 - std::exp (-1.0 / (0.025 * sr));   // dials glide over about 6 ms
             for (auto& s : slots) if (s.m) s.m->prepare (sr);
             for (auto& g : vals) for (auto& v : g) v = {};
             for (auto& g : held) for (auto& v : g) v = {};
@@ -244,6 +244,7 @@ namespace cfl
             mark();
             fuses.clear(); for (auto& a : assign) a = {};
             for (auto& row : amt) for (auto& a : row) a.store (1.0f);
+            for (auto& row : swg) for (auto& a : row) a.store (0.0f);
             for (int i = 0; i < kMaxModules; ++i) if (slots[(size_t) i].m) retire (i);
             compile();
         }
@@ -265,7 +266,7 @@ namespace cfl
             fuses.erase (std::remove_if (fuses.begin(), fuses.end(), [&] (const Fuse& f) { return f.tm == tm && f.tp == tp; }), fuses.end());   // an input takes one fuse
             fuses.push_back ({ fm, fp, tm, tp });
             const float keep = amt[tm][tp].load();
-            amt[tm][tp].store (1.0f);
+            amt[tm][tp].store (1.0f); swg[tm][tp].store (0.0f);
             if (! compile())
             {
                 fuses = saved; amt[tm][tp].store (keep); compile();
@@ -278,7 +279,7 @@ namespace cfl
         {
             mark(); NoMark quiet (*this);
             fuses.erase (std::remove_if (fuses.begin(), fuses.end(), [&] (const Fuse& f) { return f.tm == tm && f.tp == tp; }), fuses.end());
-            setAmount (tm, tp, 1.0f);
+            setAmount (tm, tp, 1.0f); setSwing (tm, tp, 0.0f);
             compile();
         }
 
@@ -297,6 +298,12 @@ namespace cfl
         // how much of a fuse gets through (-1 to 1, 1 = all of it; audio and control fuses): read by the audio thread directly, so turning it needs no new plan
         float amount (int tm, int tp) const { return (tm >= 0 && tm < kMaxModules && tp >= 0 && tp < kMaxTargets) ? amt[tm][tp].load (std::memory_order_relaxed) : 1.0f; }
         void setAmount (int tm, int tp, float a) { if (tm >= 0 && tm < kMaxModules && tp >= 0 && tp < kMaxTargets) amt[tm][tp].store (std::clamp (a, -1.0f, 1.0f), std::memory_order_relaxed); }
+
+        // Swing: a cord the player can swing. Its setting (0 to 1) is how far a swing moves the cord's amount (amount * (1 + swing * bend)); the bend (-1 to 1) is where the window has
+        // the cord's middle just now. Both are read by the audio thread directly, like the amount.
+        float swing (int tm, int tp) const { return (tm >= 0 && tm < kMaxModules && tp >= 0 && tp < kMaxTargets) ? swg[tm][tp].load (std::memory_order_relaxed) : 0.0f; }
+        void setSwing (int tm, int tp, float a) { if (tm >= 0 && tm < kMaxModules && tp >= 0 && tp < kMaxTargets) swg[tm][tp].store (std::clamp (a, 0.0f, 1.0f), std::memory_order_relaxed); }
+        void setBend (int tm, int tp, float b) { if (tm >= 0 && tm < kMaxModules && tp >= 0 && tp < kMaxTargets) bnd[tm][tp].store (std::clamp (b, -1.0f, 1.0f), std::memory_order_relaxed); }
 
         // the latest value at an output (control and gate: the signal, -1 to 1; audio: its level) and what arrives at an input after its fuse's amount:
         // for the window to draw, refreshed every 16 samples
@@ -349,7 +356,7 @@ namespace cfl
                 const std::string t = s.m->getText();
                 if (! t.empty()) { o << "t " << i << ' '; for (char ch : t) { if (ch == '\n') o << "\\n"; else if (ch == '\\') o << "\\\\"; else o << ch; } o << '\n'; }
             }
-            for (const auto& f : fuses) { o << "f " << f.fm << ' ' << f.fp << ' ' << f.tm << ' ' << f.tp; const float a = amount (f.tm, f.tp); if (a != 1.0f) o << ' ' << a; o << '\n'; }
+            for (const auto& f : fuses) { o << "f " << f.fm << ' ' << f.fp << ' ' << f.tm << ' ' << f.tp; const float a = amount (f.tm, f.tp), w = swing (f.tm, f.tp); if (a != 1.0f || w != 0.0f) o << ' ' << a; if (w != 0.0f) o << ' ' << w; o << '\n'; }
             for (int i = 0; i < kSlots; ++i) if (assign[i].m >= 0) o << "s " << i << ' ' << assign[i].m << ' ' << assign[i].p << '\n';
             return o.str();
         }
@@ -405,7 +412,7 @@ namespace cfl
             removeAll();
             std::istringstream in (text); std::string line;
             std::getline (in, line);
-            struct F { int a, b, c, d; float amount; }; std::vector<F> fs; std::vector<std::array<int, 3>> sl;
+            struct F { int a, b, c, d; float amount, swing; }; std::vector<F> fs; std::vector<std::array<int, 3>> sl;
             while (std::getline (in, line))
             {
                 std::istringstream ls (line); std::string tag; ls >> tag;
@@ -425,10 +432,10 @@ namespace cfl
                     std::string t; for (size_t i = 0; i < rest.size(); ++i) { if (rest[i] == '\\' && i + 1 < rest.size()) { ++i; t += rest[i] == 'n' ? '\n' : rest[i]; } else t += rest[i]; }
                     if (valid (id)) slots[(size_t) id].m->setText (t);
                 }
-                else if (tag == "f") { F f; f.amount = 1.0f; if (ls >> f.a >> f.b >> f.c >> f.d) { float am; if (ls >> am) f.amount = am; fs.push_back (f); } }
+                else if (tag == "f") { F f; f.amount = 1.0f; f.swing = 0.0f; if (ls >> f.a >> f.b >> f.c >> f.d) { float am, sw; if (ls >> am) { f.amount = am; if (ls >> sw) f.swing = sw; } fs.push_back (f); } }
                 else if (tag == "s") { int a, b, c; if (ls >> a >> b >> c) sl.push_back ({ a, b, c }); }
             }
-            for (const auto& f : fs) if (connect (f.a, f.b, f.c, f.d).ok) setAmount (f.c, f.d, f.amount);
+            for (const auto& f : fs) if (connect (f.a, f.b, f.c, f.d).ok) { setAmount (f.c, f.d, f.amount); setSwing (f.c, f.d, f.swing); }
             for (const auto& q : sl) assignSlot (q[0], q[1], q[2]);
             return true;
         }
@@ -470,7 +477,13 @@ namespace cfl
             {
                 Val v = e.delayed ? held[e.sm][e.sp] : vals[e.sm][e.sp];
                 if (e.comp > 0) { DelayLine& d = *e.dl; d.buf[d.w & d.mask] = v; v = d.buf[(d.w - (unsigned) e.comp) & d.mask]; ++d.w; }
-                if (e.srcType <= 2) { const float a = amt[m][t].load (std::memory_order_relaxed); if (a != 1.0f) { v.l *= (double) a; v.r *= (double) a; } }
+                if (e.srcType <= 2)
+                {
+                    float a = amt[m][t].load (std::memory_order_relaxed);
+                    const float w = swg[m][t].load (std::memory_order_relaxed);
+                    if (w != 0.0f) { bs[m][t] += ((double) bnd[m][t].load (std::memory_order_relaxed) - bs[m][t]) * swingK; a *= 1.0f + w * (float) bs[m][t]; }
+                    if (a != 1.0f) { v.l *= (double) a; v.r *= (double) a; }
+                }
                 if (e.conv == 2)
                 {
                     if (v.l > 0.5) conv[m][t] = 0.002 * c.sr;
@@ -687,13 +700,14 @@ namespace cfl
         Val vals[kMaxModules][kMaxOut] {}, held[kMaxModules][kMaxOut] {};
         double conv[kMaxModules][kMaxTargets] {};
         float slotLast[kSlots] {}; bool slotInit = false;
-        std::atomic<float> amt[kMaxModules][kMaxTargets];
+        std::atomic<float> amt[kMaxModules][kMaxTargets], swg[kMaxModules][kMaxTargets], bnd[kMaxModules][kMaxTargets];
+        double bs[kMaxModules][kMaxTargets] {};      // the bend as the audio thread follows it
         std::atomic<float> peek[kMaxModules][kMaxOut], lvl[kMaxModules][kMaxOut];
         float lvlAcc[kMaxModules][kMaxOut] {};
         unsigned peekTick = 0, scopeTick = 0;
         float scopeNow[kMaxModules] {}, scopeHold[kMaxModules] {};
         std::atomic<float> scopeF[kMaxModules][kScopeFast], scopeS[kMaxModules][kScopeSlow];
         std::atomic<unsigned> scopeFW { 0 }, scopeSW { 0 };
-        double fade = 1.0, smoothK = 0.003; int fadeDir = 0, fadeN = 144;
+        double fade = 1.0, smoothK = 0.003, swingK = 0.001; int fadeDir = 0, fadeN = 144;
     };
 }
