@@ -84,6 +84,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Cataclysm | 1.8.9 |
 | | | Orbit | 1.1.9 |
 | | | Gallows | 1.0.1 |
+| | | Starchaser | 1.0.0 |
+| | | Horizon | 1.0.0 |
+| | | Reach | 1.0.0 |
 | | | Conflagration | 0.4.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.0 | Behemoth | 1.11.0 |
@@ -96,6 +99,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.0 | | |
 
 ## Changelog
+### Starchaser 1.0.0, Horizon 1.0.0 and Reach 1.0.0: new (2026-11-30; engines tested offline on synthetic sounds; the processors and windows compiled with JUCE 8.0.6 and drawn on Linux with sound loaded (a scratch harness, not in the repo); not built as VST3 for a DAW; not heard)
+- **Starchaser** (`plugins/cantrips3/Starchaser`, free, a Rite, docs in `CANTRIPS.md`): an ambience bed from your own one-shots. Eight slots (drop files or ARM INPUT), each with a Habit (when in the day), a Rate and a Level; the bed is Day Length long and lays Span hours from Start Hour over it. A seeded schedule (a Poisson process per slot, Density, Spacing, Flurries), a random pitch, place and distance for each play (Pitch Spread, Level Variation, Width, Distance, Room); the sky in the window shows every event as a star, you click it to place stars of your own (saved with the session). Loop has no seam (exact in the rendered file). AUDITION, Play With Song, Dry, DRAG THE BED (Variations beds, from the next seeds). 42 parameters, 10 presets (Dawn Chorus, Summer Evening, Deep Night, Busy Market, Distant Bells...). Tests `tests/t_stc.cpp`, 288 checks. The first two passes of a looped bed differ by 2e-9; 47 x real time at 200 % Density.
+- **Horizon** (`plugins/cantrips3/Horizon`, free, a Rite, docs in `CANTRIPS.md`): a sound falls into a black hole. Time dilates (the rate falls as (1 - u)^(Pull - 1) and never reaches zero), a tape reader and a grain stretcher blended by Redshift, the highs close, Lensing echoes bend and ring on as the last echo, a Disc of grains orbits the stereo field, Decay erodes the sound, a Tidal Sub swells. AUDITION, DRAG THE TAKES (full, fall only, last echo only, lined up sample for sample). 13 parameters, 10 presets. Tests `tests/t_hzn.cpp`, 72 checks; 73 x real time.
+- **Reach** (`plugins/cantrips3/Reach`, free, a Rite, docs in `CANTRIPS.md`): a voice reaches for a machine. A live effect (latency 512 samples): Reach is the gap between the plain voice (exactly, at 0) and a machine that sees the voice as a pixelated spectrogram (Bands, Frame Hold, Colours) and speaks it on a zero-phase buzz at Machine Pitch, with Grit and a Spark where the gap is smallest. ARM INPUT and AUDITION; DRAG THE STEPS (voice, Reach 25, 50, 75, machine, and a sweep from voice to machine). 9 parameters, 10 presets. Tests `tests/t_rch.cpp`, 41 checks; about 70 x real time at the worst case.
+- Wiring: three plugin.cmake files and lines in `CMakeLists.txt`, `Common/descriptions.cmake` and `docs/DAW_SETUP.md`; inputs and jobs in `build-cantrips3.yml` and (by hand: 73, 74, 75; running `tools/gen-build-sets.py` on the full history would reorder every set) `build-set-4.yml`. All `workflow_dispatch` only; nothing was built on GitHub.
+- **Numbers from synthetic sounds only: every level, rate, habit curve and preset is a first guess.** To do: a DAW build, then audition (Starchaser on real birds, drips, creaks and bells over a long bed, and its loop; Horizon on real hits and voices, the last echo's level; Reach on a real voice and breath, how intelligible Bands 8 to 16 stay) and tune from notes.
 
 ### Card pictures repaint on their own (patch bump each of 25 plugins) (2026-11-27; kit only; compiled with JUCE and drawn on Linux (Herald, Vessel); the glitch itself shows only on Windows, so NOT confirmed fixed there; not tried in a DAW)
 - On the soft skin the Hand windows' card pictures (a bar drawn twice, blocks left under the new ones) are now an `ArtBox` each (`SkUI.h`): an opaque child that paints everything inside its box, from the panel's face (without the shadow, `softPanel (..., shadow = false)`) up, every time, so no old frame can show through. The timer repaints only these boxes, not the whole card row, when a value moves, and about ten times a second for live pictures (before, a live picture only moved when a setting did). The renderer is the host's own (the software renderer made Reaper crawl, taken out). No sound or setting changes; the picture is drawn as before. If a Hand window lags or the glitch stays, say so.
