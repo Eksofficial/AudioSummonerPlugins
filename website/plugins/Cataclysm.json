@@ -3,7 +3,7 @@
  "tagline": "A bass and sub generator",
  "stats": [
   [
-   "23",
+   "45",
    "presets"
   ],
   [
@@ -122,12 +122,12 @@
      [
       "Transpose",
       "-36–12 st",
-      "Shifts the tracked or fixed pitch, in semitones."
+      "Shifts the pitch after it has been folded into the range, in semitones (a shift of 12 is a real octave). The bass never goes above E1 (41.2 Hz): a shift that would go above it drops by octaves."
      ],
      [
       "Fold to Range",
       "on / off",
-      "Folds the pitch by octaves into the range between Floor and Floor times 2 to the Span, so a high note still gives a bass of the same note name."
+      "Folds the pitch by octaves into the range between Floor and Floor times 2 to the Span, so a high note still gives a bass of the same note name. The range never goes above E1 (41.2 Hz)."
      ],
      [
       "Floor",
@@ -192,12 +192,12 @@
      [
       "Window",
       "12–60 dB",
-      "How many dB above the Threshold the input must be to reach the full bass."
+      "How far below the loudest recent input the level can fall before the bass is gone: a window of 30 dB means an input 30 dB under its recent peak gives no bass; in between the bass follows the input's amplitude."
      ],
      [
       "Curve",
       "0–100 %",
-      "The shape of the follow: below the middle only loud parts get bass; above it quiet parts get bass too."
+      "The shape of the follow: 50 follows the amplitude one to one (half the input, half the bass); below that only loud parts get bass; above it quiet parts get bass too."
      ],
      [
       "Hit Drop",
@@ -263,6 +263,66 @@
       "Ceiling",
       "-12–0 dB",
       "Maximum output level (a slow, true-peak limiter made for bass)."
+     ],
+     [
+      "Sub Source",
+      "Oscillator / Subharmonic / Both",
+      "Where the sub comes from. Oscillator: a clean sine at the tracked pitch. Subharmonic: the input's own waveform divided down by octaves in two bands (the sub stays locked to the input even when the pitch tracker is unsure; never above E1)."
+     ],
+     [
+      "Range",
+      "Custom / Sub / Low / Mid",
+      "Which part of the input is read: Sub (below about 90 Hz), Low (150 Hz), Mid (260 Hz), or Custom (the Detect Low-pass dial). It sets the low-pass in front of the pitch tracker, the level reader and the subharmonic bands."
+     ],
+     [
+      "Duck",
+      "0–100 %",
+      "Makes room: the lows of your own sound (below Duck Below) are turned down by as much bass as is playing, so the bass and your sound do not pile up."
+     ],
+     [
+      "Duck Below",
+      "40–300 Hz",
+      "Your own sound is ducked below this frequency."
+     ],
+     [
+      "Duck Release",
+      "20–500 ms",
+      "How fast your sound's lows come back after the bass lets go."
+     ],
+     [
+      "Trigger Filter",
+      "on / off",
+      "On: hits are found in a band of the input (Trigger Band and Width) instead of in the whole low band, so a kick can fire the hit shape and the Hit Drop while a bass line under it does not."
+     ],
+     [
+      "Trigger Band",
+      "40–8000 Hz",
+      "The centre of the band the hits are found in."
+     ],
+     [
+      "Trigger Width",
+      "0.3–3 oct",
+      "How wide that band is, in octaves."
+     ],
+     [
+      "Trigger Level",
+      "-60–0 dB",
+      "A hit only counts when its band is louder than this."
+     ],
+     [
+      "Hit Attack",
+      "0–40 ms",
+      "How fast the bass swells at the start of each hit."
+     ],
+     [
+      "Hit Decay",
+      "30–2000 ms",
+      "How long the bass takes to fall from the top of a hit to its sustain level."
+     ],
+     [
+      "Hit Sustain",
+      "0–100 %",
+      "The level the bass settles at after a hit's decay. 100 leaves the bass as it is; lower makes every hit a thump that dies away."
      ]
     ]
    }
@@ -307,9 +367,9 @@
    "note": "Version 1.0.0."
   },
   {
-   "title": "Presets and version 1.5.0",
+   "title": "Presets and version 1.8.12",
    "paras": [
-    "**23 presets** ship with Cataclysm 1.5.0."
+    "**45 presets** ship with Cataclysm 1.8.12."
    ],
    "bullets": [
     "Earthquake",
@@ -334,13 +394,30 @@
     "Meteor",
     "Gearbox",
     "Pressure Wave",
-    "Wide and Heavy"
+    "Wide and Heavy",
+    "Kick Sub",
+    "Kick Boom",
+    "Impact Sub",
+    "Subharmonic Warm",
+    "Subharmonic Dual",
+    "Voice Sub",
+    "Creature Weight",
+    "Roar Floor",
+    "Foot Thud",
+    "Giant Step",
+    "Door Slam Low",
+    "Explosion Floor",
+    "Trailer Drop",
+    "Gun Thump",
+    "Engine Bed",
+    "Synth Bass Weight",
+    "808 Under Kick"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Cataclysm is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.5.0."
+    "Cataclysm is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.12."
    ]
   }
  ],
