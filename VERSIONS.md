@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 1.10.1 | Castbound | 1.16.10 |
 | Matterize | 1.8.1 | Leviathan | 1.13.3 |
-| Warband | 1.12.0 | Loot | 2.5.3 |
+| Warband | 1.12.1 | Loot | 2.5.3 |
 | Beastiary | 1.18.2 | Lich | 1.23.10 |
 | Siegecraft | 2.6.10 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -96,6 +96,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.1 | | |
 
 ## Changelog
+
+### Warband 1.12.1: the Babble rows and the output check fit the page (2026-11-30; layout only, from a screenshot; not recompiled)
+- A page is 396 px tall: the VOICES and TONE pages are respaced (24 px rows) so Babble Amount and the output check are inside it.
 
 ### Warband 1.12.0: small crowds, Babble, Space types, output check (2026-11-30; engine tested offline on synthetic sounds; the processor and the window are NOT compiled (no JUCE here); not heard)
 - **Small crowds (Army Size 16 or fewer):** four-point cubic reads (less top-end droop) and three overlapping taps instead of two. One voice shifted by its own pitch spread: level ripple 1.84 dB before, 0.29 dB now; at 4 and 12 voices the gain is small (2.09 to 1.88 dB, 2.44 to 2.39 dB: the remaining ripple is the voices beating against each other, which is part of a crowd). Crossing 16 voices while automating Size switches the method at that point (can click). Costs a little CPU at 16 voices or fewer only.

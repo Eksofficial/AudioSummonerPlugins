@@ -789,25 +789,25 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     lockRow   = row (0, wb::pChantLock, "Chant Lock", 338);
     groupsRow = row (0, wb::pChantGroups, "Chant Groups", 364);
 
-    // VOICES
+    // VOICES (a page is 396 px tall)
     pages[1].addHeading ("PERSONALITY", 0);
-    row (1, wb::pPitch, "Pitch Spread", 24);
-    row (1, wb::pTone, "Tone Variation", 50);
-    row (1, wb::pWobble, "Wobble", 76);
-    row (1, wb::pVoiceSize, "Voice Size", 102);
-    row (1, wb::pGrit, "Grit", 128);
-    pages[1].addHeading ("LAYERS", 156);
-    row (1, wb::pDeep, "Deep Voices", 180);
-    row (1, wb::pGiants, "Giants", 206);
-    row (1, wb::pOctUp, "Octave Up", 232);
-    pages[1].addHeading ("SWARM", 260);
-    row (1, wb::pSwarm, "Swarm", 284);
-    row (1, wb::pSwarmDepth, "Swarm Depth", 310);
-    pages[1].addHeading ("BABBLE (DIFFERENT WORDS)", 340);
+    row (1, wb::pPitch, "Pitch Spread", 22);
+    row (1, wb::pTone, "Tone Variation", 46);
+    row (1, wb::pWobble, "Wobble", 70);
+    row (1, wb::pVoiceSize, "Voice Size", 94);
+    row (1, wb::pGrit, "Grit", 118);
+    pages[1].addHeading ("LAYERS", 146);
+    row (1, wb::pDeep, "Deep Voices", 168);
+    row (1, wb::pGiants, "Giants", 192);
+    row (1, wb::pOctUp, "Octave Up", 216);
+    pages[1].addHeading ("SWARM", 244);
+    row (1, wb::pSwarm, "Swarm", 266);
+    row (1, wb::pSwarmDepth, "Swarm Depth", 290);
+    pages[1].addHeading ("BABBLE (DIFFERENT WORDS)", 318);
     babbleToggle = std::make_unique<WtToggleRow> (proc.apvts, "babble", "Babble");
-    babbleToggle->setBounds (0, 362, panelRect.getWidth(), 22);
+    babbleToggle->setBounds (0, 340, panelRect.getWidth(), 22);
     pages[1].addAndMakeVisible (*babbleToggle);
-    row (1, wb::pBabbleAmt, "Babble Amount", 388);
+    row (1, wb::pBabbleAmt, "Babble Amount", 364);
 
     // SPACE
     pages[2].addHeading ("PLACE", 0);
@@ -858,21 +858,21 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     lockToggle->setBounds (0, 360, panelRect.getWidth(), 22);
     pages[3].addAndMakeVisible (*lockToggle);
 
-    // TONE: the EQs, Tame and Voice Scatter (not part of the presets)
+    // TONE: the EQs, Tame and Voice Scatter (not part of the presets), and the output check
     pages[4].addHeading ("KEEP THE MIDS UP FRONT", 0);
-    row (4, wb::pTame, "Tame", 24);
-    pages[4].addHeading ("PRE EQ (WHAT THE ARMY HEARS)", 58);
-    row (4, wb::pPreLow, "Low", 82);
-    row (4, wb::pPreMid, "Mid", 108);
-    row (4, wb::pPreHigh, "High", 134);
-    pages[4].addHeading ("POST EQ (THE ARMY)", 168);
-    row (4, wb::pPostLow, "Low", 192);
-    row (4, wb::pPostMid, "Mid", 218);
-    row (4, wb::pPostHigh, "High", 244);
-    pages[4].addHeading ("PHASING", 278);
-    row (4, wb::pScatter, "Voice Scatter", 302);
-    pages[4].addHeading ("OUTPUT CHECK", 338);
-    meters.setBounds (0, 362, panelRect.getWidth(), 66);
+    row (4, wb::pTame, "Tame", 22);
+    pages[4].addHeading ("PRE EQ (WHAT THE ARMY HEARS)", 52);
+    row (4, wb::pPreLow, "Low", 74);
+    row (4, wb::pPreMid, "Mid", 98);
+    row (4, wb::pPreHigh, "High", 122);
+    pages[4].addHeading ("POST EQ (THE ARMY)", 150);
+    row (4, wb::pPostLow, "Low", 172);
+    row (4, wb::pPostMid, "Mid", 196);
+    row (4, wb::pPostHigh, "High", 220);
+    pages[4].addHeading ("PHASING", 248);
+    row (4, wb::pScatter, "Voice Scatter", 270);
+    pages[4].addHeading ("OUTPUT CHECK", 302);
+    meters.setBounds (0, 324, panelRect.getWidth(), 66);
     pages[4].addAndMakeVisible (meters);
 
     presetBar.onSelect = [this] (int i)
