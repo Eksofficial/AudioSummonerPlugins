@@ -27,10 +27,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 1.11.0 | Castbound | 1.16.10 |
-| Matterize | 1.9.0 | Leviathan | 1.13.3 |
+| Matterize | 1.9.0 | Leviathan | 1.14.0 |
 | Warband | 1.12.1 | Loot | 2.5.3 |
-| Beastiary | 1.18.2 | Lich | 1.23.10 |
-| Siegecraft | 2.6.10 |  |  |
+| Beastiary | 1.19.0 | Lich | 1.23.10 |
+| Siegecraft | 2.7.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
@@ -40,12 +40,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.6.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.10.3 |
-| Legion | 3.7.10 | Corruption | 1.11.3 |
+| Legion | 3.8.0 | Corruption | 1.12.0 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
 | Liturgy | 1.14.10 | Ono | 1.10.3 |
-| Harbinger | 1.21.0 | Grindstone | 1.11.3 |
+| Harbinger | 1.21.0 | Grindstone | 1.12.0 |
 | | | Tongues | 1.11.3 |
-| | | Ouroboros | 1.12.3 |
+| | | Ouroboros | 1.13.0 |
 | | | Farcall | 2.10.12 |
 | | | Penrose | 1.9.3 |
 | | | Changeling | 1.15.12 |
@@ -61,7 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.5.12 |
 | | | Coven | 1.8.12 |
 | | | Masquerade | 1.11.12 |
-| | | Aether | 1.10.3 |
+| | | Aether | 1.10.4 |
 | | | Reaver | 1.11.12 |
 | | | Revenant | 1.9.3 |
 | | | Slumber | 0.14.12 |

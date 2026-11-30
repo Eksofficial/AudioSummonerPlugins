@@ -107,7 +107,7 @@ namespace grn
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             capture.prepare (sr, kMaxSeconds);
-            limiter.prepare (sr);
+            limiter.prepareBassSafe (sr);
             spatial.prepare (sr);
             spatial.place (panL, -0.4, 0.0, 1.0, 0.0);
             spatial.place (panR, 0.4, 0.0, 0.0, 1.0);

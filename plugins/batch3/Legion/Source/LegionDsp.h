@@ -121,7 +121,7 @@ namespace lgn
             mMeta.assign ((size_t) SLOTS * 3, 0.0f);
             ebbDrift.set (sr, 13.0);
             reverb.prepare (sr, 2.0, 4242u);
-            limiter.prepare (sr);
+            limiter.prepareBassSafe (sr);
             spatial.prepare (sr);
             spatial.setLfe (0.0);      // Legion feeds the LFE itself (from the army)
             forge.prepare (sr, cap);
