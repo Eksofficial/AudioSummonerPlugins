@@ -183,6 +183,34 @@ int main()
         check (std::isfinite (acc) && 2.0 / sec > 6.0, "a 32-module patch runs much faster than real time");
     }
 
+    // 10. Swing: a swung cord moves its amount; swing 0 does nothing; it is saved and loaded
+    {
+        Rig r; r.chain();
+        const auto rms = [] (const std::vector<float>& v) { double a = 0; for (float x : v) a += (double) x * x; return std::sqrt (a / (double) v.size()); };
+        r.run (440.0, 0.4, 9600);
+        const auto base = r.run (440.0, 0.4, 9600, nullptr, 9600);
+        r.g.setBend (r.out, 0, 1.0f);
+        const auto still = r.run (440.0, 0.4, 9600, nullptr, 19200);
+        check (std::abs (rms (still) - rms (base)) < 0.005 * rms (base), "a bend with Swing 0 changes nothing");
+        r.g.setSwing (r.out, 0, 0.5f); r.g.setBend (r.out, 0, 0.0f);
+        r.run (440.0, 0.4, 4800, nullptr, 28800);
+        const auto rest = r.run (440.0, 0.4, 9600, nullptr, 33600);
+        check (std::abs (rms (rest) - rms (base)) < 0.02 * rms (base), "a cord at rest passes its amount");
+        r.g.setBend (r.out, 0, -1.0f);
+        r.run (440.0, 0.4, 4800, nullptr, 43200);
+        const auto swung = r.run (440.0, 0.4, 9600, nullptr, 48000);
+        check (rms (swung) < 0.6 * rms (base) && rms (swung) > 0.4 * rms (base), "swung all the way one way, Swing 0.5 halves the signal");
+        r.g.setBend (r.out, 0, 1.0f);
+        r.run (440.0, 0.4, 4800, nullptr, 57600);
+        const auto other = r.run (440.0, 0.4, 9600, nullptr, 62400);
+        check (rms (other) > 1.4 * rms (base), "and the other way raises it");
+        const std::string txt = r.g.saveText();
+        Graph g2; g2.prepare (SR);
+        check (g2.loadText (txt, makeModule) && std::abs (g2.swing (r.out, 0) - 0.5f) < 1.0e-6f, "Swing is saved and loaded");
+        r.g.disconnect (r.out, 0);
+        check (r.g.swing (r.out, 0) == 0.0f, "taking the fuse out clears it");
+    }
+
     std::printf ("%d failed\n", fails);
     return fails ? 1 : 0;
 }

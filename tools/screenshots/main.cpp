@@ -506,6 +506,18 @@ int main (int argc, char** argv)
         p->setCurrentProgram (std::atoi (sp)); juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
         if (auto* b = findButton (*ed, "Fit the whole")) b->triggerClick();
     }
+    if (const char* sf = std::getenv ("SHOT_PATCH"))    // SHOT_PATCH=file: a text patch (Conflagration) loaded as the session's extra state
+    {
+        juce::MemoryBlock st; p->getStateInformation (st);
+        if (auto xml = juce::AudioProcessor::getXmlFromBinary (st.getData(), (int) st.getSize()))
+        {
+            xml->setAttribute ("extra", juce::File (sf).loadFileAsString());
+            juce::MemoryBlock out; juce::AudioProcessor::copyXmlToBinary (*xml, out);
+            p->setStateInformation (out.getData(), (int) out.getSize());
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (300);
+            if (auto* b = findButton (*ed, "Fit the whole")) b->triggerClick();
+        }
+    }
     if (std::getenv ("SHOT_AUDIO") != nullptr)   // run a second of sound (a tone and a little noise) first, so meters, signals and animations have something to show
     {
         juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi; juce::Random rnd (7); int n = 0;

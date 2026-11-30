@@ -2,7 +2,9 @@
 #include "ConflagrationArt.h"
 #include "ConflagrationDocs.h"
 #include "ConflagrationLayout.h"
+#include "ConflagrationStarters.h"
 #include <algorithm>
+#include <thread>
 #include <cmath>
 
 using namespace cfl;
@@ -198,8 +200,36 @@ PatchCanvas::PatchCanvas (cfl::Graph& g, ConflagrationLnf& look) : graph (g), ln
 
 PatchCanvas::~PatchCanvas() { stopTimer(); }
 
+// every cord is a damped spring (about 1.6 swings a second, gone in two or three seconds); the bend goes to the audio thread
+void PatchCanvas::stepRopes()
+{
+    const float dt = 1.0f / 120.0f;
+    std::set<int> live;
+    for (const auto& f : graph.allFuses()) live.insert (f.tm * 32 + f.tp);
+    for (auto it = ropes.begin(); it != ropes.end();)
+    {
+        const int key = it->first, tm = key / 32, tp = key % 32;
+        auto& r = it->second;
+        if (live.count (key) == 0) { graph.setBend (tm, tp, 0.0f); if (heldRope == key) heldRope = -1; it = ropes.erase (it); continue; }
+        for (int s = 0; s < 4; ++s)
+        {
+            if (r.held) { const float nx = r.x + (r.target - r.x) * 0.5f; r.v = (nx - r.x) / dt; r.x = nx; }
+            else
+            {
+                r.v += (-101.0f * r.x - 2.4f * r.v) * dt;
+                r.x += r.v * dt;
+                r.x = juce::jlimit (-kMaxSway, kMaxSway, r.x);
+            }
+        }
+        if (! r.held && std::abs (r.x) < 0.05f && std::abs (r.v) < 0.5f) { r.x = r.v = 0.0f; graph.setBend (tm, tp, 0.0f); it = ropes.erase (it); continue; }
+        graph.setBend (tm, tp, r.x / kMaxSway);
+        ++it;
+    }
+}
+
 void PatchCanvas::timerCallback()
 {
+    stepRopes();
     graph.collect();
     refreshInfo();
     repaint();
@@ -264,7 +294,7 @@ juce::Point<float> PatchCanvas::knobPos (int id, int k) const
 }
 
 // a fuse leaves an output to the right and enters an input from the left; one that has to turn back loops wide so it stays in sight
-void PatchCanvas::bezier (juce::Point<float> a, juce::Point<float> b, juce::Point<float>& c1, juce::Point<float>& c2)
+void PatchCanvas::bezier (juce::Point<float> a, juce::Point<float> b, juce::Point<float>& c1, juce::Point<float>& c2, float sway)
 {
     const float dx = b.x - a.x;
     if (dx < 30.0f)
@@ -276,6 +306,12 @@ void PatchCanvas::bezier (juce::Point<float> a, juce::Point<float> b, juce::Poin
     {
         const float k = dx * 0.42f, sag = dx < 140.0f ? dx * 0.16f : 22.0f + std::min (dx, 400.0f) * 0.1f;
         c1 = { a.x + k, a.y + sag }; c2 = { b.x - k, b.y + sag };
+    }
+    if (sway != 0.0f)                                                // both handles move, so the middle moves three quarters of that
+    {
+        const float dx2 = b.x - a.x, dy2 = b.y - a.y, len = std::max (1.0f, std::sqrt (dx2 * dx2 + dy2 * dy2));
+        const juce::Point<float> n (-dy2 / len, dx2 / len);
+        c1 += n * (sway / 0.75f); c2 += n * (sway / 0.75f);
     }
 }
 
@@ -328,7 +364,7 @@ int PatchCanvas::hitFuse (juce::Point<float> w) const
     {
         const auto& f = fs[(size_t) i];
         const auto a = jackPos (f.fm, f.fp, true), b = jackPos (f.tm, f.tp, false);
-        juce::Point<float> c1, c2; bezier (a, b, c1, c2);
+        juce::Point<float> c1, c2; bezier (a, b, c1, c2, swayOf (f.tm, f.tp));
         for (int s = 0; s <= 40; ++s)
         {
             const float d = bezierAt (a, c1, c2, b, (float) s / 40.0f).getDistanceFrom (w);
@@ -381,10 +417,10 @@ void PatchCanvas::drawSignalBar (juce::Graphics& g, juce::Point<float> jack, boo
 
 // A fuse is a thread of light: a soft glow, a bright core, comets of light running along it and embers lifting off it.
 // A control fuse is warm above zero and blue below it, brighter the bigger the signal.
-void PatchCanvas::drawCord (juce::Graphics& g, juce::Point<float> a, juce::Point<float> b, Sig t, float value, float energy, bool live, bool hot, double now, int seed) const
+void PatchCanvas::drawCord (juce::Graphics& g, juce::Point<float> a, juce::Point<float> b, Sig t, float value, float energy, bool live, bool hot, double now, int seed, float sway) const
 {
     const auto& P = pal();
-    juce::Point<float> c1, c2; bezier (a, b, c1, c2);
+    juce::Point<float> c1, c2; bezier (a, b, c1, c2, sway);
     juce::Path path; path.startNewSubPath (a); path.cubicTo (c1, c2, b);
     auto col = sigColour (t);
     // the energy in the thread is what is really running through it: a quiet or silent signal is a faint thread with no light moving on it
@@ -602,6 +638,7 @@ void PatchCanvas::drawCompact (juce::Graphics& g, int id)
     g.drawText (juce::String (in->title).toUpperCase(), (int) r.getX() + 28, (int) r.getY() + 4, (int) r.getWidth() - 50, 16, juce::Justification::centredLeft, true);
     if (graph.isLive (id)) { sk::rite::glow (g, { r.getRight() - 10.0f, r.getY() + 12.0f }, 6.0f, P.glow, 0.7f); g.setColour (P.accent2); } else g.setColour (P.line);
     g.fillEllipse (r.getRight() - 12.5f, r.getY() + 9.5f, 5.0f, 5.0f);
+    if (isLocked (id)) drawLock (g, { r.getRight() - 10.0f, r.getY() + 25.0f });
     for (int k = 0; k < (int) in->params.size(); ++k)
     {
         const auto& pd = in->params[(size_t) k]; const float v = m->base (k), cur = m->param (k);
@@ -615,6 +652,17 @@ void PatchCanvas::drawCompact (juce::Graphics& g, int id)
         if (choice && pd.nNames == 2) drawToggle (g, c, v > 0.5f, txt, "", id == lastM && k == lastK, 0.0f);
         else drawDial (g, c, v, txt, "", drag == Drag::knob && dragM == id && dragK == k, id == lastM && k == lastK, choice, 0.0f, cur, patched);
     }
+}
+
+// a small padlock: the card stays when you Roll
+void PatchCanvas::drawLock (juce::Graphics& g, juce::Point<float> at) const
+{
+    const auto& P = pal();
+    g.setColour (P.accent2);
+    g.fillRoundedRectangle (at.x - 4.0f, at.y, 8.0f, 6.5f, 1.2f);
+    juce::Path sh; sh.addArc (at.x - 2.6f, at.y - 4.6f, 5.2f, 6.0f, -1.5708f * 2.0f, 0.0f, true);
+    g.strokePath (sh, juce::PathStrokeType (1.3f));
+    g.setColour (P.bg); g.fillEllipse (at.x - 0.8f, at.y + 1.8f, 1.6f, 1.6f);
 }
 
 void PatchCanvas::drawCard (juce::Graphics& g, int id)
@@ -644,6 +692,7 @@ void PatchCanvas::drawCard (juce::Graphics& g, int id)
     if (graph.isLive (id)) { sk::rite::glow (g, { r.getRight() - 16.0f, r.getY() + 15.0f }, 9.0f, P.glow, 0.8f); g.setColour (P.accent2); }
     else g.setColour (P.line);
     g.fillEllipse (r.getRight() - 18.5f, r.getY() + 12.5f, 5.0f, 5.0f);
+    if (isLocked (id)) drawLock (g, { r.getRight() - 16.0f, r.getY() + 25.0f });
 
     const auto& ins = graph.insOf (id); const auto& outs = graph.outsOf (id);
     g.setFont (cinzel (9.0f).withExtraKerningFactor (0.08f));
@@ -828,10 +877,10 @@ void PatchCanvas::paint (juce::Graphics& g)
         const float raw = graph.levelOut (f.fm, f.fp) * std::abs (graph.amount (f.tm, f.tp));
         sm += (raw - sm) * (raw > sm ? 0.6f : 0.15f);
         const float energy = t == Sig::Audio ? juce::jlimit (0.0f, 1.0f, (20.0f * std::log10 (std::max (sm, 1.0e-4f)) + 54.0f) / 54.0f) : std::sqrt (juce::jlimit (0.0f, 1.0f, sm));
-        drawCord (g, a, b, t, value, energy, graph.isLive (f.fm), i == hoverFuse, now, f.fm * 7 + f.tm * 3 + f.fp);
+        drawCord (g, a, b, t, value, energy, graph.isLive (f.fm), i == hoverFuse, now, f.fm * 7 + f.tm * 3 + f.fp, swayOf (f.tm, f.tp));
         if (t == Sig::Control && graph.isLive (f.fm) && view.s > 0.55f)                // the number, on the fuse
         {
-            juce::Point<float> c1, c2; bezier (a, b, c1, c2);
+            juce::Point<float> c1, c2; bezier (a, b, c1, c2, swayOf (f.tm, f.tp));
             const auto mid = bezierAt (a, c1, c2, b, 0.5f);
             const float amt = graph.amount (f.tm, f.tp);
             const juce::String txt = amt != 1.0f ? "x" + signed2 (amt) + "  " + signed2 (value) : signed2 (value);
@@ -963,8 +1012,9 @@ juce::String PatchCanvas::getTooltip()
         const Sig t = graph.outsOf (f.fm)[(size_t) f.fp].type;
         juce::String s = portName (f.fm, f.fp, true) + "  ->  " + portName (f.tm, f.tp, false) + "\n" + sigWords (t);
         if (t == Sig::Audio || t == Sig::Control) s << "\nAmount " << signed2 (graph.amount (f.tm, f.tp)) << " (scroll over the fuse to change it; below 0 it turns the signal over)";
+        if (t != Sig::Clock) s << "\nSwing " << juce::roundToInt (graph.swing (f.tm, f.tp) * 100.0f) << " % (drag the cord and let go: the swing moves the amount; Alt + scroll sets it)";
         if (t == Sig::Control) s << "\nArriving now " << signed2 (graph.peekIn (f.tm, f.tp));
-        return s + "\nRight-click to remove.";
+        return s + "\nRight-click for Swing or to remove.";
     }
     bool header = false;
     const int cid = hitCard (w, header);
@@ -1018,17 +1068,30 @@ void PatchCanvas::mouseDown (const juce::MouseEvent& e)
         z.erase (std::remove (z.begin(), z.end(), cid), z.end()); z.push_back (cid);
         if (e.mods.isPopupMenu())
         {
-            juce::PopupMenu m; m.setLookAndFeel (&lnf); m.addItem (3, "Duplicate  (Ctrl+D)"); m.addItem (4, "Copy card  (Ctrl+C)"); m.addSeparator(); m.addItem (1, "Remove this module"); if (info (cid)->type == "morse") m.addItem (2, "Edit the text...");
+            juce::PopupMenu m; m.setLookAndFeel (&lnf); m.addItem (3, "Duplicate  (Ctrl+D)"); m.addItem (4, "Copy card  (Ctrl+C)"); m.addItem (5, isLocked (cid) ? "Unlock  (L)" : "Lock: keep it when you Roll  (L)"); m.addSeparator(); m.addItem (1, "Remove this module"); if (info (cid)->type == "morse") m.addItem (2, "Edit the text...");
             juce::Component::SafePointer<PatchCanvas> self (this);
             m.showMenuAsync (menuOptions().withTargetScreenArea (juce::Rectangle<int> (e.getScreenX(), e.getScreenY(), 1, 1)),
-                             [self, cid] (int r) { if (self == nullptr) return; if (r == 1) { self->graph.remove (cid); self->say ("Module removed."); } else if (r == 2) self->editText (cid); else if (r == 3) { self->selected = cid; self->duplicateSelected(); } else if (r == 4) { self->selected = cid; self->copySelected(); } });
+                             [self, cid] (int r) { if (self == nullptr) return; if (r == 1) { self->graph.remove (cid); self->say ("Module removed."); } else if (r == 2) self->editText (cid); else if (r == 3) { self->selected = cid; self->duplicateSelected(); } else if (r == 4) { self->selected = cid; self->copySelected(); } else if (r == 5) self->toggleLock (cid); });
             return;
         }
         if (header) { graph.mark(); drag = Drag::card; dragM = cid; float x, y; graph.getPos (cid, x, y); cardAt0 = { x, y }; dragWorld0 = w; }
         return;
     }
     const int fi = hitFuse (w);
-    if (fi >= 0 && e.mods.isPopupMenu()) { const auto f = graph.allFuses()[(size_t) fi]; graph.disconnect (f.tm, f.tp); say ("Fuse removed."); return; }
+    if (fi >= 0 && e.mods.isPopupMenu()) { swingMenu (fi, e.position); return; }
+    if (fi >= 0)                                             // grab the cord: it follows the mouse, and springs back when let go
+    {
+        const auto f = graph.allFuses()[(size_t) fi];
+        const auto a = jackPos (f.fm, f.fp, true), b = jackPos (f.tm, f.tp, false);
+        juce::Point<float> c1, c2; bezier (a, b, c1, c2);
+        const float dx = b.x - a.x, dy = b.y - a.y, len = std::max (1.0f, std::sqrt (dx * dx + dy * dy));
+        ropeNormal = { -dy / len, dx / len }; ropeMid = bezierAt (a, c1, c2, b, 0.5f);
+        heldRope = f.tm * 32 + f.tp; ropes[heldRope].held = true; ropes[heldRope].target = ropes[heldRope].x;
+        selected = -1; drag = Drag::rope;
+        if (graph.swing (f.tm, f.tp) == 0.0f) say ("Swing is off on this cord: right-click it to set Swing, then swing it to move the signal.");
+        else say ("Swing " + juce::String (juce::roundToInt (graph.swing (f.tm, f.tp) * 100.0f)) + " %: let go and listen.");
+        return;
+    }
     selected = -1;
     if (e.mods.isPopupMenu() && juce::SystemClipboard::getTextFromClipboard().startsWith ("CFLM1"))
     {
@@ -1058,6 +1121,13 @@ void PatchCanvas::mouseDrag (const juce::MouseEvent& e)
             }
             break;
         case Drag::widget: widgetDrag (toWorld (e.position)); break;
+        case Drag::rope:
+            if (auto it = ropes.find (heldRope); it != ropes.end())
+            {
+                const auto w = toWorld (e.position);
+                it->second.target = juce::jlimit (-kMaxSway, kMaxSway, (w.x - ropeMid.x) * ropeNormal.x + (w.y - ropeMid.y) * ropeNormal.y);
+            }
+            break;
         default: break;
     }
     repaint();
@@ -1076,6 +1146,7 @@ void PatchCanvas::mouseUp (const juce::MouseEvent& e)
         else if (didDrag) dropMenu (e.position, from);
     }
     if (drag == Drag::widget) widgetUp();
+    if (drag == Drag::rope) { if (auto it = ropes.find (heldRope); it != ropes.end()) it->second.held = false; heldRope = -1; }
     drag = Drag::none;
     repaint();
 }
@@ -1096,9 +1167,37 @@ void PatchCanvas::mouseDoubleClick (const juce::MouseEvent& e)
     if (fi >= 0) { const auto f = graph.allFuses()[(size_t) fi]; graph.disconnect (f.tm, f.tp); say ("Fuse removed."); }
 }
 
+// right-click on a fuse: how much a swing of the cord moves its signal, or take the fuse out
+void PatchCanvas::swingMenu (int fi, juce::Point<float> screen)
+{
+    const auto f = graph.allFuses()[(size_t) fi];
+    const int cur = juce::roundToInt (graph.swing (f.tm, f.tp) * 100.0f);
+    juce::PopupMenu m; m.setLookAndFeel (&lnf);
+    m.addSectionHeader ("Swing (drag the cord and let go)");
+    const int steps[5] = { 0, 25, 50, 75, 100 };
+    for (int i = 0; i < 5; ++i) m.addItem (10 + i, steps[i] == 0 ? juce::String ("Off") : juce::String (steps[i]) + " %", true, std::abs (cur - steps[i]) < 3);
+    m.addSeparator(); m.addItem (1, "Remove this fuse");
+    juce::Component::SafePointer<PatchCanvas> self (this);
+    const auto pos = localPointToGlobal (screen.roundToInt());
+    m.showMenuAsync (menuOptions().withTargetScreenArea (juce::Rectangle<int> (pos.x, pos.y, 1, 1)), [self, f, steps] (int r)
+    {
+        if (self == nullptr) return;
+        if (r == 1) { self->graph.disconnect (f.tm, f.tp); self->say ("Fuse removed."); }
+        else if (r >= 10 && r < 15) { self->graph.mark(); self->graph.setSwing (f.tm, f.tp, (float) steps[r - 10] / 100.0f); self->say (r == 10 ? "Swing off." : "Swing " + juce::String (steps[r - 10]) + " %: drag the cord and let go."); }
+    });
+}
+
 void PatchCanvas::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& d)
 {
     const int fi = e.mods.isCommandDown() ? -1 : hitFuse (toWorld (e.position));
+    if (fi >= 0 && e.mods.isAltDown())                       // Alt over a fuse: its Swing, 0 to 1
+    {
+        const auto f = graph.allFuses()[(size_t) fi];
+        const float nv = std::round ((graph.swing (f.tm, f.tp) + (d.deltaY > 0.0f ? 0.05f : d.deltaY < 0.0f ? -0.05f : 0.0f)) * 20.0f) / 20.0f;
+        graph.mark ("swg" + std::to_string (f.tm * 32 + f.tp)); graph.setSwing (f.tm, f.tp, nv);
+        say ("Swing " + juce::String (juce::roundToInt (graph.swing (f.tm, f.tp) * 100.0f)) + " %");
+        return;
+    }
     if (fi >= 0)                                             // over a fuse: its amount, -1 to 1 in steps of 0.05
     {
         const auto f = graph.allFuses()[(size_t) fi];
@@ -1123,6 +1222,8 @@ bool PatchCanvas::keyPressed (const juce::KeyPress& k)
     if (k == juce::KeyPress ('d', cmd, 0)) { duplicateSelected(); return true; }
     if (k == juce::KeyPress ('c', cmd, 0)) { copySelected(); return true; }
     if (k == juce::KeyPress ('v', cmd, 0)) { pasteCard (true); return true; }
+    if (k == juce::KeyPress ('r', cmd, 0)) { rollAgain(); return true; }
+    if (k.getTextCharacter() == 'l' && selected >= 0) { toggleLock (selected); return true; }
     if ((k == juce::KeyPress::deleteKey || k == juce::KeyPress::backspaceKey) && selected >= 0) { graph.remove (selected); selected = -1; say ("Module removed."); return true; }
     return false;
 }
@@ -1249,11 +1350,68 @@ void PatchCanvas::pasteCard (bool atMouse)
 
 bool PatchCanvas::loadPatchText (const std::string& text)
 {
+    locks.clear();
     if (! graph.loadText (text, makeModule)) return false;
     refreshInfo(); fit(); return true;
 }
 
-void PatchCanvas::clearPatch() { graph.removeAll(); say ("Patch cleared."); }
+//==============================================================================
+// Roll and Breed
+void PatchCanvas::toggleLock (int id)
+{
+    if (info (id) == nullptr) return;
+    if (isLocked (id)) { locks.erase (id); say ("Unlocked."); }
+    else { locks[id] = info (id)->type; say (juce::String (info (id)->title) + " is locked: Roll keeps it, with its dials and any cables between locked cards."); }
+    repaint();
+}
+
+void PatchCanvas::applyRolled (const cfl::gen::Report& r, const juce::String& what)
+{
+    rolling = false;
+    if (! r.ok) { say ("Could not make a patch that sounds (" + juce::String (r.note) + "). Try again."); return; }
+    if (! graph.loadText (r.text, makeModule)) { say ("The patch would not load."); return; }
+    refreshInfo(); selected = -1; fit();
+    say (what + "  seed " + juce::String ((juce::int64) r.seed) + (r.tries > 1 ? "  (" + juce::String (r.tries) + " tries to find one that sounds)" : "") + ".  Ctrl+R rolls again, Ctrl+Z takes it back.");
+}
+
+void PatchCanvas::roll (cfl::gen::Style style, int size, unsigned seed)
+{
+    if (rolling.exchange (true)) { say ("Still rolling..."); return; }
+    rollStyle = style; rollSize = size;
+    if (seed == 0) seed = 1u + (unsigned) juce::Random::getSystemRandom().nextInt (999999);
+    cfl::gen::Options o; o.seed = seed; o.style = style; o.size = size;
+    for (const auto& kv : locks) if (isLocked (kv.first)) o.locked.insert (kv.first);
+    const std::string live = graph.saveText();
+    say (juce::String ("Rolling a ") + cfl::gen::styleName (style) + " patch...");
+    juce::Component::SafePointer<PatchCanvas> self (this);
+    std::thread ([self, live, o, style]
+    {
+        const auto r = cfl::gen::roll (live, o);
+        juce::MessageManager::callAsync ([self, r, style] { if (self != nullptr) self->applyRolled (r, juce::String ("Rolled a ") + cfl::gen::styleName (style) + " patch"); });
+    }).detach();
+}
+
+void PatchCanvas::breedWith (int presetIndex, const std::string& otherText)
+{
+    if (rolling.exchange (true)) { say ("Still rolling..."); return; }
+    const std::string live = graph.saveText();
+    const unsigned seed = 1u + (unsigned) juce::Random::getSystemRandom().nextInt (999999);
+    say ("Breeding...");
+    juce::Component::SafePointer<PatchCanvas> self (this);
+    std::thread ([self, live, presetIndex, otherText, seed]
+    {
+        std::string other = otherText;
+        if (presetIndex >= 0)
+        {
+            auto gp = std::make_unique<cfl::Graph>(); gp->prepare (48000.0);
+            cfl::loadStarterRaw (*gp, presetIndex); other = gp->saveText();
+        }
+        const auto r = cfl::gen::breed (live, other, seed);
+        juce::MessageManager::callAsync ([self, r] { if (self != nullptr) self->applyRolled (r, "Bred a new patch from the two"); });
+    }).detach();
+}
+
+void PatchCanvas::clearPatch() { locks.clear(); graph.removeAll(); say ("Patch cleared."); }
 
 void PatchCanvas::slotMenu (juce::Component* anchor)
 {
@@ -1680,6 +1838,9 @@ ConflagrationEditor::ConflagrationEditor (ConflagrationProcessor& p)
     auto* mine = button ("MY PRESETS", [this] { myPresetsMenu(); });
     mine->wantW = 130; mine->setTooltip ("Save this patch as a preset of your own, and load the ones you saved");
 
+    auto* rollB = button ("ROLL", [this] { rollMenu(); });
+    rollB->wantW = 90; rollB->setTooltip ("Build a new patch from a seed in a style, or breed this one with a preset. Lock cards (L) to keep them. Ctrl+R rolls again");
+
     setting (cfl::pLevel, "Output");
     settingButton ("COPY PATCH", [this] { canvas.copyPatch(); });
     settingButton ("PASTE PATCH", [this] { canvas.pastePatch(); });
@@ -1764,6 +1925,68 @@ void ConflagrationEditor::myPresetsMenu()
                              else self->canvas.notify ("That file is not a Conflagration patch.");
                          }
                      });
+}
+
+void ConflagrationEditor::rollMenu()
+{
+    using cfl::gen::Style;
+    juce::PopupMenu m; m.setLookAndFeel (&lnf);
+    m.addSectionHeader ("Roll a new patch");
+    for (int i = 0; i < cfl::gen::kStyles; ++i) m.addItem (10 + i, juce::String (cfl::gen::styleName ((Style) i)) + (i == (int) canvas.rollStyle ? "   (last)" : ""));
+    m.addItem (20, "Roll again  (Ctrl+R)");
+    m.addItem (21, "Roll from a seed...");
+    juce::PopupMenu sz; sz.setLookAndFeel (&lnf);
+    sz.addItem (30, "Small  (about 5 cards)", true, canvas.rollSize <= 6); sz.addItem (31, "Medium  (about 9)", true, canvas.rollSize > 6 && canvas.rollSize <= 11); sz.addItem (32, "Large  (about 14)", true, canvas.rollSize > 11);
+    m.addSubMenu ("Size", sz);
+    m.addSeparator();
+    juce::PopupMenu pre; pre.setLookAndFeel (&lnf);
+    const auto& st = cfl::starters();
+    for (int i = 0; i < (int) st.size(); ++i) pre.addItem (1000 + i, st[(size_t) i].name);
+    auto files = userDir().findChildFiles (juce::File::findFiles, false, "*.cflpatch"); files.sort();
+    juce::PopupMenu mine; mine.setLookAndFeel (&lnf);
+    for (int i = 0; i < files.size(); ++i) mine.addItem (2000 + i, files[i].getFileNameWithoutExtension());
+    m.addSectionHeader ("Breed this patch with");
+    m.addSubMenu ("a preset", pre); m.addSubMenu ("one of my presets", mine, files.size() > 0);
+    m.addSeparator();
+    m.addItem (40, canvas.lockCount() > 0 ? "Unlock all cards  (" + juce::String (canvas.lockCount()) + " locked)" : juce::String ("Locking: select a card and press L"), canvas.lockCount() > 0);
+    juce::Component::SafePointer<ConflagrationEditor> self (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withParentComponent (this).withTargetComponent (buttons.size() > 7 ? buttons[7].get() : nullptr),
+                     [self, files] (int r)
+                     {
+                         if (self == nullptr || r <= 0) return;
+                         auto& c = self->canvas;
+                         if (r >= 10 && r < 10 + cfl::gen::kStyles) c.roll ((cfl::gen::Style) (r - 10), c.rollSize, 0);
+                         else if (r == 20) c.rollAgain();
+                         else if (r == 21) self->seedDialog();
+                         else if (r == 30) c.rollSize = 5; else if (r == 31) c.rollSize = 9; else if (r == 32) c.rollSize = 14;
+                         else if (r == 40) c.unlockAll();
+                         else if (r >= 1000 && r < 2000) c.breedWith (r - 1000, {});
+                         else if (r >= 2000 && r - 2000 < files.size()) c.breedWith (-1, files[r - 2000].loadFileAsString().toStdString());
+                         if (r >= 30 && r <= 32) c.notify ("Size set. Roll to use it.");
+                     });
+}
+
+void ConflagrationEditor::seedDialog()
+{
+    auto* w = new juce::AlertWindow ("Roll from a seed", "The same seed, style and size always give the same patch. A number from 1 up.", juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor ("seed", juce::String ((int) 1));
+    w->addButton ("Roll", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    struct Done : juce::ModalComponentManager::Callback
+    {
+        std::function<void (int)> f;
+        void modalStateFinished (int r) override { if (f) f (r); }
+    };
+    juce::Component::SafePointer<ConflagrationEditor> self (this);
+    auto* cb = new Done();
+    cb->f = [self, w] (int r)
+    {
+        if (self == nullptr || r != 1) return;
+        const auto n = w->getTextEditorContents ("seed").getIntValue();
+        self->canvas.roll (self->canvas.rollStyle, self->canvas.rollSize, (unsigned) std::max (1, n));
+    };
+    addAndMakeVisible (w); w->setCentrePosition (getLocalBounds().getCentre());
+    w->enterModalState (true, cb, true);
 }
 
 void ConflagrationEditor::tick()
