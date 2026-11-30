@@ -378,9 +378,9 @@
    ]
   },
   {
-   "title": "Presets and version 1.21.1",
+   "title": "Presets and version 1.23.12",
    "paras": [
-    "**1 presets** ship with Lich 1.21.1."
+    "**1 presets** ship with Lich 1.23.12."
    ],
    "bullets": [
     "Init"
@@ -389,7 +389,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Lich is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.21.1."
+    "Lich is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.23.12."
    ]
   }
  ],

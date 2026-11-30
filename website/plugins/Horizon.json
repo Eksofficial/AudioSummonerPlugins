@@ -1,0 +1,168 @@
+{
+ "name": "Horizon",
+ "tagline": "A sound falls into a black hole",
+ "stats": [
+  [
+   "10",
+   "presets"
+  ],
+  [
+   "13",
+   "controls"
+  ],
+  [
+   "1.0.0",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Horizon 1.0.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 26
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Horizon drops your sound into a black hole.",
+    "Press ARM INPUT and play your sound once on the track (or drop a file on the plate). Horizon plays it as it falls in over Fall Time: time dilates, so the sound starts at normal speed and then plays slower and slower, and never quite stops. The last moments stretch across seconds. Pull is how hard time dilates. Redshift decides whether the pitch falls with the slowing (100: a tape stopping) or holds (0: the sound smears and hangs).",
+    "As it falls the highs close (Darkness), the dry sound is swallowed, and four things grow: Lensing, echoes that bend and darken, and that ring on after the horizon as the last echo; the Disc, a cloud of small grains of your sound orbiting round the stereo field, faster and faster; Decay, an erosion that eats the sound (a lower sample rate, fewer bits, holes) and leaves it eaten; and the Tidal Sub, a low rumble.",
+    "A short sound repeats while it falls (switch Repeat While Falling off to play it once). AUDITION plays it on the track. The track passes straight through the rest of the time, with no delay.",
+    "Drag the takes out: the full take (the fall and the last echo), the fall only (it ends at the horizon) and the last echo only (it starts at the horizon). A game cannot know when a fall ends, so it can use the two halves apart. The drawer holds Darkness, Disc, Orbit Speed, Tidal Sub, how long the last echo rings and its level."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Horizon.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Power Down**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Fall Time",
+      "2–30 s",
+      "The whole fall, from the edge to the horizon. After it comes the last echo."
+     ],
+     [
+      "Pull",
+      "1–4",
+      "How hard time dilates as the sound falls: it plays at normal speed at first, then slower and slower, and never quite stops. 1 is no dilation at all."
+     ],
+     [
+      "Redshift",
+      "0–100 %",
+      "How much of the slowing is a falling pitch. 0 stretches time and keeps the pitch (a held, smeared sound); 100 slows like a stopping tape."
+     ],
+     [
+      "Lensing",
+      "0–100 %",
+      "Lensing: echoes of the sound that bend (their times stretch) and darken as it falls, and that ring on after the horizon. 0 is off."
+     ],
+     [
+      "Decay",
+      "0–100 %",
+      "Erosion: the sound crumbles as it falls in (a lower sample rate, fewer bits, holes) and stays eaten at the end. 0 is off."
+     ],
+     [
+      "Darkness",
+      "120–8000 Hz",
+      "Where the highs have closed to by the horizon. The fall starts bright and closes to this."
+     ],
+     [
+      "Disc",
+      "0–100 %",
+      "The accretion disc: a cloud of small grains of your sound orbiting round the stereo field. 0 is off."
+     ],
+     [
+      "Orbit Speed",
+      "0.3–6 Hz",
+      "How fast the disc orbits at the horizon. It starts slow and speeds up as the sound falls."
+     ],
+     [
+      "Tidal Sub",
+      "0–100 %",
+      "The tidal rumble: a low note that swells and sinks as the pull grows."
+     ],
+     [
+      "Last Echo",
+      "0.5–12 s",
+      "How long the last echo rings after the horizon."
+     ],
+     [
+      "Last Echo Level",
+      "-24–6 dB",
+      "Level of the last echo."
+     ],
+     [
+      "Repeat While Falling",
+      "on / off",
+      "On: a short sound repeats while it falls, slowing as it goes. Off: it plays once and the echoes and the disc carry on."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**10 presets** ship with Horizon 1.0.0."
+   ],
+   "bullets": [
+    "Into The Well",
+    "Power Down",
+    "Slow Fade To Black",
+    "Spaghettification",
+    "Whirlpool",
+    "Crumbling Signal",
+    "Last Light",
+    "Tidal Drone",
+    "Gentle Dilation",
+    "Stinger Fall"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.0.0."
+  }
+ ],
+ "readme": {
+  "intro": "A sound falls into a black hole: time dilates so the sound slows for ever without quite stopping (its pitch falling or held), the highs close, echoes bend and ring on after the horizon, a disc of grains orbits round the stereo field and the sound erodes; renders the full take, the fall only and the last echo only",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Power Down.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.0.0."
+  ]
+ }
+}

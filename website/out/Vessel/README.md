@@ -2,7 +2,7 @@
 
 *An EQ, a compressor and a transient shaper sharing one vessel of liquid you can watch, and pour by hand.*
 
-**127** presets · **7** liquids · **0 ms** latency · **Key** one-time, works offline
+**138** presets · **7** liquids · **0 ms** latency · **Key** one-time, works offline
 
 ## What it is
 

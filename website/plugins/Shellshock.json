@@ -1,0 +1,214 @@
+{
+ "name": "Shellshock",
+ "tagline": "What the world sounds like when the listener is hurt",
+ "stats": [
+  [
+   "19",
+   "presets"
+  ],
+  [
+   "21",
+   "controls"
+  ],
+  [
+   "1.1.12",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Shellshock 1.1.12",
+ "cover": {
+  "motif": "wave",
+  "seed": 1
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Shellshock is what the world sounds like when the listener is hurt. Pick a state (Concussion, Underwater, Drunk, Panic or Dying) and the mix muffles, ducks and sways. Shellshock also makes its own sounds: a ringing in the ears, a heartbeat, breath, bubbles and a thump.",
+    "Start it by hand, with a loud hit in the mix, or when the song starts, so an explosion in your game audio can turn into the aftermath."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Shellshock.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Grenade Nearby**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Effect",
+      "Concussion / Underwater / Drunk / Panic / Dying",
+      "What is wrong with the listener. Concussion: the world is muffled and ducked, a high ring, a low thump at the blow, a heartbeat. Underwater: a very dark, swaying world, a pressure rumble and bubbles."
+     ],
+     [
+      "Trigger",
+      "Manual / Hit / Play",
+      "What starts it. Manual: the TRIGGER button (or Stun). Hit: a loud sound on the track above Threshold starts a blow, scaled by how loud it was."
+     ],
+     [
+      "Recovery",
+      "Even / Lingering / Waves",
+      "How it wears off. Even: a steady recovery. Lingering: it holds for a while, then lifts."
+     ],
+     [
+      "Stun",
+      "0–100 %",
+      "How affected the listener is right now, held until you change it. Automate it, or drive it from Puppeteer, to tie it to a value in your game. The strength of a blow adds to it (the larger of the two is used)."
+     ],
+     [
+      "Blow",
+      "0–100 %",
+      "How strong a blow is when a trigger starts one: 100 % is the whole effect."
+     ],
+     [
+      "Threshold",
+      "-40–0 dB",
+      "Hit trigger: how loud a sound must be to start a blow. It re-arms when the sound falls 6 dB below, and waits at least 0.4 s."
+     ],
+     [
+      "Onset",
+      "5–2000 ms",
+      "How fast a blow lands."
+     ],
+     [
+      "Recover",
+      "1–60 s",
+      "How long a blow takes to wear off. The ring lasts about half as long again."
+     ],
+     [
+      "Seed",
+      "0–100",
+      "Which bubbles, breaths and shimmer: the same seed gives the same ones."
+     ],
+     [
+      "Muffle",
+      "0–100 %",
+      "How far the world closes in at full effect (a low-pass; Panic also thins the bass)."
+     ],
+     [
+      "Duck",
+      "0–100 %",
+      "How far the world drops in level at full effect, up to 24 dB."
+     ],
+     [
+      "Sway",
+      "0–100 %",
+      "How much the world sways: a slow pitch wobble, and for Drunk a smeared double."
+     ],
+     [
+      "Pressure",
+      "0–100 %",
+      "A low thump at the moment of a blow, and a sub rumble while it lasts (strongest underwater)."
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "Original against affected (time aligned)."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Ring",
+      "0–100 %",
+      "How loud the made-up ringing in the ears is. It is built from tones and a hiss, not samples, and outlasts the muffle. In Dying it is the flatline tone, which arrives at the very end."
+     ],
+     [
+      "Ring Pitch",
+      "1500–10000 Hz",
+      "The pitch of the ring."
+     ],
+     [
+      "Heartbeat",
+      "0–100 %",
+      "A made-up heartbeat (a lub-dub of low thumps) that gets louder with the effect. Its speed depends on the Effect: calm, racing or slowing and faltering. It is not muffled or ducked."
+     ],
+     [
+      "Breath",
+      "0–100 %",
+      "Made-up breathing (filtered noise in cycles): heavy, fast or shallow depending on the Effect."
+     ],
+     [
+      "Bubbles",
+      "0–100 %",
+      "Made-up bubbles (short rising blips), mostly for Underwater."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**19 presets** ship with Shellshock 1.1.12."
+   ],
+   "bullets": [
+    "Shellshock",
+    "Grenade Nearby",
+    "Ringing Ears",
+    "Blast Waves",
+    "Knocked Down",
+    "Dive Under",
+    "Drowning",
+    "Pool Floor",
+    "Three Drinks In",
+    "Barely Standing",
+    "Poisoned",
+    "Heart in Throat",
+    "Panic Run",
+    "Tunnel Vision",
+    "Bleeding Out",
+    "Last Breath",
+    "Flatline",
+    "Gunfire Daze",
+    "Hit by a Truck"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.1.12."
+  }
+ ],
+ "readme": {
+  "intro": "What the world sounds like when the listener is hurt: a concussion, going under water, drunk, panic or dying; the sound is muffled, ducked and swayed, and the plugin adds a ring in the ears, a heartbeat, breath, bubbles and a thump that it makes itself; started by hand, by a loud hit on the track or by the song starting, or held with the Stun dial",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Grenade Nearby.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.1.12."
+  ]
+ }
+}
