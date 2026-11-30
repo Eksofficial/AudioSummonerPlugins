@@ -57,6 +57,7 @@ namespace
 juce::AudioProcessorEditor* HeraldTraits::createEditor (sk::SkProcessorBase& p)
 {
     heraldPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<HeraldEditor> (static_cast<HeraldProcessor&> (p));
 }
 

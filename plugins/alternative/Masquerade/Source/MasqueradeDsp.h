@@ -607,8 +607,8 @@ namespace mum
                 mood += (double) set.tremorCents * std::sin (2.0 * 3.14159265358979 * (4.0 + 2.5 * (double) (set.seed & 255u) / 255.0) * c.s / sr + (double) (set.seed >> 24) * 0.0245);
             if (set.rough > 0.0f)
             {
-                const double q = c.s / (0.01 * sr); const int64_t i0 = (int64_t) std::floor (q); const double f = q - (double) i0;
-                auto h = [&] (int64_t k) { uint32_t x = (uint32_t) k * 2654435761u ^ set.seed; x ^= x >> 15; x *= 0x2c1b3c6du; x ^= x >> 12; return (double) (x >> 8) * (2.0 / 16777216.0) - 1.0; };
+                const double qr = c.s / (0.01 * sr); const int64_t i0 = (int64_t) std::floor (qr); const double f = qr - (double) i0;
+                auto h = [&] (int64_t n) { uint32_t x = (uint32_t) n * 2654435761u ^ set.seed; x ^= x >> 15; x *= 0x2c1b3c6du; x ^= x >> 12; return (double) (x >> 8) * (2.0 / 16777216.0) - 1.0; };
                 mood += (double) set.rough * ((1.0 - f) * h (i0) + f * h (i0 + 1));
             }
             const double st = (double) set.pitchSt + corr + (cents + mood) / 100.0;

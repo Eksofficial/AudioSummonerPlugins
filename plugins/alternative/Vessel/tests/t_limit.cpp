@@ -27,7 +27,7 @@ int main()
         if (! ok) ++bad;
         std::printf ("%-28s ceiling %.3f peak %.4f %s\n", ps[pi].name, ceil, mx, ok ? "ok" : "FAIL");
     }
-    std::printf ("latency %d samples (%s)\n", Dsp().getLatencySamples(), "0 until prepared");
+    std::printf ("latency %d samples before prepare (the limiter's default, never used by a host)\n", Dsp().getLatencySamples());
     { Dsp d; d.prepare (48000.0); std::printf ("latency after prepare %d samples\n", d.getLatencySamples()); if (d.getLatencySamples() != 384) ++bad; }
     std::printf (bad ? "%d FAILED\n" : "all ok\n", bad);
     return bad ? 1 : 0;

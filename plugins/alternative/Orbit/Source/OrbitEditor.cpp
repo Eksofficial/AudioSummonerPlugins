@@ -107,6 +107,7 @@ namespace
 juce::AudioProcessorEditor* OrbitTraits::createEditor (sk::SkProcessorBase& p)
 {
     orbitPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<OrbitEditor> (static_cast<OrbitProcessor&> (p));
 }
 

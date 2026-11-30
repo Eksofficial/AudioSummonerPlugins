@@ -510,6 +510,7 @@ void DownmixCheckAudioProcessorEditor::drawGuardReadout (juce::Graphics& g)
 void DownmixCheckAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (fab::bg);
+    grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
 
     // ---------- Top bar ----------
     g.setColour (fab::bar);

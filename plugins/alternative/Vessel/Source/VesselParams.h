@@ -162,7 +162,7 @@ namespace vsl
             { "Font: Clean Water",        { { pAmount, -40 }, { pFocus, 95 }, { pSplash, 60 }, { pPool, -40 }, { pLiquid, 0 }, { pOutput, 1.1f } } },
             { "Chrism: Silk",             { { pAmount, -45 }, { pFocus, 20 }, { pSpeed, 20 }, { pSquash, 15 }, { pHeat, 18 }, { pHigh, -2 }, { pLiquid, 1 }, { pOutput, 2.7f } } },
             { "Mead: Mead Bus",           { { pAmount, -30 }, { pFocus, 10 }, { pLoudness, 20 }, { pSquash, 30 }, { pDynThresh, -20 }, { pPool, 20 }, { pLiquid, 2 }, { pSpeed, 8 }, { pOutput, 2.0f } } },
-            { "Quicksilver: Slam",        { { pAmount, 0 }, { pLoudness, 70 }, { pSquash, 70 }, { pDynThresh, -26 }, { pSplash, 30 }, { pHeat, 35 }, { pHeatStyle, 1 }, { pLiquid, 3 }, { pOutput, 8.1f } } },
+            { "Quicksilver: Slam",        { { pAmount, 0 }, { pLoudness, 70 }, { pSquash, 70 }, { pDynThresh, -26 }, { pSplash, 100 }, { pHeat, 35 }, { pHeatStyle, 1 }, { pLiquid, 3 }, { pOutput, 7.8f } } },
             { "Elixir: Air",              { { pAmount, 35 }, { pFocus, 60 }, { pSplash, 40 }, { pSizzle, 45 }, { pHigh, 2 }, { pLiquid, 4 }, { pSpeed, 60 }, { pOutput, -2.0f } } },
             { "Ichor: Spike Hunter",      { { pAmount, -100 }, { pSquash, 35 }, { pDynThresh, -22 }, { pFocus, 100 }, { pThreshold, 2 }, { pRange, 18 }, { pSpeed, 100 }, { pLiquid, 5 }, { pOutput, 7.9f } } },
             { "Pitch: The Pitch",         { { pAmount, -60 }, { pFocus, 65 }, { pSquash, 55 }, { pDynThresh, -22 }, { pHeat, 10 }, { pLiquid, 6 }, { pSpeed, 10 }, { pOutput, 5.4f } } },
@@ -197,7 +197,7 @@ namespace vsl
             { "Vocals: Soft Whisper",     { { pAmount, -30 }, { pHush, 35 }, { pSquash, 35 }, { pDynThresh, -30 }, { pCross2, 5000 }, { pHigh, 3 }, { pSizzle, 20 }, { pLiquid, 6 }, { pSpeed, 20 }, { pOutput, 10.2f } } },
             { "Vocals: Backing Pad",      { { pAmount, -50 }, { pFocus, 30 }, { pSquash, 40 }, { pDynThresh, -26 }, { pCross1, 300 }, { pMid, -3 }, { pHigh, -3 }, { pPool, 40 }, { pLiquid, 2 }, { pOutput, 8.2f } } },
             { "Vocals: Choir Blend",      { { pAmount, -35 }, { pFocus, 20 }, { pSpeed, 15 }, { pPool, 60 }, { pLow, -2 }, { pHigh, 2 }, { pLiquid, 2 }, { pOutput, 1.8f } } },
-            { "Vocals: Radio Pop",        { { pAmount, 35 }, { pFocus, 85 }, { pCross1, 350 }, { pCross2, 3500 }, { pLow, -3 }, { pMid, -2 }, { pLoudness, 35 }, { pSquash, 45 }, { pDynThresh, -24 }, { pHigh, 4 }, { pSizzle, 40 }, { pHeat, 12 }, { pLiquid, 4 }, { pOutput, 2.1f } } },
+            { "Vocals: Radio Pop",        { { pAmount, 35 }, { pFocus, 85 }, { pCross1, 350 }, { pCross2, 3500 }, { pLow, -3 }, { pMid, -2 }, { pLoudness, 35 }, { pSquash, 45 }, { pDynThresh, -24 }, { pHigh, 4 }, { pSizzle, 40 }, { pHeat, 30 }, { pLiquid, 4 }, { pOutput, 1.7f } } },
             { "Guitars: Acoustic Sparkle", { { pAmount, 20 }, { pFocus, 40 }, { pCross2, 5000 }, { pHigh, 4 }, { pSizzle, 45 }, { pSplash, 35 }, { pLiquid, 4 }, { pOutput, -1.6f } } },
             { "Guitars: Wall of Rhythm",  { { pAmount, -25 }, { pHeat, 40 }, { pHeatStyle, 1 }, { pSquash, 45 }, { pDynThresh, -22 }, { pCross1, 250 }, { pLow, -3 }, { pMid, 2 }, { pLiquid, 1 }, { pOutput, 4.6f } } },
             { "Guitars: Clean Chime",     { { pAmount, 15 }, { pFocus, 70 }, { pCross1, 500 }, { pCross2, 4000 }, { pHigh, 3 }, { pLow, -3 }, { pSpeed, 40 }, { pLiquid, 4 }, { pOutput, 0.5f } } },
@@ -258,8 +258,8 @@ namespace vsl
             case pLift: return "The quiet bands rise a little as the loud ones drain (and the reverse when emphasizing).";
             case pLiquid: return "What fills the vessel. Font: holy water, quick and clean. Chrism: anointing oil, smooth and slow. Mead: thick ritual glue. Quicksilver: heavy, hard and instant. Elixir: light and sparkling. Ichor: black, narrow spikes. Pitch: barely moves. It sets how the tone water moves and how fast the zones squash and let go.";
             case pSpeed: return "How fast the tone water follows the sound and returns to flat when it goes quiet.";
-            case pCross1: case pCross2: return "Where the sound splits into three zones for Loudness, Squash, Splash, Pool and Hush. These are also walls in the tank.";
-            case pWall3: return "An extra wall in the tank at this frequency (0 = none). It only affects the tone water.";
+            case pCross1: case pCross2: return "Where the sound splits into three zones for Loudness, Squash, Splash, Pool and Hush. These are also walls in the tank. Zone 2 | 3 is kept at least 1.5 times Zone 1 | 2 (Zone 1 | 2 at 800 Hz with Zone 2 | 3 at 1000 Hz splits at 800 Hz and 1200 Hz).";
+            case pWall3: return "An extra wall in the tank at this frequency (0 = none; below 30 Hz also none). It only affects the tone water.";
             case pWalls: return "Walls in the tank at the zone crossovers. Water inside a bucket evens out, so a bucket reacts to its whole region.";
             case pWallHeight: return "How tall the walls are. Water above a wall spills into the next bucket, which limits how far one region can rise.";
             case pWallLeak: return "How fast neighbouring buckets trade water through a gap at the base. 0 is sealed.";

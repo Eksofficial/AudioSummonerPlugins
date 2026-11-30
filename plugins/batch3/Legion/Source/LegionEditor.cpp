@@ -74,6 +74,7 @@ namespace
 juce::AudioProcessorEditor* LegionTraits::createEditor (sk::SkProcessorBase& p)
 {
     legionPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<LegionEditor> (static_cast<LegionProcessor&> (p));
 }
 

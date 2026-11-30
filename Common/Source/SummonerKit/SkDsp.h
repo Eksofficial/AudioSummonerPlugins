@@ -246,9 +246,9 @@ namespace sk
             buf.fill (0.0f); pos = 0; acc = 0; accSum = 0.0; hop = 0;
             f0 = 0.0; conf = 0.0; voiced = false;
         }
-        inline void push (double x)
+        inline void push (double in)
         {
-            accSum += x;
+            accSum += in;
             if (++acc >= dec)
             {
                 buf[(size_t) pos] = (float) (accSum / dec);

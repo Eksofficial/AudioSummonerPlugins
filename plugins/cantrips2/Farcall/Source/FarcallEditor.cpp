@@ -271,19 +271,12 @@ namespace
         g.drawText (juce::String (kSpaces[sp]).toUpperCase() + (haunt > 0 ? "  -  " + juce::String (kHaunts[haunt]).toUpperCase() : juce::String()),
                     juce::Rectangle<float> (r.getX() + 4.0f, r.getY() + 1.0f, r.getWidth() - 8.0f, 12.0f), juce::Justification::centredLeft, false);
     }
-
-    double rmsOf (const std::vector<float>& L, const std::vector<float>& R, size_t n)
-    {
-        n = std::min ({ n, L.size(), R.size() });
-        double s = 0.0;
-        for (size_t i = 0; i < n; ++i) s += (double) L[i] * L[i] + (double) R[i] * R[i];
-        return std::sqrt (s / (double) std::max<size_t> (1, n * 2));
-    }
 }
 
 juce::AudioProcessorEditor* FarcallTraits::createEditor (sk::SkProcessorBase& p)
 {
     farcallPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<FarcallEditor> (static_cast<FarcallProcessor&> (p));
 }
 
@@ -356,7 +349,7 @@ void FarcallMap::paint (juce::Graphics& g)
     // the plate is an old card: a worn border inside the gilt corners (the rites' card, in Book II's blue)
     {
         if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff080c12), juce::Colour (0xff4a86a8), 2311u);
-        g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
+        if (! skc::softPlate) g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));   // (the soft skin's plate is a textured screen, SkUI.h)
     }
     grid (g, 30.0f, 0.03f);
     // two dotted rules set the middle (the sound and the field) apart from the option lists either side

@@ -114,6 +114,7 @@ namespace
 juce::AudioProcessorEditor* ReaverTraits::createEditor (sk::SkProcessorBase& p)
 {
     reaverPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<ReaverEditor> (static_cast<ReaverProcessor&> (p));
 }
 
@@ -141,7 +142,7 @@ void ReaverMap::paint (juce::Graphics& g)
 {
     beginClip (g);
     if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff0c0809), juce::Colour (0xffa83a4a), 4409u);
-    g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
+    if (! skc::softPlate) g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));   // (the soft skin's plate is a textured screen, SkUI.h)
 
     const juce::Point<float> c (kCx, kCy);
     const auto accent = skc::brass, light = skc::text, dim = skc::dim;

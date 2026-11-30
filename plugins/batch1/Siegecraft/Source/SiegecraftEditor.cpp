@@ -41,6 +41,7 @@ namespace
 juce::AudioProcessorEditor* SiegecraftTraits::createEditor (sk::SkProcessorBase& p)
 {
     siegePalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<SiegecraftEditor> (static_cast<SiegecraftProcessor&> (p));
 }
 

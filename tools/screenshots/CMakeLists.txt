@@ -38,6 +38,9 @@ target_compile_definitions(juce_obj PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 J
 function(juce_add_plugin NAME)
   add_library(${NAME} OBJECT)
   target_compile_definitions(${NAME} PRIVATE createPluginFilter=createPluginFilter_plugin)
+  # kitstyle.cpp is compiled with the plugin's own definitions (a kit plugin gets GRIMOIRE_NO_CLASSIC from SummonerKit): main.cpp asks it,
+  # so a kit plugin is drawn in Grimoire (its shipping look) without the shared main.cpp object having to know
+  target_sources(${NAME} PRIVATE ${CMAKE_SOURCE_DIR}/kitstyle.cpp)
   set_property(GLOBAL APPEND PROPERTY SHOT_PLUGINS ${NAME})
 endfunction()
 include(Common/common.cmake)

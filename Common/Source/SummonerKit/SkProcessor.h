@@ -270,6 +270,16 @@ namespace sk
     template <class X, class = void> struct HasRoomLink : std::false_type {};
     template <class X> struct HasRoomLink<X, std::void_t<decltype (X::kRoomLink)>> : std::bool_constant<X::kRoomLink> {};
     // Summoner Link (opt-in: Traits kLink = true; see SkLink.h)
+    // Opt-in (Traits `static constexpr bool kSnapToggles = true;`): the plugin's toggles, Headphones and Lock are SnapBool, a parameter that
+    // always holds 0 or 1. JUCE's AudioParameterBool keeps whatever value a host writes (0.26, 0.5 ...) while the saved state reads it
+    // as 0, so a state restore leaves the toggle where it was (pluginval: "not restored on setStateInformation").
+    template <class X, class = void> struct SnapsToggles : std::false_type {};
+    template <class X> struct SnapsToggles<X, std::void_t<decltype (X::kSnapToggles)>> : std::bool_constant<X::kSnapToggles> {};
+    // Opt-in (Traits `static constexpr bool kSanitizeInput = true;`): a NaN or infinite input sample counts as silence (one such sample from a failing plugin
+    // upstream stays in every filter and delay of most engines until the host re-prepares them), and an engine whose output turns non-finite is
+    // restarted from its clean copy (the Lock Randomness restart) with silence in its place for that block. Costs one isfinite per input and output sample.
+    template <class X, class = void> struct SanitizesInput : std::false_type {};
+    template <class X> struct SanitizesInput<X, std::void_t<decltype (X::kSanitizeInput)>> : std::bool_constant<X::kSanitizeInput> {};
     template <class X, class = void> struct HasLink : std::false_type {};
     template <class X> struct HasLink<X, std::void_t<decltype (X::kLink)>> : std::bool_constant<X::kLink> {};
     template <class D, class = void> struct HasLinkSignals : std::false_type {};
@@ -283,6 +293,32 @@ namespace sk
     }
 
     //==========================================================================
+    // A toggle that always holds 0 or 1 (see SnapsToggles).
+    class SnapBool : public juce::RangedAudioParameter
+    {
+    public:
+        SnapBool (const juce::ParameterID& id, const juce::String& name, bool def, bool automatable)
+            : juce::RangedAudioParameter (id, name, juce::AudioProcessorParameterWithIDAttributes().withAutomatable (automatable)),
+              value (def ? 1.0f : 0.0f), defaultValue (def ? 1.0f : 0.0f) {}
+        const juce::NormalisableRange<float>& getNormalisableRange() const override { return range; }
+        float getValue() const override { return value.load(); }
+        void setValue (float n) override { value.store (n >= 0.5f ? 1.0f : 0.0f); }
+        float getDefaultValue() const override { return defaultValue; }
+        int getNumSteps() const override { return 2; }
+        bool isDiscrete() const override { return true; }
+        bool isBoolean() const override { return true; }
+        juce::String getText (float n, int) const override { return n >= 0.5f ? "On" : "Off"; }
+        float getValueForText (const juce::String& t) const override
+        {
+            const auto s = t.trim().toLowerCase();
+            return (s == "on" || s == "1" || s == "true" || s == "yes") ? 1.0f : 0.0f;
+        }
+    private:
+        juce::NormalisableRange<float> range { 0.0f, 1.0f, 1.0f };
+        std::atomic<float> value;
+        float defaultValue;
+    };
+
     template <class T>
     class SkProcessor : public SkProcessorBase
     {
@@ -302,7 +338,7 @@ namespace sk
             for (int i = 0; i < N + 3; ++i)
                 raw[(size_t) i] = apvts.getRawParameterValue (info (i).id);
             refreshUserPresets();
-            bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("bypass"));
+            bypassParam = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter ("bypass"));
             for (auto& e : inEnv)  e.store (0.0f);
             for (auto& e : outEnv) e.store (0.0f);
             seed = (unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u;
@@ -403,7 +439,7 @@ namespace sk
             dryPos = 0;
             wetSmooth.reset (sampleRate, 0.02);
             presetDip.prepare (sampleRate);
-            wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
+            wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->getValue() >= 0.5f ? 0.0f : 1.0f);
             hop = juce::jmax (1, (int) (sampleRate / 100.0));
             hopPos = 0;
             viewDue = 0;
@@ -550,7 +586,7 @@ namespace sk
                     latencyNotifier.triggerAsyncUpdate();
                 }
             }
-            wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
+            wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->getValue() >= 0.5f ? 0.0f : 1.0f);
             if (dipRequest.exchange (false) && sk::motion::kMaster) presetDip.trigger();   // a preset was chosen: a 20 ms dip hides the jump
 
             if constexpr (T::hasMemory)
@@ -614,6 +650,8 @@ namespace sk
                 }
                 float in[sk::MaxOut] = {};
                 for (int c = 0; c < inUse; ++c) in[c] = ch[c][i];
+                if constexpr (SanitizesInput<T>::value)
+                    for (int c = 0; c < inUse; ++c) if (! std::isfinite (in[c])) in[c] = 0.0f;
                 if (inUse == 1) in[1] = in[0];
 
                 if constexpr (HasSidechain<Dsp>::value)
@@ -637,6 +675,11 @@ namespace sk
                     dsp.process (inL, inR, out);
                 }
 
+                if constexpr (SanitizesInput<T>::value)
+                {
+                    for (int k = 0; k < sk::MaxOut; ++k)
+                        if (! std::isfinite (out[k])) { out[k] = 0.0; engineNonFinite = true; }
+                }
                 const float w = wetSmooth.getNextValue();
                 const float dg = presetDip.next();
                 const float ng = nag.next (isLicensedNow);
@@ -686,6 +729,7 @@ namespace sk
                     linkSide->target.publish (linkLvlIn, linkLvlOut, sig);
                 }
 
+            if constexpr (SanitizesInput<T>::value) { if (engineNonFinite) { restartPending = true; engineNonFinite = false; } }   // the engine started again from its clean copy at the next block
             if (memLocked) memoryLock.exit();
 
             // the map's snapshot, at most 120 times a second (it redraws at 30)
@@ -1087,7 +1131,9 @@ namespace sk
             for (int i = 0; i < N; ++i)
             {
                 const auto& p = T::params()[i];
-                if (p.kind == 1)
+                if (p.kind == 1 && SnapsToggles<T>::value)
+                    layout.add (std::make_unique<SnapBool> (juce::ParameterID { p.id, 1 }, p.name, p.def > 0.5f, p.automatable));
+                else if (p.kind == 1)
                     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { p.id, 1 }, p.name, p.def > 0.5f,
                                                                             juce::AudioParameterBoolAttributes().withAutomatable (p.automatable)));
                 else if (p.kind == 2)
@@ -1105,9 +1151,18 @@ namespace sk
                                                                              juce::AudioParameterFloatAttributes().withLabel (p.unit).withAutomatable (p.automatable)));
                 }
             }
-            layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "bypass", 1 }, "Bypass", false));
-            layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "headphones", 1 }, "Headphones (Binaural)", false));
-            layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "lock", 1 }, "Lock Randomness", false));
+            if constexpr (SnapsToggles<T>::value)
+            {
+                layout.add (std::make_unique<SnapBool> (juce::ParameterID { "bypass", 1 }, "Bypass", false, true));
+                layout.add (std::make_unique<SnapBool> (juce::ParameterID { "headphones", 1 }, "Headphones (Binaural)", false, true));
+                layout.add (std::make_unique<SnapBool> (juce::ParameterID { "lock", 1 }, "Lock Randomness", false, true));
+            }
+            else
+            {
+                layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "bypass", 1 }, "Bypass", false));
+                layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "headphones", 1 }, "Headphones (Binaural)", false));
+                layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "lock", 1 }, "Lock Randomness", false));
+            }
             layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { "lfe", 1 }, "LFE Send",
                                                                      juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), 30.0f,
                                                                      juce::AudioParameterFloatAttributes().withLabel ("%")));
@@ -1329,7 +1384,7 @@ namespace sk
         Dsp dsp;
         std::unique_ptr<Dsp> pristine;
         std::vector<float> memHoldA, memHoldM;
-        bool wasPlaying = false, restartPending = false;
+        bool wasPlaying = false, restartPending = false, engineNonFinite = false;
         juce::StringArray userNames;
         std::vector<std::vector<float>> userValues;
         std::vector<unsigned int> userSeeds;
@@ -1343,7 +1398,7 @@ namespace sk
         double inFoldL[sk::MaxOut] = { 1.0 }, inFoldR[sk::MaxOut] = { 0.0, 1.0 };
         int layoutOutCh = 2, layoutInCh = 2, layoutMultiN = 0;
         bool layoutSurround = false, layoutFoldC = false, layoutMonoSum = false;
-        juce::AudioParameterBool* bypassParam = nullptr;
+        juce::RangedAudioParameter* bypassParam = nullptr;   // (an AudioParameterBool, or a SnapBool with kSnapToggles)
         juce::SmoothedValue<float> wetSmooth;
         sk::motion::Dip presetDip;                 // click-free preset changes (SkMotion.h)
         std::atomic<bool> dipRequest { false };

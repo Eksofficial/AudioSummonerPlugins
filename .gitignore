@@ -12,3 +12,4 @@ website/.tmp-*.html
 # raw audio dumps from offline tests
 *.f64
 build-shots/
+build-vessel/

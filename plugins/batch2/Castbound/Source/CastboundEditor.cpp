@@ -294,6 +294,7 @@ juce::AudioProcessorEditor* CastboundTraits::createEditor (sk::SkProcessorBase& 
 {
     castPalette();
     applyElement (elementIndex (static_cast<CastboundProcessor&> (p).getParam (pElement)));
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<CastboundEditor> (static_cast<CastboundProcessor&> (p));
 }
 

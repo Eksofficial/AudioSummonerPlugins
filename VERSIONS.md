@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.5.1 | Gauntlet | 1.15.3 |
-| Upmix71 | 1.9.1 | Castbound | 1.15.3 |
-| Matterize | 1.7.2 | Leviathan | 1.13.3 |
-| Warband | 1.9.2 | Loot | 2.5.3 |
-| Beastiary | 1.16.3 | Lich | 1.21.3 |
-| Siegecraft | 2.5.3 |  |  |
-| Haunt | 1.4.1 | Portal | 1.18.2 |
+| QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
+| Upmix71 | 1.10.1 | Castbound | 1.16.10 |
+| Matterize | 1.8.1 | Leviathan | 1.13.3 |
+| Warband | 1.10.1 | Loot | 2.5.3 |
+| Beastiary | 1.18.2 | Lich | 1.23.10 |
+| Siegecraft | 2.6.10 |  |  |
+| Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
@@ -40,15 +40,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.6.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.10.3 |
-| Legion | 3.6.2 | Corruption | 1.11.3 |
+| Legion | 3.7.10 | Corruption | 1.11.3 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.13.3 | Ono | 1.10.3 |
-| Harbinger | 1.19.3 | Grindstone | 1.11.3 |
+| Liturgy | 1.14.10 | Ono | 1.10.3 |
+| Harbinger | 1.20.9 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.9.3 |
+| | | Farcall | 2.10.10 |
 | | | Penrose | 1.9.3 |
-| | | Changeling | 1.14.3 |
+| | | Changeling | 1.15.10 |
 | | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,44 +56,44 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.19.0 |
-| | | Exorcist | 1.6.3 |
-| | | Herald | 1.4.3 |
-| | | Coven | 1.7.3 |
-| | | Masquerade | 1.10.3 |
+| | | Vessel | 1.25.9 |
+| | | Exorcist | 1.7.10 |
+| | | Herald | 1.5.10 |
+| | | Coven | 1.8.10 |
+| | | Masquerade | 1.11.10 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.10.1 |
+| | | Reaver | 1.11.10 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.13.3 |
-| | | Canopy | 1.7.2 |
+| | | Slumber | 0.14.10 |
+| | | Canopy | 1.8.10 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.2.3 |
+| | | Temper | 2.4.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
-| | | Dwindling | 1.6.2 |
-| | | Shellshock | 1.0.2 |
+| | | Dwindling | 1.7.10 |
+| | | Shellshock | 1.1.10 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.6.3 |
+| | | Puppeteer | 1.7.9 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.7.2 |
-| | | Orbit | 1.0.2 |
+| | | Cataclysm | 1.8.10 |
+| | | Orbit | 1.1.10 |
 | | | Gallows | 1.0.1 |
-| | | Conflagration | 0.4.0 |
+| | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.7.1 | Behemoth | 1.11.0 |
-| Loudmark | 1.7.2 | | |
-| Apothecary | 1.5.2 | | |
-| Masonry | 1.15.2 | | |
-| Hollow | 1.14.3 | | |
-| Pan71 | 1.8.2 | Sieve | 1.10.3 |
-| Conjure | 1.15.3 | | |
-| Scribe | 1.3.2 | | |
+| DownmixCheck | 1.8.1 | Behemoth | 1.11.0 |
+| Loudmark | 1.8.1 | | |
+| Apothecary | 1.6.1 | | |
+| Masonry | 1.16.1 | | |
+| Hollow | 1.15.1 | | |
+| Pan71 | 1.9.1 | Sieve | 1.10.3 |
+| Conjure | 1.16.9 | | |
+| Scribe | 1.4.1 | | |
 
 ## Changelog
 
@@ -104,6 +104,35 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Breed: ROLL > Breed this patch with a preset (or one of MY PRESETS): the front of one patch joined to the back of the other (cut at a random depth of each), dials nudged, orphaned modulators given new targets, then the same sound check and layout
 - Code: `ConflagrationGenerator.h` (plain C++), `ConflagrationAutoLayout.h` (the layout code moved out of `tests/gen_layouts.cpp`), `tests/t_gen.cpp` (180 rolls over six styles and sizes: all make sound, one Out, no cable over a card, same seed same patch, locks kept, 52 of 54 breeds make sound) and a Swing test in `t_graph.cpp`. The screenshot tool takes SHOT_PATCH=file
 - Not heard: the rolled patches pass a level and silence check on a synthetic signal, which says nothing about whether they are good; the dial ranges and what counts as a "Drums" or "Pad" are my first guesses
+
+### Prices are in US dollars (2026-11-30, site only; no plugin changed)
+- The website now charges and shows **US dollars** with the same numbers (a plugin that was 30 CAD is 30 USD). Older notes in this file that say CAD describe the prices before that date. Licence keys do not carry a price, so nothing already sold changes.
+
+### Card pictures repaint on their own (patch bump each of 25 plugins) (2026-11-27; kit only; compiled with JUCE and drawn on Linux (Herald, Vessel); the glitch itself shows only on Windows, so NOT confirmed fixed there; not tried in a DAW)
+- On the soft skin the Hand windows' card pictures (a bar drawn twice, blocks left under the new ones) are now an `ArtBox` each (`SkUI.h`): an opaque child that paints everything inside its box, from the panel's face (without the shadow, `softPanel (..., shadow = false)`) up, every time, so no old frame can show through. The timer repaints only these boxes, not the whole card row, when a value moves, and about ten times a second for live pictures (before, a live picture only moved when a setting did). The renderer is the host's own (the software renderer made Reaper crawl, taken out). No sound or setting changes; the picture is drawn as before. If a Hand window lags or the glitch stays, say so.
+- Plugins: Canopy 1.8.9, Cataclysm 1.8.9, Coven 1.8.9, Exorcist 1.7.9, Herald 1.5.9, Masquerade 1.11.9, Orbit 1.1.9, Puppeteer 1.7.8, Slumber 0.14.9, Vessel 1.25.8, Beastiary 1.17.9, Siegecraft 2.6.9, Castbound 1.16.9, Gauntlet 1.16.9, Lich 1.23.8, Portal 1.19.9, Legion 3.7.9, Harbinger 1.20.8, Liturgy 1.14.9, Changeling 1.15.9, Farcall 2.10.9, Dwindling 1.7.9, Reaver 1.11.9, Shellshock 1.1.9, Conjure 1.16.8
+
+### Hand windows back on the host's own renderer (patch bump each of 25 plugins) (2026-11-27; kit only)
+- The change before this one (the Hand windows asking for the software renderer, to stop stale blocks on the card pictures) made Reaper and the plugin window crawl at about 2 frames per second with the window open: the same lag the standalones had on 2026-11-21 (`SkRenderer.h`). It is taken out again: `ScaledEditor` (`SkUI.h`) is as it was. The stale-block glitch on the live card pictures (a bar drawn twice) is back and still open; the next try must not use the software renderer (opaque picture boxes, repaint only the picture's own box).
+- Plugins: Canopy 1.8.8, Cataclysm 1.8.8, Coven 1.8.8, Exorcist 1.7.8, Herald 1.5.8, Masquerade 1.11.8, Orbit 1.1.8, Puppeteer 1.7.7, Slumber 0.14.8, Vessel 1.25.7, Beastiary 1.17.8, Siegecraft 2.6.8, Castbound 1.16.8, Gauntlet 1.16.8, Lich 1.23.7, Portal 1.19.8, Legion 3.7.8, Harbinger 1.20.7, Liturgy 1.14.8, Changeling 1.15.8, Farcall 2.10.8, Dwindling 1.7.8, Reaver 1.11.8, Shellshock 1.1.8, Conjure 1.16.7
+
+### Hand windows ask for the software renderer (patch bump each of 25 plugins) (2026-11-27; kit only, NOT compiled (no JUCE here), the glitch is not reproducible on Linux; not tried in a DAW)
+- The card pictures and meters of the wide and Grand Hand windows (a bar drawn twice, a block left under the new one, jagged bar ends) are the stale blocks `SkRenderer.h` describes for JUCE 8's Direct2D with a scaled editor. The Rite and Cantrip windows ask for the software renderer; `ScaledEditor` (the Hand windows, `SkUI.h`) never did, so every Hand plugin drew with Direct2D. It now asks once per native window (`parentHierarchyChanged`, never from `resized()`), as `ScaledWindow` does. `SK_DIRECT2D=1` undoes it. Risk: the standalones' windows lagged the DAW on the software renderer (2026-11-21); the Rite and Cantrip windows were not reported to. If a Hand window lags, say so: the fix is then a different one (opaque card pictures, repaint only the picture's box).
+- Plugins: Canopy 1.8.7, Cataclysm 1.8.7, Coven 1.8.7, Exorcist 1.7.7, Herald 1.5.7, Masquerade 1.11.7, Orbit 1.1.7, Puppeteer 1.7.6, Slumber 0.14.7, Vessel 1.25.6, Beastiary 1.17.7, Siegecraft 2.6.7, Castbound 1.16.7, Gauntlet 1.16.7, Lich 1.23.6, Portal 1.19.7, Legion 3.7.7, Harbinger 1.20.6, Liturgy 1.14.7, Changeling 1.15.7, Farcall 2.10.7, Dwindling 1.7.7, Reaver 1.11.7, Shellshock 1.1.7, Conjure 1.16.6
+
+### Quick audit fixes (offline scan, `tools/audit/scan.cpp`): Beastiary 1.17.6, Gauntlet 1.16.6, Castbound 1.16.6, Portal 1.19.6, Farcall 2.10.6, Cataclysm 1.8.6, Coven 1.8.6, Exorcist 1.7.6, Masquerade 1.11.6, Legion 3.7.6, Reaver 1.11.6, Dwindling 1.7.6
+- **Gains glide (about 7 ms) instead of stepping**, found by the click scan (a steady sine, one control moved mid-stream; the step after the move over the signal's own step): Beastiary (Level and Dry, 20 and 24 times to none), Gauntlet (Output and Level Match, 30 and 5 times to none), Castbound (Dry, 30 times to none), Portal (Output, 7 times to none), Farcall (Output). Static settings are bit for bit the same (every preset of each rendered and hashed before and after). Farcall's other glides (Distance, Range, Air, Room, Barrier, Ground, Material, Makeup, Go) still move once per host block, so their speed depends on the block size: not changed.
+- **Compiler warnings (-Wall -Wextra -Wshadow) in the plugins' own files, 12 to 0, and the kit's one (`SkDsp.h`, `sk::Yin::push`):** renames and unused variables removed in Cataclysm, Coven, Exorcist, Masquerade, Legion, Reaver, Dwindling (Castbound and Portal as above). No sound change: all 20 plugins' presets render with the same hash as before.
+- Measured offline on synthetic input only; the host test, pluginval and a DAW were not run.
+
+### Toggles restore, a bad input sample is dropped, smoother gains: Canopy 1.7.3, Cataclysm 1.7.3, Coven 1.7.4, Exorcist 1.6.4, Herald 1.4.4, Masquerade 1.10.4, Orbit 1.1.0, Slumber 0.13.4, Beastiary 1.16.4, Siegecraft 2.5.4, Castbound 1.15.4, Gauntlet 1.15.4, Portal 1.18.3, Legion 3.6.3, Liturgy 1.13.4, Changeling 1.14.4, Farcall 2.9.4, Dwindling 1.6.3, Reaver 1.10.2, Shellshock 1.0.3 (2026-11-27; tested in process and offline on synthetic signals; not heard; no change to any window)
+- **All 20:** Traits `kSnapToggles` and `kSanitizeInput` on. pluginval strictness 10 failed "not restored on setStateInformation" for Cataclysm (3), Coven, Slumber (3), Gauntlet (4), Legion (2), Dwindling, Farcall (Go) and Siegecraft (Build From Input), and the toggles of the others, Bypass, Headphones and Lock passed only by luck (a host writing 0.26 to a switch left it there); a NaN or infinite input sample stayed in the engine of Beastiary, Farcall, Cataclysm, Coven, Exorcist, Herald, Portal and Liturgy until the host re-prepared the plugin. Sound with normal input is unchanged. Host test (every parameter's state restore, whole steps, a NaN and an Inf into the real processor): 0 failed on each, 245 to 1394 checks; pluginval 10 in process passes on each.
+- **Orbit 1.1.0:** its own parameter had the id `lfe`, the same as the one the kit adds, so the second never restored. Orbit's own is now `decodeLfe` ("Decode LFE"); the window row still says "LFE send". Renamed before any release: a saved session loses that one value (default 0).
+- **Gains glide (about 7 ms) instead of stepping:** Cataclysm (Output, Bass, Sub, Dry, Width, Cavern; Output's jump in the click scan fell from 27.6 to 2.6 times the signal's own step), Reaver (Mix, Output), Shellshock (Mix), Siegecraft (Dry; Reverb Decay and damping over about 20 ms a step: 4.7 to under 2). Reference renders identical, except 4 Reaver renders by 0.02 dB rms.
+- **Beastiary:** a creature that jumps (a Reaction Spread change) dipped in 15 % steps every 32 samples; the dip is now followed per sample (Reaction Spread no longer shows a jump). 14 of 31 reference renders change by at most 0.09 dB rms, 0.14 dB peak (the first milliseconds).
+- **Farcall:** the barrier fade and the Material / Opening weights fade over about 27 ms instead of 9 ms, and the Opening's leak gain follows the fade (Barrier and Opening no longer show a jump). 8 of 38 reference renders change by at most 0.08 dB rms, 0.82 dB peak (the first moments of a barrier preset). An unused helper was removed.
+- Still stepping, by design or needing a decision: Cataclysm Top Cut and Type, Reaver's swing-path settings, Dwindling Mode, Changeling Look-ahead, Exorcist Listen, Liturgy Crush, Gauntlet Filter Type, Beastiary Harmony and Size Variety, Farcall Go, Siegecraft Dry (switching it on adds your input).
+
 
 ### Conflagration 0.9.0: Atten and Invert, presets that use the dial inputs and route cleanly (2026-11-26; engine tested offline; the window compiled and drawn on Linux)
 - Atten and Invert: two tiny cards (120 x 66) that fit between modules. Atten turns a control or gate signal down (one dial); Invert turns it over (CV mode), or swaps on and off (Gate mode, a switch). Each has its own picture, a dial jack, and a jack each side.
@@ -259,6 +288,41 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 - **Range** (in the gear: Custom, Sub 90 Hz, Low 150 Hz, Mid 260 Hz): sets the low-pass in front of the tracker, the level reader and the subharmonic bands; Custom uses the Detect low-pass dial.
 - 23 new presets (Kick Sub, Kick Boom, Impact Sub, Subharmonic Warm and Dual, Voice Sub, Creature Weight, Roar Floor, Foot Thud, Giant Step, Door Slam Low, Explosion Floor, Trailer Drop, Gun Thump, Engine Bed, Synth Bass Weight, 808 Under Kick, Gated Sub, Thin Source Fix, Heavy Tail, Sub Only, Dry Out Of The Way, Creature and trailer starting points); their levels are the old presets' and not set by ear. Parameters were appended (old sessions load the same). Not done, on request: a gate on the generated sub and an output filter that keeps harmonics.
 
+### Vessel 1.24.0: the new window and Heat at 4x oversampling together (2026-11-26; not heard)
+- Merge of the window work (1.21.0 to 1.23.0: output strip, big knobs, card pictures) with Heat at 4x oversampling (1.20.0). `tests/golden/render_summary.txt` was re-baselined for the Heat renders (84 of 288 changed on purpose).
+- Two presets changed so no two are under the 0.5 dB near-duplicate limit (Heat no longer adds aliasing grit): **Quicksilver: Slam** Splash 30 -> 100, Output 8.1 -> 7.8; **Vocals: Radio Pop** Heat 12 -> 30, Output 2.1 -> 1.7 (Output recalibrated with `tests/t_audit.cpp calib`). `tests/t_presets.cpp` passes. Not heard.
+
+### Vessel 1.23.0: the cards say what they show (2026-11-26; drawn on Linux; not heard)
+- **TONE:** the EQ graph has a +18 / -18 dB scale. **ZONES:** the three boxes are named LOW, MID and HIGH and read in dB. **DYNAMICS:** the picture shows the most any zone is turned down, in dB. **FINISH:** the picture is the curve Heat draws now (a straight line with no Heat; Ember, Brand or Chalice as Heat rises), with the storm rain over it; it was an empty box at rest. The engine exposes the shaper as `Dsp::heatCurve` (the same code the shaper uses; 288 reference renders bit for bit).
+- Correction to the audit: the sliders with a centre (Splash, Pool, the Zone Pushes) already fill from the centre (the earlier note said they did not; it was read off a window with every value at 0).
+
+### Vessel 1.22.0: the two big knobs, Liquid as chips (2026-11-26; drawn on Linux; not heard)
+- **Tame / Emphasize** (left) and **Remove / Add** (right) are big ring knobs either side of the vessel. The **Liquid** is a row of seven chips above the vessel (it was a list on the left). **Heat Style** is a three-way switch on the FINISH card; **Hear Change**, **Level It** and the gear are under the right knob. The TONE card now holds Range, Bands (32 / 64) and Lift Cool Bands, which were in the gear popup; the popup keeps the walls and Lock Randomness. The three zone gains drawn above the vessel are gone (the ZONES card shows them).
+- No parameter, value or sound changed (288 reference renders bit for bit; 24 sliders and dials wired, 33 controls none covered). The harness's `dragtest` (real mouse drags) cannot run in the cloud container (X11 error on every plugin).
+
+### Vessel 1.21.0: output strip with a meter and the Ceiling on the plate (2026-11-26; drawn on Linux; not heard)
+- A strip under the EQ graph: the **Ceiling** slider (it was in the gear popup), a stereo **output meter** (peak after the limiter, 60 dB range, falling 20 dB a second, the louder side as a number) and a **LIMITER light** that comes on while the limiter is taking level off. The engine hands the meter its data in the View (`peakL`, `peakR`, `limGr`); test `tests/t_meter.cpp`. The tank is 6 px shorter to make room; the sound is unchanged (288 reference renders bit for bit).
+- First slice of the Wide Hand redesign (layout B with the original ring knobs): next the hero knobs, then the cards.
+### Vessel 1.20.0: Heat at 4x oversampling (2026-11-26; tested offline on synthetic signals; NOT heard; on branch `claude/vessel-heat-os`, waiting for a listening decision)
+- Heat's three shapers (Ember, Brand, Chalice) now run at 4x the sample rate between polyphase allpass half-band filters (`VesselOversample.h`; no added latency; 6 + 3 coefficients; flat to 1e-8 dB up to 20 kHz, folded images under -86 dB). Before, "2x" was a two-point average: at Heat 100 a 9.7 kHz tone put folded harmonics only 16 to 29 dB under the fundamental at 48 kHz; now they are under -105 dB (`tests/t_alias.cpp`; 2x oversampling alone left -41 to -49 dB from the 9th harmonic). Unit test of the filters: `tests/t_os.cpp`.
+- Heat's makeup was refitted so pink noise keeps its old level (0.40 / 0.25 / 0.33 -> 0.352 / 0.190 / 0.275 per Heat; sines and very hard drive come out up to 0.4 dB quieter). Nothing else changes: 204 of 288 reference renders are bit for bit the same; the 84 that change are every Heat render and the Storm 100 one (Storm raises Heat).
+- Known: with Heat on, the wet path is about 3 samples late at low frequencies compared with the dry (Mix under 100, Hear Change and Heat at a few percent show it at high frequencies); no preset was retuned: 33 presets moved 0.1 to 0.5 dB in loudness and two pairs are now under the 0.5 dB near-duplicate limit (Quicksilver: Slam / Podcast: Voice Over 0.36, Vocals: Radio Pop / Polish Bright 0.48), so `tests/t_presets.cpp` fails one check until that is decided.
+
+### Vessel 1.19.4: window labels are the host's parameter names (2026-11-26; drawn on Linux; not heard)
+- The window's rows now read their labels from the parameter table, so the window and the host's automation list use the same words (they differed: "Low push" / "Zone 1 Push", "Threshold" twice / "Tone Threshold" and "Squash Threshold", "Tame/Emphasize" / "Tame / Emphasize"). IDs and values are unchanged, so sessions and presets load the same.
+- Help: Zone 2 | 3 is kept at least 1.5 times Zone 1 | 2 (the slider can show less than is used); Extra Wall below 30 Hz is the same as 0 (none). A stale comment in `VesselEditor.cpp` is gone.
+
+### Vessel 1.19.3: less CPU when the tone is flat (2026-11-26; tested offline on synthetic signals; not heard)
+- A band of the tone EQ that has never moved is an exact pass-through, so it is skipped: with Amount, Remove / Add and Storm at 0 (presets that only use the dynamics) all 32 or 64 band filters are skipped (4.9 % to 4.5 % of one core on the test machine, 48 kHz); a band that has moved keeps running. The sound is bit for bit the same (288 reference renders). `tests/t_vsl.cpp` check 18 has the new "dynamics only, tone flat" case.
+- **Measured, not changed:** Heat is called 2x but is a two-point average, not oversampling: at Heat 100 a 9.7 kHz tone puts folded harmonics only 16 to 29 dB under the fundamental at 48 kHz (none at 192 kHz). Tool: `tests/t_alias.cpp`. A fix needs real oversampling and changes the sound of every preset that uses Heat; left for a decision.
+
+### Vessel 1.19.2: no clicks on automation, toggles restore (2026-11-26; tested offline on synthetic signals and in process; not heard)
+- **Clicks:** Output, Mix, Hear Change and Ceiling now follow a new value over 10 ms (a jump from the host made a step in the sound: up to 70 times the signal's own step on Output and Hear Change). The two zone crossovers glide to a new setting over 50 ms (so a fast Puppeteer modulation of a crossover is now smoothed: it follows with about 50 ms of lag; 20 ms still clicked on a 3 kHz tone). Changing Bands (32 / 64) used to wipe the whole engine in one sample (a step 600 times the signal's own, and the tank and limiter restarted): the output now dips to silence over 5 ms, the bank is swapped with the new EQ chain starting from the curve the tank has now, and the output returns after 3 ms over 8 ms; the tank, zones and limiter keep going. With nothing changing the sound is bit for bit the same (288 reference renders). Test: `tests/t_click.cpp` (11 cases, all within 1.5 to 2 times the signal's own step).
+- **Toggles restore:** pluginval (strictness 10) failed "not restored on setStateInformation" for Lift Cool Bands, Walls In Tank and Hear Change (and could for Headphones, Lock, Bypass): a host or fuzz test that writes 0.26 to a toggle left it at 0.26 while the saved state read 0. Vessel's toggles, Bypass, Headphones and Lock are now `SnapBool` (SkProcessor.h), which always holds 0 or 1. Opt-in per plugin with Traits `kSnapToggles = true` (Vessel only; other plugins are unchanged). Test: `tools/vessel-verify/host_test.cpp` (36 parameters, 486 checks); pluginval strictness 10 passes in and out of process.
+
+### Vessel 1.19.1: a bad input sample no longer kills the plugin (2026-11-26; tested offline on synthetic signals; not heard)
+- A NaN or infinite input sample (a plugin before Vessel failing) stayed in the analysers, the tank, the zones and the limiter for good: the track stayed silent or NaN until the host re-prepared Vessel. Such a sample now counts as silence, and a state that is no longer a number (from any other cause) is cleared within one tick; the output never carries it. Sound with normal input is bit for bit the same (288 reference renders). Test: `tests/t_robust.cpp`.
+
 ### Vessel 1.19.0: lilac window, knobs in signal order (2026-11-25; drawn on Linux; not heard)
 - The window is lilac on violet-black (accent, card border, glow) instead of black and gold; the Elixir liquid moved to pink-violet so it stays apart from the window.
 - Knobs follow the signal: TONE (Amount, Threshold, Focus, Speed), ZONES (two split points, then the three pushes, then the extra wall), DYNAMICS (Threshold, Squash, Splash, Pool, Hush, Loudness last, since it drives the zones), FINISH (Heat, Sizzle, Storm, Remove / Add, Mix, Output). No parameter changed, so presets and saved projects sound the same.
@@ -303,6 +367,62 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Tactile controls for the standalones: Masonry 1.14.0, Hollow 1.13.0, Apothecary 1.4.0, Pan71 1.7.0, Atlas 1.8.0, Loudmark 1.6.0, DownmixCheck 1.5.0, Upmix71 1.7.0, Scribe 1.3.0, Matterize 1.6.0, Warband 1.8.0 (2026-11-24; compiled and drawn on Linux, not heard)
 - The same three touches as the kit plugins (`SkTactile.h`), in each plugin's own colours: ten detents on the mini sliders (Warband's sliders too), a few runes off a dial held at its maximum (`FabKnob`, Matterize's knobs), four corner runes on the text buttons (the runes only in the Grimoire style; Classic keeps just the detents). The pill switches, segmented switches and Matterize's power button are left as they are. QuickSolo71 has no sliders, dials or buttons of this kind and is unchanged.
+
+### Fainter slider glow, bigger and more runes (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
+- The glow round the sliders is 60 % fainter; the runes on the card panels are 30 % bigger and 30 % more of them (the ritual circles are unchanged). Kit, SkUI.h.
+
+### Lich 1.23.7: the window fades to Lich's deep red (2026-11-27; trial with Beastiary's, local branch `bg-tint-local`, NOT pushed)
+- Same gradient as Beastiary's: slate at the top, fading to a deep red from about 40 % down. `skc::softBackColour` (SkUI.h) gives each plugin its own back colour.
+
+### Background gradient on every plugin (patch bump each of 36) (2026-11-30; compiled and drawn on Linux)
+- The window behind everything is slate at the top and fades toward the plugin's own deep colour from about 40 % down (Beastiary wine, Lich deep red, the others their accent deepened). The 25 Hand plugins: `skc::useSoftSkin()` turns it on (`softBackColour` names a colour). The 11 standalones (Slate style): `grimoire::backdropWash` after the background fill; it shows mainly on Apothecary's picker, the others' panels cover most of the window. The Slate | Grimoire switch (Slate replaced Classic) is unchanged.
+
+### Beastiary 1.18.0: the window keeps Book I's wine red (2026-11-27; a trial, local branch `bg-tint-local`, NOT pushed; drawn on Linux)
+- The window behind everything is slate at the top, fading to Book I's wine red from about 40 % down (a vertical gradient) with a very faint lattice; panels, cards and the plate keep the charcoal soft skin. Opt-in: `skc::softBackTint` (SkUI.h), set only by Beastiary; Books II to IV take their own colour from `bookTint()` when it is switched on.
+
+### Slate replaces Classic in the standalones (Apothecary 1.6.0, DownmixCheck 1.8.0, Hollow 1.15.0, Loudmark 1.8.0, Masonry 1.16.0, Matterize 1.8.0, Pan71 1.9.0, QuickSolo71 1.6.0, Scribe 1.4.0, Upmix71 1.10.0, Warband 1.10.0) (2026-11-27; an alternative, local branch `standalones-soft-local`, NOT pushed; drawn on Linux in both styles, not used)
+- The old Classic style (graphite and navy, its own drawing in each plugin) is gone: the switch now reads Slate | Grimoire. Slate is the Grimoire drawing in the kit plugins' soft palette (cool charcoal panels, rounded with a soft shadow and a lit rim, the ember accent), so every standalone has one look in two colourways. Done centrally in `Grimoire.h`: the `col::` palette is swapped by `applyPalette`, `grimoire::on()` is always true, `grimoire::slate()` says which one, `panel()` rounds in Slate. A saved Classic setting opens as Slate. Plugins' own Classic code paths (Matterize's navy panel, Warband Classic ...) are now dead and can be deleted later. Screenshot tool: `SHOT_SLATE=1`.
+
+### Faint engraved runes on the panels (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
+- The soft skin's card panels carry a few procedural runes, cut into the surface (a dark groove, a lit lower edge, a trace of the accent): about five to twelve lone runes or pairs per card (20 % more than the first trial; cards of 90 px and up, so Masquerade's narrow ones too), each turned a random way, and on some cards a ritual circle (two rings, ticks, a ring of tiny runes) cropped into a corner. The same marks every time for the same card. Never on the plate screen. Strength 1.2 (20 % over the first trial). Kit, `skc::softRunes` in SkUI.h.
+
+### Emblem badge on Lich and Vessel, and a soft glow (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
+- Lich and Vessel have their emblem badge in the header again (it was only on the plugins with the textured plate). A soft glow in the accent on the soft skin's moving parts: a halo under the filled part of every slider and round its thumb, and a bloom on the small picture of each card (drawn off screen, blurred, laid over itself). Not glowing yet: the plate scenes and meters, the lit keys, the toggles.
+
+### Roman numerals back at the top of the cards (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
+- Each card of the soft skin has its number engraved at the top, between the Book's two pips (the card's own font, a lit lower edge); the picture screen moved down 16 px and is 44 px high (as before the soft skin). The round number badges at the foot are gone.
+
+### The Hands get their gilt borders back (patch bump each of 25 plugins) (2026-11-27; drawn on Linux)
+- The soft skin's window and plate wear the old brackets again (the Book's corners, with its diamond or notch) and a faint hairline frame, in each plugin's accent (`paintSoftChrome`, SkUI.h). Cards have no corner marks.
+
+### Soft skin, character pass on the 23 Hand plugins (patch bump each) (2026-11-27; compiled and drawn on Linux, not used with a mouse)
+- Opinion-driven fixes to the first pass: the plate is now a dark screen tinted by the plugin's accent with a faint texture that differs by Book (I contour waves, II chevrons, III dot grid, IV hatching), and the old card picture behind it is gone (Canopy, Slumber, Changeling, Farcall, Reaver); each card keeps a small round badge with its Roman number; the header has the plugin's emblem in a round badge. Kit, opt-in (`skc::useSoftSkin()` sets `softPlate`; Lich and Vessel do not, so they are unchanged). Not done: the dim caption text is not brightened, the serif lettering is unchanged.
+
+### The soft skin on every wide and grand Hand plugin (Canopy 1.8.0, Cataclysm 1.8.0, Coven 1.8.0, Exorcist 1.7.0, Herald 1.5.0, Masquerade 1.11.0, Orbit 1.1.0, Puppeteer 1.7.0, Slumber 0.14.0, Beastiary 1.17.0, Siegecraft 2.6.0, Castbound 1.16.0, Gauntlet 1.16.0, Portal 1.19.0, Legion 3.7.0, Harbinger 1.20.0, Liturgy 1.14.0, Changeling 1.15.0, Farcall 2.10.0, Dwindling 1.7.0, Reaver 1.11.0, Shellshock 1.1.0, Conjure 1.16.0) (2026-11-27; compiled and drawn on Linux, not used with a mouse)
+- Lich 1.23.1 and Vessel 1.25.1's look, in each plugin's own colour: matt charcoal rounded panels with a soft shadow and a faint lit rim, dark inset screens, lower-case card names, a plain wide-set title. One line in each `createEditor`: `skc::useSoftSkin()` (kit, opt-in; `SkUI.h`). Controls keep their shapes. Plugins that draw their own plate art keep it (Gauntlet's lane, Harbinger's list ...): look at those first. Cataclysm's hardware alternative (local branch `cataclysm-hardware-local`) was made before this and would conflict with it.
+
+### Lich 1.23.1 and Vessel 1.25.1: their own colours again (2026-11-27; compiled and drawn on Linux)
+- The soft skin's charcoal theme now takes the plugin's own accent instead of coral: Lich's vermilion red and Vessel's lilac (the dark-red / purple display tint follows it). Kit: `skc::softTheme` 1 reads `skc::grimoireAccent()`.
+
+### Lich 1.23.0: coral theme, like Vessel (2026-11-27; compiled and drawn on Linux, not used with a mouse)
+- Lich takes the soft skin's coral-on-charcoal theme (the blue one is gone): small-cornered panels, lower-case card names (voice, rot, output, spell), the scene standing in a dark-red display with the chevron texture, coral accents.
+
+### Vessel 1.25.0 and Lich 1.22.1: soft skin, coral theme (2026-11-27; compiled and drawn on Linux, not used with a mouse)
+- Vessel wears the soft skin in a second theme, coral on charcoal slate, after a picture you sent: flat dark panels with small corners, lower-case card names without numerals, the vessel standing in a dark-red display with a faint chevron texture and a coral liquid (the seven liquids all use the accent), coral dial arcs. Kit (opt-in, SkUI.h): `skc::softTheme` (0 blue on grey = Lich, 1 coral = Vessel) and `skc::softRadius`; the soft title tagline now fits its space. Lich's look is unchanged apart from that.
+
+### Lich 1.22.0: the soft skin (2026-11-27; compiled and drawn on Linux, not used with a mouse)
+- Every panel is a matt dark-grey rounded panel with a soft shadow and a faint lit rim; the pictures, the creature list, the scene and the chain sit in dark inset screens; one cool blue accent; a flat window with a plain spaced title (after a picture you sent). Kit, opt-in: `skc::soft` (set by Lich's palette), `skc::softPanel` / `softInset`, a soft branch in `paintPoster`, `paintCodexChrome` and the map frame; no other plugin changes. Controls keep their shapes and take the new colours.
+
+### Temper 2.4.0 (2026-11-27; drawn on Linux, not clicked)
+- A DARK / LIGHT key in the header switches the console between cream plastic and a charcoal skin (screens, key glow and stream colours stay the same). Saved with the session (`darkSkin`); the light skin is the default. The skin colours are shared by all open Temper windows, so two windows with different skins would follow the last one switched.
+
+### Temper 2.3.1 (2026-11-27; drawn on Linux, not used with a mouse)
+- The knobs are soft white caps on a black ring with an orange arc for the value, slate ticks at the top and the ends of the sweep and a short dark pointer (after a picture you sent). Same drag, double-click and wheel behaviour.
+
+### Temper 2.3.0: the control-room console window (2026-11-27; compiled and drawn on Linux, not used with a mouse, not heard)
+- The window is redone after a picture of a retro sci-fi console: cream plastic panels with screws, dark CRT screens with scanlines and terminal text, grey knobs on a printed scale (drag up and down, double-click resets, wheel steps), lit keycaps. Layout: a header (brand, preset prev / screen / next, help, licence, bypass); left a status terminal and the export unit (screen, ARM INPUT, drag chip, This mode / All four); centre the spectrum screen with the four mode keys under it; right a hexagon screen with the mode number and THE BLEND (Mix, Output, Quality); under them THE SPLIT (the chosen mode's dials) and THE STREAMS (four strips: name, lit meter, Gain, Pan, M and S).
+- No Hand frame, Book marks, anvil or sparks (`TemperArt.h` deleted); all of it is Temper's own code in `TemperEditor.h/.cpp` (kit untouched). The kit gives the scaled window, licence dialog, help button, drag chip and sound box. Parameters, engine and presets are unchanged. Dropped for now: Undo / Redo buttons (the host's undo still works, the knobs use host gestures), A/B.
+- Seen only with no sound: the spectrum, meters and stream colours still need a look on a live signal.
 
 ### Temper 2.1.1 (2026-11-24; compiled and drawn on Linux, not heard)
 - The old anvil's look is back on the window: soot, bone and sage green, the gold stipple card on the plate and the stipple anvil that throws sparks on a sharp rise in the level and glows with it (the pink console and the tape reels are gone). The four streams are coloured ember, sage, bone and steel.

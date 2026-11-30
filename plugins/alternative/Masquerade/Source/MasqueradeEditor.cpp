@@ -79,6 +79,7 @@ const char* MasqueradeMap::about()
 juce::AudioProcessorEditor* MasqueradeTraits::createEditor (sk::SkProcessorBase& p)
 {
     masqueradePalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<MasqueradeEditor> (static_cast<MasqueradeProcessor&> (p));
 }
 

@@ -41,6 +41,7 @@ namespace
 juce::AudioProcessorEditor* ChangelingTraits::createEditor (sk::SkProcessorBase& p)
 {
     changelingPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<ChangelingEditor> (static_cast<ChangelingProcessor&> (p));
 }
 
@@ -93,7 +94,7 @@ void ChangelingMap::paint (juce::Graphics& g)
 {
     beginClip (g);
     if (! card.isValid()) card = sk::card::makeCard (860, 212, juce::Colour (0xff09100f), juce::Colour (0xff2f8f80), 7331u);
-    g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));
+    if (! skc::softPlate) g.drawImageTransformed (card, juce::AffineTransform::scale (0.5f));   // (the soft skin's plate is a textured screen, SkUI.h)
 
     const juce::Point<float> c (kCx, kCy);
     const auto accent = skc::brass, light = skc::text, dim = skc::dim;

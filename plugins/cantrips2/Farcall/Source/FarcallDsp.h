@@ -240,6 +240,7 @@ namespace fcl
             if (matActive) { oL = matProc (0, oL); oR = matProc (1, oR); }
             dcS[0] = dcC * dcS[0] + (1.0 - dcC) * oL; oL -= dcS[0];
             dcS[1] = dcC * dcS[1] + (1.0 - dcC) * oR; oR -= dcS[1];
+            gainS += (gainT - gainS) * 0.0033;
             oL *= kTrim * gainS * bodyG; oR *= kTrim * gainS * bodyG;
 
             spatial.begin (bus);
@@ -380,7 +381,7 @@ namespace fcl
             const int bar = std::max (0, std::min (5, (int) std::lround (P (pBarrier))));
             const double a = std::pow (P (pAmount) * 0.01, 1.7);   // builds slowly, bites at the top
             const double goal[kBar] = { bar == 1 ? 1.0 : 0.0, bar == 2 ? 1.0 : 0.0, bar == 3 ? 1.0 : 0.0, bar == 4 ? 1.0 : 0.0, bar == 5 ? 1.0 : 0.0 };
-            for (int i = 0; i < kBar; ++i) pw[(size_t) i] += (goal[i] - pw[(size_t) i]) * (snap ? 1.0 : 0.15);
+            for (int i = 0; i < kBar; ++i) pw[(size_t) i] += (goal[i] - pw[(size_t) i]) * (snap ? 1.0 : 0.05);
 
             const double lnOpen = std::log (20000.0);
             double lnC = lnOpen;
@@ -462,7 +463,7 @@ namespace fcl
             controlMaterial();
             gainT = sk::dbToLin (P (pOutput));
             limiter.setCeiling (sk::dbToLin (P (pCeiling)));
-            gainS += (gainT - gainS) * (snap ? 1.0 : 0.3);
+            if (snap) gainS = gainT;   // (otherwise Output glides per sample in process: a block-rate step clicked)
             snap = false;
         }
 
@@ -531,7 +532,7 @@ namespace fcl
         void controlMaterial()
         {
             const auto P = [this] (int i) { return (double) prm[(size_t) i]; };
-            const double k = snap ? 1.0 : 0.15;
+            const double k = snap ? 1.0 : 0.05;
             const int mi = std::max (0, std::min (6, (int) std::lround (P (pMaterial))));
             const double op = sk::clampd (P (pOpening) * 0.01, 0.0, 1.0);
             const double occ = sk::clampd (P (pAmount) * 0.01, 0.0, 1.0);
@@ -588,7 +589,7 @@ namespace fcl
             const double whHz = sk::clampd ((2900.0 - 1800.0 * op) / std::sqrt (1.0 + 0.015 * thickCm), 550.0, 4800.0);
             mc[0].hp.highpass (sr, hpHz, 0.85);
             mc[0].bp.bandpass (sr, whHz, 7.5 - 5.7 * op);
-            gC = std::pow (op, 0.85) * 0.8;
+            gC = std::pow (openW, 0.85) * 0.8;   // (the smoothed opening: the leak fades in with the filters, it does not step)
             copyMat();
             // Woodworth: the far ear hears it later
             const double th = sk::clampd (sideNow, -1.0, 1.0) * 1.2;

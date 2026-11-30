@@ -9,6 +9,7 @@ void apui::ModePicker::paint (juce::Graphics& g)
 {
     fab::applyStyle();
     g.fillAll (fab::bg);
+    grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
     g.setColour (fab::bar); g.fillRect (0, 0, designW, 56);
     g.setColour (fab::border); g.fillRect (0, 56, designW, 1);
     g.setFont (fab::sans (17.0f, true)); g.setColour (fab::text);
@@ -156,6 +157,7 @@ void ApTrackEditor::resized()
 void ApTrackEditor::paint (juce::Graphics& g)
 {
     g.fillAll (fab::bg);
+    grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
     g.setColour (fab::bar); g.fillRect (0, 0, designW, 40);
     g.setColour (fab::border); g.fillRect (0, 40, designW, 1);
     juce::AttributedString title; title.setJustification (juce::Justification::centredLeft);

@@ -305,6 +305,7 @@ void LoudmarkAudioProcessorEditor::drawHistory (juce::Graphics& g, juce::Rectang
 void LoudmarkAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (fab::bg);
+    grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
 
     // ---------- top bar ----------
     if (grimoire::on())

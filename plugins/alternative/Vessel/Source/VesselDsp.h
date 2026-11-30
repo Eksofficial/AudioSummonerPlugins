@@ -27,6 +27,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "VesselOversample.h"
 #include "VesselParams.h"
 #include <algorithm>
 #include <array>
@@ -38,6 +39,11 @@ namespace vsl
     {
     public:
         static constexpr int kN = 96, kMaxB = 64, kMaxW = 8, kSub = 32, kCtl = 16;
+#ifndef VSL_HEAT_OS
+        static constexpr int kHeatOS = 4;          // Heat's shapers run at 4x the sample rate (VesselOversample.h)
+#else
+        static constexpr int kHeatOS = VSL_HEAT_OS;   // (tests: 2 or 4)
+#endif
 
         struct View
         {
@@ -45,6 +51,7 @@ namespace vsl
             float zoneGain[3] = {}, zoneLevel[3] = { -90, -90, -90 };
             int bands = 32, nWalls = 0, walls[kMaxW] = {};
             float hotHz = 0.0f, hotDb = 0.0f, level = 0.0f, rim = 0.9f, storm = 0.0f, dynMix = 0.0f;
+            float peakL = 0.0f, peakR = 0.0f, limGr = 0.0f;   // the output meter: peak after the limiter (linear, falls 20 dB a second) and the limiter's gain reduction (dB)
         };
 
         //======================================================================
@@ -56,10 +63,17 @@ namespace vsl
             limiter.prepareBassSafe (sr);
             lastC1 = lastC2 = -1.0; liquidIdx = -1;
             for (int c = 0; c < 2; ++c) { szHp1[c].highpass (sr, 4000.0); szHp2[c].highpass (sr, 6000.0); }
+            meterFall = std::pow (10.0, -1.0 / sr);                      // the output meter's peak falls 20 dB a second
+            smC = 1.0 - std::exp (-1.0 / (sr * 0.010));                 // Output, Mix, Hear Change, Ceiling: 10 ms
+            gC = 1.0 - std::exp (-32.0 / (sr * 0.050));                 // the zone crossovers (every 32 samples): 50 ms
+            fadeStep = 1.0 / (sr * 0.005); fadeUp = 1.0 / (sr * 0.008);  // a change of Bands: out over 5 ms, 3 ms of silence, back over 8 ms
+            holdLen = (int) std::lround (sr * 0.003);
+            haveParams = false; pendingB = 32;
             reset();
         }
 
-        void reset()
+        // the band analysers and the EQ chain only (a change of Bands): the tank, the zones and the limiter keep going
+        void resetBank()
         {
             for (int b = 0; b < kMaxB; ++b)
             {
@@ -67,6 +81,14 @@ namespace vsl
                 pw[b] = 0.0; gDb[b] = gTgt[b] = lastDb[b] = 0.0; hotB[b] = 0.0; relB[b] = 0.0; dbPrev[b] = -120.0;
                 eqL[b].peaking (sr, fc[b], q, 0.0); copyCoefs (eqR[b], eqL[b]);
             }
+        }
+
+        void reset()
+        {
+            resetBank();
+            toneFade = 1.0; pendingB = B; holdCnt = 0;
+            pkL = pkR = 0.0;
+            osL.reset(); osR.reset(); osLive = false;
             for (int i = 0; i < kN; ++i) { h[i] = 0.5; u[i] = 0.0; cvv[i] = 0.0; hotCell[i] = 0.0; fluxCell[i] = 0.0; }
             clearDyn();
             splitL.reset(); splitR.reset();
@@ -87,7 +109,8 @@ namespace vsl
         {
             for (int i = 0; i < kNumParams; ++i) prm[i] = v[i];
             const int nb = prm[pBands] > 0.5f ? 64 : 32;
-            if (nb != B) { prepareBands (nb); reset(); }
+            if (! haveParams) { if (nb != B) { prepareBands (nb); reset(); } pendingB = nb; }   // nothing sounds yet
+            else pendingB = nb;                                                                  // later: process() fades the tone out, swaps the bank, fades in
 
             const int li = std::max (0, std::min (kNumLiquids - 1, (int) std::lround (prm[pLiquid])));
             if (li != liquidIdx) { liquidIdx = li; setLiquid(); }
@@ -128,10 +151,10 @@ namespace vsl
             outGain = std::pow (10.0, prm[pOutput] / 20.0);
             ceilLin = std::pow (10.0, prm[pCeiling] / 20.0);
             ceilDb = prm[pCeiling];
-            limiter.setCeiling (ceilLin);
 
             const double c1 = prm[pCross1], c2 = std::max ((double) prm[pCross2], c1 * 1.5);
-            if (c1 != lastC1 || c2 != lastC2) { lastC1 = c1; lastC2 = c2; buildSplit (c1, c2); }
+            tgtC1 = c1; tgtC2 = c2;
+            if (! haveParams) { c1s = c1; c2s = c2; lastC1 = c1; lastC2 = c2; buildSplit (c1, c2); }   // later changes glide (see glide())
             cross1 = c1; cross2 = c2;
 
             nWalls = 0; wallAt.fill (0);
@@ -143,6 +166,12 @@ namespace vsl
             };
             if (prm[pWalls] > 0.5f) { addWall (c1); addWall (c2); }
             addWall (prm[pWall3]);
+
+            if (! haveParams)   // the first call: start from the values themselves, nothing to glide from
+            {
+                outS = outGain; mixS = mixT; lisS = listen ? 1.0 : 0.0; ceilS = ceilLin;
+                haveParams = true;
+            }
         }
 
         // UI events: pour / scoop / stir by hand. a = position 0..1 across the spectrum,
@@ -163,6 +192,19 @@ namespace vsl
         //======================================================================
         inline void process (double inL, double inR, double* out)
         {
+            // a NaN or infinite sample (a plugin before this one failing) counts as silence; one such sample would otherwise stay in
+            // every filter, the tank and the limiter for good
+            if (! std::isfinite (inL)) inL = 0.0;
+            if (! std::isfinite (inR)) inR = 0.0;
+            // a change of Bands: the output dips to silence over 5 ms, the bank is swapped (new analysers, an EQ chain that starts from the
+            // curve the tank has now, so the sound goes on unchanged) and the output comes back after 3 ms over 8 ms; the tank, zones and limiter keep going
+            if (pendingB != B) { toneFade -= fadeStep; if (toneFade <= 0.0) { toneFade = 0.0; prepareBands (pendingB); resetBank(); seedBank(); holdCnt = holdLen; } }
+            else if (holdCnt > 0) --holdCnt;                                                 // 3 ms of silence while the new filters settle
+            else if (toneFade < 1.0) toneFade = std::min (1.0, toneFade + fadeUp);
+            // Output, Mix, Hear Change and Ceiling follow their targets over 10 ms (a jump from the host would click)
+            outS += (outGain - outS) * smC; mixS += (mixT - mixS) * smC; lisS += ((listen ? 1.0 : 0.0) - lisS) * smC; ceilS += (ceilLin - ceilS) * smC;
+            limiter.setCeiling (ceilS);
+
             const double m = 0.5 * (inL + inR);
             for (int b = 0; b < B; ++b)
             {
@@ -174,7 +216,9 @@ namespace vsl
 
             // --- Tone
             double tL = inL, tR = inR;
-            for (int b = 0; b < B; ++b) { tL = eqL[b].process (tL); tR = eqR[b].process (tR); }
+            // a band that has never moved is an exact pass-through (coefficients of 0 dB, states still zero): skip it. With the tank flat
+            // (Amount, Remove / Add and Storm at 0) that is every band; one that has moved keeps running, whatever it settles at.
+            for (int b = 0; b < B; ++b) if (lastDb[b] != 0.0) { tL = eqL[b].process (tL); tR = eqR[b].process (tR); }
 
             // --- Dynamics
             dynMix += (dynTarget - dynMix) * 0.002;
@@ -208,7 +252,8 @@ namespace vsl
                     const double gl = std::exp ((z.g + z.gx) * 0.11512925);
                     dL += bl * gl; dR += br * gl;
                 }
-                if (heat > 0.0) { dL = saturate (dL, xpL); dR = saturate (dR, xpR); }
+                if (heat > 0.0) { dL = saturateOS (dL, osL); dR = saturateOS (dR, osR); osLive = true; }
+                else if (osLive) { osL.reset(); osR.reset(); osLive = false; }   // so it starts clean next time
                 if (sizzle > 0.0) { dL = excite (dL, 0); dR = excite (dR, 1); }
                 yL = tL + dynMix * (dL - tL); yR = tR + dynMix * (dR - tR);
                 dynWasOn = true;
@@ -216,14 +261,24 @@ namespace vsl
             else if (dynWasOn) { clearDyn(); splitL.reset(); splitR.reset(); dynWasOn = false; }
 
             // --- mix, then the bass-safe limiter at the ceiling (8 ms look-ahead, true peak, slow release: loud bass is not modulated into pops)
-            double oL, oR;
-            if (listen) { oL = yL - inL; oR = yR - inR; }
-            else { oL = inL + (yL - inL) * mixT; oR = inR + (yR - inR) * mixT; }
-            double io[2] = { oL * outGain, oR * outGain };
+            double oL = inL + (yL - inL) * mixS, oR = inR + (yR - inR) * mixS;
+            if (lisS >= 1.0) { oL = yL - inL; oR = yR - inR; }
+            else if (lisS > 0.0) { oL += ((yL - inL) - oL) * lisS; oR += ((yR - inR) - oR) * lisS; }
+            const double og = toneFade < 1.0 ? outS * toneFade : outS;
+            double io[2] = { oL * og, oR * og };
             limiter.process (io, 2);
+            if (! std::isfinite (io[0]) || ! std::isfinite (io[1])) poisoned = true;   // (a safety net: the inputs are cleaned above)
+            if (poisoned) { poisoned = false; reset(); io[0] = io[1] = 0.0; }          // start again from silence, never leave a non-finite state behind
+            pkL = std::max (std::abs (io[0]), pkL * meterFall); pkR = std::max (std::abs (io[1]), pkR * meterFall);
             out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
             outLvl = std::max (outLvl * 0.9996, std::abs (out[0]) + std::abs (out[1]));
+        }
+
+        // the curve Heat draws, for the window's picture: the shaper's output for an input x at this Heat (0..1) and style (0 = no Heat: a straight line)
+        static double heatCurve (int style, double heat01, double x)
+        {
+            return heat01 <= 0.0 ? x : shapeWith (style, 1.0 / (1.0 + 3.0 * heat01), x);
         }
 
         void fillView (View& v) const
@@ -241,6 +296,7 @@ namespace vsl
             for (int k = 0; k < kMaxW; ++k) v.walls[k] = k < nWalls ? walls[k] : 0;
             v.hotHz = (float) hotHz; v.hotDb = (float) hotDb; v.level = (float) std::min (1.0, outLvl * 1.6);
             v.rim = (float) rim; v.storm = (float) storm; v.dynMix = (float) dynMix;
+            v.peakL = (float) pkL; v.peakR = (float) pkR; v.limGr = (float) std::max (0.0, -20.0 * std::log10 (std::max (limiter.gainReduction(), 1.0e-6)));
         }
 
     private:
@@ -251,7 +307,7 @@ namespace vsl
             void reset() { for (auto* f : { &l1a, &l1b, &h1a, &h1b, &mla, &mlb, &mha, &mhb, &cla, &clb, &cha, &chb }) f->reset(); }
         };
 
-        static constexpr double kMakeup[3] = { 0.40, 0.25, 0.33 };   // x Heat: keeps a -15 dBFS rms signal's level (fitted offline)
+        static constexpr double kMakeup[3] = { 0.352, 0.190, 0.275 };   // x Heat: keeps a -15 dBFS rms pink signal's level (fitted offline; refitted for the 4x oversampling: the old two-point average was a mild low-pass, 0.3 to 0.4 dB of noise level)
         static double clampd (double x, double lo, double hi) { return x < lo ? lo : (x > hi ? hi : x); }
         static void copyCoefs (sk::Biquad& d, const sk::Biquad& s) { d.b0 = s.b0; d.b1 = s.b1; d.b2 = s.b2; d.a1 = s.a1; d.a2 = s.a2; }
 
@@ -292,9 +348,9 @@ namespace vsl
         // Heat: three clippers with unity gain for small signals and a threshold t that falls as Heat rises
         // (Ember: tanh; Brand: a hard knee; Chalice: lopsided tanh, so even harmonics), 2x, then a makeup
         // fitted so the level of a typical signal (about -18 dBFS rms) stays put.
-        inline double shape (double x) const
+        inline double shape (double x) const { return shapeWith (style, heatT, x); }
+        static inline double shapeWith (int style, double t, double x)
         {
-            const double t = heatT;
             if (style == 0) return t * std::tanh (x / t);
             if (style == 1)
             {
@@ -306,20 +362,20 @@ namespace vsl
             const double b = 0.35, n = 1.0 / (1.0 - std::tanh (b) * std::tanh (b));   // sech^2 normalisation: small-signal gain 1
             return t * n * (std::tanh (x / t + b) - std::tanh (b));
         }
-        inline double saturate (double x, double& prev) const
+        // the shaper at kHeatOS times the sample rate, with half-band filters around it (the old two-point average folded harmonics
+        // back into the band: 16 to 29 dB under a 9.7 kHz tone at Heat 100)
+        inline double saturateOS (double x, Oversampler<kHeatOS>& os) const
         {
-            const double mid = 0.5 * (prev + x);
-            prev = x;
-            return 0.5 * (shape (mid) + shape (x)) * makeup;
+            return os.process (x, [this] (double v) { return shape (v); }) * makeup;
         }
         // Sizzle: saturate only the highs (relative to their own level, so it works at any volume) and add back the new harmonics
         inline double excite (double x, int c)
         {
-            const double h = szHp1[c].process (x);
-            szEnv[c] = std::max (std::abs (h), szEnv[c] * 0.9995);
-            const double n = h / (szEnv[c] + 1.0e-9);
+            const double hf = szHp1[c].process (x);
+            szEnv[c] = std::max (std::abs (hf), szEnv[c] * 0.9995);
+            const double n = hf / (szEnv[c] + 1.0e-9);
             const double sat = std::tanh (3.0 * n) / std::tanh (3.0) * szEnv[c];
-            return x + sizzle * 0.6 * szHp2[c].process (sat - h);
+            return x + sizzle * 0.6 * szHp2[c].process (sat - hf);
         }
         [[maybe_unused]] inline double softCeil (double x) const
         {
@@ -343,9 +399,37 @@ namespace vsl
             }
         }
 
+        // the gain each band should have: the tank's curve, at the band's place, times Range
+        void bandTargets()
+        {
+            for (int b = 0; b < B; ++b)
+            {
+                const double cp = clampd ((b + 0.5) / B * kN - 0.5, 0.0, kN - 1.001);
+                const int i = (int) cp; const double f = cp - i;
+                gTgt[b] = clampd ((cvv[i] * (1.0 - f) + cvv[i + 1] * f) * range, -range, range);
+            }
+        }
+        // a new bank starts at that curve, not flat (flat would be a jump of up to Range dB)
+        void seedBank()
+        {
+            bandTargets();
+            for (int b = 0; b < B; ++b)
+            {
+                gDb[b] = lastDb[b] = gTgt[b];
+                eqL[b].peaking (sr, fc[b], q, gDb[b]); copyCoefs (eqR[b], eqL[b]);
+            }
+        }
+
         // glide the band gains and refresh the coefficients that moved
         void glide()
         {
+            if (c1s != tgtC1 || c2s != tgtC2)   // the zone crossovers move to a new setting over 50 ms, in the log domain
+            {
+                c1s *= std::pow (tgtC1 / c1s, gC); c2s *= std::pow (tgtC2 / c2s, gC);
+                if (std::abs (c1s / tgtC1 - 1.0) < 1.0e-4) c1s = tgtC1;
+                if (std::abs (c2s / tgtC2 - 1.0) < 1.0e-4) c2s = tgtC2;
+                buildSplit (c1s, std::max (c2s, c1s * 1.5));
+            }
             for (int b = 0; b < B; ++b)
             {
                 gDb[b] += (gTgt[b] - gDb[b]) * 0.06;
@@ -466,11 +550,15 @@ namespace vsl
             }
             for (int i = 0; i < kN; ++i) cvv[i] = clampd ((h[i] - 0.5) * 2.2, -1.0, 1.0);
 
-            for (int b = 0; b < B; ++b)
+            bandTargets();
+
+            // --- a state that is no longer a number (from anything the input cleaning did not catch): start again
             {
-                const double cp = clampd ((b + 0.5) / B * kN - 0.5, 0.0, kN - 1.001);
-                const int i = (int) cp; const double f = cp - i;
-                gTgt[b] = clampd ((cvv[i] * (1.0 - f) + cvv[i + 1] * f) * range, -range, range);
+                double chk = 0.0;
+                for (int i = 0; i < kN; ++i) chk += h[i] + u[i];
+                for (int b = 0; b < B; ++b) chk += pw[b] + gDb[b];
+                for (const auto& z : zone) chk += z.g + z.gv + z.gx + z.gxv + z.ef + z.ec + z.es;
+                if (! std::isfinite (chk)) poisoned = true;
             }
 
             // --- keep filter states out of the denormals
@@ -497,12 +585,19 @@ namespace vsl
         double loud = 0, squash = 0, heat = 0, splash = 0, pool = 0, hush = 0, thrDyn = -18, ratio = 1;
         double pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
         double fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wRel = 40, zeta = 0.85;
-        bool dynWasOn = false;
+        bool dynWasOn = false, poisoned = false, haveParams = false;
+        double pkL = 0.0, pkR = 0.0, meterFall = 0.99995;   // the output meter
+        // smoothed controls and the Bands fade
+        double smC = 0.002, gC = 0.05, fadeStep = 0.004, fadeUp = 0.0025, toneFade = 1.0;
+        double outS = 1.0, mixS = 1.0, lisS = 0.0, ceilS = 0.966, c1s = 250.0, c2s = 2500.0, tgtC1 = 250.0, tgtC2 = 2500.0;
+        int pendingB = 32, holdCnt = 0, holdLen = 144;
         sk::Limiter limiter;
         double mixT = 1.0, outGain = 1.0, outLvl = 0.0, ceilLin = 0.966, ceilDb = -0.3, xpL = 0.0, xpR = 0.0;
         double heatT = 1.0, makeup = 1.0, sizzle = 0.0, szEnv[2] = { 0.0, 0.0 };
         int style = 0;
         sk::Biquad szHp1[2], szHp2[2];
+        Oversampler<kHeatOS> osL, osR;
+        bool osLive = false;
         Zone zone[3];
         Split splitL, splitR;
 

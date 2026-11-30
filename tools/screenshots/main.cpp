@@ -440,6 +440,8 @@ static int audioTestMode (juce::AudioProcessor& proc, const juce::String& pname,
     return 0;
 }
 
+extern "C" bool shotIsKitPlugin();   // kitstyle.cpp, one per plugin
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
@@ -447,7 +449,9 @@ int main (int argc, char** argv)
     const juce::File out (argv[1]);
     out.createDirectory();
 #if __has_include("Common/Source/Grimoire.h")
-    if (std::getenv ("SHOT_GRIMOIRE") != nullptr) grimoire::setStyle (grimoire::Style::grimoire);   // a standalone in its Grimoire style (the kit plugins always are)
+    // a kit plugin always opens in Grimoire (asked of the plugin's own object, see kitstyle.cpp); a standalone only with SHOT_GRIMOIRE
+    if (std::getenv ("SHOT_GRIMOIRE") != nullptr || shotIsKitPlugin()) grimoire::setStyle (grimoire::Style::grimoire);
+    else if (std::getenv ("SHOT_SLATE") != nullptr) grimoire::setStyle (grimoire::Style::classic);
 #endif
     if (argc > 3 && juce::String (argv[3]) == "churn") return churnMode (argv[2], argc > 4 ? juce::String (argv[4]).getIntValue() : 100);
     std::unique_ptr<juce::AudioProcessor> p (createPluginFilter_plugin());

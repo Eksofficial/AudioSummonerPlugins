@@ -70,7 +70,7 @@ namespace cbd
         //======================================================================
         void prepare (double sampleRate)
         {
-            sr = sampleRate;
+            sr = sampleRate; glPrimed = false;
             cap = (int) (kMaxSeconds * sr);
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
@@ -167,6 +167,7 @@ namespace cbd
             curve     = v[pCurve] / 100.0;
             inputTrig = v[pTrigger] > 0.5f;
             dryAmt    = v[pDry] / 100.0;
+            if (! glPrimed) { dryS = dryAmt; glPrimed = true; }
             outGain   = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
 
@@ -309,10 +310,10 @@ namespace cbd
 
                 // ---- the element's texture, cut from your sound ----
                 {
-                    const double tex = texture (texBurst);
-                    lastTex = tex;
-                    moverIn += tex * texMover;
-                    send += tex * texSend;
+                    const double texV = texture (texBurst);
+                    lastTex = texV;
+                    moverIn += texV * texMover;
+                    send += texV * texSend;
                     texMover = texSend = 0.0;
                     texBurst = false;
                 }
@@ -359,8 +360,9 @@ namespace cbd
 
             bus.mix (tailBus);
             bus.scaleAll (outGain * (castT >= 0 ? fadeGain : 0.0));
-            bus.dryL = inL * dryAmt;
-            bus.dryR = inR * dryAmt;
+            dryS += (dryAmt - dryS) * 0.0033;   // Dry glides (about 7 ms): a jump clicked
+            bus.dryL = inL * dryS;
+            bus.dryR = inR * dryS;
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
         }
@@ -648,7 +650,7 @@ namespace cbd
 
         double pitchRat = 1, power = 0.6, lvCharge = 0.7, tCharge = 1.2, lvCast = 0.8, lvFlight = 0.7, tFlight = 0.8;
         double lvImpact = 0.9, size = 0.6, lvAura = 0.55, tAura = 2.5, distance = 18, angle = 20, curve = 0.3;
-        double dryAmt = 1, outGain = 1;
+        double dryAmt = 1, outGain = 1, dryS = 1; bool glPrimed = false;
 
         std::array<Grain, NGC> cloud {};
         std::array<Grain, NGT> trail {};

@@ -63,6 +63,7 @@ juce::Colour hrbui::laneColour (int lane)
 juce::AudioProcessorEditor* HarbingerTraits::createEditor (sk::SkProcessorBase& p)
 {
     harbingerPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<HarbingerEditor> (static_cast<HarbingerProcessor&> (p));
 }
 

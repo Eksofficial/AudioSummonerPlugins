@@ -6,6 +6,7 @@
 #include <cmath>
 #include <initializer_list>
 #include <utility>
+#include <string>
 #include "VesselDsp.h"
 
 using namespace vsl;
@@ -51,13 +52,20 @@ static double amp (const std::vector<double>& v, double f, double rate, int a, i
 static double dbOf (double x) { return 20.0 * std::log10 (std::max (x, 1e-12)); }
 static double rmsOf (const std::vector<double>& v, int a, int b) { double s = 0; for (int i = a; i < b; ++i) s += v[(size_t) i] * v[(size_t) i]; return std::sqrt (s / std::max (1, b - a)); }
 
+// Since 1.13.0 the output limiter looks ahead 8 ms, so the output is the input delayed by getLatencySamples().
+// `Run::in` holds the input delayed by that many samples (zeros before), so in[i] and L[i] line up; `LAT` is that delay,
+// for tests that read windows at fixed times of the output.
+static int LAT = 0;
 struct Run { std::vector<double> in, L; bool bad = false; double peak = 0; };
 template <class G> static Run run (Dsp& d, int n, G gen)
 {
     Run o; o.in.resize ((size_t) n); o.L.resize ((size_t) n); double b[8];
+    const int lat = d.getLatencySamples(); LAT = lat;
+    std::vector<double> raw ((size_t) n);
     for (int i = 0; i < n; ++i)
     {
-        const double x = gen (i); o.in[(size_t) i] = x;
+        const double x = gen (i); raw[(size_t) i] = x;
+        o.in[(size_t) i] = i >= lat ? raw[(size_t) (i - lat)] : 0.0;
         d.process (x, x, b);
         o.L[(size_t) i] = b[0];
         for (int c = 0; c < 2; ++c) { if (! std::isfinite (b[c])) o.bad = true; o.peak = std::max (o.peak, std::abs (b[c])); }
@@ -66,8 +74,10 @@ template <class G> static Run run (Dsp& d, int n, G gen)
 }
 static double gainDb (const Run& r, double f, int a, int b) { return dbOf (amp (r.L, f, sr, a, b) / std::max (1e-12, amp (r.in, f, sr, a, b))); }
 
-int main()
+int main (int argc, char** argv)
 {
+    // `t_vsl` runs the quick set (check 16 at 48 kHz, default liquid); `t_vsl --full` runs every preset x liquid x band count x rate.
+    bool full = false; for (int a = 1; a < argc; ++a) if (std::string (argv[a]) == "--full") full = true;
     const int N6 = (int) (6 * sr), last2 = N6 - (int) (2 * sr);
     auto sine = [] (double f, double a) { return [=] (int i) { return a * std::sin (2 * M_PI * f * i / sr); }; };
 
@@ -84,11 +94,14 @@ int main()
         {
             auto p = with ({ { pAmount, pass ? 100.0f : -100.0f }, { pFocus, 100 }, { pSpeed, 100 }, { pRange, 18 }, { pWalls, 0 } });
             auto d = make (p); Pink pk;
-            auto r = run (*d, N6, [&] (int i) { return pk.next() * 0.5 + 0.1 * std::sin (2 * M_PI * 1000.0 * i / sr) + 0.01 * std::sin (2 * M_PI * 4000.0 * i / sr); });
+            // (input at 0.2 of the old level: since 1.13.0 the old one, boosted by up to 20 dB at 1 kHz, reached the output limiter,
+            // which then turned the whole signal down, the quiet tone included. This check is about the tone EQ, so the limiter must stay out of it.)
+            auto r = run (*d, N6, [&] (int i) { return 0.2 * (pk.next() * 0.5 + 0.1 * std::sin (2 * M_PI * 1000.0 * i / sr) + 0.01 * std::sin (2 * M_PI * 4000.0 * i / sr)); });
             const double g1 = gainDb (r, 1000, last2, N6), g4 = gainDb (r, 4000, last2, N6);
             printf ("2. %s: 1 kHz tone %+.1f dB, quiet 4 kHz tone %+.1f dB\n", pass ? "emphasize" : "tame", g1, g4);
             if (pass) CHECK (g1 > 4.0, "tone not emphasized (%.1f)", g1); else CHECK (g1 < -5.0, "tone not tamed (%.1f)", g1);
             CHECK (std::abs (g4) < 2.0, "quiet tone moved (%.1f)", g4); CHECK (! r.bad, "NaN");
+            CHECK (r.peak < 0.9, "limiter engaged during the tone check (peak %.3f): lower the test level", r.peak);
         }
     }
 
@@ -174,7 +187,7 @@ int main()
         {
             auto d = make (p); Pink pk; auto r = run (*d, (int) (4 * sr), burst (pk));
             double a = 0, t = 0; int n = 0;
-            for (int k = 4; k < 12; ++k) { const int s0 = (int) (k * 0.3 * sr);
+            for (int k = 4; k < 12; ++k) { const int s0 = (int) (k * 0.3 * sr) + LAT;
                 a += rmsOf (r.L, s0, s0 + (int) (0.008 * sr)); t += rmsOf (r.L, s0 + (int) (0.06 * sr), s0 + (int) (0.11 * sr)); ++n; }
             return dbOf (a / t);
         };
@@ -264,7 +277,7 @@ int main()
             const int n = (int) (6 * sr); auto r = run (*d, n, [&] (int i) { return i < (int) (0.5 * sr) ? 0.0 : 0.5 * std::sin (2 * M_PI * 1000.0 * i / sr); });
             // gain in 1 ms steps after the onset
             const int w = (int) (sr * 0.001); std::vector<double> g;
-            for (int s = (int) (0.5 * sr); s + w < n; s += w) g.push_back (dbOf (rmsOf (r.L, s, s + w) / std::max (1e-9, rmsOf (r.in, s, s + w))));
+            for (int s = (int) (0.5 * sr) + LAT; s + w < n; s += w) g.push_back (dbOf (rmsOf (r.L, s, s + w) / std::max (1e-9, rmsOf (r.in, s, s + w))));
             const double fin = g.back(), start = g[0];
             size_t k = 0; while (k < g.size() && std::abs (g[k] - start) < 0.9 * std::abs (fin - start)) ++k;   // first reaches 90% of the way
             t90[L] = (double) k; double mn = 99; for (size_t j = 0; j < g.size(); ++j) mn = std::min (mn, g[j]); over[L] = fin - mn;
@@ -312,9 +325,10 @@ int main()
     // 16. every preset x liquid, both band counts, three sample rates, nasty inputs
     {
         int n = 0;
-        for (double rate : { 44100.0, 48000.0, 96000.0 })
+        const std::vector<double> rates = full ? std::vector<double> { 44100.0, 48000.0, 96000.0 } : std::vector<double> { 48000.0 };
+        for (double rate : rates)
             for (int bands = 0; bands < 2; ++bands)
-                for (int L = 0; L < kNumLiquids; ++L)
+                for (int L = 0; L < (full ? kNumLiquids : 1); ++L)
                     for (auto& pr : presets())
                     {
                         auto p = sk::presetValues (pr, kParams, kNumParams); p[pBands] = (float) bands; if (L % 2) p[pLiquid] = (float) L; if (L == 3) p[pStorm] = 100;
@@ -326,7 +340,7 @@ int main()
                         CHECK (! r.bad && ! r2.bad && ! r3.bad, "NaN: %s L%d %d bands @%g", pr.name, L, bands ? 64 : 32, rate);
                         CHECK (pkv < 3.0, "level: %s L%d %.1f", pr.name, L, pkv);
                     }
-        printf ("16. %d render combinations finite and bounded\n", n);
+        printf ("16. %d render combinations finite and bounded (%s)\n", n, full ? "full" : "quick: 48 kHz, default liquid; --full for all");
     }
 
     // 17. repeats
@@ -339,15 +353,16 @@ int main()
     }
 
     // 18. CPU
-    for (int mode = 0; mode < 3; ++mode)
+    for (int mode = 0; mode < 4; ++mode)
     {
-        auto p = with ({ { pAmount, -50 }, { pBands, mode == 2 ? 1.0f : 0.0f } });
-        if (mode) p = with ({ { pSquash, 50 }, { pSplash, 30 }, { pLoudness, 30 }, { pHush, 20 }, { pHeat, 20 }, { pStorm, 30 } }, p);
+        auto p = with ({ { pAmount, mode == 3 ? 0.0f : -50.0f }, { pBands, mode == 2 ? 1.0f : 0.0f } });
+        if (mode == 3) p = with ({ { pSquash, 50 }, { pSplash, 30 }, { pLoudness, 30 }, { pHush, 20 }, { pHeat, 20 } }, p);   // dynamics only: the tone stays flat
+        else if (mode) p = with ({ { pSquash, 50 }, { pSplash, 30 }, { pLoudness, 30 }, { pHush, 20 }, { pHeat, 20 }, { pStorm, 30 } }, p);
         auto d = make (p); Pink pk; double o[8];
         const int n = (int) (10 * sr); const auto t0 = std::chrono::steady_clock::now();
         for (int i = 0; i < n; ++i) d->process (pk.next(), pk.next(), o);
         const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
-        printf ("18. %s: %.2f%% of one core\n", mode == 0 ? "tone only, 32 bands" : mode == 1 ? "everything on, 32 bands" : "everything on, 64 bands", 100.0 * s / 10.0);
+        printf ("18. %s: %.2f%% of one core\n", mode == 0 ? "tone only, 32 bands" : mode == 1 ? "everything on, 32 bands" : mode == 2 ? "everything on, 64 bands" : "dynamics only, tone flat, 32 bands", 100.0 * s / 10.0);
     }
 
     printf (fails ? "\n%d FAILED\n" : "\nall passed\n", fails);

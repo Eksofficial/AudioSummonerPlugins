@@ -1624,6 +1624,7 @@ namespace pptui
 juce::AudioProcessorEditor* PuppeteerTraits::createEditor (sk::SkProcessorBase& p)
 {
     puppeteerPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<PuppeteerEditor> (static_cast<PuppeteerProcessor&> (p));
 }
 

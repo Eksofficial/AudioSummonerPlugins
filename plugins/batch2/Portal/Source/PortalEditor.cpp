@@ -498,6 +498,7 @@ namespace
 juce::AudioProcessorEditor* PortalTraits::createEditor (sk::SkProcessorBase& p)
 {
     portalPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
     return sk::ui::makeEditor<PortalEditor> (static_cast<PortalProcessor&> (p));
 }
 

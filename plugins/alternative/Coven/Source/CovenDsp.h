@@ -1027,7 +1027,7 @@ namespace cov
                 v.mudPostDb = mudDen > 0 ? (float) (mudNumP / mudDen) : 0.0f;
 
                 // coherence of the low bands, before and as heard
-                int worst = -1, worstP = -1; double wl = 0, wp = 0;
+                int worst = -1, worstP = -1; double wl = 0, wpost = 0;
                 for (int b = 0; b < kLowBands; ++b)
                 {
                     const double e1 = cEm[b], e2 = cEo[b], s = e1 + e2;
@@ -1039,7 +1039,7 @@ namespace cov
                     const double lp = sigP ? 10.0 * std::log10 (std::max (1e-6, sp + 2 * cCp[b]) / sp) : 0.0;
                     v.bandLossDb[b] = (float) l; v.bandLossPostDb[b] = (float) lp;
                     if (b >= 1 && l < wl) { wl = l; worst = b; }
-                    if (b >= 1 && lp < wp) { wp = lp; worstP = b; }
+                    if (b >= 1 && lp < wpost) { wpost = lp; worstP = b; }
                 }
                 v.cancelBand = wl <= VerdictRules::cancelFound ? worst : worstP;
                 if (v.cancelBand < 0)

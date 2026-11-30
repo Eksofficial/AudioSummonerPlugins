@@ -363,7 +363,7 @@ namespace bro
 
             // the tone
             const double closing = std::min (1.0, s * dull * 1.15);
-            int k = 0; toneOn = false;
+            toneOn = false;
             const double deathClose = std::min (1.0, deathT / 1.2);
             if (radio)
             {
