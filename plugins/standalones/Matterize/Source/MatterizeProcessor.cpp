@@ -128,6 +128,10 @@ void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, ju
         const int src = juce::jmin (ch, numCh - 1);
         work.copyFrom (ch, 0, buffer, src, 0, n);
         dryCopy.copyFrom (ch, 0, buffer, src, 0, n);
+        // a NaN or Inf from the plugin before this one would stay in every filter, the oversampler and the limiter for good
+        for (auto* w : { work.getWritePointer (ch), dryCopy.getWritePointer (ch) })
+            for (int i = 0; i < n; ++i)
+                if (! std::isfinite (w[i])) w[i] = 0.0f;
     }
 
     // Oversampled core
@@ -141,6 +145,7 @@ void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, ju
     {
         double l = ul[i], r = ur[i];
         core.process (l, r);
+        if (! std::isfinite (l) || ! std::isfinite (r)) { core.reset(); l = r = 0.0; }   // state went bad: start clean, never stay silent
         ul[i] = (float) l;
         ur[i] = (float) r;
     }

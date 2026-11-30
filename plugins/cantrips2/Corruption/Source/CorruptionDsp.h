@@ -58,7 +58,7 @@ namespace cor
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             capture.prepare (sr, 6.0);
             yin.prepare (sr);
-            limiter.prepare (sr);
+            limiter.prepareBassSafe (sr);
             delta.prepare (sr);
             spatial.prepare (sr);
             spatial.place (panL, -0.4, 0.0, 1.0, 0.0);

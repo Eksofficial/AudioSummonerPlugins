@@ -3,7 +3,7 @@
  "tagline": "An EQ, a compressor and a transient shaper sharing one vessel of liquid you can watch, and pour by hand.",
  "stats": [
   [
-   "127",
+   "138",
    "presets"
   ],
   [
@@ -120,12 +120,12 @@
      [
       "Zone 2 | 3",
       "1000–10000 Hz",
-      "Where the sound splits into three zones for Loudness, Squash, Splash, Pool and Hush. These are also walls in the tank."
+      "Where the sound splits into three zones for Loudness, Squash, Splash, Pool and Hush. These are also walls in the tank. Zone 2 | 3 is kept at least 1.5 times Zone 1 | 2 (Zone 1 | 2 at 800 Hz with Zone 2 | 3 at 1000 Hz splits at 800 Hz and 1200 Hz)."
      ],
      [
       "Extra Wall",
       "0–20000 Hz",
-      "An extra wall in the tank at this frequency (0 = none). It only affects the tone water."
+      "An extra wall in the tank at this frequency (0 = none; below 30 Hz also none). It only affects the tone water."
      ],
      [
       "Walls In Tank",
@@ -256,15 +256,15 @@
    ]
   },
   {
-   "title": "New in 1.17.1",
+   "title": "New in 1.25.12",
    "bullets": [
     "**Storm** now adds as well as removes: a rising tide everywhere and a pour into whatever stands out."
    ]
   },
   {
-   "title": "Presets and version 1.17.1",
+   "title": "Presets and version 1.25.12",
    "paras": [
-    "**127 presets** ship with Vessel 1.17.1."
+    "**138 presets** ship with Vessel 1.25.12."
    ],
    "bullets": [
     "Vessel",
@@ -312,7 +312,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.17.1."
+    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.25.12."
    ]
   }
  ],

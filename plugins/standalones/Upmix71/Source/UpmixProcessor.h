@@ -1,4 +1,5 @@
 #pragma once
+#include "SummonerKit/SkDsp.h"
 #include "SummonerKit/SkSafeClose.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -41,6 +42,7 @@ public:
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processInner (juce::AudioBuffer<float>&, juce::MidiBuffer&);
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -179,10 +181,9 @@ private:
     juce::SmoothedValue<float> smModeGain;        // fade out, switch, fade in
 
     // Limiter
-    std::array<std::vector<float>, numOut> aud;
-    std::vector<double> gBuf, mBuf;
-    int laPos = 0, laSamples = 1, winLen = 2;
-    double mSum = 0.0, limGain = 1.0;
+    sk::Limiter lim;
+    int laSamples = 1;
+    bool needsReset = false;
 
     // Meters
     std::array<std::atomic<float>, numOut> meters;

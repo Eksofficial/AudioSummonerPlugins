@@ -789,35 +789,50 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     lockRow   = row (0, wb::pChantLock, "Chant Lock", 338);
     groupsRow = row (0, wb::pChantGroups, "Chant Groups", 364);
 
-    // VOICES
+    // VOICES (a page is 396 px tall)
     pages[1].addHeading ("PERSONALITY", 0);
-    row (1, wb::pPitch, "Pitch Spread", 24);
-    row (1, wb::pTone, "Tone Variation", 52);
-    row (1, wb::pWobble, "Wobble", 80);
-    row (1, wb::pVoiceSize, "Voice Size", 108);
-    row (1, wb::pGrit, "Grit", 136);
-    pages[1].addHeading ("LAYERS", 170);
-    row (1, wb::pDeep, "Deep Voices", 194);
-    row (1, wb::pGiants, "Giants", 222);
-    row (1, wb::pOctUp, "Octave Up", 250);
-    pages[1].addHeading ("SWARM", 284);
-    row (1, wb::pSwarm, "Swarm", 308);
-    row (1, wb::pSwarmDepth, "Swarm Depth", 336);
+    row (1, wb::pPitch, "Pitch Spread", 22);
+    row (1, wb::pTone, "Tone Variation", 46);
+    row (1, wb::pWobble, "Wobble", 70);
+    row (1, wb::pVoiceSize, "Voice Size", 94);
+    row (1, wb::pGrit, "Grit", 118);
+    pages[1].addHeading ("LAYERS", 146);
+    row (1, wb::pDeep, "Deep Voices", 168);
+    row (1, wb::pGiants, "Giants", 192);
+    row (1, wb::pOctUp, "Octave Up", 216);
+    pages[1].addHeading ("SWARM", 244);
+    row (1, wb::pSwarm, "Swarm", 266);
+    row (1, wb::pSwarmDepth, "Swarm Depth", 290);
+    pages[1].addHeading ("BABBLE (DIFFERENT WORDS)", 318);
+    babbleToggle = std::make_unique<WtToggleRow> (proc.apvts, "babble", "Babble");
+    babbleToggle->setBounds (0, 340, panelRect.getWidth(), 22);
+    pages[1].addAndMakeVisible (*babbleToggle);
+    row (1, wb::pBabbleAmt, "Babble Amount", 364);
 
     // SPACE
-    pages[2].addHeading ("OUTDOOR SPACE", 0);
-    row (2, wb::pReverb, "Reverb", 24);
-    row (2, wb::pDecay, "Decay", 52);
-    row (2, wb::pForest, "Forest Density", 80);
-    row (2, wb::pAir, "Air Damping", 108);
-    pages[2].addHeading ("HILLSIDE ECHO", 142);
-    row (2, wb::pEcho, "Echo", 166);
-    row (2, wb::pEchoTime, "Echo Time", 194);
-    row (2, wb::pEchoFb, "Echo Feedback", 222);
-    pages[2].addHeading ("CROWD BED", 256);
-    row (2, wb::pMurmur, "Murmur", 280);
-    row (2, wb::pMurmurLen, "Murmur Spread", 308);
-    row (2, wb::pSmear, "Smear", 336);
+    pages[2].addHeading ("PLACE", 0);
+    spaceButton.setBounds (0, 22, panelRect.getWidth(), 26);
+    spaceButton.onClick = [this]
+    {
+        juce::PopupMenu m;
+        for (int i = 0; i < wb::kNumSpaces; ++i) m.addItem (i + 1, wb::kSpaces[i].name);
+        juce::Component::SafePointer<WarbandAudioProcessorEditor> self (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&spaceButton), [self] (int r) { if (self != nullptr && r > 0) self->proc.applySpace (r - 1); });
+    };
+    pages[2].addAndMakeVisible (spaceButton);
+    pages[2].addHeading ("OUTDOOR SPACE", 56);
+    row (2, wb::pReverb, "Reverb", 80);
+    row (2, wb::pDecay, "Decay", 106);
+    row (2, wb::pForest, "Forest Density", 132);
+    row (2, wb::pAir, "Air Damping", 158);
+    pages[2].addHeading ("HILLSIDE ECHO", 190);
+    row (2, wb::pEcho, "Echo", 214);
+    row (2, wb::pEchoTime, "Echo Time", 240);
+    row (2, wb::pEchoFb, "Echo Feedback", 266);
+    pages[2].addHeading ("CROWD BED", 298);
+    row (2, wb::pMurmur, "Murmur", 322);
+    row (2, wb::pMurmurLen, "Murmur Spread", 348);
+    row (2, wb::pSmear, "Smear", 374);
 
     // OUTPUT
     pages[3].addHeading ("CROWD SQUASH", 0);
@@ -843,19 +858,22 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     lockToggle->setBounds (0, 360, panelRect.getWidth(), 22);
     pages[3].addAndMakeVisible (*lockToggle);
 
-    // TONE: the EQs, Tame and Voice Scatter (not part of the presets)
+    // TONE: the EQs, Tame and Voice Scatter (not part of the presets), and the output check
     pages[4].addHeading ("KEEP THE MIDS UP FRONT", 0);
-    row (4, wb::pTame, "Tame", 24);
-    pages[4].addHeading ("PRE EQ (WHAT THE ARMY HEARS)", 58);
-    row (4, wb::pPreLow, "Low", 82);
-    row (4, wb::pPreMid, "Mid", 108);
-    row (4, wb::pPreHigh, "High", 134);
-    pages[4].addHeading ("POST EQ (THE ARMY)", 168);
-    row (4, wb::pPostLow, "Low", 192);
-    row (4, wb::pPostMid, "Mid", 218);
-    row (4, wb::pPostHigh, "High", 244);
-    pages[4].addHeading ("PHASING", 278);
-    row (4, wb::pScatter, "Voice Scatter", 302);
+    row (4, wb::pTame, "Tame", 22);
+    pages[4].addHeading ("PRE EQ (WHAT THE ARMY HEARS)", 52);
+    row (4, wb::pPreLow, "Low", 74);
+    row (4, wb::pPreMid, "Mid", 98);
+    row (4, wb::pPreHigh, "High", 122);
+    pages[4].addHeading ("POST EQ (THE ARMY)", 150);
+    row (4, wb::pPostLow, "Low", 172);
+    row (4, wb::pPostMid, "Mid", 196);
+    row (4, wb::pPostHigh, "High", 220);
+    pages[4].addHeading ("PHASING", 248);
+    row (4, wb::pScatter, "Voice Scatter", 270);
+    pages[4].addHeading ("OUTPUT CHECK", 302);
+    meters.setBounds (0, 324, panelRect.getWidth(), 66);
+    pages[4].addAndMakeVisible (meters);
 
     presetBar.onSelect = [this] (int i)
     {
@@ -889,6 +907,7 @@ void WarbandAudioProcessorEditor::showTab (int index)
 void WarbandAudioProcessorEditor::timerCallback()
 {
     trackUndo();
+    if (currentTab == 4) meters.refresh();
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     if (shapeGrid != nullptr) shapeGrid->repaint();
     // Show how Chant Timing and the other timing controls depend on each other

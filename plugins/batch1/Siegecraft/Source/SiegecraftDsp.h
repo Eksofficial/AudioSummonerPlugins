@@ -67,7 +67,7 @@ namespace sgc
             mAudio.assign ((size_t) SLOTS * (size_t) cap, 0.0f);
             mMeta.assign ((size_t) SLOTS * 3, 0.0f);
             reverb.prepare (sr, 2.2, 4242u);
-            limiter.prepare (sr);
+            limiter.prepareBassSafe (sr);
             spatial.prepare (sr);
             for (auto& o : objs) o.prepare (sr);
             surgeDrift.set (sr, 7.0);

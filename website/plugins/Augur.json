@@ -146,9 +146,9 @@
    "note": "Version 1.0.0."
   },
   {
-   "title": "Presets and version 2.3.1",
+   "title": "Presets and version 2.3.3",
    "paras": [
-    "**11 presets** ship with Augur 2.3.1."
+    "**11 presets** ship with Augur 2.3.3."
    ],
    "bullets": [
     "Augur",
@@ -167,7 +167,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Augur is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.3.1."
+    "Augur is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.3.3."
    ]
   }
  ],

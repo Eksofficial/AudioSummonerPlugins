@@ -321,7 +321,7 @@ namespace our
             capture.prepare (sr, kMaxSeconds);
             builder.prepare (cap);
             front.assign ((size_t) cap, 0.0f);
-            limiter.prepare (sr);
+            limiter.prepareBassSafe (sr);
             spatial.prepare (sr);
             spatial.place (panL, -0.4, 0.0, 1.0, 0.0);
             spatial.place (panR, 0.4, 0.0, 0.0, 1.0);

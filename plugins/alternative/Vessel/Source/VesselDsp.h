@@ -1,7 +1,7 @@
 #pragma once
 
 // Vessel DSP: an EQ, a compressor and a transient shaper that share one tank
-// of liquid (plain C++, zero latency).
+// of liquid (plain C++; the latency is the bass-safe limiter's 8 ms look-ahead, reported to the host).
 //
 //   Tone      B log-spaced band-pass analysers (32 or 64) find the bands that are
 //             "hot" (against the whole spectrum at Focus 0, against their
@@ -64,6 +64,8 @@ namespace vsl
             lastC1 = lastC2 = -1.0; liquidIdx = -1;
             for (int c = 0; c < 2; ++c) { szHp1[c].highpass (sr, 4000.0); szHp2[c].highpass (sr, 6000.0); }
             meterFall = std::pow (10.0, -1.0 / sr);                      // the output meter's peak falls 20 dB a second
+            dynK = 1.0 - std::exp (-1.0 / (sr * 0.0104));               // dynMix: 500 samples at 48 kHz, the same time at every rate
+            lvlFall = std::exp (-1.0 / (sr * 0.0521));                  // the window's level meter: 2500 samples at 48 kHz
             smC = 1.0 - std::exp (-1.0 / (sr * 0.010));                 // Output, Mix, Hear Change, Ceiling: 10 ms
             gC = 1.0 - std::exp (-32.0 / (sr * 0.050));                 // the zone crossovers (every 32 samples): 50 ms
             fadeStep = 1.0 / (sr * 0.005); fadeUp = 1.0 / (sr * 0.008);  // a change of Bands: out over 5 ms, 3 ms of silence, back over 8 ms
@@ -221,7 +223,7 @@ namespace vsl
             for (int b = 0; b < B; ++b) if (lastDb[b] != 0.0) { tL = eqL[b].process (tL); tR = eqR[b].process (tR); }
 
             // --- Dynamics
-            dynMix += (dynTarget - dynMix) * 0.002;
+            dynMix += (dynTarget - dynMix) * dynK;
             double yL = tL, yR = tR;
             if (dynMix > 1.0e-4 || dynTarget > 0.0)
             {
@@ -272,7 +274,7 @@ namespace vsl
             pkL = std::max (std::abs (io[0]), pkL * meterFall); pkR = std::max (std::abs (io[1]), pkR * meterFall);
             out[0] = io[0]; out[1] = io[1];
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
-            outLvl = std::max (outLvl * 0.9996, std::abs (out[0]) + std::abs (out[1]));
+            outLvl = std::max (outLvl * lvlFall, std::abs (out[0]) + std::abs (out[1]));
         }
 
         // the curve Heat draws, for the window's picture: the shaper's output for an input x at this Heat (0..1) and style (0 = no Heat: a straight line)
@@ -588,7 +590,7 @@ namespace vsl
         bool dynWasOn = false, poisoned = false, haveParams = false;
         double pkL = 0.0, pkR = 0.0, meterFall = 0.99995;   // the output meter
         // smoothed controls and the Bands fade
-        double smC = 0.002, gC = 0.05, fadeStep = 0.004, fadeUp = 0.0025, toneFade = 1.0;
+        double dynK = 0.002, lvlFall = 0.9996, smC = 0.002, gC = 0.05, fadeStep = 0.004, fadeUp = 0.0025, toneFade = 1.0;
         double outS = 1.0, mixS = 1.0, lisS = 0.0, ceilS = 0.966, c1s = 250.0, c2s = 2500.0, tgtC1 = 250.0, tgtC2 = 2500.0;
         int pendingB = 32, holdCnt = 0, holdLen = 144;
         sk::Limiter limiter;

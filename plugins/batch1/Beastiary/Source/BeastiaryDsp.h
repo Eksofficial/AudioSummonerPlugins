@@ -54,7 +54,7 @@ namespace bst
             sr = sampleRate; glPrimed = false;
             inRing.init ((int) (sr * 8.0));
             reverb.prepare (sr, 2.0, 777u);
-            limiter.prepare (sr);
+            limiter.prepareBassSafe (sr);
             spatial.prepare (sr);
             inSlow.set (sr, 0.03, 0.45);
             revHp.c = sk::lpCoef (160.0, sr);

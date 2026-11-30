@@ -1,0 +1,184 @@
+{
+ "name": "Gallows",
+ "tagline": "Tension and release",
+ "stats": [
+  [
+   "11",
+   "presets"
+  ],
+  [
+   "16",
+   "controls"
+  ],
+  [
+   "1.0.1",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Gallows 1.0.1",
+ "cover": {
+  "motif": "wave",
+  "seed": 10
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Gallows makes any sound hold its breath before the blow lands.",
+    "Press ARM INPUT and play your sound once on the track (or drop a file on the disc). Gallows builds it over Length: the filter closes, the pitch sags like a slowing tape, a pulse quickens and deepens and the level rises. Then comes the Hush: the sound falls away and the quiet holds. Then the blow: a sub drop, a thump, your own sound at full brightness, and the aftermath, a dark room ringing out.",
+    "AUDITION plays it on the track. SNAP jumps straight to the blow. The track itself passes straight through the rest of the time, with no delay.",
+    "Drag the take out: the full stroke, the build only (it ends where the blow would land) and the blow only (it starts at the blow). A game cannot know when a blow lands, so it needs the two halves apart.",
+    "Shape curves the build: low changes early and settles, high waits and then rushes. Hush is the silence before the blow. Impact is its weight. Aftermath is how long it rings. The drawer holds the filter, the pitch sag, the pulse, the sub note and the levels."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Gallows.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Boss Reveal**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Length",
+      "1–20 s",
+      "The whole build, from the first note of your sound to the moment of the blow. The sound is looped (without a seam) if it is shorter."
+     ],
+     [
+      "Shape",
+      "0–100 %",
+      "How the arc curves. 50 is steady. Lower changes early and settles; higher waits, then rushes at the end."
+     ],
+     [
+      "Hush",
+      "0–2000 ms",
+      "The silence before the blow. The sound fades away over a moment and the quiet holds until the blow lands. 0 goes straight from the build into the blow."
+     ],
+     [
+      "Impact",
+      "0–100 %",
+      "The weight of the blow: the sub drop, the thump and the size of the aftermath."
+     ],
+     [
+      "Aftermath",
+      "0.3–10 s",
+      "How long the aftermath rings: a dark room response to the blow."
+     ],
+     [
+      "Filter Open",
+      "2000–18000 Hz",
+      "Where the filter starts, with the build still open."
+     ],
+     [
+      "Filter Closed",
+      "100–4000 Hz",
+      "Where the filter closes to by the end of the build. Lower is darker and tighter."
+     ],
+     [
+      "Pitch Sag",
+      "-12–0 st",
+      "How far the pitch sinks over the build, like a tape slowing down. 0 keeps the pitch."
+     ],
+     [
+      "Pulse Rate",
+      "1–24 Hz",
+      "The fastest rate of the pulse. It starts slow and accelerates toward this over the build."
+     ],
+     [
+      "Pulse Depth",
+      "0–100 %",
+      "How deeply the pulse cuts the sound at the end of the build. 0 is off."
+     ],
+     [
+      "Sub Note",
+      "30–90 Hz",
+      "The note of the sub drop at the blow. It starts higher and falls to this."
+     ],
+     [
+      "Aftermath Tone",
+      "800–16000 Hz",
+      "Where the aftermath's highs stop. Low is dull and distant, high is airy."
+     ],
+     [
+      "Sound In Blow",
+      "0–100 %",
+      "How much of your own sound plays at full brightness in the blow, from its start."
+     ],
+     [
+      "Build Level",
+      "-24–6 dB",
+      "Level of the build."
+     ],
+     [
+      "Blow Level",
+      "-24–6 dB",
+      "Level of the blow and its aftermath."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**11 presets** ship with Gallows 1.0.1."
+   ],
+   "bullets": [
+    "Trailer Hit",
+    "Boss Reveal",
+    "Spell Cast",
+    "Horror Sting",
+    "Level Transition",
+    "Quick Drop",
+    "Held Breath",
+    "Heartbeat Rising",
+    "Sinking Dread",
+    "Bright Snap",
+    "Build Only Feel"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.0.1."
+  }
+ ],
+ "readme": {
+  "intro": "Tension and release: your sound builds (the filter closes, the pitch sags, a pulse quickens), holds its breath in a hush, then the blow lands with a sub drop and a dark aftermath; renders the full take, the build only and the blow only",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Boss Reveal.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.0.1."
+  ]
+ }
+}

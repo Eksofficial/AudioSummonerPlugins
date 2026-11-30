@@ -317,9 +317,9 @@
    ]
   },
   {
-   "title": "Presets and version 3.6.0",
+   "title": "Presets and version 3.7.12",
    "paras": [
-    "**35 presets** ship with Legion 3.6.0."
+    "**35 presets** ship with Legion 3.7.12."
    ],
    "bullets": [
     "Init",
@@ -362,7 +362,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Legion is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 3.6.0."
+    "Legion is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 3.7.12."
    ]
   }
  ],

@@ -1,4 +1,5 @@
 #include "DownmixProcessor.h"
+#include "SummonerKit/SkGuard.h"
 #include "SummonerKit/SkStandalone.h"
 #include "DownmixEditor.h"
 #include <cmath>
@@ -170,7 +171,14 @@ void DownmixCheckAudioProcessor::prepareToPlay (double sampleRate, int maxBlock)
     setLatencySamples (engine.getLatencySamples());
 }
 
-void DownmixCheckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void DownmixCheckAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    sk::guard::clean (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), buffer.getNumSamples());
+    processInner (buffer, midi);
+    if (sk::guard::bad (buffer.getArrayOfReadPointers(), buffer.getNumChannels(), buffer.getNumSamples())) { engine.reset(); buffer.clear(); }   // never stay silent
+}
+
+void DownmixCheckAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 

@@ -1,0 +1,133 @@
+{
+ "name": "Conflagration",
+ "tagline": "A patch rack",
+ "stats": [
+  [
+   "62",
+   "presets"
+  ],
+  [
+   "10",
+   "window parts"
+  ],
+  [
+   "0.10.0",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Conflagration 0.10.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 32
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Conflagration is a patch rack. Modules are cards; fuses join them. Burn a fuse by dragging from a jack to a jack. The sound goes along the fuses that glow; a module with no road to an Out does nothing and its fuses are dark.",
+    "Four kinds of fuse: audio (flame red, a solid line, a round jack), control (gold when it is above zero and blue below, dashed, a diamond), gate (violet, dotted, a square) and clock (pale, dot and dash, a ringed jack). Audio can feed a control jack (it is followed), a gate can feed a control jack and a clock can feed a gate jack. A loop needs a Return in it.",
+    "Control signals run both ways, below and above zero. A small bar by each control jack shows the signal now (up is above zero, down is below), and a badge on the fuse says the number. Every fuse has an amount from -1 to 1: scroll over a fuse to change it, or set it in the matrix. A negative amount turns the signal over.",
+    "ADD opens the sidebar: drag a module into the canvas. FUSES opens the matrix of every fuse and its amount. SLOTS gives the dial you touched last to one of the 16 host Slots, which your host can automate (also from Puppeteer). The presets are the starter patches. Hover anything to read what it does."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Conflagration.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **a preset**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Part",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Module sidebar",
+      "Every module you can add. Click or drag one into the rack."
+     ],
+     [
+      "Cards",
+      "A module with its dials and a small scope. Every dial can take a signal, and any signal can go into any jack."
+     ],
+     [
+      "Fuses",
+      "Drag from a jack to a jack to join two cards. Right-click a fuse for its amount, which can be negative, and for Swing."
+     ],
+     [
+      "Out cards",
+      "The sound only reaches the host along a road to an Out."
+     ],
+     [
+      "Slots",
+      "Sixteen host Slots you can patch to and from, for other plugins and the host."
+     ],
+     [
+      "ROLL",
+      "Makes a new patch in one of six styles. Lock the cards you like, or Breed with a preset."
+     ],
+     [
+      "MY PRESETS",
+      "Keeps your own patches as files, next to the built-in ones."
+     ],
+     [
+      "Undo and Redo",
+      "Ctrl+Z steps back, up to 100 steps."
+     ],
+     [
+      "Duplicate, copy, paste",
+      "Ctrl+D, C and V on a card."
+     ],
+     [
+      "Limiter",
+      "A brickwall limiter on the output keeps the rack from clipping."
+     ]
+    ]
+   },
+   "paras": [
+    "Almost everything in Conflagration is a card in the rack, and each card has its own dials. These are the parts of the window itself."
+   ]
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "Conflagration ships with 62 starting patches: a showcase for each module, then longer ones. You can also keep your own patches (MY PRESETS) and roll a new one (ROLL)."
+   ],
+   "bullets": []
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 0.10.0."
+  }
+ ],
+ "readme": {
+  "intro": "A patch rack: draw fuses between sources, modulators, sequencers and effects (a Morse-code sequencer, a candle that burns down, a Lorenz butterfly, an endless stair, echo, reverb, pitch) and automate any dial through sixteen host Slots",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset .",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 0.10.0."
+  ]
+ }
+}

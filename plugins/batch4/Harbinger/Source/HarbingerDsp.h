@@ -1698,7 +1698,7 @@ namespace hrb
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             capture.prepare (sr, kMaxSeconds);
             core.prepare (sr);
-            limiter.prepare (sr);
+            limiter.prepareBassSafe (sr);
             envIn.set (sr, 0.005, 0.2);
             reset();
         }
@@ -1898,7 +1898,7 @@ namespace hrb
         if (! core->start (s, own.empty() ? nullptr : own.data(), (int) own.size(), ownPeak)) return false;
 
         sk::Limiter lim;
-        lim.prepare (sr);
+        lim.prepareBassSafe (sr);
         const double ceilLin = sk::dbToLin (params[pCeiling]);
         lim.setCeiling (ceilLin);
         const int lat = lim.latency();
@@ -1928,7 +1928,7 @@ namespace hrb
             const int len = total;
             auto limitPass = [&] (double g, std::vector<std::vector<float>>& out)
             {
-                sk::Limiter l2; l2.prepare (sr); l2.setCeiling (ceilLin);
+                sk::Limiter l2; l2.prepareBassSafe (sr); l2.setCeiling (ceilLin);
                 out.assign ((size_t) nOut, std::vector<float> ((size_t) len, 0.0f));
                 double io[8];
                 for (int i = 0; i < len + lat; ++i)

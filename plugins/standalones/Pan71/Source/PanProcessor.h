@@ -1,4 +1,5 @@
 #pragma once
+#include "SummonerKit/SkGuard.h"
 #include "SummonerKit/SkSafeClose.h"
 #include "SummonerKit/SkLicense.h"
 
@@ -49,7 +50,13 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
-    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override { processInner (b, m); gate.apply (b, getSampleRate()); }
+    void processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
+    {
+        sk::guard::clean (b.getArrayOfWritePointers(), b.getNumChannels(), b.getNumSamples());
+        processInner (b, m);
+        if (sk::guard::bad (b.getArrayOfReadPointers(), b.getNumChannels(), b.getNumSamples())) { engine->reset(); b.clear(); }   // never stay silent
+        gate.apply (b, getSampleRate());
+    }
     void processInner (juce::AudioBuffer<float>&, juce::MidiBuffer&);
     sk::lic::Gate gate { sk::lic::pan71 };   // offline licence key; unlicensed copies go silent 5 s in every 50
 
