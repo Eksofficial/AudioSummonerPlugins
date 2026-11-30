@@ -2949,11 +2949,12 @@ namespace sk::ui
             {
                 // the window keeps the Book's colour: a deep wine (Book I), slate, olive or violet, with a soft light behind the plate and a faint woven lattice
                 const auto tint = skc::softBackColour.getAlpha() > 0 ? skc::softBackColour : skc::grimoireAccent().accent.darker (0.65f);   // (the plugin's own colour, deepened, unless it names one)
-                // a merge of the two: slate at the top, fading to the Book's colour from halfway down (wine at the foot), a very faint lattice
+                // a merge of the two: the Book's colour lit from the top left corner, fading to slate, a very faint lattice
                 {
-                    juce::ColourGradient grad (skc::bg, 0.0f, 0.0f, skc::bg.interpolatedWith (tint, 0.5f), 0.0f, r.getHeight(), false);
-                    grad.addColour (0.42, skc::bg);
-                    g.setGradientFill (grad);
+                    // (1.18.x: the colour comes in from the top left corner as a lit diagonal, with a faint trace of it at the foot)
+                    g.setGradientFill (juce::ColourGradient (skc::bg.interpolatedWith (tint, 0.6f), 0.0f, 0.0f, skc::bg, r.getWidth() * 0.9f, r.getHeight() * 0.9f, false));
+                    g.fillRect (r);
+                    g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.0f), 0.0f, r.getHeight() * 0.8f, tint.withAlpha (0.18f), 0.0f, r.getHeight(), false));
                     g.fillRect (r);
                 }
                 g.setColour (tint.brighter (0.9f).withAlpha (0.025f));

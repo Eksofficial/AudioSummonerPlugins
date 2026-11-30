@@ -46,9 +46,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.20.9 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.10.12 |
+| | | Farcall | 2.10.13 |
 | | | Penrose | 1.9.3 |
-| | | Changeling | 1.15.12 |
+| | | Changeling | 1.15.13 |
 | | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,16 +56,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.25.11 |
-| | | Exorcist | 1.7.12 |
-| | | Herald | 1.5.12 |
-| | | Coven | 1.8.12 |
-| | | Masquerade | 1.11.12 |
+| | | Vessel | 1.25.12 |
+| | | Exorcist | 1.7.13 |
+| | | Herald | 1.5.13 |
+| | | Coven | 1.8.13 |
+| | | Masquerade | 1.11.13 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.11.12 |
+| | | Reaver | 1.11.13 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.14.12 |
-| | | Canopy | 1.8.12 |
+| | | Slumber | 0.14.13 |
+| | | Canopy | 1.8.13 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -75,16 +75,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
-| | | Dwindling | 1.7.12 |
-| | | Shellshock | 1.1.12 |
+| | | Dwindling | 1.7.13 |
+| | | Shellshock | 1.1.13 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.11 |
+| | | Puppeteer | 1.7.12 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.8.12 |
-| | | Orbit | 1.1.12 |
+| | | Cataclysm | 1.8.13 |
+| | | Orbit | 1.1.13 |
 | | | Gallows | 1.0.1 |
-| | | Conflagration | 0.9.0 |
+| | | Conflagration | 0.10.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -373,6 +373,10 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Lich 1.23.7: the window fades to Lich's deep red (2026-11-27; trial with Beastiary's, local branch `bg-tint-local`, NOT pushed)
 - Same gradient as Beastiary's: slate at the top, fading to a deep red from about 40 % down. `skc::softBackColour` (SkUI.h) gives each plugin its own back colour.
+
+### Background lit from the top left (patch bump each of 25; NOT on main)
+- The window's colour (the plugin's own deep colour; Beastiary wine, Lich deep red) comes in from the top left corner as a diagonal glow, fading to slate by about 90 % across, with a faint trace of it at the foot. Replaces the vertical gradient. Drawn on Linux (Beastiary, Lich).
+- Plugins: Slumber 0.14.13, Cataclysm 1.8.13, Coven 1.8.13, Orbit 1.1.13, Exorcist 1.7.13, Masquerade 1.11.13, Vessel 1.25.12, Canopy 1.8.13, Herald 1.5.13, Puppeteer 1.7.12, Siegecraft 2.6.13, Beastiary 1.18.5, Legion 3.7.13, Changeling 1.15.13, Farcall 2.10.13, Harbinger 1.20.12, Liturgy 1.14.13, Conjure 1.16.12, Dwindling 1.7.13, Shellshock 1.1.13, Reaver 1.11.13, Castbound 1.16.13, Portal 1.19.13, Gauntlet 1.16.13, Lich 1.23.13
 
 ### Sigils three times bigger (patch bump each of 25)
 - The engraved sigils are 3x larger (39-62 px, pairs 3x apart, a slightly heavier groove). The ritual circle is unchanged. Drawn on Linux (Beastiary, Lich).
