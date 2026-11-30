@@ -46,9 +46,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Harbinger | 1.20.9 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.10.10 |
+| | | Farcall | 2.10.11 |
 | | | Penrose | 1.9.3 |
-| | | Changeling | 1.15.10 |
+| | | Changeling | 1.15.11 |
 | | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,16 +56,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.25.9 |
-| | | Exorcist | 1.7.10 |
-| | | Herald | 1.5.10 |
-| | | Coven | 1.8.10 |
-| | | Masquerade | 1.11.10 |
+| | | Vessel | 1.25.10 |
+| | | Exorcist | 1.7.11 |
+| | | Herald | 1.5.11 |
+| | | Coven | 1.8.11 |
+| | | Masquerade | 1.11.11 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.11.10 |
+| | | Reaver | 1.11.11 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.14.10 |
-| | | Canopy | 1.8.10 |
+| | | Slumber | 0.14.11 |
+| | | Canopy | 1.8.11 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -75,14 +75,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
-| | | Dwindling | 1.7.10 |
-| | | Shellshock | 1.1.10 |
+| | | Dwindling | 1.7.11 |
+| | | Shellshock | 1.1.11 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.9 |
+| | | Puppeteer | 1.7.10 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.8.10 |
-| | | Orbit | 1.1.10 |
+| | | Cataclysm | 1.8.11 |
+| | | Orbit | 1.1.11 |
 | | | Gallows | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
@@ -364,6 +364,10 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Lich 1.23.7: the window fades to Lich's deep red (2026-11-27; trial with Beastiary's, local branch `bg-tint-local`, NOT pushed)
 - Same gradient as Beastiary's: slate at the top, fading to a deep red from about 40 % down. `skc::softBackColour` (SkUI.h) gives each plugin its own back colour.
+
+### Sigils replace the runes (patch bump each of 25)
+- The faint engraved marks on panels are alchemical sigils now (a stem carrying rings, triangles, cups, bars, diamonds, zigzags, tridents, sometimes a curl or loop), not Nordic strokes. Drawn on Linux (Beastiary, Lich); a kit change (`softRunes`, SkUI.h).
+- Plugins: Slumber 0.14.11, Cataclysm 1.8.11, Coven 1.8.11, Orbit 1.1.11, Exorcist 1.7.11, Masquerade 1.11.11, Vessel 1.25.10, Canopy 1.8.11, Herald 1.5.11, Puppeteer 1.7.10, Changeling 1.15.11, Farcall 2.10.11, Dwindling 1.7.11, Shellshock 1.1.11, Reaver 1.11.11
 
 ### Background gradient on every plugin (patch bump each of 36) (2026-11-30; compiled and drawn on Linux)
 - The window behind everything is slate at the top and fades toward the plugin's own deep colour from about 40 % down (Beastiary wine, Lich deep red, the others their accent deepened). The 25 Hand plugins: `skc::useSoftSkin()` turns it on (`softBackColour` names a colour). The 11 standalones (Slate style): `grimoire::backdropWash` after the background fill; it shows mainly on Apothecary's picker, the others' panels cover most of the window. The Slate | Grimoire switch (Slate replaced Classic) is unchanged.
