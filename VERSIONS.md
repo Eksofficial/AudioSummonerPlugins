@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.6.0 | Gauntlet | 1.16.9 |
-| Upmix71 | 1.10.0 | Castbound | 1.16.9 |
-| Matterize | 1.8.0 | Leviathan | 1.13.3 |
-| Warband | 1.10.0 | Loot | 2.5.3 |
-| Beastiary | 1.18.1 | Lich | 1.23.9 |
-| Siegecraft | 2.6.9 |  |  |
-| Haunt | 1.4.1 | Portal | 1.19.9 |
+| QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
+| Upmix71 | 1.10.1 | Castbound | 1.16.10 |
+| Matterize | 1.8.1 | Leviathan | 1.13.3 |
+| Warband | 1.10.1 | Loot | 2.5.3 |
+| Beastiary | 1.18.2 | Lich | 1.23.10 |
+| Siegecraft | 2.6.10 |  |  |
+| Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
@@ -40,15 +40,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.6.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.10.3 |
-| Legion | 3.7.9 | Corruption | 1.11.3 |
+| Legion | 3.7.10 | Corruption | 1.11.3 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.14.9 | Ono | 1.10.3 |
-| Harbinger | 1.20.8 | Grindstone | 1.11.3 |
+| Liturgy | 1.14.10 | Ono | 1.10.3 |
+| Harbinger | 1.20.9 | Grindstone | 1.11.3 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.12.3 |
-| | | Farcall | 2.10.9 |
+| | | Farcall | 2.10.10 |
 | | | Penrose | 1.9.3 |
-| | | Changeling | 1.15.9 |
+| | | Changeling | 1.15.10 |
 | | | Wayfarer | 1.9.3 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
@@ -56,16 +56,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.19.4 |
-| | | Vessel | 1.25.8 |
-| | | Exorcist | 1.7.9 |
-| | | Herald | 1.5.9 |
-| | | Coven | 1.8.9 |
-| | | Masquerade | 1.11.9 |
+| | | Vessel | 1.25.9 |
+| | | Exorcist | 1.7.10 |
+| | | Herald | 1.5.10 |
+| | | Coven | 1.8.10 |
+| | | Masquerade | 1.11.10 |
 | | | Aether | 1.10.3 |
-| | | Reaver | 1.11.9 |
+| | | Reaver | 1.11.10 |
 | | | Revenant | 1.9.3 |
-| | | Slumber | 0.14.9 |
-| | | Canopy | 1.8.9 |
+| | | Slumber | 0.14.10 |
+| | | Canopy | 1.8.10 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -75,25 +75,25 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
-| | | Dwindling | 1.7.9 |
-| | | Shellshock | 1.1.9 |
+| | | Dwindling | 1.7.10 |
+| | | Shellshock | 1.1.10 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.8 |
+| | | Puppeteer | 1.7.9 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.8.9 |
-| | | Orbit | 1.1.9 |
+| | | Cataclysm | 1.8.10 |
+| | | Orbit | 1.1.10 |
 | | | Gallows | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.8.0 | Behemoth | 1.11.0 |
-| Loudmark | 1.8.0 | | |
-| Apothecary | 1.6.0 | | |
-| Masonry | 1.16.0 | | |
-| Hollow | 1.15.0 | | |
-| Pan71 | 1.9.0 | Sieve | 1.10.3 |
-| Conjure | 1.16.8 | | |
-| Scribe | 1.4.0 | | |
+| DownmixCheck | 1.8.1 | Behemoth | 1.11.0 |
+| Loudmark | 1.8.1 | | |
+| Apothecary | 1.6.1 | | |
+| Masonry | 1.16.1 | | |
+| Hollow | 1.15.1 | | |
+| Pan71 | 1.9.1 | Sieve | 1.10.3 |
+| Conjure | 1.16.9 | | |
+| Scribe | 1.4.1 | | |
 
 ## Changelog
 
@@ -361,6 +361,9 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 
 ### Lich 1.23.7: the window fades to Lich's deep red (2026-11-27; trial with Beastiary's, local branch `bg-tint-local`, NOT pushed)
 - Same gradient as Beastiary's: slate at the top, fading to a deep red from about 40 % down. `skc::softBackColour` (SkUI.h) gives each plugin its own back colour.
+
+### Background gradient on every plugin (patch bump each of 36) (2026-11-30; compiled and drawn on Linux)
+- The window behind everything is slate at the top and fades toward the plugin's own deep colour from about 40 % down (Beastiary wine, Lich deep red, the others their accent deepened). The 25 Hand plugins: `skc::useSoftSkin()` turns it on (`softBackColour` names a colour). The 11 standalones (Slate style): `grimoire::backdropWash` after the background fill; it shows mainly on Apothecary's picker, the others' panels cover most of the window. The Slate | Grimoire switch (Slate replaced Classic) is unchanged.
 
 ### Beastiary 1.18.0: the window keeps Book I's wine red (2026-11-27; a trial, local branch `bg-tint-local`, NOT pushed; drawn on Linux)
 - The window behind everything is slate at the top, fading to Book I's wine red from about 40 % down (a vertical gradient) with a very faint lattice; panels, cards and the plate keep the charcoal soft skin. Opt-in: `skc::softBackTint` (SkUI.h), set only by Beastiary; Books II to IV take their own colour from `bookTint()` when it is switched on.

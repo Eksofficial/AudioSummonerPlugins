@@ -122,7 +122,7 @@ namespace skc
     }
 
     // One line for a plugin's createEditor: the soft skin in the plugin's own accent (call after its palette is set).
-    inline void useSoftSkin() { soft = true; softTheme = 1; softRadius = 10.0f; softPlate = true; }
+    inline void useSoftSkin() { soft = true; softTheme = 1; softRadius = 10.0f; softPlate = true; softBackTint = true; }
 
     // Faint procedural runes, engraved into a surface: lines of short "words" cut from a small alphabet of stroke shapes (the same every time for the same
     // place), each a dark groove with a lit lower edge. `tint` is the plugin's accent mixed in very slightly; `strength` 1 is the card's own, 1.6 the plate's.
@@ -2919,7 +2919,7 @@ namespace sk::ui
             if (skc::softBackTint)
             {
                 // the window keeps the Book's colour: a deep wine (Book I), slate, olive or violet, with a soft light behind the plate and a faint woven lattice
-                const auto tint = skc::softBackColour.getAlpha() > 0 ? skc::softBackColour : bookTint();
+                const auto tint = skc::softBackColour.getAlpha() > 0 ? skc::softBackColour : skc::grimoireAccent().accent.darker (0.65f);   // (the plugin's own colour, deepened, unless it names one)
                 // a merge of the two: slate at the top, fading to the Book's colour from halfway down (wine at the foot), a very faint lattice
                 {
                     juce::ColourGradient grad (skc::bg, 0.0f, 0.0f, skc::bg.interpolatedWith (tint, 0.5f), 0.0f, r.getHeight(), false);

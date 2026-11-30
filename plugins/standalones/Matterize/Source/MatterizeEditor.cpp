@@ -559,6 +559,7 @@ void MatterizeAudioProcessorEditor::paint (juce::Graphics& g)
     }
 
     g.fillAll (mzui::frame);
+    grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
 
     // Left light panel
     {

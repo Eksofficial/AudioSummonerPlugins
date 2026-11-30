@@ -402,6 +402,7 @@ void Upmix71AudioProcessorEditor::drawSpeaker (juce::Graphics& g, int ch, bool g
 void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (fab::bg);
+    grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
 
     // ---------- Top bar ----------
     g.setColour (fab::bar);

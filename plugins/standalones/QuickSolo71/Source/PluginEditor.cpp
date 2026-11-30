@@ -75,6 +75,7 @@ void QuickSolo71AudioProcessorEditor::paint (juce::Graphics& g)
 void QuickSolo71AudioProcessorEditor::paintClassic (juce::Graphics& g)
 {
     g.fillAll (juce::Colour::fromFloatRGBA (0.09f, 0.09f, 0.11f, 1.0f));
+    grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
 
     const bool any = proc.anySoloActive();
 

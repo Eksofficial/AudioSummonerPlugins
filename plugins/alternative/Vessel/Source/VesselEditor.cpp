@@ -226,7 +226,7 @@ namespace
 juce::AudioProcessorEditor* VesselTraits::createEditor (sk::SkProcessorBase& p)
 {
     vesselPalette();
-    skc::soft = true; skc::softTheme = 1; skc::softRadius = 10.0f;   // the soft skin, coral on charcoal slate (SkUI.h)
+    skc::soft = true; skc::softTheme = 1; skc::softRadius = 10.0f; skc::softBackTint = true;   // the soft skin, coral on charcoal slate (SkUI.h)
     return sk::ui::makeEditor<VesselEditor> (static_cast<VesselProcessor&> (p));
 }
 

@@ -1046,6 +1046,7 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     else
     {
         g.fillAll (wt::bg);
+        grimoire::backdropWash (g, getLocalBounds().toFloat());   // (Slate: the accent deepens toward the foot)
         g.setColour (wt::brass);
         g.setFont (wt::title (24.0f).withExtraKerningFactor (0.18f).withHorizontalScale (0.92f));
         wt::fitText (g, "WARBAND", 20, 14, 200, 36, juce::Justification::centredLeft);
