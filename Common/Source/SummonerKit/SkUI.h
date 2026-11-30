@@ -2952,9 +2952,9 @@ namespace sk::ui
                 // a merge of the two: the Book's colour lit from the top left corner, fading to slate, a very faint lattice
                 {
                     // (1.18.x: the colour comes in from the top left corner as a lit diagonal, with a faint trace of it at the foot)
-                    g.setGradientFill (juce::ColourGradient (skc::bg.interpolatedWith (tint, 0.6f), 0.0f, 0.0f, skc::bg, r.getWidth() * 0.9f, r.getHeight() * 0.9f, false));
+                    g.setGradientFill (juce::ColourGradient (skc::bg.interpolatedWith (tint, 0.49f), 0.0f, 0.0f, skc::bg, r.getWidth() * 0.9f, r.getHeight() * 0.9f, false));
                     g.fillRect (r);
-                    g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.0f), 0.0f, r.getHeight() * 0.8f, tint.withAlpha (0.18f), 0.0f, r.getHeight(), false));
+                    g.setGradientFill (juce::ColourGradient (tint.withAlpha (0.0f), 0.0f, r.getHeight() * 0.8f, tint.withAlpha (0.15f), 0.0f, r.getHeight(), false));
                     g.fillRect (r);
                 }
                 g.setColour (tint.brighter (0.9f).withAlpha (0.025f));

@@ -375,7 +375,7 @@ Each is built from the maker's description (ModularGrid) and simplified; none is
 - Same gradient as Beastiary's: slate at the top, fading to a deep red from about 40 % down. `skc::softBackColour` (SkUI.h) gives each plugin its own back colour.
 
 ### Background lit from the top left (patch bump each of 25; NOT on main)
-- The window's colour (the plugin's own deep colour; Beastiary wine, Lich deep red) comes in from the top left corner as a diagonal glow, fading to slate by about 90 % across, with a faint trace of it at the foot. Replaces the vertical gradient. Drawn on Linux (Beastiary, Lich).
+- The window's colour (the plugin's own deep colour; Beastiary wine, Lich deep red) comes in from the top left corner as a diagonal glow, fading to slate by about 90 % across (glow at 82 % strength), with a faint trace of it at the foot. Replaces the vertical gradient. Drawn on Linux (Beastiary, Lich).
 - Plugins: Slumber 0.14.13, Cataclysm 1.8.13, Coven 1.8.13, Orbit 1.1.13, Exorcist 1.7.13, Masquerade 1.11.13, Vessel 1.25.12, Canopy 1.8.13, Herald 1.5.13, Puppeteer 1.7.12, Siegecraft 2.6.13, Beastiary 1.18.5, Legion 3.7.13, Changeling 1.15.13, Farcall 2.10.13, Harbinger 1.20.12, Liturgy 1.14.13, Conjure 1.16.12, Dwindling 1.7.13, Shellshock 1.1.13, Reaver 1.11.13, Castbound 1.16.13, Portal 1.19.13, Gauntlet 1.16.13, Lich 1.23.13
 
 ### Sigils three times bigger (patch bump each of 25)
