@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.4.1 |
+| | | Temper | 2.4.2 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.0.1 |
+| | | Prism | 2.0.2 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -101,6 +101,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Temper 2.4.2 and Prism 2.0.2: nails instead of gilt corners in DARK (2026-12-01; compiled and drawn on Linux)
+- In DARK the orange corner brackets are gone. Each panel keeps its four corner fixings, now as hammered iron nails (a dark head with a bevel, a glint, a hard shadow and a thread of rust running down), and the window has a bigger one in each corner. LIGHT keeps its screws. `SkSlate.h`
 
 ### Temper 2.4.1 and Prism 2.0.1: the DARK key is the family's slate (2026-12-01; compiled with JUCE 8.0.6 and drawn on Linux; not clicked)
 - DARK is no longer a charcoal version of the cream console. It now draws the slate of the other plugins: a cool charcoal ground with a wash of ember from the middle down and gilt corners on the window; panels with a soft shadow, gilt corners and a small rune at the top; charcoal keys that light ember when on; dials with an ember arc on a dark track and a charcoal cap; screens as dark insets (no scanlines); captions and keys in the family's display font. The shared drawing is `SkSlate.h` (kit, opt-in: nothing else uses it). LIGHT (the cream console) is unchanged. The layout is the same in both

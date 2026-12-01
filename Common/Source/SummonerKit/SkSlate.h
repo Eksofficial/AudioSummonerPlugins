@@ -1,7 +1,7 @@
 #pragma once
 
 // The family's dark slate, for windows that draw their own panels (Temper and Prism's DARK key): a cool charcoal ground with a wash of ember
-// from the middle down, panels with gilt corners and a small rune, keys and dials in the Rite style. No JUCE beyond graphics.
+// from the middle down, panels with a nail in each corner and a small rune, keys and dials in the Rite style. No JUCE beyond graphics.
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "Grimoire.h"
@@ -28,6 +28,29 @@ namespace sk::slate
         diamond (x0 + len + 4.0f, y1 - th * 0.5f); diamond (x1 - len - 4.0f, y1 - th * 0.5f);
     }
 
+    // a nail: a dark iron head hammered in, a hard little shadow, a glint and a thread of rust running down from it (the seed turns the hammering a little)
+    inline void nail (juce::Graphics& g, juce::Point<float> c, float r, int seed)
+    {
+        const float tilt = 0.35f * (float) ((seed * 37) % 7 - 3) / 3.0f;
+        g.setColour (juce::Colours::black.withAlpha (0.55f)); g.fillEllipse (c.x - r + 0.8f, c.y - r + 1.6f, r * 2.0f, r * 2.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff7a7e86), c.x - r * 0.5f, c.y - r * 0.6f, juce::Colour (0xff1c1e22), c.x + r * 0.7f, c.y + r * 0.8f, false));
+        g.fillEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.6f)); g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 0.9f);
+        // a flat head with a bevel: an inner ring, and a glint
+        g.setColour (juce::Colour (0xff3a3d44)); g.drawEllipse (c.x - r * 0.62f, c.y - r * 0.62f, r * 1.24f, r * 1.24f, 0.8f);
+        g.setColour (juce::Colours::white.withAlpha (0.38f)); g.fillEllipse (c.x - r * 0.5f + tilt, c.y - r * 0.55f, r * 0.45f, r * 0.3f);
+        // rust: a short, faint streak below, off to one side
+        juce::ColourGradient rust (ember.withAlpha (0.35f), c.x, c.y + r, ember.withAlpha (0.0f), c.x, c.y + r + 9.0f + (float) (seed % 4) * 2.0f, false);
+        g.setGradientFill (rust); g.fillRect (c.x - 0.7f + tilt * 3.0f, c.y + r * 0.6f, 1.4f, 10.0f + (float) (seed % 4) * 2.0f);
+    }
+    inline void nails (juce::Graphics& g, juce::Rectangle<float> r, float inset, float radius, int seed)
+    {
+        nail (g, { r.getX() + inset, r.getY() + inset }, radius, seed);
+        nail (g, { r.getRight() - inset, r.getY() + inset }, radius, seed + 1);
+        nail (g, { r.getX() + inset, r.getBottom() - inset }, radius, seed + 2);
+        nail (g, { r.getRight() - inset, r.getBottom() - inset }, radius, seed + 3);
+    }
+
     // a small rune (one of twelve), stroked
     inline void rune (juce::Graphics& g, juce::Point<float> c, int glyph, float scale, juce::Colour col)
     {
@@ -44,17 +67,17 @@ namespace sk::slate
         juce::ColourGradient wash (t.withAlpha (0.0f), 0.0f, b.getY(), t.withAlpha (0.40f), 0.0f, b.getBottom(), false);
         wash.addColour (0.42, t.withAlpha (0.0f));
         g.setGradientFill (wash); g.fillRect (b);
-        corners (g, b.reduced (6.0f), ember.withAlpha (0.8f), 16.0f, 1.5f);
+        nails (g, b, 12.0f, 5.0f, 11);
     }
 
-    // a panel: charcoal, a soft shadow, a faint rim, gilt corners and a rune at the top right
+    // a panel: charcoal, a soft shadow, a faint rim, a nail in each corner and a rune at the top
     inline void panel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 10.0f)
     {
         for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.10f)); g.fillRoundedRectangle (r.expanded ((float) i * 1.2f).translated (0.0f, 1.5f + (float) i), rad + (float) i * 1.2f); }
         g.setGradientFill (juce::ColourGradient (bg2.brighter (0.05f), 0.0f, r.getY(), bg2.darker (0.06f), 0.0f, r.getBottom(), false));
         g.fillRoundedRectangle (r, rad);
         g.setColour (juce::Colours::white.withAlpha (0.07f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
-        corners (g, r.reduced (5.0f), ember.withAlpha (0.55f), 9.0f, 1.2f);
+        nails (g, r, 8.0f, 3.2f, (int) r.getX() + (int) r.getY());
         if (r.getWidth() > 120.0f && r.getHeight() > 40.0f)
             rune (g, { r.getCentreX(), r.getY() + 7.0f }, ((int) r.getX() * 7 + (int) r.getY() * 3) / 5, 0.6f, ember.withAlpha (0.45f));
     }
