@@ -98,14 +98,14 @@ namespace pcon
     void Dial::paint (juce::Graphics& g)
     {
         const auto b = getLocalBounds().toFloat();
-        const float valueH = darkSkin ? 0.0f : 14.0f, labelH = 11.0f;
+        const float valueH = 14.0f, labelH = 11.0f;
         const float s = juce::jmin (b.getWidth(), b.getHeight() - valueH - labelH - 2.0f);
         const juce::Rectangle<float> kb = juce::Rectangle<float> (s, s).withCentre ({ b.getCentreX(), b.getY() + s * 0.5f });
         const float cx = kb.getCentreX(), cy = kb.getCentreY(), R = s * 0.5f;
         const float n = norm();
         auto dir = [] (float t) { const float a = juce::degreesToRadians (-135.0f + 270.0f * t); return juce::Point<float> (std::sin (a), -std::cos (a)); };
         const float ringR = R * 0.80f, ringW = R * 0.17f, capR = R * 0.62f;
-        if (darkSkin) { const auto& pi = proc.info (index); sk::slate::riteDial (g, { cx, cy }, R - 8.0f, n, skc::formatValue (pi, proc.getParam (index)), pi.kind == 2, pi.numChoices, juce::roundToInt (proc.getParam (index))); }
+        if (darkSkin) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
         else
         {
         g.setColour (kTick);
@@ -148,10 +148,9 @@ namespace pcon
                 sk::slate::rune (g, { tip.x + ru.dx * u * 9.0f, tip.y - u * 20.0f }, ru.glyph, 0.55f, sk::slate::emberHi.withAlpha (0.7f * std::sin (juce::MathConstants<float>::pi * u)));
             }
         }
-        if (darkSkin) return;                                                  // the Rite dial has its value inside the ring
         const float vw = juce::jmin (b.getWidth(), 66.0f);
         const juce::Rectangle<float> vr (b.getCentreX() - vw * 0.5f, b.getBottom() - valueH, vw, valueH);
-        g.setColour (kScreen); g.fillRoundedRectangle (vr, 3.0f);
+        if (! darkSkin) { g.setColour (kScreen); g.fillRoundedRectangle (vr, 3.0f); }
         g.setColour (kText); g.setFont (mono (9.5f));
         g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), vr, juce::Justification::centred, true);
     }
@@ -562,6 +561,29 @@ void PrismConsole::drawLanes (juce::Graphics& g, juce::Rectangle<float> scr)
     const float span = topo == tCascade ? juce::jmax (1.0f, total * 2.0f) : juce::jmax (1.0f, longest * 4.2f);   // the milliseconds across the screen
     const float pxPerMs = (in.getRight() - nowX - 6.0f) / span;
     const float laneH = in.getHeight() / (float) n;
+
+    // behind the lanes: the live spectrum of the echoes, as Matterize draws it (25 Hz to 20 kHz across the screen), in Temper's amber and mint
+    {
+        auto fx = [&] (double f) { return in.getX() + in.getWidth() * (float) (std::log (f / sk::SpecAnalyser::kFLo) / std::log (sk::SpecAnalyser::kFHi / sk::SpecAnalyser::kFLo)); };
+        for (double f : { 100.0, 1000.0, 10000.0 })
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.06f)); g.drawLine (fx (f), in.getY(), fx (f), in.getBottom(), 1.0f);
+        }
+        if (haveView)
+        {
+            const auto mint = juce::Colour (0xff9fe0b4), amber = juce::Colour (0xffffc46b);
+            juce::Path line;
+            for (int c = 0; c < sk::SpecAnalyser::kCols; ++c)
+            {
+                const float x = fx (sk::SpecAnalyser::colHz (c)), y = in.getBottom() - juce::jlimit (0.0f, 1.0f, (view.spec[(size_t) c] + 100.0f) / 92.0f) * in.getHeight();
+                if (c == 0) line.startNewSubPath (x, y); else line.lineTo (x, y);
+            }
+            juce::Path fill (line); fill.lineTo (fx (sk::SpecAnalyser::colHz (sk::SpecAnalyser::kCols - 1)), in.getBottom()); fill.lineTo (fx (sk::SpecAnalyser::colHz (0)), in.getBottom()); fill.closeSubPath();
+            g.setGradientFill (juce::ColourGradient (mint.withAlpha (0.40f), 0.0f, in.getY(), amber.withAlpha (0.10f), 0.0f, in.getBottom(), false));
+            g.fillPath (fill);
+            g.setColour (mint.withAlpha (0.9f)); g.strokePath (line, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
+        }
+    }
 
     // the now line and the time grid
     g.setColour (juce::Colour (0xffe8f0ff).withAlpha (0.5f)); g.drawLine (nowX, in.getY(), nowX, in.getBottom(), 1.0f);

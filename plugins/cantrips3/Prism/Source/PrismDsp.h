@@ -19,6 +19,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkSpectrum.h"
 #include "PrismParams.h"
 #include <algorithm>
 #include <array>
@@ -36,6 +37,7 @@ namespace prm
             std::array<float, kLines> lineMs {}, lineLevel {}, lineReverse {}, lineBalance {};
             int lines = 1, topology = 0, mode = 0, hits = 0;
             bool frozen = false;
+            std::array<float, sk::SpecAnalyser::kCols> spec {};             // the live spectrum of the echoes (SkSpectrum.h)
         };
 
         void prepare (double sampleRate)
@@ -44,7 +46,7 @@ namespace prm
             const int lineLen = (int) (4.4 * sr);
             for (auto& l : ln)
                 for (int k = 0; k < 2; ++k) { l.r[k].init (lineLen); l.s[k].init ((int) (0.25 * sr)); }
-            limiter.prepare (sr);
+            limiter.prepare (sr); wetSpec.prepare (sr);
             fast.set (sr, 0.003, 0.12);
             slowEnv.set (sr, 0.004, 0.25);
             cOut = sk::timeCoef (0.010, sr);
@@ -57,7 +59,7 @@ namespace prm
         void reset()
         {
             for (auto& l : ln) clearLine (l);
-            limiter.reset();
+            limiter.reset(); wetSpec.reset();
             outG = tOut; fast.v = slowEnv.v = 0.0; duckSm = 1.0;
             gPh = 0.0; lfoPh = 0.0; hitHold = 0; cnt = 0; nLast = 0;
             for (auto& l : ln) { l.dSl = l.dTo = l.dFrom = 0.0; l.xf = 1.0; }
@@ -219,6 +221,7 @@ namespace prm
             out[0] = std::isfinite (io[0]) ? io[0] : 0.0; out[1] = std::isfinite (io[1]) ? io[1] : 0.0;
             for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
 
+            wetSpec.push (0.5 * (wl + wr));
             // the picture
             wetEnv = std::max (std::abs (wl) + std::abs (wr), wetEnv * 0.9995);
             inEnv = std::max (std::abs (inMono), inEnv * 0.9995);
@@ -230,7 +233,7 @@ namespace prm
         {
             vw.inLevel = (float) std::min (1.0, inEnv * 2.0); vw.wetLevel = (float) std::min (1.0, wetEnv); vw.duckGain = (float) duckSm;
             vw.grainPhase = (float) gPh; vw.hits = hits; vw.frozen = frozen; vw.fb = (float) fbGain;
-            vw.lines = nLines; vw.topology = topo; vw.mode = mode;
+            vw.lines = nLines; vw.topology = topo; vw.mode = mode; vw.spec = wetSpec.cols();
             for (int i = 0; i < kLines; ++i)
             {
                 vw.lineMs[(size_t) i] = (float) (ln[(size_t) i].dTo / sr * 1000.0);
@@ -310,6 +313,7 @@ namespace prm
         double sr = 48000.0, hostBpm = 120.0;
         std::array<Line, kLines> ln;
         sk::Limiter limiter;
+        sk::SpecAnalyser wetSpec;
         sk::Env fast, slowEnv;
         std::array<float, kNumParams> pv {}, last {};
         int mode = 0, topo = 0, nLines = 1, nLast = 0;

@@ -105,6 +105,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Temper 2.6.1, Prism 2.4.0, Vane 1.1.1, Chantry 1.2.1, Reckoner 1.1.1: Matterize's knob, Temper's spectrum colour (2026-12-01; drawn on Linux)
+- **Dials:** DARK uses Matterize's knob (`grimoire::sigilKnob`: tick ring, track, ember arc, disc with a pointer) with the value under it, in all five; LIGHT is unchanged.
+- **Spectrum colour:** Reckoner's and Chantry's spectrum is Temper's amber (low) to mint (top) instead of orange, in LIGHT too.
+- **Prism 2.4.0:** the spectrum of the echoes (Matterize's, amber and mint) behind the lanes; the engine measures the wet sound.
+
 ### Temper 2.6.0, Prism 2.3.0, Vane 1.1.0, Chantry 1.2.0, Reckoner 1.1.0: the family's dial in DARK, and Matterize's spectrum (2026-12-01; drawn on Linux)
 - **Dials:** in DARK all five now use the Rite plugins' dial (`SkSlate.h`, `riteDial`): a thin track with seven ticks round it, a glowing ember arc to the value with a bead at its tip, the value inside the ring, the name under it; a choice dial has a dot on each step and the word inside. The dial is bigger (the value box under it is gone). LIGHT keeps the cream dial
 - **Spectrum:** Reckoner (the input faint, the output a bright orange line over a gradient, behind the EQ hills) and Chantry (the wet sound, behind the line bars) draw the live spectrum exactly as Matterize does: 192 columns on a log axis from 25 Hz to 20 kHz, the loudest bin of each, a +3 dB per octave tilt, 0 dB at the top and -100 at the bottom, the same faint grid and "100 / 1k / 10k" under it. The analyser is `SkSpectrum.h` (plain C++: a 2048-point FFT every 512 samples in the engine; the lows are read between the bins so the line is smooth). It replaces Chantry's 32-band filterbank; Reckoner keeps its 32 bands for Carve

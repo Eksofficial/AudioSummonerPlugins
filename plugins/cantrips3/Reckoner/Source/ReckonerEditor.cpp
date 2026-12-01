@@ -192,8 +192,8 @@ void ReckonerConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> sc
         g.setColour (juce::Colours::white.withAlpha (0.07f)); g.fillPath (inFill);
         g.setColour (juce::Colours::white.withAlpha (0.20f)); g.strokePath (inLine, juce::PathStrokeType (1.0f));
         juce::Path outFill (outLine); outFill.lineTo (x1, r.getBottom()); outFill.lineTo (x0, r.getBottom()); outFill.closeSubPath();
-        const auto orange = dark ? sk::slate::emberHi : kLit;
-        g.setGradientFill (juce::ColourGradient (orange.withAlpha (0.34f), 0.0f, r.getY(), orange.withAlpha (0.02f), 0.0f, r.getBottom(), false));
+        const auto orange = juce::Colour (0xff9fe0b4), amber = juce::Colour (0xffffc46b);          // Temper's spectrum: amber low, mint on top
+        g.setGradientFill (juce::ColourGradient (orange.withAlpha (0.40f), 0.0f, r.getY(), amber.withAlpha (0.10f), 0.0f, r.getBottom(), false));
         g.fillPath (outFill);
         g.setColour (orange); g.strokePath (outLine, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
         if (view.carveLive)                                                   // Carve: what the other track plays (blue ticks) and what is taken off (red)

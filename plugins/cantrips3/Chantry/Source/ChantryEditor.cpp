@@ -111,8 +111,8 @@ void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
             }
             const float x0 = fx (sk::SpecAnalyser::colHz (0)), x1 = fx (sk::SpecAnalyser::colHz (sk::SpecAnalyser::kCols - 1));
             juce::Path fill (line); fill.lineTo (x1, area.getBottom()); fill.lineTo (x0, area.getBottom()); fill.closeSubPath();
-            const auto orange = dark ? sk::slate::emberHi : kLit;
-            g.setGradientFill (juce::ColourGradient (orange.withAlpha (0.34f), 0.0f, area.getY(), orange.withAlpha (0.02f), 0.0f, area.getBottom(), false));
+            const auto orange = juce::Colour (0xff9fe0b4), amber = juce::Colour (0xffffc46b);          // Temper's spectrum: amber low, mint on top
+            g.setGradientFill (juce::ColourGradient (orange.withAlpha (0.40f), 0.0f, area.getY(), amber.withAlpha (0.10f), 0.0f, area.getBottom(), false));
             g.fillPath (fill);
             g.setColour (orange); g.strokePath (line, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
         }
