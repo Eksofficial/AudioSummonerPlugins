@@ -1,0 +1,244 @@
+#pragma once
+
+// Delve parameter table and presets: eight places to explore, each a synthesized bed (drone, air, weight), events and an enemy,
+// with a tension that builds, a combat, travel between places and one-shots. Nothing here uses a recording.
+
+#include "SkParams.h"
+#include <deque>
+#include <string>
+#include <vector>
+
+namespace dlv
+{
+    constexpr int kLoc = 8;       // places
+    constexpr int kLP  = 18;      // settings of one place
+
+    inline const char* const kKindNames[10]    = { "Cave", "Crypt", "Forest", "Marsh", "Storm", "Sea", "Ruins", "Hall", "Void", "Mountain" };
+    inline const char* const kChordNames[8]    = { "Root", "Fifth", "Minor", "Diminished", "Cluster", "Sus", "Octaves", "Tritone" };
+    inline const char* const kEventNames[9]    = { "Mixed", "Drips", "Creaks", "Knocks", "Whispers", "Scrapes", "Chimes", "Roars", "Metal" };
+    inline const char* const kEnemyNames[6]    = { "None", "Breather", "Skitter", "Growler", "Stalker", "Horde" };
+    inline const char* const kTravelNames[4]   = { "Fade", "Door", "Stinger", "Cut" };
+    inline const char* const kStateNames[5]    = { "CALM", "UNEASY", "HUNTED", "COMBAT", "AFTERMATH" };
+    inline const char* const kPadNames[8]      = { "ROAR", "SLAM", "STING", "RUMBLE", "SCREAM", "TOLL", "WHISPERS", "SHATTER" };
+
+    enum Global
+    {
+        pLoc, pTravel, pTravelTime,
+        pTension, pThreat, pRise, pFall,
+        pCombat, pBpm, pCombatLevel, pDuck, pAfter,
+        pLoop, pSeed, pOneLevel, pWidth, pRun,
+        pDry, pOutput, pCeiling,
+        kGlobals
+    };
+
+    enum LocParam
+    {
+        lKind, lLevel, lDrone, lRoot, lChord, lAir, lWeight, lDark, lMotion,
+        lEvRate, lEvKind, lEvLevel, lDist,
+        lEnemy, lEnLevel, lDread, lSpace, lVar
+    };
+
+    constexpr int lp (int loc, int k) { return kGlobals + loc * kLP + k; }
+    constexpr int kNumParams = kGlobals + kLoc * kLP;
+
+    enum Command { cmdPad0 = 0, cmdResolve = 10 };   // 0..7 the one-shots
+    enum State { sCalm = 0, sUneasy, sHunted, sCombat, sAftermath };
+
+    inline const char* keep (const std::string& s)
+    {
+        static std::deque<std::string> store;
+        store.push_back (s);
+        return store.back().c_str();
+    }
+
+    // the defaults of each place (a small crawl): kind, root, chord, dread, enemy
+    struct LocDef { int kind, root, chord, dread, enemy, evKind; };
+    inline const LocDef kLocDefs[kLoc] =
+    {
+        { 0,  3, 1, 20, 1, 0 },   // Cave
+        { 1,  2, 2, 45, 3, 0 },   // Crypt
+        { 2,  7, 0, 10, 2, 0 },   // Forest
+        { 3,  5, 1, 35, 1, 0 },   // Marsh
+        { 6,  9, 5, 40, 4, 0 },   // Ruins
+        { 7,  0, 6, 30, 3, 0 },   // Hall
+        { 5,  4, 0, 15, 0, 0 },   // Sea
+        { 8,  1, 4, 70, 5, 0 },   // Void
+    };
+
+    inline const std::vector<sk::ParamInfo>& paramVec()
+    {
+        static const std::vector<sk::ParamInfo> v = []
+        {
+            std::vector<sk::ParamInfo> p =
+            {
+                sk::cont   ("loc",       "Location",     1.0f, 8.0f, 1.0f, 1.0f, 0, ""),
+                sk::choice ("travel",    "Travel",       kTravelNames, 0),
+                sk::cont   ("travelt",   "Travel Time",  0.2f, 30.0f, 0.1f, 5.0f, 1, "s", 6.0f),
+                sk::cont   ("tension",   "Tension",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+                sk::cont   ("threat",    "Threat",       0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+                sk::cont   ("rise",      "Tension Rise", 1.0f, 120.0f, 1.0f, 20.0f, 0, "s", 20.0f),
+                sk::cont   ("fall",      "Tension Fall", 1.0f, 120.0f, 1.0f, 8.0f, 0, "s", 20.0f),
+                sk::toggle ("combat",    "Combat",       false),
+                sk::cont   ("bpm",       "Combat Tempo", 70.0f, 180.0f, 1.0f, 112.0f, 0, "bpm"),
+                sk::cont   ("combatlvl", "Combat Level", -24.0f, 6.0f, 0.1f, -3.0f, 1, "dB"),
+                sk::cont   ("duck",      "Duck",         0.0f, 100.0f, 1.0f, 55.0f, 0, "%"),
+                sk::cont   ("after",     "Aftermath",    0.0f, 60.0f, 1.0f, 14.0f, 0, "s", 15.0f),
+                sk::cont   ("loop",      "Loop Length",  8.0f, 40.0f, 0.5f, 20.0f, 1, "s", 20.0f),
+                sk::cont   ("seed",      "Seed",         0.0f, 999.0f, 1.0f, 7.0f, 0, ""),
+                sk::cont   ("onelvl",    "One-Shot Level", -24.0f, 6.0f, 0.1f, -2.0f, 1, "dB"),
+                sk::cont   ("width",     "Width",        0.0f, 100.0f, 1.0f, 80.0f, 0, "%"),
+                sk::toggle ("run",       "Run",          true),
+                sk::cont   ("dry",       "Dry",          0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+                sk::cont   ("output",    "Output",       -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+                sk::cont   ("ceiling",   "Ceiling",      -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+            };
+            for (int l = 0; l < kLoc; ++l)
+            {
+                const auto& d = kLocDefs[l];
+                auto id = [l] (const char* s) { return keep ("l" + std::to_string (l + 1) + s); };
+                auto nm = [l] (const char* s) { return keep ("Place " + std::to_string (l + 1) + " " + s); };
+                p.push_back (sk::choice (id ("kind"),   nm ("Kind"),        kKindNames, d.kind));
+                p.push_back (sk::cont   (id ("level"),  nm ("Bed Level"),   -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"));
+                p.push_back (sk::cont   (id ("drone"),  nm ("Drone"),       0.0f, 100.0f, 1.0f, 60.0f, 0, "%"));
+                p.push_back (sk::cont   (id ("root"),   nm ("Root"),        0.0f, 24.0f, 1.0f, (float) d.root, 0, "st"));
+                p.push_back (sk::choice (id ("chord"),  nm ("Chord"),       kChordNames, d.chord));
+                p.push_back (sk::cont   (id ("air"),    nm ("Air"),         0.0f, 100.0f, 1.0f, 55.0f, 0, "%"));
+                p.push_back (sk::cont   (id ("weight"), nm ("Weight"),      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"));
+                p.push_back (sk::cont   (id ("dark"),   nm ("Dark"),        0.0f, 100.0f, 1.0f, 40.0f, 0, "%"));
+                p.push_back (sk::cont   (id ("motion"), nm ("Motion"),      0.0f, 100.0f, 1.0f, 40.0f, 0, "%"));
+                p.push_back (sk::cont   (id ("evrate"), nm ("Event Rate"),  0.0f, 60.0f, 0.1f, 8.0f, 1, "/min", 10.0f));
+                p.push_back (sk::choice (id ("evkind"), nm ("Event Kind"),  kEventNames, d.evKind));
+                p.push_back (sk::cont   (id ("evlvl"),  nm ("Event Level"), -24.0f, 6.0f, 0.1f, -3.0f, 1, "dB"));
+                p.push_back (sk::cont   (id ("dist"),   nm ("Distance"),    0.0f, 100.0f, 1.0f, 60.0f, 0, "%"));
+                p.push_back (sk::choice (id ("enemy"),  nm ("Enemy"),       kEnemyNames, d.enemy));
+                p.push_back (sk::cont   (id ("enlvl"),  nm ("Enemy Level"), -24.0f, 6.0f, 0.1f, -4.0f, 1, "dB"));
+                p.push_back (sk::cont   (id ("dread"),  nm ("Dread"),       0.0f, 100.0f, 1.0f, (float) d.dread, 0, "%"));
+                p.push_back (sk::cont   (id ("space"),  nm ("Space"),       0.0f, 100.0f, 1.0f, 35.0f, 0, "%"));
+                p.push_back (sk::cont   (id ("var"),    nm ("Variation"),   0.0f, 99.0f, 1.0f, (float) (l * 11), 0, ""));
+            }
+            return p;
+        }();
+        return v;
+    }
+    inline const sk::ParamInfo* paramTable() { return paramVec().data(); }
+
+    inline std::vector<sk::Preset> makePresets()
+    {
+        using V = std::vector<std::pair<int, float>>;
+        std::vector<sk::Preset> ps;
+        auto add = [&] (const char* name, V v) { ps.push_back ({ name, v }); };
+        // one place: kind, root, chord, dread, enemy, drone, air, weight, dark, motion, events/min, event kind
+        auto place = [] (V& v, int l, int kind, int root, int chord, int dread, int enemy, int drone, int air, int weight, int dark, int motion, float ev, int evk)
+        {
+            v.push_back ({ lp (l, lKind), (float) kind });     v.push_back ({ lp (l, lRoot), (float) root });
+            v.push_back ({ lp (l, lChord), (float) chord });   v.push_back ({ lp (l, lDread), (float) dread });
+            v.push_back ({ lp (l, lEnemy), (float) enemy });   v.push_back ({ lp (l, lDrone), (float) drone });
+            v.push_back ({ lp (l, lAir), (float) air });       v.push_back ({ lp (l, lWeight), (float) weight });
+            v.push_back ({ lp (l, lDark), (float) dark });     v.push_back ({ lp (l, lMotion), (float) motion });
+            v.push_back ({ lp (l, lEvRate), ev });             v.push_back ({ lp (l, lEvKind), (float) evk });
+        };
+        add ("Delve", {});
+        { V v;   // the keep: cold stone, then up
+            place (v, 0, 0, 2, 1, 15, 1, 55, 40, 70, 55, 35, 7, 1);
+            place (v, 1, 1, 0, 2, 45, 3, 75, 15, 60, 60, 45, 5, 4);
+            place (v, 2, 9, 5, 0, 20, 0, 25, 80, 45, 35, 50, 3, 7);
+            place (v, 3, 7, 7, 6, 35, 2, 70, 10, 40, 45, 35, 4, 6);
+            place (v, 4, 6, 9, 5, 40, 4, 40, 65, 30, 40, 45, 6, 8);
+            place (v, 5, 8, 1, 4, 80, 5, 100, 0, 100, 65, 60, 4, 2);
+            place (v, 6, 0, 4, 3, 55, 3, 60, 30, 80, 70, 40, 6, 3);
+            place (v, 7, 1, 11, 3, 90, 5, 85, 25, 70, 55, 70, 8, 4);
+            add ("Haunted Keep", v); }
+        { V v;
+            place (v, 0, 2, 7, 0, 10, 0, 15, 70, 25, 30, 55, 3, 1);
+            place (v, 1, 2, 5, 1, 18, 2, 20, 80, 30, 25, 60, 5, 2);
+            place (v, 2, 3, 5, 1, 40, 1, 55, 45, 50, 45, 40, 6, 5);
+            place (v, 3, 4, 7, 5, 30, 0, 30, 100, 65, 40, 70, 3, 1);
+            place (v, 4, 9, 2, 6, 25, 0, 30, 85, 55, 35, 55, 2, 7);
+            place (v, 5, 0, 3, 1, 45, 3, 55, 40, 70, 55, 40, 7, 1);
+            place (v, 6, 6, 9, 2, 55, 4, 50, 60, 35, 40, 50, 6, 8);
+            place (v, 7, 3, 3, 3, 75, 5, 65, 40, 60, 55, 60, 8, 4);
+            add ("Wild Frontier", v); }
+        { V v;
+            place (v, 0, 5, 4, 0, 12, 0, 25, 85, 70, 40, 100, 3, 1);
+            place (v, 1, 0, 2, 1, 30, 1, 50, 40, 85, 55, 40, 8, 1);
+            place (v, 2, 7, 0, 6, 40, 0, 80, 10, 50, 40, 40, 4, 6);
+            place (v, 3, 8, 3, 3, 55, 2, 90, 5, 90, 70, 55, 3, 4);
+            place (v, 4, 1, 1, 2, 60, 3, 70, 20, 70, 60, 45, 5, 4);
+            place (v, 5, 5, 7, 7, 75, 5, 55, 55, 95, 55, 80, 6, 8);
+            place (v, 6, 0, 0, 4, 85, 5, 85, 20, 100, 70, 50, 7, 3);
+            place (v, 7, 8, 5, 4, 100, 5, 100, 0, 100, 75, 70, 6, 2);
+            add ("Sunken Temple", v); }
+        { V v;
+            for (int l = 0; l < kLoc; ++l) place (v, l, l == 3 ? 4 : (l % 2 ? 6 : 9), l * 2, l % 2 ? 5 : 0, 35 + 7 * l, l % 6, 25, 90, 50, 30, 60, 5, l % 2 ? 8 : 5);
+            add ("Siege Night", v); }
+        { V v;
+            for (int l = 0; l < kLoc; ++l) place (v, l, 8, l * 3, 4, 70 + 4 * l, 5, 100, 0, 100, 60 + 3 * l, 70, 3, 4);
+            add ("Nothing Below", v); }
+        { V v;
+            for (int l = 0; l < kLoc; ++l) place (v, l, 0, l, 1, 20, 0, 40, 40, 60, 50, 30, 6, 1);
+            add ("Quiet Caverns", v); }
+        { V v; v.push_back ({ pTension, 60 }); v.push_back ({ pRise, 6 }); v.push_back ({ pFall, 20 });
+            add ("Slow Dread", v); }
+        { V v; v.push_back ({ pCombat, 1 }); v.push_back ({ pBpm, 138 }); v.push_back ({ pDuck, 70 });
+            add ("Fight Now", v); }
+        { V v; v.push_back ({ pTravel, 1 }); v.push_back ({ pTravelTime, 4 });
+            add ("Doors Between Rooms", v); }
+        { V v; v.push_back ({ pTravel, 2 }); v.push_back ({ pTravelTime, 2 });
+            add ("Stinger Cuts", v); }
+        return ps;
+    }
+    inline const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p = makePresets(); return p; }
+
+    inline const char* help (int i)
+    {
+        if (i >= kGlobals)
+        {
+            switch ((i - kGlobals) % kLP)
+            {
+                case lKind:   return "What sort of place it is. It sets how much drone, air, weight and choir the bed has, where the wind sits, and which events are likely: Cave, Crypt, Forest, Marsh, Storm, Sea, Ruins, Hall, Void, Mountain.";
+                case lLevel:  return "Level of this place's bed (drone, air, weight and unease).";
+                case lDrone:  return "How much of the held chord (the drone) is in the bed. Its notes sit on the loop grid, so it loops without a seam.";
+                case lRoot:   return "The note of the drone, in semitones above C1 (a low C is 0, 12 is C2).";
+                case lChord:  return "The notes of the drone: Root alone, a Fifth, Minor, Diminished, a Cluster (neighbouring notes beat against each other), Sus, Octaves or a Tritone.";
+                case lAir:    return "How much wind, rushing and hiss is in the bed. The kind sets where it sits; Dark closes it.";
+                case lWeight: return "How much low end: a sub note, a slow rumble, and the heartbeat that arrives as dread rises.";
+                case lDark:   return "How closed the place sounds: it rolls the highs off the whole bed.";
+                case lMotion: return "How much the bed slowly breathes and shifts (the drone's loudness, the wind's pitch, the choir's vowel). It repeats once every Loop Length.";
+                case lEvRate: return "How many events a minute happen here when it is calm. Dread thins them out and combat all but stops them.";
+                case lEvKind: return "What the events are: drips, creaks, knocks, whispers, scrapes, chimes, distant roars or metal. Mixed picks from the ones this kind of place likes.";
+                case lEvLevel:return "Level of this place's events.";
+                case lDist:   return "How far away events happen: far ones are quieter, darker and sit more in the room.";
+                case lEnemy:  return "What lurks here. Nothing is heard below a little dread; as dread and Threat rise they come closer. A Breather breathes, a Skitter's claws tick, a Growler snarls, a Stalker's footsteps close in, a Horde chatters and howls.";
+                case lEnLevel:return "Level of this place's enemy.";
+                case lDread:  return "How tense this place is on its own. The Tension dial adds to it; combat takes it to the top.";
+                case lSpace:  return "How much of this place's events and enemies sit in its room (a big echoing space at 100).";
+                case lVar:    return "Which variation of this place: the same number always sounds the same.";
+                default:      return "";
+            }
+        }
+        switch (i)
+        {
+            case pLoc:      return "The place you are in. Moving to another is a Travel: the old place fades out and the new one comes in.";
+            case pTravel:   return "How a move sounds. Fade: a crossfade. Door: the old place is shut off behind you and the new one opens up from muffled. Stinger: a hit and a cut. Cut: straight there.";
+            case pTravelTime: return "How long the move takes.";
+            case pTension:  return "A live tension dial: it adds to the place's own Dread. It builds at Tension Rise and eases at Tension Fall.";
+            case pThreat:   return "How close the enemies are allowed to come when dread is high.";
+            case pRise:     return "How long tension takes to build when it rises.";
+            case pFall:     return "How long tension takes to ease when it falls.";
+            case pCombat:   return "Combat: the ambience ducks, war drums and a harsh drone come in, enemies close in and attack, events stop. Switching it off starts the aftermath.";
+            case pBpm:      return "Tempo of the war drums. It is rounded so the drums fit the loop exactly.";
+            case pCombatLevel: return "Level of the combat layer.";
+            case pDuck:     return "How far the ambience ducks in combat.";
+            case pAfter:    return "How long the aftermath lasts once combat ends: enemies stay gone, events return slowly, the drone eases down.";
+            case pLoop:     return "How long the bed's loop is. Everything periodic in the bed (the drone, the wind, the breathing) repeats exactly after this long, so the files you drag out loop without a seam. Events do not repeat while you play.";
+            case pSeed:     return "Changes every place at once: the noise, the events and the enemies.";
+            case pOneLevel: return "Level of the one-shot pads.";
+            case pWidth:    return "How wide the bed and the events are spread.";
+            case pRun:      return "Off: silent (the track passes through).";
+            case pDry:      return "How much of the track's own sound passes through.";
+            case pOutput:   return "Output level.";
+            case pCeiling:  return "Maximum output level (look-ahead limiter).";
+            default:        return "";
+        }
+    }
+}

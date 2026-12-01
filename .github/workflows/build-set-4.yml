@@ -68,6 +68,10 @@ on:
         description: '75. Reach'
         type: boolean
         default: false
+      delve:
+        description: '76. Delve'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -195,5 +199,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Reach
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  delve:
+    if: ${{ inputs.delve }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Delve
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
