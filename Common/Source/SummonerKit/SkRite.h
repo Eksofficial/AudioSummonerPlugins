@@ -523,6 +523,7 @@ namespace sk::rite
         std::function<bool()> busy;
         std::function<void (const std::vector<juce::File>&)> onDragged;   // they went to the DAW: keep them
         juce::String readyText = "DRAG TO DAW", busyText = "BINDING...";
+        bool monoFace = false;                                            // the slate consoles: the title's bold mono instead of Cinzel
 
         DragSet()
         {
@@ -553,7 +554,7 @@ namespace sk::rite
                 g.drawRoundedRectangle (sh, 1.5f, 1.0f);
             }
             g.setColour (ready ? P.ink : P.dim);
-            g.setFont (cinzel (11.0f).withExtraKerningFactor (0.1f));
+            g.setFont (monoFace ? juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), 10.5f, juce::Font::bold)) : cinzel (11.0f).withExtraKerningFactor (0.1f));
             const juce::String t = (isBusy && ! ready) ? busyText : readyText;
             g.drawFittedText (t.toUpperCase(), b.withTrimmedLeft (36.0f).withTrimmedRight (20.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
             if (ready && list.size() > 1)

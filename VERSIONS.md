@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.6.1 |
+| | | Temper | 2.6.2 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,10 +88,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.4.0 |
-| | | Vane | 1.1.1 |
-| | | Chantry | 1.2.1 |
-| | | Reckoner | 1.1.1 |
+| | | Prism | 2.4.1 |
+| | | Vane | 1.1.2 |
+| | | Chantry | 1.2.2 |
+| | | Reckoner | 1.1.2 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -104,6 +104,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Temper 2.6.2, Prism 2.4.1, Vane 1.1.2, Chantry 1.2.2, Reckoner 1.1.2: one face (2026-12-01; drawn on Linux)
+- Every label, key, panel heading and the drag chip in these five is the title's bold mono (was Cinzel in DARK). The footer credit is the shared brand line and is unchanged.
 
 ### Temper 2.6.1, Prism 2.4.0, Vane 1.1.1, Chantry 1.2.1, Reckoner 1.1.1: Matterize's knob, Temper's spectrum colour (2026-12-01; drawn on Linux)
 - **Dials:** DARK uses Matterize's knob (`grimoire::sigilKnob`: tick ring, track, ember arc, disc with a pointer) with the value under it, in all five; LIGHT is unchanged.

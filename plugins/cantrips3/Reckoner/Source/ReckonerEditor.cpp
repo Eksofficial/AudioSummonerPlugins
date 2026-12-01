@@ -430,7 +430,7 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     key ("CLEAR", { 780, 300, 92, 24 }, 10.0f, [] { return false; }, [this] { if (runner == nullptr || ! runner->isThreadRunning()) { runner.reset(); queue.clear(); msg = ""; repaint(); } }, "Forget the dropped sounds.");
     chip.files = [this] { return runner != nullptr ? runner->outputs() : std::vector<juce::File>(); };
     chip.busy = [this] { return runner != nullptr && runner->isThreadRunning(); };
-    chip.readyText = "DRAG THE SOUNDS TO THE DAW"; chip.busyText = "RENDERING...";
+    chip.monoFace = true; chip.readyText = "DRAG THE SOUNDS TO THE DAW"; chip.busyText = "RENDERING...";
     chip.setBounds (596, 326, 276, 22); addAndMakeVisible (chip);
     selectNode (sel);
 }

@@ -391,7 +391,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     armKey.onClick = [this] { typed.sendCommand (0); };
     armKey.setTooltip ("Arm, then play a sound on the track (or drop a file on the screen): it is kept, and the chip below gives you its streams as separate files.");
     addAndMakeVisible (armKey);
-    chip.readyText = "DRAG THE STREAMS";
+    chip.monoFace = true; chip.readyText = "DRAG THE STREAMS";
     chip.busyText = "RENDERING...";
     chip.files = [this] { return set.files(); };
     chip.busy = [this] { return sound.seconds() > 0.0f && set.busy(); };
