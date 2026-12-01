@@ -147,13 +147,13 @@ int main()
         std::printf ("     7.1 Room (16 lines), 4 s of audio in %.3f s (%.0fx real time)\n", sec, 4.0 / sec);
         check (4.0 / sec > 15.0, "the Room runs much faster than real time");
     }
-    // 11b. the spectrum of the wet sound: a 1 kHz tone lights the band at 1 kHz
+    // 11b. the live spectrum of the wet sound: a 1 kHz tone at 0.3 puts its loudest column at 1 kHz, about -10 dB
     {
         Rig r; r.set (pDensity, 25); r.set (pMix, 100); double in[8] = {}, out[8];
         for (int i = 0; i < 48000; ++i) { in[0] = in[1] = 0.3 * std::sin (6.283185307179586 * 1000.0 * (double) i / SR); r.d.processMulti (in, 2, out); }
-        Dsp::View v; r.d.fillView (v); int best = 0; for (int b = 1; b < 32; ++b) if (v.wetBands[(size_t) b] > v.wetBands[(size_t) best]) best = b;
-        std::printf ("     the loudest of the 32 bands is %.0f Hz\n", Dsp::bandHz (best));
-        check (std::abs (std::log (Dsp::bandHz (best) / 1000.0)) < 0.2 && v.wetBands[(size_t) best] > -20.0f, "the wet spectrum shows a 1 kHz tone at 1 kHz");
+        Dsp::View v; r.d.fillView (v); int best = 0; for (int c = 1; c < sk::SpecAnalyser::kCols; ++c) if (v.spec[(size_t) c] > v.spec[(size_t) best]) best = c;
+        std::printf ("     the loudest column is %.0f Hz at %.1f dB\n", sk::SpecAnalyser::colHz (best), v.spec[(size_t) best]);
+        check (std::abs (std::log (sk::SpecAnalyser::colHz (best) / 1000.0)) < 0.1 && v.spec[(size_t) best] > -25.0f && v.spec[(size_t) best] < 0.0f, "the wet spectrum shows a 1 kHz tone at 1 kHz");
     }
     // 12. presets
     {

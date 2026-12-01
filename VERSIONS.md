@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.5.1 |
+| | | Temper | 2.6.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,10 +88,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.2.0 |
-| | | Vane | 1.0.0 |
-| | | Chantry | 1.1.0 |
-| | | Reckoner | 1.0.1 |
+| | | Prism | 2.3.0 |
+| | | Vane | 1.1.0 |
+| | | Chantry | 1.2.0 |
+| | | Reckoner | 1.1.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -104,6 +104,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Temper 2.6.0, Prism 2.3.0, Vane 1.1.0, Chantry 1.2.0, Reckoner 1.1.0: the family's dial in DARK, and Matterize's spectrum (2026-12-01; drawn on Linux)
+- **Dials:** in DARK all five now use the Rite plugins' dial (`SkSlate.h`, `riteDial`): a thin track with seven ticks round it, a glowing ember arc to the value with a bead at its tip, the value inside the ring, the name under it; a choice dial has a dot on each step and the word inside. The dial is bigger (the value box under it is gone). LIGHT keeps the cream dial
+- **Spectrum:** Reckoner (the input faint, the output a bright orange line over a gradient, behind the EQ hills) and Chantry (the wet sound, behind the line bars) draw the live spectrum exactly as Matterize does: 192 columns on a log axis from 25 Hz to 20 kHz, the loudest bin of each, a +3 dB per octave tilt, 0 dB at the top and -100 at the bottom, the same faint grid and "100 / 1k / 10k" under it. The analyser is `SkSpectrum.h` (plain C++: a 2048-point FFT every 512 samples in the engine; the lows are read between the bins so the line is smooth). It replaces Chantry's 32-band filterbank; Reckoner keeps its 32 bands for Carve
 
 ### Chantry 1.1.0: the spectrum of the wet sound behind the lines (2026-12-01; the engine tested offline (a 1 kHz tone lights the 939 Hz band of 32); the window drawn on Linux)
 - The engine measures the wet sound (the lines' output, before the mix) with a 32-band analyser (30 Hz to 16 kHz, 1/3 octave bands, 100 ms) and the window draws it as thin grey bars behind the line bars, low to high from left to right. The caption says which is which

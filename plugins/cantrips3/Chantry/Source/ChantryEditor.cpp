@@ -89,15 +89,32 @@ void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
         g.setColour (kTextDim.withAlpha (0.22f)); g.fillRect (area.getX() - 6.0f, Y (ms), area.getWidth() + 12.0f, 1.0f);
         g.setColour (kTextDim.withAlpha (0.85f)); g.drawText (juce::String ((int) ms), juce::Rectangle<float> (r.getX() + 4.0f, Y (ms) - 6.0f, 30.0f, 12.0f), juce::Justification::centredRight, false);
     }
-    // behind the lines: the spectrum of the wet sound (30 Hz to 16 kHz, left to right), many thin bars
-    if (haveView)
+    // behind the lines: the live spectrum of the wet sound, as Matterize draws it (25 Hz to 20 kHz across the screen, a bright line over a gradient)
     {
-        const float bw = area.getWidth() / 32.0f;
-        for (int b = 0; b < 32; ++b)
+        auto fx = [&] (double f) { return area.getX() + area.getWidth() * (float) (std::log (f / sk::SpecAnalyser::kFLo) / std::log (sk::SpecAnalyser::kFHi / sk::SpecAnalyser::kFLo)); };
+        for (double f : { 30.0, 50.0, 100.0, 200.0, 300.0, 500.0, 1000.0, 2000.0, 3000.0, 5000.0, 10000.0 })
         {
-            const float h = area.getHeight() * 0.92f * juce::jlimit (0.0f, 1.0f, (view.wetBands[(size_t) b] + 78.0f) / 78.0f);
-            g.setColour (juce::Colour (0xff7c869b).withAlpha (0.16f)); g.fillRect (area.getX() + bw * (float) b + bw * 0.2f, area.getBottom() - h, bw * 0.6f, h);
-            g.setColour (juce::Colour (0xffc4cbda).withAlpha (0.20f)); g.fillRect (area.getX() + bw * (float) b + bw * 0.2f, area.getBottom() - h, bw * 0.6f, 1.5f);
+            g.setColour (juce::Colours::white.withAlpha ((f == 100.0 || f == 1000.0 || f == 10000.0) ? 0.09f : 0.04f));
+            g.drawLine (fx (f), area.getY(), fx (f), area.getBottom(), 1.0f);
+        }
+        g.setFont (mono (9.0f)); g.setColour (kTextDim.withAlpha (0.8f));
+        for (auto m : { std::pair<double, const char*> { 100.0, "100" }, { 1000.0, "1k" }, { 10000.0, "10k" } })
+            g.drawText (m.second, juce::Rectangle<float> (fx (m.first) - 20.0f, area.getBottom() + 3.0f, 40.0f, 12.0f), juce::Justification::centred, false);
+        if (haveView)
+        {
+            auto colY = [&] (float db) { return area.getBottom() - juce::jlimit (0.0f, 1.0f, (db + 100.0f) / 92.0f) * area.getHeight(); };
+            juce::Path line;
+            for (int c = 0; c < sk::SpecAnalyser::kCols; ++c)
+            {
+                const float x = fx (sk::SpecAnalyser::colHz (c)), y = colY (view.spec[(size_t) c]);
+                if (c == 0) line.startNewSubPath (x, y); else line.lineTo (x, y);
+            }
+            const float x0 = fx (sk::SpecAnalyser::colHz (0)), x1 = fx (sk::SpecAnalyser::colHz (sk::SpecAnalyser::kCols - 1));
+            juce::Path fill (line); fill.lineTo (x1, area.getBottom()); fill.lineTo (x0, area.getBottom()); fill.closeSubPath();
+            const auto orange = dark ? sk::slate::emberHi : kLit;
+            g.setGradientFill (juce::ColourGradient (orange.withAlpha (0.34f), 0.0f, area.getY(), orange.withAlpha (0.02f), 0.0f, area.getBottom(), false));
+            g.fillPath (fill);
+            g.setColour (orange); g.strokePath (line, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
         }
     }
     float longest = 0.0f;
@@ -127,7 +144,7 @@ void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
                             : rg == 3 ? "CHOIR  " + juce::String (typed.getParam (pFeedback) > 0.0f ? "FEEDBACK " : "FEEDBACK ") + juce::String (juce::roundToInt (typed.getParam (pFeedback))) + " %"
                             : "FEEDBACK " + juce::String (juce::roundToInt (typed.getParam (pFeedback))) + " %";
     g.drawText (info + "     LINES " + juce::String (haveView ? view.lines : 3.0f, 1), r.withTrimmedTop (r.getHeight() - 22.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
-    g.drawText ("LINES: LENGTH = DELAY, CAP = NOTE   GREY: THE WET SOUND, LOW TO HIGH", r.withTrimmedTop (r.getHeight() - 22.0f).reduced (12.0f, 0.0f), juce::Justification::centredRight, false);
+    g.drawText ("BARS: LENGTH = DELAY, CAP = NOTE   LINE: THE WET SOUND, LOW TO HIGH", r.withTrimmedTop (r.getHeight() - 22.0f).reduced (12.0f, 0.0f), juce::Justification::centredRight, false);
     if (dark) sk::slate::cracks (g, r);
 }
 

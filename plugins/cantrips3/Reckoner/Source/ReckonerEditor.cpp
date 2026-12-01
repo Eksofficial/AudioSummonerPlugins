@@ -163,35 +163,46 @@ void ReckonerConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> sc
 {
     const auto lit = dark ? sk::slate::emberHi : kLit;
     const auto r = scr.withTrimmedTop (24.0f).withTrimmedBottom (34.0f).reduced (14.0f, 0.0f);
-    // the frequencies along the top, and faint lines down the screen
-    g.setFont (mono (8.5f, false));
-    for (double f : { 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0 })
+    // the grid, as Matterize draws it: faint lines at the frequencies and four across, the numbers under the plot
+    for (double f : { 30.0, 50.0, 100.0, 200.0, 300.0, 500.0, 1000.0, 2000.0, 3000.0, 5000.0, 10000.0 })
     {
-        const float x = xOf (r, f); g.setColour (kTextDim.withAlpha (0.16f)); g.fillRect (x, scr.getY() + 18.0f, 1.0f, scr.getHeight() - 52.0f);
-        g.setColour (kTextDim.withAlpha (0.75f)); g.drawText (f >= 1000.0 ? juce::String ((int) (f / 1000.0)) + "K" : juce::String ((int) f), juce::Rectangle<float> (x - 16.0f, scr.getY() + 5.0f, 32.0f, 11.0f), juce::Justification::centred, false);
+        g.setColour (juce::Colours::white.withAlpha ((f == 100.0 || f == 1000.0 || f == 10000.0) ? 0.09f : 0.04f));
+        g.drawLine (xOf (r, f), r.getY(), xOf (r, f), r.getBottom(), 1.0f);
     }
+    for (int i = 0; i <= 4; ++i) { g.setColour (juce::Colours::white.withAlpha (0.04f)); g.drawLine (r.getX(), r.getY() + r.getHeight() * (float) i / 4.0f, r.getRight(), r.getY() + r.getHeight() * (float) i / 4.0f, 1.0f); }
+    g.setFont (mono (9.0f)); g.setColour (kTextDim.withAlpha (0.8f));
+    for (auto m : { std::pair<double, const char*> { 100.0, "100" }, { 1000.0, "1k" }, { 10000.0, "10k" } })
+        g.drawText (m.second, juce::Rectangle<float> (xOf (r, m.first) - 20.0f, r.getBottom() + 3.0f, 40.0f, 12.0f), juce::Justification::centred, false);
     const float mid = yOf (r, 0.0);
-    g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect (r.getX(), mid, r.getWidth(), 1.0f);
-    // what the sound is doing: jagged grey bars (before: dim; after: lighter)
+    // the live spectrum, as Matterize draws it: the input faint, the output a bright line over a gradient (0 dB at the top, -100 at the bottom)
     if (haveView)
     {
-        const float bw = r.getWidth() / (float) Dsp::kBands;
-        for (int pass = 0; pass < 2; ++pass)
-            for (int i = 0; i < Dsp::kBands; ++i)
+        auto colY = [&] (float db) { return r.getBottom() - juce::jlimit (0.0f, 1.0f, (db + 100.0f) / 92.0f) * r.getHeight(); };
+        auto build = [&] (const std::array<float, sk::SpecAnalyser::kCols>& cols, juce::Path& p)
+        {
+            for (int c = 0; c < sk::SpecAnalyser::kCols; ++c)
             {
-                const auto& arr = pass == 0 ? view.inBands : view.outBands;
-                const float h = r.getHeight() * 0.62f * juce::jlimit (0.0f, 1.0f, (arr[(size_t) i] + 84.0f) / 84.0f);
-                const float x = xOf (r, Dsp::bandHz (i));
-                g.setColour ((pass == 0 ? juce::Colour (0xff8a909a) : juce::Colour (0xffc4c9d2)).withAlpha (pass == 0 ? 0.13f : 0.20f));
-                g.fillRect (x - bw * 0.16f, r.getBottom() - h, bw * 0.32f, h);
+                const float x = xOf (r, sk::SpecAnalyser::colHz (c)), y = colY (cols[(size_t) c]);
+                if (c == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
             }
+        };
+        const float x0 = xOf (r, sk::SpecAnalyser::colHz (0)), x1 = xOf (r, sk::SpecAnalyser::colHz (sk::SpecAnalyser::kCols - 1));
+        juce::Path inLine, outLine; build (view.specIn, inLine); build (view.specOut, outLine);
+        juce::Path inFill (inLine); inFill.lineTo (x1, r.getBottom()); inFill.lineTo (x0, r.getBottom()); inFill.closeSubPath();
+        g.setColour (juce::Colours::white.withAlpha (0.07f)); g.fillPath (inFill);
+        g.setColour (juce::Colours::white.withAlpha (0.20f)); g.strokePath (inLine, juce::PathStrokeType (1.0f));
+        juce::Path outFill (outLine); outFill.lineTo (x1, r.getBottom()); outFill.lineTo (x0, r.getBottom()); outFill.closeSubPath();
+        const auto orange = dark ? sk::slate::emberHi : kLit;
+        g.setGradientFill (juce::ColourGradient (orange.withAlpha (0.34f), 0.0f, r.getY(), orange.withAlpha (0.02f), 0.0f, r.getBottom(), false));
+        g.fillPath (outFill);
+        g.setColour (orange); g.strokePath (outLine, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
         if (view.carveLive)                                                   // Carve: what the other track plays (blue ticks) and what is taken off (red)
             for (int i = 0; i < 8; ++i)
             {
-                const float x0 = xOf (r, Dsp::bandHz (i * 4)), x1 = xOf (r, Dsp::bandHz (i * 4 + 3));
+                const float cx0 = xOf (r, Dsp::bandHz (i * 4)), cx1 = xOf (r, Dsp::bandHz (i * 4 + 3));
                 const float h = r.getHeight() * 0.62f * juce::jlimit (0.0f, 1.0f, (view.partner[(size_t) i] + 84.0f) / 84.0f);
-                g.setColour (juce::Colour (0xff6fb5ff).withAlpha (0.45f)); g.fillRect (juce::Rectangle<float> (x0, r.getBottom() - h, x1 - x0, 2.0f));
-                if (view.carveCut[(size_t) i] > 0.3f) { g.setColour (kRed.withAlpha (0.85f)); g.fillRect (x0, r.getBottom() - 3.0f, x1 - x0, 3.0f); }
+                g.setColour (juce::Colour (0xff6fb5ff).withAlpha (0.45f)); g.fillRect (juce::Rectangle<float> (cx0, r.getBottom() - h, cx1 - cx0, 2.0f));
+                if (view.carveCut[(size_t) i] > 0.3f) { g.setColour (kRed.withAlpha (0.85f)); g.fillRect (cx0, r.getBottom() - 3.0f, cx1 - cx0, 3.0f); }
             }
     }
     // each node as a soft hill of its own colour (a boost rises above the middle line, a cut sinks below it), glowing

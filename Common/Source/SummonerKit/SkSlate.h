@@ -259,6 +259,47 @@ namespace sk::slate
         g.drawText (text.toUpperCase(), face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
     }
 
+    // the family's dial (the Rite plugins'): a thin track with seven ticks round it, a glowing ember arc to the value with a bead at its tip, the value in the
+    // middle (a choice: a dot on each step and the word). R is the radius of the ring; the ticks reach R + 7, the dark disc behind R + 5.
+    inline void riteDial (juce::Graphics& g, juce::Point<float> c, float R, float norm, const juce::String& text, bool choice, int nChoices, int cur)
+    {
+        const float from = -juce::MathConstants<float>::pi * 0.75f, to = juce::MathConstants<float>::pi * 0.75f;
+        auto pt = [&] (float r, float a) { return juce::Point<float> (c.x + std::sin (a) * r, c.y - std::cos (a) * r); };
+        auto arc = [&] (float a0, float a1, juce::Colour col, float w)
+        {
+            juce::Path p; p.addCentredArc (c.x, c.y, R, R, 0.0f, a0, a1, true);
+            g.setColour (col); g.strokePath (p, juce::PathStrokeType (w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        };
+        g.setColour (bg.withAlpha (0.88f)); g.fillEllipse (c.x - R - 5.0f, c.y - R - 5.0f, (R + 5.0f) * 2.0f, (R + 5.0f) * 2.0f);
+        halo (g, c, R * 1.7f, glow, 0.10f);
+        arc (from, to, line, 1.8f);
+        for (int t = 0; t <= 6; ++t)
+        {
+            const float a = from + (to - from) * (float) t / 6.0f; const auto p0 = pt (R + 4.0f, a), p1 = pt (R + 7.0f, a);
+            g.setColour (line.withAlpha (0.9f)); g.drawLine (p0.x, p0.y, p1.x, p1.y, 1.0f);
+        }
+        if (choice)
+        {
+            const int n = std::max (2, nChoices);
+            for (int i = 0; i < n; ++i)
+            {
+                const auto q = pt (R, from + (to - from) * (float) i / (float) (n - 1)); const float rr = i == cur ? 3.2f : 1.8f;
+                g.setColour (i == cur ? emberHi : line); g.fillEllipse (q.x - rr, q.y - rr, rr * 2.0f, rr * 2.0f);
+            }
+        }
+        else
+        {
+            const float a1 = from + (to - from) * norm;
+            if (norm > 0.003f) { arc (from, a1, ember.withAlpha (0.55f), 5.0f); arc (from, a1, emberHi, 2.2f); }
+            const auto tip = pt (R, a1);
+            halo (g, tip, 9.0f, glow, 0.7f);
+            g.setColour (juce::Colour (0xffefe3cf)); g.fillEllipse (tip.x - 2.6f, tip.y - 2.6f, 5.2f, 5.2f);
+        }
+        g.setColour (juce::Colour (0xffefe3cf).withAlpha (0.92f));
+        if (choice) { g.setFont (font (9.5f)); g.drawFittedText (text.toUpperCase(), juce::Rectangle<float> (c.x - R * 0.95f, c.y - 11.0f, R * 1.9f, 22.0f).toNearestInt(), juce::Justification::centred, 2, 0.7f); }
+        else { g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), text.length() > 6 ? 8.5f : 10.0f, juce::Font::bold))); g.drawText (text, juce::Rectangle<float> (c.x - R * 1.0f, c.y - 7.0f, R * 2.0f, 14.0f), juce::Justification::centred, false); }
+    }
+
     // a dial: a thin track, an ember arc, a charcoal cap with a lit pointer
     inline void dial (juce::Graphics& g, juce::Point<float> c, float R, float n)
     {

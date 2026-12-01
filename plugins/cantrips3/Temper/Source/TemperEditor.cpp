@@ -100,14 +100,14 @@ namespace tcon
     void Dial::paint (juce::Graphics& g)
     {
         const auto b = getLocalBounds().toFloat();
-        const float valueH = 14.0f, labelH = 11.0f;
+        const float valueH = darkSkin ? 0.0f : 14.0f, labelH = 11.0f;
         const float s = juce::jmin (b.getWidth(), b.getHeight() - valueH - labelH - 2.0f);
         const juce::Rectangle<float> kb = juce::Rectangle<float> (s, s).withCentre ({ b.getCentreX(), b.getY() + s * 0.5f });
         const float cx = kb.getCentreX(), cy = kb.getCentreY(), R = s * 0.5f;
         const float n = norm();
         auto dir = [] (float t) { const float a = juce::degreesToRadians (-135.0f + 270.0f * t); return juce::Point<float> (std::sin (a), -std::cos (a)); };
         const float ringR = R * 0.80f, ringW = R * 0.17f, capR = R * 0.62f;
-        if (darkSkin) sk::slate::dial (g, { cx, cy }, R, n);
+        if (darkSkin) { const auto& pi = proc.info (index); sk::slate::riteDial (g, { cx, cy }, R - 8.0f, n, skc::formatValue (pi, proc.getParam (index)), pi.kind == 2, pi.numChoices, juce::roundToInt (proc.getParam (index))); }
         else
         {
         // slate ticks: top and the two ends of the sweep
@@ -146,13 +146,14 @@ namespace tcon
             const float lw = sk::slate::font (9.5f).withExtraKerningFactor (0.1f).getStringWidthFloat (label.toUpperCase());
             const float rx = b.getCentreX() - lw * 0.5f - 7.0f;
             if (rx > 3.0f) sk::slate::rune (g, { rx, kb.getBottom() + 1.0f + labelH * 0.5f }, (int) label.hashCode() & 0x7fffffff, 0.45f, sk::slate::ember.withAlpha (0.6f));
-            const auto tip = juce::Point<float> (cx + std::sin (juce::degreesToRadians (135.0f)) * R * 0.95f, cy - std::cos (juce::degreesToRadians (135.0f)) * R * 0.95f);
+            const auto tip = juce::Point<float> (cx + std::sin (juce::degreesToRadians (135.0f)) * (R - 8.0f), cy - std::cos (juce::degreesToRadians (135.0f)) * (R - 8.0f));
             for (const auto& ru : runes)
             {
                 const float u = ru.t / ru.life;
                 sk::slate::rune (g, { tip.x + ru.dx * u * 9.0f, tip.y - u * 20.0f }, ru.glyph, 0.55f, sk::slate::emberHi.withAlpha (0.7f * std::sin (juce::MathConstants<float>::pi * u)));
             }
         }
+        if (darkSkin) return;                                                  // the Rite dial has its value inside the ring
         const float vw = juce::jmin (b.getWidth(), 66.0f);
         const juce::Rectangle<float> vr (b.getCentreX() - vw * 0.5f, b.getBottom() - valueH, vw, valueH);
         g.setColour (kScreen); g.fillRoundedRectangle (vr, 3.0f);

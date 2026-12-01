@@ -15,6 +15,7 @@
 
 #include "SkDsp.h"
 #include "SkMeter.h"
+#include "SkSpectrum.h"
 #include "SkSpatial.h"
 #include "ReckonerParams.h"
 #include "ReckonerLink.h"
@@ -79,6 +80,7 @@ namespace rkn
         struct View
         {
             std::array<float, kBands> inBands {}, outBands {};     // dB, 0 = a full-scale sine
+            std::array<float, sk::SpecAnalyser::kCols> specIn {}, specOut {};   // the live spectrum, as Matterize draws it (SkSpectrum.h)
             std::array<float, kNodes> nodeLevel {}, nodeOffset {}; // each node's band level (dB) and what its dynamic adds now (dB)
             std::array<float, 8> carveCut {}, partner {}, own {};  // Carve: what is taken off each band (dB), what the other instance sends, what this one measures
             float gr = 0.0f, inLevel = 0.0f, outLevel = 0.0f, lufs = -70.0f;
@@ -114,7 +116,7 @@ namespace rkn
             for (int b = 0; b < kBands; ++b) for (int c = 0; c < 2; ++c) { an[(size_t) c][(size_t) b].c = bandpass (sr, bandHz (b), 4.2); an[(size_t) c][(size_t) b].reset(); pw[(size_t) c][(size_t) b] = 0.0; }
             for (int k = 0; k < kNodes; ++k) { det[(size_t) k].c = bandpass (sr, 1000.0, 1.0); det[(size_t) k].reset(); }
             for (auto& l : lim) l.prepare (sr, 1.5, 80.0, true);
-            meter.prepare (sr);
+            meter.prepare (sr); specIn.prepare (sr); specOut.prepare (sr);
             kPow = 1.0 - std::exp (-1.0 / (0.1 * sr));
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
             cached = false; snapped = false;
@@ -129,7 +131,7 @@ namespace rkn
             for (auto& ch : pw) for (auto& v : ch) v = 0.0;
             for (auto& b : det) b.reset();
             for (auto& l : lim) l.reset();
-            meter.reset();
+            meter.reset(); specIn.reset(); specOut.reset();
             grS = 0.0; grPrev = 0.0; tick = 0; for (auto& v : nodeEnv) v = 0.0; for (auto& v : nodeOff) v = 0.0; for (auto& v : cutNow) v = 0.0; for (auto& v : cutWant) v = 0.0;
             inPk = outPk = 0.0;
         }
@@ -159,6 +161,7 @@ namespace rkn
         void fillView (View& v) const
         {
             for (int b = 0; b < kBands; ++b) { v.inBands[(size_t) b] = (float) bandDb (0, b); v.outBands[(size_t) b] = (float) bandDb (1, b); }
+            v.specIn = specIn.cols(); v.specOut = specOut.cols();
             for (int k = 0; k < kNodes; ++k) { v.nodeLevel[(size_t) k] = (float) nodeEnv[k]; v.nodeOffset[(size_t) k] = (float) nodeOff[k]; }
             for (int i = 0; i < 8; ++i) { v.carveCut[(size_t) i] = (float) cutNow[i]; v.partner[(size_t) i] = (float) partnerDb[i]; v.own[(size_t) i] = (float) ownDb[i]; }
             v.gr = (float) grS; v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.lufs = (float) meter.momentary(); v.carveLive = linkOn;
@@ -173,7 +176,7 @@ namespace rkn
             inPk = std::max (inPk * 0.9997, std::max (std::abs (inL), std::abs (inR)));
             // the analyser, and the node detectors, hear the input
             const double mi = 0.5 * (inL + inR);
-            analyse (0, mi);
+            analyse (0, mi); specIn.push (mi);
             const double dry[2] = { inL, inR };
             if (order == 0) { eqStage (x, mi); compStage (x); }
             else { compStage (x); eqStage (x, mi); }
@@ -182,7 +185,7 @@ namespace rkn
             (void) dry;
             lim[0].process (x[0], x[1], x[0], x[1]);
             if (! std::isfinite (x[0]) || ! std::isfinite (x[1])) { x[0] = x[1] = 0.0; reset(); }
-            analyse (1, 0.5 * (x[0] + x[1]));
+            analyse (1, 0.5 * (x[0] + x[1])); specOut.push (0.5 * (x[0] + x[1]));
             meter.process (x[0], x[1]);
             outPk = std::max (outPk * 0.9997, std::max (std::abs (x[0]), std::abs (x[1])));
             out[0] = x[0]; out[1] = x[1];
@@ -327,6 +330,7 @@ namespace rkn
         double detPow[kNodes] {}, nodeEnv[kNodes] {}, nodeOff[kNodes] {}, cutNow[8] {}, cutWant[8] {}, ownDb[8] {}, partnerDb[8] {};
         std::array<sk::Limiter, 1> lim;
         sk::LoudMeter meter;
+        sk::SpecAnalyser specIn, specOut;
         std::shared_ptr<Link> link;
     };
 }
