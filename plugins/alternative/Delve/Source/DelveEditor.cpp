@@ -383,10 +383,10 @@ DelveEditor::DelveEditor (DelveProcessor& p)
     }
     {
         auto d = std::make_unique<sk::rite::DragSet>();
-        d->readyText = "DRAG TO DAW";
-        d->busyText = "RENDERING...";
+        d->readyText = "DRAG OUT";
+        d->busyText = "WAIT...";
         d->files = [this] { return set.files(); };
-        d->busy = [this] { return set.busy(); };
+        d->busy = [this] { return renderTicks > 0 && set.busy(); };   // (set.busy() is also true before the first render)
         d->onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
         d->setTooltip ("Drag the files into your DAW or game project: for the place you are in, the Calm, Tense, Combat and bed-only loops (all the same length, so a game can crossfade between them) and the eight one-shots. Stereo files. Right-click to save a copy.");
         plate (std::move (d), { 106, 178, 94, 26 });
@@ -466,13 +466,13 @@ DelveEditor::DelveEditor (DelveProcessor& p)
         row (loc, pRise, "Tension rise");
         row (loc, pFall, "Tension fall");
         row (loc, pAfter, "Aftermath");
-        row (loc, pBpm, "Combat tempo");
+        row (loc, pBpm, "Tempo");
         row (loc, pCombatLevel, "Combat level");
         row (loc, pDuck, "Duck");
 
         wideCard (loc, "VI THE OUTPUT", "and the level", art (5));
         row (loc, pSeed, "Seed");
-        row (loc, pOneLevel, "One-shot level");
+        row (loc, pOneLevel, "Shot level");
         row (loc, pWidth, "Width");
         row (loc, pDry, "Dry");
         row (loc, pOutput, "Output");

@@ -87,7 +87,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Starchaser | 1.0.0 |
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
-| | | Delve | 1.1.0 |
+| | | Delve | 1.1.1 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -100,6 +100,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+- **Delve 1.1.1** (2026-12-01): the window compiled with JUCE 8.0.6 on the first try and was drawn on Linux (1035 x 718; the only layout notes are the usual one-pixel overlaps of each card's picture with its first row). Fixes from the picture: the drag chip no longer says RENDERING before anything was rendered (it reads DRAG OUT), two row labels no longer truncate (Shot level, Tempo). Still not built as a VST3 for a DAW and not heard; the map has not been used with a mouse.
 - **Delve 1.1.0** (2026-12-01): the chimes and the Toll pad use Bell of Silence's bell: eight inharmonic partials (a hum an octave under the strike note), each with its own decay (the highest die first), a felt roll-off on the high partials and a soft 3 ms strike, with the decay shortening for higher notes. Chimes are lower (150 to 900 Hz) and duller than before; the toll is 196 Hz like Bell of Silence's. Tested offline only; not heard.
 
 ### Delve 1.0.0: new (2026-12-01; engine tested offline on synthetic sound; the processor and window are NOT compiled (no JUCE here); not built for a DAW; not heard)
