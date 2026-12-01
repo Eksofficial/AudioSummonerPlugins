@@ -1,0 +1,154 @@
+#pragma once
+
+// Reckoner parameter table and presets: a six-node EQ with a dynamic amount on every node, a compressor with a Punch/Body character, Carve (duck the bands
+// another instance is using) and a House Curve for batch exports (the first sound is the reference for all the others).
+
+#include "SkParams.h"
+#include <vector>
+
+namespace rkn
+{
+    inline const char* const kModeNames[3]   = { "Stereo", "Mid", "Side" };
+    inline const char* const kOrderNames[2]  = { "EQ > Comp", "Comp > EQ" };
+    inline const char* const kCarveNames[3]  = { "Off", "Send", "Receive" };
+    inline const char* const kSlotNames[8]   = { "A", "B", "C", "D", "E", "F", "G", "H" };
+    inline const char* const kNodeNames[6]   = { "Low Shelf", "Bell 1", "Bell 2", "Bell 3", "Bell 4", "High Shelf" };
+    constexpr int kNodes = 6;
+
+    // node k: frequency, gain, Q, dynamic
+    constexpr int pNodeBase = 0;
+    constexpr int pF (int k) { return pNodeBase + k * 4; }
+    constexpr int pG (int k) { return pNodeBase + k * 4 + 1; }
+    constexpr int pQ (int k) { return pNodeBase + k * 4 + 2; }
+    constexpr int pD (int k) { return pNodeBase + k * 4 + 3; }
+
+    enum ParamIndex
+    {
+        pHP = kNodes * 4, pLP, pEqMode, pDynThresh,
+        pCompThresh, pRatio, pAttack, pRelease, pKnee, pCharacter, pScHP, pCompMix, pMakeup, pAuto, pOrder, pCompOn,
+        pCarveMode, pCarveSlot, pCarveDepth,
+        pConform, pConformAmt, pMatch,
+        pOutput, pCeiling,
+        kNumParams
+    };
+
+    inline const sk::ParamInfo kParams[kNumParams] =
+    {
+        sk::cont   ("f0", "Low Shelf Freq", 20.0f, 20000.0f, 1.0f, 90.0f, 0, "Hz", 1000.0f),
+        sk::cont   ("g0", "Low Shelf Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("q0", "Low Shelf Q", 0.3f, 8.0f, 0.01f, 0.7f, 2, "", 1.0f),
+        sk::cont   ("d0", "Low Shelf Dynamic", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("f1", "Bell 1 Freq", 20.0f, 20000.0f, 1.0f, 250.0f, 0, "Hz", 1000.0f),
+        sk::cont   ("g1", "Bell 1 Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("q1", "Bell 1 Q", 0.3f, 8.0f, 0.01f, 1.0f, 2, "", 1.0f),
+        sk::cont   ("d1", "Bell 1 Dynamic", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("f2", "Bell 2 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f),
+        sk::cont   ("g2", "Bell 2 Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("q2", "Bell 2 Q", 0.3f, 8.0f, 0.01f, 1.0f, 2, "", 1.0f),
+        sk::cont   ("d2", "Bell 2 Dynamic", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("f3", "Bell 3 Freq", 20.0f, 20000.0f, 1.0f, 3500.0f, 0, "Hz", 1000.0f),
+        sk::cont   ("g3", "Bell 3 Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("q3", "Bell 3 Q", 0.3f, 8.0f, 0.01f, 1.0f, 2, "", 1.0f),
+        sk::cont   ("d3", "Bell 3 Dynamic", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("f4", "Bell 4 Freq", 20.0f, 20000.0f, 1.0f, 7500.0f, 0, "Hz", 1000.0f),
+        sk::cont   ("g4", "Bell 4 Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("q4", "Bell 4 Q", 0.3f, 8.0f, 0.01f, 1.0f, 2, "", 1.0f),
+        sk::cont   ("d4", "Bell 4 Dynamic", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("f5", "High Shelf Freq", 20.0f, 20000.0f, 1.0f, 11000.0f, 0, "Hz", 1000.0f),
+        sk::cont   ("g5", "High Shelf Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("q5", "High Shelf Q", 0.3f, 8.0f, 0.01f, 0.7f, 2, "", 1.0f),
+        sk::cont   ("d5", "High Shelf Dynamic", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("hp",         "High Pass",     20.0f, 500.0f, 1.0f, 20.0f, 0, "Hz", 80.0f),
+        sk::cont   ("lp",         "Low Pass",      2000.0f, 20000.0f, 1.0f, 20000.0f, 0, "Hz", 8000.0f),
+        sk::choice ("eqmode",     "EQ Applies To", kModeNames, 0),
+        sk::cont   ("dynthresh",  "Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
+        sk::cont   ("thresh",     "Threshold",     -48.0f, 0.0f, 0.1f, -18.0f, 1, "dB"),
+        sk::cont   ("ratio",      "Ratio",         1.0f, 20.0f, 0.1f, 2.0f, 1, ":1", 4.0f),
+        sk::cont   ("attack",     "Attack",        0.1f, 100.0f, 0.1f, 15.0f, 1, "ms", 10.0f),
+        sk::cont   ("release",    "Release",       10.0f, 1000.0f, 1.0f, 150.0f, 0, "ms", 150.0f),
+        sk::cont   ("knee",       "Knee",          0.0f, 24.0f, 0.1f, 6.0f, 1, "dB"),
+        sk::cont   ("character",  "Character",     0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont   ("schp",       "Sidechain HP",  20.0f, 500.0f, 1.0f, 60.0f, 0, "Hz", 100.0f),
+        sk::cont   ("compmix",    "Comp Mix",      0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("makeup",     "Makeup",        -12.0f, 24.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::toggle ("auto",       "Auto Makeup",   true),
+        sk::choice ("order",      "Order",         kOrderNames, 0),
+        sk::toggle ("compon",     "Compressor",    true),
+        sk::choice ("carvemode",  "Carve",         kCarveNames, 0),
+        sk::choice ("carveslot",  "Carve Channel", kSlotNames, 0),
+        sk::cont   ("carvedepth", "Carve Depth",   0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::toggle ("conform",    "House Curve",   false),
+        sk::cont   ("conformamt", "House Curve Amount", 0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::toggle ("match",      "Match Loudness", true),
+        sk::cont   ("output",     "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("ceiling",    "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+    };
+
+    inline const std::vector<sk::Preset>& presets()
+    {
+        static const std::vector<sk::Preset> p =
+        {
+            { "Neutral",             {} },
+            { "Clean Low End",       { { pHP, 35 }, { pG (0), -2.0f }, { pF (0), 120 }, { pG (1), -2.5f }, { pF (1), 280 }, { pQ (1), 1.2f } } },
+            { "Warm Up",             { { pG (0), 2.5f }, { pF (0), 110 }, { pG (5), 1.5f }, { pF (5), 9000 }, { pCompThresh, -20 }, { pRatio, 2.5f }, { pCharacter, 20 } } },
+            { "Vocal Presence",      { { pHP, 90 }, { pG (1), -2.0f }, { pF (1), 300 }, { pG (3), 2.5f }, { pF (3), 3200 }, { pQ (3), 0.9f }, { pG (5), 2.0f }, { pF (5), 11000 },
+                                       { pCompThresh, -22 }, { pRatio, 3 }, { pAttack, 12 }, { pRelease, 120 } } },
+            { "De-Harsh (Dynamic)",  { { pG (3), -4.0f }, { pF (3), 3500 }, { pQ (3), 1.6f }, { pD (3), -80 }, { pDynThresh, -28 } } },
+            { "De-Mud (Dynamic)",    { { pG (1), -3.0f }, { pF (1), 260 }, { pQ (1), 1.2f }, { pD (1), -80 }, { pDynThresh, -26 } } },
+            { "Drum Punch",          { { pG (0), 3.0f }, { pF (0), 70 }, { pG (2), -2.0f }, { pF (2), 450 }, { pG (4), 2.0f }, { pF (4), 5500 },
+                                       { pCompThresh, -16 }, { pRatio, 4 }, { pAttack, 30 }, { pRelease, 90 }, { pCharacter, 70 }, { pAuto, 1 } } },
+            { "Glue Bus",            { { pCompThresh, -14 }, { pRatio, 2 }, { pAttack, 30 }, { pRelease, 200 }, { pKnee, 12 }, { pCharacter, 40 }, { pCompMix, 100 } } },
+            { "Parallel Squash",     { { pCompThresh, -30 }, { pRatio, 10 }, { pAttack, 3 }, { pRelease, 80 }, { pCharacter, 60 }, { pCompMix, 35 }, { pAuto, 1 } } },
+            { "Dialogue Levelling",  { { pHP, 80 }, { pCompThresh, -26 }, { pRatio, 3.5f }, { pAttack, 8 }, { pRelease, 160 }, { pKnee, 10 }, { pScHP, 120 }, { pG (3), 1.5f }, { pF (3), 2800 } } },
+            { "Impact Weight",       { { pG (0), 4.0f }, { pF (0), 55 }, { pQ (0), 0.9f }, { pG (1), -2.0f }, { pF (1), 220 }, { pCompThresh, -12 }, { pRatio, 3 }, { pAttack, 25 }, { pRelease, 100 } } },
+            { "Foley Clean",         { { pHP, 60 }, { pG (4), 1.5f }, { pF (4), 6500 }, { pLP, 17000 }, { pCompThresh, -24 }, { pRatio, 2.5f }, { pAttack, 5 }, { pRelease, 110 } } },
+            { "Mid Only Brighten",   { { pEqMode, 1 }, { pG (5), 3.0f }, { pF (5), 8000 }, { pG (3), 1.5f }, { pF (3), 4000 } } },
+            { "Side Only Air",       { { pEqMode, 2 }, { pG (5), 3.5f }, { pF (5), 10000 }, { pG (0), -3.0f }, { pF (0), 140 } } },
+            { "Telephone",           { { pHP, 320 }, { pLP, 3400 }, { pG (2), 3.0f }, { pF (2), 1500 }, { pCompThresh, -20 }, { pRatio, 4 } } },
+            { "Carve For Voice",     { { pCarveMode, 2 }, { pCarveDepth, 60 } } },
+            { "Send To Carve",       { { pCarveMode, 1 } } },
+            { "House Curve Batch",   { { pConform, 1 }, { pConformAmt, 70 }, { pMatch, 1 } } },
+        };
+        return p;
+    }
+
+    inline const char* help (int i)
+    {
+        if (i < kNodes * 4)
+        {
+            static const char* const kind[4] = { "The frequency of this node. The first is a low shelf (it lifts or cuts everything below), the last a high shelf, the four between are bells.",
+                                                  "How much this node lifts or cuts, in dB.",
+                                                  "How narrow a bell is (a higher number is narrower), or how steep a shelf is.",
+                                                  "Makes this node dynamic: negative cuts its gain more the louder this band gets (a de-esser or de-mud), positive lifts it. 0 is a plain EQ node." };
+            return kind[i % 4];
+        }
+        switch (i)
+        {
+            case pHP:         return "A high-pass filter (12 dB per octave). All the way down is off.";
+            case pLP:         return "A low-pass filter (12 dB per octave). All the way up is off.";
+            case pEqMode:     return "What the EQ works on: both channels, only the middle (what is in both) or only the sides (what is different).";
+            case pDynThresh:  return "How loud a band has to be before its dynamic nodes start to move.";
+            case pCompThresh: return "The level above which the compressor turns the sound down.";
+            case pRatio:      return "How hard it turns down: 2 means every 2 dB over the threshold comes out as 1 dB.";
+            case pAttack:     return "How fast it clamps down on a loud sound. Slow lets the start of a hit through.";
+            case pRelease:    return "How fast it lets go.";
+            case pKnee:       return "How gently it starts to compress around the threshold.";
+            case pCharacter:  return "0 listens to the input (smooth, modern, exact). 100 listens to its own output (the feedback of an old compressor: it breathes and punches). In between blends them.";
+            case pScHP:       return "The compressor listens with this high-pass on, so low notes do not make it pump.";
+            case pCompMix:    return "Dry to compressed: below 100 it is parallel compression.";
+            case pMakeup:     return "Gain added after the compressor (on top of Auto Makeup when that is on).";
+            case pAuto:       return "Adds back about half of what the compressor takes off.";
+            case pOrder:      return "Whether the EQ comes before the compressor or after it.";
+            case pCompOn:     return "Switch the compressor off.";
+            case pCarveMode:  return "Carve ducks the bands another instance of Reckoner is using. Send: this track's spectrum goes out on the channel. Receive: this track gets out of the way of what is sent on the channel.";
+            case pCarveSlot:  return "The channel (A to H) that Send and Receive use. Instances on the same computer and with the same letter talk to each other.";
+            case pCarveDepth: return "How far a band is turned down where the other track is louder than this one.";
+            case pConform:    return "House Curve: when you render a batch of dropped files, the first one is the reference and every other file is matched to its spectrum (a gentle, smooth EQ) and its loudness.";
+            case pConformAmt: return "How far the other files are pulled towards the reference's spectrum (at most 8 dB at any band).";
+            case pMatch:      return "Also match each file's loudness to the reference's.";
+            case pOutput:     return "Output level.";
+            case pCeiling:    return "Maximum output level (look-ahead limiter).";
+            default:          return "";
+        }
+    }
+}

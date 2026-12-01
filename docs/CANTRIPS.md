@@ -723,3 +723,7 @@ A surround filter. Conflagration's Filter (`SkMeridian.h`: OTA, Ladder, Comb, Fo
 
 ## Chantry (cantrips3, 2026-12-01)
 Chorus, flanger, comb, choir and reverb in one bank of up to sixteen delay lines (`ChantryDsp.h`). Density morphs the count, the lengths (log interpolation between five keyframes: Flange, Chorus, Comb, Choir, Room), the feedback (each line on its own, signed, at the low end; a Householder matrix with the lengths' own decay gains, RT60 from Decay, at the top) and the mixing. Tune: a line's length becomes `period x round (length / period)` for the note its step of the scale gives (blended in log domain by Tune). Window: `SkConsole.h`; tests `tests/t_chn.cpp`.
+
+
+## Reckoner (cantrips3, 2026-12-01)
+A six-node EQ (each node can be dynamic; Stereo, Mid or Side) and a compressor with a Character that blends a feed-forward detector with a feedback one (`ReckonerDsp.h`). Carve: eight bands ducked where another instance on the same channel is louder, through a shared memory block (`ReckonerLink.h`). House Curve: a batch export in which the first sound is the reference for all the others (`ReckonerConform.h`: average spectrum, a bounded smoothed difference, a zero-phase STFT filter, loudness match). Window: `SkConsole.h`, 900 x 720. Tests `tests/t_rkn.cpp`, `tests/t_conform.cpp`.

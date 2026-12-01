@@ -84,6 +84,10 @@ on:
         description: 'Chantry'
         type: boolean
         default: false
+      reckoner:
+        description: 'Reckoner'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -243,5 +247,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Chantry
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  reckoner:
+    if: ${{ inputs.reckoner }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Reckoner
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

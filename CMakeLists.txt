@@ -95,6 +95,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Reach/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Prism/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Vane/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Chantry/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Reckoner/plugin.cmake)
 
 # Alternative (Conflux, Vessel, Exorcist, Herald, Masquerade, Coven, Aether, Revenant, Slumber, Canopy, Augur, Atlas, Cataclysm, Orbit, Gallows, Delve, Conflagration, Leviathan, Puppeteer)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Conflux/plugin.cmake)

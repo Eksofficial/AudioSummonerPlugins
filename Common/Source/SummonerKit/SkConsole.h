@@ -283,13 +283,13 @@ namespace sk::con
     public:
         static constexpr int kW = 900, kH = 624;
 
-        Console (sk::SkProcessorBase& p, const juce::String& title, const juce::String& subtitle) : proc (p), name (title), sub (subtitle)
+        Console (sk::SkProcessorBase& p, const juce::String& title, const juce::String& subtitle, int width = kW, int height = kH) : proc (p), name (title), sub (subtitle)
         {
             applySkin (proc.state->state.getProperty ("darkSkin", false));
             skc::applyStyle();
             lnf.refresh();
             setLookAndFeel (&lnf);
-            setSize (kW, kH);
+            setSize (width, height);
             setWantsKeyboardFocus (false);
 
             brand.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
@@ -425,7 +425,7 @@ namespace sk::con
                 draw (g);
             }
             for (const auto& c : caps) caption (g, c.text, c.r, c.dim ? kTextDim : kInk, c.j);
-            grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), dark ? sk::slate::dim : col (0xff8a8272), juce::Justification::centred);
+            grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) getHeight() - 28.0f, (float) getWidth() - 40.0f, 18.0f), dark ? sk::slate::dim : col (0xff8a8272), juce::Justification::centred);
         }
 
     protected:
