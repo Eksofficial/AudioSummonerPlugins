@@ -304,7 +304,7 @@ namespace dlv
                     case 3: spawn (c, vKnock,   sd, r.range (65.0, 135.0), (double) (1 + r.below (3)), r.range (0.16, 0.34), r.range (0.05, 0.1), metres, lvl * 0.9); break;
                     case 4: spawn (c, vWhisper, sd, r.uni(), r.range (3.0, 7.0), r.range (1.1, 2.6), 0, metres, lvl * 0.6); break;
                     case 5: spawn (c, vScrape,  sd, r.range (450.0, 1000.0), r.range (1800.0, 3400.0), r.range (22.0, 55.0), r.range (0.5, 1.5), metres, lvl * 0.7); break;
-                    case 6: spawn (c, vChime,   sd, r.range (330.0, 1500.0), 0, 0, r.range (0.6, 1.4), metres, lvl * 0.5); break;
+                    case 6: spawn (c, vChime,   sd, r.range (150.0, 900.0), r.range (0.1, 0.6), 0, r.range (0.5, 1.2), metres, lvl * 0.5); break;
                     case 7: spawn (c, vShout,   sd, 0, r.chance (0.7) ? sk::Shout::Roar : sk::Shout::Howl, r.range (1.3, 1.9), 0, std::max (metres, 14.0), lvl * 0.9); break;
                     default: spawn (c, vMetal,  sd, r.range (180.0, 700.0), 0, 0, r.range (0.2, 1.0), metres, lvl * 0.7); break;
                 }
@@ -769,7 +769,7 @@ namespace dlv
                 case 2: padStart (vSting, sd, r.range (80.0, 110.0), 0, 0, 0, 3.0, 0.6, 0.0, 0.6); break;
                 case 3: padStart (vRumble, sd, 0, 0, 0, 0, 3.0, 0.8, 0.0, 0.3); break;
                 case 4: padStart (vShout, sd, 0, sk::Shout::Scream, 1.1, 0, 26.0, 1.8, 0.0, 0.8); break;
-                case 5: padStart (vChime, sd, 170.0, 0, 0, 1.2, 8.0, 0.9, 0.0, 0.8); break;
+                case 5: padStart (vChime, sd, 196.0, 0.35, 0, 1.0, 8.0, 0.9, 0.0, 0.8); break;
                 case 6: for (int k = 0; k < 6; ++k) padStart (vWhisper, hashMix (sd, (uint32_t) k), r.uni(), r.range (3.0, 7.0), r.range (1.4, 2.8), 0, r.range (2.0, 9.0), 0.9, k * 0.22, 0.5); break;
                 default: padStart (vShatter, sd, 0, 0, 0, 0, 5.0, 2.4, 0.0, 0.7); break;
             }

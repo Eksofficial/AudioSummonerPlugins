@@ -78,7 +78,7 @@ namespace dlv
             switch (ty)
             {
                 case vDrip: return 1.0;   case vCreak: return 4.0;  case vKnock: return 0.7;  case vWhisper: return 1.0;
-                case vScrape: return 1.8; case vChime: return 0.87; case vShout: return 1.9;  case vMetal: return 0.68;
+                case vScrape: return 1.8; case vChime: return 0.78; case vShout: return 1.9;  case vMetal: return 0.68;
                 case vBreath: return 0.65; case vSkitter: return 0.42; case vStep: return 0.92; case vTom: return 0.94;
                 case vSting: return 0.83; case vRumble: return 0.62; case vShatter: return 0.6; default: return 1.0;
             }
@@ -102,7 +102,25 @@ namespace dlv
                     for (int i = 0; i < nk; ++i) tk[i] = rng.range (0.4, 1.0);                     // each syllable's loudness
                     break;
                 case vScrape:  dur = d; break;                                                    // a = start Hz, b = end Hz, c = AM Hz, d = seconds
-                case vChime:   dur = std::min (8.0, 6.9 * 1.8 * d); break;                        // a = Hz, d = decay scale
+                case vChime:   // Bell of Silence's bell: eight inharmonic partials (the lowest a hum an octave under), a felt roll-off, a soft strike
+                {                                                                                  // a = Hz, b = felt (0 clear .. 1 very dull), d = decay scale
+                    static const double ratio[8] = { 0.5, 1.0, 1.19, 1.56, 2.0, 2.51, 2.66, 3.3 };
+                    static const double ba[8]    = { 0.50, 1.0, 0.55, 0.40, 0.45, 0.20, 0.18, 0.08 };
+                    static const double tau[8]   = { 1.4, 1.0, 0.7, 0.55, 0.4, 0.3, 0.25, 0.15 };
+                    const double fc = 2200.0 - 1500.0 * std::max (0.0, std::min (1.0, b));
+                    const double tsc = d * std::sqrt (196.0 / std::max (60.0, a));
+                    double slowest = 0.0;
+                    for (int i = 0; i < 8; ++i)
+                    {
+                        const double f = a * ratio[i];
+                        fk[i] = f; tk[i] = std::max (0.05, tau[i] * tsc);
+                        ph[i] = 0.0;
+                        slowest = std::max (slowest, tk[i]);
+                        fk[8 + i] = f < sr * 0.45 ? ba[i] / (1.0 + (f / fc) * (f / fc)) : 0.0;
+                    }
+                    dur = std::min (9.0, 8.0 * slowest);
+                    break;
+                }
                 case vShout:   shout.start (sr, rng, (int) b, c, 1.0); dur = 10.0; break;         // b = kind, c = size
                 case vMetal:   dur = 0.4 + 2.2 * d;                                               // a = Hz, d = decay scale
                     for (int i = 0; i < 6; ++i) fk[i] = 1.0 + rng.uni() * 7.5;
@@ -213,14 +231,13 @@ namespace dlv
                 }
                 case vChime:
                 {
-                    static const double ratio[5] = { 1.0, 2.76, 5.40, 8.93, 13.34 }, amp[5] = { 1.0, 0.55, 0.30, 0.17, 0.09 }, tau[5] = { 1.8, 1.1, 0.7, 0.42, 0.26 };
-                    for (int i = 0; i < 5; ++i)
+                    for (int i = 0; i < 8; ++i)
                     {
-                        ph[i] += p[0] * ratio[i] * dt;
-                        if (p[0] * ratio[i] > sr * 0.45) continue;
-                        y += amp[i] * std::sin (2.0 * kPi * ph[i]) * std::exp (-t / (tau[i] * p[3]));
+                        if (fk[8 + i] == 0.0) continue;
+                        ph[i] += fk[i] * dt;
+                        y += fk[8 + i] * std::sin (2.0 * kPi * ph[i]) * std::exp (-t / tk[i]);
                     }
-                    y *= 0.55 * (t < 0.002 ? t / 0.002 : 1.0);
+                    y *= (1.0 - std::exp (-t / 0.0012)) * 0.7;   // the strike is soft (about 3 ms)
                     break;
                 }
                 case vShout:

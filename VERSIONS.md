@@ -87,7 +87,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Starchaser | 1.0.0 |
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
-| | | Delve | 1.0.0 |
+| | | Delve | 1.1.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -100,6 +100,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+- **Delve 1.1.0** (2026-12-01): the chimes and the Toll pad use Bell of Silence's bell: eight inharmonic partials (a hum an octave under the strike note), each with its own decay (the highest die first), a felt roll-off on the high partials and a soft 3 ms strike, with the decay shortening for higher notes. Chimes are lower (150 to 900 Hz) and duller than before; the toll is 196 Hz like Bell of Silence's. Tested offline only; not heard.
+
 ### Delve 1.0.0: new (2026-12-01; engine tested offline on synthetic sound; the processor and window are NOT compiled (no JUCE here); not built for a DAW; not heard)
 - **Delve** (`plugins/alternative/Delve`, free, a wide Hand, docs in `docs/DELVE.md`): eight places to explore, all synthesized (no recordings): a drone, wind and sub bed that loops without a seam (every partial and every slow movement has a whole number of cycles in Loop Length), events (drips, creaks, knocks, whispers, scrapes, chimes, roars, metal), an enemy (breather, claws, growler, stalker, horde) that comes closer as tension builds, a heartbeat and unease with dread, combat (ducked bed, war drums on the loop grid, aftermath), travel between places (fade, door, stinger, cut) and eight one-shots. The plate is a map of the eight rooms (click one to go there); one page of cards for each place follows it. RENDER LOOPS and the drag chip give the place you are in as four loops of one length (calm, tense, combat, bed only) and the eight one-shots. Stereo, binaural, 5.1 and 7.1. 164 parameters (20 global, 18 for each place), 11 presets, Summoner Link on.
 - Tests `tests/t_dlv.cpp`, 251 checks: every preset and place finite and below 0 dBFS, every kind's bed within 1.5 dB of -24 dBFS over a loop, exact loops (pass 2 and 3 differ by 6e-8; the seam step is below the largest step inside), tension adds low end and highs and brings the enemy, the rise and fall times, combat ducks and adds drums that follow the tempo, the aftermath silences the enemy, no click in a move (Fade, Door, Stinger, Cut), the one-shots end, seeds repeat, every layout, a fuzz of 40 random settings, the exports, and about 25 to 30 x real time at the worst case (combat, a horde, a 40 s loop, during a move). A copy of the engine (Lock Randomness) was found reading freed memory and fixed (the pointers are rebound every sample).
