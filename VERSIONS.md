@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.8.0 |
+| | | Temper | 2.8.1 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,10 +88,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.6.0 |
-| | | Vane | 1.2.1 |
-| | | Chantry | 1.5.1 |
-| | | Reckoner | 1.2.1 |
+| | | Prism | 2.6.1 |
+| | | Vane | 1.2.2 |
+| | | Chantry | 1.5.2 |
+| | | Reckoner | 1.2.2 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -104,6 +104,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Temper 2.8.1, Prism 2.6.1, Vane 1.2.2, Chantry 1.5.2, Reckoner 1.2.2: the CRT look on all five, with a glow (2026-12-01; drawn on Linux, the motion not seen running)
+- One shared function (`sk::slate::crtScreen`, `SkSlate.h`) draws the screens in DARK: the content with a slight glow (four faint copies a pixel and a half either side) and a little extra brightness, heavy scanlines (a touch lighter than 1.5.1), a soft band rolling down, a breathing brightness, speckle, a vignette and a glitch every 6 to 10 s. Chantry's own copy of the effect is replaced by it. LIGHT is unchanged. It costs five content draws per screen per repaint.
 
 ### Chantry 1.5.1: CRT artifacts on the screens (2026-12-01; drawn on Linux, the motion not seen running)
 - HW is not offered in Chantry any more (the code stays in `SkConsole.h` for a plugin that sets `hwOffered`). In DARK the screens get heavy scanlines (every 3 px) and animated artifacts: a soft bright band rolling down every 5.5 s, a breathing brightness, a little speckle, and every 6 to 10 s (a different time on each screen) a glitch of about 0.2 s: the picture jumps sideways and one band tears. Opt-in (`sk::con::crt`, Chantry only); the other plugins look as before.

@@ -8,6 +8,7 @@ using namespace sk::con;
 //==============================================================================
 juce::AudioProcessorEditor* VaneTraits::createEditor (sk::SkProcessorBase& p)
 {
+    sk::con::crt = true;                                                            // the CRT look on the screens in the dark skin
     setColours (juce::Colour (0xffa8e6c0), juce::Colour (0xff4fc08a), juce::Colour (0xff121a16), juce::Colour (0xffe4f0e8), juce::Colour (0xff7f9a8c));
     skc::grimoireAccent() = { juce::Colour (0xffa8e6c0), juce::Colour (0xffe0f8ea), juce::Colour (0xffd8d2c4), juce::Colour (0xff7fd6a4) };
     auto content = std::make_unique<VaneConsole> (static_cast<VaneProcessor&> (p));

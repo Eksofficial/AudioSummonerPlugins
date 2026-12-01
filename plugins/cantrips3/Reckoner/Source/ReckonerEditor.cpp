@@ -13,6 +13,7 @@ namespace
 
 juce::AudioProcessorEditor* ReckonerTraits::createEditor (sk::SkProcessorBase& p)
 {
+    sk::con::crt = true;                                                            // the CRT look on the screens in the dark skin
     setColours (juce::Colour (0xffffd9a8), juce::Colour (0xffee8f2e), juce::Colour (0xff181410), juce::Colour (0xfff2e8d8), juce::Colour (0xff9a8a78));
     skc::grimoireAccent() = { juce::Colour (0xffffd9a8), juce::Colour (0xffffeed4), juce::Colour (0xffd8d2c4), juce::Colour (0xffffb870) };
     auto& P = sk::rite::pal();

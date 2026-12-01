@@ -166,7 +166,8 @@ namespace pcon
             juce::Graphics::ScopedSaveState ss (g);
             juce::Path clip; clip.addRoundedRectangle (in, rad - 1.5f);
             g.reduceClipRegion (clip);
-            if (draw) draw (g, in);
+            if (darkSkin) sk::slate::crtScreen (g, in, kScreen, this, [&] (juce::Graphics& gg) { if (draw) draw (gg, in); });
+            else if (draw) draw (g, in);
             if (! darkSkin)
             {
             g.setColour (juce::Colours::black.withAlpha (0.16f));

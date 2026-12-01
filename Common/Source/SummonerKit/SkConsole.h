@@ -343,44 +343,8 @@ namespace sk::con
             juce::Graphics::ScopedSaveState ss (g);
             juce::Path clip; clip.addRoundedRectangle (in, rad - 1.5f);
             g.reduceClipRegion (clip);
-            const bool fx = crt && dark && ! hw;
-            double ct = 0.0, ga = 0.0; float gy = 0.0f;
-            if (fx)                                                          // the glitch: now and then, for a moment, the picture jumps sideways and one band tears
-            {
-                const unsigned ph = (unsigned) ((size_t) this >> 4) % 97u;
-                ct = juce::Time::getMillisecondCounterHiRes() * 0.001 + (double) ph;
-                const double cyc = 6.5 + (double) (ph % 5), gp = std::fmod (ct, cyc);
-                if (gp < 0.18) { ga = 1.0 - gp / 0.18; gy = (float) std::fmod (ct * 13.0, 1.0); }
-            }
-            if (fx && ga > 0.0) { juce::Graphics::ScopedSaveState s2 (g); g.addTransform (juce::AffineTransform::translation ((float) (std::sin (ct * 90.0) * 2.0 * ga), 0.0f)); if (draw) draw (g, in); }
+            if (crt && dark && ! hw) sk::slate::crtScreen (g, in, kScreen, this, [&] (juce::Graphics& gg) { if (draw) draw (gg, in); });
             else if (draw) draw (g, in);
-            if (fx && ga > 0.0)
-            {
-                const auto band = juce::Rectangle<float> (in.getX(), in.getY() + gy * (in.getHeight() - 14.0f), in.getWidth(), 6.0f + 10.0f * (float) ga);
-                juce::Graphics::ScopedSaveState s3 (g); g.reduceClipRegion (band.toNearestInt());
-                g.setColour (kScreen); g.fillRect (band);
-                g.addTransform (juce::AffineTransform::translation ((gy > 0.5f ? 9.0f : -9.0f) * (float) ga, 0.0f)); if (draw) draw (g, in);
-            }
-            if (fx)
-            {
-                g.setColour (juce::Colours::black.withAlpha (0.30f));                                      // heavy scanlines
-                for (float y = in.getY() + 1.0f; y < in.getBottom(); y += 3.0f) g.fillRect (in.getX(), y, in.getWidth(), 1.6f);
-                g.setColour (juce::Colours::white.withAlpha (0.025f));
-                for (float y = in.getY() + 2.5f; y < in.getBottom(); y += 3.0f) g.fillRect (in.getX(), y, in.getWidth(), 0.6f);
-                const float bh = in.getHeight() * 0.3f, by = in.getY() - bh + (float) std::fmod (ct / 5.5, 1.0) * (in.getHeight() + bh);   // a soft bright band rolls down
-                { juce::ColourGradient gr (juce::Colours::transparentWhite, 0.0f, by, juce::Colours::transparentWhite, 0.0f, by + bh, false); gr.addColour (0.5, juce::Colours::white.withAlpha (0.055f)); g.setGradientFill (gr); g.fillRect (in.getX(), by, in.getWidth(), bh); }
-                g.setColour (juce::Colours::black.withAlpha (juce::jlimit (0.0f, 0.2f, 0.05f + 0.04f * (float) (std::sin (ct * 61.0) * std::sin (ct * 17.0)))));   // the brightness breathes
-                g.fillRect (in);
-                const int seed = (int) (ct * 30.0);                                                           // speckle
-                for (int i = 0; i < 14; ++i)
-                {
-                    unsigned h = (unsigned) (seed * 7919 + i * 104729); h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
-                    g.setColour (juce::Colours::white.withAlpha (0.07f));
-                    g.fillRect (in.getX() + (float) (h % (unsigned) juce::jmax (1, (int) in.getWidth())), in.getY() + (float) ((h >> 11) % (unsigned) juce::jmax (1, (int) in.getHeight())), 1.4f, 1.0f);
-                }
-                g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, in.getCentreX(), in.getCentreY(), juce::Colours::black.withAlpha (0.55f), in.getX(), in.getY(), true));
-                g.fillRect (in);
-            }
             if (! dark || hw)
             {
                 g.setColour (juce::Colours::black.withAlpha (0.16f));
