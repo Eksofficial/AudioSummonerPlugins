@@ -81,7 +81,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 1.7.11 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.8.12 |
+| | | Cataclysm | 2.0.0 |
 | | | Orbit | 1.1.12 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.0.0 |
@@ -101,6 +101,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+### Cataclysm 2.0.0: reworked from a bass synth into a low-end and weight effect (2026-12-01; engine tested offline on synthetic sound (466 checks); the new window compiled with JUCE 8.0.6 and was drawn on Linux; not built for a DAW; not heard)
+- **The problem:** 1.x was a bass synthesizer (a pitch tracker and ten voices playing bass over the sound, a Cavern, a Slam) and every preset had Output at -9 dB, which turned the whole sound down (the dry included). It added low-end-like sounds on top of other sounds instead of adding weight to them.
+- **The rework:** an effect. Everything it adds is made from the sound's own low band, nothing above the low band is touched, Output is 0 dB in every preset. A Linkwitz-Riley split at Low Band Top (60 to 250 Hz); an octave divider for the **Sub** (a Schmitt trigger and a flip-flop on the sound's own lows, rounded by a 4-pole low-pass, following its pitch and level; 1, 2 or both octaves; a Sub Gate); **Harmonics** of the lows (a level-normalised rectifier and cubic, band-passed: the ear hears the missing fundamental); **Body** (a low shelf); **Punch** (the attack of the lows, from their own waveform); an optional **Drop** on hits; a low bus with **Dry Lows**, **Tight** (a compressor with make-up), **Saturation** and **Lows Mono**; a low-band-only true-peak limiter so the weight never takes the highs down (the highs are delayed the same 4 ms); **Solo Added**; a 12-band low-end analyser in the window. 24 parameters, 23 presets. 12 ms of latency (reported).
+- **Removed:** the ten voice Types, the pitch tracker, Note, Quantize, Fold, Glide, the follower and its curve, the filter, six distortions, Width, Cavern, Slam, Look-ahead, Detect, the hit-shape and trigger settings (a MAJOR change: 1.x sessions and presets do not load; the version was a paid product from 2026-11-24, so say so in the release note).
+- **The window** (wide Hand): the low end seen as twelve bands (in, added, taken), the part meters, Sub Octaves, LOWS MONO, SOLO ADDED, Amount, Output and six cards (THE SUB, HARMONICS, BODY AND PUNCH, THE LOW BUS, THE DROP, THE OUTPUT).
+- Tests `tests/t_cataclysm.cpp` (466 checks): see `docs/CATACLYSM.md`. **Synthetic sounds only; every level and preset is a first guess; not heard.** To do: a build and a DAW test, then audition on kicks, impacts, footsteps, doors, voices and a mix and tune from notes. Build Set 4 and `build-alternative.yml` already list it.
+
 ### Matterize 1.10.0: Match Loudness (2026-12-01; tested offline on synthetic sound; the window compiled with JUCE 8.0.6 and was drawn on Linux; not built for a DAW; not heard)
 - A **MATCH** button beside DELTA (a host parameter, `match`, off by default; like Delta it is not a preset value, so presets leave it alone). With it on, the output is held at the loudness of your original: a K-weighted 400 ms measure of the original (lined up in time) and of what Matterize made, the output turned down to match over 0.25 s (and back up over 1 s). It only ever turns the output DOWN (by up to 24 dB) and never up, so it cannot push past the Ceiling; it holds still on silence; it adds no latency. The button shows how far it is turning the output down ("MATCH -6.1"). It sits before the Bypass crossfade, so Bypass and the plugin are then at the same loudness for an A/B. Push has no use while it is on. Off, the sound is bit for bit what it was (tested).
 - Test `tests/match_test.cpp` (83 checks): all 20 factory presets, 19 of which are louder than the input: with Match on every one lands within 1 LU of the input's loudness (the K-weighted level, 0.6 to 0.7 LU under it in the test), no peak is raised, the preset that is not louder is left alone, switching off makes no click, silence leaves the gain at 0 dB, off is bit for bit. **Synthetic program (a kick, a snare and a bed) only: how it behaves on a real mix, and on a single hit shorter than the 400 ms window, is untested; it is a listening aid for loops and mixes.**
