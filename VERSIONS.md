@@ -90,6 +90,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Delve | 1.1.1 |
 | | | Prism | 2.2.0 |
 | | | Vane | 1.0.0 |
+| | | Chantry | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -102,6 +103,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Chantry 1.0.0: new (2026-12-01; engine tested offline on synthetic sound (22 checks); the window compiled with JUCE 8.0.6 and was drawn on Linux, a stereo host only; not built for a DAW; not heard)
+- **Chantry** (`plugins/cantrips3/Chantry`, free, a `SkConsole.h` console; docs in `docs/CANTRIPS.md`): chorus, flanger, comb filter, choir and reverb on one axis. **Density** (0 to 100) runs a bank of 1 to 16 modulated delay lines: Flange (one short line), Chorus (about three voices), Comb (a resonant pair), Choir (six singing lines), Room (sixteen mixed through a Householder matrix). The count of lines, every length, the feedback and the mixing between the lines change smoothly along it (a line fades in as it arrives; the lines join into a room only near the top). **Size**, **Feedback** (signed: negative is the odd harmonics) and **Decay** (the room's RT60, taking over from Feedback), **Damping**, **Mod Rate / Depth**, **Spread** (the lines placed round a stereo pair or a 5.1 / 7.1 room), **Freeze**, Mix, Output, Ceiling. **Tune** snaps each line's length to a whole number of periods of a note of the **Scale** (Major, Minor, Fifths, Octaves, Pentatonic, Whole Tone, Diminished, Major 7, Minor 7) from the **Root**, line by line climbing the scale: a comb becomes a pipe, the choir a chord, the room a reverb that rings in a key. Hermite reads (the loop does not go dull). 24 presets
+- **The window:** the Density axis across the main screen (drag the bead; five keys jump to a region), below it a bar for each of the sixteen lines (as long as its delay, coloured by the note it is tuned to, lit by its level), a status screen, the hexagon (the region), the tuning dials and a row of twelve notes with the scale lit and the notes in use marked. Not done: Follow (tuning to the pitch of the input), a tempo-synced modulation
+- Tests `tests/t_chn.cpp`: finite and under the ceiling along the whole axis on 1, 2, 6 and 8 channels at the extremes; the tuned comb rings at the root (437 samples = one period of A2); the room's RT60 follows Decay (1.0 s gives 1.1, 3.0 s gives 2.8); Freeze holds within 2 dB over two seconds; the level stays within 3 dB of the dry sound along the axis; Spread 100 fills all seven speakers; Mix 0 is the dry sound; no click sweeping Density; 19 x real time for the 16-line room in 7.1; every preset. Not heard
 
 ### Prism 2.2.0: its own layout (2026-12-01; drawn on Linux)
 - Prism no longer has Temper's grid. The four topology keys are a strip above the main screen (the lanes below them are a little shorter), and the bottom row is swapped: THE ECHO EFFECTS on the left, THE DELAY on the right. The same controls, in LIGHT and DARK

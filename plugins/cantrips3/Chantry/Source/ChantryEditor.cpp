@@ -1,0 +1,217 @@
+#include "ChantryEditor.h"
+#include <algorithm>
+#include <cmath>
+
+using namespace chn;
+using namespace sk::con;
+
+namespace
+{
+    const juce::Colour kNote[12] =
+    {
+        juce::Colour (0xffe8e2ff), juce::Colour (0xff9a8cff), juce::Colour (0xff6f9bff), juce::Colour (0xff4fd8ff), juce::Colour (0xff6fe8c8), juce::Colour (0xff9be88a),
+        juce::Colour (0xffe8e070), juce::Colour (0xffffb44f), juce::Colour (0xffff8f6a), juce::Colour (0xffff6fb5), juce::Colour (0xffd078ff), juce::Colour (0xffb8c4ff)
+    };
+    const double kStops[5] = { 0.0, 25.0, 50.0, 75.0, 100.0 };
+}
+
+juce::AudioProcessorEditor* ChantryTraits::createEditor (sk::SkProcessorBase& p)
+{
+    setColours (juce::Colour (0xffe0b8ff), juce::Colour (0xffc07bff), juce::Colour (0xff1a1420), juce::Colour (0xffefe4f5), juce::Colour (0xff9a86a8));
+    skc::grimoireAccent() = { juce::Colour (0xffe0b8ff), juce::Colour (0xfff4e6ff), juce::Colour (0xffd8d2c4), juce::Colour (0xffc890ff) };
+    auto content = std::make_unique<ChantryConsole> (static_cast<ChantryProcessor&> (p));
+    return new sk::ui::ScaledEditor (p, std::move (content), ChantryConsole::kW, ChantryConsole::kH, 0.7f);
+}
+
+//==============================================================================
+// the mouse over the Density strip: click or drag to set it
+class ChantryConsole::Hit : public juce::Component
+{
+public:
+    Hit (ChantryConsole& o, sk::SkProcessorBase& p) : owner (o), proc (p) { setMouseCursor (juce::MouseCursor::LeftRightResizeCursor); }
+    void mouseDown (const juce::MouseEvent& e) override { prm = proc.state->getParameter (proc.info (pDensity).id); if (prm != nullptr) { prm->beginChangeGesture(); set (e); } }
+    void mouseDrag (const juce::MouseEvent& e) override { if (prm != nullptr) set (e); }
+    void mouseUp (const juce::MouseEvent&) override { if (prm != nullptr) prm->endChangeGesture(); prm = nullptr; }
+    void mouseDoubleClick (const juce::MouseEvent&) override
+    {
+        if (auto* q = proc.state->getParameter (proc.info (pDensity).id)) { q->beginChangeGesture(); q->setValueNotifyingHost (q->convertTo0to1 (proc.info (pDensity).def)); q->endChangeGesture(); }
+    }
+private:
+    void set (const juce::MouseEvent& e)
+    {
+        const float u = juce::jlimit (0.0f, 1.0f, (e.position.x - 4.0f) / std::max (1.0f, (float) getWidth() - 8.0f));
+        prm->setValueNotifyingHost (prm->convertTo0to1 (u * 100.0f));
+    }
+    ChantryConsole& owner;
+    sk::SkProcessorBase& proc;
+    juce::RangedAudioParameter* prm = nullptr;
+};
+
+int ChantryConsole::region() const
+{
+    const float d = haveView ? view.density : typed.getParam (pDensity);
+    return juce::jlimit (0, 4, juce::roundToInt (d / 25.0f));
+}
+
+//==============================================================================
+void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const float dens = haveView ? view.density : typed.getParam (pDensity);
+    g.setColour (kText); g.setFont (mono (11.0f));
+    g.drawText (">> DENSITY . " + juce::String (kRegionNames[region()]).toUpperCase(), r.withHeight (26.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    const auto lit = dark ? sk::slate::emberHi : kLit;
+    // the axis: five stops, a filled run up to the bead
+    const auto st = stripOf (r); const float y = st.getCentreY();
+    g.setColour (kTextDim.withAlpha (0.4f)); g.fillRoundedRectangle (st.getX(), y - 2.0f, st.getWidth(), 4.0f, 2.0f);
+    const float bx = st.getX() + st.getWidth() * dens / 100.0f;
+    g.setColour (lit.withAlpha (0.85f)); g.fillRoundedRectangle (st.getX(), y - 2.0f, bx - st.getX(), 4.0f, 2.0f);
+    g.setFont (mono (9.0f));
+    for (int i = 0; i < 5; ++i)
+    {
+        const float x = st.getX() + st.getWidth() * (float) kStops[i] / 100.0f;
+        const bool near = std::abs (dens - (float) kStops[i]) < 12.5f;
+        g.setColour ((near ? kText : kTextDim).withAlpha (0.9f)); g.fillRect (x - 1.0f, y - 7.0f, 2.0f, 14.0f);
+        const auto t = juce::String (kRegionNames[i]).toUpperCase();
+        g.drawText (t, juce::Rectangle<float> (i == 0 ? x - 6.0f : (i == 4 ? x - 74.0f : x - 40.0f), y + 9.0f, 80.0f, 12.0f), i == 0 ? juce::Justification::centredLeft : (i == 4 ? juce::Justification::centredRight : juce::Justification::centred), false);
+    }
+    sk::slate::halo (g, { bx, y }, 15.0f, lit, 0.55f);
+    g.setColour (juce::Colour (0xff0a0d0c)); g.fillEllipse (bx - 7.0f, y - 7.0f, 14.0f, 14.0f);
+    g.setColour (lit); g.fillEllipse (bx - 5.0f, y - 5.0f, 10.0f, 10.0f);
+
+    // the lines: a bar for each, as long as its delay (3 ms to 110 ms, logarithmic), coloured by its note when tuned, brighter as it sounds
+    const auto area = juce::Rectangle<float> (r.getX() + 16.0f, r.getY() + 96.0f, r.getWidth() - 32.0f, r.getHeight() - 96.0f - 36.0f);
+    const float cw = area.getWidth() / (float) kLines;
+    const double t = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    const float depth = typed.getParam (pModDepth) * 0.01f, rate = typed.getParam (pModRate);
+    g.setColour (kTextDim.withAlpha (0.18f));
+    for (int i = 0; i <= 3; ++i) g.fillRect (area.getX(), area.getBottom() - area.getHeight() * (float) i / 3.0f, area.getWidth(), 1.0f);
+    for (int k = 0; k < kLines; ++k)
+    {
+        const float a = haveView ? juce::jlimit (0.0f, 1.0f, view.lines - (float) k) : (k < 3 ? 1.0f : 0.0f);
+        const float ms = haveView ? view.lengthMs[(size_t) k] : 20.0f;
+        const float u = juce::jlimit (0.04f, 1.0f, std::log (std::max (1.5f, ms) / 1.5f) / std::log (110.0f / 1.5f));
+        const float wob = std::sin ((float) (t * rate * 6.2831853 + k * 6.2831853 / std::max (1.0f, view.lines))) * 3.0f * depth;
+        const float h = area.getHeight() * u + wob * 0.0f;
+        const int pc = haveView ? juce::roundToInt (view.note[(size_t) k]) : 12;
+        const juce::Colour c = pc < 12 ? kNote[pc] : lit;
+        const float lv = haveView ? juce::jlimit (0.0f, 1.0f, (20.0f * std::log10 (std::max (view.level[(size_t) k], 1.0e-4f)) + 54.0f) / 54.0f) : 0.0f;
+        const juce::Rectangle<float> bar (area.getX() + cw * (float) k + cw * 0.22f, area.getBottom() - h + wob, cw * 0.56f, h);
+        g.setColour (c.withAlpha (0.10f + 0.18f * a)); g.fillRoundedRectangle (bar, 2.0f);
+        g.setColour (c.withAlpha (0.25f + 0.65f * lv * a)); g.fillRoundedRectangle (bar.withHeight (std::min (bar.getHeight(), 3.0f + 8.0f * lv)), 1.5f);
+        if (lv * a > 0.15f) sk::slate::halo (g, { bar.getCentreX(), bar.getY() }, 11.0f, c, 0.5f * lv * a);
+        g.setColour (c.withAlpha (0.55f * a)); g.drawRoundedRectangle (bar, 2.0f, 0.8f);
+    }
+    // what rules at this end of the axis
+    g.setColour (kTextDim); g.setFont (mono (9.0f));
+    const int rg = region();
+    const juce::String info = rg == 4 ? "ROOM  DECAY " + juce::String (typed.getParam (pDecay), 1) + " S"
+                            : rg == 3 ? "CHOIR  " + juce::String (typed.getParam (pFeedback) > 0.0f ? "FEEDBACK " : "FEEDBACK ") + juce::String (juce::roundToInt (typed.getParam (pFeedback))) + " %"
+                            : "FEEDBACK " + juce::String (juce::roundToInt (typed.getParam (pFeedback))) + " %";
+    g.drawText (info + "     LINES " + juce::String (haveView ? view.lines : 3.0f, 1), r.withTrimmedTop (r.getHeight() - 22.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    g.drawText ("BAR LENGTH = DELAY, COLOUR = NOTE", r.withTrimmedTop (r.getHeight() - 22.0f).reduced (12.0f, 0.0f), juce::Justification::centredRight, false);
+    if (dark) sk::slate::cracks (g, r);
+}
+
+void ChantryConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    g.setFont (mono (12.0f)); g.setColour (kText);
+    g.drawText ("CHANTRY / " + juce::String (kRegionNames[region()]).toUpperCase(), r.withTrimmedLeft (14.0f).withHeight (26.0f).translated (0.0f, 6.0f), juce::Justification::centredLeft, false);
+    g.setFont (mono (10.5f, false));
+    const int sc = juce::jlimit (0, 8, juce::roundToInt (typed.getParam (pScale))), rt = juce::jlimit (0, 11, juce::roundToInt (typed.getParam (pRoot)));
+    const juce::StringArray lines
+    {
+        ">> LINES  " + juce::String (haveView ? view.lines : 3.0f, 1) + "   SIZE " + juce::String (juce::roundToInt (typed.getParam (pSize))) + " %",
+        ">> TUNE   " + (typed.getParam (pTune) < 1.0f ? juce::String ("FREE") : juce::String (kRootNames[rt]) + " " + juce::String (kScaleNames[sc]).toUpperCase() + " " + juce::String (juce::roundToInt (typed.getParam (pTune))) + " %"),
+        juce::String (typed.getParam (pFreeze) > 0.5f ? ">> FROZEN" : ">> DECAY  " + juce::String (typed.getParam (pDecay), 1) + " S")
+    };
+    for (int i = 0; i < lines.size(); ++i)
+        g.drawText (lines[i], r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * (float) i).withHeight (16.0f), juce::Justification::centredLeft, false);
+    const float cx = promptLine (g, r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * 3.0f).withHeight (16.0f), mono (10.5f, false));
+    if (blink < 18) { g.setColour (kTextDim); g.fillRect (cx, r.getY() + 36.0f + 16.0f * 3.0f + 3.0f, 7.0f, 11.0f); }
+}
+
+void ChantryConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const int rg = region();
+    const auto c = juce::Point<float> (r.getCentreX(), r.getCentreY() + 4.0f);
+    const float R = 36.0f;
+    g.setColour (kTextDim); g.setFont (mono (9.5f));
+    g.drawText (">> REGION", r.withTrimmedLeft (10.0f).withHeight (20.0f), juce::Justification::centredLeft, false);
+    juce::Path hex;
+    for (int i = 0; i < 6; ++i)
+    {
+        const float a = juce::degreesToRadians (30.0f + 60.0f * (float) i);
+        const juce::Point<float> p (c.x + std::cos (a) * R * 0.92f, c.y + std::sin (a) * R);
+        if (i == 0) hex.startNewSubPath (p); else hex.lineTo (p);
+    }
+    hex.closeSubPath();
+    g.setColour (kText); g.strokePath (hex, juce::PathStrokeType (2.2f, juce::PathStrokeType::mitered));
+    g.setFont (mono (22.0f)); g.drawText (juce::String (rg + 1).paddedLeft ('0', 2), juce::Rectangle<float> (c.x - 30.0f, c.y - 15.0f, 60.0f, 30.0f), juce::Justification::centred, false);
+    g.setColour (kTextDim); g.setFont (mono (9.5f));
+    g.drawText (juce::String (kRegionNames[rg]).toUpperCase(), r.withTrimmedTop (r.getHeight() - 18.0f), juce::Justification::centred, false);
+    if (hexScreen != nullptr) eyeIn (g, *hexScreen, { r.getRight() - 20.0f, r.getY() + 15.0f }, 24.0f);
+}
+
+void ChantryConsole::drawNotes (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const int sc = juce::jlimit (0, 8, juce::roundToInt (typed.getParam (pScale))), rt = juce::jlimit (0, 11, juce::roundToInt (typed.getParam (pRoot)));
+    const float tune = typed.getParam (pTune) * 0.01f;
+    bool inS[12] = {}, used[12] = {};
+    for (int k = 0; k < 16; ++k) { int pc = 0; Dsp::pitchHz (k, 0, sc, &pc); inS[pc % 12] = true; }
+    if (haveView) for (int k = 0; k < kLines; ++k) if (view.lines - (float) k > 0.5f) { const int pc = juce::roundToInt (view.note[(size_t) k]); if (pc < 12) used[pc] = true; }
+    g.setColour (kTextDim); g.setFont (mono (9.0f));
+    g.drawText (">> NOTES", r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
+    const float cw = (r.getWidth() - 20.0f) / 12.0f;
+    for (int i = 0; i < 12; ++i)
+    {
+        const int pc = (rt + i) % 12;                                        // in the key: the root first
+        const juce::Rectangle<float> cell (r.getX() + 10.0f + cw * (float) i + 1.0f, r.getY() + 28.0f, cw - 2.0f, r.getHeight() - 40.0f);
+        const bool on = inS[i], black = pc == 1 || pc == 3 || pc == 6 || pc == 8 || pc == 10;
+        g.setColour (juce::Colour (0xff0a0d0c)); g.fillRoundedRectangle (cell, 2.0f);
+        const auto c = kNote[pc];
+        g.setColour (c.withAlpha (on ? (0.25f + 0.55f * tune) : 0.06f)); g.fillRoundedRectangle (cell.reduced (1.0f), 2.0f);
+        if (used[pc]) { sk::slate::halo (g, cell.getCentre().translated (0.0f, -cell.getHeight() * 0.25f), 12.0f, c, 0.8f); g.setColour (c); g.fillEllipse (cell.getCentreX() - 3.0f, cell.getY() + 4.0f, 6.0f, 6.0f); }
+        g.setColour ((i == 0 ? kText : kTextDim).withAlpha (on ? 1.0f : 0.5f)); g.setFont (mono (8.5f, i == 0));
+        g.drawText (kRootNames[pc], cell.withTrimmedTop (cell.getHeight() - 14.0f), juce::Justification::centred, false);
+        (void) black;
+    }
+}
+
+void ChantryConsole::tick() { if (typed.copyView (view)) haveView = true; }
+
+//==============================================================================
+ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "Chorus . comb . reverb"), typed (p)
+{
+    panel ({ 20, 64, 560, 288 });
+    panel ({ 588, 64, 292, 140 });
+    panel ({ 588, 212, 292, 140 });
+    panel ({ 20, 362, 560, 230 });
+    panel ({ 588, 362, 292, 230 });
+    label ("THE LINES", { 34, 367, 200, 14 });
+    label ("THE TUNING", { 602, 367, 200, 14 });
+    label ("REGION", { 740, 216, 100, 12 }, true);
+
+    mainScreen = screen ({ 28, 72, 544, 272 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMain (g, r); });
+    hit = std::make_unique<Hit> (*this, p);
+    hit->setBounds (juce::Rectangle<float> (28, 72, 544, 272).toNearestInt().withTrimmedTop (36).withHeight (40).reduced (14, 0));
+    addAndMakeVisible (*hit);
+    statusScreen = screen ({ 596, 72, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); });
+    hexScreen = screen ({ 596, 220, 124, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); });
+    noteScreen = screen ({ 596, 494, 276, 90 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawNotes (g, r); });
+
+    // the five regions as keys: jump the axis to a stop
+    for (int i = 0; i < 5; ++i)
+        key (juce::String (kRegionNames[i]).toUpperCase(), { 730, 232 + i * 22, 142, 20 }, 10.0f, [this, i] { return region() == i; }, [this, i] { typed.setParamFromUi (pDensity, (float) kStops[i]); },
+             "Jump to the " + juce::String (kRegionNames[i]) + " end of the Density axis.");
+
+    // the lines
+    {
+        const int ps[8] = { pDensity, pSize, pFeedback, pDecay, pDamping, pModRate, pModDepth, pSpread };
+        const char* nm[8] = { "Density", "Size", "Feedback", "Decay", "Damping", "Mod Rate", "Mod Depth", "Spread" };
+        for (int i = 0; i < 8; ++i) dial (ps[i], nm[i], { 28 + (i % 4) * 104, 388 + (i / 4) * 100, 100, 94 });
+    }
+    dial (pMix, "Mix", { 446, 388, 62, 94 }); dial (pOutput, "Output", { 512, 388, 62, 94 });
+    toggleKey (pFreeze, "FREEZE", { 450, 500, 120, 36 }, 12.0f);
+    // the tuning
+    dial (pRoot, "Root", { 596, 388, 90, 94 }); dial (pScale, "Scale", { 690, 388, 90, 94 }); dial (pTune, "Tune", { 784, 388, 90, 94 });
+}

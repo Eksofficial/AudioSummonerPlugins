@@ -719,3 +719,7 @@ Cantrips III, free (`plugins/cantrips3/Prism`), in Temper's console look (cream 
 
 ## Vane (cantrips3, 2026-12-01)
 A surround filter. Conflagration's Filter (`SkMeridian.h`: OTA, Ladder, Comb, Formant; LP, HP, BP, Notch; Reso, Drive, Phase) on every channel, with a cutoff for each speaker: Cutoff x 2^(own offset + Front/Back x -cos a / 2 + Left/Right x sin a / 2 + Orbit x cos (a - phase)), a the speaker's angle from the front. Orbit is a bright spot turning round the room (rpm, or one turn in 1 to 8 bars with the song). The window is a `SkConsole.h` console: a top-down room, drag a dot up or down. Engine `VaneDsp.h`, tests `tests/t_vne.cpp`.
+
+
+## Chantry (cantrips3, 2026-12-01)
+Chorus, flanger, comb, choir and reverb in one bank of up to sixteen delay lines (`ChantryDsp.h`). Density morphs the count, the lengths (log interpolation between five keyframes: Flange, Chorus, Comb, Choir, Room), the feedback (each line on its own, signed, at the low end; a Householder matrix with the lengths' own decay gains, RT60 from Decay, at the top) and the mixing. Tune: a line's length becomes `period x round (length / period)` for the note its step of the scale gives (blended in log domain by Tune). Window: `SkConsole.h`; tests `tests/t_chn.cpp`.

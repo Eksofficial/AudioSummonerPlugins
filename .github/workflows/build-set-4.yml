@@ -80,6 +80,10 @@ on:
         description: '78. Vane'
         type: boolean
         default: false
+      chantry:
+        description: '79. Chantry'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -231,5 +235,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Vane
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  chantry:
+    if: ${{ inputs.chantry }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Chantry
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
