@@ -91,7 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Prism | 2.4.1 |
 | | | Vane | 1.1.2 |
 | | | Chantry | 1.2.2 |
-| | | Reckoner | 1.1.2 |
+| | | Reckoner | 1.1.3 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -104,6 +104,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Reckoner 1.1.3: Windows build fix (2026-12-01)
+- `ReckonerLink.h` included `<windows.h>` without `NOMINMAX`, so `std::min` / `std::max` became macros and the first Windows build failed (C2589 in every header after it). It defines `NOMINMAX` and `WIN32_LEAN_AND_MEAN` first now. Linux tests still pass.
 
 ### Temper 2.6.2, Prism 2.4.1, Vane 1.1.2, Chantry 1.2.2, Reckoner 1.1.2: one face (2026-12-01; drawn on Linux)
 - Every label, key, panel heading and the drag chip in these five is the title's bold mono (was Cinzel in DARK). The footer credit is the shared brand line and is unchanged.
