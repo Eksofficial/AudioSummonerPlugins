@@ -25,6 +25,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout MatterizeAudioProcessor::cre
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "delta", 1 }, "Delta Solo", false));
 
+    // Match Loudness (1.10): hold the output at the loudness of the original, downwards only (not a preset value either)
+    layout.add (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID { "match", 1 }, "Match Loudness", false));
+
     return layout;
 }
 
@@ -41,6 +45,7 @@ MatterizeAudioProcessor::MatterizeAudioProcessor()
     static const char* noSignals[1] = { nullptr };
     link = std::make_unique<sk::link::LinkSide> (*this, apvts, "Matterize", linkParams(), mz::kNumParams, noSignals, 0);
     deltaParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("delta"));
+    matchParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("match"));
 
     for (auto& g : bandGain)
         g.store (1.0f);
@@ -69,6 +74,7 @@ void MatterizeAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     const int osLatency = juce::roundToInt (oversampler->getLatencyInSamples());
     core.prepare (sampleRate * (1 << osOrder), 1 << osOrder);
     output.prepare (sampleRate, osLatency);
+    match.prepare (sampleRate);
     setLatencySamples (osLatency + output.getLookahead());
 
     work.setSize (2, maxBlock);
@@ -121,6 +127,7 @@ void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, ju
     output.setParams (v);
     wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
     deltaSmooth.setTargetValue (deltaParam != nullptr && deltaParam->get() ? 1.0f : 0.0f);
+    match.setOn (matchParam != nullptr && matchParam->get());
 
     // Stereo working copy (mono input is duplicated)
     for (int ch = 0; ch < 2; ++ch)
@@ -166,6 +173,7 @@ void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, ju
     {
         double ol, orr, adl, adr;
         output.process (wl[i], wr[i], dl[i], dr[i], ol, orr, adl, adr);
+        match.process (adl, adr, ol, orr);   // Match Loudness: the output at the loudness of the original (downwards only); off, it does nothing
 
         const double w = wetSmooth.getNextValue();
         const double fl = adl + (ol - adl) * w;
@@ -186,6 +194,7 @@ void MatterizeAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, ju
     bandGain[1].store ((float) core.minGainMid);
     bandGain[2].store ((float) core.minGainHigh);
     bandGain[3].store ((float) output.minGain);
+    matchDb.store ((float) match.gainDb);
     core.resetMeters();
     output.minGain = 1.0;
 }

@@ -18,9 +18,15 @@
 //
 // MatterizeOutput runs at the normal rate: a look-ahead limiter (no hard
 // clipping), High Tame, and dry/wet against a latency-matched dry signal.
+//
+// MatterizeMatch (v1.10, opt-in, off by default): holds the loudness of the output at the loudness of the original (a K-weighted 400 ms
+// measure of each, the original lined up in time), so you can judge the squash, crunch and drive on tone and impact and not on "louder".
+// It only turns the output DOWN (up to 24 dB, over 0.25 s) and never up, so it cannot push past the ceiling, and it holds still on silence.
+// With it off the sound is bit for bit what it was.
 
 #include "MatterizeParams.h"
 #include "SummonerKit/SkDsp.h"
+#include "SummonerKit/SkMeter.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -472,5 +478,48 @@ namespace mz
         bool tameOn = false, first = true;
         double tameC = 0, tmL1 = 0, tmL2 = 0, tmR1 = 0, tmR2 = 0;
         double tMix = 1, mix = 1, mixC = 0.001;
+    };
+
+    //==========================================================================
+    // Match Loudness: the output follows the loudness of the original, downwards only (see the top of this file).
+    class MatterizeMatch
+    {
+    public:
+        double gainDb = 0.0;   // for the display (0 or below)
+
+        void prepare (double sampleRate)
+        {
+            sr = sampleRate;
+            meterIn.prepare (sr); meterOut.prepare (sr);
+            cDown = 1.0 - std::exp (-1.0 / (0.25 * sr));    // turning down: quick
+            cUp   = 1.0 - std::exp (-1.0 / (1.0 * sr));     // coming back up: slow
+            cOff  = 1.0 - std::exp (-1.0 / (0.03 * sr));    // switching off: 30 ms, no click
+            reset();
+        }
+        void reset() { meterIn.reset(); meterOut.reset(); g = 1.0; targetDb = 0.0; gainDb = 0.0; n = 0; }
+        void setOn (bool b) { on = b; }
+
+        // inL, inR: the original, lined up in time with wl, wr: what Matterize made (scaled in place)
+        inline void process (double inL, double inR, double& wl, double& wr)
+        {
+            meterIn.process (inL, inR);
+            meterOut.process (wl, wr);
+            if (++n >= 256)
+            {
+                n = 0;
+                const double a = meterIn.momentary(), b = meterOut.momentary();
+                if (a > -70.0 && b > -70.0) targetDb = std::max (-24.0, std::min (0.0, a - b));   // (on silence it holds)
+            }
+            const double tgt = on ? std::pow (10.0, targetDb / 20.0) : 1.0;
+            g += (tgt - g) * (on ? (tgt < g ? cDown : cUp) : cOff);
+            if (on || g < 0.99999) { wl *= g; wr *= g; }
+            gainDb = 20.0 * std::log10 (std::max (1.0e-6, g));
+        }
+
+    private:
+        double sr = 44100.0, cDown = 0.001, cUp = 0.0002, cOff = 0.001, g = 1.0, targetDb = 0.0;
+        bool on = false;
+        int n = 0;
+        sk::LoudMeter meterIn, meterOut;
     };
 }

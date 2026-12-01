@@ -82,13 +82,14 @@ private:
     MzPresetBar presetBar;
     MzPowerButton bypassButton;
     juce::TextButton deltaButton { "DELTA" };
+    juce::TextButton matchButton { "MATCH" };
     MzHSlider ceilingSlider { "CEILING", mz::pCeiling };
 
     std::vector<std::unique_ptr<MzKnob>> knobs;
     std::array<MzKnob*, mz::kNumParams> knobFor {};
     std::vector<std::unique_ptr<juce::SliderParameterAttachment>> sliderAtts;
     std::unique_ptr<juce::SliderParameterAttachment> ceilingAtt;
-    std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt, deltaAtt;
+    std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt, deltaAtt, matchAtt;
 
     sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; }, [] { return juce::Colour (0x22000000); } };
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; }, [] { return juce::Colour (0x22000000); } };

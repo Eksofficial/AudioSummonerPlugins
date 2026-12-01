@@ -100,6 +100,8 @@ public:
         return {};
     }
 
+    float getMatchGainDb() const { return matchDb.load(); }   // what Match Loudness is turning the output down by (0 or below)
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
@@ -112,6 +114,9 @@ private:
     std::array<std::atomic<float>*, mz::kNumParams> raw {};
     juce::AudioParameterBool* bypassParam = nullptr;
     juce::AudioParameterBool* deltaParam = nullptr;
+    juce::AudioParameterBool* matchParam = nullptr;
+    mz::MatterizeMatch match;
+    std::atomic<float> matchDb { 0.0f };
     juce::SmoothedValue<float> wetSmooth, deltaSmooth;
 
     std::atomic<int> currentPreset { 0 };

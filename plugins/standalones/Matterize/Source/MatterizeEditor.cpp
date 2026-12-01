@@ -438,6 +438,15 @@ MatterizeAudioProcessorEditor::MatterizeAudioProcessorEditor (MatterizeAudioProc
     addAndMakeVisible (deltaButton);
     deltaAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("delta"), deltaButton, nullptr);
 
+    matchButton.setClickingTogglesState (true);
+    matchButton.setColour (juce::TextButton::buttonColourId, mzui::navyMid);
+    matchButton.setColour (juce::TextButton::buttonOnColourId, mzui::amber);
+    matchButton.setColour (juce::TextButton::textColourOffId, mzui::text);
+    matchButton.setColour (juce::TextButton::textColourOnId, juce::Colours::black);
+    matchButton.setTooltip ("Match Loudness: hold the output at the loudness of your original (turned down only, never up, so it cannot pass the ceiling), so you can judge the sound and not the level. Push is no use while it is on. Switch it off to hear the real level.");
+    addAndMakeVisible (matchButton);
+    matchAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("match"), matchButton, nullptr);
+
     bypassAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("bypass"), bypassButton, nullptr);
 
     presetBar.onSelect = [this] (int i)
@@ -474,6 +483,11 @@ void MatterizeAudioProcessorEditor::timerCallback()
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     if (presetBar.overrideName != proc.editorState.userPreset) { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); }
     undo.tick();
+    {
+        // the MATCH button shows how far Match Loudness is turning the output down
+        const juce::String t = matchButton.getToggleState() && proc.getMatchGainDb() < -0.05f ? "MATCH " + juce::String (proc.getMatchGainDb(), 1) : juce::String ("MATCH");
+        if (matchButton.getButtonText() != t) matchButton.setButtonText (t);
+    }
     undoButton.setEnabled (undo.canUndo());
     redoButton.setEnabled (undo.canRedo());
 
@@ -509,6 +523,7 @@ void MatterizeAudioProcessorEditor::resized()
     // Right panel header
     bypassButton.setBounds (contentX, 24, 112, 32);
     deltaButton.setBounds (contentX, kH - 32, 96, 22);
+    matchButton.setBounds (contentX + 104, kH - 32, 96, 22);
     presetBar.setBounds (contentX + contentW - 196, 24, 196, 32);   // (66 px narrower: the licence button needs a place of its own in this header)
     helpButton.setBounds (presetBar.getX() - 4 - 26, 27, 26, 26);
     redoButton.setBounds (helpButton.getX() - 6 - 28, 26, 28, 28);
@@ -615,7 +630,7 @@ void MatterizeAudioProcessorEditor::paint (juce::Graphics& g)
     drawCaption (g, "LOW END", mzui::violet, contentX + 0 * cell2, 500, cell2 * 4 - 10);
     drawCaption (g, "OUTPUT",  mzui::amber,  contentX + 4 * cell2, 500, cell2 * 2);
 
-    grimoire::credit (g, juce::Rectangle<float> ((float) contentX + 104.0f, (float) kH - 26.0f, (float) (kW - 16 - contentX - 104), 18.0f), mzui::dim,   // (clear of the DELTA button)
+    grimoire::credit (g, juce::Rectangle<float> ((float) contentX + 208.0f, (float) kH - 26.0f, (float) (kW - 16 - contentX - 208), 18.0f), mzui::dim,   // (clear of the DELTA and MATCH buttons)
                       juce::Justification::centred);
 }
 
@@ -655,6 +670,6 @@ void MatterizeAudioProcessorEditor::paintGrimoire (juce::Graphics& g)
     drawCaption (g, "LOW END", mzui::violet, contentX + 0 * cell2, 500, cell2 * 4 - 10);
     drawCaption (g, "OUTPUT",  mzui::amber,  contentX + 4 * cell2, 500, cell2 * 2);
 
-    grimoire::credit (g, juce::Rectangle<float> ((float) contentX + 104.0f, (float) kH - 26.0f, (float) (kW - 16 - contentX - 104), 18.0f), mzui::dim,   // (clear of the DELTA button)
+    grimoire::credit (g, juce::Rectangle<float> ((float) contentX + 208.0f, (float) kH - 26.0f, (float) (kW - 16 - contentX - 208), 18.0f), mzui::dim,   // (clear of the DELTA and MATCH buttons)
                       juce::Justification::centred);
 }
