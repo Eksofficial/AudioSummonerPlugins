@@ -8,6 +8,7 @@ namespace pcon
 {
     static void cream (juce::Graphics& g, juce::Rectangle<float> r, float rad = 10.0f)
     {
+        if (darkSkin) { sk::slate::panel (g, r, rad); return; }
         g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (r.translated (0.0f, 3.0f), rad);
         g.setGradientFill (juce::ColourGradient (kCreamHi, r.getX(), r.getY(), kCreamLo, r.getX(), r.getBottom(), false));
         g.fillRoundedRectangle (r, rad);
@@ -21,6 +22,7 @@ namespace pcon
     }
     static void well (juce::Graphics& g, juce::Rectangle<float> r)
     {
+        if (darkSkin) { sk::slate::inset (g, r); return; }
         g.setColour (juce::Colours::black.withAlpha (0.3f)); g.fillRoundedRectangle (r.translated (0.0f, 2.0f), 9.0f);
         g.setGradientFill (juce::ColourGradient (kWell.darker (0.25f), r.getX(), r.getY(), kWell.brighter (0.08f), r.getX(), r.getBottom(), false));
         g.fillRoundedRectangle (r, 9.0f);
@@ -28,13 +30,14 @@ namespace pcon
     }
     static void caption (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Colour c = kInkDim, juce::Justification j = juce::Justification::centredLeft)
     {
-        g.setColour (c); g.setFont (mono (9.5f)); g.drawText (t, r, j, false);
+        g.setColour (c); g.setFont (darkSkin ? sk::slate::font (9.5f).withExtraKerningFactor (0.1f) : mono (9.5f)); g.drawText (darkSkin ? t.toUpperCase() : t, r, j, false);
     }
 
     void Key::paint (juce::Graphics& g)
     {
         const auto b = getLocalBounds().toFloat().reduced (1.0f);
         const bool on = isOn && isOn();
+        if (darkSkin) { sk::slate::key (g, b, text, font, on, over, down, lit == kLit ? sk::slate::emberHi : lit); return; }
         g.setColour (kCreamLo.darker (0.35f)); g.fillRoundedRectangle (b, 5.0f);
         const auto face = b.withTrimmedBottom (down ? 1.0f : 4.0f).withTrimmedTop (down ? 3.0f : 0.0f);
         if (on) { g.setColour (lit.withAlpha (0.28f)); g.fillRoundedRectangle (b.expanded (1.0f), 6.0f); }
@@ -83,6 +86,9 @@ namespace pcon
         const float n = norm();
         auto dir = [] (float t) { const float a = juce::degreesToRadians (-135.0f + 270.0f * t); return juce::Point<float> (std::sin (a), -std::cos (a)); };
         const float ringR = R * 0.80f, ringW = R * 0.17f, capR = R * 0.62f;
+        if (darkSkin) sk::slate::dial (g, { cx, cy }, R, n);
+        else
+        {
         g.setColour (kTick);
         for (float t : { 0.0f, 0.5f, 1.0f })
         {
@@ -107,6 +113,7 @@ namespace pcon
         const auto d = dir (n);
         g.setColour (col (0xff4a5668));
         g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f, 3.0f);
+        }
 
         caption (g, label.toUpperCase(), { 0.0f, kb.getBottom() + 1.0f, b.getWidth(), labelH }, kInk, juce::Justification::centred);
         const float vw = juce::jmin (b.getWidth(), 66.0f);
@@ -120,7 +127,7 @@ namespace pcon
     {
         const auto b = getLocalBounds().toFloat();
         const float rad = juce::jmin (11.0f, b.getHeight() * 0.35f);
-        g.setColour (col (0xff090c10)); g.fillRoundedRectangle (b, rad);
+        g.setColour (darkSkin ? sk::slate::line : col (0xff090c10)); g.fillRoundedRectangle (b, rad);
         const auto in = b.reduced (1.5f);
         g.setColour (kScreen); g.fillRoundedRectangle (in, rad - 1.5f);
         {
@@ -128,6 +135,8 @@ namespace pcon
             juce::Path clip; clip.addRoundedRectangle (in, rad - 1.5f);
             g.reduceClipRegion (clip);
             if (draw) draw (g, in);
+            if (! darkSkin)
+            {
             g.setColour (juce::Colours::black.withAlpha (0.16f));
             for (float y = in.getY() + 1.0f; y < in.getBottom(); y += 3.0f) g.fillRect (in.getX(), y, in.getWidth(), 1.0f);
             g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, in.getCentreX(), in.getCentreY(),
@@ -135,6 +144,7 @@ namespace pcon
             g.fillRect (in);
             g.setColour (juce::Colours::white.withAlpha (0.025f));
             g.fillRoundedRectangle (in.reduced (3.0f).withHeight (in.getHeight() * 0.35f), rad * 0.6f);
+            }
         }
     }
 }
@@ -329,8 +339,12 @@ void PrismConsole::paint (juce::Graphics& g)
 {
     using namespace pcon;
     const auto b = getLocalBounds().toFloat();
-    g.setGradientFill (juce::ColourGradient (kBack.brighter (0.08f), b.getCentreX(), 0.0f, kBack.darker (0.4f), b.getCentreX(), b.getBottom(), false));
-    g.fillRect (b);
+    if (darkSkin) sk::slate::backdrop (g, b);
+    else
+    {
+        g.setGradientFill (juce::ColourGradient (kBack.brighter (0.08f), b.getCentreX(), 0.0f, kBack.darker (0.4f), b.getCentreX(), b.getBottom(), false));
+        g.fillRect (b);
+    }
     cream (g, { 20, 14, 860, 40 });
     cream (g, { 20, 64, 262, 118 });
     cream (g, { 20, 190, 262, 162 });

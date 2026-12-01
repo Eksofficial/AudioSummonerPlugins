@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.4.0 |
+| | | Temper | 2.4.1 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.0.0 |
+| | | Prism | 2.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -101,6 +101,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Temper 2.4.1 and Prism 2.0.1: the DARK key is the family's slate (2026-12-01; compiled with JUCE 8.0.6 and drawn on Linux; not clicked)
+- DARK is no longer a charcoal version of the cream console. It now draws the slate of the other plugins: a cool charcoal ground with a wash of ember from the middle down and gilt corners on the window; panels with a soft shadow, gilt corners and a small rune at the top; charcoal keys that light ember when on; dials with an ember arc on a dark track and a charcoal cap; screens as dark insets (no scanlines); captions and keys in the family's display font. The shared drawing is `SkSlate.h` (kit, opt-in: nothing else uses it). LIGHT (the cream console) is unchanged. The layout is the same in both
 ### Cataclysm 2.0.0: reworked from a bass synth into a low-end and weight effect (2026-12-01; engine tested offline on synthetic sound (466 checks); the new window compiled with JUCE 8.0.6 and was drawn on Linux; not built for a DAW; not heard)
 - **The problem:** 1.x was a bass synthesizer (a pitch tracker and ten voices playing bass over the sound, a Cavern, a Slam) and every preset had Output at -9 dB, which turned the whole sound down (the dry included). It added low-end-like sounds on top of other sounds instead of adding weight to them.
 - **The rework:** an effect. Everything it adds is made from the sound's own low band, nothing above the low band is touched, Output is 0 dB in every preset. A Linkwitz-Riley split at Low Band Top (60 to 250 Hz); an octave divider for the **Sub** (a Schmitt trigger and a flip-flop on the sound's own lows, rounded by a 4-pole low-pass, following its pitch and level; 1, 2 or both octaves; a Sub Gate); **Harmonics** of the lows (a level-normalised rectifier and cubic, band-passed: the ear hears the missing fundamental); **Body** (a low shelf); **Punch** (the attack of the lows, from their own waveform); an optional **Drop** on hits; a low bus with **Dry Lows**, **Tight** (a compressor with make-up), **Saturation** and **Lows Mono**; a low-band-only true-peak limiter so the weight never takes the highs down (the highs are delayed the same 4 ms); **Solo Added**; a 12-band low-end analyser in the window. 24 parameters, 23 presets. 12 ms of latency (reported).
