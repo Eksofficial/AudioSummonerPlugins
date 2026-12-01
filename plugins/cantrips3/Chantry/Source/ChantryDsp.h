@@ -29,6 +29,7 @@ namespace chn
         {
             float density = 0.0f, lines = 1.0f, roomness = 0.0f;
             std::array<float, kLines> lengthMs {}, level {}, note {};      // per line: the length now, its peak (0..1), the pitch class it is tuned to (0..12, 12 = free)
+            std::array<float, 32> wetBands {};                              // the spectrum of the wet sound (dB, 0 = a full-scale sine), 30 Hz to 16 kHz
             float inLevel = 0.0f, outLevel = 0.0f;
             int slots = 2;
         };
@@ -39,6 +40,8 @@ namespace chn
             const int n = (int) (0.30 * sr) + 16;
             for (auto& l : ln) { l.ring.init (n); l.lpState = 0.0; l.len = 0.0; l.level = 0.0; l.gain = 0.0; }
             for (auto& l : lim) l.prepare (sr, 1.5, 80.0, true);
+            for (int b = 0; b < 32; ++b) { an[(size_t) b] = bandpass (sr, bandHz (b), 4.2); pw[b] = 0.0; }
+            kPow = 1.0 - std::exp (-1.0 / (0.1 * sr));
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
             cached = false; snapped = false;
             reset();
@@ -47,6 +50,7 @@ namespace chn
         {
             for (auto& l : ln) { l.ring.clear(); l.lpState = 0.0; }
             for (auto& l : lim) l.reset();
+            for (auto& b : an) { b.z1 = b.z2 = 0.0; } for (double& v : pw) v = 0.0;
             tick = 0; lfoPhase = 0.0; dcIn = dcOut = 0.0; inPk = outPk = 0.0;
         }
         void regenerate (unsigned int) {}
@@ -71,8 +75,11 @@ namespace chn
         {
             v.density = (float) densSm; v.lines = (float) nAct; v.roomness = (float) room;
             for (int k = 0; k < kLines; ++k) { v.lengthMs[(size_t) k] = (float) (ln[(size_t) k].len * 1000.0 / sr); v.level[(size_t) k] = (float) std::min (1.0, ln[(size_t) k].level); v.note[(size_t) k] = (float) noteOf[k]; }
+            for (int b = 0; b < 32; ++b) v.wetBands[(size_t) b] = (float) (10.0 * std::log10 (2.0 * pw[b] + 1.0e-12));
             v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.slots = slotsUsed;
         }
+
+        static double bandHz (int b) { return 30.0 * std::pow (16000.0 / 30.0, (double) b / 31.0); }
 
         // ---- the axis (also used by the window)
         static double kf (double d, const double* v5)
@@ -144,6 +151,8 @@ namespace chn
                 // place the line round the room
                 for (int c = 0; c < n; ++c) wet[c] += lv * l.pan[c];
             }
+            // the analyser hears the wet sound (before the mix)
+            { double wm = 0.0; for (int c = 0; c < std::min (n, 2); ++c) wm += wet[c] * wetG; wm *= 0.5; for (int b = 0; b < 32; ++b) { const double y = an[(size_t) b].process (wm); pw[b] += (y * y - pw[b]) * kPow; } }
             // 3. mix, output, the limiter on each pair
             double o[8] = {};
             for (int c = 0; c < n; ++c)
@@ -160,6 +169,16 @@ namespace chn
         void process (double inL, double inR, double* out) { const double i2[2] = { inL, inR }; processMulti (i2, 2, out); }
 
     private:
+        struct Bp
+        {
+            double b0 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+            inline double process (double x) { const double y = b0 * x + z1; z1 = -a1 * y + z2; z2 = b2 * x - a2 * y; return y; }
+        };
+        static Bp bandpass (double sr, double f, double q)
+        {
+            const double w = 6.283185307179586 * std::min (f, sr * 0.49) / sr, al = std::sin (w) / (2.0 * q), c = std::cos (w), a0 = 1.0 + al;
+            Bp b; b.b0 = al / a0; b.b2 = -al / a0; b.a1 = -2.0 * c / a0; b.a2 = (1.0 - al) / a0; return b;
+        }
         struct Line
         {
             sk::Ring ring; double lpState = 0.0, len = 0.0, target = 0.0, level = 0.0, gain = 0.0, fbSelf = 0.0, fbRoom = 0.0, lpK = 0.0, pan[8] {};
@@ -253,5 +272,7 @@ namespace chn
         std::array<float, kNumParams> pv {};
         std::array<Line, kLines> ln;
         std::array<sk::Limiter, 4> lim;
+        std::array<Bp, 32> an;
+        double pw[32] {}, kPow = 0.0002;
     };
 }

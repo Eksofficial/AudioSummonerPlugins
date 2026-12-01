@@ -89,6 +89,17 @@ void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
         g.setColour (kTextDim.withAlpha (0.22f)); g.fillRect (area.getX() - 6.0f, Y (ms), area.getWidth() + 12.0f, 1.0f);
         g.setColour (kTextDim.withAlpha (0.85f)); g.drawText (juce::String ((int) ms), juce::Rectangle<float> (r.getX() + 4.0f, Y (ms) - 6.0f, 30.0f, 12.0f), juce::Justification::centredRight, false);
     }
+    // behind the lines: the spectrum of the wet sound (30 Hz to 16 kHz, left to right), many thin bars
+    if (haveView)
+    {
+        const float bw = area.getWidth() / 32.0f;
+        for (int b = 0; b < 32; ++b)
+        {
+            const float h = area.getHeight() * 0.92f * juce::jlimit (0.0f, 1.0f, (view.wetBands[(size_t) b] + 78.0f) / 78.0f);
+            g.setColour (juce::Colour (0xff7c869b).withAlpha (0.16f)); g.fillRect (area.getX() + bw * (float) b + bw * 0.2f, area.getBottom() - h, bw * 0.6f, h);
+            g.setColour (juce::Colour (0xffc4cbda).withAlpha (0.20f)); g.fillRect (area.getX() + bw * (float) b + bw * 0.2f, area.getBottom() - h, bw * 0.6f, 1.5f);
+        }
+    }
     float longest = 0.0f;
     for (int k = 0; k < kLines; ++k)
     {
@@ -116,7 +127,7 @@ void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
                             : rg == 3 ? "CHOIR  " + juce::String (typed.getParam (pFeedback) > 0.0f ? "FEEDBACK " : "FEEDBACK ") + juce::String (juce::roundToInt (typed.getParam (pFeedback))) + " %"
                             : "FEEDBACK " + juce::String (juce::roundToInt (typed.getParam (pFeedback))) + " %";
     g.drawText (info + "     LINES " + juce::String (haveView ? view.lines : 3.0f, 1), r.withTrimmedTop (r.getHeight() - 22.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
-    g.drawText ("BAR LENGTH = DELAY, COLOUR = NOTE", r.withTrimmedTop (r.getHeight() - 22.0f).reduced (12.0f, 0.0f), juce::Justification::centredRight, false);
+    g.drawText ("LINES: LENGTH = DELAY, CAP = NOTE   GREY: THE WET SOUND, LOW TO HIGH", r.withTrimmedTop (r.getHeight() - 22.0f).reduced (12.0f, 0.0f), juce::Justification::centredRight, false);
     if (dark) sk::slate::cracks (g, r);
 }
 

@@ -90,7 +90,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Delve | 1.1.1 |
 | | | Prism | 2.2.0 |
 | | | Vane | 1.0.0 |
-| | | Chantry | 1.0.1 |
+| | | Chantry | 1.1.0 |
 | | | Reckoner | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
@@ -104,6 +104,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Chantry 1.1.0: the spectrum of the wet sound behind the lines (2026-12-01; the engine tested offline (a 1 kHz tone lights the 939 Hz band of 32); the window drawn on Linux)
+- The engine measures the wet sound (the lines' output, before the mix) with a 32-band analyser (30 Hz to 16 kHz, 1/3 octave bands, 100 ms) and the window draws it as thin grey bars behind the line bars, low to high from left to right. The caption says which is which
 
 ### Chantry 1.0.1 and Reckoner 1.0.1: the screens look like the pictures you sent (2026-12-01; drawn on Linux)
 - **Reckoner's spectrum:** each EQ node is a soft hill of its own colour (indigo to lavender, violet to magenta, orange to pink, pink to coral, cyan to blue, teal to green), rising above the middle line for a boost and sinking below it for a cut, with a glow under it; the whole curve is a thin line over them; the sound is thin grey bars behind (before dim, after lighter); the frequencies are along the top with faint lines down the screen. The screen now shows +-10 dB (a node can still go to +-18: its bead stays on the edge)
