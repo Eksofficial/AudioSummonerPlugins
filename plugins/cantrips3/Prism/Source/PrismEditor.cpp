@@ -470,7 +470,7 @@ void PrismConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
     g.setFont (mono (20.0f)); g.drawText (juce::String (md + 1).paddedLeft ('0', 2), juce::Rectangle<float> (c.x - 30.0f, c.y - 14.0f, 60.0f, 28.0f), juce::Justification::centred, false);
     if (darkSkin)                                                      // an eye over the number: shut while it is quiet, open while it works; it looks away from the mouse
     {
-        const auto ec = juce::Point<float> (c.x, c.y - R * 0.66f);
+        const auto ec = juce::Point<float> (r.getRight() - 20.0f, r.getY() + 15.0f);
         juce::Point<float> look (std::sin ((float) sk::slate::haunt().age() * 0.35f) * 0.3f, 0.0f);
         const auto m = hexScreen.getMouseXYRelative().toFloat() - juce::Point<float> (1.5f, 1.5f);
         if (hexScreen.getLocalBounds().expanded (30).contains (m.toInt()))
@@ -478,7 +478,7 @@ void PrismConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
             const auto d = m - ec; const float len = std::max (1.0f, std::sqrt (d.x * d.x + d.y * d.y));
             look = { -d.x / len, -d.y / len };
         }
-        sk::slate::eye (g, ec, R * 0.8f, sk::slate::haunt().eyeOpen(), look);
+        sk::slate::eye (g, ec, 24.0f, sk::slate::haunt().eyeOpen(), look);
     }
 }
 
