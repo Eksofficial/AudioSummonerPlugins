@@ -90,8 +90,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Delve | 1.1.1 |
 | | | Prism | 2.2.0 |
 | | | Vane | 1.0.0 |
-| | | Chantry | 1.0.0 |
-| | | Reckoner | 1.0.0 |
+| | | Chantry | 1.0.1 |
+| | | Reckoner | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -104,6 +104,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Chantry 1.0.1 and Reckoner 1.0.1: the screens look like the pictures you sent (2026-12-01; drawn on Linux)
+- **Reckoner's spectrum:** each EQ node is a soft hill of its own colour (indigo to lavender, violet to magenta, orange to pink, pink to coral, cyan to blue, teal to green), rising above the middle line for a boost and sinking below it for a cut, with a glow under it; the whole curve is a thin line over them; the sound is thin grey bars behind (before dim, after lighter); the frequencies are along the top with faint lines down the screen. The screen now shows +-10 dB (a node can still go to +-18: its bead stays on the edge)
+- **Chantry's lines:** thin grey-blue bars like an analyser, lit at the top by their level, a note-coloured cap on tuned lines, gridlines at 3, 10, 30 and 100 ms with the numbers on the left (the scale reaches 220 ms), and an orange line at the longest line that is sounding, with its length
 
 ### Reckoner 1.0.0: new (2026-12-01; engine tested offline on synthetic sound (24 checks), the House Curve on synthetic noise (7 checks); the window compiled with JUCE 8.0.6 and was drawn on Linux, a stereo host only; the batch (dropping files, rendering, saving, dragging out) and Carve between two instances in a DAW not run; not built for a DAW; not heard)
 - **Reckoner** (`plugins/cantrips3/Reckoner`, free, a `SkConsole.h` console 900 x 720; docs in `docs/CANTRIPS.md`): an EQ and a compressor. **EQ:** six nodes (a low shelf, four bells, a high shelf: Freq, Gain, Q, Dynamic), a 12 dB high-pass and low-pass, and EQ On: Stereo, Mid or Side. A node with Dynamic below 0 cuts more the louder its band is (a de-esser, a de-mud), above 0 lifts, up to 12 dB, above a Dynamic Threshold (8 ms attack, 120 ms release). Drag the nodes on the spectrum (frequency and gain), wheel for Q, double-click to flatten. **Compressor:** Threshold, Ratio, Attack, Release, Knee, **Character** (0 listens to the input, 100 to its own output: the feedback detector of an old compressor, gentler and level-dependent), Side HP, Comp Mix (parallel), Makeup, Auto, On, and an Order switch (EQ before or after). A transfer curve with a live dot, the gain reduction and the loudness are on the compressor screen. A 32-band analyser shows the sound before (dim) and after (lit) behind the EQ curve

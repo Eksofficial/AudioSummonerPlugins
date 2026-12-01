@@ -8,7 +8,7 @@ using namespace sk::con;
 namespace
 {
     const juce::Colour kNodeCol[kNodes] = { juce::Colour (0xffff8f6a), juce::Colour (0xffe8e070), juce::Colour (0xff9be88a), juce::Colour (0xff4fd8ff), juce::Colour (0xff9a8cff), juce::Colour (0xffff6fb5) };
-    constexpr double kFLo = 20.0, kFHi = 20000.0, kRange = 18.0;
+    constexpr double kFLo = 20.0, kFHi = 20000.0, kRange = 10.0;   // the screen shows +-10 dB (a node can go to +-18: its dot stays on the edge)
 }
 
 juce::AudioProcessorEditor* ReckonerTraits::createEditor (sk::SkProcessorBase& p)
@@ -114,13 +114,13 @@ public:
         }
     }
 private:
-    juce::Rectangle<float> area() const { return getLocalBounds().toFloat().reduced (1.5f).withTrimmedTop (30.0f).withTrimmedBottom (34.0f).reduced (14.0f, 0.0f); }
+    juce::Rectangle<float> area() const { return getLocalBounds().toFloat().reduced (1.5f).withTrimmedTop (24.0f).withTrimmedBottom (34.0f).reduced (14.0f, 0.0f); }
     int pick (juce::Point<float> p) const
     {
         int best = -1; float bd = 18.0f; const auto r = area();
         for (int n = 0; n < kNodes; ++n)
         {
-            const juce::Point<float> c (owner.xOf (r, proc.getParam (pF (n))), owner.yOf (r, proc.getParam (pG (n))));
+            const juce::Point<float> c (owner.xOf (r, proc.getParam (pF (n))), owner.yOf (r, juce::jlimit (-kRange, kRange, (double) proc.getParam (pG (n)))));
             const float d = p.getDistanceFrom (c); if (d < bd) { bd = d; best = n; }
         }
         return best;
@@ -162,41 +162,73 @@ void ReckonerConsole::selectNode (int k)
 void ReckonerConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> scr)
 {
     const auto lit = dark ? sk::slate::emberHi : kLit;
-    g.setColour (kText); g.setFont (mono (11.0f));
-    g.drawText (">> SPECTRUM . EQ", scr.withHeight (26.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
-    const auto r = scr.withTrimmedTop (30.0f).withTrimmedBottom (34.0f).reduced (14.0f, 0.0f);
-    // grid: octaves and a few frequencies
+    const auto r = scr.withTrimmedTop (24.0f).withTrimmedBottom (34.0f).reduced (14.0f, 0.0f);
+    // the frequencies along the top, and faint lines down the screen
     g.setFont (mono (8.5f, false));
-    for (double f : { 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0 })
+    for (double f : { 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0 })
     {
-        const float x = xOf (r, f); g.setColour (kTextDim.withAlpha (0.16f)); g.fillRect (x, r.getY(), 1.0f, r.getHeight());
-        g.setColour (kTextDim.withAlpha (0.7f)); g.drawText (f >= 1000.0 ? juce::String ((int) (f / 1000.0)) + "K" : juce::String ((int) f), juce::Rectangle<float> (x - 14.0f, r.getBottom() + 2.0f, 28.0f, 11.0f), juce::Justification::centred, false);
+        const float x = xOf (r, f); g.setColour (kTextDim.withAlpha (0.16f)); g.fillRect (x, scr.getY() + 18.0f, 1.0f, scr.getHeight() - 52.0f);
+        g.setColour (kTextDim.withAlpha (0.75f)); g.drawText (f >= 1000.0 ? juce::String ((int) (f / 1000.0)) + "K" : juce::String ((int) f), juce::Rectangle<float> (x - 16.0f, scr.getY() + 5.0f, 32.0f, 11.0f), juce::Justification::centred, false);
     }
-    for (double db : { -12.0, 0.0, 12.0 }) { g.setColour (kTextDim.withAlpha (db == 0.0 ? 0.3f : 0.14f)); g.fillRect (r.getX(), yOf (r, db), r.getWidth(), 1.0f); }
-    // what comes in (dim) and what goes out (lit), -90 to 0 dBFS over the height
-    auto bandPath = [&] (const std::array<float, Dsp::kBands>& b)
-    {
-        juce::Path p; p.startNewSubPath (r.getX(), r.getBottom());
-        for (int i = 0; i < Dsp::kBands; ++i) { const float y = r.getBottom() - r.getHeight() * juce::jlimit (0.0f, 1.0f, (b[(size_t) i] + 90.0f) / 90.0f); p.lineTo (xOf (r, Dsp::bandHz (i)), y); }
-        p.lineTo (r.getRight(), r.getBottom()); p.closeSubPath(); return p;
-    };
+    const float mid = yOf (r, 0.0);
+    g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect (r.getX(), mid, r.getWidth(), 1.0f);
+    // what the sound is doing: jagged grey bars (before: dim; after: lighter)
     if (haveView)
     {
-        g.setColour (kTextDim.withAlpha (0.20f)); g.fillPath (bandPath (view.inBands));
-        g.setColour (lit.withAlpha (0.20f)); g.fillPath (bandPath (view.outBands));
-        g.setColour (lit.withAlpha (0.5f)); g.strokePath (bandPath (view.outBands), juce::PathStrokeType (1.0f));
-        if (view.carveLive)                                                   // Carve: what the other track plays, and what is taken off
+        const float bw = r.getWidth() / (float) Dsp::kBands;
+        for (int pass = 0; pass < 2; ++pass)
+            for (int i = 0; i < Dsp::kBands; ++i)
+            {
+                const auto& arr = pass == 0 ? view.inBands : view.outBands;
+                const float h = r.getHeight() * 0.62f * juce::jlimit (0.0f, 1.0f, (arr[(size_t) i] + 84.0f) / 84.0f);
+                const float x = xOf (r, Dsp::bandHz (i));
+                g.setColour ((pass == 0 ? juce::Colour (0xff8a909a) : juce::Colour (0xffc4c9d2)).withAlpha (pass == 0 ? 0.13f : 0.20f));
+                g.fillRect (x - bw * 0.16f, r.getBottom() - h, bw * 0.32f, h);
+            }
+        if (view.carveLive)                                                   // Carve: what the other track plays (blue ticks) and what is taken off (red)
             for (int i = 0; i < 8; ++i)
             {
                 const float x0 = xOf (r, Dsp::bandHz (i * 4)), x1 = xOf (r, Dsp::bandHz (i * 4 + 3));
-                const float h = r.getHeight() * juce::jlimit (0.0f, 1.0f, (view.partner[(size_t) i] + 90.0f) / 90.0f);
-                g.setColour (juce::Colour (0xff6fb5ff).withAlpha (0.35f)); g.drawRect (juce::Rectangle<float> (x0, r.getBottom() - h, x1 - x0, 2.0f), 1.0f);
-                if (view.carveCut[(size_t) i] > 0.3f) { g.setColour (kRed.withAlpha (0.8f)); g.fillRect (x0, r.getBottom() - 3.0f, x1 - x0, 3.0f); }
+                const float h = r.getHeight() * 0.62f * juce::jlimit (0.0f, 1.0f, (view.partner[(size_t) i] + 84.0f) / 84.0f);
+                g.setColour (juce::Colour (0xff6fb5ff).withAlpha (0.45f)); g.fillRect (juce::Rectangle<float> (x0, r.getBottom() - h, x1 - x0, 2.0f));
+                if (view.carveCut[(size_t) i] > 0.3f) { g.setColour (kRed.withAlpha (0.85f)); g.fillRect (x0, r.getBottom() - 3.0f, x1 - x0, 3.0f); }
             }
     }
-    // the EQ curve: static gains and what the dynamic nodes add now
+    // each node as a soft hill of its own colour (a boost rises above the middle line, a cut sinks below it), glowing
     float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i);
     if (haveView) for (int k = 0; k < kNodes; ++k) v[pG (k)] += view.nodeOffset[(size_t) k];
+    static const juce::uint32 hillTop[kNodes] = { 0xff5b5bf0, 0xff8b5cf6, 0xfff59e0b, 0xffec4899, 0xff22d3ee, 0xff2dd4bf };
+    static const juce::uint32 hillBot[kNodes] = { 0xffa78bfa, 0xffe879f9, 0xfff472b6, 0xfffb7185, 0xff6366f1, 0xff86efac };
+    for (int pass = 0; pass < 2; ++pass)
+        for (int n = 0; n < kNodes; ++n)
+        {
+            const double gdb = v[pG (n)];
+            if (std::abs (gdb) < 0.05) continue;
+            const auto c1 = juce::Colour (hillTop[n]), c2 = juce::Colour (hillBot[n]);
+            const Coef cf = Dsp::nodeCoef (v, n, 48000.0, 0.0);
+            juce::Path hill; hill.startNewSubPath (r.getX(), mid);
+            float peakY = mid;
+            for (int i = 0; i <= 120; ++i)
+            {
+                const double f = kFLo * std::pow (kFHi / kFLo, (double) i / 120.0);
+                const float y = yOf (r, juce::jlimit (-kRange * 1.2, kRange * 1.2, magDb (cf, f, 48000.0)));
+                if (std::abs (y - mid) > std::abs (peakY - mid)) peakY = y;
+                hill.lineTo (xOf (r, f), y);
+            }
+            hill.lineTo (r.getRight(), mid); hill.closeSubPath();
+            const float emph = n == sel ? 1.0f : 0.8f;
+            if (pass == 0)                                                    // the glow under it
+            {
+                for (int w = 3; w >= 1; --w) { g.setColour (c1.withAlpha (0.05f * emph)); g.strokePath (hill, juce::PathStrokeType (6.0f * (float) w)); }
+            }
+            else
+            {
+                g.setGradientFill (juce::ColourGradient (c2.withAlpha (0.72f * emph), 0.0f, peakY, c1.withAlpha (0.10f), 0.0f, mid, false));
+                g.fillPath (hill);
+                g.setColour (c2.withAlpha (0.55f * emph)); g.strokePath (hill, juce::PathStrokeType (1.0f));
+            }
+        }
+    // the whole curve, thin
     juce::Path curve; bool first = true;
     for (int i = 0; i <= 160; ++i)
     {
@@ -204,16 +236,16 @@ void ReckonerConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> sc
         const float y = juce::jlimit (r.getY(), r.getBottom(), yOf (r, juce::jlimit (-24.0, 24.0, Dsp::responseDb (v, f))));
         if (first) { curve.startNewSubPath (xOf (r, f), y); first = false; } else curve.lineTo (xOf (r, f), y);
     }
-    g.setColour (lit.withAlpha (0.25f)); g.strokePath (curve, juce::PathStrokeType (5.0f));
-    g.setColour (kText); g.strokePath (curve, juce::PathStrokeType (1.6f));
-    // the nodes
+    g.setColour (kText.withAlpha (0.55f)); g.strokePath (curve, juce::PathStrokeType (1.2f));
+    // the handles: a small bead at each node (a ring when dynamic)
     for (int n = 0; n < kNodes; ++n)
     {
-        const juce::Point<float> c (xOf (r, typed.getParam (pF (n))), yOf (r, typed.getParam (pG (n))));
+        const juce::Point<float> c (xOf (r, typed.getParam (pF (n))), yOf (r, juce::jlimit (-kRange, kRange, (double) typed.getParam (pG (n)))));
         const bool dyn = std::abs (typed.getParam (pD (n))) > 0.5f;
-        if (n == sel) sk::slate::halo (g, c, 16.0f, kNodeCol[n], 0.6f);
-        g.setColour (juce::Colour (0xff0a0d0c)); g.fillEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f);
-        g.setColour (kNodeCol[n].withAlpha (n == sel ? 1.0f : 0.8f)); g.fillEllipse (c.x - 6.0f, c.y - 6.0f, 12.0f, 12.0f);
+        const auto col = juce::Colour (hillBot[n]);
+        if (n == sel) sk::slate::halo (g, c, 18.0f, col, 0.55f);
+        g.setColour (juce::Colour (0xff0a0d0c).withAlpha (0.8f)); g.fillEllipse (c.x - 8.0f, c.y - 8.0f, 16.0f, 16.0f);
+        g.setColour (col.withAlpha (n == sel ? 1.0f : 0.85f)); g.fillEllipse (c.x - 6.0f, c.y - 6.0f, 12.0f, 12.0f);
         if (dyn) { g.setColour (juce::Colour (0xff0a0d0c)); g.drawEllipse (c.x - 3.0f, c.y - 3.0f, 6.0f, 6.0f, 1.2f); }
         g.setColour (juce::Colour (0xff0a0d0c)); g.setFont (mono (8.0f)); g.drawText (juce::String (n + 1), juce::Rectangle<float> (c.x - 6.0f, c.y - 5.0f, 12.0f, 10.0f), juce::Justification::centred, false);
     }

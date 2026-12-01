@@ -78,28 +78,36 @@ void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (juce::Colour (0xff0a0d0c)); g.fillEllipse (bx - 7.0f, y - 7.0f, 14.0f, 14.0f);
     g.setColour (lit); g.fillEllipse (bx - 5.0f, y - 5.0f, 10.0f, 10.0f);
 
-    // the lines: a bar for each, as long as its delay (3 ms to 110 ms, logarithmic), coloured by its note when tuned, brighter as it sounds
-    const auto area = juce::Rectangle<float> (r.getX() + 16.0f, r.getY() + 96.0f, r.getWidth() - 32.0f, r.getHeight() - 96.0f - 36.0f);
+    // the lines: a thin bar for each, as long as its delay (1.5 ms to 220 ms, logarithmic), like an analyser: grey-blue, lit at the top by its level, a cap in
+    // the colour of its note when it is tuned; gridlines at 3, 10, 30 and 100 ms, and an orange line at the longest line that is sounding
+    const auto area = juce::Rectangle<float> (r.getX() + 44.0f, r.getY() + 96.0f, r.getWidth() - 62.0f, r.getHeight() - 96.0f - 36.0f);
     const float cw = area.getWidth() / (float) kLines;
-    const double t = juce::Time::getMillisecondCounterHiRes() * 0.001;
-    const float depth = typed.getParam (pModDepth) * 0.01f, rate = typed.getParam (pModRate);
-    g.setColour (kTextDim.withAlpha (0.18f));
-    for (int i = 0; i <= 3; ++i) g.fillRect (area.getX(), area.getBottom() - area.getHeight() * (float) i / 3.0f, area.getWidth(), 1.0f);
+    auto Y = [&] (float ms) { return area.getBottom() - area.getHeight() * juce::jlimit (0.0f, 1.0f, std::log (std::max (1.5f, ms) / 1.5f) / std::log (220.0f / 1.5f)); };
+    g.setFont (mono (8.5f, false));
+    for (float ms : { 3.0f, 10.0f, 30.0f, 100.0f })
+    {
+        g.setColour (kTextDim.withAlpha (0.22f)); g.fillRect (area.getX() - 6.0f, Y (ms), area.getWidth() + 12.0f, 1.0f);
+        g.setColour (kTextDim.withAlpha (0.85f)); g.drawText (juce::String ((int) ms), juce::Rectangle<float> (r.getX() + 4.0f, Y (ms) - 6.0f, 30.0f, 12.0f), juce::Justification::centredRight, false);
+    }
+    float longest = 0.0f;
     for (int k = 0; k < kLines; ++k)
     {
         const float a = haveView ? juce::jlimit (0.0f, 1.0f, view.lines - (float) k) : (k < 3 ? 1.0f : 0.0f);
         const float ms = haveView ? view.lengthMs[(size_t) k] : 20.0f;
-        const float u = juce::jlimit (0.04f, 1.0f, std::log (std::max (1.5f, ms) / 1.5f) / std::log (110.0f / 1.5f));
-        const float wob = std::sin ((float) (t * rate * 6.2831853 + k * 6.2831853 / std::max (1.0f, view.lines))) * 3.0f * depth;
-        const float h = area.getHeight() * u + wob * 0.0f;
+        if (a > 0.5f) longest = std::max (longest, ms);
+        const float top = Y (ms);
         const int pc = haveView ? juce::roundToInt (view.note[(size_t) k]) : 12;
-        const juce::Colour c = pc < 12 ? kNote[pc] : lit;
         const float lv = haveView ? juce::jlimit (0.0f, 1.0f, (20.0f * std::log10 (std::max (view.level[(size_t) k], 1.0e-4f)) + 54.0f) / 54.0f) : 0.0f;
-        const juce::Rectangle<float> bar (area.getX() + cw * (float) k + cw * 0.22f, area.getBottom() - h + wob, cw * 0.56f, h);
-        g.setColour (c.withAlpha (0.10f + 0.18f * a)); g.fillRoundedRectangle (bar, 2.0f);
-        g.setColour (c.withAlpha (0.25f + 0.65f * lv * a)); g.fillRoundedRectangle (bar.withHeight (std::min (bar.getHeight(), 3.0f + 8.0f * lv)), 1.5f);
-        if (lv * a > 0.15f) sk::slate::halo (g, { bar.getCentreX(), bar.getY() }, 11.0f, c, 0.5f * lv * a);
-        g.setColour (c.withAlpha (0.55f * a)); g.drawRoundedRectangle (bar, 2.0f, 0.8f);
+        const float bw = std::max (3.0f, cw * 0.22f);
+        const juce::Rectangle<float> bar (area.getX() + cw * ((float) k + 0.5f) - bw * 0.5f, top, bw, area.getBottom() - top);
+        g.setColour (juce::Colour (0xff7c869b).withAlpha ((0.18f + 0.45f * lv) * a)); g.fillRect (bar);
+        g.setColour (juce::Colour (0xffc4cbda).withAlpha ((0.25f + 0.65f * lv) * a)); g.fillRect (bar.withHeight (2.0f));
+        if (pc < 12) { g.setColour (kNote[pc].withAlpha (0.95f * a)); g.fillRect (bar.withHeight (5.0f)); }
+    }
+    if (longest > 0.0f)
+    {
+        g.setColour (juce::Colour (0xffff8a2a)); g.fillRect (area.getX() - 6.0f, Y (longest), area.getWidth() + 12.0f, 1.5f);
+        g.setFont (mono (8.5f)); g.drawText (juce::String (juce::roundToInt (longest)) + " MS", juce::Rectangle<float> (area.getRight() - 60.0f, Y (longest) - 13.0f, 66.0f, 11.0f), juce::Justification::centredRight, false);
     }
     // what rules at this end of the axis
     g.setColour (kTextDim); g.setFont (mono (9.0f));
