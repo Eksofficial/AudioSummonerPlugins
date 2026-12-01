@@ -90,7 +90,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Delve | 1.1.1 |
 | | | Prism | 2.6.0 |
 | | | Vane | 1.2.1 |
-| | | Chantry | 1.4.0 |
+| | | Chantry | 1.5.0 |
 | | | Reckoner | 1.2.1 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
@@ -104,6 +104,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Chantry 1.5.0: a third look, HARDWARE (2026-12-01; drawn on Linux; not heard)
+- The skin key now cycles LIGHT, DARK and HW. HW is the pale mixer from the mockup (shell A) with everything Chantry already has: pale brushed panels with silver screws, black rubber knobs with a white notch and a tick ring, black keys that light amber, black wells, and the CRT screens (scanlines, vignette) keeping their spectrum, bars, eye, prompt and cracks. It is drawn on top of the dark mode in `SkConsole.h` (`hw`, `applyMode`), and only a plugin that sets `sk::con::hwOffered` gets it (Chantry only; Vane and Reckoner are unchanged). The choice is kept with the session (`skinMode`).
 
 ### Temper 2.8.0, Prism 2.6.0, Vane 1.2.1, Chantry 1.4.0, Reckoner 1.2.1: the Prism layout back with a chosen line, Temper smoother, Chantry sync / per-line / pre-delay / duck (2026-12-01; engines tested offline; windows drawn on Linux; not heard)
 - **Prism:** the old layout is back (one Timing, one Delay and one Echo Effects set of dials, the list of lines, the chain screen) and the dials follow the line you have chosen: click a lane on the main screen or a row of the list of lines; the captions say which line, the dials and the status screen show that line's settings (every line still keeps its own: Time / Note, Feedback, Pitch, Reverse, HP, LP, Sat, Dist, Bits, Crush, Smear). Smear sits in the old Note place. Grain, Spread, Wobble and Duck are shared. Engine unchanged (104 checks).

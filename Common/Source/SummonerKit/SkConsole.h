@@ -23,6 +23,8 @@ namespace sk::con
     inline juce::Colour kLit = col (0xffb9d8ff), kArc = col (0xff5aa9ee);             // the plugin sets these in its own colour (a lit key; a dial's arc in LIGHT)
     inline const juce::Colour kRed = col (0xffff7a6a);
     inline bool dark = false;
+    inline bool hw = false;                       // HARDWARE: a pale mixer with rubber knobs and black keys; drawn on top of the dark mode (so the haunting stays), opt-in per plugin (hwOffered)
+    inline bool hwOffered = false;
     inline juce::Colour screenLight = kScreen, textLight = kText, textDimLight = kTextDim;
     inline void setColours (juce::Colour lit, juce::Colour arc, juce::Colour screen, juce::Colour text, juce::Colour textDim)
     {
@@ -44,14 +46,48 @@ namespace sk::con
             kScreen = screenLight; kText = textLight; kTextDim = textDimLight;
         }
     }
+    // 0 light, 1 dark, 2 hardware
+    inline void applyMode (int m)
+    {
+        applySkin (m >= 1);
+        hw = m == 2;
+        if (hw)
+        {
+            kBack = col (0xffc3ccd4); kCream = col (0xffe6eaee); kCreamHi = col (0xfff4f6f8); kCreamLo = col (0xffc9d0d7); kWell = col (0xff15171a);
+            kInk = col (0xff39424a); kInkDim = col (0xff6b7580); kRing = col (0xff08090a); kTick = col (0xff7a848e);
+            kScreen = col (0xff070908); kText = col (0xffd8e8dc); kTextDim = col (0xff7f9487); kLit = col (0xffffc46b);
+        }
+    }
     inline juce::Font mono (float h, bool bold = true)
     {
         return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h, bold ? juce::Font::bold : juce::Font::plain));
     }
 
     //==========================================================================
+    inline void hwPanel (juce::Graphics& g, juce::Rectangle<float> r, float rad)
+    {
+        for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.07f)); g.fillRoundedRectangle (r.expanded ((float) i * 1.2f).translated (0.0f, 3.0f), rad + (float) i); }
+        g.setColour (kCreamLo.darker (0.3f)); g.fillRoundedRectangle (r, rad);
+        juce::ColourGradient gr (kCreamHi, r.getX(), r.getY(), kCreamLo, r.getX(), r.getBottom(), false); gr.addColour (0.4, kCream);
+        g.setGradientFill (gr); g.fillRoundedRectangle (r.reduced (1.0f), rad - 1.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.018f));
+        for (float y = r.getY() + 3.0f; y < r.getBottom() - 3.0f; y += 3.0f) g.fillRect (r.getX() + 3.0f, y, r.getWidth() - 6.0f, 1.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.85f)); g.drawRoundedRectangle (r.reduced (1.5f), rad - 1.0f, 1.0f);
+        for (auto p : { juce::Point<float> (r.getX() + 9, r.getY() + 9), { r.getRight() - 9, r.getY() + 9 }, { r.getX() + 9, r.getBottom() - 9 }, { r.getRight() - 9, r.getBottom() - 9 } })
+        {
+            g.setGradientFill (juce::ColourGradient (juce::Colours::white, p.x - 1.5f, p.y - 1.5f, col (0xff6c7278), p.x + 2.5f, p.y + 2.5f, true)); g.fillEllipse (p.x - 3.0f, p.y - 3.0f, 6.0f, 6.0f);
+            g.setColour (col (0xff454b51)); g.drawLine (p.x - 2.0f, p.y + 1.2f, p.x + 2.0f, p.y - 1.2f, 1.0f);
+        }
+    }
+    inline void hwDeck (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.8f)); g.fillRoundedRectangle (r.translated (0.0f, 1.0f), 12.0f);
+        g.setGradientFill (juce::ColourGradient (col (0xff101214), r.getX(), r.getY(), col (0xff1a1c1f), r.getX(), r.getBottom(), false)); g.fillRoundedRectangle (r, 12.0f);
+        g.setColour (juce::Colours::black); g.drawRoundedRectangle (r.reduced (0.5f), 12.0f, 1.0f);
+    }
     inline void cream (juce::Graphics& g, juce::Rectangle<float> r, float rad = 10.0f)
     {
+        if (hw) { hwPanel (g, r, rad + 4.0f); return; }
         if (dark) { sk::slate::panel (g, r, rad); return; }
         g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (r.translated (0.0f, 3.0f), rad);
         g.setGradientFill (juce::ColourGradient (kCreamHi, r.getX(), r.getY(), kCreamLo, r.getX(), r.getBottom(), false));
@@ -66,6 +102,7 @@ namespace sk::con
     }
     inline void well (juce::Graphics& g, juce::Rectangle<float> r)
     {
+        if (hw) { hwDeck (g, r); return; }
         if (dark) { sk::slate::inset (g, r); return; }
         g.setColour (juce::Colours::black.withAlpha (0.3f)); g.fillRoundedRectangle (r.translated (0.0f, 2.0f), 9.0f);
         g.setGradientFill (juce::ColourGradient (kWell.darker (0.25f), r.getX(), r.getY(), kWell.brighter (0.08f), r.getX(), r.getBottom(), false));
@@ -94,6 +131,18 @@ namespace sk::con
             const auto b = getLocalBounds().toFloat().reduced (1.0f);
             const bool on = isOn && isOn();
             const juce::Colour lc = lit.getARGB() == 0 ? kLit : lit;
+            if (hw)
+            {
+                const auto face = b.withTrimmedBottom (down ? 1.0f : 3.0f).withTrimmedTop (down ? 2.0f : 0.0f);
+                g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (b.translated (0.0f, 1.5f), 7.0f);
+                g.setColour (juce::Colours::white.withAlpha (0.5f)); g.fillRoundedRectangle (b.translated (0.0f, 2.0f), 7.0f);
+                g.setGradientFill (juce::ColourGradient (over ? col (0xff353a41) : col (0xff2c2f35), face.getX(), face.getY(), col (0xff0f1012), face.getX(), face.getBottom(), false));
+                g.fillRoundedRectangle (face, 7.0f);
+                g.setColour (juce::Colours::white.withAlpha (0.12f)); g.drawLine (face.getX() + 5.0f, face.getY() + 1.0f, face.getRight() - 5.0f, face.getY() + 1.0f, 1.0f);
+                g.setColour (on ? (lit.getARGB() == 0 ? col (0xffffc46b) : lit) : col (0xffcfd4da)); g.setFont (mono (font));
+                g.drawText (text, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
+                return;
+            }
             if (dark) { sk::slate::key (g, b, text, font, on, over, down, lit.getARGB() == 0 ? sk::slate::emberHi : lit); return; }
             g.setColour (kCreamLo.darker (0.35f)); g.fillRoundedRectangle (b, 5.0f);
             const auto face = b.withTrimmedBottom (down ? 1.0f : 4.0f).withTrimmedTop (down ? 3.0f : 0.0f);
@@ -176,7 +225,25 @@ namespace sk::con
             const float cx = kb.getCentreX(), cy = kb.getCentreY(), R = s * 0.5f;
             const float n = norm();
             auto dir = [] (float t) { const float a = juce::degreesToRadians (-135.0f + 270.0f * t); return juce::Point<float> (std::sin (a), -std::cos (a)); };
-            if (dark) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
+            if (hw)
+            {
+                const float rr = R - 5.0f;
+                g.setColour (kTick);                                                                         // the tick ring
+                for (int i = 0; i <= 10; ++i)
+                {
+                    const float a = juce::degreesToRadians (-135.0f + 27.0f * (float) i), s0 = std::sin (a), c0 = std::cos (a), r0 = rr * 1.02f, r1 = rr * (i % 5 == 0 ? 1.2f : 1.12f);
+                    g.drawLine (cx + s0 * r0, cy - c0 * r0, cx + s0 * r1, cy - c0 * r1, i % 5 == 0 ? 1.4f : 1.0f);
+                }
+                g.setColour (juce::Colours::black.withAlpha (0.25f)); g.fillEllipse (cx - rr * 0.78f, cy - rr * 0.78f + 2.0f, rr * 1.56f, rr * 1.56f);
+                g.setGradientFill (juce::ColourGradient (col (0xff3b3f46), cx - rr * 0.3f, cy - rr * 0.4f, col (0xff050506), cx + rr * 0.7f, cy + rr * 0.8f, true));
+                g.fillEllipse (cx - rr * 0.78f, cy - rr * 0.78f, rr * 1.56f, rr * 1.56f);
+                g.setColour (col (0xff34373d)); g.drawEllipse (cx - rr * 0.78f, cy - rr * 0.78f, rr * 1.56f, rr * 1.56f, 1.0f);
+                g.setColour (col (0xff2a2d32));
+                for (int i = 0; i < 18; ++i) { const float a = juce::MathConstants<float>::twoPi * (float) i / 18.0f; g.fillEllipse (cx + std::sin (a) * rr * 0.5f - 0.7f, cy - std::cos (a) * rr * 0.5f - 0.7f, 1.4f, 1.4f); }
+                const float pa = juce::degreesToRadians (-135.0f + 270.0f * n), ps = std::sin (pa), pc = std::cos (pa);
+                g.setColour (col (0xfff4f6f8)); g.drawLine (cx + ps * rr * 0.4f, cy - pc * rr * 0.4f, cx + ps * rr * 0.72f, cy - pc * rr * 0.72f, 2.8f);
+            }
+            else if (dark) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
             else
             {
                 const float ringR = R * 0.80f, ringW = R * 0.17f, capR = R * 0.62f;
@@ -222,7 +289,7 @@ namespace sk::con
             const float vw = juce::jmin (b.getWidth(), 66.0f);
             const juce::Rectangle<float> vr (b.getCentreX() - vw * 0.5f, b.getBottom() - valueH, vw, valueH);
             if (! dark) { g.setColour (kScreen); g.fillRoundedRectangle (vr, 3.0f); }
-            g.setColour (kText); g.setFont (mono (9.5f));
+            g.setColour (hw ? kInkDim : kText); g.setFont (mono (9.5f));
             g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), vr, juce::Justification::centred, true);
         }
     private:
@@ -269,14 +336,14 @@ namespace sk::con
         {
             const auto b = getLocalBounds().toFloat();
             const float rad = juce::jmin (11.0f, b.getHeight() * 0.35f);
-            g.setColour (dark ? sk::slate::line : col (0xff090c10)); g.fillRoundedRectangle (b, rad);
+            g.setColour (hw ? col (0xff000000) : (dark ? sk::slate::line : col (0xff090c10))); g.fillRoundedRectangle (b, rad);
             const auto in = b.reduced (1.5f);
             g.setColour (kScreen); g.fillRoundedRectangle (in, rad - 1.5f);
             juce::Graphics::ScopedSaveState ss (g);
             juce::Path clip; clip.addRoundedRectangle (in, rad - 1.5f);
             g.reduceClipRegion (clip);
             if (draw) draw (g, in);
-            if (! dark)
+            if (! dark || hw)
             {
                 g.setColour (juce::Colours::black.withAlpha (0.16f));
                 for (float y = in.getY() + 1.0f; y < in.getBottom(); y += 3.0f) g.fillRect (in.getX(), y, in.getWidth(), 1.0f);
@@ -298,7 +365,7 @@ namespace sk::con
 
         Console (sk::SkProcessorBase& p, const juce::String& title, const juce::String& subtitle, int width = kW, int height = kH) : proc (p), name (title), sub (subtitle)
         {
-            applySkin (proc.state->state.getProperty ("darkSkin", false));
+            { int m = proc.state->state.hasProperty ("skinMode") ? (int) proc.state->state.getProperty ("skinMode") : ((bool) proc.state->state.getProperty ("darkSkin", false) ? 1 : 0); if (m == 2 && ! hwOffered) m = 1; applyMode (m); }
             skc::applyStyle();
             lnf.refresh();
             setLookAndFeel (&lnf);
@@ -343,15 +410,18 @@ namespace sk::con
             };
             addChildComponent (licenceKey);
             licenceKey.setVisible (! proc.licensed.load());
+            auto modeNow = [] { return hw ? 2 : (dark ? 1 : 0); };
+            auto nextText = [this, modeNow] { const int m = modeNow(); return juce::String (m == 0 ? "DARK" : (m == 1 && hwOffered ? "HW" : "LIGHT")); };
             skinKey.font = 9.5f; skinKey.isOn = [] { return dark; };
-            skinKey.text = dark ? "LIGHT" : "DARK";
-            skinKey.setTooltip ("Switch between the cream console and the dark one. Remembered with the session.");
-            skinKey.onClick = [this]
+            skinKey.text = nextText();
+            skinKey.setTooltip (hwOffered ? "Cycle the look: cream console, dark slate, pale hardware. Remembered with the session." : "Switch between the cream console and the dark one. Remembered with the session.");
+            skinKey.onClick = [this, modeNow, nextText]
             {
-                applySkin (! dark);
+                const int m = modeNow(), nx = m == 0 ? 1 : (m == 1 && hwOffered ? 2 : 0);
+                applyMode (nx);
                 sk::slate::haunt().open(); panelCache = {};
-                proc.state->state.setProperty ("darkSkin", dark, nullptr);
-                skinKey.text = dark ? "LIGHT" : "DARK";
+                proc.state->state.setProperty ("darkSkin", dark, nullptr); proc.state->state.setProperty ("skinMode", nx, nullptr);
+                skinKey.text = nextText();
                 repaint();
             };
             addAndMakeVisible (skinKey);
@@ -428,7 +498,19 @@ namespace sk::con
         {
             const auto b = getLocalBounds().toFloat();
             auto draw = [this] (juce::Graphics& gg) { for (const auto& p : panels) { if (p.isWell) well (gg, p.r); else cream (gg, p.r); } };
-            if (dark)
+            if (hw)
+            {
+                g.setGradientFill (juce::ColourGradient (col (0xffd5dbe1), b.getCentreX(), 0.0f, col (0xffb4bec7), b.getCentreX(), b.getBottom(), false));
+                g.fillRect (b);
+                const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+                if (! panelCache.isValid() || panelCache.getWidth() != (int) std::ceil (b.getWidth() * sc))
+                {
+                    panelCache = juce::Image (juce::Image::ARGB, (int) std::ceil (b.getWidth() * sc), (int) std::ceil (b.getHeight() * sc), true);
+                    juce::Graphics ig (panelCache); ig.addTransform (juce::AffineTransform::scale (sc)); draw (ig);
+                }
+                g.drawImage (panelCache, b);
+            }
+            else if (dark)
             {
                 sk::slate::backdrop (g, b);                                       // the glow behind is live (it breathes); the panels and their nails are drawn once and kept
                 const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
@@ -448,8 +530,8 @@ namespace sk::con
                 g.fillRect (b);
                 draw (g);
             }
-            for (const auto& c : caps) caption (g, c.text, c.r, c.dim ? kTextDim : kInk, c.j);
-            grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) getHeight() - 28.0f, (float) getWidth() - 40.0f, 18.0f), dark ? sk::slate::dim : col (0xff8a8272), juce::Justification::centred);
+            for (const auto& c : caps) caption (g, c.text, c.r, c.dim ? (hw ? kInkDim : kTextDim) : kInk, c.j);
+            grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) getHeight() - 28.0f, (float) getWidth() - 40.0f, 18.0f), hw ? col (0xff6b7580) : (dark ? sk::slate::dim : col (0xff8a8272)), juce::Justification::centred);
         }
 
     protected:

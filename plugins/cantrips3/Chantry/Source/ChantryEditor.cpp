@@ -17,6 +17,7 @@ namespace
 
 juce::AudioProcessorEditor* ChantryTraits::createEditor (sk::SkProcessorBase& p)
 {
+    sk::con::hwOffered = true;                                                      // Chantry offers the pale hardware look as a third skin
     setColours (juce::Colour (0xffe0b8ff), juce::Colour (0xffc07bff), juce::Colour (0xff1a1420), juce::Colour (0xffefe4f5), juce::Colour (0xff9a86a8));
     skc::grimoireAccent() = { juce::Colour (0xffe0b8ff), juce::Colour (0xfff4e6ff), juce::Colour (0xffd8d2c4), juce::Colour (0xffc890ff) };
     auto content = std::make_unique<ChantryConsole> (static_cast<ChantryProcessor&> (p));
