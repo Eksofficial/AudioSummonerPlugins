@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.1.1 |
+| | | Prism | 2.2.0 |
 | | | Vane | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
@@ -102,6 +102,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Prism 2.2.0: its own layout (2026-12-01; drawn on Linux)
+- Prism no longer has Temper's grid. The four topology keys are a strip above the main screen (the lanes below them are a little shorter), and the bottom row is swapped: THE ECHO EFFECTS on the left, THE DELAY on the right. The same controls, in LIGHT and DARK
 
 ### Vane 1.0.0: new (2026-12-01; engine tested offline on synthetic noise (21 checks); the window compiled with JUCE 8.0.6 and was drawn on Linux, a stereo host only; not built for a DAW; not heard)
 - **Vane** (`plugins/cantrips3/Vane`, free, a console like Temper and Prism, docs in `docs/CANTRIPS.md`): a surround filter. One Meridian (`SkMeridian.h`: Conflagration's Filter as plain C++ for one channel; Conflagration keeps its own copy and is unchanged) on every channel of the track: **Filter** OTA, Ladder, Comb, Formant; **Mode** LP, HP, BP, Notch (as in Conflagration: in Comb it picks the feedback, in Formant the voice); Cutoff, Reso, Drive, Phase. Each channel's cutoff is the Cutoff x 2^offset, with offset = its own (a dial per speaker, and a dot you drag on the room screen) + **Front/Back** (negative darkens the rears like air) + **Left/Right** + **Orbit** (a bright spot that travels round the room: depth in octaves, free in rpm or with the song, one turn in 1, 2, 4 or 8 bars). In Formant every speaker gets its own vowel. The LFE is left alone unless Filter the LFE is on. Mix, Output, a look-ahead limiter on each pair of channels (latency 1.5 ms). Mono, stereo, 5.1 and 7.1 (the kit's compat layouts, as Canopy). 24 presets

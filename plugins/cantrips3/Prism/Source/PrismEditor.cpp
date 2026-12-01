@@ -295,9 +295,9 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     dial (pDiv, "Note", { 28, 238, 82, 84 }); dial (pWobble, "Wobble", { 110, 238, 82, 84 }); dial (pDuck, "Duck", { 192, 238, 82, 84 });
 
     // the main screen and the topology
-    mainScreen.setBounds (298, 72, 414, 216);
+    mainScreen.setBounds (298, 128, 414, 216);
     for (int i = 0; i < 4; ++i)
-        key (juce::String (kTopologyNames[i]).toUpperCase(), { 298 + i * 105, 310, 98, 36 }, 11.5f,
+        key (juce::String (kTopologyNames[i]).toUpperCase(), { 298 + i * 105, 70, 98, 36 }, 11.5f,
              [this, i] { return juce::roundToInt (typed.getParam (pTopology)) == i; }, [this, i] { typed.setParamFromUi (pTopology, (float) i); }, typed.paramHelp (pTopology));
 
     // the delay mode: a hexagon and four keys
@@ -317,15 +317,15 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
         const int cell[8][2] = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 0 }, { 0, 1 }, { 1, 1 }, { 2, 1 }, { 3, 1 } };
         const int ps[7] = { pTime, pSpacing, pFeedback, pPitch, pReverse, pGrain, pSpread };
         const char* nm[7] = { "Time", "Spacing", "Feedback", "Pitch", "Reverse", "Grain", "Spread" };
-        for (int i = 0; i < 7; ++i) dial (ps[i], nm[i], { 28 + cell[i][0] * 102, 388 + cell[i][1] * 100, 100, 94 });
-        timesScreen.setBounds (28 + 3 * 102 + 2, 388 + 100 + 2, 96, 88);
+        for (int i = 0; i < 7; ++i) dial (ps[i], nm[i], { 462 + cell[i][0] * 104, 388 + cell[i][1] * 100, 100, 94 });
+        timesScreen.setBounds (462 + 3 * 104 + 2, 388 + 100 + 2, 96, 88);
     }
     // the effects (the echoes only)
     {
         const int ps[6] = { pHighPass, pLowPass, pSat, pDist, pBits, pRate };
         const char* nm[6] = { "High Pass", "Low Pass", "Saturation", "Distortion", "Bit Depth", "Crush Rate" };
-        for (int i = 0; i < 6; ++i) dial (ps[i], nm[i], { 462 + (i % 4) * 104, 388 + (i / 4) * 100, 100, 94 });
-        chainScreen.setBounds (462 + 2 * 104, 388 + 100 + 2, 204, 88);
+        for (int i = 0; i < 6; ++i) dial (ps[i], nm[i], { 28 + (i % 4) * 102, 388 + (i / 4) * 100, 100, 94 });
+        chainScreen.setBounds (28 + 2 * 102, 388 + 100 + 2, 204, 88);
     }
     sk::slate::haunt().open();
     startTimerHz (30);
@@ -383,8 +383,8 @@ void PrismConsole::paint (juce::Graphics& g)
         cream (gg, { 20, 14, 860, 40 });
         cream (gg, { 20, 64, 262, 118 });
         cream (gg, { 20, 190, 262, 162 });
-        cream (gg, { 290, 64, 430, 232 });
-        cream (gg, { 290, 304, 430, 48 });
+        cream (gg, { 290, 64, 430, 48 });
+        cream (gg, { 290, 120, 430, 232 });
         cream (gg, { 728, 64, 152, 140 });
         well (gg, { 728, 212, 152, 140 });
         cream (gg, { 20, 362, 424, 230 });
@@ -413,8 +413,8 @@ void PrismConsole::paint (juce::Graphics& g)
     caption (g, "TIMING", { 34, 224, 100, 12 }, kInk);
     caption (g, "BLEND", { 740, 215, 100, 12 }, kInk);
     caption (g, "LINES", { 740, 305, 100, 12 }, kInk);
-    caption (g, "THE DELAY", { 34, 367, 160, 14 }, kInk);
-    caption (g, "THE ECHO EFFECTS  (ONLY ON THE ECHOES)", { 466, 367, 300, 14 }, kInk);
+    caption (g, "THE DELAY", { 466, 367, 160, 14 }, kInk);
+    caption (g, "THE ECHO EFFECTS  (ONLY ON THE ECHOES)", { 34, 367, 300, 14 }, kInk);
     caption (g, "DELAY MODE", { 740, 76, 100, 12 }, kTextDim);
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
 }
