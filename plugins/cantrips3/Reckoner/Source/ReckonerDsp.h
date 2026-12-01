@@ -50,20 +50,25 @@ namespace rkn
         const double A = std::pow (10.0, gDb / 40.0), w = 6.283185307179586 * std::min (f, sr * 0.49) / sr, al = std::sin (w) / (2.0 * q), c = std::cos (w), s = 2.0 * std::sqrt (A) * al;
         return norm (A * ((A + 1) + (A - 1) * c + s), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - s), (A + 1) - (A - 1) * c + s, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - s);
     }
-    inline Coef highpass (double sr, double f)
+    inline Coef highpass (double sr, double f, double q = 0.70710678)
     {
-        const double w = 6.283185307179586 * std::min (f, sr * 0.49) / sr, al = std::sin (w) / (2.0 * 0.70710678), c = std::cos (w);
+        const double w = 6.283185307179586 * std::min (f, sr * 0.49) / sr, al = std::sin (w) / (2.0 * q), c = std::cos (w);
         return norm ((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + al, -2 * c, 1 - al);
     }
-    inline Coef lowpass (double sr, double f)
+    inline Coef lowpass (double sr, double f, double q = 0.70710678)
     {
-        const double w = 6.283185307179586 * std::min (f, sr * 0.49) / sr, al = std::sin (w) / (2.0 * 0.70710678), c = std::cos (w);
+        const double w = 6.283185307179586 * std::min (f, sr * 0.49) / sr, al = std::sin (w) / (2.0 * q), c = std::cos (w);
         return norm ((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + al, -2 * c, 1 - al);
     }
     inline Coef bandpass (double sr, double f, double q)                                        // constant 0 dB peak
     {
         const double w = 6.283185307179586 * std::min (f, sr * 0.49) / sr, al = std::sin (w) / (2.0 * q), c = std::cos (w);
         return norm (al, 0.0, -al, 1 + al, -2 * c, 1 - al);
+    }
+    inline Coef notch (double sr, double f, double q)
+    {
+        const double w = 6.283185307179586 * std::min (f, sr * 0.49) / sr, al = std::sin (w) / (2.0 * q), c = std::cos (w);
+        return norm (1.0, -2.0 * c, 1.0, 1.0 + al, -2.0 * c, 1.0 - al);
     }
     inline double magDb (const Coef& k, double f, double sr)
     {
@@ -100,8 +105,12 @@ namespace rkn
         static Coef nodeCoef (const float* v, int k, double sr, double dynDb)
         {
             const double f = v[pF (k)], g = v[pG (k)] + dynDb, q = v[pQ (k)];
+            const int ty = std::clamp ((int) (v[pType (k)] + 0.5f), 0, 5);
+            if (ty == tNotch) return notch (sr, f, std::max (0.3, q));
+            if (ty == tLowCut) return highpass (sr, f, std::max (0.3, q) * 0.9);                       // Q 0.7 is a plain 12 dB cut
+            if (ty == tHighCut) return lowpass (sr, f, std::max (0.3, q) * 0.9);
             if (std::abs (g) < 0.01) return {};
-            return k == 0 ? lowShelf (sr, f, g, q) : (k == kNodes - 1 ? highShelf (sr, f, g, q) : peaking (sr, f, g, q));
+            return ty == tLowShelf ? lowShelf (sr, f, g, q) : (ty == tHighShelf ? highShelf (sr, f, g, q) : peaking (sr, f, g, q));
         }
         static double compGr (double inDb, double thr, double ratio, double knee)
         {
@@ -148,7 +157,7 @@ namespace rkn
             std::memcpy (last, v, sizeof last); cached = true; dirty = true;
             thresh = v[pCompThresh]; ratio = v[pRatio]; knee = v[pKnee]; character = v[pCharacter] * 0.01; compMix = v[pCompMix] * 0.01; compOn = v[pCompOn] > 0.5f;
             makeupDb = v[pMakeup]; autoOn = v[pAuto] > 0.5f; order = v[pOrder] > 0.5f ? 1 : 0; eqMode = std::clamp ((int) (v[pEqMode] + 0.5f), 0, 2);
-            dynThresh = v[pDynThresh]; carveMode = std::clamp ((int) (v[pCarveMode] + 0.5f), 0, 2); carveSlot = std::clamp ((int) (v[pCarveSlot] + 0.5f), 0, 7); carveDepth = v[pCarveDepth] * 0.01;
+            carveMode = std::clamp ((int) (v[pCarveMode] + 0.5f), 0, 2); carveSlot = std::clamp ((int) (v[pCarveSlot] + 0.5f), 0, 7); carveDepth = v[pCarveDepth] * 0.01;
             outG = sk::dbToLin (v[pOutput]);
             for (auto& l : lim) l.setCeiling (sk::dbToLin (v[pCeiling]));
             const double aa = std::exp (-1.0 / (std::max (0.05, (double) v[pAttack]) * 0.001 * sr)), rr = std::exp (-1.0 / (std::max (1.0, (double) v[pRelease]) * 0.001 * sr));
@@ -215,7 +224,7 @@ namespace rkn
                 const double lv = 10.0 * std::log10 (2.0 * detPow[k] + 1.0e-12);
                 nodeEnv[k] = lv;
                 const double dyn = v[pD (k)] * 0.01;
-                const double amt = std::clamp ((lv - dynThresh) / 12.0, 0.0, 1.0);
+                const double amt = std::clamp ((lv - v[pDT (k)]) / 12.0, 0.0, 1.0);
                 const double want = dyn * 12.0 * amt;
                 const double c = 1.0 - std::exp (-dt / (std::abs (want) > std::abs (nodeOff[k]) ? 0.008 : 0.120));
                 nodeOff[k] += (want - nodeOff[k]) * c;
@@ -318,7 +327,7 @@ namespace rkn
         float cur[kNumParams] {}, last[kNumParams] {};
         std::array<float, kNumParams> pv {};
         bool cached = false, snapped = false, dirty = true, compOn = true, autoOn = true, linkOn = false;
-        double thresh = -18.0, ratio = 2.0, knee = 6.0, character = 0.3, compMix = 1.0, makeupDb = 0.0, autoDb = 0.0, dynThresh = -30.0, carveDepth = 0.5, outG = 1.0;
+        double thresh = -18.0, ratio = 2.0, knee = 6.0, character = 0.3, compMix = 1.0, makeupDb = 0.0, autoDb = 0.0, carveDepth = 0.5, outG = 1.0;
         double atkC = 0.99, relC = 0.999, grS = 0.0, grPrev = 0.0, inPk = 0.0, outPk = 0.0;
         int order = 0, eqMode = 0, carveMode = 0, carveSlot = 0, tick = 0, carveTick = 0;
         std::array<std::array<Bq, kNodes>, 2> eq;

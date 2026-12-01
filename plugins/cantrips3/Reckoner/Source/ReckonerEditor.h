@@ -1,15 +1,14 @@
 #pragma once
 
 #include "ReckonerProcessor.h"
-#include "ReckonerConform.h"
+#include "ReckonerLearn.h"
 #include "SkConsole.h"
 #include "SkRite.h"
-#include "SkRender.h"
 #include <atomic>
 
-// Reckoner's window: the spectrum with the EQ curve and its six nodes (drag them), the compressor's curve, the node's dials, Carve and the House Curve batch
-// (drop a few files on the window: the first is the reference).
-class ReckonerConsole : public sk::con::Console, public juce::FileDragAndDropTarget
+// Reckoner's window: the spectrum with the EQ curve and its six nodes (drag them, click the chosen one to say what it is), the compressor's curve, each node's dials,
+// Carve and Learn (play a sound; the nodes and the compressor are placed for it).
+class ReckonerConsole : public sk::con::Console
 {
 public:
     explicit ReckonerConsole (ReckonerProcessor& p);
@@ -19,35 +18,30 @@ public:
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
 
-    bool isInterestedInFileDrag (const juce::StringArray& files) override { for (auto& f : files) if (sk::render::isAudioFile (f)) return true; return false; }
-    void filesDropped (const juce::StringArray& files, int, int) override;
-    void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; repaint(); }
-    void fileDragExit (const juce::StringArray&) override { dropping = false; repaint(); }
-
 private:
-    class SpecHit; class ListHit; class Runner;
+    class SpecHit;
     void drawSpectrum (juce::Graphics& g, juce::Rectangle<float> r);
     void drawComp (juce::Graphics& g, juce::Rectangle<float> r);
-    void drawBatch (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawLearn (juce::Graphics& g, juce::Rectangle<float> r);
+    void typeMenu (int n);
+    void learnPress();
+    void learnUndo();
     void selectNode (int k);
     float xOf (juce::Rectangle<float> r, double f) const;
     float yOf (juce::Rectangle<float> r, double db) const;
-    void startBatch();
-    void saveResults();
 
     ReckonerProcessor& typed;
     rkn::Dsp::View view {};
-    bool haveView = false, dropping = false;
+    bool haveView = false;
     int sel = 2;
     sk::con::Screen* specScreen = nullptr;
     sk::con::Screen* compScreen = nullptr;
-    sk::con::Screen* batchScreen = nullptr;
-    std::unique_ptr<juce::Component> specHit, listHit;
+    sk::con::Screen* learnScreen = nullptr;
+    std::unique_ptr<juce::Component> specHit;
     std::vector<sk::con::Dial*> nodeDials[rkn::kNodes];
-    sk::rite::DragSet chip;
-    std::unique_ptr<Runner> runner;
-    std::unique_ptr<juce::FileChooser> chooser;
-    juce::StringArray queue;                       // the dropped files: the first is the reference
-    juce::String msg; int msgTicks = 0;
-    friend class SpecHit; friend class ListHit; friend class Runner;
+    sk::con::Key* nodeKeys[rkn::kNodes] {};
+    sk::con::Key* learnKey = nullptr;
+    rkn::Learner learner; bool learning = false, haveUndo = false; juce::String learnNote;
+    std::array<float, rkn::kNumParams> undoSnap {};
+    friend class SpecHit;
 };

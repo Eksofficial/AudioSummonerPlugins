@@ -7,7 +7,7 @@
 //               sample), a grain pitch shifter (Pitch semitones on every pass), the effects (high pass, low pass, saturation, distortion,
 //               bit and sample-rate crush) and a soft clip. That is the echo you hear, and (times Feedback) what goes round again, so the
 //               effects bite deeper on every repeat. The shifter's own delay is taken off the line's, so the echo arrives at its time.
-//   Reverse   - 0..100: how many of the lines are reversed (line k is reversed by clamp (Reverse x Lines - k, 0, 1)).
+//   Reverse   - 0..100 per line: how much of that line is played backwards.
 //   Topology  - Single: every line takes the input and feeds itself. Ping Pong: the mono sum goes into the left side and each side's echo
 //               feeds the other. Cascade: the input goes into line 1, each line feeds the next, the last feeds line 1 again. Adrift: Single,
 //               but each line's time and place slowly wander.
@@ -23,6 +23,7 @@
 #include "PrismParams.h"
 #include <algorithm>
 #include <array>
+#include <vector>
 #include <cmath>
 #include <cstdint>
 
@@ -45,7 +46,7 @@ namespace prm
             sr = sampleRate;
             const int lineLen = (int) (4.4 * sr);
             for (auto& l : ln)
-                for (int k = 0; k < 2; ++k) { l.r[k].init (lineLen); l.s[k].init ((int) (0.25 * sr)); }
+                for (int k = 0; k < 2; ++k) { l.r[k].init (lineLen); l.s[k].init ((int) (0.25 * sr)); l.ap[k][0].init ((int) (0.0031 * sr * (1.0 + 0.13 * k))); l.ap[k][1].init ((int) (0.0083 * sr * (1.0 + 0.13 * k))); }
             limiter.prepare (sr); wetSpec.prepare (sr);
             fast.set (sr, 0.003, 0.12);
             slowEnv.set (sr, 0.004, 0.25);
@@ -85,24 +86,29 @@ namespace prm
             topo = std::max (0, std::min (3, (int) std::lround (v[pTopology])));
             nLines = std::max (1, std::min (kLines, (int) std::lround (v[pLines])));
             sync = v[pSync] > 0.5f;
-            const double ms = sync ? kDivBeats[std::max (0, std::min (8, (int) std::lround (v[pDiv])))] * 60000.0 / hostBpm : (double) v[pTime];
-            baseTime = std::max (10.0, std::min (2000.0, ms)) * 0.001 * sr;
-            spacing = (double) v[pSpacing] * 0.01;
             frozen = v[pFreeze] > 0.5f;
-            fbGain = frozen ? 1.0 : (double) v[pFeedback] * 0.01 * 0.98 + (v[pFeedback] >= 99.5f ? 0.02 : 0.0);
-            pitchSt = (double) v[pPitch];
-            reverse = (double) v[pReverse] * 0.01;
             grainS = (double) v[pGrain] * 0.001 * sr;
+            for (int i = 0; i < kLines; ++i)
+            {
+                Line& l = ln[(size_t) i];
+                const double ms = sync ? kDivBeats[std::max (0, std::min (8, (int) std::lround (v[pL (i, lDiv)])))] * 60000.0 / hostBpm : (double) v[pL (i, lTime)];
+                l.base = std::max (10.0, std::min (2000.0, ms)) * 0.001 * sr;
+                const float fb = v[pL (i, lFeedback)];
+                l.fb = frozen ? 1.0 : (double) fb * 0.01 * 0.98 + (fb >= 99.5f ? 0.02 : 0.0);
+                l.st = (double) v[pL (i, lPitch)];
+                l.rev = (double) v[pL (i, lReverse)] * 0.01;
+                l.hpF = (double) v[pL (i, lHighPass)]; l.lpF = std::min ((double) v[pL (i, lLowPass)], 0.45 * sr);
+                l.satD = 1.0 + 5.0 * (double) v[pL (i, lSat)] * 0.01; l.satOn = v[pL (i, lSat)] > 0.4f;
+                l.distG = 1.0 + 24.0 * std::pow ((double) v[pL (i, lDist)] * 0.01, 2.0); l.distOn = v[pL (i, lDist)] > 0.4f;
+                l.bitsQ = std::pow (2.0, (double) v[pL (i, lBits)] - 1.0); l.bitsOn = v[pL (i, lBits)] < 15.95f;
+                l.rateF = std::max (1.0, (double) v[pL (i, lRate)]); l.rateOn = v[pL (i, lRate)] > 1.05f;
+                l.smG = 0.72 * (double) v[pL (i, lSmear)] * 0.01; l.smOn = v[pL (i, lSmear)] > 0.4f;
+            }
             spread = (double) v[pSpread] * 0.01;
             wobble = (double) v[pWobble] * 0.01;
             duck = (double) v[pDuck] * 0.01;
             const double m = (double) v[pMix] * 0.01;
             dryG = std::min (1.0, 2.0 * (1.0 - m)); wetG = std::min (1.0, 2.0 * m);
-            hpF = (double) v[pHighPass]; lpF = std::min ((double) v[pLowPass], 0.45 * sr);
-            satD = 1.0 + 5.0 * (double) v[pSat] * 0.01; satOn = v[pSat] > 0.4f;
-            distG = 1.0 + 24.0 * std::pow ((double) v[pDist] * 0.01, 2.0); distOn = v[pDist] > 0.4f;
-            bitsQ = std::pow (2.0, (double) v[pBits] - 1.0); bitsOn = v[pBits] < 15.95f;
-            rateF = std::max (1.0, (double) v[pRate]); rateOn = v[pRate] > 1.05f;
             tOut = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             cnt = 0;
@@ -143,8 +149,9 @@ namespace prm
                     l.dTo = l.dFrom = l.dSl; l.xf = 1.0;
                 }
                 const double wob = wobble * 0.0016 * sr * (std::sin (6.2831853 * 0.63 * lfoPh + (double) i * 1.9) + 0.55 * std::sin (6.2831853 * 1.71 * lfoPh + 1.3 + (double) i) + 0.3 * std::sin (6.2831853 * 3.1 * lfoPh + 0.4 * (double) i));
+                const double shiftDelay = l.shD;
                 const double dTo = std::max (shiftDelay + 8.0, l.dTo + wob), dFrom = std::max (shiftDelay + 8.0, l.dFrom + wob);
-                const double rev = std::max (0.0, std::min (1.0, reverse * (double) nLines - (double) i));
+                const double rev = l.rev;
                 const double aN = std::cos (rev * 1.5707963), aR = std::sin (rev * 1.5707963);
                 for (int k = 0; k < 2; ++k)
                 {
@@ -164,19 +171,20 @@ namespace prm
                     const double plain = l.s[k].read (shiftDelay);
                     double s;
                     if (mode >= mShimmer) s = 0.5 * (plain + l.sh[k].process (l.s[k], shiftBase));
-                    else s = useShift ? l.sh[k].process (l.s[k], shiftBase) : plain;
+                    else s = l.useShift ? l.sh[k].process (l.s[k], shiftBase) : plain;
                     // the effects, only on the echoes
                     s = l.hp[k].process (s);
-                    if (lpOn) s = l.lp[k].process (s);
-                    if (satOn) s = std::tanh (s * satD) * (1.0 + 0.6 * (satD - 1.0)) / satD;
-                    if (distOn) s = std::max (-1.0, std::min (1.0, s * distG)) * (1.0 / (1.0 + 0.45 * (distG - 1.0) / 24.0 * 4.0));
-                    if (rateOn)
+                    if (l.lpOn) s = l.lp[k].process (s);
+                    if (l.satOn) s = std::tanh (s * l.satD) * (1.0 + 0.6 * (l.satD - 1.0)) / l.satD;
+                    if (l.distOn) s = std::max (-1.0, std::min (1.0, s * l.distG)) * (1.0 / (1.0 + 0.45 * (l.distG - 1.0) / 24.0 * 4.0));
+                    if (l.rateOn)
                     {
-                        l.hph[k] += 1.0 / rateF;
+                        l.hph[k] += 1.0 / l.rateF;
                         if (l.hph[k] >= 1.0) { l.hph[k] -= std::floor (l.hph[k]); l.held[k] = s; }
                         s = l.held[k];
                     }
-                    if (bitsOn) s = std::round (s * bitsQ) / bitsQ;
+                    if (l.bitsOn) s = std::round (s * l.bitsQ) / l.bitsQ;
+                    if (l.smOn) s = l.ap[k][1].process (l.ap[k][0].process (s, l.smG), l.smG);
                     s = std::tanh (s * 0.9) * (1.0 / 0.9);
                     wet[i][k] = std::isfinite (s) ? s : 0.0;
                 }
@@ -190,12 +198,12 @@ namespace prm
                 double a, b;
                 switch (topo)
                 {
-                    case tPingPong: a = inMono * gin + wet[i][1] * fbGain; b = wet[i][0] * fbGain; break;
+                    case tPingPong: a = inMono * gin + wet[i][1] * l.fb; b = wet[i][0] * l.fb; break;
                     case tCascade:
-                        if (i == 0) { a = inL * gin + wet[nLines - 1][0] * fbGain; b = inR * gin + wet[nLines - 1][1] * fbGain; }
+                        if (i == 0) { const double f = ln[(size_t) (nLines - 1)].fb; a = inL * gin + wet[nLines - 1][0] * f; b = inR * gin + wet[nLines - 1][1] * f; }
                         else { a = wet[i - 1][0]; b = wet[i - 1][1]; }
                         break;
-                    default: a = inL * gin + wet[i][0] * fbGain; b = inR * gin + wet[i][1] * fbGain; break;
+                    default: a = inL * gin + wet[i][0] * l.fb; b = inR * gin + wet[i][1] * l.fb; break;
                 }
                 l.r[0].push (a); l.r[1].push (b);
             }
@@ -232,13 +240,13 @@ namespace prm
         void fillView (View& vw) const
         {
             vw.inLevel = (float) std::min (1.0, inEnv * 2.0); vw.wetLevel = (float) std::min (1.0, wetEnv); vw.duckGain = (float) duckSm;
-            vw.grainPhase = (float) gPh; vw.hits = hits; vw.frozen = frozen; vw.fb = (float) fbGain;
+            vw.grainPhase = (float) gPh; vw.hits = hits; vw.frozen = frozen; vw.fb = (float) ln[0].fb;
             vw.lines = nLines; vw.topology = topo; vw.mode = mode; vw.spec = wetSpec.cols();
             for (int i = 0; i < kLines; ++i)
             {
                 vw.lineMs[(size_t) i] = (float) (ln[(size_t) i].dTo / sr * 1000.0);
                 vw.lineLevel[(size_t) i] = (float) std::min (1.0, ln[(size_t) i].lvl);
-                vw.lineReverse[(size_t) i] = (float) std::max (0.0, std::min (1.0, reverse * (double) nLines - (double) i));
+                vw.lineReverse[(size_t) i] = (float) ln[(size_t) i].rev;
                 vw.lineBalance[(size_t) i] = (float) ln[(size_t) i].bal;
             }
         }
@@ -247,19 +255,37 @@ namespace prm
         double currentDelay (int i) const { return ln[(size_t) i].dTo; }
 
     private:
+        // two all-pass filters in a row: each echo comes back a little more smeared than the last
+        struct AP
+        {
+            std::vector<float> b; int n = 1, w = 0;
+            void init (int len) { n = std::max (1, len); b.assign ((size_t) n, 0.0f); w = 0; }
+            void clear() { std::fill (b.begin(), b.end(), 0.0f); w = 0; }
+            inline double process (double x, double g)
+            {
+                const double d = b[(size_t) w], v = x + g * d;
+                b[(size_t) w] = (float) v; if (++w >= n) w = 0;
+                return d - g * v;
+            }
+        };
+
         struct Line
         {
             sk::Ring r[2], s[2];
+            AP ap[2][2];
             sk::Shifter sh[2];
             sk::Biquad hp[2], lp[2];
             double held[2] = {}, hph[2] = {};
             double dTo = 0.0, dFrom = 0.0, dSl = 0.0, xf = 1.0, target = 0.0, bal = 0.0, lvl = 0.0, drift = 0.0, driftT = 0.0, driftV = 0.0;
             bool active = false;
+            // this line's own settings (from its row of controls)
+            double base = 18240.0, fb = 0.45, st = 0.0, rev = 0.0, shD = 1500.0, hpF = 20.0, lpF = 12000.0, satD = 1.0, distG = 1.0, bitsQ = 32768.0, rateF = 1.0, smG = 0.0;
+            bool useShift = false, lpOn = false, satOn = false, distOn = false, bitsOn = false, rateOn = false, smOn = false;
         };
 
         void clearLine (Line& l)
         {
-            for (int k = 0; k < 2; ++k) { l.r[k].clear(); l.s[k].clear(); l.sh[k].phi = 0.0; l.hp[k].reset(); l.lp[k].reset(); l.held[k] = l.hph[k] = 0.0; }
+            for (int k = 0; k < 2; ++k) { l.r[k].clear(); l.s[k].clear(); l.sh[k].phi = 0.0; l.hp[k].reset(); l.lp[k].reset(); l.held[k] = l.hph[k] = 0.0; l.ap[k][0].clear(); l.ap[k][1].clear(); }
             l.lvl = 0.0;
         }
 
@@ -268,26 +294,26 @@ namespace prm
         // every 32 samples: the lines' times, the shifter, the filters, the places
         void control()
         {
-            const double minT = 10.0 * 0.001 * sr;
-            // the shifter's window: long when there is room, short for a short delay (its own delay is taken off the line's)
-            const double win = std::max (0.008 * sr, std::min (0.060 * sr, 0.45 * std::max (minT, baseTime)));
             shiftBase = 0.001 * sr;
-            shiftDelay = shiftBase + 0.5 * win;
-            double st = pitchSt;
-            if (mode == mShimmer && std::abs (st) < 0.004) st = 12.0;
-            if (mode == mDeShimmer && std::abs (st) < 0.004) st = -12.0;
-            useShift = std::abs (st) > 0.004;
-            lpOn = lpF < 0.449 * sr;
             for (int i = 0; i < kLines; ++i)
             {
                 Line& l = ln[(size_t) i];
                 if (i < nLines && ! l.active) { clearLine (l); l.active = true; l.dTo = l.dFrom = l.dSl = 0.0; l.xf = 1.0; primedLine (i); }
                 if (i >= nLines) l.active = false;
+                // the shifter's window: long when there is room, short for a short delay (its own delay is taken off the line's)
+                const double minT = 10.0 * 0.001 * sr;
+                const double win = std::max (0.008 * sr, std::min (0.060 * sr, 0.45 * std::max (minT, l.base)));
+                l.shD = shiftBase + 0.5 * win;
+                double st = l.st;
+                if (mode == mShimmer && std::abs (st) < 0.004) st = 12.0;
+                if (mode == mDeShimmer && std::abs (st) < 0.004) st = -12.0;
+                l.useShift = std::abs (st) > 0.004;
+                l.lpOn = l.lpF < 0.449 * sr;
                 for (int k = 0; k < 2; ++k)
                 {
                     l.sh[k].setWindow (win); l.sh[k].setCents (st * 100.0);
-                    l.hp[k].highpass (sr, std::max (20.0, hpF), 0.62);
-                    if (lpOn) l.lp[k].lowpass (sr, lpF, 0.62);
+                    l.hp[k].highpass (sr, std::max (20.0, l.hpF), 0.62);
+                    if (l.lpOn) l.lp[k].lowpass (sr, l.lpF, 0.62);
                 }
                 // slow wandering for Adrift: each line has its own random walk
                 l.driftT -= 32.0;
@@ -297,9 +323,9 @@ namespace prm
                     l.driftV = ((hash ((uint32_t) (i * 131 + 17 + (int) (lfoPh * 3.0))) >> 8) * (1.0 / 16777216.0)) * 2.0 - 1.0;
                 }
                 l.drift += (l.driftV - l.drift) * 0.00004 * 32.0 * 0.25;
-                double t = baseTime * (1.0 + (double) i * spacing);
+                double t = l.base;
                 if (topo == tAdrift) t *= 1.0 + 0.07 * l.drift;
-                l.target = std::max (shiftDelay + 8.0, std::min (4.3 * sr - 8.0, t));
+                l.target = std::max (l.shD + 8.0, std::min (4.3 * sr - 8.0, t));
                 // where it stands: alternate sides, wider for the later lines
                 double pos = nLines == 1 ? 0.0 : ((i % 2 == 0 ? -1.0 : 1.0) * (0.45 + 0.55 * (double) (i / 2) / std::max (1.0, (double) (nLines - 1) * 0.5)));
                 if (nLines == 2) pos = i == 0 ? -1.0 : 1.0;
@@ -308,7 +334,7 @@ namespace prm
             }
         }
 
-        void primedLine (int i) { ln[(size_t) i].dTo = ln[(size_t) i].dFrom = ln[(size_t) i].dSl = baseTime * (1.0 + (double) i * spacing); }
+        void primedLine (int i) { ln[(size_t) i].dTo = ln[(size_t) i].dFrom = ln[(size_t) i].dSl = ln[(size_t) i].base; }
 
         double sr = 48000.0, hostBpm = 120.0;
         std::array<Line, kLines> ln;
@@ -317,11 +343,9 @@ namespace prm
         sk::Env fast, slowEnv;
         std::array<float, kNumParams> pv {}, last {};
         int mode = 0, topo = 0, nLines = 1, nLast = 0;
-        double baseTime = 0.38 * 48000.0, spacing = 0.5, shiftDelay = 1500.0, shiftBase = 48.0;
-        double fbGain = 0.45, pitchSt = 0.0, reverse = 0.0, grainS = 7200.0, spread = 0.4, wobble = 0.0, duck = 0.0;
-        double hpF = 20.0, lpF = 12000.0, satD = 1.0, distG = 1.0, bitsQ = 32768.0, rateF = 1.0;
+        double shiftBase = 48.0, grainS = 7200.0, spread = 0.4, wobble = 0.0, duck = 0.0;
         double dryG = 1.0, wetG = 0.7, tOut = 1.0, outG = 1.0, cOut = 0.99, duckSm = 1.0, gPh = 0.0, lfoPh = 0.0, wetEnv = 0.0, inEnv = 0.0;
-        bool sync = false, frozen = false, useShift = false, lpOn = false, satOn = false, distOn = false, bitsOn = false, rateOn = false, dirty = true, primed = false;
+        bool sync = false, frozen = false, dirty = true, primed = false;
         int hitHold = 0, hits = 0;
         unsigned int cnt = 0;
     };

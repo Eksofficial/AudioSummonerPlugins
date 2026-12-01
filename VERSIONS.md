@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.6.2 |
+| | | Temper | 2.7.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,10 +88,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.4.1 |
-| | | Vane | 1.1.2 |
-| | | Chantry | 1.2.2 |
-| | | Reckoner | 1.1.3 |
+| | | Prism | 2.5.0 |
+| | | Vane | 1.2.0 |
+| | | Chantry | 1.3.0 |
+| | | Reckoner | 1.2.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -104,6 +104,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Temper 2.7.0, Prism 2.5.0, Vane 1.2.0, Chantry 1.3.0, Reckoner 1.2.0: all five paid (25 USD), Prism per line, Reckoner node types and Learn (2026-12-01; engines tested offline; windows drawn on Linux; not heard)
+- **Paid, 25 USD each:** licence products prism 55, vane 56, chantry 57 and reckoner 58 (`SkLicense.h`, `tools/keygen.py`; no key committed) and `Traits::product`: 5 s of silence in every 50 s until a key is entered; an ENTER KEY button in the header (the kit console and Prism's own copy). Temper already had product 17 (it was 15). The site price and its `keys.js` are not in this repo: set them there. Builds made before this are not gated.
+- **Vane:** Orbit Sync is one key; the four note keys are gone: while it is on, the Orbit Rate dial becomes One Turn (1, 2, 4, 8 bars). The kit dial can stand for another parameter while a condition holds (opt-in `altIndex` / `altOn`).
+- **Prism:** every line has its own row of dials in the Delay (Time, Feedback, Pitch, Reverse) and the Echo Effects (HP, LP, Sat, Dist, Bits, Crush, and a new Smear: two all-passes that blur every repeat more): 12 controls a line, line 1 keeps the old ids, the others add 2, 3 and 4; rows of lines that are off dim. Tempo Sync turns each line's Time dial into its Note; the Note knob is gone. Spacing is no longer a control (presets expand it: line k at Time x (1 + k x Spacing), and Reverse in turn as before); Grain, Spread, Wobble and Duck stay global. The echo spectrum behind the lanes. Engine 104 checks (3 new: a line's own low pass, Smear). A MINOR change: old sessions load with the old values on line 1 and defaults on the rest.
+- **Reckoner:** each node has a type (bell, low shelf, high shelf, notch, low cut, high cut: click the chosen node on the spectrum for a menu), its own dynamic threshold, and its own set of dials (Freq, Gain, Q, Dynamic, Type, Dyn Thresh; a notch and the cuts dim their gain); High Pass, Low Pass and EQ On moved to the bottom strip. The batch and House Curve are gone (files, params, `ReckonerConform.h`, `t_conform.cpp`); LEARN takes their place: press LEARN, play a sound, press APPLY: the nodes and the compressor are placed for it (`ReckonerLearn.h`: the average spectrum against its own smooth shape, the six biggest deviations become bells; Fix goes the opposite way, Copy the same way; Amount; High Pass; threshold from the level and ratio from the crest), UNDO restores. `t_rkn.cpp` (4 new checks on the types) and 8 checks in `t_learn.cpp` on a synthetic spectrum: the placement on a real sound is not heard.
+- **All five:** the label font is the title's bold mono (Temper 2.6.2 and the others), Matterize's knob in DARK, Temper's amber-and-mint spectrum.
+- **Chantry** and **Temper**: no change beyond the above.
 
 ### Reckoner 1.1.3: Windows build fix (2026-12-01)
 - `ReckonerLink.h` included `<windows.h>` without `NOMINMAX`, so `std::min` / `std::max` became macros and the first Windows build failed (C2589 in every header after it). It defines `NOMINMAX` and `WIN32_LEAN_AND_MEAN` first now. Linux tests still pass.

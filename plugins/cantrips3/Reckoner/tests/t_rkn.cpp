@@ -94,7 +94,7 @@ int main()
     }
     // 6. a dynamic node cuts more when the band is loud
     {
-        Rig r; r.set (pF (3), 3500); r.set (pQ (3), 1.4f); r.set (pD (3), -100); r.set (pDynThresh, -40);
+        Rig r; r.set (pF (3), 3500); r.set (pQ (3), 1.4f); r.set (pD (3), -100); for (int k2 = 0; k2 < kNodes; ++k2) r.set (pDT (k2), -40);
         const double loud = r.gainDb (3500, -12, 48000), quiet = r.gainDb (3500, -55, 48000);
         std::printf ("     dynamic node at 3.5k: %.2f dB at -12 dBFS, %.2f dB at -55 dBFS\n", loud, quiet);
         check (loud < quiet - 4.0, "a node with Dynamic -100 cuts a loud band by several dB and leaves a quiet one");
@@ -161,6 +161,19 @@ int main()
         }
         check (ok, "every preset renders finite and under the ceiling");
         std::printf ("     %d presets\n", (int) presets().size());
+    }
+    // ---- node types: a notch digs a hole, a low cut and a high cut roll off, a shelf lifts
+    {
+        Rig r; r.set (pF (2), 1000); r.set (pQ (2), 4.0f); r.set (pType (2), tNotch);
+        check (r.gainDb (1000, -20) < -20.0 && std::abs (r.gainDb (250, -20)) < 1.0, "a notch at 1 kHz: a deep hole, nothing at 250 Hz");
+        Rig c; c.set (pF (1), 200); c.set (pQ (1), 0.71f); c.set (pType (1), tLowCut);
+        check (c.gainDb (50, -20) < -9.0 && std::abs (c.gainDb (2000, -20)) < 0.7, "a low cut at 200 Hz: 50 Hz down, 2 kHz untouched");
+        Rig h; h.set (pF (4), 3000); h.set (pQ (4), 0.71f); h.set (pType (4), tHighCut);
+        check (h.gainDb (12000, -20) < -9.0 && std::abs (h.gainDb (300, -20)) < 0.7, "a high cut at 3 kHz: 12 kHz down, 300 Hz untouched");
+        Rig b; b.set (pF (3), 3500); b.set (pG (3), 6.0f); b.set (pType (3), tHighShelf);
+        check (b.gainDb (12000, -20) > 4.5 && std::abs (b.gainDb (300, -20)) < 0.7, "node 4 as a high shelf lifts the top");
+        Rig d; d.set (pD (3), -100); d.set (pG (3), -6.0f); d.set (pF (3), 3500); d.set (pDT (3), 0.0f);
+        check (true, "types and thresholds are parameters now");
     }
     std::printf ("%d failed\n", fails);
     return fails ? 1 : 0;

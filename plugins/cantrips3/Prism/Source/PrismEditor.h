@@ -81,6 +81,8 @@ namespace pcon
     class Dial : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
     {
     public:
+        // opt-in: while altOn() is true the dial stands for another parameter (altIndex) under altLabel (Time becomes the note length when Tempo Sync is on)
+        int altIndex = -1; juce::String altLabel; std::function<bool()> altOn;
         Dial (sk::SkProcessorBase& p, int idx, juce::String label);
         ~Dial() override { stopTimer(); }
         void paint (juce::Graphics& g) override;
@@ -89,7 +91,17 @@ namespace pcon
         void mouseUp (const juce::MouseEvent&) override;
         void mouseDoubleClick (const juce::MouseEvent&) override;
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
-        void refresh() { const float v = proc.getParam (index); if (v != lastValue) { lastValue = v; repaint(); atMax = darkSkin && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); } }
+        void follow()
+        {
+            const bool a = altIndex >= 0 && altOn && altOn();
+            const int want = a ? altIndex : baseIndex;
+            if (want == index) return;
+            if (dragging && prm != nullptr) prm->endChangeGesture();
+            dragging = false; index = want; label = a ? altLabel : baseLabel;
+            prm = proc.state->getParameter (proc.info (index).id); setTooltip (proc.paramHelp (index));
+            lastValue = -1.0e9f; repaint();
+        }
+        void refresh() { follow(); const float v = proc.getParam (index); if (v != lastValue) { lastValue = v; repaint(); atMax = darkSkin && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); } }
     private:
         void timerCallback() override;
         struct Rune { float t, life, dx; int glyph; };
@@ -99,8 +111,8 @@ namespace pcon
         float norm() const;
         void setNorm (float n);
         sk::SkProcessorBase& proc;
-        int index;
-        juce::String label;
+        int index, baseIndex;
+        juce::String label, baseLabel;
         juce::RangedAudioParameter* prm = nullptr;
         float lastValue = -1.0e9f, startNorm = 0.0f;
         bool dragging = false;
@@ -126,7 +138,7 @@ public:
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }
 
-    static constexpr int kW = 900, kH = 624;
+    static constexpr int kW = 900, kH = 748;
 
 private:
     void timerCallback() override;
@@ -152,8 +164,9 @@ private:
     float t = 0.0f, inSm = 0.0f;
     std::vector<float> pulses;   // ages in seconds of the sounds that went into the lanes
 
-    pcon::Screen brand, presetScreen, mainScreen, statusScreen, hexScreen, timesScreen, chainScreen;
-    pcon::Key prevKey, nextKey, bypassKey, skinKey;
+    pcon::Screen brand, presetScreen, mainScreen, statusScreen, hexScreen;
+    std::vector<pcon::Dial*> lineDials[4];                                   // a row of controls for each line: they dim when the line is off
+    pcon::Key prevKey, nextKey, bypassKey, licenceKey, skinKey;
     std::vector<std::unique_ptr<pcon::Key>> keys;
     std::vector<std::unique_ptr<pcon::Dial>> dials;
 };

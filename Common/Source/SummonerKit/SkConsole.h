@@ -125,14 +125,26 @@ namespace sk::con
     class Dial : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
     {
     public:
-        Dial (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), label (std::move (lbl))
+        // opt-in: while altOn() is true the dial stands for another parameter (altIndex) under altLabel (Vane: Orbit Rate becomes One Turn when Sync is on)
+        int altIndex = -1; juce::String altLabel; std::function<bool()> altOn;
+        Dial (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), baseIndex (idx), label (lbl), baseLabel (lbl)
         {
             prm = proc.state->getParameter (proc.info (idx).id);
             setTooltip (proc.paramHelp (idx));
             setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
         }
         ~Dial() override { stopTimer(); }
-        void mouseDown (const juce::MouseEvent&) override { if (prm == nullptr) return; dragging = true; startNorm = norm(); prm->beginChangeGesture(); }
+        void follow()
+        {
+            const bool a = altIndex >= 0 && altOn && altOn();
+            const int want = a ? altIndex : baseIndex;
+            if (want == index) return;
+            if (dragging && prm != nullptr) prm->endChangeGesture();
+            dragging = false; index = want; label = a ? altLabel : baseLabel;
+            prm = proc.state->getParameter (proc.info (index).id); setTooltip (proc.paramHelp (index));
+            lastValue = -1.0e9f; repaint();
+        }
+        void mouseDown (const juce::MouseEvent&) override { follow(); if (prm == nullptr) return; dragging = true; startNorm = norm(); prm->beginChangeGesture(); }
         void mouseDrag (const juce::MouseEvent& e) override
         {
             if (! dragging) return;
@@ -151,6 +163,7 @@ namespace sk::con
         }
         void refresh()
         {
+            follow();
             const float v = proc.getParam (index);
             if (v != lastValue) { lastValue = v; repaint(); atMax = dark && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); }
         }
@@ -238,8 +251,8 @@ namespace sk::con
         bool atMax = false;
         float spawnIn = 0.0f;
         sk::SkProcessorBase& proc;
-        int index;
-        juce::String label;
+        int index, baseIndex;
+        juce::String label, baseLabel;
         juce::RangedAudioParameter* prm = nullptr;
         float lastValue = -1.0e9f, startNorm = 0.0f;
         bool dragging = false;
@@ -320,6 +333,16 @@ namespace sk::con
             bypassKey.onClick = [this] { flip ("bypass"); };
             bypassKey.setTooltip ("Pass the sound through untouched.");
             addAndMakeVisible (bypassKey);
+            proc.recheckLicense();                                                 // a paid plugin: ENTER KEY until a key is given (the same dialog as the other paid plugins)
+            licenceKey.text = "ENTER KEY"; licenceKey.font = 10.0f; licenceKey.lit = kRed;
+            licenceKey.isOn = [] { return true; };
+            licenceKey.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
+            licenceKey.onClick = [this]
+            {
+                sk::lic::showDialog (*this, proc.getName(), [this] (const juce::String& k) { return proc.activateLicense (k); }, [this] { licenceKey.setVisible (false); });
+            };
+            addChildComponent (licenceKey);
+            licenceKey.setVisible (! proc.licensed.load());
             skinKey.font = 9.5f; skinKey.isOn = [] { return dark; };
             skinKey.text = dark ? "LIGHT" : "DARK";
             skinKey.setTooltip ("Switch between the cream console and the dark one. Remembered with the session.");
@@ -340,6 +363,7 @@ namespace sk::con
             brand.setBounds (30, 19, 190, 30);
             prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 290, 30); nextKey.setBounds (566, 20, 34, 28);
             helpButton.setBounds (612, 21, 26, 26);
+            licenceKey.setBounds (648, 20, 80, 28);
             skinKey.setBounds (734, 20, 50, 28);
             bypassKey.setBounds (790, 20, 80, 28);
             panels.push_back ({ { 20, 14, 860, 40 }, false });                             // the header plate
@@ -435,7 +459,7 @@ namespace sk::con
         std::vector<std::unique_ptr<Dial>> dials;
         std::vector<std::unique_ptr<Screen>> screens;
         Screen brand, presetScreen;
-        Key prevKey, nextKey, bypassKey, skinKey;
+        Key prevKey, nextKey, bypassKey, skinKey, licenceKey;
         sk::help::TooltipWindow tooltips { this, 650 };
         sk::help::Button helpButton;
 
@@ -476,7 +500,8 @@ namespace sk::con
             blink = (blink + 1) % 30;
             tick();
             for (auto& k : keys) k->refresh();
-            for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey }) k->refresh();
+            for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey }) k->refresh();
+            if (licenceKey.isVisible() && proc.licensed.load()) licenceKey.setVisible (false);
             for (auto& d : dials) d->refresh();
             for (auto& s : screens) s->repaint();
             presetScreen.repaint();

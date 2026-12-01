@@ -22,58 +22,6 @@ juce::AudioProcessorEditor* ReckonerTraits::createEditor (sk::SkProcessorBase& p
     return new sk::ui::ScaledEditor (p, std::move (content), ReckonerConsole::kW, ReckonerConsole::kH, 0.7f);
 }
 
-//==============================================================================
-// the batch, on a thread: every file through the settings, the house curve, written to the render folder
-class ReckonerConsole::Runner : public juce::Thread
-{
-public:
-    Runner (const juce::StringArray& f, const float* params) : juce::Thread ("Reckoner batch"), files (f)
-    {
-        std::copy (params, params + kNumParams, snap);
-        folder = sk::render::renderFolder ("Reckoner").getChildFile (juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H%M%S"));
-        notes.resize ((size_t) files.size());
-        startThread();
-    }
-    ~Runner() override { stopThread (20000); }
-    std::atomic<int> done { 0 };
-    std::atomic<bool> failed { false };
-    std::vector<juce::File> outputs() const { const juce::ScopedLock sl (lock); return results; }
-    juce::String noteOf (int i) const { const juce::ScopedLock sl (lock); return i < (int) notes.size() ? notes[(size_t) i] : juce::String(); }
-    int total() const { return files.size(); }
-
-    void run() override
-    {
-        juce::AudioFormatManager fm; fm.registerBasicFormats();
-        conform::Batch batch (snap);
-        for (int i = 0; i < files.size() && ! threadShouldExit(); ++i)
-        {
-            const juce::File f (files[i]);
-            std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (f));
-            if (rd == nullptr || rd->lengthInSamples <= 0) { setNote (i, "could not read"); ++done; continue; }
-            const int n = (int) juce::jmin<juce::int64> (rd->lengthInSamples, (juce::int64) (rd->sampleRate * 600.0));
-            juce::AudioBuffer<float> buf ((int) juce::jmax (2u, rd->numChannels), n);
-            rd->read (&buf, 0, n, 0, true, true);
-            conform::Item it; it.sr = rd->sampleRate;
-            it.L.assign (buf.getReadPointer (0), buf.getReadPointer (0) + n);
-            it.R.assign (buf.getReadPointer (rd->numChannels > 1 ? 1 : 0), buf.getReadPointer (rd->numChannels > 1 ? 1 : 0) + n);
-            const auto rep = batch.add (it);
-            const auto out = folder.getChildFile (f.getFileNameWithoutExtension() + " - Reckoner.wav");
-            if (! sk::render::writeWav (out, it.L, it.R, it.sr)) { setNote (i, "could not write"); failed = true; ++done; continue; }
-            juce::String nt = juce::String (rep.note);
-            if (rep.maxCurveDb > 0.0) nt << "  curve " << juce::String (rep.maxCurveDb, 1) << " dB";
-            if (std::abs (rep.gainDb) > 0.05) nt << "  " << (rep.gainDb > 0 ? "+" : "") << juce::String (rep.gainDb, 1) << " dB";
-            setNote (i, nt);
-            { const juce::ScopedLock sl (lock); results.push_back (out); }
-            ++done;
-        }
-    }
-private:
-    void setNote (int i, const juce::String& s) { const juce::ScopedLock sl (lock); notes[(size_t) i] = s; }
-    juce::StringArray files; float snap[kNumParams] {}; juce::File folder;
-    mutable juce::CriticalSection lock; std::vector<juce::File> results; std::vector<juce::String> notes;
-};
-
-//==============================================================================
 // the mouse over the spectrum: pick a node, drag it (frequency and gain), wheel for Q, double-click to flatten
 class ReckonerConsole::SpecHit : public juce::Component
 {
@@ -81,8 +29,9 @@ public:
     SpecHit (ReckonerConsole& o, sk::SkProcessorBase& p) : owner (o), proc (p) {}
     void mouseDown (const juce::MouseEvent& e) override
     {
-        k = pick (e.position);
+        k = pick (e.position); moved = false;
         if (k < 0) return;
+        wasSel = owner.sel == k;
         owner.selectNode (k);
         pf = proc.state->getParameter (proc.info (pF (k)).id); pg = proc.state->getParameter (proc.info (pG (k)).id);
         if (pf) pf->beginChangeGesture(); if (pg) pg->beginChangeGesture();
@@ -90,6 +39,7 @@ public:
     void mouseDrag (const juce::MouseEvent& e) override
     {
         if (k < 0) return;
+        if (e.getDistanceFromDragStart() > 3) moved = true;
         const auto r = area();
         const double u = juce::jlimit (0.0, 1.0, (double) ((e.position.x - r.getX()) / r.getWidth()));
         const double f = kFLo * std::pow (kFHi / kFLo, u);
@@ -97,7 +47,12 @@ public:
         if (pf) pf->setValueNotifyingHost (pf->convertTo0to1 ((float) juce::jlimit (20.0, 20000.0, f)));
         if (pg) pg->setValueNotifyingHost (pg->convertTo0to1 ((float) std::round (db * 10.0) / 10.0f));
     }
-    void mouseUp (const juce::MouseEvent&) override { if (pf) pf->endChangeGesture(); if (pg) pg->endChangeGesture(); pf = pg = nullptr; k = -1; }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (pf) pf->endChangeGesture(); if (pg) pg->endChangeGesture(); pf = pg = nullptr;
+        const int n = k; k = -1;
+        if (n >= 0 && wasSel && ! moved && e.mods.isLeftButtonDown() == false) owner.typeMenu (n);         // a click on the node that is already chosen: what is it?
+    }
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
         const int n = pick (e.position);
@@ -126,26 +81,7 @@ private:
         return best;
     }
     ReckonerConsole& owner; sk::SkProcessorBase& proc;
-    juce::RangedAudioParameter *pf = nullptr, *pg = nullptr; int k = -1;
-};
-
-// a click on a row of the batch list makes that sound the reference
-class ReckonerConsole::ListHit : public juce::Component
-{
-public:
-    explicit ListHit (ReckonerConsole& o) : owner (o) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
-    void mouseDown (const juce::MouseEvent& e) override
-    {
-        if (owner.runner != nullptr && owner.runner->isThreadRunning()) return;
-        const int row = (int) ((e.position.y - 22.0f) / 14.0f);
-        if (row > 0 && row < owner.queue.size())
-        {
-            const auto f = owner.queue[row]; owner.queue.remove (row); owner.queue.insert (0, f);
-            owner.runner.reset(); owner.msg = "Reference: " + juce::File (f).getFileName(); owner.msgTicks = 120; owner.repaint();
-        }
-    }
-private:
-    ReckonerConsole& owner;
+    juce::RangedAudioParameter *pf = nullptr, *pg = nullptr; int k = -1; bool wasSel = false, moved = false;
 };
 
 //==============================================================================
@@ -268,12 +204,11 @@ void ReckonerConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> sc
     }
     // the node's numbers, or the word the prompt is typing
     g.setFont (mono (9.0f)); g.setColour (kTextDim);
-    const juce::String info = juce::String (">> NODE ") + juce::String (sel + 1) + "  " + juce::String (juce::roundToInt (typed.getParam (pF (sel)))) + " HZ  "
-                            + juce::String (typed.getParam (pG (sel)), 1) + " DB  Q " + juce::String (typed.getParam (pQ (sel)), 2) + "     DRAG THE NODES, WHEEL FOR Q";
+    const juce::String info = juce::String (">> NODE ") + juce::String (sel + 1) + " " + juce::String (kTypeNames[juce::jlimit (0, 5, juce::roundToInt (typed.getParam (pType (sel))))]).toUpperCase() + "  " + juce::String (juce::roundToInt (typed.getParam (pF (sel)))) + " HZ  "
+                            + juce::String (typed.getParam (pG (sel)), 1) + " DB  Q " + juce::String (typed.getParam (pQ (sel)), 2) + "   CLICK THE NODE TO CHANGE ITS TYPE";
     const auto line = scr.withTrimmedTop (scr.getHeight() - 16.0f).reduced (12.0f, 0.0f);
     const float cx = promptLine (g, line, mono (9.0f));
     if (cx == line.getX()) g.drawText (info, line, juce::Justification::centredLeft, false);
-    if (dropping) { g.setColour (lit.withAlpha (0.15f)); g.fillRect (scr); g.setColour (lit); g.setFont (mono (14.0f)); g.drawText ("DROP SOUNDS FOR THE BATCH", scr, juce::Justification::centred, false); }
     if (dark) sk::slate::cracks (g, scr);
 }
 
@@ -316,71 +251,85 @@ void ReckonerConsole::drawComp (juce::Graphics& g, juce::Rectangle<float> r)
     eyeIn (g, *compScreen, { r.getRight() - 20.0f, r.getY() + 14.0f }, 24.0f);
 }
 
-void ReckonerConsole::drawBatch (juce::Graphics& g, juce::Rectangle<float> r)
+void ReckonerConsole::typeMenu (int n)
 {
-    g.setColour (kText); g.setFont (mono (10.0f));
-    g.drawText (">> BATCH . HOUSE CURVE " + juce::String (typed.getParam (pConform) > 0.5f ? "ON" : "OFF"), r.withHeight (20.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
-    g.setFont (mono (9.0f, false));
-    if (queue.isEmpty())
-    {
-        g.setColour (kTextDim); g.drawFittedText ("DROP SOUNDS ON THE WINDOW. THE FIRST IS THE REFERENCE: THE OTHERS ARE MATCHED TO IT.", r.reduced (10.0f, 24.0f).toNearestInt(), juce::Justification::topLeft, 3, 1.0f);
-    }
-    for (int i = 0; i < juce::jmin (4, queue.size()); ++i)
-    {
-        const auto y = r.getY() + 22.0f + 14.0f * (float) i;
-        const juce::String nm = juce::File (queue[i]).getFileName();
-        g.setColour (i == 0 ? kText : kTextDim);
-        g.drawText ((i == 0 ? "REF " : juce::String (i + 1) + "   ") + nm, juce::Rectangle<float> (r.getX() + 10.0f, y, r.getWidth() - 110.0f, 14.0f), juce::Justification::centredLeft, true);
-        if (runner != nullptr) { g.setColour (kTextDim); g.drawText (runner->noteOf (i), juce::Rectangle<float> (r.getRight() - 110.0f, y, 104.0f, 14.0f), juce::Justification::centredRight, true); }
-    }
-    if (queue.size() > 4) { g.setColour (kTextDim); g.drawText ("+ " + juce::String (queue.size() - 4) + " MORE", r.withTrimmedTop (r.getHeight() - 14.0f).reduced (10.0f, 0.0f), juce::Justification::centredRight, false); }
-    if (msgTicks > 0 && msg.isNotEmpty()) { g.setColour (dark ? sk::slate::emberHi : kLit); g.drawText (msg.toUpperCase(), r.withTrimmedTop (r.getHeight() - 14.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, true); }
-    else if (runner != nullptr && runner->isThreadRunning()) { g.setColour (dark ? sk::slate::emberHi : kLit); g.drawText ("RENDERING " + juce::String (runner->done.load()) + " OF " + juce::String (runner->total()), r.withTrimmedTop (r.getHeight() - 14.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false); }
+    juce::PopupMenu m; m.addSectionHeader ("Node " + juce::String (n + 1) + " is a...");
+    const int cur = juce::roundToInt (typed.getParam (pType (n)));
+    for (int i = 0; i < 6; ++i) m.addItem (i + 1, kTypeNames[i], true, i == cur);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (specScreen), [this, n] (int r) { if (r > 0) { typed.setParamFromUi (pType (n), (float) (r - 1)); repaint(); } });
 }
 
-void ReckonerConsole::filesDropped (const juce::StringArray& files, int, int)
+void ReckonerConsole::learnPress()
 {
-    dropping = false;
-    if (runner != nullptr && ! runner->isThreadRunning() && runner->done.load() > 0) { runner.reset(); queue.clear(); }          // a new drop after a render starts a new batch
-    if (runner != nullptr && runner->isThreadRunning()) { msg = "Wait for the render to finish."; msgTicks = 90; return; }
-    for (auto& f : files) if (sk::render::isAudioFile (f) && ! queue.contains (f) && queue.size() < 64) queue.add (f);
-    msg = juce::String (queue.size()) + " sounds. Reference: " + juce::File (queue[0]).getFileName(); msgTicks = 120;
+    if (! learning) { learner.reset(); learning = true; learnNote = ""; return; }
+    learning = false;
+    if (! learner.ready()) { learnNote = "Nothing heard. Play a sound, then press APPLY."; return; }
+    const bool copy = typed.getParam (pLearnMode) > 0.5f;
+    const auto fit = learner.fit (copy, typed.getParam (pLearnAmt));
+    if (! fit.ok) { learnNote = "Could not learn that."; return; }
+    for (int i = 0; i < kNumParams; ++i) undoSnap[(size_t) i] = typed.getParam (i);
+    haveUndo = true;
+    for (int k = 0; k < kNodes; ++k)
+    {
+        const auto& nf = fit.node[k];
+        typed.setParamFromUi (pType (k), (float) tBell); typed.setParamFromUi (pD (k), 0.0f);
+        typed.setParamFromUi (pF (k), nf.f); typed.setParamFromUi (pG (k), nf.used ? nf.g : 0.0f); typed.setParamFromUi (pQ (k), nf.q);
+    }
+    if (! copy) typed.setParamFromUi (pHP, fit.hp);
+    typed.setParamFromUi (pCompThresh, fit.threshold); typed.setParamFromUi (pRatio, fit.ratio); typed.setParamFromUi (pCompOn, 1.0f);
+    learnNote = juce::String (fit.used) + " nodes placed, threshold " + juce::String (juce::roundToInt (fit.threshold)) + " dB, ratio " + juce::String (fit.ratio, 1);
     repaint();
 }
 
-void ReckonerConsole::startBatch()
+void ReckonerConsole::learnUndo()
 {
-    if (queue.isEmpty()) { msg = "Drop sounds on the window first."; msgTicks = 90; return; }
-    if (runner != nullptr && runner->isThreadRunning()) return;
-    float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i);
-    runner = std::make_unique<Runner> (queue, v);
-    msg = ""; repaint();
+    if (! haveUndo) { learnNote = "Nothing to undo."; return; }
+    for (int k = 0; k < kNodes; ++k)
+        for (int p : { pType (k), pD (k), pF (k), pG (k), pQ (k) }) typed.setParamFromUi (p, undoSnap[(size_t) p]);
+    for (int p : { pHP, pCompThresh, pRatio, pCompOn }) typed.setParamFromUi (p, undoSnap[(size_t) p]);
+    haveUndo = false; learnNote = "Back to what it was.";
 }
 
-void ReckonerConsole::saveResults()
+void ReckonerConsole::drawLearn (juce::Graphics& g, juce::Rectangle<float> r)
 {
-    if (runner == nullptr || runner->outputs().empty()) { msg = "Nothing rendered yet."; msgTicks = 90; return; }
-    chooser = std::make_unique<juce::FileChooser> ("Save the sounds to...", juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "", true);
-    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories, [this] (const juce::FileChooser& fc)
+    const auto lit = dark ? sk::slate::emberHi : kLit;
+    const bool copy = typed.getParam (pLearnMode) > 0.5f;
+    g.setColour (kText); g.setFont (mono (10.0f));
+    g.drawText (juce::String (">> LEARN . ") + (copy ? "COPY" : "FIX"), r.withHeight (20.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
+    g.setFont (mono (9.0f, false));
+    juce::String t;
+    if (learning) t = "LISTENING  " + juce::String (learner.heard(), 1) + " S.  PLAY THE SOUND, THEN PRESS APPLY.";
+    else if (learnNote.isNotEmpty()) t = learnNote.toUpperCase();
+    else t = copy ? "PLAY A SOUND, THEN APPLY: THE NODES GIVE OTHER SOUNDS ITS CHARACTER." : "PLAY A SOUND, THEN APPLY: THE NODES AND THE COMPRESSOR ARE PLACED FOR IT.";
+    g.setColour (learning ? lit : kTextDim);
+    g.drawFittedText (t, r.reduced (10.0f, 24.0f).toNearestInt(), juce::Justification::topLeft, 4);
+    if (learning && haveView)                                                                       // the level it hears
     {
-        const auto dir = fc.getResult();
-        if (dir == juce::File() || runner == nullptr) return;
-        int n = 0; for (auto& f : runner->outputs()) if (f.copyFileTo (dir.getChildFile (f.getFileName()))) ++n;
-        msg = "Saved " + juce::String (n) + " to " + dir.getFileName(); msgTicks = 150;
-    });
+        const auto bar = juce::Rectangle<float> (r.getX() + 10.0f, r.getBottom() - 12.0f, r.getWidth() - 20.0f, 4.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.08f)); g.fillRect (bar);
+        g.setColour (lit); g.fillRect (bar.withWidth (bar.getWidth() * juce::jlimit (0.0f, 1.0f, view.inLevel * 2.0f)));
+    }
 }
 
 void ReckonerConsole::tick()
 {
     if (typed.copyView (view)) haveView = true;
-    if (msgTicks > 0) --msgTicks;
-    batchScreen->repaint();
+    if (learning && haveView) learner.feed (view.specIn, view.inLevel, 1.0 / 30.0);
+    learnScreen->repaint();
+    if (learnKey != nullptr) learnKey->text = learning ? "APPLY" : "LEARN";
+    for (int n = 0; n < kNodes; ++n)
+    {
+        const int ty = juce::roundToInt (typed.getParam (pType (n)));
+        if (nodeKeys[n] != nullptr) nodeKeys[n]->text = juce::String (n + 1) + "  " + juce::String (kTypeNames[juce::jlimit (0, 5, ty)]).toUpperCase();
+        const bool hasGain = ty <= tHighShelf;                                                     // a notch and the cuts have no gain
+        nodeDials[n][1]->setAlpha (hasGain ? 1.0f : 0.3f); nodeDials[n][3]->setAlpha (hasGain ? 1.0f : 0.3f); nodeDials[n][5]->setAlpha (hasGain ? 1.0f : 0.3f);
+    }
 }
 
-ReckonerConsole::~ReckonerConsole() { runner.reset(); }
+ReckonerConsole::~ReckonerConsole() {}
 
 //==============================================================================
-ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner", "EQ . compressor . house curve", kW, kH), typed (p)
+ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner", "EQ . compressor . learn", kW, kH), typed (p)
 {
     // the plates
     panel ({ 20, 64, 560, 288 });
@@ -391,26 +340,24 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     panel ({ 20, 602, 860, 88 });
     label ("THE NODE", { 34, 367, 200, 14 });
     label ("THE COMPRESSOR", { 466, 367, 200, 14 });
-    label ("CARVE", { 350, 606, 100, 12 });
-    label ("BATCH", { 660, 606, 60, 12 });
+    label ("CARVE", { 504, 606, 100, 12 });
+    label ("LEARN", { 700, 606, 60, 12 });
 
     specScreen = screen ({ 28, 72, 544, 240 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); });
     compScreen = screen ({ 596, 72, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawComp (g, r); });
-    batchScreen = screen ({ 596, 220, 276, 76 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawBatch (g, r); });
+    learnScreen = screen ({ 596, 220, 276, 98 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLearn (g, r); });
     specHit = std::make_unique<SpecHit> (*this, p); specHit->setBounds (specScreen->getBounds()); addAndMakeVisible (*specHit);
-    listHit = std::make_unique<ListHit> (*this); listHit->setBounds (batchScreen->getBounds()); addAndMakeVisible (*listHit);
 
-    // the node keys under the spectrum
+    // the node keys under the spectrum (they say what each node is)
     for (int n = 0; n < kNodes; ++n)
-        key (juce::String (n + 1) + "  " + (n == 0 ? "LOW" : n == kNodes - 1 ? "HIGH" : "BELL"), { 28 + n * 91, 318, 88, 26 }, 10.0f, [this, n] { return sel == n; }, [this, n] { selectNode (n); }, "Choose this node: its dials are below. Or click its dot on the spectrum.");
+        nodeKeys[n] = key (juce::String (n + 1), { 28 + n * 91, 318, 88, 26 }, 9.5f, [this, n] { return sel == n; }, [this, n] { selectNode (n); }, "Choose this node: its dials are below. Or click its dot on the spectrum; click it again to choose what kind of node it is.");
 
-    // the selected node's dials, and the filters
+    // each node has its own dials: frequency, gain, Q, how dynamic it is and how loud the band has to be for that, and what kind of node it is
     for (int n = 0; n < kNodes; ++n)
     {
-        const int ps[4] = { pF (n), pG (n), pQ (n), pD (n) }; const char* nm[4] = { "Freq", "Gain", "Q", "Dynamic" };
-        for (int i = 0; i < 4; ++i) nodeDials[n].push_back (dial (ps[i], nm[i], { 28 + i * 102, 388, 100, 94 }));
+        const int ps[6] = { pF (n), pG (n), pQ (n), pD (n), pType (n), pDT (n) }; const char* nm[6] = { "Freq", "Gain", "Q", "Dynamic", "Type", "Dyn Thresh" };
+        for (int i = 0; i < 6; ++i) nodeDials[n].push_back (dial (ps[i], nm[i], { 28 + (i % 4) * 102, 388 + (i / 4) * 100, 100, 94 }));
     }
-    dial (pHP, "High Pass", { 28, 488, 100, 94 }); dial (pLP, "Low Pass", { 130, 488, 100, 94 }); dial (pEqMode, "EQ On", { 232, 488, 100, 94 }); dial (pDynThresh, "Dyn Thresh", { 334, 488, 100, 94 });
     // the compressor
     {
         const int ps[8] = { pCompThresh, pRatio, pAttack, pRelease, pKnee, pCharacter, pScHP, pCompMix };
@@ -418,19 +365,16 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
         for (int i = 0; i < 8; ++i) dial (ps[i], nm[i], { 460 + (i % 4) * 104, 388 + (i / 4) * 100, 100, 94 });
     }
     // the bottom strip
-    dial (pMakeup, "Makeup", { 28, 608, 70, 80 }); dial (pOutput, "Output", { 100, 608, 70, 80 });
-    toggleKey (pAuto, "AUTO", { 180, 616, 60, 26 }, 10.5f); toggleKey (pCompOn, "COMP ON", { 180, 648, 60, 26 }, 9.5f);
-    choiceKeys (pOrder, { "EQ>COMP", "COMP>EQ" }, { 248, 616, 90, 26 }, 0, 32, 9.5f);
-    choiceKeys (pCarveMode, { "OFF", "SEND", "RECV" }, { 350, 622, 50, 26 }, 52, 0, 9.5f);
-    dial (pCarveSlot, "Channel", { 510, 608, 70, 80 }); dial (pCarveDepth, "Depth", { 580, 608, 70, 80 });
-    toggleKey (pConform, "CURVE", { 660, 622, 56, 26 }, 10.0f); dial (pConformAmt, "Amount", { 720, 608, 66, 80 }); toggleKey (pMatch, "MATCH LOUD", { 788, 622, 84, 26 }, 9.0f);
-    // the batch
-    key ("RENDER", { 596, 300, 88, 24 }, 10.0f, [this] { return runner != nullptr && runner->isThreadRunning(); }, [this] { startBatch(); }, "Run every dropped sound through these settings (and the House Curve, if it is on). The first sound is the reference.");
-    key ("SAVE...", { 688, 300, 88, 24 }, 10.0f, [] { return false; }, [this] { saveResults(); }, "Copy the rendered sounds to a folder.");
-    key ("CLEAR", { 780, 300, 92, 24 }, 10.0f, [] { return false; }, [this] { if (runner == nullptr || ! runner->isThreadRunning()) { runner.reset(); queue.clear(); msg = ""; repaint(); } }, "Forget the dropped sounds.");
-    chip.files = [this] { return runner != nullptr ? runner->outputs() : std::vector<juce::File>(); };
-    chip.busy = [this] { return runner != nullptr && runner->isThreadRunning(); };
-    chip.monoFace = true; chip.readyText = "DRAG THE SOUNDS TO THE DAW"; chip.busyText = "RENDERING...";
-    chip.setBounds (596, 326, 276, 22); addAndMakeVisible (chip);
+    dial (pMakeup, "Makeup", { 28, 608, 64, 80 }); dial (pOutput, "Output", { 92, 608, 64, 80 });
+    toggleKey (pAuto, "AUTO", { 160, 616, 56, 26 }, 10.0f); toggleKey (pCompOn, "COMP ON", { 160, 648, 56, 26 }, 9.0f);
+    choiceKeys (pOrder, { "EQ>COMP", "COMP>EQ" }, { 220, 616, 80, 26 }, 0, 32, 9.0f);
+    dial (pHP, "High Pass", { 304, 608, 64, 80 }); dial (pLP, "Low Pass", { 368, 608, 64, 80 }); dial (pEqMode, "EQ On", { 432, 608, 64, 80 });
+    choiceKeys (pCarveMode, { "OFF", "SEND", "RECV" }, { 504, 616, 56, 20 }, 0, 24, 9.0f);
+    dial (pCarveSlot, "Channel", { 562, 608, 64, 80 }); dial (pCarveDepth, "Depth", { 626, 608, 64, 80 });
+    // learn
+    dial (pLearnAmt, "Amount", { 700, 608, 64, 80 });
+    choiceKeys (pLearnMode, { "FIX", "COPY" }, { 770, 616, 60, 26 }, 0, 32, 9.5f);
+    learnKey = key ("LEARN", { 596, 326, 136, 22 }, 10.0f, [this] { return learning; }, [this] { learnPress(); }, "Press LEARN, play a sound, press APPLY: Reckoner listens and places the six nodes and the compressor for it. Fix evens out what is off in it; Copy gives its character to other sounds.");
+    key ("UNDO", { 736, 326, 136, 22 }, 10.0f, [] { return false; }, [this] { learnUndo(); }, "Put the nodes and the compressor back as they were before the last Learn.");
     selectNode (sel);
 }

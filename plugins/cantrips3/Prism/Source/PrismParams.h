@@ -4,6 +4,8 @@
 // with an effect section (high pass, low pass, saturation, distortion, bit crush) that works only on the echoes.
 
 #include "SkParams.h"
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 namespace prm
@@ -17,48 +19,124 @@ namespace prm
     enum Topology { tSingle = 0, tPingPong, tCascade, tAdrift };
     constexpr int kLines = 4;
 
+    // every line has its own delay and its own echo effects: 12 controls a line (line 1 keeps the ids "time", "feedback"..., the others add 2, 3, 4)
+    enum LineParam { lTime, lDiv, lFeedback, lPitch, lReverse, lHighPass, lLowPass, lSat, lDist, lBits, lRate, lSmear, kLineParams };
+
     enum ParamIndex
     {
-        pMode, pTopology,
-        pTime, pSync, pDiv, pLines, pSpacing,
-        pFeedback, pPitch, pReverse, pGrain,
-        pSpread, pWobble, pDuck, pFreeze,
-        pHighPass, pLowPass, pSat, pDist, pBits, pRate,
-        pMix, pOutput, pCeiling,
-        kNumParams
+        pMode, pTopology, pSync, pLines, pGrain, pSpread, pWobble, pDuck, pFreeze, pMix, pOutput, pCeiling,
+        pLine0,
+        kNumParams = pLine0 + kLines * kLineParams
     };
+    constexpr int pSpacing = 9999;                 // only for presets and tests: line 2 to 4 sit at Time x (1 + line x Spacing); it is no longer a control
+    constexpr int pL (int line, int k) { return pLine0 + line * kLineParams + k; }
+    // line 1's controls (the first row), as the presets and the tests name them
+    constexpr int pTime = pL (0, lTime), pDiv = pL (0, lDiv), pFeedback = pL (0, lFeedback), pPitch = pL (0, lPitch), pReverse = pL (0, lReverse),
+                  pHighPass = pL (0, lHighPass), pLowPass = pL (0, lLowPass), pSat = pL (0, lSat), pDist = pL (0, lDist), pBits = pL (0, lBits),
+                  pRate = pL (0, lRate), pSmear = pL (0, lSmear);
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
         sk::choice ("mode",     "Delay Mode", kModeNames, 0),
         sk::choice ("topology", "Topology",   kTopologyNames, 0),
-        sk::cont   ("time",     "Time",       10.0f, 2000.0f, 1.0f, 380.0f, 0, "ms", 400.0f),
         sk::toggle ("sync",     "Tempo Sync", false),
-        sk::choice ("div",      "Note",       kDivNames, 5),
         sk::cont   ("lines",    "Lines",      1.0f, 4.0f, 1.0f, 1.0f, 0, ""),
-        sk::cont   ("spacing",  "Spacing",    0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
-        sk::cont   ("feedback", "Feedback",   0.0f, 100.0f, 1.0f, 45.0f, 0, "%"),
-        sk::cont   ("pitch",    "Pitch",      -24.0f, 24.0f, 0.1f, 0.0f, 1, "st"),
-        sk::cont   ("reverse",  "Reverse",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("grain",    "Grain",      20.0f, 500.0f, 1.0f, 150.0f, 0, "ms", 150.0f),
         sk::cont   ("spread",   "Spread",     0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
         sk::cont   ("wobble",   "Wobble",     0.0f, 100.0f, 1.0f, 10.0f, 0, "%"),
         sk::cont   ("duck",     "Duck",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::toggle ("freeze",   "Freeze",     false),
-        sk::cont   ("highpass", "High Pass",  20.0f, 4000.0f, 1.0f, 20.0f, 0, "Hz", 300.0f),
-        sk::cont   ("lowpass",  "Low Pass",   200.0f, 20000.0f, 1.0f, 12000.0f, 0, "Hz", 2500.0f),
-        sk::cont   ("sat",      "Saturation", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::cont   ("dist",     "Distortion", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::cont   ("bits",     "Bit Depth",  1.0f, 16.0f, 0.1f, 16.0f, 1, "bit"),
-        sk::cont   ("rate",     "Crush Rate", 1.0f, 40.0f, 0.1f, 1.0f, 1, "x", 4.0f),
         sk::cont   ("mix",      "Mix",        0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
         sk::cont   ("output",   "Output",     -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",  "Ceiling",    -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        // line 1
+        sk::cont   ("time", "Time", 10.0f, 2000.0f, 1.0f, 380.0f, 0, "ms", 400.0f),
+        sk::choice ("div", "Note", kDivNames, 5),
+        sk::cont   ("feedback", "Feedback", 0.0f, 100.0f, 1.0f, 45.0f, 0, "%"),
+        sk::cont   ("pitch", "Pitch", -24.0f, 24.0f, 0.1f, 0.0f, 1, "st"),
+        sk::cont   ("reverse", "Reverse", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("highpass", "High Pass", 20.0f, 4000.0f, 1.0f, 20.0f, 0, "Hz", 300.0f),
+        sk::cont   ("lowpass", "Low Pass", 200.0f, 20000.0f, 1.0f, 12000.0f, 0, "Hz", 2500.0f),
+        sk::cont   ("sat", "Saturation", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("dist", "Distortion", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("bits", "Bit Depth", 1.0f, 16.0f, 0.1f, 16.0f, 1, "bit"),
+        sk::cont   ("rate", "Crush Rate", 1.0f, 40.0f, 0.1f, 1.0f, 1, "x", 4.0f),
+        sk::cont   ("smear", "Smear", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        // line 2
+        sk::cont   ("time2", "Time 2", 10.0f, 2000.0f, 1.0f, 570.0f, 0, "ms", 400.0f),
+        sk::choice ("div2", "Note 2", kDivNames, 5),
+        sk::cont   ("feedback2", "Feedback 2", 0.0f, 100.0f, 1.0f, 45.0f, 0, "%"),
+        sk::cont   ("pitch2", "Pitch 2", -24.0f, 24.0f, 0.1f, 0.0f, 1, "st"),
+        sk::cont   ("reverse2", "Reverse 2", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("highpass2", "High Pass 2", 20.0f, 4000.0f, 1.0f, 20.0f, 0, "Hz", 300.0f),
+        sk::cont   ("lowpass2", "Low Pass 2", 200.0f, 20000.0f, 1.0f, 12000.0f, 0, "Hz", 2500.0f),
+        sk::cont   ("sat2", "Saturation 2", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("dist2", "Distortion 2", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("bits2", "Bit Depth 2", 1.0f, 16.0f, 0.1f, 16.0f, 1, "bit"),
+        sk::cont   ("rate2", "Crush Rate 2", 1.0f, 40.0f, 0.1f, 1.0f, 1, "x", 4.0f),
+        sk::cont   ("smear2", "Smear 2", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        // line 3
+        sk::cont   ("time3", "Time 3", 10.0f, 2000.0f, 1.0f, 760.0f, 0, "ms", 400.0f),
+        sk::choice ("div3", "Note 3", kDivNames, 5),
+        sk::cont   ("feedback3", "Feedback 3", 0.0f, 100.0f, 1.0f, 45.0f, 0, "%"),
+        sk::cont   ("pitch3", "Pitch 3", -24.0f, 24.0f, 0.1f, 0.0f, 1, "st"),
+        sk::cont   ("reverse3", "Reverse 3", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("highpass3", "High Pass 3", 20.0f, 4000.0f, 1.0f, 20.0f, 0, "Hz", 300.0f),
+        sk::cont   ("lowpass3", "Low Pass 3", 200.0f, 20000.0f, 1.0f, 12000.0f, 0, "Hz", 2500.0f),
+        sk::cont   ("sat3", "Saturation 3", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("dist3", "Distortion 3", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("bits3", "Bit Depth 3", 1.0f, 16.0f, 0.1f, 16.0f, 1, "bit"),
+        sk::cont   ("rate3", "Crush Rate 3", 1.0f, 40.0f, 0.1f, 1.0f, 1, "x", 4.0f),
+        sk::cont   ("smear3", "Smear 3", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        // line 4
+        sk::cont   ("time4", "Time 4", 10.0f, 2000.0f, 1.0f, 950.0f, 0, "ms", 400.0f),
+        sk::choice ("div4", "Note 4", kDivNames, 5),
+        sk::cont   ("feedback4", "Feedback 4", 0.0f, 100.0f, 1.0f, 45.0f, 0, "%"),
+        sk::cont   ("pitch4", "Pitch 4", -24.0f, 24.0f, 0.1f, 0.0f, 1, "st"),
+        sk::cont   ("reverse4", "Reverse 4", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("highpass4", "High Pass 4", 20.0f, 4000.0f, 1.0f, 20.0f, 0, "Hz", 300.0f),
+        sk::cont   ("lowpass4", "Low Pass 4", 200.0f, 20000.0f, 1.0f, 12000.0f, 0, "Hz", 2500.0f),
+        sk::cont   ("sat4", "Saturation 4", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("dist4", "Distortion 4", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("bits4", "Bit Depth 4", 1.0f, 16.0f, 0.1f, 16.0f, 1, "bit"),
+        sk::cont   ("rate4", "Crush Rate 4", 1.0f, 40.0f, 0.1f, 1.0f, 1, "x", 4.0f),
+        sk::cont   ("smear4", "Smear 4", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
+
+    // the line a preset's value reaches: a preset names line 1's controls and the other lines follow it (Spacing spreads the times)
+    inline std::vector<sk::Preset> expandPresets (std::vector<sk::Preset> in)
+    {
+        for (auto& p : in)
+        {
+            float time = 380.0f, spacing = 50.0f, div = 5.0f, sync = 0.0f, lines = 1.0f;
+            for (auto& kv : p.values) { if (kv.first == pTime) time = kv.second; if (kv.first == pSpacing) spacing = kv.second * 0.01f; if (kv.first == pDiv) div = kv.second; if (kv.first == pSync) sync = kv.second; if (kv.first == pLines) lines = kv.second; }
+            std::vector<std::pair<int, float>> out;
+            for (auto& kv : p.values)
+            {
+                if (kv.first == pSpacing) continue;
+                out.push_back (kv.first == pReverse ? std::pair<int, float> { kv.first, 100.0f * std::max (0.0f, std::min (1.0f, kv.second * 0.01f * lines)) } : kv);
+                const int k = kv.first - pLine0;
+                if (kv.first >= pLine0 && k < kLineParams && k != lTime && k != lDiv)
+                    for (int L = 1; L < kLines; ++L)
+                        out.push_back ({ pL (L, k), k == lReverse ? 100.0f * std::max (0.0f, std::min (1.0f, kv.second * 0.01f * lines - (float) L)) : kv.second });   // Reverse used to reverse the lines in turn
+            }
+            for (int L = 0; L < kLines; ++L)
+            {
+                out.push_back ({ pL (L, lTime), time * (1.0f + (float) L * spacing) });
+                int best = (int) div;                                                  // in sync, the nearest note to Time x (1 + line x Spacing)
+                const double want = kDivBeats[(int) div] * (1.0 + (double) L * spacing);
+                for (int d = 0; d < 9; ++d) if (std::abs (kDivBeats[d] - want) < std::abs (kDivBeats[best] - want)) best = d;
+                if (sync > 0.5f) out.push_back ({ pL (L, lDiv), (float) best });
+                else if (L > 0) out.push_back ({ pL (L, lDiv), div });
+            }
+            p.values = out;
+        }
+        return in;
+    }
 
     inline const std::vector<sk::Preset>& presets()
     {
-        static const std::vector<sk::Preset> p =
+        static const std::vector<sk::Preset> p = expandPresets (
         {
             { "Clean Echo",        { { pLowPass, 20000 }, { pSpread, 0 }, { pWobble, 0 }, { pFeedback, 40 } } },
             { "Ping Pong 1/8",     { { pTopology, tPingPong }, { pSync, 1 }, { pDiv, 2 }, { pFeedback, 50 }, { pLowPass, 8000 }, { pWobble, 0 } } },
@@ -84,21 +162,21 @@ namespace prm
             { "Lo-Fi Tape",        { { pMode, mDoppler }, { pTime, 310 }, { pFeedback, 48 }, { pHighPass, 120 }, { pLowPass, 3800 }, { pSat, 45 }, { pBits, 10 }, { pRate, 3 }, { pWobble, 45 }, { pMix, 35 } } },
             { "Broken Radio",      { { pTime, 260 }, { pFeedback, 58 }, { pHighPass, 800 }, { pLowPass, 3500 }, { pDist, 55 }, { pBits, 8 }, { pRate, 6 }, { pWobble, 20 }, { pMix, 42 } } },
             { "Warm Saturated Echo", { { pTime, 430 }, { pFeedback, 52 }, { pSat, 65 }, { pLowPass, 6500 }, { pHighPass, 80 }, { pMix, 35 } } },
-        };
+        });
         return p;
     }
 
     inline const char* help (int i)
     {
+        if (i >= pLine0) i = pLine0 + (i - pLine0) % kLineParams;                // every line's controls say the same
         switch (i)
         {
             case pMode:     return "How the delay behaves. Fade: turning Time crossfades to the new time (no pitch bend). Doppler: turning Time glides, so the pitch bends like a tape or a moving source. Shimmer: every repeat is joined by an octave-up copy (or the Pitch you set), so the echo builds a chord of octaves. De-Shimmer: the same, going down.";
             case pTopology: return "How the lines are joined. Single: every line echoes on its own. Ping Pong: the repeats jump between left and right. Cascade: each line feeds the next, so one echo walks through all the lines. Adrift: Single, but each line's time and place slowly wander.";
-            case pTime:     return "The time of the first line, in milliseconds. Not used while Tempo Sync is on.";
-            case pSync:     return "The time follows the song's tempo (Note sets the length).";
+            case pTime:     return "The time of this line, in milliseconds. While Tempo Sync is on this dial sets the note length instead.";
+            case pSync:     return "The time follows the song's tempo (each line's Time dial sets a note length).";
             case pDiv:      return "Only used with Tempo Sync on: the length of one repeat (T is a triplet, a dot makes it half as long again).";
             case pLines:    return "How many delay lines run, 1 to 4. With one line it is a plain delay; more lines make a pattern of echoes.";
-            case pSpacing:  return "How far apart the lines' times are: 0 puts every line at Time; 100 puts them at 1, 2, 3 and 4 times Time.";
             case pFeedback: return "How much of each repeat goes round again. 100 never dies away (the loop is soft-limited, so it will not run away).";
             case pPitch:    return "How far the pitch steps with every repeat, in semitones: +12 shimmers up an octave each time, -12 sinks. In Shimmer and De-Shimmer, 0 means an octave.";
             case pReverse:  return "How much of the delay is played backwards, in grains. 100 reverses every line; in between the lines are reversed one after another (with four lines, 25 reverses the first line only). Reversed grains reverse again on the way round, so the repeats alternate.";

@@ -1,7 +1,7 @@
 #pragma once
 
 // Reckoner parameter table and presets: a six-node EQ with a dynamic amount on every node, a compressor with a Punch/Body character, Carve (duck the bands
-// another instance is using) and a House Curve for batch exports (the first sound is the reference for all the others).
+// another instance is using) and a Learn section (play a sound and it places the nodes and the compressor for you).
 
 #include "SkParams.h"
 #include <vector>
@@ -13,6 +13,9 @@ namespace rkn
     inline const char* const kCarveNames[3]  = { "Off", "Send", "Receive" };
     inline const char* const kSlotNames[8]   = { "A", "B", "C", "D", "E", "F", "G", "H" };
     inline const char* const kNodeNames[6]   = { "Low Shelf", "Bell 1", "Bell 2", "Bell 3", "Bell 4", "High Shelf" };
+    inline const char* const kTypeNames[6]   = { "Bell", "Low Shelf", "High Shelf", "Notch", "Low Cut", "High Cut" };
+    inline const char* const kLearnNames[2]  = { "Fix", "Copy" };
+    enum NodeType { tBell = 0, tLowShelf, tHighShelf, tNotch, tLowCut, tHighCut };
     constexpr int kNodes = 6;
 
     // node k: frequency, gain, Q, dynamic
@@ -24,13 +27,18 @@ namespace rkn
 
     enum ParamIndex
     {
-        pHP = kNodes * 4, pLP, pEqMode, pDynThresh,
+        pHP = kNodes * 4, pLP, pEqMode,
         pCompThresh, pRatio, pAttack, pRelease, pKnee, pCharacter, pScHP, pCompMix, pMakeup, pAuto, pOrder, pCompOn,
         pCarveMode, pCarveSlot, pCarveDepth,
-        pConform, pConformAmt, pMatch,
+        pLearnMode, pLearnAmt,
         pOutput, pCeiling,
-        kNumParams
+        pTypeBase,                                   // node k's type, then node k's dynamic threshold
+        kNumParams = pTypeBase + kNodes * 2
     };
+
+    constexpr int pType (int k) { return pTypeBase + k; }
+    constexpr int pDT (int k) { return pTypeBase + kNodes + k; }          // how loud this node's band has to be before its dynamic amount moves it
+    constexpr int pDynThresh = -1;                                       // only for presets and tests: the threshold of every node
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -61,7 +69,6 @@ namespace rkn
         sk::cont   ("hp",         "High Pass",     20.0f, 500.0f, 1.0f, 20.0f, 0, "Hz", 80.0f),
         sk::cont   ("lp",         "Low Pass",      2000.0f, 20000.0f, 1.0f, 20000.0f, 0, "Hz", 8000.0f),
         sk::choice ("eqmode",     "EQ Applies To", kModeNames, 0),
-        sk::cont   ("dynthresh",  "Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
         sk::cont   ("thresh",     "Threshold",     -48.0f, 0.0f, 0.1f, -18.0f, 1, "dB"),
         sk::cont   ("ratio",      "Ratio",         1.0f, 20.0f, 0.1f, 2.0f, 1, ":1", 4.0f),
         sk::cont   ("attack",     "Attack",        0.1f, 100.0f, 0.1f, 15.0f, 1, "ms", 10.0f),
@@ -77,16 +84,34 @@ namespace rkn
         sk::choice ("carvemode",  "Carve",         kCarveNames, 0),
         sk::choice ("carveslot",  "Carve Channel", kSlotNames, 0),
         sk::cont   ("carvedepth", "Carve Depth",   0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
-        sk::toggle ("conform",    "House Curve",   false),
-        sk::cont   ("conformamt", "House Curve Amount", 0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
-        sk::toggle ("match",      "Match Loudness", true),
+        sk::choice ("learnmode",  "Learn Mode",    kLearnNames, 0),
+        sk::cont   ("learnamt",   "Learn Amount",  0.0f, 100.0f, 1.0f, 80.0f, 0, "%"),
         sk::cont   ("output",     "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",    "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::choice ("t0", "Node 1 Type", kTypeNames, 1), sk::choice ("t1", "Node 2 Type", kTypeNames, 0), sk::choice ("t2", "Node 3 Type", kTypeNames, 0),
+        sk::choice ("t3", "Node 4 Type", kTypeNames, 0), sk::choice ("t4", "Node 5 Type", kTypeNames, 0), sk::choice ("t5", "Node 6 Type", kTypeNames, 2),
+        sk::cont   ("dt0", "Node 1 Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"), sk::cont   ("dt1", "Node 2 Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
+        sk::cont   ("dt2", "Node 3 Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"), sk::cont   ("dt3", "Node 4 Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
+        sk::cont   ("dt4", "Node 5 Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"), sk::cont   ("dt5", "Node 6 Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
     };
+
+    // a preset's old single threshold reaches every node
+    inline std::vector<sk::Preset> expandPresets (std::vector<sk::Preset> in)
+    {
+        for (auto& p : in)
+        {
+            std::vector<std::pair<int, float>> out;
+            for (auto& kv : p.values)
+                if (kv.first == pDynThresh) { for (int k = 0; k < kNodes; ++k) out.push_back ({ pDT (k), kv.second }); }
+                else out.push_back (kv);
+            p.values = out;
+        }
+        return in;
+    }
 
     inline const std::vector<sk::Preset>& presets()
     {
-        static const std::vector<sk::Preset> p =
+        static const std::vector<sk::Preset> p = expandPresets (
         {
             { "Neutral",             {} },
             { "Clean Low End",       { { pHP, 35 }, { pG (0), -2.0f }, { pF (0), 120 }, { pG (1), -2.5f }, { pF (1), 280 }, { pQ (1), 1.2f } } },
@@ -107,13 +132,14 @@ namespace rkn
             { "Telephone",           { { pHP, 320 }, { pLP, 3400 }, { pG (2), 3.0f }, { pF (2), 1500 }, { pCompThresh, -20 }, { pRatio, 4 } } },
             { "Carve For Voice",     { { pCarveMode, 2 }, { pCarveDepth, 60 } } },
             { "Send To Carve",       { { pCarveMode, 1 } } },
-            { "House Curve Batch",   { { pConform, 1 }, { pConformAmt, 70 }, { pMatch, 1 } } },
-        };
+        });
         return p;
     }
 
     inline const char* help (int i)
     {
+        if (i >= pTypeBase && i < pTypeBase + kNodes) return "What this node is: a bell, a low or high shelf, a notch, or a low cut or high cut (the cuts and the notch have no gain). Click the node on the spectrum to choose.";
+        if (i >= pTypeBase + kNodes) return "How loud this node's band has to be before its Dynamic amount starts to move it.";
         if (i < kNodes * 4)
         {
             static const char* const kind[4] = { "The frequency of this node. The first is a low shelf (it lifts or cuts everything below), the last a high shelf, the four between are bells.",
@@ -127,7 +153,6 @@ namespace rkn
             case pHP:         return "A high-pass filter (12 dB per octave). All the way down is off.";
             case pLP:         return "A low-pass filter (12 dB per octave). All the way up is off.";
             case pEqMode:     return "What the EQ works on: both channels, only the middle (what is in both) or only the sides (what is different).";
-            case pDynThresh:  return "How loud a band has to be before its dynamic nodes start to move.";
             case pCompThresh: return "The level above which the compressor turns the sound down.";
             case pRatio:      return "How hard it turns down: 2 means every 2 dB over the threshold comes out as 1 dB.";
             case pAttack:     return "How fast it clamps down on a loud sound. Slow lets the start of a hit through.";
@@ -143,9 +168,8 @@ namespace rkn
             case pCarveMode:  return "Carve ducks the bands another instance of Reckoner is using. Send: this track's spectrum goes out on the channel. Receive: this track gets out of the way of what is sent on the channel.";
             case pCarveSlot:  return "The channel (A to H) that Send and Receive use. Instances on the same computer and with the same letter talk to each other.";
             case pCarveDepth: return "How far a band is turned down where the other track is louder than this one.";
-            case pConform:    return "House Curve: when you render a batch of dropped files, the first one is the reference and every other file is matched to its spectrum (a gentle, smooth EQ) and its loudness.";
-            case pConformAmt: return "How far the other files are pulled towards the reference's spectrum (at most 8 dB at any band).";
-            case pMatch:      return "Also match each file's loudness to the reference's.";
+            case pLearnMode:  return "Fix: Learn places the nodes to even out what is off in the sound you played (cuts the peaks, fills the holes). Copy: it places them to give other sounds that sound's character.";
+            case pLearnAmt:   return "How far Learn moves the nodes: 100 follows the sound all the way (up to 10 dB), lower is gentler.";
             case pOutput:     return "Output level.";
             case pCeiling:    return "Maximum output level (look-ahead limiter).";
             default:          return "";

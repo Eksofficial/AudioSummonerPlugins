@@ -207,15 +207,18 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     // type, mode, the orbit's turn, the LFE
     choiceKeys (pKind, { "OTA", "Ladder", "Comb", "Formant" }, { 28, 198, 60, 26 }, 62, 0, 9.0f);
     choiceKeys (pMode, { "LP", "HP", "BP", "Notch" }, { 28, 232, 60, 26 }, 62, 0, 10.5f);
-    toggleKey (pSync, "SYNC", { 28, 266, 62, 26 }, 10.5f);
-    choiceKeys (pDiv, { "1", "2", "4", "8" }, { 94, 266, 44, 26 }, 45, 0, 11.0f);
+    toggleKey (pSync, "ORBIT SYNC  (THE RATE DIAL BECOMES ONE TURN)", { 28, 266, 246, 26 }, 10.0f);
     toggleKey (pLfe, "FILTER THE LFE TOO", { 28, 300, 246, 26 }, 10.5f);
 
     // the filter and the room
     {
         const int ps[8] = { pCut, pReso, pDrive, pPhase, pFrontBack, pLeftRight, pOrbit, pRate };
         const char* nm[8] = { "Cutoff", "Reso", "Drive", "Phase", "Front/Back", "Left/Right", "Orbit", "Orbit Rate" };
-        for (int i = 0; i < 8; ++i) dial (ps[i], nm[i], { 28 + (i % 4) * 102, 388 + (i / 4) * 100, 100, 94 });
+        for (int i = 0; i < 8; ++i)
+        {
+            auto* d = dial (ps[i], nm[i], { 28 + (i % 4) * 102, 388 + (i / 4) * 100, 100, 94 });
+            if (ps[i] == pRate) { d->altIndex = pDiv; d->altLabel = "One Turn"; d->altOn = [this] { return typed.getParam (pSync) > 0.5f; }; }
+        }
     }
     // the speakers
     for (int i = 0; i < 8; ++i) dial (pS0 + i, kSpeaker[i], { 462 + (i % 4) * 104, 388 + (i / 4) * 100, 100, 94 });

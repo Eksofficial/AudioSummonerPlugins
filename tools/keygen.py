@@ -72,6 +72,10 @@ PRODUCTS = { 'warband': 1, 'beastiary': 2, 'siegecraft': 3, 'haunt': 4, 'incant'
              'fracture': 52,
              'dwindling': 53,
              'conflagration': 54,
+             'prism': 55,
+             'vane': 56,
+             'chantry': 57,
+             'reckoner': 58,
              'bundle': 200, 'everything': 255,
              'voice': 201, 'space': 202, 'creatures': 203, 'sounddesign': 204,
              'gameaudio': 205 }
