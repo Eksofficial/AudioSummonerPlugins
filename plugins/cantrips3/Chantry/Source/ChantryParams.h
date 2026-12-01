@@ -10,6 +10,10 @@ namespace chn
 {
     inline const char* const kRootNames[12]  = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     inline const char* const kScaleNames[9]  = { "Major", "Minor", "Fifths", "Octaves", "Pentatonic", "Whole Tone", "Diminished", "Major 7", "Minor 7" };
+    inline const char* const kNoteNames[10]  = { "1/32", "1/16T", "1/16", "1/8T", "1/8", "1/8.", "1/4T", "1/4", "1/4.", "1/2" };
+    inline constexpr double kNoteBeats[10]   = { 0.125, 1.0 / 6.0, 0.25, 1.0 / 3.0, 0.5, 0.75, 2.0 / 3.0, 1.0, 1.5, 2.0 };
+    inline const char* const kModNames[6]    = { "1/4", "1/2", "1 Bar", "2 Bars", "4 Bars", "8 Bars" };      // one turn of the wave that moves the lines
+    inline constexpr double kModBeats[6]     = { 1.0, 2.0, 4.0, 8.0, 16.0, 32.0 };
     inline const char* const kRegionNames[5] = { "Flange", "Chorus", "Comb", "Choir", "Room" };
     constexpr int kLines = 16;
 
@@ -17,8 +21,11 @@ namespace chn
     {
         pDensity, pSize, pFeedback, pDecay, pDamping, pModRate, pModDepth, pSpread,
         pRoot, pScale, pTune, pFreeze,
+        pSync, pSizeNote, pModNote, pPreDelay, pLowCut, pHighCut, pDuck,
         pMix, pOutput, pCeiling,
-        kNumParams
+        pLvl0,                                    // each line's own level (dB) and pan (added to where it sits): drag its bar
+        pPan0 = pLvl0 + kLines,
+        kNumParams = pPan0 + kLines
     };
 
     inline const sk::ParamInfo kParams[kNumParams] =
@@ -35,9 +42,48 @@ namespace chn
         sk::choice ("scale",    "Scale",      kScaleNames, 0),
         sk::cont   ("tune",     "Tune",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::toggle ("freeze",   "Freeze",     false),
+        sk::toggle ("sync",     "Tempo Sync", false),
+        sk::choice ("sizenote", "Size Note",  kNoteNames, 4),
+        sk::choice ("modnote",  "Mod Note",   kModNames, 2),
+        sk::cont   ("predelay", "Pre-Delay",  0.0f, 250.0f, 0.5f, 0.0f, 1, "ms", 40.0f),
+        sk::cont   ("lowcut",   "Low Cut",    20.0f, 2000.0f, 1.0f, 20.0f, 0, "Hz", 150.0f),
+        sk::cont   ("highcut",  "High Cut",   1000.0f, 20000.0f, 1.0f, 20000.0f, 0, "Hz", 6000.0f),
+        sk::cont   ("duck",     "Duck",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("mix",      "Mix",        0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
         sk::cont   ("output",   "Output",     -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",  "Ceiling",    -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::cont   ("lvl1", "Line 1 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl2", "Line 2 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl3", "Line 3 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl4", "Line 4 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl5", "Line 5 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl6", "Line 6 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl7", "Line 7 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl8", "Line 8 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl9", "Line 9 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl10", "Line 10 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl11", "Line 11 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl12", "Line 12 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl13", "Line 13 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl14", "Line 14 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl15", "Line 15 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl16", "Line 16 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("pan1", "Line 1 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan2", "Line 2 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan3", "Line 3 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan4", "Line 4 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan5", "Line 5 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan6", "Line 6 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan7", "Line 7 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan8", "Line 8 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan9", "Line 9 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan10", "Line 10 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan11", "Line 11 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan12", "Line 12 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan13", "Line 13 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan14", "Line 14 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan15", "Line 15 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("pan16", "Line 16 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -74,6 +120,8 @@ namespace chn
 
     inline const char* help (int i)
     {
+        if (i >= pLvl0 && i < pPan0) return "This line's own level. Drag its bar up or down on the main screen. Double-click the bar to reset.";
+        if (i >= pPan0) return "Moves this line left or right of where it sits. Drag its bar sideways on the main screen. Double-click the bar to reset.";
         switch (i)
         {
             case pDensity:  return "The axis of the plugin. 0 is a flanger (one short line), around 25 a chorus (a few voices), 50 a comb filter (a pair of resonant lines), 75 a choir (six lines that sing), 100 a reverb (sixteen lines mixed together). Everything in between is a smooth morph.";
@@ -88,6 +136,13 @@ namespace chn
             case pScale:    return "Which notes the lines ring at. Each line takes the next note of the scale, climbing up.";
             case pTune:     return "How far the lines snap to their notes. 0 leaves them free; 100 makes every line ring exactly at a note, so a comb becomes a tuned pipe, a choir a chord and a room a reverb that rings in a key.";
             case pFreeze:   return "Holds what is going round in the lines as a pad: nothing new goes in and nothing dies away.";
+            case pSync:     return "The lines follow the song's tempo: Size becomes a note length (the longest line is that long) and Mod Rate becomes the length of one turn of the wave.";
+            case pSizeNote: return "Only used with Tempo Sync on: the length of the longest line.";
+            case pModNote:  return "Only used with Tempo Sync on: how long one turn of the wave that moves the lines takes.";
+            case pPreDelay: return "Holds the sound back before it reaches the lines, in milliseconds (the dry sound is not delayed).";
+            case pLowCut:   return "A high-pass on the lines' sound only (the dry sound is not touched): keeps the mud out of a big room.";
+            case pHighCut:  return "A low-pass on the lines' sound only: darker, further away.";
+            case pDuck:     return "The lines stay low while the sound is playing and swell up in the gaps.";
             case pMix:      return "The dry sound against the lines.";
             case pOutput:   return "Output level.";
             case pCeiling:  return "Maximum output level (look-ahead limiter).";

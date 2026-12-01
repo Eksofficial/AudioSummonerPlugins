@@ -47,6 +47,40 @@ private:
     juce::RangedAudioParameter* prm = nullptr;
 };
 
+// the mouse over the lines' bars: drag a bar up or down for its own level, sideways for its own pan; double-click resets both
+class ChantryConsole::LineHit : public juce::Component
+{
+public:
+    LineHit (ChantryConsole& o, sk::SkProcessorBase& p) : owner (o), proc (p) { setMouseCursor (juce::MouseCursor::UpDownLeftRightResizeCursor); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        k = juce::jlimit (0, kLines - 1, (int) (e.position.x / ((float) getWidth() / (float) kLines)));
+        const float lines = owner.haveView ? owner.view.lines : 3.0f;
+        if ((float) k >= std::ceil (lines - 1.0e-4f)) { k = -1; return; }
+        axis = 0; lvl0 = proc.getParam (pLvl0 + k); pan0 = proc.getParam (pPan0 + k);
+        pl = proc.state->getParameter (proc.info (pLvl0 + k).id); pp = proc.state->getParameter (proc.info (pPan0 + k).id);
+        if (pl) pl->beginChangeGesture(); if (pp) pp->beginChangeGesture();
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (k < 0) return;
+        const float dx = (float) e.getDistanceFromDragStartX(), dy = (float) e.getDistanceFromDragStartY();
+        if (axis == 0 && std::max (std::abs (dx), std::abs (dy)) > 4.0f) axis = std::abs (dy) > std::abs (dx) ? 1 : 2;
+        if (axis == 1 && pl) pl->setValueNotifyingHost (pl->convertTo0to1 (juce::jlimit (-24.0f, 6.0f, std::round ((lvl0 - dy * 0.25f) * 10.0f) / 10.0f)));
+        if (axis == 2 && pp) pp->setValueNotifyingHost (pp->convertTo0to1 (juce::jlimit (-100.0f, 100.0f, std::round (pan0 + dx * 0.8f))));
+    }
+    void mouseUp (const juce::MouseEvent&) override { if (pl) pl->endChangeGesture(); if (pp) pp->endChangeGesture(); pl = pp = nullptr; k = -1; }
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        const int n = juce::jlimit (0, kLines - 1, (int) (e.position.x / ((float) getWidth() / (float) kLines)));
+        for (int p : { pLvl0 + n, pPan0 + n })
+            if (auto* q = proc.state->getParameter (proc.info (p).id)) { q->beginChangeGesture(); q->setValueNotifyingHost (q->convertTo0to1 (proc.info (p).def)); q->endChangeGesture(); }
+    }
+private:
+    ChantryConsole& owner; sk::SkProcessorBase& proc;
+    juce::RangedAudioParameter *pl = nullptr, *pp = nullptr; int k = -1, axis = 0; float lvl0 = 0, pan0 = 0;
+};
+
 int ChantryConsole::region() const
 {
     const float d = haveView ? view.density : typed.getParam (pDensity);
@@ -80,7 +114,7 @@ void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
 
     // the lines: a thin bar for each, as long as its delay (1.5 ms to 220 ms, logarithmic), like an analyser: grey-blue, lit at the top by its level, a cap in
     // the colour of its note when it is tuned; gridlines at 3, 10, 30 and 100 ms, and an orange line at the longest line that is sounding
-    const auto area = juce::Rectangle<float> (r.getX() + 44.0f, r.getY() + 96.0f, r.getWidth() - 62.0f, r.getHeight() - 96.0f - 36.0f);
+    const auto area = barsOf (r);
     const float cw = area.getWidth() / (float) kLines;
     auto Y = [&] (float ms) { return area.getBottom() - area.getHeight() * juce::jlimit (0.0f, 1.0f, std::log (std::max (1.5f, ms) / 1.5f) / std::log (220.0f / 1.5f)); };
     g.setFont (mono (8.5f, false));
@@ -128,6 +162,9 @@ void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
         const float lv = haveView ? juce::jlimit (0.0f, 1.0f, (20.0f * std::log10 (std::max (view.level[(size_t) k], 1.0e-4f)) + 54.0f) / 54.0f) : 0.0f;
         const float bw = std::max (3.0f, cw * 0.22f);
         const juce::Rectangle<float> bar (area.getX() + cw * ((float) k + 0.5f) - bw * 0.5f, top, bw, area.getBottom() - top);
+        const float trimDb = typed.getParam (pLvl0 + k), panV = typed.getParam (pPan0 + k) * 0.01f;
+        if (a > 0.5f && std::abs (trimDb) > 0.05f) { g.setColour (kText.withAlpha (0.9f)); g.setFont (mono (8.0f)); g.drawText (juce::String (juce::roundToInt (trimDb)), juce::Rectangle<float> (bar.getCentreX() - 14.0f, top - 12.0f, 28.0f, 10.0f), juce::Justification::centred, false); }
+        if (a > 0.5f && std::abs (panV) > 0.01f) { g.setColour (kText.withAlpha (0.9f)); g.fillRect (bar.getCentreX() - (panV < 0 ? cw * 0.45f * -panV : 0.0f), area.getBottom() - 7.0f, cw * 0.45f * std::abs (panV) + 1.5f, 2.0f); }
         g.setColour (juce::Colour (0xff7c869b).withAlpha ((0.18f + 0.45f * lv) * a)); g.fillRect (bar);
         g.setColour (juce::Colour (0xffc4cbda).withAlpha ((0.25f + 0.65f * lv) * a)); g.fillRect (bar.withHeight (2.0f));
         if (pc < 12) { g.setColour (kNote[pc].withAlpha (0.95f * a)); g.fillRect (bar.withHeight (5.0f)); }
@@ -144,7 +181,7 @@ void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
                             : rg == 3 ? "CHOIR  " + juce::String (typed.getParam (pFeedback) > 0.0f ? "FEEDBACK " : "FEEDBACK ") + juce::String (juce::roundToInt (typed.getParam (pFeedback))) + " %"
                             : "FEEDBACK " + juce::String (juce::roundToInt (typed.getParam (pFeedback))) + " %";
     g.drawText (info + "     LINES " + juce::String (haveView ? view.lines : 3.0f, 1), r.withTrimmedTop (r.getHeight() - 22.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
-    g.drawText ("BARS: LENGTH = DELAY, CAP = NOTE   LINE: THE WET SOUND, LOW TO HIGH", r.withTrimmedTop (r.getHeight() - 22.0f).reduced (12.0f, 0.0f), juce::Justification::centredRight, false);
+    g.drawText ("DRAG A BAR: UP/DOWN = LEVEL, SIDEWAYS = PAN   LINE: THE WET SOUND", r.withTrimmedTop (r.getHeight() - 22.0f).reduced (12.0f, 0.0f), juce::Justification::centredRight, false);
     if (dark) sk::slate::cracks (g, r);
 }
 
@@ -156,7 +193,7 @@ void ChantryConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
     const int sc = juce::jlimit (0, 8, juce::roundToInt (typed.getParam (pScale))), rt = juce::jlimit (0, 11, juce::roundToInt (typed.getParam (pRoot)));
     const juce::StringArray lines
     {
-        ">> LINES  " + juce::String (haveView ? view.lines : 3.0f, 1) + "   SIZE " + juce::String (juce::roundToInt (typed.getParam (pSize))) + " %",
+        ">> LINES  " + juce::String (haveView ? view.lines : 3.0f, 1) + (typed.getParam (pSync) > 0.5f ? "   LONGEST " + juce::String (kNoteNames[juce::jlimit (0, 9, juce::roundToInt (typed.getParam (pSizeNote)))]) : "   SIZE " + juce::String (juce::roundToInt (typed.getParam (pSize))) + " %"),
         ">> TUNE   " + (typed.getParam (pTune) < 1.0f ? juce::String ("FREE") : juce::String (kRootNames[rt]) + " " + juce::String (kScaleNames[sc]).toUpperCase() + " " + juce::String (juce::roundToInt (typed.getParam (pTune))) + " %"),
         juce::String (typed.getParam (pFreeze) > 0.5f ? ">> FROZEN" : ">> DECAY  " + juce::String (typed.getParam (pDecay), 1) + " S")
     };
@@ -216,14 +253,16 @@ void ChantryConsole::drawNotes (juce::Graphics& g, juce::Rectangle<float> r)
 void ChantryConsole::tick() { if (typed.copyView (view)) haveView = true; }
 
 //==============================================================================
-ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "Chorus . comb . reverb"), typed (p)
+ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "Chorus . comb . reverb", kW, kH), typed (p)
 {
     panel ({ 20, 64, 560, 288 });
     panel ({ 588, 64, 292, 140 });
     panel ({ 588, 212, 292, 140 });
     panel ({ 20, 362, 560, 230 });
     panel ({ 588, 362, 292, 230 });
+    panel ({ 20, 602, 860, 88 });
     label ("THE LINES", { 34, 367, 200, 14 });
+    label ("THE WET SOUND", { 34, 606, 200, 14 });
     label ("THE TUNING", { 602, 367, 200, 14 });
     label ("REGION", { 740, 216, 100, 12 }, true);
 
@@ -231,6 +270,10 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     hit = std::make_unique<Hit> (*this, p);
     hit->setBounds (juce::Rectangle<float> (28, 72, 544, 272).toNearestInt().withTrimmedTop (36).withHeight (40).reduced (14, 0));
     addAndMakeVisible (*hit);
+    {
+        const auto area = barsOf (juce::Rectangle<float> (28, 72, 544, 272).reduced (1.5f));
+        lineHit = std::make_unique<LineHit> (*this, p); lineHit->setBounds (area.toNearestInt().withTrimmedTop (-2)); addAndMakeVisible (*lineHit);
+    }
     statusScreen = screen ({ 596, 72, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); });
     hexScreen = screen ({ 596, 220, 124, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); });
     noteScreen = screen ({ 596, 494, 276, 90 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawNotes (g, r); });
@@ -244,10 +287,18 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     {
         const int ps[8] = { pDensity, pSize, pFeedback, pDecay, pDamping, pModRate, pModDepth, pSpread };
         const char* nm[8] = { "Density", "Size", "Feedback", "Decay", "Damping", "Mod Rate", "Mod Depth", "Spread" };
-        for (int i = 0; i < 8; ++i) dial (ps[i], nm[i], { 28 + (i % 4) * 104, 388 + (i / 4) * 100, 100, 94 });
+        for (int i = 0; i < 8; ++i)
+        {
+            auto* d = dial (ps[i], nm[i], { 28 + (i % 4) * 104, 388 + (i / 4) * 100, 100, 94 });
+            if (ps[i] == pSize)    { d->altIndex = pSizeNote; d->altLabel = "Note";     d->altOn = [this] { return typed.getParam (pSync) > 0.5f; }; }
+            if (ps[i] == pModRate) { d->altIndex = pModNote;  d->altLabel = "Mod Note"; d->altOn = [this] { return typed.getParam (pSync) > 0.5f; }; }
+        }
     }
     dial (pMix, "Mix", { 446, 388, 62, 94 }); dial (pOutput, "Output", { 512, 388, 62, 94 });
     toggleKey (pFreeze, "FREEZE", { 450, 500, 120, 36 }, 12.0f);
     // the tuning
+    // the wet sound
+    toggleKey (pSync, "TEMPO SYNC", { 28, 622, 130, 28 }, 11.0f);
+    dial (pPreDelay, "Pre-Delay", { 170, 608, 70, 80 }); dial (pLowCut, "Low Cut", { 244, 608, 70, 80 }); dial (pHighCut, "High Cut", { 318, 608, 70, 80 }); dial (pDuck, "Duck", { 392, 608, 70, 80 });
     dial (pRoot, "Root", { 596, 388, 90, 94 }); dial (pScale, "Scale", { 690, 388, 90, 94 }); dial (pTune, "Tune", { 784, 388, 90, 94 });
 }

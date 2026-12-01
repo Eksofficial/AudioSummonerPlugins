@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.7.0 |
+| | | Temper | 2.8.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,10 +88,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.5.0 |
-| | | Vane | 1.2.0 |
-| | | Chantry | 1.3.0 |
-| | | Reckoner | 1.2.0 |
+| | | Prism | 2.6.0 |
+| | | Vane | 1.2.1 |
+| | | Chantry | 1.4.0 |
+| | | Reckoner | 1.2.1 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -104,6 +104,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Temper 2.8.0, Prism 2.6.0, Vane 1.2.1, Chantry 1.4.0, Reckoner 1.2.1: the Prism layout back with a chosen line, Temper smoother, Chantry sync / per-line / pre-delay / duck (2026-12-01; engines tested offline; windows drawn on Linux; not heard)
+- **Prism:** the old layout is back (one Timing, one Delay and one Echo Effects set of dials, the list of lines, the chain screen) and the dials follow the line you have chosen: click a lane on the main screen or a row of the list of lines; the captions say which line, the dials and the status screen show that line's settings (every line still keeps its own: Time / Note, Feedback, Pitch, Reverse, HP, LP, Sat, Dist, Bits, Crush, Smear). Smear sits in the old Note place. Grain, Spread, Wobble and Duck are shared. Engine unchanged (104 checks).
+- **Vane:** the Orbit Sync key says just ORBIT SYNC.
+- **Temper:** 87.5 % overlap (the hop is N / 8; was N / 4: twice the frames, twice the CPU) and the shares are smoothed over time (10 ms) so that muting or soloing a stream does not warble; the shares still add to 1 (the test of the streams adding back to the input passes). Not heard: whether the warble is gone is a listening test.
+- **Chantry 1.4.0:** Tempo Sync (Size becomes a note length for the longest line, Mod Rate becomes one turn in beats; the lines can be up to 1 s), each line's own level (-24 to +6 dB) and pan: drag its bar up or down for the level, sideways for the pan, double-click to reset (32 new parameters), Pre-Delay (0 to 250 ms), Low Cut and High Cut on the wet sound, Duck. The window is 720 high with a strip for the wet sound. 12 new checks in `t_chn.cpp`.
+- **Reckoner 1.2.1:** `plugin.cmake` still listed the deleted `ReckonerConform.h` (the first CMake run on a build machine would have failed): it lists `ReckonerLearn.h` now.
 
 ### Temper 2.7.0, Prism 2.5.0, Vane 1.2.0, Chantry 1.3.0, Reckoner 1.2.0: all five paid (25 USD), Prism per line, Reckoner node types and Learn (2026-12-01; engines tested offline; windows drawn on Linux; not heard)
 - **Paid, 25 USD each:** licence products prism 55, vane 56, chantry 57 and reckoner 58 (`SkLicense.h`, `tools/keygen.py`; no key committed) and `Traits::product`: 5 s of silence in every 50 s until a key is entered; an ENTER KEY button in the header (the kit console and Prism's own copy). Temper already had product 17 (it was 15). The site price and its `keys.js` are not in this repo: set them there. Builds made before this are not gated.

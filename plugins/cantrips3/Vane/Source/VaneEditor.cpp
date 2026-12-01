@@ -207,7 +207,7 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     // type, mode, the orbit's turn, the LFE
     choiceKeys (pKind, { "OTA", "Ladder", "Comb", "Formant" }, { 28, 198, 60, 26 }, 62, 0, 9.0f);
     choiceKeys (pMode, { "LP", "HP", "BP", "Notch" }, { 28, 232, 60, 26 }, 62, 0, 10.5f);
-    toggleKey (pSync, "ORBIT SYNC  (THE RATE DIAL BECOMES ONE TURN)", { 28, 266, 246, 26 }, 10.0f);
+    toggleKey (pSync, "ORBIT SYNC", { 28, 266, 246, 26 }, 10.0f);
     toggleKey (pLfe, "FILTER THE LFE TOO", { 28, 300, 246, 26 }, 10.5f);
 
     // the filter and the room

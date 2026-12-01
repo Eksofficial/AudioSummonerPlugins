@@ -138,7 +138,7 @@ public:
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }
 
-    static constexpr int kW = 900, kH = 748;
+    static constexpr int kW = 900, kH = 624;
 
 private:
     void timerCallback() override;
@@ -164,7 +164,10 @@ private:
     float t = 0.0f, inSm = 0.0f;
     std::vector<float> pulses;   // ages in seconds of the sounds that went into the lanes
 
-    pcon::Screen brand, presetScreen, mainScreen, statusScreen, hexScreen;
+    pcon::Screen brand, presetScreen, mainScreen, statusScreen, hexScreen, timesScreen, chainScreen;
+    class LinePick; std::unique_ptr<juce::Component> pickLane, pickRow; int sel = 0;                // the line whose dials are shown
+    void selectLine (int L);
+    friend class LinePick;
     std::vector<pcon::Dial*> lineDials[4];                                   // a row of controls for each line: they dim when the line is off
     pcon::Key prevKey, nextKey, bypassKey, licenceKey, skinKey;
     std::vector<std::unique_ptr<pcon::Key>> keys;

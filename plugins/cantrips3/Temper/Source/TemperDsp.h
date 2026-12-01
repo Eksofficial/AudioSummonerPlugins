@@ -2,7 +2,7 @@
 
 // Temper 2.0 DSP (plain C++, no JUCE): a spectral splitter, after Bitwig's Spectral Suite.
 //
-//   One STFT (Hann, 75 % overlap, 1024 / 2048 / 4096 points) of both channels with a single complex FFT. Every frame a mode gives every bin a share in each of
+//   One STFT (Hann, 87.5 % overlap, 1024 / 2048 / 4096 points) of both channels with a single complex FFT. Every frame a mode gives every bin a share in each of
 //   2 to 4 streams; the shares always add to 1, so the streams add back to the input exactly (the plugin with every stream at 0 dB is the input, delayed).
 //     Transient (2: Transients, Tones): a bin whose magnitude jumps over a slow reference (the reference rises over Decay) is a hit; Tilt moves the
 //                 threshold, Smoothing smooths the share over frequency and time.
@@ -177,7 +177,7 @@ namespace tpr
         void configure (int q)
         {
             quality = q;
-            N = q == 0 ? 1024 : (q == 1 ? 2048 : 4096); hop = N / 4; K = N / 2;
+            N = q == 0 ? 1024 : (q == 1 ? 2048 : 4096); hop = N / 8; K = N / 2;                  // 87.5 % overlap: each bin's share changes in smaller steps, so muting or soloing does not warble
             fft.init (N);
             win.assign ((size_t) N, 0.0);
             for (int i = 0; i < N; ++i) win[(size_t) i] = 0.5 - 0.5 * std::cos (6.283185307179586 * i / N);
@@ -186,6 +186,8 @@ namespace tpr
             xlr.assign ((size_t) K + 1, 0.0); xli.assign ((size_t) K + 1, 0.0); xrr.assign ((size_t) K + 1, 0.0); xri.assign ((size_t) K + 1, 0.0);
             mag.assign ((size_t) K + 1, 0.0); gl.assign ((size_t) K + 1, 0.0); gr.assign ((size_t) K + 1, 0.0); tmp.assign ((size_t) K + 1, 0.0); lm.assign ((size_t) K + 1, 0.0);
             for (auto& w : wts) w.assign ((size_t) K + 1, 0.0);
+            for (auto& w : prevW) w.assign ((size_t) K + 1, 0.0);
+            snapShares = true;
             refMag.assign ((size_t) K + 1, 0.0); tSm.assign ((size_t) K + 1, 0.0); lv.assign ((size_t) K + 1, -200.0);
             pos.assign ((size_t) K + 1, 0.0);
             const double binHz = sr / N;
@@ -245,6 +247,8 @@ namespace tpr
                 case mLoud:      weightsLoud (dt); break;
                 default:         weightsHarmonic (binHz); break;
             }
+            if (mode != smMode) { smMode = mode; snapShares = true; }
+            shareA = 1.0 - std::exp (-dt / 0.010);
             // the shares add to 1 (a safeguard: they do by construction)
             for (int k = 0; k <= K; ++k)
             {
@@ -252,7 +256,9 @@ namespace tpr
                 if (tot < 1.0e-9) { wts[0][(size_t) k] = 1.0; tot = 1.0; }
                 const double inv = 1.0 / tot;
                 double a = 0.0, b = 0.0;
-                for (int s = 0; s < nS; ++s) { const double w = wts[(size_t) s][(size_t) k] * inv; wts[(size_t) s][(size_t) k] = w; a += w * sl[(size_t) s]; b += w * sr2[(size_t) s]; }
+                for (int s = 0; s < nS; ++s) { double w = wts[(size_t) s][(size_t) k] * inv;
+                    if (snapShares) prevW[(size_t) s][(size_t) k] = w; else { w = prevW[(size_t) s][(size_t) k] + (w - prevW[(size_t) s][(size_t) k]) * shareA; prevW[(size_t) s][(size_t) k] = w; }   // a little smoothing over time (the shares still add to 1)
+                    wts[(size_t) s][(size_t) k] = w; a += w * sl[(size_t) s]; b += w * sr2[(size_t) s]; }
                 gl[(size_t) k] = a; gr[(size_t) k] = b;
             }
             // apply, one inverse FFT for both channels
@@ -266,14 +272,14 @@ namespace tpr
                 im[(size_t) k] = g1 * li + g2 * rr;
             }
             fft.run (re.data(), im.data(), true);
-            const double scale = 1.0 / (1.5 * N);
+            const double scale = 1.0 / (0.375 * N * ((double) N / hop));      // the Hann squared adds up to 3/8 x (N / hop) over the overlapping frames
             for (int i = 0; i < N; ++i)
             {
                 const size_t idx = (size_t) (((base + i) % N + N) % N);
                 olaL[idx] += re[(size_t) i] * win[(size_t) i] * scale;
                 olaR[idx] += im[(size_t) i] * win[(size_t) i] * scale;
             }
-            first = false;
+            first = false; snapShares = false;
             updateView (nS, binHz);
         }
 
@@ -442,6 +448,8 @@ namespace tpr
 
         //---- state -------------------------------------------------------------
         double sr = 48000.0;
+        std::array<std::vector<double>, kStreams> prevW;
+        double shareA = 0.4; bool snapShares = true; int smMode = -1;
         int quality = 1, N = 2048, hop = 512, K = 1024, mode = 0, cap = 480000;
         Fft fft;
         std::vector<double> win, inL, inR, olaL, olaR, re, im, xlr, xli, xrr, xri, mag, gl, gr, tmp, lm, refMag, tSm, lv, pos;

@@ -208,6 +208,24 @@ pcon::Dial* PrismConsole::dial (int param, const juce::String& label, juce::Rect
     return dials.back().get();
 }
 
+// a click on a lane of the main screen, or on a row of the list of lines, chooses that line: the dials below follow it
+class PrismConsole::LinePick : public juce::Component
+{
+public:
+    LinePick (PrismConsole& o, bool lanes) : owner (o), isLanes (lanes) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        const int n = juce::jlimit (1, 4, juce::roundToInt (owner.typed.getParam (prm::pLines)));
+        const auto r = getLocalBounds().toFloat();
+        int row;
+        if (isLanes) { const auto in = r.reduced (1.5f).reduced (14.0f, 8.0f).withTrimmedTop (26.0f); row = (int) ((e.position.y - in.getY()) / (in.getHeight() / (float) n)); }
+        else row = (int) ((e.position.y - 1.5f - 20.0f) / 17.0f);
+        if (row >= 0 && row < (isLanes ? n : 4)) owner.selectLine (row);
+    }
+private:
+    PrismConsole& owner; bool isLanes;
+};
+
 PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
 {
     using namespace pcon;
@@ -288,7 +306,9 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     mainScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLanes (g, r); if (darkSkin) sk::slate::cracks (g, r); };
     statusScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); };
     hexScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); };
-    for (auto* s : { &mainScreen, &statusScreen, &hexScreen }) addAndMakeVisible (*s);
+    timesScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLineTimes (g, r); };
+    chainScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawChain (g, r); };
+    for (auto* s : { &mainScreen, &statusScreen, &hexScreen, &timesScreen, &chainScreen }) addAndMakeVisible (*s);
 
     // ---- places (the same grid as Temper's)
     brand.setBounds (30, 19, 190, 30);
@@ -303,7 +323,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     // timing unit
     key ("TEMPO SYNC", { 28, 198, 120, 26 }, 11.0f, [this] { return typed.getParam (pSync) > 0.5f; }, [this] { flip (typed.info (pSync).id); }, typed.paramHelp (pSync));
     key ("FREEZE", { 154, 198, 120, 26 }, 11.0f, [this] { return typed.getParam (pFreeze) > 0.5f; }, [this] { flip (typed.info (pFreeze).id); }, typed.paramHelp (pFreeze));
-    dial (pGrain, "Grain", { 28, 238, 62, 84 }); dial (pSpread, "Spread", { 90, 238, 62, 84 }); dial (pWobble, "Wobble", { 152, 238, 62, 84 }); dial (pDuck, "Duck", { 214, 238, 62, 84 });
+    dial (pWobble, "Wobble", { 110, 238, 82, 84 }); dial (pDuck, "Duck", { 192, 238, 82, 84 });
 
     // the main screen and the topology
     mainScreen.setBounds (298, 128, 414, 216);
@@ -323,24 +343,38 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
         key (juce::String (i + 1), { 736 + i * 34, 318, 34, 26 }, 12.0f,
              [this, i] { return juce::roundToInt (typed.getParam (pLines)) == i + 1; }, [this, i] { typed.setParamFromUi (pLines, (float) (i + 1)); }, typed.paramHelp (pLines));
 
-    // the delay and the echo effects: a row for each line, its own settings
+    // the delay and the echo effects: one set of dials, and it shows the line you have chosen (click a lane or a row of the list)
     for (int L = 0; L < 4; ++L)
     {
-        const int y = 392 + L * 80;
+        const int cell[4][2] = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 0 } };
         const int dl[4] = { lTime, lFeedback, lPitch, lReverse };
         const char* dn[4] = { "Time", "Feedback", "Pitch", "Reverse" };
         for (int i = 0; i < 4; ++i)
         {
-            auto* d = dial (pL (L, dl[i]), dn[i], { 482 + i * 98, y, 96, 78 });
+            auto* d = dial (pL (L, dl[i]), dn[i], { 462 + cell[i][0] * 104, 388, 100, 94 });
             if (dl[i] == lTime) { d->altIndex = pL (L, lDiv); d->altLabel = "Note"; d->altOn = [this] { return typed.getParam (pSync) > 0.5f; }; }
             lineDials[L].push_back (d);
         }
-        const int fx[7] = { lHighPass, lLowPass, lSat, lDist, lBits, lRate, lSmear };
-        const char* fn[7] = { "HP", "LP", "Sat", "Dist", "Bits", "Crush", "Smear" };
-        for (int i = 0; i < 7; ++i) lineDials[L].push_back (dial (pL (L, fx[i]), fn[i], { 48 + i * 56, y, 56, 78 }));
+        const int fx[6] = { lHighPass, lLowPass, lSat, lDist, lBits, lRate };
+        const char* fn[6] = { "High Pass", "Low Pass", "Saturation", "Distortion", "Bit Depth", "Crush Rate" };
+        for (int i = 0; i < 6; ++i) lineDials[L].push_back (dial (pL (L, fx[i]), fn[i], { 28 + (i % 4) * 102, 388 + (i / 4) * 100, 100, 94 }));
+        lineDials[L].push_back (dial (pL (L, lSmear), "Smear", { 28, 238, 82, 84 }));
     }
+    dial (pGrain, "Grain", { 462, 488, 100, 94 }); dial (pSpread, "Spread", { 566, 488, 100, 94 });
+    timesScreen.setBounds (462 + 2 * 104 + 2, 388 + 100 + 2, 204, 88);
+    chainScreen.setBounds (28 + 2 * 102, 388 + 100 + 2, 204, 88);
+    pickLane = std::make_unique<LinePick> (*this, true);  pickLane->setBounds (mainScreen.getBounds());  addAndMakeVisible (*pickLane);
+    pickRow = std::make_unique<LinePick> (*this, false);  pickRow->setBounds (timesScreen.getBounds());  addAndMakeVisible (*pickRow);
+    selectLine (0);
     sk::slate::haunt().open();
     startTimerHz (30);
+}
+
+void PrismConsole::selectLine (int L)
+{
+    sel = juce::jlimit (0, 3, L);
+    for (int i = 0; i < 4; ++i) for (auto* d : lineDials[i]) { d->setVisible (i == sel); d->setAlpha (1.0f); }
+    repaint();
 }
 
 void PrismConsole::flip (const char* id)
@@ -383,8 +417,8 @@ void PrismConsole::timerCallback()
     if (licenceKey.isVisible() && typed.licensed.load()) licenceKey.setVisible (false);
     for (auto& k : keys) k->refresh();
     for (auto& d : dials) d->refresh();
-    for (pcon::Screen* s : { &presetScreen, &mainScreen, &statusScreen, &hexScreen }) s->repaint();
-    for (int L = 0; L < 4; ++L) for (auto* d : lineDials[L]) d->setAlpha (L < juce::roundToInt (typed.getParam (pLines)) ? 1.0f : 0.35f);
+    for (pcon::Screen* s : { &presetScreen, &mainScreen, &statusScreen, &hexScreen, &timesScreen, &chainScreen }) s->repaint();
+    for (auto* d : lineDials[sel]) d->setAlpha (sel < juce::roundToInt (typed.getParam (pLines)) ? 1.0f : 0.45f);          // a line that is off
 }
 
 //==============================================================================
@@ -401,8 +435,8 @@ void PrismConsole::paint (juce::Graphics& g)
         cream (gg, { 290, 120, 430, 232 });
         cream (gg, { 728, 64, 152, 140 });
         well (gg, { 728, 212, 152, 140 });
-        cream (gg, { 20, 362, 424, 356 });
-        cream (gg, { 452, 362, 428, 356 });
+        cream (gg, { 20, 362, 424, 230 });
+        cream (gg, { 452, 362, 428, 230 });
     };
     if (darkSkin)
     {
@@ -424,21 +458,11 @@ void PrismConsole::paint (juce::Graphics& g)
         g.fillRect (b);
         panels (g);
     }
-    caption (g, "TIMING", { 34, 224, 100, 12 }, kInk);
+    caption (g, "TIMING . LINE " + juce::String (sel + 1), { 34, 224, 200, 12 }, kInk);
     caption (g, "BLEND", { 740, 215, 100, 12 }, kInk);
     caption (g, "LINES", { 740, 305, 100, 12 }, kInk);
-    caption (g, "THE DELAY", { 466, 367, 160, 14 }, kInk);
-    caption (g, "THE ECHO EFFECTS  (ONLY ON THE ECHOES)", { 34, 367, 300, 14 }, kInk);
-    for (int L = 0; L < 4; ++L)                                                // each line's number, in its lane's colour
-    {
-        const auto lane = kNote[(L * 3 + 3) % 12];
-        for (float x : { 30.0f, 464.0f })
-        {
-            g.setColour (lane.withAlpha (0.85f)); g.fillEllipse (x + 2.0f, 392.0f + (float) L * 80.0f + 22.0f, 7.0f, 7.0f);
-            caption (g, juce::String (L + 1), { x, 392.0f + (float) L * 80.0f + 34.0f, 14.0f, 12.0f }, kInk, juce::Justification::centred);
-        }
-    }
-    caption (g, "DELAY MODE", { 740, 76, 100, 12 }, kTextDim);
+    caption (g, "THE DELAY . LINE " + juce::String (sel + 1), { 466, 367, 260, 14 }, kInk);
+    caption (g, "THE ECHO EFFECTS . LINE " + juce::String (sel + 1) + "  (ONLY ON THE ECHOES)", { 34, 367, 380, 14 }, kInk);
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
 }
 
@@ -448,16 +472,16 @@ void PrismConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
     using namespace pcon;
     const int topo = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pTopology))), md = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMode)));
     const int n = juce::jlimit (1, 4, juce::roundToInt (typed.getParam (pLines)));
-    const float pitch = typed.getParam (pPitch);
-    const juce::String ms = haveView ? juce::String (juce::roundToInt (view.lineMs[0])) : juce::String (juce::roundToInt (typed.getParam (pTime)));
+    const float pitch = typed.getParam (pL (sel, lPitch));
+    const juce::String ms = haveView ? juce::String (juce::roundToInt (view.lineMs[(size_t) sel])) : juce::String (juce::roundToInt (typed.getParam (pL (sel, lTime))));
     g.setFont (mono (12.0f)); g.setColour (kText);
     g.drawText ("PRISM / " + juce::String (kTopologyNames[topo]).toUpperCase(), r.withTrimmedLeft (14.0f).withHeight (26.0f).translated (0.0f, 6.0f), juce::Justification::centredLeft, false);
     g.setFont (mono (10.5f, false));
     const juce::StringArray lines
     {
         juce::String (">> MODE   ") + juce::String (kModeNames[md]).toUpperCase(),
-        juce::String (">> LINES  ") + juce::String (n) + "   TIME " + ms + " MS",
-        juce::String (">> PITCH  ") + (pitch > 0.0f ? "+" : "") + juce::String (pitch, 1) + " ST  REV " + juce::String (juce::roundToInt (typed.getParam (pReverse))) + " %"
+        juce::String (">> LINE   ") + juce::String (sel + 1) + " OF " + juce::String (n) + "   TIME " + ms + " MS",
+        juce::String (">> PITCH  ") + (pitch > 0.0f ? "+" : "") + juce::String (pitch, 1) + " ST  REV " + juce::String (juce::roundToInt (typed.getParam (pL (sel, lReverse)))) + " %"
     };
     for (int i = 0; i < lines.size(); ++i)
         g.drawText (lines[i], r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * (float) i).withHeight (16.0f), juce::Justification::centredLeft, false);
@@ -515,6 +539,7 @@ void PrismConsole::drawLineTimes (juce::Graphics& g, juce::Rectangle<float> r)
     {
         const bool on = i < n;
         const float y = r.getY() + 20.0f + 17.0f * (float) i;
+        if (i == sel) { g.setColour (kLit.withAlpha (0.18f)); g.fillRoundedRectangle (r.getX() + 2.0f, y, r.getWidth() - 4.0f, 15.0f, 3.0f); }
         g.setColour (kNote[(i * 3 + 3) % 12].withAlpha (on ? 1.0f : 0.25f)); g.fillEllipse (r.getX() + 8.0f, y + 4.0f, 6.0f, 6.0f);
         g.setColour (on ? kText : kTextDim.withAlpha (0.5f)); g.setFont (mono (10.0f));
         g.drawText (juce::String (i + 1) + "  " + (haveView && on ? juce::String (juce::roundToInt (view.lineMs[(size_t) i])) : juce::String ("--")), r.withTrimmedLeft (20.0f).withTrimmedTop (y - r.getY()).withHeight (14.0f), juce::Justification::centredLeft, false);
@@ -532,8 +557,8 @@ void PrismConsole::drawChain (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (kTextDim); g.setFont (mono (9.5f));
     g.drawText (">> ON THE ECHOES, ON EVERY PASS", r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
     struct Stage { const char* name; bool on; };
-    const Stage st[5] = { { "HP", typed.getParam (pHighPass) > 21.0f }, { "LP", typed.getParam (pLowPass) < 19990.0f }, { "SAT", typed.getParam (pSat) > 0.4f },
-                          { "DIST", typed.getParam (pDist) > 0.4f }, { "CRUSH", typed.getParam (pBits) < 15.95f || typed.getParam (pRate) > 1.05f } };
+    const Stage st[5] = { { "HP", typed.getParam (pL (sel, lHighPass)) > 21.0f }, { "LP", typed.getParam (pL (sel, lLowPass)) < 19990.0f }, { "SAT", typed.getParam (pL (sel, lSat)) > 0.4f },
+                          { "DIST", typed.getParam (pL (sel, lDist)) > 0.4f }, { "CRUSH", typed.getParam (pL (sel, lBits)) < 15.95f || typed.getParam (pL (sel, lRate)) > 1.05f } };
     const float w = (r.getWidth() - 20.0f) / 5.0f;
     for (int i = 0; i < 5; ++i)
     {
@@ -617,6 +642,7 @@ void PrismConsole::drawLanes (juce::Graphics& g, juce::Rectangle<float> scr)
     for (int i = 0; i < n; ++i)
     {
         const float cy = in.getY() + laneH * ((float) i + 0.5f);
+        if (i == sel && n > 1) { g.setColour (kLit.withAlpha (0.07f)); g.fillRect (in.getX(), in.getY() + laneH * (float) i, in.getWidth(), laneH); }
         const float pitch = typed.getParam (pL (i, lPitch)), fb = typed.getParam (pL (i, lFeedback)) * 0.01f;     // this line's own
         auto noteOf = [&] (int k) { return (((int) std::lround ((double) k * (double) pitch) % 12) + 12) % 12; };
         auto gainOf = [&] (int k) { return frozen ? 1.0f : std::pow (juce::jlimit (0.0f, 1.0f, fb), (float) k); };

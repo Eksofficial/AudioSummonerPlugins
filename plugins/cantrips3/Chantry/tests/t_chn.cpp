@@ -167,6 +167,53 @@ int main()
         check (ok, "every preset renders finite and under the ceiling");
         std::printf ("     %d presets\n", (int) presets().size());
     }
+    // ---- the four additions: tempo sync, a line's own level and pan, pre-delay and the cuts, duck
+    {
+        // sync: with Density 0 (one line) the line is the note: a 1/8 at 120 bpm is 250 ms, at 60 bpm 500 ms
+        auto firstEcho = [] (double bpm, int note, bool sync)
+        {
+            Rig r; r.d.setTransport (bpm, 0, true); r.set (pDensity, 0); r.set (pFeedback, 0); r.set (pModDepth, 0); r.set (pMix, 100); r.set (pSync, sync ? 1.0f : 0.0f); r.set (pSizeNote, (float) note);
+            const int n = (int) (1.2 * SR); double in[8] = {}, out[8]; size_t pk = 0; double mx = 0;
+            for (int i = 0; i < n; ++i) { in[0] = in[1] = i == 100 ? 0.5 : 0.0; r.d.processMulti (in, 2, out); if (i > 2000 && std::abs (out[0]) > mx) { mx = std::abs (out[0]); pk = (size_t) i; } }
+            return (double) (pk - 100) / SR * 1000.0;
+        };
+        const double a = firstEcho (120.0, 4, true), b = firstEcho (60.0, 4, true), c = firstEcho (120.0, 4, false);
+        std::printf("     synced 1/8: %.1f ms at 120 bpm, %.1f ms at 60 bpm; unsynced first peak at %.1f ms\n", a, b, std::abs (c));
+        check (std::abs (a - 250.0) < 8.0 && std::abs (b - 500.0) < 12.0, "Tempo Sync: the longest line is a 1/8 note (250 ms at 120 bpm, 500 ms at 60 bpm)");
+        check (std::abs (c - 250.0) > 20.0, "and without Sync the Size dial rules");
+        // a line's own level: turning line 1 down 12 dB turns a single-line wet sound down by 12 dB
+        Rig r1; r1.set (pDensity, 0); r1.set (pMix, 100); r1.set (pFeedback, 60);
+        auto o1 = render (r1, 2, 48000); const double e1 = rmsOf (o1[0], 24000);
+        Rig r2; r2.set (pDensity, 0); r2.set (pMix, 100); r2.set (pFeedback, 60); r2.set (pLvl0, -12.0f);
+        auto o2 = render (r2, 2, 48000); const double e2 = rmsOf (o2[0], 24000);
+        check (std::abs (20.0 * std::log10 (e2 / e1) + 12.0) < 1.0, "a line's own level: -12 dB on line 1 is -12 dB of a single-line wet sound");
+        // its pan: moving line 1 fully right moves the wet sound to the right channel
+        Rig r3; r3.set (pDensity, 0); r3.set (pMix, 100); r3.set (pSpread, 100); r3.set (pPan0, 100.0f);
+        auto o3 = render (r3, 2, 48000);
+        check (rmsOf (o3[1], 24000) > 3.0 * rmsOf (o3[0], 24000), "a line's own pan: +100 puts it in the right channel");
+        // pre-delay: the first sound out of the lines comes later
+        auto onset = [] (float pre)
+        {
+            Rig r; r.set (pDensity, 0); r.set (pFeedback, 0); r.set (pModDepth, 0); r.set (pMix, 100); r.set (pPreDelay, pre); r.set (pSize, 0);
+            double in[8] = {}, out[8]; for (int i = 0; i < 48000; ++i) { in[0] = in[1] = i == 100 ? 0.5 : 0.0; r.d.processMulti (in, 2, out); if (i > 50 && std::abs (out[0]) > 0.05) return i; } return -1;
+        };
+        const int p0 = onset (0.0f), p1 = onset (100.0f);
+        std::printf("     pre-delay 0: first sound at %d, 100 ms: %d\n", p0, p1);
+        check (p0 > 0 && p1 - p0 > (int) (0.095 * SR) && p1 - p0 < (int) (0.105 * SR), "Pre-Delay 100 ms holds the lines' sound back 100 ms");
+        // the cuts: a low cut at 2 kHz leaves almost no 100 Hz in the wet sound; a high cut at 1 kHz leaves almost no 8 kHz
+        auto tone = [] (float hz, float lowCut, float highCut)
+        {
+            Rig r; r.set (pDensity, 0); r.set (pMix, 100); r.set (pModDepth, 0); r.set (pFeedback, 0); r.set (pLowCut, lowCut); r.set (pHighCut, highCut); r.set (pSize, 0);
+            double in[8] = {}, out[8], e = 0; for (int i = 0; i < 48000; ++i) { in[0] = in[1] = 0.3 * std::sin (6.283185307179586 * hz * i / SR); r.d.processMulti (in, 2, out); if (i > 24000) e += out[0] * out[0]; } return std::sqrt (e / 24000.0);
+        };
+        check (tone (100, 2000, 20000) < 0.05 * tone (100, 20, 20000), "Low Cut 2 kHz removes the 100 Hz from the wet sound");
+        check (tone (8000, 20, 1000) < 0.05 * tone (8000, 20, 20000), "High Cut 1 kHz removes the 8 kHz from the wet sound");
+        // duck: a steady loud input turns the wet sound down
+        Rig d0; d0.set (pDensity, 40); d0.set (pMix, 100);
+        Rig d1; d1.set (pDensity, 40); d1.set (pMix, 100); d1.set (pDuck, 100);
+        const double u0 = rmsOf (render (d0, 2, 96000, true, nullptr, 0.3)[0], 48000), u1 = rmsOf (render (d1, 2, 96000, true, nullptr, 0.3)[0], 48000);
+        check (u1 < 0.4 * u0, "Duck 100 turns the lines down while the sound plays");
+    }
     std::printf ("%d failed\n", fails);
     return fails ? 1 : 0;
 }

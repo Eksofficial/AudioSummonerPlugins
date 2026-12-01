@@ -8,16 +8,18 @@
 class ChantryConsole : public sk::con::Console
 {
 public:
+    static constexpr int kW = 900, kH = 720;
     explicit ChantryConsole (ChantryProcessor& p);
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
 
 private:
-    class Hit;
+    class Hit; class LineHit;
     void drawMain (juce::Graphics& g, juce::Rectangle<float> r);
     void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
     void drawNotes (juce::Graphics& g, juce::Rectangle<float> r);
+    static juce::Rectangle<float> barsOf (juce::Rectangle<float> r) { return { r.getX() + 44.0f, r.getY() + 96.0f, r.getWidth() - 62.0f, r.getHeight() - 96.0f - 36.0f }; }
     static juce::Rectangle<float> stripOf (juce::Rectangle<float> r) { return { r.getX() + 22.0f, r.getY() + 44.0f, r.getWidth() - 44.0f, 22.0f }; }
     int region() const;
 
@@ -28,6 +30,6 @@ private:
     sk::con::Screen* statusScreen = nullptr;
     sk::con::Screen* hexScreen = nullptr;
     sk::con::Screen* noteScreen = nullptr;
-    std::unique_ptr<juce::Component> hit;
-    friend class Hit;
+    std::unique_ptr<juce::Component> hit, lineHit;
+    friend class Hit; friend class LineHit;
 };

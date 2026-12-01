@@ -1,4 +1,4 @@
-# Chantry: chorus, flanger, comb filter, choir and reverb on one Density axis, with lines you can tune to a scale (free, VST3)
+# Chantry: chorus, flanger, comb filter, choir and reverb on one Density axis, with lines you can tune to a scale (paid, VST3)
 
 summoner_add_plugin(Chantry Chnt "Fx|Modulation"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ChantryProcessor.cpp

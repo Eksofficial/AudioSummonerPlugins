@@ -1,4 +1,4 @@
-# Vane: a surround filter: Conflagration's Filter (OTA, Ladder, Comb, Formant) on every channel, a cutoff for each speaker, Orbit (free, VST3)
+# Vane: a surround filter: Conflagration's Filter (OTA, Ladder, Comb, Formant) on every channel, a cutoff for each speaker, Orbit (paid, VST3)
 
 summoner_add_plugin(Vane Vane "Fx|Filter"
     ${CMAKE_CURRENT_LIST_DIR}/Source/VaneProcessor.cpp
