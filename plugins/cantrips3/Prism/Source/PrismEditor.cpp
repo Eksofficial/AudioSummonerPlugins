@@ -4,376 +4,530 @@
 
 using namespace prm;
 
-// Prism 1.0.0: the wide Hand (frame 3): the rainy-night plate on the left to right, four cards under it. The look comes from a picture you
-// sent (glowing coloured lanes bending at a chord change, a vertical now line, piano keys lit under them, bokeh and rain).
-
-namespace
+namespace pcon
 {
-    // the colour of each note (a chord chart's lanes: lavender-white, violet, cyan, pink, orange, ...)
-    const juce::Colour kNote[12] =
+    static void cream (juce::Graphics& g, juce::Rectangle<float> r, float rad = 10.0f)
     {
-        juce::Colour (0xffe8e2ff), juce::Colour (0xff9a8cff), juce::Colour (0xff6f9bff), juce::Colour (0xff4fd8ff), juce::Colour (0xff6fe8c8), juce::Colour (0xff9be88a),
-        juce::Colour (0xffe8e070), juce::Colour (0xffffb44f), juce::Colour (0xffff8f6a), juce::Colour (0xffff6fb5), juce::Colour (0xffd078ff), juce::Colour (0xffb8c4ff)
-    };
-    const char* const kNoteName[12] = { "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B" };
-
-    void prismPalette()
-    {
-        skc::grimoireAccent() = { juce::Colour (0xffb8a8ff), juce::Colour (0xffeef0ff), juce::Colour (0xff8f98c8), juce::Colour (0xff0b0e22) };
-    }
-
-    juce::Font captionFont() { return (grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.1f); }
-
-    using PV = std::function<float (int)>;
-
-    class Caption : public juce::Component
-    {
-    public:
-        explicit Caption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
-        void paint (juce::Graphics& g) override
+        g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (r.translated (0.0f, 3.0f), rad);
+        g.setGradientFill (juce::ColourGradient (kCreamHi, r.getX(), r.getY(), kCreamLo, r.getX(), r.getBottom(), false));
+        g.fillRoundedRectangle (r, rad);
+        g.setColour (kCream); g.fillRoundedRectangle (r.reduced (1.5f), rad - 1.0f);
+        g.setColour (kCreamHi.withAlpha (0.8f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
+        for (auto p : { juce::Point<float> (r.getX() + 8, r.getY() + 8), { r.getRight() - 8, r.getY() + 8 }, { r.getX() + 8, r.getBottom() - 8 }, { r.getRight() - 8, r.getBottom() - 8 } })
         {
-            g.setColour (skc::brass);
-            g.setFont (captionFont());
-            g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
-        }
-    private:
-        juce::String text;
-    };
-
-    // ---- the pictures on the cards
-    void artTime (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
-    {
-        const float t = juce::jlimit (0.0f, 1.0f, std::log2 (juce::jmax (10.0f, pv (pTime)) / 10.0f) / 7.65f);
-        const float x0 = r.getX() + 10.0f, w = r.getWidth() - 20.0f, y = r.getCentreY();
-        g.setColour (skc::border);
-        g.drawLine (x0, y, x0 + w, y, 1.2f);
-        for (int k = 0; k < 4; ++k)
-        {
-            const float x = x0 + 6.0f + (w - 12.0f) * (float) k * (0.18f + 0.82f * t) / 3.0f;
-            g.setColour (kNote[(k * 3) % 12].withAlpha (1.0f - 0.2f * (float) k));
-            g.fillEllipse (x - 4.0f, y - 4.0f, 8.0f, 8.0f);
+            g.setColour (kCreamLo); g.fillEllipse (p.x - 2.5f, p.y - 2.5f, 5.0f, 5.0f);
+            g.setColour (kInkDim); g.drawLine (p.x - 1.5f, p.y + 1.0f, p.x + 1.5f, p.y - 1.0f, 0.8f);
         }
     }
-
-    void artLoop (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
+    static void well (juce::Graphics& g, juce::Rectangle<float> r)
     {
-        const float fb = pv (pFeedback) * 0.01f, tone = pv (pTone) * 0.01f;
-        const float x0 = r.getX() + 8.0f, w = r.getWidth() - 16.0f, base = r.getBottom() - 8.0f, hgt = r.getHeight() - 18.0f;
-        for (int k = 0; k < 7; ++k)
+        g.setColour (juce::Colours::black.withAlpha (0.3f)); g.fillRoundedRectangle (r.translated (0.0f, 2.0f), 9.0f);
+        g.setGradientFill (juce::ColourGradient (kWell.darker (0.25f), r.getX(), r.getY(), kWell.brighter (0.08f), r.getX(), r.getBottom(), false));
+        g.fillRoundedRectangle (r, 9.0f);
+        g.setColour (kWell.brighter (0.3f).withAlpha (0.6f)); g.drawRoundedRectangle (r.reduced (0.5f), 9.0f, 1.0f);
+    }
+    static void caption (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Colour c = kInkDim, juce::Justification j = juce::Justification::centredLeft)
+    {
+        g.setColour (c); g.setFont (mono (9.5f)); g.drawText (t, r, j, false);
+    }
+
+    void Key::paint (juce::Graphics& g)
+    {
+        const auto b = getLocalBounds().toFloat().reduced (1.0f);
+        const bool on = isOn && isOn();
+        g.setColour (kCreamLo.darker (0.35f)); g.fillRoundedRectangle (b, 5.0f);
+        const auto face = b.withTrimmedBottom (down ? 1.0f : 4.0f).withTrimmedTop (down ? 3.0f : 0.0f);
+        if (on) { g.setColour (lit.withAlpha (0.28f)); g.fillRoundedRectangle (b.expanded (1.0f), 6.0f); }
+        const juce::Colour top = on ? lit.brighter (0.35f) : (over ? kCreamHi.brighter (0.1f) : kCreamHi), bot = on ? lit : kCream;
+        g.setGradientFill (juce::ColourGradient (top, face.getX(), face.getY(), bot, face.getX(), face.getBottom(), false));
+        g.fillRoundedRectangle (face, 4.5f);
+        g.setColour (juce::Colours::black.withAlpha (0.18f)); g.drawRoundedRectangle (face, 4.5f, 1.0f);
+        g.setColour (on ? lit.darker (0.9f) : kInk);
+        g.setFont (mono (font));
+        g.drawText (text, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
+    }
+
+    Dial::Dial (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), label (std::move (lbl))
+    {
+        prm = proc.state->getParameter (proc.info (idx).id);
+        setTooltip (proc.paramHelp (idx));
+        setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+    }
+    float Dial::norm() const { return prm != nullptr ? prm->convertTo0to1 (proc.getParam (index)) : 0.0f; }
+    void Dial::setNorm (float n) { if (prm != nullptr) prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, n)); }
+    void Dial::mouseDown (const juce::MouseEvent&) { if (prm == nullptr) return; dragging = true; startNorm = norm(); prm->beginChangeGesture(); }
+    void Dial::mouseDrag (const juce::MouseEvent& e)
+    {
+        if (! dragging) return;
+        setNorm (startNorm - (float) e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 700.0f : 170.0f));
+    }
+    void Dial::mouseUp (const juce::MouseEvent&) { if (dragging && prm != nullptr) prm->endChangeGesture(); dragging = false; }
+    void Dial::mouseDoubleClick (const juce::MouseEvent&)
+    {
+        if (prm == nullptr) return;
+        prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (proc.info (index).def)); prm->endChangeGesture();
+    }
+    void Dial::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+    {
+        if (prm == nullptr) return;
+        prm->beginChangeGesture(); setNorm (norm() + (w.deltaY > 0 ? 0.03f : -0.03f)); prm->endChangeGesture();
+    }
+
+    void Dial::paint (juce::Graphics& g)
+    {
+        const auto b = getLocalBounds().toFloat();
+        const float valueH = 14.0f, labelH = 11.0f;
+        const float s = juce::jmin (b.getWidth(), b.getHeight() - valueH - labelH - 2.0f);
+        const juce::Rectangle<float> kb = juce::Rectangle<float> (s, s).withCentre ({ b.getCentreX(), b.getY() + s * 0.5f });
+        const float cx = kb.getCentreX(), cy = kb.getCentreY(), R = s * 0.5f;
+        const float n = norm();
+        auto dir = [] (float t) { const float a = juce::degreesToRadians (-135.0f + 270.0f * t); return juce::Point<float> (std::sin (a), -std::cos (a)); };
+        const float ringR = R * 0.80f, ringW = R * 0.17f, capR = R * 0.62f;
+        g.setColour (kTick);
+        for (float t : { 0.0f, 0.5f, 1.0f })
         {
-            const float a = std::pow (fb, (float) k), h = hgt * a * (tone < 0.0f ? 1.0f - 0.06f * (float) k * -tone : 1.0f);
-            g.setColour (kNote[(k * 2) % 12].withAlpha (0.35f + 0.6f * a));
-            g.fillRoundedRectangle (x0 + (float) k * (w / 7.0f), base - h, w / 7.0f - 4.0f, h, 2.0f);
+            const auto d = dir (t);
+            g.drawLine (cx + d.x * R * 0.84f, cy + d.y * R * 0.84f, cx + d.x * R * 1.04f, cy + d.y * R * 1.04f, 2.2f);
+        }
+        g.setColour (kRing); g.drawEllipse (cx - ringR, cy - ringR, ringR * 2.0f, ringR * 2.0f, ringW);
+        if (n > 0.002f)
+        {
+            juce::Path arc;
+            arc.addCentredArc (cx, cy, ringR, ringR, 0.0f, juce::degreesToRadians (-135.0f), juce::degreesToRadians (-135.0f + 270.0f * n), true);
+            g.setColour (col (0xff5aa9ee)); g.strokePath (arc, juce::PathStrokeType (ringW * 0.8f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+        }
+        for (int i = 4; i >= 1; --i)
+        {
+            const float e = (float) i * 1.6f;
+            g.setColour (juce::Colours::black.withAlpha (0.06f)); g.fillEllipse (cx - capR - e, cy - capR - e + 3.0f, (capR + e) * 2.0f, (capR + e) * 2.0f);
+        }
+        g.setGradientFill (juce::ColourGradient (col (0xfff6f9fd), cx - capR * 0.5f, cy - capR, col (0xffc3cfdf), cx + capR * 0.5f, cy + capR, false));
+        g.fillEllipse (cx - capR, cy - capR, capR * 2.0f, capR * 2.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.8f)); g.drawEllipse (cx - capR + 0.5f, cy - capR + 0.5f, capR * 2.0f - 1.0f, capR * 2.0f - 1.0f, 1.0f);
+        const auto d = dir (n);
+        g.setColour (col (0xff4a5668));
+        g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f, 3.0f);
+
+        caption (g, label.toUpperCase(), { 0.0f, kb.getBottom() + 1.0f, b.getWidth(), labelH }, kInk, juce::Justification::centred);
+        const float vw = juce::jmin (b.getWidth(), 66.0f);
+        const juce::Rectangle<float> vr (b.getCentreX() - vw * 0.5f, b.getBottom() - valueH, vw, valueH);
+        g.setColour (kScreen); g.fillRoundedRectangle (vr, 3.0f);
+        g.setColour (kText); g.setFont (mono (9.5f));
+        g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), vr, juce::Justification::centred, true);
+    }
+
+    void Screen::paint (juce::Graphics& g)
+    {
+        const auto b = getLocalBounds().toFloat();
+        const float rad = juce::jmin (11.0f, b.getHeight() * 0.35f);
+        g.setColour (col (0xff090c10)); g.fillRoundedRectangle (b, rad);
+        const auto in = b.reduced (1.5f);
+        g.setColour (kScreen); g.fillRoundedRectangle (in, rad - 1.5f);
+        {
+            juce::Graphics::ScopedSaveState ss (g);
+            juce::Path clip; clip.addRoundedRectangle (in, rad - 1.5f);
+            g.reduceClipRegion (clip);
+            if (draw) draw (g, in);
+            g.setColour (juce::Colours::black.withAlpha (0.16f));
+            for (float y = in.getY() + 1.0f; y < in.getBottom(); y += 3.0f) g.fillRect (in.getX(), y, in.getWidth(), 1.0f);
+            g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, in.getCentreX(), in.getCentreY(),
+                                                     juce::Colours::black.withAlpha (0.45f), in.getX(), in.getY(), true));
+            g.fillRect (in);
+            g.setColour (juce::Colours::white.withAlpha (0.025f));
+            g.fillRoundedRectangle (in.reduced (3.0f).withHeight (in.getHeight() * 0.35f), rad * 0.6f);
         }
     }
-
-    void artCrystal (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv)
-    {
-        const float c = pv (pCrystal) * 0.01f, gr = juce::jlimit (0.0f, 1.0f, pv (pGrain) / 500.0f);
-        const float x0 = r.getX() + 10.0f, w = r.getWidth() - 20.0f, y = r.getCentreY(), h = r.getHeight() * 0.32f;
-        const int n = 3 + juce::roundToInt (4.0f * (1.0f - gr));
-        for (int i = 0; i < n; ++i)
-        {
-            const float xa = x0 + w * (float) i / (float) n, xb = x0 + w * (float) (i + 1) / (float) n - 3.0f;
-            g.setColour (kNote[(i * 4) % 12].withAlpha (0.8f));
-            juce::Path p;
-            p.startNewSubPath (xa, y + h * (c > 0.5f ? -0.2f : 0.9f) * (i % 2 ? 1.0f : -1.0f) * 0.2f);
-            p.lineTo (c > 0.5f ? xb : xa, y - h);
-            p.lineTo (c > 0.5f ? xa : xb, y + h);
-            g.strokePath (p, juce::PathStrokeType (1.5f));
-        }
-    }
-
-    void artOut (juce::Graphics& g, juce::Rectangle<float> r, const PV& pv, const Dsp::View* v)
-    {
-        const float mix = pv (pMix) * 0.01f, duck = pv (pDuck) * 0.01f;
-        const float x0 = r.getX() + 12.0f, w = r.getWidth() - 24.0f, base = r.getBottom() - 8.0f, hgt = r.getHeight() - 18.0f;
-        const float dryH = hgt * juce::jmin (1.0f, 2.0f * (1.0f - mix)), wetH = hgt * juce::jmin (1.0f, 2.0f * mix) * (v != nullptr ? v->duckGain : 1.0f - 0.0f * duck);
-        g.setColour (skc::text.withAlpha (0.8f));  g.fillRoundedRectangle (x0 + w * 0.15f, base - dryH, w * 0.28f, dryH, 2.0f);
-        g.setColour (kNote[3].withAlpha (0.9f));   g.fillRoundedRectangle (x0 + w * 0.57f, base - wetH, w * 0.28f, wetH, 2.0f);
-    }
-}
-
-juce::AudioProcessorEditor* PrismTraits::createEditor (sk::SkProcessorBase& p)
-{
-    prismPalette();
-    skc::useSoftSkin();   // the soft skin (SkUI.h)
-    return sk::ui::makeEditor<PrismEditor> (static_cast<PrismProcessor&> (p));
 }
 
 //==============================================================================
-PrismMap::PrismMap (PrismProcessor& p) : MapBase (p), typed (p)
+juce::AudioProcessorEditor* PrismTraits::createEditor (sk::SkProcessorBase& p)
 {
-    juce::Random rnd (4417);
-    for (auto& b : bokeh) b = { rnd.nextFloat() * 860.0f, rnd.nextFloat() * 212.0f, 8.0f + rnd.nextFloat() * 26.0f, 0.08f + rnd.nextFloat() * 0.14f, rnd.nextFloat(), (rnd.nextFloat() - 0.5f) * 0.12f };
-    for (auto& r : rain) r = { rnd.nextFloat() * 900.0f, rnd.nextFloat() * 212.0f, 8.0f + rnd.nextFloat() * 14.0f, 40.0f + rnd.nextFloat() * 60.0f };
+    skc::grimoireAccent() = { juce::Colour (0xffb9d8ff), juce::Colour (0xffeef6ff), juce::Colour (0xffd8d2c4), juce::Colour (0xff8fc0ff) };
+    auto content = std::make_unique<PrismConsole> (static_cast<PrismProcessor&> (p));
+    return new sk::ui::ScaledEditor (p, std::move (content), PrismConsole::kW, PrismConsole::kH, 0.7f);
 }
 
-void PrismMap::tick()
+//==============================================================================
+pcon::Key* PrismConsole::key (const juce::String& text, juce::Rectangle<int> b, float font, std::function<bool()> on, std::function<void()> click, const juce::String& tip)
+{
+    auto k = std::make_unique<pcon::Key> (text);
+    k->font = font; k->isOn = std::move (on); k->onClick = std::move (click); k->setTooltip (tip); k->setBounds (b);
+    addAndMakeVisible (*k);
+    keys.push_back (std::move (k));
+    return keys.back().get();
+}
+
+pcon::Dial* PrismConsole::dial (int param, const juce::String& label, juce::Rectangle<int> b)
+{
+    auto d = std::make_unique<pcon::Dial> (typed, param, label);
+    d->setBounds (b);
+    addAndMakeVisible (*d);
+    dials.push_back (std::move (d));
+    return dials.back().get();
+}
+
+PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
+{
+    using namespace pcon;
+    applySkin (typed.state->state.getProperty ("darkSkin", false));
+    skc::applyStyle();
+    lnf.refresh();
+    setLookAndFeel (&lnf);
+    setSize (kW, kH);
+    setWantsKeyboardFocus (false);
+    for (int i = 0; i < 24; ++i) pulses.reserve (24);
+
+    // ---- header
+    brand.draw = [] (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        g.setColour (kText); g.setFont (mono (17.0f)); g.drawText ("PRISM", r.withTrimmedLeft (12.0f).withTrimmedBottom (8.0f), juce::Justification::centredLeft, false);
+        g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText ("DELAY + CRYSTALLIZER", r.withTrimmedLeft (13.0f).withTrimmedTop (r.getHeight() - 11.0f), juce::Justification::centredLeft, false);
+    };
+    addAndMakeVisible (brand);
+    presetScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        const int i = typed.getPresetIndex();
+        juce::String n = juce::isPositiveAndBelow (i, typed.numPresets()) ? typed.presetName (i) : juce::String ("Custom");
+        if (typed.presetIsEdited()) n << " *";
+        g.setColour (kTextDim); g.setFont (mono (10.0f)); g.drawText ("PRESET " + juce::String (i + 1).paddedLeft ('0', 2), r.withTrimmedLeft (10.0f), juce::Justification::centredLeft, false);
+        g.setColour (kText); g.setFont (mono (12.0f)); g.drawText (n.toUpperCase(), r.withTrimmedLeft (84.0f).withTrimmedRight (10.0f), juce::Justification::centredLeft, true);
+    };
+    addAndMakeVisible (presetScreen);
+    presetScreen.setInterceptsMouseClicks (true, false);
+    presetScreen.setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    presetScreen.addMouseListener (this, false);
+
+    prevKey.text = "<"; nextKey.text = ">";
+    prevKey.font = nextKey.font = 14.0f;
+    prevKey.setTooltip ("Previous preset"); nextKey.setTooltip ("Next preset");
+    prevKey.onClick = [this] { const int n = typed.numPresets(); if (n > 0) typed.applyPreset ((typed.getPresetIndex() + n - 1) % n); };
+    nextKey.onClick = [this] { const int n = typed.numPresets(); if (n > 0) typed.applyPreset ((typed.getPresetIndex() + 1) % n); };
+    addAndMakeVisible (prevKey); addAndMakeVisible (nextKey);
+
+    bypassKey.text = "BYPASS"; bypassKey.lit = kRed; bypassKey.font = 11.0f;
+    bypassKey.isOn = [this] { auto* b = typed.state->getParameter ("bypass"); return b != nullptr && b->getValue() > 0.5f; };
+    bypassKey.onClick = [this] { flip ("bypass"); };
+    bypassKey.setTooltip ("Pass the sound through untouched.");
+    addAndMakeVisible (bypassKey);
+
+    skinKey.font = 9.5f;
+    skinKey.isOn = [] { return darkSkin; };
+    skinKey.text = darkSkin ? "LIGHT" : "DARK";
+    skinKey.setTooltip ("Switch between the cream console and the dark one. Remembered with the session.");
+    skinKey.onClick = [this]
+    {
+        applySkin (! darkSkin);
+        typed.state->state.setProperty ("darkSkin", darkSkin, nullptr);
+        skinKey.text = darkSkin ? "LIGHT" : "DARK";
+        repaint();
+    };
+    addAndMakeVisible (skinKey);
+
+    helpButton.accent = [] { return kLit; };
+    helpButton.ink = [] { return kText; };
+    helpButton.edge = [] { return kInkDim; };
+    helpButton.fill = [] { return kScreen; };
+    addAndMakeVisible (helpButton);
+
+    // ---- the screens
+    mainScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLanes (g, r); };
+    statusScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); };
+    hexScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); };
+    timesScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLineTimes (g, r); };
+    chainScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawChain (g, r); };
+    for (auto* s : { &mainScreen, &statusScreen, &hexScreen, &timesScreen, &chainScreen }) addAndMakeVisible (*s);
+
+    // ---- places (the same grid as Temper's)
+    brand.setBounds (30, 19, 190, 30);
+    prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 290, 30); nextKey.setBounds (566, 20, 34, 28);
+    helpButton.setBounds (612, 21, 26, 26);
+    skinKey.setBounds (734, 20, 50, 28);
+    bypassKey.setBounds (790, 20, 80, 28);
+
+    statusScreen.setBounds (28, 72, 246, 102);
+
+    // timing unit
+    key ("TEMPO SYNC", { 28, 198, 120, 26 }, 11.0f, [this] { return typed.getParam (pSync) > 0.5f; }, [this] { flip (typed.info (pSync).id); }, typed.paramHelp (pSync));
+    key ("FREEZE", { 154, 198, 120, 26 }, 11.0f, [this] { return typed.getParam (pFreeze) > 0.5f; }, [this] { flip (typed.info (pFreeze).id); }, typed.paramHelp (pFreeze));
+    dial (pDiv, "Note", { 28, 238, 82, 84 }); dial (pWobble, "Wobble", { 110, 238, 82, 84 }); dial (pDuck, "Duck", { 192, 238, 82, 84 });
+
+    // the main screen and the topology
+    mainScreen.setBounds (298, 72, 414, 216);
+    for (int i = 0; i < 4; ++i)
+        key (juce::String (kTopologyNames[i]).toUpperCase(), { 298 + i * 105, 310, 98, 36 }, 11.5f,
+             [this, i] { return juce::roundToInt (typed.getParam (pTopology)) == i; }, [this, i] { typed.setParamFromUi (pTopology, (float) i); }, typed.paramHelp (pTopology));
+
+    // the delay mode: a hexagon and four keys
+    hexScreen.setBounds (736, 72, 136, 74);
+    for (int i = 0; i < 4; ++i)
+        key (juce::String (kModeNames[i]).toUpperCase(), { 736 + (i % 2) * 70, 150 + (i / 2) * 26, 66, 24 }, i == 3 ? 8.0f : 9.5f,
+             [this, i] { return juce::roundToInt (typed.getParam (pMode)) == i; }, [this, i] { typed.setParamFromUi (pMode, (float) i); }, typed.paramHelp (pMode));
+
+    // blend and lines
+    dial (pMix, "Mix", { 736, 228, 68, 70 }); dial (pOutput, "Output", { 804, 228, 68, 70 });
+    for (int i = 0; i < 4; ++i)
+        key (juce::String (i + 1), { 736 + i * 34, 318, 34, 26 }, 12.0f,
+             [this, i] { return juce::roundToInt (typed.getParam (pLines)) == i + 1; }, [this, i] { typed.setParamFromUi (pLines, (float) (i + 1)); }, typed.paramHelp (pLines));
+
+    // the delay: eight places (the eighth is a screen with the times of the lines)
+    {
+        const int cell[8][2] = { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 3, 0 }, { 0, 1 }, { 1, 1 }, { 2, 1 }, { 3, 1 } };
+        const int ps[7] = { pTime, pSpacing, pFeedback, pPitch, pReverse, pGrain, pSpread };
+        const char* nm[7] = { "Time", "Spacing", "Feedback", "Pitch", "Reverse", "Grain", "Spread" };
+        for (int i = 0; i < 7; ++i) dial (ps[i], nm[i], { 28 + cell[i][0] * 102, 388 + cell[i][1] * 100, 100, 94 });
+        timesScreen.setBounds (28 + 3 * 102 + 2, 388 + 100 + 2, 96, 88);
+    }
+    // the effects (the echoes only)
+    {
+        const int ps[6] = { pHighPass, pLowPass, pSat, pDist, pBits, pRate };
+        const char* nm[6] = { "High Pass", "Low Pass", "Saturation", "Distortion", "Bit Depth", "Crush Rate" };
+        for (int i = 0; i < 6; ++i) dial (ps[i], nm[i], { 462 + (i % 4) * 104, 388 + (i / 4) * 100, 100, 94 });
+        chainScreen.setBounds (462 + 2 * 104, 388 + 100 + 2, 204, 88);
+    }
+    startTimerHz (30);
+}
+
+void PrismConsole::flip (const char* id)
+{
+    if (auto* prm = typed.state->getParameter (id))
+    {
+        prm->beginChangeGesture();
+        prm->setValueNotifyingHost (prm->getValue() < 0.5f ? 1.0f : 0.0f);
+        prm->endChangeGesture();
+    }
+}
+
+void PrismConsole::presetMenu()
+{
+    juce::PopupMenu m;
+    const int cur = typed.getPresetIndex();
+    for (int i = 0; i < typed.numPresets(); ++i) m.addItem (i + 1, typed.presetName (i), true, i == cur);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
+                     [this] (int r) { if (r > 0) typed.applyPreset (r - 1); });
+}
+
+void PrismConsole::timerCallback()
 {
     if (typed.copyView (view)) haveView = true;
     t += 1.0f / 30.0f;
+    blink = (blink + 1) % 30;
     inSm += (view.inLevel - inSm) * 0.35f;
-    wetSm += (view.wetLevel - wetSm) * 0.25f;
-    if (lastHits >= 0 && view.hits != lastHits) pulses.push_back ({ 0.0f });
+    if (lastHits >= 0 && view.hits != lastHits) pulses.push_back (0.0f);
     lastHits = view.hits;
-    const float D = juce::jmax (0.01f, view.timeMs * 0.001f);
-    for (auto& p : pulses) p.age += 1.0f / 30.0f;
-    pulses.erase (std::remove_if (pulses.begin(), pulses.end(), [D] (const Pulse& p) { return p.age > D * 8.0f; }), pulses.end());
-    if (pulses.size() > 12) pulses.erase (pulses.begin());
-    for (auto& b : bokeh) { b.x += b.dx; if (b.x < -30.0f) b.x = 890.0f; if (b.x > 890.0f) b.x = -30.0f; }
-    for (auto& r : rain) { r.y += r.speed / 30.0f; r.x -= r.speed * 0.18f / 30.0f; if (r.y > 215.0f) { r.y = -r.len; r.x = std::fmod (r.x * 7.31f + 913.0f, 900.0f); } if (r.x < -10.0f) r.x += 900.0f; }
-    repaint();
-}
+    for (auto& a : pulses) a += 1.0f / 30.0f;
+    pulses.erase (std::remove_if (pulses.begin(), pulses.end(), [] (float a) { return a > 12.0f; }), pulses.end());
+    if (pulses.size() > 10) pulses.erase (pulses.begin());
 
-void PrismMap::paint (juce::Graphics& g)
-{
-    beginClip (g);
-    const juce::Rectangle<float> all (0.0f, 0.0f, 860.0f, 212.0f);
-    {
-        juce::ColourGradient bg (juce::Colour (0xff0d1230), 0.0f, 0.0f, juce::Colour (0xff060814), 0.0f, 212.0f, false);
-        g.setGradientFill (bg);
-        g.fillRect (all);
-    }
-    for (const auto& b : bokeh)
-    {
-        const auto c = kNote[(int) (b.hue * 12.0f) % 12].withAlpha (b.a * (0.7f + 0.3f * std::sin (t * 0.6f + b.hue * 9.0f)));
-        juce::ColourGradient grad (c, b.x, b.y, c.withAlpha (0.0f), b.x + b.r, b.y, true);
-        g.setGradientFill (grad);
-        g.fillEllipse (b.x - b.r, b.y - b.r, b.r * 2.0f, b.r * 2.0f);
-    }
-    g.setColour (juce::Colour (0xffb8c8ff).withAlpha (0.14f));
-    for (const auto& r : rain) g.drawLine (r.x, r.y, r.x + r.len * 0.18f, r.y + r.len, 0.8f);
-
-    const float pitch = param (pPitch), crystal = param (pCrystal) * 0.01f, fb = haveView ? juce::jmax (view.fb, 0.0f) : param (pFeedback) * 0.01f;
-    const bool frozen = haveView ? view.frozen : param (pFreeze) > 0.5f;
-    const float D = haveView ? view.timeMs : param (pTime);
-    const float nowX = 300.0f, sp = 38.0f + 40.0f * juce::jlimit (0.0f, 1.0f, std::log2 (juce::jmax (60.0f, D) / 60.0f) / 5.06f);
-    const float cy = 98.0f;
-    auto yOf = [&] (int k) { return cy - juce::jlimit (-1.0f, 1.0f, (float) k * pitch / 30.0f) * 62.0f; };
-    auto xOf = [&] (int k) { return nowX + (float) k * sp; };
-    auto noteOf = [&] (int k) { return (((int) std::lround ((double) k * (double) pitch) % 12) + 12) % 12; };
-    auto colOf = [&] (int k) { return pitch == 0.0f ? kNote[(k * 3 + 1) % 12].interpolatedWith (kNote[0], 0.25f) : kNote[noteOf (k)]; };
-    auto gainOf = [&] (int k) { return frozen ? 1.0f : std::pow (juce::jlimit (0.0f, 1.0f, fb), (float) k); };
-
-    // the now line, and the next repeat's
-    g.setColour (juce::Colour (0xffe8e8ff).withAlpha (0.45f));
-    g.drawLine (nowX, 36.0f, nowX, 160.0f, 1.0f);
-    g.setColour (juce::Colour (0xffe8e8ff).withAlpha (0.16f));
-    g.drawLine (xOf (1), 52.0f, xOf (1), 160.0f, 1.0f);
-
-    // the sound you play: smears of light running into the now line
-    {
-        const float lv = juce::jlimit (0.0f, 1.0f, inSm * 1.3f);
-        const float ys[3] = { yOf (0) - 11.0f, yOf (0), yOf (0) + 11.0f };
-        for (int i = 0; i < 3; ++i)
-        {
-            const auto c = kNote[(i * 5) % 12];
-            juce::ColourGradient grad (c.withAlpha (0.0f), 214.0f, ys[i], c.withAlpha (0.25f + 0.65f * lv), nowX, ys[i], false);
-            g.setGradientFill (grad);
-            g.fillRoundedRectangle (214.0f, ys[i] - 2.5f, nowX - 214.0f, 5.0f, 2.5f);
-        }
-    }
-
-    // the lanes: the repeats, bending where the pitch steps
-    for (int k = 0; k < 8; ++k)
-    {
-        const float a = gainOf (k);
-        const auto c = colOf (k);
-        if (k < 7)
-        {
-            const float x0 = xOf (k), x1 = xOf (k + 1), y0 = yOf (k), y1 = yOf (k + 1), mid = 0.5f * (x0 + x1);
-            juce::Path p;
-            p.startNewSubPath (x0, y0);
-            p.cubicTo (mid, y0, mid, y1, x1, y1);
-            g.setColour (c.withAlpha (0.12f * a)); g.strokePath (p, juce::PathStrokeType (7.0f));
-            g.setColour (c.withAlpha (0.55f * a)); g.strokePath (p, juce::PathStrokeType (1.4f));
-        }
-        const float x = xOf (k), y = yOf (k), gr = 6.0f + 9.0f * a;
-        juce::ColourGradient glow (c.withAlpha (0.7f * a), x, y, c.withAlpha (0.0f), x + gr * 1.6f, y, true);
-        g.setGradientFill (glow);
-        g.fillEllipse (x - gr * 1.6f, y - gr * 1.6f, gr * 3.2f, gr * 3.2f);
-        g.setColour (juce::Colours::white.withAlpha (0.35f + 0.6f * a));
-        g.fillEllipse (x - 2.8f, y - 2.8f, 5.6f, 5.6f);
-        if (crystal > 0.05f && k > 0)
-        {
-            // a reversed grain: a little saw that leans backwards
-            const float h = 9.0f * crystal;
-            g.setColour (c.withAlpha (0.8f * a * crystal));
-            juce::Path s;
-            s.startNewSubPath (x + 9.0f, y - h); s.lineTo (x + 9.0f, y + h); s.lineTo (x + 15.0f, y - h);
-            g.strokePath (s, juce::PathStrokeType (1.2f));
-        }
-    }
-
-    // a pulse for every time you play: it runs along the lanes at the speed of the repeats
-    if (haveView)
-        for (const auto& p : pulses)
-        {
-            const float u = p.age / juce::jmax (0.01f, D * 0.001f);
-            const int k = juce::jlimit (0, 6, (int) u);
-            const float f = u - (float) k, mid = 0.5f * (xOf (k) + xOf (k + 1));
-            const float x = xOf (k) + (xOf (k + 1) - xOf (k)) * f;
-            const float tt = f, y0 = yOf (k), y1 = yOf (k + 1);
-            const float y = (1 - tt) * (1 - tt) * (1 - tt) * y0 + 3 * (1 - tt) * (1 - tt) * tt * y0 + 3 * (1 - tt) * tt * tt * y1 + tt * tt * tt * y1;
-            juce::ignoreUnused (mid);
-            const float a = gainOf (k) * (1.0f - 0.1f * u);
-            const auto c = colOf (k + 1);
-            juce::ColourGradient glow (c.withAlpha (0.9f * a), x, y, c.withAlpha (0.0f), x + 14.0f, y, true);
-            g.setGradientFill (glow); g.fillEllipse (x - 14.0f, y - 14.0f, 28.0f, 28.0f);
-        }
-
-    // what the pitch does, in the style of a chord chart
-    {
-        const int pi = (int) std::lround ((double) pitch);
-        g.setColour (juce::Colour (0xffeef0ff));
-        g.setFont (skc::title (28.0f));
-        g.drawText ((frozen ? juce::String ("HELD") : (pi == 0 ? juce::String ("PLAIN") : (pi > 0 ? "+" : "") + juce::String (pitch, pi == (int) pitch ? 0 : 1) + " st")),
-                    juce::Rectangle<float> (nowX + 20.0f, 6.0f, 190.0f, 34.0f), juce::Justification::centredLeft, false);
-        g.setFont (skc::sans (10.0f)); g.setColour (juce::Colour (0xff8f98c8));
-        g.drawText (crystal > 0.5f ? "PER REPEAT  .  REVERSED GRAINS" : "PER REPEAT", juce::Rectangle<float> (nowX + 200.0f, 14.0f, 230.0f, 14.0f), juce::Justification::centredLeft, false);
-        g.setFont (skc::title (13.0f));
-        float x = nowX + 20.0f;
-        for (int k = 0; k < 6; ++k)
-        {
-            g.setColour (kNote[noteOf (k)].withAlpha (0.35f + 0.65f * gainOf (k)));
-            g.drawText (kNoteName[noteOf (k)], juce::Rectangle<float> (x, 40.0f, 34.0f, 16.0f), juce::Justification::centredLeft, false);
-            x += 36.0f;
-        }
-    }
-
-    // the keys at the foot: two octaves from C, lit for the notes the repeats walk through
-    {
-        const float kx = 330.0f, kw = 22.0f, ky = 172.0f, kh = 32.0f;
-        static const bool white[12] = { true, false, true, false, true, true, false, true, false, true, false, true };
-        std::array<int, 12> lit {}; lit.fill (-1);
-        for (int k = 5; k >= 0; --k) lit[(size_t) noteOf (k)] = k;
-        int wi = 0;
-        auto keyX = [&] (int idx) -> float
-        {
-            int w = 0; for (int i = 0; i < idx; ++i) if (white[i % 12]) ++w;
-            return kx + (float) w * kw - (white[idx % 12] ? 0.0f : kw * 0.3f);
-        };
-        for (int idx = 0; idx < 24; ++idx)
-        {
-            if (! white[idx % 12]) continue;
-            const float x = kx + (float) wi * kw; ++wi;
-            g.setColour (juce::Colour (0xff1a1f3a)); g.fillRect (x, ky, kw - 1.0f, kh);
-            const int k = lit[(size_t) (idx % 12)];
-            if (k >= 0)
-            {
-                const auto c = kNote[(size_t) (idx % 12)];
-                const float a = (idx < 12 ? 1.0f : 0.45f) * (0.45f + 0.55f * gainOf (k));
-                g.setColour (c.withAlpha (a)); g.fillRect (x, ky + kh * 0.35f, kw - 1.0f, kh * 0.65f);
-                juce::ColourGradient gl (c.withAlpha (0.4f * a), x + kw * 0.5f, ky, c.withAlpha (0.0f), x + kw * 0.5f, ky - 16.0f, false);
-                g.setGradientFill (gl); g.fillRect (x - 4.0f, ky - 16.0f, kw + 7.0f, 16.0f);
-            }
-        }
-        for (int idx = 0; idx < 24; ++idx)
-        {
-            if (white[idx % 12]) continue;
-            const float x = keyX (idx) - kw * 0.0f - 0.5f * kw * 0.0f + kw * 0.0f;
-            g.setColour (juce::Colour (0xff080a18)); g.fillRect (x - 0.5f * 0.0f, ky, kw * 0.62f, kh * 0.62f);
-            const int k = lit[(size_t) (idx % 12)];
-            if (k >= 0)
-            {
-                g.setColour (kNote[(size_t) (idx % 12)].withAlpha ((idx < 12 ? 1.0f : 0.45f) * (0.5f + 0.5f * gainOf (k))));
-                g.fillRect (x, ky + kh * 0.28f, kw * 0.62f, kh * 0.34f);
-            }
-        }
-    }
-    endClip (g);
+    for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey }) k->refresh();
+    for (auto& k : keys) k->refresh();
+    for (auto& d : dials) d->refresh();
+    for (pcon::Screen* s : { &presetScreen, &mainScreen, &statusScreen, &hexScreen, &timesScreen, &chainScreen }) s->repaint();
 }
 
 //==============================================================================
-PrismEditor::PrismEditor (PrismProcessor& p)
-    : Editor (p, { "Pri", "sm", "echoes that change as they go",
-                   "PRISM", "DELAY AND CRYSTALLIZER", { "ECHO" }, sk::ui::Emblem::gem, 3, "BOOK III", 3, 4 }),
-      typed (p), map (p)
+void PrismConsole::paint (juce::Graphics& g)
 {
-    setMap (map);
-    setTightRows();
+    using namespace pcon;
+    const auto b = getLocalBounds().toFloat();
+    g.setGradientFill (juce::ColourGradient (kBack.brighter (0.08f), b.getCentreX(), 0.0f, kBack.darker (0.4f), b.getCentreX(), b.getBottom(), false));
+    g.fillRect (b);
+    cream (g, { 20, 14, 860, 40 });
+    cream (g, { 20, 64, 262, 118 });
+    cream (g, { 20, 190, 262, 162 });
+    cream (g, { 290, 64, 430, 232 });
+    cream (g, { 290, 304, 430, 48 });
+    cream (g, { 728, 64, 152, 140 });
+    well (g, { 728, 212, 152, 140 });
+    cream (g, { 20, 362, 424, 230 });
+    cream (g, { 452, 362, 428, 230 });
+    caption (g, "TIMING", { 34, 224, 100, 12 }, kInk);
+    caption (g, "BLEND", { 740, 215, 100, 12 }, kInk);
+    caption (g, "LINES", { 740, 305, 100, 12 }, kInk);
+    caption (g, "THE DELAY", { 34, 367, 160, 14 }, kInk);
+    caption (g, "THE ECHO EFFECTS  (ONLY ON THE ECHOES)", { 466, 367, 300, 14 }, kInk);
+    caption (g, "DELAY MODE", { 740, 76, 100, 12 }, kTextDim);
+    grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
+}
 
-    // ---- the plate (860 x 212): the Note list and the two switches on the left, the lanes over the rest
-    auto toggleButton = [this] (const char* text, int param, juce::Rectangle<int> r)
+//==============================================================================
+void PrismConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace pcon;
+    const int topo = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pTopology))), md = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMode)));
+    const int n = juce::jlimit (1, 4, juce::roundToInt (typed.getParam (pLines)));
+    const float pitch = typed.getParam (pPitch);
+    const juce::String ms = haveView ? juce::String (juce::roundToInt (view.lineMs[0])) : juce::String (juce::roundToInt (typed.getParam (pTime)));
+    g.setFont (mono (12.0f)); g.setColour (kText);
+    g.drawText ("PRISM / " + juce::String (kTopologyNames[topo]).toUpperCase(), r.withTrimmedLeft (14.0f).withHeight (26.0f).translated (0.0f, 6.0f), juce::Justification::centredLeft, false);
+    g.setFont (mono (10.5f, false));
+    const juce::StringArray lines
     {
-        auto b = std::make_unique<sk::ui::TextButton> (text);
-        b->setTooltip (proc.paramHelp (param));
-        b->onClick = [this, param]
-        {
-            if (auto* prm = typed.state->getParameter (typed.info (param).id))
-            {
-                prm->beginChangeGesture();
-                prm->setValueNotifyingHost (typed.getParam (param) > 0.5f ? 0.0f : 1.0f);
-                prm->endChangeGesture();
-            }
-        };
-        return plate (std::move (b), r);
+        juce::String (">> MODE   ") + juce::String (kModeNames[md]).toUpperCase(),
+        juce::String (">> LINES  ") + juce::String (n) + "   TIME " + ms + " MS",
+        juce::String (">> PITCH  ") + (pitch > 0.0f ? "+" : "") + juce::String (pitch, 1) + " ST  REV " + juce::String (juce::roundToInt (typed.getParam (pReverse))) + " %"
     };
-    syncButton = toggleButton ("TEMPO SYNC", pSync, { 12, 8, 188, 28 });
-    divCaption = plate (std::make_unique<Caption> ("NOTE"), { 16, 42, 120, 18 });
+    for (int i = 0; i < lines.size(); ++i)
+        g.drawText (lines[i], r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * (float) i).withHeight (16.0f), juce::Justification::centredLeft, false);
+    if (blink < 18) { g.setColour (kTextDim); g.fillRect (r.getX() + 14.0f, r.getY() + 36.0f + 16.0f * 3.0f + 3.0f, 7.0f, 11.0f); }
+}
+
+void PrismConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace pcon;
+    const int md = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMode)));
+    const auto c = juce::Point<float> (r.getCentreX(), r.getCentreY() - 2.0f);
+    const float R = 28.0f;
+    juce::Path hex;
+    for (int i = 0; i < 6; ++i)
     {
-        auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pDiv, 2);
-        cg->setListStyle (true);
-        cg->setTooltip (proc.paramHelp (pDiv));
-        divGrid = plate (std::move (cg), { 12, 60, 188, 24 * 5 });
+        const float a = juce::degreesToRadians (30.0f + 60.0f * (float) i);
+        const juce::Point<float> p (c.x + std::cos (a) * R * 0.92f, c.y + std::sin (a) * R);
+        if (i == 0) hex.startNewSubPath (p); else hex.lineTo (p);
     }
-    freezeButton = toggleButton ("FREEZE", pFreeze, { 12, 184, 188, 26 });
+    hex.closeSubPath();
+    g.setColour (kText); g.strokePath (hex, juce::PathStrokeType (2.0f, juce::PathStrokeType::mitered));
+    g.setFont (mono (20.0f)); g.drawText (juce::String (md + 1).paddedLeft ('0', 2), juce::Rectangle<float> (c.x - 30.0f, c.y - 14.0f, 60.0f, 28.0f), juce::Justification::centred, false);
+}
 
-    // ---- the four cards
-    const PV pv = [this] (int i) { return typed.getParam (i); };
-    auto art = [this, pv] (int which)
+void PrismConsole::drawLineTimes (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace pcon;
+    g.setColour (kTextDim); g.setFont (mono (9.5f));
+    g.drawText (">> LINES (MS)", r.withTrimmedLeft (8.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
+    const int n = haveView ? view.lines : juce::roundToInt (typed.getParam (pLines));
+    for (int i = 0; i < 4; ++i)
     {
-        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, pv, which] (juce::Graphics& g, juce::Rectangle<float> box)
+        const bool on = i < n;
+        const float y = r.getY() + 20.0f + 17.0f * (float) i;
+        g.setColour (kNote[(i * 3 + 3) % 12].withAlpha (on ? 1.0f : 0.25f)); g.fillEllipse (r.getX() + 8.0f, y + 4.0f, 6.0f, 6.0f);
+        g.setColour (on ? kText : kTextDim.withAlpha (0.5f)); g.setFont (mono (10.0f));
+        g.drawText (juce::String (i + 1) + "  " + (haveView && on ? juce::String (juce::roundToInt (view.lineMs[(size_t) i])) : juce::String ("--")), r.withTrimmedLeft (20.0f).withTrimmedTop (y - r.getY()).withHeight (14.0f), juce::Justification::centredLeft, false);
+        if (haveView && on)
         {
-            const Dsp::View* v = map.hasView() ? &map.currentView() : nullptr;
-            if (which == 0) artTime (g, box, pv);
-            else if (which == 1) artLoop (g, box, pv);
-            else if (which == 2) artCrystal (g, box, pv);
-            else artOut (g, box, pv, v);
-        });
-    };
-
-    wideCard (0, "I TIME", "how long between repeats", art (0));
-    timeRow = row (0, pTime, "Time");
-    row (0, pWobble, "Wobble");
-    row (0, pSpread, "Spread");
-
-    wideCard (0, "II THE LOOP", "what each repeat becomes", art (1));
-    row (0, pFeedback, "Feedback");
-    row (0, pPitch, "Pitch");
-    row (0, pTone, "Tone");
-
-    wideCard (0, "III CRYSTAL", "reversed grains", art (2));
-    row (0, pCrystal, "Crystal");
-    row (0, pGrain, "Grain");
-
-    wideCard (0, "IV THE OUTPUT", "duck, mix and level", art (3));
-    row (0, pDuck, "Duck");
-    row (0, pMix, "Mix");
-    row (0, pOutput, "Output");
-    row (0, pCeiling, "Ceiling");
-
-    finish();
+            g.setColour (kNote[(i * 3 + 3) % 12].withAlpha (0.8f));
+            g.fillRect (r.getRight() - 24.0f, y + 3.0f, 14.0f * juce::jlimit (0.0f, 1.0f, view.lineLevel[(size_t) i] * 2.0f), 5.0f);
+        }
+    }
 }
 
-void PrismEditor::tick()
+void PrismConsole::drawChain (juce::Graphics& g, juce::Rectangle<float> r)
 {
-    const bool sync = typed.getParam (pSync) > 0.5f;
-    if (syncButton != nullptr) syncButton->setToggleState (sync, juce::dontSendNotification);
-    if (freezeButton != nullptr) freezeButton->setToggleState (typed.getParam (pFreeze) > 0.5f, juce::dontSendNotification);
-    // Note only counts with Tempo Sync on; Time only counts with it off
-    if (divGrid != nullptr) divGrid->setAlpha (sync ? 1.0f : 0.35f);
-    if (divCaption != nullptr) divCaption->setAlpha (sync ? 1.0f : 0.45f);
-    if (timeRow != nullptr) timeRow->setDimmed (sync, "Tempo Sync is on: Note sets it");
+    using namespace pcon;
+    g.setColour (kTextDim); g.setFont (mono (9.5f));
+    g.drawText (">> ON THE ECHOES, ON EVERY PASS", r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
+    struct Stage { const char* name; bool on; };
+    const Stage st[5] = { { "HP", typed.getParam (pHighPass) > 21.0f }, { "LP", typed.getParam (pLowPass) < 19990.0f }, { "SAT", typed.getParam (pSat) > 0.4f },
+                          { "DIST", typed.getParam (pDist) > 0.4f }, { "CRUSH", typed.getParam (pBits) < 15.95f || typed.getParam (pRate) > 1.05f } };
+    const float w = (r.getWidth() - 20.0f) / 5.0f;
+    for (int i = 0; i < 5; ++i)
+    {
+        const juce::Rectangle<float> b (r.getX() + 10.0f + w * (float) i, r.getY() + 30.0f, w - 6.0f, 22.0f);
+        g.setColour (st[i].on ? kLit.withAlpha (0.9f) : kTextDim.withAlpha (0.25f)); g.drawRoundedRectangle (b, 3.0f, 1.2f);
+        if (st[i].on) { g.setColour (kLit.withAlpha (0.18f)); g.fillRoundedRectangle (b, 3.0f); }
+        g.setColour (st[i].on ? kText : kTextDim.withAlpha (0.6f)); g.setFont (mono (9.0f));
+        g.drawText (st[i].name, b, juce::Justification::centred, false);
+        if (i < 4) { g.setColour (kTextDim.withAlpha (0.6f)); g.drawText (">", juce::Rectangle<float> (b.getRight() - 2.0f, b.getY(), 8.0f, b.getHeight()), juce::Justification::centred, false); }
+    }
+    g.setColour (kTextDim); g.setFont (mono (9.0f, false));
+    g.drawText ("the dry sound is not touched", r.withTrimmedLeft (10.0f).withTrimmedTop (r.getHeight() - 20.0f), juce::Justification::centredLeft, false);
 }
 
-void PrismEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
+// the main screen: the lines as lanes of light. Time runs to the right; each echo is a node, higher or lower by the pitch it has stepped
+// (and coloured by its note), fading with Feedback; a sound you play sends a pulse along every lane at the real speed.
+void PrismConsole::drawLanes (juce::Graphics& g, juce::Rectangle<float> scr)
 {
-    labels.add ("TIME");
-    values.add (map.hasView() ? juce::String (juce::roundToInt (map.currentView().timeMs)) + " ms" : juce::String ("380 ms"));
-    labels.add ("PITCH");
-    values.add (fmt (pPitch));
-    rightLabel = "STATE";
-    rightValue = typed.getParam (pFreeze) > 0.5f ? "frozen" : (typed.getParam (pCrystal) > 50.0f ? "crystal" : "echo");
+    using namespace pcon;
+    const int topo = haveView ? view.topology : juce::roundToInt (typed.getParam (pTopology));
+    const int n = juce::jlimit (1, 4, haveView ? view.lines : juce::roundToInt (typed.getParam (pLines)));
+    const float pitch = typed.getParam (pPitch), fb = haveView ? view.fb : typed.getParam (pFeedback) * 0.01f;
+    const bool frozen = haveView ? view.frozen : typed.getParam (pFreeze) > 0.5f;
+    const float spread = typed.getParam (pSpread) * 0.01f;
+
+    g.setColour (kText); g.setFont (mono (11.0f));
+    g.drawText (">> " + juce::String (kTopologyNames[juce::jlimit (0, 3, topo)]).toUpperCase() + " . " + juce::String (kModeNames[juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMode)))]).toUpperCase(),
+                scr.withHeight (26.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    const int pi = (int) std::lround ((double) pitch);
+    g.setColour (kTextDim); g.setFont (mono (9.5f));
+    g.drawText ((frozen ? juce::String ("HELD") : (pi == 0 && typed.getParam (pMode) < 1.5f ? juce::String ("PLAIN") : (pitch > 0 ? "+" : "") + juce::String (pitch, 1) + " ST PER REPEAT"))
+                    + (typed.getParam (pReverse) > 0.5f ? "  .  REVERSED" : ""),
+                scr.withHeight (26.0f).reduced (12.0f, 0.0f), juce::Justification::centredRight, false);
+
+    const auto in = scr.reduced (14.0f, 8.0f).withTrimmedTop (26.0f);
+    const float nowX = in.getX() + 26.0f;
+    // the line times (from the engine when it is running)
+    float ms[4];
+    for (int i = 0; i < 4; ++i)
+        ms[i] = haveView && view.lineMs[(size_t) i] > 5.0f ? view.lineMs[(size_t) i] : typed.getParam (pTime) * (1.0f + (float) i * typed.getParam (pSpacing) * 0.01f);
+    float total = 0.0f, longest = 0.0f;
+    for (int i = 0; i < n; ++i) { total += ms[i]; longest = juce::jmax (longest, ms[i]); }
+    const float span = topo == tCascade ? juce::jmax (1.0f, total * 2.0f) : juce::jmax (1.0f, longest * 4.2f);   // the milliseconds across the screen
+    const float pxPerMs = (in.getRight() - nowX - 6.0f) / span;
+    const float laneH = in.getHeight() / (float) n;
+
+    // the now line and the time grid
+    g.setColour (juce::Colour (0xffe8f0ff).withAlpha (0.5f)); g.drawLine (nowX, in.getY(), nowX, in.getBottom(), 1.0f);
+    g.setColour (kTextDim.withAlpha (0.18f));
+    for (int k = 1; k <= 4; ++k) g.drawLine (nowX + (in.getRight() - nowX - 6.0f) * (float) k / 4.0f, in.getY(), nowX + (in.getRight() - nowX - 6.0f) * (float) k / 4.0f, in.getBottom(), 1.0f);
+
+    auto noteOf = [&] (int k) { return (((int) std::lround ((double) k * (double) pitch) % 12) + 12) % 12; };
+    auto gainOf = [&] (int k) { return frozen ? 1.0f : std::pow (juce::jlimit (0.0f, 1.0f, fb), (float) k); };
+    float cum = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        const float cy = in.getY() + laneH * ((float) i + 0.5f);
+        const auto lane = kNote[(i * 3 + 3) % 12];
+        const float bal = haveView ? view.lineBalance[(size_t) i] : 0.0f;
+        const float revAmt = haveView ? view.lineReverse[(size_t) i] : 0.0f;
+        // the input: a smear of light into the now line, and where this line sits (L to R)
+        {
+            const float lv = juce::jlimit (0.0f, 1.0f, inSm * 1.4f);
+            juce::ColourGradient grad (lane.withAlpha (0.0f), in.getX(), cy, lane.withAlpha (0.2f + 0.7f * lv), nowX, cy, false);
+            g.setGradientFill (grad); g.fillRoundedRectangle (in.getX(), cy - 2.0f, nowX - in.getX(), 4.0f, 2.0f);
+            g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText (juce::String (i + 1), juce::Rectangle<float> (in.getX(), cy - 14.0f, 14.0f, 10.0f), juce::Justification::centred, false);
+            g.setColour (lane.withAlpha (0.8f)); g.fillEllipse (in.getX() + 5.0f + 8.0f * (0.5f + 0.5f * bal), cy + 6.0f, 4.0f, 4.0f);
+        }
+        // the echoes of this line
+        const float T = ms[i];
+        const int maxK = 14;
+        float prevX = nowX, prevY = cy;
+        for (int k = 1; k <= maxK; ++k)
+        {
+            // Cascade: the echo of line i comes after the lines before it, then goes round the whole loop
+            const float t = topo == tCascade ? (cum + T) + (float) (k - 1) * total : (float) k * T;
+            const float x = nowX + t * pxPerMs;
+            if (x > in.getRight() - 4.0f) break;
+            const float a = gainOf (topo == tCascade ? k - 1 : k);
+            if (a < 0.02f) break;
+            const int nk = topo == tCascade ? k - 1 + i + 1 : k;
+            float y = cy - juce::jlimit (-1.0f, 1.0f, (float) nk * pitch / 30.0f) * laneH * 0.42f;
+            if (topo == tPingPong) y += (k % 2 ? -1.0f : 1.0f) * laneH * 0.12f;
+            if (topo == tAdrift) y += std::sin (t * 0.0021f + (float) i * 2.1f + this->t * 0.5f) * laneH * 0.1f;
+            const auto c = (pitch == 0.0f && typed.getParam (pMode) < 1.5f) ? lane.interpolatedWith (kNote[0], 0.25f * (float) k / 6.0f) : kNote[noteOf (nk)];
+            juce::Path p; p.startNewSubPath (prevX, prevY); p.cubicTo (0.5f * (prevX + x), prevY, 0.5f * (prevX + x), y, x, y);
+            g.setColour (c.withAlpha (0.2f * a)); g.strokePath (p, juce::PathStrokeType (5.0f));
+            g.setColour (c.withAlpha (0.85f * a)); g.strokePath (p, juce::PathStrokeType (1.4f));
+            const float gr = 4.0f + 7.0f * a;
+            juce::ColourGradient glow (c.withAlpha (juce::jmin (1.0f, 1.0f * a)), x, y, c.withAlpha (0.0f), x + gr * 1.8f, y, true);
+            g.setGradientFill (glow); g.fillEllipse (x - gr * 1.6f, y - gr * 1.6f, gr * 3.2f, gr * 3.2f);
+            // a pulse passing: the node flashes
+            float flash = 0.0f;
+            for (float age : pulses) flash = juce::jmax (flash, juce::jlimit (0.0f, 1.0f, 1.0f - std::abs (age * 1000.0f - t) / 90.0f));
+            g.setColour (juce::Colours::white.withAlpha (0.4f * a + 0.6f * flash * a)); g.fillEllipse (x - 2.5f - 2.0f * flash, y - 2.5f - 2.0f * flash, 5.0f + 4.0f * flash, 5.0f + 4.0f * flash);
+            if (revAmt > 0.05f)
+            {
+                // a reversed grain: a saw that leans backwards
+                const float h = 6.0f * revAmt;
+                juce::Path s; s.startNewSubPath (x + 7.0f, y - h); s.lineTo (x + 7.0f, y + h); s.lineTo (x + 12.0f, y - h);
+                g.setColour (c.withAlpha (0.8f * a * revAmt)); g.strokePath (s, juce::PathStrokeType (1.1f));
+            }
+            prevX = x; prevY = y;
+        }
+        cum += T;
+    }
+    // a moving cursor for every sound you played
+    for (float age : pulses)
+    {
+        const float x = nowX + age * 1000.0f * pxPerMs;
+        if (x < in.getRight()) { g.setColour (kLit.withAlpha (0.35f)); g.drawLine (x, in.getY(), x, in.getBottom(), 1.0f); }
+    }
 }
