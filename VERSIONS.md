@@ -90,7 +90,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Delve | 1.1.1 |
 | | | Prism | 2.6.0 |
 | | | Vane | 1.2.1 |
-| | | Chantry | 1.5.0 |
+| | | Chantry | 1.5.1 |
 | | | Reckoner | 1.2.1 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
@@ -104,6 +104,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Chantry 1.5.1: CRT artifacts on the screens (2026-12-01; drawn on Linux, the motion not seen running)
+- HW is not offered in Chantry any more (the code stays in `SkConsole.h` for a plugin that sets `hwOffered`). In DARK the screens get heavy scanlines (every 3 px) and animated artifacts: a soft bright band rolling down every 5.5 s, a breathing brightness, a little speckle, and every 6 to 10 s (a different time on each screen) a glitch of about 0.2 s: the picture jumps sideways and one band tears. Opt-in (`sk::con::crt`, Chantry only); the other plugins look as before.
 
 ### Chantry 1.5.0: a third look, HARDWARE (2026-12-01; drawn on Linux; not heard)
 - The skin key now cycles LIGHT, DARK and HW. HW is the pale mixer from the mockup (shell A) with everything Chantry already has: pale brushed panels with silver screws, black rubber knobs with a white notch and a tick ring, black keys that light amber, black wells, and the CRT screens (scanlines, vignette) keeping their spectrum, bars, eye, prompt and cracks. It is drawn on top of the dark mode in `SkConsole.h` (`hw`, `applyMode`), and only a plugin that sets `sk::con::hwOffered` gets it (Chantry only; Vane and Reckoner are unchanged). The choice is kept with the session (`skinMode`).
