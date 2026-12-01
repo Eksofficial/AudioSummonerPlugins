@@ -6,6 +6,9 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "Grimoire.h"
 #include "SkTactile.h"
+#include <algorithm>
+#include <cmath>
+#include <vector>
 
 namespace sk::slate
 {
@@ -28,6 +31,82 @@ namespace sk::slate
         diamond (x0 + len + 4.0f, y1 - th * 0.5f); diamond (x1 - len - 4.0f, y1 - th * 0.5f);
     }
 
+    //==========================================================================
+    // The haunting (DARK only). Everything here is slow, rare and quiet: a heartbeat in the glow, rust that runs, a prompt that types a word that is not there,
+    // an eye in the hexagon, hairline cracks when a signal clips. The editors call tick() from their timers and draw with the helpers below.
+    struct Haunt
+    {
+        double born = 0.0, nextWhisper = 0.0, whisperAt = -1.0e9, nextFlicker = 0.0, flickerAt = -1.0e9, nextBlink = 0.0, blinkAt = -1.0e9, lastCrack = -1.0e9, lastTick = 0.0;
+        float level = 0.0f, eye = 0.0f, beatPhase = 0.0f;
+        int whisperIx = 0, flickerIx = 0;
+        juce::Random rnd;
+        struct Crack { float x, y, ang; int seed; double born; };
+        std::vector<Crack> cracks;
+
+        static double now() { return juce::Time::getMillisecondCounterHiRes() * 0.001; }
+        void open()
+        {
+            const double t = now();
+            born = lastTick = t; nextWhisper = t + 45.0 + 45.0 * rnd.nextDouble(); nextFlicker = t + 20.0 + 25.0 * rnd.nextDouble(); nextBlink = t + 5.0;
+            whisperAt = flickerAt = blinkAt = lastCrack = -1.0e9; level = eye = 0.0f; cracks.clear();
+        }
+        double age() const { return now() - born; }
+
+        // call about 30 times a second with how loud the plugin is (0..1) and whether it clipped
+        void tick (float lvl, bool clipped)
+        {
+            const double t = now(), dt = juce::jlimit (0.0, 0.2, t - lastTick); lastTick = t;
+            level += (juce::jlimit (0.0f, 1.0f, lvl) - level) * (float) (1.0 - std::exp (-dt / 0.25));
+            const float want = level > 0.015f ? 1.0f : 0.0f;                                   // the eye opens while there is sound, slowly
+            eye += (want - eye) * (float) (1.0 - std::exp (-dt / (want > eye ? 0.6 : 1.5)));
+            beatPhase = (float) std::fmod ((double) beatPhase + dt / 1.25, 1.0);                // 48 beats a minute
+            if (t > nextWhisper) { whisperAt = t; whisperIx = rnd.nextInt (8); nextWhisper = t + 60.0 + 70.0 * rnd.nextDouble(); }
+            if (t > nextFlicker) { flickerAt = t; flickerIx = rnd.nextInt (64); nextFlicker = t + 30.0 + 40.0 * rnd.nextDouble(); }
+            if (t > nextBlink) { blinkAt = t; nextBlink = t + 6.0 + 8.0 * rnd.nextDouble(); }
+            if (clipped && t - lastCrack > 6.0)
+            {
+                lastCrack = t;
+                if (cracks.size() >= 3) cracks.erase (cracks.begin());
+                const int side = rnd.nextInt (4); const float u = 0.15f + 0.7f * rnd.nextFloat();
+                Crack c { side == 1 ? 1.0f : (side == 3 ? 0.0f : u), side == 0 ? 0.0f : (side == 2 ? 1.0f : u), 0.0f, rnd.nextInt (100000), t };
+                c.ang = std::atan2 (0.5f - c.y, 0.5f - c.x) + (rnd.nextFloat() - 0.5f) * 0.9f;
+                cracks.push_back (c);
+            }
+            cracks.erase (std::remove_if (cracks.begin(), cracks.end(), [t] (const Crack& c) { return t - c.born > 32.0; }), cracks.end());
+        }
+
+        // the lub-dub, 0..1
+        float beat() const
+        {
+            const float p = beatPhase;
+            return std::exp (-std::pow ((p - 0.04f) / 0.05f, 2.0f)) + 0.6f * std::exp (-std::pow ((p - 0.26f) / 0.06f, 2.0f));
+        }
+        // how strong the ember of the window is now: a beat while it is quiet, the level while it plays
+        float glow() const { return juce::jlimit (0.0f, 1.0f, 0.5f * level + 0.14f * (1.0f - juce::jmin (1.0f, level * 6.0f)) * beat()); }
+
+        // the word the prompt is typing now ("" when it is idle): types, holds, then deletes
+        juce::String prompt() const
+        {
+            static const char* const w[8] = { "IT IS LISTENING", "IT KNOWS YOUR NAME", "WHO IS IN THE SIGNAL", "THE ROOM IS NOT EMPTY", "LET IT IN", "IT WAS HERE BEFORE THE TRACK", "DO NOT MUTE IT", "ONE MORE PASS" };
+            const juce::String word = w[whisperIx & 7];
+            const double t = now() - whisperAt, typeT = word.length() / 7.0, holdT = 2.6, delT = word.length() / 16.0;
+            if (t < 0.0 || t > typeT + holdT + delT) return {};
+            if (t < typeT) return word.substring (0, (int) (t * 7.0));
+            if (t < typeT + holdT) return word;
+            return word.substring (0, juce::jmax (0, word.length() - (int) ((t - typeT - holdT) * 16.0)));
+        }
+        // 0 or the index of the letter that is a rune just now (a flicker of a fifth of a second)
+        int flicker (int len) const { const double t = now() - flickerAt; return (t >= 0.0 && t < 0.22 && len > 0) ? flickerIx % len : -1; }
+        // the eye: how open (0 to 1), after the blinks
+        float eyeOpen() const
+        {
+            const double t = now() - blinkAt; float o = eye;
+            if (t >= 0.0 && t < 0.28) o *= (float) std::abs (t - 0.14) / 0.14f;
+            return o;
+        }
+    };
+    inline Haunt& haunt() { static Haunt h; return h; }
+
     // a nail: a dark iron head hammered in, a hard little shadow, a glint and a thread of rust running down from it (the seed turns the hammering a little)
     inline void nail (juce::Graphics& g, juce::Point<float> c, float r, int seed)
     {
@@ -40,8 +119,10 @@ namespace sk::slate
         g.setColour (juce::Colour (0xff3a3d44)); g.drawEllipse (c.x - r * 0.62f, c.y - r * 0.62f, r * 1.24f, r * 1.24f, 0.8f);
         g.setColour (juce::Colours::white.withAlpha (0.38f)); g.fillEllipse (c.x - r * 0.5f + tilt, c.y - r * 0.55f, r * 0.45f, r * 0.3f);
         // rust: a short, faint streak below, off to one side
-        juce::ColourGradient rust (ember.withAlpha (0.35f), c.x, c.y + r, ember.withAlpha (0.0f), c.x, c.y + r + 9.0f + (float) (seed % 4) * 2.0f, false);
-        g.setGradientFill (rust); g.fillRect (c.x - 0.7f + tilt * 3.0f, c.y + r * 0.6f, 1.4f, 10.0f + (float) (seed % 4) * 2.0f);
+        // it seeps: each thread runs a little further the longer the window has been open (about a pixel every five seconds, to 34 more)
+        const float len = 10.0f + (float) (seed % 4) * 2.0f + juce::jmin (34.0f, (float) haunt().age() * (0.12f + 0.04f * (float) (seed % 5)));
+        juce::ColourGradient rust (ember.withAlpha (0.35f), c.x, c.y + r, ember.withAlpha (0.0f), c.x, c.y + r + len, false);
+        g.setGradientFill (rust); g.fillRect (c.x - 0.7f + tilt * 3.0f, c.y + r * 0.6f, 1.4f, len);
     }
     inline void nails (juce::Graphics& g, juce::Rectangle<float> r, float inset, float radius, int seed)
     {
@@ -64,11 +145,13 @@ namespace sk::slate
     {
         g.setColour (bg); g.fillRect (b);
         const auto t = ember.darker (0.7f);
-        juce::ColourGradient wash (t.withAlpha (0.0f), 0.0f, b.getY(), t.withAlpha (0.40f), 0.0f, b.getBottom(), false);
+        const float a = 0.40f + 0.30f * haunt().glow();                                      // the glow breathes: a heartbeat when it is quiet, the level when it plays
+        juce::ColourGradient wash (t.withAlpha (0.0f), 0.0f, b.getY(), t.withAlpha (juce::jmin (0.8f, a)), 0.0f, b.getBottom(), false);
         wash.addColour (0.42, t.withAlpha (0.0f));
         g.setGradientFill (wash); g.fillRect (b);
-        nails (g, b, 12.0f, 5.0f, 11);
     }
+    // the window's own nails (drawn with the panels, which are cached)
+    inline void windowNails (juce::Graphics& g, juce::Rectangle<float> b) { nails (g, b, 12.0f, 5.0f, 11); }
 
     // a panel: charcoal, a soft shadow, a faint rim, a nail in each corner and a rune at the top
     inline void panel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 10.0f)
@@ -88,6 +171,70 @@ namespace sk::slate
         g.setColour (well); g.fillRoundedRectangle (r, rad);
         g.setColour (juce::Colours::black.withAlpha (0.35f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
         g.setColour (juce::Colours::white.withAlpha (0.05f)); g.drawRoundedRectangle (r.reduced (1.5f), rad - 1.0f, 1.0f);
+    }
+
+    // an eye in the hexagon: an almond, an ember iris and a slit pupil. look is where it looks, -1..1 each way
+    inline void eye (juce::Graphics& g, juce::Point<float> c, float w, float open, juce::Point<float> look)
+    {
+        const float h = w * 0.30f * open;
+        if (open < 0.03f) { g.setColour (ember.withAlpha (0.35f)); g.drawLine (c.x - w * 0.5f, c.y, c.x + w * 0.5f, c.y, 1.0f); return; }
+        juce::Path a; a.startNewSubPath (c.x - w * 0.5f, c.y);
+        a.quadraticTo (c.x, c.y - h * 2.0f, c.x + w * 0.5f, c.y); a.quadraticTo (c.x, c.y + h * 2.0f, c.x - w * 0.5f, c.y); a.closeSubPath();
+        g.setColour (juce::Colours::black.withAlpha (0.75f)); g.fillPath (a);
+        {
+            juce::Graphics::ScopedSaveState keep (g);
+            g.reduceClipRegion (a);
+            const float ir = juce::jmin (h * 1.15f, w * 0.17f), ix = c.x + look.x * w * 0.16f, iy = c.y + look.y * h * 0.5f;
+            g.setGradientFill (juce::ColourGradient (emberHi, ix, iy, ember.darker (0.5f), ix + ir, iy + ir, true));
+            g.fillEllipse (ix - ir, iy - ir, ir * 2.0f, ir * 2.0f);
+            g.setColour (juce::Colours::black); g.fillEllipse (ix - ir * 0.22f, iy - ir * 0.8f, ir * 0.44f, ir * 1.6f);
+        }
+        g.setColour (ember.withAlpha (0.85f)); g.strokePath (a, juce::PathStrokeType (1.0f));
+    }
+
+    // hairline cracks across a screen (r), growing from an edge, healing over half a minute
+    inline void cracks (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        const double t = Haunt::now();
+        for (const auto& c : haunt().cracks)
+        {
+            const double age = t - c.born;
+            const float grow = (float) juce::jlimit (0.0, 1.0, age / 0.5), fade = age < 5.0 ? 1.0f : (float) juce::jmax (0.0, 1.0 - (age - 5.0) / 25.0);
+            if (fade <= 0.01f) continue;
+            juce::Random rn (c.seed);
+            const float step = juce::jmin (r.getWidth(), r.getHeight()) * 0.07f;
+            struct Tip { juce::Point<float> p; float a; int left; };
+            std::vector<Tip> tips { { { r.getX() + c.x * r.getWidth(), r.getY() + c.y * r.getHeight() }, c.ang, 12 } };
+            juce::Path path; int seg = 0; const int maxSeg = (int) (grow * 30.0f);
+            while (! tips.empty() && seg < maxSeg)
+            {
+                auto tp = tips.back(); tips.pop_back();
+                path.startNewSubPath (tp.p);
+                for (; tp.left > 0 && seg < maxSeg; --tp.left, ++seg)
+                {
+                    tp.a += (rn.nextFloat() - 0.5f) * 0.9f;
+                    tp.p += juce::Point<float> (std::cos (tp.a), std::sin (tp.a)) * step * (0.6f + 0.8f * rn.nextFloat());
+                    path.lineTo (tp.p);
+                    if (rn.nextFloat() < 0.22f && tips.size() < 4) tips.push_back ({ tp.p, tp.a + (rn.nextBool() ? 0.8f : -0.8f), tp.left / 2 });
+                }
+            }
+            g.setColour (ember.withAlpha (0.16f * fade)); g.strokePath (path, juce::PathStrokeType (1.0f), juce::AffineTransform::translation (0.8f, 0.8f));
+            g.setColour (ink.withAlpha (0.26f * fade)); g.strokePath (path, juce::PathStrokeType (0.8f));
+        }
+    }
+
+    // a heading in which one letter turns into a rune for a moment (call right after drawing the text): `at` is the text's left edge and baseline box
+    inline void flickerRune (juce::Graphics& g, const juce::Font& f, const juce::String& text, juce::Rectangle<float> box, juce::Colour screenCol)
+    {
+        const int ix = haunt().flicker (text.length());
+        if (ix < 0 || text[ix] == ' ' || text[ix] == '>' ) return;
+        const float x0 = box.getX() + f.getStringWidthFloat (text.substring (0, ix)), cw = f.getStringWidthFloat (text.substring (ix, ix + 1));
+        const juce::Rectangle<float> cell (x0, box.getCentreY() - f.getHeight() * 0.5f, cw, f.getHeight());
+        g.setColour (screenCol); g.fillRect (cell);
+        g.setColour (ember.withAlpha (0.9f));
+        auto p = tactile::runePath (ix, juce::jmin (1.0f, cell.getHeight() / 11.0f));
+        p.applyTransform (juce::AffineTransform::translation (cell.getCentreX(), cell.getCentreY()));
+        g.strokePath (p, juce::PathStrokeType (1.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
     // a key: charcoal, a hairline rim; lit it takes the colour and a glow

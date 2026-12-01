@@ -76,6 +76,25 @@ namespace pcon
         prm->beginChangeGesture(); setNorm (norm() + (w.deltaY > 0 ? 0.03f : -0.03f)); prm->endChangeGesture();
     }
 
+    void Dial::timerCallback()
+    {
+        const float dt = 0.04f;
+        for (auto& r : runes) r.t += dt;
+        runes.erase (std::remove_if (runes.begin(), runes.end(), [] (const Rune& r) { return r.t >= r.life; }), runes.end());
+        if (atMax && darkSkin)
+        {
+            spawnIn -= dt;
+            if (spawnIn <= 0.0f && runes.size() < 3)
+            {
+                static juce::Random rnd;
+                runes.push_back ({ 0.0f, 1.4f + 0.8f * rnd.nextFloat(), rnd.nextFloat() * 2.0f - 0.6f, rnd.nextInt (12) });
+                spawnIn = 0.5f + 0.5f * rnd.nextFloat();
+            }
+        }
+        if (runes.empty() && ! atMax) stopTimer();
+        repaint();
+    }
+
     void Dial::paint (juce::Graphics& g)
     {
         const auto b = getLocalBounds().toFloat();
@@ -116,6 +135,19 @@ namespace pcon
         }
 
         caption (g, label.toUpperCase(), { 0.0f, kb.getBottom() + 1.0f, b.getWidth(), labelH }, kInk, juce::Justification::centred);
+        if (darkSkin)
+        {
+            // a small rune before the name, and runes rising off the dial when it is at its maximum
+            const float lw = sk::slate::font (9.5f).withExtraKerningFactor (0.1f).getStringWidthFloat (label.toUpperCase());
+            const float rx = b.getCentreX() - lw * 0.5f - 7.0f;
+            if (rx > 3.0f) sk::slate::rune (g, { rx, kb.getBottom() + 1.0f + labelH * 0.5f }, (int) label.hashCode() & 0x7fffffff, 0.45f, sk::slate::ember.withAlpha (0.6f));
+            const auto tip = juce::Point<float> (cx + std::sin (juce::degreesToRadians (135.0f)) * R * 0.95f, cy - std::cos (juce::degreesToRadians (135.0f)) * R * 0.95f);
+            for (const auto& ru : runes)
+            {
+                const float u = ru.t / ru.life;
+                sk::slate::rune (g, { tip.x + ru.dx * u * 9.0f, tip.y - u * 20.0f }, ru.glyph, 0.55f, sk::slate::emberHi.withAlpha (0.7f * std::sin (juce::MathConstants<float>::pi * u)));
+            }
+        }
         const float vw = juce::jmin (b.getWidth(), 66.0f);
         const juce::Rectangle<float> vr (b.getCentreX() - vw * 0.5f, b.getBottom() - valueH, vw, valueH);
         g.setColour (kScreen); g.fillRoundedRectangle (vr, 3.0f);
@@ -227,6 +259,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     skinKey.onClick = [this]
     {
         applySkin (! darkSkin);
+        sk::slate::haunt().open(); panelCache = {};
         typed.state->state.setProperty ("darkSkin", darkSkin, nullptr);
         skinKey.text = darkSkin ? "LIGHT" : "DARK";
         repaint();
@@ -240,7 +273,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     addAndMakeVisible (helpButton);
 
     // ---- the screens
-    mainScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLanes (g, r); };
+    mainScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLanes (g, r); if (darkSkin) sk::slate::cracks (g, r); };
     statusScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); };
     hexScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); };
     timesScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLineTimes (g, r); };
@@ -294,6 +327,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
         for (int i = 0; i < 6; ++i) dial (ps[i], nm[i], { 462 + (i % 4) * 104, 388 + (i / 4) * 100, 100, 94 });
         chainScreen.setBounds (462 + 2 * 104, 388 + 100 + 2, 204, 88);
     }
+    sk::slate::haunt().open();
     startTimerHz (30);
 }
 
@@ -320,6 +354,11 @@ void PrismConsole::timerCallback()
 {
     if (typed.copyView (view)) haveView = true;
     t += 1.0f / 30.0f;
+    if (pcon::darkSkin)                                                      // the haunting: the glow, the eye, the cracks (about 15 repaints a second)
+    {
+        sk::slate::haunt().tick (haveView ? juce::jmax (view.inLevel, view.wetLevel) : 0.0f, haveView && view.wetLevel >= 0.98f);
+        if ((++hauntTick & 1) == 0) repaint();
+    }
     blink = (blink + 1) % 30;
     inSm += (view.inLevel - inSm) * 0.35f;
     if (lastHits >= 0 && view.hits != lastHits) pulses.push_back (0.0f);
@@ -339,21 +378,38 @@ void PrismConsole::paint (juce::Graphics& g)
 {
     using namespace pcon;
     const auto b = getLocalBounds().toFloat();
-    if (darkSkin) sk::slate::backdrop (g, b);
+    auto panels = [] (juce::Graphics& gg)
+    {
+        cream (gg, { 20, 14, 860, 40 });
+        cream (gg, { 20, 64, 262, 118 });
+        cream (gg, { 20, 190, 262, 162 });
+        cream (gg, { 290, 64, 430, 232 });
+        cream (gg, { 290, 304, 430, 48 });
+        cream (gg, { 728, 64, 152, 140 });
+        well (gg, { 728, 212, 152, 140 });
+        cream (gg, { 20, 362, 424, 230 });
+        cream (gg, { 452, 362, 428, 230 });
+    };
+    if (darkSkin)
+    {
+        sk::slate::backdrop (g, b);
+        const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+        const double nowS = sk::slate::Haunt::now();
+        if (! panelCache.isValid() || panelCache.getWidth() != (int) std::ceil (b.getWidth() * sc) || nowS - panelCacheAt > 20.0)
+        {
+            panelCache = juce::Image (juce::Image::ARGB, (int) std::ceil (b.getWidth() * sc), (int) std::ceil (b.getHeight() * sc), true);
+            juce::Graphics ig (panelCache); ig.addTransform (juce::AffineTransform::scale (sc));
+            panels (ig); sk::slate::windowNails (ig, b);
+            panelCacheAt = nowS;
+        }
+        g.drawImage (panelCache, b);
+    }
     else
     {
         g.setGradientFill (juce::ColourGradient (kBack.brighter (0.08f), b.getCentreX(), 0.0f, kBack.darker (0.4f), b.getCentreX(), b.getBottom(), false));
         g.fillRect (b);
+        panels (g);
     }
-    cream (g, { 20, 14, 860, 40 });
-    cream (g, { 20, 64, 262, 118 });
-    cream (g, { 20, 190, 262, 162 });
-    cream (g, { 290, 64, 430, 232 });
-    cream (g, { 290, 304, 430, 48 });
-    cream (g, { 728, 64, 152, 140 });
-    well (g, { 728, 212, 152, 140 });
-    cream (g, { 20, 362, 424, 230 });
-    cream (g, { 452, 362, 428, 230 });
     caption (g, "TIMING", { 34, 224, 100, 12 }, kInk);
     caption (g, "BLEND", { 740, 215, 100, 12 }, kInk);
     caption (g, "LINES", { 740, 305, 100, 12 }, kInk);
@@ -382,7 +438,18 @@ void PrismConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
     };
     for (int i = 0; i < lines.size(); ++i)
         g.drawText (lines[i], r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * (float) i).withHeight (16.0f), juce::Justification::centredLeft, false);
-    if (blink < 18) { g.setColour (kTextDim); g.fillRect (r.getX() + 14.0f, r.getY() + 36.0f + 16.0f * 3.0f + 3.0f, 7.0f, 11.0f); }
+    float cx = r.getX() + 14.0f;
+    if (darkSkin)                                                      // now and then the prompt types a line nobody sent
+    {
+        const juce::String w = sk::slate::haunt().prompt();
+        if (w.isNotEmpty())
+        {
+            const juce::String tx = ">> " + w; g.setColour (kText); g.setFont (mono (10.5f, false));
+            g.drawText (tx, r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * 3.0f).withHeight (16.0f), juce::Justification::centredLeft, true);
+            cx += g.getCurrentFont().getStringWidthFloat (tx) + 3.0f;
+        }
+    }
+    if (blink < 18) { g.setColour (kTextDim); g.fillRect (cx, r.getY() + 36.0f + 16.0f * 3.0f + 3.0f, 7.0f, 11.0f); }
 }
 
 void PrismConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
@@ -401,6 +468,18 @@ void PrismConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
     hex.closeSubPath();
     g.setColour (kText); g.strokePath (hex, juce::PathStrokeType (2.0f, juce::PathStrokeType::mitered));
     g.setFont (mono (20.0f)); g.drawText (juce::String (md + 1).paddedLeft ('0', 2), juce::Rectangle<float> (c.x - 30.0f, c.y - 14.0f, 60.0f, 28.0f), juce::Justification::centred, false);
+    if (darkSkin)                                                      // an eye over the number: shut while it is quiet, open while it works; it looks away from the mouse
+    {
+        const auto ec = juce::Point<float> (c.x, c.y - R * 0.66f);
+        juce::Point<float> look (std::sin ((float) sk::slate::haunt().age() * 0.35f) * 0.3f, 0.0f);
+        const auto m = hexScreen.getMouseXYRelative().toFloat() - juce::Point<float> (1.5f, 1.5f);
+        if (hexScreen.getLocalBounds().expanded (30).contains (m.toInt()))
+        {
+            const auto d = m - ec; const float len = std::max (1.0f, std::sqrt (d.x * d.x + d.y * d.y));
+            look = { -d.x / len, -d.y / len };
+        }
+        sk::slate::eye (g, ec, R * 0.8f, sk::slate::haunt().eyeOpen(), look);
+    }
 }
 
 void PrismConsole::drawLineTimes (juce::Graphics& g, juce::Rectangle<float> r)
@@ -460,6 +539,11 @@ void PrismConsole::drawLanes (juce::Graphics& g, juce::Rectangle<float> scr)
     g.setColour (kText); g.setFont (mono (11.0f));
     g.drawText (">> " + juce::String (kTopologyNames[juce::jlimit (0, 3, topo)]).toUpperCase() + " . " + juce::String (kModeNames[juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMode)))]).toUpperCase(),
                 scr.withHeight (26.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    if (darkSkin)
+    {
+        const auto ttl = ">> " + juce::String (kTopologyNames[juce::jlimit (0, 3, topo)]).toUpperCase() + " . " + juce::String (kModeNames[juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMode)))]).toUpperCase();
+        sk::slate::flickerRune (g, mono (11.0f), ttl, scr.withHeight (26.0f).reduced (12.0f, 0.0f), kScreen);
+    }
     const int pi = (int) std::lround ((double) pitch);
     g.setColour (kTextDim); g.setFont (mono (9.5f));
     g.drawText ((frozen ? juce::String ("HELD") : (pi == 0 && typed.getParam (pMode) < 1.5f ? juce::String ("PLAIN") : (pitch > 0 ? "+" : "") + juce::String (pitch, 1) + " ST PER REPEAT"))

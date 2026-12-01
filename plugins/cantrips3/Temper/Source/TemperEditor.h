@@ -78,18 +78,24 @@ namespace tcon
 
     //==========================================================================
     // A grey knob on a printed scale, with its name and a small value window. Drag up and down; double-click resets; the wheel steps.
-    class Dial : public juce::Component, public juce::SettableTooltipClient
+    class Dial : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
     {
     public:
         Dial (sk::SkProcessorBase& p, int idx, juce::String label);
+        ~Dial() override { stopTimer(); }
         void paint (juce::Graphics& g) override;
         void mouseDown (const juce::MouseEvent& e) override;
         void mouseDrag (const juce::MouseEvent& e) override;
         void mouseUp (const juce::MouseEvent&) override;
         void mouseDoubleClick (const juce::MouseEvent&) override;
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
-        void refresh() { const float v = proc.getParam (index); if (v != lastValue) { lastValue = v; repaint(); } }
+        void refresh() { const float v = proc.getParam (index); if (v != lastValue) { lastValue = v; repaint(); atMax = darkSkin && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); } }
     private:
+        void timerCallback() override;
+        struct Rune { float t, life, dx; int glyph; };
+        std::vector<Rune> runes;
+        bool atMax = false;
+        float spawnIn = 0.0f;
         float norm() const;
         void setNorm (float n);
         sk::SkProcessorBase& proc;
@@ -170,6 +176,7 @@ private:
     sk::help::Button helpButton;
 
     tpr::Dsp::View view {};
+    juce::Image panelCache; double panelCacheAt = 0.0; int hauntTick = 0;
     bool haveView = false, dropping = false;
     int lastCaptures = -1, msgTicks = 0, blink = 0;
     juce::String msg;

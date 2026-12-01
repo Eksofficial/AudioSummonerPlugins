@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.4.2 |
+| | | Temper | 2.5.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.0.2 |
+| | | Prism | 2.1.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -101,6 +101,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Temper 2.5.0 and Prism 2.1.0: the DARK key is haunted (2026-12-01; compiled and drawn on Linux; the motion not seen running)
+- In DARK only (LIGHT is untouched), slow, rare and quiet: **the glow breathes**: the ember wash behind the panels beats like a slow heart (48 a minute) while the plugin is quiet and follows the level while it plays. **Rust seeps**: the thread under every nail runs about a pixel every five to eight seconds, to 34 pixels more, and starts again when the window is opened. **An eye** over the number in the hexagon: shut to a line while there is no sound, it opens slowly when there is, blinks every six to fourteen seconds, wanders a little, and looks away from the mouse when the mouse is near the hexagon. **The prompt**: every one to two minutes the cursor in the status screen types a line nobody sent (IT IS LISTENING, WHO IS IN THE SIGNAL, LET IT IN, ...), holds it for two and a half seconds and deletes it; about every half minute one letter of the main screen's heading is a rune for a fifth of a second. **Runes**: a small rune before every dial's name, and runes rise off a dial that is at its maximum. **Cracks**: when the output reaches 0.98 (Temper) or the wet level does (Prism), a hairline crack grows from the edge of the main screen in half a second, stays five seconds and heals over twenty-five; at most three, at least six seconds apart, drawn faint
+- How: `SkSlate.h` (`Haunt`, `eye`, `cracks`, `flickerRune`, nail rust) and the editors' timers; the window repaints about fifteen times a second in DARK (3 % of a core in the offline run, as in LIGHT), the panels and nails are kept in an image and redrawn every 20 s for the rust. A screenshot tool setting: `SHOT_SET=name=value` sets a state attribute before the window opens (SHOT_SET=darkSkin=1)
 
 ### Temper 2.4.2 and Prism 2.0.2: nails instead of gilt corners in DARK (2026-12-01; compiled and drawn on Linux)
 - In DARK the orange corner brackets are gone. Each panel keeps its four corner fixings, now as hammered iron nails (a dark head with a bevel, a glint, a hard shadow and a thread of rust running down), and the window has a bigger one in each corner. LIGHT keeps its screws. `SkSlate.h`

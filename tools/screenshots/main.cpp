@@ -473,6 +473,17 @@ int main (int argc, char** argv)
         }
         if (argc > 4) suffix = juce::String ("_") + argv[4];
     }
+    if (const char* sk = std::getenv ("SHOT_SET"))      // SHOT_SET=name=value: a state attribute set before the window opens (works with any mode, e.g. perf)
+    {
+        const auto kv = juce::StringArray::fromTokens (juce::String (sk), "=", "");
+        juce::MemoryBlock mb; p->getStateInformation (mb);
+        if (auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()))
+        {
+            xml->setAttribute (kv[0], kv[1]);
+            juce::MemoryBlock nb; juce::AudioProcessor::copyXmlToBinary (*xml, nb);
+            p->setStateInformation (nb.getData(), (int) nb.getSize());
+        }
+    }
     // third argument "allmax": every continuous parameter at its maximum before the window opens (to see what a dial at 100 does); the file is <Name>_allmax.png
     if (argc > 3 && juce::String (argv[3]) == "allmax")
     {
