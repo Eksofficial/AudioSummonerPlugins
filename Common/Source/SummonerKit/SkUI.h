@@ -2951,9 +2951,18 @@ namespace sk::ui
                 const auto tint = skc::softBackColour.getAlpha() > 0 ? skc::softBackColour : skc::grimoireAccent().accent.darker (0.65f);   // (the plugin's own colour, deepened, unless it names one)
                 // a merge of the two: the Book's colour lit from the top left corner, fading to slate, a very faint lattice
                 {
-                    // (the colour comes in from the top left corner as a lit diagonal, gone by 75 % across, 20 % darker)
-                    g.setGradientFill (juce::ColourGradient (skc::bg.interpolatedWith (tint, 0.6f).darker (0.2f), 0.0f, 0.0f, skc::bg, r.getWidth() * 0.75f, r.getHeight() * 0.75f, false));
+                    // an ember bed: the plugin's own deep colour pooled at the foot, a few sparks of it rising through the window (still: painted once)
+                    const float W = r.getWidth(), H = r.getHeight();
+                    auto h32 = [] (juce::uint32 x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; };
+                    g.setGradientFill (juce::ColourGradient (skc::bg, 0.0f, H * 0.35f, tint, 0.0f, H, false));
                     g.fillRect (r);
+                    for (int k = 0; k < 260; ++k)
+                    {
+                        const juce::uint32 q = h32 ((juce::uint32) k * 2654435761u);
+                        const float x = (float) (q % (juce::uint32) W), u = (float) (h32 (q) & 1023u) / 1023.0f, y = H - u * u * H * 0.95f, sz = 1.5f + (float) (h32 (q + 1u) % 30u) / 10.0f;
+                        g.setColour (tint.brighter (0.3f).withAlpha (0.045f)); g.fillEllipse (x - sz * 2.0f, y - sz * 2.0f, sz * 4.0f, sz * 4.0f);
+                        g.setColour (tint.brighter (0.9f).withAlpha (0.18f + 0.34f * (1.0f - u))); g.fillEllipse (x - sz * 0.5f, y - sz * 0.5f, sz, sz);
+                    }
                 }
                 g.setColour (tint.brighter (0.9f).withAlpha (0.025f));
                 for (float x = -r.getHeight(); x < r.getWidth(); x += 13.0f) { g.drawLine (x, 0.0f, x + r.getHeight(), r.getHeight(), 1.0f); g.drawLine (x + r.getHeight(), 0.0f, x, r.getHeight(), 1.0f); }
