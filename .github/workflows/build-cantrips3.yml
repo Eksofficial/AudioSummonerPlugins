@@ -72,6 +72,10 @@ on:
         description: 'Reach'
         type: boolean
         default: false
+      prism:
+        description: 'Prism'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -207,5 +211,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Reach
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  prism:
+    if: ${{ inputs.prism }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Prism
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

@@ -88,6 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
+| | | Prism | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -100,6 +101,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+### Prism 1.0.0: new (2026-12-01; engine tested offline on synthetic sound; the processor and window compiled with JUCE 8.0.6 and were drawn on Linux (1035 x 718); not built for a DAW; not heard)
+- **Prism** (`plugins/cantrips3/Prism`, free, a wide Hand, docs in `docs/CANTRIPS.md`): a delay that can also be a crystallizer. Time or a Note (tempo sync), Feedback, Pitch (+-24 st on every repeat), Crystal and Grain (reversed grains), Tone, Spread (ping-pong), Wobble, Duck, Freeze, Mix, Output, Ceiling; 15 parameters, 18 presets. The plate is a rainy night (from your picture): lanes of light that bend with the pitch, a "now" line, a pulse at the real speed of the repeats and lit piano keys. Tests `tests/t_prm.cpp`, 79 checks; about 110 x real time.
+- **Synthetic tests only; every setting and preset is a first guess; not heard.** To do: a DAW build, then audition (the Crystallizer and Shimmer presets on guitar, voice and drums; the grain shifter at +-12 and +-19; Duck on dialogue; Freeze as a pad) and tune from notes. In Build Set 4 by hand (77) and in `build-cantrips3.yml`. Not on the website schedule.
+
 - **Delve 1.1.1** (2026-12-01): the window compiled with JUCE 8.0.6 on the first try and was drawn on Linux (1035 x 718; the only layout notes are the usual one-pixel overlaps of each card's picture with its first row). Fixes from the picture: the drag chip no longer says RENDERING before anything was rendered (it reads DRAG OUT), two row labels no longer truncate (Shot level, Tempo). Still not built as a VST3 for a DAW and not heard; the map has not been used with a mouse.
 - **Delve 1.1.0** (2026-12-01): the chimes and the Toll pad use Bell of Silence's bell: eight inharmonic partials (a hum an octave under the strike note), each with its own decay (the highest die first), a felt roll-off on the high partials and a soft 3 ms strike, with the decay shortening for higher notes. Chimes are lower (150 to 900 Hz) and duller than before; the toll is 196 Hz like Bell of Silence's. Tested offline only; not heard.
 
