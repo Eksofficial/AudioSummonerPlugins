@@ -25,13 +25,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
-| Upmix71 | 1.10.1 | Castbound | 1.16.10 |
-| Matterize | 1.8.1 | Leviathan | 1.13.3 |
-| Warband | 1.10.1 | Loot | 2.5.3 |
-| Beastiary | 1.18.2 | Lich | 1.23.10 |
-| Siegecraft | 2.6.10 |  |  |
-| Haunt | 1.4.1 | Portal | 1.19.10 |
+| QuickSolo71 | 1.6.1 | Gauntlet | 1.16.13 |
+| Upmix71 | 1.11.0 | Castbound | 1.16.13 |
+| Matterize | 1.10.0 | Leviathan | 1.14.0 |
+| Warband | 1.12.1 | Loot | 2.5.3 |
+| Beastiary | 1.19.1 | Lich | 1.23.13 |
+| Siegecraft | 2.7.1 |  |  |
+| Haunt | 1.4.1 | Portal | 1.19.13 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
@@ -40,12 +40,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.6.3 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.10.3 |
-| Legion | 3.7.10 | Corruption | 1.11.3 |
+| Legion | 3.8.1 | Corruption | 1.12.0 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.14.10 | Ono | 1.10.3 |
-| Harbinger | 1.20.9 | Grindstone | 1.11.3 |
+| Liturgy | 1.14.13 | Ono | 1.10.3 |
+| Harbinger | 1.21.1 | Grindstone | 1.12.0 |
 | | | Tongues | 1.11.3 |
-| | | Ouroboros | 1.12.3 |
+| | | Ouroboros | 1.13.0 |
 | | | Farcall | 2.10.13 |
 | | | Penrose | 1.9.3 |
 | | | Changeling | 1.15.13 |
@@ -55,13 +55,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.12.3 |
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
-| | | Conflux | 1.19.4 |
+| | | Conflux | 1.20.0 |
 | | | Vessel | 1.25.12 |
 | | | Exorcist | 1.7.13 |
 | | | Herald | 1.5.13 |
 | | | Coven | 1.8.13 |
 | | | Masquerade | 1.11.13 |
-| | | Aether | 1.10.3 |
+| | | Aether | 1.10.4 |
 | | | Reaver | 1.11.13 |
 | | | Revenant | 1.9.3 |
 | | | Slumber | 0.14.13 |
@@ -81,21 +81,94 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 1.7.12 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 1.8.13 |
+| | | Cataclysm | 2.0.1 |
 | | | Orbit | 1.1.13 |
 | | | Gallows | 1.0.1 |
-| | | Conflagration | 0.10.0 |
+| | | Starchaser | 1.0.0 |
+| | | Horizon | 1.0.0 |
+| | | Reach | 1.0.0 |
+| | | Delve | 1.1.1 |
+| | | Prism | 2.0.0 |
+| | | Conflagration | 0.11.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.8.1 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.6.1 | | |
 | Masonry | 1.16.1 | | |
 | Hollow | 1.15.1 | | |
-| Pan71 | 1.9.1 | Sieve | 1.10.3 |
-| Conjure | 1.16.9 | | |
-| Scribe | 1.4.1 | | |
+| Pan71 | 1.9.2 | Sieve | 1.10.3 |
+| Conjure | 1.16.12 | | |
+| Scribe | 1.4.2 | | |
 
 ## Changelog
+### Cataclysm 2.0.0: reworked from a bass synth into a low-end and weight effect (2026-12-01; engine tested offline on synthetic sound (466 checks); the new window compiled with JUCE 8.0.6 and was drawn on Linux; not built for a DAW; not heard)
+- **The problem:** 1.x was a bass synthesizer (a pitch tracker and ten voices playing bass over the sound, a Cavern, a Slam) and every preset had Output at -9 dB, which turned the whole sound down (the dry included). It added low-end-like sounds on top of other sounds instead of adding weight to them.
+- **The rework:** an effect. Everything it adds is made from the sound's own low band, nothing above the low band is touched, Output is 0 dB in every preset. A Linkwitz-Riley split at Low Band Top (60 to 250 Hz); an octave divider for the **Sub** (a Schmitt trigger and a flip-flop on the sound's own lows, rounded by a 4-pole low-pass, following its pitch and level; 1, 2 or both octaves; a Sub Gate); **Harmonics** of the lows (a level-normalised rectifier and cubic, band-passed: the ear hears the missing fundamental); **Body** (a low shelf); **Punch** (the attack of the lows, from their own waveform); an optional **Drop** on hits; a low bus with **Dry Lows**, **Tight** (a compressor with make-up), **Saturation** and **Lows Mono**; a low-band-only true-peak limiter so the weight never takes the highs down (the highs are delayed the same 4 ms); **Solo Added**; a 12-band low-end analyser in the window. 24 parameters, 23 presets. 12 ms of latency (reported).
+- **Removed:** the ten voice Types, the pitch tracker, Note, Quantize, Fold, Glide, the follower and its curve, the filter, six distortions, Width, Cavern, Slam, Look-ahead, Detect, the hit-shape and trigger settings (a MAJOR change: 1.x sessions and presets do not load; the version was a paid product from 2026-11-24, so say so in the release note).
+- **The window** (wide Hand): the low end seen as twelve bands (in, added, taken), the part meters, Sub Octaves, LOWS MONO, SOLO ADDED, Amount, Output and six cards (THE SUB, HARMONICS, BODY AND PUNCH, THE LOW BUS, THE DROP, THE OUTPUT).
+- Tests `tests/t_cataclysm.cpp` (466 checks): see `docs/CATACLYSM.md`. **Synthetic sounds only; every level and preset is a first guess; not heard.** To do: a build and a DAW test, then audition on kicks, impacts, footsteps, doors, voices and a mix and tune from notes. Build Set 4 and `build-alternative.yml` already list it.
+
+### Matterize 1.10.0: Match Loudness (2026-12-01; tested offline on synthetic sound; the window compiled with JUCE 8.0.6 and was drawn on Linux; not built for a DAW; not heard)
+- A **MATCH** button beside DELTA (a host parameter, `match`, off by default; like Delta it is not a preset value, so presets leave it alone). With it on, the output is held at the loudness of your original: a K-weighted 400 ms measure of the original (lined up in time) and of what Matterize made, the output turned down to match over 0.25 s (and back up over 1 s). It only ever turns the output DOWN (by up to 24 dB) and never up, so it cannot push past the Ceiling; it holds still on silence; it adds no latency. The button shows how far it is turning the output down ("MATCH -6.1"). It sits before the Bypass crossfade, so Bypass and the plugin are then at the same loudness for an A/B. Push has no use while it is on. Off, the sound is bit for bit what it was (tested).
+- Test `tests/match_test.cpp` (83 checks): all 20 factory presets, 19 of which are louder than the input: with Match on every one lands within 1 LU of the input's loudness (the K-weighted level, 0.6 to 0.7 LU under it in the test), no peak is raised, the preset that is not louder is left alone, switching off makes no click, silence leaves the gain at 0 dB, off is bit for bit. **Synthetic program (a kick, a snare and a bed) only: how it behaves on a real mix, and on a single hit shorter than the 400 ms window, is untested; it is a listening aid for loops and mixes.**
+
+### Prism 2.0.0 (2026-12-01; engine tested offline on synthetic sound (101 checks); the window compiled with JUCE 8.0.6 and was drawn on Linux; not built for a DAW; not heard)
+- **Four lines, topologies, delay modes, a reverse that counts lines, an effect section, and Temper's look.** The engine is a four-line stereo delay (`Lines` 1 to 4, `Spacing` 0 to 100: line k is at Time x (1 + k x Spacing)). **Topology**: Single (every line echoes on its own), Ping Pong (the repeats jump sides), Cascade (each line feeds the next, the last feeds the first), Adrift (Single with each line's time and place slowly wandering). **Delay Mode**: Fade (a change of Time crossfades two reads: no pitch bend), Doppler (it glides: the pitch bends), Shimmer (an octave-up copy, or the Pitch you set, is added on every pass), De-Shimmer (the same, down). **Reverse** (was Crystal, 0 to 100) says how many of the lines are reversed: line k by clamp (Reverse x Lines - k, 0, 1). **The echo effects**, only on the echoes and on every pass of the loop (the dry sound is bit for bit unchanged): High Pass, Low Pass (these replace Tone), Saturation, Distortion, Bit Depth, Crush Rate. 24 parameters, 24 presets (six new: Cascade Staircase, Adrift Stars, Four Lines Reverse, Lo-Fi Tape, Broken Radio, Warm Saturated Echo).
+- **The window** is Temper's console: cream plastic, dark CRT screens, grey knobs, lit keycaps, with a status screen, a timing unit (Tempo Sync, Freeze, Note, Wobble, Duck), the lanes on the main screen (one lane for each line; every echo a node, higher or lower by the pitch it has stepped and coloured by its note; Cascade chains the lines; Ping Pong alternates; pulses run along at the real speed), the topology keys, a hexagon and four keys for the delay mode, Mix and Output, Lines 1 to 4, THE DELAY (Time, Spacing, Feedback, Pitch, Reverse, Grain, Spread and the times of the lines) and THE ECHO EFFECTS (six dials and the chain). A DARK / LIGHT key as in Temper. Not a Hand: no Hand frame.
+- Tests `tests/t_prm.cpp`, 101 checks: the earlier ones (timing, pitch, reversed chirps, ping-pong, freeze, duck, sync, every preset and 40 random settings at 100 % feedback) plus lines at the right times, Cascade walking through the lines, Adrift wandering 43 ms in 40 s, Fade (no bend) against Doppler (a 90 Hz bend), Shimmer and De-Shimmer carrying the octave, the low pass (-36 dB at 4 kHz), high pass (-40 dB at 200 Hz), saturation and distortion adding harmonics, bit crush leaving 3 values at 3 bits, the rate crush's images, and the dry sound unchanged by every effect. About 130 x real time. The kit's grain shifter puts a shifted tone within about 1.5 % of its pitch (889 Hz for an 880 Hz target): a choice, for low latency.
+- Changed: Crystal is now Reverse and Tone is gone (High Pass and Low Pass), so 1.0.0 sessions do not load the same (the version before any release: nothing shipped).
+- **Synthetic tests only; every setting and preset is a first guess; not heard.** To do: a build and a DAW test, then audition (the topologies on drums and guitar; Cascade and Adrift with four lines; Shimmer against a pad; the effects on a long feedback) and tune from notes.
+
+### Prism 1.0.0: new (2026-12-01; engine tested offline on synthetic sound; the processor and window compiled with JUCE 8.0.6 and were drawn on Linux (1035 x 718); not built for a DAW; not heard)
+- **Prism** (`plugins/cantrips3/Prism`, free, a wide Hand, docs in `docs/CANTRIPS.md`): a delay that can also be a crystallizer. Time or a Note (tempo sync), Feedback, Pitch (+-24 st on every repeat), Crystal and Grain (reversed grains), Tone, Spread (ping-pong), Wobble, Duck, Freeze, Mix, Output, Ceiling; 15 parameters, 18 presets. The plate is a rainy night (from your picture): lanes of light that bend with the pitch, a "now" line, a pulse at the real speed of the repeats and lit piano keys. Tests `tests/t_prm.cpp`, 79 checks; about 110 x real time.
+- **Synthetic tests only; every setting and preset is a first guess; not heard.** To do: a DAW build, then audition (the Crystallizer and Shimmer presets on guitar, voice and drums; the grain shifter at +-12 and +-19; Duck on dialogue; Freeze as a pad) and tune from notes. In Build Set 4 by hand (77) and in `build-cantrips3.yml`. Not on the website schedule.
+
+- **Delve 1.1.1** (2026-12-01): the window compiled with JUCE 8.0.6 on the first try and was drawn on Linux (1035 x 718; the only layout notes are the usual one-pixel overlaps of each card's picture with its first row). Fixes from the picture: the drag chip no longer says RENDERING before anything was rendered (it reads DRAG OUT), two row labels no longer truncate (Shot level, Tempo). Still not built as a VST3 for a DAW and not heard; the map has not been used with a mouse.
+- **Delve 1.1.0** (2026-12-01): the chimes and the Toll pad use Bell of Silence's bell: eight inharmonic partials (a hum an octave under the strike note), each with its own decay (the highest die first), a felt roll-off on the high partials and a soft 3 ms strike, with the decay shortening for higher notes. Chimes are lower (150 to 900 Hz) and duller than before; the toll is 196 Hz like Bell of Silence's. Tested offline only; not heard.
+
+### Delve 1.0.0: new (2026-12-01; engine tested offline on synthetic sound; the processor and window are NOT compiled (no JUCE here); not built for a DAW; not heard)
+- **Delve** (`plugins/alternative/Delve`, free, a wide Hand, docs in `docs/DELVE.md`): eight places to explore, all synthesized (no recordings): a drone, wind and sub bed that loops without a seam (every partial and every slow movement has a whole number of cycles in Loop Length), events (drips, creaks, knocks, whispers, scrapes, chimes, roars, metal), an enemy (breather, claws, growler, stalker, horde) that comes closer as tension builds, a heartbeat and unease with dread, combat (ducked bed, war drums on the loop grid, aftermath), travel between places (fade, door, stinger, cut) and eight one-shots. The plate is a map of the eight rooms (click one to go there); one page of cards for each place follows it. RENDER LOOPS and the drag chip give the place you are in as four loops of one length (calm, tense, combat, bed only) and the eight one-shots. Stereo, binaural, 5.1 and 7.1. 164 parameters (20 global, 18 for each place), 11 presets, Summoner Link on.
+- Tests `tests/t_dlv.cpp`, 251 checks: every preset and place finite and below 0 dBFS, every kind's bed within 1.5 dB of -24 dBFS over a loop, exact loops (pass 2 and 3 differ by 6e-8; the seam step is below the largest step inside), tension adds low end and highs and brings the enemy, the rise and fall times, combat ducks and adds drums that follow the tempo, the aftermath silences the enemy, no click in a move (Fade, Door, Stinger, Cut), the one-shots end, seeds repeat, every layout, a fuzz of 40 random settings, the exports, and about 25 to 30 x real time at the worst case (combat, a horde, a 40 s loop, during a move). A copy of the engine (Lock Randomness) was found reading freed memory and fixed (the pointers are rebound every sample).
+- **Numbers from synthetic tests only: every level, rate, threshold and preset is a first guess, and the sounds themselves have not been heard.** To do: a first build (send compile errors in one batch), then audition (the drone and wind per kind, the heartbeat and unease against dread, the enemy per type, the war drums, the doors, the one-shots; whether the events sound like what they are called) and tune from notes. In Build Set 4 by hand (76) and in `build-alternative.yml`. Not on the website schedule.
+
+### Starchaser 1.0.0, Horizon 1.0.0 and Reach 1.0.0: new (2026-11-30; engines tested offline on synthetic sounds; the processors and windows compiled with JUCE 8.0.6 and drawn on Linux with sound loaded (a scratch harness, not in the repo); not built as VST3 for a DAW; not heard)
+- **Starchaser** (`plugins/cantrips3/Starchaser`, free, a Rite, docs in `CANTRIPS.md`): an ambience bed from your own one-shots. Eight slots (drop files or ARM INPUT), each with a Habit (when in the day), a Rate and a Level; the bed is Day Length long and lays Span hours from Start Hour over it. A seeded schedule (a Poisson process per slot, Density, Spacing, Flurries), a random pitch, place and distance for each play (Pitch Spread, Level Variation, Width, Distance, Room); the sky in the window shows every event as a star, you click it to place stars of your own (saved with the session). Loop has no seam (exact in the rendered file). AUDITION, Play With Song, Dry, DRAG THE BED (Variations beds, from the next seeds). 42 parameters, 10 presets (Dawn Chorus, Summer Evening, Deep Night, Busy Market, Distant Bells...). Tests `tests/t_stc.cpp`, 288 checks. The first two passes of a looped bed differ by 2e-9; 47 x real time at 200 % Density.
+- **Horizon** (`plugins/cantrips3/Horizon`, free, a Rite, docs in `CANTRIPS.md`): a sound falls into a black hole. Time dilates (the rate falls as (1 - u)^(Pull - 1) and never reaches zero), a tape reader and a grain stretcher blended by Redshift, the highs close, Lensing echoes bend and ring on as the last echo, a Disc of grains orbits the stereo field, Decay erodes the sound, a Tidal Sub swells. AUDITION, DRAG THE TAKES (full, fall only, last echo only, lined up sample for sample). 13 parameters, 10 presets. Tests `tests/t_hzn.cpp`, 72 checks; 73 x real time.
+- **Reach** (`plugins/cantrips3/Reach`, free, a Rite, docs in `CANTRIPS.md`): a voice reaches for a machine. A live effect (latency 512 samples): Reach is the gap between the plain voice (exactly, at 0) and a machine that sees the voice as a pixelated spectrogram (Bands, Frame Hold, Colours) and speaks it on a zero-phase buzz at Machine Pitch, with Grit and a Spark where the gap is smallest. ARM INPUT and AUDITION; DRAG THE STEPS (voice, Reach 25, 50, 75, machine, and a sweep from voice to machine). 9 parameters, 10 presets. Tests `tests/t_rch.cpp`, 41 checks; about 70 x real time at the worst case.
+- Wiring: three plugin.cmake files and lines in `CMakeLists.txt`, `Common/descriptions.cmake` and `docs/DAW_SETUP.md`; inputs and jobs in `build-cantrips3.yml` and (by hand: 73, 74, 75; running `tools/gen-build-sets.py` on the full history would reorder every set) `build-set-4.yml`. All `workflow_dispatch` only; nothing was built on GitHub.
+- **Numbers from synthetic sounds only: every level, rate, habit curve and preset is a first guess.** To do: a DAW build, then audition (Starchaser on real birds, drips, creaks and bells over a long bed, and its loop; Horizon on real hits and voices, the last echo's level; Reach on a real voice and breath, how intelligible Bands 8 to 16 stay) and tune from notes.
+
+### Matterize 1.9.0 and Vessel 1.25.12: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the Matterize processor change is NOT compiled (no JUCE here); not heard)
+- **Matterize 1.9.0:** a NaN / Inf in the input is zeroed, and if the core ever goes non-finite it restarts clean (was: silent until reload). The limiter is the kit's bass-safe one (8 ms look-ahead, 220 ms release, true-peak estimate; was 1.5 ms, sample peak), so the boom and sub are not modulated by the gain: **the sound of all 20 presets changes a little and the reported latency grows by about 6.5 ms**. Clip, Crunch (its mix, hold and steps), Ceiling, the crossovers and each band's make-up gain now glide (15 ms; the crossovers move over a few ms) instead of stepping at the block edge; steady settings sound the same. Not done: High Tame still switches with stale state; CPU (transcendentals at 4x) untouched.
+- **Vessel 1.25.12:** no sound change at 48 kHz. The header no longer says "zero latency" (it reports the limiter's 8 ms). The dynamics fade (`dynMix`) and the window's level-meter fall are set in time, not samples, so they match at 44.1, 96 and 192 kHz. `t_robust` and `t_click` pass.
+
+### Warband 1.12.1: the Babble rows and the output check fit the page (2026-11-30; layout only, from a screenshot; not recompiled)
+- A page is 396 px tall: the VOICES and TONE pages are respaced (24 px rows) so Babble Amount and the output check are inside it.
+
+### Warband 1.12.0: small crowds, Babble, Space types, output check (2026-11-30; engine tested offline on synthetic sounds; the processor and the window are NOT compiled (no JUCE here); not heard)
+- **Small crowds (Army Size 16 or fewer):** four-point cubic reads (less top-end droop) and three overlapping taps instead of two. One voice shifted by its own pitch spread: level ripple 1.84 dB before, 0.29 dB now; at 4 and 12 voices the gain is small (2.09 to 1.88 dB, 2.44 to 2.39 dB: the remaining ripple is the voices beating against each other, which is part of a crowd). Crossing 16 voices while automating Size switches the method at that point (can click). Costs a little CPU at 16 voices or fewer only.
+- **Babble (VOICES page, off by default, Babble Amount 50 %):** every voice hops now and then (every half second to two) to a different moment of your sound, up to 0.7 s at 100 %, through the same short fade the delay jumps use, so the army says different words instead of one phrase answered late. Fixed seed per voice (repeatable with Lock Randomness); weakened by Chant Lock. Tested: no extra clicks (largest sample step the same with and without), no non-finite values, identical on repeat. At 100 % a syllable-gated source loses its gaps (envelope ripple 56 dB to 3 dB). Not heard: the right amount for one-shot shouts is a listening job.
+- **Space types (SPACE page, CHOOSE A SPACE):** Open Field, Forest, Canyon, Stone Courtyard, Great Hall, Snowfield. Each sets Reverb, Decay, Echo, Echo Time, Echo Feedback, Forest Density and Air Damping (the controls stay free afterwards; the first guesses of the values are untuned).
+- **Output check (TONE page):** limiter gain reduction with a bar, output peak held, and what folding the front pair to mono costs (dB and correlation).
+- Not done: the Summoner Link (Warband has its own processor, not the kit's: a port, not a quick change).
+
+### Warband 1.11.0: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the processor changes are NOT compiled (no JUCE here); not heard)
+- **A bad sample no longer kills it:** NaN / Inf in the input is zeroed, and if the engine state ever goes non-finite it restarts clean (was: silent until reload).
+- **No zipper on automation:** Army Level, Dry, Squash Makeup, Reverb send, Echo, Swarm, Smear, Forest, Crowd Squash and Murmur are smoothed (20 ms); Echo Time glides like a tape (120 ms). A -24 to 0 dB Army Level step now rises over about 20 ms (was instant).
+- **Lock Randomness** is on by default (new instances; saved sessions keep their setting) and restarts in place: bit-identical to a fresh engine (was: a second copy of the engine, copied on every play start, and the giants' rumble noise was not restored).
+- **Limiter** is the kit's bass-safe one: 8 ms look-ahead, 220 ms release, true-peak estimate (was 1.5 ms, sample peak). **Reported latency is now 8 ms** (was 1.5 ms). The kit limiter's window minimum is exact but no longer rescans every sample (same output, other plugins unchanged).
+- **Grit** at high drive is anti-aliased (first-order antiderivative): 5 kHz sine at Grit 100, 48 kHz: folded products 13 kHz -41 to -53 dB, 3 kHz -49 to -91 dB, 23 kHz -29 to -34 dB (re the 5 kHz line).
+- **Tail length** follows Decay, Echo Time / Feedback, Timing and Depth (was a fixed 8 s; Valley Echoes needs 9 s).
+- Sample-rate fixes: voice fade-in and the control rate are set in time, not samples (44.1, 96 and 192 kHz now match 48 kHz). Occlusion filter coefficient copy loop fixed.
+- **Sound changes to expect:** the 15 presets that touch the limiter (peaks up to +5 dB over the ceiling) now limit softer on bass; high-Grit presets are a little less fizzy; Echo Time moves glide.
+- Not changed: anti-phase stereo input still gives silence (the engine sums to mono); toggling Deep / Octave Up still steps the affected voices; a restart clears the buffers in one go (about 1 ms at 48 kHz, 4 ms at 192 kHz, which can drop out at a 512 buffer there). CPU on this VM measured 0.19 before and 0.23 to 0.37 after (noisy) for Thousand Strong at 48 kHz stereo; 96 and 192 kHz still cost far more than 2x and 4x (not diagnosed).
+
+### Conflagration 0.11.0: Nave (any sound into 7.1) and a readable module sidebar (2026-11-30; engine tested offline; the window compiled and drawn on Linux)
+- Nave: a new sink module, Canopy's upmixer (`cny::Dsp`, the plugin's own engine, included from `../../Canopy/Source`) inside the rack. Patch any stereo or mono sound into it and it is heard in eight channels (L R C LFE Ls Rs Lsr Rsr): what both sides share goes to the centre, ambience goes behind you (delayed, decorrelated, darker the farther back), the low end goes to the LFE, a Room is made for the surrounds, hits stay in front (Punch). Nine dials: Centre, Surround, Depth, Room, Punch, Bass, Drift (slow movement of the ambience), Level and Spread (widens a mono sound first with two decorrelated copies, so a drone or a single voice reaches the surrounds). Eight lamps on the card show where the sound is going. An Out and a Nave can be in one patch: both are heard
+- Output: the engine mixes the stereo Outs and a Nave's eight channels, folds what the track lacks into what it has (stereo track: centre, surrounds and rears into left and right; 5.1: rears into the surrounds) and limits each pair with the global brickwall (three more limiters, the same 1.5 ms look-ahead, so the latency is unchanged). Put the track on 7.1 to hear all eight
+- Solo Nave (preset 34 of 63): two drones and noise spread over the room. Layouts regenerated
+- ADD sidebar: titles 15 (was 11), descriptions 13 (was 10), cards 96 high (was 70), the sidebar 300 wide (was 238)
+- Tests: `tests/t_nave.cpp` (7.1 sound finite under the ceiling, a mono sound lands in the centre, Spread + Surround + Room reach all four surrounds and the LFE, 5.1 and stereo fold-downs, an Out and a Nave together). Not heard; the dial ranges are Canopy's, and on a mono sound the surrounds come mostly from Spread and Room
 
 ### Conflagration 0.10.0: Swing (touchable cords) and the patch generator (2026-11-30; engine and generator tested offline; the window compiled and drawn on Linux, the cord motion and menus not seen running)
 - Swing: drag any cord and let go and it swings back on a spring (about 1.6 swings a second, gone in two or three seconds). Right-click a cord for Swing (Off, 25, 50, 75, 100 %) or to remove it; Alt + scroll over a cord also sets it. The cord's bend moves its amount: amount x (1 + Swing x bend), so a cord at rest passes its amount and a swung one wobbles it up and down (a clock cord only swings to look at). The bend goes to the audio thread as an atomic and is followed over 25 ms, so a 30 Hz window gives no steps. Saved with the patch (a fuse line gets a second number), cleared when the fuse goes. Undoable

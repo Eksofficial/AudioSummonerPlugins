@@ -1,0 +1,178 @@
+{
+ "name": "Orbit",
+ "tagline": "First-order ambisonics for game and film mixes",
+ "stats": [
+  [
+   "18",
+   "presets"
+  ],
+  [
+   "14",
+   "controls"
+  ],
+  [
+   "1.1.12",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Orbit 1.1.12",
+ "cover": {
+  "motif": "wave",
+  "seed": 33
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Orbit is first-order ambisonics for game and film mixes. **Encode** a quad, 5.1 or 7.1 track into a sphere of sound, place one **Object** inside it, **Rotate** the whole scene, and **Decode** it back to speakers, to headphones or to a stereo pair.",
+    "It works on its own sphere. It does not turn other plugins ambisonic: a multichannel track going into them is folded the way the host folds it."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Orbit.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Mix To Ambisonics**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Mode",
+      "Encode / Object / Rotate / Decode",
+      "What Orbit does. Encode: the speaker channels of the track (quad, 5.0, 5.1, 7.1) become first-order ambisonics in the first four channels (the rest go silent). Object: the first channel (Left) is one sound placed by Azimuth, Elevation, Distance and Size, written as ambisonics in the first four channels."
+     ],
+     [
+      "Decode To",
+      "Speakers / Binaural / Stereo",
+      "Decode only. Speakers: the track's own speakers (quad, 5.0, 5.1, 7.1); an LFE channel gets LFE Send. Binaural: two channels for headphones, in the first two channels (the rest go silent), through the same head model as the rest of the lineup."
+     ],
+     [
+      "Azimuth",
+      "-180–180 deg",
+      "Object: where the sound is, 0 in front, +90 to the right, 180 behind. Automate it or drive it from Puppeteer."
+     ],
+     [
+      "Elevation",
+      "-90–90 deg",
+      "Object: up (+) or down (-), in degrees."
+     ],
+     [
+      "Distance",
+      "0.5–100 m",
+      "Object: how far, in metres: it gets quieter (inverse distance, loudest at 0.5 m) and dull when far (air)."
+     ],
+     [
+      "Size",
+      "0–100 %",
+      "Object: how spread out the sound is. 0 is a point; 100 % is everywhere around you."
+     ],
+     [
+      "Yaw",
+      "-180–180 deg",
+      "Turns the whole scene clockwise seen from above: a sound in front moves to the right."
+     ],
+     [
+      "Pitch",
+      "-90–90 deg",
+      "Tips the scene so that sounds in front go up."
+     ],
+     [
+      "Roll",
+      "-90–90 deg",
+      "Rolls the scene so that sounds on the right go up."
+     ],
+     [
+      "Spin",
+      "-60–60 rpm",
+      "Turns the scene all the time, in turns per minute: a sound in front circles to the right (+) or the left (-). Added to Yaw."
+     ],
+     [
+      "Sharpness",
+      "0–100 %",
+      "Decode: how tightly a sound is placed. Low spreads it over more speakers (smooth, soft); high puts it in few (sharp, but with a hole between speakers). The default is the usual compromise (max-rE)."
+     ],
+     [
+      "Decode LFE",
+      "0–100 %",
+      "Decode to speakers: how much of the low end (below 120 Hz of the omni channel) goes to the LFE channel, if the track has one."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Decode only: maximum output level (look-ahead limiter). Encode, Object and Rotate are not limited."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**18 presets** ship with Orbit 1.1.12."
+   ],
+   "bullets": [
+    "Orbit",
+    "Mix To Ambisonics",
+    "Ambisonics To Headphones",
+    "Ambisonics To Speakers",
+    "Ambisonics To Stereo",
+    "Object In Front",
+    "Object On The Right",
+    "Object Behind You",
+    "Object Overhead",
+    "Far Away",
+    "Big Close Sound",
+    "Slow Orbit",
+    "Fast Orbit",
+    "Turn Around",
+    "Look Up",
+    "Slow Scene Turn",
+    "Dizzy",
+    "Headphones, Sharp"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.1.12."
+  }
+ ],
+ "readme": {
+  "intro": "First-order ambisonics for game and film mixes: encode the speakers of a quad, 5.1 or 7.1 track, place one sound as an object (azimuth, elevation, distance, size), turn the whole scene (yaw, pitch, roll, a spin), and decode to speakers, headphones or a stereo pair",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Mix To Ambisonics.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.1.12."
+  ]
+ }
+}

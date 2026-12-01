@@ -25,14 +25,14 @@ namespace cfl
         {
             sr = sampleRate;
             sh->prepare (sr);
-            lim.prepare (sr, 1.5, 120.0, true); lim.setCeiling (0.95);                  // the brickwall: 1.5 ms of look-ahead, true-peak, -0.45 dBFS
+            for (sk::Limiter* q : { &lim, &limC, &limS, &limR }) { q->prepare (sr, 1.5, 120.0, true); q->setCeiling (0.95); }                  // the brickwall: 1.5 ms of look-ahead, true-peak, -0.45 dBFS
             if (! started) { started = true; if (sh->moduleCount() == 0) loadStarter (*sh, defaultStarter()); }
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
             gain = 1.0;
         }
-        void reset() { level = 0.0; lim.reset(); }
+        void reset() { level = 0.0; lim.reset(); limC.reset(); limS.reset(); limR.reset(); }
         void regenerate (unsigned int) {}
-        void setOutput (sk::OutMode, double) {}
+        void setOutput (sk::OutMode m, double) { outMode = m; }
         void command (int) {}
         void setTransport (double b, double q, bool playing_) { bpm = b > 1.0 ? b : 120.0; ppqBlock = q; playing = playing_; sinceBlock = 0; }
         int getLatencySamples() const { return sh->latency() + lim.latency(); }
@@ -52,15 +52,31 @@ namespace cfl
             c.ppq = ppqBlock + (playing ? (double) sinceBlock * bpm / 60.0 / sr : 0.0);
             ++sinceBlock;
             double l, r; sh->process (c, l, r);
-            l *= gain; r *= gain;
-            if (! std::isfinite (l)) l = 0.0;
-            if (! std::isfinite (r)) r = 0.0;
-            lim.process (l, r, l, r);                                                  // a global look-ahead brickwall: no patch gets past the ceiling, and the gain moves slowly
-            const double a = std::abs (l), b = std::abs (r);                          // what slips past it (a very fast peak) is rounded, not clipped flat
-            if (a > 0.9) l = (l < 0 ? -1.0 : 1.0) * (0.9 + 0.1 * std::tanh ((a - 0.9) / 0.1));
-            if (b > 0.9) r = (r < 0 ? -1.0 : 1.0) * (0.9 + 0.1 * std::tanh ((b - 0.9) / 0.1));
-            out[0] = l; out[1] = r;
-            for (int k = 2; k < 8; ++k) out[k] = 0.0;
+            // the stereo Outs and, if the patch has a Nave, its eight channels, added
+            double v[8] = { l, r, 0, 0, 0, 0, 0, 0 };
+            if (sh->hasMulti()) { const double* mm = sh->multiOut(); for (int k = 0; k < 8; ++k) v[k] += mm[k]; }
+            for (double& d : v) { d *= gain; if (! std::isfinite (d)) d = 0.0; }
+            // a track with fewer channels than the Nave makes: fold what it lacks into what it has
+            if (outMode == sk::OutMode::stereo || outMode == sk::OutMode::binaural)
+            {
+                v[0] += 0.7071 * v[2] + 0.7071 * v[4] + 0.5 * v[6]; v[1] += 0.7071 * v[2] + 0.7071 * v[5] + 0.5 * v[7];
+                v[2] = v[3] = v[4] = v[5] = v[6] = v[7] = 0.0;
+            }
+            else if (outMode == sk::OutMode::surround51) { v[4] += 0.7071 * v[6]; v[5] += 0.7071 * v[7]; v[6] = v[7] = 0.0; }
+            lim.process (v[0], v[1], v[0], v[1]);                                      // a global look-ahead brickwall: no patch gets past the ceiling, and the gain moves slowly
+            if (outMode == sk::OutMode::surround51 || outMode == sk::OutMode::surround71)
+            {
+                limC.process (v[2], v[3], v[2], v[3]); limS.process (v[4], v[5], v[4], v[5]);
+                if (outMode == sk::OutMode::surround71) limR.process (v[6], v[7], v[6], v[7]);
+            }
+            double pk = 0.0;
+            for (int k = 0; k < 8; ++k)                                               // what slips past it (a very fast peak) is rounded, not clipped flat
+            {
+                const double a = std::abs (v[k]); pk = std::max (pk, a);
+                if (a > 0.9) v[k] = (v[k] < 0 ? -1.0 : 1.0) * (0.9 + 0.1 * std::tanh ((a - 0.9) / 0.1));
+                out[k] = v[k];
+            }
+            const double a = pk, b = 0.0;
             level = std::max (level * 0.9997, a + b);
         }
 
@@ -78,7 +94,8 @@ namespace cfl
 
     private:
         std::shared_ptr<Graph> sh;
-        sk::Limiter lim;
+        sk::Limiter lim, limC, limS, limR;
+        sk::OutMode outMode = sk::OutMode::stereo;
         double sr = 48000.0, bpm = 120.0, ppqBlock = 0.0, gain = 1.0, level = 0.0;
         bool playing = false, started = false;
         long long sinceBlock = 0;

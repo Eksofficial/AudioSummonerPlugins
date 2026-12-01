@@ -26,7 +26,7 @@ namespace
             { "tide", "slow movement" }, { "hound", "follows the sound" }, { "bones", "dice and chaos" }, { "relics", "your hands" },
             { "candle", "burns down" }, { "morse", "sends a word" }, { "beads", "a rosary rhythm" }, { "vigil", "ducks on a key" },
             { "offering", "a mix and a tithe" }, { "static", "noise and crackle" }, { "stair", "climbs forever" }, { "echo", "a tape, if you wish" },
-            { "reverb", "a dark room" }, { "pitch", "moves the pitch" }, { "siren", "a test tone" }, { "runes", "eight steps" }, { "sigil", "a drawn wave" }, { "ember", "two envelopes" }, { "bell", "divides the pulse" }, { "shroud", "a clean VCA" }, { "gathering", "the mix" }, { "altar", "EQ and squeeze" }, { "scythe", "cuts the peaks" }, { "scorch", "three fires" }, { "labyrinth", "echo into reverb" }, { "mimic", "repeats in zones" }, { "canticle", "echo that sings" }, { "crypt", "a hiding place" }, { "sunder", "splits the sound" }, { "atten", "turns it down" }, { "invert", "turns it over" }
+            { "nave", "7.1 from any sound" }, { "reverb", "a dark room" }, { "pitch", "moves the pitch" }, { "siren", "a test tone" }, { "runes", "eight steps" }, { "sigil", "a drawn wave" }, { "ember", "two envelopes" }, { "bell", "divides the pulse" }, { "shroud", "a clean VCA" }, { "gathering", "the mix" }, { "altar", "EQ and squeeze" }, { "scythe", "cuts the peaks" }, { "scorch", "three fires" }, { "labyrinth", "echo into reverb" }, { "mimic", "repeats in zones" }, { "canticle", "echo that sings" }, { "crypt", "a hiding place" }, { "sunder", "splits the sound" }, { "atten", "turns it down" }, { "invert", "turns it over" }
         };
         auto it = m.find (t); return it == m.end() ? "" : it->second;
     }
@@ -753,6 +753,24 @@ void PatchCanvas::drawWidget (juce::Graphics& g, int id)
 {
     auto* in = info (id); if (in == nullptr) return;
     const auto& P = pal(); const auto b = widgetRect (id);
+    if (in->type == "nave")                                                          // the eight channels as lamps: L R C LFE Ls Rs Lb Rb
+    {
+        auto* nm = dynamic_cast<NaveModule*> (graph.get (id)); if (nm == nullptr) return;
+        static const char* const names[8] = { "L", "R", "C", "LFE", "Ls", "Rs", "Lb", "Rb" };
+        const float cw = b.getWidth() / 8.0f;
+        g.setFont (cinzel (8.5f).withExtraKerningFactor (0.04f));
+        for (int k = 0; k < 8; ++k)
+        {
+            const float lv = juce::jlimit (0.0f, 1.0f, (20.0f * std::log10 (std::max (nm->level (k), 1.0e-4f)) + 54.0f) / 54.0f);
+            float& sm = cordLevel[100000 + id * 8 + k]; sm += (lv - sm) * 0.35f;
+            const juce::Rectangle<float> cell (b.getX() + (float) k * cw + 2.0f, b.getY(), cw - 4.0f, 12.0f);
+            g.setColour (P.bg.brighter (0.05f)); g.fillRoundedRectangle (cell, 2.0f);
+            g.setColour (P.accent2.withAlpha (0.25f + 0.75f * sm)); g.fillRoundedRectangle (cell.reduced (1.0f, 1.0f).withWidth (std::max (2.0f, (cell.getWidth() - 2.0f) * sm)), 1.5f);
+            if (sm > 0.2f) sk::rite::glow (g, cell.getCentre(), 7.0f, P.glow, 0.4f * sm);
+            g.setColour (P.dim); g.drawText (names[k], cell.translated (0.0f, 13.0f), juce::Justification::centred, false);
+        }
+        return;
+    }
     if (in->type == "runes")
     {
         auto* rm = dynamic_cast<RunesModule*> (graph.get (id)); if (rm == nullptr) return;
@@ -1492,7 +1510,7 @@ void Sidebar::paint (juce::Graphics& g)
     const auto b = getLocalBounds().toFloat();
     g.setColour (P.panel.darker (0.2f)); g.fillRoundedRectangle (b, 3.0f);
     g.setColour (P.line); g.drawRoundedRectangle (b.reduced (0.5f), 3.0f, 1.0f);
-    g.setColour (P.accent); g.setFont (cinzel (10.0f).withExtraKerningFactor (0.2f));
+    g.setColour (P.accent); g.setFont (cinzel (12.5f).withExtraKerningFactor (0.2f));
     g.drawText ("MODULES   .   DRAG ONE IN", 12, 8, getWidth() - 24, 18, juce::Justification::centredLeft, false);
     g.setColour (P.line); g.fillRect (10, 30, getWidth() - 20, 1);
     juce::Graphics::ScopedSaveState ss (g);
@@ -1505,11 +1523,11 @@ void Sidebar::paint (juce::Graphics& g)
         const juce::Rectangle<float> card (8.0f, (float) y + 2.0f, (float) getWidth() - 16.0f, (float) kCard - 5.0f);
         g.setColour (i == hover ? P.line.brighter (0.1f) : P.bg.withAlpha (0.55f)); g.fillRoundedRectangle (card, 3.0f);
         g.setColour (i == hover ? P.accent : P.line); g.drawRoundedRectangle (card, 3.0f, 1.0f);
-        drawModuleArt (g, docs[(size_t) i].type, { card.getX() + 5.0f, card.getY() + 5.0f, 64.0f, card.getHeight() - 10.0f });
-        g.setColour (P.ink); g.setFont (cinzel (11.0f).withExtraKerningFactor (0.1f));
-        g.drawText (titleOf (docs[(size_t) i].type).toUpperCase(), (int) card.getX() + 76, (int) card.getY() + 5, (int) card.getWidth() - 82, 14, juce::Justification::centredLeft, false);
-        g.setColour (P.dim); g.setFont (grimoire::italic (10.0f));
-        g.drawFittedText (docs[(size_t) i].blurb, juce::Rectangle<int> ((int) card.getX() + 76, (int) card.getY() + 21, (int) card.getWidth() - 82, (int) card.getHeight() - 24), juce::Justification::topLeft, 3, 0.9f);
+        drawModuleArt (g, docs[(size_t) i].type, { card.getX() + 5.0f, card.getY() + 5.0f, 72.0f, card.getHeight() - 10.0f });
+        g.setColour (P.ink); g.setFont (cinzel (15.0f).withExtraKerningFactor (0.1f));
+        g.drawText (titleOf (docs[(size_t) i].type).toUpperCase(), (int) card.getX() + 86, (int) card.getY() + 5, (int) card.getWidth() - 92, 20, juce::Justification::centredLeft, false);
+        g.setColour (P.dim); g.setFont (grimoire::italic (13.0f));
+        g.drawFittedText (docs[(size_t) i].blurb, juce::Rectangle<int> ((int) card.getX() + 86, (int) card.getY() + 27, (int) card.getWidth() - 92, (int) card.getHeight() - 31), juce::Justification::topLeft, 4, 0.9f);
     }
     // a slim scroll bar
     const int total = (int) docs.size() * kCard, view = getHeight() - 34;
@@ -1855,7 +1873,7 @@ void ConflagrationEditor::resized()
 {
     sk::rite::Editor::resized();
     auto r = stageR;
-    if (sidebarOpen) { sidebar.setBounds (r.removeFromLeft (238)); r.removeFromLeft (6); }
+    if (sidebarOpen) { sidebar.setBounds (r.removeFromLeft (300)); r.removeFromLeft (6); }
     canvas.setBounds (r);
     matrix.setBounds (stageR);
 }
@@ -1997,7 +2015,7 @@ void ConflagrationEditor::tick()
 void ConflagrationEditor::showGhost (const std::string& type, juce::Point<int> screen)
 {
     ghost.type = type;
-    ghost.setSize (228, 56);
+    ghost.setSize (280, 56);
     ghost.setCentrePosition (getLocalPoint (nullptr, screen));
     ghost.setVisible (true); ghost.toFront (false); ghost.repaint();
 }

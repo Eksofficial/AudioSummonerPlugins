@@ -56,6 +56,26 @@ on:
         description: '72. Conflagration'
         type: boolean
         default: false
+      starchaser:
+        description: '73. Starchaser'
+        type: boolean
+        default: false
+      horizon:
+        description: '74. Horizon'
+        type: boolean
+        default: false
+      reach:
+        description: '75. Reach'
+        type: boolean
+        default: false
+      delve:
+        description: '76. Delve'
+        type: boolean
+        default: false
+      prism:
+        description: '77. Prism'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -159,5 +179,45 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Conflagration
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  starchaser:
+    if: ${{ inputs.starchaser }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Starchaser
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  horizon:
+    if: ${{ inputs.horizon }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Horizon
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  reach:
+    if: ${{ inputs.reach }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Reach
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  delve:
+    if: ${{ inputs.delve }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Delve
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  prism:
+    if: ${{ inputs.prism }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Prism
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

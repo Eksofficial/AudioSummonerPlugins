@@ -82,7 +82,7 @@ namespace lvt
             presEnv.set (sr, 0.05, 2.5);
             sonarRing.init ((int) (1.0 * sr) + 64);
             reverb.prepare (sr, 2.6, 4242u);
-            limiter.prepare (sr);
+            limiter.prepareBassSafe (sr);
             spatial.prepare (sr);
             objL.prepare (sr); objR.prepare (sr);
             objL.set (-0.52, 0.0, 2.0); objR.set (0.52, 0.0, 2.0);   // binaural: the stereo pair, at your ears

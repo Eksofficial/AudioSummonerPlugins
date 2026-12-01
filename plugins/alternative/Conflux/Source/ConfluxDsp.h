@@ -154,7 +154,7 @@ namespace cfx
             dp.prepare (sr); vl.prepare (sr); fg.prepare (sr); sp.prepare (sr);
             ht.prepare (sr); st.prepare (sr); rd.prepare (sr); sl.prepare (sr);
             cl.prepare (sr); ae.prepare (sr); orb.prepare (sr); tr.prepare (sr); rs.prepare (sr); gt.prepare (sr);
-            limiter.prepare (sr);
+            limiter.prepareBassSafe (sr);
             maxLook = std::max ((int) std::ceil (0.002 * sr), gt.maxLookSamples());
             gatePad.init (maxLook); otherPad.init (maxLook); dryPad.init (maxLook);
             inEnv.set (sr, 0.005, 0.2); outEnv.set (sr, 0.01, 0.2);

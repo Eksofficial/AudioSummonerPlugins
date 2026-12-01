@@ -103,7 +103,7 @@ engine).
   Bramble, Polymorph, Sir Longbody, Behemoth, Sieve, Sporedom.
 - Kit, rites (Cantrips II, `SkRite.h`): Corruption, Congregation, ONO, Grindstone, Tongues, Ouroboros, Farcall, Penrose, Changeling.
 - Kit, wide Hand with `processMulti` (every input channel a placed source): Atlas.
-- Kit, rites (Cantrips III, `SkRite.h`): Distance, Quarrel, Plate, Undercroft.
+- Kit, rites (Cantrips III, `SkRite.h`): Distance, Quarrel, Plate, Undercroft, Tumbler, Dwindling, Starchaser (eight slots of your recordings, `setMemorySlots` for a multi-file drop), Horizon, Reach.
 - Memory (captured/loaded audio): Bramble, Castbound, Congregation, Corruption, Farcall, Goblin Gate, Grindstone, Ouroboros, ONO, Tongues,
   Hearth, Loot, Siegecraft, Legion.
 - Own code (pre-kit): Warband, Upmix71, Matterize, QuickSolo71, DownmixCheck, Loudmark, Masonry, Pan71, Hollow (see `STANDALONES.md`).

@@ -215,6 +215,18 @@ namespace cfl
             for (int i = 0; i < 3; ++i) { const float yy = y + h * (0.22f + 0.28f * (float) i); a.startNewSubPath (cx - 4, cy); a.lineTo (cx + 6, yy); a.lineTo (x + w - 8, yy); }
             line (a, P.accent2, true); g.setColour (P.accent); g.fillEllipse (cx - 7, cy - 3, 6, 6);
         }
+        else if (type == "nave")
+        {
+            // a listener in the middle of seven speakers
+            g.setColour (P.accent); g.fillEllipse (cx - 3, cy - 3, 6, 6);
+            const float rx = w * 0.40f, ry = h * 0.36f;
+            for (int k = 0; k < 7; ++k)
+            {
+                const float a = -kPi * 0.5f + (float) k * kPi * 2.0f / 7.0f + 0.45f;
+                g.setColour (P.accent2); g.fillEllipse (cx + std::cos (a) * rx - 2.5f, cy + std::sin (a) * ry - 2.5f, 5.0f, 5.0f);
+            }
+            juce::Path a; a.addEllipse (cx - rx, cy - ry, rx * 2.0f, ry * 2.0f); line (a, P.line, false);
+        }
         else if (type == "crypt")
         {
             juce::Path a; a.startNewSubPath (x + 12, y + h - 8); a.lineTo (x + 12, cy - 4); a.addCentredArc (cx, cy - 4, (w - 24) * 0.5f, h * 0.36f, 0.0f, -kPi * 0.5f, kPi * 0.5f, false); a.lineTo (x + w - 12, y + h - 8); line (a, P.accent2, true);

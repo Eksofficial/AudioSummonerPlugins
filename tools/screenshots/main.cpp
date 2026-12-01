@@ -518,6 +518,11 @@ int main (int argc, char** argv)
             if (auto* b = findButton (*ed, "Fit the whole")) b->triggerClick();
         }
     }
+    if (std::getenv ("SHOT_ADD") != nullptr)            // SHOT_ADD=1: open Conflagration's module sidebar
+    {
+        if (auto* b = findButton (*ed, "A sidebar with a picture")) b->triggerClick();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+    }
     if (std::getenv ("SHOT_AUDIO") != nullptr)   // run a second of sound (a tone and a little noise) first, so meters, signals and animations have something to show
     {
         juce::AudioBuffer<float> buf (2, 512); juce::MidiBuffer midi; juce::Random rnd (7); int n = 0;

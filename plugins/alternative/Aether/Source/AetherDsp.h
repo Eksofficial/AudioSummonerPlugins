@@ -50,12 +50,22 @@ namespace aet
             apply();
         }
 
+        // A safety stage, no latency: untouched up to -0.9 dBFS, then a smooth knee that never passes 0 dBFS (Weight and Punch can add level
+        // above a hot input). Only the peaks above 0.9 are bent.
+        static inline double safe (double x)
+        {
+            const double a = std::abs (x);
+            if (a <= 0.9) return x;
+            const double y = 0.9 + 0.1 * std::tanh ((a - 0.9) * 10.0);
+            return x < 0.0 ? -y : y;
+        }
+
         inline void process (double inL, double inR, double* out)
         {
             float a = 0.0f, b = 0.0f;
             eng.process ((float) inL, (float) inR, a, b);
             outGain += (outGainT - outGain) * 0.002;
-            const double yl = std::isfinite (a) ? a * outGain : 0.0, yr = std::isfinite (b) ? b * outGain : 0.0;
+            const double yl = std::isfinite (a) ? safe (a * outGain) : 0.0, yr = std::isfinite (b) ? safe (b * outGain) : 0.0;
             out[0] = yl; out[1] = yr;
             for (int k = 2; k < 8; ++k) out[k] = 0.0;      // the host's other channels (7.1 tracks): silent
             inLvl = std::max (inLvl * 0.9997, std::abs (inL) + std::abs (inR));

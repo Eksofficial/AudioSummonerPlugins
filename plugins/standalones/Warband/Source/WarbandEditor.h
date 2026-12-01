@@ -93,6 +93,47 @@ private:
 };
 
 //==============================================================================
+// The output check on the TONE page: limiter gain reduction, output peak (held) and what folding the front pair to mono costs.
+class WtMeterBox : public juce::Component
+{
+public:
+    explicit WtMeterBox (WarbandAudioProcessor& p) : proc (p) {}
+
+    void refresh()
+    {
+        const float pk = proc.getMeterPeak();
+        peakHold = pk > peakHold ? pk : juce::jmax (pk, peakHold - 0.6f);   // falls about 6 dB a second at 10 Hz
+        gr = proc.getMeterGr(); mono = proc.getMeterMono(); corr = proc.getMeterCorr();
+        repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const int w = getWidth();
+        auto line = [&] (int y, const juce::String& label, const juce::String& value, juce::Colour c)
+        {
+            g.setColour (wt::dim);
+            g.setFont (wt::title (11.0f));
+            wt::fitText (g, label, 0, y, w / 2, 18, juce::Justification::centredLeft);
+            g.setColour (c);
+            wt::fitText (g, value, w / 2, y, w / 2, 18, juce::Justification::centredRight);
+        };
+        const bool hot = peakHold > -0.2f;
+        line (0, "Limiter reduction", gr > -0.05f ? juce::String ("none") : juce::String (gr, 1) + " dB", gr < -6.0f ? juce::Colours::orangered : wt::text);
+        // the bar: 0 to -12 dB
+        const float f = juce::jlimit (0.0f, 1.0f, -gr / 12.0f);
+        g.setColour (wt::border);  g.fillRect (0, 19, w, 3);
+        g.setColour (wt::brass);   g.fillRect (0, 19, juce::roundToInt ((float) w * f), 3);
+        line (24, "Output peak (held)", peakHold < -90.0f ? juce::String ("-inf") : juce::String (peakHold, 1) + " dBFS", hot ? juce::Colours::orangered : wt::text);
+        line (44, "Mono fold (front pair)", juce::String (mono, 1) + " dB   corr " + juce::String (corr, 2), mono < -3.0f ? juce::Colours::orangered : wt::text);
+    }
+
+private:
+    WarbandAudioProcessor& proc;
+    float peakHold = -120.0f, gr = 0.0f, mono = 0.0f, corr = 1.0f;
+};
+
+//==============================================================================
 class WarbandAudioProcessorEditor : public juce::Component, private juce::Timer, private grimoire::Listener
 {
 public:
@@ -123,6 +164,9 @@ private:
     WtPresetBar presetBar;
     WtTextButton bypassButton { "BYPASS" };
     WtTextButton rerollButton { "REROLL VOICES" };
+    WtTextButton spaceButton { "CHOOSE A SPACE ..." };
+    std::unique_ptr<WtToggleRow> babbleToggle;
+    WtMeterBox meters { proc };
     WtArrowButton undoButton { false }, redoButton { true };
     WtTextButton licenseButton { "UNLICENSED - ENTER KEY" };
     sk::help::Button helpButton;

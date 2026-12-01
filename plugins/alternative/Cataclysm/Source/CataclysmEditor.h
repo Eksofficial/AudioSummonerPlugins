@@ -5,19 +5,17 @@
 #include <array>
 
 //==============================================================================
-// The plate of the wide Hand (860 x 212): a seismograph on a cracked floor. In the middle the note it is playing (name, octave and Hz) over the
-// trace of the output (about two seconds, a needle that shakes with the level); cracks run out from the centre as the level rises and
-// shockwave rings leave it on every hit. A dot says whether the pitch tracker is sure. Left: the Type (what makes the bass). Right: the
-// Distortion, TRACK PITCH and SUB OCTAVE. Double-click the plate to switch pitch tracking on or off; the wheel turns Shape. Under the plate
-// four cards: THE BODY, THE PITCH, THE FOLLOW, THE DIRT; the rest is in the gear.
+// The plate of the wide Hand (860 x 212): the low end, seen. Twelve bands from 25 to 320 Hz: the grey column is what goes in, the coloured
+// column on it is what comes out (the part above the grey is what Cataclysm adds, red under it where the Tight or the limiter takes weight
+// off), a line marks the top of the low band and a marker where the sub is (half the pitch the divider hears). Right: what each part is
+// adding now (SUB, HARMONICS, BODY, PUNCH, DROP) and what the low bus and the limiter are taking off. Left: Sub Octaves, LOWS MONO and
+// SOLO ADDED. Under the plate six cards: THE SUB, THE HARMONICS, BODY AND PUNCH, THE LOW BUS, THE DROP, THE OUTPUT.
 class CataclysmMap : public sk::ui::MapBase
 {
 public:
     explicit CataclysmMap (CataclysmProcessor& p);
 
     void paint (juce::Graphics& g) override;
-    void mouseDoubleClick (const juce::MouseEvent&) override;
-    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
 
     const cat::Dsp::View& currentView() const { return view; }
     bool hasView() const { return haveView; }
@@ -28,11 +26,10 @@ private:
     CataclysmProcessor& typed;
     cat::Dsp::View view {};
     bool haveView = false;
-    float levelSm = 0.0f, shake = 0.0f, time = 0.0f;
     int lastHits = -1;
-    struct Wave { float age = 9.0f; float power = 0.0f; };
-    std::array<Wave, 5> waves {};
-    int nextWave = 0;
+    float flash = 0.0f;
+    std::array<float, cat::kBands> inSm {}, outSm {};
+    std::array<float, 8> bar {};
 };
 
 //==============================================================================
@@ -44,12 +41,8 @@ public:
 private:
     void tick() override;
     void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
-    void openExtras();
-    void flip (int param);
-    void switchHand (int h);
 
     CataclysmProcessor& typed;
     CataclysmMap map;
-    juce::Component* gearButton = nullptr;
-    sk::ui::TextButton *trackButton = nullptr, *subButton = nullptr, *handButton[2] = { nullptr, nullptr };
+    sk::ui::TextButton *monoButton = nullptr, *soloButton = nullptr;
 };

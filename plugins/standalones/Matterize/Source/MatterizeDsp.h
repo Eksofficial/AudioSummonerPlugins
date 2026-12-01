@@ -18,8 +18,15 @@
 //
 // MatterizeOutput runs at the normal rate: a look-ahead limiter (no hard
 // clipping), High Tame, and dry/wet against a latency-matched dry signal.
+//
+// MatterizeMatch (v1.10, opt-in, off by default): holds the loudness of the output at the loudness of the original (a K-weighted 400 ms
+// measure of each, the original lined up in time), so you can judge the squash, crunch and drive on tone and impact and not on "louder".
+// It only turns the output DOWN (up to 24 dB, over 0.25 s) and never up, so it cannot push past the ceiling, and it holds still on silence.
+// With it off the sound is bit for bit what it was.
 
 #include "MatterizeParams.h"
+#include "SummonerKit/SkDsp.h"
+#include "SummonerKit/SkMeter.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -53,7 +60,7 @@ namespace mz
             boomEnv = boomRef = boomPhase = 0.0;
             subPre = 0.0; subPos = 0; subPrev = 0; subFlip = 1.0; subEnv = 0.0; sub1 = sub2 = 0.0;
             kLp = fastEnv = slowEnv = 0.0; shapeGain = 1.0; shLpL = shLpR = 0.0;
-            firstParams = true;
+            firstParams = true; ctlCnt = 0;
         }
 
         void resetMeters() { minGainLo = minGainMid = minGainHigh = 1.0; }
@@ -84,10 +91,7 @@ namespace mz
             shC       = std::exp (-2.0 * kPi * 4000.0 / sr);
 
             // ---- Crunch (counts are at the oversampled rate) ----
-            crunchEff = std::min (v[pCrunch] / 100.0 * macro, 1.0);
-            crN       = (1 + (int) std::floor (crunchEff * crunchEff * 14.0)) * osFactor;
-            qSteps    = std::pow (2.0, 15.0 - 10.0 * crunchEff);
-            crLpC     = std::exp (-2.0 * kPi * (16000.0 - 9000.0 * crunchEff) / sr);
+            crunchEff = std::min (v[pCrunch] / 100.0 * macro, 1.0);   // the target; crE follows it (see process)
 
             // ---- Drive ----
             const double driveEff = v[pDrive] / 100.0 * macro;
@@ -115,16 +119,15 @@ namespace mz
 
             // ---- Push and Clip ----
             tPush      = dbToGain (v[pPush]);
-            ceilingLin = dbToGain (v[pCeiling]);
+            tCeil      = dbToGain (v[pCeiling]);
             clipEff    = std::min (v[pClip] / 100.0, 1.5);
-            clipGain   = 1.0 + 2.0 * clipEff;
+            tClipGain  = 1.0 + 2.0 * clipEff;
+            tClipOn    = clipEff > 0.0 ? 1.0 : 0.0;
             tPostMix   = std::max (tDriveMix, std::max (std::min (1.0, clipEff * 4.0), std::min (1.0, crunchEff * 4.0)));
 
-            // ---- Band split ----
-            const double f1 = std::min ((double) v[pXover1], sr * 0.2);
-            const double f2 = std::min (std::max ((double) v[pXover2], f1 * 2.0), sr * 0.45);
-            lowpass (f1, lb0, lb1, lb2, la1, la2);
-            lowpass (f2, mb0, mb1, mb2, ma1, ma2);
+            // ---- Band split (the crossovers glide, see process) ----
+            tF1 = std::min ((double) v[pXover1], sr * 0.2);
+            tF2 = std::min (std::max ((double) v[pXover2], tF1 * 2.0), sr * 0.45);
 
             smoothC = 1.0 - std::exp (-1.0 / (0.015 * sr));
 
@@ -132,6 +135,11 @@ namespace mz
             {
                 dg = tDg; bias = tBias; body = tBody; sub = tSub; push = tPush;
                 driveMix = tDriveMix; postMix = tPostMix;
+                crE = crunchEff; ceilingLin = tCeil; clipGain = tClipGain; clipOn = tClipOn;
+                f1s = tF1; f2s = tF2;
+                lowpass (f1s, lb0, lb1, lb2, la1, la2);
+                lowpass (f2s, mb0, mb1, mb2, ma1, ma2);
+                updateCrunch();
                 firstParams = false;
             }
         }
@@ -145,6 +153,21 @@ namespace mz
             push += (tPush - push) * smoothC;
             driveMix += (tDriveMix - driveMix) * smoothC;
             postMix  += (tPostMix  - postMix)  * smoothC;
+            crE += (crunchEff - crE) * smoothC;
+            ceilingLin += (tCeil - ceilingLin) * smoothC;
+            clipGain += (tClipGain - clipGain) * smoothC;
+            clipOn += (tClipOn - clipOn) * smoothC;
+            if ((++ctlCnt & 31) == 0)   // every 32 oversampled samples: the crossovers glide, the crush settings follow
+            {
+                const double a = 0.03;
+                if (std::abs (tF1 - f1s) > 0.01 || std::abs (tF2 - f2s) > 0.01)
+                {
+                    f1s += (tF1 - f1s) * a; f2s += (tF2 - f2s) * a;
+                    lowpass (f1s, lb0, lb1, lb2, la1, la2);
+                    lowpass (f2s, mb0, mb1, mb2, ma1, ma2);
+                }
+                if (crE > 1.0e-5) updateCrunch();
+            }
 
             const double inL = xl, inR = xr;
 
@@ -182,15 +205,15 @@ namespace mz
 
             // ===== 3. Crunch (mids and highs), smoothed =====
             double mhL = midL + highL, mhR = midR + highR;
-            if (crunchEff > 0.0)
+            if (crE > 1.0e-5)
             {
                 if (++holdCtr >= crN) { holdCtr = 0; hL = mhL; hR = mhR; }
                 const double cqL = std::floor (hL * qSteps + 0.5) / qSteps;
                 const double cqR = std::floor (hR * qSteps + 0.5) / qSteps;
                 crLpL = crLpC * crLpL + (1.0 - crLpC) * cqL;
                 crLpR = crLpC * crLpR + (1.0 - crLpC) * cqR;
-                mhL = mhL * (1.0 - crunchEff) + crLpL * crunchEff;
-                mhR = mhR * (1.0 - crunchEff) + crLpR * crunchEff;
+                mhL = mhL * (1.0 - crE) + crLpL * crE;
+                mhR = mhR * (1.0 - crE) + crLpR * crE;
             }
 
             // ===== 4. Sub (octave divider from the squashed lows) =====
@@ -255,10 +278,11 @@ namespace mz
             // ===== 8. Push and round clip =====
             yL *= push;
             yR *= push;
-            if (clipEff > 0.0)
+            if (clipOn > 1.0e-4)
             {
-                yL = ceilingLin * roundClip (yL * clipGain / ceilingLin);
-                yR = ceilingLin * roundClip (yR * clipGain / ceilingLin);
+                const double cL = ceilingLin * roundClip (yL * clipGain / ceilingLin), cR = ceilingLin * roundClip (yR * clipGain / ceilingLin);
+                yL += (cL - yL) * clipOn;   // clipOn glides 0 -> 1 over 15 ms, so Clip coming on or off does not step
+                yR += (cR - yR) * clipOn;
             }
 
             // Gentle top-end smoothing, only when something is distorting
@@ -269,12 +293,20 @@ namespace mz
         }
 
     private:
+        void updateCrunch()
+        {
+            crN    = (1 + (int) std::floor (crE * crE * 14.0)) * osFactor;
+            qSteps = std::pow (2.0, 15.0 - 10.0 * crE);
+            crLpC  = std::exp (-2.0 * kPi * (16000.0 - 9000.0 * crE) / sr);
+        }
+
         struct Band
         {
             double thrDb = 0, slope = 0, makeupDb = 0, kneeDb = 12;
-            double detC = 0, attC = 0, relC = 0, env2 = 0, grDb = 0, lastReduction = 1;
+            double detC = 0, attC = 0, relC = 0, env2 = 0, grDb = 0, lastReduction = 1, mkS = 0, mkC = 0.001;
+            bool mk0 = true;
 
-            void reset() { env2 = 0; grDb = 0; lastReduction = 1; }
+            void reset() { env2 = 0; grDb = 0; lastReduction = 1; mk0 = true; }
 
             void set (double s, double levelDb)
             {
@@ -283,6 +315,7 @@ namespace mz
                 slope    = 1.0 / ratio - 1.0;
                 makeupDb = std::min (0.65 * 45.0 * s * (1.0 - 1.0 / ratio), 40.0) + levelDb;
                 kneeDb   = 6.0 + 10.0 * std::min (s, 1.0);
+                if (mk0) { mkS = makeupDb; mk0 = false; }
             }
 
             void setTimes (double attMs, double relMs, double detMs, double rate)
@@ -290,6 +323,7 @@ namespace mz
                 attC = std::exp (-1.0 / (std::max (attMs, 0.05) * 0.001 * rate));
                 relC = std::exp (-1.0 / (std::max (relMs, 5.0) * 0.001 * rate));
                 detC = std::exp (-1.0 / (detMs * 0.001 * rate));
+                mkC  = 1.0 - std::exp (-1.0 / (0.015 * rate));   // the make-up gain follows Squash and Level over 15 ms
             }
 
             inline double gain (double l, double r)
@@ -307,7 +341,8 @@ namespace mz
                 const double c = target < grDb ? attC : relC;
                 grDb = c * grDb + (1.0 - c) * target;
                 lastReduction = dbToGain (grDb);
-                return dbToGain (grDb + makeupDb);
+                mkS += (makeupDb - mkS) * mkC;
+                return dbToGain (grDb + mkS);
             }
         };
 
@@ -360,7 +395,9 @@ namespace mz
         double punchDb = 0, tailDb = 0, kc = 0, fastC = 0, slowC = 0, shapeRise = 0, shapeFall = 0, shC = 0;
         double kLp = 0, fastEnv = 0, slowEnv = 0, shapeGain = 1, shLpL = 0, shLpR = 0;
 
-        double ceilingLin = 0.89, clipEff = 0, clipGain = 1;
+        double ceilingLin = 0.89, clipEff = 0, clipGain = 1, tCeil = 0.89, tClipGain = 1, tClipOn = 0, clipOn = 0, crE = 0;
+        double tF1 = 120, tF2 = 2500, f1s = 120, f2s = 2500;
+        int ctlCnt = 0;
     };
 
     //==========================================================================
@@ -373,10 +410,8 @@ namespace mz
         void prepare (double sampleRate, int dryLatencySamples)
         {
             sr = sampleRate;
-            look = std::max (1, (int) std::round (0.0015 * sr));
-            req.assign ((size_t) (look + 1), 1.0);
-            held.assign ((size_t) (look + 1), 1.0);
-            wet.assign ((size_t) (2 * (look + 1)), 0.0);
+            lim.prepareBassSafe (sr);   // 8 ms look-ahead, 220 ms release, true-peak estimate: the boom and sub are not modulated by the gain
+            look = lim.latency();
             dryLen = dryLatencySamples + look + 1;
             dry.assign ((size_t) (2 * dryLen), 0.0);
             reset();
@@ -386,19 +421,17 @@ namespace mz
 
         void reset()
         {
-            std::fill (req.begin(), req.end(), 1.0);
-            std::fill (held.begin(), held.end(), 1.0);
-            std::fill (wet.begin(), wet.end(), 0.0);
+            lim.reset();
             std::fill (dry.begin(), dry.end(), 0.0);
-            pos = dpos = 0; rel = 1.0; sum = (double) (look + 1);
+            dpos = 0;
             tmL1 = tmL2 = tmR1 = tmR2 = 0.0;
             first = true;
         }
 
         void setParams (const float* v)
         {
-            ceilingLin = dbToGain (v[pCeiling]);
-            relC  = std::exp (-1.0 / (0.090 * sr));
+            tCeil = dbToGain (v[pCeiling]);
+            if (first) ceilS = tCeil;
             tameOn = v[pTame] < 19500.0f;
             tameC  = std::exp (-2.0 * kPi * std::min ((double) v[pTame], sr * 0.45) / sr);
             tMix   = v[pMix] / 100.0;
@@ -411,23 +444,12 @@ namespace mz
         inline void process (double wl, double wr, double dl, double dr, double& outL, double& outR,
                              double& alignedDryL, double& alignedDryR)
         {
-            const int n = look + 1;
-            const double pk = std::max (std::abs (wl), std::abs (wr));
-            req[(size_t) pos] = pk > ceilingLin ? ceilingLin / pk : 1.0;
-            double h = 1.0;
-            for (int i = 0; i < n; ++i) h = std::min (h, req[(size_t) i]);
-            rel = h < rel ? h : relC * rel + (1.0 - relC) * h;
-            sum += rel - held[(size_t) pos];
-            held[(size_t) pos] = rel;
-            const double g = std::min (sum / n, 1.0);
-            minGain = std::min (minGain, g);
-
-            wet[(size_t) (2 * pos)] = wl;
-            wet[(size_t) (2 * pos + 1)] = wr;
-            const int rd = (pos + 1) % n;
-            double yl = std::max (std::min (wet[(size_t) (2 * rd)] * g, ceilingLin), -ceilingLin);
-            double yr = std::max (std::min (wet[(size_t) (2 * rd + 1)] * g, ceilingLin), -ceilingLin);
-            if (++pos >= n) pos = 0;
+            ceilS += (tCeil - ceilS) * mixC;
+            lim.setCeiling (ceilS);
+            double io[2] = { wl, wr };
+            lim.process (io, 2);
+            minGain = std::min (minGain, lim.gainReduction());
+            double yl = io[0], yr = io[1];
 
             if (tameOn)
             {
@@ -449,11 +471,55 @@ namespace mz
 
     private:
         double sr = 44100.0;
-        int look = 64, pos = 0, dryLen = 1, dpos = 0;
-        std::vector<double> req, held, wet, dry;
-        double rel = 1.0, sum = 65.0, relC = 0.999, ceilingLin = 0.89;
+        int look = 64, dryLen = 1, dpos = 0;
+        sk::Limiter lim;
+        std::vector<double> dry;
+        double tCeil = 0.89, ceilS = 0.89;
         bool tameOn = false, first = true;
         double tameC = 0, tmL1 = 0, tmL2 = 0, tmR1 = 0, tmR2 = 0;
         double tMix = 1, mix = 1, mixC = 0.001;
+    };
+
+    //==========================================================================
+    // Match Loudness: the output follows the loudness of the original, downwards only (see the top of this file).
+    class MatterizeMatch
+    {
+    public:
+        double gainDb = 0.0;   // for the display (0 or below)
+
+        void prepare (double sampleRate)
+        {
+            sr = sampleRate;
+            meterIn.prepare (sr); meterOut.prepare (sr);
+            cDown = 1.0 - std::exp (-1.0 / (0.25 * sr));    // turning down: quick
+            cUp   = 1.0 - std::exp (-1.0 / (1.0 * sr));     // coming back up: slow
+            cOff  = 1.0 - std::exp (-1.0 / (0.03 * sr));    // switching off: 30 ms, no click
+            reset();
+        }
+        void reset() { meterIn.reset(); meterOut.reset(); g = 1.0; targetDb = 0.0; gainDb = 0.0; n = 0; }
+        void setOn (bool b) { on = b; }
+
+        // inL, inR: the original, lined up in time with wl, wr: what Matterize made (scaled in place)
+        inline void process (double inL, double inR, double& wl, double& wr)
+        {
+            meterIn.process (inL, inR);
+            meterOut.process (wl, wr);
+            if (++n >= 256)
+            {
+                n = 0;
+                const double a = meterIn.momentary(), b = meterOut.momentary();
+                if (a > -70.0 && b > -70.0) targetDb = std::max (-24.0, std::min (0.0, a - b));   // (on silence it holds)
+            }
+            const double tgt = on ? std::pow (10.0, targetDb / 20.0) : 1.0;
+            g += (tgt - g) * (on ? (tgt < g ? cDown : cUp) : cOff);
+            if (on || g < 0.99999) { wl *= g; wr *= g; }
+            gainDb = 20.0 * std::log10 (std::max (1.0e-6, g));
+        }
+
+    private:
+        double sr = 44100.0, cDown = 0.001, cUp = 0.0002, cOff = 0.001, g = 1.0, targetDb = 0.0;
+        bool on = false;
+        int n = 0;
+        sk::LoudMeter meterIn, meterOut;
     };
 }

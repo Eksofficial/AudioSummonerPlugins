@@ -513,7 +513,7 @@ namespace sk
             std::fill (buf.begin(), buf.end(), 0.0);
             std::fill (req.begin(), req.end(), 1.0);
             std::fill (held.begin(), held.end(), 1.0);
-            pos = 0; rel = 1.0; sum = (double) (delay + 1);
+            pos = 0; rel = 1.0; minReq = 1.0; sum = (double) (delay + 1);
             for (auto& h : hist) h = { 0.0, 0.0, 0.0 };
         }
         int latency() const { return delay; }
@@ -542,9 +542,17 @@ namespace sk
                     h[2] = h[1]; h[1] = h[0]; h[0] = io[c];
                 }
             }
-            req[(size_t) pos] = pk > ceiling ? ceiling / pk : 1.0;
-            double h = 1.0;
-            for (int i = 0; i < len; ++i) h = std::min (h, req[(size_t) i]);
+            // window minimum, exact: only rescan when the sample that leaves was the minimum
+            const double oldReq = req[(size_t) pos];
+            const double newReq = pk > ceiling ? ceiling / pk : 1.0;
+            req[(size_t) pos] = newReq;
+            if (newReq <= minReq) minReq = newReq;
+            else if (oldReq <= minReq)
+            {
+                minReq = 1.0;
+                for (int i = 0; i < len; ++i) minReq = std::min (minReq, req[(size_t) i]);
+            }
+            const double h = minReq;
             rel = h < rel ? h : relC * rel + (1.0 - relC) * h;
             sum += rel - held[(size_t) pos];
             held[(size_t) pos] = rel;
@@ -568,7 +576,7 @@ namespace sk
     private:
         int delay = 64, pos = 0;
         std::vector<double> buf, req, held;
-        double rel = 1.0, sum = 65.0, relC = 0.99, ceiling = 0.89;
+        double minReq = 1.0, rel = 1.0, sum = 65.0, relC = 0.99, ceiling = 0.89;
         bool tp = false;                                   // true-peak detection (prepareBassSafe)
         std::array<std::array<double, 3>, MaxCh> hist {};  // the last three input samples per channel
     };

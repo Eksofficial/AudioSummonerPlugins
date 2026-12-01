@@ -1,0 +1,147 @@
+{
+ "name": "Reach",
+ "tagline": "A voice reaches for a machine",
+ "stats": [
+  [
+   "10",
+   "presets"
+  ],
+  [
+   "9",
+   "controls"
+  ],
+  [
+   "1.0.0",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Reach 1.0.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 4
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Reach is a voice reaching for a machine.",
+    "One dial, Reach, is the gap between them. At 0 you hear your voice as it is. At 100 a machine speaks in its place. In between the two reach for each other, and where the gap is smallest (around 50) a spark jumps, but only while the voice is speaking.",
+    "The machine hears the voice as a picture: a spectrogram cut into pixels, and it speaks the pixels back on a pitch of its own. Bands is how many bands it hears the voice in (fewer: bigger pixels in height). Frame Hold is how long it holds each picture (more: bigger pixels in time, the voice moves in steps). Colours is how many levels each pixel can be (few: flat and posterised). The scrolling blocks behind the hands are the picture the machine sees. Machine Pitch is the buzz it speaks on, whatever pitch your voice had. Grit lowers its own sample rate and bit depth.",
+    "Use it live on a track (it adds 512 samples, 10 ms, of latency, which your host compensates), or press ARM INPUT and play a line of voice once (or drop a file) and use AUDITION to hear it through the machine. DRAG THE STEPS gives you that line as your plain voice, at Reach 25, 50 and 75, as the machine, and as a sweep that starts as your voice and becomes the machine by the end of the line: for a character who turns. Reach also takes automation, so you can draw the change yourself."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Reach.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Almost Human**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Reach",
+      "0–100 %",
+      "The gap between the voice and the machine. 0 is your voice as it is. 100 is the machine speaking in its place."
+     ],
+     [
+      "Machine Pitch",
+      "60–400 Hz",
+      "The machine's own pitch: the buzz it speaks on, whatever pitch the voice had. Low is a deep drone, high is a thin tin voice."
+     ],
+     [
+      "Bands",
+      "4–64",
+      "How many bands the machine hears the voice in. Fewer is coarser: bigger pixels in height, the voice reduced to a few broad colours."
+     ],
+     [
+      "Frame Hold",
+      "1–16",
+      "How long the machine holds each picture of the voice, in frames. More is bigger pixels in time: the voice moves in steps."
+     ],
+     [
+      "Colours",
+      "2–32",
+      "How many levels the machine sees each pixel in. Few is flat and posterised, many is smooth."
+     ],
+     [
+      "Grit",
+      "0–100 %",
+      "The machine's own rough edge: its sample rate and bit depth fall as this rises."
+     ],
+     [
+      "Spark",
+      "0–100 %",
+      "How much spark jumps where the gap is smallest (around Reach 50), when the voice is speaking. 0 is off."
+     ],
+     [
+      "Machine Level",
+      "-12–12 dB",
+      "The level of the machine voice against the voice."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**10 presets** ship with Reach 1.0.0."
+   ],
+   "bullets": [
+    "Reach",
+    "Almost Human",
+    "Android Dawn",
+    "Fully Synthetic",
+    "Cold Contact",
+    "Tin Voice",
+    "Old Terminal",
+    "Pixel Ghost",
+    "Gentle Glitch",
+    "Deep Machine"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.0.0."
+  }
+ ],
+ "readme": {
+  "intro": "A voice reaches for a machine: one dial runs from your plain voice to a machine that hears it as pixels (a few bands, held frames and a few colours) and speaks them on a pitch of its own, with a spark where the gap is smallest; exports the voice at several settings and a sweep from voice to machine",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Almost Human.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.0.0."
+  ]
+ }
+}
