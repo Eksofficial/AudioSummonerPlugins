@@ -15,6 +15,14 @@ namespace sk::slate
     inline const juce::Colour bg { 0xff131519 }, bg2 { 0xff1f2328 }, bgHi { 0xff2a2f36 }, line { 0xff353c44 }, ink { 0xffe9eaed }, dim { 0xff8f9299 },
                               ember { 0xffd9622e }, emberHi { 0xfff08a52 }, glow { 0xffff7a4a }, screen { 0xff0c0d10 }, well { 0xff16181c };
 
+    // a soft round glow
+    inline void halo (juce::Graphics& g, juce::Point<float> p, float radius, juce::Colour c, float alpha)
+    {
+        if (alpha <= 0.004f) return;
+        g.setGradientFill (juce::ColourGradient (c.withAlpha (juce::jlimit (0.0f, 1.0f, alpha)), p.x, p.y, c.withAlpha (0.0f), p.x + radius, p.y, true));
+        g.fillEllipse (p.x - radius, p.y - radius, radius * 2.0f, radius * 2.0f);
+    }
+
     inline juce::Font font (float h) { return grimoire::display (h * 1.12f); }
 
     // four gilt L-brackets with a diamond on each side, like the Rite windows

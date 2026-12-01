@@ -89,6 +89,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
 | | | Prism | 2.1.1 |
+| | | Vane | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -101,6 +102,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Vane 1.0.0: new (2026-12-01; engine tested offline on synthetic noise (21 checks); the window compiled with JUCE 8.0.6 and was drawn on Linux, a stereo host only; not built for a DAW; not heard)
+- **Vane** (`plugins/cantrips3/Vane`, free, a console like Temper and Prism, docs in `docs/CANTRIPS.md`): a surround filter. One Meridian (`SkMeridian.h`: Conflagration's Filter as plain C++ for one channel; Conflagration keeps its own copy and is unchanged) on every channel of the track: **Filter** OTA, Ladder, Comb, Formant; **Mode** LP, HP, BP, Notch (as in Conflagration: in Comb it picks the feedback, in Formant the voice); Cutoff, Reso, Drive, Phase. Each channel's cutoff is the Cutoff x 2^offset, with offset = its own (a dial per speaker, and a dot you drag on the room screen) + **Front/Back** (negative darkens the rears like air) + **Left/Right** + **Orbit** (a bright spot that travels round the room: depth in octaves, free in rpm or with the song, one turn in 1, 2, 4 or 8 bars). In Formant every speaker gets its own vowel. The LFE is left alone unless Filter the LFE is on. Mix, Output, a look-ahead limiter on each pair of channels (latency 1.5 ms). Mono, stereo, 5.1 and 7.1 (the kit's compat layouts, as Canopy). 24 presets
+- **The window** is a new kit base, `SkConsole.h` (the widgets and the DARK slate of Temper and Prism, with the haunting, as a class a plugin derives from; Chantry and Reckoner use it too). The main screen is a top-down room with a gauge round each speaker's dot (where its cutoff is between 80 Hz and 20 kHz, the number under it), the level lighting the dot and the Orbit's bright spot turning. Temper and Prism keep their own copies of the widgets for now
+- Tests `tests/t_vne.cpp` (kinds and modes finite at Reso 100 on 1, 2, 6 and 8 channels, Front/Back, Left/Right, each speaker's offset, Orbit swings a speaker's level, Sync follows the song's position, the LFE left alone, Mix 0 is the dry sound, Formant vowels differ, no click on a jump, 35 x real time in 7.1, every preset). Not heard; the ranges are first guesses
 
 ### Temper 2.5.1 and Prism 2.1.1: the eye moves to the top right of its screen (2026-12-01; drawn on Linux)
 - In DARK the eye is in the top right corner of the hexagon screen (smaller, 24 wide), clear of the number. It still looks away from the mouse
