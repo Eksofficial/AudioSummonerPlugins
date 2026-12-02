@@ -46,7 +46,8 @@ namespace rkn
         pDetMode = pChMode0 + kPairs, pTilt, pListen,
         pCvAtk, pCvRel, pCvWidth, pCvRange, pCv2Slot, pCv2Depth, pCv3Slot, pCv3Depth,
         pAnSpeed, pAnRange, pAnSlope, pDynAtk, pDynRel,
-        kNumParams
+        pGale, pCalmAt, pGaleAt, pGust, pGaleG0,       // Gale (1.5.0, from Aeolus): the EQ morphs to a second set of gains as the sound gets loud; pGaleG0 + k is node k's Gale gain
+        kNumParams = pGaleG0 + kNodes
     };
 
     constexpr int pType (int k) { return pTypeBase + k; }
@@ -142,6 +143,13 @@ namespace rkn
         sk::choice ("anslope", "Analyzer Slope", kSlopeNames, 2),
         sk::cont   ("dynatk",  "Dynamic Attack", 1.0f, 100.0f, 1.0f, 8.0f, 0, "ms", 20.0f),
         sk::cont   ("dynrel",  "Dynamic Release", 10.0f, 1000.0f, 1.0f, 120.0f, 0, "ms", 150.0f),
+        sk::cont   ("gale",    "Gale",            0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("calmat",  "Calm Level",      -70.0f, -10.0f, 0.5f, -42.0f, 1, "dB"),
+        sk::cont   ("galeat",  "Gale Level",      -50.0f, 0.0f, 0.5f, -16.0f, 1, "dB"),
+        sk::cont   ("gust",    "Gust",            0.05f, 3.0f, 0.01f, 0.4f, 2, "s", 0.4f),
+        sk::cont   ("gg0", "Node 1 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"), sk::cont   ("gg1", "Node 2 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("gg2", "Node 3 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"), sk::cont   ("gg3", "Node 4 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("gg4", "Node 5 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"), sk::cont   ("gg5", "Node 6 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
     };
 
     // a preset's old single threshold reaches every node
@@ -179,6 +187,11 @@ namespace rkn
             { "Mid Only Brighten",   { { pEqMode, 1 }, { pG (5), 3.0f }, { pF (5), 8000 }, { pG (3), 1.5f }, { pF (3), 4000 } } },
             { "Side Only Air",       { { pEqMode, 2 }, { pG (5), 3.5f }, { pF (5), 10000 }, { pG (0), -3.0f }, { pF (0), 140 } } },
             { "Telephone",           { { pHP, 320 }, { pLP, 3400 }, { pG (2), 3.0f }, { pF (2), 1500 }, { pCompThresh, -20 }, { pRatio, 4 } } },
+            // Gale (from Aeolus): the nodes' own gains are the Calm curve; each node's Gale gain is where it goes when the sound is loud
+            { "Gale: Loud Gets Bright",{ { pGale, 100 }, { pG (0), 0.0f }, { pGaleG0 + 0, -2.0f }, { pG (3), 0.0f }, { pF (3), 3500 }, { pGaleG0 + 3, 3.5f }, { pG (5), 0.0f }, { pGaleG0 + 5, 4.0f }, { pCalmAt, -44 }, { pGaleAt, -14 } } },
+            { "Gale: Loud Gets Thin",  { { pGale, 100 }, { pG (0), 1.5f }, { pF (0), 120 }, { pGaleG0 + 0, -5.0f }, { pG (1), 0.0f }, { pF (1), 300 }, { pGaleG0 + 1, -3.0f }, { pCalmAt, -42 }, { pGaleAt, -16 } } },
+            { "Gale: Distance Dulls",  { { pGale, 100 }, { pG (5), 0.0f }, { pF (5), 6000 }, { pGaleG0 + 5, -9.0f }, { pG (4), 0.0f }, { pF (4), 3000 }, { pGaleG0 + 4, -4.0f }, { pCalmAt, -38 }, { pGaleAt, -12 }, { pGust, 0.8f } } },
+            { "Gale: Wind Rising",     { { pGale, 100 }, { pG (0), -3.0f }, { pF (0), 90 }, { pGaleG0 + 0, 5.0f }, { pG (2), 0.0f }, { pF (2), 800 }, { pGaleG0 + 2, -2.0f }, { pG (5), -1.0f }, { pGaleG0 + 5, 3.0f }, { pCalmAt, -46 }, { pGaleAt, -18 }, { pGust, 1.2f } } },
             { "Carve For Voice",     { { pCarveMode, 2 }, { pCarveDepth, 60 } } },
             { "Send To Carve",       { { pCarveMode, 1 } } },
         });
@@ -189,6 +202,7 @@ namespace rkn
     {
         if (i >= pTypeBase && i < pTypeBase + kNodes) return "What this node is: a bell, a low or high shelf, a notch, or a low cut or high cut (the cuts and the notch have no gain). Click the node on the spectrum to choose.";
         if (i >= pTypeBase + kNodes && i < pExtra0) return "How loud this node's band has to be before its Dynamic amount starts to move it.";
+        if (i >= pGaleG0 && i < pGaleG0 + kNodes) return "Where this node's gain goes when the sound is loud (see Gale). The node's own Gain is where it sits when the sound is quiet.";
         if (i < kNodes * 4)
         {
             static const char* const kind[4] = { "The frequency of this node. The first is a low shelf (it lifts or cuts everything below), the last a high shelf, the four between are bells.",
@@ -239,6 +253,10 @@ namespace rkn
             case pAnSlope:    return "Tilts the analyzer up toward the highs (pink noise looks flat at 3 dB per octave; most music at 4.5). Display only.";
             case pDynAtk:     return "How fast a dynamic node moves when its band gets loud.";
             case pDynRel:     return "How fast a dynamic node comes back.";
+            case pGale:       return "Gale (from Aeolus): how far the EQ moves from its Calm curve (the node gains on page 1) toward its Gale curve (the Gale gains below) as the sound gets louder. 0 is off: Reckoner is exactly as before.";
+            case pCalmAt:     return "The level of the sound (dB) at or under which the EQ is on its Calm curve.";
+            case pGaleAt:     return "The level of the sound (dB) at or over which the EQ is on its Gale curve. In between, it morphs.";
+            case pGust:       return "How slowly the morph follows the level. Short follows every hit; long follows the swell of a scene.";
             default:          return "";
         }
     }

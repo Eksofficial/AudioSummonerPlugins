@@ -32,10 +32,6 @@ on:
         description: 'Temper'
         type: boolean
         default: false
-      aeolus:
-        description: 'Aeolus'
-        type: boolean
-        default: false
       shroom:
         description: 'Shroom'
         type: boolean
@@ -143,14 +139,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Temper
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  aeolus:
-    if: ${{ inputs.aeolus }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Aeolus
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

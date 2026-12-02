@@ -673,25 +673,26 @@ namespace
 
 //==============================================================================
 ExorcistEditor::ExorcistEditor (ExorcistProcessor& p)
-    : Editor (p, { "Exo", "rcist", "recorded voice, cleansed of its hauntings",
-                   "EXORCIST", "VOICE CLEANUP", { "CLEANSE" }, sk::ui::Emblem::ghost, 3, "BOOK IV", 4, 6 }),
+    : Editor (p, { "Exo", "rcist", "voice and sound, cleansed of its hauntings",
+                   "EXORCIST", "VOICE AND SFX CLEANUP", { "CLEANSE" }, sk::ui::Emblem::ghost, 3, "BOOK IV", 4, 6 }),
       map (p)
 {
     setMap (map);
+    setTightRows();   // the last card holds a dial and three rows
 
     // ---- the plate: the voice type list, Listen, the gear (the rest is the map's own painting)
     {
         auto cg = std::make_unique<sk::ui::ChoiceGrid> (proc, pVoiceType, 1);
         cg->setListStyle (true);
-        plate (std::move (cg), { 650, 24, 176, 112 });
+        plate (std::move (cg), { 650, 22, 176, 122 });
     }
-    plate (std::make_unique<sk::ui::ToggleRow> (proc, pListen, "Listen: what I removed"), { 656, 140, 188, 22 });
+    plate (std::make_unique<sk::ui::ToggleRow> (proc, pListen, "Listen: what I removed"), { 656, 146, 188, 18 });
     {
         // CLEAR: forget what it has heard (counts, take picture, verdict) and the dropped take with its render
         auto cb = std::make_unique<sk::ui::TextButton> ("CLEAR");
         cb->setTooltip ("Start again: clears what Exorcist has heard (the counts, the take picture and the verdict) and forgets a dropped take and its render. Your settings stay.");
         cb->onClick = [this] { proc.sendCommand (Dsp::cmdResetAnalysis); map.forgetTake(); };
-        plate (std::move (cb), { 656, 162, 188, 20 });
+        plate (std::move (cb), { 656, 164, 188, 18 });
     }
     {
         auto gb = std::make_unique<ExorcistGear>();
@@ -730,7 +731,8 @@ ExorcistEditor::ExorcistEditor (ExorcistProcessor& p)
     choices (0, pRoomMode, 2);
 
     wideCard (0, "THE VOICE", "level, and out", art (5));
-    dial (0, pEvenOut, "Level even-out", 46);
+    dial (0, pStrength, "Strength", 46);
+    row (0, pEvenOut, "Even-out");
     row (0, pOutput);
     row (0, pCeiling);
 

@@ -208,6 +208,7 @@ namespace rkn
             if (! std::isfinite (inL)) inL = 0.0;
             if (! std::isfinite (inR)) inR = 0.0;
             if ((tick++ & 15) == 0) update();
+            galePw += (0.5 * (inL * inL + inR * inR) - galePw) * (1.0 / (0.3 * sr));
             double x[2] = { inL, inR };
             inPk = std::max (inPk * 0.9997, std::max (std::abs (inL), std::abs (inR)));
             // the analyser, and the node detectors, hear the input
@@ -246,6 +247,15 @@ namespace rkn
             const float* v = cur;
             // node detectors, smoothed offsets
             double bp = 0.0; (void) bp;
+            galeAmt = v[pGale] * 0.01;
+            if (galeAmt > 0.0)
+            {   // Gale: the morph follows the level of the sound (a slow mean power), smoothed by Gust
+                const double lvDb = 10.0 * std::log10 (galePw + 1.0e-12) + 3.01;
+                const double lo = v[pCalmAt], hi = std::max ((double) v[pGaleAt], lo + 3.0);
+                const double x = std::clamp ((lvDb - lo) / (hi - lo), 0.0, 1.0), target = x * x * (3.0 - 2.0 * x);
+                galeM += (target - galeM) * (1.0 - std::exp (-(16.0 / sr) / std::max (0.05, (double) v[pGust])));
+            }
+            else galeM = 0.0;
             const double dt = 16.0 / sr;
             for (int k = 0; k < kNodes; ++k)
             {
@@ -261,7 +271,7 @@ namespace rkn
             }
             for (int k = 0; k < kNodes; ++k)
             {
-                const Coef c = nodeCoef (v, k, sr, nodeOff[k]);
+                const Coef c = nodeCoef (v, k, sr, nodeOff[k] + galeAmt * galeM * ((double) v[pGaleG0 + k] - (double) v[pG (k)]));
                 for (int ch = 0; ch < 2; ++ch) eq[(size_t) ch][(size_t) k].c = c;
             }
             if (dirty)
@@ -383,6 +393,7 @@ namespace rkn
         std::array<std::array<Bq, kBands>, 2> an;
         std::array<std::array<double, kBands>, 2> pw {};
         std::array<Bq, kNodes> det;
+        double galePw = 0.0, galeM = 0.0, galeAmt = 0.0;
         double detPow[kNodes] {}, nodeEnv[kNodes] {}, nodeOff[kNodes] {}, cutNow[8] {}, cutWant[8] {}, ownDb[8] {}, partnerDb[8] {};
         std::array<sk::Limiter, 1> lim;
         sk::LoudMeter meter;

@@ -16,16 +16,18 @@ namespace rev
         pSens, pPause,
         pVoice, pLevel, pSolo,
         pOutput,
-        pMode,                       // Render (arm, play, drag out the render) or Live (the look-ahead on the track)
+        pMode,                       // Render (arm, play, drag out the render), Live (the look-ahead on the track) or Tension (Gallows, folded in)
+        // Tension mode (2.0.0)
+        pTLength, pTShape, pTHush, pTAfter, pTOpen, pTClosed, pTSag, pTPulse, pTPulseDepth, pTTone, pTBuildLvl, pTBlowLvl,
         kNumParams
     };
 
     constexpr int pTail = pSwell;   // (the old name stays as the parameter id)
 
     enum Command { cmdNone = 0, cmdArm = 1, cmdPlay = 2 };
-    enum Mode { mRender = 0, mLive = 1 };
+    enum Mode { mRender = 0, mLive = 1, mTension = 2 };
 
-    inline const char* const kModeNames[2] = { "Render", "Live" };
+    inline const char* const kModeNames[3] = { "Render", "Live", "Tension" };
     inline const char* const kLookNames[4] = { "2.5 s", "4 s", "6 s", "8 s" };
     inline constexpr double kLookSecs[4] = { 2.5, 4.0, 6.0, 8.0 };
 
@@ -48,6 +50,18 @@ namespace rev
         sk::toggle ("solo",    "Swell Only", false),
         sk::cont ("output",    "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::choice ("mode",    "Mode",           kModeNames, 0),
+        sk::cont ("tlength",   "Tension Length", 1.0f, 20.0f, 0.01f, 6.0f, 2, "s", 5.0f),
+        sk::cont ("tshape",    "Tension Shape",  0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont ("thush",     "Hush",           0.0f, 2000.0f, 1.0f, 400.0f, 0, "ms", 400.0f),
+        sk::cont ("tafter",    "Aftermath",      0.3f, 10.0f, 0.01f, 3.0f, 2, "s", 2.5f),
+        sk::cont ("topen",     "Filter Open",    2000.0f, 18000.0f, 10.0f, 14000.0f, 0, "Hz", 8000.0f),
+        sk::cont ("tclosed",   "Filter Closed",  100.0f, 4000.0f, 1.0f, 350.0f, 0, "Hz", 600.0f),
+        sk::cont ("tsag",      "Pitch Sag",     -12.0f, 0.0f, 0.1f, -5.0f, 1, "st"),
+        sk::cont ("tpulse",    "Pulse Rate",     1.0f, 24.0f, 0.1f, 10.0f, 1, "Hz", 8.0f),
+        sk::cont ("tpdepth",   "Pulse Depth",    0.0f, 100.0f, 1.0f, 45.0f, 0, "%"),
+        sk::cont ("ttone",     "Aftermath Tone", 800.0f, 16000.0f, 10.0f, 5000.0f, 0, "Hz", 4000.0f),
+        sk::cont ("tbuildlvl", "Build Level",   -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont ("tblowlvl",  "Blow Level",    -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -67,6 +81,15 @@ namespace rev
             { "Dark Choir Behind",  { { pPitch, -12 }, { pShimmer, 100 }, { pWidth, 100 }, { pLevel, -4 }, { pDark, 5000 }, { pTail, 3.0f } } },
             { "Gap For The Hit",    { { pGap, 120 }, { pCurve, 50 }, { pTail, 1.6f } } },
             { "Swell Only (Layer)", { { pSolo, 1 }, { pTail, 2.4f } } },
+            // Tension (from Gallows): the build, the hush, and your own sound as the blow
+            { "Tension: Trailer Hit",   { { pMode, 2 } } },
+            { "Tension: Boss Reveal",   { { pMode, 2 }, { pTLength, 12 }, { pTShape, 70 }, { pTHush, 900 }, { pTAfter, 6 }, { pTClosed, 200 }, { pTSag, -7 } } },
+            { "Tension: Spell Cast",    { { pMode, 2 }, { pTLength, 3 }, { pTHush, 150 }, { pTAfter, 2 }, { pTOpen, 18000 }, { pTClosed, 900 }, { pTSag, -3 }, { pTPulse, 16 }, { pTPulseDepth, 60 } } },
+            { "Tension: Horror Sting",  { { pMode, 2 }, { pTLength, 5 }, { pTShape, 80 }, { pTHush, 1200 }, { pTSag, -10 }, { pTClosed, 150 }, { pTPulse, 3 }, { pTPulseDepth, 70 }, { pTAfter, 5 }, { pTTone, 2800 } } },
+            { "Tension: Level Transition", { { pMode, 2 }, { pTLength, 4 }, { pTHush, 300 }, { pTAfter, 2.5f }, { pTPulse, 6 }, { pTPulseDepth, 25 }, { pTSag, -2 } } },
+            { "Tension: Held Breath",   { { pMode, 2 }, { pTLength, 8 }, { pTShape, 85 }, { pTHush, 1800 }, { pTAfter, 4 }, { pTPulseDepth, 15 }, { pTSag, -1 } } },
+            { "Tension: Heartbeat Rising", { { pMode, 2 }, { pTLength, 7 }, { pTPulse, 3.5f }, { pTPulseDepth, 85 }, { pTSag, -2 }, { pTClosed, 500 }, { pTHush, 700 } } },
+            { "Tension: Sinking Dread", { { pMode, 2 }, { pTLength, 9 }, { pTSag, -12 }, { pTClosed, 120 }, { pTShape, 35 }, { pTPulseDepth, 10 }, { pTAfter, 6 }, { pTTone, 2200 } } },
             { "Gentle Reverse Verb", { { pLevel, -6 }, { pDark, 8000 }, { pTail, 1.4f }, { pSize, 45 } } },
         };
         return p;
@@ -91,8 +114,20 @@ namespace rev
             case pVoice:   return "Level of the original sound in the output (delayed by the look-ahead).";
             case pLevel:   return "Level of the swell. 0 dB matches the loudest part of the swell to the loudest part of your sound.";
             case pSolo:    return "Plays only the swells: a bed to layer under your own recording of the line.";
+            case pTLength:  return "Tension: the whole build, from the first note of your sound to the blow. A short sound is looped without a seam.";
+            case pTShape:   return "Tension: how the arc curves. 50 is steady; lower changes early and settles; higher waits, then rushes at the end.";
+            case pTHush:    return "Tension: the silence before the blow. The sound fades away and the quiet holds until the blow lands. 0 goes straight into the blow.";
+            case pTAfter:   return "Tension: how long the aftermath rings: a dark room response to the blow (which is your own sound, whole).";
+            case pTOpen:    return "Tension: where the filter starts, with the build still open.";
+            case pTClosed:  return "Tension: where the filter closes to by the end of the build. Lower is darker and tighter.";
+            case pTSag:     return "Tension: how far the pitch sinks over the build, like a tape slowing down. 0 keeps the pitch.";
+            case pTPulse:   return "Tension: the fastest rate of the pulse. It starts slow and accelerates toward this.";
+            case pTPulseDepth: return "Tension: how deeply the pulse cuts the sound at the end of the build. 0 is off.";
+            case pTTone:    return "Tension: where the aftermath's highs stop. Low is dull and distant, high is airy.";
+            case pTBuildLvl: return "Tension: level of the build.";
+            case pTBlowLvl: return "Tension: level of the blow and its aftermath.";
             case pOutput:  return "Output level.";
-            case pMode:    return "Render: arm the plugin, play your sound once, and it is recorded, made into a version with its swells, and ready to drag out (and to audition on the track). The track passes straight through, no delay. Live: the look-ahead works on the track itself (it delays the track and tells the host), for playback and bounce.";
+            case pMode:    return "Render: arm the plugin, play your sound once, and it is recorded, made into a version with its swells, and ready to drag out (and to audition on the track). The track passes straight through, no delay. Live: the look-ahead works on the track itself (it delays the track and tells the host), for playback and bounce. Tension (Gallows, folded in): the sound builds (filter closing, pitch sagging, a pulse quickening), goes quiet, and your own sound lands as the blow; arm, play once, audition and drag out the full, build-only and blow-only takes.";
             default:       return "";
         }
     }

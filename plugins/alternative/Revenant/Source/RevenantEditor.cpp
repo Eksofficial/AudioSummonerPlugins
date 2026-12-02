@@ -105,13 +105,13 @@ void RevenantStage::draw (juce::Graphics& g)
     g.setFont (cinzel (10.0f).withExtraKerningFactor (0.15f));
     g.setColour (P.accent);
     const char* const names[3] = { "LISTENING", "GATHERING", "BUILDING THE SWELL" };
-    const bool live = param (pMode) > 0.5f;
-    juce::String label = live ? juce::String (names[juce::jlimit (0, 2, view.state)])
+    const bool tension = param (pMode) > 1.5f, live = ! tension && param (pMode) > 0.5f;
+    juce::String label = tension ? (view.recording ? juce::String ("RECORDING") : view.armed ? juce::String ("ARMED: PLAY SOMETHING") : view.playing ? juce::String ("BUILDING TENSION") : view.hasSound ? juce::String ("TENSION READY") : juce::String ("ARM INPUT OR DROP A SOUND")) : live ? juce::String (names[juce::jlimit (0, 2, view.state)])
         : (view.recording ? juce::String ("RECORDING") : view.armed ? juce::String ("ARMED: PLAY SOMETHING") : view.playing ? juce::String ("AUDITIONING") : view.hasSound ? juce::String ("RENDER READY") : juce::String ("ARM INPUT OR DROP A SOUND"));
     g.drawText (label, juce::Rectangle<float> (c.x - 115.0f, c.y + 54.0f, 230.0f, 14.0f), juce::Justification::centred, false);
     g.setColour (P.dim);
     g.setFont (cinzel (9.0f).withExtraKerningFactor (0.2f));
-    g.drawText ("LOOK-AHEAD " + juce::String (view.lookSec, 1) + " S", juce::Rectangle<float> (c.x - 100.0f, c.y - 84.0f, 200.0f, 12.0f), juce::Justification::centred, false);
+    g.drawText (tension ? juce::String ("TENSION") : "LOOK-AHEAD " + juce::String (view.lookSec, 1) + " S", juce::Rectangle<float> (c.x - 100.0f, c.y - 84.0f, 200.0f, 12.0f), juce::Justification::centred, false);
     if (dropping)
     {
         g.setColour (P.ink);
@@ -133,6 +133,19 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
           sk::resampleSinc (s.audio.data(), srcLen, ratio, src.data(), len);
           // the classic: reverse the sound, reverb it, reverse it. 100 % wet, the whole sound; the sound belongs 'soundStart' in
           std::vector<float> prm (s.params.begin(), s.params.begin() + kNumParams);
+          if (prm[pMode] > 1.5f)
+          {
+              // Tension (Gallows, folded in): the whole take, the build only and the blow only, from your sound
+              static const char* const names[3] = { "tension (build and blow)", "build only", "blow only" };
+              for (int part = 0; part < 3; ++part)
+              {
+                  std::vector<float> tl, tr;
+                  if (! rev::ten::renderTake (src.data(), len, s.rate, prm.data(), 1u, part, tl, tr, &cancel)) return false;
+                  out.labels.push_back (names[part]);
+                  out.L.push_back (std::move (tl)); out.R.push_back (std::move (tr));
+              }
+              return true;
+          }
           std::vector<float> L, R; int soundStart = 0;
           if (! rev::renderWet (src.data(), len, s.rate, prm.data(), L, R, soundStart, &cancel)) return false;
           const float pk = [&] { float m = 1.0e-9f; for (size_t i = 0; i < L.size(); ++i) m = juce::jmax (m, juce::jmax (std::abs (L[i]), std::abs (R[i]))); return m; }();
@@ -144,14 +157,10 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
 {
     setStage (stage);
 
-    node (pSwell,   "Tail",     0.0f);
-    node (pSource,  "Phrase",  45.0f);
-    node (pSize,    "Size",    90.0f);
-    node (pPitch,   "Pitch",  135.0f);
-    node (pShimmer, "Shimmer", 180.0f);
-    node (pDark,    "Tone",   225.0f);
-    node (pCurve,   "Curve",  270.0f);
-    node (pGap,     "Gap",    315.0f);
+    revNodes = { node (pSwell,   "Tail",     0.0f),  node (pSource,  "Phrase",  45.0f), node (pSize,    "Size",    90.0f), node (pPitch,   "Pitch",  135.0f),
+                 node (pShimmer, "Shimmer", 180.0f), node (pDark,    "Tone",   225.0f), node (pCurve,   "Curve",  270.0f), node (pGap,     "Gap",    315.0f) };
+    tenNodes = { node (pTLength, "Length",    0.0f), node (pTShape,  "Shape",   45.0f), node (pTHush,   "Hush",    90.0f), node (pTAfter,   "Aftermath", 135.0f),
+                 node (pTOpen,   "Open",    180.0f), node (pTClosed, "Closed", 225.0f), node (pTSag,    "Sag",    270.0f), node (pTPulse,   "Pulse",   315.0f) };
 
     armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
     armButton->setTooltip ("Arm, then play your sound once on the track: it is recorded and rendered 100 % wet, ready to drag out. Click again to cancel.");
@@ -162,10 +171,10 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
         auto* prm = proc.state->getParameter (proc.info (pMode).id);
         if (prm == nullptr) return;
         prm->beginChangeGesture();
-        prm->setValueNotifyingHost (proc.getParam (pMode) > 0.5f ? 0.0f : 1.0f);
+        prm->setValueNotifyingHost ((float) (((int) std::lround (proc.getParam (pMode)) + 1) % 3) / 2.0f);   // Render, Live, Tension
         prm->endChangeGesture();
     });
-    modeButton->setTooltip ("Render: arm, play your sound once, drag out the render. Live: the look-ahead works on the track itself (it delays the track).");
+    modeButton->setTooltip ("Render: arm, play your sound once, drag out the render. Live: the look-ahead works on the track itself (it delays the track). Tension: a build, a hush and your own sound as the blow (Gallows, folded in).");
     soloButton = settingButton ("SWELL ONLY: OFF", [this]
     {
         auto* prm = proc.state->getParameter (proc.info (pSolo).id);
@@ -193,6 +202,10 @@ RevenantEditor::RevenantEditor (RevenantProcessor& p)
     };
 
     setting (pLook, "Look-ahead");
+    setting (pTPulseDepth, "Pulse depth");
+    setting (pTTone, "Aftermath tone");
+    setting (pTBuildLvl, "Build level");
+    setting (pTBlowLvl, "Blow level");
     setting (pWidth, "Width");
     setting (pSens, "Sensitivity");
     setting (pPause, "Pause");
@@ -217,8 +230,10 @@ void RevenantEditor::tick()
         armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
         playButton->setToggleState (v.playing, juce::dontSendNotification);
     }
-    const bool live = proc.getParam (pMode) > 0.5f;
-    if (modeButton != nullptr) modeButton->setButtonText (live ? "MODE: LIVE" : "MODE: RENDER");
+    const int modeNow = (int) std::lround (proc.getParam (pMode));
+    if (modeButton != nullptr) modeButton->setButtonText (modeNow == 2 ? "MODE: TENSION" : (modeNow == 1 ? "MODE: LIVE" : "MODE: RENDER"));
+    for (auto* n : revNodes) if (n != nullptr) n->setVisible (modeNow != 2);
+    for (auto* n : tenNodes) if (n != nullptr) n->setVisible (modeNow == 2);
     const bool solo = proc.getParam (pSolo) > 0.5f;
     if (soloButton != nullptr)
     {
@@ -232,6 +247,14 @@ void RevenantEditor::status (juce::String& s)
 {
     if (msgTicks > 0 && msg.isNotEmpty()) { s = msg; return; }
     const auto& v = stage.view;
+    if (proc.getParam (pMode) > 1.5f)
+    {
+        if (v.recording) { s = "Recording... (it stops when you stop playing)"; return; }
+        if (v.armed) { s = "Armed: play your sound on the track"; return; }
+        if (! sound.hasSound()) { s = "Press ARM INPUT and play something, or drop a sound on the disc"; return; }
+        s = "Tension: " + sound.soundName() + " is the blow   .   " + (set.busy() ? "rendering the three takes..." : "full, build-only and blow-only takes ready: drag them out");
+        return;
+    }
     if (proc.getParam (pMode) < 0.5f)
     {
         if (v.recording) { s = "Recording... (it stops when you stop playing)"; return; }

@@ -430,10 +430,13 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
         for (int i = 0; i < 3; ++i) { label (nm[i], { 540.0f, 304.0f + (float) i * 46.0f, 60.0f, 12.0f }, true); cycleKey (ps[i], { 610, 298 + i * 46, 262, 28 }); }
         auto* n = screen ({ 536, 440, 336, 28 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Range and Slope change the spectrum picture only; Speed also sets how fast Carve measures.", r.reduced (8.0f, 3.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) n;
     }
-    // dynamic
+    // dynamic, and Gale (from Aeolus)
     dial (pDynAtk, "Attack", { 28, 510, 100, 94 }); dial (pDynRel, "Release", { 132, 510, 100, 94 });
+    dial (pGale, "Gale", { 250, 510, 100, 94 }); dial (pCalmAt, "Calm level", { 354, 510, 100, 94 });
+    dial (pGaleAt, "Gale level", { 458, 510, 100, 94 }); dial (pGust, "Gust", { 562, 510, 100, 94 });
+    for (int k = 0; k < kNodes; ++k) dial (pGaleG0 + k, juce::String ("Gale ") + juce::String (k + 1), { 28 + 104 * k, 606, 100, 94 });
     {
-        auto* n = screen ({ 250, 510, 622, 166 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (9.5f)); g.drawFittedText ("A node with a Dynamic amount moves when its band gets loud (positive lifts it, negative cuts it). Attack is how fast it moves, Release how fast it comes back.\n\nOn a 5.1 or 7.1 track every channel pair has its own EQ and compressor (page 2: THE CHANNELS); LINK makes the compressors of the linked pairs turn down together. Not built yet: a sidechain input for the detector, linear-phase EQ and oversampling.", r.reduced (12.0f, 10.0f).toNearestInt(), juce::Justification::topLeft, 12); }); (void) n;
+        auto* n = screen ({ 676, 510, 196, 190 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("A node with a Dynamic amount moves when its band gets loud. Gale (from Aeolus) moves the whole EQ from its Calm curve (the node gains on page 1) to its Gale curve (the six Gale gains) as the sound gets loud, between Calm and Gale level; Gust is how slowly. Gale 0 is off.\n\nOn 5.1 or 7.1 every pair has its own EQ and compressor (page 2: THE CHANNELS).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 16); }); (void) n;
     }
     beginPage (0);
 }

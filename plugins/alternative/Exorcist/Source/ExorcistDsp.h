@@ -377,20 +377,21 @@ namespace exo
             if (ch (pVoiceType)) { an.resetRemain (kClicks); an.resetRemain (kBreaths); an.resetRemain (kHarshS); an.resetRemain (kPlosives); }
             for (int i = 0; i < kNumParams; ++i) last[i] = v[i];
 
-            depthT = 1.0 - std::pow (10.0, -0.48 * v[pHumDepth] / 20.0);
-            if (v[pHumDepth] <= 0.0f) depthT = 0.0;
-            depthDb = 0.48 * v[pHumDepth];
+            const double S = std::clamp ((double) v[pStrength] / 100.0, 0.5, 2.0);   // Strength (2.0.0): 1 is the old behaviour
+            depthDb = std::min (72.0, 0.48 * v[pHumDepth] * S);
+            depthT = 1.0 - std::pow (10.0, -depthDb / 20.0);
+            if (v[pHumDepth] <= 0.0f) { depthT = 0.0; depthDb = 0.0; }
             mains = (int) std::lround (v[pHumMains]);
             humHarm = std::clamp ((int) std::lround (v[pHumHarmonics]), 1, 8);
-            hissT = v[pHissReduce] / 100.0;
-            floorDbP = v[pHissFloor];
+            hissT = std::min (1.4, v[pHissReduce] / 100.0 * std::sqrt (S));
+            floorDbP = std::min (60.0, (double) v[pHissFloor] * S);
             keepAir = v[pKeepAir] / 100.0;
-            breathDbP = v[pBreathReduce];
+            breathDbP = std::min (45.0, (double) v[pBreathReduce] * S);
             natural = v[pBreathNatural] > 0.5f;
-            clickAmt = v[pMouthClicks] / 100.0;
-            essT = v[pDeEss] / 100.0;
-            plosT = v[pDePlosive] / 100.0;
-            roomT = v[pRoomReduce] / 100.0;
+            clickAmt = std::min (1.0, v[pMouthClicks] / 100.0 * S);
+            essT = std::min (1.3, v[pDeEss] / 100.0 * S);
+            plosT = std::min (1.3, v[pDePlosive] / 100.0 * S);
+            roomT = std::min (1.5, v[pRoomReduce] / 100.0 * S);
             roomEarly = v[pRoomMode] > 0.5f;
             evenT = v[pEvenOut] / 100.0;
             ceilLin = std::pow (10.0, v[pCeiling] / 20.0);

@@ -21,6 +21,7 @@
 #include "SkSpatial.h"
 #include "SkCapture.h"
 #include "RevenantParams.h"
+#include "RevenantTension.h"
 #include "../../Aether/Source/AetherEngine.h"
 #include <algorithm>
 #include <array>
@@ -203,6 +204,7 @@ namespace rev
             wetCap = (int) (kWetSeconds * sr);
             rv.prepare (sr, wetCap, wetCap);
             phraseBuf.assign ((size_t) wetCap, 0.0f);
+            tv.prepare (sr);
             capture.prepare (sr, kMaxSeconds);
             envFast.set (sr, 0.0005, 0.030);
             prm.fill (0.0f);
@@ -238,6 +240,12 @@ namespace rev
             {
                 if (playing) { playing = false; return; }
                 if (mMeta.size() < 3 || mMeta[0] < 512.0f || capture.recording) return;
+                if (mode == mTension)
+                {
+                    const int len = std::min ((int) mMeta[0], (int) mAudio.size());
+                    playing = tv.begin (mAudio.data(), len, ten::Settings::from (prm.data()), 1u, ten::partWhole);
+                    return;
+                }
                 resetEngine();
                 srcRate = sr;                                   // memory is kept at the host's rate
                 const int tail = std::min (swellLen, wetCap / 2);
@@ -290,6 +298,22 @@ namespace rev
             if (! std::isfinite (inR)) inR = 0.0;
             if ((capture.armed || capture.recording) && capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
             if (mode == mLive) { processEngine (inL, inR, out); return; }
+            if (mode == mTension)
+            {
+                double l = inL * tOut, r = inR * tOut;
+                if (playing) { tv.next (l, r); if (tv.done()) playing = false; }
+                out[0] = l; out[1] = r;
+                for (int k = 2; k < 8; ++k) out[k] = 0.0;
+                lvl = std::max (lvl * 0.9997, std::abs (l) + std::abs (r));
+                histVoice = std::max (histVoice, std::abs (l) + std::abs (r));
+                if (++histTick >= (int) (sr * 0.05))
+                {
+                    histTick = 0;
+                    for (int i = 0; i < kHist - 1; ++i) { hv[(size_t) i] = hv[(size_t) i + 1]; hs[(size_t) i] = hs[(size_t) i + 1]; }
+                    hv[kHist - 1] = (float) std::min (1.0, histVoice * 1.2); hs[kHist - 1] = 0.0f; histVoice = 0.0;
+                }
+                return;
+            }
             if (playing)
             {
                 playSample (out);
@@ -398,7 +422,8 @@ namespace rev
             gateOn = 0.004 + (1.0 - sens) * 0.05;
             voiceG = sk::dbToLin (prm[pVoice]);
             solo = prm[pSolo] > 0.5f; outGainT = sk::dbToLin (prm[pOutput]);
-            mode = std::clamp ((int) std::lround (prm[pMode]), 0, 1);
+            mode = std::clamp ((int) std::lround (prm[pMode]), 0, 2);
+            tOut = sk::dbToLin (prm[pOutput]);
         }
 
         // the phrase [onset, onset + n) is in: make its reverse reverb
@@ -455,6 +480,8 @@ namespace rev
         int stage = 0, phrases = 0, memVersion = 0;
         bool solo = false, captureAllowed = true, playing = false, rvActive = false;
         int mode = 0, playPre = 0, playTotal = 0;
+        ten::Voice tv;
+        double tOut = 1.0;
         long long playPos = 0;
         double srcRate = 48000.0;
         int soundLen = 0;

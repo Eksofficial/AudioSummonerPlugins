@@ -23,13 +23,14 @@ namespace exo
         pEvenOut, pCeiling,
         // the plate and the gear
         pVoiceType, pListen, pOutput,
+        pStrength,                      // how hard every remover works (2.0.0)
         kNumParams
     };
 
     inline const char* const kMainsNames[] = { "Auto", "50 Hz", "60 Hz" };
     inline const char* const kRoomModeNames[] = { "Tail", "Early" };
-    inline const char* const kVoiceNames[] = { "Warm male", "Bright female", "Child", "Whisper", "Creature" };
-    constexpr int kNumVoiceTypes = 5;
+    inline const char* const kVoiceNames[] = { "Warm male", "Bright female", "Child", "Whisper", "Creature", "SFX hits", "SFX beds" };
+    constexpr int kNumVoiceTypes = 7;
 
     // A voice type sets the detectors and bands (not a parameter value of its own).
     struct VoiceType
@@ -58,6 +59,11 @@ namespace exo
         { "Child",         8000.0, -3.0, 1.0, 180.0, 1.0, 400.0, 4500.0,  -6.0, true,  3.5, 1.4, 0.980, 1.00, 11.0, 0.50, 10000.0 },
         { "Whisper",       6000.0, -8.0, 1.0, 120.0, 0.0, 300.0, 4000.0,  -9.0, false, 3.0, 1.0, 0.985, 0.70, 12.0, 0.50, 8000.0 },
         { "Creature",      4500.0, 99.0, 0.0,  80.0, 4.0, 200.0, 2500.0, -14.0, true,  3.0, 1.3, 0.980, 1.00, 16.0, 0.35, 7000.0 },
+        // SFX (2.0.0): nothing speaks, so no de-ess and no breaths; the pop band is a rumble guard (high margin, so a boom is kept).
+        // Hits: foley, impacts, doors, shots: clicks need a very large spike (the hit itself is one), the noise reduction is a little careful.
+        { "SFX hits",      6000.0, 99.0, 0.0,  50.0, 9.0, 300.0, 4000.0, -14.0, false, 3.0, 1.4, 0.975, 0.85, 26.0, 0.50, 12000.0 },
+        // Beds: wind, rooms, engines, crowds, a field recording: reduction as strong as it goes, crackle and ticks are found easily.
+        { "SFX beds",      6000.0, 99.0, 0.0,  50.0, 9.0, 300.0, 4000.0, -14.0, false, 3.0, 1.6, 0.985, 1.25, 12.0, 0.50, 14000.0 },
     };
 
     inline const sk::ParamInfo kParams[kNumParams] =
@@ -86,6 +92,7 @@ namespace exo
         sk::choice ("voiceType",    "Voice Type",      kVoiceNames, 0),
         sk::toggle ("listen",       "Listen: What I Removed", false),
         sk::cont   ("output",       "Output",          -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("strength",     "Strength",        50.0f, 200.0f, 1.0f, 140.0f, 0, "%", 100.0f),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -114,6 +121,9 @@ namespace exo
             { "Bright Female VO",    { { pVoiceType, 1 }, { pDeEss, 55 }, { pBreathReduce, 12 }, { pHissReduce, 50 } } },
             { "Child Actor",         { { pVoiceType, 2 }, { pDeEss, 50 }, { pBreathReduce, 8 } } },
             { "Field ADR",           { { pHumDepth, 90 }, { pHissReduce, 70 }, { pHissFloor, 22 }, { pMouthClicks, 60 }, { pRoomReduce, 40 }, { pEvenOut, 30 } } },
+            { "SFX: Clean Hit",         { { pVoiceType, 5 }, { pHissReduce, 70 }, { pHissFloor, 20 }, { pMouthClicks, 30 }, { pRoomReduce, 30 }, { pDePlosive, 0 } } },
+            { "SFX: Field Recording",   { { pVoiceType, 6 }, { pHumDepth, 100 }, { pHissReduce, 90 }, { pHissFloor, 30 }, { pMouthClicks, 70 }, { pRoomReduce, 50 }, { pDePlosive, 40 } } },
+            { "SFX: Dry The Room",      { { pVoiceType, 5 }, { pRoomReduce, 90 }, { pHissReduce, 50 }, { pDePlosive, 0 } } },
             { "Full Exorcism",       { { pHumDepth, 100 }, { pHissReduce, 80 }, { pHissFloor, 30 }, { pBreathReduce, 24 }, { pBreathNatural, 0 }, { pMouthClicks, 80 }, { pDeEss, 80 }, { pDePlosive, 85 }, { pRoomReduce, 60 }, { pEvenOut, 50 } } },
         };
         return p;
@@ -138,8 +148,9 @@ namespace exo
             case pRoomMode: return "Tail: only the late reverb (from about 50 ms after each sound). Early: also the early reflections (from about 16 ms), a little more boxy-room removal.";
             case pEvenOut: return "Slowly evens out loud and quiet lines so the read sits at one level (up to 9 dB either way). It only moves while someone speaks, so the noise never pumps up in pauses. 0 is off.";
             case pCeiling: return "A look-ahead limiter at the end: the output never goes above this.";
-            case pVoiceType: return "Who is speaking: sets the de-ess band, the breath and pop bands, the hum notch width and how careful the noise reduction is. Whisper never removes breaths (a whisper is breath). Creature relaxes every detector and does no de-essing.";
+            case pVoiceType: return "Who is speaking: sets the de-ess band, the breath and pop bands, the hum notch width and how careful the noise reduction is. Whisper never removes breaths (a whisper is breath). Creature relaxes every detector and does no de-essing. SFX hits (impacts, foley, doors, shots) and SFX beds (wind, rooms, engines, field recordings) clean any sound that is not a voice: no de-essing, no breaths, a rumble guard instead of the pop band, and clicks found with a much higher bar on hits.";
             case pListen: return "Plays only what Exorcist takes away (the input minus the output, time-aligned), to check nothing of the voice is being removed.";
+            case pStrength: return "How hard every remover works. 100% is the old setting; 140% (the default) takes noise, hum, breaths, clicks and room further; 200% is a heavy clean-up. It scales the dials above: the floor and the breath depth in dB, the hum notches, the amounts of de-ess, pops, clicks and room.";
             case pOutput: return "Output level, before the ceiling.";
             default: return "";
         }

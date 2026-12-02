@@ -52,6 +52,7 @@ private:
     sk::rite::RiteButton* armButton = nullptr;
     sk::rite::RiteButton* playButton = nullptr;
     sk::rite::RiteButton* modeButton = nullptr;
+    std::vector<sk::rite::Node*> revNodes, tenNodes;   // the ring of the swell, and the ring of Tension: one shows at a time
     int lastCaptures = -1;
     juce::String msg;
     int msgTicks = 0;

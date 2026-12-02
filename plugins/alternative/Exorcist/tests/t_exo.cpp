@@ -756,6 +756,53 @@ int main (int argc, char** argv)
         printf ("    largest sample-to-sample step %.3f (the input's own largest %.3f), no NaN: %s\n", worstJump, inJump, bad ? "NO" : "yes");
     }
 
+
+    // ---------------------------------------------------------------- 18. Strength and SFX (2.0.0)
+    printf ("[18] Strength and the SFX voice types\n");
+    {
+        Sig x = clean; addWhite (x, -45.0, 31);
+        auto gap = [&] (long i) { return i > 4 * SR && ! inSpeech (tk, i, 0.15); };
+        double prev = 0.0;
+        for (float s : { 100.0f, 140.0f, 200.0f })
+        {
+            auto p = defaults(); p[pStrength] = s;
+            const auto r = run1 (x, p);
+            const double red = regionDb (x, gap) - regionDb (r.out[0], gap);
+            printf ("    Strength %3.0f%%: noise in gaps -%.1f dB\n", s, red);
+            CHECK (red > prev + 2.0 || prev == 0.0, "Strength %.0f took only %.1f dB (%.1f at the step before)", s, red, prev);
+            prev = red;
+        }
+        // an SFX hit over a noise floor: the hit (a thump with a crack) keeps its peak and level, the floor goes down
+        Sig h ((size_t) (6.0 * SR), 0.0); std::mt19937 rr (5);
+        for (long k = 0; k < 4; ++k)
+        {
+            const long o = (long) ((0.5 + 1.4 * (double) k) * SR);
+            for (long i = 0; i < (long) (0.6 * SR); ++i)
+            {
+                const double tt = (double) i / SR;
+                h[(size_t) (o + i)] += 0.7 * std::sin (6.2831853 * 90.0 * tt) * std::exp (-tt / 0.12) + 0.5 * ((double) (rr() % 20001) / 10000.0 - 1.0) * std::exp (-tt / 0.01);
+            }
+        }
+        Sig hn = h; addWhite (hn, -42.0, 77);
+        auto hitRegion = [&] (long i) { for (long k = 0; k < 4; ++k) { const long o = (long) ((0.5 + 1.4 * (double) k) * SR); if (i >= o + (long) (0.02 * SR) && i < o + (long) (0.15 * SR)) return i > 2 * SR; } return false; };
+        auto quiet = [&] (long i) { return i > 2 * SR && (i % (long) (1.4 * SR)) > (long) (0.62 * SR + 0.5 * SR) % (long) (1.4 * SR) - 1 && false; };
+        (void) quiet;
+        auto gap2 = [&] (long i) { for (long k = 0; k < 4; ++k) { const long o = (long) ((0.5 + 1.4 * (double) k) * SR); if (i >= o - (long) (0.4 * SR) && i < o + (long) (0.9 * SR)) return false; } return i > 3 * SR && i < 5.4 * SR; };
+        for (int type : { 5, 6 })
+        {
+            auto p = zeros(); p[pVoiceType] = (float) type; p[pHissReduce] = 70; p[pHissFloor] = 20; p[pMouthClicks] = 60; p[pStrength] = 140;
+            const auto r = run1 (hn, p);
+            const double floorRed = regionDb (hn, gap2) - regionDb (r.out[0], gap2);
+            const double hitChg = regionDb (r.out[0], hitRegion) - regionDb (hn, hitRegion);
+            double pkIn = 0, pkOut = 0; for (long i = (long) (1.9 * SR); i < (long) (2.1 * SR); ++i) { pkIn = std::max (pkIn, std::abs (hn[(size_t) i])); pkOut = std::max (pkOut, std::abs (r.out[0][(size_t) i])); }
+            printf ("    %s: floor between hits -%.1f dB, the hits %+.2f dB, a hit's peak %.2f -> %.2f\n", kVoiceNames[type], floorRed, hitChg, pkIn, pkOut);
+            CHECK (floorRed >= 8.0, "%s: floor down only %.1f dB", kVoiceNames[type], floorRed);
+            CHECK (std::abs (hitChg) < 1.5, "%s: the hits changed by %.2f dB", kVoiceNames[type], hitChg);
+            CHECK (pkOut > 0.7 * pkIn, "%s: a hit's peak fell from %.2f to %.2f (taken for a click?)", kVoiceNames[type], pkIn, pkOut);
+            CHECK (! r.bad, "%s: NaN", kVoiceNames[type]);
+        }
+    }
+
     printf ("\n%d checks, %d failed\n", checks, fails);
     return fails == 0 ? 0 : 1;
 }

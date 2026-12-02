@@ -28,10 +28,6 @@ on:
         description: '5. Siegecraft'
         type: boolean
         default: false
-      aeolus:
-        description: '6. Aeolus'
-        type: boolean
-        default: false
       temper:
         description: '7. Temper'
         type: boolean
@@ -131,14 +127,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Siegecraft
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  aeolus:
-    if: ${{ inputs.aeolus }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Aeolus
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

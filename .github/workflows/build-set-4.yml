@@ -44,10 +44,6 @@ on:
         description: '70. Shellshock'
         type: boolean
         default: false
-      gallows:
-        description: '71. Gallows'
-        type: boolean
-        default: false
       conflagration:
         description: '72. Conflagration'
         type: boolean
@@ -167,14 +163,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Shellshock
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  gallows:
-    if: ${{ inputs.gallows }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Gallows
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
