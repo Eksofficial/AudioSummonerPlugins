@@ -53,8 +53,6 @@ private:
     sk::rite::SoundBox<ReachProcessor> sound;
     sk::rite::TakeSet<ReachProcessor> set;
     sk::rite::DragSet chip;
-    sk::rite::RiteButton* armButton = nullptr;
-    sk::rite::RiteButton* playButton = nullptr;
     int lastCaptures = -1;
     juce::String msg;
     int msgTicks = 0;

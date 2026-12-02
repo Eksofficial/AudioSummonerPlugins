@@ -39,7 +39,7 @@ namespace
         "Reach is a voice reaching for a machine.\n\n"
         "One dial, Reach, is the gap between them. At 0 you hear your voice as it is. At 100 a machine speaks in its place. In between the two reach for each other, and where the gap is smallest (around 50) a spark jumps, but only while the voice is speaking.\n\n"
         "The machine hears the voice as a picture: a spectrogram cut into pixels, and it speaks the pixels back on a pitch of its own. Bands is how many bands it hears the voice in (fewer: bigger pixels in height). Frame Hold is how long it holds each picture (more: bigger pixels in time, the voice moves in steps). Colours is how many levels each pixel can be (few: flat and posterised). The scrolling blocks behind the hands are the picture the machine sees. Machine Pitch is the buzz it speaks on, whatever pitch your voice had. Grit lowers its own sample rate and bit depth.\n\n"
-        "Use it live on a track (it adds 512 samples, 10 ms, of latency, which your host compensates), or press ARM INPUT and play a line of voice once (or drop a file) and use AUDITION to hear it through the machine. DRAG THE STEPS gives you that line as your plain voice, at Reach 25, 50 and 75, as the machine, and as a sweep that starts as your voice and becomes the machine by the end of the line: for a character who turns. Reach also takes automation, so you can draw the change yourself.";
+        "Use it live on a track (it adds 512 samples, 10 ms, of latency, which your host compensates), or drop a line of voice on the disc and DRAG THE STEPS. DRAG THE STEPS gives you that line as your plain voice, at Reach 25, 50 and 75, as the machine, and as a sweep that starts as your voice and becomes the machine by the end of the line: for a character who turns. Reach also takes automation, so you can draw the change yourself.";
 }
 
 juce::AudioProcessorEditor* ReachTraits::createEditor (sk::SkProcessorBase& p)
@@ -263,16 +263,13 @@ ReachEditor::ReachEditor (ReachProcessor& p)
     setStage (stage);
 
     auto place = [this] (int param, const char* label, float cx, float cy) { auto* n = node (param, label, 0.0f); n->setBounds ((int) (20.0f + cx - 42.0f), (int) (70.0f + cy - 42.0f), 84, 84); };
-    place (pReach,   "Reach",         70.0f,  372.0f);
-    place (pPitch,   "Machine Pitch", 165.0f, 372.0f);
-    place (pBands,   "Bands",         260.0f, 372.0f);
-    place (pHold,    "Frame Hold",    355.0f, 372.0f);
-    place (pColours, "Colours",       450.0f, 372.0f);
-
-    armButton = button ("ARM INPUT", [this] { typed.sendCommand (cmdArm); });
-    armButton->setTooltip ("Arm, then say a line once on the track: it is recorded so you can audition it and drag it out. Click again to cancel.");
-    playButton = button ("AUDITION", [this] { typed.sendCommand (cmdPlay); });
-    playButton->setTooltip ("Hear your recorded line through the machine, in place of the track (again to stop).");
+    place (pReach,   "Reach",          46.0f, 372.0f);
+    place (pPitch,   "Pitch",         118.0f, 372.0f);
+    place (pBands,   "Bands",         190.0f, 372.0f);
+    place (pHold,    "Hold",          262.0f, 372.0f);
+    place (pColours, "Colours",       334.0f, 372.0f);
+    place (pGrit,    "Grit",          406.0f, 372.0f);
+    place (pSpark,   "Spark",         478.0f, 372.0f);
 
     chip.readyText = "DRAG THE STEPS";
     chip.busyText = "BUILDING...";
@@ -290,8 +287,6 @@ ReachEditor::ReachEditor (ReachProcessor& p)
         msgTicks = 30;
     };
 
-    setting (pGrit, "Grit");
-    setting (pSpark, "Spark");
     setting (pMachineLvl, "Machine level");
     setting (pOutput, "Output");
     settingButton ("LOAD FILE", [this] { sound.browse ([this] (const juce::String& e) { if (e.isNotEmpty()) { msg = e; msgTicks = 30; } }); });
@@ -307,9 +302,6 @@ void ReachEditor::tick()
         if (lastCaptures >= 0 && v.captures != lastCaptures) sound.captured();
         lastCaptures = v.captures;
         set.poll (changed, sound.hasSound());
-        armButton->setToggleState (v.armed || v.recording, juce::dontSendNotification);
-        armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
-        playButton->setToggleState (v.playing, juce::dontSendNotification);
     }
     if (msgTicks > 0) --msgTicks;
 }
@@ -326,6 +318,6 @@ void ReachEditor::status (juce::String& s)
     const auto& v = stage.view;
     if (v.recording) { s = "Recording... (it stops when you stop speaking)"; return; }
     if (v.armed) { s = "Armed: say a line on the track"; return; }
-    if (! sound.hasSound()) { s = "Works live on the track. ARM INPUT or drop a voice to audition and export"; return; }
+    if (! sound.hasSound()) { s = "Works live on the track. Drop a voice on the disc (or LOAD FILE in the gear) to export the steps"; return; }
     s = "Voice: " + sound.soundName() + "  (" + juce::String (sound.seconds(), 2) + " s)   .   " + (set.busy() ? "building the steps..." : "six takes ready");
 }

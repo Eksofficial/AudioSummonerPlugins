@@ -93,60 +93,33 @@ namespace slm
     inline const sk::ParamInfo* params() { static const detail::Table t; return t.v.data(); }
     inline const sk::ParamInfo* const kParams = params();
 
-    inline const std::vector<sk::Preset>& bedPresets()
+    // 0.15.0: every old preset (the bed's and Whorl's) is gone; these 20 are new, each pushed to its own corner of the sound
+    inline const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p =
         {
-            { "Room Hold",       { { pEcho, 55 }, { pFog, 45 }, { pMix, 60 }, { pTone, 42 } } },
-            { "Dream Sequence",  { { pDrone, 25 }, { pEcho, 60 }, { pFog, 60 }, { pWobbleDepth, 40 }, { pMix, 65 }, { pTone, 38 } } },
-            { "Underworld Bed",  { { pDrone, 55 }, { pPitch, -24 }, { pFog, 70 }, { pTone, 30 }, { pResMix, 25 }, { pResDecay, 3.0f }, { pMix, 70 }, { pDrift, 50 } } },
-            { "Slow Tape Loop",  { { pLoop, 80 }, { pSpeed, 0.5f }, { pEcho, 45 }, { pModel, mTape }, { pWobbleDepth, 55 }, { pMix, 70 } } },
-            { "Frozen Breath",   { { pFreeze, 1 }, { pFog, 75 }, { pEcho, 70 }, { pMix, 80 }, { pTone, 36 } } },
-            { "Glass Pad",       { { pDrone, 45 }, { pPitch, 12 }, { pResMix, 40 }, { pResDecay, 2.5f }, { pFog, 55 }, { pTone, 62 }, { pMix, 65 } } },
-            { "Radio Memory",    { { pModel, mBbd }, { pEcho, 60 }, { pNoise, 25 }, { pDrive, 35 }, { pEchoLp, 3500 }, { pFog, 25 }, { pMix, 55 } } },
-            { "Cave Drone",      { { pDrone, 40 }, { pPitch, -12 }, { pFog, 85 }, { pEcho, 35 }, { pTone, 28 }, { pMix, 65 } } },
-            { "Dust",            { { pModel, mTape }, { pNoise, 40 }, { pDrive, 30 }, { pLoop, 50 }, { pSpeed, -1.0f }, { pEcho, 50 }, { pMix, 60 } } },
-            { "Long Ghost",      { { pTime, 900 }, { pEcho, 72 }, { pSpread, sPong }, { pFog, 60 }, { pTone, 40 }, { pMix, 55 } } },
-            { "Wide Fog",        { { pSpread, sWide }, { pFog, 90 }, { pEcho, 30 }, { pMix, 60 } } },
-            { "Clean Hold",      { { pModel, mDigital }, { pWobbleDepth, 0 }, { pDrive, 0 }, { pEcho, 55 }, { pFog, 40 }, { pDrift, 10 }, { pMix, 55 } } },
-            { "Forest Floor",    { { pDrone, 15 }, { pPitch, -7 }, { pFog, 70 }, { pEcho, 35 }, { pTone, 55 }, { pSpread, sWide }, { pDrift, 45 }, { pMix, 60 } } },
-            { "Ship's Hold",     { { pDrone, 35 }, { pPitch, -17 }, { pFog, 55 }, { pEcho, 25 }, { pTone, 32 }, { pWobbleDepth, 45 }, { pWobbleRate, 0.3f }, { pDrift, 60 }, { pMix, 65 } } },
-            { "Cold Room Tone",  { { pDrone, 12 }, { pPitch, 5 }, { pFog, 35 }, { pEcho, 15 }, { pTone, 66 }, { pFilter, fHigh }, { pResMix, 10 }, { pResDecay, 2.0f }, { pMix, 45 } } },
-            { "Distant City",    { { pModel, mBbd }, { pEcho, 50 }, { pTime, 650 }, { pEchoLp, 2800 }, { pFog, 60 }, { pTone, 35 }, { pNoise, 15 }, { pSpread, sWide }, { pMix, 55 } } },
-            { "Rewind Dream",    { { pLoop, 85 }, { pSpeed, -1.0f }, { pEcho, 55 }, { pFog, 50 }, { pModel, mTape }, { pWobbleDepth, 50 }, { pTone, 42 }, { pMix, 70 } } },
-            { "Haunted Radio",   { { pModel, mBbd }, { pEcho, 65 }, { pNoise, 35 }, { pDrive, 45 }, { pFilter, fBand }, { pTone, 55 }, { pReso, 45 }, { pEchoLp, 2500 }, { pMix, 60 } } },
-            { "Glass Cathedral", { { pDrone, 30 }, { pPitch, 7 }, { pResMix, 55 }, { pResDecay, 4.5f }, { pFog, 85 }, { pEcho, 40 }, { pTone, 70 }, { pMix, 70 } } },
-            { "Sleeping Machine",{ { pDrone, 60 }, { pPitch, -24 }, { pTone, 22 }, { pFog, 40 }, { pDrive, 40 }, { pDrift, 30 }, { pMix, 55 } } },
-            { "Rain on Tin",     { { pNoise, 45 }, { pDrive, 35 }, { pFilter, fHigh }, { pTone, 70 }, { pEcho, 20 }, { pFog, 45 }, { pSpread, sWide }, { pMix, 60 } } },
-            { "Slow Motion",     { { pLoop, 90 }, { pSpeed, 0.25f }, { pEcho, 35 }, { pFog, 45 }, { pTone, 38 }, { pDrift, 40 }, { pMix, 75 } } },
-            { "Sub Bed",         { { pDrone, 70 }, { pPitch, -24 }, { pTone, 18 }, { pFog, 20 }, { pEcho, 10 }, { pMix, 40 } } },
-            { "Underwater",      { { pFilter, fLow }, { pTone, 18 }, { pReso, 30 }, { pFog, 75 }, { pEcho, 45 }, { pWobble, 0 }, { pWobbleRate, 0.4f }, { pWobbleDepth, 55 }, { pMix, 70 } } },
-            { "Comb Hum",        { { pFilter, fComb }, { pTone, 50 }, { pReso, 65 }, { pResMix, 45 }, { pResDecay, 2.2f }, { pPitch, -5 }, { pFog, 30 }, { pMix, 55 } } },
-            { "Echo Chamber",    { { pModel, mDigital }, { pTime, 1100 }, { pEcho, 78 }, { pSpread, sDual }, { pFog, 35 }, { pWobbleDepth, 0 }, { pDrive, 0 }, { pTone, 55 }, { pMix, 50 } } },
-            { "Frozen Choir",    { { pFreeze, 1 }, { pDrone, 35 }, { pPitch, 12 }, { pResMix, 35 }, { pResDecay, 3.0f }, { pFog, 80 }, { pEcho, 60 }, { pTone, 58 }, { pMix, 75 } } },
+            { "Empty Warehouse",     { { pModel, mDigital }, { pTime, 1400 }, { pEcho, 82 }, { pSpread, sWide }, { pFog, 18 }, { pTone, 62 }, { pWobbleDepth, 0 }, { pDrive, 0 }, { pDrift, 10 }, { pMix, 65 } } },
+            { "Submarine Hull",      { { pDrone, 70 }, { pPitch, -24 }, { pTone, 14 }, { pFilter, fLow }, { pReso, 55 }, { pResMix, 35 }, { pResDecay, 4.0f }, { pFog, 60 }, { pEcho, 20 }, { pMix, 80 } } },
+            { "Old Cassette",        { { pModel, mTape }, { pDrive, 60 }, { pNoise, 45 }, { pWobble, 4 }, { pWobbleDepth, 80 }, { pEchoLp, 3000 }, { pEcho, 50 }, { pLoop, 40 }, { pSpeed, 0.8f }, { pTone, 45 }, { pMix, 70 } } },
+            { "Frozen Moment",       { { pFreeze, 1 }, { pFog, 90 }, { pEcho, 85 }, { pPitch, 12 }, { pResMix, 50 }, { pResDecay, 3.5f }, { pTone, 70 }, { pMix, 90 } } },
+            { "Ghost Choir",         { { pDrone, 50 }, { pPitch, 7 }, { pResMix, 70 }, { pResDecay, 5.0f }, { pFog, 80 }, { pTone, 65 }, { pDrift, 70 }, { pEcho, 35 }, { pMix, 80 } } },
+            { "Machine Lullaby",     { { pLoop, 90 }, { pSpeed, 0.5f }, { pFilter, fComb }, { pReso, 60 }, { pDrive, 40 }, { pWobble, 3 }, { pWobbleRate, 4.0f }, { pWobbleDepth, 45 }, { pEcho, 30 }, { pMix, 75 } } },
+            { "Backwards Dream",     { { pLoop, 95 }, { pSpeed, -1.0f }, { pEcho, 70 }, { pFog, 70 }, { pTone, 45 }, { pModel, mTape }, { pWobbleDepth, 60 }, { pMix, 85 } } },
+            { "Dust Storm",          { { pNoise, 80 }, { pFilter, fBand }, { pReso, 50 }, { pTone, 60 }, { pDrive, 60 }, { pFog, 50 }, { pSpread, sWide }, { pEcho, 20 }, { pMix, 70 } } },
+            { "Deep Space",          { { pDrone, 80 }, { pPitch, -24 }, { pFog, 95 }, { pEcho, 60 }, { pTime, 1800 }, { pTone, 25 }, { pSpread, sWide }, { pDrift, 90 }, { pMix, 85 } } },
+            { "Alarm Under Water",   { { pFilter, fLow }, { pTone, 12 }, { pReso, 80 }, { pWobble, 1 }, { pWobbleRate, 2.0f }, { pWobbleDepth, 90 }, { pEcho, 50 }, { pFog, 60 }, { pMix, 80 } } },
+            { "Telephone Ghost",     { { pModel, mBbd }, { pEchoHp, 600 }, { pEchoLp, 2200 }, { pNoise, 30 }, { pDrive, 50 }, { pEcho, 70 }, { pTime, 300 }, { pFilter, fBand }, { pTone, 55 }, { pReso, 40 }, { pMix, 70 } } },
+            { "Slow Motion City",    { { pLoop, 85 }, { pSpeed, 0.25f }, { pEcho, 45 }, { pFog, 75 }, { pSpread, sWide }, { pTone, 40 }, { pMix, 80 } } },
+            { "Heartbeat Drone",     { { pDrone, 60 }, { pPitch, -17 }, { pWobble, 0 }, { pWobbleRate, 1.2f }, { pWobbleDepth, 70 }, { pTone, 30 }, { pFog, 40 }, { pEcho, 10 }, { pMix, 70 } } },
+            { "Crystal Cave",        { { pResMix, 80 }, { pResDecay, 6.0f }, { pPitch, 12 }, { pFog, 70 }, { pTone, 75 }, { pEcho, 65 }, { pDrone, 20 }, { pMix, 80 } } },
+            { "Burnt Tape",          { { pModel, mTape }, { pDrive, 90 }, { pNoise, 60 }, { pWobbleDepth, 100 }, { pLoop, 60 }, { pSpeed, -0.5f }, { pEcho, 60 }, { pEchoLp, 2000 }, { pTone, 35 }, { pMix, 80 } } },
+            { "Wind Through Pipes",  { { pFilter, fComb }, { pReso, 80 }, { pResMix, 60 }, { pResDecay, 3.0f }, { pNoise, 40 }, { pDrift, 60 }, { pTone, 55 }, { pFog, 30 }, { pMix, 65 } } },
+            { "Held Breath",         { { pFreeze, 1 }, { pDrone, 20 }, { pFog, 40 }, { pEcho, 20 }, { pTone, 50 }, { pMix, 100 } } },
+            { "Cathedral Never Ends",{ { pModel, mDigital }, { pTime, 1900 }, { pEcho, 90 }, { pFog, 85 }, { pResMix, 40 }, { pResDecay, 6.0f }, { pTone, 60 }, { pSpread, sWide }, { pWobbleDepth, 0 }, { pMix, 75 } } },
+            { "Sleeping Giant",      { { pDrone, 90 }, { pPitch, -24 }, { pTone, 10 }, { pDrive, 50 }, { pFog, 30 }, { pEcho, 10 }, { pFollow, 20 }, { pMix, 60 } } },
+            { "Bright Room Tone",    { { pDrone, 15 }, { pPitch, 12 }, { pFilter, fHigh }, { pTone, 78 }, { pFog, 10 }, { pEcho, 5 }, { pMix, 35 } } },
         };
         return p;
-    }
-
-    // the bed's presets, then Whorl's (the bed switched off under them: its Mix, Echo and Fog at 0)
-    inline const std::vector<sk::Preset>& presets()
-    {
-        static std::deque<std::string> names;
-        static const std::vector<sk::Preset> all = []
-        {
-            std::vector<sk::Preset> out = bedPresets();
-            for (const auto& wp : whl::presets())
-            {
-                sk::Preset q;
-                names.push_back (std::string ("Whorl: ") + wp.name);
-                q.name = names.back().c_str();
-                q.values.push_back ({ pMix, 0.0f }); q.values.push_back ({ pEcho, 0.0f }); q.values.push_back ({ pFog, 0.0f }); q.values.push_back ({ pFollow, 0.0f });
-                for (const auto& kv : wp.values) q.values.push_back ({ kv.first + pW0, kv.second });
-                out.push_back (q);
-            }
-            return out;
-        }();
-        return all;
     }
 
     inline const char* help (int i)
