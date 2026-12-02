@@ -117,7 +117,7 @@ void AnvilConsole::tick()
 AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient shaper . saturator", kW, kH), typed (p)
 {
     panel ({ 20, 64, 860, 190 });
-    for (int i = 0; i < 4; ++i) panel ({ 20 + i * 218, 262, 206, 262 });
+    for (int i = 0; i < 4; ++i) panel ({ (float) (20 + i * 218), 262, 206, 262 });
     panel ({ 20, 532, 860, 100 });
     screen ({ 28, 72, 844, 174 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r); });
     for (int i = 0; i < 4; ++i)

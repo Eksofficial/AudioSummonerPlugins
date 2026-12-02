@@ -93,7 +93,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Chantry | 1.8.0 |
 | | | Reckoner | 1.7.0 |
 | | | Nimbus | 1.2.0 |
-| | | Anvil | 1.0.0 |
+| | | Anvil | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -137,6 +137,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **DownmixCheck 1.9.0:** a Quad listen mode (L R Ls Rs: centre at -3 dB into L and R, rears into the surrounds, LFE only if folded) and an Lt/Rt matrix coefficient set (Dolby Surround: surrounds -3 dB, 90 degrees shifted, out of phase between Lt and Rt, so they cancel in mono); levels, phase and mono cancellation tested at 100 Hz, 1 kHz and 8 kHz.
 - **Masonry 1.17.0:** every preset now sets both the Room and the Slapback parameters (a room gets the slapback its far wall would give; a slapback gets an open yard with a wall at that distance).
 - **Horizon 1.1.0:** a slow level hold keeps the fall near the sound's own loudness (it was 6 to 10 dB under, even at the start; now 0 to 6 dB under).
+
+### Anvil 1.0.1 (2026-12-02)
+- Fixed an MSVC error (C2398, a narrowing conversion in `AnvilEditor.cpp`: the band panels took an int x for a float rectangle). No sound change.
 
 ### Anvil 1.0.0, Temper 2.11.0, Prism 2.9.0, Vane 1.5.0, Chantry 1.8.0, Reckoner 1.5.0, Nimbus 1.2.0: a transient shaper, Stereo First, Chantry's left side, presets for page 2 (2026-12-02; tested offline on synthetic sound, windows drawn on Linux; not heard)
 - **Anvil 1.0.0 (new, `cantrips3`, paid, licence product 60: make keys with `tools/keygen.py`):** a multiband transient shaper with a saturator in every band. Four bands (three Linkwitz-Riley crossovers that add back flat), Attack and Sustain per band found as the fast level running ahead of the slow one (no threshold; Floor keeps Sustain from lifting the noise), Drive with Tape / Tube / Diode / Fold (oversampled 2x on the distortion's own part, so Drive 0 is bit for bit clean), Level, Hit Sat (the drive bites on the hit or on the tail), saturator before or after the shaper, solo / mute / depth per band, Linked / Dual / Mid-Side, 5.1 and 7.1 (Centre and Rear amounts, optional LFE), Delta Listen, a look-ahead limiter; 30 presets. Latency 7 samples plus 1.5 ms. Engine 27 checks (ASan clean); window drawn on Linux, both pages. Not heard; every time constant and drive curve is a first guess.
