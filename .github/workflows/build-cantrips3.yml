@@ -20,10 +20,6 @@ on:
         description: 'Temper'
         type: boolean
         default: false
-      shroom:
-        description: 'Shroom'
-        type: boolean
-        default: false
       shellshock:
         description: 'Shellshock'
         type: boolean
@@ -91,14 +87,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Temper
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  shroom:
-    if: ${{ inputs.shroom }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Shroom
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

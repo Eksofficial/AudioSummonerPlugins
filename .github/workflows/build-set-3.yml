@@ -40,10 +40,6 @@ on:
         description: '51. Revenant'
         type: boolean
         default: false
-      shroom:
-        description: '52. Shroom'
-        type: boolean
-        default: false
       sieve:
         description: '53. Sieve'
         type: boolean
@@ -143,14 +139,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Revenant
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  shroom:
-    if: ${{ inputs.shroom }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Shroom
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

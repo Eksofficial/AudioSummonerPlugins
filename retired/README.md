@@ -37,3 +37,4 @@ Source kept, **not built**. Nothing in this folder is listed in `CMakeLists.txt`
 | Conjure | instrument | 2026-12-02: retired; the instrument layer (`SkInstrument.h`, `summoner_add_instrument`) stays in the kit |
 | Loudmark | standalone | 2026-12-02: retired: Hallmark (export guard, exact passes), Apothecary (Spec Master, loudness, LRA) and Downmix Check cover it; its meters and match are in its folder |
 | Portal | Book II | 2026-12-02: retired: no clear use; Atlas (doors between rooms) and Farcall (through a wall or a corner) do the job |
+| Shroom | Cantrips III | 2026-12-02: folded into Vessel 2.0.0 (per-zone Splash and Pool) and retired |

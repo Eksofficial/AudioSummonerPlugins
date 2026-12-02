@@ -17,7 +17,8 @@ namespace vsl
         // Finish
         pHeat, pHeatStyle, pSizzle, pStorm, pMix, pOutput, pCeiling, pListen,
         pTake,   // 1.5: the master Remove <-> Add
-        kNumParams
+        pZSplash, pZPool = pZSplash + 3,   // 2.0.0 (Shroom folded in): each zone's own Splash and Pool, added to the master ones
+        kNumParams = pZPool + 3
     };
 
     // UI events (Dsp::event)
@@ -53,7 +54,7 @@ namespace vsl
         sk::cont   ("amount",    "Tame / Emphasize", -100.0f, 100.0f, 1.0f, -40.0f, 0, "%"),
         sk::cont   ("focus",     "Focus",       0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("threshold", "Tone Threshold", 0.0f, 12.0f, 0.1f, 3.0f, 1, "dB"),
-        sk::cont   ("range",     "Range",       3.0f, 18.0f, 0.1f, 12.0f, 1, "dB"),
+        sk::cont   ("range",     "Range",       3.0f, 36.0f, 0.1f, 12.0f, 1, "dB"),
         sk::choice ("bands",     "Bands",       kBandNames, 0),
         sk::toggle ("lift",      "Lift Cool Bands", false),
 
@@ -72,19 +73,21 @@ namespace vsl
         sk::cont   ("splash",    "Splash",      -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("pool",      "Pool",        -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("hush",      "Hush",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::cont   ("low",       "Zone 1 Push", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
-        sk::cont   ("mid",       "Zone 2 Push", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
-        sk::cont   ("high",      "Zone 3 Push", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("low",       "Zone 1 Push", -24.0f, 24.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("mid",       "Zone 2 Push", -24.0f, 24.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("high",      "Zone 3 Push", -24.0f, 24.0f, 0.1f, 0.0f, 1, "dB"),
 
         sk::cont   ("heat",      "Heat",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("heatStyle", "Heat Style",  kHeatNames, 0),
         sk::cont   ("sizzle",    "Sizzle",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("storm",     "Storm",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("mix",       "Mix",         0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
-        sk::cont   ("output",    "Output",      -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("output",    "Output",      -36.0f, 24.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",   "Ceiling",     -12.0f, 0.0f, 0.1f, -0.3f, 1, "dB"),
         sk::toggle ("listen",    "Hear Change", false),
         sk::cont   ("take",      "Remove / Add", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("zsplash1",  "Zone 1 Splash", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"), sk::cont ("zsplash2", "Zone 2 Splash", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"), sk::cont ("zsplash3", "Zone 3 Splash", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("zpool1",    "Zone 1 Pool", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"), sk::cont ("zpool2", "Zone 2 Pool", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"), sk::cont ("zpool3", "Zone 3 Pool", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -93,49 +96,48 @@ namespace vsl
         static const std::vector<sk::Preset> p =
         {
             { "Vessel",                   {} },
-            // Tone: which bands stand out
-            { "Tame: Even Out",           { { pAmount, -80 }, { pFocus, 10 }, { pThreshold, 1 }, { pRange, 15 }, { pSpeed, 100 }, { pOutput, 6.8f } } },
-            { "Tame: Spikes Only",        { { pAmount, -100 }, { pFocus, 100 }, { pThreshold, 3 }, { pRange, 15 }, { pSpeed, 80 }, { pOutput, 3.9f } } },
-            { "Tame: Harsh Highs",        { { pAmount, 0 }, { pCross1, 1000 }, { pCross2, 3000 }, { pHigh, 8 }, { pSquash, 70 }, { pDynThresh, -26 }, { pLiquid, 0 }, { pOutput, 7.5f } } },
-            { "Emphasize: Presence",      { { pAmount, 100 }, { pFocus, 25 }, { pThreshold, 2 }, { pRange, 15 }, { pSpeed, 100 }, { pOutput, -8.8f } } },
-            { "Emphasize: Air",           { { pAmount, 0 }, { pCross2, 6000 }, { pHigh, 3 }, { pSizzle, 60 }, { pLiquid, 4 }, { pOutput, -0.6f } } },
-            // Dynamics: how loud things are against each other
-            { "Glue: Light",              { { pAmount, 0 }, { pSquash, 25 }, { pDynThresh, -20 }, { pLiquid, 1 }, { pOutput, 2.9f } } },
-            { "Glue: Thick",              { { pAmount, 0 }, { pSquash, 55 }, { pDynThresh, -26 }, { pLiquid, 2 }, { pOutput, 7.9f } } },
-            { "Level: Even It Out",       { { pAmount, 0 }, { pSquash, 85 }, { pDynThresh, -30 }, { pLoudness, 20 }, { pLiquid, 0 }, { pOutput, 10.6f } } },
-            // Transients: the front and the tail of every hit
-            { "Punch: Sharper Hits",      { { pAmount, 0 }, { pSplash, 100 }, { pPool, -20 }, { pOutput, -0.4f } } },
-            { "Punch: Softer Hits",       { { pAmount, 0 }, { pSplash, -70 }, { pOutput, 0.2f } } },
-            { "Tails: Longer",            { { pAmount, 0 }, { pPool, 100 }, { pSplash, -20 }, { pOutput, 0 } } },
-            { "Tails: Tighter",           { { pAmount, 0 }, { pPool, -100 }, { pLiquid, 3 }, { pOutput, 0.1f } } },
-            { "Clean: Remove Noise",      { { pAmount, 0 }, { pHush, 80 }, { pOutput, 0 } } },
-            // Loudness and colour
-            { "Loud: Safe",               { { pAmount, 0 }, { pLoudness, 50 }, { pSquash, 30 }, { pDynThresh, -20 }, { pHeat, 12 }, { pCeiling, -1 }, { pLiquid, 2 }, { pOutput, 2.1f } } },
-            { "Loud: Slam",               { { pAmount, 0 }, { pLoudness, 70 }, { pSquash, 70 }, { pDynThresh, -26 }, { pSplash, 60 }, { pHeat, 30 }, { pHeatStyle, 1 }, { pLiquid, 3 }, { pOutput, 8 } } },
-            { "Warm: Tape",               { { pAmount, 0 }, { pHeat, 12 }, { pHeatStyle, 2 }, { pLow, 2 }, { pHigh, -2 }, { pSquash, 12 }, { pLiquid, 1 }, { pOutput, 1.1f } } },
-            { "Grit: Overdrive",          { { pAmount, 0 }, { pHeat, 100 }, { pHeatStyle, 0 }, { pOutput, -0.6f } } },
-            // Big: one-knob loudness for sound design, the way a loudness maximizer is used (a nice push, a hard push, one band at a time). All are louder than the input on purpose.
-            { "Big: Nice",                { { pAmount, 0 }, { pLoudness, 35 }, { pLiquid, 1 }, { pHeat, 10 }, { pCeiling, -1 }, { pOutput, -2.5f } } },
-            { "Big: Push",                { { pAmount, 0 }, { pLoudness, 60 }, { pLiquid, 0 }, { pHeat, 25 }, { pSplash, 30 }, { pCeiling, -1 }, { pOutput, -2.9f } } },
-            { "Big: Stress",              { { pAmount, 0 }, { pLoudness, 100 }, { pLiquid, 3 }, { pHeat, 60 }, { pCeiling, -1 }, { pOutput, -0.2f } } },
-            { "Big: Lows",                { { pAmount, 0 }, { pLoudness, 60 }, { pLow, 12 }, { pMid, -6 }, { pHigh, -6 }, { pCeiling, -1 }, { pOutput, -6 } } },
-            { "Big: Mids",                { { pAmount, 0 }, { pLoudness, 60 }, { pLow, -6 }, { pMid, 12 }, { pHigh, -6 }, { pCeiling, -1 }, { pOutput, -5.7f } } },
-            { "Big: Highs",               { { pAmount, 0 }, { pLoudness, 60 }, { pLow, -6 }, { pMid, -6 }, { pHigh, 12 }, { pSizzle, 30 }, { pCeiling, -1 }, { pOutput, -4.5f } } },
-            { "Big: Quiet Floor",         { { pAmount, 0 }, { pLoudness, 60 }, { pHush, 80 }, { pHeat, 15 }, { pCeiling, -1 }, { pOutput, -4.2f } } },
-            { "Big: Small Sound Bigger",  { { pAmount, 0 }, { pLoudness, 70 }, { pLiquid, 2 }, { pHeat, 40 }, { pHeatStyle, 2 }, { pSizzle, 25 }, { pCeiling, -1 }, { pOutput, -2.5f } } },
-            // The master direction
-            { "Take Away",                { { pAmount, 0 }, { pTake, -100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 1 }, { pRange, 15 }, { pOutput, 7.6f } } },
-            { "Give Life",                { { pAmount, 0 }, { pTake, 100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 1 }, { pRange, 15 }, { pOutput, -12.8f } } },
-            // Storm and a sound
-            { "Storm: Rolling",           { { pAmount, -20 }, { pStorm, 40 }, { pLiquid, 2 }, { pSpeed, 15 }, { pOutput, -1.4f } } },
-            { "Storm: Whiplash",          { { pAmount, 0 }, { pStorm, 75 }, { pLiquid, 3 }, { pOutput, -3.6f } } },
-            { "Voice: Telephone",         { { pAmount, 0 }, { pCross1, 400 }, { pCross2, 3200 }, { pLow, -12 }, { pMid, 3 }, { pHigh, -12 }, { pSquash, 40 }, { pHeat, 20 }, { pHeatStyle, 1 }, { pOutput, 4.4f } } },
+            // 2.0.0: every preset is pushed to the end of what it does (Output refitted by tests/t_calib.cpp)
+            { "Tame: Even Out", { { pAmount, -100 }, { pFocus, 5 }, { pThreshold, 0.5f }, { pRange, 30 }, { pSpeed, 100 }, { pOutput, 12.3f } } },
+            { "Tame: Spikes Only", { { pAmount, -100 }, { pFocus, 100 }, { pThreshold, 1.5f }, { pRange, 30 }, { pSpeed, 90 }, { pOutput, 9.5f } } },
+            { "Tame: Harsh Highs", { { pAmount, 0 }, { pCross1, 1000 }, { pCross2, 3000 }, { pHigh, 20 }, { pSquash, 100 }, { pDynThresh, -36 }, { pLiquid, 0 }, { pOutput, 16.3f } } },
+            { "Emphasize: Presence", { { pAmount, 100 }, { pFocus, 15 }, { pThreshold, 1 }, { pRange, 30 }, { pSpeed, 100 }, { pOutput, -22.1f } } },
+            { "Emphasize: Air", { { pAmount, 0 }, { pCross2, 6000 }, { pHigh, 12 }, { pSizzle, 100 }, { pLiquid, 4 }, { pOutput, -4.3f } } },
+            { "Glue: Light", { { pAmount, 0 }, { pSquash, 45 }, { pDynThresh, -26 }, { pLiquid, 1 }, { pOutput, 7.3f } } },
+            { "Glue: Thick", { { pAmount, 0 }, { pSquash, 85 }, { pDynThresh, -34 }, { pLiquid, 2 }, { pOutput, 15.3f } } },
+            { "Level: Even It Out", { { pAmount, 0 }, { pSquash, 100 }, { pDynThresh, -42 }, { pLoudness, 50 }, { pLiquid, 0 }, { pOutput, 21 } } },
+            { "Punch: Sharper Hits", { { pAmount, 0 }, { pSplash, 100 }, { pPool, -60 }, { pOutput, -0.4f } } },
+            { "Punch: Softer Hits", { { pAmount, 0 }, { pSplash, -100 }, { pPool, 30 }, { pOutput, 0.3f } } },
+            { "Tails: Longer", { { pAmount, 0 }, { pPool, 100 }, { pSplash, -50 }, { pOutput, 0 } } },
+            { "Tails: Tighter", { { pAmount, 0 }, { pPool, -100 }, { pLiquid, 3 }, { pSplash, 40 }, { pOutput, 0 } } },
+            { "Clean: Remove Noise", { { pAmount, 0 }, { pHush, 100 }, { pOutput, 0 } } },
+            { "Loud: Safe", { { pAmount, 0 }, { pLoudness, 75 }, { pSquash, 50 }, { pDynThresh, -26 }, { pHeat, 25 }, { pCeiling, -1 }, { pLiquid, 2 }, { pOutput, 6.6f } } },
+            { "Loud: Slam", { { pAmount, 0 }, { pLoudness, 100 }, { pSquash, 100 }, { pDynThresh, -36 }, { pSplash, 100 }, { pHeat, 60 }, { pHeatStyle, 1 }, { pLiquid, 3 }, { pOutput, 16.5f } } },
+            { "Warm: Tape", { { pAmount, 0 }, { pHeat, 35 }, { pHeatStyle, 2 }, { pLow, 6 }, { pHigh, -8 }, { pSquash, 30 }, { pLiquid, 1 }, { pOutput, 0.9f } } },
+            { "Grit: Overdrive", { { pAmount, 0 }, { pHeat, 100 }, { pHeatStyle, 0 }, { pSizzle, 40 }, { pOutput, -0.7f } } },
+            { "Big: Nice", { { pAmount, 0 }, { pLoudness, 60 }, { pLiquid, 1 }, { pHeat, 20 }, { pCeiling, -1 }, { pOutput, -5 } } },
+            { "Big: Push", { { pAmount, 0 }, { pLoudness, 85 }, { pLiquid, 0 }, { pHeat, 45 }, { pSplash, 60 }, { pCeiling, -1 }, { pOutput, -3.4f } } },
+            { "Big: Stress", { { pAmount, 0 }, { pLoudness, 100 }, { pLiquid, 3 }, { pHeat, 100 }, { pSizzle, 30 }, { pCeiling, -1 }, { pOutput, 1.1f } } },
+            { "Big: Lows", { { pAmount, 0 }, { pLoudness, 80 }, { pLow, 24 }, { pMid, -12 }, { pHigh, -12 }, { pCeiling, -1 }, { pOutput, -5.4f } } },
+            { "Big: Mids", { { pAmount, 0 }, { pLoudness, 80 }, { pLow, -12 }, { pMid, 24 }, { pHigh, -12 }, { pCeiling, -1 }, { pOutput, -5.2f } } },
+            { "Big: Highs", { { pAmount, 0 }, { pLoudness, 80 }, { pLow, -12 }, { pMid, -12 }, { pHigh, 24 }, { pSizzle, 60 }, { pCeiling, -1 }, { pOutput, -3.7f } } },
+            { "Big: Quiet Floor", { { pAmount, 0 }, { pLoudness, 80 }, { pHush, 100 }, { pHeat, 25 }, { pCeiling, -1 }, { pOutput, -5 } } },
+            { "Big: Small Sound Bigger", { { pAmount, 0 }, { pLoudness, 100 }, { pLiquid, 2 }, { pHeat, 70 }, { pHeatStyle, 2 }, { pSizzle, 50 }, { pCeiling, -1 }, { pOutput, -2.4f } } },
+            // per zone (Shroom folded in): the front and the tail of each hit, one third of the spectrum at a time
+            { "Zones: Kick Thump, Snare Snap", { { pAmount, 0 }, { pZSplash, 80 }, { pZSplash + 1, 30 }, { pZSplash + 2, 100 }, { pZPool, -60 }, { pZPool + 2, -100 }, { pOutput, 0 } } },
+            { "Zones: Long Low, Dry Top",     { { pAmount, 0 }, { pZPool, 100 }, { pZPool + 1, 0 }, { pZPool + 2, -100 }, { pZSplash + 2, 40 }, { pOutput, 0 } } },
+            { "Take Away", { { pAmount, 0 }, { pTake, -100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 0.5f }, { pRange, 36 }, { pOutput, 12.8f } } },
+            { "Give Life", { { pAmount, 0 }, { pTake, 100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 0.5f }, { pRange, 36 }, { pOutput, -16.6f } } },
+            { "Storm: Rolling", { { pAmount, -20 }, { pStorm, 70 }, { pLiquid, 2 }, { pSpeed, 15 }, { pOutput, -1.7f } } },
+            { "Storm: Whiplash", { { pAmount, 0 }, { pStorm, 100 }, { pLiquid, 3 }, { pOutput, -4.1f } } },
+            { "Voice: Telephone", { { pAmount, 0 }, { pCross1, 400 }, { pCross2, 3200 }, { pLow, -24 }, { pMid, 6 }, { pHigh, -24 }, { pSquash, 60 }, { pHeat, 40 }, { pHeatStyle, 1 }, { pOutput, 4.7f } } },
         };
         return p;
     }
 
     inline const char* help (int p)
     {
+        if (p >= pZSplash && p < pZSplash + 3) return "Zone Splash: this zone's own transient attack, added to the master Splash. Shape the front of the lows, mids or highs of every hit separately.";
+        if (p >= pZPool && p < pZPool + 3) return "Zone Pool: this zone's own sustain, added to the master Pool. Lengthen the tail of the lows and tighten the highs, or the other way round.";
         switch (p)
         {
             case pAmount: return "Tone. Which way the tank's water goes: left of centre drains the bands that are too loud (tames them), right of centre fills them (emphasizes what already stands out). 0 is no tone shaping.";

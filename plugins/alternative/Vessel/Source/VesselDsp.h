@@ -145,11 +145,13 @@ namespace vsl
             makeup = 1.0 + kMakeup[style] * heat;
             splash = prm[pSplash] * 0.01; pool = prm[pPool] * 0.01; hush = clampd (prm[pHush] * 0.01 + 0.6 * kr, 0.0, 1.0);
             thrDyn = prm[pDynThresh];
+            for (int z = 0; z < 3; ++z) { zSplash[z] = clampd (splash + prm[pZSplash + z] * 0.01, -2.0, 2.0); zPool[z] = clampd (pool + prm[pZPool + z] * 0.01, -2.0, 2.0); }
             ratio = 1.0 + squash * 9.0;
             for (int z = 0; z < 3; ++z)
                 pushDb[z] = std::min (22.0, loud * 18.0 + prm[pLow + z]);   // the push is capped at +22 dB (about +25 with Heat's makeup)
+            bool anyZone = false; for (int z = 0; z < 3; ++z) if (prm[pZSplash + z] != 0.0f || prm[pZPool + z] != 0.0f) anyZone = true;
             const bool anyTrim = prm[pLow] != 0.0f || prm[pMid] != 0.0f || prm[pHigh] != 0.0f;
-            dynTarget = (loud > 0.0 || squash > 0.0 || splash != 0.0 || pool != 0.0 || hush > 0.0 || heat > 0.0 || sizzle > 0.0 || anyTrim) ? 1.0 : 0.0;
+            dynTarget = (loud > 0.0 || squash > 0.0 || splash != 0.0 || pool != 0.0 || anyZone || hush > 0.0 || heat > 0.0 || sizzle > 0.0 || anyTrim) ? 1.0 : 0.0;
 
             mixT = prm[pMix] * 0.01; listen = prm[pListen] > 0.5f;
             outGain = std::pow (10.0, prm[pOutput] / 20.0);
@@ -476,11 +478,11 @@ namespace vsl
                 double g = 0.0, tr = 0.0;
                 if (squash > 0.0) g += kneeComp (Lc, thrDyn, ratio);
                 const double dl = Lf - Ls;                          // > 0 on a hit's front, < 0 in its tail; 1.5 dB of dead zone
-                if (splash != 0.0 || pool != 0.0)
+                if (zSplash[zn] != 0.0 || zPool[zn] != 0.0)
                 {
                     const double present = clampd ((Lf + 80.0) / 20.0, 0.0, 1.0);   // no shaping of near-silence, so a tail never leaves a boost armed for the next hit
                     const double tailLeft = clampd ((24.0 + dl) / 12.0, 0.0, 1.0);   // a tail more than 24 dB under the pool has ended: fade the boost out
-                    tr = present * (splash * clampd (dl - 1.5, 0.0, 12.0) + pool * clampd (-dl - 1.5, 0.0, 12.0) * tailLeft);
+                    tr = present * (zSplash[zn] * clampd (dl - 1.5, 0.0, 12.0) + zPool[zn] * clampd (-dl - 1.5, 0.0, 12.0) * tailLeft);
                 }
                 if (hush > 0.0)                                      // Hush, a denoiser in front of the dynamics: the floor rises from -78 to -40 dB, and each dB under it is turned down 2 dB more (an expander, up to 30 dB)
                 {
@@ -600,6 +602,7 @@ namespace vsl
         double dampScale = 1.0, c2Scale = 1.0, speedScale = 1.0;
         bool lift = false, listen = false;
         // dynamics
+        double zSplash[3] = {}, zPool[3] = {};
         double loud = 0, squash = 0, heat = 0, splash = 0, pool = 0, hush = 0, thrDyn = -18, ratio = 1;
         double gaG = 0.04, grG = 0.001, opK = 0.02, clK = 0.0004;
         double pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
