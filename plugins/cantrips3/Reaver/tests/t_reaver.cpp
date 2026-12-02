@@ -37,7 +37,7 @@ static double rms (const std::vector<std::pair<float, float>>& o, double a, doub
 
 int main()
 {
-    float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
+    float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pPathMode] = 1.0f;   // the tests below were written for the four nodes (Custom)
     // 1. a swing pans from left to right and is loudest near the middle (Loop, 700 ms, rest 300)
     {
         v[pTrigger] = tLoop; auto o = render (v, 2.0, 0);
@@ -68,7 +68,7 @@ int main()
     }
     // 3. Doppler: a source that moves toward you rises in pitch (a 4 kHz tone; a looping swing along a path that starts still and then comes in)
     {
-        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def; w[pPathMode] = 1.0f;   // the tests below were written for the four nodes (Custom)
         w[pSwing] = sCleaver; w[pTrigger] = tLoop; w[pTime] = 1000; w[pRest] = 0; w[pSync] = 0;
         w[pN0x] = 0; w[pN0y] = 3.9f; w[pN1x] = 0; w[pN1y] = 3.9f; w[pN2x] = 0; w[pN2y] = 0.5f; w[pN3x] = 0; w[pN3y] = 0.5f;
         w[pKinetic] = 0; w[pWeight] = 0; w[pEdge] = 0; w[pWhip] = 0; w[pSweep] = 0; w[pDoppler] = 100; w[pPos] = 0;
@@ -87,7 +87,7 @@ int main()
     }
     // 3b. Start Offset: a swing that starts halfway along the path begins where the full swing is at 50 %
     {
-        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def; w[pPathMode] = 1.0f;   // the tests below were written for the four nodes (Custom)
         w[pSwing] = sRapier; w[pTrigger] = tManual; w[pTime] = 800; w[pKinetic] = 0;
         auto startX = [&] (float off)
         {
@@ -104,7 +104,7 @@ int main()
     }
     // 4. bands add up: with everything off a still source returns the input shape (level within 1.5 dB near 0.8 m)
     {
-        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def; w[pPathMode] = 1.0f;   // the tests below were written for the four nodes (Custom)
         w[pTrigger] = tLoop; w[pRest] = 0; w[pTime] = 4000; w[pKinetic] = 0; w[pWeight] = 0; w[pEdge] = 0; w[pWhip] = 0; w[pSweep] = 0; w[pDoppler] = 0;
         w[pN0x] = 0; w[pN0y] = 0.8f; w[pN1x] = 0; w[pN1y] = 0.8f; w[pN2x] = 0; w[pN2y] = 0.8f; w[pN3x] = 0; w[pN3y] = 0.8f;
         Dsp d; d.prepare (SR); d.setParams (w);
@@ -116,7 +116,7 @@ int main()
     }
     // 5. gap: a hole before the end of the swing
     {
-        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def; w[pPathMode] = 1.0f;   // the tests below were written for the four nodes (Custom)
         w[pTrigger] = tFire; w[pTime] = 800; w[pGap] = 40; w[pDepth] = 100; w[pSuck] = 300; w[pKinetic] = 0; w[pRest] = 0;
         auto o = render (w, 1.2, 0, true);
         const double before = rms (o, 0.30, 0.45, 0), hole = rms (o, 0.775, 0.795, 0), suck = rms (o, 0.70, 0.74, 0);
@@ -125,7 +125,7 @@ int main()
     }
     // 7. 1.10.1: the limiter: a loud input through a swing that passes close with Weight 100 and Suction never goes past the ceiling
     {
-        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def; w[pPathMode] = 1.0f;   // the tests below were written for the four nodes (Custom)
         w[pTrigger] = tLoop; w[pTime] = 600; w[pRest] = 0; w[pWeight] = 100; w[pEdge] = 100; w[pSuck] = 300; w[pOutput] = 6; w[pCeiling] = -1;
         w[pN0x] = -0.4f; w[pN0y] = 0.4f; w[pN1x] = -0.2f; w[pN1y] = 0.5f; w[pN2x] = 0.2f; w[pN2y] = 0.5f; w[pN3x] = 0.4f; w[pN3y] = 0.4f;
         auto peakFor = [&] (float ceil)
@@ -143,7 +143,7 @@ int main()
         double worst = 0; bool bad = false;
         for (int sw = 0; sw < kNumSwings; ++sw) for (int tr = 0; tr < 3; ++tr)
         {
-            float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+            float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def; w[pPathMode] = 1.0f;   // the tests below were written for the four nodes (Custom)
             w[pSwing] = (float) sw; w[pTrigger] = (float) tr; w[pSuck] = 300; w[pGap] = 20; w[pWhip] = 100; w[pSweep] = 100; w[pEdge] = 100; w[pWeight] = 100;
             double cpu = 0; render (w, 3.0, tr == 1 ? 1 : 0, false, &cpu, &bad); worst = std::max (worst, cpu);
         }
@@ -156,7 +156,7 @@ int main()
         bool bad = false;
         for (const auto& pr : presets())
         {
-            float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+            float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def; w[pPathMode] = 1.0f;   // the tests below were written for the four nodes (Custom)
             for (const auto& c : pr.values) w[c.first] = c.second;
             render (w, 2.0, 0, true, nullptr, &bad);
         }
@@ -164,7 +164,7 @@ int main()
     }
     // 8. repeatable
     {
-        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def; w[pPathMode] = 1.0f;   // the tests below were written for the four nodes (Custom)
         auto a = render (w, 1.0, 0), b = render (w, 1.0, 0); bool same = a == b;
         check (same, "two renders are identical");
     }
@@ -172,7 +172,7 @@ int main()
     {
         auto swingOf = [&] (int param, float value)
         {
-            float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+            float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def; w[pPathMode] = 1.0f;   // the tests below were written for the four nodes (Custom)
             w[pKinetic] = 0; w[pWeight] = 0; w[pEdge] = 0; w[pWhip] = 0; w[pSweep] = 0; w[pRest] = 2000;
             w[param] = value; return render (w, 1.0, 0);
         };
@@ -198,7 +198,7 @@ int main()
     {
         auto chain = [&] (float mom, float fat, int alt, int n, double gapS, std::vector<double>* dur, std::vector<std::pair<float, float>>* wav, std::vector<int>* combos = nullptr)
         {
-            float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+            float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def; w[pPathMode] = 1.0f;   // the tests below were written for the four nodes (Custom)
             w[pTrigger] = tFire; w[pTime] = 500; w[pMomentum] = mom; w[pFatigue] = fat; w[pAlternate] = (float) alt; w[pWindow] = 2.0f;
             Dsp d; d.prepare (SR); d.setParams (w);
             std::mt19937 g (9); std::uniform_real_distribution<double> u (-1, 1); double out[8], lp = 0;
@@ -234,9 +234,23 @@ int main()
         auto side = [&] (double t0) { double l = 0, r = 0; for (int i = (int) (SR * t0); i < (int) (SR * (t0 + 0.15)); ++i) { l += std::abs (wa[(size_t) i].first); r += std::abs (wa[(size_t) i].second); } return l - r; };
         check (side (0.02) * side (1.02) < 0.0, "Alternate Left-Right: the second swing starts on the other side");
         // all new controls at their defaults: the render is the 1.6.3 render
-        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def;
+        float w[kNumParams]; for (int i = 0; i < kNumParams; ++i) w[i] = kParams[i].def; w[pPathMode] = 1.0f;   // the tests below were written for the four nodes (Custom)
         double sum = 0; for (auto& o : render (w, 1.5, 0)) sum += (double) o.first * 1.0000001 + (double) o.second * 0.9999999;
-        std::printf ("checksum %.9f\n", sum);
+    
+    // 2.0.0: every weapon has its own path: the nine bezier paths are all different from each other, and Custom still follows the nodes
+    {
+        int distinct = 0, pairs = 0;
+        for (int a = 0; a < kNumSwings; ++a)
+            for (int b = a + 1; b < kNumSwings; ++b)
+            {
+                if (isOrbit (a) && isOrbit (b)) continue;   // two orbits differ in their timing, not their nodes
+                double d = 0; for (int i = 0; i < 8; ++i) d += std::abs (kWeaponPath[a][i] - kWeaponPath[b][i]);
+                ++pairs; if (d > 3.0) ++distinct;
+            }
+        std::printf ("weapon paths: %d of %d pairs differ by more than 3 m of node distance\n", distinct, pairs);
+        check (distinct == pairs, "every weapon has a path of its own");
+    }
+    std::printf ("checksum %.9f\n", sum);
     }
     std::printf (fails ? "FAILED %d\n" : "ALL OK\n", fails);
     return fails ? 1 : 0;

@@ -16,6 +16,7 @@ namespace rvr
         pMix, pOutput,
         pMomentum, pWindow, pFatigue, pAlternate,   // 1.7.0: a fight builds up, and tires
         pCeiling,                                   // 1.10.1 (last in the table): the limiter that keeps the middle of the swing from clipping
+        pPathMode,                                  // 2.0.0: Weapon (each swing has its own path) or Custom (the four nodes you drag)
         kNumParams
     };
 
@@ -24,6 +25,20 @@ namespace rvr
     enum Trigger { tLoop = 0, tFire = 1, tManual = 2 };   // 1.10.0: Manual replaces Scrub (a swing only starts when you press SWING NOW)
 
     inline const char* const kSwingNames[kNumSwings] = { "Cleaver", "Rapier", "Polearm", "Flail", "Riser", "Hammer", "Whip", "Thrust", "Whirl", "Scythe" };
+    inline const char* const kPathModeNames[2] = { "Weapon", "Custom" };
+    // 2.0.0: each weapon moves along a path of its own (metres; you stand at 0, 0, up is ahead): four nodes of a cubic Bezier, x then y
+    inline constexpr float kWeaponPath[kNumSwings][8] = {
+        { -2.6f, -1.2f, -2.2f,  1.6f,  0.4f,  2.6f,  2.2f,  0.9f },   // Cleaver: a diagonal chop from behind your left shoulder to the front right
+        { -1.0f,  0.9f, -0.3f,  1.3f,  0.4f,  1.7f,  1.2f,  2.1f },   // Rapier: a small, quick, nearly straight slash
+        { -4.0f,  0.4f, -3.2f,  3.4f,  3.2f,  3.4f,  4.0f,  0.4f },   // Polearm: a huge, wide, high sweep
+        { -1.5f,  0.5f, -1.0f,  1.5f,  1.0f,  1.5f,  1.5f,  0.5f },   // Flail (orbits: only the size is used)
+        {  0.6f, -2.0f,  0.3f,  0.4f, -0.1f,  2.4f,  0.0f,  4.0f },   // Riser: from below and behind straight up and out in front
+        {  0.3f, -1.6f,  0.4f,  0.8f, -0.2f,  2.6f,  0.0f,  1.8f },   // Hammer: overhead, a long straight drop with a short rebound
+        { -3.0f,  0.5f, -1.0f,  3.2f,  1.0f, -0.8f,  3.0f,  2.6f },   // Whip: an S that cracks at the end
+        {  0.0f, -0.6f,  0.0f,  0.9f,  0.0f,  2.2f,  0.0f,  3.6f },   // Thrust: a straight line ahead
+        { -1.5f,  0.5f, -1.0f,  1.5f,  1.0f,  1.5f,  1.5f,  0.5f },   // Whirl (orbits)
+        {  3.2f,  0.9f,  2.4f,  3.0f, -2.4f,  3.0f, -3.2f,  0.9f },   // Scythe: a low, wide reap from right to left
+    };
     inline bool isOrbit (int swing) { return swing == sFlail || swing == sWhirl; }   // swings that circle you instead of following the path
     inline const char* const kAltNames[3] = { "Off", "Left-Right", "Random" };
     inline const char* const kTriggerNames[3] = { "Loop", "On Hit", "Manual" };
@@ -65,6 +80,7 @@ namespace rvr
         sk::cont ("fatigue",   "Fatigue",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("alt",     "Alternate",      kAltNames, 0),
         sk::cont ("ceiling",   "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::choice ("pathMode", "Path",          kPathModeNames, 0),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -86,7 +102,7 @@ namespace rvr
             { "Subtle Air",       { { pDoppler, 40 }, { pKinetic, 50 }, { pWeight, 25 }, { pEdge, 35 }, { pWhip, 15 }, { pSweep, 15 }, { pMix, 70 } } },
             { "Combo Chain",      { { pTrigger, tFire }, { pTime, 520 }, { pMomentum, 80 }, { pWindow, 2.0f }, { pAlternate, 1 } } },
             { "Desperate Flurry", { { pTrigger, tFire }, { pTime, 420 }, { pMomentum, 40 }, { pFatigue, 80 }, { pAlternate, 2 }, { pWindow, 3.0f } } },
-            { "Wide Pass",        { { pN0x, -4 }, { pN0y, 0.5f }, { pN1x, -2 }, { pN1y, 2.2f }, { pN2x, 2 }, { pN2y, 2.2f }, { pN3x, 4 }, { pN3y, 0.5f }, { pTime, 1000 } } },
+            { "Wide Pass",        { { pPathMode, 1 }, { pN0x, -4 }, { pN0y, 0.5f }, { pN1x, -2 }, { pN1y, 2.2f }, { pN2x, 2 }, { pN2y, 2.2f }, { pN3x, 4 }, { pN3y, 0.5f }, { pTime, 1000 } } },
             // ---- 1.10.0: the new swings and more starting points
             { "Hammer Slam",      { { pSwing, sHammer }, { pTrigger, tFire }, { pTime, 1100 }, { pSuck, 280 }, { pGap, 30 }, { pDepth, 100 }, { pWeight, 90 }, { pDoppler, 80 } } },
             { "Maul Overhead",    { { pSwing, sHammer }, { pTime, 1500 }, { pRest, 500 }, { pWeight, 100 }, { pEdge, 40 }, { pKinetic, 90 } } },
@@ -102,7 +118,7 @@ namespace rvr
             { "Scythe Reap",      { { pSwing, sScythe }, { pTime, 1400 }, { pRest, 350 }, { pWeight, 70 }, { pDoppler, 80 }, { pEdge, 60 } } },
             { "Slow Reaper",      { { pSwing, sScythe }, { pTime, 2600 }, { pRest, 900 }, { pWeight, 90 }, { pEdge, 30 }, { pDoppler, 90 }, { pMix, 85 } } },
             { "Cloak Swish",      { { pSwing, sScythe }, { pTrigger, tFire }, { pTime, 700 }, { pWeight, 10 }, { pEdge, 20 }, { pKinetic, 60 }, { pDoppler, 40 }, { pMix, 75 } } },
-            { "Arrow Fly-By",     { { pSwing, sThrust }, { pTrigger, tFire }, { pTime, 500 }, { pN0x, -4 }, { pN0y, -3.5f }, { pN1x, -1 }, { pN1y, -1 }, { pN2x, 1 }, { pN2y, 1 }, { pN3x, 4 }, { pN3y, 3.5f }, { pDoppler, 100 }, { pEdge, 85 }, { pWeight, 10 } } },
+            { "Arrow Fly-By",     { { pPathMode, 1 }, { pSwing, sThrust }, { pTrigger, tFire }, { pTime, 500 }, { pN0x, -4 }, { pN0y, -3.5f }, { pN1x, -1 }, { pN1y, -1 }, { pN2x, 1 }, { pN2y, 1 }, { pN3x, 4 }, { pN3y, 3.5f }, { pDoppler, 100 }, { pEdge, 85 }, { pWeight, 10 } } },
             { "Bat Swing",        { { pSwing, sCleaver }, { pTrigger, tFire }, { pTime, 550 }, { pWeight, 60 }, { pEdge, 70 }, { pDoppler, 70 } } },
             { "Kick Whoosh",      { { pSwing, sRiser }, { pTrigger, tFire }, { pTime, 420 }, { pWeight, 55 }, { pEdge, 50 }, { pSuck, 180 } } },
             { "Wing Flap",        { { pSwing, sScythe }, { pTime, 900 }, { pRest, 150 }, { pWeight, 20 }, { pEdge, 25 }, { pKinetic, 50 }, { pDoppler, 50 }, { pMix, 80 } } },
@@ -129,6 +145,7 @@ namespace rvr
             case pRest:    return "Loop: silence after each swing, before the next one starts.";
             case pSens:    return "On Hit: how loud (against the sound's recent level) it must get to start a swing.";
             case pHold:    return "On Hit: after a swing starts, how long to ignore more hits.";
+            case pPathMode: return "Weapon: every swing follows its own path (a cleaver chops across you, a spear goes straight ahead, a whip snakes, a scythe reaps low). Custom: the four points you drag on the circle (dragging a point switches to Custom, starting from the weapon's own path).";
             case pN0x: case pN0y: return "The first point of the path, in metres. You stand at 0, 0 and up is ahead of you. Drag the points on the circle.";
             case pN1x: case pN1y: case pN2x: case pN2y: return "A bend of the path (a curve, not a corner). Drag it on the circle.";
             case pN3x: case pN3y: return "The last point of the path: where the swing ends. In a swing with Suction or Gap, this is the moment of the hit.";

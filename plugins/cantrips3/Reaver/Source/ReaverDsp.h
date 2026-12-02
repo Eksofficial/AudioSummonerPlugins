@@ -255,13 +255,19 @@ namespace rvr
             }
         }
 
+        // the nodes of the path now: the weapon's own, or the four you set (2.0.0)
+        void pathNodes (int sw, float* n) const
+        {
+            const bool custom = prm[pPathMode] > 0.5f;
+            for (int i = 0; i < 8; ++i) n[i] = custom ? prm[(size_t) (pN0x + i)] : kWeaponPath[std::clamp (sw, 0, (int) kNumSwings - 1)][i];
+        }
+
         // the fastest speed along the path (a 128-step walk), for normalising the speed-driven effects
         void updatePathPeak()
         {
             const double T = std::max (0.05, baseSeconds()), dt = T / 128.0;
-            float nodes[8];
-            for (int i = 0; i < 8; ++i) nodes[i] = prm[(size_t) (pN0x + i)];
             const int sw = (int) std::lround (prm[pSwing]);
+            float nodes[8]; pathNodes (sw, nodes);
             double px = 0, py = 0, peakV = 1.0;
             for (int i = 0; i <= 128; ++i)
             {
@@ -352,7 +358,7 @@ namespace rvr
             const double t = curve (swing, uu);
             if (isOrbit (swing))
             {
-                const float* n = &prm[pN0x];
+                float n[8]; pathNodes (swing, n);
                 const double rad = 0.7 + 0.25 * (std::hypot ((double) n[2], (double) n[3]) + std::hypot ((double) n[4], (double) n[5]));
                 const double ph = swing == sWhirl ? sk::twoPi * (0.5 + 2.5 * uu) : sk::twoPi * (0.15 + 3.0 * std::pow (uu, 1.6));
                 x = rad * std::sin (ph); y = rad * std::cos (ph);
@@ -360,8 +366,7 @@ namespace rvr
             }
             else
             {
-                float nodes[8];
-                for (int i = 0; i < 8; ++i) nodes[i] = prm[(size_t) (pN0x + i)];
+                float nodes[8]; pathNodes (swing, nodes);
                 bezier (nodes, t, x, y);
                 flutter = 1.0;
             }

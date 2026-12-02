@@ -31,6 +31,7 @@ private:
     static constexpr float kCx = 440.0f, kCy = 106.0f;
     juce::Point<float> toPx (float mx, float my) const { return { kCx + mx * kMetre, kCy - my * kMetre }; }
     int nodeAt (juce::Point<float> p) const;
+    float eff (int i) const;   // node coordinate i now: the weapon's own path, or the custom one
     void setNode (int n, juce::Point<float> px);
     void gesture (int n, bool begin);
 

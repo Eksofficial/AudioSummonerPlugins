@@ -174,7 +174,7 @@ void ReaverMap::paint (juce::Graphics& g)
     else
     {
         float n[8];
-        for (int i = 0; i < 8; ++i) n[i] = param (pN0x + i);
+        for (int i = 0; i < 8; ++i) n[i] = eff (i);
         for (int i = 0; i <= 48; ++i)
         {
             double x, y; Dsp::bezier (n, i / 48.0, x, y);
@@ -190,11 +190,11 @@ void ReaverMap::paint (juce::Graphics& g)
     {
         g.setColour (dim.withAlpha (0.35f));
         for (int i = 0; i < 3; ++i)
-            g.drawLine (juce::Line<float> (toPx (param (pN0x + 2 * i), param (pN0y + 2 * i)), toPx (param (pN0x + 2 * i + 2), param (pN0y + 2 * i + 2))), 1.0f);
+            g.drawLine (juce::Line<float> (toPx (eff (2 * i), eff (2 * i + 1)), toPx (eff (2 * i + 2), eff (2 * i + 3))), 1.0f);
         const char* const names[4] = { "START", "", "", "HIT" };
         for (int i = 0; i < 4; ++i)
         {
-            const auto q = toPx (param (pN0x + 2 * i), param (pN0y + 2 * i));
+            const auto q = toPx (eff (2 * i), eff (2 * i + 1));
             const bool end = i == 0 || i == 3, hot = i == dragNode || i == hoverNode;
             const float ga = (hot ? 0.5f : 0.2f) + (i == 0 ? 0.5f * hitSm : 0.0f);
             const float gr = hot ? 16.0f : 9.0f;
@@ -244,7 +244,7 @@ int ReaverMap::nodeAt (juce::Point<float> p) const
     float best = 14.0f;
     for (int i = 0; i < 4; ++i)
     {
-        const float d = p.getDistanceFrom (toPx (param (pN0x + 2 * i), param (pN0y + 2 * i)));
+        const float d = p.getDistanceFrom (toPx (eff (2 * i), eff (2 * i + 1)));
         if (d < best) { best = d; n = i; }
     }
     return n;
@@ -259,8 +259,20 @@ void ReaverMap::gesture (int n, bool begin)
         }
 }
 
+float ReaverMap::eff (int i) const
+{
+    if (param (pPathMode) > 0.5f) return param (pN0x + i);
+    return kWeaponPath[juce::jlimit (0, (int) kNumSwings - 1, juce::roundToInt (param (pSwing)))][i];
+}
+
 void ReaverMap::setNode (int n, juce::Point<float> px)
 {
+    if (param (pPathMode) < 0.5f)   // dragging a point starts a custom path from the weapon's own
+    {
+        for (int i = 0; i < 8; ++i)
+            if (auto* q = typed.state->getParameter (typed.info (pN0x + i).id)) q->setValueNotifyingHost (q->convertTo0to1 (eff (i)));
+        if (auto* q = typed.state->getParameter (typed.info (pPathMode).id)) q->setValueNotifyingHost (1.0f);
+    }
     const float x = juce::jlimit (-4.0f, 4.0f, (px.x - kCx) / kMetre), y = juce::jlimit (-4.0f, 4.0f, (kCy - px.y) / kMetre);
     for (int k = 0; k < 2; ++k)
         if (auto* p = typed.state->getParameter (typed.info (pN0x + 2 * n + k).id))
