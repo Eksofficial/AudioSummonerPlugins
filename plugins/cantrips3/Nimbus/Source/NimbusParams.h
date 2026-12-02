@@ -13,6 +13,18 @@ namespace nmb
     inline const char* const kQualityNames[4] = { "Stereo 1 s", "Mono 2 s", "Lo-Fi Stereo 4 s", "Lo-Fi Mono 8 s" };
     inline const char* const kQuantNames[7]   = { "Off", "Semitones", "Octaves", "Fifths", "Pentatonic", "Major", "Minor" };
     inline constexpr double kQualitySeconds[4] = { 1.0, 2.0, 4.0, 8.0 };
+    // page 2
+    inline const char* const kMotionNames[3]  = { "Still", "Orbit", "Sweep" };
+    inline const char* const kTgtNames[4]     = { "Position", "Size", "Pitch", "Density" };
+    inline const char* const kShapeNames[5]   = { "Sine", "Triangle", "Saw", "Square", "Random" };
+    inline const char* const kRhModeNames[4]  = { "Off", "Sync", "Free", "On Play" };
+    inline const char* const kRhRateNames[7]  = { "1/16", "1/8T", "1/8", "1/4T", "1/4", "1/2", "1 Bar" };
+    inline constexpr double kRhBeats[7]       = { 0.25, 1.0 / 3.0, 0.5, 2.0 / 3.0, 1.0, 2.0, 4.0 };
+    inline const char* const kFolTgtNames[3]  = { "Density", "Size", "Position" };
+    inline const char* const kTrigNames[3]    = { "Off", "On a Hit", "Gate" };
+    inline const char* const kChordNames[8]   = { "Off", "Major", "Minor", "Fifths", "Sus4", "Maj7", "Min7", "Diminished" };
+    inline const char* const kRootNames[12]   = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    inline const char* const kPlaceNames[3]   = { "Front", "Around", "Rear" };
 
     enum ParamIndex
     {
@@ -20,6 +32,18 @@ namespace nmb
         pSpread, pGain, pFeedback, pMix, pFreeze, pQuality,
         pReverb, pRevTime, pRevDamp, pRevSize, pRevPre, pRevMod,
         pOutput, pCeiling,
+        // page 2: the room
+        pMotion, pMotionRate, pDistance, pRearLvl,
+        // modulation: two LFOs and a random walk, each aimed at a target
+        pL1Tgt, pL1Shape, pL1Rate, pL1Depth, pL2Tgt, pL2Shape, pL2Rate, pL2Depth, pWkTgt, pWkSpeed, pWkDepth,
+        // rhythm: grains on a beat
+        pRhMode, pRhSteps, pRhPulses, pRhRotate, pRhRate, pRhSwing, pRhSkip,
+        // follow: the input drives it
+        pFolAmt, pFolAtk, pFolRel, pFolThr, pFolTgt, pTrig,
+        // pitch from a chord
+        pChord, pRoot, pChordSpread, pFollowPitch,
+        // the reverb in the room
+        pRvWidth, pRvRear, pRvDuck, pRvPlace,
         kNumParams
     };
 
@@ -49,6 +73,42 @@ namespace nmb
         sk::cont   ("revmod",   "Shimmer Mod",  0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
         sk::cont   ("output",   "Output",       -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",  "Ceiling",      -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::choice ("motion",   "Motion",       kMotionNames, 0),
+        sk::cont   ("motionrate", "Motion Rate", 0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont   ("distance", "Distance",     0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("rearlvl",  "Rear Level",   -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::choice ("l1tgt",    "LFO 1 Target", kTgtNames, 0),
+        sk::choice ("l1shape",  "LFO 1 Shape",  kShapeNames, 0),
+        sk::cont   ("l1rate",   "LFO 1 Rate",   0.02f, 12.0f, 0.01f, 0.3f, 2, "Hz", 1.0f),
+        sk::cont   ("l1depth",  "LFO 1 Depth",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("l2tgt",    "LFO 2 Target", kTgtNames, 1),
+        sk::choice ("l2shape",  "LFO 2 Shape",  kShapeNames, 1),
+        sk::cont   ("l2rate",   "LFO 2 Rate",   0.02f, 12.0f, 0.01f, 0.5f, 2, "Hz", 1.0f),
+        sk::cont   ("l2depth",  "LFO 2 Depth",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("wktgt",    "Walk Target",  kTgtNames, 2),
+        sk::cont   ("wkspeed",  "Walk Speed",   0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont   ("wkdepth",  "Walk Depth",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("rhmode",   "Rhythm",       kRhModeNames, 0),
+        sk::cont   ("rhsteps",  "Steps",        1.0f, 32.0f, 1.0f, 16.0f, 0, ""),
+        sk::cont   ("rhpulses", "Pulses",       0.0f, 32.0f, 1.0f, 5.0f, 0, ""),
+        sk::cont   ("rhrotate", "Rotate Steps", 0.0f, 31.0f, 1.0f, 0.0f, 0, ""),
+        sk::choice ("rhrate",   "Step Length",  kRhRateNames, 0),
+        sk::cont   ("rhswing",  "Swing",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("rhskip",   "Skip",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("folamt",   "Follow Amount", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("folatk",   "Follow Attack", 1.0f, 500.0f, 1.0f, 15.0f, 0, "ms", 60.0f),
+        sk::cont   ("folrel",   "Follow Release", 5.0f, 2000.0f, 1.0f, 250.0f, 0, "ms", 300.0f),
+        sk::cont   ("folthr",   "Follow Threshold", -60.0f, 0.0f, 0.5f, -24.0f, 1, "dB"),
+        sk::choice ("foltgt",   "Follow Drives", kFolTgtNames, 0),
+        sk::choice ("trig",     "Transient Trigger", kTrigNames, 0),
+        sk::choice ("chord",    "Chord",        kChordNames, 0),
+        sk::choice ("root",     "Chord Root",   kRootNames, 0),
+        sk::cont   ("chordspread", "Chord Octaves", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("followpitch", "Follow Pitch", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("rvwidth",  "Reverb Width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("rvrear",   "Reverb Rear",  -24.0f, 6.0f, 0.1f, -3.0f, 1, "dB"),
+        sk::cont   ("rvduck",   "Reverb Duck",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("rvplace",  "Reverb Placement", kPlaceNames, 1),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -113,6 +173,35 @@ namespace nmb
             case pRevMod:   return "How much the reverb's lines drift. More makes it lusher and more shimmering; less is a clean, still room.";
             case pOutput:   return "Output level.";
             case pCeiling:  return "Maximum output level (look-ahead limiter).";
+            case pMotion:    return "How the cloud moves round the room on a surround track: still (in front), orbiting you, or sweeping from side to side. On a stereo track it only moves the pan.";
+            case pMotionRate: return "How fast the cloud orbits or sweeps.";
+            case pDistance:  return "How far from the middle of the room the grains sit. 0 spreads them over every speaker; 100 puts each on the ring of speakers.";
+            case pRearLvl:   return "The level of the rear speakers (on 5.1 and 7.1).";
+            case pL1Tgt: case pL2Tgt: case pWkTgt: return "What this modulator moves: Position, Size, Pitch (up to a whole octave) or Density.";
+            case pL1Shape: case pL2Shape: return "The wave of the LFO: sine, triangle, saw, square or a smooth random.";
+            case pL1Rate: case pL2Rate: return "How fast the LFO runs.";
+            case pL1Depth: case pL2Depth: case pWkDepth: return "How far the modulator moves its target.";
+            case pWkSpeed:   return "How fast the random walk wanders.";
+            case pRhMode:    return "Plays the grains on a beat instead of by Density. Sync follows the song's tempo and position; Free runs at the song's tempo from the moment it starts; On Play restarts the pattern when the song starts. Off leaves the grains to Density. (Granular mode.)";
+            case pRhSteps:   return "The length of the pattern, in steps.";
+            case pRhPulses:  return "How many of the steps play a grain, spread as evenly as possible (a Euclidean pattern).";
+            case pRhRotate:  return "Shifts the pattern along by this many steps.";
+            case pRhRate:    return "The length of one step.";
+            case pRhSwing:   return "Delays every second step, for a shuffle.";
+            case pRhSkip:    return "The chance that a step that should play is left out.";
+            case pFolAmt:    return "How much the level of the input drives the target (Follow Drives).";
+            case pFolAtk: case pFolRel: return "How fast the follower rises and falls with the input.";
+            case pFolThr:    return "The level that counts as a hit for the Transient Trigger.";
+            case pFolTgt:    return "What the input level drives: Density, Size or Position.";
+            case pTrig:      return "Off; On a Hit fires a burst of grains each time the input crosses the threshold; Gate lets grains play only while the input is above it.";
+            case pChord:     return "Gives every grain a note of a chord (random from the chord), above the Root.";
+            case pRoot:      return "The root of the chord.";
+            case pChordSpread: return "Lets the chord notes fall in other octaves, up to two either way.";
+            case pFollowPitch: return "Listens to the pitch of the input and builds the chord over it, so the cloud stays in tune with a melody. 0 assumes the input is a C.";
+            case pRvWidth:   return "How wide the reverb is: 0 is mono, 100 full stereo.";
+            case pRvRear:    return "The level of the reverb in the rear speakers.";
+            case pRvDuck:    return "The reverb stays low while the sound is playing and swells in the gaps.";
+            case pRvPlace:   return "Where the reverb sits in the room: in front, around you, or only behind you.";
             default:        return "";
         }
     }

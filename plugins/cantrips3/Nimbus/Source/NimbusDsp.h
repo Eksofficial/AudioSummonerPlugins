@@ -15,6 +15,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkPlace.h"
 #include "SkSpectrum.h"
 #include "NimbusParams.h"
 #include <algorithm>
@@ -31,11 +32,12 @@ namespace nmb
     {
     public:
         enum Command { cmdNone = 0, cmdFire = 1 };
-        struct GrainView { float lag = 0.0f, prog = 0.0f, amp = 0.0f, pan = 0.0f, len = 0.0f; bool on = false; };
+        struct GrainView { float lag = 0.0f, prog = 0.0f, amp = 0.0f, pan = 0.0f, len = 0.0f, ang = 0.0f; bool on = false; };
         struct View
         {
             int mode = 0, slots = 2, quality = 0;
-            float headFrac = 0.0f, availSec = 0.0f, bufSec = 1.0f, overlap = 0.0f, fire = 0.0f;
+            float headFrac = 0.0f, availSec = 0.0f, bufSec = 1.0f, overlap = 0.0f, fire = 0.0f, motionAngle = 0.0f, env = 0.0f, mod1 = 0.0f, mod2 = 0.0f, walk = 0.0f;
+            int step = 0, steps = 16, pulses = 5, rotate = 0; bool pattern[32] = {}; bool gate = true;
             bool frozen = false, stereoBuf = true, lofi = false;
             std::array<GrainView, kMaxGrains> gr {};
             std::array<float, kWave> wave {};
@@ -52,8 +54,8 @@ namespace nmb
             fdn[0].prepare (sr, 2.5, 987123u); fdn[1].prepare (sr, 2.5, 55512u);
             for (auto& r : pre) r.init ((int) (0.25 * sr) + 16);
             for (auto& b : fbHp) b.highpass (sr, 140.0);
-            lim.prepare (sr, 1.5, 80.0, true);
-            wetSpec.prepare (sr);
+            for (auto& l : lim) l.prepare (sr, 1.5, 80.0, true);
+            wetSpec.prepare (sr); yin.prepare (sr);
             initFft();
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
             cached = false; qualityNow = -1; revCached = false;
@@ -68,7 +70,10 @@ namespace nmb
             for (auto& f : fdn) f.reset();
             for (auto& r : pre) r.clear();
             for (auto& b : fbHp) b.reset();
-            lim.reset(); wetSpec.reset();
+            for (auto& l : lim) l.reset();
+            wetSpec.reset(); yin.reset();
+            env = 0.0; duckEnv = 0.0; motionPh = 0.0; lfoPh[0] = lfoPh[1] = 0.0; lfoSh[0] = lfoSh[1] = 0.0; walkV = walkT = 0.0; modTick = 0; gateOpen = true; rearmed = true; burstLeft = 0; burstCd = 0;
+            ppqNow = 0.0; lastStep = -1000000; pendingDelay = -1; rhOrigin = 0.0; spawned = 0; trackedPC = 0;
             countdown = 1.0; drift = 0.0; fbPrev[0] = fbPrev[1] = 0.0; holdL = holdR = 0.0; holdN = 0;
             for (auto& s : sp) s.reset();
             inPk = outPk = 0.0; tick = 0; fireNow = false; fireView = 0.0f;
@@ -76,8 +81,13 @@ namespace nmb
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
         void command (int c) { if (c == cmdFire) fireNow = true; }
-        void setTransport (double, double, bool) {}
-        int getLatencySamples() const { return lim.latency(); }
+        void setTransport (double bpm, double ppq, bool playing)
+        {
+            if (bpm > 20.0 && bpm < 400.0) bpmHost = bpm;
+            if (playing && ! playingHost) { rhOrigin = (rhMode == 3) ? ppq : 0.0; lastStep = -1000000; }
+            playingHost = playing; if (playing) ppqNow = ppq;
+        }
+        int getLatencySamples() const { return lim[0].latency(); }
         int maxLatencySamples() const { return getLatencySamples(); }
 
         void setParams (const float* v)
@@ -98,7 +108,19 @@ namespace nmb
             for (auto& f : fdn) f.setDiffusion (0.72);
             preSamples = v[pRevPre] * 0.001 * sr;
             outG = sk::dbToLin (v[pOutput]);
-            lim.setCeiling (sk::dbToLin (v[pCeiling]));
+            for (auto& l : lim) l.setCeiling (sk::dbToLin (v[pCeiling]));
+            // page 2
+            motionMode = std::clamp ((int) (v[pMotion] + 0.5f), 0, 2); motionRate = 0.03 * std::pow (40.0, v[pMotionRate] * 0.01); distance = v[pDistance] * 0.01; rearLin = sk::dbToLin (v[pRearLvl]);
+            lfoTgt[0] = std::clamp ((int) (v[pL1Tgt] + 0.5f), 0, 3); lfoShape[0] = std::clamp ((int) (v[pL1Shape] + 0.5f), 0, 4); lfoRate[0] = v[pL1Rate]; lfoDepth[0] = v[pL1Depth] * 0.01;
+            lfoTgt[1] = std::clamp ((int) (v[pL2Tgt] + 0.5f), 0, 3); lfoShape[1] = std::clamp ((int) (v[pL2Shape] + 0.5f), 0, 4); lfoRate[1] = v[pL2Rate]; lfoDepth[1] = v[pL2Depth] * 0.01;
+            wkTgt = std::clamp ((int) (v[pWkTgt] + 0.5f), 0, 3); wkSpeed = 0.05 * std::pow (60.0, v[pWkSpeed] * 0.01); wkDepth = v[pWkDepth] * 0.01;
+            rhMode = std::clamp ((int) (v[pRhMode] + 0.5f), 0, 3); rhSteps = std::clamp ((int) (v[pRhSteps] + 0.5f), 1, 32); rhPulses = std::clamp ((int) (v[pRhPulses] + 0.5f), 0, rhSteps);
+            rhRot = std::clamp ((int) (v[pRhRotate] + 0.5f), 0, 31); rhRate = std::clamp ((int) (v[pRhRate] + 0.5f), 0, 6); rhSwing = v[pRhSwing] * 0.01; rhSkip = v[pRhSkip] * 0.01;
+            folAmt = v[pFolAmt] * 0.01; folAtk = sk::timeCoef (v[pFolAtk] * 0.001, sr); folRel = sk::timeCoef (v[pFolRel] * 0.001, sr); folThr = sk::dbToLin (v[pFolThr]); folTgt = std::clamp ((int) (v[pFolTgt] + 0.5f), 0, 2); trig = std::clamp ((int) (v[pTrig] + 0.5f), 0, 2);
+            chord = std::clamp ((int) (v[pChord] + 0.5f), 0, 7); chordRoot = std::clamp ((int) (v[pRoot] + 0.5f), 0, 11); chordOct = v[pChordSpread] * 0.01; followPitch = v[pFollowPitch] * 0.01;
+            rvWidth = v[pRvWidth] * 0.01; rvRear = sk::dbToLin (v[pRvRear]); rvDuck = v[pRvDuck] * 0.01; rvPlace = std::clamp ((int) (v[pRvPlace] + 0.5f), 0, 2);
+            position0 = position; size0 = size; pitch0 = pitch; density0 = density;
+            modUpdate();
         }
 
         //==========================================================================
@@ -108,7 +130,9 @@ namespace nmb
             const double av = (double) avail();
             v.availSec = (float) (av / sr); v.bufSec = (float) (bufLen / sr);
             v.headFrac = av > 1.0 ? (float) std::clamp (headLagNow / av, 0.0, 1.0) : 0.0f;
-            v.overlap = (float) overlapNow; v.fire = fireView;
+            v.overlap = (float) overlapNow; v.fire = fireView; v.motionAngle = (float) motionAng; v.env = (float) std::min (1.0, env * 2.0); v.mod1 = (float) modV1; v.mod2 = (float) modV2; v.walk = (float) walkV;
+            v.step = curStep; v.steps = rhSteps; v.pulses = rhPulses; v.rotate = rhRot; v.gate = gateOpen;
+            for (int i = 0; i < 32; ++i) v.pattern[i] = i < rhSteps && rhPulses > 0 && ((((i + rhRot) % rhSteps) * rhPulses) % rhSteps) < rhPulses;
             for (int i = 0; i < kMaxGrains; ++i)
             {
                 const Grain& g = grains[(size_t) i]; auto& o = v.gr[(size_t) i];
@@ -116,7 +140,7 @@ namespace nmb
                 if (g.on && av > 1.0)
                 {
                     double lag = (double) wr - g.src; while (lag < 0.0) lag += bufLen; while (lag >= bufLen) lag -= bufLen;
-                    o.lag = (float) std::clamp (lag / av, 0.0, 1.0); o.prog = (float) g.age / (float) std::max (1, g.len); o.amp = (float) std::min (1.0, g.amp * 1.2); o.pan = (float) g.pan;
+                    o.lag = (float) std::clamp (lag / av, 0.0, 1.0); o.ang = (float) g.ang; o.prog = (float) g.age / (float) std::max (1, g.len); o.amp = (float) std::min (1.0, g.amp * 1.2); o.pan = (float) g.pan;
                     o.len = (float) std::min (1.0, (double) g.len * std::abs (g.inc) / av);
                 }
             }
@@ -155,10 +179,18 @@ namespace nmb
         void processMulti (const double* in, int numIn, double* out)
         {
             const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
-            slotsUsed = n;
+            slotsUsed = n; outSlots = n >= 6 ? n : 2;
             ++tick;
             frozen = isFrozen();
-            const double inL = in[0], inR = n >= 2 ? in[1] : in[0];
+            const double inL = in[0], inR = n >= 2 ? in[1] : in[0], mono = 0.5 * (inL + inR);
+            // ---- the input's level (the follower), its pitch, the motion of the room, the modulators
+            { const double l = std::abs (mono); env = l > env ? folAtk * env + (1.0 - folAtk) * l : folRel * env + (1.0 - folRel) * l; }
+            duckEnv += (std::abs (mono) - duckEnv) * (std::abs (mono) > duckEnv ? 0.01 : 0.0006);
+            if (followPitch > 0.0) { yin.push (mono); if ((tick & 255) == 0 && yin.voiced && yin.conf > 0.6 && yin.f0 > 30.0) { const int pc = ((int) std::lround (12.0 * std::log2 (yin.f0 / 261.6255653)) % 12 + 12) % 12; trackedPC = pc; } }
+            if ((modTick++ & 31) == 0) modUpdate();
+            if (motionMode == 1) motionPh += motionRate / sr; else if (motionMode == 2) motionPh += motionRate / sr * 0.5;
+            if (motionPh > 1.0e6) motionPh = 0.0;
+            motionAng = motionMode == 1 ? std::fmod (motionPh, 1.0) * 360.0 : (motionMode == 2 ? 80.0 * std::sin (motionPh * 6.283185307179586) : 0.0);
             // ---- record (the input and the feedback), unless frozen
             {
                 double xl = inL * inG + fbPrev[0], xr = inR * inG + fbPrev[1];
@@ -172,35 +204,42 @@ namespace nmb
                 }
             }
             // ---- the cloud
-            double gl = 0.0, gr = 0.0;
-            if (mode == 3) spectral (gl, gr); else granular (gl, gr);
+            for (auto& x : acc) x = 0.0;
+            if (mode == 3) spectral(); else granular();
             // ---- the feedback: the cloud goes round again, without its lows, soft-clipped
-            if (feedback > 0.0)
-            {
-                fbPrev[0] = softClip (fbHp[0].process (gl)) * feedback * 1.05; fbPrev[1] = softClip (fbHp[1].process (gr)) * feedback * 1.05;
-            }
+            const double cl = acc[0] + 0.5 * (acc[2] + acc[4] + acc[6]), cr = acc[1] + 0.5 * (acc[2] + acc[5] + acc[7]);
+            if (feedback > 0.0) { fbPrev[0] = softClip (fbHp[0].process (cl)) * feedback * 1.05; fbPrev[1] = softClip (fbHp[1].process (cr)) * feedback * 1.05; }
             else { fbPrev[0] = fbPrev[1] = 0.0; }
-            // ---- the reverb
-            double rl = 0.0, rr = 0.0;
+            // ---- the reverb, placed in the room
+            double wet[8]; for (int k = 0; k < 8; ++k) wet[k] = acc[k] * (1.0 - 0.35 * rev);
             if (rev > 0.001)
             {
-                pre[0].push (gl); pre[1].push (gr);
-                double sl = gl, sr2 = gr;
+                pre[0].push (cl); pre[1].push (cr);
+                double sl = cl, sr2 = cr;
                 if (preSamples > 1.0) { const double d = std::min (preSamples, (double) pre[0].size - 8.0); sl = pre[0].read (d); sr2 = pre[1].read (d); }
                 double aL, aR, bL, bR;
                 fdn[0].process (sl, aL, aR); fdn[1].process (sr2, bL, bR);
-                rl = aL * 0.72 + bL * 0.28; rr = bR * 0.72 + aR * 0.28;
+                double rl = aL * 0.72 + bL * 0.28, rr = bR * 0.72 + aR * 0.28;
+                const double m = 0.5 * (rl + rr); rl = m + (rl - m) * rvWidth; rr = m + (rr - m) * rvWidth;
+                const double dk = 1.0 - rvDuck * std::min (1.0, duckEnv * 6.0), g0 = rev * 2.2 * dk;
+                if (outSlots == 2) { wet[0] += rl * g0; wet[1] += rr * g0; }
+                else
+                {
+                    const double fr = rvPlace == 2 ? 0.0 : 1.0, rg = rvPlace == 0 ? 0.0 : (rvPlace == 1 ? 0.8 : 1.0) * rvRear;
+                    wet[0] += rl * g0 * fr; wet[1] += rr * g0 * fr; wet[4] += rl * g0 * rg; wet[5] += rr * g0 * rg;
+                    if (outSlots == 8) { wet[6] += rl * g0 * rg * 0.7; wet[7] += rr * g0 * rg * 0.7; }
+                    if (rvPlace == 0) { wet[2] += 0.3 * (rl + rr) * g0; }
+                }
             }
-            double wl = gl * (1.0 - 0.35 * rev) + rl * rev * 1.25, wr2 = gr * (1.0 - 0.35 * rev) + rr * rev * 1.25;
-            wetSpec.push (0.5 * (wl + wr2));
-            // ---- blend, output, limiter
+            wetSpec.push (0.5 * (wet[0] + wet[1]));
+            // ---- blend, output, a limiter on each pair
             const double dryG = std::cos (mix * 1.5707963267948966), wetG = std::sin (mix * 1.5707963267948966);
             double o[8] = {};
-            for (int c = 0; c < n; ++c) o[c] = in[c];
-            o[0] = (inL * dryG + (std::isfinite (wl) ? wl : 0.0) * wetG) * outG;
-            if (n >= 2) o[1] = (inR * dryG + (std::isfinite (wr2) ? wr2 : 0.0) * wetG) * outG;
-            else o[0] = (inL * dryG + (std::isfinite (wl + wr2) ? 0.5 * (wl + wr2) : 0.0) * wetG) * outG;
-            if (n >= 2) lim.process (o[0], o[1], o[0], o[1]); else { double dummy = 0.0, dl = o[0]; lim.process (dl, dl, o[0], dummy); }
+            for (int c = 0; c < n; ++c) o[c] = in[c] * dryG;
+            if (n == 1) o[0] = (in[0] * dryG + 0.5 * (wet[0] + wet[1]) * wetG) * outG;
+            else for (int c = 0; c < n; ++c) o[c] = (o[c] + (std::isfinite (wet[c]) ? wet[c] : 0.0) * wetG) * outG;
+            if (n == 1) { double dummy = 0.0, dl = o[0]; lim[0].process (dl, dl, o[0], dummy); }
+            else for (int pr = 0; pr < (n >= 8 ? 4 : (n >= 6 ? 3 : 1)); ++pr) lim[(size_t) pr].process (o[pr * 2], o[pr * 2 + 1], o[pr * 2], o[pr * 2 + 1]);
             double op = 0.0;
             for (int k = 0; k < 8; ++k) { out[k] = k < n ? o[k] : 0.0; op = std::max (op, std::abs (out[k])); }
             if (! std::isfinite (op)) { for (int k = 0; k < 8; ++k) out[k] = 0.0; reset(); }
@@ -213,7 +252,7 @@ namespace nmb
         //==========================================================================
         struct Grain
         {
-            bool on = false; double src = 0.0, inc = 1.0, gl = 1.0, gr = 1.0, amp = 1.0, pan = 0.0, wa = 0.5, wd = 2.0, fk = 0.0, sL = 0.0, sR = 0.0;
+            bool on = false; double gA[8] = {}, gB[8] = {}, ang = 0.0; double src = 0.0, inc = 1.0, gl = 1.0, gr = 1.0, amp = 1.0, pan = 0.0, wa = 0.5, wd = 2.0, fk = 0.0, sL = 0.0, sR = 0.0;
             int len = 1, age = 0, wtype = 0, ftype = 0;
         };
 
@@ -272,10 +311,17 @@ namespace nmb
             for (int i = 0; i < kMaxGrains; ++i) { if (! grains[(size_t) i].on) { ix = i; break; } if (grains[(size_t) i].age > oldAge) { oldAge = grains[(size_t) i].age; oldest = i; } }
             if (ix < 0) ix = oldest;
             Grain& g = grains[(size_t) ix];
-            // pitch
+            // pitch: Pitch, a random jitter, then either a note of the chord (built over the input's pitch) or the scale
             double semis = pitch;
             if (jitter > 0.0) semis += rng.bip() * jitter * 12.0;
-            semis = quantise (semis, quant);
+            if (chord > 0)
+            {
+                static const int iv[8][4] = { { 0 }, { 0, 4, 7, 7 }, { 0, 3, 7, 7 }, { 0, 7, 12, 7 }, { 0, 5, 7, 7 }, { 0, 4, 7, 11 }, { 0, 3, 7, 10 }, { 0, 3, 6, 6 } };
+                const int tone = iv[chord][rng.below (4)], inPC = followPitch > 0.0 ? trackedPC : 0;
+                int rel = (chordRoot + tone - inPC) % 12; if (rel < 0) rel += 12; if (rel > 6) rel -= 12;
+                semis += rel + 12.0 * std::round (rng.bip() * chordOct * 2.0);
+            }
+            else semis = quantise (semis, quant);
             semis = std::clamp (semis, -36.0, 36.0);
             const double ratio = std::pow (2.0, semis / 12.0);
             const bool rev = reverseP > 0.0 && rng.uni() < reverseP;
@@ -291,7 +337,19 @@ namespace nmb
             else if (t < 0.5) { const double u = t * 2.0; g.wtype = 0; g.wa = 0.5 * (1.0 - u) + 0.06 * u; }
             else { const double u = (t - 0.5) * 2.0; g.wtype = 1; g.wd = 1.0 + 3.5 * u; }
             // pan: a stereo buffer is balanced, a mono one is panned
-            g.pan = spread * rng.bip(); sk::panGains (g.pan, g.gl, g.gr);
+            // placement: on a stereo track the old pan; in a surround room an angle round the listener (the cloud's centre plus Spread), the left and right of a
+            // stereo buffer a little either side of it
+            for (int k = 0; k < 8; ++k) g.gA[k] = g.gB[k] = 0.0;
+            if (outSlots == 2) { g.pan = spread * rng.bip(); g.ang = g.pan * 90.0 + motionAng; sk::panGains (std::clamp (g.pan + std::sin (motionAng * 0.017453292519943295), -1.0, 1.0), g.gl, g.gr); g.gA[0] = g.gl; g.gB[1] = g.gr; }
+            else
+            {
+                g.ang = sk::Place::wrap (motionAng + rng.bip() * spread * 180.0); g.pan = std::sin (g.ang * 0.017453292519943295);
+                const double off = stereoBuf ? 24.0 : 0.0;
+                sk::Place::gains (outSlots, g.ang - off, distance, g.gA);
+                if (stereoBuf) sk::Place::gains (outSlots, g.ang + off, distance, g.gB); else for (int k = 0; k < 8; ++k) { g.gA[k] *= 1.0; g.gB[k] = 0.0; }
+                for (int k = 4; k < 8; ++k) { g.gA[k] *= rearLin; g.gB[k] *= rearLin; }
+            }
+            ++spawned;
             // a filter for the high Textures
             g.ftype = 0; g.sL = g.sR = 0.0;
             if (texture > 0.6)
@@ -314,12 +372,50 @@ namespace nmb
             return std::min (ms * 0.001 * sr, (double) std::max (64, avail() / 2));
         }
 
-        void granular (double& outL, double& outR)
+        // the effective Position, Size, Pitch and Density: the knobs plus the two LFOs, the random walk and the follower (every 32 samples)
+        static double lfoWave (int shape, double ph, double& sh, double& target, Dsp& d)
+        {
+            switch (shape)
+            {
+                case 0: return std::sin (ph * 6.283185307179586);
+                case 1: return 4.0 * std::abs (ph - 0.5) - 1.0;
+                case 2: return 2.0 * ph - 1.0;
+                case 3: return ph < 0.5 ? 1.0 : -1.0;
+                default: { if (ph < d.lastPh) target = d.rng.bip(); sh += (target - sh) * 0.002 * 32.0 * 4.0; return sh; }
+            }
+        }
+        double lastPh = 0.0;
+        void modUpdate()
+        {
+            double v[2];
+            for (int i = 0; i < 2; ++i)
+            {
+                lfoPh[i] += lfoRate[i] * 32.0 / sr; lfoPh[i] -= std::floor (lfoPh[i]);
+                lastPh = lfoPrev[i]; v[i] = lfoWave (lfoShape[i], lfoPh[i], lfoSh[i], lfoRnd[i], *this); lfoPrev[i] = lfoPh[i];
+            }
+            walkT += wkSpeed * 32.0 / sr * (rng.uni() - 0.5) * 8.0; walkV += (std::clamp (walkT, -1.0, 1.0) - walkV) * 0.002 * 32.0 * (0.2 + wkSpeed); if (std::abs (walkT) > 1.0) walkT *= 0.5;
+            const double lv = std::min (1.0, std::max (0.0, (20.0 * std::log10 (std::max (env, 1.0e-6)) + 60.0) / 60.0));
+            double p = position0, z = size0, pt = pitch0, d = density0;
+            auto add = [&] (int tgt, double amt) { if (tgt == 0) p += amt * 0.5; else if (tgt == 1) z += amt * 0.5; else if (tgt == 2) pt += amt * 12.0; else d += amt * 0.5; };
+            add (lfoTgt[0], lfoDepth[0] * v[0]); add (lfoTgt[1], lfoDepth[1] * v[1]); add (wkTgt, wkDepth * walkV);
+            if (folAmt > 0.0) { if (folTgt == 0) d += folAmt * lv * 0.6; else if (folTgt == 1) z += folAmt * lv * 0.5; else p += folAmt * lv * 0.5; }
+            position = std::clamp (p, 0.0, 1.0); size = std::clamp (z, 0.0, 1.0); pitch = std::clamp (pt, -24.0, 24.0); density = std::clamp (d, 0.0, 1.0);
+            modV1 = v[0]; modV2 = v[1];
+            // the transient trigger
+            const bool above = env > folThr;
+            if (trig == 2) gateOpen = above || (gateOpen && env > folThr * 0.5); else gateOpen = true;
+            if (above && rearmed) { rearmed = false; if (trig == 1) { burstLeft = 3; burstCd = 0; } }
+            if (env < folThr * 0.5) rearmed = true;
+        }
+
+        void granular()
         {
             const double av = (double) avail();
-            if (av < 64.0) { outL = outR = 0.0; headLagNow = 0.0; render (outL, outR); return; }
+            if (av < 64.0) { headLagNow = 0.0; render(); return; }
             const int len = (int) std::max (32.0, sizeSamples());
             double p = position;
+            // a burst of grains for a hit
+            if (burstLeft > 0 && --burstCd <= 0) { spawn (p, len, -1.0, false); --burstLeft; burstCd = (int) (0.012 * sr); fireView = 1.0f; }
             if (mode == 1)
             {
                 // Stretch: the read head moves at its own speed; Position is where it starts, Density the speed (left of the middle faster, right slower)
@@ -330,7 +426,7 @@ namespace nmb
                 while (drift >= span) drift -= span; while (drift < 0.0) drift += span;
                 headLagNow = std::min (av, base + drift);
                 overlapNow = 3.0;
-                if (--countdown <= 0.0) { spawn (0.0, len, std::min (av - 2.0, headLagNow + (frozen ? (double) len * 1.2 : 0.0)), true); countdown += std::max (4.0, (double) len / overlapNow); }
+                if (--countdown <= 0.0) { if (gateOpen) spawn (0.0, len, std::min (av - 2.0, headLagNow + (frozen ? (double) len * 1.2 : 0.0)), true); countdown += std::max (4.0, (double) len / overlapNow); }
             }
             else if (mode == 2)
             {
@@ -363,16 +459,32 @@ namespace nmb
             }
             else
             {
-                // Granular: Density below the middle is random and sparse, above it an even beat with more and more overlap
                 const double ovl = 0.12 + 8.0 * density * density;
                 overlapNow = ovl;
-                headLagNow = frozen ? p * av : p * av;
-                if (--countdown <= 0.0 || fireNow)
+                headLagNow = p * av;
+                if (rhMode != 0)
+                {
+                    // grains on a beat: a Euclidean pattern on a grid of the song's beats
+                    const double bps = bpmHost / 60.0 / sr;
+                    if (rhMode == 2 || playingHost) ppqNow += bps;
+                    const double stepBeats = kRhBeats[rhRate], pos = (ppqNow - rhOrigin) / stepBeats;
+                    const long long st = (long long) std::floor (pos);
+                    if (st != lastStep && (rhMode == 2 || playingHost))
+                    {
+                        lastStep = st;
+                        const int idx = (int) (((st % rhSteps) + rhSteps) % rhSteps);
+                        const bool pulse = rhPulses > 0 && ((((idx + rhRot) % rhSteps) * rhPulses) % rhSteps) < rhPulses;
+                        curStep = idx;
+                        if (pulse && rng.uni() >= rhSkip) pendingDelay = (st & 1) ? (int) (rhSwing * 0.5 * stepBeats / bps) : 0;
+                    }
+                    if (pendingDelay >= 0 && --pendingDelay < 0) { if (gateOpen) spawn (p, len, -1.0, false); }
+                }
+                else if (--countdown <= 0.0 || fireNow)
                 {
                     if (fireNow) { fireNow = false; fireView = 1.0f; spawn (p, len, -1.0, false); }
                     else
                     {
-                        spawn (p, len, -1.0, false);
+                        if (gateOpen) spawn (p, len, -1.0, false);
                         const double mean = std::clamp ((double) len / ovl, 8.0, 4.0 * sr);
                         const double randomness = std::clamp ((0.55 - density) * 2.0, 0.0, 1.0);
                         const double e = -std::log (std::max (1.0e-4, rng.uni()));
@@ -381,12 +493,11 @@ namespace nmb
                 }
             }
             if (fireNow) { fireNow = false; fireView = 1.0f; spawn (position, len, -1.0, false); }
-            render (outL, outR);
+            render();
         }
 
-        void render (double& outL, double& outR)
+        void render()
         {
-            double sl = 0.0, sr2 = 0.0;
             for (auto& g : grains)
             {
                 if (! g.on) continue;
@@ -394,11 +505,12 @@ namespace nmb
                 double a = readCubic (bufL, g.src), b = stereoBuf ? readCubic (bufR, g.src) : a;
                 if (g.ftype == 1) { g.sL = g.fk * g.sL + (1.0 - g.fk) * a; g.sR = g.fk * g.sR + (1.0 - g.fk) * b; a = g.sL; b = g.sR; }
                 else if (g.ftype == 2) { g.sL = g.fk * g.sL + (1.0 - g.fk) * a; g.sR = g.fk * g.sR + (1.0 - g.fk) * b; a -= g.sL; b -= g.sR; }
-                sl += a * w * g.gl; sr2 += b * w * g.gr;
+                a *= w; b *= w;
+                for (int k = 0; k < outSlots; ++k) acc[k] += a * g.gA[k] + b * g.gB[k];
                 g.src += g.inc; while (g.src < 0.0) g.src += bufLen; while (g.src >= bufLen) g.src -= bufLen;
                 if (++g.age >= g.len) g.on = false;
             }
-            outL = std::isfinite (sl) ? sl : 0.0; outR = std::isfinite (sr2) ? sr2 : 0.0;
+            for (int k = 0; k < 8; ++k) if (! std::isfinite (acc[k])) acc[k] = 0.0;
         }
 
         //==========================================================================
@@ -445,7 +557,7 @@ namespace nmb
             for (int i = 0; i < kFftN; ++i) { re[(size_t) i] = b[(size_t) wrapI (endIdx - kFftN + i)] * win[(size_t) i]; im[(size_t) i] = 0.0; }
             fft.run (re.data(), im.data(), false);
         }
-        void spectral (double& outL, double& outR)
+        void spectral()
         {
             const double av = (double) avail();
             if (--spCount <= 0)
@@ -467,8 +579,13 @@ namespace nmb
             }
             double o[2];
             for (int c = 0; c < 2; ++c) { auto& s = sp[(size_t) c]; o[c] = s.ola[(size_t) s.opos]; s.ola[(size_t) s.opos] = 0.0; s.opos = (s.opos + 1) % kFftN; }
-            outL = o[0]; outR = o[1];
             if (grains[0].on) for (auto& g : grains) g.on = false;
+            if (outSlots == 2) { acc[0] += o[0]; acc[1] += o[1]; }
+            else
+            {
+                if ((tick & 63) == 0) { sk::Place::gains (outSlots, motionAng - 30.0, distance, spL); sk::Place::gains (outSlots, motionAng + 30.0, distance, spR); for (int k = 4; k < 8; ++k) { spL[k] *= rearLin; spR[k] *= rearLin; } }
+                for (int k = 0; k < outSlots; ++k) acc[k] += o[0] * spL[k] + o[1] * spR[k];
+            }
         }
         void spectralFrame (int c, const std::vector<float>& b, int endA, int endB, double ratio)
         {
@@ -523,6 +640,20 @@ namespace nmb
 
         //==========================================================================
         double sr = 48000.0;
+        // page 2
+        int outSlots = 2, motionMode = 0, lfoTgt[2] = { 0, 1 }, lfoShape[2] = { 0, 1 }, wkTgt = 2, rhMode = 0, rhSteps = 16, rhPulses = 5, rhRot = 0, rhRate = 0, folTgt = 0, trig = 0, chord = 0, chordRoot = 0, rvPlace = 1, trackedPC = 0, modTick = 0, burstLeft = 0, burstCd = 0, curStep = 0, pendingDelay = -1;
+        double motionRate = 0.5, motionPh = 0.0, motionAng = 0.0, distance = 1.0, rearLin = 1.0, lfoRate[2] = { 0.3, 0.5 }, lfoDepth[2] = { 0.0, 0.0 }, lfoPh[2] = { 0.0, 0.0 }, lfoSh[2] = { 0.0, 0.0 }, lfoRnd[2] = { 0.0, 0.0 }, lfoPrev[2] = { 0.0, 0.0 }, modV1 = 0.0, modV2 = 0.0,
+               wkSpeed = 0.5, wkDepth = 0.0, walkV = 0.0, walkT = 0.0, rhSwing = 0.0, rhSkip = 0.0, folAmt = 0.0, folAtk = 0.99, folRel = 0.999, folThr = 0.06, env = 0.0, duckEnv = 0.0,
+               chordOct = 0.0, followPitch = 0.0, rvWidth = 1.0, rvRear = 0.7, rvDuck = 0.0, bpmHost = 120.0, ppqNow = 0.0, rhOrigin = 0.0, position0 = 0.4, size0 = 0.45, pitch0 = 0.0, density0 = 0.55;
+        long long lastStep = -1000000;
+        bool playingHost = false, gateOpen = true, rearmed = true;
+        double acc[8] = {}, spL[8] = {}, spR[8] = {};
+        sk::Yin yin;
+        int spawned = 0;
+    public:
+        int grainsSpawned() const { return spawned; }
+        int currentStep() const { return curStep; }
+    private:
         int cap = 0, bufLen = 48000, wr = 0, filled = 0, qualityNow = -1, slotsUsed = 2, tick = 0, holdN = 0, spCount = 0;
         std::vector<float> bufL, bufR;
         bool stereoBuf = true, lofi = false, frozenReq = false, frozen = false, cached = false, revCached = false, fireNow = false;
@@ -532,7 +663,7 @@ namespace nmb
         std::array<sk::Biquad, 2> fbHp;
         std::array<sk::Fdn8, 2> fdn;
         std::array<sk::Ring, 2> pre;
-        sk::Limiter lim;
+        std::array<sk::Limiter, 4> lim;
         sk::SpecAnalyser wetSpec;
         sk::Rng rng;
         Fft fft; std::vector<double> win, fre, fim, are, aim, phA, magB, phB, trueW;

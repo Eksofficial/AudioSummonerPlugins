@@ -20,6 +20,13 @@ private:
     void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
     void drawReverb (juce::Graphics& g, juce::Rectangle<float> r);
+    // page 2
+    void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawEuclid (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawFollow (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawChord (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawRvRoom (juce::Graphics& g, juce::Rectangle<float> r);
+    sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);              // a key showing a choice; a click goes to the next one
     static juce::Rectangle<float> areaOf (juce::Rectangle<float> r) { return { r.getX() + 14.0f, r.getY() + 40.0f, r.getWidth() - 28.0f, r.getHeight() - 40.0f - 30.0f }; }
     int mode() const;
 
@@ -30,6 +37,7 @@ private:
     sk::con::Screen* statusScreen = nullptr;
     sk::con::Screen* hexScreen = nullptr;
     sk::con::Screen* revScreen = nullptr;
+    std::vector<std::pair<sk::con::Key*, int>> cycles;
     std::unique_ptr<juce::Component> hit;
     friend class Hit;
 };

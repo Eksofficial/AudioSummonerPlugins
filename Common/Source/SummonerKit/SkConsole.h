@@ -385,8 +385,8 @@ namespace sk::con
                 const int i = proc.getPresetIndex();
                 juce::String n = juce::isPositiveAndBelow (i, proc.numPresets()) ? proc.presetName (i) : juce::String ("Custom");
                 if (proc.presetIsEdited()) n << " *";
-                g.setColour (kTextDim); g.setFont (mono (10.0f)); g.drawText ("PRESET " + juce::String (i + 1).paddedLeft ('0', 2), r.withTrimmedLeft (10.0f), juce::Justification::centredLeft, false);
-                g.setColour (kText); g.setFont (mono (12.0f)); g.drawText (n.toUpperCase(), r.withTrimmedLeft (84.0f).withTrimmedRight (10.0f), juce::Justification::centredLeft, true);
+                g.setColour (kTextDim); g.setFont (mono (10.0f)); g.drawText (juce::String (i + 1).paddedLeft ('0', 2), r.withTrimmedLeft (10.0f), juce::Justification::centredLeft, false);
+                g.setColour (kText); g.setFont (mono (12.0f)); g.drawText (n.toUpperCase(), r.withTrimmedLeft (34.0f).withTrimmedRight (8.0f), juce::Justification::centredLeft, true);
             };
             addAndMakeVisible (presetScreen);
             presetScreen.setInterceptsMouseClicks (true, false);
@@ -433,35 +433,52 @@ namespace sk::con
             helpButton.fill = [] { return kScreen; };
             addAndMakeVisible (helpButton);
             brand.setBounds (30, 19, 190, 30);
-            prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 290, 30); nextKey.setBounds (566, 20, 34, 28);
+            prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 196, 30); nextKey.setBounds (472, 20, 34, 28);
+            pageKey1.text = "MAIN"; pageKey2.text = "EXTRAS"; pageKey1.font = pageKey2.font = 9.0f;
+            pageKey1.isOn = [this] { return page == 0; }; pageKey2.isOn = [this] { return page == 1; };
+            pageKey1.onClick = [this] { setPage (0); }; pageKey2.onClick = [this] { setPage (1); };
+            pageKey1.setTooltip ("The main page."); pageKey2.setTooltip ("The extras page: more settings for this plugin, saved with the preset.");
+            pageKey1.setBounds (512, 20, 44, 28); pageKey2.setBounds (558, 20, 50, 28);
+            addAndMakeVisible (pageKey1); addAndMakeVisible (pageKey2);
             helpButton.setBounds (612, 21, 26, 26);
             licenceKey.setBounds (648, 20, 80, 28);
             skinKey.setBounds (734, 20, 50, 28);
             bypassKey.setBounds (790, 20, 80, 28);
-            panels.push_back ({ { 20, 14, 860, 40 }, false });                             // the header plate
+            panels.push_back ({ { 20, 14, 860, 40 }, false, -1 });                         // the header plate (on every page)
             sk::slate::haunt().open();
             startTimerHz (30);
         }
         ~Console() override { stopTimer(); setLookAndFeel (nullptr); }
 
         // ---- building blocks for the derived window
-        void panel (juce::Rectangle<float> r, bool isWell = false) { panels.push_back ({ r, isWell }); }
-        void label (const juce::String& t, juce::Rectangle<float> r, bool dim = false, juce::Justification j = juce::Justification::centredLeft) { caps.push_back ({ t, r, dim, j }); }
+        void panel (juce::Rectangle<float> r, bool isWell = false) { panels.push_back ({ r, isWell, building }); }
+        void label (const juce::String& t, juce::Rectangle<float> r, bool dim = false, juce::Justification j = juce::Justification::centredLeft) { caps.push_back ({ t, r, dim, j, building }); }
+        // PAGES. Everything made after beginPage (n) belongs to page n (0 = main, 1 = extras); reg() adds a component of your own to the current page.
+        void beginPage (int p) { building = p; }
+        void reg (juce::Component& c) { pageOf.push_back ({ &c, building }); c.setVisible (building == page); }
+        void setPage (int p)
+        {
+            page = p; panelCache = {};
+            for (auto& e : pageOf) e.c->setVisible (e.page == page);
+            for (auto* k : { &pageKey1, &pageKey2 }) k->refresh();
+            repaint();
+        }
+        int getPage() const { return page; }
         Key* key (const juce::String& text, juce::Rectangle<int> b, float font, std::function<bool()> on, std::function<void()> click, const juce::String& tip)
         {
             auto k = std::make_unique<Key> (text);
             k->font = font; k->isOn = std::move (on); k->onClick = std::move (click); k->setTooltip (tip); k->setBounds (b);
-            addAndMakeVisible (*k); keys.push_back (std::move (k)); return keys.back().get();
+            addAndMakeVisible (*k); reg (*k); keys.push_back (std::move (k)); return keys.back().get();
         }
         Dial* dial (int param, const juce::String& lbl, juce::Rectangle<int> b)
         {
             auto d = std::make_unique<Dial> (proc, param, lbl);
-            d->setBounds (b); addAndMakeVisible (*d); dials.push_back (std::move (d)); return dials.back().get();
+            d->setBounds (b); addAndMakeVisible (*d); reg (*d); dials.push_back (std::move (d)); return dials.back().get();
         }
         Screen* screen (juce::Rectangle<int> b, std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw)
         {
             auto s = std::make_unique<Screen>();
-            s->draw = std::move (draw); s->setBounds (b); addAndMakeVisible (*s); screens.push_back (std::move (s)); return screens.back().get();
+            s->draw = std::move (draw); s->setBounds (b); addAndMakeVisible (*s); reg (*s); screens.push_back (std::move (s)); return screens.back().get();
         }
         // a row of keys that choose a value of a choice parameter (or a toggle's two ends)
         void choiceKeys (int param, const juce::StringArray& names, juce::Rectangle<int> first, int stepX, int stepY, float font)
@@ -499,7 +516,7 @@ namespace sk::con
         void paint (juce::Graphics& g) override
         {
             const auto b = getLocalBounds().toFloat();
-            auto draw = [this] (juce::Graphics& gg) { for (const auto& p : panels) { if (p.isWell) well (gg, p.r); else cream (gg, p.r); } };
+            auto draw = [this] (juce::Graphics& gg) { for (const auto& p : panels) { if (p.page != -1 && p.page != page) continue; if (p.isWell) well (gg, p.r); else cream (gg, p.r); } };
             if (hw)
             {
                 g.setGradientFill (juce::ColourGradient (col (0xffd5dbe1), b.getCentreX(), 0.0f, col (0xffb4bec7), b.getCentreX(), b.getBottom(), false));
@@ -532,7 +549,7 @@ namespace sk::con
                 g.fillRect (b);
                 draw (g);
             }
-            for (const auto& c : caps) caption (g, c.text, c.r, c.dim ? (hw ? kInkDim : kTextDim) : kInk, c.j);
+            for (const auto& c : caps) if (c.page == -1 || c.page == page) caption (g, c.text, c.r, c.dim ? (hw ? kInkDim : kTextDim) : kInk, c.j);
             grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) getHeight() - 28.0f, (float) getWidth() - 40.0f, 18.0f), hw ? col (0xff6b7580) : (dark ? sk::slate::dim : col (0xff8a8272)), juce::Justification::centred);
         }
 
@@ -543,7 +560,7 @@ namespace sk::con
         std::vector<std::unique_ptr<Dial>> dials;
         std::vector<std::unique_ptr<Screen>> screens;
         Screen brand, presetScreen;
-        Key prevKey, nextKey, bypassKey, skinKey, licenceKey;
+        Key prevKey, nextKey, bypassKey, skinKey, licenceKey, pageKey1, pageKey2;
         sk::help::TooltipWindow tooltips { this, 650 };
         sk::help::Button helpButton;
 
@@ -581,10 +598,11 @@ namespace sk::con
     private:
         void timerCallback() override
         {
+            if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); }     // for the screenshot tool: open on the extras page
             blink = (blink + 1) % 30;
             tick();
             for (auto& k : keys) k->refresh();
-            for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey }) k->refresh();
+            for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey, &pageKey1, &pageKey2 }) k->refresh();
             if (licenceKey.isVisible() && proc.licensed.load()) licenceKey.setVisible (false);
             for (auto& d : dials) d->refresh();
             for (auto& s : screens) s->repaint();
@@ -596,11 +614,13 @@ namespace sk::con
                 if ((++hauntTick & 1) == 0) repaint();
             }
         }
-        struct Panel { juce::Rectangle<float> r; bool isWell; };
-        struct Cap { juce::String text; juce::Rectangle<float> r; bool dim; juce::Justification j; };
+        struct Panel { juce::Rectangle<float> r; bool isWell; int page; };
+        struct Cap { juce::String text; juce::Rectangle<float> r; bool dim; juce::Justification j; int page; };
         std::vector<Panel> panels;
         std::vector<Cap> caps;
         juce::String name, sub;
         juce::Image panelCache; double panelCacheAt = 0.0; int hauntTick = 0;
+        struct PageComp { juce::Component* c; int page; };
+        std::vector<PageComp> pageOf; int building = 0, page = 0; bool startPageDone = false;
     };
 }

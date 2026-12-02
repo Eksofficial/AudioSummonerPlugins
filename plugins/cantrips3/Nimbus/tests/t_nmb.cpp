@@ -109,7 +109,7 @@ int main()
     // 6. Trigger: at Density 0 a trigger starts a grain at once
     {
         Rig r; r.set (pMix, 100); r.set (pReverb, 0); r.set (pDensity, 0); r.set (pSize, 20); r.set (pFreeze, 0);
-        render (r, 2, 20000, tone, 600.0, 0.4);
+        render (r, 2, 40000, tone, 600.0, 0.4);
         r.set (pFreeze, 1);
         auto quiet = render (r, 2, 30000, silence);
         r.d.command (Dsp::cmdFire);
