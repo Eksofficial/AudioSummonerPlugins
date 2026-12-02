@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.9.1 |
+| | | Temper | 2.9.2 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,10 +88,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.7.1 |
-| | | Vane | 1.3.1 |
-| | | Chantry | 1.6.1 |
-| | | Reckoner | 1.3.1 |
+| | | Prism | 2.7.2 |
+| | | Vane | 1.3.2 |
+| | | Chantry | 1.6.2 |
+| | | Reckoner | 1.3.2 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -108,6 +108,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ### Vessel 1.28.0: Hush is a denoiser in front of the dynamics (2026-12-02; tested offline on synthetic sound; not heard)
 - **What changed:** Hush used to be an expander that read the level after the push and the slow layer, so Loudness lifted the noise whatever Hush was set to (on hits over a noise floor, Loudness 60 lifted the floor 10.6 dB with or without Hush 85). Now each zone has its own gate in front of the push, the squash and the transient shaper: a fast level (1 ms attack, 30 ms release) is compared with a floor that rises from -78 dB (Hush 0, which is off) to -40 dB (Hush 100), each dB under the floor is turned down 2 dB more, up to 30 dB, and the gate opens in 1.5 ms and closes in 50 ms. The zones, their crossovers and the way they move are unchanged. Measured with the same hit train: Loudness 60 + Hush 85 puts the noise between hits 11.7 dB under the input (+10.6 without Hush) with the body 4.7 dB up and the first 12 ms of a hit 1.5 dB under its body.
 - **Presets:** Clean: Remove Noise is Hush 80 on its own (the noise between hits 20 dB down against the hits, the front within 2 dB); Big: Quiet Floor is Loudness 60 + Hush 80 + Heat 15 (+4 dB louder, the noise 17 dB down against the hits). The near-duplicate check of `t_presets.cpp` now also compares the hit train. Take's Hush share (Remove) uses the new gate too, so a strong Remove gates quiet zones harder. All Vessel tests pass.
+### Temper 2.9.2, Prism 2.7.2, Vane 1.3.2, Chantry 1.6.2, Reckoner 1.3.2: the DARK look is calmer; Prism's line switches (2026-12-02; drawn on Linux)
+- Taken out: the blood (drips on the panels, the red flush at the window's edge, the red tint on torn slabs) and the extra eyes in the margins. Screen glitches (the CRT tear and the corruption fits) come half as often. The rust under the nails is a short thread (3 to 6 px) and no longer grows.
+- Prism: the LINES 1 to 4 buttons are small slide switches that say ON or OFF (turning a line on turns on the ones below it, turning one off turns off the ones above it; line 1 always runs). The LINES (MS) list has a blinking `<` at the end of every row: click a row to choose that line.
+
 ### Temper 2.9.1, Prism 2.7.1, Vane 1.3.1, Chantry 1.6.1, Reckoner 1.3.1: the face is gone (2026-12-02)
 - The pale face that flashed in the static of the screens is removed; everything else of the rot stays.
 

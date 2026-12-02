@@ -533,7 +533,6 @@ namespace sk::con
                 draw (g);
             }
             for (const auto& c : caps) caption (g, c.text, c.r, c.dim ? (hw ? kInkDim : kTextDim) : kInk, c.j);
-            if (dark && ! hw) sk::slate::watchers (g, b, getMouseXYRelative().toFloat(), isMouseOver (true));
             grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) getHeight() - 28.0f, (float) getWidth() - 40.0f, 18.0f), hw ? col (0xff6b7580) : (dark ? sk::slate::dim : col (0xff8a8272)), juce::Justification::centred);
         }
 

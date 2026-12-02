@@ -60,6 +60,7 @@ namespace pcon
         std::function<void()> onClick;
         juce::Colour lit = kLit;
         float font = 11.0f;
+        bool sw = false;                 // drawn as a little slide switch that says ON or OFF (the number is its text)
 
         explicit Key (juce::String t = {}) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
         void paint (juce::Graphics& g) override;

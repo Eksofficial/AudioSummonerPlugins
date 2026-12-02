@@ -59,7 +59,7 @@ namespace sk::slate
         {
             const double t = now();
             born = lastTick = t; nextWhisper = t + 45.0 + 45.0 * rnd.nextDouble(); nextFlicker = t + 20.0 + 25.0 * rnd.nextDouble(); nextBlink = t + 5.0;
-            nextBurst = t + 6.0 + 8.0 * rnd.nextDouble(); rot = burst = 0.0f;
+            nextBurst = t + 12.0 + 16.0 * rnd.nextDouble(); rot = burst = 0.0f;
             whisperAt = flickerAt = blinkAt = lastCrack = -1.0e9; level = eye = 0.0f; cracks.clear();
         }
         double age() const { return now() - born; }
@@ -76,7 +76,7 @@ namespace sk::slate
                 const float want = juce::jmin (1.0f, (float) (age() / 900.0) * 0.33f + level * 0.55f);
                 rot += (want - rot) * (float) (1.0 - std::exp (-dt / 3.0));
                 burst = juce::jmax (0.0f, burst - (float) (dt / 0.6));
-                if (t > nextBurst) { burst = 1.0f; nextBurst = t + (11.0 + 14.0 * rnd.nextDouble()) / (1.0 + 2.5 * (double) rot); }
+                if (t > nextBurst) { burst = 1.0f; nextBurst = t + (22.0 + 28.0 * rnd.nextDouble()) / (1.0 + 2.5 * (double) rot); }
             }
             if (t > nextWhisper) { whisperAt = t; whisperIx = rnd.nextInt (16); nextWhisper = t + 60.0 + 70.0 * rnd.nextDouble(); }
             if (t > nextFlicker) { flickerAt = t; flickerIx = rnd.nextInt (64); nextFlicker = t + 30.0 + 40.0 * rnd.nextDouble(); }
@@ -142,7 +142,6 @@ namespace sk::slate
         }
         return o;
     }
-    inline const juce::Colour blood { 0xff7a1218 };
 
     // a nail: a dark iron head hammered in, a hard little shadow, a glint and a thread of rust running down from it (the seed turns the hammering a little)
     inline void nail (juce::Graphics& g, juce::Point<float> c, float r, int seed)
@@ -155,11 +154,10 @@ namespace sk::slate
         // a flat head with a bevel: an inner ring, and a glint
         g.setColour (juce::Colour (0xff3a3d44)); g.drawEllipse (c.x - r * 0.62f, c.y - r * 0.62f, r * 1.24f, r * 1.24f, 0.8f);
         g.setColour (juce::Colours::white.withAlpha (0.38f)); g.fillEllipse (c.x - r * 0.5f + tilt, c.y - r * 0.55f, r * 0.45f, r * 0.3f);
-        // rust: a short, faint streak below, off to one side
-        // it seeps: each thread runs a little further the longer the window has been open (about a pixel every five seconds, to 34 more)
-        const float len = 10.0f + (float) (seed % 4) * 2.0f + juce::jmin (34.0f, (float) haunt().age() * (0.12f + 0.04f * (float) (seed % 5)));
-        juce::ColourGradient rust (ember.withAlpha (0.35f), c.x, c.y + r, ember.withAlpha (0.0f), c.x, c.y + r + len, false);
-        g.setGradientFill (rust); g.fillRect (c.x - 0.7f + tilt * 3.0f, c.y + r * 0.6f, 1.4f, len);
+        // rust: a very short, faint streak below, off to one side (it does not grow)
+        const float len = 3.5f + (float) (seed % 3);
+        juce::ColourGradient rust (ember.withAlpha (0.28f), c.x, c.y + r, ember.withAlpha (0.0f), c.x, c.y + r + len, false);
+        g.setGradientFill (rust); g.fillRect (c.x - 0.5f + tilt * 3.0f, c.y + r * 0.6f, 1.0f, len);
     }
     inline void nails (juce::Graphics& g, juce::Rectangle<float> r, float inset, float radius, int seed)
     {
@@ -186,33 +184,9 @@ namespace sk::slate
         juce::ColourGradient wash (t.withAlpha (0.0f), 0.0f, b.getY(), t.withAlpha (juce::jmin (0.8f, a)), 0.0f, b.getBottom(), false);
         wash.addColour (0.42, t.withAlpha (0.0f));
         g.setGradientFill (wash); g.fillRect (b);
-        {   // the edges of the window go the colour of old blood, and pulse with the heart; more the more it has rotted
-            const auto& h = haunt();
-            const float a2 = 0.05f + 0.22f * h.rot + h.beat() * (0.03f + 0.12f * h.rot) + 0.25f * h.burst;
-            juce::ColourGradient vg (blood.withAlpha (0.0f), b.getCentreX(), b.getCentreY(), blood.withAlpha (juce::jmin (0.6f, a2)), b.getX(), b.getY(), true);
-            vg.addColour (juce::jlimit (0.3, 0.9, 0.75 - (double) h.rot * 0.2), blood.withAlpha (0.0f));
-            g.setGradientFill (vg); g.fillRect (b);
-        }
     }
     // the window's own nails (drawn with the panels, which are cached)
     inline void windowNails (juce::Graphics& g, juce::Rectangle<float> b) { nails (g, b, 12.0f, 5.0f, 11); }
-
-    // blood running down from the top edge of a panel: a few threads with a bead on the end, longer the longer the window has been open and the more it has rotted
-    // (the panels are drawn again every 20 s, so they creep)
-    inline void drips (juce::Graphics& g, juce::Rectangle<float> r, int seed)
-    {
-        if (r.getWidth() < 90.0f) return;
-        const float grow = 0.35f + 0.65f * juce::jmin (1.0f, (float) haunt().age() / 600.0f) + haunt().rot * 0.9f;
-        juce::Random rn (seed);
-        const int n = 1 + rn.nextInt (3);
-        for (int i = 0; i < n; ++i)
-        {
-            const float x = r.getX() + 22.0f + rn.nextFloat() * (r.getWidth() - 44.0f), len = (5.0f + rn.nextFloat() * 14.0f) * grow, w = 1.2f + rn.nextFloat() * 0.9f;
-            g.setGradientFill (juce::ColourGradient (blood.withAlpha (0.75f), x, r.getY(), blood.darker (0.4f).withAlpha (0.5f), x, r.getY() + len, false));
-            g.fillRect (x - w * 0.5f, r.getY() + 0.5f, w, len);
-            g.setColour (blood.withAlpha (0.8f)); g.fillEllipse (x - w * 1.1f, r.getY() + len - w * 0.4f, w * 2.2f, w * 2.8f);
-        }
-    }
 
     // a panel: charcoal, a soft shadow, a faint rim, a nail in each corner and a rune at the top
     inline void panel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 10.0f)
@@ -222,7 +196,6 @@ namespace sk::slate
         g.fillRoundedRectangle (r, rad);
         g.setColour (juce::Colours::white.withAlpha (0.07f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
         nails (g, r, 8.0f, 3.2f, (int) r.getX() + (int) r.getY());
-        drips (g, r, (int) r.getX() * 13 + (int) r.getY());
         if (r.getWidth() > 120.0f && r.getHeight() > 40.0f)
             rune (g, { r.getCentreX(), r.getY() + 7.0f }, ((int) r.getX() * 7 + (int) r.getY() * 3) / 5, 0.6f, ember.withAlpha (0.45f));
     }
@@ -282,30 +255,6 @@ namespace sk::slate
             }
             g.setColour (ember.withAlpha (0.16f * fade)); g.strokePath (path, juce::PathStrokeType (1.0f), juce::AffineTransform::translation (0.8f, 0.8f));
             g.setColour (ink.withAlpha (0.26f * fade)); g.strokePath (path, juce::PathStrokeType (0.8f));
-        }
-    }
-
-    // eyes in the dark margins of the window (the bottom strip and the two sides): one opens about every 45 s and more as it rots; they blink out of step and
-    // all look at the mouse. mouse is in the window's own coordinates, inside says whether it is over the window.
-    inline void watchers (juce::Graphics& g, juce::Rectangle<float> b, juce::Point<float> mouse, bool inside)
-    {
-        const auto& h = haunt();
-        const int n = juce::jmin (12, (int) (h.age() / 45.0) + (int) (h.rot * 11.0f)), cap = juce::jmin (n, 12);
-        if (cap <= 0) return;
-        static const float spot[12][2] = { { 0.05f, 1.0f }, { 0.95f, 1.0f }, { 0.13f, 1.0f }, { 0.87f, 1.0f }, { 0.0f, 0.55f }, { 1.0f, 0.62f },
-                                           { 0.21f, 1.0f }, { 0.79f, 1.0f }, { 0.0f, 0.82f }, { 1.0f, 0.34f }, { 0.29f, 1.0f }, { 0.71f, 1.0f } };
-        const double t = Haunt::now();
-        for (int i = 0; i < cap; ++i)
-        {
-            const float fx = spot[i][0], fy = spot[i][1];
-            const juce::Point<float> c (fx <= 0.0f ? b.getX() + 8.0f : (fx >= 1.0f ? b.getRight() - 8.0f : b.getX() + fx * b.getWidth()), fy >= 1.0f ? b.getBottom() - 8.0f : b.getY() + fy * b.getHeight());
-            const float age = (float) (h.age() - 45.0 * i), open0 = juce::jlimit (0.0f, 1.0f, age / 3.0f);          // each eye opens slowly
-            if (open0 <= 0.0f && h.rot * 11.0f < (float) i) continue;
-            const double ph = std::fmod (t * (0.11 + 0.013 * i) + 0.37 * i, 1.0);
-            const float blink = ph < 0.035 ? (float) std::abs (ph - 0.0175) / 0.0175f : 1.0f;
-            juce::Point<float> look (std::sin ((float) t * 0.3f + (float) i) * 0.4f, 0.2f);
-            if (inside) { const auto d = mouse - c; const float len = std::max (1.0f, std::sqrt (d.x * d.x + d.y * d.y)); look = { d.x / len, d.y / len }; }
-            eye (g, c, 12.0f + 0.4f * (float) (i % 3), juce::jmax (0.35f, open0) * blink * (1.0f - 0.35f * h.burst), look);
         }
     }
 
@@ -407,7 +356,7 @@ namespace sk::slate
     inline void crtScreen (juce::Graphics& g, juce::Rectangle<float> in, juce::Colour screenCol, const void* id, const std::function<void (juce::Graphics&)>& content)
     {
         const unsigned ph = (unsigned) ((size_t) id >> 4) % 97u;
-        const double ct = juce::Time::getMillisecondCounterHiRes() * 0.001 + (double) ph, cyc = 6.5 + (double) (ph % 5), gp = std::fmod (ct, cyc);
+        const double ct = juce::Time::getMillisecondCounterHiRes() * 0.001 + (double) ph, cyc = 13.0 + 2.0 * (double) (ph % 5), gp = std::fmod (ct, cyc);
         const double ga = gp < 0.18 ? 1.0 - gp / 0.18 : 0.0;
         const float gy = (float) std::fmod (ct * 13.0, 1.0);
         {   // the picture, with its glow: faint copies a pixel and a half either side lift the bright parts and soften them
@@ -441,7 +390,6 @@ namespace sk::slate
                         juce::Graphics::ScopedSaveState sl (g); g.reduceClipRegion (slab.toNearestInt());
                         g.setColour (screenCol); g.fillRect (slab);
                         g.drawImageAt (img, (int) (in.getX() + dx), (int) in.getY());
-                        if (rn.nextInt (3) == 0) { g.setColour (sk::slate::blood.withAlpha (0.35f)); g.fillRect (slab); }
                     }
                 }
             }

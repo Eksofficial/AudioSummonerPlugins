@@ -642,7 +642,6 @@ void TemperConsole::paint (juce::Graphics& g)
     caption (g, "THE SPLIT", { 34, 367, 160, 14 }, kInk);
     caption (g, "THE STREAMS", { 466, 367, 160, 14 }, kInk);
     caption (g, "DELAY " + juce::String (kQualityMs[juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pQuality)))]) + " MS", { 290, 367, 138, 14 }, kInkDim, juce::Justification::centredRight);
-    if (tcon::darkSkin) sk::slate::watchers (g, getLocalBounds().toFloat(), getMouseXYRelative().toFloat(), isMouseOver (true));
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
 }
 

@@ -37,6 +37,22 @@ namespace pcon
     {
         const auto b = getLocalBounds().toFloat().reduced (1.0f);
         const bool on = isOn && isOn();
+        if (sw)
+        {
+            const float ph = 15.0f;
+            const juce::Rectangle<float> pill (b.getX() + 1.0f, b.getBottom() - ph - 1.0f, b.getWidth() - 2.0f, ph);
+            const juce::Colour onC = darkSkin ? sk::slate::emberHi : lit, offC = darkSkin ? sk::slate::line : kCreamLo.darker (0.35f);
+            g.setColour (darkSkin ? (on ? sk::slate::ink : sk::slate::dim) : kInk); g.setFont (mono (9.5f));
+            g.drawText (text, juce::Rectangle<float> (b.getX(), b.getY(), b.getWidth(), 10.0f), juce::Justification::centred, false);
+            if (on) { sk::slate::halo (g, pill.getCentre(), 16.0f, onC, 0.35f); }
+            g.setColour (on ? onC : offC); g.fillRoundedRectangle (pill, ph * 0.5f);
+            g.setColour (juce::Colours::black.withAlpha (0.35f)); g.drawRoundedRectangle (pill, ph * 0.5f, 1.0f);
+            const float kr = ph - 4.0f, kx = on ? pill.getRight() - kr - 2.0f : pill.getX() + 2.0f;
+            g.setColour (over ? juce::Colour (0xfff4f4f0) : juce::Colour (0xffd9dad4)); g.fillEllipse (kx, pill.getY() + 2.0f, kr, kr);
+            g.setFont (mono (7.5f)); g.setColour (on ? (darkSkin ? sk::slate::bg : kInk) : (darkSkin ? sk::slate::dim : kInk));
+            g.drawText (on ? "ON" : "OFF", on ? pill.withTrimmedRight (kr + 2.0f) : pill.withTrimmedLeft (kr + 3.0f), juce::Justification::centred, false);
+            return;
+        }
         if (darkSkin) { sk::slate::key (g, b, text, font, on, over, down, lit == kLit ? sk::slate::emberHi : lit); return; }
         g.setColour (kCreamLo.darker (0.35f)); g.fillRoundedRectangle (b, 5.0f);
         const auto face = b.withTrimmedBottom (down ? 1.0f : 4.0f).withTrimmedTop (down ? 3.0f : 0.0f);
@@ -341,8 +357,15 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     // blend and lines
     dial (pMix, "Mix", { 736, 228, 68, 70 }); dial (pOutput, "Output", { 804, 228, 68, 70 });
     for (int i = 0; i < 4; ++i)
-        key (juce::String (i + 1), { 736 + i * 34, 318, 34, 26 }, 12.0f,
-             [this, i] { return juce::roundToInt (typed.getParam (pLines)) == i + 1; }, [this, i] { typed.setParamFromUi (pLines, (float) (i + 1)); }, typed.paramHelp (pLines));
+    {
+        // a switch for each line: ON means the line runs. Turning one on turns on the lines below it; turning one off turns off the ones above it. Line 1 always runs.
+        auto* k = key (juce::String (i + 1), { 736 + i * 34, 318, 34, 28 }, 12.0f,
+                       [this, i] { return juce::roundToInt (typed.getParam (pLines)) >= i + 1; },
+                       [this, i] { const int n = juce::roundToInt (typed.getParam (pLines)); if (i == 0) return; typed.setParamFromUi (pLines, (float) (n >= i + 1 ? i : i + 1)); },
+                       "Line " + juce::String (i + 1) + " on or off. Turning a line on also turns on the lines below it; turning one off turns off the lines above it. Line 1 always runs. "
+                         + typed.paramHelp (pLines));
+        k->sw = true;
+    }
 
     // the delay and the echo effects: one set of dials, and it shows the line you have chosen (click a lane or a row of the list)
     for (int L = 0; L < 4; ++L)
@@ -464,7 +487,6 @@ void PrismConsole::paint (juce::Graphics& g)
     caption (g, "LINES", { 740, 305, 100, 12 }, kInk);
     caption (g, "THE DELAY . LINE " + juce::String (sel + 1), { 466, 367, 260, 14 }, kInk);
     caption (g, "THE ECHO EFFECTS . LINE " + juce::String (sel + 1) + "  (ONLY ON THE ECHOES)", { 34, 367, 380, 14 }, kInk);
-    if (pcon::darkSkin) sk::slate::watchers (g, getLocalBounds().toFloat(), getMouseXYRelative().toFloat(), isMouseOver (true));
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
 }
 
@@ -548,8 +570,10 @@ void PrismConsole::drawLineTimes (juce::Graphics& g, juce::Rectangle<float> r)
         if (haveView && on)
         {
             g.setColour (kNote[(i * 3 + 3) % 12].withAlpha (0.8f));
-            g.fillRect (r.getRight() - 24.0f, y + 3.0f, 14.0f * juce::jlimit (0.0f, 1.0f, view.lineLevel[(size_t) i] * 2.0f), 5.0f);
+            g.fillRect (r.getRight() - 40.0f, y + 3.0f, 14.0f * juce::jlimit (0.0f, 1.0f, view.lineLevel[(size_t) i] * 2.0f), 5.0f);
         }
+        // a blinking < at the end of every row: click the row to choose that line
+        if (blink < 18) { g.setColour (i == sel ? kLit : kText.withAlpha (0.9f)); g.setFont (mono (13.0f)); g.drawText ("<", juce::Rectangle<float> (r.getRight() - 22.0f, y - 1.0f, 16.0f, 17.0f), juce::Justification::centred, false); }
     }
 }
 
