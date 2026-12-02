@@ -1,0 +1,428 @@
+{
+ "name": "Nimbus",
+ "tagline": "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a pitch Quantize. Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.",
+ "stats": [
+  [
+   "39",
+   "presets"
+  ],
+  [
+   "60",
+   "controls"
+  ],
+  [
+   "1.2.0",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Nimbus 1.2.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 23
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a pitch Quantize. Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Nimbus.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Soft Dust**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Mode",
+      "Granular / Stretch / Looping Delay / Spectral",
+      "How the buffer is played: Granular (a cloud of small grains), Stretch (overlapped grains that stretch time and shift pitch separately: Density becomes the speed), Looping Delay (a delay with its own pitch shift, which loops the buffer when frozen) and Spectral (a phase vocoder that smears, thins and freezes the spectrum)."
+     ],
+     [
+      "Position",
+      "0–100 %",
+      "Where in the buffer the grains are taken from. 0 is the sound that just played; 100 is the oldest sound the buffer holds. In Looping Delay it is the delay time."
+     ],
+     [
+      "Size",
+      "0–100 %",
+      "The length of each grain, from a few milliseconds (dust, a buzz) to a second (whole phrases). In Spectral it is the blur: how long the spectrum smears. In Looping Delay it is the crossfade, or the loop length when frozen."
+     ],
+     [
+      "Pitch",
+      "-24–24 st",
+      "Transposes the grains, up to two octaves either way."
+     ],
+     [
+      "Density",
+      "0–100 %",
+      "How many grains play at once. Left of the middle they come at random moments, sparse; to the right they come at an even beat and overlap more and more. In Stretch it is the speed the buffer is read at (left faster, middle normal, right slower to a stop); in Spectral it is how much of the spectrum is kept (a low setting keeps only the strongest partials)."
+     ],
+     [
+      "Texture",
+      "0–100 %",
+      "The shape of each grain. Low is a soft smooth window, the middle a flat-topped one, higher a sharp pluck that dies away; past about 60 % each grain is also filtered at a random frequency. In Spectral it scrambles the phases (the sound turns to a whisper) and then punches holes in the spectrum."
+     ],
+     [
+      "Scatter",
+      "0–100 %",
+      "How far each grain's start point wanders away from Position, so the cloud is wider than a single place in the buffer."
+     ],
+     [
+      "Pitch Jitter",
+      "0–100 %",
+      "A random pitch for every grain, up to an octave either way. With Quantize on, each grain lands on a note of the scale."
+     ],
+     [
+      "Reverse",
+      "0–100 %",
+      "The chance that a grain plays backwards. 100 plays them all in reverse."
+     ],
+     [
+      "Quantize",
+      "Off / Semitones / Octaves / Fifths / Pentatonic / Major / Minor",
+      "Snaps every grain's pitch (Pitch plus Jitter) to the notes of a scale, counted up from the unshifted sound."
+     ],
+     [
+      "Spread",
+      "0–100 %",
+      "How far the grains are scattered across the stereo field. In Spectral it decorrelates left and right."
+     ],
+     [
+      "In Gain",
+      "-12–12 dB",
+      "The level of the sound that goes into the buffer."
+     ],
+     [
+      "Feedback",
+      "0–100 %",
+      "Sends the output of the grains back into the buffer, filtered so the lows do not build up: echoes that smear, rising and falling repeats with Pitch, runaway clouds. Soft-clipped, so it cannot blow up."
+     ],
+     [
+      "Blend",
+      "0–100 %",
+      "The dry sound against the cloud and its reverb (equal power)."
+     ],
+     [
+      "Freeze",
+      "on / off",
+      "Stops recording, so the grains keep playing from what the buffer holds now. Position then moves through the frozen sound. In Looping Delay the frozen sound becomes a loop."
+     ],
+     [
+      "Quality",
+      "Stereo 1 s / Mono 2 s / Lo-Fi Stereo 4 s / Lo-Fi Mono 8 s",
+      "The buffer's memory and quality: stereo for 1 second, mono for 2 seconds, then two lo-fi settings that store 8 bits at a lower rate (a grainy, aliased sound) for 4 seconds in stereo and 8 seconds in mono."
+     ],
+     [
+      "Reverb",
+      "0–100 %",
+      "How much of the lush reverb is mixed with the cloud (before Blend). It hears the grains, so a frozen cloud becomes a wash."
+     ],
+     [
+      "Reverb Time",
+      "0.2–20 s",
+      "How long the reverb rings, in seconds."
+     ],
+     [
+      "Damping",
+      "0–100 %",
+      "How fast the highs die in the reverb. 0 is bright, 100 is dark."
+     ],
+     [
+      "Room Size",
+      "20–200 %",
+      "The size of the room: the length of the reverb's delay lines."
+     ],
+     [
+      "Pre-Delay",
+      "0–200 ms",
+      "Holds the sound back before it reaches the reverb."
+     ],
+     [
+      "Shimmer Mod",
+      "0–100 %",
+      "How much the reverb's lines drift. More makes it lusher and more shimmering; less is a clean, still room."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter)."
+     ],
+     [
+      "Motion",
+      "Still / Orbit / Sweep",
+      "How the cloud moves round the room on a surround track: still (in front), orbiting you, or sweeping from side to side. On a stereo track it only moves the pan."
+     ],
+     [
+      "Motion Rate",
+      "0–100 %",
+      "How fast the cloud orbits or sweeps."
+     ],
+     [
+      "Distance",
+      "0–100 %",
+      "How far from the middle of the room the grains sit. 0 spreads them over every speaker; 100 puts each on the ring of speakers."
+     ],
+     [
+      "Rear Level",
+      "-24–6 dB",
+      "The level of the rear speakers (on 5.1 and 7.1)."
+     ],
+     [
+      "LFO 1 Target",
+      "Position / Size / Pitch / Density",
+      ""
+     ],
+     [
+      "LFO 1 Shape",
+      "Sine / Triangle / Saw / Square / Random",
+      ""
+     ],
+     [
+      "LFO 1 Rate",
+      "0.02–12 Hz",
+      ""
+     ],
+     [
+      "LFO 1 Depth",
+      "0–100 %",
+      ""
+     ],
+     [
+      "LFO 2 Target",
+      "Position / Size / Pitch / Density",
+      ""
+     ],
+     [
+      "LFO 2 Shape",
+      "Sine / Triangle / Saw / Square / Random",
+      "The wave of the LFO: sine, triangle, saw, square or a smooth random."
+     ],
+     [
+      "LFO 2 Rate",
+      "0.02–12 Hz",
+      "How fast the LFO runs."
+     ],
+     [
+      "LFO 2 Depth",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Walk Target",
+      "Position / Size / Pitch / Density",
+      "What this modulator moves: Position, Size, Pitch (up to a whole octave) or Density."
+     ],
+     [
+      "Walk Speed",
+      "0–100 %",
+      "How fast the random walk wanders."
+     ],
+     [
+      "Walk Depth",
+      "0–100 %",
+      "How far the modulator moves its target."
+     ],
+     [
+      "Rhythm",
+      "Off / Sync / Free / On Play",
+      "Plays the grains on a beat instead of by Density. Sync follows the song's tempo and position; Free runs at the song's tempo from the moment it starts; On Play restarts the pattern when the song starts. Off leaves the grains to Density."
+     ],
+     [
+      "Steps",
+      "1–32",
+      "The length of the pattern, in steps."
+     ],
+     [
+      "Pulses",
+      "0–32",
+      "How many of the steps play a grain, spread as evenly as possible (a Euclidean pattern)."
+     ],
+     [
+      "Rotate Steps",
+      "0–31",
+      "Shifts the pattern along by this many steps."
+     ],
+     [
+      "Step Length",
+      "1/16 / 1/8T / 1/8 / 1/4T / 1/4 / 1/2 / 1 Bar",
+      "The length of one step."
+     ],
+     [
+      "Swing",
+      "0–100 %",
+      "Delays every second step, for a shuffle."
+     ],
+     [
+      "Skip",
+      "0–100 %",
+      "The chance that a step that should play is left out."
+     ],
+     [
+      "Follow Amount",
+      "0–100 %",
+      "How much the level of the input drives the target (Follow Drives)."
+     ],
+     [
+      "Follow Attack",
+      "1–500 ms",
+      ""
+     ],
+     [
+      "Follow Release",
+      "5–2000 ms",
+      "How fast the follower rises and falls with the input."
+     ],
+     [
+      "Follow Threshold",
+      "-60–0 dB",
+      "The level that counts as a hit for the Transient Trigger."
+     ],
+     [
+      "Follow Drives",
+      "Density / Size / Position",
+      "What the input level drives: Density, Size or Position."
+     ],
+     [
+      "Transient Trigger",
+      "Off / On a Hit / Gate",
+      "Off; On a Hit fires a burst of grains each time the input crosses the threshold; Gate lets grains play only while the input is above it."
+     ],
+     [
+      "Chord",
+      "Off / Major / Minor / Fifths / Sus4 / Maj7 / Min7 / Diminished",
+      "Gives every grain a note of a chord (random from the chord), above the Root."
+     ],
+     [
+      "Chord Root",
+      "C / C# / D / D# / E / F / F# / G / G# / A / A# / B",
+      "The root of the chord."
+     ],
+     [
+      "Chord Octaves",
+      "0–100 %",
+      "Lets the chord notes fall in other octaves, up to two either way."
+     ],
+     [
+      "Follow Pitch",
+      "0–100 %",
+      "Listens to the pitch of the input and builds the chord over it, so the cloud stays in tune with a melody. 0 assumes the input is a C."
+     ],
+     [
+      "Reverb Width",
+      "0–100 %",
+      "How wide the reverb is: 0 is mono, 100 full stereo."
+     ],
+     [
+      "Reverb Rear",
+      "-24–6 dB",
+      "The level of the reverb in the rear speakers."
+     ],
+     [
+      "Reverb Duck",
+      "0–100 %",
+      "The reverb stays low while the sound is playing and swells in the gaps."
+     ],
+     [
+      "Reverb Placement",
+      "Front / Around / Rear",
+      "Where the reverb sits in the room: in front, around you, or only behind you."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**39 presets** ship with Nimbus 1.2.0."
+   ],
+   "bullets": [
+    "Init Cloud",
+    "Soft Dust",
+    "Swarm",
+    "Glitch Rain",
+    "Freeze Pad",
+    "Octave Cloud",
+    "Sub Cloud",
+    "Fifths Choir",
+    "Pentatonic Bells",
+    "Backwards Wash",
+    "Half Reverse",
+    "Stretch Slow",
+    "Stretch Up Fifth",
+    "Voice Harmoniser",
+    "Tape Echo",
+    "Rising Echoes",
+    "Falling Echoes",
+    "Looper",
+    "Spectral Smear",
+    "Spectral Freeze",
+    "Whisper Robot",
+    "Glass Ghosts",
+    "Endless Hall",
+    "Shimmer Wash",
+    "Broken Tape",
+    "Lo-Fi Memory",
+    "Orbiting Swarm",
+    "Sweep the Room",
+    "Euclid Grains",
+    "Pulse in Fives",
+    "Slow Wobble Cloud",
+    "Drums Trigger the Cloud",
+    "Envelope Swell",
+    "Major Chord Cloud",
+    "Minor Seventh Haze",
+    "Pitch Follow Choir",
+    "Reverb Behind You",
+    "Ducked Reverb Cloud",
+    "Surround Rain"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.2.0."
+  }
+ ],
+ "readme": {
+  "intro": "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a pitch Quantize. Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Soft Dust.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.2.0."
+  ]
+ }
+}

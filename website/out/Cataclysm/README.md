@@ -2,7 +2,7 @@
 
 *A bass and sub generator*
 
-**45** presets · **42** controls · **1.0.0** current version · **Key** one-time, works offline
+**23** presets · **42** controls · **1.0.0** current version · **Key** one-time, works offline
 
 ## What it is
 

@@ -3,7 +3,7 @@
  "tagline": "A bass and sub generator",
  "stats": [
   [
-   "45",
+   "23",
    "presets"
   ],
   [
@@ -55,274 +55,129 @@
     ],
     "rows": [
      [
-      "Bass",
-      "0–100 %",
-      "The level of the body: the generated sound that sits on top of the clean sub (this is the layer that gets the filter and the drive)."
+      "Amount",
+      "0–150 %",
+      "Everything Cataclysm adds, together. 100 is as set; lower it for less low end, raise it for more. The sound itself is never touched above the low band."
      ],
      [
       "Sub",
       "0–100 %",
-      "The level of the clean sub sine underneath. It skips the drive and the filter, so it stays pure however dirty the body is."
+      "The sub: an octave below the low note of your sound, made from the sound itself (an octave divider that listens to the lows). It follows the sound's pitch and level exactly, so it is not a bass played on top: it is the same sound, one octave deeper. 0 is off."
      ],
      [
-      "Shape",
+      "Harmonics",
       "0–100 %",
-      "The character of the Type: sine warmth, stack height, pulse width, wobble, FM index, wavetable position, throat formant, ring depth, resonance or boom tail."
+      "Harmonics of the lows: the sound's own low notes are bent a little so they gain tones above them (twice and three times their pitch), which the ear hears as more low end even on small speakers. Level follows the sound. 0 is off."
      ],
      [
-      "Follow",
+      "Body",
+      "0–12 dB",
+      "Boosts the weight of the sound's low band (a low shelf at Body Freq, in dB). The plainest way to add low end."
+     ],
+     [
+      "Punch",
       "0–100 %",
-      "How much the bass follows the loudness of what goes in. 0 holds it at full level whenever the input is above the Threshold; 100 makes it track every swell and dip."
+      "Boosts the attack of the lows: the hit of a kick or an impact lands harder, without lengthening it."
      ],
      [
-      "Drive",
+      "Tight",
       "0–100 %",
-      "Distortion on the body (not on the sub). The Distortion setting picks what kind."
+      "Tightens the whole low end: it is squeezed more the louder it gets, so the weight stays even and nothing booms or goes loose. 0 is off."
      ],
      [
-      "Width",
+      "Saturation",
       "0–100 %",
-      "Stereo width from a chorus on everything above about 140 Hz. The lows always stay mono."
+      "Warms and thickens the low end with soft saturation (the highs are not touched)."
      ],
      [
-      "Cavern",
+      "Sub Octaves",
+      "1 Octave / 2 Octaves / Both",
+      "How deep the sub goes: 1 Octave, 2 Octaves, or both together."
+     ],
+     [
+      "Sub Tone",
+      "30–120 Hz",
+      "How round the sub is. Low is a pure, soft sine; high lets a little of the divider's square edge through."
+     ],
+     [
+      "Sub Gate",
+      "-60–-20 dB",
+      "The sub stays silent below this level, so hiss and room noise never turn into rumble."
+     ],
+     [
+      "Sub Source",
+      "60–250 Hz",
+      "How high the sound's low note can be for the sub to follow it (the divider listens to everything below this). Lower for a kick or a boom, higher for voices and footsteps."
+     ],
+     [
+      "Colour",
+      "-100–100 %",
+      "The kind of harmonics: to the left warm and round (the octave), to the right edgier (the fifth above that)."
+     ],
+     [
+      "Harmonic Top",
+      "150–600 Hz",
+      "The highest the harmonics go. Lower keeps them tight to the bass, higher lets them speak."
+     ],
+     [
+      "Body Freq",
+      "40–160 Hz",
+      "Where the Body boost sits."
+     ],
+     [
+      "Drop",
       "0–100 %",
-      "A dark reverb on the highs of the body. The lows are kept out so the sub stays tight."
+      "Optional: a short, deep tone that drops in pitch on every hit (the classic sub-drop of an impact). It is made, not taken from the sound, so leave it at 0 if you want only the sound's own low end."
      ],
      [
-      "Dry",
-      "0–100 %",
-      "The level of your own sound passing through."
-     ],
-     [
-      "Type",
-      "Pure Sub / Saw Stack / Pulse Wall / Reese / FM Growl / Wavetable / Throat Choir / Iron / Rumble / Boom",
-      "What makes the bass: Pure Sub, Saw Stack, Pulse Wall, Reese, FM Growl, Wavetable, Throat Choir, Iron (ring-modulated bell), Rumble (resonant noise) or Boom (a hit that rings out)."
-     ],
-     [
-      "Detune",
-      "0–100 %",
-      "Spread or grind for the Type: beating sines, a wider stack, pulse movement, FM beating, vibrato, or an inharmonic ring."
-     ],
-     [
-      "Sub Octave",
-      "on / off",
-      "Plays the sub sine an octave under the body."
-     ],
-     [
-      "Track Pitch",
-      "on / off",
-      "On: the pitch of the bass follows the pitch of the input (the input is low-passed first). Off: it plays the fixed Note."
-     ],
-     [
-      "Note",
-      "12–72 midi",
-      "The note played when Track Pitch is off (a MIDI number: 33 is A1, 55 Hz)."
-     ],
-     [
-      "Transpose",
-      "-36–12 st",
-      "Shifts the pitch after it has been folded into the range, in semitones (a shift of 12 is a real octave). The bass never goes above E1 (41.2 Hz): a shift that would go above it drops by octaves."
-     ],
-     [
-      "Fold to Range",
-      "on / off",
-      "Folds the pitch by octaves into the range between Floor and Floor times 2 to the Span, so a high note still gives a bass of the same note name. The range never goes above E1 (41.2 Hz)."
-     ],
-     [
-      "Floor",
-      "20–80 Hz",
-      "The lowest note the bass is allowed to play."
-     ],
-     [
-      "Span",
-      "1–3 oct",
-      "How many octaves above the Floor the bass may go."
-     ],
-     [
-      "Glide",
-      "0–1000 ms",
-      "How quickly the bass slides to a new pitch. 0 jumps."
-     ],
-     [
-      "Quantize",
-      "Off / Chromatic / Major / Minor / Pentatonic / Fifths / Octaves",
-      "Snaps the pitch to a scale so a wobbly input makes clean notes."
-     ],
-     [
-      "Key",
-      "C / C# / D / D# / E / F / F# / G / G# / A / A# / B",
-      "The key note for the scales and the fifths."
-     ],
-     [
-      "Pitch Strictness",
-      "0–100 %",
-      "How sure the pitch tracker must be. Higher ignores doubtful pitches and holds the last note; lower follows everything, even noise."
-     ],
-     [
-      "Detect Low-pass",
-      "100–500 Hz",
-      "The input is low-passed here before the pitch is guessed (and before the level is read, with Low Band). Lower can help with a noisy or bright input."
-     ],
-     [
-      "Look-ahead",
-      "Off / 30 ms / 60 ms / 100 ms",
-      "Delays your sound and the bass together so the pitch is known before a note starts. Costs that much latency."
-     ],
-     [
-      "Follow Source",
-      "Low Band / Full Band",
-      "Where the level is read: only the low band (the bass of the input) or the whole sound."
-     ],
-     [
-      "Attack",
-      "1–200 ms",
-      "How fast the bass rises with the input."
-     ],
-     [
-      "Release",
-      "20–2000 ms",
-      "How slowly the bass lets go."
-     ],
-     [
-      "Threshold",
-      "-60–0 dB",
-      "Below this input level there is no bass."
-     ],
-     [
-      "Window",
-      "12–60 dB",
-      "How far below the loudest recent input the level can fall before the bass is gone: a window of 30 dB means an input 30 dB under its recent peak gives no bass; in between the bass follows the input's amplitude."
-     ],
-     [
-      "Curve",
-      "0–100 %",
-      "The shape of the follow: 50 follows the amplitude one to one (half the input, half the bass); below that only loud parts get bass; above it quiet parts get bass too."
-     ],
-     [
-      "Hit Drop",
-      "0–36 st",
-      "On every hit in the input the bass starts higher and falls to its note, by this many semitones."
+      "Drop Pitch",
+      "30–90 Hz",
+      "The pitch the drop settles on."
      ],
      [
       "Drop Time",
-      "20–500 ms",
-      "How long the fall takes."
+      "0.1–1.5 s",
+      "How long the drop rings."
      ],
      [
-      "Hit Sensitivity",
+      "Drop Sensitivity",
       "0–100 %",
-      "How easily a sudden rise in the input counts as a hit (it fires the Hit Drop and the Boom)."
+      "How hard a hit must be to start a drop."
      ],
      [
-      "Filter",
-      "40–4000 Hz",
-      "A low-pass on the body."
+      "Low Band Top",
+      "60–250 Hz",
+      "The top of the low band: everything below this is what Cataclysm works on. Everything above passes untouched, bit for bit."
      ],
      [
-      "Resonance",
-      "0–100 %",
-      "Resonance of that filter."
+      "Dry Lows",
+      "-60–6 dB",
+      "The level of the sound's own lows. Lower it to replace them with the tightened, weighted version (nothing is lost, the added lows are made from them)."
      ],
      [
-      "Filter Follow",
-      "0–100 %",
-      "How far the filter opens when the input is loud, up to four octaves."
+      "Lows Mono",
+      "on / off",
+      "Puts the lows in the centre (mono), the way a mix wants them."
      ],
      [
-      "Distortion",
-      "Soft / Tube / Fold / Hard Clip / Rectify / Crush",
-      "Soft (tanh), Tube (lopsided, even harmonics), Fold (wavefolder), Hard Clip, Rectify (octave-up) or Crush (steps)."
-     ],
-     [
-      "Top Cut",
-      "200–12000 Hz",
-      "A low-pass after the distortion that takes the buzz off the top."
-     ],
-     [
-      "Cavern Time",
-      "0.5–12 s",
-      "How long the Cavern rings."
-     ],
-     [
-      "Slam",
-      "0–100 %",
-      "A three-band squash and push on the bass (the kit's Slam): denser, heavier, never quieter."
-     ],
-     [
-      "Dry Lows Cut",
-      "20–300 Hz",
-      "Cuts the lows of your own sound so the generated bass has the bottom to itself. 20 is off."
+      "Solo Added",
+      "on / off",
+      "Hear only what Cataclysm adds (the output minus your sound), to hear what it is doing."
      ],
      [
       "Output",
       "-24–12 dB",
-      "Level of the whole thing."
+      "Output level. It sits at 0 dB: Cataclysm adds to your sound and does not turn it down."
      ],
      [
       "Ceiling",
       "-12–0 dB",
-      "Maximum output level (a slow, true-peak limiter made for bass)."
+      "Maximum output level (a bass-safe true-peak limiter, 8 ms look-ahead)."
      ],
      [
-      "Sub Source",
-      "Oscillator / Subharmonic / Both",
-      "Where the sub comes from. Oscillator: a clean sine at the tracked pitch. Subharmonic: the input's own waveform divided down by octaves in two bands (the sub stays locked to the input even when the pitch tracker is unsure; never above E1)."
-     ],
-     [
-      "Range",
-      "Custom / Sub / Low / Mid",
-      "Which part of the input is read: Sub (below about 90 Hz), Low (150 Hz), Mid (260 Hz), or Custom (the Detect Low-pass dial). It sets the low-pass in front of the pitch tracker, the level reader and the subharmonic bands."
-     ],
-     [
-      "Duck",
-      "0–100 %",
-      "Makes room: the lows of your own sound (below Duck Below) are turned down by as much bass as is playing, so the bass and your sound do not pile up."
-     ],
-     [
-      "Duck Below",
-      "40–300 Hz",
-      "Your own sound is ducked below this frequency."
-     ],
-     [
-      "Duck Release",
-      "20–500 ms",
-      "How fast your sound's lows come back after the bass lets go."
-     ],
-     [
-      "Trigger Filter",
-      "on / off",
-      "On: hits are found in a band of the input (Trigger Band and Width) instead of in the whole low band, so a kick can fire the hit shape and the Hit Drop while a bass line under it does not."
-     ],
-     [
-      "Trigger Band",
-      "40–8000 Hz",
-      "The centre of the band the hits are found in."
-     ],
-     [
-      "Trigger Width",
-      "0.3–3 oct",
-      "How wide that band is, in octaves."
-     ],
-     [
-      "Trigger Level",
-      "-60–0 dB",
-      "A hit only counts when its band is louder than this."
-     ],
-     [
-      "Hit Attack",
-      "0–40 ms",
-      "How fast the bass swells at the start of each hit."
-     ],
-     [
-      "Hit Decay",
-      "30–2000 ms",
-      "How long the bass takes to fall from the top of a hit to its sustain level."
-     ],
-     [
-      "Hit Sustain",
-      "0–100 %",
-      "The level the bass settles at after a hit's decay. 100 leaves the bass as it is; lower makes every hit a thump that dies away."
+      "Sub Shape",
+      "Classic / Sine / Triangle / Saw / Square / Pulse",
+      "The waveform of the sub. Classic is the original divider (a square, rounded by Sub Tone). The others are locked to the same divider: Sine is pure, Triangle adds a little odd edge, Saw is the fullest and buzziest, Square is hollow and hard, Pulse is thin and nasal."
      ]
     ]
    }
@@ -367,57 +222,40 @@
    "note": "Version 1.0.0."
   },
   {
-   "title": "Presets and version 1.8.12",
+   "title": "Presets and version 2.1.0",
    "paras": [
-    "**45 presets** ship with Cataclysm 1.8.12."
+    "**23 presets** ship with Cataclysm 2.1.0."
    ],
    "bullets": [
-    "Earthquake",
-    "Clean Sub",
-    "Warm Sub",
-    "808 Boom",
-    "Kick Reinforcer",
-    "Saw Wall",
-    "Reese Rot",
-    "Pulse Tectonic",
-    "Growler",
-    "Morph Machine",
-    "Throat of Giants",
-    "Anvil Fall",
-    "Dragon Breath",
-    "Subterranean",
-    "Fixed Drone",
-    "Follow the Bass",
-    "Minor Dread",
-    "Power Fifths",
-    "Trailer Hit",
-    "Meteor",
-    "Gearbox",
-    "Pressure Wave",
-    "Wide and Heavy",
-    "Kick Sub",
-    "Kick Boom",
-    "Impact Sub",
-    "Subharmonic Warm",
-    "Subharmonic Dual",
-    "Voice Sub",
-    "Creature Weight",
-    "Roar Floor",
-    "Foot Thud",
-    "Giant Step",
-    "Door Slam Low",
-    "Explosion Floor",
-    "Trailer Drop",
+    "Init",
+    "Kick Weight",
+    "Impact Slam",
+    "Footstep Thud",
+    "Door Slam",
+    "Explosion Tail",
     "Gun Thump",
-    "Engine Bed",
-    "Synth Bass Weight",
-    "808 Under Kick"
+    "Voice Body",
+    "Dialogue Warmth",
+    "Mix Bottom",
+    "Small Speakers",
+    "Cinematic Hit",
+    "Sub Drop Boom",
+    "Tight Punch",
+    "Rumble Bed",
+    "Whoosh Weight",
+    "Metal Hit Weight",
+    "Monster Growl",
+    "Wood Crack Body",
+    "Gentle Lift",
+    "Warm Tape Low",
+    "Low Only (Replace)",
+    "Huge"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Cataclysm is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.12."
+    "Cataclysm is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.1.0."
    ]
   }
  ],

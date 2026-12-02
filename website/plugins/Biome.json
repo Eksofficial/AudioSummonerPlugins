@@ -1,0 +1,179 @@
+{
+ "name": "Biome",
+ "tagline": "An ambience made only of your own sounds",
+ "stats": [
+  [
+   "10",
+   "presets"
+  ],
+  [
+   "16",
+   "controls"
+  ],
+  [
+   "1.0.0",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Biome 1.0.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 13
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "an ambience made only of your own sounds"
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Biome.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Morning Forest**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Layer 1 Category",
+      "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
+      ""
+     ],
+     [
+      "Layer 2 Category",
+      "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
+      ""
+     ],
+     [
+      "Layer 3 Category",
+      "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
+      ""
+     ],
+     [
+      "Layer 4 Category",
+      "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
+      ""
+     ],
+     [
+      "Layer 5 Category",
+      "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
+      ""
+     ],
+     [
+      "Layer 6 Category",
+      "Birds / Insects / Frogs, Night / Animals / Wind / Water / Rain / Foliage / Footsteps / Creaks / Metal / Voices / Fire / Machines / Bells / Impacts",
+      ""
+     ],
+     [
+      "Layer 1 Level",
+      "-36–6 dB",
+      ""
+     ],
+     [
+      "Layer 2 Level",
+      "-36–6 dB",
+      ""
+     ],
+     [
+      "Layer 3 Level",
+      "-36–6 dB",
+      "The kind of place: sets the size, the decay and the damping of the reverb."
+     ],
+     [
+      "Layer 4 Level",
+      "-36–6 dB",
+      "How much of the place you hear."
+     ],
+     [
+      "Layer 5 Level",
+      "-36–6 dB",
+      "How much the air eats the highs of far sounds."
+     ],
+     [
+      "Layer 6 Level",
+      "-36–6 dB",
+      "How different each play is (pitch, volume, where it starts, how long it lasts)."
+     ],
+     [
+      "Layer 1 Density",
+      "0–120 /min",
+      "Every layer's density together. 100 is as set."
+     ],
+     [
+      "Layer 2 Density",
+      "0–120 /min",
+      "How high up some sounds are (in 7.1 with height speakers, and in binaural)."
+     ],
+     [
+      "Layer 3 Density",
+      "0–120 /min",
+      "Output level."
+     ],
+     [
+      "Layer 4 Density",
+      "0–120 /min",
+      "Maximum output level (look-ahead limiter)."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**10 presets** ship with Biome 1.0.0."
+   ],
+   "bullets": [
+    "Biome",
+    "Morning Forest",
+    "Night Swamp",
+    "Mountain Wind",
+    "Cave Drips",
+    "Rainy Village",
+    "Camp at Night",
+    "Factory Floor",
+    "Sparse",
+    "Busy"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.0.0."
+  }
+ ],
+ "readme": {
+  "intro": "An ambience made only of your own sounds: six layers of one-shots scattered round you in 3D, by category, and two beds, in stereo, binaural, 5.1 or 7.1",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Morning Forest.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.0.0."
+  ]
+ }
+}

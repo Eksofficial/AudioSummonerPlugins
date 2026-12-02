@@ -2,7 +2,7 @@
 
 *Recorded voice, cleansed of its hauntings: it finds hum, hiss, clicks, breaths, harsh S and room in a take, removes them gently, and tells you in plain words what is left.*
 
-**23** presets · **6** hauntings · **1.3.0** current version · **Key** one-time, works offline
+**26** presets · **6** hauntings · **1.3.0** current version · **Key** one-time, works offline
 
 ## What it is
 

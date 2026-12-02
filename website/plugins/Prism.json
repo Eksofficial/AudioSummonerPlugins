@@ -1,0 +1,310 @@
+{
+ "name": "Prism",
+ "tagline": "A four-line delay that can also be a crystallizer",
+ "stats": [
+  [
+   "36",
+   "presets"
+  ],
+  [
+   "37",
+   "controls"
+  ],
+  [
+   "2.9.0",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Prism 2.9.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 4
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "A four-line delay that can also be a crystallizer: Single, Ping Pong, Cascade and Adrift topologies, Fade, Doppler, Shimmer and De-Shimmer modes, reversed grains and a pitch that steps with every repeat, tempo sync, a duck and a freeze, and high pass, low pass, saturation, distortion, bit crush and a smear that work only on the echoes. Every line has its own row of settings (time, feedback, pitch, reverse and the echo effects)"
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Prism.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Ping Pong 1/8**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Delay Mode",
+      "Fade / Doppler / Shimmer / De-Shimmer",
+      "How the delay behaves. Fade: turning Time crossfades to the new time (no pitch bend). Doppler: turning Time glides, so the pitch bends like a tape or a moving source."
+     ],
+     [
+      "Topology",
+      "Single / Ping Pong / Cascade / Adrift",
+      "How the lines are joined. Single: every line echoes on its own. Ping Pong: the repeats jump between left and right."
+     ],
+     [
+      "Tempo Sync",
+      "on / off",
+      "The time follows the song's tempo (each line's Time dial sets a note length)."
+     ],
+     [
+      "Lines",
+      "1–4",
+      "How many delay lines run, 1 to 4. With one line it is a plain delay; more lines make a pattern of echoes."
+     ],
+     [
+      "Grain",
+      "20–500 ms",
+      "The length of the reversed grains. Short is glassy and rippling, long is a clear reversed phrase."
+     ],
+     [
+      "Spread",
+      "0–100 %",
+      "How far the lines are placed to the left and right of the centre."
+     ],
+     [
+      "Wobble",
+      "0–100 %",
+      "A slow random waver in the delay time (a worn tape or a spring): it also hides the grain of the pitch shift."
+     ],
+     [
+      "Duck",
+      "0–100 %",
+      "The repeats stay low while the sound is playing and swell up in the gaps. Good for dialogue."
+     ],
+     [
+      "Freeze",
+      "on / off",
+      "Holds what is going round in the loop as a pad: nothing new goes in, nothing dies away."
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "The dry sound is full up to 50 %; above that it fades out. The repeats are full at 50 % and above."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Feedback",
+      "0–100 %",
+      "The path of the repeats round a surround room: Fixed keeps each line where it is; Circle moves each repeat on by Step degrees, so an echo travels round you; Bounce swings the lines from side to side; Random puts each repeat somewhere new. On a stereo track it moves the pan."
+     ],
+     [
+      "Pitch",
+      "-24–24 st",
+      "How far each repeat moves on, in degrees (Circle) or how far the lines swing (Bounce)."
+     ],
+     [
+      "Reverse",
+      "0–100 %",
+      "How far from the middle of the room the echoes sit. 0 spreads them over every speaker."
+     ],
+     [
+      "High Pass",
+      "20–4000 Hz",
+      "The level of the rear speakers (on 5.1 and 7.1)."
+     ],
+     [
+      "Low Pass",
+      "200–20000 Hz",
+      ""
+     ],
+     [
+      "Saturation",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Distortion",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Bit Depth",
+      "1–16 bit",
+      "Where this line sits in the room: 0 is in front, positive to the right, 180 behind. On a stereo track it sets the pan."
+     ],
+     [
+      "Crush Rate",
+      "1–40 x",
+      ""
+     ],
+     [
+      "Smear",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Time 2",
+      "10–2000 ms",
+      ""
+     ],
+     [
+      "Note 2",
+      "1/16 / 1/8T / 1/8 / 1/8. / 1/4T / 1/4 / 1/4. / 1/2 / 1 Bar",
+      "This line's own level."
+     ],
+     [
+      "Feedback 2",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Pitch 2",
+      "-24–24 st",
+      ""
+     ],
+     [
+      "Reverse 2",
+      "0–100 %",
+      ""
+     ],
+     [
+      "High Pass 2",
+      "20–4000 Hz",
+      "Flips the polarity of this line (a line against another can cancel or thicken a sound)."
+     ],
+     [
+      "Low Pass 2",
+      "200–20000 Hz",
+      "Delays every second line, for a shuffle in time."
+     ],
+     [
+      "Saturation 2",
+      "0–100 %",
+      "Lets each line's time wander a little at random, so the repeats are not machine-exact."
+     ],
+     [
+      "Distortion 2",
+      "0–100 %",
+      "How fast the echoes duck when the sound plays."
+     ],
+     [
+      "Bit Depth 2",
+      "1–16 bit",
+      "How fast the echoes come back after the sound that ducked them."
+     ],
+     [
+      "Crush Rate 2",
+      "1–40 x",
+      "What happens to the echoes when the song stops: Ring Out leaves them; Cut stops them at once; Fade turns them down over the Tail Fade time. (Only hosts that tell the plugin the transport has stopped; on a live input use Ring Out.)"
+     ],
+     [
+      "Smear 2",
+      "0–100 %",
+      "How long Fade takes to turn the echoes down when the song stops."
+     ],
+     [
+      "Time 3",
+      "10–2000 ms",
+      "With Freeze on, lets go after this many bars (0 holds until you turn Freeze off)."
+     ],
+     [
+      "Note 3",
+      "1/16 / 1/8T / 1/8 / 1/8. / 1/4T / 1/4 / 1/4. / 1/2 / 1 Bar",
+      "The wave of the Wobble: sine, triangle, or a smooth random."
+     ],
+     [
+      "Feedback 3",
+      "0–100 %",
+      "How fast the Wobble moves, as a multiple of its usual speed."
+     ],
+     [
+      "Pitch 3",
+      "-24–24 st",
+      "In Doppler mode, how long a change of Time takes to glide."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**36 presets** ship with Prism 2.9.0."
+   ],
+   "bullets": [
+    "Clean Echo",
+    "Ping Pong 1/8",
+    "Tape Slap",
+    "Dotted Dream",
+    "Crystallizer",
+    "Crystal Fifths",
+    "Crystal Fall",
+    "Shimmer",
+    "Abyss",
+    "Reverse Echo",
+    "Frozen Pad",
+    "Rising Spiral",
+    "Falling Spiral",
+    "Dialogue Bloom",
+    "Whisper Ghost",
+    "Glass Rain",
+    "Long Cathedral",
+    "Octave Cascade",
+    "Cascade Staircase",
+    "Adrift Stars",
+    "Four Lines Reverse",
+    "Lo-Fi Tape",
+    "Broken Radio",
+    "Warm Saturated Echo",
+    "Echoes Round the Room",
+    "Bouncing Walls",
+    "Wandering Echoes",
+    "Rear Wash",
+    "Swung Eighths",
+    "Human Slap",
+    "Flipped Phase Lines",
+    "Ducked Echo",
+    "Fade Out Tail",
+    "Freeze Two Bars",
+    "Triangle Wobble Tape",
+    "Angled Lines"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 2.9.0."
+  }
+ ],
+ "readme": {
+  "intro": "A four-line delay that can also be a crystallizer: Single, Ping Pong, Cascade and Adrift topologies, Fade, Doppler, Shimmer and De-Shimmer modes, reversed grains and a pitch that steps with every repeat, tempo sync, a duck and a freeze, and high pass, low pass, saturation, distortion, bit crush and a smear that work only on the echoes. Every line has its own row of settings (time, feedback, pitch, reverse and the echo effects)",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Ping Pong 1/8.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "Version 2.9.0."
+  ]
+ }
+}

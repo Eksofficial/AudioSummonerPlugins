@@ -1,0 +1,274 @@
+{
+ "name": "Vane",
+ "tagline": "A surround filter",
+ "stats": [
+  [
+   "42",
+   "presets"
+  ],
+  [
+   "29",
+   "controls"
+  ],
+  [
+   "1.5.0",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Vane 1.5.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 35
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "A surround filter: Conflagration's Filter (OTA, Ladder, Comb and Formant; low-pass, high-pass, band-pass and notch) on every channel of the track, each speaker with its own cutoff. Dark behind you, tilted to one side, or an Orbit: a bright spot that travels round the room, free or with the song. Drag a speaker's dot on the room screen; with Orbit Sync on, the Orbit Rate dial becomes the length of one turn. Mono, stereo, 5.1 and 7.1; 24 presets."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Vane.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Dark Behind You**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Filter",
+      "OTA / Ladder / Comb / Formant",
+      "The kind of filter, as in Conflagration's Filter. OTA: a 12 dB state-variable. Ladder: a 24 dB ladder with a warm bite."
+     ],
+     [
+      "Mode",
+      "LP / HP / BP / Notch",
+      "LP lets the lows through, HP the highs, BP a band, Notch cuts a band. In Comb it chooses the feedback (LP: every harmonic, HP: odd harmonics, BP: a damped ring, Notch: notches). In Formant it chooses the voice (Bass, Tenor, Alto, Soprano)."
+     ],
+     [
+      "Cutoff",
+      "80–20000 Hz",
+      "The cutoff of the whole room, in Hz. Each speaker moves it by its own offset (the dots on the room screen, Front / Back, Left / Right and Orbit)."
+     ],
+     [
+      "Reso",
+      "0–100 %",
+      "How much the filter rings at its cutoff."
+     ],
+     [
+      "Drive",
+      "0–100 %",
+      "Saturation before the filter."
+     ],
+     [
+      "Phase",
+      "0–100 %",
+      "Four all-pass stages at the cutoff mixed back in: notches that sweep with it."
+     ],
+     [
+      "Front / Back",
+      "-4–4 oct",
+      "How much brighter the rear speakers are than the front, in octaves. Negative darkens what is behind you, as air does: -2 puts the rears two octaves lower."
+     ],
+     [
+      "Left / Right",
+      "-4–4 oct",
+      "How much brighter the right side is than the left, in octaves. Negative is darker on the right."
+     ],
+     [
+      "Orbit",
+      "0–4 oct",
+      "A bright spot that travels round the room: speakers it passes open up by this many octaves, the ones opposite close by as much. 0 is off."
+     ],
+     [
+      "Orbit Rate",
+      "1–240 rpm",
+      "How fast the Orbit turns, in turns per minute. Not used while Orbit Sync is on."
+     ],
+     [
+      "Orbit Sync",
+      "on / off",
+      "The Orbit turns with the song's tempo (One Turn sets the length)."
+     ],
+     [
+      "One Turn",
+      "1 Bar / 2 Bars / 4 Bars / 8 Bars",
+      "Only used with Orbit Sync on: the length of one turn of the room."
+     ],
+     [
+      "Filter the LFE",
+      "on / off",
+      "Also filter the LFE channel. Off leaves the low-frequency channel untouched."
+     ],
+     [
+      "Left",
+      "-4–4 oct",
+      ""
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "Dry to filtered, on every channel."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Orbit Path",
+      "Circle / Figure 8 / Ping-pong / Random",
+      "The path the Orbit's bright spot takes: Circle round the room, a Figure 8, Ping-pong (it swings from side to side) or Random (it wanders)."
+     ],
+     [
+      "Phase Spread",
+      "0–100 %",
+      "Twists the Orbit so the speakers are out of step with each other: 0 is the plain orbit, 100 turns it a full circle further round the room."
+     ],
+     [
+      "Smooth",
+      "1–400 ms",
+      "How fast a cutoff glides when it changes. Short is a jump, long is a slow glide (no zipper noise)."
+     ],
+     [
+      "Reso Front / Back",
+      "-100–100 %",
+      "Makes the rear speakers more resonant than the front (positive) or the other way round (negative)."
+     ],
+     [
+      "Link Pairs",
+      "on / off",
+      "Each pair of speakers (Left and Right, the surrounds, the rears) takes the average of its two offsets, so a pair always sounds the same."
+     ],
+     [
+      "LFE Follows",
+      "on / off",
+      "The LFE takes the average of all the speakers' offsets instead of its own (needs Filter the LFE)."
+     ],
+     [
+      "Mute the LFE",
+      "on / off",
+      "Silences the LFE channel."
+     ],
+     [
+      "Follow Amount",
+      "-4–4 oct",
+      "How far the level of the input moves the cutoffs, in octaves, at full level (negative closes them)."
+     ],
+     [
+      "Follow Attack",
+      "1–500 ms",
+      ""
+     ],
+     [
+      "Follow Release",
+      "5–2000 ms",
+      "How fast the follower rises and falls with the input."
+     ],
+     [
+      "Follow Moves",
+      "All / Rear Only / Front Only",
+      "Which speakers the follower moves: all, the rear ones only, or the front ones only."
+     ],
+     [
+      "Solo Left",
+      "on / off",
+      ""
+     ],
+     [
+      "Stereo First",
+      "on / off",
+      "Treats the track as a stereo pair first: the filter has a left and a right side only. Left / Right, the Left and Right dials and the Orbit work on those two sides (the Orbit becomes a stereo sweep, left against right), Front / Back is ignored, and on a 5.1 or 7.1 track the other speakers copy the side they are on (the centre takes the average)."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**42 presets** ship with Vane 1.5.0."
+   ],
+   "bullets": [
+    "Vane",
+    "Dark Behind You",
+    "Air Absorption",
+    "Muffled Next Door",
+    "Tilted Left",
+    "Orbit Sweep",
+    "Slow Orbit Pad",
+    "Whirlwind",
+    "Ladder Squeeze",
+    "High Pass Rear",
+    "Telephone Behind",
+    "Comb Room",
+    "Metal Pipes",
+    "Odd Harmonic Hall",
+    "Notch Circle",
+    "Choir Around You",
+    "Vowel Orbit",
+    "Singing Corners",
+    "Phased Sweep",
+    "Underwater Room",
+    "Opening Door",
+    "Heard Through Wall",
+    "Bright Front, Dull Back",
+    "Filtered LFE",
+    "Stereo Tilt",
+    "Stereo Auto-Pan Filter",
+    "Stereo Ping-Pong Wah",
+    "Stereo Slow Breath",
+    "Stereo Phase Wide",
+    "Stereo Dull Right",
+    "Stereo Envelope Wah",
+    "Linked Pairs Orbit",
+    "Figure 8 Room",
+    "Ping-Pong Room",
+    "Wandering Filter",
+    "Twisted Orbit",
+    "Rear Opens on Hits",
+    "Brightness Ducks",
+    "LFE Follows the Room",
+    "Resonant Rears"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.5.0."
+  }
+ ],
+ "readme": {
+  "intro": "A surround filter: Conflagration's Filter (OTA, Ladder, Comb and Formant; low-pass, high-pass, band-pass and notch) on every channel of the track, each speaker with its own cutoff. Dark behind you, tilted to one side, or an Orbit: a bright spot that travels round the room, free or with the song. Drag a speaker's dot on the room screen; with Orbit Sync on, the Orbit Rate dial becomes the length of one turn. Mono, stereo, 5.1 and 7.1; 24 presets.",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Dark Behind You.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "Version 1.5.0."
+  ]
+ }
+}

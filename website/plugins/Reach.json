@@ -126,6 +126,30 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.0.0."
+  },
+  {
+   "title": "Presets and version 1.2.0",
+   "paras": [
+    "**10 presets** ship with Reach 1.2.0."
+   ],
+   "bullets": [
+    "Reach",
+    "Almost Human",
+    "Android Dawn",
+    "Fully Synthetic",
+    "Cold Contact",
+    "Tin Voice",
+    "Old Terminal",
+    "Pixel Ghost",
+    "Gentle Glitch",
+    "Deep Machine"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Reach is free: no key is needed. Version 1.2.0."
+   ]
   }
  ],
  "readme": {

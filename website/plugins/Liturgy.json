@@ -11,7 +11,7 @@
    "voice types, Whisper to Child"
   ],
   [
-   "42",
+   "49",
    "presets"
   ],
   [
@@ -323,12 +323,19 @@
    ]
   },
   {
-   "title": "Presets and version 1.14.12",
+   "title": "Presets and version 1.15.0",
    "paras": [
-    "**42 presets** ship with Liturgy 1.14.12."
+    "**49 presets** ship with Liturgy 1.15.0."
    ],
    "bullets": [
     "Ancient Core",
+    "Space Marine",
+    "Necron Lord",
+    "Dreadnought",
+    "Servitor Drone",
+    "Mechanicus Cant",
+    "Chaos Daemon",
+    "Vox-caster Static",
     "Iron Cantor",
     "Data Priest",
     "Cold Oracle",
@@ -360,20 +367,13 @@
     "Ancient Intercom",
     "Titan Waking",
     "Glass Prayer",
-    "Broken Metronome",
-    "Hollow Saint",
-    "Cold Boot",
-    "Warden Protocol",
-    "Echo of Servitors",
-    "Rusted Hymn",
-    "Distant Signal",
-    "Iron Lullaby"
+    "Broken Metronome"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Liturgy is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.14.12."
+    "Liturgy is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.15.0."
    ]
   }
  ],
