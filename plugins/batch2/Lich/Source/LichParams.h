@@ -28,6 +28,8 @@ namespace lch
         pTracking,
         // 1.18: mix-ready (appended; sessions that never had them get these defaults)
         pLeveler, pPolish, pGlue, pWeight,
+        // 2.0.0: how alive the creature is (appended)
+        pOrganic,
         kNumParams
     };
 
@@ -112,6 +114,7 @@ namespace lch
         sk::cont   ("polish",   "Polish",      0.0f, 100.0f, 1.0f, 80.0f, 0, "%"),
         sk::cont   ("glue",     "Glue",        0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
         sk::cont   ("weight",   "Weight",      0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
+        sk::cont   ("organic",  "Organic",     0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
     };
 
     // 1.18: remade for mix-ready use. Creature voices as games make them: a pitch and throat shift, a chest, a little grit, a sub under
@@ -136,13 +139,16 @@ namespace lch
             mk ("Imp: Cackler",            { { pCreature, 8 }, { pPitch, 8 }, { pThroat, 7 }, { pRibcage, 5 }, { pRasp, 25 }, { pDoubles, 35 }, { pDoubleCount, 3 }, { pLoose, 30 }, { pTremble, 20 }, { pTrembleRate, 7.5f } }),
             mk ("Gremlin: Swarm",          { { pCreature, 8 }, { pPitch, 2 }, { pThroat, 2 }, { pRibcage, 20 }, { pRasp, 18 }, { pDoubles, 80 }, { pDoubleCount, 8 }, { pLoose, 90 }, { pWidth, 100 }, { pChorus, 25 } }),
             // ---- Orcs, trolls, ogres, giants
+            mk ("Orc: Raw",                { { pCreature, 7 }, { pPitch, -3 }, { pThroat, -4 }, { pRibcage, 55 }, { pRasp, 55 }, { pGrowl, 55 }, { pGrowlType, 2 }, { pSub, 18 }, { pWeight, 35 }, { pOrganic, 100 } }),
+            mk ("Orc: Brute Chief",        { { pCreature, 7 }, { pPitch, -9 }, { pThroat, -8 }, { pRibcage, 75 }, { pRasp, 45 }, { pGrowl, 65 }, { pGrowlType, 1 }, { pSub, 25 }, { pWeight, 55 }, { pOrganic, 85 }, { pTier, 1 } }),
+            mk ("Orc: Shaman Chant",       { { pCreature, 7 }, { pPitch, -2 }, { pThroat, -3 }, { pRibcage, 45 }, { pRasp, 30 }, { pGrowl, 25 }, { pGrowlType, 3 }, { pSub, 8 }, { pDead, 18 }, { pOrganic, 90 } }),
             mk ("Orc: Grunt",              { { pCreature, 7 }, { pPitch, -1 }, { pThroat, -2 }, { pRibcage, 38 }, { pRasp, 38 }, { pGrowl, 30 }, { pGrowlType, 1 }, { pSub, 10 } }),
             mk ("Orc: Warlord",            { { pCreature, 7 }, { pPitch, -8 }, { pThroat, -6 }, { pRibcage, 60 }, { pRasp, 30 }, { pGrowl, 38 }, { pGrowlType, 1 }, { pSub, 32 }, { pWeight, 40 }, { pTier, 1 } }),
             mk ("Troll: Cave Dweller",     { { pCreature, 7 }, { pPitch, -10 }, { pThroat, -9 }, { pRibcage, 70 }, { pRasp, 12 }, { pGrowl, 40 }, { pGrowlType, 3 }, { pSub, 40 }, { pWeight, 45 }, { pEnv, 1 }, { pSize, 2 } }),
             mk ("Giant: Mountain",         { { pCreature, 7 }, { pPitch, -4 }, { pThroat, -3 }, { pRibcage, 60 }, { pRasp, 8 }, { pSub, 45 }, { pWeight, 55 }, { pSize, 3 }, { pEnv, 4 }, { pEcho, 18 }, { pEchoTime, 520 }, { pEchoFb, 35 } }),
             // ---- Demons
             mk ("Demon: Lesser",           { { pCreature, 5 }, { pPitch, -2 }, { pThroat, 1 }, { pRibcage, 32 }, { pRasp, 38 }, { pGrowl, 22 }, { pGrowlType, 0 }, { pHarmony, 30 }, { pInterval, 0 }, { pWeight, 30 } }),
-            mk ("Demon: Pit Lord",         { { pCreature, 5 }, { pPitch, -5 }, { pThroat, 0 }, { pRibcage, 50 }, { pRasp, 38 }, { pGrowl, 35 }, { pGrowlType, 2 }, { pSub, 30 }, { pWeight, 40 }, { pSecond, 6 }, { pSecondPitch, -12 }, { pSecondLevel, 40 } }),
+            mk ("Demon: Pit Lord",         { { pCreature, 5 }, { pPitch, -9 }, { pThroat, -3 }, { pRibcage, 70 }, { pRasp, 38 }, { pGrowl, 35 }, { pGrowlType, 2 }, { pSub, 30 }, { pWeight, 40 }, { pSecond, 6 }, { pSecondPitch, -12 }, { pSecondLevel, 55 }, { pDead, 20 }, { pOrganic, 85 } }),
             mk ("Demon: Archdemon",        { { pCreature, 5 }, { pPitch, -4 }, { pThroat, -3 }, { pRibcage, 65 }, { pRasp, 30 }, { pGrowl, 30 }, { pGrowlType, 2 }, { pSub, 35 }, { pWeight, 50 }, { pSize, 3 }, { pTier, 2 }, { pDead, 25 }, { pEnv, 1 } }),
             mk ("Demon: Whispering Tempter", { { pCreature, 5 }, { pPitch, -3 }, { pThroat, -1 }, { pRibcage, 40 }, { pRasp, 5 }, { pDead, 40 }, { pMix, 85 }, { pEcho, 20 }, { pEchoTime, 450 }, { pEchoFb, 40 } }),
             mk ("Demon: Possessed Host",   { { pCreature, 5 }, { pPitch, 2 }, { pThroat, 1 }, { pRibcage, 30 }, { pRasp, 15 }, { pSecond, 6 }, { pSecondPitch, -12 }, { pSecondLevel, 55 }, { pPossess, 40 } }),
@@ -236,6 +242,7 @@ namespace lch
             case pLeveler: return "Rides your level before the creature hears it, so a quiet take and a loud one give the same creature (it also keeps the growl and the chest steady). Slow, so words keep their shape. 0 is off.";
             case pPolish: return "Clean-up: closes the gaps so room noise and breaths do not become monsters (it learns how noisy your room is), takes the hiss and fizz off the airy layers (Spirit, whispers, Hiss, Idle), softens Rot's bit crushing and the top of the wet voice. 0 is the old, noisier sound.";
             case pGlue: return "Glue compression on the creature, after the layers: pulls the loud syllables toward the quiet ones so the voice sits steady in a mix. 0 is off.";
+            case pOrganic: return "How alive the creature is. Every re-spoken pulse gets the small unevenness a real throat has (a fraction of a percent in its timing, a few percent in its level), the pitch wanders a little, and the sub is made mostly of your own voice dropped an octave instead of a clean sine. 0 is the old, steadier sound; 100 is rough and living.";
             case pWeight: return "Bass weight: a little body low down and harmonics on the bass, so the low voice is heard on small speakers too (it follows your level). 0 is off.";
             case pSlam: return "One control for intensity: it raises Squash, Punch and Crunch together and pushes the sound into the ceiling, so the creature hits like a wall. 0 is off. The ceiling still holds the top.";
             default: return "";

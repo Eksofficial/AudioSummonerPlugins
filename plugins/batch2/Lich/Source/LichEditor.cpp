@@ -853,6 +853,7 @@ namespace
             mixY = y + nh + 12;
             mixRows[0] = std::make_unique<Row> (p, pWeight, "Weight");
             mixRows[1] = std::make_unique<Row> (p, pGlue, "Glue");
+            mixRows[2] = std::make_unique<Row> (p, pOrganic, "Organic");
             int my = mixY + 22;
             for (auto& r : mixRows) { r->setBounds (14, my, 272, 22); addAndMakeVisible (*r); my += 26; }
             // 1.13: the Matterize-style slam stage
@@ -876,7 +877,7 @@ namespace
             g.setColour (skc::brass);
             g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
             g.drawText ("LISTENING & RENDERING", 14, 8, 272, 16, juce::Justification::centredLeft, false);
-            g.drawText ("MIX-READY", 14, mixY, 272, 16, juce::Justification::centredLeft, false);
+            g.drawText ("MIX-READY AND ALIVE", 14, mixY, 272, 16, juce::Justification::centredLeft, false);
             g.drawText ("SLAM (OFF BY DEFAULT)", 14, slamY, 272, 16, juce::Justification::centredLeft, false);
         }
 
@@ -896,7 +897,7 @@ namespace
         std::unique_ptr<sk::ui::TextButton> reroll;
         sk::ui::Note latency;
         std::array<std::unique_ptr<Row>, 4> slamRows;
-        std::array<std::unique_ptr<Row>, 2> mixRows;
+        std::array<std::unique_ptr<Row>, 3> mixRows;
         int slamY = 200, mixY = 180;
     };
 

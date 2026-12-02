@@ -556,6 +556,7 @@ namespace lch
             sizeIdx  = std::max (0, std::min (3, (int) std::lround (v[pSize])));
             tier     = std::max (0, std::min (2, (int) std::lround (v[pTier])));
             vary     = v[pVary] / 100.0;
+            organic  = v[pOrganic] / 100.0;
             bark = 0; barkAmt = 0.0;   // (1.13: Bark was removed; the gesture code below stays dormant)
             creatureAmt = v[pCreatureAmt] / 100.0; clarity = v[pClarity] / 100.0;
             slam.set (v[pSquash] / 100.0, v[pPunch] / 100.0, v[pCrunch] / 100.0, v[pSlam] / 100.0);
@@ -809,7 +810,8 @@ namespace lch
                 if (subPh >= 1.0) subPh -= 1.0;
                 const double s1 = sk::sin01 (subPh);
                 const double syn = (s1 + 0.18 * sk::sin01 (2.0 * subPh)) * vl * 1.6;
-                const double sb = sh + (syn - sh) * voicedS;
+                const double sb = sh + (syn - sh) * voicedS * (1.0 - 0.8 * organic);   // organic: the sub is mostly your own voice, an octave down
+                subWob += (rng.bip() * 0.02 - subWob) * 0.0004; subPh += subHz / sr * organic * subWob;   // and its pitch wanders a little
                 v += std::tanh (sb * 3.0) * subAmt * 0.75;
             }
             else vSub2.sleep();
@@ -1179,6 +1181,9 @@ namespace lch
                     case 3:  vMain.jitter = 0.20 * growlE; vMain.shimmer = 0.20 * growlE; break;
                     default: break;
                 }
+
+            // organic (2.0.0): the small unevenness of a real throat on every pulse
+            if (organic > 0.0) { vMain.jitter = std::max (vMain.jitter, 0.09 * organic); vMain.shimmer = std::max (vMain.shimmer, 0.14 * organic); }
 
             // rot creeps in while you play
             if (decay == 0) rotRamp = 1.0;
@@ -1574,6 +1579,7 @@ namespace lch
         double hex = 0, hexHz = 90, echoAmt = 0, echoD = 18000, echoFb = 0.4, echoTail = 0, vibDepth = 0, hexPh = 0, chPh = 0;
         bool snap = true, inputVoice = true, voicedNow = false, tracking = true, trackingPrev = true;
         // game: takes, barks, size and tier, place, idle
+        double organic = 0.0, subWob = 0.0;
         double vary = 0, barkAmt = 0.7, tDist = 0, distS = 0, idleLvl = 0.5, envSend = 1.0, envMain = 0.0, silentT = 10.0, idleG = 0;
         int bark = 0, sizeIdx = 1, tier = 0, roomIdx = 0, idleType = 0;
         double varPitch = 0, varThroat = 0, varGrowl = 0;
