@@ -18,7 +18,8 @@ namespace vsl
         pHeat, pHeatStyle, pSizzle, pStorm, pMix, pOutput, pCeiling, pListen,
         pTake,   // 1.5: the master Remove <-> Add
         pZSplash, pZPool = pZSplash + 3,   // 2.0.0 (Shroom folded in): each zone's own Splash and Pool, added to the master ones
-        kNumParams = pZPool + 3
+        pPush = pZPool + 3, pClip,   // 2.1.0 (like Matterize): gain into the squash and the ceiling, and a soft clip at the ceiling
+        kNumParams = pClip + 1
     };
 
     // UI events (Dsp::event)
@@ -88,6 +89,8 @@ namespace vsl
         sk::cont   ("take",      "Remove / Add", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("zsplash1",  "Zone 1 Splash", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"), sk::cont ("zsplash2", "Zone 2 Splash", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"), sk::cont ("zsplash3", "Zone 3 Splash", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("zpool1",    "Zone 1 Pool", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"), sk::cont ("zpool2", "Zone 2 Pool", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"), sk::cont ("zpool3", "Zone 3 Pool", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("push",      "Push",        0.0f, 30.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("clip",      "Clip",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -124,6 +127,10 @@ namespace vsl
             { "Big: Small Sound Bigger", { { pAmount, 0 }, { pLoudness, 100 }, { pLiquid, 2 }, { pHeat, 70 }, { pHeatStyle, 2 }, { pSizzle, 50 }, { pCeiling, -1 }, { pOutput, -2.4f } } },
             // per zone (Shroom folded in): the front and the tail of each hit, one third of the spectrum at a time
             { "Zones: Kick Thump, Snare Snap", { { pAmount, 0 }, { pZSplash, 80 }, { pZSplash + 1, 30 }, { pZSplash + 2, 100 }, { pZPool, -60 }, { pZPool + 2, -100 }, { pOutput, 0 } } },
+            { "Loud: Wall", { { pAmount, 0 }, { pPush, 24 }, { pClip, 70 }, { pLoudness, 100 }, { pSquash, 80 }, { pDynThresh, -36 }, { pHeat, 30 }, { pLiquid, 3 }, { pCeiling, -1 }, { pOutput, 10.8f } } },
+            { "Loud: Clipped Hit", { { pAmount, 0 }, { pPush, 12 }, { pClip, 100 }, { pSplash, 60 }, { pSquash, 40 }, { pDynThresh, -30 }, { pLiquid, 3 }, { pCeiling, -1 }, { pOutput, 10.0f } } },
+            { "Morph: Breathing EQ", { { pAmount, -70 }, { pFocus, 20 }, { pRange, 24 }, { pSpeed, 80 }, { pLiquid, 3 }, { pOutput, 5.6f } } },
+            { "Morph: Chasing Peaks", { { pAmount, 90 }, { pFocus, 85 }, { pThreshold, 1 }, { pRange, 30 }, { pSpeed, 100 }, { pLiquid, 3 }, { pOutput, -17.0f } } },
             { "Zones: Long Low, Dry Top",     { { pAmount, 0 }, { pZPool, 100 }, { pZPool + 1, 0 }, { pZPool + 2, -100 }, { pZSplash + 2, 40 }, { pOutput, 0 } } },
             { "Take Away", { { pAmount, 0 }, { pTake, -100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 0.5f }, { pRange, 36 }, { pOutput, 12.8f } } },
             { "Give Life", { { pAmount, 0 }, { pTake, 100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 0.5f }, { pRange, 36 }, { pOutput, -16.6f } } },
@@ -166,6 +173,8 @@ namespace vsl
             case pStorm: return "One knob to push everything: more tone, more squash, more loudness, more heat, a faster and wilder tank, and the sound's changes whip up waves on the surface. 0 does nothing.";
             case pMix: return "Dry to processed.";
             case pOutput: return "Output level.";
+            case pPush: return "Gain into the squash and the ceiling, after the tone and before the zones, as on Matterize: the sound gets much louder, the squash grabs harder and the ceiling holds the top. Output is not turned down for you.";
+            case pClip: return "A soft clip at the ceiling before the limiter: rounds the peaks off so the limiter has less to do and the sound stays loud and dense.";
             case pCeiling: return "The highest the output may go: a look-ahead limiter (8 ms, true peak, slow release) that holds loud bass without pops. Adds 8 ms of latency, which the host compensates.";
             case pListen: return "Plays only what Vessel adds or removes (processed minus original).";
             case pTake: return "One control for the direction: left REMOVES (tames loud bands, drains quiet debris, a little squash), right ADDS (emphasizes what stands out, lifts quiet bands, adds loudness and air). 0 is neutral. It works on top of the other controls.";

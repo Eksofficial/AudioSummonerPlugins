@@ -260,6 +260,8 @@ namespace vslaudit
         const std::string s (n);
         if (s == "Loud: Slam") return 3.0;
         if (s == "Loud: Safe") return 2.0;
+        if (s == "Loud: Wall") return 6.0;
+        if (s == "Loud: Clipped Hit") return 5.0;
         if (s == "Big: Nice") return 3.0;
         if (s == "Big: Push") return 5.0;
         if (s == "Big: Stress") return 8.0;

@@ -104,11 +104,11 @@ namespace
         explicit ExtrasPanel (VesselProcessor& p)
             : zs { { p, pZSplash, "Zone 1 Splash" }, { p, pZSplash + 1, "Zone 2 Splash" }, { p, pZSplash + 2, "Zone 3 Splash" } },
               zp { { p, pZPool, "Zone 1 Pool" }, { p, pZPool + 1, "Zone 2 Pool" }, { p, pZPool + 2, "Zone 3 Pool" } },
-              walls (p, pWalls, kParams[pWalls].name), wallHeight (p, pWallHeight, kParams[pWallHeight].name),
+              mix (p, pMix, kParams[pMix].name), clip (p, pClip, kParams[pClip].name), walls (p, pWalls, kParams[pWalls].name), wallHeight (p, pWallHeight, kParams[pWallHeight].name),
               wallLeak (p, pWallLeak, kParams[pWallLeak].name), lock (p, p.lockParam(), "Lock Randomness")
         {
             for (juce::Component* c : all()) addAndMakeVisible (c);
-            setSize (340, 10 + 26 * 10 + 10);
+            setSize (340, 10 + 26 * 12 + 10);
         }
         void resized() override
         {
@@ -118,8 +118,9 @@ namespace
         void paint (juce::Graphics& g) override { g.fillAll (skc::bg); }
 
     private:
-        std::array<juce::Component*, 10> all() { return { &zs[0], &zs[1], &zs[2], &zp[0], &zp[1], &zp[2], &walls, &wallHeight, &wallLeak, &lock }; }
+        std::array<juce::Component*, 12> all() { return { &zs[0], &zs[1], &zs[2], &zp[0], &zp[1], &zp[2], &mix, &clip, &walls, &wallHeight, &wallLeak, &lock }; }
         sk::ui::Row zs[3], zp[3];
+        sk::ui::Row mix, clip;
         sk::ui::ToggleRow walls;
         sk::ui::Row wallHeight, wallLeak;
         sk::ui::ToggleRow lock;
@@ -430,7 +431,7 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     }
     {
         auto gear = std::make_unique<GearButton>();
-        gear->setTooltip ("More: the walls (on / off, height, leak) and lock randomness.");
+        gear->setTooltip ("More: Mix, Clip, the walls (on / off, height, leak) and lock randomness.");
         gear->onClick = [this] { openExtras(); };
         gearButton = plate (std::move (gear), { 820, 173, 24, 24 });
     }
@@ -481,7 +482,7 @@ VesselEditor::VesselEditor (VesselProcessor& p)
     choices (0, pHeatStyle, 3, 24);
     row (0, pSizzle, kParams[pSizzle].name);
     row (0, pStorm, kParams[pStorm].name);
-    row (0, pMix, kParams[pMix].name);
+    row (0, pPush, kParams[pPush].name);
     row (0, pOutput, kParams[pOutput].name);
 
     finish();

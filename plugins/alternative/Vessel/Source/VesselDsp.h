@@ -127,6 +127,7 @@ namespace vsl
             {   // Storm (1.6): it pushes, it does not only drain. More Storm strengthens a positive Amount and eases a negative one (the rest is the pour below)
                 const double base = (prm[pAmount] + 85.0 * K) * 0.01;
                 amount = clampd (base > 0.0 ? base * (1.0 + 1.5 * S) : base * (1.0 - 0.5 * S), -1.0, 1.0);
+                amount = (amount < 0.0 ? -1.0 : 1.0) * std::pow (std::abs (amount), 0.7);   // 2.1.0: a steeper start, so -40 % moves a hump by several dB, not one
             }
             focus = prm[pFocus] * 0.01; thr = prm[pThreshold];
             range = prm[pRange] + 6.0 * S;
@@ -157,6 +158,7 @@ namespace vsl
             outGain = std::pow (10.0, prm[pOutput] / 20.0);
             ceilLin = std::pow (10.0, prm[pCeiling] / 20.0);
             ceilDb = prm[pCeiling];
+            pushT = std::pow (10.0, prm[pPush] / 20.0); clipT = prm[pClip] * 0.01;
 
             const double c1 = prm[pCross1], c2 = std::max ((double) prm[pCross2], c1 * 1.5);
             tgtC1 = c1; tgtC2 = c2;
@@ -208,6 +210,7 @@ namespace vsl
             else if (holdCnt > 0) --holdCnt;                                                 // 3 ms of silence while the new filters settle
             else if (toneFade < 1.0) toneFade = std::min (1.0, toneFade + fadeUp);
             // Output, Mix, Hear Change and Ceiling follow their targets over 10 ms (a jump from the host would click)
+            pushS += (pushT - pushS) * smC; clipS += (clipT - clipS) * smC;
             outS += (outGain - outS) * smC; mixS += (mixT - mixS) * smC; lisS += ((listen ? 1.0 : 0.0) - lisS) * smC; ceilS += (ceilLin - ceilS) * smC;
             limiter.setCeiling (ceilS);
 
@@ -225,6 +228,8 @@ namespace vsl
             // a band that has never moved is an exact pass-through (coefficients of 0 dB, states still zero): skip it. With the tank flat
             // (Amount, Remove / Add and Storm at 0) that is every band; one that has moved keeps running, whatever it settles at.
             for (int b = 0; b < B; ++b) if (lastDb[b] != 0.0) { tL = eqL[b].process (tL); tR = eqR[b].process (tR); }
+
+            if (pushS != 1.0) { tL *= pushS; tR *= pushS; }   // Push (2.1.0): gain into the zones and the ceiling
 
             // --- Dynamics
             dynMix += (dynTarget - dynMix) * dynK;
@@ -275,6 +280,13 @@ namespace vsl
                 dynWasOn = true;
             }
             else if (dynWasOn) { clearDyn(); splitL.reset(); splitR.reset(); dynWasOn = false; }
+
+            if (clipS > 1.0e-4)   // Clip (2.1.0): a soft clip at the ceiling, before the limiter
+            {
+                const double c = std::max (ceilS, 0.05), k = 1.0 / 0.7615941559557649;
+                const double a = c * k * std::tanh (yL / c), b = c * k * std::tanh (yR / c);
+                yL += clipS * (a - yL); yR += clipS * (b - yR);
+            }
 
             // --- mix, then the bass-safe limiter at the ceiling (8 ms look-ahead, true peak, slow release: loud bass is not modulated into pops)
             double oL = inL + (yL - inL) * mixS, oR = inR + (yR - inR) * mixS;
@@ -605,7 +617,7 @@ namespace vsl
         double zSplash[3] = {}, zPool[3] = {};
         double loud = 0, squash = 0, heat = 0, splash = 0, pool = 0, hush = 0, thrDyn = -18, ratio = 1;
         double gaG = 0.04, grG = 0.001, opK = 0.02, clK = 0.0004;
-        double pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
+        double pushT = 1.0, pushS = 1.0, clipT = 0.0, clipS = 0.0, pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
         double fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wRel = 40, zeta = 0.85;
         bool dynWasOn = false, poisoned = false, haveParams = false;
         double pkL = 0.0, pkR = 0.0, meterFall = 0.99995;   // the output meter
