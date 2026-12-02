@@ -65,7 +65,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reaver | 1.11.12 |
 | | | Revenant | 1.9.3 |
 | | | Slumber | 0.14.12 |
-| | | Canopy | 1.11.1 |
+| | | Canopy | 1.13.0 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -131,6 +131,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Rites: the rune ring** replaces the meter embers: 24 carved runes all round the circle wake clockwise from the top as the output gets louder, the leading rune burns brightest, the sleeping ones flicker (`SkRite.h`, `drawRuneGlyph`). Every Rite plugin bumped MINOR (Aether, Loot, Hallmark, Congregation, Corruption, Grindstone, Ono, Ouroboros, Penrose, Tongues, Bell of Silence, Horizon, Plate, Quarrel, Reach, Rift, Shroom, Starchaser, Tumbler, Undercroft, Revenant).
 - **Apothecary 1.7.0:** the welcome screen, the MODE button and Track mode are removed; it is always the Bus doctor. Old sessions open as Bus.
 - **Exorcist 2.0.0:** a **Strength** dial (50 to 200 %, default 140 %) scales every remover; two SFX voice types (SFX hits, SFX beds: no de-ess, no breaths, a rumble guard, clicks found with a high bar on hits), three SFX presets. Tests: 111 checks.
+- **Canopy 1.13.0 (2026-12-02):** the window is laid out like Changeling (the wide Hand on a moss-green card): the band display with its three draggable nodes in the middle of the plate, the Source list and the eight speaker lights on its left, six dials on its right (Centre, Surround, Room, Bass, Depth, Level) and four cards of sliders under it. Engine and parameters unchanged; the old rings window is gone. Drawn on Linux, not used with a mouse.
 - **Canopy 1.12.0:** the branch's rings window is merged, in the slate look of Apothecary and Pan71 (flat slate ground, panels and thin borders), with moss, amber and soft red kept as the accents.
 - **Castbound 1.17.0:** with your own sound loaded nothing is generated: the whoosh, the trail's air, the impact's body sine and its crack are only for the built-in spark.
 - **Cataclysm 2.1.0:** a Sub Shape choice (Classic, Sine, Triangle, Saw, Square, Pulse; locked to the divider's own cycle); the main page has a big dial per card and one slider, the rest on a FINE page. New test: 246 runs of presets, sub shapes and octaves, never above the ceiling, the added sound 42 dB cleaner above 700 Hz than below 300 Hz, no steps; the band above 1.5 kHz stays within 1.2 dB of the input.
