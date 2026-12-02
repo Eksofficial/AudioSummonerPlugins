@@ -80,6 +80,10 @@ on:
         description: 'Also build Linux'
         type: boolean
         default: false
+      biome:
+        description: 'Biome'
+        type: boolean
+        default: false
 
 jobs:
   conflux:
@@ -210,3 +214,10 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
+  biome:
+    if: ${{ inputs.biome }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Biome
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}

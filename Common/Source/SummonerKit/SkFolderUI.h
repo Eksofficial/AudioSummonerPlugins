@@ -46,6 +46,7 @@ namespace sk::ui
         ~FolderPicker() override { stopTimer(); worker.reset(); }
 
         std::function<void()> onChanged;   // after sounds were loaded (repaint the bank)
+        std::function<std::vector<sk::folder::Target>()> targetsFn;   // opt-in: the targets as they are when you click (Biome: each layer's category is a setting)
 
         void resized() override
         {
@@ -147,7 +148,7 @@ namespace sk::ui
 
             std::vector<bool> freeSlot, fromFolder;
             readSlots (freeSlot, fromFolder);
-            auto tg = targets;
+            auto tg = targetsFn ? targetsFn() : targets;
             const double maxSec = maxSeconds;
             const uint32_t sd = seed;
             worker.reset();
@@ -209,7 +210,7 @@ namespace sk::ui
             startTimerHz (8);
             std::vector<bool> freeSlot, fromFolder;
             readSlots (freeSlot, fromFolder);
-            auto tg = targets;
+            auto tg = targetsFn ? targetsFn() : targets;
             const double maxSec = maxSeconds;
             worker.reset();
             worker = std::make_unique<Worker> ([c, tg, freeSlot, fromFolder, maxSec, useSeed, avoid = usedPaths,

@@ -45,7 +45,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch2/Lich/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch2/Portal/plugin.cmake)
 
 # Batch III
-include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch3/Legion/plugin.cmake)
 
 # Batch IV
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/batch4/Liturgy/plugin.cmake)
@@ -110,6 +109,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Cataclysm/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Orbit/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Delve/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Conflagration/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Biome/plugin.cmake)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Puppeteer/plugin.cmake)
 

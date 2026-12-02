@@ -16,10 +16,6 @@ on:
         description: '2. Hollow'
         type: boolean
         default: false
-      legion:
-        description: '3. Legion'
-        type: boolean
-        default: false
       masonry:
         description: '4. Masonry'
         type: boolean
@@ -103,14 +99,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Hollow
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  legion:
-    if: ${{ inputs.legion }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Legion
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

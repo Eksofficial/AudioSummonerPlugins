@@ -88,6 +88,10 @@ on:
         description: 'Also build Linux'
         type: boolean
         default: false
+      biome:
+        description: '82. Biome'
+        type: boolean
+        default: false
 
 jobs:
   wayfarer:
@@ -231,5 +235,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Nimbus
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  biome:
+    if: ${{ inputs.biome }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Biome
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

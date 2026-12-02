@@ -106,6 +106,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### 2026-12-02 (second batch): Farcall 3.0.0 and Biome 1.0.0 (Legion retired) (engine tested offline, windows drawn on Linux; not heard)
+- **Farcall 3.0.0:** rebuilt as a Rite with a new workflow. The disc is the field seen from above: you in the middle, rings in metres (the Range dial), the source a puck you drag out; what stands between you (wall, corner, water, glass, pipe) is drawn on the line; rings travel from the puck to you as it plays. Eight PLACES under the disc (Open Air, Forest, Canyon, Wall, Corner, Underwater, Crypt, Cave) set the space, barrier and haunting in one click. Seven dials (Distance, Range, Air, Room, Amount, Speed, Motion) and GO; everything else in the gear. The engine and the parameters are unchanged, so sessions and presets load as before. Not done: renders of a set of takes from the window (the processor still keeps them).
+- **Biome 1.0.0 (new, `alternative`, free), replacing Legion:** see `docs/BIOME.md`. Six layers of one-shots by category placed in 3D, two beds, an Environment, a plate that shows what is sounding. Legion is in `retired/`. `SkFolderUI.h` gets the opt-in `targetsFn`.
+
 ### 2026-12-02 feedback round: retirements, folds, Rite rune ring (tested offline on synthetic sound; windows drawn on Linux; not heard)
 - **Retired** (moved to `retired/`, out of CMake and every workflow): Augur, Fracture, Gauntlet, Leviathan (it had been brought back in 2026-11-17), and, folded into other plugins, Aeolus, Gallows and Dwindling. Leyline stays (Herald and Leyline were judged close, but kept).
 - **Reckoner 1.5.0 (Aeolus folded in): Gale.** The EQ morphs from its Calm curve (the six node gains) to a Gale curve (six new Gale gains) as the sound gets loud (Gale amount, Calm Level, Gale Level, Gust; page 2). Gale 0 is bit for bit the old sound. Four presets ("Gale: ..."). `tests/t_gale.cpp`.

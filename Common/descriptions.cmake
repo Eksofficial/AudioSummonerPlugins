@@ -17,7 +17,6 @@ set(SUMMONER_DESC_Castbound "One sound becomes a whole spell effect, rendered to
 set(SUMMONER_DESC_Loot "Any short sound becomes a game loot, coin or level-up jingle")
 set(SUMMONER_DESC_Lich "Undead and monster voice designer: ghoul, wraith, demon, dragon")
 set(SUMMONER_DESC_Portal "3D panner that carries a sound from our world into another realm")
-set(SUMMONER_DESC_Legion "An army on the march around you, built from your own sounds")
 set(SUMMONER_DESC_Bonecrawl "A tiny dungeon crawl where the gear you find is the effect")
 set(SUMMONER_DESC_Bramble "Bush and foliage foley from thousands of tiny leaf contacts")
 set(SUMMONER_DESC_Gnomicide "A horde of tiny gnomes made of your sound")
@@ -75,3 +74,4 @@ set(SUMMONER_DESC_Harbinger "Rise-and-impact designer: build, pre-hit gap, hit a
 set(SUMMONER_DESC_Conjure "Sound-effects instrument for game audio: layered one-shots and loops with seeded variation, RTPC lanes, switches and batch render")
 set(SUMMONER_DESC_Scribe "Names sound files the UCS way: renamed copies of your WAVs, or a recording of what passes through, with the category searched from the official list")
 set(SUMMONER_DESC_Nimbus "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a pitch Quantize. Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.")
+set(SUMMONER_DESC_Biome "An ambience made only of your own sounds: six layers of one-shots scattered round you in 3D, by category, and two beds, in stereo, binaural, 5.1 or 7.1")

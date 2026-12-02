@@ -1,0 +1,138 @@
+#pragma once
+
+// Biome parameter table and presets. Biome makes an ambience of your own sounds: six layers of one-shots (birds, insects, water...)
+// scattered round you in 3D, and two beds under them. You choose a Category for each layer, point it at a folder, and the sounds
+// that fit are loaded. Nothing is generated.
+
+#include "SkParams.h"
+#include "SkFolder.h"
+#include <vector>
+
+namespace bio
+{
+    constexpr int kSpots = 6, kBeds = 2, kSpotSlots = 4, kBedSlots = 2;
+    constexpr int kSlots = kSpots * kSpotSlots + kBeds * kBedSlots;      // 28
+    constexpr double kSlotSeconds = 8.0;
+    constexpr int spotFirst (int l) { return l * kSpotSlots; }
+    constexpr int bedFirst (int b) { return kSpots * kSpotSlots + b * kBedSlots; }
+
+    enum ParamIndex
+    {
+        pCat0 = 0,                                  // + layer: the category (what the folder pick looks for)
+        pLvl0 = pCat0 + kSpots,                     // + layer: level (dB)
+        pDen0 = pLvl0 + kSpots,                     // + layer: events a minute
+        pRng0 = pDen0 + kSpots,                     // + layer: how far it may be (m)
+        pPit0 = pRng0 + kSpots,                     // + layer: pitch spread (%)
+        pBCat0 = pPit0 + kSpots,                    // + bed
+        pBLvl0 = pBCat0 + kBeds,
+        pBWide0 = pBLvl0 + kBeds,
+        pEnv = pBWide0 + kBeds, pRoom, pAir, pVariation, pActivity, pHeight,
+        pLevel, pCeiling,
+        kNumParams
+    };
+
+    enum Category { cBirds = 0, cInsects, cFrogs, cAnimals, cWind, cWater, cRain, cFoliage, cSteps, cCreaks, cMetal, cVoices, cFire, cMachines, cBells, cImpacts, kCategories };
+    inline const char* const kCategoryNames[kCategories] = { "Birds", "Insects", "Frogs, Night", "Animals", "Wind", "Water", "Rain", "Foliage",
+                                                             "Footsteps", "Creaks", "Metal", "Voices", "Fire", "Machines", "Bells", "Impacts" };
+    inline const char* const kEnvNames[] = { "Open Field", "Forest", "Canyon", "Cave", "Hall", "Swamp", "Streets" };
+    // reverb size, decay (s), damping (Hz) per environment
+    inline constexpr double kEnvSize[7] = { 0.7, 0.85, 1.8, 1.6, 1.4, 0.9, 1.2 };
+    inline constexpr double kEnvDecay[7] = { 0.8, 1.5, 3.5, 4.0, 2.6, 1.9, 2.2 };
+    inline constexpr double kEnvDamp[7] = { 6500.0, 4500.0, 5500.0, 3500.0, 5000.0, 3000.0, 5500.0 };
+
+    // What the folder pick looks for in each category (words in file and folder names, and UCS CatIDs; first guesses from memory of the UCS list).
+    inline sk::folder::Target categoryTarget (int cat, int firstSlot, int count, bool bed)
+    {
+        using sk::folder::Prof;
+        struct C { const char* kw; const char* avoid; const char* ucs; };
+        static const C c[kCategories] = {
+            { "bird,birds,crow,raven,owl,sparrow,songbird,chirp,tweet,seagull,gull,robin,finch,dove,hawk,eagle", "", "BIRDSong,BIRDMisc,BIRDCrow,BIRDFowl,BIRDRapt,BIRDSea,AMBBird" },
+            { "insect,insects,cricket,crickets,cicada,bee,fly,mosquito,grasshopper,locust,buzz,bug", "", "ANMLInsc,AMBInsc,INSCBuzz,INSCMisc" },
+            { "frog,frogs,toad,night,owl,swamp,peeper,croak", "", "ANMLAmph,AMBSwmp,AMBNite,ANMLFrog" },
+            { "animal,deer,wolf,fox,dog,cow,sheep,goat,horse,pig,cat,howl,bark,growl,bear,boar", "", "ANMLMisc,ANMLWild,ANMLFarm,ANMLDog,ANMLWdog,ANMLCat,ANMLHors,ANMLRdnt,ANMLBat" },
+            { "wind,gust,breeze,air,howl,whistle,draft", "voice,speech", "WIND,WINDGust,WINDTurb,WINDTonl,WINDVege,WINDInt,WINDDsgn,AMBAir" },
+            { "water,drip,drips,drop,splash,stream,brook,river,creek,pour,bubble,trickle,pond,lake,wave,waves", "", "WATRDrip,WATRSplsh,WATRFlow,WATRBubl,WATRPour,WATRMisc,WATRStrm,WATRRiv,AMBLake,AMBSea" },
+            { "rain,drizzle,storm,thunder,lightning,downpour,shower,hail", "", "WEATRain,WEATThdr,WEATStrm,WEATMisc,RAIN,THUN" },
+            { "leaf,leaves,foliage,branch,branches,twig,rustle,grass,bush,tree,forest,crunch", "", "FOLYFoli,PLNTLeaf,PLNTBrnch,PLNTGrass,FOLYGrass,FOLYVege,AMBForst" },
+            { "step,steps,footstep,footsteps,walk,boot,gravel,mud,snow,stride", "", "FEETHmn,FEETMisc,FOLYFeet,MOVEHmn" },
+            { "creak,creaks,wood,wooden,door,hinge,plank,beam,floor,rope,timber,groan", "", "WOODCreak,WOODMisc,WOODImpt,DOORCreak,DOORWood,DOORAntq,ROPEMvmt,WOODBrk" },
+            { "metal,chain,chains,iron,clank,clink,rattle,scrape,anvil,gate,steel", "", "METLCreak,METLClank,METLMisc,METLImpt,METLHndl,CHAINMvmt,CHAINHndl,METLRatl,GATEMetl" },
+            { "voice,voices,distant,murmur,crowd,walla,shout,call,cheer,chant,speech", "", "CRWDWalla,CRWDQuiet,CRWDConv,CRWDCheer,CRWDMisc,VOXMisc,VOXShout,VOXMurm" },
+            { "fire,campfire,crackle,flame,burn,bonfire,embers,torch,fireplace", "", "FIREBurn,FIRECrkl,FIREMisc,FIRETrch,FIREIgn" },
+            { "machine,machinery,engine,motor,fan,hum,generator,gear,gears,mechanical,drone,factory", "", "MACHMisc,MACHEngn,MOTRMisc,MOTRElec,ENGNMisc,AMBFact,MACHGear,MACHMtr" },
+            { "bell,bells,chime,chimes,gong,toll,wind chime,carillon,ring", "", "BELLMisc,BELLChrc,BELLTolls,BELLHand,CHIMES,GONGMisc,METLBell" },
+            { "impact,hit,thud,thump,bang,slam,crash,boom,drop,knock,rock,stone,rumble", "", "IMPTMisc,IMPTMetl,IMPTWood,IMPTStne,IMPTHvy,EXPLMisc,STONImpt,STONRock,ROCKImpt" },
+        };
+        const C& k = c[cat];
+        sk::folder::Category cc { kCategoryNames[cat], k.kw, k.avoid, bed ? Prof().sec (2) : Prof().sec (0.05f, 7), k.ucs };
+        return { firstSlot, count, cc };
+    }
+
+    inline const sk::ParamInfo kParams[kNumParams] =
+    {
+        sk::choice ("cat1", "Layer 1 Category", kCategoryNames, cBirds), sk::choice ("cat2", "Layer 2 Category", kCategoryNames, cInsects), sk::choice ("cat3", "Layer 3 Category", kCategoryNames, cAnimals),
+        sk::choice ("cat4", "Layer 4 Category", kCategoryNames, cFoliage), sk::choice ("cat5", "Layer 5 Category", kCategoryNames, cWater), sk::choice ("cat6", "Layer 6 Category", kCategoryNames, cCreaks),
+        sk::cont ("lvl1", "Layer 1 Level", -36.0f, 6.0f, 0.1f, 0.0f, 1, "dB"), sk::cont ("lvl2", "Layer 2 Level", -36.0f, 6.0f, 0.1f, -3.0f, 1, "dB"), sk::cont ("lvl3", "Layer 3 Level", -36.0f, 6.0f, 0.1f, -3.0f, 1, "dB"),
+        sk::cont ("lvl4", "Layer 4 Level", -36.0f, 6.0f, 0.1f, -6.0f, 1, "dB"), sk::cont ("lvl5", "Layer 5 Level", -36.0f, 6.0f, 0.1f, -3.0f, 1, "dB"), sk::cont ("lvl6", "Layer 6 Level", -36.0f, 6.0f, 0.1f, -6.0f, 1, "dB"),
+        sk::cont ("den1", "Layer 1 Density", 0.0f, 120.0f, 0.5f, 14.0f, 1, "/min", 20.0f), sk::cont ("den2", "Layer 2 Density", 0.0f, 120.0f, 0.5f, 20.0f, 1, "/min", 20.0f), sk::cont ("den3", "Layer 3 Density", 0.0f, 120.0f, 0.5f, 5.0f, 1, "/min", 20.0f),
+        sk::cont ("den4", "Layer 4 Density", 0.0f, 120.0f, 0.5f, 10.0f, 1, "/min", 20.0f), sk::cont ("den5", "Layer 5 Density", 0.0f, 120.0f, 0.5f, 8.0f, 1, "/min", 20.0f), sk::cont ("den6", "Layer 6 Density", 0.0f, 120.0f, 0.5f, 4.0f, 1, "/min", 20.0f),
+        sk::cont ("rng1", "Layer 1 Range", 3.0f, 250.0f, 1.0f, 60.0f, 0, "m", 50.0f), sk::cont ("rng2", "Layer 2 Range", 3.0f, 250.0f, 1.0f, 25.0f, 0, "m", 50.0f), sk::cont ("rng3", "Layer 3 Range", 3.0f, 250.0f, 1.0f, 90.0f, 0, "m", 50.0f),
+        sk::cont ("rng4", "Layer 4 Range", 3.0f, 250.0f, 1.0f, 15.0f, 0, "m", 50.0f), sk::cont ("rng5", "Layer 5 Range", 3.0f, 250.0f, 1.0f, 20.0f, 0, "m", 50.0f), sk::cont ("rng6", "Layer 6 Range", 3.0f, 250.0f, 1.0f, 30.0f, 0, "m", 50.0f),
+        sk::cont ("pit1", "Layer 1 Pitch Spread", 0.0f, 100.0f, 1.0f, 35.0f, 0, "%"), sk::cont ("pit2", "Layer 2 Pitch Spread", 0.0f, 100.0f, 1.0f, 35.0f, 0, "%"), sk::cont ("pit3", "Layer 3 Pitch Spread", 0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
+        sk::cont ("pit4", "Layer 4 Pitch Spread", 0.0f, 100.0f, 1.0f, 35.0f, 0, "%"), sk::cont ("pit5", "Layer 5 Pitch Spread", 0.0f, 100.0f, 1.0f, 35.0f, 0, "%"), sk::cont ("pit6", "Layer 6 Pitch Spread", 0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
+        sk::choice ("bcat1", "Bed 1 Category", kCategoryNames, cWind), sk::choice ("bcat2", "Bed 2 Category", kCategoryNames, cRain),
+        sk::cont ("blvl1", "Bed 1 Level", -48.0f, 0.0f, 0.1f, -14.0f, 1, "dB"), sk::cont ("blvl2", "Bed 2 Level", -48.0f, 0.0f, 0.1f, -48.0f, 1, "dB"),
+        sk::cont ("bwide1", "Bed 1 Width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("bwide2", "Bed 2 Width", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::choice ("env", "Environment", kEnvNames, 0),
+        sk::cont ("room", "Room", 0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
+        sk::cont ("air", "Air", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont ("variation", "Variation", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont ("activity", "Activity", 0.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("height", "Height", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont ("level", "Level", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont ("ceiling", "Ceiling", -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+    };
+
+    inline std::vector<sk::Preset> makePresets()
+    {
+        using V = std::vector<std::pair<int, float>>;
+        std::vector<sk::Preset> ps;
+        auto add = [&] (const char* name, V v) { ps.push_back ({ name, v }); };
+        add ("Biome", {});
+        add ("Morning Forest",  { { pEnv, 1 }, { pDen0 + 0, 30 }, { pDen0 + 1, 8 }, { pDen0 + 3, 14 }, { pRng0 + 0, 80 }, { pBLvl0, -18 }, { pRoom, 45 } });
+        add ("Night Swamp",     { { pCat0 + 0, cFrogs }, { pCat0 + 1, cInsects }, { pCat0 + 2, cAnimals }, { pEnv, 5 }, { pDen0 + 0, 40 }, { pDen0 + 1, 50 }, { pDen0 + 2, 3 }, { pBCat0, cInsects }, { pBLvl0, -16 }, { pAir, 65 }, { pRoom, 50 } });
+        add ("Mountain Wind",   { { pEnv, 2 }, { pBCat0, cWind }, { pBLvl0, -8 }, { pBLvl0 + 1, -48 }, { pDen0 + 0, 4 }, { pRng0 + 0, 150 }, { pRoom, 55 }, { pAir, 70 } });
+        add ("Cave Drips",      { { pCat0 + 0, cWater }, { pCat0 + 1, cImpacts }, { pCat0 + 2, cCreaks }, { pEnv, 3 }, { pDen0 + 0, 28 }, { pDen0 + 1, 3 }, { pDen0 + 2, 2 }, { pRng0 + 0, 25 }, { pBLvl0, -24 }, { pRoom, 70 } });
+        add ("Rainy Village",   { { pCat0 + 0, cWater }, { pCat0 + 1, cCreaks }, { pCat0 + 2, cVoices }, { pEnv, 6 }, { pBCat0, cRain }, { pBLvl0, -9 }, { pDen0 + 2, 4 }, { pRng0 + 2, 70 }, { pRoom, 45 } });
+        add ("Camp at Night",   { { pCat0 + 0, cFire }, { pCat0 + 1, cInsects }, { pCat0 + 2, cAnimals }, { pCat0 + 3, cFoliage }, { pEnv, 0 }, { pDen0 + 0, 40 }, { pRng0 + 0, 8 }, { pBCat0, cWind }, { pBLvl0, -20 } });
+        add ("Factory Floor",   { { pCat0 + 0, cMachines }, { pCat0 + 1, cMetal }, { pCat0 + 2, cImpacts }, { pEnv, 4 }, { pBCat0, cMachines }, { pBLvl0, -12 }, { pDen0 + 0, 12 }, { pDen0 + 1, 18 }, { pRoom, 60 } });
+        add ("Sparse",          { { pActivity, 40 }, { pBLvl0, -20 } });
+        add ("Busy",            { { pActivity, 180 }, { pBLvl0, -10 } });
+        return ps;
+    }
+    inline const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p = makePresets(); return p; }
+
+    inline const char* help (int i)
+    {
+        if (i >= pCat0 && i < pLvl0) return "What this layer is: the folder pick loads sounds that fit this category into the layer's four slots (you can also drop your own sounds on them).";
+        if (i >= pLvl0 && i < pDen0) return "How loud this layer is.";
+        if (i >= pDen0 && i < pRng0) return "How many sounds a minute this layer fires, at random times (Activity scales every layer).";
+        if (i >= pRng0 && i < pPit0) return "How far away this layer's sounds may be. Each one lands somewhere between near and this, at a random bearing round you; the farther, the quieter, duller and later.";
+        if (i >= pPit0 && i < pBCat0) return "How much the pitch of each play varies.";
+        if (i >= pBCat0 && i < pBLvl0) return "What this bed is: a long, steady sound looped under everything (wind, rain, a hum).";
+        if (i >= pBLvl0 && i < pBWide0) return "How loud this bed is. -48 is off.";
+        if (i >= pBWide0 && i < pEnv) return "How wide the bed is: 0 is in the middle, 100 is all round you (the two halves are made from the same sound, offset in time).";
+        switch (i)
+        {
+            case pEnv:       return "The kind of place: sets the size, the decay and the damping of the reverb.";
+            case pRoom:      return "How much of the place you hear.";
+            case pAir:       return "How much the air eats the highs of far sounds.";
+            case pVariation: return "How different each play is (pitch, volume, where it starts, how long it lasts).";
+            case pActivity:  return "Every layer's density together. 100 is as set.";
+            case pHeight:    return "How high up some sounds are (in 7.1 with height speakers, and in binaural).";
+            case pLevel:     return "Output level.";
+            case pCeiling:   return "Maximum output level (look-ahead limiter).";
+            default:         return "";
+        }
+    }
+}
