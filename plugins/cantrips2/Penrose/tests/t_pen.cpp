@@ -175,6 +175,32 @@ int main()
         peaks (r2[0], 1.0, "pass A"); peaks (r2[1], 1.0, "pass B");
         peaks (r2[0], 2.0, "pass A"); peaks (r2[1], 2.0, "pass B");
     }
+
+    // 2.0 audit: a 440 Hz tone through the stack must climb (or fall) for ever: the chroma of the strongest partial advances at the Climb rate, 19 steps of 0.5 s in a row
+    for (int dir = 0; dir < 2; ++dir)
+    {
+        const double SR2 = 48000.0; auto d = std::make_unique<pen::Dsp>(); d->prepare (SR2); d->setOutput (sk::OutMode::stereo, 0);
+        float p[pen::kNumParams]; for (int i = 0; i < pen::kNumParams; ++i) p[i] = pen::kParams[i].def;
+        p[pen::pClimb] = 7; p[pen::pWeave] = 0; p[pen::pDir] = (float) dir; p[pen::pMix] = 100; p[pen::pSpread] = 0; d->setParams (p);
+        const int N = (int) (12 * SR2); std::vector<double> y ((size_t) N); double o[8];
+        for (int i = 0; i < N; ++i) { const double x = 0.3 * std::sin (6.2831853 * 440 * i / SR2); d->process (x, x, o); y[(size_t) i] = o[0]; }
+        double prev = -1; int ok = 0, cnt = 0;
+        for (double t0 = 2; t0 + 0.5 <= 12; t0 += 0.5)
+        {
+            const int a = (int) (t0 * SR2), n = (int) (0.5 * SR2); double best = -1; int bi = 0;
+            for (int b = 0; b < 48; ++b)
+            {
+                double acc = 0;
+                for (int oc = 0; oc < 7; ++oc) { const double f = 55 * std::pow (2.0, oc + b / 48.0); double re = 0, im = 0; for (int i = 0; i < n; i += 2) { const double w = 0.5 - 0.5 * std::cos (6.2831853 * i / n), ph = 6.2831853 * f * (a + i) / SR2; re += w * y[(size_t) (a + i)] * std::cos (ph); im += w * y[(size_t) (a + i)] * std::sin (ph); } acc += re * re + im * im; }
+                if (acc > best) { best = acc; bi = b; }
+            }
+            const double phi = bi / 48.0;
+            if (prev >= 0) { double dphi = phi - prev; if (dphi < -0.5) dphi += 1; if (dphi > 0.5) dphi -= 1; ++cnt; if (dphi * (dir == 1 ? -1 : 1) > 0) ++ok; }
+            prev = phi;
+        }
+        printf ("endless %s on a 440 Hz tone: the chroma moves the right way in %d of %d steps %s\n", dir ? "fall" : "rise", ok, cnt, ok == cnt ? "ok" : "FAIL");
+        if (ok != cnt) bad = true;
+    }
     printf (bad ? "FAIL\n" : "all ok\n");
     return bad;
 }

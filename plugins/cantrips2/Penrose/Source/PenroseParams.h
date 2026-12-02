@@ -40,10 +40,10 @@ namespace pen
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
-        sk::cont ("climb",   "Climb",   0.0f, 48.0f, 0.1f, 7.0f, 1, "st/s", 10.0f),
-        sk::cont ("reach",   "Reach",   3.0f, 8.0f, 1.0f, 6.0f, 0, "oct"),
-        sk::cont ("weave",   "Weave",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::cont ("bell",    "Bell",    0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
+        sk::cont ("climb",   "Climb",   0.0f, 48.0f, 0.1f, 12.0f, 1, "st/s", 10.0f),
+        sk::cont ("reach",   "Reach",   3.0f, 8.0f, 1.0f, 8.0f, 0, "oct"),
+        sk::cont ("weave",   "Weave",   0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont ("bell",    "Bell",    0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::cont ("centre",  "Centre", -12.0f, 12.0f, 0.1f, 0.0f, 1, "st"),
         sk::cont ("feed",    "Feedback", 0.0f, 90.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("echo",    "Echo",    60.0f, 1000.0f, 1.0f, 300.0f, 0, "ms", 250.0f),
