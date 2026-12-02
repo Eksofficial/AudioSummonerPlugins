@@ -65,7 +65,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reaver | 1.11.12 |
 | | | Revenant | 1.9.3 |
 | | | Slumber | 0.14.12 |
-| | | Canopy | 1.9.0 |
+| | | Canopy | 1.10.0 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -104,6 +104,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Canopy 1.10.0: the rings window, in the Grimoire look (2026-12-02; compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
+- The window of 1.9.0 (the band display with cards) is replaced by the "rings" mockup in the Grimoire look (900 x 624, `CanopyEditor.cpp`): one soot panel with a hairline border and gold corners; INPUT on the left (the four bands of the input as a curve, a diamond node at each engine crossover, Source, Front, Take from front, Punch, and what Canopy hears the input as) and OUTPUT on the right (the surrounds' Hi-Pass and Lo-Pass and the LFE crossover as curves with three nodes you drag sideways, Level, Freq, Bass); in the middle three rings (Surround, Room, Centre: drag a ring, or its reading) round a faint sigil of the preset and the eight speaker lights; along the foot Depth, Decorrelation, Size, Decay and Movement. Grimoire's fonts, sigil knobs and tokens (moss for the surround, old gold for the room, blood for the centre); no new fonts (the Space Grotesk and Share Tech Mono files of 1.9.0 are gone again).
+- Every parameter is on the face (Take from front and Surround low-cut too), so there is no gear panel. Reset puts each side's dials back. The INPUT power button is Active (off = bypass); the OUTPUT one sets Bass to 0 and brings the old value back.
+- Not in the mockup, added: help (?), an ENTER KEY pill while unlicensed, the credit line, a preset sigil in the bar, the preset list (factory, yours, save, delete) behind the name. The TRACK pill only shows the track's layout (the host decides it); Link was replaced by Heard (stereo, quad or mono as Canopy hears it). The IN curve is the real band levels (it lies at the floor without sound); the grey bars are those levels over 64 bars with a fixed texture. Link rings on the dials are not drawn.
 
 ### Canopy 1.9.0: a new window, from the band-display mockup (2026-12-02; compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
 - The window is rebuilt to the mockup you chose (`CanopyEditor.h/.cpp`; 1000 x 640, scaled like the console plugins): a dark housing with a live **band display** on top (four additive glows for LFE, Centre, Surround and Room across 20 Hz to 20 kHz, the engine's three crossovers at 180, 900 and 4500 Hz marked, and a grey silhouette of the input in the four bands), cards for Centre, Surround, Room and Bass (a main dial, an LCD tile, small dials), a crossover strip, a Bypass pill, an input meter on the left and the Level fader on the right, the source chips in the corner of the display, a preset bar with load and save arrows, and a gear. The tree card, the Source list and the three Hand cards are gone.

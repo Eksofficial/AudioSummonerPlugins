@@ -5,14 +5,16 @@
 #include <memory>
 
 //==============================================================================
-// Canopy's window (2.0 look, from the "band display" mockup): a wide dark housing with a live band display on top (where the centre, the
-// surround, the room and the LFE sit across frequency, over a grey silhouette of the input; the three crossovers of the engine at 180, 900 and
-// 4500 Hz are drawn in), a row of cards under it (Centre, Surround, Room, Bass), a crossover strip, a bypass pill, an input meter on the left and
-// the Level fader on the right. 1000 x 640 design units; the editor scales it (sk::ui::ScaledEditor, like the console plugins).
+// Canopy's window (1.10, from the "rings" mockup, in the Grimoire look): one soot panel with a hairline border and gold corners.
+// Left, INPUT: the four bands of the input as a curve with a node at each of the engine's crossovers (180, 900 and 4500 Hz), and the
+// front dials under it. Right, OUTPUT: where the surrounds and the LFE sit (the Hi-Pass of the surrounds, their Lo-Pass, the bass
+// crossover: drag the nodes), and the output dials. In the middle three rings (Surround, Room, Centre) round a small circle of eight
+// lights, one for each speaker. Along the foot the dials of the surrounds, the room and the motion. 900 x 624 design units, scaled by
+// sk::ui::ScaledEditor like the other big windows.
 class CanopyWindow : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int kW = 1000, kH = 640;
+    static constexpr int kW = 900, kH = 624;
 
     explicit CanopyWindow (CanopyProcessor& p);
     ~CanopyWindow() override;
