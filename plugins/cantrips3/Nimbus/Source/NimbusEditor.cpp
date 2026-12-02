@@ -1,0 +1,269 @@
+#include "NimbusEditor.h"
+#include <algorithm>
+#include <cmath>
+
+using namespace nmb;
+using namespace sk::con;
+
+juce::AudioProcessorEditor* NimbusTraits::createEditor (sk::SkProcessorBase& p)
+{
+    sk::con::crt = true;                                                            // heavy scanlines and animated CRT artifacts on the screens in the dark look
+    setColours (juce::Colour (0xffc8f0ff), juce::Colour (0xff6fc8ff), juce::Colour (0xff10181e), juce::Colour (0xffe8f4fa), juce::Colour (0xff8aa0ae));
+    skc::grimoireAccent() = { juce::Colour (0xffc8f0ff), juce::Colour (0xffeaf8ff), juce::Colour (0xffd8d2c4), juce::Colour (0xff7fd0ff) };
+    auto content = std::make_unique<NimbusConsole> (static_cast<NimbusProcessor&> (p));
+    return new sk::ui::ScaledEditor (p, std::move (content), NimbusConsole::kW, NimbusConsole::kH, 0.7f);
+}
+
+//==============================================================================
+// the mouse over the buffer: left and right set Position (the newest sound is on the right, so Position 0 is the right-hand edge), up and down set Size
+class NimbusConsole::Hit : public juce::Component
+{
+public:
+    Hit (NimbusConsole& o, sk::SkProcessorBase& p) : owner (o), proc (p) { setMouseCursor (juce::MouseCursor::UpDownLeftRightResizeCursor); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        pp = proc.state->getParameter (proc.info (pPosition).id); ps = proc.state->getParameter (proc.info (pSize).id);
+        if (pp) pp->beginChangeGesture(); if (ps) ps->beginChangeGesture();
+        set (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override { set (e); }
+    void mouseUp (const juce::MouseEvent&) override { if (pp) pp->endChangeGesture(); if (ps) ps->endChangeGesture(); pp = ps = nullptr; }
+    void mouseDoubleClick (const juce::MouseEvent&) override
+    {
+        for (int p : { pPosition, pSize })
+            if (auto* q = proc.state->getParameter (proc.info (p).id)) { q->beginChangeGesture(); q->setValueNotifyingHost (q->convertTo0to1 (proc.info (p).def)); q->endChangeGesture(); }
+    }
+private:
+    void set (const juce::MouseEvent& e)
+    {
+        const float u = juce::jlimit (0.0f, 1.0f, e.position.x / std::max (1.0f, (float) getWidth())), v = juce::jlimit (0.0f, 1.0f, e.position.y / std::max (1.0f, (float) getHeight()));
+        if (pp) pp->setValueNotifyingHost (pp->convertTo0to1 ((1.0f - u) * 100.0f));
+        if (ps) ps->setValueNotifyingHost (ps->convertTo0to1 ((1.0f - v) * 100.0f));
+    }
+    NimbusConsole& owner; sk::SkProcessorBase& proc;
+    juce::RangedAudioParameter *pp = nullptr, *ps = nullptr;
+};
+
+int NimbusConsole::mode() const { return haveView ? view.mode : juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMode))); }
+
+//==============================================================================
+void NimbusConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const int md = mode();
+    const auto lit = dark ? sk::slate::emberHi : kLit;
+    const juce::String q = haveView ? juce::String (kQualityNames[juce::jlimit (0, 3, view.quality)]).toUpperCase() : juce::String ("--");
+    g.setColour (kText); g.setFont (mono (11.0f));
+    g.drawText (">> " + juce::String (kModeNames[md]).toUpperCase() + " . " + q, r.withHeight (26.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    const bool fz = haveView ? view.frozen : typed.getParam (pFreeze) > 0.5f;
+    g.setColour (fz ? lit : kTextDim); g.setFont (mono (10.0f));
+    g.drawText (fz ? "FROZEN" : "RECORDING", r.withHeight (26.0f).reduced (12.0f, 0.0f), juce::Justification::centredRight, false);
+
+    const auto area = areaOf (r);
+    g.setColour (juce::Colour (0xff0a0d0f).withAlpha (0.55f)); g.fillRoundedRectangle (area, 3.0f);
+    // time scale along the bottom: how far back each tick is
+    const float bufSec = haveView ? view.bufSec : 1.0f, availSec = haveView ? view.availSec : 0.0f;
+    g.setFont (mono (8.5f)); g.setColour (kTextDim.withAlpha (0.85f));
+    for (int i = 0; i <= 4; ++i)
+    {
+        const float x = area.getX() + area.getWidth() * (float) i / 4.0f;
+        g.setColour (kTextDim.withAlpha (0.18f)); g.fillRect (x - 0.5f, area.getY(), 1.0f, area.getHeight());
+    }
+    g.setColour (kTextDim.withAlpha (0.9f));
+    g.drawText ("OLDEST", juce::Rectangle<float> (area.getX(), area.getBottom() + 2.0f, 60.0f, 12.0f), juce::Justification::centredLeft, false);
+    g.drawText ("NOW", juce::Rectangle<float> (area.getRight() - 60.0f, area.getBottom() + 2.0f, 60.0f, 12.0f), juce::Justification::centredRight, false);
+    g.drawText (juce::String (juce::jmax (availSec, 0.0f), 1) + " S OF " + juce::String (bufSec, 0) + " S", juce::Rectangle<float> (area.getCentreX() - 60.0f, area.getBottom() + 2.0f, 120.0f, 12.0f), juce::Justification::centred, false);
+
+    // the wet sound's spectrum, faint, behind the picture of the buffer
+    if (haveView)
+    {
+        auto fx = [&] (double f) { return area.getX() + area.getWidth() * (float) (std::log (f / sk::SpecAnalyser::kFLo) / std::log (sk::SpecAnalyser::kFHi / sk::SpecAnalyser::kFLo)); };
+        auto colY = [&] (float db) { return area.getBottom() - juce::jlimit (0.0f, 1.0f, (db + 100.0f) / 92.0f) * area.getHeight(); };
+        juce::Path line;
+        for (int c = 0; c < sk::SpecAnalyser::kCols; ++c)
+        {
+            const float x = fx (sk::SpecAnalyser::colHz (c)), y = colY (view.spec[(size_t) c]);
+            if (c == 0) line.startNewSubPath (x, y); else line.lineTo (x, y);
+        }
+        const float x0 = fx (sk::SpecAnalyser::colHz (0)), x1 = fx (sk::SpecAnalyser::colHz (sk::SpecAnalyser::kCols - 1));
+        juce::Path fill (line); fill.lineTo (x1, area.getBottom()); fill.lineTo (x0, area.getBottom()); fill.closeSubPath();
+        const auto mint = juce::Colour (0xff9fe0b4), amber = juce::Colour (0xffffc46b);
+        g.setGradientFill (juce::ColourGradient (mint.withAlpha (md == 3 ? 0.40f : 0.16f), 0.0f, area.getY(), amber.withAlpha (0.04f), 0.0f, area.getBottom(), false));
+        g.fillPath (fill);
+        g.setColour (mint.withAlpha (md == 3 ? 0.9f : 0.4f)); g.strokePath (line, juce::PathStrokeType (1.2f, juce::PathStrokeType::curved));
+    }
+
+    // the buffer: its peaks, mirrored about the middle, the oldest sound on the left
+    const float midY = area.getCentreY();
+    if (haveView)
+    {
+        juce::Path wave;
+        const float cw = area.getWidth() / (float) kWave;
+        for (int c = 0; c < kWave; ++c)
+        {
+            const float a = std::sqrt (juce::jlimit (0.0f, 1.0f, view.wave[(size_t) c] * 1.2f)) * area.getHeight() * 0.46f;
+            wave.addRectangle (area.getX() + cw * (float) c, midY - a, std::max (1.0f, cw - 0.5f), std::max (1.0f, a * 2.0f));
+        }
+        g.setColour (juce::Colour (0xff7c869b).withAlpha (fz ? 0.65f : 0.4f)); g.fillPath (wave);
+        // what has not been recorded yet is dark
+        const float rec = bufSec > 0.0f ? juce::jlimit (0.0f, 1.0f, availSec / bufSec) : 1.0f;
+        (void) rec;
+    }
+    g.setColour (kTextDim.withAlpha (0.4f)); g.fillRect (area.getX(), midY - 0.5f, area.getWidth(), 1.0f);
+
+    // the grains: a bar where each one is reading, as wide as the piece of the buffer it covers, as high as it is loud, fading with its window; colour is its pan
+    if (haveView && md != 3)
+    {
+        for (const auto& gr : view.gr)
+        {
+            if (! gr.on) continue;
+            const float x = area.getRight() - gr.lag * area.getWidth();
+            const float w = std::max (2.5f, gr.len * area.getWidth());
+            const float env = std::sin (juce::MathConstants<float>::pi * juce::jlimit (0.0f, 1.0f, gr.prog));
+            const float h = area.getHeight() * (0.14f + 0.7f * juce::jlimit (0.0f, 1.0f, gr.amp)) * (0.4f + 0.6f * env);
+            const auto col = juce::Colour (0xff4fd8ff).interpolatedWith (juce::Colour (0xffff6fb5), 0.5f + 0.5f * juce::jlimit (-1.0f, 1.0f, gr.pan));
+            const juce::Rectangle<float> bar (juce::jlimit (area.getX(), area.getRight() - w, x - w * 0.5f), midY - h * 0.5f, w, h);
+            g.setColour (col.withAlpha (0.10f + 0.28f * env)); g.fillRoundedRectangle (bar, 2.0f);
+            g.setColour (col.withAlpha (0.35f + 0.55f * env)); g.drawRoundedRectangle (bar, 2.0f, 1.0f);
+        }
+    }
+    // the scan marker: where Position points (or where the head is in Stretch and Looping Delay)
+    {
+        const float hf = haveView ? view.headFrac : typed.getParam (pPosition) * 0.01f;
+        const float x = area.getRight() - hf * area.getWidth();
+        const float szFrac = juce::jlimit (0.02f, 0.5f, 0.02f + 0.48f * typed.getParam (pSize) * 0.01f);
+        sk::slate::halo (g, { x, midY }, 22.0f, lit, 0.30f);
+        g.setColour (lit.withAlpha (0.9f)); g.fillRect (x - 1.0f, area.getY(), 2.0f, area.getHeight());
+        g.setColour (lit.withAlpha (0.14f)); g.fillRect (juce::Rectangle<float> (x, area.getY(), std::min (area.getRight() - x, szFrac * area.getWidth()), area.getHeight()));   // the size of a grain, to scale of the buffer
+        g.setColour (juce::Colour (0xff0a0d0c)); g.fillEllipse (x - 6.0f, area.getY() - 6.0f, 12.0f, 12.0f); g.setColour (lit); g.fillEllipse (x - 4.0f, area.getY() - 4.0f, 8.0f, 8.0f);
+    }
+    g.setColour (kTextDim); g.setFont (mono (9.0f));
+    const auto foot = r.withTrimmedTop (r.getHeight() - 18.0f).reduced (12.0f, 0.0f);
+    g.drawText ("DRAG: LEFT/RIGHT = POSITION   UP/DOWN = SIZE", foot, juce::Justification::centredRight, false);
+    g.drawText ("POSITION " + juce::String (juce::roundToInt (typed.getParam (pPosition))) + " %   PITCH " + (typed.getParam (pPitch) > 0.0f ? "+" : "") + juce::String (typed.getParam (pPitch), 1) + " ST", foot, juce::Justification::centredLeft, false);
+    if (dark) sk::slate::cracks (g, r);
+}
+
+void NimbusConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    g.setFont (mono (12.0f)); g.setColour (kText);
+    g.drawText ("NIMBUS / " + juce::String (kModeNames[mode()]).toUpperCase(), r.withTrimmedLeft (14.0f).withHeight (26.0f).translated (0.0f, 6.0f), juce::Justification::centredLeft, false);
+    g.setFont (mono (10.5f, false));
+    int active = 0; if (haveView) for (const auto& gr : view.gr) if (gr.on) ++active;
+    const int qi = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pQuality)));
+    const juce::String third = mode() == 3 ? juce::String (">> FRAMES  1024 / 256  SIZE " + juce::String (juce::roundToInt (typed.getParam (pSize))) + " %")
+                                            : juce::String (">> GRAINS  ") + juce::String (active) + "  OVERLAP " + juce::String (haveView ? view.overlap : 0.0f, 1);
+    const juce::StringArray lines
+    {
+        ">> BUFFER  " + juce::String (kQualityNames[qi]).toUpperCase(),
+        ">> TEXTURE " + juce::String (juce::roundToInt (typed.getParam (pTexture))) + " %   SCATTER " + juce::String (juce::roundToInt (typed.getParam (pScatter))) + " %",
+        third
+    };
+    for (int i = 0; i < lines.size(); ++i)
+        g.drawText (lines[i], r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * (float) i).withHeight (16.0f), juce::Justification::centredLeft, false);
+    const float cx = promptLine (g, r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * 3.0f).withHeight (16.0f), mono (10.5f, false));
+    if (blink < 18) { g.setColour (kTextDim); g.fillRect (cx, r.getY() + 36.0f + 16.0f * 3.0f + 3.0f, 7.0f, 11.0f); }
+}
+
+void NimbusConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const int md = mode();
+    const auto c = juce::Point<float> (r.getCentreX(), r.getCentreY() + 4.0f);
+    const float R = 36.0f;
+    g.setColour (kTextDim); g.setFont (mono (9.5f));
+    g.drawText (">> MODE", r.withTrimmedLeft (10.0f).withHeight (20.0f), juce::Justification::centredLeft, false);
+    juce::Path hex;
+    for (int i = 0; i < 6; ++i)
+    {
+        const float a = juce::degreesToRadians (30.0f + 60.0f * (float) i);
+        const juce::Point<float> p (c.x + std::cos (a) * R * 0.92f, c.y + std::sin (a) * R);
+        if (i == 0) hex.startNewSubPath (p); else hex.lineTo (p);
+    }
+    hex.closeSubPath();
+    g.setColour (kText); g.strokePath (hex, juce::PathStrokeType (2.2f, juce::PathStrokeType::mitered));
+    g.setFont (mono (22.0f)); g.drawText (juce::String (md + 1).paddedLeft ('0', 2), juce::Rectangle<float> (c.x - 30.0f, c.y - 15.0f, 60.0f, 30.0f), juce::Justification::centred, false);
+    g.setColour (kTextDim); g.setFont (mono (9.0f));
+    g.drawText (juce::String (kModeNames[md]).toUpperCase(), r.withTrimmedTop (r.getHeight() - 18.0f), juce::Justification::centred, false);
+    if (hexScreen != nullptr) eyeIn (g, *hexScreen, { r.getRight() - 20.0f, r.getY() + 15.0f }, 24.0f);
+}
+
+// the reverb: the way it dies away (from the pre-delay, down 60 dB over the Reverb Time), and how much it is mixed in
+void NimbusConsole::drawReverb (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const auto lit = dark ? sk::slate::emberHi : kLit;
+    const float rt = typed.getParam (pRevTime), pre = typed.getParam (pRevPre) * 0.001f, amt = typed.getParam (pReverb) * 0.01f, damp = typed.getParam (pRevDamp) * 0.01f, md = typed.getParam (pRevMod) * 0.01f;
+    g.setColour (kTextDim); g.setFont (mono (9.0f));
+    g.drawText (">> REVERB " + juce::String (juce::roundToInt (amt * 100.0f)) + " %  " + juce::String (rt, 1) + " S", r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
+    const auto a = r.reduced (12.0f, 22.0f).withTrimmedBottom (4.0f);
+    const float span = std::max (1.0f, rt * 1.25f);                                   // the picture is a little longer than the reverb
+    g.setColour (kTextDim.withAlpha (0.25f)); g.fillRect (a.getX(), a.getBottom() - 0.5f, a.getWidth(), 1.0f);
+    juce::Path p; bool started = false;
+    for (int i = 0; i <= 160; ++i)
+    {
+        const float t = span * (float) i / 160.0f, tt = t - pre;
+        float v = tt < 0.0f ? 0.0f : std::max (0.0f, 1.0f - tt / rt);                       // drawn in dB: a straight line down to -60 dB at the Reverb Time
+        v *= 1.0f - 0.35f * damp * std::min (1.0f, tt * 2.0f);                        // damping darkens it a little
+        v = std::max (0.0f, v * (1.0f + md * 0.12f * std::sin (t * 38.0f)));                            // the shimmer ripples
+        const float x = a.getX() + a.getWidth() * (float) i / 160.0f, y = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, v) * (0.25f + 0.75f * amt);
+        if (! started) { p.startNewSubPath (x, y); started = true; } else p.lineTo (x, y);
+    }
+    juce::Path f (p); f.lineTo (a.getRight(), a.getBottom()); f.lineTo (a.getX(), a.getBottom()); f.closeSubPath();
+    g.setGradientFill (juce::ColourGradient (lit.withAlpha (0.35f), 0.0f, a.getY(), lit.withAlpha (0.03f), 0.0f, a.getBottom(), false)); g.fillPath (f);
+    g.setColour (lit); g.strokePath (p, juce::PathStrokeType (1.5f));
+    const float xr = a.getX() + a.getWidth() * rt / span;
+    g.setColour (kText.withAlpha (0.6f)); g.fillRect (xr - 0.5f, a.getY(), 1.0f, a.getHeight());
+    g.setFont (mono (8.5f)); g.setColour (kText); g.drawText ("-60 dB", juce::Rectangle<float> (xr - 50.0f, a.getY() - 2.0f, 48.0f, 11.0f), juce::Justification::centredRight, false);
+}
+
+void NimbusConsole::tick() { if (typed.copyView (view)) haveView = true; }
+
+//==============================================================================
+NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granular cloud . reverb", kW, kH), typed (p)
+{
+    panel ({ 20, 64, 560, 288 });
+    panel ({ 588, 64, 292, 140 });
+    panel ({ 588, 212, 292, 140 });
+    panel ({ 20, 362, 560, 230 });
+    panel ({ 588, 362, 292, 230 });
+    panel ({ 20, 602, 860, 88 });
+    label ("THE CLOUD", { 34, 367, 200, 14 });
+    label ("THE BUFFER", { 602, 367, 200, 14 });
+    label ("THE REVERB", { 34, 606, 200, 14 });
+    label ("MODE", { 740, 216, 100, 12 }, true);
+
+    mainScreen = screen ({ 28, 72, 544, 272 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMain (g, r); });
+    hit = std::make_unique<Hit> (*this, p);
+    hit->setBounds (juce::Rectangle<float> (28, 72, 544, 272).reduced (1.5f).toNearestInt().withTrimmedTop (40).withTrimmedBottom (30).reduced (14, 0));
+    addAndMakeVisible (*hit);
+    statusScreen = screen ({ 596, 72, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); });
+    hexScreen = screen ({ 596, 220, 124, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); });
+    revScreen = screen ({ 628, 610, 244, 72 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawReverb (g, r); });
+
+    // the four modes as keys
+    for (int i = 0; i < 4; ++i)
+        key (juce::String (kModeNames[i]).toUpperCase(), { 730, 234 + i * 27, 142, 24 }, i == 2 ? 9.5f : 10.5f, [this, i] { return mode() == i; },
+             [this, i] { typed.setParamFromUi (pMode, (float) i); }, typed.paramHelp (pMode));
+
+    // the cloud
+    {
+        const int ps[8] = { pPosition, pSize, pPitch, pDensity, pTexture, pScatter, pSpread, pReverse };
+        const char* nm[8] = { "Position", "Size", "Pitch", "Density", "Texture", "Scatter", "Spread", "Reverse" };
+        for (int i = 0; i < 8; ++i)
+        {
+            auto* d = dial (ps[i], nm[i], { 28 + (i % 4) * 104, 388 + (i / 4) * 100, 100, 94 });
+            (void) d;
+        }
+    }
+    dial (pMix, "Blend", { 446, 388, 62, 94 }); dial (pOutput, "Output", { 512, 388, 62, 94 });
+    toggleKey (pFreeze, "FREEZE", { 450, 498, 120, 34 }, 12.0f);
+    key ("TRIGGER", { 450, 538, 120, 34 }, 12.0f, [] { return false; }, [this] { typed.sendCommand (Dsp::cmdFire); },
+         "Fires a grain at once, from the Position and Size you have set. With Density at 0, the trigger is how you play the cloud.");
+    // the buffer
+    dial (pJitter, "Pitch Jitter", { 596, 388, 90, 94 }); dial (pQuant, "Quantize", { 690, 388, 90, 94 }); dial (pQuality, "Quality", { 784, 388, 90, 94 });
+    dial (pGain, "In Gain", { 596, 488, 90, 94 }); dial (pFeedback, "Feedback", { 690, 488, 90, 94 }); dial (pCeiling, "Ceiling", { 784, 488, 90, 94 });
+    // the reverb
+    {
+        const int ps[6] = { pReverb, pRevTime, pRevDamp, pRevSize, pRevPre, pRevMod };
+        const char* nm[6] = { "Reverb", "Time", "Damping", "Room Size", "Pre-Delay", "Shimmer" };
+        for (int i = 0; i < 6; ++i) dial (ps[i], nm[i], { 34 + i * 98, 622, 94, 66 });
+    }
+}

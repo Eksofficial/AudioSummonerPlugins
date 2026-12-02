@@ -88,6 +88,10 @@ on:
         description: 'Reckoner'
         type: boolean
         default: false
+      nimbus:
+        description: 'Nimbus'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -255,5 +259,13 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Reckoner
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  nimbus:
+    if: ${{ inputs.nimbus }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Nimbus
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
