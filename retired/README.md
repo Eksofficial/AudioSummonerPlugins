@@ -29,3 +29,11 @@ Source kept, **not built**. Nothing in this folder is listed in `CMakeLists.txt`
 | Fracture | Cantrips III | 2026-12-02: retired; docs in `docs/CANTRIPS.md` |
 | Gauntlet | Book II | 2026-12-02: retired |
 | Legion | Book III | 2026-12-02: reworked into Biome (`plugins/alternative/Biome`): an ambience made of your own sounds instead of an army |
+| Plate | Cantrips III | 2026-12-02: retired |
+| Quarrel | Cantrips III | 2026-12-02: retired (the shared export code `SkRiteExport.h` stays in the kit) |
+| Rift | Cantrips III | 2026-12-02: retired |
+| Tumbler | Cantrips III | 2026-12-02: retired |
+| Undercroft | Cantrips III | 2026-12-02: retired |
+| Conjure | instrument | 2026-12-02: retired; the instrument layer (`SkInstrument.h`, `summoner_add_instrument`) stays in the kit |
+| Loudmark | standalone | 2026-12-02: retired: Hallmark (export guard, exact passes), Apothecary (Spec Master, loudness, LRA) and Downmix Check cover it; its meters and match are in its folder |
+| Portal | Book II | 2026-12-02: retired: no clear use; Atlas (doors between rooms) and Farcall (through a wall or a corner) do the job |

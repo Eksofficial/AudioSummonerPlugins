@@ -68,10 +68,6 @@ on:
         description: '18. Congregation'
         type: boolean
         default: false
-      conjure:
-        description: '19. Conjure'
-        type: boolean
-        default: false
       corruption:
         description: '20. Corruption'
         type: boolean
@@ -203,14 +199,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Congregation
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  conjure:
-    if: ${{ inputs.conjure }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Conjure
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

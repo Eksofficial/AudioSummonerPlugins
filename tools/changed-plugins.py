@@ -4,7 +4,7 @@ Usage: changed-plugins.py <base-sha or ''> [all]
 Plugins = every include() line of CMakeLists.txt. With a base sha, only plugins whose
 folder changed since then; a change to shared code (Common/, build workflows, JUCE settings, or a CMakeLists.txt
 edit that is more than adding or removing a plugin's include line) rebuilds all; a CMakeLists.txt edit that only adds
-plugins, or a Common/descriptions.cmake edit that only touches a plugin's own description line, builds just those; retired/ (engines Farcall and Conjure borrow) rebuilds those two."""
+plugins, or a Common/descriptions.cmake edit that only touches a plugin's own description line, builds just those; retired/ (engines Farcall borrows) rebuilds it."""
 import json, re, subprocess, sys, pathlib
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -64,5 +64,5 @@ for f in files:
         out(plugins)
     m = re.match(r"plugins/[^/]+/([^/]+)/", f)
     if m and m.group(1) in plugins: hit.add(m.group(1))
-    if f.startswith("retired/"): hit |= {"Farcall", "Conjure"} & set(plugins)
+    if f.startswith("retired/"): hit |= {"Farcall"} & set(plugins)
 out([p for p in plugins if p in hit])

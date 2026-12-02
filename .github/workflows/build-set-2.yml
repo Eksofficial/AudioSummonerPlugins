@@ -64,10 +64,6 @@ on:
         description: '36. Loot'
         type: boolean
         default: false
-      loudmark:
-        description: '37. Loudmark'
-        type: boolean
-        default: false
       masquerade:
         description: '38. Masquerade'
         type: boolean
@@ -199,14 +195,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Loot
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  loudmark:
-    if: ${{ inputs.loudmark }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Loudmark
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

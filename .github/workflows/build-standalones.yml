@@ -27,10 +27,6 @@ on:
         description: 'DownmixCheck'
         type: boolean
         default: false
-      loudmark:
-        description: 'Loudmark'
-        type: boolean
-        default: false
       scribe:
         description: 'Scribe'
         type: boolean
@@ -98,14 +94,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: DownmixCheck
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  loudmark:
-    if: ${{ inputs.loudmark }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Loudmark
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

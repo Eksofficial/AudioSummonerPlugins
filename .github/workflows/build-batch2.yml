@@ -19,10 +19,6 @@ on:
         description: 'Lich'
         type: boolean
         default: false
-      portal:
-        description: 'Portal'
-        type: boolean
-        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -57,10 +53,3 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  portal:
-    if: ${{ inputs.portal }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Portal
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}

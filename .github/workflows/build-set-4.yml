@@ -16,16 +16,8 @@ on:
         description: '62. Atlas'
         type: boolean
         default: false
-      rift:
-        description: '63. Rift'
-        type: boolean
-        default: false
       scribe:
         description: '64. Scribe'
-        type: boolean
-        default: false
-      tumbler:
-        description: '66. Tumbler'
         type: boolean
         default: false
       cataclysm:
@@ -110,27 +102,11 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  rift:
-    if: ${{ inputs.rift }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Rift
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
   scribe:
     if: ${{ inputs.scribe }}
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Scribe
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  tumbler:
-    if: ${{ inputs.tumbler }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Tumbler
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

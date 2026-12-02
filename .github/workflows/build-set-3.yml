@@ -24,20 +24,8 @@ on:
         description: '44. Penrose'
         type: boolean
         default: false
-      plate:
-        description: '45. Plate'
-        type: boolean
-        default: false
-      portal:
-        description: '46. Portal'
-        type: boolean
-        default: false
       puppeteer:
         description: '47. Puppeteer'
-        type: boolean
-        default: false
-      quarrel:
-        description: '48. Quarrel'
         type: boolean
         default: false
       quicksolo71:
@@ -70,10 +58,6 @@ on:
         default: false
       tongues:
         description: '56. Tongues'
-        type: boolean
-        default: false
-      undercroft:
-        description: '57. Undercroft'
         type: boolean
         default: false
       upmix71:
@@ -130,35 +114,11 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  plate:
-    if: ${{ inputs.plate }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Plate
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  portal:
-    if: ${{ inputs.portal }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Portal
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
   puppeteer:
     if: ${{ inputs.puppeteer }}
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Puppeteer
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  quarrel:
-    if: ${{ inputs.quarrel }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Quarrel
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
@@ -223,14 +183,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Tongues
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  undercroft:
-    if: ${{ inputs.undercroft }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Undercroft
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

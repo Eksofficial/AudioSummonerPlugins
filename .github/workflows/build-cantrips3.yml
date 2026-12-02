@@ -8,18 +8,6 @@ name: Build Cantrips III
 on:
   workflow_dispatch:
     inputs:
-      quarrel:
-        description: 'Quarrel'
-        type: boolean
-        default: false
-      plate:
-        description: 'Plate'
-        type: boolean
-        default: false
-      undercroft:
-        description: 'Undercroft'
-        type: boolean
-        default: false
       reaver:
         description: 'Reaver'
         type: boolean
@@ -34,14 +22,6 @@ on:
         default: false
       shroom:
         description: 'Shroom'
-        type: boolean
-        default: false
-      rift:
-        description: 'Rift'
-        type: boolean
-        default: false
-      tumbler:
-        description: 'Tumbler'
         type: boolean
         default: false
       shellshock:
@@ -90,30 +70,6 @@ on:
         default: false
 
 jobs:
-  quarrel:
-    if: ${{ inputs.quarrel }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Quarrel
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  plate:
-    if: ${{ inputs.plate }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Plate
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  undercroft:
-    if: ${{ inputs.undercroft }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Undercroft
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
   reaver:
     if: ${{ inputs.reaver }}
     uses: ./.github/workflows/build-plugin.yml
@@ -143,22 +99,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Shroom
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  rift:
-    if: ${{ inputs.rift }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Rift
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  tumbler:
-    if: ${{ inputs.tumbler }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Tumbler
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
