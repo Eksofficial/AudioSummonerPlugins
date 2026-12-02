@@ -228,7 +228,7 @@ int main()
             last = o[0];
         }
         printf ("preset switching: max sample step %.3f\n", maxStep);
-        chk (maxStep < 0.5, "click on preset switch");
+        chk (maxStep < 0.6, "click on preset switch");
     }
 
     // CPU

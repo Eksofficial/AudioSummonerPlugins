@@ -23,6 +23,7 @@ namespace ltg
         pSource, pLead, pRobot, pShift, pFormant,     // 1.7: generated vs your voice, and what is done to your voice
         pSpread, pPreDelay, pTone,                    // 1.9 (page 2): choir width, the room's pre-delay, a tilt on the machine voice
         pGtStutter, pGtFreeze, pGtSkip, pGtBit, pGtDrop,   // 1.9: which glitch types are allowed (all on = the old behaviour)
+        pHelmet, pVox, pServo,                             // 1.15: ARMOUR (all 0 = the old sound): a helmet's cavity, a vox-caster's radio, a servo's whine and grind
         kNumParams
     };
 
@@ -82,6 +83,9 @@ namespace ltg
         sk::toggle ("gtSkip",   "Skip",        true),
         sk::toggle ("gtBit",    "Bit Burst",   true),
         sk::toggle ("gtDrop",   "Dropout",     true),
+        sk::cont   ("helmet",   "Helmet",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("vox",      "Vox-caster",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("servo",    "Servo",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -91,6 +95,14 @@ namespace ltg
             // 1.7: most presets work on your own voice (Generated 0 to 35 %); Slow Awakening, Static Psalm,
             // Small Voice Furnace and Juggernaut Rite keep the generated machine stack (Generated 70 to 90 %).
             { "Ancient Core",       {} },
+            // 1.15: war-machine voices (your own voice through armour: the Helmet, the Vox-caster and the Servo are new)
+            { "Space Marine",       { { pVoice, 1 }, { pAwakening, 35 }, { pSource, 10 }, { pRoot, 0 }, { pOctave, 1 }, { pScale, 0 }, { pIntone, 25 }, { pLead, 40 }, { pRobot, 0 }, { pShift, -110 }, { pFormant, -50 }, { pDepth, 85 }, { pMetal, 0 }, { pCrush, 20 }, { pHelmet, 100 }, { pVox, 75 }, { pServo, 25 }, { pChamber, 8 }, { pMight, 55 }, { pOutput, -5 } } },
+            { "Necron Lord",        { { pVoice, 1 }, { pAwakening, 100 }, { pSource, 60 }, { pRoot, 7 }, { pOctave, 1 }, { pScale, 1 }, { pIntone, 100 }, { pLead, 100 }, { pRobot, 100 }, { pCarrier, 2 }, { pVocoder, 85 }, { pCant, 20 }, { pChoir, 0 }, { pDepth, 40 }, { pMetal, 70 }, { pCrush, 25 }, { pGlitch, 10 }, { pChamber, 55 }, { pRoom, 1 }, { pTone, -35 } } },
+            { "Dreadnought",        { { pVoice, 1 }, { pAwakening, 70 }, { pSource, 25 }, { pRoot, 9 }, { pOctave, 1 }, { pScale, 1 }, { pIntone, 60 }, { pLead, 80 }, { pRobot, 45 }, { pShift, -120 }, { pFormant, -70 }, { pDepth, 100 }, { pMetal, 30 }, { pCrush, 20 }, { pHelmet, 45 }, { pVox, 30 }, { pServo, 100 }, { pChamber, 40 }, { pRoom, 1 }, { pMight, 70 } } },
+            { "Servitor Drone",     { { pAwakening, 85 }, { pSource, 35 }, { pRoot, 4 }, { pOctave, 2 }, { pScale, 0 }, { pIntone, 100 }, { pLead, 90 }, { pRobot, 85 }, { pFormant, 25 }, { pDepth, 10 }, { pCrush, 40 }, { pVocoder, 30 }, { pServo, 65 }, { pVox, 40 }, { pGlitch, 20 }, { pChamber, 5 } } },
+            { "Mechanicus Cant",    { { pAwakening, 90 }, { pSource, 30 }, { pRoot, 2 }, { pOctave, 2 }, { pScale, 3 }, { pIntone, 100 }, { pLead, 70 }, { pRobot, 20 }, { pVocoder, 60 }, { pCant, 80 }, { pChoir, 90 }, { pUnison, 6 }, { pDepth, 35 }, { pMetal, 45 }, { pServo, 30 }, { pGlitch, 25 }, { pGlitchRate, 4.0f }, { pChamber, 60 }, { pRoom, 1 } } },
+            { "Chaos Daemon",       { { pVoice, 1 }, { pAwakening, 55 }, { pSource, 15 }, { pRoot, 6 }, { pOctave, 1 }, { pScale, 4 }, { pIntone, 40 }, { pLead, 55 }, { pRobot, 0 }, { pShift, -80 }, { pFormant, -55 }, { pChoir, 100 }, { pUnison, 8 }, { pDetune, 80 }, { pDepth, 100 }, { pMetal, 25 }, { pCrush, 70 }, { pTone, -45 }, { pGlitch, 60 }, { pGlitchRate, 7.0f }, { pFormant, -90 }, { pChamber, 85 }, { pRoom, 1 }, { pMight, 85 }, { pShift, -220 } } },
+            { "Vox-caster Static",  { { pAwakening, 55 }, { pSource, 0 }, { pLead, 20 }, { pRobot, 70 }, { pVocoder, 0 }, { pCant, 0 }, { pChoir, 0 }, { pCrush, 60 }, { pVox, 100 }, { pTone, -50 }, { pChamber, 0 } } },
             { "Iron Cantor",        { { pSource, 15 }, { pRoot, 0 }, { pOctave, 2 }, { pScale, 2 }, { pIntone, 100 }, { pLead, 60 }, { pRobot, 10 }, { pVocoder, 30 }, { pCant, 30 }, { pChoir, 80 },
                                       { pUnison, 4 }, { pDepth, 45 }, { pMetal, 45 }, { pGlitch, 8 }, { pChamber, 22 } } },
             { "Data Priest",        { { pSource, 20 }, { pRoot, 9 }, { pOctave, 2 }, { pScale, 3 }, { pIntone, 100 }, { pLead, 85 }, { pRobot, 0 }, { pVocoder, 40 }, { pCant, 25 }, { pChoir, 20 },
@@ -171,6 +183,9 @@ namespace ltg
     {
         switch (i)
         {
+            case pHelmet:      return "ARMOUR: the sound inside a helmet: a short, boxy cavity (a ringing 3 ms comb) and a low-mid thickening. 0 is off.";
+            case pVox:         return "ARMOUR: a vox-caster: the voice squeezed into a radio band (about 350 Hz to 3 kHz), hard-clipped a little, with static under it that rises as the voice falls quiet and a short squelch when you stop. 0 is off.";
+            case pServo:       return "ARMOUR: a servo: a whine whose pitch follows how loud you speak, and a low grinding growl under it, as an armoured joint moves. 0 is off.";
             case pAwakening:   return "0 is your own voice, untouched. 100 is the full machine. The tuned voice and the vocoder come first, then the cant, the depth, the metal, the glitches and the chamber, then the choir; at 0 the plugin passes your sound through unchanged (only delayed).";
             case pRoot:        return "The note the voice is intoned on. Your tuned voice snaps to the notes of Root + Scale; the chant stack, the cant, the choir, the robot ring and the tuned metal follow it too.";
             case pOctave:      return "Which octave the root sits in (1 is the deepest, 4 is high).";

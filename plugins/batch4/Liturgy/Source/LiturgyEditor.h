@@ -63,7 +63,8 @@ private:
 
     std::vector<Bead> beads;
     float beadStep = 12.0f;
-    int hoverBead = -1;
+    int hoverBead = -1, dragBead = -1;
+    void setBeadFrom (juce::Point<float> pos);
     juce::Rectangle<int> rFlow, rTears, rRites, rFinish;
     std::unique_ptr<sk::ui::ToggleRow> tgDelta, tgPhones, tgLock;
     std::unique_ptr<sk::ui::Row> rowLfe, rowSpread, rowPre, rowTone, rowShift, rowFormant;

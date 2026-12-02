@@ -145,7 +145,7 @@ int main (int argc, char** argv)
     // all presets (the 21 older and the 21 added in 1.10): finite, under the ceiling, a sane level, and none the same as another
     {
         const auto& ps = presets();
-        check (ps.size() == 42, "42 presets");
+        check (ps.size() == 49, "49 presets");
         std::vector<std::vector<double>> feat;
         double lo = 1e9, hi = -1e9; int bad = 0;
         const double rin = std::sqrt ([&] { double a = 0; for (float x : in1) a += (double) x * x; return a / in1.size(); }());

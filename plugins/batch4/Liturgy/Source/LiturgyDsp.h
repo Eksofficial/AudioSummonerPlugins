@@ -190,6 +190,10 @@ namespace ltg
             pK = 1.0 / (0.12 * sr);
             dcC = sk::lpCoef (22.0, sr);
             for (auto& r : combRing) r.init ((int) (sr * 0.06));
+            armCombL.init ((int) (sr * 0.02)); armCombR.init ((int) (sr * 0.02)); armRng.seed (4242u);
+            for (auto& b : armHelBp) b.bandpass (sr, 280.0, 0.9);
+            for (auto& b : armVoxHp) b.highpass (sr, 350.0, 0.8);
+            for (auto& b : armVoxLp) b.lowpass (sr, 3000.0, 0.8);
             for (auto& r : voiceComb) r.init ((int) (sr * 0.06));
             preRing.init ((int) (sr * 0.1));
             aTone = 1.0 - std::exp (-sk::twoPi * 1200.0 / sr);
@@ -242,6 +246,8 @@ namespace ltg
             for (auto& e : bandEnv) e.v = 0.0;
             envFast.v = envSlow.v = 0.0; peak = 0.0;
             for (auto& r : combRing) r.clear();
+            armCombL.clear(); armCombR.clear(); armEnv = armSquelch = armNoise = armWhinePh = armGrindPh = 0.0; armWasOn = false;
+            for (auto& b : armHelBp) b.reset(); for (auto& b : armVoxHp) b.reset(); for (auto& b : armVoxLp) b.reset();
             for (auto& r : voiceComb) r.clear();
             preRing.clear(); tlL = tlR = 0.0;
             for (auto& g : gBuf) std::fill (g.begin(), g.end(), 0.0f);
@@ -602,6 +608,9 @@ namespace ltg
                 bL = tlL * (1.0 - g) + (bL - tlL) * (1.0 + g);
                 bR = tlR * (1.0 - g) + (bR - tlR) * (1.0 + g);
             }
+
+            //---------------- 1.15 ARMOUR: helmet, vox-caster, servo (each exactly off at 0) ----------------
+            armour (bL, bR);
 
             //---------------- glitch ----------------
             glitchStep (bL, bR);
@@ -1246,6 +1255,49 @@ namespace ltg
 
         // sub
         double subPh = 0.0, subInc = 0.001, subEnv = 0.0, aSubAtt = 0.001, aSubRel = 0.0002;
+
+        // 1.15 armour
+        void armour (double& bL, double& bR)
+        {
+            armHmS += (prm[pHelmet] * 0.01 - armHmS) * 0.0015; armVxS += (prm[pVox] * 0.01 - armVxS) * 0.0015; armSvS += (prm[pServo] * 0.01 - armSvS) * 0.0015;   // (about 14 ms: a preset switch never clicks)
+            const double hm = armHmS < 1.0e-4 ? 0.0 : armHmS, vx = armVxS < 1.0e-4 ? 0.0 : armVxS, sv = armSvS < 1.0e-4 ? 0.0 : armSvS;
+            if (hm <= 0.0 && vx <= 0.0 && sv <= 0.0) { armEnv = 0.0; armHold = 0.0; return; }
+            const double lvl = std::max (std::abs (bL), std::abs (bR));
+            armEnv += (lvl - armEnv) * (lvl > armEnv ? 0.02 : 0.0004);
+            const double e = std::min (1.0, armEnv * 4.0);
+            if (hm > 0.0)
+            {   // a short cavity: a ringing 3.1 ms comb and a thickening round 280 Hz
+                const double dL = armCombL.read (sr * 0.0031), dR = armCombR.read (sr * 0.0031);
+                const double yL = bL + 0.55 * hm * dL, yR = bR + 0.55 * hm * dR;
+                armCombL.push (yL * 0.9); armCombR.push (yR * 0.9);
+                const double lo = armHelBp[0].process (yL), ro = armHelBp[1].process (yR);
+                bL = yL * (1.0 - 0.15 * hm) + 1.4 * hm * lo; bR = yR * (1.0 - 0.15 * hm) + 1.4 * hm * ro;
+            }
+            if (vx > 0.0)
+            {   // the radio band, a little clip, static that comes up in the quiet, a squelch when the voice stops
+                double l = armVoxHp[0].process (armVoxLp[0].process (bL)), r = armVoxHp[1].process (armVoxLp[1].process (bR));
+                l = std::tanh (l * (1.0 + 2.0 * vx)) / (1.0 + 0.5 * vx); r = std::tanh (r * (1.0 + 2.0 * vx)) / (1.0 + 0.5 * vx);
+                const bool on = e > 0.06;
+                armHold = on ? 1.0 : armHold * 0.99998;   // the static is only there while someone has spoken lately (silence in stays silence)
+                if (armWasOn && ! on) armSquelch = 1.0;
+                armWasOn = on;
+                armSquelch *= 0.9993;
+                const double n = armRng.bip();
+                armNoise += 0.35 * (n - armNoise);
+                const double st = (vx * armNoise * (0.05 + 0.12 * (1.0 - e)) * 0.6 * armHold + vx * n * armSquelch * 0.12);
+                bL = bL * (1.0 - vx) + vx * l + st; bR = bR * (1.0 - vx) + vx * r + st;
+            }
+            if (sv > 0.0)
+            {   // a whine that follows the loudness, and a low grind
+                armWhinePh += (700.0 + 2600.0 * e + 120.0 * std::sin (armGrindPh * 0.05)) / sr; if (armWhinePh >= 1.0) armWhinePh -= 1.0;
+                armGrindPh += 46.0 / sr * 6.283185307179586; if (armGrindPh > 6.283185307179586 * 40.0) armGrindPh -= 6.283185307179586 * 40.0;
+                const double saw = 2.0 * (std::fmod (armGrindPh / 6.283185307179586, 1.0)) - 1.0;
+                const double s = sv * e * (0.09 * std::sin (6.283185307179586 * armWhinePh) + 0.16 * saw * (0.5 + 0.5 * std::sin (armGrindPh * 0.13)));
+                bL += s; bR += s;
+            }
+        }
+        double armHmS = 0.0, armVxS = 0.0, armSvS = 0.0, armHold = 0.0, armEnv = 0.0, armSquelch = 0.0, armNoise = 0.0, armWhinePh = 0.0, armGrindPh = 0.0; bool armWasOn = false;
+        sk::Ring armCombL, armCombR; std::array<sk::Biquad, 2> armHelBp, armVoxHp, armVoxLp; sk::Rng armRng;
 
         // metal, crush
         std::array<sk::Ring, 2> combRing;

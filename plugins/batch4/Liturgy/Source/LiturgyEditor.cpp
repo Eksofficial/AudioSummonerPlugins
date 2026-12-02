@@ -301,26 +301,53 @@ void LiturgyMap::paint (juce::Graphics& g)
 
 void LiturgyMap::mouseDown (const juce::MouseEvent& e)
 {
-    if (expanded) return;   // page 2 is a display: its parameters are controlled in one place each (page 1, or the panels)
+    if (expanded)
+    {   // page 2 (1.15.0): a bead is a handle: drag it in or out to turn its setting
+        dragBead = beadAt (e.position);
+        if (dragBead >= 0)
+        {
+            if (auto* p = proc.state->getParameter (proc.info (beads[(size_t) dragBead].param).id)) p->beginChangeGesture();
+            setBeadFrom (e.position);
+        }
+        return;
+    }
     dragStart = e.position;
     dragBegin (pAwakening, -1);
 }
 
+void LiturgyMap::setBeadFrom (juce::Point<float> pos)
+{
+    if (dragBead < 0) return;
+    const float r = (pos - sigilCentre()).getDistanceFromOrigin();
+    if (auto* p = proc.state->getParameter (proc.info (beads[(size_t) dragBead].param).id))
+        p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (r - kR0) / (kR1 - kR0)));
+}
+
 void LiturgyMap::mouseDrag (const juce::MouseEvent& e)
 {
-    if (expanded) return;
+    if (expanded) { setBeadFrom (e.position); return; }
     dragSet (pAwakening, dragV0 + (dragStart.y - e.position.y) / 2.2f);
 }
 
 void LiturgyMap::mouseUp (const juce::MouseEvent&)
 {
-    if (expanded) return;
+    if (expanded)
+    {
+        if (dragBead >= 0) if (auto* p = proc.state->getParameter (proc.info (beads[(size_t) dragBead].param).id)) p->endChangeGesture();
+        dragBead = -1;
+        return;
+    }
     dragEnd();
 }
 
-void LiturgyMap::mouseDoubleClick (const juce::MouseEvent&)
+void LiturgyMap::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (expanded) return;
+    if (expanded)
+    {   // a double click puts the bead back to its default
+        const int b = beadAt (e.position);
+        if (b >= 0) resetParams ({ beads[(size_t) b].param });
+        return;
+    }
     resetParams ({ pAwakening });
 }
 
