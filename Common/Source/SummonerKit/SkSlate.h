@@ -48,7 +48,7 @@ namespace sk::slate
         double born = 0.0, nextWhisper = 0.0, whisperAt = -1.0e9, nextFlicker = 0.0, flickerAt = -1.0e9, nextBlink = 0.0, blinkAt = -1.0e9, lastCrack = -1.0e9, lastTick = 0.0;
         float level = 0.0f, eye = 0.0f, beatPhase = 0.0f;
         float rot = 0.0f, burst = 0.0f;          // rot: how corrupted the window is (0..1, creeps up with age and sound, spikes on a clip); burst: a corruption fit, 1 to 0 in about 0.6 s
-        double nextBurst = 0.0, nextFace = 0.0, faceAt = -1.0e9;
+        double nextBurst = 0.0;
         int whisperIx = 0, flickerIx = 0;
         juce::Random rnd;
         struct Crack { float x, y, ang; int seed; double born; };
@@ -59,7 +59,7 @@ namespace sk::slate
         {
             const double t = now();
             born = lastTick = t; nextWhisper = t + 45.0 + 45.0 * rnd.nextDouble(); nextFlicker = t + 20.0 + 25.0 * rnd.nextDouble(); nextBlink = t + 5.0;
-            nextBurst = t + 6.0 + 8.0 * rnd.nextDouble(); nextFace = t + 25.0 + 40.0 * rnd.nextDouble(); rot = burst = 0.0f; faceAt = -1.0e9;
+            nextBurst = t + 6.0 + 8.0 * rnd.nextDouble(); rot = burst = 0.0f;
             whisperAt = flickerAt = blinkAt = lastCrack = -1.0e9; level = eye = 0.0f; cracks.clear();
         }
         double age() const { return now() - born; }
@@ -77,7 +77,6 @@ namespace sk::slate
                 rot += (want - rot) * (float) (1.0 - std::exp (-dt / 3.0));
                 burst = juce::jmax (0.0f, burst - (float) (dt / 0.6));
                 if (t > nextBurst) { burst = 1.0f; nextBurst = t + (11.0 + 14.0 * rnd.nextDouble()) / (1.0 + 2.5 * (double) rot); }
-                if (t > nextFace) { faceAt = t; nextFace = t + 40.0 + 50.0 * rnd.nextDouble(); }
             }
             if (t > nextWhisper) { whisperAt = t; whisperIx = rnd.nextInt (16); nextWhisper = t + 60.0 + 70.0 * rnd.nextDouble(); }
             if (t > nextFlicker) { flickerAt = t; flickerIx = rnd.nextInt (64); nextFlicker = t + 30.0 + 40.0 * rnd.nextDouble(); }
@@ -117,12 +116,6 @@ namespace sk::slate
         }
         // 0 or the index of the letter that is a rune just now (a flicker of a fifth of a second)
         int flicker (int len) const { const double t = now() - flickerAt; return (t >= 0.0 && t < 0.22 && len > 0) ? flickerIx % len : -1; }
-        // 0 to 1: a face in the static of a screen (a flash of a quarter of a second, a stutter, then gone)
-        float faceAmt() const
-        {
-            const double t = now() - faceAt; if (t < 0.0 || t > 0.32) return 0.0f;
-            return (std::fmod (t, 0.08) < 0.055 ? 1.0f : 0.25f) * (float) (1.0 - t / 0.32);
-        }
         // the eye: how open (0 to 1), after the blinks
         float eyeOpen() const
         {
@@ -426,7 +419,7 @@ namespace sk::slate
             { juce::Graphics::ScopedSaveState s3 (g); g.addTransform (juce::AffineTransform::translation (d.x, d.y)); content (g); }
             g.endTransparencyLayer();
         }
-        {   // the rot: the picture splits into a red and a cyan ghost, and in a fit slabs of it slide sideways; a face looks out of the static now and then
+        {   // the rot: the picture splits into a red and a cyan ghost, and in a fit slabs of it slide sideways
             const auto& H = haunt();
             const float rot = H.rot, burst = H.burst;
             if (rot > 0.08f || burst > 0.02f)
@@ -451,19 +444,6 @@ namespace sk::slate
                         if (rn.nextInt (3) == 0) { g.setColour (sk::slate::blood.withAlpha (0.35f)); g.fillRect (slab); }
                     }
                 }
-            }
-            if (const float fa = H.faceAmt(); fa > 0.0f && (ph & 1u) == 0u)
-            {
-                const float fh = juce::jmin (in.getHeight() * 0.9f, in.getWidth() * 0.5f), fw = fh * 0.62f;
-                const auto c = in.getCentre();
-                g.setColour (juce::Colour (0xffd8d8d0).withAlpha (0.16f * fa)); g.fillEllipse (c.x - fw * 0.5f, c.y - fh * 0.5f, fw, fh);
-                g.setColour (juce::Colours::black.withAlpha (0.85f * fa));
-                g.fillEllipse (c.x - fw * 0.30f, c.y - fh * 0.16f, fw * 0.22f, fh * 0.17f); g.fillEllipse (c.x + fw * 0.08f, c.y - fh * 0.16f, fw * 0.22f, fh * 0.17f);
-                juce::Path mouth; mouth.startNewSubPath (c.x - fw * 0.22f, c.y + fh * 0.22f);
-                for (int i = 1; i <= 8; ++i) mouth.lineTo (c.x - fw * 0.22f + fw * 0.44f * (float) i / 8.0f, c.y + fh * (0.22f + ((i & 1) ? 0.05f : 0.0f)));
-                g.strokePath (mouth, juce::PathStrokeType (1.6f));
-                g.setColour (juce::Colour (0xffff3020).withAlpha (0.9f * fa));
-                g.fillEllipse (c.x - fw * 0.22f, c.y - fh * 0.09f, 2.4f, 2.4f); g.fillEllipse (c.x + fw * 0.16f, c.y - fh * 0.09f, 2.4f, 2.4f);
             }
         }
         if (ga > 0.0)
