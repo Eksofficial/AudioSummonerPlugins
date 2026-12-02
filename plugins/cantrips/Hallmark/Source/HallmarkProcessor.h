@@ -7,6 +7,7 @@ struct HallmarkTraits
 {
     using Dsp  = hlm::Dsp;
     using View = hlm::Dsp::View;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kNumParams = hlm::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr bool kAllLayouts = true;   // LFE only, mono, stereo, quad, 5.0, 5.1, 7.1 (channels placed by type)

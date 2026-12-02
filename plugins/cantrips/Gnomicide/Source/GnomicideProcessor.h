@@ -7,6 +7,7 @@ struct GnomicideTraits
 {
     using Dsp  = gnm::Dsp;
     using View = gnm::Dsp::View;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kNumParams = gnm::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = gnm::pCeiling;

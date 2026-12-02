@@ -7,6 +7,7 @@ struct SirLongbodyTraits
 {
     using Dsp  = slb::Dsp;
     using View = slb::Dsp::View;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kNumParams = slb::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::sirlongbody;
     static constexpr bool hasMemory = true;   // your sound is saved with the session

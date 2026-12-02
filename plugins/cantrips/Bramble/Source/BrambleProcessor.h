@@ -7,6 +7,7 @@ struct BrambleTraits
 {
     using Dsp  = brm::Dsp;
     using View = brm::Dsp::View;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kNumParams = brm::kNumParams;
     static constexpr bool hasMemory = true;   // your leaf recording is saved with the session
     static constexpr int kCeilingParam = brm::pCeiling;

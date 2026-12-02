@@ -7,6 +7,7 @@ struct LeylineTraits
 {
     using Dsp  = lyl::Dsp;
     using View = lyl::Dsp::View;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kNumParams = lyl::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::leyline;
     static constexpr bool hasMemory = false;

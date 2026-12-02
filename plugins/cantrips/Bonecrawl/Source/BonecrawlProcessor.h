@@ -7,6 +7,7 @@ struct BonecrawlTraits
 {
     using Dsp  = bcr::Dsp;
     using View = bcr::Dsp::View;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kNumParams = bcr::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = bcr::pCeiling;

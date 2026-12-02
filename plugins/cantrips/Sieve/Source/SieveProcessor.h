@@ -7,6 +7,7 @@ struct SieveTraits
 {
     using Dsp  = siv::Dsp;
     using View = siv::Dsp::View;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kNumParams = siv::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::sieve;
     static constexpr bool hasMemory = false;

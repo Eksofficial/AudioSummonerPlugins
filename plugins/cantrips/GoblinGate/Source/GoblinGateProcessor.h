@@ -7,6 +7,7 @@ struct GoblinGateTraits
 {
     using Dsp  = ggt::Dsp;
     using View = ggt::Dsp::View;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kNumParams = ggt::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::goblingate;
     static constexpr bool hasMemory = true;   // your sound is saved with the session

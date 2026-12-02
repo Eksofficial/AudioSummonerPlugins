@@ -7,6 +7,7 @@ struct MimicTraits
 {
     using Dsp  = mmc::Dsp;
     using View = mmc::Dsp::View;
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kNumParams = mmc::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::mimic;
     static constexpr bool hasMemory = false;
