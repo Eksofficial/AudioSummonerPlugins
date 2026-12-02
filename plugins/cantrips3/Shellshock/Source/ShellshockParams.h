@@ -18,7 +18,8 @@ namespace shk
 
     enum Command { cmdTrigger = 0, cmdClear = 1 };
 
-    inline const char* const kEffectNames[5]  = { "Concussion", "Underwater", "Drunk", "Panic", "Dying" };
+    // 2.0.0: Failing Radio and Failing Machine are Dwindling, folded in: the same engine, driven by how hurt the listener is (the source fails as the severity rises)
+    inline const char* const kEffectNames[7]  = { "Concussion", "Underwater", "Drunk", "Panic", "Dying", "Failing Radio", "Failing Machine" };
     inline const char* const kTriggerNames[3] = { "Manual", "Hit", "Play" };
     inline const char* const kShapeNames[3]   = { "Even", "Lingering", "Waves" };
 
@@ -70,6 +71,9 @@ namespace shk
         add ("Last Breath",      { { pEffect, 4 }, { pStun, 90 }, { pHeart, 60 }, { pBreath, 100 }, { pRing, 40 }, { pDuck, 80 } });
         add ("Flatline",         { { pEffect, 4 }, { pStun, 100 }, { pRing, 100 }, { pRingHz, 1000 }, { pHeart, 0 }, { pBreath, 0 } });
         add ("Gunfire Daze",     { { pEffect, 0 }, { pTrigger, 1 }, { pThresh, -4 }, { pBlow, 70 }, { pRecover, 5 }, { pMuffle, 60 }, { pRing, 50 }, { pHeart, 20 } });
+        add ("Dying Battery",    { { pEffect, 5 }, { pStun, 70 }, { pMuffle, 60 } });
+        add ("Radio Dropping Out", { { pEffect, 5 }, { pStun, 45 }, { pMuffle, 40 } });
+        add ("Machine Failing",  { { pEffect, 6 }, { pStun, 55 }, { pMuffle, 60 } });
         add ("Hit by a Truck",   { { pEffect, 0 }, { pBlow, 100 }, { pOnset, 8 }, { pRecover, 20 }, { pShape, 1 }, { pDuck, 90 }, { pPressure, 100 }, { pRing, 80 }, { pHeart, 70 }, { pSway, 60 } });
         return ps;
     }
@@ -79,7 +83,7 @@ namespace shk
     {
         switch (i)
         {
-            case pEffect:   return "What is wrong with the listener. Concussion: the world is muffled and ducked, a high ring, a low thump at the blow, a heartbeat. Underwater: a very dark, swaying world, a pressure rumble and bubbles. Drunk: swaying pitch, a smeared double, a dull top. Panic: a thin tunnelled world, a racing heartbeat and fast breath. Dying: dark and quiet, a slowing, faltering heartbeat, shallow breath, then a flatline.";
+            case pEffect:   return "What is wrong with the listener (or, for Failing Radio and Failing Machine, with the source: a radio or a machine losing power as the effect rises; Dwindling, folded in; Muffle sets its dullness and Seed its noise). Concussion: the world is muffled and ducked, a high ring, a low thump at the blow, a heartbeat. Underwater: a very dark, swaying world, a pressure rumble and bubbles. Drunk: swaying pitch, a smeared double, a dull top. Panic: a thin tunnelled world, a racing heartbeat and fast breath. Dying: dark and quiet, a slowing, faltering heartbeat, shallow breath, then a flatline.";
             case pTrigger:  return "What starts it. Manual: the TRIGGER button (or Stun). Hit: a loud sound on the track above Threshold starts a blow, scaled by how loud it was. Play: each time the song starts.";
             case pShape:    return "How it wears off. Even: a steady recovery. Lingering: it holds for a while, then lifts. Waves: it comes back in pulses, getting weaker each time.";
             case pStun:     return "How affected the listener is right now, held until you change it. Automate it, or drive it from Puppeteer, to tie it to a value in your game. The strength of a blow adds to it (the larger of the two is used).";

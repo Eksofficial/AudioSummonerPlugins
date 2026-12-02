@@ -28,10 +28,6 @@ on:
         description: '66. Tumbler'
         type: boolean
         default: false
-      dwindling:
-        description: '67. Dwindling'
-        type: boolean
-        default: false
       cataclysm:
         description: '68. Cataclysm'
         type: boolean
@@ -131,14 +127,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Tumbler
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  dwindling:
-    if: ${{ inputs.dwindling }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Dwindling
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

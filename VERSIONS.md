@@ -106,6 +106,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### 2026-12-02 feedback round: retirements, folds, Rite rune ring (tested offline on synthetic sound; windows drawn on Linux; not heard)
+- **Retired** (moved to `retired/`, out of CMake and every workflow): Augur, Fracture, Gauntlet, Leviathan (it had been brought back in 2026-11-17), and, folded into other plugins, Aeolus, Gallows and Dwindling. Leyline stays (Herald and Leyline were judged close, but kept).
+- **Reckoner 1.5.0 (Aeolus folded in): Gale.** The EQ morphs from its Calm curve (the six node gains) to a Gale curve (six new Gale gains) as the sound gets loud (Gale amount, Calm Level, Gale Level, Gust; page 2). Gale 0 is bit for bit the old sound. Four presets ("Gale: ..."). `tests/t_gale.cpp`.
+- **Revenant 2.0.0 (Gallows folded in): Tension mode** (Mode: Render, Live, Tension). A build (filter closing, pitch sag, pulse), a Hush, and your own sound as the blow, ringing into a dark room; **nothing generated** (no sub drop, thump or noise burst, no Impact or Sound-in-blow dials). Full, build-only and blow-only takes to drag out. 12 new parameters, 8 presets. `tests/t_tension.cpp`.
+- **Shellshock 2.0.0 (Dwindling folded in): Failing Radio and Failing Machine** are Dwindling's engine driven by the severity (the source fails as the effect rises); Muffle is its dullness. Latency is the same for every effect. Dwindling's exports of a whole course are not carried over. 3 presets. `tests/failing_test.cpp`.
+- **Rites: the rune ring** replaces the meter embers: 24 carved runes all round the circle wake clockwise from the top as the output gets louder, the leading rune burns brightest, the sleeping ones flicker (`SkRite.h`, `drawRuneGlyph`). Every Rite plugin bumped MINOR (Aether, Loot, Hallmark, Congregation, Corruption, Grindstone, Ono, Ouroboros, Penrose, Tongues, Bell of Silence, Horizon, Plate, Quarrel, Reach, Rift, Shroom, Starchaser, Tumbler, Undercroft, Revenant).
+- **Apothecary 1.7.0:** the welcome screen, the MODE button and Track mode are removed; it is always the Bus doctor. Old sessions open as Bus.
+- **Exorcist 2.0.0:** a **Strength** dial (50 to 200 %, default 140 %) scales every remover; two SFX voice types (SFX hits, SFX beds: no de-ess, no breaths, a rumble guard, clicks found with a high bar on hits), three SFX presets. Tests: 111 checks.
+- **Canopy 1.12.0:** the branch's rings window is merged, in the slate look of Apothecary and Pan71 (flat slate ground, panels and thin borders), with moss, amber and soft red kept as the accents.
+- **Castbound 1.17.0:** with your own sound loaded nothing is generated: the whoosh, the trail's air, the impact's body sine and its crack are only for the built-in spark.
+- **Cataclysm 2.1.0:** a Sub Shape choice (Classic, Sine, Triangle, Saw, Square, Pulse; locked to the divider's own cycle); the main page has a big dial per card and one slider, the rest on a FINE page. New test: 246 runs of presets, sub shapes and octaves, never above the ceiling, the added sound 42 dB cleaner above 700 Hz than below 300 Hz, no steps; the band above 1.5 kHz stays within 1.2 dB of the input.
+- **DownmixCheck 1.9.0:** a Quad listen mode (L R Ls Rs: centre at -3 dB into L and R, rears into the surrounds, LFE only if folded) and an Lt/Rt matrix coefficient set (Dolby Surround: surrounds -3 dB, 90 degrees shifted, out of phase between Lt and Rt, so they cancel in mono); levels, phase and mono cancellation tested at 100 Hz, 1 kHz and 8 kHz.
+- **Masonry 1.17.0:** every preset now sets both the Room and the Slapback parameters (a room gets the slapback its far wall would give; a slapback gets an open yard with a wall at that distance).
+- **Horizon 1.1.0:** a slow level hold keeps the fall near the sound's own loudness (it was 6 to 10 dB under, even at the start; now 0 to 6 dB under).
+
+
 ### Upmix71 1.11.1: the speaker field no longer crowds the edges (2026-12-02; drawn nowhere yet, JUCE side not compiled)
 - The room is a little flatter (Ry 86 to 78, centre 2 px up) so the top speaker's ring clears the MODE / SOURCE button row and the bottom speakers' rings clear the "Click speakers" caption; the LFE sits 4 px lower. No sound change.
 

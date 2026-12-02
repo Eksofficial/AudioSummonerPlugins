@@ -7,4 +7,6 @@ summoner_add_plugin(Shellshock Shks "Fx"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ShellshockEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ShellshockDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ShellshockParams.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/FailingDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/FailingParams.h
 )

@@ -220,7 +220,7 @@ ShellshockEditor::ShellshockEditor (ShellshockProcessor& p)
         plate (std::move (cg), r);
     };
     const int rowH = 24;
-    plate (std::make_unique<Caption> ("EFFECT"),   { 16, 6, 120, 18 });    list (pEffect,  1, { 12, 24, 140, rowH * 5 });
+    plate (std::make_unique<Caption> ("EFFECT"),   { 16, 6, 120, 18 });    list (pEffect,  1, { 12, 24, 148, rowH * 7 });
     plate (std::make_unique<Caption> ("TRIGGER"),  { 166, 6, 120, 18 });   list (pTrigger, 1, { 162, 24, 150, rowH * 3 });
     plate (std::make_unique<Caption> ("RECOVERY"), { 166, 102, 120, 18 }); list (pShape,   1, { 162, 120, 150, rowH * 3 });
     {

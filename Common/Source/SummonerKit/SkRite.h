@@ -619,6 +619,29 @@ namespace sk::rite
         std::unique_ptr<juce::FileChooser> chooser;
     };
 
+    // one carved rune of a small alphabet of eight (strokes on a 2 x 3 grid), turned to face outward; the same for the same index
+    inline void drawRuneGlyph (juce::Graphics& g, juce::Point<float> c, float s, int index, float rot)
+    {
+        static const float K[8][6][4] = {
+            { { 0, -1, 0, 1 }, { 0, -0.2f, 0.8f, -1 }, { 0, 0.2f, 0.8f, -0.6f }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
+            { { -0.7f, -1, -0.7f, 1 }, { -0.7f, -1, 0.7f, 0 }, { 0.7f, 0, -0.7f, 1 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
+            { { 0, -1, 0, 1 }, { -0.8f, -0.4f, 0.8f, -0.4f }, { -0.8f, 0.4f, 0.8f, 0.4f }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
+            { { -0.8f, 1, 0, -1 }, { 0, -1, 0.8f, 1 }, { -0.5f, 0.3f, 0.5f, 0.3f }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
+            { { -0.7f, -1, 0.7f, -1 }, { 0.7f, -1, -0.7f, 1 }, { -0.7f, 1, 0.7f, 1 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
+            { { 0, -1, 0, 1 }, { 0, -1, 0.8f, -0.3f }, { 0, 1, -0.8f, 0.3f }, { -0.8f, -0.3f, 0.8f, 0.3f }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
+            { { -0.8f, -1, 0.8f, 0 }, { -0.8f, 0, 0.8f, 1 }, { 0.8f, -1, 0.8f, 1 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } },
+            { { 0, -1, 0.8f, 0 }, { 0.8f, 0, 0, 1 }, { 0, 1, -0.8f, 0 }, { -0.8f, 0, 0, -1 }, { 0, -0.3f, 0, 0.3f }, { 0, 0, 0, 0 } } };
+        const int k = (index * 5 + index / 3) & 7;
+        const auto xf = juce::AffineTransform::rotation (rot).scaled (s * 0.7f, s).translated (c.x, c.y);
+        for (int i = 0; i < 6; ++i)
+        {
+            if (K[k][i][0] == 0 && K[k][i][1] == 0 && K[k][i][2] == 0 && K[k][i][3] == 0) continue;
+            float x1 = K[k][i][0], y1 = K[k][i][1], x2 = K[k][i][2], y2 = K[k][i][3];
+            xf.transformPoint (x1, y1); xf.transformPoint (x2, y2);
+            g.drawLine (x1, y1, x2, y2, 1.3f);
+        }
+    }
+
     //==========================================================================
     // The circle: each plugin draws its scene here. Centre and ring are fixed so
     // the dials around it always line up.
@@ -634,10 +657,26 @@ namespace sk::rite
         {
             drawBase (g);
             draw (g);
-            // meter embers (SkAnim.h): when the output runs hot the top of the ring throws sparks, in the plugin's own colours
+            // the rune ring (replaces the meter embers): 24 carved runes all round the circle. They wake clockwise from the top as the output
+            // gets louder, the leading rune burns brightest, and the ones asleep flicker slowly in the plugin's own colours.
             const auto& P = pal();
-            embers.feed ({ kCx, kCy - kRing - 14.0f }, std::sqrt (proc.envAgo (0.0f, true)) * 1.7f);   // (sparks from about -5 dB RMS up)
-            embers.draw (g, P.accent2, P.glow);
+            const float level = std::min (1.0f, std::sqrt (proc.envAgo (0.0f, true)) * 1.7f);
+            runeLevel += (level - runeLevel) * (level > runeLevel ? 0.35f : 0.06f);
+            const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+            constexpr int N = 24;
+            const float R = kRing + 22.0f, lead = runeLevel * (float) N;
+            for (int i = 0; i < N; ++i)
+            {
+                const float ang = -kPi * 0.5f + 2.0f * kPi * (float) i / (float) N;
+                const juce::Point<float> c { kCx + std::cos (ang) * R, kCy + std::sin (ang) * R };
+                const float on = juce::jlimit (0.0f, 1.0f, lead - (float) i + 0.5f);           // 0 asleep .. 1 awake
+                const float head = juce::jlimit (0.0f, 1.0f, 1.0f - std::abs (lead - 0.5f - (float) i) * 0.7f) * (runeLevel > 0.02f ? 1.0f : 0.0f);
+                const float flick = 0.5f + 0.5f * (float) std::sin (now * (0.7 + 0.13 * (double) (i % 5)) + (double) i * 1.7);
+                const float a = 0.16f + 0.10f * flick + 0.5f * on + 0.34f * head;
+                if (head > 0.2f) glow (g, c, 15.0f, P.glow, 0.28f * head);
+                g.setColour ((on > 0.3f ? P.accent2 : P.accent).withAlpha (juce::jlimit (0.0f, 1.0f, a)));
+                drawRuneGlyph (g, c, 5.6f + 1.8f * head, i, ang + kPi * 0.5f);
+            }
         }
 
         void mouseDown (const juce::MouseEvent& e) override { stageDown (e.position, e); }
@@ -716,7 +755,7 @@ namespace sk::rite
         double time = 0.0;
         int dragIndex = -1;
         float dragStartValue = 0.0f;
-        sk::anim::Embers embers { *this };
+        float runeLevel = 0.0f;
 
     private:
         void timerCallback() override

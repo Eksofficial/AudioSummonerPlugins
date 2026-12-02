@@ -18,6 +18,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "ShellshockParams.h"
+#include "FailingDsp.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -43,6 +44,11 @@ namespace shk
         {
             sr = sampleRate; mixPrimed = false;
             D = std::max (8, (int) std::lround (0.010 * sr));
+            fail.prepare (sampleRate);
+            failP.fill (0.0f); for (int i = 0; i < bro::kNumParams; ++i) failP[(size_t) i] = bro::kParams[i].def;
+            fail.setParams (failP.data());
+            limiter.prepare (sr);
+            D = std::max (D, fail.getLatencySamples() - limiter.latency());   // pad the world path so a failing source and the world are equally late
             wL.init (D + (int) (0.12 * sr)); wR.init (D + (int) (0.12 * sr));
             hitEnv.set (sr, 0.0005, 0.06);
             limiter.prepare (sr);
@@ -74,7 +80,7 @@ namespace shk
             triggers = 0;
         }
 
-        int getLatencySamples() const { return D + limiter.latency(); }
+        int getLatencySamples() const { return std::max (D + limiter.latency(), fail.getLatencySamples()); }   // constant: the world path is padded up to the failing source's
         int maxLatencySamples() const { return getLatencySamples(); }
         void setOutput (sk::OutMode, double) {}
         void regenerate (unsigned int) {}
@@ -104,9 +110,20 @@ namespace shk
             mix = v[pMix] * 0.01; if (! mixPrimed) { mixS = mix; mixPrimed = true; }
             tOut = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
-            effect = clampi ((int) std::lround (v[pEffect]), 0, 4);
+            const int eff = clampi ((int) std::lround (v[pEffect]), 0, 6);
+            failing = eff >= 5; failMachine = eff == 6;
+            effect = std::min (eff, 4);   // the world's own recipes: a failing source uses Concussion's while the world path is off
             const double bf[5] = { 650.0, 420.0, 600.0, 1150.0, 520.0 };
             for (auto& c : brBp) c.bandpass (sr, bf[effect], 0.8);
+            if (failing)
+            {   // Dwindling's engine: health follows the severity; the rest are its defaults, Muffle is its dullness, Seed its seed
+                float b[bro::kNumParams];
+                for (int i = 0; i < bro::kNumParams; ++i) b[i] = bro::kParams[i].def;
+                b[bro::pMode] = failMachine ? 1.0f : 0.0f; b[bro::pHealth] = 100.0f; b[bro::pCourse] = 0.0f; b[bro::pDull] = v[pMuffle]; b[bro::pSeed] = v[pSeed];
+                b[bro::pMix] = 100.0f; b[bro::pOutput] = 0.0f; b[bro::pCeiling] = v[pCeiling]; b[bro::pFlat] = 1.0f;
+                for (int i = 0; i < bro::kNumParams; ++i) failP[(size_t) i] = b[i];
+                fail.setParams (failP.data());
+            }
             tick = 0;
         }
 
@@ -132,6 +149,22 @@ namespace shk
             if (--tick <= 0) { tick = kTick; control(); }
 
             wL.push (inL); wR.push (inR);
+            if (failing)
+            {
+                // the source fails: health = 1 - severity (Dwindling's engine), dry is the input as late as the engine makes it
+                failP[(size_t) bro::pHealth] = (float) (100.0 * (1.0 - std::clamp (sev, 0.0, 1.0)));
+                if ((fTick++ & 63) == 0) fail.setParams (failP.data());
+                double fo[8] = {};
+                fail.process (inL, inR, fo);
+                const int lat = fail.getLatencySamples();
+                const double dL = wL.readInt (lat), dR = wR.readInt (lat);
+                mixS += (mix - mixS) * 0.0033;
+                outG += (tOut - outG) * (1.0 - cOut);
+                const double fl = ((1.0 - mixS) * dL + mixS * fo[0]) * outG, fr = ((1.0 - mixS) * dR + mixS * fo[1]) * outG;
+                out[0] = std::isfinite (fl) ? fl : 0.0; out[1] = std::isfinite (fr) ? fr : 0.0;
+                for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
+                return;
+            }
             const double dryL = wL.readInt (D), dryR = wR.readInt (D);
 
             // the world: sway, a smeared double, tone, duck
@@ -474,6 +507,7 @@ namespace shk
         //======================================================================
         double sr = 48000.0;
         int D = 480;
+        bro::Dsp fail; std::array<float, bro::kNumParams> failP {}; bool failing = false, failMachine = false; int fTick = 0;
         float prm[kNumParams] = {};
         std::array<float, kNumParams> last {};
         bool dirty = true, wasPlaying = false;

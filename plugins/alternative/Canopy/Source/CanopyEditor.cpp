@@ -9,7 +9,13 @@ using namespace cny;
 
 namespace
 {
-    namespace gc = grimoire::col;
+    // 1.12.0: the look is a blend of the rings window and the slate of Apothecary and Pan71: the same flat slate ground, panels and thin
+    // borders as those windows, with Canopy's moss for the surround, a warm amber for the room and a soft red for the centre.
+    namespace gc
+    {
+        inline const juce::Colour bg (0xff18191c), bg2 (0xff202226), line (0xff30333a), lineSoft (0xff25272d), fg (0xffd5d8de), muted (0xff8b909b),
+                                  glow (0xff1d1e22), bone (0xffd29a4a), blood (0xffd05a4a);
+    }
 
     // The mockup's geometry (900 x 624) is used as drawn.
     constexpr float kOX = 0.0f, kOY = 0.0f;
@@ -24,7 +30,7 @@ namespace
     inline juce::Colour ink()    { return gc::fg; }
     inline juce::Colour dim()    { return gc::muted; }
 
-    inline juce::Font F (float px, float kern = 0.0f) { return grimoire::display (px).withExtraKerningFactor (kern); }   // engraved small capitals
+    inline juce::Font F (float px, float kern = 0.0f) { return grimoire::body (px, true).withExtraKerningFactor (kern * 0.6f); }   // slate small capitals (Apothecary's weight)
     inline juce::Font B (float px, bool medium = false) { return grimoire::body (px, medium); }                           // numbers and axes
 
     //==========================================================================
@@ -824,9 +830,7 @@ void CanopyWindow::timerCallback()
 //==============================================================================
 void CanopyWindow::paint (juce::Graphics& g)
 {
-    grimoire::background (g, getLocalBounds().toFloat());
-    g.setColour (gc::bg2.withAlpha (0.55f)); g.fillRoundedRectangle (R (0.5f, 0.5f, (float) kW - 1.0f, (float) kH - 1.0f), 3.0f);
-    g.setColour (gc::line); g.drawRoundedRectangle (R (0.5f, 0.5f, (float) kW - 1.0f, (float) kH - 1.0f), 3.0f, 1.0f);
+    g.fillAll (gc::bg);
 
     // the logo and the rule under the header
     {
@@ -837,13 +841,13 @@ void CanopyWindow::paint (juce::Graphics& g)
         g.setColour (moss());
         g.drawText ("Y", juce::Rectangle<float> (26.0f + w, 10.0f, 30.0f, 34.0f), juce::Justification::centredLeft, false);
     }
-    grimoire::ornament (g, 20.0f, 880.0f, 56.0f, moss());
+    g.setColour (gc::line); g.drawLine (20.0f, 56.0f, 880.0f, 56.0f, 1.0f);   // (the slate windows' plain rule)
 
     // the plate's frame (its contents are components)
     const juce::Rectangle<float> plate (20.0f, 66.0f, 860.0f, 206.0f);
-    g.setGradientFill (juce::ColourGradient (gc::glow.withAlpha (0.8f), plate.getCentreX(), plate.getY(), gc::bg, plate.getCentreX(), plate.getBottom(), false));
-    g.fillRoundedRectangle (plate, 3.0f);
-    g.setColour (gc::line); g.drawRoundedRectangle (plate.reduced (0.5f), 3.0f, 1.0f);
+    g.setGradientFill (juce::ColourGradient (gc::glow, plate.getCentreX(), plate.getY(), gc::bg, plate.getCentreX(), plate.getBottom(), false));
+    g.fillRoundedRectangle (plate, 10.0f);
+    g.setColour (gc::line); g.drawRoundedRectangle (plate.reduced (0.5f), 10.0f, 1.0f);
 
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), gc::muted, juce::Justification::centred);
 }

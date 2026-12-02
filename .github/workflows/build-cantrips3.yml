@@ -44,10 +44,6 @@ on:
         description: 'Tumbler'
         type: boolean
         default: false
-      dwindling:
-        description: 'Dwindling'
-        type: boolean
-        default: false
       shellshock:
         description: 'Shellshock'
         type: boolean
@@ -163,14 +159,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Tumbler
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  dwindling:
-    if: ${{ inputs.dwindling }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Dwindling
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
