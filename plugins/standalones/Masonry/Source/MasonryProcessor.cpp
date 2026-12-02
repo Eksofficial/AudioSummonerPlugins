@@ -167,6 +167,34 @@ namespace
                 out.push_back ({ rp.name, p });
             }
             for (size_t i = 0; i < own.size(); ++i) if (! used[i]) out.push_back (own[i]);
+            // 1.14.0: every preset sets both modes. A room gets the slapback its far wall would give (the echo from the far wall, toned by its material);
+            // a slapback gets an open yard with a wall at that distance, so switching Mode after a preset always lands on something fitting.
+            for (auto& pr : out)
+            {
+                Params& q = pr.p;
+                if (q.mode == ModeRoom)
+                {
+                    q.slapDistM = std::clamp (q.roomD - q.lisY, 2.0f, 60.0f);
+                    q.slapSync = 0; q.slapNote = 4; q.slapRepeats = 1.0f; q.slapWidth = 0.5f; q.slap2On = 0;
+                    q.slapLevelDb = -6.0f; q.slap2DistM = std::clamp (q.slapDistM * 1.8f, 2.0f, 170.0f); q.slap2LevelDb = -10.0f;
+                    switch (q.material[2])   // the far (north) wall
+                    {
+                        case MatGlass: case MatMetal: case MatStone: case MatFlagstone: case MatVaultedStone: q.slapToneHz = 8000.0f; break;
+                        case MatTapestry: case MatCarpet: case MatEarth: q.slapToneHz = 3500.0f; break;
+                        case MatOpenAir: q.slapToneHz = 4500.0f; break;
+                        default: q.slapToneHz = 5500.0f; break;
+                    }
+                }
+                else
+                {
+                    const float d = q.slapDistM;
+                    q.roomD = std::clamp (d + 6.0f, 8.0f, 60.0f); q.roomW = std::clamp (q.roomD * 0.6f, 10.0f, 40.0f); q.roomH = std::clamp (q.roomD * 0.35f, 4.0f, 20.0f);
+                    q.srcX = q.roomW * 0.5f; q.srcY = 2.0f; q.srcZ = 1.6f; q.lisX = q.roomW * 0.5f; q.lisY = 3.0f; q.lisZ = 1.6f;
+                    q.material[0] = MatStone; q.material[1] = MatStone; q.material[2] = MatStone; q.material[3] = MatOpenAir;
+                    q.material[4] = MatEarth; q.material[5] = MatOpenAir;
+                    q.fadeOutMs = 800.0f; q.reflectPct = 100.0f; q.diffuse = 0.4f;
+                }
+            }
             return out;
         }();
         return list;

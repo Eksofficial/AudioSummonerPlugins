@@ -34,8 +34,8 @@ namespace
 
 juce::String DownmixCheckAudioProcessor::paramHelp (const juce::String& id) const
 {
-    if (id == "listenMode")     return "What you hear: the 7.1 as it is, or the 5.1, stereo or mono fold-down. The analysis shows all four whichever you pick.";
-    if (id == "coefSet")        return "How the centre and surrounds are folded: ITU (all at -3 dB), Loud surrounds (-1.5 dB), Dolby style (surrounds at -6 dB), or your own values.";
+    if (id == "listenMode")     return "What you hear: the 7.1 as it is, or the 5.1, stereo, mono or quad (L R Ls Rs) fold-down. The analysis shows all five whichever you pick.";
+    if (id == "coefSet")        return "How the centre and surrounds are folded: ITU (all at -3 dB), Loud surrounds (-1.5 dB), Dolby style (surrounds at -6 dB), your own values, or the Lt/Rt matrix (Dolby Surround: the surrounds 90 degrees shifted and out of phase between Lt and Rt, so they cancel in mono).";
     if (id == "customCentreDb") return "Custom coefficients: how much of the centre goes into left and right in the fold-down. -60 turns it off.";
     if (id == "customSideDb")   return "Custom coefficients: how much of the side surrounds goes into the front pair. -60 turns it off.";
     if (id == "customRearDb")   return "Custom coefficients: how much of the rear surrounds is added to the sides before the fold. -60 turns it off.";
@@ -72,8 +72,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout DownmixCheckAudioProcessor::
         layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { id, 1 }, name, items, def));
     };
 
-    addChoice ("listenMode", "Listen Mode", { "7.1", "5.1", "Stereo", "Mono" }, dmx::listen71);
-    addChoice ("coefSet", "Coefficient Set", { "ITU-R BS.775", "Loud surrounds", "Dolby style", "Custom" }, dmx::coefItu);
+    addChoice ("listenMode", "Listen Mode", { "7.1", "5.1", "Stereo", "Mono", "Quad" }, dmx::listen71);
+    addChoice ("coefSet", "Coefficient Set", { "ITU-R BS.775", "Loud surrounds", "Dolby style", "Custom", "Lt/Rt matrix" }, dmx::coefItu);
     addFloat ("customCentreDb", "Custom Centre", -60.0f, 6.0f, 0.1f, -3.0f, "dB");
     addFloat ("customSideDb",   "Custom Side",   -60.0f, 6.0f, 0.1f, -3.0f, "dB");
     addFloat ("customRearDb",   "Custom Rear",   -60.0f, 6.0f, 0.1f, -3.0f, "dB");

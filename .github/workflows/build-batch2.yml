@@ -7,10 +7,6 @@ name: Build Batch II
 on:
   workflow_dispatch:
     inputs:
-      gauntlet:
-        description: 'Gauntlet'
-        type: boolean
-        default: false
       castbound:
         description: 'Castbound'
         type: boolean
@@ -37,14 +33,6 @@ on:
         default: false
 
 jobs:
-  gauntlet:
-    if: ${{ inputs.gauntlet }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Gauntlet
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
   castbound:
     if: ${{ inputs.castbound }}
     uses: ./.github/workflows/build-plugin.yml

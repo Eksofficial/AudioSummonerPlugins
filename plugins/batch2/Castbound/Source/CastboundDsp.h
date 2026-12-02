@@ -18,6 +18,7 @@
 //                zaps), holy (a slow chord of it) or shadow (deep and dark).
 //                So every sound you load makes a different spell.
 //
+// With your own sound loaded, nothing is generated: the whoosh, the trail's air, the impact's body sine and its crack are only for the built-in spark.
 // Your sound lives in memory slot 0 (saved with the session): drop a file, or
 // ARM INPUT and the next thing you play on the track becomes your sound (and
 // is cast). With nothing loaded a built-in "spark" is used, so it makes a
@@ -244,7 +245,7 @@ namespace cbd
                     double s = 0.0;
                     if (pos < len() - 1) s = smp (pos) * lvCast * p;
                     const double wenv = k < 0.35 ? std::exp (-k * 9.0) * std::min (1.0, k * 400.0) : 0.0;
-                    if (wenv > 0.0)
+                    if (wenv > 0.0 && usingStarter())   // the whoosh is noise, not your sound: only the built-in spark gets one
                     {
                         whooshBp.bandpass (sr, 5200.0 * std::exp (-k * 7.0) + 400.0, 1.6);
                         s += whooshBp.process (rng.bip()) * wenv * 0.9 * lvCast;
@@ -267,7 +268,7 @@ namespace cbd
                         if (++g.n >= g.len) g.on = false;
                     }
                     const double fade = std::min (1.0, std::min (u * 12.0, (1.0 - u) * 30.0 + 0.15));
-                    const double wh = trailBp.process (rng.bip()) * (0.15 + 0.5 * speedNow) * 0.5;
+                    const double wh = usingStarter() ? trailBp.process (rng.bip()) * (0.15 + 0.5 * speedNow) * 0.5 : 0.0;   // (generated noise: not with your own sound)
                     s = (s * 0.9 + wh) * lvFlight * fade * p;
                     moverIn += s;
                     texMover += 0.25 * lvFlight * fade;
@@ -287,9 +288,9 @@ namespace cbd
                     const double f0 = (140.0 - 80.0 * size) * (1.0 + 1.5 * std::exp (-ti * 25.0));
                     bodyPh += f0 / sr;
                     if (bodyPh >= 1.0) bodyPh -= 1.0;
-                    const double body = sk::sin01 (bodyPh) * std::exp (-ti / bodyDecay) * std::min (1.0, ti * 2000.0) * (0.45 + 0.45 * size);
+                    const double body = usingStarter() ? sk::sin01 (bodyPh) * std::exp (-ti / bodyDecay) * std::min (1.0, ti * 2000.0) * (0.45 + 0.45 * size) : 0.0;   // generated: spark only
                     // crack
-                    const double crack = ti < 0.06 ? crackHp.process (rng.bip()) * std::exp (-ti * 70.0) * (0.6 + 0.4 * power) : 0.0;
+                    const double crack = (ti < 0.06 && usingStarter()) ? crackHp.process (rng.bip()) * std::exp (-ti * 70.0) * (0.6 + 0.4 * power) : 0.0;
                     double imp = (s + body * 0.9 + crack) * lvImpact * p;
                     moverIn += imp;
                     send += imp * 0.6;

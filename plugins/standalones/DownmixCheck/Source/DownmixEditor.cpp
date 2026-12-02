@@ -12,7 +12,7 @@ namespace
     const juce::Rectangle<float> guardRect    (14.0f, 466.0f, 832.0f, 152.0f);
     constexpr int cell = 104;
 
-    const char* modeNames[4] = { "7.1", "5.1", "STEREO", "MONO" };
+    const char* modeNames[5] = { "7.1", "5.1", "STEREO", "MONO", "QUAD" };
 
 
     float dbFraction (float db) { return juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f); }
@@ -47,8 +47,8 @@ namespace
 
 DownmixCheckAudioProcessorEditor::DownmixCheckAudioProcessorEditor (DownmixCheckAudioProcessor& p)
     : proc (p),
-      listenSeg ({ "7.1", "5.1", "STEREO", "MONO" }, fab::blue, 16.0f),
-      coefSeg ({ "ITU", "LOUD", "DOLBY", "CUSTOM" }, fab::teal, 10.0f),
+      listenSeg ({ "7.1", "5.1", "STEREO", "MONO", "QUAD" }, fab::blue, 16.0f),
+      coefSeg ({ "ITU", "LOUD", "DOLBY", "CUSTOM", "LT/RT" }, fab::teal, 10.0f),
       bassSeg ({ "OFF", "SPEAKERS" }, fab::violet, 10.0f),
       kCentre  ("CENTRE",   " dB", 1, fab::teal),
       kSide    ("SIDE",     " dB", 1, fab::teal),
@@ -541,11 +541,11 @@ void DownmixCheckAudioProcessorEditor::paint (juce::Graphics& g)
     drawCaption (g, "LISTEN AS", { 30.0f, listenRect.getY() + 4.0f, 200.0f, 14.0f });
     drawCaption (g, "FOLD-DOWN COEFFICIENTS", { 572.0f, listenRect.getY() + 4.0f, 260.0f, 14.0f });
     {
-        const char* sub[4] = { "full bed", "film mix", "TV / laptop", "single speaker" };
+        const char* sub[5] = { "full bed", "film mix", "TV / laptop", "single speaker", "L R Ls Rs" };
         const int li = listenSeg.getIndex();
         g.setColour (fab::dim);
         g.setFont (fab::sans (9.0f));
-        g.drawText (sub[juce::jlimit (0, 3, li)], juce::Rectangle<float> (300.0f, listenRect.getY() + 4.0f, 240.0f, 14.0f),
+        g.drawText (sub[juce::jlimit (0, 4, li)], juce::Rectangle<float> (300.0f, listenRect.getY() + 4.0f, 240.0f, 14.0f),
                     juce::Justification::centredRight, false);
     }
 

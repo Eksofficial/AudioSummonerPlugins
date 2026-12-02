@@ -85,6 +85,11 @@ namespace hzn
             startAt = (part == partEcho) ? Ls : 0;
             finished = false; uNow = 0.0; rateNow = 1.0; erodeNow = 0.0; dBlock = 0;
             setFilter (0.0);
+            // level hold: the loudness of the sound (gated, so a hit followed by silence is measured on the hit); the fall keeps near it
+            { double e = 0.0; long long cnt = 0; const int m = std::min (n, (int) (10.0 * sr));
+              for (int i = 0; i < m; ++i) { const double v = (double) x[i] * x[i]; if (v > 1e-5) { e += v; ++cnt; } }   // above -50 dB
+              srcRms = cnt > 0 ? std::sqrt (e / (double) cnt) : 0.1; }
+            envP = 0.0; agc = 1.0;
             return true;
         }
 
@@ -204,6 +209,17 @@ namespace hzn
             double wl = s * dryG + dL + yL * lensMix + sub;
             double wr = s * dryG + dR + yR * lensMix + sub;
 
+            if (falling)
+            {
+                // Level hold (1.1.0): the fall lost 6 to 10 dB against the sound (the dry path is swallowed, the highs close). A slow gain,
+                // up to +6 dB, keeps the fall near 0.6 of the sound's own loudness; the last echo then rings out from where the fall ended.
+                const double pw = 0.5 * (wl * wl + wr * wr);
+                envP += (pw - envP) * (1.0 / (0.3 * sr));
+                const double want = std::min (2.0, std::max (1.0, 0.6 * srcRms / std::sqrt (envP + 1e-12)));
+                agc += (want - agc) * (want > agc ? 1.0 / (0.6 * sr) : 1.0 / (0.15 * sr));
+                wl *= agc; wr *= agc;
+            }
+
             // ---- erosion ----
             const double e = st.decay * (falling ? u * u * u : 1.0);
             erodeNow = e;
@@ -220,7 +236,7 @@ namespace hzn
             }
             else if (part_ == partFall && t > Ls - (int) (0.03 * sr)) g = (double) (Ls - t) / (0.03 * sr);   // the fall file ends softly
             if (t < 64) g *= (double) t / 64.0;
-            wl *= 0.8 * g * st.outG; wr *= 0.8 * g * st.outG;
+            wl *= 0.95 * g * st.outG; wr *= 0.95 * g * st.outG;   // (after the fall the hold is frozen into the echoes it fed)
             ++t;
             if (t <= startAt) return;                                           // (the part before the take: run, not heard)
             l = softLimit (wl); r = softLimit (wr);
@@ -306,6 +322,7 @@ namespace hzn
 
         double sr = 48000.0, pos = 0.0, pos2 = 0.0, theta = 0.0, subPh = 0.0, hold = 0.0;
         double uNow = 0.0, rateNow = 1.0, erodeNow = 0.0;
+        double srcRms = 0.1, envP = 0.0, agc = 1.0;
         double g_ = 0.1, a1 = 1.0, a2 = 0.0, a3 = 0.0, ic1 = 0.0, ic2 = 0.0, dcX = 0.0, dcY = 0.0, fbL = 0.0, fbR = 0.0;
         const float* src = nullptr;
         int n = 0, loopLen = 1, xf = 1, Ls = 1, afterS = 1, tailFade = 1, totalS = 1, part_ = 0, dBlock = 0, spawnIn = 0, discIn = 0, maxDelay = 1, wp = 0;

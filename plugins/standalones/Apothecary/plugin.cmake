@@ -23,10 +23,8 @@ target_sources(Apothecary PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/Source/ApothecaryProcessor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ApothecaryEditor.cpp
     ${CMAKE_CURRENT_LIST_DIR}/Source/ApothecaryEditor.h
-    ${CMAKE_CURRENT_LIST_DIR}/Source/ApothecaryTrackEditor.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/Source/ApothecaryTrackEditor.h
-    ${CMAKE_CURRENT_LIST_DIR}/Source/ApothecaryTrackDsp.h
-    ${CMAKE_CURRENT_LIST_DIR}/Source/ApothecaryTrackParams.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ApothecaryWindow.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ApothecaryWindow.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ApothecaryParams.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ApothecaryAnalysis.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ApothecaryDsp.h

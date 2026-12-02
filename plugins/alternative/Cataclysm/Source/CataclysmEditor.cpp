@@ -207,11 +207,10 @@ void CataclysmMap::paint (juce::Graphics& g)
 //==============================================================================
 CataclysmEditor::CataclysmEditor (CataclysmProcessor& p)
     : Editor (p, { "Cata", "clysm", "low end and weight for anything",
-                   "CATACLYSM", "LOW END AND WEIGHT", { "WEIGHT" }, sk::ui::Emblem::bolt, 3, "BOOK III", 3, 6 }),
+                   "CATACLYSM", "LOW END AND WEIGHT", { "WEIGHT", "FINE" }, sk::ui::Emblem::bolt, 3, "BOOK III", 3, 6 }),
       typed (p), map (p)
 {
     setMap (map);
-    setTightRows();   // six rows fit a card only at 30 px apart
 
     // ---- the plate (860 x 212)
     plate (std::make_unique<Caption> ("SUB OCTAVES"), { 16, 8, 160, 18 });
@@ -257,38 +256,59 @@ CataclysmEditor::CataclysmEditor (CataclysmProcessor& p)
         });
     };
 
+    // MAIN: a big dial for what each part is, one slider under it, and the picture of the part. FINE: everything else.
     wideCard (0, "I THE SUB", "an octave down, from the sound", art (0));
-    row (0, pSub, "Sub");
+    dial (0, pSub, "Sub");
     row (0, pSubTone, "Sub tone");
-    row (0, pSubGate, "Sub gate");
-    row (0, pSubSource, "Sub source");
 
     wideCard (0, "II HARMONICS", "weight you can hear anywhere", art (1));
-    row (0, pHarm, "Harmonics");
+    dial (0, pHarm, "Harmonics");
     row (0, pHarmColour, "Colour");
-    row (0, pHarmTop, "Harm top");
 
     wideCard (0, "III BODY AND PUNCH", "the lows, bigger and harder", art (2));
+    dial (0, pPunch, "Punch");
     row (0, pBody, "Body");
-    row (0, pBodyFreq, "Body freq");
-    row (0, pPunch, "Punch");
 
     wideCard (0, "IV THE LOW BUS", "tight, warm, and where it is", art (3));
-    row (0, pTight, "Tight");
+    dial (0, pTight, "Tight");
     row (0, pSat, "Saturation");
-    row (0, pCross, "Band top");
-    row (0, pDryLows, "Dry lows");
 
     wideCard (0, "V THE DROP", "optional: a falling tone on hits", art (4));
-    row (0, pDrop, "Drop");
-    row (0, pDropFreq, "Drop pitch");
+    dial (0, pDrop, "Drop");
     row (0, pDropTime, "Drop time");
-    row (0, pDropSens, "Sensitivity");
 
     wideCard (0, "VI THE OUTPUT", "level and ceiling", art (5));
-    row (0, pAmount, "Amount");
+    dial (0, pAmount, "Amount");
     row (0, pOutput, "Output");
-    row (0, pCeiling, "Ceiling");
+
+    // ---- FINE
+    wideCard (1, "SUB SHAPE", "the waveform of the sub");
+    choices (1, pSubShape, 1, 24);
+
+    wideCard (1, "SUB TUNING", "what the divider hears");
+    row (1, pSubTone, "Sub tone");
+    row (1, pSubGate, "Sub gate");
+    row (1, pSubSource, "Sub source");
+
+    wideCard (1, "HARMONICS AND BODY", "where they live");
+    row (1, pHarm, "Harmonics");
+    row (1, pHarmTop, "Harm top");
+    row (1, pBody, "Body");
+    row (1, pBodyFreq, "Body freq");
+
+    wideCard (1, "THE LOW BUS", "the band and the dry lows");
+    row (1, pCross, "Band top");
+    row (1, pDryLows, "Dry lows");
+    row (1, pTight, "Tight");
+
+    wideCard (1, "THE DROP", "when and how low");
+    row (1, pDropFreq, "Drop pitch");
+    row (1, pDropTime, "Drop time");
+    row (1, pDropSens, "Sensitivity");
+
+    wideCard (1, "THE OUTPUT", "the ceiling");
+    row (1, pCeiling, "Ceiling");
+    row (1, pOutput, "Output");
 
     finish();
 }

@@ -105,6 +105,7 @@ namespace cat
             bodyDb = (double) v[pBody]; gPunch = (double) v[pPunch] * 0.01;
             tight = (double) v[pTight] * 0.01; sat = (double) v[pSat] * 0.01;
             subOct = std::max (0, std::min (2, (int) std::lround (v[pSubOct])));
+            subShape = std::max (0, std::min (5, (int) std::lround (v[pSubShape])));
             gateLin = sk::dbToLin (v[pSubGate]);
             colour = (double) v[pHarmColour] * 0.01;
             gDrop = (double) v[pDrop] * 0.01; dropF = (double) v[pDropFreq]; dropLen = (double) v[pDropTime]; dropSens = (double) v[pDropSens] * 0.01;
@@ -119,6 +120,12 @@ namespace cat
             for (auto& f : hp) { f[0].highpass (sr, cross, 0.7071); f[1].highpass (sr, cross, 0.7071); }
             subLp.lowpass (sr, (double) v[pSubSource], 0.7071); subHp.highpass (sr, 28.0, 0.7071);
             for (auto& f : subRound) { f[0].lowpass (sr, (double) v[pSubTone], 0.62); f[1].lowpass (sr, (double) v[pSubTone] * 1.05, 0.9); }
+            {   // the shaped sub: Sub Tone still limits the brightness, by a factor per shape
+                static const double k[6] = { 1.0, 1.6, 2.5, 3.5, 3.5, 4.0 }, g[6] = { 1.0, 1.2, 1.1, 1.5, 0.75, 0.85 };
+                const double fc = std::min (900.0, (double) v[pSubTone] * k[subShape]);
+                for (auto& f : shapeLp) { f[0].lowpass (sr, fc, 0.62); f[1].lowpass (sr, fc * 1.05, 0.9); }
+                shapeGain = g[subShape];
+            }
             hHp.highpass (sr, 30.0, 0.7071);
             hPostHp.highpass (sr, 62.0, 0.7071);
             for (auto& f : hPostLp) f.lowpass (sr, (double) v[pHarmTop], 0.7071);
@@ -145,12 +152,20 @@ namespace cat
                 const double det = subHp.process (subLp.process (mIn));
                 const double eD = envDet.process (det);
                 const double th = std::max (2.0e-5, 0.22 * eD);
-                if (! subHi) { if (det > th) { subHi = true; flip1 = ! flip1; if (flip1) flip2 = ! flip2; markCross(); } }
+                if (! subHi) { if (det > th) { subHi = true; flip1 = ! flip1; if (flip1) { flip2 = ! flip2; ph1 = 0.0; if (flip2) ph2 = 0.0; } markCross(); } }
                 else if (det < -th) subHi = false;
                 ++sinceCross;
                 const double q1 = flip1 ? 1.0 : -1.0, q2 = flip2 ? 1.0 : -1.0;
                 const double s1 = subRound[0][1].process (subRound[0][0].process (q1)), s2 = subRound[1][1].process (subRound[1][0].process (q2));
-                const double tone = subOct == 0 ? s1 : (subOct == 1 ? s2 : 0.72 * (s1 + s2));
+                double tone = subOct == 0 ? s1 : (subOct == 1 ? s2 : 0.72 * (s1 + s2));
+                if (subShape > 0)
+                {
+                    // the divider's own phase: one cycle of the sub is two input cycles (octave 1) or four (octave 2), restarted at the flip-flop's rising edge
+                    ph1 += dph1; if (ph1 >= 1.0) ph1 -= 1.0;
+                    ph2 += 0.5 * dph1; if (ph2 >= 1.0) ph2 -= 1.0;
+                    const double w1 = shapeLp[0][1].process (shapeLp[0][0].process (shapeAt (ph1))), w2 = shapeLp[1][1].process (shapeLp[1][0].process (shapeAt (ph2)));
+                    tone = shapeGain * (subOct == 0 ? w1 : (subOct == 1 ? w2 : 0.72 * (w1 + w2)));
+                }
                 subLevel += (eD - subLevel) * (eD > subLevel ? (1.0 - subEnvA) : (1.0 - subEnvR));
                 const double gt = std::max (0.0, std::min (1.0, (eD / gateLin - 1.0)));
                 gateG += (gt * gt * (3.0 - 2.0 * gt) - gateG) * 0.004;
@@ -264,6 +279,18 @@ namespace cat
         }
 
     private:
+        // one cycle of the chosen sub waveform at phase p (0..1)
+        double shapeAt (double p) const
+        {
+            switch (subShape)
+            {
+                case 1: return std::sin (6.283185307179586 * p);
+                case 2: return p < 0.5 ? 4.0 * p - 1.0 : 3.0 - 4.0 * p;
+                case 3: return 2.0 * p - 1.0;
+                case 4: return p < 0.5 ? 1.0 : -1.0;
+                default: return p < 0.25 ? 1.0 : -1.0;
+            }
+        }
         static double smooth01 (double x, double a, double b) { const double t = std::max (0.0, std::min (1.0, (x - a) / (b - a))); return t * t * (3.0 - 2.0 * t); }
 
         // the rate of the divider's input crossings, for the display (half of it is the sub's pitch)
@@ -272,6 +299,7 @@ namespace cat
             if (sinceCross > 0)
             {
                 const double hz = sr / (double) sinceCross;
+                if (hz > 15.0 && hz < 400.0) { tin += ((double) sinceCross - tin) * (tin > 0.0 ? 0.3 : 1.0); dph1 = 0.5 / tin; }
                 if (hz > 15.0 && hz < 400.0) subHz += (0.5 * hz - subHz) * (subHz > 0.0 ? 0.15 : 1.0);
             }
             sinceCross = 0;
@@ -290,12 +318,14 @@ namespace cat
         sk::Biquad subLp, subHp, hHp, hPostHp, shelf, dcHp;
         std::array<std::array<sk::Biquad, 2>, 2> subRound {};
         std::array<sk::Biquad, 2> hPostLp {};
+        std::array<std::array<sk::Biquad, 2>, 2> shapeLp {};
+        double ph1 = 0.0, ph2 = 0.0, dph1 = 0.0, tin = 0.0, shapeGain = 1.0;
         std::array<An, kBands> anIn {}, anOut {};
         double amount = 1.0, gSub = 0.55, gHarm = 0.35, bodyDb = 3.0, gPunch = 0.25, tight = 0.2, sat = 0.15, gateLin = 0.005, colour = 0.0;
         double gDrop = 0.0, dropF = 50.0, dropLen = 0.4, dropSens = 0.6, dryG = 1.0, tOut = 1.0, outG = 1.0, cOut = 0.99, cSpec = 0.0002;
         double tightRatio = 2.0, tightEnv = 0.0, tightG = 1.0, subLevel = 0.0, gateG = 0.0, punchEnv = 0.0, subEnvA = 0.9, subEnvR = 0.999;
         double dropT = 99.0, dropPh = 0.0, dropAmp = 0.0, subHz = 0.0, vSub = 0, vHarm = 0, vBody = 0, vPunch = 0, vDrop = 0, vGr = 0;
-        int subOct = 0, cool = 0, hits = 0, zeroCross = 0, sinceCross = 0;
+        int subOct = 0, subShape = 0, cool = 0, hits = 0, zeroCross = 0, sinceCross = 0;
         bool subHi = false, flip1 = false, flip2 = false, mono = true, listen = false, dirty = true;
     };
 }

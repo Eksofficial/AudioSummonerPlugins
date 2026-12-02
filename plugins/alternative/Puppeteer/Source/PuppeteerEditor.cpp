@@ -1168,7 +1168,7 @@ namespace pptui
             {
                 g.setColour (skc::dim.withAlpha (a));
                 g.setFont (skc::sans (11.5f));
-                g.drawFittedText ("No plugins linked yet. Load any Book plugin (Lich, Harbinger, Gauntlet...), Slumber or Aether on a track.", juce::Rectangle<float> (P.getX() + 20.0f, P.getY() + 84.0f, 160.0f, 60.0f).toNearestInt(), juce::Justification::topLeft, 4, 0.9f);
+                g.drawFittedText ("No plugins linked yet. Load any Book plugin (Lich, Harbinger, Liturgy...), Slumber or Aether on a track.", juce::Rectangle<float> (P.getX() + 20.0f, P.getY() + 84.0f, 160.0f, 60.0f).toNearestInt(), juce::Justification::topLeft, 4, 0.9f);
             }
             for (int i = 0; i < (int) L.size() && i < 9; ++i)
             {

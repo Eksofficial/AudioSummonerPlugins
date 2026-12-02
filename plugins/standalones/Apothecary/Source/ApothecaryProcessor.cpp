@@ -1,6 +1,6 @@
 #include "ApothecaryProcessor.h"
 #include "ApothecaryEditor.h"
-#include "ApothecaryTrackEditor.h"
+#include "ApothecaryWindow.h"
 #include "SummonerKit/SkStandalone.h"
 #include <cmath>
 
@@ -32,7 +32,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout ApothecaryAudioProcessor::cr
         }
     };
     for (int i = 0; i < kNumParams; ++i) add (kParams[i]);
-    for (int i = 0; i < trk::kNumTrackParams; ++i) add (trk::kTrackParams[i]);   // Track mode's dials (always there; the mode decides which are used)
     return layout;
 }
 
@@ -40,7 +39,6 @@ static juce::StringArray allIds()
 {
     juce::StringArray ids;
     for (int p = 0; p < kNumParams; ++p) if (p != pBypass) ids.add (kParams[p].id);
-    for (int p = 0; p < trk::kNumTrackParams; ++p) if (p != trk::tBypass) ids.add (trk::kTrackParams[p].id);
     return ids;
 }
 
@@ -52,7 +50,6 @@ ApothecaryAudioProcessor::ApothecaryAudioProcessor()
       undoSet { apvts, allIds() }
 {
     for (int i = 0; i < kNumParams; ++i) raw[(size_t) i] = apvts.getRawParameterValue (kParams[i].id);
-    for (int i = 0; i < trk::kNumTrackParams; ++i) traw[(size_t) i] = apvts.getRawParameterValue (trk::kTrackParams[i].id);
     for (int i = 0; i < kMaxCh; ++i) chanMap[i] = i;
     for (auto* id : { "spec", "target", "ceiling", "maxLra", "specLfeCeil" }) apvts.addParameterListener (id, this);
     startTimerHz (10);
@@ -126,68 +123,13 @@ void ApothecaryAudioProcessor::prepareToPlay (double sampleRate, int)
     float v[kNumParams]; currentValues (v);
     engine.setParams (v);
     engine.prepare (sampleRate, engineCh);
-    trackEngine.prepare (sampleRate);
-    applyLatency();   // constant for a sample rate and a mode
+    applyLatency();   // constant for a sample rate
     tracker.reset();
 }
 
 void ApothecaryAudioProcessor::applyLatency()
 {
-    setLatencySamples (mode() == modeTrack ? trackEngine.getLatencySamples() : engine.getLatencySamples());
-}
-
-void ApothecaryAudioProcessor::setMode (int m)
-{
-    m = juce::jlimit ((int) modeUnset, (int) modeTrack, m);
-    apvts.state.setProperty ("mode", m, nullptr);
-    modeNow.store (m);
-    applyLatency();
-}
-
-// Track mode: mono or stereo through the track engine (channels 0 and 1, which are L and R on a stereo, 5.1 or 7.1 track); other channels pass untouched.
-void ApothecaryAudioProcessor::processTrack (juce::AudioBuffer<float>& buffer)
-{
-    const int n = buffer.getNumSamples(), nch = buffer.getNumChannels();
-    if (nch < 1) return;
-    if (clearReq.exchange (false)) trackEngine.listener().clear();
-    float v[trk::kNumTrackParams];
-    for (int p = 0; p < trk::kNumTrackParams; ++p) v[p] = traw[(size_t) p]->load();
-    if (hostBypassed.exchange (false)) v[trk::tBypass] = 1.0f;
-    trackEngine.setParams (v);
-    float* l = buffer.getWritePointer (0);
-    float* r = nch > 1 ? buffer.getWritePointer (1) : nullptr;
-    double o[2];
-    for (int i = 0; i < n; ++i)
-    {
-        trackEngine.process ((double) l[i], r != nullptr ? (double) r[i] : (double) l[i], o, r != nullptr);
-        l[i] = (float) o[0];
-        if (r != nullptr) r[i] = (float) o[1];
-    }
-}
-
-bool ApothecaryAudioProcessor::trackSet()
-{
-    float cur[trk::kNumTrackParams];
-    for (int p = 0; p < trk::kNumTrackParams; ++p) cur[p] = traw[(size_t) p]->load();
-    trackNotes.clear();
-    if (! trk::autoSet (trackHeard(), (int) cur[trk::tRole], cur, &trackNotes)) return false;
-    std::vector<std::pair<juce::RangedAudioParameter*, float>> changes;
-    for (int p = trk::tHp; p <= trk::tTarget; ++p)
-        if (p != trk::tWidth) changes.push_back ({ apvts.getParameter (trk::kTrackParams[p].id), trk::clampTrack (p, cur[p]) });
-    sk::sa::applyAsOneUndo (undoSet, editorState, changes);
-    return true;
-}
-
-void ApothecaryAudioProcessor::trackPickRole (int role)
-{
-    float v[trk::kNumTrackParams];
-    trk::roleDefaults (role, v);
-    std::vector<std::pair<juce::RangedAudioParameter*, float>> changes;
-    for (int p : { (int) trk::tRole, (int) trk::tHp, (int) trk::tWeight, (int) trk::tWarmth, (int) trk::tBody, (int) trk::tPresence, (int) trk::tAir, (int) trk::tDeEss, (int) trk::tDeEssHz,
-                   (int) trk::tLevel, (int) trk::tLevelThresh, (int) trk::tPunch, (int) trk::tTargetOn, (int) trk::tTarget })
-        changes.push_back ({ apvts.getParameter (trk::kTrackParams[p].id), v[p] });
-    sk::sa::applyAsOneUndo (undoSet, editorState, changes);
-    trackNotes.clear();
+    setLatencySamples (engine.getLatencySamples());
 }
 
 void ApothecaryAudioProcessor::currentValues (float* out) const
@@ -200,7 +142,6 @@ void ApothecaryAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, j
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
     if (n <= 0 || buffer.getNumChannels() < hostCh) return;
-    if (mode() == modeTrack) { processTrack (buffer); return; }
     float v[kNumParams];
     currentValues (v);
     if (hostBypassed.exchange (false)) v[pBypass] = 1.0f;
@@ -345,8 +286,6 @@ void ApothecaryAudioProcessor::setStateInformation (const void* data, int sizeIn
     const int idx = sk::sa::loadState (apvts, editorState, data, sizeInBytes, kNumPresets);
     if (idx >= 0) currentPreset.store (idx);
     lastSpec = (int) value (pSpec);
-    // a session saved before Track mode existed has no mode: it was a bus insert
-    modeNow.store (apvts.state.hasProperty ("mode") ? juce::jlimit ((int) modeUnset, (int) modeTrack, (int) apvts.state.getProperty ("mode")) : (int) modeBus);
     applyLatency();
     loading.store (false);
 }

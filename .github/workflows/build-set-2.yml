@@ -24,10 +24,6 @@ on:
         description: '24. Farcall'
         type: boolean
         default: false
-      gauntlet:
-        description: '25. Gauntlet'
-        type: boolean
-        default: false
       gnomicide:
         description: '26. Gnomicide'
         type: boolean
@@ -50,10 +46,6 @@ on:
         default: false
       herald:
         description: '31. Herald'
-        type: boolean
-        default: false
-      leviathan:
-        description: '32. Leviathan'
         type: boolean
         default: false
       leyline:
@@ -130,14 +122,6 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  gauntlet:
-    if: ${{ inputs.gauntlet }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Gauntlet
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
   gnomicide:
     if: ${{ inputs.gnomicide }}
     uses: ./.github/workflows/build-plugin.yml
@@ -183,14 +167,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Herald
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  leviathan:
-    if: ${{ inputs.leviathan }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Leviathan
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

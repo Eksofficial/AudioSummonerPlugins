@@ -291,7 +291,6 @@ public:
     static constexpr int designW = 1000, designH = 770;
 
     explicit ApothecaryAudioProcessorEditor (ApothecaryAudioProcessor&);
-    std::function<void()> onMode;   // the MODE button (set by the window)
     ~ApothecaryAudioProcessorEditor() override;
     bool keyPressed (const juce::KeyPress& k) override { return undo.key (k); }
 
@@ -343,7 +342,6 @@ private:
     sk::extra::ArrowButton undoButton { false, [] { return apui::accent(); }, [] { return fab::pillOff; } };
     sk::extra::ArrowButton redoButton { true,  [] { return apui::accent(); }, [] { return fab::pillOff; } };
     juce::TextButton licenseButton { "ENTER KEY" };   // shown only while unlicensed
-    juce::TextButton modeButton { "MODE" };
     sk::extra::UndoTracker undo;
     sk::help::Button helpButton;
     sk::help::TooltipWindow tooltips { this, 650 };

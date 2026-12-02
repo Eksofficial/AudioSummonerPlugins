@@ -24,8 +24,8 @@
 namespace dmx
 {
 enum Channel : int { chL = 0, chR, chC, chLFE, chLs, chRs, chLsr, chRsr, kNumCh };
-enum ListenMode : int { listen71 = 0, listen51, listenStereo, listenMono, kNumModes };
-enum CoefSet : int { coefItu = 0, coefLoudSurrounds, coefDolbyStyle, coefCustom, kNumCoefSets };
+enum ListenMode : int { listen71 = 0, listen51, listenStereo, listenMono, listenQuad, kNumModes };   // Quad (L R Ls Rs) added last so saved sessions keep their meaning
+enum CoefSet : int { coefItu = 0, coefLoudSurrounds, coefDolbyStyle, coefCustom, coefLtRt, kNumCoefSets };   // LtRt: Dolby Surround matrix (surrounds 90 degrees shifted, out of phase between Lt and Rt)
 enum BassMode : int { bassOff = 0, bassSpeakers };
 enum Flag : uint32_t { flagPhaseCollapse = 1u, flagMonoLoss = 2u, flagClipRisk = 4u, flagLfeLost = 8u };
 
@@ -94,6 +94,36 @@ struct Analysis
     uint32_t updates = 0;               // increments on every publish
 };
 
+// 90-degree all-pass pair (Niemitalo's 4 + 4 second-order sections): chain B and chain A differ by 90 degrees from about 30 Hz to 15 kHz.
+// The matrix fold passes L, R and C through B and the surround sum through A, so their relative phase is what the Dolby Surround matrix asks for.
+struct Hilbert90
+{
+    static constexpr int N = 4;
+    float a2[2][N] = {};
+    float x1[2][N] = {}, x2[2][N] = {}, y1[2][N] = {}, y2[2][N] = {};
+    float dly = 0.0f;   // chain A runs one sample late (that is part of the design: it then lags B by 90 degrees, 30 Hz to 15 kHz at 48 kHz)
+    Hilbert90()
+    {
+        static const double ca[N] = { 0.6923878, 0.9360654322959, 0.9882295226860, 0.9987488452737 };
+        static const double cb[N] = { 0.4021921162426, 0.8561710882420, 0.9722909545651, 0.9952884791278 };
+        for (int i = 0; i < N; ++i) { a2[0][i] = (float) (cb[i] * cb[i]); a2[1][i] = (float) (ca[i] * ca[i]); }
+    }
+    void reset() { std::memset (x1, 0, sizeof x1); std::memset (x2, 0, sizeof x2); std::memset (y1, 0, sizeof y1); std::memset (y2, 0, sizeof y2); dly = 0.0f; }
+    // chain 0 = B (the reference), chain 1 = A (-90 degrees); one object per signal
+    inline float run (int chain, float x)
+    {
+        for (int i = 0; i < N; ++i)
+        {
+            const float y = a2[chain][i] * (x + y2[chain][i]) - x2[chain][i];
+            x2[chain][i] = x1[chain][i]; x1[chain][i] = x;
+            y2[chain][i] = y1[chain][i]; y1[chain][i] = y;
+            x = y;
+        }
+        if (chain == 1) { const float o = dly; dly = x; return o; }
+        return x;
+    }
+};
+
 class Engine
 {
 public:
@@ -119,6 +149,7 @@ public:
         lfeLp.set (kLfeLowpassHz, sr);
         prepared = true;
         reset();
+        for (auto& h : hil) h.reset();
     }
 
     void reset()
@@ -127,6 +158,7 @@ public:
         lfeLp1 = lfeLp2 = {};
         std::fill (delayBuf.begin(), delayBuf.end(), 0.0f);
         delayIdx = 0;
+        for (auto& h : hil) h.reset();
         std::fill (boxBuf.begin(), boxBuf.end(), 1.0f);
         boxSum = (double) W; boxIdx = 0;
         dqHead = 0; dqCount = 0; limN = 0; limG = 1.0f;
@@ -257,10 +289,12 @@ private:
         {
             case coefLoudSurrounds: s = r = 0.84139514f; break;   // -1.5 dB
             case coefDolbyStyle:    s = 0.5f; break;              // -6 dB surrounds
+            case coefLtRt: break;                                      // all at -3 dB, then the matrix
             case coefCustom: c = db2lin (p.customCentreDb); s = db2lin (p.customSideDb); r = db2lin (p.customRearDb); break;
             default: break;                                         // ITU-R BS.775
         }
         sC.t = c; sS.t = s; sR.t = r;
+        { const bool on = p.coefSet == coefLtRt; if (on && ! ltrt) for (auto& h : hil) h.reset(); ltrt = on; }
         sLf.t = p.foldLfe ? db2lin (p.lfeFoldDb) : 0.0f;
         sNorm.t = p.normalise ? 1.0f : 0.0f;
         sTrim.t = std::pow (10.0f, p.outputTrimDb / 20.0f);
@@ -343,8 +377,18 @@ private:
 
             // --- folds (un-normalised)
             const float ls5 = s[chLs] + cR * s[chLsr], rs5 = s[chRs] + cR * s[chRsr];
-            const float lo = s[chL] + cC * s[chC] + cS * ls5 + cLf * s[chLFE];
-            const float ro = s[chR] + cC * s[chC] + cS * rs5 + cLf * s[chLFE];
+            const float lo0 = s[chL] + cC * s[chC] + cS * ls5 + cLf * s[chLFE];
+            const float ro0 = s[chR] + cC * s[chC] + cS * rs5 + cLf * s[chLFE];
+            const float loQ = s[chL] + cC * s[chC] + cLf * s[chLFE], roQ = s[chR] + cC * s[chC] + cLf * s[chLFE];   // quad: the surrounds stay as they are
+            float lo = lo0, ro = ro0;
+            if (ltrt)
+            {
+                // Dolby Surround matrix: the surround sum (-3 dB) is 90 degrees shifted and goes out of phase into Lt, in phase into Rt
+                const float sS = 0.70710678f * (ls5 + rs5);
+                const float fL = hil[0].run (0, s[chL]), fR = hil[1].run (0, s[chR]), fC = hil[2].run (0, s[chC]), fS = hil[3].run (1, sS), fF = hil[4].run (0, s[chLFE]);
+                lo = fL + cC * fC - cS * fS + cLf * fF;
+                ro = fR + cC * fC + cS * fS + cLf * fF;
+            }
             const float mo = 0.5f * (lo + ro);
 
             float pk0 = 0.0f;
@@ -354,6 +398,7 @@ private:
             foldPk[1] = std::max (foldPk[1], pk1);
             foldPk[2] = std::max (foldPk[2], std::max (std::fabs (lo), std::fabs (ro)));
             foldPk[3] = std::max (foldPk[3], std::fabs (mo));
+            foldPk[4] = std::max ({ foldPk[4], std::fabs (loQ), std::fabs (roQ), std::fabs (ls5), std::fabs (rs5) });
 
             for (int i = 0, k = 0; i < kNumCh; ++i)
                 for (int j = i; j < kNumCh; ++j, ++k) cov[k] += (double) s[i] * s[j];
@@ -362,13 +407,14 @@ private:
             float o[kNumCh] = {};
             float wsum = 0.0f;
             const float sumSt = 1.0f + cC + cS * (1.0f + cR) + cLf;
+            const float sumQd = std::max (1.0f + cC + cLf, 1.0f + cR);
             for (int m = 0; m < kNumModes; ++m)
             {
                 if (w[m] < wTarget[m]) w[m] = std::min (wTarget[m], w[m] + fadeStep);
                 else if (w[m] > wTarget[m]) w[m] = std::max (wTarget[m], w[m] - fadeStep);
                 if (w[m] <= 0.0f) continue;
                 wsum += w[m];
-                float sumAbs = m == listen71 ? 1.0f : (m == listen51 ? 1.0f + cR : sumSt);
+                float sumAbs = m == listen71 ? 1.0f : (m == listen51 ? 1.0f + cR : (m == listenQuad ? sumQd : sumSt));
                 const float gN = sumAbs > 1.0f ? 1.0f / sumAbs : 1.0f;
                 const float gm = w[m] * (1.0f + nB * (gN - 1.0f));
                 switch (m)
@@ -378,6 +424,7 @@ private:
                         o[chL] += gm * s[chL]; o[chR] += gm * s[chR]; o[chC] += gm * s[chC];
                         o[chLFE] += gm * s[chLFE]; o[chLs] += gm * ls5; o[chRs] += gm * rs5; break;
                     case listenStereo: o[chL] += gm * lo; o[chR] += gm * ro; break;
+                    case listenQuad: o[chL] += gm * loQ; o[chR] += gm * roQ; o[chLs] += gm * ls5; o[chRs] += gm * rs5; break;
                     default: o[chL] += gm * mo; o[chR] += gm * mo; break;
                 }
             }
@@ -447,6 +494,13 @@ private:
         for (int c = 0; c < kNumCh; ++c) aM[c] = 0.5f * (aLo[c] + aRo[c]);
         float e[kNumCh][kNumCh] = {};
         for (int c = 0; c < kNumCh; ++c) e[c][c] = 1.0f;
+        if (p.coefSet == coefLtRt)   // the matrix, as far as a level analysis can see it: the surrounds in opposite signs (the 90 degree shift decorrelates them from the fronts)
+        {
+            const float k = cS * 0.70710678f;
+            aLo[chLs] = -k; aLo[chRs] = -k; aLo[chLsr] = -k * cR; aLo[chRsr] = -k * cR;
+            aRo[chLs] = k;  aRo[chRs] = k;  aRo[chLsr] = k * cR;  aRo[chRsr] = k * cR;
+        }
+        float aLq[kNumCh] = { 1, 0, cC, cLf, 0, 0, 0, 0 }, aRq[kNumCh] = { 0, 1, cC, cLf, 0, 0, 0, 0 };
         float aLs5[kNumCh] = { 0, 0, 0, 0, 1, 0, cR, 0 };
         float aRs5[kNumCh] = { 0, 0, 0, 0, 0, 1, 0, cR };
 
@@ -467,6 +521,9 @@ private:
                     buses[nb] = e[chL]; mult[nb++] = 1; buses[nb] = e[chR]; mult[nb++] = 1; buses[nb] = e[chC]; mult[nb++] = 1;
                     buses[nb] = aLs5; mult[nb++] = 1; buses[nb] = aRs5; mult[nb++] = 1;
                     aL = e[chL]; aR = e[chR]; break;
+                case listenQuad:
+                    buses[nb] = aLq; mult[nb++] = 1; buses[nb] = aRq; mult[nb++] = 1; buses[nb] = aLs5; mult[nb++] = 1; buses[nb] = aRs5; mult[nb++] = 1;
+                    aL = aLq; aR = aRq; break;
                 case listenStereo:
                     buses[nb] = aLo; mult[nb++] = 1; buses[nb] = aRo; mult[nb++] = 1;
                     aL = aLo; aR = aRo; break;
@@ -516,7 +573,7 @@ private:
             if (mask != 0 || (lrOk && corrForPhase < kPhaseCorr)) f |= flagPhaseCollapse;
             if (collOk && ma.monoCollapseDb < kMonoLossDb) f |= flagMonoLoss;
             if (clipCount[m] > 0) f |= flagClipRisk;
-            if ((m == listenStereo || m == listenMono) && sLf.t == 0.0f && lfeHasEnergy) f |= flagLfeLost;
+            if ((m == listenStereo || m == listenMono || m == listenQuad) && sLf.t == 0.0f && lfeHasEnergy) f |= flagLfeLost;
             ma.flags = f;
             ma.disappearMask = mask;
         }
@@ -558,7 +615,9 @@ private:
 
     // smoothed state
     Smooth sC, sS, sR, sLf, sNorm, sTrim, sBass, sLpf, sPol, sMute, sCeil;
-    float w[kNumModes] = { 1, 0, 0, 0 }, wTarget[kNumModes] = { 1, 0, 0, 0 };
+    float w[kNumModes] = { 1, 0, 0, 0, 0 }, wTarget[kNumModes] = { 1, 0, 0, 0, 0 };
+    Hilbert90 hil[5];
+    bool ltrt = false;
     float xoverCur = 80.0f, xoverTarget = 80.0f;
 
     // filters

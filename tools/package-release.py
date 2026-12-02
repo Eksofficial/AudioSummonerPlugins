@@ -13,7 +13,7 @@ left out and reported), for the Payhip bundle products. Keep BUNDLES in step wit
 BUNDLES = {
  'Voice': ['Aether', 'Exorcist', 'Masquerade', 'Leyline', 'Changeling'],
  'Space': ['Hollow', 'Masonry', 'Pan71', 'Farcall', 'Revenant'],
- 'Creatures': ['Beastiary', 'Lich', 'Leviathan', 'Reaver'],
+ 'Creatures': ['Beastiary', 'Lich', 'Reaver'],
  'SoundDesign': ['Temper', 'Grindstone', 'Slumber', 'Vessel', 'Sieve', 'Conflux'],
  'GameAudioExtras': ['Coven', 'Castbound', 'Liturgy', 'Loot', 'GoblinGate', 'Mimic', 'SirLongbody', 'Undercroft'],
 }

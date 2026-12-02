@@ -220,11 +220,7 @@ ApothecaryAudioProcessorEditor::ApothecaryAudioProcessorEditor (ApothecaryAudioP
                              [this] { licenseButton.setVisible (false); });
     };
     licenseButton.setTooltip ("This copy isn't activated: every 50 seconds the sound goes silent for 5 seconds. Click to enter your key.");
-    modeButton.setLookAndFeel (&fab::lnf());
     licenseButton.setLookAndFeel (&fab::lnf());
-    modeButton.onClick = [this] { if (onMode) onMode(); };
-    modeButton.setTooltip ("Back to the choice between Bus and Track. Nothing is lost: every dial keeps its value.");
-    addAndMakeVisible (modeButton);
     proc.gate.recheck();
     licenseButton.setVisible (! proc.gate.isOk());
     addChildComponent (licenseButton);
@@ -434,7 +430,6 @@ void ApothecaryAudioProcessorEditor::resized()
     undoButton.setBounds (494, 7, 28, 26);
     redoButton.setBounds (526, 7, 28, 26);
     licenseButton.setBounds (562, 8, 72, 24);   // (was 112 wide and ran 14 px under the BYPASS switch; Track mode took the room for MODE)
-    modeButton.setBounds (636, 8, 56, 24);
     sBypass.setBounds (kW - 14 - 140 - 18 - 150, 8, 150, 24);
     styleSwitch.setBounds (kW - 14 - 140, 8, 140, 24);
 

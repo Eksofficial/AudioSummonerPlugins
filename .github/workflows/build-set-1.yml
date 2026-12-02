@@ -40,10 +40,6 @@ on:
         description: '8. Aether'
         type: boolean
         default: false
-      augur:
-        description: '9. Augur'
-        type: boolean
-        default: false
       beastiary:
         description: '10. Beastiary'
         type: boolean
@@ -159,14 +155,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Aether
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  augur:
-    if: ${{ inputs.augur }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Augur
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

@@ -301,6 +301,50 @@ int main()
         CHECK (rt.finite && 20.0 / sec > 12.0, "too slow: %.1f x", 20.0 / sec);
     }
 
+
+    // ---- 2.1: it never clips and never sizzles (every preset, every sub shape and octave, loud and quiet, low and busy sounds)
+    {
+        auto sweep = [] () { Sig s; const int n = (int) (3.0 * SR); s.L.assign ((size_t) n, 0.0); s.R = s.L; double ph = 0; for (int i = 0; i < n; ++i) { const double t = (double) i / SR; ph += (30.0 + 120.0 * t / 3.0) / SR; s.L[(size_t) i] = s.R[(size_t) i] = 0.9 * std::sin (6.2831853 * ph); } return s; };
+        const std::vector<std::pair<const char*, Sig>> sounds = { { "kick", repeat (kick (0.5, 0.95), 0.5, 3.0) }, { "sweep", sweep() }, { "voice", voice (2.0) },
+                                                                    { "footstep", repeat (footstep (0.9), 0.5, 3.0) }, { "mix", mix (4.0) }, { "full-scale kick", repeat (kick (0.5, 1.0), 0.5, 3.0) } };
+        double worstPeak = 0, worstHf = -200, worstJump = 0; int runs = 0;
+        // (a) the output stays under the ceiling, in every preset, on every sound at full scale
+        for (int k = 0; k < (int) presets().size(); ++k)
+            for (const auto& s : sounds)
+            {
+                Sig loud = s.second; for (auto& x : loud.L) x = std::max (-1.0, std::min (1.0, x * 1.6)); for (auto& x : loud.R) x = std::max (-1.0, std::min (1.0, x * 1.6));
+                const P q = presetParams (k); const Run r = run (q, loud);
+                const double ceil = std::pow (10.0, q[pCeiling] / 20.0);
+                worstPeak = std::max (worstPeak, r.peak / ceil); ++runs;
+                CHECK (r.finite && r.peak <= ceil * 1.002 + 1e-4, "preset %d (%s) on %s peaks %.4f over ceiling %.4f", k, presets()[(size_t) k].name, s.first, r.peak, ceil);
+            }
+        // (b) the added sound (Listen: only what is added) has no sizzle: almost nothing above the low band, and no steps, whatever the sub shape
+        for (int shape = 0; shape < 6; ++shape)
+            for (int oct = 0; oct < 3; ++oct)
+                for (const auto& s : sounds)
+                {
+                    P q = defaults(); q[pSub] = 100; q[pSubOct] = (float) oct; q[pSubShape] = (float) shape; q[pHarm] = 0; q[pBody] = 0; q[pPunch] = 0; q[pTight] = 0; q[pSat] = 0; q[pListen] = 1; q[pCeiling] = 0.0f;
+                    const Run r = run (q, s.second);
+                    const size_t a = (size_t) (0.5 * SR);
+                    const double hf = bandRms (r.L, 700.0, 20000.0, a), lf = bandRms (r.L, 20.0, 300.0, a);
+                    double jump = 0, pk = 1e-9; for (size_t i = a + 1; i < r.L.size(); ++i) { jump = std::max (jump, std::abs (r.L[i] - r.L[i - 1])); pk = std::max (pk, std::abs (r.L[i])); }
+                    const double hfDb = db (hf / std::max (lf, 1e-9));
+                    worstHf = std::max (worstHf, lf > 1e-4 ? hfDb : -200.0); worstJump = std::max (worstJump, jump / pk); ++runs;
+                    CHECK (lf < 1e-4 || hfDb < -34.0, "sizzle: shape %d octaves %d on %s: %.1f dB of the added sound is above 700 Hz", shape, oct, s.first, hfDb);
+                    CHECK (jump < 0.12 * std::max (pk, 0.05), "sizzle: shape %d octaves %d on %s steps by %.3f of peak %.3f", shape, oct, s.first, jump, pk);
+                }
+        // (c) the sound above the low band is not touched: the high band of the output is the input's, delayed
+        for (int k = 0; k < (int) presets().size(); ++k)
+        {
+            const Sig m4 = mix (3.0); const P q = presetParams (k); const Run r = run (q, m4);
+            if (q[pDryLows] <= -59.0f) continue;
+            const auto dly = delayed (m4.L, r.lat);
+            const double a = bandRms (r.L, 1500.0, 12000.0, (size_t) (0.5 * SR)), b = bandRms (dly, 1500.0, 12000.0, (size_t) (0.5 * SR));
+            CHECK (std::abs (db (a / std::max (b, 1e-9))) < 1.2, "preset %d (%s): the band above 1.5 kHz changed by %.2f dB", k, presets()[(size_t) k].name, db (a / std::max (b, 1e-9)));
+        }
+        std::printf ("no clip, no sizzle: %d runs; worst peak %.4f of the ceiling, worst added-sound highs %.1f dB below the lows, worst step %.3f of peak\n", runs, worstPeak, -worstHf, worstJump);
+    }
+
     std::printf ("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

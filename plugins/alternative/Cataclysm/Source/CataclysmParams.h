@@ -20,10 +20,12 @@ namespace cat
         pCross, pDryLows, pMono,                  // the low band
         pListen,                                  // hear only what it adds (a preset leaves it alone)
         pOutput, pCeiling,
+        pSubShape,                                // the sub's waveform (2.1.0)
         kNumParams
     };
 
     inline const char* const kSubOctNames[3] = { "1 Octave", "2 Octaves", "Both" };
+    inline const char* const kSubShapeNames[6] = { "Classic", "Sine", "Triangle", "Saw", "Square", "Pulse" };
     inline constexpr int kBands = 12;                                       // the analyser
     inline const double kBandHz[kBands] = { 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 320 };
 
@@ -53,6 +55,7 @@ namespace cat
         sk::toggle ("listen",   "Solo Added",    false),
         sk::cont   ("output",   "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",  "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::choice ("subShape", "Sub Shape",     kSubShapeNames, 0),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -113,6 +116,7 @@ namespace cat
             case pMono:     return "Puts the lows in the centre (mono), the way a mix wants them.";
             case pListen:   return "Hear only what Cataclysm adds (the output minus your sound), to hear what it is doing.";
             case pOutput:   return "Output level. It sits at 0 dB: Cataclysm adds to your sound and does not turn it down.";
+            case pSubShape: return "The waveform of the sub. Classic is the original divider (a square, rounded by Sub Tone). The others are locked to the same divider: Sine is pure, Triangle adds a little odd edge, Saw is the fullest and buzziest, Square is hollow and hard, Pulse is thin and nasal. Sub Tone still limits how bright they get.";
             case pCeiling:  return "Maximum output level (a bass-safe true-peak limiter, 8 ms look-ahead).";
             default:        return "";
         }

@@ -24,10 +24,6 @@ on:
         description: '64. Scribe'
         type: boolean
         default: false
-      fracture:
-        description: '65. Fracture'
-        type: boolean
-        default: false
       tumbler:
         description: '66. Tumbler'
         type: boolean
@@ -131,14 +127,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Scribe
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  fracture:
-    if: ${{ inputs.fracture }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Fracture
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

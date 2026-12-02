@@ -48,10 +48,6 @@ on:
         description: 'Canopy'
         type: boolean
         default: false
-      augur:
-        description: 'Augur'
-        type: boolean
-        default: false
       puppeteer:
         description: 'Puppeteer'
         type: boolean
@@ -78,10 +74,6 @@ on:
         default: false
       conflagration:
         description: 'Conflagration'
-        type: boolean
-        default: false
-      leviathan:
-        description: 'Leviathan'
         type: boolean
         default: false
       mac:
@@ -174,14 +166,6 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
-  augur:
-    if: ${{ inputs.augur }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Augur
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
   puppeteer:
     if: ${{ inputs.puppeteer }}
     uses: ./.github/workflows/build-plugin.yml
@@ -235,14 +219,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Conflagration
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  leviathan:
-    if: ${{ inputs.leviathan }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Leviathan
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

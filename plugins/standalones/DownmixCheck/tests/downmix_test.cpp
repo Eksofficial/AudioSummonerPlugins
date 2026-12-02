@@ -81,12 +81,13 @@ static void testFoldExact (double sr)
                     if (m == 1) { ex[0] = x[0]; ex[1] = x[1]; ex[2] = x[2]; ex[3] = x[3]; ex[4] = ls5; ex[5] = rs5; }
                     if (m == 2) { ex[0] = lo; ex[1] = ro; }
                     if (m == 3) ex[0] = ex[1] = 0.5f * (lo + ro);
+                    if (m == 4) { ex[0] = x[0] + st.c * x[2] + cl * x[3]; ex[1] = x[1] + st.c * x[2] + cl * x[3]; ex[4] = ls5; ex[5] = rs5; }
                     for (int c = 0; c < kNumCh; ++c) err = std::max (err, (double) std::fabs (out.ch[c][(size_t) t] - ex[c]));
                 }
                 worst = std::max (worst, err);
                 CHECK (err < 2e-6, "fold exact sr=%g set=%d mode=%d lfe=%d err=%g", sr, st.id, m, lfeOn, err);
             }
-    std::printf ("  fold math vs formulas (4 sets x 4 modes x foldLfe): max err %.2e, latency %d smp\n", worst, L);
+    std::printf ("  fold math vs formulas (4 sets x 5 modes x foldLfe): max err %.2e, latency %d smp\n", worst, L);
 
     // normalise: stereo ITU fold scaled by 1/(1+c+s(1+r))
     Params p = base(); p.listenMode = listenStereo; p.normalise = 1;
@@ -359,12 +360,57 @@ static void cpu()
     std::printf ("CPU: %.2f ms per second of 7.1 audio @48k, all features on (%.2f%% of one core)\n", s / 20 * 1000, s / 20 * 100);
 }
 
+
+// Lt/Rt (Dolby Surround matrix) and quad, against the published definitions
+static void testLtRtAndQuad (double sr)
+{
+    Engine e; e.prepare (sr);
+    const long n = (long) (0.5 * sr); const long skip = (long) (0.25 * sr);
+    auto rmsOf = [&] (const Buf& b, int c) { double s = 0; for (long t = skip; t < n; ++t) s += (double) b.ch[c][(size_t) t] * b.ch[c][(size_t) t]; return std::sqrt (s / (double) (n - skip)); };
+    for (double f : { 100.0, 1000.0, 8000.0 })
+    {
+        auto sine = [&] (int only) { return [=] (long t, int c) { return c == only ? (float) std::sin (2.0 * M_PI * f * (double) t / sr) : 0.0f; }; };
+        Params p = base(); p.listenMode = listenStereo; p.coefSet = coefLtRt;
+        auto run = [&] (int only, Buf& out) { Buf in; fill (in, n, sine (only)); e.reset(); e.setParams (p); render (e, in, out); };
+        Buf o;
+        run (chC, o);   // centre: -3 dB into both, in phase
+        CHECK (std::fabs (rmsOf (o, 0) / (0.70710678 * 0.70710678) - 1.0) < 0.02 && std::fabs (rmsOf (o, 1) - rmsOf (o, 0)) < 0.01 * rmsOf (o, 0), "Lt/Rt centre at %g Hz: %.3f %.3f", f, rmsOf (o, 0), rmsOf (o, 1));
+        run (chL, o);   // left only: Lt full, Rt empty
+        CHECK (std::fabs (rmsOf (o, 0) / 0.70710678 - 1.0) < 0.02 && rmsOf (o, 1) < 1e-4, "Lt/Rt left at %g Hz", f);
+        run (chLs, o);  // left surround: -3 dB x -3 dB (sum) = 0.5 into each, opposite polarity
+        CHECK (std::fabs (rmsOf (o, 0) / (0.70710678 * 0.5) - 1.0) < 0.03 && std::fabs (rmsOf (o, 1) / (0.70710678 * 0.5) - 1.0) < 0.03, "Lt/Rt surround level at %g Hz: %.3f %.3f", f, rmsOf (o, 0), rmsOf (o, 1));
+        double dot = 0; for (long t = skip; t < n; ++t) dot += (double) o.ch[0][(size_t) t] * o.ch[1][(size_t) t];
+        CHECK (dot / ((double) (n - skip) * rmsOf (o, 0) * rmsOf (o, 1)) < -0.97, "Lt/Rt surround Lt and Rt are in opposite phase at %g Hz", f);
+        // quadrature: the surround and the left channel add in power, not in amplitude (90 degrees apart)
+        Buf in; fill (in, n, [&] (long t, int c) { return (c == chL || c == chLs) ? (float) std::sin (2.0 * M_PI * f * (double) t / sr) : 0.0f; });
+        e.reset(); e.setParams (p); render (e, in, o);
+        const double pw = rmsOf (o, 0) * rmsOf (o, 0), expect = 0.5 * (1.0 + 0.25);
+        CHECK (std::fabs (pw / expect - 1.0) < 0.05, "Lt/Rt surround is 90 degrees from the front at %g Hz (power %.3f, expected %.3f)", f, pw, expect);
+        // mono: the surrounds cancel
+        Buf sOnly; { Buf i2; fill (i2, n, sine (chLs)); Params pm = p; pm.listenMode = listenMono; e.reset(); e.setParams (pm); render (e, i2, sOnly); }
+        CHECK (rmsOf (sOnly, 0) < 0.03 * 0.5, "Lt/Rt mono: a surround-only signal cancels at %g Hz (%.4f)", f, rmsOf (sOnly, 0));
+    }
+    // quad: centre -3 dB into L and R, surrounds pass at 0 dB, rears fold into them at -3 dB, LFE left out
+    Params p = base(); p.listenMode = listenQuad;
+    Buf in; fill (in, n, noise (5, 0.2f)); Buf o; e.reset(); e.setParams (p); render (e, in, o);
+    const int L = e.getLatencySamples(); double err = 0;
+    for (long t = L; t < n; ++t)
+    {
+        auto x = [&] (int c) { return in.ch[c][(size_t) (t - L)]; };
+        err = std::max (err, (double) std::fabs (o.ch[chL][(size_t) t] - (x (chL) + 0.70710678f * x (chC))));
+        err = std::max (err, (double) std::fabs (o.ch[chRs][(size_t) t] - (x (chRs) + 0.70710678f * x (chRsr))));
+        err = std::max (err, (double) std::fabs (o.ch[chC][(size_t) t])); err = std::max (err, (double) std::fabs (o.ch[chLFE][(size_t) t]));
+    }
+    CHECK (err < 2e-6, "quad fold math (err %g)", err);
+    std::printf ("  Lt/Rt matrix (levels, phase, quadrature, mono cancel at 100 Hz / 1 kHz / 8 kHz) and quad fold: ok if no FAIL above (quad err %.1e)\n", err);
+}
+
 int main()
 {
     for (double sr : { 44100.0, 48000.0, 96000.0 })
     {
         std::printf ("== %g Hz\n", sr);
-        testFoldExact (sr);
+        testFoldExact (sr); testLtRtAndQuad (sr);
         testLatency (sr);
         testCentreAndAnalysis (sr);
         testCeiling (sr);

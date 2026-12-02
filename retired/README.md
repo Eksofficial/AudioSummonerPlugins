@@ -13,7 +13,7 @@ Source kept, **not built**. Nothing in this folder is listed in `CMakeLists.txt`
 | Distance | Cantrips III | merged into Farcall |
 | Haunt | Book I | merged into Farcall; Farcall includes its engine |
 | Weathercaller | Book I | merged into Haunt; Haunt includes its engine |
-| Leviathan | Book II | 2026-11-16 retired, 2026-11-17 brought back as `plugins/alternative/Leviathan` (cantrip-style Rite window); its website file is `website.json` there |
+| Leviathan | alternative | 2026-12-02: retired again (was Book II, then a Rite); `website.json` is in its folder |
 | Thalassa | alternative | 2026-11-16: retired before any build; its doc is `THALASSA.md` here |
 | Behemoth | cantrip | 2026-11-18: retired; its engine (`BehemothDsp.h`) is still used by Conjure's rack |
 | Visage | Cantrips III | 2026-11-21: retired. Its licence product (43 `visage`) stays in `SkLicense.h` and `tools/keygen.py`; its art is `Source/VisageArt.h`; docs in `docs/CANTRIPS.md`; website file `website/plugins/Visage.json` not built |
@@ -25,3 +25,6 @@ Source kept, **not built**. Nothing in this folder is listed in `CMakeLists.txt`
 | HollowB, MasonryB, AtlasB | (was `plugins/versionb`) | 2026-11-20 retired: version B of the room plugins, built to compare with the originals; the originals (Hollow 1.10.0, Masonry 1.12.0, Atlas 1.2.0) now have every fix, so B was the same sound |
 | Whorl | alternative | 2026-11-23 merged into Slumber (0.10.0): its engine and parameter table are Slumber's second stage (`plugins/alternative/Slumber/Source/WhorlDsp.h`, `WhorlParams.h`: copies, the retired folder keeps the old plugin and its test) |
 | TemperOld | cantrip | 2026-11-23 the three-band transient shaper (Temper 1.1.8: its engine, editor and tests), replaced by Temper 2.0.0, a spectral splitter; never built from here |
+| Augur | alternative | 2026-12-02: retired; docs in `docs/AUGUR.md` |
+| Fracture | Cantrips III | 2026-12-02: retired; docs in `docs/CANTRIPS.md` |
+| Gauntlet | Book II | 2026-12-02: retired |
