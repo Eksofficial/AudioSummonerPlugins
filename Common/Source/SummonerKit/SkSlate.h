@@ -47,6 +47,8 @@ namespace sk::slate
     {
         double born = 0.0, nextWhisper = 0.0, whisperAt = -1.0e9, nextFlicker = 0.0, flickerAt = -1.0e9, nextBlink = 0.0, blinkAt = -1.0e9, lastCrack = -1.0e9, lastTick = 0.0;
         float level = 0.0f, eye = 0.0f, beatPhase = 0.0f;
+        float rot = 0.0f, burst = 0.0f;          // rot: how corrupted the window is (0..1, creeps up with age and sound, spikes on a clip); burst: a corruption fit, 1 to 0 in about 0.6 s
+        double nextBurst = 0.0, nextFace = 0.0, faceAt = -1.0e9;
         int whisperIx = 0, flickerIx = 0;
         juce::Random rnd;
         struct Crack { float x, y, ang; int seed; double born; };
@@ -57,6 +59,7 @@ namespace sk::slate
         {
             const double t = now();
             born = lastTick = t; nextWhisper = t + 45.0 + 45.0 * rnd.nextDouble(); nextFlicker = t + 20.0 + 25.0 * rnd.nextDouble(); nextBlink = t + 5.0;
+            nextBurst = t + 6.0 + 8.0 * rnd.nextDouble(); nextFace = t + 25.0 + 40.0 * rnd.nextDouble(); rot = burst = 0.0f; faceAt = -1.0e9;
             whisperAt = flickerAt = blinkAt = lastCrack = -1.0e9; level = eye = 0.0f; cracks.clear();
         }
         double age() const { return now() - born; }
@@ -69,12 +72,19 @@ namespace sk::slate
             const float want = level > 0.015f ? 1.0f : 0.0f;                                   // the eye opens while there is sound, slowly
             eye += (want - eye) * (float) (1.0 - std::exp (-dt / (want > eye ? 0.6 : 1.5)));
             beatPhase = (float) std::fmod ((double) beatPhase + dt / 1.25, 1.0);                // 48 beats a minute
-            if (t > nextWhisper) { whisperAt = t; whisperIx = rnd.nextInt (8); nextWhisper = t + 60.0 + 70.0 * rnd.nextDouble(); }
+            {   // the rot: a creep with the age of the window (a third of the way in a quarter of an hour) and with how loud it is; a clip tears it open
+                const float want = juce::jmin (1.0f, (float) (age() / 900.0) * 0.33f + level * 0.55f);
+                rot += (want - rot) * (float) (1.0 - std::exp (-dt / 3.0));
+                burst = juce::jmax (0.0f, burst - (float) (dt / 0.6));
+                if (t > nextBurst) { burst = 1.0f; nextBurst = t + (11.0 + 14.0 * rnd.nextDouble()) / (1.0 + 2.5 * (double) rot); }
+                if (t > nextFace) { faceAt = t; nextFace = t + 40.0 + 50.0 * rnd.nextDouble(); }
+            }
+            if (t > nextWhisper) { whisperAt = t; whisperIx = rnd.nextInt (16); nextWhisper = t + 60.0 + 70.0 * rnd.nextDouble(); }
             if (t > nextFlicker) { flickerAt = t; flickerIx = rnd.nextInt (64); nextFlicker = t + 30.0 + 40.0 * rnd.nextDouble(); }
             if (t > nextBlink) { blinkAt = t; nextBlink = t + 6.0 + 8.0 * rnd.nextDouble(); }
             if (clipped && t - lastCrack > 6.0)
             {
-                lastCrack = t;
+                lastCrack = t; burst = 1.0f; rot = juce::jmax (rot, 0.7f);
                 if (cracks.size() >= 3) cracks.erase (cracks.begin());
                 const int side = rnd.nextInt (4); const float u = 0.15f + 0.7f * rnd.nextFloat();
                 Crack c { side == 1 ? 1.0f : (side == 3 ? 0.0f : u), side == 0 ? 0.0f : (side == 2 ? 1.0f : u), 0.0f, rnd.nextInt (100000), t };
@@ -96,8 +106,9 @@ namespace sk::slate
         // the word the prompt is typing now ("" when it is idle): types, holds, then deletes
         juce::String prompt() const
         {
-            static const char* const w[8] = { "IT IS LISTENING", "IT KNOWS YOUR NAME", "WHO IS IN THE SIGNAL", "THE ROOM IS NOT EMPTY", "LET IT IN", "IT WAS HERE BEFORE THE TRACK", "DO NOT MUTE IT", "ONE MORE PASS" };
-            const juce::String word = w[whisperIx & 7];
+            static const char* const w[16] = { "IT IS LISTENING", "IT KNOWS YOUR NAME", "WHO IS IN THE SIGNAL", "THE ROOM IS NOT EMPTY", "LET IT IN", "IT WAS HERE BEFORE THE TRACK", "DO NOT MUTE IT", "ONE MORE PASS",
+                                               "IT HAS YOUR VOICE", "DO NOT LOOK AT THE METER", "WE ARE THE NOISE FLOOR", "SOMETHING CLIPS FROM INSIDE", "IT IS LEARNING THE MIX", "NOBODY IS AT THE CONSOLE", "BEHIND THE LAST ECHO", "WHO TURNED IT UP" };
+            const juce::String word = w[whisperIx & 15];
             const double t = now() - whisperAt, typeT = word.length() / 7.0, holdT = 2.6, delT = word.length() / 16.0;
             if (t < 0.0 || t > typeT + holdT + delT) return {};
             if (t < typeT) return word.substring (0, (int) (t * 7.0));
@@ -106,6 +117,12 @@ namespace sk::slate
         }
         // 0 or the index of the letter that is a rune just now (a flicker of a fifth of a second)
         int flicker (int len) const { const double t = now() - flickerAt; return (t >= 0.0 && t < 0.22 && len > 0) ? flickerIx % len : -1; }
+        // 0 to 1: a face in the static of a screen (a flash of a quarter of a second, a stutter, then gone)
+        float faceAmt() const
+        {
+            const double t = now() - faceAt; if (t < 0.0 || t > 0.32) return 0.0f;
+            return (std::fmod (t, 0.08) < 0.055 ? 1.0f : 0.25f) * (float) (1.0 - t / 0.32);
+        }
         // the eye: how open (0 to 1), after the blinks
         float eyeOpen() const
         {
@@ -115,6 +132,24 @@ namespace sk::slate
         }
     };
     inline Haunt& haunt() { static Haunt h; return h; }
+
+    // text eaten by a corruption fit: some letters turn into noise, a different set about nine times a second (a label that is not in a fit comes back whole)
+    inline juce::String corrupt (const juce::String& s, int salt = 0)
+    {
+        const auto& h = haunt();
+        const float p = h.burst * (0.10f + 0.40f * h.rot);
+        if (p < 0.012f || s.isEmpty()) return s;
+        static const char noise[] = "#%&@/\\|<>?!*=+~";
+        unsigned q = (unsigned) (Haunt::now() * 9.0) * 2654435761u + (unsigned) salt * 40503u + (unsigned) s.hashCode();
+        juce::String o;
+        for (int i = 0; i < s.length(); ++i)
+        {
+            q ^= q << 13; q ^= q >> 17; q ^= q << 5;
+            o += (s[i] != ' ' && (q % 1000u) < (unsigned) (p * 1000.0f)) ? juce::String::charToString ((juce::juce_wchar) noise[(q >> 10) % (sizeof (noise) - 1)]) : s.substring (i, i + 1);
+        }
+        return o;
+    }
+    inline const juce::Colour blood { 0xff7a1218 };
 
     // a nail: a dark iron head hammered in, a hard little shadow, a glint and a thread of rust running down from it (the seed turns the hammering a little)
     inline void nail (juce::Graphics& g, juce::Point<float> c, float r, int seed)
@@ -158,9 +193,33 @@ namespace sk::slate
         juce::ColourGradient wash (t.withAlpha (0.0f), 0.0f, b.getY(), t.withAlpha (juce::jmin (0.8f, a)), 0.0f, b.getBottom(), false);
         wash.addColour (0.42, t.withAlpha (0.0f));
         g.setGradientFill (wash); g.fillRect (b);
+        {   // the edges of the window go the colour of old blood, and pulse with the heart; more the more it has rotted
+            const auto& h = haunt();
+            const float a2 = 0.05f + 0.22f * h.rot + h.beat() * (0.03f + 0.12f * h.rot) + 0.25f * h.burst;
+            juce::ColourGradient vg (blood.withAlpha (0.0f), b.getCentreX(), b.getCentreY(), blood.withAlpha (juce::jmin (0.6f, a2)), b.getX(), b.getY(), true);
+            vg.addColour (juce::jlimit (0.3, 0.9, 0.75 - (double) h.rot * 0.2), blood.withAlpha (0.0f));
+            g.setGradientFill (vg); g.fillRect (b);
+        }
     }
     // the window's own nails (drawn with the panels, which are cached)
     inline void windowNails (juce::Graphics& g, juce::Rectangle<float> b) { nails (g, b, 12.0f, 5.0f, 11); }
+
+    // blood running down from the top edge of a panel: a few threads with a bead on the end, longer the longer the window has been open and the more it has rotted
+    // (the panels are drawn again every 20 s, so they creep)
+    inline void drips (juce::Graphics& g, juce::Rectangle<float> r, int seed)
+    {
+        if (r.getWidth() < 90.0f) return;
+        const float grow = 0.35f + 0.65f * juce::jmin (1.0f, (float) haunt().age() / 600.0f) + haunt().rot * 0.9f;
+        juce::Random rn (seed);
+        const int n = 1 + rn.nextInt (3);
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = r.getX() + 22.0f + rn.nextFloat() * (r.getWidth() - 44.0f), len = (5.0f + rn.nextFloat() * 14.0f) * grow, w = 1.2f + rn.nextFloat() * 0.9f;
+            g.setGradientFill (juce::ColourGradient (blood.withAlpha (0.75f), x, r.getY(), blood.darker (0.4f).withAlpha (0.5f), x, r.getY() + len, false));
+            g.fillRect (x - w * 0.5f, r.getY() + 0.5f, w, len);
+            g.setColour (blood.withAlpha (0.8f)); g.fillEllipse (x - w * 1.1f, r.getY() + len - w * 0.4f, w * 2.2f, w * 2.8f);
+        }
+    }
 
     // a panel: charcoal, a soft shadow, a faint rim, a nail in each corner and a rune at the top
     inline void panel (juce::Graphics& g, juce::Rectangle<float> r, float rad = 10.0f)
@@ -170,6 +229,7 @@ namespace sk::slate
         g.fillRoundedRectangle (r, rad);
         g.setColour (juce::Colours::white.withAlpha (0.07f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
         nails (g, r, 8.0f, 3.2f, (int) r.getX() + (int) r.getY());
+        drips (g, r, (int) r.getX() * 13 + (int) r.getY());
         if (r.getWidth() > 120.0f && r.getHeight() > 40.0f)
             rune (g, { r.getCentreX(), r.getY() + 7.0f }, ((int) r.getX() * 7 + (int) r.getY() * 3) / 5, 0.6f, ember.withAlpha (0.45f));
     }
@@ -229,6 +289,30 @@ namespace sk::slate
             }
             g.setColour (ember.withAlpha (0.16f * fade)); g.strokePath (path, juce::PathStrokeType (1.0f), juce::AffineTransform::translation (0.8f, 0.8f));
             g.setColour (ink.withAlpha (0.26f * fade)); g.strokePath (path, juce::PathStrokeType (0.8f));
+        }
+    }
+
+    // eyes in the dark margins of the window (the bottom strip and the two sides): one opens about every 45 s and more as it rots; they blink out of step and
+    // all look at the mouse. mouse is in the window's own coordinates, inside says whether it is over the window.
+    inline void watchers (juce::Graphics& g, juce::Rectangle<float> b, juce::Point<float> mouse, bool inside)
+    {
+        const auto& h = haunt();
+        const int n = juce::jmin (12, (int) (h.age() / 45.0) + (int) (h.rot * 11.0f)), cap = juce::jmin (n, 12);
+        if (cap <= 0) return;
+        static const float spot[12][2] = { { 0.05f, 1.0f }, { 0.95f, 1.0f }, { 0.13f, 1.0f }, { 0.87f, 1.0f }, { 0.0f, 0.55f }, { 1.0f, 0.62f },
+                                           { 0.21f, 1.0f }, { 0.79f, 1.0f }, { 0.0f, 0.82f }, { 1.0f, 0.34f }, { 0.29f, 1.0f }, { 0.71f, 1.0f } };
+        const double t = Haunt::now();
+        for (int i = 0; i < cap; ++i)
+        {
+            const float fx = spot[i][0], fy = spot[i][1];
+            const juce::Point<float> c (fx <= 0.0f ? b.getX() + 8.0f : (fx >= 1.0f ? b.getRight() - 8.0f : b.getX() + fx * b.getWidth()), fy >= 1.0f ? b.getBottom() - 8.0f : b.getY() + fy * b.getHeight());
+            const float age = (float) (h.age() - 45.0 * i), open0 = juce::jlimit (0.0f, 1.0f, age / 3.0f);          // each eye opens slowly
+            if (open0 <= 0.0f && h.rot * 11.0f < (float) i) continue;
+            const double ph = std::fmod (t * (0.11 + 0.013 * i) + 0.37 * i, 1.0);
+            const float blink = ph < 0.035 ? (float) std::abs (ph - 0.0175) / 0.0175f : 1.0f;
+            juce::Point<float> look (std::sin ((float) t * 0.3f + (float) i) * 0.4f, 0.2f);
+            if (inside) { const auto d = mouse - c; const float len = std::max (1.0f, std::sqrt (d.x * d.x + d.y * d.y)); look = { d.x / len, d.y / len }; }
+            eye (g, c, 12.0f + 0.4f * (float) (i % 3), juce::jmax (0.35f, open0) * blink * (1.0f - 0.35f * h.burst), look);
         }
     }
 
@@ -342,6 +426,46 @@ namespace sk::slate
             { juce::Graphics::ScopedSaveState s3 (g); g.addTransform (juce::AffineTransform::translation (d.x, d.y)); content (g); }
             g.endTransparencyLayer();
         }
+        {   // the rot: the picture splits into a red and a cyan ghost, and in a fit slabs of it slide sideways; a face looks out of the static now and then
+            const auto& H = haunt();
+            const float rot = H.rot, burst = H.burst;
+            if (rot > 0.08f || burst > 0.02f)
+            {
+                const int iw = juce::jmax (1, (int) in.getWidth()), ih = juce::jmax (1, (int) in.getHeight());
+                juce::Image img (juce::Image::ARGB, iw, ih, true);
+                { juce::Graphics ig (img); ig.addTransform (juce::AffineTransform::translation (-in.getX(), -in.getY())); content (ig); }
+                const float sp = 0.8f + 2.2f * rot + 5.0f * burst, al = juce::jmin (0.6f, 0.07f + 0.22f * rot + 0.3f * burst);
+                g.setColour (juce::Colour (0xffff2418).withAlpha (al)); g.drawImage (img, in.getX() - sp, in.getY(), (float) iw, (float) ih, 0, 0, iw, ih, true);
+                g.setColour (juce::Colour (0xff18d8e8).withAlpha (al * 0.8f)); g.drawImage (img, in.getX() + sp, in.getY(), (float) iw, (float) ih, 0, 0, iw, ih, true);
+                if (burst > 0.04f)
+                {
+                    juce::Random rn ((int) (ct * 16.0) + (int) ph);
+                    const int n = 1 + (int) (burst * 3.0f + rot * 3.0f);
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const juce::Rectangle<float> slab (in.getX(), in.getY() + rn.nextFloat() * (in.getHeight() - 14.0f), in.getWidth(), 3.0f + rn.nextFloat() * 12.0f);
+                        const float dx = (rn.nextFloat() - 0.5f) * (10.0f + 40.0f * burst);
+                        juce::Graphics::ScopedSaveState sl (g); g.reduceClipRegion (slab.toNearestInt());
+                        g.setColour (screenCol); g.fillRect (slab);
+                        g.drawImageAt (img, (int) (in.getX() + dx), (int) in.getY());
+                        if (rn.nextInt (3) == 0) { g.setColour (sk::slate::blood.withAlpha (0.35f)); g.fillRect (slab); }
+                    }
+                }
+            }
+            if (const float fa = H.faceAmt(); fa > 0.0f && (ph & 1u) == 0u)
+            {
+                const float fh = juce::jmin (in.getHeight() * 0.9f, in.getWidth() * 0.5f), fw = fh * 0.62f;
+                const auto c = in.getCentre();
+                g.setColour (juce::Colour (0xffd8d8d0).withAlpha (0.16f * fa)); g.fillEllipse (c.x - fw * 0.5f, c.y - fh * 0.5f, fw, fh);
+                g.setColour (juce::Colours::black.withAlpha (0.85f * fa));
+                g.fillEllipse (c.x - fw * 0.30f, c.y - fh * 0.16f, fw * 0.22f, fh * 0.17f); g.fillEllipse (c.x + fw * 0.08f, c.y - fh * 0.16f, fw * 0.22f, fh * 0.17f);
+                juce::Path mouth; mouth.startNewSubPath (c.x - fw * 0.22f, c.y + fh * 0.22f);
+                for (int i = 1; i <= 8; ++i) mouth.lineTo (c.x - fw * 0.22f + fw * 0.44f * (float) i / 8.0f, c.y + fh * (0.22f + ((i & 1) ? 0.05f : 0.0f)));
+                g.strokePath (mouth, juce::PathStrokeType (1.6f));
+                g.setColour (juce::Colour (0xffff3020).withAlpha (0.9f * fa));
+                g.fillEllipse (c.x - fw * 0.22f, c.y - fh * 0.09f, 2.4f, 2.4f); g.fillEllipse (c.x + fw * 0.16f, c.y - fh * 0.09f, 2.4f, 2.4f);
+            }
+        }
         if (ga > 0.0)
         {
             const auto band = juce::Rectangle<float> (in.getX(), in.getY() + gy * (in.getHeight() - 14.0f), in.getWidth(), 6.0f + 10.0f * (float) ga);
@@ -358,7 +482,7 @@ namespace sk::slate
         g.setColour (juce::Colours::black.withAlpha (juce::jlimit (0.0f, 0.12f, 0.025f + 0.03f * (float) (std::sin (ct * 61.0) * std::sin (ct * 17.0)))));   // the brightness breathes
         g.fillRect (in);
         const int seed = (int) (ct * 30.0);                                                           // speckle
-        for (int i = 0; i < 14; ++i)
+        for (int i = 0, ns = 14 + (int) (90.0f * haunt().rot) + (int) (200.0f * haunt().burst); i < ns; ++i)
         {
             unsigned h = (unsigned) (seed * 7919 + i * 104729); h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
             g.setColour (juce::Colours::white.withAlpha (0.08f));

@@ -30,7 +30,7 @@ namespace pcon
     }
     static void caption (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Colour c = kInkDim, juce::Justification j = juce::Justification::centredLeft)
     {
-        g.setColour (c); g.setFont (darkSkin ? sk::slate::font (9.5f).withExtraKerningFactor (0.1f) : mono (9.5f)); g.drawText (darkSkin ? t.toUpperCase() : t, r, j, false);
+        g.setColour (c); g.setFont (darkSkin ? sk::slate::font (9.5f).withExtraKerningFactor (0.1f) : mono (9.5f)); g.drawText (darkSkin ? sk::slate::corrupt (t.toUpperCase(), (int) r.getX() * 31 + (int) r.getY()) : t, r, j, false);
     }
 
     void Key::paint (juce::Graphics& g)
@@ -464,6 +464,7 @@ void PrismConsole::paint (juce::Graphics& g)
     caption (g, "LINES", { 740, 305, 100, 12 }, kInk);
     caption (g, "THE DELAY . LINE " + juce::String (sel + 1), { 466, 367, 260, 14 }, kInk);
     caption (g, "THE ECHO EFFECTS . LINE " + juce::String (sel + 1) + "  (ONLY ON THE ECHOES)", { 34, 367, 380, 14 }, kInk);
+    if (pcon::darkSkin) sk::slate::watchers (g, getLocalBounds().toFloat(), getMouseXYRelative().toFloat(), isMouseOver (true));
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
 }
 
@@ -489,7 +490,7 @@ void PrismConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
     float cx = r.getX() + 14.0f;
     if (darkSkin)                                                      // now and then the prompt types a line nobody sent
     {
-        const juce::String w = sk::slate::haunt().prompt();
+        const juce::String w = sk::slate::corrupt (sk::slate::haunt().prompt(), 7);
         if (w.isNotEmpty())
         {
             const juce::String tx = ">> " + w; g.setColour (kText); g.setFont (mono (10.5f, false));

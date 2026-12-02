@@ -112,7 +112,7 @@ namespace sk::con
     }
     inline void caption (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Colour c, juce::Justification j = juce::Justification::centredLeft)
     {
-        g.setColour (c); g.setFont (dark ? sk::slate::font (9.5f).withExtraKerningFactor (0.1f) : mono (9.5f)); g.drawText (dark ? t.toUpperCase() : t, r, j, false);
+        g.setColour (c); g.setFont (dark ? sk::slate::font (9.5f).withExtraKerningFactor (0.1f) : mono (9.5f)); g.drawText (dark ? sk::slate::corrupt (t.toUpperCase(), r.getX() > 0 ? (int) r.getX() * 31 + (int) r.getY() : 0) : t, r, j, false);
     }
 
     //==========================================================================
@@ -533,6 +533,7 @@ namespace sk::con
                 draw (g);
             }
             for (const auto& c : caps) caption (g, c.text, c.r, c.dim ? (hw ? kInkDim : kTextDim) : kInk, c.j);
+            if (dark && ! hw) sk::slate::watchers (g, b, getMouseXYRelative().toFloat(), isMouseOver (true));
             grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) getHeight() - 28.0f, (float) getWidth() - 40.0f, 18.0f), hw ? col (0xff6b7580) : (dark ? sk::slate::dim : col (0xff8a8272)), juce::Justification::centred);
         }
 
@@ -556,7 +557,7 @@ namespace sk::con
                 const juce::String w = sk::slate::haunt().prompt();
                 if (w.isNotEmpty())
                 {
-                    const juce::String t = ">> " + w; g.setColour (kText); g.setFont (f);
+                    const juce::String t = ">> " + sk::slate::corrupt (w, 7); g.setColour (kText); g.setFont (f);
                     g.drawText (t, line, juce::Justification::centredLeft, true);
                     cx += f.getStringWidthFloat (t) + 3.0f;
                 }
