@@ -12,6 +12,8 @@ namespace vne
     inline const char* const kModeNames[4] = { "LP", "HP", "BP", "Notch" };
     inline const char* const kDivNames[4]  = { "1 Bar", "2 Bars", "4 Bars", "8 Bars" };
     inline constexpr double kDivBeats[4]   = { 4.0, 8.0, 16.0, 32.0 };
+    inline const char* const kPathNames[4] = { "Circle", "Figure 8", "Ping-pong", "Random" };
+    inline const char* const kWhoNames[3]  = { "All", "Rear Only", "Front Only" };
     inline const char* const kSpeaker[8]   = { "Left", "Right", "Centre", "LFE", "Surr L", "Surr R", "Rear L", "Rear R" };
 
     enum ParamIndex
@@ -20,6 +22,9 @@ namespace vne
         pFrontBack, pLeftRight, pOrbit, pRate, pSync, pDiv, pLfe,
         pS0, pS1, pS2, pS3, pS4, pS5, pS6, pS7,
         pMix, pOutput, pCeiling,
+        pPath, pPhaseSpread, pSmooth, pResoFB, pLinkPairs, pLfeFollow, pLfeMute,       // page 2
+        pFolAmt, pFolAtk, pFolRel, pFolWho,
+        pSolo0, pSolo1, pSolo2, pSolo3, pSolo4, pSolo5, pSolo6, pSolo7,
         kNumParams
     };
 
@@ -49,6 +54,19 @@ namespace vne
         sk::cont   ("mix",       "Mix",           0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",    "Output",        -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",   "Ceiling",       -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
+        sk::choice ("path",      "Orbit Path",    kPathNames, 0),
+        sk::cont   ("phasespread", "Phase Spread", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("smooth",    "Smooth",        1.0f, 400.0f, 1.0f, 6.0f, 0, "ms", 30.0f),
+        sk::cont   ("resofb",    "Reso Front / Back", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("linkpairs", "Link Pairs",    false),
+        sk::toggle ("lfefollow", "LFE Follows",   false),
+        sk::toggle ("lfemute",   "Mute the LFE",  false),
+        sk::cont   ("folamt",    "Follow Amount", -4.0f, 4.0f, 0.05f, 0.0f, 2, "oct"),
+        sk::cont   ("folatk",    "Follow Attack", 1.0f, 500.0f, 1.0f, 10.0f, 0, "ms", 60.0f),
+        sk::cont   ("folrel",    "Follow Release", 5.0f, 2000.0f, 1.0f, 200.0f, 0, "ms", 300.0f),
+        sk::choice ("folwho",    "Follow Moves",  kWhoNames, 0),
+        sk::toggle ("solo0", "Solo Left", false), sk::toggle ("solo1", "Solo Right", false), sk::toggle ("solo2", "Solo Centre", false), sk::toggle ("solo3", "Solo LFE", false),
+        sk::toggle ("solo4", "Solo Surround L", false), sk::toggle ("solo5", "Solo Surround R", false), sk::toggle ("solo6", "Solo Rear L", false), sk::toggle ("solo7", "Solo Rear R", false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -105,6 +123,17 @@ namespace vne
             case pMix:       return "Dry to filtered, on every channel.";
             case pOutput:    return "Output level.";
             case pCeiling:   return "Maximum output level (look-ahead limiter, on every pair of channels).";
+            case pPath:      return "The path the Orbit's bright spot takes: Circle round the room, a Figure 8, Ping-pong (it swings from side to side) or Random (it wanders).";
+            case pPhaseSpread: return "Twists the Orbit so the speakers are out of step with each other: 0 is the plain orbit, 100 turns it a full circle further round the room.";
+            case pSmooth:    return "How fast a cutoff glides when it changes. Short is a jump, long is a slow glide (no zipper noise).";
+            case pResoFB:    return "Makes the rear speakers more resonant than the front (positive) or the other way round (negative).";
+            case pLinkPairs: return "Each pair of speakers (Left and Right, the surrounds, the rears) takes the average of its two offsets, so a pair always sounds the same.";
+            case pLfeFollow: return "The LFE takes the average of all the speakers' offsets instead of its own (needs Filter the LFE).";
+            case pLfeMute:   return "Silences the LFE channel.";
+            case pFolAmt:    return "How far the level of the input moves the cutoffs, in octaves, at full level (negative closes them).";
+            case pFolAtk: case pFolRel: return "How fast the follower rises and falls with the input.";
+            case pFolWho:    return "Which speakers the follower moves: all, the rear ones only, or the front ones only.";
+            case pSolo0: case pSolo1: case pSolo2: case pSolo3: case pSolo4: case pSolo5: case pSolo6: case pSolo7: return "Listen to this speaker alone. With any speaker soloed, the others are silent.";
             default:         return "";
         }
     }

@@ -29,7 +29,8 @@ namespace vne
             float orbit = 0.0f;                                // the angle of the bright spot, radians from the front, clockwise
             int slots = 2;                                      // how many channels are in use
             bool rears = false;                                 // 7.1 (side and rear pairs) rather than 5.1
-            float inLevel = 0.0f, outLevel = 0.0f;
+            float inLevel = 0.0f, outLevel = 0.0f, env = 0.0f;
+            bool anySolo = false;
         };
 
         void prepare (double sampleRate)
@@ -65,6 +66,9 @@ namespace vne
             lfeOn = v[pLfe] > 0.5f;
             for (int k = 0; k < 8; ++k) own[k] = v[pS0 + k];
             mix = v[pMix] * 0.01; outG = sk::dbToLin (v[pOutput]);
+            path = std::clamp ((int) (v[pPath] + 0.5f), 0, 3); phaseSpread = v[pPhaseSpread] * 0.01; smoothMs = v[pSmooth]; resoFB = v[pResoFB] * 0.01; linkPairs = v[pLinkPairs] > 0.5f; lfeFollow = v[pLfeFollow] > 0.5f; lfeMute = v[pLfeMute] > 0.5f;
+            folAmt = v[pFolAmt]; folAtk = sk::timeCoef (v[pFolAtk] * 0.001, sr); folRel = sk::timeCoef (v[pFolRel] * 0.001, sr); folWho = std::clamp ((int) (v[pFolWho] + 0.5f), 0, 2);
+            soloMask = 0; for (int k = 0; k < 8; ++k) if (v[pSolo0 + k] > 0.5f) soloMask |= 1 << k;
             for (auto& l : lim) l.setCeiling (sk::dbToLin (v[pCeiling]));
         }
 
@@ -72,7 +76,7 @@ namespace vne
         {
             for (int k = 0; k < 8; ++k) { v.level[(size_t) k] = (float) std::min (1.0, peak[(size_t) k]); v.cutHz[(size_t) k] = (float) curHz[k]; }
             v.orbit = (float) std::fmod (phase, 6.283185307179586); v.slots = slotsUsed; v.rears = slotsUsed >= 8;
-            v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk);
+            v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.env = (float) std::min (1.0, envNow * 2.0); v.anySolo = soloMask != 0;
         }
 
         // the angle of a slot from the front, clockwise, in radians
@@ -88,7 +92,21 @@ namespace vne
         double offsetOf (int slot, int slots, double ph) const
         {
             const double a = angleOf (slot, slots);
-            return own[slot] + fb * (-std::cos (a)) * 0.5 + lr * std::sin (a) * 0.5 + orbit * std::cos (a - ph);
+            double ow = own[slot];
+            if (linkPairs && slot != 2 && slot != 3) { const int mate = slot ^ 1; if (mate < slots) ow = 0.5 * (own[slot] + own[mate]); }
+            if (slot == 3 && lfeFollow) { double t = 0.0; int c = 0; for (int k = 0; k < slots; ++k) if (k != 3) { t += own[k] + fb * (-std::cos (angleOf (k, slots))) * 0.5 + lr * std::sin (angleOf (k, slots)) * 0.5; ++c; } ow = c ? t / c : 0.0; return ow; }
+            double orb;
+            const double p = ph + phaseSpread * a;
+            switch (path)
+            {
+                case 1:  orb = std::cos (2.0 * (a - p)); break;                                           // a figure 8: two bright spots opposite each other
+                case 2:  orb = std::cos (a - 1.2 * std::sin (p)); break;                                  // ping-pong: swings from side to side
+                case 3:  orb = std::cos (a - randAng); break;                                             // random: wanders
+                default: orb = std::cos (a - p); break;
+            }
+            double fol = 0.0;
+            if (folAmt != 0.0 && (folWho == 0 || (folWho == 1 && slot >= 4) || (folWho == 2 && (slot < 4)))) fol = folAmt * folLevel;
+            return ow + fb * (-std::cos (a)) * 0.5 + lr * std::sin (a) * 0.5 + orbit * orb + fol;
         }
 
         void processMulti (const double* in, int numIn, double* out)
@@ -98,6 +116,7 @@ namespace vne
             if ((tick++ & 7) == 0) update (n);
             double wet[8] = {}, dry[8] = {};
             double ip = 0.0;
+            { double mx = 0.0; for (int k = 0; k < n; ++k) mx = std::max (mx, std::abs (in[k])); envNow = mx > envNow ? folAtk * envNow + (1.0 - folAtk) * mx : folRel * envNow + (1.0 - folRel) * mx; }
             for (int k = 0; k < 8; ++k)
             {
                 dry[k] = k < n ? in[k] : 0.0;
@@ -108,7 +127,9 @@ namespace vne
             }
             double o[8];
             for (int k = 0; k < 8; ++k) o[k] = (dry[k] * (1.0 - mix) + wet[k] * mix) * outG;
+            if (lfeMute) o[3] = 0.0;
             for (int pr = 0; pr < 4; ++pr) lim[(size_t) pr].process (o[pr * 2], o[pr * 2 + 1], o[pr * 2], o[pr * 2 + 1]);
+            if (soloMask != 0) for (int k = 0; k < 8; ++k) if (! (soloMask & (1 << k))) o[k] = 0.0;
             double op = 0.0;
             for (int k = 0; k < 8; ++k)
             {
@@ -129,17 +150,23 @@ namespace vne
             if (sync && playing) phase = 6.283185307179586 * std::fmod (ppq / kDivBeats[div] , 1.0);
             else phase += 6.283185307179586 * step * (sync ? bpm / 60.0 / kDivBeats[div] : rate / 60.0);
             if (phase > 1.0e6) phase = std::fmod (phase, 6.283185307179586);
+            randT += step * (sync ? bpm / 60.0 / kDivBeats[div] : rate / 60.0) * 6.283185307179586; if (randT > 1.0) { randT = 0.0; randTgt = (rng.uni() * 2.0 - 1.0) * 3.14159265358979; }
+            randAng += (randTgt - randAng) * 0.002;
+            folLevel = std::clamp ((20.0 * std::log10 (std::max (envNow, 1.0e-6)) + 60.0) / 60.0, 0.0, 1.0);
             for (int k = 0; k < n; ++k)
             {
                 const double want = cut * std::pow (2.0, std::clamp (offsetOf (k, n, phase), -8.0, 8.0));
                 if (! snapped) curHz[k] = want;
-                curHz[k] += (want - curHz[k]) * (1.0 - std::exp (-step / 0.006));
-                filt[(size_t) k].set (curHz[k], sk::Meridian::normOf (curHz[k]), reso, kind, mode, drive, phaseAmt);
+                curHz[k] += (want - curHz[k]) * (1.0 - std::exp (-step / std::max (0.0005, smoothMs * 0.001)));
+                const double rk = std::clamp (reso + resoFB * 0.5 * (-std::cos (angleOf (k, n))), 0.0, 1.0);
+                filt[(size_t) k].set (curHz[k], sk::Meridian::normOf (curHz[k]), rk, kind, mode, drive, phaseAmt);
             }
             snapped = true;
         }
 
         double sr = 48000.0, cut = 1200.0, reso = 0.3, drive = 0.0, phaseAmt = 0.0, fb = 0.0, lr = 0.0, orbit = 0.0, rate = 12.0, mix = 1.0, outG = 1.0;
+        int path = 0, folWho = 0; unsigned soloMask = 0; bool linkPairs = false, lfeFollow = false, lfeMute = false;
+        double phaseSpread = 0.0, smoothMs = 6.0, resoFB = 0.0, folAmt = 0.0, folAtk = 0.99, folRel = 0.999, envNow = 0.0, folLevel = 0.0, randAng = 0.0, randTgt = 0.0, randT = 0.0; sk::Rng rng;
         double bpm = 120.0, ppq = 0.0, phase = 0.0, inPk = 0.0, outPk = 0.0, own[8] {}, curHz[8] {}, peak[8] {};
         int kind = 0, mode = 0, div = 2, tick = 0, slotsUsed = 2;
         bool sync = false, lfeOn = false, playing = false, cached = false, snapped = false;

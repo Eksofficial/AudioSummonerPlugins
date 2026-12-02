@@ -17,6 +17,11 @@ private:
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
     void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawCutoffs (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawPath (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawFollow (juce::Graphics& g, juce::Rectangle<float> r);
+    sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
+    std::vector<std::pair<sk::con::Key*, int>> cycles;
     juce::Point<float> speakerAt (juce::Rectangle<float> r, int slot) const;
     bool active (int slot) const;
 
