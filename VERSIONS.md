@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
-| Upmix71 | 1.11.0 | Castbound | 1.16.10 |
+| Upmix71 | 1.11.1 | Castbound | 1.16.10 |
 | Matterize | 1.10.0 | Leviathan | 1.14.0 |
 | Warband | 1.12.1 | Loot | 2.5.3 |
 | Beastiary | 1.19.0 | Lich | 1.23.10 |
@@ -105,6 +105,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Upmix71 1.11.1: the speaker field no longer crowds the edges (2026-12-02; drawn nowhere yet, JUCE side not compiled)
+- The room is a little flatter (Ry 86 to 78, centre 2 px up) so the top speaker's ring clears the MODE / SOURCE button row and the bottom speakers' rings clear the "Click speakers" caption; the LFE sits 4 px lower. No sound change.
 
 ### Vessel 1.28.0: Hush is a denoiser in front of the dynamics (2026-12-02; tested offline on synthetic sound; not heard)
 - **What changed:** Hush used to be an expander that read the level after the push and the slow layer, so Loudness lifted the noise whatever Hush was set to (on hits over a noise floor, Loudness 60 lifted the floor 10.6 dB with or without Hush 85). Now each zone has its own gate in front of the push, the squash and the transient shaper: a fast level (1 ms attack, 30 ms release) is compared with a floor that rises from -78 dB (Hush 0, which is off) to -40 dB (Hush 100), each dB under the floor is turned down 2 dB more, up to 30 dB, and the gate opens in 1.5 ms and closes in 50 ms. The zones, their crossovers and the way they move are unchanged. Measured with the same hit train: Loudness 60 + Hush 85 puts the noise between hits 11.7 dB under the input (+10.6 without Hush) with the body 4.7 dB up and the first 12 ms of a hit 1.5 dB under its body.

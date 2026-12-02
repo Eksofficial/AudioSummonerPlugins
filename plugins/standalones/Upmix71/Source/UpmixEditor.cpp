@@ -11,9 +11,9 @@ namespace
 
     // Room geometry inside the display
     constexpr float roomCx = (float) kW * 0.5f;
-    constexpr float roomCy = 190.0f;
+    constexpr float roomCy = 188.0f;   // (rings of the top and bottom speakers clear the button row and the caption)
     constexpr float roomRx = 300.0f;
-    constexpr float roomRy = 86.0f;
+    constexpr float roomRy = 78.0f;
 
     constexpr float kStart = juce::MathConstants<float>::pi * 1.2f;
     constexpr float kEnd   = juce::MathConstants<float>::pi * 2.8f;
@@ -24,7 +24,7 @@ namespace
     juce::Point<float> speakerPos (int ch)
     {
         if (ch == 3)   // LFE sits just right of the front center
-            return { roomCx + 92.0f, roomCy - 50.0f };
+            return { roomCx + 92.0f, roomCy - 46.0f };
 
         const float a = juce::degreesToRadians (speakerAngleDeg[ch]);
         return { roomCx + roomRx * std::sin (a), roomCy - roomRy * std::cos (a) };
