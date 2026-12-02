@@ -65,7 +65,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reaver | 1.11.12 |
 | | | Revenant | 1.9.3 |
 | | | Slumber | 0.14.12 |
-| | | Canopy | 1.11.0 |
+| | | Canopy | 1.11.1 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -104,6 +104,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Canopy 1.11.1: MSVC build fix (2026-12-02; compiled on Linux)
+- The first Windows build of 1.11.0 stopped in the preset menu (`CanopyEditor.cpp`): MSVC read `this` in the init-capture of a lambda inside a lambda (`safe = SafePointer<CanopyWindow> (this)`) as the outer lambda. The window now takes `self` once and the nested lambdas use it. Nothing else changed.
 
 ### Canopy 1.11.0: the Grand Hand, rings and band display together (2026-12-02; compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
 - The 1.10 window is replaced by the mixed mockup (900 x 624, `CanopyEditor.cpp`, Grimoire look). Header: undo, redo (the kit's arrows, Ctrl+Z), Source pill, Track pill (the layout, read only), Bypass, help, the preset bar. Plate: the band display (four glows added together: LFE, Centre, Surround, Room; the engine's crossovers at 180, 900 and 4500 Hz; a grey silhouette of the input in the four bands), the surrounds' and the LFE's response curves with three nodes you drag sideways (Surround low-cut, Bass crossover, Rear dark: grabbing one opens its tab), and at its right the Source chips and the eight speaker lights. Under it three ring cards (Centre, Surround, Room: drag the ring, click the card to open its detail) and a detail card with four tabs (Centre: Front, Punch, Take from front; Surround: Depth, Rear dark, Low-cut, Decorrelation, Movement; Room: Size, Decay; Low: Bass, Crossover, Level). Every parameter is on the face.

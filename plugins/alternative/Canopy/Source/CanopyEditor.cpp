@@ -676,6 +676,7 @@ CanopyWindow::CanopyWindow (CanopyProcessor& p) : d (std::make_unique<Impl> (p))
     setWantsKeyboardFocus (true);
     addMouseListener (this, true);   // to know when you touched something (for Undo)
     auto& proc = static_cast<sk::SkProcessorBase&> (p);
+    CanopyWindow* const self = this;   // (MSVC reads `this` in the init-capture of a lambda inside a lambda as the outer lambda)
     auto place = [this] (juce::Component& c, juce::Rectangle<float> r) { c.setBounds (r.toNearestInt()); addAndMakeVisible (c); };
 
     // ---- header: undo and redo, source, track, bypass, help, the preset bar
@@ -697,7 +698,7 @@ CanopyWindow::CanopyWindow (CanopyProcessor& p) : d (std::make_unique<Impl> (p))
     I.helpButton.accent = [] { return moss(); }; I.helpButton.ink = [] { return ink(); }; I.helpButton.edge = [] { return gc::line; }; I.helpButton.fill = [] { return gc::bg; };
     place (I.presetBar, R (630, 14, 250, 28));
     I.presetBar.onStep = [this] (int s) { auto& pr = d->proc; const int n = pr.numPresets(); if (n > 0) { const int from = juce::isPositiveAndBelow (pr.getPresetIndex(), n) ? pr.getPresetIndex() : (s > 0 ? -1 : 0); pr.applyPreset ((from + s + n) % n); } };
-    I.presetBar.onMenu = [this]
+    I.presetBar.onMenu = [this, self]
     {
         auto& pr = d->proc; pr.refreshUserPresets();
         const int f = pr.numFactoryPresets(), total = pr.numPresets(), cur = pr.getPresetIndex();
@@ -709,7 +710,7 @@ CanopyWindow::CanopyWindow (CanopyProcessor& p) : d (std::make_unique<Impl> (p))
         m.addItem (100001, "Save as new preset...");
         if (pr.isUserPreset (cur)) { m.addItem (100002, "Save over \"" + pr.presetName (cur) + "\""); m.addItem (100003, "Delete \"" + pr.presetName (cur) + "\"..."); }
         m.addItem (100004, "Show presets folder");
-        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&d->presetBar).withMinimumWidth (250).withMaximumNumColumns (2), [this, cur] (int r)
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&d->presetBar).withMinimumWidth (250).withMaximumNumColumns (2), [this, self, cur] (int r)
         {
             if (r <= 0) return;
             auto& pr2 = d->proc;
@@ -721,7 +722,7 @@ CanopyWindow::CanopyWindow (CanopyProcessor& p) : d (std::make_unique<Impl> (p))
                 w->addTextEditor ("name", pr2.isUserPreset (pr2.getPresetIndex()) ? pr2.presetName (pr2.getPresetIndex()) : juce::String ("My ") + pr2.presetName (juce::jmax (0, pr2.getPresetIndex())));
                 w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
                 w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-                w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<CanopyWindow> (this), w] (int res)
+                w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<CanopyWindow> (self), w] (int res)
                 {
                     if (safe == nullptr || res != 1) return;
                     const auto name = w->getTextEditorContents ("name").trim();
@@ -737,7 +738,7 @@ CanopyWindow::CanopyWindow (CanopyProcessor& p) : d (std::make_unique<Impl> (p))
                 w->setLookAndFeel (&getLookAndFeel());
                 w->addButton ("Delete", 1, juce::KeyPress (juce::KeyPress::returnKey));
                 w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-                w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<CanopyWindow> (this), cur] (int res)
+                w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<CanopyWindow> (self), cur] (int res)
                 { if (safe != nullptr && res == 1) safe->d->proc.deleteUserPreset (cur); }), true);
             }
             else if (r == 100004) { auto folder = pr2.userPresetFolder(); folder.createDirectory(); folder.startAsProcess(); }
