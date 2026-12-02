@@ -2,8 +2,8 @@
 
 Group `alternative`, a Rite (Slumber's card in matte moss green). Free (no licence key). Zero latency. Engine: `plugins/alternative/Canopy/Source/CanopyDsp.h` (namespace `cny`, plain C++); test `tests/t_cny.cpp`.
 
-## The window (1.10.0)
-One soot panel (Grimoire look, `CanopyEditor.cpp`). Left, INPUT: the four bands of the input as a curve with a node at each crossover (180, 900, 4500 Hz), Source, Front, Take from front, Punch, Heard. Right, OUTPUT: the surrounds' Hi-Pass and Lo-Pass and the bass crossover as curves with three draggable nodes, Level, Freq, Bass. Middle: three rings (Surround, Room, Centre) round a sigil of the preset and eight speaker lights. Foot: Depth, Decorrelation, Size, Decay, Movement. The OUTPUT power button sets Bass to 0 and back.
+## The window (1.11.0)
+A Grand Hand look in Grimoire (`CanopyEditor.cpp`). Header: undo, redo, Source, Track, Bypass, help, presets. Plate: the band display (glows for LFE, Centre, Surround, Room; crossovers at 180, 900, 4500 Hz; the input's silhouette) with the response curves of the surrounds and the LFE and three draggable nodes (Surround low-cut, Bass crossover, Rear dark); at its right the Source chips and the eight speaker lights. Under it three ring cards (Centre, Surround, Room) and a tabbed detail card (Centre, Surround, Room, Low) with the other dials. The Room and Low power buttons set the dial to 0 and back.
 
 ## Use
 Put it on a **5.1 or 7.1 track** with the stereo or quad file on it (a track that is not 5.1 or 7.1 passes the sound through: there is nothing to upmix into). **Source**: Auto notices a quad file (its rears on channels 3 and 4 of a 5.1 / 7.1 track; on a true quad track, L R Ls Rs); Stereo and Quad force it; Mono uses the left channel only. A 5.1 or 7.1 file already on the track is not an upmix job: it is read as a quad or stereo one.

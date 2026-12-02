@@ -65,7 +65,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reaver | 1.11.12 |
 | | | Revenant | 1.9.3 |
 | | | Slumber | 0.14.12 |
-| | | Canopy | 1.10.0 |
+| | | Canopy | 1.11.0 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -104,6 +104,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Canopy 1.11.0: the Grand Hand, rings and band display together (2026-12-02; compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
+- The 1.10 window is replaced by the mixed mockup (900 x 624, `CanopyEditor.cpp`, Grimoire look). Header: undo, redo (the kit's arrows, Ctrl+Z), Source pill, Track pill (the layout, read only), Bypass, help, the preset bar. Plate: the band display (four glows added together: LFE, Centre, Surround, Room; the engine's crossovers at 180, 900 and 4500 Hz; a grey silhouette of the input in the four bands), the surrounds' and the LFE's response curves with three nodes you drag sideways (Surround low-cut, Bass crossover, Rear dark: grabbing one opens its tab), and at its right the Source chips and the eight speaker lights. Under it three ring cards (Centre, Surround, Room: drag the ring, click the card to open its detail) and a detail card with four tabs (Centre: Front, Punch, Take from front; Surround: Depth, Rear dark, Low-cut, Decorrelation, Movement; Room: Size, Decay; Low: Bass, Crossover, Level). Every parameter is on the face.
+- The Room and Low tabs have a power button: it sets Room or Bass to 0 and brings the old value back (there is no on / off parameter). The glows' heights follow the audio by up to 20 %; the silhouette is the four band levels over 70 bars with a fixed texture (it is hidden without sound).
+- Added to the mockup: ENTER KEY pill while unlicensed (bottom left), the credit line, the preset sigil and list. Not done: the Summoner Link ring on the dials; the Monitor page (proposal C).
 
 ### Canopy 1.10.0: the rings window, in the Grimoire look (2026-12-02; compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
 - The window of 1.9.0 (the band display with cards) is replaced by the "rings" mockup in the Grimoire look (900 x 624, `CanopyEditor.cpp`): one soot panel with a hairline border and gold corners; INPUT on the left (the four bands of the input as a curve, a diamond node at each engine crossover, Source, Front, Take from front, Punch, and what Canopy hears the input as) and OUTPUT on the right (the surrounds' Hi-Pass and Lo-Pass and the LFE crossover as curves with three nodes you drag sideways, Level, Freq, Bass); in the middle three rings (Surround, Room, Centre: drag a ring, or its reading) round a faint sigil of the preset and the eight speaker lights; along the foot Depth, Decorrelation, Size, Decay and Movement. Grimoire's fonts, sigil knobs and tokens (moss for the surround, old gold for the room, blood for the centre); no new fonts (the Space Grotesk and Share Tech Mono files of 1.9.0 are gone again).
