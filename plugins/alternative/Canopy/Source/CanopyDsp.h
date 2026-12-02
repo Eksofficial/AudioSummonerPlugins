@@ -44,6 +44,10 @@ namespace cny
             int source = 0;               // what it is treating the input as: 0 stereo, 1 quad, 2 mono
             bool surroundBus = false;     // is the track 5.1 or 7.1 (otherwise there is nothing to upmix into)
             bool rears = false;           // 7.1
+            float inL = 0.0f, inR = 0.0f; // input peaks of the left and right channel, 0..1 (the window's IN meter)
+            float bandIn[4] = {};         // level of the input in each of the four bands (180, 900, 4500 Hz), 0..1: the window's band display
+            float bandC[4] = {};          // how centre-like each band is now, 0..1
+            float bandA[4] = {};          // how ambient each band is now, 0..1
         };
 
         void prepare (double sampleRate)
@@ -89,7 +93,7 @@ namespace cny
             envFast.v = envSlow.v = 0.0; tr = 0.0; trSm = 0.0;
             rearRatio = 0.0; quadNow = false; ctl = 0; t = 0.0;
             for (auto& p : peaks) p = 0.0;
-            inPk = outPk = 0.0; centreV = ambientV = punchV = 0.0;
+            inPk = inPkL = inPkR = outPk = 0.0; centreV = ambientV = punchV = 0.0;
             snapped = false;
         }
 
@@ -157,6 +161,8 @@ namespace cny
         {
             for (int i = 0; i < 8; ++i) v.ch[i] = (float) std::min (1.0, peaks[(size_t) i]);
             v.inLevel = (float) std::min (1.0, inPk);
+            v.inL = (float) std::min (1.0, inPkL);
+            v.inR = (float) std::min (1.0, inPkR);
             v.outLevel = (float) std::min (1.0, outPk);
             v.centre = (float) centreV;
             v.ambient = (float) ambientV;
@@ -164,6 +170,12 @@ namespace cny
             v.source = srcMode;
             v.surroundBus = surroundBus;
             v.rears = has71();
+            for (int b = 0; b < NB; ++b)
+            {
+                v.bandIn[b] = (float) std::min (1.0, std::sqrt (0.5 * (eL[b] + eR[b])) * 3.0);
+                v.bandC[b] = (float) std::min (1.0, gC[b]);
+                v.bandA[b] = (float) std::min (1.0, gA[b]);
+            }
         }
 
         void processMulti (const double* in, int numIn, double* out)
@@ -197,6 +209,8 @@ namespace cny
 
             const double inL = in[0], inR = mono ? in[0] : in[1];
             inPk = std::max (std::abs (inL), std::abs (inR)) > inPk ? std::max (std::abs (inL), std::abs (inR)) : inPk * peakDecay;
+            inPkL = std::abs (inL) > inPkL ? std::abs (inL) : inPkL * peakDecay;
+            inPkR = std::abs (inR) > inPkR ? std::abs (inR) : inPkR * peakDecay;
 
             // ---- transients: a fast follower over a slow one, shared by the whole send
             const double lvl = 0.5 * (std::abs (inL) + std::abs (inR));
@@ -394,6 +408,6 @@ namespace cny
 
         // meters
         std::array<double, 8> peaks {};
-        double inPk = 0.0, outPk = 0.0, centreV = 0.0, ambientV = 0.0, punchV = 0.0;
+        double inPk = 0.0, inPkL = 0.0, inPkR = 0.0, outPk = 0.0, centreV = 0.0, ambientV = 0.0, punchV = 0.0;
     };
 }

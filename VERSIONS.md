@@ -65,7 +65,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reaver | 1.11.12 |
 | | | Revenant | 1.9.3 |
 | | | Slumber | 0.14.12 |
-| | | Canopy | 1.8.12 |
+| | | Canopy | 1.9.0 |
 | | | Leyline | 1.4.3 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
@@ -104,6 +104,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Canopy 1.9.0: a new window, from the band-display mockup (2026-12-02; compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
+- The window is rebuilt to the mockup you chose (`CanopyEditor.h/.cpp`; 1000 x 640, scaled like the console plugins): a dark housing with a live **band display** on top (four additive glows for LFE, Centre, Surround and Room across 20 Hz to 20 kHz, the engine's three crossovers at 180, 900 and 4500 Hz marked, and a grey silhouette of the input in the four bands), cards for Centre, Surround, Room and Bass (a main dial, an LCD tile, small dials), a crossover strip, a Bypass pill, an input meter on the left and the Level fader on the right, the source chips in the corner of the display, a preset bar with load and save arrows, and a gear. The tree card, the Source list and the three Hand cards are gone.
+- Fonts: Space Grotesk Medium and Share Tech Mono (both OFL), embedded for this plugin only (`Fonts/`, `plugin.cmake` links `CanopyFonts`); the kit's fonts are not changed.
+- The engine's `View` carries more, read only (`fillView`; the sound is the same, the offline test passes): the input peaks of left and right, and the level, centre-ness and ambience-ness of each of the four bands.
+- Added to the mockup so nothing is lost: the gear opens a panel with Take from front and Surround low-cut (no dial in the mockup) and the help switch; the credit line; an ENTER KEY pill while unlicensed. The ROOM and BASS power buttons set the dial to 0 and bring the old value back (there is no on / off parameter). The IN meter shows the input peaks; the grey silhouette is the four band levels spread over 130 bars with a fixed texture (the engine has no finer spectrum). Not done: the Summoner Link ring on the dials.
 
 ### Temper 2.8.1, Prism 2.6.1, Vane 1.2.2, Chantry 1.5.2, Reckoner 1.2.2: the CRT look on all five, with a glow (2026-12-01; drawn on Linux, the motion not seen running)
 - One shared function (`sk::slate::crtScreen`, `SkSlate.h`) draws the screens in DARK: the content with a slight glow (four faint copies a pixel and a half either side) and a little extra brightness, heavy scanlines (a touch lighter than 1.5.1), a soft band rolling down, a breathing brightness, speckle, a vignette and a glitch every 6 to 10 s. Chantry's own copy of the effect is replaced by it. LIGHT is unchanged. It costs five content draws per screen per repaint.
