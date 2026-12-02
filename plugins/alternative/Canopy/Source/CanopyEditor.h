@@ -1,56 +1,31 @@
 #pragma once
 
 #include "CanopyProcessor.h"
-#include "CanopyArt.h"
 #include "SkUI.h"
-#include "SkCard.h"
-#include <array>
-#include <vector>
+#include <memory>
 
 //==============================================================================
-// The wide Hand's plate (860 x 212): the scene in the middle (an old black card scaled in, 420 x 332 in its own units) and the source list on the
-// left; three cards under it (the front, behind you, the room). The scene is an old black card with a worn moss-green border: a great tree in
-// stipple, and eight small lights round it where the speakers are: left, centre, right, the sides, the rears and the LFE below. Each light
-// brightens with what its channel is playing, so you can see where the sound went. Lights for channels the track does not have stay dark. The
-// crown sways a little, and leaves come loose when the surround send is busy.
-class CanopyMap : public sk::ui::MapBase
+// Canopy's window (1.11, the Grand Hand from the "rings + B" mockup, in the Grimoire look): a header (undo, redo, source, track, bypass, help, the
+// preset bar), a plate with the band display (four glows: LFE, Centre, Surround, Room; the engine's crossovers at 180, 900 and 4500 Hz; the
+// response curves of the surrounds and the LFE with three nodes you drag sideways), the Source chips and the eight speaker lights at its
+// right; three ring cards (Centre, Surround, Room: drag a ring, click to open its detail) and a detail card with four tabs (Centre, Surround,
+// Room, Low). 900 x 624 design units, scaled by sk::ui::ScaledEditor like the other big windows.
+class CanopyWindow : public juce::Component, private juce::Timer
 {
 public:
-    explicit CanopyMap (CanopyProcessor& p);
+    static constexpr int kW = 900, kH = 624;
+
+    explicit CanopyWindow (CanopyProcessor& p);
+    ~CanopyWindow() override;
 
     void paint (juce::Graphics& g) override;
-    void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override;
-
-    const cny::Dsp::View& currentView() const { return view; }
-    bool hasView() const { return haveView; }
+    void mouseDown (const juce::MouseEvent& e) override;
+    bool keyPressed (const juce::KeyPress& k) override;
 
 private:
-    void tick() override;
-    void build();
+    void timerCallback() override;
+    void selectTab (int t);
 
-    struct Leaf { float x, y, vx, vy, a, life; };
-
-    CanopyProcessor& typed;
-    cny::Dsp::View view {};
-    bool haveView = false;
-    juce::Image card, tree;
-    std::vector<std::pair<float, float>> leafPts;
-    std::array<float, 8> lamp {};
-    std::array<Leaf, 10> leaves {};
-    bool built = false;
-    float ambSm = 0.0f, centreSm = 0.0f, nextLeaf = 1.0f;
-    int leafAt = 0;
-};
-
-//==============================================================================
-class CanopyEditor : public sk::ui::Editor
-{
-public:
-    explicit CanopyEditor (CanopyProcessor& p);
-
-private:
-    void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
-
-    CanopyProcessor& typed;
-    CanopyMap map;
+    struct Impl;
+    std::unique_ptr<Impl> d;
 };
