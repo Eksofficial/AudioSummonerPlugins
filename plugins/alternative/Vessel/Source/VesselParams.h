@@ -94,8 +94,8 @@ namespace vsl
         {
             { "Vessel",                   {} },
             // Tone: which bands stand out
-            { "Tame: Even Out",           { { pAmount, -80 }, { pFocus, 10 }, { pThreshold, 1 }, { pRange, 15 }, { pSpeed, 100 }, { pOutput, 5.3f } } },
-            { "Tame: Spikes Only",        { { pAmount, -100 }, { pFocus, 100 }, { pThreshold, 3 }, { pRange, 15 }, { pSpeed, 80 }, { pOutput, 3.4f } } },
+            { "Tame: Even Out",           { { pAmount, -80 }, { pFocus, 10 }, { pThreshold, 1 }, { pRange, 15 }, { pSpeed, 100 }, { pOutput, 5.9f } } },
+            { "Tame: Spikes Only",        { { pAmount, -100 }, { pFocus, 100 }, { pThreshold, 3 }, { pRange, 15 }, { pSpeed, 80 }, { pOutput, 3.9f } } },
             { "Tame: Harsh Highs",        { { pAmount, 0 }, { pCross1, 1000 }, { pCross2, 3000 }, { pHigh, 8 }, { pSquash, 70 }, { pDynThresh, -26 }, { pLiquid, 0 }, { pOutput, 7.5f } } },
             { "Emphasize: Presence",      { { pAmount, 100 }, { pFocus, 25 }, { pThreshold, 2 }, { pRange, 15 }, { pSpeed, 100 }, { pOutput, -8.8f } } },
             { "Emphasize: Air",           { { pAmount, 0 }, { pCross2, 6000 }, { pHigh, 3 }, { pSizzle, 60 }, { pLiquid, 4 }, { pOutput, -0.6f } } },
@@ -114,8 +114,17 @@ namespace vsl
             { "Loud: Slam",               { { pAmount, 0 }, { pLoudness, 70 }, { pSquash, 70 }, { pDynThresh, -26 }, { pSplash, 60 }, { pHeat, 30 }, { pHeatStyle, 1 }, { pLiquid, 3 }, { pOutput, 8 } } },
             { "Warm: Tape",               { { pAmount, 0 }, { pHeat, 12 }, { pHeatStyle, 2 }, { pLow, 2 }, { pHigh, -2 }, { pSquash, 12 }, { pLiquid, 1 }, { pOutput, 1.1f } } },
             { "Grit: Overdrive",          { { pAmount, 0 }, { pHeat, 100 }, { pHeatStyle, 0 }, { pOutput, -0.6f } } },
+            // Big: one-knob loudness for sound design, the way a loudness maximizer is used (a nice push, a hard push, one band at a time). All are louder than the input on purpose.
+            { "Big: Nice",                { { pAmount, 0 }, { pLoudness, 35 }, { pLiquid, 1 }, { pHeat, 10 }, { pCeiling, -1 }, { pOutput, -2.5f } } },
+            { "Big: Push",                { { pAmount, 0 }, { pLoudness, 60 }, { pLiquid, 0 }, { pHeat, 25 }, { pSplash, 30 }, { pCeiling, -1 }, { pOutput, -2.9f } } },
+            { "Big: Stress",              { { pAmount, 0 }, { pLoudness, 100 }, { pLiquid, 3 }, { pHeat, 60 }, { pCeiling, -1 }, { pOutput, -0.2f } } },
+            { "Big: Lows",                { { pAmount, 0 }, { pLoudness, 60 }, { pLow, 12 }, { pMid, -6 }, { pHigh, -6 }, { pCeiling, -1 }, { pOutput, -5.9f } } },
+            { "Big: Mids",                { { pAmount, 0 }, { pLoudness, 60 }, { pLow, -6 }, { pMid, 12 }, { pHigh, -6 }, { pCeiling, -1 }, { pOutput, -5.4f } } },
+            { "Big: Highs",               { { pAmount, 0 }, { pLoudness, 60 }, { pLow, -6 }, { pMid, -6 }, { pHigh, 12 }, { pSizzle, 30 }, { pCeiling, -1 }, { pOutput, -3.5f } } },
+            { "Big: Quiet Floor",         { { pAmount, 0 }, { pLoudness, 60 }, { pPool, -100 }, { pHeat, 15 }, { pCeiling, -1 }, { pOutput, -4.2f } } },
+            { "Big: Small Sound Bigger",  { { pAmount, 0 }, { pLoudness, 70 }, { pLiquid, 2 }, { pHeat, 40 }, { pHeatStyle, 2 }, { pSizzle, 25 }, { pCeiling, -1 }, { pOutput, -2.5f } } },
             // The master direction
-            { "Take Away",                { { pAmount, 0 }, { pTake, -100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 1 }, { pRange, 15 }, { pOutput, 6.6f } } },
+            { "Take Away",                { { pAmount, 0 }, { pTake, -100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 1 }, { pRange, 15 }, { pOutput, 7.2f } } },
             { "Give Life",                { { pAmount, 0 }, { pTake, 100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 1 }, { pRange, 15 }, { pOutput, -12.8f } } },
             // Storm and a sound
             { "Storm: Rolling",           { { pAmount, -20 }, { pStorm, 40 }, { pLiquid, 2 }, { pSpeed, 15 }, { pOutput, -1.4f } } },

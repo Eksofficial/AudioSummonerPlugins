@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.20.0 |
-| | | Vessel | 1.26.0 |
+| | | Vessel | 1.27.0 |
 | | | Exorcist | 1.7.12 |
 | | | Herald | 1.5.12 |
 | | | Coven | 1.8.12 |
@@ -104,6 +104,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Vessel 1.27.0: eight Big presets, for loudness work in the way of BOOM Library's Uberloud (2026-12-02; tested offline on synthetic sound; not heard)
+- **The presets** (all louder than the input on purpose, Ceiling -1, level targets met within 1 dB on drums, vocal and the mix): Big: Nice (+3 dB, a gentle push on Chrism), Push (+5), Stress (+8, Loudness 100 on Quicksilver with Heat 60), Lows, Mids, Highs (one band pushed 12 dB harder and the other two held back: the pushed band ends 8 to 11 dB over the others), Quiet Floor (+4 dB without lifting the noise between hits more than 2 dB against the hits) and Small Sound Bigger (+6 dB, warmer harmonics). `t_presets.cpp` has a measurement for each.
+- **What Vessel lacks next to Uberloud** (from its manual: Input Gain, Denoise before the dynamics, a Clipper, Wet and Dry Gain, Enable, a 1 / 2 / 3-band mode, a Character of Nice / Push / Stress): (1) Hush does not stop Loudness from lifting the noise: on hits over a noise floor, Loudness 60 lifts the floor 10.6 dB with or without Hush 85 (Hush works when Loudness is 0; the Quiet Floor preset uses Pool -100 instead, which keeps the lift to 2 dB, but that is a tail tightener and not a frequency-dependent gate placed before the push). (2) There is no Input Gain that drives the dynamics harder (Loudness does the job, and Output only comes after). (3) The band pushes move a band by 3 to 4 dB against the others on their own (Zone Push +12 on top of Loudness 50); the presets pull the other two zones down to get 8 to 11 dB. (4) No separate Dry and Wet gains (Mix only). Covered: the three bands with adjustable crossovers, the clipper (Heat, with three styles, and the Ceiling limiter), and the visualiser (the strip). A Character switch is the Liquid plus Heat Style.
+- `docs/CANTRIPS.md`: 31 presets.
 
 ### Vessel 1.26.0: the presets redone from scratch, 23 instead of 138 (2026-12-02; tested offline on synthetic sound; not heard)
 - **Why:** many of the old presets did not do what their names said. Measured on test signals, the findings that shaped the new set: Tone at its default (Amount -40) moves a steady hump by only about 1 dB (it takes Amount -80 to -100, Focus low and Speed up to move it 4 to 6 dB); Heat in the Brand style does nothing to a tone at -12 dBFS (it only clips above about -6 dBFS; Ember and Chalice add harmonics at any level); Hush eats the front of a hit when the Liquid is fast (Quicksilver: -16 dB on the first 12 ms), which only Splash and a slower Liquid bring back; the Squash / Loudness presets cut the loudness range a lot but the sample peak against the rms barely moves (crest -0.3 dB with Squash 100), so their claims were wrong; Pool changes the noise between hits as much as the tail.

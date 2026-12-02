@@ -260,6 +260,12 @@ namespace vslaudit
         const std::string s (n);
         if (s == "Loud: Slam") return 3.0;
         if (s == "Loud: Safe") return 2.0;
+        if (s == "Big: Nice") return 3.0;
+        if (s == "Big: Push") return 5.0;
+        if (s == "Big: Stress") return 8.0;
+        if (s == "Big: Quiet Floor") return 4.0;
+        if (s == "Big: Small Sound Bigger") return 6.0;
+        if (startsWith (n, "Big: ")) return 4.0;
         return 0.0;
     }
     inline double meanLoud (const Feat& f, int mask) { double s = 0; int n = 0; for (int i = 0; i < kSig; ++i) if (mask >> i & 1) { s += f.loud[i]; ++n; } return s / n; }
