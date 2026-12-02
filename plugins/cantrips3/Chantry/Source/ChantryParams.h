@@ -9,7 +9,10 @@
 namespace chn
 {
     inline const char* const kRootNames[12]  = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-    inline const char* const kScaleNames[9]  = { "Major", "Minor", "Fifths", "Octaves", "Pentatonic", "Whole Tone", "Diminished", "Major 7", "Minor 7" };
+    inline const char* const kScaleNames[10] = { "Major", "Minor", "Fifths", "Octaves", "Pentatonic", "Whole Tone", "Diminished", "Major 7", "Minor 7", "Custom" };
+    inline const char* const kJourneyNames[3] = { "Manual", "On Play", "On a Note" };
+    inline const char* const kPlaceNames[4] = { "Spread", "Pairs", "Rear Odd", "Rings" };
+    inline const char* const kFrzNames[2] = { "Hold", "Slow Decay" };
     inline const char* const kNoteNames[10]  = { "1/32", "1/16T", "1/16", "1/8T", "1/8", "1/8.", "1/4T", "1/4", "1/4.", "1/2" };
     inline constexpr double kNoteBeats[10]   = { 0.125, 1.0 / 6.0, 0.25, 1.0 / 3.0, 0.5, 0.75, 2.0 / 3.0, 1.0, 1.5, 2.0 };
     inline const char* const kModNames[6]    = { "1/4", "1/2", "1 Bar", "2 Bars", "4 Bars", "8 Bars" };      // one turn of the wave that moves the lines
@@ -25,7 +28,13 @@ namespace chn
         pMix, pOutput, pCeiling,
         pLvl0,                                    // each line's own level (dB) and pan (added to where it sits): drag its bar
         pPan0 = pLvl0 + kLines,
-        kNumParams = pPan0 + kLines
+        pNote0 = pPan0 + kLines,                  // page 2: your own scale (twelve notes), then glide, fine tune, octave spread, follow the input's pitch
+        pGlide = pNote0 + 12, pFine, pOctSpread, pFollowRoot,
+        pJMode, pJFrom, pJTo, pJBars, pJCurve,    // the journey: Density that moves by itself
+        pPlace, pRotate, pRearLvl,                // where the lines sit
+        pRtLow, pRtMid, pRtHigh, pEarly, pDiffuse, // the room's tone
+        pLoopHp, pLoopLp, pFrzIn, pFrzOut, pFrzMode, pDuckRel,
+        kNumParams
     };
 
     inline const sk::ParamInfo kParams[kNumParams] =
@@ -84,6 +93,32 @@ namespace chn
         sk::cont   ("pan14", "Line 14 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("pan15", "Line 15 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("pan16", "Line 16 Pan", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("noteC", "Note C", true), sk::toggle ("noteCs", "Note C#", false), sk::toggle ("noteD", "Note D", true), sk::toggle ("noteDs", "Note D#", false),
+        sk::toggle ("noteE", "Note E", true), sk::toggle ("noteF", "Note F", true), sk::toggle ("noteFs", "Note F#", false), sk::toggle ("noteG", "Note G", true),
+        sk::toggle ("noteGs", "Note G#", false), sk::toggle ("noteA", "Note A", true), sk::toggle ("noteAs", "Note A#", false), sk::toggle ("noteB", "Note B", true),
+        sk::cont   ("glide",    "Glide",        5.0f, 1000.0f, 1.0f, 30.0f, 0, "ms", 100.0f),
+        sk::cont   ("fine",     "Fine Tune",    -50.0f, 50.0f, 1.0f, 0.0f, 0, "ct"),
+        sk::cont   ("octspread", "Octave Spread", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::toggle ("followroot", "Follow Pitch", false),
+        sk::choice ("jmode",    "Journey",      kJourneyNames, 0),
+        sk::cont   ("jfrom",    "Journey From", 0.0f, 100.0f, 0.1f, 5.0f, 1, "%"),
+        sk::cont   ("jto",      "Journey To",   0.0f, 100.0f, 0.1f, 95.0f, 1, "%"),
+        sk::cont   ("jbars",    "Journey Time", 1.0f, 32.0f, 1.0f, 8.0f, 0, "bars"),
+        sk::cont   ("jcurve",   "Journey Curve", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::choice ("place",    "Placement",    kPlaceNames, 0),
+        sk::cont   ("rotate",   "Rotate",       0.0f, 360.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont   ("rearlvl",  "Rear Level",   -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("rtlow",    "Decay Lows",   0.25f, 4.0f, 0.01f, 1.0f, 2, "x", 1.0f),
+        sk::cont   ("rtmid",    "Decay Mids",   0.25f, 4.0f, 0.01f, 1.0f, 2, "x", 1.0f),
+        sk::cont   ("rthigh",   "Decay Highs",  0.25f, 4.0f, 0.01f, 1.0f, 2, "x", 1.0f),
+        sk::cont   ("early",    "Early Reflections", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("diffuse",  "Diffusion",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("looplow",  "Loop High-pass", 20.0f, 2000.0f, 1.0f, 20.0f, 0, "Hz", 150.0f),
+        sk::cont   ("loophigh", "Loop Low-pass", 1000.0f, 20000.0f, 1.0f, 20000.0f, 0, "Hz", 6000.0f),
+        sk::cont   ("frzin",    "Freeze In",    0.01f, 10.0f, 0.01f, 0.05f, 2, "s", 1.0f),
+        sk::cont   ("frzout",   "Freeze Out",   0.01f, 20.0f, 0.01f, 0.05f, 2, "s", 2.0f),
+        sk::choice ("frzmode",  "Freeze Mode",  kFrzNames, 0),
+        sk::cont   ("duckrel",  "Duck Release", 20.0f, 2000.0f, 1.0f, 20.0f, 0, "ms", 300.0f),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -120,8 +155,9 @@ namespace chn
 
     inline const char* help (int i)
     {
+        if (i >= pNote0 && i < pNote0 + 12) return "Ticks this note into your own scale. The lines ring at the ticked notes when Scale is Custom (clicking a note switches Scale to Custom).";
         if (i >= pLvl0 && i < pPan0) return "This line's own level. Drag its bar up or down on the main screen. Double-click the bar to reset.";
-        if (i >= pPan0) return "Moves this line left or right of where it sits. Drag its bar sideways on the main screen. Double-click the bar to reset.";
+        if (i >= pPan0 && i < pNote0) return "Moves this line left or right of where it sits. Drag its bar sideways on the main screen. Double-click the bar to reset.";
         switch (i)
         {
             case pDensity:  return "The axis of the plugin. 0 is a flanger (one short line), around 25 a chorus (a few voices), 50 a comb filter (a pair of resonant lines), 75 a choir (six lines that sing), 100 a reverb (sixteen lines mixed together). Everything in between is a smooth morph.";
@@ -146,6 +182,26 @@ namespace chn
             case pMix:      return "The dry sound against the lines.";
             case pOutput:   return "Output level.";
             case pCeiling:  return "Maximum output level (look-ahead limiter).";
+            case pGlide:    return "How fast a line's length slides when it changes (a note, Density, Tune): short is a jump, long is a glide between notes.";
+            case pFine:     return "Detunes every line from the scale, in cents.";
+            case pOctSpread: return "How far the lines climb over the octaves as they go up the scale. 100 is the full climb, 0 keeps every line in one octave.";
+            case pFollowRoot: return "Listens to the pitch of the input and uses its note as the Root, so the lines ring in key with a melody.";
+            case pJMode:    return "Density that moves by itself: Manual leaves it to the Density dial; On Play starts a journey when the song starts; On a Note starts one at each new note or hit in the input.";
+            case pJFrom: case pJTo: return "Where the journey starts and ends on the Density axis (0 is Flange, 100 is Room).";
+            case pJBars:    return "How long the journey takes, in bars at the song's tempo.";
+            case pJCurve:   return "The shape of the journey: below 50 it hurries at the start, above 50 it lingers.";
+            case pPlace:    return "How the lines are laid out in the room: Spread evenly, in Pairs, odd lines Rear (behind you), or Rings that turn in opposite directions.";
+            case pRotate:   return "Turns the whole layout round the room.";
+            case pRearLvl:  return "The level of the rear speakers (on 5.1 and 7.1).";
+            case pRtLow: case pRtMid: case pRtHigh: return "How long the lows, mids and highs of the room ring, as a multiple of Decay.";
+            case pEarly:    return "Adds the first reflections of a room (a few taps in the first 60 ms) to the lines.";
+            case pDiffuse:  return "Smears the sound before it enters the lines, for a denser, smoother wash.";
+            case pLoopHp:   return "A high-pass inside the loop: the lows do not build up as the sound goes round.";
+            case pLoopLp:   return "A low-pass inside the loop: every pass gets darker.";
+            case pFrzIn:    return "How long Freeze takes to take hold.";
+            case pFrzOut:   return "How long the frozen sound takes to let go.";
+            case pFrzMode:  return "Hold keeps the frozen sound as it is; Slow Decay lets it fade over a long time.";
+            case pDuckRel:  return "How fast the lines come back after the sound that ducked them.";
             default:        return "";
         }
     }

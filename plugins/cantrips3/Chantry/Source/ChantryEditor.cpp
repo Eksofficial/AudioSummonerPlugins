@@ -191,7 +191,7 @@ void ChantryConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
     g.setFont (mono (12.0f)); g.setColour (kText);
     g.drawText ("CHANTRY / " + juce::String (kRegionNames[region()]).toUpperCase(), r.withTrimmedLeft (14.0f).withHeight (26.0f).translated (0.0f, 6.0f), juce::Justification::centredLeft, false);
     g.setFont (mono (10.5f, false));
-    const int sc = juce::jlimit (0, 8, juce::roundToInt (typed.getParam (pScale))), rt = juce::jlimit (0, 11, juce::roundToInt (typed.getParam (pRoot)));
+    const int sc = juce::jlimit (0, 9, juce::roundToInt (typed.getParam (pScale))), rt = juce::jlimit (0, 11, juce::roundToInt (typed.getParam (pRoot)));
     const juce::StringArray lines
     {
         ">> LINES  " + juce::String (haveView ? view.lines : 3.0f, 1) + (typed.getParam (pSync) > 0.5f ? "   LONGEST " + juce::String (kNoteNames[juce::jlimit (0, 9, juce::roundToInt (typed.getParam (pSizeNote)))]) : "   SIZE " + juce::String (juce::roundToInt (typed.getParam (pSize))) + " %"),
@@ -228,7 +228,7 @@ void ChantryConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
 
 void ChantryConsole::drawNotes (juce::Graphics& g, juce::Rectangle<float> r)
 {
-    const int sc = juce::jlimit (0, 8, juce::roundToInt (typed.getParam (pScale))), rt = juce::jlimit (0, 11, juce::roundToInt (typed.getParam (pRoot)));
+    const int sc = juce::jlimit (0, 9, juce::roundToInt (typed.getParam (pScale))), rt = juce::jlimit (0, 11, juce::roundToInt (typed.getParam (pRoot)));
     const float tune = typed.getParam (pTune) * 0.01f;
     bool inS[12] = {}, used[12] = {};
     for (int k = 0; k < 16; ++k) { int pc = 0; Dsp::pitchHz (k, 0, sc, &pc); inS[pc % 12] = true; }
@@ -251,7 +251,85 @@ void ChantryConsole::drawNotes (juce::Graphics& g, juce::Rectangle<float> r)
     }
 }
 
-void ChantryConsole::tick() { if (typed.copyView (view)) haveView = true; }
+//==============================================================================
+// page 2
+static juce::Point<float> at (juce::Point<float> c, float R, float angDeg) { const float a = juce::degreesToRadians (angDeg); return { c.x + std::sin (a) * R, c.y - std::cos (a) * R }; }
+
+void ChantryConsole::drawJourney (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const auto lit = dark ? sk::slate::emberHi : kLit;
+    const int mode = juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pJMode)));
+    g.setColour (kTextDim); g.setFont (mono (9.5f));
+    g.drawText (">> JOURNEY . " + juce::String (kJourneyNames[mode]).toUpperCase(), r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
+    const auto a = r.reduced (12.0f, 24.0f).withTrimmedBottom (4.0f);
+    for (int i = 0; i < 5; ++i)
+    {
+        const float y = a.getBottom() - a.getHeight() * (float) (i + 0.5f) / 5.0f;
+        g.setColour (kTextDim.withAlpha (0.18f)); g.fillRect (a.getX(), y, a.getWidth(), 1.0f);
+        g.setColour (kTextDim.withAlpha (0.7f)); g.setFont (mono (7.5f)); g.drawText (juce::String (kRegionNames[i]).toUpperCase(), juce::Rectangle<float> (a.getX() + 2.0f, y - 10.0f, 60.0f, 9.0f), juce::Justification::centredLeft, false);
+    }
+    const float from = typed.getParam (pJFrom), to = typed.getParam (pJTo), cv = typed.getParam (pJCurve) * 0.01f;
+    auto Y = [&] (float d) { return a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, d / 100.0f); };
+    juce::Path p;
+    for (int i = 0; i <= 60; ++i) { const float u = (float) i / 60.0f, e = std::pow (u, std::exp ((0.5f - cv) * 2.0f)), x = a.getX() + a.getWidth() * u, y = Y (from + (to - from) * e); if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y); }
+    g.setColour (mode == 0 ? kTextDim : lit); g.strokePath (p, juce::PathStrokeType (1.8f));
+    const float u = haveView && view.journeyOn ? view.journey : 0.0f;
+    const float dn = haveView ? view.density : typed.getParam (pDensity);
+    const float xx = a.getX() + a.getWidth() * u;
+    g.setColour (kText.withAlpha (0.5f)); g.fillRect (xx - 0.5f, a.getY(), 1.0f, a.getHeight());
+    sk::slate::halo (g, { mode == 0 ? a.getX() + 6.0f : xx, Y (dn) }, 12.0f, lit, 0.5f); g.setColour (lit); g.fillEllipse ((mode == 0 ? a.getX() + 6.0f : xx) - 4.0f, Y (dn) - 4.0f, 8.0f, 8.0f);
+}
+
+void ChantryConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const auto lit = dark ? sk::slate::emberHi : kLit;
+    const int slots = haveView ? view.slots : 2;
+    g.setColour (kTextDim); g.setFont (mono (9.5f));
+    g.drawText (">> " + juce::String (slots >= 8 ? "7.1" : (slots >= 6 ? "5.1" : (slots == 1 ? "MONO" : "STEREO"))) + " ROOM . " + juce::String (kPlaceNames[juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pPlace)))]).toUpperCase(), r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
+    const auto c = juce::Point<float> (r.getCentreX(), r.getCentreY() + 8.0f); const float R = std::min (r.getWidth() * 0.5f - 26.0f, r.getHeight() * 0.5f - 22.0f);
+    g.setColour (kTextDim.withAlpha (0.25f));
+    for (float f : { 0.4f, 0.7f, 1.0f }) g.drawEllipse (c.x - R * f, c.y - R * f, R * 2 * f, R * 2 * f, 1.0f);
+    g.drawLine (c.x, c.y - R - 8, c.x, c.y + R + 8, 1.0f); g.drawLine (c.x - R - 8, c.y, c.x + R + 8, c.y, 1.0f);
+    struct Sp { float a; const char* n; };
+    std::vector<Sp> sp;
+    if (slots >= 8) sp = { { -150, "Lsr" }, { -90, "Ls" }, { -30, "L" }, { 0, "C" }, { 30, "R" }, { 90, "Rs" }, { 150, "Rsr" } };
+    else if (slots >= 6) sp = { { -110, "Ls" }, { -30, "L" }, { 0, "C" }, { 30, "R" }, { 110, "Rs" } };
+    else sp = { { -30, "L" }, { 30, "R" } };
+    for (const auto& s : sp)
+    {
+        const auto p = at (c, R, s.a);
+        g.setColour (juce::Colour (0xff14161a)); g.fillRoundedRectangle (p.x - 11.0f, p.y - 8.0f, 22.0f, 16.0f, 3.0f);
+        g.setColour (lit.withAlpha (0.6f)); g.drawRoundedRectangle (p.x - 11.0f, p.y - 8.0f, 22.0f, 16.0f, 3.0f, 1.2f);
+        g.setFont (mono (8.5f)); g.setColour (kText); g.drawText (s.n, juce::Rectangle<float> (p.x - 11.0f, p.y - 8.0f, 22.0f, 16.0f), juce::Justification::centred, false);
+    }
+    const float spread = typed.getParam (pSpread) * 0.01f;
+    if (haveView)
+        for (int k = 0; k < kLines; ++k)
+        {
+            const float al = juce::jlimit (0.0f, 1.0f, view.lines - (float) k); if (al < 0.05f) continue;
+            const auto p = at (c, R * (0.45f + 0.35f * ((k & 1) ? 1.0f : 0.0f) * spread + 0.15f * spread), view.lineAng[(size_t) k]);
+            const float lv = juce::jlimit (0.0f, 1.0f, (20.0f * std::log10 (std::max (view.level[(size_t) k], 1.0e-4f)) + 54.0f) / 54.0f);
+            g.setColour (juce::Colour (0xffe0b8ff).withAlpha ((0.25f + 0.6f * lv) * al)); g.fillEllipse (p.x - 4.0f, p.y - 4.0f, 8.0f, 8.0f);
+        }
+    g.setColour (kText); g.fillEllipse (c.x - 3.0f, c.y - 3.0f, 6.0f, 6.0f);
+}
+
+sk::con::Key* ChantryConsole::cycleKey (int param, juce::Rectangle<int> b)
+{
+    auto* k = key ({}, b, 9.5f, [] { return false; }, [this, param] { const int n = typed.info (param).numChoices; if (n > 0) typed.setParamFromUi (param, (float) ((juce::roundToInt (typed.getParam (param)) + 1) % n)); }, typed.paramHelp (param) + " Click to change.");
+    cycles.push_back ({ k, param }); return k;
+}
+
+void ChantryConsole::tick()
+{
+    if (typed.copyView (view)) haveView = true;
+    for (auto& c : cycles)
+    {
+        const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));
+        const juce::String t = juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String();
+        if (c.first->text != t) { c.first->text = t; c.first->repaint(); }
+    }
+}
 
 //==============================================================================
 ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "Chorus . comb . reverb", kW, kH), typed (p)
@@ -270,10 +348,10 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     mainScreen = screen ({ 28, 72, 544, 272 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMain (g, r); });
     hit = std::make_unique<Hit> (*this, p);
     hit->setBounds (juce::Rectangle<float> (28, 72, 544, 272).toNearestInt().withTrimmedTop (36).withHeight (40).reduced (14, 0));
-    addAndMakeVisible (*hit);
+    addAndMakeVisible (*hit); reg (*hit);
     {
         const auto area = barsOf (juce::Rectangle<float> (28, 72, 544, 272).reduced (1.5f));
-        lineHit = std::make_unique<LineHit> (*this, p); lineHit->setBounds (area.toNearestInt().withTrimmedTop (-2)); addAndMakeVisible (*lineHit);
+        lineHit = std::make_unique<LineHit> (*this, p); lineHit->setBounds (area.toNearestInt().withTrimmedTop (-2)); addAndMakeVisible (*lineHit); reg (*lineHit);
     }
     statusScreen = screen ({ 596, 72, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); });
     hexScreen = screen ({ 596, 220, 124, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); });
@@ -302,4 +380,47 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     toggleKey (pSync, "TEMPO SYNC", { 28, 622, 130, 28 }, 11.0f);
     dial (pPreDelay, "Pre-Delay", { 170, 608, 70, 80 }); dial (pLowCut, "Low Cut", { 244, 608, 70, 80 }); dial (pHighCut, "High Cut", { 318, 608, 70, 80 }); dial (pDuck, "Duck", { 392, 608, 70, 80 });
     dial (pRoot, "Root", { 596, 388, 90, 94 }); dial (pScale, "Scale", { 690, 388, 90, 94 }); dial (pTune, "Tune", { 784, 388, 90, 94 });
+
+    //==========================================================================
+    // PAGE 2: your own scale, the journey, where the lines sit, the room's tone, the loop
+    beginPage (1);
+    panel ({ 20, 64, 430, 200 }); panel ({ 458, 64, 422, 200 });
+    panel ({ 20, 274, 500, 200 }); panel ({ 528, 274, 352, 200 });
+    panel ({ 20, 484, 860, 202 });
+    label ("YOUR OWN SCALE", { 34, 69, 260, 14 });  label ("JOURNEY", { 472, 69, 200, 14 });
+    label ("WHERE THE LINES SIT", { 34, 279, 260, 14 }); label ("THE ROOM'S TONE", { 542, 279, 260, 14 });
+    label ("THE LOOP", { 34, 489, 200, 14 });
+    // the scale: twelve notes (a click ticks it and switches Scale to Custom)
+    {
+        static const char* nn[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        for (int i = 0; i < 12; ++i)
+            key (nn[i], { 28 + i * 34, 90, 32, 44 }, 9.5f, [this, i] { return typed.getParam (pNote0 + i) > 0.5f; },
+                 [this, i] { flip (typed.info (pNote0 + i).id); typed.setParamFromUi (pScale, 9.0f); }, typed.paramHelp (pNote0 + i));
+    }
+    dial (pGlide, "Glide", { 28, 140, 96, 90 }); dial (pFine, "Fine tune", { 126, 140, 96, 90 }); dial (pOctSpread, "Octaves", { 224, 140, 96, 90 });
+    cycleKey (pScale, { 330, 142, 112, 26 }); cycleKey (pRoot, { 330, 172, 112, 26 }); toggleKey (pFollowRoot, "FOLLOW PITCH", { 330, 202, 112, 26 }, 9.5f);
+    // the journey
+    screen ({ 466, 88, 250, 140 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawJourney (g, r); });
+    cycleKey (pJMode, { 466, 232, 250, 26 });
+    dial (pJFrom, "From", { 722, 88, 74, 86 }); dial (pJTo, "To", { 798, 88, 74, 86 }); dial (pJBars, "Time", { 722, 174, 74, 86 }); dial (pJCurve, "Curve", { 798, 174, 74, 86 });
+    // the lines in the room
+    screen ({ 28, 298, 300, 168 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
+    cycleKey (pPlace, { 338, 302, 176, 26 });
+    dial (pRotate, "Rotate", { 338, 336, 84, 94 }); dial (pRearLvl, "Rear", { 430, 336, 84, 94 }); 
+    {
+        auto* n = screen ({ 338, 434, 176, 32 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Spread (page 1) scatters the lines round this layout.", r.reduced (6.0f, 3.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) n;
+    }
+    // the room's tone
+    dial (pRtLow, "Decay lows", { 536, 300, 108, 80 }); dial (pRtMid, "Decay mids", { 646, 300, 108, 80 }); dial (pRtHigh, "Decay highs", { 756, 300, 108, 80 });
+    dial (pEarly, "Early", { 590, 384, 108, 86 }); dial (pDiffuse, "Diffusion", { 704, 384, 108, 86 });
+    // the loop
+    dial (pLoopHp, "High-pass", { 28, 510, 100, 94 }); dial (pLoopLp, "Low-pass", { 132, 510, 100, 94 });
+    dial (pFrzIn, "Freeze in", { 280, 510, 100, 94 }); dial (pFrzOut, "Freeze out", { 384, 510, 100, 94 }); cycleKey (pFrzMode, { 280, 612, 204, 28 });
+    dial (pDuckRel, "Duck release", { 600, 510, 100, 94 });
+    {
+        auto* n = screen ({ 28, 612, 204, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Filters inside the loop: every pass goes through them, so the lows do not build up and the sound darkens as it rings.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); }); (void) n;
+        auto* m = screen ({ 280, 644, 204, 34 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Freeze fades in and out; Slow Decay lets it die over time.", r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) m;
+        auto* o = screen ({ 600, 612, 204, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("How fast the lines come back after the sound that ducked them (Duck is on page 1).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); }); (void) o;
+    }
+    beginPage (0);
 }

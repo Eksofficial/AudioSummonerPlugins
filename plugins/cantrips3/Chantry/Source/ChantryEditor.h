@@ -19,6 +19,10 @@ private:
     void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
     void drawNotes (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawJourney (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
+    sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
+    std::vector<std::pair<sk::con::Key*, int>> cycles;
     static juce::Rectangle<float> barsOf (juce::Rectangle<float> r) { return { r.getX() + 44.0f, r.getY() + 96.0f, r.getWidth() - 62.0f, r.getHeight() - 96.0f - 36.0f }; }
     static juce::Rectangle<float> stripOf (juce::Rectangle<float> r) { return { r.getX() + 22.0f, r.getY() + 44.0f, r.getWidth() - 44.0f, 22.0f }; }
     int region() const;
