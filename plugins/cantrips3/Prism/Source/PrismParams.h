@@ -14,6 +14,9 @@ namespace prm
     inline constexpr double kDivBeats[9]       = { 0.25, 1.0 / 3.0, 0.5, 0.75, 2.0 / 3.0, 1.0, 1.5, 2.0, 4.0 };
     inline const char* const kModeNames[4]     = { "Fade", "Doppler", "Shimmer", "De-Shimmer" };
     inline const char* const kTopologyNames[4] = { "Single", "Ping Pong", "Cascade", "Adrift" };
+    inline const char* const kPathNames[4]     = { "Fixed", "Circle", "Bounce", "Random" };
+    inline const char* const kTailNames[3]     = { "Ring Out", "Cut", "Fade" };
+    inline const char* const kWobNames[3]      = { "Sine", "Triangle", "Random" };
 
     enum Mode { mFade = 0, mDoppler, mShimmer, mDeShimmer };
     enum Topology { tSingle = 0, tPingPong, tCascade, tAdrift };
@@ -26,7 +29,11 @@ namespace prm
     {
         pMode, pTopology, pSync, pLines, pGrain, pSpread, pWobble, pDuck, pFreeze, pMix, pOutput, pCeiling,
         pLine0,
-        kNumParams = pLine0 + kLines * kLineParams
+        pX0 = pLine0 + kLines * kLineParams,         // page 2
+        pPath = pX0, pStep, pDistance, pRearLvl,
+        pAngle0, pAngle1, pAngle2, pAngle3, pLvl0, pLvl1, pLvl2, pLvl3, pPol0, pPol1, pPol2, pPol3,
+        pSwing, pHumanize, pDuckAtk, pDuckRel, pTail, pFade, pFrzBars, pWobShape, pWobRate, pGlide,
+        kNumParams
     };
     constexpr int pSpacing = 9999;                 // only for presets and tests: line 2 to 4 sit at Time x (1 + line x Spacing); it is no longer a control
     constexpr int pL (int line, int k) { return pLine0 + line * kLineParams + k; }
@@ -101,6 +108,25 @@ namespace prm
         sk::cont   ("bits4", "Bit Depth 4", 1.0f, 16.0f, 0.1f, 16.0f, 1, "bit"),
         sk::cont   ("rate4", "Crush Rate 4", 1.0f, 40.0f, 0.1f, 1.0f, 1, "x", 4.0f),
         sk::cont   ("smear4", "Smear 4", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("path",     "Echo Path",  kPathNames, 0),
+        sk::cont   ("step",     "Step",       0.0f, 360.0f, 1.0f, 90.0f, 0, "deg"),
+        sk::cont   ("distance", "Distance",   0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("rearlvl",  "Rear Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("angle1",   "Line 1 Angle", -180.0f, 180.0f, 1.0f, -60.0f, 0, "deg"), sk::cont ("angle2", "Line 2 Angle", -180.0f, 180.0f, 1.0f, -20.0f, 0, "deg"),
+        sk::cont   ("angle3",   "Line 3 Angle", -180.0f, 180.0f, 1.0f, 20.0f, 0, "deg"),  sk::cont ("angle4", "Line 4 Angle", -180.0f, 180.0f, 1.0f, 60.0f, 0, "deg"),
+        sk::cont   ("lvl1",     "Line 1 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"), sk::cont ("lvl2", "Line 2 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("lvl3",     "Line 3 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"), sk::cont ("lvl4", "Line 4 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::toggle ("pol1", "Line 1 Flip", false), sk::toggle ("pol2", "Line 2 Flip", false), sk::toggle ("pol3", "Line 3 Flip", false), sk::toggle ("pol4", "Line 4 Flip", false),
+        sk::cont   ("swing",    "Swing",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("humanize", "Humanize",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("duckatk",  "Duck Attack", 1.0f, 500.0f, 1.0f, 2.0f, 0, "ms", 30.0f),
+        sk::cont   ("duckrel",  "Duck Release", 5.0f, 2000.0f, 1.0f, 17.0f, 0, "ms", 200.0f),
+        sk::choice ("tail",     "When the Song Stops", kTailNames, 0),
+        sk::cont   ("fade",     "Tail Fade",  0.1f, 10.0f, 0.1f, 2.0f, 1, "s", 2.0f),
+        sk::cont   ("frzbars",  "Freeze Length", 0.0f, 16.0f, 1.0f, 0.0f, 0, "bars"),
+        sk::choice ("wobshape", "Wobble Shape", kWobNames, 0),
+        sk::cont   ("wobrate",  "Wobble Rate", 0.25f, 4.0f, 0.01f, 1.0f, 2, "x", 1.0f),
+        sk::cont   ("glide",    "Glide",      0.1f, 5.0f, 0.01f, 0.1f, 2, "s", 0.5f),
     };
 
     // the line a preset's value reaches: a preset names line 1's controls and the other lines follow it (Spacing spreads the times)
@@ -168,7 +194,7 @@ namespace prm
 
     inline const char* help (int i)
     {
-        if (i >= pLine0) i = pLine0 + (i - pLine0) % kLineParams;                // every line's controls say the same
+        if (i >= pLine0 && i < pX0) i = pLine0 + (i - pLine0) % kLineParams;                // every line's controls say the same
         switch (i)
         {
             case pMode:     return "How the delay behaves. Fade: turning Time crossfades to the new time (no pitch bend). Doppler: turning Time glides, so the pitch bends like a tape or a moving source. Shimmer: every repeat is joined by an octave-up copy (or the Pitch you set), so the echo builds a chord of octaves. De-Shimmer: the same, going down.";
@@ -194,6 +220,23 @@ namespace prm
             case pMix:      return "The dry sound is full up to 50 %; above that it fades out. The repeats are full at 50 % and above.";
             case pOutput:   return "Output level.";
             case pCeiling:  return "Maximum output level (look-ahead limiter).";
+            case pPath:     return "The path of the repeats round a surround room: Fixed keeps each line where it is; Circle moves each repeat on by Step degrees, so an echo travels round you; Bounce swings the lines from side to side; Random puts each repeat somewhere new. On a stereo track it moves the pan.";
+            case pStep:     return "How far each repeat moves on, in degrees (Circle) or how far the lines swing (Bounce).";
+            case pDistance: return "How far from the middle of the room the echoes sit. 0 spreads them over every speaker.";
+            case pRearLvl:  return "The level of the rear speakers (on 5.1 and 7.1).";
+            case pAngle0: case pAngle1: case pAngle2: case pAngle3: return "Where this line sits in the room: 0 is in front, positive to the right, 180 behind. On a stereo track it sets the pan.";
+            case pLvl0: case pLvl1: case pLvl2: case pLvl3: return "This line's own level.";
+            case pPol0: case pPol1: case pPol2: case pPol3: return "Flips the polarity of this line (a line against another can cancel or thicken a sound).";
+            case pSwing:    return "Delays every second line, for a shuffle in time.";
+            case pHumanize: return "Lets each line's time wander a little at random, so the repeats are not machine-exact.";
+            case pDuckAtk:  return "How fast the echoes duck when the sound plays.";
+            case pDuckRel:  return "How fast the echoes come back after the sound that ducked them.";
+            case pTail:     return "What happens to the echoes when the song stops: Ring Out leaves them; Cut stops them at once; Fade turns them down over the Tail Fade time. (Only hosts that tell the plugin the transport has stopped; on a live input use Ring Out.)";
+            case pFade:     return "How long Fade takes to turn the echoes down when the song stops.";
+            case pFrzBars:  return "With Freeze on, lets go after this many bars (0 holds until you turn Freeze off).";
+            case pWobShape: return "The wave of the Wobble: sine, triangle, or a smooth random.";
+            case pWobRate:  return "How fast the Wobble moves, as a multiple of its usual speed.";
+            case pGlide:    return "In Doppler mode, how long a change of Time takes to glide.";
             default:        return "";
         }
     }

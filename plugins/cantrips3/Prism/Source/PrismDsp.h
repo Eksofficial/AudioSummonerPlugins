@@ -19,6 +19,7 @@
 
 #include "SkDsp.h"
 #include "SkSpatial.h"
+#include "SkPlace.h"
 #include "SkSpectrum.h"
 #include "PrismParams.h"
 #include <algorithm>
@@ -37,7 +38,8 @@ namespace prm
             float inLevel = 0, wetLevel = 0, duckGain = 1, grainPhase = 0, fb = 0;
             std::array<float, kLines> lineMs {}, lineLevel {}, lineReverse {}, lineBalance {};
             int lines = 1, topology = 0, mode = 0, hits = 0;
-            bool frozen = false;
+            bool frozen = false; int slots = 2;
+            std::array<float, kLines> lineAngle {};                         // where each line sits in the room now (degrees, 0 = in front)
             std::array<float, sk::SpecAnalyser::kCols> spec {};             // the live spectrum of the echoes (SkSpectrum.h)
         };
 
@@ -72,7 +74,14 @@ namespace prm
         void setOutput (sk::OutMode, double) {}
         void regenerate (unsigned int) {}
         void command (int) {}
-        void setTransport (double bpm, double, bool) { if (bpm > 20.0 && bpm < 400.0 && bpm != hostBpm) { hostBpm = bpm; dirty = true; } }
+        void setTransport (double bpm, double, bool playing)
+        {
+            if (bpm > 20.0 && bpm < 400.0 && bpm != hostBpm) { hostBpm = bpm; dirty = true; }
+            if (wasPlaying && ! playing && tailMode == 1) { for (auto& l : ln) clearLine (l); }          // Cut: the echoes stop with the song
+            if (wasPlaying && ! playing && tailMode == 2) tailFading = true;
+            if (playing) { tailFading = false; tailGain = 1.0; }
+            wasPlaying = playing;
+        }
 
         void setParams (const float* v)
         {
@@ -111,19 +120,33 @@ namespace prm
             dryG = std::min (1.0, 2.0 * (1.0 - m)); wetG = std::min (1.0, 2.0 * m);
             tOut = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
+            path = std::clamp ((int) std::lround (v[pPath]), 0, 3); stepDeg = v[pStep]; distance = v[pDistance] * 0.01; rearLin = sk::dbToLin (v[pRearLvl]);
+            for (int i = 0; i < kLines; ++i) { baseAng[i] = v[pAngle0 + i]; lineLin[i] = sk::dbToLin (v[pLvl0 + i]) * (v[pPol0 + i] > 0.5f ? -1.0 : 1.0); }
+            swing = v[pSwing] * 0.01; humanize = v[pHumanize] * 0.01; duckAtk = 1.0 - std::exp (-1.0 / (std::max (0.001, v[pDuckAtk] * 0.001) * sr)); duckRel = 1.0 - std::exp (-1.0 / (std::max (0.005, v[pDuckRel] * 0.001) * sr));
+            tailMode = std::clamp ((int) std::lround (v[pTail]), 0, 2); fadeS = v[pFade]; frzBars = (int) std::lround (v[pFrzBars]);
+            wobShape = std::clamp ((int) std::lround (v[pWobShape]), 0, 2); wobRate = v[pWobRate]; glideK = 1.0 - std::exp (-1.0 / (std::max (0.02, (double) v[pGlide]) * sr * 0.22));
+            if (! frozenWas && frozen) frzAge = 0.0;
+            frozenWas = frozen;
             cnt = 0;
         }
 
-        inline void process (double inL, double inR, double* out)
-        {
-            if ((cnt++ & 31) == 0) control();
+        inline void process (double inL, double inR, double* out) { const double i2[2] = { inL, inR }; processMulti (i2, 2, out); }
 
-            lfoPh += 1.0 / sr;
+        inline void processMulti (const double* in, int numIn, double* out)
+        {
+            const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
+            slotsUsed = n;
+            const double inL = in[0], inR = n >= 2 ? in[1] : in[0];
+            if ((cnt++ & 31) == 0) control();
+            if (frozen && frzBars > 0) { frzAge += 1.0 / sr; if (frzAge > frzBars * 4.0 * 60.0 / hostBpm) frozenTimeout = true; } else frozenTimeout = false;
+
+            lfoPh += wobRate / sr;
             gPh += 1.0 / std::max (32.0, grainS); if (gPh >= 1.0) gPh -= 1.0;
             double gp2 = gPh + 0.5; if (gp2 >= 1.0) gp2 -= 1.0;
             const double w1 = sk::hann01 (gPh), w2 = sk::hann01 (gp2);
             const double inMono = 0.5 * (inL + inR);
-            const double gin = frozen ? 0.0 : 1.0;
+            const bool frz = frozen && ! frozenTimeout;
+            const double gin = frz ? 0.0 : 1.0;
 
             // every line: what comes out of it now
             double wet[kLines][2] = {};
@@ -145,10 +168,14 @@ namespace prm
                 else
                 {
                     if (! primed) l.dSl = tgt;
-                    l.dSl += (tgt - l.dSl) * 0.00045;
+                    l.dSl += (tgt - l.dSl) * glideK;
                     l.dTo = l.dFrom = l.dSl; l.xf = 1.0;
                 }
-                const double wob = wobble * 0.0016 * sr * (std::sin (6.2831853 * 0.63 * lfoPh + (double) i * 1.9) + 0.55 * std::sin (6.2831853 * 1.71 * lfoPh + 1.3 + (double) i) + 0.3 * std::sin (6.2831853 * 3.1 * lfoPh + 0.4 * (double) i));
+                double wv;
+                if (wobShape == 1) wv = 1.6 * (std::abs (2.0 * sk::frac (0.63 * lfoPh + 0.31 * i) - 1.0) * 2.0 - 1.0) + 0.5 * std::sin (6.2831853 * 1.71 * lfoPh + 1.3 + (double) i);
+                else if (wobShape == 2) wv = 1.6 * l.drift2;
+                else wv = std::sin (6.2831853 * 0.63 * lfoPh + (double) i * 1.9) + 0.55 * std::sin (6.2831853 * 1.71 * lfoPh + 1.3 + (double) i) + 0.3 * std::sin (6.2831853 * 3.1 * lfoPh + 0.4 * (double) i);
+                const double wob = wobble * 0.0016 * sr * wv; l.wobNow = wob;
                 const double shiftDelay = l.shD;
                 const double dTo = std::max (shiftDelay + 8.0, l.dTo + wob), dFrom = std::max (shiftDelay + 8.0, l.dFrom + wob);
                 const double rev = l.rev;
@@ -196,38 +223,52 @@ namespace prm
             {
                 Line& l = ln[(size_t) i];
                 double a, b;
+                const double fbE = (frozen && frozenTimeout) ? (double) pv[pL (i, lFeedback)] * 0.01 * 0.98 : l.fb;
                 switch (topo)
                 {
-                    case tPingPong: a = inMono * gin + wet[i][1] * l.fb; b = wet[i][0] * l.fb; break;
+                    case tPingPong: a = inMono * gin + wet[i][1] * fbE; b = wet[i][0] * fbE; break;
                     case tCascade:
-                        if (i == 0) { const double f = ln[(size_t) (nLines - 1)].fb; a = inL * gin + wet[nLines - 1][0] * f; b = inR * gin + wet[nLines - 1][1] * f; }
+                        if (i == 0) { const double f = (frozen && frozenTimeout) ? (double) pv[pL (nLines - 1, lFeedback)] * 0.01 * 0.98 : ln[(size_t) (nLines - 1)].fb; a = inL * gin + wet[nLines - 1][0] * f; b = inR * gin + wet[nLines - 1][1] * f; }
                         else { a = wet[i - 1][0]; b = wet[i - 1][1]; }
                         break;
-                    default: a = inL * gin + wet[i][0] * l.fb; b = inR * gin + wet[i][1] * l.fb; break;
+                    default: a = inL * gin + wet[i][0] * fbE; b = inR * gin + wet[i][1] * fbE; break;
                 }
                 l.r[0].push (a); l.r[1].push (b);
             }
 
-            // what you hear: the lines, each placed by Spread
-            double wl = 0.0, wr = 0.0;
+            // what you hear: the lines, each placed (a stereo track: by Spread and the line's angle; a surround room: round the listener at the line's angle)
+            double ws[8] = {};
             const double norm = 1.0 / std::sqrt ((double) nLines);
             for (int i = 0; i < nLines; ++i)
             {
-                const double bal = ln[(size_t) i].bal;
-                wl += wet[i][0] * (1.0 - std::max (0.0, bal)) * norm;
-                wr += wet[i][1] * (1.0 + std::min (0.0, bal)) * norm;
+                const double bal = ln[(size_t) i].bal, lv = lineLin[i] * norm;
+                if (n <= 2)
+                {
+                    ws[0] += wet[i][0] * (1.0 - std::max (0.0, bal)) * lv;
+                    ws[1] += wet[i][1] * (1.0 + std::min (0.0, bal)) * lv;
+                }
+                else
+                {
+                    double gA[8], gB[8]; const double off = 22.0 * spread;
+                    sk::Place::gains (n, ln[(size_t) i].ang - off, distance, gA); sk::Place::gains (n, ln[(size_t) i].ang + off, distance, gB);
+                    for (int c = 0; c < 8; ++c) ws[c] += (wet[i][0] * gA[c] + wet[i][1] * gB[c]) * lv * (c >= 4 ? rearLin : 1.0);
+                }
                 ln[(size_t) i].lvl = std::max (std::abs (wet[i][0]) + std::abs (wet[i][1]), ln[(size_t) i].lvl * 0.9995);
             }
             const double lvl = fast.process (inMono);
             const double x = std::min (1.0, lvl * 7.0);
             const double dTarget = 1.0 - duck * x;
-            duckSm += (dTarget - duckSm) * (dTarget < duckSm ? 0.01 : 0.0012);
-            wl *= wetG * duckSm; wr *= wetG * duckSm;
+            duckSm += (dTarget - duckSm) * (dTarget < duckSm ? duckAtk : duckRel);
+            if (tailFading) { tailGain = std::max (0.0, tailGain - 1.0 / (std::max (0.1, fadeS) * sr)); }
+            const double wg = wetG * duckSm * tailGain;
+            for (int c = 0; c < 8; ++c) ws[c] *= wg;
+            const double wl = ws[0], wr = ws[1];
             outG += (tOut - outG) * (1.0 - cOut);
-            double io[2] = { (inL * dryG + wl) * outG, (inR * dryG + wr) * outG };
-            limiter.process (io, 2);
-            out[0] = std::isfinite (io[0]) ? io[0] : 0.0; out[1] = std::isfinite (io[1]) ? io[1] : 0.0;
-            for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
+            double io[8];
+            for (int c = 0; c < n; ++c) io[c] = (in[c] * dryG + ws[c]) * outG;
+            limiter.process (io, n);
+            for (int c = 0; c < 8; ++c) out[c] = (c < n && std::isfinite (io[c])) ? io[c] : 0.0;
+            for (int i = 8; i < sk::MaxOut; ++i) out[i] = 0.0;
 
             wetSpec.push (0.5 * (wl + wr));
             // the picture
@@ -241,6 +282,7 @@ namespace prm
         {
             vw.inLevel = (float) std::min (1.0, inEnv * 2.0); vw.wetLevel = (float) std::min (1.0, wetEnv); vw.duckGain = (float) duckSm;
             vw.grainPhase = (float) gPh; vw.hits = hits; vw.frozen = frozen; vw.fb = (float) ln[0].fb;
+            vw.slots = slotsUsed; for (int i = 0; i < kLines; ++i) vw.lineAngle[(size_t) i] = (float) ln[(size_t) i].ang;
             vw.lines = nLines; vw.topology = topo; vw.mode = mode; vw.spec = wetSpec.cols();
             for (int i = 0; i < kLines; ++i)
             {
@@ -253,6 +295,7 @@ namespace prm
 
         // for tests: a line's delay as it is now, in samples
         double currentDelay (int i) const { return ln[(size_t) i].dTo; }
+        double wobbleNow (int i) const { return ln[(size_t) i].wobNow; }
 
     private:
         // two all-pass filters in a row: each echo comes back a little more smeared than the last
@@ -276,7 +319,7 @@ namespace prm
             sk::Shifter sh[2];
             sk::Biquad hp[2], lp[2];
             double held[2] = {}, hph[2] = {};
-            double dTo = 0.0, dFrom = 0.0, dSl = 0.0, xf = 1.0, target = 0.0, bal = 0.0, lvl = 0.0, drift = 0.0, driftT = 0.0, driftV = 0.0;
+            double dTo = 0.0, dFrom = 0.0, dSl = 0.0, xf = 1.0, target = 0.0, bal = 0.0, lvl = 0.0, drift = 0.0, driftT = 0.0, driftV = 0.0, drift2 = 0.0, driftT2 = 0.0, driftV2 = 0.0, ang = 0.0, wobNow = 0.0, pathPh = 0.0, pathT = 0.0, pathV = 0.0;
             bool active = false;
             // this line's own settings (from its row of controls)
             double base = 18240.0, fb = 0.45, st = 0.0, rev = 0.0, shD = 1500.0, hpF = 20.0, lpF = 12000.0, satD = 1.0, distG = 1.0, bitsQ = 32768.0, rateF = 1.0, smG = 0.0;
@@ -323,14 +366,30 @@ namespace prm
                     l.driftV = ((hash ((uint32_t) (i * 131 + 17 + (int) (lfoPh * 3.0))) >> 8) * (1.0 / 16777216.0)) * 2.0 - 1.0;
                 }
                 l.drift += (l.driftV - l.drift) * 0.00004 * 32.0 * 0.25;
+                l.drift2 += (l.driftV2 - l.drift2) * 0.00012 * 32.0;
+                l.driftT2 -= 32.0; if (l.driftT2 <= 0.0) { l.driftT2 = (0.15 + 0.5 * ((hash ((uint32_t) (i * 977 + 5 + (int) (lfoPh * 7.0))) >> 8) * (1.0 / 16777216.0))) * sr; l.driftV2 = ((hash ((uint32_t) (i * 311 + 3 + cnt)) >> 8) * (1.0 / 16777216.0)) * 2.0 - 1.0; }
                 double t = l.base;
+                t *= 1.0 + 0.25 * swing * (double) (i & 1) + 0.03 * humanize * l.drift2;
                 if (topo == tAdrift) t *= 1.0 + 0.07 * l.drift;
                 l.target = std::max (l.shD + 8.0, std::min (4.3 * sr - 8.0, t));
                 // where it stands: alternate sides, wider for the later lines
                 double pos = nLines == 1 ? 0.0 : ((i % 2 == 0 ? -1.0 : 1.0) * (0.45 + 0.55 * (double) (i / 2) / std::max (1.0, (double) (nLines - 1) * 0.5)));
                 if (nLines == 2) pos = i == 0 ? -1.0 : 1.0;
                 if (topo == tAdrift) pos = std::max (-1.0, std::min (1.0, pos + 0.5 * l.drift));
-                l.bal = pos * spread;
+                // the line's angle in the room: Fixed, Circle (each repeat moves on by Step), Bounce (swings) or Random (a new place every repeat)
+                {
+                    const double per = std::max (0.001, l.base / sr);                              // one repeat, in seconds
+                    double a = baseAng[i];
+                    if (path == 1) { l.pathPh += stepDeg * 32.0 / sr / per; if (l.pathPh > 3600.0) l.pathPh = std::fmod (l.pathPh, 360.0); a += l.pathPh; }
+                    else if (path == 2) { l.pathPh += 32.0 / sr / (2.0 * per); a += 0.5 * stepDeg * std::sin (6.283185307179586 * l.pathPh + 1.3 * i); }
+                    else if (path == 3) { l.pathT -= 32.0; if (l.pathT <= 0.0) { l.pathT = per * sr; l.pathV = (((hash ((uint32_t) (i * 53 + cnt)) >> 8) * (1.0 / 16777216.0)) * 2.0 - 1.0) * 180.0; } l.pathPh += (l.pathV - l.pathPh) * 0.02; a += l.pathPh - baseAng[i] * 0.0; }
+                    l.ang = sk::Place::wrap (a);
+                    // a stereo track hears the angle as a pan, in step with the old placement at the default angles
+                    static const double defAng[4] = { -60.0, -20.0, 20.0, 60.0 };
+                    bool useAngles = path != 0; for (int q = 0; q < 4; ++q) if (baseAng[q] != defAng[q]) useAngles = true;
+                    if (useAngles) l.bal = std::max (-1.0, std::min (1.0, std::sin (l.ang * 0.017453292519943295) * 1.15 * std::min (1.0, spread * 2.5)));
+                    else l.bal = pos * spread;                  // until you move a line or set a Path, Spread places the lines as before
+                }
             }
         }
 
@@ -345,6 +404,8 @@ namespace prm
         int mode = 0, topo = 0, nLines = 1, nLast = 0;
         double shiftBase = 48.0, grainS = 7200.0, spread = 0.4, wobble = 0.0, duck = 0.0;
         double dryG = 1.0, wetG = 0.7, tOut = 1.0, outG = 1.0, cOut = 0.99, duckSm = 1.0, gPh = 0.0, lfoPh = 0.0, wetEnv = 0.0, inEnv = 0.0;
+        int path = 0, tailMode = 0, frzBars = 0, wobShape = 0, slotsUsed = 2; bool wasPlaying = false, tailFading = false, frozenWas = false, frozenTimeout = false;
+        double stepDeg = 90.0, distance = 1.0, rearLin = 1.0, baseAng[4] = { -60.0, -20.0, 20.0, 60.0 }, lineLin[4] = { 1.0, 1.0, 1.0, 1.0 }, swing = 0.0, humanize = 0.0, duckAtk = 0.01, duckRel = 0.0012, fadeS = 2.0, wobRate = 1.0, glideK = 0.00045, tailGain = 1.0, frzAge = 0.0;
         bool sync = false, frozen = false, dirty = true, primed = false;
         int hitHold = 0, hits = 0;
         unsigned int cnt = 0;

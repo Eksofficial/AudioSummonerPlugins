@@ -211,7 +211,7 @@ pcon::Key* PrismConsole::key (const juce::String& text, juce::Rectangle<int> b, 
 {
     auto k = std::make_unique<pcon::Key> (text);
     k->font = font; k->isOn = std::move (on); k->onClick = std::move (click); k->setTooltip (tip); k->setBounds (b);
-    addAndMakeVisible (*k);
+    addAndMakeVisible (*k); if (building) reg (*k);
     keys.push_back (std::move (k));
     return keys.back().get();
 }
@@ -220,7 +220,7 @@ pcon::Dial* PrismConsole::dial (int param, const juce::String& label, juce::Rect
 {
     auto d = std::make_unique<pcon::Dial> (typed, param, label);
     d->setBounds (b);
-    addAndMakeVisible (*d);
+    addAndMakeVisible (*d); if (building) reg (*d);
     dials.push_back (std::move (d));
     return dials.back().get();
 }
@@ -266,8 +266,8 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
         const int i = typed.getPresetIndex();
         juce::String n = juce::isPositiveAndBelow (i, typed.numPresets()) ? typed.presetName (i) : juce::String ("Custom");
         if (typed.presetIsEdited()) n << " *";
-        g.setColour (kTextDim); g.setFont (mono (10.0f)); g.drawText ("PRESET " + juce::String (i + 1).paddedLeft ('0', 2), r.withTrimmedLeft (10.0f), juce::Justification::centredLeft, false);
-        g.setColour (kText); g.setFont (mono (12.0f)); g.drawText (n.toUpperCase(), r.withTrimmedLeft (84.0f).withTrimmedRight (10.0f), juce::Justification::centredLeft, true);
+        g.setColour (kTextDim); g.setFont (mono (10.0f)); g.drawText (juce::String (i + 1).paddedLeft ('0', 2), r.withTrimmedLeft (10.0f), juce::Justification::centredLeft, false);
+        g.setColour (kText); g.setFont (mono (12.0f)); g.drawText (n.toUpperCase(), r.withTrimmedLeft (34.0f).withTrimmedRight (8.0f), juce::Justification::centredLeft, true);
     };
     addAndMakeVisible (presetScreen);
     presetScreen.setInterceptsMouseClicks (true, false);
@@ -329,7 +329,13 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
 
     // ---- places (the same grid as Temper's)
     brand.setBounds (30, 19, 190, 30);
-    prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 290, 30); nextKey.setBounds (566, 20, 34, 28);
+    prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 196, 30); nextKey.setBounds (472, 20, 34, 28);
+    pageKey1.text = "MAIN"; pageKey2.text = "EXTRAS"; pageKey1.font = pageKey2.font = 9.0f;
+    pageKey1.isOn = [this] { return page == 0; }; pageKey2.isOn = [this] { return page == 1; };
+    pageKey1.onClick = [this] { setPage (0); }; pageKey2.onClick = [this] { setPage (1); };
+    pageKey1.setTooltip ("The main page."); pageKey2.setTooltip ("The extras page: where the echoes sit in a surround room, a line matrix, groove, ducking and what happens when the song stops. Saved with the preset.");
+    pageKey1.setBounds (512, 20, 44, 28); pageKey2.setBounds (558, 20, 50, 28);
+    addAndMakeVisible (pageKey1); addAndMakeVisible (pageKey2);
     helpButton.setBounds (612, 21, 26, 26);
     licenceKey.setBounds (648, 20, 80, 28);
     skinKey.setBounds (734, 20, 50, 28);
@@ -392,12 +398,56 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     selectLine (0);
     sk::slate::haunt().open();
     startTimerHz (30);
+
+    // =========================================================================
+    // PAGE 2: where the echoes land, the line matrix, groove and wobble, ducking and the tail
+    for (auto* c : getChildren())                                         // everything made so far is page 1 (except the header)
+        if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2)
+            pageOf.push_back ({ c, 0 });
+    building = 1;
+    extraPanels = { { { 20, 64, 500, 346 }, false }, { { 528, 64, 352, 168 }, false }, { { 528, 242, 352, 168 }, false }, { { 20, 420, 860, 168 }, false } };
+    extraCaps = { { "WHERE THE ECHOES LAND", { 34, 69, 260, 14 } }, { "THE LINES IN THE ROOM", { 542, 69, 260, 14 } }, { "GROOVE AND WOBBLE", { 542, 247, 260, 14 } }, { "DUCKING, THE TAIL AND FREEZE", { 34, 425, 360, 14 } } };
+    extraScreen ({ 28, 88, 290, 318 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
+    cycleKey (pPath, { 326, 92, 186, 26 });
+    dial (pStep, "Step", { 326, 124, 90, 90 }); dial (pDistance, "Distance", { 420, 124, 90, 90 }); dial (pRearLvl, "Rear", { 326, 218, 90, 90 });
+    extraScreen ({ 326, 312, 186, 94 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText (juce::String (view.slots >= 6 ? "Surround track: " : "Stereo track: ") + "Circle moves each repeat on by Step degrees, so an echo travels round you. On a stereo track the angles set the pan.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 7); });
+    {
+        const int an[4] = { pAngle0, pAngle1, pAngle2, pAngle3 }, lv[4] = { pLvl0, pLvl1, pLvl2, pLvl3 }, pl[4] = { pPol0, pPol1, pPol2, pPol3 };
+        for (int i = 0; i < 4; ++i)
+        {
+            const int x = 534 + i * 86;
+            dial (an[i], "Line " + juce::String (i + 1), { x, 88, 80, 58 });
+            dial (lv[i], "Level", { x, 146, 80, 58 });
+            key ("FLIP", { x + 6, 206, 68, 22 }, 9.0f, [this, p = pl[i]] { return typed.getParam (p) > 0.5f; }, [this, p = pl[i]] { flip (typed.info (p).id); }, typed.paramHelp (pl[i]));
+        }
+    }
+    dial (pSwing, "Swing", { 534, 266, 84, 88 }); dial (pHumanize, "Humanize", { 620, 266, 84, 88 }); dial (pWobRate, "Wobble rate", { 706, 266, 84, 88 }); dial (pGlide, "Glide", { 792, 266, 84, 88 });
+    key ("TAP TEMPO", { 536, 366, 150, 28 }, 10.0f, [] { return false; },
+         [this]
+         {
+             // the average of the last taps sets the Time of every line (keeping their ratios); in sync the song's tempo rules, so it does nothing
+             if (typed.getParam (pSync) > 0.5f) return;
+             const double now = juce::Time::getMillisecondCounterHiRes();
+             if (! taps.empty() && now - taps.back() > 2200.0) taps.clear();
+             taps.push_back (now); if (taps.size() > 5) taps.erase (taps.begin());
+             if (taps.size() < 2) return;
+             const double ms = juce::jlimit (10.0, 2000.0, (taps.back() - taps.front()) / (double) (taps.size() - 1));
+             const float old0 = std::max (10.0f, typed.getParam (pL (0, lTime)));
+             for (int i = 0; i < kLines; ++i) typed.setParamFromUi (pL (i, lTime), (float) juce::jlimit (10.0, 2000.0, ms * typed.getParam (pL (i, lTime)) / old0));
+         }, "Tap the beat: the Time of every line follows the last few taps (their ratios stay). With Tempo Sync on, the song's tempo rules instead.");
+    cycleKey (pWobShape, { 692, 366, 176, 28 });
+    dial (pDuckAtk, "Duck attack", { 28, 448, 96, 100 }); dial (pDuckRel, "Duck release", { 128, 448, 96, 100 });
+    cycleKey (pTail, { 270, 452, 196, 28 }); dial (pFade, "Tail fade", { 270, 484, 96, 100 }); dial (pFrzBars, "Freeze length", { 370, 484, 96, 100 });
+    extraScreen ({ 490, 448, 382, 132 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (9.0f)); g.drawFittedText ("Duck (on page 1) lowers the echoes while the sound plays: attack is how fast, release how fast they come back.\n\nWhen the song stops: Ring Out leaves the echoes; Cut stops them; Fade turns them down over the Tail fade time.\n\nFreeze length lets go of a Freeze after that many bars (0 holds).", r.reduced (10.0f, 8.0f).toNearestInt(), juce::Justification::topLeft, 12); });
+    building = 0;
 }
 
 void PrismConsole::selectLine (int L)
 {
     sel = juce::jlimit (0, 3, L);
-    for (int i = 0; i < 4; ++i) for (auto* d : lineDials[i]) { d->setVisible (i == sel); d->setAlpha (1.0f); }
+    for (int i = 0; i < 4; ++i) for (auto* d : lineDials[i]) { d->setVisible (page == 0 && i == sel); d->setAlpha (1.0f); }
     repaint();
 }
 
@@ -437,11 +487,19 @@ void PrismConsole::timerCallback()
     pulses.erase (std::remove_if (pulses.begin(), pulses.end(), [] (float a) { return a > 12.0f; }), pulses.end());
     if (pulses.size() > 10) pulses.erase (pulses.begin());
 
-    for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey }) k->refresh();
+    for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey, &pageKey1, &pageKey2 }) k->refresh();
     if (licenceKey.isVisible() && typed.licensed.load()) licenceKey.setVisible (false);
     for (auto& k : keys) k->refresh();
     for (auto& d : dials) d->refresh();
     for (pcon::Screen* s : { &presetScreen, &mainScreen, &statusScreen, &hexScreen, &timesScreen, &chainScreen }) s->repaint();
+    for (auto& x : extraScreens) x->repaint();
+    for (auto& c : cycles)
+    {
+        const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));
+        const juce::String tx = juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String();
+        if (c.first->text != tx) { c.first->text = tx; c.first->repaint(); }
+    }
+    if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); }     // for the screenshot tool
     for (auto* d : lineDials[sel]) d->setAlpha (sel < juce::roundToInt (typed.getParam (pLines)) ? 1.0f : 0.45f);          // a line that is off
 }
 
@@ -450,9 +508,10 @@ void PrismConsole::paint (juce::Graphics& g)
 {
     using namespace pcon;
     const auto b = getLocalBounds().toFloat();
-    auto panels = [] (juce::Graphics& gg)
+    auto panels = [this] (juce::Graphics& gg)
     {
         cream (gg, { 20, 14, 860, 40 });
+        if (page == 1) { for (const auto& e : extraPanels) { if (e.well) well (gg, e.r); else cream (gg, e.r); } return; }
         cream (gg, { 20, 64, 262, 118 });
         cream (gg, { 20, 190, 262, 162 });
         cream (gg, { 290, 64, 430, 48 });
@@ -482,11 +541,14 @@ void PrismConsole::paint (juce::Graphics& g)
         g.fillRect (b);
         panels (g);
     }
+    if (page == 1) { for (const auto& c : extraCaps) caption (g, c.t, c.r, kInk); }
+    else {
     caption (g, "TIMING . LINE " + juce::String (sel + 1), { 34, 224, 200, 12 }, kInk);
     caption (g, "BLEND", { 740, 215, 100, 12 }, kInk);
     caption (g, "LINES", { 740, 305, 100, 12 }, kInk);
     caption (g, "THE DELAY . LINE " + juce::String (sel + 1), { 466, 367, 260, 14 }, kInk);
     caption (g, "THE ECHO EFFECTS . LINE " + juce::String (sel + 1) + "  (ONLY ON THE ECHOES)", { 34, 367, 380, 14 }, kInk);
+    }
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
 }
 
@@ -727,4 +789,63 @@ void PrismConsole::drawLanes (juce::Graphics& g, juce::Rectangle<float> scr)
         const float x = nowX + age * 1000.0f * pxPerMs;
         if (x < in.getRight()) { g.setColour (kLit.withAlpha (0.35f)); g.drawLine (x, in.getY(), x, in.getBottom(), 1.0f); }
     }
+}
+
+//==============================================================================
+// page 2: the machinery
+void PrismConsole::setPage (int p)
+{
+    page = p; panelCache = {};
+    for (auto& e : pageOf) e.c->setVisible (e.page == page);
+    if (page == 0) selectLine (sel);
+    repaint();
+}
+
+pcon::Key* PrismConsole::cycleKey (int param, juce::Rectangle<int> b)
+{
+    auto* k = key ({}, b, 9.5f, [] { return false; }, [this, param] { const int n = typed.info (param).numChoices; if (n > 0) typed.setParamFromUi (param, (float) ((juce::roundToInt (typed.getParam (param)) + 1) % n)); }, typed.paramHelp (param) + " Click to change.");
+    cycles.push_back ({ k, param }); return k;
+}
+
+pcon::Screen* PrismConsole::extraScreen (juce::Rectangle<int> b, std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw)
+{
+    auto s = std::make_unique<pcon::Screen>(); s->draw = std::move (draw); s->setBounds (b); addAndMakeVisible (*s); if (building) reg (*s);
+    extraScreens.push_back (std::move (s)); return extraScreens.back().get();
+}
+
+void PrismConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace pcon;
+    const auto lit = darkSkin ? sk::slate::emberHi : kLit;
+    const int slots = haveView ? view.slots : 2;
+    g.setColour (kTextDim); g.setFont (mono (9.5f));
+    g.drawText (">> " + juce::String (slots >= 8 ? "7.1" : (slots >= 6 ? "5.1" : (slots == 1 ? "MONO" : "STEREO"))) + " ROOM . " + juce::String (prm::kPathNames[juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pPath)))]).toUpperCase(), r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
+    const auto c = juce::Point<float> (r.getCentreX(), r.getCentreY() + 8.0f); const float R = std::min (r.getWidth() * 0.5f - 24.0f, r.getHeight() * 0.5f - 22.0f);
+    g.setColour (kTextDim.withAlpha (0.25f));
+    for (float f : { 0.4f, 0.7f, 1.0f }) g.drawEllipse (c.x - R * f, c.y - R * f, R * 2 * f, R * 2 * f, 1.0f);
+    g.drawLine (c.x, c.y - R - 8, c.x, c.y + R + 8, 1.0f); g.drawLine (c.x - R - 8, c.y, c.x + R + 8, c.y, 1.0f);
+    auto at = [&] (float rad, float deg) { const float a = juce::degreesToRadians (deg); return juce::Point<float> (c.x + std::sin (a) * rad, c.y - std::cos (a) * rad); };
+    struct Sp { float a; const char* n; };
+    std::vector<Sp> sp;
+    if (slots >= 8) sp = { { -150, "Lsr" }, { -90, "Ls" }, { -30, "L" }, { 0, "C" }, { 30, "R" }, { 90, "Rs" }, { 150, "Rsr" } };
+    else if (slots >= 6) sp = { { -110, "Ls" }, { -30, "L" }, { 0, "C" }, { 30, "R" }, { 110, "Rs" } };
+    else sp = { { -30, "L" }, { 30, "R" } };
+    for (const auto& s : sp)
+    {
+        const auto p = at (R, s.a);
+        g.setColour (juce::Colour (0xff14161a)); g.fillRoundedRectangle (p.x - 11.0f, p.y - 8.0f, 22.0f, 16.0f, 3.0f);
+        g.setColour (lit.withAlpha (0.6f)); g.drawRoundedRectangle (p.x - 11.0f, p.y - 8.0f, 22.0f, 16.0f, 3.0f, 1.2f);
+        g.setFont (mono (8.5f)); g.setColour (kText); g.drawText (s.n, juce::Rectangle<float> (p.x - 11.0f, p.y - 8.0f, 22.0f, 16.0f), juce::Justification::centred, false);
+    }
+    const int n = juce::jlimit (1, 4, juce::roundToInt (typed.getParam (pLines))); const float dist = typed.getParam (pDistance) * 0.01f;
+    static const juce::Colour cols[4] = { juce::Colour (0xffff9bb8), juce::Colour (0xff8fd1ff), juce::Colour (0xff9be88a), juce::Colour (0xffffc46b) };
+    for (int i = 0; i < n; ++i)
+    {
+        const float ang = haveView ? view.lineAngle[(size_t) i] : typed.getParam (pAngle0 + i), lvl = haveView ? juce::jlimit (0.0f, 1.0f, view.lineLevel[(size_t) i]) : 0.3f;
+        const auto p = at (R * (0.35f + 0.55f * dist * (0.5f + 0.1f * (float) i)), ang);
+        sk::slate::halo (g, p, 12.0f, cols[i], 0.25f + 0.4f * lvl);
+        g.setColour (cols[i]); g.fillEllipse (p.x - 5.0f, p.y - 5.0f, 10.0f, 10.0f);
+        g.setColour (juce::Colour (0xff0c0d10)); g.setFont (mono (7.5f)); g.drawText (juce::String (i + 1), juce::Rectangle<float> (p.x - 6.0f, p.y - 5.0f, 12.0f, 10.0f), juce::Justification::centred, false);
+    }
+    g.setColour (kText); g.fillEllipse (c.x - 3.0f, c.y - 3.0f, 6.0f, 6.0f);
 }

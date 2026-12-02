@@ -150,6 +150,19 @@ private:
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
     void drawLineTimes (juce::Graphics& g, juce::Rectangle<float> r);
     void drawChain (juce::Graphics& g, juce::Rectangle<float> r);
+    // page 2 (the EXTRAS key): the room, the line matrix, the groove, ducking and tail
+    void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawEchoes (juce::Graphics& g, juce::Rectangle<float> r);
+    void setPage (int p);
+    void reg (juce::Component& c) { pageOf.push_back ({ &c, building }); c.setVisible (building == page); }
+    pcon::Key* cycleKey (int param, juce::Rectangle<int> b);
+    pcon::Screen* extraScreen (juce::Rectangle<int> b, std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw);
+    struct PageComp { juce::Component* c; int page; };
+    struct ExtraPanel { juce::Rectangle<float> r; bool well; };
+    struct ExtraCap { juce::String t; juce::Rectangle<float> r; };
+    std::vector<PageComp> pageOf; std::vector<ExtraPanel> extraPanels; std::vector<ExtraCap> extraCaps; std::vector<std::unique_ptr<pcon::Screen>> extraScreens;
+    std::vector<std::pair<pcon::Key*, int>> cycles; std::vector<double> taps; int page = 0, building = 0; bool startPageDone = false;
+    pcon::Key pageKey1, pageKey2;
     pcon::Key* key (const juce::String& text, juce::Rectangle<int> b, float font, std::function<bool()> on, std::function<void()> click, const juce::String& tip);
     pcon::Dial* dial (int param, const juce::String& label, juce::Rectangle<int> b);
 
