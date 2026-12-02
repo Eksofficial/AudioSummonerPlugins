@@ -3,7 +3,7 @@
  "tagline": "An EQ, a compressor and a transient shaper sharing one vessel of liquid you can watch, and pour by hand.",
  "stats": [
   [
-   "31",
+   "37",
    "presets"
   ],
   [
@@ -89,7 +89,7 @@
      ],
      [
       "Range",
-      "3–18 dB",
+      "3–36 dB",
       "The most the tank can cut or boost any band."
      ],
      [
@@ -174,17 +174,17 @@
      ],
      [
       "Zone 1 Push",
-      "-12–12 dB",
+      "-24–24 dB",
       ""
      ],
      [
       "Zone 2 Push",
-      "-12–12 dB",
+      "-24–24 dB",
       ""
      ],
      [
       "Zone 3 Push",
-      "-12–12 dB",
+      "-24–24 dB",
       "Pushes this zone harder (or less) into the dynamics."
      ],
      [
@@ -214,7 +214,7 @@
      ],
      [
       "Output",
-      "-24–12 dB",
+      "-36–24 dB",
       "Output level."
      ],
      [
@@ -231,6 +231,26 @@
       "Remove / Add",
       "-100–100 %",
       "One control for the direction: left REMOVES (tames loud bands, drains quiet debris, a little squash), right ADDS (emphasizes what stands out, lifts quiet bands, adds loudness and air). 0 is neutral. It works on top of the other controls."
+     ],
+     [
+      "Zone 1 Splash",
+      "-100–100 %",
+      ""
+     ],
+     [
+      "Zone 2 Splash",
+      "-100–100 %",
+      ""
+     ],
+     [
+      "Zone 3 Splash",
+      "-100–100 %",
+      "Gain into the squash and the ceiling, after the tone and before the zones, as on Matterize: the sound gets much louder, the squash grabs harder and the ceiling holds the top. Output is not turned down for you."
+     ],
+     [
+      "Zone 1 Pool",
+      "-100–100 %",
+      "A soft clip at the ceiling before the limiter: rounds the peaks off so the limiter has less to do and the sound stays loud and dense."
      ]
     ]
    }
@@ -256,15 +276,15 @@
    ]
   },
   {
-   "title": "New in 1.28.0",
+   "title": "New in 2.1.0",
    "bullets": [
     "**Storm** now adds as well as removes: a rising tide everywhere and a pour into whatever stands out."
    ]
   },
   {
-   "title": "Presets and version 1.28.0",
+   "title": "Presets and version 2.1.0",
    "paras": [
-    "**31 presets** ship with Vessel 1.28.0."
+    "**37 presets** ship with Vessel 2.1.0."
    ],
    "bullets": [
     "Vessel",
@@ -293,6 +313,12 @@
     "Big: Highs",
     "Big: Quiet Floor",
     "Big: Small Sound Bigger",
+    "Zones: Kick Thump, Snare Snap",
+    "Loud: Wall",
+    "Loud: Clipped Hit",
+    "Morph: Breathing EQ",
+    "Morph: Chasing Peaks",
+    "Zones: Long Low, Dry Top",
     "Take Away",
     "Give Life",
     "Storm: Rolling",
@@ -303,7 +329,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.28.0."
+    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.1.0."
    ]
   }
  ],

@@ -1,0 +1,360 @@
+{
+ "name": "Reckoner",
+ "tagline": "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own dynamic amount and threshold, plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 17 presets.",
+ "stats": [
+  [
+   "31",
+   "presets"
+  ],
+  [
+   "48",
+   "controls"
+  ],
+  [
+   "1.7.0",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Reckoner 1.7.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 26
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own dynamic amount and threshold, plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 17 presets."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Reckoner.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Clean Low End**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Low Shelf Freq",
+      "20–20000 Hz",
+      "A high-pass filter (12 dB per octave). All the way down is off."
+     ],
+     [
+      "Low Shelf Gain",
+      "-18–18 dB",
+      "A low-pass filter (12 dB per octave). All the way up is off."
+     ],
+     [
+      "Low Shelf Q",
+      "0.3–8",
+      "What the EQ works on: both channels, only the middle (what is in both) or only the sides (what is different)."
+     ],
+     [
+      "Low Shelf Dynamic",
+      "-100–100 %",
+      "The level above which the compressor turns the sound down."
+     ],
+     [
+      "Bell 1 Freq",
+      "20–20000 Hz",
+      "How hard it turns down: 2 means every 2 dB over the threshold comes out as 1 dB."
+     ],
+     [
+      "Bell 1 Gain",
+      "-18–18 dB",
+      "How fast it clamps down on a loud sound. Slow lets the start of a hit through."
+     ],
+     [
+      "Bell 1 Q",
+      "0.3–8",
+      "How fast it lets go."
+     ],
+     [
+      "Bell 1 Dynamic",
+      "-100–100 %",
+      "How gently it starts to compress around the threshold."
+     ],
+     [
+      "Bell 2 Freq",
+      "20–20000 Hz",
+      "0 listens to the input (smooth, modern, exact). 100 listens to its own output (the feedback of an old compressor: it breathes and punches). In between blends them."
+     ],
+     [
+      "Bell 2 Gain",
+      "-18–18 dB",
+      "The compressor listens with this high-pass on, so low notes do not make it pump."
+     ],
+     [
+      "Bell 2 Q",
+      "0.3–8",
+      "Dry to compressed: below 100 it is parallel compression."
+     ],
+     [
+      "Bell 2 Dynamic",
+      "-100–100 %",
+      "Gain added after the compressor (on top of Auto Makeup when that is on)."
+     ],
+     [
+      "Bell 3 Freq",
+      "20–20000 Hz",
+      "Adds back about half of what the compressor takes off."
+     ],
+     [
+      "Bell 3 Gain",
+      "-18–18 dB",
+      "Whether the EQ comes before the compressor or after it."
+     ],
+     [
+      "Bell 3 Q",
+      "0.3–8",
+      "Switch the compressor off."
+     ],
+     [
+      "Bell 3 Dynamic",
+      "-100–100 %",
+      "Carve ducks the bands another instance of Reckoner is using. Send: this track's spectrum goes out on the channel. Receive: this track gets out of the way of what is sent on the channel."
+     ],
+     [
+      "Bell 4 Freq",
+      "20–20000 Hz",
+      "The channel (A to H) that Send and Receive use. Instances on the same computer and with the same letter talk to each other."
+     ],
+     [
+      "Bell 4 Gain",
+      "-18–18 dB",
+      "How far a band is turned down where the other track is louder than this one."
+     ],
+     [
+      "Bell 4 Q",
+      "0.3–8",
+      "Match: ANALYSE a reference sound, then MATCH another sound: Reckoner EQs and compresses it to sound like the reference (the average spectrum and how peaky it is). Fix: Learn places the nodes to even out what is off in the sound you played (cuts the peaks, fills the holes). Copy: it places them to give other sounds that sound's character."
+     ],
+     [
+      "Bell 4 Dynamic",
+      "-100–100 %",
+      "How far Learn moves the nodes: 100 follows the sound all the way (up to 10 dB), lower is gentler."
+     ],
+     [
+      "High Shelf Freq",
+      "20–20000 Hz",
+      "Output level."
+     ],
+     [
+      "High Pass",
+      "20–500 Hz",
+      ""
+     ],
+     [
+      "Low Pass",
+      "2000–20000 Hz",
+      ""
+     ],
+     [
+      "EQ Applies To",
+      "Stereo / Mid / Side",
+      ""
+     ],
+     [
+      "Threshold",
+      "-48–0 dB",
+      ""
+     ],
+     [
+      "Ratio",
+      "1–20 :1",
+      "What the compressor measures: Peak (every peak counts: tight, fast) or RMS (the average level over about 10 ms: smoother, like a person hears it)."
+     ],
+     [
+      "Attack",
+      "0.1–100 ms",
+      "Tilts what the compressor listens to: positive hears the highs louder and the lows quieter (less pumping from bass), negative the opposite."
+     ],
+     [
+      "Release",
+      "10–1000 ms",
+      "Plays what the compressor listens to (after its high-pass and tilt) instead of the sound, to set them by ear."
+     ],
+     [
+      "Knee",
+      "0–24 dB",
+      "How fast Carve turns a band down when the other track takes it."
+     ],
+     [
+      "Character",
+      "0–100 %",
+      "How fast Carve lets a band back."
+     ],
+     [
+      "Sidechain HP",
+      "20–500 Hz",
+      "How narrow each ducked band is: a high Q is a narrow notch, a low Q a broad dip."
+     ],
+     [
+      "Comp Mix",
+      "0–100 %",
+      "Which part of the spectrum Carve may duck: everything, only the lows, the mids or the highs."
+     ],
+     [
+      "Makeup",
+      "-12–24 dB",
+      ""
+     ],
+     [
+      "Auto Makeup",
+      "on / off",
+      ""
+     ],
+     [
+      "Order",
+      "EQ > Comp / Comp > EQ",
+      "A second (or third) channel to make room for: Carve turns this track down where either track is louder. Off ignores it."
+     ],
+     [
+      "Compressor",
+      "on / off",
+      "How far a band is turned down for this channel."
+     ],
+     [
+      "Carve",
+      "Off / Send / Receive",
+      "How fast the analyzer (and Carve's measurement of this track) follows the sound."
+     ],
+     [
+      "Carve Channel",
+      "A / B / C / D / E / F / G / H",
+      "How many decibels the analyzer shows (the window's spectrum only)."
+     ],
+     [
+      "Carve Depth",
+      "0–100 %",
+      "Tilts the analyzer up toward the highs (pink noise looks flat at 3 dB per octave; most music at 4.5). Display only."
+     ],
+     [
+      "Learn Mode",
+      "Fix / Copy / Match",
+      "How fast a dynamic node moves when its band gets loud."
+     ],
+     [
+      "Learn Amount",
+      "0–100 %",
+      "How fast a dynamic node comes back."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Gale (from Aeolus): how far the EQ moves from its Calm curve (the node gains on page 1) toward its Gale curve (the Gale gains below) as the sound gets louder. 0 is off: Reckoner is exactly as before."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "The level of the sound (dB) at or under which the EQ is on its Calm curve."
+     ],
+     [
+      "Node 1 Type",
+      "Bell / Low Shelf / High Shelf / Notch / Low Cut / High Cut",
+      "The level of the sound (dB) at or over which the EQ is on its Gale curve. In between, it morphs."
+     ],
+     [
+      "Node 2 Type",
+      "Bell / Low Shelf / High Shelf / Notch / Low Cut / High Cut",
+      "How slowly the morph follows the level. Short follows every hit; long follows the swell of a scene."
+     ],
+     [
+      "Node 3 Type",
+      "Bell / Low Shelf / High Shelf / Notch / Low Cut / High Cut",
+      "Resonance of the high-pass: 0 is the plain, flat filter; up, it rings at its corner like a synth filter (a peak of up to about 17 dB)."
+     ],
+     [
+      "Node 4 Type",
+      "Bell / Low Shelf / High Shelf / Notch / Low Cut / High Cut",
+      "Resonance of the low-pass: 0 is the plain, flat filter; up, it rings at its corner."
+     ],
+     [
+      "Node 5 Type",
+      "Bell / Low Shelf / High Shelf / Notch / Low Cut / High Cut",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**31 presets** ship with Reckoner 1.7.0."
+   ],
+   "bullets": [
+    "Neutral",
+    "Clean Low End",
+    "Warm Up",
+    "Vocal Presence",
+    "De-Harsh (Dynamic)",
+    "De-Mud (Dynamic)",
+    "Drum Punch",
+    "Glue Bus",
+    "Parallel Squash",
+    "Dialogue Levelling",
+    "Impact Weight",
+    "Foley Clean",
+    "Mid Only Brighten",
+    "Side Only Air",
+    "Telephone",
+    "Gale: Loud Gets Bright",
+    "Gale: Loud Gets Thin",
+    "Gale: Distance Dulls",
+    "Gale: Wind Rising",
+    "Carve For Voice",
+    "Send To Carve",
+    "Surround Dialogue",
+    "Widen the Sides",
+    "Rear Tame",
+    "Tilted Detector Bass Comp",
+    "Slow RMS Glue",
+    "Fast Fine Analyzer",
+    "Carve Sender, Mids",
+    "Carve Receiver, Lows",
+    "Centre Presence Only",
+    "Quick Dynamic Bell"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.7.0."
+  }
+ ],
+ "readme": {
+  "intro": "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own dynamic amount and threshold, plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 17 presets.",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Clean Low End.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "Version 1.7.0."
+  ]
+ }
+}

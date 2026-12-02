@@ -3,7 +3,7 @@
  "tagline": "A spectral splitter: it pulls a sound apart into streams (transient and body, low and high, loud and quiet, harmonic and noise) that you balance, pan, solo and export",
  "stats": [
   [
-   "18",
+   "26",
    "presets"
   ],
   [
@@ -161,6 +161,66 @@
       "Export",
       "This mode / All four modes",
       "Output level."
+     ],
+     [
+      "Stream 1 Goes To",
+      "Main Mix / Out 3-4 / Out 5-6 / Out 7-8",
+      "What the drag chip gives you: the streams of the mode you are in, or the streams of all four modes, each stream as its own file."
+     ],
+     [
+      "Stream 2 Goes To",
+      "Main Mix / Out 3-4 / Out 5-6 / Out 7-8",
+      ""
+     ],
+     [
+      "Stream 3 Goes To",
+      "Main Mix / Out 3-4 / Out 5-6 / Out 7-8",
+      ""
+     ],
+     [
+      "Stream 4 Goes To",
+      "Main Mix / Out 3-4 / Out 5-6 / Out 7-8",
+      "How far from the middle of the room the streams sit. 0 spreads each over every speaker."
+     ],
+     [
+      "Stream 1 Angle",
+      "-180–180 deg",
+      "The level of the rear speakers (on 5.1 and 7.1)."
+     ],
+     [
+      "Stream 2 Angle",
+      "-180–180 deg",
+      "Orbit turns all the streams round the room, each keeping its place relative to the others."
+     ],
+     [
+      "Stream 3 Angle",
+      "-180–180 deg",
+      "How fast the Orbit turns."
+     ],
+     [
+      "Stream 4 Angle",
+      "-180–180 deg",
+      "How often the sound is analysed: 87.5 % is smoother (the default); 75 % uses a third less processing and is a little less smooth."
+     ],
+     [
+      "Distance",
+      "0–100 %",
+      "How fast a bin's share of a stream may change from frame to frame. Longer makes muting and soloing smoother and a little slower to follow the sound; shorter follows it closely."
+     ],
+     [
+      "Rear Level",
+      "-24–6 dB",
+      "Smooths each stream's mask over neighbouring frequencies, for a less grainy split."
+     ],
+     [
+      "Motion",
+      "Fixed / Orbit",
+      "The shape of the masks: Hard pushes every bin more firmly into one stream, Soft is the plain split, Wide lets the streams share more."
+     ],
+     [
+      "Motion Rate",
+      "0–100 %",
+      "Lets a little of every stream into every other (100 gives every stream an even share of everything)."
      ]
     ]
    }
@@ -175,9 +235,9 @@
    "note": "Settings are saved with your project."
   },
   {
-   "title": "Presets and version 2.4.0",
+   "title": "Presets and version 2.11.0",
    "paras": [
-    "**18 presets** ship with Temper 2.4.0."
+    "**26 presets** ship with Temper 2.11.0."
    ],
    "bullets": [
     "Temper",
@@ -197,13 +257,21 @@
     "Odd Harmonics",
     "Noise Only",
     "Fundamental Alone",
-    "Hollow Tone"
+    "Hollow Tone",
+    "Stems to Outputs",
+    "Hits Out the Back",
+    "Hits Front, Tails Round",
+    "Orbiting Tones",
+    "Clean Split, Fine",
+    "Soft Mask Blend",
+    "Fast Transient Split",
+    "Loud Split Surround"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Temper is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.4.0."
+    "Temper is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.11.0."
    ]
   }
  ],

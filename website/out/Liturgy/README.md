@@ -2,7 +2,7 @@
 
 *A cold machine voice, intoned on one note: speak into it and it answers like an ancient choir of gears.*
 
-**3** voices: Vocoder, Cant, Rite Choir · **5** voice types, Whisper to Child · **42** presets · **Key** one-time, works offline
+**3** voices: Vocoder, Cant, Rite Choir · **5** voice types, Whisper to Child · **49** presets · **Key** one-time, works offline
 
 ## What it is
 

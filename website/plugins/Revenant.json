@@ -7,7 +7,7 @@
    "look-aheads"
   ],
   [
-   "14",
+   "22",
    "presets"
   ],
   [
@@ -147,8 +147,68 @@
      ],
      [
       "Mode",
-      "Render / Live",
+      "Render / Live / Tension",
       "Render: arm the plugin, play your sound once, and it is recorded, made into a version with its swells, and ready to drag out (and to audition on the track). The track passes straight through, no delay. Live: the look-ahead works on the track itself (it delays the track and tells the host), for playback and bounce."
+     ],
+     [
+      "Tension Length",
+      "1–20 s",
+      "Tension: the whole build, from the first note of your sound to the blow. A short sound is looped without a seam."
+     ],
+     [
+      "Tension Shape",
+      "0–100 %",
+      "Tension: how the arc curves. 50 is steady; lower changes early and settles; higher waits, then rushes at the end."
+     ],
+     [
+      "Hush",
+      "0–2000 ms",
+      "Tension: the silence before the blow. The sound fades away and the quiet holds until the blow lands. 0 goes straight into the blow."
+     ],
+     [
+      "Aftermath",
+      "0.3–10 s",
+      "Tension: how long the aftermath rings: a dark room response to the blow (which is your own sound, whole)."
+     ],
+     [
+      "Filter Open",
+      "2000–18000 Hz",
+      "Tension: where the filter starts, with the build still open."
+     ],
+     [
+      "Filter Closed",
+      "100–4000 Hz",
+      "Tension: where the filter closes to by the end of the build. Lower is darker and tighter."
+     ],
+     [
+      "Pitch Sag",
+      "-12–0 st",
+      "Tension: how far the pitch sinks over the build, like a tape slowing down. 0 keeps the pitch."
+     ],
+     [
+      "Pulse Rate",
+      "1–24 Hz",
+      "Tension: the fastest rate of the pulse. It starts slow and accelerates toward this."
+     ],
+     [
+      "Pulse Depth",
+      "0–100 %",
+      "Tension: how deeply the pulse cuts the sound at the end of the build. 0 is off."
+     ],
+     [
+      "Aftermath Tone",
+      "800–16000 Hz",
+      "Tension: where the aftermath's highs stop. Low is dull and distant, high is airy."
+     ],
+     [
+      "Build Level",
+      "-24–6 dB",
+      "Tension: level of the build."
+     ],
+     [
+      "Blow Level",
+      "-24–6 dB",
+      "Tension: level of the blow and its aftermath."
      ]
     ]
    }
@@ -164,15 +224,15 @@
    "note": "Render mode adds no delay to the track."
   },
   {
-   "title": "New in 1.9.3",
+   "title": "New in 2.0.0",
    "bullets": [
     "The bottom row no longer overlaps the drag chip; **Mode** and **Swell Only** are buttons in the gear."
    ]
   },
   {
-   "title": "Presets and version 1.9.3",
+   "title": "Presets and version 2.0.0",
    "paras": [
-    "**14 presets** ship with Revenant 1.9.3."
+    "**22 presets** ship with Revenant 2.0.0."
    ],
    "bullets": [
     "Classic Reverse Reverb",
@@ -188,13 +248,21 @@
     "Dark Choir Behind",
     "Gap For The Hit",
     "Swell Only (Layer)",
+    "Tension: Trailer Hit",
+    "Tension: Boss Reveal",
+    "Tension: Spell Cast",
+    "Tension: Horror Sting",
+    "Tension: Level Transition",
+    "Tension: Held Breath",
+    "Tension: Heartbeat Rising",
+    "Tension: Sinking Dread",
     "Gentle Reverse Verb"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Revenant is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.9.3."
+    "Revenant is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.0.0."
    ]
   }
  ],

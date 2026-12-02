@@ -1,0 +1,259 @@
+{
+ "name": "Anvil",
+ "tagline": "A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with four saturators (Tape, Tube, Diode, Fold) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1.",
+ "stats": [
+  [
+   "30",
+   "presets"
+  ],
+  [
+   "28",
+   "controls"
+  ],
+  [
+   "1.0.1",
+   "current version"
+  ],
+  [
+   "Free",
+   "no key needed"
+  ]
+ ],
+ "caption": "Anvil 1.0.1",
+ "cover": {
+  "motif": "wave",
+  "seed": 27
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with four saturators (Tape, Tube, Diode, Fold) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Anvil.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Punch Drums**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Low Attack",
+      "-100–100 %",
+      ""
+     ],
+     [
+      "Low Sustain",
+      "-100–100 %",
+      ""
+     ],
+     [
+      "Low Drive",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Low Level",
+      "-12–12 dB",
+      ""
+     ],
+     [
+      "Crossover 1",
+      "40–400 Hz",
+      "Where the Low band ends and the Low Mid band begins (a 24 dB per octave Linkwitz-Riley split: the bands add back flat)."
+     ],
+     [
+      "Crossover 2",
+      "200–3000 Hz",
+      "Where the Low Mid band ends and the High Mid band begins."
+     ],
+     [
+      "Crossover 3",
+      "1500–12000 Hz",
+      "Where the High Mid band ends and the High band begins."
+     ],
+     [
+      "Speed",
+      "0–100 %",
+      "How fast every follower runs, in all bands. Faster catches shorter clicks, slower works on the larger swing of a phrase."
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "Dry to shaped. The dry sound is delayed to line up with the bands."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "Maximum output level (look-ahead limiter on every pair of channels)."
+     ],
+     [
+      "Low Saturator",
+      "Tape / Tube / Diode / Fold",
+      ""
+     ],
+     [
+      "Low Solo",
+      "on / off",
+      ""
+     ],
+     [
+      "Low Mute",
+      "on / off",
+      ""
+     ],
+     [
+      "Low Depth",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Saturator Place",
+      "Before Shaper / After Shaper",
+      "Whether the saturator comes before the shaper (it saturates the sound as it is, then the shaper works on the result) or after it (a boosted transient is driven harder)."
+     ],
+     [
+      "Hit Sat",
+      "-100–100 %",
+      "Makes the Drive follow the hit. Positive: the saturation bites on the attack and eases off in the tail. Negative: it works on the tail and leaves the attack clean."
+     ],
+     [
+      "Sat Blend",
+      "0–100 %",
+      "How much of the saturation is heard: 0 is none, 100 is all of it (the clean band stays underneath)."
+     ],
+     [
+      "Oversample",
+      "on / off",
+      "Runs the saturators at twice the sample rate, so the new highs do not fold back as a harsh alias. Costs a little more CPU."
+     ],
+     [
+      "Range",
+      "3–18 dB",
+      "The most a band can be turned up or down by Attack or Sustain at 100 %."
+     ],
+     [
+      "Floor",
+      "-90–-30 dB",
+      "Below this level the Sustain dial stops lifting, so a quiet room noise is not pulled up between hits."
+     ],
+     [
+      "Fast Follower",
+      "0.1–10 ms",
+      "How quickly the fast follower rises: the shorter, the sooner a hit is found."
+     ],
+     [
+      "Slow Follower",
+      "5–120 ms",
+      "The speed of the slow follower the hit is measured against. Longer: more of the sound counts as the attack."
+     ],
+     [
+      "Stereo",
+      "Linked / Dual / Mid / Side",
+      "Linked: every channel gets the same gain, so the stereo image holds. Dual: each channel is shaped alone. Mid / Side: the middle and the sides are shaped alone."
+     ],
+     [
+      "Centre Amount",
+      "0–100 %",
+      "On a 5.1 or 7.1 track: how much of the shaping the centre channel gets."
+     ],
+     [
+      "Rear Amount",
+      "0–100 %",
+      "On a 5.1 or 7.1 track: how much of the shaping the surround and rear channels get."
+     ],
+     [
+      "Shape the LFE",
+      "on / off",
+      "Also shape the LFE channel (it goes through the same bands). Off passes it untouched."
+     ],
+     [
+      "Delta Listen",
+      "on / off",
+      "Listen to what the plugin adds or takes away: the shaped sound minus the dry sound."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**30 presets** ship with Anvil 1.0.1."
+   ],
+   "bullets": [
+    "Init",
+    "Punch Drums",
+    "Snap the Snare",
+    "Kick Thump",
+    "Dry Out the Room",
+    "Bring Up the Room",
+    "Tight Bass",
+    "Pluck Guitar",
+    "Piano Sustain",
+    "Vocal Bite",
+    "Drum Bus Glue",
+    "Parallel Crunch",
+    "Tape Slam",
+    "Tube Body",
+    "Folded Tops",
+    "Lofi Diode Break",
+    "Percussion Clarity",
+    "Soft Transients",
+    "Gentle Sustain Lift",
+    "Low End Only",
+    "Cymbal Tamer",
+    "Transient Delta",
+    "Mid / Side Snap",
+    "Dual Mono Edge",
+    "Film Impact",
+    "Dialogue Presence",
+    "Rear Room Tail",
+    "Bright Fold Rear",
+    "Hit Only Saturation",
+    "Tail Only Saturation"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.0.1."
+  }
+ ],
+ "readme": {
+  "intro": "A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with four saturators (Tape, Tube, Diode, Fold) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1.",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Punch Drums.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Free: no key.",
+   "Version 1.0.1."
+  ]
+ }
+}

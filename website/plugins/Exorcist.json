@@ -3,7 +3,7 @@
  "tagline": "Recorded voice, cleansed of its hauntings: it finds hum, hiss, clicks, breaths, harsh S and room in a take, removes them gently, and tells you in plain words what is left.",
  "stats": [
   [
-   "23",
+   "26",
    "presets"
   ],
   [
@@ -131,7 +131,7 @@
      ],
      [
       "Voice Type",
-      "Warm male / Bright female / Child / Whisper / Creature",
+      "Warm male / Bright female / Child / Whisper / Creature / SFX hits / SFX beds",
       "Who is speaking: sets the de-ess band, the breath and pop bands, the hum notch width and how careful the noise reduction is. Whisper never removes breaths (a whisper is breath). Creature relaxes every detector and does no de-essing."
      ],
      [
@@ -143,6 +143,11 @@
       "Output",
       "-12–12 dB",
       "Output level, before the ceiling."
+     ],
+     [
+      "Strength",
+      "50–200 %",
+      "How hard every remover works. 100% is the old setting; 140% (the default) takes noise, hum, breaths, clicks and room further; 200% is a heavy clean-up. It scales the dials above: the floor and the breath depth in dB, the hum notches, the amounts of de-ess, pops, clicks and room."
      ]
     ]
    }
@@ -187,15 +192,15 @@
    "note": "Version 1.3.0."
   },
   {
-   "title": "New in 1.7.12",
+   "title": "New in 2.0.0",
    "bullets": [
     "A **CLEAR** button under the voice list forgets what it has heard (counts, take picture, verdict) and a dropped take with its render."
    ]
   },
   {
-   "title": "Presets and version 1.7.12",
+   "title": "Presets and version 2.0.0",
    "paras": [
-    "**23 presets** ship with Exorcist 1.7.12."
+    "**26 presets** ship with Exorcist 2.0.0."
    ],
    "bullets": [
     "Exorcist",
@@ -220,13 +225,16 @@
     "Bright Female VO",
     "Child Actor",
     "Field ADR",
+    "SFX: Clean Hit",
+    "SFX: Field Recording",
+    "SFX: Dry The Room",
     "Full Exorcism"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Exorcist is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.7.12."
+    "Exorcist is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.0.0."
    ]
   }
  ],

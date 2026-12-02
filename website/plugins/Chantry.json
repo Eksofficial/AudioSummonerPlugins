@@ -1,0 +1,362 @@
+{
+ "name": "Chantry",
+ "tagline": "Chorus, flanger, comb filter, choir and reverb on one axis. Density runs a bank of one to sixteen modulated delay lines from a flanger through a chorus, a resonant comb and a choir of six singing lines to a reverb of sixteen mixed together, as a smooth morph. Tune snaps the lines to the notes of a scale, so a comb becomes a pipe, the choir a chord and the room a reverb that rings in a key. Spread places the lines round a stereo or surround room; drag a line's bar to give it its own level and pan; Freeze holds them as a pad. Tempo sync, pre-delay, low and high cut on the wet sound, and a duck. 24 presets.",
+ "stats": [
+  [
+   "38",
+   "presets"
+  ],
+  [
+   "47",
+   "controls"
+  ],
+  [
+   "1.8.0",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Chantry 1.8.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 10
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Chorus, flanger, comb filter, choir and reverb on one axis. Density runs a bank of one to sixteen modulated delay lines from a flanger through a chorus, a resonant comb and a choir of six singing lines to a reverb of sixteen mixed together, as a smooth morph. Tune snaps the lines to the notes of a scale, so a comb becomes a pipe, the choir a chord and the room a reverb that rings in a key. Spread places the lines round a stereo or surround room; drag a line's bar to give it its own level and pan; Freeze holds them as a pad. Tempo sync, pre-delay, low and high cut on the wet sound, and a duck. 24 presets."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Chantry.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Wide Ensemble**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Density",
+      "0–100 %",
+      "The axis of the plugin. 0 is a flanger (one short line), around 25 a chorus (a few voices), 50 a comb filter (a pair of resonant lines), 75 a choir (six lines that sing), 100 a reverb (sixteen lines mixed together). Everything in between is a smooth morph."
+     ],
+     [
+      "Size",
+      "0–100 %",
+      "How long the lines are: a flanger's sweep, a chorus's spread of voices, a comb's pitch, a room's size."
+     ],
+     [
+      "Feedback",
+      "-100–100 %",
+      "How much of each line goes round again, for the flanger, chorus, comb and choir ranges. Negative feeds back upside down: a comb with only the odd harmonics. Fades out towards the Room, where Decay takes over."
+     ],
+     [
+      "Decay",
+      "0.1–20 s",
+      "How long the room rings, in seconds (the time to fall by 60 dB). Takes over from Feedback as Density goes up to the Room."
+     ],
+     [
+      "Damping",
+      "0–100 %",
+      "How fast the highs die in the loop. 0 is bright, 100 is dark."
+     ],
+     [
+      "Mod Rate",
+      "0.05–8 Hz",
+      "The speed of the wave that moves the lines' lengths."
+     ],
+     [
+      "Mod Depth",
+      "0–100 %",
+      "How far the lines move: a flanger sweep, a chorus shimmer, or a room that breathes."
+     ],
+     [
+      "Spread",
+      "0–100 %",
+      "How far the lines are placed apart, left and right (and, on a surround track, all the way round you)."
+     ],
+     [
+      "Root",
+      "C / C# / D / D# / E / F / F# / G / G# / A / A# / B",
+      "The key note of the Tune. Each line's length can be snapped so it rings at a note of the Scale starting here."
+     ],
+     [
+      "Scale",
+      "Major / Minor / Fifths / Octaves / Pentatonic / Whole Tone / Diminished / Major 7 / Minor 7 / Custom",
+      "Which notes the lines ring at. Each line takes the next note of the scale, climbing up."
+     ],
+     [
+      "Tune",
+      "0–100 %",
+      "How far the lines snap to their notes. 0 leaves them free; 100 makes every line ring exactly at a note, so a comb becomes a tuned pipe, a choir a chord and a room a reverb that rings in a key."
+     ],
+     [
+      "Freeze",
+      "on / off",
+      "Holds what is going round in the lines as a pad: nothing new goes in and nothing dies away."
+     ],
+     [
+      "Tempo Sync",
+      "on / off",
+      "The lines follow the song's tempo: Size becomes a note length (the longest line is that long) and Mod Rate becomes the length of one turn of the wave."
+     ],
+     [
+      "Size Note",
+      "1/32 / 1/16T / 1/16 / 1/8T / 1/8 / 1/8. / 1/4T / 1/4 / 1/4. / 1/2",
+      "Only used with Tempo Sync on: the length of the longest line."
+     ],
+     [
+      "Mod Note",
+      "1/4 / 1/2 / 1 Bar / 2 Bars / 4 Bars / 8 Bars",
+      "Only used with Tempo Sync on: how long one turn of the wave that moves the lines takes."
+     ],
+     [
+      "Pre-Delay",
+      "0–250 ms",
+      "Holds the sound back before it reaches the lines, in milliseconds (the dry sound is not delayed)."
+     ],
+     [
+      "Low Cut",
+      "20–2000 Hz",
+      "A high-pass on the lines' sound only (the dry sound is not touched): keeps the mud out of a big room."
+     ],
+     [
+      "High Cut",
+      "1000–20000 Hz",
+      "A low-pass on the lines' sound only: darker, further away."
+     ],
+     [
+      "Duck",
+      "0–100 %",
+      "The lines stay low while the sound is playing and swell up in the gaps."
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "The dry sound against the lines."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Line 1 Level",
+      "-24–6 dB",
+      ""
+     ],
+     [
+      "Line 2 Level",
+      "-24–6 dB",
+      ""
+     ],
+     [
+      "Line 3 Level",
+      "-24–6 dB",
+      ""
+     ],
+     [
+      "Line 4 Level",
+      "-24–6 dB",
+      "How fast a line's length slides when it changes (a note, Density, Tune): short is a jump, long is a glide between notes."
+     ],
+     [
+      "Line 5 Level",
+      "-24–6 dB",
+      "Detunes every line from the scale, in cents."
+     ],
+     [
+      "Line 6 Level",
+      "-24–6 dB",
+      "How far the lines climb over the octaves as they go up the scale. 100 is the full climb, 0 keeps every line in one octave."
+     ],
+     [
+      "Line 7 Level",
+      "-24–6 dB",
+      "Listens to the pitch of the input and uses its note as the Root, so the lines ring in key with a melody."
+     ],
+     [
+      "Line 8 Level",
+      "-24–6 dB",
+      "Density that moves by itself: Manual leaves it to the Density dial; On Play starts a journey when the song starts; On a Note starts one at each new note or hit in the input."
+     ],
+     [
+      "Line 9 Level",
+      "-24–6 dB",
+      ""
+     ],
+     [
+      "Line 10 Level",
+      "-24–6 dB",
+      "Where the journey starts and ends on the Density axis (0 is Flange, 100 is Room)."
+     ],
+     [
+      "Line 11 Level",
+      "-24–6 dB",
+      "How long the journey takes, in bars at the song's tempo."
+     ],
+     [
+      "Line 12 Level",
+      "-24–6 dB",
+      "The shape of the journey: below 50 it hurries at the start, above 50 it lingers."
+     ],
+     [
+      "Line 13 Level",
+      "-24–6 dB",
+      "How the lines are laid out in the room: Spread evenly, in Pairs, odd lines Rear (behind you), or Rings that turn in opposite directions."
+     ],
+     [
+      "Line 14 Level",
+      "-24–6 dB",
+      "Turns the whole layout round the room."
+     ],
+     [
+      "Line 15 Level",
+      "-24–6 dB",
+      "The level of the rear speakers (on 5.1 and 7.1)."
+     ],
+     [
+      "Line 16 Level",
+      "-24–6 dB",
+      ""
+     ],
+     [
+      "Line 1 Pan",
+      "-100–100 %",
+      ""
+     ],
+     [
+      "Line 2 Pan",
+      "-100–100 %",
+      "How long the lows, mids and highs of the room ring, as a multiple of Decay."
+     ],
+     [
+      "Line 3 Pan",
+      "-100–100 %",
+      "Adds the first reflections of a room (a few taps in the first 60 ms) to the lines."
+     ],
+     [
+      "Line 4 Pan",
+      "-100–100 %",
+      "Smears the sound before it enters the lines, for a denser, smoother wash."
+     ],
+     [
+      "Line 5 Pan",
+      "-100–100 %",
+      "A high-pass inside the loop: the lows do not build up as the sound goes round."
+     ],
+     [
+      "Line 6 Pan",
+      "-100–100 %",
+      "A low-pass inside the loop: every pass gets darker."
+     ],
+     [
+      "Line 7 Pan",
+      "-100–100 %",
+      "How long Freeze takes to take hold."
+     ],
+     [
+      "Line 8 Pan",
+      "-100–100 %",
+      "How long the frozen sound takes to let go."
+     ],
+     [
+      "Line 9 Pan",
+      "-100–100 %",
+      "Hold keeps the frozen sound as it is; Slow Decay lets it fade over a long time."
+     ],
+     [
+      "Line 10 Pan",
+      "-100–100 %",
+      "How fast the lines come back after the sound that ducked them."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets",
+   "paras": [
+    "**38 presets** ship with Chantry 1.8.0."
+   ],
+   "bullets": [
+    "Chorus",
+    "Wide Ensemble",
+    "Shallow Chorus",
+    "Jet Flanger",
+    "Negative Flange",
+    "Slow Flange",
+    "Comb Pipe",
+    "Odd Harmonics",
+    "Tuned Pipes (C)",
+    "Plucked Strings",
+    "Choir of Fifths",
+    "Choir (Minor)",
+    "Major Seventh Hall",
+    "Drone Chord",
+    "Small Room",
+    "Dialogue Room",
+    "Hall",
+    "Cathedral",
+    "Tuned Cathedral",
+    "Frozen Hall",
+    "Haunted Corridor",
+    "Whisper Room",
+    "From Chorus to Room",
+    "Metal Room",
+    "Pentatonic Hall",
+    "Drone Fifths",
+    "Journey Rise",
+    "Journey on a Note",
+    "Glide Choir",
+    "Rear Rings",
+    "Pairs Surround Chorus",
+    "Long Low Tail",
+    "Bright Short Hall",
+    "Early Reflections Room",
+    "Dark Loop",
+    "Frozen Pad",
+    "Ducking Choir",
+    "Follow the Singer"
+   ]
+  },
+  {
+   "title": "Good to know",
+   "bullets": [
+    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.8.0."
+  }
+ ],
+ "readme": {
+  "intro": "Chorus, flanger, comb filter, choir and reverb on one axis. Density runs a bank of one to sixteen modulated delay lines from a flanger through a chorus, a resonant comb and a choir of six singing lines to a reverb of sixteen mixed together, as a smooth morph. Tune snaps the lines to the notes of a scale, so a comb becomes a pipe, the choir a chord and the room a reverb that rings in a key. Spread places the lines round a stereo or surround room; drag a line's bar to give it its own level and pan; Freeze holds them as a pad. Tempo sync, pre-delay, low and high cut on the wet sound, and a duck. 24 presets.",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Wide Ensemble.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "Version 1.8.0."
+  ]
+ }
+}
