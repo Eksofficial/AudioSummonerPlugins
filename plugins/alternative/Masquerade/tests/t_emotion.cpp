@@ -45,7 +45,7 @@ static std::vector<float> take (const std::vector<float>& p, const std::vector<f
 int main()
 {
     const auto line = voice (7.0);
-    auto P = defaults();
+    auto P = defaults(); P[pEmotion] = 0;   // (the default mood intensity is above 0 now)
     // 1. Intensity 0: the old sound, whatever the axes say
     {
         auto q = P; q[pEmPanic] = 100; q[pEmInjured] = 100; q[pEmTired] = 100; q[pEmHostile] = 100;

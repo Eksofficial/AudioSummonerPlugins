@@ -76,7 +76,7 @@ namespace mum
     };
 
     // Variation ranges at Variation 100 % (each take is offset by up to this, scaled by Variation)
-    constexpr float kVarPitchSt = 2.0f, kVarFormantPct = 8.0f, kVarRate = 0.10f, kVarTonePct = 25.0f, kVarBreath = 15.0f;
+    constexpr float kVarPitchSt = 4.0f, kVarFormantPct = 14.0f, kVarRate = 0.18f, kVarTonePct = 45.0f, kVarBreath = 30.0f;   // 2.0.0: wider (the takes were too alike)
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -94,7 +94,7 @@ namespace mum
         sk::cont   ("drift",     "Pitch Drift",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("sFollow",   "S Follow",      0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
 
-        sk::cont   ("variation", "Variation",     0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont   ("variation", "Variation",     0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::cont   ("seed",      "Seed",          1.0f, 9999.0f, 1.0f, 1.0f, 0, ""),
         sk::cont   ("takes",     "Takes",         1.0f, (float) kMaxTakes, 1.0f, 8.0f, 0, ""),
 

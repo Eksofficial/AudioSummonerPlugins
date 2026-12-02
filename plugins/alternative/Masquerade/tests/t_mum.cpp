@@ -525,12 +525,12 @@ int main (int argc, char** argv)
 
     // ---- takes: distinct, bounded, repeatable ----
     {
-        auto p = with ({ { pVariation, 60 }, { pTakes, 16 }, { pSeed, 42 } });
+        auto p = with ({ { pVariation, 60 }, { pTakes, 8 }, { pSeed, 42 } });
         const float var = 0.6f;
         double minD = 1e9;
         bool inRange = true;
         std::vector<TakeSettings> ts;
-        for (int i = 1; i <= 16; ++i) ts.push_back (takeSettings (p.data(), i));
+        for (int i = 1; i <= kMaxTakes; ++i) ts.push_back (takeSettings (p.data(), i));
         for (auto& s : ts)
             inRange = inRange && std::abs (s.offPitch) <= var * kVarPitchSt + 1e-5f && std::abs (s.offFormant) <= var * kVarFormantPct + 1e-5f
                               && std::abs (s.offRate) <= var * kVarRate + 1e-6f && std::abs (s.offTone) <= var * kVarTonePct + 1e-5f && std::abs (s.offBreath) <= var * kVarBreath + 1e-5f;
@@ -542,7 +542,7 @@ int main (int argc, char** argv)
                                           + std::pow ((ts[a].offBreath - ts[b].offBreath) / (var * kVarBreath), 2));
                 minD = std::min (minD, d);
             }
-        printf ("takes: 16 takes at Variation 60: offsets in range %s, min pairwise distance %.3f (normalised, 5 dims)\n", inRange ? "yes" : "NO", minD);
+        printf ("takes: all takes at Variation 60: offsets in range %s, min pairwise distance %.3f (normalised, 5 dims)\n", inRange ? "yes" : "NO", minD);
         CHECK (inRange, "offsets in range");
         CHECK (minD > 0.25, "takes distinct %.3f", minD);
 

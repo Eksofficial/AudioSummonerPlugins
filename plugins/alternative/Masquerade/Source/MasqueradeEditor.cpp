@@ -534,7 +534,7 @@ void MasqueradeMap::layoutVerdict()
 }
 
 int MasqueradeMap::cardRows() const { return juce::roundToInt (param (pTakes)) > 8 ? 2 : 1; }
-float MasqueradeMap::verdictTop() const { return cardRows() == 1 ? 124.0f : 151.0f; }
+float MasqueradeMap::verdictTop() const { return 152.0f; }   // (2.0.0: always under the Live Take row, which stood on the verdict when there was one row of takes)
 int MasqueradeMap::verdictRows() const { return juce::jmax (1, (int) ((207.0f - (verdictTop() + 3.0f)) / kVerdictRow)); }
 
 juce::Rectangle<float> MasqueradeMap::cardRect (int i) const
