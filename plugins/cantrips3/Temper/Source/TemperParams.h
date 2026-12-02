@@ -125,6 +125,14 @@ namespace tpr
             add ("Noise Only",       { { pMode, mHarmonic }, solo (2) });
             add ("Fundamental Alone", { { pMode, mHarmonic }, { pHaGroups, gFundamental }, solo (0) });
             add ("Hollow Tone",      { { pMode, mHarmonic }, g (1, -12.0f), g (2, -3.0f) });
+            add ("Stems to Outputs", { { pMode, mTransient }, { pDest0, 1 }, { pDest0 + 1, 2 }, { pDest0 + 2, 3 } });
+            add ("Hits Out the Back", { { pMode, mTransient }, { pDest0, 1 }, { pAngle0, 150 } });
+            add ("Hits Front, Tails Round", { { pMode, mTransient }, { pAngle0, 0 }, { pAngle0 + 1, -110 }, { pAngle0 + 2, 110 }, { pDistance, 100 } });
+            add ("Orbiting Tones", { { pMode, mTransient }, { pMotion, 1 }, { pMotionRate, 40 }, { pDistance, 100 } });
+            add ("Clean Split, Fine", { { pQuality, 2 }, { pOverlap, 1 }, { pEdge, 0 }, { pBinSmooth, 0 }, { pBleed, 0 } });
+            add ("Soft Mask Blend", { { pEdge, 2 }, { pBinSmooth, 50 }, { pBleed, 20 }, { pShareMs, 40 } });
+            add ("Fast Transient Split", { { pMode, mTransient }, { pQuality, 0 }, { pOverlap, 0 }, { pShareMs, 3 } });
+            add ("Loud Split Surround", { { pMode, mLoud }, { pAngle0, -90 }, { pAngle0 + 1, 90 }, { pRearLvl, 3 }, { pMotion, 0 } });
             return ps;
         }();
         return p;

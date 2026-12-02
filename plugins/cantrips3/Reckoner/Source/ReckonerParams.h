@@ -196,6 +196,16 @@ namespace rkn
             { "Gale: Wind Rising",     { { pGale, 100 }, { pG (0), -3.0f }, { pF (0), 90 }, { pGaleG0 + 0, 5.0f }, { pG (2), 0.0f }, { pF (2), 800 }, { pGaleG0 + 2, -2.0f }, { pG (5), -1.0f }, { pGaleG0 + 5, 3.0f }, { pCalmAt, -46 }, { pGaleAt, -18 }, { pGust, 1.2f } } },
             { "Carve For Voice",     { { pCarveMode, 2 }, { pCarveDepth, 60 } } },
             { "Send To Carve",       { { pCarveMode, 1 } } },
+            { "Surround Dialogue", { { pHP, 80 }, { pG (3), 2.5f }, { pF (3), 3200 }, { pChTrim0 + 1, 2.0f }, { pChTrim0 + 3, -3.0f }, { pChOn0 + 2, 0 } } },
+            { "Widen the Sides", { { pChMode0, 3 }, { pG (5), 3.0f }, { pF (5), 8000 } } },
+            { "Rear Tame", { { pChTrim0 + 3, -4.0f }, { pChTrim0 + 4, -5.0f }, { pCompThresh, -20 }, { pRatio, 2.0f } } },
+            { "Tilted Detector Bass Comp", { { pDetMode, 1 }, { pTilt, 3.0f }, { pCompThresh, -22 }, { pRatio, 3.0f }, { pAttack, 25 }, { pRelease, 180 } } },
+            { "Slow RMS Glue", { { pDetMode, 1 }, { pCompThresh, -18 }, { pRatio, 2.0f }, { pAttack, 30 }, { pRelease, 250 } } },
+            { "Fast Fine Analyzer", { { pAnSpeed, 2 }, { pAnRange, 0 }, { pAnSlope, 1 } } },
+            { "Carve Sender, Mids", { { pCarveMode, 1 }, { pCarveSlot, 0 }, { pCarveDepth, 60 }, { pCvAtk, 10 }, { pCvRel, 150 }, { pCvWidth, 2.0f }, { pCvRange, 2 }, { pCv2Slot, 2 }, { pCv2Depth, 40 } } },
+            { "Carve Receiver, Lows", { { pCarveMode, 2 }, { pCarveSlot, 0 }, { pCarveDepth, 50 }, { pCvRange, 1 }, { pCvRel, 250 } } },
+            { "Centre Presence Only", { { pChOn0, 0 }, { pChOn0 + 3, 0 }, { pChOn0 + 4, 0 }, { pG (3), 3.0f }, { pF (3), 3500 }, { pQ (3), 1.0f } } },
+            { "Quick Dynamic Bell", { { pG (3), -4.0f }, { pF (3), 2800 }, { pQ (3), 1.6f }, { pDynAtk, 2 }, { pDynRel, 60 } } },
         });
         return p;
     }

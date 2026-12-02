@@ -314,7 +314,7 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     panel ({ 20, 64, 500, 346 }); panel ({ 528, 64, 352, 168 }); panel ({ 528, 242, 352, 168 }); panel ({ 20, 420, 860, 168 });
     label ("THE SPEAKERS", { 34, 69, 260, 14 }); label ("THE ORBIT'S PATH", { 542, 69, 260, 14 }); label ("MONITOR", { 542, 247, 200, 14 }); label ("MOVEMENT FROM THE SOUND", { 34, 425, 300, 14 });
     screen ({ 28, 88, 484, 170 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCutoffs (g, r); });
-    toggleKey (pLinkPairs, "LINK PAIRS", { 28, 268, 150, 28 }, 10.0f); toggleKey (pLfeFollow, "LFE FOLLOWS", { 28, 300, 150, 28 }, 10.0f); toggleKey (pLfeMute, "MUTE THE LFE", { 28, 332, 150, 28 }, 10.0f);
+    toggleKey (pLinkPairs, "LINK PAIRS", { 28, 268, 150, 28 }, 10.0f); toggleKey (pLfeFollow, "LFE FOLLOWS", { 28, 300, 150, 28 }, 10.0f); toggleKey (pLfeMute, "MUTE THE LFE", { 28, 332, 150, 28 }, 10.0f); toggleKey (pStereo, "STEREO FIRST", { 28, 366, 150, 28 }, 10.0f);
     dial (pResoFB, "Reso F/B", { 188, 266, 96, 100 }); dial (pSmooth, "Smooth", { 290, 266, 96, 100 });
     {
         auto* n = screen ({ 392, 266, 120, 136 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)

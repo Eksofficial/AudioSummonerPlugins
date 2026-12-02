@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.10.0 |
+| | | Temper | 2.11.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,11 +88,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.8.0 |
-| | | Vane | 1.4.0 |
-| | | Chantry | 1.7.0 |
-| | | Reckoner | 1.4.0 |
-| | | Nimbus | 1.1.0 |
+| | | Prism | 2.9.0 |
+| | | Vane | 1.5.0 |
+| | | Chantry | 1.8.0 |
+| | | Reckoner | 1.7.0 |
+| | | Nimbus | 1.2.0 |
+| | | Anvil | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -110,7 +111,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Retired** (to `retired/`, out of CMake, every workflow and Build All): Plate, Quarrel (the shared `SkRiteExport.h` stays), Rift, Tumbler, Undercroft, Conjure (the instrument layer stays in the kit), Loudmark (Hallmark, Apothecary and Downmix Check cover it: it had no meter or match they lack), Portal (no clear use: Atlas and Farcall do its job), and Shroom (folded into Vessel). `tools/changed-plugins.py` and `tools/package-release.py` no longer name them; `build-instruments.yml` and `build-batch3.yml` are gone (no plugins left in them).
 - **Vessel 2.1.0 (2026-12-02):** Push (0 to +30 dB gain into the zones and the ceiling, as on Matterize) on the FINISH card and Clip (soft clip at the ceiling) with Mix in the gear panel; Tone starts steeper (amount^0.7, so -40 % moves a band several dB); 4 new presets (Loud: Wall, Loud: Clipped Hit, Morph: Breathing EQ, Morph: Chasing Peaks). Offline tests pass (37 presets); window drawn on Linux, not heard. Old sessions: Mix is only in the gear now; Amount between -100 and 100 acts stronger.
 - **Vessel 2.0.0:** wider ranges (zone pushes +-24 dB, Range to 36 dB, Output -36 to +24) and every preset pushed to the end of what it does (Output refitted by `tests/t_calib.cpp`); Shroom's useful core is in: each zone has its own Splash and Pool (6 parameters, in the gear popup; 2 new presets "Zones: ..."). 33 presets, all measured by `tests/t_presets.cpp`. Old sessions' Output and push values are on a wider scale.
-- **Reckoner 1.6.0:** Learn has a third mode, **Match**: ANALYSE a reference (play it, press STORE), then MATCH another sound (play it, press APPLY): the nodes are fitted to the difference between the two average spectra (loudness taken out, median baseline) and the compressor to their difference in crest. Reference is kept while the window is open (not saved). High-pass and Low-pass **Resonance** (page 2). Tests in `tests/t_learn.cpp`.
+- **Reckoner 1.7.0 (1.6.0 Match, merged with main's 1.5.0 page-2 presets):** Learn has a third mode, **Match**: ANALYSE a reference (play it, press STORE), then MATCH another sound (play it, press APPLY): the nodes are fitted to the difference between the two average spectra (loudness taken out, median baseline) and the compressor to their difference in crest. Reference is kept while the window is open (not saved). High-pass and Low-pass **Resonance** (page 2). Tests in `tests/t_learn.cpp`.
 - **Reaver 2.0.0:** every weapon has a path of its own (cleaver chop, rapier slash, polearm sweep, riser, hammer drop, whip S, spear thrust, scythe reap); Path: Weapon / Custom (dragging a point on the circle switches to Custom, starting from the weapon's path). Old custom paths: set Path to Custom.
 - **Liturgy 1.15.0:** ARMOUR (Helmet, Vox-caster, Servo; exactly off at 0; on page 2 as THE ARMOUR sector), seven war-machine presets (Space Marine, Necron Lord, Dreadnought, Servitor Drone, Mechanicus Cant, Chaos Daemon, Vox-caster Static), and the beads on page 2 can be dragged (and double-clicked to reset).
 - **Lich 2.0.0:** an **Organic** setting (default 60): the re-spoken pulses get the unevenness of a real throat, the pitch of the sub wanders and the sub is mostly your own voice dropped an octave, not a sine. Three orc presets; Demon: Pit Lord moved apart from Demon: Lesser. Old sessions sound a little rougher; set Organic 0 for the old sound.
@@ -137,6 +138,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Masonry 1.17.0:** every preset now sets both the Room and the Slapback parameters (a room gets the slapback its far wall would give; a slapback gets an open yard with a wall at that distance).
 - **Horizon 1.1.0:** a slow level hold keeps the fall near the sound's own loudness (it was 6 to 10 dB under, even at the start; now 0 to 6 dB under).
 
+### Anvil 1.0.0, Temper 2.11.0, Prism 2.9.0, Vane 1.5.0, Chantry 1.8.0, Reckoner 1.5.0, Nimbus 1.2.0: a transient shaper, Stereo First, Chantry's left side, presets for page 2 (2026-12-02; tested offline on synthetic sound, windows drawn on Linux; not heard)
+- **Anvil 1.0.0 (new, `cantrips3`, paid, licence product 60: make keys with `tools/keygen.py`):** a multiband transient shaper with a saturator in every band. Four bands (three Linkwitz-Riley crossovers that add back flat), Attack and Sustain per band found as the fast level running ahead of the slow one (no threshold; Floor keeps Sustain from lifting the noise), Drive with Tape / Tube / Diode / Fold (oversampled 2x on the distortion's own part, so Drive 0 is bit for bit clean), Level, Hit Sat (the drive bites on the hit or on the tail), saturator before or after the shaper, solo / mute / depth per band, Linked / Dual / Mid-Side, 5.1 and 7.1 (Centre and Rear amounts, optional LFE), Delta Listen, a look-ahead limiter; 30 presets. Latency 7 samples plus 1.5 ms. Engine 27 checks (ASan clean); window drawn on Linux, both pages. Not heard; every time constant and drive curve is a first guess.
+- **Vane 1.5.0:** Stereo First (page 2): the filter has a left and a right side only; Front / Back is ignored, the Orbit is a stereo sweep, the surrounds copy their side, the centre takes the average (7 new presets; 20 checks).
+- **Chantry 1.8.0:** the left side was heavier: the single line heard only the left input, the lines leaned left, and lines faded in one by one. A stereo room is now mirrored (lines in left / right pairs that fade in together, a lone line in the middle that hears both inputs). Mono in is within 0.5 dB left to right at every Density (was 1.7 dB); left-only and right-only now mirror each other. I could not reproduce a large drop on synthetic noise, so a bigger one in a real session may have another cause: send the settings. 3 new checks; 14 new presets for page 2.
+- **Prism 2.9.0, Reckoner 1.5.0, Temper 2.11.0, Nimbus 1.2.0:** new presets that use page 2 (12, 10, 8 and 13).
 
 ### Upmix71 1.11.1: the speaker field no longer crowds the edges (2026-12-02; drawn nowhere yet, JUCE side not compiled)
 - The room is a little flatter (Ry 86 to 78, centre 2 px up) so the top speaker's ring clears the MODE / SOURCE button row and the bottom speakers' rings clear the "Click speakers" caption; the LFE sits 4 px lower. No sound change.

@@ -141,6 +141,19 @@ namespace nmb
             { "Shimmer Wash",      { { pPosition, 40 }, { pSize, 55 }, { pPitch, 12 }, { pDensity, 85 }, { pFeedback, 40 }, { pSpread, 100 }, { pMix, 55 }, { pReverb, 75 }, { pRevTime, 10 }, { pRevMod, 70 } } },
             { "Broken Tape",       { { pQuality, 3 }, { pPosition, 60 }, { pSize, 20 }, { pDensity, 45 }, { pTexture, 50 }, { pScatter, 60 }, { pJitter, 20 }, { pFeedback, 30 }, { pMix, 60 }, { pReverb, 30 } } },
             { "Lo-Fi Memory",      { { pQuality, 2 }, { pPosition, 70 }, { pSize, 55 }, { pDensity, 65 }, { pTexture, 12 }, { pSpread, 60 }, { pMix, 55 }, { pReverb, 45 }, { pRevTime, 5 } } },
+            { "Orbiting Swarm", { { pDensity, 70 }, { pSize, 15 }, { pSpread, 100 }, { pMotion, 1 }, { pMotionRate, 35 }, { pDistance, 90 }, { pMix, 60 }, { pReverb, 30 } } },
+            { "Sweep the Room", { { pDensity, 55 }, { pSize, 25 }, { pSpread, 100 }, { pMotion, 2 }, { pMotionRate, 25 }, { pMix, 55 }, { pReverb, 35 } } },
+            { "Euclid Grains", { { pDensity, 30 }, { pSize, 14 }, { pRhMode, 1 }, { pRhSteps, 16 }, { pRhPulses, 7 }, { pRhRate, 0 }, { pMix, 60 }, { pReverb, 25 } } },
+            { "Pulse in Fives", { { pDensity, 30 }, { pSize, 18 }, { pRhMode, 1 }, { pRhSteps, 10 }, { pRhPulses, 5 }, { pRhRate, 2 }, { pRhSwing, 30 }, { pMix, 60 }, { pReverb, 30 } } },
+            { "Slow Wobble Cloud", { { pDensity, 50 }, { pSize, 40 }, { pL1Tgt, 2 }, { pL1Shape, 0 }, { pL1Rate, 0.2f }, { pL1Depth, 15 }, { pL2Tgt, 0 }, { pL2Rate, 0.1f }, { pL2Depth, 30 }, { pWkTgt, 1 }, { pWkDepth, 25 }, { pMix, 55 }, { pReverb, 40 } } },
+            { "Drums Trigger the Cloud", { { pDensity, 20 }, { pSize, 20 }, { pFolAmt, 60 }, { pFolTgt, 0 }, { pFolThr, -30 }, { pTrig, 1 }, { pMix, 50 }, { pReverb, 25 } } },
+            { "Envelope Swell", { { pDensity, 45 }, { pSize, 30 }, { pFolAmt, 80 }, { pFolTgt, 1 }, { pFolAtk, 80 }, { pFolRel, 600 }, { pMix, 55 }, { pReverb, 45 } } },
+            { "Major Chord Cloud", { { pDensity, 55 }, { pSize, 40 }, { pChord, 1 }, { pRoot, 0 }, { pChordSpread, 70 }, { pMix, 55 }, { pReverb, 40 } } },
+            { "Minor Seventh Haze", { { pDensity, 60 }, { pSize, 45 }, { pChord, 6 }, { pChordSpread, 60 }, { pMix, 60 }, { pReverb, 55 } } },
+            { "Pitch Follow Choir", { { pDensity, 65 }, { pSize, 35 }, { pChord, 1 }, { pFollowPitch, 100 }, { pChordSpread, 50 }, { pMix, 55 }, { pReverb, 45 } } },
+            { "Reverb Behind You", { { pDensity, 40 }, { pSize, 30 }, { pRvPlace, 2 }, { pRvRear, 3 }, { pRvWidth, 100 }, { pMotion, 1 }, { pMotionRate, 15 }, { pMix, 55 }, { pReverb, 60 } } },
+            { "Ducked Reverb Cloud", { { pDensity, 50 }, { pSize, 35 }, { pRvDuck, 60 }, { pMix, 55 }, { pReverb, 55 } } },
+            { "Surround Rain", { { pDensity, 85 }, { pSize, 8 }, { pScatter, 70 }, { pSpread, 100 }, { pMotion, 1 }, { pMotionRate, 15 }, { pDistance, 100 }, { pMix, 60 }, { pReverb, 35 } } },
         };
         return p;
     }

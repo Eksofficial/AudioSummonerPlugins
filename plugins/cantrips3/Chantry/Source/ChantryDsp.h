@@ -215,7 +215,9 @@ namespace chn
                 l.lpState = l.lpK * l.lpState + (1.0 - l.lpK) * fbv; double fbd = (1.0 - frzAmt) * l.lpState + frzAmt * fbv;
                 if (l.lpK2 > 0.0) { l.lp2 = l.lpK2 * l.lp2 + (1.0 - l.lpK2) * fbd; fbd = l.lp2; }           // the loop's own low-pass
                 fbd = softClip (fbd);
-                const double src = n >= 2 ? (k & 1 ? sR : sL) : sM;
+                // what the line hears: even lines lean to the left input, odd lines to the right, and a line with no partner (one line, or the last of an odd number) hears both
+                const bool lone = (k == na - 1) && (na & 1);
+                const double src = n < 2 ? sM : (lone ? 0.5 * (sL + sR) : (k & 1 ? 0.25 * sL + 0.75 * sR : 0.75 * sL + 0.25 * sR));
                 l.ring.push (src * injG * (1.0 - frzAmt) + fbd);
                 const double lv = rd[k] * l.gain * trim[k];
                 l.level = std::max (l.level * 0.9997, std::abs (lv));
@@ -316,7 +318,9 @@ namespace chn
                 l.target = std::clamp (L, 4.0, (double) l.ring.size - 40.0);
                 if (! snapped) l.len = l.target;
                 noteOf[k] = tune > 0.02 ? pc : 12;
-                l.gain += ((k < na ? std::clamp (nAct - k, 0.0, 1.0) : 0.0) - l.gain) * 0.2; if (! snapped) l.gain = k < na ? std::clamp (nAct - k, 0.0, 1.0) : 0.0;
+                double gt = k < na ? std::clamp (nAct - k, 0.0, 1.0) : 0.0;
+                if (n <= 2 && k < na) { const double x = std::clamp (nAct - 2.0 * (k / 2), 0.0, 2.0); gt = x > 1.0 ? 0.7 + 0.3 * (x - 1.0) : x; }       // a stereo pair comes in together, so neither side leads
+                l.gain += (gt - l.gain) * 0.2; if (! snapped) l.gain = gt;
                 // feedback: signed, own (Feedback); and the room's, from Decay (the time to fall by 60 dB)
                 l.fbSelf = std::clamp (feedback, -1.0, 1.0) * 0.97 * l.gain;
                 const double Lsec = l.len / sr;
@@ -332,19 +336,26 @@ namespace chn
                 else if (place == 3) a += ((k & 1) ? 1.0 : -1.0) * ringPh;
                 a += rotateRad; lineAngDeg[k] = a * 57.29577951308232;
                 for (int c = 0; c < 8; ++c) l.pan[c] = 0.0;
-                placeLine (l, a + panT[k] * 1.5, n, panT[k]);
+                if (n <= 2) placeStereo (l, k, na); else placeLine (l, a + panT[k] * 1.5, n, panT[k]);
             }
             snapped = true;
         }
+        // a stereo room is mirrored: the lines go in pairs (an even line on the left, its odd partner the same distance on the right), so the wet
+        // sound weighs the same on both sides; a line with no partner sits in the middle. Spread sets how far out the outermost pair sits.
+        void placeStereo (Line& l, int k, int na)
+        {
+            const int np = std::max (1, na / 2);
+            const bool lone = (k == na - 1) && (na & 1);
+            double p = 0.0;
+            if (! lone) { const double m = spread * (double) (k / 2 + 1) / (double) np; p = (k & 1) ? m : -m; }
+            p = std::clamp (p + panT[k] * 2.0, -1.0, 1.0);                                                                 // -1 left .. 1 right
+            lineAngDeg[k] = std::asin (p) * 57.29577951308232;
+            const double th = (p + 1.0) * 0.25 * 3.14159265358979323846;
+            if (slotsUsed == 1) l.pan[0] = 1.0; else { l.pan[0] = std::cos (th) * 1.4142; l.pan[1] = std::sin (th) * 1.4142; }
+        }
         void placeLine (Line& l, double a, int n, double panTrim)
         {
-            if (n <= 2)
-            {
-                const double p = std::clamp (std::sin (a - panTrim * 1.5) * spread + panTrim * 2.0, -1.0, 1.0);                     // -1 left .. 1 right
-                const double th = (p + 1.0) * 0.25 * 3.14159265358979323846;
-                if (n == 1) l.pan[0] = 1.0; else { l.pan[0] = std::cos (th) * 1.4142; l.pan[1] = std::sin (th) * 1.4142; }
-                return;
-            }
+            (void) panTrim;
             // a surround room: a cosine law over the speakers (not the LFE); Spread 0 is the front pair
             static const double deg[8] = { -30, 30, 0, 0, -110, 110, -150, 150 };
             double w[8] = {}, tot = 0.0;

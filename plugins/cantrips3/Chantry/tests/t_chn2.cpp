@@ -118,6 +118,43 @@ int main()
         }
         check (fin && under, "finite and under the ceiling with every page-2 feature at its extreme on 1, 2, 6 and 8 channels");
     }
+    // 11. a stereo room is the same on both sides: mono in gives equal L and R, and swapping the inputs swaps the outputs (the left was heavier before)
+    {
+        double worstMono = 0.0, worstMirror = 0.0, worstSine = 0.0;
+        for (int dn : { 0, 3, 8, 15, 25, 40, 60, 80, 100 })
+        {
+            Rig a; a.set (pDensity, (float) dn); auto m = run (a, 2, 4 * 48000);
+            const double dm = 20.0 * std::log10 (rms (m[0], 48000) / rms (m[1], 48000)); worstMono = std::max (worstMono, std::abs (dm));
+            // the same noise on the left only, then on the right only
+            Rig b1; b1.set (pDensity, (float) dn); Rig b2; b2.set (pDensity, (float) dn);
+            auto fL = run (b1, 2, 4 * 48000, -1, 0.3, false, 120.0, nullptr);   // both channels
+            std::vector<std::vector<double>> oL (2), oR (2); double in[8] = {}, out[8]; std::mt19937 g (9); std::uniform_real_distribution<double> u (-0.3, 0.3);
+            Rig c1; c1.set (pDensity, (float) dn); Rig c2; c2.set (pDensity, (float) dn);
+            for (int i = 0; i < 4 * 48000; ++i)
+            {
+                const double x = u (g);
+                in[0] = x; in[1] = 0.0; c1.d.processMulti (in, 2, out); oL[0].push_back (out[0]); oL[1].push_back (out[1]);
+                in[0] = 0.0; in[1] = x; c2.d.processMulti (in, 2, out); oR[0].push_back (out[0]); oR[1].push_back (out[1]);
+            }
+            const double mirror = 20.0 * std::log10 (rms (oL[0], 48000) / rms (oR[1], 48000)); worstMirror = std::max (worstMirror, std::abs (mirror));
+        }
+        // a tone through every density: on average the two sides weigh the same
+        for (int dn : { 0, 3, 8, 15, 25, 40 })
+        {
+            double sum = 0.0; int nf = 0;
+            for (double f = 100.0; f < 8000.0; f *= 1.12)
+            {
+                Rig r; r.set (pDensity, (float) dn);
+                auto o = run (r, 2, 3 * 48000, -1, 0.3, false, 120.0, [&] (int i) { return std::sin (6.283185307179586 * f * i / SR) * 3.4; });
+                sum += 20.0 * std::log10 (rms (o[0], 48000) / rms (o[1], 48000)); ++nf;
+            }
+            worstSine = std::max (worstSine, std::abs (sum / nf));
+        }
+        char buf[160];
+        std::snprintf (buf, sizeof buf, "mono in: left and right within 0.5 dB at every density (worst %.2f dB)", worstMono); check (worstMono < 0.5, buf);
+        std::snprintf (buf, sizeof buf, "left-only in and right-only in mirror each other (worst %.2f dB apart)", worstMirror); check (worstMirror < 0.5, buf);
+        std::snprintf (buf, sizeof buf, "a tone swept across the band: the left and right averages within 0.5 dB (worst %.2f dB)", worstSine); check (worstSine < 0.5, buf);
+    }
     std::printf ("\n%d checks, %d failed\n", total, fails);
     return fails ? 1 : 0;
 }
