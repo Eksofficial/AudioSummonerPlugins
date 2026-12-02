@@ -64,6 +64,8 @@ namespace vsl
             lastC1 = lastC2 = -1.0; liquidIdx = -1;
             for (int c = 0; c < 2; ++c) { szHp1[c].highpass (sr, 4000.0); szHp2[c].highpass (sr, 6000.0); }
             meterFall = std::pow (10.0, -1.0 / sr);                      // the output meter's peak falls 20 dB a second
+            gaG = 1.0 - std::exp (-1.0 / (sr * 0.001)); grG = 1.0 - std::exp (-1.0 / (sr * 0.030));      // the denoiser: its envelope
+            opK = 1.0 - std::exp (-1.0 / (sr * 0.0015)); clK = 1.0 - std::exp (-1.0 / (sr * 0.050));      // and its gate: opens in 1.5 ms, closes in 50 ms
             dynK = 1.0 - std::exp (-1.0 / (sr * 0.0104));               // dynMix: 500 samples at 48 kHz, the same time at every rate
             lvlFall = std::exp (-1.0 / (sr * 0.0521));                  // the window's level meter: 2500 samples at 48 kHz
             smC = 1.0 - std::exp (-1.0 / (sr * 0.010));                 // Output, Mix, Hear Change, Ceiling: 10 ms
@@ -236,7 +238,17 @@ namespace vsl
                 for (int zn = 0; zn < 3; ++zn)
                 {
                     Zone& z = zone[zn];
-                    const double bl = bandL[zn] * pushLin[zn], br = bandR[zn] * pushLin[zn];
+                    // the denoiser (Hush) comes first: a zone whose own level is under the floor is turned down BEFORE the push and the squash, so Loudness does not lift the noise
+                    double gg = 1.0;
+                    if (hush > 0.0)
+                    {
+                        const double Pg = 0.5 * (bandL[zn] * bandL[zn] + bandR[zn] * bandR[zn]);
+                        z.eg += (Pg > z.eg ? gaG : grG) * (Pg - z.eg);
+                        z.gn += (z.gnT > z.gn ? opK : clK) * (z.gnT - z.gn);
+                        gg = z.gn;
+                    }
+                    else { z.gn = 1.0; z.gnT = 1.0; z.eg = 0.0; }
+                    const double bl = bandL[zn] * gg * pushLin[zn], br = bandR[zn] * gg * pushLin[zn];
                     const double P = 0.5 * (bl * bl + br * br);
                     z.ec += (P > z.ec ? fa : fr) * (P - z.ec);                 // steady detector (squash)
                     z.ef += (P > z.ef ? fa2 : frz[zn]) * (P - z.ef);           // fast layer (transients)
@@ -302,7 +314,7 @@ namespace vsl
         }
 
     private:
-        struct Zone { double ef = 0, ec = 0, es = 0, g = 0, gv = 0, gT = 0, gx = 0, gxv = 0, gxT = 0, dir = 1, lf = -120, lc = -120, ls = -120; };
+        struct Zone { double eg = 0, gn = 1, gnT = 1, ef = 0, ec = 0, es = 0, g = 0, gv = 0, gT = 0, gx = 0, gxv = 0, gxT = 0, dir = 1, lf = -120, lc = -120, ls = -120; };
         struct Split
         {
             sk::Biquad l1a, l1b, h1a, h1b, mla, mlb, mha, mhb, cla, clb, cha, chb;
@@ -470,7 +482,11 @@ namespace vsl
                     const double tailLeft = clampd ((24.0 + dl) / 12.0, 0.0, 1.0);   // a tail more than 24 dB under the pool has ended: fade the boost out
                     tr = present * (splash * clampd (dl - 1.5, 0.0, 12.0) + pool * clampd (-dl - 1.5, 0.0, 12.0) * tailLeft);
                 }
-                if (hush > 0.0) g -= clampd ((-80.0 + hush * 40.0) - Ls, 0.0, 30.0);
+                if (hush > 0.0)                                      // Hush, a denoiser in front of the dynamics: the floor rises from -78 to -40 dB, and each dB under it is turned down 2 dB more (an expander, up to 30 dB)
+                {
+                    const double Lg = 10.0 * std::log10 (z.eg + 1.0e-12), att = clampd (((-78.0 + 38.0 * hush) - Lg) * 2.0, 0.0, 30.0);
+                    z.gnT = std::exp (-att * 0.11512925);
+                }
                 const double Lo = Lc + g + tr, cz = ceilDb - 3.0;
                 if (Lo > cz) g -= (Lo - cz) * 0.95;
                 zone[zn].gT = clampd (g, -48.0, 24.0);
@@ -585,6 +601,7 @@ namespace vsl
         bool lift = false, listen = false;
         // dynamics
         double loud = 0, squash = 0, heat = 0, splash = 0, pool = 0, hush = 0, thrDyn = -18, ratio = 1;
+        double gaG = 0.04, grG = 0.001, opK = 0.02, clK = 0.0004;
         double pushDb[3] = {}, pushLin[3] = { 1, 1, 1 }, dynTarget = 0.0, dynMix = 0.0, cross1 = 250, cross2 = 2500, lastC1 = -1, lastC2 = -1;
         double fa = 0.1, fr = 0.01, fa2 = 0.2, frz[3] = { 0.01, 0.01, 0.01 }, sa = 0.01, sr_ = 0.001, wAtt = 800, wRel = 40, zeta = 0.85;
         bool dynWasOn = false, poisoned = false, haveParams = false;

@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.20.0 |
-| | | Vessel | 1.27.0 |
+| | | Vessel | 1.28.0 |
 | | | Exorcist | 1.7.12 |
 | | | Herald | 1.5.12 |
 | | | Coven | 1.8.12 |
@@ -104,6 +104,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Vessel 1.28.0: Hush is a denoiser in front of the dynamics (2026-12-02; tested offline on synthetic sound; not heard)
+- **What changed:** Hush used to be an expander that read the level after the push and the slow layer, so Loudness lifted the noise whatever Hush was set to (on hits over a noise floor, Loudness 60 lifted the floor 10.6 dB with or without Hush 85). Now each zone has its own gate in front of the push, the squash and the transient shaper: a fast level (1 ms attack, 30 ms release) is compared with a floor that rises from -78 dB (Hush 0, which is off) to -40 dB (Hush 100), each dB under the floor is turned down 2 dB more, up to 30 dB, and the gate opens in 1.5 ms and closes in 50 ms. The zones, their crossovers and the way they move are unchanged. Measured with the same hit train: Loudness 60 + Hush 85 puts the noise between hits 11.7 dB under the input (+10.6 without Hush) with the body 4.7 dB up and the first 12 ms of a hit 1.5 dB under its body.
+- **Presets:** Clean: Remove Noise is Hush 80 on its own (the noise between hits 20 dB down against the hits, the front within 2 dB); Big: Quiet Floor is Loudness 60 + Hush 80 + Heat 15 (+4 dB louder, the noise 17 dB down against the hits). The near-duplicate check of `t_presets.cpp` now also compares the hit train. Take's Hush share (Remove) uses the new gate too, so a strong Remove gates quiet zones harder. All Vessel tests pass.
 
 ### Vessel 1.27.0: eight Big presets, for loudness work in the way of BOOM Library's Uberloud (2026-12-02; tested offline on synthetic sound; not heard)
 - **The presets** (all louder than the input on purpose, Ceiling -1, level targets met within 1 dB on drums, vocal and the mix): Big: Nice (+3 dB, a gentle push on Chrism), Push (+5), Stress (+8, Loudness 100 on Quicksilver with Heat 60), Lows, Mids, Highs (one band pushed 12 dB harder and the other two held back: the pushed band ends 8 to 11 dB over the others), Quiet Floor (+4 dB without lifting the noise between hits more than 2 dB against the hits) and Small Sound Bigger (+6 dB, warmer harmonics). `t_presets.cpp` has a measurement for each.

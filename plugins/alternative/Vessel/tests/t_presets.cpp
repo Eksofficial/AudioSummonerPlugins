@@ -5,6 +5,7 @@
 // It also checks names, ranges, finite output, peaks under 0 dBFS, level match to the input (the Loud presets are meant to be louder), and no near-duplicates.
 // All of it is on synthetic sound: it cannot say how a preset sounds on a real voice or a real mix.
 #include "vsl_audit.h"
+#include <array>
 #include <functional>
 #include <map>
 #include <set>
@@ -121,8 +122,17 @@ int main (int argc, char** argv)
         CHECK (std::abs (ml) <= (i == 0 ? 7.0 : 1.5), "%s: loudness %+.1f dB against the input (target %+.1f)", n, ml + targetLoud (n), targetLoud (n));
         const double pk = maxPeak (f, targetMask (n)); worstPeak = std::max (worstPeak, pk); CHECK (pk <= -0.05, "%s: peak %.2f dBFS", n, pk);
     }
+    // two presets are near-duplicates only if they sound alike on the four programs AND on the hit train over a noise floor (front, tail and noise against the body)
+    static const Sig sHitsAll = hits(); const Hit hin = hitMeasure (sHitsAll);
+    std::vector<std::array<double, 3>> HM;
+    for (size_t i = 0; i < P.size(); ++i) { const Hit o = hitMeasure (process (sk::presetValues (P[i], kParams, kNumParams), sHitsAll)); HM.push_back ({ (o.peak - o.body) - (hin.peak - hin.body), (o.tail - o.body) - (hin.tail - hin.body), (o.gap - o.body) - (hin.gap - hin.body) }); }
     double minPair = 1e9; size_t a = 0, b = 0;
-    for (size_t i = 0; i < P.size(); ++i) for (size_t j = i + 1; j < P.size(); ++j) { const double d = distance (F[i], F[j]); if (d < minPair) { minPair = d; a = i; b = j; } }
+    for (size_t i = 0; i < P.size(); ++i) for (size_t j = i + 1; j < P.size(); ++j)
+    {
+        double hd = 0; for (int k = 0; k < 3; ++k) hd += (HM[i][(size_t) k] - HM[j][(size_t) k]) * (HM[i][(size_t) k] - HM[j][(size_t) k]);
+        const double d = std::sqrt (std::pow (distance (F[i], F[j]), 2.0) + hd / 3.0);
+        if (d < minPair) { minPair = d; a = i; b = j; }
+    }
     CHECK (minPair >= 0.4, "near-duplicate presets: %s / %s (%.2f dB)", P[a].name, P[b].name, minPair);
 
     // ---- what each preset says it does
@@ -144,7 +154,7 @@ int main (int argc, char** argv)
     add ("Punch: Softer Hits", "the front of a hit sits 3 dB further into its body", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.peak - o.body) - (i.peak - i.body); sprintf (m, "front against body %+.1f dB", v); return v <= -3.0; });
     add ("Tails: Longer", "the tail after a hit comes up 3 dB against its body", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.tail - o.body) - (i.tail - i.body); sprintf (m, "tail against body %+.1f dB", v); return v >= 3.0; });
     add ("Tails: Tighter", "the tail after a hit falls 3 dB against its body", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.tail - o.body) - (i.tail - i.body); sprintf (m, "tail against body %+.1f dB", v); return v <= -3.0; });
-    add ("Clean: Remove Noise", "the noise between hits falls 7 dB against the hits, and the front of a hit is not eaten", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.gap - o.body) - (i.gap - i.body), fr = (o.peak - o.body) - (i.peak - i.body); sprintf (m, "gap against body %+.1f dB, front %+.1f dB", v, fr); return v <= -7.0 && fr >= -3.0; });
+    add ("Clean: Remove Noise", "the noise between hits falls 12 dB against the hits, and the front of a hit is not eaten", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.gap - o.body) - (i.gap - i.body), fr = (o.peak - o.body) - (i.peak - i.body); sprintf (m, "gap against body %+.1f dB, front %+.1f dB", v, fr); return v <= -12.0 && fr >= -3.0; });
     add ("Loud: Safe", "about 2 dB louder than the input with the peaks held under -1 dBFS", [&] (Ctx&, const Feat& f, char* m) { const double l = meanLoud (f, 1 | 4 | 8), p = maxPeak (f, 1 | 4 | 8); sprintf (m, "louder %+.1f dB, peak %.1f dBFS", l, p); return l >= 1.5 && p <= -0.95; });
     add ("Loud: Slam", "about 3 dB louder and much more even: the loudness range falls at least 5 dB on drums and the mix", [&] (Ctx&, const Feat& f, char* m) { const double l = meanLoud (f, 1 | 4 | 8), r = 0.5 * (f.range[0] + f.range[3]); sprintf (m, "louder %+.1f dB, range %+.1f dB", l, r); return l >= 2.5 && r <= -5.0; });
     add ("Big: Nice", "a gentle push: about 3 dB louder, the loudness range a little tighter (1.5 dB), peaks under -1 dBFS", [&] (Ctx&, const Feat& f, char* m) { const double l = meanLoud (f, 1 | 4 | 8), r = 0.5 * (f.range[0] + f.range[3]), p = maxPeak (f, 1 | 4 | 8); sprintf (m, "louder %+.1f dB, range %+.1f dB, peak %.1f dBFS", l, r, p); return l >= 2.5 && r <= -1.5 && p <= -0.95; });
@@ -153,7 +163,7 @@ int main (int argc, char** argv)
     add ("Big: Lows", "pushes the lows: the 60 to 250 Hz band comes up at least 6 dB more than the highs", [&] (Ctx& c, const Feat&, char* m) { c.use (sPink); const double v = c.ab (60, 250) - c.ab (2500, 10000); sprintf (m, "lows over highs %+.1f dB", v); return v >= 6.0; });
     add ("Big: Mids", "pushes the mids: 250 Hz to 2.5 kHz comes up at least 5 dB more than both the lows and the highs", [&] (Ctx& c, const Feat&, char* m) { c.use (sPink); const double md = c.ab (250, 2500), lo = md - c.ab (60, 250), hi = md - c.ab (2500, 10000); sprintf (m, "mids over lows %+.1f, over highs %+.1f dB", lo, hi); return lo >= 5.0 && hi >= 5.0; });
     add ("Big: Highs", "pushes the highs: 2.5 to 10 kHz comes up at least 6 dB more than the lows", [&] (Ctx& c, const Feat&, char* m) { c.use (sPink); const double v = c.ab (2500, 10000) - c.ab (60, 250); sprintf (m, "highs over lows %+.1f dB", v); return v >= 6.0; });
-    add ("Big: Quiet Floor", "about 4 dB louder without lifting the noise between hits more than 2 dB against the hits (plain Loudness lifts it 6 dB)", [&] (Ctx& c, const Feat& f, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.gap - o.body) - (i.gap - i.body), l = meanLoud (f, 1 | 4 | 8); sprintf (m, "floor against hits %+.1f dB, louder %+.1f dB", v, l); return v <= 2.0 && l >= 3.5; });
+    add ("Big: Quiet Floor", "about 4 dB louder and the noise between hits goes down 8 dB against the hits (plain Loudness lifts it 6 dB)", [&] (Ctx& c, const Feat& f, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.gap - o.body) - (i.gap - i.body), l = meanLoud (f, 1 | 4 | 8); sprintf (m, "floor against hits %+.1f dB, louder %+.1f dB", v, l); return v <= -8.0 && l >= 3.5; });
     add ("Big: Small Sound Bigger", "a thin sound gets big: about 6 dB louder, the range 5 dB tighter and warmer harmonics", [&] (Ctx& c, const Feat& f, char* m) { const double l = meanLoud (f, 1 | 4 | 8), r = 0.5 * (f.range[0] + f.range[3]); c.out = process (c.p, sSine); const double hm = harmonics (c.out); sprintf (m, "louder %+.1f dB, range %+.1f dB, harmonics %.1f dB", l, r, hm); return l >= 5.5 && r <= -5.0 && hm >= -40.0; });
     add ("Warm: Tape", "adds a little 2nd and 3rd harmonic to a 100 Hz tone at -12 dBFS (between -40 and -26 dB under it)", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sSine); const double v = harmonics (c.out); sprintf (m, "harmonics %.1f dB", v); return v >= -40.0 && v <= -26.0; });
     add ("Grit: Overdrive", "adds clearly more harmonics than Warm to the same tone (above -24 dB under it)", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sSine); const double v = harmonics (c.out); sprintf (m, "harmonics %.1f dB", v); return v >= -24.0; });

@@ -170,7 +170,7 @@
      [
       "Hush",
       "0–100 %",
-      "Quiet zones slowly drain away (an expander, like a gentle denoiser). 0 is off."
+      "A denoiser in front of the dynamics. Each zone that is quieter than a floor is turned down before Loudness, Squash and the rest see it, so a boost does not lift the noise with it. The floor rises from very quiet to a firm gate as you turn it up; 0 is off."
      ],
      [
       "Zone 1 Push",
@@ -256,15 +256,15 @@
    ]
   },
   {
-   "title": "New in 1.27.0",
+   "title": "New in 1.28.0",
    "bullets": [
     "**Storm** now adds as well as removes: a rising tide everywhere and a pour into whatever stands out."
    ]
   },
   {
-   "title": "Presets and version 1.27.0",
+   "title": "Presets and version 1.28.0",
    "paras": [
-    "**31 presets** ship with Vessel 1.27.0."
+    "**31 presets** ship with Vessel 1.28.0."
    ],
    "bullets": [
     "Vessel",
@@ -303,7 +303,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.27.0."
+    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.28.0."
    ]
   }
  ],

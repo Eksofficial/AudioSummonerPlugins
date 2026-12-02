@@ -94,7 +94,7 @@ namespace vsl
         {
             { "Vessel",                   {} },
             // Tone: which bands stand out
-            { "Tame: Even Out",           { { pAmount, -80 }, { pFocus, 10 }, { pThreshold, 1 }, { pRange, 15 }, { pSpeed, 100 }, { pOutput, 5.9f } } },
+            { "Tame: Even Out",           { { pAmount, -80 }, { pFocus, 10 }, { pThreshold, 1 }, { pRange, 15 }, { pSpeed, 100 }, { pOutput, 6.8f } } },
             { "Tame: Spikes Only",        { { pAmount, -100 }, { pFocus, 100 }, { pThreshold, 3 }, { pRange, 15 }, { pSpeed, 80 }, { pOutput, 3.9f } } },
             { "Tame: Harsh Highs",        { { pAmount, 0 }, { pCross1, 1000 }, { pCross2, 3000 }, { pHigh, 8 }, { pSquash, 70 }, { pDynThresh, -26 }, { pLiquid, 0 }, { pOutput, 7.5f } } },
             { "Emphasize: Presence",      { { pAmount, 100 }, { pFocus, 25 }, { pThreshold, 2 }, { pRange, 15 }, { pSpeed, 100 }, { pOutput, -8.8f } } },
@@ -108,7 +108,7 @@ namespace vsl
             { "Punch: Softer Hits",       { { pAmount, 0 }, { pSplash, -70 }, { pOutput, 0.2f } } },
             { "Tails: Longer",            { { pAmount, 0 }, { pPool, 100 }, { pSplash, -20 }, { pOutput, 0 } } },
             { "Tails: Tighter",           { { pAmount, 0 }, { pPool, -100 }, { pLiquid, 3 }, { pOutput, 0.1f } } },
-            { "Clean: Remove Noise",      { { pAmount, 0 }, { pHush, 85 }, { pPool, -100 }, { pSplash, 100 }, { pOutput, -0.4f } } },
+            { "Clean: Remove Noise",      { { pAmount, 0 }, { pHush, 80 }, { pOutput, 0 } } },
             // Loudness and colour
             { "Loud: Safe",               { { pAmount, 0 }, { pLoudness, 50 }, { pSquash, 30 }, { pDynThresh, -20 }, { pHeat, 12 }, { pCeiling, -1 }, { pLiquid, 2 }, { pOutput, 2.1f } } },
             { "Loud: Slam",               { { pAmount, 0 }, { pLoudness, 70 }, { pSquash, 70 }, { pDynThresh, -26 }, { pSplash, 60 }, { pHeat, 30 }, { pHeatStyle, 1 }, { pLiquid, 3 }, { pOutput, 8 } } },
@@ -118,13 +118,13 @@ namespace vsl
             { "Big: Nice",                { { pAmount, 0 }, { pLoudness, 35 }, { pLiquid, 1 }, { pHeat, 10 }, { pCeiling, -1 }, { pOutput, -2.5f } } },
             { "Big: Push",                { { pAmount, 0 }, { pLoudness, 60 }, { pLiquid, 0 }, { pHeat, 25 }, { pSplash, 30 }, { pCeiling, -1 }, { pOutput, -2.9f } } },
             { "Big: Stress",              { { pAmount, 0 }, { pLoudness, 100 }, { pLiquid, 3 }, { pHeat, 60 }, { pCeiling, -1 }, { pOutput, -0.2f } } },
-            { "Big: Lows",                { { pAmount, 0 }, { pLoudness, 60 }, { pLow, 12 }, { pMid, -6 }, { pHigh, -6 }, { pCeiling, -1 }, { pOutput, -5.9f } } },
-            { "Big: Mids",                { { pAmount, 0 }, { pLoudness, 60 }, { pLow, -6 }, { pMid, 12 }, { pHigh, -6 }, { pCeiling, -1 }, { pOutput, -5.4f } } },
-            { "Big: Highs",               { { pAmount, 0 }, { pLoudness, 60 }, { pLow, -6 }, { pMid, -6 }, { pHigh, 12 }, { pSizzle, 30 }, { pCeiling, -1 }, { pOutput, -3.5f } } },
-            { "Big: Quiet Floor",         { { pAmount, 0 }, { pLoudness, 60 }, { pPool, -100 }, { pHeat, 15 }, { pCeiling, -1 }, { pOutput, -4.2f } } },
+            { "Big: Lows",                { { pAmount, 0 }, { pLoudness, 60 }, { pLow, 12 }, { pMid, -6 }, { pHigh, -6 }, { pCeiling, -1 }, { pOutput, -6 } } },
+            { "Big: Mids",                { { pAmount, 0 }, { pLoudness, 60 }, { pLow, -6 }, { pMid, 12 }, { pHigh, -6 }, { pCeiling, -1 }, { pOutput, -5.7f } } },
+            { "Big: Highs",               { { pAmount, 0 }, { pLoudness, 60 }, { pLow, -6 }, { pMid, -6 }, { pHigh, 12 }, { pSizzle, 30 }, { pCeiling, -1 }, { pOutput, -4.5f } } },
+            { "Big: Quiet Floor",         { { pAmount, 0 }, { pLoudness, 60 }, { pHush, 80 }, { pHeat, 15 }, { pCeiling, -1 }, { pOutput, -4.2f } } },
             { "Big: Small Sound Bigger",  { { pAmount, 0 }, { pLoudness, 70 }, { pLiquid, 2 }, { pHeat, 40 }, { pHeatStyle, 2 }, { pSizzle, 25 }, { pCeiling, -1 }, { pOutput, -2.5f } } },
             // The master direction
-            { "Take Away",                { { pAmount, 0 }, { pTake, -100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 1 }, { pRange, 15 }, { pOutput, 7.2f } } },
+            { "Take Away",                { { pAmount, 0 }, { pTake, -100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 1 }, { pRange, 15 }, { pOutput, 7.6f } } },
             { "Give Life",                { { pAmount, 0 }, { pTake, 100 }, { pFocus, 50 }, { pSpeed, 100 }, { pThreshold, 1 }, { pRange, 15 }, { pOutput, -12.8f } } },
             // Storm and a sound
             { "Storm: Rolling",           { { pAmount, -20 }, { pStorm, 40 }, { pLiquid, 2 }, { pSpeed, 15 }, { pOutput, -1.4f } } },
@@ -156,7 +156,7 @@ namespace vsl
             case pDynThresh: return "Where Squash starts (measured after Loudness has pushed the zone).";
             case pSplash: return "Transient shaper, the attack. Up lifts the front of each hit; down softens it. Works on the difference between the fast and slow water layers, so it does not depend on level.";
             case pPool: return "Transient shaper, the sustain. Up lifts the tail after each hit; down tightens it.";
-            case pHush: return "Quiet zones slowly drain away (an expander, like a gentle denoiser). 0 is off.";
+            case pHush: return "A denoiser in front of the dynamics. Each zone that is quieter than a floor is turned down before Loudness, Squash and the rest see it, so a boost does not lift the noise with it. The floor rises from very quiet to a firm gate as you turn it up; 0 is off.";
             case pLow: case pMid: case pHigh: return "Pushes this zone harder (or less) into the dynamics.";
             case pHeat: return "Clipping at the end that adds harmonics and grit without making the sound louder (it is level-matched for a typical signal). More Heat clips earlier.";
             case pHeatStyle: return "Ember: soft and warm. Brand: hard and aggressive. Chalice: lopsided, with even harmonics for a thicker, warmer sound.";
