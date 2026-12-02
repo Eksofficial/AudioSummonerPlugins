@@ -102,7 +102,7 @@ namespace pcon
             prm = proc.state->getParameter (proc.info (index).id); setTooltip (proc.paramHelp (index));
             lastValue = -1.0e9f; repaint();
         }
-        void refresh() { follow(); const float v = proc.getParam (index); if (v != lastValue) { lastValue = v; repaint(); atMax = darkSkin && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); } }
+        void refresh() { if (proc.linkOn()) { const float lo = proc.linkOffset (index); if (std::abs (lo - linkOff) > 0.002f || (lo == 0.0f) != (linkOff == 0.0f)) { linkOff = lo; repaint(); } } follow(); const float v = proc.getParam (index); if (v != lastValue) { lastValue = v; repaint(); atMax = darkSkin && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); } }
     private:
         void timerCallback() override;
         struct Rune { float t, life, dx; int glyph; };
@@ -115,7 +115,7 @@ namespace pcon
         int index, baseIndex;
         juce::String label, baseLabel;
         juce::RangedAudioParameter* prm = nullptr;
-        float lastValue = -1.0e9f, startNorm = 0.0f;
+        float lastValue = -1.0e9f, startNorm = 0.0f, linkOff = 0.0f;
         bool dragging = false;
     };
 

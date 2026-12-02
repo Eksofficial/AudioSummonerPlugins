@@ -89,7 +89,7 @@ namespace tcon
         void mouseUp (const juce::MouseEvent&) override;
         void mouseDoubleClick (const juce::MouseEvent&) override;
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
-        void refresh() { const float v = proc.getParam (index); if (v != lastValue) { lastValue = v; repaint(); atMax = darkSkin && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); } }
+        void refresh() { if (proc.linkOn()) { const float lo = proc.linkOffset (index); if (std::abs (lo - linkOff) > 0.002f || (lo == 0.0f) != (linkOff == 0.0f)) { linkOff = lo; repaint(); } } const float v = proc.getParam (index); if (v != lastValue) { lastValue = v; repaint(); atMax = darkSkin && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); } }
     private:
         void timerCallback() override;
         struct Rune { float t, life, dx; int glyph; };
@@ -102,7 +102,7 @@ namespace tcon
         int index;
         juce::String label;
         juce::RangedAudioParameter* prm = nullptr;
-        float lastValue = -1.0e9f, startNorm = 0.0f;
+        float lastValue = -1.0e9f, startNorm = 0.0f, linkOff = 0.0f;
         bool dragging = false;
     };
 

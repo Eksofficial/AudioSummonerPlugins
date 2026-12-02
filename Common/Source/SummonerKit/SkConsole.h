@@ -214,6 +214,7 @@ namespace sk::con
         void refresh()
         {
             follow();
+            if (proc.linkOn()) { const float o = proc.linkOffset (index); if (std::abs (o - linkOff) > 0.002f || (o == 0.0f) != (linkOff == 0.0f)) { linkOff = o; repaint(); } }
             const float v = proc.getParam (index);
             if (v != lastValue) { lastValue = v; repaint(); atMax = dark && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); }
         }
@@ -273,6 +274,7 @@ namespace sk::con
                 g.setColour (col (0xff4a5668));
                 g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f, 3.0f);
             }
+            if (linkOff != 0.0f) sk::ui::drawLinkArc (g, cx, cy, R + 1.0f, n, linkOff);   // Summoner Link: how far Puppeteer moves it
             caption (g, label.toUpperCase(), { 0.0f, kb.getBottom() + 1.0f, b.getWidth(), labelH }, kInk, juce::Justification::centred);
             if (dark)
             {
@@ -322,7 +324,7 @@ namespace sk::con
         int index, baseIndex;
         juce::String label, baseLabel;
         juce::RangedAudioParameter* prm = nullptr;
-        float lastValue = -1.0e9f, startNorm = 0.0f;
+        float lastValue = -1.0e9f, startNorm = 0.0f, linkOff = 0.0f;
         bool dragging = false;
     };
 

@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.11.0 |
+| | | Temper | 2.11.1 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,12 +88,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.9.0 |
-| | | Vane | 1.5.0 |
-| | | Chantry | 1.8.0 |
-| | | Reckoner | 1.7.0 |
-| | | Nimbus | 1.2.0 |
-| | | Anvil | 1.0.1 |
+| | | Prism | 2.9.1 |
+| | | Vane | 1.5.1 |
+| | | Chantry | 1.8.1 |
+| | | Reckoner | 1.7.1 |
+| | | Nimbus | 1.2.1 |
+| | | Anvil | 1.0.2 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -106,6 +106,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Summoner Link rings on the console dials: Temper 2.11.1, Prism 2.9.1, Vane 1.5.1, Chantry 1.8.1, Reckoner 1.7.1, Nimbus 1.2.1, Anvil 1.0.2 (2026-12-02)
+- A dial that Puppeteer is moving now shows a mint arc round it from its setting to where Puppeteer takes it, with a dot at the end (the same idea as the kit knobs and sliders, `sk::ui::drawLinkArc` in `SkUI.h`; the dial itself still shows the setting, not the modulated value). Only on a linked plugin, nothing drawn at 0. Checked on Linux by forcing an offset (Reckoner); the live offset from Puppeteer was not run.
 
 ### 2026-12-02 (third batch): retirements, Vessel, Reckoner, Reaver, Liturgy, Lich and the rest (engines tested offline, windows drawn on Linux; not heard)
 - **Retired** (to `retired/`, out of CMake, every workflow and Build All): Plate, Quarrel (the shared `SkRiteExport.h` stays), Rift, Tumbler, Undercroft, Conjure (the instrument layer stays in the kit), Loudmark (Hallmark, Apothecary and Downmix Check cover it: it had no meter or match they lack), Portal (no clear use: Atlas and Farcall do its job), and Shroom (folded into Vessel). `tools/changed-plugins.py` and `tools/package-release.py` no longer name them; `build-instruments.yml` and `build-batch3.yml` are gone (no plugins left in them).

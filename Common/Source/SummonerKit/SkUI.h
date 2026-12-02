@@ -1575,6 +1575,22 @@ namespace sk::ui
     };
 
     //==========================================================================
+    // Summoner Link, for the console dials (Temper, Prism, Vane, Chantry, Reckoner, Nimbus, Anvil): Puppeteer's offset as a mint arc round the dial,
+    // from the setting n (0..1) to n + off, with a dot at the end. Nothing is drawn when off is 0.
+    inline void drawLinkArc (juce::Graphics& g, float cx, float cy, float radius, float n, float off)
+    {
+        if (off == 0.0f) return;
+        const float p1 = juce::jlimit (0.0f, 1.0f, n + off);
+        const float a0 = juce::degreesToRadians (-135.0f + 270.0f * n), a1 = juce::degreesToRadians (-135.0f + 270.0f * p1);
+        juce::Path arc;
+        arc.addCentredArc (cx, cy, radius, radius, 0.0f, juce::jmin (a0, a1), juce::jmax (a0, a1), true);
+        const juce::Colour c (0xff58f0d0);
+        g.setColour (c.withAlpha (0.28f)); g.strokePath (arc, juce::PathStrokeType (5.0f));
+        g.setColour (c); g.strokePath (arc, juce::PathStrokeType (2.0f));
+        g.fillEllipse (cx + radius * std::sin (a1) - 2.5f, cy - radius * std::cos (a1) - 2.5f, 5.0f, 5.0f);
+    }
+
+    //==========================================================================
     // A big headline knob with its name and value under it.
     class Knob : public juce::Component, public juce::SettableTooltipClient
     {
