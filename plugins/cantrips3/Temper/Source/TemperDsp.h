@@ -17,6 +17,7 @@
 #include "SkDsp.h"
 #include "SkCapture.h"
 #include "SkSpatial.h"
+#include "SkPlace.h"
 #include "TemperParams.h"
 #include <algorithm>
 #include <array>
@@ -42,6 +43,7 @@ namespace tpr
             bool armed = false, recording = false;
             int captures = 0, memVersion = 0;
             float inLevel = 0, outLevel = 0;
+            int slots = 2; float motionAngle = 0.0f;
         };
 
         //======================================================================
@@ -100,44 +102,61 @@ namespace tpr
                 if (v[i] != last[(size_t) i]) { changed = true; last[(size_t) i] = v[i]; }
             if (! changed) return;
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
-            const int q = std::clamp ((int) std::lround (prm[pQuality]), 0, 2);
-            if (q != quality) configure (q);
+            const int q = std::clamp ((int) std::lround (prm[pQuality]), 0, 2), ov = std::clamp ((int) std::lround (prm[pOverlap]), 0, 1);
+            if (q != quality || ov != overlapOpt) { overlapOpt = ov; configure (q); }
+            shareMs = prm[pShareMs]; binSm = prm[pBinSmooth] * 0.01; bleed = prm[pBleed] * 0.01; { const int e = std::clamp ((int) std::lround (prm[pEdge]), 0, 2); edgeP = e == 0 ? 3.0 : (e == 2 ? 0.5 : 1.0); }
+            motion = std::clamp ((int) std::lround (prm[pMotion]), 0, 1); motionRate = 0.02 + 0.5 * prm[pMotionRate] * 0.01; distance = prm[pDistance] * 0.01; rearLin = sk::dbToLin (prm[pRearLvl]);
             derive();
         }
 
         //======================================================================
-        inline void process (double l, double r, double* out)
+        inline void process (double l, double r, double* out) { const double i2[2] = { l, r }; processMulti (i2, 2, out); }
+
+        inline void processMulti (const double* in, int numIn, double* out)
         {
+            const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
+            const int os = n >= 6 ? n : 2;
+            if (os != outSlots) { outSlots = os; placeStreams(); }
+            double l = in[0], r = n >= 2 ? in[1] : in[0];
             if (! std::isfinite (l)) l = 0.0;
             if (! std::isfinite (r)) r = 0.0;
             if ((capture.armed || capture.recording) && capture.process (0.5 * (l + r), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
+            if (motion == 1) { motionPh += motionRate / sr; if (motionPh > 1.0e6) motionPh = 0.0; motionAng = std::fmod (motionPh, 1.0) * 360.0; if ((tIdx & 255) == 0) placeStreams(); }
+            else if (motionAng != 0.0) { motionAng = 0.0; placeStreams(); }
 
             const int64_t t = tIdx++;
             inL[(size_t) (t % N)] = l; inR[(size_t) (t % N)] = r;
+            if (os > 2) for (int c = 2; c < n; ++c) inX[(size_t) c][(size_t) (t % N)] = std::isfinite (in[c]) ? in[c] : 0.0;
             if ((t + 1) % hop == 0) frame (t);
 
-            double wl = 0.0, wr = 0.0, dl = 0.0, dr = 0.0;
+            double wet[8] = {}, dry[8] = {};
             const int64_t o = t - (N - 1);
             if (o >= 0)
             {
                 const size_t idx = (size_t) (o % N);
-                wl = olaL[idx]; wr = olaR[idx]; olaL[idx] = 0.0; olaR[idx] = 0.0;
-                dl = inL[idx]; dr = inR[idx];
+                if (os <= 2) { wet[0] = olaL[idx]; wet[1] = olaR[idx]; olaL[idx] = 0.0; olaR[idx] = 0.0; }
+                else for (int c = 0; c < 8; ++c) { wet[c] = olaX[(size_t) c][idx]; olaX[(size_t) c][idx] = 0.0; }
+                dry[0] = inL[idx]; dry[1] = inR[idx];
+                if (os > 2) for (int c = 2; c < n; ++c) dry[c] = inX[(size_t) c][idx];
             }
             outG += (tOut - outG) * (1.0 - cOut);
-            double yl = ((1.0 - mix) * dl + mix * wl) * outG, yr = ((1.0 - mix) * dr + mix * wr) * outG;
-            if (! std::isfinite (yl)) yl = 0.0;
-            if (! std::isfinite (yr)) yr = 0.0;
-            out[0] = yl; out[1] = yr;
-            for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
+            double peak = 0.0;
+            for (int c = 0; c < 8; ++c)
+            {
+                double y = c < n ? ((1.0 - mix) * dry[c] + mix * wet[c]) * outG : 0.0;
+                if (! std::isfinite (y)) y = 0.0;
+                out[c] = y; peak = std::max (peak, std::abs (y));
+            }
+            if (n == 1) out[0] = 0.5 * (out[0] + out[1]), out[1] = 0.0;
+            for (int i = 8; i < sk::MaxOut; ++i) out[i] = 0.0;
             viewIn = std::max (viewIn * 0.9997, std::abs (l) + std::abs (r));
-            viewOut = std::max (viewOut * 0.9997, std::abs (yl) + std::abs (yr));
+            viewOut = std::max (viewOut * 0.9997, peak * 1.4);
         }
 
         void fillView (View& vw) const
         {
             vw = view;
-            vw.mode = mode; vw.armed = capture.armed; vw.recording = capture.recording;
+            vw.mode = mode; vw.slots = outSlots; vw.motionAngle = (float) motionAng; vw.armed = capture.armed; vw.recording = capture.recording;
             vw.captures = capture.captures; vw.memVersion = memVersion;
             vw.inLevel = (float) std::min (1.0, viewIn * 1.5); vw.outLevel = (float) std::min (1.0, viewOut * 1.5);
         }
@@ -177,7 +196,7 @@ namespace tpr
         void configure (int q)
         {
             quality = q;
-            N = q == 0 ? 1024 : (q == 1 ? 2048 : 4096); hop = N / 8; K = N / 2;                  // 87.5 % overlap: each bin's share changes in smaller steps, so muting or soloing does not warble
+            N = q == 0 ? 1024 : (q == 1 ? 2048 : 4096); hop = N / (overlapOpt == 0 ? 4 : 8); K = N / 2;                  // 87.5 % overlap: each bin's share changes in smaller steps, so muting or soloing does not warble
             fft.init (N);
             win.assign ((size_t) N, 0.0);
             for (int i = 0; i < N; ++i) win[(size_t) i] = 0.5 - 0.5 * std::cos (6.283185307179586 * i / N);
@@ -187,6 +206,10 @@ namespace tpr
             mag.assign ((size_t) K + 1, 0.0); gl.assign ((size_t) K + 1, 0.0); gr.assign ((size_t) K + 1, 0.0); tmp.assign ((size_t) K + 1, 0.0); lm.assign ((size_t) K + 1, 0.0);
             for (auto& w : wts) w.assign ((size_t) K + 1, 0.0);
             for (auto& w : prevW) w.assign ((size_t) K + 1, 0.0);
+            for (auto& v : inX) v.assign ((size_t) N, 0.0);
+            for (auto& v : olaX) v.assign ((size_t) N, 0.0);
+            for (auto& v : gaX) v.assign ((size_t) K + 1, 0.0);
+            for (auto& v : gbX) v.assign ((size_t) K + 1, 0.0);
             snapShares = true;
             refMag.assign ((size_t) K + 1, 0.0); tSm.assign ((size_t) K + 1, 0.0); lv.assign ((size_t) K + 1, -200.0);
             pos.assign ((size_t) K + 1, 0.0);
@@ -213,6 +236,35 @@ namespace tpr
                 const double pan = prm[streamParam (s, fPan)] * 0.01;
                 sl[(size_t) s] = g * (pan > 0.0 ? 1.0 - pan : 1.0);
                 sr2[(size_t) s] = g * (pan < 0.0 ? 1.0 + pan : 1.0);
+                streamGain[(size_t) s] = g; streamPan[(size_t) s] = pan;
+            }
+            placeStreams();
+        }
+
+        // where each stream goes on a surround track: the Main Mix places it round the room by its angle (the left and right of the stream a little either side),
+        // an output pair keeps its stereo image
+        void placeStreams()
+        {
+            const double off = 24.0;
+            for (int s = 0; s < kStreams; ++s)
+            {
+                for (int c = 0; c < 8; ++c) pa[(size_t) s][c] = pb[(size_t) s][c] = 0.0;
+                const double g = streamGain[(size_t) s], pan = streamPan[(size_t) s];
+                const int d = std::clamp ((int) std::lround (prm[pDest0 + s]), 0, 3);
+                if (g == 0.0) continue;
+                if (d == 0 || outSlots < 6)
+                {
+                    if (outSlots <= 2) { pa[(size_t) s][0] = sl[(size_t) s]; pb[(size_t) s][1] = sr2[(size_t) s]; continue; }
+                    const double ang = prm[pAngle0 + s] + motionAng + pan * 90.0;
+                    sk::Place::gains (outSlots, ang - off, distance, pa[(size_t) s].data()); sk::Place::gains (outSlots, ang + off, distance, pb[(size_t) s].data());
+                    for (int c = 0; c < 8; ++c) { const double r = c >= 4 ? rearLin : 1.0; pa[(size_t) s][c] *= g * r; pb[(size_t) s][c] *= g * r; }
+                }
+                else
+                {
+                    const int c1 = 2 * d, c2 = 2 * d + 1;
+                    if (c2 >= outSlots) continue;
+                    pa[(size_t) s][c1] = g * (pan > 0.0 ? 1.0 - pan : 1.0); pb[(size_t) s][c2] = g * (pan < 0.0 ? 1.0 + pan : 1.0);
+                }
             }
         }
 
@@ -220,7 +272,7 @@ namespace tpr
         void frame (int64_t t)
         {
             const double dt = (double) hop / sr, binHz = sr / N;
-            const int64_t base = t + 1 - N;
+            const int64_t base = t + 1 - N; frameBase = base;
             for (int i = 0; i < N; ++i)
             {
                 const size_t idx = (size_t) (((base + i) % N + N) % N);
@@ -248,7 +300,19 @@ namespace tpr
                 default:         weightsHarmonic (binHz); break;
             }
             if (mode != smMode) { smMode = mode; snapShares = true; }
-            shareA = 1.0 - std::exp (-dt / 0.010);
+            shareA = 1.0 - std::exp (-dt / std::max (0.001, shareMs * 0.001));
+            // the masks' edge, frequency smoothing and bleed (page 2)
+            if (binSm > 0.0) for (int s = 0; s < nS; ++s) smoothAcross (wts[(size_t) s], (int) std::lround (binSm * 10.0));
+            if (edgeP != 1.0) for (int s = 0; s < nS; ++s) for (int k = 0; k <= K; ++k) wts[(size_t) s][(size_t) k] = std::pow (std::max (0.0, wts[(size_t) s][(size_t) k]), edgeP);
+            if (bleed > 0.0)
+            {
+                for (int k = 0; k <= K; ++k)
+                {
+                    double tot = 0.0; for (int s = 0; s < nS; ++s) tot += wts[(size_t) s][(size_t) k];
+                    if (tot < 1.0e-9) continue;
+                    for (int s = 0; s < nS; ++s) wts[(size_t) s][(size_t) k] = (1.0 - bleed) * wts[(size_t) s][(size_t) k] / tot + bleed / nS;
+                }
+            }
             // the shares add to 1 (a safeguard: they do by construction)
             for (int k = 0; k <= K; ++k)
             {
@@ -260,7 +324,9 @@ namespace tpr
                     if (snapShares) prevW[(size_t) s][(size_t) k] = w; else { w = prevW[(size_t) s][(size_t) k] + (w - prevW[(size_t) s][(size_t) k]) * shareA; prevW[(size_t) s][(size_t) k] = w; }   // a little smoothing over time (the shares still add to 1)
                     wts[(size_t) s][(size_t) k] = w; a += w * sl[(size_t) s]; b += w * sr2[(size_t) s]; }
                 gl[(size_t) k] = a; gr[(size_t) k] = b;
+                if (outSlots > 2) for (int c = 0; c < 8; ++c) { double ga = 0.0, gb = 0.0; for (int s = 0; s < nS; ++s) { ga += wts[(size_t) s][(size_t) k] * pa[(size_t) s][c]; gb += wts[(size_t) s][(size_t) k] * pb[(size_t) s][c]; } gaX[(size_t) c][(size_t) k] = ga; gbX[(size_t) c][(size_t) k] = gb; }
             }
+            if (outSlots > 2) { applySurround(); first = false; snapShares = false; updateView (nS, binHz); return; }
             // apply, one inverse FFT for both channels
             for (int k = 0; k < N; ++k)
             {
@@ -281,6 +347,34 @@ namespace tpr
             }
             first = false; snapShares = false;
             updateView (nS, binHz);
+        }
+
+        // a surround track: every output pair gets its own inverse FFT (the real part is one channel, the imaginary part the next)
+        void applySurround()
+        {
+            const int64_t base = frameBase;
+            for (int pr = 0; pr < 4; ++pr)
+            {
+                const int c1 = 2 * pr, c2 = 2 * pr + 1;
+                bool any = false; for (int k = 0; k <= K && ! any; k += 8) if (gaX[(size_t) c1][(size_t) k] != 0.0 || gbX[(size_t) c1][(size_t) k] != 0.0 || gaX[(size_t) c2][(size_t) k] != 0.0 || gbX[(size_t) c2][(size_t) k] != 0.0) any = true;
+                if (! any) { bool sparse = false; for (int k = 0; k <= K; ++k) if (gaX[(size_t) c1][(size_t) k] != 0.0 || gbX[(size_t) c1][(size_t) k] != 0.0 || gaX[(size_t) c2][(size_t) k] != 0.0 || gbX[(size_t) c2][(size_t) k] != 0.0) { sparse = true; break; } if (! sparse) continue; }
+                for (int k = 0; k < N; ++k)
+                {
+                    const int kk = k <= K ? k : N - k; const double sgn = k <= K ? 1.0 : -1.0;
+                    const double lr = xlr[(size_t) kk], li = sgn * xli[(size_t) kk], rr = xrr[(size_t) kk], ri = sgn * xri[(size_t) kk];
+                    const double o1r = gaX[(size_t) c1][(size_t) kk] * lr + gbX[(size_t) c1][(size_t) kk] * rr, o1i = gaX[(size_t) c1][(size_t) kk] * li + gbX[(size_t) c1][(size_t) kk] * ri;
+                    const double o2r = gaX[(size_t) c2][(size_t) kk] * lr + gbX[(size_t) c2][(size_t) kk] * rr, o2i = gaX[(size_t) c2][(size_t) kk] * li + gbX[(size_t) c2][(size_t) kk] * ri;
+                    re[(size_t) k] = o1r - o2i; im[(size_t) k] = o1i + o2r;
+                }
+                fft.run (re.data(), im.data(), true);
+                const double scale = 1.0 / (0.375 * N * ((double) N / hop));
+                for (int i = 0; i < N; ++i)
+                {
+                    const size_t idx = (size_t) (((base + i) % N + N) % N);
+                    olaX[(size_t) c1][idx] += re[(size_t) i] * win[(size_t) i] * scale;
+                    olaX[(size_t) c2][idx] += im[(size_t) i] * win[(size_t) i] * scale;
+                }
+            }
         }
 
         //---- the four splitters ------------------------------------------------
@@ -450,6 +544,12 @@ namespace tpr
         double sr = 48000.0;
         std::array<std::vector<double>, kStreams> prevW;
         double shareA = 0.4; bool snapShares = true; int smMode = -1;
+        // page 2
+        int overlapOpt = 1, outSlots = 2, motion = 0; int64_t frameBase = 0;
+        double shareMs = 10.0, binSm = 0.0, bleed = 0.0, edgeP = 1.0, motionRate = 0.17, motionPh = 0.0, motionAng = 0.0, distance = 1.0, rearLin = 1.0;
+        std::array<double, kStreams> streamGain {}, streamPan {};
+        std::array<std::array<double, 8>, kStreams> pa {}, pb {};
+        std::array<std::vector<double>, 8> inX, olaX, gaX, gbX;
         int quality = 1, N = 2048, hop = 512, K = 1024, mode = 0, cap = 480000;
         Fft fft;
         std::vector<double> win, inL, inR, olaL, olaR, re, im, xlr, xli, xrr, xri, mag, gl, gr, tmp, lm, refMag, tSm, lv, pos;

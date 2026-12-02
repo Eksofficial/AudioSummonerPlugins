@@ -23,12 +23,19 @@ namespace tpr
         pHaLow, pHaHigh, pHaGroups, pHaSens, pHaTilt, pHaThresh,            // Harmonic Split
         pStream0,                                                           // 4 streams x (Gain, Pan, Mute, Solo)
         pMix = pStream0 + kStreams * kStreamFields, pOutput, pExport,
+        pDest0,                                                             // page 2: where each stream goes
+        pAngle0 = pDest0 + kStreams, pDistance = pAngle0 + kStreams, pRearLvl, pMotion, pMotionRate,
+        pOverlap, pShareMs, pBinSmooth, pEdge, pBleed,
         kNumParams
     };
     inline constexpr int streamParam (int s, int field) { return pStream0 + s * kStreamFields + field; }
 
     inline const char* const kModeNames[kNumModes] = { "Transient", "Freq", "Loud", "Harmonic" };
     inline const char* const kQualityNames[3] = { "Fast", "Normal", "Fine" };
+    inline const char* const kDestNames[4] = { "Main Mix", "Out 3-4", "Out 5-6", "Out 7-8" };
+    inline const char* const kMotionNames[2] = { "Fixed", "Orbit" };
+    inline const char* const kOverlapNames[2] = { "75 %", "87.5 %" };
+    inline const char* const kEdgeNames[3] = { "Hard", "Soft", "Wide" };
     inline const char* const kGroupNames[3] = { "Every 2nd", "Every 3rd", "Fundamental" };
     inline const char* const kExportNames[2] = { "This mode", "All four modes" };
     inline const int kStreamCount[kNumModes] = { 2, 4, 3, 3 };
@@ -75,6 +82,18 @@ namespace tpr
         sk::cont   ("mix",      "Mix",              0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",   "Output",           -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::choice ("export",   "Export",           kExportNames, 0),
+        sk::choice ("dest1", "Stream 1 Goes To", kDestNames, 0), sk::choice ("dest2", "Stream 2 Goes To", kDestNames, 0), sk::choice ("dest3", "Stream 3 Goes To", kDestNames, 0), sk::choice ("dest4", "Stream 4 Goes To", kDestNames, 0),
+        sk::cont   ("angle1", "Stream 1 Angle", -180.0f, 180.0f, 1.0f, -70.0f, 0, "deg"), sk::cont ("angle2", "Stream 2 Angle", -180.0f, 180.0f, 1.0f, -20.0f, 0, "deg"),
+        sk::cont   ("angle3", "Stream 3 Angle", -180.0f, 180.0f, 1.0f, 35.0f, 0, "deg"), sk::cont ("angle4", "Stream 4 Angle", -180.0f, 180.0f, 1.0f, 150.0f, 0, "deg"),
+        sk::cont   ("distance", "Distance",      0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("rearlvl",  "Rear Level",    -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::choice ("motion",   "Motion",        kMotionNames, 0),
+        sk::cont   ("motionrate", "Motion Rate", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::choice ("overlap",  "Overlap",       kOverlapNames, 1),
+        sk::cont   ("sharems",  "Share Smoothing", 1.0f, 300.0f, 1.0f, 10.0f, 0, "ms", 30.0f),
+        sk::cont   ("binsmooth", "Frequency Smoothing", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("edge",     "Mask Edge",     kEdgeNames, 1),
+        sk::cont   ("bleed",    "Bleed",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 #undef TPR_STREAM
 
@@ -138,6 +157,17 @@ namespace tpr
             case pMix:      return "The split sound against the sound as it came in (time aligned). With every stream at 0 dB the two are the same.";
             case pOutput:   return "Output level.";
             case pExport:   return "What the drag chip gives you: the streams of the mode you are in, or the streams of all four modes, each stream as its own file.";
+            case pDest0: case pDest0 + 1: case pDest0 + 2: case pDest0 + 3: return "Where this stream goes: Main Mix (placed in the room by its angle) or its own output pair (the stream keeps its stereo image). On a 7.1 track the pairs are C and LFE, Ls and Rs, Lsr and Rsr.";
+            case pAngle0: case pAngle0 + 1: case pAngle0 + 2: case pAngle0 + 3: return "Where this stream sits in the room (when it goes to the Main Mix): 0 is in front, positive to the right, 180 behind. On a stereo track use Pan.";
+            case pDistance: return "How far from the middle of the room the streams sit. 0 spreads each over every speaker.";
+            case pRearLvl:  return "The level of the rear speakers (on 5.1 and 7.1).";
+            case pMotion:   return "Orbit turns all the streams round the room, each keeping its place relative to the others.";
+            case pMotionRate: return "How fast the Orbit turns.";
+            case pOverlap:  return "How often the sound is analysed: 87.5 % is smoother (the default); 75 % uses a third less processing and is a little less smooth.";
+            case pShareMs:  return "How fast a bin's share of a stream may change from frame to frame. Longer makes muting and soloing smoother and a little slower to follow the sound; shorter follows it closely.";
+            case pBinSmooth: return "Smooths each stream's mask over neighbouring frequencies, for a less grainy split.";
+            case pEdge:     return "The shape of the masks: Hard pushes every bin more firmly into one stream, Soft is the plain split, Wide lets the streams share more.";
+            case pBleed:    return "Lets a little of every stream into every other (100 gives every stream an even share of everything).";
             default:
                 if (i >= pStream0 && i < pMix)
                 {

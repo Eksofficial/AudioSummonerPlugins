@@ -160,6 +160,22 @@ private:
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
     void drawExportScreen (juce::Graphics& g, juce::Rectangle<float> r);
     void drawMeter (juce::Graphics& g, juce::Rectangle<float> r, int s);
+    // page 2 (the EXTRAS key)
+    void setPage (int p);
+    void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawMasks (juce::Graphics& g, juce::Rectangle<float> r);
+    void reg (juce::Component& c) { pageOf.push_back ({ &c, 1 }); c.setVisible (page == 1); }
+    tcon::Key* xKey (const juce::String& text, juce::Rectangle<int> b, float font, std::function<bool()> on, std::function<void()> click, const juce::String& tip);
+    tcon::Key* cycleKey (int param, juce::Rectangle<int> b);
+    tcon::Dial* xDial (int param, const juce::String& label, juce::Rectangle<int> b);
+    tcon::Screen* xScreen (juce::Rectangle<int> b, std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw);
+    struct PageComp { juce::Component* c; int page; };
+    struct ExtraPanel { juce::Rectangle<float> r; };
+    struct ExtraCap { juce::String t; juce::Rectangle<float> r; };
+    std::vector<PageComp> pageOf; std::vector<ExtraPanel> extraPanels; std::vector<ExtraCap> extraCaps;
+    std::vector<std::unique_ptr<tcon::Key>> xKeys; std::vector<std::unique_ptr<tcon::Dial>> xDials; std::vector<std::unique_ptr<tcon::Screen>> xScreens;
+    std::vector<std::pair<tcon::Key*, int>> cycles; int page = 0; bool startPageDone = false;
+    tcon::Key pageKey1, pageKey2;
 
     template <class C> C* add (std::unique_ptr<C>& slot, std::unique_ptr<C> c, juce::Rectangle<int> b)
     {
