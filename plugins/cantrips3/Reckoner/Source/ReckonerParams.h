@@ -15,6 +15,14 @@ namespace rkn
     inline const char* const kNodeNames[6]   = { "Low Shelf", "Bell 1", "Bell 2", "Bell 3", "Bell 4", "High Shelf" };
     inline const char* const kTypeNames[6]   = { "Bell", "Low Shelf", "High Shelf", "Notch", "Low Cut", "High Cut" };
     inline const char* const kLearnNames[2]  = { "Fix", "Copy" };
+    inline const char* const kPairModeNames[4] = { "Main", "Stereo", "Mid", "Side" };
+    inline const char* const kDetNames[2]    = { "Peak", "RMS" };
+    inline const char* const kRangeNames[4]  = { "Full", "Low", "Mid", "High" };
+    inline const char* const kSlot9Names[9]  = { "Off", "A", "B", "C", "D", "E", "F", "G", "H" };
+    inline const char* const kSpeedNames[3]  = { "Slow", "Medium", "Fast" };
+    inline const char* const kAnRangeNames[3] = { "60 dB", "90 dB", "120 dB" };
+    inline const char* const kSlopeNames[3]  = { "0", "3 dB/oct", "4.5 dB/oct" };
+    constexpr int kPairs = 5;                    // L R, C, LFE, Ls Rs, Lsr Rsr
     enum NodeType { tBell = 0, tLowShelf, tHighShelf, tNotch, tLowCut, tHighCut };
     constexpr int kNodes = 6;
 
@@ -33,7 +41,12 @@ namespace rkn
         pLearnMode, pLearnAmt,
         pOutput, pCeiling,
         pTypeBase,                                   // node k's type, then node k's dynamic threshold
-        kNumParams = pTypeBase + kNodes * 2
+        pExtra0 = pTypeBase + kNodes * 2,            // page 2
+        pChOn0 = pExtra0, pChLink0 = pChOn0 + kPairs, pChTrim0 = pChLink0 + kPairs, pChMode0 = pChTrim0 + kPairs,
+        pDetMode = pChMode0 + kPairs, pTilt, pListen,
+        pCvAtk, pCvRel, pCvWidth, pCvRange, pCv2Slot, pCv2Depth, pCv3Slot, pCv3Depth,
+        pAnSpeed, pAnRange, pAnSlope, pDynAtk, pDynRel,
+        kNumParams
     };
 
     constexpr int pType (int k) { return pTypeBase + k; }
@@ -93,6 +106,42 @@ namespace rkn
         sk::cont   ("dt0", "Node 1 Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"), sk::cont   ("dt1", "Node 2 Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
         sk::cont   ("dt2", "Node 3 Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"), sk::cont   ("dt3", "Node 4 Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
         sk::cont   ("dt4", "Node 5 Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"), sk::cont   ("dt5", "Node 6 Dynamic Threshold", -60.0f, 0.0f, 0.1f, -30.0f, 1, "dB"),
+        sk::toggle ("chon1", "Pair 1 On", true),
+        sk::toggle ("chon2", "Pair 2 On", true),
+        sk::toggle ("chon3", "Pair 3 On", true),
+        sk::toggle ("chon4", "Pair 4 On", true),
+        sk::toggle ("chon5", "Pair 5 On", true),
+        sk::toggle ("chlink1", "Pair 1 Link", true),
+        sk::toggle ("chlink2", "Pair 2 Link", false),
+        sk::toggle ("chlink3", "Pair 3 Link", false),
+        sk::toggle ("chlink4", "Pair 4 Link", true),
+        sk::toggle ("chlink5", "Pair 5 Link", true),
+        sk::cont   ("chtrim1", "Pair 1 Trim", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("chtrim2", "Pair 2 Trim", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("chtrim3", "Pair 3 Trim", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("chtrim4", "Pair 4 Trim", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("chtrim5", "Pair 5 Trim", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::choice ("chmode1", "Pair 1 Mode", kPairModeNames, 0),
+        sk::choice ("chmode2", "Pair 2 Mode", kPairModeNames, 0),
+        sk::choice ("chmode3", "Pair 3 Mode", kPairModeNames, 0),
+        sk::choice ("chmode4", "Pair 4 Mode", kPairModeNames, 0),
+        sk::choice ("chmode5", "Pair 5 Mode", kPairModeNames, 0),
+        sk::choice ("detmode", "Detector",   kDetNames, 0),
+        sk::cont   ("tilt",    "Detector Tilt", -6.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::toggle ("listen",  "Listen to the Detector", false),
+        sk::cont   ("cvatk",   "Carve Attack",  5.0f, 500.0f, 1.0f, 30.0f, 0, "ms", 60.0f),
+        sk::cont   ("cvrel",   "Carve Release", 20.0f, 2000.0f, 1.0f, 200.0f, 0, "ms", 300.0f),
+        sk::cont   ("cvwidth", "Carve Q",       0.5f, 4.0f, 0.01f, 1.2f, 2, "", 1.2f),
+        sk::choice ("cvrange", "Carve Range",   kRangeNames, 0),
+        sk::choice ("cv2slot", "Carve Channel 2", kSlot9Names, 0),
+        sk::cont   ("cv2depth", "Carve Depth 2", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::choice ("cv3slot", "Carve Channel 3", kSlot9Names, 0),
+        sk::cont   ("cv3depth", "Carve Depth 3", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::choice ("anspeed", "Analyzer Speed", kSpeedNames, 1),
+        sk::choice ("anrange", "Analyzer Range", kAnRangeNames, 1),
+        sk::choice ("anslope", "Analyzer Slope", kSlopeNames, 2),
+        sk::cont   ("dynatk",  "Dynamic Attack", 1.0f, 100.0f, 1.0f, 8.0f, 0, "ms", 20.0f),
+        sk::cont   ("dynrel",  "Dynamic Release", 10.0f, 1000.0f, 1.0f, 120.0f, 0, "ms", 150.0f),
     };
 
     // a preset's old single threshold reaches every node
@@ -139,7 +188,7 @@ namespace rkn
     inline const char* help (int i)
     {
         if (i >= pTypeBase && i < pTypeBase + kNodes) return "What this node is: a bell, a low or high shelf, a notch, or a low cut or high cut (the cuts and the notch have no gain). Click the node on the spectrum to choose.";
-        if (i >= pTypeBase + kNodes) return "How loud this node's band has to be before its Dynamic amount starts to move it.";
+        if (i >= pTypeBase + kNodes && i < pExtra0) return "How loud this node's band has to be before its Dynamic amount starts to move it.";
         if (i < kNodes * 4)
         {
             static const char* const kind[4] = { "The frequency of this node. The first is a low shelf (it lifts or cuts everything below), the last a high shelf, the four between are bells.",
@@ -172,6 +221,24 @@ namespace rkn
             case pLearnAmt:   return "How far Learn moves the nodes: 100 follows the sound all the way (up to 10 dB), lower is gentler.";
             case pOutput:     return "Output level.";
             case pCeiling:    return "Maximum output level (look-ahead limiter).";
+            case pChOn0: case pChOn0 + 1: case pChOn0 + 2: case pChOn0 + 3: case pChOn0 + 4: return "Processes this channel pair (EQ, compressor, Carve). Off passes it through untouched. The pairs are L R, C, LFE, Ls Rs and Lsr Rsr.";
+            case pChLink0: case pChLink0 + 1: case pChLink0 + 2: case pChLink0 + 3: case pChLink0 + 4: return "Links this pair's compressor to the other linked pairs: they all turn down by the most any of them does, so the room does not lean to one side.";
+            case pChTrim0: case pChTrim0 + 1: case pChTrim0 + 2: case pChTrim0 + 3: case pChTrim0 + 4: return "This pair's own output level.";
+            case pChMode0: case pChMode0 + 1: case pChMode0 + 2: case pChMode0 + 3: case pChMode0 + 4: return "What the EQ works on for this pair: Main follows the EQ On setting on page 1; or Stereo, Mid or Side.";
+            case pDetMode:    return "What the compressor measures: Peak (every peak counts: tight, fast) or RMS (the average level over about 10 ms: smoother, like a person hears it).";
+            case pTilt:       return "Tilts what the compressor listens to: positive hears the highs louder and the lows quieter (less pumping from bass), negative the opposite.";
+            case pListen:     return "Plays what the compressor listens to (after its high-pass and tilt) instead of the sound, to set them by ear.";
+            case pCvAtk:      return "How fast Carve turns a band down when the other track takes it.";
+            case pCvRel:      return "How fast Carve lets a band back.";
+            case pCvWidth:    return "How narrow each ducked band is: a high Q is a narrow notch, a low Q a broad dip.";
+            case pCvRange:    return "Which part of the spectrum Carve may duck: everything, only the lows, the mids or the highs.";
+            case pCv2Slot: case pCv3Slot: return "A second (or third) channel to make room for: Carve turns this track down where either track is louder. Off ignores it.";
+            case pCv2Depth: case pCv3Depth: return "How far a band is turned down for this channel.";
+            case pAnSpeed:    return "How fast the analyzer (and Carve's measurement of this track) follows the sound.";
+            case pAnRange:    return "How many decibels the analyzer shows (the window's spectrum only).";
+            case pAnSlope:    return "Tilts the analyzer up toward the highs (pink noise looks flat at 3 dB per octave; most music at 4.5). Display only.";
+            case pDynAtk:     return "How fast a dynamic node moves when its band gets loud.";
+            case pDynRel:     return "How fast a dynamic node comes back.";
             default:          return "";
         }
     }

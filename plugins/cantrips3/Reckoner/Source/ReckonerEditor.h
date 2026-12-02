@@ -27,11 +27,13 @@ private:
     void learnPress();
     void learnUndo();
     void selectNode (int k);
+    sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
+    std::vector<std::pair<sk::con::Key*, int>> cycles;
     float xOf (juce::Rectangle<float> r, double f) const;
     float yOf (juce::Rectangle<float> r, double db) const;
 
     ReckonerProcessor& typed;
-    rkn::Dsp::View view {};
+    rkn::Multi::View view {};
     bool haveView = false;
     int sel = 2;
     sk::con::Screen* specScreen = nullptr;

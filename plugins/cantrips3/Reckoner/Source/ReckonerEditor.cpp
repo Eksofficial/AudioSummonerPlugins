@@ -92,7 +92,7 @@ float ReckonerConsole::yOf (juce::Rectangle<float> r, double db) const { return 
 void ReckonerConsole::selectNode (int k)
 {
     sel = juce::jlimit (0, kNodes - 1, k);
-    for (int n = 0; n < kNodes; ++n) for (auto* d : nodeDials[n]) d->setVisible (n == sel);
+    for (int n = 0; n < kNodes; ++n) for (auto* d : nodeDials[n]) d->setVisible (getPage() == 0 && n == sel);
     repaint();
 }
 
@@ -114,12 +114,14 @@ void ReckonerConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> sc
     // the live spectrum, as Matterize draws it: the input faint, the output a bright line over a gradient (0 dB at the top, -100 at the bottom)
     if (haveView)
     {
-        auto colY = [&] (float db) { return r.getBottom() - juce::jlimit (0.0f, 1.0f, (db + 100.0f) / 92.0f) * r.getHeight(); };
+        static const float rangeDb[3] = { 60.0f, 90.0f, 120.0f }, slopeDb[3] = { 0.0f, 3.0f, 4.5f };
+        const float rg = rangeDb[juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pAnRange)))], sl = slopeDb[juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pAnSlope)))];
+        auto colY = [&] (float db) { return r.getBottom() - juce::jlimit (0.0f, 1.0f, (db + rg + 8.0f) / rg) * r.getHeight(); };
         auto build = [&] (const std::array<float, sk::SpecAnalyser::kCols>& cols, juce::Path& p)
         {
             for (int c = 0; c < sk::SpecAnalyser::kCols; ++c)
             {
-                const float x = xOf (r, sk::SpecAnalyser::colHz (c)), y = colY (cols[(size_t) c]);
+                const float x = xOf (r, sk::SpecAnalyser::colHz (c)), y = colY (cols[(size_t) c] + sl * std::log2 ((float) sk::SpecAnalyser::colHz (c) / 1000.0f));
                 if (c == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
             }
         };
@@ -312,10 +314,22 @@ void ReckonerConsole::drawLearn (juce::Graphics& g, juce::Rectangle<float> r)
     }
 }
 
+sk::con::Key* ReckonerConsole::cycleKey (int param, juce::Rectangle<int> b)
+{
+    auto* k = key ({}, b, 9.5f, [] { return false; }, [this, param] { const int n = typed.info (param).numChoices; if (n > 0) typed.setParamFromUi (param, (float) ((juce::roundToInt (typed.getParam (param)) + 1) % n)); }, typed.paramHelp (param) + " Click to change.");
+    cycles.push_back ({ k, param }); return k;
+}
+
 void ReckonerConsole::tick()
 {
     if (typed.copyView (view)) haveView = true;
     if (learning && haveView) learner.feed (view.specIn, view.inLevel, 1.0 / 30.0);
+    for (auto& c : cycles)
+    {
+        const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));
+        const juce::String t = juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String();
+        if (c.first->text != t) { c.first->text = t; c.first->repaint(); }
+    }
     learnScreen->repaint();
     if (learnKey != nullptr) learnKey->text = learning ? "APPLY" : "LEARN";
     for (int n = 0; n < kNodes; ++n)
@@ -347,7 +361,7 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     specScreen = screen ({ 28, 72, 544, 240 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); });
     compScreen = screen ({ 596, 72, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawComp (g, r); });
     learnScreen = screen ({ 596, 220, 276, 98 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLearn (g, r); });
-    specHit = std::make_unique<SpecHit> (*this, p); specHit->setBounds (specScreen->getBounds()); addAndMakeVisible (*specHit);
+    specHit = std::make_unique<SpecHit> (*this, p); specHit->setBounds (specScreen->getBounds()); addAndMakeVisible (*specHit); reg (*specHit);
 
     // the node keys under the spectrum (they say what each node is)
     for (int n = 0; n < kNodes; ++n)
@@ -378,4 +392,48 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     learnKey = key ("LEARN", { 596, 326, 136, 22 }, 10.0f, [this] { return learning; }, [this] { learnPress(); }, "Press LEARN, play a sound, press APPLY: Reckoner listens and places the six nodes and the compressor for it. Fix evens out what is off in it; Copy gives its character to other sounds.");
     key ("UNDO", { 736, 326, 136, 22 }, 10.0f, [] { return false; }, [this] { learnUndo(); }, "Put the nodes and the compressor back as they were before the last Learn.");
     selectNode (sel);
+
+    //==========================================================================
+    // PAGE 2: the channels of a surround track, the detector, Carve in detail, the analyzer, the dynamic nodes
+    beginPage (1);
+    panel ({ 20, 64, 500, 200 }); panel ({ 528, 64, 352, 200 }); panel ({ 20, 274, 500, 200 }); panel ({ 528, 274, 352, 200 }); panel ({ 20, 484, 860, 202 });
+    label ("THE CHANNELS", { 34, 69, 260, 14 }); label ("THE DETECTOR", { 542, 69, 260, 14 }); label ("CARVE", { 34, 279, 200, 14 }); label ("THE ANALYZER", { 542, 279, 200, 14 }); label ("THE DYNAMIC NODES", { 34, 489, 300, 14 });
+    {
+        static const char* nm[kPairs] = { "L R", "C", "LFE", "Ls Rs", "Lsr Rsr" };
+        for (int i = 0; i < kPairs; ++i)
+        {
+            const int x = 30 + i * 98;
+            label (nm[i], { (float) x, 88.0f, 90.0f, 12.0f }, true, juce::Justification::centred);
+            toggleKey (pChOn0 + i, "ON", { x, 102, 90, 24 }, 10.0f); toggleKey (pChLink0 + i, "LINK", { x, 128, 90, 24 }, 10.0f);
+            dial (pChTrim0 + i, "Trim", { x + 6, 156, 78, 58 });
+            cycleKey (pChMode0 + i, { x, 218, 90, 24 });
+        }
+    }
+    cycleKey (pDetMode, { 536, 92, 140, 26 }); toggleKey (pListen, "LISTEN TO IT", { 684, 92, 188, 26 }, 10.0f);
+    dial (pTilt, "Tilt", { 536, 130, 100, 94 }); dial (pScHP, "High-pass", { 640, 130, 100, 94 });
+    {
+        auto* n = screen ({ 744, 130, 128, 126 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("What the compressor listens to: Peak or RMS, a high-pass and a tilt (positive hears the highs louder). LISTEN plays it.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 9); }); (void) n;
+    }
+    // carve
+    cycleKey (pCarveMode, { 28, 298, 92, 24 }); cycleKey (pCarveSlot, { 124, 298, 56, 24 }); dial (pCarveDepth, "Depth", { 184, 292, 76, 56 });
+    label ("ALSO MAKE ROOM FOR", { 28.0f, 366.0f, 90.0f, 24.0f }, true);
+    cycleKey (pCv2Slot, { 124, 364, 56, 24 }); dial (pCv2Depth, "Depth", { 184, 350, 76, 56 });
+    cycleKey (pCv3Slot, { 124, 424, 56, 24 }); dial (pCv3Depth, "Depth", { 184, 410, 76, 56 });
+    dial (pCvAtk, "Attack", { 270, 292, 76, 62 }); dial (pCvRel, "Release", { 350, 292, 76, 62 }); dial (pCvWidth, "Q", { 430, 292, 76, 62 });
+    cycleKey (pCvRange, { 270, 362, 236, 26 });
+    {
+        auto* n = screen ({ 270, 394, 242, 72 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Receive ducks the bands other instances use. Range keeps it to the lows, mids or highs; a second or third channel can be added.", r.reduced (8.0f, 5.0f).toNearestInt(), juce::Justification::topLeft, 5); }); (void) n;
+    }
+    // analyzer
+    {
+        const char* nm[3] = { "SPEED", "RANGE", "SLOPE" }; const int ps[3] = { pAnSpeed, pAnRange, pAnSlope };
+        for (int i = 0; i < 3; ++i) { label (nm[i], { 540.0f, 304.0f + (float) i * 46.0f, 60.0f, 12.0f }, true); cycleKey (ps[i], { 610, 298 + i * 46, 262, 28 }); }
+        auto* n = screen ({ 536, 440, 336, 28 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Range and Slope change the spectrum picture only; Speed also sets how fast Carve measures.", r.reduced (8.0f, 3.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) n;
+    }
+    // dynamic
+    dial (pDynAtk, "Attack", { 28, 510, 100, 94 }); dial (pDynRel, "Release", { 132, 510, 100, 94 });
+    {
+        auto* n = screen ({ 250, 510, 622, 166 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (9.5f)); g.drawFittedText ("A node with a Dynamic amount moves when its band gets loud (positive lifts it, negative cuts it). Attack is how fast it moves, Release how fast it comes back.\n\nOn a 5.1 or 7.1 track every channel pair has its own EQ and compressor (page 2: THE CHANNELS); LINK makes the compressors of the linked pairs turn down together. Not built yet: a sidechain input for the detector, linear-phase EQ and oversampling.", r.reduced (12.0f, 10.0f).toNearestInt(), juce::Justification::topLeft, 12); }); (void) n;
+    }
+    beginPage (0);
 }
