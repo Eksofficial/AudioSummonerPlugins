@@ -14,7 +14,7 @@ namespace rkn
     inline const char* const kSlotNames[8]   = { "A", "B", "C", "D", "E", "F", "G", "H" };
     inline const char* const kNodeNames[6]   = { "Low Shelf", "Bell 1", "Bell 2", "Bell 3", "Bell 4", "High Shelf" };
     inline const char* const kTypeNames[6]   = { "Bell", "Low Shelf", "High Shelf", "Notch", "Low Cut", "High Cut" };
-    inline const char* const kLearnNames[2]  = { "Fix", "Copy" };
+    inline const char* const kLearnNames[3]  = { "Fix", "Copy", "Match" };
     inline const char* const kPairModeNames[4] = { "Main", "Stereo", "Mid", "Side" };
     inline const char* const kDetNames[2]    = { "Peak", "RMS" };
     inline const char* const kRangeNames[4]  = { "Full", "Low", "Mid", "High" };
@@ -46,7 +46,7 @@ namespace rkn
         pDetMode = pChMode0 + kPairs, pTilt, pListen,
         pCvAtk, pCvRel, pCvWidth, pCvRange, pCv2Slot, pCv2Depth, pCv3Slot, pCv3Depth,
         pAnSpeed, pAnRange, pAnSlope, pDynAtk, pDynRel,
-        pGale, pCalmAt, pGaleAt, pGust, pGaleG0,       // Gale (1.5.0, from Aeolus): the EQ morphs to a second set of gains as the sound gets loud; pGaleG0 + k is node k's Gale gain
+        pGale, pCalmAt, pGaleAt, pGust, pHPRes, pLPRes, pGaleG0,       // Gale (1.5.0, from Aeolus): the EQ morphs to a second set of gains as the sound gets loud; pGaleG0 + k is node k's Gale gain
         kNumParams = pGaleG0 + kNodes
     };
 
@@ -147,6 +147,8 @@ namespace rkn
         sk::cont   ("calmat",  "Calm Level",      -70.0f, -10.0f, 0.5f, -42.0f, 1, "dB"),
         sk::cont   ("galeat",  "Gale Level",      -50.0f, 0.0f, 0.5f, -16.0f, 1, "dB"),
         sk::cont   ("gust",    "Gust",            0.05f, 3.0f, 0.01f, 0.4f, 2, "s", 0.4f),
+        sk::cont   ("hpres",   "High Pass Resonance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("lpres",   "Low Pass Resonance",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("gg0", "Node 1 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"), sk::cont   ("gg1", "Node 2 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("gg2", "Node 3 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"), sk::cont   ("gg3", "Node 4 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("gg4", "Node 5 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"), sk::cont   ("gg5", "Node 6 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
@@ -231,7 +233,9 @@ namespace rkn
             case pCarveMode:  return "Carve ducks the bands another instance of Reckoner is using. Send: this track's spectrum goes out on the channel. Receive: this track gets out of the way of what is sent on the channel.";
             case pCarveSlot:  return "The channel (A to H) that Send and Receive use. Instances on the same computer and with the same letter talk to each other.";
             case pCarveDepth: return "How far a band is turned down where the other track is louder than this one.";
-            case pLearnMode:  return "Fix: Learn places the nodes to even out what is off in the sound you played (cuts the peaks, fills the holes). Copy: it places them to give other sounds that sound's character.";
+            case pHPRes:      return "Resonance of the high-pass: 0 is the plain, flat filter; up, it rings at its corner like a synth filter (a peak of up to about 17 dB).";
+            case pLPRes:      return "Resonance of the low-pass: 0 is the plain, flat filter; up, it rings at its corner.";
+            case pLearnMode:  return "Match: ANALYSE a reference sound, then MATCH another sound: Reckoner EQs and compresses it to sound like the reference (the average spectrum and how peaky it is). Fix: Learn places the nodes to even out what is off in the sound you played (cuts the peaks, fills the holes). Copy: it places them to give other sounds that sound's character.";
             case pLearnAmt:   return "How far Learn moves the nodes: 100 follows the sound all the way (up to 10 dB), lower is gentler.";
             case pOutput:     return "Output level.";
             case pCeiling:    return "Maximum output level (look-ahead limiter).";

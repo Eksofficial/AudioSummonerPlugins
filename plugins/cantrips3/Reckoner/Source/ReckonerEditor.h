@@ -25,6 +25,7 @@ private:
     void drawLearn (juce::Graphics& g, juce::Rectangle<float> r);
     void typeMenu (int n);
     void learnPress();
+    void matchPress();
     void learnUndo();
     void selectNode (int k);
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
@@ -43,7 +44,7 @@ private:
     std::vector<sk::con::Dial*> nodeDials[rkn::kNodes];
     sk::con::Key* nodeKeys[rkn::kNodes] {};
     sk::con::Key* learnKey = nullptr;
-    rkn::Learner learner; bool learning = false, haveUndo = false; juce::String learnNote;
+    rkn::Learner learner, reference; bool matching = false, haveRef = false; bool learning = false, haveUndo = false; juce::String learnNote;
     std::array<float, rkn::kNumParams> undoSnap {};
     friend class SpecHit;
 };

@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <vector>
 
 namespace rkn
 {
@@ -85,6 +86,53 @@ namespace rkn
             out.threshold = (float) std::clamp (rms - 2.0, -40.0, -6.0);
             const double crest = peakDb - rms;
             out.ratio = crest > 20.0 ? 4.0f : crest > 14.0 ? 3.0f : crest > 9.0 ? 2.2f : 1.6f;
+            out.ok = true;
+            return out;
+        }
+
+        // MATCH (1.6.0): the nodes and the compressor that make THIS sound (averaged here) sound like the reference. The level difference is taken out first
+        // (only the shape matters), the gain curve is the reference minus this sound, smoothed, and six bells are fitted to it.
+        Fit fitMatch (const Learner& ref, float amount) const
+        {
+            Fit out; if (! ready() || ! ref.ready()) return out;
+            std::array<double, N> w {};
+            const auto lo = [] { for (int c = 0; c < N; ++c) if (sk::SpecAnalyser::colHz (c) >= 45.0) return c; return 0; }();
+            const auto hi = [] { for (int c = N - 1; c >= 0; --c) if (sk::SpecAnalyser::colHz (c) <= 16000.0) return c; return N - 1; }();
+            std::vector<double> inBand;
+            for (int c = 0; c < N; ++c)
+            {
+                const double a = 10.0 * std::log10 (std::max (1.0e-12, pw[(size_t) c] / frames)), b = 10.0 * std::log10 (std::max (1.0e-12, ref.pw[(size_t) c] / ref.frames));
+                w[(size_t) c] = b - a;
+                if (c >= lo && c <= hi) inBand.push_back (w[(size_t) c]);
+            }
+            std::nth_element (inBand.begin(), inBand.begin() + (long) (inBand.size() / 2), inBand.end());
+            const double mean = inBand.empty() ? 0.0 : inBand[inBand.size() / 2];       // the median: a few bumps do not drag the baseline
+            for (int c = 0; c < N; ++c) w[(size_t) c] -= mean;                           // the same loudness: only the shape
+            for (int pass = 0; pass < 3; ++pass) { std::array<double, N> t = w; for (int c = 1; c < N - 1; ++c) w[(size_t) c] = 0.25 * t[(size_t) c - 1] + 0.5 * t[(size_t) c] + 0.25 * t[(size_t) c + 1]; }
+            NodeFit found[kNodes]; int n = 0;
+            for (; n < kNodes; ++n)
+            {
+                int best = -1; double bv = 0.0;
+                for (int c = lo; c <= hi; ++c) if (std::abs (w[(size_t) c]) > std::abs (bv)) { bv = w[(size_t) c]; best = c; }
+                if (best < 0 || std::abs (bv) < 2.0) break;
+                const double half = std::abs (bv) * 0.5; int l = best, r = best;
+                while (l > lo && std::abs (w[(size_t) l - 1]) >= half && (w[(size_t) l - 1] > 0) == (bv > 0)) --l;
+                while (r < hi && std::abs (w[(size_t) r + 1]) >= half && (w[(size_t) r + 1] > 0) == (bv > 0)) ++r;
+                const double bwOct = std::max (0.3, (double) (r - l + 1) / 20.0);
+                const double q = std::clamp (1.4427 / bwOct, 0.4, 4.0);
+                const double f = sk::SpecAnalyser::colHz (best);
+                found[n] = { (float) f, (float) std::clamp (bv * (double) amount * 0.01, -12.0, 12.0), (float) q, true };
+                const Coef cf = peaking (48000.0, f, bv, q);
+                for (int c = 0; c < N; ++c) w[(size_t) c] -= magDb (cf, sk::SpecAnalyser::colHz (c), 48000.0);
+            }
+            std::sort (found, found + n, [] (const NodeFit& a, const NodeFit& b) { return a.f < b.f; });
+            static const float defF[kNodes] = { 90.0f, 250.0f, 1000.0f, 3500.0f, 7500.0f, 11000.0f };
+            for (int k = 0; k < kNodes; ++k) out.node[k] = k < n ? found[k] : NodeFit { defF[k], 0.0f, 1.0f, false };
+            out.used = n; out.hp = 20.0f;
+            // the compressor: if this sound is peakier than the reference, squash it toward the reference's crest; if it is flatter, leave it alone
+            const double d = (peakDb - rmsDb()) - (ref.peakDb - ref.rmsDb());
+            out.threshold = (float) std::clamp (rmsDb() - 2.0, -40.0, -6.0);
+            out.ratio = d > 9.0 ? 5.0f : d > 6.0 ? 3.5f : d > 3.0 ? 2.4f : d > 1.0 ? 1.6f : 1.2f;
             out.ok = true;
             return out;
         }

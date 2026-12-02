@@ -278,8 +278,8 @@ namespace rkn
             {
                 for (int ch = 0; ch < 2; ++ch)
                 {
-                    hp[(size_t) ch].c = v[pHP] > 21.0f ? highpass (sr, v[pHP]) : Coef {};
-                    lp[(size_t) ch].c = v[pLP] < 19990.0f ? lowpass (sr, v[pLP]) : Coef {};
+                    hp[(size_t) ch].c = v[pHP] > 21.0f ? highpass (sr, v[pHP], 0.7071 + 0.07 * v[pHPRes]) : Coef {};
+                    lp[(size_t) ch].c = v[pLP] < 19990.0f ? lowpass (sr, v[pLP], 0.7071 + 0.07 * v[pLPRes]) : Coef {};
                     scHp[(size_t) ch].c = highpass (sr, std::max (20.0, (double) v[pScHP]));
                 }
                 dirty = false;

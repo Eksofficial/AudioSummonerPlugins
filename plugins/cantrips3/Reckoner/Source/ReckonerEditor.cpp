@@ -262,13 +262,30 @@ void ReckonerConsole::typeMenu (int n)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (specScreen), [this, n] (int r) { if (r > 0) { typed.setParamFromUi (pType (n), (float) (r - 1)); repaint(); } });
 }
 
+// Match mode: LEARN analyses the reference (press, play it, press again to store it); MATCH listens to another sound and sets the nodes and the compressor to make it sound like the reference
+void ReckonerConsole::matchPress()
+{
+    if (typed.getParam (pLearnMode) < 1.5f) { learnNote = "Set the mode to MATCH first."; return; }
+    if (! haveRef) { learnNote = "Analyse a reference first: LEARN, play it, press STORE."; return; }
+    if (! learning) { learner.reset(); learning = true; matching = true; learnNote = ""; return; }
+    learnPress();
+}
+
 void ReckonerConsole::learnPress()
 {
-    if (! learning) { learner.reset(); learning = true; learnNote = ""; return; }
+    const bool matchMode = typed.getParam (pLearnMode) > 1.5f;
+    if (! learning) { learner.reset(); learning = true; matching = false; learnNote = ""; return; }
     learning = false;
-    if (! learner.ready()) { learnNote = "Nothing heard. Play a sound, then press APPLY."; return; }
-    const bool copy = typed.getParam (pLearnMode) > 0.5f;
-    const auto fit = learner.fit (copy, typed.getParam (pLearnAmt));
+    if (! learner.ready()) { learnNote = "Nothing heard. Play a sound, then press the key again."; return; }
+    if (matchMode && ! matching)
+    {   // the reference is stored: nothing changes yet
+        reference = learner; haveRef = true;
+        learnNote = "Reference stored (" + juce::String (learner.heard(), 1) + " s). Now play another sound and press MATCH.";
+        return;
+    }
+    const bool copy = typed.getParam (pLearnMode) > 0.5f && ! matchMode;
+    const auto fit = matchMode ? learner.fitMatch (reference, typed.getParam (pLearnAmt)) : learner.fit (copy, typed.getParam (pLearnAmt));
+    matching = false;
     if (! fit.ok) { learnNote = "Could not learn that."; return; }
     for (int i = 0; i < kNumParams; ++i) undoSnap[(size_t) i] = typed.getParam (i);
     haveUndo = true;
@@ -301,7 +318,7 @@ void ReckonerConsole::drawLearn (juce::Graphics& g, juce::Rectangle<float> r)
     g.drawText (juce::String (">> LEARN . ") + (copy ? "COPY" : "FIX"), r.withHeight (20.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
     g.setFont (mono (9.0f, false));
     juce::String t;
-    if (learning) t = "LISTENING  " + juce::String (learner.heard(), 1) + " S.  PLAY THE SOUND, THEN PRESS APPLY.";
+    if (learning) t = "LISTENING  " + juce::String (learner.heard(), 1) + (matching ? " S.  PLAY THE SOUND, THEN PRESS APPLY." : (typed.getParam (pLearnMode) > 1.5f ? " S.  PLAY THE REFERENCE, THEN PRESS STORE." : " S.  PLAY THE SOUND, THEN PRESS APPLY."));
     else if (learnNote.isNotEmpty()) t = learnNote.toUpperCase();
     else t = copy ? "PLAY A SOUND, THEN APPLY: THE NODES GIVE OTHER SOUNDS ITS CHARACTER." : "PLAY A SOUND, THEN APPLY: THE NODES AND THE COMPRESSOR ARE PLACED FOR IT.";
     g.setColour (learning ? lit : kTextDim);
@@ -331,7 +348,7 @@ void ReckonerConsole::tick()
         if (c.first->text != t) { c.first->text = t; c.first->repaint(); }
     }
     learnScreen->repaint();
-    if (learnKey != nullptr) learnKey->text = learning ? "APPLY" : "LEARN";
+    if (learnKey != nullptr) learnKey->text = learning ? (typed.getParam (pLearnMode) > 1.5f && ! matching ? "STORE" : "APPLY") : (typed.getParam (pLearnMode) > 1.5f ? "ANALYSE" : "LEARN");
     for (int n = 0; n < kNodes; ++n)
     {
         const int ty = juce::roundToInt (typed.getParam (pType (n)));
@@ -388,9 +405,10 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     dial (pCarveSlot, "Channel", { 562, 608, 64, 80 }); dial (pCarveDepth, "Depth", { 626, 608, 64, 80 });
     // learn
     dial (pLearnAmt, "Amount", { 700, 608, 64, 80 });
-    choiceKeys (pLearnMode, { "FIX", "COPY" }, { 770, 616, 60, 26 }, 0, 32, 9.5f);
-    learnKey = key ("LEARN", { 596, 326, 136, 22 }, 10.0f, [this] { return learning; }, [this] { learnPress(); }, "Press LEARN, play a sound, press APPLY: Reckoner listens and places the six nodes and the compressor for it. Fix evens out what is off in it; Copy gives its character to other sounds.");
-    key ("UNDO", { 736, 326, 136, 22 }, 10.0f, [] { return false; }, [this] { learnUndo(); }, "Put the nodes and the compressor back as they were before the last Learn.");
+    choiceKeys (pLearnMode, { "FIX", "COPY", "MATCH" }, { 760, 616, 112, 26 }, 0, 36, 9.0f);
+    learnKey = key ("LEARN", { 596, 326, 88, 22 }, 10.0f, [this] { return learning; }, [this] { learnPress(); }, "Press LEARN, play a sound, press APPLY: Reckoner listens and places the six nodes and the compressor for it. Fix evens out what is off in it; Copy gives its character to other sounds.");
+    key ("MATCH", { 690, 326, 88, 22 }, 10.0f, [this] { return learning && matching; }, [this] { matchPress(); }, "Match mode: after you have analysed a reference, press MATCH, play another sound, press APPLY: Reckoner EQs and compresses it to sound like the reference.");
+    key ("UNDO", { 784, 326, 88, 22 }, 10.0f, [] { return false; }, [this] { learnUndo(); }, "Put the nodes and the compressor back as they were before the last Learn.");
     selectNode (sel);
 
     //==========================================================================
@@ -432,11 +450,12 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     }
     // dynamic, and Gale (from Aeolus)
     dial (pDynAtk, "Attack", { 28, 510, 100, 94 }); dial (pDynRel, "Release", { 132, 510, 100, 94 });
+    dial (pHPRes, "HP resonance", { 676, 510, 100, 94 }); dial (pLPRes, "LP resonance", { 776, 510, 100, 94 });
     dial (pGale, "Gale", { 250, 510, 100, 94 }); dial (pCalmAt, "Calm level", { 354, 510, 100, 94 });
     dial (pGaleAt, "Gale level", { 458, 510, 100, 94 }); dial (pGust, "Gust", { 562, 510, 100, 94 });
     for (int k = 0; k < kNodes; ++k) dial (pGaleG0 + k, juce::String ("Gale ") + juce::String (k + 1), { 28 + 104 * k, 606, 100, 94 });
     {
-        auto* n = screen ({ 676, 510, 196, 190 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("A node with a Dynamic amount moves when its band gets loud. Gale (from Aeolus) moves the whole EQ from its Calm curve (the node gains on page 1) to its Gale curve (the six Gale gains) as the sound gets loud, between Calm and Gale level; Gust is how slowly. Gale 0 is off.\n\nOn 5.1 or 7.1 every pair has its own EQ and compressor (page 2: THE CHANNELS).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 16); }); (void) n;
+        auto* n = screen ({ 676, 612, 196, 88 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("A node with a Dynamic amount moves when its band gets loud. Gale (from Aeolus) moves the whole EQ from its Calm curve (the node gains on page 1) to its Gale curve (the six Gale gains) as the sound gets loud, between Calm and Gale level; Gust is how slowly. Gale 0 is off.\n\nOn 5.1 or 7.1 every pair has its own EQ and compressor (page 2: THE CHANNELS).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 16); }); (void) n;
     }
     beginPage (0);
 }

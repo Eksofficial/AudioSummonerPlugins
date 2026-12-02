@@ -30,5 +30,25 @@ int main()
     const Fit half = L.fit (false, 50.0f);
     check (near (half, 3000, 0.25).g > pk.g * 0.7 && near (half, 3000, 0.25).g < pk.g * 0.3, "Amount 50 % moves half as far");
     check (fx.threshold < -6.0 && fx.ratio >= 1.6f, "the compressor is placed from the level");
+    // MATCH: a flat sound is fitted to a reference with a 3 kHz presence peak and a 120 Hz hump: the fit boosts 3 kHz and 120 Hz and nothing else
+    {
+        std::array<float, Learner::N> ref {}, flat {};
+        for (int c = 0; c < Learner::N; ++c)
+        {
+            const double f = sk::SpecAnalyser::colHz (c);
+            flat[(size_t) c] = -30.0f;
+            ref[(size_t) c] = (float) (-30.0 + 8.0 * std::exp (-std::pow (std::log2 (f / 3000.0) / 0.5, 2.0)) + 6.0 * std::exp (-std::pow (std::log2 (f / 120.0) / 0.5, 2.0)));
+        }
+        Learner R, S; for (int i = 0; i < 40; ++i) { R.feed (ref, 0.1f, 0.05); S.feed (flat, 0.1f, 0.05); }
+        const Fit m = S.fitMatch (R, 100.0f);
+        auto near2 = [&] (double hz, double tol) { NodeFit b {}; for (auto& n : m.node) if (n.used && std::abs (std::log2 (n.f / hz)) < tol && (! b.used || n.g > b.g)) b = n; return b; };
+        const NodeFit a = near2 (3000, 0.3), b = near2 (120, 0.3);
+        check (m.ok && a.used && a.g > 4.0, "Match: a lift at 3 kHz toward the reference");
+        check (b.used && b.g > 3.0, "Match: a lift at 120 Hz toward the reference");
+        int stray = 0; for (auto& n : m.node) if (n.used && std::abs (n.g) > 2.0f && std::abs (std::log2 (n.f / 3000.0)) > 0.4 && std::abs (std::log2 (n.f / 120.0)) > 0.4) ++stray;
+        check (stray == 0, "Match: no moves where the two sounds already agree");
+        const Fit same = R.fitMatch (R, 100.0f); int moved = 0; for (auto& n : same.node) if (n.used) ++moved;
+        check (moved == 0, "Match: a sound against itself changes nothing");
+    }
     std::printf("%d failed\n", fails); return fails ? 1 : 0;
 }
