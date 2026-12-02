@@ -1,0 +1,25 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "AnvilDsp.h"
+
+struct AnvilTraits
+{
+    using Dsp  = anv::Dsp;
+    using View = anv::Dsp::View;
+    static constexpr bool kSnapToggles = true;     // toggles hold 0 or 1 (a host writing 0.26 no longer breaks a state restore; see SkProcessor.h)
+    static constexpr bool kSanitizeInput = true;   // a NaN or infinite input sample counts as silence; the engine restarts if its output goes non-finite
+    static constexpr sk::lic::Product product = sk::lic::anvil;      // paid, 25 USD
+    static constexpr int kNumParams = anv::kNumParams;
+    static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;            // Summoner Link: Puppeteer can drive the attacks, sustains and drives
+    static constexpr int kCeilingParam = anv::pCeiling;
+    static const sk::ParamInfo* params() { return anv::kParams; }
+    static const std::vector<sk::Preset>& presets() { return anv::presets(); }
+    static const char* name() { return "Anvil"; }
+    static double tailSeconds() { return 0.1; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return anv::help (i); }
+};
+
+using AnvilProcessor = sk::SkProcessor<AnvilTraits>;

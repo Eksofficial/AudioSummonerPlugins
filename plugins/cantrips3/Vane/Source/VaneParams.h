@@ -25,6 +25,7 @@ namespace vne
         pPath, pPhaseSpread, pSmooth, pResoFB, pLinkPairs, pLfeFollow, pLfeMute,       // page 2
         pFolAmt, pFolAtk, pFolRel, pFolWho,
         pSolo0, pSolo1, pSolo2, pSolo3, pSolo4, pSolo5, pSolo6, pSolo7,
+        pStereo,                                                                         // Stereo First
         kNumParams
     };
 
@@ -67,6 +68,7 @@ namespace vne
         sk::choice ("folwho",    "Follow Moves",  kWhoNames, 0),
         sk::toggle ("solo0", "Solo Left", false), sk::toggle ("solo1", "Solo Right", false), sk::toggle ("solo2", "Solo Centre", false), sk::toggle ("solo3", "Solo LFE", false),
         sk::toggle ("solo4", "Solo Surround L", false), sk::toggle ("solo5", "Solo Surround R", false), sk::toggle ("solo6", "Solo Rear L", false), sk::toggle ("solo7", "Solo Rear R", false),
+        sk::toggle ("stereo",    "Stereo First",  false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -97,6 +99,24 @@ namespace vne
             { "Heard Through Wall", { { pCut, 450 }, { pReso, 12 }, { pFrontBack, 0.5f }, { pLeftRight, 1.5f } } },
             { "Bright Front, Dull Back", { { pCut, 7000 }, { pReso, 20 }, { pFrontBack, -3.0f }, { pS2, 0.5f } } },
             { "Filtered LFE",      { { pCut, 140 }, { pReso, 25 }, { pLfe, 1 }, { pS3, 0 } } },
+            { "Stereo Tilt",       { { pStereo, 1 }, { pCut, 2400 }, { pReso, 30 }, { pLeftRight, 1.5f } } },
+            { "Stereo Auto-Pan Filter", { { pStereo, 1 }, { pCut, 1400 }, { pReso, 50 }, { pOrbit, 2.0f }, { pRate, 24 }, { pPath, 0 } } },
+            { "Stereo Ping-Pong Wah", { { pStereo, 1 }, { pMode, 2 }, { pCut, 1000 }, { pReso, 65 }, { pOrbit, 2.5f }, { pRate, 40 }, { pPath, 2 } } },
+            { "Stereo Slow Breath", { { pStereo, 1 }, { pCut, 2200 }, { pReso, 25 }, { pOrbit, 1.5f }, { pSync, 1 }, { pDiv, 2 }, { pPath, 2 }, { pSmooth, 60 } } },
+            { "Stereo Phase Wide", { { pStereo, 1 }, { pCut, 1600 }, { pReso, 45 }, { pPhase, 90 }, { pPhaseSpread, 60 }, { pOrbit, 1.5f }, { pRate, 10 } } },
+            { "Stereo Dull Right",  { { pStereo, 1 }, { pCut, 6000 }, { pReso, 15 }, { pS1, -2.0f } } },
+            { "Stereo Envelope Wah", { { pStereo, 1 }, { pMode, 2 }, { pCut, 500 }, { pReso, 70 }, { pFolAmt, 3.0f }, { pFolAtk, 5 }, { pFolRel, 180 }, { pLeftRight, 0.6f } } },
+            { "Linked Pairs Orbit", { { pCut, 1600 }, { pReso, 40 }, { pOrbit, 2.5f }, { pRate, 12 }, { pLinkPairs, 1 } } },
+            { "Figure 8 Room", { { pCut, 1400 }, { pReso, 45 }, { pPath, 1 }, { pOrbit, 3.0f }, { pRate, 10 } } },
+            { "Ping-Pong Room", { { pCut, 1500 }, { pReso, 40 }, { pPath, 2 }, { pOrbit, 2.5f }, { pRate, 18 } } },
+            { "Wandering Filter", { { pCut, 1300 }, { pReso, 50 }, { pPath, 3 }, { pOrbit, 2.0f }, { pRate, 20 }, { pSmooth, 80 } } },
+            { "Twisted Orbit", { { pCut, 1500 }, { pReso, 45 }, { pOrbit, 2.5f }, { pRate, 10 }, { pPhaseSpread, 70 } } },
+            { "Rear Opens on Hits", { { pCut, 900 }, { pReso, 35 }, { pFolAmt, 2.5f }, { pFolWho, 1 }, { pFolAtk, 10 }, { pFolRel, 400 } } },
+            { "Brightness Ducks", { { pCut, 5000 }, { pReso, 20 }, { pFolAmt, -2.5f }, { pFolAtk, 5 }, { pFolRel, 300 } } },
+            { "LFE Follows the Room", { { pCut, 400 }, { pReso, 30 }, { pLfe, 1 }, { pLfeFollow, 1 }, { pOrbit, 2.0f }, { pRate, 12 } } },
+            { "Resonant Rears", { { pCut, 1200 }, { pReso, 40 }, { pResoFB, 70 }, { pFrontBack, 1.5f } } },
+            { "Slow Glide Filter", { { pCut, 1800 }, { pReso, 35 }, { pOrbit, 1.5f }, { pRate, 6 }, { pSmooth, 250 } } },
+            { "Band-Pass No LFE", { { pMode, 2 }, { pCut, 1000 }, { pReso, 45 }, { pLfeMute, 1 }, { pFrontBack, 1.0f } } },
         };
         return p;
     }
@@ -133,6 +153,7 @@ namespace vne
             case pFolAmt:    return "How far the level of the input moves the cutoffs, in octaves, at full level (negative closes them).";
             case pFolAtk: case pFolRel: return "How fast the follower rises and falls with the input.";
             case pFolWho:    return "Which speakers the follower moves: all, the rear ones only, or the front ones only.";
+            case pStereo:    return "Treats the track as a stereo pair first: the filter has a left and a right side only. Left / Right, the Left and Right dials and the Orbit work on those two sides (the Orbit becomes a stereo sweep, left against right), Front / Back is ignored, and on a 5.1 or 7.1 track the other speakers copy the side they are on (the centre takes the average).";
             case pSolo0: case pSolo1: case pSolo2: case pSolo3: case pSolo4: case pSolo5: case pSolo6: case pSolo7: return "Listen to this speaker alone. With any speaker soloed, the others are silent.";
             default:         return "";
         }

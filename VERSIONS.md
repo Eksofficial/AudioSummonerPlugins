@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.10.0 |
+| | | Temper | 2.11.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,11 +88,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.8.0 |
-| | | Vane | 1.4.0 |
-| | | Chantry | 1.7.0 |
-| | | Reckoner | 1.4.0 |
-| | | Nimbus | 1.1.0 |
+| | | Prism | 2.9.0 |
+| | | Vane | 1.5.0 |
+| | | Chantry | 1.8.0 |
+| | | Reckoner | 1.5.0 |
+| | | Nimbus | 1.2.0 |
+| | | Anvil | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
@@ -105,6 +106,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Anvil 1.0.0, Temper 2.11.0, Prism 2.9.0, Vane 1.5.0, Chantry 1.8.0, Reckoner 1.5.0, Nimbus 1.2.0: a transient shaper, Stereo First, Chantry's left side, presets for page 2 (2026-12-02; tested offline on synthetic sound, windows drawn on Linux; not heard)
+- **Anvil 1.0.0 (new, `cantrips3`, paid, licence product 60: make keys with `tools/keygen.py`):** a multiband transient shaper with a saturator in every band. Four bands (three Linkwitz-Riley crossovers that add back flat), Attack and Sustain per band found as the fast level running ahead of the slow one (no threshold; Floor keeps Sustain from lifting the noise), Drive with Tape / Tube / Diode / Fold (oversampled 2x on the distortion's own part, so Drive 0 is bit for bit clean), Level, Hit Sat (the drive bites on the hit or on the tail), saturator before or after the shaper, solo / mute / depth per band, Linked / Dual / Mid-Side, 5.1 and 7.1 (Centre and Rear amounts, optional LFE), Delta Listen, a look-ahead limiter; 30 presets. Latency 7 samples plus 1.5 ms. Engine 27 checks (ASan clean); window drawn on Linux, both pages. Not heard; every time constant and drive curve is a first guess.
+- **Vane 1.5.0:** Stereo First (page 2): the filter has a left and a right side only; Front / Back is ignored, the Orbit is a stereo sweep, the surrounds copy their side, the centre takes the average (7 new presets; 20 checks).
+- **Chantry 1.8.0:** the left side was heavier: the single line heard only the left input, the lines leaned left, and lines faded in one by one. A stereo room is now mirrored (lines in left / right pairs that fade in together, a lone line in the middle that hears both inputs). Mono in is within 0.5 dB left to right at every Density (was 1.7 dB); left-only and right-only now mirror each other. I could not reproduce a large drop on synthetic noise, so a bigger one in a real session may have another cause: send the settings. 3 new checks; 14 new presets for page 2.
+- **Prism 2.9.0, Reckoner 1.5.0, Temper 2.11.0, Nimbus 1.2.0:** new presets that use page 2 (12, 10, 8 and 13).
 
 ### Upmix71 1.11.1: the speaker field no longer crowds the edges (2026-12-02; drawn nowhere yet, JUCE side not compiled)
 - The room is a little flatter (Ry 86 to 78, centre 2 px up) so the top speaker's ring clears the MODE / SOURCE button row and the bottom speakers' rings clear the "Click speakers" caption; the LFE sits 4 px lower. No sound change.

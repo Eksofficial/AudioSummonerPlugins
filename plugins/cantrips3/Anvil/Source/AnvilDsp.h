@@ -1,0 +1,296 @@
+#pragma once
+
+// Anvil DSP (plain C++, no JUCE): a multiband transient shaper with a saturator in every band.
+//
+// The sound is split into four bands by three Linkwitz-Riley (24 dB per octave) crossovers; the bands add back flat (the two outer branches carry the
+// all-pass of the crossover they do not cross). In every band and every channel two followers run on the band's level: a fast one and a slow one. The
+// attack is the fast level running ahead of the slow one (in dB), so there is no threshold. A band's gain, in dB, is
+//     Attack x Range x attack            (the hit)   +   Sustain x Range x (1 - attack) x presence      (the body: not while it is below Floor)
+// and a slow smoothing keeps it clean. The gains of the channels are averaged (Linked), kept apart (Dual) or taken on the middle and the sides.
+// The saturator (Tape, Tube, Diode, Fold) runs on the band either before or after the shaper; its drive can follow the hit (Hit Sat). Oversampling is
+// done on the distortion's own part only: out = delayed band + the saturation's residue (what the saturator adds), so with Drive 0 the band passes
+// bit for bit (a fixed delay of 7 samples). Then Mix, Delta, Output and a look-ahead limiter on every pair.
+// processMulti: in = 8 slots (L R C LFE Ls Rs Lsr Rsr), numIn = 1, 2, 6 or 8; out = the same slots.
+
+#include "SkDsp.h"
+#include "SkSpatial.h"
+#include "AnvilParams.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+
+namespace anv
+{
+    class Dsp
+    {
+    public:
+        enum Command { cmdNone = 0 };
+        static constexpr int kDelay = 7;                           // samples: the oversampler's round trip
+        struct View
+        {
+            std::array<float, 4> gainDb {}, hit {}, drive {}, level {};   // per band: the gain it has now (dB), how much of an attack it is in (0..1), the drive now (0..1), its peak
+            int slots = 2;
+            float inLevel = 0.0f, outLevel = 0.0f;
+            float x[3] = { 150.0f, 900.0f, 4500.0f };
+        };
+
+        void prepare (double sampleRate)
+        {
+            sr = sampleRate;
+            for (auto& l : lim) l.prepare (sr, 1.5, 80.0, true);
+            for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
+            double s = 0.0;
+            for (int k = 0; k < kTaps; ++k)                         // a halfband low-pass for the 2x stage: Blackman-windowed sinc, summed to 1
+            {
+                const double n = (double) (k - kTaps / 2), x = n * 0.5 * 3.14159265358979323846;
+                const double w = 0.42 - 0.5 * std::cos (6.283185307179586 * k / (kTaps - 1)) + 0.08 * std::cos (12.566370614359172 * k / (kTaps - 1));
+                coef[k] = (n == 0.0 ? 0.5 : 0.5 * std::sin (x) / x) * w; s += coef[k];
+            }
+            for (auto& c : coef) c /= s;
+            cached = false; snapped = false;
+            reset();
+        }
+        void reset()
+        {
+            for (auto& c : ch) c = Chan();
+            for (auto& l : lim) l.reset();
+            setupCrossovers();
+            inPk = outPk = 0.0; tick = 0;
+        }
+        void regenerate (unsigned int) {}
+        void setOutput (sk::OutMode, double) {}
+        void command (int) {}
+        void setTransport (double, double, bool) {}
+        int getLatencySamples() const { return kDelay + lim[0].latency(); }
+        int maxLatencySamples() const { return getLatencySamples(); }
+
+        void setParams (const float* v)
+        {
+            if (cached && std::memcmp (v, last, sizeof last) == 0) return;
+            std::memcpy (last, v, sizeof last); cached = true;
+            for (int i = 0; i < 4; ++i)
+            {
+                atk[i] = v[pAtk0 + i] * 0.01; sus[i] = v[pSus0 + i] * 0.01; drv[i] = v[pDrv0 + i] * 0.01; lvl[i] = sk::dbToLin (v[pLvl0 + i]);
+                type[i] = std::clamp ((int) (v[pType0 + i] + 0.5f), 0, 3); depth[i] = v[pDepth0 + i] * 0.01;
+                muted[i] = v[pMute0 + i] > 0.5f; solo[i] = v[pSolo0 + i] > 0.5f;
+            }
+            anySolo = solo[0] || solo[1] || solo[2] || solo[3];
+            x1 = v[pX1]; x2 = std::max ((double) v[pX2], x1 * 1.25); x3 = std::max ((double) v[pX3], x2 * 1.25);
+            speed = std::pow (2.0, (50.0 - v[pSpeed]) / 25.0);
+            mix = v[pMix] * 0.01; outG = sk::dbToLin (v[pOutput]);
+            satAfter = v[pSatPos] > 0.5f; hitSat = v[pHitSat] * 0.01; satMix = v[pSatMix] * 0.01; over = v[pOver] > 0.5f;
+            range = v[pRange]; floorDb = v[pFloor]; fastMs = v[pFast]; slowMs = v[pSlow];
+            stMode = std::clamp ((int) (v[pStMode] + 0.5f), 0, 2);
+            centreAmt = v[pCentre] * 0.01; rearAmt = v[pRear] * 0.01; lfeOn = v[pLfe] > 0.5f; delta = v[pDelta] > 0.5f;
+            for (auto& l : lim) l.setCeiling (sk::dbToLin (v[pCeiling]));
+            setupCrossovers();
+            static const double bs[4] = { 4.0, 2.0, 1.0, 0.6 };      // the lows need longer followers (a bass cycle is long)
+            for (int i = 0; i < 4; ++i)
+            {
+                const double s = bs[i] * speed;
+                fA[i] = sk::timeCoef (fastMs * 0.001 * s, sr); fR[i] = sk::timeCoef (std::max (5.0, fastMs * 6.0) * 0.001 * s, sr);
+                sA[i] = sk::timeCoef (slowMs * 0.001 * s, sr); sR[i] = sk::timeCoef (slowMs * 3.0 * 0.001 * s, sr);
+                gK[i] = sk::timeCoef (0.002 * s, sr);
+            }
+            hitK = sk::timeCoef (0.002, sr);
+        }
+
+        void fillView (View& v) const
+        {
+            for (int i = 0; i < 4; ++i) { v.gainDb[(size_t) i] = (float) vGain[i]; v.hit[(size_t) i] = (float) vHit[i]; v.drive[(size_t) i] = (float) vDrive[i]; v.level[(size_t) i] = (float) std::min (1.0, vLvl[i]); }
+            v.slots = slotsUsed; v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk);
+            v.x[0] = (float) x1; v.x[1] = (float) x2; v.x[2] = (float) x3;
+        }
+
+        void processMulti (const double* in, int numIn, double* out)
+        {
+            const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
+            slotsUsed = n;
+            double x[8] = {}, dry[8] = {};
+            double ip = 0.0;
+            for (int c = 0; c < n; ++c) { x[c] = std::isfinite (in[c]) ? in[c] : 0.0; ip = std::max (ip, std::abs (x[c])); }
+            const bool ms = stMode == 2 && n >= 2;
+            if (ms) { const double m = 0.5 * (x[0] + x[1]), s = 0.5 * (x[0] - x[1]); x[0] = m; x[1] = s; }
+            // the dry sound, delayed to line up with the bands
+            for (int c = 0; c < n; ++c) { Chan& h = ch[(size_t) c]; h.dry[h.dp] = x[c]; dry[c] = h.dry[(h.dp + 8 - kDelay) & 7]; h.dp = (h.dp + 1) & 7; }
+            // which channels are shaped, and by how much
+            double amt[8]; bool act[8];
+            for (int c = 0; c < n; ++c)
+            {
+                act[c] = c != 3 || lfeOn;
+                amt[c] = c == 2 ? centreAmt : (c >= 4 ? rearAmt : 1.0);
+            }
+            // 1. split; 2. each band's followers and gain; 3. saturate; 4. sum
+            double band[8][4]; double gTgt[4][8]; double hitNow[4][8]; double sumG[4] = {}; int nAct = 0;
+            for (int c = 0; c < n; ++c)
+            {
+                if (! act[c]) continue;
+                ++nAct; split (ch[(size_t) c], x[c], band[c]);
+                for (int i = 0; i < 4; ++i)
+                {
+                    Chan::Band& b = ch[(size_t) c].b[i];
+                    const double a = std::abs (band[c][i]);
+                    b.f = a > b.f ? fA[i] * b.f + (1.0 - fA[i]) * a : fR[i] * b.f + (1.0 - fR[i]) * a;
+                    b.s = a > b.s ? sA[i] * b.s + (1.0 - sA[i]) * a : sR[i] * b.s + (1.0 - sR[i]) * a;
+                    const double d = 20.0 * std::log10 ((b.f + 1.0e-9) / (b.s + 1.0e-9));          // dB: positive while a hit is coming in
+                    const double t = std::clamp (d / 8.0, 0.0, 1.0), tr = t * t * (3.0 - 2.0 * t);
+                    const double sDb = 20.0 * std::log10 (b.s + 1.0e-9), pres = std::clamp ((sDb - floorDb) / 12.0, 0.0, 1.0);
+                    gTgt[i][c] = (atk[i] * range * tr + sus[i] * range * (1.0 - tr) * pres) * depth[i];
+                    hitNow[i][c] = tr; sumG[i] += gTgt[i][c];
+                }
+            }
+            const double link = stMode == 0 ? 1.0 : 0.0;
+            double wet[8] = {};
+            double vg[4] = {}, vh[4] = {}, vd[4] = {}, vl[4] = {};
+            for (int c = 0; c < n; ++c)
+            {
+                if (! act[c]) { wet[c] = dry[c]; continue; }
+                double acc = 0.0;
+                for (int i = 0; i < 4; ++i)
+                {
+                    Chan::Band& b = ch[(size_t) c].b[i];
+                    const double mean = nAct > 0 ? sumG[i] / nAct : 0.0;
+                    const double g = (gTgt[i][c] * (1.0 - link) + mean * link) * amt[c];
+                    b.g = g + gK[i] * (b.g - g);
+                    b.tr = hitNow[i][c] + hitK * (b.tr - hitNow[i][c]);
+                    const double lin = sk::dbToLin (b.g);
+                    // the drive, following the hit if asked
+                    const double k = 1.0 + hitSat * (2.0 * b.tr - 1.0);
+                    const double dEff = std::clamp (drv[i] * depth[i] * amt[c] * k, 0.0, 1.5);
+                    double y;
+                    if (satAfter) y = saturate (ch[(size_t) c], i, band[c][i] * lin, dEff);
+                    else          y = saturate (ch[(size_t) c], i, band[c][i], dEff) * lin;
+                    y *= lvl[i];
+                    const bool audible = anySolo ? solo[i] : ! muted[i];
+                    if (audible) acc += y;
+                    vg[i] += b.g; vh[i] += b.tr; vd[i] += dEff; vl[i] = std::max (vl[i], std::abs (y));
+                }
+                wet[c] = acc;
+            }
+            for (int i = 0; i < 4; ++i)
+            {
+                const double d = nAct > 0 ? 1.0 / nAct : 0.0;
+                vGain[i] = vg[i] * d; vHit[i] = vh[i] * d; vDrive[i] = std::min (1.0, vd[i] * d); vLvl[i] = std::max (vLvl[i] * 0.9997, vl[i]);
+            }
+            double o[8] = {};
+            for (int c = 0; c < n; ++c)
+            {
+                double s = delta ? wet[c] - dry[c] : dry[c] * (1.0 - mix) + wet[c] * mix;
+                o[c] = s;
+            }
+            if (ms) { const double m = o[0], s = o[1]; o[0] = m + s; o[1] = m - s; }
+            for (int c = 0; c < n; ++c) o[c] *= outG;
+            for (int pr = 0; pr < 4; ++pr) lim[(size_t) pr].process (o[pr * 2], o[pr * 2 + 1], o[pr * 2], o[pr * 2 + 1]);
+            double op = 0.0;
+            for (int k = 0; k < 8; ++k) { out[k] = k < n ? o[k] : 0.0; op = std::max (op, std::abs (out[k])); }
+            if (! std::isfinite (op)) { for (int k = 0; k < 8; ++k) out[k] = 0.0; reset(); }
+            inPk = std::max (inPk * 0.9997, ip); outPk = std::max (outPk * 0.9997, op);
+        }
+        void process (double inL, double inR, double* out) { const double i2[2] = { inL, inR }; processMulti (i2, 2, out); }
+
+        // the gain a band has in dB for the first channel (tests, window)
+        double bandGain (int i) const { return vGain[i]; }
+
+    private:
+        static constexpr int kTaps = 15;
+        struct Chan
+        {
+            struct Band { double f = 0.0, s = 0.0, g = 0.0, tr = 0.0, dc = 0.0, dcPrev = 0.0, hu[kTaps] = {}, hd[kTaps] = {}; int pu = 0, pd = 0; };
+            sk::Biquad lp2[2], hp2[2], lp1[2], hp1[2], lp3[2], hp3[2], ap1, ap3;
+            Band b[4]; double dry[8] = {}; int dp = 0;
+            double sig[8][4] = {}; double dl[4][8] = {}; int dlp[4] = {};
+        };
+        static double allpassCoef (sk::Biquad& q, double sr, double f)
+        {
+            const double w0 = 6.283185307179586 * std::clamp (f, 10.0, sr * 0.47) / sr, al = std::sin (w0) / (2.0 * 0.70710678), cs = std::cos (w0), a0 = 1.0 + al;
+            q.b0 = (1.0 - al) / a0; q.b1 = -2.0 * cs / a0; q.b2 = (1.0 + al) / a0; q.a1 = -2.0 * cs / a0; q.a2 = (1.0 - al) / a0; return 0.0;
+        }
+        void setupCrossovers()
+        {
+            for (auto& c : ch)
+            {
+                for (int k = 0; k < 2; ++k)
+                {
+                    c.lp2[k].lowpass (sr, x2); c.hp2[k].highpass (sr, x2);
+                    c.lp1[k].lowpass (sr, x1); c.hp1[k].highpass (sr, x1);
+                    c.lp3[k].lowpass (sr, x3); c.hp3[k].highpass (sr, x3);
+                }
+                allpassCoef (c.ap1, sr, x1); allpassCoef (c.ap3, sr, x3);
+            }
+        }
+        static void split (Chan& c, double x, double* b)
+        {
+            double lo = x, hi = x;
+            for (int k = 0; k < 2; ++k) { lo = c.lp2[k].process (lo); hi = c.hp2[k].process (hi); }
+            lo = c.ap3.process (lo); hi = c.ap1.process (hi);
+            double l0 = lo, l1 = lo, h2 = hi, h3 = hi;
+            for (int k = 0; k < 2; ++k) { l0 = c.lp1[k].process (l0); l1 = c.hp1[k].process (l1); h2 = c.lp3[k].process (h2); h3 = c.hp3[k].process (h3); }
+            b[0] = l0; b[1] = l1; b[2] = h2; b[3] = h3;
+        }
+        // the saturators: the shape of a signal already multiplied by the drive's gain
+        static double shape (int type, double u)
+        {
+            switch (type)
+            {
+                case 1:  return std::tanh (u + 0.3) - 0.2913126;                                   // Tube: biased, so even harmonics (the DC is taken out later)
+                case 2:  return u >= 0.0 ? 1.0 - std::exp (-u) : -0.75 * (1.0 - std::exp (1.6 * u));   // Diode: a hard side and a soft side
+                case 3:  return std::sin (u * 1.5707963267948966);                                 // Fold: the wave turns back on itself
+                default: return std::tanh (u);                                                      // Tape
+            }
+        }
+        // the band after saturation: the band, delayed by kDelay, plus what the saturator adds (oversampled when asked)
+        double saturate (Chan& c, int i, double x, double d)
+        {
+            Chan::Band& b = c.b[i];
+            // the delay of the clean signal (same for every path)
+            c.dl[i][c.dlp[i]] = x; const double xd = c.dl[i][(c.dlp[i] + 8 - kDelay) & 7]; c.dlp[i] = (c.dlp[i] + 1) & 7;
+            // keep the oversampler's history moving
+            b.hu[b.pu] = x; b.hu[(b.pu + 1) % kTaps] = 0.0;                                         // two slots per sample: the sample, then a zero
+            const int p0 = b.pu; b.pu = (b.pu + 2) % kTaps;
+            if (d < 1.0e-4 || satMix < 1.0e-4)
+            {
+                b.dc = 0.0; b.hd[b.pd] = 0.0; b.hd[(b.pd + 1) % kTaps] = 0.0; b.pd = (b.pd + 2) % kTaps;
+                return xd;
+            }
+            const double g = sk::dbToLin (36.0 * d);                                                // 0 to 36 dB of drive (54 dB at the top of the Hit Sat range)
+            // the make-up: a -12 dBFS sine keeps its level (the lopsided shapes are weighed by both of their halves)
+            const double ref = g * 0.25;
+            const double comp = type[i] == 3 ? 0.63662 * std::pow (g, -0.37) : 0.25 / std::max (0.1, 0.5 * (std::abs (shape (type[i], ref)) + std::abs (shape (type[i], -ref))));
+            double r0, r1;
+            if (over)
+            {
+                // up: the sample, then a zero, through the halfband (x2 for the zero stuffing)
+                double u0 = 0.0, u1 = 0.0;
+                {
+                    // history is a ring: hu[(p0 + 1 - k) mod] is the newest slot at tap 0 for the first output, and one slot later for the second
+                    for (int k = 0; k < kTaps; ++k) u0 += coef[k] * b.hu[((p0 - k) % kTaps + kTaps) % kTaps];
+                    for (int k = 0; k < kTaps; ++k) u1 += coef[k] * b.hu[((p0 + 1 - k) % kTaps + kTaps) % kTaps];
+                    u0 *= 2.0; u1 *= 2.0;
+                }
+                r0 = shape (type[i], u0 * g) * comp - u0; r1 = shape (type[i], u1 * g) * comp - u1;
+                // down: the residue of both slots through the halfband, one output
+                // (the output is taken when the first slot is in, so the whole round trip is 7 samples)
+                b.hd[b.pd] = r0;
+                double y = 0.0;
+                for (int k = 0; k < kTaps; ++k) y += coef[k] * b.hd[((b.pd - k) % kTaps + kTaps) % kTaps];
+                b.hd[(b.pd + 1) % kTaps] = r1; b.pd = (b.pd + 2) % kTaps;
+                return xd + dcBlock (b, y * satMix);
+            }
+            // not oversampled: on the delayed signal itself
+            r0 = shape (type[i], xd * g) * comp - xd;
+            return xd + dcBlock (b, r0 * satMix);
+        }
+        static double dcBlock (Chan::Band& b, double y) { const double o = y - b.dcPrev + 0.995 * b.dc; b.dcPrev = y; b.dc = o; return o; }
+
+        double sr = 48000.0, x1 = 150.0, x2 = 900.0, x3 = 4500.0, speed = 1.0, mix = 1.0, outG = 1.0, hitSat = 0.0, satMix = 1.0, range = 12.0, floorDb = -60.0, fastMs = 1.0, slowMs = 35.0, centreAmt = 1.0, rearAmt = 1.0;
+        double atk[4] {}, sus[4] {}, drv[4] {}, lvl[4] { 1, 1, 1, 1 }, depth[4] { 1, 1, 1, 1 }, fA[4] {}, fR[4] {}, sA[4] {}, sR[4] {}, gK[4] {}, hitK = 0.9;
+        double vGain[4] {}, vHit[4] {}, vDrive[4] {}, vLvl[4] {}, inPk = 0.0, outPk = 0.0, coef[kTaps] {};
+        int type[4] {}, stMode = 0, tick = 0, slotsUsed = 2;
+        bool muted[4] {}, solo[4] {}, anySolo = false, satAfter = true, over = true, lfeOn = false, delta = false, cached = false, snapped = false;
+        float last[kNumParams] {};
+        std::array<float, kNumParams> pv {};
+        std::array<Chan, 8> ch;
+        std::array<sk::Limiter, 4> lim;
+    };
+}

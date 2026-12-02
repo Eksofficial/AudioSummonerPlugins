@@ -66,7 +66,7 @@ namespace vne
             lfeOn = v[pLfe] > 0.5f;
             for (int k = 0; k < 8; ++k) own[k] = v[pS0 + k];
             mix = v[pMix] * 0.01; outG = sk::dbToLin (v[pOutput]);
-            path = std::clamp ((int) (v[pPath] + 0.5f), 0, 3); phaseSpread = v[pPhaseSpread] * 0.01; smoothMs = v[pSmooth]; resoFB = v[pResoFB] * 0.01; linkPairs = v[pLinkPairs] > 0.5f; lfeFollow = v[pLfeFollow] > 0.5f; lfeMute = v[pLfeMute] > 0.5f;
+            path = std::clamp ((int) (v[pPath] + 0.5f), 0, 3); phaseSpread = v[pPhaseSpread] * 0.01; smoothMs = v[pSmooth]; resoFB = v[pResoFB] * 0.01; linkPairs = v[pLinkPairs] > 0.5f; lfeFollow = v[pLfeFollow] > 0.5f; lfeMute = v[pLfeMute] > 0.5f; stereoFirst = v[pStereo] > 0.5f;
             folAmt = v[pFolAmt]; folAtk = sk::timeCoef (v[pFolAtk] * 0.001, sr); folRel = sk::timeCoef (v[pFolRel] * 0.001, sr); folWho = std::clamp ((int) (v[pFolWho] + 0.5f), 0, 2);
             soloMask = 0; for (int k = 0; k < 8; ++k) if (v[pSolo0 + k] > 0.5f) soloMask |= 1 << k;
             for (auto& l : lim) l.setCeiling (sk::dbToLin (v[pCeiling]));
@@ -91,22 +91,37 @@ namespace vne
         // the octave offset of a slot now (for the window too)
         double offsetOf (int slot, int slots, double ph) const
         {
+            if (stereoFirst && slot != 3) return slot == 2 ? 0.5 * (sideOffset (0, slot, ph) + sideOffset (1, slot, ph)) : sideOffset (slot & 1, slot, ph);
             const double a = angleOf (slot, slots);
             double ow = own[slot];
             if (linkPairs && slot != 2 && slot != 3) { const int mate = slot ^ 1; if (mate < slots) ow = 0.5 * (own[slot] + own[mate]); }
             if (slot == 3 && lfeFollow) { double t = 0.0; int c = 0; for (int k = 0; k < slots; ++k) if (k != 3) { t += own[k] + fb * (-std::cos (angleOf (k, slots))) * 0.5 + lr * std::sin (angleOf (k, slots)) * 0.5; ++c; } ow = c ? t / c : 0.0; return ow; }
-            double orb;
-            const double p = ph + phaseSpread * a;
-            switch (path)
-            {
-                case 1:  orb = std::cos (2.0 * (a - p)); break;                                           // a figure 8: two bright spots opposite each other
-                case 2:  orb = std::cos (a - 1.2 * std::sin (p)); break;                                  // ping-pong: swings from side to side
-                case 3:  orb = std::cos (a - randAng); break;                                             // random: wanders
-                default: orb = std::cos (a - p); break;
-            }
+            const double orb = orbAt (a, ph);
             double fol = 0.0;
             if (folAmt != 0.0 && (folWho == 0 || (folWho == 1 && slot >= 4) || (folWho == 2 && (slot < 4)))) fol = folAmt * folLevel;
             return ow + fb * (-std::cos (a)) * 0.5 + lr * std::sin (a) * 0.5 + orbit * orb + fol;
+        }
+
+        // the Orbit's bright spot at an angle a, for the phase ph
+        double orbAt (double a, double ph) const
+        {
+            const double p = ph + phaseSpread * a;
+            switch (path)
+            {
+                case 1:  return std::cos (2.0 * (a - p));                                             // a figure 8: two bright spots opposite each other
+                case 2:  return std::cos (a - 1.2 * std::sin (p));                                    // ping-pong: swings from side to side
+                case 3:  return std::cos (a - randAng);                                               // random: wanders
+                default: return std::cos (a - p);
+            }
+        }
+        // Stereo First: the left (0) or right (1) side, as a pair sitting at 90 degrees either way; Front / Back does not count
+        double sideOffset (int side, int slot, double ph) const
+        {
+            const double a = side ? 1.5707963267948966 : -1.5707963267948966;
+            double ow = linkPairs ? 0.5 * (own[0] + own[1]) : own[side];
+            if (slot == 2) ow = 0.0;
+            double fol = 0.0; if (folAmt != 0.0) fol = folAmt * folLevel;
+            return ow + lr * (side ? 0.5 : -0.5) + orbit * orbAt (a, ph) + fol;
         }
 
         void processMulti (const double* in, int numIn, double* out)
@@ -158,7 +173,7 @@ namespace vne
                 const double want = cut * std::pow (2.0, std::clamp (offsetOf (k, n, phase), -8.0, 8.0));
                 if (! snapped) curHz[k] = want;
                 curHz[k] += (want - curHz[k]) * (1.0 - std::exp (-step / std::max (0.0005, smoothMs * 0.001)));
-                const double rk = std::clamp (reso + resoFB * 0.5 * (-std::cos (angleOf (k, n))), 0.0, 1.0);
+                const double rk = std::clamp (reso + (stereoFirst ? 0.0 : resoFB * 0.5 * (-std::cos (angleOf (k, n)))), 0.0, 1.0);
                 filt[(size_t) k].set (curHz[k], sk::Meridian::normOf (curHz[k]), rk, kind, mode, drive, phaseAmt);
             }
             snapped = true;
@@ -169,7 +184,7 @@ namespace vne
         double phaseSpread = 0.0, smoothMs = 6.0, resoFB = 0.0, folAmt = 0.0, folAtk = 0.99, folRel = 0.999, envNow = 0.0, folLevel = 0.0, randAng = 0.0, randTgt = 0.0, randT = 0.0; sk::Rng rng;
         double bpm = 120.0, ppq = 0.0, phase = 0.0, inPk = 0.0, outPk = 0.0, own[8] {}, curHz[8] {}, peak[8] {};
         int kind = 0, mode = 0, div = 2, tick = 0, slotsUsed = 2;
-        bool sync = false, lfeOn = false, playing = false, cached = false, snapped = false;
+        bool stereoFirst = false, sync = false, lfeOn = false, playing = false, cached = false, snapped = false;
         float last[kNumParams] {};
         std::array<float, kNumParams> pv {};
         std::array<sk::Meridian, 8> filt;

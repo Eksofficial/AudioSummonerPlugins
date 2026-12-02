@@ -188,6 +188,18 @@ namespace prm
             { "Lo-Fi Tape",        { { pMode, mDoppler }, { pTime, 310 }, { pFeedback, 48 }, { pHighPass, 120 }, { pLowPass, 3800 }, { pSat, 45 }, { pBits, 10 }, { pRate, 3 }, { pWobble, 45 }, { pMix, 35 } } },
             { "Broken Radio",      { { pTime, 260 }, { pFeedback, 58 }, { pHighPass, 800 }, { pLowPass, 3500 }, { pDist, 55 }, { pBits, 8 }, { pRate, 6 }, { pWobble, 20 }, { pMix, 42 } } },
             { "Warm Saturated Echo", { { pTime, 430 }, { pFeedback, 52 }, { pSat, 65 }, { pLowPass, 6500 }, { pHighPass, 80 }, { pMix, 35 } } },
+            { "Echoes Round the Room", { { pLines, 4 }, { pTopology, tCascade }, { pPath, 1 }, { pStep, 90 }, { pDistance, 100 }, { pFeedback, 45 }, { pSync, 1 }, { pDiv, 5 }, { pMix, 40 } } },
+            { "Bouncing Walls", { { pLines, 4 }, { pTopology, tPingPong }, { pPath, 2 }, { pStep, 120 }, { pFeedback, 50 }, { pSync, 1 }, { pDiv, 2 }, { pMix, 40 } } },
+            { "Wandering Echoes", { { pLines, 4 }, { pPath, 3 }, { pStep, 120 }, { pFeedback, 55 }, { pSync, 1 }, { pDiv, 6 }, { pLowPass, 7000 }, { pMix, 40 } } },
+            { "Rear Wash", { { pLines, 4 }, { pRearLvl, 3 }, { pDistance, 100 }, { pFeedback, 60 }, { pLowPass, 5000 }, { pSpread, 80 }, { pMix, 45 } } },
+            { "Swung Eighths", { { pSync, 1 }, { pDiv, 2 }, { pLines, 2 }, { pSwing, 55 }, { pFeedback, 45 }, { pLowPass, 9000 }, { pMix, 35 } } },
+            { "Human Slap", { { pTime, 110 }, { pFeedback, 25 }, { pHumanize, 40 }, { pLowPass, 6000 }, { pMix, 30 } } },
+            { "Flipped Phase Lines", { { pLines, 4 }, { pSync, 1 }, { pDiv, 2 }, { pPol1, 1 }, { pPol3, 1 }, { pFeedback, 40 }, { pSpread, 100 }, { pMix, 40 } } },
+            { "Ducked Echo", { { pSync, 1 }, { pDiv, 5 }, { pFeedback, 55 }, { pDuck, 70 }, { pDuckAtk, 3 }, { pDuckRel, 250 }, { pMix, 45 } } },
+            { "Fade Out Tail", { { pSync, 1 }, { pDiv, 5 }, { pFeedback, 75 }, { pTail, 2 }, { pFade, 3 }, { pMix, 40 } } },
+            { "Freeze Two Bars", { { pSync, 1 }, { pDiv, 5 }, { pFeedback, 60 }, { pFrzBars, 2 }, { pMix, 45 } } },
+            { "Triangle Wobble Tape", { { pMode, mDoppler }, { pTime, 140 }, { pFeedback, 40 }, { pWobble, 40 }, { pWobShape, 1 }, { pWobRate, 1.5f }, { pGlide, 0.4f }, { pLowPass, 5000 }, { pMix, 35 } } },
+            { "Angled Lines", { { pLines, 4 }, { pSync, 1 }, { pDiv, 2 }, { pAngle0, -150 }, { pAngle1, -40 }, { pAngle2, 40 }, { pAngle3, 150 }, { pLvl1, -3 }, { pLvl2, -6 }, { pLvl3, -9 }, { pFeedback, 45 }, { pMix, 40 } } },
         });
         return p;
     }

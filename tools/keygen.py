@@ -77,6 +77,7 @@ PRODUCTS = { 'warband': 1, 'beastiary': 2, 'siegecraft': 3, 'haunt': 4, 'incant'
              'chantry': 57,
              'reckoner': 58,
              'nimbus': 59,
+             'anvil': 60,
              'bundle': 200, 'everything': 255,
              'voice': 201, 'space': 202, 'creatures': 203, 'sounddesign': 204,
              'gameaudio': 205 }

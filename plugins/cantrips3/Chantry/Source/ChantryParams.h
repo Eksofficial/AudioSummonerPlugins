@@ -149,6 +149,20 @@ namespace chn
             { "Whisper Room",       { { pDensity, 94 }, { pSize, 35 }, { pDecay, 1.6f }, { pDamping, 75 }, { pMix, 28 } } },
             { "From Chorus to Room", { { pDensity, 62 }, { pSize, 45 }, { pDecay, 1.8f }, { pFeedback, 40 }, { pTune, 40 }, { pMix, 40 } } },
             { "Metal Room",         { { pDensity, 90 }, { pSize, 25 }, { pDecay, 3.0f }, { pTune, 100 }, { pScale, 3 }, { pDamping, 20 }, { pMix, 40 } } },
+            { "Pentatonic Hall", { { pDensity, 62 }, { pScale, 9 }, { pTune, 80 }, { pNote0, 1 }, { pNote0 + 2, 1 }, { pNote0 + 4, 1 }, { pNote0 + 7, 1 }, { pNote0 + 9, 1 }, { pMix, 45 } } },
+            { "Drone Fifths", { { pDensity, 40 }, { pScale, 9 }, { pTune, 100 }, { pNote0, 1 }, { pNote0 + 7, 1 }, { pDecay, 5 }, { pMix, 50 } } },
+            { "Journey Rise", { { pJMode, 1 }, { pJFrom, 5 }, { pJTo, 90 }, { pJBars, 8 }, { pMix, 50 } } },
+            { "Journey on a Note", { { pJMode, 2 }, { pJFrom, 90 }, { pJTo, 10 }, { pJBars, 4 }, { pMix, 50 } } },
+            { "Glide Choir", { { pDensity, 70 }, { pScale, 4 }, { pTune, 70 }, { pGlide, 250 }, { pMix, 50 } } },
+            { "Rear Rings", { { pDensity, 50 }, { pPlace, 3 }, { pSpread, 100 }, { pRearLvl, 3 }, { pMix, 50 } } },
+            { "Pairs Surround Chorus", { { pDensity, 30 }, { pPlace, 1 }, { pSpread, 100 }, { pMix, 50 } } },
+            { "Long Low Tail", { { pDensity, 92 }, { pDecay, 6 }, { pRtLow, 2.0f }, { pRtHigh, 0.6f }, { pMix, 40 } } },
+            { "Bright Short Hall", { { pDensity, 90 }, { pDecay, 1.5f }, { pRtLow, 0.6f }, { pRtHigh, 1.5f }, { pMix, 35 } } },
+            { "Early Reflections Room", { { pDensity, 85 }, { pEarly, 50 }, { pDiffuse, 40 }, { pDecay, 1.8f }, { pMix, 35 } } },
+            { "Dark Loop", { { pDensity, 55 }, { pFeedback, 35 }, { pLoopLp, 3000 }, { pLoopHp, 120 }, { pMix, 45 } } },
+            { "Frozen Pad", { { pDensity, 70 }, { pFreeze, 1 }, { pFrzIn, 0.3f }, { pFrzOut, 2.0f }, { pFrzMode, 1 }, { pMix, 60 } } },
+            { "Ducking Choir", { { pDensity, 60 }, { pScale, 4 }, { pTune, 60 }, { pDuck, 60 }, { pDuckRel, 400 }, { pMix, 55 } } },
+            { "Follow the Singer", { { pDensity, 55 }, { pFollowRoot, 1 }, { pTune, 80 }, { pScale, 0 }, { pMix, 50 } } },
         };
         return p;
     }

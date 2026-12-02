@@ -72,6 +72,23 @@ int main()
         }
         check (fin && under, "finite and under the ceiling with every page-2 feature on, on every layout and path");
     }
+    // 12. Stereo First: Front / Back is ignored, the surrounds copy the side they are on, the Orbit sweeps left against right
+    {
+        Rig r; r.set (pStereo, 1); r.set (pFrontBack, -3); r.set (pLeftRight, 2);
+        check (std::abs (r.d.offsetOf (0, 8, 0.0) + 1.0) < 1e-9 && std::abs (r.d.offsetOf (1, 8, 0.0) - 1.0) < 1e-9, "Stereo First: Left / Right is plus and minus a half of its setting on the two sides; Front / Back counts for nothing");
+        check (std::abs (r.d.offsetOf (4, 8, 0.0) - r.d.offsetOf (0, 8, 0.0)) < 1e-9 && std::abs (r.d.offsetOf (6, 8, 0.0) - r.d.offsetOf (0, 8, 0.0)) < 1e-9
+               && std::abs (r.d.offsetOf (5, 8, 0.0) - r.d.offsetOf (1, 8, 0.0)) < 1e-9 && std::abs (r.d.offsetOf (7, 8, 0.0) - r.d.offsetOf (1, 8, 0.0)) < 1e-9, "Stereo First: the surrounds and rears copy the left or right side");
+        check (std::abs (r.d.offsetOf (2, 8, 0.0)) < 1e-9, "Stereo First: the centre takes the average of the two sides");
+        Rig o; o.set (pStereo, 1); o.set (pOrbit, 2);
+        bool opposite = true; for (double ph = 0.3; ph < 6.0; ph += 0.9) if (std::abs (o.d.offsetOf (0, 2, ph) + o.d.offsetOf (1, 2, ph)) > 1e-9) opposite = false;
+        check (opposite, "Stereo First: the Orbit is a sweep, one side opening as the other closes");
+        Rig n; n.set (pFrontBack, -3); n.set (pLeftRight, 2);
+        check (std::abs (n.d.offsetOf (4, 8, 0.0) - n.d.offsetOf (0, 8, 0.0)) > 0.5, "with Stereo First off the surrounds still have their own offsets");
+        Rig t; t.set (pStereo, 1); t.set (pLeftRight, 3); t.set (pMode, 1); t.set (pCut, 2000); t.set (pReso, 0);   // a high pass: the right side opens, the left closes... the louder noise passes on the lower cutoff
+        auto oo = run (t, 2, 96000, 0.3); std::printf ("   L %.4f R %.4f\n", rms (oo[0], 24000), rms (oo[1], 24000)); check (rms (oo[0], 24000) > rms (oo[1], 24000) * 1.05, "Stereo First as a stereo filter: a high pass with the right side higher cuts more of the right");
+        bool fin = true; for (int slots : { 1, 2, 6, 8 }) { Rig e; e.set (pStereo, 1); e.set (pOrbit, 3); e.set (pFolAmt, 2); auto q = run (e, slots, 30000, 0.7); for (auto& c : q) for (double x : c) if (! std::isfinite (x) || std::abs (x) > 1.2) fin = false; }
+        check (fin, "Stereo First stays finite and under the ceiling on every layout");
+    }
     std::printf ("\n%d checks, %d failed\n", total, fails);
     return fails ? 1 : 0;
 }
