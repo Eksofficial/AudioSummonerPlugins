@@ -3,7 +3,7 @@
  "tagline": "An EQ, a compressor and a transient shaper sharing one vessel of liquid you can watch, and pour by hand.",
  "stats": [
   [
-   "138",
+   "23",
    "presets"
   ],
   [
@@ -256,63 +256,46 @@
    ]
   },
   {
-   "title": "New in 1.25.12",
+   "title": "New in 1.26.0",
    "bullets": [
     "**Storm** now adds as well as removes: a rising tide everywhere and a pour into whatever stands out."
    ]
   },
   {
-   "title": "Presets and version 1.25.12",
+   "title": "Presets and version 1.26.0",
    "paras": [
-    "**138 presets** ship with Vessel 1.25.12."
+    "**23 presets** ship with Vessel 1.26.0."
    ],
    "bullets": [
     "Vessel",
-    "Mix Bus: Glue",
-    "Mix Bus: Open",
-    "Mix Bus: Warm",
-    "Mix Bus: Tight",
-    "Mix Bus: Even Out",
-    "Mix Bus: Punchy Glue",
-    "Mix Bus: Smooth Top",
-    "Drums: Punch",
-    "Drums: Snap",
-    "Drums: Room",
-    "Drums: Tame",
-    "Drums: Tight Kit",
-    "Drums: Fat Kit",
-    "Drums: Parallel Smash",
-    "Drums: Kick Weight",
-    "Drums: Sustain",
-    "Bass: Tight Low End",
-    "Bass: Sub Control",
-    "Bass: Growl",
-    "Bass: Round",
-    "Bass: Clear",
-    "Bass: Even Notes",
-    "Vocals: Presence",
-    "Vocals: De-mud",
-    "Vocals: Smooth",
-    "Vocals: Intimate",
-    "Vocals: Loud Voice",
-    "Vocals: Air",
-    "Vocals: Level It",
-    "Vocals: Broadcast",
-    "Guitars: Loud Solo",
-    "Guitars: Pick Tamer",
-    "Guitars: Ring Remover",
-    "Guitars: Crunch",
-    "Keys: Piano Bloom",
-    "Keys: Sit Back",
-    "Keys: Living Pad",
-    "Master: Gentle Lift",
-    "Master: Loud Safe"
+    "Tame: Even Out",
+    "Tame: Spikes Only",
+    "Tame: Harsh Highs",
+    "Emphasize: Presence",
+    "Emphasize: Air",
+    "Glue: Light",
+    "Glue: Thick",
+    "Level: Even It Out",
+    "Punch: Sharper Hits",
+    "Punch: Softer Hits",
+    "Tails: Longer",
+    "Tails: Tighter",
+    "Clean: Remove Noise",
+    "Loud: Safe",
+    "Loud: Slam",
+    "Warm: Tape",
+    "Grit: Overdrive",
+    "Take Away",
+    "Give Life",
+    "Storm: Rolling",
+    "Storm: Whiplash",
+    "Voice: Telephone"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.25.12."
+    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.26.0."
    ]
   }
  ],

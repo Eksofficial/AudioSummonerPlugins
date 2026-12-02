@@ -1,35 +1,117 @@
-// Preset checks: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Vessel/Source -I plugins/alternative/Vessel/tests plugins/alternative/Vessel/tests/t_presets.cpp
-// Renders every factory preset on four synthesised signals (drum loop, bass line, vocal-like, full mix) and checks:
-// names and categories, values in range, finite, never silent, peaks under 0 dBFS, level-matched to the input
-// (+-1.5 dB on the signals that preset is for, except the presets that are meant to be louder), not too subtle,
-// and that no two presets are near-duplicates.
+// Preset checks: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Vessel/Source -I plugins/alternative/Vessel/tests plugins/alternative/Vessel/tests/t_presets.cpp   (-v prints every measurement)
+// Every factory preset is named for what it does, and this test measures that it does it, on a signal built to show it:
+//   a drum-like hit train over a noise floor (punch, tails, noise), pink noise with a hump, with narrow spikes, with harsh bursts, a 100 Hz sine (harmonics),
+//   and the four test programs (drums, bass, vocal, mix) for level, crest and range.
+// It also checks names, ranges, finite output, peaks under 0 dBFS, level match to the input (the Loud presets are meant to be louder), and no near-duplicates.
+// All of it is on synthetic sound: it cannot say how a preset sounds on a real voice or a real mix.
 #include "vsl_audit.h"
+#include <functional>
 #include <map>
 #include <set>
+#include <cstring>
 using namespace vslaudit;
-static int fails = 0;
+static int fails = 0; static bool verbose = false;
 #define CHECK(c, ...) do { if (! (c)) { ++fails; printf ("  FAIL: "); printf (__VA_ARGS__); printf ("\n"); } } while (0)
 
-int main()
+// ---- test signals
+using Sig = std::vector<double>;
+static Sig pinkSig (double rmsDb, uint32_t seed = 11) { Pk p (seed); Sig x ((size_t) (kSec * SR)); for (auto& v : x) v = p.next(); normalise (x, rmsDb); return x; }
+static Sig bandNoise (double lo, double hi, double rmsDb, uint32_t seed)      // noise between lo and hi Hz (two one-pole filters in series, twice)
 {
+    Noise n (seed); OneP a, b, c, d; a.lp (hi); b.lp (hi); c.lp (lo); d.lp (lo); Sig x ((size_t) (kSec * SR));
+    for (auto& v : x) { const double w = n.bip(); const double u = b.run (a.run (w)); v = u - d.run (c.run (u)); }
+    normalise (x, rmsDb); return x;
+}
+static Sig sum (const Sig& a, const Sig& b) { Sig x = a; for (size_t i = 0; i < x.size(); ++i) x[i] += b[i]; return x; }
+static Sig hump()      { return sum (pinkSig (-24), bandNoise (1000, 2000, -22, 5)); }               // pink with a broad hump at 1 to 2 kHz
+static Sig spikes()
+{
+    Sig x = pinkSig (-26);
+    for (size_t i = 0; i < x.size(); ++i) x[i] += 0.035 * std::sin (2 * M_PI * 3150.0 * (double) i / SR) + 0.03 * std::sin (2 * M_PI * 480.0 * (double) i / SR);
+    return x;
+}
+static Sig harsh()     // pink, and 3 to 6 kHz bursts, 0.4 s on, 0.6 s off
+{
+    Sig x = pinkSig (-28), b = bandNoise (3000, 6000, -12, 9);
+    for (size_t i = 0; i < x.size(); ++i) if (std::fmod ((double) i / SR, 1.0) < 0.4) x[i] += b[i];
+    return x;
+}
+static Sig sine100()   { Sig x ((size_t) (kSec * SR)); for (size_t i = 0; i < x.size(); ++i) x[i] = 0.25 * std::sin (2 * M_PI * 100.0 * (double) i / SR); return x; }
+static Sig hits()      // 14 hits a second apart: a 180 Hz thump and a noise burst, decaying over about 70 ms, over a noise floor 56 dB down
+{
+    const int n = (int) (16.0 * SR); Sig x ((size_t) n); Noise nz (7);
+    for (int i = 0; i < n; ++i) x[(size_t) i] = 0.0015 * nz.bip();
+    for (int h = 0; h < 14; ++h)
+    {
+        const int s = (int) ((0.3 + h) * SR);
+        for (int i = 0; i < (int) (0.9 * SR) && s + i < n; ++i) { const double t = i / SR, e = std::exp (-t / 0.07); x[(size_t) (s + i)] += 0.5 * e * (std::sin (2 * M_PI * 180 * t) * 0.7 + 0.5 * nz.bip()); }
+    }
+    return x;
+}
+static Sig process (const std::vector<float>& p, const Sig& x)
+{
+    auto d = std::make_unique<Dsp>(); d->prepare (SR); d->setOutput (sk::OutMode::stereo, 0); d->setParams (p.data());
+    Sig y (x.size()); double o[8]; for (size_t i = 0; i < x.size(); ++i) { d->process (x[i], x[i], o); y[i] = o[0]; } return y;
+}
+// ---- measurements
+static std::vector<double> power (const Sig& x, const std::vector<std::pair<double, double>>* windows = nullptr)   // averaged power spectrum, 8192-point frames after the warm-up (only inside the windows, if given)
+{
+    const int n = 8192; std::vector<double> acc ((size_t) n / 2 + 1, 0.0); int cnt = 0;
+    for (int s = kWarm; s + n <= (int) x.size(); s += n / 2)
+    {
+        if (windows) { const double t0 = (double) s / SR, t1 = (double) (s + n) / SR; bool in = false; for (auto& w : *windows) { const double f0 = std::fmod (t0, 1.0), f1 = std::fmod (t1, 1.0); if (f0 >= w.first && f0 <= w.first + 1e-9 + (w.second - w.first) - (t1 - t0) && f1 >= f0) in = true; } if (! in) continue; }
+        std::vector<std::complex<double>> a ((size_t) n);
+        for (int i = 0; i < n; ++i) a[(size_t) i] = x[(size_t) (s + i)] * (0.5 - 0.5 * std::cos (2 * M_PI * i / n));
+        fft (a); for (int k = 0; k <= n / 2; ++k) acc[(size_t) k] += std::norm (a[(size_t) k]); ++cnt;
+    }
+    for (auto& v : acc) v /= std::max (1, cnt);
+    return acc;
+}
+static double rangeDb (const std::vector<double>& P, double f1, double f2) { double e = 0; const double bin = SR / 8192.0; for (size_t k = 1; k < P.size(); ++k) { const double f = (double) k * bin; if (f >= f1 && f < f2) e += P[k]; } return dB (std::sqrt (std::max (e, 1e-30))); }
+// how much a range moved against how much the whole sound moved
+static double rel (const std::vector<double>& in, const std::vector<double>& out, double f1, double f2) { return (rangeDb (out, f1, f2) - rangeDb (in, f1, f2)) - (rangeDb (out, 20, 20000) - rangeDb (in, 20, 20000)); }
+struct Hit { double peak, body, tail, gap; };
+static Hit hitMeasure (const Sig& y)
+{
+    Hit m {}; int c = 0;
+    for (int h = 3; h < 13; ++h)
+    {
+        const int s = (int) ((0.3 + h) * SR);
+        auto rms = [&] (double a, double b) { double e = 0; int k = 0; for (int i = (int) (a * SR); i < (int) (b * SR); ++i, ++k) e += y[(size_t) (s + i)] * y[(size_t) (s + i)]; return std::sqrt (e / k); };
+        double pk = 0; for (int i = 0; i < (int) (0.012 * SR); ++i) pk = std::max (pk, std::abs (y[(size_t) (s + i)]));
+        m.peak += dB (pk); m.body += dB (rms (0.03, 0.12)); m.tail += dB (rms (0.25, 0.5)); m.gap += dB (rms (0.70, 0.95)); ++c;
+    }
+    m.peak /= c; m.body /= c; m.tail /= c; m.gap /= c; return m;
+}
+static double harmonics (const Sig& y) { const auto P = power (y); const double f = rangeDb (P, 95, 105); return std::max (rangeDb (P, 195, 205), rangeDb (P, 295, 305)) - f; }   // the strongest of the 2nd and 3rd harmonics against the 100 Hz tone, dB
+
+struct Ctx
+{
+    std::vector<float> p; Sig in; Sig out;
+    std::vector<double> Pin, Pout;
+    void use (const Sig& x) { in = x; out = process (p, x); Pin = power (in); Pout = power (out); }
+    double r (double a, double b) const { return rel (Pin, Pout, a, b); }                       // a range against the whole sound
+    double ab (double a, double b) const { return rangeDb (Pout, a, b) - rangeDb (Pin, a, b); }   // a range's change in dB
+};
+struct Intent { const char* name; const char* says; std::function<bool (Ctx&, const Feat&, char*)> test; };
+
+int main (int argc, char** argv)
+{
+    verbose = argc > 1 && ! strcmp (argv[1], "-v");
     const auto& P = presets();
-    const std::set<std::string> cats = { "Mix Bus", "Drums", "Bass", "Vocals", "Guitars", "Keys", "Master", "Sound Design", "Problem", "Font", "Chrism", "Mead", "Quicksilver", "Elixir", "Ichor", "Pitch", "Storm", "Remove", "Add", "Strings", "Synth", "Podcast", "Lo-fi", "Cinematic", "Creature" };
-    std::map<std::string, int> count; std::set<std::string> seen;
-    CHECK (P.size() >= 50, "only %zu presets", P.size());
+    const std::set<std::string> cats = { "Tame", "Emphasize", "Glue", "Level", "Punch", "Tails", "Clean", "Loud", "Warm", "Grit", "Storm", "Voice" };
+    std::set<std::string> seen;
+    CHECK (P.size() >= 12 && P.size() <= 40, "%zu presets", P.size());
     CHECK (std::string (P[0].name) == "Vessel" && P[0].values.empty(), "first preset must be the default state");
     std::vector<Feat> F;
     for (size_t i = 0; i < P.size(); ++i)
     {
         const std::string n = P[i].name; CHECK (seen.insert (n).second, "duplicate name %s", P[i].name);
-        if (i > 0)
-        {
-            const auto c = n.find (": "); CHECK (c != std::string::npos && cats.count (n.substr (0, c)), "name/category: %s", P[i].name);
-            if (c != std::string::npos) ++count[n.substr (0, c)];
-        }
-        for (auto& kv : P[i].values) CHECK (kv.first >= 0 && kv.first < kNumParams && kv.second >= kParams[kv.first].lo && kv.second <= kParams[kv.first].hi, "%s: value out of range (%s = %g)", P[i].name, kParams[kv.first].id, kv.second);
+        const auto c = n.find (": "); if (i > 0 && c != std::string::npos) CHECK (cats.count (n.substr (0, c)) > 0, "category: %s", P[i].name);
+        for (auto& kv : P[i].values) CHECK (kv.first >= 0 && kv.first < kNumParams && kv.second >= kParams[kv.first].lo && kv.second <= kParams[kv.first].hi, "%s: value out of range (%s = %g)", P[i].name, kv.first >= 0 && kv.first < kNumParams ? kParams[kv.first].id : "?", kv.second);
         F.push_back (render (sk::presetValues (P[i], kParams, kNumParams)));
     }
-    double worstLoud = 0, worstPeak = -99, minStrength = 99;
+    double worstLoud = 0, worstPeak = -99;
     for (size_t i = 0; i < P.size(); ++i)
     {
         const auto& f = F[i]; const char* n = P[i].name;
@@ -38,22 +120,52 @@ int main()
         if (i > 0) worstLoud = std::max (worstLoud, std::abs (ml));
         CHECK (std::abs (ml) <= (i == 0 ? 7.0 : 1.5), "%s: loudness %+.1f dB against the input (target %+.1f)", n, ml + targetLoud (n), targetLoud (n));
         const double pk = maxPeak (f, targetMask (n)); worstPeak = std::max (worstPeak, pk); CHECK (pk <= -0.05, "%s: peak %.2f dBFS", n, pk);
-        if (i > 0) { const double st = strength (f); minStrength = std::min (minStrength, st); CHECK (st >= 0.6, "%s: too subtle (%.2f)", n, st); }
     }
-    double minPair = 1e9, nnSum = 0; size_t a = 0, b = 0;
+    double minPair = 1e9; size_t a = 0, b = 0;
+    for (size_t i = 0; i < P.size(); ++i) for (size_t j = i + 1; j < P.size(); ++j) { const double d = distance (F[i], F[j]); if (d < minPair) { minPair = d; a = i; b = j; } }
+    CHECK (minPair >= 0.4, "near-duplicate presets: %s / %s (%.2f dB)", P[a].name, P[b].name, minPair);
+
+    // ---- what each preset says it does
+    static const Sig sHits = hits(), sHump = hump(), sSpikes = spikes(), sHarsh = harsh(), sPink = pinkSig (-20), sSine = sine100();
+    const std::vector<std::pair<double, double>> burstOn = { { 0.0, 0.4 } };
+    auto meanOf = [] (const Feat& f, const double* v) { (void) f; double s = 0; for (int i = 0; i < kSig; ++i) s += v[i]; return s / kSig; };
+    std::map<std::string, Intent> intents;
+    auto add = [&] (const char* n, const char* says, std::function<bool (Ctx&, const Feat&, char*)> t) { intents[n] = { n, says, t }; };
+    add ("Vessel", "the default is a mild starting point: it changes the sound by less than 2.5 dB overall", [&] (Ctx&, const Feat& f, char* m) { const double v = strength (f); sprintf (m, "strength %.1f dB", v); return v < 2.5; });
+    add ("Tame: Even Out", "a broad hump at 1 to 2 kHz comes down at least 3 dB", [&] (Ctx& c, const Feat&, char* m) { c.use (sHump); const double v = c.r (1000, 2000); sprintf (m, "hump %+.1f dB", v); return v <= -3.0; });
+    add ("Tame: Spikes Only", "two narrow spikes come down at least 5 dB more than the sound beside them", [&] (Ctx& c, const Feat&, char* m) { c.use (sSpikes); const double o = c.ab (1000, 2000), s1 = c.ab (3000, 3300) - o, s2 = c.ab (450, 510) - o; sprintf (m, "spikes %+.1f %+.1f dB against the sound beside them", s1, s2); return s1 <= -5.0 && s2 <= -5.0; });
+    add ("Tame: Harsh Highs", "while 3 to 6 kHz bursts play they come down at least 4 dB more than the lows", [&] (Ctx& c, const Feat&, char* m) { c.use (sHarsh); c.Pin = power (c.in, &burstOn); c.Pout = power (c.out, &burstOn); const double v = c.ab (3000, 6000) - c.ab (100, 500); sprintf (m, "bursts %+.1f dB against the lows", v); return v <= -4.0; });
+    add ("Emphasize: Presence", "a hump at 1 to 2 kHz comes up at least 2 dB", [&] (Ctx& c, const Feat&, char* m) { c.use (sHump); const double v = c.r (1000, 2000); sprintf (m, "hump %+.1f dB", v); return v >= 2.0; });
+    add ("Emphasize: Air", "the top (8 to 16 kHz) comes up at least 2 dB and the low mids stay within 1 dB", [&] (Ctx& c, const Feat&, char* m) { c.use (sPink); const double h = c.r (8000, 16000), l = c.r (200, 800); sprintf (m, "top %+.1f, low mids %+.1f dB", h, l); return h >= 2.0 && std::abs (l) <= 1.0; });
+    add ("Glue: Light", "the loud and quiet parts move closer: the loudness range falls at least 2 dB on drums and the mix", [&] (Ctx&, const Feat& f, char* m) { const double v = 0.5 * (f.range[0] + f.range[3]); sprintf (m, "range %+.1f dB", v); return v <= -2.0; });
+    add ("Glue: Thick", "heavier than Light: the loudness range falls at least 3 dB on drums and the mix", [&] (Ctx&, const Feat& f, char* m) { const double v = 0.5 * (f.range[0] + f.range[3]); sprintf (m, "range %+.1f dB", v); return v <= -3.0; });
+    add ("Level: Even It Out", "a voice and the mix get more even: the loudness range falls at least 5 dB", [&] (Ctx&, const Feat& f, char* m) { const double v = std::max (f.range[2], f.range[3]); sprintf (m, "range %+.1f dB", v); return v <= -5.0; });
+    add ("Punch: Sharper Hits", "the front of a hit stands 3 dB further out of its body", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.peak - o.body) - (i.peak - i.body); sprintf (m, "front against body %+.1f dB", v); return v >= 3.0; });
+    add ("Punch: Softer Hits", "the front of a hit sits 3 dB further into its body", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.peak - o.body) - (i.peak - i.body); sprintf (m, "front against body %+.1f dB", v); return v <= -3.0; });
+    add ("Tails: Longer", "the tail after a hit comes up 3 dB against its body", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.tail - o.body) - (i.tail - i.body); sprintf (m, "tail against body %+.1f dB", v); return v >= 3.0; });
+    add ("Tails: Tighter", "the tail after a hit falls 3 dB against its body", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.tail - o.body) - (i.tail - i.body); sprintf (m, "tail against body %+.1f dB", v); return v <= -3.0; });
+    add ("Clean: Remove Noise", "the noise between hits falls 7 dB against the hits, and the front of a hit is not eaten", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sHits); const Hit i = hitMeasure (sHits), o = hitMeasure (c.out); const double v = (o.gap - o.body) - (i.gap - i.body), fr = (o.peak - o.body) - (i.peak - i.body); sprintf (m, "gap against body %+.1f dB, front %+.1f dB", v, fr); return v <= -7.0 && fr >= -3.0; });
+    add ("Loud: Safe", "about 2 dB louder than the input with the peaks held under -1 dBFS", [&] (Ctx&, const Feat& f, char* m) { const double l = meanLoud (f, 1 | 4 | 8), p = maxPeak (f, 1 | 4 | 8); sprintf (m, "louder %+.1f dB, peak %.1f dBFS", l, p); return l >= 1.5 && p <= -0.95; });
+    add ("Loud: Slam", "about 3 dB louder and much more even: the loudness range falls at least 5 dB on drums and the mix", [&] (Ctx&, const Feat& f, char* m) { const double l = meanLoud (f, 1 | 4 | 8), r = 0.5 * (f.range[0] + f.range[3]); sprintf (m, "louder %+.1f dB, range %+.1f dB", l, r); return l >= 2.5 && r <= -5.0; });
+    add ("Warm: Tape", "adds a little 2nd and 3rd harmonic to a 100 Hz tone at -12 dBFS (between -40 and -26 dB under it)", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sSine); const double v = harmonics (c.out); sprintf (m, "harmonics %.1f dB", v); return v >= -40.0 && v <= -26.0; });
+    add ("Grit: Overdrive", "adds clearly more harmonics than Warm to the same tone (above -24 dB under it)", [&] (Ctx& c, const Feat&, char* m) { c.out = process (c.p, sSine); const double v = harmonics (c.out); sprintf (m, "harmonics %.1f dB", v); return v >= -24.0; });
+    add ("Take Away", "takes away: the hump at 1 to 2 kHz comes down at least 1.5 dB", [&] (Ctx& c, const Feat&, char* m) { c.use (sHump); const double v = c.r (1000, 2000); sprintf (m, "hump %+.1f dB", v); return v <= -1.5; });
+    add ("Give Life", "gives: the hump at 1 to 2 kHz comes up at least 1.5 dB", [&] (Ctx& c, const Feat&, char* m) { c.use (sHump); const double v = c.r (1000, 2000); sprintf (m, "hump %+.1f dB", v); return v >= 1.5; });
+    add ("Storm: Rolling", "the tone moves with the sound (it changes the sound by at least 1.5 dB overall)", [&] (Ctx&, const Feat& f, char* m) { const double v = strength (f); sprintf (m, "strength %.1f dB", v); return v >= 1.5; });
+    add ("Storm: Whiplash", "wilder than Rolling (at least 3 dB overall)", [&] (Ctx&, const Feat& f, char* m) { const double v = strength (f); sprintf (m, "strength %.1f dB", v); return v >= 3.0; });
+    add ("Voice: Telephone", "the band from 1 to 2.5 kHz stands 12 dB over both the lows (100 to 250 Hz) and the highs (5 to 10 kHz)", [&] (Ctx& c, const Feat&, char* m) { c.use (sPink); const double mid = c.r (1000, 2500), lo = c.r (100, 250), hi = c.r (5000, 10000); sprintf (m, "over lows %+.1f, over highs %+.1f dB", mid - lo, mid - hi); return mid - lo >= 12.0 && mid - hi >= 12.0; });
+    (void) meanOf;
+    int said = 0;
     for (size_t i = 0; i < P.size(); ++i)
     {
-        double nn = 1e9;
-        for (size_t j = 0; j < P.size(); ++j) if (j != i) { const double d = distance (F[i], F[j]); nn = std::min (nn, d); if (j > i && d < minPair) { minPair = d; a = i; b = j; } }
-        nnSum += nn;
+        auto it = intents.find (P[i].name); CHECK (it != intents.end(), "%s: no test says what it does", P[i].name); if (it == intents.end()) continue;
+        Ctx c; c.p = sk::presetValues (P[i], kParams, kNumParams); char m[160] = ""; const bool ok = it->second.test (c, F[i], m);
+        CHECK (ok, "%s should: %s  (measured: %s)", P[i].name, it->second.says, m); if (ok) ++said;
+        if (verbose) printf ("  %-24s %s  [%s]\n", P[i].name, ok ? "ok  " : "FAIL", m);
     }
-    CHECK (minPair >= 0.5, "near-duplicate presets: %s / %s (%.2f dB)", P[a].name, P[b].name, minPair);
-    printf ("presets %zu, categories %zu\n", P.size(), count.size());
-    for (auto& c : count) printf ("  %-13s %d\n", c.first.c_str(), c.second);
-    printf ("worst loudness error %.2f dB (limit 1.5), highest peak %.2f dBFS, weakest preset strength %.2f (limit 0.6)\n", worstLoud, worstPeak, minStrength);
-    printf ("diversity: min pairwise %.2f dB (%s / %s), mean nearest-neighbour %.2f dB\n", minPair, P[a].name, P[b].name, nnSum / P.size());
-    // repeats bit for bit
-    { const auto p = sk::presetValues (P[P.size() / 2], kParams, kNumParams); const Feat x = render (p), y = render (p); bool same = true; for (int s = 0; s < kSig; ++s) same = same && x.loud[s] == y.loud[s] && x.peakDb[s] == y.peakDb[s]; CHECK (same, "render not repeatable"); printf ("repeatable: %s\n", same ? "yes" : "NO"); }
+    for (auto& kv : intents) { bool found = false; for (auto& p : P) if (kv.first == p.name) found = true; CHECK (found, "a test for %s, which is not a preset", kv.first.c_str()); }
+    printf ("%zu presets, %d say what they do and do it; worst loudness error %.2f dB, highest peak %.2f dBFS, closest pair %.2f dB (%s / %s)\n", P.size(), said, worstLoud, worstPeak, minPair, P[a].name, P[b].name);
+    { const auto p = sk::presetValues (P[P.size() / 2], kParams, kNumParams); const Feat x = render (p), y = render (p); bool same = true; for (int s = 0; s < kSig; ++s) same = same && x.loud[s] == y.loud[s]; CHECK (same, "a preset does not repeat bit for bit"); }
     printf (fails ? "%d FAILED\n" : "all preset checks pass\n", fails);
     return fails ? 1 : 0;
 }

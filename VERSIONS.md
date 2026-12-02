@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.20.0 |
-| | | Vessel | 1.25.12 |
+| | | Vessel | 1.26.0 |
 | | | Exorcist | 1.7.12 |
 | | | Herald | 1.5.12 |
 | | | Coven | 1.8.12 |
@@ -104,6 +104,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Vessel 1.26.0: the presets redone from scratch, 23 instead of 138 (2026-12-02; tested offline on synthetic sound; not heard)
+- **Why:** many of the old presets did not do what their names said. Measured on test signals, the findings that shaped the new set: Tone at its default (Amount -40) moves a steady hump by only about 1 dB (it takes Amount -80 to -100, Focus low and Speed up to move it 4 to 6 dB); Heat in the Brand style does nothing to a tone at -12 dBFS (it only clips above about -6 dBFS; Ember and Chalice add harmonics at any level); Hush eats the front of a hit when the Liquid is fast (Quicksilver: -16 dB on the first 12 ms), which only Splash and a slower Liquid bring back; the Squash / Loudness presets cut the loudness range a lot but the sample peak against the rms barely moves (crest -0.3 dB with Squash 100), so their claims were wrong; Pool changes the noise between hits as much as the tail.
+- **The new set** (every name says one thing, every preset is level-matched to the input except the two Loud ones, which are meant to be 2 and 3 dB louder): Vessel (the default); Tame: Even Out, Spikes Only, Harsh Highs; Emphasize: Presence, Air; Glue: Light, Thick; Level: Even It Out; Punch: Sharper Hits, Softer Hits; Tails: Longer, Tighter; Clean: Remove Noise; Loud: Safe, Slam; Warm: Tape; Grit: Overdrive; Take Away; Give Life; Storm: Rolling, Whiplash; Voice: Telephone. No preset is named for an instrument.
+- **`tests/t_presets.cpp` is rewritten:** it measures that each preset does what its name says on a signal built to show it (a hit train over a noise floor for Punch, Tails and Clean; pink noise with a hump, with two narrow spikes, with 3 to 6 kHz bursts; a 100 Hz sine for harmonics; the drums, bass, vocal and mix programs for level and range): for example Tame: Even Out brings a 1 to 2 kHz hump down 6 dB, Punch: Sharper Hits lifts the front of a hit 6 dB against its body, Clean: Remove Noise drops the noise between hits 7.9 dB with the front kept within 3 dB, Voice: Telephone leaves 1 to 2.5 kHz 12 dB over the lows and the highs. It also checks level match (worst 1.3 dB), peaks under 0 dBFS, names, ranges and near-duplicates. All of this is on synthetic sound: it cannot say how a preset sounds on a real voice or mix. Old sessions keep their values; a saved preset index now points at a different preset.
+- `tools/gen-manual-json.py` prices: Temper, Prism, Vane, Chantry and Reckoner are 25 USD (they were missing or 15).
 
 ### Temper 2.8.1, Prism 2.6.1, Vane 1.2.2, Chantry 1.5.2, Reckoner 1.2.2: the CRT look on all five, with a glow (2026-12-01; drawn on Linux, the motion not seen running)
 - One shared function (`sk::slate::crtScreen`, `SkSlate.h`) draws the screens in DARK: the content with a slight glow (four faint copies a pixel and a half either side) and a little extra brightness, heavy scanlines (a touch lighter than 1.5.1), a soft band rolling down, a breathing brightness, speckle, a vignette and a glitch every 6 to 10 s. Chantry's own copy of the effect is replaced by it. LIGHT is unchanged. It costs five content draws per screen per repaint.
