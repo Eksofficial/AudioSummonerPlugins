@@ -361,6 +361,32 @@ public:
 };
 
 //==============================================================================
+// DELTA, MATCH and ENTER KEY: drawn like BYPASS (the Grimoire button) instead of a plain JUCE TextButton.
+class MzTextButton : public juce::Button
+{
+public:
+    explicit MzTextButton (const juce::String& text) : juce::Button (text) {}
+
+    void paintButton (juce::Graphics& g, bool over, bool) override
+    {
+        const auto b = getLocalBounds().toFloat();
+        if (grimoire::on())
+        {
+            grimoire::button (g, b, getButtonText(), getToggleState(), over, 13.0f);
+            return;
+        }
+        const bool on = getToggleState();
+        g.setColour (on ? mzui::amber : (over ? mzui::navyMid.brighter (0.1f) : mzui::navyMid));
+        g.fillRoundedRectangle (b.reduced (0.5f), 4.0f);
+        g.setColour (on ? mzui::amber : mzui::ice.withAlpha (0.55f));
+        g.drawRoundedRectangle (b.reduced (0.5f), 4.0f, 1.0f);
+        g.setColour (on ? juce::Colours::black : mzui::text);
+        g.setFont (mzui::sans (12.0f, true));
+        g.drawText (getButtonText(), b, juce::Justification::centred, false);
+    }
+};
+
+//==============================================================================
 // A preset's sigil: its name drawn as a small pattern on a ring (a hub, spokes and chords, from
 // SkSigil.h), the same every time. The ring's top gap holds a hollow start node.
 inline juce::Colour sigilColour() { return grimoire::on() ? grimoire::col::ember : mzui::ice; }

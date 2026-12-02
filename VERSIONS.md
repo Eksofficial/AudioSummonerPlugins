@@ -27,7 +27,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |---|---|---|---|
 | QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
 | Upmix71 | 1.11.1 | Castbound | 1.16.10 |
-| Matterize | 1.10.0 | Leviathan | 1.14.0 |
+| Matterize | 1.10.1 | Leviathan | 1.14.0 |
 | Warband | 1.12.1 | Loot | 2.5.3 |
 | Beastiary | 1.19.0 | Lich | 1.23.10 |
 | Siegecraft | 2.7.0 |  |  |
@@ -311,6 +311,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Removed:** the ten voice Types, the pitch tracker, Note, Quantize, Fold, Glide, the follower and its curve, the filter, six distortions, Width, Cavern, Slam, Look-ahead, Detect, the hit-shape and trigger settings (a MAJOR change: 1.x sessions and presets do not load; the version was a paid product from 2026-11-24, so say so in the release note).
 - **The window** (wide Hand): the low end seen as twelve bands (in, added, taken), the part meters, Sub Octaves, LOWS MONO, SOLO ADDED, Amount, Output and six cards (THE SUB, HARMONICS, BODY AND PUNCH, THE LOW BUS, THE DROP, THE OUTPUT).
 - Tests `tests/t_cataclysm.cpp` (466 checks): see `docs/CATACLYSM.md`. **Synthetic sounds only; every level and preset is a first guess; not heard.** To do: a build and a DAW test, then audition on kicks, impacts, footsteps, doors, voices and a mix and tune from notes. Build Set 4 and `build-alternative.yml` already list it.
+
+### Matterize 1.10.1: DELTA, MATCH and ENTER KEY drawn like BYPASS (2026-12-02; window drawn on Linux)
+The three were plain JUCE buttons (system font, flat navy). They are now `MzTextButton`: the Grimoire button (display font, ember outline, lit when on), with a matching flat look when Grimoire is off.
 
 ### Matterize 1.10.0: Match Loudness (2026-12-01; tested offline on synthetic sound; the window compiled with JUCE 8.0.6 and was drawn on Linux; not built for a DAW; not heard)
 - A **MATCH** button beside DELTA (a host parameter, `match`, off by default; like Delta it is not a preset value, so presets leave it alone). With it on, the output is held at the loudness of your original: a K-weighted 400 ms measure of the original (lined up in time) and of what Matterize made, the output turned down to match over 0.25 s (and back up over 1 s). It only ever turns the output DOWN (by up to 24 dB) and never up, so it cannot push past the Ceiling; it holds still on silence; it adds no latency. The button shows how far it is turning the output down ("MATCH -6.1"). It sits before the Bypass crossfade, so Bypass and the plugin are then at the same loudness for an A/B. Push has no use while it is on. Off, the sound is bit for bit what it was (tested).

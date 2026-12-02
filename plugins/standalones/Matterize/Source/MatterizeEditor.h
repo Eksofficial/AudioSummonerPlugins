@@ -81,8 +81,8 @@ private:
     MzSpectrumView display;
     MzPresetBar presetBar;
     MzPowerButton bypassButton;
-    juce::TextButton deltaButton { "DELTA" };
-    juce::TextButton matchButton { "MATCH" };
+    MzTextButton deltaButton { "DELTA" };
+    MzTextButton matchButton { "MATCH" };
     MzHSlider ceilingSlider { "CEILING", mz::pCeiling };
 
     std::vector<std::unique_ptr<MzKnob>> knobs;
@@ -93,7 +93,7 @@ private:
 
     sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; }, [] { return juce::Colour (0x22000000); } };
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; }, [] { return juce::Colour (0x22000000); } };
-    juce::TextButton licenseButton { "ENTER KEY" };   // shown only while unlicensed
+    MzTextButton licenseButton { "ENTER KEY" };   // shown only while unlicensed
     sk::extra::StoreLink storeLink { [] { return grimoire::on() ? grimoire::col::ember : mzui::ice; } };
     sk::extra::UndoTracker undo;
     sk::help::Button helpButton;
