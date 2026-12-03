@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.20.0 |
-| | | Vessel | 1.28.0 |
+| | | Vessel | 2.1.1 |
 | | | Exorcist | 1.7.12 |
 | | | Herald | 1.5.12 |
 | | | Coven | 1.8.12 |
@@ -128,6 +128,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Summoner Link rings on the console dials: Temper 2.11.1, Prism 2.9.1, Vane 1.5.1, Chantry 1.8.1, Reckoner 1.7.1, Nimbus 1.2.1, Anvil 1.0.2 (2026-12-02)
 - A dial that Puppeteer is moving now shows a mint arc round it from its setting to where Puppeteer takes it, with a dot at the end (the same idea as the kit knobs and sliders, `sk::ui::drawLinkArc` in `SkUI.h`; the dial itself still shows the setting, not the modulated value). Only on a linked plugin, nothing drawn at 0. Checked on Linux by forcing an offset (Reckoner); the live offset from Puppeteer was not run.
+
+### Vessel 2.1.1: the liquid shows what it does to the sound (2026-12-03; display only, the engine and every preset sound the same; window drawn on Linux with a synthetic view, not seen with real audio, not heard)
+- The surface was already the EQ (`cv = (h - 0.5) x 2.2`), but it only read as a flat fill. Now: a dashed 0 dB line at the level surface, liquid standing above it is a brighter band (gain added) and a faint cavity below it is gain taken out; dividers at the two crossovers with each zone's gain in dB along the foot; a lid that presses down from the top as the zones are turned down (the squash); foam dots on the surface where a band stands above what it is compared with (the live spectrum) and a ring on the hottest one. Only the plate's `VesselMap::paint` changed.
 
 ### 2026-12-02 (third batch): retirements, Vessel, Reckoner, Reaver, Liturgy, Lich and the rest (engines tested offline, windows drawn on Linux; not heard)
 - **Retired** (to `retired/`, out of CMake, every workflow and Build All): Plate, Quarrel (the shared `SkRiteExport.h` stays), Rift, Tumbler, Undercroft, Conjure (the instrument layer stays in the kit), Loudmark (Hallmark, Apothecary and Downmix Check cover it: it had no meter or match they lack), Portal (no clear use: Atlas and Farcall do its job), and Shroom (folded into Vessel). `tools/changed-plugins.py` and `tools/package-release.py` no longer name them; `build-instruments.yml` and `build-batch3.yml` are gone (no plugins left in them).

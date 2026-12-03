@@ -324,6 +324,78 @@ void VesselMap::paint (juce::Graphics& g)
     g.setColour (liquid.brighter (0.6f));
     g.strokePath (surface, juce::PathStrokeType (1.6f));
 
+    // what the liquid is doing to the sound (display only): the 0 dB line is the level surface (h = 0.5); liquid standing above it is
+    // gain added (a bright band), a hollow below it is gain taken out (a faint tinted cavity), so a boost and a cut read at a glance
+    {
+        const float unityY = tk.getBottom() - 0.5f * tk.getHeight(), cw = tk.getWidth() / (float) Dsp::kN;
+        for (int i = 0; i < Dsp::kN; ++i)
+        {
+            const float x = tk.getX() + (float) i * cw, y = tk.getBottom() - height (i) * tk.getHeight();
+            if (y < unityY)
+            {
+                g.setColour (liquid.brighter (0.9f).withAlpha (0.30f));
+                g.fillRect (x, y, cw + 0.5f, unityY - y);
+            }
+            else if (y > unityY)
+            {
+                g.setColour (liquid.withAlpha (0.13f));
+                g.fillRect (x, unityY, cw + 0.5f, y - unityY);
+            }
+        }
+        g.setColour (skc::text.withAlpha (0.35f));
+        for (float x = tk.getX(); x < tk.getRight(); x += 8.0f) g.drawLine (x, unityY, juce::jmin (x + 4.0f, tk.getRight()), unityY, 0.8f);   // dashed
+        g.setFont (skc::sans (8.5f));
+        g.setColour (skc::text.withAlpha (0.55f));
+        g.drawText ("0 dB", juce::Rectangle<float> (tk.getRight() - 34.0f, unityY - 11.0f, 32.0f, 10.0f), juce::Justification::centredRight, false);
+    }
+
+    if (haveView)
+    {
+        // the three zones: dividers at the crossovers and the gain each is carrying now
+        const float c1 = juce::jlimit (60.0f, 1000.0f, param (pCross1)), c2 = juce::jlimit (1000.0f, 10000.0f, juce::jmax (param (pCross2), c1 * 1.5f));
+        const float edges[4] = { 20.0f, c1, c2, 20000.0f };
+        auto hzX = [&] (float hz) { return tk.getX() + std::log (hz / 20.0f) / std::log (1000.0f) * tk.getWidth(); };
+        g.setFont (skc::sans (9.0f));
+        for (int z = 0; z < 3; ++z)
+        {
+            const float xa = hzX (edges[z]), xb = hzX (edges[z + 1]);
+            if (z > 0) { g.setColour (skc::text.withAlpha (0.18f)); g.drawLine (xa, tk.getY(), xa, tk.getBottom(), 0.8f); }
+            g.setColour (skc::text.withAlpha (0.5f));
+            g.drawText (juce::String (view.zoneGain[z], 1) + " dB", juce::Rectangle<float> (xa + 2.0f, tk.getBottom() - 11.0f, xb - xa - 4.0f, 10.0f), juce::Justification::centredLeft, false);
+        }
+
+        // the squash: a lid pressing down from the top by how much the zones are being turned down
+        const float press = juce::jlimit (0.0f, 1.0f, -(view.zoneGain[0] + view.zoneGain[1] + view.zoneGain[2]) / 24.0f);
+        if (press > 0.01f)
+        {
+            const float lidH = press * tk.getHeight() * 0.3f;
+            g.setGradientFill (juce::ColourGradient (skc::bg.withAlpha (0.75f), 0.0f, tk.getY(), skc::bg.withAlpha (0.0f), 0.0f, tk.getY() + lidH, false));
+            g.fillRect (tk.getX(), tk.getY(), tk.getWidth(), lidH);
+            g.setColour (skc::brass.withAlpha (0.7f));
+            g.drawLine (tk.getX(), tk.getY() + lidH * 0.5f, tk.getRight(), tk.getY() + lidH * 0.5f, 1.4f);
+        }
+
+        // foam on the surface where a band is standing above what it is compared with (the live spectrum), and a ring on the hottest one
+        for (int b = 0; b < view.bands; ++b)
+        {
+            const float v = juce::jlimit (0.0f, 1.0f, view.rel[b] / 12.0f);
+            if (v < 0.08f) continue;
+            const float x = tk.getX() + ((float) b + 0.5f) / (float) view.bands * tk.getWidth();
+            const int cell = juce::jlimit (0, Dsp::kN - 1, (int) (((float) b + 0.5f) / (float) view.bands * (float) Dsp::kN));
+            const float y = tk.getBottom() - height (cell) * tk.getHeight();
+            g.setColour (skc::text.withAlpha (0.25f + 0.5f * v));
+            g.fillEllipse (x - 1.6f, y - 3.0f - 8.0f * v * (0.6f + 0.4f * std::sin (t * 6.0f + (float) b)), 3.2f, 3.2f);
+        }
+        if (view.hotDb > 1.0f)
+        {
+            const float x = hzX (juce::jlimit (20.0f, 20000.0f, view.hotHz));
+            const int cell = juce::jlimit (0, Dsp::kN - 1, (int) ((x - tk.getX()) / tk.getWidth() * (float) Dsp::kN));
+            const float y = tk.getBottom() - height (cell) * tk.getHeight();
+            g.setColour (skc::text.withAlpha (0.8f));
+            g.drawEllipse (x - 5.0f, y - 5.0f, 10.0f, 10.0f, 1.2f);
+        }
+    }
+
     // storm: rain slanting onto the surface
     if (haveView && view.storm > 0.02f)
     {
