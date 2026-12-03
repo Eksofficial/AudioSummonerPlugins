@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.11.1 |
+| | | Temper | 2.11.2 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -78,22 +78,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Dwindling | 1.7.12 |
 | | | Shellshock | 1.1.12 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.11 |
+| | | Puppeteer | 1.7.12 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
 | | | Cataclysm | 2.0.0 |
-| | | Orbit | 1.1.12 |
+| | | Orbit | 1.1.13 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.0.0 |
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
-| | | Delve | 1.1.1 |
-| | | Prism | 2.9.1 |
-| | | Vane | 1.5.1 |
-| | | Chantry | 1.8.1 |
+| | | Delve | 1.1.2 |
+| | | Prism | 2.9.2 |
+| | | Vane | 1.5.2 |
+| | | Chantry | 1.8.2 |
 | | | Reckoner | 1.9.0 |
-| | | Nimbus | 1.2.1 |
-| | | Anvil | 1.0.2 |
+| | | Nimbus | 1.2.2 |
+| | | Anvil | 1.0.3 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.0 | Behemoth | 1.11.0 |
@@ -114,6 +114,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Dynamic explained:** the free corner of the node panel says what the chosen node's Dynamic is doing now (static, or how far it cuts or lifts, above which level, and its offset this moment); the status line says STATIC or DYNAMIC; the tooltips of Dynamic and Dyn Thresh say what they do.
 - **Extras page:** the Dynamic Nodes dials and the text box no longer run over the panel's bottom edge (by the numbers; the headless tool drew the main page for the Extras page, so it was not seen).
 - Measured on synthetic sound: a 2 kHz burst every 1.5 s over noise gets one helper at 1975 Hz (Q 4.8, -11.6 dB); the burst drops 5.9 dB and the band between bursts stays within 0.1 dB; Dynamic 50 does about half; the Timeline plays back within 35 dB of the live pass. Not heard on real sound; the onset (1 dB), the 80% and the 1.5 s average are first guesses.
+### Every plugin shows its category in the host list (patch bump each of 24 plugins) (2026-12-03; names only, CMake; no sound, window or parameter changed; NOT built)
+- The host's browser shows `Name - Category`. 24 plugins had no suffix in REAPER's list; they have one now, set in `Common/names.cmake`: Aether - Pitch, Biome - Gen, Cataclysm - Sub, Conflagration - Multi, Delve - Gen, Orbit - Spatial, Puppeteer - Tool, Revenant - Reverb, Slumber - Gen, Hallmark - Dynamics, Leyline - Voice, Anvil - Dynamics, Bell of Silence - Foley, Chantry - Mod, Horizon - Mod, Nimbus - Mod, Prism - Delay, Reach - Voice, Reaver - Foley, Reckoner - EQ, Shellshock - Mod, Starchaser - Gen, Temper - Dynamics, Vane - Filter. The file name and the plugin identity do not change, so projects, presets and automation are unaffected; the host may need a rescan (REAPER: clear the cache and re-scan) to show the new names.
+- Plugins: Aether 1.11.2, Biome 1.0.1, Cataclysm 2.1.1, Conflagration 0.11.1, Delve 1.1.2, Orbit 1.1.13, Puppeteer 1.7.12, Revenant 2.0.1, Slumber 0.15.1, Hallmark 1.5.1, Leyline 1.5.1, Anvil 1.0.3, BellOfSilence 1.6.1, Chantry 1.8.2, Horizon 1.1.1, Nimbus 1.2.2, Prism 2.9.2, Reach 1.2.1, Reaver 2.0.1, Reckoner 1.8.1, Shellshock 2.0.1, Starchaser 1.1.1, Temper 2.11.2, Vane 1.5.2
+
 ### Reckoner 1.8.0: one Learn panel, and a Carve that you can hear and see (2026-12-03; engine tests pass offline on synthetic sound; window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard)
 - **Learn:** everything is in the panel at the top right: three tabs (FIX THIS, GIVE TO OTHERS, MATCH A REF), a screen that says what the tab does and which step you are on, one key that follows the steps (LISTEN then APPLY; in Match, SET REFERENCE then STORE, and a second key, MATCH TO IT then APPLY, with the stored reference shown), the Amount dial and UNDO beside it. The Learn controls are gone from the bottom strip (that was where the overlap was: MATCH ran out of the panel and the LEARN caption sat on the dial).
 - **Carve:** 100% now takes up to 18 dB (was 12) and takes it fully once the other track is as loud as this one in the band (was: only when 12 dB louder, so equal levels gave about 4 dB); the default Carve Q is 0.8 (was 1.2; saved sessions keep their own). On the spectrum the other track is a blue line with a faint fill, and each carved band is a red column with the dB taken off; a status screen in the bottom strip says OFF, SENDING ON A, NO SIGNAL ON A, LISTENING or CARVING 4.1 DB AT 2.0 KHZ. Existing sessions with Carve on will duck harder. The numbers are first guesses from a synthetic test (a low-passed noise sender): not heard on real tracks.
