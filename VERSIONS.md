@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.11.1 |
+| | | Temper | 2.11.2 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -78,22 +78,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Dwindling | 1.7.12 |
 | | | Shellshock | 1.1.12 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.11 |
+| | | Puppeteer | 1.7.12 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
 | | | Cataclysm | 2.0.0 |
-| | | Orbit | 1.1.12 |
+| | | Orbit | 1.1.13 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.0.0 |
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
-| | | Delve | 1.1.1 |
-| | | Prism | 2.9.1 |
-| | | Vane | 1.5.1 |
-| | | Chantry | 1.8.1 |
-| | | Reckoner | 1.8.0 |
-| | | Nimbus | 1.2.1 |
-| | | Anvil | 1.0.2 |
+| | | Delve | 1.1.2 |
+| | | Prism | 2.9.2 |
+| | | Vane | 1.5.2 |
+| | | Chantry | 1.8.2 |
+| | | Reckoner | 1.8.1 |
+| | | Nimbus | 1.2.2 |
+| | | Anvil | 1.0.3 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.0 | Behemoth | 1.11.0 |
@@ -106,6 +106,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Every plugin shows its category in the host list (patch bump each of 24 plugins) (2026-12-03; names only, CMake; no sound, window or parameter changed; NOT built)
+- The host's browser shows `Name - Category`. 24 plugins had no suffix in REAPER's list; they have one now, set in `Common/names.cmake`: Aether - Pitch, Biome - Gen, Cataclysm - Sub, Conflagration - Multi, Delve - Gen, Orbit - Spatial, Puppeteer - Tool, Revenant - Reverb, Slumber - Gen, Hallmark - Dynamics, Leyline - Voice, Anvil - Dynamics, Bell of Silence - Foley, Chantry - Mod, Horizon - Mod, Nimbus - Mod, Prism - Delay, Reach - Voice, Reaver - Foley, Reckoner - EQ, Shellshock - Mod, Starchaser - Gen, Temper - Dynamics, Vane - Filter. The file name and the plugin identity do not change, so projects, presets and automation are unaffected; the host may need a rescan (REAPER: clear the cache and re-scan) to show the new names.
+- Plugins: Aether 1.11.2, Biome 1.0.1, Cataclysm 2.1.1, Conflagration 0.11.1, Delve 1.1.2, Orbit 1.1.13, Puppeteer 1.7.12, Revenant 2.0.1, Slumber 0.15.1, Hallmark 1.5.1, Leyline 1.5.1, Anvil 1.0.3, BellOfSilence 1.6.1, Chantry 1.8.2, Horizon 1.1.1, Nimbus 1.2.2, Prism 2.9.2, Reach 1.2.1, Reaver 2.0.1, Reckoner 1.8.1, Shellshock 2.0.1, Starchaser 1.1.1, Temper 2.11.2, Vane 1.5.2
 
 ### Reckoner 1.8.0: one Learn panel, and a Carve that you can hear and see (2026-12-03; engine tests pass offline on synthetic sound; window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard)
 - **Learn:** everything is in the panel at the top right: three tabs (FIX THIS, GIVE TO OTHERS, MATCH A REF), a screen that says what the tab does and which step you are on, one key that follows the steps (LISTEN then APPLY; in Match, SET REFERENCE then STORE, and a second key, MATCH TO IT then APPLY, with the stored reference shown), the Amount dial and UNDO beside it. The Learn controls are gone from the bottom strip (that was where the overlap was: MATCH ran out of the panel and the LEARN caption sat on the dial).
