@@ -60,7 +60,7 @@ inline Verdict makeVerdict (const ModeAnalysis& m, const Params& p)
     }
     if ((m.flags & flagLfeLost) != 0)
     {
-        Issue& i = add (issueLfeLost, 0.0f);
+        Issue& i = add (issueLfeLost, m.lfeLostDb);
         if (! p.foldLfe) fix (i, fixFoldLfe);
     }
     if (m.levelLossDb < -6.0f && (m.flags & flagPhaseCollapse) == 0)

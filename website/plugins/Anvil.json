@@ -15,8 +15,8 @@
    "current version"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Anvil 1.0.1",
@@ -238,6 +238,50 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.0.1."
+  },
+  {
+   "title": "Presets and version 1.0.2",
+   "paras": [
+    "**30 presets** ship with Anvil 1.0.2."
+   ],
+   "bullets": [
+    "Init",
+    "Punch Drums",
+    "Snap the Snare",
+    "Kick Thump",
+    "Dry Out the Room",
+    "Bring Up the Room",
+    "Tight Bass",
+    "Pluck Guitar",
+    "Piano Sustain",
+    "Vocal Bite",
+    "Drum Bus Glue",
+    "Parallel Crunch",
+    "Tape Slam",
+    "Tube Body",
+    "Folded Tops",
+    "Lofi Diode Break",
+    "Percussion Clarity",
+    "Soft Transients",
+    "Gentle Sustain Lift",
+    "Low End Only",
+    "Cymbal Tamer",
+    "Transient Delta",
+    "Mid / Side Snap",
+    "Dual Mono Edge",
+    "Film Impact",
+    "Dialogue Presence",
+    "Rear Room Tail",
+    "Bright Fold Rear",
+    "Hit Only Saturation",
+    "Tail Only Saturation"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Anvil is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.0.2."
+   ]
   }
  ],
  "readme": {

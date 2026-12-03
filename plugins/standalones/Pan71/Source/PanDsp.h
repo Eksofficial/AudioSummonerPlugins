@@ -53,12 +53,21 @@ struct Params
     float focus      = 0.0f;    // 0..1: 1 = each (virtual) source snaps to its nearest speaker
     float width      = 60.0f;   // 0..180 deg, stereo input only: L at angle - width/2, R at angle + width/2
     int   useCentre  = 1;       // 0/1: 0 = C unused, phantom centre between L and R
+    int   keepLR     = 0;       // 0/1, stereo input only: 1 = L stays on the listener's left and R on the right when the source is
+                                //      behind (|angle| > 90); 0 = L is always the counter-clockwise one (the image turns with the source)
+    int   hardOut    = 0;       // 0 = pan on the ring; 1 front L R, 2 centre, 3 side Ls Rs, 4 rear Lsr Rsr, 5 LFE only:
+                                //     the sound goes to that fixed place (stereo keeps its left and right); distance level still applies
 
     // ---------- distance ----------
     float rolloff    = 6.0f;    // 0..24 dB per doubling of distance beyond refDistM (6 = 1/r)
     float refDistM   = 1.0f;    // 0.1..10 m: distances <= this are at 0 dB
     float floorDb    = -60.0f;  // -96..0 dB: the level law never goes below this
     float air        = 1.0f;    // 0..1 air absorption amount: cutoff = 20 kHz * 8^(-air * dist)
+    float closeBright = 0.0f;   // 0..1: highs stay fully open up to closeM metres, beyond that the cutoff falls as (closeM / distance)^(1.5 * closeBright)
+                                //       (works with Air: the lower cutoff wins). 0 = off, the old sound.
+    float closeM     = 3.0f;    // 0.5..30 m: the distance up to which a sound keeps all its highs (Close Brightness)
+    float rearDark   = 0.0f;    // 0..1: low-pass on the four surround outputs, the sides to 20 kHz * 10^(-0.5 * x), the rears to 20 kHz * 10^(-x)
+                                //       (0 = off, bit for bit the old sound)
     int   delayOn    = 0;       // 0/1: pre-delay = distance / 343 m/s (toggle = 40 ms crossfade)
     int   doppler    = 0;       // 0/1 (needs delayOn): 1 = delay follows distance (pitch shift);
                                 //      0 = delay slews <= 0.1 % (~1.7 cents), gaps > 20 ms crossfade (40 ms)
@@ -305,6 +314,8 @@ public:
         lfeCur_ = lfeStep_ = lfeTgt_ = 0.f;
         ax1_[0] = ax1_[1] = ay1_[0] = ay1_[1] = 0.f; amCur_ = amStep_ = amTgt_ = 0.f;
         lfe1_.z1 = lfe1_.z2 = lfe2_.z1 = lfe2_.z2 = 0.f;
+        for (int c = 0; c < 4; ++c) rdX_[c] = rdY_[c] = 0.f;
+        rdCur_ = rdStep_ = rdTgt_ = 0.f; pn1_ = pn2_ = 1.f;
         dCur_ = dStep_ = dOld_ = 0.0; xfActive_ = false; xfPos_ = 0;
         xgCur_[0] = 1.f; xgCur_[1] = 0.f; xgStep_[0] = xgStep_[1] = 0.f;
         for (int c = 0; c < kNumOut; ++c) peak_[c] = 0.f;
@@ -328,6 +339,11 @@ public:
         p.refDistM  = fin (in.refDistM, d.refDistM, 0.1f, 10.f);
         p.floorDb   = fin (in.floorDb, d.floorDb, -96.f, 0.f);
         p.air       = fin (in.air, d.air, 0.f, 1.f);
+        p.closeBright = fin (in.closeBright, d.closeBright, 0.f, 1.f);
+        p.closeM    = fin (in.closeM, d.closeM, 0.5f, 30.f);
+        p.rearDark  = fin (in.rearDark, d.rearDark, 0.f, 1.f);
+        p.keepLR    = in.keepLR ? 1 : 0;
+        p.hardOut   = std::clamp (in.hardOut, 0, 5);
         p.delayOn   = in.delayOn ? 1 : 0;
         p.doppler   = in.doppler ? 1 : 0;
         p.distSpreadOn = in.distSpreadOn ? 1 : 0;
@@ -375,6 +391,7 @@ public:
             if (ph_ == 0) control (stereo);
             const int len = std::min (n - i, P - ph_);
             const bool useDelay = xfActive_ || dCur_ > 0.0 || dStep_ != 0.0;
+            const bool rdOn = rdTgt_ > 0.f || rdCur_ > 0.f || rdStep_ != 0.f;
             for (int j = 0; j < len; ++j, ++i)
             {
                 const float xL = inL[i];
@@ -426,6 +443,18 @@ public:
                 else
                     for (int k = 0; k < 7; ++k) o[detail::kRingOut[k]] = gCur_[0][k] * yL;
                 o[OutLFE] = lfeCur_ * lf;
+                if (rdOn)
+                {
+                    rdCur_ += rdStep_;
+                    for (int c = 0; c < 4; ++c)
+                    {
+                        const float x = o[OutLs + c];
+                        float y = rdB0_[c] * (x + rdX_[c]) - rdA1_[c] * rdY_[c];
+                        if (std::fabs (y) < 1e-20f) y = 0.f;
+                        rdX_[c] = x; rdY_[c] = y;
+                        o[OutLs + c] = x + rdCur_ * (y - x);
+                    }
+                }
                 for (int c = 0; c < kNumOut; ++c)
                 {
                     out[c][i] = o[c];
@@ -621,20 +650,28 @@ private:
 
         // trim / LFE send
         const float trimT = std::pow (10.f, p.trimDb * 0.05f);
-        if (snap) { tr1_ = tr2_ = trimT; ls1_ = ls2_ = p.lfeSend; }
+        if (snap) { tr1_ = tr2_ = trimT; ls1_ = ls2_ = (p.hardOut == 5 ? 1.f : p.lfeSend); }
         else
         {
             sm2 (tr1_, tr2_, trimT, 1.f - aT_);
-            sm2 (ls1_, ls2_, p.lfeSend, 1.f - aT_);
+            sm2 (ls1_, ls2_, p.hardOut == 5 ? 1.f : p.lfeSend, 1.f - aT_);
         }
         const float outG = level * tr2_;
 
         // air absorption coefficients
-        airHz_ = std::min (airCutoffHz (dsm, p.air), (float) (0.45 * sr_));
+        // Close Brightness: full highs up to closeM metres, then the cutoff falls with distance (the lower of it and the air cutoff wins)
+        float closeCut = 20000.f, amClose = 0.f;
+        if (p.closeBright > 0.f && distM > p.closeM)
+        {
+            const float r = distM / p.closeM;
+            closeCut = 20000.f * std::pow (r, -1.5f * p.closeBright);
+            amClose = std::clamp (2.f * p.closeBright * (r - 1.f), 0.f, 1.f);
+        }
+        airHz_ = std::min ({ airCutoffHz (dsm, p.air), closeCut, (float) (0.45 * sr_) });
         const double K = std::tan (detail::kPiD * airHz_ / sr_);
         ab0_ = (float) (K / (1.0 + K));
         aa1_ = (float) ((K - 1.0) / (K + 1.0));
-        const float amT = std::clamp (p.air * dsm * 8.f, 0.f, 1.f);
+        const float amT = std::max (std::clamp (p.air * dsm * 8.f, 0.f, 1.f), amClose);
         amCur_ = snap ? amT : amTgt_;
         amTgt_ = amT;
         amStep_ = (amT - amCur_) * (1.f / P);
@@ -645,8 +682,9 @@ private:
         float t[2][7];
         if (stereo)
         {
-            srcAng_[0] = detail::wrap180 (posAngle_ - 0.5f * p.width);
-            srcAng_[1] = detail::wrap180 (posAngle_ + 0.5f * p.width);
+            const float h = (p.keepLR && std::fabs (posAngle_) > 90.f) ? -0.5f * p.width : 0.5f * p.width;
+            srcAng_[0] = detail::wrap180 (posAngle_ - h);
+            srcAng_[1] = detail::wrap180 (posAngle_ + h);
             detail::ringGains (srcAng_[0], sp, p.focus, useC, t[0]);
             detail::ringGains (srcAng_[1], sp, p.focus, useC, t[1]);
         }
@@ -656,6 +694,23 @@ private:
             detail::ringGains (posAngle_, sp, p.focus, useC, t[0]);
             std::memcpy (t[1], t[0], sizeof (t[0]));
         }
+        // Hard Output: a fixed place instead of the ring (ring index: 0 C, 1 R, 2 Rs, 3 Rsr, 4 Lsr, 5 Ls, 6 L)
+        constexpr int kHardL[6] = { 0, 6, 0, 5, 4, 0 }, kHardR[6] = { 0, 1, 0, 2, 3, 0 };
+        if (p.hardOut >= 1 && p.hardOut <= 4)
+        {
+            for (int s = 0; s < 2; ++s) for (int k = 0; k < 7; ++k) t[s][k] = 0.f;
+            const int kl = kHardL[p.hardOut], kr = kHardR[p.hardOut];
+            if (p.hardOut == 2)
+            {
+                if (stereo) { t[0][0] = 0.7071068f; t[1][0] = 0.7071068f; }
+                else { t[0][0] = 1.f; t[1][0] = 1.f; }
+            }
+            else if (stereo) { t[0][kl] = 1.f; t[1][kr] = 1.f; }
+            else { t[0][kl] = t[0][kr] = 0.7071068f; t[1][kl] = t[1][kr] = 0.7071068f; }
+        }
+        // LFE only: the pan gains fade to nothing (a plain ramp, so the renormalisation below cannot lift the tail), the LFE send goes to 1
+        const float panOnT = p.hardOut == 5 ? 0.f : 1.f;
+        if (snap) pn1_ = pn2_ = panOnT; else sm2 (pn1_, pn2_, panOnT, 1.f - aT_);
         if (snap || stereo != wasStereo_)
             for (int s = 0; s < 2; ++s)
                 for (int k = 0; k < 7; ++k) gs1_[s][k] = gs2_[s][k] = t[s][k];
@@ -670,7 +725,7 @@ private:
                 ss += gs2_[s][k] * gs2_[s][k];
             }
             // renormalise: a crossfade between two gain vectors never dips in energy
-            const float nrm = outG / std::sqrt (std::max (ss, 1e-20f));
+            const float nrm = pn2_ * outG / std::sqrt (std::max (ss, 1e-20f));
             for (int k = 0; k < 7; ++k)
             {
                 const float tg = gs2_[s][k] * nrm;
@@ -724,6 +779,24 @@ private:
             xgStep_[0] = (o1 - o0) / P; xgStep_[1] = (n1 - n0) / P;
         }
         else { xgStep_[0] = xgStep_[1] = 0.f; }
+
+        // Rear Darkness: one-pole low-pass on Ls Rs (sides) and Lsr Rsr (rears), faded in with the amount
+        {
+            const float a = p.rearDark;
+            const float hz[4] = { 20000.f * std::pow (10.f, -0.5f * a), 20000.f * std::pow (10.f, -0.5f * a),
+                                  20000.f * std::pow (10.f, -a),        20000.f * std::pow (10.f, -a) };
+            for (int c = 0; c < 4; ++c)
+            {
+                const double Kd = std::tan (detail::kPiD * std::min ((double) hz[c], 0.45 * sr_) / sr_);
+                rdB0_[c] = (float) (Kd / (1.0 + Kd));
+                rdA1_[c] = (float) ((Kd - 1.0) / (Kd + 1.0));
+            }
+            const float rdT = std::clamp (a * 8.f, 0.f, 1.f);
+            rdCur_ = snap ? rdT : rdTgt_;
+            rdTgt_ = rdT;
+            rdStep_ = (rdT - rdCur_) * (1.f / P);
+            if (rdT == 0.f && rdCur_ == 0.f) for (int c = 0; c < 4; ++c) rdX_[c] = rdY_[c] = 0.f;
+        }
 
         // denormal / tail flush (exact zero after silence)
         auto fl = [] (float& v) { if (std::fabs (v) < 1e-15f) v = 0.f; };
@@ -784,6 +857,8 @@ private:
     float lfeCur_ = 0.f, lfeStep_ = 0.f, lfeTgt_ = 0.f;
     float ab0_ = 1.f, aa1_ = 0.f, ax1_[2] = {}, ay1_[2] = {}, amCur_ = 0.f, amStep_ = 0.f, amTgt_ = 0.f;
     detail::Biquad lfe1_, lfe2_;
+    float rdB0_[4] = {}, rdA1_[4] = {}, rdX_[4] = {}, rdY_[4] = {}, rdCur_ = 0.f, rdStep_ = 0.f, rdTgt_ = 0.f;
+    float pn1_ = 1.f, pn2_ = 1.f;
 
     float posAngle_ = 0.f, posDist_ = 0.f, srcAng_[2] = {}, pathA_ = 0.f, pathB_ = 0.f, phaseView_ = 0.f;
     float levelDb_ = 0.f, airHz_ = 20000.f;

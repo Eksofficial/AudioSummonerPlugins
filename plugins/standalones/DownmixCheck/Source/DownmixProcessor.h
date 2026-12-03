@@ -57,6 +57,9 @@ public:
 
     // Used by the editor (message thread): lock-free snapshot of the engine's analysis.
     dmx::Analysis getAnalysis() const { return engine.analysis(); }
+    // The ACTIVITY view (1.10.0): the last 60 s of input RMS per channel in 100 ms bins, oldest first; returns the bins filled. CLEAR forgets them.
+    int  getActivity (float (&out)[dmx::kNumCh][dmx::kActBins]) const { return engine.activity (out); }
+    void clearActivity() { engine.requestClearActivity(); }
 
     juce::AudioProcessorValueTreeState apvts;
 

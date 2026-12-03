@@ -38,6 +38,14 @@ namespace pan71
         { "Runs Through You, Rear to Front",   0.f, -180.f,   0.f,  70.f, 0.60f,  40.f, 0.00f, 0, 0, 4.f },
         { "Pass and Return",                   0.f,  -75.f,  75.f,  55.f, 0.80f,  60.f, 0.00f, 1, 0, 4.f },
         { "Pass Every 4 Beats",                0.f,  -75.f,  75.f,  55.f, 0.80f,  60.f, 0.00f, 1, 1, 4.f },
+        // cinematic accents (added 1.10.0): short, close, narrow; the arrow passes are off-screen, the camera accents leave the screen
+        { "Arrow Pass, Left to Right",         0.f,  -70.f,  70.f, 200.f, 0.70f,  30.f, 0.00f, 0, 0, 4.f },
+        { "Arrow Pass, Right to Left",         0.f,   70.f, -70.f, 200.f, 0.70f,  30.f, 0.00f, 0, 0, 4.f },
+        { "Whoosh Across Screen, L to R",      0.f,  -60.f,  60.f, 130.f, 0.60f,  20.f, 0.10f, 0, 0, 4.f },
+        { "Whoosh Across Screen, R to L",      0.f,   60.f, -60.f, 130.f, 0.60f,  20.f, 0.10f, 0, 0, 4.f },
+        { "Camera Accent, Front to Rear Right",0.f,   20.f, 160.f, 130.f, 0.60f,  20.f, 0.10f, 0, 0, 4.f },
+        { "Camera Accent, Front to Rear Left", 0.f,  -20.f,-160.f, 130.f, 0.60f,  20.f, 0.10f, 0, 0, 4.f },
+        { "Off-Screen Pass Behind You",      180.f,  -60.f,  60.f,  90.f, 0.55f,  40.f, 0.05f, 0, 0, 4.f },
     };
     constexpr int kNumFlybys = (int) (sizeof (kFlybys) / sizeof (kFlybys[0]));
 
