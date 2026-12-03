@@ -108,7 +108,6 @@ public:
     void recheckLicense() { licensed.store (sk::lic::isLicensed (sk::lic::upmix)); }
     int outputChannels() const { return outChannels.load(); }
     int sourceChoice() const { return pSource != nullptr ? (int) (pSource->load() + 0.5f) : 0; }   // 0 Auto, 1 Stereo, 2 Quad, 3 5.1
-    bool dbLaw() const { return pLaw != nullptr && pLaw->load() > 0.5f; }   // the level dials follow the dB law (UpmixLaw.h)
     int  modeIndex() const { return pMode != nullptr ? juce::jlimit (0, 2, (int) (pMode->load() + 0.5f)) : 0; }   // 0 Upmix, 1 Ambience Bed, 2 Canopy
     bool isBedMode() const { return modeIndex() == 1; }
     bool isCanopyMode() const { return modeIndex() == 2; }
@@ -132,7 +131,6 @@ private:
     std::atomic<float>* pCeiling = nullptr;
     std::atomic<float>* pMaster  = nullptr;
     std::atomic<float>* pMono    = nullptr;
-    std::atomic<float>* pLaw          = nullptr;   // dB dial law on / off
     std::atomic<float>* pSource       = nullptr;   // 0 Auto, 1 Stereo, 2 Quad, 3 5.1
     std::atomic<float>* pMode         = nullptr;   // 0 = Upmix, 1 = Ambience Bed
     std::atomic<float>* pBedSideLevel = nullptr;

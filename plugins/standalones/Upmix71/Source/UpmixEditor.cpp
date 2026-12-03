@@ -76,7 +76,6 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
       modeSwitch (p.apvts, "mode", "UPMIX", "AMBIENCE BED", "CANOPY"),
       sMono    ("MONO SOURCE", fab::blue),
       sPreview ("HEADPHONE PREVIEW", fab::teal),
-      sLaw     ("DB DIAL LAW", fab::amber),
       undo (*this, p.editorState, p.presetParams())
 {
     // Undo / Redo, licence, store link, hover help
@@ -98,7 +97,6 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
     addChildComponent (licenseButton);
     licenseButton.setVisible (! proc.licensed.load());
     addAndMakeVisible (sPreview);
-    addAndMakeVisible (sLaw);
     setWantsKeyboardFocus (true);
     fab::applyStyle();
     addAndMakeVisible (styleSwitch);
@@ -179,23 +177,21 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
         for (const auto& k : cn)
         {
             sliderAtts.push_back (std::make_unique<SliderAtt> (s, Upmix71AudioProcessor::cnyId (k.second), *k.first));
-            k.first->setDoubleClickReturnValue (true, (double) cny::kParams[k.second].def);
+            k.first->setDoubleClickReturnValue (true, (double) (upl::isLevelId (Upmix71AudioProcessor::cnyId (k.second).toRawUTF8()) ? upl::legacyPercent (cny::kParams[k.second].def) : cny::kParams[k.second].def));
             k.first->setTooltip (proc.paramHelp (Upmix71AudioProcessor::cnyId (k.second)));
         }
     }
 
     buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "mono", sMono));
     buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "preview", sPreview));
-    buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "law", sLaw));
-    sLaw.setTooltip (proc.paramHelp ("law"));
-    // the level dials say what they do in dB too (Upmix mode: the wide cells have room for it)
-    for (auto* k : { &kCenter, &kFront, &kSide, &kRear, &kLfe })
+    // the level dials follow the dB law (UpmixLaw.h) and say what they do in dB: the wide cells of Upmix mode show the percentage and the dB,
+    // the compact cells of the other modes the dB alone
+    for (auto* k : { &kCenter, &kFront, &kSide, &kRear, &kLfe, &kBSide, &kBRear, &kcFront, &kcCentre, &kcSurround, &kcRoom, &kcBass })
         k->valueText = [this] (double pct) -> juce::String
         {
-            const juce::String p = juce::String (juce::roundToInt (pct)) + " %";
-            if (proc.modeIndex() != 0) return p;
-            const double db = upl::db (pct * 0.01, proc.dbLaw());
-            return p + (db > -100.0 ? "  " + juce::String (db, 1) + " dB" : juce::String ("  off"));
+            const double db = upl::db (pct * 0.01, true);
+            const juce::String d = db > -100.0 ? juce::String (db, 1) + " dB" : juce::String ("off");
+            return proc.modeIndex() == 0 ? juce::String (juce::roundToInt (pct)) + " %  " + d : d;
         };
 
     const std::pair<juce::Component*, const char*> helps[] = {
@@ -216,9 +212,9 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
     kLfe.setDoubleClickReturnValue     (true, 0.0);
     kCeiling.setDoubleClickReturnValue (true, 0.0);
     kMaster.setDoubleClickReturnValue  (true, 0.0);
-    kBSide.setDoubleClickReturnValue   (true, 80.0);
+    kBSide.setDoubleClickReturnValue   (true, (double) upl::legacyPercent (80.0f));
     kBSideW.setDoubleClickReturnValue  (true, 100.0);
-    kBRear.setDoubleClickReturnValue   (true, 70.0);
+    kBRear.setDoubleClickReturnValue   (true, (double) upl::legacyPercent (70.0f));
     kBRearW.setDoubleClickReturnValue  (true, 100.0);
     kDrift.setDoubleClickReturnValue   (true, 30.0);
     kRate.setDoubleClickReturnValue    (true, 0.08);
@@ -321,7 +317,6 @@ void Upmix71AudioProcessorEditor::resized()
     sourceButton.setBounds ((int) displayRect.getX() + 392, (int) displayRect.getY() + 8, 112, 22);
 
     sMono.setBounds (kW - 20 - 170, 8, 170, 24);
-    sLaw.setBounds (330, 277, 220, 24);
     styleSwitch.setBounds (kW - 20 - 170 - 16 - 140, 8, 140, 24);
     presetBar.setBounds (160, 7, 244, 26);
     helpButton.setBounds (408, 8, 24, 24);

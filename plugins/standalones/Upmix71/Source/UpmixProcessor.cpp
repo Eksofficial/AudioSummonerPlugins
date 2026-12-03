@@ -46,6 +46,8 @@ namespace
         {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f }, {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
     };
     const char* presetIds[9] = { "center", "side", "rear", "lfe", "width", "front", "ceiling", "master", "mono" };
+    // the tables below are in the old linear percentages (what the sound is); the dials are on the dB law now, so a level dial gets the position that sounds the same
+    float dialPos (const char* id, float linearPct) { return upl::isLevelId (id) ? upl::legacyPercent (linearPct) : linearPct; }
 
     // Ambience Bed values: side level %, side width %, rear level %, rear width %, drift %, drift rate Hz, dark %, seed
     constexpr int numUpmixPresets = 15, numBedPresets = 4, firstCanopyPreset = numUpmixPresets + numBedPresets;
@@ -65,7 +67,7 @@ void Upmix71AudioProcessor::applyPreset (int index)
         return;
     for (int i = 0; i < 9; ++i)
         if (auto* p = apvts.getParameter (presetIds[i]))
-            p->setValueNotifyingHost (p->convertTo0to1 (presetValues[index][i]));
+            p->setValueNotifyingHost (p->convertTo0to1 (dialPos (presetIds[i], presetValues[index][i])));
     {
         const bool isCanopy = index >= firstCanopyPreset, isBed = index >= numUpmixPresets && ! isCanopy;
         if (auto* p = apvts.getParameter ("mode"))
@@ -79,12 +81,12 @@ void Upmix71AudioProcessor::applyPreset (int index)
             for (int i = 0; i < cny::kNumParams; ++i)
                 if (i != cny::pLevel && i != cny::pSource)
                     if (auto* p = apvts.getParameter (cnyId (i)))
-                        p->setValueNotifyingHost (p->convertTo0to1 (v[i]));
+                        p->setValueNotifyingHost (p->convertTo0to1 (dialPos (cnyId (i).toRawUTF8(), v[i])));
         }
         if (isBed)
             for (int i = 0; i < 8; ++i)
                 if (auto* p = apvts.getParameter (bedIds[i]))
-                    p->setValueNotifyingHost (p->convertTo0to1 (bedValues[index - numUpmixPresets][i]));
+                    p->setValueNotifyingHost (p->convertTo0to1 (dialPos (bedIds[i], bedValues[index - numUpmixPresets][i])));
     }
     currentPreset.store (index);
     apvts.state.setProperty ("preset", index, nullptr);
@@ -98,7 +100,6 @@ juce::String Upmix71AudioProcessor::paramHelp (const juce::String& id) const
             if (i != cny::pLevel && i != cny::pSource && cnyId (i) == id) return cny::help (i);
     if (id == "center")  return "How much of what both speakers share (voices, bass, the middle) moves to the centre speaker. Also used in Ambience Bed mode.";
     if (id == "front")   return "Level of the front left and right speakers. Also used in Ambience Bed mode.";
-    if (id == "law")     return "Linear (off): a dial's percentage is the gain, so 50 % is -6 dB and 10 % is -20 dB, and most of the change is near the bottom. dB law (on): the dials spread over the decibels, so 75 % is -5 dB, 50 % is -14 dB, 25 % is -26 dB and 10 % is -34 dB. Applies to Center, Front, Side, Rear and LFE in Upmix mode and to Front, Center and LFE in Ambience Bed. Off is exactly the old sound.";
     if (id == "side")    return "Ambience sent to the side surrounds (delayed, decorrelated, never the dry centre).";
     if (id == "rear")    return "Ambience sent to the rear surrounds, a little later than the sides.";
     if (id == "width")   return "How much of the stereo difference feeds the surrounds: more is wider and more enveloping.";
@@ -125,7 +126,7 @@ bool Upmix71AudioProcessor::presetIsEdited() const
     const int idx = currentPreset.load();
     for (int i = 0; i < 9; ++i)
         if (auto* v = apvts.getRawParameterValue (presetIds[i]))
-            if (std::abs (v->load() - presetValues[idx][i]) > 0.3f)
+            if (std::abs (v->load() - dialPos (presetIds[i], presetValues[idx][i])) > 0.3f)
                 return true;
     const int want = idx >= firstCanopyPreset ? 2 : (idx >= numUpmixPresets ? 1 : 0);
     if (modeIndex() != want)
@@ -138,14 +139,14 @@ bool Upmix71AudioProcessor::presetIsEdited() const
         for (int i = 0; i < cny::kNumParams; ++i)
             if (i != cny::pLevel && i != cny::pSource)
                 if (auto* r = apvts.getRawParameterValue (cnyId (i)))
-                    if (std::abs (r->load() - v[i]) > (cny::kParams[i].step < 0.1f ? 0.02f : 0.3f))
+                    if (std::abs (r->load() - dialPos (cnyId (i).toRawUTF8(), v[i])) > (cny::kParams[i].step < 0.1f ? 0.02f : 0.3f))
                         return true;
         return false;
     }
     if (want == 1)
         for (int i = 0; i < 8; ++i)
             if (auto* v = apvts.getRawParameterValue (bedIds[i]))
-                if (std::abs (v->load() - bedValues[idx - numUpmixPresets][i]) > (i == 5 ? 0.005f : 0.3f))
+                if (std::abs (v->load() - dialPos (bedIds[i], bedValues[idx - numUpmixPresets][i])) > (i == 5 ? 0.005f : 0.3f))
                     return true;
     return false;
 }
@@ -227,9 +228,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout Upmix71AudioProcessor::creat
     // Ambience Bed mode (appended: existing sessions load as before, in Upmix mode)
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "mode", 1 }, "Mode", juce::StringArray { "Upmix", "Ambience Bed", "Canopy" }, 0));
-    addFloat ("bedSideLevel", "Bed Side Level",  0.0f, 200.0f, 1.0f,  80.0f, "%");
+    addFloat ("bedSideLevel", "Bed Side Level",  0.0f, 200.0f, 1.0f,  upl::legacyPercent (80.0f), "%");   // (the dial law: 80 % of gain is this dial position)
     addFloat ("bedSideWidth", "Bed Side Width",  0.0f, 100.0f, 1.0f, 100.0f, "%");
-    addFloat ("bedRearLevel", "Bed Rear Level",  0.0f, 200.0f, 1.0f,  70.0f, "%");
+    addFloat ("bedRearLevel", "Bed Rear Level",  0.0f, 200.0f, 1.0f,  upl::legacyPercent (70.0f), "%");
     addFloat ("bedRearWidth", "Bed Rear Width",  0.0f, 100.0f, 1.0f, 100.0f, "%");
     addFloat ("bedDrift",     "Bed Drift",       0.0f, 100.0f, 1.0f,  30.0f, "%");
     addFloat ("bedDriftRate", "Bed Drift Rate",  0.02f, 0.3f, 0.01f,  0.08f, "Hz");
@@ -240,8 +241,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout Upmix71AudioProcessor::creat
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "source", 1 }, "Source", juce::StringArray { "Auto", "Stereo", "Quad", "5.1" }, 0));
 
-    addBool ("law", "dB Dial Law", false);   // appended: off = the level dials are linear, as they always were
-
     // Canopy mode (appended: the Canopy plugin's own dials; Master and Ceiling are shared, Source and Mono Source pick what is on the input)
     for (int i = 0; i < cny::kNumParams; ++i)
     {
@@ -249,11 +248,36 @@ juce::AudioProcessorValueTreeState::ParameterLayout Upmix71AudioProcessor::creat
         const auto& k = cny::kParams[i];
         layout.add (std::make_unique<juce::AudioParameterFloat> (
             juce::ParameterID { cnyId (i).toRawUTF8(), 1 }, juce::String ("Canopy ") + k.name,
-            juce::NormalisableRange<float> (k.lo, k.hi, k.step), k.def,
+            juce::NormalisableRange<float> (k.lo, k.hi, k.step), upl::isLevelId (cnyId (i).toRawUTF8()) ? upl::legacyPercent (k.def) : k.def,
             juce::AudioParameterFloatAttributes().withLabel (k.unit)));
     }
 
     return layout;
+}
+
+// Your own presets (MY PRESETS) saved before the dB dial law hold linear percentages: once, carry each level dial in them to the position that
+// sounds the same (the originals are kept in a before-dial-law folder next to them), then leave a marker so new presets are never converted.
+static void convertUserPresetsOnce (const sk::extra::UserPresets& up)
+{
+    const auto dir = up.folder();
+    const auto marker = dir.getChildFile (".dial-law-2");
+    if (marker.existsAsFile()) return;
+    const auto backup = dir.getChildFile ("before-dial-law");
+    for (auto& f : dir.findChildFiles (juce::File::findFiles, false, "*.aspreset"))
+        if (auto xml = juce::XmlDocument::parse (f))
+        {
+            bool changed = false;
+            for (auto* e : xml->getChildWithTagNameIterator ("param"))
+                if (upl::isLevelId (e->getStringAttribute ("id").toRawUTF8()))
+                {
+                    if (! changed) { backup.createDirectory(); f.copyFileTo (backup.getChildFile (f.getFileName())); }
+                    e->setAttribute ("value", (double) upl::legacyPercent ((float) e->getDoubleAttribute ("value")));
+                    changed = true;
+                }
+            if (changed) xml->writeTo (f);
+        }
+    dir.createDirectory();
+    marker.create();
 }
 
 Upmix71AudioProcessor::Upmix71AudioProcessor()
@@ -273,6 +297,7 @@ Upmix71AudioProcessor::Upmix71AudioProcessor()
     pMono    = apvts.getRawParameterValue ("mono");
     pPreview = apvts.getRawParameterValue ("preview");
     licensed.store (sk::lic::isLicensed (sk::lic::upmix));
+    convertUserPresetsOnce (userPresets);
 
     for (int i = 0; i < numOut; ++i)
         pSolo[(size_t) i] = apvts.getRawParameterValue ("solo" + juce::String (i));
@@ -287,7 +312,6 @@ Upmix71AudioProcessor::Upmix71AudioProcessor()
     pBedDark      = apvts.getRawParameterValue ("bedDark");
     pBedSeed      = apvts.getRawParameterValue ("bedSeed");
     pSource       = apvts.getRawParameterValue ("source");
-    pLaw          = apvts.getRawParameterValue ("law");
     for (int i = 0; i < cny::kNumParams; ++i)
         if (i != cny::pLevel && i != cny::pSource) pCny[i] = apvts.getRawParameterValue (cnyId (i));
 
@@ -490,8 +514,7 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
     float blockPeak[numOut] = {};
 
     // Block-rate parameter reads
-    const bool law = dbLaw();
-    auto dial = [law] (float pct) { return law ? (float) upl::gain ((double) pct * 0.01, true) : pct * 0.01f; };   // the level dials (off: exactly pct / 100)
+    auto dial = [] (float pct) { return (float) upl::gain ((double) pct * 0.01, true); };   // the level dials follow the dB law (UpmixLaw.h)
     smCenter.setTargetValue (dial (pCenter->load()));
     smSide.setTargetValue   (dial (pSide->load()));
     smRear.setTargetValue   (dial (pRear->load()));
@@ -541,6 +564,8 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         // Canopy's engine takes its own dials; Source and Mono Source say what is on the input (a 5.1 input counts as quad: its surrounds are the rears)
         float cv[cny::kNumParams];
         for (int i = 0; i < cny::kNumParams; ++i) cv[i] = pCny[i] != nullptr ? pCny[i]->load() : cny::kParams[i].def;
+        for (int i : { (int) cny::pCentre, (int) cny::pFront, (int) cny::pSurround, (int) cny::pRoom, (int) cny::pBass })
+            cv[i] = (float) (100.0 * upl::gain ((double) cv[i] * 0.01, true));   // the level dials follow the dB law; the engine takes the gain as a percentage
         cv[cny::pLevel] = 0.0f;
         cv[cny::pSource] = (float) (src != 0 ? cny::sQuad : (mono ? cny::sMono : cny::sStereo));
         cnyEngine.setLayoutMask (0xFF);
@@ -551,9 +576,9 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         bed::Params bp;
         bp.front     = dial (pFront->load());
         bp.centre    = dial (pCenter->load());
-        bp.sideLevel = pBedSideLevel->load() * 0.01f;
+        bp.sideLevel = dial (pBedSideLevel->load());
         bp.sideWidth = pBedSideWidth->load() * 0.01f;
-        bp.rearLevel = pBedRearLevel->load() * 0.01f;
+        bp.rearLevel = dial (pBedRearLevel->load());
         bp.rearWidth = pBedRearWidth->load() * 0.01f;
         bp.drift     = pBedDrift->load() * 0.01f;
         bp.driftRate = pBedDriftRate->load();
@@ -762,6 +787,7 @@ juce::AudioProcessorEditor* Upmix71AudioProcessor::createEditor()
 void Upmix71AudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     apvts.state.setProperty ("preset", currentPreset.load(), nullptr);
+    apvts.state.setProperty ("dialLaw", 1, nullptr);   // the level dials are on the dB law (2.0.0); a session without this carries linear values
     auto state = apvts.copyState();
     editorState.save (state);
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
@@ -775,6 +801,21 @@ void Upmix71AudioProcessor::setStateInformation (const void* data, int sizeInByt
     if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
     {
         auto tree = juce::ValueTree::fromXml (*xml);
+        // a session saved before the dB dial law (2.0.0) holds linear percentages: carry each level dial to the position that sounds the same
+        // (a 1.13.0 session whose DB DIAL LAW switch was on is already on the law)
+        if (! tree.hasProperty ("dialLaw"))
+        {
+            const auto lawChild = tree.getChildWithProperty ("id", "law");
+            if (! (lawChild.isValid() && (double) lawChild.getProperty ("value") > 0.5))
+                for (int i = 0; i < tree.getNumChildren(); ++i)
+                {
+                    auto c = tree.getChild (i);
+                    const juce::String id = c.getProperty ("id").toString();
+                    if (upl::isLevelId (id.toRawUTF8()) && c.hasProperty ("value"))
+                        c.setProperty ("value", (double) upl::legacyPercent ((float) (double) c.getProperty ("value")), nullptr);
+                }
+            tree.setProperty ("dialLaw", 1, nullptr);
+        }
         editorState.load (tree);
         apvts.replaceState (tree);
         // Sessions saved before Ambience Bed existed have none of its parameters: back to Upmix and the defaults

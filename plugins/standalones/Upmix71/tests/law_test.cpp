@@ -20,6 +20,19 @@ int main()
     std::printf ("%.2f dB\n", w2);
     chk (w2 < 2.0, "steps stay under 2 dB");
     for (double a : { 0.9, 0.75, 0.5, 0.25, 0.1, 0.05 }) std::printf ("%3.0f %%  linear %6.1f dB   dB law %6.1f dB\n", a * 100, upl::db (a, false), upl::db (a, true));
+    // carrying an old linear setting over: the dial position that gives the same gain (to a whole dial step), for every old value
+    double worstCarry = 0.0;
+    for (int i = 1; i <= 200; ++i)
+    {
+        const float pos = upl::legacyPercent ((float) i);
+        const double a = upl::gain ((double) i * 0.01, false), b = upl::gain ((double) pos * 0.01, true);
+        if (a > 0.015) worstCarry = std::max (worstCarry, std::abs (20.0 * std::log10 (b / a)));
+    }
+    std::printf ("old linear value -> dial position: worst level difference above -36 dB is %.2f dB\n", worstCarry);
+    chk (worstCarry < 0.35, "carried-over settings sound the same (within 0.35 dB)");
+    chk (upl::legacyPercent (0.0f) == 0.0f && upl::legacyPercent (100.0f) == 100.0f && upl::legacyPercent (200.0f) == 200.0f, "0, 100 and 200 stay put");
+    chk (upl::isLevelId ("center") && upl::isLevelId ("cny_room") && ! upl::isLevelId ("width") && ! upl::isLevelId ("master") && ! upl::isLevelId ("cny_depth"), "which ids are level dials");
+    for (double lin : { 80.0, 70.0, 50.0, 40.0, 25.0 }) std::printf ("old %3.0f %% -> dial %3.0f %%\n", lin, (double) upl::legacyPercent ((float) lin));
     std::printf (fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails ? 1 : 0;
 }
