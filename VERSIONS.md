@@ -68,7 +68,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Canopy | 1.8.9 |
 | | | Leyline | 1.4.4 |
 | | | Hallmark | 1.3.4 |
-| | | BellOfSilence | 1.5.3 |
+| | | BellOfSilence | 1.5.4 |
 | | | Aeolus | 1.5.4 |
 | | | Temper | 2.4.1 |
 | | | Shroom | 1.5.3 |
@@ -84,7 +84,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Cataclysm | 1.8.10 |
 | | | Orbit | 1.1.10 |
 | | | Gallows | 1.0.2 |
-| | | Conflagration | 0.4.0 |
+| | | Conflagration | 0.9.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.8.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.0 | | |
@@ -99,7 +99,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Every plugin shows its category in the host's list (patch bump each of 21 plugins) (2026-12-03; names only, CMake; no sound, window or parameter changed; NOT built)
 - The host's browser shows `Name - Category`. 21 plugins had no suffix in REAPER's list; they have one now, set in `Common/names.cmake`: Aether - Pitch, Bell of Silence - Foley, Cataclysm - Sub, Conflagration - Multi, Hallmark - Dynamics, Leyline - Voice, Orbit - Spatial, Reaver - Foley, Revenant - Reverb, Shellshock - Mod, Slumber - Gen, Temper - Dynamics, Puppeteer - Tool, Rift - Spatial, Shroom - EQ, Aeolus - EQ, Tumbler - Foley, Fracture - Foley, Dwindling - Mod, Augur - Gen, Gallows - Mod. The file name and the plugin identity do not change, so projects, presets and automation are unaffected; the host may need a rescan (REAPER: clear the cache and re-scan) to show the new names.
-- Plugins: Aether 1.10.4, BellOfSilence 1.5.4 (table cell not found), Cataclysm 1.8.10, Conflagration 0.9.1 (table cell not found), Hallmark 1.3.4, Leyline 1.4.4, Orbit 1.1.10, Reaver 1.11.10, Revenant 1.9.4, Shellshock 1.1.10, Slumber 0.14.10, Temper 2.4.1, Puppeteer 1.7.9, Rift 1.5.3, Shroom 1.5.3, Aeolus 1.5.4, Tumbler 1.2.4, Fracture 1.4.3, Dwindling 1.7.10, Augur 2.3.4, Gallows 1.0.2
+- Plugins: Aether 1.10.4, BellOfSilence 1.5.4, Cataclysm 1.8.10, Conflagration 0.9.1, Hallmark 1.3.4, Leyline 1.4.4, Orbit 1.1.10, Reaver 1.11.10, Revenant 1.9.4, Shellshock 1.1.10, Slumber 0.14.10, Temper 2.4.1, Puppeteer 1.7.9, Rift 1.5.3, Shroom 1.5.3, Aeolus 1.5.4, Tumbler 1.2.4, Fracture 1.4.3, Dwindling 1.7.10, Augur 2.3.4, Gallows 1.0.2
 
 ### Prices are in US dollars (2026-11-30, site only; no plugin changed)
 - The website now charges and shows **US dollars** with the same numbers (a plugin that was 30 CAD is 30 USD). Older notes in this file that say CAD describe the prices before that date. Licence keys do not carry a price, so nothing already sold changes.
