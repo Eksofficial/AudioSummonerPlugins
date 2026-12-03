@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.20.0 |
-| | | Vessel | 2.1.1 |
+| | | Vessel | 2.2.0 |
 | | | Exorcist | 1.7.12 |
 | | | Herald | 1.5.12 |
 | | | Coven | 1.8.12 |
@@ -128,6 +128,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Summoner Link rings on the console dials: Temper 2.11.1, Prism 2.9.1, Vane 1.5.1, Chantry 1.8.1, Reckoner 1.7.1, Nimbus 1.2.1, Anvil 1.0.2 (2026-12-02)
 - A dial that Puppeteer is moving now shows a mint arc round it from its setting to where Puppeteer takes it, with a dot at the end (the same idea as the kit knobs and sliders, `sk::ui::drawLinkArc` in `SkUI.h`; the dial itself still shows the setting, not the modulated value). Only on a linked plugin, nothing drawn at 0. Checked on Linux by forcing an offset (Reckoner); the live offset from Puppeteer was not run.
+
+### Vessel 2.2.0: surround (2026-12-03; engine test `tests/t_multi.cpp` passes and the older tests still do; the window compiled with JUCE 8.0.6 and was drawn on Linux; not built for a DAW, not run on a real 5.1 or 7.1 track, not heard)
+- Vessel's engine was stereo only: on a 5.1 or 7.1 track the kit folded every channel to left and right and Vessel wrote only the front pair, so the other channels were silent. `vsl::Multi` (in `VesselDsp.h`) now runs one engine per channel pair in kit order, (L R) (C) (LFE) (Ls Rs) (Lsr Rsr). Each pair has its own analysis and its own liquid; the same parameters and the same pour / scoop / stir events reach every pair. The window, the meters and Hear Change's level show the front pair. Stereo and mono run the front engine alone and are bit for bit what they were (checked); the extra pairs cost about 8 % of a core at 7.1 on this machine (test noise, 48 kHz).
+- Not done: a link between the pairs (one analysis shared, so the whole room gets the same tonal change); per-pair limiter meters.
 
 ### Upmix71 1.12.0: a Canopy mode (2026-12-03; the engine is the Canopy plugin's and its tests pass; the window compiled with JUCE 8.0.6 and was drawn on Linux, no layout faults; the new processor path was compiled but not run through a host, not built for a DAW, not heard)
 - The Mode switch has a third option, **Canopy**: the Canopy plugin's upmixer (`CanopyDsp.h`, included from `plugins/alternative/Canopy/Source`) in place of the Upmix and Ambience Bed engines. It judges four bands apart (centre, ambience behind you, Punch keeps hits in front), has a Room (8-line reverb), Depth, Decorrelation, Rear Darkness and an LFE with Bass. Knobs: Front, Centre, Surround, Depth, Decorr, Rear Dark, Room, Size, Decay, Punch, Bass; Ceiling, Master, Source (Auto / Stereo / Quad / 5.1: a 5.1 input counts as quad, its surrounds are the rears), Mono Source, the headphone preview and solos are shared. 12 presets, "Canopy: Film Score" and the rest of Canopy's table (index 19 to 30; Upmix and Bed presets keep their numbers).

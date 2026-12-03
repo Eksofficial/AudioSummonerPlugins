@@ -5,7 +5,7 @@
 
 struct VesselTraits
 {
-    using Dsp  = vsl::Dsp;
+    using Dsp  = vsl::Multi;
     using View = vsl::Dsp::View;
     static constexpr int kNumParams = vsl::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::vessel;

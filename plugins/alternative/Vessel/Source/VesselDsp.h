@@ -642,4 +642,48 @@ namespace vsl
         int walls[kMaxW] = {};
         double hotHz = 0.0, hotDb = 0.0;
     };
+
+    // Surround (2.2.0): one engine for every channel pair, in kit order L R C LFE Ls Rs Lsr Rsr, so a 5.1 or 7.1 track is shaped all the
+    // way round instead of the front pair only. Each pair has its own analysis and its own liquid (the same parameters and the same
+    // pours / scoops / stirs reach every one); the window and the meters show the front pair. A mono or stereo track runs the front
+    // engine alone on exactly the samples it always had.
+    class Multi
+    {
+    public:
+        using View = Dsp::View;
+        static constexpr int kPairs = 5;   // (L R) (C) (LFE) (Ls Rs) (Lsr Rsr)
+
+        void prepare (double sr) { for (auto& e : eng) e.prepare (sr); }
+        void reset() { for (auto& e : eng) e.reset(); }
+        void setParams (const float* v) { for (auto& e : eng) e.setParams (v); }
+        void event (int type, float a, float b, float c) { for (auto& e : eng) e.event (type, a, b, c); }
+        void regenerate (unsigned int) {}
+        void setOutput (sk::OutMode, double) {}
+        void command (int) {}
+        void setTransport (double, double, bool) {}
+        int getLatencySamples() const { return eng[0].getLatencySamples(); }
+        int maxLatencySamples() const { return eng[0].maxLatencySamples(); }
+        void fillView (View& v) const { eng[0].fillView (v); }
+
+        inline void processMulti (const double* in, int numIn, double* out)
+        {
+            const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
+            const int pairs = n >= 8 ? 5 : (n >= 6 ? 4 : 1);
+            static const int a[kPairs] = { 0, 2, 3, 4, 6 }, b[kPairs] = { 1, -1, -1, 5, 7 };
+            double o[8] = {};
+            for (int p = 0; p < pairs; ++p)
+            {
+                const double l = in[a[p]], r = (n >= 2 && b[p] >= 0) ? in[b[p]] : l;
+                double ev[sk::MaxOut];
+                eng[(size_t) p].process (l, r, ev);
+                o[a[p]] = ev[0];
+                if (b[p] >= 0 && n >= 2) o[b[p]] = ev[1];
+            }
+            for (int k = 0; k < 8; ++k) out[k] = k < n ? o[k] : 0.0;
+        }
+        void process (double inL, double inR, double* out) { const double i2[2] = { inL, inR }; processMulti (i2, 2, out); }
+
+    private:
+        std::array<Dsp, kPairs> eng;
+    };
 }
