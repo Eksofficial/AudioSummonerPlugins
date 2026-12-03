@@ -468,7 +468,7 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     // learn: one panel (the mode tabs, what it does, the key that follows the steps, Amount and Undo)
     carveScreen = screen ({ 704, 610, 168, 72 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCarve (g, r); });
     choiceKeys (pLearnMode, { "FIX THIS", "GIVE TO OTHERS", "MATCH A REF" }, { 596, 220, 90, 22 }, 94, 0, 8.5f);
-    dial (pLearnAmt, "Amount", { 806, 238, 64, 80 });
+    dial (pLearnAmt, "Amount", { 806, 244, 64, 80 });
     learnKey = key ("LISTEN", { 596, 306, 196, 28 }, 10.0f, [this] { return learning && ! matching; }, [this] { learnPress(); }, "Fix and Copy: press LISTEN, play a sound, press APPLY. Match: press SET REFERENCE, play the sound to copy, press STORE, then use MATCH TO IT.");
     matchKey = key ("MATCH TO IT", { 700, 306, 92, 28 }, 9.0f, [this] { return learning && matching; }, [this] { matchPress(); }, "After a reference is stored: press MATCH TO IT, play the sound to change, press APPLY. Reckoner sets the nodes and the compressor to make it sound like the reference.");
     key ("UNDO", { 806, 326, 64, 18 }, 9.0f, [] { return false; }, [this] { learnUndo(); }, "Put the nodes and the compressor back as they were before the last Learn.");
