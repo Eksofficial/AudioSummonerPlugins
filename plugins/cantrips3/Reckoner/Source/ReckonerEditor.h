@@ -45,8 +45,11 @@ private:
     sk::con::Key* nodeKeys[rkn::kNodes] {};
     sk::con::Key* learnKey = nullptr;
     sk::con::Key* matchKey = nullptr;
-    sk::con::Screen* carveScreen = nullptr;
-    void drawCarve (juce::Graphics& g, juce::Rectangle<float> r);
+    sk::con::Key* allKey = nullptr;
+    sk::con::Screen* nodeNote = nullptr;
+    std::vector<sk::con::Dial*> allDials;
+    void carveStatus (juce::String& a, juce::String& b, bool& on);
+    void drawNodeNote (juce::Graphics& g, juce::Rectangle<float> r);
     rkn::Learner learner, reference; bool matching = false, haveRef = false; bool learning = false, haveUndo = false; juce::String learnNote;
     std::array<float, rkn::kNumParams> undoSnap {};
     friend class SpecHit;

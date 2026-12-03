@@ -12,24 +12,32 @@
 #include <array>
 #include <cmath>
 #include <vector>
+#include <vector>
 
 namespace rkn
 {
     struct NodeFit { float f = 1000.0f, g = 0.0f, q = 1.0f; bool used = false; };
-    struct Fit { NodeFit node[kNodes]; float hp = 20.0f, threshold = -18.0f, ratio = 2.0f; int used = 0; bool ok = false; };
+    struct HelperFit { float f = 1000.0f, q = 2.0f, cut = 0.0f; bool used = false; };
+    struct Fit { NodeFit node[kNodes]; HelperFit helper[kHelpers]; int helpers = 0; float hp = 20.0f, threshold = -18.0f, ratio = 2.0f; int used = 0; bool ok = false; };
 
     class Learner
     {
     public:
         static constexpr int N = sk::SpecAnalyser::kCols;
 
-        void reset() { pw.fill (0.0); frames = 0; ms = 0.0; peakDb = -120.0; seconds = 0.0; }
+        void reset() { pw.fill (0.0); frames = 0; ms = 0.0; peakDb = -120.0; seconds = 0.0; hist.clear(); }
         // dt: seconds since the last call
         void feed (const std::array<float, N>& cols, float level, double dt)
         {
             const double lvDb = 20.0 * std::log10 (std::max (1.0e-6, (double) level));
             if (lvDb < -60.0) return;                                      // silence teaches nothing
             for (int c = 0; c < N; ++c) pw[(size_t) c] += std::pow (10.0, (double) cols[(size_t) c] * 0.1);
+            if (hist.size() < 6000)                                         // the frame's shape (its mean taken out), kept to see which bands stick out only some of the time
+            {
+                std::array<float, N> f {}; double m = 0.0; for (int c = 0; c < N; ++c) m += (double) cols[(size_t) c];
+                m /= N; for (int c = 0; c < N; ++c) f[(size_t) c] = cols[(size_t) c] - (float) m;
+                hist.push_back (f);
+            }
             ++frames; ms += (double) level * level; peakDb = std::max (peakDb, lvDb); seconds += dt;
         }
         bool ready() const { return frames >= 8; }
@@ -78,6 +86,7 @@ namespace rkn
             static const float defF[kNodes] = { 90.0f, 250.0f, 1000.0f, 3500.0f, 7500.0f, 11000.0f };
             for (int k = 0; k < kNodes; ++k) { out.node[k] = k < n ? found[k] : NodeFit { defF[k], 0.0f, 1.0f, false }; }
             out.used = n;
+            if (! copy) fitHelpers (out, amount);
             // the high-pass: where the sound really begins
             double mx = -200.0; for (int c = lo; c <= hi; ++c) mx = std::max (mx, avg[(size_t) c]);
             out.hp = 20.0f;
@@ -88,6 +97,40 @@ namespace rkn
             out.ratio = crest > 20.0 ? 4.0f : crest > 14.0 ? 3.0f : crest > 9.0 ? 2.2f : 1.6f;
             out.ok = true;
             return out;
+        }
+
+        // The Fix layer (1.9.0): which bands stick out of the sound only SOME of the time (the 90th percentile of how far a band is above its own average shape),
+        // where, how wide, and how deep a cut follows them. Steady bumps are the nodes' job (the average); these are the ones an average smears.
+        void fitHelpers (Fit& out, float amount) const
+        {
+            const int M = (int) hist.size(); if (M < 20) return;
+            const auto lo = [] { for (int c = 0; c < N; ++c) if (sk::SpecAnalyser::colHz (c) >= 60.0) return c; return 0; }();
+            const auto hi = [] { for (int c = N - 1; c >= 0; --c) if (sk::SpecAnalyser::colHz (c) <= 14000.0) return c; return N - 1; }();
+            std::array<double, N> mu {}, p90 {};
+            for (int c = 0; c < N; ++c) { double a = 0.0; for (const auto& f : hist) a += f[(size_t) c]; mu[(size_t) c] = a / M; }
+            std::vector<float> col ((size_t) M);
+            for (int c = lo; c <= hi; ++c)
+            {
+                for (int i = 0; i < M; ++i) col[(size_t) i] = hist[(size_t) i][(size_t) c] - (float) mu[(size_t) c];
+                const size_t k = (size_t) ((double) (M - 1) * 0.9);
+                std::nth_element (col.begin(), col.begin() + (long) k, col.end());
+                p90[(size_t) c] = col[k];
+            }
+            { std::array<double, N> t = p90; for (int c = lo + 1; c < hi; ++c) p90[(size_t) c] = 0.25 * t[(size_t) c - 1] + 0.5 * t[(size_t) c] + 0.25 * t[(size_t) c + 1]; }
+            int n = 0;
+            for (; n < kHelpers; ++n)
+            {
+                int best = -1; double bv = 2.5;                              // under 2.5 dB it is not worth a helper
+                for (int c = lo; c <= hi; ++c) if (p90[(size_t) c] > bv) { bv = p90[(size_t) c]; best = c; }
+                if (best < 0) break;
+                const double half = bv * 0.5; int l = best, r = best;
+                while (l > lo && p90[(size_t) l - 1] >= half) --l;
+                while (r < hi && p90[(size_t) r + 1] >= half) ++r;
+                const double bwOct = std::max (0.3, (double) (r - l + 1) / 20.0);
+                out.helper[n] = { (float) sk::SpecAnalyser::colHz (best), (float) std::clamp (1.4427 / bwOct, 1.0, 8.0), (float) -std::clamp ((bv - 1.0) * 0.9 * (double) amount * 0.01, 0.0, 12.0), true };
+                for (int c = std::max (lo, l - 1); c <= std::min (hi, r + 1); ++c) p90[(size_t) c] = 0.0;      // this one is taken: look for the next
+            }
+            out.helpers = n;
         }
 
         // MATCH (1.6.0): the nodes and the compressor that make THIS sound (averaged here) sound like the reference. The level difference is taken out first
@@ -139,6 +182,7 @@ namespace rkn
 
     private:
         std::array<double, N> pw {};
+        std::vector<std::array<float, N>> hist;
         int frames = 0; double ms = 0.0, peakDb = -120.0, seconds = 0.0;
     };
 }

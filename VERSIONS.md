@@ -91,7 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Prism | 2.9.1 |
 | | | Vane | 1.5.1 |
 | | | Chantry | 1.8.1 |
-| | | Reckoner | 1.8.0 |
+| | | Reckoner | 1.9.0 |
 | | | Nimbus | 1.2.1 |
 | | | Anvil | 1.0.2 |
 | | | Conflagration | 0.9.0 |
@@ -107,6 +107,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Reckoner 1.9.0: ALL NODES, the Fix layer (it follows the sound), a Timeline, and Dynamic explained (2026-12-03; engine tests pass offline on synthetic sound (`tests/t_fix.cpp`); window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard)
+- **ALL NODES:** a seventh key (ALL) beside the six node keys shows the node dials as one set that moves every node together: Freq (octaves), Gain (dB), Q, Dynamic, Dyn Thresh and a Mode of Add (on top of each node; a node left at 0 dB stays out) or Absolute (every node gets the same Q, Dynamic and threshold; Gain and Freq still add). The curve in the window shows what is heard.
+- **Fix layer:** LEARN in Fix mode now also looks at how the sound changes over time and places up to eight hidden dynamic cuts for bands that stick out only some of the time (steady bumps stay with the six nodes). Each listens to its band, compares how far it sticks out of the whole sound against its own 1.5 s average, and takes off 80% of what is beyond 1 dB, up to its deepest cut. They show as faint teal dips on the spectrum (filled while working), saved with the session and presets, hidden from host automation. Controls in the bottom strip: FIX LAYER on / off, **Fix dynamic** (0 = only the fixed nodes, 100 = the layer follows the sound), LIVE or TIMELINE, REC TIMELINE.
+- **Timeline:** with REC TIMELINE on while the transport plays, the helpers' moves are recorded against the song position (a cell every 1/16 beat, 4096 cells, kept with the session; a new recording replaces it). In TIMELINE mode the recording is played back at the same position; outside it, or with the transport stopped, the layer works live. The recording is of the helpers' gains (their frequency and Q are the learned ones).
+- **Dynamic explained:** the free corner of the node panel says what the chosen node's Dynamic is doing now (static, or how far it cuts or lifts, above which level, and its offset this moment); the status line says STATIC or DYNAMIC; the tooltips of Dynamic and Dyn Thresh say what they do.
+- **Extras page:** the Dynamic Nodes dials and the text box no longer run over the panel's bottom edge (by the numbers; the headless tool drew the main page for the Extras page, so it was not seen).
+- Measured on synthetic sound: a 2 kHz burst every 1.5 s over noise gets one helper at 1975 Hz (Q 4.8, -11.6 dB); the burst drops 5.9 dB and the band between bursts stays within 0.1 dB; Dynamic 50 does about half; the Timeline plays back within 35 dB of the live pass. Not heard on real sound; the onset (1 dB), the 80% and the 1.5 s average are first guesses.
 ### Reckoner 1.8.0: one Learn panel, and a Carve that you can hear and see (2026-12-03; engine tests pass offline on synthetic sound; window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard)
 - **Learn:** everything is in the panel at the top right: three tabs (FIX THIS, GIVE TO OTHERS, MATCH A REF), a screen that says what the tab does and which step you are on, one key that follows the steps (LISTEN then APPLY; in Match, SET REFERENCE then STORE, and a second key, MATCH TO IT then APPLY, with the stored reference shown), the Amount dial and UNDO beside it. The Learn controls are gone from the bottom strip (that was where the overlap was: MATCH ran out of the panel and the LEARN caption sat on the dial).
 - **Carve:** 100% now takes up to 18 dB (was 12) and takes it fully once the other track is as loud as this one in the band (was: only when 12 dB louder, so equal levels gave about 4 dB); the default Carve Q is 0.8 (was 1.2; saved sessions keep their own). On the spectrum the other track is a blue line with a faint fill, and each carved band is a red column with the dB taken off; a status screen in the bottom strip says OFF, SENDING ON A, NO SIGNAL ON A, LISTENING or CARVING 4.1 DB AT 2.0 KHZ. Existing sessions with Carve on will duck harder. The numbers are first guesses from a synthetic test (a low-passed noise sender): not heard on real tracks.

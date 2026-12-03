@@ -24,6 +24,9 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <string>
+#include <vector>
+#include <cstdint>
 
 namespace rkn
 {
@@ -88,6 +91,7 @@ namespace rkn
             std::array<float, sk::SpecAnalyser::kCols> specIn {}, specOut {};   // the live spectrum, as Matterize draws it (SkSpectrum.h)
             std::array<float, kNodes> nodeLevel {}, nodeOffset {}; // each node's band level (dB) and what its dynamic adds now (dB)
             std::array<float, 8> carveCut {}, partner {}, own {};  // Carve: what is taken off each band (dB), what the other instance sends, what this one measures
+            std::array<float, kHelpers> helperGain {};             // the Fix layer: what each helper takes off now (dB)
             float gr = 0.0f, inLevel = 0.0f, outLevel = 0.0f, lufs = -70.0f;
             bool carveLive = false;
         };
@@ -101,6 +105,25 @@ namespace rkn
             if (v[pHP] > 21.0f) db += magDb (highpass (sr, v[pHP]), f, sr);                              // one 12 dB section
             if (v[pLP] < 19990.0f) db += magDb (lowpass (sr, v[pLP]), f, sr);
             return db;
+        }
+        // ALL NODES (1.9.0): the global dials folded into a copy of the parameters (used by the engine and by the window's drawing)
+        static void applyAll (float* v)
+        {
+            const bool absolute = v[pAllMode] > 0.5f;
+            const float fo = v[pAllF], gd = v[pAllG], qd = v[pAllQ], dd = v[pAllD], td = v[pAllDT];
+            if (! absolute && fo == 0.0f && gd == 0.0f && qd == 0.0f && dd == 0.0f && td == 0.0f) return;
+            for (int k = 0; k < kNodes; ++k)
+            {
+                if (fo != 0.0f) v[pF (k)] = std::clamp (v[pF (k)] * std::pow (2.0f, fo), 20.0f, 20000.0f);
+                if (std::clamp ((int) (v[pType (k)] + 0.5f), 0, 5) <= tHighShelf && gd != 0.0f && std::abs (v[pG (k)]) > 0.05f)      // a node left at 0 dB is unused: it stays unused
+                {
+                    v[pG (k)] = std::clamp (v[pG (k)] + gd, -18.0f, 18.0f); v[pGaleG0 + k] = std::clamp (v[pGaleG0 + k] + gd, -18.0f, 18.0f);
+                }
+                const float qf = std::pow (2.0f, qd / 50.0f);
+                v[pQ (k)] = std::clamp (absolute ? qf : v[pQ (k)] * qf, 0.3f, 8.0f);
+                v[pD (k)] = std::clamp (absolute ? dd : v[pD (k)] + dd, -100.0f, 100.0f);
+                v[pDT (k)] = std::clamp (absolute ? -30.0f + td : v[pDT (k)] + td, -60.0f, 0.0f);
+            }
         }
         static Coef nodeCoef (const float* v, int k, double sr, double dynDb)
         {
@@ -124,6 +147,7 @@ namespace rkn
             sr = sampleRate;
             for (int b = 0; b < kBands; ++b) for (int c = 0; c < 2; ++c) { an[(size_t) c][(size_t) b].c = bandpass (sr, bandHz (b), 4.2); an[(size_t) c][(size_t) b].reset(); pw[(size_t) c][(size_t) b] = 0.0; }
             for (int k = 0; k < kNodes; ++k) { det[(size_t) k].c = bandpass (sr, 1000.0, 1.0); det[(size_t) k].reset(); }
+            for (int h = 0; h < kHelpers; ++h) { hDet[(size_t) h].c = bandpass (sr, 1000.0, 2.0); hDet[(size_t) h].reset(); }
             for (auto& l : lim) l.prepare (sr, 1.5, 80.0, true);
             meter.prepare (sr); specIn.prepare (sr); specOut.prepare (sr);
             kPow = 1.0 - std::exp (-1.0 / (0.1 * sr));
@@ -139,6 +163,8 @@ namespace rkn
             for (auto& ch : an) for (auto& b : ch) b.reset();
             for (auto& ch : pw) for (auto& v : ch) v = 0.0;
             for (auto& b : det) b.reset();
+            for (auto& b : hDet) b.reset(); for (auto& c : hq) for (auto& b : c) b.reset();
+            for (int h = 0; h < kHelpers; ++h) { hPw[h] = 0.0; hMean[h] = -120.0; hGain[h] = 0.0; hRaw[h] = 0.0; hAct[h] = false; } bPw = 0.0; aMean = -120.0; aMeanSeed = true;
             for (auto& l : lim) l.reset();
             meter.reset(); specIn.reset(); specOut.reset();
             grS = 0.0; grPrev = 0.0; tick = 0; for (auto& v : nodeEnv) v = 0.0; for (auto& v : nodeOff) v = 0.0; for (auto& v : cutNow) v = 0.0; for (auto& v : cutWant) v = 0.0;
@@ -170,6 +196,8 @@ namespace rkn
             dynAtk = std::max (0.001, (double) v[pDynAtk] * 0.001); dynRel = std::max (0.01, (double) v[pDynRel] * 0.001);
             { const double g = std::pow (10.0, tilt / 20.0); tiltLo = 1.0 / g; tiltHi = g; tiltK = std::exp (-6.283185307179586 * 1000.0 / sr); }
             std::memcpy (cur, v, sizeof cur);
+            applyAll (cur);
+            fixOn = v[pFixOn] > 0.5f; fixFollow = v[pFixFollow] * 0.01;
             autoDb = autoOn ? std::min (18.0, -thresh * (1.0 - 1.0 / std::max (1.0, (double) ratio)) * 0.5) : 0.0;
             if (carveMode == 0) { linkOn = false; }
         }
@@ -200,6 +228,7 @@ namespace rkn
             v.specIn = specIn.cols(); v.specOut = specOut.cols();
             for (int k = 0; k < kNodes; ++k) { v.nodeLevel[(size_t) k] = (float) nodeEnv[k]; v.nodeOffset[(size_t) k] = (float) nodeOff[k]; }
             for (int i = 0; i < 8; ++i) { v.carveCut[(size_t) i] = (float) cutNow[i]; v.partner[(size_t) i] = (float) partnerDb[i]; v.own[(size_t) i] = (float) ownDb[i]; }
+            for (int h = 0; h < kHelpers; ++h) v.helperGain[(size_t) h] = (float) hGain[h];
             v.gr = (float) grS; v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.lufs = (float) meter.momentary(); v.carveLive = linkOn;
         }
 
@@ -242,6 +271,57 @@ namespace rkn
             }
         }
 
+        // the Fix layer (1.9.0): eight hidden dynamic bells placed by LEARN. A helper listens to its band, compares how far the band sticks out of the whole sound
+        // against its own usual (a 1.5 s mean), and takes off 80% of what sticks out beyond 1 dB, up to its deepest cut. Dynamic scales the result (0 = off).
+        void updateHelpers (const float* v, double dt)
+        {
+            helpersLive = false;
+            const bool any = fixOn && fixFollow > 0.001;
+            double lvA = -120.0;
+            if (any && ! tlOn)
+            {   // how loud the whole sound is, and its slow mean (every helper compares itself with it)
+                lvA = 10.0 * std::log10 (2.0 * bPw + 1.0e-12);
+                if (lvA > -75.0)
+                {
+                    if (aMeanSeed) { aMean = lvA; aMeanSeed = false; }
+                    aMean += (lvA - aMean) * (1.0 - std::exp (-dt / 1.5));
+                }
+            }
+            for (int h = 0; h < kHelpers; ++h)
+            {
+                const double maxCut = v[pHelper0 + 3 * h + 2];
+                const bool used = any && maxCut < -0.05;
+                if (! used) { hGain[h] = 0.0; hRaw[h] = 0.0; if (hAct[h]) { hAct[h] = false; for (auto& c : hq) c[(size_t) h].reset(); } continue; }
+                helpersLive = true;
+                const double f = v[pHelper0 + 3 * h], q = v[pHelper0 + 3 * h + 1];
+                if (dirty || hF[h] != f) { hF[h] = f; hDet[(size_t) h].c = bandpass (sr, f, 2.0); }
+                if (! tlOn)
+                {
+                    const double lvB = 10.0 * std::log10 (2.0 * hPw[h] + 1.0e-12);
+                    if (lvA > -75.0)
+                    {
+                        if (hMean[h] < -110.0) hMean[h] = lvB;
+                        hMean[h] += (lvB - hMean[h]) * (1.0 - std::exp (-dt / 1.5));
+                        const double rel = (lvB - hMean[h]) - (lvA - aMean);
+                        hRaw[h] = -std::min (-maxCut, std::max (0.0, rel - 1.0) * 0.8);
+                    }
+                    else hRaw[h] = 0.0;
+                }
+                else hRaw[h] = std::min (0.0, std::max ((double) tlRaw[h], maxCut));
+                const double want = hRaw[h] * fixFollow;
+                const double c = 1.0 - std::exp (-dt / (std::abs (want) > std::abs (hGain[h]) ? dynAtk : dynRel));
+                hGain[h] += (want - hGain[h]) * c;
+                if (std::abs (hGain[h]) < 0.02 && want == 0.0) hGain[h] = 0.0;
+                hAct[h] = std::abs (hGain[h]) > 0.02;
+                if (hAct[h]) { const Coef cf = peaking (sr, f, hGain[h], std::max (0.3, q)); for (auto& cc : hq) cc[(size_t) h].c = cf; }
+            }
+        }
+    public:
+        void setTimeline (bool on, const double* raw) { tlOn = on; if (on) for (int h = 0; h < kHelpers; ++h) tlRaw[h] = raw[h]; }
+        double helperRaw (int h) const { return hRaw[h]; }
+        double rate() const { return sr; }
+    private:
+
         void update()
         {
             const float* v = cur;
@@ -274,6 +354,7 @@ namespace rkn
                 const Coef c = nodeCoef (v, k, sr, nodeOff[k] + galeAmt * galeM * ((double) v[pGaleG0 + k] - (double) v[pG (k)]));
                 for (int ch = 0; ch < 2; ++ch) eq[(size_t) ch][(size_t) k].c = c;
             }
+            updateHelpers (v, dt);
             if (dirty)
             {
                 for (int ch = 0; ch < 2; ++ch)
@@ -336,6 +417,7 @@ namespace rkn
         {
             // the node detectors listen to the (mono) sound that comes in to the EQ
             for (int k = 0; k < kNodes; ++k) { const double y = det[(size_t) k].process (mi); detPow[k] += (y * y - detPow[k]) * 0.002; }
+            if (helpersLive) { for (int h = 0; h < kHelpers; ++h) { const double y = hDet[(size_t) h].process (mi); hPw[h] += (y * y - hPw[h]) * 0.002; } bPw += (mi * mi - bPw) * 0.002; }
             double a = x[0], b = x[1];
             const int em = eqOv >= 0 ? eqOv : eqMode;
             if (em != 0) { const double m = 0.5 * (a + b), s = 0.5 * (a - b); a = m; b = s; }
@@ -346,6 +428,7 @@ namespace rkn
                 double y = *tgt[c];
                 y = hp[(size_t) c].process (y);
                 for (int k = 0; k < kNodes; ++k) y = eq[(size_t) c][(size_t) k].process (y);
+                for (int h = 0; h < kHelpers; ++h) if (hAct[h]) y = hq[(size_t) c][(size_t) h].process (y);
                 y = lp[(size_t) c].process (y);
                 *tgt[c] = y;
             }
@@ -393,6 +476,9 @@ namespace rkn
         std::array<std::array<Bq, kBands>, 2> an;
         std::array<std::array<double, kBands>, 2> pw {};
         std::array<Bq, kNodes> det;
+        std::array<Bq, kHelpers> hDet; std::array<std::array<Bq, kHelpers>, 2> hq;
+        double hPw[kHelpers] {}, hMean[kHelpers] = {}, hGain[kHelpers] {}, hRaw[kHelpers] {}, hF[kHelpers] {}, tlRaw[kHelpers] {}, bPw = 0.0, aMean = -120.0, fixFollow = 1.0;
+        bool hAct[kHelpers] {}, helpersLive = false, tlOn = false, fixOn = true, aMeanSeed = true;
         double galePw = 0.0, galeM = 0.0, galeAmt = 0.0;
         double detPow[kNodes] {}, nodeEnv[kNodes] {}, nodeOff[kNodes] {}, cutNow[8] {}, cutWant[8] {}, ownDb[8] {}, partnerDb[8] {};
         std::array<sk::Limiter, 1> lim;
@@ -417,7 +503,7 @@ namespace rkn
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
         void command (int) {}
-        void setTransport (double, double, bool) {}
+        void setTransport (double bpm, double ppq, bool playing) { tBpm = bpm > 1.0 ? bpm : 120.0; tPpq = ppq; tPlaying = playing; }
         int getLatencySamples() const { return eng[0].getLatencySamples(); }
         int maxLatencySamples() const { return getLatencySamples(); }
 
@@ -433,7 +519,40 @@ namespace rkn
                 e.setTrim (sk::dbToLin (v[pChTrim0 + p]));
                 link[p] = v[pChLink0 + p] > 0.5f;
             }
+            const bool rec = v[pFixRec] > 0.5f;
+            if (rec && ! tlRec) { std::fill (tlValid.begin(), tlValid.end(), (uint8_t) 0); tlSeen = false; }
+            tlRec = rec; tlMode = v[pFixMode] > 0.5f;
         }
+
+        // the Timeline of the Fix layer: the helpers' raw cuts (dB, tenths) against the song position, a cell every 1/16 beat, kept with the session
+        static constexpr int kCells = 4096;
+        std::string saveExtra() const
+        {
+            static const char* hx = "0123456789abcdef"; std::string out = "RKT1";
+            for (int i = 0; i < kCells; ++i)
+                if (tlValid[(size_t) i])
+                {
+                    for (int sh = 12; sh >= 0; sh -= 4) out += hx[(i >> sh) & 15];
+                    for (int h = 0; h < kHelpers; ++h) { const uint8_t b = (uint8_t) tlTab[(size_t) (i * kHelpers + h)]; out += hx[b >> 4]; out += hx[b & 15]; }
+                }
+            return out;
+        }
+        bool loadExtra (const std::string& t)
+        {
+            if (t.size() < 4 || t.compare (0, 4, "RKT1") != 0) return true;
+            std::fill (tlValid.begin(), tlValid.end(), (uint8_t) 0);
+            auto nib = [] (char c) { return c >= '0' && c <= '9' ? c - '0' : (c >= 'a' && c <= 'f' ? c - 'a' + 10 : 0); };
+            const size_t rec = 4 + 2 * kHelpers;
+            for (size_t p = 4; p + rec <= t.size(); p += rec)
+            {
+                const int i = (nib (t[p]) << 12) | (nib (t[p + 1]) << 8) | (nib (t[p + 2]) << 4) | nib (t[p + 3]);
+                if (i < 0 || i >= kCells) continue;
+                for (int h = 0; h < kHelpers; ++h) tlTab[(size_t) (i * kHelpers + h)] = (int8_t) (uint8_t) ((nib (t[p + 4 + 2 * h]) << 4) | nib (t[p + 5 + 2 * h]));
+                tlValid[(size_t) i] = 1;
+            }
+            return true;
+        }
+        bool timelineRecorded() const { for (int i = 0; i < kCells; ++i) if (tlValid[(size_t) i]) return true; return false; }
 
         void fillView (View& v) const
         {
@@ -447,6 +566,26 @@ namespace rkn
             const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
             slotsUsed = n;
             const int pairs = n >= 8 ? 5 : (n >= 6 ? 4 : 1);
+            if (tPlaying) { tPpq += tBpm / (60.0 * eng[0].rate()); }
+            if ((tlTick++ & 15) == 0)
+            {
+                const int cell = (int) std::floor (tPpq * 16.0);
+                const bool inRange = tPlaying && tPpq >= 0.0 && cell >= 0 && cell < kCells;
+                if (inRange && tlRec)
+                {
+                    for (int h = 0; h < kHelpers; ++h)
+                    {
+                        const int q = (int) std::lround (std::clamp (eng[0].helperRaw (h), -12.7, 0.0) * 10.0);
+                        int8_t& d = tlTab[(size_t) (cell * kHelpers + h)];
+                        d = tlValid[(size_t) cell] ? (int8_t) std::min ((int) d, q) : (int8_t) q;
+                    }
+                    tlValid[(size_t) cell] = 1; tlSeen = true;
+                }
+                const bool play = inRange && ! tlRec && tlMode && tlValid[(size_t) cell];
+                double raw[kHelpers] = {};
+                if (play) for (int h = 0; h < kHelpers; ++h) raw[h] = 0.1 * (double) tlTab[(size_t) (cell * kHelpers + h)];
+                for (int p = 0; p < pairs; ++p) eng[(size_t) p].setTimeline (play, raw);
+            }
             // the pairs: (L R) (C) (LFE) (Ls Rs) (Lsr Rsr)
             static const int a[kPairs] = { 0, 2, 3, 4, 6 }, b[kPairs] = { 1, -1, -1, 5, 7 };
             double o[8] = {};
@@ -469,6 +608,9 @@ namespace rkn
 
     private:
         std::array<Dsp, kPairs> eng;
+        std::vector<int8_t> tlTab = std::vector<int8_t> ((size_t) kCells * kHelpers, 0);
+        std::vector<uint8_t> tlValid = std::vector<uint8_t> ((size_t) kCells, 0);
+        double tBpm = 120.0, tPpq = 0.0; bool tPlaying = false, tlRec = false, tlMode = false, tlSeen = false; unsigned tlTick = 0;
         bool link[kPairs] = { true, false, false, true, true };
         double lvl[kPairs] = {};
         int slotsUsed = 2; unsigned tick = 0;
