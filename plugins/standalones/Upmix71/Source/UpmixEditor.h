@@ -63,7 +63,7 @@ private:
     FabModeSwitch modeSwitch;
     bool shownBed = false, shownCanopy = false;
     void applyModeLayout();
-    FabSwitch sMono, sPreview;
+    FabSwitch sMono, sPreview, sLaw;
     FabTextButton licenseButton { "UNLICENSED - ENTER KEY" };
     FabTextButton sourceButton { "SOURCE: AUTO" };   // cycles Auto, Stereo, Quad, 5.1
     sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };

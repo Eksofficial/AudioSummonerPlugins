@@ -39,8 +39,8 @@ namespace
 
     float levelFraction (float linear)
     {
-        const float db = juce::Decibels::gainToDecibels (linear, -60.0f);
-        return juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
+        const float db = juce::Decibels::gainToDecibels (linear, -60.0f);   // (the ring covers 0 to -40 dB: -60 made a 6 dB move look like a tenth of the ring)
+        return juce::jlimit (0.0f, 1.0f, (db + 40.0f) / 40.0f);
     }
 }
 
@@ -76,6 +76,7 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
       modeSwitch (p.apvts, "mode", "UPMIX", "AMBIENCE BED", "CANOPY"),
       sMono    ("MONO SOURCE", fab::blue),
       sPreview ("HEADPHONE PREVIEW", fab::teal),
+      sLaw     ("DB DIAL LAW", fab::amber),
       undo (*this, p.editorState, p.presetParams())
 {
     // Undo / Redo, licence, store link, hover help
@@ -97,6 +98,7 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
     addChildComponent (licenseButton);
     licenseButton.setVisible (! proc.licensed.load());
     addAndMakeVisible (sPreview);
+    addAndMakeVisible (sLaw);
     setWantsKeyboardFocus (true);
     fab::applyStyle();
     addAndMakeVisible (styleSwitch);
@@ -184,6 +186,17 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
 
     buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "mono", sMono));
     buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "preview", sPreview));
+    buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "law", sLaw));
+    sLaw.setTooltip (proc.paramHelp ("law"));
+    // the level dials say what they do in dB too (Upmix mode: the wide cells have room for it)
+    for (auto* k : { &kCenter, &kFront, &kSide, &kRear, &kLfe })
+        k->valueText = [this] (double pct) -> juce::String
+        {
+            const juce::String p = juce::String (juce::roundToInt (pct)) + " %";
+            if (proc.modeIndex() != 0) return p;
+            const double db = upl::db (pct * 0.01, proc.dbLaw());
+            return p + (db > -100.0 ? "  " + juce::String (db, 1) + " dB" : juce::String ("  off"));
+        };
 
     const std::pair<juce::Component*, const char*> helps[] = {
         { &kCenter, "center" }, { &kFront, "front" }, { &kSide, "side" }, { &kRear, "rear" }, { &kWidth, "width" },
@@ -308,6 +321,7 @@ void Upmix71AudioProcessorEditor::resized()
     sourceButton.setBounds ((int) displayRect.getX() + 392, (int) displayRect.getY() + 8, 112, 22);
 
     sMono.setBounds (kW - 20 - 170, 8, 170, 24);
+    sLaw.setBounds (330, 277, 220, 24);
     styleSwitch.setBounds (kW - 20 - 170 - 16 - 140, 8, 140, 24);
     presetBar.setBounds (160, 7, 244, 26);
     helpButton.setBounds (408, 8, 24, 24);

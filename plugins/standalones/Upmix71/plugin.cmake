@@ -25,6 +25,7 @@ target_sources(Upmix71 PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/Source/UpmixEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/FabUI.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/BedDsp.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/UpmixLaw.h
 )
 
 target_compile_definitions(Upmix71 PUBLIC

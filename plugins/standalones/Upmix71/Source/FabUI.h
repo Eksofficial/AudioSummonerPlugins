@@ -173,7 +173,7 @@ public:
         if (grimoire::on())
         {
             grimoire::sigilKnob (g, { cx, cy }, R - 4.0f, pos, hot, false, accent);
-            const auto vtxt = juce::String (getValue(), decimals) + suffix;
+            const auto vtxt = valueText ? valueText (getValue()) : juce::String (getValue(), decimals) + suffix;
             vtick.changed (vtxt);   // value tick (SkAnim.h)
             g.setColour (vtick.colour (fab::text, accent));
             g.setFont (fab::sans (11.0f, true));
@@ -212,7 +212,7 @@ public:
                     cx + 22.0f * std::sin (endAngle), cy - 22.0f * std::cos (endAngle), 2.0f);
 
         // Value readout
-        const auto vtxt = juce::String (getValue(), decimals) + suffix;
+        const auto vtxt = valueText ? valueText (getValue()) : juce::String (getValue(), decimals) + suffix;
         vtick.changed (vtxt);   // value tick (SkAnim.h)
         g.setColour (vtick.colour (fab::text, accent));
         g.setFont (fab::sans (11.0f, true));
@@ -221,6 +221,7 @@ public:
     }
 
     void setScale (float s) { scale = s; repaint(); }
+    std::function<juce::String (double)> valueText;   // optional: the readout under the dial (default: the value and its suffix)
 
 private:
     sk::anim::ValueTick vtick { *this };

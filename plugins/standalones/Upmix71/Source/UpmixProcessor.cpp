@@ -98,6 +98,7 @@ juce::String Upmix71AudioProcessor::paramHelp (const juce::String& id) const
             if (i != cny::pLevel && i != cny::pSource && cnyId (i) == id) return cny::help (i);
     if (id == "center")  return "How much of what both speakers share (voices, bass, the middle) moves to the centre speaker. Also used in Ambience Bed mode.";
     if (id == "front")   return "Level of the front left and right speakers. Also used in Ambience Bed mode.";
+    if (id == "law")     return "Linear (off): a dial's percentage is the gain, so 50 % is -6 dB and 10 % is -20 dB, and most of the change is near the bottom. dB law (on): the dials spread over the decibels, so 75 % is -5 dB, 50 % is -14 dB, 25 % is -26 dB and 10 % is -34 dB. Applies to Center, Front, Side, Rear and LFE in Upmix mode and to Front, Center and LFE in Ambience Bed. Off is exactly the old sound.";
     if (id == "side")    return "Ambience sent to the side surrounds (delayed, decorrelated, never the dry centre).";
     if (id == "rear")    return "Ambience sent to the rear surrounds, a little later than the sides.";
     if (id == "width")   return "How much of the stereo difference feeds the surrounds: more is wider and more enveloping.";
@@ -239,6 +240,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout Upmix71AudioProcessor::creat
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "source", 1 }, "Source", juce::StringArray { "Auto", "Stereo", "Quad", "5.1" }, 0));
 
+    addBool ("law", "dB Dial Law", false);   // appended: off = the level dials are linear, as they always were
+
     // Canopy mode (appended: the Canopy plugin's own dials; Master and Ceiling are shared, Source and Mono Source pick what is on the input)
     for (int i = 0; i < cny::kNumParams; ++i)
     {
@@ -284,6 +287,7 @@ Upmix71AudioProcessor::Upmix71AudioProcessor()
     pBedDark      = apvts.getRawParameterValue ("bedDark");
     pBedSeed      = apvts.getRawParameterValue ("bedSeed");
     pSource       = apvts.getRawParameterValue ("source");
+    pLaw          = apvts.getRawParameterValue ("law");
     for (int i = 0; i < cny::kNumParams; ++i)
         if (i != cny::pLevel && i != cny::pSource) pCny[i] = apvts.getRawParameterValue (cnyId (i));
 
@@ -486,12 +490,14 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
     float blockPeak[numOut] = {};
 
     // Block-rate parameter reads
-    smCenter.setTargetValue (pCenter->load() * 0.01f);
-    smSide.setTargetValue   (pSide->load()   * 0.01f);
-    smRear.setTargetValue   (pRear->load()   * 0.01f);
-    smLfe.setTargetValue    (pLfe->load()    * 0.01f);
+    const bool law = dbLaw();
+    auto dial = [law] (float pct) { return law ? (float) upl::gain ((double) pct * 0.01, true) : pct * 0.01f; };   // the level dials (off: exactly pct / 100)
+    smCenter.setTargetValue (dial (pCenter->load()));
+    smSide.setTargetValue   (dial (pSide->load()));
+    smRear.setTargetValue   (dial (pRear->load()));
+    smLfe.setTargetValue    (dial (pLfe->load()));
     smWidth.setTargetValue  (pWidth->load()  * 0.01f);
-    smFront.setTargetValue  (pFront->load()  * 0.01f);
+    smFront.setTargetValue  (dial (pFront->load()));
     smMaster.setTargetValue (juce::Decibels::decibelsToGain (pMaster->load()));
 
     float targets[numOut];
@@ -543,8 +549,8 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
     if (bedNow)
     {
         bed::Params bp;
-        bp.front     = pFront->load()  * 0.01f;
-        bp.centre    = pCenter->load() * 0.01f;
+        bp.front     = dial (pFront->load());
+        bp.centre    = dial (pCenter->load());
         bp.sideLevel = pBedSideLevel->load() * 0.01f;
         bp.sideWidth = pBedSideWidth->load() * 0.01f;
         bp.rearLevel = pBedRearLevel->load() * 0.01f;
@@ -552,7 +558,7 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         bp.drift     = pBedDrift->load() * 0.01f;
         bp.driftRate = pBedDriftRate->load();
         bp.depthDark = pBedDark->load() * 0.01f;
-        bp.lfe       = pLfe->load() * 0.01f;
+        bp.lfe       = dial (pLfe->load());
         bp.seed      = pBedSeed->load();
         bp.master    = 0.0f;   // the processor's own master smoother follows the limiter
         bedEngine.setParams (bp);
