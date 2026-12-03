@@ -62,7 +62,18 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
       kRate    ("RATE",      " Hz", 2, fab::teal),
       kDark    ("DARK",      " %",  0, fab::teal),
       kSeed    ("SEED",      "",    0, fab::teal),
-      modeSwitch (p.apvts, "mode", "UPMIX", "AMBIENCE BED"),
+      kcFront    ("FRONT L/R", " %",  0, fab::blue),
+      kcCentre   ("CENTRE",    " %",  0, fab::blue),
+      kcSurround ("SURROUND",  " %",  0, fab::teal),
+      kcDepth    ("DEPTH",     " %",  0, fab::teal),
+      kcDecorr   ("DECORR",    " %",  0, fab::teal),
+      kcDark     ("REAR DARK", " %",  0, fab::teal),
+      kcRoom     ("ROOM",      " %",  0, fab::amber),
+      kcSize     ("SIZE",      " %",  0, fab::amber),
+      kcDecay    ("DECAY",     " s",  2, fab::amber),
+      kcPunch    ("PUNCH",     " %",  0, fab::violet),
+      kcBass     ("BASS",      " %",  0, fab::violet),
+      modeSwitch (p.apvts, "mode", "UPMIX", "AMBIENCE BED", "CANOPY"),
       sMono    ("MONO SOURCE", fab::blue),
       sPreview ("HEADPHONE PREVIEW", fab::teal),
       undo (*this, p.editorState, p.presetParams())
@@ -122,6 +133,11 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
         addChildComponent (*k);
         k->setScale (0.8f);
     }
+    for (auto* k : { &kcFront, &kcCentre, &kcSurround, &kcDepth, &kcDecorr, &kcDark, &kcRoom, &kcSize, &kcDecay, &kcPunch, &kcBass })
+    {
+        addChildComponent (*k);
+        k->setScale (0.8f);
+    }
     addAndMakeVisible (modeSwitch);
     addAndMakeVisible (sourceButton);
     sourceButton.setTooltip (proc.paramHelp ("source"));
@@ -154,6 +170,17 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
     sliderAtts.push_back (std::make_unique<SliderAtt> (s, "bedDriftRate", kRate));
     sliderAtts.push_back (std::make_unique<SliderAtt> (s, "bedDark",      kDark));
     sliderAtts.push_back (std::make_unique<SliderAtt> (s, "bedSeed",      kSeed));
+    {
+        const std::pair<FabKnob*, int> cn[] = { { &kcFront, cny::pFront }, { &kcCentre, cny::pCentre }, { &kcSurround, cny::pSurround }, { &kcDepth, cny::pDepth },
+            { &kcDecorr, cny::pDecorr }, { &kcDark, cny::pRearDark }, { &kcRoom, cny::pRoom }, { &kcSize, cny::pRoomSize }, { &kcDecay, cny::pRoomDecay },
+            { &kcPunch, cny::pPunch }, { &kcBass, cny::pBass } };
+        for (const auto& k : cn)
+        {
+            sliderAtts.push_back (std::make_unique<SliderAtt> (s, Upmix71AudioProcessor::cnyId (k.second), *k.first));
+            k.first->setDoubleClickReturnValue (true, (double) cny::kParams[k.second].def);
+            k.first->setTooltip (proc.paramHelp (Upmix71AudioProcessor::cnyId (k.second)));
+        }
+    }
 
     buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "mono", sMono));
     buttonAtts.push_back (std::make_unique<ButtonAtt> (s, "preview", sPreview));
@@ -186,6 +213,7 @@ Upmix71AudioProcessorEditor::Upmix71AudioProcessorEditor (Upmix71AudioProcessor&
     kSeed.setDoubleClickReturnValue    (true, 1.0);
 
     shownBed = proc.isBedMode();
+    shownCanopy = proc.isCanopyMode();
     applyModeLayout();
     sk::motion::finishEditor (*this, ambient, "Upmix71");   // ambient layer + shift = fine on every slider
     startTimerHz (30);
@@ -206,9 +234,10 @@ void Upmix71AudioProcessorEditor::timerCallback()
         const juce::String t = juce::String ("SOURCE: ") + names[juce::jlimit (0, 3, proc.sourceChoice())];
         if (sourceButton.getButtonText() != t) sourceButton.setButtonText (t);
     }
-    if (proc.isBedMode() != shownBed)
+    if (proc.isBedMode() != shownBed || proc.isCanopyMode() != shownCanopy)
     {
         shownBed = proc.isBedMode();
+        shownCanopy = proc.isCanopyMode();
         applyModeLayout();
     }
     undoButton.setEnabled (undo.canUndo());
@@ -230,12 +259,16 @@ void Upmix71AudioProcessorEditor::styleChanged()
 void Upmix71AudioProcessorEditor::applyModeLayout()
 {
     for (auto* k : { &kSide, &kRear, &kWidth })
-        k->setVisible (! shownBed);
-    sourceButton.setVisible (! shownBed);   // Upmix mode only
+        k->setVisible (! shownBed && ! shownCanopy);
+    for (auto* k : { &kCenter, &kFront, &kLfe })
+        k->setVisible (! shownCanopy);   // (Canopy has its own Front, Centre and Bass)
+    sourceButton.setVisible (! shownBed);   // Upmix and Canopy
     for (auto* k : { &kBSide, &kBSideW, &kBRear, &kBRearW, &kDrift, &kRate, &kDark, &kSeed })
         k->setVisible (shownBed);
+    for (auto* k : { &kcFront, &kcCentre, &kcSurround, &kcDepth, &kcDecorr, &kcDark, &kcRoom, &kcSize, &kcDecay, &kcPunch, &kcBass })
+        k->setVisible (shownCanopy);
     for (auto* k : { &kCenter, &kFront, &kLfe, &kCeiling, &kMaster })
-        k->setScale (shownBed ? 0.8f : 1.0f);
+        k->setScale ((shownBed || shownCanopy) ? 0.8f : 1.0f);
     resized();
     repaint();
 }
@@ -247,7 +280,15 @@ void Upmix71AudioProcessorEditor::resized()
     const int y    = 354;
     const int h    = 120;
 
-    if (shownBed)
+    if (shownCanopy)
+    {
+        // 13 compact knobs: FRONT | SURROUND | ROOM | PUNCH, BASS | OUTPUT
+        const int cell = 64;
+        FabKnob* knobs[13] = { &kcFront, &kcCentre, &kcSurround, &kcDepth, &kcDecorr, &kcDark, &kcRoom, &kcSize, &kcDecay, &kcPunch, &kcBass, &kCeiling, &kMaster };
+        for (int i = 0; i < 13; ++i)
+            knobs[i]->setBounds (x0 + cell * i, y, cell, h);
+    }
+    else if (shownBed)
     {
         // 13 compact knobs: FRONT | SIDES, REARS | MOTION | BASS | OUTPUT
         const int cell = 64;
@@ -263,8 +304,8 @@ void Upmix71AudioProcessorEditor::resized()
             knobs[i]->setBounds (x0 + cell * i, y, cell, h);
     }
 
-    modeSwitch.setBounds ((int) displayRect.getX() + 110, (int) displayRect.getY() + 8, 200, 22);
-    sourceButton.setBounds ((int) displayRect.getX() + 322, (int) displayRect.getY() + 8, 160, 22);
+    modeSwitch.setBounds ((int) displayRect.getX() + 110, (int) displayRect.getY() + 8, 276, 22);
+    sourceButton.setBounds ((int) displayRect.getX() + 392, (int) displayRect.getY() + 8, 112, 22);
 
     sMono.setBounds (kW - 20 - 170, 8, 170, 24);
     styleSwitch.setBounds (kW - 20 - 170 - 16 - 140, 8, 140, 24);
@@ -559,9 +600,18 @@ void Upmix71AudioProcessorEditor::paint (juce::Graphics& g)
         { "OUTPUT",  11, 2, fab::amber  }
     };
 
-    const float cell = stripRect.getWidth() / (shownBed ? 13.0f : 8.0f);
-    const Section* secs = shownBed ? bedSections : upmixSections;
-    for (int si = 0; si < (shownBed ? 5 : 4); ++si)
+    const Section canopySections[] = {
+        { "FRONT",    0, 2, fab::blue   },
+        { "SURROUND", 2, 4, fab::teal   },
+        { "ROOM",     6, 3, fab::amber  },
+        { "PUNCH / BASS", 9, 2, fab::violet },
+        { "OUTPUT",  11, 2, fab::amber  }
+    };
+
+    const bool wide = shownBed || shownCanopy;
+    const float cell = stripRect.getWidth() / (wide ? 13.0f : 8.0f);
+    const Section* secs = shownCanopy ? canopySections : (shownBed ? bedSections : upmixSections);
+    for (int si = 0; si < (wide ? 5 : 4); ++si)
     {
         const auto& s = secs[si];
         const float x0 = stripRect.getX() + cell * (float) s.start + 12.0f;

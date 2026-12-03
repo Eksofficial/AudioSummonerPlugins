@@ -8,7 +8,9 @@ const char* Upmix71AudioProcessor::presetNames[Upmix71AudioProcessor::numPresets
     { "Passthrough (stereo)", "Gentle 7.1", "Wide Immersive", "Dialogue Center", "Mono Source Spread",
       "Film Score", "Music Wide", "Concert Hall Feel", "Game Ambience", "Podcast Center",
       "Trailer Impact", "Subtle Room", "Front Heavy", "Mono Ambience Bed", "Bass Rumble",
-      "Bed: Rain", "Bed: Forest Wind", "Bed: Crowd", "Bed: Cave" };
+      "Bed: Rain", "Bed: Forest Wind", "Bed: Crowd", "Bed: Cave",
+      "Canopy: Film Score", "Canopy: Dialogue Scene", "Canopy: Action Trailer", "Canopy: Game Ambience", "Canopy: Game Music", "Canopy: Cave",
+      "Canopy: Open Air", "Canopy: Subtle Safe", "Canopy: Concert Hall", "Canopy: Horror Bed", "Canopy: Narration", "Canopy: Wide Front, Calm" };
 
 namespace
 {
@@ -35,13 +37,20 @@ namespace
         { 10.0f,  0.0f,  0.0f,  0.0f, 100.0f,  70.0f, -1.0f, -1.0f, 0.0f },   // Forest Wind
         { 15.0f,  0.0f,  0.0f,  0.0f, 100.0f,  85.0f, -1.0f, -1.5f, 0.0f },   // Crowd
         {  0.0f,  0.0f,  0.0f, 15.0f, 100.0f,  60.0f, -1.0f, -2.0f, 0.0f },   // Cave
+        // Canopy presets (the Upmix columns are left at their defaults; the Canopy values come from the Canopy plugin's own table)
+        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f }, {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
+        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f }, {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
+        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f }, {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
+        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f }, {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
+        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f }, {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
+        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f }, {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
     };
     const char* presetIds[9] = { "center", "side", "rear", "lfe", "width", "front", "ceiling", "master", "mono" };
 
     // Ambience Bed values: side level %, side width %, rear level %, rear width %, drift %, drift rate Hz, dark %, seed
-    constexpr int numUpmixPresets = 15;
+    constexpr int numUpmixPresets = 15, numBedPresets = 4, firstCanopyPreset = numUpmixPresets + numBedPresets;
     const char* bedIds[8] = { "bedSideLevel", "bedSideWidth", "bedRearLevel", "bedRearWidth", "bedDrift", "bedDriftRate", "bedDark", "bedSeed" };
-    const float bedValues[Upmix71AudioProcessor::numPresets - numUpmixPresets][8] =
+    const float bedValues[numBedPresets][8] =
     {
         {  90.0f, 100.0f,  90.0f, 100.0f, 20.0f, 0.08f, 30.0f,  3.0f },   // Rain: bright, even, a little drift
         {  95.0f, 100.0f,  85.0f, 100.0f, 70.0f, 0.05f, 55.0f,  7.0f },   // Forest Wind: slow, deep movement
@@ -58,9 +67,20 @@ void Upmix71AudioProcessor::applyPreset (int index)
         if (auto* p = apvts.getParameter (presetIds[i]))
             p->setValueNotifyingHost (p->convertTo0to1 (presetValues[index][i]));
     {
-        const bool isBed = index >= numUpmixPresets;
+        const bool isCanopy = index >= firstCanopyPreset, isBed = index >= numUpmixPresets && ! isCanopy;
         if (auto* p = apvts.getParameter ("mode"))
-            p->setValueNotifyingHost (isBed ? 1.0f : 0.0f);
+            p->setValueNotifyingHost (p->convertTo0to1 (isCanopy ? 2.0f : (isBed ? 1.0f : 0.0f)));
+        if (isCanopy)
+        {
+            // every Canopy parameter to its default, then what the preset lists
+            float v[cny::kNumParams];
+            for (int i = 0; i < cny::kNumParams; ++i) v[i] = cny::kParams[i].def;
+            for (const auto& kv : cny::presets()[(size_t) (index - firstCanopyPreset)].values) v[kv.first] = kv.second;
+            for (int i = 0; i < cny::kNumParams; ++i)
+                if (i != cny::pLevel && i != cny::pSource)
+                    if (auto* p = apvts.getParameter (cnyId (i)))
+                        p->setValueNotifyingHost (p->convertTo0to1 (v[i]));
+        }
         if (isBed)
             for (int i = 0; i < 8; ++i)
                 if (auto* p = apvts.getParameter (bedIds[i]))
@@ -73,6 +93,9 @@ void Upmix71AudioProcessor::applyPreset (int index)
 
 juce::String Upmix71AudioProcessor::paramHelp (const juce::String& id) const
 {
+    if (id.startsWith ("cny_"))
+        for (int i = 0; i < cny::kNumParams; ++i)
+            if (i != cny::pLevel && i != cny::pSource && cnyId (i) == id) return cny::help (i);
     if (id == "center")  return "How much of what both speakers share (voices, bass, the middle) moves to the centre speaker. Also used in Ambience Bed mode.";
     if (id == "front")   return "Level of the front left and right speakers. Also used in Ambience Bed mode.";
     if (id == "side")    return "Ambience sent to the side surrounds (delayed, decorrelated, never the dry centre).";
@@ -82,7 +105,7 @@ juce::String Upmix71AudioProcessor::paramHelp (const juce::String& id) const
     if (id == "ceiling") return "Maximum output level on every channel (linked look-ahead limiter).";
     if (id == "master")  return "Overall output level.";
     if (id == "mono")    return "For mono sources: uses the left input only and spreads it into a full surround field.";
-    if (id == "mode")    return "Upmix: spreads a stereo mix into 7.1 (the original behaviour). Ambience Bed: builds a seven-channel bed of drifting, decorrelated ambience from the input (rain, wind, crowd, room tone), with no delay-based upmix.";
+    if (id == "mode")    return "Upmix: spreads a stereo mix into 7.1 (the original behaviour). Ambience Bed: builds a seven-channel bed of drifting, decorrelated ambience from the input (rain, wind, crowd, room tone), with no delay-based upmix. Canopy: the Canopy plugin's upmixer, which judges four frequency bands apart (voices to the centre, room behind you, hits kept in front) and adds a Room.";
     if (id == "bedSideLevel") return "Ambience Bed: level of the side surrounds (Ls and Rs).";
     if (id == "bedSideWidth") return "Ambience Bed: side surrounds, from a mono copy (0%) to fully decorrelated left and right (100%).";
     if (id == "bedRearLevel") return "Ambience Bed: level of the rear surrounds (Lb and Rb).";
@@ -103,9 +126,22 @@ bool Upmix71AudioProcessor::presetIsEdited() const
         if (auto* v = apvts.getRawParameterValue (presetIds[i]))
             if (std::abs (v->load() - presetValues[idx][i]) > 0.3f)
                 return true;
-    if (isBedMode() != (idx >= numUpmixPresets))
+    const int want = idx >= firstCanopyPreset ? 2 : (idx >= numUpmixPresets ? 1 : 0);
+    if (modeIndex() != want)
         return true;
-    if (idx >= numUpmixPresets)
+    if (want == 2)
+    {
+        float v[cny::kNumParams];
+        for (int i = 0; i < cny::kNumParams; ++i) v[i] = cny::kParams[i].def;
+        for (const auto& kv : cny::presets()[(size_t) (idx - firstCanopyPreset)].values) v[kv.first] = kv.second;
+        for (int i = 0; i < cny::kNumParams; ++i)
+            if (i != cny::pLevel && i != cny::pSource)
+                if (auto* r = apvts.getRawParameterValue (cnyId (i)))
+                    if (std::abs (r->load() - v[i]) > (cny::kParams[i].step < 0.1f ? 0.02f : 0.3f))
+                        return true;
+        return false;
+    }
+    if (want == 1)
         for (int i = 0; i < 8; ++i)
             if (auto* v = apvts.getRawParameterValue (bedIds[i]))
                 if (std::abs (v->load() - bedValues[idx - numUpmixPresets][i]) > (i == 5 ? 0.005f : 0.3f))
@@ -189,7 +225,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout Upmix71AudioProcessor::creat
 
     // Ambience Bed mode (appended: existing sessions load as before, in Upmix mode)
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "mode", 1 }, "Mode", juce::StringArray { "Upmix", "Ambience Bed" }, 0));
+        juce::ParameterID { "mode", 1 }, "Mode", juce::StringArray { "Upmix", "Ambience Bed", "Canopy" }, 0));
     addFloat ("bedSideLevel", "Bed Side Level",  0.0f, 200.0f, 1.0f,  80.0f, "%");
     addFloat ("bedSideWidth", "Bed Side Width",  0.0f, 100.0f, 1.0f, 100.0f, "%");
     addFloat ("bedRearLevel", "Bed Rear Level",  0.0f, 200.0f, 1.0f,  70.0f, "%");
@@ -202,6 +238,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout Upmix71AudioProcessor::creat
     // what is on the input (appended: old sessions load as before, Auto on a stereo input is the old behaviour)
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "source", 1 }, "Source", juce::StringArray { "Auto", "Stereo", "Quad", "5.1" }, 0));
+
+    // Canopy mode (appended: the Canopy plugin's own dials; Master and Ceiling are shared, Source and Mono Source pick what is on the input)
+    for (int i = 0; i < cny::kNumParams; ++i)
+    {
+        if (i == cny::pLevel || i == cny::pSource) continue;
+        const auto& k = cny::kParams[i];
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { cnyId (i).toRawUTF8(), 1 }, juce::String ("Canopy ") + k.name,
+            juce::NormalisableRange<float> (k.lo, k.hi, k.step), k.def,
+            juce::AudioParameterFloatAttributes().withLabel (k.unit)));
+    }
 
     return layout;
 }
@@ -237,6 +284,8 @@ Upmix71AudioProcessor::Upmix71AudioProcessor()
     pBedDark      = apvts.getRawParameterValue ("bedDark");
     pBedSeed      = apvts.getRawParameterValue ("bedSeed");
     pSource       = apvts.getRawParameterValue ("source");
+    for (int i = 0; i < cny::kNumParams; ++i)
+        if (i != cny::pLevel && i != cny::pSource) pCny[i] = apvts.getRawParameterValue (cnyId (i));
 
     for (auto& m : meters)
         m.store (0.0f);
@@ -393,6 +442,11 @@ void Upmix71AudioProcessor::prepareToPlay (double sampleRate, int)
     bedEngine.prepare (fs);
     bedPos = bedLen = 0;
     activeBed = isBedMode();
+    activeCanopy = isCanopyMode();
+    cnyEngine.prepare (fs);
+    cnyEngine.regenerate (1u);
+    cnyEngine.setLayoutMask (0xFF);
+    cnyEngine.reset();
     init (smModeGain, 1.0f, 0.01);
 
     float targets[numOut];
@@ -457,15 +511,17 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
     const bool mono = src == 0 && (pMono->load() > 0.5f || numIn < 2);
 
     // Mode switch: fade out, change at the block edge once silent, fade back in
-    if (isBedMode() != activeBed)
+    if (modeIndex() != (activeBed ? 1 : (activeCanopy ? 2 : 0)))
     {
         if (smModeGain.getTargetValue() > 0.0f)
             smModeGain.setTargetValue (0.0f);
         else if (! smModeGain.isSmoothing())
         {
-            activeBed = ! activeBed;
+            activeBed = isBedMode();
+            activeCanopy = isCanopyMode();
             bedPos = bedLen = 0;
             if (activeBed) bedEngine.reset();
+            else if (activeCanopy) cnyEngine.reset();
             else { std::fill (sideBuf.begin(), sideBuf.end(), 0.0f); std::fill (dirBufL.begin(), dirBufL.end(), 0.0f); std::fill (dirBufR.begin(), dirBufR.end(), 0.0f); }
             smModeGain.setTargetValue (1.0f);
         }
@@ -473,7 +529,17 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
     else if (smModeGain.getTargetValue() < 1.0f)
         smModeGain.setTargetValue (1.0f);
 
-    const bool bedNow = activeBed;
+    const bool bedNow = activeBed, canopyNow = activeCanopy;
+    if (canopyNow)
+    {
+        // Canopy's engine takes its own dials; Source and Mono Source say what is on the input (a 5.1 input counts as quad: its surrounds are the rears)
+        float cv[cny::kNumParams];
+        for (int i = 0; i < cny::kNumParams; ++i) cv[i] = pCny[i] != nullptr ? pCny[i]->load() : cny::kParams[i].def;
+        cv[cny::pLevel] = 0.0f;
+        cv[cny::pSource] = (float) (src != 0 ? cny::sQuad : (mono ? cny::sMono : cny::sStereo));
+        cnyEngine.setLayoutMask (0xFF);
+        cnyEngine.setParams (cv);
+    }
     if (bedNow)
     {
         bed::Params bp;
@@ -525,7 +591,15 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
 
         double out[numOut];
 
-        if (bedNow)
+        if (canopyNow)
+        {
+            // Engine order L R C LFE Ls Rs Lsr Rsr -> output order L R C LFE Lb Rb Ls Rs (as the bed)
+            double cin[8] = { inL, inR, ext ? srcRearL : 0.0, ext ? srcRearR : 0.0, 0.0, 0.0, 0.0, 0.0 }, ce[8];
+            cnyEngine.processMulti (cin, 8, ce);
+            out[0] = ce[0]; out[1] = ce[1]; out[2] = ce[2]; out[3] = ce[3];
+            out[4] = ce[6]; out[5] = ce[7]; out[6] = ce[4]; out[7] = ce[5];
+        }
+        else if (bedNow)
         {
             // Engine order L R C LFE Ls Rs Lsr Rsr -> output order L R C LFE Lb Rb Ls Rs
             if (bedPos >= bedLen)

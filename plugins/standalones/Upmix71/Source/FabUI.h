@@ -299,10 +299,11 @@ private:
 class FabModeSwitch : public juce::Component, public juce::SettableTooltipClient
 {
 public:
+    // two or three options (the third is optional: Upmix71 has Upmix / Ambience Bed / Canopy)
     FabModeSwitch (juce::AudioProcessorValueTreeState& apvts, const juce::String& paramId,
-                   const juce::String& a, const juce::String& b)
-        : nameA (a), nameB (b),
-          attach (*apvts.getParameter (paramId), [this] (float v) { index = v > 0.5f ? 1 : 0; repaint(); })
+                   const juce::String& a, const juce::String& b, const juce::String& c = juce::String())
+        : names { a, b, c }, count (c.isEmpty() ? 2 : 3),
+          attach (*apvts.getParameter (paramId), [this] (float v) { index = juce::jlimit (0, count - 1, (int) (v + 0.5f)); repaint(); })
     {
         attach.sendInitialUpdate();
     }
@@ -317,26 +318,26 @@ public:
         g.setColour (fab::border);
         g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
 
-        const auto half = b.getWidth() * 0.5f;
+        const auto part = b.getWidth() / (float) count;
         slide.to ((float) index);   // choice slide (SkAnim.h)
-        const juce::Rectangle<float> sel (b.getX() + half * juce::jlimit (0.0f, 1.0f, slide.get()), b.getY(), half, b.getHeight());
+        const juce::Rectangle<float> sel (b.getX() + part * juce::jlimit (0.0f, (float) (count - 1), slide.get()), b.getY(), part, b.getHeight());
         g.setColour (acc.withAlpha (0.30f));
         g.fillRoundedRectangle (sel.reduced (1.5f), (b.getHeight() - 3.0f) * 0.5f);
         g.setColour (acc);
         g.drawRoundedRectangle (sel.reduced (1.5f), (b.getHeight() - 3.0f) * 0.5f, 1.0f);
 
         g.setFont (fab::caps (9.0f));
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < count; ++i)
         {
             g.setColour (i == index ? fab::text : fab::dim);
-            fab::fitText (g, i == 0 ? nameA : nameB, juce::Rectangle<float> (b.getX() + half * (float) i, b.getY(), half, b.getHeight()),
+            fab::fitText (g, names[i], juce::Rectangle<float> (b.getX() + part * (float) i, b.getY(), part, b.getHeight()),
                         juce::Justification::centred);
         }
     }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
-        const int i = e.position.x < (float) getWidth() * 0.5f ? 0 : 1;
+        const int i = juce::jlimit (0, count - 1, (int) (e.position.x / (float) getWidth() * (float) count));
         if (i != index)
         {
             attach.setValueAsCompleteGesture ((float) i);
@@ -346,7 +347,8 @@ public:
     }
 
 private:
-    juce::String nameA, nameB;
+    juce::String names[3];
+    int count = 2;
     int index = 0;
     sk::anim::Spring slide { *this, 1.3f };
     juce::ParameterAttachment attach;

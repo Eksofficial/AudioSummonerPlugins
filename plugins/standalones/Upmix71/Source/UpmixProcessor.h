@@ -10,6 +10,7 @@
 #include "SummonerKit/SkLicense.h"
 #include "SummonerKit/SkSpatial.h"
 #include "BedDsp.h"
+#include "CanopyDsp.h"   // Canopy mode: the Canopy plugin's engine, shared (plain C++)
 
 struct UpmixBiquad
 {
@@ -53,7 +54,7 @@ public:
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 0.0; }
 
-    static constexpr int numPresets = 19;
+    static constexpr int numPresets = 31;   // 15 Upmix, 4 Ambience Bed, 12 Canopy
     static const char* presetNames[numPresets];
 
     int getNumPrograms() override { return numPresets; }
@@ -84,8 +85,15 @@ public:
     // window size, Undo / Redo and user presets
     sk::extra::EditorState editorState;
     sk::extra::UserPresets userPresets { "Upmix71" };
-    sk::extra::ParamSet presetParams() { return { apvts, { "center", "side", "rear", "lfe", "width", "front", "ceiling", "master", "mono",
-                                                                                   "bedSideLevel", "bedSideWidth", "bedRearLevel", "bedRearWidth", "bedDrift", "bedDriftRate", "bedDark", "bedSeed", "mode" } }; }
+    sk::extra::ParamSet presetParams()
+    {
+        juce::StringArray ids { "center", "side", "rear", "lfe", "width", "front", "ceiling", "master", "mono",
+                                "bedSideLevel", "bedSideWidth", "bedRearLevel", "bedRearWidth", "bedDrift", "bedDriftRate", "bedDark", "bedSeed", "mode" };
+        for (int i = 0; i < cny::kNumParams; ++i)
+            if (i != cny::pLevel && i != cny::pSource) ids.add (cnyId (i));
+        return { apvts, ids };
+    }
+    static juce::String cnyId (int i) { return juce::String ("cny_") + cny::kParams[i].id; }   // Canopy mode's parameters (not Level or Source: Master and Source are shared)
     juce::String paramHelp (const juce::String& id) const;
 
     // licensing (offline keys)
@@ -99,7 +107,9 @@ public:
     void recheckLicense() { licensed.store (sk::lic::isLicensed (sk::lic::upmix)); }
     int outputChannels() const { return outChannels.load(); }
     int sourceChoice() const { return pSource != nullptr ? (int) (pSource->load() + 0.5f) : 0; }   // 0 Auto, 1 Stereo, 2 Quad, 3 5.1
-    bool isBedMode() const { return pMode != nullptr && pMode->load() > 0.5f; }   // Ambience Bed mode selected
+    int  modeIndex() const { return pMode != nullptr ? juce::jlimit (0, 2, (int) (pMode->load() + 0.5f)) : 0; }   // 0 Upmix, 1 Ambience Bed, 2 Canopy
+    bool isBedMode() const { return modeIndex() == 1; }
+    bool isCanopyMode() const { return modeIndex() == 2; }
 
 private:
     sk::lic::Nag nag;
@@ -178,6 +188,9 @@ private:
     float bedOut[numOut][bedChunk] = {};
     int bedPos = 0, bedLen = 0;
     bool activeBed = false;                       // the mode actually running (changes at block edges, with a fade)
+    bool activeCanopy = false;
+    cny::Dsp cnyEngine;                           // Canopy mode: engine order L R C LFE Ls Rs Lsr Rsr, mapped like the bed
+    std::atomic<float>* pCny[cny::kNumParams] = {};
     juce::SmoothedValue<float> smModeGain;        // fade out, switch, fade in
 
     // Limiter
