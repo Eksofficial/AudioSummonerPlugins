@@ -91,7 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Prism | 2.9.1 |
 | | | Vane | 1.5.1 |
 | | | Chantry | 1.8.1 |
-| | | Reckoner | 1.7.1 |
+| | | Reckoner | 1.8.0 |
 | | | Nimbus | 1.2.1 |
 | | | Anvil | 1.0.2 |
 | | | Conflagration | 0.9.0 |
@@ -107,6 +107,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Reckoner 1.8.0: one Learn panel, and a Carve that you can hear and see (2026-12-03; engine tests pass offline on synthetic sound; window drawn on Linux; not built for a DAW, not heard)
+- **Learn:** everything is in the panel at the top right: three tabs (FIX THIS, GIVE TO OTHERS, MATCH A REF), a screen that says what the tab does and which step you are on, one key that follows the steps (LISTEN then APPLY; in Match, SET REFERENCE then STORE, and a second key, MATCH TO IT then APPLY, with the stored reference shown), the Amount dial and UNDO beside it. The Learn controls are gone from the bottom strip (that was where the overlap was: MATCH ran out of the panel and the LEARN caption sat on the dial).
+- **Carve:** 100% now takes up to 18 dB (was 12) and takes it fully once the other track is as loud as this one in the band (was: only when 12 dB louder, so equal levels gave about 4 dB); the default Carve Q is 0.8 (was 1.2; saved sessions keep their own). On the spectrum the other track is a blue line with a faint fill, and each carved band is a red column with the dB taken off; a status screen in the bottom strip says OFF, SENDING ON A, NO SIGNAL ON A, LISTENING or CARVING 4.1 DB AT 2.0 KHZ. Existing sessions with Carve on will duck harder. The numbers are first guesses from a synthetic test (a low-passed noise sender): not heard on real tracks.
 ### Summoner Link rings on the console dials: Temper 2.11.1, Prism 2.9.1, Vane 1.5.1, Chantry 1.8.1, Reckoner 1.7.1, Nimbus 1.2.1, Anvil 1.0.2 (2026-12-02)
 - A dial that Puppeteer is moving now shows a mint arc round it from its setting to where Puppeteer takes it, with a dot at the end (the same idea as the kit knobs and sliders, `sk::ui::drawLinkArc` in `SkUI.h`; the dial itself still shows the setting, not the modulated value). Only on a linked plugin, nothing drawn at 0. Checked on Linux by forcing an offset (Reckoner); the live offset from Puppeteer was not run.
 

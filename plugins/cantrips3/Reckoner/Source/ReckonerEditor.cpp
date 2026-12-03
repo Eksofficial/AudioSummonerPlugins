@@ -135,13 +135,22 @@ void ReckonerConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> sc
         g.setGradientFill (juce::ColourGradient (orange.withAlpha (0.40f), 0.0f, r.getY(), amber.withAlpha (0.10f), 0.0f, r.getBottom(), false));
         g.fillPath (outFill);
         g.setColour (orange); g.strokePath (outLine, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved));
-        if (view.carveLive)                                                   // Carve: what the other track plays (blue ticks) and what is taken off (red)
+        if (view.carveLive)                                                   // Carve: what the other track plays (blue line), and what is taken off (red, stronger the deeper the cut)
             for (int i = 0; i < 8; ++i)
             {
                 const float cx0 = xOf (r, Dsp::bandHz (i * 4)), cx1 = xOf (r, Dsp::bandHz (i * 4 + 3));
                 const float h = r.getHeight() * 0.62f * juce::jlimit (0.0f, 1.0f, (view.partner[(size_t) i] + 84.0f) / 84.0f);
-                g.setColour (juce::Colour (0xff6fb5ff).withAlpha (0.45f)); g.fillRect (juce::Rectangle<float> (cx0, r.getBottom() - h, cx1 - cx0, 2.0f));
-                if (view.carveCut[(size_t) i] > 0.3f) { g.setColour (kRed.withAlpha (0.85f)); g.fillRect (cx0, r.getBottom() - 3.0f, cx1 - cx0, 3.0f); }
+                const juce::Colour blue (0xff6fb5ff);
+                g.setColour (blue.withAlpha (0.10f)); g.fillRect (juce::Rectangle<float> (cx0, r.getBottom() - h, cx1 - cx0, h));
+                g.setColour (blue.withAlpha (0.75f)); g.fillRect (juce::Rectangle<float> (cx0, r.getBottom() - h, cx1 - cx0, 2.0f));
+                const float cut = view.carveCut[(size_t) i];
+                if (cut > 0.3f)
+                {
+                    const float k = juce::jlimit (0.0f, 1.0f, cut / 18.0f);
+                    g.setColour (kRed.withAlpha (0.10f + 0.30f * k)); g.fillRect (juce::Rectangle<float> (cx0, r.getY(), cx1 - cx0, r.getHeight()));
+                    g.setColour (kRed.withAlpha (0.9f)); g.fillRect (cx0, r.getBottom() - 4.0f, cx1 - cx0, 4.0f);
+                    g.setFont (mono (8.5f)); g.drawText ("-" + juce::String (cut, 1), juce::Rectangle<float> (cx0, r.getY() + 2.0f, cx1 - cx0, 12.0f), juce::Justification::centred, false);
+                }
             }
     }
     // each node as a soft hill of its own colour (a boost rises above the middle line, a cut sinks below it), glowing
@@ -266,7 +275,8 @@ void ReckonerConsole::typeMenu (int n)
 void ReckonerConsole::matchPress()
 {
     if (typed.getParam (pLearnMode) < 1.5f) { learnNote = "Set the mode to MATCH first."; return; }
-    if (! haveRef) { learnNote = "Analyse a reference first: LEARN, play it, press STORE."; return; }
+    if (! haveRef) { learnNote = "Set a reference first: press SET REFERENCE, play it, press STORE."; return; }
+    if (learning && ! matching) return;                                    // still listening to the reference: STORE it with the other key first
     if (! learning) { learner.reset(); learning = true; matching = true; learnNote = ""; return; }
     learnPress();
 }
@@ -276,11 +286,11 @@ void ReckonerConsole::learnPress()
     const bool matchMode = typed.getParam (pLearnMode) > 1.5f;
     if (! learning) { learner.reset(); learning = true; matching = false; learnNote = ""; return; }
     learning = false;
-    if (! learner.ready()) { learnNote = "Nothing heard. Play a sound, then press the key again."; return; }
+    if (! learner.ready()) { learnNote = "Nothing heard. Play a sound first, then press the key."; return; }
     if (matchMode && ! matching)
     {   // the reference is stored: nothing changes yet
         reference = learner; haveRef = true;
-        learnNote = "Reference stored (" + juce::String (learner.heard(), 1) + " s). Now play another sound and press MATCH.";
+        learnNote = "Reference stored (" + juce::String (learner.heard(), 1) + " s). Now press MATCH TO IT and play the sound to change.";
         return;
     }
     const bool copy = typed.getParam (pLearnMode) > 0.5f && ! matchMode;
@@ -313,22 +323,59 @@ void ReckonerConsole::learnUndo()
 void ReckonerConsole::drawLearn (juce::Graphics& g, juce::Rectangle<float> r)
 {
     const auto lit = dark ? sk::slate::emberHi : kLit;
-    const bool copy = typed.getParam (pLearnMode) > 0.5f;
-    g.setColour (kText); g.setFont (mono (10.0f));
-    g.drawText (juce::String (">> LEARN . ") + (copy ? "COPY" : "FIX"), r.withHeight (20.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
-    g.setFont (mono (9.0f, false));
+    const int mode = juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pLearnMode)));
+    static const char* what[3] = { "FIX: EVEN OUT WHAT STANDS OUT IN A SOUND", "COPY: GIVE A SOUND'S LOOK TO OTHERS", "MATCH: MAKE A SOUND LIKE A REFERENCE" };
+    g.setColour (kText); g.setFont (mono (8.5f));
+    g.drawText (what[mode], r.withHeight (14.0f).reduced (6.0f, 0.0f), juce::Justification::centredLeft, false);
+    g.setFont (mono (8.5f, false));
     juce::String t;
-    if (learning) t = "LISTENING  " + juce::String (learner.heard(), 1) + (matching ? " S.  PLAY THE SOUND, THEN PRESS APPLY." : (typed.getParam (pLearnMode) > 1.5f ? " S.  PLAY THE REFERENCE, THEN PRESS STORE." : " S.  PLAY THE SOUND, THEN PRESS APPLY."));
+    if (learning)
+    {
+        const auto secs = juce::String (learner.heard(), 1) + " S. ";
+        if (mode == 2 && ! matching) t = "LISTENING TO THE REFERENCE " + secs + "PLAY IT, THEN PRESS STORE.";
+        else                         t = "LISTENING " + secs + "PLAY THE SOUND, THEN PRESS APPLY.";
+    }
     else if (learnNote.isNotEmpty()) t = learnNote.toUpperCase();
-    else t = copy ? "PLAY A SOUND, THEN APPLY: THE NODES GIVE OTHER SOUNDS ITS CHARACTER." : "PLAY A SOUND, THEN APPLY: THE NODES AND THE COMPRESSOR ARE PLACED FOR IT.";
+    else if (mode == 0) t = "PRESS LISTEN, PLAY THE SOUND, PRESS APPLY. THE NODES EVEN IT OUT.";
+    else if (mode == 1) t = "PRESS LISTEN, PLAY THE SOUND, PRESS APPLY. THE NODES TAKE ITS LOOK.";
+    else if (! haveRef) t = "1 SET REFERENCE, PLAY IT, STORE. 2 MATCH TO IT, PLAY YOURS, APPLY.";
+    else t = "REFERENCE STORED (" + juce::String (reference.heard(), 1) + " S). PRESS MATCH TO IT, PLAY YOUR SOUND, PRESS APPLY.";
     g.setColour (learning ? lit : kTextDim);
-    g.drawFittedText (t, r.reduced (10.0f, 24.0f).toNearestInt(), juce::Justification::topLeft, 4);
+    g.drawFittedText (t, r.reduced (6.0f, 16.0f).toNearestInt(), juce::Justification::topLeft, 4, 1.0f);
     if (learning && haveView)                                                                       // the level it hears
     {
-        const auto bar = juce::Rectangle<float> (r.getX() + 10.0f, r.getBottom() - 12.0f, r.getWidth() - 20.0f, 4.0f);
+        const auto bar = juce::Rectangle<float> (r.getX() + 6.0f, r.getBottom() - 6.0f, r.getWidth() - 12.0f, 3.0f);
         g.setColour (juce::Colours::white.withAlpha (0.08f)); g.fillRect (bar);
         g.setColour (lit); g.fillRect (bar.withWidth (bar.getWidth() * juce::jlimit (0.0f, 1.0f, view.inLevel * 2.0f)));
     }
+}
+
+void ReckonerConsole::drawCarve (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const auto lit = dark ? sk::slate::emberHi : kLit;
+    const int mode = juce::roundToInt (typed.getParam (pCarveMode));
+    const juce::String ch = juce::String::charToString ((juce::juce_wchar) ('A' + juce::jlimit (0, 7, juce::roundToInt (typed.getParam (pCarveSlot)))));
+    g.setFont (mono (9.0f));
+    juce::String a, b; bool on = false;
+    if (mode == 0)      { a = "CARVE IS OFF"; b = "SEND ON THE TRACK TO DUCK FOR, RECV ON THE ONE THAT MAKES ROOM. SAME LETTER ON BOTH."; }
+    else if (mode == 1)
+    {
+        float mx = -120.0f; if (haveView) for (float v : view.own) mx = juce::jmax (mx, v);
+        on = mx > -70.0f; a = "SENDING ON " + ch; b = on ? "THIS TRACK'S BANDS GO OUT. THE RECV TRACK ON " + ch + " MAKES ROOM." : "NO SOUND HERE YET: PLAY THIS TRACK.";
+    }
+    else if (! haveView || ! view.carveLive) { a = "NO SIGNAL ON " + ch; b = "NOTHING IS SENDING ON " + ch + ". SET ANOTHER RECKONER TO SEND ON " + ch + " AND PLAY IT."; }
+    else
+    {
+        int bi = 0; for (int i = 1; i < 8; ++i) if (view.carveCut[(size_t) i] > view.carveCut[(size_t) bi]) bi = i;
+        const float cut = view.carveCut[(size_t) bi], hz = (float) Dsp::bandHz (bi * 4 + 2);
+        on = cut > 0.3f;
+        a = on ? "CARVING " + juce::String (cut, 1) + " DB" : "LISTENING ON " + ch;
+        b = on ? "AT " + (hz >= 1000.0f ? juce::String (hz / 1000.0f, 1) + " KHZ" : juce::String (juce::roundToInt (hz)) + " HZ") + ", WHERE THE TRACK ON " + ch + " IS AS LOUD AS THIS ONE."
+               : "THE OTHER TRACK IS QUIETER THAN THIS ONE IN EVERY BAND, SO NOTHING IS TAKEN OFF.";
+    }
+    g.setColour (on ? lit : kText); g.drawText (a, r.withHeight (14.0f).reduced (6.0f, 0.0f), juce::Justification::centredLeft, false);
+    g.setFont (mono (8.5f, false)); g.setColour (kTextDim);
+    g.drawFittedText (b, r.reduced (6.0f, 16.0f).toNearestInt(), juce::Justification::topLeft, 4, 1.0f);
 }
 
 sk::con::Key* ReckonerConsole::cycleKey (int param, juce::Rectangle<int> b)
@@ -348,7 +395,23 @@ void ReckonerConsole::tick()
         if (c.first->text != t) { c.first->text = t; c.first->repaint(); }
     }
     learnScreen->repaint();
-    if (learnKey != nullptr) learnKey->text = learning ? (typed.getParam (pLearnMode) > 1.5f && ! matching ? "STORE" : "APPLY") : (typed.getParam (pLearnMode) > 1.5f ? "ANALYSE" : "LEARN");
+    carveScreen->repaint();
+    {
+        const int mode = juce::roundToInt (typed.getParam (pLearnMode));
+        if (learnKey != nullptr)
+        {
+            const juce::String t = mode == 2 ? (learning && ! matching ? "STORE" : "SET REFERENCE") : (learning ? "APPLY" : "LISTEN");
+            if (learnKey->text != t) { learnKey->text = t; learnKey->repaint(); }
+            const auto want = juce::Rectangle<int> (596, 306, mode == 2 ? 96 : 196, 28);
+            if (learnKey->getBounds() != want) learnKey->setBounds (want);
+        }
+        if (matchKey != nullptr)
+        {
+            if (matchKey->isVisible() != (mode == 2)) matchKey->setVisible (mode == 2);
+            const juce::String t = learning && matching ? "APPLY" : "MATCH TO IT";
+            if (matchKey->text != t) { matchKey->text = t; matchKey->repaint(); }
+        }
+    }
     for (int n = 0; n < kNodes; ++n)
     {
         const int ty = juce::roundToInt (typed.getParam (pType (n)));
@@ -373,11 +436,10 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     label ("THE NODE", { 34, 367, 200, 14 });
     label ("THE COMPRESSOR", { 466, 367, 200, 14 });
     label ("CARVE", { 504, 606, 100, 12 });
-    label ("LEARN", { 700, 606, 60, 12 });
 
     specScreen = screen ({ 28, 72, 544, 240 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); });
     compScreen = screen ({ 596, 72, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawComp (g, r); });
-    learnScreen = screen ({ 596, 220, 276, 98 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLearn (g, r); });
+    learnScreen = screen ({ 596, 246, 196, 56 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLearn (g, r); });
     specHit = std::make_unique<SpecHit> (*this, p); specHit->setBounds (specScreen->getBounds()); addAndMakeVisible (*specHit); reg (*specHit);
 
     // the node keys under the spectrum (they say what each node is)
@@ -403,12 +465,13 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     dial (pHP, "High Pass", { 304, 608, 64, 80 }); dial (pLP, "Low Pass", { 368, 608, 64, 80 }); dial (pEqMode, "EQ On", { 432, 608, 64, 80 });
     choiceKeys (pCarveMode, { "OFF", "SEND", "RECV" }, { 504, 616, 56, 20 }, 0, 24, 9.0f);
     dial (pCarveSlot, "Channel", { 562, 608, 64, 80 }); dial (pCarveDepth, "Depth", { 626, 608, 64, 80 });
-    // learn
-    dial (pLearnAmt, "Amount", { 700, 608, 64, 80 });
-    choiceKeys (pLearnMode, { "FIX", "COPY", "MATCH" }, { 760, 616, 112, 26 }, 0, 36, 9.0f);
-    learnKey = key ("LEARN", { 596, 326, 88, 22 }, 10.0f, [this] { return learning; }, [this] { learnPress(); }, "Press LEARN, play a sound, press APPLY: Reckoner listens and places the six nodes and the compressor for it. Fix evens out what is off in it; Copy gives its character to other sounds.");
-    key ("MATCH", { 690, 326, 88, 22 }, 10.0f, [this] { return learning && matching; }, [this] { matchPress(); }, "Match mode: after you have analysed a reference, press MATCH, play another sound, press APPLY: Reckoner EQs and compresses it to sound like the reference.");
-    key ("UNDO", { 784, 326, 88, 22 }, 10.0f, [] { return false; }, [this] { learnUndo(); }, "Put the nodes and the compressor back as they were before the last Learn.");
+    // learn: one panel (the mode tabs, what it does, the key that follows the steps, Amount and Undo)
+    carveScreen = screen ({ 704, 610, 168, 72 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCarve (g, r); });
+    choiceKeys (pLearnMode, { "FIX THIS", "GIVE TO OTHERS", "MATCH A REF" }, { 596, 220, 90, 22 }, 94, 0, 8.5f);
+    dial (pLearnAmt, "Amount", { 806, 238, 64, 80 });
+    learnKey = key ("LISTEN", { 596, 306, 196, 28 }, 10.0f, [this] { return learning && ! matching; }, [this] { learnPress(); }, "Fix and Copy: press LISTEN, play a sound, press APPLY. Match: press SET REFERENCE, play the sound to copy, press STORE, then use MATCH TO IT.");
+    matchKey = key ("MATCH TO IT", { 700, 306, 92, 28 }, 9.0f, [this] { return learning && matching; }, [this] { matchPress(); }, "After a reference is stored: press MATCH TO IT, play the sound to change, press APPLY. Reckoner sets the nodes and the compressor to make it sound like the reference.");
+    key ("UNDO", { 806, 326, 64, 18 }, 9.0f, [] { return false; }, [this] { learnUndo(); }, "Put the nodes and the compressor back as they were before the last Learn.");
     selectNode (sel);
 
     //==========================================================================

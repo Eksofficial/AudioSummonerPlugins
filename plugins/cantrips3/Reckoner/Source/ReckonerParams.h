@@ -132,7 +132,7 @@ namespace rkn
         sk::toggle ("listen",  "Listen to the Detector", false),
         sk::cont   ("cvatk",   "Carve Attack",  5.0f, 500.0f, 1.0f, 30.0f, 0, "ms", 60.0f),
         sk::cont   ("cvrel",   "Carve Release", 20.0f, 2000.0f, 1.0f, 200.0f, 0, "ms", 300.0f),
-        sk::cont   ("cvwidth", "Carve Q",       0.5f, 4.0f, 0.01f, 1.2f, 2, "", 1.2f),
+        sk::cont   ("cvwidth", "Carve Q",       0.5f, 4.0f, 0.01f, 0.8f, 2, "", 0.8f),
         sk::choice ("cvrange", "Carve Range",   kRangeNames, 0),
         sk::choice ("cv2slot", "Carve Channel 2", kSlot9Names, 0),
         sk::cont   ("cv2depth", "Carve Depth 2", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
@@ -242,7 +242,7 @@ namespace rkn
             case pCompOn:     return "Switch the compressor off.";
             case pCarveMode:  return "Carve ducks the bands another instance of Reckoner is using. Send: this track's spectrum goes out on the channel. Receive: this track gets out of the way of what is sent on the channel.";
             case pCarveSlot:  return "The channel (A to H) that Send and Receive use. Instances on the same computer and with the same letter talk to each other.";
-            case pCarveDepth: return "How far a band is turned down where the other track is louder than this one.";
+            case pCarveDepth: return "How far a band is turned down, up to 18 dB at 100%. A band is turned down fully once the other track is as loud as this one in it, and less when it is quieter.";
             case pHPRes:      return "Resonance of the high-pass: 0 is the plain, flat filter; up, it rings at its corner like a synth filter (a peak of up to about 17 dB).";
             case pLPRes:      return "Resonance of the low-pass: 0 is the plain, flat filter; up, it rings at its corner.";
             case pLearnMode:  return "Match: ANALYSE a reference sound, then MATCH another sound: Reckoner EQs and compresses it to sound like the reference (the average spectrum and how peaky it is). Fix: Learn places the nodes to even out what is off in the sound you played (cuts the peaks, fills the holes). Copy: it places them to give other sounds that sound's character.";

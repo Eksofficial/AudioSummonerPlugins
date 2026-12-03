@@ -313,7 +313,7 @@ namespace rkn
                             for (int i = 0; i < 8; ++i)
                             {
                                 if (sIx == 0) partnerDb[i] = b8[i];
-                                const double over = (b8[i] - ownDb[i] + 6.0) / 18.0, w = b8[i] > -70.0 ? depths[sIx] * 12.0 * std::clamp (over, 0.0, 1.0) : 0.0;
+                                const double over = (b8[i] - ownDb[i] + 12.0) / 12.0, w = b8[i] > -70.0 ? depths[sIx] * 18.0 * std::clamp (over, 0.0, 1.0) : 0.0;   // 1.8.0: full cut (18 dB at 100%) once the other track is as loud as this one in the band (was 12 dB, and only at 12 dB louder)
                                 cutWant[i] = std::max (cutWant[i], rangeOn[i] ? w : 0.0);
                             }
                         }
@@ -379,7 +379,7 @@ namespace rkn
 
         // page 2
         bool detRms = false, listen = false, follower = false, thru = false; int eqOv = -1, cv2Slot = -1, cv3Slot = -1; bool rangeOn[8] = { true, true, true, true, true, true, true, true };
-        double tilt = 0.0, tiltLo = 1.0, tiltHi = 1.0, tiltK = 0.9, tLo[2] = { 0.0, 0.0 }, rmsPw = 0.0, detL = 0.0, detR = 0.0, cvAtk = 0.03, cvRel = 0.2, cvQ = 1.2, cv2Depth = 0.5, cv3Depth = 0.5, dynAtk = 0.008, dynRel = 0.12, pairTrim = 1.0, extGr = 0.0;
+        double tilt = 0.0, tiltLo = 1.0, tiltHi = 1.0, tiltK = 0.9, tLo[2] = { 0.0, 0.0 }, rmsPw = 0.0, detL = 0.0, detR = 0.0, cvAtk = 0.03, cvRel = 0.2, cvQ = 0.8, cv2Depth = 0.5, cv3Depth = 0.5, dynAtk = 0.008, dynRel = 0.12, pairTrim = 1.0, extGr = 0.0;
         double sr = 48000.0, kPow = 0.0002;
         float cur[kNumParams] {}, last[kNumParams] {};
         std::array<float, kNumParams> pv {};
