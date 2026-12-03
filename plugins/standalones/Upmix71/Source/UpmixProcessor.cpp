@@ -1,6 +1,7 @@
 #include "UpmixProcessor.h"
 #include "SummonerKit/SkGuard.h"
 #include "UpmixEditor.h"
+#include "UpmixPresets.h"
 #include <cmath>
 #include <algorithm>
 
@@ -8,86 +9,34 @@ const char* Upmix71AudioProcessor::presetNames[Upmix71AudioProcessor::numPresets
     { "Passthrough (stereo)", "Gentle 7.1", "Wide Immersive", "Dialogue Center", "Mono Source Spread",
       "Film Score", "Music Wide", "Concert Hall Feel", "Game Ambience", "Podcast Center",
       "Trailer Impact", "Subtle Room", "Front Heavy", "Mono Ambience Bed", "Bass Rumble",
-      "Bed: Rain", "Bed: Forest Wind", "Bed: Crowd", "Bed: Cave",
-      "Canopy: Film Score", "Canopy: Dialogue Scene", "Canopy: Action Trailer", "Canopy: Game Ambience", "Canopy: Game Music", "Canopy: Cave",
-      "Canopy: Open Air", "Canopy: Subtle Safe", "Canopy: Concert Hall", "Canopy: Horror Bed", "Canopy: Narration", "Canopy: Wide Front, Calm" };
+      "Rain", "Forest Wind", "Crowd", "Cave Bed",
+      "Film Score (Canopy)", "Dialogue Scene", "Action Trailer", "Game Ambience (Canopy)", "Game Music", "Cave (Canopy)",
+      "Open Air", "Subtle Safe", "Concert Hall", "Horror Bed", "Narration", "Wide Front, Calm" };
 
 namespace
 {
-    // center, side, rear, lfe, width, front, ceiling, master, mono
-    const float presetValues[Upmix71AudioProcessor::numPresets][9] =
-    {
-        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f,  0.0f,  0.0f, 0.0f },
-        { 50.0f, 40.0f, 25.0f, 30.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
-        { 35.0f, 85.0f, 65.0f, 35.0f, 140.0f,  90.0f, -1.0f,  0.0f, 0.0f },
-        { 90.0f, 30.0f, 15.0f, 20.0f,  90.0f,  85.0f, -1.0f,  0.0f, 0.0f },
-        { 70.0f, 70.0f, 55.0f, 40.0f, 100.0f,  80.0f, -1.0f, -1.0f, 1.0f },
-        { 40.0f, 70.0f, 55.0f, 35.0f, 120.0f,  95.0f, -1.0f,  0.0f, 0.0f },
-        { 25.0f, 90.0f, 70.0f, 30.0f, 150.0f,  95.0f, -1.0f,  0.0f, 0.0f },
-        { 30.0f,110.0f,100.0f, 25.0f, 170.0f,  85.0f, -1.0f, -1.0f, 0.0f },
-        { 20.0f,120.0f,120.0f, 40.0f, 180.0f,  80.0f, -1.0f, -1.5f, 0.0f },
-        {100.0f, 20.0f,  0.0f, 10.0f,  80.0f,  70.0f, -1.0f,  0.0f, 0.0f },
-        { 55.0f, 90.0f, 80.0f, 80.0f, 140.0f, 100.0f, -1.0f, -1.0f, 0.0f },
-        { 30.0f, 35.0f, 20.0f, 20.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
-        { 60.0f, 25.0f, 10.0f, 35.0f,  90.0f, 110.0f, -1.0f,  0.0f, 0.0f },
-        { 50.0f,120.0f,110.0f, 30.0f, 150.0f,  70.0f, -1.0f, -1.5f, 1.0f },
-        { 45.0f, 50.0f, 35.0f,100.0f, 110.0f, 100.0f, -1.0f, -1.0f, 0.0f },
-        // Ambience Bed presets (the side, rear and width columns are the Upmix ones, left at defaults)
-        {  5.0f,  0.0f,  0.0f,  0.0f, 100.0f,  80.0f, -1.0f, -1.5f, 0.0f },   // Rain
-        { 10.0f,  0.0f,  0.0f,  0.0f, 100.0f,  70.0f, -1.0f, -1.0f, 0.0f },   // Forest Wind
-        { 15.0f,  0.0f,  0.0f,  0.0f, 100.0f,  85.0f, -1.0f, -1.5f, 0.0f },   // Crowd
-        {  0.0f,  0.0f,  0.0f, 15.0f, 100.0f,  60.0f, -1.0f, -2.0f, 0.0f },   // Cave
-        // Canopy presets (the Upmix columns are left at their defaults; the Canopy values come from the Canopy plugin's own table)
-        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f }, {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
-        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f }, {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
-        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f }, {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
-        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f }, {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
-        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f }, {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
-        {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f }, {  0.0f,  0.0f,  0.0f,  0.0f, 100.0f, 100.0f, -1.0f,  0.0f, 0.0f },
-    };
     const char* presetIds[9] = { "center", "side", "rear", "lfe", "width", "front", "ceiling", "master", "mono" };
-    // the tables below are in the old linear percentages (what the sound is); the dials are on the dB law now, so a level dial gets the position that sounds the same
-    float dialPos (const char* id, float linearPct) { return upl::isLevelId (id) ? upl::legacyPercent (linearPct) : linearPct; }
-
-    // Ambience Bed values: side level %, side width %, rear level %, rear width %, drift %, drift rate Hz, dark %, seed
-    constexpr int numUpmixPresets = 15, numBedPresets = 4, firstCanopyPreset = numUpmixPresets + numBedPresets;
     const char* bedIds[8] = { "bedSideLevel", "bedSideWidth", "bedRearLevel", "bedRearWidth", "bedDrift", "bedDriftRate", "bedDark", "bedSeed" };
-    const float bedValues[numBedPresets][8] =
-    {
-        {  90.0f, 100.0f,  90.0f, 100.0f, 20.0f, 0.08f, 30.0f,  3.0f },   // Rain: bright, even, a little drift
-        {  95.0f, 100.0f,  85.0f, 100.0f, 70.0f, 0.05f, 55.0f,  7.0f },   // Forest Wind: slow, deep movement
-        { 110.0f,  90.0f, 100.0f, 100.0f, 40.0f, 0.12f, 60.0f, 11.0f },   // Crowd: wide, lively
-        { 120.0f, 100.0f, 130.0f, 100.0f, 25.0f, 0.03f, 85.0f,  5.0f },   // Cave: dark, big, slow
-    };
+    // the preset tables (UpmixPresets.h) are in the old linear percentages (what the sound is); the dials are on the dB law now, so a level dial gets the position that sounds the same
+    float dialPos (const char* id, float linearPct) { return upl::isLevelId (id) ? upl::legacyPercent (linearPct) : linearPct; }
 }
 
 void Upmix71AudioProcessor::applyPreset (int index)
 {
     if (! juce::isPositiveAndBelow (index, numPresets))
         return;
-    for (int i = 0; i < 9; ++i)
-        if (auto* p = apvts.getParameter (presetIds[i]))
-            p->setValueNotifyingHost (p->convertTo0to1 (dialPos (presetIds[i], presetValues[index][i])));
+    // every preset sets all three modes (UpmixPresets.h) and leaves the mode alone
+    const auto f = upp::make (index);
+    auto set = [this] (const char* id, float v)
     {
-        const bool isCanopy = index >= firstCanopyPreset, isBed = index >= numUpmixPresets && ! isCanopy;
-        if (auto* p = apvts.getParameter ("mode"))
-            p->setValueNotifyingHost (p->convertTo0to1 (isCanopy ? 2.0f : (isBed ? 1.0f : 0.0f)));
-        if (isCanopy)
-        {
-            // every Canopy parameter to its default, then what the preset lists
-            float v[cny::kNumParams];
-            for (int i = 0; i < cny::kNumParams; ++i) v[i] = cny::kParams[i].def;
-            for (const auto& kv : cny::presets()[(size_t) (index - firstCanopyPreset)].values) v[kv.first] = kv.second;
-            for (int i = 0; i < cny::kNumParams; ++i)
-                if (i != cny::pLevel && i != cny::pSource)
-                    if (auto* p = apvts.getParameter (cnyId (i)))
-                        p->setValueNotifyingHost (p->convertTo0to1 (dialPos (cnyId (i).toRawUTF8(), v[i])));
-        }
-        if (isBed)
-            for (int i = 0; i < 8; ++i)
-                if (auto* p = apvts.getParameter (bedIds[i]))
-                    p->setValueNotifyingHost (p->convertTo0to1 (dialPos (bedIds[i], bedValues[index - numUpmixPresets][i])));
-    }
+        if (auto* p = apvts.getParameter (id))
+            p->setValueNotifyingHost (p->convertTo0to1 (dialPos (id, v)));
+    };
+    for (int i = 0; i < 9; ++i) set (presetIds[i], f.up[i]);
+    for (int i = 0; i < 8; ++i) set (bedIds[i], f.bed[i]);
+    for (int i = 0; i < cny::kNumParams; ++i)
+        if (i != cny::pLevel && i != cny::pSource)
+            set (cnyId (i).toRawUTF8(), f.cny[i]);
     currentPreset.store (index);
     apvts.state.setProperty ("preset", index, nullptr);
     editorState.userPreset.clear();
@@ -123,31 +72,24 @@ juce::String Upmix71AudioProcessor::paramHelp (const juce::String& id) const
 
 bool Upmix71AudioProcessor::presetIsEdited() const
 {
-    const int idx = currentPreset.load();
-    for (int i = 0; i < 9; ++i)
-        if (auto* v = apvts.getRawParameterValue (presetIds[i]))
-            if (std::abs (v->load() - dialPos (presetIds[i], presetValues[idx][i])) > 0.3f)
-                return true;
-    const int want = idx >= firstCanopyPreset ? 2 : (idx >= numUpmixPresets ? 1 : 0);
-    if (modeIndex() != want)
-        return true;
-    if (want == 2)
+    // only what the mode you are in shows: Upmix the nine Upmix values, Ambience Bed those and the bed's, Canopy Ceiling, Master, Mono and its own
+    const auto f = upp::make (currentPreset.load());
+    const int mode = modeIndex();
+    auto far = [this] (const char* id, float v, float tol)
     {
-        float v[cny::kNumParams];
-        for (int i = 0; i < cny::kNumParams; ++i) v[i] = cny::kParams[i].def;
-        for (const auto& kv : cny::presets()[(size_t) (idx - firstCanopyPreset)].values) v[kv.first] = kv.second;
+        if (auto* r = apvts.getRawParameterValue (id)) return std::abs (r->load() - dialPos (id, v)) > tol;
+        return false;
+    };
+    for (int i = 0; i < 9; ++i)
+        if (mode != 2 || i >= 6)
+            if (far (presetIds[i], f.up[i], 0.3f)) return true;
+    if (mode == 1)
+        for (int i = 0; i < 8; ++i)
+            if (far (bedIds[i], f.bed[i], i == 5 ? 0.005f : 0.3f)) return true;
+    if (mode == 2)
         for (int i = 0; i < cny::kNumParams; ++i)
             if (i != cny::pLevel && i != cny::pSource)
-                if (auto* r = apvts.getRawParameterValue (cnyId (i)))
-                    if (std::abs (r->load() - dialPos (cnyId (i).toRawUTF8(), v[i])) > (cny::kParams[i].step < 0.1f ? 0.02f : 0.3f))
-                        return true;
-        return false;
-    }
-    if (want == 1)
-        for (int i = 0; i < 8; ++i)
-            if (auto* v = apvts.getRawParameterValue (bedIds[i]))
-                if (std::abs (v->load() - dialPos (bedIds[i], bedValues[idx - numUpmixPresets][i])) > (i == 5 ? 0.005f : 0.3f))
-                    return true;
+                if (far (cnyId (i).toRawUTF8(), f.cny[i], cny::kParams[i].step < 0.1f ? 0.02f : 0.3f)) return true;
     return false;
 }
 
