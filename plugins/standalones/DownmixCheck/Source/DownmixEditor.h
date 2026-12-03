@@ -96,7 +96,7 @@ class DownmixCheckAudioProcessorEditor : public juce::Component,
                                          private grimoire::Listener
 {
 public:
-    static constexpr int designW = 860, designH = 640;
+    static constexpr int designW = 860, designH = 744;
 
     explicit DownmixCheckAudioProcessorEditor (DownmixCheckAudioProcessor&);
     ~DownmixCheckAudioProcessorEditor() override;
@@ -120,6 +120,8 @@ private:
     sk::anim::Embers embers { *this };
     void drawAnalysis (juce::Graphics&);
     void drawGuardReadout (juce::Graphics&);
+    void drawActivity (juce::Graphics&);
+    void drawLowEnd (juce::Graphics&);
 
     DownmixCheckAudioProcessor& proc;
     dmx::Analysis an;
@@ -127,7 +129,11 @@ private:
     dmx::Verdict verdict;
     std::array<DmxFixButton, 6> fixButtons;   // three issue rows, two fixes each
 
-    DmxSegment listenSeg, coefSeg, bassSeg;
+    DmxSegment listenSeg, coefSeg, bassSeg, viewSeg;   // viewSeg: LEVELS / ACTIVITY on the left-hand panel
+    DmxFixButton clearButton;                           // forgets the activity history
+    bool activityView = false;
+    int actCount = 0;
+    float actBins[dmx::kNumCh][dmx::kActBins] = {};
     FabKnob kCentre, kSide, kRear, kLfeFold, kTrim, kXover, kCeiling;
     FabSwitch sFoldLfe, sNormalise, sLowpass, sPolarity, sMute, sBypass;
 

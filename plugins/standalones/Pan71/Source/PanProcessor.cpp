@@ -24,7 +24,8 @@ namespace
         pp::Angle, pp::Dist, pp::DistMaxM, pp::Spread, pp::Focus, pp::Width,
         pp::Rolloff, pp::RefDistM, pp::FloorDb, pp::Air, pp::DelayOn, pp::Doppler, pp::DistSpreadOn, pp::DistSpread,
         pp::Mode, pp::Speed, pp::OrbitDir, pp::Sync, pp::SyncBeats, pp::Loop, pp::Phase, pp::RestartOnPlay,
-        pp::PathA, pp::PathB, pp::Fig8Angle, pp::Fig8Dist, pp::WanderAmount, pp::WanderRate, pp::Seed
+        pp::PathA, pp::PathB, pp::Fig8Angle, pp::Fig8Dist, pp::WanderAmount, pp::WanderRate, pp::Seed,
+        pp::CloseBright, pp::CloseM, pp::RearDark, pp::HardOut, pp::KeepLR
     };
     constexpr int numPresetIdx = (int) (sizeof (presetIdx) / sizeof (presetIdx[0]));
 
@@ -39,6 +40,7 @@ namespace
         add ((float) p.mode); add (p.speed); add (p.orbitDir > 0 ? 0.0f : 1.0f); add ((float) p.sync); add (p.syncBeats);
         add ((float) p.loop); add (p.phase); add ((float) p.restartOnPlay);
         add (p.pathA); add (p.pathB); add (p.fig8Angle); add (p.fig8Dist); add (p.wanderAmount); add (p.wanderRate); add ((float) p.seed);
+        add (p.closeBright); add (p.closeM); add (p.rearDark); add ((float) p.hardOut); add ((float) p.keepLR);
         return v;
     }
 
@@ -157,6 +159,11 @@ juce::String PanAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "refDistM")     return "Distances up to this many metres play at full level; the Rolloff starts beyond it.";
     if (id == "floorDb")      return "The quietest the distance can make the sound. It never fades below this.";
     if (id == "air")          return "How much the highs are lost with distance, like air soaking up treble. 0 keeps the sound bright at any distance; 1 is natural: very dull at the far end.";
+    if (id == "hardOut")      return "Sends the sound to a fixed place instead of panning it: the front pair, the centre, the side surrounds, the rear surrounds or the LFE alone. A stereo sound keeps its left and right. Distance level, Air and Output still apply. Pan: the normal panning.";
+    if (id == "keepLR")       return "Stereo input only. Off: the image turns with the source, so behind you the left channel plays on your right. On: left stays on your left and right on your right when the source is behind you.";
+    if (id == "closeBright")  return "Keeps the highs of a close sound and takes them off a far one: all the highs up to the Close distance, then darker and darker the further out it goes. 0 is off. Works with Air Absorption: the darker of the two wins.";
+    if (id == "closeM")       return "The distance, in metres, up to which a sound keeps all its highs when Close Brightness is on.";
+    if (id == "rearDark")     return "Takes the highs off the surround speakers: the sides a little, the rears more. Use it so the front keeps the focus and the room behind you does not compete. 0 is off.";
     if (id == "delayOn")      return "Adds the travel time of sound to the distance: 343 m/s, so 34 m is 100 ms. When the source moves, the delay glides slowly, with almost no pitch change. Switching it on or off crossfades.";
     if (id == "doppler")      return "Needs Delay. On: the delay follows the distance exactly, so a source that moves toward you rises in pitch and away from you falls, like a real passing sound. Off: the delay glides gently, with no audible pitch change.";
     if (id == "distSpreadOn") return "On: distance changes the width, so a near sound is wider and diffuse and a far one is narrower and more pinpoint.";
@@ -219,6 +226,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout PanAudioProcessor::createPar
     addF (pp::Focus,    "Focus",    0.0f, 1.0f, 0.001f, d.focus, "");
     addF (pp::Width,    "Width",    0.0f, 180.0f, 0.1f, d.width, "deg");
     addB (pp::UseCentre, "Use Centre", d.useCentre != 0);
+
+    addC (pp::HardOut,  "Hard Output", { "Pan", "Front L R", "Centre", "Sides", "Rears", "LFE" }, d.hardOut);
+    addB (pp::KeepLR,   "Keep L/R", d.keepLR != 0);
+    addF (pp::CloseBright, "Close Brightness", 0.0f, 1.0f, 0.01f, d.closeBright, "");
+    addF (pp::CloseM,   "Close Distance", 0.5f, 30.0f, 0.1f, d.closeM, "m", 3.0f);
+    addF (pp::RearDark, "Rear Darkness", 0.0f, 1.0f, 0.01f, d.rearDark, "");
 
     addF (pp::Rolloff,  "Rolloff",  0.0f, 24.0f, 0.1f, d.rolloff, "dB");
     addF (pp::RefDistM, "Reference Distance", 0.1f, 10.0f, 0.01f, d.refDistM, "m", 1.0f);
@@ -287,6 +300,8 @@ pan71::Params PanAudioProcessor::readParams() const
     p.spread = f (pp::Spread); p.focus = f (pp::Focus); p.width = f (pp::Width);
     p.useCentre = n (pp::UseCentre);
     p.rolloff = f (pp::Rolloff); p.refDistM = f (pp::RefDistM); p.floorDb = f (pp::FloorDb); p.air = f (pp::Air);
+    p.closeBright = f (pp::CloseBright); p.closeM = f (pp::CloseM); p.rearDark = f (pp::RearDark);
+    p.hardOut = n (pp::HardOut); p.keepLR = n (pp::KeepLR);
     p.delayOn = n (pp::DelayOn); p.doppler = n (pp::Doppler);
     p.distSpreadOn = n (pp::DistSpreadOn); p.distSpread = f (pp::DistSpread);
     p.lfeSend = f (pp::LfeSend);

@@ -96,16 +96,21 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Anvil | 1.0.2 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.8.2 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.10.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.6.1 | | |
 | Masonry | 1.16.1 | | |
 | Hollow | 1.15.1 | | |
-| Pan71 | 1.9.2 | Sieve | 1.10.3 |
+| Pan71 | 1.10.0 | Sieve | 1.10.3 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Pan71 1.10.0 and DownmixCheck 1.10.0: cinematic 7.1 tools (2026-12-03; engines tested offline on synthetic sound; both windows compiled with JUCE 8.0.6 and drawn on Linux, 0 layout faults (Downmix Check's ACTIVITY view drawn with synthetic data); nothing built for a DAW, not heard)
+- **Why:** the Int 12 cinematic-editing notes (a mix is many mono and stereo pieces each placed on purpose; only close sounds are bright; the LFE is free weight; check what the mix becomes on smaller systems).
+- **Pan71 1.10.0:** five additions, all off by default (a session or preset made before sounds exactly as before; `tests/cinema_test.cpp`). **Hard Output** (Pan, Front, Centre, Sides, Rears, LFE): send the sound to a fixed pair instead of panning; a stereo sound keeps its left and right, a mono one goes to both at -3 dB; LFE sends only the low end, at full level. **Close Brightness** with **Close Distance** (0.5 to 30 m, default 3): all the highs up to that distance, then the cutoff falls as (closeM / distance)^(1.5 x amount); it works with Air Absorption (the lower cutoff wins). **Rear Darkness**: a low-pass on the four surround outputs, the sides to 20 kHz x 10^(-0.5 x amount), the rears to 20 kHz x 10^(-amount). **Keep L/R** (stereo input): behind you (|angle| above 90) the left input stays on your left; off, the image turns with the source as before. **Seven cinematic fly-bys** appended to the factory list (Arrow Pass both ways, Whoosh Across Screen both ways, Camera Accent Front to Rear on each side, Off-Screen Pass Behind You). The new controls are in the DISTANCE / OUTPUT callout (the old DISTANCE SETUP button). Factory presets set every new control (so a preset resets them); user presets keep them. Tests: cinema_test (defaults identical to before, 0 leak outside the chosen pair in every Hard Output mode, the LFE fade does not lift the dying pan gains, Keep L/R, Close Brightness 1.40 to 0.27 at 30 m and unchanged inside 3 m, Rear Darkness monotonic with rears darker than sides and the fronts untouched, no click when switched on in play), flyby_test (all 20 pass), pan_test (unchanged, passes).
+- **DownmixCheck 1.10.0:** two readouts. **ACTIVITY** (a LEVELS / ACTIVITY switch on the left panel): the last 60 s of every input channel's RMS in 100 ms bins, one row each, with the share of the minute the channel was playing (at or above -50 dB RMS) and its mean level while it did; CLEAR forgets it; the history lives in the engine, so it runs while the window is closed. **LOW END** (a new panel under the LFE Guard; the window is 744 px high): the share of the low end that sits in the LFE against the seven main channels below the crossover (input side, 300 ms), the LFE in dB against that low end, and for the Stereo, Mono and Quad listen modes with Fold LFE off how many dB of low end the fold-down loses by leaving the LFE out (phase aware: it is measured on the folded low band with and without the LFE at the LFE Level setting; 0 when folded in; 40 dB when the LFE is the only low end). The "LFE lost" verdict line now names the dB. Lt/Rt is measured as the plain matrix (the 90 degree shift is left out). Tests: `tests/weight_test.cpp` (activity order, wrap past 60 s, 96 kHz, clear; share 100 % for LFE only, 34 % for equal lows, lost 4.7 dB at 30 Hz, 0 when folded in or in 7.1 / 5.1; silence reads 0), downmix_test and verdict_test unchanged and passing.
 
 ### Summoner Link rings on the console dials: Temper 2.11.1, Prism 2.9.1, Vane 1.5.1, Chantry 1.8.1, Reckoner 1.7.1, Nimbus 1.2.1, Anvil 1.0.2 (2026-12-02)
 - A dial that Puppeteer is moving now shows a mint arc round it from its setting to where Puppeteer takes it, with a dot at the end (the same idea as the kit knobs and sliders, `sk::ui::drawLinkArc` in `SkUI.h`; the dial itself still shows the setting, not the modulated value). Only on a linked plugin, nothing drawn at 0. Checked on Linux by forcing an offset (Reckoner); the live offset from Puppeteer was not run.

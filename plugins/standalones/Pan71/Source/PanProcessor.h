@@ -21,6 +21,7 @@ namespace pp
         LfeSend, TrimDb,
         Mode, Speed, OrbitDir, Sync, SyncBeats, Loop, Phase, RestartOnPlay,
         PathA, PathB, Fig8Angle, Fig8Dist, WanderAmount, WanderRate, Seed,
+        HardOut, KeepLR, CloseBright, CloseM, RearDark,
         Mix, Preview,
         Count
     };
@@ -31,6 +32,7 @@ namespace pp
         "lfeSend", "trimDb",
         "mode", "speed", "orbitDir", "sync", "syncBeats", "loop", "phase", "restartOnPlay",
         "pathA", "pathB", "fig8Angle", "fig8Dist", "wanderAmount", "wanderRate", "seed",
+        "hardOut", "keepLR", "closeBright", "closeM", "rearDark",
         "mix", "preview"
     };
 
