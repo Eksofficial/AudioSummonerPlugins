@@ -57,7 +57,7 @@ private:
 
     Upmix71AudioProcessor& proc;
 
-    FabKnob kCenter, kFront, kSide, kRear, kWidth, kLfe, kCeiling, kMaster;
+    FabKnob kCenter, kFront, kSide, kRear, kWidth, kLfe, kCeiling, kMaster, kInC, kInS, kInL;
     FabKnob kBSide, kBSideW, kBRear, kBRearW, kDrift, kRate, kDark, kSeed;   // Ambience Bed
     FabKnob kcFront, kcCentre, kcSurround, kcDepth, kcDecorr, kcDark, kcRoom, kcSize, kcDecay, kcPunch, kcBass;   // Canopy mode
     FabModeSwitch modeSwitch;

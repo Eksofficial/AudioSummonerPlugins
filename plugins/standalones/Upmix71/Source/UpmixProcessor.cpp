@@ -49,6 +49,9 @@ juce::String Upmix71AudioProcessor::paramHelp (const juce::String& id) const
             if (i != cny::pLevel && i != cny::pSource && cnyId (i) == id) return cny::help (i);
     if (id == "center")  return "How much of what both speakers share (voices, bass, the middle) moves to the centre speaker. Also used in Ambience Bed mode.";
     if (id == "front")   return "Level of the front left and right speakers. Also used in Ambience Bed mode.";
+    if (id == "inCenter")   return "A 5.1 input's own centre channel: 0 removes it, 100 % leaves it as it is, more lifts it. (Upmix mode)";
+    if (id == "inSurround") return "A 5.1 or quad input's own surround channels: 0 removes them, 100 % leaves them as they are, more lifts them. Side and Rear add ambience on top. (Upmix mode)";
+    if (id == "inLfe")      return "A 5.1 input's own LFE channel: 0 removes it, 100 % leaves it as it is, more lifts it. The LFE dial adds bass made from the mix on top. (Upmix mode)";
     if (id == "side")    return "Ambience sent to the side surrounds (delayed, decorrelated, never the dry centre).";
     if (id == "rear")    return "Ambience sent to the rear surrounds, a little later than the sides.";
     if (id == "width")   return "How much of the stereo difference feeds the surrounds: more is wider and more enveloping.";
@@ -158,6 +161,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout Upmix71AudioProcessor::creat
     addFloat ("lfe",     "LFE",            0.0f, 100.0f, 1.0f,   0.0f, "%");
     addFloat ("width",   "Surround Width", 0.0f, 200.0f, 1.0f, 100.0f, "%");
     addFloat ("front",   "Front L/R",      0.0f, 200.0f, 1.0f, 100.0f, "%");
+    // Upmix mode, a 5.1 or quad input: the level of the input's own centre, surrounds and LFE (100 % = as it is; the dB law)
+    addFloat ("inCenter",   "Input Centre",    0.0f, 200.0f, 1.0f, 100.0f, "%");
+    addFloat ("inSurround", "Input Surrounds", 0.0f, 200.0f, 1.0f, 100.0f, "%");
+    addFloat ("inLfe",      "Input LFE",       0.0f, 200.0f, 1.0f, 100.0f, "%");
     addFloat ("ceiling", "Ceiling",      -12.0f,   0.0f, 0.1f,   0.0f, "dB");
     addFloat ("master",  "Master",       -24.0f,  12.0f, 0.1f,   0.0f, "dB");
 
@@ -232,6 +239,9 @@ Upmix71AudioProcessor::Upmix71AudioProcessor()
     pSide    = apvts.getRawParameterValue ("side");
     pRear    = apvts.getRawParameterValue ("rear");
     pLfe     = apvts.getRawParameterValue ("lfe");
+    pInCenter   = apvts.getRawParameterValue ("inCenter");
+    pInSurround = apvts.getRawParameterValue ("inSurround");
+    pInLfe      = apvts.getRawParameterValue ("inLfe");
     pWidth   = apvts.getRawParameterValue ("width");
     pFront   = apvts.getRawParameterValue ("front");
     pCeiling = apvts.getRawParameterValue ("ceiling");
@@ -405,6 +415,9 @@ void Upmix71AudioProcessor::prepareToPlay (double sampleRate, int)
     init (smSide,   pSide->load()   * 0.01f, 0.02);
     init (smRear,   pRear->load()   * 0.01f, 0.02);
     init (smLfe,    pLfe->load()    * 0.01f, 0.02);
+    init (smInC, (float) upl::gain ((double) pInCenter->load()   * 0.01, true), 0.02);
+    init (smInS, (float) upl::gain ((double) pInSurround->load() * 0.01, true), 0.02);
+    init (smInL, (float) upl::gain ((double) pInLfe->load()      * 0.01, true), 0.02);
     init (smWidth,  pWidth->load()  * 0.01f, 0.02);
     init (smFront,  pFront->load()  * 0.01f, 0.02);
     init (smMaster, juce::Decibels::decibelsToGain (pMaster->load()), 0.02);
@@ -461,6 +474,9 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
     smSide.setTargetValue   (dial (pSide->load()));
     smRear.setTargetValue   (dial (pRear->load()));
     smLfe.setTargetValue    (dial (pLfe->load()));
+    smInC.setTargetValue    (dial (pInCenter->load()));
+    smInS.setTargetValue    (dial (pInSurround->load()));
+    smInL.setTargetValue    (dial (pInLfe->load()));
     smWidth.setTargetValue  (pWidth->load()  * 0.01f);
     smFront.setTargetValue  (dial (pFront->load()));
     smMaster.setTargetValue (juce::Decibels::decibelsToGain (pMaster->load()));
@@ -560,6 +576,9 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         const double lfeAmt    = (double) smLfe.getNextValue();
         const double widthAmt  = (double) smWidth.getNextValue();
         const double frontAmt  = (double) smFront.getNextValue();
+        const double inCAmt    = (double) smInC.getNextValue();
+        const double inSAmt    = (double) smInS.getNextValue();
+        const double inLAmt    = (double) smInL.getNextValue();
         const double masterLin = (double) smMaster.getNextValue();
 
         double out[numOut];
@@ -602,7 +621,7 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
             const double corr  = juce::jlimit (0.0, 1.0, runLR / denom);
 
             const double cGain = src == 2 ? 0.0 : centerAmt * corr;   // a 5.1 input has its own centre
-            const double outC  = src == 2 ? srcC : cGain * mid;
+            const double outC  = src == 2 ? srcC * inCAmt : cGain * mid;   // (Input Centre: the 5.1 input's own centre)
             const double outL  = inL * (1.0 - 0.5 * cGain) * frontAmt;
             const double outR  = inR * (1.0 - 0.5 * cGain) * frontAmt;
 
@@ -614,8 +633,8 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
             // when there is no stereo / surround information at all.
             // a quad or 5.1 input: the taps are fed from its own surrounds (and a little of the front's ambience)
             sideBuf[(size_t) wp] = (float) (ext ? 0.35 * side : side);
-            dirBufL[(size_t) wp] = (float) (ext ? srcRearL : inL);
-            dirBufR[(size_t) wp] = (float) (ext ? srcRearR : inR);
+            dirBufL[(size_t) wp] = (float) (ext ? srcRearL * inSAmt : inL);
+            dirBufR[(size_t) wp] = (float) (ext ? srcRearR * inSAmt : inR);
             const double direct = ext ? 0.9 : 0.35 + 0.45 * corr;
             auto dirTap = [&] (const std::vector<float>& b, int d, int k)
             {
@@ -637,13 +656,13 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
             rbLp = surrCoeff * rbLp + (1.0 - surrCoeff) * rbRaw;
 
             // a quad or 5.1 input: its surrounds play on the side speakers as they are; Side Surround adds ambience on top
-            const double outLs = (ext ? srcRearL : 0.0) + sideAmt * sGain * hpLs.process (lsLp);
-            const double outRs = (ext ? srcRearR : 0.0) + sideAmt * sGain * hpRs.process (rsLp);
+            const double outLs = (ext ? srcRearL * inSAmt : 0.0) + sideAmt * sGain * hpLs.process (lsLp);
+            const double outRs = (ext ? srcRearR * inSAmt : 0.0) + sideAmt * sGain * hpRs.process (rsLp);
             const double outLb = rearAmt * sGain * hpLb.process (lbLp);
             const double outRb = rearAmt * sGain * hpRb.process (rbLp);
 
             // LFE: 4th-order Linkwitz-Riley low-pass of the mid signal
-            const double outLfe = srcLfe + lfeAmt * lfeB.process (lfeA.process (mid));
+            const double outLfe = srcLfe * inLAmt + lfeAmt * lfeB.process (lfeA.process (mid));
 
             const double o8[numOut] = { outL, outR, outC, outLfe, outLb, outRb, outLs, outRs };
             for (int i = 0; i < numOut; ++i) out[i] = o8[i];

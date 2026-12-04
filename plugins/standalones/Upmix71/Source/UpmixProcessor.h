@@ -126,6 +126,7 @@ private:
     std::atomic<float>* pSide    = nullptr;
     std::atomic<float>* pRear    = nullptr;
     std::atomic<float>* pLfe     = nullptr;
+    std::atomic<float>* pInCenter = nullptr, * pInSurround = nullptr, * pInLfe = nullptr;   // the input's own channels (a 5.1 or quad source), Upmix mode
     std::atomic<float>* pWidth   = nullptr;
     std::atomic<float>* pFront   = nullptr;
     std::atomic<float>* pCeiling = nullptr;
@@ -165,7 +166,7 @@ private:
     std::array<std::array<Allpass, 2>, 4> deco;   // Ls, Rs, Lb, Rb
 
     // Smoothers
-    juce::SmoothedValue<float> smCenter, smSide, smRear, smLfe, smWidth, smFront, smMaster;
+    juce::SmoothedValue<float> smCenter, smSide, smRear, smLfe, smWidth, smFront, smMaster, smInC, smInS, smInL;
     std::array<juce::SmoothedValue<float>, numOut> smMute;
 
     // DSP state

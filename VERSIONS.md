@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
-| Upmix71 | 1.12.0 | Castbound | 1.16.10 |
+| Upmix71 | 2.2.0 | Castbound | 1.16.10 |
 | Matterize | 1.10.1 | Leviathan | 1.14.0 |
 | Warband | 1.12.1 | Loot | 2.5.3 |
 | Beastiary | 1.19.0 | Lich | 1.23.10 |
@@ -128,6 +128,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Summoner Link rings on the console dials: Temper 2.11.1, Prism 2.9.1, Vane 1.5.1, Chantry 1.8.1, Reckoner 1.7.1, Nimbus 1.2.1, Anvil 1.0.2 (2026-12-02)
 - A dial that Puppeteer is moving now shows a mint arc round it from its setting to where Puppeteer takes it, with a dot at the end (the same idea as the kit knobs and sliders, `sk::ui::drawLinkArc` in `SkUI.h`; the dial itself still shows the setting, not the modulated value). Only on a linked plugin, nothing drawn at 0. Checked on Linux by forcing an offset (Reckoner); the live offset from Puppeteer was not run.
+
+### Upmix71 2.2.0: Input Centre, Surrounds and LFE; level knobs read in dB everywhere (2026-12-04; the processor ran offline through `tools/screenshots` `multitest` on a synthetic 5.1 and quad input; the window compiled with JUCE 8.0.6 and was drawn on Linux, no layout faults; not run in a host, not heard)
+- Upmix mode, a 5.1 or quad input: its own centre, surrounds and LFE played at a fixed level, so Center, Side, Rear and LFE could only add. Three new knobs, INPUT CENTRE, IN SURR and IN LFE (0 to 200 %, 100 % = as it is, the dB law), scale the input's own channels: 0 removes them, 200 % is +6 dB. Front L/R already scaled the input's L and R. Stereo and mono inputs, Ambience Bed and Canopy are unchanged, and every old session sounds the same (the new knobs default to 100 %).
+- Every level knob shows its dB alone (`-6.0 dB`, `off`) in every mode; Upmix mode no longer also shows the percentage. Width keeps its percentage.
+- Offline check on 5.1 (every channel its own tone): default unchanged; each knob at 0 silences its channel only; at 200 % it is 6.0 dB louder; quad surrounds at 0 silence the side outputs; stereo with the new knobs at 0 is bit for bit the same.
 
 ### Upmix71 2.1.0: every preset works in all three modes (2026-12-03; `tests/presets_test.cpp` passes; the window compiled with JUCE 8.0.6 and was drawn on Linux; not run in a host, not heard; the derived values are first guesses)
 - All 31 presets now set the Upmix, Ambience Bed and Canopy values together (`UpmixPresets.h`) and **choosing one no longer switches the mode**: you stay in the mode you are in and the preset's setting for it is used. A preset is designed in one mode (its native values are unchanged, so each sounds as before in its own mode); the other two come from fixed rules: Upmix -> Bed (Side / Rear are the bed's levels, Width its decorrelation), Upmix -> Canopy (Centre and Front as they are, Surround = 1.6 x the mean of Side and Rear, Depth from the rear's share, Decorr from Width, Room = 0.4 x Surround, Bass = LFE / 1.4), and the same backwards from Canopy and Bed (a derived Side or Rear never goes above 130, and the rears take 20 to 80 % of Side + Rear). The level dials of every preset are carried through the dB law as in 2.0.0.

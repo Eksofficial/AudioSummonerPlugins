@@ -440,6 +440,31 @@ static int audioTestMode (juce::AudioProcessor& proc, const juce::String& pname,
     return 0;
 }
 
+// "multitest <inChannels> <name>=<0..1> ...": run the real processor (no window) on a multichannel input (every channel its own sine, 100 Hz x channel number, same level),
+// set the named parameters (0..1 of their range), and print the level of every output channel
+static int multiTestMode (juce::AudioProcessor& proc, int argc, char** argv)
+{
+    const int nIn = juce::String (argv[4]).getIntValue();
+    proc.setPlayConfigDetails (nIn, 8, 48000.0, 512);
+    proc.reset(); proc.prepareToPlay (48000.0, 512);
+    for (int a = 5; a < argc; ++a)
+    {
+        const juce::String arg (argv[a]); const auto name = arg.upToFirstOccurrenceOf ("=", false, false);
+        bool ok = false; for (auto* prm : proc.getParameters()) if (prm->getName (60) == name) { prm->setValueNotifyingHost (arg.fromFirstOccurrenceOf ("=", false, false).getFloatValue()); ok = true; }
+        if (! ok) std::printf ("no parameter named %s\n", name.toRawUTF8());
+    }
+    juce::AudioBuffer<float> buf (8, 512); juce::MidiBuffer midi; double rms[8] = {}; long cnt = 0; double ph[8] = {};
+    for (int blk = 0; blk < 48000 * 2 / 512; ++blk)
+    {
+        buf.clear();
+        for (int i = 0; i < 512; ++i) for (int c = 0; c < nIn; ++c) { ph[c] += 6.2831853 * 100.0 * (c + 1) / 48000.0; buf.setSample (c, i, 0.2f * (float) std::sin (ph[c])); }
+        proc.processBlock (buf, midi);
+        if (blk * 512 > 48000) { for (int i = 0; i < 512; ++i) for (int c = 0; c < 8; ++c) rms[c] += (double) buf.getSample (c, i) * buf.getSample (c, i); cnt += 512; }
+    }
+    for (int c = 0; c < 8; ++c) std::printf ("out %d  %.1f dB\n", c + 1, 10 * std::log10 (rms[c] / (double) cnt + 1e-12));
+    return 0;
+}
+
 extern "C" bool shotIsKitPlugin();   // kitstyle.cpp, one per plugin
 
 int main (int argc, char** argv)
@@ -455,6 +480,7 @@ int main (int argc, char** argv)
 #endif
     if (argc > 3 && juce::String (argv[3]) == "churn") return churnMode (argv[2], argc > 4 ? juce::String (argv[4]).getIntValue() : 100);
     std::unique_ptr<juce::AudioProcessor> p (createPluginFilter_plugin());
+    if (argc > 4 && juce::String (argv[3]) == "multitest") { const int r = multiTestMode (*p, argc, argv); p.reset(); return r; }
     p->setPlayConfigDetails (2, 2, 48000.0, 512);
     p->prepareToPlay (48000.0, 512);
     if (argc > 3 && (juce::String (argv[3]) == "list" || juce::String (argv[3]).startsWith ("list:") || juce::String (argv[3]).startsWith ("click:"))) { const int r = popupMode (*p, argc, argv); p.reset(); return r; }
