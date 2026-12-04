@@ -28,7 +28,7 @@
   {
    "title": "What it is",
    "paras": [
-    "Vessel does three jobs in one window: it evens out the **tone** like an EQ, **squashes** like a compressor, and **shapes the hits** like a transient shaper. All three share one picture, a vessel of liquid. The vessel is the spectrum, low frequencies on the left and high on the right. The height of the liquid is the gain at that frequency. Under it, bars show how far each band sits above or below what it is compared with, and a gold line shows the EQ being applied.",
+    "Vessel does three jobs in one window: it evens out the **tone** like an EQ, **squashes** like a compressor, and **shapes the hits** like a transient shaper. All three share one picture, a vessel of liquid. The vessel is the spectrum, low frequencies on the left and high on the right. The height of the liquid is the gain at that frequency. Under it, bars show how far each band sits above or below what it is compared with, and a gold line shows the EQ being applied. The liquid's surface is the EQ itself: a dashed line marks 0 dB, liquid standing above it is gain added and a faint cavity below it is gain taken out. Dividers at the two crossovers show each zone's gain in dB, a lid presses down from the top as the zones squash, and foam on the surface marks the bands that stand out.",
     "You can use all three jobs together or switch two of them off by turning their knobs to zero. The **Tone** EQ listens to your sound and decides for itself which bands are too loud. You do not place bands by hand. You can also play the liquid with the mouse: pour, scoop, stir and level it."
    ]
   },
@@ -258,7 +258,7 @@
   {
    "title": "Good to know",
    "bullets": [
-    "**Channels:** stereo in and out is the normal setup. The plugin also accepts mono, 5.1 and 7.1 input and output layouts, but it works on a left and right pair only.",
+    "**Channels:** stereo in and out is the normal setup. Mono, 5.1 and 7.1 work too: on a surround track every channel pair (L R, C, LFE, Ls Rs, Lsr Rsr) gets its own Vessel with the same settings, each analysing and pouring its own liquid. The window, the meters and Hear Change show the front pair. The extra pairs cost about 8 % of a core at 7.1.",
     "**Latency:** none. It reports zero to the host, so it is fine while tracking.",
     "**Tail:** it tells the host to expect a tail of 0.1 seconds.",
     "**CPU:** light. About 1 % of a core for Tone alone, 2 to 4 % with everything on (the higher figure with 64 bands), measured offline.",
@@ -268,23 +268,17 @@
    ]
   },
   {
-   "title": "New since 1.8.0",
+   "title": "New in 2.2.0",
    "bullets": [
-    "**Storm** now adds as well as removes: a rising tide everywhere and a pour into whatever stands out.",
-    "**1.9:** a new window: a plate over four cards (Tone, Zones, Dynamics, Finish) in place of the ring of eleven dials. The same controls and the same sound.",
-    "**1.10:** 127 presets (was 76), with new categories (Strings, Synth, Podcast, Lo-fi, Cinematic); every preset sits within 1.5 dB of its loudness target with peaks under 0 dBFS."
+    "**Surround:** Vessel now works on 5.1 and 7.1 tracks. It used to fold every channel to a left and right pair and leave the others silent.",
+    "**The liquid shows what it does:** the 0 dB line, the added and removed gain, the zone dividers with their dB, the squash lid and the foam (2.1.1). Display only: the sound is unchanged.",
+    "**2.1.0:** Push (0 to +30 dB into the zones and the ceiling) on the Finish card, Clip in the gear, a steeper Tone and four new presets."
    ]
   },
   {
-   "title": "New in 2.1.0",
-   "bullets": [
-    "**Storm** now adds as well as removes: a rising tide everywhere and a pour into whatever stands out."
-   ]
-  },
-  {
-   "title": "Presets and version 2.1.0",
+   "title": "Presets",
    "paras": [
-    "**37 presets** ship with Vessel 2.1.0."
+    "**37 presets** ship with Vessel."
    ],
    "bullets": [
     "Vessel",
@@ -329,7 +323,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.1.0."
+    "Vessel is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.2.0."
    ]
   }
  ],
@@ -338,7 +332,7 @@
   "install": [
    "Copy Vessel.vst3 into C:\\Program Files\\Common Files\\VST3.",
    "Rescan plugins in your DAW.",
-   "Insert Vessel on a stereo track or bus that carries audio."
+   "Insert Vessel on a stereo, 5.1 or 7.1 track or bus that carries audio."
   ],
   "quickstart": [
    "Start playback and open the preset menu. Try Just EQ: Tame Harshness, Just Comp: Glue or Loud Voice.",
@@ -348,7 +342,7 @@
    "Drag in the liquid to pour, hold Shift to scoop, hold Alt to stir, and double-click to level it."
   ],
   "notes": [
-   "One-time key, works offline. 127 factory presets and seven liquids.",
+   "One-time key, works offline. 37 factory presets and seven liquids.",
    "Zero latency, so it is safe to use while tracking. Reports a 0.1 second tail.",
    "Each job (EQ, compressor, transient shaper) works alone when you set the others to zero.",
    "Not auditioned in a DAW yet."
