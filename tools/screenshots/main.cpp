@@ -212,6 +212,52 @@ static void collectTabs (juce::Component& c, std::vector<juce::Button*>& out)
     if (row.size() >= 2 && out.empty()) { out.push_back (row[1]); out.push_back (row[0]); }
 }
 
+// ---- hero mode: one named parameter swept up and down in a seamless loop while a pulsed noise plays, for a website clip
+//   <outdir> <Name> hero <part of a parameter name> [seconds]  ->  <outdir>/<Name>_hero/f0000.jpg ... and times.txt
+static int heroMode (juce::AudioProcessor& p, juce::AudioProcessorEditor& ed, const juce::File& outDir, const juce::String& name, const juce::String& part, double total)
+{
+    auto dir = outDir.getChildFile (name + "_hero"); dir.deleteRecursively(); dir.createDirectory();
+    // several parameters can be given, separated by commas; each is swept on its own phase (a name matches exactly first, else by a part of it)
+    std::vector<juce::AudioProcessorParameter*> prms;
+    for (auto& w : juce::StringArray::fromTokens (part, ",", ""))
+    {
+        juce::AudioProcessorParameter* f = nullptr;
+        for (auto* q : p.getParameters()) if (q->getName (64).equalsIgnoreCase (w.trim())) { f = q; break; }
+        if (f == nullptr) for (auto* q : p.getParameters()) if (q->getName (64).containsIgnoreCase (w.trim())) { f = q; break; }
+        if (f == nullptr) { std::printf ("%s: no parameter with '%s' in its name\n", name.toRawUTF8(), w.toRawUTF8()); return 1; }
+        std::printf ("sweeping '%s'\n", f->getName (64).toRawUTF8()); prms.push_back (f);
+    }
+    const int nOut = juce::jmax (2, p.getTotalNumOutputChannels()), nIn = juce::jmax (0, p.getTotalNumInputChannels());
+    juce::AudioBuffer<float> buf (juce::jmax (nOut, nIn), 512); juce::MidiBuffer midi; juce::Random rnd (7);
+    const float lo = 0.15f, hi = 0.9f;
+    const int heroBlocks = juce::jmax (1, juce::SystemStats::getEnvironmentVariable ("HERO_BLOCKS", "3").getIntValue());  // audio blocks per frame: fewer is smoother for a heavy engine
+    for (auto* q : prms) q->setValueNotifyingHost (lo);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (200);
+    const double t0 = juce::Time::getMillisecondCounterHiRes();
+    juce::JPEGImageFormat jpg; jpg.setQuality (0.9f);
+    juce::String times; int frame = 0;
+    for (;;)
+    {
+        const double t = (juce::Time::getMillisecondCounterHiRes() - t0) * 0.001;
+        if (t > total) break;
+        for (size_t k = 0; k < prms.size(); ++k) prms[k]->setValueNotifyingHost (lo + (hi - lo) * (float) (0.5 - 0.5 * std::cos (6.283185307 * (t / total - 0.25 * (double) k))));  // seamless: each one comes back to where it started
+        // hits: a noise burst every 0.5 s with a quick decay, over a quiet floor
+        const float env = (float) std::exp (-std::fmod (t, 0.5) / 0.1), amp = 0.04f + 0.7f * env;
+        for (int b = 0; b < heroBlocks; ++b)
+        {
+            for (int ch = 0; ch < buf.getNumChannels(); ++ch) for (int i = 0; i < 512; ++i) buf.setSample (ch, i, amp * (rnd.nextFloat() * 2.0f - 1.0f));
+            p.processBlock (buf, midi);
+        }
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
+        const auto img = ed.createComponentSnapshot (ed.getLocalBounds(), true, 0.85f);
+        juce::FileOutputStream fos (dir.getChildFile (juce::String::formatted ("f%04d.jpg", frame))); jpg.writeImageToStream (img, fos);
+        times << juce::String (t, 3) << "\n"; ++frame;
+    }
+    dir.getChildFile ("times.txt").replaceWithText (times);
+    std::printf ("%-14s hero: %d frames\n", name.toRawUTF8(), frame);
+    return 0;
+}
+
 static int recordMode (juce::AudioProcessor& p, juce::AudioProcessorEditor& ed, const juce::File& outDir, const juce::String& name)
 {
     auto dir = outDir.getChildFile (name + "_rec"); dir.deleteRecursively(); dir.createDirectory();
@@ -499,6 +545,7 @@ int main (int argc, char** argv)
     if (argc > 3 && juce::String (argv[3]) == "dragtest") { const int r = dragTestMode (*p, *ed, argv[2]); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "slidertest") { const int r = sliderTestMode (*p, *ed, argv[2]); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "hittest") { const int r = hitTestMode (*ed, argv[2]); ed.reset(); p.reset(); return r; }
+    if (argc > 4 && juce::String (argv[3]) == "hero") { const int r = heroMode (*p, *ed, out, argv[2], argv[4], argc > 5 ? juce::String (argv[5]).getDoubleValue() : 8.0); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "record") { const int r = recordMode (*p, *ed, out, argv[2]); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "perf")
     {
