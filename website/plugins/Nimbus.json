@@ -3,7 +3,7 @@
  "tagline": "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a pitch Quantize. Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.",
  "stats": [
   [
-   "39",
+   "46",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.2.0",
+   "1.5.0",
    "current version"
   ],
   [
@@ -349,56 +349,49 @@
       "Reverb Placement",
       "Front / Around / Rear",
       "Where the reverb sits in the room: in front, around you, or only behind you."
+     ],
+     [
+      "Tempo Sync",
+      "on / off",
+      "Sets the time from the song's tempo: in Looping Delay the delay time (and the loop when frozen) is the note value; in the other modes the grain Size is the note value. Position and Size then do not set that time."
+     ],
+     [
+      "Sync Note",
+      "1/16 / 1/8 / 1/8D / 1/4 / 1/4D / 1/2 / 1 Bar / 2 Bars",
+      "The note value for Tempo Sync."
+     ],
+     [
+      "Freeze On",
+      "Now / On Beat / On Bar",
+      "When Freeze (and its release) takes hold: Now, or waiting for the next beat or bar of the song, so a frozen loop starts in time."
+     ],
+     [
+      "Fold the Room In",
+      "on / off",
+      "On a 5.1 or 7.1 track, also feeds the centre and the surround channels into the cloud (the front pair only, when off)."
+     ],
+     [
+      "Stability",
+      "0–100 %",
+      "Turns the cloud into a steady bed: the grains arrive evenly, scatter and pitch jitter calm down and the overlap thickens, so it hums without lumps. 0 is the normal cloud."
+     ],
+     [
+      "Charge Time",
+      "0–20 s",
+      "Turns Charge on: how many seconds of sound it takes to fill the charge (0 is off). The cloud thickens as it fills. Quiet lets it leak away slowly."
+     ],
+     [
+      "Discharge",
+      "0–100 %",
+      "How big the burst is when the charge is released: more grains, thrown wider in pitch and place, scaled by how full the charge was."
+     ],
+     [
+      "Auto Discharge",
+      "on / off",
+      "Releases the charge by itself when it is full. Off: only the FIRE key (or a game) releases it."
      ]
     ]
    }
-  },
-  {
-   "title": "Presets",
-   "paras": [
-    "**39 presets** ship with Nimbus 1.2.0."
-   ],
-   "bullets": [
-    "Init Cloud",
-    "Soft Dust",
-    "Swarm",
-    "Glitch Rain",
-    "Freeze Pad",
-    "Octave Cloud",
-    "Sub Cloud",
-    "Fifths Choir",
-    "Pentatonic Bells",
-    "Backwards Wash",
-    "Half Reverse",
-    "Stretch Slow",
-    "Stretch Up Fifth",
-    "Voice Harmoniser",
-    "Tape Echo",
-    "Rising Echoes",
-    "Falling Echoes",
-    "Looper",
-    "Spectral Smear",
-    "Spectral Freeze",
-    "Whisper Robot",
-    "Glass Ghosts",
-    "Endless Hall",
-    "Shimmer Wash",
-    "Broken Tape",
-    "Lo-Fi Memory",
-    "Orbiting Swarm",
-    "Sweep the Room",
-    "Euclid Grains",
-    "Pulse in Fives",
-    "Slow Wobble Cloud",
-    "Drums Trigger the Cloud",
-    "Envelope Swell",
-    "Major Chord Cloud",
-    "Minor Seventh Haze",
-    "Pitch Follow Choir",
-    "Reverb Behind You",
-    "Ducked Reverb Cloud",
-    "Surround Rain"
-   ]
   },
   {
    "title": "Good to know",
@@ -409,9 +402,15 @@
    "note": "Version 1.2.0."
   },
   {
-   "title": "Presets and version 1.2.1",
+   "title": "New in 1.5.0",
+   "bullets": [
+    "**Tempo sync** for the Looping Delay and the cloud size, **Freeze On** (Now, Beat or Bar), a surround fold, and a GAME page with **Stability**, **Charge** and **Discharge**."
+   ]
+  },
+  {
+   "title": "Presets and version 1.5.0",
    "paras": [
-    "**39 presets** ship with Nimbus 1.2.1."
+    "**46 presets** ship with Nimbus 1.5.0."
    ],
    "bullets": [
     "Init Cloud",
@@ -452,13 +451,14 @@
     "Pitch Follow Choir",
     "Reverb Behind You",
     "Ducked Reverb Cloud",
-    "Surround Rain"
+    "Surround Rain",
+    "Synced Echo"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Nimbus is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.2.1."
+    "Nimbus is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.5.0."
    ]
   }
  ],

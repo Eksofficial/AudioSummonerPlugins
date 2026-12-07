@@ -2,7 +2,7 @@
 
 *Voice leveler that listens ahead*
 
-**7** presets · **8** controls · **1.2.0** current version · **Key** one-time, works offline
+**7** presets · **8** controls · **1.6.0** current version · **Key** one-time, works offline
 
 ## What it is
 

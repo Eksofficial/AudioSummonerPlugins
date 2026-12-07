@@ -3,7 +3,7 @@
  "tagline": "A spectral splitter: it pulls a sound apart into streams (transient and body, low and high, loud and quiet, harmonic and noise) that you balance, pan, solo and export",
  "stats": [
   [
-   "26",
+   "43",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "2.0.0",
+   "2.13.0",
    "current version"
   ],
   [
@@ -221,6 +221,46 @@
       "Motion Rate",
       "0–100 %",
       "Lets a little of every stream into every other (100 gives every stream an even share of everything)."
+     ],
+     [
+      "Overlap",
+      "75 % / 87.5 %",
+      "What the sound seems to be made of. Each stream is shaped so it rings at the modes of a piece of wood, metal, stone, flesh, glass or cloth (a spectral shaping: it colours what is there, it does not add a ring)."
+     ],
+     [
+      "Share Smoothing",
+      "1–300 ms",
+      "How much of the material is applied. 0 is off (the sound is unchanged)."
+     ],
+     [
+      "Frequency Smoothing",
+      "0–100 %",
+      "How big the object is: low is large and deep, high is small and bright."
+     ],
+     [
+      "Mask Edge",
+      "Hard / Soft / Wide",
+      "How damped it is: low rings with sharp peaks, high is dull and broad."
+     ],
+     [
+      "Bleed",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Material Damping",
+      "0–100 %",
+      "How heavy the event is, from 0 to 100. Streams come in as it rises, each at the point set below. 100 plays every stream (the default)."
+     ],
+     [
+      "Stream 1 Material",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Intensity",
+      "0–100 %",
+      "How wide the fade-in of each stream is."
      ]
     ]
    }
@@ -235,9 +275,9 @@
    "note": "Settings are saved with your project."
   },
   {
-   "title": "Presets and version 2.11.0",
+   "title": "Presets and version 2.13.0",
    "paras": [
-    "**26 presets** ship with Temper 2.11.0."
+    "**43 presets** ship with Temper 2.13.0."
    ],
    "bullets": [
     "Temper",
@@ -265,13 +305,27 @@
     "Clean Split, Fine",
     "Soft Mask Blend",
     "Fast Transient Split",
-    "Loud Split Surround"
+    "Loud Split Surround",
+    "Wood Hit",
+    "Metal Hit",
+    "Stone Impact",
+    "Flesh Thud",
+    "Glass Tick",
+    "Cloth Muffle",
+    "Small Metal Thing",
+    "Big Metal Door",
+    "Wood to Metal Body",
+    "Hollow Wood Tones",
+    "Bell Harmonics",
+    "Intensity: Hit First",
+    "Intensity: Three Layers",
+    "Intensity: Four Layers"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Temper is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.11.0."
+    "Temper is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.13.0."
    ]
   }
  ],

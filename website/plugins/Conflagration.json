@@ -11,7 +11,7 @@
    "window parts"
   ],
   [
-   "0.10.0",
+   "0.11.1",
    "current version"
   ],
   [
@@ -48,49 +48,15 @@
    "title": "The controls",
    "table": {
     "cols": [
-     "Part",
+     "Control",
+     "Range",
      "What it does"
     ],
     "rows": [
      [
-      "Module sidebar",
-      "Every module you can add. Click or drag one into the rack."
-     ],
-     [
-      "Cards",
-      "A module with its dials and a small scope. Every dial can take a signal, and any signal can go into any jack."
-     ],
-     [
-      "Fuses",
-      "Drag from a jack to a jack to join two cards. Right-click a fuse for its amount, which can be negative, and for Swing."
-     ],
-     [
-      "Out cards",
-      "The sound only reaches the host along a road to an Out."
-     ],
-     [
-      "Slots",
-      "Sixteen host Slots you can patch to and from, for other plugins and the host."
-     ],
-     [
-      "ROLL",
-      "Makes a new patch in one of six styles. Lock the cards you like, or Breed with a preset."
-     ],
-     [
-      "MY PRESETS",
-      "Keeps your own patches as files, next to the built-in ones."
-     ],
-     [
-      "Undo and Redo",
-      "Ctrl+Z steps back, up to 100 steps."
-     ],
-     [
-      "Duplicate, copy, paste",
-      "Ctrl+D, C and V on a card."
-     ],
-     [
-      "Limiter",
-      "A brickwall limiter on the output keeps the rack from clipping."
+      "Slot 2",
+      "0–1",
+      ""
      ]
     ]
    },
@@ -112,6 +78,12 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 0.10.0."
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Conflagration is free: no key is needed. Version 0.11.1."
+   ]
   }
  ],
  "readme": {

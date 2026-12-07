@@ -2,7 +2,7 @@
 
 *Export guard for the master bus*
 
-**8** presets · **6** controls · **1.1.0** current version · **Free** no key needed
+**8** presets · **6** controls · **1.5.1** current version · **Free** no key needed
 
 ## What it is
 

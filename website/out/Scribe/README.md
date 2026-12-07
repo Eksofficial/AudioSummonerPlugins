@@ -2,7 +2,7 @@
 
 *Names sound files the UCS way*
 
-**UCS** official category list · **2** modes (rename, export) · **1.2.0** current version · **Free** no key needed
+**UCS** official category list · **2** modes (rename, export) · **1.4.2** current version · **Free** no key needed
 
 ## What it is
 

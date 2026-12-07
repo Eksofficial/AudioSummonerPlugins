@@ -1,0 +1,312 @@
+{
+ "name": "Vault",
+ "tagline": "A reverb whose room is a number you can change",
+ "stats": [
+  [
+   "32",
+   "presets"
+  ],
+  [
+   "35",
+   "controls"
+  ],
+  [
+   "1.1.1",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Vault 1.1.1",
+ "cover": {
+  "motif": "wave",
+  "seed": 5
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "A reverb made of sixteen feedback delay lines with a decay you can draw in four bands (lows, low mids, high mids, highs), for rooms that sound like places and for tails that sound like effects. Seed is the room: change the number and the delays and reflections change, the same number gives the same room. Bloom makes the tail swell in after a sound, Cut gates it off, Freeze holds it forever, Shimmer feeds a pitch-shifted copy back (an octave or a fifth up, or an octave down), Duck turns it down while the dry sound plays, and Place moves the sound away from you. Size can be moved while sound plays to bend the tail. On a surround track every speaker gets its own decorrelated tail and the early reflections are spread round the room. Takes mono through 7.1."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Vault.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Small Room**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your sound",
+    "Pre-delay",
+    "16 delay lines",
+    "Decay in 4 bands",
+    "Tail shaping",
+    "Wet + dry"
+   ],
+   "paras": []
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Size",
+      "0–100 %",
+      "The size of the room: scales every delay inside it, and the reflections. Moving it while sound plays bends the tail (a morph)."
+     ],
+     [
+      "Decay",
+      "0.2–30 s",
+      "How long the tail takes to fall by 60 dB in the middle of the spectrum, in seconds. Bass Decay and Damping set the lows and highs from this."
+     ],
+     [
+      "Pre-delay",
+      "0–250 ms",
+      "A gap between the dry sound and the start of the reverb."
+     ],
+     [
+      "Diffusion",
+      "0–100 %",
+      "How smeared the start of the tail is. Low: you hear separate echoes (a hard, metallic room). High: a smooth wash."
+     ],
+     [
+      "Damping",
+      "0–100 %",
+      "How much faster the highs die than the mids: the walls' softness. 0 keeps a bright tail, 100 is a dark, quick-fading top."
+     ],
+     [
+      "Bass Decay",
+      "0–100 %",
+      "How long the lows last compared with the mids: 50 is the same, lower tightens the bass tail, higher lets it boom."
+     ],
+     [
+      "Modulation",
+      "0–100 %",
+      "How much the delays wobble (a chorus-like movement that keeps the tail from ringing)."
+     ],
+     [
+      "Width",
+      "0–200 %",
+      "Narrows or widens the tail: 0 is mono, 100 is natural, 200 is extra wide. On a surround track it applies to each left / right pair."
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "Dry to reverb. At the middle both are at full level."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Place",
+      "0–100 %",
+      "Moves the sound away from you: the dry sound gets quieter, the early reflections fade, the reverb comes later and duller. A way to put one voice far and another near with the same room."
+     ],
+     [
+      "Early",
+      "0–100 %",
+      "The level of the first reflections off the walls, spread round the speakers. They tell the ear the shape of the room."
+     ],
+     [
+      "Shimmer",
+      "0–100 %",
+      "Feeds a pitch-shifted copy of the tail back into the reverb, so it climbs (or falls) in pitch as it fades. Choose the interval on page 2."
+     ],
+     [
+      "Bloom",
+      "0–100 %",
+      "The tail swells in: the reverb fades up after a sound starts instead of at once. High values take a second or more to open."
+     ],
+     [
+      "Freeze",
+      "on / off",
+      "Holds the tail where it is, forever, and stops new sound from entering: a pad made from whatever was playing."
+     ],
+     [
+      "Duck",
+      "0–100 %",
+      "Turns the reverb down while the dry sound is playing, so the tail blooms in the gaps."
+     ],
+     [
+      "Mod Rate",
+      "0.05–3 Hz",
+      "How fast the delays wobble."
+     ],
+     [
+      "Low Cut",
+      "20–600 Hz",
+      "Takes the lows out of the reverb only, so it does not muddy the bass."
+     ],
+     [
+      "High Cut",
+      "1000–20000 Hz",
+      "Takes the highs out of the reverb only."
+     ],
+     [
+      "Cut Length",
+      "0–2000 ms",
+      "A gated reverb: the tail is cut this many milliseconds after the sound stops. 0 turns it off."
+     ],
+     [
+      "Shimmer Pitch",
+      "Octave Up / Fifth Up / Octave Down",
+      "The interval of the Shimmer: an octave or a fifth up, or an octave down."
+     ],
+     [
+      "Wet Only",
+      "on / off",
+      "Mutes the dry sound, for using Vault on a bus or a send."
+     ],
+     [
+      "Room Seed",
+      "1–999",
+      "The room: the lengths of the delays and where the reflections come from. Another number is another room, the same number the same room every time."
+     ],
+     [
+      "Reverb the LFE",
+      "on / off",
+      "Also send the LFE into the reverb. Off passes it dry."
+     ],
+     [
+      "Morph A to B",
+      "0–100 %",
+      "Moves from room A (the main controls) to room B (the B dials on the GAME page). A game can drive this as the player walks from one room to the next. It travels at the Travel Time, so a jump does not click."
+     ],
+     [
+      "Travel Time",
+      "0.2–30 s",
+      "How long Morph takes to go all the way from A to B."
+     ],
+     [
+      "Door Muffle",
+      "0–100 %",
+      "A door in between: while the morph is part-way the reverb is muffled and a little quieter, as if heard through a door. 0 is no door."
+     ],
+     [
+      "B Size",
+      "0–100 %",
+      "Room B: the size."
+     ],
+     [
+      "B Decay",
+      "0.2–30 s",
+      "Room B: the decay time."
+     ],
+     [
+      "B Pre-delay",
+      "0–250 ms",
+      "Room B: the pre-delay."
+     ],
+     [
+      "B Damping",
+      "0–100 %",
+      "Room B: the damping."
+     ],
+     [
+      "B Bass Decay",
+      "0–100 %",
+      "Room B: the bass decay."
+     ],
+     [
+      "B Early",
+      "0–100 %",
+      "Room B: the level of the first reflections."
+     ],
+     [
+      "B Diffusion",
+      "0–100 %",
+      "Room B: the diffusion."
+     ],
+     [
+      "B Place",
+      "0–100 %",
+      "Room B: the distance (a far room)."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "New in 1.1.1",
+   "bullets": [
+    "A **GAME page**: **Scene A / B**. The main dials are room A, the B dials are room B, and **Morph** walks from one to the other over the Travel Time (a game drives one value). **Door Muffle** darkens the tail while the morph is part-way."
+   ]
+  },
+  {
+   "title": "Presets and version 1.1.1",
+   "paras": [
+    "**32 presets** ship with Vault 1.1.1."
+   ],
+   "bullets": [
+    "Init",
+    "Small Room",
+    "Wooden Hall",
+    "Big Hall",
+    "Cathedral",
+    "Bright Plate",
+    "Dark Chamber",
+    "Cave",
+    "Stone Tunnel",
+    "Metal Tank",
+    "Shimmer Hall",
+    "Falling Shimmer",
+    "Fifth Shimmer",
+    "Bloom Swell",
+    "Gated Burst",
+    "Frozen Pad",
+    "Ducked Wash",
+    "Distant Hall",
+    "Underwater",
+    "Vast Void",
+    "Whisper Corridor",
+    "Haunted Room",
+    "Wide Surround",
+    "Room to Hall",
+    "Step Outside",
+    "Through the Door",
+    "Cellar Stairs",
+    "Cave Mouth",
+    "Cathedral to Street",
+    "Closet Door",
+    "Into the Sewer",
+    "Hall to Hallway"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Vault is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.1.1."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "A reverb made of sixteen feedback delay lines with a decay you can draw in four bands (lows, low mids, high mids, highs), for rooms that sound like places and for tails that sound like effects. Seed is the room: change the number and the delays and reflections change, the same number gives the same room. Bloom makes the tail swell in after a sound, Cut gates it off, Freeze holds it forever, Shimmer feeds a pitch-shifted copy back (an octave or a fifth up, or an octave down), Duck turns it down while the dry sound plays, and Place moves the sound away from you. Size can be moved while sound plays to bend the tail. On a surround track every speaker gets its own decorrelated tail and the early reflections are spread round the room. Takes mono through 7.1.",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Small Room.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "Version 1.1.1."
+  ]
+ }
+}

@@ -2,7 +2,7 @@
 
 *A patch rack*
 
-**62** presets · **10** window parts · **0.10.0** current version · **Free** no key needed
+**62** presets · **10** window parts · **0.11.1** current version · **Free** no key needed
 
 ## What it is
 

@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.0.0",
+   "2.2.0",
    "current version"
   ],
   [
@@ -183,37 +183,6 @@
    }
   },
   {
-   "title": "Presets",
-   "paras": [
-    "**23 presets** ship with Cataclysm 1.0.0."
-   ],
-   "bullets": [
-    "Earthquake",
-    "Clean Sub",
-    "Warm Sub",
-    "808 Boom",
-    "Kick Reinforcer",
-    "Saw Wall",
-    "Reese Rot",
-    "Pulse Tectonic",
-    "Growler",
-    "Morph Machine",
-    "Throat of Giants",
-    "Anvil Fall",
-    "Dragon Breath",
-    "Subterranean",
-    "Fixed Drone",
-    "Follow the Bass",
-    "Minor Dread",
-    "Power Fifths",
-    "Trailer Hit",
-    "Meteor",
-    "Gearbox",
-    "Pressure Wave",
-    "Wide and Heavy"
-   ]
-  },
-  {
    "title": "Good to know",
    "bullets": [
     "It is free: no key needed.",
@@ -222,9 +191,9 @@
    "note": "Version 1.0.0."
   },
   {
-   "title": "Presets and version 2.1.0",
+   "title": "Presets and version 2.2.0",
    "paras": [
-    "**23 presets** ship with Cataclysm 2.1.0."
+    "**23 presets** ship with Cataclysm 2.2.0."
    ],
    "bullets": [
     "Init",
@@ -255,7 +224,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Cataclysm is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.1.0."
+    "Cataclysm is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.2.0."
    ]
   }
  ],

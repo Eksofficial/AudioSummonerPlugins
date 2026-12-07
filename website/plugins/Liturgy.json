@@ -315,17 +315,9 @@
    ]
   },
   {
-   "title": "Good to know",
-   "bullets": [
-    "**Latency:** about 33 ms (the pitch lock looks ahead), reported to the host. **Tail:** 8 seconds, reported to the host.",
-    "**Channels:** mono, stereo, 5.1 or 7.1 in; stereo, 5.1 or 7.1 out.",
-    "**Automation, saving, licence:** every control is automatable; settings are saved with the project. Liturgy needs a licence key (see the last page): without one it works fully but goes silent for 5 seconds in every 50."
-   ]
-  },
-  {
-   "title": "Presets and version 1.15.0",
+   "title": "Presets and version 1.16.0",
    "paras": [
-    "**49 presets** ship with Liturgy 1.15.0."
+    "**49 presets** ship with Liturgy 1.16.0."
    ],
    "bullets": [
     "Ancient Core",
@@ -373,7 +365,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Liturgy is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.15.0."
+    "Liturgy is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.16.0."
    ]
   }
  ],

@@ -2,7 +2,7 @@
 
 *A four-line delay that can also be a crystallizer*
 
-**36** presets · **37** controls · **2.9.0** current version · **Key** one-time, works offline
+**39** presets · **37** controls · **2.12.0** current version · **Key** one-time, works offline
 
 ## What it is
 
