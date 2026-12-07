@@ -1,0 +1,32 @@
+name: Build Console II
+
+# Console II (Warden, Vault, Fray: the second set of slate consoles). Builds only when you ask: Actions tab >
+# "Build Console II" > Run workflow, tick the plugins you want (Windows always
+# builds), and optionally macOS / Linux. Each ticked plugin is its own job with
+# its own download.
+
+on:
+  workflow_dispatch:
+    inputs:
+      warden:
+        description: 'Warden'
+        type: boolean
+        default: false
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  warden:
+    if: ${{ inputs.warden }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Warden
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+

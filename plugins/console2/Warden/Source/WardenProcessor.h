@@ -1,0 +1,25 @@
+#pragma once
+
+#include "SkProcessor.h"
+#include "WardenDsp.h"
+
+struct WardenTraits
+{
+    using Dsp  = wdn::Dsp;
+    using View = wdn::Dsp::View;
+    static constexpr bool kSnapToggles = true;
+    static constexpr bool kSanitizeInput = true;
+    static constexpr sk::lic::Product product = sk::lic::warden;     // paid, 25 USD
+    static constexpr int kNumParams = wdn::kNumParams;
+    static constexpr bool hasMemory = false;
+    static constexpr bool kLink = true;            // Summoner Link: Puppeteer can drive the thresholds, the ceiling and the rest
+    static constexpr int kCeilingParam = wdn::pCeiling;
+    static const sk::ParamInfo* params() { return wdn::kParams; }
+    static const std::vector<sk::Preset>& presets() { return wdn::presets(); }
+    static const char* name() { return "Warden"; }
+    static double tailSeconds() { return 0.1; }
+    static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
+    static const char* help (int i) { return wdn::help (i); }
+};
+
+using WardenProcessor = sk::SkProcessor<WardenTraits>;

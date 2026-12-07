@@ -94,6 +94,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reckoner | 1.11.0 |
 | | | Nimbus | 1.3.0 |
 | | | Anvil | 1.1.0 |
+| | | Warden | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.0 | Behemoth | 1.11.0 |
@@ -106,6 +107,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Warden 1.0.0 (2026-12-07; group `console2`, paid 25 USD, licence product 61; engine tested offline on synthetic sound (`tests/t_wdn.cpp`, 30 checks); the window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard; every setting is a first guess)
+- A gate / expander, a de-esser and a look-ahead true-peak limiter in one chain (docs: `docs/CONSOLE2.md`). Gate: sidechain high-pass and low-pass, threshold with hysteresis and hold, Gate or Expander, a 2 ms look-ahead. De-esser: Split Band, Wide Band or Clicks, Listen, Find the S. Limiter: 3 ms look-ahead, true peak, Auto Release, Clean / Soft / Warm, Link, Input, Safe Export (ceiling at most -1 dB); a report of the highest peak, the most taken off and the loudness. 5 ms latency (reported). Takes mono through 7.1: the limiter links all channels (Link), the gate and de-esser follow the loudest channel and leave the LFE alone unless asked. 14 presets. Summoner Link on. New group `console2` (`Console II`), bundle key `console2` (207) for Warden, Vault and Fray. Not done: a folder batch pass, game loudness targets beyond Safe Export.
+
 
 ### Reckoner 1.11.0: a multiband compressor (2026-12-07; engine tested offline on synthetic sound (`tests/t_mb.cpp`, 19 checks, with the older tests); the window compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
 - New MULTIBAND page (a key on the extras page): Compressor Bands 1 / 3 / 4 (`ReckonerMb.h`, Linkwitz-Riley crossovers that add back flat), three crossovers, a Solo, and for every band its own Threshold, Ratio, Attack, Release and Gain with a live "takes off" read-out. The Threshold dial on page 1 moves all the band thresholds together; Knee, Character, Mix, Makeup, Auto and the surround Link still apply. 1 Band is bit for bit the old compressor. Three presets: Multiband Glue, Tame the Lows, De-Harsh Bands. Ratio, Attack and Release on page 1, the sidechain High-pass and Tilt are not used in the multiband modes (each band hears its own band).

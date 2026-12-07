@@ -12,7 +12,7 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 PAID = {  # prices (USD since 2026-11-30, the same numbers as before when they were CAD), from VERSIONS.md "Licensing"
  'Aether':25,'Apothecary':30,'Beastiary':35,'Castbound':20,'Changeling':5,'Conflux':40,'Coven':40,'Exorcist':25,'Farcall':10,
- 'Temper':25,'Anvil':25,'Nimbus':25,'Prism':25,'Vane':25,'Chantry':25,'Reckoner':25,'GoblinGate':5,'Grindstone':10,'Hollow':40,'Leyline':10,'Lich':40,'Liturgy':20,'Loot':10,'Masonry':35,
+ 'Temper':25,'Anvil':25,'Warden':25,'Vault':25,'Fray':25,'Nimbus':25,'Prism':25,'Vane':25,'Chantry':25,'Reckoner':25,'GoblinGate':5,'Grindstone':10,'Hollow':40,'Leyline':10,'Lich':40,'Liturgy':20,'Loot':10,'Masonry':35,
  'Masquerade':30,'Matterize':20,'Mimic':5,'Ono':5,'Ouroboros':10,'Pan71':20,'Penrose':5,'Reaver':10,'Revenant':10,
  'Aeolus':10,'Siegecraft':40,'Augur':5,'Canopy':15,'Cataclysm':30,'Atlas':50,'Legion':40,'Portal':20,'Rift':10,'Shroom':10,'Fracture':10,'Dwindling':10,'Sieve':10,'SirLongbody':5,'Slumber':15,'Tongues':5,'Undercroft':5,'Upmix71':15,'Vessel':10,'Leviathan':10}
 SHOW = {'BellOfSilence':'Bell of Silence','SirLongbody':'Sir Longbody','GoblinGate':'Goblin Gate','Ono':'ONO','Upmix71':'Upmix71'}

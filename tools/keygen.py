@@ -77,7 +77,8 @@ PRODUCTS = { 'warband': 1, 'beastiary': 2, 'siegecraft': 3, 'haunt': 4, 'incant'
              'reckoner': 58,
              'nimbus': 59,
              'anvil': 60,
-             'everything': 255, 'console': 206 }
+             'warden': 61, 'vault': 62, 'fray': 63,
+             'everything': 255, 'console': 206, 'console2': 207 }
 
 def make_key (priv, product, serial):
     body = bytes ([product]) + serial.to_bytes (3, 'big')
