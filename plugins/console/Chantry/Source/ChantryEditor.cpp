@@ -475,6 +475,7 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
 
     //==========================================================================
     // PAGE 2: your own scale, the journey, where the lines sit, the room's tone, the loop
+    thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
     panel ({ 20, 64, 430, 200 }); panel ({ 458, 64, 422, 200 });
     panel ({ 20, 274, 500, 200 }); panel ({ 528, 274, 352, 200 });

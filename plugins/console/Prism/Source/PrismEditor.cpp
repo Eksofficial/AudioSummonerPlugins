@@ -350,6 +350,9 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     pageKey1.setTooltip ("The main page."); pageKey2.setTooltip ("The extras page: where the echoes sit in a surround room, a line matrix, groove, ducking and what happens when the song stops. Saved with the preset.");
     pageKey1.setBounds (512, 20, 44, 28); pageKey2.setBounds (558, 20, 50, 28);
     addAndMakeVisible (pageKey1); addAndMakeVisible (pageKey2);
+    thirdKey.text = "GAME"; thirdKey.font = 8.5f; thirdKey.isOn = [this] { return page == 2; }; thirdKey.onClick = [this] { setPage (2); };
+    thirdKey.setTooltip ("The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
+    thirdKey.setBounds (164, 21, 52, 16); addAndMakeVisible (thirdKey);                    // in the title screen, top right
     helpButton.setBounds (612, 21, 26, 26);
     licenceKey.setBounds (648, 20, 80, 28);
     skinKey.setBounds (734, 20, 50, 28);
@@ -416,7 +419,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     // =========================================================================
     // PAGE 2: where the echoes land, the line matrix, groove and wobble, ducking and the tail
     for (auto* c : getChildren())                                         // everything made so far is page 1 (except the header)
-        if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2)
+        if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2 && c != &thirdKey)
             pageOf.push_back ({ c, 0 });
     building = 1;
     extraPanels = { { { 20, 64, 500, 346 }, false }, { { 528, 64, 352, 168 }, false }, { { 528, 242, 352, 168 }, false }, { { 20, 420, 860, 168 }, false } };
@@ -532,7 +535,7 @@ void PrismConsole::timerCallback()
     pulses.erase (std::remove_if (pulses.begin(), pulses.end(), [] (float a) { return a > 12.0f; }), pulses.end());
     if (pulses.size() > 10) pulses.erase (pulses.begin());
 
-    for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey, &pageKey1, &pageKey2 }) k->refresh();
+    for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey, &pageKey1, &pageKey2, &thirdKey }) k->refresh();
     if (licenceKey.isVisible() && typed.licensed.load()) licenceKey.setVisible (false);
     for (auto& k : keys) k->refresh();
     for (auto& d : dials) d->refresh();

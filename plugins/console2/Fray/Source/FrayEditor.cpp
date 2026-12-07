@@ -294,6 +294,7 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
 
     //==========================================================================
     // PAGE 2
+    thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
     panel ({ 20, 64, 860, 200 }); panel ({ 20, 272, 860, 200 });
     label ("SPLIT AND PUSH", { 34, 69, 300, 14 }); label ("SURROUND", { 34, 277, 300, 14 });

@@ -442,6 +442,8 @@ namespace sk::con
             pageKey1.setTooltip ("The main page."); pageKey2.setTooltip ("The extras page: more settings for this plugin, saved with the preset.");
             pageKey1.setBounds (512, 20, 44, 28); pageKey2.setBounds (558, 20, 50, 28);
             addAndMakeVisible (pageKey1); addAndMakeVisible (pageKey2);
+            thirdKey.font = 8.5f; thirdKey.isOn = [this] { return page == 2; }; thirdKey.onClick = [this] { setPage (2); };
+            thirdKey.setBounds (164, 21, 52, 16); addChildComponent (thirdKey);            // in the title screen, top right: shown by thirdPageKey()
             helpButton.setBounds (612, 21, 26, 26);
             licenceKey.setBounds (648, 20, 80, 28);
             skinKey.setBounds (734, 20, 50, 28);
@@ -462,10 +464,12 @@ namespace sk::con
         {
             page = p; panelCache = {};
             for (auto& e : pageOf) e.c->setVisible (e.page == page);
-            for (auto* k : { &pageKey1, &pageKey2 }) k->refresh();
+            for (auto* k : { &pageKey1, &pageKey2, &thirdKey }) k->refresh();
             repaint();
         }
         int getPage() const { return page; }
+        // a key in the title screen that opens page 3 (GAME, or whatever the third page is); call it in the editor's constructor
+        void thirdPageKey (const juce::String& text, const juce::String& tip) { thirdKey.text = text; thirdKey.setTooltip (tip); thirdKey.setVisible (true); thirdKey.toFront (false); }
         Key* key (const juce::String& text, juce::Rectangle<int> b, float font, std::function<bool()> on, std::function<void()> click, const juce::String& tip)
         {
             auto k = std::make_unique<Key> (text);
@@ -562,7 +566,7 @@ namespace sk::con
         std::vector<std::unique_ptr<Dial>> dials;
         std::vector<std::unique_ptr<Screen>> screens;
         Screen brand, presetScreen;
-        Key prevKey, nextKey, bypassKey, skinKey, licenceKey, pageKey1, pageKey2;
+        Key prevKey, nextKey, bypassKey, skinKey, licenceKey, pageKey1, pageKey2, thirdKey;
         sk::help::TooltipWindow tooltips { this, 650 };
         sk::help::Button helpButton;
 
@@ -604,7 +608,7 @@ namespace sk::con
             blink = (blink + 1) % 30;
             tick();
             for (auto& k : keys) k->refresh();
-            for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey, &pageKey1, &pageKey2 }) k->refresh();
+            for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey, &pageKey1, &pageKey2, &thirdKey }) k->refresh();
             if (licenceKey.isVisible() && proc.licensed.load()) licenceKey.setVisible (false);
             for (auto& d : dials) d->refresh();
             for (auto& s : screens) s->repaint();

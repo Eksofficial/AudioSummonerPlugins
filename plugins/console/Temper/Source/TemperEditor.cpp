@@ -484,6 +484,9 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     pageKey1.setTooltip ("The main page."); pageKey2.setTooltip ("The extras page: the streams placed in a surround room, each stream to its own output pair, and the analysis settings. Saved with the preset.");
     pageKey1.setBounds (472, 20, 44, 28); pageKey2.setBounds (518, 20, 56, 28);
     addAndMakeVisible (pageKey1); addAndMakeVisible (pageKey2);
+    thirdKey.text = "GAME"; thirdKey.font = 8.5f; thirdKey.isOn = [this] { return page == 2; }; thirdKey.onClick = [this] { setPage (2); };
+    thirdKey.setTooltip ("The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
+    thirdKey.setBounds (144, 21, 52, 16); addAndMakeVisible (thirdKey);                    // in the title screen, top right
     helpButton.setBounds (592, 21, 26, 26);
     licenceKey.setBounds (632, 20, 96, 28);
     skinKey.setBounds (734, 20, 50, 28);
@@ -530,7 +533,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     // =========================================================================
     // PAGE 2: the streams in the room, where each stream goes, the analysis, the masks
     for (auto* c : getChildren())                                         // everything made so far is page 1 (except the header)
-        if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2)
+        if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2 && c != &thirdKey)
             pageOf.push_back ({ c, 0 });
     extraPanels = { { { 20, 64, 500, 346 } }, { { 528, 64, 352, 168 } }, { { 528, 242, 352, 168 } }, { { 20, 420, 860, 168 } } };
     extraCaps = { { "WHERE THE STREAMS SIT", { 34, 69, 260, 14 } }, { "ANALYSIS", { 542, 69, 200, 14 } }, { "STREAM OUTPUTS", { 542, 247, 200, 14 } }, { "WHAT EACH STREAM TAKES", { 34, 425, 360, 14 } } };
@@ -654,7 +657,7 @@ void TemperConsole::timerCallback()
     const int m = mode();
     if (m != shownMode) { shownMode = m; setMode (m); }
 
-    for (auto* k : { &prevKey, &nextKey, &bypassKey, &licenceKey, &armKey, &skinKey, &pageKey1, &pageKey2 }) k->refresh();
+    for (auto* k : { &prevKey, &nextKey, &bypassKey, &licenceKey, &armKey, &skinKey, &pageKey1, &pageKey2, &thirdKey }) k->refresh();
     for (auto& k : xKeys) k->refresh();
     for (auto& d : xDials) d->refresh();
     for (auto& x : xScreens) x->repaint();

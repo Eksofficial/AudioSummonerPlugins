@@ -246,6 +246,7 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
 
     //==========================================================================
     // PAGE 2: the bands' saturators, solo, mute, depth; the followers; the saturator's place; the surround
+    thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
     panel ({ 20, 64, 860, 180 }); panel ({ 20, 254, 430, 190 }); panel ({ 458, 254, 422, 190 }); panel ({ 20, 454, 860, 176 });
     label ("THE BANDS", { 34, 69, 200, 14 }); label ("THE FOLLOWERS", { 34, 259, 200, 14 }); label ("THE SATURATOR", { 472, 259, 200, 14 }); label ("SURROUND AND LISTEN", { 34, 459, 260, 14 });

@@ -167,7 +167,7 @@ private:
     struct ExtraCap { juce::String t; juce::Rectangle<float> r; int pg = 1; };
     std::vector<PageComp> pageOf; std::vector<ExtraPanel> extraPanels; std::vector<ExtraCap> extraCaps; std::vector<std::unique_ptr<pcon::Screen>> extraScreens;
     std::vector<std::pair<pcon::Key*, int>> cycles; std::vector<double> taps; int page = 0, building = 0; bool startPageDone = false;
-    pcon::Key pageKey1, pageKey2;
+    pcon::Key pageKey1, pageKey2, thirdKey;
     pcon::Key* key (const juce::String& text, juce::Rectangle<int> b, float font, std::function<bool()> on, std::function<void()> click, const juce::String& tip);
     pcon::Dial* dial (int param, const juce::String& label, juce::Rectangle<int> b);
 

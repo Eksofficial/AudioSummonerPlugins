@@ -245,6 +245,7 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end desig
     screen ({ 28, 536, 844, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawState (g, r); });
 
     //==========================================================================
+    thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
     panel ({ 20, 64, 860, 132 }); panel ({ 20, 204, 860, 132 }); panel ({ 20, 344, 860, 132 });
     label ("DETECTOR, TIMING AND KEY", { 34, 69, 400, 14 }); label ("THE SHAPES", { 34, 209, 300, 14 }); label ("COLOUR AND ROUTING", { 34, 349, 300, 14 });

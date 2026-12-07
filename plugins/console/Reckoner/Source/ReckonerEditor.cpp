@@ -548,6 +548,7 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
 
     //==========================================================================
     // PAGE 2: the channels of a surround track, the detector, Carve in detail, the analyzer, the dynamic nodes
+    thirdPageKey ("BANDS", "The multiband compressor: 3 or 4 bands, each with its own threshold, ratio, attack, release and gain.");
     beginPage (1);
     panel ({ 20, 64, 500, 200 }); panel ({ 528, 64, 352, 200 }); panel ({ 20, 274, 500, 200 }); panel ({ 528, 274, 352, 200 }); panel ({ 20, 484, 860, 202 });
     label ("THE CHANNELS", { 34, 69, 260, 14 }); label ("THE DETECTOR", { 542, 69, 260, 14 }); label ("CARVE", { 34, 279, 200, 14 }); label ("THE ANALYZER", { 542, 279, 200, 14 }); label ("THE DYNAMIC NODES", { 34, 489, 300, 14 });

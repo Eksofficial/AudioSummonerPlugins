@@ -492,6 +492,7 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
 
     //==========================================================================
     // PAGE 2: the room, modulation, rhythm, follow, a chord and the reverb in the room
+    thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
     panel ({ 20, 64, 560, 200 });  panel ({ 588, 64, 292, 200 });
     panel ({ 20, 274, 560, 200 }); panel ({ 588, 274, 292, 200 });

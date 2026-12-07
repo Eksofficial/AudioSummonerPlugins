@@ -241,6 +241,7 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
     screen ({ 28, 536, 844, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawState (g, r); });
 
     //==========================================================================
+    thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
     panel ({ 20, 64, 860, 200 }); panel ({ 20, 272, 860, 200 });
     label ("THE TAIL", { 34, 69, 300, 14 }); label ("ROOM AND SURROUND", { 34, 277, 300, 14 });

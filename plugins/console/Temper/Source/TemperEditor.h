@@ -181,7 +181,7 @@ private:
     std::vector<PageComp> pageOf; std::vector<ExtraPanel> extraPanels; std::vector<ExtraCap> extraCaps;
     std::vector<std::unique_ptr<tcon::Key>> xKeys; std::vector<std::unique_ptr<tcon::Dial>> xDials; std::vector<std::unique_ptr<tcon::Screen>> xScreens;
     std::vector<std::pair<tcon::Key*, int>> cycles; int page = 0; bool startPageDone = false;
-    tcon::Key pageKey1, pageKey2;
+    tcon::Key pageKey1, pageKey2, thirdKey;
 
     template <class C> C* add (std::unique_ptr<C>& slot, std::unique_ptr<C> c, juce::Rectangle<int> b)
     {
