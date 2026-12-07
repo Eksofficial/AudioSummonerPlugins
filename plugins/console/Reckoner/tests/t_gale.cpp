@@ -1,4 +1,4 @@
-// Reckoner Gale (1.5.0): g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Reckoner/Source plugins/cantrips3/Reckoner/tests/t_gale.cpp
+// Reckoner Gale (1.5.0): g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Reckoner/Source plugins/console/Reckoner/tests/t_gale.cpp
 #include "ReckonerDsp.h"
 #include <cstdio>
 using namespace rkn;

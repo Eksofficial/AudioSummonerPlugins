@@ -1,5 +1,5 @@
 // Anvil test: the crossovers add back flat, the bands are what they say, the shaper finds hits (no threshold), the saturators, linking, M/S, surround, latency.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Anvil/Source plugins/cantrips3/Anvil/tests/t_anv.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Anvil/Source plugins/console/Anvil/tests/t_anv.cpp
 #include "AnvilDsp.h"
 #include <cstdio>
 #include <functional>

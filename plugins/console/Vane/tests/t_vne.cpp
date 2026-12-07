@@ -1,4 +1,4 @@
-// Vane engine test. g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Vane/Source plugins/cantrips3/Vane/tests/t_vne.cpp
+// Vane engine test. g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Vane/Source plugins/console/Vane/tests/t_vne.cpp
 #include "VaneDsp.h"
 #include <chrono>
 #include <cstdio>

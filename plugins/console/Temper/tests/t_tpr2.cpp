@@ -1,5 +1,5 @@
 // Temper page-2 test: streams placed in a surround room, stream outputs, reconstruction at both overlaps, share smoothing, mask edge, bleed, frequency smoothing, orbit.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Temper/Source plugins/cantrips3/Temper/tests/t_tpr2.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Temper/Source plugins/console/Temper/tests/t_tpr2.cpp
 #include "TemperDsp.h"
 #include <cstdio>
 #include <functional>

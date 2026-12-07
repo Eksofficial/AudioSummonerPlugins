@@ -1,5 +1,5 @@
 // Nimbus page-2 test (the room, modulation, rhythm, follow, chord, reverb placement).
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Nimbus/Source plugins/cantrips3/Nimbus/tests/t_nmb2.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Nimbus/Source plugins/console/Nimbus/tests/t_nmb2.cpp
 #include "NimbusDsp.h"
 #include <cstdio>
 #include <functional>

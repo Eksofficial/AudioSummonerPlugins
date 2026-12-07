@@ -1,5 +1,5 @@
 // Chantry page-2 test: a custom scale, octave spread, fine tune, the journey, placement, the room's tone, early reflections, diffusion, the loop filters, freeze fades, duck release.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Chantry/Source plugins/cantrips3/Chantry/tests/t_chn2.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Chantry/Source plugins/console/Chantry/tests/t_chn2.cpp
 #include "ChantryDsp.h"
 #include <cstdio>
 #include <functional>

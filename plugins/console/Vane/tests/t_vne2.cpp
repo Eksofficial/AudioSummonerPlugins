@@ -1,5 +1,5 @@
 // Vane page-2 test: orbit paths, phase spread, linked pairs, the follower, smoothing, resonance front/back, solo, LFE.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Vane/Source plugins/cantrips3/Vane/tests/t_vne2.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Vane/Source plugins/console/Vane/tests/t_vne2.cpp
 #include "VaneDsp.h"
 #include <cstdio>
 #include <random>

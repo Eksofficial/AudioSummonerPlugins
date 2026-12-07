@@ -1,4 +1,4 @@
-// Reckoner engine test. g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Reckoner/Source plugins/cantrips3/Reckoner/tests/t_rkn.cpp
+// Reckoner engine test. g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Reckoner/Source plugins/console/Reckoner/tests/t_rkn.cpp
 #include "ReckonerDsp.h"
 #include <chrono>
 #include <cstdio>

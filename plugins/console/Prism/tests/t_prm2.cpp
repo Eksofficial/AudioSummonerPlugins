@@ -1,5 +1,5 @@
 // Prism page-2 test: echoes placed in a surround room, the path, line levels and polarity, swing, humanize, duck times, the tail when the song stops, freeze length, wobble, glide.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Prism/Source plugins/cantrips3/Prism/tests/t_prm2.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Prism/Source plugins/console/Prism/tests/t_prm2.cpp
 #include "PrismDsp.h"
 #include <cstdio>
 #include <functional>

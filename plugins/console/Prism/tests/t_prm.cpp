@@ -1,4 +1,4 @@
-// Prism engine tests (plain C++, synthetic only): g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Prism/Source plugins/cantrips3/Prism/tests/t_prm.cpp
+// Prism engine tests (plain C++, synthetic only): g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Prism/Source plugins/console/Prism/tests/t_prm.cpp
 #include "PrismDsp.h"
 #include <chrono>
 #include <cstdio>

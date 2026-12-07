@@ -1,4 +1,4 @@
-// Nimbus engine test. g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Nimbus/Source plugins/cantrips3/Nimbus/tests/t_nmb.cpp
+// Nimbus engine test. g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Nimbus/Source plugins/console/Nimbus/tests/t_nmb.cpp
 #include "NimbusDsp.h"
 #include <chrono>
 #include <cstdio>

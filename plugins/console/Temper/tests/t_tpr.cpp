@@ -1,4 +1,4 @@
-// Temper 2.0 offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Temper/Source plugins/cantrips3/Temper/tests/t_tpr.cpp
+// Temper 2.0 offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Temper/Source plugins/console/Temper/tests/t_tpr.cpp
 // SYNTHETIC sounds only: it shows the maths (the streams add back to the input, each mode puts the right thing in the right stream, stems by solo);
 // it cannot show how it sounds on real material.
 #include "TemperDsp.h"

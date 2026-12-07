@@ -1,5 +1,5 @@
 // Reckoner 1.9.0: ALL NODES, the Fix layer (helpers learned from a sound whose problem comes and goes, and following it) and the Timeline.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Reckoner/Source plugins/cantrips3/Reckoner/tests/t_fix.cpp
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Reckoner/Source plugins/console/Reckoner/tests/t_fix.cpp
 #include "ReckonerLearn.h"
 #include <cstdio>
 #include <random>

@@ -1,4 +1,4 @@
-// Chantry engine test. g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips3/Chantry/Source plugins/cantrips3/Chantry/tests/t_chn.cpp
+// Chantry engine test. g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/console/Chantry/Source plugins/console/Chantry/tests/t_chn.cpp
 #include "ChantryDsp.h"
 #include <chrono>
 #include <cstdio>

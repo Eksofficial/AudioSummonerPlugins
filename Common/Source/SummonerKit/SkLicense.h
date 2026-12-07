@@ -28,6 +28,7 @@ namespace sk::lic
         aether = 9, apothecary = 10, castbound = 11, changeling = 12, conflux = 13, coven = 14, exorcist = 15, farcall = 16, temper = 17, goblingate = 18, grindstone = 19, hollow = 20, leyline = 21, lich = 22, liturgy = 23, loot = 24, masonry = 25, masquerade = 26, matterize = 27, mimic = 28, ono = 29, ouroboros = 30, pan71 = 31, penrose = 32, reaver = 33, revenant = 34, aeolus = 35, sieve = 36, sirlongbody = 37, slumber = 38, tongues = 39, undercroft = 40, vessel = 41, leviathan = 42, visage = 43, augur = 44, canopy = 45, cataclysm = 46, atlas = 47, legion = 48, portal = 49, rift = 50, shroom = 51, fracture = 52, dwindling = 53, conflagration = 54, prism = 55, vane = 56, chantry = 57, reckoner = 58, nimbus = 59, anvil = 60,
         bundleSix = 200,   // the six new plugins
         bundleVoice = 201, bundleSpace = 202, bundleCreatures = 203, bundleDesign = 204, bundleGame = 205,   // the themed bundles (2026-11-17)
+        bundleConsole = 206,   // the seven slate consoles (2026-12-07)
         everything = 255
     };
 
@@ -288,6 +289,7 @@ namespace sk::lic
             case bundleCreatures: return mine == beastiary || mine == lich || mine == leviathan || mine == aeolus || mine == reaver;
             case bundleDesign:    return mine == temper || mine == grindstone || mine == slumber || mine == vessel || mine == sieve || mine == conflux;
             case bundleGame:      return mine == coven || mine == castbound || mine == liturgy || mine == loot || mine == goblingate || mine == mimic || mine == sirlongbody || mine == undercroft;
+            case bundleConsole:   return mine == temper || mine == prism || mine == vane || mine == chantry || mine == reckoner || mine == nimbus || mine == anvil;
             default:              return false;
         }
     }

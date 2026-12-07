@@ -15,6 +15,7 @@ BUNDLES = {
  'Space': ['Hollow', 'Masonry', 'Pan71', 'Farcall', 'Revenant'],
  'Creatures': ['Beastiary', 'Lich', 'Reaver'],
  'SoundDesign': ['Temper', 'Grindstone', 'Slumber', 'Vessel', 'Sieve', 'Conflux'],
+ 'Console': ['Temper', 'Prism', 'Vane', 'Chantry', 'Reckoner', 'Nimbus', 'Anvil'],
  'GameAudioExtras': ['Coven', 'Castbound', 'Liturgy', 'Loot', 'GoblinGate', 'Mimic', 'SirLongbody'],
 }
 import os, sys, re, json, glob, zipfile
