@@ -113,7 +113,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Page 3 key in the title screen: Temper 2.14.0, Prism 2.13.0, Vane 1.9.0, Chantry 1.11.0, Reckoner 1.12.0, Nimbus 1.6.0, Anvil 1.3.0, Fray 1.2.0, Vault 1.2.0, Thud 1.0.0 (2026-12-07; windows drawn on Linux, no layout faults; not built for a DAW)
 
-- A small GAME key (BANDS on Reckoner, whose third page is the multiband) sits in the title screen, top right, so the third page opens in one click from any page; the GAME > key on the extras page stays. Kit: `Console::thirdPageKey (text, tip)` (`SkConsole.h`; opt-in, other kit plugins show nothing); Prism and Temper have their own copy. Warden has no third page. No sound change.
+- A small GAME key drawn as part of the CRT (a glowing outline and text with scanlines, `sk::slate::screenKey`; BANDS on Reckoner, whose third page is the multiband) sits in the title screen, top right, so the third page opens in one click from any page; the GAME > key on the extras page stays. Kit: `Console::thirdPageKey (text, tip)` (`SkConsole.h`; opt-in, other kit plugins show nothing); Prism and Temper have their own copy. Warden has no third page. No sound change.
 
 ### Thud 1.0.0 (2026-12-07; group `console2`, paid 25 USD, licence product 64; engine tested offline on synthetic sound (`tests/t_thd.cpp`, 39 checks, plus every preset); the window compiled with JUCE 8.0.6 and drawn on Linux (all three pages), no layout faults; not built for a DAW, not heard; every setting is a first guess)
 

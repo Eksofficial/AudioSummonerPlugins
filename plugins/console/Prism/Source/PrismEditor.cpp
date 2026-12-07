@@ -37,6 +37,7 @@ namespace pcon
     {
         const auto b = getLocalBounds().toFloat().reduced (1.0f);
         const bool on = isOn && isOn();
+        if (screenStyle) { sk::slate::screenKey (g, b, text, font, on, over, down, lit, kScreen); return; }
         if (sw)
         {
             const float ph = 15.0f;
@@ -350,7 +351,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     pageKey1.setTooltip ("The main page."); pageKey2.setTooltip ("The extras page: where the echoes sit in a surround room, a line matrix, groove, ducking and what happens when the song stops. Saved with the preset.");
     pageKey1.setBounds (512, 20, 44, 28); pageKey2.setBounds (558, 20, 50, 28);
     addAndMakeVisible (pageKey1); addAndMakeVisible (pageKey2);
-    thirdKey.text = "GAME"; thirdKey.font = 8.5f; thirdKey.isOn = [this] { return page == 2; }; thirdKey.onClick = [this] { setPage (2); };
+    thirdKey.text = "GAME"; thirdKey.font = 8.5f; thirdKey.screenStyle = true; thirdKey.isOn = [this] { return page == 2; }; thirdKey.onClick = [this] { setPage (2); };
     thirdKey.setTooltip ("The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     thirdKey.setBounds (164, 21, 52, 16); addAndMakeVisible (thirdKey);                    // in the title screen, top right
     helpButton.setBounds (612, 21, 26, 26);

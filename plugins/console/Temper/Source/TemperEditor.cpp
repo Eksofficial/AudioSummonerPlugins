@@ -38,6 +38,7 @@ namespace tcon
     {
         const auto b = getLocalBounds().toFloat().reduced (1.0f);
         const bool on = isOn && isOn();
+        if (screenStyle) { sk::slate::screenKey (g, b, text, font, on, over, down, lit, kScreen); return; }
         if (darkSkin) { sk::slate::key (g, b, text, font, on, over, down, lit == kLit ? sk::slate::emberHi : lit); return; }
         g.setColour (kCreamLo.darker (0.35f)); g.fillRoundedRectangle (b, 5.0f);
         const auto face = b.withTrimmedBottom (down ? 1.0f : 4.0f).withTrimmedTop (down ? 3.0f : 0.0f);
@@ -484,7 +485,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     pageKey1.setTooltip ("The main page."); pageKey2.setTooltip ("The extras page: the streams placed in a surround room, each stream to its own output pair, and the analysis settings. Saved with the preset.");
     pageKey1.setBounds (472, 20, 44, 28); pageKey2.setBounds (518, 20, 56, 28);
     addAndMakeVisible (pageKey1); addAndMakeVisible (pageKey2);
-    thirdKey.text = "GAME"; thirdKey.font = 8.5f; thirdKey.isOn = [this] { return page == 2; }; thirdKey.onClick = [this] { setPage (2); };
+    thirdKey.text = "GAME"; thirdKey.font = 8.5f; thirdKey.screenStyle = true; thirdKey.isOn = [this] { return page == 2; }; thirdKey.onClick = [this] { setPage (2); };
     thirdKey.setTooltip ("The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     thirdKey.setBounds (144, 21, 52, 16); addAndMakeVisible (thirdKey);                    // in the title screen, top right
     helpButton.setBounds (592, 21, 26, 26);

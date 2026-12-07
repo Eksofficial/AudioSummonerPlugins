@@ -61,6 +61,7 @@ namespace pcon
         std::function<void()> onClick;
         juce::Colour lit = kLit;
         float font = 11.0f;
+        bool screenStyle = false;        // drawn as part of a CRT (the title screen's page key)
         bool sw = false;                 // drawn as a little slide switch that says ON or OFF (the number is its text)
 
         explicit Key (juce::String t = {}) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }

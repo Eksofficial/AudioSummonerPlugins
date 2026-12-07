@@ -125,6 +125,7 @@ namespace sk::con
         std::function<void()> onClick;
         juce::Colour lit = col (0);                                                    // 0: the plugin's colour (kLit)
         float font = 11.0f;
+        bool screenStyle = false;                                                      // drawn as part of a CRT (the title screen's page key)
 
         explicit Key (juce::String t = {}) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
         void paint (juce::Graphics& g) override
@@ -132,6 +133,7 @@ namespace sk::con
             const auto b = getLocalBounds().toFloat().reduced (1.0f);
             const bool on = isOn && isOn();
             const juce::Colour lc = lit.getARGB() == 0 ? kLit : lit;
+            if (screenStyle) { sk::slate::screenKey (g, b, text, font, on, over, down, lc, kScreen); return; }
             if (hw)
             {
                 const auto face = b.withTrimmedBottom (down ? 1.0f : 3.0f).withTrimmedTop (down ? 2.0f : 0.0f);
@@ -442,7 +444,7 @@ namespace sk::con
             pageKey1.setTooltip ("The main page."); pageKey2.setTooltip ("The extras page: more settings for this plugin, saved with the preset.");
             pageKey1.setBounds (512, 20, 44, 28); pageKey2.setBounds (558, 20, 50, 28);
             addAndMakeVisible (pageKey1); addAndMakeVisible (pageKey2);
-            thirdKey.font = 8.5f; thirdKey.isOn = [this] { return page == 2; }; thirdKey.onClick = [this] { setPage (2); };
+            thirdKey.font = 8.5f; thirdKey.screenStyle = true; thirdKey.isOn = [this] { return page == 2; }; thirdKey.onClick = [this] { setPage (2); };
             thirdKey.setBounds (164, 21, 52, 16); addChildComponent (thirdKey);            // in the title screen, top right: shown by thirdPageKey()
             helpButton.setBounds (612, 21, 26, 26);
             licenceKey.setBounds (648, 20, 80, 28);

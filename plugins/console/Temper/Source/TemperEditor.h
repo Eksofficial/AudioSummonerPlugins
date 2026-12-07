@@ -60,6 +60,7 @@ namespace tcon
         std::function<void()> onClick;
         juce::Colour lit = kLit;
         float font = 11.0f;
+        bool screenStyle = false;        // drawn as part of a CRT (the title screen's page key)
 
         explicit Key (juce::String t = {}) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
         void paint (juce::Graphics& g) override;
