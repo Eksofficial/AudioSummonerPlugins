@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.2 |
-| | | Prism | 2.10.0 |
+| | | Prism | 2.9.2 |
 | | | Vane | 1.5.2 |
 | | | Chantry | 1.8.2 |
 | | | Reckoner | 1.9.0 |
@@ -107,10 +107,6 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
-### Prism 2.10.0: a calmer light skin, a serif for the dark one (2026-12-07)
-- Light skin: the cream panels, screens, keys and switches of 2.9 are kept; the dials are engraved (a thin ring, an accent arc, a flat centre, a pointer) and a prism with split light in place of the hexagon (the mode number sits small in its corner). It keeps the monospaced type.
-- Dark (slate) skin: unchanged except the type, which is now the kit's serif (IM Fell small caps and Spectral). `sk::slate::fontHook` (SkSlate.h) is an opt-in hook for it; no other plugin sets it.
-- Drawn on Linux in the light skin only (0 layout notes); the dark skin's serif was not drawn. Not heard. Temper, Vane, Chantry, Reckoner, Nimbus and Anvil are unchanged.
 ### Reckoner 1.9.0: ALL NODES, the Fix layer (it follows the sound), a Timeline, and Dynamic explained (2026-12-03; engine tests pass offline on synthetic sound (`tests/t_fix.cpp`); window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard)
 - **ALL NODES:** a seventh key (ALL) beside the six node keys shows the node dials as one set that moves every node together: Freq (octaves), Gain (dB), Q, Dynamic, Dyn Thresh and a Mode of Add (on top of each node; a node left at 0 dB stays out) or Absolute (every node gets the same Q, Dynamic and threshold; Gain and Freq still add). The curve in the window shows what is heard.
 - **Fix layer:** LEARN in Fix mode now also looks at how the sound changes over time and places up to eight hidden dynamic cuts for bands that stick out only some of the time (steady bumps stay with the six nodes). Each listens to its band, compares how far it sticks out of the whole sound against its own 1.5 s average, and takes off 80% of what is beyond 1 dB, up to its deepest cut. They show as faint teal dips on the spectrum (filled while working), saved with the session and presets, hidden from host automation. Controls in the bottom strip: FIX LAYER on / off, **Fix dynamic** (0 = only the fixed nodes, 100 = the layer follows the sound), LIVE or TIMELINE, REC TIMELINE.
