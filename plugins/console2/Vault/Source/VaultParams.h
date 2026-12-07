@@ -15,6 +15,7 @@ namespace vlt
     {
         pSize, pDecay, pPre, pDiff, pDamp, pBass, pMod, pWidth, pMix, pOutput, pPlace, pEarly, pShim, pBloom, pFreeze, pDuck,
         pModRate, pLowCut, pHighCut, pGateLen, pShimPitch, pWetOnly, pSeed, pLfe,          // page 2
+        pMorph, pTravel, pDoor, pBSize, pBDecay, pBPre, pBDamp, pBBass, pBEarly, pBDiff, pBPlace,          // page 3: Scene A / B
         kNumParams
     };
 
@@ -44,6 +45,17 @@ namespace vlt
         sk::toggle ("wetonly", "Wet Only",     false),
         sk::cont   ("seed",    "Room Seed",    1.0f, 999.0f, 1.0f, 1.0f, 0, ""),
         sk::toggle ("lfe",     "Reverb the LFE", false),
+        sk::cont   ("morph",   "Morph A to B", 0.0f, 100.0f, 0.1f, 0.0f, 1, "%"),
+        sk::cont   ("travel",  "Travel Time",  0.2f, 30.0f, 0.01f, 3.0f, 2, "s", 3.0f),
+        sk::cont   ("door",    "Door Muffle",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("bsize",   "B Size",       0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("bdecay",  "B Decay",      0.2f, 30.0f, 0.01f, 2.5f, 2, "s", 2.5f),
+        sk::cont   ("bpre",    "B Pre-delay",  0.0f, 250.0f, 0.5f, 15.0f, 1, "ms"),
+        sk::cont   ("bdamp",   "B Damping",    0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont   ("bbass",   "B Bass Decay", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("bearly",  "B Early",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("bdiff",   "B Diffusion",  0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::cont   ("bplace",  "B Place",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -73,6 +85,11 @@ namespace vlt
             { "Whisper Corridor", { { pSize, 35 }, { pDecay, 1.4f }, { pPre, 8 }, { pDiff, 35 }, { pEarly, 75 }, { pLowCut, 250 }, { pMix, 40 } } },
             { "Haunted Room",     { { pSize, 60 }, { pDecay, 9.0f }, { pShim, 20 }, { pShimPitch, 2 }, { pMod, 70 }, { pModRate, 0.15f }, { pDamp, 65 }, { pMix, 45 } } },
             { "Wide Surround",    { { pSize, 70 }, { pDecay, 3.5f }, { pEarly, 70 }, { pWidth, 160 }, { pMix, 40 } } },
+            { "Room to Hall",     { { pSize, 14 }, { pDecay, 0.7f }, { pDamp, 55 }, { pEarly, 65 }, { pBSize, 82 }, { pBDecay, 5.5f }, { pBPre, 30 }, { pBDamp, 45 }, { pMorph, 100 }, { pTravel, 4 } } },
+            { "Step Outside",     { { pSize, 45 }, { pDecay, 1.6f }, { pDamp, 40 }, { pBSize, 100 }, { pBDecay, 3.0f }, { pBDamp, 70 }, { pBPlace, 55 }, { pBEarly, 5 }, { pBDiff, 40 }, { pMorph, 100 }, { pTravel, 3 }, { pDoor, 70 } } },
+            { "Through the Door", { { pSize, 30 }, { pDecay, 1.2f }, { pDamp, 35 }, { pEarly, 70 }, { pBSize, 85 }, { pBDecay, 6.0f }, { pBDamp, 65 }, { pBBass, 65 }, { pBPre, 40 }, { pMorph, 100 }, { pTravel, 2 }, { pDoor, 100 } } },
+            { "Cellar Stairs",    { { pSize, 20 }, { pDecay, 0.9f }, { pDamp, 60 }, { pBSize, 75 }, { pBDecay, 7.0f }, { pBDamp, 55 }, { pBDiff, 30 }, { pBEarly, 85 }, { pBBass, 62 }, { pMorph, 100 }, { pTravel, 6 }, { pDoor, 50 } } },
+            { "Cave Mouth",       { { pSize, 85 }, { pDecay, 6.0f }, { pDamp, 60 }, { pDiff, 40 }, { pBSize, 40 }, { pBDecay, 1.4f }, { pBDamp, 25 }, { pBPre, 6 }, { pBDiff, 80 }, { pMorph, 100 }, { pTravel, 5 }, { pDoor, 40 } } },
         };
         return p;
     }
@@ -105,6 +122,17 @@ namespace vlt
             case pWetOnly:  return "Mutes the dry sound, for using Vault on a bus or a send.";
             case pSeed:     return "The room: the lengths of the delays and where the reflections come from. Another number is another room, the same number the same room every time.";
             case pLfe:      return "Also send the LFE into the reverb. Off passes it dry.";
+            case pMorph:    return "Moves from room A (the main controls) to room B (the B dials on the GAME page). A game can drive this as the player walks from one room to the next. It travels at the Travel Time, so a jump does not click.";
+            case pTravel:   return "How long Morph takes to go all the way from A to B.";
+            case pDoor:     return "A door in between: while the morph is part-way the reverb is muffled and a little quieter, as if heard through a door. 0 is no door.";
+            case pBSize:    return "Room B: the size.";
+            case pBDecay:   return "Room B: the decay time.";
+            case pBPre:     return "Room B: the pre-delay.";
+            case pBDamp:    return "Room B: the damping.";
+            case pBBass:    return "Room B: the bass decay.";
+            case pBEarly:   return "Room B: the level of the first reflections.";
+            case pBDiff:    return "Room B: the diffusion.";
+            case pBPlace:   return "Room B: the distance (a far room).";
             default: return "";
         }
     }

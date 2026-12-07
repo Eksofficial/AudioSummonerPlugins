@@ -77,6 +77,8 @@ namespace vlt
         {
             float inLevel = 0.0f, outLevel = 0.0f, duck = 0.0f, bloom = 1.0f, freeze = 0.0f, gate = 1.0f;
             float rt[4] = { 2, 2, 2, 2 };           // the decay time of the four bands, in seconds
+            float rtA[4] = { 2, 2, 2, 2 }, rtB[4] = { 2, 2, 2, 2 };   // the same for scene A and scene B
+            float morph = 0.0f, doorK = 0.0f, sizeA = 1.0f, sizeB = 1.0f;
             float lineE[N] = {};                    // how loud each delay line is now (0..1)
             float sizeMult = 1.0f;
             int slots = 2;
@@ -114,10 +116,38 @@ namespace vlt
         int getLatencySamples() const { return 0; }
         int maxLatencySamples() const { return 0; }
 
-        void setParams (const float* v)
+        void setParams (const float* v0)
         {
-            if (cached && std::memcmp (v, last, sizeof last) == 0) return;
-            std::memcpy (last, v, sizeof last); cached = true;
+            if (cached && std::memcmp (v0, last, sizeof last) == 0) return;
+            std::memcpy (last, v0, sizeof last); cached = true;
+            std::memcpy (pv, v0, sizeof pv);
+            mT = std::clamp ((double) pv[pMorph] * 0.01, 0.0, 1.0);
+            if (snap) mCur = mT;
+            derive();
+        }
+
+        // the room for the morph position now: scene A (the main controls) to scene B, with a door in between
+        void derive()
+        {
+            float v[kNumParams]; std::memcpy (v, pv, sizeof v);
+            const float m = (float) mCur;
+            auto mixp = [&] (int a, int b) { v[a] = v[a] + (v[b] - v[a]) * m; };
+            if (mCur > 0.0)
+            {
+                mixp (pSize, pBSize); mixp (pDecay, pBDecay); mixp (pPre, pBPre); mixp (pDamp, pBDamp); mixp (pBass, pBBass); mixp (pEarly, pBEarly); mixp (pDiff, pBDiff); mixp (pPlace, pBPlace);
+            }
+            doorK = (double) pv[pDoor] * 0.01 * 4.0 * mCur * (1.0 - mCur);
+            if (doorK > 0.0) v[pHighCut] = (float) std::max (400.0, (double) v[pHighCut] * std::pow (0.08, doorK));
+            {
+                auto bands = [] (double dec, double bass, double dmp, float* r)
+                {
+                    const double bm = std::pow (2.0, (bass - 50.0) / 25.0), dp = dmp * 0.01;
+                    r[0] = (float) std::max (0.02, dec * bm); r[1] = (float) std::max (0.02, dec * std::sqrt (bm));
+                    r[2] = (float) std::max (0.02, dec * (1.0 - 0.6 * dp)); r[3] = (float) std::max (0.02, dec * (1.0 - 0.93 * dp));
+                };
+                bands (pv[pDecay], pv[pBass], pv[pDamp], rtA); bands (pv[pBDecay], pv[pBBass], pv[pBDamp], rtB);
+                sizeA = 0.25 + 2.75 * std::pow (pv[pSize] * 0.01, 1.4); sizeB = 0.25 + 2.75 * std::pow (pv[pBSize] * 0.01, 1.4);
+            }
             seedV = (uint32_t) std::max (1.0f, v[pSeed]);
             const double s01 = v[pSize] * 0.01;
             sz = 0.25 + 2.75 * std::pow (s01, 1.4);
@@ -125,7 +155,7 @@ namespace vlt
             mod01 = v[pMod] * 0.01; modRate = v[pModRate];
             const double mix = v[pMix] * 0.01; place = v[pPlace] * 0.01;
             dryG = v[pWetOnly] > 0.5f ? 0.0 : std::min (1.0, 2.0 * (1.0 - mix)) * (1.0 - 0.5 * place);
-            wetG = std::min (1.0, 2.0 * mix) * kWetScale; outG = sk::dbToLin (v[pOutput]);
+            wetG = std::min (1.0, 2.0 * mix) * kWetScale * (1.0 - 0.35 * doorK); outG = sk::dbToLin (v[pOutput]);
             preMs = v[pPre] + place * 30.0; early = v[pEarly] * 0.01 * (1.0 - 0.7 * place);
             width = v[pWidth] * 0.01; shim = v[pShim] * 0.01; shifter.ratio = kPitchRatio[std::clamp ((int) (v[pShimPitch] + 0.5f), 0, 2)];
             const double b01 = v[pBloom] * 0.01; bloomMs = b01 * b01 * 1500.0; frzT = v[pFreeze] > 0.5f ? 1.0 : 0.0; duck = v[pDuck] * 0.01;
@@ -155,7 +185,8 @@ namespace vlt
         void fillView (View& v) const
         {
             v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.duck = (float) duckAmt; v.bloom = (float) bloomG; v.freeze = (float) frz; v.gate = (float) gateG;
-            for (int b = 0; b < 4; ++b) v.rt[b] = (float) rt[b];
+            for (int b = 0; b < 4; ++b) { v.rt[b] = (float) rt[b]; v.rtA[b] = rtA[b]; v.rtB[b] = rtB[b]; }
+            v.morph = (float) mCur; v.doorK = (float) doorK; v.sizeA = sizeA; v.sizeB = sizeB;
             for (int i = 0; i < N; ++i) v.lineE[i] = (float) std::min (1.0, lineLv[i] * 4.0);
             v.sizeMult = (float) sz; v.slots = slotsUsed;
         }
@@ -164,6 +195,12 @@ namespace vlt
         {
             const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
             slotsUsed = n;
+            if (mCur != mT)
+            {
+                const double st = 1.0 / std::max (1.0, (double) pv[pTravel] * sr);
+                mCur = mCur < mT ? std::min (mT, mCur + st) : std::max (mT, mCur - st);
+                if (++mCnt >= 32 || mCur == mT) { mCnt = 0; derive(); }
+            }
             double x[8] = {}, ip = 0.0;
             for (int c = 0; c < n; ++c) { x[c] = std::isfinite (in[c]) ? in[c] : 0.0; ip = std::max (ip, std::abs (x[c])); }
             // activity (for Bloom, Cut and Duck)
@@ -282,7 +319,7 @@ namespace vlt
         std::array<Delay, N> line; std::array<Delay, 8> pre; Delay erLine; Shifter shifter;
         std::array<std::array<AllPass, 3>, 8> diffs;
         std::array<Out, 8> out;
-        float last[kNumParams] {}; bool cached = false, snap = true;
+        float last[kNumParams] {}, pv[kNumParams] {}; double mCur = 0.0, mT = 0.0, doorK = 0.0, sizeA = 1.0, sizeB = 1.0; float rtA[4] = { 2, 2, 2, 2 }, rtB[4] = { 2, 2, 2, 2 }; int mCnt = 0; bool cached = false, snap = true;
         uint32_t seedV = 1;
         double sz = 1.0, decay = 2.5, diff = 0.7, damp = 0.4, bassM = 1.0, mod01 = 0.3, modRate = 0.4, dryG = 1.0, wetG = 1.0, outG = 1.0, preMs = 15.0, early = 0.5, width = 1.0, shim = 0.0;
         double bloomMs = 0.0, frzT = 0.0, frz = 0.0, duck = 0.0, place = 0.0, lowCut = 20.0, highCut = 20000.0, rt[4] = { 2, 2, 2, 2 }, aLp[3] = {};

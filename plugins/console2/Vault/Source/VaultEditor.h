@@ -1,7 +1,7 @@
 #pragma once
 
 #include "VaultProcessor.h"
-#include "SkConsole.h"
+#include "SkGameKit.h"
 
 // Vault's window: the decay map (how long each part of the spectrum rings) and the sixteen lines of the room (top), the room dials (Size, Decay, Pre-delay,
 // Diffusion, Damping, Bass Decay, Modulation, Early, Place, Width), the tail panel (Shimmer, Bloom, Duck, Freeze), Mix and Output, and the state of the
@@ -17,10 +17,15 @@ public:
 private:
     void drawTop (juce::Graphics& g, juce::Rectangle<float> r);
     void drawState (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawScene (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawBands (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawCurves (juce::Graphics& g, juce::Rectangle<float> r);
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
 
     VaultProcessor& typed;
     vlt::Dsp::View view {};
     bool haveView = false;
+    sk::game::MeterState meters;
+    sk::game::Touch sceneTouch;
     std::vector<std::pair<sk::con::Key*, int>> cycles;
 };
