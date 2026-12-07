@@ -246,6 +246,14 @@ juce::AudioProcessorEditor* TemperTraits::createEditor (sk::SkProcessorBase& p)
 }
 
 //==============================================================================
+struct TStyle
+{
+    static juce::Colour lit() { return tcon::kLit; }
+    static juce::Colour text() { return tcon::kText; }
+    static juce::Colour dim() { return tcon::kTextDim; }
+    static juce::Font font (float s) { return tcon::mono (s); }
+};
+
 TemperConsole::TemperConsole (TemperProcessor& p)
     : typed (p), sound (p, Dsp::kMaxSeconds),
       set (p, "Temper", [] (const sk::rite::TakeSet<TemperProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<TemperProcessor>::Out& out)
@@ -543,6 +551,32 @@ TemperConsole::TemperConsole (TemperProcessor& p)
         cycleKey (pDest0 + sIx, { 672, y, 200, 26 });
     }
     xScreen ({ 28, 444, 844, 136 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMasks (g, r); });
+    xKey ("GAME >", { 20, 592, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (2); }, "Material (what each stream seems to be made of) and Intensity (the streams come in as it rises): one value each for a game to drive.");
+
+    // =========================================================================
+    // PAGE 3: GAME. Material, Intensity layers, the output meters
+    building = 2;
+    extraPanels.push_back ({ { 20, 64, 560, 276 }, 2 }); extraPanels.push_back ({ { 588, 64, 292, 276 }, 2 }); extraPanels.push_back ({ { 20, 348, 560, 276 }, 2 }); extraPanels.push_back ({ { 588, 348, 292, 276 }, 2 });
+    extraCaps.push_back ({ "MATERIAL", { 34, 69, 200, 14 }, 2 }); extraCaps.push_back ({ "INTENSITY", { 602, 69, 200, 14 }, 2 }); extraCaps.push_back ({ "THE STREAMS", { 34, 353, 200, 14 }, 2 }); extraCaps.push_back ({ "OUTPUT", { 602, 353, 200, 14 }, 2 });
+    xScreen ({ 28, 88, 372, 246 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMaterial (g, r); });
+    cycleKey (pMaterial, { 408, 90, 164, 26 });
+    xDial (pMatAmount, "Amount", { 408, 124, 78, 66 }); xDial (pMatSize, "Size", { 490, 124, 78, 66 });
+    xDial (pMatDamp, "Damping", { 408, 196, 78, 66 });
+    xScreen ({ 490, 196, 82, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::noteT<TStyle> (g, r, "Small is bright, large is deep. Damping dulls the ring.", 8.0f); });
+    xScreen ({ 408, 268, 164, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::noteT<TStyle> (g, r, "The material shapes each stream's spectrum. The Material dials below say how much each stream gets.", 8.0f); });
+    xScreen ({ 596, 88, 276, 156 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLayers (g, r); });
+    xDial (pIntens, "Intensity", { 596, 250, 138, 84 }); xDial (pLayWidth, "Fade Width", { 738, 250, 134, 84 });
+    xScreen ({ 28, 372, 544, 92 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStack (g, r); });
+    for (int sIx = 0; sIx < kStreams; ++sIx)
+    {
+        const int x = 28 + sIx * 138;
+        xScreen ({ x, 470, 130, 16 }, [this, sIx] (juce::Graphics& g, juce::Rectangle<float> r) { const bool on = sIx < kStreamCount[mode()]; g.setColour (on ? tcon::kStream[sIx] : tcon::kTextDim.withAlpha (0.3f)); g.setFont (tcon::mono (9.0f)); g.drawText (on ? juce::String (kStreamNames[mode()][sIx]).toUpperCase() : "-", r, juce::Justification::centred, false); });
+        xDial (pMatS0 + sIx, "Material", { x + 20, 488, 90, 62 });
+        xDial (pLayStart0 + sIx, "Comes in", { x + 20, 552, 90, 62 });
+    }
+    xScreen ({ 596, 372, 276, 208 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<TStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<TStyle> (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    xKey ("< EXTRAS", { 596, 586, 276, 30 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
+    building = 1;
 }
 
 void TemperConsole::flip (const char* id)
@@ -635,6 +669,7 @@ void TemperConsole::timerCallback()
     exportSeg->refresh(); qualitySeg->refresh();
     mixDial->refresh(); outDial->refresh();
     for (auto& c : cells) if (c.refresh) c.refresh();
+    { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
     for (auto& st : strips) { st.gain->refresh(); st.pan->refresh(); st.mute.refresh(); st.solo.refresh(); }
     for (tcon::Screen* s : { &presetScreen, &mainScreen, &statusScreen, &hexScreen, &exportScreen }) s->repaint();
     for (auto& st : strips) { st.name.repaint(); st.meter.repaint(); }
@@ -649,7 +684,7 @@ void TemperConsole::paint (juce::Graphics& g)
     auto panels = [this] (juce::Graphics& gg)
     {
         cream (gg, { 20, 14, 860, 40 });
-        if (page == 1) { for (const auto& e : extraPanels) cream (gg, e.r); return; }
+        if (page >= 1) { for (const auto& e : extraPanels) if (e.pg == page) cream (gg, e.r); return; }
         cream (gg, { 20, 64, 262, 118 });
         cream (gg, { 20, 190, 262, 162 });
         cream (gg, { 290, 64, 430, 232 });
@@ -679,7 +714,7 @@ void TemperConsole::paint (juce::Graphics& g)
         g.fillRect (b);
         panels (g);
     }
-    if (page == 1) { for (const auto& c : extraCaps) caption (g, c.t, c.r, kInk); }
+    if (page >= 1) { for (const auto& c : extraCaps) if (c.pg == page) caption (g, c.t, c.r, kInk); }
     else {
     caption (g, "BLEND", { 740, 215, 100, 12 }, kInk);
     caption (g, "QUALITY", { 740, 300, 100, 12 }, kInk);
@@ -848,6 +883,90 @@ void TemperConsole::drawMeter (juce::Graphics& g, juce::Rectangle<float> r, int 
         const juce::Rectangle<float> seg (r.getX() + 3.0f, r.getBottom() - 4.0f - (float) (i + 1) * h + 1.0f, r.getWidth() - 6.0f, h - 2.0f);
         g.setColour (on ? kStream[s] : kTextDim.withAlpha (0.22f));
         g.fillRoundedRectangle (seg, 1.5f);
+    }
+}
+
+
+
+//==============================================================================
+// page 3: Material, Intensity layers
+void TemperConsole::drawMaterial (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace tcon; using namespace sk::game;
+    titleT<TStyle> (g, r, "MATERIAL . WHAT IT DOES TO EACH STREAM");
+    const auto a = r.reduced (14.0f, 30.0f).withTrimmedBottom (14.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
+    gridT<TStyle> (g, a, 8, 4);
+    const int nb = tpr::Dsp::kDisp, nS = kStreamCount[mode()];
+    const float t = now(), dbMax = 14.0f, dbMin = -30.0f;
+    auto yOf = [&] (float db) { return a.getBottom() - a.getHeight() * (juce::jlimit (dbMin, dbMax, db) - dbMin) / (dbMax - dbMin); };
+    g.setColour (kTextDim.withAlpha (0.5f)); g.drawHorizontalLine ((int) yOf (0.0f), a.getX(), a.getRight());
+    const bool on = juce::roundToInt (typed.getParam (pMaterial)) > 0 && typed.getParam (pMatAmount) > 0.0f;
+    if (! on || ! haveView) { g.setColour (kTextDim); g.setFont (mono (9.5f)); g.drawText ("CHOOSE A MATERIAL AND TURN AMOUNT UP", a, juce::Justification::centred, false); return; }
+    for (int s = 0; s < nS; ++s)
+    {
+        juce::Path p;
+        for (int b = 0; b < nb; ++b) { const float x = a.getX() + a.getWidth() * ((float) b + 0.5f) / (float) nb, y = yOf (view.matDb[(size_t) s][(size_t) b]); if (b == 0) p.startNewSubPath (x, y); else p.lineTo (x, y); }
+        g.setColour (kStream[s].withAlpha (0.9f)); g.strokePath (p, juce::PathStrokeType (1.6f));
+        // a ring pulses at each peak
+        for (int b = 1; b + 1 < nb; ++b)
+        {
+            const float v = view.matDb[(size_t) s][(size_t) b];
+            if (v > 3.0f && v >= view.matDb[(size_t) s][(size_t) b - 1] && v >= view.matDb[(size_t) s][(size_t) b + 1])
+            {
+                const float x = a.getX() + a.getWidth() * ((float) b + 0.5f) / (float) nb, y = yOf (v), ph = std::fmod (t * 0.8f + 0.37f * (float) b, 1.0f);
+                g.setColour (kStream[s].withAlpha (0.7f * (1.0f - ph))); g.drawEllipse (x - 3.0f - 9.0f * ph, y - 3.0f - 9.0f * ph, 6.0f + 18.0f * ph, 6.0f + 18.0f * ph, 1.2f);
+            }
+        }
+    }
+    g.setColour (kTextDim); g.setFont (mono (8.5f));
+    g.drawText ("40 HZ", a.withTrimmedTop (a.getHeight() + 1.0f).withHeight (11.0f), juce::Justification::centredLeft, false);
+    g.drawText ("16 KHZ", a.withTrimmedTop (a.getHeight() + 1.0f).withHeight (11.0f), juce::Justification::centredRight, false);
+    g.drawText ("+14 DB", a.withHeight (11.0f).translated (3.0f, 1.0f), juce::Justification::topLeft, false);
+}
+
+void TemperConsole::drawLayers (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace tcon; using namespace sk::game;
+    titleT<TStyle> (g, r, "INTENSITY . WHEN EACH STREAM COMES IN");
+    const auto a = r.reduced (14.0f, 30.0f).withTrimmedBottom (14.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
+    gridT<TStyle> (g, a, 4, 4);
+    const float w = juce::jmax (0.01f, typed.getParam (pLayWidth) * 0.01f), in = typed.getParam (pIntens) * 0.01f, t = now();
+    const int nS = kStreamCount[mode()];
+    for (int s = 0; s < nS; ++s)
+    {
+        const float st = typed.getParam (pLayStart0 + s) * 0.01f;
+        auto f = [&] (float x) { const float u = juce::jlimit (0.0f, 1.0f, (x - (st - w)) / w); return st <= 0.0f ? 1.0f : u * u * (3.0f - 2.0f * u); };
+        curveT<TStyle> (g, a.reduced (0.0f, 4.0f), f, kStream[s], 1.8f);
+        const float yv = f (in);
+        g.setColour (kStream[s]); g.fillEllipse (a.getX() + a.getWidth() * in - 3.0f, a.getBottom() - 4.0f - (a.getHeight() - 8.0f) * yv - 3.0f, 6.0f, 6.0f);
+    }
+    g.setColour (kText.withAlpha (0.5f + 0.25f * std::sin (t * 5.0f))); g.fillRect (a.getX() + a.getWidth() * in - 0.5f, a.getY(), 1.0f, a.getHeight());
+    g.setColour (kTextDim); g.setFont (mono (8.5f));
+    g.drawText ("0", a.withTrimmedTop (a.getHeight() + 1.0f).withHeight (11.0f), juce::Justification::centredLeft, false);
+    g.drawText ("INTENSITY 100", a.withTrimmedTop (a.getHeight() + 1.0f).withHeight (11.0f), juce::Justification::centredRight, false);
+}
+
+void TemperConsole::drawStack (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace tcon; using namespace sk::game;
+    titleT<TStyle> (g, r, "THE LAYERS NOW");
+    const int nS = kStreamCount[mode()]; const float t = now();
+    const auto a = r.reduced (14.0f, 26.0f).withTrimmedBottom (4.0f);
+    const float rh = a.getHeight() / 4.0f;
+    for (int s = 0; s < 4; ++s)
+    {
+        const auto row = juce::Rectangle<float> (a.getX(), a.getY() + rh * (float) s + 2.0f, a.getWidth(), rh - 5.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.4f)); g.fillRoundedRectangle (row, 3.0f);
+        if (s >= nS) { g.setColour (kTextDim.withAlpha (0.3f)); g.setFont (mono (8.5f)); g.drawText ("-", row, juce::Justification::centred, false); continue; }
+        const float lv = haveView ? view.layer[(size_t) s] : 1.0f;
+        const auto fill = row.withWidth (row.getWidth() * lv);
+        g.setColour (kStream[s].withAlpha (0.35f)); g.fillRoundedRectangle (fill, 3.0f);
+        const float sx = std::fmod (t * 60.0f + 40.0f * (float) s, juce::jmax (1.0f, fill.getWidth()));
+        g.setColour (kStream[s].withAlpha (0.8f)); g.fillRect (fill.getX() + sx, fill.getY() + 2.0f, 3.0f, fill.getHeight() - 4.0f);
+        g.setColour (kText); g.setFont (mono (8.5f));
+        g.drawText (juce::String (kStreamNames[mode()][s]).toUpperCase() + "  " + juce::String (juce::roundToInt (lv * 100.0f)) + "%", row.reduced (6.0f, 0.0f), juce::Justification::centredLeft, false);
     }
 }
 

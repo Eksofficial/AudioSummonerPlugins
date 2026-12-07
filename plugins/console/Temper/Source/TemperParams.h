@@ -26,11 +26,14 @@ namespace tpr
         pDest0,                                                             // page 2: where each stream goes
         pAngle0 = pDest0 + kStreams, pDistance = pAngle0 + kStreams, pRearLvl, pMotion, pMotionRate,
         pOverlap, pShareMs, pBinSmooth, pEdge, pBleed,
+        pMaterial, pMatAmount, pMatSize, pMatDamp, pMatS0, pMatS1, pMatS2, pMatS3,                  // page 3
+        pIntens, pLayStart0, pLayStart1, pLayStart2, pLayStart3, pLayWidth,
         kNumParams
     };
     inline constexpr int streamParam (int s, int field) { return pStream0 + s * kStreamFields + field; }
 
     inline const char* const kModeNames[kNumModes] = { "Transient", "Freq", "Loud", "Harmonic" };
+    inline const char* const kMaterialNames[7] = { "Off", "Wood", "Metal", "Stone", "Flesh", "Glass", "Cloth" };
     inline const char* const kQualityNames[3] = { "Fast", "Normal", "Fine" };
     inline const char* const kDestNames[4] = { "Main Mix", "Out 3-4", "Out 5-6", "Out 7-8" };
     inline const char* const kMotionNames[2] = { "Fixed", "Orbit" };
@@ -94,6 +97,20 @@ namespace tpr
         sk::cont   ("binsmooth", "Frequency Smoothing", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("edge",     "Mask Edge",     kEdgeNames, 1),
         sk::cont   ("bleed",    "Bleed",         0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("material", "Material",      kMaterialNames, 0),
+        sk::cont   ("matAmount", "Material Amount", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("matSize",  "Material Size", 0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont   ("matDamp",  "Material Damping", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont   ("matS0",    "Stream 1 Material", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("matS1",    "Stream 2 Material", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("matS2",    "Stream 3 Material", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("matS3",    "Stream 4 Material", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("intens",   "Intensity",     0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("layS0",    "Stream 1 Comes In At", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("layS1",    "Stream 2 Comes In At", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("layS2",    "Stream 3 Comes In At", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("layS3",    "Stream 4 Comes In At", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("layW",     "Layer Fade Width", 1.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
     };
 #undef TPR_STREAM
 
@@ -133,6 +150,25 @@ namespace tpr
             add ("Soft Mask Blend", { { pEdge, 2 }, { pBinSmooth, 50 }, { pBleed, 20 }, { pShareMs, 40 } });
             add ("Fast Transient Split", { { pMode, mTransient }, { pQuality, 0 }, { pOverlap, 0 }, { pShareMs, 3 } });
             add ("Loud Split Surround", { { pMode, mLoud }, { pAngle0, -90 }, { pAngle0 + 1, 90 }, { pRearLvl, 3 }, { pMotion, 0 } });
+            auto mat = [] (int m, float amt, float size) { return V { { pMaterial, (float) m }, { pMatAmount, amt }, { pMatSize, size } }; };
+            auto join = [] (V a, const V& b) { a.insert (a.end(), b.begin(), b.end()); return a; };
+            add ("Wood Hit",         join ({ { pMode, mTransient }, { pMatS1, 0 } }, mat (1, 80, 45)));
+            add ("Metal Hit",        join ({ { pMode, mTransient }, { pMatS1, 0 } }, mat (2, 85, 35)));
+            add ("Stone Impact",     join ({ { pMode, mTransient }, { pMatS1, 30 } }, mat (3, 80, 25)));
+            add ("Flesh Thud",       join ({ { pMode, mTransient }, { pMatS1, 60 }, g (0, 2.0f) }, mat (4, 90, 20)));
+            add ("Glass Tick",       join ({ { pMode, mTransient }, { pMatS1, 0 } }, mat (5, 90, 70)));
+            add ("Cloth Muffle",     join ({ { pMode, mTransient } }, mat (6, 100, 50)));
+            add ("Small Metal Thing", join ({ { pMode, mTransient }, { pMatS1, 0 } }, mat (2, 90, 85)));
+            add ("Big Metal Door",   join ({ { pMode, mTransient }, { pMatS1, 40 } }, mat (2, 75, 8)));
+            add ("Wood to Metal Body", join ({ { pMode, mTransient }, { pMatS0, 0 } }, mat (2, 70, 30)));
+            add ("Hollow Wood Tones", join ({ { pMode, mHarmonic } }, mat (1, 70, 35)));
+            add ("Bell Harmonics",   join ({ { pMode, mHarmonic } }, mat (5, 85, 55)));
+            add ("Intensity: Hit First", { { pMode, mTransient }, { pIntens, 30 }, { pLayStart1, 40 } });
+            add ("Intensity: Three Layers", { { pMode, mLoud }, { pIntens, 50 }, { pLayStart1, 30 }, { pLayStart2, 65 }, { pLayWidth, 30 } });
+            add ("Intensity: Four Layers", { { pMode, mFreq }, { pIntens, 55 }, { pLayStart1, 25 }, { pLayStart2, 50 }, { pLayStart3, 75 }, { pLayWidth, 20 } });
+            add ("Intensity: Tones Late", { { pMode, mTransient }, { pIntens, 100 }, { pLayStart1, 70 } });
+            add ("Light Footstep",   join ({ { pMode, mTransient }, { pIntens, 25 }, { pLayStart1, 50 }, { pMatS1, 0 } }, mat (3, 55, 35)));
+            add ("Heavy Footstep",   join ({ { pMode, mTransient }, { pIntens, 90 }, { pLayStart1, 50 }, { pMatS1, 60 } }, mat (3, 70, 20)));
             return ps;
         }();
         return p;
@@ -142,6 +178,14 @@ namespace tpr
     {
         switch (i)
         {
+            case pMaterial: return "What the sound seems to be made of. Each stream is shaped so it rings at the modes of a piece of wood, metal, stone, flesh, glass or cloth (a spectral shaping: it colours what is there, it does not add a ring).";
+            case pMatAmount: return "How much of the material is applied. 0 is off (the sound is unchanged).";
+            case pMatSize:  return "How big the object is: low is large and deep, high is small and bright.";
+            case pMatDamp:  return "How damped it is: low rings with sharp peaks, high is dull and broad.";
+            case pMatS0: case pMatS1: case pMatS2: case pMatS3: return "How much of the material this stream gets (100 is all of it).";
+            case pIntens:   return "How heavy the event is, from 0 to 100. Streams come in as it rises, each at the point set below. 100 plays every stream (the default).";
+            case pLayStart0: case pLayStart1: case pLayStart2: case pLayStart3: return "The Intensity at which this stream starts to come in. 0 keeps it always on.";
+            case pLayWidth: return "How wide the fade-in of each stream is.";
             case pMode:     return "How the sound is taken apart. Transient: hits against tones. Freq: the spectrum dealt out to four streams, like a bank of filters. Loud: the loud, middle and quiet parts of the spectrum. Harmonic: the odd harmonics, the even harmonics and everything that is not a harmonic. The streams always add back to the input.";
             case pQuality:  return "How finely the spectrum is cut: Fast is 21 ms of delay, Normal 43 ms, Fine 85 ms (finer sounds cleaner on low, steady notes). The delay is reported to the host.";
             case pTrTilt:   return "Transient Split: tips the balance. Up calls more of the sound a hit, down leaves more as tone.";

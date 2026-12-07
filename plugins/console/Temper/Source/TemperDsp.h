@@ -39,6 +39,9 @@ namespace tpr
             std::array<std::array<float, kDisp>, kStreams> share {};    // how much of each band is in each stream
             std::array<float, kStreams> stream {};                      // 0..1: how loud each stream is now
             float f0 = 0.0f;                                            // the fundamental found (Harmonic), 0 when none
+            std::array<std::array<float, kDisp>, kStreams> matDb {};     // the material's shaping of each stream across the display bands (dB)
+            std::array<float, kStreams> layer {};                         // how far each stream is in at the Intensity now (0..1)
+            float intens = 1.0f;
             int mode = 0, frames = 0;
             bool armed = false, recording = false;
             int captures = 0, memVersion = 0;
@@ -107,6 +110,7 @@ namespace tpr
             shareMs = prm[pShareMs]; binSm = prm[pBinSmooth] * 0.01; bleed = prm[pBleed] * 0.01; { const int e = std::clamp ((int) std::lround (prm[pEdge]), 0, 2); edgeP = e == 0 ? 3.0 : (e == 2 ? 0.5 : 1.0); }
             motion = std::clamp ((int) std::lround (prm[pMotion]), 0, 1); motionRate = 0.02 + 0.5 * prm[pMotionRate] * 0.01; distance = prm[pDistance] * 0.01; rearLin = sk::dbToLin (prm[pRearLvl]);
             derive();
+            buildGains();
         }
 
         //======================================================================
@@ -158,6 +162,16 @@ namespace tpr
             vw = view;
             vw.mode = mode; vw.slots = outSlots; vw.motionAngle = (float) motionAng; vw.armed = capture.armed; vw.recording = capture.recording;
             vw.captures = capture.captures; vw.memVersion = memVersion;
+            {
+                const int mat = std::clamp ((int) std::lround (prm[pMaterial]), 0, 6); const double amount = prm[pMatAmount] * 0.01;
+                for (int s = 0; s < kStreams; ++s)
+                {
+                    vw.layer[(size_t) s] = (float) layerMul[(size_t) s];
+                    for (int b = 0; b < kDisp; ++b)
+                        vw.matDb[(size_t) s][(size_t) b] = mat > 0 ? (float) (amount * prm[(size_t) (pMatS0 + s)] * 0.01 * matResp (mat, prm[pMatSize] * 0.01, prm[pMatDamp] * 0.01, std::sqrt (dispLo[(size_t) b] * dispHi[(size_t) b]))) : 0.0f;
+                }
+                vw.intens = (float) (prm[pIntens] * 0.01);
+            }
             vw.inLevel = (float) std::min (1.0, viewIn * 1.5); vw.outLevel = (float) std::min (1.0, viewOut * 1.5);
         }
 
@@ -216,6 +230,8 @@ namespace tpr
             const double binHz = sr / N;
             for (int k = 1; k <= K; ++k) pos[(size_t) k] = std::clamp (std::log2 (std::max (k * binHz, 20.0) / 20.0) / std::log2 (20000.0 / 20.0), 0.0, 1.0);
             for (int b = 0; b < kDisp; ++b) { dispLo[(size_t) b] = 40.0 * std::pow (16000.0 / 40.0, (double) b / kDisp); dispHi[(size_t) b] = 40.0 * std::pow (16000.0 / 40.0, (double) (b + 1) / kDisp); }
+            for (auto& v : sg) v.assign ((size_t) K + 1, 1.0);
+            gActive = false; buildGains();
             first = true; tIdx = 0;
         }
 
@@ -265,6 +281,46 @@ namespace tpr
                     if (c2 >= outSlots) continue;
                     pa[(size_t) s][c1] = g * (pan > 0.0 ? 1.0 - pan : 1.0); pb[(size_t) s][c2] = g * (pan < 0.0 ? 1.0 + pan : 1.0);
                 }
+            }
+        }
+
+
+        //---- the material and the Intensity layers (page 3) ----------------------
+        // what a material does to a spectrum, in dB at full amount: peaks where a piece of that material rings (modes in the ratios of a bar, a plate, a block...), and dull highs
+        static double matResp (int mat, double size01, double damp01, double f)
+        {
+            if (mat <= 0 || mat > 6) return 0.0;
+            static const int cnt[7] = { 0, 5, 6, 5, 3, 5, 1 };
+            static const double ratio[7][6] = { { 0 }, { 1, 2.4, 4.1, 6.3, 8.9, 0 }, { 1, 2.76, 5.4, 8.93, 13.34, 18.64 }, { 1, 1.9, 3.1, 4.7, 6.8, 0 }, { 1, 1.6, 2.5, 0, 0, 0 }, { 1, 2.32, 4.25, 6.63, 9.38, 0 }, { 1, 0, 0, 0, 0, 0 } };
+            static const double amp[7][6] = { { 0 }, { 1, 0.7, 0.5, 0.3, 0.2, 0 }, { 1, 0.8, 0.7, 0.5, 0.4, 0.3 }, { 1, 0.5, 0.4, 0.3, 0.2, 0 }, { 1, 0.6, 0.2, 0, 0, 0 }, { 1, 0.9, 0.8, 0.6, 0.4, 0 }, { 1, 0, 0, 0, 0, 0 } };
+            static const double q0[7] = { 0, 8, 40, 5, 2, 60, 1 };
+            const double f0 = 80.0 * std::pow (15.0, size01), q = q0[mat] * (1.6 - 1.4 * damp01);
+            double R = 0.0;
+            for (int i = 0; i < cnt[mat]; ++i) { const double fi = f0 * ratio[mat][i], bw = fi / (2.0 * q), d = (f - fi) / bw; R += amp[mat][i] / (1.0 + d * d); }
+            double db = 16.0 * (std::min (R, 1.2) - 0.35);
+            if (mat == 4) db -= 6.0 * std::max (0.0, std::log2 (f / 1500.0));
+            if (mat == 6) db = -10.0 * std::max (0.0, std::log2 (f / 800.0)) + 3.0 * std::min (R, 1.0);
+            return std::clamp (db, -30.0, 14.0);
+        }
+        double layerFor (int s) const
+        {
+            const double st = prm[(size_t) (pLayStart0 + s)] * 0.01, w = std::max (0.01, (double) prm[pLayWidth] * 0.01), I = prm[pIntens] * 0.01;
+            return st <= 0.0 ? 1.0 : ss ((I - (st - w)) / w);
+        }
+        void buildGains()
+        {
+            const int mat = std::clamp ((int) std::lround (prm[pMaterial]), 0, 6);
+            const double amount = prm[pMatAmount] * 0.01, size = prm[pMatSize] * 0.01, damp = prm[pMatDamp] * 0.01, binHz = sr / N;
+            bool any = false;
+            for (int s = 0; s < kStreams; ++s) { layerMul[(size_t) s] = layerFor (s); if (layerMul[(size_t) s] != 1.0) any = true; }
+            const bool matOn = mat > 0 && amount > 0.0;
+            gActive = any || matOn;
+            if (! gActive) return;
+            for (int s = 0; s < kStreams; ++s)
+            {
+                auto& v = sg[(size_t) s]; if ((int) v.size() != K + 1) v.assign ((size_t) K + 1, 1.0);
+                const double a = amount * prm[(size_t) (pMatS0 + s)] * 0.01;
+                for (int k = 0; k <= K; ++k) v[(size_t) k] = layerMul[(size_t) s] * (matOn && a > 0.0 ? sk::dbToLin (a * matResp (mat, size, damp, std::max (1.0, k * binHz))) : 1.0);
             }
         }
 
@@ -322,9 +378,9 @@ namespace tpr
                 double a = 0.0, b = 0.0;
                 for (int s = 0; s < nS; ++s) { double w = wts[(size_t) s][(size_t) k] * inv;
                     if (snapShares) prevW[(size_t) s][(size_t) k] = w; else { w = prevW[(size_t) s][(size_t) k] + (w - prevW[(size_t) s][(size_t) k]) * shareA; prevW[(size_t) s][(size_t) k] = w; }   // a little smoothing over time (the shares still add to 1)
-                    wts[(size_t) s][(size_t) k] = w; a += w * sl[(size_t) s]; b += w * sr2[(size_t) s]; }
+                    wts[(size_t) s][(size_t) k] = w; const double G = gActive ? sg[(size_t) s][(size_t) k] : 1.0; a += (w * G) * sl[(size_t) s]; b += (w * G) * sr2[(size_t) s]; }
                 gl[(size_t) k] = a; gr[(size_t) k] = b;
-                if (outSlots > 2) for (int c = 0; c < 8; ++c) { double ga = 0.0, gb = 0.0; for (int s = 0; s < nS; ++s) { ga += wts[(size_t) s][(size_t) k] * pa[(size_t) s][c]; gb += wts[(size_t) s][(size_t) k] * pb[(size_t) s][c]; } gaX[(size_t) c][(size_t) k] = ga; gbX[(size_t) c][(size_t) k] = gb; }
+                if (outSlots > 2) for (int c = 0; c < 8; ++c) { double ga = 0.0, gb = 0.0; for (int s = 0; s < nS; ++s) { ga += wts[(size_t) s][(size_t) k] * (gActive ? sg[(size_t) s][(size_t) k] : 1.0) * pa[(size_t) s][c]; gb += wts[(size_t) s][(size_t) k] * (gActive ? sg[(size_t) s][(size_t) k] : 1.0) * pb[(size_t) s][c]; } gaX[(size_t) c][(size_t) k] = ga; gbX[(size_t) c][(size_t) k] = gb; }
             }
             if (outSlots > 2) { applySurround(); first = false; snapShares = false; updateView (nS, binHz); return; }
             // apply, one inverse FFT for both channels
@@ -556,6 +612,7 @@ namespace tpr
         std::array<std::vector<double>, kStreams> wts;
         std::array<double, kStreams> sl {}, sr2 {};
         std::array<double, kDisp> dispLo {}, dispHi {};
+        std::array<std::vector<double>, kStreams> sg; std::array<double, kStreams> layerMul { 1, 1, 1, 1 }; bool gActive = false;
         double mix = 1.0, tOut = 1.0, outG = 1.0, cOut = 0.99, spinPh = 0.0, f0s = 0.0, peakLv = -100.0, viewIn = 0.0, viewOut = 0.0;
         float viewF0 = 0.0f;
         std::array<double, kStreams> viewStream {};

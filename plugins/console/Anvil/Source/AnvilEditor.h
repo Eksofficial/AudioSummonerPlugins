@@ -2,7 +2,7 @@
 
 #include "AnvilProcessor.h"
 #include "SkConsole.h"
-#include "SkGame.h"
+#include "SkGameKit.h"
 
 // Anvil's window: a scope of what every band is doing (the gain each band has now as a line, the hit it is in as a glow), four columns of dials (Attack,
 // Sustain, Drive, Level) with a small meter each, and the crossovers. Page 2: each band's saturator, solo, mute and depth; the followers; where the

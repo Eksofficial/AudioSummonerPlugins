@@ -2,7 +2,7 @@
 
 #include "FrayProcessor.h"
 #include "SkConsole.h"
-#include "SkGame.h"
+#include "SkGameKit.h"
 
 // Fray's window: the transfer curve of each band and the tremolo's level over time (top), the drive panel (a mode and a drive for each of three bands, Tone,
 // Mix, Output), the tremolo panel, Damage and Seed, and a bottom screen with how hard each band plays and the tremolo level at each speaker. Page 2: the two

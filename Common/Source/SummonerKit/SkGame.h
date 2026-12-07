@@ -1,8 +1,10 @@
 #pragma once
 // Pieces shared by the third ("GAME") page of the consoles: the 7.1 output meters, an animated clock and
-// small drawing helpers for the graphs. Header only; needs SkConsole.h (colours, mono()).
-#include "SkConsole.h"
+// small drawing helpers for the graphs. Header only, no dependence on a console: the drawing functions are templates on a Style (lit(), text(), dim(), font (size))
+// which each window supplies (SkGameKit.h has the one for the kit's Console and wrappers that use it).
+#include <juce_gui_basics/juce_gui_basics.h>
 #include <cmath>
+#include <functional>
 
 namespace sk::game
 {
@@ -29,11 +31,12 @@ namespace sk::game
     inline float dbPos (float lin) { return juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (lin, -80.0f) + 60.0f) / 60.0f); }
 
     // 8 vertical bars with labels. Absent speakers are drawn dim.
-    inline void drawMeters (juce::Graphics& g, juce::Rectangle<float> r, const MeterState& m)
+    template <class S>
+    inline void drawMetersT (juce::Graphics& g, juce::Rectangle<float> r, const MeterState& m)
     {
-        using namespace sk::con;
+        const auto kLit = S::lit(), kText = S::text(), kTextDim = S::dim();
         static const char* nm[8] = { "L", "R", "C", "LFE", "Ls", "Rs", "Lsr", "Rsr" };
-        g.setFont (mono (8.5f));
+        g.setFont (S::font (8.5f));
         const float w = r.getWidth() / 8.0f, top = r.getY() + 4.0f, bot = r.getBottom() - 16.0f;
         for (int i = 0; i < 8; ++i)
         {
@@ -56,16 +59,17 @@ namespace sk::game
     }
 
     // a faint grid in a screen
-    inline void grid (juce::Graphics& g, juce::Rectangle<float> r, int nx, int ny)
+    template <class S>
+    inline void gridT (juce::Graphics& g, juce::Rectangle<float> r, int nx, int ny)
     {
-        g.setColour (sk::con::kTextDim.withAlpha (0.18f));
+        g.setColour (S::dim().withAlpha (0.18f));
         for (int i = 1; i < nx; ++i) g.drawVerticalLine ((int) (r.getX() + r.getWidth() * (float) i / (float) nx), r.getY(), r.getBottom());
         for (int i = 1; i < ny; ++i) g.drawHorizontalLine ((int) (r.getY() + r.getHeight() * (float) i / (float) ny), r.getX(), r.getRight());
     }
 
     // y(x) over x in 0..1 drawn as a line in r (y in 0..1, 1 at the top)
-    template <typename F>
-    inline void curve (juce::Graphics& g, juce::Rectangle<float> r, F&& f, juce::Colour c, float thick = 1.6f, int steps = 96)
+    template <class S, typename F>
+    inline void curveT (juce::Graphics& g, juce::Rectangle<float> r, F&& f, juce::Colour c, float thick = 1.6f, int steps = 96)
     {
         juce::Path p;
         for (int i = 0; i <= steps; ++i)
@@ -77,14 +81,16 @@ namespace sk::game
         g.setColour (c); g.strokePath (p, juce::PathStrokeType (thick));
     }
 
-    inline void title (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& t)
+    template <class S>
+    inline void titleT (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& t)
     {
-        g.setColour (sk::con::kText); g.setFont (sk::con::mono (11.0f));
+        g.setColour (S::text()); g.setFont (S::font (11.0f));
         g.drawText (">> " + t, r.withHeight (20.0f).reduced (8.0f, 0.0f), juce::Justification::centredLeft, false);
     }
-    inline void note (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& t, float size = 8.5f)
+    template <class S>
+    inline void noteT (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& t, float size = 8.5f)
     {
-        g.setColour (sk::con::kTextDim); g.setFont (sk::con::mono (size));
+        g.setColour (S::dim()); g.setFont (S::font (size));
         g.drawFittedText (t, r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 6);
     }
 

@@ -6,6 +6,7 @@
 #include "SkRite.h"
 #include "SkRiteSound.h"
 #include "SkHelp.h"
+#include "SkGame.h"
 #include <array>
 #include <functional>
 #include <memory>
@@ -164,14 +165,19 @@ private:
     void setPage (int p);
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
     void drawMasks (juce::Graphics& g, juce::Rectangle<float> r);
-    void reg (juce::Component& c) { pageOf.push_back ({ &c, 1 }); c.setVisible (page == 1); }
+    void drawMaterial (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawLayers (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawStack (juce::Graphics& g, juce::Rectangle<float> r);
+    void reg (juce::Component& c) { pageOf.push_back ({ &c, building }); c.setVisible (page == building); }
+    int building = 1;                                             // the page the next reg() belongs to (1 = extras, 2 = game)
+    sk::game::MeterState meters;
     tcon::Key* xKey (const juce::String& text, juce::Rectangle<int> b, float font, std::function<bool()> on, std::function<void()> click, const juce::String& tip);
     tcon::Key* cycleKey (int param, juce::Rectangle<int> b);
     tcon::Dial* xDial (int param, const juce::String& label, juce::Rectangle<int> b);
     tcon::Screen* xScreen (juce::Rectangle<int> b, std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw);
     struct PageComp { juce::Component* c; int page; };
-    struct ExtraPanel { juce::Rectangle<float> r; };
-    struct ExtraCap { juce::String t; juce::Rectangle<float> r; };
+    struct ExtraPanel { juce::Rectangle<float> r; int pg = 1; };
+    struct ExtraCap { juce::String t; juce::Rectangle<float> r; int pg = 1; };
     std::vector<PageComp> pageOf; std::vector<ExtraPanel> extraPanels; std::vector<ExtraCap> extraCaps;
     std::vector<std::unique_ptr<tcon::Key>> xKeys; std::vector<std::unique_ptr<tcon::Dial>> xDials; std::vector<std::unique_ptr<tcon::Screen>> xScreens;
     std::vector<std::pair<tcon::Key*, int>> cycles; int page = 0; bool startPageDone = false;
