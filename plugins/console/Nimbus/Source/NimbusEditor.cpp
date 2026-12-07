@@ -338,12 +338,105 @@ sk::con::Key* NimbusConsole::cycleKey (int param, juce::Rectangle<int> b)
 void NimbusConsole::tick()
 {
     if (typed.copyView (view)) haveView = true;
+    { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
+    if (haveView) { for (auto* v : { &trCharge, &trLevel, &trOver }) if (v->size() >= 240) v->erase (v->begin()); trCharge.push_back (view.charge); trLevel.push_back (view.outLevel); trOver.push_back (view.overlap); }
+    if (getPage() == 2) repaint();
     for (auto& c : cycles)
     {
         const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));
         const juce::String t = juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String();
         if (c.first->text != t) { c.first->text = t; c.first->repaint(); }
     }
+}
+
+//==============================================================================
+// page 3 (GAME): the charge, the bed
+void NimbusConsole::drawCharge (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "CHARGE");
+    const float t = now(), ch = haveView ? view.charge : 0.0f, fl = haveView ? juce::jlimit (0.0f, 1.0f, view.discharge) : 0.0f;
+    const bool on = haveView && view.chargeOn;
+    const juce::Point<float> c (r.getCentreX(), r.getCentreY() + 10.0f); const float R = std::min (r.getWidth(), r.getHeight() - 24.0f) * 0.42f;
+    const juce::Colour cold (0xff6fc8ff), hot (0xffffd070);
+    const auto col = cold.interpolatedWith (hot, ch);
+    // the ring: a gauge that fills clockwise
+    juce::Path bg, fill; bg.addCentredArc (c.x, c.y, R, R, 0.0f, 0.0f, 6.2831853f, true);
+    g.setColour (juce::Colours::white.withAlpha (0.08f)); g.strokePath (bg, juce::PathStrokeType (10.0f));
+    fill.addCentredArc (c.x, c.y, R, R, 0.0f, 0.0f, 6.2831853f * ch, true);
+    g.setColour (col.withAlpha (on ? 0.9f : 0.2f)); g.strokePath (fill, juce::PathStrokeType (10.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    // sparks that crawl round the full part of the ring and arcs that leap to the centre
+    if (on)
+    {
+        for (int k = 0; k < 5; ++k)
+        {
+            const float a = 6.2831853f * ch * std::fmod (t * (0.3f + 0.1f * (float) k) + (float) k * 0.21f, 1.0f) - 1.5708f;
+            sk::slate::halo (g, { c.x + std::cos (a) * R, c.y + std::sin (a) * R }, 7.0f, col, 0.8f * ch);
+        }
+        juce::Random rnd ((int) (t * 12.0f) * 7 + 3);
+        const int arcs = (int) (ch * 7.0f);
+        for (int k = 0; k < arcs; ++k)
+        {
+            const float a = rnd.nextFloat() * 6.2831853f; juce::Path z; juce::Point<float> p (c.x + std::cos (a) * R * 0.92f, c.y + std::sin (a) * R * 0.92f);
+            z.startNewSubPath (p);
+            for (int s = 1; s <= 5; ++s) { const float u = (float) s / 5.0f; p = { c.x + (p.x - c.x) * (1.0f - u * 0.55f) + (rnd.nextFloat() - 0.5f) * 12.0f, c.y + (p.y - c.y) * (1.0f - u * 0.55f) + (rnd.nextFloat() - 0.5f) * 12.0f }; z.lineTo (p); }
+            g.setColour (col.withAlpha (0.55f * ch)); g.strokePath (z, juce::PathStrokeType (1.2f));
+        }
+    }
+    sk::slate::halo (g, c, R * (0.3f + 0.7f * ch), col, (on ? 0.25f : 0.05f) + 0.4f * ch);
+    // the discharge: a shock ring going out
+    if (fl > 0.02f) { const float e = 1.0f - fl; g.setColour (hot.withAlpha (fl)); g.drawEllipse (c.x - R * (0.5f + 1.2f * e), c.y - R * (0.5f + 1.2f * e), R * (1.0f + 2.4f * e), R * (1.0f + 2.4f * e), 2.0f + 4.0f * fl); }
+    g.setColour (on ? col : kTextDim); g.setFont (mono (20.0f));
+    g.drawText (on ? juce::String (juce::roundToInt (ch * 100.0f)) + "%" : "OFF", juce::Rectangle<float> (c.x - 50.0f, c.y - 14.0f, 100.0f, 28.0f), juce::Justification::centred, false);
+}
+
+void NimbusConsole::drawBed (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "THE GRAINS ARRIVE");
+    const float st = juce::jlimit (0.0f, 1.0f, typed.getParam (pStability) * 0.01f), t = now();
+    const auto a = r.reduced (12.0f, 30.0f).withTrimmedBottom (12.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f); grid (g, a, 6, 3);
+    const juce::Colour cold (0xff6fc8ff);
+    // three rows of grains on a moving timeline: random times at Stability 0, evenly spaced at 100
+    for (int row = 0; row < 3; ++row)
+    {
+        const float y = a.getY() + a.getHeight() * (0.2f + 0.3f * (float) row);
+        g.setColour (kTextDim.withAlpha (0.25f)); g.drawLine (a.getX() + 4.0f, y, a.getRight() - 4.0f, y, 1.0f);
+        for (int k = 0; k < 14; ++k)
+        {
+            juce::Random rnd ((juce::int64) (row * 131 + k * 17 + 5) * 2654435761LL); rnd.nextFloat(); rnd.nextFloat();
+            const float even = (float) k / 14.0f, rand = rnd.nextFloat(), u = std::fmod (even * (1.0f - st) + 0.0f + (rand * (1.0f - st) + even * st) * 0.0f, 1.0f);
+            const float pos = std::fmod ((even * st + rand * (1.0f - st)) + t * 0.12f * (1.0f + (float) row * 0.2f), 1.0f); (void) u;
+            const float x = a.getX() + 6.0f + (a.getWidth() - 12.0f) * pos, sz = 3.5f + 3.0f * (1.0f - st) * rnd.nextFloat();
+            const float edge = std::min (pos, 1.0f - pos) * 8.0f;
+            sk::slate::halo (g, { x, y }, sz + 3.0f, cold, 0.25f * std::min (1.0f, edge));
+            g.setColour (cold.withAlpha (0.8f * std::min (1.0f, edge))); g.fillEllipse (x - sz * 0.5f, y - sz * 0.5f, sz, sz);
+        }
+    }
+    g.setColour (kTextDim); g.setFont (mono (8.5f));
+    g.drawText (st < 0.05f ? "A CLOUD: LUMPY" : (st > 0.8f ? "A BED: EVEN" : "STEADYING"), a.withTrimmedTop (a.getHeight() - 14.0f).withTrimmedLeft (6.0f), juce::Justification::centredLeft, false);
+}
+
+void NimbusConsole::drawTrace (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "THE LAST 8 SECONDS");
+    const auto a = r.reduced (14.0f, 30.0f).withTrimmedBottom (16.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f); grid (g, a, 8, 4);
+    const int n = (int) trCharge.size(); if (n < 2) return;
+    auto xat = [&] (int i) { return a.getRight() - a.getWidth() * (float) (n - 1 - i) / 240.0f; };
+    juce::Path body; body.startNewSubPath (xat (0), a.getBottom());
+    for (int i = 0; i < n; ++i) body.lineTo (xat (i), a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, trLevel[(size_t) i]));
+    body.lineTo (xat (n - 1), a.getBottom()); body.closeSubPath();
+    const juce::Colour cold (0xff6fc8ff), hot (0xffffd070);
+    g.setColour (cold.withAlpha (0.25f)); g.fillPath (body);
+    juce::Path cp, op;
+    for (int i = 0; i < n; ++i) { const float x = xat (i), yc = a.getBottom() - a.getHeight() * trCharge[(size_t) i], yo = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, trOver[(size_t) i] / 10.0f); if (i == 0) { cp.startNewSubPath (x, yc); op.startNewSubPath (x, yo); } else { cp.lineTo (x, yc); op.lineTo (x, yo); } }
+    g.setColour (cold); g.strokePath (op, juce::PathStrokeType (1.4f)); g.setColour (hot); g.strokePath (cp, juce::PathStrokeType (1.8f));
+    g.setFont (mono (8.5f)); g.setColour (hot); g.drawText ("CHARGE", a.withHeight (12.0f).translated (4.0f, 2.0f), juce::Justification::topLeft, false);
+    g.setColour (cold); g.drawText ("GRAIN OVERLAP", a.withHeight (12.0f).translated (64.0f, 2.0f), juce::Justification::topLeft, false);
+    g.setColour (kTextDim); g.drawText ("-8 S", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredLeft, false); g.drawText ("NOW", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredRight, false);
 }
 
 //==============================================================================
@@ -467,5 +560,23 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     screen ({ 466, 508, 150, 170 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRvRoom (g, r); });
     cycleKey (pRvPlace, { 624, 512, 248, 26 });
     dial (pRvWidth, "Width", { 624, 546, 80, 98 }); dial (pRvRear, "Rear", { 708, 546, 80, 98 }); dial (pRvDuck, "Duck", { 792, 546, 80, 98 });
+    key ("GAME >", { 20, 692, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (2); }, "A steady bed, and a charge that builds while there is sound and discharges in a burst.");
+
+    //==========================================================================
+    // PAGE 3: GAME. The charge and the bed
+    beginPage (2);
+    panel ({ 20, 64, 560, 320 }); panel ({ 588, 64, 292, 320 }); panel ({ 20, 392, 560, 292 }); panel ({ 588, 392, 292, 292 });
+    label ("CHARGE", { 34, 69, 200, 14 }); label ("BED", { 602, 69, 200, 14 }); label ("OVER TIME", { 34, 397, 200, 14 }); label ("OUTPUT", { 602, 397, 200, 14 });
+    screen ({ 28, 88, 544, 196 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCharge (g, r); });
+    dial (pChargeTime, "Charge Time", { 28, 290, 100, 90 }); dial (pDischarge, "Discharge", { 132, 290, 100, 90 });
+    toggleKey (pDischargeAuto, "AUTO", { 240, 296, 100, 32 }, 11.0f);
+    key ("FIRE", { 348, 296, 224, 32 }, 13.0f, [] { return false; }, [this] { typed.sendCommand (Dsp::cmdDischarge); }, "Releases the charge now: a burst of grains thrown wide in pitch and place, as big as the charge was.");
+    screen ({ 240, 332, 332, 48 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "It fills while sound plays and leaks when quiet. A game can call Discharge on a hit.", 8.0f); });
+    screen ({ 596, 88, 276, 172 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawBed (g, r); });
+    dial (pStability, "Stability", { 596, 264, 130, 116 });
+    screen ({ 732, 264, 140, 116 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Stability evens out the grains and thickens them: a cloud becomes a steady bed.", 8.0f); });
+    screen ({ 28, 416, 544, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTrace (g, r); });
+    screen ({ 596, 416, 276, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    key ("< EXTRAS", { 20, 692, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     beginPage (0);
 }

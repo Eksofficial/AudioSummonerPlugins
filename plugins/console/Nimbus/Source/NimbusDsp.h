@@ -32,7 +32,7 @@ namespace nmb
     class Dsp
     {
     public:
-        enum Command { cmdNone = 0, cmdFire = 1 };
+        enum Command { cmdNone = 0, cmdFire = 1, cmdDischarge = 2 };
         struct GrainView { float lag = 0.0f, prog = 0.0f, amp = 0.0f, pan = 0.0f, len = 0.0f, ang = 0.0f; bool on = false; };
         struct View
         {
@@ -44,6 +44,7 @@ namespace nmb
             std::array<float, kWave> wave {};
             std::array<float, sk::SpecAnalyser::kCols> spec {};
             float inLevel = 0.0f, outLevel = 0.0f;
+            float charge = 0.0f, discharge = 0.0f, stability = 0.0f; bool chargeOn = false;
         };
 
         //==========================================================================
@@ -77,11 +78,11 @@ namespace nmb
             ppqNow = 0.0; lastStep = -1000000; pendingDelay = -1; rhOrigin = 0.0; spawned = 0; trackedPC = 0;
             countdown = 1.0; drift = 0.0; fbPrev[0] = fbPrev[1] = 0.0; holdL = holdR = 0.0; holdN = 0;
             for (auto& s : sp) s.reset();
-            inPk = outPk = 0.0; tick = 0; fireNow = false; fireView = 0.0f;
+            inPk = outPk = 0.0; tick = 0; fireNow = false; fireView = 0.0f; charge = 0.0; dischargeLeft = 0; dischargeCd = 0; dischargeReq = false; dischView = 0.0f; dischargeActive = false; dischargeSpread = 0.0;
         }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
-        void command (int c) { if (c == cmdFire) fireNow = true; }
+        void command (int c) { if (c == cmdFire) fireNow = true; else if (c == cmdDischarge) dischargeReq = true; }
         void setTransport (double bpm, double ppq, bool playing)
         {
             if (bpm > 20.0 && bpm < 400.0) bpmHost = bpm;
@@ -97,6 +98,7 @@ namespace nmb
             std::memcpy (last, v, sizeof last); cached = true;
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = v[i];
             mode = std::clamp ((int) (v[pMode] + 0.5f), 0, 3);
+            stability = v[pStability] * 0.01; chargeTime = v[pChargeTime]; dischAmt = v[pDischarge] * 0.01; dischAuto = v[pDischargeAuto] > 0.5f;
             position = v[pPosition] * 0.01; size = v[pSize] * 0.01; pitch = v[pPitch]; density = v[pDensity] * 0.01; texture = v[pTexture] * 0.01;
             scatter = v[pScatter] * 0.01; jitter = v[pJitter] * 0.01; reverseP = v[pReverse] * 0.01; quant = std::clamp ((int) (v[pQuant] + 0.5f), 0, 6);
             spread = v[pSpread] * 0.01; inG = sk::dbToLin (v[pGain]); feedback = v[pFeedback] * 0.01; mix = v[pMix] * 0.01;
@@ -132,7 +134,7 @@ namespace nmb
             v.availSec = (float) (av / sr); v.bufSec = (float) (bufLen / sr);
             v.headFrac = av > 1.0 ? (float) std::clamp (headLagNow / av, 0.0, 1.0) : 0.0f;
             v.overlap = (float) overlapNow; v.fire = fireView; v.motionAngle = (float) motionAng; v.env = (float) std::min (1.0, env * 2.0); v.mod1 = (float) modV1; v.mod2 = (float) modV2; v.walk = (float) walkV;
-            v.step = curStep; v.steps = rhSteps; v.pulses = rhPulses; v.rotate = rhRot; v.gate = gateOpen;
+            v.charge = (float) charge; v.discharge = dischView; v.stability = (float) stability; v.chargeOn = chargeTime > 0.0f; v.step = curStep; v.steps = rhSteps; v.pulses = rhPulses; v.rotate = rhRot; v.gate = gateOpen;
             for (int i = 0; i < 32; ++i) v.pattern[i] = i < rhSteps && rhPulses > 0 && ((((i + rhRot) % rhSteps) * rhPulses) % rhSteps) < rhPulses;
             for (int i = 0; i < kMaxGrains; ++i)
             {
@@ -197,6 +199,20 @@ namespace nmb
             const double mono = 0.5 * (inL + inR);
             // ---- the input's level (the follower), its pitch, the motion of the room, the modulators
             { const double l = std::abs (mono); env = l > env ? folAtk * env + (1.0 - folAtk) * l : folRel * env + (1.0 - folRel) * l; }
+            // ---- Charge: fills while there is sound, leaks when quiet; released in a burst by FIRE or when full
+            if (chargeTime > 0.0f)
+            {
+                const double dt = 1.0 / sr;
+                if (env > 0.03) charge += dt / (double) chargeTime; else charge -= dt / ((double) chargeTime * 3.0);
+                charge = std::clamp (charge, 0.0, 1.0);
+                if ((charge >= 1.0 && dischAuto) || (dischargeReq && charge > 0.02))
+                {
+                    dischargeLeft = 6 + (int) (charge * dischAmt * 30.0); dischargeSpread = 3.0 + dischAmt * charge * 12.0; dischargeCd = 0; dischView = 1.0f; charge = 0.0;
+                }
+                dischargeReq = false;
+            }
+            else { charge = 0.0; dischargeReq = false; }
+            dischView *= 0.9997f;
             duckEnv += (std::abs (mono) - duckEnv) * (std::abs (mono) > duckEnv ? 0.01 : 0.0006);
             if (followPitch > 0.0) { yin.push (mono); if ((tick & 255) == 0 && yin.voiced && yin.conf > 0.6 && yin.f0 > 30.0) { const int pc = ((int) std::lround (12.0 * std::log2 (yin.f0 / 261.6255653)) % 12 + 12) % 12; trackedPC = pc; } }
             if ((modTick++ & 31) == 0) modUpdate();
@@ -325,7 +341,8 @@ namespace nmb
             Grain& g = grains[(size_t) ix];
             // pitch: Pitch, a random jitter, then either a note of the chord (built over the input's pitch) or the scale
             double semis = pitch;
-            if (jitter > 0.0) semis += rng.bip() * jitter * 12.0;
+            if (jitter > 0.0) semis += rng.bip() * jitter * (1.0 - 0.9 * stability) * 12.0;
+            if (dischargeActive) semis += rng.bip() * dischargeSpread;
             if (chord > 0)
             {
                 static const int iv[8][4] = { { 0 }, { 0, 4, 7, 7 }, { 0, 3, 7, 7 }, { 0, 7, 12, 7 }, { 0, 5, 7, 7 }, { 0, 4, 7, 11 }, { 0, 3, 7, 10 }, { 0, 3, 6, 6 } };
@@ -337,7 +354,7 @@ namespace nmb
             semis = std::clamp (semis, -36.0, 36.0);
             const double ratio = std::pow (2.0, semis / 12.0);
             const bool rev = reverseP > 0.0 && rng.uni() < reverseP;
-            if (scatter > 0.0 && ! forceRegular) p = std::clamp (p + rng.bip() * scatter * 0.5, 0.0, 1.0);
+            { const double sc = dischargeActive ? 1.0 : scatter * (1.0 - 0.8 * stability); if (sc > 0.0 && ! forceRegular) p = std::clamp (p + rng.bip() * sc * 0.5, 0.0, 1.0); }
             const double regionLen = (double) len * ratio;
             const double lag = lagOverride >= 0.0 ? lagOverride : lagFor (p, regionLen, ratio, rev, len);
             g.on = true; g.age = 0; g.len = std::max (16, len);
@@ -374,7 +391,7 @@ namespace nmb
                     g.fk = std::exp (-6.283185307179586 * std::min (f, sr * 0.45) / sr);
                 }
             }
-            g.amp = ampFor (overlapNow);
+            g.amp = ampFor (overlapNow); if (dischargeActive) g.amp *= 1.4;
         }
         static double ampFor (double ovl) { return 1.0 / std::sqrt (std::max (1.0, ovl * 0.5)); }
 
@@ -429,6 +446,7 @@ namespace nmb
             const int len = (int) std::max (32.0, sizeSamples());
             double p = position;
             // a burst of grains for a hit
+            if (dischargeLeft > 0 && --dischargeCd <= 0) { dischargeActive = true; spawn (p, len, -1.0, false); dischargeActive = false; --dischargeLeft; dischargeCd = (int) (0.006 * sr); fireView = 1.0f; }
             if (burstLeft > 0 && --burstCd <= 0) { spawn (p, len, -1.0, false); --burstLeft; burstCd = (int) (0.012 * sr); fireView = 1.0f; }
             if (mode == 1)
             {
@@ -473,7 +491,9 @@ namespace nmb
             }
             else
             {
-                const double ovl = 0.12 + 8.0 * density * density;
+                double ovl = 0.12 + 8.0 * density * density;
+                if (stability > 0.0) ovl += 2.5 * stability;
+                if (chargeTime > 0.0f) ovl *= 1.0 + 1.5 * charge;
                 overlapNow = ovl;
                 headLagNow = p * av;
                 if (rhMode != 0)
@@ -500,7 +520,7 @@ namespace nmb
                     {
                         if (gateOpen) spawn (p, len, -1.0, false);
                         const double mean = std::clamp ((double) len / ovl, 8.0, 4.0 * sr);
-                        const double randomness = std::clamp ((0.55 - density) * 2.0, 0.0, 1.0);
+                        const double randomness = std::clamp ((0.55 - density) * 2.0, 0.0, 1.0) * (1.0 - stability);
                         const double e = -std::log (std::max (1.0e-4, rng.uni()));
                         countdown += mean * ((1.0 - randomness) + randomness * e);
                     }
@@ -688,5 +708,6 @@ namespace nmb
         double position = 0.4, size = 0.45, pitch = 0.0, density = 0.55, texture = 0.3, scatter = 0.15, jitter = 0.0, reverseP = 0.0, spread = 0.5, inG = 1.0,
                feedback = 0.0, mix = 0.5, rev = 0.25, preSamples = 0.0, outG = 1.0;
         double inPk = 0.0, outPk = 0.0; float fireView = 0.0f;
+        double stability = 0.0, charge = 0.0, dischargeSpread = 0.0; float chargeTime = 0.0f, dischAmt = 0.6f, dischView = 0.0f; bool dischAuto = true, dischargeReq = false, dischargeActive = false; int dischargeLeft = 0, dischargeCd = 0;
     };
 }

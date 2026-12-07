@@ -49,6 +49,8 @@ namespace nmb
         pRvWidth, pRvRear, pRvDuck, pRvPlace,
         // tempo: the song's beats set the time, and Freeze can wait for the beat
         pSync, pNote, pFreezeQ, pFold,
+        // page 3 (GAME): a steady bed, and a charge that discharges in a burst
+        pStability, pChargeTime, pDischarge, pDischargeAuto,
         kNumParams
     };
 
@@ -118,6 +120,10 @@ namespace nmb
         sk::choice ("note",     "Sync Note",    kNoteNames, 1),
         sk::choice ("freezeq",  "Freeze On",    kFreezeQNames, 0),
         sk::toggle ("fold",     "Fold the Room In", false),
+        sk::cont   ("stability", "Stability",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("chargetime", "Charge Time", 0.0f, 20.0f, 0.1f, 0.0f, 1, "s"),
+        sk::cont   ("discharge", "Discharge",   0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::toggle ("dischargeauto", "Auto Discharge", true),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -167,6 +173,9 @@ namespace nmb
             { "Bar Freeze",        { { pMode, 0 }, { pFreezeQ, 2 }, { pSize, 60 }, { pDensity, 85 }, { pSpread, 100 }, { pMix, 80 }, { pReverb, 45 } } },
             { "Beat Loop Cloud",   { { pMode, 2 }, { pSync, 1 }, { pNote, 3 }, { pFreeze, 1 }, { pFreezeQ, 1 }, { pSpread, 60 }, { pMix, 100 } } },
             { "Whole Room Cloud",  { { pFold, 1 }, { pSize, 50 }, { pDensity, 75 }, { pSpread, 100 }, { pMotion, 1 }, { pMotionRate, 20 }, { pMix, 60 }, { pReverb, 40 } } },
+            { "Steady Bed",        { { pStability, 100 }, { pDensity, 60 }, { pSize, 55 }, { pTexture, 10 }, { pScatter, 35 }, { pSpread, 100 }, { pMix, 70 }, { pReverb, 45 } } },
+            { "Charged Cloud",     { { pChargeTime, 3 }, { pDischarge, 80 }, { pDensity, 45 }, { pSize, 25 }, { pSpread, 100 }, { pMix, 60 }, { pReverb, 35 } } },
+            { "Hit Burst",         { { pChargeTime, 1.5f }, { pDischarge, 100 }, { pDischargeAuto, 0 }, { pDensity, 25 }, { pSize, 12 }, { pScatter, 60 }, { pJitter, 40 }, { pSpread, 100 }, { pMix, 65 }, { pReverb, 30 } } },
         };
         return p;
     }
@@ -231,6 +240,10 @@ namespace nmb
             case pSync:      return "Sets the time from the song's tempo: in Looping Delay the delay time (and the loop when frozen) is the note value; in the other modes the grain Size is the note value. Position and Size then do not set that time.";
             case pNote:      return "The note value for Tempo Sync.";
             case pFreezeQ:   return "When Freeze (and its release) takes hold: Now, or waiting for the next beat or bar of the song, so a frozen loop starts in time.";
+            case pStability: return "Turns the cloud into a steady bed: the grains arrive evenly, scatter and pitch jitter calm down and the overlap thickens, so it hums without lumps. 0 is the normal cloud.";
+            case pChargeTime: return "Turns Charge on: how many seconds of sound it takes to fill the charge (0 is off). The cloud thickens as it fills. Quiet lets it leak away slowly.";
+            case pDischarge: return "How big the burst is when the charge is released: more grains, thrown wider in pitch and place, scaled by how full the charge was.";
+            case pDischargeAuto: return "Releases the charge by itself when it is full. Off: only the FIRE key (or a game) releases it.";
             case pFold:      return "On a 5.1 or 7.1 track, also feeds the centre and the surround channels into the cloud (the front pair only, when off).";
             default:        return "";
         }

@@ -2812,3 +2812,4 @@ Found by a sanitizer fuzz of every cantrip (engine, state and editor) and a read
 Every plugin starts at:
 
 - **1.0.0** (2026-10-27): first versioned build, Windows. Not yet auditioned in a DAW.
+- Nimbus 1.5.0: a third GAME page, with Stability (the grains arrive evenly and thicker: a cloud becomes a steady bed), Charge (fills while there is sound, leaks when quiet; Charge Time, Discharge size, Auto) and a Discharge burst by FIRE or a game (a burst of grains thrown wide in pitch and place). The page shows the charge ring with sparks and a shock ring, the grains arriving, an 8-second trace and 7.1 meters. 3 presets added (46). With Charge Time 0 and Stability 0 the old 43 presets are bit for bit unchanged (`tests/t_game.cpp`, 9 checks, older tests pass). Not done: a seamless loop render of the bed. Window drawn on Linux in both skins; not heard, not built for a DAW.

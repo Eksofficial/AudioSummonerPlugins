@@ -1,7 +1,7 @@
 #pragma once
 
 #include "NimbusProcessor.h"
-#include "SkConsole.h"
+#include "SkGameKit.h"
 
 // Nimbus's window: the buffer as a picture (oldest sound on the left, newest on the right) with every grain drawn where it is reading and the scan
 // marker for Position (drag across it: left and right is Position, up and down is Size), the status screen, the four modes, the cloud's dials,
@@ -26,6 +26,12 @@ private:
     void drawFollow (juce::Graphics& g, juce::Rectangle<float> r);
     void drawChord (juce::Graphics& g, juce::Rectangle<float> r);
     void drawRvRoom (juce::Graphics& g, juce::Rectangle<float> r);
+    // page 3 (GAME): the charge, the bed
+    void drawCharge (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawBed (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawTrace (juce::Graphics& g, juce::Rectangle<float> r);
+    sk::game::MeterState meters;
+    std::vector<float> trCharge, trLevel, trOver;
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);              // a key showing a choice; a click goes to the next one
     static juce::Rectangle<float> areaOf (juce::Rectangle<float> r) { return { r.getX() + 14.0f, r.getY() + 40.0f, r.getWidth() - 28.0f, r.getHeight() - 40.0f - 30.0f }; }
     int mode() const;
