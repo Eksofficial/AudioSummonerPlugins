@@ -5,7 +5,7 @@
 
 struct LeylineTraits
 {
-    using Dsp  = lyl::Dsp;
+    using Dsp  = lyl::Multi;   // surround: the front pair levels, every pair gets its gain
     using View = lyl::Dsp::View;
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kNumParams = lyl::kNumParams;

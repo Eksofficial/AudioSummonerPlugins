@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | SirLongbody | 1.10.3 |
 | Legion | 3.8.0 | Corruption | 1.12.0 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.14.10 | Ono | 1.10.3 |
+| Liturgy | 1.16.0 | Ono | 1.10.3 |
 | Harbinger | 1.21.0 | Grindstone | 1.12.0 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.13.0 |
@@ -55,18 +55,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.12.3 |
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
-| | | Conflux | 1.20.0 |
+| | | Conflux | 1.21.0 |
 | | | Vessel | 2.2.0 |
 | | | Exorcist | 1.7.12 |
 | | | Herald | 1.5.12 |
 | | | Coven | 1.8.12 |
 | | | Masquerade | 1.11.12 |
-| | | Aether | 1.10.4 |
+| | | Aether | 1.12.0 |
 | | | Reaver | 1.11.12 |
 | | | Revenant | 1.9.3 |
 | | | Slumber | 0.14.12 |
 | | | Canopy | 1.13.0 |
-| | | Leyline | 1.4.3 |
+| | | Leyline | 1.6.0 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
@@ -81,7 +81,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Puppeteer | 1.7.12 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 2.0.0 |
+| | | Cataclysm | 2.2.0 |
 | | | Orbit | 1.1.13 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.0.0 |
@@ -101,7 +101,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Apothecary | 1.6.1 | | |
 | Masonry | 1.16.1 | | |
 | Hollow | 1.15.1 | | |
-| Pan71 | 1.10.0 | Sieve | 1.10.3 |
+| Pan71 | 1.10.0 | Sieve | 1.12.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.4.2 | | |
 
@@ -128,6 +128,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Summoner Link rings on the console dials: Temper 2.11.1, Prism 2.9.1, Vane 1.5.1, Chantry 1.8.1, Reckoner 1.7.1, Nimbus 1.2.1, Anvil 1.0.2 (2026-12-02)
 - A dial that Puppeteer is moving now shows a mint arc round it from its setting to where Puppeteer takes it, with a dot at the end (the same idea as the kit knobs and sliders, `sk::ui::drawLinkArc` in `SkUI.h`; the dial itself still shows the setting, not the modulated value). Only on a linked plugin, nothing drawn at 0. Checked on Linux by forcing an offset (Reckoner); the live offset from Puppeteer was not run.
+
+### Surround (5.1 / 7.1) on Aether 1.12.0, Cataclysm 2.2.0, Leyline 1.6.0, Liturgy 1.16.0, Sieve 1.12.0 and Conflux 1.21.0 (2026-12-07; offline tests pass; the six processors compiled with JUCE 8.0.6 and run on a synthetic 5.1 and 7.1 input through `tools/screenshots` `multitest`; the windows drawn on Linux; not built for a DAW, not run on a real surround track, not heard)
+- These engines were stereo only: on a 5.1 or 7.1 track the kit folded every channel to L and R and only the front pair came out, the rest silent. New `sk::PairMulti<Dsp>` (`SkPairMulti.h`, opt-in, one line in the Traits) runs one engine per channel pair in kit order, (L R) (C) (LFE) (Ls Rs) (Lsr Rsr), with the same parameters, transport and events; the window, the meters and the Link signals follow the front pair. Mono and stereo run the front engine alone and are bit for bit what they were (tested against the bare engine). A pair's random choices use its own seed (`PairMulti::seedFor`).
+- **Aether:** the LFE passes through untouched, delayed by the pitch engine's latency (a pitch tracker has nothing to do on a sub channel; pitching a track down leaves the sub where it was). The other pairs each have their own tracker.
+- **Leyline:** its own wrapper (`lyl::Multi`): the front pair's leveler hears every channel except the LFE (a mono centre counts once) and sets one gain, and every other pair, the LFE included, is delayed by the same look-ahead and gets that gain, so the balance of the mix is kept. Per-pair levelling would have pumped the centre and the music apart. With only L and R playing it is the bare engine.
+- **Cataclysm, Liturgy, Sieve, Conflux:** one engine per pair, the LFE too. Liturgy's own 5.1 / 7.1 placement is not used (every pair runs in stereo; its binaural switch still works on a stereo output). A centre or LFE slot is a mono engine: its left output only (Conflux and Liturgy effects that widen a mono signal give one channel there).
+- Tests (`tests/t_multi.cpp` in each, `Common/tests/SkPairMultiCheck.h`): in 1, 2, 6 and 8 channels every pair is bit for bit its own bare engine, unused slots are 0, every sample is finite, over the defaults and six presets. Leyline's own test checks stereo and mono against the bare engine, one gain across the pairs, and the front pair with the rest silent. CPU of 7.1 on this machine, one core, 48 kHz: Aether 3 %, Cataclysm 6 %, Leyline 2 %, Liturgy 26 %, Sieve 5 %, Conflux 15 %. The older tests of each plugin still pass.
+- Not done: a link between the pairs (one analysis shared) for Cataclysm, Sieve and Conflux, so the whole room gets one tonal or low-end decision; Liturgy's surround placement; per-pair meters. Every 7.1 level is a first guess and none has been heard.
 
 ### Upmix71 2.2.0: Input Centre, Surrounds and LFE; level knobs read in dB everywhere (2026-12-04; the processor ran offline through `tools/screenshots` `multitest` on a synthetic 5.1 and quad input; the window compiled with JUCE 8.0.6 and was drawn on Linux, no layout faults; not run in a host, not heard)
 - Upmix mode, a 5.1 or quad input: its own centre, surrounds and LFE played at a fixed level, so Center, Side, Rear and LFE could only add. Three new knobs, INPUT CENTRE, IN SURR and IN LFE (0 to 200 %, 100 % = as it is, the dB law), scale the input's own channels: 0 removes them, 200 % is +6 dB. Front L/R already scaled the input's L and R. Stereo and mono inputs, Ambience Bed and Canopy are unchanged, and every old session sounds the same (the new knobs default to 100 %).

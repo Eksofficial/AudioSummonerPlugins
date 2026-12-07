@@ -1,11 +1,12 @@
 #pragma once
 
 #include "SkProcessor.h"
+#include "SkPairMulti.h"
 #include "LiturgyDsp.h"
 
 struct LiturgyTraits
 {
-    using Dsp  = ltg::Dsp;
+    using Dsp  = sk::PairMulti<ltg::Dsp>;   // surround: one engine per channel pair (SkPairMulti.h)
     using View = ltg::Dsp::View;
     static constexpr bool kSnapToggles = true;     // toggles hold 0 or 1 (a host writing 0.26 no longer breaks a state restore; see SkProcessor.h)
     static constexpr bool kSanitizeInput = true;   // a NaN or infinite input sample counts as silence; the engine restarts if its output goes non-finite
