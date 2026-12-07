@@ -1,0 +1,123 @@
+// Reckoner's multiband compressor (1.10.0): the sound is split into 3 or 4 bands by Linkwitz-Riley (24 dB per octave) crossovers that add back flat,
+// every band has its own compressor (threshold, ratio, attack, release, gain), both channels of a pair turn down together, and the bands add back up.
+// Plain C++ (no JUCE). In 1 Band mode Reckoner's own single compressor runs and none of this is touched.
+#pragma once
+#include "SkDsp.h"
+#include <algorithm>
+#include <cmath>
+
+namespace rkn
+{
+    class MbComp
+    {
+    public:
+        static constexpr int kMax = 4;
+
+        struct Band { double thr = -18.0, ratio = 2.0, atk = 0.01, rel = 0.1, gainDb = 0.0; };
+
+        void prepare (double sampleRate) { sr = sampleRate; xs[0] = xs[1] = xs[2] = -1.0; reset(); }
+        void reset()
+        {
+            for (auto& c : ch) { for (auto& q : c.lpM) q.reset(); for (auto& q : c.hpM) q.reset(); for (auto& q : c.lp1) q.reset(); for (auto& q : c.hp1) q.reset();
+                                 for (auto& q : c.lp3) q.reset(); for (auto& q : c.hp3) q.reset(); c.ap1.reset(); c.ap3.reset(); }
+            for (int b = 0; b < kMax; ++b) { gr[b] = 0.0; grPrev[b] = 0.0; pw[b] = 0.0; lvDb[b] = -120.0; }
+        }
+
+        // n = 3 or 4 bands, f = the crossover frequencies (x1 < x2 < x3), bands = one setting for each band
+        void setup (int n_, const double* f, const Band* bands, double knee_, double character_, bool rms_, int solo_)
+        {
+            n = std::clamp (n_, 3, 4);
+            double x1 = std::clamp (f[0], 30.0, 8000.0), x2 = std::clamp (f[1], x1 * 1.25, 12000.0), x3 = std::clamp (f[2], x2 * 1.25, sr * 0.45);
+            if (x1 != xs[0] || x2 != xs[1] || x3 != xs[2]) { xs[0] = x1; xs[1] = x2; xs[2] = x3; redo(); }
+            knee = knee_; character = character_; rms = rms_; solo = solo_;
+            for (int b = 0; b < n; ++b)
+            {
+                band[b] = bands[b];
+                atkC[b] = std::exp (-1.0 / (std::max (0.05, bands[b].atk * 1000.0) * 0.001 * sr));
+                relC[b] = std::exp (-1.0 / (std::max (1.0, bands[b].rel * 1000.0) * 0.001 * sr));
+                gLin[b] = std::pow (10.0, bands[b].gainDb / 20.0);
+            }
+        }
+
+        // x[2] in, x[2] out (the compressed sum). The two channels of a pair share every band's gain.
+        void process (const double* in, double* out)
+        {
+            double b[2][4] = {};
+            for (int c = 0; c < 2; ++c) split (ch[c], in[c], b[c]);
+            double sumL = 0.0, sumR = 0.0;
+            for (int i = 0; i < n; ++i)
+            {
+                const double pl = std::abs (b[0][i]), pr = std::abs (b[1][i]);
+                double lv;
+                if (rms) { pw[i] += (std::max (b[0][i] * b[0][i], b[1][i] * b[1][i]) - pw[i]) * 0.002; lv = 10.0 * std::log10 (std::max (1.0e-12, pw[i])) + 3.01; }
+                else lv = 20.0 * std::log10 (std::max (1.0e-6, std::max (pl, pr)));
+                lvDb[i] += (lv - lvDb[i]) * 0.01;
+                const double target = compGr (lv - character * grPrev[i], band[i].thr, band[i].ratio, knee);
+                gr[i] = target > gr[i] ? target + (gr[i] - target) * atkC[i] : target + (gr[i] - target) * relC[i];
+                grPrev[i] = gr[i];
+                const double g = std::pow (10.0, -gr[i] / 20.0) * gLin[i];
+                if (solo == 0 || solo == i + 1) { sumL += b[0][i] * g; sumR += b[1][i] * g; }
+            }
+            out[0] = sumL; out[1] = sumR;
+        }
+
+        double maxGr() const { double m = 0.0; for (int i = 0; i < n; ++i) m = std::max (m, gr[i]); return m; }
+        int bands() const { return n; }
+        double grOf (int i) const { return gr[i]; }
+        double levelOf (int i) const { return lvDb[i]; }
+        double xover (int i) const { return xs[i]; }
+
+        static double compGr (double inDb, double thr, double ratio, double knee)
+        {
+            const double over = inDb - thr, slope = 1.0 - 1.0 / std::max (1.0, ratio);
+            if (knee > 0.01 && over > -knee * 0.5 && over < knee * 0.5) return slope * (over + knee * 0.5) * (over + knee * 0.5) / (2.0 * knee);
+            return over <= 0.0 ? 0.0 : over * slope;
+        }
+
+    private:
+        struct Chan { sk::Biquad lpM[2], hpM[2], lp1[2], hp1[2], lp3[2], hp3[2], ap1, ap3; };
+
+        static void allpass (sk::Biquad& q, double sr, double f)
+        {
+            const double w0 = 6.283185307179586 * std::clamp (f, 10.0, sr * 0.47) / sr, al = std::sin (w0) / (2.0 * 0.70710678), cs = std::cos (w0), a0 = 1.0 + al;
+            q.b0 = (1.0 - al) / a0; q.b1 = -2.0 * cs / a0; q.b2 = (1.0 + al) / a0; q.a1 = -2.0 * cs / a0; q.a2 = (1.0 - al) / a0;
+        }
+        void redo()
+        {
+            // 4 bands: split at x2, the low half at x1, the high half at x3 (each half carries the all-pass of the split it does not cross).
+            // 3 bands: split at x2, the low half at x1, the high band carries the all-pass of x1.
+            for (auto& c : ch)
+                for (int k = 0; k < 2; ++k)
+                {
+                    c.lpM[k].lowpass (sr, xs[1]); c.hpM[k].highpass (sr, xs[1]);
+                    c.lp1[k].lowpass (sr, xs[0]); c.hp1[k].highpass (sr, xs[0]);
+                    c.lp3[k].lowpass (sr, xs[2]); c.hp3[k].highpass (sr, xs[2]);
+                }
+            for (auto& c : ch) { allpass (c.ap1, sr, xs[0]); allpass (c.ap3, sr, xs[2]); }
+        }
+        void split (Chan& c, double x, double* o) const
+        {
+            double lo = x, hi = x;
+            for (int k = 0; k < 2; ++k) { lo = c.lpM[k].process (lo); hi = c.hpM[k].process (hi); }
+            if (n == 4)
+            {
+                lo = c.ap3.process (lo); hi = c.ap1.process (hi);
+                double l0 = lo, l1 = lo, h2 = hi, h3 = hi;
+                for (int k = 0; k < 2; ++k) { l0 = c.lp1[k].process (l0); l1 = c.hp1[k].process (l1); h2 = c.lp3[k].process (h2); h3 = c.hp3[k].process (h3); }
+                o[0] = l0; o[1] = l1; o[2] = h2; o[3] = h3;
+            }
+            else
+            {
+                hi = c.ap1.process (hi);
+                double l0 = lo, l1 = lo;
+                for (int k = 0; k < 2; ++k) { l0 = c.lp1[k].process (l0); l1 = c.hp1[k].process (l1); }
+                o[0] = l0; o[1] = l1; o[2] = hi; o[3] = 0.0;
+            }
+        }
+
+        double sr = 48000.0, xs[3] = { -1.0, -1.0, -1.0 }, knee = 6.0, character = 0.0;
+        int n = 3, solo = 0; bool rms = false;
+        Chan ch[2]; Band band[kMax];
+        double atkC[kMax] = {}, relC[kMax] = {}, gLin[kMax] = { 1, 1, 1, 1 }, gr[kMax] = {}, grPrev[kMax] = {}, pw[kMax] = {}, lvDb[kMax] = { -120, -120, -120, -120 };
+    };
+}

@@ -91,7 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Prism | 2.10.0 |
 | | | Vane | 1.6.0 |
 | | | Chantry | 1.9.0 |
-| | | Reckoner | 1.10.0 |
+| | | Reckoner | 1.11.0 |
 | | | Nimbus | 1.3.0 |
 | | | Anvil | 1.1.0 |
 | | | Conflagration | 0.9.0 |
@@ -106,6 +106,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Reckoner 1.11.0: a multiband compressor (2026-12-07; engine tested offline on synthetic sound (`tests/t_mb.cpp`, 19 checks, with the older tests); the window compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
+- New MULTIBAND page (a key on the extras page): Compressor Bands 1 / 3 / 4 (`ReckonerMb.h`, Linkwitz-Riley crossovers that add back flat), three crossovers, a Solo, and for every band its own Threshold, Ratio, Attack, Release and Gain with a live "takes off" read-out. The Threshold dial on page 1 moves all the band thresholds together; Knee, Character, Mix, Makeup, Auto and the surround Link still apply. 1 Band is bit for bit the old compressor. Three presets: Multiband Glue, Tame the Lows, De-Harsh Bands. Ratio, Attack and Release on page 1, the sidechain High-pass and Tilt are not used in the multiband modes (each band hears its own band).
+
 
 ### Console: choice keys with three or more options are drop-down menus; Prism's echo screen is brighter (Temper 2.12.0, Prism 2.10.0, Vane 1.6.0, Chantry 1.9.0, Reckoner 1.10.0, Anvil 1.1.0, Nimbus 1.3.0) (2026-12-07; windows compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; the menus are system windows and were not seen; not built for a DAW)
 - Every choice key (`cycleKey`) in the seven consoles: two options still flip on a click, three or more open a menu under the key with the current one ticked (`sk::slate::pickChoice` in `SkSlate.h`). The preset arrows, the page keys and the skin key are unchanged.

@@ -28,6 +28,8 @@ namespace rkn
     constexpr int kHelpers = 8;                  // the Fix layer: hidden dynamic cuts that Learn places and that follow the sound (1.9.0)
     inline const char* const kAllModeNames[2] = { "Add", "Absolute" };
     inline const char* const kFixModeNames[2] = { "Live", "Timeline" };
+    inline const char* const kMbModeNames[3] = { "1 Band", "3 Bands", "4 Bands" };
+    inline const char* const kMbSoloNames[5] = { "No Solo", "Solo 1", "Solo 2", "Solo 3", "Solo 4" };
 
     // node k: frequency, gain, Q, dynamic
     constexpr int pNodeBase = 0;
@@ -53,9 +55,13 @@ namespace rkn
         pAllMode = pGaleG0 + kNodes, pAllF, pAllG, pAllQ, pAllD, pAllDT,          // ALL NODES (1.9.0): one set of dials that moves every node as one (Add: on top of each node; Absolute: replaces their Q, Dynamic and threshold)
         pFixOn, pFixFollow, pFixMode, pFixRec,                                   // the Fix layer: on, how much it follows the sound (Dynamic), Live or Timeline, record the timeline
         pHelper0,                                                                // helper h: pHelper0 + 3h = freq, +1 = Q, +2 = the deepest cut (dB, 0 or less)
-        kNumParams = pHelper0 + kHelpers * 3
+        pMbMode = pHelper0 + kHelpers * 3,                                      // the multiband compressor (1.10.0): 1, 3 or 4 bands; crossovers; which band to solo
+        pMbX0, pMbX1, pMbX2, pMbSolo,
+        pMbBand0,                                                                // band b: pMbBand0 + 5b = threshold, +1 ratio, +2 attack, +3 release, +4 gain
+        kNumParams = pMbBand0 + 4 * 5
     };
 
+    constexpr int pMbB (int b, int k) { return pMbBand0 + 5 * b + k; }       // multiband: band b's threshold (k 0), ratio, attack, release, gain
     constexpr int pType (int k) { return pTypeBase + k; }
     constexpr int pDT (int k) { return pTypeBase + kNodes + k; }          // how loud this node's band has to be before its dynamic amount moves it
     constexpr int pDynThresh = -1;                                       // only for presets and tests: the threshold of every node
@@ -178,7 +184,16 @@ namespace rkn
         hid (sk::cont ("hf5", "Fix Helper 6 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq5", "Fix Helper 6 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc5", "Fix Helper 6 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
         hid (sk::cont ("hf6", "Fix Helper 7 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq6", "Fix Helper 7 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc6", "Fix Helper 7 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
         hid (sk::cont ("hf7", "Fix Helper 8 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq7", "Fix Helper 8 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc7", "Fix Helper 8 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
-    };
+            sk::choice ("mbmode", "Compressor Bands", kMbModeNames, 0),
+        sk::cont   ("mbx0", "Crossover 1", 40.0f, 8000.0f, 1.0f, 150.0f, 0, "Hz", 600.0f),
+        sk::cont   ("mbx1", "Crossover 2", 100.0f, 12000.0f, 1.0f, 1200.0f, 0, "Hz", 1500.0f),
+        sk::cont   ("mbx2", "Crossover 3", 400.0f, 18000.0f, 1.0f, 5000.0f, 0, "Hz", 5000.0f),
+        sk::choice ("mbsolo", "Band Solo", kMbSoloNames, 0),
+        sk::cont   ("mbt0", "Band 1 Threshold", -60.0f, 0.0f, 0.1f, -20.0f, 1, "dB"), sk::cont ("mbr0", "Band 1 Ratio", 1.0f, 20.0f, 0.1f, 2.5f, 1, ":1", 4.0f), sk::cont ("mba0", "Band 1 Attack", 0.1f, 200.0f, 0.1f, 10.0f, 1, "ms", 20.0f), sk::cont ("mbl0", "Band 1 Release", 5.0f, 1500.0f, 1.0f, 120.0f, 0, "ms", 150.0f), sk::cont ("mbg0", "Band 1 Gain", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("mbt1", "Band 2 Threshold", -60.0f, 0.0f, 0.1f, -20.0f, 1, "dB"), sk::cont ("mbr1", "Band 2 Ratio", 1.0f, 20.0f, 0.1f, 2.5f, 1, ":1", 4.0f), sk::cont ("mba1", "Band 2 Attack", 0.1f, 200.0f, 0.1f, 10.0f, 1, "ms", 20.0f), sk::cont ("mbl1", "Band 2 Release", 5.0f, 1500.0f, 1.0f, 120.0f, 0, "ms", 150.0f), sk::cont ("mbg1", "Band 2 Gain", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("mbt2", "Band 3 Threshold", -60.0f, 0.0f, 0.1f, -20.0f, 1, "dB"), sk::cont ("mbr2", "Band 3 Ratio", 1.0f, 20.0f, 0.1f, 2.5f, 1, ":1", 4.0f), sk::cont ("mba2", "Band 3 Attack", 0.1f, 200.0f, 0.1f, 10.0f, 1, "ms", 20.0f), sk::cont ("mbl2", "Band 3 Release", 5.0f, 1500.0f, 1.0f, 120.0f, 0, "ms", 150.0f), sk::cont ("mbg2", "Band 3 Gain", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("mbt3", "Band 4 Threshold", -60.0f, 0.0f, 0.1f, -20.0f, 1, "dB"), sk::cont ("mbr3", "Band 4 Ratio", 1.0f, 20.0f, 0.1f, 2.5f, 1, ":1", 4.0f), sk::cont ("mba3", "Band 4 Attack", 0.1f, 200.0f, 0.1f, 10.0f, 1, "ms", 20.0f), sk::cont ("mbl3", "Band 4 Release", 5.0f, 1500.0f, 1.0f, 120.0f, 0, "ms", 150.0f), sk::cont ("mbg3", "Band 4 Gain", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+};
 
     // a preset's old single threshold reaches every node
     inline std::vector<sk::Preset> expandPresets (std::vector<sk::Preset> in)
@@ -207,6 +222,10 @@ namespace rkn
             { "De-Mud (Dynamic)",    { { pG (1), -3.0f }, { pF (1), 260 }, { pQ (1), 1.2f }, { pD (1), -80 }, { pDynThresh, -26 } } },
             { "Drum Punch",          { { pG (0), 3.0f }, { pF (0), 70 }, { pG (2), -2.0f }, { pF (2), 450 }, { pG (4), 2.0f }, { pF (4), 5500 },
                                        { pCompThresh, -16 }, { pRatio, 4 }, { pAttack, 30 }, { pRelease, 90 }, { pCharacter, 70 }, { pAuto, 1 } } },
+            { "Multiband Glue",      { { pMbMode, 2 }, { pCompThresh, -18 }, { pMbB (0, 0), -22 }, { pMbB (0, 1), 3 }, { pMbB (0, 3), 160 }, { pMbB (1, 0), -20 }, { pMbB (1, 1), 2 }, { pMbB (2, 0), -20 }, { pMbB (2, 1), 2 },
+                                       { pMbB (3, 0), -22 }, { pMbB (3, 1), 2.5f }, { pMbB (3, 3), 80 }, { pKnee, 8 }, { pCompOn, 1 } } },
+            { "Tame the Lows",       { { pMbMode, 1 }, { pMbX0, 140 }, { pMbX1, 1500 }, { pMbB (0, 0), -26 }, { pMbB (0, 1), 5 }, { pMbB (0, 2), 20 }, { pMbB (0, 3), 140 }, { pMbB (1, 0), 0 }, { pMbB (2, 0), 0 }, { pCompOn, 1 } } },
+            { "De-Harsh Bands",      { { pMbMode, 2 }, { pMbX0, 200 }, { pMbX1, 2500 }, { pMbX2, 6000 }, { pMbB (0, 0), 0 }, { pMbB (1, 0), 0 }, { pMbB (2, 0), -28 }, { pMbB (2, 1), 4 }, { pMbB (2, 2), 3 }, { pMbB (2, 3), 80 }, { pMbB (3, 0), 0 }, { pCompOn, 1 } } },
             { "Glue Bus",            { { pCompThresh, -14 }, { pRatio, 2 }, { pAttack, 30 }, { pRelease, 200 }, { pKnee, 12 }, { pCharacter, 40 }, { pCompMix, 100 } } },
             { "Parallel Squash",     { { pCompThresh, -30 }, { pRatio, 10 }, { pAttack, 3 }, { pRelease, 80 }, { pCharacter, 60 }, { pCompMix, 35 }, { pAuto, 1 } } },
             { "Dialogue Levelling",  { { pHP, 80 }, { pCompThresh, -26 }, { pRatio, 3.5f }, { pAttack, 8 }, { pRelease, 160 }, { pKnee, 10 }, { pScHP, 120 }, { pG (3), 1.5f }, { pF (3), 2800 } } },
@@ -311,7 +330,12 @@ namespace rkn
             case pCalmAt:     return "The level of the sound (dB) at or under which the EQ is on its Calm curve.";
             case pGaleAt:     return "The level of the sound (dB) at or over which the EQ is on its Gale curve. In between, it morphs.";
             case pGust:       return "How slowly the morph follows the level. Short follows every hit; long follows the swell of a scene.";
-            default:          return "";
+            case pMbMode:     return "How many bands the compressor works in. 1 Band is the single compressor on page 1. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (page 2, MULTIBAND). The Threshold, Ratio, Attack and Release dials on page 1 are not used then; Knee, Character, Mix, Makeup and Auto still are.";
+            case pMbX0: case pMbX1: case pMbX2: return "A crossover between two bands. They keep their order (1 below 2 below 3).";
+            case pMbSolo:     return "Plays one band alone, to set it by ear.";
+            default:
+                if (i >= pMbBand0 && i < kNumParams) { static const char* t[5] = { "Where this band starts to be turned down.", "How hard it is turned down above the threshold.", "How fast it turns down.", "How fast it comes back.", "Raises or lowers the band after the compressor." }; return t[(i - pMbBand0) % 5]; }
+                return "";
         }
     }
 }

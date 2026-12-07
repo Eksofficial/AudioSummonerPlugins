@@ -19,6 +19,7 @@
 #include "SkSpatial.h"
 #include "ReckonerParams.h"
 #include "ReckonerLink.h"
+#include "ReckonerMb.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -92,6 +93,7 @@ namespace rkn
             std::array<float, kNodes> nodeLevel {}, nodeOffset {}; // each node's band level (dB) and what its dynamic adds now (dB)
             std::array<float, 8> carveCut {}, partner {}, own {};  // Carve: what is taken off each band (dB), what the other instance sends, what this one measures
             std::array<float, kHelpers> helperGain {};             // the Fix layer: what each helper takes off now (dB)
+            std::array<float, 4> mbGr {}, mbLevel {}; int mbBands = 0;   // the multiband compressor: what each band takes off (dB) and its level (dB); 0 = single band
             float gr = 0.0f, inLevel = 0.0f, outLevel = 0.0f, lufs = -70.0f;
             bool carveLive = false;
         };
@@ -144,7 +146,7 @@ namespace rkn
 
         void prepare (double sampleRate)
         {
-            sr = sampleRate;
+            sr = sampleRate; mb.prepare (sr);
             for (int b = 0; b < kBands; ++b) for (int c = 0; c < 2; ++c) { an[(size_t) c][(size_t) b].c = bandpass (sr, bandHz (b), 4.2); an[(size_t) c][(size_t) b].reset(); pw[(size_t) c][(size_t) b] = 0.0; }
             for (int k = 0; k < kNodes; ++k) { det[(size_t) k].c = bandpass (sr, 1000.0, 1.0); det[(size_t) k].reset(); }
             for (int h = 0; h < kHelpers; ++h) { hDet[(size_t) h].c = bandpass (sr, 1000.0, 2.0); hDet[(size_t) h].reset(); }
@@ -167,7 +169,7 @@ namespace rkn
             for (int h = 0; h < kHelpers; ++h) { hPw[h] = 0.0; hMean[h] = -120.0; hGain[h] = 0.0; hRaw[h] = 0.0; hAct[h] = false; } bPw = 0.0; aMean = -120.0; aMeanSeed = true;
             for (auto& l : lim) l.reset();
             meter.reset(); specIn.reset(); specOut.reset();
-            grS = 0.0; grPrev = 0.0; tick = 0; for (auto& v : nodeEnv) v = 0.0; for (auto& v : nodeOff) v = 0.0; for (auto& v : cutNow) v = 0.0; for (auto& v : cutWant) v = 0.0;
+            grS = 0.0; grPrev = 0.0; mb.reset(); tick = 0; for (auto& v : nodeEnv) v = 0.0; for (auto& v : nodeOff) v = 0.0; for (auto& v : cutNow) v = 0.0; for (auto& v : cutWant) v = 0.0;
             inPk = outPk = 0.0;
         }
         void regenerate (unsigned int) {}
@@ -200,6 +202,20 @@ namespace rkn
             fixOn = v[pFixOn] > 0.5f; fixFollow = v[pFixFollow] * 0.01;
             autoDb = autoOn ? std::min (18.0, -thresh * (1.0 - 1.0 / std::max (1.0, (double) ratio)) * 0.5) : 0.0;
             if (carveMode == 0) { linkOn = false; }
+            // the multiband compressor
+            mbN = std::clamp ((int) (v[pMbMode] + 0.5f), 0, 2) == 0 ? 0 : (std::clamp ((int) (v[pMbMode] + 0.5f), 0, 2) == 1 ? 3 : 4);
+            if (mbN > 0)
+            {
+                const double xf[3] = { v[pMbX0], v[pMbX1], v[pMbX2] };
+                MbComp::Band bd[4]; double sumAuto = 0.0;
+                for (int b = 0; b < mbN; ++b)
+                {
+                    bd[b].thr = v[pMbB (b, 0)] + (thresh + 18.0); bd[b].ratio = v[pMbB (b, 1)]; bd[b].atk = v[pMbB (b, 2)] * 0.001; bd[b].rel = v[pMbB (b, 3)] * 0.001; bd[b].gainDb = v[pMbB (b, 4)];
+                    sumAuto += -bd[b].thr * (1.0 - 1.0 / std::max (1.0, bd[b].ratio)) * 0.5;
+                }
+                mb.setup (mbN, xf, bd, knee, character, detRms, std::clamp ((int) (v[pMbSolo] + 0.5f), 0, 4));
+                autoDb = autoOn ? std::min (18.0, sumAuto / (double) mbN) : 0.0;
+            }
         }
 
         // for the multichannel wrapper (Multi, below)
@@ -229,6 +245,7 @@ namespace rkn
             for (int k = 0; k < kNodes; ++k) { v.nodeLevel[(size_t) k] = (float) nodeEnv[k]; v.nodeOffset[(size_t) k] = (float) nodeOff[k]; }
             for (int i = 0; i < 8; ++i) { v.carveCut[(size_t) i] = (float) cutNow[i]; v.partner[(size_t) i] = (float) partnerDb[i]; v.own[(size_t) i] = (float) ownDb[i]; }
             for (int h = 0; h < kHelpers; ++h) v.helperGain[(size_t) h] = (float) hGain[h];
+            v.mbBands = mbN; for (int b = 0; b < 4; ++b) { v.mbGr[(size_t) b] = b < mbN ? (float) mb.grOf (b) : 0.0f; v.mbLevel[(size_t) b] = b < mbN ? (float) mb.levelOf (b) : -120.0f; }
             v.gr = (float) grS; v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.lufs = (float) meter.momentary(); v.carveLive = linkOn;
         }
 
@@ -438,6 +455,15 @@ namespace rkn
         inline void compStage (double* x)
         {
             if (! compOn) return;
+            if (mbN > 0)
+            {
+                const double dL = x[0], dR = x[1]; double w[2];
+                mb.process (x, w);
+                grS = mb.maxGr(); grPrev = grS;
+                const double g = std::pow (10.0, (autoDb + makeupDb) / 20.0);
+                x[0] = dL * (1.0 - compMix) + w[0] * g * compMix; x[1] = dR * (1.0 - compMix) + w[1] * g * compMix;
+                return;
+            }
             const double dryL = x[0], dryR = x[1];
             double dl = scHp[0].process (x[0]), dr = scHp[1].process (x[1]);
             if (std::abs (tilt) > 0.05) { tLo[0] = tiltK * tLo[0] + (1.0 - tiltK) * dl; tLo[1] = tiltK * tLo[1] + (1.0 - tiltK) * dr; dl = tLo[0] * tiltLo + (dl - tLo[0]) * tiltHi; dr = tLo[1] * tiltLo + (dr - tLo[1]) * tiltHi; }
@@ -468,6 +494,7 @@ namespace rkn
         std::array<float, kNumParams> pv {};
         bool cached = false, snapped = false, dirty = true, compOn = true, autoOn = true, linkOn = false;
         double thresh = -18.0, ratio = 2.0, knee = 6.0, character = 0.3, compMix = 1.0, makeupDb = 0.0, autoDb = 0.0, carveDepth = 0.5, outG = 1.0;
+        MbComp mb; int mbN = 0;
         double atkC = 0.99, relC = 0.999, grS = 0.0, grPrev = 0.0, inPk = 0.0, outPk = 0.0;
         int order = 0, eqMode = 0, carveMode = 0, carveSlot = 0, tick = 0, carveTick = 0;
         std::array<std::array<Bq, kNodes>, 2> eq;
