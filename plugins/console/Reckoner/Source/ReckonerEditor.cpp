@@ -442,7 +442,7 @@ void ReckonerConsole::drawNodeNote (juce::Graphics& g, juce::Rectangle<float> r)
 
 sk::con::Key* ReckonerConsole::cycleKey (int param, juce::Rectangle<int> b)
 {
-    auto* k = key ({}, b, 9.5f, [] { return false; }, [this, param] { const int n = typed.info (param).numChoices; if (n > 0) typed.setParamFromUi (param, (float) ((juce::roundToInt (typed.getParam (param)) + 1) % n)); }, typed.paramHelp (param) + " Click to change.");
+    auto* k = key ({}, b, 9.5f, [] { return false; }, [this, param] { sk::slate::pickChoice (typed, param, cycles); }, typed.paramHelp (param) + (typed.info (param).numChoices > 2 ? " Click to choose." : " Click to change."));
     cycles.push_back ({ k, param }); return k;
 }
 

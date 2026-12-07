@@ -24,6 +24,25 @@ namespace sk::slate
         g.fillEllipse (p.x - radius, p.y - radius, radius * 2.0f, radius * 2.0f);
     }
 
+
+    // A choice key: two options flip, three or more open a drop-down menu under the key (every console plugin).
+    // `keys` is the plugin's list of {key, param} pairs, used to find the key to hang the menu from.
+    template <class P, class V>
+    inline void pickChoice (P& typed, int param, V& keys)
+    {
+        const auto pi = typed.info (param);
+        const int n = pi.numChoices, cur = juce::roundToInt (typed.getParam (param));
+        if (n <= 0) return;
+        if (n <= 2) { typed.setParamFromUi (param, (float) ((cur + 1) % n)); return; }
+        juce::Component* anchor = nullptr;
+        for (auto& k : keys) if (k.second == param) anchor = k.first;
+        juce::PopupMenu m;
+        for (int i = 0; i < n; ++i) m.addItem (i + 1, juce::String (pi.choices[i]), true, i == cur);
+        auto o = juce::PopupMenu::Options().withMaximumNumColumns (n > 24 ? 3 : n > 12 ? 2 : 1);
+        if (anchor != nullptr) o = o.withTargetComponent (anchor);
+        m.showMenuAsync (o, [&typed, param] (int r) { if (r > 0) typed.setParamFromUi (param, (float) (r - 1)); });
+    }
+
     inline juce::Font font (float h) { return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h * 0.92f, juce::Font::bold)); }   // the title's face, everywhere
 
     // four gilt L-brackets with a diamond on each side, like the Rite windows

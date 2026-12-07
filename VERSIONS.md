@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.11.2 |
+| | | Temper | 2.12.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,12 +88,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.2 |
-| | | Prism | 2.9.2 |
-| | | Vane | 1.5.2 |
-| | | Chantry | 1.8.2 |
-| | | Reckoner | 1.9.0 |
-| | | Nimbus | 1.2.2 |
-| | | Anvil | 1.0.3 |
+| | | Prism | 2.10.0 |
+| | | Vane | 1.6.0 |
+| | | Chantry | 1.9.0 |
+| | | Reckoner | 1.10.0 |
+| | | Nimbus | 1.3.0 |
+| | | Anvil | 1.1.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.0 | Behemoth | 1.11.0 |
@@ -106,6 +106,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Console: choice keys with three or more options are drop-down menus; Prism's echo screen is brighter (Temper 2.12.0, Prism 2.10.0, Vane 1.6.0, Chantry 1.9.0, Reckoner 1.10.0, Anvil 1.1.0, Nimbus 1.3.0) (2026-12-07; windows compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; the menus are system windows and were not seen; not built for a DAW)
+- Every choice key (`cycleKey`) in the seven consoles: two options still flip on a click, three or more open a menu under the key with the current one ticked (`sk::slate::pickChoice` in `SkSlate.h`). The preset arrows, the page keys and the skin key are unchanged.
+- Prism: the echo screen draws the echoes, the lane, the now line, the grid and the input smear brighter, and fading echoes keep a floor of brightness (they used to vanish after two or three repeats).
+
 
 ### Old bundles removed (2026-12-07; licence rules and tools only; no plugin version changed; NOT built)
 - Gone from `SkLicense.h`, `tools/keygen.py`, `keygen_all.py` and `package-release.py`: the six-pack (200), Voice (201), Space (202), Creatures (203), Sound design (204) and Game Audio Extras (205). Keys of those types no longer unlock anything (sales are on Cloudflare R2 and the site repo now, not Payhip). What stays: single-plugin keys, `console` (206, the seven Console plugins) and `everything` (255). The "Bundles (2026-11-17)" entry below is history only.

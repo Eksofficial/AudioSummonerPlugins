@@ -704,7 +704,7 @@ void PrismConsole::drawLanes (juce::Graphics& g, juce::Rectangle<float> scr)
         auto fx = [&] (double f) { return in.getX() + in.getWidth() * (float) (std::log (f / sk::SpecAnalyser::kFLo) / std::log (sk::SpecAnalyser::kFHi / sk::SpecAnalyser::kFLo)); };
         for (double f : { 100.0, 1000.0, 10000.0 })
         {
-            g.setColour (juce::Colours::white.withAlpha (0.06f)); g.drawLine (fx (f), in.getY(), fx (f), in.getBottom(), 1.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.14f)); g.drawLine (fx (f), in.getY(), fx (f), in.getBottom(), 1.0f);
         }
         if (haveView)
         {
@@ -723,15 +723,15 @@ void PrismConsole::drawLanes (juce::Graphics& g, juce::Rectangle<float> scr)
     }
 
     // the now line and the time grid
-    g.setColour (juce::Colour (0xffe8f0ff).withAlpha (0.5f)); g.drawLine (nowX, in.getY(), nowX, in.getBottom(), 1.0f);
-    g.setColour (kTextDim.withAlpha (0.18f));
+    g.setColour (juce::Colour (0xffe8f0ff).withAlpha (0.75f)); g.drawLine (nowX, in.getY(), nowX, in.getBottom(), 1.5f);
+    g.setColour (kTextDim.withAlpha (0.4f));
     for (int k = 1; k <= 4; ++k) g.drawLine (nowX + (in.getRight() - nowX - 6.0f) * (float) k / 4.0f, in.getY(), nowX + (in.getRight() - nowX - 6.0f) * (float) k / 4.0f, in.getBottom(), 1.0f);
 
     float cum = 0.0f;
     for (int i = 0; i < n; ++i)
     {
         const float cy = in.getY() + laneH * ((float) i + 0.5f);
-        if (i == sel && n > 1) { g.setColour (kLit.withAlpha (0.07f)); g.fillRect (in.getX(), in.getY() + laneH * (float) i, in.getWidth(), laneH); }
+        if (i == sel && n > 1) { g.setColour (kLit.withAlpha (0.14f)); g.fillRect (in.getX(), in.getY() + laneH * (float) i, in.getWidth(), laneH); }
         const float pitch = typed.getParam (pL (i, lPitch)), fb = typed.getParam (pL (i, lFeedback)) * 0.01f;     // this line's own
         auto noteOf = [&] (int k) { return (((int) std::lround ((double) k * (double) pitch) % 12) + 12) % 12; };
         auto gainOf = [&] (int k) { return frozen ? 1.0f : std::pow (juce::jlimit (0.0f, 1.0f, fb), (float) k); };
@@ -741,9 +741,10 @@ void PrismConsole::drawLanes (juce::Graphics& g, juce::Rectangle<float> scr)
         // the input: a smear of light into the now line, and where this line sits (L to R)
         {
             const float lv = juce::jlimit (0.0f, 1.0f, inSm * 1.4f);
-            juce::ColourGradient grad (lane.withAlpha (0.0f), in.getX(), cy, lane.withAlpha (0.2f + 0.7f * lv), nowX, cy, false);
-            g.setGradientFill (grad); g.fillRoundedRectangle (in.getX(), cy - 2.0f, nowX - in.getX(), 4.0f, 2.0f);
-            g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText (juce::String (i + 1), juce::Rectangle<float> (in.getX(), cy - 14.0f, 14.0f, 10.0f), juce::Justification::centred, false);
+            juce::ColourGradient grad (lane.withAlpha (0.0f), in.getX(), cy, lane.withAlpha (0.45f + 0.55f * lv), nowX, cy, false);
+            g.setGradientFill (grad); g.fillRoundedRectangle (in.getX(), cy - 3.0f, nowX - in.getX(), 6.0f, 3.0f);
+            g.setColour (lane.withAlpha (0.22f)); g.drawLine (nowX, cy, in.getRight() - 4.0f, cy, 1.0f);   // the lane itself
+            g.setColour (kText); g.setFont (mono (9.5f)); g.drawText (juce::String (i + 1), juce::Rectangle<float> (in.getX(), cy - 14.0f, 14.0f, 10.0f), juce::Justification::centred, false);
             g.setColour (lane.withAlpha (0.8f)); g.fillEllipse (in.getX() + 5.0f + 8.0f * (0.5f + 0.5f * bal), cy + 6.0f, 4.0f, 4.0f);
         }
         // the echoes of this line
@@ -758,27 +759,28 @@ void PrismConsole::drawLanes (juce::Graphics& g, juce::Rectangle<float> scr)
             if (x > in.getRight() - 4.0f) break;
             const float a = gainOf (topo == tCascade ? k - 1 : k);
             if (a < 0.02f) break;
+            const float av = 0.4f + 0.6f * a;            // how bright it is drawn: fading echoes stay easy to see
             const int nk = topo == tCascade ? k - 1 + i + 1 : k;
             float y = cy - juce::jlimit (-1.0f, 1.0f, (float) nk * pitch / 30.0f) * laneH * 0.42f;
             if (topo == tPingPong) y += (k % 2 ? -1.0f : 1.0f) * laneH * 0.12f;
             if (topo == tAdrift) y += std::sin (t * 0.0021f + (float) i * 2.1f + this->t * 0.5f) * laneH * 0.1f;
             const auto c = (pitch == 0.0f && typed.getParam (pMode) < 1.5f) ? lane.interpolatedWith (kNote[0], 0.25f * (float) k / 6.0f) : kNote[noteOf (nk)];
             juce::Path p; p.startNewSubPath (prevX, prevY); p.cubicTo (0.5f * (prevX + x), prevY, 0.5f * (prevX + x), y, x, y);
-            g.setColour (c.withAlpha (0.2f * a)); g.strokePath (p, juce::PathStrokeType (5.0f));
-            g.setColour (c.withAlpha (0.85f * a)); g.strokePath (p, juce::PathStrokeType (1.4f));
-            const float gr = 4.0f + 7.0f * a;
-            juce::ColourGradient glow (c.withAlpha (juce::jmin (1.0f, 1.0f * a)), x, y, c.withAlpha (0.0f), x + gr * 1.8f, y, true);
+            g.setColour (c.withAlpha (0.38f * av)); g.strokePath (p, juce::PathStrokeType (7.0f));
+            g.setColour (c.withAlpha (juce::jmin (1.0f, 1.15f * av))); g.strokePath (p, juce::PathStrokeType (2.2f));
+            const float gr = 6.0f + 8.0f * a;
+            juce::ColourGradient glow (c.withAlpha (juce::jmin (1.0f, 1.2f * av)), x, y, c.withAlpha (0.0f), x + gr * 1.8f, y, true);
             g.setGradientFill (glow); g.fillEllipse (x - gr * 1.6f, y - gr * 1.6f, gr * 3.2f, gr * 3.2f);
             // a pulse passing: the node flashes
             float flash = 0.0f;
             for (float age : pulses) flash = juce::jmax (flash, juce::jlimit (0.0f, 1.0f, 1.0f - std::abs (age * 1000.0f - t) / 90.0f));
-            g.setColour (juce::Colours::white.withAlpha (0.4f * a + 0.6f * flash * a)); g.fillEllipse (x - 2.5f - 2.0f * flash, y - 2.5f - 2.0f * flash, 5.0f + 4.0f * flash, 5.0f + 4.0f * flash);
+            g.setColour (juce::Colours::white.withAlpha (juce::jmin (1.0f, 0.7f * av + 0.6f * flash * a))); g.fillEllipse (x - 3.5f - 2.0f * flash, y - 3.5f - 2.0f * flash, 7.0f + 4.0f * flash, 7.0f + 4.0f * flash);
             if (revAmt > 0.05f)
             {
                 // a reversed grain: a saw that leans backwards
                 const float h = 6.0f * revAmt;
                 juce::Path s; s.startNewSubPath (x + 7.0f, y - h); s.lineTo (x + 7.0f, y + h); s.lineTo (x + 12.0f, y - h);
-                g.setColour (c.withAlpha (0.8f * a * revAmt)); g.strokePath (s, juce::PathStrokeType (1.1f));
+                g.setColour (c.withAlpha (0.9f * av * revAmt)); g.strokePath (s, juce::PathStrokeType (1.4f));
             }
             prevX = x; prevY = y;
         }
@@ -804,7 +806,7 @@ void PrismConsole::setPage (int p)
 
 pcon::Key* PrismConsole::cycleKey (int param, juce::Rectangle<int> b)
 {
-    auto* k = key ({}, b, 9.5f, [] { return false; }, [this, param] { const int n = typed.info (param).numChoices; if (n > 0) typed.setParamFromUi (param, (float) ((juce::roundToInt (typed.getParam (param)) + 1) % n)); }, typed.paramHelp (param) + " Click to change.");
+    auto* k = key ({}, b, 9.5f, [] { return false; }, [this, param] { sk::slate::pickChoice (typed, param, cycles); }, typed.paramHelp (param) + (typed.info (param).numChoices > 2 ? " Click to choose." : " Click to change."));
     cycles.push_back ({ k, param }); return k;
 }
 
