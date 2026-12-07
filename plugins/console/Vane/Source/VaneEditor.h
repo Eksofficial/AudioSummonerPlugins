@@ -1,7 +1,7 @@
 #pragma once
 
 #include "VaneProcessor.h"
-#include "SkConsole.h"
+#include "SkGameKit.h"
 #include "SkRiteSound.h"
 
 // Vane's window: Temper's console, with the room as the main screen (a top-down 7.1 room: drag a speaker's dot up and down to set its own cutoff).
@@ -25,6 +25,13 @@ private:
     void drawFollow (juce::Graphics& g, juce::Rectangle<float> r);
     void drawSound (juce::Graphics& g, juce::Rectangle<float> r);
     void drawFiles (juce::Graphics& g, juce::Rectangle<float> r);
+    // page 4 (GAME): the wall and the fly-by
+    void drawGameRoom (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawWall (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawFlyGraph (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawSpeakers (juce::Graphics& g, juce::Rectangle<float> r);
+    sk::game::MeterState meters;
+    sk::game::Touch roomTouch;
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
     std::vector<std::pair<sk::con::Key*, int>> cycles;
     juce::Point<float> speakerAt (juce::Rectangle<float> r, int slot) const;

@@ -267,7 +267,8 @@ void VaneConsole::tick()
         if (armKey) { const juce::String t = view.recording ? "RECORDING" : (view.armed ? "ARMED..." : "ARM INPUT"); if (armKey->text != t) { armKey->text = t; armKey->repaint(); } }
     }
     if (msgTicks > 0 && --msgTicks == 0) msg = {};
-    if (getPage() == 2) repaint();
+    if (getPage() == 2 || getPage() == 3) repaint();
+    { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
     for (auto& c : cycles)
     {
         const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));
@@ -287,7 +288,8 @@ static bool passJob (const sk::rite::TakeSet<VaneProcessor>::Snapshot& s, const 
     std::vector<float> rs ((size_t) len);
     sk::resampleSinc (s.audio.data(), srcLen, ratio, rs.data(), len);
     const int lay = juce::jlimit (0, 2, juce::roundToInt (s.params[(size_t) pPassLayout])), n = lay == 0 ? 2 : (lay == 1 ? 6 : 8);
-    const bool sweep = s.params[(size_t) pPassKind] > 0.5f;
+    const int kindX = juce::jlimit (0, 2, juce::roundToInt (s.params[(size_t) pPassKind]));
+    const bool sweep = kindX == 1, fly = kindX == 2;
     const double turns = juce::jmax (1.0, (double) s.params[(size_t) pTurns]);
     auto q = s.params; q[(size_t) pPreview] = 0.0f;
     Dsp d; d.prepare (s.rate); d.setParams (q.data());
@@ -301,6 +303,7 @@ static bool passJob (const sk::rite::TakeSet<VaneProcessor>::Snapshot& s, const 
         if ((i & 1023) == 0 && cancel.load()) return false;
         const double x = i < len ? (double) rs[(size_t) i] : 0.0;
         if (sweep) d.setOrbitPhase (6.283185307179586 * turns * (double) juce::jmin (i, len) / (double) len, true);
+        if (fly) d.setFlyPosition ((double) juce::jmin (i, len) / (double) len, true);
         for (int c = 0; c < n; ++c) in[c] = c == 3 ? lfe.process (x) : x;
         d.processMulti (in, n, o);
         if (i >= lat) for (int c = 0; c < n; ++c) spk[(size_t) c].push_back ((float) o[c]);
@@ -318,7 +321,7 @@ static bool passJob (const sk::rite::TakeSet<VaneProcessor>::Snapshot& s, const 
     for (int c = 0; c < n; ++c)
     {
         if (c == 3 && s.params[(size_t) pLfe] < 0.5f && false) continue;
-        out.labels.push_back (juce::String (sweep ? "Sweep " : "Pass ") + nm[c]); out.L.push_back (std::move (spk[(size_t) c])); out.R.emplace_back();
+        out.labels.push_back (juce::String (fly ? "Fly-by " : (sweep ? "Sweep " : "Pass ")) + nm[c]); out.L.push_back (std::move (spk[(size_t) c])); out.R.emplace_back();
     }
     return true;
 }
@@ -370,6 +373,149 @@ void VaneConsole::drawFiles (juce::Graphics& g, juce::Rectangle<float> r)
         auto nm = files[i].getFileNameWithoutExtension(); const auto k = nm.lastIndexOf (" - ");
         g.drawText (juce::String ((int) i + 1) + "  " + (k >= 0 ? nm.substring (k + 3) : nm), juce::Rectangle<float> (r.getX() + 10.0f, r.getY() + 26.0f + 12.0f * (float) i, r.getWidth() - 20.0f, 12.0f), juce::Justification::centredLeft, false);
     }
+}
+
+//==============================================================================
+// page 4 (GAME): the wall, the fly-by
+namespace
+{
+    constexpr float kD2R = 0.017453292519943295f;
+    struct RoomGeom { juce::Point<float> c; float R; };
+    RoomGeom roomGeom (juce::Rectangle<float> r) { return { { r.getCentreX(), r.getCentreY() + 8.0f }, std::min (r.getWidth() * 0.5f - 34.0f, r.getHeight() * 0.5f - 30.0f) }; }
+    juce::Point<float> polar (const RoomGeom& g, float rad, float deg) { return { g.c.x + std::sin (deg * kD2R) * rad, g.c.y - std::cos (deg * kD2R) * rad }; }
+    const juce::Colour kWall (0xffff8a6a), kFly (0xff7fe0c0);
+}
+
+void VaneConsole::drawGameRoom (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "THE WALL . THE FLIGHT");
+    const auto G = roomGeom (r); const float t = now();
+    const int n = haveView ? view.slots : 2;
+    g.setColour (kTextDim.withAlpha (0.25f));
+    for (float f : { 0.5f, 1.0f }) g.drawEllipse (G.c.x - G.R * f, G.c.y - G.R * f, G.R * 2 * f, G.R * 2 * f, 1.0f);
+    g.drawLine (G.c.x, G.c.y - G.R - 10, G.c.x, G.c.y + G.R + 10, 1.0f); g.drawLine (G.c.x - G.R - 10, G.c.y, G.c.x + G.R + 10, G.c.y, 1.0f);
+    // the wall: an arc outside the speakers
+    const float occ = typed.getParam (pOcc) * 0.01f, side = typed.getParam (pOccSide), wid = typed.getParam (pOccWidth);
+    {
+        juce::Path arc; const float a0 = (side - wid * 0.5f) * kD2R, a1 = (side + wid * 0.5f) * kD2R;
+        arc.addCentredArc (G.c.x, G.c.y, G.R + 16.0f, G.R + 16.0f, 0.0f, a0, a1, true);
+        g.setColour (kWall.withAlpha (0.15f + 0.7f * occ)); g.strokePath (arc, juce::PathStrokeType (3.0f + 7.0f * occ, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        const auto m = polar (G, G.R + 16.0f, side); g.setColour (kWall); g.fillEllipse (m.x - 3.5f, m.y - 3.5f, 7.0f, 7.0f);
+    }
+    // the speakers, lit by their level, tinted where the wall covers them
+    for (int k = 0; k < 8; ++k)
+    {
+        if (k >= n || (k == 3)) continue;
+        const float a = (float) vne::Dsp::angleOf (k, n) / kD2R; const auto p = polar (G, G.R, a);
+        const float lv = haveView ? view.level[(size_t) k] : 0.0f, cov = haveView ? view.occW[(size_t) k] * occ : 0.0f;
+        g.setColour (kLit.interpolatedWith (kWall, cov).withAlpha (0.25f + 0.7f * lv)); g.fillRoundedRectangle (p.x - 9.0f, p.y - 6.0f, 18.0f, 12.0f, 3.0f);
+        g.setColour (kText.withAlpha (0.7f)); g.drawRoundedRectangle (p.x - 9.0f, p.y - 6.0f, 18.0f, 12.0f, 3.0f, 1.0f);
+    }
+    // the flight: a straight line at the closest distance, perpendicular to the Pass Side; the source dot runs along it
+    const float axis = typed.getParam (pFlyAxis), reach = typed.getParam (pFlyReach) * kD2R, dist = typed.getParam (pFlyDist);
+    const float Rp = G.R * (0.25f + 0.55f * std::sqrt (juce::jlimit (0.0f, 1.0f, (dist - 1.0f) / 59.0f)));
+    const float half = Rp * std::tan (reach);
+    const auto c0 = polar (G, Rp, axis); const float ux = std::cos (axis * kD2R), uy = std::sin (axis * kD2R);
+    auto at = [&] (float s) { return juce::Point<float> (c0.x + ux * s, c0.y + uy * s); };
+    const bool on = haveView && view.flyOn > 0.02f && typed.getParam (pFly) > 0.5f;
+    g.setColour (kFly.withAlpha (on ? 0.45f : 0.2f)); g.drawLine (juce::Line<float> (at (-half), at (half)), 1.2f);
+    for (int k = 0; k <= 10; ++k) { const auto q = at (-half + 2.0f * half * (float) k / 10.0f); g.fillEllipse (q.x - 1.2f, q.y - 1.2f, 2.4f, 2.4f); }
+    const float pos = haveView ? view.flyPos : 0.0f, s = -half + 2.0f * half * pos; const auto sp = at (s);
+    if (typed.getParam (pFly) > 0.5f)
+    {
+        for (int k = 5; k >= 1; --k) { const auto q = at (s - (typed.getParam (pFlyAuto) > 0.5f ? 1.0f : 0.0f) * 6.0f * (float) k); g.setColour (kFly.withAlpha (0.08f * (float) (6 - k) * (on ? 1.0f : 0.4f))); g.fillEllipse (q.x - 4.0f, q.y - 4.0f, 8.0f, 8.0f); }
+        sk::slate::halo (g, sp, 14.0f, kFly, on ? 0.4f : 0.12f);
+        g.setColour (kFly.withAlpha (on ? 1.0f : 0.5f)); g.fillEllipse (sp.x - 5.0f, sp.y - 5.0f, 10.0f, 10.0f);
+        if (on) { const float ph = std::fmod (t * 1.2f, 1.0f); g.setColour (kFly.withAlpha (0.5f * (1.0f - ph))); g.drawEllipse (sp.x - 6.0f - 16.0f * ph, sp.y - 6.0f - 16.0f * ph, 12.0f + 32.0f * ph, 12.0f + 32.0f * ph, 1.0f); }
+    }
+    g.setColour (kText); g.fillEllipse (G.c.x - 3.0f, G.c.y - 3.0f, 6.0f, 6.0f);
+    g.setColour (kTextDim); g.setFont (mono (8.5f));
+    g.drawText ("DRAG THE WALL", r.withTrimmedTop (r.getHeight() - 14.0f).withTrimmedLeft (10.0f), juce::Justification::centredLeft, false);
+    g.setColour (kWall); g.drawText ("WALL", r.withTrimmedTop (r.getHeight() - 14.0f).withTrimmedRight (50.0f), juce::Justification::centredRight, false);
+    g.setColour (kFly); g.drawText ("FLIGHT", r.withTrimmedTop (r.getHeight() - 14.0f).withTrimmedRight (8.0f), juce::Justification::centredRight, false);
+}
+
+void VaneConsole::drawWall (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "BEHIND THE WALL");
+    const auto a = r.reduced (12.0f, 30.0f).withTrimmedBottom (16.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
+    grid (g, a, 5, 4);
+    const float occ = typed.getParam (pOcc) * 0.01f, leak = typed.getParam (pOccLeak) * 0.01f, t = now();
+    const float fc = 20000.0f * std::pow (2.0f, -5.0f * occ);
+    auto db = [&] (float f)
+    {
+        const float x = f / fc, lp = 1.0f / (1.0f + x * x);               // two one-poles: 12 dB/octave
+        const float h = lp * (1.0f - leak) + leak, gain = 1.0f - 0.5f * occ * (1.0f - leak);
+        return 20.0f * std::log10 (std::max (1.0e-4f, h * gain));
+    };
+    auto fx = [&] (float f) { return a.getX() + a.getWidth() * (std::log (f) - std::log (20.0f)) / (std::log (20000.0f) - std::log (20.0f)); };
+    auto yd = [&] (float d) { return a.getBottom() - a.getHeight() * (juce::jlimit (-48.0f, 3.0f, d) + 48.0f) / 51.0f; };
+    g.setColour (kTextDim.withAlpha (0.5f)); g.drawHorizontalLine ((int) yd (0.0f), a.getX(), a.getRight());
+    juce::Path p; juce::Path fill;
+    for (int k = 0; k <= 80; ++k) { const float f = 20.0f * std::pow (1000.0f, (float) k / 80.0f), x = fx (f), y = yd (db (f)); if (k == 0) { p.startNewSubPath (x, y); fill.startNewSubPath (x, a.getBottom()); fill.lineTo (x, y); } else { p.lineTo (x, y); fill.lineTo (x, y); } }
+    fill.lineTo (a.getRight(), a.getBottom()); fill.closeSubPath();
+    g.setColour (kWall.withAlpha (0.18f)); g.fillPath (fill); g.setColour (kWall); g.strokePath (p, juce::PathStrokeType (1.8f));
+    const float fm = 20.0f * std::pow (1000.0f, std::fmod (t * 0.25f, 1.0f)); g.setColour (kText); g.fillEllipse (fx (fm) - 3.0f, yd (db (fm)) - 3.0f, 6.0f, 6.0f);
+    g.setColour (kTextDim); g.setFont (mono (8.0f));
+    g.drawText ("20", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredLeft, false);
+    g.drawText ("20K", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredRight, false);
+    g.drawText (juce::String (juce::roundToInt (fc)) + " HZ", a.withHeight (11.0f).translated (3.0f, 1.0f), juce::Justification::topLeft, false);
+}
+
+void VaneConsole::drawFlyGraph (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "LEVEL AND PITCH ALONG THE PASS");
+    const auto a = r.reduced (12.0f, 30.0f).withTrimmedBottom (16.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
+    grid (g, a, 8, 4);
+    const float D = typed.getParam (pFlyDist), h = typed.getParam (pFlyReach) * kD2R, T = typed.getParam (pFlyTime), dopp = typed.getParam (pFlyDopp) * 0.01f;
+    const float v = 2.0f * D * std::tan (h) / std::max (0.1f, T);
+    auto S = [&] (float p) { return std::tan (h) * (2.0f * p - 1.0f); };
+    auto lvl = [&] (float p) { return 20.0f * std::log10 (1.0f / std::sqrt (1.0f + S (p) * S (p))); };
+    auto pit = [&] (float p) { const float s = S (p); return -(v * s / std::sqrt (1.0f + s * s)) / 343.0f * dopp; };         // ratio - 1 (up while it comes, down once past)
+    const float pmax = std::max (0.01f, std::abs (pit (0.0f)) * 1.1f);
+    auto yl = [&] (float db) { return a.getBottom() - a.getHeight() * (juce::jlimit (-24.0f, 0.0f, db) + 24.0f) / 24.0f; };
+    auto yp = [&] (float q) { return a.getCentreY() - a.getHeight() * 0.5f * q / pmax; };
+    g.setColour (kTextDim.withAlpha (0.4f)); g.drawHorizontalLine ((int) a.getCentreY(), a.getX(), a.getRight());
+    juce::Path pl, pp;
+    for (int k = 0; k <= 60; ++k) { const float u = (float) k / 60.0f, x = a.getX() + a.getWidth() * u; if (k == 0) { pl.startNewSubPath (x, yl (lvl (u))); pp.startNewSubPath (x, yp (pit (u))); } else { pl.lineTo (x, yl (lvl (u))); pp.lineTo (x, yp (pit (u))); } }
+    g.setColour (kLit); g.strokePath (pl, juce::PathStrokeType (1.8f)); g.setColour (kFly); g.strokePath (pp, juce::PathStrokeType (1.8f));
+    const float pos = haveView ? view.flyPos : 0.0f, x = a.getX() + a.getWidth() * pos;
+    g.setColour (kText.withAlpha (0.5f)); g.fillRect (x - 0.5f, a.getY(), 1.0f, a.getHeight());
+    g.setColour (kLit); g.fillEllipse (x - 3.0f, yl (lvl (pos)) - 3.0f, 6.0f, 6.0f); g.setColour (kFly); g.fillEllipse (x - 3.0f, yp (pit (pos)) - 3.0f, 6.0f, 6.0f);
+    g.setFont (mono (8.0f)); g.setColour (kLit); g.drawText ("LEVEL", a.withHeight (11.0f).translated (3.0f, 1.0f), juce::Justification::topLeft, false);
+    g.setColour (kFly); g.drawText ("PITCH " + juce::String (pit (0.0f) * 100.0f, 1) + "% TO " + juce::String (pit (1.0f) * 100.0f, 1) + "%", a.withTrimmedTop (a.getHeight() - 12.0f), juce::Justification::bottomLeft, false);
+    g.setColour (kTextDim); g.drawText (juce::String (T, 1) + " S", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredRight, false);
+}
+
+void VaneConsole::drawSpeakers (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "WHAT EACH SPEAKER IS DOING");
+    const int n = haveView ? view.slots : 2; const auto a = r.reduced (12.0f, 28.0f).withTrimmedBottom (6.0f);
+    static const char* nm[8] = { "L", "R", "C", "LFE", "Ls", "Rs", "Lsr", "Rsr" };
+    const float cw = a.getWidth() / 8.0f; const float occ = typed.getParam (pOcc) * 0.01f;
+    for (int k = 0; k < 8; ++k)
+    {
+        const auto col = juce::Rectangle<float> (a.getX() + cw * (float) k + 3.0f, a.getY(), cw - 6.0f, a.getHeight());
+        const bool on = k < n && ! (k == 3 && false);
+        g.setColour (juce::Colours::black.withAlpha (0.4f)); g.fillRoundedRectangle (col, 3.0f);
+        g.setColour (on ? kText : kTextDim.withAlpha (0.4f)); g.setFont (mono (9.0f)); g.drawText (nm[k], col.withHeight (14.0f), juce::Justification::centred, false);
+        if (! on || ! haveView) continue;
+        const float cov = view.occW[(size_t) k] * occ, fl = juce::jlimit (0.0f, 1.0f, view.flyK[(size_t) k]), hz = view.cutHz[(size_t) k];
+        const float bh = col.getHeight() - 52.0f;
+        // the wall (top bar, grows down) and the flight's share (bottom bar, grows up)
+        g.setColour (kWall.withAlpha (0.8f)); g.fillRect (col.getX() + 4.0f, col.getY() + 18.0f, col.getWidth() * 0.5f - 6.0f, bh * cov);
+        g.setColour (kFly.withAlpha (0.8f)); g.fillRect (col.getCentreX() + 2.0f, col.getY() + 18.0f + bh * (1.0f - fl), col.getWidth() * 0.5f - 6.0f, bh * fl);
+        g.setColour (kLit.withAlpha (0.35f + 0.6f * view.level[(size_t) k])); g.fillRect (col.getX() + 3.0f, col.getBottom() - 30.0f, col.getWidth() - 6.0f, 3.0f);
+        g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawText (hz >= 1000.0f ? juce::String (hz / 1000.0f, 1) + "K" : juce::String (juce::roundToInt (hz)), col.withTrimmedTop (col.getHeight() - 24.0f).withHeight (12.0f), juce::Justification::centred, false);
+    }
+    g.setColour (kWall); g.setFont (mono (8.0f)); g.drawText ("WALL", a.withTrimmedTop (a.getHeight() - 11.0f).withTrimmedLeft (4.0f), juce::Justification::bottomLeft, false);
+    g.setColour (kFly); g.drawText ("FLIGHT", a.withTrimmedTop (a.getHeight() - 11.0f).withTrimmedLeft (44.0f), juce::Justification::bottomLeft, false);
 }
 
 //==============================================================================
@@ -445,6 +591,7 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
         auto* n = screen ({ 424, 552, 448, 28 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
         { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("The level of the input moves the cutoffs (negative closes them). Moves: all speakers, the rear ones or the front ones.", r.reduced (8.0f, 3.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) n;
     }
+    key ("GAME >", { 20, 594, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (3); }, "A wall that muffles the speakers on one side (Occlusion), and a Fly-by: the sound passes you on a path with Doppler. One value each for a game to drive.");
     //==========================================================================
     // PAGE 3: EXPORT. Your sound through the filter with the orbit at work, one file per speaker (and a headphone fold)
     beginPage (2);
@@ -457,9 +604,9 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     key ("FORGET", { 342, 288, 100, 30 }, 10.0f, [] { return false; }, [this] { sound.forget(); }, "Throw the kept sound away.");
     screen ({ 28, 326, 414, 254 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     { g.setColour (kTextDim); g.setFont (mono (9.0f));
-      g.drawFittedText ("PASS: the sound goes through the filter once with the orbit standing still at its Phase; every speaker is saved as its own file.\n\nSWEEP: the orbit turns Turns times over the length of the sound, so each file holds the sound as that speaker hears it as the filter travels the room.\n\nThe filter, the room and the extras are the ones you have set. The LFE file is the low channel only. HEADPHONES FILE TOO adds a stereo fold of the whole pass.", r.reduced (10.0f, 8.0f).toNearestInt(), juce::Justification::topLeft, 12); });
-    choiceKeys (pPassKind, { "Pass", "Sweep" }, { 466, 90, 100, 28 }, 104, 0, 10.5f);
-    dial (pTurns, "Turns", { 690, 86, 90, 100 });
+      g.drawFittedText ("PASS: the sound goes through the filter once with the orbit standing still at its Phase; every speaker is saved as its own file.\n\nSWEEP: the orbit turns Turns times over the length of the sound, so each file holds the sound as that speaker hears it as the filter travels the room.\n\nFLY-BY: your sound flies past you once over its own length, on the path set on the GAME page (level, dullness and Doppler follow the distance), one file for each speaker.\n\nThe filter, the room and the extras are the ones you have set. The LFE file is the low channel only. HEADPHONES FILE TOO adds a stereo fold of the whole pass.", r.reduced (10.0f, 8.0f).toNearestInt(), juce::Justification::topLeft, 12); });
+    choiceKeys (pPassKind, { "Pass", "Sweep", "Fly-by" }, { 466, 90, 96, 28 }, 100, 0, 10.0f);
+    dial (pTurns, "Turns", { 776, 86, 90, 100 });
     cycleKey (pPassLayout, { 466, 150, 210, 28 });
     toggleKey (pPassBin, "HEADPHONES FILE TOO", { 466, 190, 210, 28 }, 9.5f);
     chip.monoFace = true; chip.readyText = "DRAG THE FILES"; chip.busyText = "RENDERING...";
@@ -469,6 +616,35 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     chip.setTooltip ("Drag the files into your DAW or game project: one mono file for each speaker. Right-click to save a copy.");
     chip.setBounds (466, 262, 406, 40); addAndMakeVisible (chip); reg (chip);
     screen ({ 466, 352, 406, 228 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFiles (g, r); });
+    //==========================================================================
+    // PAGE 4: GAME. The wall (Occlusion) and the fly-by
+    beginPage (3);
+    panel ({ 20, 64, 500, 346 }); panel ({ 528, 64, 352, 168 }); panel ({ 528, 242, 352, 168 }); panel ({ 20, 420, 860, 168 });
+    label ("OCCLUSION", { 34, 69, 260, 14 }); label ("FLY-BY", { 542, 69, 260, 14 }); label ("THE PASS", { 542, 247, 200, 14 }); label ("THE SPEAKERS AND THE OUTPUT", { 34, 425, 360, 14 });
+    screen ({ 28, 88, 290, 318 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawGameRoom (g, r); });
+    {
+        roomTouch.setBounds (28, 88, 290, 318);
+        auto setSide = [this] (juce::Point<float> p)
+        {
+            const auto G = roomGeom ({ 0.0f, 0.0f, 290.0f, 318.0f }); const float dx = p.x - G.c.x, dy = p.y - G.c.y;
+            if (dx * dx + dy * dy < 100.0f) return;
+            typed.setParamFromUi (pOccSide, std::round (std::atan2 (dx, -dy) / kD2R));
+        };
+        roomTouch.onDown = setSide; roomTouch.onDrag = setSide;
+        roomTouch.setTooltip ("Drag round the room: the wall goes to that side.");
+        addAndMakeVisible (roomTouch); reg (roomTouch);
+    }
+    dial (pOcc, "Occlusion", { 326, 92, 90, 90 }); dial (pOccWidth, "Wall width", { 420, 92, 90, 90 });
+    dial (pOccSide, "Wall side", { 326, 186, 90, 90 }); dial (pOccLeak, "Leak", { 420, 186, 90, 90 });
+    screen ({ 326, 282, 186, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWall (g, r); });
+    dial (pFlyTime, "Time", { 534, 88, 84, 86 }); dial (pFlyDist, "Closest", { 620, 88, 84, 86 }); dial (pFlyReach, "Reach", { 706, 88, 84, 86 }); dial (pFlyDopp, "Doppler", { 792, 88, 84, 86 });
+    key ("FIRE", { 536, 190, 100, 30 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (1); }, "Start the pass now (with Fly-by and Auto on): the source flies by over the Time.");
+    toggleKey (pFly, "FLY-BY", { 642, 190, 110, 30 }, 10.5f); toggleKey (pFlyAuto, "AUTO", { 758, 190, 114, 30 }, 10.5f);
+    screen ({ 536, 266, 236, 138 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFlyGraph (g, r); });
+    dial (pFlyAxis, "Pass side", { 776, 262, 96, 72 }); dial (pFlyPos, "Position", { 776, 336, 96, 72 });
+    screen ({ 28, 444, 560, 138 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpeakers (g, r); });
+    screen ({ 596, 444, 276, 138 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });
+    key ("< EXTRAS", { 20, 594, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     beginPage (0);
 }
 

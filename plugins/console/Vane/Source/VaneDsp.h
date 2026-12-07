@@ -14,6 +14,7 @@
 #include "SkCapture.h"
 #include "SkDsp.h"
 #include "SkMeridian.h"
+#include "SkPlace.h"
 #include "SkSpatial.h"
 #include "VaneParams.h"
 #include <algorithm>
@@ -81,6 +82,9 @@ namespace vne
             float inLevel = 0.0f, outLevel = 0.0f, env = 0.0f;
             bool anySolo = false;
             bool armed = false, recording = false; int captures = 0, memVersion = 0;
+            std::array<float, 8> occW {}, flyK {};              // how much the wall covers each speaker now (0..1), and how much of the flying source each speaker gets
+            float occNow = 0.0f, occCut = 20000.0f;             // the wall's strength now, and the cutoff behind it
+            float flyPos = 0.0f, flyAngle = 0.0f, flyDist = 8.0f, flyGain = 1.0f, flyRatio = 1.0f, flyOn = 0.0f, flyTimeNow = 0.0f;   // where the source is, its angle, distance (m), level, pitch ratio, whether it flies
         };
 
         void prepare (double sampleRate)
@@ -90,6 +94,7 @@ namespace vne
             cap = (int) (kMaxSeconds * sr); mAudio.assign ((size_t) (SLOTS * cap), 0.0f); mMeta.assign ((size_t) (SLOTS * 3), 0.0f); capture.prepare (sr, 6.0); bin.prepare (sr);
             for (auto* l : { &lim[0], &lim[1], &lim[2], &lim[3] }) { l->prepare (sr, 1.5, 80.0, true); }
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
+            flyBuf.assign ((size_t) (2.0 * sr) + 8, 0.0); flyW = 0;
             cached = false; snapped = false;
             reset();
         }
@@ -99,10 +104,11 @@ namespace vne
             for (auto& l : lim) l.reset();
             for (auto& v : peak) v = 0.0;
             tick = 0; phase = 0.0; capture.reset(); bin.reset();
+            std::fill (flyBuf.begin(), flyBuf.end(), 0.0); flyW = 0; flyT = 0.0; flyRun = false; flyG = 0.0; flyLp = 0.0; flyDly = flyDlyT = flyDlyStep = 0.0; for (auto& o : occLp) o = 0.0; for (auto& o : occLp2) o = 0.0; for (auto& o : occS) o = 0.0; occNowS = 0.0;
         }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
-        void command (int c) { if (c == 0) capture.toggle(); }
+        void command (int c) { if (c == 0) capture.toggle(); if (c == 1) { flyT = 0.0; flyRun = true; } }
         // your sound (saved with the session) and the offline pass
         int memSlots() const { return SLOTS; }
         int memSlotCap() const { return cap; }
@@ -133,13 +139,21 @@ namespace vne
             folAmt = v[pFolAmt]; folAtk = sk::timeCoef (v[pFolAtk] * 0.001, sr); folRel = sk::timeCoef (v[pFolRel] * 0.001, sr); folWho = std::clamp ((int) (v[pFolWho] + 0.5f), 0, 2);
             soloMask = 0; for (int k = 0; k < 8; ++k) if (v[pSolo0 + k] > 0.5f) soloMask |= 1 << k;
             for (auto& l : lim) l.setCeiling (sk::dbToLin (v[pCeiling]));
+            occAmt = v[pOcc] * 0.01; occSide = v[pOccSide]; occWidth = v[pOccWidth]; occLeak = v[pOccLeak] * 0.01;
+            flyOnP = v[pFly] > 0.5f; flyAuto = v[pFlyAuto] > 0.5f; flyTime = v[pFlyTime]; flyPosP = v[pFlyPos] * 0.01; flyAxis = v[pFlyAxis]; flyReach = v[pFlyReach]; flyDist = v[pFlyDist]; flyDopp = v[pFlyDopp] * 0.01;
         }
+        // for the offline export: the flight by hand (position 0..1 on the path, on or off)
+        void setFlyPosition (double p, bool on) { extFly = on; extFlyPos = p; }
 
         void fillView (View& v) const
         {
             for (int k = 0; k < 8; ++k) { v.level[(size_t) k] = (float) std::min (1.0, peak[(size_t) k]); v.cutHz[(size_t) k] = (float) curHz[k]; }
             v.orbit = (float) std::fmod (phase, 6.283185307179586); v.slots = slotsUsed; v.rears = slotsUsed >= 8;
             v.armed = capture.armed; v.recording = capture.recording; v.captures = capture.captures; v.memVersion = memVersion;
+            for (int k = 0; k < 8; ++k) v.occW[(size_t) k] = (float) occWt[k];
+            for (int k = 0; k < 8; ++k) v.flyK[(size_t) k] = (float) (flyGains[k] * flyG);
+            v.occNow = (float) occNowS; v.occCut = (float) occCutHz;
+            v.flyPos = (float) flyPosNow; v.flyAngle = (float) flyAng; v.flyDist = (float) flyR; v.flyGain = (float) flyGn; v.flyRatio = (float) flyRatioNow; v.flyOn = (float) flyG; v.flyTimeNow = (float) flyT;
             v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.env = (float) std::min (1.0, envNow * 2.0); v.anySolo = soloMask != 0;
         }
 
@@ -208,6 +222,32 @@ namespace vne
             double o[8];
             for (int k = 0; k < 8; ++k) o[k] = (dry[k] * (1.0 - mix) + wet[k] * mix) * outG;
             if (lfeMute) o[3] = 0.0;
+            // a wall between the source and some speakers: duller, quieter, with a little leaking through
+            if (occNowS > 0.0005)
+                for (int k = 0; k < n; ++k)
+                {
+                    const double x = o[k];
+                    if (k == 3 || occS[k] < 0.0005) { occLp[k] = occLp2[k] = x; continue; }
+                    const double e = occS[k], m = std::min (1.0, e * 8.0);
+                    occLp[k] += (x - occLp[k]) * occA[k]; occLp2[k] += (occLp[k] - occLp2[k]) * occA[k];
+                    const double blocked = (occLp2[k] * (1.0 - occLeak) + x * occLeak) * (1.0 - 0.5 * e * (1.0 - occLeak));
+                    o[k] = x * (1.0 - m) + blocked * m;
+                }
+            // a fly-by: the sound is a thing that passes you on a straight path
+            flyG += ((flyActive ? 1.0 : 0.0) - flyG) * 0.0008;
+            if (flyG > 0.0005)
+            {
+                double src = 0.5 * (o[0] + (n >= 2 ? o[1] : o[0])); if (n >= 6) src += 0.7071 * o[2];
+                flyBuf[(size_t) flyW] = src; flyW = flyW + 1 >= (int) flyBuf.size() ? 0 : flyW + 1;
+                flyDly += flyDlyStep;
+                const double dd = std::clamp (flyDly + 1.0, 1.0, (double) flyBuf.size() - 3.0);
+                double p = (double) flyW - dd; if (p < 0) p += (double) flyBuf.size();
+                const int i0 = (int) p; const double fr = p - i0; const int i1 = i0 + 1 >= (int) flyBuf.size() ? 0 : i0 + 1;
+                double y = flyBuf[(size_t) i0] * (1.0 - fr) + flyBuf[(size_t) i1] * fr;
+                flyLp += (y - flyLp) * flyLpA; y = flyLp * flyGn;
+                for (int k = 0; k < n; ++k) if (k != 3) o[k] = o[k] * (1.0 - flyG) + y * flyGains[k] * flyG;
+            }
+            else if (! flyBuf.empty()) { flyBuf[(size_t) flyW] = 0.0; flyW = flyW + 1 >= (int) flyBuf.size() ? 0 : flyW + 1; }
             for (int pr = 0; pr < 4; ++pr) lim[(size_t) pr].process (o[pr * 2], o[pr * 2 + 1], o[pr * 2], o[pr * 2 + 1]);
             if (soloMask != 0) for (int k = 0; k < 8; ++k) if (! (soloMask & (1 << k))) o[k] = 0.0;
             if (preview) { double l, r; bin.process (o, n, l, r); for (int k = 0; k < 8; ++k) o[k] = k == 0 ? l : (k == 1 ? r : 0.0); }
@@ -235,6 +275,43 @@ namespace vne
             randT += step * (sync ? bpm / 60.0 / kDivBeats[div] : rate / 60.0) * 6.283185307179586; if (randT > 1.0) { randT = 0.0; randTgt = (rng.uni() * 2.0 - 1.0) * 3.14159265358979; }
             randAng += (randTgt - randAng) * 0.002;
             folLevel = std::clamp ((20.0 * std::log10 (std::max (envNow, 1.0e-6)) + 60.0) / 60.0, 0.0, 1.0);
+            // the wall: each speaker's cover by the wall's arc (a raised-cosine bump), smoothed
+            {
+                const double sm = 1.0 - std::exp (-step / 0.03); double mxe = 0.0;
+                for (int k = 0; k < 8; ++k)
+                {
+                    double w = 0.0;
+                    if (k < n && k != 3 && occAmt > 0.0)
+                    {
+                        double da = std::abs (std::fmod (angleOf (k, n) * 57.29577951308232 - occSide + 540.0, 360.0) - 180.0);       // degrees from the wall's centre
+                        const double half = std::max (5.0, 0.5 * occWidth);
+                        w = da >= half * 1.15 ? 0.0 : (da <= half * 0.6 ? 1.0 : 0.5 + 0.5 * std::cos (3.141592653589793 * (da - half * 0.6) / (half * 0.55)));
+                    }
+                    occWt[k] = w;
+                    occS[k] += (occAmt * w - occS[k]) * sm; mxe = std::max (mxe, occS[k]);
+                    const double fc = 20000.0 * std::pow (2.0, -5.0 * occS[k]);
+                    occA[k] = 1.0 - std::exp (-6.283185307179586 * std::min (fc, 0.45 * sr) / sr);
+                }
+                occNowS = mxe; occCutHz = 20000.0 * std::pow (2.0, -5.0 * occAmt);
+            }
+            // the fly-by: the source's place on its path now, and what that does to angle, distance, level, dullness and delay
+            {
+                if (flyRun && flyAuto) { flyT += step; if (flyT >= flyTime) { flyRun = false; flyT = flyTime; } }
+                flyActive = extFly ? true : (flyOnP && (flyAuto ? flyRun : true));
+                const double pos = extFly ? extFlyPos : (flyAuto ? std::clamp (flyT / std::max (0.1, flyTime), 0.0, 1.0) : flyPosP);
+                flyPosNow = pos;
+                const double h = flyReach * 0.017453292519943295, s = std::tan (h) * (2.0 * pos - 1.0), D = std::max (1.0, flyDist);
+                const double r = D * std::sqrt (1.0 + s * s), angDeg = flyAxis + std::atan (s) * 57.29577951308232;
+                flyAng = sk::Place::wrap (angDeg); flyR = r; flyGn = std::min (2.0, D / r);
+                sk::Place::gains (n, flyAng, 1.0, flyGains);
+                const double dly = (r - D) / 343.0 * sr * flyDopp;
+                flyDlyT = dly; if (! flyInit) { flyDly = dly; flyInit = true; }
+                flyDlyStep = (flyDlyT - flyDly) / 8.0;
+                // the pitch ratio: 1 - d(delay)/dt (in seconds); from the speed of the source along the line
+                const double v = 2.0 * D * std::tan (h) / std::max (0.1, flyTime), vr = v * (s / std::sqrt (1.0 + s * s));
+                flyRatioNow = 1.0 - (flyAuto || extFly ? 1.0 : 0.0) * (flyActive ? vr / 343.0 * flyDopp : 0.0);
+                flyLpA = 1.0 - std::exp (-6.283185307179586 * std::min (0.45 * sr, 20000.0 / (1.0 + (r - D) / 12.0)) / sr);
+            }
             for (int k = 0; k < n; ++k)
             {
                 const double want = cut * std::pow (2.0, std::clamp (offsetOf (k, n, phase), -8.0, 8.0));
@@ -246,6 +323,11 @@ namespace vne
             snapped = true;
         }
 
+        // the wall and the fly-by
+        double occAmt = 0.0, occSide = 90.0, occWidth = 140.0, occLeak = 0.15, occWt[8] {}, occS[8] {}, occA[8] {}, occLp[8] {}, occLp2[8] {}, occNowS = 0.0, occCutHz = 20000.0;
+        bool flyOnP = false, flyAuto = true, flyRun = false, flyActive = false, extFly = false, flyInit = false; double extFlyPos = 0.0;
+        double flyTime = 4.0, flyPosP = 0.0, flyAxis = 0.0, flyReach = 70.0, flyDist = 8.0, flyDopp = 1.0, flyT = 0.0, flyG = 0.0, flyLp = 0.0, flyLpA = 0.5, flyDly = 0.0, flyDlyT = 0.0, flyDlyStep = 0.0, flyPosNow = 0.0, flyAng = 0.0, flyR = 8.0, flyGn = 1.0, flyRatioNow = 1.0, flyGains[8] {};
+        std::vector<double> flyBuf; int flyW = 0;
         double sr = 48000.0, cut = 1200.0, reso = 0.3, drive = 0.0, phaseAmt = 0.0, fb = 0.0, lr = 0.0, orbit = 0.0, rate = 12.0, mix = 1.0, outG = 1.0;
         int path = 0, folWho = 0; unsigned soloMask = 0; bool linkPairs = false, lfeFollow = false, lfeMute = false;
         double phaseSpread = 0.0, smoothMs = 6.0, resoFB = 0.0, folAmt = 0.0, folAtk = 0.99, folRel = 0.999, envNow = 0.0, folLevel = 0.0, randAng = 0.0, randTgt = 0.0, randT = 0.0; sk::Rng rng;

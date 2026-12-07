@@ -14,7 +14,7 @@ namespace vne
     inline constexpr double kDivBeats[4]   = { 4.0, 8.0, 16.0, 32.0 };
     inline const char* const kPathNames[4] = { "Circle", "Figure 8", "Ping-pong", "Random" };
     inline const char* const kWhoNames[3]  = { "All", "Rear Only", "Front Only" };
-    inline const char* const kPassNames[2]   = { "Pass", "Sweep" };
+    inline const char* const kPassNames[3]   = { "Pass", "Sweep", "Fly-by" };
     inline const char* const kLayoutNames[3] = { "Stereo", "5.1", "7.1" };
     inline const char* const kSpeaker[8]   = { "Left", "Right", "Centre", "LFE", "Surr L", "Surr R", "Rear L", "Rear R" };
 
@@ -29,6 +29,8 @@ namespace vne
         pSolo0, pSolo1, pSolo2, pSolo3, pSolo4, pSolo5, pSolo6, pSolo7,
         pStereo,                                                                         // Stereo First
         pPreview, pPassKind, pTurns, pPassLayout, pPassBin,                              // headphone preview and the pass export
+        pOcc, pOccSide, pOccWidth, pOccLeak,                                             // page 3: Occlusion
+        pFly, pFlyAuto, pFlyTime, pFlyPos, pFlyAxis, pFlyReach, pFlyDist, pFlyDopp,      // page 3: Fly-by
         kNumParams
     };
 
@@ -77,6 +79,18 @@ namespace vne
         sk::cont   ("turns",     "Sweep Turns",   1.0f, 8.0f, 1.0f, 2.0f, 0, ""),
         sk::choice ("passlayout", "Export Layout", kLayoutNames, 1),
         sk::toggle ("passbin",   "Export Headphone File", true),
+        sk::cont   ("occ",       "Occlusion",     0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("occside",   "Wall Side",     -180.0f, 180.0f, 1.0f, 90.0f, 0, "deg"),
+        sk::cont   ("occwidth",  "Wall Width",    30.0f, 360.0f, 1.0f, 140.0f, 0, "deg"),
+        sk::cont   ("occleak",   "Leak",          0.0f, 100.0f, 1.0f, 15.0f, 0, "%"),
+        sk::toggle ("fly",       "Fly-by",        false),
+        sk::toggle ("flyauto",   "Fly-by Auto",   true),
+        sk::cont   ("flytime",   "Fly Time",      0.5f, 30.0f, 0.01f, 4.0f, 2, "s", 4.0f),
+        sk::cont   ("flypos",    "Fly Position",  0.0f, 100.0f, 0.1f, 0.0f, 1, "%"),
+        sk::cont   ("flyaxis",   "Pass Side",     -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont   ("flyreach",  "Reach",         20.0f, 85.0f, 1.0f, 70.0f, 0, "deg"),
+        sk::cont   ("flydist",   "Closest",       1.0f, 60.0f, 0.5f, 8.0f, 1, "m", 8.0f),
+        sk::cont   ("flydopp",   "Doppler",       0.0f, 300.0f, 1.0f, 100.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -164,9 +178,21 @@ namespace vne
             case pStereo:    return "Treats the track as a stereo pair first: the filter has a left and a right side only. Left / Right, the Left and Right dials and the Orbit work on those two sides (the Orbit becomes a stereo sweep, left against right), Front / Back is ignored, and on a 5.1 or 7.1 track the other speakers copy the side they are on (the centre takes the average).";
             case pSolo0: case pSolo1: case pSolo2: case pSolo3: case pSolo4: case pSolo5: case pSolo6: case pSolo7: return "Listen to this speaker alone. With any speaker soloed, the others are silent.";
             case pPreview:   return "Monitoring only: folds the speakers down to a stereo headphone mix (the head's delay and shadow between the ears, a duller rear), so you can hear the Orbit with headphones. Switch it off for the real output.";
-            case pPassKind:  return "Pass: your sound goes through the filter once, with the Orbit running at its own Rate (or the song's tempo). Sweep: the Orbit makes exactly Sweep Turns turns over the length of the sound, whatever the Rate.";
+            case pPassKind:  return "Pass: your sound goes through the filter once, with the Orbit running at its own Rate (or the song's tempo). Sweep: the Orbit makes exactly Sweep Turns turns over the length of the sound, whatever the Rate. Fly-by: your sound is flown past you once (set on the GAME page) over its Fly Time.";
             case pTurns:     return "For Sweep: how many whole turns the Orbit makes over the length of your sound.";
             case pPassLayout: return "How many speakers the exported pass has: Stereo, 5.1 or 7.1. Your sound is sent to every speaker, so the Orbit's bright spot is what moves it round the room.";
+            case pOcc:       return "A wall between the source and the speakers on one side: how much it blocks. The speakers behind the wall go dull and quieter. A game can drive this one value as a door shuts or a wall comes between.";
+            case pOccSide:   return "Which side the wall is on, as an angle from the front (0 front, 90 right, 180 behind, -90 left). The speakers round this angle are the ones it covers.";
+            case pOccWidth:  return "How much of the room the wall covers, in degrees round the listener.";
+            case pOccLeak:   return "How much of the sound still gets through the wall unmuffled (a thin wall, a crack under the door).";
+            case pFly:       return "Fly-by: the sound is a thing that flies past you on a straight path, placed round the speakers with its level, dullness and Doppler pitch following the distance. Off passes the sound as it is.";
+            case pFlyAuto:   return "On: the flight starts when you press FIRE and runs for the Fly Time (a game fires it). Off: Fly Position places the source on its path by hand (a game can drive that).";
+            case pFlyTime:   return "How long the pass takes, from far on one side to far on the other.";
+            case pFlyPos:    return "Where the source is on its path (0 far on one side, 50 closest, 100 far on the other). Used when Auto is off.";
+            case pFlyAxis:   return "Which way the closest point lies: 0 passes in front of you, 180 behind you, 90 on your right.";
+            case pFlyReach:  return "How far round it starts and ends, as an angle from the closest point. Larger is a longer, faster run.";
+            case pFlyDist:   return "How close the source gets, in metres. Closer is louder, with a bigger Doppler swing.";
+            case pFlyDopp:   return "How much the pitch bends as it passes: 100 is physical, 0 none, 300 exaggerated.";
             case pPassBin:   return "Also export a stereo headphone file of the pass (the same fold as Headphone Preview).";
             default:         return "";
         }
