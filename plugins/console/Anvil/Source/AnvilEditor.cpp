@@ -91,6 +91,105 @@ void AnvilConsole::drawSurround (juce::Graphics& g, juce::Rectangle<float> r)
         r.reduced (10.0f, 6.0f).withTrimmedTop (20.0f).toNearestInt(), juce::Justification::topLeft, 9);
 }
 
+
+//==============================================================================
+// PAGE 3: the Intensity map, the hit rate, the output meters
+float AnvilConsole::cellValue (int t, int b) const
+{
+    const int w = juce::roundToInt (typed.getParam (pWeapon));
+    return w > 0 ? kWeaponGrid[juce::jlimit (0, 5, w)][t * 4 + b] : typed.getParam (pIgA0 + t * 4 + b);
+}
+
+void AnvilConsole::drawMap (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "INTENSITY MAP . WHAT A HEAVIER HIT DOES");
+    static const char* rows[4] = { "ATTACK", "SUSTAIN", "DRIVE", "LEVEL" };
+    const float gx = 64.0f, gy = 44.0f, cw = 66.0f, ch = 46.0f;
+    const float in = haveView ? view.intens : 0.0f, t = now();
+    g.setFont (mono (8.5f));
+    for (int b = 0; b < 4; ++b)
+    {
+        g.setColour (bandColour (b));
+        g.drawText (juce::String (kBandNames[b]).replace (" ", ""), juce::Rectangle<float> (r.getX() + gx + b * cw, r.getY() + 26.0f, cw, 14.0f), juce::Justification::centred, false);
+    }
+    for (int row = 0; row < 4; ++row)
+    {
+        g.setColour (kTextDim); g.drawText (rows[row], juce::Rectangle<float> (r.getX() + 6.0f, r.getY() + gy + row * ch, 56.0f, ch), juce::Justification::centredLeft, false);
+        for (int b = 0; b < 4; ++b)
+        {
+            const auto c = juce::Rectangle<float> (r.getX() + gx + b * cw + 2.0f, r.getY() + gy + row * ch + 2.0f, cw - 4.0f, ch - 4.0f);
+            const float v = cellValue (row, b) * 0.01f;
+            g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRoundedRectangle (c, 3.0f);
+            // the cell's full value as a bar from the middle, and how much of it Intensity has applied as a brighter bar
+            const float mid = c.getCentreX(), half = c.getWidth() * 0.5f - 3.0f;
+            g.setColour (bandColour (b).withAlpha (0.28f)); g.fillRect (v >= 0 ? mid : mid + v * half, c.getY() + 6.0f, std::abs (v) * half, c.getHeight() - 20.0f);
+            g.setColour (bandColour (b).withAlpha (0.95f)); g.fillRect (v >= 0 ? mid : mid + v * half * in, c.getY() + 6.0f, std::abs (v) * half * in, c.getHeight() - 20.0f);
+            g.setColour (kTextDim); g.fillRect (mid - 0.5f, c.getY() + 4.0f, 1.0f, c.getHeight() - 16.0f);
+            g.setColour (kText); g.setFont (mono (8.5f));
+            g.drawText (juce::String ((int) cellValue (row, b)), c.withTrimmedTop (c.getHeight() - 13.0f), juce::Justification::centred, false);
+        }
+    }
+    // the right: the attack of each band against Intensity, with a cursor that breathes
+    const auto pl = juce::Rectangle<float> (r.getX() + 348.0f, r.getY() + 44.0f, r.getWidth() - 362.0f, ch * 4 - 4.0f);
+    g.setColour (kTextDim); g.setFont (mono (8.5f));
+    g.drawText ("ATTACK BY INTENSITY", juce::Rectangle<float> (pl.getX() - 4.0f, r.getY() + 26.0f, pl.getWidth(), 14.0f), juce::Justification::centredLeft, false);
+    g.setColour (juce::Colours::black.withAlpha (0.4f)); g.fillRoundedRectangle (pl, 3.0f);
+    grid (g, pl, 4, 4);
+    for (int b = 0; b < 4; ++b)
+    {
+        const float base = typed.getParam (pAtk0 + b) * 0.01f, gr = cellValue (0, b) * 0.01f;
+        curve (g, pl, [&] (float x) { return 0.5f + 0.5f * juce::jlimit (-1.0f, 1.0f, base + gr * x); }, bandColour (b));
+        const float yv = 0.5f + 0.5f * juce::jlimit (-1.0f, 1.0f, base + gr * in);
+        g.setColour (bandColour (b)); g.fillEllipse (pl.getX() + pl.getWidth() * in - 3.0f, pl.getBottom() - pl.getHeight() * yv - 3.0f, 6.0f, 6.0f);
+    }
+    g.setColour (kText.withAlpha (0.55f + 0.25f * std::sin (t * 5.0f))); g.fillRect (pl.getX() + pl.getWidth() * in - 0.5f, pl.getY(), 1.0f, pl.getHeight());
+    g.setColour (kTextDim); g.drawText ("0", pl.withTop (pl.getBottom() + 1.0f).withHeight (11.0f), juce::Justification::centredLeft, false);
+    g.drawText ("INTENSITY 100", pl.withTop (pl.getBottom() + 1.0f).withHeight (11.0f), juce::Justification::centredRight, false);
+    if (msgTicks > 0) { g.setColour (kLit); g.drawText (msg, r.withTrimmedTop (r.getHeight() - 14.0f), juce::Justification::centred, false); }
+}
+
+void AnvilConsole::drawRate (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "THE HITS AND THE LOW END . LAST 12 S");
+    const auto a = r.reduced (14.0f, 30.0f).withTrimmedRight (170.0f).withTrimmedBottom (14.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.4f)); g.fillRoundedRectangle (a, 3.0f);
+    grid (g, a, 6, 4);
+    const float dx = a.getWidth() / (float) (kH3 - 1);
+    juce::Path rate, tight;
+    for (int i = 0; i < kH3; ++i)
+    {
+        const int h = (h3 + i) % kH3; const float x = a.getX() + i * dx;
+        const float yr = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, rateHist[h]), yt = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, tightHist[h]);
+        if (i == 0) { rate.startNewSubPath (x, yr); tight.startNewSubPath (x, yt); } else { rate.lineTo (x, yr); tight.lineTo (x, yt); }
+        if (hitHist[h] > 0.5f) { g.setColour (bandColour (0).withAlpha (0.5f)); g.fillRect (x, a.getBottom() - 10.0f, 2.0f, 10.0f); }
+    }
+    juce::Path fill (rate); fill.lineTo (a.getRight(), a.getBottom()); fill.lineTo (a.getX(), a.getBottom()); fill.closeSubPath();
+    g.setColour (bandColour (1).withAlpha (0.16f)); g.fillPath (fill);
+    g.setColour (bandColour (1)); g.strokePath (rate, juce::PathStrokeType (1.5f));
+    g.setColour (juce::Colour (0xffff6b5e)); g.strokePath (tight, juce::PathStrokeType (1.8f));
+    g.setColour (kTextDim); g.setFont (mono (8.5f));
+    g.drawText ("HITS PER 2 S (FILL)", a.withHeight (12.0f).translated (4.0f, 2.0f), juce::Justification::topLeft, false);
+    g.setColour (juce::Colour (0xffff6b5e)); g.drawText ("LOW END SHORTENED (LINE)", a.withHeight (12.0f).translated (-4.0f, 2.0f), juce::Justification::topRight, false);
+    g.setColour (kTextDim); g.drawText ("12 S AGO", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredLeft, false);
+    g.drawText ("NOW", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredRight, false);
+    // the impact: rings leave a hit, as wide as the Intensity says
+    const auto c = juce::Point<float> (r.getRight() - 84.0f, a.getCentreY());
+    const float in = haveView ? view.intens : 0.0f;
+    g.setColour (kTextDim); g.setFont (mono (8.5f));
+    g.drawText ("IMPACT", juce::Rectangle<float> (c.x - 70.0f, a.getY() - 2.0f, 140.0f, 12.0f), juce::Justification::centred, false);
+    for (const float age : ripples)
+    {
+        const float rad = 8.0f + age * (34.0f + 40.0f * in), al = juce::jlimit (0.0f, 1.0f, 1.0f - age);
+        g.setColour (bandColour (age < 0.4f ? 0 : 1).withAlpha (al * 0.8f)); g.drawEllipse (c.x - rad, c.y - rad, rad * 2.0f, rad * 2.0f, 1.0f + 2.5f * al * (0.3f + in));
+    }
+    g.setColour (bandColour (0)); g.fillEllipse (c.x - 4.0f, c.y - 4.0f, 8.0f, 8.0f);
+    g.setColour (kText); g.setFont (mono (10.0f));
+    const int w = haveView ? view.weapon : 0;
+    g.drawText (juce::String (kWeaponNames[juce::jlimit (0, 5, w)]).toUpperCase() + "  " + juce::String (juce::roundToInt (in * 100.0f)) + "%", juce::Rectangle<float> (c.x - 80.0f, a.getBottom() - 12.0f, 160.0f, 14.0f), juce::Justification::centred, false);
+}
+
 //==============================================================================
 sk::con::Key* AnvilConsole::cycleKey (int param, juce::Rectangle<int> b)
 {
@@ -105,6 +204,17 @@ void AnvilConsole::tick()
         haveView = true;
         for (int b = 0; b < 4; ++b) { histG[b][histPos] = view.gainDb[(size_t) b]; histH[b][histPos] = view.hit[(size_t) b]; }
         histPos = (histPos + 1) % kHist;
+        const float hit = juce::jmax (view.hit[0], view.hit[1]);
+        rateHist[h3] = view.rate / 10.0f; tightHist[h3] = view.busyNorm; hitHist[h3] = hit; h3 = (h3 + 1) % kH3;
+        if (hit > 0.6f && ! hitWas) ripples.push_back (0.0f);
+        hitWas = hit > 0.6f ? true : (hit < 0.3f ? false : hitWas);
+    }
+    {
+        float m8[8]; const int mask = typed.copyMeters (m8); meters.update (m8, mask);
+        for (auto& a : ripples) a += 1.0f / 30.0f / 1.1f;
+        ripples.erase (std::remove_if (ripples.begin(), ripples.end(), [] (float a) { return a > 1.0f; }), ripples.end());
+        if (msgTicks > 0) --msgTicks;
+        if (getPage() == 2) repaint();
     }
     for (auto& c : cycles)
     {
@@ -162,6 +272,34 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
     }
     dial (pCentre, "Centre", { 28, 480, 100, 94 }); dial (pRear, "Rear", { 132, 480, 100, 94 });
     toggleKey (pLfe, "SHAPE THE LFE", { 250, 490, 200, 34 }, 11.0f); toggleKey (pDelta, "DELTA LISTEN", { 250, 532, 200, 34 }, 11.0f);
-    screen ({ 470, 476, 402, 148 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSurround (g, r); });
+    screen ({ 470, 476, 402, 98 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSurround (g, r); });
+    key ("GAME >", { 470, 582, 402, 42 }, 12.0f, [] { return false; }, [this] { setPage (2); }, "Intensity, Weapon and Busy Mix: one hit that goes from light to heavy, with the map and the hit rate drawn.");
+
+    //==========================================================================
+    // PAGE 3: GAME. One Intensity for the whole hit, the map behind it, the hit rate and the output meters
+    beginPage (2);
+    panel ({ 20, 64, 560, 276 }); panel ({ 588, 64, 292, 276 }); panel ({ 20, 348, 560, 284 }); panel ({ 588, 348, 292, 284 });
+    label ("THE INTENSITY MAP", { 34, 69, 260, 14 }); label ("WEAPON AND INTENSITY", { 602, 69, 260, 14 }); label ("THE HITS", { 34, 353, 260, 14 }); label ("OUTPUT", { 602, 353, 200, 14 });
+    screen ({ 28, 88, 544, 246 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMap (g, r); });
+    {
+        gridTouch.setBounds (28 + 64, 88 + 44, 264, 184);
+        auto cellAt = [] (juce::Point<float> p) { return juce::jlimit (0, 3, (int) (p.y / 46.0f)) * 4 + juce::jlimit (0, 3, (int) (p.x / 66.0f)); };
+        gridTouch.onDown = [this, cellAt] (juce::Point<float> p)
+        {
+            if (juce::roundToInt (typed.getParam (pWeapon)) != 0) { msg = "CHOOSE CUSTOM TO EDIT THE CELLS"; msgTicks = 60; return; }
+            dragCell = cellAt (p); dragY0 = p.y; dragV0 = typed.getParam (pIgA0 + dragCell);
+        };
+        gridTouch.onDrag = [this] (juce::Point<float> p) { if (dragCell >= 0) typed.setParamFromUi (pIgA0 + dragCell, juce::jlimit (-100.0f, 100.0f, std::round (dragV0 + (dragY0 - p.y) * 1.5f))); };
+        gridTouch.onUp = [this] { dragCell = -1; };
+        gridTouch.onDouble = [this, cellAt] (juce::Point<float> p) { if (juce::roundToInt (typed.getParam (pWeapon)) == 0) { const int c = cellAt (p); typed.setParamFromUi (pIgA0 + c, typed.info (pIgA0 + c).def); } };
+        gridTouch.setTooltip ("Drag a cell up or down: how far that band's Attack, Sustain, Drive or Level moves at Intensity 100. Double-click resets it. Custom map only.");
+        addAndMakeVisible (gridTouch); reg (gridTouch);
+    }
+    cycleKey (pWeapon, { 596, 90, 276, 28 });
+    dial (pIntens, "Intensity", { 596, 124, 136, 150 }); dial (pBusy, "Busy Mix", { 740, 124, 132, 150 });
+    screen ({ 596, 282, 276, 50 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Intensity moves every band along the map. Busy Mix shortens the low tails when hits come fast. Both are one value for the game to drive."); });
+    screen ({ 28, 372, 544, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRate (g, r); });
+    screen ({ 596, 372, 276, 208 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    key ("< EXTRAS", { 596, 588, 276, 36 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     beginPage (0);
 }

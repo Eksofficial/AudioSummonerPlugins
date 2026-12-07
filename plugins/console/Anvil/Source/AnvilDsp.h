@@ -31,6 +31,9 @@ namespace anv
         {
             std::array<float, 4> gainDb {}, hit {}, drive {}, level {};   // per band: the gain it has now (dB), how much of an attack it is in (0..1), the drive now (0..1), its peak
             int slots = 2;
+            float intens = 0.0f, rate = 0.0f, busyNorm = 0.0f;                  // the Intensity now, the hits in the last two seconds, how far Busy Mix is tightening
+            std::array<float, 4> effAtk {}, effSus {}, effDrv {}, effLvl {};   // each band's Attack, Sustain, Drive (percent) and Level (dB) with the Intensity map and Busy Mix applied
+            int weapon = 0;
             float inLevel = 0.0f, outLevel = 0.0f;
             float x[3] = { 150.0f, 900.0f, 4500.0f };
         };
@@ -56,7 +59,7 @@ namespace anv
             for (auto& c : ch) c = Chan();
             for (auto& l : lim) l.reset();
             setupCrossovers();
-            inPk = outPk = 0.0; tick = 0;
+            inPk = outPk = 0.0; tick = 0; intS = busyS = rate = 0.0; hitOn = false;
         }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
@@ -71,10 +74,19 @@ namespace anv
             std::memcpy (last, v, sizeof last); cached = true;
             for (int i = 0; i < 4; ++i)
             {
-                atk[i] = v[pAtk0 + i] * 0.01; sus[i] = v[pSus0 + i] * 0.01; drv[i] = v[pDrv0 + i] * 0.01; lvl[i] = sk::dbToLin (v[pLvl0 + i]);
+                atkB[i] = v[pAtk0 + i] * 0.01; susB[i] = v[pSus0 + i] * 0.01; drvB[i] = v[pDrv0 + i] * 0.01; lvlB[i] = v[pLvl0 + i];
+                atk[i] = atkB[i]; sus[i] = susB[i]; drv[i] = drvB[i]; lvl[i] = sk::dbToLin (lvlB[i]);
                 type[i] = std::clamp ((int) (v[pType0 + i] + 0.5f), 0, 3); depth[i] = v[pDepth0 + i] * 0.01;
                 muted[i] = v[pMute0 + i] > 0.5f; solo[i] = v[pSolo0 + i] > 0.5f;
             }
+            weapon = std::clamp ((int) (v[pWeapon] + 0.5f), 0, 5); intTgt = v[pIntens] * 0.01; busyAmt = v[pBusy] * 0.01;
+            for (int i = 0; i < 4; ++i)
+            {
+                const float* gr = weapon > 0 ? kWeaponGrid[weapon] : nullptr;
+                gA[i] = (gr ? gr[i] : v[pIgA0 + i]) * 0.01; gS[i] = (gr ? gr[4 + i] : v[pIgS0 + i]) * 0.01;
+                gD[i] = (gr ? gr[8 + i] : v[pIgD0 + i]) * 0.01; gL[i] = (gr ? gr[12 + i] : v[pIgL0 + i]) * 0.06;     // gL in dB at Intensity 100
+            }
+            dynMap = intTgt > 0.0 || intS > 1.0e-4 || busyAmt > 0.0 || busyS > 1.0e-4;
             anySolo = solo[0] || solo[1] || solo[2] || solo[3];
             x1 = v[pX1]; x2 = std::max ((double) v[pX2], x1 * 1.25); x3 = std::max ((double) v[pX3], x2 * 1.25);
             speed = std::pow (2.0, (50.0 - v[pSpeed]) / 25.0);
@@ -94,11 +106,14 @@ namespace anv
                 gK[i] = sk::timeCoef (0.002 * s, sr);
             }
             hitK = sk::timeCoef (0.002, sr);
+            intK = sk::timeCoef (0.02, sr); busyK = sk::timeCoef (0.05, sr); rateDecay = std::exp (-1.0 / (2.0 * sr));
         }
 
         void fillView (View& v) const
         {
             for (int i = 0; i < 4; ++i) { v.gainDb[(size_t) i] = (float) vGain[i]; v.hit[(size_t) i] = (float) vHit[i]; v.drive[(size_t) i] = (float) vDrive[i]; v.level[(size_t) i] = (float) std::min (1.0, vLvl[i]); }
+            v.intens = (float) intS; v.rate = (float) rate; v.busyNorm = (float) busyS; v.weapon = weapon;
+            for (int i = 0; i < 4; ++i) { v.effAtk[(size_t) i] = (float) (atk[i] * 100.0); v.effSus[(size_t) i] = (float) (sus[i] * 100.0); v.effDrv[(size_t) i] = (float) (drv[i] * 100.0); v.effLvl[(size_t) i] = (float) (20.0 * std::log10 (std::max (1.0e-6, lvl[i]))); }
             v.slots = slotsUsed; v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk);
             v.x[0] = (float) x1; v.x[1] = (float) x2; v.x[2] = (float) x3;
         }
@@ -107,6 +122,20 @@ namespace anv
         {
             const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
             slotsUsed = n;
+            if (dynMap)
+            {
+                intS = intTgt + intK * (intS - intTgt);
+                const double rn = std::clamp ((rate - 1.7) / 4.5, 0.0, 1.0);          // one hit a second or slower: nothing; five or more in two seconds: all
+                busyS = busyAmt * rn + busyK * (busyS - busyAmt * rn);
+                for (int i = 0; i < 4; ++i)
+                {
+                    atk[i] = std::clamp (atkB[i] + gA[i] * intS, -1.0, 1.0);
+                    sus[i] = std::clamp (susB[i] + gS[i] * intS - (i == 0 ? 0.9 * busyS : (i == 1 ? 0.6 * busyS : 0.0)), -1.0, 1.0);
+                    drv[i] = std::clamp (drvB[i] + gD[i] * intS, 0.0, 1.0);
+                    lvl[i] = sk::dbToLin (lvlB[i] + gL[i] * intS);
+                }
+            }
+            rate *= rateDecay;
             double x[8] = {}, dry[8] = {};
             double ip = 0.0;
             for (int c = 0; c < n; ++c) { x[c] = std::isfinite (in[c]) ? in[c] : 0.0; ip = std::max (ip, std::abs (x[c])); }
@@ -172,6 +201,10 @@ namespace anv
             {
                 const double d = nAct > 0 ? 1.0 / nAct : 0.0;
                 vGain[i] = vg[i] * d; vHit[i] = vh[i] * d; vDrive[i] = std::min (1.0, vd[i] * d); vLvl[i] = std::max (vLvl[i] * 0.9997, vl[i]);
+            }
+            {   // hits per two seconds: a rising edge of the low bands' hit light
+                const double h = std::max (vHit[0], vHit[1]);
+                if (! hitOn && h > 0.6) { hitOn = true; rate += 1.0; } else if (hitOn && h < 0.3) hitOn = false;
             }
             double o[8] = {};
             for (int c = 0; c < n; ++c)
@@ -284,6 +317,8 @@ namespace anv
         static double dcBlock (Chan::Band& b, double y) { const double o = y - b.dcPrev + 0.995 * b.dc; b.dcPrev = y; b.dc = o; return o; }
 
         double sr = 48000.0, x1 = 150.0, x2 = 900.0, x3 = 4500.0, speed = 1.0, mix = 1.0, outG = 1.0, hitSat = 0.0, satMix = 1.0, range = 12.0, floorDb = -60.0, fastMs = 1.0, slowMs = 35.0, centreAmt = 1.0, rearAmt = 1.0;
+        double atkB[4] {}, susB[4] {}, drvB[4] {}, lvlB[4] {}, gA[4] {}, gS[4] {}, gD[4] {}, gL[4] {}, intTgt = 0.0, intS = 0.0, busyAmt = 0.0, busyS = 0.0, intK = 0.9, busyK = 0.9, rate = 0.0, rateDecay = 1.0;
+        int weapon = 0; bool dynMap = false, hitOn = false;
         double atk[4] {}, sus[4] {}, drv[4] {}, lvl[4] { 1, 1, 1, 1 }, depth[4] { 1, 1, 1, 1 }, fA[4] {}, fR[4] {}, sA[4] {}, sR[4] {}, gK[4] {}, hitK = 0.9;
         double vGain[4] {}, vHit[4] {}, vDrive[4] {}, vLvl[4] {}, inPk = 0.0, outPk = 0.0, coef[kTaps] {};
         int type[4] {}, stMode = 0, tick = 0, slotsUsed = 2;

@@ -13,6 +13,7 @@ namespace anv
     inline const char* const kTypeNames[4]   = { "Tape", "Tube", "Diode", "Fold" };
     inline const char* const kPosNames[2]    = { "Before Shaper", "After Shaper" };
     inline const char* const kStModeNames[3] = { "Linked", "Dual", "Mid / Side" };
+    inline const char* const kWeaponNames[6] = { "Custom", "Pistol", "Rifle", "Shotgun", "Sword", "Explosion" };
     inline const char* const kBandNames[4]   = { "LOW", "LOW MID", "HIGH MID", "HIGH" };
 
     enum ParamIndex
@@ -27,7 +28,21 @@ namespace anv
         pMute0, pMute1, pMute2, pMute3,
         pDepth0, pDepth1, pDepth2, pDepth3,
         pSatPos, pHitSat, pSatMix, pOver, pRange, pFloor, pFast, pSlow, pStMode, pCentre, pRear, pLfe, pDelta,
+        pIntens, pWeapon, pBusy,                                                    // page 3
+        pIgA0, pIgA1, pIgA2, pIgA3, pIgS0, pIgS1, pIgS2, pIgS3, pIgD0, pIgD1, pIgD2, pIgD3, pIgL0, pIgL1, pIgL2, pIgL3,
         kNumParams
+    };
+
+    // What Intensity does in each band for each weapon: Attack, Sustain, Drive and Level (percent; 100 is the full range, a Level of 100 is +6 dB).
+    // Row 0 is the Custom map's start (the sixteen cells on the window are yours to change).
+    inline const float kWeaponGrid[6][16] =
+    {
+        {  50,  60,  50,  30,    -20, -20, -10,   0,    30,  30,  30,  20,     0,   0,   0,   0 },
+        {  20,  50,  70,  60,    -30, -40, -30, -20,    10,  30,  50,  40,     0,   0,  10,  10 },
+        {  30,  60,  60,  50,    -20, -30, -20, -10,    20,  40,  40,  30,    10,   0,   0,   0 },
+        {  60,  70,  50,  30,     10,   0, -10, -20,    40,  40,  30,  20,    20,  10,   0,   0 },
+        {   0,  20,  50,  80,    -10,   0,  20,  30,     0,  10,  30,  60,   -10,   0,  10,  20 },
+        {  50,  40,  20,   0,     60,  50,  30,  10,    50,  40,  20,  10,    30,  20,   0, -10 },
     };
 
     inline const sk::ParamInfo kParams[kNumParams] =
@@ -84,6 +99,25 @@ namespace anv
         sk::cont   ("rear",    "Rear Amount", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::toggle ("lfe",     "Shape the LFE", false),
         sk::toggle ("delta",   "Delta Listen", false),
+        sk::cont   ("intens",  "Intensity",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("weapon",  "Weapon",      kWeaponNames, 0),
+        sk::cont   ("busy",    "Busy Mix",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("iga0", "Map Low Attack", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont ("iga1", "Map Low Mid Attack", -100.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont ("iga2", "Map High Mid Attack", -100.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont ("iga3", "Map High Attack", -100.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont ("igs0", "Map Low Sustain", -100.0f, 100.0f, 1.0f, -20.0f, 0, "%"),
+        sk::cont ("igs1", "Map Low Mid Sustain", -100.0f, 100.0f, 1.0f, -20.0f, 0, "%"),
+        sk::cont ("igs2", "Map High Mid Sustain", -100.0f, 100.0f, 1.0f, -10.0f, 0, "%"),
+        sk::cont ("igs3", "Map High Sustain", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("igd0", "Map Low Drive", -100.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont ("igd1", "Map Low Mid Drive", -100.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont ("igd2", "Map High Mid Drive", -100.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont ("igd3", "Map High Drive", -100.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
+        sk::cont ("igl0", "Map Low Level", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("igl1", "Map Low Mid Level", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("igl2", "Map High Mid Level", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont ("igl3", "Map High Level", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -120,6 +154,12 @@ namespace anv
             { "Bright Fold Rear", { { pAtk0, 0 }, { pAtk1, 0 }, { pAtk2, 30 }, { pAtk3, 50 }, { pDrv0, 0 }, { pDrv1, 0 }, { pDrv2, 35 }, { pDrv3, 60 }, { pType0, 0 }, { pType1, 0 }, { pType2, 3 }, { pType3, 3 }, { pCentre, 30 }, { pRear, 100 } } },
             { "Hit Only Saturation", { { pDrv0, 50 }, { pDrv1, 50 }, { pDrv2, 50 }, { pDrv3, 50 }, { pHitSat, 100 }, { pAtk0, 15 }, { pAtk1, 15 }, { pAtk2, 15 }, { pAtk3, 15 }, { pType0, 1 }, { pType1, 1 }, { pType2, 1 }, { pType3, 1 }, { pSatMix, 100 } } },
             { "Tail Only Saturation", { { pDrv0, 50 }, { pDrv1, 50 }, { pDrv2, 50 }, { pDrv3, 50 }, { pHitSat, -100 }, { pSus0, 10 }, { pSus1, 10 }, { pSus2, 10 }, { pSus3, 10 }, { pType0, 0 }, { pType1, 0 }, { pType2, 0 }, { pType3, 0 } } },
+            { "Pistol Shot",   { { pWeapon, 1 }, { pIntens, 60 }, { pBusy, 20 } } },
+            { "Rifle Burst",   { { pWeapon, 2 }, { pIntens, 70 }, { pBusy, 60 }, { pSus0, -10 } } },
+            { "Shotgun Blast", { { pWeapon, 3 }, { pIntens, 85 }, { pBusy, 30 } } },
+            { "Sword Ring",    { { pWeapon, 4 }, { pIntens, 65 }, { pBusy, 10 } } },
+            { "Big Explosion", { { pWeapon, 5 }, { pIntens, 90 }, { pBusy, 40 } } },
+            { "Light to Heavy Hit", { { pWeapon, 0 }, { pIntens, 50 } } },
         };
         return p;
     }
@@ -155,6 +195,13 @@ namespace anv
             case pCentre: return "On a 5.1 or 7.1 track: how much of the shaping the centre channel gets.";
             case pRear: return "On a 5.1 or 7.1 track: how much of the shaping the surround and rear channels get.";
             case pLfe: return "Also shape the LFE channel (it goes through the same bands). Off passes it untouched.";
+            case pIntens: return "How heavy the hit is, from 0 (the sound as set on the main page) to 100 (the whole Intensity map applied). One value for the game to drive: the attack, the body, the drive and the level of every band move together.";
+            case pWeapon: return "Which Intensity map is used. Custom is the sixteen cells you set; the others are maps built for a pistol, a rifle, a shotgun, a sword and an explosion.";
+            case pBusy: return "Keeps the low end tight in a busy mix. It counts the hits of the last two seconds and the faster they come, the more the low bands' tails are shortened, so a firefight does not turn to mud. 0 is off.";
+            case pIgA0: case pIgA1: case pIgA2: case pIgA3: return "How far this band's Attack moves at Intensity 100 (Custom map).";
+            case pIgS0: case pIgS1: case pIgS2: case pIgS3: return "How far this band's Sustain moves at Intensity 100 (Custom map).";
+            case pIgD0: case pIgD1: case pIgD2: case pIgD3: return "How far this band's Drive moves at Intensity 100 (Custom map).";
+            case pIgL0: case pIgL1: case pIgL2: case pIgL3: return "How far this band's Level moves at Intensity 100 (Custom map; 100 is +6 dB).";
             case pDelta: return "Listen to what the plugin adds or takes away: the shaped sound minus the dry sound.";
             default: return "";
         }
