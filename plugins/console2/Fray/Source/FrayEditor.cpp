@@ -133,13 +133,123 @@ sk::con::Key* FrayConsole::cycleKey (int param, juce::Rectangle<int> b)
     cycles.push_back ({ k, param }); return k;
 }
 
+//==============================================================================
+// PAGE 3
+void FrayConsole::drawHealth (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "HEALTH . CLEAN TO BROKEN");
+    const int kC = Dsp::kCurve;
+    const float hv = typed.getParam (pHealth) * 0.01f, sev = haveView ? view.sev : 1.0f - hv, t = now();
+    const auto f = juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 30.0f, 36.0f, r.getHeight() - 42.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRoundedRectangle (f, 4.0f);
+    const auto col = juce::Colour (0xff6fe07a).interpolatedWith (juce::Colour (0xffff4a4a), juce::jlimit (0.0f, 1.0f, 1.0f - hv));
+    g.setColour (col.withAlpha (0.85f)); g.fillRoundedRectangle (f.withTrimmedTop (f.getHeight() * (1.0f - hv)), 4.0f);
+    g.setColour (kText); g.fillRect (f.getX() - 3.0f, f.getY() + f.getHeight() * (1.0f - hv) - 1.0f, f.getWidth() + 6.0f, 2.0f);
+    const float beat = std::pow (juce::jmax (0.0f, std::sin (t * (3.0f + 9.0f * sev))), 6.0f);
+    const auto hc = juce::Point<float> (f.getCentreX(), r.getY() + 20.0f);
+    g.setColour (col.withAlpha (0.6f + 0.4f * beat)); g.fillEllipse (hc.x - 5.0f - 2.0f * beat, hc.y - 5.0f - 2.0f * beat, 10.0f + 4.0f * beat, 10.0f + 4.0f * beat);
+    g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText (juce::String (juce::roundToInt (hv * 100.0f)) + "%", f.withTrimmedTop (f.getHeight() - 14.0f), juce::Justification::centred, false);
+    const auto cr = juce::Rectangle<float> (r.getX() + 66.0f, r.getY() + 30.0f, 150.0f, r.getHeight() - 42.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.4f)); g.fillRoundedRectangle (cr, 3.0f);
+    grid (g, cr, 4, 4);
+    g.setColour (kTextDim.withAlpha (0.5f)); g.drawLine (cr.getX(), cr.getBottom(), cr.getRight(), cr.getY(), 1.0f);
+    if (haveView)
+    {
+        juce::Path p;
+        for (int i = 0; i < kC; ++i)
+        {
+            const float x = cr.getX() + cr.getWidth() * (float) i / (float) (kC - 1), y = cr.getCentreY() - juce::jlimit (-1.0f, 1.0f, view.curve[0][i]) * cr.getHeight() * 0.5f;
+            if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
+        }
+        g.setColour (col); g.strokePath (p, juce::PathStrokeType (2.0f));
+        const float ph = std::fmod (t * 0.7f, 1.0f), xin = std::sin (ph * 6.2831853f);
+        const int ix = juce::jlimit (0, kC - 1, (int) ((xin * 0.5f + 0.5f) * (kC - 1)));
+        g.setColour (kText); g.fillEllipse (cr.getX() + cr.getWidth() * (xin * 0.5f + 0.5f) - 3.0f, cr.getCentreY() - juce::jlimit (-1.0f, 1.0f, view.curve[0][ix]) * cr.getHeight() * 0.5f - 3.0f, 6.0f, 6.0f);
+    }
+    g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText ("THE CURVE NOW", cr.withHeight (12.0f).translated (4.0f, 2.0f), juce::Justification::topLeft, false);
+    const auto br = juce::Rectangle<float> (r.getX() + 236.0f, r.getY() + 30.0f, r.getWidth() - 250.0f, r.getHeight() - 42.0f);
+    const char* nm[4] = { "DRIVE", "TREMOLO", "RATE", "LEVEL" };
+    const float tgt[4] = { typed.getParam (pHDrive) * 0.01f, typed.getParam (pHTrem) * 0.01f, typed.getParam (pHRate) * 0.01f, juce::jlimit (0.0f, 1.0f, -typed.getParam (pHOut) / 12.0f) };
+    for (int i = 0; i < 4; ++i)
+    {
+        const auto row = juce::Rectangle<float> (br.getX(), br.getY() + i * (br.getHeight() / 4.0f), br.getWidth(), br.getHeight() / 4.0f - 4.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRoundedRectangle (row.withTrimmedTop (12.0f), 2.0f);
+        g.setColour (col.withAlpha (0.25f)); g.fillRect (row.withTrimmedTop (12.0f).withWidth (row.getWidth() * tgt[i]));
+        g.setColour (col); g.fillRect (row.withTrimmedTop (12.0f).withWidth (row.getWidth() * tgt[i] * sev));
+        g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText (nm[i], row.withHeight (12.0f), juce::Justification::centredLeft, false);
+    }
+}
+
+void FrayConsole::drawHit (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "HIT REACTION");
+    const auto a = r.reduced (12.0f, 28.0f).withTrimmedBottom (4.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.4f)); g.fillRoundedRectangle (a, 3.0f);
+    grid (g, a, 4, 2);
+    const int cv = juce::roundToInt (typed.getParam (pHitCurve)); const float amt = typed.getParam (pHitAmt) * 0.01f;
+    auto shape = [cv] (float u) { return cv == 0 ? std::exp (-4.0f * u) : (cv == 1 ? 1.0f - u : (1.0f - u) * (0.55f + 0.45f * std::cos (6.2831853f * 3.0f * u))); };
+    juce::Path p; p.startNewSubPath (a.getX(), a.getBottom());
+    for (int i = 0; i <= 80; ++i) { const float u = (float) i / 80.0f; p.lineTo (a.getX() + a.getWidth() * u, a.getBottom() - a.getHeight() * 0.9f * amt * juce::jmax (0.0f, shape (u))); }
+    p.lineTo (a.getRight(), a.getBottom()); p.closeSubPath();
+    g.setColour (kLit.withAlpha (0.2f)); g.fillPath (p); g.setColour (kLit); g.strokePath (p, juce::PathStrokeType (1.6f));
+    const float e = haveView ? view.hitEnv : 0.0f;
+    if (e > 0.01f) { g.setColour (kText); g.fillRect (a.getX(), a.getBottom() - a.getHeight() * 0.9f * juce::jlimit (0.0f, 1.0f, e) - 1.0f, a.getWidth(), 2.0f); }
+    if (flash > 0.0f) { g.setColour (juce::Colour (0xffffe08a).withAlpha (flash * 0.35f)); g.fillRoundedRectangle (a, 3.0f); }
+    g.setColour (kTextDim); g.setFont (mono (8.5f));
+    g.drawText (juce::String (juce::roundToInt (typed.getParam (pHitTime))) + " MS", a.withTrimmedTop (a.getHeight() - 12.0f).reduced (4.0f, 0.0f), juce::Justification::centredRight, false);
+}
+
+void FrayConsole::drawLive (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "WHAT IT IS DOING . LAST 8 S");
+    const auto a = r.reduced (12.0f, 30.0f).withTrimmedBottom (62.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.4f)); g.fillRoundedRectangle (a, 3.0f);
+    grid (g, a, 8, 2);
+    const float dx = a.getWidth() / (float) (kHist - 1);
+    juce::Path l, rr, sv;
+    for (int i = 0; i < kHist; ++i)
+    {
+        const int h = (histPos + i) % kHist; const float x = a.getX() + i * dx;
+        const float yl = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, hist[0][h]), yr = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, hist[1][h]), ys = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, sevHist[h]);
+        if (i == 0) { l.startNewSubPath (x, yl); rr.startNewSubPath (x, yr); sv.startNewSubPath (x, ys); } else { l.lineTo (x, yl); rr.lineTo (x, yr); sv.lineTo (x, ys); }
+        if (hitHist[h] > 0.05f) { g.setColour (juce::Colour (0xffffe08a).withAlpha (0.45f * hitHist[h])); g.fillRect (x, a.getY(), dx + 0.5f, a.getHeight()); }
+    }
+    juce::Path fill (sv); fill.lineTo (a.getRight(), a.getBottom()); fill.lineTo (a.getX(), a.getBottom()); fill.closeSubPath();
+    g.setColour (juce::Colour (0xffff4a4a).withAlpha (0.14f)); g.fillPath (fill);
+    g.setColour (juce::Colour (0xffff4a4a).withAlpha (0.7f)); g.strokePath (sv, juce::PathStrokeType (1.2f));
+    g.setColour (bandColour (2)); g.strokePath (l, juce::PathStrokeType (1.5f));
+    g.setColour (bandColour (0)); g.strokePath (rr, juce::PathStrokeType (1.5f));
+    g.setColour (kTextDim); g.setFont (mono (8.5f));
+    g.drawText ("TREMOLO LEVEL L / R . RED: HEALTH LOST . GOLD: HITS", a.withHeight (12.0f).translated (4.0f, 2.0f), juce::Justification::topLeft, false);
+    const auto b = r.reduced (12.0f, 0.0f).withTop (a.getBottom() + 8.0f).withHeight (40.0f);
+    for (int i = 0; i < 3; ++i)
+    {
+        const float lv = haveView ? view.bandLevel[i] : 0.0f; const auto c = b.withTrimmedLeft (i * b.getWidth() / 3.0f).withWidth (b.getWidth() / 3.0f - 8.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRoundedRectangle (c.withHeight (14.0f), 2.0f);
+        g.setColour (bandColour (i).withAlpha (0.3f + 0.2f * std::sin (now() * 6.0f + (float) i))); g.fillRect (c.withHeight (14.0f).withWidth (c.getWidth() * lv));
+        g.setColour (bandColour (i)); g.fillRect (c.withHeight (14.0f).withWidth (c.getWidth() * lv * 0.92f));
+        g.setColour (kTextDim); g.drawText (i == 0 ? "LOW DRIVE" : (i == 1 ? "MID DRIVE" : "HIGH DRIVE"), c.withTrimmedTop (16.0f), juce::Justification::centredLeft, false);
+    }
+}
+
 void FrayConsole::tick()
 {
     if (typed.copyView (view))
     {
         haveView = true;
         hist[0][histPos] = view.trM[0]; hist[1][histPos] = view.slots >= 2 ? view.trM[1] : view.trM[0]; dropHist[histPos] = view.dropG;
+        sevHist[histPos] = view.sev; hitHist[histPos] = view.hitEnv;
         histPos = (histPos + 1) % kHist;
+        if (view.hitEnv > 0.5f && ! hitWas) flash = 1.0f;
+        hitWas = view.hitEnv > 0.5f ? true : (view.hitEnv < 0.2f ? false : hitWas);
+    }
+    {
+        float m8[8]; const int mask = typed.copyMeters (m8); meters.update (m8, mask);
+        flash = juce::jmax (0.0f, flash - 0.06f);
+        if (getPage() == 2) repaint();
     }
     for (auto& c : cycles)
     {
@@ -206,5 +316,35 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
         });
         (void) n;
     }
+    panel ({ 20, 480, 860, 150 });
+    label ("GAME", { 34, 485, 300, 14 });
+    key ("GAME >", { 28, 506, 844, 40 }, 13.0f, [] { return false; }, [this] { setPage (2); }, "Health (clean to broken with one value) and Hit Reaction (a burst of drive on a hit), with what they do drawn.");
+    screen ({ 28, 552, 844, 70 }, [] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Health runs the drive, the tremolo, its speed and the level from 100 (clean) down to 0 (broken) with one dial a game can drive. Hit Reaction kicks the drive when a sudden loud sound arrives, or when you press FIRE."); });
+
+    //==========================================================================
+    // PAGE 3: GAME. Health, Hit Reaction, what it is doing, the output meters
+    beginPage (2);
+    panel ({ 20, 64, 560, 276 }); panel ({ 588, 64, 292, 276 }); panel ({ 20, 348, 560, 284 }); panel ({ 588, 348, 292, 284 });
+    label ("HEALTH", { 34, 69, 200, 14 }); label ("HIT REACTION", { 602, 69, 200, 14 }); label ("LIVE", { 34, 353, 200, 14 }); label ("OUTPUT", { 602, 353, 200, 14 });
+    screen ({ 28, 88, 544, 146 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHealth (g, r); });
+    {
+        fader.setBounds (28 + 12, 88 + 30, 36, 104);
+        auto setH = [this] (juce::Point<float> p) { typed.setParamFromUi (pHealth, juce::jlimit (0.0f, 100.0f, std::round (100.0f * (1.0f - p.y / 104.0f)))); };
+        fader.onDown = setH; fader.onDrag = setH;
+        fader.onDouble = [this] (juce::Point<float>) { typed.setParamFromUi (pHealth, 100.0f); };
+        fader.setTooltip ("Drag: the Health the sound has (100 is clean). Double-click: back to 100.");
+        addAndMakeVisible (fader); reg (fader);
+    }
+    dial (pHDrive, "Drive", { 28, 238, 104, 96 }); dial (pHTrem, "Tremolo", { 136, 238, 104, 96 }); dial (pHRate, "Speed", { 244, 238, 104, 96 }); dial (pHOut, "Level", { 352, 238, 104, 96 }); dial (pHGlide, "Glide", { 460, 238, 104, 96 });
+    screen ({ 596, 88, 276, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHit (g, r); });
+    cycleKey (pHitCurve, { 596, 192, 136, 26 });
+    key ("FIRE", { 736, 192, 136, 26 }, 11.0f, [this] { return flash > 0.1f; }, [this] { typed.sendCommand (0); }, "Start a burst now, to hear what it does (needs Hit Burst above 0).");
+    toggleKey (pHitFollow, "LOUDER HIT, HARDER", { 596, 222, 276, 20 }, 9.0f);
+    dial (pHitAmt, "Burst", { 596, 244, 69, 92 }); dial (pHitTime, "Time", { 665, 244, 69, 92 }); dial (pHitThr, "Level", { 734, 244, 69, 92 }); dial (pHitTrem, "Flick", { 803, 244, 69, 92 });
+    screen ({ 28, 372, 544, 214 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLive (g, r); });
+    label ("TREMOLO WHEN HURT", { 34, 589, 200, 12 }, true);
+    cycleKey (pHTrMode, { 28, 603, 544, 24 });
+    screen ({ 596, 372, 276, 208 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    key ("< EXTRAS", { 596, 588, 276, 36 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     beginPage (0);
 }

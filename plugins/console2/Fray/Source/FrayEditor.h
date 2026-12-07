@@ -2,6 +2,7 @@
 
 #include "FrayProcessor.h"
 #include "SkConsole.h"
+#include "SkGame.h"
 
 // Fray's window: the transfer curve of each band and the tremolo's level over time (top), the drive panel (a mode and a drive for each of three bands, Tone,
 // Mix, Output), the tremolo panel, Damage and Seed, and a bottom screen with how hard each band plays and the tremolo level at each speaker. Page 2: the two
@@ -17,6 +18,9 @@ public:
 private:
     void drawTop (juce::Graphics& g, juce::Rectangle<float> r);
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawHealth (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawHit (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawLive (juce::Graphics& g, juce::Rectangle<float> r);
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
 
     FrayProcessor& typed;
@@ -26,4 +30,9 @@ private:
     float hist[2][kHist], dropHist[kHist];
     int histPos = 0;
     std::vector<std::pair<sk::con::Key*, int>> cycles;
+    // page 3
+    float sevHist[kHist] {}, hitHist[kHist] {};
+    sk::game::MeterState meters;
+    sk::game::Touch fader;
+    float flash = 0.0f; bool hitWas = false;
 };

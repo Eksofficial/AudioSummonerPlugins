@@ -21,6 +21,11 @@ namespace fry
     inline const char* const kNoteNames[8]  = { "1/1", "1/2", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32" };
     inline const double kNoteBeats[8]       = { 4.0, 2.0, 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125 };
     inline const char* const kBandsNames[2] = { "1 Band", "3 Bands" };
+    inline const char* const kHTrNames[14] =
+    {
+        "As Set", "Sine", "Triangle", "Square", "Saw Up", "Saw Down", "Opto", "Harmonic", "Stutter Gate", "Random Steps", "Smooth Random", "Ducker", "Engine", "Power Fail"
+    };
+    inline const char* const kHitCurveNames[3] = { "Fast Fall", "Straight Fall", "Wobble" };
     inline const char* const kOrderNames[2] = { "Drive then Tremolo", "Tremolo then Drive" };
 
     enum ParamIndex
@@ -28,6 +33,8 @@ namespace fry
         pBands, pMode0, pMode1, pMode2, pDrv0, pDrv1, pDrv2, pTone, pMix, pOutput, pOver, pDamage,
         pTrMode, pTrRate, pTrSync, pTrNote, pTrDepth, pTrShape, pTrSpread, pTrToDrv,
         pX1, pX2, pBias, pFollow, pOrder, pSeed, pLfe, pDelta,                    // page 2
+        pHealth, pHDrive, pHTrem, pHRate, pHOut, pHGlide, pHTrMode,              // page 3
+        pHitAmt, pHitTime, pHitCurve, pHitThr, pHitFollow, pHitTrem,
         kNumParams
     };
 
@@ -61,6 +68,19 @@ namespace fry
         sk::cont   ("seed",   "Seed",            1.0f, 999.0f, 1.0f, 1.0f, 0, ""),
         sk::toggle ("lfe",    "Process the LFE", false),
         sk::toggle ("delta",  "Delta Listen",    false),
+        sk::cont   ("health", "Health",          0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("hdrive", "Health Drive",    0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont   ("htrem",  "Health Tremolo",  0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont   ("hrate",  "Health Rate",     0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont   ("hout",   "Health Level",    -12.0f, 6.0f, 0.1f, -3.0f, 1, "dB"),
+        sk::cont   ("hglide", "Health Glide",    20.0f, 3000.0f, 1.0f, 250.0f, 0, "ms", 300.0f),
+        sk::choice ("htrmode", "Health Tremolo Mode", kHTrNames, 0),
+        sk::cont   ("hitamt", "Hit Burst",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("hittime", "Hit Time",       20.0f, 3000.0f, 1.0f, 350.0f, 0, "ms", 300.0f),
+        sk::choice ("hitcurve", "Hit Curve",     kHitCurveNames, 0),
+        sk::cont   ("hitthr", "Hit Threshold",   -60.0f, 0.0f, 0.5f, -20.0f, 1, "dB"),
+        sk::toggle ("hitfollow", "Hit Follows Level", true),
+        sk::cont   ("hittrem", "Hit Flick",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -95,6 +115,11 @@ namespace fry
             { "Rotating Trem",    { { pTrMode, 0 }, { pTrRate, 3 }, { pTrDepth, 70 }, { pTrSpread, 300 } } },
             { "Damaged Machine",  { { pMode0, 20 }, { pDrv0, 40 }, { pDamage, 55 }, { pTrMode, 12 }, { pTrRate, 4 }, { pTrDepth, 50 } } },
             { "Wrecked",          { { pMode0, 9 }, { pDrv0, 60 }, { pDamage, 90 }, { pTrMode, 8 }, { pTrRate, 9 }, { pTrDepth, 60 } } },
+            { "Wounded",          { { pMode0, 1 }, { pDrv0, 10 }, { pHealth, 45 }, { pHDrive, 60 }, { pHTrem, 35 }, { pHRate, 30 }, { pTrRate, 4 } } },
+            { "Last Breath",      { { pMode0, 8 }, { pHealth, 15 }, { pHDrive, 80 }, { pHTrem, 70 }, { pHRate, 20 }, { pHTrMode, 13 }, { pHGlide, 700 } } },
+            { "Radio Dying",      { { pMode0, 20 }, { pDrv0, 15 }, { pHealth, 30 }, { pHDrive, 70 }, { pHTrem, 60 }, { pHTrMode, 8 }, { pHRate, 60 }, { pHOut, -5 } } },
+            { "Damage Flash",     { { pMode0, 3 }, { pHitAmt, 75 }, { pHitTime, 300 }, { pHitCurve, 0 }, { pHitThr, -24 } } },
+            { "Stagger",          { { pMode0, 1 }, { pHitAmt, 55 }, { pHitTime, 700 }, { pHitCurve, 2 }, { pHitTrem, 70 }, { pTrMode, 0 }, { pTrRate, 6 } } },
         };
         return p;
     }
@@ -126,6 +151,19 @@ namespace fry
             case pOrder:    return "Whether the tremolo comes after the distortion (the usual way: the swing is clean) or before it (the distortion reacts to the dip, so it chatters).";
             case pSeed:     return "The pattern of the random modes and of Damage's dropouts. The same number gives the same pattern every time.";
             case pLfe:      return "Also drive the LFE channel. Off passes it untouched.";
+            case pHealth:   return "How healthy the thing is, from 100 (clean, nothing added) to 0 (broken). The four Health dials say what it does on the way: more drive, a tremolo, a faster tremolo and a lower level. One value for the game to drive.";
+            case pHDrive:   return "How much extra drive Health adds in every band when it is at 0.";
+            case pHTrem:    return "How much tremolo depth Health adds at 0.";
+            case pHRate:    return "How much faster the tremolo gets at Health 0 (up to three times).";
+            case pHOut:     return "The level at Health 0, so a broken sound can sit lower (or a little higher) in the mix.";
+            case pHGlide:   return "How slowly Health's changes follow the value, so a drop in health is a slide and not a jump.";
+            case pHTrMode:  return "The tremolo Health brings in as it falls. As Set uses the mode on the main page; the others swap it, for instance a Stutter Gate for a dying radio.";
+            case pHitAmt:   return "How hard a hit kicks the drive. The input's sudden loud sounds (or the FIRE key) start a burst that dies away over Hit Time. 0 is off.";
+            case pHitTime:  return "How long a burst takes to die away.";
+            case pHitCurve: return "The way a burst dies: a quick fall, a straight fall, or a wobble that shakes as it falls.";
+            case pHitThr:   return "How loud a sudden sound has to be to start a burst.";
+            case pHitFollow: return "On: a louder hit starts a harder burst.";
+            case pHitTrem:  return "A flick of tremolo depth that goes with every burst.";
             case pDelta:    return "Listen to what the effect adds or takes away: the processed sound minus the dry sound.";
             default: return "";
         }

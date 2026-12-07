@@ -15,6 +15,7 @@
 #include "FrayParams.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -64,6 +65,9 @@ namespace fry
         }
     }
 
+    // a flag the window sets and the audio thread takes; copyable, because the processor copies its engine
+    struct Flag { std::atomic<bool> v { false }; Flag() = default; Flag (const Flag&) {} Flag& operator= (const Flag&) { return *this; } };
+
     class Dsp
     {
     public:
@@ -74,6 +78,8 @@ namespace fry
             float curve[3][kCurve] = {};        // the transfer curve of each band (-1..1 in)
             float trM[8] = {};                  // the tremolo's level now, per slot (1 = full, 0 = dipped)
             float dropG = 1.0f;                 // the Damage dropout gain
+            float sev = 0.0f, hitEnv = 0.0f, extraDrive = 0.0f, trDepthNow = 0.0f, rateMul = 1.0f, outDb = 0.0f;   // Health's severity, the burst now, the drive added, the tremolo depth now
+            int trModeNow = 0;
             float inLevel = 0.0f, outLevel = 0.0f;
             float bandLevel[3] = {};            // how hard each band is playing (0..1)
             int bands = 1, slots = 2;
@@ -87,12 +93,12 @@ namespace fry
         {
             for (auto& c : ch) c = Chan();
             ph = 0.0; envF = 0.0; dropG = 1.0; dropTarget = 1.0; dropLeft = 0; nextDrop = 0; dropRng.seed (seed);
-            inPk = outPk = 0.0; for (auto& b : bandLv) b = 0.0; for (auto& m : lastM) m = 1.0;
+            inPk = outPk = 0.0; sevS = hitE = 0.0; hitOn = false; hitCool = 0; for (auto& b : bandLv) b = 0.0; for (auto& m : lastM) m = 1.0;
             cached = false;
         }
         void regenerate (unsigned int s) { seed = s ? s : 1u; dropRng.seed (seed); cached = false; }
         void setOutput (sk::OutMode, double) {}
-        void command (int) {}
+        void command (int c) { if (c == 0) firePending.v.store (true); }
         void setTransport (double bpm, double ppq, bool playing) { tBpm = bpm > 1.0 ? bpm : 120.0; tPpq = ppq; tPlaying = playing; tFresh = true; }
         int getLatencySamples() const { return 0; }
         int maxLatencySamples() const { return 0; }
@@ -110,6 +116,11 @@ namespace fry
             const uint32_t ns = (uint32_t) std::max (1.0f, v[pSeed]);
             if (ns != seed || ! seeded) { seed = ns; seeded = true; dropRng.seed (seed); }
             lfeOn = v[pLfe] > 0.5f; delta = v[pDelta] > 0.5f;
+            sevTgt = std::pow (1.0 - std::clamp (v[pHealth] * 0.01, 0.0, 1.0), 1.4);
+            hDriveA = v[pHDrive] * 0.01; hTremA = v[pHTrem] * 0.01; hRateA = v[pHRate] * 0.01; hOutDb = v[pHOut]; hTrMode = std::clamp ((int) (v[pHTrMode] + 0.5f), 0, 13);
+            glideK = 1.0 - std::exp (-1.0 / (std::max (20.0, (double) v[pHGlide]) * 0.001 * sr));
+            hitAmt = v[pHitAmt] * 0.01; hitTimeS = std::max (20.0, (double) v[pHitTime]) * 0.001 * sr; hitCurve = std::clamp ((int) (v[pHitCurve] + 0.5f), 0, 2);
+            hitThr = sk::dbToLin (v[pHitThr]); hitFollow = v[pHitFollow] > 0.5f; hitTremA = v[pHitTrem] * 0.01;
             for (auto& c : ch)
             {
                 static const double q8[4] = { 0.5098, 0.6013, 0.9000, 2.5629 };      // an 8th-order Butterworth, for the oversampling
@@ -147,7 +158,7 @@ namespace fry
             for (int b = 0; b < 3; ++b)
             {
                 v.bandLevel[b] = (float) std::min (1.0, bandLv[b]);
-                const double d = std::clamp (std::min (1.0, drv[b] + dmg * (1.0 - drv[b]) * 0.8), 0.0, 1.0), g = std::pow (10.0, 1.7 * d);
+                const double d = std::clamp (std::min (1.0, drv[b] + dmg * (1.0 - drv[b]) * 0.8 + extraDrive * (1.0 - drv[b])), 0.0, 1.0), g = std::pow (10.0, 1.7 * d);
                 for (int i = 0; i < kCurve; ++i)
                 {
                     const double u = -1.0 + 2.0 * i / (kCurve - 1);
@@ -155,15 +166,41 @@ namespace fry
                 }
             }
             for (int c = 0; c < 8; ++c) v.trM[c] = (float) lastM[c];
+            v.sev = (float) sevS; v.hitEnv = (float) hitE; v.extraDrive = (float) extraDrive; v.trDepthNow = (float) trDepthE; v.rateMul = (float) rateMul; v.outDb = (float) (20.0 * std::log10 (std::max (1.0e-6, hOutG))); v.trModeNow = trModeE;
         }
 
         void processMulti (const double* in, int numIn, double* out)
         {
             const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
             slotsUsed = n;
+            {   // Health and the hit burst: what they add this sample
+                sevS += (sevTgt - sevS) * glideK;
+                double ip0 = 0.0; for (int c = 0; c < n; ++c) ip0 = std::max (ip0, std::abs (in[c]));
+                slowH += (ip0 - slowH) * 0.0005; if (hitCool > 0) --hitCool;
+                const bool fire = firePending.v.exchange (false);
+                if (hitAmt > 0.0 && (fire || (hitCool <= 0 && ip0 > hitThr && ip0 > 2.2 * slowH + 1.0e-6)))
+                {
+                    hitT = 0.0; hitOn = true; hitScale = fire ? 1.0 : (hitFollow ? std::clamp (ip0 / 0.5, 0.35, 1.0) : 1.0); hitCool = (int) (0.25 * hitTimeS);
+                }
+                double e = 0.0;
+                if (hitOn)
+                {
+                    if (hitFollow && hitT < 0.005 * sr) hitScale = std::max (hitScale, std::clamp (ip0 / 0.5, 0.35, 1.0));       // the hit's own peak, found over its first 5 ms
+                    const double u = hitT / hitTimeS;
+                    if (u >= 1.0) hitOn = false;
+                    else e = hitCurve == 0 ? std::exp (-4.0 * u) : (hitCurve == 1 ? 1.0 - u : (1.0 - u) * (0.55 + 0.45 * std::cos (6.283185307179586 * 3.0 * u)));
+                    hitT += 1.0;
+                }
+                hitE = e * hitScale * (hitAmt > 0.0 ? 1.0 : 0.0);
+                extraDrive = hDriveA * sevS + hitAmt * hitE;
+                trDepthE = std::clamp (trDepth + hTremA * sevS + hitTremA * hitE, 0.0, 1.0);
+                trModeE = (hTrMode > 0 && sevS > 0.02) ? hTrMode - 1 : trMode;
+                rateMul = 1.0 + hRateA * sevS * 2.0;
+                hOutG = sk::dbToLin (hOutDb * sevS);
+            }
             if (tFresh) { if (trSync && tPlaying) ph = std::fmod (tPpq / kNoteBeats[trNote], 3840.0); tFresh = false; }
             // the tremolo phase
-            { const double cyc = trSync ? (tBpm / 60.0) / kNoteBeats[trNote] : trRate; ph += cyc / sr; if (ph >= 3840.0) ph -= 3840.0; }
+            { const double cyc = trSync ? (tBpm / 60.0) / kNoteBeats[trNote] : trRate * rateMul; ph += cyc / sr; if (ph >= 3840.0) ph -= 3840.0; }
             double x[8] = {}, dry[8] = {}, y[8] = {};
             double ip = 0.0;
             for (int c = 0; c < n; ++c) { x[c] = std::isfinite (in[c]) ? in[c] : 0.0; ip = std::max (ip, std::abs (x[c])); }
@@ -197,7 +234,7 @@ namespace fry
                 if (n == 2) off = c == 1 ? trSpread : 0.0;
                 else if (n >= 6) off = trSpread * ((double) (n >= 8 ? ringPos7[c] : ringPos5[c])) / ringN;
                 double m = 1.0, mLo = 1.0, mHi = 1.0;
-                const bool tOn = trDepth > 0.0;
+                const bool tOn = trDepthE > 0.0;
                 if (tOn) tremLevel (h, c, ph + off, x[c], m, mLo, mHi);
                 lastM[c] = tOn ? m : 1.0;
                 double s = x[c];
@@ -227,8 +264,8 @@ namespace fry
                 if (k < n)
                 {
                     const bool act = k != 3 || lfeOn;
-                    o = act ? y[k] * dropG * outG : y[k];
-                    if (delta && act) o = (y[k] * dropG * outG) - dry[k];
+                    o = act ? y[k] * dropG * outG * hOutG : y[k];
+                    if (delta && act) o = (y[k] * dropG * outG * hOutG) - dry[k];
                 }
                 out[k] = o; op = std::max (op, std::abs (o));
             }
@@ -250,7 +287,7 @@ namespace fry
         // one band's drive, with the bypass when its drive is zero (the Damage drive counts)
         double driveBand (Chan& h, int b, double s, double d0, double mult)
         {
-            const double dd = std::clamp (d0 + dmg * (1.0 - d0) * 0.8, 0.0, 1.0);
+            const double dd = std::clamp (d0 + dmg * (1.0 - d0) * 0.8 + extraDrive * (1.0 - d0), 0.0, 1.0);
             bandLv[b] += (std::min (1.0, dd * mult) - bandLv[b]) * 0.0004;
             if (dd <= 0.0) return s;
             const double d = std::clamp (dd * mult, 0.0, 1.0), g = std::pow (10.0, 1.7 * d), bi = bias * 0.4;
@@ -282,7 +319,7 @@ namespace fry
             const int64_t cyc = (int64_t) std::floor (t); const double f = t - (double) cyc;
             const double e = std::pow (3.0, (0.5 - trShape) * 2.0);
             double u = 1.0; bool slew = false;
-            switch (trMode)
+            switch (trModeE)
             {
                 case 0: u = std::pow (0.5 - 0.5 * std::cos (TP * f), e); break;
                 case 1: u = std::pow (1.0 - std::abs (2.0 * f - 1.0), e); break;
@@ -306,16 +343,19 @@ namespace fry
             }
             if (slew) { h.sm += (u - h.sm) * (1.0 - std::exp (-1.0 / (0.001 * sr))); u = h.sm; }
             m = u;
-            if (trMode == 6) { mLo = u; mHi = 1.0 - u; }
+            if (trModeE == 6) { mLo = u; mHi = 1.0 - u; }
             else { mLo = mHi = u; }
         }
         double tremApply (Chan& h, double s, double m, double mHi)
         {
-            const double gL = 1.0 - trDepth * (1.0 - m);
-            if (trMode == 6) { const double gH = 1.0 - trDepth * (1.0 - mHi), lo = h.hLp.process (s); return lo * gL + (s - lo) * gH; }
+            const double gL = 1.0 - trDepthE * (1.0 - m);
+            if (trModeE == 6) { const double gH = 1.0 - trDepthE * (1.0 - mHi), lo = h.hLp.process (s); return lo * gL + (s - lo) * gH; }
             return s * gL;
         }
 
+        double sevTgt = 0.0, sevS = 0.0, glideK = 0.01, hDriveA = 0.0, hTremA = 0.0, hRateA = 0.0, hOutDb = 0.0, hOutG = 1.0, extraDrive = 0.0, trDepthE = 0.0, rateMul = 1.0;
+        double hitAmt = 0.0, hitTimeS = 16800.0, hitThr = 0.1, hitTremA = 0.0, hitT = 0.0, hitScale = 1.0, hitE = 0.0, slowH = 0.0; int hitCool = 0, hitCurve = 0, hTrMode = 0, trModeE = 0;
+        bool hitFollow = true, hitOn = false; Flag firePending;
         double sr = 48000.0;
         std::array<Chan, 8> ch;
         float last[kNumParams] {}; bool cached = false, seeded = false;
