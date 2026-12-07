@@ -430,19 +430,11 @@ MatterizeAudioProcessorEditor::MatterizeAudioProcessorEditor (MatterizeAudioProc
     addAndMakeVisible (helpButton);
     addAndMakeVisible (bypassButton);
     deltaButton.setClickingTogglesState (true);
-    deltaButton.setColour (juce::TextButton::buttonColourId, mzui::navyMid);
-    deltaButton.setColour (juce::TextButton::buttonOnColourId, mzui::amber);
-    deltaButton.setColour (juce::TextButton::textColourOffId, mzui::text);
-    deltaButton.setColour (juce::TextButton::textColourOnId, juce::Colours::black);
     deltaButton.setTooltip ("Delta Solo: hear only what Matterize is changing (its output minus your original, lined up in time).");
     addAndMakeVisible (deltaButton);
     deltaAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("delta"), deltaButton, nullptr);
 
     matchButton.setClickingTogglesState (true);
-    matchButton.setColour (juce::TextButton::buttonColourId, mzui::navyMid);
-    matchButton.setColour (juce::TextButton::buttonOnColourId, mzui::amber);
-    matchButton.setColour (juce::TextButton::textColourOffId, mzui::text);
-    matchButton.setColour (juce::TextButton::textColourOnId, juce::Colours::black);
     matchButton.setTooltip ("Match Loudness: hold the output at the loudness of your original (turned down only, never up, so it cannot pass the ceiling), so you can judge the sound and not the level. Push is no use while it is on. Switch it off to hear the real level.");
     addAndMakeVisible (matchButton);
     matchAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("match"), matchButton, nullptr);

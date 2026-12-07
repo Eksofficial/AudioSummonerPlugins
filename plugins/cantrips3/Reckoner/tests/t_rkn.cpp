@@ -134,7 +134,7 @@ int main()
         b.d.fillView (vb);
         double lowCut = 0, highCut = 0; for (int i = 0; i < 3; ++i) lowCut = std::max (lowCut, (double) vb.carveCut[(size_t) i]); for (int i = 6; i < 8; ++i) highCut = std::max (highCut, (double) vb.carveCut[(size_t) i]);
         std::printf ("     Carve: the receiver is turned down by up to %.1f dB in the low bands and %.1f dB in the high ones (live %d)\n", lowCut, highCut, (int) vb.carveLive);
-        check (vb.carveLive && lowCut > 3.0 && highCut < 1.0, "Carve turns the receiver down where the sender has energy and not elsewhere");
+        check (vb.carveLive && lowCut > 12.0 && highCut < 0.25 * lowCut, "Carve turns the receiver down hard where the sender has energy and far less where it has little");
         Rig c; c.set (pCarveMode, 2); c.set (pCarveSlot, 6); c.set (pCarveDepth, 100);
         for (int i = 0; i < 48000; ++i) { const double s = u (rng); c.d.process (s, s, ob); }
         Dsp::View vc {}; c.d.fillView (vc); double any = 0; for (int i = 0; i < 8; ++i) any = std::max (any, (double) vc.carveCut[(size_t) i]);

@@ -1,11 +1,12 @@
 #pragma once
 
 #include "SkProcessor.h"
+#include "SkPairMulti.h"
 #include "AetherDsp.h"
 
 struct AetherTraits
 {
-    using Dsp  = aet::Dsp;
+    using Dsp  = sk::PairMulti<aet::Dsp, true>;   // surround: one engine per channel pair (SkPairMulti.h)
     using View = aet::Dsp::View;
     static constexpr int kNumParams = aet::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::aether;

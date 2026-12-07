@@ -207,7 +207,7 @@ private:
     std::vector<juce::RangedAudioParameter*> touched;
 };
 
-// The distance-law settings (opened from the DISTANCE SETUP button).
+// The distance-law settings (opened from the DISTANCE / OUTPUT button).
 class PanDistPanel : public juce::Component
 {
 public:
@@ -215,8 +215,11 @@ public:
     void paint (juce::Graphics& g) override { g.fillAll (fab::strip); }
     void resized() override;
 private:
-    PnSlider sMax, sRef, sFloor, sAir;
+    PnSlider sMax, sRef, sFloor, sAir, sClose, sCloseM, sRear;
+    PnSeg hardSeg;
+    FabSwitch sKeepLR;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> atts;
+    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> batts;
 };
 
 //==============================================================================
@@ -254,7 +257,7 @@ private:
     PnSlider mSpeed, mPhase, mF8Angle, mF8Dist, mWanderAmt, mWanderRate, mSeed, mPathA, mPathB, mSpreadAmt;
     PnValueMenu beatsMenu;
     PnTextButton restartButton { "RESTART" };
-    PnTextButton distButton { "DISTANCE SETUP" };
+    PnTextButton distButton { "DISTANCE / OUTPUT" };
 
     sk::extra::ArrowButton undoButton { false, [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };
     sk::extra::ArrowButton redoButton { true,  [] { return grimoire::on() ? grimoire::col::ember : fab::blue; }, [] { return fab::pillOff; } };

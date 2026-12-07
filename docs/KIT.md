@@ -149,3 +149,6 @@ On for every plugin built on the kit: ten detents on every slider (a notch flash
 
 ## Checking a plugin (`tools/vessel-verify`, `tools/kit-verify`)
 `tools/vessel-verify/build.sh` builds Vessel.vst3, the host test (`VesselHostTest`: state restore for every parameter, `--shot` draws the real editor at any window size with `SHOT_SET` / `SHOT_PLAY`) and `KitVerifyTest` (a dummy `SkProcessor` plugin, flags on and off: NaN input, engine NaN, `SnapBool`, `OutputStrip`). `ui_check.py` reads clipped text, text size and contrast from a screenshot and its component dump; `compare_render.py` compares reference renders. To check another plugin, copy the CMake lines and the plugin.cmake include.
+
+## SkPairMulti.h: surround for a stereo engine
+`using Dsp = sk::PairMulti<myns::Dsp>;` (second argument `true` passes the LFE through, delayed by the latency) in the Traits runs one engine per channel pair, (L R) (C) (LFE) (Ls Rs) (Lsr Rsr), for 5.1 and 7.1; stereo and mono are the bare engine bit for bit. Test it with `Common/tests/SkPairMultiCheck.h` (see Aether's `tests/t_multi.cpp`). An engine that must decide for the whole room (a leveler, a limiter) writes its own wrapper (Leyline's `lyl::Multi`, Vessel's `vsl::Multi`).

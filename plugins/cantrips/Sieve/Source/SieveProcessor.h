@@ -1,11 +1,12 @@
 #pragma once
 
 #include "SkProcessor.h"
+#include "SkPairMulti.h"
 #include "SieveDsp.h"
 
 struct SieveTraits
 {
-    using Dsp  = siv::Dsp;
+    using Dsp  = sk::PairMulti<siv::Dsp>;   // surround: one engine per channel pair (SkPairMulti.h)
     using View = siv::Dsp::View;
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
     static constexpr int kNumParams = siv::kNumParams;

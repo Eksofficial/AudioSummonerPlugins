@@ -193,6 +193,39 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.1.12."
+  },
+  {
+   "title": "Presets and version 2.0.0",
+   "paras": [
+    "**19 presets** ship with Shellshock 2.0.0."
+   ],
+   "bullets": [
+    "Dwindling",
+    "Dying Battery",
+    "Intermittent Comms",
+    "Jammed Signal",
+    "Helmet Radio Dies",
+    "Ship Comms Failing",
+    "Engine Wearing Out",
+    "Machine Misfires",
+    "Reactor Meltdown",
+    "Power Cut",
+    "Repairable Fault",
+    "Humming Generator",
+    "Failing Transmitter",
+    "Sparking Panel",
+    "Rattling Engine",
+    "Tape Hiss Fading",
+    "Buzzing Reactor",
+    "Storm on the Line",
+    "Crackling Field Radio"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Shellshock is free: no key is needed. Version 2.0.0."
+   ]
   }
  ],
  "readme": {

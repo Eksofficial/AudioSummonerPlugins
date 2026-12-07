@@ -15,8 +15,8 @@
    "current version"
   ],
   [
-   "Free",
-   "no key needed"
+   "Key",
+   "one-time, works offline"
   ]
  ],
  "caption": "Nimbus 1.2.0",
@@ -407,6 +407,59 @@
     "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
    ],
    "note": "Version 1.2.0."
+  },
+  {
+   "title": "Presets and version 1.2.1",
+   "paras": [
+    "**39 presets** ship with Nimbus 1.2.1."
+   ],
+   "bullets": [
+    "Init Cloud",
+    "Soft Dust",
+    "Swarm",
+    "Glitch Rain",
+    "Freeze Pad",
+    "Octave Cloud",
+    "Sub Cloud",
+    "Fifths Choir",
+    "Pentatonic Bells",
+    "Backwards Wash",
+    "Half Reverse",
+    "Stretch Slow",
+    "Stretch Up Fifth",
+    "Voice Harmoniser",
+    "Tape Echo",
+    "Rising Echoes",
+    "Falling Echoes",
+    "Looper",
+    "Spectral Smear",
+    "Spectral Freeze",
+    "Whisper Robot",
+    "Glass Ghosts",
+    "Endless Hall",
+    "Shimmer Wash",
+    "Broken Tape",
+    "Lo-Fi Memory",
+    "Orbiting Swarm",
+    "Sweep the Room",
+    "Euclid Grains",
+    "Pulse in Fives",
+    "Slow Wobble Cloud",
+    "Drums Trigger the Cloud",
+    "Envelope Swell",
+    "Major Chord Cloud",
+    "Minor Seventh Haze",
+    "Pitch Follow Choir",
+    "Reverb Behind You",
+    "Ducked Reverb Cloud",
+    "Surround Rain"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Nimbus is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.2.1."
+   ]
   }
  ],
  "readme": {

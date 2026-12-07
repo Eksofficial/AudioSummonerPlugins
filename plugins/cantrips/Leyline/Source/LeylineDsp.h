@@ -143,6 +143,23 @@ namespace lyl
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
         }
 
+
+        // Surround (Multi below): the front pair's engine hears every pair and sets one gain; the other pairs only delay and apply it.
+        double extraPower = 0.0;   // set before process (): the K-weighted power of the other pairs this sample
+        double lastGain = 1.0;     // the linear gain process () applied to its pair
+        inline double detectPower (double inL, double inR) { const double kl = kw[0].process (inL), kr = kw[1].process (inR); return kl * kl + kr * kr; }
+        inline void applyLinked (double inL, double inR, double gain, double* out)
+        {
+            dl[(size_t) wp] = inL; dr[(size_t) wp] = inR;
+            int rp = wp - la; if (rp < 0) rp += (int) dl.size();
+            const double xl = dl[(size_t) rp], xr = dr[(size_t) rp];
+            if (++wp >= (int) dl.size()) wp = 0;
+            double io[2] = { xl * gain, xr * gain };
+            limiter.process (io, 2);
+            out[0] = io[0]; out[1] = io[1];
+            for (int i = 2; i < sk::MaxOut; ++i) out[i] = 0.0;
+        }
+
         //======================================================================
         inline void process (double inL, double inR, double* out)
         {
@@ -154,7 +171,7 @@ namespace lyl
 
             // detector (on the undelayed input)
             const double kl = kw[0].process (inL), kr = kw[1].process (inR);
-            acc += kl * kl + kr * kr;
+            acc += kl * kl + kr * kr + extraPower;   // (extraPower: the other channel pairs' power in a surround track, 0 otherwise)
             if (++accN >= frameLen) { endFrame(); acc = 0.0; accN = 0; }
 
             // gain, in dB, smoothed toward the target
@@ -166,6 +183,7 @@ namespace lyl
             cOut += (tOut - cOut) * (1.0 - cOutSmooth);
             cOrig += (tOrig - cOrig) * (1.0 - cOutSmooth);
             const double m = (1.0 - cOrig) * lin + cOrig;
+            lastGain = m * cOut;
             double io[2] = { xl * m * cOut, xr * m * cOut };
             limiter.process (io, 2);
             out[0] = io[0]; out[1] = io[1];
@@ -291,5 +309,53 @@ namespace lyl
         double tOut = 1.0, cOut = 1.0, tOrig = 0.0, cOrig = 0.0;
         std::array<float, kNumParams> last {};
         bool dirty = true;
+    };
+
+    // Surround: the front pair's engine (the leveler) hears every channel except the LFE and sets one gain, and every other pair
+    // (C, LFE, Ls Rs, Lsr Rsr) is delayed by the same look-ahead and gets that gain, so the balance of the mix is kept. Stereo and mono are the bare engine.
+    class Multi
+    {
+    public:
+        using View = Dsp::View;
+        static constexpr int kPairs = 5;   // (L R) (C) (LFE) (Ls Rs) (Lsr Rsr)
+
+        void prepare (double sr) { for (auto& e : eng) e.prepare (sr); }
+        void reset() { for (auto& e : eng) e.reset(); }
+        void setParams (const float* v) { for (auto& e : eng) e.setParams (v); }
+        void regenerate (unsigned int) {}
+        void setOutput (sk::OutMode, double) {}
+        void command (int) {}
+        int getLatencySamples() const { return eng[0].getLatencySamples(); }
+        int maxLatencySamples() const { return eng[0].maxLatencySamples(); }
+        void fillView (View& v) const { eng[0].fillView (v); }
+
+        inline void processMulti (const double* in, int numIn, double* out)
+        {
+            const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
+            const int pairs = n >= 8 ? 5 : (n >= 6 ? 4 : 1);
+            static const int a[kPairs] = { 0, 2, 3, 4, 6 }, b[kPairs] = { 1, -1, -1, 5, 7 };
+            double o[8] = {}, ev[sk::MaxOut];
+            double extra = 0.0;
+            for (int p = 1; p < pairs; ++p)
+                if (p != 2) extra += eng[(size_t) p].detectPower (in[a[p]], b[p] >= 0 ? in[b[p]] : 0.0);   // (a mono slot counts once; the LFE is not measured)
+            eng[0].extraPower = extra;
+            eng[0].process (in[0], n >= 2 ? in[1] : in[0], ev);
+            o[0] = ev[0]; if (n >= 2) o[1] = ev[1];
+            const double g = eng[0].lastGain;
+            for (int p = 1; p < pairs; ++p)
+            {
+                const double l = in[a[p]], r = b[p] >= 0 ? in[b[p]] : l;
+                eng[(size_t) p].applyLinked (l, r, g, ev);
+                o[a[p]] = ev[0];
+                if (b[p] >= 0) o[b[p]] = ev[1];
+            }
+            for (int k = 0; k < 8; ++k) out[k] = k < n ? o[k] : 0.0;
+        }
+        void process (double inL, double inR, double* out) { const double i2[2] = { inL, inR }; processMulti (i2, 2, out); }
+
+        Dsp& engine (int p) { return eng[(size_t) p]; }
+
+    private:
+        std::array<Dsp, kPairs> eng;
     };
 }

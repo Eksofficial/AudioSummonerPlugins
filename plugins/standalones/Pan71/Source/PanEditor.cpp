@@ -407,30 +407,47 @@ void PanFieldView::paint (juce::Graphics& g)
 //==============================================================================
 PanDistPanel::PanDistPanel (PanAudioProcessor& p)
     : sMax ("MAX DISTANCE", " m", 1, fab::blue), sRef ("REFERENCE DISTANCE", " m", 2, fab::blue),
-      sFloor ("LEVEL FLOOR", " dB", 1, fab::teal), sAir ("AIR ABSORPTION", "", 2, fab::teal)
+      sFloor ("LEVEL FLOOR", " dB", 1, fab::teal), sAir ("AIR ABSORPTION", "", 2, fab::teal),
+      sClose ("CLOSE BRIGHTNESS", "", 2, fab::teal), sCloseM ("CLOSE DISTANCE", " m", 1, fab::teal),
+      sRear ("REAR DARKNESS", "", 2, fab::violet),
+      hardSeg (p.apvts, "hardOut", { "PAN", "FRONT", "CTR", "SIDES", "REARS", "LFE" }),
+      sKeepLR ("KEEP L/R BEHIND", fab::blue)
 {
     using Att = juce::AudioProcessorValueTreeState::SliderAttachment;
     atts.push_back (std::make_unique<Att> (p.apvts, "distMaxM", sMax));
     atts.push_back (std::make_unique<Att> (p.apvts, "refDistM", sRef));
     atts.push_back (std::make_unique<Att> (p.apvts, "floorDb", sFloor));
     atts.push_back (std::make_unique<Att> (p.apvts, "air", sAir));
+    atts.push_back (std::make_unique<Att> (p.apvts, "closeBright", sClose));
+    atts.push_back (std::make_unique<Att> (p.apvts, "closeM", sCloseM));
+    atts.push_back (std::make_unique<Att> (p.apvts, "rearDark", sRear));
+    batts.push_back (std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (p.apvts, "keepLR", sKeepLR));
     const pan71::Params d;
     sMax.setDoubleClickReturnValue (true, d.distMaxM);   sRef.setDoubleClickReturnValue (true, d.refDistM);
     sFloor.setDoubleClickReturnValue (true, d.floorDb);  sAir.setDoubleClickReturnValue (true, d.air);
     sMax.setTooltip (p.paramHelp ("distMaxM"));  sRef.setTooltip (p.paramHelp ("refDistM"));
     sFloor.setTooltip (p.paramHelp ("floorDb")); sAir.setTooltip (p.paramHelp ("air"));
-    for (auto* s : { &sMax, &sRef, &sFloor, &sAir }) addAndMakeVisible (*s);
-    setSize (260, 166);
+    sClose.setDoubleClickReturnValue (true, d.closeBright);  sCloseM.setDoubleClickReturnValue (true, d.closeM);
+    sRear.setDoubleClickReturnValue (true, d.rearDark);
+    sClose.setTooltip (p.paramHelp ("closeBright")); sCloseM.setTooltip (p.paramHelp ("closeM"));
+    sRear.setTooltip (p.paramHelp ("rearDark"));
+    hardSeg.setTooltip (p.paramHelp ("hardOut")); sKeepLR.setTooltip (p.paramHelp ("keepLR"));
+    for (auto* s : { &sMax, &sRef, &sFloor, &sAir, &sClose, &sCloseM, &sRear }) addAndMakeVisible (*s);
+    addAndMakeVisible (hardSeg); addAndMakeVisible (sKeepLR);
+    setSize (260, 10 + 36 * 7 + 4 + 26 + 30);
 }
 
 void PanDistPanel::resized()
 {
     int y = 10;
-    for (auto* s : { &sMax, &sRef, &sFloor, &sAir })
+    for (auto* s : { &sMax, &sRef, &sFloor, &sAir, &sClose, &sCloseM, &sRear })
     {
         s->setBounds (14, y, getWidth() - 28, 30);
         y += 36;
     }
+    y += 4;
+    hardSeg.setBounds (14, y, getWidth() - 28, 22);
+    sKeepLR.setBounds (14, y + 28, getWidth() - 28, 20);
 }
 
 //==============================================================================
@@ -525,7 +542,7 @@ PanAudioProcessorEditor::PanAudioProcessorEditor (PanAudioProcessor& p)
     restartButton.onClick = [this] { proc.restartMotion(); };
     restartButton.setTooltip ("Starts the movement again from its beginning (Orbit: from the Phase; Line and Sweep: from A).");
     distButton.onClick = [this] { showDistanceSetup(); };
-    distButton.setTooltip ("The distance law: how many metres Distance 1 is, the reference distance, the level floor and the air absorption.");
+    distButton.setTooltip ("The distance law (how many metres Distance 1 is, the reference distance, the level floor, the air absorption), Close Brightness, Rear Darkness, Hard Output (send the sound to a fixed speaker or pair instead of panning) and Keep L/R.");
 
     auto& s = proc.apvts;
     auto sl = [&] (const char* id, juce::Slider& c) { sliderAtts.push_back (std::make_unique<SliderAtt> (s, id, c)); };

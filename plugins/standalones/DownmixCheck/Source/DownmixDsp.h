@@ -46,6 +46,11 @@ static constexpr float kMonoLossDb = -6.0f;
 static constexpr float kPhaseCorr = -0.3f;
 static constexpr float kFloorDb = -120.0f;
 
+// Activity history (1.10.0): the RMS of every input channel in 100 ms bins, the last 60 s, for the ACTIVITY view
+static constexpr int kActBins = 600;
+static constexpr double kActBinSec = 0.1;
+static constexpr float kActiveThresholdDb = -50.0f;   // a bin at or above this RMS counts as "playing"
+
 struct Params
 {
     int listenMode = listen71;   // ListenMode
@@ -81,6 +86,7 @@ struct ModeAnalysis
     float foldPeakDb = kFloorDb;  // un-normalised, untrimmed fold peak (300 ms release)
     uint32_t flags = 0;           // Flag bits
     uint32_t disappearMask = 0;   // bit c = input channel c cancels > 6 dB against another channel
+    float lfeLostDb = 0.0f;       // Stereo / Mono / Quad with Fold LFE off: how much the low end (below the crossover) drops because the LFE is left out, >= 0 dB; 0 when it is folded in or the mode keeps the LFE channel
 };
 
 struct Analysis
@@ -91,11 +97,31 @@ struct Analysis
     float inRmsDb[kNumCh] {};           // 300 ms RMS
     float lfeRmsDb = kFloorDb;          // LFE after the guard (pre polarity/mute)
     float lfeGainReductionDb = 0.0f;    // LFE ceiling limiter, >= 0, 300 ms release
+    float mainsLowDb = kFloorDb;        // power of the seven main channels below the crossover, summed (300 ms), input side
+    float lfeVsMainsDb = 0.0f;          // LFE input power against that low end of the mains, dB (+ = the LFE carries more); 0 when either is silent
+    float lfeSharePct = 0.0f;           // LFE input power as a share of (LFE + the mains' low end), 0..100; 0 when both are silent
     uint32_t updates = 0;               // increments on every publish
 };
 
 // 90-degree all-pass pair (Niemitalo's 4 + 4 second-order sections): chain B and chain A differ by 90 degrees from about 30 Hz to 15 kHz.
 // The matrix fold passes L, R and C through B and the surround sum through A, so their relative phase is what the Dolby Surround matrix asks for.
+// What the ACTIVITY view shows for one channel: how much of the last minute it played, and how loud it was while it did
+struct ActivityStats { float activePct = 0.0f; float meanDb = kFloorDb; float peakDb = kFloorDb; };
+inline ActivityStats summariseActivity (const float* binsDb, int count, float thresholdDb = kActiveThresholdDb)
+{
+    ActivityStats s;
+    if (count <= 0) return s;
+    int active = 0; double pw = 0.0;
+    for (int i = 0; i < count; ++i)
+    {
+        s.peakDb = std::max (s.peakDb, binsDb[i]);
+        if (binsDb[i] >= thresholdDb) { ++active; pw += std::pow (10.0, binsDb[i] / 10.0); }
+    }
+    s.activePct = 100.0f * (float) active / (float) count;
+    s.meanDb = active > 0 ? (float) (10.0 * std::log10 (pw / active)) : kFloorDb;
+    return s;
+}
+
 struct Hilbert90
 {
     static constexpr int N = 4;
@@ -168,6 +194,8 @@ public:
         std::memset (foldPkEnv, 0, sizeof (foldPkEnv));
         std::memset (clipCount, 0, sizeof (clipCount));
         lfeGuardPowS = 0.0; grEnv = 0.0f;
+        lowMainsPowS = 0.0; std::memset (foldLowA, 0, sizeof (foldLowA)); std::memset (foldLowB, 0, sizeof (foldLowB));
+        clearActivity();
         work = Analysis {};
         computeTargets();
         snapAll();
@@ -215,6 +243,19 @@ public:
         }
         return a;
     }
+
+    // The activity history (UI thread): out[ch][i] is the RMS in dB of 100 ms bin i, oldest first; returns how many bins are filled (the
+    // newest bins are at the end). Safe while the audio thread runs: a bin read mid-write is at worst one old or new value.
+    int activity (float out[kNumCh][kActBins]) const
+    {
+        const int head = actHead.load (std::memory_order_acquire), filled = std::min (actFilled.load (std::memory_order_acquire), kActBins);
+        for (int c = 0; c < kNumCh; ++c)
+            for (int i = 0; i < filled; ++i)
+                out[c][i] = actBuf[c][(head - filled + i + 2 * kActBins) % kActBins].load (std::memory_order_relaxed);
+        return filled;
+    }
+    // Any thread: forget the history (done on the audio thread at the next chunk).
+    void requestClearActivity() { actClear.store (true, std::memory_order_release); }
 
     // in and out are 8 channel pointers each; they may alias (in-place).
     void process (const float* const* in, float** out, int n)
@@ -296,6 +337,7 @@ private:
         sC.t = c; sS.t = s; sR.t = r;
         { const bool on = p.coefSet == coefLtRt; if (on && ! ltrt) for (auto& h : hil) h.reset(); ltrt = on; }
         sLf.t = p.foldLfe ? db2lin (p.lfeFoldDb) : 0.0f;
+        lfeFoldLin = db2lin (p.lfeFoldDb);   // what the LFE would add to a fold, folded or not (for the "lost without it" reading)
         sNorm.t = p.normalise ? 1.0f : 0.0f;
         sTrim.t = std::pow (10.0f, p.outputTrimDb / 20.0f);
         sBass.t = p.bassMode == bassSpeakers ? 1.0f : 0.0f;
@@ -318,6 +360,7 @@ private:
     void processChunk (const float* const* in, float** out, int off, int len)
     {
         double inSq[kNumCh] = {}, cov[36] = {}, lfeSq = 0.0;
+        double lowMainsSq = 0.0, fA[3] = {}, fB[3] = {};   // the low band (below the crossover): the mains, and the stereo / mono / quad folds without and with the LFE
         float inPk[kNumCh] = {}, foldPk[kNumModes] = {}, minG = 1.0f;
         float* const dl = delayBuf.data();
 
@@ -346,6 +389,7 @@ private:
             // --- LFE Guard (a): bass management
             float y[kNumCh];
             float lowSum = 0.0f;
+            float loV[kNumCh] = {};
             for (int c = 0; c < kNumCh; ++c)
             {
                 if (c == chLFE) continue;
@@ -353,6 +397,19 @@ private:
                 xo[c].tick (x[c], xoCoef, lo, hi);
                 y[c] = x[c] + bB * (hi - x[c]);
                 lowSum += lo;
+                loV[c] = lo;
+                lowMainsSq += (double) lo * lo;
+            }
+            {   // the same folds as below, on the low band only (plain matrix: the Lt/Rt phase shift is left out), without the LFE and with it
+                const float ls = loV[chLs] + cR * loV[chLsr], rs = loV[chRs] + cR * loV[chRsr];
+                const float aL = loV[chL] + cC * loV[chC] + cS * ls, aR = loV[chR] + cC * loV[chC] + cS * rs;
+                const float g = lfeFoldLin * x[chLFE];
+                const float aM = 0.5f * (aL + aR);
+                fA[0] += (double) aL * aL + (double) aR * aR;                 fB[0] += (double) (aL + g) * (aL + g) + (double) (aR + g) * (aR + g);
+                fA[1] += 2.0 * (double) aM * aM;                              fB[1] += 2.0 * (double) (aM + g) * (aM + g);
+                const float qL = loV[chL] + cC * loV[chC], qR = loV[chR] + cC * loV[chC];
+                const double qS = (double) ls * ls + (double) rs * rs;
+                fA[2] += (double) qL * qL + (double) qR * qR + qS;            fB[2] += (double) (qL + g) * (qL + g) + (double) (qR + g) * (qR + g) + qS;
             }
             float lfe = x[chLFE] + bB * kBassToLfeGain * lowSum;
             // --- (c) LFE low-pass 120 Hz LR4
@@ -434,6 +491,9 @@ private:
 
         for (auto& f : xo) f.flush();
         lfeLp1.flush(); lfeLp2.flush();
+        pushActivity (len, inSq);
+        chunkLowMainsSq = lowMainsSq;
+        for (int k = 0; k < 3; ++k) { chunkFoldA[k] = fA[k]; chunkFoldB[k] = fB[k]; }
         updateAnalysis (len, inSq, inPk, cov, foldPk, lfeSq, minG);
     }
 
@@ -484,6 +544,18 @@ private:
         }
         lfeGuardPowS = a * lfeGuardPowS + (1.0 - a) * lfeSq * inv;
         work.lfeRmsDb = pow2db (lfeGuardPowS);
+        lowMainsPowS = a * lowMainsPowS + (1.0 - a) * chunkLowMainsSq * inv;
+        for (int k = 0; k < 3; ++k)
+        {
+            foldLowA[k] = a * foldLowA[k] + (1.0 - a) * chunkFoldA[k] * inv;
+            foldLowB[k] = a * foldLowB[k] + (1.0 - a) * chunkFoldB[k] * inv;
+        }
+        {
+            const double pl = inPowS[chLFE], pm = lowMainsPowS, lowFloor = 1e-10;
+            work.mainsLowDb = pow2db (pm);
+            work.lfeVsMainsDb = (pl > lowFloor && pm > lowFloor) ? std::clamp (pow2db (pl) - pow2db (pm), -40.0f, 40.0f) : 0.0f;
+            work.lfeSharePct = (pl + pm) > lowFloor ? (float) (100.0 * pl / (pl + pm)) : 0.0f;
+        }
         grEnv = std::max (-lin2db (minG), grEnv * af);
         work.lfeGainReductionDb = grEnv < 1e-4f ? 0.0f : grEnv;
 
@@ -576,6 +648,12 @@ private:
             if ((m == listenStereo || m == listenMono || m == listenQuad) && sLf.t == 0.0f && lfeHasEnergy) f |= flagLfeLost;
             ma.flags = f;
             ma.disappearMask = mask;
+            {   // what leaving the LFE out costs the low end (stereo = fold 0, mono = 1, quad = 2)
+                const int k = m == listenStereo ? 0 : (m == listenMono ? 1 : (m == listenQuad ? 2 : -1));
+                ma.lfeLostDb = 0.0f;
+                if (k >= 0 && sLf.t == 0.0f && foldLowB[k] > 1e-10 && foldLowB[k] > foldLowA[k])   // nothing but the LFE down there: the whole low end is lost (capped at 40 dB)
+                    ma.lfeLostDb = foldLowA[k] > 1e-10 ? std::min (40.0f, pow2db (foldLowB[k]) - pow2db (foldLowA[k])) : 40.0f;
+            }
         }
         work.listenMode = p.listenMode;
         ++work.updates;
@@ -638,9 +716,40 @@ private:
 
     // analysis
     double covS[36] = {}, inPowS[kNumCh] = {}, lfeGuardPowS = 0.0;
+    double lowMainsPowS = 0.0, foldLowA[3] = {}, foldLowB[3] = {}, chunkLowMainsSq = 0.0, chunkFoldA[3] = {}, chunkFoldB[3] = {};
+    float lfeFoldLin = 1.0f;
     float inPkEnv[kNumCh] = {}, foldPkEnv[kNumModes] = {}, grEnv = 0.0f;
     int clipCount[kNumModes] = {};
     Analysis work, pub;
+
+    // activity history (audio thread writes, UI reads)
+    std::atomic<float> actBuf[kNumCh][kActBins];
+    std::atomic<int> actHead { 0 }, actFilled { 0 };
+    std::atomic<bool> actClear { false };
+    double actSq[kNumCh] = {};
+    int actN = 0;
+    void clearActivity()
+    {
+        for (int c = 0; c < kNumCh; ++c) { actSq[c] = 0.0; for (int i = 0; i < kActBins; ++i) actBuf[c][i].store (kFloorDb, std::memory_order_relaxed); }
+        actN = 0; actHead.store (0, std::memory_order_release); actFilled.store (0, std::memory_order_release);
+    }
+    void pushActivity (int len, const double* inSq)
+    {
+        if (actClear.exchange (false, std::memory_order_acq_rel)) clearActivity();
+        for (int c = 0; c < kNumCh; ++c) actSq[c] += inSq[c];
+        actN += len;
+        const int binLen = std::max (1, (int) std::lround (kActBinSec * sr));
+        if (actN < binLen) return;
+        const int h = actHead.load (std::memory_order_relaxed);
+        for (int c = 0; c < kNumCh; ++c)
+        {
+            actBuf[c][h].store (pow2db (actSq[c] / actN), std::memory_order_relaxed);
+            actSq[c] = 0.0;
+        }
+        actN = 0;
+        actHead.store ((h + 1) % kActBins, std::memory_order_release);
+        actFilled.store (std::min (kActBins, actFilled.load (std::memory_order_relaxed) + 1), std::memory_order_release);
+    }
     mutable std::atomic<uint32_t> seq { 0 };
 };
 } // namespace dmx

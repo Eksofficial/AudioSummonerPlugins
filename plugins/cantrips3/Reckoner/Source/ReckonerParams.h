@@ -25,6 +25,9 @@ namespace rkn
     constexpr int kPairs = 5;                    // L R, C, LFE, Ls Rs, Lsr Rsr
     enum NodeType { tBell = 0, tLowShelf, tHighShelf, tNotch, tLowCut, tHighCut };
     constexpr int kNodes = 6;
+    constexpr int kHelpers = 8;                  // the Fix layer: hidden dynamic cuts that Learn places and that follow the sound (1.9.0)
+    inline const char* const kAllModeNames[2] = { "Add", "Absolute" };
+    inline const char* const kFixModeNames[2] = { "Live", "Timeline" };
 
     // node k: frequency, gain, Q, dynamic
     constexpr int pNodeBase = 0;
@@ -47,12 +50,17 @@ namespace rkn
         pCvAtk, pCvRel, pCvWidth, pCvRange, pCv2Slot, pCv2Depth, pCv3Slot, pCv3Depth,
         pAnSpeed, pAnRange, pAnSlope, pDynAtk, pDynRel,
         pGale, pCalmAt, pGaleAt, pGust, pHPRes, pLPRes, pGaleG0,       // Gale (1.5.0, from Aeolus): the EQ morphs to a second set of gains as the sound gets loud; pGaleG0 + k is node k's Gale gain
-        kNumParams = pGaleG0 + kNodes
+        pAllMode = pGaleG0 + kNodes, pAllF, pAllG, pAllQ, pAllD, pAllDT,          // ALL NODES (1.9.0): one set of dials that moves every node as one (Add: on top of each node; Absolute: replaces their Q, Dynamic and threshold)
+        pFixOn, pFixFollow, pFixMode, pFixRec,                                   // the Fix layer: on, how much it follows the sound (Dynamic), Live or Timeline, record the timeline
+        pHelper0,                                                                // helper h: pHelper0 + 3h = freq, +1 = Q, +2 = the deepest cut (dB, 0 or less)
+        kNumParams = pHelper0 + kHelpers * 3
     };
 
     constexpr int pType (int k) { return pTypeBase + k; }
     constexpr int pDT (int k) { return pTypeBase + kNodes + k; }          // how loud this node's band has to be before its dynamic amount moves it
     constexpr int pDynThresh = -1;                                       // only for presets and tests: the threshold of every node
+
+    inline sk::ParamInfo hid (sk::ParamInfo i) { i.automatable = false; return i; }       // saved with the session and presets, not offered to the host
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -132,7 +140,7 @@ namespace rkn
         sk::toggle ("listen",  "Listen to the Detector", false),
         sk::cont   ("cvatk",   "Carve Attack",  5.0f, 500.0f, 1.0f, 30.0f, 0, "ms", 60.0f),
         sk::cont   ("cvrel",   "Carve Release", 20.0f, 2000.0f, 1.0f, 200.0f, 0, "ms", 300.0f),
-        sk::cont   ("cvwidth", "Carve Q",       0.5f, 4.0f, 0.01f, 1.2f, 2, "", 1.2f),
+        sk::cont   ("cvwidth", "Carve Q",       0.5f, 4.0f, 0.01f, 0.8f, 2, "", 0.8f),
         sk::choice ("cvrange", "Carve Range",   kRangeNames, 0),
         sk::choice ("cv2slot", "Carve Channel 2", kSlot9Names, 0),
         sk::cont   ("cv2depth", "Carve Depth 2", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
@@ -152,6 +160,24 @@ namespace rkn
         sk::cont   ("gg0", "Node 1 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"), sk::cont   ("gg1", "Node 2 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("gg2", "Node 3 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"), sk::cont   ("gg3", "Node 4 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("gg4", "Node 5 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"), sk::cont   ("gg5", "Node 6 Gale Gain", -18.0f, 18.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::choice ("allmode", "All Nodes Mode",     kAllModeNames, 0),
+        sk::cont   ("allf",    "All Nodes Freq",     -2.0f, 2.0f, 0.01f, 0.0f, 2, "oct"),
+        sk::cont   ("allg",    "All Nodes Gain",     -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("allq",    "All Nodes Q",        -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("alld",    "All Nodes Dynamic",  -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("alldt",   "All Nodes Threshold", -24.0f, 24.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::toggle ("fixon",   "Fix Layer",          true),
+        sk::cont   ("fixfollow", "Fix Dynamic",      0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::choice ("fixmode", "Fix Layer Mode",     kFixModeNames, 0),
+        hid (sk::toggle ("fixrec", "Fix Timeline Record", false)),
+        hid (sk::cont ("hf0", "Fix Helper 1 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq0", "Fix Helper 1 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc0", "Fix Helper 1 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf1", "Fix Helper 2 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq1", "Fix Helper 2 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc1", "Fix Helper 2 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf2", "Fix Helper 3 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq2", "Fix Helper 3 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc2", "Fix Helper 3 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf3", "Fix Helper 4 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq3", "Fix Helper 4 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc3", "Fix Helper 4 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf4", "Fix Helper 5 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq4", "Fix Helper 5 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc4", "Fix Helper 5 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf5", "Fix Helper 6 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq5", "Fix Helper 6 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc5", "Fix Helper 6 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf6", "Fix Helper 7 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq6", "Fix Helper 7 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc6", "Fix Helper 7 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
+        hid (sk::cont ("hf7", "Fix Helper 8 Freq", 20.0f, 20000.0f, 1.0f, 1000.0f, 0, "Hz", 1000.0f)), hid (sk::cont ("hq7", "Fix Helper 8 Q", 0.3f, 12.0f, 0.01f, 2.0f, 2, "", 1.0f)), hid (sk::cont ("hc7", "Fix Helper 8 Cut", -18.0f, 0.0f, 0.1f, 0.0f, 1, "dB")),
     };
 
     // a preset's old single threshold reaches every node
@@ -242,10 +268,24 @@ namespace rkn
             case pCompOn:     return "Switch the compressor off.";
             case pCarveMode:  return "Carve ducks the bands another instance of Reckoner is using. Send: this track's spectrum goes out on the channel. Receive: this track gets out of the way of what is sent on the channel.";
             case pCarveSlot:  return "The channel (A to H) that Send and Receive use. Instances on the same computer and with the same letter talk to each other.";
-            case pCarveDepth: return "How far a band is turned down where the other track is louder than this one.";
+            case pCarveDepth: return "How far a band is turned down, up to 18 dB at 100%. A band is turned down fully once the other track is as loud as this one in it, and less when it is quieter.";
             case pHPRes:      return "Resonance of the high-pass: 0 is the plain, flat filter; up, it rings at its corner like a synth filter (a peak of up to about 17 dB).";
             case pLPRes:      return "Resonance of the low-pass: 0 is the plain, flat filter; up, it rings at its corner.";
             case pLearnMode:  return "Match: ANALYSE a reference sound, then MATCH another sound: Reckoner EQs and compresses it to sound like the reference (the average spectrum and how peaky it is). Fix: Learn places the nodes to even out what is off in the sound you played (cuts the peaks, fills the holes). Copy: it places them to give other sounds that sound's character.";
+            case pD (0): case pD (1): case pD (2): case pD (3): case pD (4): case pD (5):
+                return "Dynamic: how far this node's gain moves with how loud its band is. 0 is a fixed node. Negative cuts more the louder the band gets (a de-harsher); positive lifts more. It moves up to 12 dB at 100, and only above Dyn Thresh.";
+            case pDT (0): case pDT (1): case pDT (2): case pDT (3): case pDT (4): case pDT (5):
+                return "Dyn Thresh: how loud the node's band has to be (dB) before Dynamic starts to move its gain. It has no effect when Dynamic is 0.";
+            case pAllMode:    return "How the ALL NODES dials act. Add: on top of each node's own setting. Absolute: Q, Dynamic and Dyn Thresh are set to the same value on every node (Gain and Freq always add).";
+            case pAllF:       return "Moves every node up or down in frequency, in octaves (the same step for all).";
+            case pAllG:       return "Adds this many dB to the gain of every bell and shelf that is in use (cuts get deeper or shallower by the same amount). A node left at 0 dB, notches and cuts are not touched.";
+            case pAllQ:       return "Makes every node narrower (up) or broader (down). In Absolute mode every node gets this Q (0 is Q 1).";
+            case pAllD:       return "Dynamic for every node at once: how far each node's gain moves with the loudness of its band. In Absolute mode every node gets this amount.";
+            case pAllDT:      return "How loud a band has to be before its node moves, for every node at once. In Absolute mode every node gets -30 dB plus this.";
+            case pFixOn:      return "The Fix layer: cuts that LEARN places on its own (Fix mode) for problems that come and go, and that follow the sound. They are not nodes you edit. Off turns them off; the six nodes are untouched.";
+            case pFixFollow:  return "Dynamic: how much the Fix follows the sound moment to moment. 0 is only the fixed nodes (the average fix). 100 adds the Fix layer's cuts, which work only while a band sticks out and let go when it does not.";
+            case pFixMode:    return "Live: the Fix layer listens to whatever plays now (works on any take). Timeline: it plays back what it recorded at the same place in the project (REC while the song plays); outside the recording, or with the transport stopped, it works live.";
+            case pFixRec:     return "Records the Fix layer's moves against the song position while the transport plays. Turn it on, play the passage, turn it off. A new recording replaces the old one.";
             case pLearnAmt:   return "How far Learn moves the nodes: 100 follows the sound all the way (up to 10 dB), lower is gentler.";
             case pOutput:     return "Output level.";
             case pCeiling:    return "Maximum output level (look-ahead limiter).";
