@@ -73,6 +73,23 @@ namespace wdn
             { "Voice Chain",           { { pGMode, 2 }, { pGThr, -50 }, { pGRange, 16 }, { pGRatio, 2 }, { pGRel, 200 }, { pDMode, 1 }, { pDThr, -28 }, { pDRange, 8 }, { pLOn, 1 }, { pInput, 3 }, { pCeiling, -1 }, { pLChar, 1 } } },
             { "Impact Guard",          { { pLOn, 1 }, { pInput, 4 }, { pCeiling, -0.5f }, { pLRel, 60 }, { pLAuto, 0 }, { pLChar, 1 }, { pLink, 100 } } },
             { "Surround Safe",         { { pLOn, 1 }, { pCeiling, -1 }, { pLink, 100 }, { pSafe, 1 } } },
+            { "Sword Fight Cleanup", { { pGMode, 1 }, { pGThr, -38 }, { pGRange, 24 }, { pGAtk, 0.2f }, { pGHold, 40 }, { pGRel, 70 }, { pGScHP, 300 }, { pLOn, 1 }, { pInput, 2 }, { pCeiling, -1 }, { pLChar, 1 } } },
+            { "Radio Chatter",       { { pGMode, 1 }, { pGThr, -44 }, { pGRange, 50 }, { pGAtk, 0.5f }, { pGHold, 120 }, { pGRel, 150 }, { pGScHP, 400 }, { pGScLP, 5000 }, { pDMode, 2 }, { pDThr, -26 }, { pDRange, 6 }, { pLOn, 1 }, { pCeiling, -1 } } },
+            { "Whisper Rider",       { { pGMode, 2 }, { pGThr, -58 }, { pGRange, 14 }, { pGRatio, 1.8f }, { pGAtk, 3 }, { pGHold, 150 }, { pGRel, 350 }, { pDMode, 1 }, { pDFreq, 7500 }, { pDThr, -34 }, { pDRange, 9 }, { pLOn, 0 } } },
+            { "Crowd Room Tone",     { { pGMode, 2 }, { pGThr, -40 }, { pGRange, 10 }, { pGRatio, 1.5f }, { pGAtk, 8 }, { pGHold, 300 }, { pGRel, 800 }, { pGScHP, 150 }, { pLOn, 0 } } },
+            { "Gentle Expander",     { { pGMode, 2 }, { pGThr, -46 }, { pGRange, 8 }, { pGRatio, 1.4f }, { pGAtk, 5 }, { pGHold, 200 }, { pGRel, 500 }, { pLOn, 0 } } },
+            { "Hard Gate for Amps",  { { pGMode, 1 }, { pGThr, -50 }, { pGRange, 70 }, { pGAtk, 0.1f }, { pGHold, 20 }, { pGRel, 60 }, { pGHyst, 6 }, { pGScHP, 250 }, { pLOn, 0 } } },
+            { "Bright Female Voice", { { pDMode, 1 }, { pDFreq, 8200 }, { pDWidth, 1.2f }, { pDThr, -32 }, { pDRatio, 4 }, { pDRange, 8 }, { pLOn, 0 } } },
+            { "Dark Male Voice",     { { pDMode, 1 }, { pDFreq, 5200 }, { pDWidth, 1.6f }, { pDThr, -30 }, { pDRatio, 3 }, { pDRange, 7 }, { pLOn, 0 } } },
+            { "Whistle Tamer",       { { pDMode, 1 }, { pDFreq, 9500 }, { pDWidth, 0.7f }, { pDThr, -36 }, { pDRatio, 8 }, { pDRange, 14 }, { pDAtk, 0.1f }, { pDRel, 30 }, { pLOn, 0 } } },
+            { "Cymbal De-harsh",     { { pDMode, 2 }, { pDFreq, 9000 }, { pDThr, -24 }, { pDRatio, 2.5f }, { pDRange, 5 }, { pDAtk, 0.5f }, { pDRel, 80 }, { pLOn, 0 } } },
+            { "Mix Bus Guard",       { { pLOn, 1 }, { pInput, 3 }, { pCeiling, -1 }, { pLRel, 200 }, { pLAuto, 1 }, { pLChar, 2 }, { pLink, 100 } } },
+            { "Streaming Master",    { { pLOn, 1 }, { pInput, 5 }, { pCeiling, -1.5f }, { pLRel, 150 }, { pLAuto, 1 }, { pLChar, 1 }, { pSafe, 1 } } },
+            { "Transparent Ceiling", { { pLOn, 1 }, { pCeiling, -0.3f }, { pLRel, 80 }, { pLAuto, 1 }, { pLChar, 0 } } },
+            { "Gunshot Ceiling",     { { pLOn, 1 }, { pInput, 6 }, { pCeiling, -1 }, { pLRel, 40 }, { pLAuto, 0 }, { pLChar, 1 }, { pLink, 100 } } },
+            { "Game Dialogue Pass",  { { pGMode, 2 }, { pGThr, -50 }, { pGRange, 14 }, { pGRatio, 2 }, { pGAtk, 1 }, { pGHold, 100 }, { pGRel, 220 }, { pDMode, 1 }, { pDThr, -28 }, { pDRange, 8 }, { pClick, 40 }, { pLOn, 1 }, { pInput, 3 }, { pCeiling, -1 }, { pLChar, 1 } } },
+            { "Surround Dialogue",   { { pGMode, 2 }, { pGThr, -48 }, { pGRange, 14 }, { pGRatio, 2 }, { pGRel, 200 }, { pDynLfe, 0 }, { pLOn, 1 }, { pCeiling, -1 }, { pLink, 100 }, { pSafe, 1 } } },
+            { "Click Sweep",         { { pDMode, 3 }, { pClick, 85 }, { pGMode, 2 }, { pGThr, -55 }, { pGRange, 10 }, { pGRatio, 1.6f }, { pLOn, 0 } } },
         };
         return p;
     }

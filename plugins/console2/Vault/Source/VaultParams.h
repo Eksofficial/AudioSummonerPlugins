@@ -90,6 +90,10 @@ namespace vlt
             { "Through the Door", { { pSize, 30 }, { pDecay, 1.2f }, { pDamp, 35 }, { pEarly, 70 }, { pBSize, 85 }, { pBDecay, 6.0f }, { pBDamp, 65 }, { pBBass, 65 }, { pBPre, 40 }, { pMorph, 100 }, { pTravel, 2 }, { pDoor, 100 } } },
             { "Cellar Stairs",    { { pSize, 20 }, { pDecay, 0.9f }, { pDamp, 60 }, { pBSize, 75 }, { pBDecay, 7.0f }, { pBDamp, 55 }, { pBDiff, 30 }, { pBEarly, 85 }, { pBBass, 62 }, { pMorph, 100 }, { pTravel, 6 }, { pDoor, 50 } } },
             { "Cave Mouth",       { { pSize, 85 }, { pDecay, 6.0f }, { pDamp, 60 }, { pDiff, 40 }, { pBSize, 40 }, { pBDecay, 1.4f }, { pBDamp, 25 }, { pBPre, 6 }, { pBDiff, 80 }, { pMorph, 100 }, { pTravel, 5 }, { pDoor, 40 } } },
+            { "Cathedral to Street", { { pSize, 95 }, { pDecay, 9.0f }, { pDamp, 50 }, { pBSize, 30 }, { pBDecay, 1.0f }, { pBDamp, 70 }, { pBPlace, 40 }, { pMorph, 100 }, { pTravel, 6 }, { pDoor, 60 } } },
+            { "Closet Door",         { { pSize, 10 }, { pDecay, 0.4f }, { pDamp, 70 }, { pBSize, 60 }, { pBDecay, 2.5f }, { pBDamp, 40 }, { pMorph, 100 }, { pTravel, 2 }, { pDoor, 100 } } },
+            { "Into the Sewer",      { { pSize, 40 }, { pDecay, 1.5f }, { pDamp, 45 }, { pBSize, 70 }, { pBDecay, 8.0f }, { pBDamp, 80 }, { pBBass, 70 }, { pBDiff, 90 }, { pMorph, 100 }, { pTravel, 5 }, { pDoor, 45 } } },
+            { "Hall to Hallway",     { { pSize, 80 }, { pDecay, 4.0f }, { pDamp, 40 }, { pBSize, 15 }, { pBDecay, 0.8f }, { pBDamp, 55 }, { pBEarly, 80 }, { pMorph, 100 }, { pTravel, 3 }, { pDoor, 30 } } },
         };
         return p;
     }
