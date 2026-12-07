@@ -268,17 +268,60 @@
    ]
   },
   {
-   "title": "New in 2.2.0",
-   "bullets": [
-    "**Surround:** Vessel now works on 5.1 and 7.1 tracks. It used to fold every channel to a left and right pair and leave the others silent.",
-    "**The liquid shows what it does:** the 0 dB line, the added and removed gain, the zone dividers with their dB, the squash lid and the foam (2.1.1). Display only: the sound is unchanged.",
-    "**2.1.0:** Push (0 to +30 dB into the zones and the ceiling) on the Finish card, Clip in the gear, a steeper Tone and four new presets."
-   ]
-  },
-  {
    "title": "Presets",
    "paras": [
     "**37 presets** ship with Vessel."
+   ],
+   "bullets": [
+    "Vessel",
+    "Tame: Even Out",
+    "Tame: Spikes Only",
+    "Tame: Harsh Highs",
+    "Emphasize: Presence",
+    "Emphasize: Air",
+    "Glue: Light",
+    "Glue: Thick",
+    "Level: Even It Out",
+    "Punch: Sharper Hits",
+    "Punch: Softer Hits",
+    "Tails: Longer",
+    "Tails: Tighter",
+    "Clean: Remove Noise",
+    "Loud: Safe",
+    "Loud: Slam",
+    "Warm: Tape",
+    "Grit: Overdrive",
+    "Big: Nice",
+    "Big: Push",
+    "Big: Stress",
+    "Big: Lows",
+    "Big: Mids",
+    "Big: Highs",
+    "Big: Quiet Floor",
+    "Big: Small Sound Bigger",
+    "Zones: Kick Thump, Snare Snap",
+    "Loud: Wall",
+    "Loud: Clipped Hit",
+    "Morph: Breathing EQ",
+    "Morph: Chasing Peaks",
+    "Zones: Long Low, Dry Top",
+    "Take Away",
+    "Give Life",
+    "Storm: Rolling",
+    "Storm: Whiplash",
+    "Voice: Telephone"
+   ]
+  },
+  {
+   "title": "New in 2.2.0",
+   "bullets": [
+    "**Storm** now adds as well as removes: a rising tide everywhere and a pour into whatever stands out."
+   ]
+  },
+  {
+   "title": "Presets and version 2.2.0",
+   "paras": [
+    "**37 presets** ship with Vessel 2.2.0."
    ],
    "bullets": [
     "Vessel",
