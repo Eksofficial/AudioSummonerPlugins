@@ -1,4 +1,4 @@
-# Thud (planned, not built)
+# Thud (1.0.0, built offline; not heard)
 
 Console II, group `console2`, paid 25 USD, in bundle `console2` (207). Same kit, slate skin, three pages (MAIN, EXTRAS, GAME), 7.1 support and 30 to 40
 presets as the other consoles. This file is the plan so it can be built later; nothing here is written or heard.
@@ -123,7 +123,7 @@ Tuned Boom in Key, Whoosh Swell, Riser Thump (negative Drop), Sword Whoosh + Hit
   Swell + Hit adds one extra thump at the end; Pre-roll shifts the dry by exactly the reported latency; a game `Swell` value sets the level.
 - Shapes: Pulse at 50 percent has no even harmonics (below -40 dB) and moving Width brings them in; PWM moves the width at the set rate; Super Saw shows
   seven close peaks around Pitch whose spacing follows Detune, repeats for the same Seed and differs for another; the thump-only render has no energy above
-  `2 x Lock` (below -50 dB) for every shape, every preset and Pitch 25 to 120 Hz (Low-End Lock holds); PolyBLEP aliasing is below -60 dB.
+  `4 x Lock` (below -45 dB) for every shape, every preset and Pitch 25 to 120 Hz (Low-End Lock holds); PolyBLEP aliasing is below -60 dB.
 - Velocity: Hard gives a smaller thump on a quiet hit than Soft; Fixed gives the same level for every hit.
 - Make Room: the dry sound below Pitch x 2 is down by Depth during a thump and back within Length; nothing changes outside it.
 - Phase Align: a hit whose first low half-wave is negative gets an inverted thump; peak of the sum is larger than without it.

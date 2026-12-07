@@ -12,7 +12,7 @@ left out and reported), for the bundle download. Keep BUNDLES in step with SkLic
 """
 BUNDLES = {
  'Console': ['Temper', 'Prism', 'Vane', 'Chantry', 'Reckoner', 'Nimbus', 'Anvil'],
- 'Console2': ['Warden', 'Vault', 'Fray'],
+ 'Console2': ['Warden', 'Vault', 'Fray', 'Thud'],
 }
 import os, sys, re, json, glob, zipfile
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

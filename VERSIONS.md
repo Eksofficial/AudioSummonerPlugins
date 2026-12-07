@@ -97,6 +97,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.0.0 |
 | | | Fray | 1.0.0 |
 | | | Vault | 1.0.0 |
+| | | Thud | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.0 | Behemoth | 1.11.0 |
@@ -109,6 +110,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Thud 1.0.0 (2026-12-07; group `console2`, paid 25 USD, licence product 64; engine tested offline on synthetic sound (`tests/t_thd.cpp`, 39 checks, plus every preset); the window compiled with JUCE 8.0.6 and drawn on Linux (all three pages), no layout faults; not built for a DAW, not heard; every setting is a first guess)
+
+- A low-end designer (`docs/THUD.md`). A detector (fast over slow band envelope, look-ahead, Retrigger) finds each hit and plays a made thump: Pitch, Drop (signed sweep), Attack (soft, for whooshes), Length, Weight macro, Velocity (Soft / Linear / Hard / Fixed), shapes Sine, Triangle, Soft Square, Pulse (width and PWM) and Super Saw (Detune, Spread), always held below Low-End Lock x Pitch (measured: every shape under -45 dB above 4 x Lock) with a 25 Hz high-pass; Click and Air are the only parts above the low end and start off. Modes Hit, Swell (the thump rises with a whoosh) and Swell + Hit. Make Room turns the sound's own lows down while a thump plays (60 Hz measured down 7 dB at 12 dB with a 300 ms thump), Snap to Key, Small Speaker, Humanize with a Seed, Phase Align, Pre-roll, Route (Front, Centre, All Round, LFE Only), LFE Send, Listen, a bass-safe true-peak limiter. Dry passes bit for bit at Mix 0 and Make Room 0. Takes mono through 7.1. 41 presets. GAME page: Distance, Swell, FIRE / FIRE HARD / WHOOSH TEST, a scrolling detector, hit pad, Weight ladder, thump preview, combo trace and 7.1 meters. Summoner Link on. Added to bundle `console2` (207). To do: a build and a key, the site price, then audition on footsteps, doors, punches, a kick and whooshes and tune from notes.
 
 ### Vault 1.0.0 (2026-12-07; group `console2`, paid 25 USD, licence product 62; engine tested offline on synthetic sound (`tests/t_vlt.cpp`, 21 checks, plus every preset); the window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard; every setting is a first guess)
 - A reverb of 16 feedback delay lines (Hadamard mix, wobbling reads, four-band decay) (docs: `docs/CONSOLE2.md`). Size (moveable while playing: the tail bends), Decay (measured T60 within 12 % of the dial), Pre-delay, Diffusion, Damping, Bass Decay (the decay is four bands: Decay, Bass Decay and Damping draw it, shown on the screen), Modulation (+ Mod Rate), Early (8 reflections spread round the speakers), Place (distance: quieter dry, fewer reflections, later and duller tail), Width, Mix (both full at the middle), Output. Different from a plain reverb: **Room Seed** (the delay lengths, patterns and reflection times: another number is another room, the same number the same room), **Bloom** (the tail swells in), **Cut Length** (a gated tail), **Freeze** (holds the tail, stops new sound), **Shimmer** (a pitch-shifted copy fed back: octave up, fifth up or octave down), **Duck**, Low Cut and High Cut on the wet only, Wet Only. Takes mono through 7.1: every speaker has its own decorrelated tail (L/R correlation -0.10 on a mono source), width on each pair, the LFE passes dry unless asked. No latency. 23 presets. Summoner Link on. Known: Shimmer is a granular shifter, so a pure tone warbles (a noisy source is smoother); Freeze loses about 4 dB in 6 s (the interpolated reads soften it); not done: a tail render / reverse swell.

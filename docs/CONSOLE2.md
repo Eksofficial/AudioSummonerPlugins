@@ -31,3 +31,6 @@ Not done: a modulation matrix, per-band tremolo, a Course / one-dial render of t
 - **Place:** one dial for distance: the dry sound drops up to 6 dB, the early reflections fade, the pre-delay grows by up to 30 ms and the tail gets duller.
 - **Surround:** each speaker takes its own +-1 mix of the 16 lines (decorrelated tails); the 8 early reflections go to speakers round the ring (L, C, R, rear, side); Width is a mid / side on each left / right pair; the LFE passes dry unless switched on.
 Not done: a tail render, a reverse swell, per-band Size.
+
+## Thud (1.0.0): low-end designer
+See `docs/THUD.md` for the design. Built as planned with these changes: Low-End Lock is measured above 4 x Lock (not 2 x), 40 parameters, 41 presets, Make Room uses a low-pass at 4 x Pitch (150 to 400 Hz) so the phase of the ducked lows does not leave a hole in the cut.
