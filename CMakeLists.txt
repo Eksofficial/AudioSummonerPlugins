@@ -86,6 +86,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/console/Reckoner/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/console/Nimbus/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/console/Anvil/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/console2/Warden/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/console2/Fray/plugin.cmake)
 
 # Alternative (Conflux, Vessel, Exorcist, Herald, Masquerade, Coven, Aether, Revenant, Slumber, Canopy, Atlas, Cataclysm, Orbit, Gallows, Delve, Conflagration, Puppeteer)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Conflux/plugin.cmake)

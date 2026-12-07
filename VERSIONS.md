@@ -95,6 +95,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Nimbus | 1.3.0 |
 | | | Anvil | 1.1.0 |
 | | | Warden | 1.0.0 |
+| | | Fray | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.0 | Behemoth | 1.11.0 |
@@ -107,6 +108,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Fray 1.0.0 (2026-12-07; group `console2`, paid 25 USD, licence product 63; engine tested offline on synthetic sound (`tests/t_fry.cpp`, 58 checks); the window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard; every curve and setting is a first guess)
+- Distortion, saturation and tremolo in one chain (docs: `docs/CONSOLE2.md`). 24 drive modes (Tape, Tube, Triode, Pentode, Transformer, two Diodes, Hard and Soft Clip, Sine and Triangle Fold, Half and Full Rectify, Rails, Fuzz, Octave Fuzz, Sine Shaper, Chebyshev 2 and 3, Harmonic Stack, Bit Crush, Sample Reduce, Dead Zone, Staircase), 1 or 3 bands (own mode and drive each, Linkwitz-Riley crossovers), level kept about even, 2x oversampling, Bias, Tone, Mix, Output, Delta Listen. 13 tremolo modes (Sine, Triangle, Square, Saws, Opto, Harmonic, Stutter Gate, Random Steps, Smooth Random, Ducker, Engine, Power Fail), free or synced to the tempo, Shape, Depth, order before or after the drive; Tremolo to Drive and Follow move the drive; Damage (more drive plus random dropouts) and Seed (the same pattern every time). Spread turns the tremolo out of step from speaker to speaker (stereo, and round a 5.1 / 7.1 room). Takes mono through 7.1, no latency, the LFE untouched unless asked. 28 presets (Init and 27). Summoner Link on.
 
 ### Warden 1.0.0 (2026-12-07; group `console2`, paid 25 USD, licence product 61; engine tested offline on synthetic sound (`tests/t_wdn.cpp`, 30 checks); the window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard; every setting is a first guess)
 - A gate / expander, a de-esser and a look-ahead true-peak limiter in one chain (docs: `docs/CONSOLE2.md`). Gate: sidechain high-pass and low-pass, threshold with hysteresis and hold, Gate or Expander, a 2 ms look-ahead. De-esser: Split Band, Wide Band or Clicks, Listen, Find the S. Limiter: 3 ms look-ahead, true peak, Auto Release, Clean / Soft / Warm, Link, Input, Safe Export (ceiling at most -1 dB); a report of the highest peak, the most taken off and the loudness. 5 ms latency (reported). Takes mono through 7.1: the limiter links all channels (Link), the gate and de-esser follow the loudest channel and leave the LFE alone unless asked. 14 presets. Summoner Link on. New group `console2` (`Console II`), bundle key `console2` (207) for Warden, Vault and Fray. Not done: a folder batch pass, game loudness targets beyond Safe Export.

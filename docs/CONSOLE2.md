@@ -14,3 +14,12 @@ The chain runs gate, de-esser, then limiter. The sound is delayed 5 ms (2 for th
 - **Report:** the highest peak, the most the limiter took off, the momentary loudness, where the de-esser listens. RESET REPORT clears it.
 - **Surround:** mono, stereo, 5.1 and 7.1; the LFE is left alone by the gate and de-esser unless switched on, always counted by the limiter.
 Not done: a batch pass over a folder, loudness targets beyond Safe Export.
+
+## Fray (1.0.0): distortion, saturation, tremolo
+- **Drive:** 24 modes. Warm: Tape, Tube, Triode, Pentode, Transformer. Hard: Soft and Hard Diode, Hard and Soft Clip, Rails. Wave shapers: Sine Fold, Triangle Fold, Sine Shaper. Octaves and harmonics: Half and Full Rectify, Octave Fuzz, Chebyshev 2 (even), Chebyshev 3 (odd), Harmonic Stack. Fuzz. Digital: Bit Crush, Sample Reduce (neither is oversampled), Dead Zone, Staircase.
+  1 Band drives the whole sound with the Low mode; 3 Bands splits at two crossovers (page 2), each band its own mode and drive, so the bass can stay clean. A level-match number (measured when a setting changes) keeps the loudness about even. 2x oversampling (8th-order filters) on by default.
+- **Tremolo:** Sine, Triangle, Square, Saw Up / Down, Opto (fast attack, slow fade), Harmonic (lows and highs swing against each other), Stutter Gate, Random Steps, Smooth Random, Ducker (the sound ducks after its own loud hits), Engine, Power Fail (a wobble that slows and dies, over and over). Rate or Sync (note value, locked to the host position), Depth, Shape (wave skew, or the on-width for Square and Stutter). Order: Drive then Tremolo, or Tremolo then Drive.
+- **Tremolo to Drive / Follow / Bias:** the tremolo or the sound's own level move the drive; Bias pushes the wave off centre for even harmonics (DC removed).
+- **Damage and Seed:** Damage adds drive to every band and random dropouts (2 to 40 ms dips, more often as it rises). Random modes and dropouts are functions of the Seed: same seed, same pattern.
+- **Surround:** every channel is driven alone. Spread offsets the tremolo phase per speaker: stereo, the right lags the left; 5.1 / 7.1, it travels L, C, R, rear, side (360 = one turn). LFE untouched unless switched on. No latency.
+Not done: a modulation matrix, per-band tremolo, a Course / one-dial render of the whole journey from clean to broken.
