@@ -107,6 +107,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Old bundles removed (2026-12-07; licence rules and tools only; no plugin version changed; NOT built)
+- Gone from `SkLicense.h`, `tools/keygen.py`, `keygen_all.py` and `package-release.py`: the six-pack (200), Voice (201), Space (202), Creatures (203), Sound design (204) and Game Audio Extras (205). Keys of those types no longer unlock anything (sales are on Cloudflare R2 and the site repo now, not Payhip). What stays: single-plugin keys, `console` (206, the seven Console plugins) and `everything` (255). The "Bundles (2026-11-17)" entry below is history only.
+
+
 ### The Console group and its bundle (2026-12-07; folders, workflow and licence rules only; no plugin version changed; NOT built)
 - Temper, Prism, Vane, Chantry, Reckoner, Nimbus and Anvil (the seven paid slate consoles, 25 USD each) moved from `plugins/cantrips3/` to `plugins/console/`. Paths in `CMakeLists.txt`, `docs/CANTRIPS.md` and the test recipes follow; everything else finds plugins by glob, so build sets and `Build All` are unchanged. They have their own workflow, `Build Console` (`build-console.yml`), and are out of `Build Cantrips III`.
 - New bundle key `console` (product 206, `bundleConsole` in `SkLicense.h`, `tools/keygen.py`; `keygen_all.py` makes it with the rest): unlocks those seven. Temper stays in `sounddesign` too. `tools/package-release.py --bundles` writes `Bundle-Console-Windows.zip`. Set the price and the Payhip product yourself; no keys were made. Older entries below still show the old paths.

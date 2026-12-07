@@ -10,7 +10,7 @@ same folder and:  pip install cryptography
 It never overwrites a file that exists, so running it twice is harmless. For a
 second batch of keys later, give a new first serial (the script prints the next one).
 
-Products made: every paid plugin, the themed bundles and Everything. Not made:
+Products made: every paid plugin, the Console bundle and Everything. Not made:
 the retired plugins, Warband and Siegecraft (not priced yet); add their names to
 EXTRA below if you want them.
 KEEP THE PRIVATE KEY FILE SECRET: do not put it in the repo or upload it.
@@ -19,7 +19,7 @@ import os, sys
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 import keygen
 
-SKIP = {'warband', 'siegecraft', 'haunt', 'incant', 'weathercaller', 'hearth', 'bundle'}   # retired, unpriced, or the old six-pack
+SKIP = {'warband', 'siegecraft', 'haunt', 'incant', 'weathercaller', 'hearth'}   # retired or unpriced
 EXTRA = []   # e.g. ['warband', 'siegecraft']
 
 def main():
