@@ -24,7 +24,9 @@ namespace sk::slate
         g.fillEllipse (p.x - radius, p.y - radius, radius * 2.0f, radius * 2.0f);
     }
 
-    inline juce::Font font (float h) { return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h * 0.92f, juce::Font::bold)); }   // the title's face, everywhere
+    // opt-in: a plugin may set fontHook to give its window another face (Prism's dark skin sets a serif); null leaves the monospaced title face
+    inline juce::Font (*fontHook) (float) = nullptr;
+    inline juce::Font font (float h) { if (fontHook != nullptr) return fontHook (h); return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h * 0.92f, juce::Font::bold)); }   // the title's face, everywhere
 
     // four gilt L-brackets with a diamond on each side, like the Rite windows
     inline void corners (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, float len, float th)

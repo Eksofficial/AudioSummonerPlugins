@@ -9,24 +9,15 @@ namespace pcon
     static void cream (juce::Graphics& g, juce::Rectangle<float> r, float rad = 10.0f)
     {
         if (darkSkin) { sk::slate::panel (g, r, rad); return; }
-        g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (r.translated (0.0f, 3.0f), rad);
-        g.setGradientFill (juce::ColourGradient (kCreamHi, r.getX(), r.getY(), kCreamLo, r.getX(), r.getBottom(), false));
-        g.fillRoundedRectangle (r, rad);
-        g.setColour (kCream); g.fillRoundedRectangle (r.reduced (1.5f), rad - 1.0f);
-        g.setColour (kCreamHi.withAlpha (0.8f)); g.drawRoundedRectangle (r.reduced (0.5f), rad, 1.0f);
-        for (auto p : { juce::Point<float> (r.getX() + 8, r.getY() + 8), { r.getRight() - 8, r.getY() + 8 }, { r.getX() + 8, r.getBottom() - 8 }, { r.getRight() - 8, r.getBottom() - 8 } })
-        {
-            g.setColour (kCreamLo); g.fillEllipse (p.x - 2.5f, p.y - 2.5f, 5.0f, 5.0f);
-            g.setColour (kInkDim); g.drawLine (p.x - 1.5f, p.y + 1.0f, p.x + 1.5f, p.y - 1.0f, 0.8f);
-        }
+        (void) rad;                                                  // the light skin: a flat bone panel with a hairline, nothing in the corners
+        g.setColour (kCream); g.fillRoundedRectangle (r, 2.0f);
+        g.setColour (kCreamLo); g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
     }
     static void well (juce::Graphics& g, juce::Rectangle<float> r)
     {
         if (darkSkin) { sk::slate::inset (g, r); return; }
-        g.setColour (juce::Colours::black.withAlpha (0.3f)); g.fillRoundedRectangle (r.translated (0.0f, 2.0f), 9.0f);
-        g.setGradientFill (juce::ColourGradient (kWell.darker (0.25f), r.getX(), r.getY(), kWell.brighter (0.08f), r.getX(), r.getBottom(), false));
-        g.fillRoundedRectangle (r, 9.0f);
-        g.setColour (kWell.brighter (0.3f).withAlpha (0.6f)); g.drawRoundedRectangle (r.reduced (0.5f), 9.0f, 1.0f);
+        g.setColour (kWell); g.fillRoundedRectangle (r, 2.0f);
+        g.setColour (kCreamLo); g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
     }
     static void caption (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Colour c = kInkDim, juce::Justification j = juce::Justification::centredLeft)
     {
@@ -41,27 +32,27 @@ namespace pcon
         {
             const float ph = 15.0f;
             const juce::Rectangle<float> pill (b.getX() + 1.0f, b.getBottom() - ph - 1.0f, b.getWidth() - 2.0f, ph);
-            const juce::Colour onC = darkSkin ? sk::slate::emberHi : lit, offC = darkSkin ? sk::slate::line : kCreamLo.darker (0.35f);
+            const juce::Colour onC = darkSkin ? sk::slate::emberHi : kAccent, offC = darkSkin ? sk::slate::line : kCreamLo;
             g.setColour (darkSkin ? (on ? sk::slate::ink : sk::slate::dim) : kInk); g.setFont (mono (9.5f));
             g.drawText (text, juce::Rectangle<float> (b.getX(), b.getY(), b.getWidth(), 10.0f), juce::Justification::centred, false);
             if (on) { sk::slate::halo (g, pill.getCentre(), 16.0f, onC, 0.35f); }
-            g.setColour (on ? onC : offC); g.fillRoundedRectangle (pill, ph * 0.5f);
-            g.setColour (juce::Colours::black.withAlpha (0.35f)); g.drawRoundedRectangle (pill, ph * 0.5f, 1.0f);
+            const float pr = darkSkin ? ph * 0.5f : 2.0f;
+            g.setColour (on ? onC : offC); g.fillRoundedRectangle (pill, pr);
+            g.setColour (juce::Colours::black.withAlpha (darkSkin ? 0.35f : 0.18f)); g.drawRoundedRectangle (pill, pr, 1.0f);
             const float kr = ph - 4.0f, kx = on ? pill.getRight() - kr - 2.0f : pill.getX() + 2.0f;
-            g.setColour (over ? juce::Colour (0xfff4f4f0) : juce::Colour (0xffd9dad4)); g.fillEllipse (kx, pill.getY() + 2.0f, kr, kr);
-            g.setFont (mono (7.5f)); g.setColour (on ? (darkSkin ? sk::slate::bg : kInk) : (darkSkin ? sk::slate::dim : kInk));
+            g.setColour (over ? juce::Colour (0xfff4f4f0) : juce::Colour (0xffd9dad4));
+            if (darkSkin) g.fillEllipse (kx, pill.getY() + 2.0f, kr, kr); else g.fillRect (kx, pill.getY() + 2.0f, kr, kr);
+            g.setFont (mono (7.5f)); g.setColour (on ? (darkSkin ? sk::slate::bg : kCream) : (darkSkin ? sk::slate::dim : kInk));
             g.drawText (on ? "ON" : "OFF", on ? pill.withTrimmedRight (kr + 2.0f) : pill.withTrimmedLeft (kr + 3.0f), juce::Justification::centred, false);
             return;
         }
         if (darkSkin) { sk::slate::key (g, b, text, font, on, over, down, lit == kLit ? sk::slate::emberHi : lit); return; }
-        g.setColour (kCreamLo.darker (0.35f)); g.fillRoundedRectangle (b, 5.0f);
-        const auto face = b.withTrimmedBottom (down ? 1.0f : 4.0f).withTrimmedTop (down ? 3.0f : 0.0f);
-        if (on) { g.setColour (lit.withAlpha (0.28f)); g.fillRoundedRectangle (b.expanded (1.0f), 6.0f); }
-        const juce::Colour top = on ? lit.brighter (0.35f) : (over ? kCreamHi.brighter (0.1f) : kCreamHi), bot = on ? lit : kCream;
-        g.setGradientFill (juce::ColourGradient (top, face.getX(), face.getY(), bot, face.getX(), face.getBottom(), false));
-        g.fillRoundedRectangle (face, 4.5f);
-        g.setColour (juce::Colours::black.withAlpha (0.18f)); g.drawRoundedRectangle (face, 4.5f, 1.0f);
-        g.setColour (on ? lit.darker (0.9f) : kInk);
+        const auto face = b.withTrimmedTop (down ? 1.0f : 0.0f);                        // the light skin: a flat key with a hairline; lit, it takes the accent
+        const juce::Colour ac = lit == kLit ? kAccent : lit.darker (0.35f);
+        if (on) { g.setColour (ac.withAlpha (0.16f)); g.fillRoundedRectangle (face, 2.0f); }
+        else if (over) { g.setColour (kInk.withAlpha (0.06f)); g.fillRoundedRectangle (face, 2.0f); }
+        g.setColour (on ? ac : (over ? kInkDim : kCreamLo)); g.drawRoundedRectangle (face.reduced (0.5f), 2.0f, 1.0f);
+        g.setColour (on ? ac : kInk);
         g.setFont (mono (font));
         g.drawText (text, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
     }
@@ -124,30 +115,21 @@ namespace pcon
         if (darkSkin) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
         else
         {
-        g.setColour (kTick);
-        for (float t : { 0.0f, 0.5f, 1.0f })
-        {
-            const auto d = dir (t);
-            g.drawLine (cx + d.x * R * 0.84f, cy + d.y * R * 0.84f, cx + d.x * R * 1.04f, cy + d.y * R * 1.04f, 2.2f);
-        }
-        g.setColour (kRing); g.drawEllipse (cx - ringR, cy - ringR, ringR * 2.0f, ringR * 2.0f, ringW);
+        const float eR = R * 0.84f;                                                       // the light skin: an engraved ring, a flat centre, a thin pointer
+        juce::Path track; track.addCentredArc (cx, cy, eR, eR, 0.0f, juce::degreesToRadians (-135.0f), juce::degreesToRadians (135.0f), true);
+        g.setColour (kCreamLo); g.strokePath (track, juce::PathStrokeType (2.2f));
+        for (int i = 0; i <= 12; ++i) { const auto d = dir ((float) i / 12.0f); g.drawLine (cx + d.x * R * 0.96f, cy + d.y * R * 0.96f, cx + d.x * R * 1.06f, cy + d.y * R * 1.06f, 1.0f); }
         if (n > 0.002f)
         {
             juce::Path arc;
-            arc.addCentredArc (cx, cy, ringR, ringR, 0.0f, juce::degreesToRadians (-135.0f), juce::degreesToRadians (-135.0f + 270.0f * n), true);
-            g.setColour (col (0xff5aa9ee)); g.strokePath (arc, juce::PathStrokeType (ringW * 0.8f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+            arc.addCentredArc (cx, cy, eR, eR, 0.0f, juce::degreesToRadians (-135.0f), juce::degreesToRadians (-135.0f + 270.0f * n), true);
+            g.setColour (kAccent); g.strokePath (arc, juce::PathStrokeType (3.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
-        for (int i = 4; i >= 1; --i)
-        {
-            const float e = (float) i * 1.6f;
-            g.setColour (juce::Colours::black.withAlpha (0.06f)); g.fillEllipse (cx - capR - e, cy - capR - e + 3.0f, (capR + e) * 2.0f, (capR + e) * 2.0f);
-        }
-        g.setGradientFill (juce::ColourGradient (col (0xfff6f9fd), cx - capR * 0.5f, cy - capR, col (0xffc3cfdf), cx + capR * 0.5f, cy + capR, false));
-        g.fillEllipse (cx - capR, cy - capR, capR * 2.0f, capR * 2.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.8f)); g.drawEllipse (cx - capR + 0.5f, cy - capR + 0.5f, capR * 2.0f - 1.0f, capR * 2.0f - 1.0f, 1.0f);
+        const float cr = R * 0.56f;
+        g.setColour (kWell); g.fillEllipse (cx - cr, cy - cr, cr * 2.0f, cr * 2.0f);
+        g.setColour (kCreamLo); g.drawEllipse (cx - cr + 0.5f, cy - cr + 0.5f, cr * 2.0f - 1.0f, cr * 2.0f - 1.0f, 1.2f);
         const auto d = dir (n);
-        g.setColour (col (0xff4a5668));
-        g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f, 3.0f);
+        g.setColour (kInk); g.drawLine (cx + d.x * cr * 0.30f, cy + d.y * cr * 0.30f, cx + d.x * cr * 0.84f, cy + d.y * cr * 0.84f, 2.2f);
         }
 
         if (linkOff != 0.0f) sk::ui::drawLinkArc (g, cx, cy, R + 1.0f, n, linkOff);   // Summoner Link: how far Puppeteer moves it
@@ -175,7 +157,7 @@ namespace pcon
     void Screen::paint (juce::Graphics& g)
     {
         const auto b = getLocalBounds().toFloat();
-        const float rad = juce::jmin (11.0f, b.getHeight() * 0.35f);
+        const float rad = darkSkin ? juce::jmin (11.0f, b.getHeight() * 0.35f) : 3.0f;
         g.setColour (darkSkin ? sk::slate::line : col (0xff090c10)); g.fillRoundedRectangle (b, rad);
         const auto in = b.reduced (1.5f);
         g.setColour (kScreen); g.fillRoundedRectangle (in, rad - 1.5f);
@@ -185,16 +167,6 @@ namespace pcon
             g.reduceClipRegion (clip);
             if (darkSkin) sk::slate::crtScreen (g, in, kScreen, this, [&] (juce::Graphics& gg) { if (draw) draw (gg, in); });
             else if (draw) draw (g, in);
-            if (! darkSkin)
-            {
-            g.setColour (juce::Colours::black.withAlpha (0.16f));
-            for (float y = in.getY() + 1.0f; y < in.getBottom(); y += 3.0f) g.fillRect (in.getX(), y, in.getWidth(), 1.0f);
-            g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, in.getCentreX(), in.getCentreY(),
-                                                     juce::Colours::black.withAlpha (0.45f), in.getX(), in.getY(), true));
-            g.fillRect (in);
-            g.setColour (juce::Colours::white.withAlpha (0.025f));
-            g.fillRoundedRectangle (in.reduced (3.0f).withHeight (in.getHeight() * 0.35f), rad * 0.6f);
-            }
         }
     }
 }
@@ -538,8 +510,7 @@ void PrismConsole::paint (juce::Graphics& g)
     }
     else
     {
-        g.setGradientFill (juce::ColourGradient (kBack.brighter (0.08f), b.getCentreX(), 0.0f, kBack.darker (0.4f), b.getCentreX(), b.getBottom(), false));
-        g.fillRect (b);
+        g.setColour (kBack); g.fillRect (b);
         panels (g);
     }
     if (page == 1) { for (const auto& c : extraCaps) caption (g, c.t, c.r, kInk); }
@@ -550,7 +521,7 @@ void PrismConsole::paint (juce::Graphics& g)
     caption (g, "THE DELAY . LINE " + juce::String (sel + 1), { 466, 367, 260, 14 }, kInk);
     caption (g, "THE ECHO EFFECTS . LINE " + juce::String (sel + 1) + "  (ONLY ON THE ECHOES)", { 34, 367, 380, 14 }, kInk);
     }
-    grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
+    grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), darkSkin ? col (0xff8a8272) : kInkDim, juce::Justification::centred);
 }
 
 //==============================================================================
@@ -600,6 +571,17 @@ void PrismConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
         if (i == 0) hex.startNewSubPath (p); else hex.lineTo (p);
     }
     hex.closeSubPath();
+    if (! darkSkin)                                                    // the light skin: a prism and its split light, the mode number small beside it
+    {
+        const float h = 24.0f;
+        juce::Path tri; tri.addTriangle (c.x, c.y - h, c.x + h * 0.9f, c.y + h * 0.62f, c.x - h * 0.9f, c.y + h * 0.62f);
+        g.setColour (kText); g.strokePath (tri, juce::PathStrokeType (1.8f, juce::PathStrokeType::mitered));
+        g.drawLine (r.getX() + 8.0f, c.y + 2.0f, c.x - h * 0.42f, c.y + 1.0f, 1.4f);
+        const juce::Colour rays[3] = { juce::Colour (0xffe08a8a), juce::Colour (0xffe5c56f), juce::Colour (0xff8fb3e8) };
+        for (int i = 0; i < 3; ++i) { g.setColour (rays[i]); g.drawLine (c.x + h * 0.40f, c.y + (float) (i - 1) * 3.0f, r.getRight() - 8.0f, c.y + (float) (i - 1) * 12.0f, 1.4f); }
+        g.setColour (kTextDim); g.setFont (mono (10.0f)); g.drawText (juce::String (md + 1).paddedLeft ('0', 2), juce::Rectangle<float> (r.getRight() - 30.0f, r.getY() + 4.0f, 26.0f, 14.0f), juce::Justification::centredRight, false);
+        return;
+    }
     g.setColour (kText); g.strokePath (hex, juce::PathStrokeType (2.0f, juce::PathStrokeType::mitered));
     g.setFont (mono (20.0f)); g.drawText (juce::String (md + 1).paddedLeft ('0', 2), juce::Rectangle<float> (c.x - 30.0f, c.y - 14.0f, 60.0f, 28.0f), juce::Justification::centred, false);
     if (darkSkin)                                                      // an eye over the number: shut while it is quiet, open while it works; it looks away from the mouse

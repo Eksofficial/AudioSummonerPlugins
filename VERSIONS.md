@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.1 |
-| | | Prism | 2.9.1 |
+| | | Prism | 2.10.0 |
 | | | Vane | 1.5.1 |
 | | | Chantry | 1.8.1 |
 | | | Reckoner | 1.7.1 |
@@ -106,6 +106,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Prism 2.10.0: a calmer light skin, a serif for the dark one (2026-12-07)
+- Light skin: bone panels and ink instead of cream plastic, flat outlined keys that light in the accent blue, engraved dials (a thin ring, an accent arc, a flat centre, a pointer), flat switches, no screws, flat screens without scanlines, and a prism with split light in place of the hexagon (the mode number sits small in its corner). It keeps the monospaced type.
+- Dark (slate) skin: unchanged except the type, which is now the kit's serif (IM Fell small caps and Spectral). `sk::slate::fontHook` (SkSlate.h) is an opt-in hook for it; no other plugin sets it.
+- Drawn on Linux in the light skin only (0 layout notes); the dark skin's serif was not drawn. Not heard. Temper, Vane, Chantry, Reckoner, Nimbus and Anvil are unchanged.
 
 ### Summoner Link rings on the console dials: Temper 2.11.1, Prism 2.9.1, Vane 1.5.1, Chantry 1.8.1, Reckoner 1.7.1, Nimbus 1.2.1, Anvil 1.0.2 (2026-12-02)
 - A dial that Puppeteer is moving now shows a mint arc round it from its setting to where Puppeteer takes it, with a dot at the end (the same idea as the kit knobs and sliders, `sk::ui::drawLinkArc` in `SkUI.h`; the dial itself still shows the setting, not the modulated value). Only on a linked plugin, nothing drawn at 0. Checked on Linux by forcing an offset (Reckoner); the live offset from Puppeteer was not run.
