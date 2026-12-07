@@ -323,12 +323,104 @@ sk::con::Key* ChantryConsole::cycleKey (int param, juce::Rectangle<int> b)
 void ChantryConsole::tick()
 {
     if (typed.copyView (view)) haveView = true;
+    { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
+    if (haveView) { for (auto* v : { &trCrowd, &trMenace, &trOut }) if (v->size() >= 240) v->erase (v->begin()); trCrowd.push_back (view.crowdN); trMenace.push_back (view.menace); trOut.push_back (view.crowdOut); }
+    if (getPage() == 2) repaint();
     for (auto& c : cycles)
     {
         const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));
         const juce::String t = juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String();
         if (c.first->text != t) { c.first->text = t; c.first->repaint(); }
     }
+}
+
+//==============================================================================
+// page 3 (GAME): the crowd and the menace
+namespace
+{
+    const juce::Colour kFriendly (0xff7fe0c0), kMenace (0xffff6a5a);
+}
+
+void ChantryConsole::drawCrowd (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "THE CROWD ROUND YOU");
+    const float t = now(), men = haveView ? view.menace : 0.0f;
+    const auto col = kFriendly.interpolatedWith (kMenace, men);
+    const juce::Point<float> c (r.getCentreX(), r.getCentreY() + 8.0f); const float R = std::min (r.getWidth() * 0.5f - 24.0f, r.getHeight() * 0.5f - 22.0f);
+    g.setColour (kTextDim.withAlpha (0.22f));
+    for (float f : { 0.4f, 0.7f, 1.0f }) g.drawEllipse (c.x - R * f, c.y - R * f, R * 2 * f, R * 2 * f, 1.0f);
+    g.drawLine (c.x, c.y - R - 6, c.x, c.y + R + 6, 1.0f); g.drawLine (c.x - R - 6, c.y, c.x + R + 6, c.y, 1.0f);
+    const float cn = haveView ? view.crowdN : 0.0f;
+    for (int q = 0; q < 16; ++q)
+    {
+        const float on = juce::jlimit (0.0f, 1.0f, cn - (float) q), lv = haveView ? view.crowdLvl[(size_t) q] : 0.0f, ang = haveView ? view.crowdAng[(size_t) q] : 0.0f;
+        const float rad = R * (0.62f + 0.3f * std::fmod ((float) q * 0.37f, 1.0f));
+        const float tr = men * 3.5f;                                                                 // they shake as the menace rises
+        const float a = juce::degreesToRadians (ang);
+        const juce::Point<float> p (c.x + std::sin (a) * rad + tr * std::sin (t * 23.0f + (float) q * 1.7f), c.y - std::cos (a) * rad + tr * std::cos (t * 19.0f + (float) q * 2.3f));
+        if (on < 0.02f) { g.setColour (kTextDim.withAlpha (0.25f)); g.drawEllipse (p.x - 3.0f, p.y - 3.0f, 6.0f, 6.0f, 1.0f); continue; }
+        g.setColour (col.withAlpha (0.12f * on)); g.drawLine (p.x, p.y, c.x, c.y, 1.0f);
+        const float rr = 4.0f + 7.0f * lv, ph = std::fmod (t * (0.5f + 0.5f * men) + (float) q * 0.13f, 1.0f);
+        g.setColour (col.withAlpha (0.4f * (1.0f - ph) * on)); g.drawEllipse (p.x - rr - 9.0f * ph, p.y - rr - 9.0f * ph, (rr + 9.0f * ph) * 2.0f, (rr + 9.0f * ph) * 2.0f, 1.0f);
+        sk::slate::halo (g, p, rr + 5.0f, col, 0.15f + 0.5f * lv);
+        g.setColour (col.withAlpha (0.35f + 0.65f * on)); g.fillEllipse (p.x - rr * 0.6f, p.y - rr * 0.6f, rr * 1.2f, rr * 1.2f);
+    }
+    g.setColour (kText); g.fillEllipse (c.x - 3.0f, c.y - 3.0f, 6.0f, 6.0f);
+    g.setColour (kTextDim); g.setFont (mono (8.5f));
+    g.drawText (juce::String (juce::roundToInt (cn)) + " VOICES", r.withTrimmedTop (r.getHeight() - 14.0f).withTrimmedLeft (10.0f), juce::Justification::centredLeft, false);
+    g.setColour (col); g.drawText ("MENACE " + juce::String (juce::roundToInt (men * 100.0f)) + "%", r.withTrimmedTop (r.getHeight() - 14.0f).withTrimmedRight (10.0f), juce::Justification::centredRight, false);
+}
+
+void ChantryConsole::drawVoice (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "WHAT ONE VOICE SOUNDS LIKE");
+    const auto a = r.reduced (12.0f, 30.0f).withTrimmedBottom (18.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
+    grid (g, a, 6, 4);
+    struct Cfg { float hp, lp, drive; };
+    static const Cfg cf[4] = { { 900.0f, 7500.0f, 1.0f }, { 150.0f, 5000.0f, 1.0f }, { 90.0f, 2800.0f, 1.5f }, { 1800.0f, 9000.0f, 1.0f } };
+    const int ty = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pCrowdType))); const float m = typed.getParam (pMenace) * 0.01f;
+    const float hp = cf[ty].hp * (ty == 2 ? 1.0f - 0.3f * m : 1.0f), lp = cf[ty].lp * (ty == 3 ? 1.0f + 0.3f * m : 1.0f - 0.55f * m), drive = cf[ty].drive + 4.0f * m;
+    auto fx = [&] (float f) { return a.getX() + a.getWidth() * (std::log (f) - std::log (20.0f)) / (std::log (20000.0f) - std::log (20.0f)); };
+    auto yd = [&] (float d) { return a.getBottom() - a.getHeight() * (juce::jlimit (-48.0f, 6.0f, d) + 48.0f) / 54.0f; };
+    auto resp = [&] (float f) { const float h = f / hp, l = f / lp; const float mh = h / std::sqrt (1.0f + h * h), ml = 1.0f / (1.0f + l * l); return 20.0f * std::log10 (std::max (1.0e-4f, mh * ml)); };
+    const auto col = kFriendly.interpolatedWith (kMenace, m);
+    juce::Path p, fill;
+    for (int k = 0; k <= 80; ++k) { const float f = 20.0f * std::pow (1000.0f, (float) k / 80.0f), x = fx (f), y = yd (resp (f)); if (k == 0) { p.startNewSubPath (x, y); fill.startNewSubPath (x, a.getBottom()); fill.lineTo (x, y); } else { p.lineTo (x, y); fill.lineTo (x, y); } }
+    fill.lineTo (a.getRight(), a.getBottom()); fill.closeSubPath();
+    g.setColour (col.withAlpha (0.18f)); g.fillPath (fill); g.setColour (col); g.strokePath (p, juce::PathStrokeType (1.8f));
+    // the grit: a squashed sine (the drive), drawn small
+    const auto w = juce::Rectangle<float> (a.getRight() - 62.0f, a.getY() + 4.0f, 56.0f, 28.0f);
+    juce::Path sp; for (int k = 0; k <= 40; ++k) { const float u = (float) k / 40.0f, y = std::tanh (std::sin (u * 6.2832f * 1.5f) * drive * 0.8f) / std::tanh (drive * 0.8f); const float x = w.getX() + w.getWidth() * u, yy = w.getCentreY() - w.getHeight() * 0.5f * y; if (k == 0) sp.startNewSubPath (x, yy); else sp.lineTo (x, yy); }
+    g.setColour (kTextDim.withAlpha (0.4f)); g.drawRect (w, 1.0f); g.setColour (col); g.strokePath (sp, juce::PathStrokeType (1.4f));
+    g.setColour (kTextDim); g.setFont (mono (8.0f));
+    g.drawText ("20", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredLeft, false);
+    g.drawText ("20K", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredRight, false);
+    g.drawText ("GRIT x" + juce::String (drive, 1), a.withTrimmedTop (a.getHeight() - 11.0f).withTrimmedLeft (3.0f), juce::Justification::bottomLeft, false);
+}
+
+void ChantryConsole::drawTrace (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace sk::game;
+    title (g, r, "THE LAST 8 SECONDS");
+    const auto a = r.reduced (14.0f, 30.0f).withTrimmedBottom (16.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
+    grid (g, a, 8, 4);
+    const int n = (int) trCrowd.size(); if (n < 2) return;
+    auto xat = [&] (int i) { return a.getRight() - a.getWidth() * (float) (n - 1 - i) / 240.0f; };
+    // the crowd's loudness as a filled body, the voices as a stair, the menace as a red line
+    juce::Path body; body.startNewSubPath (xat (0), a.getBottom());
+    for (int i = 0; i < n; ++i) body.lineTo (xat (i), a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, trOut[(size_t) i]));
+    body.lineTo (xat (n - 1), a.getBottom()); body.closeSubPath();
+    g.setColour (kFriendly.withAlpha (0.25f)); g.fillPath (body);
+    juce::Path st, mn;
+    for (int i = 0; i < n; ++i) { const float x = xat (i), ys = a.getBottom() - a.getHeight() * trCrowd[(size_t) i] / 16.0f, ym = a.getBottom() - a.getHeight() * trMenace[(size_t) i]; if (i == 0) { st.startNewSubPath (x, ys); mn.startNewSubPath (x, ym); } else { st.lineTo (x, ys); mn.lineTo (x, ym); } }
+    g.setColour (kFriendly); g.strokePath (st, juce::PathStrokeType (1.6f)); g.setColour (kMenace); g.strokePath (mn, juce::PathStrokeType (1.8f));
+    g.setFont (mono (8.5f)); g.setColour (kFriendly); g.drawText ("VOICES", a.withHeight (12.0f).translated (4.0f, 2.0f), juce::Justification::topLeft, false);
+    g.setColour (kMenace); g.drawText ("MENACE", a.withHeight (12.0f).translated (58.0f, 2.0f), juce::Justification::topLeft, false);
+    g.setColour (kTextDim); g.drawText ("-8 S", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredLeft, false); g.drawText ("NOW", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredRight, false);
 }
 
 //==============================================================================
@@ -422,5 +514,22 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
         auto* m = screen ({ 280, 644, 204, 34 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Freeze fades in and out; Slow Decay lets it die over time.", r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) m;
         auto* o = screen ({ 600, 612, 204, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("How fast the lines come back after the sound that ducked them (Duck is on page 1).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); }); (void) o;
     }
+    key ("GAME >", { 20, 692, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (2); }, "A crowd made from the sound (1 to 16 voices) and one Menace value that turns it from friendly to threatening, for a game to drive.");
+
+    //==========================================================================
+    // PAGE 3: GAME. The crowd and the menace
+    beginPage (2);
+    panel ({ 20, 64, 560, 320 }); panel ({ 588, 64, 292, 320 }); panel ({ 20, 392, 560, 292 }); panel ({ 588, 392, 292, 292 });
+    label ("CROWD", { 34, 69, 200, 14 }); label ("MENACE", { 602, 69, 200, 14 }); label ("OVER TIME", { 34, 397, 200, 14 }); label ("OUTPUT", { 602, 397, 200, 14 });
+    screen ({ 28, 88, 544, 196 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCrowd (g, r); });
+    dial (pCrowd, "Crowd", { 28, 290, 100, 90 }); dial (pCrowdLvl, "Level", { 132, 290, 100, 90 }); dial (pCrowdScatter, "Scatter", { 236, 290, 100, 90 }); dial (pCrowdDetune, "Detune", { 340, 290, 100, 90 });
+    cycleKey (pCrowdType, { 448, 296, 124, 32 });
+    screen ({ 448, 332, 124, 48 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Whispers, Chant, Horde, Swarm.", 8.0f); });
+    screen ({ 596, 88, 276, 172 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawVoice (g, r); });
+    dial (pMenace, "Menace", { 596, 264, 130, 116 });
+    screen ({ 732, 264, 140, 116 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Menace widens the drift, darkens and roughens the voices and makes them tremble. One value for a game.", 8.0f); });
+    screen ({ 28, 416, 544, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTrace (g, r); });
+    screen ({ 596, 416, 276, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    key ("< EXTRAS", { 20, 692, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     beginPage (0);
 }

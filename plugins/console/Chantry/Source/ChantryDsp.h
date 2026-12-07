@@ -12,6 +12,7 @@
 // processMulti: in = 8 slots (L R C LFE Ls Rs Lsr Rsr), numIn = 1, 2, 6 or 8; out = the same slots. The dry channels pass through unchanged.
 
 #include "SkDsp.h"
+#include "SkPlace.h"
 #include "SkSpatial.h"
 #include "SkSpectrum.h"
 #include "ChantryParams.h"
@@ -33,6 +34,8 @@ namespace chn
             std::array<float, sk::SpecAnalyser::kCols> spec {};             // the live spectrum of the wet sound, as Matterize draws it (SkSpectrum.h)
             float inLevel = 0.0f, outLevel = 0.0f;
             int slots = 2;
+            std::array<float, 16> crowdLvl {}, crowdAng {};                 // the crowd: how loud each voice is now (0..1) and where it sits (degrees)
+            float crowdN = 0.0f, menace = 0.0f, crowdOut = 0.0f;            // the voices on now, the menace now, the crowd's output level (0..1)
             float journey = 0.0f; bool journeyOn = false; std::array<float, kLines> lineAng {};   // where each line sits in the room, in degrees (0 = in front)
         };
 
@@ -48,7 +51,7 @@ namespace chn
             for (auto& l : lim) l.prepare (sr, 1.5, 80.0, true);
             wetSpec.prepare (sr); yin.prepare (sr);
             for (auto& a : apd) { a[0].init ((int) (0.0071 * sr) + 2); a[1].init ((int) (0.0107 * sr) + 2); a[2].init ((int) (0.0163 * sr) + 2); }
-            earlyRing.init ((int) (0.12 * sr) + 16);
+            earlyRing.init ((int) (0.12 * sr) + 16); cring.init ((int) (0.25 * sr) + 16);
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
             cached = false; snapped = false;
             reset();
@@ -57,7 +60,7 @@ namespace chn
         {
             for (auto& l : ln) { l.ring.clear(); l.lpState = 0.0; }
             for (auto& l : lim) l.reset();
-            wetSpec.reset(); yin.reset(); for (auto& a : apd) for (auto& x : a) x.clear(); earlyRing.clear(); frzAmt = 0.0; jT = 0.0; jRunning = false; inEnv = 0.0; quietFor = 0; trackedPC = 0; rearmed = true; for (auto& l : ln) { l.loSt = l.hiSt = l.hpSt = l.lp2 = 0.0; }
+            wetSpec.reset(); yin.reset(); for (auto& a : apd) for (auto& x : a) x.clear(); earlyRing.clear(); cring.clear(); for (auto& c : cv) c = CVoice(); crowdOutPk = 0.0; frzAmt = 0.0; jT = 0.0; jRunning = false; inEnv = 0.0; quietFor = 0; trackedPC = 0; rearmed = true; for (auto& l : ln) { l.loSt = l.hiSt = l.hpSt = l.lp2 = 0.0; }
             for (auto& r : pd) r.clear(); for (auto& b : hp) b.reset(); for (auto& b : lp) b.reset(); duckSm = 1.0;
             tick = 0; lfoPhase = 0.0; dcIn = dcOut = 0.0; inPk = outPk = 0.0;
         }
@@ -90,6 +93,7 @@ namespace chn
             jMode = std::clamp ((int) (v[pJMode] + 0.5f), 0, 2); jFrom = v[pJFrom]; jTo = v[pJTo]; jBars = v[pJBars]; jCurve = v[pJCurve] * 0.01;
             place = std::clamp ((int) (v[pPlace] + 0.5f), 0, 3); rotateRad = v[pRotate] * 0.017453292519943295; rearLin = sk::dbToLin (v[pRearLvl]);
             rtLow = v[pRtLow]; rtMid = v[pRtMid]; rtHigh = v[pRtHigh]; early = v[pEarly] * 0.01; diffuse = v[pDiffuse] * 0.01;
+            crowdN = v[pCrowd]; crowdType = std::clamp ((int) (v[pCrowdType] + 0.5f), 0, 3); crowdLin = sk::dbToLin (v[pCrowdLvl]); crowdScat = v[pCrowdScatter] * 0.01; crowdDet = v[pCrowdDetune] * 0.01; menace = v[pMenace] * 0.01;
             loopHp = v[pLoopHp]; loopLp = v[pLoopLp]; frzIn = v[pFrzIn]; frzOut = v[pFrzOut]; frzSlow = v[pFrzMode] > 0.5f; duckRel = v[pDuckRel];
         }
 
@@ -100,6 +104,8 @@ namespace chn
             v.spec = wetSpec.cols();
             v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.slots = slotsUsed;
             for (int k = 0; k < kLines; ++k) v.lineAng[(size_t) k] = (float) lineAngDeg[k];
+            for (int q = 0; q < 16; ++q) { v.crowdLvl[(size_t) q] = (float) std::min (1.0, cv[(size_t) q].lvl * 4.0); v.crowdAng[(size_t) q] = (float) crowdAngDeg[q]; }
+            v.crowdN = (float) crowdN; v.menace = (float) menace; v.crowdOut = (float) std::min (1.0, crowdOutPk * 2.0);
             v.journeyOn = jMode > 0; v.journey = jMode > 0 && jRunning ? (float) std::min (1.0, jT / std::max (0.1, jBars * 4.0 * 60.0 / hostBpm)) : 0.0f;
         }
 
@@ -224,6 +230,35 @@ namespace chn
                 // place the line round the room
                 for (int c = 0; c < n; ++c) wet[c] += lv * l.pan[c];
             }
+            // the crowd: a bank of voices, each a late, drifting, filtered copy of the input at its own place; they come in one by one
+            {
+                const bool want = crowdN > 0.0, any = want || crowdAct > 0.0005;
+                if (any)
+                {
+                    cring.push (0.5 * (inL + inR));
+                    crowdAct = 0.0; double cp = 0.0;
+                    for (int q = 0; q < 16; ++q)
+                    {
+                        CVoice& c = cv[(size_t) q];
+                        const double tg = std::clamp (crowdN - q, 0.0, 1.0);
+                        c.g += (tg - c.g) * 0.0008; crowdAct = std::max (crowdAct, c.g);
+                        if (c.g < 0.0002) { c.lvl *= 0.999; continue; }
+                        c.ph += c.rate / sr; if (c.ph > 1.0) c.ph -= 1.0; c.tph += c.trRate / sr; if (c.tph > 1.0) c.tph -= 1.0; c.bph += c.bRate / sr; if (c.bph > 1.0) c.bph -= 1.0;
+                        double d = c.d0 + c.depth * std::sin (6.283185307179586 * c.ph);
+                        d = std::clamp (d, 2.0, (double) cring.size - 8.0);
+                        double y = readCubic (cring, d);
+                        c.hpS = c.hpK * c.hpS + (1.0 - c.hpK) * y; y -= c.hpS;
+                        c.lpS = c.lpK * c.lpS + (1.0 - c.lpK) * y; c.lpS2 = c.lpK * c.lpS2 + (1.0 - c.lpK) * c.lpS; y = c.lpS2;
+                        const double s = std::sin (6.283185307179586 * c.tph), trem = 1.0 - c.trem * (0.5 + 0.5 * s) * (0.5 + 0.5 * s);
+                        const double breath = 0.75 + 0.25 * std::sin (6.283185307179586 * c.bph);
+                        y *= trem * breath;
+                        if (c.drive > 1.001) y = std::tanh (y * c.drive) / std::sqrt (c.drive);
+                        y *= c.g * crowdLin * crowdNorm; c.lvl = std::max (c.lvl * 0.9997, std::abs (y)); cp += std::abs (y);
+                        for (int ch = 0; ch < n; ++ch) wet[ch] += y * c.pan[ch];
+                    }
+                    crowdOutPk = std::max (crowdOutPk * 0.9997, cp);
+                }
+            }
             if (early > 0.001)
             {
                 earlyRing.push (sM);
@@ -338,6 +373,35 @@ namespace chn
                 for (int c = 0; c < 8; ++c) l.pan[c] = 0.0;
                 if (n <= 2) placeStereo (l, k, na); else placeLine (l, a + panT[k] * 1.5, n, panT[k]);
             }
+            // the crowd's voices: the type's character, the menace, where each sits
+            if (crowdN > 0.0 || crowdAct > 0.0005)
+            {
+                struct Cfg { double d0, dSpan, rate0, rateSpan, depthMs, hp, lp, trem, trRate, drive; };
+                static const Cfg cf[4] = { { 8.0, 40.0, 0.3, 0.7, 0.8, 900.0, 7500.0, 0.5, 9.0, 1.0 }, { 14.0, 55.0, 0.4, 0.8, 2.0, 150.0, 5000.0, 0.1, 0.5, 1.0 },
+                                           { 10.0, 80.0, 0.6, 1.0, 2.8, 90.0, 2800.0, 0.15, 3.0, 1.5 }, { 2.0, 22.0, 5.5, 3.5, 3.5, 1800.0, 9000.0, 0.35, 14.0, 1.0 } };
+                const Cfg& C = cf[crowdType]; const double m = menace;
+                const int nv = std::max (1, (int) std::ceil (crowdN - 1.0e-9));
+                crowdNorm = 3.0 / std::sqrt (std::max (1.0, crowdN));
+                for (int q = 0; q < 16; ++q)
+                {
+                    CVoice& c = cv[(size_t) q];
+                    if (! c.init) { c.init = true; auto h = [&] (int a) { return hash01 (777u + (unsigned) q * 31u, a); }; c.r0 = h (1); c.r1 = h (2); c.r2 = h (3); c.r3 = h (4); c.ph = h (5); c.tph = h (6); c.bph = h (7); }
+                    const double dm = C.d0 + C.dSpan * crowdScat * c.r0 + 0.35 * q;
+                    c.d0 = std::max (3.0, dm * 0.001 * sr * (1.0 + 0.4 * m));
+                    c.rate = C.rate0 + C.rateSpan * c.r1;
+                    c.depth = C.depthMs * 0.001 * sr * crowdDet * (0.4 + 0.6 * c.r2) * (1.0 + 1.2 * m);
+                    c.depth = std::min (c.depth, c.d0 - 2.0 > 0.0 ? c.d0 - 2.0 : 0.0);
+                    c.hpK = std::exp (-6.283185307179586 * C.hp * (crowdType == 2 ? 1.0 - 0.3 * m : 1.0) / sr);
+                    c.lpK = std::exp (-6.283185307179586 * std::min (0.45 * sr, C.lp * (crowdType == 3 ? 1.0 + 0.3 * m : 1.0 - 0.55 * m)) / sr);
+                    c.trem = std::min (0.95, C.trem + 0.5 * m * (1.0 - C.trem)); c.trRate = C.trRate * (0.7 + 0.6 * c.r3) * (1.0 + 0.5 * m);
+                    c.bRate = 0.15 + 0.4 * c.r3; c.drive = C.drive + 4.0 * m;
+                    double a = ((double) q + 0.5) / (double) nv * 6.283185307179586 + 0.9 * c.r1 + rotateRad;
+                    crowdAngDeg[q] = sk::Place::wrap (a * 57.29577951308232);
+                    for (int ch = 0; ch < 8; ++ch) c.pan[ch] = 0.0;
+                    if (n <= 2) { const double p = std::clamp (std::sin (a) * (0.4 + 0.6 * spread), -1.0, 1.0), th = (p + 1.0) * 0.25 * 3.14159265358979323846; if (n == 1) c.pan[0] = 1.0; else { c.pan[0] = std::cos (th) * 1.4142; c.pan[1] = std::sin (th) * 1.4142; } }
+                    else { double gg[8]; sk::Place::gains (n, crowdAngDeg[q], 1.0, gg); for (int ch = 0; ch < n; ++ch) c.pan[ch] = ch == 3 ? 0.0 : gg[ch] * (ch >= 4 ? rearLin : 1.0); }
+                }
+            }
             snapped = true;
         }
         // a stereo room is mirrored: the lines go in pairs (an even line on the left, its odd partner the same distance on the right), so the wet
@@ -376,6 +440,9 @@ namespace chn
         unsigned mask = 0; double glideMs = 30.0, fineCt = 0.0, octSpread = 1.0, jFrom = 5.0, jTo = 95.0, jBars = 8.0, jCurve = 0.5, rotateRad = 0.0, rearLin = 1.0, rtLow = 1.0, rtMid = 1.0, rtHigh = 1.0, early = 0.0, diffuse = 0.0,
                loopHp = 20.0, loopLp = 20000.0, frzIn = 0.05, frzOut = 0.05, duckRel = 20.0, frzAmt = 0.0, jT = 0.0, inEnv = 0.0, ringPh = 0.0;
         int jMode = 0, place = 0, trackedPC = 0, quietFor = 0; bool followRoot = false, frzSlow = false, jRunning = false, playingHost = false, rearmed = true;
+        struct CVoice { double d0 = 800.0, depth = 0.0, rate = 0.5, ph = 0.0, tph = 0.0, bph = 0.0, trRate = 5.0, bRate = 0.3, trem = 0.0, drive = 1.0, hpK = 0.0, lpK = 0.0, hpS = 0.0, lpS = 0.0, lpS2 = 0.0, g = 0.0, lvl = 0.0, r0 = 0, r1 = 0, r2 = 0, r3 = 0, pan[8] {}; bool init = false; };
+        static double hash01 (unsigned s, int a) { unsigned long long z = ((unsigned long long) s * 0x9E3779B97F4A7C15ull) ^ ((unsigned long long) (a + 1) * 0xBF58476D1CE4E5B9ull); z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull; z = (z ^ (z >> 27)) * 0x94D049BB133111EBull; z ^= z >> 31; return (double) (z >> 11) * (1.0 / 9007199254740992.0); }
+        std::array<CVoice, 16> cv; sk::Ring cring; double crowdN = 0.0, crowdLin = 0.5, crowdScat = 0.5, crowdDet = 0.4, menace = 0.0, crowdAct = 0.0, crowdNorm = 1.0, crowdOutPk = 0.0, crowdAngDeg[16] {}; int crowdType = 1;
         double lineAngDeg[kLines] {}; sk::Yin yin; std::array<std::array<sk::Allpass, 3>, 2> apd; sk::Ring earlyRing;
         double sr = 48000.0, density = 25.0, size = 0.5, feedback = 0.0, decay = 2.5, damping = 0.4, modRate = 0.6, modDepth = 0.4, spread = 0.7, tune = 0.0, mix = 0.4, outG = 1.0;
         double densSm = 25.0, nAct = 3.0, room = 0.0, modSamples = 0.0, lenK = 1.0, injG = 1.0, wetG = 1.0, lfoPhase = 0.0, dcIn = 0.0, dcOut = 0.0, inPk = 0.0, outPk = 0.0;

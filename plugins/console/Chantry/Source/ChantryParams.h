@@ -12,6 +12,7 @@ namespace chn
     inline const char* const kScaleNames[10] = { "Major", "Minor", "Fifths", "Octaves", "Pentatonic", "Whole Tone", "Diminished", "Major 7", "Minor 7", "Custom" };
     inline const char* const kJourneyNames[3] = { "Manual", "On Play", "On a Note" };
     inline const char* const kPlaceNames[4] = { "Spread", "Pairs", "Rear Odd", "Rings" };
+    inline const char* const kCrowdNames[4] = { "Whispers", "Chant", "Horde", "Swarm" };
     inline const char* const kFrzNames[2] = { "Hold", "Slow Decay" };
     inline const char* const kNoteNames[10]  = { "1/32", "1/16T", "1/16", "1/8T", "1/8", "1/8.", "1/4T", "1/4", "1/4.", "1/2" };
     inline constexpr double kNoteBeats[10]   = { 0.125, 1.0 / 6.0, 0.25, 1.0 / 3.0, 0.5, 0.75, 2.0 / 3.0, 1.0, 1.5, 2.0 };
@@ -34,6 +35,7 @@ namespace chn
         pPlace, pRotate, pRearLvl,                // where the lines sit
         pRtLow, pRtMid, pRtHigh, pEarly, pDiffuse, // the room's tone
         pLoopHp, pLoopLp, pFrzIn, pFrzOut, pFrzMode, pDuckRel,
+        pCrowd, pCrowdType, pCrowdLvl, pCrowdScatter, pCrowdDetune, pMenace,                  // page 3: Crowd and Menace
         kNumParams
     };
 
@@ -119,6 +121,12 @@ namespace chn
         sk::cont   ("frzout",   "Freeze Out",   0.01f, 20.0f, 0.01f, 0.05f, 2, "s", 2.0f),
         sk::choice ("frzmode",  "Freeze Mode",  kFrzNames, 0),
         sk::cont   ("duckrel",  "Duck Release", 20.0f, 2000.0f, 1.0f, 20.0f, 0, "ms", 300.0f),
+        sk::cont   ("crowd",    "Crowd",        0.0f, 16.0f, 1.0f, 0.0f, 0, "voices"),
+        sk::choice ("crowdtype", "Crowd Type",  kCrowdNames, 1),
+        sk::cont   ("crowdlvl", "Crowd Level",  -24.0f, 6.0f, 0.1f, -6.0f, 1, "dB"),
+        sk::cont   ("crowdscat", "Scatter",     0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("crowddet", "Detune",       0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
+        sk::cont   ("menace",   "Menace",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -163,6 +171,8 @@ namespace chn
             { "Frozen Pad", { { pDensity, 70 }, { pFreeze, 1 }, { pFrzIn, 0.3f }, { pFrzOut, 2.0f }, { pFrzMode, 1 }, { pMix, 60 } } },
             { "Ducking Choir", { { pDensity, 60 }, { pScale, 4 }, { pTune, 60 }, { pDuck, 60 }, { pDuckRel, 400 }, { pMix, 55 } } },
             { "Follow the Singer", { { pDensity, 55 }, { pFollowRoot, 1 }, { pTune, 80 }, { pScale, 0 }, { pMix, 50 } } },
+            { "Whispering Crowd", { { pDensity, 80 }, { pDecay, 2.5f }, { pCrowd, 10 }, { pCrowdType, 0 }, { pCrowdLvl, -8 }, { pCrowdScatter, 70 }, { pMenace, 15 }, { pMix, 45 } } },
+            { "Horde Closing In", { { pDensity, 88 }, { pDecay, 3.0f }, { pCrowd, 14 }, { pCrowdType, 2 }, { pCrowdLvl, -6 }, { pCrowdScatter, 55 }, { pCrowdDetune, 60 }, { pMenace, 70 }, { pMix, 50 } } },
         };
         return p;
     }
@@ -215,6 +225,12 @@ namespace chn
             case pFrzIn:    return "How long Freeze takes to take hold.";
             case pFrzOut:   return "How long the frozen sound takes to let go.";
             case pFrzMode:  return "Hold keeps the frozen sound as it is; Slow Decay lets it fade over a long time.";
+            case pCrowd:    return "A crowd made from the sound: this many voices (0 is off), each a copy that is a little late, a little out of tune and sits at its own place round you. They fade in one by one as you turn it up.";
+            case pCrowdType: return "What the crowd is: Whispers (thin, breathy, trembling), Chant (a warm unison that drifts in pitch), Horde (many low, rough, detuned voices) or Swarm (fast, high, insect-like).";
+            case pCrowdLvl: return "The level of the crowd in the wet sound.";
+            case pCrowdScatter: return "How far apart in time the voices are: low makes one thick unison, high a crowd that has not started together.";
+            case pCrowdDetune: return "How far each voice drifts in pitch (a slow vibrato at its own speed).";
+            case pMenace:   return "One value that turns the crowd from friendly to threatening: the voices drift wider, go darker and grittier, and tremble. A game can drive this as an enemy closes in.";
             case pDuckRel:  return "How fast the lines come back after the sound that ducked them.";
             default:        return "";
         }
