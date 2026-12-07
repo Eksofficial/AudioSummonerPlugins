@@ -17,6 +17,7 @@ namespace prm
     inline const char* const kPathNames[4]     = { "Fixed", "Circle", "Bounce", "Random" };
     inline const char* const kTailNames[3]     = { "Ring Out", "Cut", "Fade" };
     inline const char* const kWobNames[3]      = { "Sine", "Triangle", "Random" };
+    inline const char* const kDuckKeyNames[4]  = { "Whole Sound", "Lows Only", "Middle Only", "Highs Only" };
 
     enum Mode { mFade = 0, mDoppler, mShimmer, mDeShimmer };
     enum Topology { tSingle = 0, tPingPong, tCascade, tAdrift };
@@ -33,6 +34,7 @@ namespace prm
         pPath = pX0, pStep, pDistance, pRearLvl,
         pAngle0, pAngle1, pAngle2, pAngle3, pLvl0, pLvl1, pLvl2, pLvl3, pPol0, pPol1, pPol2, pPol3,
         pSwing, pHumanize, pDuckAtk, pDuckRel, pTail, pFade, pFrzBars, pWobShape, pWobRate, pGlide,
+        pDuckKey, pDuckSens,
         kNumParams
     };
     constexpr int pSpacing = 9999;                 // only for presets and tests: line 2 to 4 sit at Time x (1 + line x Spacing); it is no longer a control
@@ -127,6 +129,8 @@ namespace prm
         sk::choice ("wobshape", "Wobble Shape", kWobNames, 0),
         sk::cont   ("wobrate",  "Wobble Rate", 0.25f, 4.0f, 0.01f, 1.0f, 2, "x", 1.0f),
         sk::cont   ("glide",    "Glide",      0.1f, 5.0f, 0.01f, 0.1f, 2, "s", 0.5f),
+        sk::choice ("duckkey",  "Duck Listens To", kDuckKeyNames, 0),
+        sk::cont   ("ducksens", "Duck Sensitivity", -18.0f, 18.0f, 0.5f, 0.0f, 1, "dB"),
     };
 
     // the line a preset's value reaches: a preset names line 1's controls and the other lines follow it (Spacing spreads the times)
@@ -200,6 +204,9 @@ namespace prm
             { "Freeze Two Bars", { { pSync, 1 }, { pDiv, 5 }, { pFeedback, 60 }, { pFrzBars, 2 }, { pMix, 45 } } },
             { "Triangle Wobble Tape", { { pMode, mDoppler }, { pTime, 140 }, { pFeedback, 40 }, { pWobble, 40 }, { pWobShape, 1 }, { pWobRate, 1.5f }, { pGlide, 0.4f }, { pLowPass, 5000 }, { pMix, 35 } } },
             { "Angled Lines", { { pLines, 4 }, { pSync, 1 }, { pDiv, 2 }, { pAngle0, -150 }, { pAngle1, -40 }, { pAngle2, 40 }, { pAngle3, 150 }, { pLvl1, -3 }, { pLvl2, -6 }, { pLvl3, -9 }, { pFeedback, 45 }, { pMix, 40 } } },
+            { "Kick Ducked Delay", { { pSync, 1 }, { pDiv, 2 }, { pFeedback, 55 }, { pDuck, 85 }, { pDuckKey, 1 }, { pDuckAtk, 2 }, { pDuckRel, 160 }, { pDuckSens, 3 }, { pMix, 45 } } },
+            { "Voice Keyed Echo",  { { pSync, 1 }, { pDiv, 5 }, { pFeedback, 55 }, { pDuck, 90 }, { pDuckKey, 2 }, { pDuckRel, 300 }, { pLowPass, 7000 }, { pMix, 48 } } },
+            { "Sibilance Dodge",   { { pTime, 300 }, { pFeedback, 45 }, { pDuck, 80 }, { pDuckKey, 3 }, { pDuckRel, 120 }, { pDuckSens, 6 }, { pMix, 40 } } },
         });
         return p;
     }
@@ -248,6 +255,8 @@ namespace prm
             case pFrzBars:  return "With Freeze on, lets go after this many bars (0 holds until you turn Freeze off).";
             case pWobShape: return "The wave of the Wobble: sine, triangle, or a smooth random.";
             case pWobRate:  return "How fast the Wobble moves, as a multiple of its usual speed.";
+            case pDuckKey:  return "What the duck listens to (an internal sidechain on the input): the whole sound, only the lows (a kick), the middle (a voice) or only the highs (s sounds, hats). The echoes stay full range; only what ducks them changes.";
+            case pDuckSens: return "How easily the duck is triggered: up makes quiet sound duck the echoes, down needs a louder sound. Moves the whole range of the Duck amount.";
             case pGlide:    return "In Doppler mode, how long a change of Time takes to glide.";
             default:        return "";
         }

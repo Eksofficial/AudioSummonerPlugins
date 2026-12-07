@@ -258,6 +258,16 @@ sk::con::Key* VaneConsole::cycleKey (int param, juce::Rectangle<int> b)
 void VaneConsole::tick()
 {
     if (typed.copyView (view)) haveView = true;
+    if (haveView)
+    {
+        const bool changed = sound.poll (view.memVersion);
+        if (lastCaptures >= 0 && view.captures != lastCaptures) sound.captured();
+        lastCaptures = view.captures;
+        set.poll (changed, sound.hasSound());
+        if (armKey) { const juce::String t = view.recording ? "RECORDING" : (view.armed ? "ARMED..." : "ARM INPUT"); if (armKey->text != t) { armKey->text = t; armKey->repaint(); } }
+    }
+    if (msgTicks > 0 && --msgTicks == 0) msg = {};
+    if (getPage() == 2) repaint();
     for (auto& c : cycles)
     {
         const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));
@@ -266,8 +276,104 @@ void VaneConsole::tick()
     }
 }
 
+
 //==============================================================================
-VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filter"), typed (p)
+// the pass: your sound through the filter with the Orbit at work, once per speaker, and a headphone fold of the same
+static bool passJob (const sk::rite::TakeSet<VaneProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<VaneProcessor>::Out& out)
+{
+    const double ratio = s.meta[0] > 1000.0f ? s.meta[0] / s.rate : 1.0;
+    const int srcLen = juce::jmin ((int) s.meta[2], (int) s.audio.size());
+    const int len = juce::jmax (1, (int) (srcLen / ratio));
+    std::vector<float> rs ((size_t) len);
+    sk::resampleSinc (s.audio.data(), srcLen, ratio, rs.data(), len);
+    const int lay = juce::jlimit (0, 2, juce::roundToInt (s.params[(size_t) pPassLayout])), n = lay == 0 ? 2 : (lay == 1 ? 6 : 8);
+    const bool sweep = s.params[(size_t) pPassKind] > 0.5f;
+    const double turns = juce::jmax (1.0, (double) s.params[(size_t) pTurns]);
+    auto q = s.params; q[(size_t) pPreview] = 0.0f;
+    Dsp d; d.prepare (s.rate); d.setParams (q.data());
+    const int lat = d.getLatencySamples(), tail = (int) (0.4 * s.rate), N = len + lat + tail;
+    std::vector<std::vector<float>> spk ((size_t) n);
+    for (auto& v : spk) v.reserve ((size_t) len + (size_t) tail);
+    sk::Biquad lfe; lfe.lowpass (s.rate, 120.0, 0.7071);
+    double in[8] = {}, o[8];
+    for (int i = 0; i < N; ++i)
+    {
+        if ((i & 1023) == 0 && cancel.load()) return false;
+        const double x = i < len ? (double) rs[(size_t) i] : 0.0;
+        if (sweep) d.setOrbitPhase (6.283185307179586 * turns * (double) juce::jmin (i, len) / (double) len, true);
+        for (int c = 0; c < n; ++c) in[c] = c == 3 ? lfe.process (x) : x;
+        d.processMulti (in, n, o);
+        if (i >= lat) for (int c = 0; c < n; ++c) spk[(size_t) c].push_back ((float) o[c]);
+    }
+    const size_t end = spk[0].size(), fade = juce::jmin (end, (size_t) (0.01 * s.rate));
+    for (auto& v : spk) for (size_t i = 0; i < fade; ++i) v[end - 1 - i] *= (float) i / (float) fade;
+    static const char* nm[8] = { "L", "R", "C", "LFE", "Ls", "Rs", "Lsr", "Rsr" };
+    if (s.params[(size_t) pPassBin] > 0.5f)
+    {
+        Binaural b; b.prepare (s.rate);
+        std::vector<float> L (end), R (end); double x[8] = {};
+        for (size_t i = 0; i < end; ++i) { for (int c = 0; c < n; ++c) x[c] = spk[(size_t) c][i]; double l, r; b.process (x, n, l, r); L[i] = (float) l; R[i] = (float) r; }
+        out.labels.push_back ("Headphones"); out.L.push_back (std::move (L)); out.R.push_back (std::move (R));
+    }
+    for (int c = 0; c < n; ++c)
+    {
+        if (c == 3 && s.params[(size_t) pLfe] < 0.5f && false) continue;
+        out.labels.push_back (juce::String (sweep ? "Sweep " : "Pass ") + nm[c]); out.L.push_back (std::move (spk[(size_t) c])); out.R.emplace_back();
+    }
+    return true;
+}
+
+void VaneConsole::filesDropped (const juce::StringArray& files, int, int)
+{
+    for (auto& f : files)
+        if (sk::render::isAudioFile (f))
+        {
+            juce::String err;
+            msg = sound.load (juce::File (f), err) ? "KEPT " + juce::File (f).getFileNameWithoutExtension() : err;
+            msgTicks = 90;
+            return;
+        }
+}
+
+void VaneConsole::drawSound (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    g.setColour (kText); g.setFont (mono (11.0f));
+    g.drawText (">> YOUR SOUND", r.withHeight (22.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
+    const auto w = r.reduced (10.0f, 28.0f).withTrimmedBottom (4.0f);
+    if (! sound.hasSound())
+    {
+        g.setColour (kTextDim); g.setFont (mono (9.5f));
+        g.drawFittedText ("Drop a sound file here, or press ARM INPUT and play the sound on the track. The pass is made from it.", w.toNearestInt(), juce::Justification::centred, 3);
+        return;
+    }
+    const auto& pk = sound.wave();
+    g.setColour (kLit.withAlpha (0.85f));
+    for (size_t i = 0; i < pk.size(); ++i)
+    {
+        const float x = w.getX() + w.getWidth() * (float) i / (float) pk.size(), h = juce::jlimit (1.0f, w.getHeight(), pk[i] * w.getHeight());
+        g.fillRect (x, w.getCentreY() - h * 0.5f, juce::jmax (1.0f, w.getWidth() / (float) pk.size() - 1.0f), h);
+    }
+    g.setColour (kText); g.setFont (mono (9.0f));
+    g.drawText (sound.soundName().toUpperCase() + "   " + juce::String (sound.seconds(), 1) + " S", r.reduced (10.0f, 0.0f).withTrimmedTop (r.getHeight() - 16.0f), juce::Justification::centredLeft, false);
+}
+
+void VaneConsole::drawFiles (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    g.setColour (kText); g.setFont (mono (11.0f));
+    g.drawText (">> FILES", r.withHeight (22.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
+    g.setFont (mono (9.0f));
+    const auto files = set.files();
+    if (files.empty()) { g.setColour (kTextDim); g.drawFittedText (sound.hasSound() ? (set.busy() ? "Rendering the pass..." : "Nothing rendered yet.") : "Needs a sound first.", r.reduced (10.0f, 26.0f).toNearestInt(), juce::Justification::topLeft, 2); return; }
+    g.setColour (kTextDim);
+    for (size_t i = 0; i < files.size() && i < 8; ++i)
+    {
+        auto nm = files[i].getFileNameWithoutExtension(); const auto k = nm.lastIndexOf (" - ");
+        g.drawText (juce::String ((int) i + 1) + "  " + (k >= 0 ? nm.substring (k + 3) : nm), juce::Rectangle<float> (r.getX() + 10.0f, r.getY() + 26.0f + 12.0f * (float) i, r.getWidth() - 20.0f, 12.0f), juce::Justification::centredLeft, false);
+    }
+}
+
+//==============================================================================
+VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filter"), typed (p), sound (p, Dsp::kMaxSeconds), set (p, "Vane", passJob)
 {
     // the plates
     panel ({ 20, 64, 262, 118 });
@@ -291,8 +397,9 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     // type, mode, the orbit's turn, the LFE
     choiceKeys (pKind, { "OTA", "Ladder", "Comb", "Formant" }, { 28, 198, 60, 26 }, 62, 0, 9.0f);
     choiceKeys (pMode, { "LP", "HP", "BP", "Notch" }, { 28, 232, 60, 26 }, 62, 0, 10.5f);
-    toggleKey (pSync, "ORBIT SYNC", { 28, 266, 246, 26 }, 10.0f);
-    toggleKey (pLfe, "FILTER THE LFE TOO", { 28, 300, 246, 26 }, 10.5f);
+    toggleKey (pSync, "ORBIT SYNC", { 28, 264, 246, 24 }, 10.0f);
+    toggleKey (pLfe, "FILTER THE LFE TOO", { 28, 290, 246, 24 }, 10.0f);
+    toggleKey (pPreview, "HEADPHONES (PREVIEW)", { 28, 316, 246, 24 }, 10.0f);
 
     // the filter and the room
     {
@@ -326,8 +433,10 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     {
         static const char* nm[8] = { "L", "R", "C", "LFE", "Ls", "Rs", "Lsr", "Rsr" };
         for (int i = 0; i < 8; ++i) toggleKey (pSolo0 + i, juce::String (nm[i]), { 536 + (i % 4) * 84, 272 + (i / 4) * 34, 78, 28 }, 10.0f);
-        auto* n = screen ({ 536, 344, 336, 58 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("SOLO: hear one speaker (or a few) alone to set its cutoff. With any soloed, the others are silent.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); }); (void) n;
+        toggleKey (pPassBin, "HEADPHONES FILE TOO", { 536, 340, 164, 28 }, 9.0f);
+        key ("EXPORT >", { 708, 340, 164, 28 }, 11.0f, [] { return false; }, [this] { setPage (2); }, "Make a pass or a sweep of your own sound through the filter, as a file for each speaker.");
+        screen ({ 536, 374, 336, 28 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("SOLO hears one speaker alone. EXPORT makes files from your own sound.", r.reduced (8.0f, 3.0f).toNearestInt(), juce::Justification::centredLeft, 2); });
     }
     screen ({ 28, 444, 380, 136 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFollow (g, r); });
     dial (pFolAmt, "Amount", { 424, 446, 100, 100 }); dial (pFolAtk, "Attack", { 528, 446, 100, 100 }); dial (pFolRel, "Release", { 632, 446, 100, 100 });
@@ -336,5 +445,30 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
         auto* n = screen ({ 424, 552, 448, 28 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
         { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("The level of the input moves the cutoffs (negative closes them). Moves: all speakers, the rear ones or the front ones.", r.reduced (8.0f, 3.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) n;
     }
+    //==========================================================================
+    // PAGE 3: EXPORT. Your sound through the filter with the orbit at work, one file per speaker (and a headphone fold)
+    beginPage (2);
+    panel ({ 20, 64, 430, 524 }); panel ({ 458, 64, 422, 250 }); panel ({ 458, 322, 422, 266 });
+    label ("YOUR SOUND", { 34, 69, 200, 14 }); label ("THE PASS", { 472, 69, 200, 14 }); label ("FILES", { 472, 327, 200, 14 });
+    screen ({ 28, 88, 414, 190 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSound (g, r); });
+    armKey = key ("ARM INPUT", { 28, 288, 200, 30 }, 11.5f, [this] { return haveView && (view.armed || view.recording); }, [this] { typed.sendCommand (0); },
+                  "Arm, then play the sound on the track (or drop a file on the window): it is kept with the session.");
+    key ("< EXTRAS", { 236, 288, 100, 30 }, 10.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
+    key ("FORGET", { 342, 288, 100, 30 }, 10.0f, [] { return false; }, [this] { sound.forget(); }, "Throw the kept sound away.");
+    screen ({ 28, 326, 414, 254 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (9.0f));
+      g.drawFittedText ("PASS: the sound goes through the filter once with the orbit standing still at its Phase; every speaker is saved as its own file.\n\nSWEEP: the orbit turns Turns times over the length of the sound, so each file holds the sound as that speaker hears it as the filter travels the room.\n\nThe filter, the room and the extras are the ones you have set. The LFE file is the low channel only. HEADPHONES FILE TOO adds a stereo fold of the whole pass.", r.reduced (10.0f, 8.0f).toNearestInt(), juce::Justification::topLeft, 12); });
+    choiceKeys (pPassKind, { "Pass", "Sweep" }, { 466, 90, 100, 28 }, 104, 0, 10.5f);
+    dial (pTurns, "Turns", { 690, 86, 90, 100 });
+    cycleKey (pPassLayout, { 466, 150, 210, 28 });
+    toggleKey (pPassBin, "HEADPHONES FILE TOO", { 466, 190, 210, 28 }, 9.5f);
+    chip.monoFace = true; chip.readyText = "DRAG THE FILES"; chip.busyText = "RENDERING...";
+    chip.files = [this] { return set.files(); };
+    chip.busy = [this] { return sound.seconds() > 0.0f && set.busy(); };
+    chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
+    chip.setTooltip ("Drag the files into your DAW or game project: one mono file for each speaker. Right-click to save a copy.");
+    chip.setBounds (466, 262, 406, 40); addAndMakeVisible (chip); reg (chip);
+    screen ({ 466, 352, 406, 228 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFiles (g, r); });
     beginPage (0);
 }
+

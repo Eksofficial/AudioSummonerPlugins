@@ -25,6 +25,9 @@ namespace nmb
     inline const char* const kChordNames[8]   = { "Off", "Major", "Minor", "Fifths", "Sus4", "Maj7", "Min7", "Diminished" };
     inline const char* const kRootNames[12]   = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     inline const char* const kPlaceNames[3]   = { "Front", "Around", "Rear" };
+    inline const char* const kNoteNames[8]    = { "1/16", "1/8", "1/8D", "1/4", "1/4D", "1/2", "1 Bar", "2 Bars" };
+    inline constexpr double kNoteBeats[8]     = { 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 4.0, 8.0 };
+    inline const char* const kFreezeQNames[3] = { "Now", "On Beat", "On Bar" };
 
     enum ParamIndex
     {
@@ -44,6 +47,8 @@ namespace nmb
         pChord, pRoot, pChordSpread, pFollowPitch,
         // the reverb in the room
         pRvWidth, pRvRear, pRvDuck, pRvPlace,
+        // tempo: the song's beats set the time, and Freeze can wait for the beat
+        pSync, pNote, pFreezeQ, pFold,
         kNumParams
     };
 
@@ -109,6 +114,10 @@ namespace nmb
         sk::cont   ("rvrear",   "Reverb Rear",  -24.0f, 6.0f, 0.1f, -3.0f, 1, "dB"),
         sk::cont   ("rvduck",   "Reverb Duck",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("rvplace",  "Reverb Placement", kPlaceNames, 1),
+        sk::toggle ("sync",     "Tempo Sync",   false),
+        sk::choice ("note",     "Sync Note",    kNoteNames, 1),
+        sk::choice ("freezeq",  "Freeze On",    kFreezeQNames, 0),
+        sk::toggle ("fold",     "Fold the Room In", false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -154,6 +163,10 @@ namespace nmb
             { "Reverb Behind You", { { pDensity, 40 }, { pSize, 30 }, { pRvPlace, 2 }, { pRvRear, 3 }, { pRvWidth, 100 }, { pMotion, 1 }, { pMotionRate, 15 }, { pMix, 55 }, { pReverb, 60 } } },
             { "Ducked Reverb Cloud", { { pDensity, 50 }, { pSize, 35 }, { pRvDuck, 60 }, { pMix, 55 }, { pReverb, 55 } } },
             { "Surround Rain", { { pDensity, 85 }, { pSize, 8 }, { pScatter, 70 }, { pSpread, 100 }, { pMotion, 1 }, { pMotionRate, 15 }, { pDistance, 100 }, { pMix, 60 }, { pReverb, 35 } } },
+            { "Synced Echo",       { { pMode, 2 }, { pSync, 1 }, { pNote, 2 }, { pSize, 50 }, { pTexture, 10 }, { pFeedback, 45 }, { pMix, 45 }, { pReverb, 25 } } },
+            { "Bar Freeze",        { { pMode, 0 }, { pFreezeQ, 2 }, { pSize, 60 }, { pDensity, 85 }, { pSpread, 100 }, { pMix, 80 }, { pReverb, 45 } } },
+            { "Beat Loop Cloud",   { { pMode, 2 }, { pSync, 1 }, { pNote, 3 }, { pFreeze, 1 }, { pFreezeQ, 1 }, { pSpread, 60 }, { pMix, 100 } } },
+            { "Whole Room Cloud",  { { pFold, 1 }, { pSize, 50 }, { pDensity, 75 }, { pSpread, 100 }, { pMotion, 1 }, { pMotionRate, 20 }, { pMix, 60 }, { pReverb, 40 } } },
         };
         return p;
     }
@@ -215,6 +228,10 @@ namespace nmb
             case pRvRear:    return "The level of the reverb in the rear speakers.";
             case pRvDuck:    return "The reverb stays low while the sound is playing and swells in the gaps.";
             case pRvPlace:   return "Where the reverb sits in the room: in front, around you, or only behind you.";
+            case pSync:      return "Sets the time from the song's tempo: in Looping Delay the delay time (and the loop when frozen) is the note value; in the other modes the grain Size is the note value. Position and Size then do not set that time.";
+            case pNote:      return "The note value for Tempo Sync.";
+            case pFreezeQ:   return "When Freeze (and its release) takes hold: Now, or waiting for the next beat or bar of the song, so a frozen loop starts in time.";
+            case pFold:      return "On a 5.1 or 7.1 track, also feeds the centre and the surround channels into the cloud (the front pair only, when off).";
             default:        return "";
         }
     }

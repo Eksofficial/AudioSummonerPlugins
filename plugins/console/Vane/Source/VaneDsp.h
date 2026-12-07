@@ -6,8 +6,12 @@
 // where a is the speaker's angle from the front (clockwise) and the phase of the Orbit turns round the room (free in rpm, or with the song: one turn
 // in 1, 2, 4 or 8 bars). The LFE is left alone unless "Filter the LFE" is on. Mix is dry to filtered. Output, then a look-ahead limiter on each pair
 // of channels (1.5 ms: the plugin's latency).
+// Headphone Preview folds the speakers to a stereo headphone mix (a simple head: the far ear hears the sound later (up to 0.66 ms), duller and quieter, a rear
+// source is duller in both ears) in the output's first two slots. Your sound (a file, or ARM INPUT) can be passed through the Orbit offline (the editor's
+// export): setOrbitPhase sets the Orbit's angle by hand so a render can make an exact number of turns.
 // processMulti: in = 8 slots (L R C LFE Ls Rs Lsr Rsr), numIn = 1, 2, 6 or 8; out = the same slots.
 
+#include "SkCapture.h"
 #include "SkDsp.h"
 #include "SkMeridian.h"
 #include "SkSpatial.h"
@@ -19,10 +23,55 @@
 
 namespace vne
 {
+    // a simple head: each speaker reaches the two ears with a delay, a level and a low-pass that depend on its angle
+    class Binaural
+    {
+    public:
+        void prepare (double sampleRate) { sr = sampleRate; reset(); }
+        void reset() { for (auto& s : sp) { std::fill (std::begin (s.ring[0]), std::end (s.ring[0]), 0.0); std::fill (std::begin (s.ring[1]), std::end (s.ring[1]), 0.0); s.lp[0] = s.lp[1] = s.rr[0] = s.rr[1] = 0.0; } pos = 0; }
+        // x: the eight speaker samples; slots: how many are in use (for the angles); the ears come back in l and r
+        void process (const double* x, int slots, double& l, double& r)
+        {
+            pos = (pos + 1) & 63; l = r = 0.0;
+            const int n = slots >= 8 ? 8 : (slots >= 6 ? 6 : std::max (1, std::min (2, slots)));
+            for (int k = 0; k < n; ++k)
+            {
+                Spk& s = sp[(size_t) k];
+                s.ring[0][pos] = s.ring[1][pos] = x[k];
+                const double a = k == 3 ? 0.0 : angle (k, n), sn = std::sin (a), cs = std::cos (a), lat = std::abs (std::asin (std::clamp (sn, -1.0, 1.0)));
+                const double itd = sr * 0.0875 / 343.0 * (lat + std::sin (lat));             // samples: the far ear is later
+                const double lagL = sn > 0.0 ? itd : 0.0, lagR = sn < 0.0 ? itd : 0.0;
+                for (int e = 0; e < 2; ++e)
+                {
+                    const double lag = e == 0 ? lagL : lagR, far = (e == 0 ? sn > 0.0 : sn < 0.0) ? std::abs (sn) : 0.0;
+                    double d = s.ring[e][(pos - (int) lag) & 63] * (1.0 - (lag - (int) lag)) + s.ring[e][(pos - (int) lag - 1) & 63] * (lag - (int) lag);
+                    const double fc = 16000.0 - 13500.0 * far, c = 1.0 - std::exp (-6.283185307179586 * fc / sr);
+                    s.lp[e] += (d - s.lp[e]) * c; d = s.lp[e];
+                    const double rear = cs < 0.0 ? -cs * 0.6 : 0.0, cr = 1.0 - std::exp (-6.283185307179586 * 6500.0 / sr);       // behind: duller
+                    s.rr[e] += (d - s.rr[e]) * cr; d += rear * (s.rr[e] - d);
+                    d *= 1.0 - 0.35 * far - 0.1 * rear;
+                    (e == 0 ? l : r) += d;
+                }
+            }
+            l *= 0.75; r *= 0.75;
+        }
+    private:
+        static double angle (int slot, int n)
+        {
+            static const double deg[8] = { -30.0, 30.0, 0.0, 0.0, -110.0, 110.0, -150.0, 150.0 };
+            double d = deg[slot]; if (n >= 8 && (slot == 4 || slot == 5)) d = slot == 4 ? -90.0 : 90.0; if (n == 1) d = 0.0;
+            return d * 3.14159265358979323846 / 180.0;
+        }
+        struct Spk { double ring[2][64] = {}; double lp[2] = {}, rr[2] = {}; };
+        double sr = 48000.0; std::array<Spk, 8> sp; int pos = 0;
+    };
+
     class Dsp
     {
     public:
         enum Command { cmdNone = 0 };
+        static constexpr int SLOTS = 1;
+        static constexpr double kMaxSeconds = 10.0;
         struct View
         {
             std::array<float, 8> level {}, cutHz {};            // the peak of each slot (0..1) and the cutoff it has now
@@ -31,12 +80,14 @@ namespace vne
             bool rears = false;                                 // 7.1 (side and rear pairs) rather than 5.1
             float inLevel = 0.0f, outLevel = 0.0f, env = 0.0f;
             bool anySolo = false;
+            bool armed = false, recording = false; int captures = 0, memVersion = 0;
         };
 
         void prepare (double sampleRate)
         {
             sr = sampleRate;
             for (auto& f : filt) f.prepare (sr);
+            cap = (int) (kMaxSeconds * sr); mAudio.assign ((size_t) (SLOTS * cap), 0.0f); mMeta.assign ((size_t) (SLOTS * 3), 0.0f); capture.prepare (sr, 6.0); bin.prepare (sr);
             for (auto* l : { &lim[0], &lim[1], &lim[2], &lim[3] }) { l->prepare (sr, 1.5, 80.0, true); }
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
             cached = false; snapped = false;
@@ -47,11 +98,23 @@ namespace vne
             for (auto& f : filt) f.reset();
             for (auto& l : lim) l.reset();
             for (auto& v : peak) v = 0.0;
-            tick = 0; phase = 0.0;
+            tick = 0; phase = 0.0; capture.reset(); bin.reset();
         }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
-        void command (int) {}
+        void command (int c) { if (c == 0) capture.toggle(); }
+        // your sound (saved with the session) and the offline pass
+        int memSlots() const { return SLOTS; }
+        int memSlotCap() const { return cap; }
+        std::vector<float>& memAudio() { return mAudio; }
+        std::vector<float>& memMeta() { return mMeta; }
+        void setCaptureAllowed (bool b) { captureAllowed = b; }
+        void memorySwapped()
+        {
+            if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3) { mAudio.assign ((size_t) (SLOTS * cap), 0.0f); mMeta.assign ((size_t) (SLOTS * 3), 0.0f); }
+            ++memVersion;
+        }
+        void setOrbitPhase (double ph, bool on) { extPhase = on; phaseExt = ph; }
         void setTransport (double bpm_, double ppq_, bool playing_) { bpm = bpm_ > 20.0 && bpm_ < 400.0 ? bpm_ : 120.0; ppq = ppq_; playing = playing_; }
         int getLatencySamples() const { return lim[0].latency(); }
         int maxLatencySamples() const { return getLatencySamples(); }
@@ -66,7 +129,7 @@ namespace vne
             lfeOn = v[pLfe] > 0.5f;
             for (int k = 0; k < 8; ++k) own[k] = v[pS0 + k];
             mix = v[pMix] * 0.01; outG = sk::dbToLin (v[pOutput]);
-            path = std::clamp ((int) (v[pPath] + 0.5f), 0, 3); phaseSpread = v[pPhaseSpread] * 0.01; smoothMs = v[pSmooth]; resoFB = v[pResoFB] * 0.01; linkPairs = v[pLinkPairs] > 0.5f; lfeFollow = v[pLfeFollow] > 0.5f; lfeMute = v[pLfeMute] > 0.5f; stereoFirst = v[pStereo] > 0.5f;
+            path = std::clamp ((int) (v[pPath] + 0.5f), 0, 3); phaseSpread = v[pPhaseSpread] * 0.01; smoothMs = v[pSmooth]; resoFB = v[pResoFB] * 0.01; linkPairs = v[pLinkPairs] > 0.5f; lfeFollow = v[pLfeFollow] > 0.5f; lfeMute = v[pLfeMute] > 0.5f; stereoFirst = v[pStereo] > 0.5f; preview = v[pPreview] > 0.5f;
             folAmt = v[pFolAmt]; folAtk = sk::timeCoef (v[pFolAtk] * 0.001, sr); folRel = sk::timeCoef (v[pFolRel] * 0.001, sr); folWho = std::clamp ((int) (v[pFolWho] + 0.5f), 0, 2);
             soloMask = 0; for (int k = 0; k < 8; ++k) if (v[pSolo0 + k] > 0.5f) soloMask |= 1 << k;
             for (auto& l : lim) l.setCeiling (sk::dbToLin (v[pCeiling]));
@@ -76,6 +139,7 @@ namespace vne
         {
             for (int k = 0; k < 8; ++k) { v.level[(size_t) k] = (float) std::min (1.0, peak[(size_t) k]); v.cutHz[(size_t) k] = (float) curHz[k]; }
             v.orbit = (float) std::fmod (phase, 6.283185307179586); v.slots = slotsUsed; v.rears = slotsUsed >= 8;
+            v.armed = capture.armed; v.recording = capture.recording; v.captures = capture.captures; v.memVersion = memVersion;
             v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.env = (float) std::min (1.0, envNow * 2.0); v.anySolo = soloMask != 0;
         }
 
@@ -128,6 +192,7 @@ namespace vne
         {
             const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
             slotsUsed = n;
+            if ((capture.armed || capture.recording) && capture.process (0.5 * (in[0] + (n >= 2 ? in[1] : in[0])), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
             if ((tick++ & 7) == 0) update (n);
             double wet[8] = {}, dry[8] = {};
             double ip = 0.0;
@@ -145,10 +210,11 @@ namespace vne
             if (lfeMute) o[3] = 0.0;
             for (int pr = 0; pr < 4; ++pr) lim[(size_t) pr].process (o[pr * 2], o[pr * 2 + 1], o[pr * 2], o[pr * 2 + 1]);
             if (soloMask != 0) for (int k = 0; k < 8; ++k) if (! (soloMask & (1 << k))) o[k] = 0.0;
+            if (preview) { double l, r; bin.process (o, n, l, r); for (int k = 0; k < 8; ++k) o[k] = k == 0 ? l : (k == 1 ? r : 0.0); }
             double op = 0.0;
             for (int k = 0; k < 8; ++k)
             {
-                out[k] = k < n ? o[k] : 0.0;
+                out[k] = (k < n || (preview && k < 2)) ? o[k] : 0.0;
                 const double a = std::abs (out[k]); op = std::max (op, a);
                 peak[(size_t) k] = std::max (peak[(size_t) k] * 0.9997, a);
             }
@@ -162,7 +228,8 @@ namespace vne
         {
             // the Orbit's phase: free (rpm) or with the song
             const double step = 8.0 / sr;
-            if (sync && playing) phase = 6.283185307179586 * std::fmod (ppq / kDivBeats[div] , 1.0);
+            if (extPhase) phase = phaseExt;
+            else if (sync && playing) phase = 6.283185307179586 * std::fmod (ppq / kDivBeats[div] , 1.0);
             else phase += 6.283185307179586 * step * (sync ? bpm / 60.0 / kDivBeats[div] : rate / 60.0);
             if (phase > 1.0e6) phase = std::fmod (phase, 6.283185307179586);
             randT += step * (sync ? bpm / 60.0 / kDivBeats[div] : rate / 60.0) * 6.283185307179586; if (randT > 1.0) { randT = 0.0; randTgt = (rng.uni() * 2.0 - 1.0) * 3.14159265358979; }
@@ -184,6 +251,7 @@ namespace vne
         double phaseSpread = 0.0, smoothMs = 6.0, resoFB = 0.0, folAmt = 0.0, folAtk = 0.99, folRel = 0.999, envNow = 0.0, folLevel = 0.0, randAng = 0.0, randTgt = 0.0, randT = 0.0; sk::Rng rng;
         double bpm = 120.0, ppq = 0.0, phase = 0.0, inPk = 0.0, outPk = 0.0, own[8] {}, curHz[8] {}, peak[8] {};
         int kind = 0, mode = 0, div = 2, tick = 0, slotsUsed = 2;
+        sk::Capture capture; Binaural bin; std::vector<float> mAudio, mMeta; int cap = 0, memVersion = 0; bool captureAllowed = true, preview = false, extPhase = false; double phaseExt = 0.0;
         bool stereoFirst = false, sync = false, lfeOn = false, playing = false, cached = false, snapped = false;
         float last[kNumParams] {};
         std::array<float, kNumParams> pv {};

@@ -13,7 +13,8 @@
 //               but each line's time and place slowly wander.
 //   Delay Mode- Fade: a change of Time crossfades two reads (no pitch bend). Doppler: it glides (the pitch bends). Shimmer: the shifted copy
 //               (Pitch, or +12 when it is 0) is added to the plain one on every pass. De-Shimmer: the same, -12.
-//   Freeze    - nothing new goes in, the feedback is 100 %.   Duck: the echoes you hear (not the loop) are turned down by how loud the input is.
+//   Freeze    - nothing new goes in, the feedback is 100 %.   Duck: the echoes you hear (not the loop) are turned down by how loud the input is (an internal
+//             sidechain: the input, or only its lows, middle or highs, with a sensitivity).
 //   Mix       - dry is full up to 50 %, the echoes are full from 50 %.
 // Latency is the output limiter's (1.5 ms). No allocation in process().
 
@@ -63,7 +64,7 @@ namespace prm
         {
             for (auto& l : ln) clearLine (l);
             limiter.reset(); wetSpec.reset();
-            outG = tOut; fast.v = slowEnv.v = 0.0; duckSm = 1.0;
+            outG = tOut; fast.v = slowEnv.v = 0.0; duckSm = 1.0; duckFilt.reset(); duckFilt2.reset();
             gPh = 0.0; lfoPh = 0.0; hitHold = 0; cnt = 0; nLast = 0;
             for (auto& l : ln) { l.dSl = l.dTo = l.dFrom = 0.0; l.xf = 1.0; }
             primed = false;
@@ -116,6 +117,8 @@ namespace prm
             spread = (double) v[pSpread] * 0.01;
             wobble = (double) v[pWobble] * 0.01;
             duck = (double) v[pDuck] * 0.01;
+            duckKey = std::clamp ((int) std::lround (v[pDuckKey]), 0, 3); duckSensLin = sk::dbToLin (v[pDuckSens]);
+            if (duckKey == 1) duckFilt.lowpass (sr, 200.0, 0.7071); else if (duckKey == 2) { duckFilt.highpass (sr, 250.0, 0.7071); duckFilt2.lowpass (sr, 3500.0, 0.7071); } else if (duckKey == 3) duckFilt.highpass (sr, 3500.0, 0.7071);
             const double m = (double) v[pMix] * 0.01;
             dryG = std::min (1.0, 2.0 * (1.0 - m)); wetG = std::min (1.0, 2.0 * m);
             tOut = sk::dbToLin (v[pOutput]);
@@ -255,8 +258,8 @@ namespace prm
                 }
                 ln[(size_t) i].lvl = std::max (std::abs (wet[i][0]) + std::abs (wet[i][1]), ln[(size_t) i].lvl * 0.9995);
             }
-            const double lvl = fast.process (inMono);
-            const double x = std::min (1.0, lvl * 7.0);
+            const double lvl = fast.process (duckKey == 0 ? inMono : (duckKey == 2 ? duckFilt2.process (duckFilt.process (inMono)) : duckFilt.process (inMono)));
+            const double x = std::min (1.0, lvl * 7.0 * duckSensLin);
             const double dTarget = 1.0 - duck * x;
             duckSm += (dTarget - duckSm) * (dTarget < duckSm ? duckAtk : duckRel);
             if (tailFading) { tailGain = std::max (0.0, tailGain - 1.0 / (std::max (0.1, fadeS) * sr)); }
@@ -399,7 +402,7 @@ namespace prm
         std::array<Line, kLines> ln;
         sk::Limiter limiter;
         sk::SpecAnalyser wetSpec;
-        sk::Env fast, slowEnv;
+        sk::Env fast, slowEnv; sk::Biquad duckFilt, duckFilt2; int duckKey = 0; double duckSensLin = 1.0;
         std::array<float, kNumParams> pv {}, last {};
         int mode = 0, topo = 0, nLines = 1, nLast = 0;
         double shiftBase = 48.0, grainS = 7200.0, spread = 0.4, wobble = 0.0, duck = 0.0;

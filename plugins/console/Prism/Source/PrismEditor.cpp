@@ -438,7 +438,8 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
              for (int i = 0; i < kLines; ++i) typed.setParamFromUi (pL (i, lTime), (float) juce::jlimit (10.0, 2000.0, ms * typed.getParam (pL (i, lTime)) / old0));
          }, "Tap the beat: the Time of every line follows the last few taps (their ratios stay). With Tempo Sync on, the song's tempo rules instead.");
     cycleKey (pWobShape, { 692, 366, 176, 28 });
-    dial (pDuckAtk, "Duck attack", { 28, 448, 96, 100 }); dial (pDuckRel, "Duck release", { 128, 448, 96, 100 });
+    cycleKey (pDuckKey, { 28, 436, 238, 24 });
+    dial (pDuckAtk, "Duck attack", { 28, 462, 84, 96 }); dial (pDuckRel, "Duck release", { 112, 462, 84, 96 }); dial (pDuckSens, "Duck sens.", { 196, 462, 72, 96 });
     cycleKey (pTail, { 270, 452, 196, 28 }); dial (pFade, "Tail fade", { 270, 484, 96, 100 }); dial (pFrzBars, "Freeze length", { 370, 484, 96, 100 });
     extraScreen ({ 490, 448, 382, 132 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     { g.setColour (kTextDim); g.setFont (mono (9.0f)); g.drawFittedText ("Duck (on page 1) lowers the echoes while the sound plays: attack is how fast, release how fast they come back.\n\nWhen the song stops: Ring Out leaves the echoes; Cut stops them; Fade turns them down over the Tail fade time.\n\nFreeze length lets go of a Freeze after that many bars (0 holds).", r.reduced (10.0f, 8.0f).toNearestInt(), juce::Justification::topLeft, 12); });

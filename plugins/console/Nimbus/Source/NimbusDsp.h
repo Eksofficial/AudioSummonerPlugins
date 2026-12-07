@@ -10,7 +10,8 @@
 //   Spectral      a phase vocoder (1024 points, 75 % overlap) reading the buffer at Position: Pitch moves the bins, Size blurs, Density thins to the
 //                 strongest partials, Texture scrambles phases and punches holes, Spread decorrelates the channels.
 //   After the cloud: the feedback (back into the buffer, high-passed and soft-clipped), then the reverb (two eight-line FDNs, diffused and modulated,
-//   with a pre-delay), Blend (equal power), Output and a look-ahead limiter. Only the front pair is processed; other channels pass through.
+//   with a pre-delay), Blend (equal power), Output and a look-ahead limiter. The cloud is recorded from the front pair (or, with Fold, the whole room) and placed
+//   round the speakers; the other channels pass through dry. Tempo Sync sets the delay time / grain size from the song's tempo; Freeze can wait for a beat or a bar.
 // processMulti: in = 8 slots (L R C LFE Ls Rs Lsr Rsr), numIn = 1, 2, 6 or 8; out = the same slots.
 
 #include "SkDsp.h"
@@ -85,7 +86,7 @@ namespace nmb
         {
             if (bpm > 20.0 && bpm < 400.0) bpmHost = bpm;
             if (playing && ! playingHost) { rhOrigin = (rhMode == 3) ? ppq : 0.0; lastStep = -1000000; }
-            playingHost = playing; if (playing) ppqNow = ppq;
+            playingHost = playing; if (playing) { ppqNow = ppq; qBeat = ppq; }
         }
         int getLatencySamples() const { return lim[0].latency(); }
         int maxLatencySamples() const { return getLatencySamples(); }
@@ -99,7 +100,7 @@ namespace nmb
             position = v[pPosition] * 0.01; size = v[pSize] * 0.01; pitch = v[pPitch]; density = v[pDensity] * 0.01; texture = v[pTexture] * 0.01;
             scatter = v[pScatter] * 0.01; jitter = v[pJitter] * 0.01; reverseP = v[pReverse] * 0.01; quant = std::clamp ((int) (v[pQuant] + 0.5f), 0, 6);
             spread = v[pSpread] * 0.01; inG = sk::dbToLin (v[pGain]); feedback = v[pFeedback] * 0.01; mix = v[pMix] * 0.01;
-            frozenReq = v[pFreeze] > 0.5f;
+            frozenReq = v[pFreeze] > 0.5f; syncOn = v[pSync] > 0.5f; syncNote = std::clamp ((int) (v[pNote] + 0.5f), 0, 7); freezeQ = std::clamp ((int) (v[pFreezeQ] + 0.5f), 0, 2); foldIn = v[pFold] > 0.5f;
             const int q = std::clamp ((int) (v[pQuality] + 0.5f), 0, 3);
             if (q != qualityNow) { qualityNow = q; bufLen = std::min (cap, (int) (kQualitySeconds[q] * sr)); stereoBuf = (q % 2) == 0; lofi = q >= 2; wr = 0; filled = 0; std::fill (bufL.begin(), bufL.end(), 0.0f); std::fill (bufR.begin(), bufR.end(), 0.0f); for (auto& g : grains) g.on = false; for (auto& s : sp) s.reset(); }
             rev = v[pReverb] * 0.01;
@@ -181,8 +182,19 @@ namespace nmb
             const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
             slotsUsed = n; outSlots = n >= 6 ? n : 2;
             ++tick;
+            // Freeze waits for the beat or the bar when asked to (the song's position, or a clock at its tempo when stopped)
+            { const double q0 = qBeat; qBeat += bpmHost / 60.0 / sr;
+              if (freezeQ == 0) frozenLatch = frozenReq;
+              else if (frozenLatch != frozenReq) { const double b = freezeQ == 1 ? 1.0 : 4.0; if (std::floor (qBeat / b) != std::floor (q0 / b)) frozenLatch = frozenReq; } }
             frozen = isFrozen();
-            const double inL = in[0], inR = n >= 2 ? in[1] : in[0], mono = 0.5 * (inL + inR);
+            double inL = in[0], inR = n >= 2 ? in[1] : in[0];
+            if (foldIn && n >= 6)       // the centre and the surrounds go into the cloud too
+            {
+                const double c = 0.7071 * in[2];
+                inL = 0.62 * (in[0] + c + 0.7071 * in[4] + (n >= 8 ? 0.7071 * in[6] : 0.0));
+                inR = 0.62 * (in[1] + c + 0.7071 * in[5] + (n >= 8 ? 0.7071 * in[7] : 0.0));
+            }
+            const double mono = 0.5 * (inL + inR);
             // ---- the input's level (the follower), its pitch, the motion of the room, the modulators
             { const double l = std::abs (mono); env = l > env ? folAtk * env + (1.0 - folAtk) * l : folRel * env + (1.0 - folRel) * l; }
             duckEnv += (std::abs (mono) - duckEnv) * (std::abs (mono) > duckEnv ? 0.01 : 0.0006);
@@ -257,7 +269,7 @@ namespace nmb
         };
 
         // Freeze takes hold once there is something to hold (half a second recorded): a preset that is frozen from the start records first
-        bool isFrozen() const { return frozenReq && filled >= std::min (bufLen, (int) (0.5 * sr)); }
+        bool isFrozen() const { return frozenLatch && filled >= std::min (bufLen, (int) (0.5 * sr)); }
         int avail() const { return std::max(0, std::min (filled, bufLen)); }
         static double softClip (double x) { const double a = std::abs (x); return a <= 1.0 ? x : (x < 0 ? -1.0 : 1.0) * (1.0 + std::tanh (a - 1.0)); }
         static double mulaw (double x)
@@ -366,8 +378,10 @@ namespace nmb
         }
         static double ampFor (double ovl) { return 1.0 / std::sqrt (std::max (1.0, ovl * 0.5)); }
 
+        double noteSamples() const { return kNoteBeats[syncNote] * 60.0 / std::max (20.0, bpmHost) * sr; }
         double sizeSamples() const
         {
+            if (syncOn && mode != 2) return std::min (std::max (64.0, noteSamples()), (double) std::max (64, avail() / 2));
             const double ms = 5.0 * std::pow (200.0, size);                 // 5 ms to 1 s
             return std::min (ms * 0.001 * sr, (double) std::max (64, avail() / 2));
         }
@@ -434,7 +448,7 @@ namespace nmb
                 const double minT = 0.02 * sr;
                 if (frozen)
                 {
-                    const double loop = std::clamp (minT * 2.0 + size * size * av, minT * 2.0, std::max (minT * 2.0, av * 0.98));
+                    const double loop = syncOn ? std::clamp (noteSamples(), minT * 2.0, std::max (minT * 2.0, av * 0.98)) : std::clamp (minT * 2.0 + size * size * av, minT * 2.0, std::max (minT * 2.0, av * 0.98));
                     xfadeFrac = std::clamp (0.06 * sr / (loop + 0.12 * sr), 0.01, 0.2);
                     const double xf = loop * xfadeFrac;
                     const double startLag = std::min (av - 2.0, loop + xf + position * std::max (0.0, av - loop - 2.0 * xf - 4.0));
@@ -444,7 +458,7 @@ namespace nmb
                 }
                 else
                 {
-                    const double t = std::min (av - 2.0, minT + position * position * std::max (0.0, 0.97 * (double) bufLen - minT));
+                    const double t = syncOn ? std::min (av - 2.0, std::max (minT, noteSamples())) : std::min (av - 2.0, minT + position * position * std::max (0.0, 0.97 * (double) bufLen - minT));
                     const double wobble = scatter > 0.0 ? rng.bip() * scatter * 0.004 * sr : 0.0;
                     headLagNow = t;
                     overlapNow = 2.0;
@@ -656,6 +670,7 @@ namespace nmb
     private:
         int cap = 0, bufLen = 48000, wr = 0, filled = 0, qualityNow = -1, slotsUsed = 2, tick = 0, holdN = 0, spCount = 0;
         std::vector<float> bufL, bufR;
+        bool syncOn = false, foldIn = false, frozenLatch = false; int syncNote = 1, freezeQ = 0; double qBeat = 0.0;
         bool stereoBuf = true, lofi = false, frozenReq = false, frozen = false, cached = false, revCached = false, fireNow = false;
         std::array<Grain, kMaxGrains> grains;
         double countdown = 1.0, drift = 0.0, xfadeFrac = 0.1, overlapNow = 1.0, headLagNow = 0.0;

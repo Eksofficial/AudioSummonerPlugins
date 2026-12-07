@@ -411,6 +411,7 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     cycleKey (pMotion, { 266, 96, 100, 28 });
     dial (pMotionRate, "Rate", { 372, 92, 66, 84 }); dial (pDistance, "Distance", { 440, 92, 66, 84 }); dial (pRearLvl, "Rear", { 508, 92, 66, 84 });
     dial (pSpread, "Spread", { 372, 176, 66, 84 });
+    toggleKey (pSync, "SYNC", { 446, 178, 62, 24 }, 9.5f); cycleKey (pNote, { 512, 178, 62, 24 }); cycleKey (pFreezeQ, { 446, 206, 128, 24 }); toggleKey (pFold, "FOLD ROOM IN", { 446, 234, 128, 24 }, 9.5f);
     {
         auto* n = screen ({ 266, 134, 100, 122 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
         {

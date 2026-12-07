@@ -11,7 +11,7 @@ struct VaneTraits
     static constexpr bool kSanitizeInput = true;   // a NaN or infinite input sample counts as silence; the engine restarts if its output goes non-finite
     static constexpr sk::lic::Product product = sk::lic::vane;     // paid, 25 USD
     static constexpr int kNumParams = vne::kNumParams;
-    static constexpr bool hasMemory = false;
+    static constexpr bool hasMemory = true;       // your sound (a file or ARM INPUT) for the Orbit pass export, saved with the session
     static constexpr bool kLink = true;            // Summoner Link: Puppeteer can drive the Cutoff, the Orbit...
     static constexpr int kCeilingParam = vne::pCeiling;
     static const sk::ParamInfo* params() { return vne::kParams; }

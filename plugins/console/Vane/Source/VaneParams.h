@@ -14,6 +14,8 @@ namespace vne
     inline constexpr double kDivBeats[4]   = { 4.0, 8.0, 16.0, 32.0 };
     inline const char* const kPathNames[4] = { "Circle", "Figure 8", "Ping-pong", "Random" };
     inline const char* const kWhoNames[3]  = { "All", "Rear Only", "Front Only" };
+    inline const char* const kPassNames[2]   = { "Pass", "Sweep" };
+    inline const char* const kLayoutNames[3] = { "Stereo", "5.1", "7.1" };
     inline const char* const kSpeaker[8]   = { "Left", "Right", "Centre", "LFE", "Surr L", "Surr R", "Rear L", "Rear R" };
 
     enum ParamIndex
@@ -26,6 +28,7 @@ namespace vne
         pFolAmt, pFolAtk, pFolRel, pFolWho,
         pSolo0, pSolo1, pSolo2, pSolo3, pSolo4, pSolo5, pSolo6, pSolo7,
         pStereo,                                                                         // Stereo First
+        pPreview, pPassKind, pTurns, pPassLayout, pPassBin,                              // headphone preview and the pass export
         kNumParams
     };
 
@@ -69,6 +72,11 @@ namespace vne
         sk::toggle ("solo0", "Solo Left", false), sk::toggle ("solo1", "Solo Right", false), sk::toggle ("solo2", "Solo Centre", false), sk::toggle ("solo3", "Solo LFE", false),
         sk::toggle ("solo4", "Solo Surround L", false), sk::toggle ("solo5", "Solo Surround R", false), sk::toggle ("solo6", "Solo Rear L", false), sk::toggle ("solo7", "Solo Rear R", false),
         sk::toggle ("stereo",    "Stereo First",  false),
+        sk::toggle ("preview",   "Headphone Preview", false),
+        sk::choice ("passkind",  "Export Kind",   kPassNames, 0),
+        sk::cont   ("turns",     "Sweep Turns",   1.0f, 8.0f, 1.0f, 2.0f, 0, ""),
+        sk::choice ("passlayout", "Export Layout", kLayoutNames, 1),
+        sk::toggle ("passbin",   "Export Headphone File", true),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -155,6 +163,11 @@ namespace vne
             case pFolWho:    return "Which speakers the follower moves: all, the rear ones only, or the front ones only.";
             case pStereo:    return "Treats the track as a stereo pair first: the filter has a left and a right side only. Left / Right, the Left and Right dials and the Orbit work on those two sides (the Orbit becomes a stereo sweep, left against right), Front / Back is ignored, and on a 5.1 or 7.1 track the other speakers copy the side they are on (the centre takes the average).";
             case pSolo0: case pSolo1: case pSolo2: case pSolo3: case pSolo4: case pSolo5: case pSolo6: case pSolo7: return "Listen to this speaker alone. With any speaker soloed, the others are silent.";
+            case pPreview:   return "Monitoring only: folds the speakers down to a stereo headphone mix (the head's delay and shadow between the ears, a duller rear), so you can hear the Orbit with headphones. Switch it off for the real output.";
+            case pPassKind:  return "Pass: your sound goes through the filter once, with the Orbit running at its own Rate (or the song's tempo). Sweep: the Orbit makes exactly Sweep Turns turns over the length of the sound, whatever the Rate.";
+            case pTurns:     return "For Sweep: how many whole turns the Orbit makes over the length of your sound.";
+            case pPassLayout: return "How many speakers the exported pass has: Stereo, 5.1 or 7.1. Your sound is sent to every speaker, so the Orbit's bright spot is what moves it round the room.";
+            case pPassBin:   return "Also export a stereo headphone file of the pass (the same fold as Headphone Preview).";
             default:         return "";
         }
     }
