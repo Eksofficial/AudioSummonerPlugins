@@ -611,7 +611,7 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     for (int b = 0; b < 4; ++b)
     {
         const int x = 20 + b * 217;
-        panel ({ x, 200, 208, 300 });
+        panel ({ (float) x, 200.0f, 208.0f, 300.0f });
         label ((juce::String ("BAND ") + juce::String (b + 1) + (b == 3 ? "  (4 BANDS ONLY)" : "")), { (float) x + 14.0f, 205.0f, 190.0f, 14.0f });
         dial (pMbB (b, 0), "Threshold", { x + 2, 224, 100, 90 }); dial (pMbB (b, 1), "Ratio", { x + 106, 224, 100, 90 });
         dial (pMbB (b, 2), "Attack", { x + 2, 316, 100, 90 }); dial (pMbB (b, 3), "Release", { x + 106, 316, 100, 90 });
