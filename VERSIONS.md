@@ -108,7 +108,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ## Changelog
 
 ### Prism 2.10.0: a calmer light skin, a serif for the dark one (2026-12-07)
-- Light skin: bone panels and ink instead of cream plastic, the raised keys and slide switches of 2.9 (kept), engraved dials (a thin ring, an accent arc, a flat centre, a pointer), no screws, flat screens without scanlines, and a prism with split light in place of the hexagon (the mode number sits small in its corner). It keeps the monospaced type.
+- Light skin: the cream panels, screens, keys and switches of 2.9 are kept; the dials are engraved (a thin ring, an accent arc, a flat centre, a pointer) and a prism with split light in place of the hexagon (the mode number sits small in its corner). It keeps the monospaced type.
 - Dark (slate) skin: unchanged except the type, which is now the kit's serif (IM Fell small caps and Spectral). `sk::slate::fontHook` (SkSlate.h) is an opt-in hook for it; no other plugin sets it.
 - Drawn on Linux in the light skin only (0 layout notes); the dark skin's serif was not drawn. Not heard. Temper, Vane, Chantry, Reckoner, Nimbus and Anvil are unchanged.
 ### Reckoner 1.9.0: ALL NODES, the Fix layer (it follows the sound), a Timeline, and Dynamic explained (2026-12-03; engine tests pass offline on synthetic sound (`tests/t_fix.cpp`); window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard)

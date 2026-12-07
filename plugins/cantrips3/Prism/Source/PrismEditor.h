@@ -14,9 +14,9 @@
 namespace pcon
 {
     inline juce::Colour col (juce::uint32 v) { return juce::Colour (v); }
-    inline juce::Colour kBack = col (0xffe4dcc9), kCream = col (0xffeee7d6), kCreamHi = col (0xffeee7d6), kCreamLo = col (0xffb6ab8f),
-                        kWell = col (0xffddd4bd), kInk = col (0xff2b261c), kInkDim = col (0xff6f6753), kRing = col (0xffb6ab8f), kTick = col (0xffb6ab8f),
-                        kAccent = col (0xff34609f);                // the light skin: bone panels, ink, flat keys and engraved dials (2.10.0)
+    inline juce::Colour kBack = col (0xff25221f), kCream = col (0xffd8d2c4), kCreamHi = col (0xfff0ebe0), kCreamLo = col (0xffa8a192),
+                        kWell = col (0xff9b988e), kInk = col (0xff4b473d), kInkDim = col (0xff6f6a5d), kRing = col (0xff141618), kTick = col (0xff62748a),
+                        kAccent = col (0xff34609f);                // accent of the engraved light-skin dials (2.10.0)
     inline juce::Colour kScreen = col (0xff141a1f), kText = col (0xffe6eef5), kTextDim = col (0xff7f93a3);
     inline const juce::Colour kLit = col (0xffb9d8ff), kRed = col (0xffff7a6a);
     inline const juce::Colour kScreenLight = col (0xff141a1f), kTextLight = col (0xffe6eef5), kTextDimLight = col (0xff7f93a3);
@@ -35,8 +35,8 @@ namespace pcon
         }
         else
         {
-            kBack = col (0xffe4dcc9); kCream = col (0xffeee7d6); kCreamHi = col (0xffeee7d6); kCreamLo = col (0xffb6ab8f);
-            kWell = col (0xffddd4bd); kInk = col (0xff2b261c); kInkDim = col (0xff6f6753); kRing = col (0xffb6ab8f); kTick = col (0xffb6ab8f);
+            kBack = col (0xff25221f); kCream = col (0xffd8d2c4); kCreamHi = col (0xfff0ebe0); kCreamLo = col (0xffa8a192);
+            kWell = col (0xff9b988e); kInk = col (0xff4b473d); kInkDim = col (0xff6f6a5d); kRing = col (0xff141618); kTick = col (0xff62748a);
             sk::slate::fontHook = nullptr;
             kScreen = kScreenLight; kText = kTextLight; kTextDim = kTextDimLight;
         }
