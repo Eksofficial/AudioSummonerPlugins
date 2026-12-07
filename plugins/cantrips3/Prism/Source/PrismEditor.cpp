@@ -32,27 +32,27 @@ namespace pcon
         {
             const float ph = 15.0f;
             const juce::Rectangle<float> pill (b.getX() + 1.0f, b.getBottom() - ph - 1.0f, b.getWidth() - 2.0f, ph);
-            const juce::Colour onC = darkSkin ? sk::slate::emberHi : kAccent, offC = darkSkin ? sk::slate::line : kCreamLo;
+            const juce::Colour onC = darkSkin ? sk::slate::emberHi : lit, offC = darkSkin ? sk::slate::line : kCreamLo.darker (0.35f);
             g.setColour (darkSkin ? (on ? sk::slate::ink : sk::slate::dim) : kInk); g.setFont (mono (9.5f));
             g.drawText (text, juce::Rectangle<float> (b.getX(), b.getY(), b.getWidth(), 10.0f), juce::Justification::centred, false);
             if (on) { sk::slate::halo (g, pill.getCentre(), 16.0f, onC, 0.35f); }
-            const float pr = darkSkin ? ph * 0.5f : 2.0f;
-            g.setColour (on ? onC : offC); g.fillRoundedRectangle (pill, pr);
-            g.setColour (juce::Colours::black.withAlpha (darkSkin ? 0.35f : 0.18f)); g.drawRoundedRectangle (pill, pr, 1.0f);
+            g.setColour (on ? onC : offC); g.fillRoundedRectangle (pill, ph * 0.5f);
+            g.setColour (juce::Colours::black.withAlpha (0.35f)); g.drawRoundedRectangle (pill, ph * 0.5f, 1.0f);
             const float kr = ph - 4.0f, kx = on ? pill.getRight() - kr - 2.0f : pill.getX() + 2.0f;
-            g.setColour (over ? juce::Colour (0xfff4f4f0) : juce::Colour (0xffd9dad4));
-            if (darkSkin) g.fillEllipse (kx, pill.getY() + 2.0f, kr, kr); else g.fillRect (kx, pill.getY() + 2.0f, kr, kr);
-            g.setFont (mono (7.5f)); g.setColour (on ? (darkSkin ? sk::slate::bg : kCream) : (darkSkin ? sk::slate::dim : kInk));
+            g.setColour (over ? juce::Colour (0xfff4f4f0) : juce::Colour (0xffd9dad4)); g.fillEllipse (kx, pill.getY() + 2.0f, kr, kr);
+            g.setFont (mono (7.5f)); g.setColour (on ? (darkSkin ? sk::slate::bg : kInk) : (darkSkin ? sk::slate::dim : kInk));
             g.drawText (on ? "ON" : "OFF", on ? pill.withTrimmedRight (kr + 2.0f) : pill.withTrimmedLeft (kr + 3.0f), juce::Justification::centred, false);
             return;
         }
         if (darkSkin) { sk::slate::key (g, b, text, font, on, over, down, lit == kLit ? sk::slate::emberHi : lit); return; }
-        const auto face = b.withTrimmedTop (down ? 1.0f : 0.0f);                        // the light skin: a flat key with a hairline; lit, it takes the accent
-        const juce::Colour ac = lit == kLit ? kAccent : lit.darker (0.35f);
-        if (on) { g.setColour (ac.withAlpha (0.16f)); g.fillRoundedRectangle (face, 2.0f); }
-        else if (over) { g.setColour (kInk.withAlpha (0.06f)); g.fillRoundedRectangle (face, 2.0f); }
-        g.setColour (on ? ac : (over ? kInkDim : kCreamLo)); g.drawRoundedRectangle (face.reduced (0.5f), 2.0f, 1.0f);
-        g.setColour (on ? ac : kInk);
+        g.setColour (kCreamLo.darker (0.35f)); g.fillRoundedRectangle (b, 5.0f);            // the raised keycap of 2.9 (kept)
+        const auto face = b.withTrimmedBottom (down ? 1.0f : 4.0f).withTrimmedTop (down ? 3.0f : 0.0f);
+        if (on) { g.setColour (lit.withAlpha (0.28f)); g.fillRoundedRectangle (b.expanded (1.0f), 6.0f); }
+        const juce::Colour hi = col (0xfffaf6ea), lo = kWell, top = on ? lit.brighter (0.35f) : (over ? hi.brighter (0.1f) : hi), bot = on ? lit : lo;
+        g.setGradientFill (juce::ColourGradient (top, face.getX(), face.getY(), bot, face.getX(), face.getBottom(), false));
+        g.fillRoundedRectangle (face, 4.5f);
+        g.setColour (juce::Colours::black.withAlpha (0.18f)); g.drawRoundedRectangle (face, 4.5f, 1.0f);
+        g.setColour (on ? lit.darker (0.9f) : kInk);
         g.setFont (mono (font));
         g.drawText (text, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
     }
