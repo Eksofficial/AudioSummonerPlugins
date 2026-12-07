@@ -1,0 +1,342 @@
+{
+ "name": "Fray",
+ "tagline": "Distortion, saturation and tremolo that wreck a sound and move it",
+ "stats": [
+  [
+   "33",
+   "presets"
+  ],
+  [
+   "41",
+   "controls"
+  ],
+  [
+   "1.1.0",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Fray 1.1.0",
+ "cover": {
+  "motif": "wave",
+  "seed": 3
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "Distortion, saturation and tremolo in one chain, built to wreck and to move a sound. 24 drive modes (tape, tube, triode, pentode, transformer, diodes, clips, folds, rectifiers, fuzz, octave fuzz, Chebyshev harmonics, bit crush, sample reduce, dead zone, staircase), each at its own drive in up to three bands so the bass can stay clean while the highs burn, kept at about the same level so you hear colour, not loudness. 13 tremolo modes (sine, triangle, square, saws, opto, harmonic, stutter gate, random steps, smooth random, a self-ducker, an engine idle, a power failing) free or locked to the tempo, and the tremolo can move the drive so the distortion pulses with it. Damage is one dial from clean to broken: more drive and random dropouts, the same for the same seed. Spread turns the tremolo out of step from speaker to speaker, round a 5.1 or 7.1 room. Takes mono through 7.1."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Fray.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Warm Tape**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your sound",
+    "Drive: 24 modes, 1 or 3 bands",
+    "Tremolo: 13 modes",
+    "Damage",
+    "Output"
+   ],
+   "paras": []
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Bands",
+      "1 Band / 3 Bands",
+      "1 Band drives the whole sound with the Low mode and drive. 3 Bands splits it at the two crossovers (page 2) and gives the low, mid and high band their own mode and drive, so you can keep the bass clean and wreck the highs."
+     ],
+     [
+      "Low Mode",
+      "Tape / Tube / Triode / Pentode / Transformer / Soft Diode / Hard Diode / Hard Clip / Soft Clip / Sine Fold / Triangle Fold / Half Rectify / Full Rectify / Rails / Fuzz / Octave Fuzz / Sine Shaper / Chebyshev 2 / Chebyshev 3 / Harmonic Stack / Bit Crush / Sample Reduce / Dead Zone / Staircase",
+      ""
+     ],
+     [
+      "Mid Mode",
+      "Tape / Tube / Triode / Pentode / Transformer / Soft Diode / Hard Diode / Hard Clip / Soft Clip / Sine Fold / Triangle Fold / Half Rectify / Full Rectify / Rails / Fuzz / Octave Fuzz / Sine Shaper / Chebyshev 2 / Chebyshev 3 / Harmonic Stack / Bit Crush / Sample Reduce / Dead Zone / Staircase",
+      ""
+     ],
+     [
+      "High Mode",
+      "Tape / Tube / Triode / Pentode / Transformer / Soft Diode / Hard Diode / Hard Clip / Soft Clip / Sine Fold / Triangle Fold / Half Rectify / Full Rectify / Rails / Fuzz / Octave Fuzz / Sine Shaper / Chebyshev 2 / Chebyshev 3 / Harmonic Stack / Bit Crush / Sample Reduce / Dead Zone / Staircase",
+      "The kind of distortion in this band. Tape, Tube, Triode, Pentode and Transformer are warm saturations; the Diodes and Clips are harder; Folds turn the wave back on itself; Rectify makes octaves; Fuzz and Octave Fuzz are fuzz pedals; Rails clips the two halves at different levels; Chebyshev adds a chosen harmonic; Bit Crush and Sample Reduce are digital; Dead Zone is crossover distortion; Staircase quantizes smoothly."
+     ],
+     [
+      "Low Drive",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Mid Drive",
+      "0–100 %",
+      ""
+     ],
+     [
+      "High Drive",
+      "0–100 %",
+      "How hard this band is driven. The level is kept about even, so the dial changes the colour more than the loudness."
+     ],
+     [
+      "Tone",
+      "-100–100 %",
+      "Tilts the sound after the drive: negative darkens (rolls the highs off), positive brightens."
+     ],
+     [
+      "Mix",
+      "0–100 %",
+      "Dry to driven."
+     ],
+     [
+      "Output",
+      "-24–12 dB",
+      "Output level."
+     ],
+     [
+      "Oversample",
+      "on / off",
+      "Runs the drive at twice the sample rate so the new highs do not fold back as a harsh alias. Costs more CPU."
+     ],
+     [
+      "Damage",
+      "0–100 %",
+      "One dial from clean to broken: adds drive in every band, and random short dropouts and sags that get more frequent as it rises (the same pattern for the same Seed)."
+     ],
+     [
+      "Tremolo Mode",
+      "Sine / Triangle / Square / Saw Up / Saw Down / Opto / Harmonic / Stutter Gate / Random Steps / Smooth Random / Ducker / Engine / Power Fail",
+      "The shape of the tremolo: Sine, Triangle, Square, Saw Up and Saw Down; Opto (a lamp that lights fast and fades slowly); Harmonic (lows and highs swing against each other); Stutter Gate (chopped on and off); Random Steps and Smooth Random; Ducker (the sound ducks itself when it is loud, a pump); Engine (an idle with a flutter); Power Fail (a wobble that slows down and dies, over and over)."
+     ],
+     [
+      "Tremolo Rate",
+      "0.05–40 Hz",
+      "How fast the tremolo goes, in hertz (when Sync is off)."
+     ],
+     [
+      "Tremolo Sync",
+      "on / off",
+      "Locks the tremolo to the song's tempo, with the note value you choose."
+     ],
+     [
+      "Tremolo Note",
+      "1/1 / 1/2 / 1/4 / 1/8 / 1/8T / 1/16 / 1/16T / 1/32",
+      "The note value when Sync is on."
+     ],
+     [
+      "Tremolo Depth",
+      "0–100 %",
+      "How deep the tremolo is. 0 is off."
+     ],
+     [
+      "Tremolo Shape",
+      "0–100 %",
+      "Reshapes the wave: for Square and Stutter the width of the on part, for others how soft or sharp the swing is."
+     ],
+     [
+      "Tremolo Spread",
+      "0–360 deg",
+      "How far the tremolo is out of step from speaker to speaker. On stereo, the right is that far behind the left; on a surround track the tremolo travels round the room (360 is a full turn). 0 moves every channel together."
+     ],
+     [
+      "Tremolo to Drive",
+      "-100–100 %",
+      "Lets the tremolo move the drive, so the distortion pulses with it. Negative: the distortion grows as the sound dips."
+     ],
+     [
+      "Crossover 1",
+      "60–1000 Hz",
+      "Where the low band ends and the mid band begins (3 Bands)."
+     ],
+     [
+      "Crossover 2",
+      "1000–9000 Hz",
+      "Where the mid band ends and the high band begins (3 Bands)."
+     ],
+     [
+      "Bias",
+      "-100–100 %",
+      "Pushes the wave off centre before the drive, which adds even harmonics (a warmer, lopsided sound). The drive's own DC is removed."
+     ],
+     [
+      "Follow",
+      "-100–100 %",
+      "Lets the sound's own level move the drive: positive drives louder passages harder, negative drives quiet parts harder."
+     ],
+     [
+      "Order",
+      "Drive then Tremolo / Tremolo then Drive",
+      "Whether the tremolo comes after the distortion (the usual way: the swing is clean) or before it (the distortion reacts to the dip, so it chatters)."
+     ],
+     [
+      "Seed",
+      "1–999",
+      "The pattern of the random modes and of Damage's dropouts. The same number gives the same pattern every time."
+     ],
+     [
+      "Process the LFE",
+      "on / off",
+      "Also drive the LFE channel. Off passes it untouched."
+     ],
+     [
+      "Delta Listen",
+      "on / off",
+      "Listen to what the effect adds or takes away: the processed sound minus the dry sound."
+     ],
+     [
+      "Health",
+      "0–100 %",
+      "How healthy the thing is, from 100 (clean, nothing added) to 0 (broken). The four Health dials say what it does on the way: more drive, a tremolo, a faster tremolo and a lower level. One value for the game to drive."
+     ],
+     [
+      "Health Drive",
+      "0–100 %",
+      "How much extra drive Health adds in every band when it is at 0."
+     ],
+     [
+      "Health Tremolo",
+      "0–100 %",
+      "How much tremolo depth Health adds at 0."
+     ],
+     [
+      "Health Rate",
+      "0–100 %",
+      "How much faster the tremolo gets at Health 0 (up to three times)."
+     ],
+     [
+      "Health Level",
+      "-12–6 dB",
+      "The level at Health 0, so a broken sound can sit lower (or a little higher) in the mix."
+     ],
+     [
+      "Health Glide",
+      "20–3000 ms",
+      "How slowly Health's changes follow the value, so a drop in health is a slide and not a jump."
+     ],
+     [
+      "Health Tremolo Mode",
+      "As Set / Sine / Triangle / Square / Saw Up / Saw Down / Opto / Harmonic / Stutter Gate / Random Steps / Smooth Random / Ducker / Engine / Power Fail",
+      "The tremolo Health brings in as it falls. As Set uses the mode on the main page; the others swap it, for instance a Stutter Gate for a dying radio."
+     ],
+     [
+      "Hit Burst",
+      "0–100 %",
+      "How hard a hit kicks the drive. The input's sudden loud sounds (or the FIRE key) start a burst that dies away over Hit Time. 0 is off."
+     ],
+     [
+      "Hit Time",
+      "20–3000 ms",
+      "How long a burst takes to die away."
+     ],
+     [
+      "Hit Curve",
+      "Fast Fall / Straight Fall / Wobble",
+      "The way a burst dies: a quick fall, a straight fall, or a wobble that shakes as it falls."
+     ],
+     [
+      "Hit Threshold",
+      "-60–0 dB",
+      "How loud a sudden sound has to be to start a burst."
+     ],
+     [
+      "Hit Follows Level",
+      "on / off",
+      "On: a louder hit starts a harder burst."
+     ],
+     [
+      "Hit Flick",
+      "0–100 %",
+      "A flick of tremolo depth that goes with every burst."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "New in 1.1.0",
+   "bullets": [
+    "A **GAME page**: **Health** (100 clean to 0 broken, one value for a game) adds drive, tremolo and a level drop; **Hit Reaction** starts a burst of drive when a sudden loud sound arrives, or on FIRE. Both off is the old sound."
+   ]
+  },
+  {
+   "title": "Presets and version 1.1.0",
+   "paras": [
+    "**33 presets** ship with Fray 1.1.0."
+   ],
+   "bullets": [
+    "Init",
+    "Warm Tape",
+    "Tube Glow",
+    "Transformer Thump",
+    "Guitar Crunch",
+    "Fuzz Face",
+    "Octave Growl",
+    "Wavefolder",
+    "Rectified",
+    "Even Harmonics",
+    "Odd Harmonics",
+    "Lo-Fi Crush",
+    "Radio Reduce",
+    "Three-Band Grit",
+    "Keep the Bass Clean",
+    "Classic Tremolo",
+    "Opto Tremolo",
+    "Harmonic Tremolo",
+    "Stutter Gate",
+    "Random Steps",
+    "Sidechain Pump",
+    "Engine Idle",
+    "Power Failing",
+    "Pulsing Distortion",
+    "Breathing Drive",
+    "Rotating Trem",
+    "Damaged Machine",
+    "Wrecked",
+    "Wounded",
+    "Last Breath",
+    "Radio Dying",
+    "Damage Flash",
+    "Stagger"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Fray is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.1.0."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "Distortion, saturation and tremolo in one chain, built to wreck and to move a sound. 24 drive modes (tape, tube, triode, pentode, transformer, diodes, clips, folds, rectifiers, fuzz, octave fuzz, Chebyshev harmonics, bit crush, sample reduce, dead zone, staircase), each at its own drive in up to three bands so the bass can stay clean while the highs burn, kept at about the same level so you hear colour, not loudness. 13 tremolo modes (sine, triangle, square, saws, opto, harmonic, stutter gate, random steps, smooth random, a self-ducker, an engine idle, a power failing) free or locked to the tempo, and the tremolo can move the drive so the distortion pulses with it. Damage is one dial from clean to broken: more drive and random dropouts, the same for the same seed. Spread turns the tremolo out of step from speaker to speaker, round a 5.1 or 7.1 room. Takes mono through 7.1.",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Warm Tape.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "Version 1.1.0."
+  ]
+ }
+}

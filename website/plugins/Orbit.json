@@ -125,32 +125,6 @@
    }
   },
   {
-   "title": "Presets",
-   "paras": [
-    "**18 presets** ship with Orbit 1.1.12."
-   ],
-   "bullets": [
-    "Orbit",
-    "Mix To Ambisonics",
-    "Ambisonics To Headphones",
-    "Ambisonics To Speakers",
-    "Ambisonics To Stereo",
-    "Object In Front",
-    "Object On The Right",
-    "Object Behind You",
-    "Object Overhead",
-    "Far Away",
-    "Big Close Sound",
-    "Slow Orbit",
-    "Fast Orbit",
-    "Turn Around",
-    "Look Up",
-    "Slow Scene Turn",
-    "Dizzy",
-    "Headphones, Sharp"
-   ]
-  },
-  {
    "title": "Good to know",
    "bullets": [
     "It is free: no key needed.",
@@ -159,9 +133,9 @@
    "note": "Version 1.1.12."
   },
   {
-   "title": "Presets and version 1.1.12",
+   "title": "Presets and version 1.1.13",
    "paras": [
-    "**18 presets** ship with Orbit 1.1.12."
+    "**18 presets** ship with Orbit 1.1.13."
    ],
    "bullets": [
     "Orbit",
@@ -187,7 +161,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Orbit is free: no key is needed. Version 1.1.12."
+    "Orbit is free: no key is needed. Version 1.1.13."
    ]
   }
  ],

@@ -94,32 +94,9 @@
    }
   },
   {
-   "title": "Presets",
+   "title": "Presets and version 1.6.0",
    "paras": [
-    "**7 presets** ship with Leyline 1.2.0."
-   ],
-   "bullets": [
-    "Leyline",
-    "Game Dialogue -24",
-    "Streaming -16",
-    "Broadcast -23",
-    "Gentle",
-    "Tight Lines",
-    "Rescue Quiet Take"
-   ]
-  },
-  {
-   "title": "Good to know",
-   "bullets": [
-    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
-    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
-   ],
-   "note": "Version 1.2.0."
-  },
-  {
-   "title": "Presets and version 1.5.0",
-   "paras": [
-    "**7 presets** ship with Leyline 1.5.0."
+    "**7 presets** ship with Leyline 1.6.0."
    ],
    "bullets": [
     "Leyline",
@@ -134,7 +111,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Leyline is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.5.0."
+    "Leyline is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.6.0."
    ]
   }
  ],

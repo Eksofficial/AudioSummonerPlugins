@@ -76,22 +76,6 @@
    }
   },
   {
-   "title": "Presets",
-   "paras": [
-    "**8 presets** ship with Puppeteer 1.4.5."
-   ],
-   "bullets": [
-    "Blank Strings",
-    "Slow Breath",
-    "Pulse Grid",
-    "Polyrhythm 3 Over 4",
-    "Restless",
-    "Hit Driven",
-    "Voice Rider",
-    "Strange Attractor"
-   ]
-  },
-  {
    "title": "Good to know",
    "bullets": [
     "It is free: no key needed.",
@@ -100,9 +84,9 @@
    "note": "Version 1.4.5."
   },
   {
-   "title": "Presets and version 1.7.11",
+   "title": "Presets and version 1.7.12",
    "paras": [
-    "**8 presets** ship with Puppeteer 1.7.11."
+    "**8 presets** ship with Puppeteer 1.7.12."
    ],
    "bullets": [
     "Blank Strings",
@@ -118,7 +102,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Puppeteer is free: no key is needed. Version 1.7.11."
+    "Puppeteer is free: no key is needed. Version 1.7.12."
    ]
   }
  ],

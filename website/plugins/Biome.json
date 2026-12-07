@@ -134,9 +134,17 @@
    }
   },
   {
-   "title": "Presets",
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.0.0."
+  },
+  {
+   "title": "Presets and version 1.0.1",
    "paras": [
-    "**10 presets** ship with Biome 1.0.0."
+    "**10 presets** ship with Biome 1.0.1."
    ],
    "bullets": [
     "Biome",
@@ -152,12 +160,10 @@
    ]
   },
   {
-   "title": "Good to know",
-   "bullets": [
-    "It is free: no key needed.",
-    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
-   ],
-   "note": "Version 1.0.0."
+   "title": "Your licence key",
+   "paras": [
+    "Biome is free: no key is needed. Version 1.0.1."
+   ]
   }
  ],
  "readme": {

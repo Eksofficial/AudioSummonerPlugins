@@ -3,7 +3,7 @@
  "tagline": "Chorus, flanger, comb filter, choir and reverb on one axis. Density runs a bank of one to sixteen modulated delay lines from a flanger through a chorus, a resonant comb and a choir of six singing lines to a reverb of sixteen mixed together, as a smooth morph. Tune snaps the lines to the notes of a scale, so a comb becomes a pipe, the choir a chord and the room a reverb that rings in a key. Spread places the lines round a stereo or surround room; drag a line's bar to give it its own level and pan; Freeze holds them as a pad. Tempo sync, pre-delay, low and high cut on the wet sound, and a duck. 24 presets.",
  "stats": [
   [
-   "38",
+   "40",
    "presets"
   ],
   [
@@ -284,14 +284,50 @@
       "Line 10 Pan",
       "-100–100 %",
       "How fast the lines come back after the sound that ducked them."
+     ],
+     [
+      "Line 11 Pan",
+      "-100–100 %",
+      "A crowd made from the sound: this many voices (0 is off), each a copy that is a little late, a little out of tune and sits at its own place round you. They fade in one by one as you turn it up."
+     ],
+     [
+      "Line 12 Pan",
+      "-100–100 %",
+      "What the crowd is: Whispers (thin, breathy, trembling), Chant (a warm unison that drifts in pitch), Horde (many low, rough, detuned voices) or Swarm (fast, high, insect-like)."
+     ],
+     [
+      "Line 13 Pan",
+      "-100–100 %",
+      "The level of the crowd in the wet sound."
+     ],
+     [
+      "Line 14 Pan",
+      "-100–100 %",
+      "How far apart in time the voices are: low makes one thick unison, high a crowd that has not started together."
+     ],
+     [
+      "Line 15 Pan",
+      "-100–100 %",
+      "How far each voice drifts in pitch (a slow vibrato at its own speed)."
+     ],
+     [
+      "Line 16 Pan",
+      "-100–100 %",
+      "One value that turns the crowd from friendly to threatening: the voices drift wider, go darker and grittier, and tremble. A game can drive this as an enemy closes in."
      ]
     ]
    }
   },
   {
-   "title": "Presets",
+   "title": "New in 1.10.0",
+   "bullets": [
+    "A **GAME page** with a **Crowd** engine: 1 to 16 voices made from the wet sound (Whispers, Chant, Horde, Swarm) placed round the room, and one **Menace** value that widens, darkens and roughens them. Crowd 0 is the old sound."
+   ]
+  },
+  {
+   "title": "Presets and version 1.10.0",
    "paras": [
-    "**38 presets** ship with Chantry 1.8.0."
+    "**40 presets** ship with Chantry 1.10.0."
    ],
    "bullets": [
     "Chorus",
@@ -331,16 +367,16 @@
     "Dark Loop",
     "Frozen Pad",
     "Ducking Choir",
-    "Follow the Singer"
+    "Follow the Singer",
+    "Whispering Crowd",
+    "Horde Closing In"
    ]
   },
   {
-   "title": "Good to know",
-   "bullets": [
-    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
-    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
-   ],
-   "note": "Version 1.8.0."
+   "title": "Your licence key",
+   "paras": [
+    "Chantry is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.10.0."
+   ]
   }
  ],
  "readme": {

@@ -194,14 +194,105 @@
       "Stereo First",
       "on / off",
       "Treats the track as a stereo pair first: the filter has a left and a right side only. Left / Right, the Left and Right dials and the Orbit work on those two sides (the Orbit becomes a stereo sweep, left against right), Front / Back is ignored, and on a 5.1 or 7.1 track the other speakers copy the side they are on (the centre takes the average)."
+     ],
+     [
+      "Headphone Preview",
+      "on / off",
+      "Monitoring only: folds the speakers down to a stereo headphone mix (the head's delay and shadow between the ears, a duller rear), so you can hear the Orbit with headphones. Switch it off for the real output."
+     ],
+     [
+      "Export Kind",
+      "Pass / Sweep / Fly-by",
+      "Pass: your sound goes through the filter once, with the Orbit running at its own Rate (or the song's tempo). Sweep: the Orbit makes exactly Sweep Turns turns over the length of the sound, whatever the Rate. Fly-by: your sound is flown past you once (set on the GAME page) over its Fly Time."
+     ],
+     [
+      "Sweep Turns",
+      "1–8",
+      "For Sweep: how many whole turns the Orbit makes over the length of your sound."
+     ],
+     [
+      "Export Layout",
+      "Stereo / 5.1 / 7.1",
+      "How many speakers the exported pass has: Stereo, 5.1 or 7.1. Your sound is sent to every speaker, so the Orbit's bright spot is what moves it round the room."
+     ],
+     [
+      "Export Headphone File",
+      "on / off",
+      "Also export a stereo headphone file of the pass (the same fold as Headphone Preview)."
+     ],
+     [
+      "Occlusion",
+      "0–100 %",
+      "A wall between the source and the speakers on one side: how much it blocks. The speakers behind the wall go dull and quieter. A game can drive this one value as a door shuts or a wall comes between."
+     ],
+     [
+      "Wall Side",
+      "-180–180 deg",
+      "Which side the wall is on, as an angle from the front (0 front, 90 right, 180 behind, -90 left). The speakers round this angle are the ones it covers."
+     ],
+     [
+      "Wall Width",
+      "30–360 deg",
+      "How much of the room the wall covers, in degrees round the listener."
+     ],
+     [
+      "Leak",
+      "0–100 %",
+      "How much of the sound still gets through the wall unmuffled (a thin wall, a crack under the door)."
+     ],
+     [
+      "Fly-by",
+      "on / off",
+      "Fly-by: the sound is a thing that flies past you on a straight path, placed round the speakers with its level, dullness and Doppler pitch following the distance. Off passes the sound as it is."
+     ],
+     [
+      "Fly-by Auto",
+      "on / off",
+      "On: the flight starts when you press FIRE and runs for the Fly Time (a game fires it). Off: Fly Position places the source on its path by hand (a game can drive that)."
+     ],
+     [
+      "Fly Time",
+      "0.5–30 s",
+      "How long the pass takes, from far on one side to far on the other."
+     ],
+     [
+      "Fly Position",
+      "0–100 %",
+      "Where the source is on its path (0 far on one side, 50 closest, 100 far on the other). Used when Auto is off."
+     ],
+     [
+      "Pass Side",
+      "-180–180 deg",
+      "Which way the closest point lies: 0 passes in front of you, 180 behind you, 90 on your right."
+     ],
+     [
+      "Reach",
+      "20–85 deg",
+      "How far round it starts and ends, as an angle from the closest point. Larger is a longer, faster run."
+     ],
+     [
+      "Closest",
+      "1–60 m",
+      "How close the source gets, in metres. Closer is louder, with a bigger Doppler swing."
+     ],
+     [
+      "Doppler",
+      "0–300 %",
+      "How much the pitch bends as it passes: 100 is physical, 0 none, 300 exaggerated."
      ]
     ]
    }
   },
   {
-   "title": "Presets",
+   "title": "New in 1.8.0",
+   "bullets": [
+    "A **GAME page**: **Occlusion** (a wall over part of the room: the speakers behind it go duller and quieter, with a Leak) and a **Fly-by** (the sound passes you on a straight path, with Doppler). Fly-by is also an Export Kind. HEADPHONES (PREVIEW) folds the room to a stereo pair."
+   ]
+  },
+  {
+   "title": "Presets and version 1.8.0",
    "paras": [
-    "**42 presets** ship with Vane 1.5.0."
+    "**42 presets** ship with Vane 1.8.0."
    ],
    "bullets": [
     "Vane",
@@ -247,12 +338,10 @@
    ]
   },
   {
-   "title": "Good to know",
-   "bullets": [
-    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
-    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
-   ],
-   "note": "Version 1.5.0."
+   "title": "Your licence key",
+   "paras": [
+    "Vane is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.8.0."
+   ]
   }
  ],
  "readme": {

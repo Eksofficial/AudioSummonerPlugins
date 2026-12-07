@@ -3,7 +3,7 @@
  "tagline": "A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with four saturators (Tape, Tube, Diode, Fold) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1.",
  "stats": [
   [
-   "30",
+   "36",
    "presets"
   ],
   [
@@ -189,47 +189,29 @@
       "Delta Listen",
       "on / off",
       "Listen to what the plugin adds or takes away: the shaped sound minus the dry sound."
+     ],
+     [
+      "Intensity",
+      "0–100 %",
+      "How heavy the hit is, from 0 (the sound as set on the main page) to 100 (the whole Intensity map applied). One value for the game to drive: the attack, the body, the drive and the level of every band move together."
+     ],
+     [
+      "Weapon",
+      "Custom / Pistol / Rifle / Shotgun / Sword / Explosion",
+      "Which Intensity map is used. Custom is the sixteen cells you set; the others are maps built for a pistol, a rifle, a shotgun, a sword and an explosion."
+     ],
+     [
+      "Busy Mix",
+      "0–100 %",
+      "Keeps the low end tight in a busy mix. It counts the hits of the last two seconds and the faster they come, the more the low bands' tails are shortened, so a firefight does not turn to mud. 0 is off."
+     ],
+     [
+      "Map Low Attack",
+      "-100–100 %",
+      ""
      ]
     ]
    }
-  },
-  {
-   "title": "Presets",
-   "paras": [
-    "**30 presets** ship with Anvil 1.0.1."
-   ],
-   "bullets": [
-    "Init",
-    "Punch Drums",
-    "Snap the Snare",
-    "Kick Thump",
-    "Dry Out the Room",
-    "Bring Up the Room",
-    "Tight Bass",
-    "Pluck Guitar",
-    "Piano Sustain",
-    "Vocal Bite",
-    "Drum Bus Glue",
-    "Parallel Crunch",
-    "Tape Slam",
-    "Tube Body",
-    "Folded Tops",
-    "Lofi Diode Break",
-    "Percussion Clarity",
-    "Soft Transients",
-    "Gentle Sustain Lift",
-    "Low End Only",
-    "Cymbal Tamer",
-    "Transient Delta",
-    "Mid / Side Snap",
-    "Dual Mono Edge",
-    "Film Impact",
-    "Dialogue Presence",
-    "Rear Room Tail",
-    "Bright Fold Rear",
-    "Hit Only Saturation",
-    "Tail Only Saturation"
-   ]
   },
   {
    "title": "Good to know",
@@ -240,9 +222,15 @@
    "note": "Version 1.0.1."
   },
   {
-   "title": "Presets and version 1.0.2",
+   "title": "New in 1.2.0",
+   "bullets": [
+    "A **GAME page** (the third page): **Intensity** (0 to 100) with a **Weapon** (Custom, Pistol, Rifle, Shotgun, Sword, Explosion) pushes every band's Attack, Sustain, Drive and Level along a map you can drag. **Busy Mix** shortens the low bands' tails when hits come fast. Both at 0 is the old sound."
+   ]
+  },
+  {
+   "title": "Presets and version 1.2.0",
    "paras": [
-    "**30 presets** ship with Anvil 1.0.2."
+    "**36 presets** ship with Anvil 1.2.0."
    ],
    "bullets": [
     "Init",
@@ -274,13 +262,19 @@
     "Rear Room Tail",
     "Bright Fold Rear",
     "Hit Only Saturation",
-    "Tail Only Saturation"
+    "Tail Only Saturation",
+    "Pistol Shot",
+    "Rifle Burst",
+    "Shotgun Blast",
+    "Sword Ring",
+    "Big Explosion",
+    "Light to Heavy Hit"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Anvil is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.0.2."
+    "Anvil is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.2.0."
    ]
   }
  ],

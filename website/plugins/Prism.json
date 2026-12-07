@@ -3,7 +3,7 @@
  "tagline": "A four-line delay that can also be a crystallizer",
  "stats": [
   [
-   "36",
+   "39",
    "presets"
   ],
   [
@@ -234,14 +234,110 @@
       "Pitch 3",
       "-24–24 st",
       "In Doppler mode, how long a change of Time takes to glide."
+     ],
+     [
+      "Reverse 3",
+      "0–100 %",
+      "What the duck listens to (an internal sidechain on the input): the whole sound, only the lows (a kick), the middle (a voice) or only the highs (s sounds, hats). The echoes stay full range; only what ducks them changes."
+     ],
+     [
+      "High Pass 3",
+      "20–4000 Hz",
+      "How easily the duck is triggered: up makes quiet sound duck the echoes, down needs a louder sound. Moves the whole range of the Duck amount."
+     ],
+     [
+      "Low Pass 3",
+      "200–20000 Hz",
+      "Moves the echoes from place table A (the Line angles, levels and Distance on page 2) to table B (the B dials on page 3). A game can drive this one value, and the echoes slide round the room."
+     ],
+     [
+      "Saturation 3",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Distortion 3",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Bit Depth 3",
+      "1–16 bit",
+      ""
+     ],
+     [
+      "Crush Rate 3",
+      "1–40 x",
+      "Table B: where this line sits in the room (0 is in front, 90 right, 180 behind)."
+     ],
+     [
+      "Smear 3",
+      "0–100 %",
+      ""
+     ],
+     [
+      "Time 4",
+      "10–2000 ms",
+      ""
+     ],
+     [
+      "Note 4",
+      "1/16 / 1/8T / 1/8 / 1/8. / 1/4T / 1/4 / 1/4. / 1/2 / 1 Bar",
+      ""
+     ],
+     [
+      "Feedback 4",
+      "0–100 %",
+      "Table B: the level of this line."
+     ],
+     [
+      "Pitch 4",
+      "-24–24 st",
+      "Table B: how far away the echoes sound."
+     ],
+     [
+      "Reverse 4",
+      "0–100 %",
+      "The size of the room the echoes live in: down shortens every line's time (a small room, close echoes), up lengthens it. 50 leaves the Times as set."
+     ],
+     [
+      "High Pass 4",
+      "20–4000 Hz",
+      "A magic trail: the echoes ring a set of high, glassy notes that hang in the air and circle round the room, each a note of the chosen scale."
+     ],
+     [
+      "Low Pass 4",
+      "200–20000 Hz",
+      "How long the trail rings."
+     ],
+     [
+      "Saturation 4",
+      "0–100 %",
+      "Moves every note of the trail up or down in semitones."
+     ],
+     [
+      "Distortion 4",
+      "0–100 %",
+      "The notes the trail rings: a pentatonic scale, major, minor, whole tone or an inharmonic bell set."
+     ],
+     [
+      "Bit Depth 4",
+      "1–16 bit",
+      "How fast the trail's notes circle the listener, in degrees a second (negative goes the other way)."
      ]
     ]
    }
   },
   {
-   "title": "Presets",
+   "title": "New in 2.12.0",
+   "bullets": [
+    "A **GAME page**: two place tables with **Between** moving the echoes from one to the other, **Room Size**, and a **Magic Trail** of ringing notes circling the listener. The duck can listen to a band of the input. All off is the old sound."
+   ]
+  },
+  {
+   "title": "Presets and version 2.12.0",
    "paras": [
-    "**36 presets** ship with Prism 2.9.0."
+    "**39 presets** ship with Prism 2.12.0."
    ],
    "bullets": [
     "Clean Echo",
@@ -279,16 +375,17 @@
     "Fade Out Tail",
     "Freeze Two Bars",
     "Triangle Wobble Tape",
-    "Angled Lines"
+    "Angled Lines",
+    "Kick Ducked Delay",
+    "Voice Keyed Echo",
+    "Sibilance Dodge"
    ]
   },
   {
-   "title": "Good to know",
-   "bullets": [
-    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
-    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
-   ],
-   "note": "Version 2.9.0."
+   "title": "Your licence key",
+   "paras": [
+    "Prism is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.12.0."
+   ]
   }
  ],
  "readme": {

@@ -123,24 +123,6 @@
    }
   },
   {
-   "title": "Presets",
-   "paras": [
-    "**10 presets** ship with Horizon 1.0.0."
-   ],
-   "bullets": [
-    "Into The Well",
-    "Power Down",
-    "Slow Fade To Black",
-    "Spaghettification",
-    "Whirlpool",
-    "Crumbling Signal",
-    "Last Light",
-    "Tidal Drone",
-    "Gentle Dilation",
-    "Stinger Fall"
-   ]
-  },
-  {
    "title": "Good to know",
    "bullets": [
     "It is free: no key needed.",
@@ -149,9 +131,9 @@
    "note": "Version 1.0.0."
   },
   {
-   "title": "Presets and version 1.1.0",
+   "title": "Presets and version 1.1.1",
    "paras": [
-    "**10 presets** ship with Horizon 1.1.0."
+    "**10 presets** ship with Horizon 1.1.1."
    ],
    "bullets": [
     "Into The Well",
@@ -169,7 +151,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Horizon is free: no key is needed. Version 1.1.0."
+    "Horizon is free: no key is needed. Version 1.1.1."
    ]
   }
  ],

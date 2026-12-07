@@ -102,24 +102,6 @@
    }
   },
   {
-   "title": "Presets",
-   "paras": [
-    "**10 presets** ship with Reach 1.0.0."
-   ],
-   "bullets": [
-    "Reach",
-    "Almost Human",
-    "Android Dawn",
-    "Fully Synthetic",
-    "Cold Contact",
-    "Tin Voice",
-    "Old Terminal",
-    "Pixel Ghost",
-    "Gentle Glitch",
-    "Deep Machine"
-   ]
-  },
-  {
    "title": "Good to know",
    "bullets": [
     "It is free: no key needed.",
@@ -128,9 +110,9 @@
    "note": "Version 1.0.0."
   },
   {
-   "title": "Presets and version 1.2.0",
+   "title": "Presets and version 1.2.1",
    "paras": [
-    "**10 presets** ship with Reach 1.2.0."
+    "**10 presets** ship with Reach 1.2.1."
    ],
    "bullets": [
     "Reach",
@@ -148,7 +130,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Reach is free: no key is needed. Version 1.2.0."
+    "Reach is free: no key is needed. Version 1.2.1."
    ]
   }
  ],

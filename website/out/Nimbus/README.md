@@ -2,7 +2,7 @@
 
 *A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a pitch Quantize. Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.*
 
-**39** presets · **60** controls · **1.2.0** current version · **Key** one-time, works offline
+**46** presets · **60** controls · **1.2.0** current version · **Key** one-time, works offline
 
 ## What it is
 
