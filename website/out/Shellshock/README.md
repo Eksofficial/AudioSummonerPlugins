@@ -2,7 +2,7 @@
 
 *What the world sounds like when the listener is hurt*
 
-**19** presets · **21** controls · **1.1.12** current version · **Free** no key needed
+**19** presets · **21** controls · **2.0.1** current version · **Free** no key needed
 
 ## What it is
 

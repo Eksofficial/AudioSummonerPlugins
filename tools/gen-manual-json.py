@@ -171,6 +171,7 @@ def build(name, new, skip_table=False):
         stats = j['stats']
         for s in stats:
             if 'preset' in s[1] and presets: s[0] = str(len(presets)); s[1] = 'presets, Init included' if 'Init' in s[1] else 'presets'
+            if 'version' in s[1]: s[0] = ver
         stats[3] = last
         secs = j['sections']
         secs[:] = [x for x in secs if not x['title'].startswith('New in')]

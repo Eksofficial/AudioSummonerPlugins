@@ -2,7 +2,7 @@
 
 *An ambience made only of your own sounds*
 
-**10** presets · **16** controls · **1.0.0** current version · **Free** no key needed
+**10** presets · **16** controls · **1.0.1** current version · **Free** no key needed
 
 ## What it is
 
