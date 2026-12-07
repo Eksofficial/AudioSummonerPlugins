@@ -23,3 +23,11 @@ Not done: a batch pass over a folder, loudness targets beyond Safe Export.
 - **Damage and Seed:** Damage adds drive to every band and random dropouts (2 to 40 ms dips, more often as it rises). Random modes and dropouts are functions of the Seed: same seed, same pattern.
 - **Surround:** every channel is driven alone. Spread offsets the tremolo phase per speaker: stereo, the right lags the left; 5.1 / 7.1, it travels L, C, R, rear, side (360 = one turn). LFE untouched unless switched on. No latency.
 Not done: a modulation matrix, per-band tremolo, a Course / one-dial render of the whole journey from clean to broken.
+
+## Vault (1.0.0): reverb
+- **The room:** 16 delay lines (18 to 80 ms before Size, which scales them 0.25 to 3x), a 16x16 Hadamard mix, three all-pass diffusers on every input channel, delay reads that wobble (Modulation, Mod Rate). **Room Seed** gives the delay lengths, the injection and output patterns and the reflection times: the same seed is the same room.
+- **Decay map:** four bands (below 250 Hz, 250 to 1 kHz, 1 to 4 kHz, above 4 kHz). Decay is the middle; Bass Decay (50 = the same) lengthens or tightens the lows; Damping shortens the highs. The screen draws the four times.
+- **Tail shaping:** Bloom (the tail fades in over up to 1.5 s after a sound starts), Cut Length (gates the tail that many ms after the sound stops), Freeze (feedback to unity, input off), Duck (the tail turns down while sound plays), Shimmer (a pitch-shifted copy fed back; octave up, fifth up or octave down), Low Cut / High Cut on the wet only.
+- **Place:** one dial for distance: the dry sound drops up to 6 dB, the early reflections fade, the pre-delay grows by up to 30 ms and the tail gets duller.
+- **Surround:** each speaker takes its own +-1 mix of the 16 lines (decorrelated tails); the 8 early reflections go to speakers round the ring (L, C, R, rear, side); Width is a mid / side on each left / right pair; the LFE passes dry unless switched on.
+Not done: a tail render, a reverse swell, per-band Size.

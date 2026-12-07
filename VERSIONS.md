@@ -96,6 +96,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Anvil | 1.1.0 |
 | | | Warden | 1.0.0 |
 | | | Fray | 1.0.0 |
+| | | Vault | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.0 | Behemoth | 1.11.0 |
@@ -108,6 +109,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Vault 1.0.0 (2026-12-07; group `console2`, paid 25 USD, licence product 62; engine tested offline on synthetic sound (`tests/t_vlt.cpp`, 21 checks, plus every preset); the window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard; every setting is a first guess)
+- A reverb of 16 feedback delay lines (Hadamard mix, wobbling reads, four-band decay) (docs: `docs/CONSOLE2.md`). Size (moveable while playing: the tail bends), Decay (measured T60 within 12 % of the dial), Pre-delay, Diffusion, Damping, Bass Decay (the decay is four bands: Decay, Bass Decay and Damping draw it, shown on the screen), Modulation (+ Mod Rate), Early (8 reflections spread round the speakers), Place (distance: quieter dry, fewer reflections, later and duller tail), Width, Mix (both full at the middle), Output. Different from a plain reverb: **Room Seed** (the delay lengths, patterns and reflection times: another number is another room, the same number the same room), **Bloom** (the tail swells in), **Cut Length** (a gated tail), **Freeze** (holds the tail, stops new sound), **Shimmer** (a pitch-shifted copy fed back: octave up, fifth up or octave down), **Duck**, Low Cut and High Cut on the wet only, Wet Only. Takes mono through 7.1: every speaker has its own decorrelated tail (L/R correlation -0.10 on a mono source), width on each pair, the LFE passes dry unless asked. No latency. 23 presets. Summoner Link on. Known: Shimmer is a granular shifter, so a pure tone warbles (a noisy source is smoother); Freeze loses about 4 dB in 6 s (the interpolated reads soften it); not done: a tail render / reverse swell.
 
 ### Fray 1.0.0 (2026-12-07; group `console2`, paid 25 USD, licence product 63; engine tested offline on synthetic sound (`tests/t_fry.cpp`, 58 checks); the window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard; every curve and setting is a first guess)
 - Distortion, saturation and tremolo in one chain (docs: `docs/CONSOLE2.md`). 24 drive modes (Tape, Tube, Triode, Pentode, Transformer, two Diodes, Hard and Soft Clip, Sine and Triangle Fold, Half and Full Rectify, Rails, Fuzz, Octave Fuzz, Sine Shaper, Chebyshev 2 and 3, Harmonic Stack, Bit Crush, Sample Reduce, Dead Zone, Staircase), 1 or 3 bands (own mode and drive each, Linkwitz-Riley crossovers), level kept about even, 2x oversampling, Bias, Tone, Mix, Output, Delta Listen. 13 tremolo modes (Sine, Triangle, Square, Saws, Opto, Harmonic, Stutter Gate, Random Steps, Smooth Random, Ducker, Engine, Power Fail), free or synced to the tempo, Shape, Depth, order before or after the drive; Tremolo to Drive and Follow move the drive; Damage (more drive plus random dropouts) and Seed (the same pattern every time). Spread turns the tremolo out of step from speaker to speaker (stereo, and round a 5.1 / 7.1 room). Takes mono through 7.1, no latency, the LFE untouched unless asked. 28 presets (Init and 27). Summoner Link on.
