@@ -42,6 +42,9 @@ namespace prm
             bool frozen = false; int slots = 2;
             std::array<float, kLines> lineAngle {};                         // where each line sits in the room now (degrees, 0 = in front)
             std::array<float, sk::SpecAnalyser::kCols> spec {};             // the live spectrum of the echoes (SkSpectrum.h)
+            float between = 0.0f, effDist = 1.0f, sizeMul = 1.0f;           // the place tables: how far from A to B, the distance now, the size factor
+            std::array<float, kLines> effAngle {}, effLevelDb {};           // the tables' angles and levels as they are now
+            std::array<float, 6> trailLvl {}, trailAng {}, trailHz {};      // the magic trail's six notes: how loud each rings, where it is, its pitch
         };
 
         void prepare (double sampleRate)
@@ -74,7 +77,7 @@ namespace prm
         int maxLatencySamples() const { return getLatencySamples(); }
         void setOutput (sk::OutMode, double) {}
         void regenerate (unsigned int) {}
-        void command (int) {}
+        void command (int) { trKickIdx = 0; trKickCnt = 0; }
         void setTransport (double bpm, double, bool playing)
         {
             if (bpm > 20.0 && bpm < 400.0 && bpm != hostBpm) { hostBpm = bpm; dirty = true; }
@@ -98,11 +101,12 @@ namespace prm
             sync = v[pSync] > 0.5f;
             frozen = v[pFreeze] > 0.5f;
             grainS = (double) v[pGrain] * 0.001 * sr;
+            sizeMul = v[pSize] == 50.0f ? 1.0 : std::pow (2.0, ((double) v[pSize] - 50.0) / 50.0);
             for (int i = 0; i < kLines; ++i)
             {
                 Line& l = ln[(size_t) i];
                 const double ms = sync ? kDivBeats[std::max (0, std::min (8, (int) std::lround (v[pL (i, lDiv)])))] * 60000.0 / hostBpm : (double) v[pL (i, lTime)];
-                l.base = std::max (10.0, std::min (2000.0, ms)) * 0.001 * sr;
+                l.base = std::max (10.0, std::min (2000.0, ms)) * 0.001 * sr * sizeMul;
                 const float fb = v[pL (i, lFeedback)];
                 l.fb = frozen ? 1.0 : (double) fb * 0.01 * 0.98 + (fb >= 99.5f ? 0.02 : 0.0);
                 l.st = (double) v[pL (i, lPitch)];
@@ -123,8 +127,12 @@ namespace prm
             dryG = std::min (1.0, 2.0 * (1.0 - m)); wetG = std::min (1.0, 2.0 * m);
             tOut = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
+            bT = (double) v[pBetween] * 0.01;
+            trAmt = (double) v[pTrail] * 0.01; trLen = v[pTrailLen]; trRoot = v[pTrailRoot]; trScale = std::clamp ((int) std::lround (v[pTrailScale]), 0, 4); trSpin = v[pTrailSpin]; trDirty = true;
             path = std::clamp ((int) std::lround (v[pPath]), 0, 3); stepDeg = v[pStep]; distance = v[pDistance] * 0.01; rearLin = sk::dbToLin (v[pRearLvl]);
             for (int i = 0; i < kLines; ++i) { baseAng[i] = v[pAngle0 + i]; lineLin[i] = sk::dbToLin (v[pLvl0 + i]) * (v[pPol0 + i] > 0.5f ? -1.0 : 1.0); }
+            for (int i = 0; i < kLines; ++i) { effAng[i] = baseAng[i]; effLin[i] = lineLin[i]; } effDist = distance;
+            if (bT > 0.0 || bCur > 0.0) bWas = true;
             swing = v[pSwing] * 0.01; humanize = v[pHumanize] * 0.01; duckAtk = 1.0 - std::exp (-1.0 / (std::max (0.001, v[pDuckAtk] * 0.001) * sr)); duckRel = 1.0 - std::exp (-1.0 / (std::max (0.005, v[pDuckRel] * 0.001) * sr));
             tailMode = std::clamp ((int) std::lround (v[pTail]), 0, 2); fadeS = v[pFade]; frzBars = (int) std::lround (v[pFrzBars]);
             wobShape = std::clamp ((int) std::lround (v[pWobShape]), 0, 2); wobRate = v[pWobRate]; glideK = 1.0 - std::exp (-1.0 / (std::max (0.02, (double) v[pGlide]) * sr * 0.22));
@@ -244,7 +252,7 @@ namespace prm
             const double norm = 1.0 / std::sqrt ((double) nLines);
             for (int i = 0; i < nLines; ++i)
             {
-                const double bal = ln[(size_t) i].bal, lv = lineLin[i] * norm;
+                const double bal = ln[(size_t) i].bal, lv = effLin[i] * norm;
                 if (n <= 2)
                 {
                     ws[0] += wet[i][0] * (1.0 - std::max (0.0, bal)) * lv;
@@ -253,11 +261,28 @@ namespace prm
                 else
                 {
                     double gA[8], gB[8]; const double off = 22.0 * spread;
-                    sk::Place::gains (n, ln[(size_t) i].ang - off, distance, gA); sk::Place::gains (n, ln[(size_t) i].ang + off, distance, gB);
+                    sk::Place::gains (n, ln[(size_t) i].ang - off, effDist, gA); sk::Place::gains (n, ln[(size_t) i].ang + off, effDist, gB);
                     for (int c = 0; c < 8; ++c) ws[c] += (wet[i][0] * gA[c] + wet[i][1] * gB[c]) * lv * (c >= 4 ? rearLin : 1.0);
                 }
                 ln[(size_t) i].lvl = std::max (std::abs (wet[i][0]) + std::abs (wet[i][1]), ln[(size_t) i].lvl * 0.9995);
+                trFeed += (wet[i][0] + wet[i][1]) * 0.5 * lv;
             }
+            // the magic trail: the echoes' highs ring a set of notes that hang in the air and circle round the room
+            if (trActive)
+            {
+                double tin = trHp.process (trFeed) * 0.25; tin = std::tanh (tin * 3.0) * 0.5;
+                trFeed = 0.0;
+                if (trKickIdx < 6 && trKickCnt-- <= 0) { trRes[trKickIdx].y1 += 0.5; trKickIdx++; trKickCnt = (int) (0.07 * sr); }
+                for (int k = 0; k < 6; ++k)
+                {
+                    auto& q = trRes[k];
+                    const double y = q.b0 * tin * trAmt * 4.0 + q.a1 * q.y1 + q.a2 * q.y2;
+                    q.y2 = q.y1; q.y1 = std::isfinite (y) ? y : 0.0;
+                    q.lvl = std::max (std::abs (y), q.lvl * 0.9997);
+                    for (int c = 0; c < 8; ++c) ws[c] += y * q.g[c] * 0.35;
+                }
+            }
+            else trFeed = 0.0;
             const double lvl = fast.process (duckKey == 0 ? inMono : (duckKey == 2 ? duckFilt2.process (duckFilt.process (inMono)) : duckFilt.process (inMono)));
             const double x = std::min (1.0, lvl * 7.0 * duckSensLin);
             const double dTarget = 1.0 - duck * x;
@@ -286,6 +311,9 @@ namespace prm
             vw.inLevel = (float) std::min (1.0, inEnv * 2.0); vw.wetLevel = (float) std::min (1.0, wetEnv); vw.duckGain = (float) duckSm;
             vw.grainPhase = (float) gPh; vw.hits = hits; vw.frozen = frozen; vw.fb = (float) ln[0].fb;
             vw.slots = slotsUsed; for (int i = 0; i < kLines; ++i) vw.lineAngle[(size_t) i] = (float) ln[(size_t) i].ang;
+            vw.between = (float) bCur; vw.effDist = (float) effDist; vw.sizeMul = (float) sizeMul;
+            for (int i = 0; i < kLines; ++i) { vw.effAngle[(size_t) i] = (float) effAng[i]; vw.effLevelDb[(size_t) i] = (float) (20.0 * std::log10 (std::max (1.0e-4, std::abs (effLin[i])))); }
+            for (int k = 0; k < 6; ++k) { vw.trailLvl[(size_t) k] = (float) std::min (1.0, trRes[(size_t) k].lvl * 3.0); vw.trailAng[(size_t) k] = (float) trRes[(size_t) k].ang; vw.trailHz[(size_t) k] = (float) trRes[(size_t) k].hz; }
             vw.lines = nLines; vw.topology = topo; vw.mode = mode; vw.spec = wetSpec.cols();
             for (int i = 0; i < kLines; ++i)
             {
@@ -341,6 +369,44 @@ namespace prm
         void control()
         {
             shiftBase = 0.001 * sr;
+            if (bCur != bT || bWas)
+            {
+                bCur += (bT - bCur) * 0.004; if (std::abs (bT - bCur) < 1.0e-5) bCur = bT;
+                const double m = bCur;
+                auto wd = [] (double d) { while (d > 180.0) d -= 360.0; while (d < -180.0) d += 360.0; return d; };
+                for (int i = 0; i < kLines; ++i)
+                {
+                    effAng[i] = m > 0.0 ? sk::Place::wrap (baseAng[i] + wd ((double) pv[(size_t) (pBAngle0 + i)] - baseAng[i]) * m) : baseAng[i];
+                    effLin[i] = sk::dbToLin ((double) pv[(size_t) (pLvl0 + i)] + ((double) pv[(size_t) (pBLvl0 + i)] - (double) pv[(size_t) (pLvl0 + i)]) * m) * (pv[(size_t) (pPol0 + i)] > 0.5f ? -1.0 : 1.0);
+                }
+                effDist = distance + ((double) pv[pBDistance] * 0.01 - distance) * m;
+                if (bCur == bT && bT == 0.0) bWas = false;
+            }
+            // the trail: the notes, the decay, where each one is now
+            {
+                const bool want = trAmt > 0.0 || trKickIdx < 6;
+                if (want) trHold = (int) (trLen * sr / 32.0) + 40;
+                trActive = want || trHold > 0;
+                if (trActive)
+                {
+                    --trHold;
+                    if (trDirty)
+                    {
+                        trDirty = false;
+                        static const double semi[4][6] = { { 0, 2, 4, 7, 9, 12 }, { 0, 4, 7, 11, 14, 16 }, { 0, 3, 7, 10, 14, 15 }, { 0, 2, 4, 6, 8, 10 } };
+                        static const double bell[6] = { 1.0, 2.0, 2.76, 4.07, 5.4, 6.9 };
+                        const double r = std::exp (-6.907755 / (std::max (0.1, trLen) * sr));
+                        for (int k = 0; k < 6; ++k)
+                        {
+                            const double f = trScale == 4 ? 900.0 * std::pow (2.0, trRoot / 12.0) * bell[k] : 1046.5 * std::pow (2.0, (trRoot + semi[trScale][k]) / 12.0), w = 6.283185307179586 * std::min (f, 0.45 * sr) / sr;
+                            trRes[k].hz = f; trRes[k].a1 = 2.0 * r * std::cos (w); trRes[k].a2 = -r * r; trRes[k].b0 = 0.06 * std::sin (w);
+                        }
+                        trHp.highpass (sr, 1500.0, 0.7071);
+                    }
+                    trSpinPh += trSpin * 32.0 / sr; if (trSpinPh > 3600.0 || trSpinPh < -3600.0) trSpinPh = std::fmod (trSpinPh, 360.0);
+                    for (int k = 0; k < 6; ++k) { trRes[k].ang = sk::Place::wrap (60.0 * k + trSpinPh); sk::Place::gains (slotsUsed, trRes[k].ang, 1.0, trRes[k].g); }
+                }
+            }
             for (int i = 0; i < kLines; ++i)
             {
                 Line& l = ln[(size_t) i];
@@ -382,14 +448,14 @@ namespace prm
                 // the line's angle in the room: Fixed, Circle (each repeat moves on by Step), Bounce (swings) or Random (a new place every repeat)
                 {
                     const double per = std::max (0.001, l.base / sr);                              // one repeat, in seconds
-                    double a = baseAng[i];
+                    double a = effAng[i];
                     if (path == 1) { l.pathPh += stepDeg * 32.0 / sr / per; if (l.pathPh > 3600.0) l.pathPh = std::fmod (l.pathPh, 360.0); a += l.pathPh; }
                     else if (path == 2) { l.pathPh += 32.0 / sr / (2.0 * per); a += 0.5 * stepDeg * std::sin (6.283185307179586 * l.pathPh + 1.3 * i); }
-                    else if (path == 3) { l.pathT -= 32.0; if (l.pathT <= 0.0) { l.pathT = per * sr; l.pathV = (((hash ((uint32_t) (i * 53 + cnt)) >> 8) * (1.0 / 16777216.0)) * 2.0 - 1.0) * 180.0; } l.pathPh += (l.pathV - l.pathPh) * 0.02; a += l.pathPh - baseAng[i] * 0.0; }
+                    else if (path == 3) { l.pathT -= 32.0; if (l.pathT <= 0.0) { l.pathT = per * sr; l.pathV = (((hash ((uint32_t) (i * 53 + cnt)) >> 8) * (1.0 / 16777216.0)) * 2.0 - 1.0) * 180.0; } l.pathPh += (l.pathV - l.pathPh) * 0.02; a += l.pathPh - effAng[i] * 0.0; }
                     l.ang = sk::Place::wrap (a);
                     // a stereo track hears the angle as a pan, in step with the old placement at the default angles
                     static const double defAng[4] = { -60.0, -20.0, 20.0, 60.0 };
-                    bool useAngles = path != 0; for (int q = 0; q < 4; ++q) if (baseAng[q] != defAng[q]) useAngles = true;
+                    bool useAngles = path != 0; for (int q = 0; q < 4; ++q) if (effAng[q] != defAng[q]) useAngles = true;
                     if (useAngles) l.bal = std::max (-1.0, std::min (1.0, std::sin (l.ang * 0.017453292519943295) * 1.15 * std::min (1.0, spread * 2.5)));
                     else l.bal = pos * spread;                  // until you move a line or set a Path, Spread places the lines as before
                 }
@@ -410,6 +476,9 @@ namespace prm
         int path = 0, tailMode = 0, frzBars = 0, wobShape = 0, slotsUsed = 2; bool wasPlaying = false, tailFading = false, frozenWas = false, frozenTimeout = false;
         double stepDeg = 90.0, distance = 1.0, rearLin = 1.0, baseAng[4] = { -60.0, -20.0, 20.0, 60.0 }, lineLin[4] = { 1.0, 1.0, 1.0, 1.0 }, swing = 0.0, humanize = 0.0, duckAtk = 0.01, duckRel = 0.0012, fadeS = 2.0, wobRate = 1.0, glideK = 0.00045, tailGain = 1.0, frzAge = 0.0;
         bool sync = false, frozen = false, dirty = true, primed = false;
+        double bT = 0.0, bCur = 0.0, effAng[4] = { -60.0, -20.0, 20.0, 60.0 }, effLin[4] = { 1.0, 1.0, 1.0, 1.0 }, effDist = 1.0, sizeMul = 1.0; bool bWas = false;
+        struct Res { double y1 = 0, y2 = 0, b0 = 0, a1 = 0, a2 = 0, hz = 1000, lvl = 0, ang = 0, g[8] = {}; };
+        std::array<Res, 6> trRes; sk::Biquad trHp; double trAmt = 0.0, trLen = 2.0, trRoot = 0.0, trSpin = 30.0, trSpinPh = 0.0, trFeed = 0.0; int trScale = 0, trHold = 0, trKickIdx = 6, trKickCnt = 0; bool trActive = false, trDirty = true;
         int hitHold = 0, hits = 0;
         unsigned int cnt = 0;
     };

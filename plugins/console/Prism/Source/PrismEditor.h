@@ -4,6 +4,7 @@
 #include "SkUI.h"
 #include "SkSlate.h"
 #include "SkHelp.h"
+#include "SkGame.h"
 #include <array>
 #include <functional>
 #include <memory>
@@ -153,13 +154,17 @@ private:
     // page 2 (the EXTRAS key): the room, the line matrix, the groove, ducking and tail
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
     void drawEchoes (juce::Graphics& g, juce::Rectangle<float> r);
+    // page 3 (GAME): the place tables, the echo map, the magic trail
+    void drawTables (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawEchoMap (juce::Graphics& g, juce::Rectangle<float> r);
+    sk::game::MeterState meters;
     void setPage (int p);
     void reg (juce::Component& c) { pageOf.push_back ({ &c, building }); c.setVisible (building == page); }
     pcon::Key* cycleKey (int param, juce::Rectangle<int> b);
     pcon::Screen* extraScreen (juce::Rectangle<int> b, std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw);
     struct PageComp { juce::Component* c; int page; };
-    struct ExtraPanel { juce::Rectangle<float> r; bool well; };
-    struct ExtraCap { juce::String t; juce::Rectangle<float> r; };
+    struct ExtraPanel { juce::Rectangle<float> r; bool well; int pg = 1; };
+    struct ExtraCap { juce::String t; juce::Rectangle<float> r; int pg = 1; };
     std::vector<PageComp> pageOf; std::vector<ExtraPanel> extraPanels; std::vector<ExtraCap> extraCaps; std::vector<std::unique_ptr<pcon::Screen>> extraScreens;
     std::vector<std::pair<pcon::Key*, int>> cycles; std::vector<double> taps; int page = 0, building = 0; bool startPageDone = false;
     pcon::Key pageKey1, pageKey2;

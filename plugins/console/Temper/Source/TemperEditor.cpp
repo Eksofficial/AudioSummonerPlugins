@@ -664,7 +664,7 @@ void TemperConsole::timerCallback()
         const juce::String tx = juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String();
         if (c.first->text != tx) { c.first->text = tx; c.first->repaint(); }
     }
-    if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); }     // for the screenshot tool
+    if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick(); }     // for the screenshot tool
     for (auto& k : modeKeys) k->refresh();
     exportSeg->refresh(); qualitySeg->refresh();
     mixDial->refresh(); outDial->refresh();

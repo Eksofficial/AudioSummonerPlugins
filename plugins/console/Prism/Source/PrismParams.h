@@ -17,6 +17,7 @@ namespace prm
     inline const char* const kPathNames[4]     = { "Fixed", "Circle", "Bounce", "Random" };
     inline const char* const kTailNames[3]     = { "Ring Out", "Cut", "Fade" };
     inline const char* const kWobNames[3]      = { "Sine", "Triangle", "Random" };
+    inline const char* const kTrailNames[5]    = { "Pentatonic", "Major", "Minor", "Whole Tone", "Bells" };
     inline const char* const kDuckKeyNames[4]  = { "Whole Sound", "Lows Only", "Middle Only", "Highs Only" };
 
     enum Mode { mFade = 0, mDoppler, mShimmer, mDeShimmer };
@@ -35,6 +36,8 @@ namespace prm
         pAngle0, pAngle1, pAngle2, pAngle3, pLvl0, pLvl1, pLvl2, pLvl3, pPol0, pPol1, pPol2, pPol3,
         pSwing, pHumanize, pDuckAtk, pDuckRel, pTail, pFade, pFrzBars, pWobShape, pWobRate, pGlide,
         pDuckKey, pDuckSens,
+        pBetween, pBAngle0, pBAngle1, pBAngle2, pBAngle3, pBLvl0, pBLvl1, pBLvl2, pBLvl3, pBDistance, pSize,          // page 3: Place tables A / B, Size
+        pTrail, pTrailLen, pTrailRoot, pTrailScale, pTrailSpin,                                                    // page 3: Magic Trail
         kNumParams
     };
     constexpr int pSpacing = 9999;                 // only for presets and tests: line 2 to 4 sit at Time x (1 + line x Spacing); it is no longer a control
@@ -131,6 +134,18 @@ namespace prm
         sk::cont   ("glide",    "Glide",      0.1f, 5.0f, 0.01f, 0.1f, 2, "s", 0.5f),
         sk::choice ("duckkey",  "Duck Listens To", kDuckKeyNames, 0),
         sk::cont   ("ducksens", "Duck Sensitivity", -18.0f, 18.0f, 0.5f, 0.0f, 1, "dB"),
+        sk::cont   ("between",  "Between",    0.0f, 100.0f, 0.1f, 0.0f, 1, "%"),
+        sk::cont   ("bangle1",  "B Line 1 Angle", -180.0f, 180.0f, 1.0f, -60.0f, 0, "deg"), sk::cont ("bangle2", "B Line 2 Angle", -180.0f, 180.0f, 1.0f, -20.0f, 0, "deg"),
+        sk::cont   ("bangle3",  "B Line 3 Angle", -180.0f, 180.0f, 1.0f, 20.0f, 0, "deg"),  sk::cont ("bangle4", "B Line 4 Angle", -180.0f, 180.0f, 1.0f, 60.0f, 0, "deg"),
+        sk::cont   ("blvl1",    "B Line 1 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"), sk::cont ("blvl2", "B Line 2 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("blvl3",    "B Line 3 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"), sk::cont ("blvl4", "B Line 4 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("bdistance", "B Distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("size",     "Room Size",  0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("trail",    "Magic Trail", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("traillen", "Trail Length", 0.2f, 8.0f, 0.01f, 2.0f, 2, "s", 2.0f),
+        sk::cont   ("trailroot", "Trail Pitch", -12.0f, 12.0f, 1.0f, 0.0f, 0, "st"),
+        sk::choice ("trailscale", "Trail Scale", kTrailNames, 0),
+        sk::cont   ("trailspin", "Trail Spin", -180.0f, 180.0f, 1.0f, 30.0f, 0, "deg/s"),
     };
 
     // the line a preset's value reaches: a preset names line 1's controls and the other lines follow it (Spacing spreads the times)
@@ -256,6 +271,16 @@ namespace prm
             case pWobShape: return "The wave of the Wobble: sine, triangle, or a smooth random.";
             case pWobRate:  return "How fast the Wobble moves, as a multiple of its usual speed.";
             case pDuckKey:  return "What the duck listens to (an internal sidechain on the input): the whole sound, only the lows (a kick), the middle (a voice) or only the highs (s sounds, hats). The echoes stay full range; only what ducks them changes.";
+            case pBetween:  return "Moves the echoes from place table A (the Line angles, levels and Distance on page 2) to table B (the B dials on page 3). A game can drive this one value, and the echoes slide round the room.";
+            case pBAngle0: case pBAngle1: case pBAngle2: case pBAngle3: return "Table B: where this line sits in the room (0 is in front, 90 right, 180 behind).";
+            case pBLvl0: case pBLvl1: case pBLvl2: case pBLvl3: return "Table B: the level of this line.";
+            case pBDistance: return "Table B: how far away the echoes sound.";
+            case pSize:     return "The size of the room the echoes live in: down shortens every line's time (a small room, close echoes), up lengthens it. 50 leaves the Times as set.";
+            case pTrail:    return "A magic trail: the echoes ring a set of high, glassy notes that hang in the air and circle round the room, each a note of the chosen scale.";
+            case pTrailLen: return "How long the trail rings.";
+            case pTrailRoot: return "Moves every note of the trail up or down in semitones.";
+            case pTrailScale: return "The notes the trail rings: a pentatonic scale, major, minor, whole tone or an inharmonic bell set.";
+            case pTrailSpin: return "How fast the trail's notes circle the listener, in degrees a second (negative goes the other way).";
             case pDuckSens: return "How easily the duck is triggered: up makes quiet sound duck the echoes, down needs a louder sound. Moves the whole range of the Duck amount.";
             case pGlide:    return "In Doppler mode, how long a change of Time takes to glide.";
             default:        return "";

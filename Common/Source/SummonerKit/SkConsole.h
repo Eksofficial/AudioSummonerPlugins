@@ -600,7 +600,7 @@ namespace sk::con
     private:
         void timerCallback() override
         {
-            if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); }     // for the screenshot tool: open on the extras page
+            if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick(); }     // for the screenshot tool: open on the extras page
             blink = (blink + 1) % 30;
             tick();
             for (auto& k : keys) k->refresh();
