@@ -112,6 +112,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Warden 1.1.0, Vault 1.1.0, Fray 1.2.0, Thud 1.1.0
+- Warden 1.1.0: EXTRAS is graphs now: a 12 s loudness history (in, out, momentary LUFS, gate open), gate and de-esser curves with live dots, per-channel gate and limiter reduction with peak hold; Surround and Link made small. Engine View fields added, sound unchanged. Tested offline on synthetic sound; not heard.
+- Vault 1.1.0: four shimmer voices at once (octave and fifth, up and down) each with its own mix (old Shimmer Pitch still works when the mixes are 0, and fades out as they rise); Cut Length replaced on the window by Duck Attack and Duck Release (Cut Length still loads); shimmer feedback stability guard (it ran away at Decay 20 s with Shimmer 45, or Decay 6 s with Shimmer 100); 4 new presets. Old presets within 4e-7; tested offline; not heard.
+- Fray 1.2.0: Mid and High Drive greyed in 1 Band (new `enabledIf` on kit Dial and Key); Damage Seed hidden (param kept); EXTRAS page removed, its settings are popovers (SPLIT..., MORE...); a mode picker with a curve picture per drive mode and a description. Engine unchanged; not heard.
+- Thud 1.1.0: FIRE is a typical hit and FIRE HARD a different sound (lower, deeper drop, saturated) through the new Hard Hits param (also for real loud hits); WET ONLY key; EXTRAS replaced by popovers on MAIN; Distance and Swell mode hidden (params kept); Weight graphs (no ladder); Heavy Hitter preset. Old presets bit for bit; 46 checks; not heard.
+
 ### Temper 2.17.0, Reckoner 1.15.0, Anvil 1.6.0
 - Temper 2.17.0: dragging the dots pans them (stereo), Distance also changes gain (nearer louder, up to +9 dB), Follow dial (Intensity follows the input level), a live streams graph, BIN key; engine tested offline on synthetic sound (t_tpr3 16 checks), old presets bit for bit; not built for a DAW, not heard.
 - Reckoner 1.15.0: Amount scales Learn live, dynamic nodes follow freq, gain and Q of the sound (Range, Speed), EXTRAS page with a dynamic-node graph (Detector and Carve removed there), Bands renamed COMP, EXPAND for the main EQ; engine tested offline (t_trk 15 checks); window drawn on Linux; not built for a DAW, not heard.

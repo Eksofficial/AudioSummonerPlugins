@@ -131,8 +131,8 @@ void ThudConsole::drawState (juce::Graphics& g, juce::Rectangle<float> r)
 {
     g.setColour (kText); g.setFont (mono (11.0f));
     g.drawText (">> WHAT THE THUMP IS DOING", r.withHeight (22.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
-    const char* nm[4] = { "THUMP", "SWELL", "MAKE ROOM", "LIMITER" };
-    const float val[4] = { haveView ? view.thump : 0.0f, haveView ? view.swell : 0.0f, haveView ? view.duck : 0.0f, haveView ? juce::jlimit (0.0f, 1.0f, view.limGr / 6.0f) : 0.0f };
+    const char* nm[4] = { "THUMP", "HARD HIT", "MAKE ROOM", "LIMITER" };
+    const float val[4] = { haveView ? view.thump : 0.0f, haveView ? view.lastHard : 0.0f, haveView ? view.duck : 0.0f, haveView ? juce::jlimit (0.0f, 1.0f, view.limGr / 6.0f) : 0.0f };
     for (int i = 0; i < 4; ++i)
     {
         const float y = r.getY() + 28.0f + 17.0f * (float) i, x = r.getX() + 14.0f;
@@ -147,13 +147,12 @@ void ThudConsole::drawState (juce::Graphics& g, juce::Rectangle<float> r)
                       juce::Rectangle<int> ((int) r.getX() + 380, (int) r.getY() + 28, (int) r.getWidth() - 400, 70), juce::Justification::topLeft, 6);
 }
 
-// the hit pad: the last eight hits as rings by strength, and the Weight ladder
+// the hit pad: the last eight hits as rings by strength (a hard hit draws a thicker, orange ring)
 void ThudConsole::drawPad (juce::Graphics& g, juce::Rectangle<float> r)
 {
     using namespace sk::game;
-    title (g, r, "HITS . THE WEIGHT LADDER");
-    const auto a = r.reduced (10.0f, 28.0f).withTrimmedBottom (8.0f);
-    const auto pad = a.withTrimmedRight (92.0f), lad = a.withTrimmedLeft (a.getWidth() - 84.0f);
+    title (g, r, "HITS");
+    const auto pad = r.reduced (10.0f, 28.0f).withTrimmedBottom (8.0f);
     g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (pad, 3.0f);
     const float t = now(), cx = pad.getCentreX(), cy = pad.getCentreY();
     for (const auto& q : rings)
@@ -165,17 +164,38 @@ void ThudConsole::drawPad (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (kLit.withAlpha (0.8f)); g.fillEllipse (cx - 4.0f, cy - 4.0f, 8.0f, 8.0f);
     g.setColour (kTextDim); g.setFont (mono (8.5f));
     g.drawText (juce::String ((int) (haveView ? view.hits : 0u)) + " HITS  LAST " + juce::String (haveView ? view.lastPitch : 0.0f, 0) + " HZ", pad.withTrimmedTop (pad.getHeight() - 14.0f), juce::Justification::centred, false);
-    // the ladder
-    static const char* rung[8] = { "COLOSSAL", "BOSS", "SLAM", "BOOT", "PUNCH", "DOOR", "FOOTSTEP", "MOUSE" };
-    const float w = typed.getParam (pWeight) * 0.01f;      // 0 = light, 1 = heavy
-    const float rh = lad.getHeight() / 8.0f;
-    for (int i = 0; i < 8; ++i)
+}
+
+// the Weight dial: what it does to the thump's pitch, length and drop (the same formulas as the engine: Pitch x 2^-w, Length x 2^(1.2 w), Drop + 4 w, w = -1 to +1)
+void ThudConsole::drawWeight (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const float pitch = typed.getParam (pPitch), length = typed.getParam (pLength), drop = typed.getParam (pDrop), wNow = (typed.getParam (pWeight) - 50.0f) / 50.0f;
+    auto pitchAt = [&] (float w) { return pitch * std::pow (2.0f, -w); };
+    auto lenAt = [&] (float w) { return length * std::pow (2.0f, w * 1.2f); };
+    auto dropAt = [&] (float w) { return drop + w * 4.0f; };
+    struct Row { const char* nm; std::function<float (float)> f; const char* unit; const char* lo; const char* hi; int dec; };
+    const Row rows[3] = { { "PITCH", pitchAt, " HZ", "LIGHT: HIGHER", "HEAVY: LOWER", 1 }, { "LENGTH", lenAt, " MS", "LIGHT: SHORTER", "HEAVY: LONGER", 0 }, { "DROP", dropAt, " ST", "LIGHT: LESS", "HEAVY: MORE", 1 } };
+    auto fmt = [] (float v, int dec) { return dec == 0 ? juce::String (juce::roundToInt (v)) : juce::String (v, dec); };
+    const float cw = r.getWidth() / 3.0f;
+    for (int k = 0; k < 3; ++k)
     {
-        const float lvl = 1.0f - (float) i / 7.0f;          // rung 0 is the heaviest
-        const auto rr = juce::Rectangle<float> (lad.getX(), lad.getY() + rh * (float) i + 1.0f, lad.getWidth(), rh - 2.0f);
-        const bool on = w + 0.07f >= lvl;
-        g.setColour (on ? kLit.withAlpha (0.25f + 0.55f * (w >= lvl - 0.07f ? 1.0f : 0.0f)) : juce::Colours::black.withAlpha (0.4f)); g.fillRoundedRectangle (rr, 2.0f);
-        g.setColour (on ? kText : kTextDim); g.setFont (mono (7.5f)); g.drawText (rung[i], rr, juce::Justification::centred, false);
+        const auto c = juce::Rectangle<float> (r.getX() + cw * (float) k + 8.0f, r.getY() + 20.0f, cw - 16.0f, r.getHeight() - 44.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRect (c);
+        g.setColour (kTextDim.withAlpha (0.25f)); g.drawVerticalLine ((int) c.getCentreX(), c.getY(), c.getBottom());
+        const float v0 = rows[k].f (-1.0f), v1 = rows[k].f (1.0f), lo = juce::jmin (v0, v1), hi = juce::jmax (v0, v1), span = juce::jmax (1.0e-3f, hi - lo);
+        auto yOf = [&] (float v) { return c.getBottom() - 4.0f - (c.getHeight() - 8.0f) * (v - lo) / span; };
+        juce::Path p;
+        for (int i = 0; i <= 40; ++i) { const float w = -1.0f + 2.0f * (float) i / 40.0f, x = c.getX() + c.getWidth() * (w * 0.5f + 0.5f), y = yOf (rows[k].f (w)); if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y); }
+        g.setColour (kLit); g.strokePath (p, juce::PathStrokeType (1.8f));
+        const float xn = c.getX() + c.getWidth() * (wNow * 0.5f + 0.5f), yn = yOf (rows[k].f (wNow));
+        g.setColour (kText); g.drawVerticalLine ((int) xn, c.getY(), c.getBottom()); g.fillEllipse (xn - 3.5f, yn - 3.5f, 7.0f, 7.0f);
+        g.setFont (mono (9.0f)); g.drawText (rows[k].nm, juce::Rectangle<float> (c.getX(), r.getY() + 3.0f, c.getWidth(), 14.0f), juce::Justification::centredLeft, false);
+        g.setColour (kLit); g.drawText (fmt (rows[k].f (wNow), rows[k].dec) + rows[k].unit, juce::Rectangle<float> (c.getX(), r.getY() + 3.0f, c.getWidth(), 14.0f), juce::Justification::centredRight, false);
+        g.setColour (kTextDim); g.setFont (mono (7.0f));
+        g.drawText ("0", juce::Rectangle<float> (c.getX(), c.getBottom() + 1.0f, 30.0f, 10.0f), juce::Justification::left, false);
+        g.drawText ("50", juce::Rectangle<float> (c.getCentreX() - 15.0f, c.getBottom() + 1.0f, 30.0f, 10.0f), juce::Justification::centred, false);
+        g.drawText ("100", juce::Rectangle<float> (c.getRight() - 30.0f, c.getBottom() + 1.0f, 30.0f, 10.0f), juce::Justification::right, false);
+        if (r.getHeight() > 110.0f) g.drawText (fmt (rows[k].f (-1.0f), rows[k].dec) + " > " + fmt (rows[k].f (1.0f), rows[k].dec), juce::Rectangle<float> (c.getX(), c.getBottom() + 11.0f, c.getWidth(), 10.0f), juce::Justification::centred, false);
     }
 }
 
@@ -219,6 +239,8 @@ void ThudConsole::tick()
         while (hist.size() > 240) hist.pop_front();
     }
     { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
+    if (swellOff != nullptr) swellOff->setVisible (getPage() == 0 && typed.getParam (pMode) > 0.5f);
+    if (weightScreen != nullptr && weightScreen->isShowing()) weightScreen->repaint();
     for (auto& c : cycles)
     {
         const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));
@@ -237,11 +259,56 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end desig
     label ("DETECT AND TUNE", { 34, 247, 300, 14 });
     dial (pSens, "Sensitivity", { 26, 270, 98, 118 }); dial (pRetrig, "Retrigger", { 126, 270, 98, 118 }); dial (pPitch, "Pitch", { 226, 270, 98, 118 });
     dial (pDrop, "Drop", { 326, 270, 98, 118 }); dial (pAttack, "Attack", { 426, 270, 98, 118 }); dial (pLength, "Length", { 526, 270, 98, 118 }); dial (pWeight, "Weight", { 626, 270, 98, 118 });
-    cycleKey (pMode, { 734, 284, 138, 34 }); cycleKey (pShape, { 734, 326, 138, 34 }); cycleKey (pVelocity, { 734, 368, 138, 34 });
     dial (pLevel, "Level", { 26, 394, 98, 118 }); dial (pRoom, "Make Room", { 126, 394, 98, 118 }); dial (pMix, "Mix", { 226, 394, 98, 118 });
     dial (pOutput, "Output", { 326, 394, 98, 118 }); dial (pCeiling, "Ceiling", { 426, 394, 98, 118 });
-    key ("FIRE", { 540, 420, 90, 40 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFire); }, "Fire one thump now at Level, with no sound going in.");
-    key ("FIRE HARD", { 636, 420, 120, 40 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFireStrong); }, "Fire one at full strength.");
+
+    // what used to be page 2 (EXTRAS) is popovers on this page
+    auto addScreen = [this] (int id, juce::Rectangle<int> b, std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw)
+    {
+        auto sc = std::make_unique<sk::con::Screen>(); sc->draw = std::move (draw); sc->setBounds (b); popPanels[(size_t) id]->addAndMakeVisible (*sc);
+        popScreens.push_back (std::move (sc)); return popScreens.back().get();
+    };
+    const int pdet = popPanel ("DETECTOR", "The detector listens to the sound between the high-pass and the low-pass. Look-ahead is how far ahead it sees (the sound is held back so the thump lands on the front of the hit; this is latency). Pre-roll holds the sound back more for a Swell.", 420, 204, { 160, 190 });
+    popDial (pdet, pHpf, "Det High-pass", { 12, 32, 98, 118 }); popDial (pdet, pLpf, "Det Low-pass", { 108, 32, 98, 118 }); popDial (pdet, pLook, "Look-ahead", { 204, 32, 98, 118 }); popDial (pdet, pPreroll, "Pre-roll", { 300, 32, 98, 118 });
+    const int ptun = popPanel ("TUNING", "Snap to Key pulls the thump's note to the nearest note of the Scale (0 leaves it free, 100 is in key). Fine detunes it in cents.", 420, 204, { 360, 190 });
+    popDial (ptun, pSnap, "Snap to Key", { 12, 32, 98, 118 }); popDial (ptun, pFine, "Fine", { 108, 32, 98, 118 }); popCycle (ptun, pRoot, { 222, 44, 176, 30 }); popCycle (ptun, pScale, { 222, 88, 176, 30 });
+    const int pshp = popPanel ("SHAPE", "The shapes' own dials. Pulse Width and PWM move the Pulse; Detune and Saw Spread are for the Super Saw. Low-End Lock keeps every shape thick and low: the tone is low-passed at this multiple of its note.", 640, 204, { 130, 200 });
+    popDial (pshp, pPWidth, "Pulse Width", { 12, 32, 98, 118 }); popDial (pshp, pPwmRate, "PWM Rate", { 108, 32, 98, 118 }); popDial (pshp, pPwmDepth, "PWM Depth", { 204, 32, 98, 118 });
+    popDial (pshp, pDetune, "Detune", { 300, 32, 98, 118 }); popDial (pshp, pSawSpread, "Saw Spread", { 396, 32, 98, 118 }); popDial (pshp, pLock, "Low-End Lock", { 492, 32, 98, 118 });
+    const int pcol = popPanel ("COLOUR", "Small Speaker adds the octave above so a laptop can hear the thump. Click and Air are the only things above the low end. Humanize varies every thump a little (the Seed picks which way).", 540, 204, { 180, 200 });
+    popDial (pcol, pSmall, "Small Speaker", { 12, 32, 98, 118 }); popDial (pcol, pClick, "Click", { 108, 32, 98, 118 }); popDial (pcol, pAir, "Air", { 204, 32, 98, 118 });
+    popDial (pcol, pHuman, "Humanize", { 300, 32, 98, 118 }); popDial (pcol, pSeed, "Seed", { 396, 32, 98, 118 });
+    const int prou = popPanel ("OUTPUT AND ROUTING", "Route is where the thump goes on a surround track; LFE Send is how much goes to the LFE. Phase Align matches the thump to the first low half-wave of the hit. Listen: Thump Only mutes the sound; Detector plays what the detector hears.", 460, 204, { 240, 230 });
+    popDial (prou, pLfeSend, "LFE Send", { 12, 32, 98, 118 }); popCycle (prou, pRoute, { 124, 36, 322, 28 }); popCycle (prou, pListen, { 124, 72, 322, 28 }); popToggle (prou, pAlign, "PHASE ALIGN", { 124, 108, 322, 28 }, 10.0f);
+    const int pwt = popPanel ("WEIGHT", "There is no ladder: Weight is one dial for size. 50 leaves Pitch, Length and Drop as set; lower makes the thump lighter, higher heavier. The graphs show what it does to each. Hard Hits makes loud hits deeper and rougher.", 600, 278, { 150, 150 });
+    popDial (pwt, pWeight, "Weight", { 380, 32, 98, 118 }); popDial (pwt, pHardHit, "Hard Hits", { 484, 32, 98, 118 });
+    weightScreen = addScreen (pwt, { 12, 30, 360, 190 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWeight (g, r); });
+    {
+        auto* sc = addScreen (pwt, { 380, 156, 208, 64 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+        {
+            g.setColour (kTextDim); g.setFont (mono (8.0f));
+            g.drawFittedText ("Pitch x 2^-w, Length x 2^(1.2 w), Drop + 4 w, where w is Weight from -1 (0 %) to +1 (100 %).", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 5);
+        });
+        (void) sc;
+    }
+
+    // the right-hand column
+    {
+        auto* k = key ({}, { 734, 270, 108, 30 }, 9.5f, [] { return false; }, [this] { sk::slate::pickChoice (typed, pShape, cycles); }, typed.paramHelp (pShape) + " Click to choose.");
+        cycles.push_back ({ k, pShape });
+        key ("...", { 846, 270, 26, 30 }, 11.0f, [] { return false; }, [this, pshp] { openPop (pshp); }, "The shapes' own dials: Pulse Width, PWM, Detune, Saw Spread, Low-End Lock.");
+    }
+    cycleKey (pVelocity, { 734, 306, 138, 30 });
+    key ("WEIGHT...", { 734, 342, 138, 30 }, 10.0f, [] { return false; }, [this, pwt] { openPop (pwt); }, "What Weight does to Pitch, Length and Drop (a graph), and Hard Hits.");
+    swellOff = key ("SWELL MODE: OFF", { 734, 378, 138, 30 }, 9.0f, [] { return true; }, [this] { typed.setParamFromUi (pMode, 0.0f); }, "This session was saved with Swell mode on (it is no longer on the window). Click to go back to Hit.");
+    swellOff->setVisible (false);
+    key ("FIRE", { 540, 396, 90, 36 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFire); }, "Fire one typical thump now at Level, with no sound going in.");
+    key ("FIRE HARD", { 636, 396, 120, 36 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFireHard); }, "Fire the hardest hit: full strength, lower, dropping further and with a saturated edge (the top case of Hard Hits).");
+    toggleKey (pWetOnly, "WET ONLY", { 762, 396, 110, 36 }, 10.5f);
+    key ("DETECTOR...", { 540, 442, 130, 30 }, 10.0f, [] { return false; }, [this, pdet] { openPop (pdet); }, "The detector's band, Look-ahead and Pre-roll.");
+    key ("TUNING...", { 676, 442, 80, 30 }, 10.0f, [] { return false; }, [this, ptun] { openPop (ptun); }, "Snap to Key, Fine, Root and Scale.");
+    key ("COLOUR...", { 540, 478, 130, 30 }, 10.0f, [] { return false; }, [this, pcol] { openPop (pcol); }, "Small Speaker, Click, Air, Humanize and Seed.");
+    key ("ROUTING...", { 676, 478, 196, 30 }, 10.0f, [] { return false; }, [this, prou] { openPop (prou); }, "Route, LFE Send, Phase Align and Listen.");
     screen ({ 28, 536, 844, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawState (g, r); });
 
     //==========================================================================
@@ -253,27 +320,15 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end desig
         screen ({ 28, 72, 416, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r, false); });
         screen ({ 456, 72, 416, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPreview (g, r, false); });
     };
-    beginPage (1);
-    topGraph();
-    panel ({ 20, 198, 860, 140 }); panel ({ 20, 346, 860, 140 }); panel ({ 20, 494, 860, 140 });
-    label ("DETECTOR, TIMING AND KEY", { 34, 203, 400, 14 }); label ("THE SHAPES", { 34, 351, 300, 14 }); label ("COLOUR AND ROUTING", { 34, 499, 300, 14 });
-    dial (pHpf, "Det High-pass", { 28, 222, 100, 104 }); dial (pLpf, "Det Low-pass", { 128, 222, 100, 104 }); dial (pLook, "Look-ahead", { 228, 222, 100, 104 });
-    dial (pPreroll, "Pre-roll", { 328, 222, 100, 104 }); dial (pLock, "Low-End Lock", { 428, 222, 100, 104 }); dial (pSnap, "Snap to Key", { 528, 222, 100, 104 }); dial (pFine, "Fine", { 628, 222, 92, 104 });
-    cycleKey (pRoot, { 734, 234, 138, 34 }); cycleKey (pScale, { 734, 280, 138, 34 });
-    dial (pPWidth, "Pulse Width", { 28, 370, 100, 104 }); dial (pPwmRate, "PWM Rate", { 128, 370, 100, 104 }); dial (pPwmDepth, "PWM Depth", { 228, 370, 100, 104 });
-    dial (pDetune, "Detune", { 328, 370, 100, 104 }); dial (pSawSpread, "Saw Spread", { 428, 370, 100, 104 }); dial (pSmall, "Small Speaker", { 528, 370, 100, 104 }); dial (pClick, "Click", { 628, 370, 92, 104 });
-    dial (pAir, "Air", { 28, 518, 100, 104 }); dial (pHuman, "Humanize", { 128, 518, 100, 104 }); dial (pSeed, "Seed", { 228, 518, 100, 104 }); dial (pLfeSend, "LFE Send", { 328, 518, 100, 104 });
-    toggleKey (pAlign, "PHASE ALIGN", { 450, 524, 200, 34 }, 10.5f);
-    cycleKey (pRoute, { 450, 574, 200, 34 }); cycleKey (pListen, { 664, 574, 208, 34 });
+    pageKey2.setVisible (false);                                              // no EXTRAS page: its settings are popovers on MAIN (the page numbers stay: 2 is GAME)
 
     //==========================================================================
     // PAGE 3: GAME
     beginPage (2);
     topGraph();
     panel ({ 20, 198, 560, 140 }); panel ({ 588, 198, 292, 226 }); panel ({ 20, 346, 560, 296 }); panel ({ 588, 432, 292, 210 });
-    label ("DISTANCE AND SWELL", { 34, 203, 260, 14 }); label ("HITS", { 602, 203, 200, 14 }); label ("COMBO", { 34, 351, 300, 14 }); label ("OUTPUT", { 602, 437, 200, 14 });
-    dial (pDistance, "Distance", { 40, 222, 120, 110 }); dial (pSwell, "Swell", { 180, 222, 120, 110 });
-    key ("WHOOSH TEST", { 340, 250, 224, 40 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdWhoosh); }, "Play a built-in rising whoosh through the detector: watch Swell follow it. In Hit mode it also tests the impact at its end.");
+    label ("WEIGHT", { 34, 203, 260, 14 }); label ("HITS", { 602, 203, 200, 14 }); label ("COMBO", { 34, 351, 300, 14 }); label ("OUTPUT", { 602, 437, 200, 14 });
+    screen ({ 28, 220, 544, 112 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWeight (g, r); });
     screen ({ 596, 220, 276, 198 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPad (g, r); });
     screen ({ 28, 372, 544, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCombo (g, r); });
     screen ({ 596, 456, 276, 180 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
