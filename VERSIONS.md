@@ -112,6 +112,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Drawer layout: Vault 1.4.0, Fray 1.4.0
+
+- Vault 1.4.0, Fray 1.4.0: back at the original 900 x 672 window with the original MAIN (no path strip). EXTRAS and GAME show the main top graph small above a drawer for the settings; the in-page GAME > / < EXTRAS keys and duplicated explainer text are gone; the Vault scene dot and the Fray Health fader stay draggable. Engines untouched. Not heard, not built for a DAW.
+
 ### Drawer layout: Temper 2.16.0
 
 - Temper 2.16.0: back at the original 900 x 624 window with its original MAIN. EXTRAS and GAME have the spectrum graph on top and the settings in a drawer below; the in-page GAME > / < EXTRAS keys are gone. The room's dots are draggable (angle and distance, the wheel is that stream's gain), so the four Angle dials and the Distance dial and the share-of-streams screen are removed; the stream outputs, Material, Intensity and meters are re-laid for the drawer.
