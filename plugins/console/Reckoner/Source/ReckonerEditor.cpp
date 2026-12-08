@@ -273,7 +273,14 @@ void ReckonerConsole::drawBands (juce::Graphics& g, juce::Rectangle<float> r)
         auto fx = [&] (double f) { return in.getX() + in.getWidth() * (float) (std::log (juce::jlimit (20.0, 20000.0, f) / 20.0) / std::log (1000.0)); };
         g.setColour (kText); g.setFont (mono (small ? 9.5f : 11.0f)); g.drawText (juce::String (small ? ">> BANDS . WHAT EACH TAKES OFF" : ">> BANDS . CROSSOVERS AND WHAT EACH TAKES OFF") + (typed.getParam (pMbMode) > 0.5f ? "" : "  (1 BAND: THE SINGLE COMPRESSOR IS ON)"), r.withHeight (22.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
         for (double f : { 100.0, 1000.0, 10000.0 }) { g.setColour (kTextDim.withAlpha (0.25f)); g.drawVerticalLine ((int) fx (f), in.getY(), in.getBottom()); g.setFont (mono (8.5f)); g.drawText (f >= 1000.0 ? juce::String ((int) (f / 1000.0)) + "k" : juce::String ((int) f), juce::Rectangle<float> (fx (f) + 2.0f, in.getBottom() - 12.0f, 40.0f, 12.0f), juce::Justification::centredLeft, false); }
-        if (nb < 2) return;
+        if (nb < 2)                                                                       // 1 band: the whole axis is one band, showing what the single compressor takes off
+        {
+            const float gr = haveView ? view.gr : 0.0f, x0 = fx (20.0), x1 = fx (20000.0), h = in.getHeight() * juce::jlimit (0.0f, 1.0f, gr / 18.0f);
+            g.setColour (lit.withAlpha (0.10f)); g.fillRect (x0 + 1.0f, in.getY(), x1 - x0 - 2.0f, in.getHeight());
+            g.setColour (lit.withAlpha (0.55f)); g.fillRect (x0 + 1.0f, in.getY(), x1 - x0 - 2.0f, h);
+            g.setColour (kText); g.setFont (mono (10.0f)); g.drawText ("B1" + (haveView ? "  -" + juce::String (gr, 1) + " dB" : juce::String()), juce::Rectangle<float> (x0 + 6.0f, in.getY() + 4.0f, x1 - x0 - 8.0f, 14.0f), juce::Justification::centred, false);
+            return;
+        }
         double edge[5] = { 20.0, xf[0], xf[1], x3, 20000.0 };
         if (nb == 3) { edge[3] = 20000.0; }
         for (int b = 0; b < nb; ++b)
@@ -634,8 +641,9 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
         dial (pMbB (b, 4), "Gain", { x + 2, 538, 100, 94 });
         screen ({ x + 110, 552, 90, 66 }, [this, b] (juce::Graphics& g, juce::Rectangle<float> r)
         {
-            const bool live = haveView && view.mbBands > b;
-            const float gr = live ? view.mbGr[(size_t) b] : 0.0f;
+            const bool one = haveView && view.mbBands == 0 && b == 0;                                   // 1 band: Band 1 shows the single compressor
+            const bool live = haveView && (view.mbBands > b || one);
+            const float gr = one ? view.gr : (live ? view.mbGr[(size_t) b] : 0.0f);
             g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText ("TAKES OFF", r.withHeight (14.0f).reduced (4.0f, 0.0f), juce::Justification::centredLeft, false);
             g.setColour (kText); g.setFont (mono (13.0f)); g.drawText (live ? juce::String (gr, 1) + " dB" : juce::String ("--"), r.withTrimmedTop (14.0f).withHeight (22.0f).reduced (4.0f, 0.0f), juce::Justification::centredLeft, false);
             const auto bar = juce::Rectangle<float> (r.getX() + 5.0f, r.getBottom() - 16.0f, r.getWidth() - 10.0f, 7.0f);

@@ -112,6 +112,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Reckoner 1.14.2: BANDS graph with 1 band
+- The BANDS page graph is no longer empty in 1 Band mode: the whole axis is drawn as one band (B1) showing what the single compressor takes off, and Band 1's "Takes off" window reads the same. Display only; no sound change. Drawn on Linux.
+
 ### Prism 2.15.1, Reckoner 1.14.1: popover layer shared
 - `SkPop.h` holds the popover layer (panels, outside click closes); the kit console and Prism's own console copy both use it. Prism looks and works the same. Reckoner's help text says "main page" instead of "page 1". No sound change.
 
