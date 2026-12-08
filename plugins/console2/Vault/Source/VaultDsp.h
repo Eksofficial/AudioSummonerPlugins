@@ -57,6 +57,7 @@ namespace vlt
     struct Shifter
     {
         Delay d; double W = 2048.0, ph = 0.0, ratio = 2.0;
+        inline void skip (double x) { d.push (x); ph += (1.0 - ratio) / W; ph -= std::floor (ph); }       // the same state as process (), without the output (a voice at 0)
         void alloc (double sr) { W = std::round (sr * 0.0427); d.alloc ((int) W * 2 + 8); ph = 0.0; }
         inline double process (double x)
         {
@@ -91,14 +92,14 @@ namespace vlt
             for (auto& l : line) l.alloc (maxLine);
             for (int c = 0; c < 8; ++c) { pre[c].alloc ((int) (0.40 * sr)); }
             erLine.alloc ((int) (0.60 * sr));
-            shifter.alloc (sr);
+            for (auto& f : shifter) f.alloc (sr);
             cached = false; reset();
         }
         void reset()
         {
             for (auto& l : line) l.clear();
             for (auto& l : pre) l.clear();
-            erLine.clear(); shifter.d.clear(); shifter.ph = 0.0;
+            erLine.clear(); for (auto& f : shifter) { f.d.clear(); f.ph = 0.0; }
             for (auto& d : diffs) for (auto& a : d) a.d.clear();
             for (auto& f : lp1) f = 0.0;
             for (auto& f : lp2) f = 0.0;
@@ -157,8 +158,17 @@ namespace vlt
             dryG = v[pWetOnly] > 0.5f ? 0.0 : std::min (1.0, 2.0 * (1.0 - mix)) * (1.0 - 0.5 * place);
             wetG = std::min (1.0, 2.0 * mix) * kWetScale * (1.0 - 0.35 * doorK); outG = sk::dbToLin (v[pOutput]);
             preMs = v[pPre] + place * 30.0; early = v[pEarly] * 0.01 * (1.0 - 0.7 * place);
-            width = v[pWidth] * 0.01; shim = v[pShim] * 0.01; shifter.ratio = kPitchRatio[std::clamp ((int) (v[pShimPitch] + 0.5f), 0, 2)];
+            width = v[pWidth] * 0.01; shim = v[pShim] * 0.01; for (int k = 0; k < 4; ++k) shifter[k].ratio = kVoiceRatio[k];
+            {   // the four voices: the old Shimmer Pitch choice is the voice's weight while the new mixes are all 0, and fades out as they come up
+                const int leg = std::clamp ((int) (v[pShimPitch] + 0.5f), 0, 2);
+                double m[4] = { v[pVoiceUp12] * 0.01, v[pVoiceUp7] * 0.01, v[pVoiceDn12] * 0.01, v[pVoiceDn7] * 0.01 };
+                const double mx = std::max ({ m[0], m[1], m[2], m[3] }); m[leg] += 1.0 - mx;
+                double ss = 0.0; for (int k = 0; k < 4; ++k) ss += m[k] * m[k];
+                const double nrm = ss > 1.0 ? 1.0 / std::sqrt (ss) : 1.0;
+                for (int k = 0; k < 4; ++k) voiceG[k] = m[k] * nrm;
+            }
             const double b01 = v[pBloom] * 0.01; bloomMs = b01 * b01 * 1500.0; frzT = v[pFreeze] > 0.5f ? 1.0 : 0.0; duck = v[pDuck] * 0.01;
+            duckA = std::min (1.0, 1.0 / (std::max (0.1, (double) v[pDuckAtk]) * 0.001 * sr)); duckR = std::min (1.0, 1.0 / (std::max (1.0, (double) v[pDuckRel]) * 0.001 * sr));
             gateLen = (int) std::lround (v[pGateLen] * 0.001 * sr); lfeOn = v[pLfe] > 0.5f;
             lowCut = v[pLowCut]; highCut = std::min ((double) v[pHighCut], 20000.0 - 14500.0 * place);
             // the room
@@ -168,6 +178,11 @@ namespace vlt
             for (int t = 0; t < 8; ++t) { erMs[t] = 5.0 + 80.0 * hash01 (seedV, 500, t); erG[t] = (0.9 - 0.08 * t) * sgn (seedV, 501, t); erPos[t] = (int) (hash01 (seedV, 502, t) * 64.0); }
             // the four-band decay times
             rt[0] = std::max (0.02, decay * bassM); rt[1] = std::max (0.02, decay * std::sqrt (bassM)); rt[2] = std::max (0.02, decay * (1.0 - 0.6 * damp)); rt[3] = std::max (0.02, decay * (1.0 - 0.93 * damp));
+            {   // a guard (1.1.0): the shimmer is fed back into the lines, so at a long decay and a high Shimmer the tail used to grow without end (decay 20 s with Shimmer 45, or decay 6 s with Shimmer 100).
+                // One pass round the room loses 10^(-3 * pass / decay); the fed-back copy may add back only a little under that (measured: about a tenth of its gain, here with a margin of two).
+                const double gm = std::pow (10.0, -3.0 * 0.049 * sz / rt[1]);
+                shGuard = std::max (0.0, (1.0 / gm - 1.0) / 0.2);
+            }
             const double fc[3] = { 250.0, 1000.0, 4000.0 };
             for (int k = 0; k < 3; ++k) aLp[k] = 1.0 - std::exp (-6.283185307179586 * fc[k] / sr);
             for (int g = 0; g < 8; ++g)
@@ -211,7 +226,7 @@ namespace vlt
             if (bloomMs < 1.0) bloomG = 1.0;
             const double gTarget = gateLen > 0 ? (hold > 0 || active ? 1.0 : 0.0) : 1.0;
             gateG += (gTarget - gateG) * (gTarget > gateG ? 0.004 : 0.0015);
-            duckEnv += (ip - duckEnv) * (ip > duckEnv ? 0.003 : 0.0003);
+            duckEnv += (ip - duckEnv) * (ip > duckEnv ? duckA : duckR);
             duckAmt = duck * std::min (1.0, duckEnv * 3.0);
             frz += (frzT - frz) * (1.0 - std::exp (-1.0 / (0.05 * sr)));
             // into the room: pre-delay, diffusers
@@ -253,8 +268,10 @@ namespace vlt
             for (int len = 1; len < N; len <<= 1)
                 for (int i = 0; i < N; i += len << 1)
                     for (int j = i; j < i + len; ++j) { const double a = mix16[j], b = mix16[j + len]; mix16[j] = a + b; mix16[j + len] = a - b; }
-            const double shifted = shim > 0.0 ? shifter.process (sh) : (shifter.process (0.0), 0.0);
-            const double shG = shim * 0.85 * (1.0 - frz);
+            double shifted = 0.0;
+            if (shim > 0.0) { for (int k = 0; k < 4; ++k) { if (voiceG[k] > 0.0) shifted += shifter[k].process (sh) * voiceG[k]; else shifter[k].skip (sh); } }
+            else for (auto& f : shifter) f.process (0.0);
+            const double shG = std::min (shim * 0.85, shGuard) * (1.0 - frz);
             for (int i = 0; i < N; ++i)
             {
                 double in16 = 0.0;
@@ -316,7 +333,7 @@ namespace vlt
     private:
         struct Out { sk::Biquad hp, lp; void reset() { hp.reset(); lp.reset(); } };
         double sr = 48000.0;
-        std::array<Delay, N> line; std::array<Delay, 8> pre; Delay erLine; Shifter shifter;
+        std::array<Delay, N> line; std::array<Delay, 8> pre; Delay erLine; std::array<Shifter, 4> shifter; double voiceG[4] = { 1, 0, 0, 0 }, duckA = 0.003, duckR = 0.0003, shGuard = 1.0e9;
         std::array<std::array<AllPass, 3>, 8> diffs;
         std::array<Out, 8> out;
         float last[kNumParams] {}, pv[kNumParams] {}; double mCur = 0.0, mT = 0.0, doorK = 0.0, sizeA = 1.0, sizeB = 1.0; float rtA[4] = { 2, 2, 2, 2 }, rtB[4] = { 2, 2, 2, 2 }; int mCnt = 0; bool cached = false, snap = true;

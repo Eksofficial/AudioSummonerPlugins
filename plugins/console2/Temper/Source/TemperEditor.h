@@ -217,7 +217,11 @@ private:
 
     // header
     tcon::Screen brand, presetScreen;
-    tcon::Key prevKey, nextKey, bypassKey, licenceKey, skinKey;
+    tcon::Key prevKey, nextKey, bypassKey, licenceKey, skinKey, binKey;
+    // the streams graph: a short history of every stream's energy and the peak caps of the spectrum
+    static constexpr int kHist = 96;
+    std::array<std::array<float, kHist>, tpr::kStreams> hist {}; int histPos = 0;
+    std::array<float, tpr::Dsp::kDisp> peakHold {};
     // the main screen, the modes, the readouts
     tcon::Screen mainScreen, statusScreen, hexScreen, exportScreen;
     std::array<std::unique_ptr<tcon::Key>, tpr::kNumModes> modeKeys;

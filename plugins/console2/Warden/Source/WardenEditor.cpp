@@ -79,6 +79,149 @@ void WardenConsole::drawReport (juce::Graphics& g, juce::Rectangle<float> r)
 }
 
 //==============================================================================
+// EXTRAS graphs. All of them draw the engine's own measurements (Dsp::View) or the curve its parameters make.
+static void plotFrame (juce::Graphics& g, juce::Rectangle<float> a, const juce::String& xl, const juce::String& yl)
+{
+    g.setColour (kTextDim.withAlpha (0.25f));
+    for (int k = 0; k <= 4; ++k) { g.drawHorizontalLine ((int) (a.getY() + a.getHeight() * (float) k / 4.0f), a.getX(), a.getRight()); g.drawVerticalLine ((int) (a.getX() + a.getWidth() * (float) k / 4.0f), a.getY(), a.getBottom()); }
+    g.setColour (kTextDim); g.setFont (mono (8.0f));
+    g.drawText (xl, juce::Rectangle<float> (a.getX(), a.getBottom() + 1.0f, a.getWidth(), 10.0f), juce::Justification::centred, false);
+    g.drawText (yl, juce::Rectangle<float> (a.getX() + 2.0f, a.getY() + 1.0f, 120.0f, 10.0f), juce::Justification::left, false);
+}
+
+void WardenConsole::drawHistory (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    g.setColour (kText); g.setFont (mono (11.0f));
+    g.drawText (">> LOUDNESS . IN AND OUT . LAST 12 S", r.withHeight (20.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    const auto a = r.reduced (12.0f, 24.0f).withTrimmedRight (150.0f).withTrimmedBottom (4.0f);
+    const float lo = -60.0f, hi = 0.0f;
+    g.setColour (kTextDim.withAlpha (0.25f));
+    for (int k = 0; k <= 4; ++k) g.drawHorizontalLine ((int) (a.getY() + a.getHeight() * (float) k / 4.0f), a.getX(), a.getRight());
+    auto yOf = [&] (float db) { return a.getY() + a.getHeight() * (1.0f - juce::jlimit (0.0f, 1.0f, (db - lo) / (hi - lo))); };
+    const float dx = a.getWidth() / (float) (kHist - 1);
+    // the gate open: a strip along the bottom (dialogue or whatever the gate lets through, over the bed it keeps shut)
+    g.setColour (laneColour (0).withAlpha (0.35f));
+    for (int i = 0; i < kHist; ++i) if (hOpen[(hPos + i) % kHist] != 0) g.fillRect (a.getX() + i * dx, a.getBottom() - 5.0f, juce::jmax (1.0f, dx), 5.0f);
+    if (typed.getParam (pGMode) > 0.5f) { g.setColour (laneColour (0).withAlpha (0.5f)); const float y = yOf (typed.getParam (pGThr)); for (float x = a.getX(); x < a.getRight(); x += 8.0f) g.drawHorizontalLine ((int) y, x, x + 4.0f); }
+    auto line = [&] (const float* h, juce::Colour c, float w)
+    {
+        juce::Path p;
+        for (int i = 0; i < kHist; ++i) { const float y = yOf (h[(hPos + i) % kHist]), x = a.getX() + i * dx; if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y); }
+        g.setColour (c); g.strokePath (p, juce::PathStrokeType (w));
+    };
+    line (hIn, juce::Colour (0xff6fd0ff).withAlpha (0.9f), 1.4f);
+    line (hOut, kText.withAlpha (0.95f), 1.4f);
+    line (hLufs, juce::Colour (0xffffc46b).withAlpha (0.8f), 1.0f);
+    g.setColour (kTextDim); g.setFont (mono (8.0f));
+    g.drawText ("0 dB", juce::Rectangle<float> (a.getX() + 2, a.getY() + 1, 60, 10), juce::Justification::left, false);
+    g.drawText ("-60", juce::Rectangle<float> (a.getX() + 2, a.getBottom() - 18, 60, 10), juce::Justification::left, false);
+    // legend and numbers
+    const float lx = a.getRight() + 14.0f; float ly = a.getY();
+    const bool v = haveView;
+    auto entry = [&] (juce::Colour c, const juce::String& nm, const juce::String& val)
+    {
+        g.setColour (c); g.fillRect (lx, ly + 3.0f, 8.0f, 3.0f);
+        g.setFont (mono (9.0f)); g.drawText (nm, juce::Rectangle<float> (lx + 12.0f, ly, 60.0f, 10.0f), juce::Justification::left, false);
+        g.setColour (kText); g.drawText (val, juce::Rectangle<float> (lx + 62.0f, ly, 66.0f, 10.0f), juce::Justification::right, false); ly += 15.0f;
+    };
+    entry (juce::Colour (0xff6fd0ff), "IN", v ? juce::String (view.inDb, 1) : juce::String ("--"));
+    entry (kText, "OUT", v ? juce::String (view.outDb, 1) : juce::String ("--"));
+    entry (juce::Colour (0xffffc46b), "LUFS M", v && view.lufs > -69.0f ? juce::String (view.lufs, 1) : juce::String ("--"));
+    entry (laneColour (0).withAlpha (0.6f), "GATE OPEN", v ? juce::String (view.gateOpen) + " CH" : juce::String ("--"));
+    g.setColour (kTextDim); g.setFont (mono (8.0f));
+    g.drawFittedText ("IN and OUT are power averages over 0.3 s. With a gate set, the strip shows when a voice is above the bed.", juce::Rectangle<float> (lx, ly + 2.0f, 138.0f, 40.0f).toNearestInt(), juce::Justification::topLeft, 4);
+}
+
+void WardenConsole::drawGateCurve (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const auto a = r.reduced (34.0f, 10.0f).withTrimmedBottom (8.0f);
+    const float lo = -80.0f, hi = 0.0f, rg = 80.0f;
+    plotFrame (g, a, "SIDECHAIN LEVEL (DB)", "GATE: OUT VS IN");
+    auto xOf = [&] (float db) { return a.getX() + a.getWidth() * juce::jlimit (0.0f, 1.0f, (db - lo) / (hi - lo)); };
+    auto yOf = [&] (float db) { return a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, (db - lo) / rg); };
+    const int mode = juce::roundToInt (typed.getParam (pGMode));
+    const float thr = typed.getParam (pGThr), range = typed.getParam (pGRange), ratio = typed.getParam (pGRatio), hy = typed.getParam (pGHyst);
+    g.setColour (kTextDim.withAlpha (0.45f)); g.drawLine (xOf (lo), yOf (lo), xOf (hi), yOf (hi), 1.0f);
+    juce::Path p;
+    for (int i = 0; i <= 120; ++i)
+    {
+        const float in = lo + (hi - lo) * (float) i / 120.0f;
+        float out = in;
+        if (mode == 1 && in < thr) out = in - range;
+        else if (mode == 2 && in < thr) out = in - juce::jmin (range, (thr - in) * (ratio - 1.0f));
+        const float x = xOf (in), y = yOf (out);
+        if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y);
+    }
+    g.setColour (laneColour (0)); g.strokePath (p, juce::PathStrokeType (1.8f));
+    if (mode != 0)
+    {
+        g.setColour (laneColour (0).withAlpha (0.5f)); g.drawVerticalLine ((int) xOf (thr), a.getY(), a.getBottom());
+        g.setColour (laneColour (0).withAlpha (0.25f)); g.drawVerticalLine ((int) xOf (thr - hy), a.getY(), a.getBottom());
+    }
+    if (haveView && mode != 0 && view.gateLevelDb > lo)
+    {
+        const float in = view.gateLevelDb; float out = in;
+        const bool open = view.gateOpen > 0;
+        if (! open) out = mode == 1 ? in - range : in - juce::jmin (range, juce::jmax (0.0f, thr - in) * (ratio - 1.0f));
+        g.setColour (juce::Colours::white); g.fillEllipse (xOf (in) - 3.0f, yOf (juce::jmax (lo, out)) - 3.0f, 6.0f, 6.0f);
+    }
+    if (mode == 0) { g.setColour (kTextDim); g.setFont (mono (9.0f)); g.drawText ("GATE IS OFF", a, juce::Justification::centred, false); }
+}
+
+void WardenConsole::drawDeCurve (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const int mode = juce::roundToInt (typed.getParam (pDMode));
+    const auto a = r.reduced (34.0f, 10.0f).withTrimmedBottom (8.0f);
+    plotFrame (g, a, "BAND LEVEL (DB)", "DE-ESSER: DB TAKEN OFF");
+    if (mode == 0 || mode == 3)
+    {
+        g.setColour (kTextDim); g.setFont (mono (9.0f));
+        g.drawText (mode == 0 ? "DE-ESSER IS OFF" : "CLICKS MODE: A BURST MUST BE LOUDER THAN THE SOUND'S OWN AVERAGE (CLICK SENS.)", a.reduced (10.0f), juce::Justification::centred, true);
+        return;
+    }
+    const float lo = -60.0f, hi = 0.0f, thr = typed.getParam (pDThr), ratio = typed.getParam (pDRatio), range = typed.getParam (pDRange), top = juce::jmax (12.0f, range + 2.0f);
+    auto xOf = [&] (float db) { return a.getX() + a.getWidth() * juce::jlimit (0.0f, 1.0f, (db - lo) / (hi - lo)); };
+    auto yOf = [&] (float gr) { return a.getY() + a.getHeight() * juce::jlimit (0.0f, 1.0f, gr / top); };
+    auto grAt = [&] (float lv) { const float o = lv - thr; return o > 0.0f ? juce::jmin (range, o * (1.0f - 1.0f / ratio)) : 0.0f; };
+    juce::Path p;
+    for (int i = 0; i <= 120; ++i) { const float lv = lo + (hi - lo) * (float) i / 120.0f; if (i == 0) p.startNewSubPath (xOf (lv), yOf (grAt (lv))); else p.lineTo (xOf (lv), yOf (grAt (lv))); }
+    g.setColour (laneColour (1)); g.strokePath (p, juce::PathStrokeType (1.8f));
+    g.setColour (laneColour (1).withAlpha (0.5f)); g.drawVerticalLine ((int) xOf (thr), a.getY(), a.getBottom());
+    if (haveView && view.deLevelDb > lo) { g.setColour (juce::Colours::white); g.fillEllipse (xOf (view.deLevelDb) - 3.0f, yOf (grAt (view.deLevelDb)) - 3.0f, 6.0f, 6.0f); }
+    g.setColour (kTextDim); g.setFont (mono (8.0f));
+    g.drawText (haveView ? juce::String (juce::roundToInt (view.deFreq)) + " HZ" : juce::String ("-- HZ"), juce::Rectangle<float> (a.getRight() - 70.0f, a.getY() + 1.0f, 68.0f, 10.0f), juce::Justification::right, false);
+}
+
+void WardenConsole::drawChannels (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    g.setColour (kText); g.setFont (mono (11.0f));
+    g.drawText (">> TAKEN OFF EACH CHANNEL . GATE AND LIMITER", r.withHeight (20.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    const int n = haveView ? (view.slots >= 8 ? 8 : (view.slots >= 6 ? 6 : 2)) : 2;
+    static const char* nm8[8] = { "L", "R", "C", "LFE", "LS", "RS", "BL", "BR" };
+    const auto a = r.reduced (14.0f, 26.0f).withTrimmedBottom (18.0f);
+    const float range = 24.0f, cw = a.getWidth() / (float) n;
+    g.setColour (kTextDim.withAlpha (0.25f));
+    for (int k = 0; k <= 4; ++k) g.drawHorizontalLine ((int) (a.getY() + a.getHeight() * (float) k / 4.0f), a.getX(), a.getRight());
+    for (int c = 0; c < n; ++c)
+    {
+        const float x = a.getX() + c * cw, bw = juce::jmin (26.0f, cw * 0.32f);
+        for (int b = 0; b < 2; ++b)
+        {
+            const float val = haveView ? (b == 0 ? view.chGate[c] : view.chLim[c]) : 0.0f, ph = hold[b][c];
+            const float bx = x + cw * 0.5f + (b == 0 ? -bw - 2.0f : 2.0f);
+            g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRect (bx, a.getY(), bw, a.getHeight());
+            g.setColour (laneColour (b == 0 ? 0 : 2)); g.fillRect (bx, a.getY(), bw, a.getHeight() * juce::jlimit (0.0f, 1.0f, val / range));
+            g.setColour (juce::Colours::white.withAlpha (0.8f)); g.fillRect (bx, a.getY() + a.getHeight() * juce::jlimit (0.0f, 1.0f, ph / range), bw, 2.0f);
+        }
+        g.setColour (kText); g.setFont (mono (8.5f));
+        g.drawText (nm8[c], juce::Rectangle<float> (x, a.getBottom() + 2.0f, cw, 12.0f), juce::Justification::centred, false);
+    }
+    g.setColour (laneColour (0)); g.drawText ("GATE", r.withTrimmedRight (92.0f).withHeight (20.0f), juce::Justification::centredRight, false);
+    g.setColour (laneColour (2)); g.drawText ("LIMITER", r.withHeight (20.0f).reduced (12.0f, 0.0f), juce::Justification::centredRight, false);
+    g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawText ("0 DB (TOP) TO -24 DB OFF . WHITE TICK = PEAK HOLD", r.withTrimmedLeft (230.0f).withTrimmedBottom (2.0f).withTop (r.getBottom() - 14.0f), juce::Justification::centredLeft, false);
+}
+
+//==============================================================================
 sk::con::Key* WardenConsole::cycleKey (int param, juce::Rectangle<int> b)
 {
     auto* k = key ({}, b, 9.5f, [] { return false; }, [this, param] { sk::slate::pickChoice (typed, param, cycles); }, typed.paramHelp (param) + (typed.info (param).numChoices > 2 ? " Click to choose." : " Click to change."));
@@ -92,6 +235,14 @@ void WardenConsole::tick()
         haveView = true;
         hist[0][histPos] = view.gateGr; hist[1][histPos] = view.deGr; hist[2][histPos] = view.limGr;
         histPos = (histPos + 1) % kHist;
+        const int n = view.slots >= 8 ? 8 : (view.slots >= 6 ? 6 : 2);
+        for (int c = 0; c < 8; ++c)
+        {
+            hold[0][c] = c < n ? juce::jmax (view.chGate[c], hold[0][c] - 0.25f) : 0.0f;
+            hold[1][c] = c < n ? juce::jmax (view.chLim[c], hold[1][c] - 0.25f) : 0.0f;
+        }
+        hIn[hPos] = view.inDb; hOut[hPos] = view.outDb; hLufs[hPos] = view.lufs; hOpen[hPos] = view.gateOpen > 0 ? 1 : 0;
+        hPos = (hPos + 1) % kHist;
     }
     for (auto& c : cycles)
     {
@@ -136,34 +287,18 @@ WardenConsole::WardenConsole (WardenProcessor& p) : Console (p, "Warden", "Gate 
     }
 
     //==========================================================================
-    // PAGE 2
+    // PAGE 2: what the sound did over time, how the gate and the de-esser answer a level, what each channel gives up; the side settings
     beginPage (1);
-    panel ({ 20, 64, 430, 200 }); panel ({ 458, 64, 422, 200 }); panel ({ 20, 272, 860, 200 });
-    label ("THE GATE LISTENS TO", { 34, 69, 300, 14 }); label ("THE DE-ESSER", { 472, 69, 200, 14 }); label ("SURROUND AND LINK", { 34, 277, 300, 14 });
-    dial (pGScHP, "High-pass", { 28, 90, 100, 94 }); dial (pGScLP, "Low-pass", { 132, 90, 100, 94 }); dial (pGHyst, "Hysteresis", { 236, 90, 100, 94 });
-    {
-        auto* n = screen ({ 28, 190, 414, 66 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("The sidechain filters set what the gate listens to: a high-pass keeps rumble from holding it open, a low-pass keeps hiss from doing it. Hysteresis is how far under the threshold it falls before it closes.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 6); });
-        (void) n;
-    }
-    dial (pDAtk, "Attack", { 466, 90, 100, 94 }); dial (pClick, "Click Sens.", { 570, 90, 100, 94 });
-    {
-        auto* n = screen ({ 466, 190, 406, 66 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Attack is how fast the de-esser turns the band down. Click Sensitivity is for Clicks mode: how small a burst has to be to be caught. Range on page 1 is the most it takes off.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 6); });
-        (void) n;
-    }
-    toggleKey (pDynLfe, "GATE AND DE-ESS THE LFE", { 28, 300, 260, 34 }, 10.5f);
-    {
-        auto* n = screen ({ 300, 296, 572, 168 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-        {
-            const int sl = haveView ? view.slots : 2;
-            g.setColour (kTextDim); g.setFont (mono (9.0f));
-            g.drawText (sl >= 6 ? "SURROUND TRACK:" : "STEREO TRACK:", r.reduced (10.0f, 6.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
-            g.setColour (kText); g.setFont (mono (9.5f));
-            g.drawFittedText ("Link (page 1) makes the channels follow each other. At 100 % the loudest channel decides for all: the limiter turns every channel down together and the gate and de-esser follow the loudest channel, so a surround or stereo image does not shift. At 0 % every channel works alone. The LFE is left alone by the gate and de-esser unless you switch it on; the limiter always counts it.",
-                              r.reduced (10.0f, 6.0f).withTrimmedTop (22.0f).toNearestInt(), juce::Justification::topLeft, 10);
-        });
-        (void) n;
-    }
+    panel ({ 20, 64, 860, 150 }); panel ({ 20, 222, 430, 232 }); panel ({ 458, 222, 422, 232 }); panel ({ 20, 462, 560, 180 }); panel ({ 588, 462, 292, 180 });
+    screen ({ 28, 72, 844, 134 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHistory (g, r); });
+    label ("THE GATE LISTENS TO", { 34, 227, 300, 14 }); label ("THE DE-ESSER", { 472, 227, 200, 14 }); label ("SURROUND AND LINK", { 602, 467, 200, 14 });
+    dial (pGScHP, "High-pass", { 28, 244, 100, 94 }); dial (pGScLP, "Low-pass", { 132, 244, 100, 94 }); dial (pGHyst, "Hysteresis", { 236, 244, 100, 94 });
+    screen ({ 28, 342, 414, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawGateCurve (g, r); });
+    dial (pDAtk, "Attack", { 466, 244, 100, 94 }); dial (pClick, "Click Sens.", { 570, 244, 100, 94 });
+    screen ({ 466, 342, 406, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawDeCurve (g, r); });
+    screen ({ 28, 470, 544, 164 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawChannels (g, r); });
+    toggleKey (pDynLfe, "GATE AND DE-ESS THE LFE", { 596, 488, 276, 30 }, 10.0f);
+    screen ({ 596, 524, 276, 110 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Link (page 1): at 100 % the loudest channel decides for all, so the image does not shift. At 0 % every channel works alone. The limiter always counts the LFE.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 8); });
     beginPage (0);
 }

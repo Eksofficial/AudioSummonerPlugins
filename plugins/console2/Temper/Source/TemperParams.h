@@ -28,6 +28,7 @@ namespace tpr
         pOverlap, pShareMs, pBinSmooth, pEdge, pBleed,
         pMaterial, pMatAmount, pMatSize, pMatDamp, pMatS0, pMatS1, pMatS2, pMatS3,                  // page 3
         pIntens, pLayStart0, pLayStart1, pLayStart2, pLayStart3, pLayWidth,
+        pIntensFollow,                                                                              // 2.17: Intensity follows the input level
         kNumParams
     };
     inline constexpr int streamParam (int s, int field) { return pStream0 + s * kStreamFields + field; }
@@ -111,6 +112,7 @@ namespace tpr
         sk::cont   ("layS2",    "Stream 3 Comes In At", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("layS3",    "Stream 4 Comes In At", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("layW",     "Layer Fade Width", 1.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
+        sk::cont   ("intensFollow", "Intensity Follow", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 #undef TPR_STREAM
 
@@ -185,6 +187,7 @@ namespace tpr
             case pMatS0: case pMatS1: case pMatS2: case pMatS3: return "How much of the material this stream gets (100 is all of it).";
             case pIntens:   return "How heavy the event is, from 0 to 100. Streams come in as it rises, each at the point set below. 100 plays every stream (the default).";
             case pLayStart0: case pLayStart1: case pLayStart2: case pLayStart3: return "The Intensity at which this stream starts to come in. 0 keeps it always on.";
+            case pIntensFollow: return "Makes the Intensity follow the loudness of the input: at 0 it stays where the Intensity dial is; at 100 the dial is the most it reaches, and a quiet input plays only the streams that come in early while a loud one plays them all. It follows quickly up and a little slower down.";
             case pLayWidth: return "How wide the fade-in of each stream is.";
             case pMode:     return "How the sound is taken apart. Transient: hits against tones. Freq: the spectrum dealt out to four streams, like a bank of filters. Loud: the loud, middle and quiet parts of the spectrum. Harmonic: the odd harmonics, the even harmonics and everything that is not a harmonic. The streams always add back to the input.";
             case pQuality:  return "How finely the spectrum is cut: Fast is 21 ms of delay, Normal 43 ms, Fine 85 ms (finer sounds cleaner on low, steady notes). The delay is reported to the host.";
@@ -210,10 +213,10 @@ namespace tpr
             case pOutput:   return "Output level.";
             case pExport:   return "What the drag chip gives you: the streams of the mode you are in, or the streams of all four modes, each stream as its own file.";
             case pDest0: case pDest0 + 1: case pDest0 + 2: case pDest0 + 3: return "Where this stream goes: Main Mix (placed in the room by its angle) or its own output pair (the stream keeps its stereo image). On a 7.1 track the pairs are C and LFE, Ls and Rs, Lsr and Rsr.";
-            case pAngle0: case pAngle0 + 1: case pAngle0 + 2: case pAngle0 + 3: return "Where this stream sits in the room (when it goes to the Main Mix): 0 is in front, positive to the right, 180 behind. On a stereo track use Pan.";
-            case pDistance: return "How far from the middle of the room the streams sit. 0 spreads each over every speaker.";
+            case pAngle0: case pAngle0 + 1: case pAngle0 + 2: case pAngle0 + 3: return "Where this stream sits in the room (when it goes to the Main Mix): 0 is in front, positive to the right, 180 behind. On a stereo track its place is the Pan (drag the dot in the room to set it); with BIN on, the angle is used.";
+            case pDistance: return "How far from the middle of the room the streams sit. 0 spreads each over every speaker. It also sets the level: 100 is the plain level, nearer is louder by the inverse-distance law (up to 9 dB at the middle).";
             case pRearLvl:  return "The level of the rear speakers (on 5.1 and 7.1).";
-            case pMotion:   return "Orbit turns all the streams round the room, each keeping its place relative to the others.";
+            case pMotion:   return "Orbit turns all the streams round the room, each keeping its place relative to the others. On a stereo track it swings each stream's Pan from its own place (Pan 0 sweeps left to right and back).";
             case pMotionRate: return "How fast the Orbit turns.";
             case pOverlap:  return "How often the sound is analysed: 87.5 % is smoother (the default); 75 % uses a third less processing and is a little less smooth.";
             case pShareMs:  return "How fast a bin's share of a stream may change from frame to frame. Longer makes muting and soloing smoother and a little slower to follow the sound; shorter follows it closely.";

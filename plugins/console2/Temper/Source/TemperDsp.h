@@ -47,6 +47,10 @@ namespace tpr
             int captures = 0, memVersion = 0;
             float inLevel = 0, outLevel = 0;
             int slots = 2; float motionAngle = 0.0f;
+            std::array<float, kStreams> audible {};                       // 2.17: the stream's gain now (0 when muted or not soloed), capped at 1
+            std::array<float, kStreams> maskAct {};                       // 2.17: how much the stream's mask is moving (0..1)
+            std::array<float, kStreams> pan {};                           // 2.17: the stream's stereo pan now, with the Orbit (-1..1)
+            float intensEff = 1.0f, distGainDb = 0.0f, follow = 0.0f, envLevel = 0.0f;
         };
 
         //======================================================================
@@ -57,7 +61,7 @@ namespace tpr
             mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
             mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             capture.prepare (sr, 6.0);
-            cOut = sk::timeCoef (0.010, sr);
+            cOut = sk::timeCoef (0.010, sr); fCa = sk::timeCoef (0.004, sr); fCr = sk::timeCoef (0.150, sr); followEnv = 0.0;
             last.fill (-1.0e9f);
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = kParams[i].def;
             configure (1);
@@ -107,8 +111,9 @@ namespace tpr
             for (int i = 0; i < kNumParams; ++i) prm[(size_t) i] = v[i];
             const int q = std::clamp ((int) std::lround (prm[pQuality]), 0, 2), ov = std::clamp ((int) std::lround (prm[pOverlap]), 0, 1);
             if (q != quality || ov != overlapOpt) { overlapOpt = ov; configure (q); }
+            follow = prm[pIntensFollow] * 0.01; if (follow <= 0.0) intensEff = prm[pIntens] * 0.01;
             shareMs = prm[pShareMs]; binSm = prm[pBinSmooth] * 0.01; bleed = prm[pBleed] * 0.01; { const int e = std::clamp ((int) std::lround (prm[pEdge]), 0, 2); edgeP = e == 0 ? 3.0 : (e == 2 ? 0.5 : 1.0); }
-            motion = std::clamp ((int) std::lround (prm[pMotion]), 0, 1); motionRate = 0.02 + 0.5 * prm[pMotionRate] * 0.01; distance = prm[pDistance] * 0.01; rearLin = sk::dbToLin (prm[pRearLvl]);
+            motion = std::clamp ((int) std::lround (prm[pMotion]), 0, 1); motionRate = 0.02 + 0.5 * prm[pMotionRate] * 0.01; distance = prm[pDistance] * 0.01; distGain = 1.0 / std::max (distance, kDistFloor); rearLin = sk::dbToLin (prm[pRearLvl]);
             derive();
             buildGains();
         }
@@ -124,6 +129,7 @@ namespace tpr
             double l = in[0], r = n >= 2 ? in[1] : in[0];
             if (! std::isfinite (l)) l = 0.0;
             if (! std::isfinite (r)) r = 0.0;
+            { const double a = std::max (std::abs (l), std::abs (r)); followEnv += (a - followEnv) * (a > followEnv ? 1.0 - fCa : 1.0 - fCr); }
             if ((capture.armed || capture.recording) && capture.process (0.5 * (l + r), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
             if (motion == 1) { motionPh += motionRate / sr; if (motionPh > 1.0e6) motionPh = 0.0; motionAng = std::fmod (motionPh, 1.0) * 360.0; if ((tIdx & 255) == 0) placeStreams(); }
             else if (motionAng != 0.0) { motionAng = 0.0; placeStreams(); }
@@ -170,7 +176,14 @@ namespace tpr
                     for (int b = 0; b < kDisp; ++b)
                         vw.matDb[(size_t) s][(size_t) b] = mat > 0 ? (float) (amount * prm[(size_t) (pMatS0 + s)] * 0.01 * matResp (mat, prm[pMatSize] * 0.01, prm[pMatDamp] * 0.01, std::sqrt (dispLo[(size_t) b] * dispHi[(size_t) b]))) : 0.0f;
                 }
-                vw.intens = (float) (prm[pIntens] * 0.01);
+                vw.intens = (float) (follow > 0.0 ? intensEff : prm[pIntens] * 0.01);
+                vw.intensEff = vw.intens; vw.follow = (float) follow; vw.envLevel = (float) envLevel01();
+                vw.distGainDb = (float) (20.0 * std::log10 (distGain));
+                for (int s = 0; s < kStreams; ++s)
+                {
+                    vw.audible[(size_t) s] = (float) std::min (1.0, streamGain[(size_t) s]);
+                    vw.pan[(size_t) s] = (float) stereoPan (s);
+                }
             }
             vw.inLevel = (float) std::min (1.0, viewIn * 1.5); vw.outLevel = (float) std::min (1.0, viewOut * 1.5);
         }
@@ -259,6 +272,15 @@ namespace tpr
 
         // where each stream goes on a surround track: the Main Mix places it round the room by its angle (the left and right of the stream a little either side),
         // an output pair keeps its stereo image
+        // a stereo track: the Pan, swung round by the Orbit (the pan is the sine of the stream's place; Orbit turns that place). With no Orbit it is the Pan itself.
+        double stereoPan (int s) const
+        {
+            const double pan = streamPan[(size_t) s];
+            if (motionAng == 0.0) return pan;
+            return std::sin (std::asin (std::clamp (pan, -1.0, 1.0)) + motionAng * 0.017453292519943295);
+        }
+        double envLevel01() const { return std::clamp ((20.0 * std::log10 (followEnv + 1.0e-9) + 48.0) / 38.0, 0.0, 1.0); }
+
         void placeStreams()
         {
             const double off = 24.0;
@@ -270,10 +292,14 @@ namespace tpr
                 if (g == 0.0) continue;
                 if (d == 0 || outSlots < 6)
                 {
-                    if (outSlots <= 2) { pa[(size_t) s][0] = sl[(size_t) s]; pb[(size_t) s][1] = sr2[(size_t) s]; continue; }
+                    if (outSlots <= 2)
+                    {
+                        const double pe = stereoPan (s);
+                        pa[(size_t) s][0] = g * (pe > 0.0 ? 1.0 - pe : 1.0) * distGain; pb[(size_t) s][1] = g * (pe < 0.0 ? 1.0 + pe : 1.0) * distGain; continue;
+                    }
                     const double ang = prm[pAngle0 + s] + motionAng + pan * 90.0;
                     sk::Place::gains (outSlots, ang - off, distance, pa[(size_t) s].data()); sk::Place::gains (outSlots, ang + off, distance, pb[(size_t) s].data());
-                    for (int c = 0; c < 8; ++c) { const double r = c >= 4 ? rearLin : 1.0; pa[(size_t) s][c] *= g * r; pb[(size_t) s][c] *= g * r; }
+                    for (int c = 0; c < 8; ++c) { const double r = (c >= 4 ? rearLin : 1.0) * distGain; pa[(size_t) s][c] *= g * r; pb[(size_t) s][c] *= g * r; }
                 }
                 else
                 {
@@ -304,8 +330,22 @@ namespace tpr
         }
         double layerFor (int s) const
         {
-            const double st = prm[(size_t) (pLayStart0 + s)] * 0.01, w = std::max (0.01, (double) prm[pLayWidth] * 0.01), I = prm[pIntens] * 0.01;
+            const double st = prm[(size_t) (pLayStart0 + s)] * 0.01, w = std::max (0.01, (double) prm[pLayWidth] * 0.01), I = follow > 0.0 ? intensEff : prm[pIntens] * 0.01;
             return st <= 0.0 ? 1.0 : ss ((I - (st - w)) / w);
+        }
+        // Intensity Follow: the Intensity is scaled by the input's level, every frame; only the layer gains are redone (the material part is kept)
+        void followLayers()
+        {
+            const double base = prm[pIntens] * 0.01, target = base * ((1.0 - follow) + follow * envLevel01());
+            if (std::abs (target - intensEff) < 0.002) return;
+            intensEff = target;
+            for (int s = 0; s < kStreams; ++s)
+            {
+                layerMul[(size_t) s] = layerFor (s);
+                auto& v = sg[(size_t) s]; auto& m = mg[(size_t) s];
+                if ((int) v.size() != K + 1 || (int) m.size() != K + 1) continue;
+                for (int k = 0; k <= K; ++k) v[(size_t) k] = layerMul[(size_t) s] * m[(size_t) k];
+            }
         }
         void buildGains()
         {
@@ -314,13 +354,14 @@ namespace tpr
             bool any = false;
             for (int s = 0; s < kStreams; ++s) { layerMul[(size_t) s] = layerFor (s); if (layerMul[(size_t) s] != 1.0) any = true; }
             const bool matOn = mat > 0 && amount > 0.0;
-            gActive = any || matOn;
+            gActive = any || matOn || follow > 0.0;
             if (! gActive) return;
             for (int s = 0; s < kStreams; ++s)
             {
                 auto& v = sg[(size_t) s]; if ((int) v.size() != K + 1) v.assign ((size_t) K + 1, 1.0);
                 const double a = amount * prm[(size_t) (pMatS0 + s)] * 0.01;
-                for (int k = 0; k <= K; ++k) v[(size_t) k] = layerMul[(size_t) s] * (matOn && a > 0.0 ? sk::dbToLin (a * matResp (mat, size, damp, std::max (1.0, k * binHz))) : 1.0);
+                auto& m = mg[(size_t) s]; if ((int) m.size() != K + 1) m.assign ((size_t) K + 1, 1.0);
+                for (int k = 0; k <= K; ++k) { m[(size_t) k] = matOn && a > 0.0 ? sk::dbToLin (a * matResp (mat, size, damp, std::max (1.0, k * binHz))) : 1.0; v[(size_t) k] = layerMul[(size_t) s] * m[(size_t) k]; }
             }
         }
 
@@ -328,6 +369,7 @@ namespace tpr
         void frame (int64_t t)
         {
             const double dt = (double) hop / sr, binHz = sr / N;
+            if (follow > 0.0 && gActive) followLayers();
             const int64_t base = t + 1 - N; frameBase = base;
             for (int i = 0; i < N; ++i)
             {
@@ -369,6 +411,7 @@ namespace tpr
                     for (int s = 0; s < nS; ++s) wts[(size_t) s][(size_t) k] = (1.0 - bleed) * wts[(size_t) s][(size_t) k] / tot + bleed / nS;
                 }
             }
+            actAcc.fill (0.0);
             // the shares add to 1 (a safeguard: they do by construction)
             for (int k = 0; k <= K; ++k)
             {
@@ -377,8 +420,8 @@ namespace tpr
                 const double inv = 1.0 / tot;
                 double a = 0.0, b = 0.0;
                 for (int s = 0; s < nS; ++s) { double w = wts[(size_t) s][(size_t) k] * inv;
-                    if (snapShares) prevW[(size_t) s][(size_t) k] = w; else { w = prevW[(size_t) s][(size_t) k] + (w - prevW[(size_t) s][(size_t) k]) * shareA; prevW[(size_t) s][(size_t) k] = w; }   // a little smoothing over time (the shares still add to 1)
-                    wts[(size_t) s][(size_t) k] = w; const double G = gActive ? sg[(size_t) s][(size_t) k] : 1.0; a += (w * G) * sl[(size_t) s]; b += (w * G) * sr2[(size_t) s]; }
+                    if (snapShares) prevW[(size_t) s][(size_t) k] = w; else { actAcc[(size_t) s] += std::abs (w - prevW[(size_t) s][(size_t) k]); w = prevW[(size_t) s][(size_t) k] + (w - prevW[(size_t) s][(size_t) k]) * shareA; prevW[(size_t) s][(size_t) k] = w; }   // a little smoothing over time (the shares still add to 1)
+                    wts[(size_t) s][(size_t) k] = w; const double G = gActive ? sg[(size_t) s][(size_t) k] : 1.0; a += (w * G) * pa[(size_t) s][0]; b += (w * G) * pb[(size_t) s][1]; }
                 gl[(size_t) k] = a; gr[(size_t) k] = b;
                 if (outSlots > 2) for (int c = 0; c < 8; ++c) { double ga = 0.0, gb = 0.0; for (int s = 0; s < nS; ++s) { ga += wts[(size_t) s][(size_t) k] * (gActive ? sg[(size_t) s][(size_t) k] : 1.0) * pa[(size_t) s][c]; gb += wts[(size_t) s][(size_t) k] * (gActive ? sg[(size_t) s][(size_t) k] : 1.0) * pb[(size_t) s][c]; } gaX[(size_t) c][(size_t) k] = ga; gbX[(size_t) c][(size_t) k] = gb; }
             }
@@ -592,6 +635,11 @@ namespace tpr
                 const float v = (float) std::clamp ((db + 90.0) / 80.0, 0.0, 1.0);
                 float& cur = view.stream[(size_t) s]; cur = v > cur ? v : cur + (v - cur) * 0.15f;
             }
+            for (int s = 0; s < kStreams; ++s)                                   // how much each mask is moving: the mean change of a bin's share between two frames (before its smoothing)
+            {
+                const float v = s < nS ? (float) std::min (1.0, actAcc[(size_t) s] / (double) K * 12.0) : 0.0f;
+                view.maskAct[(size_t) s] += (v - view.maskAct[(size_t) s]) * 0.3f;
+            }
             view.f0 = mode == mHarmonic ? viewF0 : 0.0f;
             ++view.frames;
         }
@@ -612,6 +660,10 @@ namespace tpr
         std::array<std::vector<double>, kStreams> wts;
         std::array<double, kStreams> sl {}, sr2 {};
         std::array<double, kDisp> dispLo {}, dispHi {};
+        std::array<std::vector<double>, kStreams> mg;
+        static constexpr double kDistFloor = 0.35;                                  // nearer than this adds no more level (+9.1 dB)
+        std::array<double, kStreams> actAcc {};
+        double distGain = 1.0, followEnv = 0.0, fCa = 0.0, fCr = 0.0, follow = 0.0, intensEff = 1.0;
         std::array<std::vector<double>, kStreams> sg; std::array<double, kStreams> layerMul { 1, 1, 1, 1 }; bool gActive = false;
         double mix = 1.0, tOut = 1.0, outG = 1.0, cOut = 0.99, spinPh = 0.0, f0s = 0.0, peakLv = -100.0, viewIn = 0.0, viewOut = 0.0;
         float viewF0 = 0.0f;

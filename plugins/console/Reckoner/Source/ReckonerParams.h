@@ -29,6 +29,7 @@ namespace rkn
     inline const char* const kAllModeNames[2] = { "Add", "Absolute" };
     inline const char* const kFixModeNames[2] = { "Live", "Timeline" };
     inline const char* const kMbModeNames[3] = { "1 Band", "3 Bands", "4 Bands" };
+    inline const char* const kTrackNames[2] = { "Static", "Dynamic" };
     inline const char* const kMbSoloNames[5] = { "No Solo", "Solo 1", "Solo 2", "Solo 3", "Solo 4" };
 
     // node k: frequency, gain, Q, dynamic
@@ -58,9 +59,12 @@ namespace rkn
         pMbMode = pHelper0 + kHelpers * 3,                                      // the multiband compressor (1.10.0): 1, 3 or 4 bands; crossovers; which band to solo
         pMbX0, pMbX1, pMbX2, pMbSolo,
         pMbBand0,                                                                // band b: pMbBand0 + 5b = threshold, +1 ratio, +2 attack, +3 release, +4 gain
-        kNumParams = pMbBand0 + 4 * 5
+        pTrk0 = pMbBand0 + 4 * 5,                                                // 1.15.0: DYNAMIC nodes: node k is Static (stays where it is set) or Dynamic (follows the sound: frequency, gain and Q)
+        pTrkRange = pTrk0 + kNodes, pTrkSpeed, pLearnFollow,                     // how far a dynamic node may move, how fast it follows, and whether LEARN sets the nodes it places to Dynamic
+        kNumParams
     };
 
+    constexpr int pTrk (int k) { return pTrk0 + k; }
     constexpr int pMbB (int b, int k) { return pMbBand0 + 5 * b + k; }       // multiband: band b's threshold (k 0), ratio, attack, release, gain
     constexpr int pType (int k) { return pTypeBase + k; }
     constexpr int pDT (int k) { return pTypeBase + kNodes + k; }          // how loud this node's band has to be before its dynamic amount moves it
@@ -193,6 +197,11 @@ namespace rkn
         sk::cont   ("mbt1", "Band 2 Threshold", -60.0f, 0.0f, 0.1f, -20.0f, 1, "dB"), sk::cont ("mbr1", "Band 2 Ratio", 1.0f, 20.0f, 0.1f, 2.5f, 1, ":1", 4.0f), sk::cont ("mba1", "Band 2 Attack", 0.1f, 200.0f, 0.1f, 10.0f, 1, "ms", 20.0f), sk::cont ("mbl1", "Band 2 Release", 5.0f, 1500.0f, 1.0f, 120.0f, 0, "ms", 150.0f), sk::cont ("mbg1", "Band 2 Gain", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("mbt2", "Band 3 Threshold", -60.0f, 0.0f, 0.1f, -20.0f, 1, "dB"), sk::cont ("mbr2", "Band 3 Ratio", 1.0f, 20.0f, 0.1f, 2.5f, 1, ":1", 4.0f), sk::cont ("mba2", "Band 3 Attack", 0.1f, 200.0f, 0.1f, 10.0f, 1, "ms", 20.0f), sk::cont ("mbl2", "Band 3 Release", 5.0f, 1500.0f, 1.0f, 120.0f, 0, "ms", 150.0f), sk::cont ("mbg2", "Band 3 Gain", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("mbt3", "Band 4 Threshold", -60.0f, 0.0f, 0.1f, -20.0f, 1, "dB"), sk::cont ("mbr3", "Band 4 Ratio", 1.0f, 20.0f, 0.1f, 2.5f, 1, ":1", 4.0f), sk::cont ("mba3", "Band 4 Attack", 0.1f, 200.0f, 0.1f, 10.0f, 1, "ms", 20.0f), sk::cont ("mbl3", "Band 4 Release", 5.0f, 1500.0f, 1.0f, 120.0f, 0, "ms", 150.0f), sk::cont ("mbg3", "Band 4 Gain", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::choice ("trk0", "Node 1 Follows", kTrackNames, 0), sk::choice ("trk1", "Node 2 Follows", kTrackNames, 0), sk::choice ("trk2", "Node 3 Follows", kTrackNames, 0),
+        sk::choice ("trk3", "Node 4 Follows", kTrackNames, 0), sk::choice ("trk4", "Node 5 Follows", kTrackNames, 0), sk::choice ("trk5", "Node 6 Follows", kTrackNames, 0),
+        sk::cont   ("trkrange", "Dynamic Range", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("trkspeed", "Dynamic Speed", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::toggle ("learnfollow", "Learn Makes Nodes Dynamic", false),
 };
 
     // a preset's old single threshold reaches every node
@@ -305,7 +314,12 @@ namespace rkn
             case pFixFollow:  return "Dynamic: how much the Fix follows the sound moment to moment. 0 is only the fixed nodes (the average fix). 100 adds the Fix layer's cuts, which work only while a band sticks out and let go when it does not.";
             case pFixMode:    return "Live: the Fix layer listens to whatever plays now (works on any take). Timeline: it plays back what it recorded at the same place in the project (REC while the song plays); outside the recording, or with the transport stopped, it works live.";
             case pFixRec:     return "Records the Fix layer's moves against the song position while the transport plays. Turn it on, play the passage, turn it off. A new recording replaces the old one.";
-            case pLearnAmt:   return "How far Learn moves the nodes: 100 follows the sound all the way (up to 10 dB), lower is gentler.";
+            case pTrk0: case pTrk0 + 1: case pTrk0 + 2: case pTrk0 + 3: case pTrk0 + 4: case pTrk0 + 5:
+                return "Static: the node stays at the frequency, gain and Q you set (the main page). Dynamic: the node follows the sound: it moves to the peak (for a cut) or the dip (for a boost) it finds near its place, and its gain and Q move with it, within Range and at Speed. The gain you set is the most it does. Bell and Notch nodes only.";
+            case pTrkRange:   return "How far a dynamic node may move from the place you set: how far it searches for a peak or a dip (in octaves), and how far its Q may change. Low stays close to its place; high roams.";
+            case pTrkSpeed:   return "How fast a dynamic node follows the sound: low is slow and smooth (about 0.8 s), high is quick (about 40 ms).";
+            case pLearnFollow: return "On: the nodes LEARN places are set to Dynamic, so they follow the sound instead of staying fixed. You can change each node afterwards (the Follows key under the node dials, or on the EXTRAS page).";
+            case pLearnAmt:   return "How much of what LEARN found is applied, live: the node gains and the Fix layer's cuts are scaled by this (100 is the full result, up to 10 dB per node; 0 leaves the nodes flat). Turn it after APPLY to hear less or more of the fix. A node you then change by hand keeps its own value until you press APPLY again.";
             case pOutput:     return "Output level.";
             case pCeiling:    return "Maximum output level (look-ahead limiter).";
             case pChOn0: case pChOn0 + 1: case pChOn0 + 2: case pChOn0 + 3: case pChOn0 + 4: return "Processes this channel pair (EQ, compressor, Carve). Off passes it through untouched. The pairs are L R, C, LFE, Ls Rs and Lsr Rsr.";
@@ -334,7 +348,7 @@ namespace rkn
             case pMbX0: case pMbX1: case pMbX2: return "A crossover between two bands. They keep their order (1 below 2 below 3).";
             case pMbSolo:     return "Plays one band alone, to set it by ear.";
             default:
-                if (i >= pMbBand0 && i < kNumParams) { static const char* t[5] = { "Where this band starts to be turned down.", "How hard it is turned down above the threshold.", "How fast it turns down.", "How fast it comes back.", "Raises or lowers the band after the compressor." }; return t[(i - pMbBand0) % 5]; }
+                if (i >= pMbBand0 && i < pMbBand0 + 20) { static const char* t[5] = { "Where this band starts to be turned down.", "How hard it is turned down above the threshold.", "How fast it turns down.", "How fast it comes back.", "Raises or lowers the band after the compressor." }; return t[(i - pMbBand0) % 5]; }
                 return "";
         }
     }

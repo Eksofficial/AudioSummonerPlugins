@@ -172,6 +172,46 @@ int main()
         const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count(); std::printf ("     7.1 with everything on: %.1fx real time\n", (N / SR) / s);
         check ((N / SR) / s > 2.5, "fast enough for 7.1");
     }
+    // 15. four shimmer voices at once, each with its own mix; the old Shimmer Pitch choice is the same sound as the matching voice; the ducker's times
+    {
+        auto tailOf = [&] (std::initializer_list<std::pair<int, float>> set, std::vector<double>& L)
+        {
+            Rig r; r.set (pShim, 80); r.set (pDecay, 6.0f); r.set (pMix, 100); r.set (pDamp, 0);
+            for (auto& kv : set) r.set (kv.first, kv.second);
+            run (r, SR * 4, [&] (int i) { return i < 48000 ? 0.4 * std::sin (PI2 * 440 * i / SR) : 0.0; }, L);
+        };
+        std::vector<double> a, b, c, d, all, leg, v0;
+        tailOf ({ { pVoiceUp12, 100 } }, a); tailOf ({ { pVoiceUp7, 100 } }, b); tailOf ({ { pVoiceDn12, 100 } }, c); tailOf ({ { pVoiceDn7, 100 } }, d);
+        tailOf ({ { pVoiceUp12, 100 }, { pVoiceUp7, 100 }, { pVoiceDn12, 100 }, { pVoiceDn7, 100 } }, all);
+        const double f[4] = { 880.0, 659.26, 220.0, 293.66 };
+        std::vector<double>* one[4] = { &a, &b, &c, &d };
+        for (int k = 0; k < 4; ++k)
+        {
+            const double inK = bin (*one[k], f[k], 60000, 120000), other = bin (*one[(k + 1) % 4], f[k], 60000, 120000);
+            std::printf ("     voice %d alone: %.4f at its pitch, %.4f in the next voice's tail\n", k, inK, other);
+            check (inK > 1.5 * other && inK > 0.0003, "each voice makes its own pitch");
+            check (bin (all, f[k], 60000, 120000) > 0.5 * inK * 0.7, "with all four on, each pitch is still there");
+        }
+        double pk = 0; for (double x : all) pk = std::max (pk, std::abs (x));
+        std::printf("     all four at 100, shimmer 80, decay 6 s: peak %.2f\n", pk);
+        check (std::isfinite (pk) && pk < 4.0, "four voices at full do not run away");
+        Rig q; q.set (pShim, 80); q.set (pDecay, 30.0f); q.set (pMix, 100); q.set (pDamp, 0);
+        for (int p : { pVoiceUp12, pVoiceUp7, pVoiceDn12, pVoiceDn7 }) q.set (p, 100);
+        std::vector<double> big; run (q, SR * 20, [&] (int i) { return i < 24000 ? 0.8 * std::sin (PI2 * 330 * i / SR) : 0.0; }, big);
+        double pk2 = 0; for (double x : big) pk2 = std::max (pk2, std::abs (x));
+        std::printf ("     30 s decay, all voices: peak %.2f, rms 2-5 s %.4f, 17-20 s %.4f\n", pk2, rms (big, 2 * 48000, 5 * 48000), rms (big, 17 * 48000, 20 * 48000));
+        check (std::isfinite (pk2) && pk2 < 6.0 && rms (big, 17 * 48000, 20 * 48000) < rms (big, 2 * 48000, 5 * 48000), "30 s decay, all voices at full: stable and decaying");
+        // legacy: Shimmer Pitch = 1 equals Fifth Up at 100 once the legacy weight is gone? no: equal to the voice mix of 0 with the choice (weight 1) vs mix 100 with choice 0 (weight 0 for the choice)
+        tailOf ({ { pShimPitch, 1 } }, leg); tailOf ({ { pVoiceUp7, 100 } }, v0);
+        double md = 0; for (size_t i = 0; i < leg.size(); ++i) md = std::max (md, std::abs (leg[i] - v0[i]));
+        check (md < 1.0e-12, "old Shimmer Pitch = Fifth Up gives exactly the sound of the Fifth Up voice at 100");
+        // the ducker: a longer release keeps the tail down for longer after the sound stops
+        auto duckRun = [&] (float rel) { Rig r; r.set (pDuck, 100); r.set (pDuckRel, rel); r.set (pMix, 100); r.set (pDecay, 8.0f);
+            std::vector<double> L; run (r, SR * 3, [&] (int i) { return i < 48000 ? 0.5 * std::sin (PI2 * 300 * i / SR) + 0.1 * std::sin (PI2 * 1100 * i / SR) : 0.0; }, L); return rms (L, 50000, 60000) / std::max (1e-9, rms (L, 100000, 110000)); };
+        const double fast = duckRun (30.0f), slow = duckRun (1500.0f);
+        std::printf ("     tail just after the sound / later, release 30 ms %.2f, 1500 ms %.2f\n", fast, slow);
+        check (slow < 0.7 * fast, "Duck Release: a long release holds the tail down after the sound stops");
+    }
     std::printf ("%s (%d failed)\n", fails ? "FAILED" : "all passed", fails);
     return fails ? 1 : 0;
 }

@@ -151,6 +151,20 @@ int main()
         std::printf ("     7.1, everything on: %.1f x real time\n", 10.0 / sec);
         check (10.0 / sec > 4.0, "7.1 with everything on runs fast enough (4x real time or better)");
     }
+    // 14. the EXTRAS view fields: a steady tone reads its own power, the gate shows open / shut, the limiter shows per channel
+    {
+        Rig r; r.set (pGMode, 1); r.set (pGThr, -40); r.set (pGRange, 40); r.set (pLOn, 1); r.set (pInput, 12); r.set (pCeiling, -6);
+        double out[8]; Dsp::View v {};
+        for (int i = 0; i < 96000; ++i) { const double x = 0.3 * std::sin (PI2 * 440.0 * i / SR); r.d.process (x, x, out); }
+        r.d.fillView (v);
+        check (std::abs (v.inDb - (20.0 * std::log10 (0.3 / std::sqrt (2.0)))) < 0.5f, "View inDb is the average power of the input");
+        check (v.gateOpen == 2 && v.gateLevelDb > -40.0f, "View: gate open on both channels for a loud tone");
+        check (v.chLim[0] > 3.0f && std::abs (v.chLim[0] - v.limGr) < 1.0f && v.chLim[3] == 0.0f, "View: per-channel limiter reduction (used channels only)");
+        check (v.outDb < -8.0f && v.outDb > -11.0f, "View: outDb follows the limited output (a -6 dB ceiling peak is about -9 dB power)");
+        for (int i = 0; i < 48000; ++i) r.d.process (0.0001 * std::sin (PI2 * 300.0 * i / SR), 0.0, out);
+        r.d.fillView (v);
+        check (v.gateOpen == 0 && v.chGate[0] > 30.0f, "View: gate shut and taking off most of its range on a faint tone");
+    }
     std::printf ("%s (%d failed)\n", fails ? "FAILED" : "all ok", fails);
     return fails != 0;
 }

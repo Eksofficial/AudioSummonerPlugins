@@ -10,12 +10,16 @@ namespace vlt
 {
     inline const char* const kPitchNames[3] = { "Octave Up", "Fifth Up", "Octave Down" };
     inline const double kPitchRatio[3] = { 2.0, 1.4983070768766815, 0.5 };
+    // the four shimmer voices, all playable at once (Shimmer Up / Down mixes): +12, +7, -12, -7 semitones. The first three are the three old Shimmer Pitch choices.
+    inline const double kVoiceRatio[4] = { 2.0, 1.4983070768766815, 0.5, 0.6674199270850172 };
+    inline const char* const kVoiceNames[4] = { "Octave Up", "Fifth Up", "Octave Down", "Fifth Down" };
 
     enum ParamIndex
     {
         pSize, pDecay, pPre, pDiff, pDamp, pBass, pMod, pWidth, pMix, pOutput, pPlace, pEarly, pShim, pBloom, pFreeze, pDuck,
         pModRate, pLowCut, pHighCut, pGateLen, pShimPitch, pWetOnly, pSeed, pLfe,          // page 2
         pMorph, pTravel, pDoor, pBSize, pBDecay, pBPre, pBDamp, pBBass, pBEarly, pBDiff, pBPlace,          // page 3: Scene A / B
+        pVoiceUp12, pVoiceUp7, pVoiceDn12, pVoiceDn7, pDuckAtk, pDuckRel,                                     // 1.1.0: four shimmer voices at once, the ducker's times
         kNumParams
     };
 
@@ -56,6 +60,12 @@ namespace vlt
         sk::cont   ("bearly",  "B Early",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("bdiff",   "B Diffusion",  0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::cont   ("bplace",  "B Place",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("voiceup12", "Octave Up Mix",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("voiceup7",  "Fifth Up Mix",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("voicedn12", "Octave Down Mix", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("voicedn7",  "Fifth Down Mix",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("duckatk",   "Duck Attack",     0.5f, 300.0f, 0.1f, 6.9444f, 1, "ms", 30.0f),
+        sk::cont   ("duckrel",   "Duck Release",    10.0f, 3000.0f, 1.0f, 69.4444f, 0, "ms", 300.0f),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -94,6 +104,10 @@ namespace vlt
             { "Closet Door",         { { pSize, 10 }, { pDecay, 0.4f }, { pDamp, 70 }, { pBSize, 60 }, { pBDecay, 2.5f }, { pBDamp, 40 }, { pMorph, 100 }, { pTravel, 2 }, { pDoor, 100 } } },
             { "Into the Sewer",      { { pSize, 40 }, { pDecay, 1.5f }, { pDamp, 45 }, { pBSize, 70 }, { pBDecay, 8.0f }, { pBDamp, 80 }, { pBBass, 70 }, { pBDiff, 90 }, { pMorph, 100 }, { pTravel, 5 }, { pDoor, 45 } } },
             { "Hall to Hallway",     { { pSize, 80 }, { pDecay, 4.0f }, { pDamp, 40 }, { pBSize, 15 }, { pBDecay, 0.8f }, { pBDamp, 55 }, { pBEarly, 80 }, { pMorph, 100 }, { pTravel, 3 }, { pDoor, 30 } } },
+            { "Choir of Fifths",     { { pSize, 78 }, { pDecay, 7.0f }, { pShim, 60 }, { pVoiceUp12, 70 }, { pVoiceUp7, 60 }, { pVoiceDn12, 40 }, { pVoiceDn7, 40 }, { pMix, 40 }, { pMod, 45 } } },
+            { "Octave Cloud",        { { pSize, 80 }, { pDecay, 8.0f }, { pShim, 65 }, { pVoiceUp12, 100 }, { pVoiceDn12, 55 }, { pMix, 40 }, { pDamp, 35 }, { pMod, 50 } } },
+            { "Sinking Fifths",      { { pSize, 75 }, { pDecay, 7.0f }, { pShim, 55 }, { pVoiceDn7, 100 }, { pVoiceDn12, 60 }, { pMix, 40 }, { pDamp, 45 } } },
+            { "Pumping Shimmer",     { { pSize, 78 }, { pDecay, 6.0f }, { pShim, 50 }, { pVoiceUp12, 90 }, { pVoiceUp7, 50 }, { pDuck, 85 }, { pDuckRel, 450 }, { pMix, 50 } } },
         };
         return p;
     }
@@ -114,15 +128,21 @@ namespace vlt
             case pOutput:   return "Output level.";
             case pPlace:    return "Moves the sound away from you: the dry sound gets quieter, the early reflections fade, the reverb comes later and duller. A way to put one voice far and another near with the same room.";
             case pEarly:    return "The level of the first reflections off the walls, spread round the speakers. They tell the ear the shape of the room.";
-            case pShim:     return "Feeds a pitch-shifted copy of the tail back into the reverb, so it climbs (or falls) in pitch as it fades. Choose the interval on page 2.";
+            case pShim:     return "The overall level of the Shimmer: pitch-shifted copies of the tail fed back into the reverb, so it climbs (or falls) in pitch as it fades. The four voice mixes on page 2 (octave up, fifth up, octave down, fifth down) all play at once; with all four at 0 the old Shimmer Pitch choice is used.";
             case pBloom:    return "The tail swells in: the reverb fades up after a sound starts instead of at once. High values take a second or more to open.";
             case pFreeze:   return "Holds the tail where it is, forever, and stops new sound from entering: a pad made from whatever was playing.";
-            case pDuck:     return "Turns the reverb down while the dry sound is playing, so the tail blooms in the gaps.";
+            case pDuck:     return "The ducker: turns the reverb down while the dry sound is playing, so the tail blooms in the gaps. This is how far it ducks; Duck Attack and Duck Release on page 2 set how fast.";
             case pModRate:  return "How fast the delays wobble.";
             case pLowCut:   return "Takes the lows out of the reverb only, so it does not muddy the bass.";
             case pHighCut:  return "Takes the highs out of the reverb only.";
-            case pGateLen:  return "A gated reverb: the tail is cut this many milliseconds after the sound stops. 0 turns it off.";
-            case pShimPitch: return "The interval of the Shimmer: an octave or a fifth up, or an octave down.";
+            case pGateLen:  return "A gated reverb: the tail is cut this many milliseconds after the sound stops. 0 turns it off. (Not on the window since 1.1.0, which has a ducker instead; old sessions and presets still use it.)";
+            case pShimPitch: return "The old single-voice interval of the Shimmer (octave up, fifth up, octave down). It is used only while all four voice mixes on page 2 are 0; it fades out as you raise them.";
+            case pVoiceUp12: return "Shimmer voice: the tail an octave higher (+12 semitones), at its own level. All four voices play together; the Shimmer dial on page 1 is their overall level, and together they are kept from adding up to a runaway.";
+            case pVoiceUp7:  return "Shimmer voice: the tail a fifth higher (+7 semitones), at its own level.";
+            case pVoiceDn12: return "Shimmer voice: the tail an octave lower (-12 semitones), at its own level.";
+            case pVoiceDn7:  return "Shimmer voice: the tail a fifth lower (-7 semitones), at its own level.";
+            case pDuckAtk:   return "How fast the ducker turns the reverb down when the dry sound starts.";
+            case pDuckRel:   return "How fast the reverb comes back after the dry sound stops (long: a slow pump).";
             case pWetOnly:  return "Mutes the dry sound, for using Vault on a bus or a send.";
             case pSeed:     return "The room: the lengths of the delays and where the reflections come from. Another number is another room, the same number the same room every time.";
             case pLfe:      return "Also send the LFE into the reverb. Off passes it dry.";

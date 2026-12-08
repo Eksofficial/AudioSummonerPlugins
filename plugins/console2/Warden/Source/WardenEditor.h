@@ -4,8 +4,8 @@
 #include "SkConsole.h"
 
 // Warden's window: a scope of what the gate, the de-esser and the limiter take off over time, three panels (gate / expander, de-esser, limiter) with their
-// dials, and a report of the highest peak, the most the limiter took off and the loudness. Page 2: the gate's sidechain filters and hysteresis, the
-// de-esser's attack and click sensitivity, the LFE, Safe Export and the surround link.
+// dials, and a report of the highest peak, the most the limiter took off and the loudness. Page 2: a loudness history (in, out, momentary
+// LUFS, gate open), the gate and de-esser curves with the live level, the gate and limiter gain reduction of every channel, and the side settings.
 class WardenConsole : public sk::con::Console
 {
 public:
@@ -17,6 +17,10 @@ public:
 private:
     void drawScope (juce::Graphics& g, juce::Rectangle<float> r);
     void drawReport (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawHistory (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawGateCurve (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawDeCurve (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawChannels (juce::Graphics& g, juce::Rectangle<float> r);
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
 
     WardenProcessor& typed;
@@ -25,5 +29,7 @@ private:
     static constexpr int kHist = 360;
     float hist[3][kHist] {};
     int histPos = 0;
+    float hIn[kHist] {}, hOut[kHist] {}, hLufs[kHist] {}; int hOpen[kHist] {}, hPos = 0;
+    float hold[2][8] {};
     std::vector<std::pair<sk::con::Key*, int>> cycles;
 };
