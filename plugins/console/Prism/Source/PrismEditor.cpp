@@ -228,6 +228,27 @@ pcon::Dial* PrismConsole::dial (int param, const juce::String& label, juce::Rect
 }
 
 // a click on a lane of the main screen, or on a row of the list of lines, chooses that line: the dials below follow it
+// the signal path strip: ten blocks across the screen
+static constexpr int kPathBlocks = 10;
+static juce::Rectangle<float> pathBlockRect (int i, juce::Rectangle<float> area)
+{
+    const float gap = 10.0f, bw = (area.getWidth() - gap * (float) (kPathBlocks - 1)) / (float) kPathBlocks;
+    return { area.getX() + (bw + gap) * (float) i, area.getY(), bw, area.getHeight() };
+}
+static const int kPathPage[kPathBlocks] = { -1, 0, 0, 0, 0, 1, 1, 2, 2, 0 };           // the page whose controls each block opens (-1: none)
+
+class PathPick : public juce::Component
+{
+public:
+    std::function<void (int)> onPick;
+    PathPick() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        const auto area = getLocalBounds().toFloat().reduced (14.0f, 0.0f).withTrimmedTop (20.0f).withTrimmedBottom (4.0f);
+        for (int i = 0; i < kPathBlocks; ++i) if (pathBlockRect (i, area).contains (e.position) && onPick) onPick (i);
+    }
+};
+
 class PrismConsole::LinePick : public juce::Component
 {
 public:
@@ -490,6 +511,20 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     extraScreen ({ 596, 444, 276, 138 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<PStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<PStyle> (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });
     key ("< EXTRAS", { 20, 592, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     building = 0;
+
+    // ---- the page content sits kShift lower: the path strip and the echo graph are above every page
+    for (auto* ch : getChildren())
+        if (ch != &brand && ch != &presetScreen && ch != &prevKey && ch != &nextKey && ch != &helpButton && ch != &licenceKey && ch != &skinKey && ch != &bypassKey && ch != &pageKey1 && ch != &pageKey2 && ch != &thirdKey)
+            ch->setTopLeftPosition (ch->getX(), ch->getY() + kShift);
+    pathScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPath (g, r); };
+    sharedScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLanes (g, r); if (darkSkin) sk::slate::cracks (g, r); };
+    pathScreen.setBounds (28, 68, 844, 70); sharedScreen.setBounds (28, 156, 844, 140);
+    addAndMakeVisible (pathScreen); addAndMakeVisible (sharedScreen);
+    {
+        auto* pk = new PathPick();
+        pk->onPick = [this] (int i) { if (kPathPage[i] >= 0) setPage (kPathPage[i]); };
+        pk->setBounds (pathScreen.getBounds()); pathPick.reset (pk); addAndMakeVisible (*pathPick);
+    }
 }
 
 void PrismConsole::selectLine (int L)
@@ -540,7 +575,7 @@ void PrismConsole::timerCallback()
     if (licenceKey.isVisible() && typed.licensed.load()) licenceKey.setVisible (false);
     for (auto& k : keys) k->refresh();
     for (auto& d : dials) d->refresh();
-    for (pcon::Screen* s : { &presetScreen, &mainScreen, &statusScreen, &hexScreen, &timesScreen, &chainScreen }) s->repaint();
+    for (pcon::Screen* s : { &presetScreen, &pathScreen, &sharedScreen, &mainScreen, &statusScreen, &hexScreen, &timesScreen, &chainScreen }) s->repaint();
     for (auto& x : extraScreens) x->repaint();
     for (auto& c : cycles)
     {
@@ -560,6 +595,8 @@ void PrismConsole::paint (juce::Graphics& g)
     auto panels = [this] (juce::Graphics& gg)
     {
         cream (gg, { 20, 14, 860, 40 });
+        cream (gg, { 20, 62, 860, 82 }); cream (gg, { 20, 150, 860, 152 });                 // the path strip and the shared graph
+        gg.addTransform (juce::AffineTransform::translation (0.0f, (float) kShift));       // everything else is the page, lower down
         if (page >= 1) { for (const auto& e : extraPanels) if (e.pg == page) { if (e.well) well (gg, e.r); else cream (gg, e.r); } return; }
         cream (gg, { 20, 64, 262, 118 });
         cream (gg, { 20, 190, 262, 162 });
@@ -588,8 +625,9 @@ void PrismConsole::paint (juce::Graphics& g)
     {
         g.setGradientFill (juce::ColourGradient (kBack.brighter (0.08f), b.getCentreX(), 0.0f, kBack.darker (0.4f), b.getCentreX(), b.getBottom(), false));
         g.fillRect (b);
-        panels (g);
+        g.saveState(); panels (g); g.restoreState();
     }
+    g.saveState(); g.addTransform (juce::AffineTransform::translation (0.0f, (float) kShift));
     if (page >= 1) { for (const auto& c : extraCaps) if (c.pg == page) caption (g, c.t, c.r, kInk); }
     else {
     caption (g, "TIMING . LINE " + juce::String (sel + 1), { 34, 224, 200, 12 }, kInk);
@@ -598,6 +636,7 @@ void PrismConsole::paint (juce::Graphics& g)
     caption (g, "THE DELAY . LINE " + juce::String (sel + 1), { 466, 367, 260, 14 }, kInk);
     caption (g, "THE ECHO EFFECTS . LINE " + juce::String (sel + 1) + "  (ONLY ON THE ECHOES)", { 34, 367, 380, 14 }, kInk);
     }
+    g.restoreState();
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
 }
 
@@ -685,6 +724,69 @@ void PrismConsole::drawLineTimes (juce::Graphics& g, juce::Rectangle<float> r)
         }
         // a blinking < at the end of every row: click the row to choose that line
         if (blink < 18) { g.setColour (i == sel ? kLit : kText.withAlpha (0.9f)); g.setFont (mono (13.0f)); g.drawText ("<", juce::Rectangle<float> (r.getRight() - 22.0f, y - 1.0f, 16.0f, 17.0f), juce::Justification::centred, false); }
+    }
+}
+
+void PrismConsole::drawPath (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace pcon;
+    const int topo = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pTopology))), md = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMode)));
+    const int n = juce::jlimit (1, 4, juce::roundToInt (typed.getParam (pLines)));
+    auto P = [this] (int i) { return typed.getParam (i); };
+    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+    const juce::Colour pc[3] = { juce::Colour (0xff9fe0b4), juce::Colour (0xffffc46b), juce::Colour (0xffff9bb8) };
+    g.setColour (kTextDim); g.setFont (mono (9.5f));
+    g.drawText (">> THE PATH . CLICK A BLOCK TO OPEN ITS CONTROLS", r.reduced (12.0f, 0.0f).withHeight (20.0f), juce::Justification::centredLeft, false);
+    const char* leg[3] = { "M MAIN", "E EXTRAS", "G GAME" };
+    for (int k = 0; k < 3; ++k) { g.setColour (pc[k]); g.drawText (leg[k], r.withTrimmedRight (12.0f + (float) (2 - k) * 70.0f).withHeight (20.0f), juce::Justification::centredRight, false); }
+    // what each block says
+    const int L = sel;
+    juce::StringArray fx;
+    if (P (pL (L, lHighPass)) > 21.0f) fx.add ("HP"); if (P (pL (L, lLowPass)) < 11900.0f) fx.add ("LP"); if (P (pL (L, lSat)) > 0.5f) fx.add ("SAT");
+    if (P (pL (L, lDist)) > 0.5f) fx.add ("DIST"); if (P (pL (L, lBits)) < 15.9f || P (pL (L, lRate)) > 1.02f) fx.add ("CRUSH");
+    const float ms = haveView && view.lineMs[(size_t) L] > 5.0f ? view.lineMs[(size_t) L] : P (pL (L, lTime)), pitch = P (pL (L, lPitch));
+    struct B { juce::String name, v1, v2; bool on; };
+    const B bl[kPathBlocks] =
+    {
+        { "IN", "", "", true },
+        { "LINES", juce::String (n) + " . " + juce::String (kTopologyNames[topo]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), juce::String (juce::roundToInt (ms)) + "MS FB" + juce::String (juce::roundToInt (P (pL (L, lFeedback)))), true },
+        { "MODE", juce::String (kModeNames[md]).toUpperCase(), std::abs (pitch) > 0.05f ? juce::String (pitch, 1) + " ST" : juce::String(), true },
+        { "ECHO FX", fx.isEmpty() ? juce::String ("OFF") : fx.joinIntoString (" ").substring (0, 12), fx.size() > 3 ? "+ MORE" : "", ! fx.isEmpty() },
+        { "DUCK", P (pDuck) > 0.5f ? pct (P (pDuck)) : juce::String ("OFF"), "", P (pDuck) > 0.5f },
+        { "GROOVE", P (pSwing) > 0.5f || P (pHumanize) > 0.5f ? "SW " + pct (P (pSwing)) : juce::String ("OFF"), P (pSwing) > 0.5f || P (pHumanize) > 0.5f ? "HU " + pct (P (pHumanize)) : "", P (pSwing) > 0.5f || P (pHumanize) > 0.5f },
+        { "ROOM", juce::String (kPathNames[juce::jlimit (0, 3, juce::roundToInt (P (pPath)))]).toUpperCase(), "DIST " + pct (P (pDistance)), P (pPath) > 0.5f || P (pDistance) < 99.0f },
+        { "TABLES", "BTW " + pct (P (pBetween)), "SIZE " + pct (P (pSize)), P (pBetween) > 0.5f || std::abs (P (pSize) - 50.0f) > 0.5f },
+        { "TRAIL", P (pTrail) > 0.5f ? pct (P (pTrail)) : juce::String ("OFF"), "", P (pTrail) > 0.5f },
+        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true },
+    };
+    const auto area = r.reduced (14.0f, 0.0f).withTrimmedTop (20.0f).withTrimmedBottom (4.0f);
+    const juce::Colour acc = PStyle::lit();
+    for (int i = 0; i < kPathBlocks; ++i)
+    {
+        const auto b = pathBlockRect (i, area);
+        const bool here = kPathPage[i] == page;
+        g.setColour (bl[i].on ? acc.withAlpha (0.16f) : juce::Colours::black.withAlpha (0.25f)); g.fillRoundedRectangle (b, 4.0f);
+        g.setColour (here ? kText : (bl[i].on ? acc.withAlpha (0.9f) : kTextDim.withAlpha (0.45f))); g.drawRoundedRectangle (b.reduced (0.5f), 4.0f, here ? 2.0f : 1.0f);
+        g.setColour (bl[i].on ? kText : kTextDim); g.setFont (mono (9.5f, true)); g.drawText (bl[i].name, b.reduced (6.0f, 0.0f).withHeight (16.0f).translated (0.0f, 3.0f), juce::Justification::centredLeft, false);
+        g.setColour (bl[i].on ? kTextDim.brighter (0.4f) : kTextDim.withAlpha (0.6f)); g.setFont (mono (8.0f, false));
+        g.drawText (bl[i].v1, b.reduced (6.0f, 0.0f).withTrimmedTop (19.0f).withHeight (13.0f), juce::Justification::centredLeft, true);
+        g.drawText (bl[i].v2, b.reduced (6.0f, 0.0f).withTrimmedTop (31.0f).withHeight (13.0f), juce::Justification::centredLeft, true);
+        if (kPathPage[i] >= 0)
+        {
+            g.setColour (pc[kPathPage[i]]); g.setFont (mono (8.0f, true));
+            g.drawText (juce::String::charToString ("MEG"[kPathPage[i]]), b.withHeight (14.0f).withTrimmedRight (5.0f).translated (0.0f, 3.0f), juce::Justification::centredRight, false);
+        }
+        else   // IN: a level bar
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRect (b.getX() + 6.0f, b.getY() + 24.0f, b.getWidth() - 12.0f, 6.0f);
+            g.setColour (acc); g.fillRect (b.getX() + 6.0f, b.getY() + 24.0f, (b.getWidth() - 12.0f) * juce::jlimit (0.0f, 1.0f, inSm), 6.0f);
+        }
+        if (i < kPathBlocks - 1)
+        {
+            const float ax = b.getRight() + 1.0f, ay = b.getCentreY();
+            g.setColour (bl[i].on ? acc : kTextDim.withAlpha (0.5f)); g.drawLine (ax, ay, ax + 8.0f, ay, 1.4f);
+            juce::Path tri; tri.addTriangle (ax + 8.0f, ay, ax + 4.0f, ay - 2.5f, ax + 4.0f, ay + 2.5f); g.fillPath (tri);
+        }
     }
 }
 

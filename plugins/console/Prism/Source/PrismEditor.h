@@ -141,7 +141,7 @@ public:
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }
 
-    static constexpr int kW = 900, kH = 624;
+    static constexpr int kW = 900, kShift = 248, kH = 624 + kShift;      // the path strip and the shared echo graph sit above every page: the page content starts kShift lower
 
 private:
     void timerCallback() override;
@@ -152,6 +152,7 @@ private:
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
     void drawLineTimes (juce::Graphics& g, juce::Rectangle<float> r);
     void drawChain (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawPath (juce::Graphics& g, juce::Rectangle<float> r);                  // the signal path strip: every block, its value, which page it is on
     // page 2 (the EXTRAS key): the room, the line matrix, the groove, ducking and tail
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
     void drawEchoes (juce::Graphics& g, juce::Rectangle<float> r);
@@ -184,6 +185,8 @@ private:
     float t = 0.0f, inSm = 0.0f;
     std::vector<float> pulses;   // ages in seconds of the sounds that went into the lanes
 
+    pcon::Screen pathScreen, sharedScreen;
+    std::unique_ptr<juce::Component> pathPick;
     pcon::Screen brand, presetScreen, mainScreen, statusScreen, hexScreen, timesScreen, chainScreen;
     class LinePick; std::unique_ptr<juce::Component> pickLane, pickRow; int sel = 0;                // the line whose dials are shown
     void selectLine (int L);

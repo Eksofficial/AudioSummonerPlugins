@@ -111,6 +111,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Prism 2.14.0: a signal path strip and a shared echo graph above every page (2026-12-07; window drawn on Linux, light skin; not built for a DAW)
+
+- Above all three pages: a path strip (IN, LINES, MODE, ECHO FX, DUCK, GROOVE, ROOM, TABLES, TRAIL, MIX; each block shows its value, is dim when off, carries M / E / G for the page its controls are on, and is outlined when that is the page you are on; click a block to open its page) and the echo graph, so a dial on EXTRAS or GAME is watched on the same graph. The page content starts 248 px lower (window 900 x 872). MAIN still has its own big graph below, so it shows twice there: a first try, to be judged. Opt-in and for Prism only; no sound change.
+
 ### Page 3 key in the title screen: Temper 2.14.0, Prism 2.13.0, Vane 1.9.0, Chantry 1.11.0, Reckoner 1.12.0, Nimbus 1.6.0, Anvil 1.3.0, Fray 1.2.0, Vault 1.2.0, Thud 1.0.0 (2026-12-07; windows drawn on Linux, no layout faults; not built for a DAW)
 
 - A small GAME key drawn as part of the CRT (a glowing outline and text with scanlines, `sk::slate::screenKey`; BANDS on Reckoner, whose third page is the multiband) sits in the title screen, top right, so the third page opens in one click from any page; the GAME > key on the extras page stays. Kit: `Console::thirdPageKey (text, tip)` (`SkConsole.h`; opt-in, other kit plugins show nothing); Prism and Temper have their own copy. Warden has no third page. No sound change.
