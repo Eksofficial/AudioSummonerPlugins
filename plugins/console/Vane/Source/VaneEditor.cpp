@@ -20,7 +20,7 @@ juce::AudioProcessorEditor* VaneTraits::createEditor (sk::SkProcessorBase& p)
 class VaneConsole::Hit : public juce::Component
 {
 public:
-    Hit (VaneConsole& o, sk::SkProcessorBase& p) : owner (o), proc (p) { setMouseCursor (juce::MouseCursor::UpDownResizeCursor); }
+    Hit (VaneConsole& o, sk::SkProcessorBase& p, bool smallRoom = false) : owner (o), proc (p), compact (smallRoom) { setMouseCursor (juce::MouseCursor::UpDownResizeCursor); }
     void mouseDown (const juce::MouseEvent& e) override
     {
         slot = pick (e.position);
@@ -59,7 +59,7 @@ private:
         for (int k = 0; k < 8; ++k)
         {
             if (! owner.active (k)) continue;
-            const float d = p.getDistanceFrom (owner.speakerAt (r, k));
+            const float d = p.getDistanceFrom (owner.speakerAt (r, k, compact));
             if (d < bd) { bd = d; best = k; }
         }
         return best;
@@ -67,6 +67,7 @@ private:
     VaneConsole& owner;
     sk::SkProcessorBase& proc;
     juce::RangedAudioParameter* prm = nullptr;
+    bool compact = false;
     int slot = -1;
     float start = 0.0f;
 };
@@ -74,26 +75,26 @@ private:
 //==============================================================================
 bool VaneConsole::active (int slot) const { return ! haveView || slot < view.slots; }
 
-juce::Point<float> VaneConsole::speakerAt (juce::Rectangle<float> r, int slot) const
+juce::Point<float> VaneConsole::speakerAt (juce::Rectangle<float> r, int slot, bool compact) const
 {
-    const auto c = r.getCentre(); const float R = std::min (r.getWidth() * 0.43f, r.getHeight() * (compactRoom ? 0.27f : 0.40f));
+    const auto c = r.getCentre(); const float R = std::min (r.getWidth() * 0.43f, r.getHeight() * (compact ? 0.25f : 0.40f));
     const int slots = haveView ? view.slots : 8;
     if (slot == 3) return { c.x + R * 0.0f, c.y - R * 0.40f };                       // the sub sits between the listener and the front
     const double a = Dsp::angleOf (slot, slots);
     return { c.x + R * (float) std::sin (a), c.y - R * (float) std::cos (a) };
 }
 
-void VaneConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
+void VaneConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r, bool compact)
 {
-    const auto c = r.getCentre(); const float R = std::min (r.getWidth() * 0.43f, r.getHeight() * (compactRoom ? 0.27f : 0.40f));
+    const auto c = r.getCentre(); const float R = std::min (r.getWidth() * 0.43f, r.getHeight() * (compact ? 0.25f : 0.40f));
     g.setColour (kText); g.setFont (mono (11.0f));
     g.drawText (">> THE ROOM . " + juce::String (haveView ? (view.slots >= 8 ? "7.1" : view.slots >= 6 ? "5.1" : view.slots == 2 ? "STEREO" : "MONO") : "7.1"),
                 r.withHeight (26.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
     g.setColour (kTextDim); g.setFont (mono (9.0f));
-    if (! compactRoom) g.drawText ("DRAG A DOT UP OR DOWN: ITS OWN CUTOFF", r.withTrimmedTop (r.getHeight() - 20.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    if (! compact) g.drawText ("DRAG A DOT UP OR DOWN: ITS OWN CUTOFF", r.withTrimmedTop (r.getHeight() - 20.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
     // rings and the front mark
     for (float f : { 0.5f, 1.0f }) { g.setColour (kTextDim.withAlpha (0.22f)); g.drawEllipse (c.x - R * f, c.y - R * f, R * 2.0f * f, R * 2.0f * f, 1.0f); }
-    if (! compactRoom) { g.setColour (kTextDim.withAlpha (0.5f)); g.drawText ("FRONT", juce::Rectangle<float> (c.x - 30.0f, c.y - R - 24.0f, 60.0f, 12.0f), juce::Justification::centred, false); }
+    if (! compact) { g.setColour (kTextDim.withAlpha (0.5f)); g.drawText ("FRONT", juce::Rectangle<float> (c.x - 30.0f, c.y - R - 24.0f, 60.0f, 12.0f), juce::Justification::centred, false); }
     // the bright spot of the Orbit
     if (haveView && typed.getParam (pOrbit) > 0.01f)
     {
@@ -111,7 +112,7 @@ void VaneConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
     for (int k = 0; k < 8; ++k)
     {
         const bool on = active (k);
-        const auto p = speakerAt (r, k);
+        const auto p = speakerAt (r, k, compact);
         const float lv = haveView ? juce::jlimit (0.0f, 1.0f, (20.0f * std::log10 (std::max (view.level[(size_t) k], 1.0e-4f)) + 54.0f) / 54.0f) : 0.0f;
         const double hz = haveView ? view.cutHz[(size_t) k] : (double) typed.getParam (pCut);
         const float pos = (float) juce::jlimit (0.0, 1.0, sk::Meridian::normOf (hz));
@@ -130,7 +131,7 @@ void VaneConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
         g.setColour (col.withAlpha ((0.35f + 0.65f * lv) * al)); g.fillEllipse (p.x - 5.0f, p.y - 5.0f, 10.0f, 10.0f);
         g.setColour (kText.withAlpha (0.85f * al)); g.setFont (mono (9.0f));
         g.drawText (nm[k], juce::Rectangle<float> (p.x - 18.0f, p.y + 15.0f, 36.0f, 11.0f), juce::Justification::centred, false);
-        if (on)
+        if (on && ! compact)
         {
             const juce::String t = hz >= 1000.0 ? juce::String (hz / 1000.0, hz >= 10000.0 ? 1 : 2) + "K" : juce::String (juce::roundToInt ((float) hz));
             g.setColour (kTextDim.withAlpha (0.9f)); g.setFont (mono (8.5f, false));
@@ -519,7 +520,7 @@ void VaneConsole::drawSpeakers (juce::Graphics& g, juce::Rectangle<float> r)
 }
 
 //==============================================================================
-VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filter", kW, kH), typed (p), sound (p, Dsp::kMaxSeconds), set (p, "Vane", passJob)
+VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filter"), typed (p), sound (p, Dsp::kMaxSeconds), set (p, "Vane", passJob)
 {
     // the plates
     panel ({ 20, 64, 262, 118 });
@@ -562,131 +563,97 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     dial (pMix, "Mix", { 736, 228, 68, 70 }); dial (pOutput, "Output", { 804, 228, 68, 70 });
 
     //==========================================================================
-    // PAGE 2: the speakers' cutoffs and links, the orbit path, a monitor, movement from the sound
+    // The room, small, at the top of EXTRAS, EXPORT and GAME (the dots work here too); the page's settings fill the drawer below it.
+    auto topRoom = [this, &p]
+    {
+        panel ({ 20, 64, 860, 126 });
+        auto* sc = screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r, true); });
+        auto h = std::make_unique<Hit> (*this, p, true);
+        h->setBounds (sc->getBounds()); addAndMakeVisible (*h); reg (*h);
+        extraHits.push_back (std::move (h));
+    };
+    pathBits = { 0, 1, 1, 2 };                                                                       // main, extras, export (an extras page), game: the title key opens GAME
+
+    // PAGE 2: the link and resonance of the speakers, the orbit path, a monitor, movement from the sound
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
-    panel ({ 20, 64, 500, 346 }); panel ({ 528, 64, 352, 168 }); panel ({ 528, 242, 352, 168 }); panel ({ 20, 420, 860, 200 });
-    label ("THE SPEAKERS", { 34, 69, 260, 14 }); label ("THE ORBIT'S PATH", { 542, 69, 260, 14 }); label ("MONITOR", { 542, 247, 200, 14 }); label ("MOVEMENT FROM THE SOUND", { 34, 425, 300, 14 });
-    screen ({ 28, 88, 484, 170 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCutoffs (g, r); });
-    toggleKey (pLinkPairs, "LINK PAIRS", { 28, 268, 150, 28 }, 10.0f); toggleKey (pLfeFollow, "LFE FOLLOWS", { 28, 300, 150, 28 }, 10.0f); toggleKey (pLfeMute, "MUTE THE LFE", { 28, 332, 150, 28 }, 10.0f); toggleKey (pStereo, "STEREO FIRST", { 28, 366, 150, 28 }, 10.0f);
-    dial (pResoFB, "Reso F/B", { 188, 266, 96, 100 }); dial (pSmooth, "Smooth", { 290, 266, 96, 100 });
-    {
-        auto* n = screen ({ 392, 266, 120, 136 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Pairs share one offset; the LFE can follow the average. Reso F/B makes the rear more resonant. Smooth is how fast a cutoff glides.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 8); }); (void) n;
-    }
-    cycleKey (pPath, { 536, 90, 336, 26 });
-    screen ({ 536, 122, 190, 102 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPath (g, r); });
-    dial (pPhaseSpread, "Phase spread", { 736, 122, 130, 102 });
+    topRoom();
+    panel ({ 20, 198, 400, 200 }); panel ({ 428, 198, 452, 200 }); panel ({ 20, 406, 560, 212 }); panel ({ 588, 406, 292, 212 });
+    label ("THE SPEAKERS", { 34, 203, 260, 14 }); label ("THE ORBIT'S PATH", { 442, 203, 260, 14 }); label ("MOVEMENT FROM THE SOUND", { 34, 411, 300, 14 }); label ("MONITOR", { 602, 411, 200, 14 });
+    toggleKey (pLinkPairs, "LINK PAIRS", { 28, 222, 176, 28 }, 10.0f); toggleKey (pLfeFollow, "LFE FOLLOWS", { 28, 254, 176, 28 }, 10.0f); toggleKey (pLfeMute, "MUTE THE LFE", { 28, 286, 176, 28 }, 10.0f); toggleKey (pStereo, "STEREO FIRST", { 28, 318, 176, 28 }, 10.0f);
+    dial (pResoFB, "Reso F/B", { 212, 222, 100, 108 }); dial (pSmooth, "Smooth", { 316, 222, 100, 108 });
+    screen ({ 212, 334, 204, 58 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Pairs share one offset; the LFE can follow the average. Reso F/B makes the rear more resonant. Smooth is how fast a cutoff glides.", r.reduced (4.0f, 2.0f).toNearestInt(), juce::Justification::topLeft, 5); });
+    cycleKey (pPath, { 436, 222, 436, 26 });
+    screen ({ 436, 254, 240, 138 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPath (g, r); });
+    dial (pPhaseSpread, "Phase spread", { 686, 262, 140, 120 });
+    screen ({ 28, 430, 262, 182 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFollow (g, r); });
+    dial (pFolAmt, "Amount", { 298, 430, 92, 110 }); dial (pFolAtk, "Attack", { 392, 430, 92, 110 }); dial (pFolRel, "Release", { 486, 430, 92, 110 });
+    cycleKey (pFolWho, { 298, 548, 150, 28 });
+    screen ({ 298, 578, 276, 34 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("The level of the input moves the cutoffs (negative closes them).", r.reduced (4.0f, 2.0f).toNearestInt(), juce::Justification::topLeft, 2); });
     {
         static const char* nm[8] = { "L", "R", "C", "LFE", "Ls", "Rs", "Lsr", "Rsr" };
-        for (int i = 0; i < 8; ++i) toggleKey (pSolo0 + i, juce::String (nm[i]), { 536 + (i % 4) * 84, 272 + (i / 4) * 34, 78, 28 }, 10.0f);
-        toggleKey (pPassBin, "HEADPHONES FILE TOO", { 536, 340, 336, 28 }, 9.5f);
-        screen ({ 536, 374, 336, 28 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("SOLO hears one speaker alone. The EXPORT block in the path makes files from your own sound.", r.reduced (8.0f, 3.0f).toNearestInt(), juce::Justification::centredLeft, 2); });
-    }
-    screen ({ 28, 444, 380, 168 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFollow (g, r); });
-    dial (pFolAmt, "Amount", { 424, 456, 100, 110 }); dial (pFolAtk, "Attack", { 528, 456, 100, 110 }); dial (pFolRel, "Release", { 632, 456, 100, 110 });
-    cycleKey (pFolWho, { 740, 480, 132, 28 });
-    {
-        auto* n = screen ({ 424, 572, 448, 40 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("The level of the input moves the cutoffs (negative closes them). Moves: all speakers, the rear ones or the front ones.", r.reduced (8.0f, 3.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) n;
+        for (int i = 0; i < 8; ++i) toggleKey (pSolo0 + i, juce::String (nm[i]), { 596 + (i % 4) * 70, 432 + (i / 4) * 34, 66, 28 }, 10.0f);
+        screen ({ 596, 504, 276, 36 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("SOLO hears one speaker alone. EXPORT makes files from your own sound.", r.reduced (4.0f, 2.0f).toNearestInt(), juce::Justification::topLeft, 3); });
+        key ("EXPORT >", { 596, 576, 276, 30 }, 11.0f, [] { return false; }, [this] { setPage (2); }, "Make a pass or a sweep of your own sound through the filter, as a file for each speaker.");
     }
     //==========================================================================
     // PAGE 3: EXPORT. Your sound through the filter with the orbit at work, one file per speaker (and a headphone fold)
     beginPage (2);
-    panel ({ 20, 64, 430, 524 }); panel ({ 458, 64, 422, 250 }); panel ({ 458, 322, 422, 266 });
-    label ("YOUR SOUND", { 34, 69, 200, 14 }); label ("THE PASS", { 472, 69, 200, 14 }); label ("FILES", { 472, 327, 200, 14 });
-    screen ({ 28, 88, 414, 190 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSound (g, r); });
-    armKey = key ("ARM INPUT", { 28, 288, 260, 30 }, 11.5f, [this] { return haveView && (view.armed || view.recording); }, [this] { typed.sendCommand (0); },
+    topRoom();
+    panel ({ 20, 198, 430, 420 }); panel ({ 458, 198, 422, 182 }); panel ({ 458, 388, 422, 230 });
+    label ("YOUR SOUND", { 34, 203, 200, 14 }); label ("THE PASS", { 472, 203, 200, 14 }); label ("FILES", { 472, 393, 200, 14 });
+    screen ({ 28, 220, 414, 150 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSound (g, r); });
+    armKey = key ("ARM INPUT", { 28, 378, 260, 30 }, 11.5f, [this] { return haveView && (view.armed || view.recording); }, [this] { typed.sendCommand (0); },
                   "Arm, then play the sound on the track (or drop a file on the window): it is kept with the session.");
-    key ("FORGET", { 296, 288, 146, 30 }, 10.0f, [] { return false; }, [this] { sound.forget(); }, "Throw the kept sound away.");
-    screen ({ 28, 326, 414, 254 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    key ("FORGET", { 296, 378, 146, 30 }, 10.0f, [] { return false; }, [this] { sound.forget(); }, "Throw the kept sound away.");
+    screen ({ 28, 416, 414, 196 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     { g.setColour (kTextDim); g.setFont (mono (9.0f));
-      g.drawFittedText ("PASS: the sound goes through the filter once with the orbit standing still at its Phase; every speaker is saved as its own file.\n\nSWEEP: the orbit turns Turns times over the length of the sound, so each file holds the sound as that speaker hears it as the filter travels the room.\n\nFLY-BY: your sound flies past you once over its own length, on the path set on the GAME page (level, dullness and Doppler follow the distance), one file for each speaker.\n\nThe filter, the room and the extras are the ones you have set. The LFE file is the low channel only. HEADPHONES FILE TOO adds a stereo fold of the whole pass.", r.reduced (10.0f, 8.0f).toNearestInt(), juce::Justification::topLeft, 12); });
-    choiceKeys (pPassKind, { "Pass", "Sweep", "Fly-by" }, { 466, 90, 96, 28 }, 100, 0, 10.0f);
-    dial (pTurns, "Turns", { 776, 86, 90, 100 });
-    cycleKey (pPassLayout, { 466, 150, 210, 28 });
-    toggleKey (pPassBin, "HEADPHONES FILE TOO", { 466, 190, 210, 28 }, 9.5f);
+      g.drawFittedText ("PASS: the sound goes through the filter once with the orbit standing still at its Phase; every speaker is saved as its own file.\n\nSWEEP: the orbit turns Turns times over the length of the sound, so each file holds the sound as that speaker hears it.\n\nFLY-BY: your sound flies past you once over its own length, on the path set on the GAME page, one file for each speaker.\n\nThe LFE file is the low channel only. HEADPHONES FILE TOO adds a stereo fold of the whole pass.", r.reduced (10.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 12); });
+    choiceKeys (pPassKind, { "Pass", "Sweep", "Fly-by" }, { 466, 222, 96, 28 }, 100, 0, 10.0f);
+    dial (pTurns, "Turns", { 776, 216, 90, 100 });
+    cycleKey (pPassLayout, { 466, 258, 210, 28 });
+    toggleKey (pPassBin, "HEADPHONES FILE TOO", { 466, 294, 210, 28 }, 9.5f);
     chip.monoFace = true; chip.readyText = "DRAG THE FILES"; chip.busyText = "RENDERING...";
     chip.files = [this] { return set.files(); };
     chip.busy = [this] { return sound.seconds() > 0.0f && set.busy(); };
     chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
     chip.setTooltip ("Drag the files into your DAW or game project: one mono file for each speaker. Right-click to save a copy.");
-    chip.setBounds (466, 262, 406, 40); addAndMakeVisible (chip); reg (chip);
-    screen ({ 466, 352, 406, 228 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFiles (g, r); });
+    chip.setBounds (466, 332, 406, 40); addAndMakeVisible (chip); reg (chip);
+    screen ({ 466, 414, 406, 196 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFiles (g, r); });
     //==========================================================================
     // PAGE 4: GAME. The wall (Occlusion) and the fly-by
     beginPage (3);
-    panel ({ 20, 64, 500, 346 }); panel ({ 528, 64, 352, 168 }); panel ({ 528, 242, 352, 168 }); panel ({ 20, 420, 860, 200 });
-    label ("OCCLUSION", { 34, 69, 260, 14 }); label ("FLY-BY", { 542, 69, 260, 14 }); label ("THE PASS", { 542, 247, 200, 14 }); label ("THE SPEAKERS AND THE OUTPUT", { 34, 425, 360, 14 });
-    screen ({ 28, 88, 290, 318 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawGameRoom (g, r); });
+    topRoom();
+    panel ({ 20, 198, 430, 262 }); panel ({ 458, 198, 422, 262 }); panel ({ 20, 468, 860, 150 });
+    label ("OCCLUSION", { 34, 203, 260, 14 }); label ("FLY-BY", { 472, 203, 260, 14 }); label ("THE SPEAKERS AND THE OUTPUT", { 34, 473, 360, 14 });
+    screen ({ 28, 220, 200, 234 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawGameRoom (g, r); });
     {
-        roomTouch.setBounds (28, 88, 290, 318);
+        roomTouch.setBounds (28, 220, 200, 234);
         auto setSide = [this] (juce::Point<float> p)
         {
-            const auto G = roomGeom ({ 0.0f, 0.0f, 290.0f, 318.0f }); const float dx = p.x - G.c.x, dy = p.y - G.c.y;
+            const auto G = roomGeom ({ 0.0f, 0.0f, 200.0f, 234.0f }); const float dx = p.x - G.c.x, dy = p.y - G.c.y;
             if (dx * dx + dy * dy < 100.0f) return;
             typed.setParamFromUi (pOccSide, std::round (std::atan2 (dx, -dy) / kD2R));
         };
         roomTouch.onDown = setSide; roomTouch.onDrag = setSide;
-        roomTouch.setTooltip ("Drag round the room: the wall goes to that side.");
+        roomTouch.setTooltip ("Drag round the room: the wall goes to that side (its Wall side).");
         addAndMakeVisible (roomTouch); reg (roomTouch);
     }
-    dial (pOcc, "Occlusion", { 326, 92, 90, 90 }); dial (pOccWidth, "Wall width", { 420, 92, 90, 90 });
-    dial (pOccSide, "Wall side", { 326, 186, 90, 90 }); dial (pOccLeak, "Leak", { 420, 186, 90, 90 });
-    screen ({ 326, 282, 186, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWall (g, r); });
-    dial (pFlyTime, "Time", { 534, 88, 84, 86 }); dial (pFlyDist, "Closest", { 620, 88, 84, 86 }); dial (pFlyReach, "Reach", { 706, 88, 84, 86 }); dial (pFlyDopp, "Doppler", { 792, 88, 84, 86 });
-    key ("FIRE", { 536, 190, 100, 30 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (1); }, "Start the pass now (with Fly-by and Auto on): the source flies by over the Time.");
-    toggleKey (pFly, "FLY-BY", { 642, 190, 110, 30 }, 10.5f); toggleKey (pFlyAuto, "AUTO", { 758, 190, 114, 30 }, 10.5f);
-    screen ({ 536, 266, 236, 138 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFlyGraph (g, r); });
-    dial (pFlyAxis, "Pass side", { 776, 262, 96, 72 }); dial (pFlyPos, "Position", { 776, 336, 96, 72 });
-    screen ({ 28, 444, 560, 168 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpeakers (g, r); });
-    screen ({ 596, 444, 276, 168 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });
-    beginPage (0);
-
-    // ---- the path strip above every page; the status, the room and the hex are the shared graph
-    PathSetup ps;
-    ps.splitY = 183; ps.stretch = { statusScreen, roomScreen, hexScreen, hit.get() };
-    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    dial (pOcc, "Occlusion", { 236, 220, 100, 96 }); dial (pOccWidth, "Wall width", { 340, 220, 100, 96 });
+    dial (pOccLeak, "Leak", { 236, 322, 100, 96 });
+    screen ({ 340, 322, 102, 132 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWall (g, r); });
     {
-        // the graph only (the status stays on MAIN): the room, full width
-        compactRoom = true; drawRoom (g, r); compactRoom = false;
-    };
-    ps.pageDraw = [this] (int pg, juce::Graphics& g, juce::Rectangle<float> r)      // EXPORT: the cutoff each speaker is at, which is what the files will hold
-    {
-        if (pg != 2) return false;
-        drawCutoffs (g, r); return true;
-    };
-    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
-    ps.blocks = [this] { return pathBlocks(); };
-    pathBits = { 0, 1, 1, 2 };                                                                       // main, extras, export (an extras page), game
-    pathStrip (std::move (ps));
+        const int fp[6] = { pFlyTime, pFlyDist, pFlyReach, pFlyDopp, pFlyAxis, pFlyPos };
+        const char* fn[6] = { "Time", "Closest", "Reach", "Doppler", "Pass side", "Position" };
+        for (int i = 0; i < 6; ++i) dial (fp[i], fn[i], { 464 + i * 68, 220, 68, 90 });
+    }
+    key ("FIRE", { 466, 316, 100, 28 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (1); }, "Start the pass now (with Fly-by and Auto on): the source flies by over the Time.");
+    toggleKey (pFly, "FLY-BY", { 572, 316, 140, 28 }, 10.5f); toggleKey (pFlyAuto, "AUTO", { 718, 316, 154, 28 }, 10.5f);
+    screen ({ 466, 350, 406, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFlyGraph (g, r); });
+    screen ({ 28, 490, 560, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpeakers (g, r); });
+    screen ({ 596, 490, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });
     beginPage (0);
 }
-
-// one line a block: name, two short values, on / off, the pages its controls are on
-std::vector<sk::path::Block> VaneConsole::pathBlocks() const
-{
-    using namespace sk::path;
-    auto P = [this] (int i) { return typed.getParam (i); };
-    auto oct = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1); };
-    const int kd = juce::jlimit (0, 3, juce::roundToInt (P (pKind))), md = juce::jlimit (0, 3, juce::roundToInt (P (pMode)));
-    float spread = 0.0f; for (int i = 0; i < 8; ++i) spread = juce::jmax (spread, std::abs (P (pS0 + i)));
-    static const char* const modeAbbr[4] = { "LP", "HP", "BP", "NT" };
-    auto hz = [] (float v) { return v >= 10000.0f ? juce::String (v / 1000.0f, 0) + "K" : (v >= 1000.0f ? juce::String (v / 1000.0f, 1) + "K" : juce::String (juce::roundToInt (v))); };
-    const int pk = juce::jlimit (0, 2, juce::roundToInt (P (pPassKind))), pl = juce::jlimit (0, 2, juce::roundToInt (P (pPassLayout)));
-    static const char* const passNames[3] = { "PASS", "SWEEP", "FLY-BY" };
-    return {
-        { "IN", "", "", true, 0, true },
-        { "FILTER", juce::String (kKindNames[kd]).toUpperCase(), juce::String (modeAbbr[md]) + " " + hz (P (pCut)), true, pageMain | pageExtras },
-        { "ROOM", "F/B " + oct (P (pFrontBack)), "L/R " + oct (P (pLeftRight)), std::abs (P (pFrontBack)) > 0.04f || std::abs (P (pLeftRight)) > 0.04f, pageMain },
-        { "ORBIT", oct (P (pOrbit)) + " OCT", P (pSync) > 0.5f ? juce::String ("SYNC") : juce::String (juce::roundToInt (P (pRate))) + " RPM", P (pOrbit) > 0.04f, pageMain | pageExtras },
-        { "SPEAKERS", spread > 0.04f ? "+-" + juce::String (spread, 1) + " OCT" : juce::String ("FLAT"), P (pLinkPairs) > 0.5f ? juce::String ("LINKED") : juce::String(), spread > 0.04f, pageMain | pageExtras },
-        { "FOLLOW", oct (P (pFolAmt)) + " OCT", "ATK " + juce::String (juce::roundToInt (P (pFolAtk))), std::abs (P (pFolAmt)) > 0.04f, pageExtras },
-        { "WALL", juce::String (juce::roundToInt (P (pOcc))) + "%", "LEAK " + juce::String (juce::roundToInt (P (pOccLeak))) + "%", P (pOcc) > 0.5f, pageGame },
-        { "FLY-BY", P (pFly) > 0.5f ? juce::String ("ON") : juce::String ("OFF"), juce::String (P (pFlyTime), 1) + " S", P (pFly) > 0.5f, pageGame },
-        { "EXPORT", passNames[pk], pk == 1 ? "x" + juce::String (juce::roundToInt (P (pTurns))) + " " + juce::String (kLayoutNames[pl]) : juce::String (kLayoutNames[pl]), sound.seconds() > 0.0f, pageExtras },
-        { "MIX", juce::String (juce::roundToInt (P (pMix))) + "%", juce::String (P (pOutput), 1) + " DB", true, pageMain },
-    };
-}
-

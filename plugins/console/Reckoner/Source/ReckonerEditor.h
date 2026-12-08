@@ -13,17 +13,16 @@ class ReckonerConsole : public sk::con::Console
 public:
     explicit ReckonerConsole (ReckonerProcessor& p);
     ~ReckonerConsole() override;
-    static constexpr int kW = 900, kH = 720 + sk::con::Console::kPathShift;
+    static constexpr int kW = 900, kH = 720;
 
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
 
 private:
     class SpecHit;
-    std::vector<sk::path::Block> pathBlocks() const;
     void drawSpectrum (juce::Graphics& g, juce::Rectangle<float> r);
-    void drawComp (juce::Graphics& g, juce::Rectangle<float> r);
     void drawBands (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawComp (juce::Graphics& g, juce::Rectangle<float> r);
     void drawLearn (juce::Graphics& g, juce::Rectangle<float> r);
     void typeMenu (int n);
     void learnPress();

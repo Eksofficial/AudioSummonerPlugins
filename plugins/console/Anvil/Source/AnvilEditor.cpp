@@ -81,19 +81,6 @@ void AnvilConsole::drawMini (juce::Graphics& g, juce::Rectangle<float> r, int b)
     g.drawText (hit > 0.3f ? "HIT" : "BODY", a.withTrimmedTop (11.0f).withTrimmedLeft (a.getWidth() * 0.5f), juce::Justification::centredRight, false);
 }
 
-void AnvilConsole::drawSurround (juce::Graphics& g, juce::Rectangle<float> r)
-{
-    const int sl = haveView ? view.slots : 2;
-    g.setColour (kTextDim); g.setFont (mono (9.0f));
-    g.drawText (sl >= 6 ? "SURROUND TRACK:" : "STEREO TRACK:", r.reduced (10.0f, 6.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
-    g.setColour (kText); g.setFont (mono (9.5f));
-    g.drawFittedText (sl >= 6
-        ? "The shaper runs on every channel. Centre Amount and Rear Amount say how much of the shaping the centre and the surrounds get (0 leaves them alone). The LFE passes untouched unless Shape the LFE is on."
-        : "On a 5.1 or 7.1 track, Centre Amount and Rear Amount set how much of the shaping the centre and the surround channels get. On a stereo track they do nothing.\n\nDelta Listen plays what the shaper adds or takes away.",
-        r.reduced (10.0f, 6.0f).withTrimmedTop (20.0f).toNearestInt(), juce::Justification::topLeft, 9);
-}
-
-
 //==============================================================================
 // PAGE 3: the Intensity map, the hit rate, the output meters
 float AnvilConsole::cellValue (int t, int b) const
@@ -107,7 +94,7 @@ void AnvilConsole::drawMap (juce::Graphics& g, juce::Rectangle<float> r)
     using namespace sk::game;
     title (g, r, "INTENSITY MAP . WHAT A HEAVIER HIT DOES");
     static const char* rows[4] = { "ATTACK", "SUSTAIN", "DRIVE", "LEVEL" };
-    const float gx = 64.0f, gy = 44.0f, cw = 66.0f, ch = 46.0f;
+    const float gx = 64.0f, gy = 44.0f, cw = 66.0f, ch = kCellH;
     const float in = haveView ? view.intens : 0.0f, t = now();
     g.setFont (mono (8.5f));
     for (int b = 0; b < 4; ++b)
@@ -183,7 +170,7 @@ void AnvilConsole::drawRate (juce::Graphics& g, juce::Rectangle<float> r)
     g.drawText ("IMPACT", juce::Rectangle<float> (c.x - 70.0f, a.getY() - 2.0f, 140.0f, 12.0f), juce::Justification::centred, false);
     for (const float age : ripples)
     {
-        const float rad = 8.0f + age * (34.0f + 40.0f * in), al = juce::jlimit (0.0f, 1.0f, 1.0f - age);
+        const float rad = (8.0f + age * (34.0f + 40.0f * in)) * juce::jlimit (0.5f, 1.0f, r.getHeight() / 250.0f), al = juce::jlimit (0.0f, 1.0f, 1.0f - age);
         g.setColour (bandColour (age < 0.4f ? 0 : 1).withAlpha (al * 0.8f)); g.drawEllipse (c.x - rad, c.y - rad, rad * 2.0f, rad * 2.0f, 1.0f + 2.5f * al * (0.3f + in));
     }
     g.setColour (bandColour (0)); g.fillEllipse (c.x - 4.0f, c.y - 4.0f, 8.0f, 8.0f);
@@ -231,7 +218,7 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
     panel ({ 20, 64, 860, 190 });
     for (int i = 0; i < 4; ++i) panel ({ (float) (20 + i * 218), 262, 206, 262 });
     panel ({ 20, 532, 860, 100 });
-    auto* scopeScreen = screen ({ 28, 72, 844, 174 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r); });
+    screen ({ 28, 72, 844, 174 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r); });
     for (int i = 0; i < 4; ++i)
     {
         const int x = 20 + i * 218;
@@ -247,45 +234,43 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
     }
 
     //==========================================================================
-    // PAGE 2: the bands' saturators, solo, mute, depth; the followers; the saturator's place; the surround
+    // PAGE 2 (EXTRAS) and PAGE 3 (GAME): the scope stays visible above the settings
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
+    auto topGraph = [this]
+    {
+        panel ({ 20, 64, 860, 126 });
+        screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r); });
+    };
     beginPage (1);
-    panel ({ 20, 64, 860, 180 }); panel ({ 20, 254, 430, 190 }); panel ({ 458, 254, 422, 190 }); panel ({ 20, 454, 860, 176 });
-    label ("THE BANDS", { 34, 69, 200, 14 }); label ("THE FOLLOWERS", { 34, 259, 200, 14 }); label ("THE SATURATOR", { 472, 259, 200, 14 }); label ("SURROUND AND LISTEN", { 34, 459, 260, 14 });
+    topGraph();
+    panel ({ 20, 198, 860, 156 }); panel ({ 20, 362, 430, 150 }); panel ({ 458, 362, 422, 150 }); panel ({ 20, 520, 860, 122 });
+    label ("THE BANDS", { 34, 203, 200, 14 }); label ("THE FOLLOWERS", { 34, 367, 200, 14 }); label ("THE SATURATOR", { 472, 367, 200, 14 }); label ("SURROUND AND LISTEN", { 34, 525, 260, 14 });
     for (int i = 0; i < 4; ++i)
     {
         const int x = 28 + i * 214;
-        label (juce::String (kBandNames[i]), { (float) x + 2.0f, 86.0f, 100.0f, 12.0f }, true);
-        cycleKey (pType0 + i, { x, 100, 204, 26 });
-        toggleKey (pSolo0 + i, "SOLO", { x, 130, 100, 26 }, 10.0f); toggleKey (pMute0 + i, "MUTE", { x + 104, 130, 100, 26 }, 10.0f);
-        dial (pDepth0 + i, "Depth", { x + 52, 158, 100, 84 });
+        label (juce::String (kBandNames[i]), { (float) x + 2.0f, 218.0f, 100.0f, 12.0f }, true);
+        cycleKey (pType0 + i, { x, 232, 204, 26 });
+        toggleKey (pSolo0 + i, "SOLO", { x, 266, 98, 30 }, 10.0f); toggleKey (pMute0 + i, "MUTE", { x, 302, 98, 30 }, 10.0f);
+        dial (pDepth0 + i, "Depth", { x + 104, 264, 100, 86 });
     }
-    dial (pRange, "Range", { 28, 280, 100, 94 }); dial (pFloor, "Floor", { 132, 280, 100, 94 }); dial (pFast, "Fast", { 236, 280, 100, 94 }); dial (pSlow, "Slow", { 340, 280, 100, 94 });
-    cycleKey (pStMode, { 28, 384, 200, 28 });
-    {
-        auto* n = screen ({ 236, 384, 206, 52 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Range is the most a dial moves a band. Floor stops Sustain lifting the quiet. Fast and Slow set the two followers the hit is found between.", r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 5); }); (void) n;
-    }
-    cycleKey (pSatPos, { 466, 280, 406, 28 });
-    dial (pHitSat, "Hit Sat", { 466, 316, 100, 94 }); dial (pSatMix, "Sat Blend", { 570, 316, 100, 94 });
-    toggleKey (pOver, "OVERSAMPLE 2X", { 684, 330, 180, 34 }, 11.0f);
-    {
-        auto* n = screen ({ 684, 370, 188, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Hit Sat: positive drives the hit and eases off in the tail, negative does the reverse. Oversampling keeps the new highs from folding back.", r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 6); }); (void) n;
-    }
-    dial (pCentre, "Centre", { 28, 480, 100, 94 }); dial (pRear, "Rear", { 132, 480, 100, 94 });
-    toggleKey (pLfe, "SHAPE THE LFE", { 250, 490, 200, 34 }, 11.0f); toggleKey (pDelta, "DELTA LISTEN", { 250, 532, 200, 34 }, 11.0f);
-    screen ({ 470, 476, 402, 148 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSurround (g, r); });
+    dial (pRange, "Range", { 28, 384, 100, 90 }); dial (pFloor, "Floor", { 132, 384, 100, 90 }); dial (pFast, "Fast", { 236, 384, 100, 90 }); dial (pSlow, "Slow", { 340, 384, 100, 90 });
+    cycleKey (pStMode, { 28, 478, 412, 28 });
+    cycleKey (pSatPos, { 466, 384, 406, 28 });
+    dial (pHitSat, "Hit Sat", { 466, 418, 100, 90 }); dial (pSatMix, "Sat Blend", { 570, 418, 100, 90 });
+    toggleKey (pOver, "OVERSAMPLE 2X", { 684, 440, 180, 34 }, 11.0f);
+    dial (pCentre, "Centre", { 28, 544, 100, 94 }); dial (pRear, "Rear", { 132, 544, 100, 94 });
+    toggleKey (pLfe, "SHAPE THE LFE", { 250, 556, 200, 34 }, 11.0f); toggleKey (pDelta, "DELTA LISTEN", { 250, 598, 200, 34 }, 11.0f);
 
     //==========================================================================
     // PAGE 3: GAME. One Intensity for the whole hit, the map behind it, the hit rate and the output meters
     beginPage (2);
-    panel ({ 20, 64, 560, 276 }); panel ({ 588, 64, 292, 276 }); panel ({ 20, 348, 560, 284 }); panel ({ 588, 348, 292, 284 });
-    label ("THE INTENSITY MAP", { 34, 69, 260, 14 }); label ("WEAPON AND INTENSITY", { 602, 69, 260, 14 }); label ("THE HITS", { 34, 353, 260, 14 }); label ("OUTPUT", { 602, 353, 200, 14 });
-    screen ({ 28, 88, 544, 246 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMap (g, r); });
+    topGraph();
+    panel ({ 20, 198, 560, 256 }); panel ({ 588, 198, 292, 190 }); panel ({ 20, 462, 560, 180 }); panel ({ 588, 396, 292, 246 });
+    label ("THE INTENSITY MAP", { 34, 203, 260, 14 }); label ("WEAPON AND INTENSITY", { 602, 203, 260, 14 }); label ("THE HITS", { 34, 467, 260, 14 }); label ("OUTPUT", { 602, 401, 200, 14 });
+    screen ({ 28, 220, 544, 228 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMap (g, r); });
     {
-        gridTouch.setBounds (28 + 64, 88 + 44, 264, 184);
-        auto cellAt = [] (juce::Point<float> p) { return juce::jlimit (0, 3, (int) (p.y / 46.0f)) * 4 + juce::jlimit (0, 3, (int) (p.x / 66.0f)); };
+        gridTouch.setBounds (28 + 64, 220 + 44, 264, (int) (kCellH * 4));
+        auto cellAt = [] (juce::Point<float> p) { return juce::jlimit (0, 3, (int) (p.y / kCellH)) * 4 + juce::jlimit (0, 3, (int) (p.x / 66.0f)); };
         gridTouch.onDown = [this, cellAt] (juce::Point<float> p)
         {
             if (juce::roundToInt (typed.getParam (pWeapon)) != 0) { msg = "CHOOSE CUSTOM TO EDIT THE CELLS"; msgTicks = 60; return; }
@@ -297,41 +282,9 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
         gridTouch.setTooltip ("Drag a cell up or down: how far that band's Attack, Sustain, Drive or Level moves at Intensity 100. Double-click resets it. Custom map only.");
         addAndMakeVisible (gridTouch); reg (gridTouch);
     }
-    cycleKey (pWeapon, { 596, 90, 276, 28 });
-    dial (pIntens, "Intensity", { 596, 124, 136, 150 }); dial (pBusy, "Busy Mix", { 740, 124, 132, 150 });
-    screen ({ 596, 282, 276, 50 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Intensity moves every band along the map. Busy Mix shortens the low tails when hits come fast. Both are one value for the game to drive."); });
-    screen ({ 28, 372, 544, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRate (g, r); });
-    screen ({ 596, 372, 276, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    cycleKey (pWeapon, { 596, 222, 276, 28 });
+    dial (pIntens, "Intensity", { 596, 256, 136, 126 }); dial (pBusy, "Busy Mix", { 740, 256, 132, 126 });
+    screen ({ 28, 484, 544, 150 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRate (g, r); });
+    screen ({ 596, 418, 276, 216 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
-
-    // ---- the path strip above every page; the scope is the shared graph
-    PathSetup ps;
-    ps.splitY = 255; ps.stretch = { scopeScreen };
-    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r); };
-    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
-    ps.blocks = [this] { return pathBlocks(); };
-    pathStrip (std::move (ps));
-}
-
-// one line a block: name, two short values, on / off, the pages its controls are on
-std::vector<sk::path::Block> AnvilConsole::pathBlocks() const
-{
-    using namespace sk::path;
-    auto P = [this] (int i) { return typed.getParam (i); };
-    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
-    auto hz = [] (float v) { return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + "K" : juce::String (juce::roundToInt (v)); };
-    bool shaped = false, driven = false;
-    for (int i = 0; i < 4; ++i) { shaped = shaped || std::abs (P (pAtk0 + i)) > 0.5f || std::abs (P (pSus0 + i)) > 0.5f; driven = driven || P (pDrv0 + i) > 0.5f; }
-    const int st = juce::jlimit (0, 2, juce::roundToInt (P (pStMode))), wp = juce::jlimit (0, 5, juce::roundToInt (P (pWeapon)));
-    return {
-        { "IN", "", "", true, 0, true },
-        { "SPLIT", hz (P (pX1)) + " HZ", hz (P (pX2)) + "/" + hz (P (pX3)), true, pageMain | pageExtras },       // crossovers (main); each band's solo and mute (extras)
-        { "SHAPE", "RNG " + juce::String (P (pRange), 0) + " DB", "FLOOR " + juce::String (juce::roundToInt (P (pFloor))), shaped, pageMain | pageExtras },
-        { "FOLLOW", "SPD " + pct (P (pSpeed)), juce::String (P (pFast), 1) + "/" + juce::String (juce::roundToInt (P (pSlow))) + "MS", true, pageMain | pageExtras },
-        { "SAT", juce::roundToInt (P (pSatPos)) == 0 ? juce::String ("BEFORE") : juce::String ("AFTER"), "HIT " + pct (P (pHitSat)), driven || std::abs (P (pHitSat)) > 0.5f, pageMain | pageExtras },
-        { "STEREO", juce::String (kStModeNames[st]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), "C" + juce::String (juce::roundToInt (P (pCentre))) + " R" + juce::String (juce::roundToInt (P (pRear))), true, pageExtras },
-        { "INTENSITY", juce::String (kWeaponNames[wp]).toUpperCase(), pct (P (pIntens)), P (pIntens) > 0.5f, pageGame },
-        { "BUSY", pct (P (pBusy)), "", P (pBusy) > 0.5f, pageGame },
-        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain },
-    };
 }

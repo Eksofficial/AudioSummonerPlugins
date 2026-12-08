@@ -8,7 +8,6 @@
 class VaneConsole : public sk::con::Console, public juce::FileDragAndDropTarget
 {
 public:
-    static constexpr int kW = 900, kH = 624 + sk::con::Console::kPathShift;
     explicit VaneConsole (VaneProcessor& p);
 
     void tick() override;
@@ -18,7 +17,7 @@ public:
 
 private:
     class Hit;                                                  // the mouse over the room screen
-    void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawRoom (juce::Graphics& g, juce::Rectangle<float> r, bool compact = false);
     void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
     void drawCutoffs (juce::Graphics& g, juce::Rectangle<float> r);
@@ -31,22 +30,21 @@ private:
     void drawWall (juce::Graphics& g, juce::Rectangle<float> r);
     void drawFlyGraph (juce::Graphics& g, juce::Rectangle<float> r);
     void drawSpeakers (juce::Graphics& g, juce::Rectangle<float> r);
-    std::vector<sk::path::Block> pathBlocks() const;
     sk::game::MeterState meters;
     sk::game::Touch roomTouch;
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
     std::vector<std::pair<sk::con::Key*, int>> cycles;
-    juce::Point<float> speakerAt (juce::Rectangle<float> r, int slot) const;
+    juce::Point<float> speakerAt (juce::Rectangle<float> r, int slot, bool compact = false) const;
     bool active (int slot) const;
 
     VaneProcessor& typed;
     vne::Dsp::View view {};
     bool haveView = false;
-    bool compactRoom = false;                                   // the room drawn small as the shared graph
     sk::con::Screen* roomScreen = nullptr;
     sk::con::Screen* statusScreen = nullptr;
     sk::con::Screen* hexScreen = nullptr;
     std::unique_ptr<juce::Component> hit;
+    std::vector<std::unique_ptr<juce::Component>> extraHits;       // the same mouse over the small room above EXTRAS, EXPORT and GAME
     sk::rite::SoundBox<VaneProcessor> sound;
     sk::rite::TakeSet<VaneProcessor> set;
     sk::rite::DragSet chip;

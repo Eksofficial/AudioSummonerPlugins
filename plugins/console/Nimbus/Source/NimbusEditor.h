@@ -9,17 +9,16 @@
 class NimbusConsole : public sk::con::Console
 {
 public:
-    static constexpr int kW = 900, kH = 720 + sk::con::Console::kPathShift;
+    static constexpr int kW = 900, kH = 720;
     explicit NimbusConsole (NimbusProcessor& p);
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
 
 private:
     class Hit;
-    void drawMain (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawMain (juce::Graphics& g, juce::Rectangle<float> r, bool compact = false);
     void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
-    std::vector<sk::path::Block> pathBlocks() const;
     void drawReverb (juce::Graphics& g, juce::Rectangle<float> r);
     // page 2
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
@@ -34,11 +33,8 @@ private:
     sk::game::MeterState meters;
     std::vector<float> trCharge, trLevel, trOver;
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);              // a key showing a choice; a click goes to the next one
-    static juce::Rectangle<float> areaOf (juce::Rectangle<float> r)
-    {
-        if (r.getHeight() < 140.0f) return { r.getX() + 14.0f, r.getY() + 28.0f, r.getWidth() - 28.0f, r.getHeight() - 28.0f - 18.0f };      // the compact shared graph
-        return { r.getX() + 14.0f, r.getY() + 40.0f, r.getWidth() - 28.0f, r.getHeight() - 40.0f - 30.0f };
-    }
+    static juce::Rectangle<float> areaOf (juce::Rectangle<float> r) { return { r.getX() + 14.0f, r.getY() + 40.0f, r.getWidth() - 28.0f, r.getHeight() - 40.0f - 30.0f }; }
+    static juce::Rectangle<float> areaC (juce::Rectangle<float> r) { return { r.getX() + 14.0f, r.getY() + 26.0f, r.getWidth() - 28.0f, r.getHeight() - 26.0f - 18.0f }; }     // the small copy above EXTRAS and GAME
     int mode() const;
 
     NimbusProcessor& typed;
@@ -50,5 +46,6 @@ private:
     sk::con::Screen* revScreen = nullptr;
     std::vector<std::pair<sk::con::Key*, int>> cycles;
     std::unique_ptr<juce::Component> hit;
+    std::vector<std::unique_ptr<juce::Component>> extraHits;
     friend class Hit;
 };

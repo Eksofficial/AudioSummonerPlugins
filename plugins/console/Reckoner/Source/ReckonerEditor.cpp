@@ -101,7 +101,8 @@ void ReckonerConsole::selectNode (int k)
 void ReckonerConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> scr)
 {
     const auto lit = dark ? sk::slate::emberHi : kLit;
-    const auto r = scr.withTrimmedTop (24.0f).withTrimmedBottom (34.0f).reduced (14.0f, 0.0f);
+    const bool small = scr.getHeight() < 140.0f;                                      // the compact graph above the EXTRAS page
+    const auto r = scr.withTrimmedTop (small ? 8.0f : 24.0f).withTrimmedBottom (small ? 20.0f : 34.0f).reduced (14.0f, 0.0f);
     // the grid, as Matterize draws it: faint lines at the frequencies and four across, the numbers under the plot
     for (double f : { 30.0, 50.0, 100.0, 200.0, 300.0, 500.0, 1000.0, 2000.0, 3000.0, 5000.0, 10000.0 })
     {
@@ -207,6 +208,7 @@ void ReckonerConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> sc
             g.setColour (tc.withAlpha (working ? 0.85f : 0.22f)); g.strokePath (hill, juce::PathStrokeType (working ? 1.4f : 1.0f));
         }
     // Carve: what it is doing, in the strip above the plot
+    if (! small)
     {
         juce::String a, b; bool on = false; carveStatus (a, b, on);
         if (typed.getParam (pCarveMode) > 0.5f) { g.setFont (mono (9.0f)); g.setColour (on ? lit : kTextDim); g.drawText (">> CARVE  " + a, scr.withHeight (22.0f).reduced (12.0f, 0.0f).withTrimmedRight (140.0f), juce::Justification::centredLeft, false); }
@@ -239,6 +241,7 @@ void ReckonerConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> sc
         if (on) { const float x = xOf (r, f); g.setColour (kTextDim.withAlpha (0.7f)); for (float y = r.getY(); y < r.getBottom(); y += 6.0f) g.fillRect (x, y, 1.0f, 3.0f); }
     }
     // the node's numbers, or the word the prompt is typing
+    if (small) { if (dark) sk::slate::cracks (g, scr); return; }
     g.setFont (mono (9.0f)); g.setColour (kTextDim);
     juce::String info;
     if (sel >= kNodes)
@@ -258,16 +261,17 @@ void ReckonerConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> sc
     if (dark) sk::slate::cracks (g, scr);
 }
 
-// the bands on a frequency axis: where the crossovers are, what each band takes off (the shared graph of the BANDS page)
+// the bands on a frequency axis: where the crossovers are, what each band takes off (the compact graph above the BANDS page)
 void ReckonerConsole::drawBands (juce::Graphics& g, juce::Rectangle<float> r)
 {
         const auto lit = dark ? sk::slate::emberHi : kLit;
         const int nb = juce::jmax (1, haveView ? view.mbBands : (juce::roundToInt (typed.getParam (pMbMode)) == 1 ? 3 : juce::roundToInt (typed.getParam (pMbMode)) == 2 ? 4 : 1));
         const double xf[3] = { (double) typed.getParam (pMbX0), (double) juce::jmax (typed.getParam (pMbX0) * 1.25f, typed.getParam (pMbX1)), 0.0 };
         const double x3 = juce::jmax (xf[1] * 1.25, (double) typed.getParam (pMbX2));
-        const auto in = r.reduced (14.0f, 26.0f);
+        const bool small = r.getHeight() < 140.0f;
+        const auto in = r.reduced (14.0f, small ? 24.0f : 26.0f).withTrimmedBottom (small ? 2.0f : 0.0f);
         auto fx = [&] (double f) { return in.getX() + in.getWidth() * (float) (std::log (juce::jlimit (20.0, 20000.0, f) / 20.0) / std::log (1000.0)); };
-        g.setColour (kText); g.setFont (mono (11.0f)); g.drawText (">> BANDS . CROSSOVERS AND WHAT EACH TAKES OFF" + juce::String (typed.getParam (pMbMode) > 0.5f ? "" : "  (1 BAND: THE SINGLE COMPRESSOR IS ON)"), r.withHeight (22.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+        g.setColour (kText); g.setFont (mono (small ? 9.5f : 11.0f)); g.drawText (juce::String (small ? ">> BANDS . WHAT EACH TAKES OFF" : ">> BANDS . CROSSOVERS AND WHAT EACH TAKES OFF") + (typed.getParam (pMbMode) > 0.5f ? "" : "  (1 BAND: THE SINGLE COMPRESSOR IS ON)"), r.withHeight (22.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
         for (double f : { 100.0, 1000.0, 10000.0 }) { g.setColour (kTextDim.withAlpha (0.25f)); g.drawVerticalLine ((int) fx (f), in.getY(), in.getBottom()); g.setFont (mono (8.5f)); g.drawText (f >= 1000.0 ? juce::String ((int) (f / 1000.0)) + "k" : juce::String ((int) f), juce::Rectangle<float> (fx (f) + 2.0f, in.getBottom() - 12.0f, 40.0f, 12.0f), juce::Justification::centredLeft, false); }
         if (nb < 2) return;
         double edge[5] = { 20.0, xf[0], xf[1], x3, 20000.0 };
@@ -572,125 +576,73 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     selectNode (sel);
 
     //==========================================================================
-    // PAGE 2: the channels of a surround track, the detector, Carve in detail, the analyzer, the dynamic nodes
+    // PAGE 2 (EXTRAS) and PAGE 3 (BANDS): a compact graph stays visible above the settings
     thirdPageKey ("BANDS", "The multiband compressor: 3 or 4 bands, each with its own threshold, ratio, attack, release and gain.");
     beginPage (1);
-    panel ({ 20, 64, 500, 200 }); panel ({ 528, 64, 352, 200 }); panel ({ 20, 274, 500, 200 }); panel ({ 528, 274, 352, 200 }); panel ({ 20, 484, 860, 202 });
-    label ("THE CHANNELS", { 34, 69, 260, 14 }); label ("THE DETECTOR", { 542, 69, 260, 14 }); label ("CARVE", { 34, 279, 200, 14 }); label ("THE ANALYZER", { 542, 279, 200, 14 }); label ("THE DYNAMIC NODES", { 34, 489, 300, 14 });
+    panel ({ 20, 64, 860, 126 });
+    screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); });
+    panel ({ 20, 198, 500, 150 }); panel ({ 528, 198, 352, 150 }); panel ({ 20, 356, 500, 156 }); panel ({ 528, 356, 352, 156 }); panel ({ 20, 520, 860, 170 });
+    label ("THE CHANNELS", { 34, 203, 260, 14 }); label ("THE DETECTOR", { 542, 203, 260, 14 }); label ("CARVE: MORE (MODE, CHANNEL AND DEPTH ARE ON THE MAIN PAGE)", { 34, 361, 480, 14 }); label ("THE ANALYZER", { 542, 361, 200, 14 }); label ("THE DYNAMIC NODES", { 34, 525, 300, 14 });
     {
         static const char* nm[kPairs] = { "L R", "C", "LFE", "Ls Rs", "Lsr Rsr" };
         for (int i = 0; i < kPairs; ++i)
         {
             const int x = 30 + i * 98;
-            label (nm[i], { (float) x, 88.0f, 90.0f, 12.0f }, true, juce::Justification::centred);
-            toggleKey (pChOn0 + i, "ON", { x, 102, 90, 24 }, 10.0f); toggleKey (pChLink0 + i, "LINK", { x, 128, 90, 24 }, 10.0f);
-            dial (pChTrim0 + i, "Trim", { x + 6, 156, 78, 58 });
-            cycleKey (pChMode0 + i, { x, 218, 90, 24 });
+            label (nm[i], { (float) x, 220.0f, 90.0f, 12.0f }, true, juce::Justification::centred);
+            toggleKey (pChOn0 + i, "ON", { x, 234, 40, 24 }, 10.0f); toggleKey (pChLink0 + i, "LINK", { x + 42, 234, 48, 24 }, 9.0f);
+            dial (pChTrim0 + i, "Trim", { x + 6, 260, 78, 58 });
+            cycleKey (pChMode0 + i, { x, 320, 90, 24 });
         }
     }
-    cycleKey (pDetMode, { 536, 92, 140, 26 }); toggleKey (pListen, "LISTEN TO IT", { 684, 92, 188, 26 }, 10.0f);
-    dial (pTilt, "Tilt", { 536, 130, 100, 94 }); dial (pScHP, "High-pass", { 640, 130, 100, 94 });
-    {
-        auto* n = screen ({ 744, 130, 128, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("What the compressor listens to: Peak or RMS, a high-pass and a tilt (positive hears the highs louder). LISTEN plays it.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 9); }); (void) n;
-    }
-    // carve
-    cycleKey (pCarveMode, { 28, 298, 92, 24 }); cycleKey (pCarveSlot, { 124, 298, 56, 24 }); dial (pCarveDepth, "Depth", { 184, 292, 76, 56 });
-    label ("ALSO MAKE ROOM FOR", { 28.0f, 366.0f, 90.0f, 24.0f }, true);
-    cycleKey (pCv2Slot, { 124, 364, 56, 24 }); dial (pCv2Depth, "Depth", { 184, 350, 76, 56 });
-    cycleKey (pCv3Slot, { 124, 424, 56, 24 }); dial (pCv3Depth, "Depth", { 184, 410, 76, 56 });
-    dial (pCvAtk, "Attack", { 270, 292, 76, 62 }); dial (pCvRel, "Release", { 350, 292, 76, 62 }); dial (pCvWidth, "Q", { 430, 292, 76, 62 });
-    cycleKey (pCvRange, { 270, 362, 236, 26 });
-    {
-        auto* n = screen ({ 270, 394, 242, 72 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Receive ducks the bands other instances use. Range keeps it to the lows, mids or highs; a second or third channel can be added.", r.reduced (8.0f, 5.0f).toNearestInt(), juce::Justification::topLeft, 5); }); (void) n;
-    }
+    cycleKey (pDetMode, { 536, 224, 140, 26 }); toggleKey (pListen, "LISTEN TO IT", { 684, 224, 188, 26 }, 10.0f);
+    dial (pTilt, "Tilt", { 536, 254, 100, 90 });
+    // carve: the second and third channel to make room for, how fast it works (the mode, channel and depth are on the main page)
+    label ("ALSO MAKE ROOM FOR", { 28.0f, 382.0f, 92.0f, 24.0f }, true);
+    cycleKey (pCv2Slot, { 124, 382, 56, 24 }); dial (pCv2Depth, "Depth", { 184, 376, 76, 62 });
+    cycleKey (pCv3Slot, { 280, 382, 56, 24 }); dial (pCv3Depth, "Depth", { 340, 376, 76, 62 });
+    dial (pCvAtk, "Attack", { 28, 444, 76, 62 }); dial (pCvRel, "Release", { 108, 444, 76, 62 }); dial (pCvWidth, "Q", { 188, 444, 76, 62 });
+    cycleKey (pCvRange, { 280, 454, 232, 26 });
     // analyzer
     {
         const char* nm[3] = { "SPEED", "RANGE", "SLOPE" }; const int ps[3] = { pAnSpeed, pAnRange, pAnSlope };
-        for (int i = 0; i < 3; ++i) { label (nm[i], { 540.0f, 304.0f + (float) i * 46.0f, 60.0f, 12.0f }, true); cycleKey (ps[i], { 610, 298 + i * 46, 262, 28 }); }
-        auto* n = screen ({ 536, 440, 336, 28 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Range and Slope change the spectrum picture only; Speed also sets how fast Carve measures.", r.reduced (8.0f, 3.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) n;
+        for (int i = 0; i < 3; ++i) { label (nm[i], { 540.0f, 388.0f + (float) i * 40.0f, 60.0f, 12.0f }, true); cycleKey (ps[i], { 610, 382 + i * 40, 262, 28 }); }
     }
     // dynamic, and Gale (from Aeolus)
-    dial (pDynAtk, "Attack", { 28, 502, 100, 84 }); dial (pDynRel, "Release", { 132, 502, 100, 84 });
-    dial (pHPRes, "HP resonance", { 676, 502, 100, 84 }); dial (pLPRes, "LP resonance", { 776, 502, 100, 84 });
-    dial (pGale, "Gale", { 250, 502, 100, 84 }); dial (pCalmAt, "Calm level", { 354, 502, 100, 84 });
-    dial (pGaleAt, "Gale level", { 458, 502, 100, 84 }); dial (pGust, "Gust", { 562, 502, 100, 84 });
-    for (int k = 0; k < kNodes; ++k) dial (pGaleG0 + k, juce::String ("Gale ") + juce::String (k + 1), { 28 + 104 * k, 592, 100, 84 });
     {
-        auto* n = screen ({ 676, 592, 196, 84 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("A Dynamic node moves when its band gets loud. Gale moves the whole EQ from its Calm curve (the main-page gains) to the six Gale gains as the sound gets loud; Gust is how slowly.\n\n5.1 / 7.1: every pair has its own EQ and compressor (THE CHANNELS).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 16); }); (void) n;
+        const int ps[8] = { pDynAtk, pDynRel, pGale, pCalmAt, pGaleAt, pGust, pHPRes, pLPRes };
+        const char* nm[8] = { "Attack", "Release", "Gale", "Calm level", "Gale level", "Gust", "HP resonance", "LP resonance" };
+        for (int i = 0; i < 8; ++i) dial (ps[i], nm[i], { 28 + 106 * i, 544, 100, 70 });
     }
+    for (int k = 0; k < kNodes; ++k) dial (pGaleG0 + k, juce::String ("Gale ") + juce::String (k + 1), { 28 + 106 * k, 616, 100, 70 });
 
     //==========================================================================
-    // PAGE 3 (opened from the extras page): the multiband compressor
+    // PAGE 3: the multiband compressor
     beginPage (2);
-    panel ({ 20, 64, 860, 128 });
-    label ("MULTIBAND COMPRESSOR", { 34, 69, 300, 14 });
-    cycleKey (pMbMode, { 34, 92, 150, 40 }); cycleKey (pMbSolo, { 34, 140, 150, 40 });
-    dial (pMbX0, "Cross 1", { 200, 90, 100, 90 }); dial (pMbX1, "Cross 2", { 304, 90, 100, 90 }); dial (pMbX2, "Cross 3", { 408, 90, 100, 90 });
-    screen ({ 520, 86, 352, 96 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-    {
-        g.setColour (kTextDim); g.setFont (mono (8.5f));
-        g.drawFittedText ("3 or 4 bands, each with its own compressor. The Threshold dial on the main page moves every band's threshold together (up or down from where it is set here); Knee, Character, Mix, Makeup and Auto work on the whole. In 1 Band mode none of this is used. Solo plays one band to set it by ear. The compressor must be ON (COMP ON, main page).",
-                          r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 7);
-    });
+    panel ({ 20, 64, 860, 126 });
+    screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawBands (g, r); });
+    panel ({ 20, 198, 860, 116 });
+    label ("MULTIBAND COMPRESSOR", { 34, 203, 300, 14 });
+    cycleKey (pMbMode, { 34, 224, 200, 30 }); cycleKey (pMbSolo, { 34, 262, 200, 30 });
+    dial (pMbX0, "Cross 1", { 260, 218, 100, 90 }); dial (pMbX1, "Cross 2", { 364, 218, 100, 90 }); dial (pMbX2, "Cross 3", { 468, 218, 100, 90 });
     for (int b = 0; b < 4; ++b)
     {
         const int x = 20 + b * 217;
-        panel ({ (float) x, 200.0f, 208.0f, 504.0f });
-        label ((juce::String ("BAND ") + juce::String (b + 1) + (b == 3 ? "  (4 BANDS ONLY)" : "")), { (float) x + 14.0f, 205.0f, 190.0f, 14.0f });
-        dial (pMbB (b, 0), "Threshold", { x + 2, 224, 100, 98 }); dial (pMbB (b, 1), "Ratio", { x + 106, 224, 100, 98 });
-        dial (pMbB (b, 2), "Attack", { x + 2, 326, 100, 98 }); dial (pMbB (b, 3), "Release", { x + 106, 326, 100, 98 });
-        dial (pMbB (b, 4), "Gain", { x + 54, 428, 100, 98 });
-        screen ({ x + 6, 534, 196, 164 }, [this, b] (juce::Graphics& g, juce::Rectangle<float> r)
+        panel ({ (float) x, 322.0f, 208.0f, 318.0f });
+        label ((juce::String ("BAND ") + juce::String (b + 1) + (b == 3 ? "  (4 BANDS ONLY)" : "")), { (float) x + 14.0f, 327.0f, 190.0f, 14.0f });
+        dial (pMbB (b, 0), "Threshold", { x + 2, 346, 100, 94 }); dial (pMbB (b, 1), "Ratio", { x + 106, 346, 100, 94 });
+        dial (pMbB (b, 2), "Attack", { x + 2, 442, 100, 94 }); dial (pMbB (b, 3), "Release", { x + 106, 442, 100, 94 });
+        dial (pMbB (b, 4), "Gain", { x + 2, 538, 100, 94 });
+        screen ({ x + 110, 552, 90, 66 }, [this, b] (juce::Graphics& g, juce::Rectangle<float> r)
         {
             const bool live = haveView && view.mbBands > b;
-            const float gr = live ? view.mbGr[(size_t) b] : 0.0f, lv = live ? view.mbLevel[(size_t) b] : -120.0f;
-            const auto lit = dark ? sk::slate::emberHi : kLit;
-            g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText ("BAND LEVEL", r.withHeight (14.0f).reduced (6.0f, 0.0f), juce::Justification::centredLeft, false);
-            g.setColour (kText); g.setFont (mono (12.0f)); g.drawText (live ? juce::String (lv, 1) + " dB" : juce::String ("--"), r.withTrimmedTop (14.0f).withHeight (20.0f).reduced (6.0f, 0.0f), juce::Justification::centredLeft, false);
-            const auto lb = juce::Rectangle<float> (r.getX() + 6.0f, r.getY() + 38.0f, r.getWidth() - 12.0f, 8.0f);
-            g.setColour (kTextDim.withAlpha (0.25f)); g.fillRoundedRectangle (lb, 3.0f);
-            g.setColour (lit.withAlpha (0.55f)); g.fillRoundedRectangle (lb.withWidth (lb.getWidth() * juce::jlimit (0.0f, 1.0f, (lv + 60.0f) / 60.0f)), 3.0f);
-            g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText ("TAKES OFF", r.withTrimmedTop (62.0f).withHeight (14.0f).reduced (6.0f, 0.0f), juce::Justification::centredLeft, false);
-            g.setColour (kText); g.setFont (mono (16.0f)); g.drawText (live ? juce::String (gr, 1) + " dB" : juce::String ("--"), r.withTrimmedTop (78.0f).withHeight (26.0f).reduced (6.0f, 0.0f), juce::Justification::centredLeft, false);
-            const auto gb = juce::Rectangle<float> (r.getX() + 6.0f, r.getY() + 110.0f, r.getWidth() - 12.0f, 10.0f);
-            g.setColour (kTextDim.withAlpha (0.25f)); g.fillRoundedRectangle (gb, 3.0f);
-            g.setColour (lit.withAlpha (0.95f)); g.fillRoundedRectangle (gb.withWidth (gb.getWidth() * juce::jlimit (0.0f, 1.0f, gr / 18.0f)), 3.0f);
-            g.setColour (kTextDim); g.setFont (mono (7.5f)); g.drawText ("0", r.withTrimmedTop (124.0f).withHeight (12.0f).reduced (6.0f, 0.0f), juce::Justification::centredLeft, false); g.drawText ("18 dB", r.withTrimmedTop (124.0f).withHeight (12.0f).reduced (6.0f, 0.0f), juce::Justification::centredRight, false);
+            const float gr = live ? view.mbGr[(size_t) b] : 0.0f;
+            g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText ("TAKES OFF", r.withHeight (14.0f).reduced (4.0f, 0.0f), juce::Justification::centredLeft, false);
+            g.setColour (kText); g.setFont (mono (13.0f)); g.drawText (live ? juce::String (gr, 1) + " dB" : juce::String ("--"), r.withTrimmedTop (14.0f).withHeight (22.0f).reduced (4.0f, 0.0f), juce::Justification::centredLeft, false);
+            const auto bar = juce::Rectangle<float> (r.getX() + 5.0f, r.getBottom() - 16.0f, r.getWidth() - 10.0f, 7.0f);
+            g.setColour (kTextDim.withAlpha (0.25f)); g.fillRoundedRectangle (bar, 3.0f);
+            g.setColour ((dark ? sk::slate::emberHi : kLit).withAlpha (0.95f)); g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * juce::jlimit (0.0f, 1.0f, gr / 18.0f)), 3.0f);
         });
     }
+
     beginPage (0);
-
-    // ---- the path strip above every page; the spectrum with the EQ curve is the shared graph (the bands picture on BANDS) (the compressor's curve stays on the main page)
-    PathSetup ps;
-    ps.splitY = 205; ps.stretch = { specScreen, compScreen, specHit.get() };
-    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); };
-    ps.thirdLegend = "B BANDS"; ps.thirdLetters = "MEB";
-    ps.pageDraw = [this] (int pg, juce::Graphics& g, juce::Rectangle<float> r) { if (pg != 2) return false; drawBands (g, r); return true; };
-    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
-    ps.blocks = [this] { return pathBlocks(); };
-    pathStrip (std::move (ps));
-}
-
-// one line a block: name, two short values, on / off, the pages its controls are on (the third page, BANDS, takes the game bit)
-std::vector<sk::path::Block> ReckonerConsole::pathBlocks() const
-{
-    using namespace sk::path;
-    auto P = [this] (int i) { return typed.getParam (i); };
-    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
-    auto hz = [] (float v) { return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + "K" : juce::String (juce::roundToInt (v)); };
-    const int od = juce::jlimit (0, 1, juce::roundToInt (P (pOrder))), em = juce::jlimit (0, 2, juce::roundToInt (P (pEqMode))), cm = juce::jlimit (0, 2, juce::roundToInt (P (pCarveMode)));
-    const int mb = juce::jlimit (0, 2, juce::roundToInt (P (pMbMode))), fm = juce::jlimit (0, 1, juce::roundToInt (P (pFixMode))), dm = juce::jlimit (0, 1, juce::roundToInt (P (pDetMode)));
-    int pairs = 0; for (int i = 0; i < kPairs; ++i) if (P (pChOn0 + i) > 0.5f) ++pairs;
-    return {
-        { "IN", "", "", true, 0, true },
-        { "FILTER", "HP " + hz (P (pHP)), "LP " + hz (P (pLP)), P (pHP) > 20.5f || P (pLP) < 19999.0f, pageMain | pageExtras },       // HP / LP (main); their resonance (extras)
-        { "EQ", juce::String (rkn::kOrderNames[od]).toUpperCase().removeCharacters (" "), juce::String (rkn::kModeNames[em]).toUpperCase(), true, pageMain | pageExtras },
-        { "COMP", "THR " + juce::String (P (pCompThresh), 0), juce::String (P (pRatio), 1) + ":1", P (pCompOn) > 0.5f, pageMain | pageExtras },
-        { "BANDS", juce::String (rkn::kMbModeNames[mb]).toUpperCase(), juce::String (rkn::kMbSoloNames[juce::jlimit (0, 4, juce::roundToInt (P (pMbSolo)))]).toUpperCase(), mb > 0, pageGame },
-        { "CARVE", juce::String (rkn::kCarveNames[cm]).toUpperCase(), "DEPTH " + pct (P (pCarveDepth)), cm != 0, pageMain | pageExtras },
-        { "CHANNELS", juce::String (pairs) + " ON", "DET " + juce::String (rkn::kDetNames[dm]).toUpperCase(), true, pageExtras },
-        { "GALE", pct (P (pGale)), "GUST " + juce::String (P (pGust), 1) + " S", P (pGale) > 0.5f, pageExtras },
-        { "FIX", juce::String (rkn::kFixModeNames[fm]).toUpperCase(), "DYN " + pct (P (pFixFollow)), P (pFixOn) > 0.5f, pageMain },
-        { "OUT", P (pAuto) > 0.5f ? juce::String ("AUTO") : (P (pMakeup) > 0.0f ? "+" : "") + juce::String (P (pMakeup), 1) + " DB", juce::String (P (pOutput), 1) + " DB", true, pageMain },
-    };
 }

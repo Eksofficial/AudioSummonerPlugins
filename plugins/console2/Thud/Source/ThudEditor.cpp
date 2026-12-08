@@ -230,8 +230,8 @@ void ThudConsole::tick()
 ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end designer . tuned thump", kW, kH), typed (p)
 {
     panel ({ 20, 64, 860, 170 });
-    auto* topA = screen ({ 28, 72, 416, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r, false); });
-    auto* topB = screen ({ 456, 72, 416, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPreview (g, r, false); });
+    screen ({ 28, 72, 416, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r, false); });
+    screen ({ 456, 72, 416, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPreview (g, r, false); });
     panel ({ 20, 242, 860, 280 }); panel ({ 20, 530, 860, 112 });
 
     label ("DETECT AND TUNE", { 34, 247, 300, 14 });
@@ -245,68 +245,37 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end desig
     screen ({ 28, 536, 844, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawState (g, r); });
 
     //==========================================================================
+    // PAGE 2 (EXTRAS) and PAGE 3 (GAME): the detector and the next thump stay visible above the settings
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
+    auto topGraph = [this]
+    {
+        panel ({ 20, 64, 860, 126 });
+        screen ({ 28, 72, 416, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r, false); });
+        screen ({ 456, 72, 416, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPreview (g, r, false); });
+    };
     beginPage (1);
-    panel ({ 20, 64, 860, 132 }); panel ({ 20, 204, 860, 132 }); panel ({ 20, 344, 860, 132 });
-    label ("DETECTOR, TIMING AND KEY", { 34, 69, 400, 14 }); label ("THE SHAPES", { 34, 209, 300, 14 }); label ("COLOUR AND ROUTING", { 34, 349, 300, 14 });
-    dial (pHpf, "Det High-pass", { 28, 88, 100, 104 }); dial (pLpf, "Det Low-pass", { 128, 88, 100, 104 }); dial (pLook, "Look-ahead", { 228, 88, 100, 104 });
-    dial (pPreroll, "Pre-roll", { 328, 88, 100, 104 }); dial (pLock, "Low-End Lock", { 428, 88, 100, 104 }); dial (pSnap, "Snap to Key", { 528, 88, 100, 104 }); dial (pFine, "Fine", { 628, 88, 92, 104 });
-    cycleKey (pRoot, { 734, 100, 138, 34 }); cycleKey (pScale, { 734, 146, 138, 34 });
-    dial (pPWidth, "Pulse Width", { 28, 228, 100, 104 }); dial (pPwmRate, "PWM Rate", { 128, 228, 100, 104 }); dial (pPwmDepth, "PWM Depth", { 228, 228, 100, 104 });
-    dial (pDetune, "Detune", { 328, 228, 100, 104 }); dial (pSawSpread, "Saw Spread", { 428, 228, 100, 104 }); dial (pSmall, "Small Speaker", { 528, 228, 100, 104 }); dial (pClick, "Click", { 628, 228, 92, 104 });
-    dial (pAir, "Air", { 28, 368, 100, 104 }); dial (pHuman, "Humanize", { 128, 368, 100, 104 }); dial (pSeed, "Seed", { 228, 368, 100, 104 }); dial (pLfeSend, "LFE Send", { 328, 368, 100, 104 });
-    toggleKey (pAlign, "PHASE ALIGN", { 450, 372, 200, 34 }, 10.5f);
-    cycleKey (pRoute, { 450, 420, 200, 34 }); cycleKey (pListen, { 664, 420, 208, 34 });
-    screen ({ 664, 364, 208, 48 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Listen: Thump Only plays just the made tone; Detector clicks each hit.", r.reduced (6.0f, 3.0f).toNearestInt(), juce::Justification::topLeft, 4); });
-    panel ({ 20, 484, 860, 148 }); label ("HOW THE LOW END STAYS LOW", { 34, 489, 400, 14 });
-    screen ({ 28, 506, 844, 120 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (10.0f));
-      g.drawFittedText ("Low-End Lock keeps every shape below that many times its pitch.\n\nClick and Air are the only things above the low end, and both start off.\n\n"
-                        "Phase Align nudges the thump so it adds to the sound's own low note instead of cancelling it.\n\n"
-                        "Route LFE Only sends the thump to the LFE alone on a 5.1 / 7.1 track.", r.reduced (10.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 12); });
+    topGraph();
+    panel ({ 20, 198, 860, 140 }); panel ({ 20, 346, 860, 140 }); panel ({ 20, 494, 860, 140 });
+    label ("DETECTOR, TIMING AND KEY", { 34, 203, 400, 14 }); label ("THE SHAPES", { 34, 351, 300, 14 }); label ("COLOUR AND ROUTING", { 34, 499, 300, 14 });
+    dial (pHpf, "Det High-pass", { 28, 222, 100, 104 }); dial (pLpf, "Det Low-pass", { 128, 222, 100, 104 }); dial (pLook, "Look-ahead", { 228, 222, 100, 104 });
+    dial (pPreroll, "Pre-roll", { 328, 222, 100, 104 }); dial (pLock, "Low-End Lock", { 428, 222, 100, 104 }); dial (pSnap, "Snap to Key", { 528, 222, 100, 104 }); dial (pFine, "Fine", { 628, 222, 92, 104 });
+    cycleKey (pRoot, { 734, 234, 138, 34 }); cycleKey (pScale, { 734, 280, 138, 34 });
+    dial (pPWidth, "Pulse Width", { 28, 370, 100, 104 }); dial (pPwmRate, "PWM Rate", { 128, 370, 100, 104 }); dial (pPwmDepth, "PWM Depth", { 228, 370, 100, 104 });
+    dial (pDetune, "Detune", { 328, 370, 100, 104 }); dial (pSawSpread, "Saw Spread", { 428, 370, 100, 104 }); dial (pSmall, "Small Speaker", { 528, 370, 100, 104 }); dial (pClick, "Click", { 628, 370, 92, 104 });
+    dial (pAir, "Air", { 28, 518, 100, 104 }); dial (pHuman, "Humanize", { 128, 518, 100, 104 }); dial (pSeed, "Seed", { 228, 518, 100, 104 }); dial (pLfeSend, "LFE Send", { 328, 518, 100, 104 });
+    toggleKey (pAlign, "PHASE ALIGN", { 450, 524, 200, 34 }, 10.5f);
+    cycleKey (pRoute, { 450, 574, 200, 34 }); cycleKey (pListen, { 664, 574, 208, 34 });
 
     //==========================================================================
     // PAGE 3: GAME
     beginPage (2);
-    panel ({ 20, 64, 560, 276 }); panel ({ 588, 64, 292, 276 }); panel ({ 20, 348, 560, 284 }); panel ({ 588, 348, 292, 284 });
-    label ("DISTANCE", { 34, 69, 200, 14 }); label ("HITS", { 602, 69, 200, 14 }); label ("COMBO", { 34, 353, 300, 14 }); label ("OUTPUT", { 602, 353, 200, 14 });
-    dial (pDistance, "Distance", { 60, 130, 140, 140 }); dial (pSwell, "Swell", { 230, 130, 140, 140 });
-    key ("FIRE", { 400, 120, 164, 30 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFire); }, "Fire one thump now at Level.");
-    key ("FIRE HARD", { 400, 170, 164, 30 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFireStrong); }, "Fire one at full strength.");
-    key ("WHOOSH TEST", { 400, 220, 164, 30 }, 10.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdWhoosh); }, "Play a built-in rising whoosh through the detector: watch Swell follow it. In Hit mode it also tests the impact at its end.");
-    screen ({ 596, 88, 276, 244 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPad (g, r); });
-    screen ({ 28, 372, 544, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCombo (g, r); });
-    screen ({ 596, 372, 276, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    topGraph();
+    panel ({ 20, 198, 560, 140 }); panel ({ 588, 198, 292, 226 }); panel ({ 20, 346, 560, 296 }); panel ({ 588, 432, 292, 210 });
+    label ("DISTANCE AND SWELL", { 34, 203, 260, 14 }); label ("HITS", { 602, 203, 200, 14 }); label ("COMBO", { 34, 351, 300, 14 }); label ("OUTPUT", { 602, 437, 200, 14 });
+    dial (pDistance, "Distance", { 40, 222, 120, 110 }); dial (pSwell, "Swell", { 180, 222, 120, 110 });
+    key ("WHOOSH TEST", { 340, 250, 224, 40 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdWhoosh); }, "Play a built-in rising whoosh through the detector: watch Swell follow it. In Hit mode it also tests the impact at its end.");
+    screen ({ 596, 220, 276, 198 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPad (g, r); });
+    screen ({ 28, 372, 544, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCombo (g, r); });
+    screen ({ 596, 456, 276, 180 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
-
-    // ---- the path strip above every page; the detector and the thump preview are the shared graph
-    PathSetup ps;
-    ps.splitY = 235; ps.stretch = { topA, topB };
-    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r.withWidth (r.getWidth() * 0.5f - 4.0f), false); drawPreview (g, r.withTrimmedLeft (r.getWidth() * 0.5f + 4.0f), false); };
-    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
-    ps.blocks = [this] { return pathBlocks(); };
-    pathStrip (std::move (ps));
 }
-
-// one line a block: name, two short values, on / off, the pages its controls are on (the table the path strip reads)
-std::vector<sk::path::Block> ThudConsole::pathBlocks() const
-{
-    using namespace sk::path;
-    auto P = [this] (int i) { return typed.getParam (i); };
-    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
-    const int mode = juce::roundToInt (P (pMode)), shape = juce::roundToInt (P (pShape)), route = juce::roundToInt (P (pRoute));
-    return {
-        { "IN", "", "", true, 0, true },
-        { "DETECT", "SENS " + pct (P (pSens)), "RT " + juce::String (juce::roundToInt (P (pRetrig))) + "MS", mode != 1, pageMain | pageExtras },
-        { "THUMP", juce::String (P (pPitch), 0) + " HZ", "DROP " + juce::String (P (pDrop), 0), true, pageMain | pageExtras },
-        { "SHAPE", juce::String (kShapeNames[juce::jlimit (0, 4, shape)]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), "ATT " + juce::String (juce::roundToInt (P (pAttack))) + "MS", true, pageMain | pageExtras },
-        { "SWELL", juce::String (kModeNames[juce::jlimit (0, 2, mode)]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), P (pSwell) > 0.5f ? pct (P (pSwell)) : juce::String(), mode >= 1, pageMain | pageGame },
-        { "ROOM", P (pRoom) > 0.1f ? juce::String (P (pRoom), 1) + " DB" : juce::String ("OFF"), "", P (pRoom) > 0.1f, pageMain },
-        { "COLOUR", "CLK " + pct (P (pClick)), "AIR " + pct (P (pAir)), P (pClick) > 0.5f || P (pAir) > 0.5f || P (pSmall) > 0.5f, pageExtras },
-        { "ROUTE", juce::String (kRouteNames[juce::jlimit (0, 3, route)]).toUpperCase(), "LFE " + juce::String (P (pLfeSend), 0), true, pageExtras },
-        { "DIST", pct (P (pDistance)), "", P (pDistance) > 0.5f, pageGame },
-        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain },
-    };
-}
-

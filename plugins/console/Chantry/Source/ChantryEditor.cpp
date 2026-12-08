@@ -89,14 +89,14 @@ int ChantryConsole::region() const
 }
 
 //==============================================================================
-void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
+void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r, bool compact)
 {
     const float dens = haveView ? view.density : typed.getParam (pDensity);
     g.setColour (kText); g.setFont (mono (11.0f));
     g.drawText (">> DENSITY . " + juce::String (kRegionNames[region()]).toUpperCase(), r.withHeight (26.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
     const auto lit = dark ? sk::slate::emberHi : kLit;
     // the axis: five stops, a filled run up to the bead
-    const auto st = stripOf (r); const float y = st.getCentreY();
+    const auto st = compact ? stripC (r) : stripOf (r); const float y = st.getCentreY();
     g.setColour (kTextDim.withAlpha (0.4f)); g.fillRoundedRectangle (st.getX(), y - 2.0f, st.getWidth(), 4.0f, 2.0f);
     const float bx = st.getX() + st.getWidth() * dens / 100.0f;
     g.setColour (lit.withAlpha (0.85f)); g.fillRoundedRectangle (st.getX(), y - 2.0f, bx - st.getX(), 4.0f, 2.0f);
@@ -115,14 +115,15 @@ void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
 
     // the lines: a thin bar for each, as long as its delay (1.5 ms to 220 ms, logarithmic), like an analyser: grey-blue, lit at the top by its level, a cap in
     // the colour of its note when it is tuned; gridlines at 3, 10, 30 and 100 ms, and an orange line at the longest line that is sounding
-    const auto area = barsOf (r);
+    const auto area = compact ? barsC (r) : barsOf (r);
+    const float labX = compact ? area.getX() - 40.0f : r.getX() + 4.0f;
     const float cw = area.getWidth() / (float) kLines;
     auto Y = [&] (float ms) { return area.getBottom() - area.getHeight() * juce::jlimit (0.0f, 1.0f, std::log (std::max (1.5f, ms) / 1.5f) / std::log (220.0f / 1.5f)); };
     g.setFont (mono (8.5f, false));
     for (float ms : { 3.0f, 10.0f, 30.0f, 100.0f })
     {
         g.setColour (kTextDim.withAlpha (0.22f)); g.fillRect (area.getX() - 6.0f, Y (ms), area.getWidth() + 12.0f, 1.0f);
-        g.setColour (kTextDim.withAlpha (0.85f)); g.drawText (juce::String ((int) ms), juce::Rectangle<float> (r.getX() + 4.0f, Y (ms) - 6.0f, 30.0f, 12.0f), juce::Justification::centredRight, false);
+        g.setColour (kTextDim.withAlpha (0.85f)); g.drawText (juce::String ((int) ms), juce::Rectangle<float> (labX, Y (ms) - 6.0f, 30.0f, 12.0f), juce::Justification::centredRight, false);
     }
     // behind the lines: the live spectrum of the wet sound, as Matterize draws it (25 Hz to 20 kHz across the screen, a bright line over a gradient)
     {
@@ -176,6 +177,7 @@ void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
         g.setFont (mono (8.5f)); g.drawText (juce::String (juce::roundToInt (longest)) + " MS", juce::Rectangle<float> (area.getRight() - 60.0f, Y (longest) - 13.0f, 66.0f, 11.0f), juce::Justification::centredRight, false);
     }
     // what rules at this end of the axis
+    if (compact) { if (dark) sk::slate::cracks (g, r); return; }
     g.setColour (kTextDim); g.setFont (mono (9.0f));
     const int rg = region();
     const juce::String info = rg == 4 ? "ROOM  DECAY " + juce::String (typed.getParam (pDecay), 1) + " S"
@@ -474,125 +476,74 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     dial (pRoot, "Root", { 596, 388, 90, 94 }); dial (pScale, "Scale", { 690, 388, 90, 94 }); dial (pTune, "Tune", { 784, 388, 90, 94 });
 
     //==========================================================================
+    // The main screen, small, at the top of EXTRAS and GAME (the bead and the bars work here too); the page's settings fill the drawer below it.
+    auto topGraph = [this, &p]
+    {
+        panel ({ 20, 64, 860, 126 });
+        screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMain (g, r, true); });
+        const auto rr = juce::Rectangle<float> (28, 72, 844, 110).reduced (1.5f);
+        const auto st = stripC (rr);
+        auto h1 = std::make_unique<Hit> (*this, p);
+        h1->setBounds (juce::Rectangle<int> ((int) st.getX() - 4, (int) st.getCentreY() - 20, (int) st.getWidth() + 8, 40)); addAndMakeVisible (*h1); reg (*h1);
+        auto h2 = std::make_unique<LineHit> (*this, p);
+        h2->setBounds (barsC (rr).toNearestInt().withTrimmedTop (-2)); addAndMakeVisible (*h2); reg (*h2);
+        extraHits.push_back (std::move (h1)); extraHits.push_back (std::move (h2));
+    };
+
     // PAGE 2: your own scale, the journey, where the lines sit, the room's tone, the loop
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
-    panel ({ 20, 64, 430, 200 }); panel ({ 458, 64, 422, 200 });
-    panel ({ 20, 274, 500, 200 }); panel ({ 528, 274, 352, 200 });
-    panel ({ 20, 484, 860, 228 });
-    label ("YOUR OWN SCALE", { 34, 69, 260, 14 });  label ("JOURNEY", { 472, 69, 200, 14 });
-    label ("WHERE THE LINES SIT", { 34, 279, 260, 14 }); label ("THE ROOM'S TONE", { 542, 279, 260, 14 });
-    label ("THE LOOP", { 34, 489, 200, 14 });
+    topGraph();
+    panel ({ 20, 198, 430, 168 }); panel ({ 458, 198, 422, 168 });
+    panel ({ 20, 374, 500, 154 }); panel ({ 528, 374, 352, 154 });
+    panel ({ 20, 536, 860, 154 });
+    label ("YOUR OWN SCALE", { 34, 203, 260, 14 });  label ("JOURNEY", { 472, 203, 200, 14 });
+    label ("WHERE THE LINES SIT", { 34, 379, 260, 14 }); label ("THE ROOM'S TONE", { 542, 379, 260, 14 });
+    label ("THE LOOP", { 34, 541, 200, 14 });
     // the scale: twelve notes (a click ticks it and switches Scale to Custom)
     {
         static const char* nn[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
         for (int i = 0; i < 12; ++i)
-            key (nn[i], { 28 + i * 34, 90, 32, 44 }, 9.5f, [this, i] { return typed.getParam (pNote0 + i) > 0.5f; },
+            key (nn[i], { 28 + i * 34, 222, 32, 40 }, 9.5f, [this, i] { return typed.getParam (pNote0 + i) > 0.5f; },
                  [this, i] { flip (typed.info (pNote0 + i).id); typed.setParamFromUi (pScale, 9.0f); }, typed.paramHelp (pNote0 + i));
     }
-    dial (pGlide, "Glide", { 28, 140, 96, 90 }); dial (pFine, "Fine tune", { 126, 140, 96, 90 }); dial (pOctSpread, "Octaves", { 224, 140, 96, 90 });
-    cycleKey (pScale, { 330, 142, 112, 26 }); cycleKey (pRoot, { 330, 172, 112, 26 }); toggleKey (pFollowRoot, "FOLLOW PITCH", { 330, 202, 112, 26 }, 9.5f);
+    dial (pGlide, "Glide", { 28, 270, 96, 90 }); dial (pFine, "Fine tune", { 126, 270, 96, 90 }); dial (pOctSpread, "Octaves", { 224, 270, 96, 90 });
+    toggleKey (pFollowRoot, "FOLLOW PITCH", { 332, 290, 112, 28 }, 9.5f);
     // the journey
-    screen ({ 466, 88, 250, 140 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawJourney (g, r); });
-    cycleKey (pJMode, { 466, 232, 250, 26 });
-    dial (pJFrom, "From", { 722, 88, 74, 86 }); dial (pJTo, "To", { 798, 88, 74, 86 }); dial (pJBars, "Time", { 722, 174, 74, 86 }); dial (pJCurve, "Curve", { 798, 174, 74, 86 });
+    screen ({ 466, 220, 170, 102 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawJourney (g, r); });
+    cycleKey (pJMode, { 466, 328, 170, 26 });
+    dial (pJFrom, "From", { 640, 220, 118, 70 }); dial (pJTo, "To", { 758, 220, 118, 70 }); dial (pJBars, "Time", { 640, 292, 118, 70 }); dial (pJCurve, "Curve", { 758, 292, 118, 70 });
     // the lines in the room
-    screen ({ 28, 298, 300, 168 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
-    cycleKey (pPlace, { 338, 302, 176, 26 });
-    dial (pRotate, "Rotate", { 338, 336, 84, 94 }); dial (pRearLvl, "Rear", { 430, 336, 84, 94 }); 
-    {
-        auto* n = screen ({ 338, 434, 176, 32 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Spread (main page) scatters the lines round this layout.", r.reduced (6.0f, 3.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) n;
-    }
+    screen ({ 28, 396, 252, 126 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
+    cycleKey (pPlace, { 288, 396, 224, 26 });
+    dial (pRotate, "Rotate", { 288, 426, 108, 96 }); dial (pRearLvl, "Rear", { 400, 426, 108, 96 });
     // the room's tone
-    dial (pRtLow, "Decay lows", { 536, 300, 108, 80 }); dial (pRtMid, "Decay mids", { 646, 300, 108, 80 }); dial (pRtHigh, "Decay highs", { 756, 300, 108, 80 });
-    dial (pEarly, "Early", { 590, 384, 108, 86 }); dial (pDiffuse, "Diffusion", { 704, 384, 108, 86 });
-    // the loop
-    dial (pLoopHp, "High-pass", { 28, 510, 100, 94 }); dial (pLoopLp, "Low-pass", { 132, 510, 100, 94 });
-    dial (pFrzIn, "Freeze in", { 280, 510, 100, 94 }); dial (pFrzOut, "Freeze out", { 384, 510, 100, 94 }); cycleKey (pFrzMode, { 280, 612, 204, 28 });
-    dial (pDuckRel, "Duck release", { 600, 510, 100, 94 });
     {
-        auto* n = screen ({ 28, 612, 204, 90 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Filters inside the loop: every pass goes through them, so the lows do not build up and the sound darkens as it rings.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); }); (void) n;
-        auto* m = screen ({ 280, 644, 204, 58 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Freeze fades in and out; Slow Decay lets it die over time.", r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) m;
-        auto* o = screen ({ 600, 612, 204, 90 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("How fast the lines come back after the sound that ducked them (Duck is on the main page).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); }); (void) o;
+        const int tp[5] = { pRtLow, pRtMid, pRtHigh, pEarly, pDiffuse };
+        const char* tn[5] = { "Decay lows", "Decay mids", "Decay highs", "Early", "Diffusion" };
+        for (int i = 0; i < 5; ++i) dial (tp[i], tn[i], { 536 + i * 67, 400, 67, 100 });
     }
+    // the loop
+    dial (pLoopHp, "High-pass", { 28, 560, 96, 94 }); dial (pLoopLp, "Low-pass", { 126, 560, 96, 94 });
+    dial (pFrzIn, "Freeze in", { 260, 560, 96, 94 }); dial (pFrzOut, "Freeze out", { 358, 560, 96, 94 }); cycleKey (pFrzMode, { 260, 658, 194, 26 });
+    dial (pDuckRel, "Duck release", { 490, 560, 96, 94 });
+    screen ({ 600, 556, 272, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("The loop filters act on every pass, so the lows do not build up and the sound darkens as it rings. Freeze fades in and out; Slow Decay lets it die over time. Duck release is how fast the lines come back after the sound that ducked them.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 9); });
 
     //==========================================================================
     // PAGE 3: GAME. The crowd and the menace
     beginPage (2);
-    panel ({ 20, 64, 560, 320 }); panel ({ 588, 64, 292, 320 }); panel ({ 20, 392, 560, 320 }); panel ({ 588, 392, 292, 320 });
-    label ("CROWD", { 34, 69, 200, 14 }); label ("MENACE", { 602, 69, 200, 14 }); label ("OVER TIME", { 34, 397, 200, 14 }); label ("OUTPUT", { 602, 397, 200, 14 });
-    screen ({ 28, 88, 544, 196 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCrowd (g, r); });
-    dial (pCrowd, "Crowd", { 28, 290, 100, 90 }); dial (pCrowdLvl, "Level", { 132, 290, 100, 90 }); dial (pCrowdScatter, "Scatter", { 236, 290, 100, 90 }); dial (pCrowdDetune, "Detune", { 340, 290, 100, 90 });
-    cycleKey (pCrowdType, { 448, 296, 124, 32 });
-    screen ({ 448, 332, 124, 48 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Whispers, Chant, Horde, Swarm.", 8.0f); });
-    screen ({ 596, 88, 276, 172 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawVoice (g, r); });
-    dial (pMenace, "Menace", { 596, 264, 130, 116 });
-    screen ({ 732, 264, 140, 116 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Menace widens the drift, darkens and roughens the voices and makes them tremble. One value for a game.", 8.0f); });
-    screen ({ 28, 416, 544, 290 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTrace (g, r); });
-    screen ({ 596, 416, 276, 290 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    topGraph();
+    panel ({ 20, 198, 560, 252 }); panel ({ 588, 198, 292, 252 }); panel ({ 20, 458, 560, 232 }); panel ({ 588, 458, 292, 232 });
+    label ("CROWD", { 34, 203, 200, 14 }); label ("MENACE", { 602, 203, 200, 14 }); label ("OVER TIME", { 34, 463, 200, 14 }); label ("OUTPUT", { 602, 463, 200, 14 });
+    screen ({ 28, 220, 544, 116 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCrowd (g, r); });
+    dial (pCrowd, "Crowd", { 28, 342, 100, 100 }); dial (pCrowdLvl, "Level", { 132, 342, 100, 100 }); dial (pCrowdScatter, "Scatter", { 236, 342, 100, 100 }); dial (pCrowdDetune, "Detune", { 340, 342, 100, 100 });
+    cycleKey (pCrowdType, { 448, 348, 124, 32 });
+    screen ({ 448, 384, 124, 58 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Whispers, Chant, Horde, Swarm.", 8.0f); });
+    screen ({ 596, 220, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawVoice (g, r); });
+    dial (pMenace, "Menace", { 596, 348, 130, 96 });
+    screen ({ 732, 348, 140, 96 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Menace widens the drift, darkens and roughens the voices and makes them tremble. One value for a game.", 8.0f); });
+    screen ({ 28, 482, 544, 202 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTrace (g, r); });
+    screen ({ 596, 482, 276, 202 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
-
-    // ---- the path strip above every page; the density axis and the lines are the shared graph (the status stays on MAIN)
-    PathSetup ps;
-    ps.splitY = 205; ps.stretch = { mainScreen, statusScreen, lineHit.get() };
-    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMini (g, r); };
-    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
-    ps.blocks = [this] { return pathBlocks(); };
-    pathStrip (std::move (ps));
-}
-
-// the main screen in a low strip: the Density axis on top, a bar for each line under it
-void ChantryConsole::drawMini (juce::Graphics& g, juce::Rectangle<float> r)
-{
-    const float dens = haveView ? view.density : typed.getParam (pDensity);
-    const auto lit = dark ? sk::slate::emberHi : kLit;
-    g.setColour (kText); g.setFont (mono (9.0f));
-    g.drawText (">> DENSITY . " + juce::String (kRegionNames[region()]).toUpperCase(), r.withHeight (20.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
-    const auto st = juce::Rectangle<float> (r.getX() + 190.0f, r.getY() + 4.0f, r.getWidth() - 204.0f, 12.0f); const float y = st.getCentreY();
-    g.setColour (kTextDim.withAlpha (0.4f)); g.fillRoundedRectangle (st.getX(), y - 2.0f, st.getWidth(), 4.0f, 2.0f);
-    const float bx = st.getX() + st.getWidth() * dens / 100.0f;
-    g.setColour (lit.withAlpha (0.85f)); g.fillRoundedRectangle (st.getX(), y - 2.0f, bx - st.getX(), 4.0f, 2.0f);
-    for (int i = 0; i < 5; ++i) { g.setColour (kTextDim.withAlpha (0.9f)); g.fillRect (st.getX() + st.getWidth() * (float) kStops[i] / 100.0f - 1.0f, y - 5.0f, 2.0f, 10.0f); }
-    g.setColour (juce::Colour (0xff0a0d0c)); g.fillEllipse (bx - 6.0f, y - 6.0f, 12.0f, 12.0f);
-    g.setColour (lit); g.fillEllipse (bx - 4.0f, y - 4.0f, 8.0f, 8.0f);
-    const auto area = r.withTrimmedTop (26.0f).withTrimmedBottom (6.0f).reduced (12.0f, 0.0f);
-    const float cw = area.getWidth() / (float) kLines;
-    auto Y = [&] (float ms) { return area.getBottom() - area.getHeight() * juce::jlimit (0.0f, 1.0f, std::log (std::max (1.5f, ms) / 1.5f) / std::log (220.0f / 1.5f)); };
-    for (float ms : { 10.0f, 100.0f }) { g.setColour (kTextDim.withAlpha (0.22f)); g.fillRect (area.getX(), Y (ms), area.getWidth(), 1.0f); }
-    for (int k = 0; k < kLines; ++k)
-    {
-        const float a = haveView ? juce::jlimit (0.0f, 1.0f, view.lines - (float) k) : (k < 3 ? 1.0f : 0.0f);
-        const float ms = haveView ? view.lengthMs[(size_t) k] : 20.0f;
-        const float top = Y (ms);
-        const int pc = haveView ? juce::roundToInt (view.note[(size_t) k]) : 12;
-        const float lv = haveView ? juce::jlimit (0.0f, 1.0f, (20.0f * std::log10 (std::max (view.level[(size_t) k], 1.0e-4f)) + 54.0f) / 54.0f) : 0.0f;
-        const float bw = std::max (3.0f, cw * 0.22f);
-        const juce::Rectangle<float> bar (area.getX() + cw * ((float) k + 0.5f) - bw * 0.5f, top, bw, area.getBottom() - top);
-        g.setColour (juce::Colour (0xff7c869b).withAlpha ((0.18f + 0.45f * lv) * a)); g.fillRect (bar);
-        g.setColour (juce::Colour (0xffc4cbda).withAlpha ((0.25f + 0.65f * lv) * a)); g.fillRect (bar.withHeight (2.0f));
-        if (pc < 12) { g.setColour (kNote[pc].withAlpha (0.95f * a)); g.fillRect (bar.withHeight (4.0f)); }
-    }
-}
-
-// one line a block: name, two short values, on / off, the pages its controls are on
-std::vector<sk::path::Block> ChantryConsole::pathBlocks() const
-{
-    using namespace sk::path;
-    auto P = [this] (int i) { return typed.getParam (i); };
-    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
-    const bool sync = P (pSync) > 0.5f;
-    const int sc = juce::jlimit (0, 9, juce::roundToInt (P (pScale))), rt = juce::jlimit (0, 11, juce::roundToInt (P (pRoot)));
-    const int pl = juce::jlimit (0, 3, juce::roundToInt (P (pPlace))), ct = juce::jlimit (0, 3, juce::roundToInt (P (pCrowdType)));
-    return {
-        { "IN", "", "", true, 0, true },
-        { "LINES", "DENS " + pct (P (pDensity)), sync ? "SZ " + juce::String (kNoteNames[juce::jlimit (0, 9, juce::roundToInt (P (pSizeNote)))]) : "SIZE " + pct (P (pSize)), true, pageMain | pageExtras },
-        { "MOD", juce::String (P (pModRate), 2) + " HZ", "DEPTH " + pct (P (pModDepth)), P (pModDepth) > 0.5f, pageMain },
-        { "TUNE", P (pTune) < 1.0f ? juce::String ("FREE") : juce::String (kRootNames[rt]) + " " + juce::String (kScaleNames[sc]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), pct (P (pTune)), P (pTune) >= 1.0f, pageMain | pageExtras },
-        { "SPACE", P (pFreeze) > 0.5f ? juce::String ("FROZEN") : "DEC " + juce::String (P (pDecay), 1) + "S", "FB " + pct (P (pFeedback)), true, pageMain | pageExtras },
-        { "PLACE", juce::String (kPlaceNames[pl]).toUpperCase(), "SPR " + pct (P (pSpread)), true, pageMain | pageExtras },
-        { "CROWD", juce::String (kCrowdNames[ct]).toUpperCase(), juce::String (juce::roundToInt (P (pCrowd))) + " VOICES", P (pCrowd) > 0.5f, pageGame },
-        { "MENACE", pct (P (pMenace)), "", P (pMenace) > 0.5f, pageGame },
-        { "WET", "PRE " + juce::String (juce::roundToInt (P (pPreDelay))) + "MS", "DUCK " + pct (P (pDuck)), true, pageMain | pageExtras },
-        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain },
-    };
 }

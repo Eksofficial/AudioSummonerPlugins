@@ -112,6 +112,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Drawer layout: Anvil 1.5.0, Reckoner 1.14.0, Thud (1.0.0, unreleased)
+
+- Anvil 1.5.0, Reckoner 1.14.0, Thud 1.0.0: back at the original window sizes (900 x 672, 900 x 720, 900 x 672) with their original MAIN (no path strip). EXTRAS and GAME (BANDS on Reckoner) show a compact graph above a drawer for the settings (Anvil: the band scope; Reckoner: the EQ spectrum on EXTRAS and the crossover / gain-reduction view on BANDS; Thud: the detector and the next thump); the in-page GAME > / < EXTRAS / MULTIBAND > keys and the explainer text are gone. Reckoner's extras no longer repeat the Carve mode / channel / depth and the detector High-pass (they stay on MAIN as Side HP). Thud's GAME page no longer repeats FIRE / FIRE HARD or the big scope and preview. Layout only; sound and sessions unchanged.
+
 ### Drawer layout: Vault 1.4.0, Fray 1.4.0
 
 - Vault 1.4.0, Fray 1.4.0: back at the original 900 x 672 window with the original MAIN (no path strip). EXTRAS and GAME show the main top graph small above a drawer for the settings; the in-page GAME > / < EXTRAS keys and duplicated explainer text are gone; the Vault scene dot and the Fray Health fader stay draggable. Engines untouched. Not heard, not built for a DAW.
