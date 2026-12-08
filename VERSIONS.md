@@ -112,6 +112,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Chantry 1.16.0, Prism 2.16.1, Temper 2.17.1
+- Chantry 1.16.0: new Send choice (Channel / Pan, default Channel): in Channel each line goes whole to one channel or speaker (L R R L pattern, lone line in both, mirrored layout without the old +0.6 rad offset, Rotate moves the sides), so the wet sound no longer leans right; Pan is the old law. Balance within 0.5 dB on every preset and Place except three tuned-comb presets (1.3 dB); sessions saved before Send load as Channel. Engine tested offline on noise (t_send.cpp, 19 checks); not heard.
+- Prism 2.16.1: default line placement mirrors left and right (one line in front, two at -30/+30, three in front plus a pair) while the angles are untouched, so line 1 no longer sits at -60 on surround / BIN and the game table's circle starts centred; 3-line stereo no longer leans left; set angles are kept. Engine tested offline; not heard.
+- Temper 2.17.1: Stream 1 Angle defaults to 0 (was -70), so stream 1 sits in the centre on 5.1 / 7.1 and with BIN (stereo Pan was already centred); stored angles are kept. Tested offline; not heard.
+
 ### Thud 1.2.0, Vane 1.12.1
 - Thud 1.2.0: every graph is draggable. Weight graphs (drag: Weight, Shift-drag: Pitch / Length / Drop, wheel, double-click reset), the next-thump preview (Length, Pitch, Drop and Attack handles), the detector scope (threshold line = Sensitivity), the Combo graph (Level line) and the hits pad (click fires, Shift-click fires hard); hover readouts and cursors. Sound unchanged. Window drawn on Linux; not built for a DAW, not tried with a mouse.
 - Vane 1.12.1: a stereo source on a 5.1 / 7.1 track, or on a stereo track with BIN (virtual 7.1), now reaches every speaker without Fly-by: when the other channels have been silent for half a second, left and right are fed to every speaker (centre = average, LFE untouched). Stereo hosts, real surround input and every old preset's sound with stereo input are unchanged (checked bit for bit against 1.12.0). Tested offline (t_out.cpp, 11 checks); not heard in a DAW.
