@@ -452,6 +452,15 @@ namespace sk::con
             licenceKey.setBounds (648, 20, 80, 28);
             skinKey.setBounds (734, 20, 50, 28);
             bypassKey.setBounds (790, 20, 80, 28);
+            if (proc.binauralOffered())                                              // BIN: a headphone monitor (virtual 7.1 on a stereo track), saved with the session
+            {
+                licenceKey.setBounds (646, 20, 64, 28); binKey.setBounds (714, 20, 46, 28); skinKey.setBounds (764, 20, 46, 28); bypassKey.setBounds (814, 20, 56, 28);
+                binKey.text = "BIN"; binKey.font = 10.0f; binKey.lit = kLit;
+                binKey.isOn = [this] { return proc.getBinaural(); };
+                binKey.onClick = [this] { proc.setBinaural (! proc.getBinaural()); };
+                binKey.setTooltip ("Headphone monitor: plays the sound as if through 7.1 speakers, folded to your ears (a stereo track is placed as virtual 7.1 first, so rotate, orbit and room placement can be heard). Monitoring only: switch it off before you bounce.");
+                addAndMakeVisible (binKey);
+            }
             panels.push_back ({ { 20, 14, 860, 40 }, false, -1 });                         // the header plate (on every page)
             sk::slate::haunt().open();
             startTimerHz (30);
@@ -714,7 +723,7 @@ namespace sk::con
         std::vector<sk::pop::Panel*> popPanels;
         std::vector<std::pair<Key*, int>> popCycles;
         Screen brand, presetScreen;
-        Key prevKey, nextKey, bypassKey, skinKey, licenceKey, pageKey1, pageKey2, thirdKey;
+        Key prevKey, nextKey, bypassKey, skinKey, licenceKey, pageKey1, pageKey2, thirdKey, binKey;
         sk::help::TooltipWindow tooltips { this, 650 };
         sk::help::Button helpButton;
 
@@ -762,7 +771,7 @@ namespace sk::con
                 if (c.first->text != t) { c.first->text = t; c.first->repaint(); }
             }
             for (auto& k : keys) k->refresh();
-            for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey, &pageKey1, &pageKey2, &thirdKey }) k->refresh();
+            for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey, &pageKey1, &pageKey2, &thirdKey, &binKey }) k->refresh();
             if (licenceKey.isVisible() && proc.licensed.load()) licenceKey.setVisible (false);
             for (auto& d : dials) d->refresh();
             for (auto& s : screens) s->repaint();

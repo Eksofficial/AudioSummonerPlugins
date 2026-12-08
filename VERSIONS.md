@@ -112,6 +112,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### BIN key in the kit (Anvil, Chantry, Nimbus, Prism, Reckoner, Vane, Fray, Temper, Thud, Vault, Warden; version bumps come with each plugin's next change)
+- Traits `kBinaural = true` (engine with processMulti) adds a BIN key to the console header (kit consoles; Prism and Temper have their own header and get theirs separately). BIN is a headphone monitor saved with the session: on a stereo track the engine runs as virtual 7.1 and the eight channels are folded to the ears (`SkBinaural.h`, Vane's head); on 5.1 / 7.1 the speakers are folded. Off: bit for bit the old sound. Monitoring only. Drawn on Linux; not heard.
+
 ### Liturgy 1.17.0: Servo and Vox-caster removed, glitch limiter
 - Servo and Vox-caster are gone (parameters, engine, window, help; the Vox-caster Static preset is removed and the other presets keep their other settings; saved sessions that used them load without them). Helmet stays. Glitches go through a fast peak limiter (ceiling -6 dBFS, instant attack, about 40 ms release) while a glitch runs, and the data burst is 1.0 instead of 1.6 times the signal. On a loud synthetic voice at Glitch 100 the peak falls from 0.89 to 0.64 to 0.74 depending on the type. Offline tests pass; the window was not redrawn; not heard.
 

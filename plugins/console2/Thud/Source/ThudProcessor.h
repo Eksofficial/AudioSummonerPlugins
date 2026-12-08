@@ -13,6 +13,7 @@ struct ThudTraits
     static constexpr int kNumParams = thd::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr bool kLink = true;            // Summoner Link: Puppeteer can drive Weight, Distance, Swell and the rest
+    static constexpr bool kBinaural = true;        // the BIN key: a headphone monitor, virtual 7.1 on a stereo track
     static constexpr int kCeilingParam = thd::pCeiling;
     static const sk::ParamInfo* params() { return thd::kParams; }
     static const std::vector<sk::Preset>& presets() { return thd::presets(); }

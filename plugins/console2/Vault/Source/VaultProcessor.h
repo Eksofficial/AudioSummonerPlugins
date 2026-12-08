@@ -13,6 +13,7 @@ struct VaultTraits
     static constexpr int kNumParams = vlt::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr bool kLink = true;            // Summoner Link: Puppeteer can drive the size, the decay and the rest
+    static constexpr bool kBinaural = true;        // the BIN key: a headphone monitor, virtual 7.1 on a stereo track
     static constexpr int kCeilingParam = vlt::pOutput;      // the output level stays when a preset is chosen
     static const sk::ParamInfo* params() { return vlt::kParams; }
     static const std::vector<sk::Preset>& presets() { return vlt::presets(); }

@@ -13,6 +13,7 @@ struct ReckonerTraits
     static constexpr int kNumParams = rkn::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr bool kLink = true;            // Summoner Link: Puppeteer can drive a node's gain, the threshold...
+    static constexpr bool kBinaural = true;        // the BIN key: a headphone monitor, virtual 7.1 on a stereo track
     static constexpr int kCeilingParam = rkn::pCeiling;
     static const sk::ParamInfo* params() { return rkn::kParams; }
     static const std::vector<sk::Preset>& presets() { return rkn::presets(); }

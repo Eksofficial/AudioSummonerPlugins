@@ -64,6 +64,7 @@
 #include "SkParams.h"
 #include "SkText.h"
 #include "SkLinkHost.h"
+#include "SkBinaural.h"
 #include "SkRoomLink.h"
 #include "SkSpatial.h"
 #include "SkLicense.h"
@@ -144,6 +145,12 @@ namespace sk
         virtual int headphonesParam() const = 0;
         virtual int lfeParam() const = 0;
         virtual int lockParam() const = 0;   // Lock Randomness: repeatable renders
+        // BIN (opt-in, Traits kBinaural): a headphone monitor. On a stereo host the engine runs as if on 7.1 (virtual speakers) and the eight
+        // channels are folded to the ears; on a surround host the speakers are folded to the ears. Saved with the session, not a parameter.
+        virtual bool binauralOffered() const { return false; }
+        void setBinaural (bool on) { binaural.store (on); state->state.setProperty ("binaural", on, nullptr); }
+        bool getBinaural() const { return binaural.load(); }
+        std::atomic<bool> binaural { false };
         int getOutputMode() const { return outputMode.load(); }   // sk::OutMode as int
 
         void sendCommand (int cmd) { pendingCmd.fetch_or (1 << cmd); }
@@ -252,6 +259,9 @@ namespace sk
     // position, so a quad track is never read as L R C LFE. Every other plugin keeps the layouts it had.
     template <class X, class = void> struct HasAllLayouts : std::false_type {};
     template <class X> struct HasAllLayouts<X, std::void_t<decltype (X::kAllLayouts)>> : std::bool_constant<X::kAllLayouts> {};
+    // Opt-in: Traits `static constexpr bool kBinaural = true;` (and an engine with processMulti): the BIN key (see SkProcessorBase::setBinaural).
+    template <class X, class = void> struct HasBinaural : std::false_type {};
+    template <class X> struct HasBinaural<X, std::void_t<decltype (X::kBinaural)>> : std::bool_constant<X::kBinaural> {};
     // Optional Dsp::setLayoutMask (int mask): with kAllLayouts, which kit slots (L R C LFE Ls Rs Lsr Rsr = bits 0 to 7) the host has.
     template <class D, class = void> struct HasLayoutMask : std::false_type {};
     template <class D>
@@ -440,6 +450,7 @@ namespace sk
             wetSmooth.reset (sampleRate, 0.02);
             presetDip.prepare (sampleRate);
             wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->getValue() >= 0.5f ? 0.0f : 1.0f);
+            binHead.prepare (sampleRate);
             hop = juce::jmax (1, (int) (sampleRate / 100.0));
             hopPos = 0;
             viewDue = 0;
@@ -665,7 +676,14 @@ namespace sk
                     // every input channel, in the engine's order
                     double inK[sk::MaxOut] = {};
                     for (int c = 0; c < inUse; ++c) if (inKit[c] >= 0) inK[inKit[c]] = in[c];
-                    dsp.processMulti (inK, layoutMultiN > 0 ? layoutMultiN : inUse, out);
+                    const bool bin = HasBinaural<T>::value && binaural.load (std::memory_order_relaxed);
+                    dsp.processMulti (inK, bin && outCh <= 2 ? 8 : (layoutMultiN > 0 ? layoutMultiN : inUse), out);   // BIN on a stereo host: virtual 7.1
+                    if (bin)
+                    {
+                        double l = 0.0, r = 0.0; binHead.process (out, outCh <= 2 ? 8 : (outCh >= 8 ? 8 : (outCh >= 6 ? 6 : 2)), l, r);
+                        for (int k = 0; k < sk::MaxOut; ++k) out[k] = 0.0;
+                        out[0] = l; out[1] = r;
+                    }
                 }
                 else
                 {
@@ -790,6 +808,7 @@ namespace sk
 
         //======================================================================
         juce::AudioProcessorEditor* createEditor() override { return T::createEditor (*this); }
+        bool binauralOffered() const override { return HasBinaural<T>::value && HasProcessMulti<Dsp>::value; }
         bool hasEditor() const override { return true; }
         const juce::String getName() const override { return T::name(); }
         bool acceptsMidi() const override { return IsInstrument<T>::value; }
@@ -1106,6 +1125,7 @@ namespace sk
             apvts.replaceState (tree);
             undoStack.clear(); redoStack.clear(); undoSnap.clear();
             currentPreset.store ((int) apvts.state.getProperty ("preset", 0));
+            binaural.store ((bool) apvts.state.getProperty ("binaural", false));
             currentUserName = apvts.state.getProperty ("userPreset", "").toString();
             if (currentUserName.isNotEmpty()) refreshUserPresets();
             if (const int s = (int) apvts.state.getProperty ("seed", 0); s != 0)
@@ -1413,6 +1433,7 @@ namespace sk
         mutable int editedCacheIndex = -1, editedCacheGen = -1;
         std::array<std::atomic<float>*, N + 3> raw {};
         int outInternal[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
+        sk::Binaural binHead;
         int inKit[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
         double inFoldL[sk::MaxOut] = { 1.0 }, inFoldR[sk::MaxOut] = { 0.0, 1.0 };
         int layoutOutCh = 2, layoutInCh = 2, layoutMultiN = 0;
