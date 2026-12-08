@@ -311,7 +311,7 @@ namespace rkn
             case pChOn0: case pChOn0 + 1: case pChOn0 + 2: case pChOn0 + 3: case pChOn0 + 4: return "Processes this channel pair (EQ, compressor, Carve). Off passes it through untouched. The pairs are L R, C, LFE, Ls Rs and Lsr Rsr.";
             case pChLink0: case pChLink0 + 1: case pChLink0 + 2: case pChLink0 + 3: case pChLink0 + 4: return "Links this pair's compressor to the other linked pairs: they all turn down by the most any of them does, so the room does not lean to one side.";
             case pChTrim0: case pChTrim0 + 1: case pChTrim0 + 2: case pChTrim0 + 3: case pChTrim0 + 4: return "This pair's own output level.";
-            case pChMode0: case pChMode0 + 1: case pChMode0 + 2: case pChMode0 + 3: case pChMode0 + 4: return "What the EQ works on for this pair: Main follows the EQ On setting on page 1; or Stereo, Mid or Side.";
+            case pChMode0: case pChMode0 + 1: case pChMode0 + 2: case pChMode0 + 3: case pChMode0 + 4: return "What the EQ works on for this pair: Main follows the EQ On setting on the main page; or Stereo, Mid or Side.";
             case pDetMode:    return "What the compressor measures: Peak (every peak counts: tight, fast) or RMS (the average level over about 10 ms: smoother, like a person hears it).";
             case pTilt:       return "Tilts what the compressor listens to: positive hears the highs louder and the lows quieter (less pumping from bass), negative the opposite.";
             case pListen:     return "Plays what the compressor listens to (after its high-pass and tilt) instead of the sound, to set them by ear.";
@@ -326,11 +326,11 @@ namespace rkn
             case pAnSlope:    return "Tilts the analyzer up toward the highs (pink noise looks flat at 3 dB per octave; most music at 4.5). Display only.";
             case pDynAtk:     return "How fast a dynamic node moves when its band gets loud.";
             case pDynRel:     return "How fast a dynamic node comes back.";
-            case pGale:       return "Gale (from Aeolus): how far the EQ moves from its Calm curve (the node gains on page 1) toward its Gale curve (the Gale gains below) as the sound gets louder. 0 is off: Reckoner is exactly as before.";
+            case pGale:       return "Gale (from Aeolus): how far the EQ moves from its Calm curve (the node gains on the main page) toward its Gale curve (the Gale gains below) as the sound gets louder. 0 is off: Reckoner is exactly as before.";
             case pCalmAt:     return "The level of the sound (dB) at or under which the EQ is on its Calm curve.";
             case pGaleAt:     return "The level of the sound (dB) at or over which the EQ is on its Gale curve. In between, it morphs.";
             case pGust:       return "How slowly the morph follows the level. Short follows every hit; long follows the swell of a scene.";
-            case pMbMode:     return "How many bands the compressor works in. 1 Band is the single compressor on page 1. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (page 2, MULTIBAND). The Threshold, Ratio, Attack and Release dials on page 1 are not used then; Knee, Character, Mix, Makeup and Auto still are.";
+            case pMbMode:     return "How many bands the compressor works in. 1 Band is the single compressor on the main page. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (page 2, MULTIBAND). The Threshold, Ratio, Attack and Release dials on page 1 are not used then; Knee, Character, Mix, Makeup and Auto still are.";
             case pMbX0: case pMbX1: case pMbX2: return "A crossover between two bands. They keep their order (1 below 2 below 3).";
             case pMbSolo:     return "Plays one band alone, to set it by ear.";
             default:

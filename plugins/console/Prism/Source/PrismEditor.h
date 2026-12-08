@@ -5,6 +5,7 @@
 #include "SkSlate.h"
 #include "SkHelp.h"
 #include "SkGame.h"
+#include "SkPop.h"
 #include <array>
 #include <functional>
 #include <memory>
@@ -169,7 +170,7 @@ private:
     sk::game::MeterState meters;
     void setPage (int p);
     // Duck and Freeze keep one control each on MAIN; the rest of their settings open in a small panel beside them
-    class PopLayer; std::unique_ptr<juce::Component> pop;
+    sk::pop::Layer pop;
     void makePop();
     void openPop (int which);
     void closePop();

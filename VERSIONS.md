@@ -112,6 +112,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Prism 2.15.1, Reckoner 1.14.1: popover layer shared
+- `SkPop.h` holds the popover layer (panels, outside click closes); the kit console and Prism's own console copy both use it. Prism looks and works the same. Reckoner's help text says "main page" instead of "page 1". No sound change.
+
 ### Popover layer in the kit: Chantry 1.14.0, Nimbus 1.9.0
 
 - `SkConsole.h` has an opt-in popover layer (`popPanel`, `popDial`, `popCycle`, `popToggle`, `popOpener`, `openPop`, `closePop`; a click outside or a page change closes it; `SK_POP=n` opens one for screenshots). Plugins that do not call it are unchanged.

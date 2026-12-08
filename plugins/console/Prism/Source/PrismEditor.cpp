@@ -500,64 +500,37 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     makePop();
 }
 
-class PrismConsole::PopLayer : public juce::Component
+void PrismConsole::makePop()
 {
-public:
-    explicit PopLayer (PrismConsole& o) : owner (o)
+    pop.draw = [] (juce::Graphics& g, juce::Rectangle<float> b, const juce::String& title, const juce::String& note)
     {
-        setInterceptsMouseClicks (true, true);
-        for (int i = 0; i < 2; ++i) { panel[i] = std::make_unique<Panel>(); addChildComponent (*panel[i]); }
-        panel[0]->title = "DUCK . WHAT IT LISTENS TO AND HOW FAST"; panel[1]->title = "FREEZE AND THE TAIL";
-        auto addDial = [this] (int w, int param, const juce::String& label, juce::Rectangle<int> b)
-        {
-            auto d = std::make_unique<pcon::Dial> (owner.typed, param, label); d->setBounds (b); panel[w]->addAndMakeVisible (*d);
-            owner.dials.push_back (std::move (d));
-        };
-        auto addCycle = [this] (int w, int param, juce::Rectangle<int> b)
-        {
-            auto k = std::make_unique<pcon::Key>(); auto* kp = k.get(); const int pm = param;
-            k->font = 9.5f; k->isOn = [] { return false; }; k->setBounds (b);
-            k->onClick = [this, pm] { sk::slate::pickChoice (owner.typed, pm, owner.cycles); };
-            k->setTooltip (owner.typed.paramHelp (param) + " Click to choose.");
-            panel[w]->addAndMakeVisible (*k); owner.cycles.push_back ({ kp, param }); owner.keys.push_back (std::move (k));
-        };
-        addCycle (0, pDuckKey, { 12, 32, 316, 24 });
-        addDial (0, pDuckAtk, "Attack", { 12, 62, 104, 100 }); addDial (0, pDuckRel, "Release", { 118, 62, 104, 100 }); addDial (0, pDuckSens, "Sensitivity", { 224, 62, 104, 100 });
-        addCycle (1, pTail, { 12, 32, 316, 24 });
-        addDial (1, pFade, "Tail fade", { 12, 62, 104, 100 }); addDial (1, pFrzBars, "Freeze length", { 118, 62, 104, 100 });
-        panel[1]->note = "Freeze lets go after this many bars. When the song stops: Ring Out leaves the echoes, Cut stops them, Fade turns them down over Tail fade.";
-        panel[0]->note = "Duck lowers the echoes while the sound plays (the Duck dial on the main page is how much).";
-    }
-    void show (int w)
-    {
-        for (int i = 0; i < 2; ++i) panel[i]->setVisible (i == w);
-        panel[w]->setBounds (286, 196, 340, 204);
-        setBounds (0, 0, kW, kH); setVisible (true); toFront (false); repaint();
-    }
-    void mouseDown (const juce::MouseEvent& e) override
-    {
-        for (auto& p : panel) if (p->isVisible() && p->getBounds().contains (e.getPosition())) return;
-        setVisible (false);
-    }
-private:
-    struct Panel : juce::Component
-    {
-        juce::String title, note;
-        void paint (juce::Graphics& g) override
-        {
-            const auto b = getLocalBounds().toFloat().reduced (1.0f);
-            pcon::cream (g, b, 10.0f);
-            g.setColour (pcon::kInk); g.setFont (pcon::mono (9.5f)); g.drawText (title, b.withTrimmedLeft (12.0f).withHeight (24.0f), juce::Justification::centredLeft, true);
-            g.setColour (pcon::kInkDim); g.setFont (pcon::mono (7.5f, false)); g.drawFittedText (note, juce::Rectangle<int> (12, (int) b.getBottom() - 34, (int) b.getWidth() - 24, 30), juce::Justification::topLeft, 3);
-        }
+        pcon::cream (g, b, 10.0f);
+        g.setColour (pcon::kInk); g.setFont (pcon::mono (9.5f)); g.drawText (title, b.withTrimmedLeft (12.0f).withHeight (24.0f), juce::Justification::centredLeft, true);
+        g.setColour (pcon::kInkDim); g.setFont (pcon::mono (7.5f, false)); g.drawFittedText (note, juce::Rectangle<int> (12, (int) b.getBottom() - 34, (int) b.getWidth() - 24, 30), juce::Justification::topLeft, 3);
     };
-    PrismConsole& owner;
-    std::unique_ptr<Panel> panel[2];
-};
-
-void PrismConsole::makePop() { pop = std::make_unique<PopLayer> (*this); addChildComponent (*pop); pop->setBounds (0, 0, kW, kH); pop->setVisible (false); }
-void PrismConsole::openPop (int which) { if (pop) static_cast<PopLayer&> (*pop).show (which); }
-void PrismConsole::closePop() { if (pop) pop->setVisible (false); }
+    addChildComponent (pop);
+    const int duck = pop.add ("DUCK . WHAT IT LISTENS TO AND HOW FAST", "Duck lowers the echoes while the sound plays (the Duck dial on the main page is how much).", { 286, 196, 340, 204 });
+    const int frz  = pop.add ("FREEZE AND THE TAIL", "Freeze lets go after this many bars. When the song stops: Ring Out leaves the echoes, Cut stops them, Fade turns them down over Tail fade.", { 286, 196, 340, 204 });
+    auto addDial = [this] (int w, int param, const juce::String& label, juce::Rectangle<int> b)
+    {
+        auto d = std::make_unique<pcon::Dial> (typed, param, label); d->setBounds (b); pop.panels[(size_t) w]->addAndMakeVisible (*d);
+        dials.push_back (std::move (d));
+    };
+    auto addCycle = [this] (int w, int param, juce::Rectangle<int> b)
+    {
+        auto k = std::make_unique<pcon::Key>(); auto* kp = k.get();
+        k->font = 9.5f; k->isOn = [] { return false; }; k->setBounds (b);
+        k->onClick = [this, param] { sk::slate::pickChoice (typed, param, cycles); };
+        k->setTooltip (typed.paramHelp (param) + " Click to choose.");
+        pop.panels[(size_t) w]->addAndMakeVisible (*k); cycles.push_back ({ kp, param }); keys.push_back (std::move (k));
+    };
+    addCycle (duck, pDuckKey, { 12, 32, 316, 24 });
+    addDial (duck, pDuckAtk, "Attack", { 12, 62, 104, 100 }); addDial (duck, pDuckRel, "Release", { 118, 62, 104, 100 }); addDial (duck, pDuckSens, "Sensitivity", { 224, 62, 104, 100 });
+    addCycle (frz, pTail, { 12, 32, 316, 24 });
+    addDial (frz, pFade, "Tail fade", { 12, 62, 104, 100 }); addDial (frz, pFrzBars, "Freeze length", { 118, 62, 104, 100 });
+}
+void PrismConsole::openPop (int which) { pop.show (which, getLocalBounds()); }
+void PrismConsole::closePop() { pop.setVisible (false); }
 
 // ---- dragging the room (EXTRAS) and the place tables (GAME)
 namespace

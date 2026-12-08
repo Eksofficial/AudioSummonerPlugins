@@ -6,6 +6,7 @@
 // Temper and Prism keep their own copies of these widgets for now.
 
 #include "SkUI.h"
+#include "SkPop.h"
 #include "SkHelp.h"
 #include "SkSlate.h"
 #include "SkPathStrip.h"
@@ -601,9 +602,17 @@ namespace sk::con
         // id = popPanel (title, note, w, h); popDial / popCycle add controls (bounds are inside the panel); popOpener (id, ...) is the "..." key on the current page.
         int popPanel (const juce::String& title, const juce::String& note, int w, int h, juce::Point<int> at)
         {
-            if (popLayer == nullptr) { popLayer = std::make_unique<PopLayer> (*this); addChildComponent (*popLayer); popLayer->setVisible (false); }
-            auto p = std::make_unique<PopPanel>(); p->title = title; p->note = note; p->setBounds (at.x, at.y, w, h); popLayer->addChildComponent (*p);
-            popPanels.push_back (std::move (p)); return (int) popPanels.size() - 1;
+            if (popLayer.getParentComponent() == nullptr)
+            {
+                popLayer.draw = [] (juce::Graphics& g, juce::Rectangle<float> b, const juce::String& t, const juce::String& n)
+                {
+                    cream (g, b, 10.0f);
+                    g.setColour (kInk); g.setFont (mono (9.5f)); g.drawText (t, b.withTrimmedLeft (12.0f).withHeight (24.0f), juce::Justification::centredLeft, true);
+                    g.setColour (kInkDim); g.setFont (mono (7.5f, false)); g.drawFittedText (n, juce::Rectangle<int> (12, (int) b.getBottom() - 34, (int) b.getWidth() - 24, 30), juce::Justification::topLeft, 3);
+                };
+                addChildComponent (popLayer);
+            }
+            const int id = popLayer.add (title, note, { at.x, at.y, w, h }); popPanels.push_back (popLayer.panels.back().get()); return id;
         }
         Dial* popDial (int id, int param, const juce::String& lbl, juce::Rectangle<int> b)
         {
@@ -629,13 +638,8 @@ namespace sk::con
         {
             return key ("...", b, font, [] { return false; }, [this, id] { openPop (id); }, tip);
         }
-        void openPop (int id)
-        {
-            if (popLayer == nullptr || id < 0 || id >= (int) popPanels.size()) return;
-            for (size_t i = 0; i < popPanels.size(); ++i) popPanels[i]->setVisible ((int) i == id);
-            popLayer->setBounds (getLocalBounds()); popLayer->setVisible (true); popLayer->toFront (false); popLayer->repaint();
-        }
-        void closePop() { if (popLayer != nullptr) popLayer->setVisible (false); }
+        void openPop (int id) { popLayer.show (id, getLocalBounds()); }
+        void closePop() { popLayer.setVisible (false); }
 
         void flip (const char* id)
         {
@@ -706,29 +710,8 @@ namespace sk::con
         std::vector<std::unique_ptr<Dial>> dials;
         std::vector<std::unique_ptr<Screen>> screens;
         // popover layer (see popPanel)
-        struct PopPanel : juce::Component
-        {
-            juce::String title, note;
-            void paint (juce::Graphics& g) override
-            {
-                const auto b = getLocalBounds().toFloat().reduced (1.0f);
-                cream (g, b, 10.0f);
-                g.setColour (kInk); g.setFont (mono (9.5f)); g.drawText (title, b.withTrimmedLeft (12.0f).withHeight (24.0f), juce::Justification::centredLeft, true);
-                g.setColour (kInkDim); g.setFont (mono (7.5f, false)); g.drawFittedText (note, juce::Rectangle<int> (12, (int) b.getBottom() - 34, (int) b.getWidth() - 24, 30), juce::Justification::topLeft, 3);
-            }
-        };
-        struct PopLayer : juce::Component
-        {
-            explicit PopLayer (Console& o) : owner (o) { setInterceptsMouseClicks (true, true); }
-            void mouseDown (const juce::MouseEvent& e) override
-            {
-                for (auto& p : owner.popPanels) if (p->isVisible() && p->getBounds().contains (e.getPosition())) return;
-                setVisible (false);
-            }
-            Console& owner;
-        };
-        std::unique_ptr<PopLayer> popLayer;
-        std::vector<std::unique_ptr<PopPanel>> popPanels;
+        sk::pop::Layer popLayer;
+        std::vector<sk::pop::Panel*> popPanels;
         std::vector<std::pair<Key*, int>> popCycles;
         Screen brand, presetScreen;
         Key prevKey, nextKey, bypassKey, skinKey, licenceKey, pageKey1, pageKey2, thirdKey;
