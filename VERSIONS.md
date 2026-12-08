@@ -112,6 +112,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Thud 1.2.0, Vane 1.12.1
+- Thud 1.2.0: every graph is draggable. Weight graphs (drag: Weight, Shift-drag: Pitch / Length / Drop, wheel, double-click reset), the next-thump preview (Length, Pitch, Drop and Attack handles), the detector scope (threshold line = Sensitivity), the Combo graph (Level line) and the hits pad (click fires, Shift-click fires hard); hover readouts and cursors. Sound unchanged. Window drawn on Linux; not built for a DAW, not tried with a mouse.
+- Vane 1.12.1: a stereo source on a 5.1 / 7.1 track, or on a stereo track with BIN (virtual 7.1), now reaches every speaker without Fly-by: when the other channels have been silent for half a second, left and right are fed to every speaker (centre = average, LFE untouched). Stereo hosts, real surround input and every old preset's sound with stereo input are unchanged (checked bit for bit against 1.12.0). Tested offline (t_out.cpp, 11 checks); not heard in a DAW.
+
 ### Reckoner 1.16.0, Warden 1.2.0
 - Reckoner 1.16.0: EXTRAS has a GALE view (Calm curve, Gale curve, the curve now, a level meter with the Calm / Gale marks, a plain caption and a per-knob caption on hover); the Gale knobs are renamed (N1..N6 loud) and their help rewritten; View gains galeMorph / galeLevelDb; the sound is unchanged. Drawn on Linux; hover not tried with a mouse; not heard.
 - Warden 1.2.0: the per-channel gate and limiter bars (EXTRAS) show only the channels the host track has (stereo: L R; 5.1: six; 7.1: eight) and dim a channel with no signal in or out ("NO SIGNAL"); setLayoutMask and a channel activity View (chMask, chActive); the sound is unchanged. 5.1 / 7.1 not drawn on a real layout; not heard.
