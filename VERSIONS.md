@@ -111,6 +111,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Path strip cleanup: Prism 2.14.2, Temper 2.15.2, Vault 1.3.2, Fray 1.3.2, Vane 1.10.2, Chantry 1.12.2, Nimbus 1.7.2, Anvil 1.4.2, Reckoner 1.13.2 (2026-12-08; Thud 1.0.0 unchanged)
+
+The in-page navigation keys (EXTRAS >, GAME >, < EXTRAS, EXPORT >, MULTIBAND >) are gone: the strip blocks, the MAIN / EXTRAS keys and the title-screen third key are the only navigation, and the freed space is used by taller screens and panels. The shared graph on EXTRAS and GAME is the graph only (no text status copy); Prism's shows lanes without the second placement view; Vane's EXPORT page shows the speaker cutoffs, its other pages the room only; Reckoner's third page reads B BANDS in the strip and its shared graph is the multiband view. Temper's MAIN status screen lists the streams live. Kit: `PathSetup::thirdLegend / thirdLetters / pageDraw / noGraph`. Windows drawn on Linux in both skins, no layout faults; not built for a DAW.
+
 ### Path strip audit: Prism 2.14.1, Temper 2.15.1, Vault 1.3.1, Fray 1.3.1, Vane 1.10.1, Chantry 1.12.1, Nimbus 1.7.1, Anvil 1.4.1, Reckoner 1.13.1 (2026-12-08; Thud 1.0.0 unchanged, not released)
 
 Vane's GAME key (and the strip's highlight and click-through) now open the GAME page, not EXPORT (kit `pathBits`, `gamePage()`). Every block's page tags now match where its controls are (Anvil SPLIT, Nimbus BUFFER, Reckoner FILTER, Vane FILTER, Vault ROOM, Prism GROOVE gained EXTRAS; Thud THUMP lost GAME); Vane has an EXPORT block; block values shortened so none clip; ROOM on Temper is off on a stereo track; compact graphs on Anvil and Nimbus scale at 112 px; help text says 'main page' / 'extras page'. Windows drawn on Linux in both skins, no layout faults; not built for a DAW.

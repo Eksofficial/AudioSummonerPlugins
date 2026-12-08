@@ -537,7 +537,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
         if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2 && c != &thirdKey)
             pageOf.push_back ({ c, 0 });
     // the share-of-each-stream screen that sat at the bottom showed what the shared spectrum graph above now shows: the analysis panel takes the room it freed, the outputs go along the bottom
-    extraPanels = { { { 20, 64, 500, 346 } }, { { 528, 64, 352, 346 } }, { { 20, 420, 860, 168 } } };
+    extraPanels = { { { 20, 64, 500, 346 } }, { { 528, 64, 352, 346 } }, { { 20, 420, 860, 198 } } };
     extraCaps = { { "WHERE THE STREAMS SIT", { 34, 69, 260, 14 } }, { "ANALYSIS", { 542, 69, 200, 14 } }, { "STREAM OUTPUTS", { 34, 425, 360, 14 } } };
     xScreen ({ 28, 88, 290, 318 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
     cycleKey (pMotion, { 326, 90, 186, 24 });
@@ -558,11 +558,10 @@ TemperConsole::TemperConsole (TemperProcessor& p)
         const int x = 28 + sIx * 213;
         xScreen ({ x, 450, 205, 28 }, [this, sIx] (juce::Graphics& g, juce::Rectangle<float> r)
         { const int m = mode(); const bool on = sIx < kStreamCount[m]; g.setColour (on ? tcon::kStream[sIx] : tcon::kTextDim.withAlpha (0.3f)); g.fillRect (r.getX() + 8.0f, r.getCentreY() - 3.0f, 6.0f, 6.0f); g.setColour (on ? tcon::kText : tcon::kTextDim.withAlpha (0.4f)); g.setFont (tcon::mono (9.5f)); g.drawText (on ? juce::String (sIx + 1) + " " + juce::String (kStreamNames[m][sIx]).toUpperCase() : juce::String ("--"), r.withTrimmedLeft (22.0f), juce::Justification::centredLeft, false); });
-        cycleKey (pDest0 + sIx, { x, 484, 205, 30 });
+        cycleKey (pDest0 + sIx, { x, 484, 205, 40 });
     }
-    xScreen ({ 28, 522, 844, 60 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    xScreen ({ 28, 532, 844, 80 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     { g.setColour (tcon::kTextDim); g.setFont (tcon::mono (9.0f, false)); g.drawFittedText (typed.paramHelp (pDest0), r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); });
-    xKey ("GAME >", { 20, 592, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (2); }, "Material (what each stream seems to be made of) and Intensity (the streams come in as it rises): one value each for a game to drive.");
 
     // =========================================================================
     // PAGE 3: GAME. Material, Intensity layers, the output meters
@@ -585,8 +584,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
         xDial (pMatS0 + sIx, "Material", { x + 20, 488, 90, 62 });
         xDial (pLayStart0 + sIx, "Comes in", { x + 20, 552, 90, 62 });
     }
-    xScreen ({ 596, 372, 276, 208 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<TStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<TStyle> (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
-    xKey ("< EXTRAS", { 596, 586, 276, 30 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
+    xScreen ({ 596, 372, 276, 244 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<TStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<TStyle> (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     building = 1;
 
     // ---- the path strip and the spectrum graph sit above every page; the page content starts lower (applyShift)
@@ -938,6 +936,39 @@ void TemperConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
         }
     }
     if (blink < 18) { g.setColour (kText); g.fillRect (cx, y + 2.0f, 6.0f, 9.0f); }
+    // the streams: a level bar, the gain, and M / S when muted or soloed (the screen is tall: this is what it is for)
+    y += 22.0f;
+    g.setColour (kTextDim); g.setFont (mono (9.0f));
+    g.drawText (">> STREAMS NOW", juce::Rectangle<float> (r.getX() + 12.0f, y, r.getWidth() - 20.0f, 12.0f), juce::Justification::centredLeft, false);
+    y += 15.0f;
+    for (int s = 0; s < kStreamCount[md]; ++s)
+    {
+        const float lv = haveView ? juce::jlimit (0.0f, 1.0f, view.stream[(size_t) s]) : 0.0f;
+        const bool mute = typed.getParam (streamParam (s, fMute)) > 0.5f, solo = typed.getParam (streamParam (s, fSolo)) > 0.5f;
+        const float gain = typed.getParam (streamParam (s, fGain));
+        const float x0 = r.getX() + 12.0f;
+        g.setColour (kStream[s].withAlpha (mute ? 0.35f : 1.0f)); g.fillRect (x0, y + 4.0f, 6.0f, 6.0f);
+        g.setColour (mute ? kTextDim : kText); g.setFont (mono (8.5f));
+        g.drawText (juce::String (kStreamNames[md][s]).toUpperCase(), juce::Rectangle<float> (x0 + 10.0f, y, 66.0f, 14.0f), juce::Justification::centredLeft, true);
+        const juce::Rectangle<float> bar (x0 + 80.0f, y + 3.0f, r.getWidth() - 12.0f - 80.0f - 92.0f, 8.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRect (bar);
+        g.setColour (kStream[s].withAlpha (mute ? 0.3f : 0.9f)); g.fillRect (bar.withWidth (bar.getWidth() * lv));
+        g.setColour (kTextDim); g.setFont (mono (8.5f));
+        g.drawText ((gain > 0.05f ? "+" : "") + juce::String (gain, 1) + (mute ? " M" : solo ? " S" : ""), juce::Rectangle<float> (bar.getRight() + 4.0f, y, 88.0f, 14.0f), juce::Justification::centredLeft, false);
+        y += 18.0f;
+    }
+    y += 4.0f;
+    g.setColour (kTextDim); g.setFont (mono (8.5f));
+    g.drawText (">> BLEND " + juce::String (juce::roundToInt (typed.getParam (pMix))) + "%   OUT " + juce::String (typed.getParam (pOutput), 1) + " DB",
+                juce::Rectangle<float> (r.getX() + 12.0f, y, r.getWidth() - 20.0f, 13.0f), juce::Justification::centredLeft, true);
+    y += 17.0f;
+    static const char* const what[kNumModes] = {
+        "Transient: hits go to one stream, the ring after them to another. Tilt and Decay set where the line falls.",
+        "Freq: the spectrum is cut at the split points into up to four bands, each its own stream.",
+        "Loud: the loud, middle and quiet parts of the spectrum, bin by bin, each get a stream.",
+        "Harmonic: the notes' odd and even harmonics (or the fundamental) are pulled apart from the rest." };
+    g.setColour (kTextDim.withAlpha (0.85f)); g.setFont (mono (8.0f, false));
+    g.drawFittedText (what[md], juce::Rectangle<float> (r.getX() + 12.0f, y, r.getWidth() - 22.0f, juce::jmax (12.0f, r.getBottom() - y - 6.0f)).toNearestInt(), juce::Justification::topLeft, 5);
 }
 
 void TemperConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
