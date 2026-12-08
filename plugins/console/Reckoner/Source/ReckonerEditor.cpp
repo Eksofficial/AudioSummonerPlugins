@@ -828,6 +828,7 @@ void ReckonerConsole::tick()
     if (haveFull && typed.getParam (pLearnAmt) != lastAmt) applyAmount();                     // Amount scales what LEARN found, live
     { static bool once = false; if (! once && getPage() == 0) { once = true; if (std::getenv ("SK_EXPAND") != nullptr) setExpanded (true); } }     // for the screenshot tool
     if (expanded && getPage() != 0) setExpanded (false);
+    { static bool once = false; if (! once && getPage() == 1) { once = true; if (const char* gv = std::getenv ("SK_GALE_VIEW")) { graphMode = 1; galeHover = std::atoi (gv); } } }     // for the screenshot tool
     if (getPage() == 1)
     {   // the Gale knob under the mouse (kept after the mouse leaves, so the caption stays while you read it); touching one shows the Gale view
         for (int i = 0; i < 12; ++i)

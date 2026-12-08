@@ -112,6 +112,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Reckoner 1.16.0, Warden 1.2.0
+- Reckoner 1.16.0: EXTRAS has a GALE view (Calm curve, Gale curve, the curve now, a level meter with the Calm / Gale marks, a plain caption and a per-knob caption on hover); the Gale knobs are renamed (N1..N6 loud) and their help rewritten; View gains galeMorph / galeLevelDb; the sound is unchanged. Drawn on Linux; hover not tried with a mouse; not heard.
+- Warden 1.2.0: the per-channel gate and limiter bars (EXTRAS) show only the channels the host track has (stereo: L R; 5.1: six; 7.1: eight) and dim a channel with no signal in or out ("NO SIGNAL"); setLayoutMask and a channel activity View (chMask, chActive); the sound is unchanged. 5.1 / 7.1 not drawn on a real layout; not heard.
+
 ### Warden 1.1.0, Vault 1.1.0, Fray 1.2.0, Thud 1.1.0
 - Warden 1.1.0: EXTRAS is graphs now: a 12 s loudness history (in, out, momentary LUFS, gate open), gate and de-esser curves with live dots, per-channel gate and limiter reduction with peak hold; Surround and Link made small. Engine View fields added, sound unchanged. Tested offline on synthetic sound; not heard.
 - Vault 1.1.0: four shimmer voices at once (octave and fifth, up and down) each with its own mix (old Shimmer Pitch still works when the mixes are 0, and fades out as they rise); Cut Length replaced on the window by Duck Attack and Duck Release (Cut Length still loads); shimmer feedback stability guard (it ran away at Decay 20 s with Shimmer 45, or Decay 6 s with Shimmer 100); 4 new presets. Old presets within 4e-7; tested offline; not heard.
