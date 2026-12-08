@@ -325,6 +325,12 @@ sk::con::Key* ChantryConsole::cycleKey (int param, juce::Rectangle<int> b)
 void ChantryConsole::tick()
 {
     if (typed.copyView (view)) haveView = true;
+    {
+        const bool custom = juce::roundToInt (typed.getParam (pScale)) == 9;
+        for (auto& nk : noteKeys) { const bool v = custom && getPage() == nk.second; if (nk.first->isVisible() != v) nk.first->setVisible (v); }
+        if (customKey != nullptr) { const bool v = ! custom && getPage() == 1; if (customKey->isVisible() != v) customKey->setVisible (v); }
+        if (noteScreen != nullptr) { const bool v = ! custom && getPage() == 0; if (noteScreen->isVisible() != v) noteScreen->setVisible (v); }
+    }
     { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
     if (haveView) { for (auto* v : { &trCrowd, &trMenace, &trOut }) if (v->size() >= 240) v->erase (v->begin()); trCrowd.push_back (view.crowdN); trMenace.push_back (view.menace); trOut.push_back (view.crowdOut); }
     if (getPage() == 2) repaint();
@@ -450,6 +456,12 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     statusScreen = screen ({ 596, 72, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); });
     hexScreen = screen ({ 596, 220, 124, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); });
     noteScreen = screen ({ 596, 494, 276, 90 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawNotes (g, r); });
+    {   // Scale is Custom: the twelve note keys take the place of the note screen
+        static const char* nn[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        for (int i = 0; i < 12; ++i)
+            noteKeys.push_back ({ key (nn[i], { 596 + (i % 6) * 46, 496 + (i / 6) * 42, 44, 38 }, 9.5f, [this, i] { return typed.getParam (pNote0 + i) > 0.5f; },
+                                       [this, i] { flip (typed.info (pNote0 + i).id); }, typed.paramHelp (pNote0 + i)), 0 });
+    }
 
     // the five regions as keys: jump the axis to a stop
     for (int i = 0; i < 5; ++i)
@@ -506,15 +518,17 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     panel ({ 20, 198, 430, 168 }); panel ({ 458, 198, 422, 168 });
     panel ({ 20, 374, 500, 154 }); panel ({ 528, 374, 352, 154 });
     panel ({ 20, 536, 860, 154 });
-    label ("YOUR OWN SCALE", { 34, 203, 260, 14 });  label ("JOURNEY", { 472, 203, 200, 14 });
+    label ("THE TUNING", { 34, 203, 260, 14 });  label ("JOURNEY", { 472, 203, 200, 14 });
     label ("WHERE THE LINES SIT", { 34, 379, 260, 14 }); label ("THE ROOM'S TONE", { 542, 379, 260, 14 });
     label ("THE LOOP", { 34, 541, 200, 14 });
-    // the scale: twelve notes (a click ticks it and switches Scale to Custom)
+    // Scale is Custom: the twelve notes are ticked here too; any other scale shows a key that switches to Custom
     {
         static const char* nn[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
         for (int i = 0; i < 12; ++i)
-            key (nn[i], { 28 + i * 34, 222, 32, 40 }, 9.5f, [this, i] { return typed.getParam (pNote0 + i) > 0.5f; },
-                 [this, i] { flip (typed.info (pNote0 + i).id); typed.setParamFromUi (pScale, 9.0f); }, typed.paramHelp (pNote0 + i));
+            noteKeys.push_back ({ key (nn[i], { 28 + i * 34, 222, 32, 40 }, 9.5f, [this, i] { return typed.getParam (pNote0 + i) > 0.5f; },
+                                       [this, i] { flip (typed.info (pNote0 + i).id); }, typed.paramHelp (pNote0 + i)), 1 });
+        customKey = key ("SCALE: CUSTOM  (TICK YOUR OWN NOTES)", { 28, 222, 404, 40 }, 10.0f, [] { return false; }, [this] { typed.setParamFromUi (pScale, 9.0f); },
+                         "Switch the Scale to Custom: twelve keys then appear here (and on the main page) to tick the notes the lines ring at.");
     }
     dial (pGlide, "Glide", { 28, 270, 96, 90 }); dial (pFine, "Fine tune", { 126, 270, 96, 90 }); dial (pOctSpread, "Octaves", { 224, 270, 96, 90 });
     toggleKey (pFollowRoot, "FOLLOW PITCH", { 332, 290, 112, 28 }, 9.5f);

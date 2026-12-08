@@ -42,6 +42,8 @@ private:
     sk::con::Screen* statusScreen = nullptr;
     sk::con::Screen* hexScreen = nullptr;
     sk::con::Screen* noteScreen = nullptr;
+    std::vector<std::pair<sk::con::Key*, int>> noteKeys;                 // the twelve note keys (shown when Scale is Custom) and the page each is on
+    sk::con::Key* customKey = nullptr;
     std::unique_ptr<juce::Component> hit, lineHit;
     std::vector<std::unique_ptr<juce::Component>> extraHits;
     friend class Hit; friend class LineHit;

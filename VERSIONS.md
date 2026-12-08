@@ -112,6 +112,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Vane 1.12.0, Prism 2.16.0, Chantry 1.15.0
+- Vane 1.12.0: room full size on EXTRAS, EXPORT and GAME (window 700 high). Orbit by hand (drag the bright spot; Orbit Hold, Orbit Angle; HOLD ORBIT key). All 8 speaker dots always shown and draggable, also on stereo (dimmed when the track lacks them; BIN plays all 8). FIRE turns Fly-by and Auto on first. Fly Position greyed while Auto is on (kit Dial `greyOn`). Cutoff bars restored on EXTRAS. Old presets unchanged. Engine tested offline (t_hold); window drawn on Linux; not heard.
+- Prism 2.16.0: direct placement. Each line has its own distance (`ldist1..4`), the dots are grabbed where placed while the Echo Path moves them, and a ghost shows where each line sounds now. Stereo with default angles draws line 1 centred. BIN key in the header. Old presets unchanged. Engine tested offline (t_place); window drawn on Linux; not heard.
+- Chantry 1.15.0: Your Own Scale merged into the tuning (the 12 note keys show when Scale is Custom, on MAIN and EXTRAS; a CUSTOM key on EXTRAS). Rotate now turns the stereo image and the room picture. Rotate 0 unchanged. Engine tested offline (t_rot); window drawn on Linux; not heard.
+
 ### BIN key in the kit (Anvil, Chantry, Nimbus, Prism, Reckoner, Vane, Fray, Temper, Thud, Vault, Warden; version bumps come with each plugin's next change)
 - Traits `kBinaural = true` (engine with processMulti) adds a BIN key to the console header (kit consoles; Prism and Temper have their own header and get theirs separately). BIN is a headphone monitor saved with the session: on a stereo track the engine runs as virtual 7.1 and the eight channels are folded to the ears (`SkBinaural.h`, Vane's head); on 5.1 / 7.1 the speakers are folded. Off: bit for bit the old sound. Monitoring only. Drawn on Linux; not heard.
 

@@ -44,6 +44,7 @@ namespace prm
             std::array<float, sk::SpecAnalyser::kCols> spec {};             // the live spectrum of the echoes (SkSpectrum.h)
             float between = 0.0f, effDist = 1.0f, sizeMul = 1.0f;           // the place tables: how far from A to B, the distance now, the size factor
             std::array<float, kLines> effAngle {}, effLevelDb {};           // the tables' angles and levels as they are now
+            std::array<float, kLines> placedAngle {}, lineDist {};          // where each line is placed (before the Echo Path moves it; a stereo track with the default angles shows its pan), and how far out it sits (0..1)
             std::array<float, 6> trailLvl {}, trailAng {}, trailHz {};      // the magic trail's six notes: how loud each rings, where it is, its pitch
         };
 
@@ -132,6 +133,7 @@ namespace prm
             path = std::clamp ((int) std::lround (v[pPath]), 0, 3); stepDeg = v[pStep]; distance = v[pDistance] * 0.01; rearLin = sk::dbToLin (v[pRearLvl]);
             for (int i = 0; i < kLines; ++i) { baseAng[i] = v[pAngle0 + i]; lineLin[i] = sk::dbToLin (v[pLvl0 + i]) * (v[pPol0 + i] > 0.5f ? -1.0 : 1.0); }
             for (int i = 0; i < kLines; ++i) { effAng[i] = baseAng[i]; effLin[i] = lineLin[i]; } effDist = distance;
+            for (int i = 0; i < kLines; ++i) lineDist[i] = v[pLDist0 + i] * 0.01;
             if (bT > 0.0 || bCur > 0.0) bWas = true;
             swing = v[pSwing] * 0.01; humanize = v[pHumanize] * 0.01; duckAtk = 1.0 - std::exp (-1.0 / (std::max (0.001, v[pDuckAtk] * 0.001) * sr)); duckRel = 1.0 - std::exp (-1.0 / (std::max (0.005, v[pDuckRel] * 0.001) * sr));
             tailMode = std::clamp ((int) std::lround (v[pTail]), 0, 2); fadeS = v[pFade]; frzBars = (int) std::lround (v[pFrzBars]);
@@ -261,7 +263,8 @@ namespace prm
                 else
                 {
                     double gA[8], gB[8]; const double off = 22.0 * spread;
-                    sk::Place::gains (n, ln[(size_t) i].ang - off, effDist, gA); sk::Place::gains (n, ln[(size_t) i].ang + off, effDist, gB);
+                    const double dl = effDist * lineDist[i];
+                    sk::Place::gains (n, ln[(size_t) i].ang - off, dl, gA); sk::Place::gains (n, ln[(size_t) i].ang + off, dl, gB);
                     for (int c = 0; c < 8; ++c) ws[c] += (wet[i][0] * gA[c] + wet[i][1] * gB[c]) * lv * (c >= 4 ? rearLin : 1.0);
                 }
                 ln[(size_t) i].lvl = std::max (std::abs (wet[i][0]) + std::abs (wet[i][1]), ln[(size_t) i].lvl * 0.9995);
@@ -310,7 +313,14 @@ namespace prm
         {
             vw.inLevel = (float) std::min (1.0, inEnv * 2.0); vw.wetLevel = (float) std::min (1.0, wetEnv); vw.duckGain = (float) duckSm;
             vw.grainPhase = (float) gPh; vw.hits = hits; vw.frozen = frozen; vw.fb = (float) ln[0].fb;
-            vw.slots = slotsUsed; for (int i = 0; i < kLines; ++i) vw.lineAngle[(size_t) i] = (float) ln[(size_t) i].ang;
+            vw.slots = slotsUsed;
+            for (int i = 0; i < kLines; ++i)
+            {
+                const bool pan = slotsUsed <= 2 && ! angUsed;                                    // stereo, angles untouched: the lines are placed by Spread, so the picture shows that pan (a single line is centred)
+                vw.lineAngle[(size_t) i] = pan ? (float) (ln[(size_t) i].bal * 60.0) : (float) ln[(size_t) i].ang;
+                vw.placedAngle[(size_t) i] = pan ? (float) (ln[(size_t) i].bal * 60.0) : (float) effAng[i];
+                vw.lineDist[(size_t) i] = (float) std::min (1.0, effDist * lineDist[i]);
+            }
             vw.between = (float) bCur; vw.effDist = (float) effDist; vw.sizeMul = (float) sizeMul;
             for (int i = 0; i < kLines; ++i) { vw.effAngle[(size_t) i] = (float) effAng[i]; vw.effLevelDb[(size_t) i] = (float) (20.0 * std::log10 (std::max (1.0e-4, std::abs (effLin[i])))); }
             for (int k = 0; k < 6; ++k) { vw.trailLvl[(size_t) k] = (float) std::min (1.0, trRes[(size_t) k].lvl * 3.0); vw.trailAng[(size_t) k] = (float) trRes[(size_t) k].ang; vw.trailHz[(size_t) k] = (float) trRes[(size_t) k].hz; }
@@ -456,6 +466,7 @@ namespace prm
                     // a stereo track hears the angle as a pan, in step with the old placement at the default angles
                     static const double defAng[4] = { -60.0, -20.0, 20.0, 60.0 };
                     bool useAngles = path != 0; for (int q = 0; q < 4; ++q) if (effAng[q] != defAng[q]) useAngles = true;
+                    angUsed = useAngles;
                     if (useAngles) l.bal = std::max (-1.0, std::min (1.0, std::sin (l.ang * 0.017453292519943295) * 1.15 * std::min (1.0, spread * 2.5)));
                     else l.bal = pos * spread;                  // until you move a line or set a Path, Spread places the lines as before
                 }
@@ -476,6 +487,7 @@ namespace prm
         int path = 0, tailMode = 0, frzBars = 0, wobShape = 0, slotsUsed = 2; bool wasPlaying = false, tailFading = false, frozenWas = false, frozenTimeout = false;
         double stepDeg = 90.0, distance = 1.0, rearLin = 1.0, baseAng[4] = { -60.0, -20.0, 20.0, 60.0 }, lineLin[4] = { 1.0, 1.0, 1.0, 1.0 }, swing = 0.0, humanize = 0.0, duckAtk = 0.01, duckRel = 0.0012, fadeS = 2.0, wobRate = 1.0, glideK = 0.00045, tailGain = 1.0, frzAge = 0.0;
         bool sync = false, frozen = false, dirty = true, primed = false;
+        double lineDist[4] = { 1.0, 1.0, 1.0, 1.0 }; bool angUsed = false;
         double bT = 0.0, bCur = 0.0, effAng[4] = { -60.0, -20.0, 20.0, 60.0 }, effLin[4] = { 1.0, 1.0, 1.0, 1.0 }, effDist = 1.0, sizeMul = 1.0; bool bWas = false;
         struct Res { double y1 = 0, y2 = 0, b0 = 0, a1 = 0, a2 = 0, hz = 1000, lvl = 0, ang = 0, g[8] = {}; };
         std::array<Res, 6> trRes; sk::Biquad trHp; double trAmt = 0.0, trLen = 2.0, trRoot = 0.0, trSpin = 30.0, trSpinPh = 0.0, trFeed = 0.0; int trScale = 0, trHold = 0, trKickIdx = 6, trKickCnt = 0; bool trActive = false, trDirty = true;

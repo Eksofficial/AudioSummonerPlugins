@@ -327,6 +327,14 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
         repaint();
     };
     addAndMakeVisible (skinKey);
+    if (typed.binauralOffered())                                                // BIN: a headphone monitor (virtual 7.1 on a stereo track), saved with the session
+    {
+        binKey.text = "BIN"; binKey.font = 10.0f; binKey.lit = kLit;
+        binKey.isOn = [this] { return typed.getBinaural(); };
+        binKey.onClick = [this] { typed.setBinaural (! typed.getBinaural()); };
+        binKey.setTooltip ("Headphone monitor: plays the sound as if through 7.1 speakers, folded to your ears (a stereo track is placed as virtual 7.1 first, so the echoes' angles and the Echo Path can be heard). Monitoring only: switch it off before you bounce.");
+        addAndMakeVisible (binKey);
+    }
 
     helpButton.accent = [] { return kLit; };
     helpButton.ink = [] { return kText; };
@@ -358,6 +366,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     licenceKey.setBounds (648, 20, 80, 28);
     skinKey.setBounds (734, 20, 50, 28);
     bypassKey.setBounds (790, 20, 80, 28);
+    if (typed.binauralOffered()) { licenceKey.setBounds (646, 20, 64, 28); binKey.setBounds (714, 20, 46, 28); skinKey.setBounds (764, 20, 46, 28); bypassKey.setBounds (814, 20, 56, 28); }
 
     statusScreen.setBounds (28, 72, 246, 102);
 
@@ -442,7 +451,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     };
 
     for (auto* c : getChildren())                                         // everything made so far is page 1 (except the header)
-        if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2 && c != &thirdKey)
+        if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &binKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2 && c != &thirdKey)
             pageOf.push_back ({ c, 0 });
 
     // ---- EXTRAS: the room, groove and wobble
@@ -454,7 +463,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     cycleKey (pPath, { 356, 222, 156, 26 });
     dial (pStep, "Step", { 356, 254, 78, 90 }); dial (pDistance, "Distance", { 434, 254, 78, 90 }); dial (pRearLvl, "Rear", { 356, 348, 78, 90 });
     extraScreen ({ 356, 444, 156, 166 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText (juce::String (view.slots >= 6 ? "Surround track: " : "Stereo track: ") + "drag a dot to place its line (angle, and Distance for all). The wheel over a dot is its level. Circle moves each repeat on by Step degrees. On a stereo track the angles set the pan.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 14); });
+    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText (juce::String (view.slots >= 6 ? "Surround track: " : "Stereo track: ") + "drag a dot to place its line (its angle and how far out it sits): it stays where you put it while the Echo Path turns it; the ring is where it sounds now. The wheel over a dot is its level. Circle moves each repeat on by Step degrees. On a stereo track the angles set the pan.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 14); });
     dial (pSwing, "Swing", { 540, 224, 108, 96 }); dial (pHumanize, "Humanize", { 649, 224, 108, 96 }); dial (pWobRate, "Wobble rate", { 758, 224, 108, 96 });
     dial (pGlide, "Glide", { 540, 324, 108, 96 });
     key ("TAP TEMPO", { 658, 330, 206, 28 }, 10.0f, [] { return false; },
@@ -477,7 +486,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     building = 2;
     sharedGraph();
     extraPanels.push_back ({ { 20, 198, 500, 420 }, false, 2 }); extraPanels.push_back ({ { 528, 198, 352, 142 }, false, 2 }); extraPanels.push_back ({ { 528, 348, 352, 270 }, false, 2 });
-    extraCaps.push_back ({ "PLACE TABLES . DRAG A CIRCLE OR A SQUARE", { 34, 203, 400, 14 }, 2 }); extraCaps.push_back ({ "MAGIC TRAIL", { 542, 203, 260, 14 }, 2 }); extraCaps.push_back ({ "THE OUTPUT", { 542, 353, 260, 14 }, 2 });
+    extraCaps.push_back ({ "WHERE THE ECHOES SIT . DRAG A CIRCLE OR A SQUARE", { 34, 203, 400, 14 }, 2 }); extraCaps.push_back ({ "MAGIC TRAIL", { 542, 203, 260, 14 }, 2 }); extraCaps.push_back ({ "THE OUTPUT", { 542, 353, 260, 14 }, 2 });
     dragScreen (extraScreen ({ 28, 222, 320, 388 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTables (g, r); }), true);
     dial (pBetween, "Between", { 356, 222, 78, 86 }); dial (pSize, "Room size", { 434, 222, 78, 86 });
     key ("GO TO A", { 356, 312, 76, 24 }, 10.0f, [] { return false; }, [this] { typed.setParamFromUi (pBetween, 0.0f); }, "Table A: the circles.");
@@ -489,7 +498,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
         typed.setParamFromUi (pBDistance, typed.getParam (pDistance));
     }, "Make table B the same as table A, to start from where you are.");
     extraScreen ({ 356, 436, 156, 174 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Circles are table A, squares table B, the dots where the echoes are now. Drag one to place it (angle, and its table's Distance); the wheel over it is its level. Between slides them along the dotted way. Room size scales every line's time (50 leaves it).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 14); });
+    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Circles are table A, squares table B, the dots where the echoes are now. Drag a circle to place a line (its angle, and how far out it sits); it stays put whether the Echo Path moves it or not: the ring is where it sounds now. The wheel over it is its level. Between slides them along the dotted way. Room size scales every line's time (50 leaves it).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 14); });
     dial (pTrail, "Trail", { 540, 222, 82, 88 }); dial (pTrailLen, "Length", { 622, 222, 82, 88 }); dial (pTrailRoot, "Pitch", { 704, 222, 82, 88 }); dial (pTrailSpin, "Spin", { 786, 222, 82, 88 });
     cycleKey (pTrailScale, { 544, 312, 150, 24 });
     key ("FIRE", { 700, 312, 168, 24 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (0); }, "Ring the trail now, with nothing coming in: a short run of the notes, to hear what it does.");
@@ -538,23 +547,32 @@ namespace
     struct Ring { juce::Point<float> c; float R; };
     Ring ringOf (juce::Rectangle<float> r) { return { { r.getCentreX(), r.getCentreY() + 8.0f }, std::min (r.getWidth() * 0.5f - 24.0f, r.getHeight() * 0.5f - 22.0f) }; }
     juce::Point<float> ringAt (const Ring& k, float rad, float deg) { const float a = juce::degreesToRadians (deg); return { k.c.x + std::sin (a) * rad, k.c.y - std::cos (a) * rad }; }
-    float ringRad (const Ring& k, float d, int i) { return k.R * (0.35f + 0.55f * d * (0.5f + 0.1f * (float) i)); }
+    float ringRad (const Ring& k, float d) { return k.R * (0.2f + 0.8f * juce::jlimit (0.0f, 1.0f, d)); }                  // 0 = near the middle (spread over every speaker), 1 = at the speakers
+    float radFrac (const Ring& k, float len) { return juce::jlimit (0.0f, 1.0f, (len / k.R - 0.2f) / 0.8f); }
 }
+
+// where line i is placed (its angle before the Echo Path moves it), and how far out (a share of the Distance)
+float PrismConsole::placedAng (int i) const
+{
+    if (haveView) return view.placedAngle[(size_t) i];
+    return juce::roundToInt (typed.getParam (pLines)) <= 1 ? 0.0f : typed.getParam (pAngle0 + i);
+}
+float PrismConsole::placedDist (int i) const { return typed.getParam (pDistance) * 0.01f * typed.getParam (pLDist0 + i) * 0.01f; }
 
 void PrismConsole::roomDown (juce::Point<float> p, juce::Rectangle<float> r, bool tables)
 {
     const auto k = ringOf (r);
     const int n = juce::jlimit (1, 4, juce::roundToInt (typed.getParam (pLines)));
-    const float dA = typed.getParam (pDistance) * 0.01f, dB = typed.getParam (pBDistance) * 0.01f;
+    const float dB = typed.getParam (pBDistance) * 0.01f;
     float best = 18.0f; dragLine = -1; dragB = false;
-    for (int i = 0; i < n; ++i)
+    for (int i = 0; i < n; ++i)                                                   // the dots are grabbed where they are placed, not where the Echo Path has taken them
     {
-        const float aA = haveView && ! tables ? view.lineAngle[(size_t) i] : typed.getParam (pAngle0 + i);
-        const float dd = p.getDistanceFrom (ringAt (k, ringRad (k, dA, i), aA));
+        const float aA = tables ? typed.getParam (pAngle0 + i) : placedAng (i);
+        const float dd = p.getDistanceFrom (ringAt (k, ringRad (k, placedDist (i)), aA));
         if (dd < best) { best = dd; dragLine = i; dragB = false; }
         if (tables)
         {
-            const float db = p.getDistanceFrom (ringAt (k, ringRad (k, dB, i), typed.getParam (pBAngle0 + i)));
+            const float db = p.getDistanceFrom (ringAt (k, ringRad (k, dB), typed.getParam (pBAngle0 + i)));
             if (db < best) { best = db; dragLine = i; dragB = true; }
         }
     }
@@ -566,10 +584,12 @@ void PrismConsole::roomDrag (juce::Point<float> p, juce::Rectangle<float> r)
 {
     if (dragLine < 0) return;
     const auto k = ringOf (r);
-    const float dx = p.x - k.c.x, dy = p.y - k.c.y, len = std::sqrt (dx * dx + dy * dy);
+    const float dx = p.x - k.c.x, dy = p.y - k.c.y, len = std::sqrt (dx * dx + dy * dy), frac = radFrac (k, len);
     if (len > 5.0f) typed.setParamFromUi (dragB ? pBAngle0 + dragLine : pAngle0 + dragLine, (float) juce::roundToInt (juce::radiansToDegrees (std::atan2 (dx, -dy))));
-    const float d = juce::jlimit (0.0f, 1.0f, ((len / k.R - 0.35f) / 0.55f) / (0.5f + 0.1f * (float) dragLine));
-    typed.setParamFromUi (dragB ? pBDistance : pDistance, (float) juce::roundToInt (d * 100.0f));
+    if (dragB) { typed.setParamFromUi (pBDistance, (float) juce::roundToInt (frac * 100.0f)); return; }
+    float g = typed.getParam (pDistance) * 0.01f;
+    if (g < 0.05f) { typed.setParamFromUi (pDistance, 100.0f); g = 1.0f; }
+    typed.setParamFromUi (pLDist0 + dragLine, (float) juce::roundToInt (juce::jlimit (0.0f, 1.0f, frac / g) * 100.0f));
 }
 
 void PrismConsole::roomWheel (juce::Point<float> p, float dy, juce::Rectangle<float> r, bool tables)
@@ -625,7 +645,7 @@ void PrismConsole::timerCallback()
     pulses.erase (std::remove_if (pulses.begin(), pulses.end(), [] (float a) { return a > 12.0f; }), pulses.end());
     if (pulses.size() > 10) pulses.erase (pulses.begin());
 
-    for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey, &pageKey1, &pageKey2, &thirdKey }) k->refresh();
+    for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &binKey, &licenceKey, &pageKey1, &pageKey2, &thirdKey }) k->refresh();
     if (licenceKey.isVisible() && typed.licensed.load()) licenceKey.setVisible (false);
     for (auto& k : keys) k->refresh();
     for (auto& d : dials) d->refresh();
@@ -970,19 +990,25 @@ void PrismConsole::drawTables (juce::Graphics& g, juce::Rectangle<float> r)
     const float* sp = slots >= 8 ? s8 : (slots >= 6 ? s6 : s2); const int ns = slots >= 8 ? 7 : (slots >= 6 ? 5 : 2);
     for (int i = 0; i < ns; ++i) { const auto p = at (R, sp[i]); g.setColour (kTextDim.withAlpha (0.7f)); g.fillRoundedRectangle (p.x - 5.0f, p.y - 4.0f, 10.0f, 8.0f, 2.0f); }
     const int n = juce::jlimit (1, 4, juce::roundToInt (typed.getParam (pLines)));
-    const float dA = typed.getParam (pDistance) * 0.01f, dB = typed.getParam (pBDistance) * 0.01f, dN = haveView ? view.effDist : dA, bw = haveView ? view.between : 0.0f;
-    auto rad = [&] (float d, int i) { return R * (0.35f + 0.55f * d * (0.5f + 0.1f * (float) i)); };
+    const float dB = typed.getParam (pBDistance) * 0.01f, bw = haveView ? view.between : 0.0f;
+    auto rad = [&] (float d, int) { return R * (0.2f + 0.8f * juce::jlimit (0.0f, 1.0f, d)); };
     for (int i = 0; i < n; ++i)
     {
         const float aA = typed.getParam (pAngle0 + i), aB = typed.getParam (pBAngle0 + i);
         float dd = aB - aA; while (dd > 180.0f) dd -= 360.0f; while (dd < -180.0f) dd += 360.0f;
         // the way from A to B, drawn as a dotted arc
-        for (int k = 0; k <= 24; ++k) { const float u = (float) k / 24.0f; const auto p = at (rad (dA + (dB - dA) * u, i), aA + dd * u); g.setColour (kLineCols[i].withAlpha (0.22f)); g.fillEllipse (p.x - 1.0f, p.y - 1.0f, 2.0f, 2.0f); }
-        const auto pa = at (rad (dA, i), aA), pb = at (rad (dB, i), aB);
+        for (int k = 0; k <= 24; ++k) { const float u = (float) k / 24.0f; const auto p = at (rad (placedDist (i) + (dB - placedDist (i)) * u, i), aA + dd * u); g.setColour (kLineCols[i].withAlpha (0.22f)); g.fillEllipse (p.x - 1.0f, p.y - 1.0f, 2.0f, 2.0f); }
+        const auto pa = at (rad (placedDist (i), i), aA), pb = at (rad (dB, i), aB);
         g.setColour (kLineCols[i].withAlpha (0.8f)); g.drawEllipse (pa.x - 6.0f, pa.y - 6.0f, 12.0f, 12.0f, 1.4f);
         g.setColour (kTableB.withAlpha (0.9f)); g.drawRect (pb.x - 5.5f, pb.y - 5.5f, 11.0f, 11.0f, 1.4f);
-        const float ang = haveView ? view.effAngle[(size_t) i] : aA, lvl = haveView ? juce::jlimit (0.0f, 1.0f, view.lineLevel[(size_t) i]) : 0.3f;
+        const float ang = placedAng (i), lvl = haveView ? juce::jlimit (0.0f, 1.0f, view.lineLevel[(size_t) i]) : 0.3f, dN = haveView ? view.lineDist[(size_t) i] : placedDist (i);
         const auto p = at (rad (dN, i), ang);
+        if (haveView && std::abs (view.lineAngle[(size_t) i] - ang) > 1.5f)                       // the Echo Path turns the line round on top of its place: the ghost is where it sounds now
+        {
+            const auto gh = at (rad (dN, i), view.lineAngle[(size_t) i]);
+            g.setColour (kLineCols[i].withAlpha (0.25f)); g.drawLine (p.x, p.y, gh.x, gh.y, 1.0f);
+            g.setColour (kLineCols[i].withAlpha (0.55f)); g.drawEllipse (gh.x - 5.0f, gh.y - 5.0f, 10.0f, 10.0f, 1.4f);
+        }
         sk::slate::halo (g, p, 12.0f, kLineCols[i], 0.25f + 0.4f * lvl);
         g.setColour (kLineCols[i]); g.fillEllipse (p.x - 5.0f, p.y - 5.0f, 10.0f, 10.0f);
         g.setColour (juce::Colour (0xff0c0d10)); g.setFont (mono (7.5f)); g.drawText (juce::String (i + 1), juce::Rectangle<float> (p.x - 6.0f, p.y - 5.0f, 12.0f, 10.0f), juce::Justification::centred, false);
@@ -1058,12 +1084,18 @@ void PrismConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
         g.setColour (lit.withAlpha (0.6f)); g.drawRoundedRectangle (p.x - 11.0f, p.y - 8.0f, 22.0f, 16.0f, 3.0f, 1.2f);
         g.setFont (mono (8.5f)); g.setColour (kText); g.drawText (s.n, juce::Rectangle<float> (p.x - 11.0f, p.y - 8.0f, 22.0f, 16.0f), juce::Justification::centred, false);
     }
-    const int n = juce::jlimit (1, 4, juce::roundToInt (typed.getParam (pLines))); const float dist = typed.getParam (pDistance) * 0.01f;
+    const int n = juce::jlimit (1, 4, juce::roundToInt (typed.getParam (pLines)));
     static const juce::Colour cols[4] = { juce::Colour (0xffff9bb8), juce::Colour (0xff8fd1ff), juce::Colour (0xff9be88a), juce::Colour (0xffffc46b) };
     for (int i = 0; i < n; ++i)
     {
-        const float ang = haveView ? view.lineAngle[(size_t) i] : typed.getParam (pAngle0 + i), lvl = haveView ? juce::jlimit (0.0f, 1.0f, view.lineLevel[(size_t) i]) : 0.3f;
-        const auto p = at (R * (0.35f + 0.55f * dist * (0.5f + 0.1f * (float) i)), ang);
+        const float ang = placedAng (i), lvl = haveView ? juce::jlimit (0.0f, 1.0f, view.lineLevel[(size_t) i]) : 0.3f, rr = R * (0.2f + 0.8f * juce::jlimit (0.0f, 1.0f, placedDist (i)));
+        const auto p = at (rr, ang);
+        if (haveView && std::abs (view.lineAngle[(size_t) i] - ang) > 1.5f)                       // the Echo Path moves it round the room on top of its place: the ring is where it sounds now
+        {
+            const auto gh = at (rr, view.lineAngle[(size_t) i]);
+            g.setColour (cols[i].withAlpha (0.25f)); g.drawLine (p.x, p.y, gh.x, gh.y, 1.0f);
+            g.setColour (cols[i].withAlpha (0.55f)); g.drawEllipse (gh.x - 5.0f, gh.y - 5.0f, 10.0f, 10.0f, 1.4f);
+        }
         sk::slate::halo (g, p, 12.0f, cols[i], 0.25f + 0.4f * lvl);
         g.setColour (cols[i]); g.fillEllipse (p.x - 5.0f, p.y - 5.0f, 10.0f, 10.0f);
         g.setColour (juce::Colour (0xff0c0d10)); g.setFont (mono (7.5f)); g.drawText (juce::String (i + 1), juce::Rectangle<float> (p.x - 6.0f, p.y - 5.0f, 12.0f, 10.0f), juce::Justification::centred, false);

@@ -413,7 +413,9 @@ namespace chn
             double p = 0.0;
             if (! lone) { const double m = spread * (double) (k / 2 + 1) / (double) np; p = (k & 1) ? m : -m; }
             p = std::clamp (p + panT[k] * 2.0, -1.0, 1.0);                                                                 // -1 left .. 1 right
-            lineAngDeg[k] = std::asin (p) * 57.29577951308232;
+            const double a0 = std::asin (p);
+            if (rotateRad != 0.0) p = std::sin (a0 + rotateRad);                                                          // Rotate turns the pair's picture: 90 moves every line to one side, 180 swaps left and right
+            lineAngDeg[k] = (a0 + rotateRad) * 57.29577951308232;
             const double th = (p + 1.0) * 0.25 * 3.14159265358979323846;
             if (slotsUsed == 1) l.pan[0] = 1.0; else { l.pan[0] = std::cos (th) * 1.4142; l.pan[1] = std::sin (th) * 1.4142; }
         }

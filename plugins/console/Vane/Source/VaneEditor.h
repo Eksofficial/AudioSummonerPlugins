@@ -4,10 +4,11 @@
 #include "SkGameKit.h"
 #include "SkRiteSound.h"
 
-// Vane's window: Temper's console, with the room as the main screen (a top-down 7.1 room: drag a speaker's dot up and down to set its own cutoff).
+// Vane's window: Temper's console, with the room as the main screen (a top-down 7.1 room: drag a speaker's dot up and down to set its own cutoff, drag the room to place the Orbit's bright spot).
 class VaneConsole : public sk::con::Console, public juce::FileDragAndDropTarget
 {
 public:
+    static constexpr int kH = 700;                                // taller than the kit's 624 so the room is full size on every page
     explicit VaneConsole (VaneProcessor& p);
 
     void tick() override;
@@ -34,6 +35,8 @@ private:
     sk::game::Touch roomTouch;
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
     std::vector<std::pair<sk::con::Key*, int>> cycles;
+    juce::Point<float> roomCentre (juce::Rectangle<float> r, bool compact = false) const;
+    float roomRadius (juce::Rectangle<float> r, bool compact = false) const;
     juce::Point<float> speakerAt (juce::Rectangle<float> r, int slot, bool compact = false) const;
     bool active (int slot) const;
 

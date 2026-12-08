@@ -31,6 +31,7 @@ namespace vne
         pPreview, pPassKind, pTurns, pPassLayout, pPassBin,                              // headphone preview and the pass export
         pOcc, pOccSide, pOccWidth, pOccLeak,                                             // page 3: Occlusion
         pFly, pFlyAuto, pFlyTime, pFlyPos, pFlyAxis, pFlyReach, pFlyDist, pFlyDopp,      // page 3: Fly-by
+        pOrbHold, pOrbAngle,                                                             // the Orbit by hand
         kNumParams
     };
 
@@ -91,6 +92,8 @@ namespace vne
         sk::cont   ("flyreach",  "Reach",         20.0f, 85.0f, 1.0f, 70.0f, 0, "deg"),
         sk::cont   ("flydist",   "Closest",       1.0f, 60.0f, 0.5f, 8.0f, 1, "m", 8.0f),
         sk::cont   ("flydopp",   "Doppler",       0.0f, 300.0f, 1.0f, 100.0f, 0, "%"),
+        sk::toggle ("orbhold",   "Orbit Hold",    false),
+        sk::cont   ("orbangle",  "Orbit Angle",   -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -186,13 +189,15 @@ namespace vne
             case pOccWidth:  return "How much of the room the wall covers, in degrees round the listener.";
             case pOccLeak:   return "How much of the sound still gets through the wall unmuffled (a thin wall, a crack under the door).";
             case pFly:       return "Fly-by: the sound is a thing that flies past you on a straight path, placed round the speakers with its level, dullness and Doppler pitch following the distance. Off passes the sound as it is.";
-            case pFlyAuto:   return "On: the flight starts when you press FIRE and runs for the Fly Time (a game fires it). Off: Fly Position places the source on its path by hand (a game can drive that).";
+            case pFlyAuto:   return "On: the flight starts when you press FIRE and runs for the Fly Time (a game fires it); Fly Position is not used. Off: Fly Position places the source on its path by hand (a game can drive that).";
             case pFlyTime:   return "How long the pass takes, from far on one side to far on the other.";
             case pFlyPos:    return "Where the source is on its path (0 far on one side, 50 closest, 100 far on the other). Used when Auto is off.";
             case pFlyAxis:   return "Which way the closest point lies: 0 passes in front of you, 180 behind you, 90 on your right.";
             case pFlyReach:  return "How far round it starts and ends, as an angle from the closest point. Larger is a longer, faster run.";
             case pFlyDist:   return "How close the source gets, in metres. Closer is louder, with a bigger Doppler swing.";
             case pFlyDopp:   return "How much the pitch bends as it passes: 100 is physical, 0 none, 300 exaggerated.";
+            case pOrbHold:   return "Holds the Orbit's bright spot where you put it instead of letting it turn: drag the spot round the room screen, or set Orbit Angle. Off lets it turn again from there.";
+            case pOrbAngle:  return "Where the Orbit's bright spot stands while Orbit Hold is on, as an angle from the front (0 front, 90 right, 180 behind, -90 left). Drag the spot on the room screen to set it.";
             case pPassBin:   return "Also export a stereo headphone file of the pass (the same fold as Headphone Preview).";
             default:         return "";
         }

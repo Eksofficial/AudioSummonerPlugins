@@ -181,6 +181,8 @@ namespace sk::con
     public:
         // opt-in: while altOn() is true the dial stands for another parameter (altIndex) under altLabel (Vane: Orbit Rate becomes One Turn when Sync is on)
         int altIndex = -1; juce::String altLabel; std::function<bool()> altOn;
+        // opt-in: while greyOn() is true the dial is drawn dimmed (the setting is not used right now); it still takes the mouse (Vane: Fly Position while Auto is on)
+        std::function<bool()> greyOn;
         Dial (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), baseIndex (idx), label (lbl), baseLabel (lbl)
         {
             prm = proc.state->getParameter (proc.info (idx).id);
@@ -218,6 +220,7 @@ namespace sk::con
         void refresh()
         {
             follow();
+            if (greyOn) { const bool gr = greyOn(); if (gr != greyed) { greyed = gr; setAlpha (gr ? 0.4f : 1.0f); } }
             if (proc.linkOn()) { const float o = proc.linkOffset (index); if (std::abs (o - linkOff) > 0.002f || (o == 0.0f) != (linkOff == 0.0f)) { linkOff = o; repaint(); } }
             const float v = proc.getParam (index);
             if (v != lastValue) { lastValue = v; repaint(); atMax = dark && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); }
@@ -322,7 +325,7 @@ namespace sk::con
         void setNorm (float n) { if (prm != nullptr) prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, n)); }
         struct Rune { float t, life, dx; int glyph; };
         std::vector<Rune> runes;
-        bool atMax = false;
+        bool atMax = false, greyed = false;
         float spawnIn = 0.0f;
         sk::SkProcessorBase& proc;
         int index, baseIndex;

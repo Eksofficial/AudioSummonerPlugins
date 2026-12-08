@@ -132,7 +132,7 @@ namespace vne
             kind = std::clamp ((int) (v[pKind] + 0.5f), 0, 3); mode = std::clamp ((int) (v[pMode] + 0.5f), 0, 3);
             cut = v[pCut]; reso = v[pReso] * 0.01; drive = v[pDrive] * 0.01; phaseAmt = v[pPhase] * 0.01;
             fb = v[pFrontBack]; lr = v[pLeftRight]; orbit = v[pOrbit]; rate = v[pRate]; sync = v[pSync] > 0.5f; div = std::clamp ((int) (v[pDiv] + 0.5f), 0, 3);
-            lfeOn = v[pLfe] > 0.5f;
+            lfeOn = v[pLfe] > 0.5f; hold = v[pOrbHold] > 0.5f; holdAng = v[pOrbAngle] * 0.017453292519943295;
             for (int k = 0; k < 8; ++k) own[k] = v[pS0 + k];
             mix = v[pMix] * 0.01; outG = sk::dbToLin (v[pOutput]);
             path = std::clamp ((int) (v[pPath] + 0.5f), 0, 3); phaseSpread = v[pPhaseSpread] * 0.01; smoothMs = v[pSmooth]; resoFB = v[pResoFB] * 0.01; linkPairs = v[pLinkPairs] > 0.5f; lfeFollow = v[pLfeFollow] > 0.5f; lfeMute = v[pLfeMute] > 0.5f; stereoFirst = v[pStereo] > 0.5f; preview = v[pPreview] > 0.5f;
@@ -269,11 +269,12 @@ namespace vne
             // the Orbit's phase: free (rpm) or with the song
             const double step = 8.0 / sr;
             if (extPhase) phase = phaseExt;
+            else if (hold) phase = std::fmod (holdAng + 6.283185307179586, 6.283185307179586);      // the Orbit by hand: the bright spot stands where it was put
             else if (sync && playing) phase = 6.283185307179586 * std::fmod (ppq / kDivBeats[div] , 1.0);
             else phase += 6.283185307179586 * step * (sync ? bpm / 60.0 / kDivBeats[div] : rate / 60.0);
             if (phase > 1.0e6) phase = std::fmod (phase, 6.283185307179586);
             randT += step * (sync ? bpm / 60.0 / kDivBeats[div] : rate / 60.0) * 6.283185307179586; if (randT > 1.0) { randT = 0.0; randTgt = (rng.uni() * 2.0 - 1.0) * 3.14159265358979; }
-            randAng += (randTgt - randAng) * 0.002;
+            if (hold) randAng = std::fmod (holdAng + 9.42477796076938, 6.283185307179586) - 3.14159265358979; else randAng += (randTgt - randAng) * 0.002;
             folLevel = std::clamp ((20.0 * std::log10 (std::max (envNow, 1.0e-6)) + 60.0) / 60.0, 0.0, 1.0);
             // the wall: each speaker's cover by the wall's arc (a raised-cosine bump), smoothed
             {
@@ -334,6 +335,7 @@ namespace vne
         double bpm = 120.0, ppq = 0.0, phase = 0.0, inPk = 0.0, outPk = 0.0, own[8] {}, curHz[8] {}, peak[8] {};
         int kind = 0, mode = 0, div = 2, tick = 0, slotsUsed = 2;
         sk::Capture capture; Binaural bin; std::vector<float> mAudio, mMeta; int cap = 0, memVersion = 0; bool captureAllowed = true, preview = false, extPhase = false; double phaseExt = 0.0;
+        bool hold = false; double holdAng = 0.0;
         bool stereoFirst = false, sync = false, lfeOn = false, playing = false, cached = false, snapped = false;
         float last[kNumParams] {};
         std::array<float, kNumParams> pv {};

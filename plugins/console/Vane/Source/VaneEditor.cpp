@@ -16,30 +16,33 @@ juce::AudioProcessorEditor* VaneTraits::createEditor (sk::SkProcessorBase& p)
 }
 
 //==============================================================================
-// the mouse over the room: drag a dot up (brighter) or down (darker), double-click to reset, wheel to step
+// the mouse over the room: drag a dot up (brighter) or down (darker), double-click to reset, wheel to step.
+// Anywhere else in the room: drag the Orbit's bright spot round by hand (it holds there: Orbit Hold), double-click an empty place to let it turn again.
 class VaneConsole::Hit : public juce::Component
 {
 public:
-    Hit (VaneConsole& o, sk::SkProcessorBase& p, bool smallRoom = false) : owner (o), proc (p), compact (smallRoom) { setMouseCursor (juce::MouseCursor::UpDownResizeCursor); }
+    Hit (VaneConsole& o, sk::SkProcessorBase& p, bool smallRoom = false) : owner (o), proc (p), compact (smallRoom) { setMouseCursor (juce::MouseCursor::CrosshairCursor); }
+    void mouseMove (const juce::MouseEvent& e) override { setMouseCursor (pick (e.position) >= 0 ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::CrosshairCursor); }
     void mouseDown (const juce::MouseEvent& e) override
     {
-        slot = pick (e.position);
-        if (slot < 0) return;
+        slot = pick (e.position); spin = false;
+        if (slot < 0) { spin = grab (e.position, true); return; }
         prm = proc.state->getParameter (proc.info (pS0 + slot).id);
         if (prm == nullptr) return;
         start = proc.getParam (pS0 + slot); prm->beginChangeGesture();
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
+        if (spin) { grab (e.position, false); return; }
         if (slot < 0 || prm == nullptr) return;
         const float v = juce::jlimit (-4.0f, 4.0f, start - (float) e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 400.0f : 40.0f));
         prm->setValueNotifyingHost (prm->convertTo0to1 (v));
     }
-    void mouseUp (const juce::MouseEvent&) override { if (slot >= 0 && prm != nullptr) prm->endChangeGesture(); slot = -1; prm = nullptr; }
+    void mouseUp (const juce::MouseEvent&) override { if (slot >= 0 && prm != nullptr) prm->endChangeGesture(); slot = -1; prm = nullptr; spin = false; }
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
         const int s = pick (e.position);
-        if (s < 0) return;
+        if (s < 0) { proc.setParamFromUi (pOrbHold, 0.0f); return; }
         if (auto* q = proc.state->getParameter (proc.info (pS0 + s).id)) { q->beginChangeGesture(); q->setValueNotifyingHost (q->convertTo0to1 (0.0f)); q->endChangeGesture(); }
     }
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
@@ -52,13 +55,23 @@ public:
         }
     }
 private:
+    // put the Orbit's bright spot at the mouse's angle (Orbit Hold on; with Orbit at 0 the Orbit is opened to 2 octaves so it can be heard)
+    bool grab (juce::Point<float> p, bool first)
+    {
+        const auto c = owner.roomCentre (getLocalBounds().toFloat().reduced (1.5f), compact);
+        const float dx = p.x - c.x, dy = p.y - c.y;
+        if (dx * dx + dy * dy < 100.0f) return first ? false : spin;
+        if (first && proc.getParam (pOrbit) < 0.01f) proc.setParamFromUi (pOrbit, 2.0f);
+        proc.setParamFromUi (pOrbHold, 1.0f);
+        proc.setParamFromUi (pOrbAngle, std::round (std::atan2 (dx, -dy) * 57.29577951308232f));
+        return true;
+    }
     int pick (juce::Point<float> p) const
     {
         int best = -1; float bd = 22.0f;
         const auto r = getLocalBounds().toFloat().reduced (1.5f);
         for (int k = 0; k < 8; ++k)
         {
-            if (! owner.active (k)) continue;
             const float d = p.getDistanceFrom (owner.speakerAt (r, k, compact));
             if (d < bd) { bd = d; best = k; }
         }
@@ -67,7 +80,7 @@ private:
     VaneConsole& owner;
     sk::SkProcessorBase& proc;
     juce::RangedAudioParameter* prm = nullptr;
-    bool compact = false;
+    bool compact = false, spin = false;
     int slot = -1;
     float start = 0.0f;
 };
@@ -75,10 +88,13 @@ private:
 //==============================================================================
 bool VaneConsole::active (int slot) const { return ! haveView || slot < view.slots; }
 
+juce::Point<float> VaneConsole::roomCentre (juce::Rectangle<float> r, bool compact) const { (void) compact; return r.getCentre(); }
+float VaneConsole::roomRadius (juce::Rectangle<float> r, bool compact) const { return std::min (r.getWidth() * 0.43f, r.getHeight() * (compact ? 0.25f : 0.35f)); }
+
 juce::Point<float> VaneConsole::speakerAt (juce::Rectangle<float> r, int slot, bool compact) const
 {
-    const auto c = r.getCentre(); const float R = std::min (r.getWidth() * 0.43f, r.getHeight() * (compact ? 0.25f : 0.40f));
-    const int slots = haveView ? view.slots : 8;
+    const auto c = r.getCentre(); const float R = roomRadius (r, compact);
+    const int slots = haveView && view.slots >= 6 ? view.slots : 8;                    // a stereo or mono track still shows the whole 7.1 room (BIN makes it audible)
     if (slot == 3) return { c.x + R * 0.0f, c.y - R * 0.40f };                       // the sub sits between the listener and the front
     const double a = Dsp::angleOf (slot, slots);
     return { c.x + R * (float) std::sin (a), c.y - R * (float) std::cos (a) };
@@ -86,38 +102,42 @@ juce::Point<float> VaneConsole::speakerAt (juce::Rectangle<float> r, int slot, b
 
 void VaneConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r, bool compact)
 {
-    const auto c = r.getCentre(); const float R = std::min (r.getWidth() * 0.43f, r.getHeight() * (compact ? 0.25f : 0.40f));
+    const auto c = r.getCentre(); const float R = roomRadius (r, compact);
     g.setColour (kText); g.setFont (mono (11.0f));
     g.drawText (">> THE ROOM . " + juce::String (haveView ? (view.slots >= 8 ? "7.1" : view.slots >= 6 ? "5.1" : view.slots == 2 ? "STEREO" : "MONO") : "7.1"),
                 r.withHeight (26.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
     g.setColour (kTextDim); g.setFont (mono (9.0f));
-    if (! compact) g.drawText ("DRAG A DOT UP OR DOWN: ITS OWN CUTOFF", r.withTrimmedTop (r.getHeight() - 20.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    g.drawText ("DOT: DRAG UP/DOWN = CUTOFF . ROOM: DRAG = ORBIT", r.withTrimmedTop (r.getHeight() - 20.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    if (haveView && view.slots <= 2 && ! typed.getBinaural())
+    { g.setColour (kTextDim.withAlpha (0.8f)); g.drawText ("STEREO TRACK: BIN PLAYS ALL 8", r.withTrimmedTop (r.getHeight() - 34.0f).withHeight (13.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false); }
     // rings and the front mark
     for (float f : { 0.5f, 1.0f }) { g.setColour (kTextDim.withAlpha (0.22f)); g.drawEllipse (c.x - R * f, c.y - R * f, R * 2.0f * f, R * 2.0f * f, 1.0f); }
     if (! compact) { g.setColour (kTextDim.withAlpha (0.5f)); g.drawText ("FRONT", juce::Rectangle<float> (c.x - 30.0f, c.y - R - 24.0f, 60.0f, 12.0f), juce::Justification::centred, false); }
     // the bright spot of the Orbit
-    if (haveView && typed.getParam (pOrbit) > 0.01f)
+    const bool held = typed.getParam (pOrbHold) > 0.5f;
+    if (haveView && (typed.getParam (pOrbit) > 0.01f || held))
     {
-        const double a = view.orbit;
+        const double a = held ? (double) typed.getParam (pOrbAngle) * 0.017453292519943295 : (double) view.orbit;
         const juce::Point<float> tip (c.x + R * 1.12f * (float) std::sin (a), c.y - R * 1.12f * (float) std::cos (a));
         juce::Path wedge; wedge.startNewSubPath (c);
         for (int i = -6; i <= 6; ++i) { const double b = a + i * 0.06; wedge.lineTo (c.x + R * 1.05f * (float) std::sin (b), c.y - R * 1.05f * (float) std::cos (b)); }
         wedge.closeSubPath();
         g.setColour (sk::slate::ember.withAlpha (dark ? 0.16f : 0.0f)); g.fillPath (wedge);
         g.setColour ((dark ? sk::slate::emberHi : kLit).withAlpha (0.45f)); g.drawLine (c.x, c.y, tip.x, tip.y, 1.0f);
-        sk::slate::halo (g, tip, 10.0f, dark ? sk::slate::glow : kLit, 0.7f);
+        sk::slate::halo (g, tip, 10.0f, dark ? sk::slate::glow : kLit, typed.getParam (pOrbit) > 0.01f ? 0.7f : 0.3f);
+        if (held) { g.setColour ((dark ? sk::slate::emberHi : kLit).withAlpha (0.9f)); g.drawEllipse (tip.x - 6.0f, tip.y - 6.0f, 12.0f, 12.0f, 1.2f); }
     }
     g.setColour (kText.withAlpha (0.8f)); g.fillEllipse (c.x - 3.0f, c.y - 3.0f, 6.0f, 6.0f);                          // the listener
     static const char* const nm[8] = { "L", "R", "C", "LFE", "LS", "RS", "LB", "RB" };
     for (int k = 0; k < 8; ++k)
     {
-        const bool on = active (k);
+        const bool on = active (k) || typed.getBinaural();
         const auto p = speakerAt (r, k, compact);
         const float lv = haveView ? juce::jlimit (0.0f, 1.0f, (20.0f * std::log10 (std::max (view.level[(size_t) k], 1.0e-4f)) + 54.0f) / 54.0f) : 0.0f;
         const double hz = haveView ? view.cutHz[(size_t) k] : (double) typed.getParam (pCut);
         const float pos = (float) juce::jlimit (0.0, 1.0, sk::Meridian::normOf (hz));
         const auto col = dark ? sk::slate::emberHi : kLit;
-        const float al = on ? 1.0f : 0.25f;
+        const float al = on ? 1.0f : 0.4f;
         // the dot's gauge: where its cutoff is between 80 Hz and 20 kHz
         juce::Path track; track.addCentredArc (p.x, p.y, 13.0f, 13.0f, 0.0f, juce::degreesToRadians (-135.0f), juce::degreesToRadians (135.0f), true);
         g.setColour (kTextDim.withAlpha (0.35f * al)); g.strokePath (track, juce::PathStrokeType (2.0f));
@@ -520,33 +540,37 @@ void VaneConsole::drawSpeakers (juce::Graphics& g, juce::Rectangle<float> r)
 }
 
 //==============================================================================
-VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filter"), typed (p), sound (p, Dsp::kMaxSeconds), set (p, "Vane", passJob)
+VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filter", kW, kH), typed (p), sound (p, Dsp::kMaxSeconds), set (p, "Vane", passJob)
 {
-    // the plates
+    // the plates (MAIN)
     panel ({ 20, 64, 262, 118 });
-    panel ({ 20, 190, 262, 162 });
-    panel ({ 290, 64, 430, 288 });
+    panel ({ 20, 190, 262, 258 });
+    panel ({ 290, 64, 430, 384 });
     panel ({ 728, 64, 152, 140 });
-    panel ({ 728, 212, 152, 140 }, true);
-    panel ({ 20, 362, 424, 230 });
-    panel ({ 452, 362, 428, 230 });
+    panel ({ 728, 212, 152, 236 }, true);
+    panel ({ 20, 458, 424, 230 });
+    panel ({ 452, 458, 428, 230 });
     label ("BLEND", { 740, 215, 100, 12 });
-    label ("THE FILTER AND THE ROOM", { 34, 367, 260, 14 });
-    label ("THE SPEAKERS  (EACH ITS OWN CUTOFF, IN OCTAVES)", { 466, 367, 400, 14 });
+    label ("THE FILTER AND THE ROOM", { 34, 463, 260, 14 });
+    label ("THE SPEAKERS  (EACH ITS OWN CUTOFF, IN OCTAVES)", { 466, 463, 400, 14 });
 
     statusScreen = screen ({ 28, 72, 246, 102 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); });
-    roomScreen = screen ({ 298, 72, 414, 272 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
+    roomScreen = screen ({ 298, 72, 414, 368 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
     hexScreen = screen ({ 736, 72, 136, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); });
     hit = std::make_unique<Hit> (*this, p);
     hit->setBounds (roomScreen->getBounds());
     addAndMakeVisible (*hit); reg (*hit);
 
-    // type, mode, the orbit's turn, the LFE
+    // type, mode, the orbit's turn and its hold, the LFE
     choiceKeys (pKind, { "OTA", "Ladder", "Comb", "Formant" }, { 28, 198, 60, 26 }, 62, 0, 9.0f);
     choiceKeys (pMode, { "LP", "HP", "BP", "Notch" }, { 28, 232, 60, 26 }, 62, 0, 10.5f);
-    toggleKey (pSync, "ORBIT SYNC", { 28, 264, 246, 24 }, 10.0f);
+    toggleKey (pSync, "ORBIT SYNC", { 28, 264, 120, 24 }, 10.0f);
+    toggleKey (pOrbHold, "HOLD ORBIT", { 154, 264, 120, 24 }, 10.0f);
     toggleKey (pLfe, "FILTER THE LFE TOO", { 28, 290, 246, 24 }, 10.0f);
     toggleKey (pPreview, "HEADPHONES (PREVIEW)", { 28, 316, 246, 24 }, 10.0f);
+    dial (pOrbAngle, "Orbit Angle", { 28, 346, 100, 98 });
+    screen ({ 134, 352, 140, 88 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Drag the room screen to put the Orbit's bright spot where you want it: it holds there. Double-click an empty place (or HOLD ORBIT) to let it turn again.", r.reduced (4.0f, 2.0f).toNearestInt(), juce::Justification::topLeft, 7); });
 
     // the filter and the room
     {
@@ -554,87 +578,90 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
         const char* nm[8] = { "Cutoff", "Reso", "Drive", "Phase", "Front/Back", "Left/Right", "Orbit", "Orbit Rate" };
         for (int i = 0; i < 8; ++i)
         {
-            auto* d = dial (ps[i], nm[i], { 28 + (i % 4) * 102, 388 + (i / 4) * 100, 100, 94 });
+            auto* d = dial (ps[i], nm[i], { 28 + (i % 4) * 102, 484 + (i / 4) * 100, 100, 94 });
             if (ps[i] == pRate) { d->altIndex = pDiv; d->altLabel = "One Turn"; d->altOn = [this] { return typed.getParam (pSync) > 0.5f; }; }
+            if (ps[i] == pRate) d->greyOn = [this] { return typed.getParam (pOrbHold) > 0.5f && typed.getParam (pSync) < 0.5f; }; 
         }
     }
     // the speakers
-    for (int i = 0; i < 8; ++i) dial (pS0 + i, kSpeaker[i], { 462 + (i % 4) * 104, 388 + (i / 4) * 100, 100, 94 });
-    dial (pMix, "Mix", { 736, 228, 68, 70 }); dial (pOutput, "Output", { 804, 228, 68, 70 });
+    for (int i = 0; i < 8; ++i) dial (pS0 + i, kSpeaker[i], { 462 + (i % 4) * 104, 484 + (i / 4) * 100, 100, 94 });
+    dial (pMix, "Mix", { 748, 228, 112, 104 }); dial (pOutput, "Output", { 748, 338, 112, 104 });
 
     //==========================================================================
-    // The room, small, at the top of EXTRAS, EXPORT and GAME (the dots work here too); the page's settings fill the drawer below it.
-    auto topRoom = [this, &p]
+    // The room, full size, at the top left of EXTRAS, EXPORT and GAME (the dots and the Orbit spot work here too); the page's settings fill the rest.
+    auto bigRoom = [this, &p]
     {
-        panel ({ 20, 64, 860, 126 });
-        auto* sc = screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r, true); });
-        auto h = std::make_unique<Hit> (*this, p, true);
+        panel ({ 20, 64, 340, 340 });
+        auto* sc = screen ({ 28, 72, 324, 324 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
+        auto h = std::make_unique<Hit> (*this, p);
         h->setBounds (sc->getBounds()); addAndMakeVisible (*h); reg (*h);
         extraHits.push_back (std::move (h));
     };
     pathBits = { 0, 1, 1, 2 };                                                                       // main, extras, export (an extras page), game: the title key opens GAME
 
-    // PAGE 2: the link and resonance of the speakers, the orbit path, a monitor, movement from the sound
+    // PAGE 2: the cutoffs and links of the speakers, the orbit path, a monitor, movement from the sound
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
-    topRoom();
-    panel ({ 20, 198, 400, 200 }); panel ({ 428, 198, 452, 200 }); panel ({ 20, 406, 560, 212 }); panel ({ 588, 406, 292, 212 });
-    label ("THE SPEAKERS", { 34, 203, 260, 14 }); label ("THE ORBIT'S PATH", { 442, 203, 260, 14 }); label ("MOVEMENT FROM THE SOUND", { 34, 411, 300, 14 }); label ("MONITOR", { 602, 411, 200, 14 });
-    toggleKey (pLinkPairs, "LINK PAIRS", { 28, 222, 176, 28 }, 10.0f); toggleKey (pLfeFollow, "LFE FOLLOWS", { 28, 254, 176, 28 }, 10.0f); toggleKey (pLfeMute, "MUTE THE LFE", { 28, 286, 176, 28 }, 10.0f); toggleKey (pStereo, "STEREO FIRST", { 28, 318, 176, 28 }, 10.0f);
-    dial (pResoFB, "Reso F/B", { 212, 222, 100, 108 }); dial (pSmooth, "Smooth", { 316, 222, 100, 108 });
-    screen ({ 212, 334, 204, 58 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Pairs share one offset; the LFE can follow the average. Reso F/B makes the rear more resonant. Smooth is how fast a cutoff glides.", r.reduced (4.0f, 2.0f).toNearestInt(), juce::Justification::topLeft, 5); });
-    cycleKey (pPath, { 436, 222, 436, 26 });
-    screen ({ 436, 254, 240, 138 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPath (g, r); });
-    dial (pPhaseSpread, "Phase spread", { 686, 262, 140, 120 });
-    screen ({ 28, 430, 262, 182 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFollow (g, r); });
-    dial (pFolAmt, "Amount", { 298, 430, 92, 110 }); dial (pFolAtk, "Attack", { 392, 430, 92, 110 }); dial (pFolRel, "Release", { 486, 430, 92, 110 });
-    cycleKey (pFolWho, { 298, 548, 150, 28 });
-    screen ({ 298, 578, 276, 34 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("The level of the input moves the cutoffs (negative closes them).", r.reduced (4.0f, 2.0f).toNearestInt(), juce::Justification::topLeft, 2); });
+    bigRoom();
+    panel ({ 368, 64, 512, 176 }); panel ({ 368, 248, 512, 156 }); panel ({ 20, 412, 540, 272 }); panel ({ 568, 412, 312, 272 });
+    label ("THE SPEAKERS", { 382, 69, 260, 14 }); label ("THE ORBIT'S PATH", { 382, 253, 260, 14 }); label ("MOVEMENT FROM THE SOUND", { 34, 417, 300, 14 }); label ("MONITOR", { 582, 417, 200, 14 });
+    screen ({ 376, 84, 296, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCutoffs (g, r); });
+    dial (pResoFB, "Reso F/B", { 678, 84, 96, 104 }); dial (pSmooth, "Smooth", { 776, 84, 96, 104 });
+    toggleKey (pLinkPairs, "LINK PAIRS", { 376, 198, 120, 28 }, 10.0f); toggleKey (pLfeFollow, "LFE FOLLOWS", { 500, 198, 120, 28 }, 10.0f);
+    toggleKey (pLfeMute, "MUTE THE LFE", { 624, 198, 120, 28 }, 10.0f); toggleKey (pStereo, "STEREO FIRST", { 748, 198, 124, 28 }, 10.0f);
+    cycleKey (pPath, { 376, 272, 200, 26 });
+    screen ({ 376, 302, 200, 96 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPath (g, r); });
+    dial (pPhaseSpread, "Phase spread", { 584, 272, 92, 126 }); dial (pOrbAngle, "Orbit Angle", { 680, 272, 92, 126 });
+    toggleKey (pOrbHold, "HOLD ORBIT", { 780, 276, 92, 28 }, 9.5f);
+    screen ({ 780, 308, 92, 90 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawFittedText ("Drag the room to place the bright spot by hand.", r.reduced (2.0f, 2.0f).toNearestInt(), juce::Justification::topLeft, 6); });
+    screen ({ 28, 434, 250, 242 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFollow (g, r); });
+    dial (pFolAmt, "Amount", { 286, 434, 84, 110 }); dial (pFolAtk, "Attack", { 374, 434, 84, 110 }); dial (pFolRel, "Release", { 462, 434, 84, 110 });
+    cycleKey (pFolWho, { 286, 556, 190, 28 });
+    screen ({ 286, 590, 266, 88 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("The level of the input moves the cutoffs (negative closes them). Moves: all speakers, the rear ones or the front ones.", r.reduced (4.0f, 2.0f).toNearestInt(), juce::Justification::topLeft, 6); });
     {
         static const char* nm[8] = { "L", "R", "C", "LFE", "Ls", "Rs", "Lsr", "Rsr" };
-        for (int i = 0; i < 8; ++i) toggleKey (pSolo0 + i, juce::String (nm[i]), { 596 + (i % 4) * 70, 432 + (i / 4) * 34, 66, 28 }, 10.0f);
-        screen ({ 596, 504, 276, 36 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+        for (int i = 0; i < 8; ++i) toggleKey (pSolo0 + i, juce::String (nm[i]), { 576 + (i % 4) * 74, 438 + (i / 4) * 34, 70, 28 }, 10.0f);
+        screen ({ 576, 512, 296, 48 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
         { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("SOLO hears one speaker alone. EXPORT makes files from your own sound.", r.reduced (4.0f, 2.0f).toNearestInt(), juce::Justification::topLeft, 3); });
-        key ("EXPORT >", { 596, 576, 276, 30 }, 11.0f, [] { return false; }, [this] { setPage (2); }, "Make a pass or a sweep of your own sound through the filter, as a file for each speaker.");
+        key ("EXPORT >", { 576, 636, 296, 30 }, 11.0f, [] { return false; }, [this] { setPage (2); }, "Make a pass or a sweep of your own sound through the filter, as a file for each speaker.");
     }
     //==========================================================================
     // PAGE 3: EXPORT. Your sound through the filter with the orbit at work, one file per speaker (and a headphone fold)
     beginPage (2);
-    topRoom();
-    panel ({ 20, 198, 430, 420 }); panel ({ 458, 198, 422, 182 }); panel ({ 458, 388, 422, 230 });
-    label ("YOUR SOUND", { 34, 203, 200, 14 }); label ("THE PASS", { 472, 203, 200, 14 }); label ("FILES", { 472, 393, 200, 14 });
-    screen ({ 28, 220, 414, 150 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSound (g, r); });
-    armKey = key ("ARM INPUT", { 28, 378, 260, 30 }, 11.5f, [this] { return haveView && (view.armed || view.recording); }, [this] { typed.sendCommand (0); },
+    bigRoom();
+    panel ({ 368, 64, 512, 340 }); panel ({ 20, 412, 430, 272 }); panel ({ 458, 412, 422, 272 });
+    label ("YOUR SOUND", { 34, 417, 200, 14 }); label ("THE PASS", { 382, 69, 200, 14 }); label ("FILES", { 472, 417, 200, 14 });
+    screen ({ 28, 434, 414, 170 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSound (g, r); });
+    armKey = key ("ARM INPUT", { 28, 612, 260, 30 }, 11.5f, [this] { return haveView && (view.armed || view.recording); }, [this] { typed.sendCommand (0); },
                   "Arm, then play the sound on the track (or drop a file on the window): it is kept with the session.");
-    key ("FORGET", { 296, 378, 146, 30 }, 10.0f, [] { return false; }, [this] { sound.forget(); }, "Throw the kept sound away.");
-    screen ({ 28, 416, 414, 196 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    key ("FORGET", { 296, 612, 146, 30 }, 10.0f, [] { return false; }, [this] { sound.forget(); }, "Throw the kept sound away.");
+    screen ({ 376, 246, 496, 150 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     { g.setColour (kTextDim); g.setFont (mono (9.0f));
-      g.drawFittedText ("PASS: the sound goes through the filter once with the orbit standing still at its Phase; every speaker is saved as its own file.\n\nSWEEP: the orbit turns Turns times over the length of the sound, so each file holds the sound as that speaker hears it.\n\nFLY-BY: your sound flies past you once over its own length, on the path set on the GAME page, one file for each speaker.\n\nThe LFE file is the low channel only. HEADPHONES FILE TOO adds a stereo fold of the whole pass.", r.reduced (10.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 12); });
-    choiceKeys (pPassKind, { "Pass", "Sweep", "Fly-by" }, { 466, 222, 96, 28 }, 100, 0, 10.0f);
-    dial (pTurns, "Turns", { 776, 216, 90, 100 });
-    cycleKey (pPassLayout, { 466, 258, 210, 28 });
-    toggleKey (pPassBin, "HEADPHONES FILE TOO", { 466, 294, 210, 28 }, 9.5f);
+      g.drawFittedText ("PASS: the sound goes through the filter once with the orbit standing still at its Phase; every speaker is saved as its own file.\nSWEEP: the orbit turns Turns times over the length of the sound.\nFLY-BY: your sound flies past you once over its own length, on the path set on the GAME page.\nThe LFE file is the low channel only. HEADPHONES FILE TOO adds a stereo fold of the whole pass.", r.reduced (10.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 10); });
+    choiceKeys (pPassKind, { "Pass", "Sweep", "Fly-by" }, { 376, 90, 96, 28 }, 100, 0, 10.0f);
+    dial (pTurns, "Turns", { 780, 82, 90, 100 });
+    cycleKey (pPassLayout, { 376, 128, 210, 28 });
+    toggleKey (pPassBin, "HEADPHONES FILE TOO", { 376, 164, 210, 28 }, 9.5f);
     chip.monoFace = true; chip.readyText = "DRAG THE FILES"; chip.busyText = "RENDERING...";
     chip.files = [this] { return set.files(); };
     chip.busy = [this] { return sound.seconds() > 0.0f && set.busy(); };
     chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
     chip.setTooltip ("Drag the files into your DAW or game project: one mono file for each speaker. Right-click to save a copy.");
-    chip.setBounds (466, 332, 406, 40); addAndMakeVisible (chip); reg (chip);
-    screen ({ 466, 414, 406, 196 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFiles (g, r); });
+    chip.setBounds (376, 198, 496, 40); addAndMakeVisible (chip); reg (chip);
+    screen ({ 466, 434, 406, 242 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFiles (g, r); });
     //==========================================================================
-    // PAGE 4: GAME. The wall (Occlusion) and the fly-by
+    // PAGE 4: GAME. The wall (Occlusion) and the fly-by; the big screen is the room with the wall and the flight drawn on it
     beginPage (3);
-    topRoom();
-    panel ({ 20, 198, 430, 262 }); panel ({ 458, 198, 422, 262 }); panel ({ 20, 468, 860, 150 });
-    label ("OCCLUSION", { 34, 203, 260, 14 }); label ("FLY-BY", { 472, 203, 260, 14 }); label ("THE SPEAKERS AND THE OUTPUT", { 34, 473, 360, 14 });
-    screen ({ 28, 220, 200, 234 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawGameRoom (g, r); });
+    panel ({ 20, 64, 340, 340 }); panel ({ 368, 64, 512, 150 }); panel ({ 368, 222, 512, 182 }); panel ({ 20, 412, 560, 272 }); panel ({ 588, 412, 292, 272 });
+    label ("OCCLUSION", { 382, 69, 260, 14 }); label ("FLY-BY", { 382, 227, 260, 14 }); label ("THE SPEAKERS", { 34, 417, 360, 14 });
+    screen ({ 28, 72, 324, 324 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawGameRoom (g, r); });
     {
-        roomTouch.setBounds (28, 220, 200, 234);
+        roomTouch.setBounds (28, 72, 324, 324);
         auto setSide = [this] (juce::Point<float> p)
         {
-            const auto G = roomGeom ({ 0.0f, 0.0f, 200.0f, 234.0f }); const float dx = p.x - G.c.x, dy = p.y - G.c.y;
+            const auto G = roomGeom ({ 0.0f, 0.0f, 324.0f, 324.0f }); const float dx = p.x - G.c.x, dy = p.y - G.c.y;
             if (dx * dx + dy * dy < 100.0f) return;
             typed.setParamFromUi (pOccSide, std::round (std::atan2 (dx, -dy) / kD2R));
         };
@@ -642,18 +669,24 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
         roomTouch.setTooltip ("Drag round the room: the wall goes to that side (its Wall side).");
         addAndMakeVisible (roomTouch); reg (roomTouch);
     }
-    dial (pOcc, "Occlusion", { 236, 220, 100, 96 }); dial (pOccWidth, "Wall width", { 340, 220, 100, 96 });
-    dial (pOccLeak, "Leak", { 236, 322, 100, 96 });
-    screen ({ 340, 322, 102, 132 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWall (g, r); });
+    dial (pOcc, "Occlusion", { 376, 86, 100, 120 }); dial (pOccWidth, "Wall width", { 480, 86, 100, 120 });
+    dial (pOccLeak, "Leak", { 584, 86, 100, 120 });
+    screen ({ 692, 86, 180, 122 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWall (g, r); });
     {
         const int fp[6] = { pFlyTime, pFlyDist, pFlyReach, pFlyDopp, pFlyAxis, pFlyPos };
         const char* fn[6] = { "Time", "Closest", "Reach", "Doppler", "Pass side", "Position" };
-        for (int i = 0; i < 6; ++i) dial (fp[i], fn[i], { 464 + i * 68, 220, 68, 90 });
+        for (int i = 0; i < 6; ++i)
+        {
+            auto* d = dial (fp[i], fn[i], { 376 + i * 84, 246, 84, 92 });
+            if (fp[i] == pFlyPos) d->greyOn = [this] { return typed.getParam (pFlyAuto) > 0.5f; };
+        }
     }
-    key ("FIRE", { 466, 316, 100, 28 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (1); }, "Start the pass now (with Fly-by and Auto on): the source flies by over the Time.");
-    toggleKey (pFly, "FLY-BY", { 572, 316, 140, 28 }, 10.5f); toggleKey (pFlyAuto, "AUTO", { 718, 316, 154, 28 }, 10.5f);
-    screen ({ 466, 350, 406, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFlyGraph (g, r); });
-    screen ({ 28, 490, 560, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpeakers (g, r); });
-    screen ({ 596, 490, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });
+    key ("FIRE", { 376, 346, 100, 28 }, 11.0f, [] { return false; },
+         [this] { typed.setParamFromUi (pFly, 1.0f); typed.setParamFromUi (pFlyAuto, 1.0f); typed.sendCommand (1); },
+         "Start the pass now: turns Fly-by and Auto on, then the source flies by over the Time.");
+    toggleKey (pFly, "FLY-BY", { 484, 346, 180, 28 }, 10.5f); toggleKey (pFlyAuto, "AUTO", { 672, 346, 200, 28 }, 10.5f);
+    screen ({ 28, 434, 544, 130 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpeakers (g, r); });
+    screen ({ 28, 570, 544, 106 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFlyGraph (g, r); });
+    screen ({ 596, 434, 276, 242 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });
     beginPage (0);
 }

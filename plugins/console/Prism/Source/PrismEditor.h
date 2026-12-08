@@ -178,6 +178,7 @@ private:
     void roomDown (juce::Point<float> p, juce::Rectangle<float> r, bool tables);
     void roomDrag (juce::Point<float> p, juce::Rectangle<float> r);
     void roomWheel (juce::Point<float> p, float dy, juce::Rectangle<float> r, bool tables);
+    float placedAng (int i) const; float placedDist (int i) const;
     int dragLine = -1; bool dragB = false, dragTables = false;
     void reg (juce::Component& c) { pageOf.push_back ({ &c, building }); c.setVisible (building == page); }
     pcon::Key* cycleKey (int param, juce::Rectangle<int> b);
@@ -208,7 +209,7 @@ private:
     void selectLine (int L);
     friend class LinePick;
     std::vector<pcon::Dial*> lineDials[4];                                   // a row of controls for each line: they dim when the line is off
-    pcon::Key prevKey, nextKey, bypassKey, licenceKey, skinKey;
+    pcon::Key prevKey, nextKey, bypassKey, licenceKey, skinKey, binKey;
     std::vector<std::unique_ptr<pcon::Key>> keys;
     std::vector<std::unique_ptr<pcon::Dial>> dials;
 };

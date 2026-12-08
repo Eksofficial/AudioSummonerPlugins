@@ -179,7 +179,7 @@ namespace chn
 
     inline const char* help (int i)
     {
-        if (i >= pNote0 && i < pNote0 + 12) return "Ticks this note into your own scale. The lines ring at the ticked notes when Scale is Custom (clicking a note switches Scale to Custom).";
+        if (i >= pNote0 && i < pNote0 + 12) return "Ticks this note into your own scale. These keys are in the tuning panel when Scale is Custom: the lines ring at the ticked notes.";
         if (i >= pLvl0 && i < pPan0) return "This line's own level. Drag its bar up or down on the main screen. Double-click the bar to reset.";
         if (i >= pPan0 && i < pNote0) return "Moves this line left or right of where it sits. Drag its bar sideways on the main screen. Double-click the bar to reset.";
         switch (i)
@@ -215,7 +215,7 @@ namespace chn
             case pJBars:    return "How long the journey takes, in bars at the song's tempo.";
             case pJCurve:   return "The shape of the journey: below 50 it hurries at the start, above 50 it lingers.";
             case pPlace:    return "How the lines are laid out in the room: Spread evenly, in Pairs, odd lines Rear (behind you), or Rings that turn in opposite directions.";
-            case pRotate:   return "Turns the whole layout round the room.";
+            case pRotate:   return "Turns the whole layout round the room. On a stereo track it turns the pair's picture: 90 moves every line to one side, 180 swaps left and right (with BIN on, you hear the 7.1 room turn).";
             case pRearLvl:  return "The level of the rear speakers (on 5.1 and 7.1).";
             case pRtLow: case pRtMid: case pRtHigh: return "How long the lows, mids and highs of the room ring, as a multiple of Decay.";
             case pEarly:    return "Adds the first reflections of a room (a few taps in the first 60 ms) to the lines.";
