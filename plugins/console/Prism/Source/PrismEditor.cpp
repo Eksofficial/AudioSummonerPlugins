@@ -228,25 +228,12 @@ pcon::Dial* PrismConsole::dial (int param, const juce::String& label, juce::Rect
 }
 
 // a click on a lane of the main screen, or on a row of the list of lines, chooses that line: the dials below follow it
-// the signal path strip: ten blocks across the screen
-static constexpr int kPathBlocks = 10;
-static juce::Rectangle<float> pathBlockRect (int i, juce::Rectangle<float> area)
-{
-    const float gap = 10.0f, bw = (area.getWidth() - gap * (float) (kPathBlocks - 1)) / (float) kPathBlocks;
-    return { area.getX() + (bw + gap) * (float) i, area.getY(), bw, area.getHeight() };
-}
-static const int kPathPage[kPathBlocks] = { -1, 0, 0, 0, 0, 1, 1, 2, 2, 0 };           // the page whose controls each block opens (-1: none)
-
 class PathPick : public juce::Component
 {
 public:
-    std::function<void (int)> onPick;
+    std::function<void (juce::Point<float>)> onPick;
     PathPick() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
-    void mouseDown (const juce::MouseEvent& e) override
-    {
-        const auto area = getLocalBounds().toFloat().reduced (14.0f, 0.0f).withTrimmedTop (20.0f).withTrimmedBottom (4.0f);
-        for (int i = 0; i < kPathBlocks; ++i) if (pathBlockRect (i, area).contains (e.position) && onPick) onPick (i);
-    }
+    void mouseDown (const juce::MouseEvent& e) override { if (onPick) onPick (e.position); }
 };
 
 class PrismConsole::LinePick : public juce::Component
@@ -356,7 +343,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     addAndMakeVisible (helpButton);
 
     // ---- the screens
-    mainScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLanes (g, r); if (darkSkin) sk::slate::cracks (g, r); };
+    mainScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLanes (g, r.withTrimmedBottom (26.0f)); drawEchoDots (g, r.withTrimmedTop (r.getHeight() - 26.0f)); if (darkSkin) sk::slate::cracks (g, r); };
     statusScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); };
     hexScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); };
     timesScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLineTimes (g, r); };
@@ -443,6 +430,17 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     for (auto* c : getChildren())                                         // everything made so far is page 1 (except the header)
         if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2 && c != &thirdKey)
             pageOf.push_back ({ c, 0 });
+    {   // MAIN: the big graph in the middle, the status screen and the hexagon grow by the room the shared graph takes on the other pages; what is below moves down
+        auto grow = [] (juce::Component* k) { return k; };
+        for (auto& e : pageOf)
+        {
+            if (e.page != 0) continue;
+            auto b = e.c->getBounds();
+            if (e.c == &mainScreen || e.c == pickLane.get() || e.c == &hexScreen || e.c == &statusScreen) b.setHeight (b.getHeight() + kGraph);
+            else if (b.getY() >= 150) b = b.translated (0, kGraph);
+            e.c->setBounds (grow (e.c) ? b : b);
+        }
+    }
     building = 1;
     extraPanels = { { { 20, 64, 500, 346 }, false }, { { 528, 64, 352, 168 }, false }, { { 528, 242, 352, 168 }, false }, { { 20, 420, 860, 168 }, false } };
     extraCaps = { { "WHERE THE ECHOES LAND", { 34, 69, 260, 14 } }, { "THE LINES IN THE ROOM", { 542, 69, 260, 14 } }, { "GROOVE AND WOBBLE", { 542, 247, 260, 14 } }, { "DUCKING, THE TAIL AND FREEZE", { 34, 425, 360, 14 } } };
@@ -512,19 +510,36 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     key ("< EXTRAS", { 20, 592, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     building = 0;
 
-    // ---- the page content sits kShift lower: the path strip and the echo graph are above every page
+    // ---- the path strip and the echo graph sit above every page; the page content starts lower (applyShift)
     for (auto* ch : getChildren())
         if (ch != &brand && ch != &presetScreen && ch != &prevKey && ch != &nextKey && ch != &helpButton && ch != &licenceKey && ch != &skinKey && ch != &bypassKey && ch != &pageKey1 && ch != &pageKey2 && ch != &thirdKey)
-            ch->setTopLeftPosition (ch->getX(), ch->getY() + kShift);
+            baseBounds.push_back ({ ch, ch->getBounds() });
     pathScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPath (g, r); };
-    sharedScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLanes (g, r); if (darkSkin) sk::slate::cracks (g, r); };
-    pathScreen.setBounds (28, 68, 844, 70); sharedScreen.setBounds (28, 156, 844, 140);
+    sharedScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        drawLanes (g, r.withTrimmedBottom (26.0f)); drawEchoDots (g, r.withTrimmedTop (r.getHeight() - 26.0f));
+        if (darkSkin) sk::slate::cracks (g, r);
+    };
+    pathScreen.setBounds (28, 68, 844, 76); sharedScreen.setBounds (28, 156, 844, kGraph - 14);
     addAndMakeVisible (pathScreen); addAndMakeVisible (sharedScreen);
     {
         auto* pk = new PathPick();
-        pk->onPick = [this] (int i) { if (kPathPage[i] >= 0) setPage (kPathPage[i]); };
+        pk->onPick = [this] (juce::Point<float> p)
+        {
+            const auto bl = pathBlocks(); const int i = sk::path::hit (pathScreen.getLocalBounds().toFloat(), (int) bl.size(), p);
+            if (i >= 0) { const int pg = sk::path::targetPage (bl[(size_t) i], page); if (pg >= 0) setPage (pg); }
+        };
         pk->setBounds (pathScreen.getBounds()); pathPick.reset (pk); addAndMakeVisible (*pathPick);
     }
+    applyShift();
+}
+
+// the page content sits below the path strip, and below the echo graph on EXTRAS and GAME (on MAIN the big graph in the middle takes that room)
+void PrismConsole::applyShift()
+{
+    const int dy = page == 0 ? kStrip : kShift;
+    for (auto& b : baseBounds) b.first->setBounds (b.second.translated (0, dy));
+    sharedScreen.setVisible (page != 0);
 }
 
 void PrismConsole::selectLine (int L)
@@ -595,17 +610,19 @@ void PrismConsole::paint (juce::Graphics& g)
     auto panels = [this] (juce::Graphics& gg)
     {
         cream (gg, { 20, 14, 860, 40 });
-        cream (gg, { 20, 62, 860, 82 }); cream (gg, { 20, 150, 860, 152 });                 // the path strip and the shared graph
-        gg.addTransform (juce::AffineTransform::translation (0.0f, (float) kShift));       // everything else is the page, lower down
+        cream (gg, { 20, 62, 860, 82 });                                                  // the path strip
+        if (page != 0) cream (gg, { 20, 150, 860, (float) kGraph });                       // and the echo graph, on EXTRAS and GAME
+        gg.addTransform (juce::AffineTransform::translation (0.0f, page == 0 ? (float) kStrip : (float) kShift));       // everything else is the page, lower down
         if (page >= 1) { for (const auto& e : extraPanels) if (e.pg == page) { if (e.well) well (gg, e.r); else cream (gg, e.r); } return; }
-        cream (gg, { 20, 64, 262, 118 });
-        cream (gg, { 20, 190, 262, 162 });
+        constexpr float E = (float) kGraph;
+        cream (gg, { 20, 64, 262, 118 + E });
+        cream (gg, { 20, 190 + E, 262, 162 });
         cream (gg, { 290, 64, 430, 48 });
-        cream (gg, { 290, 120, 430, 232 });
-        cream (gg, { 728, 64, 152, 140 });
-        well (gg, { 728, 212, 152, 140 });
-        cream (gg, { 20, 362, 424, 230 });
-        cream (gg, { 452, 362, 428, 230 });
+        cream (gg, { 290, 120, 430, 232 + E });
+        cream (gg, { 728, 64, 152, 140 + E });
+        well (gg, { 728, 212 + E, 152, 140 });
+        cream (gg, { 20, 362 + E, 424, 230 });
+        cream (gg, { 452, 362 + E, 428, 230 });
     };
     if (darkSkin)
     {
@@ -627,14 +644,14 @@ void PrismConsole::paint (juce::Graphics& g)
         g.fillRect (b);
         g.saveState(); panels (g); g.restoreState();
     }
-    g.saveState(); g.addTransform (juce::AffineTransform::translation (0.0f, (float) kShift));
+    g.saveState(); g.addTransform (juce::AffineTransform::translation (0.0f, page == 0 ? (float) kStrip : (float) kShift));
     if (page >= 1) { for (const auto& c : extraCaps) if (c.pg == page) caption (g, c.t, c.r, kInk); }
     else {
-    caption (g, "TIMING . LINE " + juce::String (sel + 1), { 34, 224, 200, 12 }, kInk);
-    caption (g, "BLEND", { 740, 215, 100, 12 }, kInk);
-    caption (g, "LINES", { 740, 305, 100, 12 }, kInk);
-    caption (g, "THE DELAY . LINE " + juce::String (sel + 1), { 466, 367, 260, 14 }, kInk);
-    caption (g, "THE ECHO EFFECTS . LINE " + juce::String (sel + 1) + "  (ONLY ON THE ECHOES)", { 34, 367, 380, 14 }, kInk);
+    caption (g, "TIMING . LINE " + juce::String (sel + 1), { 34, 224 + (float) kGraph, 200, 12 }, kInk);
+    caption (g, "BLEND", { 740, 215 + (float) kGraph, 100, 12 }, kInk);
+    caption (g, "LINES", { 740, 305 + (float) kGraph, 100, 12 }, kInk);
+    caption (g, "THE DELAY . LINE " + juce::String (sel + 1), { 466, 367 + (float) kGraph, 260, 14 }, kInk);
+    caption (g, "THE ECHO EFFECTS . LINE " + juce::String (sel + 1) + "  (ONLY ON THE ECHOES)", { 34, 367 + (float) kGraph, 380, 14 }, kInk);
     }
     g.restoreState();
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
@@ -659,6 +676,18 @@ void PrismConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
     };
     for (int i = 0; i < lines.size(); ++i)
         g.drawText (lines[i], r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * (float) i).withHeight (16.0f), juce::Justification::centredLeft, false);
+    if (r.getHeight() > 150.0f)                                        // the tall MAIN screen: every line's time, feedback and pitch
+    {
+        g.setColour (kTextDim); g.setFont (mono (9.5f, false));
+        g.drawText ("LINE  TIME   FB   PITCH", r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * 4.0f + 6.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
+        for (int i = 0; i < n; ++i)
+        {
+            const float ms2 = haveView && view.lineMs[(size_t) i] > 5.0f ? view.lineMs[(size_t) i] : typed.getParam (pL (i, lTime));
+            g.setColour (kLineCols[i]);
+            g.drawText (juce::String (i + 1) + "   " + juce::String (juce::roundToInt (ms2)).paddedLeft (' ', 5) + " " + juce::String (juce::roundToInt (typed.getParam (pL (i, lFeedback)))).paddedLeft (' ', 3) + "%  " + juce::String (typed.getParam (pL (i, lPitch)), 1) + " st",
+                        r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * 4.0f + 22.0f + 15.0f * (float) i).withHeight (15.0f), juce::Justification::centredLeft, false);
+        }
+    }
     float cx = r.getX() + 14.0f;
     if (darkSkin)                                                      // now and then the prompt types a line nobody sent
     {
@@ -678,7 +707,7 @@ void PrismConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
     using namespace pcon;
     const int md = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMode)));
     const auto c = juce::Point<float> (r.getCentreX(), r.getCentreY() - 2.0f);
-    const float R = 28.0f;
+    const float R = juce::jmax (28.0f, juce::jmin (r.getWidth() * 0.34f, r.getHeight() * 0.30f));
     juce::Path hex;
     for (int i = 0; i < 6; ++i)
     {
@@ -727,67 +756,73 @@ void PrismConsole::drawLineTimes (juce::Graphics& g, juce::Rectangle<float> r)
     }
 }
 
-void PrismConsole::drawPath (juce::Graphics& g, juce::Rectangle<float> r)
+std::vector<sk::path::Block> PrismConsole::pathBlocks() const
 {
-    using namespace pcon;
+    using namespace sk::path;
     const int topo = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pTopology))), md = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMode)));
     const int n = juce::jlimit (1, 4, juce::roundToInt (typed.getParam (pLines)));
     auto P = [this] (int i) { return typed.getParam (i); };
     auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
-    const juce::Colour pc[3] = { juce::Colour (0xff9fe0b4), juce::Colour (0xffffc46b), juce::Colour (0xffff9bb8) };
-    g.setColour (kTextDim); g.setFont (mono (9.5f));
-    g.drawText (">> THE PATH . CLICK A BLOCK TO OPEN ITS CONTROLS", r.reduced (12.0f, 0.0f).withHeight (20.0f), juce::Justification::centredLeft, false);
-    const char* leg[3] = { "M MAIN", "E EXTRAS", "G GAME" };
-    for (int k = 0; k < 3; ++k) { g.setColour (pc[k]); g.drawText (leg[k], r.withTrimmedRight (12.0f + (float) (2 - k) * 70.0f).withHeight (20.0f), juce::Justification::centredRight, false); }
-    // what each block says
     const int L = sel;
     juce::StringArray fx;
     if (P (pL (L, lHighPass)) > 21.0f) fx.add ("HP"); if (P (pL (L, lLowPass)) < 11900.0f) fx.add ("LP"); if (P (pL (L, lSat)) > 0.5f) fx.add ("SAT");
     if (P (pL (L, lDist)) > 0.5f) fx.add ("DIST"); if (P (pL (L, lBits)) < 15.9f || P (pL (L, lRate)) > 1.02f) fx.add ("CRUSH");
     const float ms = haveView && view.lineMs[(size_t) L] > 5.0f ? view.lineMs[(size_t) L] : P (pL (L, lTime)), pitch = P (pL (L, lPitch));
-    struct B { juce::String name, v1, v2; bool on; };
-    const B bl[kPathBlocks] =
-    {
-        { "IN", "", "", true },
-        { "LINES", juce::String (n) + " . " + juce::String (kTopologyNames[topo]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), juce::String (juce::roundToInt (ms)) + "MS FB" + juce::String (juce::roundToInt (P (pL (L, lFeedback)))), true },
-        { "MODE", juce::String (kModeNames[md]).toUpperCase(), std::abs (pitch) > 0.05f ? juce::String (pitch, 1) + " ST" : juce::String(), true },
-        { "ECHO FX", fx.isEmpty() ? juce::String ("OFF") : fx.joinIntoString (" ").substring (0, 12), fx.size() > 3 ? "+ MORE" : "", ! fx.isEmpty() },
-        { "DUCK", P (pDuck) > 0.5f ? pct (P (pDuck)) : juce::String ("OFF"), "", P (pDuck) > 0.5f },
-        { "GROOVE", P (pSwing) > 0.5f || P (pHumanize) > 0.5f ? "SW " + pct (P (pSwing)) : juce::String ("OFF"), P (pSwing) > 0.5f || P (pHumanize) > 0.5f ? "HU " + pct (P (pHumanize)) : "", P (pSwing) > 0.5f || P (pHumanize) > 0.5f },
-        { "ROOM", juce::String (kPathNames[juce::jlimit (0, 3, juce::roundToInt (P (pPath)))]).toUpperCase(), "DIST " + pct (P (pDistance)), P (pPath) > 0.5f || P (pDistance) < 99.0f },
-        { "TABLES", "BTW " + pct (P (pBetween)), "SIZE " + pct (P (pSize)), P (pBetween) > 0.5f || std::abs (P (pSize) - 50.0f) > 0.5f },
-        { "TRAIL", P (pTrail) > 0.5f ? pct (P (pTrail)) : juce::String ("OFF"), "", P (pTrail) > 0.5f },
-        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true },
+    const bool groove = P (pSwing) > 0.5f || P (pHumanize) > 0.5f, frz = P (pFreeze) > 0.5f, duck = P (pDuck) > 0.5f;
+    return {
+        { "IN", "", "", true, 0, true },
+        { "LINES", juce::String (n) + " . " + juce::String (kTopologyNames[topo]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), juce::String (juce::roundToInt (ms)) + "MS FB" + juce::String (juce::roundToInt (P (pL (L, lFeedback)))), true, pageMain },
+        { "MODE", juce::String (kModeNames[md]).toUpperCase(), std::abs (pitch) > 0.05f ? juce::String (pitch, 1) + " ST" : juce::String(), true, pageMain },
+        { "ECHO FX", fx.isEmpty() ? juce::String ("OFF") : fx.joinIntoString (" ").substring (0, 12), fx.size() > 3 ? "+ MORE" : "", ! fx.isEmpty(), pageMain },
+        { "DUCK", duck ? pct (P (pDuck)) : juce::String ("OFF"), duck ? juce::String (juce::roundToInt (P (pDuckAtk))) + "/" + juce::String (juce::roundToInt (P (pDuckRel))) + " MS" : "", duck, pageMain | pageExtras },
+        { "GROOVE", groove ? "SW " + pct (P (pSwing)) : juce::String ("OFF"), groove ? "HU " + pct (P (pHumanize)) : "", groove, pageExtras },
+        { "ROOM", juce::String (kPathNames[juce::jlimit (0, 3, juce::roundToInt (P (pPath)))]).toUpperCase(), "DIST " + pct (P (pDistance)), P (pPath) > 0.5f || P (pDistance) < 99.0f, pageExtras },
+        { "TABLES", "BTW " + pct (P (pBetween)), "SIZE " + pct (P (pSize)), P (pBetween) > 0.5f || std::abs (P (pSize) - 50.0f) > 0.5f, pageGame },
+        { "TRAIL", P (pTrail) > 0.5f ? pct (P (pTrail)) : juce::String ("OFF"), "", P (pTrail) > 0.5f, pageGame },
+        { "TAIL", juce::String (kTailNames[juce::jlimit (0, 2, juce::roundToInt (P (pTail)))]).toUpperCase(), frz ? "FREEZE ON" : "", frz || juce::roundToInt (P (pTail)) != 0, pageMain | pageExtras },
+        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain },
     };
-    const auto area = r.reduced (14.0f, 0.0f).withTrimmedTop (20.0f).withTrimmedBottom (4.0f);
-    const juce::Colour acc = PStyle::lit();
-    for (int i = 0; i < kPathBlocks; ++i)
+}
+
+void PrismConsole::drawPath (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace pcon;
+    sk::path::Colours c;
+    c.text = kText; c.dim = kTextDim; c.accent = PStyle::lit(); c.here = kText;
+    c.page[0] = juce::Colour (0xff9fe0b4); c.page[1] = juce::Colour (0xffffc46b); c.page[2] = juce::Colour (0xffff9bb8);
+    sk::path::draw (g, r, pathBlocks(), page, inSm, c, mono (9.5f), mono (9.5f, true), mono (8.0f, false), mono (8.0f, true));
+}
+
+// where the echoes sit in the room: time across (the same scale as the lanes), angle up, one colour for each line
+void PrismConsole::drawEchoDots (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace pcon;
+    const int topo = haveView ? view.topology : juce::roundToInt (typed.getParam (pTopology));
+    const int n = juce::jlimit (1, 4, haveView ? view.lines : juce::roundToInt (typed.getParam (pLines)));
+    const auto in = r.reduced (14.0f, 2.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.3f)); g.fillRoundedRectangle (in, 3.0f);
+    g.setColour (kTextDim.withAlpha (0.25f)); g.drawHorizontalLine ((int) in.getCentreY(), in.getX(), in.getRight());
+    float ms[4], total = 0.0f, longest = 0.0f;
+    for (int i = 0; i < 4; ++i) ms[i] = haveView && view.lineMs[(size_t) i] > 5.0f ? view.lineMs[(size_t) i] : typed.getParam (pL (i, lTime));
+    for (int i = 0; i < n; ++i) { total += ms[i]; longest = juce::jmax (longest, ms[i]); }
+    const float span = topo == tCascade ? juce::jmax (1.0f, total * 2.0f) : juce::jmax (1.0f, longest * 4.2f);
+    const float fb = juce::jlimit (0.05f, 0.95f, haveView ? view.fb : typed.getParam (pFeedback) * 0.01f);
+    const float sm = typed.getParam (pRearLvl);
+    juce::ignoreUnused (sm);
+    for (int i = 0; i < n; ++i)
     {
-        const auto b = pathBlockRect (i, area);
-        const bool here = kPathPage[i] == page;
-        g.setColour (bl[i].on ? acc.withAlpha (0.16f) : juce::Colours::black.withAlpha (0.25f)); g.fillRoundedRectangle (b, 4.0f);
-        g.setColour (here ? kText : (bl[i].on ? acc.withAlpha (0.9f) : kTextDim.withAlpha (0.45f))); g.drawRoundedRectangle (b.reduced (0.5f), 4.0f, here ? 2.0f : 1.0f);
-        g.setColour (bl[i].on ? kText : kTextDim); g.setFont (mono (9.5f, true)); g.drawText (bl[i].name, b.reduced (6.0f, 0.0f).withHeight (16.0f).translated (0.0f, 3.0f), juce::Justification::centredLeft, false);
-        g.setColour (bl[i].on ? kTextDim.brighter (0.4f) : kTextDim.withAlpha (0.6f)); g.setFont (mono (8.0f, false));
-        g.drawText (bl[i].v1, b.reduced (6.0f, 0.0f).withTrimmedTop (19.0f).withHeight (13.0f), juce::Justification::centredLeft, true);
-        g.drawText (bl[i].v2, b.reduced (6.0f, 0.0f).withTrimmedTop (31.0f).withHeight (13.0f), juce::Justification::centredLeft, true);
-        if (kPathPage[i] >= 0)
+        const float ang = haveView ? view.effAngle[(size_t) i] : typed.getParam (pAngle0 + i);
+        const float y = in.getCentreY() - in.getHeight() * 0.5f * juce::jlimit (-1.0f, 1.0f, ang / 90.0f) * 0.85f;
+        for (int k = 1; k < 8; ++k)
         {
-            g.setColour (pc[kPathPage[i]]); g.setFont (mono (8.0f, true));
-            g.drawText (juce::String::charToString ("MEG"[kPathPage[i]]), b.withHeight (14.0f).withTrimmedRight (5.0f).translated (0.0f, 3.0f), juce::Justification::centredRight, false);
-        }
-        else   // IN: a level bar
-        {
-            g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRect (b.getX() + 6.0f, b.getY() + 24.0f, b.getWidth() - 12.0f, 6.0f);
-            g.setColour (acc); g.fillRect (b.getX() + 6.0f, b.getY() + 24.0f, (b.getWidth() - 12.0f) * juce::jlimit (0.0f, 1.0f, inSm), 6.0f);
-        }
-        if (i < kPathBlocks - 1)
-        {
-            const float ax = b.getRight() + 1.0f, ay = b.getCentreY();
-            g.setColour (bl[i].on ? acc : kTextDim.withAlpha (0.5f)); g.drawLine (ax, ay, ax + 8.0f, ay, 1.4f);
-            juce::Path tri; tri.addTriangle (ax + 8.0f, ay, ax + 4.0f, ay - 2.5f, ax + 4.0f, ay + 2.5f); g.fillPath (tri);
+            const float x = in.getX() + in.getWidth() * (ms[i] * (float) k) / span, lv = std::pow (fb, (float) (k - 1));
+            if (x > in.getRight() - 3.0f || lv < 0.03f) break;
+            const float rr = 1.5f + 3.2f * lv;
+            g.setColour (kLineCols[i].withAlpha (0.25f + 0.7f * lv)); g.fillEllipse (x - rr, y - rr, rr * 2.0f, rr * 2.0f);
         }
     }
+    g.setColour (kTextDim); g.setFont (mono (7.5f));
+    g.drawText ("ROOM", in.withTrimmedLeft (4.0f).withHeight (10.0f), juce::Justification::centredLeft, false);
 }
 
 void PrismConsole::drawChain (juce::Graphics& g, juce::Rectangle<float> r)
@@ -951,6 +986,7 @@ void PrismConsole::setPage (int p)
     page = p; panelCache = {};
     for (auto& e : pageOf) e.c->setVisible (e.page == page);
     if (page == 0) selectLine (sel);
+    applyShift();
     repaint();
 }
 

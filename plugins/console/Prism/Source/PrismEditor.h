@@ -3,6 +3,7 @@
 #include "PrismProcessor.h"
 #include "SkUI.h"
 #include "SkSlate.h"
+#include "SkPathStrip.h"
 #include "SkHelp.h"
 #include "SkGame.h"
 #include <array>
@@ -141,7 +142,8 @@ public:
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }
 
-    static constexpr int kW = 900, kShift = 248, kH = 624 + kShift;      // the path strip and the shared echo graph sit above every page: the page content starts kShift lower
+    // the path strip sits above every page; the echo graph sits there too on EXTRAS and GAME (on MAIN it is the big graph in the middle, stretched to fill the same room)
+    static constexpr int kW = 900, kStrip = 88, kGraph = 126, kShift = kStrip + kGraph, kH = 624 + kShift;
 
 private:
     void timerCallback() override;
@@ -153,6 +155,10 @@ private:
     void drawLineTimes (juce::Graphics& g, juce::Rectangle<float> r);
     void drawChain (juce::Graphics& g, juce::Rectangle<float> r);
     void drawPath (juce::Graphics& g, juce::Rectangle<float> r);                  // the signal path strip: every block, its value, which page it is on
+    std::vector<sk::path::Block> pathBlocks() const;
+    void drawEchoDots (juce::Graphics& g, juce::Rectangle<float> r);               // where the echoes sit in the room, along the bottom of the echo graph
+    void applyShift();
+    std::vector<std::pair<juce::Component*, juce::Rectangle<int>>> baseBounds;
     // page 2 (the EXTRAS key): the room, the line matrix, the groove, ducking and tail
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
     void drawEchoes (juce::Graphics& g, juce::Rectangle<float> r);
