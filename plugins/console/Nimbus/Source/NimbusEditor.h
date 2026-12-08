@@ -34,7 +34,11 @@ private:
     sk::game::MeterState meters;
     std::vector<float> trCharge, trLevel, trOver;
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);              // a key showing a choice; a click goes to the next one
-    static juce::Rectangle<float> areaOf (juce::Rectangle<float> r) { return { r.getX() + 14.0f, r.getY() + 40.0f, r.getWidth() - 28.0f, r.getHeight() - 40.0f - 30.0f }; }
+    static juce::Rectangle<float> areaOf (juce::Rectangle<float> r)
+    {
+        if (r.getHeight() < 140.0f) return { r.getX() + 14.0f, r.getY() + 28.0f, r.getWidth() - 28.0f, r.getHeight() - 28.0f - 18.0f };      // the compact shared graph
+        return { r.getX() + 14.0f, r.getY() + 40.0f, r.getWidth() - 28.0f, r.getHeight() - 40.0f - 30.0f };
+    }
     int mode() const;
 
     NimbusProcessor& typed;

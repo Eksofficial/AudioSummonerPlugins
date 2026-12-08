@@ -667,12 +667,12 @@ std::vector<sk::path::Block> TemperConsole::pathBlocks() const
         { "SPLIT", juce::String (kModeNames[md]).toUpperCase(), juce::String (kQualityMs[q]) + "MS", true, pageMain },
         { "TUNE", t1, t2, true, pageMain },
         { "ANALYSIS", ch (pOverlap), "EDGE " + ch (pEdge), true, pageExtras },
-        { "MASKS", "BLEED " + pct (P (pBleed)), "SMTH " + pct (P (pBinSmooth)), P (pBleed) > 0.5f || P (pBinSmooth) > 0.5f, pageExtras },
+        { "MASKS", "BLEED " + juce::String (juce::roundToInt (P (pBleed))), "SMTH " + pct (P (pBinSmooth)), P (pBleed) > 0.5f || P (pBinSmooth) > 0.5f, pageExtras },
         { "STREAMS", juce::String (nS) + " STREAMS", muted > 0 ? juce::String (muted) + " MUTED" : (solo > 0 ? juce::String (solo) + " SOLO" : juce::String()), true, pageMain },
         { "MATERIAL", mat ? ch (pMaterial) : juce::String ("OFF"), mat ? pct (P (pMatAmount)) : juce::String(), mat, pageGame },
         { "LAYERS", pct (P (pIntens)), "W " + pct (P (pLayWidth)), lay, pageGame },
-        { "ROOM", ch (pMotion), "DIST " + pct (P (pDistance)), true, pageExtras },
-        { "OUTPUTS", outs > 0 ? juce::String (outs) + " TO PAIRS" : juce::String ("MAIN MIX"), "REAR " + pct (P (pRearLvl)), outs > 0, pageExtras },
+        { "ROOM", ch (pMotion), "DIST " + pct (P (pDistance)), ! haveView || view.slots >= 6, pageExtras },
+        { "OUTPUTS", outs > 0 ? juce::String (outs) + " PAIRS" : juce::String ("MAIN MIX"), "REAR " + pct (P (pRearLvl)), outs > 0, pageExtras },
         { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain },
     };
 }

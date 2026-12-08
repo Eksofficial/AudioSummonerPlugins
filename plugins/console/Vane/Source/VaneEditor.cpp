@@ -671,15 +671,20 @@ std::vector<sk::path::Block> VaneConsole::pathBlocks() const
     auto oct = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1); };
     const int kd = juce::jlimit (0, 3, juce::roundToInt (P (pKind))), md = juce::jlimit (0, 3, juce::roundToInt (P (pMode)));
     float spread = 0.0f; for (int i = 0; i < 8; ++i) spread = juce::jmax (spread, std::abs (P (pS0 + i)));
+    static const char* const modeAbbr[4] = { "LP", "HP", "BP", "NT" };
+    auto hz = [] (float v) { return v >= 10000.0f ? juce::String (v / 1000.0f, 0) + "K" : (v >= 1000.0f ? juce::String (v / 1000.0f, 1) + "K" : juce::String (juce::roundToInt (v))); };
+    const int pk = juce::jlimit (0, 2, juce::roundToInt (P (pPassKind))), pl = juce::jlimit (0, 2, juce::roundToInt (P (pPassLayout)));
+    static const char* const passNames[3] = { "PASS", "SWEEP", "FLY-BY" };
     return {
         { "IN", "", "", true, 0, true },
-        { "FILTER", juce::String (kKindNames[kd]).toUpperCase() + " " + juce::String (kModeNames[md]).toUpperCase(), juce::String (juce::roundToInt (P (pCut))) + " HZ", true, pageMain },
+        { "FILTER", juce::String (kKindNames[kd]).toUpperCase(), juce::String (modeAbbr[md]) + " " + hz (P (pCut)), true, pageMain | pageExtras },
         { "ROOM", "F/B " + oct (P (pFrontBack)), "L/R " + oct (P (pLeftRight)), std::abs (P (pFrontBack)) > 0.04f || std::abs (P (pLeftRight)) > 0.04f, pageMain },
         { "ORBIT", oct (P (pOrbit)) + " OCT", P (pSync) > 0.5f ? juce::String ("SYNC") : juce::String (juce::roundToInt (P (pRate))) + " RPM", P (pOrbit) > 0.04f, pageMain | pageExtras },
-        { "SPEAKERS", spread > 0.04f ? "+/-" + juce::String (spread, 1) + " OCT" : juce::String ("FLAT"), P (pLinkPairs) > 0.5f ? juce::String ("LINKED") : juce::String(), spread > 0.04f, pageMain | pageExtras },
-        { "FOLLOW", oct (P (pFolAmt)) + " OCT", "ATK " + juce::String (juce::roundToInt (P (pFolAtk))) + "MS", std::abs (P (pFolAmt)) > 0.04f, pageExtras },
+        { "SPEAKERS", spread > 0.04f ? "+-" + juce::String (spread, 1) + " OCT" : juce::String ("FLAT"), P (pLinkPairs) > 0.5f ? juce::String ("LINKED") : juce::String(), spread > 0.04f, pageMain | pageExtras },
+        { "FOLLOW", oct (P (pFolAmt)) + " OCT", "ATK " + juce::String (juce::roundToInt (P (pFolAtk))), std::abs (P (pFolAmt)) > 0.04f, pageExtras },
         { "WALL", juce::String (juce::roundToInt (P (pOcc))) + "%", "LEAK " + juce::String (juce::roundToInt (P (pOccLeak))) + "%", P (pOcc) > 0.5f, pageGame },
         { "FLY-BY", P (pFly) > 0.5f ? juce::String ("ON") : juce::String ("OFF"), juce::String (P (pFlyTime), 1) + " S", P (pFly) > 0.5f, pageGame },
+        { "EXPORT", passNames[pk], pk == 1 ? "x" + juce::String (juce::roundToInt (P (pTurns))) + " " + juce::String (kLayoutNames[pl]) : juce::String (kLayoutNames[pl]), sound.seconds() > 0.0f, pageExtras },
         { "MIX", juce::String (juce::roundToInt (P (pMix))) + "%", juce::String (P (pOutput), 1) + " DB", true, pageMain },
     };
 }

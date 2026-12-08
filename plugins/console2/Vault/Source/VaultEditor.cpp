@@ -322,15 +322,15 @@ std::vector<sk::path::Block> VaultConsole::pathBlocks() const
     const int sp = juce::jlimit (0, typed.info (pShimPitch).numChoices - 1, juce::roundToInt (P (pShimPitch)));
     return {
         { "IN", "", "", true, 0, true },
-        { "PRE", juce::String (P (pPre), 0) + "MS", "EARLY " + pct (P (pEarly)), true, pageMain | pageGame },
-        { "ROOM", "SIZE " + pct (P (pSize)), juce::String (P (pDecay), 1) + " S", true, pageMain | pageGame },
+        { "PRE", juce::String (P (pPre), 0) + "MS", "ER " + pct (P (pEarly)), true, pageMain | pageGame },
+        { "ROOM", "SIZE " + pct (P (pSize)), juce::String (P (pDecay), 1) + " S", true, pageMain | pageExtras | pageGame },
         { "DAMP", "DAMP " + pct (P (pDamp)), "BASS " + pct (P (pBass)), true, pageMain | pageGame },
         { "MOD", pct (P (pMod)), juce::String (P (pModRate), 2) + " HZ", P (pMod) > 0.5f, pageMain | pageExtras },
         { "SHIMMER", pct (P (pShim)), P (pShim) > 0.5f ? juce::String (typed.info (pShimPitch).choices[sp]).toUpperCase() : juce::String(), P (pShim) > 0.5f, pageMain | pageExtras },
         { "BLOOM", pct (P (pBloom)), P (pFreeze) > 0.5f ? "FROZEN" : "", P (pBloom) > 0.5f || P (pFreeze) > 0.5f, pageMain },
         { "FILTER", "LC " + juce::String (juce::roundToInt (P (pLowCut))), "HC " + juce::String (juce::roundToInt (P (pHighCut))), P (pLowCut) > 21.0f || P (pHighCut) < 19990.0f, pageExtras },
         { "CUT", P (pGateLen) > 0.5f ? juce::String (juce::roundToInt (P (pGateLen))) + "MS" : juce::String ("OFF"), "DUCK " + pct (P (pDuck)), P (pGateLen) > 0.5f || P (pDuck) > 0.5f, pageMain | pageExtras },
-        { "SCENE", "MORPH " + pct (P (pMorph)), "DOOR " + pct (P (pDoor)), P (pMorph) > 0.5f || P (pDoor) > 0.5f, pageGame },
+        { "SCENE", "MORPH " + juce::String (juce::roundToInt (P (pMorph))), "DOOR " + pct (P (pDoor)), P (pMorph) > 0.5f || P (pDoor) > 0.5f, pageGame },
         { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain | pageExtras },
     };
 }

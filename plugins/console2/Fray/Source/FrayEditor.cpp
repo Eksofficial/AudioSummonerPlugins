@@ -364,7 +364,13 @@ std::vector<sk::path::Block> FrayConsole::pathBlocks() const
     using namespace sk::path;
     auto P = [this] (int i) { return typed.getParam (i); };
     auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
-    auto mode = [this, &P] (int pm) { return juce::String (kModeNames[juce::jlimit (0, 23, juce::roundToInt (P (pm)))]).toUpperCase(); };
+    // a name short enough for a block: one word up to 9 letters, or two words of four letters each
+    auto brief = [] (const char* nm)
+    {
+        const auto u = juce::String (nm).toUpperCase(); const int sp = u.indexOfChar (' ');
+        return sp < 0 ? u.substring (0, 9) : u.substring (0, juce::jmin (4, sp)) + " " + u.substring (sp + 1).substring (0, 4);
+    };
+    auto mode = [this, &P, brief] (int pm) { return brief (kModeNames[juce::jlimit (0, 23, juce::roundToInt (P (pm)))]); };
     const bool three = juce::roundToInt (P (pBands)) == 1;
     const int tm = juce::jlimit (0, 12, juce::roundToInt (P (pTrMode)));
     return {
@@ -373,8 +379,8 @@ std::vector<sk::path::Block> FrayConsole::pathBlocks() const
         { "LOW", mode (pMode0), pct (P (pDrv0)), P (pDrv0) > 0.5f, pageMain },
         { "MID", mode (pMode1), pct (P (pDrv1)), three && P (pDrv1) > 0.5f, pageMain },
         { "HIGH", mode (pMode2), pct (P (pDrv2)), three && P (pDrv2) > 0.5f, pageMain },
-        { "PUSH", "BIAS " + pct (P (pBias)), "FOLLOW " + juce::String (juce::roundToInt (P (pFollow))), P (pBias) != 0.0f || P (pFollow) != 0.0f, pageExtras },
-        { "TREM", juce::String (kTremNames[tm]).toUpperCase(), juce::String (P (pTrRate), 1) + "HZ " + pct (P (pTrDepth)), P (pTrDepth) > 0.5f, pageMain },
+        { "PUSH", "BIAS " + juce::String (juce::roundToInt (P (pBias))), "FOL " + juce::String (juce::roundToInt (P (pFollow))), P (pBias) != 0.0f || P (pFollow) != 0.0f, pageExtras },
+        { "TREM", brief (kTremNames[tm]), juce::String (P (pTrRate), P (pTrRate) < 10.0f ? 1 : 0) + "HZ " + pct (P (pTrDepth)), P (pTrDepth) > 0.5f, pageMain },
         { "DAMAGE", pct (P (pDamage)), "SEED " + juce::String (juce::roundToInt (P (pSeed))), P (pDamage) > 0.5f, pageMain },
         { "HEALTH", juce::String (juce::roundToInt (P (pHealth))), P (pHealth) < 99.5f ? "HURT" : "CLEAN", P (pHealth) < 99.5f, pageGame },
         { "HIT", P (pHitAmt) > 0.5f ? pct (P (pHitAmt)) : juce::String ("OFF"), juce::String (juce::roundToInt (P (pHitTime))) + "MS", P (pHitAmt) > 0.5f, pageGame },

@@ -23,16 +23,18 @@ juce::Colour AnvilConsole::bandColour (int i)
 //==============================================================================
 void AnvilConsole::drawScope (juce::Graphics& g, juce::Rectangle<float> r)
 {
-    const auto a = r.reduced (12.0f, 26.0f).withTrimmedRight (150.0f).withTrimmedBottom (6.0f);
-    g.setColour (kText); g.setFont (mono (11.0f));
-    g.drawText (">> BANDS . GAIN OVER TIME", r.withHeight (24.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    const bool small = r.getHeight() < 140.0f;                       // the compact shared graph on the other pages
+    const float top = small ? 16.0f : 26.0f;
+    const auto a = r.reduced (12.0f, top).withTrimmedRight (small ? 120.0f : 150.0f).withTrimmedBottom (small ? 4.0f : 6.0f);
+    g.setColour (kText); g.setFont (mono (small ? 9.5f : 11.0f));
+    g.drawText (">> BANDS . GAIN OVER TIME", r.withHeight (top - 2.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
     const float range = juce::jmax (3.0f, typed.getParam (pRange));
     // grid
     g.setColour (kTextDim.withAlpha (0.25f));
     for (int k = -2; k <= 2; ++k) { const float y = a.getCentreY() - k * a.getHeight() * 0.25f; g.drawHorizontalLine ((int) y, a.getX(), a.getRight()); }
     g.setColour (kTextDim); g.setFont (mono (8.0f));
     g.drawText ("+" + juce::String (range, 0) + " dB", juce::Rectangle<float> (a.getX() + 2, a.getY(), 60, 10), juce::Justification::left, false);
-    g.drawText ("-" + juce::String (range, 0) + " dB", juce::Rectangle<float> (a.getX() + 2, a.getBottom() - 10, 60, 10), juce::Justification::left, false);
+    if (! small) g.drawText ("-" + juce::String (range, 0) + " dB", juce::Rectangle<float> (a.getX() + 2, a.getBottom() - 10, 60, 10), juce::Justification::left, false);
     // a band's hit as a glow under its line, then the gain line
     const float dx = a.getWidth() / (float) (kHist - 1);
     for (int b = 0; b < 4; ++b)
@@ -50,7 +52,7 @@ void AnvilConsole::drawScope (juce::Graphics& g, juce::Rectangle<float> r)
         g.setColour (col.withAlpha (0.9f)); g.strokePath (line, juce::PathStrokeType (1.6f));
     }
     // the bars on the right: each band's level, its drive, its name
-    const auto bars = r.withTrimmedLeft (r.getWidth() - 140.0f).reduced (8.0f, 26.0f).withTrimmedBottom (6.0f);
+    const auto bars = r.withTrimmedLeft (r.getWidth() - (small ? 110.0f : 140.0f)).reduced (8.0f, small ? 24.0f : 26.0f).withTrimmedBottom (small ? 4.0f : 6.0f);
     for (int b = 0; b < 4; ++b)
     {
         const float w = bars.getWidth() / 4.0f, x = bars.getX() + b * w + 4.0f, h = bars.getHeight() - 16.0f;
@@ -62,7 +64,7 @@ void AnvilConsole::drawScope (juce::Graphics& g, juce::Rectangle<float> r)
         g.drawText ((b == 0 ? "L" : b == 1 ? "LM" : b == 2 ? "HM" : "H"), juce::Rectangle<float> (x - 4.0f, bars.getBottom() - 14.0f, w, 12.0f), juce::Justification::centred, false);
     }
     g.setColour (kTextDim); g.setFont (mono (8.0f));
-    g.drawText ("BAND LEVEL / DRIVE", bars.withHeight (10.0f).translated (0.0f, -12.0f), juce::Justification::centred, false);
+    g.drawText (small ? "LEVEL / DRIVE" : "BAND LEVEL / DRIVE", bars.withHeight (10.0f).translated (0.0f, small ? -11.0f : -12.0f), juce::Justification::centred, false);
 }
 
 void AnvilConsole::drawMini (juce::Graphics& g, juce::Rectangle<float> r, int b)
@@ -325,11 +327,11 @@ std::vector<sk::path::Block> AnvilConsole::pathBlocks() const
     const int st = juce::jlimit (0, 2, juce::roundToInt (P (pStMode))), wp = juce::jlimit (0, 5, juce::roundToInt (P (pWeapon)));
     return {
         { "IN", "", "", true, 0, true },
-        { "SPLIT", hz (P (pX1)) + " HZ", hz (P (pX2)) + " / " + hz (P (pX3)), true, pageMain },
-        { "SHAPE", "RANGE " + juce::String (P (pRange), 0) + " DB", "FLOOR " + juce::String (juce::roundToInt (P (pFloor))), shaped, pageMain | pageExtras },
-        { "FOLLOW", "FAST " + juce::String (P (pFast), 1) + "MS", "SLOW " + juce::String (juce::roundToInt (P (pSlow))) + "MS", true, pageMain | pageExtras },
+        { "SPLIT", hz (P (pX1)) + " HZ", hz (P (pX2)) + "/" + hz (P (pX3)), true, pageMain | pageExtras },       // crossovers (main); each band's solo and mute (extras)
+        { "SHAPE", "RNG " + juce::String (P (pRange), 0) + " DB", "FLOOR " + juce::String (juce::roundToInt (P (pFloor))), shaped, pageMain | pageExtras },
+        { "FOLLOW", "SPD " + pct (P (pSpeed)), juce::String (P (pFast), 1) + "/" + juce::String (juce::roundToInt (P (pSlow))) + "MS", true, pageMain | pageExtras },
         { "SAT", juce::roundToInt (P (pSatPos)) == 0 ? juce::String ("BEFORE") : juce::String ("AFTER"), "HIT " + pct (P (pHitSat)), driven || std::abs (P (pHitSat)) > 0.5f, pageMain | pageExtras },
-        { "STEREO", juce::String (kStModeNames[st]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), "C " + juce::String (juce::roundToInt (P (pCentre))) + " R " + juce::String (juce::roundToInt (P (pRear))), true, pageExtras },
+        { "STEREO", juce::String (kStModeNames[st]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), "C" + juce::String (juce::roundToInt (P (pCentre))) + " R" + juce::String (juce::roundToInt (P (pRear))), true, pageExtras },
         { "INTENSITY", juce::String (kWeaponNames[wp]).toUpperCase(), pct (P (pIntens)), P (pIntens) > 0.5f, pageGame },
         { "BUSY", pct (P (pBusy)), "", P (pBusy) > 0.5f, pageGame },
         { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain },

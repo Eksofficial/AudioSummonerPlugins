@@ -501,7 +501,7 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     cycleKey (pPlace, { 338, 302, 176, 26 });
     dial (pRotate, "Rotate", { 338, 336, 84, 94 }); dial (pRearLvl, "Rear", { 430, 336, 84, 94 }); 
     {
-        auto* n = screen ({ 338, 434, 176, 32 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Spread (page 1) scatters the lines round this layout.", r.reduced (6.0f, 3.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) n;
+        auto* n = screen ({ 338, 434, 176, 32 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Spread (main page) scatters the lines round this layout.", r.reduced (6.0f, 3.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) n;
     }
     // the room's tone
     dial (pRtLow, "Decay lows", { 536, 300, 108, 80 }); dial (pRtMid, "Decay mids", { 646, 300, 108, 80 }); dial (pRtHigh, "Decay highs", { 756, 300, 108, 80 });
@@ -513,7 +513,7 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     {
         auto* n = screen ({ 28, 612, 204, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Filters inside the loop: every pass goes through them, so the lows do not build up and the sound darkens as it rings.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); }); (void) n;
         auto* m = screen ({ 280, 644, 204, 34 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Freeze fades in and out; Slow Decay lets it die over time.", r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) m;
-        auto* o = screen ({ 600, 612, 204, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("How fast the lines come back after the sound that ducked them (Duck is on page 1).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); }); (void) o;
+        auto* o = screen ({ 600, 612, 204, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("How fast the lines come back after the sound that ducked them (Duck is on the main page).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); }); (void) o;
     }
     key ("GAME >", { 20, 692, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (2); }, "A crowd made from the sound (1 to 16 voices) and one Menace value that turns it from friendly to threatening, for a game to drive.");
 
@@ -590,7 +590,7 @@ std::vector<sk::path::Block> ChantryConsole::pathBlocks() const
         { "LINES", "DENS " + pct (P (pDensity)), sync ? "SZ " + juce::String (kNoteNames[juce::jlimit (0, 9, juce::roundToInt (P (pSizeNote)))]) : "SIZE " + pct (P (pSize)), true, pageMain | pageExtras },
         { "MOD", juce::String (P (pModRate), 2) + " HZ", "DEPTH " + pct (P (pModDepth)), P (pModDepth) > 0.5f, pageMain },
         { "TUNE", P (pTune) < 1.0f ? juce::String ("FREE") : juce::String (kRootNames[rt]) + " " + juce::String (kScaleNames[sc]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), pct (P (pTune)), P (pTune) >= 1.0f, pageMain | pageExtras },
-        { "SPACE", P (pFreeze) > 0.5f ? juce::String ("FROZEN") : "DEC " + juce::String (P (pDecay), 1) + " S", "FB " + pct (P (pFeedback)), true, pageMain | pageExtras },
+        { "SPACE", P (pFreeze) > 0.5f ? juce::String ("FROZEN") : "DEC " + juce::String (P (pDecay), 1) + "S", "FB " + pct (P (pFeedback)), true, pageMain | pageExtras },
         { "PLACE", juce::String (kPlaceNames[pl]).toUpperCase(), "SPR " + pct (P (pSpread)), true, pageMain | pageExtras },
         { "CROWD", juce::String (kCrowdNames[ct]).toUpperCase(), juce::String (juce::roundToInt (P (pCrowd))) + " VOICES", P (pCrowd) > 0.5f, pageGame },
         { "MENACE", pct (P (pMenace)), "", P (pMenace) > 0.5f, pageGame },

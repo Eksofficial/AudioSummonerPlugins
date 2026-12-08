@@ -591,7 +591,7 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     dial (pGaleAt, "Gale level", { 458, 502, 100, 84 }); dial (pGust, "Gust", { 562, 502, 100, 84 });
     for (int k = 0; k < kNodes; ++k) dial (pGaleG0 + k, juce::String ("Gale ") + juce::String (k + 1), { 28 + 104 * k, 592, 100, 84 });
     {
-        auto* n = screen ({ 676, 592, 196, 84 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("A node with a Dynamic amount moves when its band gets loud. Gale (from Aeolus) moves the whole EQ from its Calm curve (the node gains on page 1) to its Gale curve (the six Gale gains) as the sound gets loud, between Calm and Gale level; Gust is how slowly. Gale 0 is off.\n\nOn 5.1 or 7.1 every pair has its own EQ and compressor (page 2: THE CHANNELS).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 16); }); (void) n;
+        auto* n = screen ({ 676, 592, 196, 84 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("A Dynamic node moves when its band gets loud. Gale moves the whole EQ from its Calm curve (the main-page gains) to the six Gale gains as the sound gets loud; Gust is how slowly.\n\n5.1 / 7.1: every pair has its own EQ and compressor (THE CHANNELS).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 16); }); (void) n;
     }
     key ("MULTIBAND >", { 744, 214, 128, 40 }, 9.5f, [this] { return typed.getParam (pMbMode) > 0.5f; }, [this] { setPage (2); }, "Opens the multiband compressor: 3 or 4 bands, each with its own threshold, ratio, attack, release and gain.");
 
@@ -606,7 +606,7 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     screen ({ 520, 86, 352, 96 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
     {
         g.setColour (kTextDim); g.setFont (mono (8.5f));
-        g.drawFittedText ("3 or 4 bands, each with its own compressor. The Threshold dial on page 1 moves every band's threshold together (up or down from where it is set here); Knee, Character, Mix, Makeup and Auto work on the whole. In 1 Band mode none of this is used. Solo plays one band to set it by ear. The compressor must be ON (page 1).",
+        g.drawFittedText ("3 or 4 bands, each with its own compressor. The Threshold dial on the main page moves every band's threshold together (up or down from where it is set here); Knee, Character, Mix, Makeup and Auto work on the whole. In 1 Band mode none of this is used. Solo plays one band to set it by ear. The compressor must be ON (COMP ON, main page).",
                           r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 7);
     });
     for (int b = 0; b < 4; ++b)
@@ -677,12 +677,12 @@ std::vector<sk::path::Block> ReckonerConsole::pathBlocks() const
     int pairs = 0; for (int i = 0; i < kPairs; ++i) if (P (pChOn0 + i) > 0.5f) ++pairs;
     return {
         { "IN", "", "", true, 0, true },
-        { "FILTER", "HP " + hz (P (pHP)), "LP " + hz (P (pLP)), P (pHP) > 20.5f || P (pLP) < 19999.0f, pageMain },
+        { "FILTER", "HP " + hz (P (pHP)), "LP " + hz (P (pLP)), P (pHP) > 20.5f || P (pLP) < 19999.0f, pageMain | pageExtras },       // HP / LP (main); their resonance (extras)
         { "EQ", juce::String (rkn::kOrderNames[od]).toUpperCase().removeCharacters (" "), juce::String (rkn::kModeNames[em]).toUpperCase(), true, pageMain | pageExtras },
-        { "COMP", "THR " + juce::String (P (pCompThresh), 0) + " DB", juce::String (P (pRatio), 1) + ":1", P (pCompOn) > 0.5f, pageMain | pageExtras },
+        { "COMP", "THR " + juce::String (P (pCompThresh), 0), juce::String (P (pRatio), 1) + ":1", P (pCompOn) > 0.5f, pageMain | pageExtras },
         { "BANDS", juce::String (rkn::kMbModeNames[mb]).toUpperCase(), juce::String (rkn::kMbSoloNames[juce::jlimit (0, 4, juce::roundToInt (P (pMbSolo)))]).toUpperCase(), mb > 0, pageGame },
         { "CARVE", juce::String (rkn::kCarveNames[cm]).toUpperCase(), "DEPTH " + pct (P (pCarveDepth)), cm != 0, pageMain | pageExtras },
-        { "CHANNELS", juce::String (pairs) + " ON", juce::String (rkn::kDetNames[dm]).toUpperCase(), true, pageExtras },
+        { "CHANNELS", juce::String (pairs) + " ON", "DET " + juce::String (rkn::kDetNames[dm]).toUpperCase(), true, pageExtras },
         { "GALE", pct (P (pGale)), "GUST " + juce::String (P (pGust), 1) + " S", P (pGale) > 0.5f, pageExtras },
         { "FIX", juce::String (rkn::kFixModeNames[fm]).toUpperCase(), "DYN " + pct (P (pFixFollow)), P (pFixOn) > 0.5f, pageMain },
         { "OUT", P (pAuto) > 0.5f ? juce::String ("AUTO") : (P (pMakeup) > 0.0f ? "+" : "") + juce::String (P (pMakeup), 1) + " DB", juce::String (P (pOutput), 1) + " DB", true, pageMain },

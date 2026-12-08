@@ -138,8 +138,11 @@ void NimbusConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r)
     }
     g.setColour (kTextDim); g.setFont (mono (9.0f));
     const auto foot = r.withTrimmedTop (r.getHeight() - 18.0f).reduced (12.0f, 0.0f);
+    if (r.getHeight() >= 140.0f)                                                      // the compact shared graph has no room for the footer
+    {
     g.drawText ("DRAG: LEFT/RIGHT = POSITION   UP/DOWN = SIZE", foot, juce::Justification::centredRight, false);
     g.drawText ("POSITION " + juce::String (juce::roundToInt (typed.getParam (pPosition))) + " %   PITCH " + (typed.getParam (pPitch) > 0.0f ? "+" : "") + juce::String (typed.getParam (pPitch), 1) + " ST", foot, juce::Justification::centredLeft, false);
+    }
     if (dark) sk::slate::cracks (g, r);
 }
 
@@ -596,18 +599,19 @@ std::vector<sk::path::Block> NimbusConsole::pathBlocks() const
     using namespace sk::path;
     auto P = [this] (int i) { return typed.getParam (i); };
     auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
-    const int md = juce::jlimit (0, 3, juce::roundToInt (P (pMode))), pl = juce::jlimit (0, 2, juce::roundToInt (P (pRvPlace))), mo = juce::jlimit (0, 2, juce::roundToInt (P (pMotion)));
+    const int md = juce::jlimit (0, 3, juce::roundToInt (P (pMode))), mo = juce::jlimit (0, 2, juce::roundToInt (P (pMotion)));
+    static const char* const kChordShort[8] = { "OFF", "MAJOR", "MINOR", "FIFTHS", "SUS4", "MAJ7", "MIN7", "DIM" };
     const bool mod = P (pL1Depth) > 0.5f || P (pL2Depth) > 0.5f || P (pWkDepth) > 0.5f || juce::roundToInt (P (pRhMode)) != 0;
     return {
         { "IN", "", "", true, 0, true },
-        { "BUFFER", juce::String (kModeNames[md]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), P (pFreeze) > 0.5f ? juce::String ("FROZEN") : "FB " + pct (P (pFeedback)), true, pageMain },
-        { "CLOUD", "POS " + pct (P (pPosition)), "SIZE " + pct (P (pSize)), md != 3, pageMain },
-        { "PITCH", (P (pPitch) > 0.0f ? "+" : "") + juce::String (P (pPitch), 1) + " ST", juce::roundToInt (P (pChord)) != 0 ? juce::String (kChordNames[juce::jlimit (0, 7, juce::roundToInt (P (pChord)))]).toUpperCase() : "JIT " + pct (P (pJitter)), true, pageMain | pageExtras },
-        { "MOTION", juce::roundToInt (P (pRhMode)) != 0 ? juce::String ("RHYTHM") : juce::String ("LFO"), "WALK " + pct (P (pWkDepth)), mod, pageExtras },
-        { "FOLLOW", pct (P (pFolAmt)), juce::String (kFolTgtNames[juce::jlimit (0, 2, juce::roundToInt (P (pFolTgt)))]).toUpperCase(), P (pFolAmt) > 0.5f, pageExtras },
-        { "ROOM", juce::String (kMotionNames[mo]).toUpperCase(), juce::String (kPlaceNames[pl]).toUpperCase(), true, pageExtras },
+        { "BUFFER", juce::String (kModeNames[md]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), P (pFreeze) > 0.5f ? juce::String ("FROZEN") : "FB " + pct (P (pFeedback)), true, pageMain | pageExtras },       // mode, freeze, quality, gain, feedback (main); Sync, Freeze Quantize, Fold (extras)
+        { "CLOUD", "POS " + pct (P (pPosition)), "SIZE " + pct (P (pSize)), true, pageMain },
+        { "PITCH", (P (pPitch) > 0.0f ? "+" : "") + juce::String (P (pPitch), 1) + " ST", juce::roundToInt (P (pChord)) != 0 ? juce::String (kChordShort[juce::jlimit (0, 7, juce::roundToInt (P (pChord)))]) : "JIT " + pct (P (pJitter)), true, pageMain | pageExtras },
+        { "MOTION", juce::roundToInt (P (pRhMode)) != 0 ? "RHY " + juce::String (juce::roundToInt (P (pRhPulses))) + "/" + juce::String (juce::roundToInt (P (pRhSteps))) : "LFO " + pct (juce::jmax (P (pL1Depth), P (pL2Depth))), "WALK " + pct (P (pWkDepth)), mod, pageExtras },
+        { "FOLLOW", pct (P (pFolAmt)), juce::String (kFolTgtNames[juce::jlimit (0, 2, juce::roundToInt (P (pFolTgt)))]).toUpperCase(), P (pFolAmt) > 0.5f || juce::roundToInt (P (pTrig)) != 0, pageExtras },
+        { "ROOM", juce::String (kMotionNames[mo]).toUpperCase(), "DIST " + pct (P (pDistance)), true, pageExtras },
         { "REVERB", pct (P (pReverb)), juce::String (P (pRevTime), 1) + " S", P (pReverb) > 0.5f, pageMain | pageExtras },
-        { "CHARGE", pct (P (pDischarge)), "STAB " + pct (P (pStability)), P (pChargeTime) > 0.05f || P (pStability) > 0.5f, pageGame },
+        { "CHARGE", "DIS " + pct (P (pDischarge)), "STAB " + pct (P (pStability)), P (pChargeTime) > 0.05f || P (pStability) > 0.5f, pageGame },
         { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain },
     };
 }

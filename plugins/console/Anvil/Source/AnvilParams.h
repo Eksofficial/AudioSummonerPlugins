@@ -169,7 +169,7 @@ namespace anv
         switch (i)
         {
             case pAtk0: case pAtk1: case pAtk2: case pAtk3: return "How much the start of every sound in this band is turned up (positive) or softened (negative). The attack is found as the fast level running ahead of the slow one, so there is no threshold to set.";
-            case pSus0: case pSus1: case pSus2: case pSus3: return "How much of this band's body and tail is turned up (positive) or dried out (negative). It leaves the start of a hit alone and does not lift the noise floor (see Floor on page 2).";
+            case pSus0: case pSus1: case pSus2: case pSus3: return "How much of this band's body and tail is turned up (positive) or dried out (negative). It leaves the start of a hit alone and does not lift the noise floor (see Floor on the extras page).";
             case pDrv0: case pDrv1: case pDrv2: case pDrv3: return "How hard this band is saturated. The level is kept about even, so the dial changes the colour more than the loudness.";
             case pLvl0: case pLvl1: case pLvl2: case pLvl3: return "This band's level after the shaper and the saturator.";
             case pX1: return "Where the Low band ends and the Low Mid band begins (a 24 dB per octave Linkwitz-Riley split: the bands add back flat).";

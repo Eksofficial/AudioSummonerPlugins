@@ -297,7 +297,7 @@ std::vector<sk::path::Block> ThudConsole::pathBlocks() const
     return {
         { "IN", "", "", true, 0, true },
         { "DETECT", "SENS " + pct (P (pSens)), "RT " + juce::String (juce::roundToInt (P (pRetrig))) + "MS", mode != 1, pageMain | pageExtras },
-        { "THUMP", juce::String (P (pPitch), 0) + " HZ", "DROP " + juce::String (P (pDrop), 0) + " ST", true, pageMain | pageGame },
+        { "THUMP", juce::String (P (pPitch), 0) + " HZ", "DROP " + juce::String (P (pDrop), 0), true, pageMain | pageExtras },
         { "SHAPE", juce::String (kShapeNames[juce::jlimit (0, 4, shape)]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), "ATT " + juce::String (juce::roundToInt (P (pAttack))) + "MS", true, pageMain | pageExtras },
         { "SWELL", juce::String (kModeNames[juce::jlimit (0, 2, mode)]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), P (pSwell) > 0.5f ? pct (P (pSwell)) : juce::String(), mode >= 1, pageMain | pageGame },
         { "ROOM", P (pRoom) > 0.1f ? juce::String (P (pRoom), 1) + " DB" : juce::String ("OFF"), "", P (pRoom) > 0.1f, pageMain },

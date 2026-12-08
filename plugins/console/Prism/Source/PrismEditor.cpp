@@ -766,16 +766,18 @@ std::vector<sk::path::Block> PrismConsole::pathBlocks() const
     const int L = sel;
     juce::StringArray fx;
     if (P (pL (L, lHighPass)) > 21.0f) fx.add ("HP"); if (P (pL (L, lLowPass)) < 11900.0f) fx.add ("LP"); if (P (pL (L, lSat)) > 0.5f) fx.add ("SAT");
-    if (P (pL (L, lDist)) > 0.5f) fx.add ("DIST"); if (P (pL (L, lBits)) < 15.9f || P (pL (L, lRate)) > 1.02f) fx.add ("CRUSH");
+    if (P (pL (L, lDist)) > 0.5f) fx.add ("DIST"); if (P (pL (L, lBits)) < 15.9f || P (pL (L, lRate)) > 1.02f) fx.add ("CRSH");
+    juce::String fxLine1, fxLine2;     // the effects that fit in nine letters, then the rest
+    for (const auto& f : fx) { auto& l = (fxLine2.isEmpty() && (fxLine1 + " " + f).trim().length() <= 9) ? fxLine1 : fxLine2; l = (l + " " + f).trim(); }
     const float ms = haveView && view.lineMs[(size_t) L] > 5.0f ? view.lineMs[(size_t) L] : P (pL (L, lTime)), pitch = P (pL (L, lPitch));
-    const bool groove = P (pSwing) > 0.5f || P (pHumanize) > 0.5f, frz = P (pFreeze) > 0.5f, duck = P (pDuck) > 0.5f;
+    const bool groove = P (pSwing) > 0.5f || P (pHumanize) > 0.5f, wob = P (pWobble) > 0.5f, frz = P (pFreeze) > 0.5f, duck = P (pDuck) > 0.5f;
     return {
         { "IN", "", "", true, 0, true },
-        { "LINES", juce::String (n) + " . " + juce::String (kTopologyNames[topo]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), juce::String (juce::roundToInt (ms)) + "MS FB" + juce::String (juce::roundToInt (P (pL (L, lFeedback)))), true, pageMain },
-        { "MODE", juce::String (kModeNames[md]).toUpperCase(), std::abs (pitch) > 0.05f ? juce::String (pitch, 1) + " ST" : juce::String(), true, pageMain },
-        { "ECHO FX", fx.isEmpty() ? juce::String ("OFF") : fx.joinIntoString (" ").substring (0, 12), fx.size() > 3 ? "+ MORE" : "", ! fx.isEmpty(), pageMain },
+        { "LINES", juce::String (n) + " " + juce::String (kTopologyNames[topo]).toUpperCase().upToFirstOccurrenceOf (" ", false, false).substring (0, 7), juce::String (juce::roundToInt (ms)) + "MS", true, pageMain },
+        { "MODE", juce::String (kModeNames[md]).toUpperCase().replace ("DE-SHIMMER", "DE-SHIM"), std::abs (pitch) > 0.05f ? juce::String (pitch, 1) + " ST" : "FB " + juce::String (juce::roundToInt (P (pL (L, lFeedback)))), true, pageMain },
+        { "ECHO FX", fx.isEmpty() ? juce::String ("OFF") : fxLine1, fxLine2, ! fx.isEmpty(), pageMain },
         { "DUCK", duck ? pct (P (pDuck)) : juce::String ("OFF"), duck ? juce::String (juce::roundToInt (P (pDuckAtk))) + "/" + juce::String (juce::roundToInt (P (pDuckRel))) + " MS" : "", duck, pageMain | pageExtras },
-        { "GROOVE", groove ? "SW " + pct (P (pSwing)) : juce::String ("OFF"), groove ? "HU " + pct (P (pHumanize)) : "", groove, pageExtras },
+        { "GROOVE", groove ? "SW " + juce::String (juce::roundToInt (P (pSwing))) : (wob ? "WOB " + pct (P (pWobble)) : juce::String ("OFF")), groove ? "HU " + juce::String (juce::roundToInt (P (pHumanize))) : juce::String(), groove || wob, pageMain | pageExtras },
         { "ROOM", juce::String (kPathNames[juce::jlimit (0, 3, juce::roundToInt (P (pPath)))]).toUpperCase(), "DIST " + pct (P (pDistance)), P (pPath) > 0.5f || P (pDistance) < 99.0f, pageExtras },
         { "TABLES", "BTW " + pct (P (pBetween)), "SIZE " + pct (P (pSize)), P (pBetween) > 0.5f || std::abs (P (pSize) - 50.0f) > 0.5f, pageGame },
         { "TRAIL", P (pTrail) > 0.5f ? pct (P (pTrail)) : juce::String ("OFF"), "", P (pTrail) > 0.5f, pageGame },
