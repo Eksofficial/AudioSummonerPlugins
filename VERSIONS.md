@@ -117,7 +117,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ### Path strip: Temper 2.15.0, Vault 1.3.0, Fray 1.3.0 (2026-12-08; syntax-checked only, window not drawn; not built for a DAW)
 - A path strip of signal-path blocks (value lines, dim when off, M / E / G page letters, click opens the page) sits above all three pages, and the main page's top graph is shown small under it on EXTRAS and GAME (Temper: the split spectrum; Vault: the decay map and the sixteen lines; Fray: the curves and the tremolo). On MAIN the top graph grows to fill the room. Temper drops the share-of-stream bars on EXTRAS (the shared spectrum shows them) and gives the room to the Analysis panel and a row of stream outputs. No sound or parameter changed.
 
-### Prism 2.14.0: a signal path strip and a shared echo graph above every page (2026-12-07; window drawn on Linux, light skin; not built for a DAW)
+### Prism 2.14.0: a signal path strip above every page (2026-12-08)
+
+A strip of blocks (name, two values, on / off, page tags M / E / G) sits above every page; click a block to open the page its controls are on. MAIN's graph is stretched to fill the room; EXTRAS and GAME show the same graph small under the strip, with the echo dots. The blocks are a table (`pathBlocks()`), page masks in `SkPathStrip.h`; the kit helper `Console::pathStrip` does the same for the other consoles.
 
 - Above all three pages: a path strip (IN, LINES, MODE, ECHO FX, DUCK, GROOVE, ROOM, TABLES, TRAIL, MIX; each block shows its value, is dim when off, carries M / E / G for the page its controls are on, and is outlined when that is the page you are on; click a block to open its page) and the echo graph, so a dial on EXTRAS or GAME is watched on the same graph. The page content starts 248 px lower (window 900 x 872). MAIN still has its own big graph below, so it shows twice there: a first try, to be judged. Opt-in and for Prism only; no sound change.
 
