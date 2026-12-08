@@ -87,7 +87,7 @@ namespace tpr
         sk::cont   ("output",   "Output",           -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::choice ("export",   "Export",           kExportNames, 0),
         sk::choice ("dest1", "Stream 1 Goes To", kDestNames, 0), sk::choice ("dest2", "Stream 2 Goes To", kDestNames, 0), sk::choice ("dest3", "Stream 3 Goes To", kDestNames, 0), sk::choice ("dest4", "Stream 4 Goes To", kDestNames, 0),
-        sk::cont   ("angle1", "Stream 1 Angle", -180.0f, 180.0f, 1.0f, -70.0f, 0, "deg"), sk::cont ("angle2", "Stream 2 Angle", -180.0f, 180.0f, 1.0f, -20.0f, 0, "deg"),
+        sk::cont   ("angle1", "Stream 1 Angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"), sk::cont ("angle2", "Stream 2 Angle", -180.0f, 180.0f, 1.0f, -20.0f, 0, "deg"),
         sk::cont   ("angle3", "Stream 3 Angle", -180.0f, 180.0f, 1.0f, 35.0f, 0, "deg"), sk::cont ("angle4", "Stream 4 Angle", -180.0f, 180.0f, 1.0f, 150.0f, 0, "deg"),
         sk::cont   ("distance", "Distance",      0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("rearlvl",  "Rear Level",    -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),

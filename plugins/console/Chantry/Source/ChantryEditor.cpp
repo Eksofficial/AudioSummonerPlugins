@@ -538,7 +538,7 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     dial (pJFrom, "From", { 640, 220, 118, 70 }); dial (pJTo, "To", { 758, 220, 118, 70 }); dial (pJBars, "Time", { 640, 292, 118, 70 }); dial (pJCurve, "Curve", { 758, 292, 118, 70 });
     // the lines in the room
     screen ({ 28, 396, 252, 126 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
-    cycleKey (pPlace, { 288, 396, 224, 26 });
+    cycleKey (pPlace, { 288, 396, 110, 26 }); cycleKey (pSend, { 402, 396, 110, 26 });
     dial (pRotate, "Rotate", { 288, 426, 108, 96 }); dial (pRearLvl, "Rear", { 400, 426, 108, 96 });
     // the room's tone
     {

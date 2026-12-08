@@ -355,7 +355,7 @@ namespace chn
                 if (! snapped) l.len = l.target;
                 noteOf[k] = tune > 0.02 ? pc : 12;
                 double gt = k < na ? std::clamp (nAct - k, 0.0, 1.0) : 0.0;
-                if (n <= 2 && k < na) { const double x = std::clamp (nAct - 2.0 * (k / 2), 0.0, 2.0); gt = x > 1.0 ? 0.7 + 0.3 * (x - 1.0) : x; }       // a stereo pair comes in together, so neither side leads
+                if ((n <= 2 || send == 0) && k < na) { const double x = std::clamp (nAct - 2.0 * (k / 2), 0.0, 2.0); gt = x > 1.0 ? 0.7 + 0.3 * (x - 1.0) : x; }       // a stereo pair comes in together, so neither side leads
                 l.gain += (gt - l.gain) * 0.2; if (! snapped) l.gain = gt;
                 // feedback: signed, own (Feedback); and the room's, from Decay (the time to fall by 60 dB)
                 l.fbSelf = std::clamp (feedback, -1.0, 1.0) * 0.97 * l.gain;
@@ -448,20 +448,18 @@ namespace chn
             if (n <= 2)
             {
                 if (n == 1) { l.pan[0] = 1.0; lineAngDeg[k] = 0.0; return; }
-                if (lone && std::abs (panT[k]) < 0.125) { l.pan[0] = l.pan[1] = 1.0; lineAngDeg[k] = rotateRad * 57.29577951308232; return; }       // a lone line is in the middle until its own Pan drags it to a side
+                const double bias = 0.999 * std::sin (rotateRad) + panT[k] * 2.0;
+                if (lone && std::abs (bias) < 0.7) { l.pan[0] = l.pan[1] = 1.0; lineAngDeg[k] = rotateRad * 57.29577951308232; return; }       // a lone line is in the middle until Rotate or its own Pan sends it to a side
                 const double s = lone ? 0.0 : (tmSide (k) ? 1.0 : -1.0);
-                const bool right = s * std::cos (rotateRad) + 0.999 * std::sin (rotateRad) + panT[k] * 2.0 > 0.0;
+                const bool right = s * std::cos (rotateRad) + bias > 0.0;
                 sideR[k] = right ? 1.0 : 0.0;
                 l.pan[right ? 1 : 0] = 1.4142; lineAngDeg[k] = right ? 90.0 : -90.0; return;
             }
             const int np = std::max (1, na / 2);
             double th;                                                                       // the line's angle off the front, in degrees (the side comes after)
             int m = k >> 1, sd = tmSide (k >> 1) ^ (k & 1);                                  // the two lines of a pair are one on each side
-            if (place == 2)
-            {
-                const int p = m >> 1; sd = tmSide (m);                                       // even lines are the front group, odd lines the rear group
-                th = (k & 1) ? std::min (150.0, 120.0 + 15.0 * p) : std::min (90.0, 30.0 + 30.0 * p * spread);
-            }
+            if (place == 2)                                                                  // a pair is one line in front and its partner behind you on the other side
+                th = (k & 1) ? std::min (150.0, 120.0 + 15.0 * m) : std::min (90.0, 30.0 + 30.0 * m * spread);
             else
             {
                 const double thj = place == 1 ? 180.0 * (m + 0.5) / np : 30.0 + 150.0 * m / np;

@@ -290,4 +290,18 @@ namespace prm
             default:        return "";
         }
     }
+
+    // Where the lines sit while nobody has moved an angle: the four angles still hold the stored defaults (-60, -20, 20, 60). Then the layout follows the Lines
+    // count and mirrors left and right: one line is in front, two sit left and right, three are the front line and a pair, four fan out. (Angles you set stay.)
+    inline constexpr double kDefAngle[4] = { -60.0, -20.0, 20.0, 60.0 };
+    inline bool anglesAtDefault (const double* a) { for (int q = 0; q < 4; ++q) if (a[q] != kDefAngle[q]) return false; return true; }
+    inline double autoAngle (int nLines, int i)
+    {
+        static const double a1[1] = { 0.0 }, a2[2] = { -30.0, 30.0 }, a3[3] = { 0.0, -40.0, 40.0 };
+        i = std::max (0, std::min (3, i));
+        if (nLines <= 1) return a1[0];
+        if (nLines == 2) return i < 2 ? a2[i] : kDefAngle[i];
+        if (nLines == 3) return i < 3 ? a3[i] : kDefAngle[i];
+        return kDefAngle[i];
+    }
 }

@@ -494,7 +494,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     dial (pBDistance, "B distance", { 356, 342, 78, 86 });
     key ("COPY A TO B", { 434, 356, 80, 26 }, 8.0f, [] { return false; }, [this]
     {
-        for (int i = 0; i < 4; ++i) { typed.setParamFromUi (pBAngle0 + i, typed.getParam (pAngle0 + i)); typed.setParamFromUi (pBLvl0 + i, typed.getParam (pLvl0 + i)); }
+        for (int i = 0; i < 4; ++i) { typed.setParamFromUi (pBAngle0 + i, tableAng (false, i)); typed.setParamFromUi (pBLvl0 + i, typed.getParam (pLvl0 + i)); }
         typed.setParamFromUi (pBDistance, typed.getParam (pDistance));
     }, "Make table B the same as table A, to start from where you are.");
     extraScreen ({ 356, 436, 156, 174 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
@@ -555,7 +555,22 @@ namespace
 float PrismConsole::placedAng (int i) const
 {
     if (haveView) return view.placedAngle[(size_t) i];
-    return juce::roundToInt (typed.getParam (pLines)) <= 1 ? 0.0f : typed.getParam (pAngle0 + i);
+    return tableAng (false, i);
+}
+float PrismConsole::tableAng (bool tableB, int i) const
+{
+    const int base = tableB ? pBAngle0 : pAngle0;
+    double a[4]; for (int q = 0; q < 4; ++q) a[q] = typed.getParam (base + q);
+    if (prm::anglesAtDefault (a)) return (float) prm::autoAngle (juce::jlimit (1, 4, juce::roundToInt (typed.getParam (pLines))), i);
+    return (float) a[i];
+}
+void PrismConsole::materialiseAngles (bool tableB)
+{
+    const int base = tableB ? pBAngle0 : pAngle0;
+    double a[4]; for (int q = 0; q < 4; ++q) a[q] = typed.getParam (base + q);
+    if (! prm::anglesAtDefault (a)) return;
+    const float f[4] = { tableAng (tableB, 0), tableAng (tableB, 1), tableAng (tableB, 2), tableAng (tableB, 3) };
+    for (int q = 0; q < 4; ++q) typed.setParamFromUi (base + q, f[q]);
 }
 float PrismConsole::placedDist (int i) const { return typed.getParam (pDistance) * 0.01f * typed.getParam (pLDist0 + i) * 0.01f; }
 
@@ -567,17 +582,17 @@ void PrismConsole::roomDown (juce::Point<float> p, juce::Rectangle<float> r, boo
     float best = 18.0f; dragLine = -1; dragB = false;
     for (int i = 0; i < n; ++i)                                                   // the dots are grabbed where they are placed, not where the Echo Path has taken them
     {
-        const float aA = tables ? typed.getParam (pAngle0 + i) : placedAng (i);
+        const float aA = tables ? tableAng (false, i) : placedAng (i);
         const float dd = p.getDistanceFrom (ringAt (k, ringRad (k, placedDist (i)), aA));
         if (dd < best) { best = dd; dragLine = i; dragB = false; }
         if (tables)
         {
-            const float db = p.getDistanceFrom (ringAt (k, ringRad (k, dB), typed.getParam (pBAngle0 + i)));
+            const float db = p.getDistanceFrom (ringAt (k, ringRad (k, dB), tableAng (true, i)));
             if (db < best) { best = db; dragLine = i; dragB = true; }
         }
     }
     dragTables = tables;
-    if (dragLine >= 0) roomDrag (p, r);
+    if (dragLine >= 0) { materialiseAngles (dragB); roomDrag (p, r); }
 }
 
 void PrismConsole::roomDrag (juce::Point<float> p, juce::Rectangle<float> r)
@@ -994,7 +1009,7 @@ void PrismConsole::drawTables (juce::Graphics& g, juce::Rectangle<float> r)
     auto rad = [&] (float d, int) { return R * (0.2f + 0.8f * juce::jlimit (0.0f, 1.0f, d)); };
     for (int i = 0; i < n; ++i)
     {
-        const float aA = typed.getParam (pAngle0 + i), aB = typed.getParam (pBAngle0 + i);
+        const float aA = tableAng (false, i), aB = tableAng (true, i);
         float dd = aB - aA; while (dd > 180.0f) dd -= 360.0f; while (dd < -180.0f) dd += 360.0f;
         // the way from A to B, drawn as a dotted arc
         for (int k = 0; k <= 24; ++k) { const float u = (float) k / 24.0f; const auto p = at (rad (placedDist (i) + (dB - placedDist (i)) * u, i), aA + dd * u); g.setColour (kLineCols[i].withAlpha (0.22f)); g.fillEllipse (p.x - 1.0f, p.y - 1.0f, 2.0f, 2.0f); }
@@ -1048,7 +1063,7 @@ void PrismConsole::drawEchoMap (juce::Graphics& g, juce::Rectangle<float> r)
     for (int i = 0; i < n; ++i)
     {
         const float ms = haveView ? view.lineMs[(size_t) i] : typed.getParam (pL (i, lTime)), fb = typed.getParam (pL (i, lFeedback)) * 0.01f;
-        const float ang = haveView ? view.effAngle[(size_t) i] : typed.getParam (pAngle0 + i), y = a.getBottom() - a.getHeight() * (ang + 180.0f) / 360.0f;
+        const float ang = haveView ? view.effAngle[(size_t) i] : tableAng (false, i), y = a.getBottom() - a.getHeight() * (ang + 180.0f) / 360.0f;
         float lv = 1.0f;
         for (int k = 1; k * ms <= tmax && k < 40; ++k)
         {

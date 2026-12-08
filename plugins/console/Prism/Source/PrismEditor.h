@@ -179,6 +179,8 @@ private:
     void roomDrag (juce::Point<float> p, juce::Rectangle<float> r);
     void roomWheel (juce::Point<float> p, float dy, juce::Rectangle<float> r, bool tables);
     float placedAng (int i) const; float placedDist (int i) const;
+    float tableAng (bool tableB, int i) const;          // a line's angle in table A or B (the layout that follows the Lines count while the four angles are still at their defaults)
+    void materialiseAngles (bool tableB);              // write that layout into the four angle controls (before one is dragged)
     int dragLine = -1; bool dragB = false, dragTables = false;
     void reg (juce::Component& c) { pageOf.push_back ({ &c, building }); c.setVisible (building == page); }
     pcon::Key* cycleKey (int param, juce::Rectangle<int> b);

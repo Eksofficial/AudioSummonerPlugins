@@ -318,11 +318,11 @@ namespace prm
             {
                 const bool pan = slotsUsed <= 2 && ! angUsed;                                    // stereo, angles untouched: the lines are placed by Spread, so the picture shows that pan (a single line is centred)
                 vw.lineAngle[(size_t) i] = pan ? (float) (ln[(size_t) i].bal * 60.0) : (float) ln[(size_t) i].ang;
-                vw.placedAngle[(size_t) i] = pan ? (float) (ln[(size_t) i].bal * 60.0) : (float) effAng[i];
+                vw.placedAngle[(size_t) i] = pan ? (float) (ln[(size_t) i].bal * 60.0) : (angUsed ? (float) effAng[i] : (float) autoAngle (nLines, i));
                 vw.lineDist[(size_t) i] = (float) std::min (1.0, effDist * lineDist[i]);
             }
             vw.between = (float) bCur; vw.effDist = (float) effDist; vw.sizeMul = (float) sizeMul;
-            for (int i = 0; i < kLines; ++i) { vw.effAngle[(size_t) i] = (float) effAng[i]; vw.effLevelDb[(size_t) i] = (float) (20.0 * std::log10 (std::max (1.0e-4, std::abs (effLin[i])))); }
+            for (int i = 0; i < kLines; ++i) { vw.effAngle[(size_t) i] = angUsed ? (float) effAng[i] : (float) autoAngle (nLines, i); vw.effLevelDb[(size_t) i] = (float) (20.0 * std::log10 (std::max (1.0e-4, std::abs (effLin[i])))); }
             for (int k = 0; k < 6; ++k) { vw.trailLvl[(size_t) k] = (float) std::min (1.0, trRes[(size_t) k].lvl * 3.0); vw.trailAng[(size_t) k] = (float) trRes[(size_t) k].ang; vw.trailHz[(size_t) k] = (float) trRes[(size_t) k].hz; }
             vw.lines = nLines; vw.topology = topo; vw.mode = mode; vw.spec = wetSpec.cols();
             for (int i = 0; i < kLines; ++i)
@@ -454,6 +454,7 @@ namespace prm
                 // where it stands: alternate sides, wider for the later lines
                 double pos = nLines == 1 ? 0.0 : ((i % 2 == 0 ? -1.0 : 1.0) * (0.45 + 0.55 * (double) (i / 2) / std::max (1.0, (double) (nLines - 1) * 0.5)));
                 if (nLines == 2) pos = i == 0 ? -1.0 : 1.0;
+                if (nLines == 3) pos = i == 0 ? 0.0 : (i == 1 ? -0.7 : 0.7);                          // the first line in the middle, the other two mirrored
                 if (topo == tAdrift) pos = std::max (-1.0, std::min (1.0, pos + 0.5 * l.drift));
                 // the line's angle in the room: Fixed, Circle (each repeat moves on by Step), Bounce (swings) or Random (a new place every repeat)
                 {
@@ -464,9 +465,10 @@ namespace prm
                     else if (path == 3) { l.pathT -= 32.0; if (l.pathT <= 0.0) { l.pathT = per * sr; l.pathV = (((hash ((uint32_t) (i * 53 + cnt)) >> 8) * (1.0 / 16777216.0)) * 2.0 - 1.0) * 180.0; } l.pathPh += (l.pathV - l.pathPh) * 0.02; a += l.pathPh - effAng[i] * 0.0; }
                     l.ang = sk::Place::wrap (a);
                     // a stereo track hears the angle as a pan, in step with the old placement at the default angles
-                    static const double defAng[4] = { -60.0, -20.0, 20.0, 60.0 };
-                    bool useAngles = path != 0; for (int q = 0; q < 4; ++q) if (effAng[q] != defAng[q]) useAngles = true;
+                    const bool useAngles = path != 0 || ! anglesAtDefault (effAng);
                     angUsed = useAngles;
+                    if (! useAngles) a = autoAngle (nLines, i);                                    // nobody moved an angle: one line is in front, two left and right, and so on
+                    l.ang = sk::Place::wrap (a);
                     if (useAngles) l.bal = std::max (-1.0, std::min (1.0, std::sin (l.ang * 0.017453292519943295) * 1.15 * std::min (1.0, spread * 2.5)));
                     else l.bal = pos * spread;                  // until you move a line or set a Path, Spread places the lines as before
                 }
