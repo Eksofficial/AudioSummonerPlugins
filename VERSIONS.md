@@ -111,6 +111,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Path strip: Vane 1.10.0, Chantry 1.12.0, Nimbus 1.7.0, Anvil 1.4.0, Reckoner 1.13.0 (2026-12-08; syntax-checked only, windows not drawn; not built for a DAW)
+- Vane 1.10.0: the path strip (filter, room, orbit, speakers, follow, wall, fly-by, mix) above every page; the status, room and hex grow to fill MAIN and the status and room are the shared graph on EXTRAS, EXPORT and GAME. Chantry 1.12.0: lines, mod, tune, space, place, crowd, menace, wet, mix; the density axis with the line bars and the status are the shared graph. Nimbus 1.7.0: buffer, cloud, pitch, motion, follow, room, reverb, charge, mix; the buffer picture and the status. Anvil 1.4.0: split, shape, follow, sat, stereo, intensity, busy, mix; the band scope. Reckoner 1.13.0: filter, EQ, comp, bands, carve, channels, gale, fix, out; the spectrum with the EQ curve (the compressor curve stays on MAIN). Sound and parameters unchanged.
+
 ### Path strip: Temper 2.15.0, Vault 1.3.0, Fray 1.3.0 (2026-12-08; syntax-checked only, window not drawn; not built for a DAW)
 - A path strip of signal-path blocks (value lines, dim when off, M / E / G page letters, click opens the page) sits above all three pages, and the main page's top graph is shown small under it on EXTRAS and GAME (Temper: the split spectrum; Vault: the decay map and the sixteen lines; Fray: the curves and the tremolo). On MAIN the top graph grows to fill the room. Temper drops the share-of-stream bars on EXTRAS (the shared spectrum shows them) and gives the room to the Analysis panel and a row of stream outputs. No sound or parameter changed.
 
