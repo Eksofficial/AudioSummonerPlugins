@@ -1,6 +1,6 @@
 name: Build Console II
 
-# Console II (Warden, Vault, Fray, Thud: the second set of slate consoles). Builds only when you ask: Actions tab >
+# Console II (Temper, Warden, Vault, Fray, Thud: the second set of slate consoles). Builds only when you ask: Actions tab >
 # "Build Console II" > Run workflow, tick the plugins you want (Windows always
 # builds), and optionally macOS / Linux. Each ticked plugin is its own job with
 # its own download.
@@ -8,6 +8,10 @@ name: Build Console II
 on:
   workflow_dispatch:
     inputs:
+      temper:
+        description: 'Temper'
+        type: boolean
+        default: false
       warden:
         description: 'Warden'
         type: boolean
@@ -34,6 +38,14 @@ on:
         default: false
 
 jobs:
+  temper:
+    if: ${{ inputs.temper }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Temper
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
   warden:
     if: ${{ inputs.warden }}
     uses: ./.github/workflows/build-plugin.yml

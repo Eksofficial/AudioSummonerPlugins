@@ -282,8 +282,8 @@ namespace sk::lic
         if (keyProd == everything || keyProd == (int) mine) return true;
         switch (keyProd)
         {
-            case bundleConsole:   return mine == temper || mine == prism || mine == vane || mine == chantry || mine == reckoner || mine == nimbus || mine == anvil;
-            case bundleConsole2:  return mine == warden || mine == vault || mine == fray || mine == thud;
+            case bundleConsole:   return mine == prism || mine == vane || mine == chantry || mine == reckoner || mine == nimbus || mine == anvil;
+            case bundleConsole2:  return mine == temper || mine == warden || mine == vault || mine == fray || mine == thud;
             default:              return false;
         }
     }

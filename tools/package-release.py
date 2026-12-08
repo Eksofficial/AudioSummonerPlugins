@@ -11,8 +11,8 @@ AudioSummoner-All.zip with every plugin zip found in the output folder (so run i
 left out and reported), for the bundle download. Keep BUNDLES in step with SkLicense.h and VERSIONS.md.
 """
 BUNDLES = {
- 'Console': ['Temper', 'Prism', 'Vane', 'Chantry', 'Reckoner', 'Nimbus', 'Anvil'],
- 'Console2': ['Warden', 'Vault', 'Fray', 'Thud'],
+ 'Console': ['Prism', 'Vane', 'Chantry', 'Reckoner', 'Nimbus', 'Anvil'],
+ 'Console2': ['Temper', 'Warden', 'Vault', 'Fray', 'Thud'],
 }
 import os, sys, re, json, glob, zipfile
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -112,6 +112,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Temper 2.15.4: moved to Console II (2026-12-08)
+
+Temper's folder is now `plugins/console2/Temper` and it builds from `Build Console II`; the bundle key 207 (Console II) opens it and the bundle key 206 (Console) no longer does (its own licence product 17 is unchanged). Console is now Prism, Vane, Chantry, Reckoner, Nimbus and Anvil (`SkLicense.h`, `tools/package-release.py`). No change to the sound or the window.
+
+
 ### Prism 2.15.0: back to the original window, with a drawer (2026-12-08)
 
 The window is 900 x 624 again and MAIN is as it was before the path strip (the strip and the extra graph row are gone from Prism; the kit helper stays for the other consoles). EXTRAS and GAME are a drawer: the echo graph stays on top, the settings sit below it. The two panels of dials for the lines (The Lines In The Room, Table B) are gone: drag a dot in the room (EXTRAS) or a circle / square in the place tables (GAME) to set its angle and distance (a table's Distance is shared by its lines), and use the wheel over it for its level. Duck and Freeze each keep one control on MAIN with a ... key beside it that opens a small panel for the rest (Duck: what it listens to, Attack, Release, Sensitivity; Freeze: Tail, Tail fade, Freeze length). The in-page GAME > / < EXTRAS keys are removed; the title-screen key and the header keys are the way between pages. Drawn on Linux in both skins; dragging and the panels are checked in screenshots only (a mouse has not been used on them); not built for a DAW.

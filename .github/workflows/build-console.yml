@@ -1,6 +1,6 @@
 name: Build Console
 
-# Console (Temper, Prism, Vane, Chantry, Reckoner, Nimbus, Anvil: the slate consoles). Builds only when you ask: Actions tab >
+# Console (Prism, Vane, Chantry, Reckoner, Nimbus, Anvil: the slate consoles). Builds only when you ask: Actions tab >
 # "Build Console" > Run workflow, tick the plugins you want (Windows always
 # builds), and optionally macOS / Linux. Each ticked plugin is its own job with
 # its own download.
@@ -8,10 +8,6 @@ name: Build Console
 on:
   workflow_dispatch:
     inputs:
-      temper:
-        description: 'Temper'
-        type: boolean
-        default: false
       prism:
         description: 'Prism'
         type: boolean
@@ -46,14 +42,6 @@ on:
         default: false
 
 jobs:
-  temper:
-    if: ${{ inputs.temper }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Temper
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
   prism:
     if: ${{ inputs.prism }}
     uses: ./.github/workflows/build-plugin.yml

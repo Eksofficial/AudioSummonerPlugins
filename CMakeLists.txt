@@ -73,7 +73,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Wayfarer/plugin.cmake)
 
 # Cantrips III (game-audio design rites)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/BellOfSilence/plugin.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/console/Temper/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/console2/Temper/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Reaver/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Shellshock/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips3/Starchaser/plugin.cmake)
