@@ -10,7 +10,7 @@
 class FrayConsole : public sk::con::Console
 {
 public:
-    static constexpr int kW = 900, kH = 672 + sk::con::Console::kPathShift;
+    static constexpr int kW = 900, kH = 672;
     explicit FrayConsole (FrayProcessor& p);
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
@@ -22,7 +22,6 @@ private:
     void drawHit (juce::Graphics& g, juce::Rectangle<float> r);
     void drawLive (juce::Graphics& g, juce::Rectangle<float> r);
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
-    std::vector<sk::path::Block> pathBlocks() const;
 
     FrayProcessor& typed;
     fry::Dsp::View view {};

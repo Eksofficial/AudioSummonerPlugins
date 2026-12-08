@@ -7,7 +7,6 @@
 #include "SkRiteSound.h"
 #include "SkHelp.h"
 #include "SkGame.h"
-#include "SkPathStrip.h"
 #include <array>
 #include <functional>
 #include <memory>
@@ -130,8 +129,16 @@ namespace tcon
     public:
         std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw;
         bool dynamic = true;
+        // opt-in: a screen that can be dragged on (the room); the point is in the screen's own coordinates
+        std::function<void (juce::Point<float>)> onDown, onDrag;
+        std::function<void (juce::Point<float>, float)> onWheel;
+        std::function<void()> onUp;
         Screen() { setInterceptsMouseClicks (false, false); }
         void paint (juce::Graphics& g) override;
+        void mouseDown (const juce::MouseEvent& e) override { if (onDown) onDown (e.position); }
+        void mouseDrag (const juce::MouseEvent& e) override { if (onDrag) onDrag (e.position); }
+        void mouseUp (const juce::MouseEvent&) override { if (onUp) onUp(); }
+        void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { if (onWheel) onWheel (e.position, w.deltaY); }
     };
 }
 
@@ -150,8 +157,7 @@ public:
     void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; repaint(); }
     void fileDragExit (const juce::StringArray&) override { dropping = false; repaint(); }
 
-    // the path strip sits above every page; the spectrum graph sits there too on EXTRAS and GAME (on MAIN it is the big screen, stretched to fill the same room)
-    static constexpr int kW = 900, kStrip = 88, kGraph = 126, kShift = kStrip + kGraph, kH = 624 + kShift;
+    static constexpr int kW = 900, kH = 624;
 
 private:
     void timerCallback() override;
@@ -167,18 +173,13 @@ private:
     // page 2 (the EXTRAS key)
     void setPage (int p);
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
-    void drawMasks (juce::Graphics& g, juce::Rectangle<float> r);
+    void roomDown (juce::Point<float> p, juce::Rectangle<float> r);                // drag a stream's dot in the room: angle and distance; the wheel is its gain
+    void roomDrag (juce::Point<float> p, juce::Rectangle<float> r);
+    void roomWheel (juce::Point<float> p, float dy, juce::Rectangle<float> r);
+    int dragStream = -1;
     void drawMaterial (juce::Graphics& g, juce::Rectangle<float> r);
     void drawLayers (juce::Graphics& g, juce::Rectangle<float> r);
     void drawStack (juce::Graphics& g, juce::Rectangle<float> r);
-    void drawPath (juce::Graphics& g, juce::Rectangle<float> r);                  // the signal path strip: every block, its value, which page it is on
-    std::vector<sk::path::Block> pathBlocks() const;
-    void applyShift();
-    struct BaseBounds { juce::Component* c; juce::Rectangle<int> b; int page; };
-    std::vector<BaseBounds> baseBounds;
-    tcon::Screen pathScreen, sharedScreen;
-    std::unique_ptr<juce::Component> pathPick;
-    float inSm = 0.0f;
     void reg (juce::Component& c) { pageOf.push_back ({ &c, building }); c.setVisible (page == building); }
     int building = 1;                                             // the page the next reg() belongs to (1 = extras, 2 = game)
     sk::game::MeterState meters;

@@ -536,152 +536,68 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     for (auto* c : getChildren())                                         // everything made so far is page 1 (except the header)
         if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2 && c != &thirdKey)
             pageOf.push_back ({ c, 0 });
-    // the share-of-each-stream screen that sat at the bottom showed what the shared spectrum graph above now shows: the analysis panel takes the room it freed, the outputs go along the bottom
-    extraPanels = { { { 20, 64, 500, 346 } }, { { 528, 64, 352, 346 } }, { { 20, 420, 860, 198 } } };
-    extraCaps = { { "WHERE THE STREAMS SIT", { 34, 69, 260, 14 } }, { "ANALYSIS", { 542, 69, 200, 14 } }, { "STREAM OUTPUTS", { 34, 425, 360, 14 } } };
-    xScreen ({ 28, 88, 290, 318 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
-    cycleKey (pMotion, { 326, 90, 186, 24 });
-    xDial (pDistance, "Distance", { 326, 118, 92, 58 }); xDial (pMotionRate, "Rate", { 420, 118, 92, 58 }); xDial (pRearLvl, "Rear", { 326, 178, 92, 58 });
-    for (int sIx = 0; sIx < kStreams; ++sIx) xDial (pAngle0 + sIx, "Angle " + juce::String (sIx + 1), { 326 + (sIx % 2) * 94, 240 + (sIx / 2) * 60, 92, 58 });
-    xScreen ({ 420, 178, 92, 58 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (tcon::kTextDim); g.setFont (tcon::mono (8.0f)); g.drawFittedText (juce::String (haveView && view.slots >= 6 ? "Surround" : "Stereo: use Pan"), r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 3); });
-    xScreen ({ 326, 362, 186, 44 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (tcon::kTextDim); g.setFont (tcon::mono (8.0f)); g.drawFittedText ("The split is taken from the left and right of the track; the other channels pass through at Mix below 100.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 4); });
-    cycleKey (pOverlap, { 536, 90, 164, 28 }); cycleKey (pEdge, { 708, 90, 164, 28 });
-    xDial (pShareMs, "Share ms", { 538, 126, 108, 96 }); xDial (pBinSmooth, "Freq smooth", { 650, 126, 108, 96 }); xDial (pBleed, "Bleed", { 762, 126, 108, 96 });
-    xScreen ({ 536, 228, 336, 176 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    // EXTRAS and GAME are a drawer: the spectrum graph stays on top, the settings are below it. Drag a stream's dot in the room.
+    auto topGraph = [this]
     {
-        g.setColour (tcon::kTextDim); g.setFont (tcon::mono (9.0f, false));
-        g.drawFittedText ("Smoothing steadies the masks, which stops the warble when streams are soloed; Edge shapes them; Bleed lets the streams share.\n\nFREQ SMOOTH: " + typed.paramHelp (pBinSmooth) + "\n\nBLEED: " + typed.paramHelp (pBleed),
-                          r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 14);
-    });
+        extraPanels.push_back ({ { 20, 64, 860, 126 }, building });
+        xScreen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); if (tcon::darkSkin) sk::slate::cracks (g, r); });
+    };
+    const auto note = [this] (juce::Rectangle<int> b, juce::String text, float font = 8.5f)
+    {
+        xScreen (b, [text, font] (juce::Graphics& g, juce::Rectangle<float> r)
+        { g.setColour (tcon::kTextDim); g.setFont (tcon::mono (font)); g.drawFittedText (text, r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 12); });
+    };
+
+    building = 1;
+    topGraph();
+    extraPanels.push_back ({ { 20, 198, 500, 420 }, 1 }); extraPanels.push_back ({ { 528, 198, 352, 420 }, 1 });
+    extraCaps = { { "WHERE THE STREAMS SIT", { 34, 203, 260, 14 } }, { "ANALYSIS", { 542, 203, 200, 14 } }, { "STREAM OUTPUTS", { 542, 385, 200, 14 } } };
+    {
+        auto* room = xScreen ({ 28, 220, 300, 390 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
+        room->setInterceptsMouseClicks (true, false); room->setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        auto inner = [room] { return room->getLocalBounds().toFloat().reduced (1.5f); };
+        room->onDown = [this, inner] (juce::Point<float> p) { roomDown (p, inner()); };
+        room->onDrag = [this, inner] (juce::Point<float> p) { roomDrag (p, inner()); };
+        room->onUp = [this] { dragStream = -1; };
+        room->onWheel = [this, inner] (juce::Point<float> p, float dy) { roomWheel (p, dy, inner()); };
+    }
+    cycleKey (pMotion, { 342, 222, 170, 28 });
+    xDial (pMotionRate, "Rate", { 342, 258, 84, 70 }); xDial (pRearLvl, "Rear", { 428, 258, 84, 70 });
+    xScreen ({ 342, 336, 170, 40 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (tcon::kTextDim); g.setFont (tcon::mono (8.0f)); g.drawFittedText (juce::String (haveView && view.slots >= 6 ? "Surround track." : "Stereo: use Pan."), r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 2); });
+    note ({ 342, 380, 170, 230 }, "Drag a stream's dot to place it: round the room is its angle, out from the middle is Distance (the same for every stream). Turn the wheel on a dot for that stream's level. A stream sent to its own output pair sits on the outer ring.\n\nThe split is taken from the left and right of the track; the other channels pass through at Mix below 100.", 8.0f);
+    cycleKey (pOverlap, { 536, 222, 164, 28 }); cycleKey (pEdge, { 708, 222, 164, 28 });
+    xDial (pShareMs, "Share ms", { 538, 258, 108, 90 }); xDial (pBinSmooth, "Freq smooth", { 650, 258, 108, 90 }); xDial (pBleed, "Bleed", { 762, 258, 108, 90 });
+    note ({ 536, 352, 336, 30 }, "Smoothing steadies the masks (no warble when streams are soloed); Edge shapes them; Bleed lets the streams share.", 8.0f);
     for (int sIx = 0; sIx < kStreams; ++sIx)
     {
-        const int x = 28 + sIx * 213;
-        xScreen ({ x, 450, 205, 28 }, [this, sIx] (juce::Graphics& g, juce::Rectangle<float> r)
+        const int y = 404 + sIx * 52;
+        xScreen ({ 536, y, 130, 36 }, [this, sIx] (juce::Graphics& g, juce::Rectangle<float> r)
         { const int m = mode(); const bool on = sIx < kStreamCount[m]; g.setColour (on ? tcon::kStream[sIx] : tcon::kTextDim.withAlpha (0.3f)); g.fillRect (r.getX() + 8.0f, r.getCentreY() - 3.0f, 6.0f, 6.0f); g.setColour (on ? tcon::kText : tcon::kTextDim.withAlpha (0.4f)); g.setFont (tcon::mono (9.5f)); g.drawText (on ? juce::String (sIx + 1) + " " + juce::String (kStreamNames[m][sIx]).toUpperCase() : juce::String ("--"), r.withTrimmedLeft (22.0f), juce::Justification::centredLeft, false); });
-        cycleKey (pDest0 + sIx, { x, 484, 205, 40 });
+        cycleKey (pDest0 + sIx, { 672, y, 200, 36 });
     }
-    xScreen ({ 28, 532, 844, 80 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (tcon::kTextDim); g.setFont (tcon::mono (9.0f, false)); g.drawFittedText (typed.paramHelp (pDest0), r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); });
 
     // =========================================================================
     // PAGE 3: GAME. Material, Intensity layers, the output meters
     building = 2;
-    extraPanels.push_back ({ { 20, 64, 560, 276 }, 2 }); extraPanels.push_back ({ { 588, 64, 292, 276 }, 2 }); extraPanels.push_back ({ { 20, 348, 560, 250 }, 2 }); extraPanels.push_back ({ { 588, 348, 292, 250 }, 2 });
-    extraCaps.push_back ({ "MATERIAL", { 34, 69, 200, 14 }, 2 }); extraCaps.push_back ({ "INTENSITY", { 602, 69, 200, 14 }, 2 }); extraCaps.push_back ({ "THE STREAMS", { 34, 353, 200, 14 }, 2 }); extraCaps.push_back ({ "OUTPUT", { 602, 353, 200, 14 }, 2 });
-    xScreen ({ 28, 88, 372, 246 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMaterial (g, r); });
-    cycleKey (pMaterial, { 408, 90, 164, 26 });
-    xDial (pMatAmount, "Amount", { 408, 124, 78, 66 }); xDial (pMatSize, "Size", { 490, 124, 78, 66 });
-    xDial (pMatDamp, "Damping", { 408, 196, 78, 66 });
-    xScreen ({ 490, 196, 82, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::noteT<TStyle> (g, r, "Small is bright, large is deep. Damping dulls the ring.", 8.0f); });
-    xScreen ({ 408, 268, 164, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::noteT<TStyle> (g, r, "The material shapes each stream's spectrum. The Material dials below say how much each stream gets.", 8.0f); });
-    xScreen ({ 596, 88, 276, 156 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLayers (g, r); });
-    xDial (pIntens, "Intensity", { 596, 250, 138, 84 }); xDial (pLayWidth, "Fade Width", { 738, 250, 134, 84 });
-    xScreen ({ 28, 372, 544, 70 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStack (g, r); });
+    topGraph();
+    extraPanels.push_back ({ { 20, 198, 560, 200 }, 2 }); extraPanels.push_back ({ { 588, 198, 292, 200 }, 2 }); extraPanels.push_back ({ { 20, 406, 560, 212 }, 2 }); extraPanels.push_back ({ { 588, 406, 292, 212 }, 2 });
+    extraCaps.push_back ({ "MATERIAL", { 34, 203, 200, 14 }, 2 }); extraCaps.push_back ({ "INTENSITY", { 602, 203, 200, 14 }, 2 }); extraCaps.push_back ({ "THE STREAMS", { 34, 411, 200, 14 }, 2 }); extraCaps.push_back ({ "OUTPUT", { 602, 411, 200, 14 }, 2 });
+    xScreen ({ 28, 220, 300, 170 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMaterial (g, r); });
+    cycleKey (pMaterial, { 336, 222, 236, 26 });
+    xDial (pMatAmount, "Amount", { 336, 254, 78, 66 }); xDial (pMatSize, "Size", { 414, 254, 78, 66 }); xDial (pMatDamp, "Damping", { 492, 254, 78, 66 });
+    xScreen ({ 336, 324, 236, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::noteT<TStyle> (g, r, "Small is bright, large is deep; Damping dulls the ring. The Material dials below say how much each stream gets.", 8.0f); });
+    xScreen ({ 596, 220, 276, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLayers (g, r); });
+    xDial (pIntens, "Intensity", { 596, 332, 138, 62 }); xDial (pLayWidth, "Fade Width", { 738, 332, 134, 62 });
+    xScreen ({ 28, 428, 544, 90 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStack (g, r); });
     for (int sIx = 0; sIx < kStreams; ++sIx)
     {
         const int x = 28 + sIx * 138;
-        xScreen ({ x, 446, 130, 16 }, [this, sIx] (juce::Graphics& g, juce::Rectangle<float> r) { const bool on = sIx < kStreamCount[mode()]; g.setColour (on ? tcon::kStream[sIx] : tcon::kTextDim.withAlpha (0.3f)); g.setFont (tcon::mono (9.0f)); g.drawText (on ? juce::String (kStreamNames[mode()][sIx]).toUpperCase() : "-", r, juce::Justification::centred, false); });
-        xDial (pMatS0 + sIx, "Material", { x + 20, 464, 90, 62 });
-        xDial (pLayStart0 + sIx, "Comes in", { x + 20, 528, 90, 62 });
+        xScreen ({ x, 520, 130, 14 }, [this, sIx] (juce::Graphics& g, juce::Rectangle<float> r) { const bool on = sIx < kStreamCount[mode()]; g.setColour (on ? tcon::kStream[sIx] : tcon::kTextDim.withAlpha (0.3f)); g.setFont (tcon::mono (9.0f)); g.drawText (on ? juce::String (kStreamNames[mode()][sIx]).toUpperCase() : "-", r, juce::Justification::centred, false); });
+        xDial (pMatS0 + sIx, "Material", { x, 536, 64, 72 });
+        xDial (pLayStart0 + sIx, "Comes in", { x + 66, 536, 64, 72 });
     }
-    xScreen ({ 596, 372, 276, 218 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<TStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<TStyle> (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    xScreen ({ 596, 430, 276, 180 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<TStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<TStyle> (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     building = 1;
-
-    // ---- the path strip and the spectrum graph sit above every page; the page content starts lower (applyShift)
-    for (auto* ch : getChildren())
-        if (ch != &brand && ch != &presetScreen && ch != &prevKey && ch != &nextKey && ch != &helpButton && ch != &licenceKey && ch != &skinKey && ch != &bypassKey && ch != &pageKey1 && ch != &pageKey2 && ch != &thirdKey)
-        {
-            int pg = 0; for (auto& e : pageOf) if (e.c == ch) pg = e.page;
-            baseBounds.push_back ({ ch, ch->getBounds(), pg });
-        }
-    pathScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPath (g, r); };
-    sharedScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); if (darkSkin) sk::slate::cracks (g, r); };
-    pathScreen.setBounds (28, 68, 844, 76); sharedScreen.setBounds (28, 156, 844, kGraph - 14);
-    addAndMakeVisible (pathScreen); addAndMakeVisible (sharedScreen);
-    {
-        struct PathPick : juce::Component
-        {
-            std::function<void (juce::Point<float>)> onPick;
-            PathPick() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
-            void mouseDown (const juce::MouseEvent& e) override { if (onPick) onPick (e.position); }
-        };
-        auto* pk = new PathPick();
-        pk->onPick = [this] (juce::Point<float> p)
-        {
-            const auto bl = pathBlocks(); const int i = sk::path::hit (pathScreen.getLocalBounds().toFloat(), (int) bl.size(), p);
-            if (i >= 0) { const int pg = sk::path::targetPage (bl[(size_t) i], page); if (pg >= 0) setPage (pg); }
-        };
-        pk->setBounds (pathScreen.getBounds()); pathPick.reset (pk); addAndMakeVisible (*pathPick);
-    }
-    applyShift();
-}
-
-// the page content sits below the path strip, and below the shared graph on EXTRAS and GAME; on MAIN the graph screens grow by that room instead
-void TemperConsole::applyShift()
-{
-    for (auto& e : baseBounds)
-    {
-        auto b = e.b;
-        if (e.page == 0)
-        {
-            if (e.c == &mainScreen || e.c == &statusScreen || e.c == &hexScreen) b.setHeight (b.getHeight() + kGraph);
-            else if (b.getY() >= 190) b = b.translated (0, kGraph);
-            b = b.translated (0, kStrip);
-        }
-        else b = b.translated (0, kShift);
-        e.c->setBounds (b);
-    }
-    sharedScreen.setVisible (page != 0);
-}
-
-// one line a block: name, two short values, on / off, the pages its controls are on (the table the path strip reads)
-std::vector<sk::path::Block> TemperConsole::pathBlocks() const
-{
-    using namespace sk::path;
-    using namespace tpr;
-    auto P = [this] (int i) { return typed.getParam (i); };
-    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
-    auto ch = [this] (int p) { return juce::String (typed.info (p).choices[juce::jlimit (0, typed.info (p).numChoices - 1, juce::roundToInt (typed.getParam (p)))]).toUpperCase(); };
-    const int md = mode(), nS = kStreamCount[md], q = juce::jlimit (0, 2, juce::roundToInt (P (pQuality)));
-    juce::String t1, t2;
-    switch (md)
-    {
-        case mTransient: t1 = "TILT " + juce::String (juce::roundToInt (P (pTrTilt))); t2 = "DECAY " + juce::String (juce::roundToInt (P (pTrDecay))); break;
-        case mFreq:      t1 = "SPLITS " + juce::String (juce::roundToInt (P (pFqSplits))); t2 = "SPIN " + juce::String (juce::roundToInt (P (pFqSpin))); break;
-        case mLoud:      t1 = "LOUD " + juce::String (juce::roundToInt (P (pLdLoud))); t2 = "QUIET " + juce::String (juce::roundToInt (P (pLdQuiet))); break;
-        default:         t1 = "LOW " + juce::String (juce::roundToInt (P (pHaLow))); t2 = "HIGH " + juce::String (juce::roundToInt (P (pHaHigh))); break;
-    }
-    int muted = 0, solo = 0, outs = 0;
-    for (int s = 0; s < nS; ++s)
-    {
-        if (P (streamParam (s, fMute)) > 0.5f) ++muted;
-        if (P (streamParam (s, fSolo)) > 0.5f) ++solo;
-        if (juce::roundToInt (P (pDest0 + s)) != 0) ++outs;
-    }
-    const bool mat = juce::roundToInt (P (pMaterial)) > 0 && P (pMatAmount) > 0.0f;
-    const bool lay = P (pIntens) < 99.5f;
-    return {
-        { "IN", "", "", true, 0, true },
-        { "SPLIT", juce::String (kModeNames[md]).toUpperCase(), juce::String (kQualityMs[q]) + "MS", true, pageMain },
-        { "TUNE", t1, t2, true, pageMain },
-        { "ANALYSIS", ch (pOverlap), "EDGE " + ch (pEdge), true, pageExtras },
-        { "MASKS", "BLEED " + juce::String (juce::roundToInt (P (pBleed))), "SMTH " + pct (P (pBinSmooth)), P (pBleed) > 0.5f || P (pBinSmooth) > 0.5f, pageExtras },
-        { "STREAMS", juce::String (nS) + " STREAMS", muted > 0 ? juce::String (muted) + " MUTED" : (solo > 0 ? juce::String (solo) + " SOLO" : juce::String()), true, pageMain },
-        { "MATERIAL", mat ? ch (pMaterial) : juce::String ("OFF"), mat ? pct (P (pMatAmount)) : juce::String(), mat, pageGame },
-        { "LAYERS", pct (P (pIntens)), "W " + pct (P (pLayWidth)), lay, pageGame },
-        { "ROOM", ch (pMotion), "DIST " + pct (P (pDistance)), ! haveView || view.slots >= 6, pageExtras },
-        { "OUTPUTS", outs > 0 ? juce::String (outs) + " PAIRS" : juce::String ("MAIN MIX"), "REAR " + pct (P (pRearLvl)), outs > 0, pageExtras },
-        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain },
-    };
-}
-
-void TemperConsole::drawPath (juce::Graphics& g, juce::Rectangle<float> r)
-{
-    using namespace tcon;
-    sk::path::Colours c;
-    c.text = kText; c.dim = kTextDim; c.accent = darkSkin ? sk::slate::emberHi : kLit; c.here = kText;
-    c.page[0] = juce::Colour (0xff9fe0b4); c.page[1] = juce::Colour (0xffffc46b); c.page[2] = juce::Colour (0xffff9bb8);
-    sk::path::draw (g, r, pathBlocks(), page, inSm, c, mono (9.5f), mono (9.5f, true), mono (8.0f, false), mono (8.0f, true));
 }
 
 void TemperConsole::flip (const char* id)
@@ -775,9 +691,8 @@ void TemperConsole::timerCallback()
     mixDial->refresh(); outDial->refresh();
     for (auto& c : cells) if (c.refresh) c.refresh();
     { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
-    inSm += ((haveView ? view.inLevel : 0.0f) - inSm) * 0.35f;
     for (auto& st : strips) { st.gain->refresh(); st.pan->refresh(); st.mute.refresh(); st.solo.refresh(); }
-    for (tcon::Screen* s : { &presetScreen, &pathScreen, &sharedScreen, &mainScreen, &statusScreen, &hexScreen, &exportScreen }) s->repaint();
+    for (tcon::Screen* s : { &presetScreen, &mainScreen, &statusScreen, &hexScreen, &exportScreen }) s->repaint();
     for (auto& st : strips) { st.name.repaint(); st.meter.repaint(); }
     if (licenceKey.isVisible() && typed.licensed.load()) licenceKey.setVisible (false);
 }
@@ -790,23 +705,15 @@ void TemperConsole::paint (juce::Graphics& g)
     auto panels = [this] (juce::Graphics& gg)
     {
         cream (gg, { 20, 14, 860, 40 });
-        cream (gg, { 20, 62, 860, 82 });                                                  // the path strip (every page)
-        const float S = (float) kStrip, E = (float) kGraph;
-        if (page >= 1)
-        {
-            cream (gg, { 20, 150, 860, (float) kGraph });                                 // the shared graph
-            for (const auto& e : extraPanels) if (e.pg == page) cream (gg, e.r.translated (0.0f, (float) kShift));
-            return;
-        }
-        // MAIN: the graph screens grow by the room the shared graph takes; what sits below them moves down
-        cream (gg, { 20, 64 + S, 262, 118 + E });
-        cream (gg, { 20, 190 + S + E, 262, 162 });
-        cream (gg, { 290, 64 + S, 430, 232 + E });
-        cream (gg, { 290, 304 + S + E, 430, 48 });
-        cream (gg, { 728, 64 + S, 152, 140 + E });
-        well (gg, { 728, 212 + S + E, 152, 140 });
-        cream (gg, { 20, 362 + S + E, 424, 230 });
-        cream (gg, { 452, 362 + S + E, 428, 230 });
+        if (page >= 1) { for (const auto& e : extraPanels) if (e.pg == page) cream (gg, e.r); return; }
+        cream (gg, { 20, 64, 262, 118 });
+        cream (gg, { 20, 190, 262, 162 });
+        cream (gg, { 290, 64, 430, 232 });
+        cream (gg, { 290, 304, 430, 48 });
+        cream (gg, { 728, 64, 152, 140 });
+        well (gg, { 728, 212, 152, 140 });
+        cream (gg, { 20, 362, 424, 230 });
+        cream (gg, { 452, 362, 428, 230 });
     };
     if (darkSkin)
     {
@@ -828,14 +735,13 @@ void TemperConsole::paint (juce::Graphics& g)
         g.fillRect (b);
         panels (g);
     }
-    if (page >= 1) { for (const auto& c : extraCaps) if (c.pg == page) caption (g, c.t, c.r.translated (0.0f, (float) kShift), kInk); }
+    if (page >= 1) { for (const auto& c : extraCaps) if (c.pg == page) caption (g, c.t, c.r, kInk); }
     else {
-    const float dy = (float) (kStrip + kGraph);
-    caption (g, "BLEND", { 740, 215 + dy, 100, 12 }, kInk);
-    caption (g, "QUALITY", { 740, 300 + dy, 100, 12 }, kInk);
-    caption (g, "THE SPLIT", { 34, 367 + dy, 160, 14 }, kInk);
-    caption (g, "THE STREAMS", { 466, 367 + dy, 160, 14 }, kInk);
-    caption (g, "DELAY " + juce::String (kQualityMs[juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pQuality)))]) + " MS", { 290, 367 + dy, 138, 14 }, kInkDim, juce::Justification::centredRight);
+    caption (g, "BLEND", { 740, 215, 100, 12 }, kInk);
+    caption (g, "QUALITY", { 740, 300, 100, 12 }, kInk);
+    caption (g, "THE SPLIT", { 34, 367, 160, 14 }, kInk);
+    caption (g, "THE STREAMS", { 466, 367, 160, 14 }, kInk);
+    caption (g, "DELAY " + juce::String (kQualityMs[juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pQuality)))]) + " MS", { 290, 367, 138, 14 }, kInkDim, juce::Justification::centredRight);
     }
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
 }
@@ -936,39 +842,6 @@ void TemperConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
         }
     }
     if (blink < 18) { g.setColour (kText); g.fillRect (cx, y + 2.0f, 6.0f, 9.0f); }
-    // the streams: a level bar, the gain, and M / S when muted or soloed (the screen is tall: this is what it is for)
-    y += 22.0f;
-    g.setColour (kTextDim); g.setFont (mono (9.0f));
-    g.drawText (">> STREAMS NOW", juce::Rectangle<float> (r.getX() + 12.0f, y, r.getWidth() - 20.0f, 12.0f), juce::Justification::centredLeft, false);
-    y += 15.0f;
-    for (int s = 0; s < kStreamCount[md]; ++s)
-    {
-        const float lv = haveView ? juce::jlimit (0.0f, 1.0f, view.stream[(size_t) s]) : 0.0f;
-        const bool mute = typed.getParam (streamParam (s, fMute)) > 0.5f, solo = typed.getParam (streamParam (s, fSolo)) > 0.5f;
-        const float gain = typed.getParam (streamParam (s, fGain));
-        const float x0 = r.getX() + 12.0f;
-        g.setColour (kStream[s].withAlpha (mute ? 0.35f : 1.0f)); g.fillRect (x0, y + 4.0f, 6.0f, 6.0f);
-        g.setColour (mute ? kTextDim : kText); g.setFont (mono (8.5f));
-        g.drawText (juce::String (kStreamNames[md][s]).toUpperCase(), juce::Rectangle<float> (x0 + 10.0f, y, 66.0f, 14.0f), juce::Justification::centredLeft, true);
-        const juce::Rectangle<float> bar (x0 + 80.0f, y + 3.0f, r.getWidth() - 12.0f - 80.0f - 92.0f, 8.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRect (bar);
-        g.setColour (kStream[s].withAlpha (mute ? 0.3f : 0.9f)); g.fillRect (bar.withWidth (bar.getWidth() * lv));
-        g.setColour (kTextDim); g.setFont (mono (8.5f));
-        g.drawText ((gain > 0.05f ? "+" : "") + juce::String (gain, 1) + (mute ? " M" : solo ? " S" : ""), juce::Rectangle<float> (bar.getRight() + 4.0f, y, 88.0f, 14.0f), juce::Justification::centredLeft, false);
-        y += 18.0f;
-    }
-    y += 4.0f;
-    g.setColour (kTextDim); g.setFont (mono (8.5f));
-    g.drawText (">> BLEND " + juce::String (juce::roundToInt (typed.getParam (pMix))) + "%   OUT " + juce::String (typed.getParam (pOutput), 1) + " DB",
-                juce::Rectangle<float> (r.getX() + 12.0f, y, r.getWidth() - 20.0f, 13.0f), juce::Justification::centredLeft, true);
-    y += 17.0f;
-    static const char* const what[kNumModes] = {
-        "Transient: hits go to one stream, the ring after them to another. Tilt and Decay set where the line falls.",
-        "Freq: the spectrum is cut at the split points into up to four bands, each its own stream.",
-        "Loud: the loud, middle and quiet parts of the spectrum, bin by bin, each get a stream.",
-        "Harmonic: the notes' odd and even harmonics (or the fundamental) are pulled apart from the rest." };
-    g.setColour (kTextDim.withAlpha (0.85f)); g.setFont (mono (8.0f, false));
-    g.drawFittedText (what[md], juce::Rectangle<float> (r.getX() + 12.0f, y, r.getWidth() - 22.0f, juce::jmax (12.0f, r.getBottom() - y - 6.0f)).toNearestInt(), juce::Justification::topLeft, 5);
 }
 
 void TemperConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
@@ -978,7 +851,7 @@ void TemperConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (kTextDim); g.setFont (mono (9.5f));
     g.drawText (">> MODE", r.withTrimmedLeft (10.0f).withHeight (20.0f), juce::Justification::centredLeft, false);
     const auto c = juce::Point<float> (r.getCentreX(), r.getCentreY() + 2.0f);
-    const float R = 38.0f * juce::jlimit (1.0f, 1.7f, r.getHeight() / 124.0f);
+    const float R = 38.0f;
     juce::Path hex;
     for (int i = 0; i < 6; ++i)
     {
@@ -1125,7 +998,6 @@ void TemperConsole::setPage (int p)
     page = p; panelCache = {};
     for (auto& e : pageOf) e.c->setVisible (e.page == page);
     if (page == 0) setMode (mode());
-    applyShift();
     repaint();
 }
 
@@ -1193,24 +1065,51 @@ void TemperConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (kText); g.fillEllipse (c.x - 3.0f, c.y - 3.0f, 6.0f, 6.0f);
 }
 
-void TemperConsole::drawMasks (juce::Graphics& g, juce::Rectangle<float> r)
+// ---- dragging the streams' dots in the room (EXTRAS)
+namespace
 {
-    using namespace tcon;
-    g.setColour (kTextDim); g.setFont (mono (9.5f));
-    g.drawText (">> THE SHARE OF EACH STREAM, 40 HZ TO 16 KHZ", r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
-    const auto a = r.reduced (14.0f, 24.0f).withTrimmedBottom (6.0f);
-    const int nS = kStreamCount[mode()], nb = tpr::Dsp::kDisp;
-    g.setColour (kTextDim.withAlpha (0.2f)); g.fillRect (a.getX(), a.getBottom() - 0.5f, a.getWidth(), 1.0f);
-    if (! haveView) return;
-    const float bw = a.getWidth() / (float) nb;
-    for (int b = 0; b < nb; ++b)
+    struct Ring { juce::Point<float> c; float R; };
+    Ring ringOf (juce::Rectangle<float> r) { return { { r.getCentreX(), r.getCentreY() + 8.0f }, std::min (r.getWidth() * 0.5f - 24.0f, r.getHeight() * 0.5f - 22.0f) }; }
+}
+
+void TemperConsole::roomDown (juce::Point<float> p, juce::Rectangle<float> r)
+{
+    const auto k = ringOf (r);
+    const float dist = typed.getParam (pDistance) * 0.01f, ma = haveView ? view.motionAngle : 0.0f;
+    float best = 18.0f; dragStream = -1;
+    for (int s = 0; s < kStreamCount[mode()]; ++s)
     {
-        float y = a.getBottom();
-        const float lvl = juce::jlimit (0.0f, 1.0f, view.level[(size_t) b]);
-        for (int s = 0; s < nS; ++s)
-        {
-            const float h = a.getHeight() * lvl * juce::jlimit (0.0f, 1.0f, view.share[(size_t) s][(size_t) b]);
-            g.setColour (kStream[s].withAlpha (0.85f)); g.fillRect (a.getX() + bw * (float) b + 1.0f, y - h, std::max (1.0f, bw - 2.0f), h); y -= h;
-        }
+        if (juce::roundToInt (typed.getParam (pDest0 + s)) != 0) continue;               // a stream on its own output pair has no place in the room
+        const float a = juce::degreesToRadians (typed.getParam (pAngle0 + s) + ma + typed.getParam (streamParam (s, fPan)) * 0.9f), rad = k.R * (0.3f + 0.6f * dist);
+        const float dd = p.getDistanceFrom ({ k.c.x + std::sin (a) * rad, k.c.y - std::cos (a) * rad });
+        if (dd < best) { best = dd; dragStream = s; }
     }
+    if (dragStream >= 0) roomDrag (p, r);
+}
+
+void TemperConsole::roomDrag (juce::Point<float> p, juce::Rectangle<float> r)
+{
+    if (dragStream < 0) return;
+    const auto k = ringOf (r);
+    const float dx = p.x - k.c.x, dy = p.y - k.c.y, len = std::sqrt (dx * dx + dy * dy);
+    if (len > 5.0f)
+    {
+        const float ma = haveView ? view.motionAngle : 0.0f;
+        float a = juce::radiansToDegrees (std::atan2 (dx, -dy)) - ma - typed.getParam (streamParam (dragStream, fPan)) * 0.9f;
+        while (a > 180.0f) a -= 360.0f;
+        while (a < -180.0f) a += 360.0f;
+        const auto& ai = typed.info (pAngle0 + dragStream);
+        typed.setParamFromUi (pAngle0 + dragStream, juce::jlimit (ai.lo, ai.hi, (float) juce::roundToInt (a)));
+    }
+    const auto& di = typed.info (pDistance);
+    typed.setParamFromUi (pDistance, juce::jlimit (di.lo, di.hi, (float) juce::roundToInt (juce::jlimit (0.0f, 1.0f, (len / k.R - 0.3f) / 0.6f) * 100.0f)));
+}
+
+void TemperConsole::roomWheel (juce::Point<float> p, float dy, juce::Rectangle<float> r)
+{
+    roomDown (p, r);
+    if (dragStream < 0) return;
+    const int idx = streamParam (dragStream, fGain); const auto& gi = typed.info (idx);
+    typed.setParamFromUi (idx, juce::jlimit (gi.lo, gi.hi, typed.getParam (idx) + dy * 6.0f));
+    dragStream = -1;
 }

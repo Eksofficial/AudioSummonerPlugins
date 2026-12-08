@@ -169,15 +169,17 @@ void FrayConsole::drawHealth (juce::Graphics& g, juce::Rectangle<float> r)
     }
     g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText ("THE CURVE NOW", cr.withHeight (12.0f).translated (4.0f, 2.0f), juce::Justification::topLeft, false);
     const auto br = juce::Rectangle<float> (r.getX() + 236.0f, r.getY() + 30.0f, r.getWidth() - 250.0f, r.getHeight() - 42.0f);
+    const bool sm = r.getHeight() < 120.0f;   // the label sits on the bar when the panel is short
+    const float lh = sm ? 0.0f : 12.0f;
     const char* nm[4] = { "DRIVE", "TREMOLO", "RATE", "LEVEL" };
     const float tgt[4] = { typed.getParam (pHDrive) * 0.01f, typed.getParam (pHTrem) * 0.01f, typed.getParam (pHRate) * 0.01f, juce::jlimit (0.0f, 1.0f, -typed.getParam (pHOut) / 12.0f) };
     for (int i = 0; i < 4; ++i)
     {
         const auto row = juce::Rectangle<float> (br.getX(), br.getY() + i * (br.getHeight() / 4.0f), br.getWidth(), br.getHeight() / 4.0f - 4.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRoundedRectangle (row.withTrimmedTop (12.0f), 2.0f);
-        g.setColour (col.withAlpha (0.25f)); g.fillRect (row.withTrimmedTop (12.0f).withWidth (row.getWidth() * tgt[i]));
-        g.setColour (col); g.fillRect (row.withTrimmedTop (12.0f).withWidth (row.getWidth() * tgt[i] * sev));
-        g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText (nm[i], row.withHeight (12.0f), juce::Justification::centredLeft, false);
+        g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRoundedRectangle (row.withTrimmedTop (lh), 2.0f);
+        g.setColour (col.withAlpha (0.25f)); g.fillRect (row.withTrimmedTop (lh).withWidth (row.getWidth() * tgt[i]));
+        g.setColour (col); g.fillRect (row.withTrimmedTop (lh).withWidth (row.getWidth() * tgt[i] * sev));
+        g.setColour (sm ? kText : kTextDim); g.setFont (mono (sm ? 8.0f : 8.5f)); g.drawText (nm[i], (sm ? row : row.withHeight (12.0f)).reduced (sm ? 4.0f : 0.0f, 0.0f), juce::Justification::centredLeft, false);
     }
 }
 
@@ -205,7 +207,8 @@ void FrayConsole::drawLive (juce::Graphics& g, juce::Rectangle<float> r)
 {
     using namespace sk::game;
     title (g, r, "WHAT IT IS DOING . LAST 8 S");
-    const auto a = r.reduced (12.0f, 30.0f).withTrimmedBottom (62.0f);
+    const float bandH = r.getHeight() < 150.0f ? 26.0f : 40.0f;
+    const auto a = r.reduced (12.0f, 30.0f).withTrimmedBottom (bandH + 22.0f);
     g.setColour (juce::Colours::black.withAlpha (0.4f)); g.fillRoundedRectangle (a, 3.0f);
     grid (g, a, 8, 2);
     const float dx = a.getWidth() / (float) (kHist - 1);
@@ -224,7 +227,7 @@ void FrayConsole::drawLive (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (bandColour (0)); g.strokePath (rr, juce::PathStrokeType (1.5f));
     g.setColour (kTextDim); g.setFont (mono (8.5f));
     g.drawText ("TREMOLO LEVEL L / R . RED: HEALTH LOST . GOLD: HITS", a.withHeight (12.0f).translated (4.0f, 2.0f), juce::Justification::topLeft, false);
-    const auto b = r.reduced (12.0f, 0.0f).withTop (a.getBottom() + 8.0f).withHeight (40.0f);
+    const auto b = r.reduced (12.0f, 0.0f).withTop (a.getBottom() + 8.0f).withHeight (bandH);
     for (int i = 0; i < 3; ++i)
     {
         const float lv = haveView ? view.bandLevel[i] : 0.0f; const auto c = b.withTrimmedLeft (i * b.getWidth() / 3.0f).withWidth (b.getWidth() / 3.0f - 8.0f);
@@ -263,7 +266,7 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
 {
     for (int i = 0; i < kHist; ++i) { hist[0][i] = hist[1][i] = dropHist[i] = 1.0f; }
     panel ({ 20, 64, 860, 170 });
-    auto* topA = screen ({ 28, 72, 844, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); });
+    screen ({ 28, 72, 844, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); });
     panel ({ 20, 242, 420, 280 }); panel ({ 448, 242, 300, 280 }); panel ({ 756, 242, 124, 280 });
     panel ({ 20, 530, 860, 112 });
 
@@ -295,90 +298,53 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
     //==========================================================================
     // PAGE 2
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
+    auto topGraph = [this]
+    {
+        panel ({ 20, 64, 860, 126 });
+        screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); });
+    };
     beginPage (1);
-    panel ({ 20, 64, 860, 200 }); panel ({ 20, 272, 860, 358 });
-    label ("SPLIT AND PUSH", { 34, 69, 300, 14 }); label ("SURROUND", { 34, 277, 300, 14 });
-    dial (pX1, "Crossover 1", { 28, 90, 100, 94 }); dial (pX2, "Crossover 2", { 132, 90, 100, 94 }); dial (pBias, "Bias", { 236, 90, 100, 94 }); dial (pFollow, "Follow", { 340, 90, 100, 94 });
+    topGraph();
+    panel ({ 20, 198, 860, 160 }); panel ({ 20, 366, 860, 276 });
+    label ("SPLIT AND PUSH", { 34, 203, 300, 14 }); label ("SURROUND", { 34, 371, 300, 14 });
+    dial (pX1, "Crossover 1", { 28, 222, 108, 128 }); dial (pX2, "Crossover 2", { 140, 222, 108, 128 }); dial (pBias, "Bias", { 252, 222, 108, 128 }); dial (pFollow, "Follow", { 364, 222, 108, 128 });
+    screen ({ 484, 224, 388, 124 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (9.0f)); g.drawFittedText ("The crossovers split the sound for 3 Bands (Low | Mid | High). Bias pushes the wave off centre before the drive for even harmonics (the DC it makes is taken out). Follow lets the sound's own level move the drive: positive drives the loud parts harder, negative the quiet parts.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 8); });
+    toggleKey (pLfe, "DRIVE THE LFE TOO", { 28, 396, 260, 34 }, 10.5f);
+    screen ({ 300, 392, 572, 242 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     {
-        auto* n = screen ({ 28, 190, 844, 66 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("The crossovers split the sound for 3 Bands (Low | Mid | High). Bias pushes the wave off centre before the drive for even harmonics (the DC it makes is taken out). Follow lets the sound's own level move the drive: positive drives the loud parts harder, negative the quiet parts.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 6); });
-        (void) n;
-    }
-    toggleKey (pLfe, "DRIVE THE LFE TOO", { 28, 300, 260, 34 }, 10.5f);
-    screen ({ 28, 344, 264, 280 }, [] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "The GAME page (third key on the title screen) has Health, which runs the drive, the tremolo, its speed and the level from 100 (clean) down to 0 (broken) with one dial a game can drive, and Hit Reaction, which kicks the drive when a sudden loud sound arrives, or when you press FIRE."); });
-    {
-        auto* n = screen ({ 300, 296, 572, 328 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-        {
-            const int sl = haveView ? view.slots : 2;
-            g.setColour (kTextDim); g.setFont (mono (9.0f));
-            g.drawText (sl >= 6 ? "SURROUND TRACK:" : "STEREO TRACK:", r.reduced (10.0f, 6.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
-            g.setColour (kText); g.setFont (mono (10.5f));
-            g.drawFittedText ("Every channel is driven on its own with the same settings. Spread turns the tremolo out of step from speaker to speaker: on stereo the right is that many degrees behind the left; on 5.1 and 7.1 the dip travels round the room (L, C, R, then the surrounds), and 360 is one full turn. The LFE passes untouched unless you switch it on. The random modes and Damage use the Seed, so the same number gives the same pattern.",
-                              r.reduced (10.0f, 6.0f).withTrimmedTop (22.0f).toNearestInt(), juce::Justification::topLeft, 16);
-        });
-        (void) n;
-    }
+        const int sl = haveView ? view.slots : 2;
+        g.setColour (kTextDim); g.setFont (mono (9.0f));
+        g.drawText (sl >= 6 ? "SURROUND TRACK:" : "STEREO TRACK:", r.reduced (10.0f, 6.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
+        g.setColour (kText); g.setFont (mono (10.5f));
+        g.drawFittedText ("Every channel is driven on its own with the same settings. Spread turns the tremolo out of step from speaker to speaker: on stereo the right is that many degrees behind the left; on 5.1 and 7.1 the dip travels round the room (L, C, R, then the surrounds), and 360 is one full turn. The LFE passes untouched unless you switch it on. The random modes and Damage use the Seed, so the same number gives the same pattern.",
+                          r.reduced (10.0f, 6.0f).withTrimmedTop (22.0f).toNearestInt(), juce::Justification::topLeft, 14);
+    });
+
     //==========================================================================
     // PAGE 3: GAME. Health, Hit Reaction, what it is doing, the output meters
     beginPage (2);
-    panel ({ 20, 64, 560, 276 }); panel ({ 588, 64, 292, 276 }); panel ({ 20, 348, 560, 284 }); panel ({ 588, 348, 292, 284 });
-    label ("HEALTH", { 34, 69, 200, 14 }); label ("HIT REACTION", { 602, 69, 200, 14 }); label ("LIVE", { 34, 353, 200, 14 }); label ("OUTPUT", { 602, 353, 200, 14 });
-    screen ({ 28, 88, 544, 146 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHealth (g, r); });
+    topGraph();
+    panel ({ 20, 198, 560, 222 }); panel ({ 588, 198, 292, 222 }); panel ({ 20, 428, 560, 214 }); panel ({ 588, 428, 292, 214 });
+    label ("HEALTH", { 34, 202, 200, 14 }); label ("HIT REACTION", { 602, 202, 200, 14 }); label ("LIVE", { 34, 432, 200, 14 }); label ("OUTPUT", { 602, 432, 200, 14 });
+    screen ({ 28, 218, 544, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHealth (g, r); });
     {
-        fader.setBounds (28 + 12, 88 + 30, 36, 104);
-        auto setH = [this] (juce::Point<float> p) { typed.setParamFromUi (pHealth, juce::jlimit (0.0f, 100.0f, std::round (100.0f * (1.0f - p.y / 104.0f)))); };
+        fader.setBounds (28 + 12, 218 + 30, 36, 58);
+        auto setH = [this] (juce::Point<float> p) { typed.setParamFromUi (pHealth, juce::jlimit (0.0f, 100.0f, std::round (100.0f * (1.0f - p.y / 58.0f)))); };
         fader.onDown = setH; fader.onDrag = setH;
         fader.onDouble = [this] (juce::Point<float>) { typed.setParamFromUi (pHealth, 100.0f); };
         fader.setTooltip ("Drag: the Health the sound has (100 is clean). Double-click: back to 100.");
         addAndMakeVisible (fader); reg (fader);
     }
-    dial (pHDrive, "Drive", { 28, 238, 104, 96 }); dial (pHTrem, "Tremolo", { 136, 238, 104, 96 }); dial (pHRate, "Speed", { 244, 238, 104, 96 }); dial (pHOut, "Level", { 352, 238, 104, 96 }); dial (pHGlide, "Glide", { 460, 238, 104, 96 });
-    screen ({ 596, 88, 276, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHit (g, r); });
-    cycleKey (pHitCurve, { 596, 192, 136, 26 });
-    key ("FIRE", { 736, 192, 136, 26 }, 11.0f, [this] { return flash > 0.1f; }, [this] { typed.sendCommand (0); }, "Start a burst now, to hear what it does (needs Hit Burst above 0).");
-    toggleKey (pHitFollow, "LOUDER HIT, HARDER", { 596, 222, 276, 20 }, 9.0f);
-    dial (pHitAmt, "Burst", { 596, 244, 69, 92 }); dial (pHitTime, "Time", { 665, 244, 69, 92 }); dial (pHitThr, "Level", { 734, 244, 69, 92 }); dial (pHitTrem, "Flick", { 803, 244, 69, 92 });
-    screen ({ 28, 372, 544, 214 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLive (g, r); });
-    label ("TREMOLO WHEN HURT", { 34, 589, 200, 12 }, true);
-    cycleKey (pHTrMode, { 28, 603, 544, 24 });
-    screen ({ 596, 372, 276, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    dial (pHDrive, "Drive", { 28, 322, 104, 92 }); dial (pHTrem, "Tremolo", { 136, 322, 104, 92 }); dial (pHRate, "Speed", { 244, 322, 104, 92 }); dial (pHOut, "Level", { 352, 322, 104, 92 }); dial (pHGlide, "Glide", { 460, 322, 104, 92 });
+    screen ({ 596, 218, 276, 70 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHit (g, r); });
+    cycleKey (pHitCurve, { 596, 292, 136, 24 });
+    key ("FIRE", { 736, 292, 136, 24 }, 11.0f, [this] { return flash > 0.1f; }, [this] { typed.sendCommand (0); }, "Start a burst now, to hear what it does (needs Hit Burst above 0).");
+    toggleKey (pHitFollow, "LOUDER HIT, HARDER", { 596, 320, 276, 18 }, 9.0f);
+    dial (pHitAmt, "Burst", { 596, 340, 69, 78 }); dial (pHitTime, "Time", { 665, 340, 69, 78 }); dial (pHitThr, "Level", { 734, 340, 69, 78 }); dial (pHitTrem, "Flick", { 803, 340, 69, 78 });
+    screen ({ 28, 448, 544, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLive (g, r); });
+    label ("TREMOLO WHEN HURT", { 34, 580, 200, 12 }, true);
+    cycleKey (pHTrMode, { 28, 596, 544, 24 });
+    screen ({ 596, 448, 276, 186 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
-
-    // ---- the path strip above every page; the curves and the tremolo are the shared graph
-    PathSetup ps;
-    ps.splitY = 235; ps.stretch = { topA };
-    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); };
-    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
-    ps.blocks = [this] { return pathBlocks(); };
-    pathStrip (std::move (ps));
-}
-
-// one line a block: name, two short values, on / off, the pages its controls are on (the table the path strip reads)
-std::vector<sk::path::Block> FrayConsole::pathBlocks() const
-{
-    using namespace sk::path;
-    auto P = [this] (int i) { return typed.getParam (i); };
-    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
-    // a name short enough for a block: one word up to 9 letters, or two words of four letters each
-    auto brief = [] (const char* nm)
-    {
-        const auto u = juce::String (nm).toUpperCase(); const int sp = u.indexOfChar (' ');
-        return sp < 0 ? u.substring (0, 9) : u.substring (0, juce::jmin (4, sp)) + " " + u.substring (sp + 1).substring (0, 4);
-    };
-    auto mode = [this, &P, brief] (int pm) { return brief (kModeNames[juce::jlimit (0, 23, juce::roundToInt (P (pm)))]); };
-    const bool three = juce::roundToInt (P (pBands)) == 1;
-    const int tm = juce::jlimit (0, 12, juce::roundToInt (P (pTrMode)));
-    return {
-        { "IN", "", "", true, 0, true },
-        { "SPLIT", three ? "3 BANDS" : "1 BAND", three ? juce::String (juce::roundToInt (P (pX1))) + "/" + juce::String (juce::roundToInt (P (pX2))) : juce::String(), three, pageMain | pageExtras },
-        { "LOW", mode (pMode0), pct (P (pDrv0)), P (pDrv0) > 0.5f, pageMain },
-        { "MID", mode (pMode1), pct (P (pDrv1)), three && P (pDrv1) > 0.5f, pageMain },
-        { "HIGH", mode (pMode2), pct (P (pDrv2)), three && P (pDrv2) > 0.5f, pageMain },
-        { "PUSH", "BIAS " + juce::String (juce::roundToInt (P (pBias))), "FOL " + juce::String (juce::roundToInt (P (pFollow))), P (pBias) != 0.0f || P (pFollow) != 0.0f, pageExtras },
-        { "TREM", brief (kTremNames[tm]), juce::String (P (pTrRate), P (pTrRate) < 10.0f ? 1 : 0) + "HZ " + pct (P (pTrDepth)), P (pTrDepth) > 0.5f, pageMain },
-        { "DAMAGE", pct (P (pDamage)), "SEED " + juce::String (juce::roundToInt (P (pSeed))), P (pDamage) > 0.5f, pageMain },
-        { "HEALTH", juce::String (juce::roundToInt (P (pHealth))), P (pHealth) < 99.5f ? "HURT" : "CLEAN", P (pHealth) < 99.5f, pageGame },
-        { "HIT", P (pHitAmt) > 0.5f ? pct (P (pHitAmt)) : juce::String ("OFF"), juce::String (juce::roundToInt (P (pHitTime))) + "MS", P (pHitAmt) > 0.5f, pageGame },
-        { "MIX", pct (P (pMix)), "TONE " + juce::String (juce::roundToInt (P (pTone))), true, pageMain | pageExtras },
-    };
 }

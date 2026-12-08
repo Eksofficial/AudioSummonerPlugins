@@ -112,6 +112,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Drawer layout: Temper 2.16.0
+
+- Temper 2.16.0: back at the original 900 x 624 window with its original MAIN. EXTRAS and GAME have the spectrum graph on top and the settings in a drawer below; the in-page GAME > / < EXTRAS keys are gone. The room's dots are draggable (angle and distance, the wheel is that stream's gain), so the four Angle dials and the Distance dial and the share-of-streams screen are removed; the stream outputs, Material, Intensity and meters are re-laid for the drawer.
+
 ### Temper 2.15.4: moved to Console II (2026-12-08)
 
 Temper's folder is now `plugins/console2/Temper` and it builds from `Build Console II`; the bundle key 207 (Console II) opens it and the bundle key 206 (Console) no longer does (its own licence product 17 is unchanged). Console is now Prism, Vane, Chantry, Reckoner, Nimbus and Anvil (`SkLicense.h`, `tools/package-release.py`). No change to the sound or the window.

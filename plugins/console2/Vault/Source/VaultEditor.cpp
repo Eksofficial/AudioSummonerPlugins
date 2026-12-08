@@ -21,7 +21,9 @@ void VaultConsole::drawTop (juce::Graphics& g, juce::Rectangle<float> r)
     g.drawText (">> THE DECAY MAP . HOW LONG EACH PART RINGS", r.withHeight (24.0f).withWidth (r.getWidth() * 0.55f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
     g.drawText (">> THE ROOM . 16 LINES", r.withTrimmedLeft (r.getWidth() * 0.58f).withHeight (24.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
     // the decay map: a log frequency axis, the four bands as steps, seconds up
-    const auto a = r.withWidth (r.getWidth() * 0.55f).reduced (20.0f, 28.0f).withTrimmedBottom (8.0f).withTrimmedRight (6.0f);
+    const bool sm = r.getHeight() < 140.0f;   // the small copy above the EXTRAS and GAME pages
+    const float lowGap = sm ? 6.0f : 36.0f;
+    const auto a = r.withWidth (r.getWidth() * 0.55f).withTrimmedTop (28.0f).withTrimmedBottom (lowGap).reduced (20.0f, 0.0f).withTrimmedRight (6.0f);
     g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRect (a);
     float mx = 1.0f; if (haveView) for (int b = 0; b < 4; ++b) mx = std::max (mx, view.rt[b]);
     mx = std::max (2.0f, std::ceil (mx));
@@ -51,7 +53,7 @@ void VaultConsole::drawTop (juce::Graphics& g, juce::Rectangle<float> r)
         g.setColour (kLit); g.strokePath (p, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved));
     }
     // the sixteen lines
-    const auto l = r.withTrimmedLeft (r.getWidth() * 0.58f).reduced (14.0f, 28.0f).withTrimmedBottom (8.0f);
+    const auto l = r.withTrimmedLeft (r.getWidth() * 0.58f).withTrimmedTop (28.0f).withTrimmedBottom (lowGap).reduced (14.0f, 0.0f);
     const float bw = l.getWidth() / (float) Dsp::N;
     for (int i = 0; i < Dsp::N; ++i)
     {
@@ -76,7 +78,7 @@ void VaultConsole::drawState (juce::Graphics& g, juce::Rectangle<float> r)
         g.setColour (kLit); g.fillRect (x + 84.0f, y + 2.0f, 260.0f * juce::jlimit (0.0f, 1.0f, val[i]), 10.0f);
     }
     g.setColour (kTextDim); g.setFont (mono (8.5f));
-    g.drawFittedText ("The room's delays are scaled by Size (x" + juce::String (haveView ? view.sizeMult : 1.0f, 2) + ") and set by the Room Seed (page 2). Another seed is another room.",
+    g.drawFittedText ("The room's delays are scaled by Size (x" + juce::String (haveView ? view.sizeMult : 1.0f, 2) + ") and set by the Room Seed (EXTRAS). Another seed is another room.",
                       juce::Rectangle<int> ((int) r.getX() + 380, (int) r.getY() + 28, (int) r.getWidth() - 400, 70), juce::Justification::topLeft, 5);
 }
 
@@ -89,9 +91,10 @@ namespace
     SceneGeom sceneGeom (float w, float h, float sizeA, float sizeB)
     {
         SceneGeom s; s.a = juce::Rectangle<float> (10.0f, 26.0f, w - 20.0f, h - 32.0f);
+        const float sc = juce::jmin (1.0f, (h - 32.0f) / 112.0f);
         auto box = [&] (float sz, bool left)
         {
-            const float n = juce::jlimit (0.0f, 1.0f, (sz - 0.25f) / 2.75f), bw = 60.0f + 150.0f * n, bh = 46.0f + 56.0f * n;
+            const float n = juce::jlimit (0.0f, 1.0f, (sz - 0.25f) / 2.75f), bw = 60.0f + 150.0f * n, bh = (46.0f + 56.0f * n) * sc;
             const float cx = left ? s.a.getX() + 20.0f + bw * 0.5f : s.a.getRight() - 20.0f - bw * 0.5f;
             return juce::Rectangle<float> (bw, bh).withCentre ({ cx, s.a.getCentreY() });
         };
@@ -133,7 +136,7 @@ void VaultConsole::drawScene (juce::Graphics& g, juce::Rectangle<float> r)
     for (int k = 0; k < 3; ++k)
     {
         const float ph = std::fmod (t * 0.6f + (float) k / 3.0f, 1.0f);
-        g.setColour (c.withAlpha ((1.0f - ph) * 0.55f)); const float rr = 6.0f + 40.0f * ph; g.drawEllipse (x - rr, y - rr * 0.7f, rr * 2.0f, rr * 1.4f, 1.2f);
+        g.setColour (c.withAlpha ((1.0f - ph) * 0.55f)); const float rr = (6.0f + 40.0f * ph) * juce::jmin (1.0f, r.getHeight() / 144.0f); g.drawEllipse (x - rr, y - rr * 0.7f, rr * 2.0f, rr * 1.4f, 1.2f);
     }
     g.setColour (c); g.fillEllipse (x - 5.0f, y - 5.0f, 10.0f, 10.0f); g.setColour (kText); g.drawEllipse (x - 6.5f, y - 6.5f, 13.0f, 13.0f, 1.0f);
     g.setColour (kTextDim); g.setFont (mono (8.5f));
@@ -173,7 +176,7 @@ void VaultConsole::drawCurves (juce::Graphics& g, juce::Rectangle<float> r)
 {
     using namespace sk::game;
     title (g, r, "THE TAIL FALLING AWAY . 60 DB");
-    const auto a = r.reduced (14.0f, 30.0f).withTrimmedBottom (16.0f);
+    const auto a = r.reduced (14.0f, r.getHeight() < 120.0f ? 24.0f : 30.0f).withTrimmedBottom (r.getHeight() < 120.0f ? 6.0f : 16.0f);
     g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
     grid (g, a, 8, 6);
     float tmax = 1.0f; if (haveView) for (int b = 1; b < 3; ++b) tmax = std::max ({ tmax, view.rtA[b], view.rtB[b], view.rt[b] });
@@ -226,7 +229,7 @@ void VaultConsole::tick()
 VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . bloom . freeze", kW, kH), typed (p)
 {
     panel ({ 20, 64, 860, 170 });
-    auto* topA = screen ({ 28, 72, 844, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); });
+    screen ({ 28, 72, 844, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); });
     panel ({ 20, 242, 500, 280 }); panel ({ 528, 242, 212, 280 }); panel ({ 748, 242, 132, 280 });
     panel ({ 20, 530, 860, 112 });
 
@@ -242,93 +245,62 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
 
     //==========================================================================
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
+    auto topGraph = [this]
+    {
+        panel ({ 20, 64, 860, 126 });
+        screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); });
+    };
     beginPage (1);
-    panel ({ 20, 64, 860, 134 }); panel ({ 20, 206, 860, 316 });
-    label ("THE TAIL", { 34, 69, 300, 14 }); label ("ROOM AND SURROUND", { 34, 211, 300, 14 });
-    dial (pModRate, "Mod Rate", { 28, 90, 100, 100 }); dial (pLowCut, "Low Cut", { 132, 90, 100, 100 }); dial (pHighCut, "High Cut", { 236, 90, 100, 100 }); dial (pGateLen, "Cut Length", { 340, 90, 100, 100 });
-    cycleKey (pShimPitch, { 460, 110, 200, 34 });
+    topGraph();
+    panel ({ 20, 198, 860, 138 }); panel ({ 20, 344, 860, 298 });
+    label ("THE TAIL", { 34, 203, 300, 14 }); label ("ROOM AND SURROUND", { 34, 349, 300, 14 });
+    dial (pModRate, "Mod Rate", { 28, 222, 108, 110 }); dial (pLowCut, "Low Cut", { 140, 222, 108, 110 }); dial (pHighCut, "High Cut", { 252, 222, 108, 110 }); dial (pGateLen, "Cut Length", { 364, 222, 108, 110 });
+    cycleKey (pShimPitch, { 500, 250, 220, 34 });
+    dial (pSeed, "Room Seed", { 28, 368, 108, 110 });
+    toggleKey (pWetOnly, "WET ONLY", { 160, 376, 240, 34 }, 10.5f); toggleKey (pLfe, "REVERB THE LFE TOO", { 160, 420, 240, 34 }, 10.5f);
+    screen ({ 28, 490, 844, 144 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     {
-        auto* n = screen ({ 28, 344, 336, 170 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (9.5f)); g.drawFittedText ("Low Cut and High Cut act on the reverb only. Cut Length gates the tail that many milliseconds after the sound stops (0 is off). Shimmer Pitch is the interval fed back by Shimmer.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 12); });
-        (void) n;
-    }
-    dial (pSeed, "Room Seed", { 28, 232, 100, 100 });
-    toggleKey (pWetOnly, "WET ONLY", { 140, 236, 220, 34 }, 10.5f); toggleKey (pLfe, "REVERB THE LFE TOO", { 140, 278, 220, 34 }, 10.5f);
-    {
-        auto* n = screen ({ 372, 232, 500, 282 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-        {
-            const int sl = haveView ? view.slots : 2;
-            g.setColour (kTextDim); g.setFont (mono (9.0f));
-            g.drawText (sl >= 6 ? "SURROUND TRACK:" : "STEREO TRACK:", r.reduced (10.0f, 6.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
-            g.setColour (kText); g.setFont (mono (10.5f));
-            g.drawFittedText ("Every speaker gets its own tail, made from the same sixteen lines mixed a different way, so the channels do not sound the same. The early reflections are spread round the speakers. Width works on each left / right pair. The LFE passes dry unless you switch it on. Wet Only mutes the dry sound for a bus or a send.",
-                              r.reduced (10.0f, 6.0f).withTrimmedTop (22.0f).toNearestInt(), juce::Justification::topLeft, 16);
-        });
-        (void) n;
-    }
+        const int sl = haveView ? view.slots : 2;
+        g.setColour (kTextDim); g.setFont (mono (9.0f));
+        g.drawText (sl >= 6 ? "SURROUND TRACK:" : "STEREO TRACK:", r.reduced (10.0f, 6.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
+        g.setColour (kText); g.setFont (mono (10.0f));
+        g.drawFittedText ("Low Cut and High Cut act on the reverb only. Cut Length gates the tail that many milliseconds after the sound stops (0 is off). Shimmer Pitch is the interval fed back by Shimmer. Every speaker gets its own tail, made from the same sixteen lines mixed a different way. Width works on each left / right pair. The LFE passes dry unless you switch it on. Wet Only mutes the dry sound for a bus or a send.",
+                          r.reduced (10.0f, 6.0f).withTrimmedTop (22.0f).toNearestInt(), juce::Justification::topLeft, 10);
+    });
 
     //==========================================================================
     // PAGE 3: GAME. Scene A / B morph, Door Muffle
     beginPage (2);
-    panel ({ 20, 64, 560, 276 }); panel ({ 588, 64, 292, 276 }); panel ({ 20, 348, 560, 284 }); panel ({ 588, 348, 292, 284 });
-    label ("SCENES", { 34, 69, 200, 14 }); label ("DECAY", { 602, 69, 200, 14 }); label ("ROOM B", { 34, 353, 300, 14 }); label ("OUTPUT", { 602, 353, 200, 14 });
-    screen ({ 28, 88, 544, 144 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScene (g, r); });
+    topGraph();
+    panel ({ 20, 198, 560, 210 }); panel ({ 588, 198, 292, 210 }); panel ({ 20, 416, 560, 226 }); panel ({ 588, 416, 292, 226 });
+    label ("SCENES", { 34, 202, 200, 14 }); label ("DECAY", { 602, 202, 200, 14 }); label ("ROOM B", { 34, 421, 300, 14 }); label ("OUTPUT", { 602, 421, 200, 14 });
+    screen ({ 28, 216, 544, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScene (g, r); });
     {
-        sceneTouch.setBounds (28, 88, 544, 144);
+        sceneTouch.setBounds (28, 216, 544, 100);
         auto setM = [this] (juce::Point<float> p)
         {
-            const auto s = sceneGeom (544.0f, 144.0f, haveView ? view.sizeA : 1.0f, haveView ? view.sizeB : 1.0f);
+            const auto s = sceneGeom (544.0f, 100.0f, haveView ? view.sizeA : 1.0f, haveView ? view.sizeB : 1.0f);
             typed.setParamFromUi (pMorph, juce::jlimit (0.0f, 100.0f, std::round (1000.0f * (p.x - s.cA) / std::max (1.0f, s.cB - s.cA)) * 0.1f));
         };
         sceneTouch.onDown = setM; sceneTouch.onDrag = setM;
         sceneTouch.setTooltip ("Drag: walk from room A to room B. The sound follows at the Travel Time.");
         addAndMakeVisible (sceneTouch); reg (sceneTouch);
     }
-    dial (pMorph, "Morph", { 28, 238, 104, 96 }); dial (pTravel, "Travel", { 136, 238, 104, 96 }); dial (pDoor, "Door Muffle", { 244, 238, 104, 96 });
-    key ("GO TO A", { 360, 244, 204, 26 }, 11.0f, [] { return false; }, [this] { typed.setParamFromUi (pMorph, 0.0f); }, "Walk to room A (at the Travel Time).");
-    key ("GO TO B", { 360, 274, 204, 26 }, 11.0f, [] { return false; }, [this] { typed.setParamFromUi (pMorph, 100.0f); }, "Walk to room B (at the Travel Time).");
-    key ("COPY A TO B", { 360, 304, 204, 26 }, 10.0f, [] { return false; }, [this]
+    dial (pMorph, "Morph", { 28, 316, 104, 90 }); dial (pTravel, "Travel", { 136, 316, 104, 90 }); dial (pDoor, "Door Muffle", { 244, 316, 104, 90 });
+    key ("GO TO A", { 360, 322, 204, 24 }, 11.0f, [] { return false; }, [this] { typed.setParamFromUi (pMorph, 0.0f); }, "Walk to room A (at the Travel Time).");
+    key ("GO TO B", { 360, 350, 204, 24 }, 11.0f, [] { return false; }, [this] { typed.setParamFromUi (pMorph, 100.0f); }, "Walk to room B (at the Travel Time).");
+    key ("COPY A TO B", { 360, 378, 204, 24 }, 10.0f, [] { return false; }, [this]
     {
         const int from[8] = { pSize, pDecay, pPre, pDamp, pBass, pEarly, pDiff, pPlace }, to[8] = { pBSize, pBDecay, pBPre, pBDamp, pBBass, pBEarly, pBDiff, pBPlace };
         for (int i = 0; i < 8; ++i) typed.setParamFromUi (to[i], typed.getParam (from[i]));
     }, "Make room B the same as room A, to start a morph from where you are.");
-    screen ({ 596, 88, 276, 244 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawBands (g, r); });
-    screen ({ 28, 372, 544, 150 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCurves (g, r); });
+    screen ({ 596, 218, 276, 184 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawBands (g, r); });
+    screen ({ 28, 438, 544, 92 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCurves (g, r); });
     {
         const int ps[8] = { pBSize, pBDecay, pBPre, pBDamp, pBBass, pBEarly, pBDiff, pBPlace };
         const char* nm[8] = { "Size", "Decay", "Pre-delay", "Damping", "Bass", "Early", "Diffusion", "Place" };
-        for (int i = 0; i < 8; ++i) dial (ps[i], nm[i], { 26 + 68 * i, 528, 68, 98 });
+        for (int i = 0; i < 8; ++i) dial (ps[i], nm[i], { 26 + 68 * i, 534, 68, 98 });
     }
-    screen ({ 596, 372, 276, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    screen ({ 596, 438, 276, 196 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
-
-    // ---- the path strip above every page; the decay map and the sixteen lines are the shared graph
-    PathSetup ps;
-    ps.splitY = 235; ps.stretch = { topA };
-    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); };
-    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
-    ps.blocks = [this] { return pathBlocks(); };
-    pathStrip (std::move (ps));
-}
-
-// one line a block: name, two short values, on / off, the pages its controls are on (the table the path strip reads)
-std::vector<sk::path::Block> VaultConsole::pathBlocks() const
-{
-    using namespace sk::path;
-    auto P = [this] (int i) { return typed.getParam (i); };
-    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
-    const int sp = juce::jlimit (0, typed.info (pShimPitch).numChoices - 1, juce::roundToInt (P (pShimPitch)));
-    return {
-        { "IN", "", "", true, 0, true },
-        { "PRE", juce::String (P (pPre), 0) + "MS", "ER " + pct (P (pEarly)), true, pageMain | pageGame },
-        { "ROOM", "SIZE " + pct (P (pSize)), juce::String (P (pDecay), 1) + " S", true, pageMain | pageExtras | pageGame },
-        { "DAMP", "DAMP " + pct (P (pDamp)), "BASS " + pct (P (pBass)), true, pageMain | pageGame },
-        { "MOD", pct (P (pMod)), juce::String (P (pModRate), 2) + " HZ", P (pMod) > 0.5f, pageMain | pageExtras },
-        { "SHIMMER", pct (P (pShim)), P (pShim) > 0.5f ? juce::String (typed.info (pShimPitch).choices[sp]).toUpperCase() : juce::String(), P (pShim) > 0.5f, pageMain | pageExtras },
-        { "BLOOM", pct (P (pBloom)), P (pFreeze) > 0.5f ? "FROZEN" : "", P (pBloom) > 0.5f || P (pFreeze) > 0.5f, pageMain },
-        { "FILTER", "LC " + juce::String (juce::roundToInt (P (pLowCut))), "HC " + juce::String (juce::roundToInt (P (pHighCut))), P (pLowCut) > 21.0f || P (pHighCut) < 19990.0f, pageExtras },
-        { "CUT", P (pGateLen) > 0.5f ? juce::String (juce::roundToInt (P (pGateLen))) + "MS" : juce::String ("OFF"), "DUCK " + pct (P (pDuck)), P (pGateLen) > 0.5f || P (pDuck) > 0.5f, pageMain | pageExtras },
-        { "SCENE", "MORPH " + juce::String (juce::roundToInt (P (pMorph))), "DOOR " + pct (P (pDoor)), P (pMorph) > 0.5f || P (pDoor) > 0.5f, pageGame },
-        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain | pageExtras },
-    };
 }
