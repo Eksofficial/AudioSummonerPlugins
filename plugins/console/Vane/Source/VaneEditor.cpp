@@ -658,15 +658,8 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     };
     ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
     ps.blocks = [this] { return pathBlocks(); };
+    pathBits = { 0, 1, 1, 2 };                                                                       // main, extras, export (an extras page), game
     pathStrip (std::move (ps));
-    // the GAME page is page 4 here (the kit's shared graph is on pages 2 and 3): its own copy of the graph, in the room the shift leaves
-    beginPage (3);
-    panel ({ 20, 150, 860, (float) kPathGraph });
-    screen ({ 28, 156, 844, kPathGraph - 14 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    {
-        drawStatus (g, r.withWidth (250.0f));
-        drawRoom (g, r.withTrimmedLeft (258.0f));
-    });
     beginPage (0);
 }
 

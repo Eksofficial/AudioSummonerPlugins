@@ -445,7 +445,7 @@ namespace sk::con
             pageKey1.setTooltip ("The main page."); pageKey2.setTooltip ("The extras page: more settings for this plugin, saved with the preset.");
             pageKey1.setBounds (512, 20, 44, 28); pageKey2.setBounds (558, 20, 50, 28);
             addAndMakeVisible (pageKey1); addAndMakeVisible (pageKey2);
-            thirdKey.font = 8.5f; thirdKey.screenStyle = true; thirdKey.isOn = [this] { return page == 2; }; thirdKey.onClick = [this] { setPage (2); };
+            thirdKey.font = 8.5f; thirdKey.screenStyle = true; thirdKey.isOn = [this] { return page == gamePage(); }; thirdKey.onClick = [this] { setPage (gamePage()); };
             thirdKey.setBounds (164, 21, 52, 16); addChildComponent (thirdKey);            // in the title screen, top right: shown by thirdPageKey()
             helpButton.setBounds (612, 21, 26, 26);
             licenceKey.setBounds (648, 20, 80, 28);
@@ -476,6 +476,16 @@ namespace sk::con
         // shown again below it, small, so a dial there is watched on the graph it changes; on MAIN that screen grows by the room the shared graph takes. The page
         // content moves down: add kPathShift to the window's height (the editor's kH) before the editor is made.
         static constexpr int kPathStrip = 88, kPathGraph = 126, kPathShift = kPathStrip + kPathGraph;
+        // the page numbers when a window has more than three (Vane: 0 main, 1 extras, 2 export, 3 game): the strip's page letter of each page (pathBit: 0 M, 1 E, 2 G)
+        std::vector<int> pathBits;
+        int pathBit (int pg) const { return pg < (int) pathBits.size() ? pathBits[(size_t) pg] : juce::jmin (pg, 2); }
+        int pageCount() const { return juce::jmax (3, (int) pathBits.size()); }
+        int gamePage() const { for (int i = 0; i < pageCount(); ++i) if (pathBit (i) == 2) return i; return 2; }
+        int pathTarget (const sk::path::Block& b, int current) const
+        {
+            for (int k = 1; k <= pageCount(); ++k) { const int p = (current + k) % pageCount(); if (b.pages & (1 << pathBit (p))) return p; }
+            return -1;
+        }
         struct PathSetup
         {
             std::function<std::vector<sk::path::Block>()> blocks;                                  // the blocks, from the plugin's parameters (kept in a table, one line a block)
@@ -519,8 +529,7 @@ namespace sk::con
                 else c.r.translate (0.0f, (float) kPathShift);
             }
             panels.push_back ({ { 20, 62, 860, 82 }, false, -1 });
-            panels.push_back ({ { 20, 150, 860, (float) kPathGraph }, false, 1 });
-            panels.push_back ({ { 20, 150, 860, (float) kPathGraph }, false, 2 });
+            for (int pg = 1; pg < pageCount(); ++pg) panels.push_back ({ { 20, 150, 860, (float) kPathGraph }, false, pg });
             // the strip (every page) and the shared graph (EXTRAS and GAME)
             auto strip = std::make_unique<Screen>();
             strip->draw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
@@ -528,7 +537,7 @@ namespace sk::con
                 sk::path::Colours c;
                 c.text = kText; c.dim = kTextDim; c.accent = dark ? sk::slate::emberHi : kLit; c.here = kText;
                 c.page[0] = juce::Colour (0xff9fe0b4); c.page[1] = juce::Colour (0xffffc46b); c.page[2] = juce::Colour (0xffff9bb8);
-                sk::path::draw (g, r, pathSetup.blocks ? pathSetup.blocks() : std::vector<sk::path::Block>(), page, pathSetup.inLevel ? pathSetup.inLevel() : 0.0f, c,
+                sk::path::draw (g, r, pathSetup.blocks ? pathSetup.blocks() : std::vector<sk::path::Block>(), pathBit (page), pathSetup.inLevel ? pathSetup.inLevel() : 0.0f, c,
                                 mono (9.5f), mono (9.5f, true), mono (8.0f, false), mono (8.0f, true));
             };
             strip->setBounds (28, 68, 844, 76); addAndMakeVisible (*strip); screens.push_back (std::move (strip));
@@ -543,10 +552,10 @@ namespace sk::con
             {
                 const auto bl = pathSetup.blocks ? pathSetup.blocks() : std::vector<sk::path::Block>();
                 const int i = sk::path::hit (juce::Rectangle<float> (0, 0, 844, 76), (int) bl.size(), p);
-                if (i >= 0) { const int pg = sk::path::targetPage (bl[(size_t) i], page); if (pg >= 0) setPage (pg); }
+                if (i >= 0) { const int pg = pathTarget (bl[(size_t) i], page); if (pg >= 0) setPage (pg); }
             };
             pk->setBounds (28, 68, 844, 76); pathPick.reset (pk); addAndMakeVisible (*pathPick);
-            for (int pg = 1; pg <= 2; ++pg)
+            for (int pg = 1; pg < pageCount(); ++pg)
             {
                 building = pg;
                 screen ({ 28, 156, 844, kPathGraph - 14 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { if (pathSetup.topDraw) pathSetup.topDraw (g, r); });
