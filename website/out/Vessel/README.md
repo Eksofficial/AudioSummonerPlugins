@@ -13,7 +13,7 @@ Vessel is an EQ, a compressor and a transient shaper that share one vessel of li
 
 1. Copy Vessel.vst3 into C:\Program Files\Common Files\VST3.
 2. Rescan plugins in your DAW.
-3. Insert Vessel on a stereo track or bus that carries audio.
+3. Insert Vessel on a stereo, 5.1 or 7.1 track or bus that carries audio.
 
 ## First minute
 
@@ -25,7 +25,7 @@ Vessel is an EQ, a compressor and a transient shaper that share one vessel of li
 
 ## Good to know
 
-- One-time key, works offline. 127 factory presets and seven liquids.
+- One-time key, works offline. 37 factory presets and seven liquids.
 - Zero latency, so it is safe to use while tracking. Reports a 0.1 second tail.
 - Each job (EQ, compressor, transient shaper) works alone when you set the others to zero.
 - Not auditioned in a DAW yet.

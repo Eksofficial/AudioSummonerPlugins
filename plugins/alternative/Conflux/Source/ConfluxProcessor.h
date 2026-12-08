@@ -1,11 +1,12 @@
 #pragma once
 
 #include "SkProcessor.h"
+#include "SkPairMulti.h"
 #include "ConfluxDsp.h"
 
 struct ConfluxTraits
 {
-    using Dsp  = cfx::Dsp;
+    using Dsp  = sk::PairMulti<cfx::Dsp>;   // surround: one engine per channel pair (SkPairMulti.h)
     using View = cfx::Dsp::View;
     static constexpr int kNumParams = cfx::kNumParams;
     static constexpr sk::lic::Product product = sk::lic::conflux;

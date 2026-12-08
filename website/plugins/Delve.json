@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.1.1",
+   "1.1.2",
    "current version"
   ],
   [
@@ -53,9 +53,17 @@
    }
   },
   {
-   "title": "Presets",
+   "title": "Good to know",
+   "bullets": [
+    "It is free: no key needed.",
+    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
+   ],
+   "note": "Version 1.1.1."
+  },
+  {
+   "title": "Presets and version 1.1.2",
    "paras": [
-    "**11 presets** ship with Delve 1.1.1."
+    "**11 presets** ship with Delve 1.1.2."
    ],
    "bullets": [
     "Delve",
@@ -72,12 +80,10 @@
    ]
   },
   {
-   "title": "Good to know",
-   "bullets": [
-    "It is free: no key needed.",
-    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
-   ],
-   "note": "Version 1.1.1."
+   "title": "Your licence key",
+   "paras": [
+    "Delve is free: no key is needed. Version 1.1.2."
+   ]
   }
  ],
  "readme": {

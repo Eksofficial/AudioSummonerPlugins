@@ -1,25 +1,25 @@
 {
  "name": "Upmix71",
- "tagline": "Fill the room: turns a stereo or mono sound into a full 7.1 field, or grows a drifting ambience bed around it.",
+ "tagline": "Fill the room: turns a stereo, mono, quad or 5.1 sound into a full 7.1 field, grows a drifting ambience bed around it, or lets Canopy judge the mix band by band.",
  "stats": [
   [
    "7.1",
    "also 5.1 out"
   ],
   [
-   "2",
-   "modes: Upmix, Bed"
+   "3",
+   "modes: Upmix, Bed, Canopy"
   ],
   [
-   "19",
-   "presets"
+   "31",
+   "presets, all work in every mode"
   ],
   [
    "Key",
    "one-time, works offline"
   ]
  ],
- "caption": "Upmix71 with the Wide Immersive preset",
+ "caption": "Upmix71 in Upmix mode, with its input and surround knobs in dB",
  "cover": {
   "motif": "speakers",
   "seed": 9
@@ -28,16 +28,17 @@
   {
    "title": "What it is",
    "paras": [
-    "Upmix71 spreads a stereo or mono sound over the eight channels of a 7.1 system: front left and right, a centre, two side surrounds, two rear surrounds and the LFE. It has two modes, chosen with the UPMIX / AMBIENCE BED switch on the sound field.",
-    "**Upmix** reads how wide the material is as it plays. The more both speakers share, the more goes to the centre. The more they differ, the more fills the surrounds. The surrounds never get the dry centre: they get delayed, decorrelated ambience, so the field opens up without the sound jumping behind you.",
-    "**Ambience Bed** is for rain, wind, crowds and room tone. It builds seven channels of slowly drifting, decorrelated ambience from the input. A seed picks the layout, and the same seed always sounds the same."
+    "Upmix71 spreads a stereo, mono, quad or 5.1 sound over the eight channels of a 7.1 system: front left and right, a centre, two side surrounds, two rear surrounds and the LFE. It has three modes, chosen with the UPMIX / AMBIENCE BED / CANOPY switch on the sound field.",
+    "**Upmix** reads how wide the material is as it plays. The more both speakers share, the more goes to the centre. The more they differ, the more fills the surrounds. The surrounds never get the dry centre: they get delayed, decorrelated ambience, so the field opens up without the sound jumping behind you. A quad or 5.1 input keeps its own centre, surrounds and LFE, and the INPUT knobs set how loud they are.",
+    "**Ambience Bed** is for rain, wind, crowds and room tone. It builds seven channels of slowly drifting, decorrelated ambience from the input. A seed picks the layout, and the same seed always sounds the same.",
+    "**Canopy** is the Canopy plugin's upmixer. It judges four frequency bands apart: voices go to the centre, the room goes behind you, and hits stay in front. It adds a Room (an eight-line reverb), Depth, Decorrelation and a Bass channel for the LFE."
    ]
   },
   {
    "title": "Getting started",
    "steps": [
     "Copy **Upmix71.vst3** into C:\\Program Files\\Common Files\\VST3, then rescan plugins in your DAW.",
-    "Put Upmix71 on a track with a **7.1 output** (8 channels). The input can be stereo or mono. A **5.1 output** (6 channels) works too: the sides and rears share the two surrounds. On a stereo output it always plays the headphone preview, for checking only.",
+    "Put Upmix71 on a track with a **7.1 output** (8 channels). The input can be mono, stereo, quad or 5.1. A **5.1 output** (6 channels) works too: the sides and rears share the two surrounds. On a stereo output it always plays the headphone preview, for checking only.",
     "Output order is the WAV / FFmpeg 7.1 order: L R C LFE Lb Rb Ls Rs.",
     "First test: play a stereo music loop and pick the **Wide Immersive** preset. Watch the speakers light up on the sound field.",
     "No 7.1 system? Turn on **Headphone Preview**, and click a speaker to solo it. Turn the preview off and clear every solo before you render."
@@ -46,9 +47,9 @@
   {
    "title": "How the sound flows",
    "flow": [
-    "Stereo or mono in",
-    "Mode: Upmix or Bed",
-    "Centre, front, sides, rears, LFE",
+    "Mono, stereo, quad or 5.1 in",
+    "Mode: Upmix, Bed or Canopy",
+    "Centre, front, sides, rears, LFE (and the input's own channels)",
     "Solo mutes",
     "Linked limiter (Ceiling)",
     "Master",
@@ -57,13 +58,16 @@
    "paras": [
     "**Upmix:** what both sides share (voices, bass, the middle) moves to the centre, by how alike the two sides are at that moment. The surrounds get the left-right difference plus a decorrelated copy of the matching front, so mono-like material still reaches them. The sides come 15 ms late and the rears 30 ms, with the right channels a few ms after the left. The surrounds are high-passed at 120 Hz and the LFE takes everything below 100 Hz (fourth-order Linkwitz-Riley).",
     "**Ambience Bed:** the fronts carry the source, the centre a mono sum, and each of the four surrounds its own seeded diffuser. Bass stays in the fronts and the LFE, and the surrounds get darker with distance, the rears more than the sides. The switch between modes fades over about 10 ms, so it does not click.",
+    "**Canopy:** the Canopy engine takes the front pair (and a quad or 5.1 input's surrounds) and returns all eight channels, with its Room behind you and Punch ducking the surround send on hits. A 5.1 input counts as quad here, so its own centre and LFE are not passed through.",
+    "**Levels:** every level knob follows a decibel curve and reads in dB: 100 % is 0 dB, 90 % is −1.3 dB, 75 % −5 dB, 50 % −14 dB, 25 % −26 dB, 10 % −34 dB, and the lowest 2 % fade to off. Above 100 % the knob climbs to +6 dB at 200 %. The speaker rings on the sound field cover 0 to −40 dB.",
     "One look-ahead limiter linked across all eight channels holds the Ceiling without shifting the image. While solos are active, the other speakers dim on the field. The Headphone Preview toggle is disabled on a stereo output, where the preview is always on."
    ]
   },
   {
    "title": "The controls",
    "paras": [
-    "The window has the preset bar on top (name, arrows, Undo, Redo, a **Classic | Grimoire** look switch and **Mono Source**), the sound field with the eight speakers, and a strip of knobs below. Double-click a knob to reset it, hold Shift for fine control, hover for help. The window can be resized."
+    "The window has the preset bar on top (name, arrows, Undo, Redo, a **Slate | Grimoire** look switch and **Mono Source**), the sound field with the eight speakers and the mode switch, and a strip of knobs below. Level knobs read in dB. Double-click a knob to reset it, hold Shift for fine control, hover for help.",
+    "**Source** (Auto / Stereo / Quad / 5.1) tells Upmix and Canopy what is on the input. Auto notices a quad or 5.1 track by its channel count."
    ],
    "table": {
     "cols": [
@@ -74,22 +78,37 @@
     "rows": [
      [
       "Center",
-      "0–100 % (0)",
-      "How much of what both speakers share moves to the centre speaker. In Bed mode: the level of the mono sum in C."
+      "off to 0 dB (off)",
+      "How much of what both speakers share moves to the centre speaker. In Bed mode: the level of the mono sum in C. Not used on a 5.1 input, which has its own centre."
      ],
      [
       "Front L/R",
-      "0–200 % (100)",
+      "off to +6 dB (0 dB)",
       "Level of the front left and right speakers. Also used in Bed mode."
      ],
      [
+      "In Centre",
+      "off to +6 dB (0 dB)",
+      "A 5.1 input's own centre channel. Off removes it, 0 dB leaves it as it is. Upmix mode only."
+     ],
+     [
+      "In Surr",
+      "off to +6 dB (0 dB)",
+      "A quad or 5.1 input's own surround channels. Off removes them, 0 dB leaves them as they are. Side and Rear add ambience on top. Upmix mode only."
+     ],
+     [
+      "In LFE",
+      "off to +6 dB (0 dB)",
+      "A 5.1 input's own LFE channel. Off removes it, 0 dB leaves it as it is. Upmix mode only."
+     ],
+     [
       "Side (Upmix)",
-      "0–200 % (0)",
+      "off to +6 dB (off)",
       "Ambience sent to the side surrounds, delayed 15 ms and decorrelated, never the dry centre."
      ],
      [
       "Rear (Upmix)",
-      "0–200 % (0)",
+      "off to +6 dB (off)",
       "Ambience sent to the rear surrounds, a little later than the sides (30 ms)."
      ],
      [
@@ -99,8 +118,8 @@
      ],
      [
       "LFE",
-      "0–100 % (0)",
-      "Low end below 100 Hz sent to the LFE channel. Also used in Bed mode."
+      "off to 0 dB (off)",
+      "Low end below 100 Hz sent to the LFE channel, added to a 5.1 input's own LFE. Also used in Bed mode."
      ],
      [
       "Ceiling",
@@ -115,7 +134,7 @@
      [
       "Mono Source",
       "On / Off",
-      "For mono sounds: uses the left input only and spreads it into a full field. Both modes. It is applied on its own when the track is mono."
+      "For mono sounds: uses the left input only and spreads it into a full field. All modes. It is applied on its own when the track is mono."
      ],
      [
       "Headphone Preview",
@@ -128,7 +147,7 @@
   {
    "title": "Ambience Bed controls",
    "paras": [
-    "In Bed mode, Side, Rear and Width give way to eight smaller knobs in the groups SURROUND and MOTION. Front, Center, LFE, Ceiling and Master stay."
+    "In Bed mode, Side, Rear, Width and the INPUT knobs give way to eight smaller knobs in the groups SURROUND and MOTION. Front, Center, LFE, Ceiling and Master stay. Side Lvl and Rear Lvl read in dB."
    ],
    "table": {
     "cols": [
@@ -139,7 +158,7 @@
     "rows": [
      [
       "Side Lvl",
-      "0–200 % (80)",
+      "off to +6 dB (−1.9 dB)",
       "Level of the side surrounds (Ls, Rs)."
      ],
      [
@@ -149,7 +168,7 @@
      ],
      [
       "Rear Lvl",
-      "0–200 % (70)",
+      "off to +6 dB (−3.1 dB)",
       "Level of the rear surrounds (Lb, Rb)."
      ],
      [
@@ -181,14 +200,84 @@
    }
   },
   {
+   "title": "Canopy controls",
+   "paras": [
+    "In Canopy mode the strip has eleven compact knobs in the groups FRONT, SURROUND, ROOM and PUNCH / BASS, plus Ceiling and Master. Front, Centre, Surround, Room and Bass read in dB. Canopy's Movement, Take From Front, Surround Low-cut and Bass Crossover have no knob here: they keep Canopy's defaults."
+   ],
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Front L/R",
+      "off to +6 dB (0 dB)",
+      "Level of the front left and right speakers."
+     ],
+     [
+      "Centre",
+      "off to 0 dB",
+      "How much of what both front speakers share (voices, a centred lead) moves to the centre."
+     ],
+     [
+      "Surround",
+      "off to +6 dB",
+      "How much of the ambience (reverb, room, wide pads) is sent behind you."
+     ],
+     [
+      "Depth",
+      "0–100 %",
+      "How far back the ambience sits: later, darker and more of it in the rears."
+     ],
+     [
+      "Decorr",
+      "0–100 %",
+      "How different the surround channels are from each other and from the front. Less is safer when folded to stereo."
+     ],
+     [
+      "Rear Dark",
+      "0–100 %",
+      "How much darker the rear speakers are than the sides, for distance."
+     ],
+     [
+      "Room",
+      "off to 0 dB",
+      "A room built for the surrounds from the ambience and a little direct sound."
+     ],
+     [
+      "Size",
+      "0–100 %",
+      "Size of the room behind you."
+     ],
+     [
+      "Decay",
+      "0.3–4 s",
+      "How long the room rings."
+     ],
+     [
+      "Punch",
+      "0–100 %",
+      "Keeps hits and attacks in front: the surround send ducks on every transient."
+     ],
+     [
+      "Bass",
+      "off to 0 dB",
+      "Level of the LFE channel, from the low end of the front pair."
+     ]
+    ]
+   }
+  },
+  {
    "title": "Presets and tips",
    "paras": [
-    "There are 19 presets: 15 Upmix and 4 Bed (Bed: Rain, Forest Wind, Crowd, Cave). Click the preset name for the list or step with the arrows. A Bed preset switches to Bed mode, an Upmix preset back to Upmix. Besides those below there are Mono Source Spread, Film Score, Music Wide, Game Ambience, Podcast Center, Subtle Room, Front Heavy and Mono Ambience Bed. Most set the Ceiling to −1 dB.",
+    "There are 31 presets, and **every one works in all three modes**. Choosing a preset never switches the mode: you stay in the mode you are in and the preset sets that mode's knobs. Each preset was designed in one mode (15 for Upmix, 4 for Bed: Rain, Forest Wind, Crowd and Cave Bed, and 12 for Canopy such as Film Score and Horror Bed) and the other two are worked out from it, so they are close but not exact. Click the preset name for the list or step with the arrows. Most set the Ceiling to −1 dB.",
     "**Save as new preset…** keeps your own. They appear under Your Presets and live in %APPDATA%\\Audio Summoner\\Presets\\Upmix71 as small .aspreset files you can copy between computers. Undo and redo sit beside the preset bar (Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z)."
    ],
    "table": {
     "cols": [
-     "A few Upmix presets",
+     "A few Upmix presets (levels in dB)",
      "Center",
      "Front",
      "Side",
@@ -199,66 +288,66 @@
     "rows": [
      [
       "Passthrough (stereo)",
-      "0",
-      "100",
-      "0",
-      "0",
-      "0",
-      "100"
+      "off",
+      "0.0 dB",
+      "off",
+      "off",
+      "off",
+      "100 %"
      ],
      [
       "Gentle 7.1",
-      "50",
-      "100",
-      "40",
-      "25",
-      "30",
-      "100"
+      "−6.0 dB",
+      "0.0 dB",
+      "−8.0 dB",
+      "−12.0 dB",
+      "−10.5 dB",
+      "100 %"
      ],
      [
       "Wide Immersive",
-      "35",
-      "90",
-      "85",
-      "65",
-      "35",
-      "140"
+      "−9.1 dB",
+      "−0.9 dB",
+      "−1.4 dB",
+      "−3.7 dB",
+      "−9.1 dB",
+      "140 %"
      ],
      [
       "Dialogue Center",
-      "90",
-      "85",
-      "30",
-      "15",
-      "20",
-      "90"
+      "−0.9 dB",
+      "−1.4 dB",
+      "−10.5 dB",
+      "−16.5 dB",
+      "−14.0 dB",
+      "90 %"
      ],
      [
       "Concert Hall Feel",
-      "30",
-      "85",
-      "110",
-      "100",
-      "25",
-      "170"
+      "−10.5 dB",
+      "−1.4 dB",
+      "0.8 dB",
+      "0.0 dB",
+      "−12.0 dB",
+      "170 %"
      ],
      [
       "Trailer Impact",
-      "55",
-      "100",
-      "90",
-      "80",
-      "80",
-      "140"
+      "−5.2 dB",
+      "0.0 dB",
+      "−0.9 dB",
+      "−1.9 dB",
+      "−1.9 dB",
+      "140 %"
      ],
      [
       "Bass Rumble",
-      "45",
-      "100",
-      "50",
-      "35",
-      "100",
-      "110"
+      "−6.9 dB",
+      "0.0 dB",
+      "−6.0 dB",
+      "−9.1 dB",
+      "0.0 dB",
+      "110 %"
      ]
     ]
    },
@@ -266,16 +355,17 @@
     "**Dialogue:** start from Dialogue Center or Podcast Center and keep the sides low, so speech stays in the middle.",
     "**Music:** Music Wide or Concert Hall Feel. If it feels too far behind you, lower Rear before Side.",
     "**Mono sources:** turn on Mono Source (or use Mono Source Spread) for a mono stem. A mono track is handled even with the switch off.",
-    "**Ambience:** put a stereo or mono loop of rain, wind or a crowd through Bed mode. Change Seed to find a layout you like, and keep Drift low for a calm room."
+    "**Ambience:** put a stereo or mono loop of rain, wind or a crowd through Bed mode. Change Seed to find a layout you like, and keep Drift low for a calm room.",
+    "**Surround stems:** to turn a 5.1 or quad stem down (a loud centre, too much surround), use In Centre, In Surr and In LFE in Upmix mode. In Bed and Canopy the input is rebuilt, not passed through."
    ]
   },
   {
    "title": "Good to know",
    "bullets": [
-    "**Latency:** about 2 ms (the limiter look-ahead), reported to the host. The Bed engine adds none of its own.",
-    "**Channels:** inputs from mono to 8 channels are accepted, and only the first two are used. Outputs are 8 (7.1), 6 (5.1: sides and rears are summed into the two surrounds) or 2 (headphone preview only).",
-    "**CPU:** light in both modes. Knobs glide, so automation does not click.",
-    "**Saved with the project:** every parameter, the mode, the Seed, the solos, the window size and the chosen preset. Sessions made before Ambience Bed existed open in Upmix mode.",
+    "**Latency:** about 2 ms (the limiter look-ahead), reported to the host. Canopy and the Bed engine add none of their own.",
+    "**Channels:** inputs from mono to 8 channels are accepted. Mono and stereo use the first two, quad uses four and 5.1 six (Upmix keeps a 5.1 input's own centre and LFE; Bed and Canopy do not). Outputs are 8 (7.1), 6 (5.1: sides and rears are summed into the two surrounds) or 2 (headphone preview only).",
+    "**CPU:** light in Upmix and Bed. Canopy's Room adds some.",
+    "**Saved with the project:** every parameter, the mode, the Seed, the solos, the window size and the chosen preset. Sessions saved before version 2.0.0 are converted when they open so they sound the same (the level knobs move to the dB curve). Host automation lanes on the level knobs are not converted.",
     "**Licence:** it works fully before you activate it, but every 50 seconds the sound dips to silence for 5 seconds. Click UNLICENSED - ENTER KEY at the bottom left, paste your key (it starts with AS-) and click Activate. The key is checked on your computer, with no internet needed. It is saved in %APPDATA%\\Audio Summoner\\License\\keys.txt, shared by every Audio Summoner plugin. An everything key also unlocks Upmix71. The bundle of six newer plugins does not."
    ],
    "note": "Questions? info@audiosummoner.com"
@@ -283,12 +373,12 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Upmix71 is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.11.1."
+    "Upmix71 is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.2.0."
    ]
   }
  ],
  "readme": {
-  "intro": "Upmix71 turns a stereo or mono sound into a 7.1 (or 5.1) field with a centre, surrounds and a sub that follow the material. A second mode, Ambience Bed, grows a seeded, drifting bed from rain, wind, crowds or room tone.",
+  "intro": "Upmix71 turns a mono, stereo, quad or 5.1 sound into a 7.1 (or 5.1) field with a centre, surrounds and a sub that follow the material. Ambience Bed grows a seeded, drifting bed from rain, wind or crowds, and Canopy judges the mix band by band.",
   "install": [
    "Copy Upmix71.vst3 into C:\\Program Files\\Common Files\\VST3.",
    "Rescan plugins in your DAW.",
@@ -297,11 +387,13 @@
   "quickstart": [
    "Play a stereo loop and pick the Wide Immersive preset.",
    "Click a speaker on the sound field to solo it; click CLEAR SOLO when done.",
-   "No 7.1 monitoring? Turn on Headphone Preview. Turn it off before you render."
+   "No 7.1 monitoring? Turn on Headphone Preview. Turn it off before you render.",
+   "5.1 or quad input in Upmix mode? In Centre, In Surr and In LFE turn its own channels down (off removes them)."
   ],
   "notes": [
    "Output order is L R C LFE Lb Rb Ls Rs. On a stereo output the headphone preview is always on.",
-   "Presets switch between Upmix and Bed mode. Your own presets live in %APPDATA%\\Audio Summoner\\Presets\\Upmix71.",
+   "Every preset works in all three modes and choosing one keeps the mode. Your own presets live in %APPDATA%\\Audio Summoner\\Presets\\Upmix71.",
+   "Level knobs read in dB (100 % = 0 dB, +6 dB at 200 %).",
    "Works fully before activation, with a 5 second silence every 50 seconds. A licence key (AS-...) removes it."
   ]
  },

@@ -8,6 +8,7 @@
 #include "SkUI.h"
 #include "SkHelp.h"
 #include "SkSlate.h"
+#include "SkPathStrip.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -125,6 +126,7 @@ namespace sk::con
         std::function<void()> onClick;
         juce::Colour lit = col (0);                                                    // 0: the plugin's colour (kLit)
         float font = 11.0f;
+        bool screenStyle = false;                                                      // drawn as part of a CRT (the title screen's page key)
 
         explicit Key (juce::String t = {}) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
         void paint (juce::Graphics& g) override
@@ -132,6 +134,7 @@ namespace sk::con
             const auto b = getLocalBounds().toFloat().reduced (1.0f);
             const bool on = isOn && isOn();
             const juce::Colour lc = lit.getARGB() == 0 ? kLit : lit;
+            if (screenStyle) { sk::slate::screenKey (g, b, text, font, on, over, down, lc, kScreen); return; }
             if (hw)
             {
                 const auto face = b.withTrimmedBottom (down ? 1.0f : 3.0f).withTrimmedTop (down ? 2.0f : 0.0f);
@@ -442,6 +445,8 @@ namespace sk::con
             pageKey1.setTooltip ("The main page."); pageKey2.setTooltip ("The extras page: more settings for this plugin, saved with the preset.");
             pageKey1.setBounds (512, 20, 44, 28); pageKey2.setBounds (558, 20, 50, 28);
             addAndMakeVisible (pageKey1); addAndMakeVisible (pageKey2);
+            thirdKey.font = 8.5f; thirdKey.screenStyle = true; thirdKey.isOn = [this] { return page == gamePage(); }; thirdKey.onClick = [this] { setPage (gamePage()); };
+            thirdKey.setBounds (164, 21, 52, 16); addChildComponent (thirdKey);            // in the title screen, top right: shown by thirdPageKey()
             helpButton.setBounds (612, 21, 26, 26);
             licenceKey.setBounds (648, 20, 80, 28);
             skinKey.setBounds (734, 20, 50, 28);
@@ -462,10 +467,109 @@ namespace sk::con
         {
             page = p; panelCache = {};
             for (auto& e : pageOf) e.c->setVisible (e.page == page);
-            for (auto* k : { &pageKey1, &pageKey2 }) k->refresh();
+            for (auto* k : { &pageKey1, &pageKey2, &thirdKey }) k->refresh();
             repaint();
         }
         int getPage() const { return page; }
+
+        // ---- the path strip (opt-in; call it last in the constructor). A strip of blocks sits above every page; on EXTRAS and GAME the main page's top screen is
+        // shown again below it, small, so a dial there is watched on the graph it changes; on MAIN that screen grows by the room the shared graph takes. The page
+        // content moves down: add kPathShift to the window's height (the editor's kH) before the editor is made.
+        static constexpr int kPathStrip = 88, kPathGraph = 126, kPathShift = kPathStrip + kPathGraph;
+        // the page numbers when a window has more than three (Vane: 0 main, 1 extras, 2 export, 3 game): the strip's page letter of each page (pathBit: 0 M, 1 E, 2 G)
+        std::vector<int> pathBits;
+        int pathBit (int pg) const { return pg < (int) pathBits.size() ? pathBits[(size_t) pg] : juce::jmin (pg, 2); }
+        int pageCount() const { return juce::jmax (3, (int) pathBits.size()); }
+        int gamePage() const { for (int i = 0; i < pageCount(); ++i) if (pathBit (i) == 2) return i; return 2; }
+        int pathTarget (const sk::path::Block& b, int current) const
+        {
+            for (int k = 1; k <= pageCount(); ++k) { const int p = (current + k) % pageCount(); if (b.pages & (1 << pathBit (p))) return p; }
+            return -1;
+        }
+        struct PathSetup
+        {
+            std::function<std::vector<sk::path::Block>()> blocks;                                  // the blocks, from the plugin's parameters (kept in a table, one line a block)
+            std::function<void (juce::Graphics&, juce::Rectangle<float>)> topDraw;                  // draws what the main page's top screen shows (used small on the other pages)
+            int splitY = 0;                                                                         // main page: things at or below this y move down by the graph's room
+            std::vector<juce::Component*> stretch;                                                  // the main page's top screens that grow by that room
+            std::function<float()> inLevel;                                                         // 0..1, for the IN block (may be empty)
+            const char* thirdLegend = "G GAME"; const char* thirdLetters = "MEG";                   // the third page's legend and tag letter (Reckoner: "B BANDS", "MEB")
+            std::function<bool (int page, juce::Graphics&, juce::Rectangle<float>)> pageDraw;       // optional: draws the shared graph of one page itself (return true), or draws nothing there (return true and do nothing)
+            std::vector<int> noGraph;                                                               // pages that get no shared graph (the strip alone), e.g. Vane's export page
+        };
+        void pathStrip (PathSetup s)
+        {
+            pathSetup = std::move (s);
+            const int E = kPathGraph;
+            auto isStretch = [this] (juce::Component* c) { return std::find (pathSetup.stretch.begin(), pathSetup.stretch.end(), c) != pathSetup.stretch.end(); };
+            for (auto& e : pageOf)
+            {
+                auto b = e.c->getBounds();
+                if (e.page == 0)
+                {
+                    if (isStretch (e.c)) b.setHeight (b.getHeight() + E);
+                    else if (b.getY() >= pathSetup.splitY) b = b.translated (0, E);
+                    b = b.translated (0, kPathStrip);
+                }
+                else b = b.translated (0, kPathShift);
+                e.c->setBounds (b);
+            }
+            for (auto& p : panels)
+            {
+                if (p.page == -1) continue;
+                if (p.page == 0)
+                {
+                    if (p.r.getY() >= (float) pathSetup.splitY) p.r.translate (0.0f, (float) E);
+                    else if (p.r.getY() >= 64.0f && p.r.getBottom() >= (float) pathSetup.splitY - 1.0f) p.r.setHeight (p.r.getHeight() + (float) E);
+                    p.r.translate (0.0f, (float) kPathStrip);
+                }
+                else p.r.translate (0.0f, (float) kPathShift);
+            }
+            for (auto& c : caps)
+            {
+                if (c.page == -1) continue;
+                if (c.page == 0) c.r.translate (0.0f, (float) (kPathStrip + (c.r.getY() >= (float) pathSetup.splitY ? E : 0)));
+                else c.r.translate (0.0f, (float) kPathShift);
+            }
+            panels.push_back ({ { 20, 62, 860, 82 }, false, -1 });
+            for (int pg = 1; pg < pageCount(); ++pg) if (std::find (pathSetup.noGraph.begin(), pathSetup.noGraph.end(), pg) == pathSetup.noGraph.end()) panels.push_back ({ { 20, 150, 860, (float) kPathGraph }, false, pg });
+            // the strip (every page) and the shared graph (EXTRAS and GAME)
+            auto strip = std::make_unique<Screen>();
+            strip->draw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
+            {
+                sk::path::Colours c;
+                c.text = kText; c.dim = kTextDim; c.accent = dark ? sk::slate::emberHi : kLit; c.here = kText;
+                c.legend[2] = pathSetup.thirdLegend; c.letters = pathSetup.thirdLetters; c.page[0] = juce::Colour (0xff9fe0b4); c.page[1] = juce::Colour (0xffffc46b); c.page[2] = juce::Colour (0xffff9bb8);
+                sk::path::draw (g, r, pathSetup.blocks ? pathSetup.blocks() : std::vector<sk::path::Block>(), pathBit (page), pathSetup.inLevel ? pathSetup.inLevel() : 0.0f, c,
+                                mono (9.5f), mono (9.5f, true), mono (8.0f, false), mono (8.0f, true));
+            };
+            strip->setBounds (28, 68, 844, 76); addAndMakeVisible (*strip); screens.push_back (std::move (strip));
+            struct Pick : juce::Component
+            {
+                std::function<void (juce::Point<float>)> on;
+                Pick() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+                void mouseDown (const juce::MouseEvent& e) override { if (on) on (e.position); }
+            };
+            auto* pk = new Pick();
+            pk->on = [this] (juce::Point<float> p)
+            {
+                const auto bl = pathSetup.blocks ? pathSetup.blocks() : std::vector<sk::path::Block>();
+                const int i = sk::path::hit (juce::Rectangle<float> (0, 0, 844, 76), (int) bl.size(), p);
+                if (i >= 0) { const int pg = pathTarget (bl[(size_t) i], page); if (pg >= 0) setPage (pg); }
+            };
+            pk->setBounds (28, 68, 844, 76); pathPick.reset (pk); addAndMakeVisible (*pathPick);
+            for (int pg = 1; pg < pageCount(); ++pg)
+            {
+                if (std::find (pathSetup.noGraph.begin(), pathSetup.noGraph.end(), pg) != pathSetup.noGraph.end()) continue;
+                building = pg;
+                screen ({ 28, 156, 844, kPathGraph - 14 }, [this, pg] (juce::Graphics& g, juce::Rectangle<float> r) { if (pathSetup.pageDraw && pathSetup.pageDraw (pg, g, r)) return; if (pathSetup.topDraw) pathSetup.topDraw (g, r); });
+            }
+            building = 0;
+            for (auto* k : { &pageKey1, &pageKey2, &thirdKey }) k->toFront (false);
+            setPage (page);
+        }
+        // a key in the title screen that opens page 3 (GAME, or whatever the third page is); call it in the editor's constructor
+        void thirdPageKey (const juce::String& text, const juce::String& tip) { thirdKey.text = text; thirdKey.setTooltip (tip); thirdKey.setVisible (true); thirdKey.toFront (false); }
         Key* key (const juce::String& text, juce::Rectangle<int> b, float font, std::function<bool()> on, std::function<void()> click, const juce::String& tip)
         {
             auto k = std::make_unique<Key> (text);
@@ -562,7 +666,7 @@ namespace sk::con
         std::vector<std::unique_ptr<Dial>> dials;
         std::vector<std::unique_ptr<Screen>> screens;
         Screen brand, presetScreen;
-        Key prevKey, nextKey, bypassKey, skinKey, licenceKey, pageKey1, pageKey2;
+        Key prevKey, nextKey, bypassKey, skinKey, licenceKey, pageKey1, pageKey2, thirdKey;
         sk::help::TooltipWindow tooltips { this, 650 };
         sk::help::Button helpButton;
 
@@ -600,11 +704,11 @@ namespace sk::con
     private:
         void timerCallback() override
         {
-            if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); }     // for the screenshot tool: open on the extras page
+            if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick(); }     // for the screenshot tool: open on the extras page
             blink = (blink + 1) % 30;
             tick();
             for (auto& k : keys) k->refresh();
-            for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey, &pageKey1, &pageKey2 }) k->refresh();
+            for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey, &pageKey1, &pageKey2, &thirdKey }) k->refresh();
             if (licenceKey.isVisible() && proc.licensed.load()) licenceKey.setVisible (false);
             for (auto& d : dials) d->refresh();
             for (auto& s : screens) s->repaint();
@@ -624,5 +728,6 @@ namespace sk::con
         juce::Image panelCache; double panelCacheAt = 0.0; int hauntTick = 0;
         struct PageComp { juce::Component* c; int page; };
         std::vector<PageComp> pageOf; int building = 0, page = 0; bool startPageDone = false;
+        PathSetup pathSetup; std::unique_ptr<juce::Component> pathPick;
     };
 }

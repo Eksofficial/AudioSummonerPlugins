@@ -2,7 +2,7 @@
 
 *Modulates the other Audio Summoner plugins*
 
-**8** presets · **25** sources · **1.4.5** current version · **Free** no key needed
+**8** presets · **25** sources · **1.7.12** current version · **Free** no key needed
 
 ## What it is
 

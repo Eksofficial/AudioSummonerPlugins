@@ -1,0 +1,280 @@
+{
+ "name": "Warden",
+ "tagline": "A gate, a de-esser and a true-peak limiter in one chain",
+ "stats": [
+  [
+   "32",
+   "presets"
+  ],
+  [
+   "30",
+   "controls"
+  ],
+  [
+   "1.0.1",
+   "current version"
+  ],
+  [
+   "Key",
+   "one-time, works offline"
+  ]
+ ],
+ "caption": "Warden 1.0.1",
+ "cover": {
+  "motif": "wave",
+  "seed": 10
+ },
+ "sections": [
+  {
+   "title": "What it is",
+   "paras": [
+    "A gate or expander, a de-esser and a true-peak limiter in one chain, for cleaning and guarding a sound before it is delivered. The gate (or expander) clears the noise between sounds with a sidechain filter, hysteresis and hold and a 2 ms look-ahead. The de-esser takes the sibilant band off (Split Band), turns the whole sound down (Wide Band) or softens the clicks of a mouth or a cable (Clicks), and can find the sibilance by itself. The limiter has a 3 ms look-ahead, finds the true peak between samples, releases fast after a lone peak and slowly after a loud passage, and has three characters (clean, soft clip, warm). Link keeps stereo and surround images from shifting. Safe Export holds the ceiling at -1 dB and a report shows the highest peak, the most the limiter took off and the loudness. Takes mono through 7.1."
+   ]
+  },
+  {
+   "title": "Getting started",
+   "steps": [
+    "Copy **Warden.vst3** into C:\\Program Files\\Common Files\\VST3.",
+    "Rescan plugins in your DAW.",
+    "Put it on a track that has sound playing: it is an effect and needs audio.",
+    "Open the preset menu and try **Safe Export**, then move the dials.",
+    "The gear opens the rest of the settings, and **?** shows this plugin's help."
+   ]
+  },
+  {
+   "title": "How the sound flows",
+   "flow": [
+    "Your sound",
+    "Gate / Expander",
+    "De-esser",
+    "Limiter",
+    "Clean, safe output"
+   ],
+   "paras": []
+  },
+  {
+   "title": "The controls",
+   "table": {
+    "cols": [
+     "Control",
+     "Range",
+     "What it does"
+    ],
+    "rows": [
+     [
+      "Gate Mode",
+      "Off / Gate / Expander",
+      "Off: no gate. Gate: closes completely (down to Range) when the sound is under the threshold, like a door. Expander: turns the quiet down gently, the further under the threshold the more (by Ratio), a softer way to clear noise between sounds."
+     ],
+     [
+      "Gate Threshold",
+      "-90–0 dB",
+      "The level under which the gate closes. Use Hysteresis so it does not flutter around this level."
+     ],
+     [
+      "Gate Range",
+      "0–80 dB",
+      "How far the gate turns the sound down when it is closed (and the most an expander can). 80 dB is nearly silence; a smaller number leaves some of the room in."
+     ],
+     [
+      "Expander Ratio",
+      "1.1–10 :1",
+      "Expander only: for every dB the sound falls under the threshold it falls this many dB further (2:1 doubles the drop)."
+     ],
+     [
+      "Gate Attack",
+      "0.05–50 ms",
+      "How fast the gate opens when a sound arrives (a 2 ms look-ahead lets it open before the sound)."
+     ],
+     [
+      "Gate Hold",
+      "0–500 ms",
+      "How long the gate stays open after the sound falls under the threshold, so the end of a note is not cut."
+     ],
+     [
+      "Gate Release",
+      "5–2000 ms",
+      "How fast the gate closes after the hold."
+     ],
+     [
+      "Gate Hysteresis",
+      "0–12 dB",
+      "The gate opens at the threshold and closes this many dB lower, so a sound hovering at the threshold does not chatter."
+     ],
+     [
+      "De-esser Mode",
+      "Off / Split Band / Wide Band / Clicks",
+      "Off. Split Band: turns down only the sibilant band (the rest of the voice is not touched). Wide Band: turns down the whole sound when the band is too loud (a stronger, less transparent fix)."
+     ],
+     [
+      "De-esser Frequency",
+      "2000–14000 Hz",
+      "The middle of the band the de-esser listens to (and turns down in Split Band). Sibilance of most voices sits between 5 and 9 kHz."
+     ],
+     [
+      "De-esser Width",
+      "0.5–4 oct",
+      "How wide the band is, in octaves. Narrow for one hissy peak, wide for a general bright voice."
+     ],
+     [
+      "De-esser Threshold",
+      "-60–0 dB",
+      "The level of the band above which it is turned down."
+     ],
+     [
+      "De-esser Ratio",
+      "1.5–20 :1",
+      "How hard the band is turned down above the threshold."
+     ],
+     [
+      "De-esser Range",
+      "0–24 dB",
+      "The most the de-esser will ever take off."
+     ],
+     [
+      "De-esser Attack",
+      "0.05–10 ms",
+      "How fast it turns the band down. Very fast catches a short ess."
+     ],
+     [
+      "De-esser Release",
+      "5–200 ms",
+      "How fast it lets go."
+     ],
+     [
+      "Listen to the De-esser",
+      "on / off",
+      "Plays the band the de-esser is listening to, to set the frequency and width by ear."
+     ],
+     [
+      "Find the Sibilance",
+      "on / off",
+      "The de-esser follows the sibilance by itself: it listens at three places between 4 and 11 kHz and moves its band to where the hiss is strongest. Frequency is ignored while this is on."
+     ],
+     [
+      "Limiter",
+      "on / off",
+      "The limiter at the end of the chain. Off passes the sound through (still delayed, so the chain stays in time)."
+     ],
+     [
+      "Input",
+      "-12–24 dB",
+      "Pushes the sound into the limiter. The limiter then turns it down to the ceiling, so this is how much louder it comes out."
+     ],
+     [
+      "Ceiling",
+      "-12–0 dB",
+      "The highest level that gets out (the true peak, found between samples too, so an export or an MP3 does not clip)."
+     ],
+     [
+      "Limiter Release",
+      "1–1000 ms",
+      "How fast the limiter lets go after a peak. Short is loud and can pump; long is smooth. Ignored while Auto Release is on (it is the base time then)."
+     ],
+     [
+      "Auto Release",
+      "on / off",
+      "Releases fast after a lone peak and slowly after a long loud passage, so it pumps less. The Release dial sets the middle of its range."
+     ],
+     [
+      "Limiter Character",
+      "Clean / Soft / Warm",
+      "Clean: only gain. Soft: the loudest peaks are rounded off first (a soft clip), so the limiter has less to do. Warm: the same with a little even-harmonic colour."
+     ],
+     [
+      "Link",
+      "0–100 %",
+      "How much the channels follow each other: 100 % turns every channel down together (the stereo or surround image does not shift), 0 % lets each channel limit alone. The gate and the de-esser follow the same link."
+     ],
+     [
+      "Gate Sidechain High-pass",
+      "20–2000 Hz",
+      "A high-pass on what the gate listens to, so rumble does not hold it open."
+     ],
+     [
+      "Gate Sidechain Low-pass",
+      "1000–20000 Hz",
+      "A low-pass on what the gate listens to, so hiss does not hold it open (or lower it to gate on the body of a sound)."
+     ],
+     [
+      "Click Sensitivity",
+      "0–100 %",
+      "Clicks mode: how small a click is caught. High catches more (and may touch a hard consonant)."
+     ],
+     [
+      "Gate and De-ess the LFE",
+      "on / off",
+      "On a surround track the gate and the de-esser leave the LFE alone. Turn this on to treat it too. The limiter always counts it."
+     ],
+     [
+      "Safe Export",
+      "on / off",
+      "Safe Export: the ceiling can never be set above -1 dB (a safe true peak for games and the web)."
+     ]
+    ]
+   }
+  },
+  {
+   "title": "Presets and version 1.0.1",
+   "paras": [
+    "**32 presets** ship with Warden 1.0.1."
+   ],
+   "bullets": [
+    "Init",
+    "Safe Export",
+    "Loud and Clean",
+    "Warm Loud",
+    "Footsteps, Clean Room",
+    "Dialogue Between Lines",
+    "Breath Remover",
+    "Tame Harsh S",
+    "Find the S",
+    "Whole-Voice De-ess",
+    "Mouth Clicks",
+    "Hiss Gate",
+    "Voice Chain",
+    "Impact Guard",
+    "Surround Safe",
+    "Sword Fight Cleanup",
+    "Radio Chatter",
+    "Whisper Rider",
+    "Crowd Room Tone",
+    "Gentle Expander",
+    "Hard Gate for Amps",
+    "Bright Female Voice",
+    "Dark Male Voice",
+    "Whistle Tamer",
+    "Cymbal De-harsh",
+    "Mix Bus Guard",
+    "Streaming Master",
+    "Transparent Ceiling",
+    "Gunshot Ceiling",
+    "Game Dialogue Pass",
+    "Surround Dialogue",
+    "Click Sweep"
+   ]
+  },
+  {
+   "title": "Your licence key",
+   "paras": [
+    "Warden is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.0.1."
+   ]
+  }
+ ],
+ "readme": {
+  "intro": "A gate or expander, a de-esser and a true-peak limiter in one chain, for cleaning and guarding a sound before it is delivered. The gate (or expander) clears the noise between sounds with a sidechain filter, hysteresis and hold and a 2 ms look-ahead. The de-esser takes the sibilant band off (Split Band), turns the whole sound down (Wide Band) or softens the clicks of a mouth or a cable (Clicks), and can find the sibilance by itself. The limiter has a 3 ms look-ahead, finds the true peak between samples, releases fast after a lone peak and slowly after a loud passage, and has three characters (clean, soft clip, warm). Link keeps stereo and surround images from shifting. Safe Export holds the ceiling at -1 dB and a report shows the highest peak, the most the limiter took off and the loudness. Takes mono through 7.1.",
+  "install": [
+   "Copy the .vst3 into C:\\Program Files\\Common Files\\VST3 (Windows).",
+   "Rescan plugins in your DAW."
+  ],
+  "quickstart": [
+   "Put it on a track with sound.",
+   "Try the preset Safe Export.",
+   "Open the gear for more settings."
+  ],
+  "notes": [
+   "Licence key: paste it with the button in the window (starts with AS-); it works offline.",
+   "Version 1.0.1."
+  ]
+ }
+}

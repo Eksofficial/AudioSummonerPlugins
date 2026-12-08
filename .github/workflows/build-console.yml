@@ -1,0 +1,102 @@
+name: Build Console
+
+# Console (Temper, Prism, Vane, Chantry, Reckoner, Nimbus, Anvil: the slate consoles). Builds only when you ask: Actions tab >
+# "Build Console" > Run workflow, tick the plugins you want (Windows always
+# builds), and optionally macOS / Linux. Each ticked plugin is its own job with
+# its own download.
+
+on:
+  workflow_dispatch:
+    inputs:
+      temper:
+        description: 'Temper'
+        type: boolean
+        default: false
+      prism:
+        description: 'Prism'
+        type: boolean
+        default: false
+      vane:
+        description: 'Vane'
+        type: boolean
+        default: false
+      chantry:
+        description: 'Chantry'
+        type: boolean
+        default: false
+      reckoner:
+        description: 'Reckoner'
+        type: boolean
+        default: false
+      nimbus:
+        description: 'Nimbus'
+        type: boolean
+        default: false
+      anvil:
+        description: 'Anvil'
+        type: boolean
+        default: false
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  temper:
+    if: ${{ inputs.temper }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Temper
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  prism:
+    if: ${{ inputs.prism }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Prism
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  vane:
+    if: ${{ inputs.vane }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Vane
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  chantry:
+    if: ${{ inputs.chantry }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Chantry
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  reckoner:
+    if: ${{ inputs.reckoner }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Reckoner
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  nimbus:
+    if: ${{ inputs.nimbus }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Nimbus
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+  anvil:
+    if: ${{ inputs.anvil }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Anvil
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}

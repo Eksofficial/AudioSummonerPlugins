@@ -1,0 +1,47 @@
+#pragma once
+
+#include "ChantryProcessor.h"
+#include "SkGameKit.h"
+
+// Chantry's window: the Density axis across the top of the main screen (drag the bead), the lines below it (a bar for each, as long as its delay,
+// coloured by the note it is tuned to), the tuning on the right with the twelve notes lit.
+class ChantryConsole : public sk::con::Console
+{
+public:
+    static constexpr int kW = 900, kH = 720 + sk::con::Console::kPathShift;
+    explicit ChantryConsole (ChantryProcessor& p);
+    void tick() override;
+    void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
+
+private:
+    class Hit; class LineHit;
+    void drawMain (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawMini (juce::Graphics& g, juce::Rectangle<float> r);
+    std::vector<sk::path::Block> pathBlocks() const;
+    void drawNotes (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawJourney (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
+    // page 3 (GAME): the crowd, the menace
+    void drawCrowd (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawVoice (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawTrace (juce::Graphics& g, juce::Rectangle<float> r);
+    sk::game::MeterState meters;
+    std::vector<float> trCrowd, trMenace, trOut;
+    sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
+    std::vector<std::pair<sk::con::Key*, int>> cycles;
+    static juce::Rectangle<float> barsOf (juce::Rectangle<float> r) { return { r.getX() + 44.0f, r.getY() + 96.0f, r.getWidth() - 62.0f, r.getHeight() - 96.0f - 36.0f }; }
+    static juce::Rectangle<float> stripOf (juce::Rectangle<float> r) { return { r.getX() + 22.0f, r.getY() + 44.0f, r.getWidth() - 44.0f, 22.0f }; }
+    int region() const;
+
+    ChantryProcessor& typed;
+    chn::Dsp::View view {};
+    bool haveView = false;
+    sk::con::Screen* mainScreen = nullptr;
+    sk::con::Screen* statusScreen = nullptr;
+    sk::con::Screen* hexScreen = nullptr;
+    sk::con::Screen* noteScreen = nullptr;
+    std::unique_ptr<juce::Component> hit, lineHit;
+    friend class Hit; friend class LineHit;
+};

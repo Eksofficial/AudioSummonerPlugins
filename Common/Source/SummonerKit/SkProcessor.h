@@ -698,6 +698,7 @@ namespace sk
                     ch[c][i] = dd + (wet - dd) * w;
                     pkIn = juce::jmax (pkIn, std::abs (d));
                     pkOut = juce::jmax (pkOut, std::abs (ch[c][i]));
+                    if (k >= 0) meterBlk[(size_t) k] = juce::jmax (meterBlk[(size_t) k], std::abs (ch[c][i]));
                 }
                 if (++dryPos >= dn) dryPos = 0;
 
@@ -729,6 +730,17 @@ namespace sk
                     linkSide->target.publish (linkLvlIn, linkLvlOut, sig);
                 }
 
+            {   // the output meters (one per speaker of the kit's order, 20 dB a second fall), for the windows that draw them
+                const float fall = std::pow (10.0f, -(float) n / (float) currentSr);
+                int mask = 0;
+                for (int c = 0; c < outCh; ++c) if (outInternal[c] >= 0) mask |= 1 << outInternal[c];
+                for (size_t k = 0; k < 8; ++k)
+                {
+                    meterOut[k].store (juce::jmax (meterBlk[k], meterOut[k].load (std::memory_order_relaxed) * fall), std::memory_order_relaxed);
+                    meterBlk[k] = 0.0f;
+                }
+                meterMask.store (mask, std::memory_order_relaxed);
+            }
             if constexpr (SanitizesInput<T>::value) { if (engineNonFinite) { restartPending = true; engineNonFinite = false; } }   // the engine started again from its clean copy at the next block
             if (memLocked) memoryLock.exit();
 
@@ -741,6 +753,13 @@ namespace sk
                     viewValid = true;
                     viewDue = juce::jmax (1, (int) (currentSr / 120.0));
                 }
+        }
+
+        // The output level of each speaker (kit order L R C LFE Ls Rs Lsr Rsr, linear) and a bit mask of the ones this track has.
+        int copyMeters (float* dest8) const
+        {
+            for (size_t k = 0; k < 8; ++k) dest8[k] = meterOut[k].load (std::memory_order_relaxed);
+            return meterMask.load (std::memory_order_relaxed);
         }
 
         bool copyView (View& dest) const
@@ -1407,6 +1426,9 @@ namespace sk
         unsigned int seed = 20240917u;
         bool prepared = false;
         double currentSr = 48000.0;
+        std::array<std::atomic<float>, 8> meterOut {};
+        std::array<float, 8> meterBlk {};
+        std::atomic<int> meterMask { 3 };
 
         std::vector<float> dryDelay;
         int dryPos = 0, latency = 0;

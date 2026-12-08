@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "0.8.2",
+   "0.15.1",
    "current version"
   ],
   [
@@ -208,52 +208,9 @@
    }
   },
   {
-   "title": "Presets",
+   "title": "Presets and version 0.15.1",
    "paras": [
-    "**27 presets** ship with Slumber 0.8.2."
-   ],
-   "bullets": [
-    "Room Hold",
-    "Dream Sequence",
-    "Underworld Bed",
-    "Slow Tape Loop",
-    "Frozen Breath",
-    "Glass Pad",
-    "Radio Memory",
-    "Cave Drone",
-    "Dust",
-    "Long Ghost",
-    "Wide Fog",
-    "Clean Hold",
-    "Forest Floor",
-    "Ship's Hold",
-    "Cold Room Tone",
-    "Distant City",
-    "Rewind Dream",
-    "Haunted Radio",
-    "Glass Cathedral",
-    "Sleeping Machine",
-    "Rain on Tin",
-    "Slow Motion",
-    "Sub Bed",
-    "Underwater",
-    "Comb Hum",
-    "Echo Chamber",
-    "Frozen Choir"
-   ]
-  },
-  {
-   "title": "Good to know",
-   "bullets": [
-    "Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with AS-) with the button in the window; it is checked on your computer, no internet needed.",
-    "It is a plain VST3: no installer, no account. Your DAW may need a rescan after you copy it."
-   ],
-   "note": "Version 0.8.2."
-  },
-  {
-   "title": "Presets and version 0.15.0",
-   "paras": [
-    "**20 presets** ship with Slumber 0.15.0."
+    "**20 presets** ship with Slumber 0.15.1."
    ],
    "bullets": [
     "Empty Warehouse",
@@ -281,7 +238,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Slumber is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 0.15.0."
+    "Slumber is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 0.15.1."
    ]
   }
  ],

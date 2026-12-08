@@ -12,7 +12,7 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 PAID = {  # prices (USD since 2026-11-30, the same numbers as before when they were CAD), from VERSIONS.md "Licensing"
  'Aether':25,'Apothecary':30,'Beastiary':35,'Castbound':20,'Changeling':5,'Conflux':40,'Coven':40,'Exorcist':25,'Farcall':10,
- 'Temper':25,'Prism':25,'Vane':25,'Chantry':25,'Reckoner':25,'GoblinGate':5,'Grindstone':10,'Hollow':40,'Leyline':10,'Lich':40,'Liturgy':20,'Loot':10,'Masonry':35,
+ 'Temper':25,'Anvil':25,'Warden':25,'Vault':25,'Fray':25,'Thud':25,'Nimbus':25,'Prism':25,'Vane':25,'Chantry':25,'Reckoner':25,'GoblinGate':5,'Grindstone':10,'Hollow':40,'Leyline':10,'Lich':40,'Liturgy':20,'Loot':10,'Masonry':35,
  'Masquerade':30,'Matterize':20,'Mimic':5,'Ono':5,'Ouroboros':10,'Pan71':20,'Penrose':5,'Reaver':10,'Revenant':10,
  'Aeolus':10,'Siegecraft':40,'Augur':5,'Canopy':15,'Cataclysm':30,'Atlas':50,'Legion':40,'Portal':20,'Rift':10,'Shroom':10,'Fracture':10,'Dwindling':10,'Sieve':10,'SirLongbody':5,'Slumber':15,'Tongues':5,'Undercroft':5,'Upmix71':15,'Vessel':10,'Leviathan':10}
 SHOW = {'BellOfSilence':'Bell of Silence','SirLongbody':'Sir Longbody','GoblinGate':'Goblin Gate','Ono':'ONO','Upmix71':'Upmix71'}
@@ -132,6 +132,15 @@ def description(name):
     return m.group(1) if m else ''
 
 NEWS = {  # what changed since the manual was written, in the player's words (from VERSIONS.md)
+ 'Anvil': ['A **GAME page** (the third page): **Intensity** (0 to 100) with a **Weapon** (Custom, Pistol, Rifle, Shotgun, Sword, Explosion) pushes every band\'s Attack, Sustain, Drive and Level along a map you can drag. **Busy Mix** shortens the low bands\' tails when hits come fast. Both at 0 is the old sound.'],
+ 'Fray': ['A **GAME page**: **Health** (100 clean to 0 broken, one value for a game) adds drive, tremolo and a level drop; **Hit Reaction** starts a burst of drive when a sudden loud sound arrives, or on FIRE. Both off is the old sound.'],
+ 'Vault': ['A **GAME page**: **Scene A / B**. The main dials are room A, the B dials are room B, and **Morph** walks from one to the other over the Travel Time (a game drives one value). **Door Muffle** darkens the tail while the morph is part-way.'],
+ 'Temper': ['A **GAME page**: **Material** (Wood, Metal, Stone, Flesh, Glass, Cloth) shapes each stream with a bank of resonances, and **Intensity** brings the streams in one after another. Off is the old sound.'],
+ 'Prism': ['A **GAME page**: two place tables with **Between** moving the echoes from one to the other, **Room Size**, and a **Magic Trail** of ringing notes circling the listener. The duck can listen to a band of the input. All off is the old sound.'],
+ 'Vane': ['A **GAME page**: **Occlusion** (a wall over part of the room: the speakers behind it go duller and quieter, with a Leak) and a **Fly-by** (the sound passes you on a straight path, with Doppler). Fly-by is also an Export Kind. HEADPHONES (PREVIEW) folds the room to a stereo pair.'],
+ 'Chantry': ['A **GAME page** with a **Crowd** engine: 1 to 16 voices made from the wet sound (Whispers, Chant, Horde, Swarm) placed round the room, and one **Menace** value that widens, darkens and roughens them. Crowd 0 is the old sound.'],
+ 'Nimbus': ['**Tempo sync** for the Looping Delay and the cloud size, **Freeze On** (Now, Beat or Bar), a surround fold, and a GAME page with **Stability**, **Charge** and **Discharge**.'],
+ 'Reckoner': ['A **MULTIBAND** page: 1, 3 or 4 compressor bands, each with its own Threshold, Ratio, Attack, Release and Gain, and a Solo. 1 Band is the old compressor.'],
  'Aether': ['Keep Formants works: its id clashed with the kit\'s Lock Randomness, so clicking it used to freeze pitch and formant.'],
  'Behemoth': ['The front of the window now follows a dual-band subharmonic design: **Sub** and **Deep** (the two subharmonics), **Drive** and a new **Low-pass** that only touches the added notes.', 'A **Band** choice (Low, Mid, High) sets the range it follows: half, once or twice the Range. Gate, Range, Weight, Octave Up, Grit and Slam are in the gear.', 'Five new presets (Smooth Bass Reinforcement, Kick Support, Growling Bass, Voice of the Deep, Clean Sub Only).'],
  'Changeling': ['Ten more presets for creatures and vocals: Growl Variations, Monster Roars, Creature Snarls, Hiss and Screech, Zombie Moans, Pain Grunts, Efforts and Breaths, Crowd Shouts, Laugh and Giggle, Vocal Chops.'],
@@ -162,6 +171,7 @@ def build(name, new, skip_table=False):
         stats = j['stats']
         for s in stats:
             if 'preset' in s[1] and presets: s[0] = str(len(presets)); s[1] = 'presets, Init included' if 'Init' in s[1] else 'presets'
+            if 'version' in s[1]: s[0] = ver
         stats[3] = last
         secs = j['sections']
         secs[:] = [x for x in secs if not x['title'].startswith('New in')]

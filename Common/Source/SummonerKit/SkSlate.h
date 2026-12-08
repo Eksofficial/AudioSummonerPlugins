@@ -24,6 +24,25 @@ namespace sk::slate
         g.fillEllipse (p.x - radius, p.y - radius, radius * 2.0f, radius * 2.0f);
     }
 
+
+    // A choice key: two options flip, three or more open a drop-down menu under the key (every console plugin).
+    // `keys` is the plugin's list of {key, param} pairs, used to find the key to hang the menu from.
+    template <class P, class V>
+    inline void pickChoice (P& typed, int param, V& keys)
+    {
+        const auto pi = typed.info (param);
+        const int n = pi.numChoices, cur = juce::roundToInt (typed.getParam (param));
+        if (n <= 0) return;
+        if (n <= 2) { typed.setParamFromUi (param, (float) ((cur + 1) % n)); return; }
+        juce::Component* anchor = nullptr;
+        for (auto& k : keys) if (k.second == param) anchor = k.first;
+        juce::PopupMenu m;
+        for (int i = 0; i < n; ++i) m.addItem (i + 1, juce::String (pi.choices[i]), true, i == cur);
+        auto o = juce::PopupMenu::Options().withMaximumNumColumns (n > 24 ? 3 : n > 12 ? 2 : 1);
+        if (anchor != nullptr) o = o.withTargetComponent (anchor);
+        m.showMenuAsync (o, [&typed, param] (int r) { if (r > 0) typed.setParamFromUi (param, (float) (r - 1)); });
+    }
+
     inline juce::Font font (float h) { return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h * 0.92f, juce::Font::bold)); }   // the title's face, everywhere
 
     // four gilt L-brackets with a diamond on each side, like the Rite windows
@@ -284,6 +303,24 @@ namespace sk::slate
         g.setColour (on ? lit.brighter (0.6f) : ink);
         g.setFont (font (fontH * 0.95f).withExtraKerningFactor (0.06f));
         g.drawText (text.toUpperCase(), face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
+    }
+
+    // a key that sits in a CRT: no plastic, just a glowing outline and text with scanlines through it; lit it fills with the screen's colour and the text goes dark
+    inline void screenKey (juce::Graphics& g, juce::Rectangle<float> b, const juce::String& text, float fontH, bool on, bool over, bool down, juce::Colour c, juce::Colour screenCol)
+    {
+        const auto f = b.reduced (1.0f).withTrimmedTop (down ? 1.0f : 0.0f);
+        g.setColour (c.withAlpha (on ? 0.85f : (over ? 0.28f : 0.10f))); g.fillRoundedRectangle (f, 3.0f);
+        g.setColour (c.withAlpha (on ? 1.0f : (over ? 0.9f : 0.6f))); g.drawRoundedRectangle (f.reduced (0.5f), 3.0f, 1.0f);
+        const auto tb = f.reduced (2.0f, 0.0f);
+        g.setFont (font (fontH * 0.95f).withExtraKerningFactor (0.08f));
+        if (! on)
+        {   // the glow: faint copies a pixel either side
+            g.setColour (c.withAlpha (0.22f));
+            for (auto d : { juce::Point<float> (1.4f, 0), { -1.4f, 0 }, { 0, 1.2f }, { 0, -1.2f } }) g.drawText (text.toUpperCase(), tb.translated (d.x, d.y), juce::Justification::centred, true);
+        }
+        g.setColour (on ? screenCol.darker (0.4f) : c.brighter (0.35f)); g.drawText (text.toUpperCase(), tb, juce::Justification::centred, true);
+        g.setColour (juce::Colours::black.withAlpha (0.30f));                                  // the scanlines
+        for (float y = f.getY() + 1.0f; y < f.getBottom(); y += 2.0f) g.fillRect (f.getX(), y, f.getWidth(), 1.0f);
     }
 
     // the family's dial (the Rite plugins'): a thin track with seven ticks round it, a glowing ember arc to the value with a bead at its tip, the value in the

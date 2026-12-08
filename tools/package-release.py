@@ -8,14 +8,11 @@ moduleinfo.json), and a warning is printed if it differs from plugins/*/<Name>/V
 website/out/<Name>/ (make them with tools/gen-manual-json.py and website/build.mjs). --all also writes
 AudioSummoner-All.zip with every plugin zip found in the output folder (so run it last, or again after more groups).
 --bundles writes one Bundle-<Name>-Windows.zip per themed bundle (the plugin zips inside; a plugin with no zip yet is
-left out and reported), for the Payhip bundle products. Keep BUNDLES in step with SkLicense.h and VERSIONS.md.
+left out and reported), for the bundle download. Keep BUNDLES in step with SkLicense.h and VERSIONS.md.
 """
 BUNDLES = {
- 'Voice': ['Aether', 'Exorcist', 'Masquerade', 'Leyline', 'Changeling'],
- 'Space': ['Hollow', 'Masonry', 'Pan71', 'Farcall', 'Revenant'],
- 'Creatures': ['Beastiary', 'Lich', 'Reaver'],
- 'SoundDesign': ['Temper', 'Grindstone', 'Slumber', 'Vessel', 'Sieve', 'Conflux'],
- 'GameAudioExtras': ['Coven', 'Castbound', 'Liturgy', 'Loot', 'GoblinGate', 'Mimic', 'SirLongbody'],
+ 'Console': ['Temper', 'Prism', 'Vane', 'Chantry', 'Reckoner', 'Nimbus', 'Anvil'],
+ 'Console2': ['Warden', 'Vault', 'Fray', 'Thud'],
 }
 import os, sys, re, json, glob, zipfile
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

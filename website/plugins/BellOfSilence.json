@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.2.0",
+   "1.6.1",
    "current version"
   ],
   [
@@ -112,30 +112,6 @@
    }
   },
   {
-   "title": "Presets",
-   "paras": [
-    "**16 presets** ship with Bell of Silence 1.2.0."
-   ],
-   "bullets": [
-    "Bell of Silence",
-    "Soft Footfalls",
-    "Thief in the Hall",
-    "Chain and Cloth",
-    "Armour Hushed",
-    "Held Breath",
-    "The Bell Is Rung",
-    "A Slow Hush",
-    "Gone Dead",
-    "Felt and Wool",
-    "Sleeping Cathedral",
-    "Midnight Sneak",
-    "Silent Rooftops",
-    "Monastery Vow",
-    "Snowfall",
-    "Struck Dumb"
-   ]
-  },
-  {
    "title": "Good to know",
    "bullets": [
     "It is free: no key needed.",
@@ -144,9 +120,9 @@
    "note": "Version 1.2.0."
   },
   {
-   "title": "Presets and version 1.6.0",
+   "title": "Presets and version 1.6.1",
    "paras": [
-    "**16 presets** ship with Bell of Silence 1.6.0."
+    "**16 presets** ship with Bell of Silence 1.6.1."
    ],
    "bullets": [
     "Bell of Silence",
@@ -170,7 +146,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Bell of Silence is free: no key is needed. Version 1.6.0."
+    "Bell of Silence is free: no key is needed. Version 1.6.1."
    ]
   }
  ],

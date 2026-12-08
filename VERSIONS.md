@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
-| Upmix71 | 1.11.1 | Castbound | 1.16.10 |
+| Upmix71 | 2.2.0 | Castbound | 1.16.10 |
 | Matterize | 1.10.1 | Leviathan | 1.14.0 |
 | Warband | 1.12.1 | Loot | 2.5.3 |
 | Beastiary | 1.19.0 | Lich | 1.23.10 |
@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | SirLongbody | 1.10.3 |
 | Legion | 3.8.0 | Corruption | 1.12.0 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.14.10 | Ono | 1.10.3 |
+| Liturgy | 1.16.0 | Ono | 1.10.3 |
 | Harbinger | 1.21.0 | Grindstone | 1.12.0 |
 | | | Tongues | 1.11.3 |
 | | | Ouroboros | 1.13.0 |
@@ -55,22 +55,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Quarrel | 1.12.3 |
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
-| | | Conflux | 1.20.0 |
-| | | Vessel | 1.28.0 |
+| | | Conflux | 1.21.0 |
+| | | Vessel | 2.2.0 |
 | | | Exorcist | 1.7.12 |
 | | | Herald | 1.5.12 |
 | | | Coven | 1.8.12 |
 | | | Masquerade | 1.11.12 |
-| | | Aether | 1.10.4 |
+| | | Aether | 1.12.0 |
 | | | Reaver | 1.11.12 |
 | | | Revenant | 1.9.3 |
 | | | Slumber | 0.14.12 |
 | | | Canopy | 1.13.0 |
-| | | Leyline | 1.4.3 |
+| | | Leyline | 1.6.0 |
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.11.1 |
+| | | Temper | 2.12.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -78,22 +78,26 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Dwindling | 1.7.12 |
 | | | Shellshock | 1.1.12 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.11 |
+| | | Puppeteer | 1.7.12 |
 | | |  |  |
 | | | Atlas | 1.11.2 |
-| | | Cataclysm | 2.0.0 |
-| | | Orbit | 1.1.12 |
+| | | Cataclysm | 2.2.0 |
+| | | Orbit | 1.1.13 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.0.0 |
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
-| | | Delve | 1.1.1 |
-| | | Prism | 2.9.1 |
-| | | Vane | 1.5.1 |
-| | | Chantry | 1.8.1 |
-| | | Reckoner | 1.7.1 |
-| | | Nimbus | 1.2.1 |
-| | | Anvil | 1.0.2 |
+| | | Delve | 1.1.2 |
+| | | Prism | 2.10.0 |
+| | | Vane | 1.6.0 |
+| | | Chantry | 1.9.0 |
+| | | Reckoner | 1.11.0 |
+| | | Nimbus | 1.3.0 |
+| | | Anvil | 1.1.0 |
+| | | Warden | 1.0.0 |
+| | | Fray | 1.0.0 |
+| | | Vault | 1.0.0 |
+| | | Thud | 1.0.0 |
 | | | Throng | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
@@ -102,7 +106,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Apothecary | 1.6.1 | | |
 | Masonry | 1.16.1 | | |
 | Hollow | 1.15.1 | | |
-| Pan71 | 1.10.0 | Sieve | 1.10.3 |
+| Pan71 | 1.10.0 | Sieve | 1.12.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.4.2 | | |
 
@@ -117,6 +121,97 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Window:** a choir loft seen from the front (the people stand where the engine put them, blue for a harmony with its interval, a glow with their level; the de-esser and plosive softener show how far they are turned down); seven dials, STYLE and HARMONY buttons, Space, Seed and Output in the gear. 12 presets.
 - Tests (synthetic fake speech only): no NaN or overshoot in every style, harmony, space and layout; group 0 is the voice at the reported latency (correlation 0.996); octaves put +33 dB at the octave below, fifths +40 dB at the fifth; the s falls 5 dB and the p 3 dB with De-ess; spread 100 on 5.1 puts the rears about level with the fronts; CPU 2.5 % of real time at 16 people in 7.1. None of this shows how it sounds on a real voice.
 
+### Temper 2.15.3 (2026-12-08)
+
+GAME page: the lower panels end 26 px higher, so they no longer overlap the footer credit (the stream strip, Material and Comes In dials and the meters were re-fitted). Drawn on Linux; not built for a DAW.
+
+
+### Path strip cleanup: Prism 2.14.2, Temper 2.15.2, Vault 1.3.2, Fray 1.3.2, Vane 1.10.2, Chantry 1.12.2, Nimbus 1.7.2, Anvil 1.4.2, Reckoner 1.13.2 (2026-12-08; Thud 1.0.0 unchanged)
+
+The in-page navigation keys (EXTRAS >, GAME >, < EXTRAS, EXPORT >, MULTIBAND >) are gone: the strip blocks, the MAIN / EXTRAS keys and the title-screen third key are the only navigation, and the freed space is used by taller screens and panels. The shared graph on EXTRAS and GAME is the graph only (no text status copy); Prism's shows lanes without the second placement view; Vane's EXPORT page shows the speaker cutoffs, its other pages the room only; Reckoner's third page reads B BANDS in the strip and its shared graph is the multiband view. Temper's MAIN status screen lists the streams live. Kit: `PathSetup::thirdLegend / thirdLetters / pageDraw / noGraph`. Windows drawn on Linux in both skins, no layout faults; not built for a DAW.
+
+### Path strip audit: Prism 2.14.1, Temper 2.15.1, Vault 1.3.1, Fray 1.3.1, Vane 1.10.1, Chantry 1.12.1, Nimbus 1.7.1, Anvil 1.4.1, Reckoner 1.13.1 (2026-12-08; Thud 1.0.0 unchanged, not released)
+
+Vane's GAME key (and the strip's highlight and click-through) now open the GAME page, not EXPORT (kit `pathBits`, `gamePage()`). Every block's page tags now match where its controls are (Anvil SPLIT, Nimbus BUFFER, Reckoner FILTER, Vane FILTER, Vault ROOM, Prism GROOVE gained EXTRAS; Thud THUMP lost GAME); Vane has an EXPORT block; block values shortened so none clip; ROOM on Temper is off on a stereo track; compact graphs on Anvil and Nimbus scale at 112 px; help text says 'main page' / 'extras page'. Windows drawn on Linux in both skins, no layout faults; not built for a DAW.
+
+### Path strip: Vane 1.10.0, Chantry 1.12.0, Nimbus 1.7.0, Anvil 1.4.0, Reckoner 1.13.0 (2026-12-08; syntax-checked only, windows not drawn; not built for a DAW)
+- Vane 1.10.0: the path strip (filter, room, orbit, speakers, follow, wall, fly-by, mix) above every page; the status, room and hex grow to fill MAIN and the status and room are the shared graph on EXTRAS, EXPORT and GAME. Chantry 1.12.0: lines, mod, tune, space, place, crowd, menace, wet, mix; the density axis with the line bars and the status are the shared graph. Nimbus 1.7.0: buffer, cloud, pitch, motion, follow, room, reverb, charge, mix; the buffer picture and the status. Anvil 1.4.0: split, shape, follow, sat, stereo, intensity, busy, mix; the band scope. Reckoner 1.13.0: filter, EQ, comp, bands, carve, channels, gale, fix, out; the spectrum with the EQ curve (the compressor curve stays on MAIN). Sound and parameters unchanged.
+
+### Path strip: Temper 2.15.0, Vault 1.3.0, Fray 1.3.0 (2026-12-08; syntax-checked only, window not drawn; not built for a DAW)
+- A path strip of signal-path blocks (value lines, dim when off, M / E / G page letters, click opens the page) sits above all three pages, and the main page's top graph is shown small under it on EXTRAS and GAME (Temper: the split spectrum; Vault: the decay map and the sixteen lines; Fray: the curves and the tremolo). On MAIN the top graph grows to fill the room. Temper drops the share-of-stream bars on EXTRAS (the shared spectrum shows them) and gives the room to the Analysis panel and a row of stream outputs. No sound or parameter changed.
+
+### Prism 2.14.0: a signal path strip above every page (2026-12-08)
+
+A strip of blocks (name, two values, on / off, page tags M / E / G) sits above every page; click a block to open the page its controls are on. MAIN's graph is stretched to fill the room; EXTRAS and GAME show the same graph small under the strip, with the echo dots. The blocks are a table (`pathBlocks()`), page masks in `SkPathStrip.h`; the kit helper `Console::pathStrip` does the same for the other consoles.
+
+- Above all three pages: a path strip (IN, LINES, MODE, ECHO FX, DUCK, GROOVE, ROOM, TABLES, TRAIL, MIX; each block shows its value, is dim when off, carries M / E / G for the page its controls are on, and is outlined when that is the page you are on; click a block to open its page) and the echo graph, so a dial on EXTRAS or GAME is watched on the same graph. The page content starts 248 px lower (window 900 x 872). MAIN still has its own big graph below, so it shows twice there: a first try, to be judged. Opt-in and for Prism only; no sound change.
+
+### Page 3 key in the title screen: Temper 2.14.0, Prism 2.13.0, Vane 1.9.0, Chantry 1.11.0, Reckoner 1.12.0, Nimbus 1.6.0, Anvil 1.3.0, Fray 1.2.0, Vault 1.2.0, Thud 1.0.0 (2026-12-07; windows drawn on Linux, no layout faults; not built for a DAW)
+
+- A small GAME key drawn as part of the CRT (a glowing outline and text with scanlines, `sk::slate::screenKey`; BANDS on Reckoner, whose third page is the multiband) sits in the title screen, top right, so the third page opens in one click from any page; the GAME > key on the extras page stays. Kit: `Console::thirdPageKey (text, tip)` (`SkConsole.h`; opt-in, other kit plugins show nothing); Prism and Temper have their own copy. Warden has no third page. No sound change.
+
+### Thud 1.0.0 (2026-12-07; group `console2`, paid 25 USD, licence product 64; engine tested offline on synthetic sound (`tests/t_thd.cpp`, 39 checks, plus every preset); the window compiled with JUCE 8.0.6 and drawn on Linux (all three pages), no layout faults; not built for a DAW, not heard; every setting is a first guess)
+- Thud has the path strip (kit `Console::pathStrip`, `SkPathStrip.h`) above all three pages: the detector and thump graphs are shared, MAIN stretches to fill, GAME drops its duplicate graphs.
+
+- A low-end designer (`docs/THUD.md`). A detector (fast over slow band envelope, look-ahead, Retrigger) finds each hit and plays a made thump: Pitch, Drop (signed sweep), Attack (soft, for whooshes), Length, Weight macro, Velocity (Soft / Linear / Hard / Fixed), shapes Sine, Triangle, Soft Square, Pulse (width and PWM) and Super Saw (Detune, Spread), always held below Low-End Lock x Pitch (measured: every shape under -45 dB above 4 x Lock) with a 25 Hz high-pass; Click and Air are the only parts above the low end and start off. Modes Hit, Swell (the thump rises with a whoosh) and Swell + Hit. Make Room turns the sound's own lows down while a thump plays (60 Hz measured down 7 dB at 12 dB with a 300 ms thump), Snap to Key, Small Speaker, Humanize with a Seed, Phase Align, Pre-roll, Route (Front, Centre, All Round, LFE Only), LFE Send, Listen, a bass-safe true-peak limiter. Dry passes bit for bit at Mix 0 and Make Room 0. Takes mono through 7.1. 41 presets. GAME page: Distance, Swell, FIRE / FIRE HARD / WHOOSH TEST, a scrolling detector, hit pad, Weight ladder, thump preview, combo trace and 7.1 meters. Summoner Link on. Added to bundle `console2` (207). To do: a build and a key, the site price, then audition on footsteps, doors, punches, a kick and whooshes and tune from notes.
+
+### Vault 1.0.0 (2026-12-07; group `console2`, paid 25 USD, licence product 62; engine tested offline on synthetic sound (`tests/t_vlt.cpp`, 21 checks, plus every preset); the window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard; every setting is a first guess)
+- A reverb of 16 feedback delay lines (Hadamard mix, wobbling reads, four-band decay) (docs: `docs/CONSOLE2.md`). Size (moveable while playing: the tail bends), Decay (measured T60 within 12 % of the dial), Pre-delay, Diffusion, Damping, Bass Decay (the decay is four bands: Decay, Bass Decay and Damping draw it, shown on the screen), Modulation (+ Mod Rate), Early (8 reflections spread round the speakers), Place (distance: quieter dry, fewer reflections, later and duller tail), Width, Mix (both full at the middle), Output. Different from a plain reverb: **Room Seed** (the delay lengths, patterns and reflection times: another number is another room, the same number the same room), **Bloom** (the tail swells in), **Cut Length** (a gated tail), **Freeze** (holds the tail, stops new sound), **Shimmer** (a pitch-shifted copy fed back: octave up, fifth up or octave down), **Duck**, Low Cut and High Cut on the wet only, Wet Only. Takes mono through 7.1: every speaker has its own decorrelated tail (L/R correlation -0.10 on a mono source), width on each pair, the LFE passes dry unless asked. No latency. 23 presets. Summoner Link on. Known: Shimmer is a granular shifter, so a pure tone warbles (a noisy source is smoother); Freeze loses about 4 dB in 6 s (the interpolated reads soften it); not done: a tail render / reverse swell.
+
+### Fray 1.0.0 (2026-12-07; group `console2`, paid 25 USD, licence product 63; engine tested offline on synthetic sound (`tests/t_fry.cpp`, 58 checks); the window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard; every curve and setting is a first guess)
+- Distortion, saturation and tremolo in one chain (docs: `docs/CONSOLE2.md`). 24 drive modes (Tape, Tube, Triode, Pentode, Transformer, two Diodes, Hard and Soft Clip, Sine and Triangle Fold, Half and Full Rectify, Rails, Fuzz, Octave Fuzz, Sine Shaper, Chebyshev 2 and 3, Harmonic Stack, Bit Crush, Sample Reduce, Dead Zone, Staircase), 1 or 3 bands (own mode and drive each, Linkwitz-Riley crossovers), level kept about even, 2x oversampling, Bias, Tone, Mix, Output, Delta Listen. 13 tremolo modes (Sine, Triangle, Square, Saws, Opto, Harmonic, Stutter Gate, Random Steps, Smooth Random, Ducker, Engine, Power Fail), free or synced to the tempo, Shape, Depth, order before or after the drive; Tremolo to Drive and Follow move the drive; Damage (more drive plus random dropouts) and Seed (the same pattern every time). Spread turns the tremolo out of step from speaker to speaker (stereo, and round a 5.1 / 7.1 room). Takes mono through 7.1, no latency, the LFE untouched unless asked. 28 presets (Init and 27). Summoner Link on.
+
+### Warden 1.0.0 (2026-12-07; group `console2`, paid 25 USD, licence product 61; engine tested offline on synthetic sound (`tests/t_wdn.cpp`, 30 checks); the window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard; every setting is a first guess)
+- A gate / expander, a de-esser and a look-ahead true-peak limiter in one chain (docs: `docs/CONSOLE2.md`). Gate: sidechain high-pass and low-pass, threshold with hysteresis and hold, Gate or Expander, a 2 ms look-ahead. De-esser: Split Band, Wide Band or Clicks, Listen, Find the S. Limiter: 3 ms look-ahead, true peak, Auto Release, Clean / Soft / Warm, Link, Input, Safe Export (ceiling at most -1 dB); a report of the highest peak, the most taken off and the loudness. 5 ms latency (reported). Takes mono through 7.1: the limiter links all channels (Link), the gate and de-esser follow the loudest channel and leave the LFE alone unless asked. 14 presets. Summoner Link on. New group `console2` (`Console II`), bundle key `console2` (207) for Warden, Vault and Fray. Not done: a folder batch pass, game loudness targets beyond Safe Export.
+
+
+### Reckoner 1.11.0: a multiband compressor (2026-12-07; engine tested offline on synthetic sound (`tests/t_mb.cpp`, 19 checks, with the older tests); the window compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
+- New MULTIBAND page (a key on the extras page): Compressor Bands 1 / 3 / 4 (`ReckonerMb.h`, Linkwitz-Riley crossovers that add back flat), three crossovers, a Solo, and for every band its own Threshold, Ratio, Attack, Release and Gain with a live "takes off" read-out. The Threshold dial on page 1 moves all the band thresholds together; Knee, Character, Mix, Makeup, Auto and the surround Link still apply. 1 Band is bit for bit the old compressor. Three presets: Multiband Glue, Tame the Lows, De-Harsh Bands. Ratio, Attack and Release on page 1, the sidechain High-pass and Tilt are not used in the multiband modes (each band hears its own band).
+
+
+### Game page (the third page, GAME >) on the consoles: Anvil 1.2.0, Fray 1.1.0, ... (2026-12-07; engines tested offline on synthetic sound, windows drawn on Linux; not built for a DAW, not heard)
+- Every console processor now keeps an output level for each speaker (`copyMeters`, `SkProcessor.h`), and `SkGame.h` draws them as 7.1 meters; each GAME page has them.
+- Anvil 1.2.0 (19 parameters at the end, 6 presets): Intensity (0 to 100) with a Weapon (Custom, Pistol, Rifle, Shotgun, Sword, Explosion): a 4 x 4 map (Attack, Sustain, Drive, Level of each band) that Intensity applies, the Custom cells drag on the window; Busy Mix counts the hits of the last two seconds and shortens the low bands' tails as they come faster. Intensity 0 and Busy 0 are bit for bit the old sound (the 30 old presets compared); `tests/t_game.cpp` 12 checks, `tests/rend.cpp` renders for the comparison.
+- Fray 1.1.0 (13 parameters at the end, 5 presets): Health (100 clean to 0 broken, one value for a game) adds drive, tremolo depth, tremolo speed and a level change on a Glide, and can bring in its own tremolo mode; Hit Reaction starts a burst of drive (and a tremolo flick) when a sudden loud sound arrives or on FIRE, dying away over Hit Time in three curves, harder for louder hits. Both off at Health 100 and Hit Burst 0: the 28 old presets compared bit for bit; `tests/t_game.cpp` 13 checks, `tests/rend.cpp`. No bit crush added.
+- Temper 2.13.0 (17 parameters at the end, 17 presets, 43 in all): Material (Wood, Metal, Stone, Flesh, Glass, Cloth; Amount, Size, Damping, and an amount per stream) shapes each stream with a bank of resonances and a tilt; Intensity (one value for a game) brings the streams in one after another (Comes in per stream, Fade Width). Off at Amount 0 and Comes in 0: the 26 old presets compared bit for bit; `tests/t_game.cpp`, `tests/rend.cpp`. Page 3 (GAME >) has the material curve per stream, the fade-in curves with a playhead, the layer bars and 7.1 meters.
+- Vault 1.1.0 (11 parameters at the end, 5 presets): Scene A / B. The main dials are room A; the B dials on the GAME page are room B (Size, Decay, Pre-delay, Damping, Bass, Early, Diffusion, Place); Morph walks from one to the other over the Travel Time (a game drives one value; a jump does not click), and Door Muffle darkens and lowers the tail while the morph is part-way. Morph 0: the 23 old presets compared bit for bit; `tests/t_game.cpp` 12 checks, `tests/rend.cpp`. Page 3 draws both rooms with a dot you drag, the decay of each band for A, B and now, and the tail curves.
+- Prism 2.12.0 (16 parameters at the end): Place tables: table A is the Line angles, levels and Distance of page 2, table B the B dials on the GAME page, and Between moves the echoes from one to the other (the short way round the circle, smoothed); Room Size scales every line's time (50 leaves it); Magic Trail rings six notes of a scale (Pentatonic, Major, Minor, Whole Tone, Bells; Length, Pitch, Spin) from the highs of the echoes, circling the listener, and FIRE rings it from silence. All off by default: the 39 old presets compared bit for bit (stereo); `tests/t_game.cpp` 17 checks, `tests/rend.cpp`. Page 3 draws both tables and the echoes on the room, the echo map and 7.1 meters.
+- Vane 1.8.0 (12 parameters at the end): Occlusion (a wall over an arc of the room at Wall Side and Wall Width: the speakers it covers go duller, 12 dB an octave down to 625 Hz, and a little quieter, with a Leak of unmuffled sound) and a Fly-by (the sound passes you on a straight path: FIRE, or Position by hand; placed round the speakers, with level, air-dullness and a Doppler delay that follows the distance; Pass Side, Reach, Closest, Time, Doppler). The Export Kind has a third entry, Fly-by: your sound flown past once over its own length, a file for each speaker. Off by default: the 42 old presets compared bit for bit; `tests/t_game.cpp` 17 checks, `tests/rend.cpp`. Page 4 (GAME >) draws the room with the wall and the flight, the wall's response, level and pitch along the pass, what each speaker is doing, and 7.1 meters.
+- **Chantry 1.10.0**: a third GAME page and a Crowd engine: 1 to 16 voices made from the wet sound (Whispers, Chant, Horde, Swarm; Level, Scatter, Detune) placed round the room, and one Menace value that widens the drift, darkens and roughens the voices and makes them tremble. The page shows the crowd ring, one voice's tone and grit, an 8-second trace and 7.1 meters. 2 presets added (40). With Crowd 0 the old 38 presets are bit for bit unchanged. Engine tested offline on synthetic sound (t_game.cpp); window drawn on Linux in both skins; not heard, not built for a DAW.
+
+### Nimbus 1.4.0, Prism 2.11.0, Vane 1.7.0: Nimbus tempo sync, Freeze on the beat and a surround fold; Prism's duck listens to a band of the input; Vane exports an Orbit pass or sweep and previews on headphones (2026-12-07; engines tested offline on synthetic sound: Nimbus `t_tempo`, Prism `t_duck`, Vane `t_pass`, older tests unchanged and the old Nimbus sound bit for bit; Vane's window drawn on Linux, the Nimbus and Prism pages not drawn; not built for a DAW, not heard; surround never run on a real 5.1 / 7.1 track)
+- Nimbus 1.4.0 (4 parameters, 4 presets): Tempo Sync + Sync Note set the Looping Delay time and the cloud size from the host tempo; Freeze On (Now / Beat / Bar) holds the freeze until the next beat or bar; Fold the Room In mixes C, Ls, Rs (and the rears) into the cloud input. Not done: swing, tempo changes inside a freeze.
+- Prism 2.11.0 (2 parameters, 3 presets): Duck Listens To (Input / Lows / Middle / Highs) and Duck Sensitivity: an internal sidechain, a band of the input drives the duck. No external sidechain bus (the kit has none).
+- Vane 1.7.0 (5 parameters): HEADPHONES (PREVIEW) folds the room to a binaural stereo pair (ITD, far-ear shading, rear dulling; not a measured HRTF). EXPORT page: your sound (file or ARM INPUT, up to 10 s) through the filter as a Pass (orbit still) or a Sweep (Turns over the length), 2 / 5.1 / 7.1 files, one mono file per speaker, plus an optional headphone file.
+
+### Console: choice keys with three or more options are drop-down menus; Prism's echo screen is brighter (Temper 2.12.0, Prism 2.10.0, Vane 1.6.0, Chantry 1.9.0, Reckoner 1.10.0, Anvil 1.1.0, Nimbus 1.3.0) (2026-12-07; windows compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; the menus are system windows and were not seen; not built for a DAW)
+- Every choice key (`cycleKey`) in the seven consoles: two options still flip on a click, three or more open a menu under the key with the current one ticked (`sk::slate::pickChoice` in `SkSlate.h`). The preset arrows, the page keys and the skin key are unchanged.
+- Prism: the echo screen draws the echoes, the lane, the now line, the grid and the input smear brighter, and fading echoes keep a floor of brightness (they used to vanish after two or three repeats).
+
+
+### Old bundles removed (2026-12-07; licence rules and tools only; no plugin version changed; NOT built)
+- Gone from `SkLicense.h`, `tools/keygen.py`, `keygen_all.py` and `package-release.py`: the six-pack (200), Voice (201), Space (202), Creatures (203), Sound design (204) and Game Audio Extras (205). Keys of those types no longer unlock anything (sales are on Cloudflare R2 and the site repo now, not Payhip). What stays: single-plugin keys, `console` (206, the seven Console plugins) and `everything` (255). The "Bundles (2026-11-17)" entry below is history only.
+
+
+### The Console group and its bundle (2026-12-07; folders, workflow and licence rules only; no plugin version changed; NOT built)
+- Temper, Prism, Vane, Chantry, Reckoner, Nimbus and Anvil (the seven paid slate consoles, 25 USD each) moved from `plugins/cantrips3/` to `plugins/console/`. Paths in `CMakeLists.txt`, `docs/CANTRIPS.md` and the test recipes follow; everything else finds plugins by glob, so build sets and `Build All` are unchanged. They have their own workflow, `Build Console` (`build-console.yml`), and are out of `Build Cantrips III`.
+- New bundle key `console` (product 206, `bundleConsole` in `SkLicense.h`, `tools/keygen.py`; `keygen_all.py` makes it with the rest): unlocks those seven. Temper stays in `sounddesign` too. `tools/package-release.py --bundles` writes `Bundle-Console-Windows.zip`. Set the price and the Payhip product yourself; no keys were made. Older entries below still show the old paths.
+
+
+### Reckoner 1.9.0: ALL NODES, the Fix layer (it follows the sound), a Timeline, and Dynamic explained (2026-12-03; engine tests pass offline on synthetic sound (`tests/t_fix.cpp`); window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard)
+- **ALL NODES:** a seventh key (ALL) beside the six node keys shows the node dials as one set that moves every node together: Freq (octaves), Gain (dB), Q, Dynamic, Dyn Thresh and a Mode of Add (on top of each node; a node left at 0 dB stays out) or Absolute (every node gets the same Q, Dynamic and threshold; Gain and Freq still add). The curve in the window shows what is heard.
+- **Fix layer:** LEARN in Fix mode now also looks at how the sound changes over time and places up to eight hidden dynamic cuts for bands that stick out only some of the time (steady bumps stay with the six nodes). Each listens to its band, compares how far it sticks out of the whole sound against its own 1.5 s average, and takes off 80% of what is beyond 1 dB, up to its deepest cut. They show as faint teal dips on the spectrum (filled while working), saved with the session and presets, hidden from host automation. Controls in the bottom strip: FIX LAYER on / off, **Fix dynamic** (0 = only the fixed nodes, 100 = the layer follows the sound), LIVE or TIMELINE, REC TIMELINE.
+- **Timeline:** with REC TIMELINE on while the transport plays, the helpers' moves are recorded against the song position (a cell every 1/16 beat, 4096 cells, kept with the session; a new recording replaces it). In TIMELINE mode the recording is played back at the same position; outside it, or with the transport stopped, the layer works live. The recording is of the helpers' gains (their frequency and Q are the learned ones).
+- **Dynamic explained:** the free corner of the node panel says what the chosen node's Dynamic is doing now (static, or how far it cuts or lifts, above which level, and its offset this moment); the status line says STATIC or DYNAMIC; the tooltips of Dynamic and Dyn Thresh say what they do.
+- **Extras page:** the Dynamic Nodes dials and the text box no longer run over the panel's bottom edge (by the numbers; the headless tool drew the main page for the Extras page, so it was not seen).
+- Measured on synthetic sound: a 2 kHz burst every 1.5 s over noise gets one helper at 1975 Hz (Q 4.8, -11.6 dB); the burst drops 5.9 dB and the band between bursts stays within 0.1 dB; Dynamic 50 does about half; the Timeline plays back within 35 dB of the live pass. Not heard on real sound; the onset (1 dB), the 80% and the 1.5 s average are first guesses.
+### Every plugin shows its category in the host list (patch bump each of 24 plugins) (2026-12-03; names only, CMake; no sound, window or parameter changed; NOT built)
+- The host's browser shows `Name - Category`. 24 plugins had no suffix in REAPER's list; they have one now, set in `Common/names.cmake`: Aether - Pitch, Biome - Gen, Cataclysm - Sub, Conflagration - Multi, Delve - Gen, Orbit - Spatial, Puppeteer - Tool, Revenant - Reverb, Slumber - Gen, Hallmark - Dynamics, Leyline - Voice, Anvil - Dynamics, Bell of Silence - Foley, Chantry - Mod, Horizon - Mod, Nimbus - Mod, Prism - Delay, Reach - Voice, Reaver - Foley, Reckoner - EQ, Shellshock - Mod, Starchaser - Gen, Temper - Dynamics, Vane - Filter. The file name and the plugin identity do not change, so projects, presets and automation are unaffected; the host may need a rescan (REAPER: clear the cache and re-scan) to show the new names.
+- Plugins: Aether 1.11.2, Biome 1.0.1, Cataclysm 2.1.1, Conflagration 0.11.1, Delve 1.1.2, Orbit 1.1.13, Puppeteer 1.7.12, Revenant 2.0.1, Slumber 0.15.1, Hallmark 1.5.1, Leyline 1.5.1, Anvil 1.0.3, BellOfSilence 1.6.1, Chantry 1.8.2, Horizon 1.1.1, Nimbus 1.2.2, Prism 2.9.2, Reach 1.2.1, Reaver 2.0.1, Reckoner 1.8.1, Shellshock 2.0.1, Starchaser 1.1.1, Temper 2.11.2, Vane 1.5.2
+
+### Reckoner 1.8.0: one Learn panel, and a Carve that you can hear and see (2026-12-03; engine tests pass offline on synthetic sound; window compiled with JUCE 8.0.6 and drawn on Linux, no layout faults; not built for a DAW, not heard)
+- **Learn:** everything is in the panel at the top right: three tabs (FIX THIS, GIVE TO OTHERS, MATCH A REF), a screen that says what the tab does and which step you are on, one key that follows the steps (LISTEN then APPLY; in Match, SET REFERENCE then STORE, and a second key, MATCH TO IT then APPLY, with the stored reference shown), the Amount dial and UNDO beside it. The Learn controls are gone from the bottom strip (that was where the overlap was: MATCH ran out of the panel and the LEARN caption sat on the dial).
+- **Carve:** 100% now takes up to 18 dB (was 12) and takes it fully once the other track is as loud as this one in the band (was: only when 12 dB louder, so equal levels gave about 4 dB); the default Carve Q is 0.8 (was 1.2; saved sessions keep their own). On the spectrum the other track is a blue line with a faint fill, and each carved band is a red column with the dB taken off; a status screen in the bottom strip says OFF, SENDING ON A, NO SIGNAL ON A, LISTENING or CARVING 4.1 DB AT 2.0 KHZ. Existing sessions with Carve on will duck harder. The numbers are first guesses from a synthetic test (a low-passed noise sender): not heard on real tracks.
 ### Pan71 1.10.0 and DownmixCheck 1.10.0: cinematic 7.1 tools (2026-12-03; engines tested offline on synthetic sound; both windows compiled with JUCE 8.0.6 and drawn on Linux, 0 layout faults (Downmix Check's ACTIVITY view drawn with synthetic data); nothing built for a DAW, not heard)
 - **Why:** the Int 12 cinematic-editing notes (a mix is many mono and stereo pieces each placed on purpose; only close sounds are bright; the LFE is free weight; check what the mix becomes on smaller systems).
 - **Pan71 1.10.0:** five additions, all off by default (a session or preset made before sounds exactly as before; `tests/cinema_test.cpp`). **Hard Output** (Pan, Front, Centre, Sides, Rears, LFE): send the sound to a fixed pair instead of panning; a stereo sound keeps its left and right, a mono one goes to both at -3 dB; LFE sends only the low end, at full level. **Close Brightness** with **Close Distance** (0.5 to 30 m, default 3): all the highs up to that distance, then the cutoff falls as (closeM / distance)^(1.5 x amount); it works with Air Absorption (the lower cutoff wins). **Rear Darkness**: a low-pass on the four surround outputs, the sides to 20 kHz x 10^(-0.5 x amount), the rears to 20 kHz x 10^(-amount). **Keep L/R** (stereo input): behind you (|angle| above 90) the left input stays on your left; off, the image turns with the source as before. **Seven cinematic fly-bys** appended to the factory list (Arrow Pass both ways, Whoosh Across Screen both ways, Camera Accent Front to Rear on each side, Off-Screen Pass Behind You). The new controls are in the DISTANCE / OUTPUT callout (the old DISTANCE SETUP button). Factory presets set every new control (so a preset resets them); user presets keep them. Tests: cinema_test (defaults identical to before, 0 leak outside the chosen pair in every Hard Output mode, the LFE fade does not lift the dying pan gains, Keep L/R, Close Brightness 1.40 to 0.27 at 30 m and unchanged inside 3 m, Rear Darkness monotonic with rears darker than sides and the fronts untouched, no click when switched on in play), flyby_test (all 20 pass), pan_test (unchanged, passes).
@@ -124,6 +219,46 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Summoner Link rings on the console dials: Temper 2.11.1, Prism 2.9.1, Vane 1.5.1, Chantry 1.8.1, Reckoner 1.7.1, Nimbus 1.2.1, Anvil 1.0.2 (2026-12-02)
 - A dial that Puppeteer is moving now shows a mint arc round it from its setting to where Puppeteer takes it, with a dot at the end (the same idea as the kit knobs and sliders, `sk::ui::drawLinkArc` in `SkUI.h`; the dial itself still shows the setting, not the modulated value). Only on a linked plugin, nothing drawn at 0. Checked on Linux by forcing an offset (Reckoner); the live offset from Puppeteer was not run.
+
+### Surround (5.1 / 7.1) on Aether 1.12.0, Cataclysm 2.2.0, Leyline 1.6.0, Liturgy 1.16.0, Sieve 1.12.0 and Conflux 1.21.0 (2026-12-07; offline tests pass; the six processors compiled with JUCE 8.0.6 and run on a synthetic 5.1 and 7.1 input through `tools/screenshots` `multitest`; the windows drawn on Linux; not built for a DAW, not run on a real surround track, not heard)
+- These engines were stereo only: on a 5.1 or 7.1 track the kit folded every channel to L and R and only the front pair came out, the rest silent. New `sk::PairMulti<Dsp>` (`SkPairMulti.h`, opt-in, one line in the Traits) runs one engine per channel pair in kit order, (L R) (C) (LFE) (Ls Rs) (Lsr Rsr), with the same parameters, transport and events; the window, the meters and the Link signals follow the front pair. Mono and stereo run the front engine alone and are bit for bit what they were (tested against the bare engine). A pair's random choices use its own seed (`PairMulti::seedFor`).
+- **Aether:** the LFE passes through untouched, delayed by the pitch engine's latency (a pitch tracker has nothing to do on a sub channel; pitching a track down leaves the sub where it was). The other pairs each have their own tracker.
+- **Leyline:** its own wrapper (`lyl::Multi`): the front pair's leveler hears every channel except the LFE (a mono centre counts once) and sets one gain, and every other pair, the LFE included, is delayed by the same look-ahead and gets that gain, so the balance of the mix is kept. Per-pair levelling would have pumped the centre and the music apart. With only L and R playing it is the bare engine.
+- **Cataclysm, Liturgy, Sieve, Conflux:** one engine per pair, the LFE too. Liturgy's own 5.1 / 7.1 placement is not used (every pair runs in stereo; its binaural switch still works on a stereo output). A centre or LFE slot is a mono engine: its left output only (Conflux and Liturgy effects that widen a mono signal give one channel there).
+- Tests (`tests/t_multi.cpp` in each, `Common/tests/SkPairMultiCheck.h`): in 1, 2, 6 and 8 channels every pair is bit for bit its own bare engine, unused slots are 0, every sample is finite, over the defaults and six presets. Leyline's own test checks stereo and mono against the bare engine, one gain across the pairs, and the front pair with the rest silent. CPU of 7.1 on this machine, one core, 48 kHz: Aether 3 %, Cataclysm 6 %, Leyline 2 %, Liturgy 26 %, Sieve 5 %, Conflux 15 %. The older tests of each plugin still pass.
+- Not done: a link between the pairs (one analysis shared) for Cataclysm, Sieve and Conflux, so the whole room gets one tonal or low-end decision; Liturgy's surround placement; per-pair meters. Every 7.1 level is a first guess and none has been heard.
+
+### Upmix71 2.2.0: Input Centre, Surrounds and LFE; level knobs read in dB everywhere (2026-12-04; the processor ran offline through `tools/screenshots` `multitest` on a synthetic 5.1 and quad input; the window compiled with JUCE 8.0.6 and was drawn on Linux, no layout faults; not run in a host, not heard)
+- Upmix mode, a 5.1 or quad input: its own centre, surrounds and LFE played at a fixed level, so Center, Side, Rear and LFE could only add. Three new knobs, INPUT CENTRE, IN SURR and IN LFE (0 to 200 %, 100 % = as it is, the dB law), scale the input's own channels: 0 removes them, 200 % is +6 dB. Front L/R already scaled the input's L and R. Stereo and mono inputs, Ambience Bed and Canopy are unchanged, and every old session sounds the same (the new knobs default to 100 %).
+- Every level knob shows its dB alone (`-6.0 dB`, `off`) in every mode; Upmix mode no longer also shows the percentage. Width keeps its percentage.
+- Built for Windows in Build Selected #26 (Vessel 2.2.0 in #24); the manuals, readmes and screenshots on `website/` are refreshed for both. Not heard.
+- Offline check on 5.1 (every channel its own tone): default unchanged; each knob at 0 silences its channel only; at 200 % it is 6.0 dB louder; quad surrounds at 0 silence the side outputs; stereo with the new knobs at 0 is bit for bit the same.
+
+### Upmix71 2.1.0: every preset works in all three modes (2026-12-03; `tests/presets_test.cpp` passes; the window compiled with JUCE 8.0.6 and was drawn on Linux; not run in a host, not heard; the derived values are first guesses)
+- All 31 presets now set the Upmix, Ambience Bed and Canopy values together (`UpmixPresets.h`) and **choosing one no longer switches the mode**: you stay in the mode you are in and the preset's setting for it is used. A preset is designed in one mode (its native values are unchanged, so each sounds as before in its own mode); the other two come from fixed rules: Upmix -> Bed (Side / Rear are the bed's levels, Width its decorrelation), Upmix -> Canopy (Centre and Front as they are, Surround = 1.6 x the mean of Side and Rear, Depth from the rear's share, Decorr from Width, Room = 0.4 x Surround, Bass = LFE / 1.4), and the same backwards from Canopy and Bed (a derived Side or Rear never goes above 130, and the rears take 20 to 80 % of Side + Rear). The level dials of every preset are carried through the dB law as in 2.0.0.
+- Renamed, because the prefixes meant a mode: "Bed: Rain / Forest Wind / Crowd / Cave" are "Rain", "Forest Wind", "Crowd" and "Cave Bed"; the Canopy presets lose "Canopy: " ("Film Score (Canopy)", "Game Ambience (Canopy)" and "Cave (Canopy)" keep a tag because the names already existed). "Edited" in the preset bar now only looks at what the mode you are in shows.
+- Checked offline: every value is in its parameter's range; the Bed and Canopy engines render every preset finite with level behind you wherever the preset has surround (Upmix is processor code: ranges only).
+
+### Upmix71 2.0.0: the dB dial law is always on, in all three modes (2026-12-03; `tests/law_test.cpp` passes; the window compiled with JUCE 8.0.6 and was drawn on Linux in all three modes, no layout faults; the processor, the session conversion and the user-preset conversion were compiled but not run in a host, not heard)
+- The DB DIAL LAW switch of 1.13.0 is gone: the level dials are always on the law (90 % = -1.3 dB, 75 % = -5, 50 % = -14, 25 % = -26, 10 % = -34, the lowest 2 % fade to off; +6 dB at 200 %). It covers Center, Front, Side, Rear and LFE (Upmix and Ambience Bed), Bed Side and Rear Level, and in Canopy mode Front, Centre, Surround, Room and Bass (the other dials are amounts, not levels, and stay as they were). The dials read in dB: the percentage and the dB in Upmix mode, the dB alone in the compact Bed and Canopy cells.
+- **Old sounds are kept, the dial positions move.** A session saved before 2.0.0 (no `dialLaw` marker) is converted when it loads: each level dial goes to the position that gives the same gain (within 0.2 dB), e.g. an old Center of 40 % becomes 66 %. A 1.13.0 session whose switch was on is left as it is. The factory presets are the same sounds on their new dial positions (the tables stay in the old linear percentages; `dialPos` converts). Your own presets (MY PRESETS) are converted once in the same way; the originals are copied to a `before-dial-law` folder next to them. New dial defaults (Bed Side / Rear Level) are the converted ones.
+- **Host automation is not converted:** a lane written for one of these dials in a saved project moves the dial across the new curve, so it sounds different. MAJOR for that reason.
+
+### Upmix71 1.13.0: meters on 0 to -40 dB, dB readouts, and an opt-in dB dial law (2026-12-03; the law's test `tests/law_test.cpp` passes; the window compiled with JUCE 8.0.6 and was drawn on Linux, no layout faults; the processor change was compiled but not run through a host, not heard)
+- The speaker rings now cover 0 to -40 dB (they covered 0 to -60 dB, so a 6 dB cut moved a ring a tenth of its arc); the peak fall (about 22 dB a second) is unchanged.
+- The Center, Front, Side, Rear and LFE dials show their level in dB under the percentage in Upmix mode ("50 %  -6.0 dB").
+- **DB DIAL LAW** (new switch, `law`, off by default: off is exactly the old sound, tested as the identity): the level dials spread over the decibels instead of being the gain itself: 90 % = -1.3 dB, 75 % = -5, 50 % = -14, 25 % = -26, 10 % = -34, the lowest 2 % fade to off; above 100 % +6 dB at 200 % as before. Applies to Center, Front, Side, Rear and LFE in Upmix mode and to Front, Center and LFE in Ambience Bed (Width, the Bed and Canopy dials are unchanged). The curve is a first guess.
+
+### Vessel 2.2.0: surround (2026-12-03; engine test `tests/t_multi.cpp` passes and the older tests still do; the window compiled with JUCE 8.0.6 and was drawn on Linux; not built for a DAW, not run on a real 5.1 or 7.1 track, not heard)
+- Vessel's engine was stereo only: on a 5.1 or 7.1 track the kit folded every channel to left and right and Vessel wrote only the front pair, so the other channels were silent. `vsl::Multi` (in `VesselDsp.h`) now runs one engine per channel pair in kit order, (L R) (C) (LFE) (Ls Rs) (Lsr Rsr). Each pair has its own analysis and its own liquid; the same parameters and the same pour / scoop / stir events reach every pair. The window, the meters and Hear Change's level show the front pair. Stereo and mono run the front engine alone and are bit for bit what they were (checked); the extra pairs cost about 8 % of a core at 7.1 on this machine (test noise, 48 kHz).
+- Not done: a link between the pairs (one analysis shared, so the whole room gets the same tonal change); per-pair limiter meters.
+
+### Upmix71 1.12.0: a Canopy mode (2026-12-03; the engine is the Canopy plugin's and its tests pass; the window compiled with JUCE 8.0.6 and was drawn on Linux, no layout faults; the new processor path was compiled but not run through a host, not built for a DAW, not heard)
+- The Mode switch has a third option, **Canopy**: the Canopy plugin's upmixer (`CanopyDsp.h`, included from `plugins/alternative/Canopy/Source`) in place of the Upmix and Ambience Bed engines. It judges four bands apart (centre, ambience behind you, Punch keeps hits in front), has a Room (8-line reverb), Depth, Decorrelation, Rear Darkness and an LFE with Bass. Knobs: Front, Centre, Surround, Depth, Decorr, Rear Dark, Room, Size, Decay, Punch, Bass; Ceiling, Master, Source (Auto / Stereo / Quad / 5.1: a 5.1 input counts as quad, its surrounds are the rears), Mono Source, the headphone preview and solos are shared. 12 presets, "Canopy: Film Score" and the rest of Canopy's table (index 19 to 30; Upmix and Bed presets keep their numbers).
+- New parameters `cny_*` (14, appended; old sessions open in Upmix mode as before). Movement, Take From Front, Surround Low-cut and Bass Crossover have no knob in this window yet (they keep Canopy's defaults and can be automated). The mode change fades out, switches and fades in like the bed's. The Canopy plugin itself is unchanged and stays for now.
+
+### Vessel 2.1.1: the liquid shows what it does to the sound (2026-12-03; display only, the engine and every preset sound the same; window drawn on Linux with a synthetic view, not seen with real audio, not heard)
+- The surface was already the EQ (`cv = (h - 0.5) x 2.2`), but it only read as a flat fill. Now: a dashed 0 dB line at the level surface, liquid standing above it is a brighter band (gain added) and a faint cavity below it is gain taken out; dividers at the two crossovers with each zone's gain in dB along the foot; a lid that presses down from the top as the zones are turned down (the squash); foam dots on the surface where a band stands above what it is compared with (the live spectrum) and a ring on the hottest one. Only the plate's `VesselMap::paint` changed.
 
 ### 2026-12-02 (third batch): retirements, Vessel, Reckoner, Reaver, Liturgy, Lich and the rest (engines tested offline, windows drawn on Linux; not heard)
 - **Retired** (to `retired/`, out of CMake, every workflow and Build All): Plate, Quarrel (the shared `SkRiteExport.h` stays), Rift, Tumbler, Undercroft, Conjure (the instrument layer stays in the kit), Loudmark (Hallmark, Apothecary and Downmix Check cover it: it had no meter or match they lack), Portal (no clear use: Atlas and Farcall do its job), and Shroom (folded into Vessel). `tools/changed-plugins.py` and `tools/package-release.py` no longer name them; `build-instruments.yml` and `build-batch3.yml` are gone (no plugins left in them).
@@ -2722,3 +2857,6 @@ Found by a sanitizer fuzz of every cantrip (engine, state and editor) and a read
 Every plugin starts at:
 
 - **1.0.0** (2026-10-27): first versioned build, Windows. Not yet auditioned in a DAW.
+- Nimbus 1.5.0: a third GAME page, with Stability (the grains arrive evenly and thicker: a cloud becomes a steady bed), Charge (fills while there is sound, leaks when quiet; Charge Time, Discharge size, Auto) and a Discharge burst by FIRE or a game (a burst of grains thrown wide in pitch and place). The page shows the charge ring with sparks and a shock ring, the grains arriving, an 8-second trace and 7.1 meters. 3 presets added (46). With Charge Time 0 and Stability 0 the old 43 presets are bit for bit unchanged (`tests/t_game.cpp`, 9 checks, older tests pass). Not done: a seamless loop render of the bed. Window drawn on Linux in both skins; not heard, not built for a DAW.
+- Warden 1.0.1 (15 presets added, 32) and Vault 1.1.1 (4 presets added, 32): the preset pass. Every console plugin now has 30 or more presets (Temper 43, Prism 39, Vane 42, Chantry 40, Reckoner 34, Nimbus 46, Anvil 36, Warden 32, Fray 33, Vault 32; four are over 40 because the older ones were kept so saved sessions still load). All presets of every plugin (except Reckoner, which has no render test) render finite on a synthetic sound; the new ones are first guesses, not heard.
+- Reckoner 1.11.1: fixes the MSVC build error C2398 in `ReckonerEditor.cpp` (the multiband band panels built a `Rectangle<float>` from a non-constant int; now floats). No sound or look change. Every console editor was syntax-checked with `-Werror=narrowing` and none has the same fault.
