@@ -8,6 +8,7 @@
 #include "SkUI.h"
 #include "SkHelp.h"
 #include "SkSlate.h"
+#include "SkPathStrip.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -470,6 +471,90 @@ namespace sk::con
             repaint();
         }
         int getPage() const { return page; }
+
+        // ---- the path strip (opt-in; call it last in the constructor). A strip of blocks sits above every page; on EXTRAS and GAME the main page's top screen is
+        // shown again below it, small, so a dial there is watched on the graph it changes; on MAIN that screen grows by the room the shared graph takes. The page
+        // content moves down: add kPathShift to the window's height (the editor's kH) before the editor is made.
+        static constexpr int kPathStrip = 88, kPathGraph = 126, kPathShift = kPathStrip + kPathGraph;
+        struct PathSetup
+        {
+            std::function<std::vector<sk::path::Block>()> blocks;                                  // the blocks, from the plugin's parameters (kept in a table, one line a block)
+            std::function<void (juce::Graphics&, juce::Rectangle<float>)> topDraw;                  // draws what the main page's top screen shows (used small on the other pages)
+            int splitY = 0;                                                                         // main page: things at or below this y move down by the graph's room
+            std::vector<juce::Component*> stretch;                                                  // the main page's top screens that grow by that room
+            std::function<float()> inLevel;                                                         // 0..1, for the IN block (may be empty)
+        };
+        void pathStrip (PathSetup s)
+        {
+            pathSetup = std::move (s);
+            const int E = kPathGraph;
+            auto isStretch = [this] (juce::Component* c) { return std::find (pathSetup.stretch.begin(), pathSetup.stretch.end(), c) != pathSetup.stretch.end(); };
+            for (auto& e : pageOf)
+            {
+                auto b = e.c->getBounds();
+                if (e.page == 0)
+                {
+                    if (isStretch (e.c)) b.setHeight (b.getHeight() + E);
+                    else if (b.getY() >= pathSetup.splitY) b = b.translated (0, E);
+                    b = b.translated (0, kPathStrip);
+                }
+                else b = b.translated (0, kPathShift);
+                e.c->setBounds (b);
+            }
+            for (auto& p : panels)
+            {
+                if (p.page == -1) continue;
+                if (p.page == 0)
+                {
+                    if (p.r.getY() >= (float) pathSetup.splitY) p.r.translate (0.0f, (float) E);
+                    else if (p.r.getY() >= 64.0f && p.r.getBottom() >= (float) pathSetup.splitY - 1.0f) p.r.setHeight (p.r.getHeight() + (float) E);
+                    p.r.translate (0.0f, (float) kPathStrip);
+                }
+                else p.r.translate (0.0f, (float) kPathShift);
+            }
+            for (auto& c : caps)
+            {
+                if (c.page == -1) continue;
+                if (c.page == 0) c.r.translate (0.0f, (float) (kPathStrip + (c.r.getY() >= (float) pathSetup.splitY ? E : 0)));
+                else c.r.translate (0.0f, (float) kPathShift);
+            }
+            panels.push_back ({ { 20, 62, 860, 82 }, false, -1 });
+            panels.push_back ({ { 20, 150, 860, (float) kPathGraph }, false, 1 });
+            panels.push_back ({ { 20, 150, 860, (float) kPathGraph }, false, 2 });
+            // the strip (every page) and the shared graph (EXTRAS and GAME)
+            auto strip = std::make_unique<Screen>();
+            strip->draw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
+            {
+                sk::path::Colours c;
+                c.text = kText; c.dim = kTextDim; c.accent = dark ? sk::slate::emberHi : kLit; c.here = kText;
+                c.page[0] = juce::Colour (0xff9fe0b4); c.page[1] = juce::Colour (0xffffc46b); c.page[2] = juce::Colour (0xffff9bb8);
+                sk::path::draw (g, r, pathSetup.blocks ? pathSetup.blocks() : std::vector<sk::path::Block>(), page, pathSetup.inLevel ? pathSetup.inLevel() : 0.0f, c,
+                                mono (9.5f), mono (9.5f, true), mono (8.0f, false), mono (8.0f, true));
+            };
+            strip->setBounds (28, 68, 844, 76); addAndMakeVisible (*strip); screens.push_back (std::move (strip));
+            struct Pick : juce::Component
+            {
+                std::function<void (juce::Point<float>)> on;
+                Pick() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+                void mouseDown (const juce::MouseEvent& e) override { if (on) on (e.position); }
+            };
+            auto* pk = new Pick();
+            pk->on = [this] (juce::Point<float> p)
+            {
+                const auto bl = pathSetup.blocks ? pathSetup.blocks() : std::vector<sk::path::Block>();
+                const int i = sk::path::hit (juce::Rectangle<float> (0, 0, 844, 76), (int) bl.size(), p);
+                if (i >= 0) { const int pg = sk::path::targetPage (bl[(size_t) i], page); if (pg >= 0) setPage (pg); }
+            };
+            pk->setBounds (28, 68, 844, 76); pathPick.reset (pk); addAndMakeVisible (*pathPick);
+            for (int pg = 1; pg <= 2; ++pg)
+            {
+                building = pg;
+                screen ({ 28, 156, 844, kPathGraph - 14 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { if (pathSetup.topDraw) pathSetup.topDraw (g, r); });
+            }
+            building = 0;
+            for (auto* k : { &pageKey1, &pageKey2, &thirdKey }) k->toFront (false);
+            setPage (page);
+        }
         // a key in the title screen that opens page 3 (GAME, or whatever the third page is); call it in the editor's constructor
         void thirdPageKey (const juce::String& text, const juce::String& tip) { thirdKey.text = text; thirdKey.setTooltip (tip); thirdKey.setVisible (true); thirdKey.toFront (false); }
         Key* key (const juce::String& text, juce::Rectangle<int> b, float font, std::function<bool()> on, std::function<void()> click, const juce::String& tip)
@@ -630,5 +715,6 @@ namespace sk::con
         juce::Image panelCache; double panelCacheAt = 0.0; int hauntTick = 0;
         struct PageComp { juce::Component* c; int page; };
         std::vector<PageComp> pageOf; int building = 0, page = 0; bool startPageDone = false;
+        PathSetup pathSetup; std::unique_ptr<juce::Component> pathPick;
     };
 }

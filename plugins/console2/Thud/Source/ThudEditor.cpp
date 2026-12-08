@@ -230,8 +230,8 @@ void ThudConsole::tick()
 ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end designer . tuned thump", kW, kH), typed (p)
 {
     panel ({ 20, 64, 860, 170 });
-    screen ({ 28, 72, 416, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r, false); });
-    screen ({ 456, 72, 416, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPreview (g, r, false); });
+    auto* topA = screen ({ 28, 72, 416, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r, false); });
+    auto* topB = screen ({ 456, 72, 416, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPreview (g, r, false); });
     panel ({ 20, 242, 860, 280 }); panel ({ 20, 530, 860, 112 });
 
     label ("DETECT AND TUNE", { 34, 247, 300, 14 });
@@ -267,16 +267,44 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end desig
     // PAGE 3: GAME
     beginPage (2);
     panel ({ 20, 64, 560, 276 }); panel ({ 588, 64, 292, 276 }); panel ({ 20, 348, 560, 284 }); panel ({ 588, 348, 292, 284 });
-    label ("DETECTOR", { 34, 69, 200, 14 }); label ("HITS", { 602, 69, 200, 14 }); label ("THUMP", { 34, 353, 300, 14 }); label ("OUTPUT", { 602, 353, 200, 14 });
-    screen ({ 28, 88, 544, 144 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r, true); });
-    dial (pDistance, "Distance", { 28, 238, 104, 96 }); dial (pSwell, "Swell", { 136, 238, 104, 96 });
-    key ("FIRE", { 360, 244, 204, 26 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFire); }, "Fire one thump now at Level.");
-    key ("FIRE HARD", { 360, 274, 204, 26 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFireStrong); }, "Fire one at full strength.");
-    key ("WHOOSH TEST", { 360, 304, 204, 26 }, 10.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdWhoosh); }, "Play a built-in rising whoosh through the detector: watch Swell follow it. In Hit mode it also tests the impact at its end.");
+    label ("DISTANCE", { 34, 69, 200, 14 }); label ("HITS", { 602, 69, 200, 14 }); label ("COMBO", { 34, 353, 300, 14 }); label ("OUTPUT", { 602, 353, 200, 14 });
+    dial (pDistance, "Distance", { 60, 130, 140, 140 }); dial (pSwell, "Swell", { 230, 130, 140, 140 });
+    key ("FIRE", { 400, 120, 164, 30 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFire); }, "Fire one thump now at Level.");
+    key ("FIRE HARD", { 400, 170, 164, 30 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFireStrong); }, "Fire one at full strength.");
+    key ("WHOOSH TEST", { 400, 220, 164, 30 }, 10.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdWhoosh); }, "Play a built-in rising whoosh through the detector: watch Swell follow it. In Hit mode it also tests the impact at its end.");
     screen ({ 596, 88, 276, 244 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPad (g, r); });
-    screen ({ 28, 372, 544, 150 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPreview (g, r, true); });
-    screen ({ 28, 528, 544, 98 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCombo (g, r); });
+    screen ({ 28, 372, 544, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCombo (g, r); });
     screen ({ 596, 372, 276, 208 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     key ("< EXTRAS", { 596, 588, 276, 36 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     beginPage (0);
+
+    // ---- the path strip above every page; the detector and the thump preview are the shared graph
+    PathSetup ps;
+    ps.splitY = 235; ps.stretch = { topA, topB };
+    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r.withWidth (r.getWidth() * 0.5f - 4.0f), false); drawPreview (g, r.withTrimmedLeft (r.getWidth() * 0.5f + 4.0f), false); };
+    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
+    ps.blocks = [this] { return pathBlocks(); };
+    pathStrip (std::move (ps));
 }
+
+// one line a block: name, two short values, on / off, the pages its controls are on (the table the path strip reads)
+std::vector<sk::path::Block> ThudConsole::pathBlocks() const
+{
+    using namespace sk::path;
+    auto P = [this] (int i) { return typed.getParam (i); };
+    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+    const int mode = juce::roundToInt (P (pMode)), shape = juce::roundToInt (P (pShape)), route = juce::roundToInt (P (pRoute));
+    return {
+        { "IN", "", "", true, 0, true },
+        { "DETECT", "SENS " + pct (P (pSens)), "RT " + juce::String (juce::roundToInt (P (pRetrig))) + "MS", mode != 1, pageMain | pageExtras },
+        { "THUMP", juce::String (P (pPitch), 0) + " HZ", "DROP " + juce::String (P (pDrop), 0) + " ST", true, pageMain | pageGame },
+        { "SHAPE", juce::String (kShapeNames[juce::jlimit (0, 4, shape)]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), "ATT " + juce::String (juce::roundToInt (P (pAttack))) + "MS", true, pageMain | pageExtras },
+        { "SWELL", juce::String (kModeNames[juce::jlimit (0, 2, mode)]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), P (pSwell) > 0.5f ? pct (P (pSwell)) : juce::String(), mode >= 1, pageMain | pageGame },
+        { "ROOM", P (pRoom) > 0.1f ? juce::String (P (pRoom), 1) + " DB" : juce::String ("OFF"), "", P (pRoom) > 0.1f, pageMain },
+        { "COLOUR", "CLK " + pct (P (pClick)), "AIR " + pct (P (pAir)), P (pClick) > 0.5f || P (pAir) > 0.5f || P (pSmall) > 0.5f, pageExtras },
+        { "ROUTE", juce::String (kRouteNames[juce::jlimit (0, 3, route)]).toUpperCase(), "LFE " + juce::String (P (pLfeSend), 0), true, pageExtras },
+        { "DIST", pct (P (pDistance)), "", P (pDistance) > 0.5f, pageGame },
+        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain },
+    };
+}
+
