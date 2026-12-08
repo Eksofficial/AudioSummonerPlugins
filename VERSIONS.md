@@ -94,6 +94,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reckoner | 1.7.1 |
 | | | Nimbus | 1.2.1 |
 | | | Anvil | 1.0.2 |
+| | | Throng | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.0 | Behemoth | 1.11.0 |
@@ -106,6 +107,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Throng 1.0.0 (new, 2026-12-08, group `cantrips3`, a Rite, free; engine tested offline on synthetic speech (`tests/t_thr.cpp`, 17 checks); window compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
+- **What it is:** any voice, mostly speech, becomes a choir, a chant or a crowd. Up to sixteen people read the voice through a grain pitch shifter of their own (Warband's `sk::Shifter`), each with a timing (a few ms to a few tens of ms, drifting), a tuning that drifts, a size of voice (a pitch step: formants move too), a tone, a breath and a place in the room. **Group** fades people in one after another (0 is the voice alone); **Style**: Choir (tight, vibrato), Chant (looser, no vibrato), Crowd (loose, a murmur of people 60 to 260 ms behind); **Variety** scales how different they are; **Crowd Seed** rolls who they are (same seed, same crowd, bit for bit).
+- **De-ess** (before the copies): a plosive softener on the lows (a jump over their own average), a look-ahead de-esser on the highs above 5.5 kHz, a 60 Hz high-pass.
+- **Harmony:** fixed interval sets (Octaves, Fifths, Major, Minor) given to a share of the people (**Harmony Amount**, the first person never); nothing tracks the voice's pitch, so it works on speech.
+- **Level:** the sum of the people is divided by its own power, and a slow RMS follower matches the group to the voice, so the group does not get louder with its size (synthetic speech: within 2 dB from 1 to 16 people in every style). **Lead Voice** keeps your own voice in the centre.
+- **Space:** Room with Hall, Chapel, Open Air (Warband's 8-line network). **Spread** puts the people along the front of a stereo field, or all round the listener on 5.1 / 7.1 (`SkPlace.h`; the voice is the centre channel of a 5.1 / 7.1 track; the LFE is silent). Latency 64 ms at 48 kHz.
+- **Window:** a choir loft seen from the front (the people stand where the engine put them, blue for a harmony with its interval, a glow with their level; the de-esser and plosive softener show how far they are turned down); seven dials, STYLE and HARMONY buttons, Space, Seed and Output in the gear. 12 presets.
+- Tests (synthetic fake speech only): no NaN or overshoot in every style, harmony, space and layout; group 0 is the voice at the reported latency (correlation 0.996); octaves put +33 dB at the octave below, fifths +40 dB at the fifth; the s falls 5 dB and the p 3 dB with De-ess; spread 100 on 5.1 puts the rears about level with the fronts; CPU 2.5 % of real time at 16 people in 7.1. None of this shows how it sounds on a real voice.
 
 ### Pan71 1.10.0 and DownmixCheck 1.10.0: cinematic 7.1 tools (2026-12-03; engines tested offline on synthetic sound; both windows compiled with JUCE 8.0.6 and drawn on Linux, 0 layout faults (Downmix Check's ACTIVITY view drawn with synthetic data); nothing built for a DAW, not heard)
 - **Why:** the Int 12 cinematic-editing notes (a mix is many mono and stereo pieces each placed on purpose; only close sounds are bright; the LFE is free weight; check what the mix becomes on smaller systems).
