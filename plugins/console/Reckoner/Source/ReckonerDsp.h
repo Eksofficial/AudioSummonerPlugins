@@ -99,6 +99,8 @@ namespace rkn
             // 1.15.0: the nodes as they are NOW (frequency, gain with the dynamic and Gale added, Q), whether a node follows the sound, how much of its gain is in (0..1.5) and how far its peak (or dip) sticks out (dB)
             std::array<float, kNodes> nodeF {}, nodeG {}, nodeQ {}, trkLevel {}, trkExcess {};
             std::array<bool, kNodes> trkOn {};
+            // 1.16.0: Gale: how far the EQ is from the Calm curve toward the Gale curve now (0..1, before the Gale amount), and the level that drives it (dB)
+            float galeMorph = 0.0f, galeLevelDb = -120.0f;
         };
 
         // ---- the shared maths (also for the window)
@@ -265,6 +267,7 @@ namespace rkn
                 v.nodeG[(size_t) k] = (float) ((on ? (double) cur[pG (k)] * trkLvl[k] : (double) cur[pG (k)]) + nodeOff[k]);
                 v.trkLevel[(size_t) k] = on ? (float) trkLvl[k] : 1.0f; v.trkExcess[(size_t) k] = on ? (float) trkExc[k] : 0.0f;
             }
+            v.galeMorph = (float) galeM; v.galeLevelDb = (float) (10.0 * std::log10 (galePw + 1.0e-12) + 3.01);
             v.gr = (float) grS; v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.lufs = (float) meter.momentary(); v.carveLive = linkOn;
         }
 

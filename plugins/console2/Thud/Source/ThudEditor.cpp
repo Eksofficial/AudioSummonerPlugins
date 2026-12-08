@@ -65,14 +65,14 @@ void ThudConsole::drawPreview (juce::Graphics& g, juce::Rectangle<float> r, bool
 {
     using namespace sk::game;
     title (g, r, "THE NEXT THUMP . SHAPE, SWEEP, LENGTH");
-    const auto a = r.reduced (14.0f, 28.0f).withTrimmedBottom (big ? 14.0f : 6.0f);
+    const auto pg = pgeom (r, big);
+    const auto a = pg.a;
     g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
     grid (g, a, 8, 4);
-    const float f0 = haveView ? view.effPitch : typed.getParam (pPitch), len = haveView ? view.effLen : typed.getParam (pLength) * 0.001f;
-    const float drop = haveView ? view.effDrop : typed.getParam (pDrop), att = haveView ? view.effAtt : typed.getParam (pAttack) * 0.001f;
+    const float f0 = pg.f0, len = pg.len, drop = pg.drop, att = pg.att;
     const int shape = juce::roundToInt (typed.getParam (pShape));
     const float pw = typed.getParam (pPWidth) * 0.01f, det = typed.getParam (pDetune), spr = typed.getParam (pSawSpread) * 0.01f;
-    const float dropT = std::max (len / 5.0f, drop < 0.0f ? att * 0.5f : 0.0f), span = std::max (0.12f, att + len * 1.15f);
+    const float dropT = std::max (len / 5.0f, drop < 0.0f ? att * 0.5f : 0.0f), span = pg.span;
     const int W = (int) a.getWidth();
     const float mid = a.getY() + a.getHeight() * 0.40f, amp = a.getHeight() * 0.34f;
     juce::Path wave, env, sweep;
@@ -179,7 +179,7 @@ void ThudConsole::drawWeight (juce::Graphics& g, juce::Rectangle<float> r)
     const float cw = r.getWidth() / 3.0f;
     for (int k = 0; k < 3; ++k)
     {
-        const auto c = juce::Rectangle<float> (r.getX() + cw * (float) k + 8.0f, r.getY() + 20.0f, cw - 16.0f, r.getHeight() - 44.0f);
+        const auto c = weightCol (r, k); (void) cw;
         g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRect (c);
         g.setColour (kTextDim.withAlpha (0.25f)); g.drawVerticalLine ((int) c.getCentreX(), c.getY(), c.getBottom());
         const float v0 = rows[k].f (-1.0f), v1 = rows[k].f (1.0f), lo = juce::jmin (v0, v1), hi = juce::jmax (v0, v1), span = juce::jmax (1.0e-3f, hi - lo);
@@ -218,6 +218,306 @@ void ThudConsole::drawCombo (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (kLit); g.strokePath (p, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved));
 }
 
+
+//==============================================================================
+// DRAGGING THE GRAPHS. Every graph has a transparent Grab over it (a Touch with a hover): the helpers below give the geometry the drawing and the mouse share.
+ThudConsole::PGeom ThudConsole::pgeom (juce::Rectangle<float> r, bool big) const
+{
+    PGeom q;
+    q.a = r.reduced (14.0f, 28.0f).withTrimmedBottom (big ? 14.0f : 6.0f);
+    q.f0 = haveView ? view.effPitch : typed.getParam (pPitch); q.len = haveView ? view.effLen : typed.getParam (pLength) * 0.001f;
+    q.drop = haveView ? view.effDrop : typed.getParam (pDrop); q.att = haveView ? view.effAtt : typed.getParam (pAttack) * 0.001f;
+    q.span = spanLock > 0.0f ? spanLock : std::max (0.12f, q.att + q.len * 1.15f);
+    q.mid = q.a.getY() + q.a.getHeight() * 0.40f; q.amp = q.a.getHeight() * 0.34f;
+    return q;
+}
+float ThudConsole::PGeom::xOf (float t) const { return a.getX() + a.getWidth() * t / span; }
+float ThudConsole::PGeom::tOf (float x) const { return span * (x - a.getX()) / std::max (1.0f, a.getWidth()); }
+float ThudConsole::PGeom::yOfF (float f) const { return a.getBottom() - 6.0f - (a.getHeight() * 0.18f) * juce::jlimit (0.0f, 1.0f, (f - 20.0f) / 180.0f); }
+float ThudConsole::PGeom::fOfY (float y) const { return 20.0f + 180.0f * juce::jlimit (0.0f, 1.0f, (a.getBottom() - 6.0f - y) / (a.getHeight() * 0.18f)); }
+juce::Point<float> ThudConsole::PGeom::handle (int h) const
+{
+    switch (h)
+    {
+        case 0: return { xOf (att + len * 0.2007f), mid - amp * 0.25f };      // Length: where the decay has fallen to a quarter
+        case 1: return { a.getRight() - 10.0f, yOfF (f0) };                     // Pitch: where the sweep settles
+        case 2: return { a.getX() + 8.0f, yOfF (f0 * std::pow (2.0f, drop / 12.0f)) };   // Drop: where the sweep starts
+        default: return { xOf (att), mid - amp };                               // Attack: the top of the ramp
+    }
+}
+juce::Rectangle<float> ThudConsole::weightCol (juce::Rectangle<float> r, int k) const
+{
+    const float cw = r.getWidth() / 3.0f;
+    return { r.getX() + cw * (float) k + 8.0f, r.getY() + 20.0f, cw - 16.0f, r.getHeight() - 44.0f };
+}
+juce::Rectangle<float> ThudConsole::scopeArea (juce::Rectangle<float> r) const { return r.reduced (14.0f, 28.0f).withTrimmedBottom (6.0f); }
+juce::Rectangle<float> ThudConsole::comboArea (juce::Rectangle<float> r) const { return r.reduced (14.0f, 26.0f).withTrimmedBottom (6.0f); }
+
+void ThudConsole::gset (int idx, float v)
+{
+    const auto& pi = typed.info (idx);
+    if (pi.step > 0.0f) v = std::round (v / pi.step) * pi.step;
+    v = juce::jlimit (pi.lo, pi.hi, v);
+    if (auto* prm = typed.state->getParameter (pi.id))
+    {
+        if (openG.insert (idx).second) prm->beginChangeGesture();
+        prm->setValueNotifyingHost (prm->convertTo0to1 (v));
+    }
+}
+void ThudConsole::gend()
+{
+    for (int idx : openG) if (auto* prm = typed.state->getParameter (typed.info (idx).id)) prm->endChangeGesture();
+    openG.clear(); spanLock = 0.0f;
+}
+
+// the weight dial's own values at w (-1 to 1), as drawWeight draws them
+float ThudConsole::weightVal (int k, float w) const
+{
+    if (k == 0) return typed.getParam (pPitch) * std::pow (2.0f, -w);
+    if (k == 1) return typed.getParam (pLength) * std::pow (2.0f, w * 1.2f);
+    return typed.getParam (pDrop) + w * 4.0f;
+}
+
+// which handle is under p (-1: none); cur is the cursor to show
+int ThudConsole::hitTest (int kind, juce::Point<float> p, juce::Rectangle<float> r, juce::MouseCursor::StandardCursorType& cur) const
+{
+    cur = juce::MouseCursor::NormalCursor;
+    switch (kind)
+    {
+        case kScope:
+        {
+            const auto a = scopeArea (r);
+            if (! haveView || view.slowDb < -90.0f) return -1;
+            const float y = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, (view.thrDb + 72.0f) / 72.0f);
+            if (std::abs (p.y - y) < 14.0f && a.expanded (4.0f).contains (p)) { cur = juce::MouseCursor::UpDownResizeCursor; return 0; }
+            return -1;
+        }
+        case kPreview:
+        {
+            const auto q = pgeom (r, false); int best = -1; float bd = 20.0f;
+            for (int h = 0; h < 4; ++h) { const float d = p.getDistanceFrom (q.handle (h)); if (d < bd) { bd = d; best = h; } }
+            if (best >= 0) cur = (best == 1 || best == 2) ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::LeftRightResizeCursor;
+            return best;
+        }
+        case kWeight:
+        {
+            for (int k = 0; k < 3; ++k) if (weightCol (r, k).expanded (6.0f, 0.0f).contains (p)) { cur = juce::MouseCursor::LeftRightResizeCursor; return k; }
+            return -1;
+        }
+        case kPad: cur = juce::MouseCursor::PointingHandCursor; return 0;
+        default:
+        {
+            const auto a = comboArea (r);
+            if (a.expanded (4.0f).contains (p)) { cur = juce::MouseCursor::UpDownResizeCursor; return 0; }
+            return -1;
+        }
+    }
+}
+
+void ThudConsole::grabDown (Grab& gr, juce::Point<float> p)
+{
+    const auto r = gr.getLocalBounds().toFloat().reduced (1.5f);
+    juce::MouseCursor::StandardCursorType cur;
+    gr.handle = hitTest (gr.kind, p, r, cur);
+    if (gr.handle < 0) return;
+    if (gr.kind == kPad) { typed.sendCommand (juce::ModifierKeys::currentModifiers.isShiftDown() ? thd::Dsp::cmdFireHard : thd::Dsp::cmdFire); return; }
+    if (gr.kind == kPreview) spanLock = pgeom (r, false).span;               // the time axis stays put while a handle is held
+    if (gr.kind == kWeight)
+    {
+        gr.y0 = p.y; const float w = (typed.getParam (pWeight) - 50.0f) / 50.0f;
+        gr.v0 = weightVal (gr.handle, w); const float a = weightVal (gr.handle, -1.0f), b = weightVal (gr.handle, 1.0f); gr.span0 = std::max (1.0e-3f, std::abs (b - a));
+    }
+    grabDrag (gr, p);
+}
+
+void ThudConsole::grabDrag (Grab& gr, juce::Point<float> p)
+{
+    if (gr.handle < 0) return;
+    const auto r = gr.getLocalBounds().toFloat().reduced (1.5f);
+    switch (gr.kind)
+    {
+        case kScope:
+        {
+            const auto a = scopeArea (r); if (! haveView) return;
+            const float db = -72.0f + 72.0f * juce::jlimit (0.0f, 1.0f, (a.getBottom() - p.y) / a.getHeight());
+            gset (pSens, (18.0f + view.slowDb - db) / 0.15f);               // the engine's threshold: slow level + 18 dB - 0.15 per Sensitivity %
+            break;
+        }
+        case kPreview:
+        {
+            const auto q = pgeom (r, false);
+            switch (gr.handle)
+            {
+                case 0: { const float eff = std::max (0.02f, (q.tOf (p.x) - q.att) / 0.2007f); gset (pLength, typed.getParam (pLength) * eff / std::max (0.02f, q.len)); break; }
+                case 1: { const float eff = q.fOfY (p.y); gset (pPitch, typed.getParam (pPitch) * eff / std::max (1.0f, q.f0)); break; }
+                case 2: { const float fs = q.fOfY (p.y), effDrop = 12.0f * std::log2 (std::max (1.0f, fs) / std::max (1.0f, q.f0)); gset (pDrop, typed.getParam (pDrop) + (effDrop - q.drop)); break; }
+                default: gset (pAttack, q.tOf (p.x) * 1000.0f); break;
+            }
+            break;
+        }
+        case kWeight:
+        {
+            const auto c = weightCol (r, gr.handle);
+            if (juce::ModifierKeys::currentModifiers.isShiftDown())            // the curve's own base: Pitch, Length or Drop, so the value at this Weight follows the pointer
+            {
+                const float eff = gr.v0 - (p.y - gr.y0) / std::max (1.0f, c.getHeight() - 8.0f) * gr.span0, w = (typed.getParam (pWeight) - 50.0f) / 50.0f;
+                if (gr.handle == 0) gset (pPitch, eff * std::pow (2.0f, w));
+                else if (gr.handle == 1) gset (pLength, eff / std::pow (2.0f, w * 1.2f));
+                else gset (pDrop, eff - 4.0f * w);
+            }
+            else gset (pWeight, 100.0f * (p.x - c.getX()) / std::max (1.0f, c.getWidth()));
+            break;
+        }
+        case kCombo:
+        {
+            const auto a = comboArea (r);
+            gset (pLevel, -24.0f + 30.0f * juce::jlimit (0.0f, 1.0f, (a.getBottom() - p.y) / a.getHeight()));
+            break;
+        }
+        default: break;
+    }
+}
+
+void ThudConsole::grabWheel (Grab& gr, juce::Point<float> p, float dy)
+{
+    const auto r = gr.getLocalBounds().toFloat().reduced (1.5f);
+    juce::MouseCursor::StandardCursorType cur;
+    const int h = hitTest (gr.kind, p, r, cur);
+    auto bump = [this, dy] (int idx, float perUnit) { typed.setParamFromUi (idx, typed.getParam (idx) + dy * perUnit); };
+    auto bumpClamped = [this, dy] (int idx, float perUnit)
+    {
+        const auto& pi = typed.info (idx); float v = typed.getParam (idx) + dy * perUnit;
+        if (pi.step > 0.0f) v = std::round (v / pi.step) * pi.step;
+        typed.setParamFromUi (idx, juce::jlimit (pi.lo, pi.hi, v));
+    };
+    juce::ignoreUnused (bump);
+    switch (gr.kind)
+    {
+        case kScope: bumpClamped (pSens, 30.0f); break;                                         // anywhere on the scope
+        case kPreview:
+            if (h == 0) bumpClamped (pLength, typed.getParam (pLength) * 1.2f);
+            else if (h == 1) bumpClamped (pPitch, 10.0f);
+            else if (h == 2) bumpClamped (pDrop, 8.0f);
+            else if (h == 3) bumpClamped (pAttack, juce::jmax (1.0f, typed.getParam (pAttack)) * 1.2f);
+            break;
+        case kWeight: if (h >= 0) bumpClamped (juce::ModifierKeys::currentModifiers.isShiftDown() ? (h == 0 ? pPitch : (h == 1 ? pLength : pDrop)) : pWeight, juce::ModifierKeys::currentModifiers.isShiftDown() ? (h == 0 ? 8.0f : (h == 1 ? typed.getParam (pLength) * 1.0f : 6.0f)) : 30.0f); break;
+        case kCombo: bumpClamped (pLevel, 10.0f); break;
+        default: break;
+    }
+}
+
+void ThudConsole::grabDouble (Grab& gr, juce::Point<float> p)
+{
+    const auto r = gr.getLocalBounds().toFloat().reduced (1.5f);
+    juce::MouseCursor::StandardCursorType cur;
+    const int h = hitTest (gr.kind, p, r, cur);
+    auto reset = [this] (int idx) { typed.setParamFromUi (idx, typed.info (idx).def); };
+    switch (gr.kind)
+    {
+        case kScope: reset (pSens); break;
+        case kPreview: if (h == 0) reset (pLength); else if (h == 1) reset (pPitch); else if (h == 2) reset (pDrop); else if (h == 3) reset (pAttack); break;
+        case kWeight: if (h >= 0) reset (juce::ModifierKeys::currentModifiers.isShiftDown() ? (h == 0 ? pPitch : (h == 1 ? pLength : pDrop)) : pWeight); break;
+        case kCombo: reset (pLevel); break;
+        default: break;
+    }
+}
+
+// what is drawn over a graph: its handles, the one being held lit, and a readout of what the pointer is setting
+void ThudConsole::drawOverlay (juce::Graphics& g, juce::Rectangle<float> r, const Grab& gr)
+{
+    auto handleDot = [&] (juce::Point<float> c, bool lit)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.6f)); g.fillEllipse (c.x - 6.0f, c.y - 6.0f, 12.0f, 12.0f);
+        g.setColour (lit ? kText : kLit); g.drawEllipse (c.x - 6.0f, c.y - 6.0f, 12.0f, 12.0f, lit ? 2.2f : 1.4f);
+        if (lit) { g.setColour (kLit); g.fillEllipse (c.x - 2.5f, c.y - 2.5f, 5.0f, 5.0f); }
+    };
+    auto readout = [&] (const juce::String& t, juce::Rectangle<float> area)
+    {
+        g.setFont (mono (9.0f)); const float w = (float) t.length() * 6.0f + 12.0f;
+        const auto box = juce::Rectangle<float> (area.getRight() - w - 4.0f, area.getBottom() - 17.0f, w, 14.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.7f)); g.fillRoundedRectangle (box, 3.0f); g.setColour (kText); g.drawText (t, box, juce::Justification::centred, false);
+    };
+    const bool held = gr.dragging;
+    switch (gr.kind)
+    {
+        case kScope:
+        {
+            const auto a = scopeArea (r); if (! haveView || view.slowDb < -90.0f) return;
+            const float y = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, (view.thrDb + 72.0f) / 72.0f);
+            handleDot ({ a.getRight() - 9.0f, y }, held || (gr.inside && gr.hover >= 0));
+            if (gr.inside || held) readout ("THRESHOLD " + juce::String (view.thrDb, 0) + " DB . SENS " + juce::String (juce::roundToInt (typed.getParam (pSens))) + " %", a);
+            break;
+        }
+        case kPreview:
+        {
+            const auto q = pgeom (r, false); const char* nm[4] = { "LENGTH", "PITCH", "DROP", "ATTACK" };
+            const int lit = held ? gr.handle : (gr.inside ? gr.hover : -1);
+            for (int h = 0; h < 4; ++h) handleDot (q.handle (h), h == lit);
+            if (lit >= 0)
+            {
+                const juce::String v = lit == 0 ? juce::String (juce::roundToInt (q.len * 1000.0f)) + " MS" : lit == 1 ? juce::String (q.f0, 1) + " HZ" : lit == 2 ? juce::String (q.drop, 1) + " ST" : juce::String (juce::roundToInt (q.att * 1000.0f)) + " MS";
+                readout (juce::String (nm[lit]) + " " + v, q.a);
+            }
+            break;
+        }
+        case kWeight:
+        {
+            const float wNow = (typed.getParam (pWeight) - 50.0f) / 50.0f;
+            for (int k = 0; k < 3; ++k)
+            {
+                const auto c = weightCol (r, k);
+                const float v0 = weightVal (k, -1.0f), v1 = weightVal (k, 1.0f), lo = juce::jmin (v0, v1), span = juce::jmax (1.0e-3f, std::abs (v1 - v0));
+                const juce::Point<float> d (c.getX() + c.getWidth() * (wNow * 0.5f + 0.5f), c.getBottom() - 4.0f - (c.getHeight() - 8.0f) * (weightVal (k, wNow) - lo) / span);
+                handleDot (d, (held || gr.inside) && (held ? gr.handle : gr.hover) == k);
+            }
+            if (gr.inside || held)
+            {
+                const int k = held ? gr.handle : gr.hover;
+                if (k >= 0) readout ("WEIGHT " + juce::String (juce::roundToInt (typed.getParam (pWeight))) + " %   SHIFT: " + juce::String (k == 0 ? "PITCH" : (k == 1 ? "LENGTH" : "DROP")), r.withTrimmedTop (r.getHeight() - 20.0f).withTrimmedLeft (r.getWidth() * 0.35f).translated (0.0f, 8.0f));
+            }
+            break;
+        }
+        case kPad:
+            g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawText ("CLICK: FIRE . SHIFT: HARD", r.withHeight (12.0f).translated (0.0f, 14.0f).reduced (14.0f, 0.0f), juce::Justification::topRight, false);
+            break;
+        default:
+        {
+            const auto a = comboArea (r);
+            const float y = a.getBottom() - a.getHeight() * (typed.getParam (pLevel) + 24.0f) / 30.0f;
+            g.setColour (kText.withAlpha (0.55f));
+            for (float x = a.getX(); x < a.getRight(); x += 8.0f) g.fillRect (x, y, 4.0f, 1.0f);
+            handleDot ({ a.getRight() - 9.0f, y }, held || (gr.inside && gr.hover >= 0));
+            g.setColour (kTextDim); g.setFont (mono (8.0f));
+            g.drawText ("LEVEL " + juce::String (typed.getParam (pLevel), 1) + " DB (DRAG THE LINE)", a.withHeight (12.0f).translated (6.0f, 14.0f), juce::Justification::topLeft, false);
+            break;
+        }
+    }
+}
+
+// a Grab over a screen: drags, the wheel, a double click (reset) and a cursor that follows what is under the pointer
+void ThudConsole::attach (juce::Component& parent, sk::con::Screen* s, int kind, bool onPage, const juce::String& tip)
+{
+    auto gp = std::make_unique<Grab>(); Grab* gr = gp.get();
+    gr->kind = kind; gr->setBounds (s->getBounds()); gr->setTooltip (tip);
+    gr->onDown = [this, gr] (juce::Point<float> p) { gr->dragging = true; grabDown (*gr, p); gr->repaintUnder(); };
+    gr->onDrag = [this, gr] (juce::Point<float> p) { grabDrag (*gr, p); gr->repaintUnder(); };
+    gr->onUp = [this, gr] { gend(); gr->dragging = false; gr->handle = -1; gr->repaintUnder(); };
+    gr->onWheel = [this, gr] (juce::Point<float> p, float dy) { grabWheel (*gr, p, dy); gr->repaintUnder(); };
+    gr->onDouble = [this, gr] (juce::Point<float> p) { grabDouble (*gr, p); gr->repaintUnder(); };
+    gr->onMove = [this, gr] (juce::Point<float> p)
+    {
+        juce::MouseCursor::StandardCursorType cur;
+        gr->hover = hitTest (gr->kind, p, gr->getLocalBounds().toFloat().reduced (1.5f), cur);
+        gr->setMouseCursor (cur); gr->repaintUnder();
+    };
+    gr->under = s;
+    auto base = s->draw;
+    s->draw = [this, gr, base] (juce::Graphics& g, juce::Rectangle<float> r) { if (base) base (g, r); drawOverlay (g, r, *gr); };
+    parent.addChildComponent (*gr); gr->setVisible (true); gr->toFront (false);
+    if (onPage) reg (*gr);
+    grabs.push_back (std::move (gp));
+}
+
 //==============================================================================
 sk::con::Key* ThudConsole::cycleKey (int param, juce::Rectangle<int> b)
 {
@@ -241,6 +541,7 @@ void ThudConsole::tick()
     { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
     if (swellOff != nullptr) swellOff->setVisible (getPage() == 0 && typed.getParam (pMode) > 0.5f);
     if (weightScreen != nullptr && weightScreen->isShowing()) weightScreen->repaint();
+    for (auto& gr : grabs) if (gr->inside && gr->isShowing()) gr->repaintUnder();
     for (auto& c : cycles)
     {
         const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));
@@ -252,8 +553,11 @@ void ThudConsole::tick()
 ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end designer . tuned thump", kW, kH), typed (p)
 {
     panel ({ 20, 64, 860, 170 });
-    screen ({ 28, 72, 416, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r, false); });
-    screen ({ 456, 72, 416, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPreview (g, r, false); });
+    const juce::String tipScope = "Drag the threshold line (the dot at its right end) up or down: that is Sensitivity. Wheel: Sensitivity. Double-click: reset it.";
+    const juce::String tipW = "Drag a dot across: Weight. Shift-drag up or down: that graph's own Pitch, Length or Drop. Wheel: fine change. Double-click: reset (Shift: the curve's own setting).";
+    const juce::String tipPrev = "Drag a dot: Length (along the decay), Pitch (where the sweep settles), Drop (where it starts) and Attack (the top of the ramp). Wheel over a dot: fine change. Double-click a dot: reset it.";
+    attach (*this, screen ({ 28, 72, 416, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r, false); }), kScope, true, tipScope);
+    attach (*this, screen ({ 456, 72, 416, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPreview (g, r, false); }), kPreview, true, tipPrev);
     panel ({ 20, 242, 860, 280 }); panel ({ 20, 530, 860, 112 });
 
     label ("DETECT AND TUNE", { 34, 247, 300, 14 });
@@ -283,6 +587,7 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end desig
     const int pwt = popPanel ("WEIGHT", "There is no ladder: Weight is one dial for size. 50 leaves Pitch, Length and Drop as set; lower makes the thump lighter, higher heavier. The graphs show what it does to each. Hard Hits makes loud hits deeper and rougher.", 600, 278, { 150, 150 });
     popDial (pwt, pWeight, "Weight", { 380, 32, 98, 118 }); popDial (pwt, pHardHit, "Hard Hits", { 484, 32, 98, 118 });
     weightScreen = addScreen (pwt, { 12, 30, 360, 190 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWeight (g, r); });
+    attach (*popPanels[(size_t) pwt], weightScreen, kWeight, false, tipW);
     {
         auto* sc = addScreen (pwt, { 380, 156, 208, 64 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
         {
@@ -314,11 +619,11 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end desig
     //==========================================================================
     // PAGE 2 (EXTRAS) and PAGE 3 (GAME): the detector and the next thump stay visible above the settings
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
-    auto topGraph = [this]
+    auto topGraph = [this, tipScope, tipPrev]
     {
         panel ({ 20, 64, 860, 126 });
-        screen ({ 28, 72, 416, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r, false); });
-        screen ({ 456, 72, 416, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPreview (g, r, false); });
+        attach (*this, screen ({ 28, 72, 416, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r, false); }), kScope, true, tipScope);
+        attach (*this, screen ({ 456, 72, 416, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPreview (g, r, false); }), kPreview, true, tipPrev);
     };
     pageKey2.setVisible (false);                                              // no EXTRAS page: its settings are popovers on MAIN (the page numbers stay: 2 is GAME)
 
@@ -328,9 +633,9 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end desig
     topGraph();
     panel ({ 20, 198, 560, 140 }); panel ({ 588, 198, 292, 226 }); panel ({ 20, 346, 560, 296 }); panel ({ 588, 432, 292, 210 });
     label ("WEIGHT", { 34, 203, 260, 14 }); label ("HITS", { 602, 203, 200, 14 }); label ("COMBO", { 34, 351, 300, 14 }); label ("OUTPUT", { 602, 437, 200, 14 });
-    screen ({ 28, 220, 544, 112 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWeight (g, r); });
-    screen ({ 596, 220, 276, 198 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPad (g, r); });
-    screen ({ 28, 372, 544, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCombo (g, r); });
+    attach (*this, screen ({ 28, 220, 544, 112 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWeight (g, r); }), kWeight, true, tipW);
+    attach (*this, screen ({ 596, 220, 276, 198 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPad (g, r); }), kPad, true, "Click: fire a thump (the FIRE key). Shift-click: the hardest hit. The rings are the last eight hits.");
+    attach (*this, screen ({ 28, 372, 544, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCombo (g, r); }), kCombo, true, "Drag the dashed line up or down: Level. Wheel: Level. Double-click: reset it. The trace is the thump level of the last 8 seconds.");
     screen ({ 596, 456, 276, 180 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
 }

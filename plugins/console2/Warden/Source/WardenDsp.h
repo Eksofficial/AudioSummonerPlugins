@@ -41,6 +41,8 @@ namespace wdn
             float gateLevelDb = -120.0f, deLevelDb = -120.0f;    // what the gate's sidechain and the de-esser's band measure now (the loudest channel)
             int gateOpen = 0;                                    // channels with the gate open now
             float chGate[8] = {}, chLim[8] = {};                 // dB taken off each channel by the gate and the limiter
+            // 1.2.0: which channels the host has (bits 0 to 7 = L R C LFE Ls Rs Lsr Rsr, the real input layout: BIN's virtual 7.1 does not count) and which of them carried a signal (in or out) in the last 2 s
+            int chMask = 3, chActive = 0;
         };
 
         void prepare (double sampleRate)
@@ -49,7 +51,7 @@ namespace wdn
             gl = std::max (8, (int) std::lround (kGateLookMs * 0.001 * sr));
             ll = std::max (8, (int) std::lround (kLimLookMs * 0.001 * sr));
             for (auto& c : ch) { c.gd.assign ((size_t) gl, 0.0); c.lb.assign ((size_t) (ll + 1), 0.0); c.req.assign ((size_t) (ll + 1), 1.0); c.held.assign ((size_t) (ll + 1), 1.0); }
-            meter.prepare (sr); pwC = 1.0 - std::exp (-1.0 / (0.3 * sr));
+            actC = std::exp (-1.0 / (2.0 * sr)); meter.prepare (sr); pwC = 1.0 - std::exp (-1.0 / (0.3 * sr));
             cached = false;
             reset();
         }
@@ -90,8 +92,12 @@ namespace wdn
             fcNow = -1.0;                                   // the detector's band is set again
         }
 
+        void setLayoutMask (int m) { layMask = m & 0xFF; if (layMask == 0) layMask = 1; }
+
         void fillView (View& v) const
         {
+            v.chMask = layMask; v.chActive = 0;
+            for (int c = 0; c < 8; ++c) if (actEnv[c] > 1.0e-4) v.chActive |= 1 << c;
             v.gateGr = (float) vGate; v.deGr = (float) vDe; v.limGr = (float) vLim; v.deFreq = (float) (dFind ? findF : dFreq);
             v.slots = slotsUsed; v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk);
             v.inDb = (float) (10.0 * std::log10 (msIn + 1.0e-12)); v.outDb = (float) (10.0 * std::log10 (msOut + 1.0e-12));
@@ -248,6 +254,7 @@ namespace wdn
                 grMax = std::max (grMax, vLim);
             }
             double op = 0.0;
+            for (int k = 0; k < 8; ++k) { const double a = k < n ? std::max (std::abs (x[k]), std::abs (o[k])) : 0.0; actEnv[k] = std::max (a, actEnv[k] * actC); }
             for (int k = 0; k < 8; ++k) { out[k] = k < n ? o[k] : 0.0; op = std::max (op, std::abs (out[k])); }
             if (! std::isfinite (op)) { for (int k = 0; k < 8; ++k) out[k] = 0.0; reset(); return; }
             { double pi = 0.0, po = 0.0; for (int c = 0; c < n; ++c) { pi += x[c] * x[c]; po += out[c] * out[c]; } msIn += (pi / n - msIn) * pwC; msOut += (po / n - msOut) * pwC; }
@@ -307,6 +314,7 @@ namespace wdn
         bool dListen = false, dFind = false, lOn = true, lAuto = true, dynLfe = false;
         double inG = 1.0, ceilDb = -1.0, ceil = 0.89, relMs = 100.0, link = 1.0, avgRed = 0.0;
         double inPk = 0.0, outPk = 0.0, tpMax = 0.0, grMax = 0.0, vGate = 0.0, vDe = 0.0, vLim = 0.0;
+        int layMask = 3; double actEnv[8] = {}, actC = 0.99998;     // actC: the activity envelope falls by 1/e in about 2 s at 48 kHz (set in prepare)
         double msIn = 0.0, msOut = 0.0, pwC = 0.0001, gLev = -120.0, dLev = -120.0, chG[8] = {}, chL[8] = {}; int gOpenN = 0;
         sk::LoudMeter meter;
     };

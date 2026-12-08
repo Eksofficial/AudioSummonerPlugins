@@ -104,7 +104,7 @@ namespace vne
             for (auto& l : lim) l.reset();
             for (auto& v : peak) v = 0.0;
             tick = 0; phase = 0.0; capture.reset(); bin.reset();
-            std::fill (flyBuf.begin(), flyBuf.end(), 0.0); flyW = 0; flyT = 0.0; flyRun = false; flyG = 0.0; flyLp = 0.0; flyDly = flyDlyT = flyDlyStep = 0.0; for (auto& o : occLp) o = 0.0; for (auto& o : occLp2) o = 0.0; for (auto& o : occS) o = 0.0; occNowS = 0.0;
+            quietRun = 0; spreadG = 0.0; std::fill (flyBuf.begin(), flyBuf.end(), 0.0); flyW = 0; flyT = 0.0; flyRun = false; flyG = 0.0; flyLp = 0.0; flyDly = flyDlyT = flyDlyStep = 0.0; for (auto& o : occLp) o = 0.0; for (auto& o : occLp2) o = 0.0; for (auto& o : occS) o = 0.0; occNowS = 0.0;
         }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
@@ -208,12 +208,34 @@ namespace vne
             slotsUsed = n;
             if ((capture.armed || capture.recording) && capture.process (0.5 * (in[0] + (n >= 2 ? in[1] : in[0])), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
             if ((tick++ & 7) == 0) update (n);
+            // a stereo source on a surround track (or on a stereo track with BIN: virtual 7.1): the other speakers get no input at all, so the filter
+            // would have nothing to move round the room. When they have been silent for half a second the left and right are fed to every speaker
+            double x[8]; for (int k = 0; k < 8; ++k) x[k] = k < n ? in[k] : 0.0;
+            if (n > 2)
+            {
+                double oth = 0.0; for (int k : { 2, 4, 5, 6, 7 }) if (k < n) oth = std::max (oth, std::abs (in[k]));
+                if (oth < 1.0e-4) { if (quietRun < 1000000) ++quietRun; } else quietRun = 0;
+                const double tgt = quietRun > (int) (0.5 * sr) ? 1.0 : 0.0;
+                spreadG += (tgt - spreadG) * (tgt > spreadG ? 0.0007 : 0.01);
+                if (spreadG < 1.0e-5 && tgt == 0.0) spreadG = 0.0;
+                if (spreadG > 0.0)
+                {
+                    const double L = in[0], R = in[1];
+                    for (int k = 2; k < n; ++k)
+                    {
+                        if (k == 3) continue;
+                        const double s = k == 2 ? 0.5 * (L + R) : ((k & 1) ? R : L);
+                        x[k] = in[k] * (1.0 - spreadG) + s * spreadG;
+                    }
+                }
+            }
+            else { quietRun = 0; spreadG = 0.0; }
             double wet[8] = {}, dry[8] = {};
             double ip = 0.0;
             { double mx = 0.0; for (int k = 0; k < n; ++k) mx = std::max (mx, std::abs (in[k])); envNow = mx > envNow ? folAtk * envNow + (1.0 - folAtk) * mx : folRel * envNow + (1.0 - folRel) * mx; }
             for (int k = 0; k < 8; ++k)
             {
-                dry[k] = k < n ? in[k] : 0.0;
+                dry[k] = x[k];
                 ip = std::max (ip, std::abs (dry[k]));
                 if (k >= n) { wet[k] = 0.0; continue; }
                 wet[k] = (k == 3 && ! lfeOn) ? dry[k] : filt[(size_t) k].process (dry[k]);
@@ -333,7 +355,7 @@ namespace vne
         int path = 0, folWho = 0; unsigned soloMask = 0; bool linkPairs = false, lfeFollow = false, lfeMute = false;
         double phaseSpread = 0.0, smoothMs = 6.0, resoFB = 0.0, folAmt = 0.0, folAtk = 0.99, folRel = 0.999, envNow = 0.0, folLevel = 0.0, randAng = 0.0, randTgt = 0.0, randT = 0.0; sk::Rng rng;
         double bpm = 120.0, ppq = 0.0, phase = 0.0, inPk = 0.0, outPk = 0.0, own[8] {}, curHz[8] {}, peak[8] {};
-        int kind = 0, mode = 0, div = 2, tick = 0, slotsUsed = 2;
+        int kind = 0, mode = 0, div = 2, tick = 0, slotsUsed = 2, quietRun = 0; double spreadG = 0.0;
         sk::Capture capture; Binaural bin; std::vector<float> mAudio, mMeta; int cap = 0, memVersion = 0; bool captureAllowed = true, preview = false, extPhase = false; double phaseExt = 0.0;
         bool hold = false; double holdAng = 0.0;
         bool stereoFirst = false, sync = false, lfeOn = false, playing = false, cached = false, snapped = false;

@@ -268,7 +268,7 @@ namespace rkn
     {
         if (i >= pTypeBase && i < pTypeBase + kNodes) return "What this node is: a bell, a low or high shelf, a notch, or a low cut or high cut (the cuts and the notch have no gain). Click the node on the spectrum to choose.";
         if (i >= pTypeBase + kNodes && i < pExtra0) return "How loud this node's band has to be before its Dynamic amount starts to move it.";
-        if (i >= pGaleG0 && i < pGaleG0 + kNodes) return "Where this node's gain goes when the sound is loud (see Gale). The node's own Gain is where it sits when the sound is quiet.";
+        if (i >= pGaleG0 && i < pGaleG0 + kNodes) return "Loud gain: where this node's gain goes when the sound is loud (on the Gale curve). The node's own Gain on the main page is where it sits when the sound is quiet. Same as the Calm gain = this node does not move.";
         if (i < kNodes * 4)
         {
             static const char* const kind[4] = { "The frequency of this node. The first is a low shelf (it lifts or cuts everything below), the last a high shelf, the four between are bells.",
@@ -340,10 +340,10 @@ namespace rkn
             case pAnSlope:    return "Tilts the analyzer up toward the highs (pink noise looks flat at 3 dB per octave; most music at 4.5). Display only.";
             case pDynAtk:     return "How fast a dynamic node moves when its band gets loud.";
             case pDynRel:     return "How fast a dynamic node comes back.";
-            case pGale:       return "Gale (from Aeolus): how far the EQ moves from its Calm curve (the node gains on the main page) toward its Gale curve (the Gale gains below) as the sound gets louder. 0 is off: Reckoner is exactly as before.";
-            case pCalmAt:     return "The level of the sound (dB) at or under which the EQ is on its Calm curve.";
-            case pGaleAt:     return "The level of the sound (dB) at or over which the EQ is on its Gale curve. In between, it morphs.";
-            case pGust:       return "How slowly the morph follows the level. Short follows every hit; long follows the swell of a scene.";
+            case pGale:       return "Gale (from Aeolus): how far the EQ may move from its Calm curve (the node gains on the main page) to its Gale curve (the Loud gains N1 to N6) when the sound is loud. 0 is off: Reckoner is a plain EQ, exactly as before. At 50 the loud curve is half-way. The GALE view above shows both curves and the one in use now.";
+            case pCalmAt:     return "Calm level: the loudness of the sound (dB, about the last third of a second) at or under which the EQ sits on its Calm curve. Lower it and the EQ starts to move at quieter sounds.";
+            case pGaleAt:     return "Gale level: the loudness (dB) at or over which the EQ sits fully on its Gale curve. Between Calm level and Gale level it morphs smoothly (it is always at least 3 dB above Calm level).";
+            case pGust:       return "Gust: how slowly the morph follows the level, in seconds. Short follows every hit; long ignores single hits and follows the swell of a whole scene.";
             case pMbMode:     return "How many bands the compressor works in. 1 Band is the single compressor on the main page. 3 or 4 Bands split the sound at the crossovers and give every band its own threshold, ratio, attack, release and gain (page 2, MULTIBAND). The Threshold, Ratio, Attack and Release dials on page 1 are not used then; Knee, Character, Mix, Makeup and Auto still are.";
             case pMbX0: case pMbX1: case pMbX2: return "A crossover between two bands. They keep their order (1 below 2 below 3).";
             case pMbSolo:     return "Plays one band alone, to set it by ear.";

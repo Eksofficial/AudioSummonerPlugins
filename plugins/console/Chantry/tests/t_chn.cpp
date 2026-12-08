@@ -11,7 +11,7 @@ static const double SR = 48000.0;
 struct Rig
 {
     Dsp d; float v[kNumParams];
-    Rig() { d.prepare (SR); for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; d.setParams (v); }
+    Rig() { d.prepare (SR); for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pSend] = 1; d.setParams (v); }
     void set (int p, float x) { v[p] = x; d.setParams (v); }
 };
 static double rmsOf (const std::vector<double>& x, size_t a = 0) { double e = 0; for (size_t i = a; i < x.size(); ++i) e += x[i] * x[i]; return std::sqrt (e / std::max<size_t> (1, x.size() - a)); }

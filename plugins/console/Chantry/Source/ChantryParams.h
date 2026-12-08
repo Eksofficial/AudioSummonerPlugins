@@ -12,6 +12,7 @@ namespace chn
     inline const char* const kScaleNames[10] = { "Major", "Minor", "Fifths", "Octaves", "Pentatonic", "Whole Tone", "Diminished", "Major 7", "Minor 7", "Custom" };
     inline const char* const kJourneyNames[3] = { "Manual", "On Play", "On a Note" };
     inline const char* const kPlaceNames[4] = { "Spread", "Pairs", "Rear Odd", "Rings" };
+    inline const char* const kSendNames[2] = { "Channel", "Pan" };      // Channel: each line is sent whole to one channel (one speaker); Pan: the older cosine-law pan
     inline const char* const kCrowdNames[4] = { "Whispers", "Chant", "Horde", "Swarm" };
     inline const char* const kFrzNames[2] = { "Hold", "Slow Decay" };
     inline const char* const kNoteNames[10]  = { "1/32", "1/16T", "1/16", "1/8T", "1/8", "1/8.", "1/4T", "1/4", "1/4.", "1/2" };
@@ -36,6 +37,7 @@ namespace chn
         pRtLow, pRtMid, pRtHigh, pEarly, pDiffuse, // the room's tone
         pLoopHp, pLoopLp, pFrzIn, pFrzOut, pFrzMode, pDuckRel,
         pCrowd, pCrowdType, pCrowdLvl, pCrowdScatter, pCrowdDetune, pMenace,                  // page 3: Crowd and Menace
+        pSend,                                    // how a line is placed: sent to a channel, or panned
         kNumParams
     };
 
@@ -127,6 +129,7 @@ namespace chn
         sk::cont   ("crowdscat", "Scatter",     0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("crowddet", "Detune",       0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
         sk::cont   ("menace",   "Menace",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("send",     "Send",         kSendNames, 0),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -215,6 +218,7 @@ namespace chn
             case pJBars:    return "How long the journey takes, in bars at the song's tempo.";
             case pJCurve:   return "The shape of the journey: below 50 it hurries at the start, above 50 it lingers.";
             case pPlace:    return "How the lines are laid out in the room: Spread evenly, in Pairs, odd lines Rear (behind you), or Rings that turn in opposite directions.";
+            case pSend:     return "Channel sends each line whole to one channel (one speaker on 5.1 and 7.1), left and right in turn, so the wet sound weighs the same on both sides. Pan places a line between channels as before.";
             case pRotate:   return "Turns the whole layout round the room. On a stereo track it turns the pair's picture: 90 moves every line to one side, 180 swaps left and right (with BIN on, you hear the 7.1 room turn).";
             case pRearLvl:  return "The level of the rear speakers (on 5.1 and 7.1).";
             case pRtLow: case pRtMid: case pRtHigh: return "How long the lows, mids and highs of the room ring, as a multiple of Decay.";

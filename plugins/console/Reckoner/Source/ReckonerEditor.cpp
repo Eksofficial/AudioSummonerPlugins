@@ -545,8 +545,6 @@ void ReckonerConsole::drawDynamic (juce::Graphics& g, juce::Rectangle<float> scr
 {
     const auto lit = dark ? sk::slate::emberHi : kLit;
     static const juce::uint32 nodeCol[kNodes] = { 0xffa78bfa, 0xffe879f9, 0xfff472b6, 0xfffb7185, 0xff6366f1, 0xff86efac };
-    g.setColour (kText); g.setFont (mono (11.0f));
-    g.drawText (">> DYNAMIC NODES . WHAT THEY DO NOW", scr.withHeight (24.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
     {   // the key to the curves
         const float y = scr.getY() + 12.0f; float x = scr.getRight() - 12.0f;
         g.setFont (mono (8.5f));
@@ -647,8 +645,148 @@ void ReckonerConsole::drawDynamic (juce::Graphics& g, juce::Rectangle<float> scr
     if (dark) sk::slate::cracks (g, scr);
 }
 
+
+// the Gale knobs in words: the short line shown under the Gale graph when a knob is pointed at (index 0..11 as in the row of knobs on EXTRAS)
+static const char* galeCaption (int i)
+{
+    static const char* t[12] = {
+        "GALE: HOW FAR THE EQ MOVES FROM THE CALM CURVE TO THE GALE CURVE WHEN THE SOUND IS LOUD. 0 = OFF (A PLAIN EQ), 100 = ALL THE WAY.",
+        "CALM LEVEL: AT THIS LEVEL OR QUIETER THE EQ SITS ON THE CALM CURVE (THE NODE GAINS ON THE MAIN PAGE). DRAG IT TO MOVE THE LOW MARK ON THE METER.",
+        "GALE LEVEL: AT THIS LEVEL OR LOUDER THE EQ SITS ON THE GALE CURVE. BETWEEN THE TWO LEVELS IT MORPHS SMOOTHLY.",
+        "GUST: HOW SLOWLY THE MORPH FOLLOWS THE LEVEL. SHORT FOLLOWS EVERY HIT; LONG FOLLOWS THE SWELL OF A WHOLE SCENE.",
+        "HP RES: RESONANCE OF THE HIGH-PASS FILTER. NOT PART OF GALE: UP, IT RINGS AT ITS CORNER.",
+        "LP RES: RESONANCE OF THE LOW-PASS FILTER. NOT PART OF GALE: UP, IT RINGS AT ITS CORNER.",
+        "LOUD GAIN, NODE 1: WHERE NODE 1'S GAIN GOES WHEN THE SOUND IS LOUD (ITS GAIN ON THE MAIN PAGE IS WHERE IT SITS WHEN QUIET).",
+        "LOUD GAIN, NODE 2: WHERE NODE 2'S GAIN GOES WHEN THE SOUND IS LOUD (ITS GAIN ON THE MAIN PAGE IS WHERE IT SITS WHEN QUIET).",
+        "LOUD GAIN, NODE 3: WHERE NODE 3'S GAIN GOES WHEN THE SOUND IS LOUD (ITS GAIN ON THE MAIN PAGE IS WHERE IT SITS WHEN QUIET).",
+        "LOUD GAIN, NODE 4: WHERE NODE 4'S GAIN GOES WHEN THE SOUND IS LOUD (ITS GAIN ON THE MAIN PAGE IS WHERE IT SITS WHEN QUIET).",
+        "LOUD GAIN, NODE 5: WHERE NODE 5'S GAIN GOES WHEN THE SOUND IS LOUD (ITS GAIN ON THE MAIN PAGE IS WHERE IT SITS WHEN QUIET).",
+        "LOUD GAIN, NODE 6: WHERE NODE 6'S GAIN GOES WHEN THE SOUND IS LOUD (ITS GAIN ON THE MAIN PAGE IS WHERE IT SITS WHEN QUIET)." };
+    return t[juce::jlimit (0, 11, i)];
+}
+
+// EXTRAS, GALE view: two curves (Calm = the node gains on the main page, Gale = the Gale gains, scaled by the Gale amount), the curve the EQ has now between them,
+// and the level that drives the morph with the Calm and Gale marks.
+void ReckonerConsole::drawGale (juce::Graphics& g, juce::Rectangle<float> scr)
+{
+    const auto lit = dark ? sk::slate::emberHi : kLit;
+    const auto calmCol = juce::Colour (0xff6ea8ff), galeCol = juce::Colour (0xffffa24c);
+    float vs[kNumParams]; for (int i = 0; i < kNumParams; ++i) vs[i] = typed.getParam (i);
+    Dsp::applyAll (vs);
+    const float amt = vs[pGale] * 0.01f, morph = haveView ? juce::jlimit (0.0f, 1.0f, view.galeMorph) : 0.0f;
+    const float lvl = haveView ? view.galeLevelDb : -120.0f;
+    float vc[kNumParams], vg[kNumParams], vn[kNumParams];
+    std::memcpy (vc, vs, sizeof vs); std::memcpy (vg, vs, sizeof vs); std::memcpy (vn, vs, sizeof vs);
+    float spread = 0.0f;
+    for (int k = 0; k < kNodes; ++k)
+    {
+        const float d = vs[pGaleG0 + k] - vs[pG (k)];
+        vg[pG (k)] = vs[pG (k)] + amt * d; spread = std::max (spread, std::abs (amt * d));
+        if (haveView) { vn[pF (k)] = view.nodeF[(size_t) k]; vn[pQ (k)] = view.nodeQ[(size_t) k]; vn[pG (k)] = view.nodeG[(size_t) k] + amt * morph * d; }
+        else vn[pG (k)] = vs[pG (k)] + amt * morph * d;
+    }
+    // the title row has the two keys at the left; the key to the curves is at the right
+    {
+        const float y = scr.getY() + 12.0f; float x = scr.getRight() - 12.0f; g.setFont (mono (8.5f));
+        const char* nm[3] = { "NOW", "GALE", "CALM" }; const juce::Colour cc[3] = { lit, galeCol, calmCol }; const float w[3] = { 52.0f, 62.0f, 62.0f };
+        for (int i = 0; i < 3; ++i) { x -= w[i] + 24.0f; g.setColour (cc[i]); g.fillRect (x, y - 1.0f, 18.0f, 2.0f); g.setColour (kTextDim); g.drawText (nm[i], juce::Rectangle<float> (x + 22.0f, y - 6.0f, w[i], 12.0f), juce::Justification::centredLeft, false); }
+    }
+    const auto r = juce::Rectangle<float> (scr.getX() + 36.0f, scr.getY() + 28.0f, scr.getWidth() - 36.0f - 108.0f, scr.getHeight() - 28.0f - 58.0f);
+    const double R = 15.0;
+    auto Y = [&] (double db) { return r.getY() + r.getHeight() * (float) (0.5 - db / (2.0 * R)); };
+    for (double f : { 30.0, 50.0, 100.0, 200.0, 300.0, 500.0, 1000.0, 2000.0, 3000.0, 5000.0, 10000.0 })
+    { g.setColour (juce::Colours::white.withAlpha ((f == 100.0 || f == 1000.0 || f == 10000.0) ? 0.09f : 0.04f)); g.drawLine (xOf (r, f), r.getY(), xOf (r, f), r.getBottom(), 1.0f); }
+    g.setFont (mono (8.5f));
+    for (int db = -12; db <= 12; db += 6)
+    {
+        g.setColour (juce::Colours::white.withAlpha (db == 0 ? 0.14f : 0.05f)); g.drawLine (r.getX(), (float) Y (db), r.getRight(), (float) Y (db), 1.0f);
+        g.setColour (kTextDim.withAlpha (0.8f)); g.drawText ((db > 0 ? "+" : "") + juce::String (db), juce::Rectangle<float> (scr.getX() + 4.0f, (float) Y (db) - 6.0f, 28.0f, 12.0f), juce::Justification::centredRight, false);
+    }
+    for (auto m : { std::pair<double, const char*> { 100.0, "100" }, { 1000.0, "1k" }, { 10000.0, "10k" } })
+    { g.setColour (kTextDim.withAlpha (0.8f)); g.drawText (m.second, juce::Rectangle<float> (xOf (r, m.first) - 20.0f, r.getBottom() + 3.0f, 40.0f, 12.0f), juce::Justification::centred, false); }
+    auto curve = [&] (const float* v, juce::Colour col, float thick)
+    {
+        juce::Path p; bool first = true;
+        for (int i = 0; i <= 200; ++i)
+        {
+            const double f = kFLo * std::pow (kFHi / kFLo, (double) i / 200.0);
+            const float y = juce::jlimit (r.getY(), r.getBottom(), (float) Y (juce::jlimit (-30.0, 30.0, Dsp::responseDb (v, f))));
+            if (first) { p.startNewSubPath (xOf (r, f), y); first = false; } else p.lineTo (xOf (r, f), y);
+        }
+        g.setColour (col); g.strokePath (p, juce::PathStrokeType (thick, juce::PathStrokeType::curved));
+    };
+    curve (vc, calmCol, 1.6f); curve (vg, galeCol, 1.6f); curve (vn, lit, 2.4f);
+    for (int k = 0; k < kNodes; ++k)                                  // each node's place on the three curves; the one whose Loud gain knob is pointed at is larger
+    {
+        const bool hot = galeHover == 6 + k;
+        const double f = vn[pF (k)];
+        const float rad = hot ? 5.5f : 3.0f;
+        const juce::Point<float> pc (xOf (r, f), (float) Y (juce::jlimit (-R, R, (double) vc[pG (k)]))), pg (xOf (r, f), (float) Y (juce::jlimit (-R, R, (double) vg[pG (k)])));
+        g.setColour (calmCol); g.fillEllipse (pc.x - rad, pc.y - rad, rad * 2.0f, rad * 2.0f);
+        g.setColour (galeCol); g.fillEllipse (pg.x - rad, pg.y - rad, rad * 2.0f, rad * 2.0f);
+        if (hot) { g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawText (juce::String (k + 1), juce::Rectangle<float> (pg.x - 8.0f, pg.y - 18.0f, 16.0f, 11.0f), juce::Justification::centred, false); g.drawLine (pc.x, pc.y, pg.x, pg.y, 1.0f); }
+    }
+    // the level that drives the morph
+    {
+        const float mx = r.getRight() + 14.0f;
+        const auto bar = juce::Rectangle<float> (mx + 4.0f, r.getY() + 14.0f, 14.0f, r.getHeight() - 14.0f);
+        auto LY = [&] (double db) { return bar.getBottom() - bar.getHeight() * (float) juce::jlimit (0.0, 1.0, (db + 60.0) / 60.0); };
+        const double calmAt = vs[pCalmAt], galeAt = std::max ((double) vs[pGaleAt], calmAt + 3.0);
+        g.setColour (kTextDim); g.setFont (mono (8.0f));
+        g.drawText ("LEVEL", juce::Rectangle<float> (mx, r.getY() - 2.0f, 40.0f, 12.0f), juce::Justification::centredLeft, false);
+        g.setColour (haveView ? lit : kTextDim); g.drawText (haveView && lvl > -99.0f ? juce::String (juce::roundToInt (lvl)) + " dB" : juce::String ("--"), juce::Rectangle<float> (mx + 36.0f, r.getY() - 2.0f, 50.0f, 12.0f), juce::Justification::centredLeft, false);
+        g.setColour (kTextDim.withAlpha (0.25f)); g.fillRoundedRectangle (bar, 3.0f);
+        g.setColour (galeCol.withAlpha (0.18f)); g.fillRect (bar.getX(), LY (galeAt), bar.getWidth(), LY (60.0 * -1.0 + 60.0) - LY (galeAt) + 0.0f);   // the Gale zone (top)
+        g.setColour (calmCol.withAlpha (0.18f)); g.fillRect (bar.getX(), LY (calmAt), bar.getWidth(), bar.getBottom() - LY (calmAt));                      // the Calm zone (bottom)
+        if (haveView && lvl > -60.0f) { g.setColour (lit.withAlpha (0.95f)); g.fillRoundedRectangle (juce::Rectangle<float> (bar.getX() + 3.0f, LY (lvl), bar.getWidth() - 6.0f, bar.getBottom() - LY (lvl)), 2.0f); }
+        for (int m = 0; m < 2; ++m)
+        {
+            const double db = m == 0 ? galeAt : calmAt; const auto c = m == 0 ? galeCol : calmCol;
+            const bool hot = galeHover == (m == 0 ? 2 : 1);
+            const float y = LY (db);
+            g.setColour (c); g.drawLine (bar.getX() - 4.0f, y, bar.getRight() + 4.0f, y, hot ? 2.5f : 1.4f);
+            g.setFont (mono (7.5f)); g.drawText (juce::String (m == 0 ? "GALE " : "CALM ") + juce::String (juce::roundToInt (db)), juce::Rectangle<float> (bar.getRight() + 6.0f, y - 6.0f, 62.0f, 12.0f), juce::Justification::centredLeft, false);
+        }
+    }
+    // the plain words
+    {
+        const auto cap = juce::Rectangle<float> (scr.getX() + 12.0f, scr.getBottom() - 46.0f, scr.getWidth() - 24.0f, 44.0f);
+        juce::String l1;
+        if (amt <= 0.0f) l1 = "GALE IS OFF (AMOUNT 0): THE EQ STAYS ON THE CALM CURVE. TURN GALE UP TO MORPH.";
+        else if (spread < 0.05f) l1 = "THE CALM AND GALE CURVES ARE THE SAME: SET THE LOUD GAINS (N1 TO N6) AND THE EQ HAS SOMEWHERE TO GO.";
+        else l1 = "QUIET = CALM CURVE, LOUD = GALE CURVE.  NOW " + juce::String (juce::roundToInt (morph * 100.0f)) + "% OF THE WAY TO GALE.";
+        g.setColour (lit); g.setFont (mono (8.5f)); g.drawFittedText (l1, cap.withHeight (12.0f).toNearestInt(), juce::Justification::centredLeft, 1, 1.0f);
+        g.setColour (kTextDim); g.setFont (mono (7.5f, false));
+        g.drawFittedText (galeHover >= 0 ? galeCaption (galeHover) : "POINT AT A KNOB BELOW TO SEE WHAT IT DOES. THE BLUE AND ORANGE DOTS ARE THE NODES ON THE CALM AND GALE CURVES.", cap.withTrimmedTop (13.0f).toNearestInt(), juce::Justification::topLeft, 3, 1.0f);
+    }
+    if (dark) sk::slate::cracks (g, scr);
+}
+
+void ReckonerConsole::drawGaleNote (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const auto lit = dark ? sk::slate::emberHi : kLit;
+    g.setColour (kText); g.setFont (mono (9.5f)); g.drawText (">> HOW GALE WORKS", r.withHeight (20.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
+    g.setColour (kTextDim); g.setFont (mono (7.5f, false));
+    g.drawFittedText ("THE EQ HAS TWO SETS OF GAINS: CALM (THE NODE GAINS ON THE MAIN PAGE) AND GALE (THE LOUD GAINS BELOW). AS THE SOUND GETS LOUDER, THE EQ SLIDES FROM ONE TO THE OTHER.",
+                      juce::Rectangle<int> ((int) r.getX() + 10, (int) r.getY() + 22, (int) r.getWidth() - 20, 50), juce::Justification::topLeft, 5, 1.0f);
+    struct Row { const char* head; const char* body; int a, b; };
+    static const Row rows[5] = {
+        { "GALE", "HOW FAR IT MOVES. 0 = OFF.", 0, 0 }, { "CALM LEVEL", "QUIETER THAN THIS = CALM CURVE.", 1, 1 }, { "GALE LEVEL", "LOUDER THAN THIS = GALE CURVE.", 2, 2 },
+        { "GUST", "HOW SLOWLY IT FOLLOWS THE LEVEL.", 3, 3 }, { "N1 TO N6 LOUD", "EACH NODE'S GAIN WHEN LOUD.", 6, 11 } };
+    const float top = r.getY() + 76.0f, rowH = (r.getBottom() - top - 4.0f) / 5.0f;
+    for (int i = 0; i < 5; ++i)
+    {
+        const auto row = juce::Rectangle<float> (r.getX() + 8.0f, top + rowH * (float) i, r.getWidth() - 16.0f, rowH);
+        const bool hot = galeHover >= rows[i].a && galeHover <= rows[i].b;
+        g.setColour ((hot ? lit : kTextDim).withAlpha (hot ? 1.0f : 0.5f)); g.fillRect (row.getX(), row.getY() + 3.0f, 3.0f, rowH - 6.0f);
+        g.setFont (mono (8.0f)); g.setColour (hot ? kText : kTextDim); g.drawText (rows[i].head, row.withTrimmedLeft (9.0f).withHeight (rowH * 0.5f), juce::Justification::centredLeft, false);
+        g.setFont (mono (7.5f, false)); g.setColour (hot ? lit : kTextDim.withAlpha (0.8f)); g.drawText (rows[i].body, row.withTrimmedLeft (9.0f).withTrimmedTop (rowH * 0.5f), juce::Justification::centredLeft, false);
+    }
+}
+
 void ReckonerConsole::drawDynNote (juce::Graphics& g, juce::Rectangle<float> r)
 {
+    if (graphMode == 1) { drawGaleNote (g, r); return; }
     const auto lit = dark ? sk::slate::emberHi : kLit;
     static const juce::uint32 nodeCol[kNodes] = { 0xffa78bfa, 0xffe879f9, 0xfff472b6, 0xfffb7185, 0xff6366f1, 0xff86efac };
     g.setColour (kText); g.setFont (mono (9.5f)); g.drawText (">> DYNAMIC OR STATIC?", r.withHeight (20.0f).reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
@@ -690,6 +828,11 @@ void ReckonerConsole::tick()
     if (haveFull && typed.getParam (pLearnAmt) != lastAmt) applyAmount();                     // Amount scales what LEARN found, live
     { static bool once = false; if (! once && getPage() == 0) { once = true; if (std::getenv ("SK_EXPAND") != nullptr) setExpanded (true); } }     // for the screenshot tool
     if (expanded && getPage() != 0) setExpanded (false);
+    if (getPage() == 1)
+    {   // the Gale knob under the mouse (kept after the mouse leaves, so the caption stays while you read it); touching one shows the Gale view
+        for (int i = 0; i < 12; ++i)
+            if (galeDial[i] != nullptr && galeDial[i]->isMouseOver (true) && galeHover != i) { galeHover = i; if (i != 4 && i != 5) graphMode = 1; repaint(); }
+    }
     if (followKey != nullptr)
     {
         juce::String t;
@@ -812,7 +955,9 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     thirdPageKey ("COMP", "The COMP page, the multiband compressor: 3 or 4 bands, each with its own threshold, ratio, attack, release and gain.");
     beginPage (1);
     panel ({ 20, 64, 860, 250 });
-    screen ({ 28, 72, 600, 234 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawDynamic (g, r); });
+    screen ({ 28, 72, 600, 234 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { if (graphMode == 1) drawGale (g, r); else drawDynamic (g, r); });
+    modeKey[0] = key ("DYNAMIC NODES", { 36, 76, 116, 18 }, 8.5f, [this] { return graphMode == 0; }, [this] { graphMode = 0; repaint(); }, "Show what the dynamic nodes do: the EQ as it is set against the EQ now.");
+    modeKey[1] = key ("GALE", { 156, 76, 56, 18 }, 8.5f, [this] { return graphMode == 1; }, [this] { graphMode = 1; repaint(); }, "Show what Gale does: the Calm curve, the Gale curve, the curve the EQ has now between them, and the level that drives the morph. Point at a Gale knob to see what it does.");
     screen ({ 636, 72, 236, 234 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawDynNote (g, r); });
     panel ({ 20, 322, 860, 108 });
     label ("THE DYNAMIC NODES: STATIC OR DYNAMIC, HOW FAR, HOW FAST", { 34, 327, 560, 14 });
@@ -829,7 +974,7 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     });
     dial (pTrkRange, "Range", { 630, 336, 62, 90 }); dial (pTrkSpeed, "Speed", { 694, 336, 62, 90 }); dial (pDynAtk, "Loud atk", { 758, 336, 62, 90 }); dial (pDynRel, "Loud rel", { 820, 336, 58, 90 });
     panel ({ 20, 438, 500, 152 }); panel ({ 528, 438, 352, 152 }); panel ({ 20, 598, 860, 92 });
-    label ("THE CHANNELS", { 34, 443, 260, 14 }); label ("THE ANALYZER", { 542, 443, 200, 14 }); label ("GALE (THE EQ MORPHS WITH LEVEL) AND THE FILTERS", { 34, 603, 500, 14 });
+    label ("THE CHANNELS", { 34, 443, 260, 14 }); label ("THE ANALYZER", { 542, 443, 200, 14 }); label ("GALE: CALM CURVE TO LOUD CURVE BY LEVEL (SEE THE GALE VIEW ABOVE), AND THE FILTERS", { 34, 603, 500, 14 });
     {
         static const char* nm[kPairs] = { "L R", "C", "LFE", "Ls Rs", "Lsr Rsr" };
         for (int i = 0; i < kPairs; ++i)
@@ -847,8 +992,8 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     }
     {
         const int ps[12] = { pGale, pCalmAt, pGaleAt, pGust, pHPRes, pLPRes, pGaleG0, pGaleG0 + 1, pGaleG0 + 2, pGaleG0 + 3, pGaleG0 + 4, pGaleG0 + 5 };
-        const char* nm[12] = { "Gale", "Calm level", "Gale level", "Gust", "HP res", "LP res", "Gale 1", "Gale 2", "Gale 3", "Gale 4", "Gale 5", "Gale 6" };
-        for (int i = 0; i < 12; ++i) dial (ps[i], nm[i], { 26 + 71 * i, 618, 70, 70 });
+        const char* nm[12] = { "Gale", "Calm level", "Gale level", "Gust", "HP res", "LP res", "N1 loud", "N2 loud", "N3 loud", "N4 loud", "N5 loud", "N6 loud" };
+        for (int i = 0; i < 12; ++i) galeDial[i] = dial (ps[i], nm[i], { 26 + 71 * i, 618, 70, 70 });
     }
 
     //==========================================================================

@@ -25,6 +25,11 @@ private:
     void drawComp (juce::Graphics& g, juce::Rectangle<float> r);
     void drawLearn (juce::Graphics& g, juce::Rectangle<float> r);
     void drawDynamic (juce::Graphics& g, juce::Rectangle<float> r);          // EXTRAS: what the dynamic nodes do (static curve against the live one, the nodes moving)
+    void drawGale (juce::Graphics& g, juce::Rectangle<float> r);              // EXTRAS, GALE view: the Calm curve, the Gale curve, the curve now, the level that drives the morph
+    void drawGaleNote (juce::Graphics& g, juce::Rectangle<float> r);          // EXTRAS, GALE view: what each Gale knob does, in words
+    int graphMode = 0, galeHover = -1;                                        // 0 = DYNAMIC NODES, 1 = GALE; the Gale knob last pointed at (0..11, -1 none)
+    sk::con::Dial* galeDial[12] {};
+    sk::con::Key* modeKey[2] {};
     void drawDynNote (juce::Graphics& g, juce::Rectangle<float> r);          // EXTRAS: the plain explanation and a readout for each node
     void setExpanded (bool on);                                              // the EQ screen fills the window
     void toggleFollow();

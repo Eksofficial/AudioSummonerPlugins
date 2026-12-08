@@ -196,29 +196,36 @@ void WardenConsole::drawChannels (juce::Graphics& g, juce::Rectangle<float> r)
 {
     g.setColour (kText); g.setFont (mono (11.0f));
     g.drawText (">> TAKEN OFF EACH CHANNEL . GATE AND LIMITER", r.withHeight (20.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
-    const int n = haveView ? (view.slots >= 8 ? 8 : (view.slots >= 6 ? 6 : 2)) : 2;
+    // only the channels the host track has (a stereo track: L and R; mono: one; 5.1: six; 7.1: eight); one with no signal in or out lately is dimmed
+    int mask = haveView ? view.chMask : 3, idx[8], n = 0;
+    for (int c = 0; c < 8; ++c) if (mask & (1 << c)) idx[n++] = c;
+    if (n == 0) { idx[n++] = 0; mask = 1; }
     static const char* nm8[8] = { "L", "R", "C", "LFE", "LS", "RS", "BL", "BR" };
     const auto a = r.reduced (14.0f, 26.0f).withTrimmedBottom (18.0f);
-    const float range = 24.0f, cw = a.getWidth() / (float) n;
+    const float range = 24.0f, cw = a.getWidth() / (float) std::max (2, n);
     g.setColour (kTextDim.withAlpha (0.25f));
     for (int k = 0; k <= 4; ++k) g.drawHorizontalLine ((int) (a.getY() + a.getHeight() * (float) k / 4.0f), a.getX(), a.getRight());
-    for (int c = 0; c < n; ++c)
+    for (int i = 0; i < n; ++i)
     {
-        const float x = a.getX() + c * cw, bw = juce::jmin (26.0f, cw * 0.32f);
+        const int c = idx[i];
+        const bool live = haveView && (view.chActive & (1 << c)) != 0;
+        const float x = a.getX() + (float) i * cw, bw = juce::jmin (26.0f, cw * 0.32f), dim = live ? 1.0f : 0.3f;
         for (int b = 0; b < 2; ++b)
         {
-            const float val = haveView ? (b == 0 ? view.chGate[c] : view.chLim[c]) : 0.0f, ph = hold[b][c];
+            const float val = haveView && live ? (b == 0 ? view.chGate[c] : view.chLim[c]) : 0.0f, ph = live ? hold[b][c] : 0.0f;
             const float bx = x + cw * 0.5f + (b == 0 ? -bw - 2.0f : 2.0f);
-            g.setColour (juce::Colours::black.withAlpha (0.45f)); g.fillRect (bx, a.getY(), bw, a.getHeight());
+            g.setColour (juce::Colours::black.withAlpha (0.45f * dim + 0.1f)); g.fillRect (bx, a.getY(), bw, a.getHeight());
+            if (! live) continue;
             g.setColour (laneColour (b == 0 ? 0 : 2)); g.fillRect (bx, a.getY(), bw, a.getHeight() * juce::jlimit (0.0f, 1.0f, val / range));
             g.setColour (juce::Colours::white.withAlpha (0.8f)); g.fillRect (bx, a.getY() + a.getHeight() * juce::jlimit (0.0f, 1.0f, ph / range), bw, 2.0f);
         }
-        g.setColour (kText); g.setFont (mono (8.5f));
+        g.setColour ((live ? kText : kTextDim).withAlpha (live ? 1.0f : 0.55f)); g.setFont (mono (8.5f));
         g.drawText (nm8[c], juce::Rectangle<float> (x, a.getBottom() + 2.0f, cw, 12.0f), juce::Justification::centred, false);
+        if (! live) { g.setColour (kTextDim.withAlpha (0.7f)); g.setFont (mono (7.5f)); g.drawText ("NO SIGNAL", juce::Rectangle<float> (x, a.getCentreY() - 6.0f, cw, 12.0f), juce::Justification::centred, false); }
     }
     g.setColour (laneColour (0)); g.drawText ("GATE", r.withTrimmedRight (92.0f).withHeight (20.0f), juce::Justification::centredRight, false);
     g.setColour (laneColour (2)); g.drawText ("LIMITER", r.withHeight (20.0f).reduced (12.0f, 0.0f), juce::Justification::centredRight, false);
-    g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawText ("0 DB (TOP) TO -24 DB OFF . WHITE TICK = PEAK HOLD", r.withTrimmedLeft (230.0f).withTrimmedBottom (2.0f).withTop (r.getBottom() - 14.0f), juce::Justification::centredLeft, false);
+    g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawText ("0 DB (TOP) TO -24 DB OFF . WHITE TICK = PEAK HOLD . DIM = NO SIGNAL", r.withTrimmedLeft (230.0f).withTrimmedBottom (2.0f).withTop (r.getBottom() - 14.0f), juce::Justification::centredLeft, false);
 }
 
 //==============================================================================
@@ -235,11 +242,11 @@ void WardenConsole::tick()
         haveView = true;
         hist[0][histPos] = view.gateGr; hist[1][histPos] = view.deGr; hist[2][histPos] = view.limGr;
         histPos = (histPos + 1) % kHist;
-        const int n = view.slots >= 8 ? 8 : (view.slots >= 6 ? 6 : 2);
         for (int c = 0; c < 8; ++c)
         {
-            hold[0][c] = c < n ? juce::jmax (view.chGate[c], hold[0][c] - 0.25f) : 0.0f;
-            hold[1][c] = c < n ? juce::jmax (view.chLim[c], hold[1][c] - 0.25f) : 0.0f;
+            const bool on = (view.chMask & (1 << c)) != 0 && (view.chActive & (1 << c)) != 0;
+            hold[0][c] = on ? juce::jmax (view.chGate[c], hold[0][c] - 0.25f) : 0.0f;
+            hold[1][c] = on ? juce::jmax (view.chLim[c], hold[1][c] - 0.25f) : 0.0f;
         }
         hIn[hPos] = view.inDb; hOut[hPos] = view.outDb; hLufs[hPos] = view.lufs; hOpen[hPos] = view.gateOpen > 0 ? 1 : 0;
         hPos = (hPos + 1) % kHist;
