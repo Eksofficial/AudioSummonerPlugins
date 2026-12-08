@@ -228,14 +228,6 @@ pcon::Dial* PrismConsole::dial (int param, const juce::String& label, juce::Rect
 }
 
 // a click on a lane of the main screen, or on a row of the list of lines, chooses that line: the dials below follow it
-class PathPick : public juce::Component
-{
-public:
-    std::function<void (juce::Point<float>)> onPick;
-    PathPick() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
-    void mouseDown (const juce::MouseEvent& e) override { if (onPick) onPick (e.position); }
-};
-
 class PrismConsole::LinePick : public juce::Component
 {
 public:
@@ -343,7 +335,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     addAndMakeVisible (helpButton);
 
     // ---- the screens
-    mainScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLanes (g, r.withTrimmedBottom (26.0f)); drawEchoDots (g, r.withTrimmedTop (r.getHeight() - 26.0f)); if (darkSkin) sk::slate::cracks (g, r); };
+    mainScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLanes (g, r); if (darkSkin) sk::slate::cracks (g, r); };
     statusScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); };
     hexScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); };
     timesScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLineTimes (g, r); };
@@ -371,8 +363,10 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
 
     // timing unit
     key ("TEMPO SYNC", { 28, 198, 120, 26 }, 11.0f, [this] { return typed.getParam (pSync) > 0.5f; }, [this] { flip (typed.info (pSync).id); }, typed.paramHelp (pSync));
-    key ("FREEZE", { 154, 198, 120, 26 }, 11.0f, [this] { return typed.getParam (pFreeze) > 0.5f; }, [this] { flip (typed.info (pFreeze).id); }, typed.paramHelp (pFreeze));
+    key ("FREEZE", { 154, 198, 94, 26 }, 11.0f, [this] { return typed.getParam (pFreeze) > 0.5f; }, [this] { flip (typed.info (pFreeze).id); }, typed.paramHelp (pFreeze));
+    key ("...", { 252, 198, 22, 26 }, 11.0f, [] { return false; }, [this] { openPop (1); }, "Freeze settings: how long a Freeze lasts and what happens to the echoes when the song stops (the tail).");
     dial (pWobble, "Wobble", { 110, 238, 82, 84 }); dial (pDuck, "Duck", { 192, 238, 82, 84 });
+    key ("...", { 254, 236, 22, 18 }, 10.0f, [] { return false; }, [this] { openPop (0); }, "Duck settings: what it listens to, how fast the echoes duck and how fast they come back.");
 
     // the main screen and the topology
     mainScreen.setBounds (298, 128, 414, 216);
@@ -426,41 +420,44 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     startTimerHz (30);
 
     // =========================================================================
-    // PAGE 2: where the echoes land, the line matrix, groove and wobble, ducking and the tail
+    // PAGE 2 (EXTRAS) and PAGE 3 (GAME) are a drawer: the echo graph stays on top, the settings are below it. Drag the dots and squares in the two room graphs.
+    auto sharedGraph = [this]
+    {
+        extraPanels.push_back ({ { 20, 64, 860, 126 }, false, building });
+        extraScreen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLanes (g, r); if (darkSkin) sk::slate::cracks (g, r); });
+    };
+    auto dragScreen = [this] (pcon::Screen* s, bool tables)
+    {
+        s->setInterceptsMouseClicks (true, false); s->setMouseCursor (juce::MouseCursor::PointingHandCursor);
+        auto inner = [s] { return s->getLocalBounds().toFloat().reduced (1.5f); };
+        s->onDown = [this, inner, tables] (juce::Point<float> p) { roomDown (p, inner(), tables); };
+        s->onDrag = [this, inner] (juce::Point<float> p) { roomDrag (p, inner()); };
+        s->onUp = [this] { dragLine = -1; };
+        s->onWheel = [this, inner, tables] (juce::Point<float> p, float dy) { roomWheel (p, dy, inner(), tables); };
+    };
+    const auto note = [this] (juce::Rectangle<int> b, juce::String text, float font = 8.5f)
+    {
+        extraScreen (b, [text, font] (juce::Graphics& g, juce::Rectangle<float> r)
+        { g.setColour (kTextDim); g.setFont (mono (font)); g.drawFittedText (text, r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 12); });
+    };
+
     for (auto* c : getChildren())                                         // everything made so far is page 1 (except the header)
         if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2 && c != &thirdKey)
             pageOf.push_back ({ c, 0 });
-    {   // MAIN: the big graph in the middle, the status screen and the hexagon grow by the room the shared graph takes on the other pages; what is below moves down
-        auto grow = [] (juce::Component* k) { return k; };
-        for (auto& e : pageOf)
-        {
-            if (e.page != 0) continue;
-            auto b = e.c->getBounds();
-            if (e.c == &mainScreen || e.c == pickLane.get() || e.c == &hexScreen || e.c == &statusScreen) b.setHeight (b.getHeight() + kGraph);
-            else if (b.getY() >= 150) b = b.translated (0, kGraph);
-            e.c->setBounds (grow (e.c) ? b : b);
-        }
-    }
+
+    // ---- EXTRAS: the room, groove and wobble
     building = 1;
-    extraPanels = { { { 20, 64, 500, 346 }, false }, { { 528, 64, 352, 168 }, false }, { { 528, 242, 352, 168 }, false }, { { 20, 420, 860, 198 }, false } };
-    extraCaps = { { "WHERE THE ECHOES LAND", { 34, 69, 260, 14 } }, { "THE LINES IN THE ROOM", { 542, 69, 260, 14 } }, { "GROOVE AND WOBBLE", { 542, 247, 260, 14 } }, { "DUCKING, THE TAIL AND FREEZE", { 34, 425, 360, 14 } } };
-    extraScreen ({ 28, 88, 290, 318 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
-    cycleKey (pPath, { 326, 92, 186, 26 });
-    dial (pStep, "Step", { 326, 124, 90, 90 }); dial (pDistance, "Distance", { 420, 124, 90, 90 }); dial (pRearLvl, "Rear", { 326, 218, 90, 90 });
-    extraScreen ({ 326, 312, 186, 94 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText (juce::String (view.slots >= 6 ? "Surround track: " : "Stereo track: ") + "Circle moves each repeat on by Step degrees, so an echo travels round you. On a stereo track the angles set the pan.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 7); });
-    {
-        const int an[4] = { pAngle0, pAngle1, pAngle2, pAngle3 }, lv[4] = { pLvl0, pLvl1, pLvl2, pLvl3 }, pl[4] = { pPol0, pPol1, pPol2, pPol3 };
-        for (int i = 0; i < 4; ++i)
-        {
-            const int x = 534 + i * 86;
-            dial (an[i], "Line " + juce::String (i + 1), { x, 88, 80, 58 });
-            dial (lv[i], "Level", { x, 146, 80, 58 });
-            key ("FLIP", { x + 6, 206, 68, 22 }, 9.0f, [this, p = pl[i]] { return typed.getParam (p) > 0.5f; }, [this, p = pl[i]] { flip (typed.info (p).id); }, typed.paramHelp (pl[i]));
-        }
-    }
-    dial (pSwing, "Swing", { 534, 266, 84, 88 }); dial (pHumanize, "Humanize", { 620, 266, 84, 88 }); dial (pWobRate, "Wobble rate", { 706, 266, 84, 88 }); dial (pGlide, "Glide", { 792, 266, 84, 88 });
-    key ("TAP TEMPO", { 536, 366, 150, 28 }, 10.0f, [] { return false; },
+    sharedGraph();
+    extraPanels.push_back ({ { 20, 198, 500, 420 }, false, 1 }); extraPanels.push_back ({ { 528, 198, 352, 420 }, false, 1 });
+    extraCaps = { { "WHERE THE ECHOES LAND . DRAG A DOT", { 34, 203, 330, 14 } }, { "GROOVE AND WOBBLE", { 542, 203, 260, 14 } } };
+    dragScreen (extraScreen ({ 28, 222, 320, 388 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); }), false);
+    cycleKey (pPath, { 356, 222, 156, 26 });
+    dial (pStep, "Step", { 356, 254, 78, 90 }); dial (pDistance, "Distance", { 434, 254, 78, 90 }); dial (pRearLvl, "Rear", { 356, 348, 78, 90 });
+    extraScreen ({ 356, 444, 156, 166 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText (juce::String (view.slots >= 6 ? "Surround track: " : "Stereo track: ") + "drag a dot to place its line (angle, and Distance for all). The wheel over a dot is its level. Circle moves each repeat on by Step degrees. On a stereo track the angles set the pan.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 14); });
+    dial (pSwing, "Swing", { 540, 224, 108, 96 }); dial (pHumanize, "Humanize", { 649, 224, 108, 96 }); dial (pWobRate, "Wobble rate", { 758, 224, 108, 96 });
+    dial (pGlide, "Glide", { 540, 324, 108, 96 });
+    key ("TAP TEMPO", { 658, 330, 206, 28 }, 10.0f, [] { return false; },
          [this]
          {
              // the average of the last taps sets the Time of every line (keeping their ratios); in sync the song's tempo rules, so it does nothing
@@ -473,71 +470,142 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
              const float old0 = std::max (10.0f, typed.getParam (pL (0, lTime)));
              for (int i = 0; i < kLines; ++i) typed.setParamFromUi (pL (i, lTime), (float) juce::jlimit (10.0, 2000.0, ms * typed.getParam (pL (i, lTime)) / old0));
          }, "Tap the beat: the Time of every line follows the last few taps (their ratios stay). With Tempo Sync on, the song's tempo rules instead.");
-    cycleKey (pWobShape, { 692, 366, 176, 28 });
-    cycleKey (pDuckKey, { 28, 436, 238, 24 });
-    dial (pDuckAtk, "Duck attack", { 28, 462, 84, 112 }); dial (pDuckRel, "Duck release", { 112, 462, 84, 112 }); dial (pDuckSens, "Duck sens.", { 196, 462, 72, 112 });
-    cycleKey (pTail, { 270, 452, 196, 28 }); dial (pFade, "Tail fade", { 270, 484, 96, 118 }); dial (pFrzBars, "Freeze length", { 370, 484, 96, 118 });
-    extraScreen ({ 490, 448, 382, 162 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (9.0f)); g.drawFittedText ("Duck (on page 1) lowers the echoes while the sound plays: attack is how fast, release how fast they come back.\n\nWhen the song stops: Ring Out leaves the echoes; Cut stops them; Fade turns them down over the Tail fade time.\n\nFreeze length lets go of a Freeze after that many bars (0 holds).", r.reduced (10.0f, 8.0f).toNearestInt(), juce::Justification::topLeft, 12); });
+    cycleKey (pWobShape, { 658, 364, 206, 28 });
+    note ({ 540, 430, 324, 180 }, "Swing delays every other echo. Humanize loosens the timing. Wobble rate is the speed of the Wobble dial on the main page; Glide is how slowly a Time change slides.\n\nDuck and Freeze have their own settings: the ... keys beside them on the main page.", 9.0f);
 
-    // =========================================================================
-    // PAGE 3: GAME. Place tables A / B, Room Size, Magic Trail, the output meters
+    // ---- GAME: the place tables, the room size, the magic trail
     building = 2;
-    extraPanels.push_back ({ { 20, 64, 500, 346 }, false, 2 }); extraPanels.push_back ({ { 528, 64, 352, 168 }, false, 2 }); extraPanels.push_back ({ { 528, 242, 352, 168 }, false, 2 }); extraPanels.push_back ({ { 20, 420, 860, 198 }, false, 2 });
-    extraCaps.push_back ({ "PLACE TABLES", { 34, 69, 260, 14 }, 2 }); extraCaps.push_back ({ "TABLE B", { 542, 69, 260, 14 }, 2 }); extraCaps.push_back ({ "MAGIC TRAIL", { 542, 247, 260, 14 }, 2 }); extraCaps.push_back ({ "THE ECHOES AND THE OUTPUT", { 34, 425, 360, 14 }, 2 });
-    extraScreen ({ 28, 88, 290, 318 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTables (g, r); });
-    dial (pBetween, "Between", { 326, 92, 90, 90 }); dial (pSize, "Room size", { 420, 92, 90, 90 });
-    key ("GO TO A", { 326, 190, 90, 24 }, 10.0f, [] { return false; }, [this] { typed.setParamFromUi (pBetween, 0.0f); }, "Table A: the angles, levels and Distance of page 2.");
-    key ("GO TO B", { 420, 190, 90, 24 }, 10.0f, [] { return false; }, [this] { typed.setParamFromUi (pBetween, 100.0f); }, "Table B: the B dials on this page.");
-    dial (pBDistance, "B distance", { 326, 220, 90, 90 });
-    key ("COPY A TO B", { 420, 232, 90, 26 }, 8.5f, [] { return false; }, [this]
+    sharedGraph();
+    extraPanels.push_back ({ { 20, 198, 500, 420 }, false, 2 }); extraPanels.push_back ({ { 528, 198, 352, 142 }, false, 2 }); extraPanels.push_back ({ { 528, 348, 352, 270 }, false, 2 });
+    extraCaps.push_back ({ "PLACE TABLES . DRAG A CIRCLE OR A SQUARE", { 34, 203, 400, 14 }, 2 }); extraCaps.push_back ({ "MAGIC TRAIL", { 542, 203, 260, 14 }, 2 }); extraCaps.push_back ({ "THE OUTPUT", { 542, 353, 260, 14 }, 2 });
+    dragScreen (extraScreen ({ 28, 222, 320, 388 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTables (g, r); }), true);
+    dial (pBetween, "Between", { 356, 222, 78, 86 }); dial (pSize, "Room size", { 434, 222, 78, 86 });
+    key ("GO TO A", { 356, 312, 76, 24 }, 10.0f, [] { return false; }, [this] { typed.setParamFromUi (pBetween, 0.0f); }, "Table A: the circles.");
+    key ("GO TO B", { 436, 312, 76, 24 }, 10.0f, [] { return false; }, [this] { typed.setParamFromUi (pBetween, 100.0f); }, "Table B: the squares.");
+    dial (pBDistance, "B distance", { 356, 342, 78, 86 });
+    key ("COPY A TO B", { 434, 356, 80, 26 }, 8.0f, [] { return false; }, [this]
     {
         for (int i = 0; i < 4; ++i) { typed.setParamFromUi (pBAngle0 + i, typed.getParam (pAngle0 + i)); typed.setParamFromUi (pBLvl0 + i, typed.getParam (pLvl0 + i)); }
         typed.setParamFromUi (pBDistance, typed.getParam (pDistance));
     }, "Make table B the same as table A, to start from where you are.");
-    extraScreen ({ 326, 316, 186, 90 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Circles are table A, squares table B, the dots where the echoes are now. Between slides them along the dotted way. Room size scales every line's time (50 leaves it).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 8); });
-    {
-        const int an[4] = { pBAngle0, pBAngle1, pBAngle2, pBAngle3 }, lv[4] = { pBLvl0, pBLvl1, pBLvl2, pBLvl3 };
-        for (int i = 0; i < 4; ++i) { const int x = 534 + i * 86; dial (an[i], "Line " + juce::String (i + 1), { x, 90, 80, 68 }); dial (lv[i], "Level", { x, 160, 80, 68 }); }
-    }
-    dial (pTrail, "Trail", { 534, 266, 84, 88 }); dial (pTrailLen, "Length", { 620, 266, 84, 88 }); dial (pTrailRoot, "Pitch", { 706, 266, 84, 88 }); dial (pTrailSpin, "Spin", { 792, 266, 84, 88 });
-    cycleKey (pTrailScale, { 536, 366, 150, 28 });
-    key ("FIRE", { 692, 366, 176, 28 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (0); }, "Ring the trail now, with nothing coming in: a short run of the notes, to hear what it does.");
-    extraScreen ({ 28, 444, 560, 168 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawEchoMap (g, r); });
-    extraScreen ({ 596, 444, 276, 168 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<PStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<PStyle> (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });
+    extraScreen ({ 356, 436, 156, 174 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Circles are table A, squares table B, the dots where the echoes are now. Drag one to place it (angle, and its table's Distance); the wheel over it is its level. Between slides them along the dotted way. Room size scales every line's time (50 leaves it).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 14); });
+    dial (pTrail, "Trail", { 540, 222, 82, 88 }); dial (pTrailLen, "Length", { 622, 222, 82, 88 }); dial (pTrailRoot, "Pitch", { 704, 222, 82, 88 }); dial (pTrailSpin, "Spin", { 786, 222, 82, 88 });
+    cycleKey (pTrailScale, { 544, 312, 150, 24 });
+    key ("FIRE", { 700, 312, 168, 24 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (0); }, "Ring the trail now, with nothing coming in: a short run of the notes, to hear what it does.");
+    extraScreen ({ 536, 372, 336, 238 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<PStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<PStyle> (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     building = 0;
 
-    // ---- the path strip and the echo graph sit above every page; the page content starts lower (applyShift)
-    for (auto* ch : getChildren())
-        if (ch != &brand && ch != &presetScreen && ch != &prevKey && ch != &nextKey && ch != &helpButton && ch != &licenceKey && ch != &skinKey && ch != &bypassKey && ch != &pageKey1 && ch != &pageKey2 && ch != &thirdKey)
-            baseBounds.push_back ({ ch, ch->getBounds() });
-    pathScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPath (g, r); };
-    sharedScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    {
-        drawLanes (g, r);                      // time and level only: where the echoes land is the room screen (EXTRAS) and the tables (GAME)
-        if (darkSkin) sk::slate::cracks (g, r);
-    };
-    pathScreen.setBounds (28, 68, 844, 76); sharedScreen.setBounds (28, 156, 844, kGraph - 14);
-    addAndMakeVisible (pathScreen); addAndMakeVisible (sharedScreen);
-    {
-        auto* pk = new PathPick();
-        pk->onPick = [this] (juce::Point<float> p)
-        {
-            const auto bl = pathBlocks(); const int i = sk::path::hit (pathScreen.getLocalBounds().toFloat(), (int) bl.size(), p);
-            if (i >= 0) { const int pg = sk::path::targetPage (bl[(size_t) i], page); if (pg >= 0) setPage (pg); }
-        };
-        pk->setBounds (pathScreen.getBounds()); pathPick.reset (pk); addAndMakeVisible (*pathPick);
-    }
-    applyShift();
+    // ---- the Duck and Freeze panels (they open over the main page, beside the keys that open them)
+    makePop();
 }
 
-// the page content sits below the path strip, and below the echo graph on EXTRAS and GAME (on MAIN the big graph in the middle takes that room)
-void PrismConsole::applyShift()
+class PrismConsole::PopLayer : public juce::Component
 {
-    const int dy = page == 0 ? kStrip : kShift;
-    for (auto& b : baseBounds) b.first->setBounds (b.second.translated (0, dy));
-    sharedScreen.setVisible (page != 0);
+public:
+    explicit PopLayer (PrismConsole& o) : owner (o)
+    {
+        setInterceptsMouseClicks (true, true);
+        for (int i = 0; i < 2; ++i) { panel[i] = std::make_unique<Panel>(); addChildComponent (*panel[i]); }
+        panel[0]->title = "DUCK . WHAT IT LISTENS TO AND HOW FAST"; panel[1]->title = "FREEZE AND THE TAIL";
+        auto addDial = [this] (int w, int param, const juce::String& label, juce::Rectangle<int> b)
+        {
+            auto d = std::make_unique<pcon::Dial> (owner.typed, param, label); d->setBounds (b); panel[w]->addAndMakeVisible (*d);
+            owner.dials.push_back (std::move (d));
+        };
+        auto addCycle = [this] (int w, int param, juce::Rectangle<int> b)
+        {
+            auto k = std::make_unique<pcon::Key>(); auto* kp = k.get(); const int pm = param;
+            k->font = 9.5f; k->isOn = [] { return false; }; k->setBounds (b);
+            k->onClick = [this, pm] { sk::slate::pickChoice (owner.typed, pm, owner.cycles); };
+            k->setTooltip (owner.typed.paramHelp (param) + " Click to choose.");
+            panel[w]->addAndMakeVisible (*k); owner.cycles.push_back ({ kp, param }); owner.keys.push_back (std::move (k));
+        };
+        addCycle (0, pDuckKey, { 12, 32, 316, 24 });
+        addDial (0, pDuckAtk, "Attack", { 12, 62, 104, 100 }); addDial (0, pDuckRel, "Release", { 118, 62, 104, 100 }); addDial (0, pDuckSens, "Sensitivity", { 224, 62, 104, 100 });
+        addCycle (1, pTail, { 12, 32, 316, 24 });
+        addDial (1, pFade, "Tail fade", { 12, 62, 104, 100 }); addDial (1, pFrzBars, "Freeze length", { 118, 62, 104, 100 });
+        panel[1]->note = "Freeze lets go after this many bars. When the song stops: Ring Out leaves the echoes, Cut stops them, Fade turns them down over Tail fade.";
+        panel[0]->note = "Duck lowers the echoes while the sound plays (the Duck dial on the main page is how much).";
+    }
+    void show (int w)
+    {
+        for (int i = 0; i < 2; ++i) panel[i]->setVisible (i == w);
+        panel[w]->setBounds (286, 196, 340, 204);
+        setBounds (0, 0, kW, kH); setVisible (true); toFront (false); repaint();
+    }
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        for (auto& p : panel) if (p->isVisible() && p->getBounds().contains (e.getPosition())) return;
+        setVisible (false);
+    }
+private:
+    struct Panel : juce::Component
+    {
+        juce::String title, note;
+        void paint (juce::Graphics& g) override
+        {
+            const auto b = getLocalBounds().toFloat().reduced (1.0f);
+            pcon::cream (g, b, 10.0f);
+            g.setColour (pcon::kInk); g.setFont (pcon::mono (9.5f)); g.drawText (title, b.withTrimmedLeft (12.0f).withHeight (24.0f), juce::Justification::centredLeft, true);
+            g.setColour (pcon::kInkDim); g.setFont (pcon::mono (7.5f, false)); g.drawFittedText (note, juce::Rectangle<int> (12, (int) b.getBottom() - 34, (int) b.getWidth() - 24, 30), juce::Justification::topLeft, 3);
+        }
+    };
+    PrismConsole& owner;
+    std::unique_ptr<Panel> panel[2];
+};
+
+void PrismConsole::makePop() { pop = std::make_unique<PopLayer> (*this); addChildComponent (*pop); pop->setBounds (0, 0, kW, kH); pop->setVisible (false); }
+void PrismConsole::openPop (int which) { if (pop) static_cast<PopLayer&> (*pop).show (which); }
+void PrismConsole::closePop() { if (pop) pop->setVisible (false); }
+
+// ---- dragging the room (EXTRAS) and the place tables (GAME)
+namespace
+{
+    struct Ring { juce::Point<float> c; float R; };
+    Ring ringOf (juce::Rectangle<float> r) { return { { r.getCentreX(), r.getCentreY() + 8.0f }, std::min (r.getWidth() * 0.5f - 24.0f, r.getHeight() * 0.5f - 22.0f) }; }
+    juce::Point<float> ringAt (const Ring& k, float rad, float deg) { const float a = juce::degreesToRadians (deg); return { k.c.x + std::sin (a) * rad, k.c.y - std::cos (a) * rad }; }
+    float ringRad (const Ring& k, float d, int i) { return k.R * (0.35f + 0.55f * d * (0.5f + 0.1f * (float) i)); }
+}
+
+void PrismConsole::roomDown (juce::Point<float> p, juce::Rectangle<float> r, bool tables)
+{
+    const auto k = ringOf (r);
+    const int n = juce::jlimit (1, 4, juce::roundToInt (typed.getParam (pLines)));
+    const float dA = typed.getParam (pDistance) * 0.01f, dB = typed.getParam (pBDistance) * 0.01f;
+    float best = 18.0f; dragLine = -1; dragB = false;
+    for (int i = 0; i < n; ++i)
+    {
+        const float aA = haveView && ! tables ? view.lineAngle[(size_t) i] : typed.getParam (pAngle0 + i);
+        const float dd = p.getDistanceFrom (ringAt (k, ringRad (k, dA, i), aA));
+        if (dd < best) { best = dd; dragLine = i; dragB = false; }
+        if (tables)
+        {
+            const float db = p.getDistanceFrom (ringAt (k, ringRad (k, dB, i), typed.getParam (pBAngle0 + i)));
+            if (db < best) { best = db; dragLine = i; dragB = true; }
+        }
+    }
+    dragTables = tables;
+    if (dragLine >= 0) roomDrag (p, r);
+}
+
+void PrismConsole::roomDrag (juce::Point<float> p, juce::Rectangle<float> r)
+{
+    if (dragLine < 0) return;
+    const auto k = ringOf (r);
+    const float dx = p.x - k.c.x, dy = p.y - k.c.y, len = std::sqrt (dx * dx + dy * dy);
+    if (len > 5.0f) typed.setParamFromUi (dragB ? pBAngle0 + dragLine : pAngle0 + dragLine, (float) juce::roundToInt (juce::radiansToDegrees (std::atan2 (dx, -dy))));
+    const float d = juce::jlimit (0.0f, 1.0f, ((len / k.R - 0.35f) / 0.55f) / (0.5f + 0.1f * (float) dragLine));
+    typed.setParamFromUi (dragB ? pBDistance : pDistance, (float) juce::roundToInt (d * 100.0f));
+}
+
+void PrismConsole::roomWheel (juce::Point<float> p, float dy, juce::Rectangle<float> r, bool tables)
+{
+    roomDown (p, r, tables);
+    if (dragLine < 0) return;
+    const int idx = (dragB ? pBLvl0 : pLvl0) + dragLine;
+    typed.setParamFromUi (idx, juce::jlimit (-24.0f, 6.0f, typed.getParam (idx) + dy * 6.0f));
+    dragLine = -1;
 }
 
 void PrismConsole::selectLine (int L)
@@ -588,7 +656,7 @@ void PrismConsole::timerCallback()
     if (licenceKey.isVisible() && typed.licensed.load()) licenceKey.setVisible (false);
     for (auto& k : keys) k->refresh();
     for (auto& d : dials) d->refresh();
-    for (pcon::Screen* s : { &presetScreen, &pathScreen, &sharedScreen, &mainScreen, &statusScreen, &hexScreen, &timesScreen, &chainScreen }) s->repaint();
+    for (pcon::Screen* s : { &presetScreen, &mainScreen, &statusScreen, &hexScreen, &timesScreen, &chainScreen }) s->repaint();
     for (auto& x : extraScreens) x->repaint();
     for (auto& c : cycles)
     {
@@ -596,7 +664,7 @@ void PrismConsole::timerCallback()
         const juce::String tx = juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String();
         if (c.first->text != tx) { c.first->text = tx; c.first->repaint(); }
     }
-    if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick(); }     // for the screenshot tool
+    if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick(); if (const char* e = std::getenv ("SK_POP")) openPop (std::atoi (e)); }     // for the screenshot tool
     for (auto* d : lineDials[sel]) d->setAlpha (sel < juce::roundToInt (typed.getParam (pLines)) ? 1.0f : 0.45f);          // a line that is off
 }
 
@@ -608,19 +676,15 @@ void PrismConsole::paint (juce::Graphics& g)
     auto panels = [this] (juce::Graphics& gg)
     {
         cream (gg, { 20, 14, 860, 40 });
-        cream (gg, { 20, 62, 860, 82 });                                                  // the path strip
-        if (page != 0) cream (gg, { 20, 150, 860, (float) kGraph });                       // and the echo graph, on EXTRAS and GAME
-        gg.addTransform (juce::AffineTransform::translation (0.0f, page == 0 ? (float) kStrip : (float) kShift));       // everything else is the page, lower down
         if (page >= 1) { for (const auto& e : extraPanels) if (e.pg == page) { if (e.well) well (gg, e.r); else cream (gg, e.r); } return; }
-        constexpr float E = (float) kGraph;
-        cream (gg, { 20, 64, 262, 118 + E });
-        cream (gg, { 20, 190 + E, 262, 162 });
+        cream (gg, { 20, 64, 262, 118 });
+        cream (gg, { 20, 190, 262, 162 });
         cream (gg, { 290, 64, 430, 48 });
-        cream (gg, { 290, 120, 430, 232 + E });
-        cream (gg, { 728, 64, 152, 140 + E });
-        well (gg, { 728, 212 + E, 152, 140 });
-        cream (gg, { 20, 362 + E, 424, 230 });
-        cream (gg, { 452, 362 + E, 428, 230 });
+        cream (gg, { 290, 120, 430, 232 });
+        cream (gg, { 728, 64, 152, 140 });
+        well (gg, { 728, 212, 152, 140 });
+        cream (gg, { 20, 362, 424, 230 });
+        cream (gg, { 452, 362, 428, 230 });
     };
     if (darkSkin)
     {
@@ -640,18 +704,16 @@ void PrismConsole::paint (juce::Graphics& g)
     {
         g.setGradientFill (juce::ColourGradient (kBack.brighter (0.08f), b.getCentreX(), 0.0f, kBack.darker (0.4f), b.getCentreX(), b.getBottom(), false));
         g.fillRect (b);
-        g.saveState(); panels (g); g.restoreState();
+        panels (g);
     }
-    g.saveState(); g.addTransform (juce::AffineTransform::translation (0.0f, page == 0 ? (float) kStrip : (float) kShift));
     if (page >= 1) { for (const auto& c : extraCaps) if (c.pg == page) caption (g, c.t, c.r, kInk); }
     else {
-    caption (g, "TIMING . LINE " + juce::String (sel + 1), { 34, 224 + (float) kGraph, 200, 12 }, kInk);
-    caption (g, "BLEND", { 740, 215 + (float) kGraph, 100, 12 }, kInk);
-    caption (g, "LINES", { 740, 305 + (float) kGraph, 100, 12 }, kInk);
-    caption (g, "THE DELAY . LINE " + juce::String (sel + 1), { 466, 367 + (float) kGraph, 260, 14 }, kInk);
-    caption (g, "THE ECHO EFFECTS . LINE " + juce::String (sel + 1) + "  (ONLY ON THE ECHOES)", { 34, 367 + (float) kGraph, 380, 14 }, kInk);
+    caption (g, "TIMING . LINE " + juce::String (sel + 1), { 34, 224, 200, 12 }, kInk);
+    caption (g, "BLEND", { 740, 215, 100, 12 }, kInk);
+    caption (g, "LINES", { 740, 305, 100, 12 }, kInk);
+    caption (g, "THE DELAY . LINE " + juce::String (sel + 1), { 466, 367, 260, 14 }, kInk);
+    caption (g, "THE ECHO EFFECTS . LINE " + juce::String (sel + 1) + "  (ONLY ON THE ECHOES)", { 34, 367, 380, 14 }, kInk);
     }
-    g.restoreState();
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
 }
 
@@ -674,18 +736,6 @@ void PrismConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
     };
     for (int i = 0; i < lines.size(); ++i)
         g.drawText (lines[i], r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * (float) i).withHeight (16.0f), juce::Justification::centredLeft, false);
-    if (r.getHeight() > 150.0f)                                        // the tall MAIN screen: every line's time, feedback and pitch
-    {
-        g.setColour (kTextDim); g.setFont (mono (9.5f, false));
-        g.drawText ("LINE  TIME   FB   PITCH", r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * 4.0f + 6.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
-        for (int i = 0; i < n; ++i)
-        {
-            const float ms2 = haveView && view.lineMs[(size_t) i] > 5.0f ? view.lineMs[(size_t) i] : typed.getParam (pL (i, lTime));
-            g.setColour (kLineCols[i]);
-            g.drawText (juce::String (i + 1) + "   " + juce::String (juce::roundToInt (ms2)).paddedLeft (' ', 5) + " " + juce::String (juce::roundToInt (typed.getParam (pL (i, lFeedback)))).paddedLeft (' ', 3) + "%  " + juce::String (typed.getParam (pL (i, lPitch)), 1) + " st",
-                        r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * 4.0f + 22.0f + 15.0f * (float) i).withHeight (15.0f), juce::Justification::centredLeft, false);
-        }
-    }
     float cx = r.getX() + 14.0f;
     if (darkSkin)                                                      // now and then the prompt types a line nobody sent
     {
@@ -705,7 +755,7 @@ void PrismConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
     using namespace pcon;
     const int md = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMode)));
     const auto c = juce::Point<float> (r.getCentreX(), r.getCentreY() - 2.0f);
-    const float R = juce::jmax (28.0f, juce::jmin (r.getWidth() * 0.34f, r.getHeight() * 0.30f));
+    const float R = 28.0f;
     juce::Path hex;
     for (int i = 0; i < 6; ++i)
     {
@@ -752,77 +802,6 @@ void PrismConsole::drawLineTimes (juce::Graphics& g, juce::Rectangle<float> r)
         // a blinking < at the end of every row: click the row to choose that line
         if (blink < 18) { g.setColour (i == sel ? kLit : kText.withAlpha (0.9f)); g.setFont (mono (13.0f)); g.drawText ("<", juce::Rectangle<float> (r.getRight() - 22.0f, y - 1.0f, 16.0f, 17.0f), juce::Justification::centred, false); }
     }
-}
-
-std::vector<sk::path::Block> PrismConsole::pathBlocks() const
-{
-    using namespace sk::path;
-    const int topo = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pTopology))), md = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pMode)));
-    const int n = juce::jlimit (1, 4, juce::roundToInt (typed.getParam (pLines)));
-    auto P = [this] (int i) { return typed.getParam (i); };
-    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
-    const int L = sel;
-    juce::StringArray fx;
-    if (P (pL (L, lHighPass)) > 21.0f) fx.add ("HP"); if (P (pL (L, lLowPass)) < 11900.0f) fx.add ("LP"); if (P (pL (L, lSat)) > 0.5f) fx.add ("SAT");
-    if (P (pL (L, lDist)) > 0.5f) fx.add ("DIST"); if (P (pL (L, lBits)) < 15.9f || P (pL (L, lRate)) > 1.02f) fx.add ("CRSH");
-    juce::String fxLine1, fxLine2;     // the effects that fit in nine letters, then the rest
-    for (const auto& f : fx) { auto& l = (fxLine2.isEmpty() && (fxLine1 + " " + f).trim().length() <= 9) ? fxLine1 : fxLine2; l = (l + " " + f).trim(); }
-    const float ms = haveView && view.lineMs[(size_t) L] > 5.0f ? view.lineMs[(size_t) L] : P (pL (L, lTime)), pitch = P (pL (L, lPitch));
-    const bool groove = P (pSwing) > 0.5f || P (pHumanize) > 0.5f, wob = P (pWobble) > 0.5f, frz = P (pFreeze) > 0.5f, duck = P (pDuck) > 0.5f;
-    return {
-        { "IN", "", "", true, 0, true },
-        { "LINES", juce::String (n) + " " + juce::String (kTopologyNames[topo]).toUpperCase().upToFirstOccurrenceOf (" ", false, false).substring (0, 7), juce::String (juce::roundToInt (ms)) + "MS", true, pageMain },
-        { "MODE", juce::String (kModeNames[md]).toUpperCase().replace ("DE-SHIMMER", "DE-SHIM"), std::abs (pitch) > 0.05f ? juce::String (pitch, 1) + " ST" : "FB " + juce::String (juce::roundToInt (P (pL (L, lFeedback)))), true, pageMain },
-        { "ECHO FX", fx.isEmpty() ? juce::String ("OFF") : fxLine1, fxLine2, ! fx.isEmpty(), pageMain },
-        { "DUCK", duck ? pct (P (pDuck)) : juce::String ("OFF"), duck ? juce::String (juce::roundToInt (P (pDuckAtk))) + "/" + juce::String (juce::roundToInt (P (pDuckRel))) + " MS" : "", duck, pageMain | pageExtras },
-        { "GROOVE", groove ? "SW " + juce::String (juce::roundToInt (P (pSwing))) : (wob ? "WOB " + pct (P (pWobble)) : juce::String ("OFF")), groove ? "HU " + juce::String (juce::roundToInt (P (pHumanize))) : juce::String(), groove || wob, pageMain | pageExtras },
-        { "ROOM", juce::String (kPathNames[juce::jlimit (0, 3, juce::roundToInt (P (pPath)))]).toUpperCase(), "DIST " + pct (P (pDistance)), P (pPath) > 0.5f || P (pDistance) < 99.0f, pageExtras },
-        { "TABLES", "BTW " + pct (P (pBetween)), "SIZE " + pct (P (pSize)), P (pBetween) > 0.5f || std::abs (P (pSize) - 50.0f) > 0.5f, pageGame },
-        { "TRAIL", P (pTrail) > 0.5f ? pct (P (pTrail)) : juce::String ("OFF"), "", P (pTrail) > 0.5f, pageGame },
-        { "TAIL", juce::String (kTailNames[juce::jlimit (0, 2, juce::roundToInt (P (pTail)))]).toUpperCase(), frz ? "FREEZE ON" : "", frz || juce::roundToInt (P (pTail)) != 0, pageMain | pageExtras },
-        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain },
-    };
-}
-
-void PrismConsole::drawPath (juce::Graphics& g, juce::Rectangle<float> r)
-{
-    using namespace pcon;
-    sk::path::Colours c;
-    c.text = kText; c.dim = kTextDim; c.accent = PStyle::lit(); c.here = kText;
-    c.page[0] = juce::Colour (0xff9fe0b4); c.page[1] = juce::Colour (0xffffc46b); c.page[2] = juce::Colour (0xffff9bb8);
-    sk::path::draw (g, r, pathBlocks(), page, inSm, c, mono (9.5f), mono (9.5f, true), mono (8.0f, false), mono (8.0f, true));
-}
-
-// where the echoes sit in the room: time across (the same scale as the lanes), angle up, one colour for each line
-void PrismConsole::drawEchoDots (juce::Graphics& g, juce::Rectangle<float> r)
-{
-    using namespace pcon;
-    const int topo = haveView ? view.topology : juce::roundToInt (typed.getParam (pTopology));
-    const int n = juce::jlimit (1, 4, haveView ? view.lines : juce::roundToInt (typed.getParam (pLines)));
-    const auto in = r.reduced (14.0f, 2.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.3f)); g.fillRoundedRectangle (in, 3.0f);
-    g.setColour (kTextDim.withAlpha (0.25f)); g.drawHorizontalLine ((int) in.getCentreY(), in.getX(), in.getRight());
-    float ms[4], total = 0.0f, longest = 0.0f;
-    for (int i = 0; i < 4; ++i) ms[i] = haveView && view.lineMs[(size_t) i] > 5.0f ? view.lineMs[(size_t) i] : typed.getParam (pL (i, lTime));
-    for (int i = 0; i < n; ++i) { total += ms[i]; longest = juce::jmax (longest, ms[i]); }
-    const float span = topo == tCascade ? juce::jmax (1.0f, total * 2.0f) : juce::jmax (1.0f, longest * 4.2f);
-    const float fb = juce::jlimit (0.05f, 0.95f, haveView ? view.fb : typed.getParam (pFeedback) * 0.01f);
-    const float sm = typed.getParam (pRearLvl);
-    juce::ignoreUnused (sm);
-    for (int i = 0; i < n; ++i)
-    {
-        const float ang = haveView ? view.effAngle[(size_t) i] : typed.getParam (pAngle0 + i);
-        const float y = in.getCentreY() - in.getHeight() * 0.5f * juce::jlimit (-1.0f, 1.0f, ang / 90.0f) * 0.85f;
-        for (int k = 1; k < 8; ++k)
-        {
-            const float x = in.getX() + in.getWidth() * (ms[i] * (float) k) / span, lv = std::pow (fb, (float) (k - 1));
-            if (x > in.getRight() - 3.0f || lv < 0.03f) break;
-            const float rr = 1.5f + 3.2f * lv;
-            g.setColour (kLineCols[i].withAlpha (0.25f + 0.7f * lv)); g.fillEllipse (x - rr, y - rr, rr * 2.0f, rr * 2.0f);
-        }
-    }
-    g.setColour (kTextDim); g.setFont (mono (7.5f));
-    g.drawText ("ROOM", in.withTrimmedLeft (4.0f).withHeight (10.0f), juce::Justification::centredLeft, false);
 }
 
 void PrismConsole::drawChain (juce::Graphics& g, juce::Rectangle<float> r)
@@ -983,10 +962,9 @@ void PrismConsole::drawLanes (juce::Graphics& g, juce::Rectangle<float> scr)
 // page 2: the machinery
 void PrismConsole::setPage (int p)
 {
-    page = p; panelCache = {};
+    page = p; panelCache = {}; closePop();
     for (auto& e : pageOf) e.c->setVisible (e.page == page);
     if (page == 0) selectLine (sel);
-    applyShift();
     repaint();
 }
 

@@ -3,7 +3,6 @@
 #include "PrismProcessor.h"
 #include "SkUI.h"
 #include "SkSlate.h"
-#include "SkPathStrip.h"
 #include "SkHelp.h"
 #include "SkGame.h"
 #include <array>
@@ -127,8 +126,16 @@ namespace pcon
     {
     public:
         std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw;
+        // opt-in: a screen that can be dragged on (the room and the place tables); the point is in the screen's own coordinates
+        std::function<void (juce::Point<float>)> onDown, onDrag;
+        std::function<void (juce::Point<float>, float)> onWheel;
+        std::function<void()> onUp;
         Screen() { setInterceptsMouseClicks (false, false); }
         void paint (juce::Graphics& g) override;
+        void mouseDown (const juce::MouseEvent& e) override { if (onDown) onDown (e.position); }
+        void mouseDrag (const juce::MouseEvent& e) override { if (onDrag) onDrag (e.position); }
+        void mouseUp (const juce::MouseEvent&) override { if (onUp) onUp(); }
+        void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { if (onWheel) onWheel (e.position, w.deltaY); }
     };
 }
 
@@ -142,8 +149,7 @@ public:
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }
 
-    // the path strip sits above every page; the echo graph sits there too on EXTRAS and GAME (on MAIN it is the big graph in the middle, stretched to fill the same room)
-    static constexpr int kW = 900, kStrip = 88, kGraph = 126, kShift = kStrip + kGraph, kH = 624 + kShift;
+    static constexpr int kW = 900, kH = 624;
 
 private:
     void timerCallback() override;
@@ -154,11 +160,6 @@ private:
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
     void drawLineTimes (juce::Graphics& g, juce::Rectangle<float> r);
     void drawChain (juce::Graphics& g, juce::Rectangle<float> r);
-    void drawPath (juce::Graphics& g, juce::Rectangle<float> r);                  // the signal path strip: every block, its value, which page it is on
-    std::vector<sk::path::Block> pathBlocks() const;
-    void drawEchoDots (juce::Graphics& g, juce::Rectangle<float> r);               // where the echoes sit in the room, along the bottom of the echo graph
-    void applyShift();
-    std::vector<std::pair<juce::Component*, juce::Rectangle<int>>> baseBounds;
     // page 2 (the EXTRAS key): the room, the line matrix, the groove, ducking and tail
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
     void drawEchoes (juce::Graphics& g, juce::Rectangle<float> r);
@@ -167,6 +168,16 @@ private:
     void drawEchoMap (juce::Graphics& g, juce::Rectangle<float> r);
     sk::game::MeterState meters;
     void setPage (int p);
+    // Duck and Freeze keep one control each on MAIN; the rest of their settings open in a small panel beside them
+    class PopLayer; std::unique_ptr<juce::Component> pop;
+    void makePop();
+    void openPop (int which);
+    void closePop();
+    // the room and the place tables: drag a dot (a square is table B) to set its angle and distance; the wheel is its level
+    void roomDown (juce::Point<float> p, juce::Rectangle<float> r, bool tables);
+    void roomDrag (juce::Point<float> p, juce::Rectangle<float> r);
+    void roomWheel (juce::Point<float> p, float dy, juce::Rectangle<float> r, bool tables);
+    int dragLine = -1; bool dragB = false, dragTables = false;
     void reg (juce::Component& c) { pageOf.push_back ({ &c, building }); c.setVisible (building == page); }
     pcon::Key* cycleKey (int param, juce::Rectangle<int> b);
     pcon::Screen* extraScreen (juce::Rectangle<int> b, std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw);
@@ -191,8 +202,6 @@ private:
     float t = 0.0f, inSm = 0.0f;
     std::vector<float> pulses;   // ages in seconds of the sounds that went into the lanes
 
-    pcon::Screen pathScreen, sharedScreen;
-    std::unique_ptr<juce::Component> pathPick;
     pcon::Screen brand, presetScreen, mainScreen, statusScreen, hexScreen, timesScreen, chainScreen;
     class LinePick; std::unique_ptr<juce::Component> pickLane, pickRow; int sel = 0;                // the line whose dials are shown
     void selectLine (int L);
