@@ -263,7 +263,7 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
 {
     for (int i = 0; i < kHist; ++i) { hist[0][i] = hist[1][i] = dropHist[i] = 1.0f; }
     panel ({ 20, 64, 860, 170 });
-    screen ({ 28, 72, 844, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); });
+    auto* topA = screen ({ 28, 72, 844, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); });
     panel ({ 20, 242, 420, 280 }); panel ({ 448, 242, 300, 280 }); panel ({ 756, 242, 124, 280 });
     panel ({ 20, 530, 860, 112 });
 
@@ -348,4 +348,36 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
     screen ({ 596, 372, 276, 208 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     key ("< EXTRAS", { 596, 588, 276, 36 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     beginPage (0);
+
+    // ---- the path strip above every page; the curves and the tremolo are the shared graph
+    PathSetup ps;
+    ps.splitY = 235; ps.stretch = { topA };
+    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); };
+    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
+    ps.blocks = [this] { return pathBlocks(); };
+    pathStrip (std::move (ps));
+}
+
+// one line a block: name, two short values, on / off, the pages its controls are on (the table the path strip reads)
+std::vector<sk::path::Block> FrayConsole::pathBlocks() const
+{
+    using namespace sk::path;
+    auto P = [this] (int i) { return typed.getParam (i); };
+    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+    auto mode = [this, &P] (int pm) { return juce::String (kModeNames[juce::jlimit (0, 23, juce::roundToInt (P (pm)))]).toUpperCase(); };
+    const bool three = juce::roundToInt (P (pBands)) == 1;
+    const int tm = juce::jlimit (0, 12, juce::roundToInt (P (pTrMode)));
+    return {
+        { "IN", "", "", true, 0, true },
+        { "SPLIT", three ? "3 BANDS" : "1 BAND", three ? juce::String (juce::roundToInt (P (pX1))) + "/" + juce::String (juce::roundToInt (P (pX2))) : juce::String(), three, pageMain | pageExtras },
+        { "LOW", mode (pMode0), pct (P (pDrv0)), P (pDrv0) > 0.5f, pageMain },
+        { "MID", mode (pMode1), pct (P (pDrv1)), three && P (pDrv1) > 0.5f, pageMain },
+        { "HIGH", mode (pMode2), pct (P (pDrv2)), three && P (pDrv2) > 0.5f, pageMain },
+        { "PUSH", "BIAS " + pct (P (pBias)), "FOLLOW " + juce::String (juce::roundToInt (P (pFollow))), P (pBias) != 0.0f || P (pFollow) != 0.0f, pageExtras },
+        { "TREM", juce::String (kTremNames[tm]).toUpperCase(), juce::String (P (pTrRate), 1) + "HZ " + pct (P (pTrDepth)), P (pTrDepth) > 0.5f, pageMain },
+        { "DAMAGE", pct (P (pDamage)), "SEED " + juce::String (juce::roundToInt (P (pSeed))), P (pDamage) > 0.5f, pageMain },
+        { "HEALTH", juce::String (juce::roundToInt (P (pHealth))), P (pHealth) < 99.5f ? "HURT" : "CLEAN", P (pHealth) < 99.5f, pageGame },
+        { "HIT", P (pHitAmt) > 0.5f ? pct (P (pHitAmt)) : juce::String ("OFF"), juce::String (juce::roundToInt (P (pHitTime))) + "MS", P (pHitAmt) > 0.5f, pageGame },
+        { "MIX", pct (P (pMix)), "TONE " + juce::String (juce::roundToInt (P (pTone))), true, pageMain | pageExtras },
+    };
 }

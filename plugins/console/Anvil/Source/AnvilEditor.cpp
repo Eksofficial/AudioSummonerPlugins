@@ -229,7 +229,7 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
     panel ({ 20, 64, 860, 190 });
     for (int i = 0; i < 4; ++i) panel ({ (float) (20 + i * 218), 262, 206, 262 });
     panel ({ 20, 532, 860, 100 });
-    screen ({ 28, 72, 844, 174 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r); });
+    auto* scopeScreen = screen ({ 28, 72, 844, 174 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r); });
     for (int i = 0; i < 4; ++i)
     {
         const int x = 20 + i * 218;
@@ -303,4 +303,35 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
     screen ({ 596, 372, 276, 208 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     key ("< EXTRAS", { 596, 588, 276, 36 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     beginPage (0);
+
+    // ---- the path strip above every page; the scope is the shared graph
+    PathSetup ps;
+    ps.splitY = 255; ps.stretch = { scopeScreen };
+    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r); };
+    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
+    ps.blocks = [this] { return pathBlocks(); };
+    pathStrip (std::move (ps));
+}
+
+// one line a block: name, two short values, on / off, the pages its controls are on
+std::vector<sk::path::Block> AnvilConsole::pathBlocks() const
+{
+    using namespace sk::path;
+    auto P = [this] (int i) { return typed.getParam (i); };
+    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+    auto hz = [] (float v) { return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + "K" : juce::String (juce::roundToInt (v)); };
+    bool shaped = false, driven = false;
+    for (int i = 0; i < 4; ++i) { shaped = shaped || std::abs (P (pAtk0 + i)) > 0.5f || std::abs (P (pSus0 + i)) > 0.5f; driven = driven || P (pDrv0 + i) > 0.5f; }
+    const int st = juce::jlimit (0, 2, juce::roundToInt (P (pStMode))), wp = juce::jlimit (0, 5, juce::roundToInt (P (pWeapon)));
+    return {
+        { "IN", "", "", true, 0, true },
+        { "SPLIT", hz (P (pX1)) + " HZ", hz (P (pX2)) + " / " + hz (P (pX3)), true, pageMain },
+        { "SHAPE", "RANGE " + juce::String (P (pRange), 0) + " DB", "FLOOR " + juce::String (juce::roundToInt (P (pFloor))), shaped, pageMain | pageExtras },
+        { "FOLLOW", "FAST " + juce::String (P (pFast), 1) + "MS", "SLOW " + juce::String (juce::roundToInt (P (pSlow))) + "MS", true, pageMain | pageExtras },
+        { "SAT", juce::roundToInt (P (pSatPos)) == 0 ? juce::String ("BEFORE") : juce::String ("AFTER"), "HIT " + pct (P (pHitSat)), driven || std::abs (P (pHitSat)) > 0.5f, pageMain | pageExtras },
+        { "STEREO", juce::String (kStModeNames[st]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), "C " + juce::String (juce::roundToInt (P (pCentre))) + " R " + juce::String (juce::roundToInt (P (pRear))), true, pageExtras },
+        { "INTENSITY", juce::String (kWeaponNames[wp]).toUpperCase(), pct (P (pIntens)), P (pIntens) > 0.5f, pageGame },
+        { "BUSY", pct (P (pBusy)), "", P (pBusy) > 0.5f, pageGame },
+        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain },
+    };
 }

@@ -533,4 +533,68 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     screen ({ 596, 416, 276, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     key ("< EXTRAS", { 20, 692, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     beginPage (0);
+
+    // ---- the path strip above every page; the density axis, the lines and the status are the shared graph
+    PathSetup ps;
+    ps.splitY = 205; ps.stretch = { mainScreen, statusScreen, lineHit.get() };
+    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMini (g, r.withTrimmedRight (284.0f)); drawStatus (g, r.withTrimmedLeft (r.getWidth() - 276.0f)); };
+    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
+    ps.blocks = [this] { return pathBlocks(); };
+    pathStrip (std::move (ps));
+}
+
+// the main screen in a low strip: the Density axis on top, a bar for each line under it
+void ChantryConsole::drawMini (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    const float dens = haveView ? view.density : typed.getParam (pDensity);
+    const auto lit = dark ? sk::slate::emberHi : kLit;
+    g.setColour (kText); g.setFont (mono (9.0f));
+    g.drawText (">> DENSITY . " + juce::String (kRegionNames[region()]).toUpperCase(), r.withHeight (20.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    const auto st = juce::Rectangle<float> (r.getX() + 190.0f, r.getY() + 4.0f, r.getWidth() - 204.0f, 12.0f); const float y = st.getCentreY();
+    g.setColour (kTextDim.withAlpha (0.4f)); g.fillRoundedRectangle (st.getX(), y - 2.0f, st.getWidth(), 4.0f, 2.0f);
+    const float bx = st.getX() + st.getWidth() * dens / 100.0f;
+    g.setColour (lit.withAlpha (0.85f)); g.fillRoundedRectangle (st.getX(), y - 2.0f, bx - st.getX(), 4.0f, 2.0f);
+    for (int i = 0; i < 5; ++i) { g.setColour (kTextDim.withAlpha (0.9f)); g.fillRect (st.getX() + st.getWidth() * (float) kStops[i] / 100.0f - 1.0f, y - 5.0f, 2.0f, 10.0f); }
+    g.setColour (juce::Colour (0xff0a0d0c)); g.fillEllipse (bx - 6.0f, y - 6.0f, 12.0f, 12.0f);
+    g.setColour (lit); g.fillEllipse (bx - 4.0f, y - 4.0f, 8.0f, 8.0f);
+    const auto area = r.withTrimmedTop (26.0f).withTrimmedBottom (6.0f).reduced (12.0f, 0.0f);
+    const float cw = area.getWidth() / (float) kLines;
+    auto Y = [&] (float ms) { return area.getBottom() - area.getHeight() * juce::jlimit (0.0f, 1.0f, std::log (std::max (1.5f, ms) / 1.5f) / std::log (220.0f / 1.5f)); };
+    for (float ms : { 10.0f, 100.0f }) { g.setColour (kTextDim.withAlpha (0.22f)); g.fillRect (area.getX(), Y (ms), area.getWidth(), 1.0f); }
+    for (int k = 0; k < kLines; ++k)
+    {
+        const float a = haveView ? juce::jlimit (0.0f, 1.0f, view.lines - (float) k) : (k < 3 ? 1.0f : 0.0f);
+        const float ms = haveView ? view.lengthMs[(size_t) k] : 20.0f;
+        const float top = Y (ms);
+        const int pc = haveView ? juce::roundToInt (view.note[(size_t) k]) : 12;
+        const float lv = haveView ? juce::jlimit (0.0f, 1.0f, (20.0f * std::log10 (std::max (view.level[(size_t) k], 1.0e-4f)) + 54.0f) / 54.0f) : 0.0f;
+        const float bw = std::max (3.0f, cw * 0.22f);
+        const juce::Rectangle<float> bar (area.getX() + cw * ((float) k + 0.5f) - bw * 0.5f, top, bw, area.getBottom() - top);
+        g.setColour (juce::Colour (0xff7c869b).withAlpha ((0.18f + 0.45f * lv) * a)); g.fillRect (bar);
+        g.setColour (juce::Colour (0xffc4cbda).withAlpha ((0.25f + 0.65f * lv) * a)); g.fillRect (bar.withHeight (2.0f));
+        if (pc < 12) { g.setColour (kNote[pc].withAlpha (0.95f * a)); g.fillRect (bar.withHeight (4.0f)); }
+    }
+}
+
+// one line a block: name, two short values, on / off, the pages its controls are on
+std::vector<sk::path::Block> ChantryConsole::pathBlocks() const
+{
+    using namespace sk::path;
+    auto P = [this] (int i) { return typed.getParam (i); };
+    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+    const bool sync = P (pSync) > 0.5f;
+    const int sc = juce::jlimit (0, 9, juce::roundToInt (P (pScale))), rt = juce::jlimit (0, 11, juce::roundToInt (P (pRoot)));
+    const int pl = juce::jlimit (0, 3, juce::roundToInt (P (pPlace))), ct = juce::jlimit (0, 3, juce::roundToInt (P (pCrowdType)));
+    return {
+        { "IN", "", "", true, 0, true },
+        { "LINES", "DENS " + pct (P (pDensity)), sync ? "SZ " + juce::String (kNoteNames[juce::jlimit (0, 9, juce::roundToInt (P (pSizeNote)))]) : "SIZE " + pct (P (pSize)), true, pageMain | pageExtras },
+        { "MOD", juce::String (P (pModRate), 2) + " HZ", "DEPTH " + pct (P (pModDepth)), P (pModDepth) > 0.5f, pageMain },
+        { "TUNE", P (pTune) < 1.0f ? juce::String ("FREE") : juce::String (kRootNames[rt]) + " " + juce::String (kScaleNames[sc]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), pct (P (pTune)), P (pTune) >= 1.0f, pageMain | pageExtras },
+        { "SPACE", P (pFreeze) > 0.5f ? juce::String ("FROZEN") : "DEC " + juce::String (P (pDecay), 1) + " S", "FB " + pct (P (pFeedback)), true, pageMain | pageExtras },
+        { "PLACE", juce::String (kPlaceNames[pl]).toUpperCase(), "SPR " + pct (P (pSpread)), true, pageMain | pageExtras },
+        { "CROWD", juce::String (kCrowdNames[ct]).toUpperCase(), juce::String (juce::roundToInt (P (pCrowd))) + " VOICES", P (pCrowd) > 0.5f, pageGame },
+        { "MENACE", pct (P (pMenace)), "", P (pMenace) > 0.5f, pageGame },
+        { "WET", "PRE " + juce::String (juce::roundToInt (P (pPreDelay))) + "MS", "DUCK " + pct (P (pDuck)), true, pageMain | pageExtras },
+        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain },
+    };
 }

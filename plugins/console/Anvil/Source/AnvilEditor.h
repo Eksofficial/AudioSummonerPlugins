@@ -10,12 +10,13 @@
 class AnvilConsole : public sk::con::Console
 {
 public:
-    static constexpr int kW = 900, kH = 672;
+    static constexpr int kW = 900, kH = 672 + sk::con::Console::kPathShift;
     explicit AnvilConsole (AnvilProcessor& p);
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
 
 private:
+    std::vector<sk::path::Block> pathBlocks() const;
     void drawScope (juce::Graphics& g, juce::Rectangle<float> r);
     void drawMini (juce::Graphics& g, juce::Rectangle<float> r, int band);
     void drawSurround (juce::Graphics& g, juce::Rectangle<float> r);

@@ -7,6 +7,7 @@
 #include "SkRiteSound.h"
 #include "SkHelp.h"
 #include "SkGame.h"
+#include "SkPathStrip.h"
 #include <array>
 #include <functional>
 #include <memory>
@@ -149,7 +150,8 @@ public:
     void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; repaint(); }
     void fileDragExit (const juce::StringArray&) override { dropping = false; repaint(); }
 
-    static constexpr int kW = 900, kH = 624;
+    // the path strip sits above every page; the spectrum graph sits there too on EXTRAS and GAME (on MAIN it is the big screen, stretched to fill the same room)
+    static constexpr int kW = 900, kStrip = 88, kGraph = 126, kShift = kStrip + kGraph, kH = 624 + kShift;
 
 private:
     void timerCallback() override;
@@ -169,6 +171,14 @@ private:
     void drawMaterial (juce::Graphics& g, juce::Rectangle<float> r);
     void drawLayers (juce::Graphics& g, juce::Rectangle<float> r);
     void drawStack (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawPath (juce::Graphics& g, juce::Rectangle<float> r);                  // the signal path strip: every block, its value, which page it is on
+    std::vector<sk::path::Block> pathBlocks() const;
+    void applyShift();
+    struct BaseBounds { juce::Component* c; juce::Rectangle<int> b; int page; };
+    std::vector<BaseBounds> baseBounds;
+    tcon::Screen pathScreen, sharedScreen;
+    std::unique_ptr<juce::Component> pathPick;
+    float inSm = 0.0f;
     void reg (juce::Component& c) { pageOf.push_back ({ &c, building }); c.setVisible (page == building); }
     int building = 1;                                             // the page the next reg() belongs to (1 = extras, 2 = game)
     sk::game::MeterState meters;

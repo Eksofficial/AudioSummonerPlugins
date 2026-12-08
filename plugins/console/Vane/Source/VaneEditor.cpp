@@ -519,7 +519,7 @@ void VaneConsole::drawSpeakers (juce::Graphics& g, juce::Rectangle<float> r)
 }
 
 //==============================================================================
-VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filter"), typed (p), sound (p, Dsp::kMaxSeconds), set (p, "Vane", passJob)
+VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filter", kW, kH), typed (p), sound (p, Dsp::kMaxSeconds), set (p, "Vane", passJob)
 {
     // the plates
     panel ({ 20, 64, 262, 118 });
@@ -647,5 +647,47 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     screen ({ 596, 444, 276, 138 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });
     key ("< EXTRAS", { 20, 594, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     beginPage (0);
+
+    // ---- the path strip above every page; the status, the room and the hex are the shared graph
+    PathSetup ps;
+    ps.splitY = 183; ps.stretch = { statusScreen, roomScreen, hexScreen, hit.get() };
+    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        drawStatus (g, r.withWidth (250.0f));
+        drawRoom (g, r.withTrimmedLeft (258.0f));
+    };
+    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
+    ps.blocks = [this] { return pathBlocks(); };
+    pathStrip (std::move (ps));
+    // the GAME page is page 4 here (the kit's shared graph is on pages 2 and 3): its own copy of the graph, in the room the shift leaves
+    beginPage (3);
+    panel ({ 20, 150, 860, (float) kPathGraph });
+    screen ({ 28, 156, 844, kPathGraph - 14 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        drawStatus (g, r.withWidth (250.0f));
+        drawRoom (g, r.withTrimmedLeft (258.0f));
+    });
+    beginPage (0);
+}
+
+// one line a block: name, two short values, on / off, the pages its controls are on
+std::vector<sk::path::Block> VaneConsole::pathBlocks() const
+{
+    using namespace sk::path;
+    auto P = [this] (int i) { return typed.getParam (i); };
+    auto oct = [] (float v) { return (v > 0.0f ? "+" : "") + juce::String (v, 1); };
+    const int kd = juce::jlimit (0, 3, juce::roundToInt (P (pKind))), md = juce::jlimit (0, 3, juce::roundToInt (P (pMode)));
+    float spread = 0.0f; for (int i = 0; i < 8; ++i) spread = juce::jmax (spread, std::abs (P (pS0 + i)));
+    return {
+        { "IN", "", "", true, 0, true },
+        { "FILTER", juce::String (kKindNames[kd]).toUpperCase() + " " + juce::String (kModeNames[md]).toUpperCase(), juce::String (juce::roundToInt (P (pCut))) + " HZ", true, pageMain },
+        { "ROOM", "F/B " + oct (P (pFrontBack)), "L/R " + oct (P (pLeftRight)), std::abs (P (pFrontBack)) > 0.04f || std::abs (P (pLeftRight)) > 0.04f, pageMain },
+        { "ORBIT", oct (P (pOrbit)) + " OCT", P (pSync) > 0.5f ? juce::String ("SYNC") : juce::String (juce::roundToInt (P (pRate))) + " RPM", P (pOrbit) > 0.04f, pageMain | pageExtras },
+        { "SPEAKERS", spread > 0.04f ? "+/-" + juce::String (spread, 1) + " OCT" : juce::String ("FLAT"), P (pLinkPairs) > 0.5f ? juce::String ("LINKED") : juce::String(), spread > 0.04f, pageMain | pageExtras },
+        { "FOLLOW", oct (P (pFolAmt)) + " OCT", "ATK " + juce::String (juce::roundToInt (P (pFolAtk))) + "MS", std::abs (P (pFolAmt)) > 0.04f, pageExtras },
+        { "WALL", juce::String (juce::roundToInt (P (pOcc))) + "%", "LEAK " + juce::String (juce::roundToInt (P (pOccLeak))) + "%", P (pOcc) > 0.5f, pageGame },
+        { "FLY-BY", P (pFly) > 0.5f ? juce::String ("ON") : juce::String ("OFF"), juce::String (P (pFlyTime), 1) + " S", P (pFly) > 0.5f, pageGame },
+        { "MIX", juce::String (juce::roundToInt (P (pMix))) + "%", juce::String (P (pOutput), 1) + " DB", true, pageMain },
+    };
 }
 

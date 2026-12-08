@@ -580,4 +580,34 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     screen ({ 596, 416, 276, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     key ("< EXTRAS", { 20, 692, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     beginPage (0);
+
+    // ---- the path strip above every page; the buffer picture and the status are the shared graph
+    PathSetup ps;
+    ps.splitY = 205; ps.stretch = { mainScreen, statusScreen, hit.get() };
+    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMain (g, r.withTrimmedRight (284.0f)); drawStatus (g, r.withTrimmedLeft (r.getWidth() - 276.0f)); };
+    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
+    ps.blocks = [this] { return pathBlocks(); };
+    pathStrip (std::move (ps));
+}
+
+// one line a block: name, two short values, on / off, the pages its controls are on
+std::vector<sk::path::Block> NimbusConsole::pathBlocks() const
+{
+    using namespace sk::path;
+    auto P = [this] (int i) { return typed.getParam (i); };
+    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+    const int md = juce::jlimit (0, 3, juce::roundToInt (P (pMode))), pl = juce::jlimit (0, 2, juce::roundToInt (P (pRvPlace))), mo = juce::jlimit (0, 2, juce::roundToInt (P (pMotion)));
+    const bool mod = P (pL1Depth) > 0.5f || P (pL2Depth) > 0.5f || P (pWkDepth) > 0.5f || juce::roundToInt (P (pRhMode)) != 0;
+    return {
+        { "IN", "", "", true, 0, true },
+        { "BUFFER", juce::String (kModeNames[md]).toUpperCase().upToFirstOccurrenceOf (" ", false, false), P (pFreeze) > 0.5f ? juce::String ("FROZEN") : "FB " + pct (P (pFeedback)), true, pageMain },
+        { "CLOUD", "POS " + pct (P (pPosition)), "SIZE " + pct (P (pSize)), md != 3, pageMain },
+        { "PITCH", (P (pPitch) > 0.0f ? "+" : "") + juce::String (P (pPitch), 1) + " ST", juce::roundToInt (P (pChord)) != 0 ? juce::String (kChordNames[juce::jlimit (0, 7, juce::roundToInt (P (pChord)))]).toUpperCase() : "JIT " + pct (P (pJitter)), true, pageMain | pageExtras },
+        { "MOTION", juce::roundToInt (P (pRhMode)) != 0 ? juce::String ("RHYTHM") : juce::String ("LFO"), "WALK " + pct (P (pWkDepth)), mod, pageExtras },
+        { "FOLLOW", pct (P (pFolAmt)), juce::String (kFolTgtNames[juce::jlimit (0, 2, juce::roundToInt (P (pFolTgt)))]).toUpperCase(), P (pFolAmt) > 0.5f, pageExtras },
+        { "ROOM", juce::String (kMotionNames[mo]).toUpperCase(), juce::String (kPlaceNames[pl]).toUpperCase(), true, pageExtras },
+        { "REVERB", pct (P (pReverb)), juce::String (P (pRevTime), 1) + " S", P (pReverb) > 0.5f, pageMain | pageExtras },
+        { "CHARGE", pct (P (pDischarge)), "STAB " + pct (P (pStability)), P (pChargeTime) > 0.05f || P (pStability) > 0.5f, pageGame },
+        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain },
+    };
 }

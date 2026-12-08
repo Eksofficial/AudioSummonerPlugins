@@ -226,7 +226,7 @@ void VaultConsole::tick()
 VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . bloom . freeze", kW, kH), typed (p)
 {
     panel ({ 20, 64, 860, 170 });
-    screen ({ 28, 72, 844, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); });
+    auto* topA = screen ({ 28, 72, 844, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); });
     panel ({ 20, 242, 500, 280 }); panel ({ 528, 242, 212, 280 }); panel ({ 748, 242, 132, 280 });
     panel ({ 20, 530, 860, 112 });
 
@@ -303,4 +303,34 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
     screen ({ 596, 372, 276, 208 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     key ("< EXTRAS", { 596, 588, 276, 36 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
     beginPage (0);
+
+    // ---- the path strip above every page; the decay map and the sixteen lines are the shared graph
+    PathSetup ps;
+    ps.splitY = 235; ps.stretch = { topA };
+    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); };
+    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
+    ps.blocks = [this] { return pathBlocks(); };
+    pathStrip (std::move (ps));
+}
+
+// one line a block: name, two short values, on / off, the pages its controls are on (the table the path strip reads)
+std::vector<sk::path::Block> VaultConsole::pathBlocks() const
+{
+    using namespace sk::path;
+    auto P = [this] (int i) { return typed.getParam (i); };
+    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+    const int sp = juce::jlimit (0, typed.info (pShimPitch).numChoices - 1, juce::roundToInt (P (pShimPitch)));
+    return {
+        { "IN", "", "", true, 0, true },
+        { "PRE", juce::String (P (pPre), 0) + "MS", "EARLY " + pct (P (pEarly)), true, pageMain | pageGame },
+        { "ROOM", "SIZE " + pct (P (pSize)), juce::String (P (pDecay), 1) + " S", true, pageMain | pageGame },
+        { "DAMP", "DAMP " + pct (P (pDamp)), "BASS " + pct (P (pBass)), true, pageMain | pageGame },
+        { "MOD", pct (P (pMod)), juce::String (P (pModRate), 2) + " HZ", P (pMod) > 0.5f, pageMain | pageExtras },
+        { "SHIMMER", pct (P (pShim)), P (pShim) > 0.5f ? juce::String (typed.info (pShimPitch).choices[sp]).toUpperCase() : juce::String(), P (pShim) > 0.5f, pageMain | pageExtras },
+        { "BLOOM", pct (P (pBloom)), P (pFreeze) > 0.5f ? "FROZEN" : "", P (pBloom) > 0.5f || P (pFreeze) > 0.5f, pageMain },
+        { "FILTER", "LC " + juce::String (juce::roundToInt (P (pLowCut))), "HC " + juce::String (juce::roundToInt (P (pHighCut))), P (pLowCut) > 21.0f || P (pHighCut) < 19990.0f, pageExtras },
+        { "CUT", P (pGateLen) > 0.5f ? juce::String (juce::roundToInt (P (pGateLen))) + "MS" : juce::String ("OFF"), "DUCK " + pct (P (pDuck)), P (pGateLen) > 0.5f || P (pDuck) > 0.5f, pageMain | pageExtras },
+        { "SCENE", "MORPH " + pct (P (pMorph)), "DOOR " + pct (P (pDoor)), P (pMorph) > 0.5f || P (pDoor) > 0.5f, pageGame },
+        { "MIX", pct (P (pMix)), juce::String (P (pOutput), 1) + " DB", true, pageMain | pageExtras },
+    };
 }

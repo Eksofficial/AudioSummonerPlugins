@@ -655,4 +655,36 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     });
 
     beginPage (0);
+
+    // ---- the path strip above every page; the spectrum with the EQ curve is the shared graph (the compressor's curve stays on the main page)
+    PathSetup ps;
+    ps.splitY = 205; ps.stretch = { specScreen, compScreen, specHit.get() };
+    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); };
+    ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
+    ps.blocks = [this] { return pathBlocks(); };
+    pathStrip (std::move (ps));
+}
+
+// one line a block: name, two short values, on / off, the pages its controls are on (the third page, BANDS, takes the game bit)
+std::vector<sk::path::Block> ReckonerConsole::pathBlocks() const
+{
+    using namespace sk::path;
+    auto P = [this] (int i) { return typed.getParam (i); };
+    auto pct = [] (float v) { return juce::String (juce::roundToInt (v)) + "%"; };
+    auto hz = [] (float v) { return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + "K" : juce::String (juce::roundToInt (v)); };
+    const int od = juce::jlimit (0, 1, juce::roundToInt (P (pOrder))), em = juce::jlimit (0, 2, juce::roundToInt (P (pEqMode))), cm = juce::jlimit (0, 2, juce::roundToInt (P (pCarveMode)));
+    const int mb = juce::jlimit (0, 2, juce::roundToInt (P (pMbMode))), fm = juce::jlimit (0, 1, juce::roundToInt (P (pFixMode))), dm = juce::jlimit (0, 1, juce::roundToInt (P (pDetMode)));
+    int pairs = 0; for (int i = 0; i < kPairs; ++i) if (P (pChOn0 + i) > 0.5f) ++pairs;
+    return {
+        { "IN", "", "", true, 0, true },
+        { "FILTER", "HP " + hz (P (pHP)), "LP " + hz (P (pLP)), P (pHP) > 20.5f || P (pLP) < 19999.0f, pageMain },
+        { "EQ", juce::String (rkn::kOrderNames[od]).toUpperCase().removeCharacters (" "), juce::String (rkn::kModeNames[em]).toUpperCase(), true, pageMain | pageExtras },
+        { "COMP", "THR " + juce::String (P (pCompThresh), 0) + " DB", juce::String (P (pRatio), 1) + ":1", P (pCompOn) > 0.5f, pageMain | pageExtras },
+        { "BANDS", juce::String (rkn::kMbModeNames[mb]).toUpperCase(), juce::String (rkn::kMbSoloNames[juce::jlimit (0, 4, juce::roundToInt (P (pMbSolo)))]).toUpperCase(), mb > 0, pageGame },
+        { "CARVE", juce::String (rkn::kCarveNames[cm]).toUpperCase(), "DEPTH " + pct (P (pCarveDepth)), cm != 0, pageMain | pageExtras },
+        { "CHANNELS", juce::String (pairs) + " ON", juce::String (rkn::kDetNames[dm]).toUpperCase(), true, pageExtras },
+        { "GALE", pct (P (pGale)), "GUST " + juce::String (P (pGust), 1) + " S", P (pGale) > 0.5f, pageExtras },
+        { "FIX", juce::String (rkn::kFixModeNames[fm]).toUpperCase(), "DYN " + pct (P (pFixFollow)), P (pFixOn) > 0.5f, pageMain },
+        { "OUT", P (pAuto) > 0.5f ? juce::String ("AUTO") : (P (pMakeup) > 0.0f ? "+" : "") + juce::String (P (pMakeup), 1) + " DB", juce::String (P (pOutput), 1) + " DB", true, pageMain },
+    };
 }

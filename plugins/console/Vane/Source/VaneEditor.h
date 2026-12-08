@@ -8,6 +8,7 @@
 class VaneConsole : public sk::con::Console, public juce::FileDragAndDropTarget
 {
 public:
+    static constexpr int kW = 900, kH = 624 + sk::con::Console::kPathShift;
     explicit VaneConsole (VaneProcessor& p);
 
     void tick() override;
@@ -30,6 +31,7 @@ private:
     void drawWall (juce::Graphics& g, juce::Rectangle<float> r);
     void drawFlyGraph (juce::Graphics& g, juce::Rectangle<float> r);
     void drawSpeakers (juce::Graphics& g, juce::Rectangle<float> r);
+    std::vector<sk::path::Block> pathBlocks() const;
     sk::game::MeterState meters;
     sk::game::Touch roomTouch;
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);

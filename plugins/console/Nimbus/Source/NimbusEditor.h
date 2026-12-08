@@ -9,7 +9,7 @@
 class NimbusConsole : public sk::con::Console
 {
 public:
-    static constexpr int kW = 900, kH = 720;
+    static constexpr int kW = 900, kH = 720 + sk::con::Console::kPathShift;
     explicit NimbusConsole (NimbusProcessor& p);
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
@@ -19,6 +19,7 @@ private:
     void drawMain (juce::Graphics& g, juce::Rectangle<float> r);
     void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
+    std::vector<sk::path::Block> pathBlocks() const;
     void drawReverb (juce::Graphics& g, juce::Rectangle<float> r);
     // page 2
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
