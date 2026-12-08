@@ -478,7 +478,12 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
         }
     }
     dial (pMix, "Blend", { 446, 388, 62, 94 }); dial (pOutput, "Output", { 512, 388, 62, 94 });
-    toggleKey (pFreeze, "FREEZE", { 450, 498, 120, 34 }, 12.0f);
+    toggleKey (pFreeze, "FREEZE", { 450, 498, 94, 34 }, 12.0f);
+    {
+        const int pf = popPanel ("FREEZE", "Now freezes at once; Next Beat or Next Bar waits for the song, so a frozen loop starts in time.", 340, 124, { 360, 330 });
+        popCycle (pf, pFreezeQ, { 12, 32, 316, 24 });
+        popOpener (pf, { 548, 498, 22, 34 }, 11.0f, "Freeze settings: when Freeze takes hold (now, or on the next beat or bar).");
+    }
     key ("TRIGGER", { 450, 538, 120, 34 }, 12.0f, [] { return false; }, [this] { typed.sendCommand (Dsp::cmdFire); },
          "Fires a grain at once, from the Position and Size you have set. With Density at 0, the trigger is how you play the cloud.");
     // the buffer
@@ -516,7 +521,7 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     screen ({ 28, 220, 226, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
     cycleKey (pMotion, { 266, 222, 100, 28 });
     dial (pMotionRate, "Rate", { 372, 218, 66, 84 }); dial (pDistance, "Distance", { 440, 218, 66, 84 }); dial (pRearLvl, "Rear", { 508, 218, 66, 84 });
-    toggleKey (pSync, "SYNC", { 372, 308, 62, 24 }, 9.5f); cycleKey (pNote, { 438, 308, 134, 24 }); cycleKey (pFreezeQ, { 372, 340, 100, 24 }); toggleKey (pFold, "FOLD ROOM IN", { 476, 340, 96, 24 }, 9.0f);
+    toggleKey (pSync, "SYNC", { 372, 308, 62, 24 }, 9.5f); cycleKey (pNote, { 438, 308, 134, 24 }); toggleKey (pFold, "FOLD ROOM IN", { 372, 340, 200, 24 }, 9.0f);
     {
         auto* n = screen ({ 266, 254, 100, 120 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
         {

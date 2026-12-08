@@ -112,6 +112,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Popover layer in the kit: Chantry 1.14.0, Nimbus 1.9.0
+
+- `SkConsole.h` has an opt-in popover layer (`popPanel`, `popDial`, `popCycle`, `popToggle`, `popOpener`, `openPop`, `closePop`; a click outside or a page change closes it; `SK_POP=n` opens one for screenshots). Plugins that do not call it are unchanged.
+- Chantry 1.14.0: Freeze (mode, in, out) and Duck (release) settings are popovers opened by "..." keys beside FREEZE and the Duck dial on MAIN; they are gone from EXTRAS. Nimbus 1.9.0: Freeze timing (Now / Next Beat / Next Bar) is a popover beside FREEZE, gone from EXTRAS. Drawn on Linux; never used with a mouse, not built for a DAW, not heard.
+
 ### Drawer layout: Vane 1.11.0, Chantry 1.13.0, Nimbus 1.8.0
 
 - Vane 1.11.0 (900 x 624), Chantry 1.13.0 and Nimbus 1.8.0 (900 x 720): back at the original window sizes and MAIN (no path strip). EXTRAS, EXPORT (Vane) and GAME show their main graph small above the page (Vane's room with draggable dots, Chantry's Density axis and line bars, Nimbus's buffer scan), the settings fill the drawer below. No in-page navigation keys except Vane's EXTRAS > EXPORT key; duplicated controls removed (Vane's second HEADPHONES FILE TOO and Wall side dial, Chantry's Scale / Root keys, Nimbus's second Spread). Not drawn yet.

@@ -468,7 +468,16 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
         }
     }
     dial (pMix, "Mix", { 446, 388, 62, 94 }); dial (pOutput, "Output", { 512, 388, 62, 94 });
-    toggleKey (pFreeze, "FREEZE", { 450, 500, 120, 36 }, 12.0f);
+    toggleKey (pFreeze, "FREEZE", { 450, 500, 94, 36 }, 12.0f);
+    {
+        const int pf = popPanel ("FREEZE", "Freeze fades in and out over these times; the mode sets what the frozen room does. Slow Decay lets it die over time.", 340, 204, { 360, 340 });
+        popCycle (pf, pFrzMode, { 12, 32, 316, 24 });
+        popDial (pf, pFrzIn, "Freeze in", { 12, 62, 104, 100 }); popDial (pf, pFrzOut, "Freeze out", { 118, 62, 104, 100 });
+        popOpener (pf, { 548, 500, 22, 36 }, 11.0f, "Freeze settings: how fast it fades in and out, and the mode.");
+        const int pd = popPanel ("DUCK", "Duck lowers the room while the sound plays (the Duck dial is how much). Release is how fast the room comes back.", 340, 204, { 360, 400 });
+        popDial (pd, pDuckRel, "Duck release", { 12, 62, 104, 100 });
+        popOpener (pd, { 464, 606, 22, 18 }, 10.0f, "Duck settings: how fast the room comes back after the sound that ducked it.");
+    }
     // the tuning
     // the wet sound
     toggleKey (pSync, "TEMPO SYNC", { 28, 622, 130, 28 }, 11.0f);
@@ -525,9 +534,7 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     }
     // the loop
     dial (pLoopHp, "High-pass", { 28, 560, 96, 94 }); dial (pLoopLp, "Low-pass", { 126, 560, 96, 94 });
-    dial (pFrzIn, "Freeze in", { 260, 560, 96, 94 }); dial (pFrzOut, "Freeze out", { 358, 560, 96, 94 }); cycleKey (pFrzMode, { 260, 658, 194, 26 });
-    dial (pDuckRel, "Duck release", { 490, 560, 96, 94 });
-    screen ({ 600, 556, 272, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    screen ({ 260, 556, 612, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("The loop filters act on every pass, so the lows do not build up and the sound darkens as it rings. Freeze fades in and out; Slow Decay lets it die over time. Duck release is how fast the lines come back after the sound that ducked them.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 9); });
 
     //==========================================================================
