@@ -112,6 +112,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Temper 2.17.0, Reckoner 1.15.0, Anvil 1.6.0
+- Temper 2.17.0: dragging the dots pans them (stereo), Distance also changes gain (nearer louder, up to +9 dB), Follow dial (Intensity follows the input level), a live streams graph, BIN key; engine tested offline on synthetic sound (t_tpr3 16 checks), old presets bit for bit; not built for a DAW, not heard.
+- Reckoner 1.15.0: Amount scales Learn live, dynamic nodes follow freq, gain and Q of the sound (Range, Speed), EXTRAS page with a dynamic-node graph (Detector and Carve removed there), Bands renamed COMP, EXPAND for the main EQ; engine tested offline (t_trk 15 checks); window drawn on Linux; not built for a DAW, not heard.
+- Anvil 1.6.0: AUTO PLACE key (listens to the input, places the three crossovers at spectrum quartiles snapped to valleys), the band Saturator / Solo / Mute / Depth controls moved from EXTRAS to a popover on MAIN ('...' key), EXTRAS re-laid out; engine tested offline (t_auto), old presets bit for bit; popover not drawn open; not heard.
+
 ### Vane 1.12.0, Prism 2.16.0, Chantry 1.15.0
 - Vane 1.12.0: room full size on EXTRAS, EXPORT and GAME (window 700 high). Orbit by hand (drag the bright spot; Orbit Hold, Orbit Angle; HOLD ORBIT key). All 8 speaker dots always shown and draggable, also on stereo (dimmed when the track lacks them; BIN plays all 8). FIRE turns Fly-by and Auto on first. Fly Position greyed while Auto is on (kit Dial `greyOn`). Cutoff bars restored on EXTRAS. Old presets unchanged. Engine tested offline (t_hold); window drawn on Linux; not heard.
 - Prism 2.16.0: direct placement. Each line has its own distance (`ldist1..4`), the dots are grabbed where placed while the Echo Path moves them, and a ghost shows where each line sounds now. Stereo with default angles draws line 1 centred. BIN key in the header. Old presets unchanged. Engine tested offline (t_place); window drawn on Linux; not heard.
