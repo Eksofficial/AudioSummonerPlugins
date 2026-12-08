@@ -493,6 +493,9 @@ namespace sk::con
             int splitY = 0;                                                                         // main page: things at or below this y move down by the graph's room
             std::vector<juce::Component*> stretch;                                                  // the main page's top screens that grow by that room
             std::function<float()> inLevel;                                                         // 0..1, for the IN block (may be empty)
+            const char* thirdLegend = "G GAME"; const char* thirdLetters = "MEG";                   // the third page's legend and tag letter (Reckoner: "B BANDS", "MEB")
+            std::function<bool (int page, juce::Graphics&, juce::Rectangle<float>)> pageDraw;       // optional: draws the shared graph of one page itself (return true), or draws nothing there (return true and do nothing)
+            std::vector<int> noGraph;                                                               // pages that get no shared graph (the strip alone), e.g. Vane's export page
         };
         void pathStrip (PathSetup s)
         {
@@ -529,14 +532,14 @@ namespace sk::con
                 else c.r.translate (0.0f, (float) kPathShift);
             }
             panels.push_back ({ { 20, 62, 860, 82 }, false, -1 });
-            for (int pg = 1; pg < pageCount(); ++pg) panels.push_back ({ { 20, 150, 860, (float) kPathGraph }, false, pg });
+            for (int pg = 1; pg < pageCount(); ++pg) if (std::find (pathSetup.noGraph.begin(), pathSetup.noGraph.end(), pg) == pathSetup.noGraph.end()) panels.push_back ({ { 20, 150, 860, (float) kPathGraph }, false, pg });
             // the strip (every page) and the shared graph (EXTRAS and GAME)
             auto strip = std::make_unique<Screen>();
             strip->draw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
             {
                 sk::path::Colours c;
                 c.text = kText; c.dim = kTextDim; c.accent = dark ? sk::slate::emberHi : kLit; c.here = kText;
-                c.page[0] = juce::Colour (0xff9fe0b4); c.page[1] = juce::Colour (0xffffc46b); c.page[2] = juce::Colour (0xffff9bb8);
+                c.legend[2] = pathSetup.thirdLegend; c.letters = pathSetup.thirdLetters; c.page[0] = juce::Colour (0xff9fe0b4); c.page[1] = juce::Colour (0xffffc46b); c.page[2] = juce::Colour (0xffff9bb8);
                 sk::path::draw (g, r, pathSetup.blocks ? pathSetup.blocks() : std::vector<sk::path::Block>(), pathBit (page), pathSetup.inLevel ? pathSetup.inLevel() : 0.0f, c,
                                 mono (9.5f), mono (9.5f, true), mono (8.0f, false), mono (8.0f, true));
             };
@@ -557,8 +560,9 @@ namespace sk::con
             pk->setBounds (28, 68, 844, 76); pathPick.reset (pk); addAndMakeVisible (*pathPick);
             for (int pg = 1; pg < pageCount(); ++pg)
             {
+                if (std::find (pathSetup.noGraph.begin(), pathSetup.noGraph.end(), pg) != pathSetup.noGraph.end()) continue;
                 building = pg;
-                screen ({ 28, 156, 844, kPathGraph - 14 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { if (pathSetup.topDraw) pathSetup.topDraw (g, r); });
+                screen ({ 28, 156, 844, kPathGraph - 14 }, [this, pg] (juce::Graphics& g, juce::Rectangle<float> r) { if (pathSetup.pageDraw && pathSetup.pageDraw (pg, g, r)) return; if (pathSetup.topDraw) pathSetup.topDraw (g, r); });
             }
             building = 0;
             for (auto* k : { &pageKey1, &pageKey2, &thirdKey }) k->toFront (false);

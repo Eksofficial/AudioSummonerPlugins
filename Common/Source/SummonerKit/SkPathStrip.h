@@ -20,7 +20,7 @@ namespace sk::path
         bool level = false;      // draw the input level bar instead of the values
     };
 
-    struct Colours { juce::Colour text, dim, accent, here; juce::Colour page[3]; };
+    struct Colours { juce::Colour text, dim, accent, here; juce::Colour page[3]; const char* legend[3] = { "M MAIN", "E EXTRAS", "G GAME" }; const char* letters = "MEG"; };
 
     inline juce::Rectangle<float> blockArea (juce::Rectangle<float> r) { return r.reduced (14.0f, 0.0f).withTrimmedTop (20.0f).withTrimmedBottom (4.0f); }
 
@@ -51,8 +51,7 @@ namespace sk::path
         const int n = (int) bl.size();
         g.setColour (c.dim); g.setFont (titleFont);
         g.drawText (">> THE PATH . CLICK A BLOCK TO OPEN ITS CONTROLS", r.reduced (12.0f, 0.0f).withHeight (20.0f), juce::Justification::centredLeft, false);
-        const char* leg[3] = { "M MAIN", "E EXTRAS", "G GAME" };
-        for (int k = 0; k < 3; ++k) { g.setColour (c.page[k]); g.drawText (leg[k], r.withTrimmedRight (12.0f + (float) (2 - k) * 70.0f).withHeight (20.0f), juce::Justification::centredRight, false); }
+        for (int k = 0; k < 3; ++k) { g.setColour (c.page[k]); g.drawText (c.legend[k], r.withTrimmedRight (12.0f + (float) (2 - k) * 70.0f).withHeight (20.0f), juce::Justification::centredRight, false); }
         const auto area = blockArea (r);
         for (int i = 0; i < n; ++i)
         {
@@ -77,7 +76,7 @@ namespace sk::path
             // a letter for every page the block's controls are on
             g.setFont (tagFont); float x = br.getRight() - 5.0f;
             for (int k = 2; k >= 0; --k)
-                if (b.pages & (1 << k)) { g.setColour (c.page[k]); g.drawText (juce::String::charToString ("MEG"[k]), juce::Rectangle<float> (x - 9.0f, br.getY() + 3.0f, 9.0f, 14.0f), juce::Justification::centredRight, false); x -= 9.0f; }
+                if (b.pages & (1 << k)) { g.setColour (c.page[k]); g.drawText (juce::String::charToString (c.letters[k]), juce::Rectangle<float> (x - 9.0f, br.getY() + 3.0f, 9.0f, 14.0f), juce::Justification::centredRight, false); x -= 9.0f; }
             if (i < n - 1)
             {
                 const float ax = br.getRight() + 0.5f, ay = br.getCentreY();
