@@ -5,7 +5,7 @@
 
 // Vault's window: the decay map (how long each part of the spectrum rings) and the sixteen lines of the room (top), the room dials (Size, Decay, Pre-delay,
 // Diffusion, Damping, Bass Decay, Modulation, Early, Place, Width), the tail panel (Shimmer, Bloom, Duck, Freeze), Mix and Output, and the state of the
-// Bloom, Cut, Duck and Freeze. Page 2: Mod Rate, Low Cut, High Cut, Cut Length, Shimmer Pitch, Wet Only, the Room Seed, the LFE.
+// Bloom, Cut, Duck and Freeze. Page 2: Mod Rate, Low Cut, High Cut, the ducker's Attack and Release, the four shimmer voices (octave and fifth, up and down) each with a mix, Wet Only, the Room Seed, the LFE.
 class VaultConsole : public sk::con::Console
 {
 public:

@@ -212,6 +212,16 @@ int main()
         std::printf ("     tail just after the sound / later, release 30 ms %.2f, 1500 ms %.2f\n", fast, slow);
         check (slow < 0.7 * fast, "Duck Release: a long release holds the tail down after the sound stops");
     }
+    // 16. the shimmer guard (1.1.0): the old single voice at Shimmer 100 and a long decay used to grow without end; now it decays
+    {
+        for (float dec : { 6.0f, 20.0f })
+        {
+            Rig r; r.set (pShim, 100); r.set (pDecay, dec); r.set (pMix, 100); r.set (pDamp, 0); std::vector<double> L;
+            run (r, SR * 40, [&] (int i) { return i < 24000 ? 0.8 * std::sin (PI2 * 330 * i / SR) : 0.0; }, L);
+            const double e = rms (L, 35 * 48000, 40 * 48000); std::printf ("     shimmer 100, decay %.0f s: rms at 35-40 s %.2e\n", dec, e);
+            check (e < 0.01, "Shimmer 100 with a long decay no longer grows");
+        }
+    }
     std::printf ("%s (%d failed)\n", fails ? "FAILED" : "all passed", fails);
     return fails ? 1 : 0;
 }

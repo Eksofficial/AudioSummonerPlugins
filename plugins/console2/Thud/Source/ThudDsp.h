@@ -92,14 +92,14 @@ namespace thd
     {
         bool on = false; int dying = 0;
         double age = 0.0, att = 0.001, len = 0.2, f0 = 55.0, drop = 0.0, dropT = 0.04, amp = 1.0;
-        double clickAmp = 0.0, airAmp = 0.0, airS = 0.0, prevN = 0.0, env = 0.0;
+        double clickAmp = 0.0, airAmp = 0.0, airS = 0.0, prevN = 0.0, env = 0.0, sat = 0.0;
         Osc osc;
     };
 
     class Dsp
     {
     public:
-        enum Command { cmdNone = 0, cmdFire = 1, cmdFireStrong = 2, cmdWhoosh = 3 };
+        enum Command { cmdNone = 0, cmdFire = 1, cmdFireStrong = 2, cmdWhoosh = 3, cmdFireHard = 4 };   // Fire is a typical hit; Fire Strong is full strength (old); Fire Hard is full strength AND the hardest case of Hard Hits
         struct View
         {
             float fastDb = -120.0f, slowDb = -120.0f, thrDb = -120.0f;     // the detector now
@@ -107,6 +107,7 @@ namespace thd
             unsigned int hits = 0; float lastStrength = 0.0f, lastPitch = 0.0f;
             float inLevel = 0.0f, outLevel = 0.0f, whoosh = 0.0f, limGr = 0.0f;
             int slots = 2, voices = 0;
+            float lastHard = 0.0f;                                          // how hard the last hit was (0..1: deeper, lower, saturated)
             float effPitch = 55.0f, effLen = 0.22f, effDrop = 7.0f, effAtt = 0.001f;   // the thump as the controls and Weight make it
         };
 
@@ -134,7 +135,7 @@ namespace thd
         }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
-        void command (int c) { if (c == cmdFire) fireReq = true; else if (c == cmdFireStrong) fireStrongReq = true; else if (c == cmdWhoosh) whooshReq = true; }
+        void command (int c) { if (c == cmdFire) fireReq = true; else if (c == cmdFireStrong) fireStrongReq = true; else if (c == cmdWhoosh) whooshReq = true; else if (c == cmdFireHard) fireHardReq = true; }
         void setTransport (double, double, bool) {}
         int dryDelay() const { return lookS + (mode >= 1 ? preS : 0); }
         int getLatencySamples() const { return dryDelay() + lim.latency(); }
@@ -158,7 +159,7 @@ namespace thd
             align = v[pAlign] > 0.5f; route = std::clamp ((int) (v[pRoute] + 0.5f), 0, 3); lfeSend = v[pLfeSend] <= -59.5f ? 0.0 : sk::dbToLin (v[pLfeSend]);
             listen = std::clamp ((int) (v[pListen] + 0.5f), 0, 2);
             lockMul = v[pLock]; pwidth = v[pPWidth] * 0.01; pwmRate = v[pPwmRate]; pwmDepth = v[pPwmDepth] * 0.01; detune = v[pDetune]; spread = v[pSawSpread] * 0.01;
-            distance = v[pDistance] * 0.01; swellSet = v[pSwell] * 0.01;
+            distance = v[pDistance] * 0.01; swellSet = v[pSwell] * 0.01; hardAmt = v[pHardHit] * 0.01; wetOnly = v[pWetOnly] > 0.5f;
             detHp.highpass (sr, v[pHpf]); detLp.lowpass (sr, v[pLpf]);
             for (auto& b : roomLp) { b.lowpass (sr, std::clamp (pitch * 4.0, 150.0, 400.0)); }
             for (auto& b : hp25) { b.highpass (sr, 25.0); }
@@ -175,7 +176,7 @@ namespace thd
             v.hits = hits; v.lastStrength = (float) lastStrength; v.lastPitch = (float) lastPitch;
             v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.whoosh = whooshT < 0.0 ? 0.0f : (float) (whooshT / kWhooshS);
             v.limGr = (float) (-20.0 * std::log10 (std::max (1.0e-3, lim.gainReduction()))); v.slots = slotsUsed;
-            v.effPitch = (float) snapPitch (effPitch()); v.effLen = (float) effLength(); v.effDrop = (float) effDrop(); v.effAtt = (float) attack;
+            v.lastHard = (float) lastHard; v.effPitch = (float) snapPitch (effPitch()); v.effLen = (float) effLength(); v.effDrop = (float) effDrop(); v.effAtt = (float) attack;
             int nv = 0; for (const auto& vo : voices) if (vo.on) ++nv; v.voices = nv;
         }
 
@@ -225,8 +226,9 @@ namespace thd
                 }
             }
             else { pendActive = false; if (! armed && f < s * 1.3) armed = true; }
-            if (fireReq) { fireReq = false; startVoice (0.5, 1.0); }
+            if (fireReq) { fireReq = false; startVoice (0.25, 1.0); }          // a typical hit (-12 dB: 0.76 of the velocity scale)
             if (fireStrongReq) { fireStrongReq = false; startVoice (1.0, 1.0); }
+            if (fireHardReq) { fireHardReq = false; startVoice (1.0, 1.0, 1.0); }
             // the thump voices
             double tl = 0.0, tc = 0.0, tr = 0.0, envSum = 0.0, pn = 0.0, duckT = 0.0;
             for (auto& v : voices)
@@ -239,6 +241,7 @@ namespace thd
                 if (v.dying > 0) { e *= (double) v.dying / dyingS; if (--v.dying == 0) { v.on = false; continue; } }
                 double l, c, r;
                 v.osc.process (shape, fr2, sr, pwidth, pwmDepth, pwmRate, detune, spread, small, l, c, r);
+                if (v.sat > 0.0) { const double k = v.sat; auto sf = [k] (double x) { return (1.0 - k) * x + k * std::tanh (2.4 * x) * 1.0166; }; l = sf (l); c = sf (c); r = sf (r); }   // a hard hit: a saturated edge
                 double cl = 0.0;
                 if (v.clickAmp > 0.0 && t < 0.004) { const double nz = rng.bip(); cl = (nz - v.prevN) * 0.5 * std::exp (-t / 0.0007) * v.clickAmp; v.prevN = nz; }
                 if (v.airAmp > 0.0) { v.airS += (rng.bip() - v.airS) * 0.12; cl += v.airS * std::exp (-6.907755 * t / (v.len * 0.7)) * v.airAmp; }
@@ -295,8 +298,9 @@ namespace thd
                     if (n == 8) { th[6] = 0.35 * th[0]; th[7] = 0.35 * th[1]; }
                 }
             }
-            for (int c = 0; c < n; ++c) y[c] = listen == 1 ? th[c] * mix : y[c] + th[c] * mix;
-            if (listen == 2) { for (int c = 0; c < n; ++c) y[c] = c < 2 ? a * 4.0 : 0.0; }
+            const int lis = (wetOnly && listen == 0) ? 1 : listen;                  // WET ONLY: the thump alone, as Listen > Thump Only
+            for (int c = 0; c < n; ++c) y[c] = lis == 1 ? th[c] * mix : y[c] + th[c] * mix;
+            if (lis == 2) { for (int c = 0; c < n; ++c) y[c] = c < 2 ? a * 4.0 : 0.0; }
             for (int c = 0; c < n; ++c) y[c] *= outG;
             lim.process (y, n);
             double op = 0.0;
@@ -327,7 +331,7 @@ namespace thd
             return 440.0 * std::pow (2.0, (m - 69.0) / 12.0);
         }
 
-        void startVoice (double strength, double lfSign)
+        void startVoice (double strength, double lfSign, double hardForce = -1.0)
         {
             const double sDb = 20.0 * std::log10 (strength + 1.0e-9), s01 = std::clamp ((sDb + 50.0) / 50.0, 0.0, 1.0);
             const double vv = vel == 0 ? std::pow (s01, 0.4) : (vel == 1 ? s01 : (vel == 2 ? std::pow (s01, 2.2) : 1.0));
@@ -338,8 +342,10 @@ namespace thd
             if (ix < 0) return;
             Voice& v = voices[(size_t) ix]; v = Voice(); v.on = true;
             const double hu = human, hs = rng.bip() * 3.0 * hu, hl = rng.bip() * 3.0 * hu;
-            const double base = effPitch() * std::pow (2.0, hs / 12.0);
-            v.f0 = snapPitch (base); v.drop = effDrop(); v.att = std::max (0.001, attack); v.len = std::max (0.02, effLength());
+            const double hard = hardForce >= 0.0 ? hardForce : hardAmt * s01 * s01 * s01;           // Hard Hits: the harder the hit, the lower, the deeper and the more saturated
+            const double base = effPitch() * std::pow (2.0, (hs - 3.0 * hard) / 12.0);
+            v.sat = hard; lastHard = hard;
+            v.f0 = snapPitch (base); v.drop = effDrop() + 5.0 * hard; v.att = std::max (0.001, attack); v.len = std::max (0.02, effLength());
             v.dropT = std::max (v.len / 5.0, v.drop < 0.0 ? v.att * 0.5 : 0.0);
             v.amp = sk::dbToLin (effLevelDb() + hl) * vv * (align && lfSign < 0.0 ? -1.0 : 1.0);
             v.clickAmp = click * (1.0 - distance) * 0.5 * (align && lfSign < 0.0 ? -1.0 : 1.0); v.airAmp = air * (1.0 - distance) * 0.5;
@@ -360,7 +366,7 @@ namespace thd
         double f = 0.0, s = 0.0, lf = 0.0, lf2 = 0.0, fa = 0.01, fr = 0.001, sa = 0.001, srl = 0.0002, pendPeak = 0.0, lfAcc = 0.0;
         bool armed = true, pendActive = false, fireReq = false, fireStrongReq = false, whooshReq = false; int cool = 0, pendLeft = 0;
         double duckSm = 0.0, thumpEnv = 0.0, inPk = 0.0, outPk = 0.0, limGr = 1.0, vThump = 0.0, vSwell = 0.0, pitchNow = 0.0, whooshT = -1.0, whLp = 0.0, detLast = 0.0;
-        unsigned int hits = 0; double lastStrength = 0.0, lastPitch = 0.0;
+        unsigned int hits = 0; double lastStrength = 0.0, lastPitch = 0.0, lastHard = 0.0, hardAmt = 0.0; bool wetOnly = false, fireHardReq = false;
         // settings
         double sens = 0.55, pitch = 55.0, drop = 7.0, attack = 0.001, length = 0.22, weight = 0.0, levelDb = -6.0, roomDb = 6.0, mix = 1.0, outG = 1.0;
         int retrigS = 2880, mode = 0, shape = 0, vel = 1, lookS = 144, preS = 0, root = 0, scale = 0, seedV = 1, route = 0, listen = 0;

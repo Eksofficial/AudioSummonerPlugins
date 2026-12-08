@@ -128,9 +128,16 @@ namespace sk::con
         juce::Colour lit = col (0);                                                    // 0: the plugin's colour (kLit)
         float font = 11.0f;
         bool screenStyle = false;                                                      // drawn as part of a CRT (the title screen's page key)
+        std::function<bool()> enabledIf;                                               // opt-in: while it returns false the key is greyed out and does nothing
+        bool active() const { return ! enabledIf || enabledIf(); }
 
         explicit Key (juce::String t = {}) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
         void paint (juce::Graphics& g) override
+        {
+            paintKey (g);
+            if (! active()) { g.setColour (kCream.withAlpha (0.62f)); g.fillRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 5.0f); }
+        }
+        void paintKey (juce::Graphics& g)
         {
             const auto b = getLocalBounds().toFloat().reduced (1.0f);
             const bool on = isOn && isOn();
@@ -160,18 +167,18 @@ namespace sk::con
             g.setFont (mono (font));
             g.drawText (text, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
         }
-        void mouseDown (const juce::MouseEvent&) override { down = true; repaint(); }
+        void mouseDown (const juce::MouseEvent&) override { if (! active()) return; down = true; repaint(); }
         void mouseUp (const juce::MouseEvent& e) override
         {
-            const bool hit = down && contains (e.getPosition());
+            const bool hit = down && contains (e.getPosition()) && active();
             down = false; repaint();
             if (hit && onClick) onClick();
         }
         void mouseEnter (const juce::MouseEvent&) override { over = true; repaint(); }
         void mouseExit (const juce::MouseEvent&) override { over = false; repaint(); }
-        void refresh() { const bool o = isOn && isOn(); if (o != last) { last = o; repaint(); } }
+        void refresh() { const bool o = isOn && isOn(); const bool a = active(); if (o != last || a != lastActive) { last = o; lastActive = a; repaint(); } }
     private:
-        bool down = false, over = false, last = false;
+        bool down = false, over = false, last = false, lastActive = true;
     };
 
     //==========================================================================
@@ -181,6 +188,8 @@ namespace sk::con
     public:
         // opt-in: while altOn() is true the dial stands for another parameter (altIndex) under altLabel (Vane: Orbit Rate becomes One Turn when Sync is on)
         int altIndex = -1; juce::String altLabel; std::function<bool()> altOn;
+        std::function<bool()> enabledIf;                       // opt-in: while it returns false the dial is greyed out and takes no mouse (Fray: Mid / High Drive in 1 Band)
+        bool active() const { return ! enabledIf || enabledIf(); }
         // opt-in: while greyOn() is true the dial is drawn dimmed (the setting is not used right now); it still takes the mouse (Vane: Fly Position while Auto is on)
         std::function<bool()> greyOn;
         Dial (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), baseIndex (idx), label (lbl), baseLabel (lbl)
@@ -200,7 +209,7 @@ namespace sk::con
             prm = proc.state->getParameter (proc.info (index).id); setTooltip (proc.paramHelp (index));
             lastValue = -1.0e9f; repaint();
         }
-        void mouseDown (const juce::MouseEvent&) override { follow(); if (prm == nullptr) return; dragging = true; startNorm = norm(); prm->beginChangeGesture(); }
+        void mouseDown (const juce::MouseEvent&) override { follow(); if (prm == nullptr || ! active()) return; dragging = true; startNorm = norm(); prm->beginChangeGesture(); }
         void mouseDrag (const juce::MouseEvent& e) override
         {
             if (! dragging) return;
@@ -209,17 +218,18 @@ namespace sk::con
         void mouseUp (const juce::MouseEvent&) override { if (dragging && prm != nullptr) prm->endChangeGesture(); dragging = false; }
         void mouseDoubleClick (const juce::MouseEvent&) override
         {
-            if (prm == nullptr) return;
+            if (prm == nullptr || ! active()) return;
             prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (proc.info (index).def)); prm->endChangeGesture();
         }
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
         {
-            if (prm == nullptr) return;
+            if (prm == nullptr || ! active()) return;
             prm->beginChangeGesture(); setNorm (norm() + (w.deltaY > 0 ? 0.03f : -0.03f)); prm->endChangeGesture();
         }
         void refresh()
         {
             follow();
+            if (active() != lastActive) { lastActive = active(); repaint(); }
             if (greyOn) { const bool gr = greyOn(); if (gr != greyed) { greyed = gr; setAlpha (gr ? 0.4f : 1.0f); } }
             if (proc.linkOn()) { const float o = proc.linkOffset (index); if (std::abs (o - linkOff) > 0.002f || (o == 0.0f) != (linkOff == 0.0f)) { linkOff = o; repaint(); } }
             const float v = proc.getParam (index);
@@ -301,6 +311,7 @@ namespace sk::con
             if (! dark) { g.setColour (kScreen); g.fillRoundedRectangle (vr, 3.0f); }
             g.setColour (hw ? kInkDim : kText); g.setFont (mono (9.5f));
             g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), vr, juce::Justification::centred, true);
+            if (! active()) { g.setColour (kCream.withAlpha (0.66f)); g.fillRect (b.expanded (0.0f)); }
         }
     private:
         void timerCallback() override
@@ -332,7 +343,7 @@ namespace sk::con
         juce::String label, baseLabel;
         juce::RangedAudioParameter* prm = nullptr;
         float lastValue = -1.0e9f, startNorm = 0.0f, linkOff = 0.0f;
-        bool dragging = false;
+        bool dragging = false, lastActive = true;
     };
 
     //==========================================================================

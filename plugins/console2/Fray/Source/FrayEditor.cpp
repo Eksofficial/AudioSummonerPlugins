@@ -126,6 +126,69 @@ void FrayConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
     }
 }
 
+
+//==============================================================================
+// the mode picker (opened from a mode key): a grid of the 24 drive modes with a picture of each one's transfer curve, and a larger picture and a line about the one chosen or under the mouse
+namespace
+{
+    struct ModePicker : juce::Component
+    {
+        std::function<int()> current; std::function<float()> drive; std::function<void (int)> onPick;
+        int hover = -1;
+        static constexpr int cols = 6, cw = 66, chh = 58;
+        static juce::Rectangle<float> cell (int i) { return { (float) ((i % cols) * cw + 2), (float) ((i / cols) * chh + 2), (float) cw - 4, (float) chh - 4 }; }
+        static void curvePath (juce::Path& p, int mode, float d, juce::Rectangle<float> a)
+        {
+            const double g = std::pow (10.0, 1.7 * (double) d);
+            for (int i = 0; i <= 64; ++i)
+            {
+                const double u = -1.0 + 2.0 * i / 64.0;
+                const double y = mode == 21 ? u : shape (mode, u, g, (double) d) - shape (mode, 0.0, g, (double) d);
+                const float x = a.getX() + a.getWidth() * (float) i / 64.0f, yy = a.getCentreY() - (float) std::clamp (y, -1.15, 1.15) / 1.15f * a.getHeight() * 0.5f;
+                if (i == 0) p.startNewSubPath (x, yy); else p.lineTo (x, yy);
+            }
+        }
+        static void axes (juce::Graphics& g, juce::Rectangle<float> a)
+        {
+            g.setColour (kTextDim.withAlpha (0.3f)); g.drawVerticalLine ((int) a.getCentreX(), a.getY(), a.getBottom()); g.drawHorizontalLine ((int) a.getCentreY(), a.getX(), a.getRight());
+            g.drawLine (a.getX(), a.getBottom(), a.getRight(), a.getY(), 0.6f);
+        }
+        void paint (juce::Graphics& g) override
+        {
+            const int cur = current ? current() : 0, shown = hover >= 0 ? hover : cur;
+            for (int i = 0; i < 24; ++i)
+            {
+                const auto c = cell (i);
+                g.setColour (kScreen); g.fillRoundedRectangle (c, 4.0f);
+                g.setColour (i == cur ? kLit : (i == hover ? kTextDim : kTextDim.withAlpha (0.25f))); g.drawRoundedRectangle (c, 4.0f, i == cur ? 2.0f : 1.0f);
+                const auto a = c.reduced (8.0f, 4.0f).withTrimmedBottom (14.0f);
+                axes (g, a);
+                juce::Path p; curvePath (p, i, 0.4f, a);
+                g.setColour (i == cur ? kLit : kText); g.strokePath (p, juce::PathStrokeType (1.4f));
+                g.setColour (i == cur ? kLit : kTextDim); g.setFont (mono (7.5f));
+                g.drawText (juce::String (kModeNames[i]).toUpperCase(), c.withTrimmedTop (c.getHeight() - 14.0f), juce::Justification::centred, true);
+            }
+            // the big one
+            const auto big = juce::Rectangle<float> (414.0f, 2.0f, 164.0f, 124.0f);
+            g.setColour (kScreen); g.fillRoundedRectangle (big, 5.0f);
+            const auto a = big.reduced (12.0f, 10.0f);
+            axes (g, a);
+            const float d = juce::jmax (0.25f, drive ? drive() : 0.4f);
+            juce::Path p; curvePath (p, shown, d, a);
+            g.setColour (kLit); g.strokePath (p, juce::PathStrokeType (2.0f));
+            g.setColour (kTextDim); g.setFont (mono (7.5f)); g.drawText ("IN", a.withTop (a.getBottom() - 10.0f).withTrimmedLeft (a.getWidth() - 20.0f), juce::Justification::right, false);
+            g.drawText ("OUT AT " + juce::String (juce::roundToInt (d * 100.0f)) + "% DRIVE", big.reduced (6.0f, 3.0f).withHeight (10.0f), juce::Justification::left, false);
+            g.setColour (kInk); g.setFont (mono (10.0f)); g.drawText (juce::String (kModeNames[shown]).toUpperCase() + (shown == cur ? "  (CHOSEN)" : ""), juce::Rectangle<float> (414.0f, 132.0f, 164.0f, 14.0f), juce::Justification::centredLeft, true);
+            g.setColour (kInkDim); g.setFont (mono (8.0f, false));
+            g.drawFittedText (kModeInfo[shown], juce::Rectangle<int> (414, 150, 164, 90), juce::Justification::topLeft, 9);
+        }
+        int cellAt (juce::Point<int> pt) const { for (int i = 0; i < 24; ++i) if (cell (i).contains (pt.toFloat())) return i; return -1; }
+        void mouseMove (const juce::MouseEvent& e) override { const int h = cellAt (e.getPosition()); if (h != hover) { hover = h; repaint(); } }
+        void mouseExit (const juce::MouseEvent&) override { hover = -1; repaint(); }
+        void mouseDown (const juce::MouseEvent& e) override { const int i = cellAt (e.getPosition()); if (i >= 0 && onPick) onPick (i); }
+    };
+}
+
 //==============================================================================
 sk::con::Key* FrayConsole::cycleKey (int param, juce::Rectangle<int> b)
 {
@@ -253,6 +316,7 @@ void FrayConsole::tick()
         float m8[8]; const int mask = typed.copyMeters (m8); meters.update (m8, mask);
         flash = juce::jmax (0.0f, flash - 0.06f);
         if (getPage() == 2) repaint();
+        if (picker != nullptr && picker->isShowing()) picker->repaint();
     }
     for (auto& c : cycles)
     {
@@ -272,13 +336,34 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
 
     // the drive
     label ("DRIVE", { 34, 247, 200, 14 });
-    cycleKey (pMode0, { 28, 266, 98, 26 }); cycleKey (pMode1, { 128, 266, 98, 26 }); cycleKey (pMode2, { 228, 266, 98, 26 }); cycleKey (pBands, { 330, 266, 102, 26 });
-    dial (pDrv0, "Low Drive", { 28, 296, 98, 94 }); dial (pDrv1, "Mid Drive", { 128, 296, 98, 94 }); dial (pDrv2, "High Drive", { 228, 296, 98, 94 }); dial (pTone, "Tone", { 330, 296, 100, 94 });
+    // the mode keys open the picker (a grid of the 24 modes with a picture of each curve); Mid and High are greyed out in 1 Band
+    auto threeBands = [this] { return typed.getParam (pBands) > 0.5f; };
+    const int pickPop = popPanel ("DRIVE MODE", "Click a mode to choose it for this band. The small picture is its transfer curve at 40 % drive: the wave goes in along the bottom and comes out along the side. Click outside to close.", 600, 316, { 150, 150 });
+    picker = std::make_unique<ModePicker>();
+    {
+        auto* mp = static_cast<ModePicker*> (picker.get());
+        mp->current = [this] { return juce::roundToInt (typed.getParam (pMode0 + pickTarget)); };
+        mp->drive = [this] { return typed.getParam (pDrv0 + pickTarget) * 0.01f; };
+        mp->onPick = [this] (int i) { typed.setParamFromUi (pMode0 + pickTarget, (float) i); };
+        mp->setBounds (10, 28, 584, 250);
+        popPanels[(size_t) pickPop]->addAndMakeVisible (*mp);
+    }
+    for (int b = 0; b < 3; ++b)
+    {
+        auto* k = key ({}, { 28 + 100 * b, 266, 98, 26 }, 9.0f, [] { return false; }, [this, b, pickPop] { pickTarget = b; openPop (pickPop); }, typed.paramHelp (pMode0 + b));
+        cycles.push_back ({ k, pMode0 + b });
+        if (b > 0) k->enabledIf = [threeBands] { return threeBands(); };
+    }
+    cycleKey (pBands, { 330, 266, 102, 26 });
+    dial (pDrv0, "Low Drive", { 28, 296, 98, 94 });
+    dial (pDrv1, "Mid Drive", { 128, 296, 98, 94 })->enabledIf = [threeBands] { return threeBands(); };
+    dial (pDrv2, "High Drive", { 228, 296, 98, 94 })->enabledIf = [threeBands] { return threeBands(); };
+    dial (pTone, "Tone", { 330, 296, 100, 94 });
     dial (pMix, "Mix", { 28, 394, 98, 94 }); dial (pOutput, "Output", { 128, 394, 98, 94 });
     toggleKey (pOver, "OVERSAMPLE 2X", { 236, 402, 196, 26 }, 10.0f); toggleKey (pDelta, "DELTA LISTEN", { 236, 434, 196, 26 }, 10.0f);
     {
         auto* n = screen ({ 28, 494, 404, 22 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Mode in the top row of keys, drive under it. In 1 Band only the first (Low) counts.", r.reduced (6.0f, 2.0f).toNearestInt(), juce::Justification::centredLeft, 1); });
+        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Click a mode key to pick from the grid. In 1 Band only the first (Low) mode and drive count.", r.reduced (6.0f, 2.0f).toNearestInt(), juce::Justification::centredLeft, 1); });
         (void) n;
     }
     // the tremolo
@@ -290,7 +375,15 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
     cycleKey (pOrder, { 456, 492, 284, 26 });
     // damage
     label ("DAMAGE", { 770, 247, 100, 14 });
-    dial (pDamage, "Damage", { 764, 296, 108, 94 }); dial (pSeed, "Seed", { 764, 394, 108, 94 });
+    dial (pDamage, "Damage", { 764, 296, 108, 94 });
+    {   // what used to be page 2 (EXTRAS): two popovers
+        const int psplit = popPanel ("SPLIT . 3 BANDS", "The two crossovers split the sound for 3 Bands: Low below the first, High above the second, Mid between. They do nothing in 1 Band.", 300, 190, { 560, 330 });
+        popDial (psplit, pX1, "Crossover 1", { 12, 32, 132, 120 }); popDial (psplit, pX2, "Crossover 2", { 156, 32, 132, 120 });
+        const int pmore = popPanel ("DRIVE EXTRAS", "Bias pushes the wave off centre before the drive for even harmonics (the DC is taken out). Follow lets the sound's own level move the drive: positive drives loud parts harder.", 400, 250, { 460, 280 });
+        popDial (pmore, pBias, "Bias", { 12, 32, 120, 120 }); popDial (pmore, pFollow, "Follow", { 136, 32, 120, 120 }); popToggle (pmore, pLfe, "DRIVE THE LFE TOO", { 260, 60, 130, 44 }, 9.0f);
+        key ("SPLIT...", { 764, 400, 108, 26 }, 10.0f, [] { return false; }, [this, psplit] { openPop (psplit); }, "The two crossovers for 3 Bands.");
+        key ("MORE...", { 764, 432, 108, 26 }, 10.0f, [] { return false; }, [this, pmore] { openPop (pmore); }, "Bias, Follow and driving the LFE.");
+    }
 
     // the bottom screen
     screen ({ 28, 536, 844, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
@@ -303,23 +396,7 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
         panel ({ 20, 64, 860, 126 });
         screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); });
     };
-    beginPage (1);
-    topGraph();
-    panel ({ 20, 198, 860, 160 }); panel ({ 20, 366, 860, 276 });
-    label ("SPLIT AND PUSH", { 34, 203, 300, 14 }); label ("SURROUND", { 34, 371, 300, 14 });
-    dial (pX1, "Crossover 1", { 28, 222, 108, 128 }); dial (pX2, "Crossover 2", { 140, 222, 108, 128 }); dial (pBias, "Bias", { 252, 222, 108, 128 }); dial (pFollow, "Follow", { 364, 222, 108, 128 });
-    screen ({ 484, 224, 388, 124 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (9.0f)); g.drawFittedText ("The crossovers split the sound for 3 Bands (Low | Mid | High). Bias pushes the wave off centre before the drive for even harmonics (the DC it makes is taken out). Follow lets the sound's own level move the drive: positive drives the loud parts harder, negative the quiet parts.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 8); });
-    toggleKey (pLfe, "DRIVE THE LFE TOO", { 28, 396, 260, 34 }, 10.5f);
-    screen ({ 300, 392, 572, 242 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    {
-        const int sl = haveView ? view.slots : 2;
-        g.setColour (kTextDim); g.setFont (mono (9.0f));
-        g.drawText (sl >= 6 ? "SURROUND TRACK:" : "STEREO TRACK:", r.reduced (10.0f, 6.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
-        g.setColour (kText); g.setFont (mono (10.5f));
-        g.drawFittedText ("Every channel is driven on its own with the same settings. Spread turns the tremolo out of step from speaker to speaker: on stereo the right is that many degrees behind the left; on 5.1 and 7.1 the dip travels round the room (L, C, R, then the surrounds), and 360 is one full turn. The LFE passes untouched unless you switch it on. The random modes and Damage use the Seed, so the same number gives the same pattern.",
-                          r.reduced (10.0f, 6.0f).withTrimmedTop (22.0f).toNearestInt(), juce::Justification::topLeft, 14);
-    });
+    pageKey2.setVisible (false);                                              // no EXTRAS page: its settings are popovers on MAIN (the page numbers stay: 2 is GAME)
 
     //==========================================================================
     // PAGE 3: GAME. Health, Hit Reaction, what it is doing, the output meters

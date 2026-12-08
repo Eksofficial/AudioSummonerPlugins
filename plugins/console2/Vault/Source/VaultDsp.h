@@ -179,9 +179,9 @@ namespace vlt
             // the four-band decay times
             rt[0] = std::max (0.02, decay * bassM); rt[1] = std::max (0.02, decay * std::sqrt (bassM)); rt[2] = std::max (0.02, decay * (1.0 - 0.6 * damp)); rt[3] = std::max (0.02, decay * (1.0 - 0.93 * damp));
             {   // a guard (1.1.0): the shimmer is fed back into the lines, so at a long decay and a high Shimmer the tail used to grow without end (decay 20 s with Shimmer 45, or decay 6 s with Shimmer 100).
-                // One pass round the room loses 10^(-3 * pass / decay); the fed-back copy may add back only a little under that (measured: about a tenth of its gain, here with a margin of two).
+                // One pass round the room loses 10^(-3 * pass / decay); the fed-back copy may add back only a little under that (measured: about a tenth of its gain, here with a margin).
                 const double gm = std::pow (10.0, -3.0 * 0.049 * sz / rt[1]);
-                shGuard = std::max (0.0, (1.0 / gm - 1.0) / 0.2);
+                shGuard = std::max (0.0, (1.0 / gm - 1.0) / 0.12);
             }
             const double fc[3] = { 250.0, 1000.0, 4000.0 };
             for (int k = 0; k < 3; ++k) aLp[k] = 1.0 - std::exp (-6.283185307179586 * fc[k] / sr);
