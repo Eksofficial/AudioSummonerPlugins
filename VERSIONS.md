@@ -111,6 +111,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Path strip audit: Prism 2.14.1, Temper 2.15.1, Vault 1.3.1, Fray 1.3.1, Vane 1.10.1, Chantry 1.12.1, Nimbus 1.7.1, Anvil 1.4.1, Reckoner 1.13.1 (2026-12-08; Thud 1.0.0 unchanged, not released)
+
+Vane's GAME key (and the strip's highlight and click-through) now open the GAME page, not EXPORT (kit `pathBits`, `gamePage()`). Every block's page tags now match where its controls are (Anvil SPLIT, Nimbus BUFFER, Reckoner FILTER, Vane FILTER, Vault ROOM, Prism GROOVE gained EXTRAS; Thud THUMP lost GAME); Vane has an EXPORT block; block values shortened so none clip; ROOM on Temper is off on a stereo track; compact graphs on Anvil and Nimbus scale at 112 px; help text says 'main page' / 'extras page'. Windows drawn on Linux in both skins, no layout faults; not built for a DAW.
+
 ### Path strip: Vane 1.10.0, Chantry 1.12.0, Nimbus 1.7.0, Anvil 1.4.0, Reckoner 1.13.0 (2026-12-08; syntax-checked only, windows not drawn; not built for a DAW)
 - Vane 1.10.0: the path strip (filter, room, orbit, speakers, follow, wall, fly-by, mix) above every page; the status, room and hex grow to fill MAIN and the status and room are the shared graph on EXTRAS, EXPORT and GAME. Chantry 1.12.0: lines, mod, tune, space, place, crowd, menace, wet, mix; the density axis with the line bars and the status are the shared graph. Nimbus 1.7.0: buffer, cloud, pitch, motion, follow, room, reverb, charge, mix; the buffer picture and the status. Anvil 1.4.0: split, shape, follow, sat, stereo, intensity, busy, mix; the band scope. Reckoner 1.13.0: filter, EQ, comp, bands, carve, channels, gale, fix, out; the spectrum with the EQ curve (the compressor curve stays on MAIN). Sound and parameters unchanged.
 
