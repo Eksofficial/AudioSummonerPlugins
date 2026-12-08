@@ -56,7 +56,7 @@ namespace
             { "THE KEY",   { pIntone, pOctave } },
             { "THE CHOIR", { pVocoder, pCant, pCadence, pGate, pChoir, pDetune, pUnison, pSpread } },
             { "THE RUIN",  { pMetal, pCrush, pMight, pTone, pGlitch, pGlitchRate, pGlitchChance } },
-            { "THE ARMOUR", { pHelmet, pVox, pServo } },
+            { "THE ARMOUR", { pHelmet } },
             { "THE VAULT", { pChamber, pPreDelay, pMix, pOutput, pCeiling } },
         };
         return s;

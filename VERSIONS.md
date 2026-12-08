@@ -112,6 +112,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Liturgy 1.17.0: Servo and Vox-caster removed, glitch limiter
+- Servo and Vox-caster are gone (parameters, engine, window, help; the Vox-caster Static preset is removed and the other presets keep their other settings; saved sessions that used them load without them). Helmet stays. Glitches go through a fast peak limiter (ceiling -6 dBFS, instant attack, about 40 ms release) while a glitch runs, and the data burst is 1.0 instead of 1.6 times the signal. On a loud synthetic voice at Glitch 100 the peak falls from 0.89 to 0.64 to 0.74 depending on the type. Offline tests pass; the window was not redrawn; not heard.
+
 ### Reckoner 1.14.2: BANDS graph with 1 band
 - The BANDS page graph is no longer empty in 1 Band mode: the whole axis is drawn as one band (B1) showing what the single compressor takes off, and Band 1's "Takes off" window reads the same. Display only; no sound change. Drawn on Linux.
 
