@@ -442,7 +442,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
         }
     }
     building = 1;
-    extraPanels = { { { 20, 64, 500, 346 }, false }, { { 528, 64, 352, 168 }, false }, { { 528, 242, 352, 168 }, false }, { { 20, 420, 860, 168 }, false } };
+    extraPanels = { { { 20, 64, 500, 346 }, false }, { { 528, 64, 352, 168 }, false }, { { 528, 242, 352, 168 }, false }, { { 20, 420, 860, 198 }, false } };
     extraCaps = { { "WHERE THE ECHOES LAND", { 34, 69, 260, 14 } }, { "THE LINES IN THE ROOM", { 542, 69, 260, 14 } }, { "GROOVE AND WOBBLE", { 542, 247, 260, 14 } }, { "DUCKING, THE TAIL AND FREEZE", { 34, 425, 360, 14 } } };
     extraScreen ({ 28, 88, 290, 318 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
     cycleKey (pPath, { 326, 92, 186, 26 });
@@ -475,16 +475,15 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
          }, "Tap the beat: the Time of every line follows the last few taps (their ratios stay). With Tempo Sync on, the song's tempo rules instead.");
     cycleKey (pWobShape, { 692, 366, 176, 28 });
     cycleKey (pDuckKey, { 28, 436, 238, 24 });
-    dial (pDuckAtk, "Duck attack", { 28, 462, 84, 96 }); dial (pDuckRel, "Duck release", { 112, 462, 84, 96 }); dial (pDuckSens, "Duck sens.", { 196, 462, 72, 96 });
-    cycleKey (pTail, { 270, 452, 196, 28 }); dial (pFade, "Tail fade", { 270, 484, 96, 100 }); dial (pFrzBars, "Freeze length", { 370, 484, 96, 100 });
-    extraScreen ({ 490, 448, 382, 132 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    dial (pDuckAtk, "Duck attack", { 28, 462, 84, 112 }); dial (pDuckRel, "Duck release", { 112, 462, 84, 112 }); dial (pDuckSens, "Duck sens.", { 196, 462, 72, 112 });
+    cycleKey (pTail, { 270, 452, 196, 28 }); dial (pFade, "Tail fade", { 270, 484, 96, 118 }); dial (pFrzBars, "Freeze length", { 370, 484, 96, 118 });
+    extraScreen ({ 490, 448, 382, 162 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     { g.setColour (kTextDim); g.setFont (mono (9.0f)); g.drawFittedText ("Duck (on page 1) lowers the echoes while the sound plays: attack is how fast, release how fast they come back.\n\nWhen the song stops: Ring Out leaves the echoes; Cut stops them; Fade turns them down over the Tail fade time.\n\nFreeze length lets go of a Freeze after that many bars (0 holds).", r.reduced (10.0f, 8.0f).toNearestInt(), juce::Justification::topLeft, 12); });
-    key ("GAME >", { 20, 592, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (2); }, "Two place tables for the echoes, A and B, and Between to move from one to the other; a Room Size; and a Magic Trail of ringing notes.");
 
     // =========================================================================
     // PAGE 3: GAME. Place tables A / B, Room Size, Magic Trail, the output meters
     building = 2;
-    extraPanels.push_back ({ { 20, 64, 500, 346 }, false, 2 }); extraPanels.push_back ({ { 528, 64, 352, 168 }, false, 2 }); extraPanels.push_back ({ { 528, 242, 352, 168 }, false, 2 }); extraPanels.push_back ({ { 20, 420, 860, 168 }, false, 2 });
+    extraPanels.push_back ({ { 20, 64, 500, 346 }, false, 2 }); extraPanels.push_back ({ { 528, 64, 352, 168 }, false, 2 }); extraPanels.push_back ({ { 528, 242, 352, 168 }, false, 2 }); extraPanels.push_back ({ { 20, 420, 860, 198 }, false, 2 });
     extraCaps.push_back ({ "PLACE TABLES", { 34, 69, 260, 14 }, 2 }); extraCaps.push_back ({ "TABLE B", { 542, 69, 260, 14 }, 2 }); extraCaps.push_back ({ "MAGIC TRAIL", { 542, 247, 260, 14 }, 2 }); extraCaps.push_back ({ "THE ECHOES AND THE OUTPUT", { 34, 425, 360, 14 }, 2 });
     extraScreen ({ 28, 88, 290, 318 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTables (g, r); });
     dial (pBetween, "Between", { 326, 92, 90, 90 }); dial (pSize, "Room size", { 420, 92, 90, 90 });
@@ -505,9 +504,8 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     dial (pTrail, "Trail", { 534, 266, 84, 88 }); dial (pTrailLen, "Length", { 620, 266, 84, 88 }); dial (pTrailRoot, "Pitch", { 706, 266, 84, 88 }); dial (pTrailSpin, "Spin", { 792, 266, 84, 88 });
     cycleKey (pTrailScale, { 536, 366, 150, 28 });
     key ("FIRE", { 692, 366, 176, 28 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (0); }, "Ring the trail now, with nothing coming in: a short run of the notes, to hear what it does.");
-    extraScreen ({ 28, 444, 560, 138 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawEchoMap (g, r); });
-    extraScreen ({ 596, 444, 276, 138 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<PStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<PStyle> (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });
-    key ("< EXTRAS", { 20, 592, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
+    extraScreen ({ 28, 444, 560, 168 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawEchoMap (g, r); });
+    extraScreen ({ 596, 444, 276, 168 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<PStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<PStyle> (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });
     building = 0;
 
     // ---- the path strip and the echo graph sit above every page; the page content starts lower (applyShift)
@@ -517,7 +515,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     pathScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPath (g, r); };
     sharedScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
     {
-        drawLanes (g, r.withTrimmedBottom (26.0f)); drawEchoDots (g, r.withTrimmedTop (r.getHeight() - 26.0f));
+        drawLanes (g, r);                      // time and level only: where the echoes land is the room screen (EXTRAS) and the tables (GAME)
         if (darkSkin) sk::slate::cracks (g, r);
     };
     pathScreen.setBounds (28, 68, 844, 76); sharedScreen.setBounds (28, 156, 844, kGraph - 14);

@@ -275,8 +275,7 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
     }
     dial (pCentre, "Centre", { 28, 480, 100, 94 }); dial (pRear, "Rear", { 132, 480, 100, 94 });
     toggleKey (pLfe, "SHAPE THE LFE", { 250, 490, 200, 34 }, 11.0f); toggleKey (pDelta, "DELTA LISTEN", { 250, 532, 200, 34 }, 11.0f);
-    screen ({ 470, 476, 402, 98 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSurround (g, r); });
-    key ("GAME >", { 470, 582, 402, 42 }, 12.0f, [] { return false; }, [this] { setPage (2); }, "Intensity, Weapon and Busy Mix: one hit that goes from light to heavy, with the map and the hit rate drawn.");
+    screen ({ 470, 476, 402, 148 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSurround (g, r); });
 
     //==========================================================================
     // PAGE 3: GAME. One Intensity for the whole hit, the map behind it, the hit rate and the output meters
@@ -302,8 +301,7 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
     dial (pIntens, "Intensity", { 596, 124, 136, 150 }); dial (pBusy, "Busy Mix", { 740, 124, 132, 150 });
     screen ({ 596, 282, 276, 50 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Intensity moves every band along the map. Busy Mix shortens the low tails when hits come fast. Both are one value for the game to drive."); });
     screen ({ 28, 372, 544, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRate (g, r); });
-    screen ({ 596, 372, 276, 208 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
-    key ("< EXTRAS", { 596, 588, 276, 36 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
+    screen ({ 596, 372, 276, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
 
     // ---- the path strip above every page; the scope is the shared graph

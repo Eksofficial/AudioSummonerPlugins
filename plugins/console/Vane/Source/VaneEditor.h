@@ -42,6 +42,7 @@ private:
     VaneProcessor& typed;
     vne::Dsp::View view {};
     bool haveView = false;
+    bool compactRoom = false;                                   // the room drawn small as the shared graph
     sk::con::Screen* roomScreen = nullptr;
     sk::con::Screen* statusScreen = nullptr;
     sk::con::Screen* hexScreen = nullptr;

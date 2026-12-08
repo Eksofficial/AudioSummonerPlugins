@@ -243,30 +243,29 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
     //==========================================================================
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
-    panel ({ 20, 64, 860, 200 }); panel ({ 20, 272, 860, 200 });
-    label ("THE TAIL", { 34, 69, 300, 14 }); label ("ROOM AND SURROUND", { 34, 277, 300, 14 });
+    panel ({ 20, 64, 860, 134 }); panel ({ 20, 206, 860, 316 });
+    label ("THE TAIL", { 34, 69, 300, 14 }); label ("ROOM AND SURROUND", { 34, 211, 300, 14 });
     dial (pModRate, "Mod Rate", { 28, 90, 100, 100 }); dial (pLowCut, "Low Cut", { 132, 90, 100, 100 }); dial (pHighCut, "High Cut", { 236, 90, 100, 100 }); dial (pGateLen, "Cut Length", { 340, 90, 100, 100 });
     cycleKey (pShimPitch, { 460, 110, 200, 34 });
     {
-        auto* n = screen ({ 28, 196, 844, 60 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Low Cut and High Cut act on the reverb only. Cut Length gates the tail that many milliseconds after the sound stops (0 is off). Shimmer Pitch is the interval fed back by Shimmer.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 5); });
+        auto* n = screen ({ 28, 344, 336, 170 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
+        { g.setColour (kTextDim); g.setFont (mono (9.5f)); g.drawFittedText ("Low Cut and High Cut act on the reverb only. Cut Length gates the tail that many milliseconds after the sound stops (0 is off). Shimmer Pitch is the interval fed back by Shimmer.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 12); });
         (void) n;
     }
-    dial (pSeed, "Room Seed", { 28, 296, 100, 100 });
-    toggleKey (pWetOnly, "WET ONLY", { 140, 300, 220, 34 }, 10.5f); toggleKey (pLfe, "REVERB THE LFE TOO", { 140, 342, 220, 34 }, 10.5f);
+    dial (pSeed, "Room Seed", { 28, 232, 100, 100 });
+    toggleKey (pWetOnly, "WET ONLY", { 140, 236, 220, 34 }, 10.5f); toggleKey (pLfe, "REVERB THE LFE TOO", { 140, 278, 220, 34 }, 10.5f);
     {
-        auto* n = screen ({ 372, 296, 500, 168 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+        auto* n = screen ({ 372, 232, 500, 282 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
         {
             const int sl = haveView ? view.slots : 2;
             g.setColour (kTextDim); g.setFont (mono (9.0f));
             g.drawText (sl >= 6 ? "SURROUND TRACK:" : "STEREO TRACK:", r.reduced (10.0f, 6.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
-            g.setColour (kText); g.setFont (mono (9.5f));
+            g.setColour (kText); g.setFont (mono (10.5f));
             g.drawFittedText ("Every speaker gets its own tail, made from the same sixteen lines mixed a different way, so the channels do not sound the same. The early reflections are spread round the speakers. Width works on each left / right pair. The LFE passes dry unless you switch it on. Wet Only mutes the dry sound for a bus or a send.",
-                              r.reduced (10.0f, 6.0f).withTrimmedTop (22.0f).toNearestInt(), juce::Justification::topLeft, 10);
+                              r.reduced (10.0f, 6.0f).withTrimmedTop (22.0f).toNearestInt(), juce::Justification::topLeft, 16);
         });
         (void) n;
     }
-    key ("GAME >", { 20, 482, 860, 40 }, 13.0f, [] { return false; }, [this] { setPage (2); }, "Two rooms, A and B, and a Morph between them for a game to drive, with a door that muffles the tail on the way.");
 
     //==========================================================================
     // PAGE 3: GAME. Scene A / B morph, Door Muffle
@@ -300,8 +299,7 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
         const char* nm[8] = { "Size", "Decay", "Pre-delay", "Damping", "Bass", "Early", "Diffusion", "Place" };
         for (int i = 0; i < 8; ++i) dial (ps[i], nm[i], { 26 + 68 * i, 528, 68, 98 });
     }
-    screen ({ 596, 372, 276, 208 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
-    key ("< EXTRAS", { 596, 588, 276, 36 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
+    screen ({ 596, 372, 276, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
 
     // ---- the path strip above every page; the decay map and the sixteen lines are the shared graph

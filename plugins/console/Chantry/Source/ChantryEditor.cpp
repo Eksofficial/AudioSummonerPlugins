@@ -479,7 +479,7 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     beginPage (1);
     panel ({ 20, 64, 430, 200 }); panel ({ 458, 64, 422, 200 });
     panel ({ 20, 274, 500, 200 }); panel ({ 528, 274, 352, 200 });
-    panel ({ 20, 484, 860, 202 });
+    panel ({ 20, 484, 860, 228 });
     label ("YOUR OWN SCALE", { 34, 69, 260, 14 });  label ("JOURNEY", { 472, 69, 200, 14 });
     label ("WHERE THE LINES SIT", { 34, 279, 260, 14 }); label ("THE ROOM'S TONE", { 542, 279, 260, 14 });
     label ("THE LOOP", { 34, 489, 200, 14 });
@@ -511,16 +511,15 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     dial (pFrzIn, "Freeze in", { 280, 510, 100, 94 }); dial (pFrzOut, "Freeze out", { 384, 510, 100, 94 }); cycleKey (pFrzMode, { 280, 612, 204, 28 });
     dial (pDuckRel, "Duck release", { 600, 510, 100, 94 });
     {
-        auto* n = screen ({ 28, 612, 204, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Filters inside the loop: every pass goes through them, so the lows do not build up and the sound darkens as it rings.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); }); (void) n;
-        auto* m = screen ({ 280, 644, 204, 34 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Freeze fades in and out; Slow Decay lets it die over time.", r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) m;
-        auto* o = screen ({ 600, 612, 204, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("How fast the lines come back after the sound that ducked them (Duck is on the main page).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); }); (void) o;
+        auto* n = screen ({ 28, 612, 204, 90 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Filters inside the loop: every pass goes through them, so the lows do not build up and the sound darkens as it rings.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); }); (void) n;
+        auto* m = screen ({ 280, 644, 204, 58 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Freeze fades in and out; Slow Decay lets it die over time.", r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 2); }); (void) m;
+        auto* o = screen ({ 600, 612, 204, 90 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("How fast the lines come back after the sound that ducked them (Duck is on the main page).", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 4); }); (void) o;
     }
-    key ("GAME >", { 20, 692, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (2); }, "A crowd made from the sound (1 to 16 voices) and one Menace value that turns it from friendly to threatening, for a game to drive.");
 
     //==========================================================================
     // PAGE 3: GAME. The crowd and the menace
     beginPage (2);
-    panel ({ 20, 64, 560, 320 }); panel ({ 588, 64, 292, 320 }); panel ({ 20, 392, 560, 292 }); panel ({ 588, 392, 292, 292 });
+    panel ({ 20, 64, 560, 320 }); panel ({ 588, 64, 292, 320 }); panel ({ 20, 392, 560, 320 }); panel ({ 588, 392, 292, 320 });
     label ("CROWD", { 34, 69, 200, 14 }); label ("MENACE", { 602, 69, 200, 14 }); label ("OVER TIME", { 34, 397, 200, 14 }); label ("OUTPUT", { 602, 397, 200, 14 });
     screen ({ 28, 88, 544, 196 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCrowd (g, r); });
     dial (pCrowd, "Crowd", { 28, 290, 100, 90 }); dial (pCrowdLvl, "Level", { 132, 290, 100, 90 }); dial (pCrowdScatter, "Scatter", { 236, 290, 100, 90 }); dial (pCrowdDetune, "Detune", { 340, 290, 100, 90 });
@@ -529,15 +528,14 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     screen ({ 596, 88, 276, 172 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawVoice (g, r); });
     dial (pMenace, "Menace", { 596, 264, 130, 116 });
     screen ({ 732, 264, 140, 116 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Menace widens the drift, darkens and roughens the voices and makes them tremble. One value for a game.", 8.0f); });
-    screen ({ 28, 416, 544, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTrace (g, r); });
-    screen ({ 596, 416, 276, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
-    key ("< EXTRAS", { 20, 692, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
+    screen ({ 28, 416, 544, 290 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTrace (g, r); });
+    screen ({ 596, 416, 276, 290 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
 
-    // ---- the path strip above every page; the density axis, the lines and the status are the shared graph
+    // ---- the path strip above every page; the density axis and the lines are the shared graph (the status stays on MAIN)
     PathSetup ps;
     ps.splitY = 205; ps.stretch = { mainScreen, statusScreen, lineHit.get() };
-    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMini (g, r.withTrimmedRight (284.0f)); drawStatus (g, r.withTrimmedLeft (r.getWidth() - 276.0f)); };
+    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMini (g, r); };
     ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
     ps.blocks = [this] { return pathBlocks(); };
     pathStrip (std::move (ps));

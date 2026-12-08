@@ -499,7 +499,7 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     beginPage (1);
     panel ({ 20, 64, 560, 200 });  panel ({ 588, 64, 292, 200 });
     panel ({ 20, 274, 560, 200 }); panel ({ 588, 274, 292, 200 });
-    panel ({ 20, 484, 430, 202 }); panel ({ 458, 484, 422, 202 });
+    panel ({ 20, 484, 430, 230 }); panel ({ 458, 484, 422, 230 });
     label ("THE CLOUD IN THE ROOM", { 34, 69, 260, 14 }); label ("MODULATION", { 602, 69, 200, 14 });
     label ("RHYTHM", { 34, 279, 200, 14 });               label ("FOLLOW", { 602, 279, 200, 14 });
     label ("PITCH FROM A CHORD", { 34, 489, 260, 14 });   label ("THE REVERB IN THE ROOM", { 472, 489, 260, 14 });
@@ -550,26 +550,25 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     dial (pFolAmt, "Amount", { 732, 358, 70, 56 }); dial (pFolThr, "Threshold", { 804, 358, 70, 56 });
     dial (pFolAtk, "Attack", { 732, 414, 70, 56 }); dial (pFolRel, "Release", { 804, 414, 70, 56 });
     // chord
-    screen ({ 28, 508, 414, 70 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawChord (g, r); });
-    cycleKey (pChord, { 28, 590, 120, 26 }); cycleKey (pRoot, { 152, 590, 64, 26 });
-    dial (pChordSpread, "Octaves", { 226, 584, 100, 98 }); dial (pFollowPitch, "Follow pitch", { 330, 584, 100, 98 });
+    screen ({ 28, 508, 414, 98 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawChord (g, r); });
+    cycleKey (pChord, { 28, 616, 120, 26 }); cycleKey (pRoot, { 152, 616, 64, 26 });
+    dial (pChordSpread, "Octaves", { 226, 610, 100, 98 }); dial (pFollowPitch, "Follow pitch", { 330, 610, 100, 98 });
     {
-        auto* n = screen ({ 28, 622, 190, 58 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+        auto* n = screen ({ 28, 648, 190, 60 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
         {
             g.setColour (kTextDim); g.setFont (mono (8.5f));
             g.drawFittedText ("Every grain takes a note of the chord. Follow pitch builds it over what you play.", r.reduced (8.0f, 5.0f).toNearestInt(), juce::Justification::topLeft, 4);
         }); (void) n;
     }
     // reverb in the room
-    screen ({ 466, 508, 150, 170 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRvRoom (g, r); });
+    screen ({ 466, 508, 150, 198 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRvRoom (g, r); });
     cycleKey (pRvPlace, { 624, 512, 248, 26 });
-    dial (pRvWidth, "Width", { 624, 546, 80, 98 }); dial (pRvRear, "Rear", { 708, 546, 80, 98 }); dial (pRvDuck, "Duck", { 792, 546, 80, 98 });
-    key ("GAME >", { 20, 692, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (2); }, "A steady bed, and a charge that builds while there is sound and discharges in a burst.");
+    dial (pRvWidth, "Width", { 624, 560, 80, 120 }); dial (pRvRear, "Rear", { 708, 560, 80, 120 }); dial (pRvDuck, "Duck", { 792, 560, 80, 120 });
 
     //==========================================================================
     // PAGE 3: GAME. The charge and the bed
     beginPage (2);
-    panel ({ 20, 64, 560, 320 }); panel ({ 588, 64, 292, 320 }); panel ({ 20, 392, 560, 292 }); panel ({ 588, 392, 292, 292 });
+    panel ({ 20, 64, 560, 320 }); panel ({ 588, 64, 292, 320 }); panel ({ 20, 392, 560, 320 }); panel ({ 588, 392, 292, 320 });
     label ("CHARGE", { 34, 69, 200, 14 }); label ("BED", { 602, 69, 200, 14 }); label ("OVER TIME", { 34, 397, 200, 14 }); label ("OUTPUT", { 602, 397, 200, 14 });
     screen ({ 28, 88, 544, 196 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCharge (g, r); });
     dial (pChargeTime, "Charge Time", { 28, 290, 100, 90 }); dial (pDischarge, "Discharge", { 132, 290, 100, 90 });
@@ -579,15 +578,14 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     screen ({ 596, 88, 276, 172 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawBed (g, r); });
     dial (pStability, "Stability", { 596, 264, 130, 116 });
     screen ({ 732, 264, 140, 116 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Stability evens out the grains and thickens them: a cloud becomes a steady bed.", 8.0f); });
-    screen ({ 28, 416, 544, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTrace (g, r); });
-    screen ({ 596, 416, 276, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
-    key ("< EXTRAS", { 20, 692, 860, 26 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
+    screen ({ 28, 416, 544, 290 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTrace (g, r); });
+    screen ({ 596, 416, 276, 290 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
 
-    // ---- the path strip above every page; the buffer picture and the status are the shared graph
+    // ---- the path strip above every page; the buffer picture is the shared graph (the status stays on MAIN)
     PathSetup ps;
     ps.splitY = 205; ps.stretch = { mainScreen, statusScreen, hit.get() };
-    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMain (g, r.withTrimmedRight (284.0f)); drawStatus (g, r.withTrimmedLeft (r.getWidth() - 276.0f)); };
+    ps.topDraw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMain (g, r); };
     ps.inLevel = [this] { return haveView ? view.inLevel : 0.0f; };
     ps.blocks = [this] { return pathBlocks(); };
     pathStrip (std::move (ps));

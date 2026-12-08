@@ -23,6 +23,7 @@ private:
     std::vector<sk::path::Block> pathBlocks() const;
     void drawSpectrum (juce::Graphics& g, juce::Rectangle<float> r);
     void drawComp (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawBands (juce::Graphics& g, juce::Rectangle<float> r);
     void drawLearn (juce::Graphics& g, juce::Rectangle<float> r);
     void typeMenu (int n);
     void learnPress();

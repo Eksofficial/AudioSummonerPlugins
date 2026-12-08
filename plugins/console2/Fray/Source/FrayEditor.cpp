@@ -296,7 +296,7 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
     // PAGE 2
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
-    panel ({ 20, 64, 860, 200 }); panel ({ 20, 272, 860, 200 });
+    panel ({ 20, 64, 860, 200 }); panel ({ 20, 272, 860, 358 });
     label ("SPLIT AND PUSH", { 34, 69, 300, 14 }); label ("SURROUND", { 34, 277, 300, 14 });
     dial (pX1, "Crossover 1", { 28, 90, 100, 94 }); dial (pX2, "Crossover 2", { 132, 90, 100, 94 }); dial (pBias, "Bias", { 236, 90, 100, 94 }); dial (pFollow, "Follow", { 340, 90, 100, 94 });
     {
@@ -305,23 +305,19 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
         (void) n;
     }
     toggleKey (pLfe, "DRIVE THE LFE TOO", { 28, 300, 260, 34 }, 10.5f);
+    screen ({ 28, 344, 264, 280 }, [] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "The GAME page (third key on the title screen) has Health, which runs the drive, the tremolo, its speed and the level from 100 (clean) down to 0 (broken) with one dial a game can drive, and Hit Reaction, which kicks the drive when a sudden loud sound arrives, or when you press FIRE."); });
     {
-        auto* n = screen ({ 300, 296, 572, 168 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+        auto* n = screen ({ 300, 296, 572, 328 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
         {
             const int sl = haveView ? view.slots : 2;
             g.setColour (kTextDim); g.setFont (mono (9.0f));
             g.drawText (sl >= 6 ? "SURROUND TRACK:" : "STEREO TRACK:", r.reduced (10.0f, 6.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
-            g.setColour (kText); g.setFont (mono (9.5f));
+            g.setColour (kText); g.setFont (mono (10.5f));
             g.drawFittedText ("Every channel is driven on its own with the same settings. Spread turns the tremolo out of step from speaker to speaker: on stereo the right is that many degrees behind the left; on 5.1 and 7.1 the dip travels round the room (L, C, R, then the surrounds), and 360 is one full turn. The LFE passes untouched unless you switch it on. The random modes and Damage use the Seed, so the same number gives the same pattern.",
-                              r.reduced (10.0f, 6.0f).withTrimmedTop (22.0f).toNearestInt(), juce::Justification::topLeft, 10);
+                              r.reduced (10.0f, 6.0f).withTrimmedTop (22.0f).toNearestInt(), juce::Justification::topLeft, 16);
         });
         (void) n;
     }
-    panel ({ 20, 480, 860, 150 });
-    label ("GAME", { 34, 485, 300, 14 });
-    key ("GAME >", { 28, 506, 844, 40 }, 13.0f, [] { return false; }, [this] { setPage (2); }, "Health (clean to broken with one value) and Hit Reaction (a burst of drive on a hit), with what they do drawn.");
-    screen ({ 28, 552, 844, 70 }, [] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Health runs the drive, the tremolo, its speed and the level from 100 (clean) down to 0 (broken) with one dial a game can drive. Hit Reaction kicks the drive when a sudden loud sound arrives, or when you press FIRE."); });
-
     //==========================================================================
     // PAGE 3: GAME. Health, Hit Reaction, what it is doing, the output meters
     beginPage (2);
@@ -345,8 +341,7 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
     screen ({ 28, 372, 544, 214 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLive (g, r); });
     label ("TREMOLO WHEN HURT", { 34, 589, 200, 12 }, true);
     cycleKey (pHTrMode, { 28, 603, 544, 24 });
-    screen ({ 596, 372, 276, 208 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
-    key ("< EXTRAS", { 596, 588, 276, 36 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
+    screen ({ 596, 372, 276, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
 
     // ---- the path strip above every page; the curves and the tremolo are the shared graph

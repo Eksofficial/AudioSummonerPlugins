@@ -259,9 +259,12 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end desig
     cycleKey (pRoute, { 450, 420, 200, 34 }); cycleKey (pListen, { 664, 420, 208, 34 });
     screen ({ 664, 364, 208, 48 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
     { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Listen: Thump Only plays just the made tone; Detector clicks each hit.", r.reduced (6.0f, 3.0f).toNearestInt(), juce::Justification::topLeft, 4); });
-    screen ({ 28, 482, 844, 52 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Low-End Lock keeps every shape below that many times its pitch. Click and Air are the only things above the low end, and both start off. Phase Align nudges the thump so it adds to the sound's own low note instead of cancelling it. Route LFE Only sends the thump to the LFE alone on a 5.1 / 7.1 track.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 5); });
-    key ("GAME >", { 20, 544, 860, 40 }, 13.0f, [] { return false; }, [this] { setPage (2); }, "Distance, Swell, test hits and a whoosh, the hit pad, the Weight ladder and the 7.1 meters, for a game to drive.");
+    panel ({ 20, 484, 860, 148 }); label ("HOW THE LOW END STAYS LOW", { 34, 489, 400, 14 });
+    screen ({ 28, 506, 844, 120 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (10.0f));
+      g.drawFittedText ("Low-End Lock keeps every shape below that many times its pitch.\n\nClick and Air are the only things above the low end, and both start off.\n\n"
+                        "Phase Align nudges the thump so it adds to the sound's own low note instead of cancelling it.\n\n"
+                        "Route LFE Only sends the thump to the LFE alone on a 5.1 / 7.1 track.", r.reduced (10.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 12); });
 
     //==========================================================================
     // PAGE 3: GAME
@@ -274,8 +277,7 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end desig
     key ("WHOOSH TEST", { 400, 220, 164, 30 }, 10.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdWhoosh); }, "Play a built-in rising whoosh through the detector: watch Swell follow it. In Hit mode it also tests the impact at its end.");
     screen ({ 596, 88, 276, 244 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPad (g, r); });
     screen ({ 28, 372, 544, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCombo (g, r); });
-    screen ({ 596, 372, 276, 208 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
-    key ("< EXTRAS", { 596, 588, 276, 36 }, 11.0f, [] { return false; }, [this] { setPage (1); }, "Back to the extras page.");
+    screen ({ 596, 372, 276, 252 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
 
     // ---- the path strip above every page; the detector and the thump preview are the shared graph
