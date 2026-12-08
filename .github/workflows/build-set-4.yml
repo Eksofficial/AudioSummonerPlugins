@@ -76,6 +76,10 @@ on:
         description: '82. Anvil'
         type: boolean
         default: false
+      throng:
+        description: '83. Throng'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -231,5 +235,12 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Anvil
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+  throng:
+    if: ${{ inputs.throng }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Throng
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

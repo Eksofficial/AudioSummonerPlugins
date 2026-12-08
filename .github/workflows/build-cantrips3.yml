@@ -32,6 +32,10 @@ on:
         description: 'Reach'
         type: boolean
         default: false
+      throng:
+        description: 'Throng'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -90,3 +94,10 @@ jobs:
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
+  throng:
+    if: ${{ inputs.throng }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Throng
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
