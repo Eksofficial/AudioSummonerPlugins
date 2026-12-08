@@ -111,6 +111,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Temper 2.15.3 (2026-12-08)
+
+GAME page: the lower panels end 26 px higher, so they no longer overlap the footer credit (the stream strip, Material and Comes In dials and the meters were re-fitted). Drawn on Linux; not built for a DAW.
+
+
 ### Path strip cleanup: Prism 2.14.2, Temper 2.15.2, Vault 1.3.2, Fray 1.3.2, Vane 1.10.2, Chantry 1.12.2, Nimbus 1.7.2, Anvil 1.4.2, Reckoner 1.13.2 (2026-12-08; Thud 1.0.0 unchanged)
 
 The in-page navigation keys (EXTRAS >, GAME >, < EXTRAS, EXPORT >, MULTIBAND >) are gone: the strip blocks, the MAIN / EXTRAS keys and the title-screen third key are the only navigation, and the freed space is used by taller screens and panels. The shared graph on EXTRAS and GAME is the graph only (no text status copy); Prism's shows lanes without the second placement view; Vane's EXPORT page shows the speaker cutoffs, its other pages the room only; Reckoner's third page reads B BANDS in the strip and its shared graph is the multiband view. Temper's MAIN status screen lists the streams live. Kit: `PathSetup::thirdLegend / thirdLetters / pageDraw / noGraph`. Windows drawn on Linux in both skins, no layout faults; not built for a DAW.

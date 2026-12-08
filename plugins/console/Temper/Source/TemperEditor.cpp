@@ -566,7 +566,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     // =========================================================================
     // PAGE 3: GAME. Material, Intensity layers, the output meters
     building = 2;
-    extraPanels.push_back ({ { 20, 64, 560, 276 }, 2 }); extraPanels.push_back ({ { 588, 64, 292, 276 }, 2 }); extraPanels.push_back ({ { 20, 348, 560, 276 }, 2 }); extraPanels.push_back ({ { 588, 348, 292, 276 }, 2 });
+    extraPanels.push_back ({ { 20, 64, 560, 276 }, 2 }); extraPanels.push_back ({ { 588, 64, 292, 276 }, 2 }); extraPanels.push_back ({ { 20, 348, 560, 250 }, 2 }); extraPanels.push_back ({ { 588, 348, 292, 250 }, 2 });
     extraCaps.push_back ({ "MATERIAL", { 34, 69, 200, 14 }, 2 }); extraCaps.push_back ({ "INTENSITY", { 602, 69, 200, 14 }, 2 }); extraCaps.push_back ({ "THE STREAMS", { 34, 353, 200, 14 }, 2 }); extraCaps.push_back ({ "OUTPUT", { 602, 353, 200, 14 }, 2 });
     xScreen ({ 28, 88, 372, 246 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMaterial (g, r); });
     cycleKey (pMaterial, { 408, 90, 164, 26 });
@@ -576,15 +576,15 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     xScreen ({ 408, 268, 164, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::noteT<TStyle> (g, r, "The material shapes each stream's spectrum. The Material dials below say how much each stream gets.", 8.0f); });
     xScreen ({ 596, 88, 276, 156 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLayers (g, r); });
     xDial (pIntens, "Intensity", { 596, 250, 138, 84 }); xDial (pLayWidth, "Fade Width", { 738, 250, 134, 84 });
-    xScreen ({ 28, 372, 544, 92 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStack (g, r); });
+    xScreen ({ 28, 372, 544, 70 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStack (g, r); });
     for (int sIx = 0; sIx < kStreams; ++sIx)
     {
         const int x = 28 + sIx * 138;
-        xScreen ({ x, 470, 130, 16 }, [this, sIx] (juce::Graphics& g, juce::Rectangle<float> r) { const bool on = sIx < kStreamCount[mode()]; g.setColour (on ? tcon::kStream[sIx] : tcon::kTextDim.withAlpha (0.3f)); g.setFont (tcon::mono (9.0f)); g.drawText (on ? juce::String (kStreamNames[mode()][sIx]).toUpperCase() : "-", r, juce::Justification::centred, false); });
-        xDial (pMatS0 + sIx, "Material", { x + 20, 488, 90, 62 });
-        xDial (pLayStart0 + sIx, "Comes in", { x + 20, 552, 90, 62 });
+        xScreen ({ x, 446, 130, 16 }, [this, sIx] (juce::Graphics& g, juce::Rectangle<float> r) { const bool on = sIx < kStreamCount[mode()]; g.setColour (on ? tcon::kStream[sIx] : tcon::kTextDim.withAlpha (0.3f)); g.setFont (tcon::mono (9.0f)); g.drawText (on ? juce::String (kStreamNames[mode()][sIx]).toUpperCase() : "-", r, juce::Justification::centred, false); });
+        xDial (pMatS0 + sIx, "Material", { x + 20, 464, 90, 62 });
+        xDial (pLayStart0 + sIx, "Comes in", { x + 20, 528, 90, 62 });
     }
-    xScreen ({ 596, 372, 276, 244 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<TStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<TStyle> (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    xScreen ({ 596, 372, 276, 218 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<TStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<TStyle> (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     building = 1;
 
     // ---- the path strip and the spectrum graph sit above every page; the page content starts lower (applyShift)
