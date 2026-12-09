@@ -97,7 +97,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.5.0 |
 | | | Fray | 1.9.0 |
 | | | Vault | 1.9.0 |
-| | | Thud | 1.5.0 |
+| | | Thud | 1.6.0 |
 | | | Throng | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
@@ -111,6 +111,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Thud 1.6.0 (2026-12-09): a new main screen
+- MAIN is four columns in the order of the signal, each with its graph on top and its own controls under it: 1 LISTEN (detector scope, Sensitivity with AUTO SENS, Listen, Retrigger, Look-ahead, Pre-roll, Detector High-pass and Low-pass), 2 THE THUMP (the next thump, Shape and SHAPE..., Velocity, Pitch, Drop, Attack, Length, Weight, Hard Hits, WEIGHT / TUNING / COLOUR popovers, FIRE and FIRE HARD), 3 BLEND (a thump / hard hit / Make Room meter, Make Room, Level, Mix, LFE Send, Route, Phase Align), 4 OUT (in, out and limiter meters, Ceiling, Output, Wet Only), and a one-line status strip. The DETECTOR and ROUTING popovers are gone (their controls are on the page). Sound unchanged. Drawn on Linux (no layout faults); the popovers were not opened in the screenshot run.
 
 ### Feedback round (2026-12-09): Anvil 1.10.0, Chantry 1.20.0, Nimbus 1.14.0, Prism 2.21.0, Reckoner 1.19.0, Vane 1.17.0, Fray 1.9.0, Temper 2.21.0, Thud 1.5.0, Vault 1.9.0, Warden 1.5.0
 - Menus in the house look (`SkSlate.h` `MenuStyled`): the monitor, RND, preset and choice menus of every console are drawn in the window's screen colours and mono font (they were the system's).

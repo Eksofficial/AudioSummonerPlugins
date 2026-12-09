@@ -7,10 +7,10 @@
 #include <memory>
 #include <set>
 
-// Thud's window: the detector (the band envelope, the threshold, a mark where each hit fired) and the next thump drawn with its pitch sweep (top), the
-// detector and thump dials, Mode / Shape / Velocity, Level, Make Room, Mix, Output and Ceiling, and the state of the voices. There is no EXTRAS page: the detector band, Look-ahead, Pre-roll, tuning, the shapes' own dials, colour, routing and
-// Weight (a graph of what it moves, and Hard Hits) are popovers on MAIN; FIRE, FIRE HARD and WET ONLY sit there too. Page 3 (GAME): the Weight graphs, the hit pad,
-// the combo trace and the 7.1 meters. Distance and Swell mode are no longer on the window (their parameters still load).
+// Thud's window. MAIN is four columns in the order of the signal, each with its graph on top: 1 LISTEN (the detector scope, Sensitivity and AUTO SENS,
+// Listen, Retrigger, Look-ahead, Pre-roll, the detector band), 2 THE THUMP (the next thump, Shape, Velocity, Pitch, Drop, Attack, Length, Weight, Hard Hits,
+// the Shape / Weight / Tuning / Colour popovers, FIRE and FIRE HARD), 3 BLEND (thump against the sound, Make Room, Level, Mix, LFE Send, Route, Phase Align),
+// 4 OUT (levels, Ceiling, Output, Wet Only), and a status line. Page 3 (GAME): the Weight graphs, the hit pad, the combo trace and the 7.1 meters.
 // a transparent layer over a graph: the mouse (a Touch) plus what the pointer is over, and the screen to repaint
 struct Grab : sk::game::Touch
 {
@@ -38,6 +38,8 @@ private:
     void drawScope (juce::Graphics& g, juce::Rectangle<float> r, bool big);
     void drawPreview (juce::Graphics& g, juce::Rectangle<float> r, bool big);
     void drawState (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawBlend (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawOut (juce::Graphics& g, juce::Rectangle<float> r);
     void drawPad (juce::Graphics& g, juce::Rectangle<float> r);
     void drawWeight (juce::Graphics& g, juce::Rectangle<float> r);
     void drawCombo (juce::Graphics& g, juce::Rectangle<float> r);
