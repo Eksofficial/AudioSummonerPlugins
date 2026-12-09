@@ -14,6 +14,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "VaultParams.h"
+#include "SkOcclusion.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -92,10 +93,12 @@ namespace vlt
             for (int c = 0; c < 8; ++c) { pre[c].alloc ((int) (0.40 * sr)); }
             erLine.alloc ((int) (0.60 * sr));
             shifter.alloc (sr);
+            wall.prepare (sr);
             cached = false; reset();
         }
         void reset()
         {
+            wall.reset();
             for (auto& l : line) l.clear();
             for (auto& l : pre) l.clear();
             erLine.clear(); shifter.d.clear(); shifter.ph = 0.0;
@@ -123,6 +126,7 @@ namespace vlt
             std::memcpy (pv, v0, sizeof pv);
             mT = std::clamp ((double) pv[pMorph] * 0.01, 0.0, 1.0);
             if (snap) mCur = mT;
+            wall.set (pv[pOcc] * 0.01, pv[pOccSide], pv[pOccWidth], pv[pOccLeak] * 0.01);
             derive();
         }
 
@@ -306,6 +310,13 @@ namespace vlt
                 if (k == 3 && ! lfeOn && k < n) r = x[k] * (dryG > 0.0 ? 1.0 : 0.0) * outG;
                 o[k] = r; op = std::max (op, std::abs (r));
             }
+            // the wall (Occlusion): the speakers behind it go dull and quieter
+            if (wall.active())
+            {
+                if (++wallCnt >= 32) { wallCnt = 0; wall.control (n, 32); }
+                wall.process (o, n);
+                op = 0.0; for (int k = 0; k < n; ++k) op = std::max (op, std::abs (o[k]));
+            }
             if (! std::isfinite (op)) { for (int k = 0; k < 8; ++k) o[k] = 0.0; reset(); return; }
             inPk = std::max (inPk * 0.9997, ip); outPk = std::max (outPk * 0.9997, op);
         }
@@ -316,6 +327,7 @@ namespace vlt
     private:
         struct Out { sk::Biquad hp, lp; void reset() { hp.reset(); lp.reset(); } };
         double sr = 48000.0;
+        sk::occ::Wall wall; int wallCnt = 31;
         std::array<Delay, N> line; std::array<Delay, 8> pre; Delay erLine; Shifter shifter;
         std::array<std::array<AllPass, 3>, 8> diffs;
         std::array<Out, 8> out;

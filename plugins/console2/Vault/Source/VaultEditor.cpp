@@ -1,4 +1,5 @@
 #include "VaultEditor.h"
+#include "SkOcclusionUI.h"
 #include <algorithm>
 #include <cmath>
 
@@ -211,7 +212,7 @@ void VaultConsole::drawCurves (juce::Graphics& g, juce::Rectangle<float> r)
 sk::con::Key* VaultConsole::cycleKey (int param, juce::Rectangle<int> b)
 {
     auto* k = key ({}, b, 9.5f, [] { return false; }, [this, param] { sk::slate::pickChoice (typed, param, cycles); }, typed.paramHelp (param) + (typed.info (param).numChoices > 2 ? " Click to choose." : " Click to change."));
-    cycles.push_back ({ k, param }); return k;
+    cycles.push_back ({ k, param }); markChoice (k, param); return k;
 }
 
 void VaultConsole::tick()
@@ -273,7 +274,7 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
     beginPage (2);
     topGraph();
     panel ({ 20, 198, 560, 210 }); panel ({ 588, 198, 292, 210 }); panel ({ 20, 416, 560, 226 }); panel ({ 588, 416, 292, 226 });
-    label ("SCENES", { 34, 202, 200, 14 }); label ("DECAY", { 602, 202, 200, 14 }); label ("ROOM B", { 34, 421, 300, 14 }); label ("OUTPUT", { 602, 421, 200, 14 });
+    label ("SCENES", { 34, 202, 200, 14 }); label ("THE WALL", { 602, 202, 200, 14 }); label ("ROOM B", { 34, 421, 300, 14 }); label ("OUTPUT", { 602, 421, 200, 14 });
     screen ({ 28, 216, 544, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScene (g, r); });
     {
         sceneTouch.setBounds (28, 216, 544, 100);
@@ -294,7 +295,13 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
         const int from[8] = { pSize, pDecay, pPre, pDamp, pBass, pEarly, pDiff, pPlace }, to[8] = { pBSize, pBDecay, pBPre, pBDamp, pBBass, pBEarly, pBDiff, pBPlace };
         for (int i = 0; i < 8; ++i) typed.setParamFromUi (to[i], typed.getParam (from[i]));
     }, "Make room B the same as room A, to start a morph from where you are.");
-    screen ({ 596, 218, 276, 184 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawBands (g, r); });
+    screen ({ 596, 218, 276, 96 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        sk::game::title (g, r, "BEHIND THE WALL");
+        sk::occ::drawRoom (g, r.withTrimmedTop (14.0f), sk::occ::slotsFor (typed.getTotalNumOutputChannels()), typed.getParam (pOcc) * 0.01f,
+                           typed.getParam (pOccSide), typed.getParam (pOccWidth), juce::Colour (0xffff8a6a), kLit, kTextDim);
+    });
+    dial (pOcc, "Occlusion", { 592, 316, 68, 90 }); dial (pOccSide, "Side", { 660, 316, 68, 90 }); dial (pOccWidth, "Width", { 728, 316, 68, 90 }); dial (pOccLeak, "Leak", { 796, 316, 68, 90 });
     screen ({ 28, 438, 544, 92 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCurves (g, r); });
     {
         const int ps[8] = { pBSize, pBDecay, pBPre, pBDamp, pBBass, pBEarly, pBDiff, pBPlace };

@@ -82,7 +82,7 @@ void WardenConsole::drawReport (juce::Graphics& g, juce::Rectangle<float> r)
 sk::con::Key* WardenConsole::cycleKey (int param, juce::Rectangle<int> b)
 {
     auto* k = key ({}, b, 9.5f, [] { return false; }, [this, param] { sk::slate::pickChoice (typed, param, cycles); }, typed.paramHelp (param) + (typed.info (param).numChoices > 2 ? " Click to choose." : " Click to change."));
-    cycles.push_back ({ k, param }); return k;
+    cycles.push_back ({ k, param }); markChoice (k, param); return k;
 }
 
 void WardenConsole::tick()

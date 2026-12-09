@@ -23,6 +23,7 @@
 #include "SkPlace.h"
 #include "SkSpectrum.h"
 #include "PrismParams.h"
+#include "SkOcclusion.h"
 #include <algorithm>
 #include <array>
 #include <vector>
@@ -54,7 +55,7 @@ namespace prm
             const int lineLen = (int) (4.4 * sr);
             for (auto& l : ln)
                 for (int k = 0; k < 2; ++k) { l.r[k].init (lineLen); l.s[k].init ((int) (0.25 * sr)); l.ap[k][0].init ((int) (0.0031 * sr * (1.0 + 0.13 * k))); l.ap[k][1].init ((int) (0.0083 * sr * (1.0 + 0.13 * k))); }
-            limiter.prepare (sr); wetSpec.prepare (sr);
+            limiter.prepare (sr); wetSpec.prepare (sr); wall.prepare (sr);
             fast.set (sr, 0.003, 0.12);
             slowEnv.set (sr, 0.004, 0.25);
             cOut = sk::timeCoef (0.010, sr);
@@ -67,7 +68,7 @@ namespace prm
         void reset()
         {
             for (auto& l : ln) clearLine (l);
-            limiter.reset(); wetSpec.reset();
+            limiter.reset(); wetSpec.reset(); wall.reset();
             outG = tOut; fast.v = slowEnv.v = 0.0; duckSm = 1.0; duckFilt.reset(); duckFilt2.reset();
             gPh = 0.0; lfoPh = 0.0; hitHold = 0; cnt = 0; nLast = 0;
             for (auto& l : ln) { l.dSl = l.dTo = l.dFrom = 0.0; l.xf = 1.0; }
@@ -96,6 +97,7 @@ namespace prm
             if (! changed && ! dirty) return;
             dirty = false;
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = v[i];
+            wall.set (v[pOcc] * 0.01, v[pOccSide], v[pOccWidth], v[pOccLeak] * 0.01);
             mode = std::max (0, std::min (3, (int) std::lround (v[pMode])));
             topo = std::max (0, std::min (3, (int) std::lround (v[pTopology])));
             nLines = std::max (1, std::min (kLines, (int) std::lround (v[pLines])));
@@ -297,6 +299,7 @@ namespace prm
             outG += (tOut - outG) * (1.0 - cOut);
             double io[8];
             for (int c = 0; c < n; ++c) io[c] = (in[c] * dryG + ws[c]) * outG;
+            if (wall.active()) { if (++wallCnt >= 32) { wallCnt = 0; wall.control (n, 32); } wall.process (io, n); }     // the wall (Occlusion)
             limiter.process (io, n);
             for (int c = 0; c < 8; ++c) out[c] = (c < n && std::isfinite (io[c])) ? io[c] : 0.0;
             for (int i = 8; i < sk::MaxOut; ++i) out[i] = 0.0;
@@ -476,6 +479,7 @@ namespace prm
         void primedLine (int i) { ln[(size_t) i].dTo = ln[(size_t) i].dFrom = ln[(size_t) i].dSl = ln[(size_t) i].base; }
 
         double sr = 48000.0, hostBpm = 120.0;
+        sk::occ::Wall wall; int wallCnt = 31;
         std::array<Line, kLines> ln;
         sk::Limiter limiter;
         sk::SpecAnalyser wetSpec;

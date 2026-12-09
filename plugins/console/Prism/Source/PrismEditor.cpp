@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "SkPresetMenu.h"
 #include "SkSkinPref.h"
+#include "SkOcclusionUI.h"
 #include <cmath>
 
 using namespace prm;
@@ -488,7 +489,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     building = 2;
     sharedGraph();
     extraPanels.push_back ({ { 20, 198, 500, 420 }, false, 2 }); extraPanels.push_back ({ { 528, 198, 352, 142 }, false, 2 }); extraPanels.push_back ({ { 528, 348, 352, 270 }, false, 2 });
-    extraCaps.push_back ({ "WHERE THE ECHOES SIT . DRAG A CIRCLE OR A SQUARE", { 34, 203, 400, 14 }, 2 }); extraCaps.push_back ({ "MAGIC TRAIL", { 542, 203, 260, 14 }, 2 }); extraCaps.push_back ({ "THE OUTPUT", { 542, 353, 260, 14 }, 2 });
+    extraCaps.push_back ({ "WHERE THE ECHOES SIT . DRAG A CIRCLE OR A SQUARE", { 34, 203, 400, 14 }, 2 }); extraCaps.push_back ({ "MAGIC TRAIL", { 542, 203, 260, 14 }, 2 }); extraCaps.push_back ({ "THE WALL . THE OUTPUT", { 542, 353, 300, 14 }, 2 });
     dragScreen (extraScreen ({ 28, 222, 320, 388 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTables (g, r); }), true);
     dial (pBetween, "Between", { 356, 222, 78, 86 }); dial (pSize, "Room size", { 434, 222, 78, 86 });
     key ("GO TO A", { 356, 312, 76, 24 }, 10.0f, [] { return false; }, [this] { typed.setParamFromUi (pBetween, 0.0f); }, "Table A: the circles.");
@@ -504,7 +505,14 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     dial (pTrail, "Trail", { 540, 222, 82, 88 }); dial (pTrailLen, "Length", { 622, 222, 82, 88 }); dial (pTrailRoot, "Pitch", { 704, 222, 82, 88 }); dial (pTrailSpin, "Spin", { 786, 222, 82, 88 });
     cycleKey (pTrailScale, { 544, 312, 150, 24 });
     key ("FIRE", { 700, 312, 168, 24 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (0); }, "Ring the trail now, with nothing coming in: a short run of the notes, to hear what it does.");
-    extraScreen ({ 536, 372, 336, 238 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<PStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<PStyle> (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    extraScreen ({ 536, 372, 166, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        sk::game::titleT<PStyle> (g, r, "BEHIND THE WALL");
+        sk::occ::drawRoom (g, r.withTrimmedTop (16.0f), sk::occ::slotsFor (typed.getTotalNumOutputChannels()), typed.getParam (pOcc) * 0.01f,
+                           typed.getParam (pOccSide), typed.getParam (pOccWidth), juce::Colour (0xffff8a6a), pcon::kText, pcon::kTextDim);
+    });
+    extraScreen ({ 706, 372, 166, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<PStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<PStyle> (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    dial (pOcc, "Occlusion", { 536, 506, 84, 104 }); dial (pOccSide, "Side", { 620, 506, 84, 104 }); dial (pOccWidth, "Width", { 704, 506, 84, 104 }); dial (pOccLeak, "Leak", { 788, 506, 84, 104 });
     building = 0;
 
     // ---- the Duck and Freeze panels (they open over the main page, beside the keys that open them)

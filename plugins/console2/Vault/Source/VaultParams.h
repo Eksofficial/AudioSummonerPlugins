@@ -16,6 +16,7 @@ namespace vlt
         pSize, pDecay, pPre, pDiff, pDamp, pBass, pMod, pWidth, pMix, pOutput, pPlace, pEarly, pShim, pBloom, pFreeze, pDuck,
         pModRate, pLowCut, pHighCut, pGateLen, pShimPitch, pWetOnly, pSeed, pLfe,          // page 2
         pMorph, pTravel, pDoor, pBSize, pBDecay, pBPre, pBDamp, pBBass, pBEarly, pBDiff, pBPlace,          // page 3: Scene A / B
+        pOcc, pOccSide, pOccWidth, pOccLeak,                                                // page 3: the wall (1.7.0)
         kNumParams
     };
 
@@ -56,6 +57,10 @@ namespace vlt
         sk::cont   ("bearly",  "B Early",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("bdiff",   "B Diffusion",  0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::cont   ("bplace",  "B Place",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("occ",     "Occlusion",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("occside", "Wall Side",    -180.0f, 180.0f, 1.0f, 90.0f, 0, "deg"),
+        sk::cont   ("occwidth", "Wall Width",  30.0f, 360.0f, 1.0f, 140.0f, 0, "deg"),
+        sk::cont   ("occleak", "Leak",         0.0f, 100.0f, 1.0f, 15.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -85,15 +90,15 @@ namespace vlt
             { "Whisper Corridor", { { pSize, 35 }, { pDecay, 1.4f }, { pPre, 8 }, { pDiff, 35 }, { pEarly, 75 }, { pLowCut, 250 }, { pMix, 40 }, { pBSize, 80 }, { pBDecay, 4 }, { pBPre, 25 }, { pTravel, 4 } } },
             { "Haunted Room",     { { pSize, 60 }, { pDecay, 9.0f }, { pShim, 20 }, { pShimPitch, 2 }, { pMod, 70 }, { pModRate, 0.15f }, { pDamp, 65 }, { pMix, 45 }, { pBSize, 20 }, { pBDecay, 0.8 }, { pBDamp, 70 }, { pBPlace, 40 }, { pTravel, 6 } } },
             { "Wide Surround",    { { pSize, 70 }, { pDecay, 3.5f }, { pEarly, 70 }, { pWidth, 160 }, { pMix, 40 }, { pLowCut, 60 }, { pSeed, 11 } } },
-            { "Room to Hall",     { { pSize, 14 }, { pDecay, 0.7f }, { pDamp, 55 }, { pEarly, 65 }, { pBSize, 82 }, { pBDecay, 5.5f }, { pBPre, 30 }, { pBDamp, 45 }, { pMorph, 100 }, { pTravel, 4 } } },
-            { "Step Outside",     { { pSize, 45 }, { pDecay, 1.6f }, { pDamp, 40 }, { pBSize, 100 }, { pBDecay, 3.0f }, { pBDamp, 70 }, { pBPlace, 55 }, { pBEarly, 5 }, { pBDiff, 40 }, { pMorph, 100 }, { pTravel, 3 }, { pDoor, 70 } } },
-            { "Through the Door", { { pSize, 30 }, { pDecay, 1.2f }, { pDamp, 35 }, { pEarly, 70 }, { pBSize, 85 }, { pBDecay, 6.0f }, { pBDamp, 65 }, { pBBass, 65 }, { pBPre, 40 }, { pMorph, 100 }, { pTravel, 2 }, { pDoor, 100 } } },
-            { "Cellar Stairs",    { { pSize, 20 }, { pDecay, 0.9f }, { pDamp, 60 }, { pBSize, 75 }, { pBDecay, 7.0f }, { pBDamp, 55 }, { pBDiff, 30 }, { pBEarly, 85 }, { pBBass, 62 }, { pMorph, 100 }, { pTravel, 6 }, { pDoor, 50 } } },
-            { "Cave Mouth",       { { pSize, 85 }, { pDecay, 6.0f }, { pDamp, 60 }, { pDiff, 40 }, { pBSize, 40 }, { pBDecay, 1.4f }, { pBDamp, 25 }, { pBPre, 6 }, { pBDiff, 80 }, { pMorph, 100 }, { pTravel, 5 }, { pDoor, 40 } } },
-            { "Cathedral to Street", { { pSize, 95 }, { pDecay, 9.0f }, { pDamp, 50 }, { pBSize, 30 }, { pBDecay, 1.0f }, { pBDamp, 70 }, { pBPlace, 40 }, { pMorph, 100 }, { pTravel, 6 }, { pDoor, 60 } } },
-            { "Closet Door",         { { pSize, 10 }, { pDecay, 0.4f }, { pDamp, 70 }, { pBSize, 60 }, { pBDecay, 2.5f }, { pBDamp, 40 }, { pMorph, 100 }, { pTravel, 2 }, { pDoor, 100 } } },
-            { "Into the Sewer",      { { pSize, 40 }, { pDecay, 1.5f }, { pDamp, 45 }, { pBSize, 70 }, { pBDecay, 8.0f }, { pBDamp, 80 }, { pBBass, 70 }, { pBDiff, 90 }, { pMorph, 100 }, { pTravel, 5 }, { pDoor, 45 } } },
-            { "Hall to Hallway",     { { pSize, 80 }, { pDecay, 4.0f }, { pDamp, 40 }, { pBSize, 15 }, { pBDecay, 0.8f }, { pBDamp, 55 }, { pBEarly, 80 }, { pMorph, 100 }, { pTravel, 3 }, { pDoor, 30 } } },
+            { "Room to Hall",     { { pSize, 14 }, { pDecay, 0.7f }, { pDamp, 55 }, { pEarly, 65 }, { pBSize, 82 }, { pBDecay, 5.5f }, { pBPre, 30 }, { pBDamp, 45 }, { pTravel, 4 } } },
+            { "Step Outside",     { { pSize, 45 }, { pDecay, 1.6f }, { pDamp, 40 }, { pBSize, 100 }, { pBDecay, 3.0f }, { pBDamp, 70 }, { pBPlace, 55 }, { pBEarly, 5 }, { pBDiff, 40 }, { pTravel, 3 }, { pDoor, 70 } } },
+            { "Through the Door", { { pSize, 30 }, { pDecay, 1.2f }, { pDamp, 35 }, { pEarly, 70 }, { pBSize, 85 }, { pBDecay, 6.0f }, { pBDamp, 65 }, { pBBass, 65 }, { pBPre, 40 }, { pTravel, 2 }, { pDoor, 100 } } },
+            { "Cellar Stairs",    { { pSize, 20 }, { pDecay, 0.9f }, { pDamp, 60 }, { pBSize, 75 }, { pBDecay, 7.0f }, { pBDamp, 55 }, { pBDiff, 30 }, { pBEarly, 85 }, { pBBass, 62 }, { pTravel, 6 }, { pDoor, 50 } } },
+            { "Cave Mouth",       { { pSize, 85 }, { pDecay, 6.0f }, { pDamp, 60 }, { pDiff, 40 }, { pBSize, 40 }, { pBDecay, 1.4f }, { pBDamp, 25 }, { pBPre, 6 }, { pBDiff, 80 }, { pTravel, 5 }, { pDoor, 40 } } },
+            { "Cathedral to Street", { { pSize, 95 }, { pDecay, 9.0f }, { pDamp, 50 }, { pBSize, 30 }, { pBDecay, 1.0f }, { pBDamp, 70 }, { pBPlace, 40 }, { pTravel, 6 }, { pDoor, 60 } } },
+            { "Closet Door",         { { pSize, 10 }, { pDecay, 0.4f }, { pDamp, 70 }, { pBSize, 60 }, { pBDecay, 2.5f }, { pBDamp, 40 }, { pTravel, 2 }, { pDoor, 100 } } },
+            { "Into the Sewer",      { { pSize, 40 }, { pDecay, 1.5f }, { pDamp, 45 }, { pBSize, 70 }, { pBDecay, 8.0f }, { pBDamp, 80 }, { pBBass, 70 }, { pBDiff, 90 }, { pTravel, 5 }, { pDoor, 45 } } },
+            { "Hall to Hallway",     { { pSize, 80 }, { pDecay, 4.0f }, { pDamp, 40 }, { pBSize, 15 }, { pBDecay, 0.8f }, { pBDamp, 55 }, { pBEarly, 80 }, { pTravel, 3 }, { pDoor, 30 } } },
             // 1.5.0: presets that use Wet Only, the Room Seed and the LFE
             { "Send Hall (Wet Only)", { { pWetOnly, 1 }, { pMix, 100 }, { pSize, 70 }, { pDecay, 3.5f } } },
             { "Another Room (Seed 37)", { { pSeed, 37 }, { pSize, 40 }, { pDecay, 1.4f }, { pEarly, 60 }, { pBSize, 60 }, { pBDecay, 2.5 }, { pTravel, 3 } } },
@@ -141,6 +146,10 @@ namespace vlt
             case pBEarly:   return "Room B: the level of the first reflections.";
             case pBDiff:    return "Room B: the diffusion.";
             case pBPlace:   return "Room B: the distance (a far room).";
+            case pOcc:      return "A wall between the source and the speakers on one side, as in Vane: how much it blocks. The speakers behind the wall go dull and quieter, the reverb with them. A game can drive this one value as a door shuts or a wall comes between.";
+            case pOccSide:  return "Which side the wall is on, as an angle from the front (0 front, 90 right, 180 behind, -90 left). The speakers round this angle are the ones it covers.";
+            case pOccWidth: return "How much of the room the wall covers, in degrees round the listener (360: every speaker, a closed door).";
+            case pOccLeak:  return "How much of the sound still gets through the wall unmuffled (a thin wall, a crack under the door).";
             default: return "";
         }
     }

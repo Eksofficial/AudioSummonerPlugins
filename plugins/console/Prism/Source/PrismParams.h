@@ -39,6 +39,7 @@ namespace prm
         pBetween, pBAngle0, pBAngle1, pBAngle2, pBAngle3, pBLvl0, pBLvl1, pBLvl2, pBLvl3, pBDistance, pSize,          // page 3: Place tables A / B, Size
         pTrail, pTrailLen, pTrailRoot, pTrailScale, pTrailSpin,                                                    // page 3: Magic Trail
         pLDist0, pLDist1, pLDist2, pLDist3,                                                                        // each line's own distance (a share of Distance): placed by dragging its dot
+        pOcc, pOccSide, pOccWidth, pOccLeak,                                                                        // the wall, as in Vane (2.19.0)
         kNumParams
     };
     constexpr int pSpacing = 9999;                 // only for presets and tests: line 2 to 4 sit at Time x (1 + line x Spacing); it is no longer a control
@@ -149,6 +150,8 @@ namespace prm
         sk::cont   ("trailspin", "Trail Spin", -180.0f, 180.0f, 1.0f, 30.0f, 0, "deg/s"),
         sk::cont   ("ldist1", "Line 1 Distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("ldist2", "Line 2 Distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("ldist3", "Line 3 Distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("ldist4", "Line 4 Distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("occ", "Occlusion", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"), sk::cont ("occside", "Wall Side", -180.0f, 180.0f, 1.0f, 90.0f, 0, "deg"),
+        sk::cont   ("occwidth", "Wall Width", 30.0f, 360.0f, 1.0f, 140.0f, 0, "deg"), sk::cont ("occleak", "Leak", 0.0f, 100.0f, 1.0f, 15.0f, 0, "%"),
     };
 
     // the line a preset's value reaches: a preset names line 1's controls and the other lines follow it (Spacing spreads the times)
@@ -292,6 +295,10 @@ namespace prm
             case pTrailLen: return "How long the trail rings.";
             case pTrailRoot: return "Moves every note of the trail up or down in semitones.";
             case pTrailScale: return "The notes the trail rings: a pentatonic scale, major, minor, whole tone or an inharmonic bell set.";
+            case pOcc:      return "A wall between the source and the speakers on one side, as in Vane: how much it blocks. The speakers behind the wall go dull and quieter, echoes and all. A game can drive this one value as a door shuts or a wall comes between.";
+            case pOccSide:  return "Which side the wall is on, as an angle from the front (0 front, 90 right, 180 behind, -90 left). The speakers round this angle are the ones it covers.";
+            case pOccWidth: return "How much of the room the wall covers, in degrees round the listener (360: every speaker, a closed door).";
+            case pOccLeak:  return "How much of the sound still gets through the wall unmuffled (a thin wall, a crack under the door).";
             case pLDist0: case pLDist1: case pLDist2: case pLDist3: return "How far from the middle of the room this line sits, as a share of Distance: 100 puts it at the speakers, less pulls it in and spreads it over more of them. Drag its dot on the room screen to set it with the angle.";
             case pTrailSpin: return "How fast the trail's notes circle the listener, in degrees a second (negative goes the other way).";
             case pDuckSens: return "How easily the duck is triggered: up makes quiet sound duck the echoes, down needs a louder sound. Moves the whole range of the Duck amount.";

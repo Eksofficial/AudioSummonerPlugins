@@ -12,6 +12,7 @@
 #include "SkPathStrip.h"
 #include "SkPresetMenu.h"
 #include "SkSkinPref.h"
+#include "SkRandom.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -162,7 +163,14 @@ namespace sk::con
             g.setFont (mono (font));
             g.drawText (text, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
         }
-        void mouseDown (const juce::MouseEvent&) override { down = true; repaint(); }
+        // opt-in: a right-click locks the key from RND (choice keys), or runs onRightClick
+        std::function<bool()> lockedFn; std::function<void()> onLock, onRightClick;
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu() && (onLock || onRightClick)) { if (onLock) onLock(); else onRightClick(); repaint(); return; }
+            down = true; repaint();
+        }
+        void paintOverChildren (juce::Graphics& g) override { if (lockedFn && lockedFn()) sk::rnd::drawLock (g, getLocalBounds().toFloat(), kLit); }
         void mouseUp (const juce::MouseEvent& e) override
         {
             const bool hit = down && contains (e.getPosition());
@@ -202,7 +210,15 @@ namespace sk::con
             prm = proc.state->getParameter (proc.info (index).id); setTooltip (proc.paramHelp (index));
             lastValue = -1.0e9f; repaint();
         }
-        void mouseDown (const juce::MouseEvent&) override { follow(); if (prm == nullptr) return; dragging = true; startNorm = norm(); prm->beginChangeGesture(); }
+        // opt-in: a right-click locks the dial from RND (a padlock shows it)
+        std::function<bool()> lockedFn; std::function<void()> onLock;
+        int currentIndex() const { return index; }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu() && onLock) { onLock(); repaint(); return; }
+            follow(); if (prm == nullptr) return; dragging = true; startNorm = norm(); prm->beginChangeGesture();
+        }
+        void paintOverChildren (juce::Graphics& g) override { if (lockedFn && lockedFn()) sk::rnd::drawLock (g, getLocalBounds().toFloat(), kLit); }
         void mouseDrag (const juce::MouseEvent& e) override
         {
             if (! dragging) return;
@@ -444,7 +460,12 @@ namespace sk::con
             helpButton.fill = [] { return kScreen; };
             addAndMakeVisible (helpButton);
             brand.setBounds (30, 19, 190, 30);
-            prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 196, 30); nextKey.setBounds (472, 20, 34, 28);
+            prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 164, 30); randKey.setBounds (440, 20, 32, 28); nextKey.setBounds (476, 20, 32, 28);
+            randKey.text = "RND"; randKey.font = 8.5f; randKey.isOn = [] { return false; };
+            randKey.onClick = [this] { randomisePage(); };
+            randKey.onRightClick = [this] { randMenu(); };
+            randKey.setTooltip ("Randomise this page: every dial and choice key on it moves to a random value in a safe range. Right-click a dial or a key to lock it (a padlock shows). Output, Ceiling, Solo, Mute and the like are never moved. Right-click RND to undo the last random or unlock the page.");
+            addAndMakeVisible (randKey);
             pageKey1.text = "MAIN"; pageKey2.text = "EXTRAS"; pageKey1.font = pageKey2.font = 9.0f;
             pageKey1.isOn = [this] { return page == 0; }; pageKey2.isOn = [this] { return page == 1; };
             pageKey1.onClick = [this] { setPage (0); }; pageKey2.onClick = [this] { setPage (1); };
@@ -594,7 +615,44 @@ namespace sk::con
         Dial* dial (int param, const juce::String& lbl, juce::Rectangle<int> b)
         {
             auto d = std::make_unique<Dial> (proc, param, lbl);
+            auto* dp = d.get();
+            dp->lockedFn = [this, dp] { return sk::rnd::isLocked (proc, dp->currentIndex()); };
+            dp->onLock = [this, dp] { sk::rnd::toggleLock (proc, dp->currentIndex()); };
             d->setBounds (b); addAndMakeVisible (*d); reg (*d); dials.push_back (std::move (d)); return dials.back().get();
+        }
+        // a choice key (a cycle key): RND may move it, a right-click locks it. Call it from the plugin's cycleKey().
+        void markChoice (Key* k, int param)
+        {
+            if (k == nullptr) return;
+            rndChoices.push_back ({ k, param });
+            k->lockedFn = [this, param] { return sk::rnd::isLocked (proc, param); };
+            k->onLock = [this, param] { sk::rnd::toggleLock (proc, param); };
+        }
+        // RND: the dials and choice keys of the page on show
+        std::vector<int> pageControls() const
+        {
+            std::vector<int> out;
+            for (auto& e : pageOf)
+            {
+                if (e.page != page) continue;
+                if (auto* d = dynamic_cast<Dial*> (e.c)) { out.push_back (d->currentIndex()); continue; }
+                for (auto& ck : rndChoices) if (ck.first == e.c) out.push_back (ck.second);
+            }
+            return out;
+        }
+        void randomisePage() { randSession.randomise (proc, pageControls()); repaint(); }
+        void randMenu()
+        {
+            juce::PopupMenu m;
+            m.addItem (1, "Randomise this page");
+            m.addItem (2, "Undo the last random", randSession.canUndo());
+            m.addItem (3, "Unlock every control on this page");
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&randKey), [this] (int r)
+            {
+                if (r == 1) randomisePage();
+                else if (r == 2) randSession.undoLast (proc);
+                else if (r == 3) { sk::rnd::unlockAll (proc, pageControls()); repaint(); }
+            });
         }
         Screen* screen (juce::Rectangle<int> b, std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw)
         {
@@ -605,8 +663,8 @@ namespace sk::con
         void choiceKeys (int param, const juce::StringArray& names, juce::Rectangle<int> first, int stepX, int stepY, float font)
         {
             for (int i = 0; i < names.size(); ++i)
-                key (names[i].toUpperCase(), first.translated (i * stepX, i * stepY), font,
-                     [this, param, i] { return juce::roundToInt (proc.getParam (param)) == i; }, [this, param, i] { proc.setParamFromUi (param, (float) i); }, proc.paramHelp (param));
+                markChoice (key (names[i].toUpperCase(), first.translated (i * stepX, i * stepY), font,
+                     [this, param, i] { return juce::roundToInt (proc.getParam (param)) == i; }, [this, param, i] { proc.setParamFromUi (param, (float) i); }, proc.paramHelp (param)), param);
         }
         void toggleKey (int param, const juce::String& text, juce::Rectangle<int> b, float font = 11.0f)
         {
@@ -727,6 +785,9 @@ namespace sk::con
         sk::pop::Layer popLayer;
         std::vector<sk::pop::Panel*> popPanels;
         std::vector<std::pair<Key*, int>> popCycles;
+        Key randKey;
+        std::vector<std::pair<Key*, int>> rndChoices;
+        sk::rnd::Session randSession;
         Screen brand, presetScreen;
         Key prevKey, nextKey, bypassKey, skinKey, licenceKey, pageKey1, pageKey2, thirdKey, binKey;
         sk::help::TooltipWindow tooltips { this, 650 };
