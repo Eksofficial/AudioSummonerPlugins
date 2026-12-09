@@ -152,3 +152,9 @@ On for every plugin built on the kit: ten detents on every slider (a notch flash
 
 ## SkPairMulti.h: surround for a stereo engine
 `using Dsp = sk::PairMulti<myns::Dsp>;` (second argument `true` passes the LFE through, delayed by the latency) in the Traits runs one engine per channel pair, (L R) (C) (LFE) (Ls Rs) (Lsr Rsr), for 5.1 and 7.1; stereo and mono are the bare engine bit for bit. Test it with `Common/tests/SkPairMultiCheck.h` (see Aether's `tests/t_multi.cpp`). An engine that must decide for the whole room (a leveler, a limiter) writes its own wrapper (Leyline's `lyl::Multi`, Vessel's `vsl::Multi`).
+
+## Console extras (2026-12-09)
+- `SkMonitor.h`: the console header's monitor key (Off, Binaural, Lo/Ro, Lt/Rt, Mono); the kit processor runs it when Traits `kBinaural` is on (`setMonitor`, `getMonitor`; `getBinaural()` is true for any mode but Off).
+- `SkDistance.h` + `SkTrackLink.h`: Traits `static constexpr int kGameDistance = <param>;` applies one Distance curve to every output channel after the engine and shares the value on the track (`setDistanceLink`, state property `distLink`).
+- `SkGameBand.h`: `gameBand (param, name)` on the GAME page (kit console; Prism and Temper have their own copy): the game dial, THE GAME SENDS with PREVIEW / SWEEP / HOLD, Distance and TRACK LINK, at y 64 to 190.
+- `SkRandom.h`: the RND key (randomise the page shown, right-click locks). `SkPlaceClip.h`: PLACE copy / paste in the preset menu. `SkOcclusion.h` / `SkOcclusionUI.h`: Vane's wall for any engine's output.

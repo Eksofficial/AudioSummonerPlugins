@@ -29,6 +29,7 @@ namespace tpr
         pMaterial, pMatAmount, pMatSize, pMatDamp, pMatS0, pMatS1, pMatS2, pMatS3,                  // page 3
         pIntens, pLayStart0, pLayStart1, pLayStart2, pLayStart3, pLayWidth,
         pIntensFollow,                                                                              // 2.17: Intensity follows the input level
+        pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
         kNumParams
     };
     inline constexpr int streamParam (int s, int field) { return pStream0 + s * kStreamFields + field; }
@@ -89,7 +90,7 @@ namespace tpr
         sk::choice ("dest1", "Stream 1 Goes To", kDestNames, 0), sk::choice ("dest2", "Stream 2 Goes To", kDestNames, 0), sk::choice ("dest3", "Stream 3 Goes To", kDestNames, 0), sk::choice ("dest4", "Stream 4 Goes To", kDestNames, 0),
         sk::cont   ("angle1", "Stream 1 Angle", -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"), sk::cont ("angle2", "Stream 2 Angle", -180.0f, 180.0f, 1.0f, -20.0f, 0, "deg"),
         sk::cont   ("angle3", "Stream 3 Angle", -180.0f, 180.0f, 1.0f, 35.0f, 0, "deg"), sk::cont ("angle4", "Stream 4 Angle", -180.0f, 180.0f, 1.0f, 150.0f, 0, "deg"),
-        sk::cont   ("distance", "Distance",      0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("distance", "Radius",        0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("rearlvl",  "Rear Level",    -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
         sk::choice ("motion",   "Motion",        kMotionNames, 0),
         sk::cont   ("motionrate", "Motion Rate", 0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
@@ -113,6 +114,7 @@ namespace tpr
         sk::cont   ("layS3",    "Stream 4 Comes In At", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("layW",     "Layer Fade Width", 1.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
         sk::cont   ("intensFollow", "Intensity Follow", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("gdist", "Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 #undef TPR_STREAM
 
@@ -186,6 +188,7 @@ namespace tpr
 
     inline const char* help (int i)
     {
+        if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-4.5 dB a doubling) and duller (air takes the top). Shared with the other consoles on this track while the track link is on.";
         switch (i)
         {
             case pMaterial: return "What the sound seems to be made of. Each stream is shaped so it rings at the modes of a piece of wood, metal, stone, flesh, glass or cloth (a spectral shaping: it colours what is there, it does not add a ring).";

@@ -300,7 +300,7 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
     //==========================================================================
     // PAGE 3: GAME. Scene A / B morph, Door Muffle
     beginPage (2);
-    topGraph();
+    gameBand (pMorph, "Morph");                                              // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
     panel ({ 20, 198, 560, 210 }); panel ({ 588, 198, 292, 210 }); panel ({ 20, 416, 560, 226 }); panel ({ 588, 416, 292, 226 });
     label ("SCENES", { 34, 202, 200, 14 }); label ("THE WALL", { 602, 202, 200, 14 }); label ("ROOM B", { 34, 421, 300, 14 }); label ("OUTPUT", { 602, 421, 200, 14 });
     screen ({ 28, 216, 544, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScene (g, r); });

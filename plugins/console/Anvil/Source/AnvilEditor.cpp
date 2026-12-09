@@ -296,7 +296,7 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
     //==========================================================================
     // PAGE 3: GAME. One Intensity for the whole hit, the map behind it, the hit rate and the output meters
     beginPage (2);
-    topGraph();
+    gameBand (pIntens, "Intensity");                                              // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
     panel ({ 20, 198, 560, 256 }); panel ({ 588, 198, 292, 190 }); panel ({ 20, 462, 560, 180 }); panel ({ 588, 396, 292, 246 });
     label ("THE INTENSITY MAP", { 34, 203, 260, 14 }); label ("WEAPON AND INTENSITY", { 602, 203, 260, 14 }); label ("THE HITS", { 34, 467, 260, 14 }); label ("OUTPUT", { 602, 401, 200, 14 });
     screen ({ 28, 220, 544, 228 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMap (g, r); });

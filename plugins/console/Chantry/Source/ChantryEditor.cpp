@@ -554,7 +554,7 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     //==========================================================================
     // PAGE 3: GAME. The crowd and the menace
     beginPage (2);
-    topGraph();
+    gameBand (pMenace, "Menace");                                              // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
     panel ({ 20, 198, 560, 252 }); panel ({ 588, 198, 292, 252 }); panel ({ 20, 458, 560, 232 }); panel ({ 588, 458, 292, 232 });
     label ("CROWD", { 34, 203, 200, 14 }); label ("MENACE", { 602, 203, 200, 14 }); label ("OVER TIME", { 34, 463, 200, 14 }); label ("OUTPUT", { 602, 463, 200, 14 });
     screen ({ 28, 220, 544, 116 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCrowd (g, r); });

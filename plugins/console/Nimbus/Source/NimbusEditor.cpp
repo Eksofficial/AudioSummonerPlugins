@@ -520,7 +520,7 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     // the room (the cloud's Spread is on the main page)
     screen ({ 28, 220, 226, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
     cycleKey (pMotion, { 266, 222, 100, 28 });
-    dial (pMotionRate, "Rate", { 372, 218, 66, 84 }); dial (pDistance, "Distance", { 440, 218, 66, 84 }); dial (pRearLvl, "Rear", { 508, 218, 66, 84 });
+    dial (pMotionRate, "Rate", { 372, 218, 66, 84 }); dial (pDistance, "Radius", { 440, 218, 66, 84 }); dial (pRearLvl, "Rear", { 508, 218, 66, 84 });
     toggleKey (pSync, "SYNC", { 372, 308, 62, 24 }, 9.5f); cycleKey (pNote, { 438, 308, 134, 24 }); toggleKey (pFold, "FOLD ROOM IN", { 372, 340, 200, 24 }, 9.0f);
     {
         auto* n = screen ({ 266, 254, 100, 120 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
@@ -571,7 +571,7 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     //==========================================================================
     // PAGE 3: GAME. The charge and the bed
     beginPage (2);
-    topGraph();
+    gameBand (pStability, "Stability");                                              // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
     panel ({ 20, 198, 560, 252 }); panel ({ 588, 198, 292, 252 }); panel ({ 20, 458, 560, 232 }); panel ({ 588, 458, 292, 232 });
     label ("CHARGE", { 34, 203, 200, 14 }); label ("BED", { 602, 203, 200, 14 }); label ("OVER TIME", { 34, 463, 200, 14 }); label ("OUTPUT", { 602, 463, 200, 14 });
     screen ({ 28, 220, 544, 120 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCharge (g, r); });

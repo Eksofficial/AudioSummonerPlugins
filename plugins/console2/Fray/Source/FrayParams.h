@@ -63,6 +63,7 @@ namespace fry
         pX1, pX2, pBias, pFollow, pOrder, pSeed, pLfe, pDelta,                    // page 2
         pHealth, pHDrive, pHTrem, pHRate, pHOut, pHGlide, pHTrMode,              // page 3
         pHitAmt, pHitTime, pHitCurve, pHitThr, pHitFollow, pHitTrem,
+        pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
         kNumParams
     };
 
@@ -109,6 +110,7 @@ namespace fry
         sk::cont   ("hitthr", "Hit Threshold",   -60.0f, 0.0f, 0.5f, -20.0f, 1, "dB"),
         sk::toggle ("hitfollow", "Hit Follows Level", true),
         sk::cont   ("hittrem", "Hit Flick",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("gdist", "Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -160,6 +162,7 @@ namespace fry
 
     inline const char* help (int i)
     {
+        if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-4.5 dB a doubling) and duller (air takes the top). Shared with the other consoles on this track while the track link is on.";
         switch (i)
         {
             case pBands:    return "1 Band drives the whole sound with the Low mode and drive. 3 Bands splits it at the two crossovers (page 2) and gives the low, mid and high band their own mode and drive, so you can keep the bass clean and wreck the highs.";

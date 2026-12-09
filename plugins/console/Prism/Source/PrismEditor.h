@@ -1,4 +1,6 @@
 #pragma once
+#include "SkRandom.h"
+#include "SkGameBand.h"
 
 #include "PrismProcessor.h"
 #include "SkUI.h"
@@ -67,7 +69,14 @@ namespace pcon
 
         explicit Key (juce::String t = {}) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
         void paint (juce::Graphics& g) override;
-        void mouseDown (const juce::MouseEvent&) override { down = true; repaint(); }
+        // a right-click locks the key from RND (choice keys) or runs onRightClick
+        std::function<bool()> lockedFn; std::function<void()> onLock, onRightClick;
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu() && (onLock || onRightClick)) { if (onLock) onLock(); else onRightClick(); repaint(); return; }
+            down = true; repaint();
+        }
+        void paintOverChildren (juce::Graphics& g) override { if (lockedFn && lockedFn()) sk::rnd::drawLock (g, getLocalBounds().toFloat(), kLit); }
         void mouseUp (const juce::MouseEvent& e) override
         {
             const bool hit = down && contains (e.getPosition());
@@ -95,6 +104,8 @@ namespace pcon
         void mouseUp (const juce::MouseEvent&) override;
         void mouseDoubleClick (const juce::MouseEvent&) override;
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
+        int currentIndex() const { return index; }
+        void paintOverChildren (juce::Graphics& g) override { if (sk::rnd::isLocked (proc, index)) sk::rnd::drawLock (g, getLocalBounds().toFloat(), kLit); }
         void follow()
         {
             const bool a = altIndex >= 0 && altOn && altOn();
@@ -189,6 +200,12 @@ private:
     struct ExtraPanel { juce::Rectangle<float> r; bool well; int pg = 1; };
     struct ExtraCap { juce::String t; juce::Rectangle<float> r; int pg = 1; };
     std::vector<PageComp> pageOf; std::vector<ExtraPanel> extraPanels; std::vector<ExtraCap> extraCaps; std::vector<std::unique_ptr<pcon::Screen>> extraScreens;
+    pcon::Key randKey; sk::rnd::Session randSession;
+    void gameBand (int param, const juce::String& name);  // the GAME page's top row (SkGameBand.h)
+    sk::band::Look bandLook() const;
+    std::unique_ptr<sk::band::Watch> bandWatch; std::unique_ptr<sk::band::Slider> bandSlider; juce::String bandName;
+    std::vector<int> pageControls();                  // RND: the dials and choice keys on show
+    void randomisePage(); void randMenu();
     std::vector<std::pair<pcon::Key*, int>> cycles; std::vector<double> taps; int page = 0, building = 0; bool startPageDone = false;
     pcon::Key pageKey1, pageKey2, thirdKey;
     pcon::Key* key (const juce::String& text, juce::Rectangle<int> b, float font, std::function<bool()> on, std::function<void()> click, const juce::String& tip);

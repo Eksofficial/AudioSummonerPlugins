@@ -65,6 +65,9 @@
 #include "SkText.h"
 #include "SkLinkHost.h"
 #include "SkBinaural.h"
+#include "SkMonitor.h"
+#include "SkDistance.h"
+#include "SkTrackLink.h"
 #include <cstring>
 #include "SkRoomLink.h"
 #include "SkSpatial.h"
@@ -152,10 +155,17 @@ namespace sk
         // BIN (opt-in, Traits kBinaural): a headphone monitor. On a stereo host the engine runs as if on 7.1 (virtual speakers) and the eight
         // channels are folded to the ears; on a surround host the speakers are folded to the ears. Saved with the session, not a parameter.
         virtual bool binauralOffered() const { return false; }
-        void setBinaural (bool on) { binaural.store (on); state->state.setProperty ("binaural", on, nullptr); }
-        bool getBinaural() const { return binaural.load(); }
-        std::atomic<bool> binaural { false };
+        // The monitor key (SkMonitor.h): Off, Binaural, Lo/Ro, Lt/Rt, Mono. Any mode but Off runs a stereo track as virtual 7.1.
+        void setMonitor (int m) { m = juce::jlimit (0, sk::mon::kModes - 1, m); monitor.store (m); state->state.setProperty ("monitor", m, nullptr); state->state.setProperty ("binaural", m == sk::mon::binaural, nullptr); }
+        int getMonitor() const { return monitor.load(); }
+        void setBinaural (bool on) { setMonitor (on ? sk::mon::binaural : sk::mon::off); }
+        bool getBinaural() const { return monitor.load() != sk::mon::off; }       // true when a stereo track runs as virtual 7.1
+        std::atomic<int> monitor { 0 };
         int getOutputMode() const { return outputMode.load(); }   // sk::OutMode as int
+        // the game Distance (opt-in, Traits kGameDistance = its parameter; SkDistance.h) and its track link (SkTrackLink.h)
+        virtual int gameDistanceParam() const { return -1; }
+        virtual sk::tracklink::Follower* distanceLink() { return nullptr; }
+        void setDistanceLink (bool on) { if (auto* f = distanceLink()) { f->setOn (on); state->state.setProperty ("distLink", on, nullptr); } }
 
         void sendCommand (int cmd) { pendingCmd.fetch_or (1 << cmd); }
 
@@ -296,6 +306,10 @@ namespace sk
     // restarted from its clean copy (the Lock Randomness restart) with silence in its place for that block. Costs one isfinite per input and output sample.
     template <class X, class = void> struct SanitizesInput : std::false_type {};
     template <class X> struct SanitizesInput<X, std::void_t<decltype (X::kSanitizeInput)>> : std::bool_constant<X::kSanitizeInput> {};
+    // Opt-in: Traits `static constexpr int kGameDistance = <the plugin's Distance parameter>;` the kit applies SkDistance.h's curve to every output channel
+    // after the engine (0 = untouched) and shares the value with the other consoles on the track (SkTrackLink.h).
+    template <class X, class = void> struct HasGameDistance : std::false_type {};
+    template <class X> struct HasGameDistance<X, std::void_t<decltype (X::kGameDistance)>> : std::true_type {};
     template <class X, class = void> struct HasLink : std::false_type {};
     template <class X> struct HasLink<X, std::void_t<decltype (X::kLink)>> : std::bool_constant<X::kLink> {};
     template <class D, class = void> struct HasLinkSignals : std::false_type {};
@@ -367,6 +381,9 @@ namespace sk
                         if (const char* nm = Dsp::linkSignalName (k)) sigNames[nSig++] = nm;
                 linkSide = std::make_unique<sk::link::LinkSide> (*this, apvts, T::name(), T::params(), N, sigNames, nSig);
             }
+            if constexpr (HasGameDistance<T>::value)
+                distFollow = std::make_unique<sk::tracklink::Follower> ([this] { return raw[(size_t) T::kGameDistance]->load(); },
+                                                                        [this] (float x) { setParamFromUi (T::kGameDistance, x); });
             if constexpr (HasRoomLink<T>::value)
                 roomSide = std::make_unique<sk::roomlink::Side> (apvts.state, [this] (sk::room::RoomData& r) { T::roomRead (*this, r); },
                                                                  [this] (const sk::room::RoomData& r) { T::roomApply (*this, r); }, roomLinkFileId<T>());
@@ -457,6 +474,7 @@ namespace sk
             presetDip.prepare (sampleRate);
             wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->getValue() >= 0.5f ? 0.0f : 1.0f);
             binHead.prepare (sampleRate);
+            distStage.prepare (sampleRate);
             hop = juce::jmax (1, (int) (sampleRate / 100.0));
             hopPos = 0;
             viewDue = 0;
@@ -642,6 +660,8 @@ namespace sk
             [[maybe_unused]] const auto midiEnd = midi.end();
 
             [[maybe_unused]] float linkPkIn = 0.0f, linkPkOut = 0.0f;
+            [[maybe_unused]] double distT = 0.0;
+            if constexpr (HasGameDistance<T>::value) distT = juce::jlimit (0.0, 1.0, (double) (linked ? vMod : v)[T::kGameDistance] / 100.0);
             for (int i = 0; i < n; ++i)
             {
                 if constexpr (HasLink<T>::value)
@@ -649,6 +669,7 @@ namespace sk
                     {
                         linkSide->target.modulate (v, vMod, i);
                         dsp.setParams (vMod);
+                        if constexpr (HasGameDistance<T>::value) distT = juce::jlimit (0.0, 1.0, (double) vMod[T::kGameDistance] / 100.0);
                     }
                 if constexpr (IsInstrument<T>::value && HasMidi<Dsp>::value)
                 {
@@ -682,11 +703,14 @@ namespace sk
                     // every input channel, in the engine's order
                     double inK[sk::MaxOut] = {};
                     for (int c = 0; c < inUse; ++c) if (inKit[c] >= 0) inK[inKit[c]] = in[c];
-                    const bool bin = HasBinaural<T>::value && binaural.load (std::memory_order_relaxed);
+                    const int monMode = HasBinaural<T>::value ? monitor.load (std::memory_order_relaxed) : 0;
+                    const bool bin = monMode != sk::mon::off;
+                    if (monMode != lastMonitor) { binHead.reset(); lastMonitor = monMode; }
                     dsp.processMulti (inK, bin && outCh <= 2 ? 8 : (layoutMultiN > 0 ? layoutMultiN : inUse), out);   // BIN on a stereo host: virtual 7.1
+                    if constexpr (HasGameDistance<T>::value) distStage.process (out, distT);
                     if (bin)
                     {
-                        double l = 0.0, r = 0.0; binHead.process (out, outCh <= 2 ? 8 : (outCh >= 8 ? 8 : (outCh >= 6 ? 6 : 2)), l, r);
+                        double l = 0.0, r = 0.0; binHead.process (out, outCh <= 2 ? 8 : (outCh >= 8 ? 8 : (outCh >= 6 ? 6 : 2)), monMode, l, r);
                         for (int k = 0; k < sk::MaxOut; ++k) out[k] = 0.0;
                         out[0] = l; out[1] = r;
                     }
@@ -697,6 +721,7 @@ namespace sk
                     double inL = 0.0, inR = 0.0;
                     for (int c = 0; c < juce::jmax (2, inUse); ++c) { inL += in[c] * inFoldL[c]; inR += in[c] * inFoldR[c]; }
                     dsp.process (inL, inR, out);
+                    if constexpr (HasGameDistance<T>::value) distStage.process (out, distT);
                 }
 
                 if constexpr (SanitizesInput<T>::value)
@@ -809,7 +834,14 @@ namespace sk
         void updateTrackProperties (const TrackProperties& props) override
         {
             if constexpr (HasLink<T>::value) { if (linkSide != nullptr) linkSide->setTrack (props); }
-            else juce::ignoreUnused (props);
+            if constexpr (HasGameDistance<T>::value)
+            {
+                juce::String nm;
+                using NT = std::decay_t<decltype (props.name)>;
+                if constexpr (std::is_same_v<NT, juce::String>) nm = props.name; else if (props.name.has_value()) nm = *props.name;
+                distFollow->setTrack (nm);
+            }
+            juce::ignoreUnused (props);
         }
 
         //======================================================================
@@ -1141,7 +1173,8 @@ namespace sk
             apvts.replaceState (tree);
             undoStack.clear(); redoStack.clear(); undoSnap.clear();
             currentPreset.store ((int) apvts.state.getProperty ("preset", 0));
-            binaural.store ((bool) apvts.state.getProperty ("binaural", false));
+            if (distFollow != nullptr) distFollow->setOn ((bool) apvts.state.getProperty ("distLink", true));
+            monitor.store (juce::jlimit (0, sk::mon::kModes - 1, (int) apvts.state.getProperty ("monitor", (bool) apvts.state.getProperty ("binaural", false) ? 1 : 0)));
             currentUserName = apvts.state.getProperty ("userPreset", "").toString();
             if (currentUserName.isNotEmpty()) refreshUserPresets();
             if (const int s = (int) apvts.state.getProperty ("seed", 0); s != 0)
@@ -1449,7 +1482,13 @@ namespace sk
         mutable int editedCacheIndex = -1, editedCacheGen = -1;
         std::array<std::atomic<float>*, N + 3> raw {};
         int outInternal[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
-        sk::Binaural binHead;
+        sk::mon::Monitor binHead; int lastMonitor = 0;
+        sk::dist::Stage distStage;
+        std::unique_ptr<sk::tracklink::Follower> distFollow;
+    public:
+        int gameDistanceParam() const override { if constexpr (HasGameDistance<T>::value) return T::kGameDistance; else return -1; }
+        sk::tracklink::Follower* distanceLink() override { return distFollow.get(); }
+    private:
         int inKit[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
         double inFoldL[sk::MaxOut] = { 1.0 }, inFoldR[sk::MaxOut] = { 0.0, 1.0 };
         int layoutOutCh = 2, layoutInCh = 2, layoutMultiN = 0;

@@ -1,3 +1,4 @@
+#include "SkPlaceClip.h"
 #include "TemperEditor.h"
 #include <algorithm>
 #include "SkPresetMenu.h"
@@ -63,7 +64,7 @@ namespace tcon
     }
     float Dial::norm() const { return prm != nullptr ? prm->convertTo0to1 (proc.getParam (index)) : 0.0f; }
     void Dial::setNorm (float n) { if (prm != nullptr) prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, n)); }
-    void Dial::mouseDown (const juce::MouseEvent&) { if (prm == nullptr) return; dragging = true; startNorm = norm(); prm->beginChangeGesture(); }
+    void Dial::mouseDown (const juce::MouseEvent& e) { if (e.mods.isPopupMenu()) { sk::rnd::toggleLock (proc, index); repaint(); return; } if (prm == nullptr) return; dragging = true; startNorm = norm(); prm->beginChangeGesture(); }
     void Dial::mouseDrag (const juce::MouseEvent& e)
     {
         if (! dragging) return;
@@ -180,6 +181,7 @@ namespace tcon
                 proc.setParamFromUi (index, toggle ? (proc.getParam (index) > 0.5f ? 0.0f : 1.0f) : (float) v);
             };
             k->setTooltip (p.paramHelp (idx));
+            if (! toggle) { k->lockedFn = [this] { return sk::rnd::isLocked (proc, index); }; k->onLock = [this] { sk::rnd::toggleLock (proc, index); }; }
             addAndMakeVisible (*k);
             keys.push_back (std::move (k));
         }
@@ -374,12 +376,22 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     };
     addAndMakeVisible (skinKey);
 
-    if (typed.binauralOffered())                                          // BIN: a headphone monitor (virtual 7.1 on a stereo track), saved with the session
+    if (typed.binauralOffered())                                          // the monitor key (SkMonitor.h): Binaural, Lo/Ro, Lt/Rt, Mono; saved with the session
     {
-        binKey.text = "BIN"; binKey.font = 10.0f; binKey.lit = kLit;
-        binKey.isOn = [this] { return typed.getBinaural(); };
-        binKey.onClick = [this] { typed.setBinaural (! typed.getBinaural()); };
-        binKey.setTooltip ("Headphone monitor: plays the sound as if through 7.1 speakers, folded to your ears (a stereo track is placed as virtual 7.1 first, so the angles, Orbit and Distance can be heard). Monitoring only: switch it off before you bounce.");
+        binKey.text = sk::mon::keyText (typed.getMonitor()); binKey.font = 9.0f; binKey.lit = kLit;
+        binKey.isOn = [this] { return typed.getMonitor() != sk::mon::off; };
+        binKey.onClick = [this]
+        {
+            juce::PopupMenu m;
+            m.addSectionHeader ("MONITOR (not in the bounce: set Off before you export)");
+            for (int i = 0; i < sk::mon::kModes; ++i) m.addItem (i + 1, sk::mon::name (i), true, typed.getMonitor() == i);
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&binKey), [this] (int r)
+            {
+                if (r <= 0) return;
+                typed.setMonitor (r - 1); binKey.text = sk::mon::keyText (r - 1); binKey.repaint(); repaint();
+            });
+        };
+        binKey.setTooltip ("Monitor: how you hear the output. Binaural folds the speakers to your ears (headphones); Lo/Ro and Lt/Rt are the standard stereo fold-downs; Mono is a phone or TV speaker. On a stereo track the plugin runs as virtual 7.1 for each of them, so the placement can be heard. Monitoring only: set it to Off before you bounce.");
         addAndMakeVisible (binKey);
     }
 
@@ -489,7 +501,12 @@ TemperConsole::TemperConsole (TemperProcessor& p)
 
     // ---- places
     brand.setBounds (30, 19, 170, 30);
-    prevKey.setBounds (214, 20, 34, 28); presetScreen.setBounds (252, 19, 176, 30); nextKey.setBounds (432, 20, 34, 28);
+    prevKey.setBounds (214, 20, 34, 28); presetScreen.setBounds (252, 19, 144, 30); randKey.setBounds (400, 20, 30, 28); nextKey.setBounds (434, 20, 32, 28);
+    randKey.text = "RND"; randKey.font = 8.5f; randKey.isOn = [] { return false; };
+    randKey.onClick = [this] { randomisePage(); };
+    randKey.onRightClick = [this] { randMenu(); };
+    randKey.setTooltip ("Randomise this page: every dial and choice key on it moves to a random value in a safe range. Right-click a dial or a key to lock it (a padlock shows). Output, Ceiling, Solo, Mute and the like are never moved. Right-click RND to undo the last random or unlock the page.");
+    addAndMakeVisible (randKey);
     pageKey1.text = "MAIN"; pageKey2.text = "EXTRAS"; pageKey1.font = pageKey2.font = 9.0f;
     pageKey1.isOn = [this] { return page == 0; }; pageKey2.isOn = [this] { return page == 1; };
     pageKey1.onClick = [this] { setPage (0); }; pageKey2.onClick = [this] { setPage (1); };
@@ -591,7 +608,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     // =========================================================================
     // PAGE 3: GAME. Material, Intensity layers, the output meters
     building = 2;
-    topGraph();
+    gameBand (pIntens, "Intensity");                                            // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
     extraPanels.push_back ({ { 20, 198, 560, 200 }, 2 }); extraPanels.push_back ({ { 588, 198, 292, 200 }, 2 }); extraPanels.push_back ({ { 20, 406, 560, 212 }, 2 }); extraPanels.push_back ({ { 588, 406, 292, 212 }, 2 });
     extraCaps.push_back ({ "MATERIAL", { 34, 203, 200, 14 }, 2 }); extraCaps.push_back ({ "INTENSITY", { 602, 203, 200, 14 }, 2 }); extraCaps.push_back ({ "THE STREAMS", { 34, 411, 200, 14 }, 2 }); extraCaps.push_back ({ "OUTPUT", { 602, 411, 200, 14 }, 2 });
     xScreen ({ 28, 220, 300, 170 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMaterial (g, r); });
@@ -627,8 +644,9 @@ void TemperConsole::presetMenu()
     juce::PopupMenu m;
     const int cur = typed.getPresetIndex();
     sk::fillPresetMenu (m, typed, cur);
+    sk::clip::addItems (m, typed, typed.getName());                                   // PLACE: copy / paste between consoles (SkPlaceClip.h)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
-                     [this] (int r) { if (r > 0) typed.applyPreset (r - 1); });
+                     [this] (int r) { if (sk::clip::handle (r, typed, typed.getName())) return; if (r > 0) typed.applyPreset (r - 1); });
 }
 
 void TemperConsole::filesDropped (const juce::StringArray& files, int, int)
@@ -1103,7 +1121,44 @@ tcon::Key* TemperConsole::xKey (const juce::String& text, juce::Rectangle<int> b
 tcon::Key* TemperConsole::cycleKey (int param, juce::Rectangle<int> b)
 {
     auto* k = xKey ({}, b, 9.5f, [] { return false; }, [this, param] { sk::slate::pickChoice (typed, param, cycles); }, typed.paramHelp (param) + (typed.info (param).numChoices > 2 ? " Click to choose." : " Click to change."));
-    cycles.push_back ({ k, param }); return k;
+    cycles.push_back ({ k, param });
+    k->lockedFn = [this, param] { return sk::rnd::isLocked (typed, param); };
+    k->onLock = [this, param] { sk::rnd::toggleLock (typed, param); };
+    return k;
+}
+
+// RND: the dials and choice keys on show (whatever page is up, popovers included when open)
+std::vector<int> TemperConsole::pageControls()
+{
+    std::vector<int> out;
+    std::function<void (juce::Component&)> walk = [&] (juce::Component& p)
+    {
+        for (auto* ch : p.getChildren())
+        {
+            if (! ch->isVisible() || ! ch->isEnabled() || ch == &randKey) continue;
+            if (auto* d = dynamic_cast<tcon::Dial*> (ch)) { out.push_back (d->currentIndex()); continue; }
+            if (auto* k = dynamic_cast<tcon::Key*> (ch)) { for (auto& ck : cycles) if (ck.first == k) out.push_back (ck.second); continue; }
+            if (auto* sg = dynamic_cast<tcon::Segment*> (ch)) { if (typed.info (sg->param()).kind == 2) out.push_back (sg->param()); continue; }
+            walk (*ch);
+        }
+    };
+    walk (*this);
+    std::sort (out.begin(), out.end()); out.erase (std::unique (out.begin(), out.end()), out.end());
+    return out;
+}
+void TemperConsole::randomisePage() { randSession.randomise (typed, pageControls()); repaint(); }
+void TemperConsole::randMenu()
+{
+    juce::PopupMenu m;
+    m.addItem (1, "Randomise this page");
+    m.addItem (2, "Undo the last random", randSession.canUndo());
+    m.addItem (3, "Unlock every control on this page");
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&randKey), [this] (int r)
+    {
+        if (r == 1) randomisePage();
+        else if (r == 2) randSession.undoLast (typed);
+        else if (r == 3) { sk::rnd::unlockAll (typed, pageControls()); repaint(); }
+    });
 }
 
 tcon::Dial* TemperConsole::xDial (int param, const juce::String& label, juce::Rectangle<int> b)
@@ -1225,4 +1280,34 @@ void TemperConsole::roomWheel (juce::Point<float> p, float dy, juce::Rectangle<f
     const int idx = streamParam (dragStream, fGain); const auto& gi = typed.info (idx);
     typed.setParamFromUi (idx, juce::jlimit (gi.lo, gi.hi, typed.getParam (idx) + dy * 6.0f));
     dragStream = -1;
+}
+
+// the game band: the game dial (top left), THE GAME SENDS with PREVIEW / SWEEP / HOLD, the shared Distance and its track link (y 64 to 190, as on every console)
+sk::band::Look TemperConsole::bandLook() const
+{
+    sk::band::Look lk; lk.text = tcon::kText; lk.dim = tcon::kTextDim; lk.lit = tcon::darkSkin ? sk::slate::emberHi : tcon::kLit; lk.grid = tcon::kTextDim.withAlpha (0.22f);
+    lk.font = [] (float hh, bool b) { return tcon::mono (hh, b); }; return lk;
+}
+void TemperConsole::gameBand (int param, const juce::String& name)
+{
+    extraPanels.push_back ({ juce::Rectangle<float> (20, 64, 128, 126), 2 }); extraCaps.push_back ({ "THE GAME DIAL", { 32, 68, 112, 14 }, 2 });
+    xDial (param, name, { 26, 84, 116, 102 });
+    extraPanels.push_back ({ juce::Rectangle<float> (156, 64, 588, 126), 2 });
+    bandWatch = std::make_unique<sk::band::Watch> (typed, param); bandName = name;
+    auto* sc = xScreen ({ 164, 72, 572, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::band::draw (g, r, *bandWatch, typed, bandName, bandLook()); });
+    xKey ("PREVIEW", { 304, 154, 70, 22 }, 9.5f, [this] { return bandWatch->isPreviewing(); }, [this] { bandWatch->setPreview (! bandWatch->isPreviewing()); },
+         "Try the game dial as if the game sent it: the slider moves it. PREVIEW off puts the dial back where it was.");
+    bandSlider = std::make_unique<sk::band::Slider> (*bandWatch, bandLook());
+    bandSlider->setBounds (380, 156, 200, 18); addAndMakeVisible (*bandSlider); reg (*bandSlider);
+    xKey ("SWEEP", { 588, 154, 66, 22 }, 9.5f, [this] { return bandWatch->isSweeping(); }, [this] { bandWatch->toggleSweep(); },
+         "The preview moves by itself, up and down, 8 s a round: hear the whole range while you set the rest.");
+    xKey ("HOLD", { 660, 154, 68, 22 }, 9.5f, [] { return false; }, [this] { bandWatch->hold(); repaint(); }, "Keep the previewed value (the dial stays there) and end the preview.");
+    bandWatch->onTick = [this, sc] { if (sc->isShowing()) { sc->repaint(); bandSlider->repaint(); } };
+    if (typed.gameDistanceParam() >= 0)
+    {
+        extraPanels.push_back ({ juce::Rectangle<float> (752, 64, 128, 126), 2 }); extraCaps.push_back ({ "DISTANCE", { 764, 68, 112, 14 }, 2 });
+        xDial (typed.gameDistanceParam(), "Distance", { 758, 82, 116, 84 });
+        xKey ("TRACK LINK", { 762, 168, 108, 16 }, 8.0f, [this] { auto* f = typed.distanceLink(); return f != nullptr && f->isOn(); },
+             [this] { auto* f = typed.distanceLink(); if (f != nullptr) typed.setDistanceLink (! f->isOn()); }, sk::band::distanceTip());
+    }
 }

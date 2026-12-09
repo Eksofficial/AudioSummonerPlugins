@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.19.0 |
+| | | Temper | 2.20.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,16 +88,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.2 |
-| | | Prism | 2.19.0 |
-| | | Vane | 1.15.0 |
-| | | Chantry | 1.18.0 |
-| | | Reckoner | 1.17.0 |
-| | | Nimbus | 1.12.0 |
-| | | Anvil | 1.8.0 |
-| | | Warden | 1.3.0 |
-| | | Fray | 1.7.0 |
-| | | Vault | 1.7.0 |
-| | | Thud | 1.3.0 |
+| | | Prism | 2.20.0 |
+| | | Vane | 1.16.0 |
+| | | Chantry | 1.19.0 |
+| | | Reckoner | 1.18.0 |
+| | | Nimbus | 1.13.0 |
+| | | Anvil | 1.9.0 |
+| | | Warden | 1.4.0 |
+| | | Fray | 1.8.0 |
+| | | Vault | 1.8.0 |
+| | | Thud | 1.4.0 |
 | | | Throng | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
@@ -111,6 +111,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Game band, one Distance, monitor key, place copy / paste (2026-12-09): Anvil 1.9.0, Chantry 1.19.0, Nimbus 1.13.0, Prism 2.20.0, Reckoner 1.18.0, Vane 1.16.0, Fray 1.8.0, Temper 2.20.0, Thud 1.4.0, Vault 1.8.0, Warden 1.4.0
+- Monitor key (all 11; replaces BIN; `SkMonitor.h`): a menu of Off, Binaural, Lo/Ro, Lt/Rt and Mono. Binaural is a spherical head now (Brown and Duda head-shadow shelf and Woodworth delay per ear, a duller sound from behind, every angle at the same power, the LFE at both ears, six quiet early reflections) instead of a per-speaker low-pass; not a measured HRTF, so front and back are told apart less than with a real head. Lo/Ro is ITU (L + 0.707 C + 0.707 Ls + 0.707 Lsr, no LFE), Lt/Rt the Dolby matrix (surrounds 90 degrees shifted, opposite in Lt and Rt), Mono (Lo + Ro) / 2. On a stereo track every mode runs the plugin as virtual 7.1. Old sessions with BIN on open in Binaural. Offline (synthetic noise per speaker): fold-down levels exact, Lt/Rt surrounds at correlation -1, binaural louder ear on the right side for every speaker, 0.5 % CPU.
+- RND on Prism and Temper too (their own consoles; the same locks, Undo and Unlock as the kit console).
+- The game band (Anvil, Chantry, Nimbus, Prism, Vane, Fray, Temper, Thud, Vault; `SkGameBand.h`): the GAME page's top row is THE GAME DIAL (top left: Intensity, Menace, Stability, Trail, Occlusion, Health, Intensity, Weight, Morph), THE GAME SENDS (the value big, where it comes from: host automation, Puppeteer, the preview or by hand; the last 8 s; PREVIEW with a slider, SWEEP, HOLD) and DISTANCE. It replaces the small copy of the main graph there; Vane's GAME page moved down 134 px (the speakers view and the fly graph side by side at the bottom).
+- One Distance (`gdist`, the same 9; `SkDistance.h`, kit Traits `kGameDistance`): 0 is untouched (bit for bit), 20 = 2 m, 40 = 4 m, 60 = 8 m, 80 = 16 m, 100 = 32 m; -4.5 dB a doubling and a low-pass from 20 kHz down to 2.5 kHz, on every output channel after the engine, smoothed (no zipper on a moving value), Puppeteer can drive it. TRACK LINK (on by default, `SkTrackLink.h`): every console on a track shares it, by the track name the host gives (two projects open with the same track name share it too). The surround "Distance" of Nimbus, Prism and Temper is renamed Radius (B Radius, Line 1 to 4 Radius in Prism; ids kept). Thud's old Distance stays hidden. Not in Reckoner and Warden (no GAME page).
+- PLACE in the preset menu (`SkPlaceClip.h`): Copy this place / Paste the place copied from ... between consoles (Distance, Radius, Rear Level, the wall's four settings, the angles of Prism's lines and Temper's streams); a paste sets only what the target has.
+- All 11 windows compile and the 9 GAME pages were drawn on Linux (no layout faults); every preset rendered offline (no NaN, none above +3 dB). The track link, the preview and the paste have not been run in a host; nothing heard.
 
 ### Merged with main, Chantry fix for MSVC: Anvil 1.8.0, Chantry 1.18.0, Nimbus 1.12.0, Prism 2.19.0, Reckoner 1.17.0, Vane 1.15.0, Fray 1.7.0, Temper 2.19.0, Thud 1.3.0, Vault 1.7.0, Warden 1.3.0
 - The preset, skin, occlusion and randomise work (entries below, numbered before the merge) joined with main's changes; both sets of numbers below are kept as they were written, these are the new ones.

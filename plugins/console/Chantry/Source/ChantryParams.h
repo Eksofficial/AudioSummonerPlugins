@@ -38,6 +38,7 @@ namespace chn
         pLoopHp, pLoopLp, pFrzIn, pFrzOut, pFrzMode, pDuckRel,
         pCrowd, pCrowdType, pCrowdLvl, pCrowdScatter, pCrowdDetune, pMenace,                  // page 3: Crowd and Menace
         pSend,                                    // how a line is placed: sent to a channel, or panned
+        pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
         kNumParams
     };
 
@@ -130,6 +131,7 @@ namespace chn
         sk::cont   ("crowddet", "Detune",       0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
         sk::cont   ("menace",   "Menace",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("send",     "Send",         kSendNames, 0),
+        sk::cont   ("gdist", "Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -191,6 +193,7 @@ namespace chn
 
     inline const char* help (int i)
     {
+        if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-4.5 dB a doubling) and duller (air takes the top). Shared with the other consoles on this track while the track link is on.";
         if (i >= pNote0 && i < pNote0 + 12) return "Ticks this note into your own scale. These keys are in the tuning panel when Scale is Custom: the lines ring at the ticked notes.";
         if (i >= pLvl0 && i < pPan0) return "This line's own level. Drag its bar up or down on the main screen. Double-click the bar to reset.";
         if (i >= pPan0 && i < pNote0) return "Moves this line left or right of where it sits. Drag its bar sideways on the main screen. Double-click the bar to reset.";

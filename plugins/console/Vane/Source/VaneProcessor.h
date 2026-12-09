@@ -13,7 +13,8 @@ struct VaneTraits
     static constexpr int kNumParams = vne::kNumParams;
     static constexpr bool hasMemory = true;       // your sound (a file or ARM INPUT) for the Orbit pass export, saved with the session
     static constexpr bool kLink = true;            // Summoner Link: Puppeteer can drive the Cutoff, the Orbit...
-    static constexpr bool kBinaural = true;        // the BIN key: a headphone monitor, virtual 7.1 on a stereo track
+    static constexpr bool kBinaural = true;        // the monitor key: Binaural, Lo/Ro, Lt/Rt, Mono (virtual 7.1 on a stereo track)
+    static constexpr int kGameDistance = vne::pGDist;   // one Distance on every console, shared on the track (SkDistance.h, SkTrackLink.h)
     static constexpr int kCeilingParam = vne::pCeiling;
     static const sk::ParamInfo* params() { return vne::kParams; }
     static const std::vector<sk::Preset>& presets() { return vne::presets(); }

@@ -401,7 +401,7 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
     //==========================================================================
     // PAGE 3: GAME. Health, Hit Reaction, what it is doing, the output meters
     beginPage (2);
-    topGraph();
+    gameBand (pHealth, "Health");                                              // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
     panel ({ 20, 198, 560, 222 }); panel ({ 588, 198, 292, 222 }); panel ({ 20, 428, 560, 214 }); panel ({ 588, 428, 292, 214 });
     label ("HEALTH", { 34, 202, 200, 14 }); label ("HIT REACTION", { 602, 202, 200, 14 }); label ("LIVE", { 34, 432, 200, 14 }); label ("OUTPUT", { 602, 432, 200, 14 });
     screen ({ 28, 218, 544, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHealth (g, r); });

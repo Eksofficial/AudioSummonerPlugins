@@ -1,4 +1,6 @@
 #pragma once
+#include "SkRandom.h"
+#include "SkGameBand.h"
 
 #include "TemperProcessor.h"
 #include "SkUI.h"
@@ -64,7 +66,14 @@ namespace tcon
 
         explicit Key (juce::String t = {}) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
         void paint (juce::Graphics& g) override;
-        void mouseDown (const juce::MouseEvent&) override { down = true; repaint(); }
+        // a right-click locks the key from RND (choice keys) or runs onRightClick
+        std::function<bool()> lockedFn; std::function<void()> onLock, onRightClick;
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu() && (onLock || onRightClick)) { if (onLock) onLock(); else onRightClick(); repaint(); return; }
+            down = true; repaint();
+        }
+        void paintOverChildren (juce::Graphics& g) override { if (lockedFn && lockedFn()) sk::rnd::drawLock (g, getLocalBounds().toFloat(), kLit); }
         void mouseUp (const juce::MouseEvent& e) override
         {
             const bool hit = down && contains (e.getPosition());
@@ -91,6 +100,8 @@ namespace tcon
         void mouseUp (const juce::MouseEvent&) override;
         void mouseDoubleClick (const juce::MouseEvent&) override;
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
+        int currentIndex() const { return index; }
+        void paintOverChildren (juce::Graphics& g) override { if (sk::rnd::isLocked (proc, index)) sk::rnd::drawLock (g, getLocalBounds().toFloat(), kLit); }
         void refresh() { if (proc.linkOn()) { const float lo = proc.linkOffset (index); if (std::abs (lo - linkOff) > 0.002f || (lo == 0.0f) != (linkOff == 0.0f)) { linkOff = lo; repaint(); } } const float v = proc.getParam (index); if (v != lastValue) { lastValue = v; repaint(); atMax = darkSkin && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); } }
     private:
         void timerCallback() override;
@@ -116,6 +127,7 @@ namespace tcon
         Segment (sk::SkProcessorBase& p, int idx, const std::vector<juce::String>& names, bool vertical, juce::Colour lit = kLit);
         void resized() override;
         void refresh() { for (auto& k : keys) k->refresh(); }
+        int param() const { return index; }
     private:
         sk::SkProcessorBase& proc;
         int index;
@@ -192,6 +204,12 @@ private:
     struct ExtraCap { juce::String t; juce::Rectangle<float> r; int pg = 1; };
     std::vector<PageComp> pageOf; std::vector<ExtraPanel> extraPanels; std::vector<ExtraCap> extraCaps;
     std::vector<std::unique_ptr<tcon::Key>> xKeys; std::vector<std::unique_ptr<tcon::Dial>> xDials; std::vector<std::unique_ptr<tcon::Screen>> xScreens;
+    tcon::Key randKey; sk::rnd::Session randSession;
+    void gameBand (int param, const juce::String& name);  // the GAME page's top row (SkGameBand.h)
+    sk::band::Look bandLook() const;
+    std::unique_ptr<sk::band::Watch> bandWatch; std::unique_ptr<sk::band::Slider> bandSlider; juce::String bandName;
+    std::vector<int> pageControls();                  // RND: the dials and choice keys on show
+    void randomisePage(); void randMenu();
     std::vector<std::pair<tcon::Key*, int>> cycles; int page = 0; bool startPageDone = false;
     tcon::Key pageKey1, pageKey2, thirdKey;
 

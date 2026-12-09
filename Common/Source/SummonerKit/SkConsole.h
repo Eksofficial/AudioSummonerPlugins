@@ -13,6 +13,8 @@
 #include "SkPresetMenu.h"
 #include "SkSkinPref.h"
 #include "SkRandom.h"
+#include "SkGameBand.h"
+#include "SkPlaceClip.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -489,13 +491,13 @@ namespace sk::con
             licenceKey.setBounds (648, 20, 80, 28);
             skinKey.setBounds (734, 20, 50, 28);
             bypassKey.setBounds (790, 20, 80, 28);
-            if (proc.binauralOffered())                                              // BIN: a headphone monitor (virtual 7.1 on a stereo track), saved with the session
+            if (proc.binauralOffered())                                              // the monitor key (SkMonitor.h): Binaural, Lo/Ro, Lt/Rt, Mono; saved with the session
             {
                 licenceKey.setBounds (646, 20, 64, 28); binKey.setBounds (714, 20, 46, 28); skinKey.setBounds (764, 20, 46, 28); bypassKey.setBounds (814, 20, 56, 28);
-                binKey.text = "BIN"; binKey.font = 10.0f; binKey.lit = kLit;
-                binKey.isOn = [this] { return proc.getBinaural(); };
-                binKey.onClick = [this] { proc.setBinaural (! proc.getBinaural()); };
-                binKey.setTooltip ("Headphone monitor: plays the sound as if through 7.1 speakers, folded to your ears (a stereo track is placed as virtual 7.1 first, so rotate, orbit and room placement can be heard). Monitoring only: switch it off before you bounce.");
+                binKey.text = sk::mon::keyText (proc.getMonitor()); binKey.font = 9.0f; binKey.lit = kLit;
+                binKey.isOn = [this] { return proc.getMonitor() != sk::mon::off; };
+                binKey.onClick = [this] { monitorMenu(); };
+                binKey.setTooltip ("Monitor: how you hear the output. Binaural folds the speakers to your ears (headphones); Lo/Ro and Lt/Rt are the standard stereo fold-downs; Mono is a phone or TV speaker. On a stereo track the plugin runs as virtual 7.1 for each of them, so rotate, orbit and room placement can be heard. Monitoring only: set it to Off before you bounce.");
                 addAndMakeVisible (binKey);
             }
             panels.push_back ({ { 20, 14, 860, 40 }, false, -1 });                         // the header plate (on every page)
@@ -652,6 +654,49 @@ namespace sk::con
             return out;
         }
         void randomisePage() { randSession.randomise (proc, pageControls()); repaint(); }
+        // ---- the game band (SkGameBand.h): call it on the GAME page where the top graph would be. The game dial (top left), THE GAME SENDS
+        // readout with PREVIEW / SWEEP / HOLD, and the shared Distance with its track link. y 64 to 190, the same place on every console.
+        sk::band::Look bandLook() const
+        {
+            sk::band::Look lk; lk.text = kText; lk.dim = kTextDim; lk.lit = dark ? sk::slate::emberHi : kLit; lk.grid = kTextDim.withAlpha (0.22f);
+            lk.font = [] (float h, bool b) { return mono (h, b); }; return lk;
+        }
+        void gameBand (int param, const juce::String& name)
+        {
+            panel ({ 20, 64, 128, 126 }); label ("THE GAME DIAL", { 32, 68, 112, 14 });
+            dial (param, name, { 26, 84, 116, 102 });
+            panel ({ 156, 64, 588, 126 });
+            bandWatch = std::make_unique<sk::band::Watch> (proc, param); bandName = name;
+            auto* sc = screen ({ 164, 72, 572, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::band::draw (g, r, *bandWatch, proc, bandName, bandLook()); });
+            key ("PREVIEW", { 304, 154, 70, 22 }, 9.5f, [this] { return bandWatch->isPreviewing(); }, [this] { bandWatch->setPreview (! bandWatch->isPreviewing()); },
+                 "Try the game dial as if the game sent it: the slider moves it. PREVIEW off puts the dial back where it was.");
+            bandSlider = std::make_unique<sk::band::Slider> (*bandWatch, bandLook());
+            bandSlider->setBounds (380, 156, 200, 18); addAndMakeVisible (*bandSlider); reg (*bandSlider);
+            key ("SWEEP", { 588, 154, 66, 22 }, 9.5f, [this] { return bandWatch->isSweeping(); }, [this] { bandWatch->toggleSweep(); },
+                 "The preview moves by itself, up and down, 8 s a round: hear the whole range while you set the rest.");
+            key ("HOLD", { 660, 154, 68, 22 }, 9.5f, [] { return false; }, [this] { bandWatch->hold(); repaint(); },
+                 "Keep the previewed value (the dial stays there) and end the preview.");
+            bandWatch->onTick = [this, sc] { if (sc->isShowing()) { sc->repaint(); bandSlider->repaint(); } };
+            if (proc.gameDistanceParam() >= 0)
+            {
+                panel ({ 752, 64, 128, 126 }); label ("DISTANCE", { 764, 68, 112, 14 });
+                dial (proc.gameDistanceParam(), "Distance", { 758, 82, 116, 84 });
+                auto* lk = key ("TRACK LINK", { 762, 168, 108, 16 }, 8.0f, [this] { auto* f = proc.distanceLink(); return f != nullptr && f->isOn(); },
+                                [this] { auto* f = proc.distanceLink(); if (f != nullptr) proc.setDistanceLink (! f->isOn()); }, sk::band::distanceTip());
+                bandLinkKey = lk;
+            }
+        }
+        void monitorMenu()
+        {
+            juce::PopupMenu m;
+            m.addSectionHeader ("MONITOR (not in the bounce: set Off before you export)");
+            for (int i = 0; i < sk::mon::kModes; ++i) m.addItem (i + 1, sk::mon::name (i), true, proc.getMonitor() == i);
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&binKey), [this] (int r)
+            {
+                if (r <= 0) return;
+                proc.setMonitor (r - 1); binKey.text = sk::mon::keyText (r - 1); binKey.repaint(); repaint();
+            });
+        }
         void randMenu()
         {
             juce::PopupMenu m;
@@ -740,8 +785,9 @@ namespace sk::con
             juce::PopupMenu m;
             const int cur = proc.getPresetIndex();
             sk::fillPresetMenu (m, proc, cur);                                            // grouped when the plugin has presetGroups()
+            sk::clip::addItems (m, proc, proc.getName());                                 // PLACE: copy / paste between consoles (SkPlaceClip.h)
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
-                             [this] (int r) { if (r > 0) proc.applyPreset (r - 1); });
+                             [this] (int r) { if (sk::clip::handle (r, proc, proc.getName())) return; if (r > 0) proc.applyPreset (r - 1); });
         }
 
         void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }
@@ -797,6 +843,7 @@ namespace sk::con
         std::vector<sk::pop::Panel*> popPanels;
         std::vector<std::pair<Key*, int>> popCycles;
         Key randKey;
+        std::unique_ptr<sk::band::Watch> bandWatch; std::unique_ptr<sk::band::Slider> bandSlider; juce::String bandName; Key* bandLinkKey = nullptr;
         std::vector<std::pair<Key*, int>> rndChoices;
         sk::rnd::Session randSession;
         Screen brand, presetScreen;

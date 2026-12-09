@@ -109,7 +109,7 @@ void VaneConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r, bool co
     g.setColour (kTextDim); g.setFont (mono (9.0f));
     g.drawText ("DOT: DRAG UP/DOWN = CUTOFF . ROOM: DRAG = ORBIT", r.withTrimmedTop (r.getHeight() - 20.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
     if (haveView && view.slots <= 2 && ! typed.getBinaural())
-    { g.setColour (kTextDim.withAlpha (0.8f)); g.drawText ("STEREO TRACK: BIN PLAYS ALL 8", r.withTrimmedTop (r.getHeight() - 34.0f).withHeight (13.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false); }
+    { g.setColour (kTextDim.withAlpha (0.8f)); g.drawText ("STEREO TRACK: MON KEY PLAYS ALL 8", r.withTrimmedTop (r.getHeight() - 34.0f).withHeight (13.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false); }
     // rings and the front mark
     for (float f : { 0.5f, 1.0f }) { g.setColour (kTextDim.withAlpha (0.22f)); g.drawEllipse (c.x - R * f, c.y - R * f, R * 2.0f * f, R * 2.0f * f, 1.0f); }
     if (! compact) { g.setColour (kTextDim.withAlpha (0.5f)); g.drawText ("FRONT", juce::Rectangle<float> (c.x - 30.0f, c.y - R - 24.0f, 60.0f, 12.0f), juce::Justification::centred, false); }
@@ -654,11 +654,12 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     //==========================================================================
     // PAGE 4: GAME. The wall (Occlusion) and the fly-by; the big screen is the room with the wall and the flight drawn on it
     beginPage (3);
-    panel ({ 20, 64, 340, 340 }); panel ({ 368, 64, 512, 150 }); panel ({ 368, 222, 512, 182 }); panel ({ 20, 412, 560, 272 }); panel ({ 588, 412, 292, 272 });
-    label ("OCCLUSION", { 382, 69, 260, 14 }); label ("FLY-BY", { 382, 227, 260, 14 }); label ("THE SPEAKERS", { 34, 417, 360, 14 });
-    screen ({ 28, 72, 324, 324 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawGameRoom (g, r); });
+    gameBand (pOcc, "Occlusion");                                               // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
+    panel ({ 20, 198, 340, 340 }); panel ({ 368, 198, 512, 150 }); panel ({ 368, 356, 512, 182 }); panel ({ 20, 546, 560, 138 }); panel ({ 588, 546, 292, 138 });
+    label ("OCCLUSION", { 382, 203, 260, 14 }); label ("FLY-BY", { 382, 361, 260, 14 }); label ("THE SPEAKERS", { 34, 551, 360, 14 });
+    screen ({ 28, 206, 324, 324 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawGameRoom (g, r); });
     {
-        roomTouch.setBounds (28, 72, 324, 324);
+        roomTouch.setBounds (28, 206, 324, 324);
         auto setSide = [this] (juce::Point<float> p)
         {
             const auto G = roomGeom ({ 0.0f, 0.0f, 324.0f, 324.0f }); const float dx = p.x - G.c.x, dy = p.y - G.c.y;
@@ -669,24 +670,24 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
         roomTouch.setTooltip ("Drag round the room: the wall goes to that side (its Wall side).");
         addAndMakeVisible (roomTouch); reg (roomTouch);
     }
-    dial (pOcc, "Occlusion", { 376, 86, 100, 120 }); dial (pOccWidth, "Wall width", { 480, 86, 100, 120 });
-    dial (pOccLeak, "Leak", { 584, 86, 100, 120 });
-    screen ({ 692, 86, 180, 122 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWall (g, r); });
+    dial (pOcc, "Occlusion", { 376, 220, 100, 120 }); dial (pOccWidth, "Wall width", { 480, 220, 100, 120 });
+    dial (pOccLeak, "Leak", { 584, 220, 100, 120 });
+    screen ({ 692, 220, 180, 122 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWall (g, r); });
     {
         const int fp[6] = { pFlyTime, pFlyDist, pFlyReach, pFlyDopp, pFlyAxis, pFlyPos };
         const char* fn[6] = { "Time", "Closest", "Reach", "Doppler", "Pass side", "Position" };
         for (int i = 0; i < 6; ++i)
         {
-            auto* d = dial (fp[i], fn[i], { 376 + i * 84, 246, 84, 92 });
+            auto* d = dial (fp[i], fn[i], { 376 + i * 84, 380, 84, 92 });
             if (fp[i] == pFlyPos) d->greyOn = [this] { return typed.getParam (pFlyAuto) > 0.5f; };
         }
     }
-    key ("FIRE", { 376, 346, 100, 28 }, 11.0f, [] { return false; },
+    key ("FIRE", { 376, 480, 100, 28 }, 11.0f, [] { return false; },
          [this] { typed.setParamFromUi (pFly, 1.0f); typed.setParamFromUi (pFlyAuto, 1.0f); typed.sendCommand (1); },
          "Start the pass now: turns Fly-by and Auto on, then the source flies by over the Time.");
-    toggleKey (pFly, "FLY-BY", { 484, 346, 180, 28 }, 10.5f); toggleKey (pFlyAuto, "AUTO", { 672, 346, 200, 28 }, 10.5f);
-    screen ({ 28, 434, 544, 130 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpeakers (g, r); });
-    screen ({ 28, 570, 544, 106 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFlyGraph (g, r); });
-    screen ({ 596, 434, 276, 242 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });
+    toggleKey (pFly, "FLY-BY", { 484, 480, 180, 28 }, 10.5f); toggleKey (pFlyAuto, "AUTO", { 672, 480, 200, 28 }, 10.5f);
+    screen ({ 28, 568, 270, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpeakers (g, r); });
+    screen ({ 302, 568, 270, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFlyGraph (g, r); });
+    screen ({ 596, 568, 276, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });
     beginPage (0);
 }

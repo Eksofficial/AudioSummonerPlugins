@@ -51,6 +51,7 @@ namespace nmb
         pSync, pNote, pFreezeQ, pFold,
         // page 3 (GAME): a steady bed, and a charge that discharges in a burst
         pStability, pChargeTime, pDischarge, pDischargeAuto,
+        pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
         kNumParams
     };
 
@@ -82,7 +83,7 @@ namespace nmb
         sk::cont   ("ceiling",  "Ceiling",      -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
         sk::choice ("motion",   "Motion",       kMotionNames, 0),
         sk::cont   ("motionrate", "Motion Rate", 0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
-        sk::cont   ("distance", "Distance",     0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("distance", "Radius",       0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("rearlvl",  "Rear Level",   -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
         sk::choice ("l1tgt",    "LFO 1 Target", kTgtNames, 0),
         sk::choice ("l1shape",  "LFO 1 Shape",  kShapeNames, 0),
@@ -124,6 +125,7 @@ namespace nmb
         sk::cont   ("chargetime", "Charge Time", 0.0f, 20.0f, 0.1f, 0.0f, 1, "s"),
         sk::cont   ("discharge", "Discharge",   0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::toggle ("dischargeauto", "Auto Discharge", true),
+        sk::cont   ("gdist", "Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -188,6 +190,7 @@ namespace nmb
 
     inline const char* help (int i)
     {
+        if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-4.5 dB a doubling) and duller (air takes the top). Shared with the other consoles on this track while the track link is on.";
         switch (i)
         {
             case pMode:     return "How the buffer is played: Granular (a cloud of small grains), Stretch (overlapped grains that stretch time and shift pitch separately: Density becomes the speed), Looping Delay (a delay with its own pitch shift, which loops the buffer when frozen) and Spectral (a phase vocoder that smears, thins and freezes the spectrum).";

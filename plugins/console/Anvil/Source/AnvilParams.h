@@ -30,6 +30,7 @@ namespace anv
         pSatPos, pHitSat, pSatMix, pOver, pRange, pFloor, pFast, pSlow, pStMode, pCentre, pRear, pLfe, pDelta,
         pIntens, pWeapon, pBusy,                                                    // page 3
         pIgA0, pIgA1, pIgA2, pIgA3, pIgS0, pIgS1, pIgS2, pIgS3, pIgD0, pIgD1, pIgD2, pIgD3, pIgL0, pIgL1, pIgL2, pIgL3,
+        pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
         kNumParams
     };
 
@@ -118,6 +119,7 @@ namespace anv
         sk::cont ("igl1", "Map Low Mid Level", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("igl2", "Map High Mid Level", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont ("igl3", "Map High Level", -100.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("gdist", "Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -173,6 +175,7 @@ namespace anv
     {
         switch (i)
         {
+            case pGDist: return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-4.5 dB a doubling) and duller (air takes the top). Shared with the other consoles on this track while the track link is on.";
             case pAtk0: case pAtk1: case pAtk2: case pAtk3: return "How much the start of every sound in this band is turned up (positive) or softened (negative). The attack is found as the fast level running ahead of the slow one, so there is no threshold to set.";
             case pSus0: case pSus1: case pSus2: case pSus3: return "How much of this band's body and tail is turned up (positive) or dried out (negative). It leaves the start of a hit alone and does not lift the noise floor (see Floor on the extras page).";
             case pDrv0: case pDrv1: case pDrv2: case pDrv3: return "How hard this band is saturated. The level is kept about even, so the dial changes the colour more than the loudness.";

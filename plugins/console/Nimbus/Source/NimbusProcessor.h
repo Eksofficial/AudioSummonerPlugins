@@ -13,7 +13,8 @@ struct NimbusTraits
     static constexpr int kNumParams = nmb::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr bool kLink = true;            // Summoner Link: Puppeteer can drive Position, Size, Density...
-    static constexpr bool kBinaural = true;        // the BIN key: a headphone monitor, virtual 7.1 on a stereo track
+    static constexpr bool kBinaural = true;        // the monitor key: Binaural, Lo/Ro, Lt/Rt, Mono (virtual 7.1 on a stereo track)
+    static constexpr int kGameDistance = nmb::pGDist;   // one Distance on every console, shared on the track (SkDistance.h, SkTrackLink.h)
     static constexpr int kCeilingParam = nmb::pCeiling;
     static const sk::ParamInfo* params() { return nmb::kParams; }
     static const std::vector<sk::Preset>& presets() { return nmb::presets(); }

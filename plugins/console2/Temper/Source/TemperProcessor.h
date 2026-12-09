@@ -11,7 +11,8 @@ struct TemperTraits
     static constexpr sk::lic::Product product = sk::lic::temper;
     static constexpr bool hasMemory = true;   // the sound the stems are rendered from is saved with the session
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can modulate it
-    static constexpr bool kBinaural = true;        // the BIN key: a headphone monitor, virtual 7.1 on a stereo track
+    static constexpr bool kBinaural = true;        // the monitor key: Binaural, Lo/Ro, Lt/Rt, Mono (virtual 7.1 on a stereo track)
+    static constexpr int kGameDistance = tpr::pGDist;   // one Distance on every console, shared on the track (SkDistance.h, SkTrackLink.h)
     static constexpr int kCeilingParam = -1;
     static const sk::ParamInfo* params() { return tpr::kParams; }
     static const std::vector<sk::Preset>& presets() { return tpr::presets(); }

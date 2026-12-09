@@ -1,3 +1,4 @@
+#include "SkPlaceClip.h"
 #include "PrismEditor.h"
 #include <algorithm>
 #include "SkPresetMenu.h"
@@ -78,7 +79,7 @@ namespace pcon
     }
     float Dial::norm() const { return prm != nullptr ? prm->convertTo0to1 (proc.getParam (index)) : 0.0f; }
     void Dial::setNorm (float n) { if (prm != nullptr) prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, n)); }
-    void Dial::mouseDown (const juce::MouseEvent&) { follow(); if (prm == nullptr) return; dragging = true; startNorm = norm(); prm->beginChangeGesture(); }
+    void Dial::mouseDown (const juce::MouseEvent& e) { if (e.mods.isPopupMenu()) { sk::rnd::toggleLock (proc, index); repaint(); return; } follow(); if (prm == nullptr) return; dragging = true; startNorm = norm(); prm->beginChangeGesture(); }
     void Dial::mouseDrag (const juce::MouseEvent& e)
     {
         if (! dragging) return;
@@ -330,12 +331,22 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
         repaint();
     };
     addAndMakeVisible (skinKey);
-    if (typed.binauralOffered())                                                // BIN: a headphone monitor (virtual 7.1 on a stereo track), saved with the session
+    if (typed.binauralOffered())                                                // the monitor key (SkMonitor.h): Binaural, Lo/Ro, Lt/Rt, Mono; saved with the session
     {
-        binKey.text = "BIN"; binKey.font = 10.0f; binKey.lit = kLit;
-        binKey.isOn = [this] { return typed.getBinaural(); };
-        binKey.onClick = [this] { typed.setBinaural (! typed.getBinaural()); };
-        binKey.setTooltip ("Headphone monitor: plays the sound as if through 7.1 speakers, folded to your ears (a stereo track is placed as virtual 7.1 first, so the echoes' angles and the Echo Path can be heard). Monitoring only: switch it off before you bounce.");
+        binKey.text = sk::mon::keyText (typed.getMonitor()); binKey.font = 9.0f; binKey.lit = kLit;
+        binKey.isOn = [this] { return typed.getMonitor() != sk::mon::off; };
+        binKey.onClick = [this]
+        {
+            juce::PopupMenu m;
+            m.addSectionHeader ("MONITOR (not in the bounce: set Off before you export)");
+            for (int i = 0; i < sk::mon::kModes; ++i) m.addItem (i + 1, sk::mon::name (i), true, typed.getMonitor() == i);
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&binKey), [this] (int r)
+            {
+                if (r <= 0) return;
+                typed.setMonitor (r - 1); binKey.text = sk::mon::keyText (r - 1); binKey.repaint(); repaint();
+            });
+        };
+        binKey.setTooltip ("Monitor: how you hear the output. Binaural folds the speakers to your ears (headphones); Lo/Ro and Lt/Rt are the standard stereo fold-downs; Mono is a phone or TV speaker. On a stereo track the plugin runs as virtual 7.1 for each of them, so the placement can be heard. Monitoring only: set it to Off before you bounce.");
         addAndMakeVisible (binKey);
     }
 
@@ -355,7 +366,12 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
 
     // ---- places (the same grid as Temper's)
     brand.setBounds (30, 19, 190, 30);
-    prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 196, 30); nextKey.setBounds (472, 20, 34, 28);
+    prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 164, 30); randKey.setBounds (440, 20, 32, 28); nextKey.setBounds (476, 20, 32, 28);
+    randKey.text = "RND"; randKey.font = 8.5f; randKey.isOn = [] { return false; };
+    randKey.onClick = [this] { randomisePage(); };
+    randKey.onRightClick = [this] { randMenu(); };
+    randKey.setTooltip ("Randomise this page: every dial and choice key on it moves to a random value in a safe range. Right-click a dial or a key to lock it (a padlock shows). Output, Ceiling, Solo, Mute and the like are never moved. Right-click RND to undo the last random or unlock the page.");
+    addAndMakeVisible (randKey);
     pageKey1.text = "MAIN"; pageKey2.text = "EXTRAS"; pageKey1.font = pageKey2.font = 9.0f;
     pageKey1.isOn = [this] { return page == 0; }; pageKey2.isOn = [this] { return page == 1; };
     pageKey1.onClick = [this] { setPage (0); }; pageKey2.onClick = [this] { setPage (1); };
@@ -464,7 +480,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     extraCaps = { { "WHERE THE ECHOES LAND . DRAG A DOT", { 34, 203, 330, 14 } }, { "GROOVE AND WOBBLE", { 542, 203, 260, 14 } } };
     dragScreen (extraScreen ({ 28, 222, 320, 388 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); }), false);
     cycleKey (pPath, { 356, 222, 156, 26 });
-    dial (pStep, "Step", { 356, 254, 78, 90 }); dial (pDistance, "Distance", { 434, 254, 78, 90 }); dial (pRearLvl, "Rear", { 356, 348, 78, 90 });
+    dial (pStep, "Step", { 356, 254, 78, 90 }); dial (pDistance, "Radius", { 434, 254, 78, 90 }); dial (pRearLvl, "Rear", { 356, 348, 78, 90 });
     extraScreen ({ 356, 444, 156, 166 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText (juce::String (view.slots >= 6 ? "Surround track: " : "Stereo track: ") + "drag a dot to place its line (its angle and how far out it sits): it stays where you put it while the Echo Path turns it; the ring is where it sounds now. The wheel over a dot is its level. Circle moves each repeat on by Step degrees. On a stereo track the angles set the pan.", r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 14); });
     dial (pSwing, "Swing", { 540, 224, 108, 96 }); dial (pHumanize, "Humanize", { 649, 224, 108, 96 }); dial (pWobRate, "Wobble rate", { 758, 224, 108, 96 });
@@ -487,14 +503,14 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
 
     // ---- GAME: the place tables, the room size, the magic trail
     building = 2;
-    sharedGraph();
+    gameBand (pTrail, "Trail");                                                 // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
     extraPanels.push_back ({ { 20, 198, 500, 420 }, false, 2 }); extraPanels.push_back ({ { 528, 198, 352, 142 }, false, 2 }); extraPanels.push_back ({ { 528, 348, 352, 270 }, false, 2 });
     extraCaps.push_back ({ "WHERE THE ECHOES SIT . DRAG A CIRCLE OR A SQUARE", { 34, 203, 400, 14 }, 2 }); extraCaps.push_back ({ "MAGIC TRAIL", { 542, 203, 260, 14 }, 2 }); extraCaps.push_back ({ "THE WALL . THE OUTPUT", { 542, 353, 300, 14 }, 2 });
     dragScreen (extraScreen ({ 28, 222, 320, 388 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTables (g, r); }), true);
     dial (pBetween, "Between", { 356, 222, 78, 86 }); dial (pSize, "Room size", { 434, 222, 78, 86 });
     key ("GO TO A", { 356, 312, 76, 24 }, 10.0f, [] { return false; }, [this] { typed.setParamFromUi (pBetween, 0.0f); }, "Table A: the circles.");
     key ("GO TO B", { 436, 312, 76, 24 }, 10.0f, [] { return false; }, [this] { typed.setParamFromUi (pBetween, 100.0f); }, "Table B: the squares.");
-    dial (pBDistance, "B distance", { 356, 342, 78, 86 });
+    dial (pBDistance, "B radius", { 356, 342, 78, 86 });
     key ("COPY A TO B", { 434, 356, 80, 26 }, 8.0f, [] { return false; }, [this]
     {
         for (int i = 0; i < 4; ++i) { typed.setParamFromUi (pBAngle0 + i, tableAng (false, i)); typed.setParamFromUi (pBLvl0 + i, typed.getParam (pLvl0 + i)); }
@@ -648,8 +664,9 @@ void PrismConsole::presetMenu()
     juce::PopupMenu m;
     const int cur = typed.getPresetIndex();
     sk::fillPresetMenu (m, typed, cur);
+    sk::clip::addItems (m, typed, typed.getName());                                   // PLACE: copy / paste between consoles (SkPlaceClip.h)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
-                     [this] (int r) { if (r > 0) typed.applyPreset (r - 1); });
+                     [this] (int r) { if (sk::clip::handle (r, typed, typed.getName())) return; if (r > 0) typed.applyPreset (r - 1); });
 }
 
 void PrismConsole::timerCallback()
@@ -989,7 +1006,43 @@ void PrismConsole::setPage (int p)
 pcon::Key* PrismConsole::cycleKey (int param, juce::Rectangle<int> b)
 {
     auto* k = key ({}, b, 9.5f, [] { return false; }, [this, param] { sk::slate::pickChoice (typed, param, cycles); }, typed.paramHelp (param) + (typed.info (param).numChoices > 2 ? " Click to choose." : " Click to change."));
-    cycles.push_back ({ k, param }); return k;
+    cycles.push_back ({ k, param });
+    k->lockedFn = [this, param] { return sk::rnd::isLocked (typed, param); };
+    k->onLock = [this, param] { sk::rnd::toggleLock (typed, param); };
+    return k;
+}
+
+// RND: the dials and choice keys on show (whatever page is up, popovers included when open)
+std::vector<int> PrismConsole::pageControls()
+{
+    std::vector<int> out;
+    std::function<void (juce::Component&)> walk = [&] (juce::Component& p)
+    {
+        for (auto* ch : p.getChildren())
+        {
+            if (! ch->isVisible() || ! ch->isEnabled() || ch == &randKey) continue;
+            if (auto* d = dynamic_cast<pcon::Dial*> (ch)) { out.push_back (d->currentIndex()); continue; }
+            if (auto* k = dynamic_cast<pcon::Key*> (ch)) { for (auto& ck : cycles) if (ck.first == k) out.push_back (ck.second); continue; }
+            walk (*ch);
+        }
+    };
+    walk (*this);
+    std::sort (out.begin(), out.end()); out.erase (std::unique (out.begin(), out.end()), out.end());
+    return out;
+}
+void PrismConsole::randomisePage() { randSession.randomise (typed, pageControls()); repaint(); }
+void PrismConsole::randMenu()
+{
+    juce::PopupMenu m;
+    m.addItem (1, "Randomise this page");
+    m.addItem (2, "Undo the last random", randSession.canUndo());
+    m.addItem (3, "Unlock every control on this page");
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&randKey), [this] (int r)
+    {
+        if (r == 1) randomisePage();
+        else if (r == 2) randSession.undoLast (typed);
+        else if (r == 3) { sk::rnd::unlockAll (typed, pageControls()); repaint(); }
+    });
 }
 
 pcon::Screen* PrismConsole::extraScreen (juce::Rectangle<int> b, std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw)
@@ -1126,4 +1179,34 @@ void PrismConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
         g.setColour (juce::Colour (0xff0c0d10)); g.setFont (mono (7.5f)); g.drawText (juce::String (i + 1), juce::Rectangle<float> (p.x - 6.0f, p.y - 5.0f, 12.0f, 10.0f), juce::Justification::centred, false);
     }
     g.setColour (kText); g.fillEllipse (c.x - 3.0f, c.y - 3.0f, 6.0f, 6.0f);
+}
+
+// the game band: the game dial (top left), THE GAME SENDS with PREVIEW / SWEEP / HOLD, the shared Distance and its track link (y 64 to 190, as on every console)
+sk::band::Look PrismConsole::bandLook() const
+{
+    sk::band::Look lk; lk.text = pcon::kText; lk.dim = pcon::kTextDim; lk.lit = pcon::darkSkin ? sk::slate::emberHi : pcon::kLit; lk.grid = pcon::kTextDim.withAlpha (0.22f);
+    lk.font = [] (float hh, bool b) { return pcon::mono (hh, b); }; return lk;
+}
+void PrismConsole::gameBand (int param, const juce::String& name)
+{
+    extraPanels.push_back ({ juce::Rectangle<float> (20, 64, 128, 126), false, 2 }); extraCaps.push_back ({ "THE GAME DIAL", { 32, 68, 112, 14 }, 2 });
+    dial (param, name, { 26, 84, 116, 102 });
+    extraPanels.push_back ({ juce::Rectangle<float> (156, 64, 588, 126), false, 2 });
+    bandWatch = std::make_unique<sk::band::Watch> (typed, param); bandName = name;
+    auto* sc = extraScreen ({ 164, 72, 572, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::band::draw (g, r, *bandWatch, typed, bandName, bandLook()); });
+    key ("PREVIEW", { 304, 154, 70, 22 }, 9.5f, [this] { return bandWatch->isPreviewing(); }, [this] { bandWatch->setPreview (! bandWatch->isPreviewing()); },
+         "Try the game dial as if the game sent it: the slider moves it. PREVIEW off puts the dial back where it was.");
+    bandSlider = std::make_unique<sk::band::Slider> (*bandWatch, bandLook());
+    bandSlider->setBounds (380, 156, 200, 18); addAndMakeVisible (*bandSlider); reg (*bandSlider);
+    key ("SWEEP", { 588, 154, 66, 22 }, 9.5f, [this] { return bandWatch->isSweeping(); }, [this] { bandWatch->toggleSweep(); },
+         "The preview moves by itself, up and down, 8 s a round: hear the whole range while you set the rest.");
+    key ("HOLD", { 660, 154, 68, 22 }, 9.5f, [] { return false; }, [this] { bandWatch->hold(); repaint(); }, "Keep the previewed value (the dial stays there) and end the preview.");
+    bandWatch->onTick = [this, sc] { if (sc->isShowing()) { sc->repaint(); bandSlider->repaint(); } };
+    if (typed.gameDistanceParam() >= 0)
+    {
+        extraPanels.push_back ({ juce::Rectangle<float> (752, 64, 128, 126), false, 2 }); extraCaps.push_back ({ "DISTANCE", { 764, 68, 112, 14 }, 2 });
+        dial (typed.gameDistanceParam(), "Distance", { 758, 82, 116, 84 });
+        key ("TRACK LINK", { 762, 168, 108, 16 }, 8.0f, [this] { auto* f = typed.distanceLink(); return f != nullptr && f->isOn(); },
+             [this] { auto* f = typed.distanceLink(); if (f != nullptr) typed.setDistanceLink (! f->isOn()); }, sk::band::distanceTip());
+    }
 }

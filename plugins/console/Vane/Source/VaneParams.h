@@ -32,6 +32,7 @@ namespace vne
         pOcc, pOccSide, pOccWidth, pOccLeak,                                             // page 3: Occlusion
         pFly, pFlyAuto, pFlyTime, pFlyPos, pFlyAxis, pFlyReach, pFlyDist, pFlyDopp,      // page 3: Fly-by
         pOrbHold, pOrbAngle,                                                             // the Orbit by hand
+        pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
         kNumParams
     };
 
@@ -94,6 +95,7 @@ namespace vne
         sk::cont   ("flydopp",   "Doppler",       0.0f, 300.0f, 1.0f, 100.0f, 0, "%"),
         sk::toggle ("orbhold",   "Orbit Hold",    false),
         sk::cont   ("orbangle",  "Orbit Angle",   -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
+        sk::cont   ("gdist", "Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -155,6 +157,7 @@ namespace vne
 
     inline const char* help (int i)
     {
+        if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-4.5 dB a doubling) and duller (air takes the top). Shared with the other consoles on this track while the track link is on.";
         switch (i)
         {
             case pKind:      return "The kind of filter, as in Conflagration's Filter. OTA: a 12 dB state-variable. Ladder: a 24 dB ladder with a warm bite. Comb: a delay tuned to the cutoff (rings or notches at its harmonics). Formant: three vowel resonances, so the cutoff sweeps A, E, I, O, U.";

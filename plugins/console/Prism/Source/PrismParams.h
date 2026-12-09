@@ -40,6 +40,7 @@ namespace prm
         pTrail, pTrailLen, pTrailRoot, pTrailScale, pTrailSpin,                                                    // page 3: Magic Trail
         pLDist0, pLDist1, pLDist2, pLDist3,                                                                        // each line's own distance (a share of Distance): placed by dragging its dot
         pOcc, pOccSide, pOccWidth, pOccLeak,                                                                        // the wall, as in Vane (2.19.0)
+        pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
         kNumParams
     };
     constexpr int pSpacing = 9999;                 // only for presets and tests: line 2 to 4 sit at Time x (1 + line x Spacing); it is no longer a control
@@ -117,7 +118,7 @@ namespace prm
         sk::cont   ("smear4", "Smear 4", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::choice ("path",     "Echo Path",  kPathNames, 0),
         sk::cont   ("step",     "Step",       0.0f, 360.0f, 1.0f, 90.0f, 0, "deg"),
-        sk::cont   ("distance", "Distance",   0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("distance", "Radius",     0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("rearlvl",  "Rear Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("angle1",   "Line 1 Angle", -180.0f, 180.0f, 1.0f, -60.0f, 0, "deg"), sk::cont ("angle2", "Line 2 Angle", -180.0f, 180.0f, 1.0f, -20.0f, 0, "deg"),
         sk::cont   ("angle3",   "Line 3 Angle", -180.0f, 180.0f, 1.0f, 20.0f, 0, "deg"),  sk::cont ("angle4", "Line 4 Angle", -180.0f, 180.0f, 1.0f, 60.0f, 0, "deg"),
@@ -141,17 +142,18 @@ namespace prm
         sk::cont   ("bangle3",  "B Line 3 Angle", -180.0f, 180.0f, 1.0f, 20.0f, 0, "deg"),  sk::cont ("bangle4", "B Line 4 Angle", -180.0f, 180.0f, 1.0f, 60.0f, 0, "deg"),
         sk::cont   ("blvl1",    "B Line 1 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"), sk::cont ("blvl2", "B Line 2 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("blvl3",    "B Line 3 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"), sk::cont ("blvl4", "B Line 4 Level", -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
-        sk::cont   ("bdistance", "B Distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("bdistance", "B Radius", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("size",     "Room Size",  0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("trail",    "Magic Trail", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("traillen", "Trail Length", 0.2f, 8.0f, 0.01f, 2.0f, 2, "s", 2.0f),
         sk::cont   ("trailroot", "Trail Pitch", -12.0f, 12.0f, 1.0f, 0.0f, 0, "st"),
         sk::choice ("trailscale", "Trail Scale", kTrailNames, 0),
         sk::cont   ("trailspin", "Trail Spin", -180.0f, 180.0f, 1.0f, 30.0f, 0, "deg/s"),
-        sk::cont   ("ldist1", "Line 1 Distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("ldist2", "Line 2 Distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
-        sk::cont   ("ldist3", "Line 3 Distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("ldist4", "Line 4 Distance", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("ldist1", "Line 1 Radius", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("ldist2", "Line 2 Radius", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont   ("ldist3", "Line 3 Radius", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("ldist4", "Line 4 Radius", 0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("occ", "Occlusion", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"), sk::cont ("occside", "Wall Side", -180.0f, 180.0f, 1.0f, 90.0f, 0, "deg"),
         sk::cont   ("occwidth", "Wall Width", 30.0f, 360.0f, 1.0f, 140.0f, 0, "deg"), sk::cont ("occleak", "Leak", 0.0f, 100.0f, 1.0f, 15.0f, 0, "%"),
+        sk::cont   ("gdist", "Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     // the line a preset's value reaches: a preset names line 1's controls and the other lines follow it (Spacing spreads the times)
@@ -242,6 +244,7 @@ namespace prm
 
     inline const char* help (int i)
     {
+        if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-4.5 dB a doubling) and duller (air takes the top). Shared with the other consoles on this track while the track link is on.";
         if (i >= pLine0 && i < pX0) i = pLine0 + (i - pLine0) % kLineParams;                // every line's controls say the same
         switch (i)
         {

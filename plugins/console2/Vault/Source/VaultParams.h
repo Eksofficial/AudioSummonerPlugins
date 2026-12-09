@@ -21,6 +21,7 @@ namespace vlt
         pMorph, pTravel, pDoor, pBSize, pBDecay, pBPre, pBDamp, pBBass, pBEarly, pBDiff, pBPlace,          // page 3: Scene A / B
         pVoiceUp12, pVoiceUp7, pVoiceDn12, pVoiceDn7, pDuckAtk, pDuckRel,                                     // 1.1.0: four shimmer voices at once, the ducker's times
         pOcc, pOccSide, pOccWidth, pOccLeak,                                                // page 3: the wall (1.7.0)
+        pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
         kNumParams
     };
 
@@ -71,6 +72,7 @@ namespace vlt
         sk::cont   ("occside", "Wall Side",    -180.0f, 180.0f, 1.0f, 90.0f, 0, "deg"),
         sk::cont   ("occwidth", "Wall Width",  30.0f, 360.0f, 1.0f, 140.0f, 0, "deg"),
         sk::cont   ("occleak", "Leak",         0.0f, 100.0f, 1.0f, 15.0f, 0, "%"),
+        sk::cont   ("gdist", "Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -123,6 +125,7 @@ namespace vlt
 
     inline const char* help (int i)
     {
+        if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-4.5 dB a doubling) and duller (air takes the top). Shared with the other consoles on this track while the track link is on.";
         switch (i)
         {
             case pSize:     return "The size of the room: scales every delay inside it, and the reflections. Moving it while sound plays bends the tail (a morph).";
