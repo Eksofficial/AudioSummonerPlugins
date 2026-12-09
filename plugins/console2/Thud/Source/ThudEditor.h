@@ -84,4 +84,6 @@ private:
     std::vector<std::unique_ptr<sk::con::Screen>> popScreens;
     sk::con::Screen* weightScreen = nullptr;
     sk::con::Key* swellOff = nullptr;
+    sk::con::Key* autoKey = nullptr;
+    unsigned int lastAuto = 0; int autoShow = 0; bool autoSeen = false;
 };

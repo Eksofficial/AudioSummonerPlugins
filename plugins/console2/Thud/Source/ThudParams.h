@@ -125,6 +125,21 @@ namespace thd
             { "Free Phase Saw Boom",   { { pAlign, 0 }, { pLock, 6 }, { pShape, 4 }, { pDetune, 30 }, { pSeed, 42 }, { pFine, -20 }, { pPitch, 40 }, { pLength, 600 }, { pLevel, -4 } } },
             { "Distant Swell Rumble",  { { pMode, 2 }, { pDistance, 60 }, { pSwell, 40 }, { pPitch, 38 }, { pLength, 500 } } },
             { "Heavy Hitter",        { { pSens, 52 }, { pPitch, 52 }, { pDrop, 6 }, { pLength, 260 }, { pLevel, -6 }, { pVelocity, 2 }, { pHardHit, 80 }, { pRoom, 7 }, { pShape, 1 } } },
+            // 1.5.0: music and mix
+            { "808 Under Kick (A min)",  { { pSens, 58 }, { pPitch, 55 }, { pDrop, 10 }, { pLength, 650 }, { pLevel, -5 }, { pSnap, 100 }, { pRoot, 9 }, { pScale, 2 }, { pRoom, 9 }, { pVelocity, 2 }, { pHpf, 40 }, { pLpf, 2500 }, { pSmall, 35 } } },
+            { "Trap Long Sub (F min)",   { { pSens, 58 }, { pPitch, 44 }, { pDrop, 12 }, { pLength, 900 }, { pLevel, -5 }, { pSnap, 100 }, { pRoot, 5 }, { pScale, 2 }, { pRoom, 10 }, { pHpf, 40 }, { pLpf, 2500 }, { pShape, 1 }, { pSmall, 40 } } },
+            { "House Kick Body",         { { pSens, 60 }, { pPitch, 52 }, { pDrop, 8 }, { pLength, 200 }, { pLevel, -7 }, { pRoom, 7 }, { pVelocity, 3 }, { pHpf, 40 }, { pLpf, 2500 }, { pClick, 15 } } },
+            { "Rock Kick Punch",         { { pSens, 55 }, { pPitch, 62 }, { pDrop, 9 }, { pLength, 140 }, { pLevel, -7 }, { pRoom, 6 }, { pVelocity, 2 }, { pHpf, 45 }, { pLpf, 3000 }, { pClick, 25 } } },
+            { "Cinematic Hit (D min)",   { { pSens, 50 }, { pPitch, 37 }, { pDrop, 14 }, { pLength, 900 }, { pAttack, 6 }, { pLevel, -4 }, { pSnap, 100 }, { pRoot, 2 }, { pScale, 2 }, { pRoom, 11 }, { pShape, 4 }, { pDetune, 25 }, { pAir, 35 }, { pLfeSend, -3 } } },
+            { "Taiko Weight",            { { pSens, 55 }, { pPitch, 64 }, { pDrop, 7 }, { pLength, 420 }, { pLevel, -6 }, { pRoom, 7 }, { pShape, 1 }, { pHpf, 50 }, { pHuman, 30 }, { pHardHit, 50 } } },
+            { "Bass Note Doubler",       { { pSens, 45 }, { pRetrig, 120 }, { pPitch, 55 }, { pDrop, 0 }, { pAttack, 8 }, { pLength, 500 }, { pLevel, -10 }, { pSnap, 100 }, { pRoom, 3 }, { pHpf, 30 }, { pLpf, 1200 }, { pMix, 70 } } },
+            { "Synthwave Pulse Kick",    { { pSens, 60 }, { pPitch, 50 }, { pDrop, 9 }, { pLength, 260 }, { pLevel, -7 }, { pShape, 3 }, { pPWidth, 35 }, { pPwmDepth, 15 }, { pRoom, 7 }, { pHpf, 40 }, { pLpf, 2500 } } },
+            { "Mix: Thin Kick Fix",      { { pSens, 55 }, { pPitch, 54 }, { pDrop, 6 }, { pLength, 160 }, { pLevel, -10 }, { pRoom, 4 }, { pVelocity, 0 }, { pHpf, 40 }, { pLpf, 2500 }, { pMix, 80 } } },
+            { "Mix: Drum Bus Floor",     { { pSens, 50 }, { pPitch, 50 }, { pDrop, 5 }, { pLength, 180 }, { pLevel, -13 }, { pRoom, 3 }, { pVelocity, 0 }, { pHpf, 40 }, { pLpf, 3000 }, { pMix, 60 }, { pLock, 3 } } },
+            { "Mix: Trailer Bus Weight", { { pSens, 45 }, { pPitch, 40 }, { pDrop, 8 }, { pLength, 500 }, { pLevel, -10 }, { pRoom, 4 }, { pVelocity, 2 }, { pMix, 70 }, { pShape, 1 }, { pLfeSend, -6 } } },
+            { "Mix: Dialogue-Safe Boom", { { pSens, 45 }, { pPitch, 45 }, { pDrop, 6 }, { pLength, 300 }, { pLevel, -10 }, { pRoom, 2 }, { pHpf, 30 }, { pLpf, 1500 }, { pLock, 3 }, { pMix, 70 } } },
+            { "Mix: Small Speaker Lift", { { pSens, 50 }, { pPitch, 60 }, { pDrop, 4 }, { pLength, 150 }, { pLevel, -11 }, { pRoom, 2 }, { pSmall, 70 }, { pMix, 70 } } },
+            { "Mix: LFE From Hits",      { { pSens, 55 }, { pPitch, 42 }, { pDrop, 8 }, { pLength, 300 }, { pLevel, -6 }, { pRoute, 3 }, { pLfeSend, 0 }, { pRoom, 0 } } },
         };
         return p;
     }
@@ -181,5 +196,5 @@ namespace thd
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-GGGGGGGGGGGGGGGGGGGGGMMMMPPGGGMMGGGGGGGGGMGGG"; }
+    inline const char* presetGroups() { return "-GGGGGGGGGGGGGGGGGGGGGMMMMPPGGGMMGGGGGGGGGMGGG" "MMMMMMMMPPPPPP"; }
 }

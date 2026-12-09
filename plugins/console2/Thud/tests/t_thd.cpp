@@ -191,7 +191,7 @@ int main()
             if (oa.ch[0] != ob.ch[0]) rep = false;
         }
         std::printf ("%zu presets, worst peak against its ceiling %.3f\n", presets().size(), worstPk);
-        check (presets().size() >= 30 && presets().size() <= 45, "30 to 45 presets"); check (fin, "every preset renders finite"); check (cap, "every preset stays under its ceiling"); check (rep, "every preset repeats bit for bit");
+        check (presets().size() >= 30 && presets().size() <= 80, "30 to 80 presets"); check (fin, "every preset renders finite"); check (cap, "every preset stays under its ceiling"); check (rep, "every preset repeats bit for bit");
     }
     // 13. CPU: super saw, 8 voices, 96 kHz
     {

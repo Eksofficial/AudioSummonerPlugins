@@ -99,7 +99,7 @@ namespace thd
     class Dsp
     {
     public:
-        enum Command { cmdNone = 0, cmdFire = 1, cmdFireStrong = 2, cmdWhoosh = 3, cmdFireHard = 4 };   // Fire is a typical hit; Fire Strong is full strength (old); Fire Hard is full strength AND the hardest case of Hard Hits
+        enum Command { cmdNone = 0, cmdFire = 1, cmdFireStrong = 2, cmdWhoosh = 3, cmdFireHard = 4, cmdAutoSens = 5, cmdAutoStop = 6 };   // Fire is a typical hit; Fire Strong is full strength (old); Fire Hard is full strength AND the hardest case of Hard Hits
         struct View
         {
             float fastDb = -120.0f, slowDb = -120.0f, thrDb = -120.0f;     // the detector now
@@ -109,6 +109,8 @@ namespace thd
             int slots = 2, voices = 0;
             float lastHard = 0.0f;                                          // how hard the last hit was (0..1: deeper, lower, saturated)
             float effPitch = 55.0f, effLen = 0.22f, effDrop = 7.0f, effAtt = 0.001f;   // the thump as the controls and Weight make it
+            float autoProgress = -1.0f;                                     // Auto Sensitivity: -1 idle, 0..1 listening
+            float autoSens = -1.0f; unsigned int autoDone = 0;             // its answer (-1: too few hits heard) and a count that ticks once per answer
         };
 
         void prepare (double sampleRate)
@@ -135,7 +137,7 @@ namespace thd
         }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
-        void command (int c) { if (c == cmdFire) fireReq = true; else if (c == cmdFireStrong) fireStrongReq = true; else if (c == cmdWhoosh) whooshReq = true; else if (c == cmdFireHard) fireHardReq = true; }
+        void command (int c) { if (c == cmdFire) fireReq = true; else if (c == cmdFireStrong) fireStrongReq = true; else if (c == cmdWhoosh) whooshReq = true; else if (c == cmdFireHard) fireHardReq = true; else if (c == cmdAutoSens) autoReq = 1; else if (c == cmdAutoStop) autoReq = 2; }
         void setTransport (double, double, bool) {}
         int dryDelay() const { return lookS + (mode >= 1 ? preS : 0); }
         int getLatencySamples() const { return dryDelay() + lim.latency(); }
@@ -178,6 +180,7 @@ namespace thd
             v.limGr = (float) (-20.0 * std::log10 (std::max (1.0e-3, lim.gainReduction()))); v.slots = slotsUsed;
             v.lastHard = (float) lastHard; v.effPitch = (float) snapPitch (effPitch()); v.effLen = (float) effLength(); v.effDrop = (float) effDrop(); v.effAtt = (float) attack;
             int nv = 0; for (const auto& vo : voices) if (vo.on) ++nv; v.voices = nv;
+            v.autoProgress = autoLeft > 0 ? (float) (1.0 - (double) autoLeft / autoLen) : -1.0f; v.autoSens = (float) autoResult; v.autoDone = autoDone;
         }
 
         // the settings as the engine reads them (for the window and the tests)
@@ -214,6 +217,7 @@ namespace thd
             f += (aa - f) * (aa > f ? fa : fr); s += (aa - s) * (aa > s ? sa : srl);
             lf += (m - lf) * 0.06; lf2 += (lf - lf2) * 0.06;                  // about 150 Hz
             if (cool > 0) --cool;
+            autoListen();
             if (mode != 1)
             {
                 if (armed && cool == 0 && f > s * thrRatio() && f > 0.003 && ! pendActive)
@@ -313,6 +317,28 @@ namespace thd
     private:
         static constexpr double kWhooshS = 2.0, dyingS = 150.0;
 
+        // Auto Sensitivity: for up to 8 s, the highest fast / slow ratio of the detector in every 40 ms (while there is sound); then the threshold is set
+        // between the usual ratio (the median: the sound between hits) and the third-highest (the hits), 45 % of the way up, so the hits clear it and
+        // the rest does not. Fewer than three windows well above the median: nothing is changed (autoSens -1).
+        void autoListen()
+        {
+            if (autoReq == 1 && autoLeft == 0) { autoReq = 0; autoLen = (int) std::lround (8.0 * sr); autoLeft = autoLen; autoWin = 0; autoMax = 0.0; autoN = 0; }
+            if (autoLeft <= 0) { autoReq = 0; return; }
+            if (f > 0.003) autoMax = std::max (autoMax, f / (s + 1.0e-9));
+            if (++autoWin >= (int) (0.04 * sr)) { if (autoMax > 0.0 && autoN < (int) autoWins.size()) autoWins[(size_t) autoN++] = 20.0 * std::log10 (autoMax); autoWin = 0; autoMax = 0.0; }
+            if (autoReq == 2 || --autoLeft == 0) { autoReq = 0; autoLeft = 0; autoFinish(); }
+        }
+        void autoFinish()
+        {
+            autoResult = -1.0; ++autoDone;
+            if (autoN < 8) return;
+            std::array<double, 256> w {}; std::copy (autoWins.begin(), autoWins.begin() + autoN, w.begin());
+            std::sort (w.begin(), w.begin() + autoN);
+            const double med = w[(size_t) (autoN / 2)], top = w[(size_t) (autoN - 3)];
+            if (top - med < 4.0) return;
+            const double thr = std::clamp (med + 0.45 * (top - med), 3.0, 18.0);
+            autoResult = std::clamp ((18.0 - thr) / 0.15, 0.0, 100.0);
+        }
         double thrRatio() const { return sk::dbToLin (18.0 - 0.15 * (sens * 100.0)); }
         static double lockFor (double f0, double dropSemis) { return std::clamp (4.0 * f0 * std::pow (2.0, dropSemis / 12.0), 60.0, 400.0); }
 
@@ -360,6 +386,8 @@ namespace thd
         std::array<std::vector<double>, 8> dly;
         sk::Limiter lim;
         std::array<Voice, kVoices> voices;
+        int autoReq = 0, autoLen = 1, autoLeft = 0, autoWin = 0, autoN = 0; double autoMax = 0.0, autoResult = -1.0; unsigned int autoDone = 0;
+        std::array<double, 256> autoWins {};
         Osc swellOsc; bool swellOn = false; double lvlSm = 0.0, eS = 0.0;
         sk::Rng rng;
         sk::Biquad detHp, detLp, lfeLp; std::array<sk::Biquad, 8> roomLp; std::array<sk::Biquad, 3> hp25;

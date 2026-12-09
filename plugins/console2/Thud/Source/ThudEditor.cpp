@@ -536,6 +536,22 @@ void ThudConsole::tick()
         while (rings.size() > 8) rings.pop_front();
         while (! hitTimes.empty() && t - hitTimes.front() > 8.0f) hitTimes.pop_front();
         hist.push_back ({ view.fastDb, view.slowDb, view.thrDb, hit, view.thump });
+        // Auto Sensitivity: show the countdown; when an answer comes, set the dial (a window opened later skips an old answer)
+        if (! autoSeen) { autoSeen = true; lastAuto = view.autoDone; }
+        if (autoKey != nullptr)
+        {
+            juce::String t = autoKey->text;
+            if (view.autoDone != lastAuto)
+            {
+                lastAuto = view.autoDone; autoShow = 90;
+                if (view.autoSens >= 0.0f) { typed.setParamFromUi (pSens, (float) juce::roundToInt (view.autoSens)); t = "SENS " + juce::String (juce::roundToInt (view.autoSens)) + " %"; }
+                else t = "NO HITS HEARD";
+            }
+            else if (view.autoProgress >= 0.0f) t = "LISTENING " + juce::String (juce::roundToInt (8.0f * (1.0f - view.autoProgress))) + " S";
+            else if (autoShow > 0) { if (--autoShow == 0) t = "AUTO SENS"; }
+            else t = "AUTO SENS";
+            if (t != autoKey->text) { autoKey->text = t; autoKey->repaint(); }
+        }
         while (hist.size() > 240) hist.pop_front();
     }
     { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
@@ -562,9 +578,9 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end desig
 
     label ("DETECT AND TUNE", { 34, 247, 300, 14 });
     dial (pSens, "Sensitivity", { 26, 270, 98, 118 }); dial (pRetrig, "Retrigger", { 126, 270, 98, 118 }); dial (pPitch, "Pitch", { 226, 270, 98, 118 });
-    dial (pDrop, "Drop", { 326, 270, 98, 118 }); dial (pAttack, "Attack", { 426, 270, 98, 118 }); dial (pLength, "Length", { 526, 270, 98, 118 }); dial (pWeight, "Weight", { 626, 270, 98, 118 });
-    dial (pLevel, "Level", { 26, 394, 98, 118 }); dial (pRoom, "Make Room", { 126, 394, 98, 118 }); dial (pMix, "Mix", { 226, 394, 98, 118 });
-    dial (pOutput, "Output", { 326, 394, 98, 118 }); dial (pCeiling, "Ceiling", { 426, 394, 98, 118 });
+    dial (pDrop, "Drop", { 326, 270, 98, 118 }); dial (pAttack, "Attack", { 426, 270, 98, 118 }); dial (pLength, "Length", { 526, 270, 98, 118 });
+    dial (pWeight, "Weight", { 26, 394, 98, 118 }); dial (pLevel, "Level", { 126, 394, 98, 118 }); dial (pRoom, "Make Room", { 226, 394, 98, 118 });
+    dial (pMix, "Mix", { 326, 394, 98, 118 }); dial (pOutput, "Output", { 426, 394, 98, 118 }); dial (pCeiling, "Ceiling", { 526, 394, 98, 118 });
 
     // what used to be page 2 (EXTRAS) is popovers on this page
     auto addScreen = [this] (int id, juce::Rectangle<int> b, std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw)
@@ -597,23 +613,30 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end desig
         (void) sc;
     }
 
-    // the right-hand column
+    // the right-hand column: two keys a row in three groups (the thump, its settings, listen and test), every key the same size
     {
-        auto* k = key ({}, { 734, 270, 108, 30 }, 9.5f, [] { return false; }, [this] { sk::slate::pickChoice (typed, pShape, cycles); }, typed.paramHelp (pShape) + " Click to choose.");
+        const int xA = 640, xB = 760, w = 112, h = 28;
+        label ("THE THUMP", { xA, 262, 232, 12 });
+        auto* k = key ({}, { xA, 276, w, h }, 9.5f, [] { return false; }, [this] { sk::slate::pickChoice (typed, pShape, cycles); }, typed.paramHelp (pShape) + " Click to choose.");
         cycles.push_back ({ k, pShape });
-        key ("...", { 846, 270, 26, 30 }, 11.0f, [] { return false; }, [this, pshp] { openPop (pshp); }, "The shapes' own dials: Pulse Width, PWM, Detune, Saw Spread, Low-End Lock.");
+        key ("SHAPE...", { xB, 276, w, h }, 10.0f, [] { return false; }, [this, pshp] { openPop (pshp); }, "The shapes' own dials: Pulse Width, PWM, Detune, Saw Spread, Low-End Lock.");
+        cycleKey (pVelocity, { xA, 310, w, h });
+        key ("WEIGHT...", { xB, 310, w, h }, 10.0f, [] { return false; }, [this, pwt] { openPop (pwt); }, "What Weight does to Pitch, Length and Drop (a graph), and Hard Hits.");
+        label ("SETTINGS", { xA, 346, 232, 12 });
+        key ("DETECTOR...", { xA, 360, w, h }, 10.0f, [] { return false; }, [this, pdet] { openPop (pdet); }, "The detector's band, Look-ahead and Pre-roll.");
+        key ("TUNING...", { xB, 360, w, h }, 10.0f, [] { return false; }, [this, ptun] { openPop (ptun); }, "Snap to Key, Fine, Root and Scale.");
+        key ("COLOUR...", { xA, 394, w, h }, 10.0f, [] { return false; }, [this, pcol] { openPop (pcol); }, "Small Speaker, Click, Air, Humanize and Seed.");
+        key ("ROUTING...", { xB, 394, w, h }, 10.0f, [] { return false; }, [this, prou] { openPop (prou); }, "Route, LFE Send, Phase Align and Listen.");
+        label ("LISTEN AND TEST", { xA, 430, 232, 12 });
+        key ("FIRE", { xA, 444, w, h }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFire); }, "Fire one typical thump now at Level, with no sound going in.");
+        key ("FIRE HARD", { xB, 444, w, h }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFireHard); }, "Fire the hardest hit: full strength, lower, dropping further and with a saturated edge (the top case of Hard Hits).");
+        autoKey = key ("AUTO SENS", { xA, 478, w, h }, 10.0f, [this] { return haveView && view.autoProgress >= 0.0f; },
+                       [this] { typed.sendCommand (haveView && view.autoProgress >= 0.0f ? thd::Dsp::cmdAutoStop : thd::Dsp::cmdAutoSens); },
+                       "Auto Sensitivity: play the sound and click. Thud listens for up to 8 s (click again to stop sooner) and sets Sensitivity so the hits clear the threshold and the sound between them does not.");
+        toggleKey (pWetOnly, "WET ONLY", { xB, 478, w, h }, 10.5f);
+        swellOff = key ("SWELL MODE: OFF", { 700, 244, 172, 16 }, 8.5f, [] { return true; }, [this] { typed.setParamFromUi (pMode, 0.0f); }, "This session was saved with Swell mode on (it is no longer on the window). Click to go back to Hit.");
+        swellOff->setVisible (false);
     }
-    cycleKey (pVelocity, { 734, 306, 138, 30 });
-    key ("WEIGHT...", { 734, 342, 138, 30 }, 10.0f, [] { return false; }, [this, pwt] { openPop (pwt); }, "What Weight does to Pitch, Length and Drop (a graph), and Hard Hits.");
-    swellOff = key ("SWELL MODE: OFF", { 734, 378, 138, 30 }, 9.0f, [] { return true; }, [this] { typed.setParamFromUi (pMode, 0.0f); }, "This session was saved with Swell mode on (it is no longer on the window). Click to go back to Hit.");
-    swellOff->setVisible (false);
-    key ("FIRE", { 540, 396, 90, 36 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFire); }, "Fire one typical thump now at Level, with no sound going in.");
-    key ("FIRE HARD", { 636, 396, 120, 36 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFireHard); }, "Fire the hardest hit: full strength, lower, dropping further and with a saturated edge (the top case of Hard Hits).");
-    toggleKey (pWetOnly, "WET ONLY", { 762, 396, 110, 36 }, 10.5f);
-    key ("DETECTOR...", { 540, 442, 130, 30 }, 10.0f, [] { return false; }, [this, pdet] { openPop (pdet); }, "The detector's band, Look-ahead and Pre-roll.");
-    key ("TUNING...", { 676, 442, 80, 30 }, 10.0f, [] { return false; }, [this, ptun] { openPop (ptun); }, "Snap to Key, Fine, Root and Scale.");
-    key ("COLOUR...", { 540, 478, 130, 30 }, 10.0f, [] { return false; }, [this, pcol] { openPop (pcol); }, "Small Speaker, Click, Air, Humanize and Seed.");
-    key ("ROUTING...", { 676, 478, 196, 30 }, 10.0f, [] { return false; }, [this, prou] { openPop (prou); }, "Route, LFE Send, Phase Align and Listen.");
     screen ({ 28, 536, 844, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawState (g, r); });
 
     //==========================================================================
