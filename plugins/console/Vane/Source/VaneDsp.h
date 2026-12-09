@@ -140,7 +140,7 @@ namespace vne
             soloMask = 0; for (int k = 0; k < 8; ++k) if (v[pSolo0 + k] > 0.5f) soloMask |= 1 << k;
             for (auto& l : lim) l.setCeiling (sk::dbToLin (v[pCeiling]));
             occAmt = v[pOcc] * 0.01; occSide = v[pOccSide]; occWidth = v[pOccWidth]; occLeak = v[pOccLeak] * 0.01;
-            flyOnP = v[pFly] > 0.5f; flyAuto = v[pFlyAuto] > 0.5f; flyTime = v[pFlyTime]; flyPosP = v[pFlyPos] * 0.01; flyAxis = v[pFlyAxis]; flyReach = v[pFlyReach]; flyDist = v[pFlyDist]; flyDopp = v[pFlyDopp] * 0.01;
+            flyOnP = v[pFly] > 0.5f; flyAuto = v[pFlyAuto] > 0.5f; flyTime = v[pFlyTime]; flyPosP = v[pFlyPos] * 0.01; flyAxis = v[pFlyAxis]; flyReach = v[pFlyReach]; flyDist = v[pFlyDist]; flyDopp = v[pFlyDopp] * 0.01; flyLoop = v[pFlyLoop] > 0.5f;
         }
         // for the offline export: the flight by hand (position 0..1 on the path, on or off)
         void setFlyPosition (double p, bool on) { extFly = on; extFlyPos = p; }
@@ -319,7 +319,7 @@ namespace vne
             }
             // the fly-by: the source's place on its path now, and what that does to angle, distance, level, dullness and delay
             {
-                if (flyRun && flyAuto) { flyT += step; if (flyT >= flyTime) { flyRun = false; flyT = flyTime; } }
+                if (flyRun && flyAuto) { flyT += step; if (flyT >= flyTime) { if (flyLoop) flyT -= flyTime; else { flyRun = false; flyT = flyTime; } } }
                 flyActive = extFly ? true : (flyOnP && (flyAuto ? flyRun : true));
                 const double pos = extFly ? extFlyPos : (flyAuto ? std::clamp (flyT / std::max (0.1, flyTime), 0.0, 1.0) : flyPosP);
                 flyPosNow = pos;
@@ -348,7 +348,7 @@ namespace vne
 
         // the wall and the fly-by
         double occAmt = 0.0, occSide = 90.0, occWidth = 140.0, occLeak = 0.15, occWt[8] {}, occS[8] {}, occA[8] {}, occLp[8] {}, occLp2[8] {}, occNowS = 0.0, occCutHz = 20000.0;
-        bool flyOnP = false, flyAuto = true, flyRun = false, flyActive = false, extFly = false, flyInit = false; double extFlyPos = 0.0;
+        bool flyOnP = false, flyLoop = false, flyAuto = true, flyRun = false, flyActive = false, extFly = false, flyInit = false; double extFlyPos = 0.0;
         double flyTime = 4.0, flyPosP = 0.0, flyAxis = 0.0, flyReach = 70.0, flyDist = 8.0, flyDopp = 1.0, flyT = 0.0, flyG = 0.0, flyLp = 0.0, flyLpA = 0.5, flyDly = 0.0, flyDlyT = 0.0, flyDlyStep = 0.0, flyPosNow = 0.0, flyAng = 0.0, flyR = 8.0, flyGn = 1.0, flyRatioNow = 1.0, flyGains[8] {};
         std::vector<double> flyBuf; int flyW = 0;
         double sr = 48000.0, cut = 1200.0, reso = 0.3, drive = 0.0, phaseAmt = 0.0, fb = 0.0, lr = 0.0, orbit = 0.0, rate = 12.0, mix = 1.0, outG = 1.0;

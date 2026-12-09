@@ -32,7 +32,7 @@ namespace vne
         pOcc, pOccSide, pOccWidth, pOccLeak,                                             // page 3: Occlusion
         pFly, pFlyAuto, pFlyTime, pFlyPos, pFlyAxis, pFlyReach, pFlyDist, pFlyDopp,      // page 3: Fly-by
         pOrbHold, pOrbAngle,                                                             // the Orbit by hand
-        pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
+        pGDist, pFlyLoop,                                                           // the game Distance; 1.17.0: the flight loops, shared by every console (SkDistance.h)
         kNumParams
     };
 
@@ -96,6 +96,7 @@ namespace vne
         sk::toggle ("orbhold",   "Orbit Hold",    false),
         sk::cont   ("orbangle",  "Orbit Angle",   -180.0f, 180.0f, 1.0f, 0.0f, 0, "deg"),
         sk::cont   ("gdist", "Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("flyloop", "Fly Loop", false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -157,6 +158,7 @@ namespace vne
 
     inline const char* help (int i)
     {
+        if (i == pFlyLoop) return "On: FIRE starts a flight that runs again and again (each pass over the Fly Time), until LOOP is turned off (the pass that is running finishes).";
         if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second. Shared with the other consoles on this track while the track link is on.";
         switch (i)
         {

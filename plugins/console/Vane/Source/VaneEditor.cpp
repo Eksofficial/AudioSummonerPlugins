@@ -684,8 +684,10 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     }
     key ("FIRE", { 376, 480, 100, 28 }, 11.0f, [] { return false; },
          [this] { typed.setParamFromUi (pFly, 1.0f); typed.setParamFromUi (pFlyAuto, 1.0f); typed.sendCommand (1); },
-         "Start the pass now: turns Fly-by and Auto on, then the source flies by over the Time.");
-    toggleKey (pFly, "FLY-BY", { 484, 480, 180, 28 }, 10.5f); toggleKey (pFlyAuto, "AUTO", { 672, 480, 200, 28 }, 10.5f);
+         "Start the pass now: the source flies by over the Time (with LOOP on, again and again).");
+    toggleKey (pFlyLoop, "LOOP", { 484, 480, 180, 28 }, 10.5f); key ("AUTO", { 672, 480, 200, 28 }, 10.5f, [this] { return typed.getParam (pFlyAuto) > 0.5f; },
+         [this] { typed.setParamFromUi (pFly, 1.0f); typed.setParamFromUi (pFlyAuto, typed.getParam (pFlyAuto) > 0.5f ? 0.0f : 1.0f); },
+         "On: FIRE starts the flight and it runs for the Time (a game fires it). Off: Position places the source on its path by hand, all the time (a game can drive that).");
     screen ({ 28, 568, 270, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpeakers (g, r); });
     screen ({ 302, 568, 270, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFlyGraph (g, r); });
     screen ({ 596, 568, 276, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });

@@ -8,7 +8,7 @@
 class VaneConsole : public sk::con::Console, public juce::FileDragAndDropTarget
 {
 public:
-    static constexpr int kH = 700;                                // taller than the kit's 624 so the room is full size on every page
+    static constexpr int kH = 716;                                // taller than the kit's 624 so the room is full size on every page
     explicit VaneConsole (VaneProcessor& p);
 
     void tick() override;
