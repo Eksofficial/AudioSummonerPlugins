@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.2.0 | Castbound | 1.16.10 |
 | Matterize | 1.10.1 | Leviathan | 1.14.0 |
 | Warband | 1.12.1 | Loot | 2.5.3 |
-| Beastiary | 1.19.0 | Lich | 3.1.0 |
+| Beastiary | 1.19.0 | Lich | 3.2.0 |
 | Siegecraft | 2.7.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
@@ -111,6 +111,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Lich 3.2.0 (2026-12-09): Beast layer, Render mode, Mouth
+- BEAST (a new spell): up to four of your own animal recordings (click a row or drop files; 10 s each) play under the voice as grains that follow its loudness (silent in the gaps), its pitch (Follow, plus a Pitch offset in semitones) and its spectral shape (Shape: a 16-band vocoder blend). Sound picks one recording or Cycle (the next loaded one at each new phrase after a pause). Loading the first sound sets Beast to 50 if it was off.
+- RENDER (a new tile): ARM INPUT (stops after a 0.35 s pause or 10 s) or LOAD A TAKE, then four takes are rendered in the background with a whole-take pitch analysis (YIN on every 2.5 ms, a Viterbi path over octave choices and voicing, short runs joined) instead of the live tracker, latency removed, the tail kept, take 1 as set and takes 2 to 4 varied; drag them out.
+- Mouth (CREATURE page, default 50): the creature's first two resonances follow your vowels (F1 and F2 measured from the voice), 0 is the old fixed shape.
+- Memory: 5 slots of 10 s (about 9.6 MB at 48 kHz), saved with the session.
+- Pit Lord and Warlord retuned so every preset stays distinct with Mouth on.
+- Tested offline on synthetic voices and a synthetic animal sound (21 checks: the Beast 25 dB under the voice and 60 dB lower in the gaps, envelope correlation 0.85, CPU 7.7%; render analysis 0 octave errors, 14 voicing switches against 20 live; takes repeat by seed). The BEAST and RENDER pages drawn on Linux; not built for Windows.
 
 ### Lich 3.1.0 (2026-12-09): the window tidied
 - Organic is a dial beside Pitch on the VOICE card (it was in the gear).

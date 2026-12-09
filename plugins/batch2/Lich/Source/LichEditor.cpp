@@ -1,4 +1,6 @@
 #include "LichEditor.h"
+#include "LichRender.h"
+#include "SkRiteSound.h"
 
 using namespace lch;
 
@@ -587,7 +589,9 @@ namespace
         { "Grave Echo",   "Echoes that darken as they repeat.",             "Echoes of the creature, darkening as they repeat." },
         { "Second Voice", "A second creature underneath.",                  "A second creature under the first, with its own pitch: the possessed double voice." },
         { "Pre-whisper",  "Your words, backwards, just before.",            "Your words whispered backwards just before you say them. Adds about 0.4 s of latency while it is on." },
-        { "Possession",   "Pitch jumps and stuttering syllables.",          "Sudden pitch jumps, octave drops and stuttering syllables, wilder the higher it is." }
+        { "Possession",   "Pitch jumps and stuttering syllables.",          "Sudden pitch jumps, octave drops and stuttering syllables, wilder the higher it is." },
+        { "Beast",        "Your animal recordings under the voice.",        "Load up to four recordings (click a row, or drop files on it). They play only while you speak, as loud as you are." },
+        { "Render",       "A take, rendered with the whole line in view.",  "" }
     };
 
     // how much of a module is on (0 to 1)
@@ -627,7 +631,9 @@ namespace
             case 10: svg ("M8 12 a12 12 0 0 1 0 16 M16 8 a18 18 0 0 1 0 24 M24 4 a24 24 0 0 1 0 32"); break;
             case 11: circle (14.0f, 14.0f, 8.0f); circle (26.0f, 26.0f, 8.0f); break;
             case 12: svg ("M34 20 H8 M16 12 L8 20 L16 28"); break;
-            default: svg ("M20 20 m0 0 a3 3 0 0 1 6 0 a8 8 0 0 1 -16 0 a13 13 0 0 1 26 0 a18 18 0 0 1 -36 0"); break;
+            case 13: svg ("M20 20 m0 0 a3 3 0 0 1 6 0 a8 8 0 0 1 -16 0 a13 13 0 0 1 26 0 a18 18 0 0 1 -36 0"); break;
+            case 14: svg ("M8 30 C10 22 14 20 20 20 C26 20 30 22 32 30 Z M9 15 L12 8 L15 15 M17 13 L20 5 L23 13 M25 15 L28 8 L31 15"); break;   // the Beast: a paw with claws
+            default: svg ("M4 20 L8 20 L10 12 L13 28 L16 16 L19 24 L21 20 L24 20 M27 14 L34 20 L27 26"); break;                               // the render: a take, out
         }
         return p;
     }
@@ -751,6 +757,7 @@ namespace
             b->onClick = std::move (fn);
             add (std::move (b), h, adv, x, w, dy);
         }
+        void custom (std::unique_ptr<juce::Component> c, int h) { add (std::move (c), h, h + 4); }
         void note (const juce::String& text)
         {
             if (text.isEmpty()) return;
@@ -806,6 +813,242 @@ namespace
         Stack stack;
     private:
         std::unique_ptr<Knob> dial, dial2;
+    };
+
+    // The Beast's four recordings (memory slots 1 to 4): click a row to load one, x to clear it, drop files on a row
+    // to fill it and the empty ones after it. The row the Beast is playing is lit.
+    class BeastSlots : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
+    {
+    public:
+        explicit BeastSlots (LichProcessor& p) : proc (p) { startTimerHz (6); }
+
+        void paint (juce::Graphics& g) override
+        {
+            const float rh = (float) getHeight() / 4.0f;
+            for (int k = 0; k < 4; ++k)
+            {
+                const auto r = juce::Rectangle<float> (0.0f, k * rh, (float) getWidth(), rh).reduced (0.0f, 1.0f);
+                const bool has = (view.beastMask >> k & 1) != 0, playing = view.beastPlaying == k + 1;
+                g.setColour (dropRow == k ? skc::brass.withAlpha (0.3f) : (playing && has ? skc::brass.withAlpha (0.16f) : skc::panel.darker (0.2f)));
+                g.fillRoundedRectangle (r, 2.5f);
+                g.setColour (playing && has ? skc::brass : (hover == k ? skc::dim : skc::border));
+                g.drawRoundedRectangle (r.reduced (0.5f), 2.5f, 1.0f);
+                g.setFont (skc::sans (10.0f, true));
+                g.setColour (has ? skc::brass : skc::dim);
+                g.drawText (juce::String (k + 1), r.withWidth (14.0f).translated (4.0f, 0.0f), juce::Justification::centredLeft, false);
+                g.setFont (skc::sans (10.0f, has));
+                g.setColour (has ? skc::text : skc::dim);
+                const juce::String nm = has ? name (k) : juce::String ("click or drop a sound");
+                g.drawFittedText (nm, r.withTrimmedLeft (18.0f).withTrimmedRight (has ? 16.0f : 4.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+                if (has)
+                {
+                    g.setColour (hover == k && hoverX ? skc::text : skc::dim);
+                    g.drawText ("x", r.withLeft (r.getRight() - 14.0f), juce::Justification::centred, false);
+                }
+            }
+        }
+        void mouseMove (const juce::MouseEvent& e) override
+        {
+            const int k = rowAt (e.y); const bool x = e.x > getWidth() - 16;
+            if (k != hover || x != hoverX) { hover = k; hoverX = x; repaint(); }
+        }
+        void mouseExit (const juce::MouseEvent&) override { hover = -1; repaint(); }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            const int k = rowAt (e.y);
+            if (k < 0) return;
+            if ((view.beastMask >> k & 1) != 0 && e.x > getWidth() - 16) { clear (k); return; }
+            chooser = std::make_unique<juce::FileChooser> ("A recording for the Beast", juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3;*.m4a");
+            chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                [this, k] (const juce::FileChooser& fc) { const auto f = fc.getResult(); if (f != juce::File()) loadFiles ({ f }, k); });
+        }
+        bool isInterestedInFileDrag (const juce::StringArray& files) override { return sk::rite::wantsAudio (files); }
+        void fileDragMove (const juce::StringArray&, int, int y) override { const int k = rowAt (y); if (k != dropRow) { dropRow = k; repaint(); } }
+        void fileDragExit (const juce::StringArray&) override { dropRow = -1; repaint(); }
+        void filesDropped (const juce::StringArray& files, int, int y) override
+        {
+            dropRow = -1;
+            std::vector<juce::File> fs;
+            for (auto& f : files) if (sk::render::isAudioFile (f)) fs.push_back (juce::File (f));
+            loadFiles (fs, juce::jmax (0, rowAt (y)));
+        }
+
+    private:
+        int rowAt (int y) const { return juce::jlimit (-1, 3, y * 4 / juce::jmax (1, getHeight())); }
+        juce::String name (int k) const
+        {
+            const auto n = proc.state->state.getProperty ("beastName" + juce::String (k + 1), "").toString();
+            return n.isNotEmpty() ? n : juce::String ("Sound ") + juce::String (k + 1);
+        }
+        // every file decoded first, then one copy of the memory (back-to-back single loads would keep only the last)
+        void loadFiles (const std::vector<juce::File>& fs, int first)
+        {
+            std::vector<sk::render::SlotLoad> loads;
+            int k = first;
+            for (auto& f : fs)
+            {
+                if (k > 3) break;
+                std::vector<float> a, m; juce::String err;
+                if (! sk::render::loadPacked (f, Dsp::kMemSeconds, a, m, err)) continue;
+                loads.push_back ({ k + 1, std::move (a), m.size() >= 4 ? (double) m[0] : 48000.0, m.size() >= 4 ? m[3] : 1.0f });
+                proc.state->state.setProperty ("beastName" + juce::String (k + 1), f.getFileNameWithoutExtension(), nullptr);
+                ++k;
+            }
+            if (! loads.empty()) sk::render::setMemorySlots (proc, loads);
+            if (proc.getParam (pBeast) < 0.5f && ! loads.empty()) proc.setParamFromUi (pBeast, 50.0f);   // a first sound: hear it
+            repaint();
+        }
+        void clear (int k)
+        {
+            sk::render::setMemorySlot (proc, k + 1, {}, proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0, 0.0f);
+            proc.state->state.setProperty ("beastName" + juce::String (k + 1), "", nullptr);
+            repaint();
+        }
+        void timerCallback() override { if (proc.copyView (view)) repaint(); }
+
+        LichProcessor& proc;
+        Dsp::View view;
+        int hover = -1, dropRow = -1;
+        bool hoverX = false;
+        std::unique_ptr<juce::FileChooser> chooser;
+    };
+
+    // RENDER: record a take (ARM INPUT) or load one, and drag out four takes rendered with the whole line in view
+    // (LichRender.h): take 1 as set, takes 2 to 4 varied. They render again in the background whenever a setting changes.
+    class RenderPane : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer
+    {
+    public:
+        explicit RenderPane (LichProcessor& p)
+            : proc (p), sound (p, Dsp::kMemSeconds),
+              set (p, "Lich", [] (const sk::rite::TakeSet<LichProcessor>::Snapshot& s, const std::atomic<bool>& cancel, sk::rite::TakeSet<LichProcessor>::Out& out)
+              {
+                  if (s.meta.size() < 5 || s.params.size() < (size_t) kNumParams) return false;
+                  std::vector<float> prm (s.params.begin(), s.params.begin() + kNumParams);
+                  const double rate = s.meta[0] > 1000.0f ? (double) s.meta[0] : s.rate;
+                  std::vector<std::vector<float>> L, R; std::vector<std::string> labels;
+                  if (! lch::render::renderTakes (prm, s.audio, s.meta, rate, s.seed, L, R, labels, &cancel)) return false;
+                  for (size_t k = 0; k < L.size(); ++k) { out.L.push_back (std::move (L[k])); out.R.push_back (std::move (R[k])); out.labels.push_back (labels[k]); }
+                  out.rate = rate;
+                  return true;
+              })
+        {
+            auto mk = [this] (const juce::String& t, std::function<void()> fn)
+            {
+                auto b = std::make_unique<sk::ui::TextButton> (t);
+                b->onClick = std::move (fn);
+                addAndMakeVisible (*b);
+                return b;
+            };
+            arm = mk ("ARM INPUT", [this] { proc.sendCommand (cmdArm); });
+            arm->setTooltip ("Arm, then say the line once on the track: it is recorded (up to 10 s, it stops after a pause) and rendered. Click again to cancel.");
+            load = mk ("LOAD A TAKE", [this] { sound.browse ([this] (const juce::String& e) { msg = e; }); });
+            load->setTooltip ("Load a recorded line from a file (up to 10 s) instead of recording it.");
+            forget = mk ("FORGET THE TAKE", [this]
+            {
+                sk::render::setMemorySlot (proc, 0, {}, proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0, 0.0f);
+                proc.state->state.setProperty ("soundName", "", nullptr);
+                sound.refresh();
+            });
+            chip.readyText = "DRAG THE TAKES";
+            chip.busyText = "RENDERING...";
+            chip.files = [this] { return set.files(); };
+            chip.busy = [this] { return set.busy(); };
+            chip.onDragged = [this] (const std::vector<juce::File>& f) { set.keep (f); };
+            chip.setTooltip ("Four takes of your line: 1 as set, 2 to 4 varied. Drag them onto a track. Right-click to save a copy.");
+            addAndMakeVisible (chip);
+            addAndMakeVisible (note);
+            startTimerHz (10);
+        }
+
+        juce::String info() const
+        {
+            if (view.recording) return "recording";
+            if (view.armed) return "armed";
+            if (! sound.hasSound()) return "no take";
+            return set.busy() ? juce::String ("rendering") : juce::String (sound.seconds(), 1) + " s";
+        }
+
+        void resized() override
+        {
+            const int cw = (getWidth() - 13) / 2;
+            arm->setBounds (0, 4, cw, 28);
+            load->setBounds (0, 38, cw, 24);
+            forget->setBounds (0, 66, cw, 24);
+            chip.setBounds (cw + 13, 4, cw, 86);
+            note.setBounds (cw + 13, 96, cw, juce::jmin (getHeight() - 96, note.heightFor (cw)));
+        }
+        void paint (juce::Graphics& g) override
+        {
+            const int cw = (getWidth() - 13) / 2;
+            auto r = juce::Rectangle<float> (0.0f, 98.0f, (float) cw, (float) getHeight() - 98.0f);
+            g.setColour (dropping ? skc::brass.withAlpha (0.25f) : skc::panel.darker (0.25f));
+            g.fillRoundedRectangle (r, 3.0f);
+            g.setColour (dropping ? skc::brass : skc::border);
+            g.drawRoundedRectangle (r.reduced (0.5f), 3.0f, 1.0f);
+            // the take's waveform, or how far the recording has got
+            const auto& w = sound.wave();
+            auto wr = r.reduced (6.0f, 18.0f).withTrimmedTop (2.0f);
+            if (sound.hasSound() && ! w.empty())
+            {
+                g.setColour (skc::brass.withAlpha (0.8f));
+                const float bw = wr.getWidth() / (float) w.size();
+                for (size_t i = 0; i < w.size(); ++i)
+                {
+                    const float h = juce::jlimit (0.5f, wr.getHeight() * 0.5f, w[i] * wr.getHeight() * 0.5f);
+                    g.fillRect (wr.getX() + i * bw, wr.getCentreY() - h, juce::jmax (1.0f, bw - 0.4f), 2.0f * h);
+                }
+            }
+            if (view.recording)
+            {
+                g.setColour (skc::brass);
+                g.fillRect (wr.withWidth (wr.getWidth() * juce::jlimit (0.0f, 1.0f, view.recProgress)).withHeight (3.0f).withY (wr.getBottom() - 3.0f));
+            }
+            g.setFont (skc::sans (10.0f, true));
+            g.setColour (sound.hasSound() ? skc::text : skc::dim);
+            const juce::String top = msg.isNotEmpty() ? msg
+                : view.recording ? juce::String ("RECORDING: say the line")
+                : view.armed ? juce::String ("ARMED: say the line on the track")
+                : sound.hasSound() ? sound.soundName() + "  " + juce::String (sound.seconds(), 1) + " s"
+                : juce::String ("no take: ARM INPUT or drop a file here");
+            g.drawFittedText (top, r.reduced (6.0f, 2.0f).withHeight (14.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+        }
+
+        bool isInterestedInFileDrag (const juce::StringArray& files) override { return sk::rite::wantsAudio (files); }
+        void fileDragEnter (const juce::StringArray&, int, int) override { dropping = true; repaint(); }
+        void fileDragExit (const juce::StringArray&) override { dropping = false; repaint(); }
+        void filesDropped (const juce::StringArray& files, int, int) override
+        {
+            dropping = false;
+            for (auto& f : files)
+                if (sk::render::isAudioFile (f)) { juce::String err; if (! sound.load (juce::File (f), err)) msg = err; else msg.clear(); break; }
+            repaint();
+        }
+
+    private:
+        void timerCallback() override
+        {
+            if (proc.copyView (view))
+            {
+                const bool changed = sound.poll (view.memVersion);
+                if (lastCaptures >= 0 && view.captures != lastCaptures) { sound.captured(); msg.clear(); }
+                lastCaptures = view.captures;
+                set.poll (changed, sound.hasSound());
+                arm->setButtonText (view.recording ? "RECORDING" : (view.armed ? "ARMED..." : "ARM INPUT"));
+            }
+            chip.repaint();
+            if (isShowing()) repaint();
+        }
+
+        LichProcessor& proc;
+        sk::rite::SoundBox<LichProcessor> sound;
+        sk::rite::TakeSet<LichProcessor> set;
+        sk::rite::DragSet chip;
+        sk::ui::Note note { "The whole line is analysed before it is rendered: steadier pitch than live, no octave slips, no latency, the tail kept, the Beast included." };
+        std::unique_ptr<sk::ui::TextButton> arm, load, forget;
+        Dsp::View view;
+        juce::String msg;
+        int lastCaptures = -1;
+        bool dropping = false;
     };
 
     // One stage of the big card: a dial and a tip on the left, the settings on the right (317 x 184 in all)
@@ -1006,8 +1249,8 @@ namespace
     void drawStageArt (juce::Graphics& g, juce::Rectangle<float> box, sk::SkProcessorBase& p, int stage)
     {
         const auto& d = kDefs[stage];
-        const bool isModule = stage >= 2;
-        const bool on = ! isModule || moduleAmount (p, stage - 2) > 0.001f;
+        const bool isModule = LichChain::isModule (stage);
+        const bool on = stage == LichChain::kBeastStage ? n01 (p, pBeast) > 0.001f : (! isModule || moduleAmount (p, stage - 2) > 0.001f);
         const juce::Rectangle<float> gb (box.getX() + 6.0f, box.getY() + 4.0f, 36.0f, 36.0f);
         g.setColour (skc::brass.withAlpha (on ? 1.0f : 0.45f));
         g.strokePath (glyphPath (stage), juce::PathStrokeType (1.5f), juce::AffineTransform::scale (gb.getWidth() / 40.0f).translated (gb.getX(), gb.getY()));
@@ -1015,6 +1258,8 @@ namespace
         juce::String value;
         if (stage == 0)      value = choiceName (p, pInput);
         else if (stage == 1) value = choiceName (p, pCreature);
+        else if (stage == LichChain::kBeastStage)  value = n01 (p, pBeast) > 0.001f ? skc::formatValue (p.info (pBeast), p.getParam (pBeast)) : juce::String ("off");
+        else if (stage == LichChain::kRenderStage) value = juce::String();
         else                 value = moduleValue (p, stage - 2);
 
         const float tx = box.getX() + 52.0f;
@@ -1036,8 +1281,11 @@ juce::Rectangle<float> LichChain::chipRect (int stage) const
 {
     constexpr float padX = 10.0f, gap = 8.0f;
     const float inner = (float) getWidth() - 2.0f * padX;
-    if (stage == 0) return { padX, 10.0f, 150.0f, 30.0f };
-    if (stage == 1) return { padX + 158.0f, 10.0f, 208.0f, 30.0f };
+    // the top row: what comes in, who it becomes, the Beast under it, the render
+    if (stage == 0) return { padX, 10.0f, 84.0f, 30.0f };
+    if (stage == 1) return { padX + 90.0f, 10.0f, 112.0f, 30.0f };
+    if (stage == kBeastStage)  return { padX + 208.0f, 10.0f, 74.0f, 30.0f };
+    if (stage == kRenderStage) return { padX + 288.0f, 10.0f, 74.0f, 30.0f };
     const int m = stage - 2;
     const float cw = (inner - 3.0f * gap) / 4.0f;
     return { padX + (float) (m % 4) * (cw + gap), 50.0f + (float) (m / 4) * 41.0f, cw, 36.0f };
@@ -1068,7 +1316,7 @@ void LichChain::setHover (int stage, bool power)
 void LichChain::mouseMove (const juce::MouseEvent& e)
 {
     const int s = stageAt (e.position);
-    setHover (s, s >= 2 && powerRect (s).contains (e.position));
+    setHover (s, isModule (s) && powerRect (s).contains (e.position));
     setMouseCursor (s >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
 }
 
@@ -1076,7 +1324,7 @@ void LichChain::mouseDown (const juce::MouseEvent& e)
 {
     const int s = stageAt (e.position);
     if (s < 0) return;
-    if (s >= 2 && powerRect (s).contains (e.position)) togglePower (s - 2);
+    if (isModule (s) && powerRect (s).contains (e.position)) togglePower (s - 2);
     else if (select) select (s);
     repaint();
 }
@@ -1140,18 +1388,23 @@ void LichChain::paint (juce::Graphics& g)
         g.strokePath (ch, juce::PathStrokeType (1.2f));
     };
 
-    // the two ends of the chain: what comes in, and who it becomes
-    for (int s = 0; s < 2; ++s)
+    // the top row: what comes in, who it becomes, the Beast under it, the render
+    for (int s : { 0, 1, (int) kBeastStage, (int) kRenderStage })
     {
         const auto r = chipRect (s);
-        frame (r, sel == s, hover == s, true);
+        const bool beastOn = n01 (proc, pBeast) > 0.001f;
+        frame (r, sel == s, hover == s, s != kBeastStage || beastOn);
         g.setColour (skc::brass);
         g.setFont (grimoire::on() ? grimoire::display (11.5f) : skc::title (9.0f));
-        g.drawText (s == 0 ? "INPUT" : "CREATURE", juce::Rectangle<float> (r.getX() + 8.0f, r.getY() + 2.0f, r.getWidth() - 16.0f, 12.0f), juce::Justification::centredLeft, false);
-        g.setColour (skc::text);
+        const char* names[] = { "INPUT", "CREATURE", "BEAST", "RENDER" };
+        g.drawText (names[s == 0 ? 0 : s == 1 ? 1 : s == kBeastStage ? 2 : 3], juce::Rectangle<float> (r.getX() + 8.0f, r.getY() + 2.0f, r.getWidth() - 16.0f, 12.0f), juce::Justification::centredLeft, false);
+        juce::String v;
+        if (s == 0) v = choiceName (proc, pInput);
+        else if (s == 1) v = choiceName (proc, pCreature) + " " + choiceName (proc, pSize);
+        else if (s == kBeastStage) v = beastOn ? skc::formatValue (proc.info (pBeast), proc.getParam (pBeast)) : juce::String ("off");
+        else v = renderInfo ? renderInfo() : juce::String();
+        g.setColour (s == kBeastStage && ! beastOn ? skc::dim : skc::text);
         g.setFont (skc::sans (11.0f, true));
-        const juce::String v = s == 0 ? choiceName (proc, pInput) + "   gate " + skc::formatValue (proc.info (pGate), proc.getParam (pGate))
-                                      : choiceName (proc, pCreature) + "   " + choiceName (proc, pSize) + ", " + choiceName (proc, pTier);
         g.drawFittedText (v, juce::Rectangle<float> (r.getX() + 8.0f, r.getY() + 14.0f, r.getWidth() - 16.0f, 14.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
     }
     chevron (chipRect (0).getRight() + 4.0f, chipRect (0).getCentreY(), true);
@@ -1213,6 +1466,14 @@ LichStageCard::LichStageCard (LichProcessor& typed)
     sk::SkProcessorBase& p = typed;
     for (int s = 0; s < kStages; ++s)
     {
+        if (s == LichChain::kRenderStage)
+        {
+            auto rp = std::make_unique<RenderPane> (typed);
+            render = rp.get();
+            addChildComponent (*rp);
+            panes.push_back (std::move (rp));
+            continue;
+        }
         auto pane = std::make_unique<Pane> (p);
         auto& L = pane->left;
         auto& R = pane->right;
@@ -1241,7 +1502,7 @@ LichStageCard::LichStageCard (LichProcessor& typed)
                 R.slider (pDistance);
                 R.stepper (pIdle, "Idle");
                 R.slider (pIdleLevel, "Idle Level");
-                R.note ("Idle breathes while you are silent.");
+                R.slider (pMouth, "Mouth");            // 3.2.0: the resonances move with your vowels
                 break;
             case 2:  dial (pGrowl);  R.stepper (pGrowlType, "Type"); L.note (tip); break;
             case 3:  dial (pSub);    R.stepper (pSubOct, "Octave");  L.note (tip); break;
@@ -1254,12 +1515,25 @@ LichStageCard::LichStageCard (LichProcessor& typed)
             case 10: dial (pEcho);   R.slider (pEchoTime, "Time"); R.slider (pEchoFb, "Repeats"); L.note (tip); break;
             case 11: dial (pSecondLevel, "Level"); R.stepper (pSecond, "Creature"); R.slider (pSecondPitch, "Pitch"); L.note (tip); break;
             case 12: dial (pPreWhisper); R.note (tip); break;
+            case LichChain::kBeastStage:
+                dial (pBeast);
+                L.custom (std::make_unique<BeastSlots> (typed), 80);
+                R.stepper (pBeastSound, "Sound");
+                R.slider (pBeastFollow, "Follow");
+                R.slider (pBeastShape, "Shape");
+                R.slider (pBeastPitch, "Pitch");
+                break;
             default: dial (pPossess); R.note (tip); break;
         }
         addChildComponent (*pane);
         panes.push_back (std::move (pane));
     }
     show (2);
+}
+
+juce::String LichStageCard::renderInfo() const
+{
+    return render != nullptr ? static_cast<RenderPane*> (render)->info() : juce::String();
 }
 
 void LichStageCard::show (int stage)
@@ -1334,6 +1608,7 @@ LichEditor::LichEditor (LichProcessor& p)
     wideCard (0, "SPELL", "pick one on the chain",
               [this] (juce::Graphics& g, juce::Rectangle<float> box) { drawStageArt (g, box, proc, stage); }, 2);
     stageCard = custom (0, std::make_unique<LichStageCard> (typed), 184);
+    if (chain != nullptr) chain->renderInfo = [this] { return stageCard != nullptr ? stageCard->renderInfo() : juce::String(); };
 
     finish();
     selectStage (stage);

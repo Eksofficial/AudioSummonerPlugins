@@ -30,10 +30,12 @@ namespace lch
         pLeveler, pPolish, pGlue, pWeight,
         // 2.0.0: how alive the creature is (appended)
         pOrganic,
+        // 3.2.0: the Beast (your own animal recordings under the voice) and vowels that move the creature's resonances (appended)
+        pBeast, pBeastSound, pBeastFollow, pBeastShape, pBeastPitch, pMouth,
         kNumParams
     };
 
-    enum Command { cmdRestore = 0 };
+    enum Command { cmdRestore = 0, cmdArm = 1 };
 
     inline constexpr int kNumCreatures = 12;
     inline const char* const kCreatures[]  = { "Ghoul", "Wraith", "Lich", "Banshee", "Revenant", "Demon",
@@ -49,6 +51,7 @@ namespace lch
     inline const char* const kEnvs[]       = { "Tomb", "Cave", "Hall", "Forest", "Open" };
     inline const char* const kIdles[]      = { "Off", "Breath", "Wheeze", "Purr", "Snore" };
     inline const char* const kInputs[]     = { "Voice", "Instrument" };
+    inline const char* const kBeastSounds[] = { "Sound 1", "Sound 2", "Sound 3", "Sound 4", "Cycle" };
     inline const char* const kGrowlTypes[] = { "Vocal Fry", "Death Growl", "Roar", "Gargle", "Hiss" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
@@ -115,6 +118,12 @@ namespace lch
         sk::cont   ("glue",     "Glue",        0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
         sk::cont   ("weight",   "Weight",      0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
         sk::cont   ("organic",  "Organic",     0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont   ("beast",    "Beast",       0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("beastsnd", "Beast Sound", kBeastSounds, 4),
+        sk::cont   ("beastfol", "Beast Follow", 0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
+        sk::cont   ("beastshp", "Beast Shape", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
+        sk::cont   ("beastpit", "Beast Pitch", -24.0f, 12.0f, 0.1f, 0.0f, 1, "st"),
+        sk::cont   ("mouth",    "Mouth",       0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
     };
 
     // 1.18: remade for mix-ready use. Creature voices as games make them: a pitch and throat shift, a chest, a little grit, a sub under
@@ -143,12 +152,12 @@ namespace lch
             mk ("Orc: Brute Chief",        { { pCreature, 7 }, { pPitch, -11 }, { pThroat, -11 }, { pRibcage, 75 }, { pRasp, 45 }, { pGrowl, 65 }, { pGrowlType, 1 }, { pSub, 25 }, { pWeight, 55 }, { pOrganic, 85 }, { pTier, 1 } }),
             mk ("Orc: Shaman Chant",       { { pCreature, 7 }, { pPitch, -2 }, { pRibcage, 80 }, { pPolish, 35 }, { pRasp, 30 }, { pGrowl, 25 }, { pGrowlType, 3 }, { pSub, 8 }, { pDead, 18 }, { pOrganic, 90 }, { pHarmony, 25 }, { pInterval, 1 }, { pEnv, 2 }, { pThroat, 7 }, { pDoubles, 35 }, { pDoubleCount, 2 } }),
             mk ("Orc: Grunt",              { { pCreature, 7 }, { pPitch, -4 }, { pThroat, -5 }, { pRibcage, 45 }, { pRasp, 70 }, { pGrowl, 20 }, { pGrowlType, 1 }, { pSub, 25 }, { pWeight, 45 } }),
-            mk ("Orc: Warlord",            { { pCreature, 7 }, { pPitch, -8 }, { pThroat, -6 }, { pRibcage, 60 }, { pRasp, 30 }, { pGrowl, 38 }, { pGrowlType, 1 }, { pSub, 32 }, { pWeight, 40 }, { pTier, 1 } }),
+            mk ("Orc: Warlord",            { { pCreature, 7 }, { pPitch, -6 }, { pThroat, -6 }, { pRibcage, 60 }, { pRasp, 30 }, { pGrowl, 38 }, { pGrowlType, 1 }, { pSub, 32 }, { pWeight, 40 }, { pTier, 1 }, { pPolish, 30 }, { pClarity, 40 } }),
             mk ("Troll: Cave Dweller",     { { pCreature, 7 }, { pPitch, -13 }, { pThroat, -11 }, { pRibcage, 70 }, { pRasp, 30 }, { pGrowl, 55 }, { pGrowlType, 3 }, { pSub, 60 }, { pWeight, 65 }, { pEnv, 1 }, { pSize, 2 } }),
             mk ("Giant: Mountain",         { { pCreature, 7 }, { pPitch, -4 }, { pThroat, -3 }, { pRibcage, 60 }, { pRasp, 8 }, { pSub, 45 }, { pWeight, 55 }, { pSize, 3 }, { pEnv, 4 }, { pEcho, 18 }, { pEchoTime, 520 }, { pEchoFb, 35 } }),
             // ---- Demons
             mk ("Demon: Lesser",           { { pCreature, 5 }, { pPitch, -2 }, { pThroat, 6 }, { pRibcage, 32 }, { pRasp, 38 }, { pGrowl, 22 }, { pGrowlType, 0 }, { pHarmony, 40 }, { pInterval, 0 }, { pWeight, 30 } }),
-            mk ("Demon: Pit Lord",         { { pCreature, 5 }, { pPitch, -9 }, { pThroat, -3 }, { pRibcage, 70 }, { pRasp, 38 }, { pGrowl, 35 }, { pGrowlType, 2 }, { pSub, 30 }, { pWeight, 40 }, { pSecond, 6 }, { pSecondPitch, -12 }, { pSecondLevel, 55 }, { pDead, 20 }, { pOrganic, 85 } }),
+            mk ("Demon: Pit Lord",         { { pCreature, 5 }, { pPitch, -9 }, { pThroat, -3 }, { pHex, 25 }, { pHexFreq, 70 }, { pRibcage, 70 }, { pRasp, 38 }, { pGrowl, 35 }, { pGrowlType, 2 }, { pSub, 30 }, { pWeight, 40 }, { pSecond, 11 }, { pSecondPitch, -12 }, { pSecondLevel, 55 }, { pDead, 20 }, { pOrganic, 85 } }),
             mk ("Demon: Archdemon",        { { pCreature, 5 }, { pPitch, -4 }, { pThroat, 0 }, { pRibcage, 65 }, { pRasp, 30 }, { pGrowl, 30 }, { pGrowlType, 1 }, { pSub, 35 }, { pWeight, 50 }, { pSize, 3 }, { pTier, 2 }, { pDead, 25 }, { pEnv, 1 } }),
             mk ("Demon: Whispering Tempter", { { pCreature, 5 }, { pPitch, -3 }, { pThroat, -1 }, { pRibcage, 40 }, { pRasp, 5 }, { pDead, 40 }, { pMix, 85 }, { pEcho, 20 }, { pEchoTime, 450 }, { pEchoFb, 40 } }),
             mk ("Demon: Possessed Host",   { { pCreature, 5 }, { pPitch, 2 }, { pThroat, 1 }, { pRibcage, 30 }, { pRasp, 15 }, { pSecond, 6 }, { pSecondPitch, -12 }, { pSecondLevel, 55 }, { pPossess, 40 } }),
@@ -242,6 +251,12 @@ namespace lch
             case pLeveler: return "Rides your level before the creature hears it, so a quiet take and a loud one give the same creature (it also keeps the growl and the chest steady). Slow, so words keep their shape. 0 is off.";
             case pPolish: return "Clean-up: closes the gaps so room noise and breaths do not become monsters (it learns how noisy your room is), takes the hiss and fizz off the airy layers (Spirit, whispers, Hiss, Idle), softens Rot's bit crushing and the top of the wet voice. 0 is the old, noisier sound.";
             case pGlue: return "Glue compression on the creature, after the layers: pulls the loud syllables toward the quiet ones so the voice sits steady in a mix. 0 is off.";
+            case pBeast: return "Your own animal recordings under the voice (load up to four on the BEAST stage: pigs, lions, seals, walrus, your own snarls). They play only while you speak, as loud as you are, bend with your pitch and take on the shape of your words.";
+            case pBeastSound: return "Which loaded recording the Beast plays. Cycle takes the next one at every new phrase.";
+            case pBeastFollow: return "How far the Beast bends with the rises and falls of your pitch (0: it keeps its own pitch).";
+            case pBeastShape: return "How much the Beast takes on the shape of your words (0: the raw animal, following only your loudness; 100: it says your vowels).";
+            case pBeastPitch: return "Moves the Beast's recordings up or down.";
+            case pMouth: return "The creature's resonances move with your vowels (ah, ee, oo), the way a real mouth moves, instead of staying fixed. 0 is the old, fixed tone.";
             case pOrganic: return "How alive the creature is. Every re-spoken pulse gets the small unevenness a real throat has (a fraction of a percent in its timing, a few percent in its level), the pitch wanders a little, and the sub is made mostly of your own voice dropped an octave instead of a clean sine. 0 is the old, steadier sound; 100 is rough and living.";
             case pWeight: return "Bass weight: a little body low down and harmonics on the bass, so the low voice is heard on small speakers too (it follows your level). 0 is off.";
             case pSlam: return "One control for intensity: it raises Squash, Punch and Crunch together and pushes the sound into the ceiling, so the creature hits like a wall. 0 is off. The ceiling still holds the top.";

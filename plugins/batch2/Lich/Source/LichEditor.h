@@ -61,7 +61,10 @@ class LichChain : public juce::Component, private juce::Timer
 public:
     LichChain (sk::SkProcessorBase& p, std::function<void (int)> onSelect) : proc (p), select (std::move (onSelect)) { startTimerHz (8); }
 
-    static constexpr int kStages = 14;   // 0 = input, 1 = creature, 2 to 13 = the twelve modules
+    static constexpr int kStages = 16;   // 0 = input, 1 = creature, 2 to 13 = the twelve modules, 14 = the Beast, 15 = the render
+    static constexpr int kBeastStage = 14, kRenderStage = 15;
+    static bool isModule (int s) { return s >= 2 && s < kBeastStage; }
+    std::function<juce::String()> renderInfo;   // the RENDER chip's line (the editor knows the take)
 
     void setSelected (int s) { if (s != sel) { sel = s; repaint(); } }
     void paint (juce::Graphics& g) override;
@@ -93,9 +96,11 @@ public:
     explicit LichStageCard (LichProcessor& p);
     void show (int stage);
     void resized() override;
+    juce::String renderInfo() const;   // the take, for the RENDER chip
 
 private:
     std::vector<std::unique_ptr<juce::Component>> panes;
+    juce::Component* render = nullptr;
 };
 
 //==============================================================================

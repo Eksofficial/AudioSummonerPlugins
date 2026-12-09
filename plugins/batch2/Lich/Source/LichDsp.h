@@ -40,6 +40,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "SkSlam.h"
+#include "SkCapture.h"
 #include "LichParams.h"
 #include <array>
 #include <cmath>
@@ -431,6 +432,149 @@ namespace lch
     };
 
     //==========================================================================
+    // The Beast (3.2.0): your own animal recordings (memory slots 1 to 4) played as grains under the voice.
+    // It sounds only while you do, as loud as you are; its grains are resampled to bend with your pitch, and a
+    // 16-band vocoder gives it the shape of your words (Shape). The same 16 bands on the voice give the vowel
+    // (F1, F2) that moves the creature's resonances (Mouth).
+    struct Beast
+    {
+        static constexpr int NB = 16;
+
+        void prepare (double sampleRate)
+        {
+            sr = sampleRate;
+            const double lr = std::log (7000.0 / 110.0) / (NB - 1);
+            for (int k = 0; k < NB; ++k)
+            {
+                hz[(size_t) k] = 110.0 * std::exp (lr * k);
+                bpV[(size_t) k].bandpass (sr, hz[(size_t) k], 3.0);
+                bpB[(size_t) k].bandpass (sr, hz[(size_t) k], 3.0);
+                bpS[(size_t) k].bandpass (sr, hz[(size_t) k], 3.0);
+                envV[(size_t) k].set (sr, 0.006, 0.05);
+                envB[(size_t) k].set (sr, 0.006, 0.05);
+            }
+            vEnv.set (sr, 0.005, 0.07);
+            rawEnv.set (sr, 0.008, 0.09);
+            mixEnv.set (sr, 0.006, 0.07);
+            glen = (int) (0.08 * sr);
+            reset();
+        }
+        void reset()
+        {
+            for (auto* a : { &bpV, &bpB, &bpS }) for (auto& b : *a) b.reset();
+            for (auto& e : envV) e.v = 0.0;
+            for (auto& e : envB) e.v = 0.0;
+            vEnv.v = rawEnv.v = mixEnv.v = 0.0;
+            for (auto& g : gr) g.on = false;
+            head = 0.0; nextGrain = 0; quietN = 1 << 30; f1 = 500.0; f2 = 1500.0;
+        }
+
+        // the voice's bands (call every sample while the Beast or Mouth is on); x = the voice, aligned with the creature
+        inline double listen (double x)
+        {
+            for (int k = 0; k < NB; ++k) envV[(size_t) k].process (bpV[(size_t) k].process (x));
+            return vEnv.process (x);
+        }
+
+        // the vowel from the voice's bands: F1 = the strongest band from 250 Hz to 1 kHz (after a +6 dB / octave lift: the voice's
+        // source falls off), F2 the strongest above it up to 2.8 kHz; each placed between bands by a parabola on the log levels
+        void vowel()
+        {
+            auto peakIn = [this] (double lo, double hi, double lift, double& out)
+            {
+                int bi = -1; double bv = -1.0e9;
+                std::array<double, NB> lv {};
+                for (int k = 0; k < NB; ++k) lv[(size_t) k] = std::log (envV[(size_t) k].v * std::pow (hz[(size_t) k] / 1000.0, lift) + 1.0e-9);
+                for (int k = 0; k < NB; ++k) if (hz[(size_t) k] >= lo && hz[(size_t) k] <= hi && lv[(size_t) k] > bv) { bv = lv[(size_t) k]; bi = k; }
+                if (bi < 0 || envV[(size_t) bi].v < 1.0e-6) return;
+                double off = 0.0;
+                if (bi > 0 && bi < NB - 1)
+                {
+                    const double a = lv[(size_t) (bi - 1)], b = lv[(size_t) bi], c = lv[(size_t) (bi + 1)], den = a - 2.0 * b + c;
+                    if (den < -1.0e-9) off = sk::clampd (0.5 * (a - c) / den, -0.5, 0.5);
+                }
+                const double lr = std::log (hz[1] / hz[0]);
+                out += (hz[(size_t) bi] * std::exp (off * lr) - out) * 0.25;
+            };
+            peakIn (250.0, 1000.0, 1.0, f1);
+            peakIn (std::max (950.0, 1.5 * f1), 2800.0, 1.5, f2);   // F2 above F1 (+9 dB / octave: the voice falls off fast up there)
+        }
+
+        // src: the recording (len samples); ratio: the grains' resampling (pitch); shape 0..1. Returns the Beast's sample.
+        // onset: a new phrase begins (the recording starts again from its attack).
+        inline double process (const float* src, int len, double ratio, double shape, bool onset, sk::Rng& rng)
+        {
+            if (src == nullptr || len < glen * 3) return 0.0;
+            if (onset) { head = 0.0; for (auto& g : gr) g.on = false; nextGrain = 0; }
+            // a grain every half grain length, round the play head (a little jitter, so it never sounds looped)
+            if (--nextGrain <= 0)
+            {
+                nextGrain = glen / 2;
+                for (auto& g : gr)
+                    if (! g.on)
+                    {
+                        const double span = glen * ratio + 4.0;
+                        double st = head + (head > 0.0 ? rng.bip() * 0.012 * sr : 0.0);
+                        st = std::max (0.0, std::min ((double) len - span - 2.0, st));
+                        g.pos = st; g.k = 0; g.step = ratio; g.on = true;
+                        break;
+                    }
+            }
+            head += 1.0;
+            const double loopStart = 0.15 * len, loopEnd = (double) len - glen * ratio - 8.0;
+            if (head > loopEnd) head = loopStart + rng.uni() * 0.1 * len;
+
+            double y = 0.0;
+            for (auto& g : gr)
+            {
+                if (! g.on) continue;
+                if (g.k >= glen) { g.on = false; continue; }
+                const double w = sk::hann01 ((double) g.k / glen);
+                y += read4 (src, len, g.pos) * w;
+                g.pos += g.step; ++g.k;
+            }
+            // its own loudness taken out, so it follows yours (at most x 12)
+            const double re = rawEnv.process (y);
+            y *= std::min (12.0, 1.0 / (re + 1.0e-4));
+            // the vocoder: each band of the Beast scaled to the voice's band
+            double voc = 0.0;
+            if (shape > 0.001)
+                for (int k = 0; k < NB; ++k)
+                {
+                    const double b = bpB[(size_t) k].process (y);
+                    const double eb = envB[(size_t) k].process (b);
+                    const double gk = std::min (8.0, (envV[(size_t) k].v + 1.0e-6) / (eb + 1.0e-4));
+                    voc += bpS[(size_t) k].process (b * gk);
+                }
+            const double z = y * (1.0 - shape) + voc * shape * 2.2;
+            const double me = mixEnv.process (z);
+            return z * std::min (10.0, vEnv.v / (me + 1.0e-4));
+        }
+
+        double f1 = 500.0, f2 = 1500.0;
+        int quietN = 1 << 30;
+
+    private:
+        static inline double read4 (const float* s, int len, double p)
+        {
+            const int i = (int) p;
+            const double t = p - i;
+            auto at = [&] (int j) { return (double) s[std::max (0, std::min (len - 1, j))]; };
+            const double ym = at (i - 1), y0 = at (i), y1 = at (i + 1), y2 = at (i + 2);
+            const double c1 = 0.5 * (y1 - ym), c2 = ym - 2.5 * y0 + 2.0 * y1 - 0.5 * y2, c3 = 0.5 * (y2 - ym) + 1.5 * (y0 - y1);
+            return ((c3 * t + c2) * t + c1) * t + y0;
+        }
+        struct Grain { double pos = 0, step = 1; int k = 0; bool on = false; };
+        double sr = 48000.0, head = 0.0;
+        int glen = 3840, nextGrain = 0;
+        std::array<Grain, 4> gr {};
+        std::array<double, NB> hz {};
+        std::array<sk::Biquad, NB> bpV, bpB, bpS;
+        std::array<sk::Env, NB> envV, envB;
+        sk::Env vEnv, rawEnv, mixEnv;
+    };
+
+    //==========================================================================
     class Dsp
     {
     public:
@@ -447,7 +591,15 @@ namespace lch
             bool voiced = false, gated = false;
             std::array<float, NDEAD> deadLevel {};
             int dropouts = 0;
+            // 3.2.0: the take (slot 0, for renders) and the Beast's recordings (slots 1 to 4)
+            int memVersion = 0, captures = 0, beastMask = 0, beastPlaying = -1;
+            bool armed = false, recording = false;
+            float recProgress = 0, beast = 0, mouthF1 = 500, mouthF2 = 1500;
         };
+
+        // memory: slot 0 = the take you render, slots 1 to 4 = the Beast's recordings (10 s each, saved with the session)
+        static constexpr int SLOTS = 5;
+        static constexpr double kMemSeconds = 10.0;
 
         //======================================================================
         void prepare (double sampleRate)
@@ -520,7 +672,61 @@ namespace lch
             bank.prepare (sr);
             hissW.prepare (sr);
             preW.prepare (sr);
+            beast.prepare (sr);
+            cap = (int) (kMemSeconds * sr);
+            mAudio.assign ((size_t) SLOTS * (size_t) cap, 0.0f);
+            mMeta.assign ((size_t) SLOTS * 3, 0.0f);
+            capture.prepare (sr, kMemSeconds);
             reset();
+        }
+
+        // ---- memory (the kit's hasMemory contract) ----
+        int memSlots() const { return SLOTS; }
+        int memSlotCap() const { return cap; }
+        std::vector<float>& memAudio() { return mAudio; }
+        std::vector<float>& memMeta() { return mMeta; }
+        void setCaptureAllowed (bool b) { captureAllowed = b; }
+        void memorySwapped()
+        {
+            if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
+            {
+                mAudio.assign ((size_t) SLOTS * (size_t) cap, 0.0f);
+                mMeta.assign ((size_t) SLOTS * 3, 0.0f);
+            }
+            ++memVersion;
+        }
+        // for renders: the processor's packed memory (audio = slots one after another; meta = [rate, slots, (length, peak, flag) each]),
+        // at the rate it was packed at (the caller renders at that rate)
+        void loadPacked (const std::vector<float>& audio, const std::vector<float>& meta)
+        {
+            std::fill (mAudio.begin(), mAudio.end(), 0.0f);
+            std::fill (mMeta.begin(), mMeta.end(), 0.0f);
+            if (meta.size() < 2) return;
+            const int inSlots = std::min ((int) meta[1], (int) (meta.size() - 2) / 3);
+            size_t off = 0;
+            for (int sl = 0; sl < inSlots; ++sl)
+            {
+                const int len = (int) meta[(size_t) (2 + sl * 3)];
+                if (sl < SLOTS && len > 0 && off + (size_t) len <= audio.size())
+                {
+                    const int n = std::min (cap, len);
+                    std::copy (audio.begin() + (long) off, audio.begin() + (long) off + n, mAudio.begin() + (long) sl * cap);
+                    mMeta[(size_t) (sl * 3)] = (float) n;
+                    mMeta[(size_t) (sl * 3 + 1)] = meta[(size_t) (3 + sl * 3)];
+                    mMeta[(size_t) (sl * 3 + 2)] = meta[(size_t) (4 + sl * 3)];
+                }
+                off += (size_t) std::max (0, len);
+            }
+            ++memVersion;
+        }
+        int slotLength (int sl) const { return (int) mMeta.size() >= SLOTS * 3 ? (int) mMeta[(size_t) (sl * 3)] : 0; }
+        const float* slotData (int sl) const { return mAudio.empty() ? nullptr : mAudio.data() + (size_t) sl * (size_t) cap; }
+
+        // Renders: a pitch track worked out over the whole take (LichRender.h) replaces the live tracker.
+        // f0 and voiced hold one value per 'hop' samples of the input; nullptr goes back to the live tracker.
+        void setPitchTrack (const std::vector<float>* f0s, const std::vector<unsigned char>* vs, int hopSamples)
+        {
+            trackF0 = f0s; trackV = vs; trackHop = std::max (1, hopSamples);
         }
 
         void reset()
@@ -558,6 +764,8 @@ namespace lch
             roarTgt = roarAmS = gargleS = 0.5; spMod = 0.0;
             echoLp.s = echoHp.s = 0.0;
             tracker.reset(); bank.reset(); hissW.reset(); preW.reset();
+            beast.reset(); capture.reset(); beastRatio = 1.0; beastLf = 0.0; beastLfSet = false; beastCur = 1; beastOut = 0.0;
+            mouthR1 = mouthR2 = 1.0; liveN = 0;
             dropT = 0; dropGain = 1.0; dropTgt = 1.0; holdN = 0;
             gateG = 1.0; dsG = 1.0; silentN = 0; pwK = -1; pwWait = 0;
             inPow = wetPow = 0.0; makeup = 1.0; mkTime = 0.0;
@@ -579,7 +787,7 @@ namespace lch
 
         void regenerate (unsigned int newSeed) { rng.seed (newSeed); }
 
-        void command (int c) { if (c == cmdRestore) rotRamp = 0.0; }
+        void command (int c) { if (c == cmdRestore) rotRamp = 0.0; if (c == cmdArm) capture.toggle(); }
 
         //======================================================================
         void setParams (const float* v)
@@ -648,6 +856,10 @@ namespace lch
             pwOn     = preWhisper > 0.005;
             possess  = v[pPossess] / 100.0;
             levelerAmt = v[pLeveler] / 100.0; polish = v[pPolish] / 100.0; glueAmt = v[pGlue] / 100.0; tWeight = v[pWeight] / 100.0;
+            beastAmt = v[pBeast] / 100.0;
+            beastSel = std::max (0, std::min (4, (int) std::lround (v[pBeastSound])));
+            beastFollow = v[pBeastFollow] / 100.0; beastShape = v[pBeastShape] / 100.0; beastPitch = v[pBeastPitch];
+            mouthAmt = v[pMouth] / 100.0;
             tracking = v[pTracking] > 0.5f;
             inputVoice = v[pInput] < 0.5f && tracking;   // Voice mode re-speaks pulses at the tracked pitch; without tracking: plain grains
             if (tracking != trackingPrev) { trackingPrev = tracking; tracker.reset(); voicedS = 0.0; voicedNow = false; voicedHold = 0; }
@@ -682,6 +894,9 @@ namespace lch
         {
             // ---- clean input: gate (on everything), de-ess (on what becomes the creature) ----
             const double raw = 0.5 * (inL + inR);
+            ++liveN;
+            if ((capture.armed || capture.recording) && (int) mMeta.size() >= 3
+                && capture.process (raw, captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;   // ARM INPUT: the take, slot 0
             if (gateOn)
             {
                 const double gl = gateEnv.process (raw);
@@ -721,8 +936,8 @@ namespace lch
             else        { dL = dryRingL.readInt (pwD + latD); dR = dryRingR.readInt (pwD + latD); }
 
             inRing.push (x);
-            if (tracking) tracker.push (x);
-            marks.push (x, voicedNow, tracker.f0);
+            if (tracking && trackF0 == nullptr) tracker.push (x);
+            marks.push (x, voicedNow, trackF0 != nullptr ? trackF0At() : tracker.f0);
             const double lvl = env.process (x);
             {   // (with Pre-Whisper the creature runs 0.4 s late: what it is matched to is delayed the same)
                 const double k = kwIn.process (pwOn ? rawRing.readInt (pwD) : xRaw);
@@ -742,6 +957,25 @@ namespace lch
             }
             if (idleG > 0.0) v += idleSample();
             if (harmAmt > 0.001) v += run (vHarm) * harmAmt * 0.8; else vHarm.sleep();
+            // ---- the Beast: your animal recordings, following the voice (aligned with it: the input latD ago) ----
+            if (beastAmt > 0.001 || mouthAmt > 0.001)
+            {
+                const double xd = inRing.readInt (latD);
+                const double ve = beast.listen (xd);
+                beastOut = 0.0;
+                if (beastAmt > 0.001)
+                {
+                    bool onset = false;
+                    if (ve < 0.004) ++beast.quietN;
+                    else { onset = beast.quietN > (int) (0.15 * sr); beast.quietN = 0; }
+                    if (onset && beastSel == 4)   // Cycle: the next recording that is there
+                        for (int t = 0; t < 4; ++t) { beastCur = beastCur % 4 + 1; if (slotLength (beastCur) > 0) break; }
+                    const int sl = beastSel == 4 ? beastCur : beastSel + 1;
+                    const int len = slotLength (sl);
+                    if (len > 0) beastOut = beast.process (slotData (sl), len, beastRatio, beastShape, onset, rng) * beastAmt * 1.1;
+                    v += beastOut;
+                }
+            }
             if (c.mouths > 0.0)
                 for (int i = 0; i < 2; ++i) v += run (vMouth[(size_t) i]) * c.mouths * 0.38;
             else for (auto& m : vMouth) m.sleep();
@@ -1010,7 +1244,7 @@ namespace lch
             vw.creature = creature;
             vw.growl = (float) growl;
             vw.growlType = growlType;
-            vw.f0 = tracker.voiced ? (float) tracker.f0 : 0.0f;
+            vw.f0 = tracker.voiced ? (float) tracker.f0 : 0.0f;   // (a render's track is not shown)
             vw.voiced = tracker.voiced;
             vw.gated = gateOn && gateG < 0.1;
             vw.possessed = (float) possFlash;
@@ -1019,6 +1253,13 @@ namespace lch
             vw.second = (float) std::min (1.0, secLvlNow * 6.0);
             for (int i = 0; i < NDEAD; ++i) vw.deadLevel[(size_t) i] = (float) std::min (1.0, deadLvl[(size_t) i] * 8.0);
             vw.dropouts = dropCount;
+            vw.memVersion = memVersion; vw.captures = capture.captures; vw.armed = capture.armed; vw.recording = capture.recording;
+            vw.recProgress = (float) capture.progress();
+            vw.beastMask = 0;
+            for (int sl = 1; sl < SLOTS; ++sl) if (slotLength (sl) > 0) vw.beastMask |= 1 << (sl - 1);
+            vw.beastPlaying = beastAmt > 0.001 ? (beastSel == 4 ? beastCur : beastSel + 1) : -1;
+            vw.beast = (float) std::min (1.0, std::abs (beastOut) * 4.0);
+            vw.mouthF1 = (float) beast.f1; vw.mouthF2 = (float) beast.f2;
             vw.bark = (float) std::min (1.0, std::abs (gP) / 500.0 + std::abs (gT) / 5.0);
             vw.barkKind = gestOn ? bark : 0;
             vw.idle = (float) (idleG * std::min (1.0, idleEnv + 0.2));
@@ -1143,7 +1384,11 @@ namespace lch
             const double k = std::pow (2.0, throatS / 12.0);
             const double wob = 1.0 + 0.05 * (growlNow - 0.5);
             for (int i = 0; i < 3; ++i)   // the resonances open up as you get louder
-                formant[(size_t) i].peaking (sr, std::min (0.45 * sr, tn.f[i] * k * wob), 1.6 + 0.4 * i, std::min (9.0, tn.g[i] * 0.6) * (0.5 + 0.5 * dynS));
+            {
+                // Mouth (3.2.0): the first resonance follows your F1, the others your F2 (the third half as far)
+                const double mm[3] = { std::pow (mouthR1, mouthAmt), std::pow (mouthR2, mouthAmt), std::pow (mouthR2, 0.5 * mouthAmt) };
+                formant[(size_t) i].peaking (sr, std::min (0.45 * sr, tn.f[i] * k * wob * mm[i]), 1.6 + 0.4 * i, std::min (9.0, tn.g[i] * 0.6) * (0.5 + 0.5 * dynS));
+            }
             tiltLo.lowShelf (sr, 250.0, -throatS * 0.35 + tn.tilt * -0.9);
             tiltHi.highShelf (sr, 3200.0, throatS * 0.4 + tn.tilt * 1.4);
             hp.highpass (sr, tn.hp, 0.7);
@@ -1166,8 +1411,25 @@ namespace lch
             if (c.monoHz > 0.0) combD = std::min (0.025 * sr, sr / (c.monoHz * std::pow (2.0, pitchS / 12.0)));
 
             // ---- pitch: your voice is tracked, every voice follows (Construct: a dead monotone) ----
-            const double f0 = tracker.f0;
-            const bool trkVoiced = tracking && tracker.voiced;   // Off: never voiced, f0 stays at its fixed 120 Hz and nothing reads it
+            const double f0 = trackF0 != nullptr ? trackF0At() : tracker.f0;
+            const bool trkVoiced = tracking && (trackF0 != nullptr ? trackVoicedAt() : tracker.voiced);
+            // the Beast bends with your pitch around its own long average; Mouth reads the vowel while you are voiced
+            if (trkVoiced)
+            {
+                const double l2 = std::log2 (std::max (40.0, f0));
+                if (! beastLfSet) { beastLf = l2; beastLfSet = true; }
+                beastLf += (l2 - beastLf) * 0.002;
+                const double tgt = std::pow (2.0, sk::clampd ((l2 - beastLf) * beastFollow, -1.0, 1.0) + beastPitch / 12.0);
+                beastRatio += (tgt - beastRatio) * 0.2;
+                if (beastAmt > 0.001 || mouthAmt > 0.001)
+                {
+                    beast.vowel();
+                    mouthR1 += (sk::clampd (beast.f1 / 520.0, 0.6, 1.6) - mouthR1) * 0.12;
+                    mouthR2 += (sk::clampd (beast.f2 / 1450.0, 0.65, 1.6) - mouthR2) * 0.12;
+                }
+            }
+            else beastRatio += (std::pow (2.0, beastPitch / 12.0) - beastRatio) * 0.02;
+            if (mouthAmt <= 0.001) { mouthR1 = mouthR2 = 1.0; }   // Off: never voiced, f0 stays at its fixed 120 Hz and nothing reads it
             voicedS += ((trkVoiced ? 1.0 : 0.0) - voicedS) * (trkVoiced ? 0.25 : 0.08);
             // 3.0.0: on above 0.6, off below 0.35, and each state held at least 30 ms (no flicker at syllable edges)
             if (voicedHold > 0) voicedHold -= kCtl;
@@ -1717,6 +1979,29 @@ namespace lch
 
         sk::Ring inRing, voiceRing;
         PulseMarks marks;
+        Beast beast;
+        sk::Capture capture;
+        std::vector<float> mAudio, mMeta;
+        int cap = 480000, memVersion = 0, beastSel = 4, beastCur = 1, trackHop = 1;
+        long long liveN = 0;
+        bool captureAllowed = true, beastLfSet = false;
+        double beastAmt = 0, beastFollow = 0.7, beastShape = 0.6, beastPitch = 0, mouthAmt = 0.5;
+        double beastRatio = 1.0, beastLf = 0.0, beastOut = 0.0, mouthR1 = 1.0, mouthR2 = 1.0;
+        const std::vector<float>* trackF0 = nullptr;
+        const std::vector<unsigned char>* trackV = nullptr;
+        // the render's pitch track at the live input sample
+        double trackF0At() const
+        {
+            if (trackF0 == nullptr || trackF0->empty()) return 120.0;
+            const size_t i = (size_t) std::min ((long long) trackF0->size() - 1, std::max (0LL, (liveN - 1) / trackHop));
+            return std::max (40.0, (double) (*trackF0)[i]);
+        }
+        bool trackVoicedAt() const
+        {
+            if (trackV == nullptr || trackV->empty()) return false;
+            const size_t i = (size_t) std::min ((long long) trackV->size() - 1, std::max (0LL, (liveN - 1) / trackHop));
+            return (*trackV)[i] != 0;
+        }
         PsolaVoice vMain, vHarm, vSub2, vSec, vSubR, vGrowl, vSpirit;
         std::array<PsolaVoice, 2> vMouth;
         std::array<PsolaVoice, NDEAD> vDead;
