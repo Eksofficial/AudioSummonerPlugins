@@ -1,6 +1,7 @@
 #include "PrismEditor.h"
 #include <algorithm>
 #include "SkPresetMenu.h"
+#include "SkSkinPref.h"
 #include <cmath>
 
 using namespace prm;
@@ -262,7 +263,7 @@ namespace
 PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
 {
     using namespace pcon;
-    applySkin (typed.state->state.getProperty ("darkSkin", false));
+    applySkin (sk::skinpref::pick ((bool) typed.state->state.getProperty ("darkSkin", false) ? 1 : 0) >= 1);
     skc::applyStyle();
     lnf.refresh();
     setLookAndFeel (&lnf);
@@ -318,12 +319,12 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     skinKey.font = 9.5f;
     skinKey.isOn = [] { return darkSkin; };
     skinKey.text = darkSkin ? "LIGHT" : "DARK";
-    skinKey.setTooltip ("Switch between the cream console and the dark one. Remembered with the session.");
+    skinKey.setTooltip ("Switch between the cream console and the dark one. Every console window on this computer opens in it.");
     skinKey.onClick = [this]
     {
         applySkin (! darkSkin);
         sk::slate::haunt().open(); panelCache = {};
-        typed.state->state.setProperty ("darkSkin", darkSkin, nullptr);
+        typed.state->state.setProperty ("darkSkin", darkSkin, nullptr); sk::skinpref::save (darkSkin ? 1 : 0);
         skinKey.text = darkSkin ? "LIGHT" : "DARK";
         repaint();
     };

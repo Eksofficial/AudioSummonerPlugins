@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.17.0 |
+| | | Temper | 2.18.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,16 +88,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.2 |
-| | | Prism | 2.17.0 |
-| | | Vane | 1.13.0 |
-| | | Chantry | 1.16.0 |
-| | | Reckoner | 1.15.0 |
-| | | Nimbus | 1.10.0 |
-| | | Anvil | 1.6.0 |
-| | | Warden | 1.1.0 |
-| | | Fray | 1.5.0 |
-| | | Vault | 1.5.0 |
-| | | Thud | 1.1.0 |
+| | | Prism | 2.18.0 |
+| | | Vane | 1.14.0 |
+| | | Chantry | 1.17.0 |
+| | | Reckoner | 1.16.0 |
+| | | Nimbus | 1.11.0 |
+| | | Anvil | 1.7.0 |
+| | | Warden | 1.2.0 |
+| | | Fray | 1.6.0 |
+| | | Vault | 1.6.0 |
+| | | Thud | 1.2.0 |
 | | | Throng | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
@@ -111,6 +111,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Skin per user and the old presets reworked: Anvil 1.7.0, Chantry 1.17.0, Nimbus 1.11.0, Prism 2.18.0, Reckoner 1.16.0, Vane 1.14.0, Fray 1.6.0, Temper 2.18.0, Thud 1.2.0, Vault 1.6.0, Warden 1.2.0
+- The light / dark / hardware look is kept for the user (`SkSkinPref.h`, one file in the user's AudioSummoner folder shared by all 11 console windows). A session saved before keeps its own look until the skin key is pressed once; from then on every console opens in that look. Not run in a DAW.
+- About 270 old presets now set page 2 controls that fit them (Bias / Follow in Fray, saturator types and Hit Sat in Anvil, loop filters, glide and per-band decay in Chantry, LFOs, walk, rhythm and follower in Nimbus, wobble shape, humanize, swing and echo path in Prism, detector and dynamic node speeds in Reckoner, path, phase spread, smoothing and front / back resonance in Vane, mask quality in Temper, filters and mod rate in Vault, de-esser attack and gate sidechain in Warden), and the game presets set the GAME page: Fray's Health and Hit dials, Vault's B room (Morph stays 0, so the preset sounds as before until the morph moves), Temper's layer starts (Intensity stays 100, so nothing changes until it is lowered), Nimbus's charge and stability, Chantry's Crowd and Menace, Prism's Magic Trail and room size, Vane's Occlusion, Anvil's Intensity. Presets that touch page 2 went from about 200 of 475 to 418.
+- Fray Damage Flash Output -6 dB, Temper Flesh Thud Output -4 dB (both peaked above +3 dB on the offline hit).
+- Every preset rendered offline on a synthetic hit: no NaN, none above +3 dB, CPU under 10 %. Every new value is a first guess; not heard.
 
 ### Grouped preset menus and a preset audit: Anvil 1.6.0, Chantry 1.16.0, Nimbus 1.10.0, Prism 2.17.0, Reckoner 1.15.0, Vane 1.13.0, Fray 1.5.0, Temper 2.17.0, Thud 1.1.0, Vault 1.5.0, Warden 1.1.0
 - Preset menu in three columns, MUSIC, POST AND MIX and GAME AND DESIGN, then YOUR PRESETS (`SkPresetMenu.h`; opt-in: a plugin lists one letter per factory preset in `presetGroups()`, a plugin without it keeps the flat menu). Prism and Temper use it through their own consoles. The menu is a system window and has not been seen.

@@ -1,6 +1,7 @@
 #include "TemperEditor.h"
 #include <algorithm>
 #include "SkPresetMenu.h"
+#include "SkSkinPref.h"
 #include <cmath>
 
 using namespace tpr;
@@ -307,7 +308,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
 {
     using namespace tcon;
     typed.recheckLicense();
-    tcon::applySkin (typed.state->state.getProperty ("darkSkin", false));
+    tcon::applySkin (sk::skinpref::pick ((bool) typed.state->state.getProperty ("darkSkin", false) ? 1 : 0) >= 1);
     skc::applyStyle();
     lnf.refresh();
     setLookAndFeel (&lnf);
@@ -362,12 +363,12 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     skinKey.font = 9.5f;
     skinKey.isOn = [] { return darkSkin; };
     skinKey.text = darkSkin ? "LIGHT" : "DARK";
-    skinKey.setTooltip ("Switch between the cream console and the dark one. Remembered with the session.");
+    skinKey.setTooltip ("Switch between the cream console and the dark one. Every console window on this computer opens in it.");
     skinKey.onClick = [this]
     {
         applySkin (! darkSkin);
         sk::slate::haunt().open(); panelCache = {};
-        typed.state->state.setProperty ("darkSkin", darkSkin, nullptr);
+        typed.state->state.setProperty ("darkSkin", darkSkin, nullptr); sk::skinpref::save (darkSkin ? 1 : 0);
         skinKey.text = darkSkin ? "LIGHT" : "DARK";
         repaint();
     };

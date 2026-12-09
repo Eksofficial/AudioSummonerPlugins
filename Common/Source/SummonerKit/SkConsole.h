@@ -11,6 +11,7 @@
 #include "SkSlate.h"
 #include "SkPathStrip.h"
 #include "SkPresetMenu.h"
+#include "SkSkinPref.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -377,7 +378,7 @@ namespace sk::con
 
         Console (sk::SkProcessorBase& p, const juce::String& title, const juce::String& subtitle, int width = kW, int height = kH) : proc (p), name (title), sub (subtitle)
         {
-            { int m = proc.state->state.hasProperty ("skinMode") ? (int) proc.state->state.getProperty ("skinMode") : ((bool) proc.state->state.getProperty ("darkSkin", false) ? 1 : 0); if (m == 2 && ! hwOffered) m = 1; applyMode (m); }
+            { int m = sk::skinpref::pick (proc.state->state.hasProperty ("skinMode") ? (int) proc.state->state.getProperty ("skinMode") : ((bool) proc.state->state.getProperty ("darkSkin", false) ? 1 : 0)); if (m == 2 && ! hwOffered) m = 1; applyMode (m); }
             skc::applyStyle();
             lnf.refresh();
             setLookAndFeel (&lnf);
@@ -426,13 +427,13 @@ namespace sk::con
             auto nextText = [this, modeNow] { const int m = modeNow(); return juce::String (m == 0 ? "DARK" : (m == 1 && hwOffered ? "HW" : "LIGHT")); };
             skinKey.font = 9.5f; skinKey.isOn = [] { return dark; };
             skinKey.text = nextText();
-            skinKey.setTooltip (hwOffered ? "Cycle the look: cream console, dark slate, pale hardware. Remembered with the session." : "Switch between the cream console and the dark one. Remembered with the session.");
+            skinKey.setTooltip (hwOffered ? "Cycle the look: cream console, dark slate, pale hardware. Every console window on this computer opens in it." : "Switch between the cream console and the dark one. Every console window on this computer opens in it.");
             skinKey.onClick = [this, modeNow, nextText]
             {
                 const int m = modeNow(), nx = m == 0 ? 1 : (m == 1 && hwOffered ? 2 : 0);
                 applyMode (nx);
                 sk::slate::haunt().open(); panelCache = {};
-                proc.state->state.setProperty ("darkSkin", dark, nullptr); proc.state->state.setProperty ("skinMode", nx, nullptr);
+                proc.state->state.setProperty ("darkSkin", dark, nullptr); proc.state->state.setProperty ("skinMode", nx, nullptr); sk::skinpref::save (nx);
                 skinKey.text = nextText();
                 repaint();
             };
