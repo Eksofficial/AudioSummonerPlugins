@@ -51,7 +51,7 @@ void NimbusConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r, bool 
 {
     const int md = mode();
     const auto lit = dark ? sk::slate::emberHi : kLit;
-    const juce::String q = haveView ? juce::String (kQualityNames[juce::jlimit (0, 3, view.quality)]).toUpperCase() : juce::String ("--");
+    const juce::String q = haveView ? juce::String (kQualityNames[juce::jlimit (0, kQualities - 1, view.quality)]).toUpperCase() : juce::String ("--");
     g.setColour (kText); g.setFont (mono (11.0f));
     g.drawText (">> " + juce::String (kModeNames[md]).toUpperCase() + " . " + q, r.withHeight (26.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
     const bool fz = haveView ? view.frozen : typed.getParam (pFreeze) > 0.5f;
@@ -150,7 +150,7 @@ void NimbusConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
     g.drawText ("NIMBUS / " + juce::String (kModeNames[mode()]).toUpperCase(), r.withTrimmedLeft (14.0f).withHeight (26.0f).translated (0.0f, 6.0f), juce::Justification::centredLeft, false);
     g.setFont (mono (10.5f, false));
     int active = 0; if (haveView) for (const auto& gr : view.gr) if (gr.on) ++active;
-    const int qi = juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pQuality)));
+    const int qi = juce::jlimit (0, kQualities - 1, juce::roundToInt (typed.getParam (pQuality)));
     const juce::String third = mode() == 3 ? juce::String (">> FRAMES  1024 / 256  SIZE " + juce::String (juce::roundToInt (typed.getParam (pSize))) + " %")
                                             : juce::String (">> GRAINS  ") + juce::String (active) + "  OVERLAP " + juce::String (haveView ? view.overlap : 0.0f, 1);
     const juce::StringArray lines

@@ -94,7 +94,7 @@ namespace vlt
             { "Fifth Shimmer",    { { pSize, 70 }, { pDecay, 6.0f }, { pShim, 40 }, { pShimPitch, 1 }, { pMix, 35 } } },
             { "Bloom Swell",      { { pSize, 70 }, { pDecay, 5.0f }, { pBloom, 70 }, { pMix, 55 }, { pPre, 0 }, { pLowCut, 120 }, { pModRate, 0.5 } } },
             { "Gated Burst",      { { pSize, 55 }, { pDecay, 3.0f }, { pGateLen, 250 }, { pMix, 45 }, { pDiff, 90 } } },
-            { "Frozen Pad",       { { pSize, 80 }, { pDecay, 12.0f }, { pFreeze, 1 }, { pMix, 100 }, { pMod, 55 }, { pLowCut, 150 }, { pHighCut, 12000 } } },
+            { "Freeze-Ready Pad",       { { pSize, 80 }, { pDecay, 12.0f }, { pMix, 100 }, { pMod, 55 }, { pLowCut, 150 }, { pHighCut, 12000 } } },
             { "Ducked Wash",      { { pSize, 70 }, { pDecay, 5.0f }, { pDuck, 80 }, { pMix, 50 }, { pLowCut, 120 }, { pHighCut, 10000 } } },
             { "Distant Hall",     { { pSize, 72 }, { pDecay, 4.0f }, { pPlace, 75 }, { pMix, 40 }, { pLowCut, 100 }, { pHighCut, 7000 } } },
             { "Underwater",       { { pSize, 50 }, { pDecay, 4.5f }, { pDamp, 92 }, { pMod, 85 }, { pModRate, 0.9f }, { pDiff, 100 }, { pHighCut, 2500 }, { pBSize, 40 }, { pBDecay, 1.5 }, { pBDamp, 30 }, { pBDiff, 60 }, { pTravel, 1.5 } } },

@@ -10,9 +10,12 @@
 namespace nmb
 {
     inline const char* const kModeNames[4]    = { "Granular", "Stretch", "Looping Delay", "Spectral" };
-    inline const char* const kQualityNames[4] = { "Stereo 1 s", "Mono 2 s", "Lo-Fi Stereo 4 s", "Lo-Fi Mono 8 s" };
+    inline constexpr int kQualities = 9;
+    inline const char* const kQualityNames[kQualities] = { "Stereo 1 s", "Mono 2 s", "Lo-Fi Stereo 4 s", "Lo-Fi Mono 8 s", "Stereo 2 s", "Stereo 4 s", "Stereo 8 s", "Crushed Stereo 4 s", "Crushed Mono 8 s" };
     inline const char* const kQuantNames[7]   = { "Off", "Semitones", "Octaves", "Fifths", "Pentatonic", "Major", "Minor" };
-    inline constexpr double kQualitySeconds[4] = { 1.0, 2.0, 4.0, 8.0 };
+    inline constexpr double kQualitySeconds[kQualities] = { 1.0, 2.0, 4.0, 8.0, 2.0, 4.0, 8.0, 4.0, 8.0 };
+    inline constexpr bool kQualityStereo[kQualities] = { true, false, true, false, true, true, true, true, false };
+    inline constexpr int kQualityLofi[kQualities] = { 0, 0, 1, 1, 0, 0, 0, 2, 2 };       // 0 clean, 1 lo-fi (8-bit mu-law at half rate), 2 crushed (5-bit at a quarter rate)
     // page 2
     inline const char* const kMotionNames[3]  = { "Still", "Orbit", "Sweep" };
     inline const char* const kTgtNames[4]     = { "Position", "Size", "Pitch", "Density" };
@@ -136,7 +139,7 @@ namespace nmb
             { "Soft Dust",         { { pPosition, 55 }, { pSize, 28 }, { pDensity, 38 }, { pTexture, 20 }, { pScatter, 40 }, { pSpread, 80 }, { pMix, 55 }, { pReverb, 35 }, { pWkTgt, 0 }, { pWkSpeed, 20 }, { pWkDepth, 30 }, { pFolAmt, 30 }, { pFolTgt, 0 } } },
             { "Swarm",             { { pPosition, 30 }, { pSize, 12 }, { pDensity, 88 }, { pTexture, 42 }, { pScatter, 55 }, { pSpread, 100 }, { pMix, 70 }, { pReverb, 20 }, { pL1Tgt, 3 }, { pL1Shape, 4 }, { pL1Rate, 1.5 }, { pL1Depth, 40 }, { pMotion, 1 }, { pMotionRate, 55 } } },
             { "Glitch Rain",       { { pPosition, 62 }, { pSize, 6 }, { pDensity, 30 }, { pTexture, 85 }, { pScatter, 75 }, { pJitter, 25 }, { pSpread, 90 }, { pMix, 65 }, { pReverb, 28 }, { pWkTgt, 0 }, { pWkSpeed, 70 }, { pWkDepth, 50 }, { pTrig, 1 }, { pFolThr, -30 } } },
-            { "Freeze Pad",        { { pPosition, 50 }, { pSize, 70 }, { pDensity, 90 }, { pTexture, 10 }, { pScatter, 20 }, { pSpread, 100 }, { pFreeze, 1 }, { pMix, 85 }, { pReverb, 55 }, { pRevTime, 8 }, { pL1Tgt, 1 }, { pL1Shape, 0 }, { pL1Rate, 0.08 }, { pL1Depth, 25 }, { pFreezeQ, 2 } } },
+            { "Freeze Pad",        { { pPosition, 50 }, { pSize, 70 }, { pDensity, 90 }, { pTexture, 10 }, { pScatter, 20 }, { pSpread, 100 }, { pMix, 85 }, { pReverb, 55 }, { pRevTime, 8 }, { pL1Tgt, 1 }, { pL1Shape, 0 }, { pL1Rate, 0.08 }, { pL1Depth, 25 }, { pFreezeQ, 2 } } },
             { "Octave Cloud",      { { pPosition, 40 }, { pSize, 50 }, { pPitch, 12 }, { pDensity, 75 }, { pTexture, 18 }, { pSpread, 70 }, { pMix, 55 }, { pReverb, 40 }, { pWkTgt, 0 }, { pWkSpeed, 15 }, { pWkDepth, 25 }, { pRvDuck, 30 } } },
             { "Sub Cloud",         { { pPosition, 40 }, { pSize, 60 }, { pPitch, -12 }, { pDensity, 78 }, { pTexture, 12 }, { pScatter, 10 }, { pMix, 60 }, { pReverb, 30 }, { pL1Tgt, 1 }, { pL1Shape, 1 }, { pL1Rate, 0.15 }, { pL1Depth, 20 }, { pRvWidth, 60 } } },
             { "Fifths Choir",      { { pPosition, 45 }, { pSize, 65 }, { pDensity, 85 }, { pJitter, 55 }, { pQuant, 3 }, { pTexture, 8 }, { pSpread, 100 }, { pMix, 65 }, { pReverb, 55 }, { pRevTime, 6 }, { pL1Tgt, 0 }, { pL1Shape, 0 }, { pL1Rate, 0.1 }, { pL1Depth, 20 }, { pChord, 3 }, { pChordSpread, 30 } } },
@@ -149,9 +152,9 @@ namespace nmb
             { "Tape Echo",         { { pMode, 2 }, { pPosition, 36 }, { pSize, 40 }, { pTexture, 5 }, { pFeedback, 45 }, { pSpread, 40 }, { pMix, 40 }, { pReverb, 20 }, { pL1Tgt, 2 }, { pL1Shape, 0 }, { pL1Rate, 0.6 }, { pL1Depth, 6 }, { pRvDuck, 20 } } },
             { "Rising Echoes",     { { pMode, 2 }, { pPosition, 42 }, { pSize, 45 }, { pPitch, 5 }, { pFeedback, 62 }, { pSpread, 70 }, { pMix, 45 }, { pReverb, 35 }, { pRevTime, 5 }, { pRvDuck, 40 } } },
             { "Falling Echoes",    { { pMode, 2 }, { pPosition, 42 }, { pSize, 45 }, { pPitch, -5 }, { pFeedback, 62 }, { pSpread, 70 }, { pMix, 45 }, { pReverb, 35 }, { pRevTime, 5 }, { pRvDuck, 40 } } },
-            { "Looper",            { { pMode, 2 }, { pPosition, 35 }, { pSize, 60 }, { pTexture, 0 }, { pFreeze, 1 }, { pSpread, 30 }, { pMix, 100 }, { pReverb, 10 }, { pFreezeQ, 2 }, { pRvWidth, 70 } } },
+            { "Looper",            { { pMode, 2 }, { pPosition, 35 }, { pSize, 60 }, { pTexture, 0 }, { pSpread, 30 }, { pMix, 100 }, { pReverb, 10 }, { pFreezeQ, 2 }, { pRvWidth, 70 } } },
             { "Spectral Smear",    { { pMode, 3 }, { pPosition, 15 }, { pSize, 70 }, { pDensity, 100 }, { pTexture, 0 }, { pSpread, 70 }, { pMix, 70 }, { pReverb, 35 }, { pWkTgt, 0 }, { pWkSpeed, 15 }, { pWkDepth, 30 }, { pRvPlace, 1 }, { pChargeTime, 4 }, { pDischarge, 50 } } },
-            { "Spectral Freeze",   { { pMode, 3 }, { pPosition, 30 }, { pSize, 50 }, { pDensity, 100 }, { pTexture, 0 }, { pFreeze, 1 }, { pSpread, 100 }, { pMix, 85 }, { pReverb, 45 }, { pL1Tgt, 1 }, { pL1Shape, 4 }, { pL1Rate, 0.1 }, { pL1Depth, 25 }, { pStability, 60 } } },
+            { "Spectral Freeze",   { { pMode, 3 }, { pPosition, 30 }, { pSize, 50 }, { pDensity, 100 }, { pTexture, 0 }, { pSpread, 100 }, { pMix, 85 }, { pReverb, 45 }, { pL1Tgt, 1 }, { pL1Shape, 4 }, { pL1Rate, 0.1 }, { pL1Depth, 25 }, { pStability, 60 } } },
             { "Whisper Robot",     { { pMode, 3 }, { pPosition, 12 }, { pSize, 25 }, { pDensity, 100 }, { pTexture, 48 }, { pMix, 80 }, { pReverb, 25 }, { pFolAmt, 50 }, { pFolTgt, 0 }, { pFolThr, -30 }, { pTrig, 2 } } },
             { "Glass Ghosts",      { { pMode, 3 }, { pPosition, 20 }, { pSize, 60 }, { pPitch, 12 }, { pDensity, 35 }, { pTexture, 20 }, { pSpread, 100 }, { pMix, 65 }, { pReverb, 60 }, { pRevTime, 9 }, { pL2Tgt, 2 }, { pL2Shape, 4 }, { pL2Rate, 0.2 }, { pL2Depth, 10 }, { pMotion, 1 }, { pMotionRate, 20 }, { pChargeTime, 5 }, { pDischarge, 40 } } },
             { "Endless Hall",      { { pPosition, 45 }, { pSize, 40 }, { pDensity, 70 }, { pSpread, 100 }, { pMix, 50 }, { pReverb, 85 }, { pRevTime, 14 }, { pRevSize, 150 }, { pRevDamp, 55 }, { pRevMod, 55 }, { pWkTgt, 1 }, { pWkSpeed, 10 }, { pWkDepth, 20 }, { pRvDuck, 20 }, { pRvPlace, 1 } } },
@@ -173,7 +176,7 @@ namespace nmb
             { "Surround Rain", { { pDensity, 85 }, { pSize, 8 }, { pScatter, 70 }, { pSpread, 100 }, { pMotion, 1 }, { pMotionRate, 15 }, { pDistance, 100 }, { pMix, 60 }, { pReverb, 35 }, { pFolAmt, 40 }, { pFolTgt, 0 }, { pStability, 30 } } },
             { "Synced Echo",       { { pMode, 2 }, { pSync, 1 }, { pNote, 2 }, { pSize, 50 }, { pTexture, 10 }, { pFeedback, 45 }, { pMix, 45 }, { pReverb, 25 } } },
             { "Bar Freeze",        { { pMode, 0 }, { pFreezeQ, 2 }, { pSize, 60 }, { pDensity, 85 }, { pSpread, 100 }, { pMix, 80 }, { pReverb, 45 } } },
-            { "Beat Loop Cloud",   { { pMode, 2 }, { pSync, 1 }, { pNote, 3 }, { pFreeze, 1 }, { pFreezeQ, 1 }, { pSpread, 60 }, { pMix, 100 } } },
+            { "Beat Loop Cloud",   { { pMode, 2 }, { pSync, 1 }, { pNote, 3 }, { pFreezeQ, 1 }, { pSpread, 60 }, { pMix, 100 } } },
             { "Whole Room Cloud",  { { pFold, 1 }, { pSize, 50 }, { pDensity, 75 }, { pSpread, 100 }, { pMotion, 1 }, { pMotionRate, 20 }, { pMix, 60 }, { pReverb, 40 } } },
             { "Steady Bed",        { { pStability, 100 }, { pDensity, 60 }, { pSize, 55 }, { pTexture, 10 }, { pScatter, 35 }, { pSpread, 100 }, { pMix, 70 }, { pReverb, 45 } } },
             { "Charged Cloud",     { { pChargeTime, 3 }, { pDischarge, 80 }, { pDensity, 45 }, { pSize, 25 }, { pSpread, 100 }, { pMix, 60 }, { pReverb, 35 } } },
@@ -184,6 +187,21 @@ namespace nmb
             { "Skipping Euclid", { { pRhMode, 1 }, { pRhSteps, 16 }, { pRhPulses, 7 }, { pRhRotate, 3 }, { pRhSkip, 25 }, { pSize, 15 }, { pMix, 50 } } },
             { "A Minor Cloud", { { pChord, 2 }, { pRoot, 9 }, { pChordSpread, 50 }, { pDensity, 60 }, { pSize, 60 }, { pReverb, 35 }, { pMix, 55 } } },
             { "Hot Narrow Grit", { { pGain, 6 }, { pQuality, 2 }, { pTexture, 60 }, { pRevPre, 60 }, { pRvWidth, 30 }, { pRearLvl, -6 }, { pReverb, 30 }, { pMix, 50 }, { pTrig, 1 }, { pFolThr, -20 }, { pChargeTime, 1 }, { pDischarge, 100 }, { pDischargeAuto, 1 } } },
+            // 1.14.0: the new Quality modes, more for post and mix, and for games (Freeze is never on in a preset)
+            { "Clean Long Cloud",     { { pQuality, 6 }, { pPosition, 70 }, { pSize, 60 }, { pDensity, 55 }, { pTexture, 20 }, { pSpread, 70 }, { pMix, 45 }, { pReverb, 35 } } },
+            { "Crushed Grains",       { { pQuality, 7 }, { pPosition, 40 }, { pSize, 30 }, { pDensity, 70 }, { pTexture, 50 }, { pScatter, 40 }, { pMix, 55 }, { pReverb, 20 } } },
+            { "Crushed Mono Loop",    { { pQuality, 8 }, { pMode, 2 }, { pPosition, 45 }, { pSize, 50 }, { pFeedback, 40 }, { pMix, 50 }, { pOutput, -2 } } },
+            { "Dialogue Air Bed",     { { pQuality, 5 }, { pPosition, 80 }, { pSize, 80 }, { pDensity, 35 }, { pTexture, 0 }, { pSpread, 50 }, { pMix, 15 }, { pReverb, 50 }, { pRevTime, 2.0f } } },
+            { "Subtle Width Cloud",   { { pQuality, 4 }, { pPosition, 10 }, { pSize, 25 }, { pDensity, 60 }, { pSpread, 100 }, { pMix, 20 }, { pReverb, 15 } } },
+            { "Foley Sweetener",      { { pQuality, 4 }, { pPosition, 15 }, { pSize, 15 }, { pDensity, 40 }, { pPitch, 12 }, { pMix, 15 }, { pReverb, 10 } } },
+            { "Ambience Extender",    { { pQuality, 6 }, { pMode, 1 }, { pPosition, 60 }, { pSize, 90 }, { pDensity, 70 }, { pTexture, 30 }, { pSpread, 90 }, { pMix, 35 }, { pReverb, 40 }, { pRevTime, 4.0f } } },
+            { "Bus Shimmer Tail",     { { pQuality, 5 }, { pPitch, 12 }, { pPosition, 50 }, { pSize, 50 }, { pDensity, 50 }, { pMix, 18 }, { pReverb, 45 }, { pRevTime, 3.5f } } },
+            { "Magic Portal",         { { pQuality, 5 }, { pPitch, 7 }, { pPosition, 60 }, { pSize, 40 }, { pDensity, 85 }, { pTexture, 40 }, { pMotion, 1 }, { pMotionRate, 0.3f }, { pMix, 55 }, { pReverb, 40 }, { pStability, 60 } } },
+            { "Unstable Rift",        { { pQuality, 7 }, { pPosition, 50 }, { pSize, 35 }, { pDensity, 80 }, { pScatter, 70 }, { pJitter, 50 }, { pMix, 60 }, { pStability, 20 }, { pChargeTime, 3 }, { pDischarge, 80 }, { pDischargeAuto, 1 } } },
+            { "Memory Flashback",     { { pQuality, 3 }, { pMode, 1 }, { pPosition, 85 }, { pSize, 70 }, { pDensity, 60 }, { pTexture, 30 }, { pReverse, 40 }, { pMix, 60 }, { pReverb, 50 } } },
+            { "Spell Charge-Up",      { { pQuality, 5 }, { pPitch, 12 }, { pDensity, 70 }, { pSize, 30 }, { pMix, 55 }, { pReverb, 30 }, { pChargeTime, 2 }, { pDischarge, 100 }, { pStability, 50 } } },
+            { "Ghost Echoes",         { { pQuality, 6 }, { pMode, 2 }, { pPosition, 55 }, { pSize, 60 }, { pFeedback, 55 }, { pReverse, 50 }, { pMix, 45 }, { pReverb, 45 } } },
+            { "Radio From Afar",      { { pQuality, 8 }, { pPosition, 30 }, { pSize, 40 }, { pDensity, 50 }, { pTexture, 40 }, { pMix, 70 }, { pReverb, 25 }, { pOutput, 2 } } },
         };
         return p;
     }
@@ -208,7 +226,7 @@ namespace nmb
             case pFeedback: return "Sends the output of the grains back into the buffer, filtered so the lows do not build up: echoes that smear, rising and falling repeats with Pitch, runaway clouds. Soft-clipped, so it cannot blow up.";
             case pMix:      return "The dry sound against the cloud and its reverb (equal power).";
             case pFreeze:   return "Stops recording, so the grains keep playing from what the buffer holds now. Position then moves through the frozen sound. In Looping Delay the frozen sound becomes a loop.";
-            case pQuality:  return "The buffer's memory and quality: stereo for 1 second, mono for 2 seconds, then two lo-fi settings that store 8 bits at a lower rate (a grainy, aliased sound) for 4 seconds in stereo and 8 seconds in mono.";
+            case pQuality:  return "The buffer's memory and quality: clean stereo for 1, 2, 4 or 8 seconds, clean mono for 2, lo-fi (8 bits at half the rate, grainy and aliased) for 4 s stereo or 8 s mono, and crushed (5 bits at a quarter of the rate, broken and buzzy) for 4 s stereo or 8 s mono. Changing it keeps what is recorded (as much of it as the new length holds).";
             case pReverb:   return "How much of the lush reverb is mixed with the cloud (before Blend). It hears the grains, so a frozen cloud becomes a wash.";
             case pRevTime:  return "How long the reverb rings, in seconds.";
             case pRevDamp:  return "How fast the highs die in the reverb. 0 is bright, 100 is dark.";
@@ -259,5 +277,5 @@ namespace nmb
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-GGGMMMMMGGGMMMMMMGGGGPMGMGPMMMMMMMMPPGMMMPGGGGMMMG"; }
+    inline const char* presetGroups() { return "-GGGMMMMMGGGMMMMMMGGGGPMGMGPMMMMMMMMPPGMMMPGGGGMMMG" "MMMPPPPPGGGGGG"; }
 }

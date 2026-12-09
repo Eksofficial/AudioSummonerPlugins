@@ -328,7 +328,7 @@ void ChantryConsole::tick()
     {
         const bool custom = juce::roundToInt (typed.getParam (pScale)) == 9;
         for (auto& nk : noteKeys) { const bool v = custom && getPage() == nk.second; if (nk.first->isVisible() != v) nk.first->setVisible (v); }
-        if (customKey != nullptr) { const bool v = ! custom && getPage() == 1; if (customKey->isVisible() != v) customKey->setVisible (v); }
+        
         if (noteScreen != nullptr) { const bool v = ! custom && getPage() == 0; if (noteScreen->isVisible() != v) noteScreen->setVisible (v); }
     }
     { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
@@ -511,27 +511,21 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
         extraHits.push_back (std::move (h1)); extraHits.push_back (std::move (h2));
     };
 
-    // PAGE 2: your own scale, the journey, where the lines sit, the room's tone, the loop
+    // PAGE 2: the freeze and the duck, the journey, where the lines sit, the room's tone, the loop
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
     topGraph();
     panel ({ 20, 198, 430, 168 }); panel ({ 458, 198, 422, 168 });
     panel ({ 20, 374, 500, 154 }); panel ({ 528, 374, 352, 154 });
     panel ({ 20, 536, 860, 154 });
-    label ("THE TUNING", { 34, 203, 260, 14 });  label ("JOURNEY", { 472, 203, 200, 14 });
+    label ("FREEZE, DUCK AND CEILING", { 34, 203, 300, 14 });  label ("JOURNEY", { 472, 203, 200, 14 });
     label ("WHERE THE LINES SIT", { 34, 379, 260, 14 }); label ("THE ROOM'S TONE", { 542, 379, 260, 14 });
     label ("THE LOOP", { 34, 541, 200, 14 });
-    // Scale is Custom: the twelve notes are ticked here too; any other scale shows a key that switches to Custom
-    {
-        static const char* nn[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-        for (int i = 0; i < 12; ++i)
-            noteKeys.push_back ({ key (nn[i], { 28 + i * 34, 222, 32, 40 }, 9.5f, [this, i] { return typed.getParam (pNote0 + i) > 0.5f; },
-                                       [this, i] { flip (typed.info (pNote0 + i).id); }, typed.paramHelp (pNote0 + i)), 1 });
-        customKey = key ("SCALE: CUSTOM  (TICK YOUR OWN NOTES)", { 28, 222, 404, 40 }, 10.0f, [] { return false; }, [this] { typed.setParamFromUi (pScale, 9.0f); },
-                         "Switch the Scale to Custom: twelve keys then appear here (and on the main page) to tick the notes the lines ring at.");
-    }
-    dial (pGlide, "Glide", { 28, 270, 96, 90 }); dial (pFine, "Fine tune", { 126, 270, 96, 90 }); dial (pOctSpread, "Octaves", { 224, 270, 96, 90 });
-    toggleKey (pFollowRoot, "FOLLOW PITCH", { 332, 290, 112, 28 }, 9.5f);
+    // the freeze, the duck and the ceiling (1.20.0: the tuning left this page; Root, Scale and Tune stay on the main page)
+    cycleKey (pFrzMode, { 28, 222, 200, 26 });
+    screen ({ 234, 222, 208, 26 }, [] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawFittedText ("Freeze is the key on the main page; it is never on in a preset.", r.reduced (6.0f, 1.0f).toNearestInt(), juce::Justification::centredLeft, 2); });
+    dial (pFrzIn, "Freeze in", { 28, 254, 100, 106 }); dial (pFrzOut, "Freeze out", { 130, 254, 100, 106 });
+    dial (pDuckRel, "Duck release", { 232, 254, 100, 106 }); dial (pCeiling, "Ceiling", { 340, 254, 100, 106 });
     // the journey
     screen ({ 466, 220, 170, 102 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawJourney (g, r); });
     cycleKey (pJMode, { 466, 328, 170, 26 });
@@ -548,8 +542,27 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     }
     // the loop
     dial (pLoopHp, "High-pass", { 28, 560, 96, 94 }); dial (pLoopLp, "Low-pass", { 126, 560, 96, 94 });
-    screen ({ 260, 556, 612, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("The loop filters act on every pass, so the lows do not build up and the sound darkens as it rings. Freeze fades in and out; Slow Decay lets it die over time. Duck release is how fast the lines come back after the sound that ducked them.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 9); });
+    screen ({ 236, 556, 636, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        // what one pass round the loop leaves of each frequency (the loop High-pass and Low-pass), and after four and sixteen passes
+        sk::game::title (g, r, "THE LOOP . WHAT IS LEFT AFTER 1, 4 AND 16 PASSES");
+        const auto a = r.reduced (12.0f, 0.0f).withTrimmedTop (26.0f).withTrimmedBottom (16.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
+        g.setColour (kTextDim.withAlpha (0.25f));
+        for (float hz : { 100.0f, 1000.0f, 10000.0f }) g.drawVerticalLine ((int) (a.getX() + a.getWidth() * std::log (hz / 20.0f) / std::log (1000.0f)), a.getY(), a.getBottom());
+        g.setColour (kTextDim); g.setFont (mono (8.0f));
+        g.drawText ("100", juce::Rectangle<float> (a.getX() + a.getWidth() * std::log (5.0f) / std::log (1000.0f) - 20.0f, a.getBottom() + 2.0f, 40.0f, 11.0f), juce::Justification::centred, false);
+        g.drawText ("1k", juce::Rectangle<float> (a.getX() + a.getWidth() * std::log (50.0f) / std::log (1000.0f) - 20.0f, a.getBottom() + 2.0f, 40.0f, 11.0f), juce::Justification::centred, false);
+        g.drawText ("10k", juce::Rectangle<float> (a.getX() + a.getWidth() * std::log (500.0f) / std::log (1000.0f) - 20.0f, a.getBottom() + 2.0f, 40.0f, 11.0f), juce::Justification::centred, false);
+        const float hp = typed.getParam (pLoopHp), lp = typed.getParam (pLoopLp);
+        auto one = [hp, lp] (float hz) { const float h = hz / std::sqrt (hz * hz + hp * hp), l = lp / std::sqrt (hz * hz + lp * lp); return h * l; };
+        const int passes[3] = { 1, 4, 16 }; const float al[3] = { 1.0f, 0.6f, 0.32f };
+        for (int k = 0; k < 3; ++k)
+            sk::game::curve (g, a, [&] (float x) { const float hz = 20.0f * std::pow (1000.0f, x); const float db = 20.0f * std::log10 (std::max (1.0e-6f, std::pow (one (hz), (float) passes[k]))); return 1.0f + juce::jlimit (-36.0f, 0.0f, db) / 36.0f; },
+                   kLit.withAlpha (al[k]), k == 0 ? 2.0f : 1.4f);
+        g.setColour (kTextDim); g.drawText ("0 dB", a.reduced (4.0f, 2.0f), juce::Justification::topRight, false);
+        g.drawText ("-36 dB", a.reduced (4.0f, 2.0f), juce::Justification::bottomRight, false);
+    });
 
     //==========================================================================
     // PAGE 3: GAME. The crowd and the menace

@@ -375,15 +375,12 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
     cycleKey (pOrder, { 456, 492, 284, 26 });
     // damage
     label ("DAMAGE", { 770, 247, 100, 14 });
-    dial (pDamage, "Damage", { 764, 296, 108, 94 });
-    {   // what used to be page 2 (EXTRAS): two popovers
-        const int psplit = popPanel ("SPLIT . 3 BANDS", "The two crossovers split the sound for 3 Bands: Low below the first, High above the second, Mid between. They do nothing in 1 Band.", 300, 190, { 560, 330 });
-        popDial (psplit, pX1, "Crossover 1", { 12, 32, 132, 120 }); popDial (psplit, pX2, "Crossover 2", { 156, 32, 132, 120 });
-        const int pmore = popPanel ("DRIVE EXTRAS", "Bias pushes the wave off centre before the drive for even harmonics (the DC is taken out). Follow lets the sound's own level move the drive: positive drives loud parts harder.", 400, 250, { 460, 280 });
-        popDial (pmore, pBias, "Bias", { 12, 32, 120, 120 }); popDial (pmore, pFollow, "Follow", { 136, 32, 120, 120 }); popToggle (pmore, pLfe, "DRIVE THE LFE TOO", { 260, 60, 130, 44 }, 9.0f);
-        key ("SPLIT...", { 764, 400, 108, 26 }, 10.0f, [] { return false; }, [this, psplit] { openPop (psplit); }, "The two crossovers for 3 Bands.");
-        key ("MORE...", { 764, 432, 108, 26 }, 10.0f, [] { return false; }, [this, pmore] { openPop (pmore); }, "Bias, Follow and driving the LFE.");
-    }
+    dial (pDamage, "Damage", { 764, 266, 108, 92 });
+    // the split and the drive extras as four small knobs (they were two popovers): the crossovers count only in 3 Bands
+    dial (pX1, "Split 1", { 764, 362, 54, 68 })->enabledIf = [threeBands] { return threeBands(); };
+    dial (pX2, "Split 2", { 818, 362, 54, 68 })->enabledIf = [threeBands] { return threeBands(); };
+    dial (pBias, "Bias", { 764, 432, 54, 68 }); dial (pFollow, "Follow", { 818, 432, 54, 68 });
+    toggleKey (pLfe, "DRIVE LFE", { 764, 502, 108, 18 }, 8.5f);
 
     // the bottom screen
     screen ({ 28, 536, 844, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });

@@ -87,6 +87,7 @@ namespace chn
             modRate = v[pModRate]; modDepth = v[pModDepth] * 0.01; spread = v[pSpread] * 0.01;
             root = std::clamp ((int) (v[pRoot] + 0.5f), 0, 11); scale = std::clamp ((int) (v[pScale] + 0.5f), 0, 9); tune = v[pTune] * 0.01; freeze = v[pFreeze] > 0.5f;
             mix = v[pMix] * 0.01; outG = sk::dbToLin (v[pOutput]);
+            dryW = std::cos (mix * 1.5707963267948966); wetW = std::sin (mix * 1.5707963267948966); crowdW = std::max (0.75, wetW);
             for (auto& l : lim) l.setCeiling (sk::dbToLin (v[pCeiling]));
             mask = 0; for (int i = 0; i < 12; ++i) if (v[pNote0 + i] > 0.5f) mask |= 1 << i;
             glideMs = v[pGlide]; fineCt = v[pFine]; octSpread = v[pOctSpread] * 0.01; followRoot = v[pFollowRoot] > 0.5f;
@@ -232,6 +233,8 @@ namespace chn
                 else for (int c = 0; c < n; ++c) wet[c] += lv * l.pan[c];
             }
             // the crowd: a bank of voices, each a late, drifting, filtered copy of the input at its own place; they come in one by one
+            // (1.20.0: on their own bus, heard at least at 75 % whatever the Mix, so a crowd is a crowd even on a mostly dry setting)
+            double cb[8] = {};
             {
                 const bool want = crowdN > 0.0, any = want || crowdAct > 0.0005;
                 if (any)
@@ -255,7 +258,7 @@ namespace chn
                         y *= trem * breath;
                         if (c.drive > 1.001) y = std::tanh (y * c.drive) / std::sqrt (c.drive);
                         y *= c.g * crowdLin * crowdNorm; c.lvl = std::max (c.lvl * 0.9997, std::abs (y)); cp += std::abs (y);
-                        for (int ch = 0; ch < n; ++ch) wet[ch] += y * c.pan[ch];
+                        for (int ch = 0; ch < n; ++ch) cb[ch] += y * c.pan[ch];
                     }
                     crowdOutPk = std::max (crowdOutPk * 0.9997, cp);
                 }
@@ -278,7 +281,8 @@ namespace chn
             for (int c = 0; c < n; ++c)
             {
                 const double w = std::isfinite (wet[c]) ? wet[c] * wetG * duckSm : 0.0;
-                o[c] = (in[c] * (1.0 - mix) + w * mix) * outG;
+                const double cw = std::isfinite (cb[c]) ? cb[c] * wetG * duckSm : 0.0;
+                o[c] = (in[c] * dryW + w * wetW + cw * crowdW) * outG;             // equal power (1.20.0): the effect is stronger through the middle of the Mix
             }
             for (int pr = 0; pr < 4; ++pr) lim[(size_t) pr].process (o[pr * 2], o[pr * 2 + 1], o[pr * 2], o[pr * 2 + 1]);
             double op = 0.0, ip = std::max (std::abs (inL), std::abs (inR));
@@ -331,7 +335,7 @@ namespace chn
                 if (lowCut > 21.0) hp[(size_t) c].highpass (sr, lowCut, 0.707); else hp[(size_t) c].bypass();
                 if (highCut < 19990.0) lp[(size_t) c].lowpass (sr, std::min (highCut, 0.45 * sr), 0.707); else lp[(size_t) c].bypass();
             }
-            const double dk[5] = { 3.0, 4.0, 0.25, 1.5, 0.9 };
+            const double dk[5] = { 5.5, 7.0, 0.4, 2.4, 1.4 };                 // 1.20.0: deeper (was 3, 4, 0.25, 1.5, 0.9)
             modSamples = kf (densSm, dk) * modDepth * 0.001 * sr * 1.0;
             lenK = 1.0 - std::exp (-16.0 / (std::max (0.002, glideMs * 0.001) * sr));
             if (! snapped) lenK = 1.0;
@@ -386,15 +390,15 @@ namespace chn
                                            { 10.0, 80.0, 0.6, 1.0, 2.8, 90.0, 2800.0, 0.15, 3.0, 1.5 }, { 2.0, 22.0, 5.5, 3.5, 3.5, 1800.0, 9000.0, 0.35, 14.0, 1.0 } };
                 const Cfg& C = cf[crowdType]; const double m = menace;
                 const int nv = std::max (1, (int) std::ceil (crowdN - 1.0e-9));
-                crowdNorm = 3.0 / std::sqrt (std::max (1.0, crowdN));
+                crowdNorm = 5.0 / std::sqrt (std::max (1.0, crowdN));                 // 1.20.0: louder (was 3)
                 for (int q = 0; q < 16; ++q)
                 {
                     CVoice& c = cv[(size_t) q];
                     if (! c.init) { c.init = true; auto h = [&] (int a) { return hash01 (777u + (unsigned) q * 31u, a); }; c.r0 = h (1); c.r1 = h (2); c.r2 = h (3); c.r3 = h (4); c.ph = h (5); c.tph = h (6); c.bph = h (7); }
-                    const double dm = C.d0 + C.dSpan * crowdScat * c.r0 + 0.35 * q;
+                    const double dm = C.d0 + 1.6 * C.dSpan * crowdScat * c.r0 + 0.6 * q;     // 1.20.0: the voices further apart in time
                     c.d0 = std::max (3.0, dm * 0.001 * sr * (1.0 + 0.4 * m));
                     c.rate = C.rate0 + C.rateSpan * c.r1;
-                    c.depth = C.depthMs * 0.001 * sr * crowdDet * (0.4 + 0.6 * c.r2) * (1.0 + 1.2 * m);
+                    c.depth = 2.0 * C.depthMs * 0.001 * sr * crowdDet * (0.4 + 0.6 * c.r2) * (1.0 + 1.2 * m);   // 1.20.0: twice the drift in pitch
                     c.depth = std::min (c.depth, c.d0 - 2.0 > 0.0 ? c.d0 - 2.0 : 0.0);
                     c.hpK = std::exp (-6.283185307179586 * C.hp * (crowdType == 2 ? 1.0 - 0.3 * m : 1.0) / sr);
                     c.lpK = std::exp (-6.283185307179586 * std::min (0.45 * sr, C.lp * (crowdType == 3 ? 1.0 + 0.3 * m : 1.0 - 0.55 * m)) / sr);
@@ -509,6 +513,7 @@ namespace chn
         static double hash01 (unsigned s, int a) { unsigned long long z = ((unsigned long long) s * 0x9E3779B97F4A7C15ull) ^ ((unsigned long long) (a + 1) * 0xBF58476D1CE4E5B9ull); z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull; z = (z ^ (z >> 27)) * 0x94D049BB133111EBull; z ^= z >> 31; return (double) (z >> 11) * (1.0 / 9007199254740992.0); }
         std::array<CVoice, 16> cv; sk::Ring cring; double crowdN = 0.0, crowdLin = 0.5, crowdScat = 0.5, crowdDet = 0.4, menace = 0.0, crowdAct = 0.0, crowdNorm = 1.0, crowdOutPk = 0.0, crowdAngDeg[16] {}; int crowdType = 1;
         double lineAngDeg[kLines] {}, sideR[kLines] {}; sk::Yin yin; std::array<std::array<sk::Allpass, 3>, 2> apd; sk::Ring earlyRing;
+        double dryW = 0.8, wetW = 0.59, crowdW = 0.75;
         double sr = 48000.0, density = 25.0, size = 0.5, feedback = 0.0, decay = 2.5, damping = 0.4, modRate = 0.6, modDepth = 0.4, spread = 0.7, tune = 0.0, mix = 0.4, outG = 1.0;
         double densSm = 25.0, nAct = 3.0, room = 0.0, modSamples = 0.0, lenK = 1.0, injG = 1.0, wetG = 1.0, lfoPhase = 0.0, dcIn = 0.0, dcOut = 0.0, inPk = 0.0, outPk = 0.0;
         int root = 0, scale = 0, tick = 0, slotsUsed = 2, noteOf[kLines] {};

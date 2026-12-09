@@ -103,8 +103,15 @@ namespace nmb
             scatter = v[pScatter] * 0.01; jitter = v[pJitter] * 0.01; reverseP = v[pReverse] * 0.01; quant = std::clamp ((int) (v[pQuant] + 0.5f), 0, 6);
             spread = v[pSpread] * 0.01; inG = sk::dbToLin (v[pGain]); feedback = v[pFeedback] * 0.01; mix = v[pMix] * 0.01;
             frozenReq = v[pFreeze] > 0.5f; syncOn = v[pSync] > 0.5f; syncNote = std::clamp ((int) (v[pNote] + 0.5f), 0, 7); freezeQ = std::clamp ((int) (v[pFreezeQ] + 0.5f), 0, 2); foldIn = v[pFold] > 0.5f;
-            const int q = std::clamp ((int) (v[pQuality] + 0.5f), 0, 3);
-            if (q != qualityNow) { qualityNow = q; bufLen = std::min (cap, (int) (kQualitySeconds[q] * sr)); stereoBuf = (q % 2) == 0; lofi = q >= 2; wr = 0; filled = 0; std::fill (bufL.begin(), bufL.end(), 0.0f); std::fill (bufR.begin(), bufR.end(), 0.0f); for (auto& g : grains) g.on = false; for (auto& s : sp) s.reset(); }
+            const int q = std::clamp ((int) (v[pQuality] + 0.5f), 0, kQualities - 1);
+            if (q != qualityNow)
+            {
+                const int newLen = std::min (cap, (int) (kQualitySeconds[q] * sr));
+                if (qualityNow < 0) { wr = 0; filled = 0; std::fill (bufL.begin(), bufL.end(), 0.0f); std::fill (bufR.begin(), bufR.end(), 0.0f); for (auto& g : grains) g.on = false; }
+                else resizeKeeping (newLen);                                      // 1.14.0: a new Quality keeps what is recorded
+                qualityNow = q; bufLen = newLen; stereoBuf = kQualityStereo[q]; lofiLvl = kQualityLofi[q]; lofi = lofiLvl > 0;
+                for (auto& s : sp) s.reset();
+            }
             rev = v[pReverb] * 0.01;
             fdn[0].set (v[pRevSize] * 0.01 * 1.3, v[pRevTime], 20000.0 * std::pow (0.07, v[pRevDamp] * 0.01) , 0.3 + 2.4 * v[pRevMod] * 0.01);
             fdn[1].set (v[pRevSize] * 0.01 * 1.3 * 1.07, v[pRevTime], 20000.0 * std::pow (0.07, v[pRevDamp] * 0.01), 0.3 + 2.4 * v[pRevMod] * 0.01);
@@ -223,7 +230,8 @@ namespace nmb
             {
                 double xl = inL * inG + fbPrev[0], xr = inR * inG + fbPrev[1];
                 if (! stereoBuf) { xl = 0.5 * (xl + xr); xr = xl; }
-                if (lofi) { if ((holdN++ & 1) == 0) { holdL = mulaw (xl); holdR = mulaw (xr); } xl = holdL; xr = holdR; }
+                if (lofiLvl == 1) { if ((holdN++ & 1) == 0) { holdL = mulaw (xl); holdR = mulaw (xr); } xl = holdL; xr = holdR; }
+                else if (lofiLvl == 2) { if ((holdN++ & 3) == 0) { holdL = crush (xl); holdR = crush (xr); } xl = holdL; xr = holdR; }
                 if (! frozen)
                 {
                     bufL[(size_t) wr] = (float) xl; bufR[(size_t) wr] = (float) xr;
@@ -288,6 +296,36 @@ namespace nmb
         bool isFrozen() const { return frozenLatch && filled >= std::min (bufLen, (int) (0.5 * sr)); }
         int avail() const { return std::max(0, std::min (filled, bufLen)); }
         static double softClip (double x) { const double a = std::abs (x); return a <= 1.0 ? x : (x < 0 ? -1.0 : 1.0) * (1.0 + std::tanh (a - 1.0)); }
+        static double crush (double x) { const double a = std::clamp (x, -1.0, 1.0); return std::round (a * 15.0) / 15.0; }      // 5 bits (31 steps)
+        // the buffer takes a new length and keeps the newest of what it holds: the ring is unrolled (oldest first), the newest part moved to the start, the rest
+        // cleared; grains that read inside what is kept go on reading the same sound, the others stop
+        void resizeKeeping (int newLen)
+        {
+            const int oldLen = bufLen, keep = std::min (std::min (filled, oldLen), newLen);
+            for (auto& g : grains)
+            {
+                if (! g.on) continue;
+                double lag = (double) wr - g.src; while (lag < 0.0) lag += oldLen; while (lag >= oldLen) lag -= oldLen;
+                if (lag + 4.0 >= (double) keep) { g.on = false; continue; }
+                g.src = (double) (keep % newLen) - lag; while (g.src < 0.0) g.src += newLen;
+            }
+            if (filled >= oldLen && wr > 0)
+            {
+                std::rotate (bufL.begin(), bufL.begin() + wr, bufL.begin() + oldLen);
+                std::rotate (bufR.begin(), bufR.begin() + wr, bufR.begin() + oldLen);
+                wr = oldLen;
+            }
+            else if (filled >= oldLen) wr = oldLen;
+            // the newest `keep` samples end at wr: move them to [0, keep)
+            if (wr - keep > 0)
+            {
+                std::copy (bufL.begin() + (wr - keep), bufL.begin() + wr, bufL.begin());
+                std::copy (bufR.begin() + (wr - keep), bufR.begin() + wr, bufR.begin());
+            }
+            std::fill (bufL.begin() + keep, bufL.begin() + std::max (keep, std::max (newLen, oldLen)), 0.0f);
+            std::fill (bufR.begin() + keep, bufR.begin() + std::max (keep, std::max (newLen, oldLen)), 0.0f);
+            filled = keep; wr = keep % newLen;
+        }
         static double mulaw (double x)
         {
             const double mu = 255.0, a = std::min (1.0, std::abs (x));
@@ -688,6 +726,7 @@ namespace nmb
         int grainsSpawned() const { return spawned; }
         int currentStep() const { return curStep; }
     private:
+        int lofiLvl = 0;
         int cap = 0, bufLen = 48000, wr = 0, filled = 0, qualityNow = -1, slotsUsed = 2, tick = 0, holdN = 0, spCount = 0;
         std::vector<float> bufL, bufR;
         bool syncOn = false, foldIn = false, frozenLatch = false; int syncNote = 1, freezeQ = 0; double qBeat = 0.0;

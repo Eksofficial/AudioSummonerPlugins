@@ -151,13 +151,13 @@ namespace chn
             { "Choir of Fifths",    { { pDensity, 72 }, { pDecay, 4 }, { pTune, 100 }, { pScale, 2 }, { pSpread, 90 }, { pModDepth, 25 }, { pMix, 45 }, { pGlide, 200 }, { pOctSpread, 70 }, { pRtHigh, 0.7 } } },
             { "Choir (Minor)",      { { pDensity, 75 }, { pDecay, 5 }, { pTune, 100 }, { pScale, 1 }, { pSpread, 85 }, { pModDepth, 30 }, { pMix, 50 }, { pGlide, 250 }, { pRtHigh, 0.7 } } },
             { "Major Seventh Hall", { { pDensity, 80 }, { pDecay, 6 }, { pTune, 100 }, { pScale, 7 }, { pDamping, 50 }, { pSpread, 90 }, { pMix, 45 }, { pRtLow, 1.2 }, { pRtHigh, 0.8 }, { pEarly, 30 } } },
-            { "Drone Chord",        { { pDensity, 78 }, { pDecay, 12 }, { pTune, 100 }, { pScale, 8 }, { pFreeze, 1 }, { pMix, 70 }, { pFrzIn, 2 }, { pFrzOut, 4 }, { pFrzMode, 1 }, { pGlide, 400 } } },
+            { "Drone Chord",        { { pDensity, 78 }, { pDecay, 12 }, { pTune, 100 }, { pScale, 8 }, { pMix, 70 }, { pFrzIn, 2 }, { pFrzOut, 4 }, { pFrzMode, 1 }, { pGlide, 400 } } },
             { "Small Room",         { { pDensity, 100 }, { pSize, 20 }, { pDecay, 0.5f }, { pDamping, 55 }, { pModDepth, 10 }, { pMix, 25 }, { pEarly, 60 }, { pDiffuse, 40 }, { pRtHigh, 0.8 } } },
             { "Dialogue Room",      { { pDensity, 100 }, { pSize, 30 }, { pDecay, 0.9f }, { pDamping, 60 }, { pModDepth, 15 }, { pSpread, 50 }, { pMix, 18 }, { pEarly, 50 }, { pRtLow, 0.8 }, { pDiffuse, 30 } } },
             { "Hall",               { { pDensity, 100 }, { pSize, 55 }, { pDecay, 2.4f }, { pDamping, 45 }, { pModDepth, 25 }, { pMix, 30 }, { pEarly, 30 }, { pDiffuse, 60 }, { pRtLow, 1.2 }, { pRtHigh, 0.8 } } },
             { "Cathedral",          { { pDensity, 100 }, { pSize, 85 }, { pDecay, 7.5f }, { pDamping, 55 }, { pModDepth, 30 }, { pMix, 35 }, { pEarly, 20 }, { pDiffuse, 80 }, { pRtLow, 1.3 }, { pRtHigh, 0.7 } } },
             { "Tuned Cathedral",    { { pDensity, 100 }, { pSize, 80 }, { pDecay, 8 }, { pTune, 75 }, { pScale, 0 }, { pDamping, 50 }, { pMix, 38 }, { pRtHigh, 0.8 }, { pGlide, 300 }, { pOctSpread, 60 } } },
-            { "Frozen Hall",        { { pDensity, 100 }, { pSize, 70 }, { pDecay, 10 }, { pFreeze, 1 }, { pMix, 60 }, { pFrzIn, 1.5 }, { pFrzOut, 3 }, { pDiffuse, 70 } } },
+            { "Freeze-Ready Hall",      { { pDensity, 100 }, { pSize, 70 }, { pDecay, 10 }, { pMix, 60 }, { pFrzIn, 1.5 }, { pFrzOut, 3 }, { pDiffuse, 70 } } },
             { "Haunted Corridor",   { { pDensity, 88 }, { pSize, 60 }, { pDecay, 4.5f }, { pTune, 60 }, { pScale, 6 }, { pModDepth, 60 }, { pModRate, 0.2f }, { pFeedback, 0 }, { pMix, 42 }, { pRtHigh, 0.6 }, { pEarly, 40 }, { pCrowd, 4 }, { pCrowdType, 0 }, { pCrowdLvl, -14 }, { pMenace, 30 } } },
             { "Whisper Room",       { { pDensity, 94 }, { pSize, 35 }, { pDecay, 1.6f }, { pDamping, 75 }, { pMix, 28 }, { pEarly, 70 }, { pRtHigh, 0.6 }, { pCrowd, 6 }, { pCrowdType, 0 }, { pCrowdLvl, -12 } } },
             { "From Chorus to Room", { { pDensity, 62 }, { pSize, 45 }, { pDecay, 1.8f }, { pFeedback, 40 }, { pTune, 40 }, { pMix, 40 }, { pJMode, 1 }, { pJFrom, 20 }, { pJTo, 80 }, { pJBars, 16 } } },
@@ -173,7 +173,7 @@ namespace chn
             { "Bright Short Hall", { { pDensity, 90 }, { pDecay, 1.5f }, { pRtLow, 0.6f }, { pRtHigh, 1.5f }, { pMix, 35 } } },
             { "Early Reflections Room", { { pDensity, 85 }, { pEarly, 50 }, { pDiffuse, 40 }, { pDecay, 1.8f }, { pMix, 35 } } },
             { "Dark Loop", { { pDensity, 55 }, { pFeedback, 35 }, { pLoopLp, 3000 }, { pLoopHp, 120 }, { pMix, 45 }, { pMenace, 40 } } },
-            { "Frozen Pad", { { pDensity, 70 }, { pFreeze, 1 }, { pFrzIn, 0.3f }, { pFrzOut, 2.0f }, { pFrzMode, 1 }, { pMix, 60 } } },
+            { "Freeze-Ready Pad", { { pDensity, 70 }, { pFrzIn, 0.3f }, { pFrzOut, 2.0f }, { pFrzMode, 1 }, { pMix, 60 } } },
             { "Ducking Choir", { { pDensity, 60 }, { pScale, 4 }, { pTune, 60 }, { pDuck, 60 }, { pDuckRel, 400 }, { pMix, 55 } } },
             { "Follow the Singer", { { pDensity, 55 }, { pFollowRoot, 1 }, { pTune, 80 }, { pScale, 0 }, { pMix, 50 } } },
             { "Whispering Crowd", { { pDensity, 80 }, { pDecay, 2.5f }, { pCrowd, 10 }, { pCrowdType, 0 }, { pCrowdLvl, -8 }, { pCrowdScatter, 70 }, { pMenace, 15 }, { pMix, 45 } } },
@@ -187,6 +187,21 @@ namespace chn
             { "Dark Distant Cathedral", { { pDensity, 100 }, { pDecay, 5.0f }, { pPreDelay, 60 }, { pLowCut, 150 }, { pHighCut, 5000 }, { pRoot, 2 }, { pScale, 1 }, { pTune, 60 }, { pFine, -12 }, { pOctSpread, 40 }, { pRtMid, 1.4f }, { pRotate, 180 }, { pMix, 35 }, { pMenace, 25 } } },
             { "Slow-Start Journey", { { pJMode, 1 }, { pJFrom, 5 }, { pJTo, 95 }, { pJBars, 16 }, { pJCurve, 80 }, { pMix, 40 } } },
             { "Rotated Rings", { { pDensity, 45 }, { pPlace, 3 }, { pRotate, 90 }, { pDecay, 3.0f }, { pMix, 40 } } },
+            // 1.20.0: more for post and mix, and for games (Freeze is never on in a preset)
+            { "Vocal Doubler",         { { pDensity, 20 }, { pSize, 30 }, { pModDepth, 35 }, { pModRate, 0.35f }, { pSpread, 85 }, { pMix, 35 }, { pLowCut, 150 } } },
+            { "Dialogue Small Booth",  { { pDensity, 92 }, { pSize, 12 }, { pDecay, 0.35f }, { pDamping, 60 }, { pEarly, 50 }, { pMix, 22 }, { pLowCut, 120 }, { pHighCut, 9000 } } },
+            { "Phone Line Comb",       { { pDensity, 48 }, { pSize, 20 }, { pFeedback, 55 }, { pMix, 45 }, { pLowCut, 400 }, { pHighCut, 3400 } } },
+            { "Wide Pad Chorus",       { { pDensity, 28 }, { pSize, 60 }, { pModDepth, 70 }, { pModRate, 0.25f }, { pSpread, 100 }, { pMix, 60 }, { pHighCut, 12000 } } },
+            { "Short Plate Glue",      { { pDensity, 96 }, { pSize, 35 }, { pDecay, 1.1f }, { pDamping, 30 }, { pDiffuse, 60 }, { pMix, 18 }, { pLowCut, 200 }, { pDuck, 30 } } },
+            { "Mix Bus Air Room",      { { pDensity, 100 }, { pSize, 45 }, { pDecay, 0.8f }, { pDamping, 20 }, { pEarly, 30 }, { pMix, 12 }, { pLowCut, 300 } } },
+            { "Strong Chorus",         { { pDensity, 22 }, { pSize, 50 }, { pModDepth, 90 }, { pModRate, 0.8f }, { pSpread, 100 }, { pMix, 70 } } },
+            { "Big Choir Wall",        { { pDensity, 75 }, { pSize, 70 }, { pDecay, 5.0f }, { pTune, 70 }, { pScale, 2 }, { pModDepth, 60 }, { pMix, 75 }, { pCrowd, 6 }, { pCrowdType, 1 }, { pCrowdLvl, -8 } } },
+            { "Cultist Chant",         { { pDensity, 70 }, { pSize, 55 }, { pDecay, 4.0f }, { pTune, 80 }, { pScale, 1 }, { pMix, 55 }, { pCrowd, 10 }, { pCrowdType, 1 }, { pCrowdLvl, -6 }, { pCrowdScatter, 60 }, { pMenace, 35 }, { pOutput, -3 } } },
+            { "Ghost Whispers",        { { pDensity, 90 }, { pSize, 50 }, { pDecay, 3.0f }, { pDamping, 50 }, { pMix, 45 }, { pCrowd, 8 }, { pCrowdType, 0 }, { pCrowdLvl, -6 }, { pCrowdScatter, 80 }, { pMenace, 20 } } },
+            { "Rioting Mob",           { { pDensity, 95 }, { pSize, 60 }, { pDecay, 2.0f }, { pMix, 40 }, { pCrowd, 16 }, { pCrowdType, 2 }, { pCrowdLvl, -4 }, { pCrowdScatter, 90 }, { pCrowdDetune, 70 }, { pMenace, 50 }, { pOutput, -3 } } },
+            { "Insect Swarm",          { { pDensity, 40 }, { pSize, 25 }, { pFeedback, 30 }, { pMix, 45 }, { pCrowd, 12 }, { pCrowdType, 3 }, { pCrowdLvl, -6 }, { pCrowdDetune, 80 }, { pMenace, 40 } } },
+            { "Boss Arena Hall",       { { pDensity, 100 }, { pSize, 85 }, { pDecay, 7.0f }, { pDamping, 35 }, { pMix, 45 }, { pCrowd, 6 }, { pCrowdType, 2 }, { pCrowdLvl, -12 }, { pMenace, 60 }, { pDuck, 40 } } },
+            { "Spirit Voice",          { { pDensity, 55 }, { pSize, 40 }, { pFeedback, -40 }, { pModDepth, 80 }, { pModRate, 0.15f }, { pTune, 60 }, { pScale, 3 }, { pMix, 65 }, { pCrowd, 3 }, { pCrowdType, 0 }, { pCrowdLvl, -10 } } },
         };
         return p;
     }
@@ -253,5 +268,5 @@ namespace chn
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-MMMMMGMMMMMMMPPPPMGGGMGMMGMMPPPPPGMMMGGMMMGMP"; }
+    inline const char* presetGroups() { return "-MMMMMGMMMMMMMPPPPMGGGMGMMGMMPPPPPGMMMGGMMMGMP" "PPPMPPMGGGGGGG"; }
 }

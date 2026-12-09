@@ -156,6 +156,21 @@ namespace fry
             { "Fizz on Top", { { pBands, 1 }, { pX1, 250 }, { pX2, 6000 }, { pMode0, 1 }, { pDrv0, 10 }, { pMode1, 0 }, { pDrv1, 20 }, { pMode2, 6 }, { pDrv2, 40 } } },
             { "Even Flinch", { { pOutput, -3 }, { pHitAmt, 50 }, { pHitFollow, 0 }, { pHitTime, 300 }, { pHitCurve, 2 }, { pMode0, 1 }, { pDrv0, 5 }, { pBias, 30 } } },
             { "Surround Overdrive", { { pLfe, 1 }, { pMode0, 0 }, { pDrv0, 35 }, { pTrSpread, 90 }, { pTrDepth, 20 }, { pFollow, 15 }, { pBias, 10 } } },
+            // 1.9.0: more for post and mix, and for games
+            { "Dialogue Warmth",     { { pMode0, 0 }, { pDrv0, 12 }, { pTone, -10 }, { pMix, 60 }, { pOver, 1 } } },
+            { "Bus Glue Tape",       { { pMode0, 0 }, { pDrv0, 20 }, { pTone, -5 }, { pMix, 70 }, { pBias, 10 }, { pOver, 1 }, { pOutput, -1 } } },
+            { "Parallel Drum Smash", { { pMode0, 7 }, { pDrv0, 55 }, { pMix, 35 }, { pTone, 10 }, { pOutput, -2 } } },
+            { "Bass Tube Body",      { { pBands, 1 }, { pX1, 180 }, { pX2, 2500 }, { pMode0, 1 }, { pDrv0, 30 }, { pMode1, 2 }, { pDrv1, 20 }, { pMode2, 0 }, { pDrv2, 0 }, { pMix, 80 } } },
+            { "Megaphone",           { { pMode0, 6 }, { pDrv0, 50 }, { pTone, 40 }, { pMix, 100 }, { pOutput, -6 } } },
+            { "Walkie-Talkie",       { { pMode0, 21 }, { pDrv0, 45 }, { pTone, 35 }, { pTrMode, 8 }, { pTrRate, 6 }, { pTrDepth, 15 }, { pOutput, -1 } } },
+            { "Old TV Speaker",      { { pMode0, 13 }, { pDrv0, 30 }, { pTone, 25 }, { pMix, 100 }, { pOutput, -3 } } },
+            { "Robot Voice Buzz",    { { pMode0, 15 }, { pDrv0, 40 }, { pTrMode, 2 }, { pTrRate, 40 }, { pTrDepth, 40 }, { pMix, 80 }, { pOutput, -5 } } },
+            { "Low Health Heartbeat", { { pHealth, 30 }, { pHDrive, 70 }, { pHTrem, 70 }, { pHRate, 30 }, { pTrMode, 10 }, { pTrRate, 1.2f }, { pTrDepth, 30 }, { pMode0, 1 }, { pDrv0, 10 } } },
+            { "Shield Breaking",     { { pHealth, 50 }, { pHDrive, 80 }, { pHTrem, 50 }, { pMode0, 20 }, { pDrv0, 25 }, { pTrMode, 8 }, { pTrRate, 10 }, { pHitAmt, 50 } } },
+            { "Possessed Radio",     { { pMode0, 14 }, { pDrv0, 45 }, { pTone, 20 }, { pTrMode, 12 }, { pTrRate, 3 }, { pTrDepth, 50 }, { pDamage, 40 }, { pOutput, -7 } } },
+            { "Explosion Ringing",   { { pHitAmt, 80 }, { pHitTime, 1200 }, { pHitThr, -18 }, { pMode0, 8 }, { pDrv0, 15 }, { pTrMode, 0 }, { pTrRate, 18 }, { pTrDepth, 25 }, { pOutput, -5 } } },
+            { "Mech Footsteps",      { { pMode0, 4 }, { pDrv0, 35 }, { pHitAmt, 40 }, { pHitTime, 150 }, { pTone, -10 }, { pOutput, -4 } } },
+            { "Corrupted Signal",    { { pMode0, 23 }, { pDrv0, 50 }, { pTrMode, 8 }, { pTrRate, 12 }, { pTrDepth, 60 }, { pDamage, 60 }, { pMix, 85 }, { pOutput, -4 } } },
         };
         return p;
     }
@@ -207,5 +222,5 @@ namespace fry
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-MMMMMMMMMMMGMMMMMMMMGGMMMGGGGGGGMGMGP"; }
+    inline const char* presetGroups() { return "-MMMMMMMMMMMGMMMMMMMMGGMMMGGGGGGGMGMGP" "PPPMPPPGGGGGGG"; }
 }

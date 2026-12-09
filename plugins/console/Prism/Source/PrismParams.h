@@ -201,7 +201,7 @@ namespace prm
             { "Shimmer",           { { pMode, mShimmer }, { pTime, 620 }, { pFeedback, 62 }, { pLowPass, 9000 }, { pSpread, 75 }, { pWobble, 25 }, { pMix, 40 }, { pPath, 1 }, { pStep, 45 }, { pHumanize, 10 } } },
             { "Abyss",             { { pMode, mDeShimmer }, { pTime, 780 }, { pFeedback, 66 }, { pLowPass, 2200 }, { pWobble, 35 }, { pSpread, 60 }, { pMix, 45 }, { pWobShape, 2 }, { pWobRate, 0.5 }, { pPath, 3 }, { pSize, 85 } } },
             { "Reverse Echo",      { { pTime, 500 }, { pReverse, 100 }, { pGrain, 250 }, { pFeedback, 35 }, { pLowPass, 10000 }, { pMix, 40 }, { pHumanize, 15 } } },
-            { "Frozen Pad",        { { pTime, 700 }, { pFreeze, 1 }, { pLines, 3 }, { pReverse, 55 }, { pGrain, 300 }, { pSpread, 100 }, { pLowPass, 7000 }, { pWobble, 40 }, { pMix, 60 }, { pWobShape, 2 }, { pPath, 1 }, { pStep, 30 } } },
+            { "Freeze-Ready Pad",        { { pTime, 700 }, { pLines, 3 }, { pReverse, 55 }, { pGrain, 300 }, { pSpread, 100 }, { pLowPass, 7000 }, { pWobble, 40 }, { pMix, 60 }, { pWobShape, 2 }, { pPath, 1 }, { pStep, 30 } } },
             { "Rising Spiral",     { { pTime, 360 }, { pPitch, 3 }, { pReverse, 30 }, { pFeedback, 76 }, { pLowPass, 6000 }, { pSpread, 60 }, { pMix, 45 }, { pPath, 1 }, { pStep, 60 }, { pTrail, 30 }, { pTrailScale, 1 } } },
             { "Falling Spiral",    { { pTime, 360 }, { pPitch, -3 }, { pReverse, 30 }, { pFeedback, 76 }, { pLowPass, 4000 }, { pSpread, 60 }, { pMix, 45 }, { pPath, 1 }, { pStep, 300 }, { pTrail, 30 }, { pTrailScale, 2 }, { pTrailRoot, -5 } } },
             { "Dialogue Bloom",    { { pSync, 1 }, { pDiv, 5 }, { pFeedback, 55 }, { pDuck, 90 }, { pLowPass, 7000 }, { pHighPass, 150 }, { pSpread, 60 }, { pMix, 48 }, { pDuckAtk, 5 }, { pDuckRel, 300 }, { pDuckSens, 3 }, { pDuckKey, 2 } } },
@@ -238,6 +238,15 @@ namespace prm
             { "Canyon",              { { pLines, 3 }, { pTime, 600 }, { pSize, 95 }, { pFeedback, 55 }, { pLowPass, 5000 }, { pMix, 30 }, { pHumanize, 20 }, { pDistance, 70 } } },
             { "Smeared Wash",        { { pLines, 2 }, { pSmear, 70 }, { pFeedback, 65 }, { pLowPass, 7000 }, { pMix, 35 }, { pWobShape, 2 } } },
             { "Pulled-In Lines",     { { pLines, 4 }, { pDistance, 80 }, { pLDist0, 100 }, { pLDist1, 70 }, { pLDist2, 40 }, { pLDist3, 15 }, { pFeedback, 40 }, { pMix, 35 } } },
+            // 2.21.0: a few more (Freeze is never on in a preset)
+            { "Vocal Throw 1/4",     { { pSync, 1 }, { pDiv, 5 }, { pFeedback, 35 }, { pHighPass, 250 }, { pLowPass, 6000 }, { pDuck, 60 }, { pMix, 30 }, { pSpread, 50 } } },
+            { "Dialogue Slap Room",  { { pTime, 45 }, { pFeedback, 8 }, { pLowPass, 5000 }, { pHighPass, 150 }, { pMix, 14 }, { pSpread, 30 } } },
+            { "Trailer Boom Echo",   { { pTime, 380 }, { pFeedback, 45 }, { pLowPass, 3000 }, { pSat, 30 }, { pDuck, 50 }, { pMix, 35 }, { pRearLvl, 0 } } },
+            { "Shimmer Throw",       { { pMode, mShimmer }, { pSync, 1 }, { pDiv, 7 }, { pFeedback, 60 }, { pLowPass, 9000 }, { pDuck, 40 }, { pMix, 35 } } },
+            { "Magic Bolt Trail",    { { pTime, 160 }, { pLines, 3 }, { pSpacing, 40 }, { pFeedback, 50 }, { pTrail, 70 }, { pTrailLen, 2.5f }, { pTrailScale, 2 }, { pMix, 40 }, { pPath, 1 } } },
+            { "Crystal Cave Drips",  { { pTime, 520 }, { pLines, 4 }, { pSpacing, 27 }, { pFeedback, 55 }, { pPitch, 12 }, { pReverse, 40 }, { pTrail, 40 }, { pLowPass, 7000 }, { pMix, 38 } } },
+            { "Radio Tower Ping",    { { pTime, 260 }, { pFeedback, 48 }, { pHighPass, 600 }, { pLowPass, 3500 }, { pBits, 8 }, { pMix, 35 }, { pOcc, 40 } } },
+            { "Canyon Shout",        { { pTime, 640 }, { pLines, 3 }, { pSpacing, 55 }, { pFeedback, 35 }, { pLowPass, 4500 }, { pMix, 32 }, { pDistance, 80 } } },
         });
         return p;
     }
@@ -294,7 +303,7 @@ namespace prm
             case pBLvl0: case pBLvl1: case pBLvl2: case pBLvl3: return "Table B: the level of this line.";
             case pBDistance: return "Table B: how far away the echoes sound.";
             case pSize:     return "The size of the room the echoes live in: down shortens every line's time (a small room, close echoes), up lengthens it. 50 leaves the Times as set.";
-            case pTrail:    return "A magic trail: the echoes ring a set of high, glassy notes that hang in the air and circle round the room, each a note of the chosen scale.";
+            case pTrail:    return "A magic trail: the highs of the sound ring a set of high, glassy notes of the chosen scale that circle round the room and go into the delay lines, so every echo carries them and they die away with the Feedback.";
             case pTrailLen: return "How long the trail rings.";
             case pTrailRoot: return "Moves every note of the trail up or down in semitones.";
             case pTrailScale: return "The notes the trail rings: a pentatonic scale, major, minor, whole tone or an inharmonic bell set.";
@@ -311,7 +320,7 @@ namespace prm
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-MMMMMMMGMMGGPGGPMMGMMGMPPGPMMMMPMMPMPPGGGPGMP"; }
+    inline const char* presetGroups() { return "-MMMMMMMGMMGGPGGPMMGMMGMPPGPMMMMPMMPMPPGGGPGMP" "MPPMGGGG"; }
 
     // Where the lines sit while nobody has moved an angle: the four angles still hold the stored defaults (-60, -20, 20, 60). Then the layout follows the Lines
     // count and mirrors left and right: one line is in front, two sit left and right, three are the front line and a pair, four fan out. (Angles you set stay.)
