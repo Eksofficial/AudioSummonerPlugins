@@ -271,6 +271,19 @@ namespace rkn
             { "Carve For Two Voices", { { pCarveMode, 2 }, { pCarveSlot, 0 }, { pCv3Slot, 2 }, { pCv3Depth, 60 }, { pCarveDepth, 60 } } },
             { "Multiband Tilt", { { pMbMode, 2 }, { pMbB (0, 0), -20 }, { pMbB (0, 4), 2 }, { pMbB (1, 0), -18 }, { pMbB (1, 2), 15 }, { pMbB (1, 3), 200 }, { pMbB (1, 4), 0 }, { pMbB (2, 0), -18 }, { pMbB (2, 4), -1 },
                                   { pMbB (3, 0), -22 }, { pMbB (3, 1), 3 }, { pMbB (3, 2), 5 }, { pMbB (3, 4), 2 } } },
+            // 1.19.0: more for games
+            { "Game: Footsteps Clean",   { { pHP, 70 }, { pG (1), -3.0f }, { pF (1), 300 }, { pG (3), 2.0f }, { pF (3), 2500 }, { pD (3), -30 }, { pCompThresh, -20 }, { pRatio, 3 }, { pAttack, 3 }, { pRelease, 60 } } },
+            { "Game: Weapon Punch",      { { pG (0), 3.0f }, { pF (0), 80 }, { pG (2), -3.0f }, { pF (2), 400 }, { pG (4), 2.5f }, { pF (4), 3500 }, { pCompThresh, -16 }, { pRatio, 4 }, { pAttack, 15 }, { pRelease, 80 }, { pCharacter, 70 } } },
+            { "Game: Creature Body",     { { pG (0), 4.0f }, { pF (0), 120 }, { pG (2), 2.0f }, { pF (2), 600 }, { pG (5), -3.0f }, { pF (5), 9000 }, { pCompThresh, -20 }, { pRatio, 3 }, { pAttack, 25 }, { pRelease, 150 } } },
+            { "Game: Radio Chatter",     { { pHP, 400 }, { pLP, 3500 }, { pG (3), 4.0f }, { pF (3), 1800 }, { pCompThresh, -26 }, { pRatio, 6 }, { pAttack, 2 }, { pRelease, 50 } } },
+            { "Game: Underwater",        { { pLP, 900 }, { pG (0), 3.0f }, { pF (0), 150 }, { pG (5), -12.0f }, { pF (5), 2000 }, { pCompThresh, -24 }, { pRatio, 3 } } },
+            { "Game: Distant Explosion", { { pLP, 2500 }, { pG (0), 3.0f }, { pF (0), 60 }, { pG (2), -2.0f }, { pF (2), 800 }, { pCompThresh, -14 }, { pRatio, 2.5f }, { pAttack, 30 }, { pRelease, 300 } } },
+            { "Game: Magic Air",         { { pHP, 200 }, { pG (5), 5.0f }, { pF (5), 11000 }, { pG (4), 2.0f }, { pF (4), 5000 }, { pCompThresh, -22 }, { pRatio, 2 } } },
+            { "Game: UI Click Tight",    { { pHP, 150 }, { pG (2), -2.0f }, { pF (2), 500 }, { pG (4), 3.0f }, { pF (4), 4000 }, { pCompThresh, -18 }, { pRatio, 4 }, { pAttack, 1 }, { pRelease, 30 } } },
+            { "Game: Ambience Loop Tame", { { pHP, 40 }, { pG (2), -2.5f }, { pF (2), 350 }, { pD (2), -40 }, { pG (5), -2.0f }, { pF (5), 8000 }, { pCompThresh, -30 }, { pRatio, 1.6f }, { pAttack, 50 }, { pRelease, 400 } } },
+            { "Game: Dialogue Bark",     { { pHP, 90 }, { pG (1), -2.5f }, { pF (1), 250 }, { pG (3), 3.0f }, { pF (3), 3000 }, { pCompThresh, -24 }, { pRatio, 4 }, { pAttack, 5 }, { pRelease, 90 } } },
+            { "Game: Loud Gets Brighter Hit", { { pGale, 100 }, { pG (4), 0.0f }, { pF (4), 4000 }, { pGaleG0 + 4, 4.0f }, { pG (0), 0.0f }, { pGaleG0 + 0, 2.0f }, { pCalmAt, -40 }, { pGaleAt, -12 }, { pGust, 0.3f } } },
+            { "Game: Multiband Impact",  { { pMbMode, 1 }, { pMbB (0, 0), -18 }, { pMbB (0, 1), 4 }, { pMbB (0, 2), 20 }, { pMbB (1, 0), -20 }, { pMbB (1, 1), 3 }, { pMbB (2, 0), -22 }, { pMbB (2, 1), 3 }, { pMbB (2, 2), 2 } } },
         });
         return p;
     }
@@ -365,5 +378,5 @@ namespace rkn
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-MMMPPMMPPMMPGPMMGGGGGPPPMPMMPPPPPPPMMGMPPM"; }
+    inline const char* presetGroups() { return "-MMMPPMMPPMMPGPMMGGGGGPPPMPMMPPPPPPPMMGMPPM" "GGGGGGGGGGGG"; }
 }

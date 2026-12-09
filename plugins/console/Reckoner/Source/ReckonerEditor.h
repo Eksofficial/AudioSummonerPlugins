@@ -29,6 +29,9 @@ private:
     void drawGaleNote (juce::Graphics& g, juce::Rectangle<float> r);          // EXTRAS, GALE view: what each Gale knob does, in words
     int graphMode = 0, galeHover = -1;                                        // 0 = DYNAMIC NODES, 1 = GALE; the Gale knob last pointed at (0..11, -1 none)
     sk::con::Dial* galeDial[12] {};
+    sk::con::Key* galeAutoKey = nullptr; bool galeListening = false; int galeTicks = 0, galeShow = 0; std::vector<float> galeHeard;   // Gale AUTO LEVELS
+    void galeAutoPress();
+    void galeFinish();
     sk::con::Key* modeKey[2] {};
     void drawDynNote (juce::Graphics& g, juce::Rectangle<float> r);          // EXTRAS: the plain explanation and a readout for each node
     void setExpanded (bool on);                                              // the EQ screen fills the window

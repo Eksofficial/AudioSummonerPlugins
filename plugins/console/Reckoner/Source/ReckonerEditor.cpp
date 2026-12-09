@@ -821,9 +821,35 @@ sk::con::Key* ReckonerConsole::cycleKey (int param, juce::Rectangle<int> b)
     cycles.push_back ({ k, param }); markChoice (k, param); return k;
 }
 
+void ReckonerConsole::galeAutoPress()
+{
+    if (! galeListening) { galeListening = true; galeHeard.clear(); galeTicks = 0; return; }
+    galeFinish();
+}
+void ReckonerConsole::galeFinish()
+{
+    galeListening = false;
+    if (galeHeard.size() < 30) { galeAutoKey->text = "NOTHING HEARD . PLAY THE SOUND"; galeShow = 90; galeAutoKey->repaint(); return; }
+    std::sort (galeHeard.begin(), galeHeard.end());
+    auto pct = [this] (double p) { return galeHeard[(size_t) juce::jlimit (0, (int) galeHeard.size() - 1, (int) std::lround (p * (double) (galeHeard.size() - 1)))]; };
+    float calm = juce::jlimit (-70.0f, -10.0f, std::round (pct (0.25) * 2.0f) * 0.5f);
+    float gale = juce::jlimit (-50.0f, 0.0f, std::round (pct (0.92) * 2.0f) * 0.5f);
+    if (gale < calm + 6.0f) { gale = juce::jmin (0.0f, calm + 6.0f); calm = juce::jmin (calm, gale - 6.0f); }
+    typed.setParamFromUi (pCalmAt, calm); typed.setParamFromUi (pGaleAt, gale);
+    galeAutoKey->text = "CALM " + juce::String (calm, 1) + " . GALE " + juce::String (gale, 1) + " dB"; galeShow = 150; galeAutoKey->repaint();
+}
+
 void ReckonerConsole::tick()
 {
     if (typed.copyView (view)) haveView = true;
+    if (galeListening)
+    {
+        ++galeTicks;
+        if (haveView && view.galeLevelDb > -70.0f) galeHeard.push_back (view.galeLevelDb);
+        galeAutoKey->text = "LISTENING " + juce::String ((float) galeTicks / 30.0f, 1) + " S . PRESS WHEN DONE"; galeAutoKey->repaint();
+        if (galeTicks >= 15 * 30) galeFinish();
+    }
+    else if (galeShow > 0 && --galeShow == 0) { galeAutoKey->text = "AUTO LEVELS"; galeAutoKey->repaint(); }
     if (learning && haveView) learner.feed (view.specIn, view.inLevel, 1.0 / 30.0);
     if (haveFull && typed.getParam (pLearnAmt) != lastAmt) applyAmount();                     // Amount scales what LEARN found, live
     { static bool once = false; if (! once && getPage() == 0) { once = true; if (std::getenv ("SK_EXPAND") != nullptr) setExpanded (true); } }     // for the screenshot tool
@@ -975,7 +1001,9 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     });
     dial (pTrkRange, "Range", { 630, 336, 62, 90 }); dial (pTrkSpeed, "Speed", { 694, 336, 62, 90 }); dial (pDynAtk, "Loud atk", { 758, 336, 62, 90 }); dial (pDynRel, "Loud rel", { 820, 336, 58, 90 });
     panel ({ 20, 438, 500, 152 }); panel ({ 528, 438, 352, 152 }); panel ({ 20, 598, 860, 92 });
-    label ("THE CHANNELS", { 34, 443, 260, 14 }); label ("THE ANALYZER", { 542, 443, 200, 14 }); label ("GALE: CALM CURVE TO LOUD CURVE BY LEVEL (SEE THE GALE VIEW ABOVE), AND THE FILTERS", { 34, 603, 500, 14 });
+    label ("THE CHANNELS", { 34, 443, 260, 14 }); label ("THE ANALYZER", { 542, 443, 200, 14 }); label ("GALE: CALM CURVE TO LOUD CURVE BY LEVEL, AND THE FILTERS", { 34, 603, 500, 14 });
+    galeAutoKey = key ("AUTO LEVELS", { 640, 600, 232, 16 }, 8.5f, [this] { return galeListening; }, [this] { galeAutoPress(); },
+                       "Sets Calm level and Gale level for you: press it, play the sound for a few seconds (its quiet and its loud parts), then press it again (or wait 15 s). Calm level goes where the sound is quiet most of the time (its 25th percentile), Gale level near its loudest (the 92nd), at least 6 dB apart.");
     {
         static const char* nm[kPairs] = { "L R", "C", "LFE", "Ls Rs", "Lsr Rsr" };
         for (int i = 0; i < kPairs; ++i)
@@ -1004,16 +1032,32 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawBands (g, r); });
     panel ({ 20, 198, 860, 116 });
     label ("COMP . MULTIBAND COMPRESSOR", { 34, 203, 300, 14 });
-    cycleKey (pMbMode, { 34, 224, 200, 30 }); cycleKey (pMbSolo, { 34, 262, 200, 30 });
-    dial (pMbX0, "Cross 1", { 260, 218, 100, 90 }); dial (pMbX1, "Cross 2", { 364, 218, 100, 90 }); dial (pMbX2, "Cross 3", { 468, 218, 100, 90 });
+    // how many bands: a switch of three keys (1.19.0, was a menu)
+    auto bandsNow = [this] { const int m = juce::roundToInt (typed.getParam (pMbMode)); return m == 1 ? 3 : (m == 2 ? 4 : 1); };
+    {
+        static const char* bn[3] = { "1 BAND", "3 BANDS", "4 BANDS" };
+        for (int m = 0; m < 3; ++m)
+            key (bn[m], { 34 + m * 68, 224, 64, 30 }, 9.5f, [this, m] { return juce::roundToInt (typed.getParam (pMbMode)) == m; }, [this, m] { typed.setParamFromUi (pMbMode, (float) m); typed.setParamFromUi (pMbSolo, 0.0f); },
+                 typed.paramHelp (pMbMode));
+    }
+    screen ({ 34, 262, 200, 44 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawFittedText ("SOLO is on each band. Bands not in use are greyed out.", r.reduced (6.0f, 3.0f).toNearestInt(), juce::Justification::centredLeft, 3); });
+    dial (pMbX0, "Cross 1", { 260, 218, 100, 90 })->enabledIf = [bandsNow] { return bandsNow() >= 3; };
+    dial (pMbX1, "Cross 2", { 364, 218, 100, 90 })->enabledIf = [bandsNow] { return bandsNow() >= 3; };
+    dial (pMbX2, "Cross 3", { 468, 218, 100, 90 })->enabledIf = [bandsNow] { return bandsNow() >= 4; };
     for (int b = 0; b < 4; ++b)
     {
         const int x = 20 + b * 217;
         panel ({ (float) x, 322.0f, 208.0f, 318.0f });
-        label ((juce::String ("BAND ") + juce::String (b + 1) + (b == 3 ? "  (4 BANDS ONLY)" : "")), { (float) x + 14.0f, 327.0f, 190.0f, 14.0f });
-        dial (pMbB (b, 0), "Threshold", { x + 2, 346, 100, 94 }); dial (pMbB (b, 1), "Ratio", { x + 106, 346, 100, 94 });
-        dial (pMbB (b, 2), "Attack", { x + 2, 442, 100, 94 }); dial (pMbB (b, 3), "Release", { x + 106, 442, 100, 94 });
-        dial (pMbB (b, 4), "Gain", { x + 2, 538, 100, 94 });
+        label ((juce::String ("BAND ") + juce::String (b + 1) + (b == 3 ? "  (4 BANDS)" : "")), { (float) x + 14.0f, 327.0f, 130.0f, 14.0f });
+        auto used = [bandsNow, b] { return bandsNow() > b && bandsNow() >= 3; };
+        auto* solo = key ("SOLO", { x + 146, 325, 54, 18 }, 8.5f, [this, b] { return juce::roundToInt (typed.getParam (pMbSolo)) == b + 1; },
+                          [this, b] { typed.setParamFromUi (pMbSolo, juce::roundToInt (typed.getParam (pMbSolo)) == b + 1 ? 0.0f : (float) (b + 1)); },
+                          "Plays this band alone, to set it by ear. Click again to hear every band.");
+        solo->enabledIf = used;
+        dial (pMbB (b, 0), "Threshold", { x + 2, 346, 100, 94 })->enabledIf = used; dial (pMbB (b, 1), "Ratio", { x + 106, 346, 100, 94 })->enabledIf = used;
+        dial (pMbB (b, 2), "Attack", { x + 2, 442, 100, 94 })->enabledIf = used; dial (pMbB (b, 3), "Release", { x + 106, 442, 100, 94 })->enabledIf = used;
+        dial (pMbB (b, 4), "Gain", { x + 2, 538, 100, 94 })->enabledIf = used;
         screen ({ x + 110, 552, 90, 66 }, [this, b] (juce::Graphics& g, juce::Rectangle<float> r)
         {
             const bool one = haveView && view.mbBands == 0 && b == 0;                                   // 1 band: Band 1 shows the single compressor
