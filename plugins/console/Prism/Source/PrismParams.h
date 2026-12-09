@@ -244,7 +244,7 @@ namespace prm
 
     inline const char* help (int i)
     {
-        if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-4.5 dB a doubling) and duller (air takes the top). Shared with the other consoles on this track while the track link is on.";
+        if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second. Shared with the other consoles on this track while the track link is on.";
         if (i >= pLine0 && i < pX0) i = pLine0 + (i - pLine0) % kLineParams;                // every line's controls say the same
         switch (i)
         {

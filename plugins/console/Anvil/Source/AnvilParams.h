@@ -10,7 +10,15 @@
 
 namespace anv
 {
-    inline const char* const kTypeNames[4]   = { "Tape", "Tube", "Diode", "Fold" };
+    inline constexpr int kTypes = 6;
+    inline const char* const kTypeNames[kTypes] = { "Tape", "Tube", "Diode", "Fold", "Clip", "Fuzz" };
+    inline const char* const kTypeInfo[kTypes] = {
+        "Smooth and even on both halves of the wave (odd harmonics): warmth, then a rounded squash. The safe one.",
+        "Lopsided, so even harmonics too: thicker and sweeter, the low mids bloom. Good on bass, voices and drum bodies.",
+        "One hard side and one soft side: a grainy, buzzy bite that grows quickly with the Drive.",
+        "The wave folds back on itself at the top: a metallic, ringing edge with many high partials. Best on highs, used lightly.",
+        "A hard clipper with a small knee: flat tops, loud and bright, the peaks simply stop. For snare cracks and slammed transients.",
+        "Part rectified: an octave above and a buzzing fuzz. Rude on purpose; strong on high mids and guitars, gritty on hits." };
     inline const char* const kPosNames[2]    = { "Before Shaper", "After Shaper" };
     inline const char* const kStModeNames[3] = { "Linked", "Dual", "Mid / Side" };
     inline const char* const kWeaponNames[6] = { "Custom", "Pistol", "Rifle", "Shotgun", "Sword", "Explosion" };
@@ -167,6 +175,21 @@ namespace anv
             { "Custom Map: Creature Hit", { { pWeapon, 0 }, { pIntens, 60 }, { pIgA0, 40 }, { pIgA1, 50 }, { pIgA2, 30 }, { pIgA3, 10 }, { pIgS0, 20 }, { pIgS1, 10 }, { pIgS2, -10 }, { pIgS3, -20 },
                                             { pIgD0, 50 }, { pIgD1, 40 }, { pIgD2, 20 }, { pIgD3, 0 }, { pIgL0, 20 }, { pIgL1, 10 }, { pIgL2, 0 }, { pIgL3, -10 }, { pType0, 1 }, { pType1, 1 }, { pBusy, 30 } } },
             { "Rapid Fire Rifle", { { pWeapon, 2 }, { pIntens, 70 }, { pBusy, 70 }, { pHitSat, 40 } } },
+            // 1.10.0: the Clip and Fuzz saturators, more for music, post and games
+            { "Clip the Snare",     { { pAtk1, 30 }, { pAtk2, 60 }, { pAtk3, 30 }, { pSus1, -15 }, { pSus2, -10 }, { pDrv1, 25 }, { pDrv2, 45 }, { pDrv3, 15 }, { pType1, 4 }, { pType2, 4 }, { pType3, 0 }, { pHitSat, 70 }, { pLvl2, -1 }, { pX2, 1200 } } },
+            { "808 Clip",           { { pAtk0, 35 }, { pSus0, 15 }, { pDrv0, 55 }, { pDrv1, 30 }, { pType0, 4 }, { pType1, 4 }, { pX1, 120 }, { pHitSat, 30 }, { pLvl0, -2 }, { pSatMix, 85 } } },
+            { "Fuzz Guitar Edge",   { { pAtk1, 20 }, { pAtk2, 35 }, { pDrv1, 30 }, { pDrv2, 55 }, { pDrv3, 20 }, { pType1, 1 }, { pType2, 5 }, { pType3, 0 }, { pSatMix, 70 }, { pLvl2, -2 }, { pX2, 1400 }, { pX3, 5500 } } },
+            { "Room Mic Smash",     { { pAtk0, 30 }, { pAtk1, 40 }, { pAtk2, 40 }, { pAtk3, 20 }, { pSus0, 30 }, { pSus1, 35 }, { pSus2, 30 }, { pSus3, 20 }, { pDrv0, 40 }, { pDrv1, 50 }, { pDrv2, 50 }, { pDrv3, 30 }, { pType0, 4 }, { pType1, 4 }, { pType2, 4 }, { pType3, 0 }, { pMix, 50 }, { pLvl0, -3 }, { pLvl1, -3 }, { pLvl2, -3 }, { pLvl3, -3 } } },
+            { "Bass DI Grit",       { { pAtk0, 10 }, { pAtk1, 25 }, { pSus0, 5 }, { pDrv0, 20 }, { pDrv1, 45 }, { pDrv2, 25 }, { pType0, 1 }, { pType1, 5 }, { pType2, 2 }, { pX1, 100 }, { pX2, 700 }, { pSatMix, 75 }, { pLvl1, -2 } } },
+            { "Breakbeat Fuzz",     { { pAtk0, 25 }, { pAtk1, 35 }, { pAtk2, 45 }, { pAtk3, 35 }, { pSus0, -10 }, { pSus1, -15 }, { pSus2, -15 }, { pSus3, -10 }, { pDrv1, 40 }, { pDrv2, 50 }, { pDrv3, 30 }, { pType1, 5 }, { pType2, 5 }, { pType3, 4 }, { pMix, 70 }, { pLvl2, -2 }, { pLvl3, -2 } } },
+            { "Crisp Footsteps",    { { pAtk0, -10 }, { pAtk1, 15 }, { pAtk2, 35 }, { pAtk3, 30 }, { pSus0, -10 }, { pSus1, -20 }, { pSus2, -25 }, { pSus3, -20 }, { pDrv2, 10 }, { pType2, 0 }, { pX1, 180 }, { pX2, 1500 }, { pRange, 10 } } },
+            { "Door Slam Weight",   { { pAtk0, 45 }, { pAtk1, 30 }, { pAtk2, 10 }, { pSus0, -15 }, { pSus1, -20 }, { pSus2, -10 }, { pDrv0, 30 }, { pDrv1, 15 }, { pType0, 1 }, { pType1, 0 }, { pHitSat, 50 }, { pLvl0, -1 } } },
+            { "Trailer Hit Clip",   { { pAtk0, 50 }, { pAtk1, 50 }, { pAtk2, 40 }, { pAtk3, 25 }, { pSus0, 10 }, { pDrv0, 45 }, { pDrv1, 40 }, { pDrv2, 30 }, { pDrv3, 10 }, { pType0, 4 }, { pType1, 4 }, { pType2, 1 }, { pHitSat, 80 }, { pLfe, 1 }, { pRear, 70 }, { pLvl0, -3 }, { pLvl1, -3 } } },
+            { "Soft Dialogue Edges", { { pAtk1, -10 }, { pAtk2, -20 }, { pAtk3, -25 }, { pSus2, 5 }, { pDrv1, 10 }, { pType1, 1 }, { pX1, 180 }, { pX2, 2200 }, { pX3, 7000 }, { pSatMix, 60 } } },
+            { "Punch Impact Clip",  { { pWeapon, 0 }, { pIntens, 55 }, { pAtk0, 30 }, { pAtk1, 40 }, { pAtk2, 30 }, { pDrv0, 25 }, { pDrv1, 30 }, { pType0, 4 }, { pType1, 4 }, { pHitSat, 60 }, { pBusy, 20 }, { pOutput, -3 } } },
+            { "Creature Roar Fuzz", { { pSus0, 15 }, { pSus1, 25 }, { pSus2, 20 }, { pDrv1, 40 }, { pDrv2, 50 }, { pType1, 1 }, { pType2, 5 }, { pHitSat, -40 }, { pIntens, 40 }, { pSatMix, 80 }, { pLvl2, -2 }, { pOutput, -4 } } },
+            { "Magic Zap Fold",     { { pAtk2, 40 }, { pAtk3, 60 }, { pSus3, -20 }, { pDrv2, 40 }, { pDrv3, 60 }, { pType2, 3 }, { pType3, 3 }, { pHitSat, 60 }, { pIntens, 50 }, { pLvl3, -3 } } },
+            { "Heavy Melee",        { { pWeapon, 4 }, { pIntens, 75 }, { pBusy, 25 }, { pType0, 1 }, { pType1, 4 }, { pType2, 2 }, { pHitSat, 50 }, { pSlow, 60 } } },
         };
         return p;
     }
@@ -175,7 +198,7 @@ namespace anv
     {
         switch (i)
         {
-            case pGDist: return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-4.5 dB a doubling) and duller (air takes the top). Shared with the other consoles on this track while the track link is on.";
+            case pGDist: return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second. Shared with the other consoles on this track while the track link is on.";
             case pAtk0: case pAtk1: case pAtk2: case pAtk3: return "How much the start of every sound in this band is turned up (positive) or softened (negative). The attack is found as the fast level running ahead of the slow one, so there is no threshold to set.";
             case pSus0: case pSus1: case pSus2: case pSus3: return "How much of this band's body and tail is turned up (positive) or dried out (negative). It leaves the start of a hit alone and does not lift the noise floor (see Floor on the extras page).";
             case pDrv0: case pDrv1: case pDrv2: case pDrv3: return "How hard this band is saturated. The level is kept about even, so the dial changes the colour more than the loudness.";
@@ -187,7 +210,7 @@ namespace anv
             case pMix: return "Dry to shaped. The dry sound is delayed to line up with the bands.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter on every pair of channels).";
-            case pType0: case pType1: case pType2: case pType3: return "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics. Diode: a hard side and a soft side. Fold: the wave folds back on itself, a metallic edge. Click to change.";
+            case pType0: case pType1: case pType2: case pType3: return "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics. Diode: a hard side and a soft side. Fold: the wave folds back on itself, a metallic edge. Clip: a hard clipper, flat tops. Fuzz: part rectified, an octave and a buzz. Click to pick from the pictures.";
             case pSolo0: case pSolo1: case pSolo2: case pSolo3: return "Hear this band alone (several can be soloed together).";
             case pMute0: case pMute1: case pMute2: case pMute3: return "Silence this band.";
             case pDepth0: case pDepth1: case pDepth2: case pDepth3: return "How much of this band's Attack, Sustain and Drive is applied: 0 leaves the band as it is, 100 is the dial settings in full.";
@@ -216,5 +239,5 @@ namespace anv
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-MMMPPMMMMMMMMMMMPPPMPMMPPPPGGGGGGGGMGG"; }
+    inline const char* presetGroups() { return "-MMMPPMMMMMMMMMMMPPPMPMMPPPPGGGGGGGGMGG" "MMMMMMPPPPGGGG"; }
 }

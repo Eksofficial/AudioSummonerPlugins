@@ -205,6 +205,8 @@ namespace sk::con
         bool active() const { return ! enabledIf || enabledIf(); }
         // opt-in: while greyOn() is true the dial is drawn dimmed (the setting is not used right now); it still takes the mouse (Vane: Fly Position while Auto is on)
         std::function<bool()> greyOn;
+        // opt-in: drawn as a vertical fader (a slot, a lit fill and a cap) instead of a knob; the mouse works the same (Anvil: the band Drives)
+        bool fader = false;
         Dial (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), baseIndex (idx), label (lbl), baseLabel (lbl)
         {
             prm = proc.state->getParameter (proc.info (idx).id);
@@ -265,7 +267,31 @@ namespace sk::con
             const float cx = kb.getCentreX(), cy = kb.getCentreY(), R = s * 0.5f;
             const float n = norm();
             auto dir = [] (float t) { const float a = juce::degreesToRadians (-135.0f + 270.0f * t); return juce::Point<float> (std::sin (a), -std::cos (a)); };
-            if (hw)
+            if (fader)
+            {
+                // the slot from the top of the box to the label, the fill from the bottom, a cap at the value
+                const auto slot = juce::Rectangle<float> (b.getCentreX() - 4.0f, b.getY() + 10.0f, 8.0f, b.getHeight() - valueH - labelH - 34.0f);
+                const juce::Colour fillC = hw ? col (0xfff4f6f8) : (dark ? sk::slate::ember : kArc);
+                g.setColour (kTick);
+                for (int i = 0; i <= 10; ++i)
+                {
+                    const float y = slot.getBottom() - slot.getHeight() * (float) i / 10.0f, w = i % 5 == 0 ? 9.0f : 5.0f;
+                    g.drawLine (slot.getX() - 4.0f - w, y, slot.getX() - 4.0f, y, i % 5 == 0 ? 1.4f : 1.0f);
+                    g.drawLine (slot.getRight() + 4.0f, y, slot.getRight() + 4.0f + w, y, i % 5 == 0 ? 1.4f : 1.0f);
+                }
+                g.setColour (dark || hw ? juce::Colours::black.withAlpha (0.6f) : kRing); g.fillRoundedRectangle (slot, 4.0f);
+                const float y = slot.getBottom() - slot.getHeight() * n;
+                if (n > 0.002f) { g.setColour (fillC); g.fillRoundedRectangle (slot.withTop (y), 4.0f); }
+                const auto cap = juce::Rectangle<float> (juce::jmin (46.0f, b.getWidth() - 12.0f), 16.0f).withCentre ({ b.getCentreX(), y });
+                for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.08f)); g.fillRoundedRectangle (cap.expanded ((float) i * 1.4f).translated (0.0f, 2.0f), 4.0f); }
+                if (dark || hw) g.setGradientFill (juce::ColourGradient (col (0xff4a4f58), cap.getX(), cap.getY(), col (0xff101114), cap.getX(), cap.getBottom(), false));
+                else g.setGradientFill (juce::ColourGradient (col (0xfff6f9fd), cap.getX(), cap.getY(), col (0xffc3cfdf), cap.getX(), cap.getBottom(), false));
+                g.fillRoundedRectangle (cap, 4.0f);
+                g.setColour (dark || hw ? fillC : col (0xff4a5668)); g.fillRect (cap.getX() + 5.0f, cap.getCentreY() - 1.0f, cap.getWidth() - 10.0f, 2.0f);
+                if (linkOff != 0.0f) { g.setColour (sk::slate::emberHi.withAlpha (0.8f)); const float ly = slot.getBottom() - slot.getHeight() * juce::jlimit (0.0f, 1.0f, n + linkOff); g.drawLine (slot.getRight() + 2.0f, y, slot.getRight() + 2.0f, ly, 2.0f); }
+                caption (g, label.toUpperCase(), { 0.0f, b.getBottom() - valueH - labelH - 2.0f, b.getWidth(), labelH }, kInk, juce::Justification::centred);
+            }
+            else if (hw)
             {
                 const float rr = R - 5.0f;
                 g.setColour (kTick);                                                                         // the tick ring
@@ -312,9 +338,9 @@ namespace sk::con
                 g.setColour (col (0xff4a5668));
                 g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f, 3.0f);
             }
-            if (linkOff != 0.0f) sk::ui::drawLinkArc (g, cx, cy, R + 1.0f, n, linkOff);   // Summoner Link: how far Puppeteer moves it
-            caption (g, label.toUpperCase(), { 0.0f, kb.getBottom() + 1.0f, b.getWidth(), labelH }, kInk, juce::Justification::centred);
-            if (dark)
+            if (! fader && linkOff != 0.0f) sk::ui::drawLinkArc (g, cx, cy, R + 1.0f, n, linkOff);   // Summoner Link: how far Puppeteer moves it
+            if (! fader) caption (g, label.toUpperCase(), { 0.0f, kb.getBottom() + 1.0f, b.getWidth(), labelH }, kInk, juce::Justification::centred);
+            if (dark && ! fader)
             {
                 // a small rune before the name, and runes rising off the dial when it is at its maximum
                 const float lw = sk::slate::font (9.5f).withExtraKerningFactor (0.1f).getStringWidthFloat (label.toUpperCase());

@@ -142,7 +142,7 @@ namespace anv
             {
                 atkB[i] = v[pAtk0 + i] * 0.01; susB[i] = v[pSus0 + i] * 0.01; drvB[i] = v[pDrv0 + i] * 0.01; lvlB[i] = v[pLvl0 + i];
                 atk[i] = atkB[i]; sus[i] = susB[i]; drv[i] = drvB[i]; lvl[i] = sk::dbToLin (lvlB[i]);
-                type[i] = std::clamp ((int) (v[pType0 + i] + 0.5f), 0, 3); depth[i] = v[pDepth0 + i] * 0.01;
+                type[i] = std::clamp ((int) (v[pType0 + i] + 0.5f), 0, kTypes - 1); depth[i] = v[pDepth0 + i] * 0.01;
                 muted[i] = v[pMute0 + i] > 0.5f; solo[i] = v[pSolo0 + i] > 0.5f;
             }
             weapon = std::clamp ((int) (v[pWeapon] + 0.5f), 0, 5); intTgt = v[pIntens] * 0.01; busyAmt = v[pBusy] * 0.01;
@@ -302,6 +302,13 @@ namespace anv
 
         // the gain a band has in dB for the first channel (tests, window)
         double bandGain (int i) const { return vGain[i]; }
+        // a saturator's curve (the window's picker draws it): the shape at a gain, with the make-up the band uses
+        static double curveAt (int type, double u, double drive01)
+        {
+            const double g = sk::dbToLin (36.0 * drive01), ref = g * 0.25;
+            const double comp = type == 3 ? 0.63662 * std::pow (g, -0.37) : 0.25 / std::max (0.1, 0.5 * (std::abs (shape (type, ref)) + std::abs (shape (type, -ref))));
+            return shape (type, u * g) * comp - shape (type, 0.0) * comp;
+        }
 
     private:
         static constexpr int kTaps = 15;
@@ -347,6 +354,8 @@ namespace anv
                 case 1:  return std::tanh (u + 0.3) - 0.2913126;                                   // Tube: biased, so even harmonics (the DC is taken out later)
                 case 2:  return u >= 0.0 ? 1.0 - std::exp (-u) : -0.75 * (1.0 - std::exp (1.6 * u));   // Diode: a hard side and a soft side
                 case 3:  return std::sin (u * 1.5707963267948966);                                 // Fold: the wave turns back on itself
+                case 4:  return u / std::pow (1.0 + std::pow (std::abs (u), 10.0), 0.1);           // Clip: flat tops with only a small knee (hard, bright)
+                case 5:  { const double t = std::tanh (1.6 * u); return 0.62 * t + 0.38 * std::abs (t) * t * t + 0.25 * std::abs (t); }   // Fuzz: rectified in part, an octave and a buzz
                 default: return std::tanh (u);                                                      // Tape
             }
         }

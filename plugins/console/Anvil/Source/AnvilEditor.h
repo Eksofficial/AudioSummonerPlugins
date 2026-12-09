@@ -4,8 +4,8 @@
 #include "SkConsole.h"
 #include "SkGameKit.h"
 
-// Anvil's window: a scope of what every band is doing (the gain each band has now as a line, the hit it is in as a glow), four columns of dials (Attack,
-// Sustain, Drive, Level) with a small meter each, and the crossovers. Each band's saturator, solo, mute and depth are a popover on the main page (the "..." key). Page 2: the followers; where the
+// Anvil's window: a scope of what every band is doing (the gain each band has now as a line, the hit it is in as a glow), four bands (Solo, Mute, a saturator key
+// that opens a picker with a picture of each curve, Attack, Sustain, Level, Depth, the Drive as a fader) with a small meter each, and the crossovers. Page 2: the followers; where the
 // saturator sits and Hit Sat; the surround amounts and Delta Listen.
 class AnvilConsole : public sk::con::Console
 {
@@ -46,4 +46,5 @@ private:
     sk::game::Touch gridTouch;
     int dragCell = -1; float dragY0 = 0.0f, dragV0 = 0.0f;
     juce::String msg; int msgTicks = 0;
+    std::unique_ptr<juce::Component> picker; int pickTarget = 0;     // the saturator picker and the band it is for
 };
