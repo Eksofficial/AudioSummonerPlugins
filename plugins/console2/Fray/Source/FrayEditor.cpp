@@ -313,7 +313,7 @@ void FrayConsole::tick()
         hitWas = view.hitEnv > 0.5f ? true : (view.hitEnv < 0.2f ? false : hitWas);
     }
     {
-        float m8[8]; const int mask = typed.copyMeters (m8); meters.update (m8, mask);
+        float m8[8]; const int mask = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mask, w8);
         flash = juce::jmax (0.0f, flash - 0.06f);
         if (getPage() == 2) repaint();
         if (picker != nullptr && picker->isShowing()) picker->repaint();

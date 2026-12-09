@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.20.0 |
+| | | Temper | 2.21.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,16 +88,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.2 |
-| | | Prism | 2.20.0 |
-| | | Vane | 1.16.0 |
-| | | Chantry | 1.19.0 |
-| | | Reckoner | 1.18.0 |
-| | | Nimbus | 1.13.0 |
-| | | Anvil | 1.9.0 |
-| | | Warden | 1.4.0 |
-| | | Fray | 1.8.0 |
-| | | Vault | 1.8.0 |
-| | | Thud | 1.4.0 |
+| | | Prism | 2.21.0 |
+| | | Vane | 1.17.0 |
+| | | Chantry | 1.20.0 |
+| | | Reckoner | 1.19.0 |
+| | | Nimbus | 1.14.0 |
+| | | Anvil | 1.10.0 |
+| | | Warden | 1.5.0 |
+| | | Fray | 1.9.0 |
+| | | Vault | 1.9.0 |
+| | | Thud | 1.5.0 |
 | | | Throng | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
@@ -111,6 +111,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Feedback round (2026-12-09): Anvil 1.10.0, Chantry 1.20.0, Nimbus 1.14.0, Prism 2.21.0, Reckoner 1.19.0, Vane 1.17.0, Fray 1.9.0, Temper 2.21.0, Thud 1.5.0, Vault 1.9.0, Warden 1.5.0
+- Menus in the house look (`SkSlate.h` `MenuStyled`): the monitor, RND, preset and choice menus of every console are drawn in the window's screen colours and mono font (they were the system's).
+- RND and > swapped in the header.
+- 7.1 meters on every GAME page: a second, narrow bar in another colour beside each speaker shows WET (THE CHANGE), the level of the output minus the dry input on that speaker: what the effect adds or removes.
+- The game band: PREVIEW is SYNC (on: one round of SWEEP lasts 1 to 32 bars of the host's tempo and follows the song while it plays; off: 1 to 30 s), HOLD is a sweep-time slider, the slider moves the game dial itself; SWEEP off puts the dial back.
+- Distance is gentler and slower (`SkDistance.h`): -2.5 dB a doubling (-12.5 dB at 32 m, was -22.5), a two-pole low-pass down to 3 kHz, changes glide over 0.4 s, and a small room (four combs, two all-passes) and an echo (80 to 140 ms) that grow with the distance, spread over every speaker but the LFE. 0 is still bit for bit untouched. Measured offline on noise: -4.8 dB at 2 m, -12.7 dB at 8 m, -20.3 dB at 32 m with the air loss.
+- PLACE copy / paste is not shown in the preset menu of plugins that share only Distance (Anvil, Fray, Thud).
 
 ### Game band, one Distance, monitor key, place copy / paste (2026-12-09): Anvil 1.9.0, Chantry 1.19.0, Nimbus 1.13.0, Prism 2.20.0, Reckoner 1.18.0, Vane 1.16.0, Fray 1.8.0, Temper 2.20.0, Thud 1.4.0, Vault 1.8.0, Warden 1.4.0
 - Monitor key (all 11; replaces BIN; `SkMonitor.h`): a menu of Off, Binaural, Lo/Ro, Lt/Rt and Mono. Binaural is a spherical head now (Brown and Duda head-shadow shelf and Woodworth delay per ear, a duller sound from behind, every angle at the same power, the LFE at both ears, six quiet early reflections) instead of a per-speaker low-pass; not a measured HRTF, so front and back are told apart less than with a real head. Lo/Ro is ITU (L + 0.707 C + 0.707 Ls + 0.707 Lsr, no LFE), Lt/Rt the Dolby matrix (surrounds 90 degrees shifted, opposite in Lt and Rt), Mono (Lo + Ro) / 2. On a stereo track every mode runs the plugin as virtual 7.1. Old sessions with BIN on open in Binaural. Offline (synthetic noise per speaker): fold-down levels exact, Lt/Rt surrounds at correlation -1, binaural louder ear on the right side for every speaker, 0.5 % CPU.

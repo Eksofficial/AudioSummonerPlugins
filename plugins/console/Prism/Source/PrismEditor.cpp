@@ -366,7 +366,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
 
     // ---- places (the same grid as Temper's)
     brand.setBounds (30, 19, 190, 30);
-    prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 164, 30); randKey.setBounds (440, 20, 32, 28); nextKey.setBounds (476, 20, 32, 28);
+    prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 164, 30); nextKey.setBounds (440, 20, 32, 28); randKey.setBounds (476, 20, 32, 28);
     randKey.text = "RND"; randKey.font = 8.5f; randKey.isOn = [] { return false; };
     randKey.onClick = [this] { randomisePage(); };
     randKey.onRightClick = [this] { randMenu(); };
@@ -672,7 +672,7 @@ void PrismConsole::presetMenu()
 void PrismConsole::timerCallback()
 {
     if (typed.copyView (view)) haveView = true;
-    { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
+    { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
     t += 1.0f / 30.0f;
     if (pcon::darkSkin)                                                      // the haunting: the glow, the eye, the cracks (about 15 repaints a second)
     {
@@ -1181,7 +1181,7 @@ void PrismConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (kText); g.fillEllipse (c.x - 3.0f, c.y - 3.0f, 6.0f, 6.0f);
 }
 
-// the game band: the game dial (top left), THE GAME SENDS with PREVIEW / SWEEP / HOLD, the shared Distance and its track link (y 64 to 190, as on every console)
+// the game band: the game dial (top left), THE GAME SENDS with SYNC / SWEEP / sweep time, the shared Distance and its track link (y 64 to 190, as on every console)
 sk::band::Look PrismConsole::bandLook() const
 {
     sk::band::Look lk; lk.text = pcon::kText; lk.dim = pcon::kTextDim; lk.lit = pcon::darkSkin ? sk::slate::emberHi : pcon::kLit; lk.grid = pcon::kTextDim.withAlpha (0.22f);
@@ -1194,14 +1194,15 @@ void PrismConsole::gameBand (int param, const juce::String& name)
     extraPanels.push_back ({ juce::Rectangle<float> (156, 64, 588, 126), false, 2 });
     bandWatch = std::make_unique<sk::band::Watch> (typed, param); bandName = name;
     auto* sc = extraScreen ({ 164, 72, 572, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::band::draw (g, r, *bandWatch, typed, bandName, bandLook()); });
-    key ("PREVIEW", { 304, 154, 70, 22 }, 9.5f, [this] { return bandWatch->isPreviewing(); }, [this] { bandWatch->setPreview (! bandWatch->isPreviewing()); },
-         "Try the game dial as if the game sent it: the slider moves it. PREVIEW off puts the dial back where it was.");
+    key ("SYNC", { 304, 154, 52, 22 }, 9.5f, [this] { return bandWatch->isSynced(); }, [this] { bandWatch->setSynced (! bandWatch->isSynced()); repaint(); },
+         "SYNC on: one round of SWEEP lasts bars of the host's tempo and follows the song while it plays. Off: seconds.");
     bandSlider = std::make_unique<sk::band::Slider> (*bandWatch, bandLook());
-    bandSlider->setBounds (380, 156, 200, 18); addAndMakeVisible (*bandSlider); reg (*bandSlider);
-    key ("SWEEP", { 588, 154, 66, 22 }, 9.5f, [this] { return bandWatch->isSweeping(); }, [this] { bandWatch->toggleSweep(); },
-         "The preview moves by itself, up and down, 8 s a round: hear the whole range while you set the rest.");
-    key ("HOLD", { 660, 154, 68, 22 }, 9.5f, [] { return false; }, [this] { bandWatch->hold(); repaint(); }, "Keep the previewed value (the dial stays there) and end the preview.");
-    bandWatch->onTick = [this, sc] { if (sc->isShowing()) { sc->repaint(); bandSlider->repaint(); } };
+    bandSlider->setBounds (362, 156, 220, 18); addAndMakeVisible (*bandSlider); reg (*bandSlider);
+    key ("SWEEP", { 588, 154, 62, 22 }, 9.5f, [this] { return bandWatch->isSweeping(); }, [this] { bandWatch->toggleSweep(); },
+         "The game dial moves up and down by itself, one round in the time beside it: hear the whole range while you set the rest. Off puts the dial back.");
+    bandTime = std::make_unique<sk::band::TimeSlider> (*bandWatch, bandLook());
+    bandTime->setBounds (656, 154, 72, 22); addAndMakeVisible (*bandTime); reg (*bandTime);
+    bandWatch->onTick = [this, sc] { if (sc->isShowing()) { sc->repaint(); bandSlider->repaint(); bandTime->repaint(); } };
     if (typed.gameDistanceParam() >= 0)
     {
         extraPanels.push_back ({ juce::Rectangle<float> (752, 64, 128, 126), false, 2 }); extraCaps.push_back ({ "DISTANCE", { 764, 68, 112, 14 }, 2 });

@@ -53,6 +53,7 @@ namespace sk::con
             kInk = col (0xff4b473d); kInkDim = col (0xff6f6a5d); kRing = col (0xff141618); kTick = col (0xff62748a);
             kScreen = screenLight; kText = textLight; kTextDim = textDimLight;
         }
+        { auto& mc = sk::slate::menu(); mc.bg = kScreen; mc.text = kText; mc.dim = kTextDim; mc.edge = d ? sk::slate::line : kInk.withAlpha (0.6f); mc.lit = &kLit; }
     }
     // 0 light, 1 dark, 2 hardware
     inline void applyMode (int m)
@@ -473,7 +474,7 @@ namespace sk::con
             helpButton.fill = [] { return kScreen; };
             addAndMakeVisible (helpButton);
             brand.setBounds (30, 19, 190, 30);
-            prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 164, 30); randKey.setBounds (440, 20, 32, 28); nextKey.setBounds (476, 20, 32, 28);
+            prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 164, 30); nextKey.setBounds (440, 20, 32, 28); randKey.setBounds (476, 20, 32, 28);
             randKey.text = "RND"; randKey.font = 8.5f; randKey.isOn = [] { return false; };
             randKey.onClick = [this] { randomisePage(); };
             randKey.onRightClick = [this] { randMenu(); };
@@ -655,7 +656,7 @@ namespace sk::con
         }
         void randomisePage() { randSession.randomise (proc, pageControls()); repaint(); }
         // ---- the game band (SkGameBand.h): call it on the GAME page where the top graph would be. The game dial (top left), THE GAME SENDS
-        // readout with PREVIEW / SWEEP / HOLD, and the shared Distance with its track link. y 64 to 190, the same place on every console.
+        // readout with SYNC / SWEEP / sweep time, and the shared Distance with its track link. y 64 to 190, the same place on every console.
         sk::band::Look bandLook() const
         {
             sk::band::Look lk; lk.text = kText; lk.dim = kTextDim; lk.lit = dark ? sk::slate::emberHi : kLit; lk.grid = kTextDim.withAlpha (0.22f);
@@ -668,15 +669,15 @@ namespace sk::con
             panel ({ 156, 64, 588, 126 });
             bandWatch = std::make_unique<sk::band::Watch> (proc, param); bandName = name;
             auto* sc = screen ({ 164, 72, 572, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::band::draw (g, r, *bandWatch, proc, bandName, bandLook()); });
-            key ("PREVIEW", { 304, 154, 70, 22 }, 9.5f, [this] { return bandWatch->isPreviewing(); }, [this] { bandWatch->setPreview (! bandWatch->isPreviewing()); },
-                 "Try the game dial as if the game sent it: the slider moves it. PREVIEW off puts the dial back where it was.");
+            key ("SYNC", { 304, 154, 52, 22 }, 9.5f, [this] { return bandWatch->isSynced(); }, [this] { bandWatch->setSynced (! bandWatch->isSynced()); repaint(); },
+                 "SYNC on: one round of SWEEP lasts bars of the host's tempo and follows the song while it plays. Off: seconds.");
             bandSlider = std::make_unique<sk::band::Slider> (*bandWatch, bandLook());
-            bandSlider->setBounds (380, 156, 200, 18); addAndMakeVisible (*bandSlider); reg (*bandSlider);
-            key ("SWEEP", { 588, 154, 66, 22 }, 9.5f, [this] { return bandWatch->isSweeping(); }, [this] { bandWatch->toggleSweep(); },
-                 "The preview moves by itself, up and down, 8 s a round: hear the whole range while you set the rest.");
-            key ("HOLD", { 660, 154, 68, 22 }, 9.5f, [] { return false; }, [this] { bandWatch->hold(); repaint(); },
-                 "Keep the previewed value (the dial stays there) and end the preview.");
-            bandWatch->onTick = [this, sc] { if (sc->isShowing()) { sc->repaint(); bandSlider->repaint(); } };
+            bandSlider->setBounds (362, 156, 220, 18); addAndMakeVisible (*bandSlider); reg (*bandSlider);
+            key ("SWEEP", { 588, 154, 62, 22 }, 9.5f, [this] { return bandWatch->isSweeping(); }, [this] { bandWatch->toggleSweep(); },
+                 "The game dial moves up and down by itself, one round in the time beside it: hear the whole range while you set the rest. Off puts the dial back.");
+            bandTime = std::make_unique<sk::band::TimeSlider> (*bandWatch, bandLook());
+            bandTime->setBounds (656, 154, 72, 22); addAndMakeVisible (*bandTime); reg (*bandTime);
+            bandWatch->onTick = [this, sc] { if (sc->isShowing()) { sc->repaint(); bandSlider->repaint(); bandTime->repaint(); } };
             if (proc.gameDistanceParam() >= 0)
             {
                 panel ({ 752, 64, 128, 126 }); label ("DISTANCE", { 764, 68, 112, 14 });
@@ -834,7 +835,7 @@ namespace sk::con
 
     protected:
         sk::SkProcessorBase& proc;
-        sk::ui::LookAndFeel lnf;
+        sk::slate::MenuStyled<sk::ui::LookAndFeel> lnf;
         std::vector<std::unique_ptr<Key>> keys;
         std::vector<std::unique_ptr<Dial>> dials;
         std::vector<std::unique_ptr<Screen>> screens;
@@ -843,7 +844,7 @@ namespace sk::con
         std::vector<sk::pop::Panel*> popPanels;
         std::vector<std::pair<Key*, int>> popCycles;
         Key randKey;
-        std::unique_ptr<sk::band::Watch> bandWatch; std::unique_ptr<sk::band::Slider> bandSlider; juce::String bandName; Key* bandLinkKey = nullptr;
+        std::unique_ptr<sk::band::Watch> bandWatch; std::unique_ptr<sk::band::Slider> bandSlider; std::unique_ptr<sk::band::TimeSlider> bandTime; juce::String bandName; Key* bandLinkKey = nullptr;
         std::vector<std::pair<Key*, int>> rndChoices;
         sk::rnd::Session randSession;
         Screen brand, presetScreen;

@@ -218,7 +218,7 @@ sk::con::Key* VaultConsole::cycleKey (int param, juce::Rectangle<int> b)
 void VaultConsole::tick()
 {
     if (typed.copyView (view)) haveView = true;
-    { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
+    { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
     for (auto& c : cycles)
     {
         const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));

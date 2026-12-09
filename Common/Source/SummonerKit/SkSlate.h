@@ -45,6 +45,47 @@ namespace sk::slate
 
     inline juce::Font font (float h) { return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h * 0.92f, juce::Font::bold)); }   // the title's face, everywhere
 
+    // Menus in the console look (the preset menu, choice keys, the monitor key, RND): a dark screen, the console's mono face, the lit colour for
+    // the ticked and hovered rows. The windows' look-and-feel is MenuStyled<theirs>; each window's applySkin() fills menu() with its colours.
+    struct MenuColours { juce::Colour bg { 0xff070908 }, text { 0xffd8e8dc }, dim { 0xff7f9487 }, edge { 0xff353c44 }; const juce::Colour* lit = nullptr; };
+    inline MenuColours& menu() { static MenuColours m; return m; }
+    template <class Base> struct MenuStyled : Base
+    {
+        juce::Colour litC() const { return menu().lit != nullptr ? *menu().lit : juce::Colour (0xffb9d8ff); }
+        juce::Font getPopupMenuFont() override { return font (14.0f); }
+        void drawPopupMenuBackground (juce::Graphics& g, int w, int h) override
+        {
+            g.fillAll (menu().bg);
+            g.setColour (menu().edge); g.drawRect (0, 0, w, h, 2);
+            g.setColour (juce::Colours::white.withAlpha (0.025f)); for (int y = 0; y < h; y += 3) g.drawHorizontalLine (y, 0.0f, (float) w);   // scan lines, as on the screens
+        }
+        void drawPopupMenuSectionHeader (juce::Graphics& g, const juce::Rectangle<int>& area, const juce::String& name) override
+        {
+            g.setColour (litC().withAlpha (0.85f)); g.setFont (font (11.0f));
+            g.drawFittedText (">> " + name.toUpperCase(), area.reduced (12, 0), juce::Justification::bottomLeft, 1);
+        }
+        void drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted, bool isTicked, bool hasSubMenu,
+                                const juce::String& text, const juce::String& shortcut, const juce::Drawable*, const juce::Colour*) override
+        {
+            if (isSeparator) { g.setColour (menu().edge); g.fillRect (area.reduced (10, 0).withSizeKeepingCentre (area.getWidth() - 20, 1)); return; }
+            auto r = area.reduced (4, 1);
+            const auto lit = litC();
+            if (isHighlighted && isActive) { g.setColour (lit.withAlpha (0.18f)); g.fillRect (r); g.setColour (lit.withAlpha (0.7f)); g.fillRect (r.removeFromLeft (3)); }
+            g.setColour (! isActive ? menu().dim.withAlpha (0.5f) : isTicked ? lit : isHighlighted ? menu().text : menu().text.withAlpha (0.85f));
+            g.setFont (font (14.0f));
+            auto t = area.reduced (14, 0);
+            if (isTicked) { g.drawText (">", t.removeFromLeft (14), juce::Justification::centredLeft); } else t.removeFromLeft (14);
+            g.drawFittedText (text.toUpperCase(), t, juce::Justification::centredLeft, 1);
+            if (hasSubMenu) g.drawText (">>", area.reduced (10, 0), juce::Justification::centredRight);
+            if (shortcut.isNotEmpty()) { g.setColour (menu().dim); g.drawText (shortcut, area.reduced (10, 0), juce::Justification::centredRight); }
+        }
+        void getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int standardHeight, int& w, int& h) override
+        {
+            if (isSeparator) { w = 50; h = 9; return; }
+            w = (int) juce::GlyphArrangement::getStringWidth (font (14.0f), text.toUpperCase()) + 46; h = juce::jmax (22, standardHeight);
+        }
+    };
+
     // four gilt L-brackets with a diamond on each side, like the Rite windows
     inline void corners (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, float len, float th)
     {

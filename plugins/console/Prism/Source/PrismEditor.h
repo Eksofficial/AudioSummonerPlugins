@@ -41,6 +41,7 @@ namespace pcon
             kWell = col (0xff9b988e); kInk = col (0xff4b473d); kInkDim = col (0xff6f6a5d); kRing = col (0xff141618); kTick = col (0xff62748a);
             kScreen = kScreenLight; kText = kTextLight; kTextDim = kTextDimLight;
         }
+        { auto& mc = sk::slate::menu(); mc.bg = kScreen; mc.text = kText; mc.dim = kTextDim; mc.edge = dark ? sk::slate::line : kInk.withAlpha (0.6f); mc.lit = &kLit; }
     }
     // the colour of each note (the lanes of a chord chart)
     inline const juce::Colour kNote[12] =
@@ -203,7 +204,7 @@ private:
     pcon::Key randKey; sk::rnd::Session randSession;
     void gameBand (int param, const juce::String& name);  // the GAME page's top row (SkGameBand.h)
     sk::band::Look bandLook() const;
-    std::unique_ptr<sk::band::Watch> bandWatch; std::unique_ptr<sk::band::Slider> bandSlider; juce::String bandName;
+    std::unique_ptr<sk::band::Watch> bandWatch; std::unique_ptr<sk::band::Slider> bandSlider; std::unique_ptr<sk::band::TimeSlider> bandTime; juce::String bandName;
     std::vector<int> pageControls();                  // RND: the dials and choice keys on show
     void randomisePage(); void randMenu();
     std::vector<std::pair<pcon::Key*, int>> cycles; std::vector<double> taps; int page = 0, building = 0; bool startPageDone = false;
@@ -211,7 +212,7 @@ private:
     pcon::Key* key (const juce::String& text, juce::Rectangle<int> b, float font, std::function<bool()> on, std::function<void()> click, const juce::String& tip);
     pcon::Dial* dial (int param, const juce::String& label, juce::Rectangle<int> b);
 
-    sk::ui::LookAndFeel lnf;
+    sk::slate::MenuStyled<sk::ui::LookAndFeel> lnf;
     PrismProcessor& typed;
     sk::help::TooltipWindow tooltips { this, 650 };
     sk::help::Button helpButton;

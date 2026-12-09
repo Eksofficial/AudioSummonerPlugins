@@ -2,8 +2,8 @@
 // The game band: the top row of every console's GAME page (opt-in, the window calls it). Three parts:
 //   THE GAME DIAL      the one control a game drives in this plugin (Health, Intensity, Menace...), always top left
 //   THE GAME SENDS     that control's value, big, where it comes from (host automation, Puppeteer, the preview, by hand), its last 8 s,
-//                      and a preview to try it without a game: PREVIEW (the slider moves the dial; off puts it back), SWEEP (the slider
-//                      moves up and down by itself, 8 s a round), HOLD (keep the previewed value and stop)
+//                      and a way to try it without a game: the slider moves the dial, SWEEP moves it up and down by itself (off puts it
+//                      back), the time slider sets one round (seconds, or bars of the host's tempo with SYNC)
 //   DISTANCE           the one game Distance (SkDistance.h) and its track link (SkTrackLink.h)
 // The windows draw the dials and keys in their own look; this file holds the watching, the preview and the drawing of the readout.
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -17,17 +17,19 @@ namespace sk::band
     enum Source { setByHand = 0, fromHost, fromPuppeteer, fromPreview, movingByHand };
     inline const char* sourceText (int s)
     {
-        static const char* t[5] = { "AS SET . NOT MOVING", "FROM HOST AUTOMATION", "FROM PUPPETEER", "FROM THE PREVIEW", "BY HAND" };
+        static const char* t[5] = { "AS SET . NOT MOVING", "FROM HOST AUTOMATION", "FROM PUPPETEER", "FROM THE SWEEP", "BY HAND" };
         return t[juce::jlimit (0, 4, s)];
     }
 
-    // watches one parameter (30 times a second) and runs the preview
+    // watches one parameter (30 times a second) and runs the sweep
     class Watch : private juce::Timer
     {
     public:
         static constexpr int kHist = 240;                         // 8 s at 30 a second
+        static constexpr int kBars = 6;                           // the SYNC lengths of one round
+        static int barsOf (int i) { static const int b[kBars] = { 1, 2, 4, 8, 16, 32 }; return b[juce::jlimit (0, kBars - 1, i)]; }
         Watch (sk::SkProcessorBase& p, int param) : proc (p), index (param) { for (auto& h : hist) h = norm(); last = proc.getParam (index); startTimerHz (30); }
-        ~Watch() override { stopTimer(); if (previewing && ! held) proc.setParamFromUi (index, restore); }
+        ~Watch() override { stopTimer(); if (sweeping) proc.setParamFromUi (index, restore); }
         std::function<void()> onTick;
 
         int param() const { return index; }
@@ -41,18 +43,25 @@ namespace sk::band
         int source() const { return src; }
         float history (int ago) const { return hist[(size_t) ((head - 1 - ago + 2 * kHist) % kHist)]; }   // 0 = now
 
-        bool isPreviewing() const { return previewing; }
+        // the slider moves the dial itself (ends a sweep where it is)
+        void setNorm (float n) { sweeping = false; pv = juce::jlimit (0.0f, 1.0f, n); write(); }
         bool isSweeping() const { return sweeping; }
-        float previewNorm() const { return pv; }
-        void setPreview (bool on)
+        // SWEEP: the dial moves up and down by itself; off puts it back where it was
+        void toggleSweep()
         {
-            if (on == previewing) return;
-            if (on) { restore = proc.getParam (index); held = false; pv = norm(); previewing = true; }
-            else { previewing = sweeping = false; if (! held) proc.setParamFromUi (index, restore); }
+            if (sweeping) { sweeping = false; proc.setParamFromUi (index, restore); return; }
+            restore = proc.getParam (index); pv = norm(); sweeping = true; phase = std::acos (juce::jlimit (-1.0, 1.0, 1.0 - 2.0 * pv));
         }
-        void setPreviewNorm (float n) { if (! previewing) setPreview (true); sweeping = false; pv = juce::jlimit (0.0f, 1.0f, n); write(); }
-        void toggleSweep() { if (sweeping) { sweeping = false; return; } if (! previewing) setPreview (true); sweeping = true; phase = std::acos (1.0 - 2.0 * pv); }
-        void hold() { if (! previewing) return; held = true; previewing = sweeping = false; }
+        // the length of one round: seconds (1 to 30) or, with SYNC, bars of the host's tempo (locked to the song while it plays)
+        bool isSynced() const { return synced; }
+        void setSynced (bool on) { synced = on; }
+        float timeNorm() const { return synced ? (float) barIdx / (float) (kBars - 1) : (float) ((secs - 1.0) / 29.0); }
+        void setTimeNorm (float n)
+        {
+            n = juce::jlimit (0.0f, 1.0f, n);
+            if (synced) barIdx = juce::roundToInt (n * (float) (kBars - 1)); else secs = 1.0 + std::round (n * 29.0);
+        }
+        juce::String timeText() const { return synced ? juce::String (barsOf (barIdx)) + (barIdx == 0 ? " BAR" : " BARS") : juce::String ((int) secs) + " S"; }
 
     private:
         float norm() const
@@ -67,13 +76,24 @@ namespace sk::band
         }
         void timerCallback() override
         {
-            if (sweeping) { phase += juce::MathConstants<double>::twoPi / (8.0 * 30.0); pv = (float) (0.5 - 0.5 * std::cos (phase)); write(); }
+            if (sweeping)
+            {
+                const double bpm = juce::jlimit (20.0, 400.0, proc.hostBpm.load (std::memory_order_relaxed));
+                if (synced && proc.hostPlaying.load (std::memory_order_relaxed))          // locked to the song (4 beats a bar)
+                    phase = juce::MathConstants<double>::twoPi * proc.hostPpq.load (std::memory_order_relaxed) / (4.0 * (double) barsOf (barIdx));
+                else
+                {
+                    const double round = synced ? 4.0 * (double) barsOf (barIdx) * 60.0 / bpm : secs;
+                    phase += juce::MathConstants<double>::twoPi / (round * 30.0);
+                }
+                pv = (float) (0.5 - 0.5 * std::cos (phase)); write();
+            }
             const float v = proc.getParam (index), n = effNorm();
             hist[(size_t) head] = n; head = (head + 1) % kHist;
             const bool moved = std::abs (v - last) > 1.0e-5f; last = v;
             const double now = juce::Time::getMillisecondCounterHiRes();
-            if (moved && ! previewing) { if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) handMs = now; else hostMs = now; }
-            if (previewing) src = fromPreview;
+            if (moved && ! sweeping) { if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) handMs = now; else hostMs = now; }
+            if (sweeping) src = fromPreview;
             else if (proc.linkOn() && std::abs (proc.linkOffset (index)) > 0.001f) src = fromPuppeteer;
             else if (now - hostMs < 2000.0) src = fromHost;
             else if (now - handMs < 1500.0) src = movingByHand;
@@ -82,11 +102,11 @@ namespace sk::band
         }
         sk::SkProcessorBase& proc; int index;
         std::array<float, kHist> hist {}; int head = 0;
-        float last = 0.0f, restore = 0.0f, pv = 0.0f; double hostMs = -1.0e9, handMs = -1.0e9, phase = 0.0;
-        bool previewing = false, sweeping = false, held = false; int src = setByHand;
+        float last = 0.0f, restore = 0.0f, pv = 0.0f; double hostMs = -1.0e9, handMs = -1.0e9, phase = 0.0, secs = 8.0;
+        bool sweeping = false, synced = false; int barIdx = 2, src = setByHand;
     };
 
-    // the readout, drawn into a screen; the bottom 30 px are left for the PREVIEW row (keys and the slider sit there)
+    // the readout, drawn into a screen; the bottom 30 px are left for the SYNC / SWEEP row (keys and the slider sit there)
     inline void draw (juce::Graphics& g, juce::Rectangle<float> r, const Watch& w, sk::SkProcessorBase& proc, const juce::String& name, const Look& lk)
     {
         auto f = lk.font;
@@ -121,24 +141,49 @@ namespace sk::band
         g.fillEllipse (gr.getRight() - 4.0f, gr.getBottom() - gr.getHeight() * w.history (0) - 4.0f, 8.0f, 8.0f);
     }
 
-    // the preview slider: a drag moves the dial (and starts the preview)
+    // the value slider: a drag moves the game dial (as if the game sent it)
     class Slider : public juce::Component, public juce::SettableTooltipClient
     {
     public:
-        Slider (Watch& wt, Look l) : w (wt), lk (std::move (l)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); setTooltip ("Drag: try a value as if the game sent it (PREVIEW lights). PREVIEW off puts the dial back."); }
+        Slider (Watch& wt, Look l) : w (wt), lk (std::move (l)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); setTooltip ("Drag: move the game dial as if the game sent it (ends a sweep)."); }
         void paint (juce::Graphics& g) override
         {
-            auto b = getLocalBounds().toFloat();
-            const float h = 6.0f, y = b.getCentreY() - h * 0.5f, n = w.isPreviewing() ? w.previewNorm() : w.effNorm();
+            auto b = getLocalBounds().toFloat().reduced (7.0f, 0.0f);
+            const float h = 6.0f, y = b.getCentreY() - h * 0.5f, n = w.effNorm();
             g.setColour (lk.grid); g.fillRoundedRectangle (b.getX(), y, b.getWidth(), h, h * 0.5f);
-            g.setColour (lk.lit.withAlpha (w.isPreviewing() ? 1.0f : 0.45f)); g.fillRoundedRectangle (b.getX(), y, b.getWidth() * n, h, h * 0.5f);
+            g.setColour (lk.lit.withAlpha (w.isSweeping() ? 1.0f : 0.7f)); g.fillRoundedRectangle (b.getX(), y, b.getWidth() * n, h, h * 0.5f);
             const float x = b.getX() + b.getWidth() * n;
             g.setColour (lk.text); g.fillEllipse (x - 7.0f, b.getCentreY() - 7.0f, 14.0f, 14.0f);
         }
         void mouseDown (const juce::MouseEvent& e) override { mouseDrag (e); }
-        void mouseDrag (const juce::MouseEvent& e) override { w.setPreviewNorm ((float) e.position.x / (float) juce::jmax (1, getWidth())); repaint(); }
+        void mouseDrag (const juce::MouseEvent& e) override { w.setNorm (((float) e.position.x - 7.0f) / (float) juce::jmax (1, getWidth() - 14)); repaint(); }
     private:
         Watch& w; Look lk;
+    };
+
+    // the sweep time: a small slider with its value written on it (seconds, or bars with SYNC)
+    class TimeSlider : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        TimeSlider (Watch& wt, Look l) : w (wt), lk (std::move (l))
+        {
+            setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+            setTooltip ("How long one round of SWEEP takes: 1 to 30 s, or with SYNC 1 to 32 bars of the host's tempo (locked to the song while it plays). Drag; double-click for 8 s / 4 bars.");
+        }
+        void paint (juce::Graphics& g) override
+        {
+            auto b = getLocalBounds().toFloat().reduced (0.5f);
+            g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (b, 4.0f);
+            g.setColour (lk.lit.withAlpha (0.55f)); g.fillRoundedRectangle (b.withWidth (juce::jmax (6.0f, b.getWidth() * w.timeNorm())), 4.0f);
+            g.setColour (lk.grid.withAlpha (0.9f)); g.drawRoundedRectangle (b, 4.0f, 1.0f);
+            g.setColour (lk.text); g.setFont (lk.font (9.5f, true));
+            g.drawText (w.timeText(), b, juce::Justification::centred, false);
+        }
+        void mouseDown (const juce::MouseEvent& e) override { start = w.timeNorm(); juce::ignoreUnused (e); }
+        void mouseDrag (const juce::MouseEvent& e) override { w.setTimeNorm (start + (float) (e.getDistanceFromDragStartX() - e.getDistanceFromDragStartY()) / 160.0f); repaint(); }
+        void mouseDoubleClick (const juce::MouseEvent&) override { w.setTimeNorm (w.isSynced() ? 0.4f : 7.0f / 29.0f); repaint(); }
+    private:
+        Watch& w; Look lk; float start = 0.0f;
     };
 
     inline juce::String linkText (sk::SkProcessorBase& proc)

@@ -44,6 +44,7 @@ namespace tcon
             kWell = col (0xff9b988e); kInk = col (0xff4b473d); kInkDim = col (0xff6f6a5d); kRing = col (0xff141618); kTick = col (0xff62748a);
             kScreen = kScreenLight; kText = kTextLight; kTextDim = kTextDimLight;
         }
+        { auto& mc = sk::slate::menu(); mc.bg = kScreen; mc.text = kText; mc.dim = kTextDim; mc.edge = dark ? sk::slate::line : kInk.withAlpha (0.6f); mc.lit = &kLit; }
     }
     inline const juce::Colour kStream[4] = { col (0xffffc46b), col (0xff9fe0b4), col (0xffa9d4ff), col (0xffff8f84) };
 
@@ -207,7 +208,7 @@ private:
     tcon::Key randKey; sk::rnd::Session randSession;
     void gameBand (int param, const juce::String& name);  // the GAME page's top row (SkGameBand.h)
     sk::band::Look bandLook() const;
-    std::unique_ptr<sk::band::Watch> bandWatch; std::unique_ptr<sk::band::Slider> bandSlider; juce::String bandName;
+    std::unique_ptr<sk::band::Watch> bandWatch; std::unique_ptr<sk::band::Slider> bandSlider; std::unique_ptr<sk::band::TimeSlider> bandTime; juce::String bandName;
     std::vector<int> pageControls();                  // RND: the dials and choice keys on show
     void randomisePage(); void randMenu();
     std::vector<std::pair<tcon::Key*, int>> cycles; int page = 0; bool startPageDone = false;
@@ -219,7 +220,7 @@ private:
     }
 
     static constexpr int kQualityMs[3] = { 21, 43, 85 };
-    sk::ui::LookAndFeel lnf;
+    sk::slate::MenuStyled<sk::ui::LookAndFeel> lnf;
     int shownMode = -1;
     TemperProcessor& typed;
     sk::rite::SoundBox<TemperProcessor> sound;

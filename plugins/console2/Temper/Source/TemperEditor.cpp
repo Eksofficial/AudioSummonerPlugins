@@ -501,7 +501,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
 
     // ---- places
     brand.setBounds (30, 19, 170, 30);
-    prevKey.setBounds (214, 20, 34, 28); presetScreen.setBounds (252, 19, 144, 30); randKey.setBounds (400, 20, 30, 28); nextKey.setBounds (434, 20, 32, 28);
+    prevKey.setBounds (214, 20, 34, 28); presetScreen.setBounds (252, 19, 144, 30); nextKey.setBounds (400, 20, 32, 28); randKey.setBounds (436, 20, 30, 28);
     randKey.text = "RND"; randKey.font = 8.5f; randKey.isOn = [] { return false; };
     randKey.onClick = [this] { randomisePage(); };
     randKey.onRightClick = [this] { randMenu(); };
@@ -726,7 +726,7 @@ void TemperConsole::timerCallback()
     exportSeg->refresh(); qualitySeg->refresh();
     mixDial->refresh(); outDial->refresh();
     for (auto& c : cells) if (c.refresh) c.refresh();
-    { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
+    { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
     for (auto& st : strips) { st.gain->refresh(); st.pan->refresh(); st.mute.refresh(); st.solo.refresh(); }
     for (tcon::Screen* s : { &presetScreen, &mainScreen, &statusScreen, &hexScreen, &exportScreen }) s->repaint();
     for (auto& st : strips) { st.name.repaint(); st.meter.repaint(); }
@@ -1282,7 +1282,7 @@ void TemperConsole::roomWheel (juce::Point<float> p, float dy, juce::Rectangle<f
     dragStream = -1;
 }
 
-// the game band: the game dial (top left), THE GAME SENDS with PREVIEW / SWEEP / HOLD, the shared Distance and its track link (y 64 to 190, as on every console)
+// the game band: the game dial (top left), THE GAME SENDS with SYNC / SWEEP / sweep time, the shared Distance and its track link (y 64 to 190, as on every console)
 sk::band::Look TemperConsole::bandLook() const
 {
     sk::band::Look lk; lk.text = tcon::kText; lk.dim = tcon::kTextDim; lk.lit = tcon::darkSkin ? sk::slate::emberHi : tcon::kLit; lk.grid = tcon::kTextDim.withAlpha (0.22f);
@@ -1295,14 +1295,15 @@ void TemperConsole::gameBand (int param, const juce::String& name)
     extraPanels.push_back ({ juce::Rectangle<float> (156, 64, 588, 126), 2 });
     bandWatch = std::make_unique<sk::band::Watch> (typed, param); bandName = name;
     auto* sc = xScreen ({ 164, 72, 572, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::band::draw (g, r, *bandWatch, typed, bandName, bandLook()); });
-    xKey ("PREVIEW", { 304, 154, 70, 22 }, 9.5f, [this] { return bandWatch->isPreviewing(); }, [this] { bandWatch->setPreview (! bandWatch->isPreviewing()); },
-         "Try the game dial as if the game sent it: the slider moves it. PREVIEW off puts the dial back where it was.");
+    xKey ("SYNC", { 304, 154, 52, 22 }, 9.5f, [this] { return bandWatch->isSynced(); }, [this] { bandWatch->setSynced (! bandWatch->isSynced()); repaint(); },
+         "SYNC on: one round of SWEEP lasts bars of the host's tempo and follows the song while it plays. Off: seconds.");
     bandSlider = std::make_unique<sk::band::Slider> (*bandWatch, bandLook());
-    bandSlider->setBounds (380, 156, 200, 18); addAndMakeVisible (*bandSlider); reg (*bandSlider);
-    xKey ("SWEEP", { 588, 154, 66, 22 }, 9.5f, [this] { return bandWatch->isSweeping(); }, [this] { bandWatch->toggleSweep(); },
-         "The preview moves by itself, up and down, 8 s a round: hear the whole range while you set the rest.");
-    xKey ("HOLD", { 660, 154, 68, 22 }, 9.5f, [] { return false; }, [this] { bandWatch->hold(); repaint(); }, "Keep the previewed value (the dial stays there) and end the preview.");
-    bandWatch->onTick = [this, sc] { if (sc->isShowing()) { sc->repaint(); bandSlider->repaint(); } };
+    bandSlider->setBounds (362, 156, 220, 18); addAndMakeVisible (*bandSlider); reg (*bandSlider);
+    xKey ("SWEEP", { 588, 154, 62, 22 }, 9.5f, [this] { return bandWatch->isSweeping(); }, [this] { bandWatch->toggleSweep(); },
+         "The game dial moves up and down by itself, one round in the time beside it: hear the whole range while you set the rest. Off puts the dial back.");
+    bandTime = std::make_unique<sk::band::TimeSlider> (*bandWatch, bandLook());
+    bandTime->setBounds (656, 154, 72, 22); addAndMakeVisible (*bandTime); reg (*bandTime);
+    bandWatch->onTick = [this, sc] { if (sc->isShowing()) { sc->repaint(); bandSlider->repaint(); bandTime->repaint(); } };
     if (typed.gameDistanceParam() >= 0)
     {
         extraPanels.push_back ({ juce::Rectangle<float> (752, 64, 128, 126), 2 }); extraCaps.push_back ({ "DISTANCE", { 764, 68, 112, 14 }, 2 });

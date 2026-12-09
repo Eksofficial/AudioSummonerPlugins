@@ -538,7 +538,7 @@ void ThudConsole::tick()
         hist.push_back ({ view.fastDb, view.slowDb, view.thrDb, hit, view.thump });
         while (hist.size() > 240) hist.pop_front();
     }
-    { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
+    { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
     if (swellOff != nullptr) swellOff->setVisible (getPage() == 0 && typed.getParam (pMode) > 0.5f);
     if (weightScreen != nullptr && weightScreen->isShowing()) weightScreen->repaint();
     for (auto& gr : grabs) if (gr->inside && gr->isShowing()) gr->repaintUnder();

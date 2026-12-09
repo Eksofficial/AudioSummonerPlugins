@@ -331,7 +331,7 @@ void ChantryConsole::tick()
         if (customKey != nullptr) { const bool v = ! custom && getPage() == 1; if (customKey->isVisible() != v) customKey->setVisible (v); }
         if (noteScreen != nullptr) { const bool v = ! custom && getPage() == 0; if (noteScreen->isVisible() != v) noteScreen->setVisible (v); }
     }
-    { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
+    { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
     if (haveView) { for (auto* v : { &trCrowd, &trMenace, &trOut }) if (v->size() >= 240) v->erase (v->begin()); trCrowd.push_back (view.crowdN); trMenace.push_back (view.menace); trOut.push_back (view.crowdOut); }
     if (getPage() == 2) repaint();
     for (auto& c : cycles)

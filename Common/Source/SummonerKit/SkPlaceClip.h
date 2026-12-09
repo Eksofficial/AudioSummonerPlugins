@@ -61,7 +61,7 @@ namespace sk::clip
     inline void addItems (juce::PopupMenu& m, SkProcessorBase& p, const juce::String& plugin)
     {
         int mine = 0; for (int i = 0; i < p.numParams(); ++i) if (shared (plugin, p.info (i).id)) ++mine;
-        if (mine == 0) return;
+        if (mine <= 1) return;                                                   // Distance alone is not worth a menu section (Anvil, Fray, Thud)
         const auto src = source();
         m.addSeparator(); m.addSectionHeader ("PLACE (Distance, Radius, Rear Level, the wall, the angles)");
         m.addItem (90001, "Copy this place");

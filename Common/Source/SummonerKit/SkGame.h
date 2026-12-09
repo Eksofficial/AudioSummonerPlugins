@@ -14,11 +14,12 @@ namespace sk::game
     // the output meters: one bar per speaker with a peak hold. update() is called from tick() with the processor's copyMeters().
     struct MeterState
     {
-        float lvl[8] {}, hold[8] {}, age[8] {};
-        int mask = 3;
-        void update (const float* in8, int m)
+        float lvl[8] {}, hold[8] {}, age[8] {}, wet[8] {};
+        int mask = 3; bool hasWet = false;
+        void update (const float* in8, int m, const float* wet8 = nullptr)
         {
-            mask = m;
+            mask = m; hasWet = wet8 != nullptr;
+            if (wet8 != nullptr) for (int i = 0; i < 8; ++i) wet[i] = wet8[i];
             for (int i = 0; i < 8; ++i)
             {
                 lvl[i] = in8[i];
@@ -31,13 +32,14 @@ namespace sk::game
     inline float dbPos (float lin) { return juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (lin, -80.0f) + 60.0f) / 60.0f); }
 
     // 8 vertical bars with labels. Absent speakers are drawn dim.
+    inline juce::Colour wetColour (juce::Colour lit) { return lit.withRotatedHue (0.42f).withSaturation (juce::jmax (0.55f, lit.getSaturation())).withBrightness (0.95f); }
     template <class S>
     inline void drawMetersT (juce::Graphics& g, juce::Rectangle<float> r, const MeterState& m)
     {
         const auto kLit = S::lit(), kText = S::text(), kTextDim = S::dim();
         static const char* nm[8] = { "L", "R", "C", "LFE", "Ls", "Rs", "Lsr", "Rsr" };
         g.setFont (S::font (8.5f));
-        const float w = r.getWidth() / 8.0f, top = r.getY() + 4.0f, bot = r.getBottom() - 16.0f;
+        const float w = r.getWidth() / 8.0f, top = r.getY() + (m.hasWet ? 15.0f : 4.0f), bot = r.getBottom() - 16.0f;
         for (int i = 0; i < 8; ++i)
         {
             const bool on = (m.mask >> i) & 1;
@@ -50,9 +52,22 @@ namespace sk::game
                 g.setGradientFill (gr); g.fillRoundedRectangle (col.withTop (bot - h).withHeight (juce::jmax (0.0f, h)), 2.0f);
                 const float hy = bot - (bot - top) * dbPos (m.hold[i]);
                 g.setColour (kText); g.fillRect (col.getX(), hy - 1.0f, col.getWidth(), 2.0f);
+                if (m.hasWet)                                                    // what the effect adds or removes (the output minus the dry), beside it
+                {
+                    const float pw = dbPos (m.wet[i]), hw = (bot - top) * pw;
+                    const auto wc = wetColour (kLit);
+                    const auto wr = juce::Rectangle<float> (col.getRight() + 1.0f, bot - hw, juce::jmax (3.0f, w * 0.14f), juce::jmax (0.0f, hw));
+                    g.setColour (wc); g.fillRoundedRectangle (wr, 1.5f);
+                }
             }
             g.setColour (on ? kText : kTextDim.withAlpha (0.5f));
             g.drawText (nm[i], juce::Rectangle<float> (r.getX() + w * (float) i, bot + 2.0f, w, 12.0f), juce::Justification::centred, false);
+        }
+        if (m.hasWet)
+        {
+            g.setFont (S::font (8.0f));
+            g.setColour (kLit); g.drawText ("OUT", juce::Rectangle<float> (r.getX() + 2.0f, r.getY(), 30.0f, 12.0f), juce::Justification::centredLeft, false);
+            g.setColour (wetColour (kLit)); g.drawText ("WET (THE CHANGE)", juce::Rectangle<float> (r.getX() + 30.0f, r.getY(), 120.0f, 12.0f), juce::Justification::centredLeft, false);
         }
         g.setColour (kTextDim.withAlpha (0.4f));
         for (float db : { -6.0f, -18.0f, -36.0f }) { const float y = bot - (bot - top) * dbPos (juce::Decibels::decibelsToGain (db)); g.drawHorizontalLine ((int) y, r.getX(), r.getRight()); }

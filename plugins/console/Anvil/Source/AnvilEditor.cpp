@@ -199,7 +199,7 @@ void AnvilConsole::tick()
         hitWas = hit > 0.6f ? true : (hit < 0.3f ? false : hitWas);
     }
     {
-        float m8[8]; const int mask = typed.copyMeters (m8); meters.update (m8, mask);
+        float m8[8]; const int mask = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mask, w8);
         for (auto& a : ripples) a += 1.0f / 30.0f / 1.1f;
         ripples.erase (std::remove_if (ripples.begin(), ripples.end(), [] (float a) { return a > 1.0f; }), ripples.end());
         if (msgTicks > 0) --msgTicks;

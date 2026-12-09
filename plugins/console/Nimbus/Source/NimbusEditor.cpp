@@ -339,7 +339,7 @@ sk::con::Key* NimbusConsole::cycleKey (int param, juce::Rectangle<int> b)
 void NimbusConsole::tick()
 {
     if (typed.copyView (view)) haveView = true;
-    { float m8[8]; const int mk = typed.copyMeters (m8); meters.update (m8, mk); }
+    { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
     if (haveView) { for (auto* v : { &trCharge, &trLevel, &trOver }) if (v->size() >= 240) v->erase (v->begin()); trCharge.push_back (view.charge); trLevel.push_back (view.outLevel); trOver.push_back (view.overlap); }
     if (getPage() == 2) repaint();
     for (auto& c : cycles)

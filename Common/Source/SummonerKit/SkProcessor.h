@@ -97,6 +97,8 @@ namespace sk
     {
     public:
         static constexpr int envFrames = 512;   // 10 ms frames, about 5 s of history
+        // the host's tempo and song position (written by the audio thread every block; the game band's SYNC reads them)
+        std::atomic<double> hostBpm { 120.0 }, hostPpq { 0.0 }; std::atomic<bool> hostPlaying { false };
 
         using juce::AudioProcessor::AudioProcessor;
 
@@ -554,6 +556,7 @@ namespace sk
                     if (const auto b = pos->getBpm()) bpm = *b;
                     if (const auto q = pos->getPpqPosition()) ppq = *q;
                 }
+            hostBpm.store (bpm, std::memory_order_relaxed); hostPpq.store (ppq, std::memory_order_relaxed); hostPlaying.store (playing, std::memory_order_relaxed);
             if constexpr (HasTransport<Dsp>::value)
                 dsp.setTransport (bpm, ppq, playing);
             if constexpr (HasPlayhead<Dsp>::value)
@@ -747,7 +750,7 @@ namespace sk
                     ch[c][i] = dd + (wet - dd) * w;
                     pkIn = juce::jmax (pkIn, std::abs (d));
                     pkOut = juce::jmax (pkOut, std::abs (ch[c][i]));
-                    if (k >= 0) meterBlk[(size_t) k] = juce::jmax (meterBlk[(size_t) k], std::abs (ch[c][i]));
+                    if (k >= 0) { meterBlk[(size_t) k] = juce::jmax (meterBlk[(size_t) k], std::abs (ch[c][i])); wetBlk[(size_t) k] = juce::jmax (wetBlk[(size_t) k], std::abs (ch[c][i] - dd)); }
                 }
                 if (++dryPos >= dn) dryPos = 0;
 
@@ -786,7 +789,8 @@ namespace sk
                 for (size_t k = 0; k < 8; ++k)
                 {
                     meterOut[k].store (juce::jmax (meterBlk[k], meterOut[k].load (std::memory_order_relaxed) * fall), std::memory_order_relaxed);
-                    meterBlk[k] = 0.0f;
+                    meterWet[k].store (juce::jmax (wetBlk[k], meterWet[k].load (std::memory_order_relaxed) * fall), std::memory_order_relaxed);
+                    meterBlk[k] = 0.0f; wetBlk[k] = 0.0f;
                 }
                 meterMask.store (mask, std::memory_order_relaxed);
             }
@@ -810,6 +814,8 @@ namespace sk
             for (size_t k = 0; k < 8; ++k) dest8[k] = meterOut[k].load (std::memory_order_relaxed);
             return meterMask.load (std::memory_order_relaxed);
         }
+        // what the effect adds or removes on each speaker: the level of the output minus the (delayed) dry input, linear
+        void copyWetMeters (float* dest8) const { for (size_t k = 0; k < 8; ++k) dest8[k] = meterWet[k].load (std::memory_order_relaxed); }
 
         bool copyView (View& dest) const
         {
@@ -1503,7 +1509,8 @@ namespace sk
         bool prepared = false;
         double currentSr = 48000.0;
         std::array<std::atomic<float>, 8> meterOut {};
-        std::array<float, 8> meterBlk {};
+        std::array<float, 8> meterBlk {}, wetBlk {};
+        std::array<std::atomic<float>, 8> meterWet {};
         std::atomic<int> meterMask { 3 };
 
         std::vector<float> dryDelay;
