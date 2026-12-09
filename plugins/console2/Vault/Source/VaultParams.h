@@ -94,6 +94,10 @@ namespace vlt
             { "Closet Door",         { { pSize, 10 }, { pDecay, 0.4f }, { pDamp, 70 }, { pBSize, 60 }, { pBDecay, 2.5f }, { pBDamp, 40 }, { pMorph, 100 }, { pTravel, 2 }, { pDoor, 100 } } },
             { "Into the Sewer",      { { pSize, 40 }, { pDecay, 1.5f }, { pDamp, 45 }, { pBSize, 70 }, { pBDecay, 8.0f }, { pBDamp, 80 }, { pBBass, 70 }, { pBDiff, 90 }, { pMorph, 100 }, { pTravel, 5 }, { pDoor, 45 } } },
             { "Hall to Hallway",     { { pSize, 80 }, { pDecay, 4.0f }, { pDamp, 40 }, { pBSize, 15 }, { pBDecay, 0.8f }, { pBDamp, 55 }, { pBEarly, 80 }, { pMorph, 100 }, { pTravel, 3 }, { pDoor, 30 } } },
+            // 1.5.0: presets that use Wet Only, the Room Seed and the LFE
+            { "Send Hall (Wet Only)", { { pWetOnly, 1 }, { pMix, 100 }, { pSize, 70 }, { pDecay, 3.5f } } },
+            { "Another Room (Seed 37)", { { pSeed, 37 }, { pSize, 40 }, { pDecay, 1.4f }, { pEarly, 60 } } },
+            { "Surround Rumble Hall", { { pLfe, 1 }, { pSize, 85 }, { pDecay, 5.0f }, { pBass, 70 }, { pWidth, 100 } } },
         };
         return p;
     }
@@ -140,4 +144,7 @@ namespace vlt
             default: return "";
         }
     }
+    // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
+    // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
+    inline const char* presetGroups() { return "-PPMPMMGGGMMMMMMMPGGGGPGGGGGGGGGPGP"; }
 }

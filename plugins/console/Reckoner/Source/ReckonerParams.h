@@ -251,6 +251,17 @@ namespace rkn
             { "Carve Receiver, Lows", { { pCarveMode, 2 }, { pCarveSlot, 0 }, { pCarveDepth, 50 }, { pCvRange, 1 }, { pCvRel, 250 } } },
             { "Centre Presence Only", { { pChOn0, 0 }, { pChOn0 + 3, 0 }, { pChOn0 + 4, 0 }, { pG (3), 3.0f }, { pF (3), 3500 }, { pQ (3), 1.0f } } },
             { "Quick Dynamic Bell", { { pG (3), -4.0f }, { pF (3), 2800 }, { pQ (3), 1.6f }, { pDynAtk, 2 }, { pDynRel, 60 } } },
+            // 1.15.0: presets that use the node types, the order, the dynamic shelves, the filter resonance, ALL NODES, the channel pairs, a second Carve channel and the band gains
+            { "Hum Notches (50 Hz)", { { pTypeBase + 0, 3 }, { pF (0), 50 }, { pQ (0), 8 }, { pTypeBase + 1, 3 }, { pF (1), 100 }, { pQ (1), 8 }, { pTypeBase + 2, 3 }, { pF (2), 150 }, { pQ (2), 8 }, { pTypeBase + 3, 3 }, { pF (3), 200 }, { pQ (3), 8 } } },
+            { "Band Limit (Cut Nodes)", { { pTypeBase + 0, 4 }, { pF (0), 90 }, { pQ (0), 0.7f }, { pTypeBase + 5, 5 }, { pF (5), 12000 }, { pQ (5), 0.7f } } },
+            { "Comp Then EQ Warmth", { { pOrder, 1 }, { pCompThresh, -20 }, { pRatio, 3 }, { pAuto, 0 }, { pMakeup, 4 }, { pG (0), 2 }, { pF (0), 120 } } },
+            { "EQ Only, Dynamic Air", { { pCompOn, 0 }, { pG (5), 3 }, { pF (5), 9000 }, { pQ (5), 1.0f }, { pD (5), 40 }, { pD (0), -30 }, { pG (0), 1 } } },
+            { "Resonant Radio", { { pHP, 400 }, { pLP, 3000 }, { pHPRes, 50 }, { pLPRes, 40 }, { pG (2), 4 }, { pF (2), 1500 }, { pQ (2), 2 }, { pG (4), -3 }, { pF (4), 2500 }, { pQ (4), 3 }, { pD (4), -20 } } },
+            { "Darker Everything", { { pG (0), 2 }, { pF (0), 150 }, { pG (2), 2 }, { pF (2), 1000 }, { pG (5), -2 }, { pAllF, -0.6f }, { pAllQ, -30 } } },
+            { "Surround Pairs Trim", { { pChTrim0, -1 }, { pChTrim0 + 2, -3 }, { pChMode0 + 1, 1 }, { pChMode0 + 3, 3 }, { pChLink0 + 1, 1 }, { pChLink0 + 2, 1 }, { pChOn0 + 1, 1 } } },
+            { "Carve For Two Voices", { { pCarveMode, 2 }, { pCarveSlot, 0 }, { pCv3Slot, 2 }, { pCv3Depth, 60 }, { pCarveDepth, 60 } } },
+            { "Multiband Tilt", { { pMbMode, 2 }, { pMbB (0, 0), -20 }, { pMbB (0, 4), 2 }, { pMbB (1, 0), -18 }, { pMbB (1, 2), 15 }, { pMbB (1, 3), 200 }, { pMbB (1, 4), 0 }, { pMbB (2, 0), -18 }, { pMbB (2, 4), -1 },
+                                  { pMbB (3, 0), -22 }, { pMbB (3, 1), 3 }, { pMbB (3, 2), 5 }, { pMbB (3, 4), 2 } } },
         });
         return p;
     }
@@ -338,4 +349,7 @@ namespace rkn
                 return "";
         }
     }
+    // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
+    // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
+    inline const char* presetGroups() { return "-MMMPPMMPPMMPGPMMGGGGGPPPMPMMPPPPPPPMMGMPPM"; }
 }

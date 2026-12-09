@@ -173,6 +173,15 @@ namespace chn
             { "Follow the Singer", { { pDensity, 55 }, { pFollowRoot, 1 }, { pTune, 80 }, { pScale, 0 }, { pMix, 50 } } },
             { "Whispering Crowd", { { pDensity, 80 }, { pDecay, 2.5f }, { pCrowd, 10 }, { pCrowdType, 0 }, { pCrowdLvl, -8 }, { pCrowdScatter, 70 }, { pMenace, 15 }, { pMix, 45 } } },
             { "Horde Closing In", { { pDensity, 88 }, { pDecay, 3.0f }, { pCrowd, 14 }, { pCrowdType, 2 }, { pCrowdLvl, -6 }, { pCrowdScatter, 55 }, { pCrowdDetune, 60 }, { pMenace, 70 }, { pMix, 50 } } },
+            // 1.16.0: presets that use Tempo Sync, a custom scale, the line levels and pans, the room filters, Fine Tune, Octaves, Rotate and the journey's curve
+            { "Tempo Chorus 1/8.", { { pSync, 1 }, { pSizeNote, 5 }, { pModNote, 3 }, { pDensity, 25 }, { pModDepth, 50 }, { pMix, 40 } } },
+            { "Desert Choir (Custom Scale)", { { pDensity, 70 }, { pDecay, 3.0f }, { pTune, 100 }, { pScale, 9 }, { pNote0 + 1, 1 }, { pNote0 + 2, 0 }, { pNote0 + 8, 1 }, { pNote0 + 9, 0 }, { pNote0 + 10, 1 }, { pNote0 + 11, 0 }, { pMix, 45 } } },
+            { "Fanned Lines", { { pDensity, 30 }, { pSpread, 50 }, { pMix, 40 },
+                                { pLvl0 + 1, -2 }, { pLvl0 + 2, -4 }, { pLvl0 + 3, -6 }, { pLvl0 + 4, -8 }, { pLvl0 + 5, -10 }, { pLvl0 + 6, -12 }, { pLvl0 + 7, -14 },
+                                { pPan0, -80 }, { pPan0 + 1, 80 }, { pPan0 + 2, -60 }, { pPan0 + 3, 60 }, { pPan0 + 4, -40 }, { pPan0 + 5, 40 }, { pPan0 + 6, -20 }, { pPan0 + 7, 20 } } },
+            { "Dark Distant Cathedral", { { pDensity, 100 }, { pDecay, 5.0f }, { pPreDelay, 60 }, { pLowCut, 150 }, { pHighCut, 5000 }, { pRoot, 2 }, { pScale, 1 }, { pTune, 60 }, { pFine, -12 }, { pOctSpread, 40 }, { pRtMid, 1.4f }, { pRotate, 180 }, { pMix, 35 } } },
+            { "Slow-Start Journey", { { pJMode, 1 }, { pJFrom, 5 }, { pJTo, 95 }, { pJBars, 16 }, { pJCurve, 80 }, { pMix, 40 } } },
+            { "Rotated Rings", { { pDensity, 45 }, { pPlace, 3 }, { pRotate, 90 }, { pDecay, 3.0f }, { pMix, 40 } } },
         };
         return p;
     }
@@ -235,4 +244,7 @@ namespace chn
             default:        return "";
         }
     }
+    // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
+    // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
+    inline const char* presetGroups() { return "-MMMMMGMMMMMMMPPPPMGGGMGMMGMMPPPPPGMMMGGMMMGMP"; }
 }

@@ -156,12 +156,12 @@ namespace prm
     {
         for (auto& p : in)
         {
-            float time = 380.0f, spacing = 50.0f, div = 5.0f, sync = 0.0f, lines = 1.0f;
+            float time = 380.0f, spacing = 0.5f, div = 5.0f, sync = 0.0f, lines = 1.0f;
             for (auto& kv : p.values) { if (kv.first == pTime) time = kv.second; if (kv.first == pSpacing) spacing = kv.second * 0.01f; if (kv.first == pDiv) div = kv.second; if (kv.first == pSync) sync = kv.second; if (kv.first == pLines) lines = kv.second; }
             std::vector<std::pair<int, float>> out;
             for (auto& kv : p.values)
             {
-                if (kv.first == pSpacing) continue;
+                if (kv.first == pSpacing || kv.first == pTime || kv.first == pDiv) continue;   // line 1's Time and Note are written below with the other lines
                 out.push_back (kv.first == pReverse ? std::pair<int, float> { kv.first, 100.0f * std::max (0.0f, std::min (1.0f, kv.second * 0.01f * lines)) } : kv);
                 const int k = kv.first - pLine0;
                 if (kv.first >= pLine0 && k < kLineParams && k != lTime && k != lDiv)
@@ -170,12 +170,12 @@ namespace prm
             }
             for (int L = 0; L < kLines; ++L)
             {
-                out.push_back ({ pL (L, lTime), time * (1.0f + (float) L * spacing) });
+                out.push_back ({ pL (L, lTime), std::round (time * (1.0f + (float) L * spacing)) });   // whole ms, the dial's step
                 int best = (int) div;                                                  // in sync, the nearest note to Time x (1 + line x Spacing)
                 const double want = kDivBeats[(int) div] * (1.0 + (double) L * spacing);
                 for (int d = 0; d < 9; ++d) if (std::abs (kDivBeats[d] - want) < std::abs (kDivBeats[best] - want)) best = d;
                 if (sync > 0.5f) out.push_back ({ pL (L, lDiv), (float) best });
-                else if (L > 0) out.push_back ({ pL (L, lDiv), div });
+                else if (L > 0 || div != 5.0f) out.push_back ({ pL (L, lDiv), div });
             }
             p.values = out;
         }
@@ -225,6 +225,14 @@ namespace prm
             { "Kick Ducked Delay", { { pSync, 1 }, { pDiv, 2 }, { pFeedback, 55 }, { pDuck, 85 }, { pDuckKey, 1 }, { pDuckAtk, 2 }, { pDuckRel, 160 }, { pDuckSens, 3 }, { pMix, 45 } } },
             { "Voice Keyed Echo",  { { pSync, 1 }, { pDiv, 5 }, { pFeedback, 55 }, { pDuck, 90 }, { pDuckKey, 2 }, { pDuckRel, 300 }, { pLowPass, 7000 }, { pMix, 48 } } },
             { "Sibilance Dodge",   { { pTime, 300 }, { pFeedback, 45 }, { pDuck, 80 }, { pDuckKey, 3 }, { pDuckRel, 120 }, { pDuckSens, 6 }, { pMix, 40 } } },
+            // 2.17.0: presets for the GAME page (Magic Trail, Between and table B, Room Size) and for Smear and the line distances
+            { "Magic Trail Sparkle", { { pTrail, 60 }, { pTrailLen, 3.0f }, { pTrailScale, 0 }, { pTrailSpin, 45 }, { pFeedback, 40 }, { pMix, 35 } } },
+            { "Bell Trail Spell",    { { pLines, 2 }, { pTrail, 85 }, { pTrailLen, 5.0f }, { pTrailRoot, 5 }, { pTrailScale, 4 }, { pTrailSpin, -90 }, { pFeedback, 45 }, { pMix, 35 } } },
+            { "Echoes Behind You",   { { pLines, 4 }, { pFeedback, 45 }, { pBAngle0, 120 }, { pBAngle1, 160 }, { pBAngle2, -160 }, { pBAngle3, -120 }, { pBLvl0, -2 }, { pBLvl3, -2 }, { pBDistance, 70 }, { pBetween, 100 }, { pMix, 35 } } },
+            { "Small Room Echoes",   { { pLines, 4 }, { pSize, 15 }, { pFeedback, 30 }, { pLowPass, 8000 }, { pMix, 30 } } },
+            { "Canyon",              { { pLines, 3 }, { pTime, 600 }, { pSize, 95 }, { pFeedback, 55 }, { pLowPass, 5000 }, { pMix, 30 } } },
+            { "Smeared Wash",        { { pLines, 2 }, { pSmear, 70 }, { pFeedback, 65 }, { pLowPass, 7000 }, { pMix, 35 } } },
+            { "Pulled-In Lines",     { { pLines, 4 }, { pDistance, 80 }, { pLDist0, 100 }, { pLDist1, 70 }, { pLDist2, 40 }, { pLDist3, 15 }, { pFeedback, 40 }, { pMix, 35 } } },
         });
         return p;
     }
@@ -243,6 +251,7 @@ namespace prm
             case pFeedback: return "How much of each repeat goes round again. 100 never dies away (the loop is soft-limited, so it will not run away).";
             case pPitch:    return "How far the pitch steps with every repeat, in semitones: +12 shimmers up an octave each time, -12 sinks. In Shimmer and De-Shimmer, 0 means an octave.";
             case pReverse:  return "How much of the delay is played backwards, in grains. 100 reverses every line; in between the lines are reversed one after another (with four lines, 25 reverses the first line only). Reversed grains reverse again on the way round, so the repeats alternate.";
+            case pSmear:    return "Smears each echo with two all-pass filters: every repeat comes back a little more blurred than the last, so the echoes melt into a wash. 0 keeps them sharp.";
             case pGrain:    return "The length of the reversed grains. Short is glassy and rippling, long is a clear reversed phrase.";
             case pSpread:   return "How far the lines are placed to the left and right of the centre.";
             case pWobble:   return "A slow random waver in the delay time (a worn tape or a spring): it also hides the grain of the pitch shift.";
@@ -290,4 +299,7 @@ namespace prm
             default:        return "";
         }
     }
+    // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
+    // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
+    inline const char* presetGroups() { return "-MMMMMMMGMMGGPGGPMMGMMGMPPGPMMMMPMMPMPPGGGPGMP"; }
 }

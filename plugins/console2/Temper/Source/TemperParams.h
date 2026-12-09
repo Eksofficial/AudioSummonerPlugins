@@ -169,6 +169,14 @@ namespace tpr
             add ("Intensity: Tones Late", { { pMode, mTransient }, { pIntens, 100 }, { pLayStart1, 70 } });
             add ("Light Footstep",   join ({ { pMode, mTransient }, { pIntens, 25 }, { pLayStart1, 50 }, { pMatS1, 0 } }, mat (3, 55, 35)));
             add ("Heavy Footstep",   join ({ { pMode, mTransient }, { pIntens, 90 }, { pLayStart1, 50 }, { pMatS1, 60 } }, mat (3, 70, 20)));
+            // 2.17.0: presets for the Loud and Harmonic dials, Nudge, stream 4, Distance, Material Damping and when stream 1 comes in
+            add ("Loud Split: Swells Out", { { pMode, mLoud }, { pLdLoud, -30 }, { pLdRise, 40 }, { pLdFall, 1200 }, { pLdTilt, 3 }, g (0, -6.0f) });
+            add ("Relative Loud Split", { { pMode, mLoud }, { pLdRel, 1 }, { pLdLoud, -12 }, g (2, -4.0f) });
+            add ("Voice Harmonics", { { pMode, mHarmonic }, { pHaLow, 80 }, { pHaHigh, 400 }, { pHaSens, 70 }, { pHaTilt, -3 }, { pHaThresh, -60 }, g (2, -6.0f) });
+            add ("Nudged Comb", { { pMode, mFreq }, { pFqSplits, 8 }, { pFqNudge, 40 }, g (1, -6.0f), g (3, -6.0f) });
+            add ("Close Streams", { { pMode, mFreq }, { pDistance, 40 }, { pAngle0 + 3, 180 }, g (3, 3.0f), { pDest0 + 3, 0 } });
+            add ("Intensity: Tones First", { { pMode, mTransient }, { pIntens, 40 }, { pLayStart0, 60 }, { pLayWidth, 25 } });
+            add ("Damped Stone Body", join ({ { pMode, mFreq }, { pMatDamp, 80 }, { pMatS2, 50 }, { pMatS3, 30 } }, mat (3, 70, 40)));
             return ps;
         }();
         return p;
@@ -234,4 +242,7 @@ namespace tpr
                 return "";
         }
     }
+    // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
+    // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
+    inline const char* presetGroups() { return "-PPMMMGGMPPPPMMPMGPPPGPPPPGGGGGGGGGGGGGGGGGPPPGGGG"; }
 }

@@ -17,6 +17,7 @@ struct ThudTraits
     static constexpr int kCeilingParam = thd::pCeiling;
     static const sk::ParamInfo* params() { return thd::kParams; }
     static const std::vector<sk::Preset>& presets() { return thd::presets(); }
+    static const char* presetGroups() { return thd::presetGroups(); }
     static const char* name() { return "Thud"; }
     static double tailSeconds() { return 1.2; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

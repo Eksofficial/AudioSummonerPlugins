@@ -176,6 +176,12 @@ namespace nmb
             { "Steady Bed",        { { pStability, 100 }, { pDensity, 60 }, { pSize, 55 }, { pTexture, 10 }, { pScatter, 35 }, { pSpread, 100 }, { pMix, 70 }, { pReverb, 45 } } },
             { "Charged Cloud",     { { pChargeTime, 3 }, { pDischarge, 80 }, { pDensity, 45 }, { pSize, 25 }, { pSpread, 100 }, { pMix, 60 }, { pReverb, 35 } } },
             { "Hit Burst",         { { pChargeTime, 1.5f }, { pDischarge, 100 }, { pDischargeAuto, 0 }, { pDensity, 25 }, { pSize, 12 }, { pScatter, 60 }, { pJitter, 40 }, { pSpread, 100 }, { pMix, 65 }, { pReverb, 30 } } },
+            // 1.10.0: presets that use the LFO shapes, the Walk's speed, Rotate and Skip, the chord's root, In Gain, the reverb's pre-delay and width and the rear level
+            { "Square Gate Cloud", { { pDensity, 60 }, { pSize, 20 }, { pL1Tgt, 3 }, { pL1Shape, 3 }, { pL1Rate, 2.0f }, { pL1Depth, 70 }, { pL2Tgt, 2 }, { pL2Shape, 2 }, { pL2Rate, 0.25f }, { pL2Depth, 30 }, { pMix, 50 } } },
+            { "Wandering Size", { { pWkTgt, 1 }, { pWkSpeed, 70 }, { pWkDepth, 60 }, { pDensity, 50 }, { pMix, 50 } } },
+            { "Skipping Euclid", { { pRhMode, 1 }, { pRhSteps, 16 }, { pRhPulses, 7 }, { pRhRotate, 3 }, { pRhSkip, 25 }, { pSize, 15 }, { pMix, 50 } } },
+            { "A Minor Cloud", { { pChord, 2 }, { pRoot, 9 }, { pChordSpread, 50 }, { pDensity, 60 }, { pSize, 60 }, { pReverb, 35 }, { pMix, 55 } } },
+            { "Hot Narrow Grit", { { pGain, 6 }, { pQuality, 2 }, { pTexture, 60 }, { pRevPre, 60 }, { pRvWidth, 30 }, { pRearLvl, -6 }, { pReverb, 30 }, { pMix, 50 } } },
         };
         return p;
     }
@@ -248,4 +254,7 @@ namespace nmb
             default:        return "";
         }
     }
+    // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
+    // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
+    inline const char* presetGroups() { return "-GGGMMMMMGGGMMMMMMGGGGPMGMGPMMMMMMMMPPGMMMPGGGGMMMG"; }
 }

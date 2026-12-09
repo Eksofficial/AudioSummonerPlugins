@@ -17,6 +17,7 @@ struct VaneTraits
     static constexpr int kCeilingParam = vne::pCeiling;
     static const sk::ParamInfo* params() { return vne::kParams; }
     static const std::vector<sk::Preset>& presets() { return vne::presets(); }
+    static const char* presetGroups() { return vne::presetGroups(); }
     static const char* name() { return "Vane"; }
     static double tailSeconds() { return 1.5; }    // a Comb filter rings
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

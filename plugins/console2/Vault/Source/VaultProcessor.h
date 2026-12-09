@@ -17,6 +17,7 @@ struct VaultTraits
     static constexpr int kCeilingParam = vlt::pOutput;      // the output level stays when a preset is chosen
     static const sk::ParamInfo* params() { return vlt::kParams; }
     static const std::vector<sk::Preset>& presets() { return vlt::presets(); }
+    static const char* presetGroups() { return vlt::presetGroups(); }
     static const char* name() { return "Vault"; }
     static double tailSeconds() { return 12.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

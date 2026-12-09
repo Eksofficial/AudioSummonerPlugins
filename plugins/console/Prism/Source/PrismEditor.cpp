@@ -1,5 +1,6 @@
 #include "PrismEditor.h"
 #include <algorithm>
+#include "SkPresetMenu.h"
 #include <cmath>
 
 using namespace prm;
@@ -622,7 +623,7 @@ void PrismConsole::presetMenu()
 {
     juce::PopupMenu m;
     const int cur = typed.getPresetIndex();
-    for (int i = 0; i < typed.numPresets(); ++i) m.addItem (i + 1, typed.presetName (i), true, i == cur);
+    sk::fillPresetMenu (m, typed, cur);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
                      [this] (int r) { if (r > 0) typed.applyPreset (r - 1); });
 }

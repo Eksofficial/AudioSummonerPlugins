@@ -17,6 +17,7 @@ struct PrismTraits
     static constexpr int kCeilingParam = prm::pCeiling;
     static const sk::ParamInfo* params() { return prm::kParams; }
     static const std::vector<sk::Preset>& presets() { return prm::presets(); }
+    static const char* presetGroups() { return prm::presetGroups(); }
     static const char* name() { return "Prism"; }
     static double tailSeconds() { return 8.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

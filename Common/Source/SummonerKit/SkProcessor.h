@@ -65,6 +65,7 @@
 #include "SkText.h"
 #include "SkLinkHost.h"
 #include "SkBinaural.h"
+#include <cstring>
 #include "SkRoomLink.h"
 #include "SkSpatial.h"
 #include "SkLicense.h"
@@ -132,6 +133,9 @@ namespace sk
         virtual void applyPreset (int index) = 0;
         virtual int getPresetIndex() const = 0;
         virtual bool presetIsEdited() const = 0;
+        // Opt-in (Traits `static const char* presetGroups()`, one letter per factory preset): the group a factory preset is shown under in the
+        // preset menu ('-' above the groups, 'M' Music, 'P' Post and mix, 'G' Game and design; SkPresetMenu.h). 0 = not grouped.
+        virtual char presetGroup (int index) const { juce::ignoreUnused (index); return 0; }
 
         // User presets: files in the plugin's preset folder (message thread only).
         virtual juce::File userPresetFolder() const = 0;
@@ -260,6 +264,8 @@ namespace sk
     template <class X, class = void> struct HasAllLayouts : std::false_type {};
     template <class X> struct HasAllLayouts<X, std::void_t<decltype (X::kAllLayouts)>> : std::bool_constant<X::kAllLayouts> {};
     // Opt-in: Traits `static constexpr bool kBinaural = true;` (and an engine with processMulti): the BIN key (see SkProcessorBase::setBinaural).
+    template <class X, class = void> struct HasPresetGroups : std::false_type {};
+    template <class X> struct HasPresetGroups<X, std::void_t<decltype (X::presetGroups())>> : std::true_type {};
     template <class X, class = void> struct HasBinaural : std::false_type {};
     template <class X> struct HasBinaural<X, std::void_t<decltype (X::kBinaural)>> : std::bool_constant<X::kBinaural> {};
     // Optional Dsp::setLayoutMask (int mask): with kAllLayouts, which kit slots (L R C LFE Ls Rs Lsr Rsr = bits 0 to 7) the host has.
@@ -912,6 +918,16 @@ namespace sk
         }
 
         int getPresetIndex() const override { return currentPreset.load(); }
+        char presetGroup (int index) const override
+        {
+            if constexpr (HasPresetGroups<T>::value)
+            {
+                const char* g = T::presetGroups();                              // a string of the wrong length groups nothing (the menu stays flat)
+                if (g != nullptr && (int) std::strlen (g) == numFactoryPresets() && juce::isPositiveAndBelow (index, numFactoryPresets())) return g[index];
+            }
+            juce::ignoreUnused (index);
+            return 0;
+        }
 
         bool presetIsEdited() const override
         {

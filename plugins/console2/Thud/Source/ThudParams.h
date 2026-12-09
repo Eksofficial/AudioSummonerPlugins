@@ -114,6 +114,11 @@ namespace thd
             { "Super Saw Drone Step", { { pSens, 55 }, { pPitch, 38 }, { pDrop, 3 }, { pAttack, 40 }, { pLength, 650 }, { pLevel, -6 }, { pShape, 4 }, { pDetune, 20 }, { pRoom, 8 } } },
             { "Pulse Thud",          { { pSens, 55 }, { pPitch, 58 }, { pDrop, 7 }, { pLength, 200 }, { pLevel, -6 }, { pShape, 3 }, { pPWidth, 30 }, { pRoom, 6 } } },
             { "PWM Boss Step",       { { pSens, 50 }, { pPitch, 44 }, { pDrop, 6 }, { pAttack, 20 }, { pLength, 600 }, { pLevel, -5 }, { pShape, 3 }, { pPWidth, 40 }, { pPwmDepth, 35 }, { pPwmRate, 0.8f }, { pRoom, 9 } } },
+            // 1.1.0: presets that use Swell, Look-ahead, Low-End Lock, Phase Align, Fine and Seed
+            { "Game Swell Rider",      { { pMode, 1 }, { pSwell, 60 }, { pPitch, 45 }, { pLength, 400 }, { pLevel, -6 } } },
+            { "Tight Look-ahead Kick", { { pLook, 5 }, { pLock, 3 }, { pPitch, 50 }, { pLength, 180 }, { pWeight, 60 } } },
+            { "Free Phase Saw Boom",   { { pAlign, 0 }, { pLock, 6 }, { pShape, 4 }, { pDetune, 30 }, { pSeed, 42 }, { pFine, -20 }, { pPitch, 40 }, { pLength, 600 }, { pLevel, -4 } } },
+            { "Distant Swell Rumble",  { { pMode, 2 }, { pDistance, 60 }, { pSwell, 40 }, { pPitch, 38 }, { pLength, 500 } } },
         };
         return p;
     }
@@ -165,4 +170,7 @@ namespace thd
             default:        return "";
         }
     }
+    // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
+    // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
+    inline const char* presetGroups() { return "-GGGGGGGGGGGGGGGGGGGGGMMMMPPGGGMMGGGGGGGGGMGG"; }
 }

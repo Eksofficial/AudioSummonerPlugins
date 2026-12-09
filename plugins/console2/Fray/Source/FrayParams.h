@@ -120,6 +120,12 @@ namespace fry
             { "Radio Dying",      { { pMode0, 20 }, { pDrv0, 15 }, { pHealth, 30 }, { pHDrive, 70 }, { pHTrem, 60 }, { pHTrMode, 8 }, { pHRate, 60 }, { pHOut, -5 } } },
             { "Damage Flash",     { { pMode0, 3 }, { pHitAmt, 75 }, { pHitTime, 300 }, { pHitCurve, 0 }, { pHitThr, -24 } } },
             { "Stagger",          { { pMode0, 1 }, { pHitAmt, 55 }, { pHitTime, 700 }, { pHitCurve, 2 }, { pHitTrem, 70 }, { pTrMode, 0 }, { pTrRate, 6 } } },
+            // 1.5.0: presets that use the order, the seed, the second crossover, an even hit burst and the LFE
+            { "Chattering Clip", { { pOrder, 1 }, { pMode0, 7 }, { pDrv0, 50 }, { pTrMode, 2 }, { pTrRate, 6 }, { pTrDepth, 70 } } },
+            { "Seeded Malfunction", { { pSeed, 137 }, { pDamage, 40 }, { pMode0, 5 }, { pDrv0, 25 }, { pTrMode, 8 }, { pTrRate, 5 }, { pTrDepth, 60 } } },
+            { "Fizz on Top", { { pBands, 1 }, { pX1, 250 }, { pX2, 6000 }, { pMode0, 1 }, { pDrv0, 10 }, { pMode1, 0 }, { pDrv1, 20 }, { pMode2, 6 }, { pDrv2, 40 } } },
+            { "Even Flinch", { { pOutput, -3 }, { pHitAmt, 50 }, { pHitFollow, 0 }, { pHitTime, 300 }, { pHitCurve, 2 }, { pMode0, 1 }, { pDrv0, 5 } } },
+            { "Surround Overdrive", { { pLfe, 1 }, { pMode0, 0 }, { pDrv0, 35 }, { pTrSpread, 90 }, { pTrDepth, 20 } } },
         };
         return p;
     }
@@ -168,4 +174,7 @@ namespace fry
             default: return "";
         }
     }
+    // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
+    // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
+    inline const char* presetGroups() { return "-MMMMMMMMMMMGMMMMMMMMGGMMMGGGGGGGMGMGP"; }
 }

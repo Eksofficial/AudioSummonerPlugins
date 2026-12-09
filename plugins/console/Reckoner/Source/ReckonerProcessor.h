@@ -17,6 +17,7 @@ struct ReckonerTraits
     static constexpr int kCeilingParam = rkn::pCeiling;
     static const sk::ParamInfo* params() { return rkn::kParams; }
     static const std::vector<sk::Preset>& presets() { return rkn::presets(); }
+    static const char* presetGroups() { return rkn::presetGroups(); }
     static const char* name() { return "Reckoner"; }
     static double tailSeconds() { return 0.5; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

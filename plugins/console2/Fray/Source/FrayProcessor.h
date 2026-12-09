@@ -17,6 +17,7 @@ struct FrayTraits
     static constexpr int kCeilingParam = fry::pOutput;      // the output level stays when a preset is chosen
     static const sk::ParamInfo* params() { return fry::kParams; }
     static const std::vector<sk::Preset>& presets() { return fry::presets(); }
+    static const char* presetGroups() { return fry::presetGroups(); }
     static const char* name() { return "Fray"; }
     static double tailSeconds() { return 0.05; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

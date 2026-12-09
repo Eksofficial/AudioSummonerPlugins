@@ -10,6 +10,7 @@
 #include "SkHelp.h"
 #include "SkSlate.h"
 #include "SkPathStrip.h"
+#include "SkPresetMenu.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -668,7 +669,7 @@ namespace sk::con
         {
             juce::PopupMenu m;
             const int cur = proc.getPresetIndex();
-            for (int i = 0; i < proc.numPresets(); ++i) m.addItem (i + 1, proc.presetName (i), true, i == cur);
+            sk::fillPresetMenu (m, proc, cur);                                            // grouped when the plugin has presetGroups()
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
                              [this] (int r) { if (r > 0) proc.applyPreset (r - 1); });
         }

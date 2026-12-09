@@ -17,6 +17,7 @@ struct AnvilTraits
     static constexpr int kCeilingParam = anv::pCeiling;
     static const sk::ParamInfo* params() { return anv::kParams; }
     static const std::vector<sk::Preset>& presets() { return anv::presets(); }
+    static const char* presetGroups() { return anv::presetGroups(); }
     static const char* name() { return "Anvil"; }
     static double tailSeconds() { return 0.1; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

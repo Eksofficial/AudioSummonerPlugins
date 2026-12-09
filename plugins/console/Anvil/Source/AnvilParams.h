@@ -139,7 +139,7 @@ namespace anv
             { "Tape Slam", { { pAtk0, 25 }, { pAtk1, 30 }, { pAtk2, 30 }, { pAtk3, 20 }, { pSus0, 0 }, { pSus1, 0 }, { pSus2, 0 }, { pSus3, 0 }, { pDrv0, 45 }, { pDrv1, 45 }, { pDrv2, 35 }, { pDrv3, 25 }, { pType0, 0 }, { pType1, 0 }, { pType2, 0 }, { pType3, 0 }, { pHitSat, 80 }, { pSatPos, 1 }, { pLvl0, 0 }, { pLvl1, 0 }, { pLvl2, -1 }, { pLvl3, -2 } } },
             { "Tube Body", { { pSus0, 15 }, { pSus1, 20 }, { pSus2, 15 }, { pSus3, 0 }, { pDrv0, 40 }, { pDrv1, 45 }, { pDrv2, 30 }, { pDrv3, 10 }, { pType0, 1 }, { pType1, 1 }, { pType2, 1 }, { pType3, 1 }, { pHitSat, -70 }, { pLvl0, 0 }, { pLvl1, 0 }, { pLvl2, 0 }, { pLvl3, 0 } } },
             { "Folded Tops", { { pAtk0, 0 }, { pAtk1, 0 }, { pAtk2, 20 }, { pAtk3, 50 }, { pDrv0, 0 }, { pDrv1, 0 }, { pDrv2, 30 }, { pDrv3, 70 }, { pType0, 0 }, { pType1, 0 }, { pType2, 3 }, { pType3, 3 }, { pLvl0, 0 }, { pLvl1, 0 }, { pLvl2, 0 }, { pLvl3, -3 }, { pHitSat, 60 }, { pDepth0, 100 }, { pDepth1, 100 }, { pDepth2, 100 }, { pDepth3, 80 } } },
-            { "Lofi Diode Break", { { pAtk0, 30 }, { pAtk1, 30 }, { pAtk2, 30 }, { pAtk3, 30 }, { pDrv0, 60 }, { pDrv1, 60 }, { pDrv2, 60 }, { pDrv3, 60 }, { pType0, 2 }, { pType1, 2 }, { pType2, 2 }, { pType3, 2 }, { pMix, 60 }, { pSatMix, 100 }, { pLvl0, -2 }, { pLvl1, -2 }, { pLvl2, -2 }, { pLvl3, -3 } } },
+            { "Lofi Diode Break", { { pOver, 0 }, { pAtk0, 30 }, { pAtk1, 30 }, { pAtk2, 30 }, { pAtk3, 30 }, { pDrv0, 60 }, { pDrv1, 60 }, { pDrv2, 60 }, { pDrv3, 60 }, { pType0, 2 }, { pType1, 2 }, { pType2, 2 }, { pType3, 2 }, { pMix, 60 }, { pSatMix, 100 }, { pLvl0, -2 }, { pLvl1, -2 }, { pLvl2, -2 }, { pLvl3, -3 } } },
             { "Percussion Clarity", { { pAtk0, 0 }, { pAtk1, 20 }, { pAtk2, 50 }, { pAtk3, 60 }, { pSus0, 0 }, { pSus1, -10 }, { pSus2, -20 }, { pSus3, -30 }, { pX2, 1500 }, { pX3, 6000 }, { pSpeed, 65 }, { pFast, 0.5f } } },
             { "Soft Transients", { { pAtk0, -40 }, { pAtk1, -40 }, { pAtk2, -50 }, { pAtk3, -50 }, { pSus0, 5 }, { pSus1, 10 }, { pSus2, 10 }, { pSus3, 5 }, { pRange, 10 } } },
             { "Gentle Sustain Lift", { { pSus0, 10 }, { pSus1, 15 }, { pSus2, 15 }, { pSus3, 15 }, { pFloor, -65 }, { pRange, 8 }, { pSlow, 70 } } },
@@ -160,6 +160,11 @@ namespace anv
             { "Sword Ring",    { { pWeapon, 4 }, { pIntens, 65 }, { pBusy, 10 } } },
             { "Big Explosion", { { pWeapon, 5 }, { pIntens, 90 }, { pBusy, 40 } } },
             { "Light to Heavy Hit", { { pWeapon, 0 }, { pIntens, 50 } } },
+            // 1.6.0: presets that use Depth, a Custom intensity map and Busy Mix
+            { "Half-Depth Drum Bus", { { pAtk0, 20 }, { pAtk1, 25 }, { pAtk2, 30 }, { pAtk3, 20 }, { pDrv0, 15 }, { pDrv1, 15 }, { pDrv2, 20 }, { pDrv3, 10 }, { pDepth0, 50 }, { pDepth1, 60 }, { pDepth2, 80 }, { pDepth3, 40 }, { pStMode, 1 }, { pSatMix, 70 } } },
+            { "Custom Map: Creature Hit", { { pWeapon, 0 }, { pIntens, 60 }, { pIgA0, 40 }, { pIgA1, 50 }, { pIgA2, 30 }, { pIgA3, 10 }, { pIgS0, 20 }, { pIgS1, 10 }, { pIgS2, -10 }, { pIgS3, -20 },
+                                            { pIgD0, 50 }, { pIgD1, 40 }, { pIgD2, 20 }, { pIgD3, 0 }, { pIgL0, 20 }, { pIgL1, 10 }, { pIgL2, 0 }, { pIgL3, -10 }, { pType0, 1 }, { pType1, 1 }, { pBusy, 30 } } },
+            { "Rapid Fire Rifle", { { pWeapon, 2 }, { pIntens, 70 }, { pBusy, 70 }, { pHitSat, 40 } } },
         };
         return p;
     }
@@ -206,4 +211,7 @@ namespace anv
             default: return "";
         }
     }
+    // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
+    // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
+    inline const char* presetGroups() { return "-MMMPPMMMMMMMMMMMPPPMPMMPPPPGGGGGGGGMGG"; }
 }

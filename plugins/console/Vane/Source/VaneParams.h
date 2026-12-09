@@ -142,6 +142,13 @@ namespace vne
             { "Resonant Rears", { { pCut, 1200 }, { pReso, 40 }, { pResoFB, 70 }, { pFrontBack, 1.5f } } },
             { "Slow Glide Filter", { { pCut, 1800 }, { pReso, 35 }, { pOrbit, 1.5f }, { pRate, 6 }, { pSmooth, 250 } } },
             { "Band-Pass No LFE", { { pMode, 2 }, { pCut, 1000 }, { pReso, 45 }, { pLfeMute, 1 }, { pFrontBack, 1.0f } } },
+            // 1.13.0: presets for the GAME page (Occlusion, Fly-by) and Orbit Hold, and the LFE's own cutoff
+            { "Wall on the Right",   { { pOcc, 70 }, { pOccSide, 90 }, { pOccWidth, 160 }, { pOccLeak, 10 }, { pCut, 18000 } } },
+            { "Door Shut Behind",    { { pOcc, 90 }, { pOccSide, 180 }, { pOccWidth, 200 }, { pOccLeak, 5 }, { pCut, 18000 } } },
+            { "Arrow Fly-by",        { { pFly, 1 }, { pFlyTime, 1.2f }, { pFlyDist, 3 }, { pFlyDopp, 150 }, { pFlyReach, 80 }, { pCut, 18000 } } },
+            { "Cart Passing Behind", { { pFly, 1 }, { pFlyTime, 6.0f }, { pFlyAxis, 180 }, { pFlyDist, 12 }, { pFlyDopp, 80 }, { pFlyReach, 60 }, { pCut, 18000 } } },
+            { "Hand-Placed Fly-by",  { { pFly, 1 }, { pFlyAuto, 0 }, { pFlyPos, 35 }, { pFlyDist, 5 }, { pCut, 18000 } } },
+            { "Bright Corner Held",  { { pCut, 1500 }, { pReso, 45 }, { pOrbit, 2.5f }, { pOrbHold, 1 }, { pOrbAngle, 135 }, { pS3, -2 } } },
         };
         return p;
     }
@@ -202,4 +209,7 @@ namespace vne
             default:         return "";
         }
     }
+    // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
+    // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
+    inline const char* presetGroups() { return "-GGGPMMGMPGMGMMMMMMGGGPPPMMMMPMPMMMMGPPMMPGGGGGG"; }
 }

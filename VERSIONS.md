@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.12.0 |
+| | | Temper | 2.17.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,16 +88,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.2 |
-| | | Prism | 2.10.0 |
-| | | Vane | 1.6.0 |
-| | | Chantry | 1.9.0 |
-| | | Reckoner | 1.11.0 |
-| | | Nimbus | 1.3.0 |
-| | | Anvil | 1.1.0 |
-| | | Warden | 1.0.0 |
-| | | Fray | 1.0.0 |
-| | | Vault | 1.0.0 |
-| | | Thud | 1.0.0 |
+| | | Prism | 2.17.0 |
+| | | Vane | 1.13.0 |
+| | | Chantry | 1.16.0 |
+| | | Reckoner | 1.15.0 |
+| | | Nimbus | 1.10.0 |
+| | | Anvil | 1.6.0 |
+| | | Warden | 1.1.0 |
+| | | Fray | 1.5.0 |
+| | | Vault | 1.5.0 |
+| | | Thud | 1.1.0 |
 | | | Throng | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
@@ -111,6 +111,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Grouped preset menus and a preset audit: Anvil 1.6.0, Chantry 1.16.0, Nimbus 1.10.0, Prism 2.17.0, Reckoner 1.15.0, Vane 1.13.0, Fray 1.5.0, Temper 2.17.0, Thud 1.1.0, Vault 1.5.0, Warden 1.1.0
+- Preset menu in three columns, MUSIC, POST AND MIX and GAME AND DESIGN, then YOUR PRESETS (`SkPresetMenu.h`; opt-in: a plugin lists one letter per factory preset in `presetGroups()`, a plugin without it keeps the flat menu). Prism and Temper use it through their own consoles. The menu is a system window and has not been seen.
+- New presets that use settings no preset touched before: Anvil 3, Chantry 6, Nimbus 5, Prism 7, Reckoner 9, Vane 6, Fray 5, Temper 7, Thud 4, Vault 3, Warden 2 (60 in all).
+- Prism: presets that set Lines left Spacing at 50 (out of range, clamped to the top); it is 0.5 now, and Time and Div are kept as the preset sets them. Smear has a help line.
+- Anvil: Lofi Diode Break loads with oversampling off. Fray: Even Flinch Output -3 dB.
+- Every preset rendered offline on a synthetic hit (no NaN, CPU under 10 %); two old presets peak above +3 dB by design (Fray Damage Flash, Temper Flesh Thud). All new values are first guesses; not heard.
 
 ### Vane 1.12.0, Prism 2.16.0, Chantry 1.15.0
 - Vane 1.12.0: room full size on EXTRAS, EXPORT and GAME (window 700 high). Orbit by hand (drag the bright spot; Orbit Hold, Orbit Angle; HOLD ORBIT key). All 8 speaker dots always shown and draggable, also on stereo (dimmed when the track lacks them; BIN plays all 8). FIRE turns Fly-by and Auto on first. Fly Position greyed while Auto is on (kit Dial `greyOn`). Cutoff bars restored on EXTRAS. Old presets unchanged. Engine tested offline (t_hold); window drawn on Linux; not heard.

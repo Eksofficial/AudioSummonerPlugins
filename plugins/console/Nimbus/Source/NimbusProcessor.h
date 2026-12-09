@@ -17,6 +17,7 @@ struct NimbusTraits
     static constexpr int kCeilingParam = nmb::pCeiling;
     static const sk::ParamInfo* params() { return nmb::kParams; }
     static const std::vector<sk::Preset>& presets() { return nmb::presets(); }
+    static const char* presetGroups() { return nmb::presetGroups(); }
     static const char* name() { return "Nimbus"; }
     static double tailSeconds() { return 20.0; }   // the reverb rings out
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

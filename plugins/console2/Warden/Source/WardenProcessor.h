@@ -17,6 +17,7 @@ struct WardenTraits
     static constexpr int kCeilingParam = wdn::pCeiling;
     static const sk::ParamInfo* params() { return wdn::kParams; }
     static const std::vector<sk::Preset>& presets() { return wdn::presets(); }
+    static const char* presetGroups() { return wdn::presetGroups(); }
     static const char* name() { return "Warden"; }
     static double tailSeconds() { return 0.1; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

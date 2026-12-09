@@ -90,6 +90,9 @@ namespace wdn
             { "Game Dialogue Pass",  { { pGMode, 2 }, { pGThr, -50 }, { pGRange, 14 }, { pGRatio, 2 }, { pGAtk, 1 }, { pGHold, 100 }, { pGRel, 220 }, { pDMode, 1 }, { pDThr, -28 }, { pDRange, 8 }, { pClick, 40 }, { pLOn, 1 }, { pInput, 3 }, { pCeiling, -1 }, { pLChar, 1 } } },
             { "Surround Dialogue",   { { pGMode, 2 }, { pGThr, -48 }, { pGRange, 14 }, { pGRatio, 2 }, { pGRel, 200 }, { pDynLfe, 0 }, { pLOn, 1 }, { pCeiling, -1 }, { pLink, 100 }, { pSafe, 1 } } },
             { "Click Sweep",         { { pDMode, 3 }, { pClick, 85 }, { pGMode, 2 }, { pGThr, -55 }, { pGRange, 10 }, { pGRatio, 1.6f }, { pLOn, 0 } } },
+            // 1.1.0: presets that use Link and the LFE switch
+            { "Independent Channels", { { pLOn, 1 }, { pLink, 0 }, { pInput, 4 }, { pCeiling, -1 } } },
+            { "Surround Full Treat", { { pDynLfe, 1 }, { pGMode, 2 }, { pGThr, -55 }, { pGRatio, 2 }, { pDMode, 1 }, { pDThr, -28 }, { pLOn, 1 } } },
         };
         return p;
     }
@@ -131,4 +134,7 @@ namespace wdn
             default: return "";
         }
     }
+    // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
+    // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
+    inline const char* presetGroups() { return "-PMMPPPPPPPPPGPGGPPMMPPMMMMMGGPPMP"; }
 }

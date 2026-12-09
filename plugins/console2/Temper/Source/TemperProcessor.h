@@ -15,6 +15,7 @@ struct TemperTraits
     static constexpr int kCeilingParam = -1;
     static const sk::ParamInfo* params() { return tpr::kParams; }
     static const std::vector<sk::Preset>& presets() { return tpr::presets(); }
+    static const char* presetGroups() { return tpr::presetGroups(); }
     static const char* name() { return "Temper"; }
     static double tailSeconds() { return 0.0; }
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);

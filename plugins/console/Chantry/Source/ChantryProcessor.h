@@ -17,6 +17,7 @@ struct ChantryTraits
     static constexpr int kCeilingParam = chn::pCeiling;
     static const sk::ParamInfo* params() { return chn::kParams; }
     static const std::vector<sk::Preset>& presets() { return chn::presets(); }
+    static const char* presetGroups() { return chn::presetGroups(); }
     static const char* name() { return "Chantry"; }
     static double tailSeconds() { return 20.0; }   // the room rings out
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
