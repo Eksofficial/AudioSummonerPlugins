@@ -21,9 +21,11 @@ namespace vlt
         pMorph, pTravel, pDoor, pBSize, pBDecay, pBPre, pBDamp, pBBass, pBEarly, pBDiff, pBPlace,          // page 3: Scene A / B
         pVoiceUp12, pVoiceUp7, pVoiceDn12, pVoiceDn7, pDuckAtk, pDuckRel,                                     // 1.1.0: four shimmer voices at once, the ducker's times
         pOcc, pOccSide, pOccWidth, pOccLeak,                                                // page 3: the wall (1.7.0)
-        pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
+        pGDist, pAlgo,                                                              // the game Distance; 1.9.0: the algorithm, shared by every console (SkDistance.h)
         kNumParams
     };
+
+    inline const char* const kAlgoNames[3] = { "Hall", "Plate", "Chamber" };
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -62,7 +64,7 @@ namespace vlt
         sk::cont   ("bearly",  "B Early",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("bdiff",   "B Diffusion",  0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::cont   ("bplace",  "B Place",      0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
-        sk::cont   ("voiceup12", "Octave Up Mix",   0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("voiceup12", "Octave Up Mix",   0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("voiceup7",  "Fifth Up Mix",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("voicedn12", "Octave Down Mix", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("voicedn7",  "Fifth Down Mix",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
@@ -73,6 +75,7 @@ namespace vlt
         sk::cont   ("occwidth", "Wall Width",  30.0f, 360.0f, 1.0f, 140.0f, 0, "deg"),
         sk::cont   ("occleak", "Leak",         0.0f, 100.0f, 1.0f, 15.0f, 0, "%"),
         sk::cont   ("gdist", "Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::choice ("algo", "Algorithm", kAlgoNames, 0),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -90,8 +93,8 @@ namespace vlt
             { "Stone Tunnel",     { { pSize, 70 }, { pDecay, 4.5f }, { pDiff, 25 }, { pMod, 10 }, { pBass, 35 }, { pEarly, 90 }, { pLowCut, 70 }, { pHighCut, 8000 }, { pBSize, 90 }, { pBDecay, 6 }, { pBDamp, 60 }, { pBEarly, 30 }, { pTravel, 5 } } },
             { "Metal Tank",       { { pSize, 25 }, { pDecay, 5.0f }, { pDiff, 15 }, { pDamp, 5 }, { pMod, 0 }, { pBass, 25 }, { pEarly, 30 }, { pLowCut, 100 }, { pModRate, 0.1 }, { pBSize, 20 }, { pBDecay, 1 }, { pBDamp, 60 }, { pTravel, 1.5 } } },
             { "Shimmer Hall",     { { pSize, 78 }, { pDecay, 7.0f }, { pShim, 45 }, { pMix, 38 }, { pDamp, 35 }, { pMod, 45 }, { pModRate, 0.3 }, { pHighCut, 14000 } } },
-            { "Falling Shimmer",  { { pSize, 78 }, { pDecay, 8.0f }, { pShim, 50 }, { pShimPitch, 2 }, { pMix, 38 }, { pMod, 50 } } },
-            { "Fifth Shimmer",    { { pSize, 70 }, { pDecay, 6.0f }, { pShim, 40 }, { pShimPitch, 1 }, { pMix, 35 } } },
+            { "Falling Shimmer",  { { pSize, 78 }, { pDecay, 8.0f }, { pShim, 50 }, { pVoiceUp12, 0 }, { pVoiceDn12, 100 }, { pMix, 38 }, { pMod, 50 } } },
+            { "Fifth Shimmer",    { { pSize, 70 }, { pDecay, 6.0f }, { pShim, 40 }, { pVoiceUp12, 0 }, { pVoiceUp7, 100 }, { pMix, 35 } } },
             { "Bloom Swell",      { { pSize, 70 }, { pDecay, 5.0f }, { pBloom, 70 }, { pMix, 55 }, { pPre, 0 }, { pLowCut, 120 }, { pModRate, 0.5 } } },
             { "Gated Burst",      { { pSize, 55 }, { pDecay, 3.0f }, { pGateLen, 250 }, { pMix, 45 }, { pDiff, 90 } } },
             { "Freeze-Ready Pad",       { { pSize, 80 }, { pDecay, 12.0f }, { pMix, 100 }, { pMod, 55 }, { pLowCut, 150 }, { pHighCut, 12000 } } },
@@ -100,7 +103,7 @@ namespace vlt
             { "Underwater",       { { pSize, 50 }, { pDecay, 4.5f }, { pDamp, 92 }, { pMod, 85 }, { pModRate, 0.9f }, { pDiff, 100 }, { pHighCut, 2500 }, { pBSize, 40 }, { pBDecay, 1.5 }, { pBDamp, 30 }, { pBDiff, 60 }, { pTravel, 1.5 } } },
             { "Vast Void",        { { pSize, 100 }, { pDecay, 24.0f }, { pPre, 90 }, { pDamp, 70 }, { pMix, 45 }, { pEarly, 0 }, { pBass, 70 }, { pLowCut, 40 }, { pModRate, 0.1 }, { pBSize, 20 }, { pBDecay, 1 }, { pBDamp, 50 }, { pTravel, 8 } } },
             { "Whisper Corridor", { { pSize, 35 }, { pDecay, 1.4f }, { pPre, 8 }, { pDiff, 35 }, { pEarly, 75 }, { pLowCut, 250 }, { pMix, 40 }, { pBSize, 80 }, { pBDecay, 4 }, { pBPre, 25 }, { pTravel, 4 } } },
-            { "Haunted Room",     { { pSize, 60 }, { pDecay, 9.0f }, { pShim, 20 }, { pShimPitch, 2 }, { pMod, 70 }, { pModRate, 0.15f }, { pDamp, 65 }, { pMix, 45 }, { pBSize, 20 }, { pBDecay, 0.8 }, { pBDamp, 70 }, { pBPlace, 40 }, { pTravel, 6 } } },
+            { "Haunted Room",     { { pSize, 60 }, { pDecay, 9.0f }, { pShim, 20 }, { pVoiceUp12, 0 }, { pVoiceDn12, 100 }, { pMod, 70 }, { pModRate, 0.15f }, { pDamp, 65 }, { pMix, 45 }, { pBSize, 20 }, { pBDecay, 0.8 }, { pBDamp, 70 }, { pBPlace, 40 }, { pTravel, 6 } } },
             { "Wide Surround",    { { pSize, 70 }, { pDecay, 3.5f }, { pEarly, 70 }, { pWidth, 160 }, { pMix, 40 }, { pLowCut, 60 }, { pSeed, 11 } } },
             { "Room to Hall",     { { pSize, 14 }, { pDecay, 0.7f }, { pDamp, 55 }, { pEarly, 65 }, { pBSize, 82 }, { pBDecay, 5.5f }, { pBPre, 30 }, { pBDamp, 45 }, { pTravel, 4 } } },
             { "Step Outside",     { { pSize, 45 }, { pDecay, 1.6f }, { pDamp, 40 }, { pBSize, 100 }, { pBDecay, 3.0f }, { pBDamp, 70 }, { pBPlace, 55 }, { pBEarly, 5 }, { pBDiff, 40 }, { pTravel, 3 }, { pDoor, 70 } } },
@@ -117,14 +120,30 @@ namespace vlt
             { "Surround Rumble Hall", { { pLfe, 1 }, { pSize, 85 }, { pDecay, 5.0f }, { pBass, 70 }, { pWidth, 100 } } },
             { "Choir of Fifths",     { { pSize, 78 }, { pDecay, 7.0f }, { pShim, 60 }, { pVoiceUp12, 70 }, { pVoiceUp7, 60 }, { pVoiceDn12, 40 }, { pVoiceDn7, 40 }, { pMix, 40 }, { pMod, 45 } } },
             { "Octave Cloud",        { { pSize, 80 }, { pDecay, 8.0f }, { pShim, 65 }, { pVoiceUp12, 100 }, { pVoiceDn12, 55 }, { pMix, 40 }, { pDamp, 35 }, { pMod, 50 } } },
-            { "Sinking Fifths",      { { pSize, 75 }, { pDecay, 7.0f }, { pShim, 55 }, { pVoiceDn7, 100 }, { pVoiceDn12, 60 }, { pMix, 40 }, { pDamp, 45 } } },
+            { "Sinking Fifths",      { { pSize, 75 }, { pDecay, 7.0f }, { pShim, 55 }, { pVoiceUp12, 0 }, { pVoiceDn7, 100 }, { pVoiceDn12, 60 }, { pMix, 40 }, { pDamp, 45 } } },
             { "Pumping Shimmer",     { { pSize, 78 }, { pDecay, 6.0f }, { pShim, 50 }, { pVoiceUp12, 90 }, { pVoiceUp7, 50 }, { pDuck, 85 }, { pDuckRel, 450 }, { pMix, 50 } } },
+            // 1.9.0: Plate and Chamber, a louder shimmer, more for music and mixing
+            { "Vocal Plate",         { { pAlgo, 1 }, { pSize, 45 }, { pDecay, 1.8f }, { pPre, 25 }, { pDamp, 30 }, { pMix, 22 }, { pLowCut, 200 }, { pHighCut, 12000 } } },
+            { "Snare Plate",         { { pAlgo, 1 }, { pSize, 35 }, { pDecay, 1.2f }, { pPre, 5 }, { pDamp, 25 }, { pMix, 25 }, { pLowCut, 250 } } },
+            { "Bright Long Plate",   { { pAlgo, 1 }, { pSize, 60 }, { pDecay, 4.0f }, { pPre, 20 }, { pDamp, 15 }, { pMod, 40 }, { pMix, 28 }, { pLowCut, 150 } } },
+            { "Dark Plate",          { { pAlgo, 1 }, { pSize, 50 }, { pDecay, 2.5f }, { pDamp, 70 }, { pMix, 25 }, { pHighCut, 6000 } } },
+            { "Drum Chamber",        { { pAlgo, 2 }, { pSize, 35 }, { pDecay, 0.9f }, { pEarly, 70 }, { pDamp, 45 }, { pMix, 20 }, { pLowCut, 120 } } },
+            { "Stone Chamber",       { { pAlgo, 2 }, { pSize, 55 }, { pDecay, 2.2f }, { pEarly, 80 }, { pDamp, 30 }, { pDiff, 60 }, { pMix, 30 } } },
+            { "Voice Booth Chamber", { { pAlgo, 2 }, { pSize, 15 }, { pDecay, 0.4f }, { pEarly, 60 }, { pDamp, 55 }, { pMix, 15 } } },
+            { "Shimmer Plate",       { { pAlgo, 1 }, { pSize, 60 }, { pDecay, 5.0f }, { pShim, 40 }, { pDamp, 25 }, { pMod, 40 }, { pMix, 35 }, { pLowCut, 150 }, { pOutput, -3 } } },
+            { "Ethereal Pad",        { { pSize, 85 }, { pDecay, 10.0f }, { pShim, 50 }, { pVoiceUp12, 80 }, { pVoiceUp7, 40 }, { pBloom, 50 }, { pMod, 55 }, { pMix, 45 }, { pLowCut, 200 } } },
+            { "Low Shimmer Drone",   { { pSize, 80 }, { pDecay, 9.0f }, { pShim, 45 }, { pVoiceUp12, 0 }, { pVoiceDn12, 90 }, { pVoiceDn7, 30 }, { pDamp, 50 }, { pMix, 40 }, { pOutput, -2 } } },
+            { "Mix: Short Glue",     { { pAlgo, 2 }, { pSize, 25 }, { pDecay, 0.7f }, { pEarly, 50 }, { pMix, 12 }, { pLowCut, 200 }, { pHighCut, 10000 } } },
+            { "Mix: Dialogue Room",  { { pAlgo, 2 }, { pSize, 30 }, { pDecay, 0.6f }, { pEarly, 65 }, { pDamp, 50 }, { pMix, 14 }, { pLowCut, 180 }, { pHighCut, 9000 } } },
+            { "Mix: Ducked Vocal Hall", { { pSize, 65 }, { pDecay, 2.6f }, { pPre, 40 }, { pDuck, 70 }, { pMix, 25 }, { pLowCut, 220 } } },
+            { "Mix: Ambient Send",   { { pSize, 75 }, { pDecay, 4.5f }, { pMix, 100 }, { pWetOnly, 1 }, { pLowCut, 250 }, { pHighCut, 9000 }, { pMod, 40 } } },
         };
         return p;
     }
 
     inline const char* help (int i)
     {
+        if (i == pAlgo) return "The kind of reverb. Hall: long lines, a slow, smooth build and early reflections (the sound of 1.8 and before). Plate: short lines, dense from the first moment, bright, no early reflections (a metal plate). Chamber: lines in between, a quick build and strong early reflections (a small hard room).";
         if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second. Shared with the other consoles on this track while the track link is on.";
         switch (i)
         {
@@ -140,7 +159,7 @@ namespace vlt
             case pOutput:   return "Output level.";
             case pPlace:    return "Moves the sound away from you: the dry sound gets quieter, the early reflections fade, the reverb comes later and duller. A way to put one voice far and another near with the same room.";
             case pEarly:    return "The level of the first reflections off the walls, spread round the speakers. They tell the ear the shape of the room.";
-            case pShim:     return "The overall level of the Shimmer: pitch-shifted copies of the tail fed back into the reverb, so it climbs (or falls) in pitch as it fades. The four voice mixes on page 2 (octave up, fifth up, octave down, fifth down) all play at once; with all four at 0 the old Shimmer Pitch choice is used.";
+            case pShim:     return "The overall level of the Shimmer: pitch-shifted copies of the tail, heard directly and fed back into the reverb so it climbs (or falls) in pitch as it fades. The four voice faders beside it (octave up, fifth up, octave down, fifth down) set the mix of each; a voice at 0 is silent.";
             case pBloom:    return "The tail swells in: the reverb fades up after a sound starts instead of at once. High values take a second or more to open.";
             case pFreeze:   return "Holds the tail where it is, forever, and stops new sound from entering: a pad made from whatever was playing.";
             case pDuck:     return "The ducker: turns the reverb down while the dry sound is playing, so the tail blooms in the gaps. This is how far it ducks; Duck Attack and Duck Release on page 2 set how fast.";
@@ -148,8 +167,8 @@ namespace vlt
             case pLowCut:   return "Takes the lows out of the reverb only, so it does not muddy the bass.";
             case pHighCut:  return "Takes the highs out of the reverb only.";
             case pGateLen:  return "A gated reverb: the tail is cut this many milliseconds after the sound stops. 0 turns it off. (Not on the window since 1.1.0, which has a ducker instead; old sessions and presets still use it.)";
-            case pShimPitch: return "The old single-voice interval of the Shimmer (octave up, fifth up, octave down). It is used only while all four voice mixes on page 2 are 0; it fades out as you raise them.";
-            case pVoiceUp12: return "Shimmer voice: the tail an octave higher (+12 semitones), at its own level. All four voices play together; the Shimmer dial on page 1 is their overall level, and together they are kept from adding up to a runaway.";
+            case pShimPitch: return "Not used since 1.9.0 (the four voice faders set the intervals); kept so old sessions load.";
+            case pVoiceUp12: return "Shimmer voice: the tail an octave higher (+12 semitones), at its own level (0 is silent). All four voices play together; the Shimmer dial is their overall level, and together they are kept from adding up to a runaway.";
             case pVoiceUp7:  return "Shimmer voice: the tail a fifth higher (+7 semitones), at its own level.";
             case pVoiceDn12: return "Shimmer voice: the tail an octave lower (-12 semitones), at its own level.";
             case pVoiceDn7:  return "Shimmer voice: the tail a fifth lower (-7 semitones), at its own level.";
@@ -178,5 +197,5 @@ namespace vlt
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-PPMPMMGGGMMMMMMMPGGGGPGGGGGGGGGPGPMMGM"; }
+    inline const char* presetGroups() { return "-PPMPMMGGGMMMMMMMPGGGGPGGGGGGGGGPGPMMGM" "MMMMPPPMMMPPPP"; }
 }

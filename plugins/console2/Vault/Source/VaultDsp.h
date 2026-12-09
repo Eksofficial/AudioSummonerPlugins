@@ -161,12 +161,11 @@ namespace vlt
             const double mix = v[pMix] * 0.01; place = v[pPlace] * 0.01;
             dryG = v[pWetOnly] > 0.5f ? 0.0 : std::min (1.0, 2.0 * (1.0 - mix)) * (1.0 - 0.5 * place);
             wetG = std::min (1.0, 2.0 * mix) * kWetScale * (1.0 - 0.35 * doorK); outG = sk::dbToLin (v[pOutput]);
-            preMs = v[pPre] + place * 30.0; early = v[pEarly] * 0.01 * (1.0 - 0.7 * place);
+            algo = std::clamp ((int) (v[pAlgo] + 0.5f), 0, 2);
+            preMs = v[pPre] + place * 30.0; early = v[pEarly] * 0.01 * (1.0 - 0.7 * place) * (algo == 1 ? 0.0 : algo == 2 ? 1.5 : 1.0);
             width = v[pWidth] * 0.01; shim = v[pShim] * 0.01; for (int k = 0; k < 4; ++k) shifter[k].ratio = kVoiceRatio[k];
-            {   // the four voices: the old Shimmer Pitch choice is the voice's weight while the new mixes are all 0, and fades out as they come up
-                const int leg = std::clamp ((int) (v[pShimPitch] + 0.5f), 0, 2);
+            {   // the four voices, each at its own mix (1.9.0: a voice at 0 is silent; the old Shimmer Pitch choice is no longer added in)
                 double m[4] = { v[pVoiceUp12] * 0.01, v[pVoiceUp7] * 0.01, v[pVoiceDn12] * 0.01, v[pVoiceDn7] * 0.01 };
-                const double mx = std::max ({ m[0], m[1], m[2], m[3] }); m[leg] += 1.0 - mx;
                 double ss = 0.0; for (int k = 0; k < 4; ++k) ss += m[k] * m[k];
                 const double nrm = ss > 1.0 ? 1.0 / std::sqrt (ss) : 1.0;
                 for (int k = 0; k < 4; ++k) voiceG[k] = m[k] * nrm;
@@ -176,15 +175,17 @@ namespace vlt
             gateLen = (int) std::lround (v[pGateLen] * 0.001 * sr); lfeOn = v[pLfe] > 0.5f;
             lowCut = v[pLowCut]; highCut = std::min ((double) v[pHighCut], 20000.0 - 14500.0 * place);
             // the room
-            for (int i = 0; i < N; ++i) { baseMs[i] = 18.0 + 62.0 * hash01 (seedV, i); tgt[i] = baseMs[i] * 0.001 * sr * sz; }
+            // the line lengths by algorithm: Hall 18 to 80 ms, Plate 5 to 27 ms (dense at once), Chamber 9 to 39 ms
+            static const double msLo[3] = { 18.0, 5.0, 9.0 }, msSpan[3] = { 62.0, 22.0, 30.0 };
+            for (int i = 0; i < N; ++i) { baseMs[i] = msLo[algo] + msSpan[algo] * hash01 (seedV, i); tgt[i] = baseMs[i] * 0.001 * sr * sz; }
             for (int i = 0; i < N; ++i) for (int k = 0; k < 8; ++k) { inj[k][i] = sgn (seedV, 100 + k, i) * 0.25; osg[k][i] = sgn (seedV, 200 + k, i) * 0.25; }
             for (int i = 0; i < N; ++i) { shIn[i] = sgn (seedV, 300, i) * 0.25; shOut[i] = sgn (seedV, 301, i) * 0.25; lfoPh[i] = hash01 (seedV, 400, i); lfoSp[i] = 0.7 + 0.6 * hash01 (seedV, 401, i); }
             for (int t = 0; t < 8; ++t) { erMs[t] = 5.0 + 80.0 * hash01 (seedV, 500, t); erG[t] = (0.9 - 0.08 * t) * sgn (seedV, 501, t); erPos[t] = (int) (hash01 (seedV, 502, t) * 64.0); }
             // the four-band decay times
-            rt[0] = std::max (0.02, decay * bassM); rt[1] = std::max (0.02, decay * std::sqrt (bassM)); rt[2] = std::max (0.02, decay * (1.0 - 0.6 * damp)); rt[3] = std::max (0.02, decay * (1.0 - 0.93 * damp));
+            rt[0] = std::max (0.02, decay * bassM); rt[1] = std::max (0.02, decay * std::sqrt (bassM)); rt[2] = std::max (0.02, decay * (1.0 - (algo == 1 ? 0.35 : 0.6) * damp)); rt[3] = std::max (0.02, decay * (1.0 - (algo == 1 ? 0.6 : 0.93) * damp));
             {   // a guard (1.1.0): the shimmer is fed back into the lines, so at a long decay and a high Shimmer the tail used to grow without end (decay 20 s with Shimmer 45, or decay 6 s with Shimmer 100).
                 // One pass round the room loses 10^(-3 * pass / decay); the fed-back copy may add back only a little under that (measured: about a tenth of its gain, here with a margin).
-                const double gm = std::pow (10.0, -3.0 * 0.049 * sz / rt[1]);
+                const double pass = (msLo[algo] + 0.5 * msSpan[algo]) * 0.001, gm = std::pow (10.0, -3.0 * pass * sz / rt[1]);
                 shGuard = std::max (0.0, (1.0 / gm - 1.0) / 0.12);
             }
             const double fc[3] = { 250.0, 1000.0, 4000.0 };
@@ -197,7 +198,7 @@ namespace vlt
             (void) dd;
             const double scale = sr / 48000.0;
             static const int dl[3] = { 113, 167, 241 };
-            for (int c = 0; c < 8; ++c) for (int a = 0; a < 3; ++a) { auto& ap = diffs[c][a]; if (ap.len != std::max (2, (int) std::lround (dl[a] * (1.0 + 0.11 * c) * scale))) ap.alloc ((int) std::lround (dl[a] * (1.0 + 0.11 * c) * scale)); ap.g = 0.75 * diff; }
+            for (int c = 0; c < 8; ++c) for (int a = 0; a < 3; ++a) { auto& ap = diffs[c][a]; if (ap.len != std::max (2, (int) std::lround (dl[a] * (1.0 + 0.11 * c) * scale))) ap.alloc ((int) std::lround (dl[a] * (1.0 + 0.11 * c) * scale)); ap.g = algo == 1 ? std::max (0.6, 0.75 * diff) : 0.75 * diff; }
             if (snap) { for (int i = 0; i < N; ++i) cur[i] = tgt[i]; snap = false; }
         }
 
@@ -292,6 +293,8 @@ namespace vlt
                 for (int i = 0; i < N; ++i) s += f[i] * osg[k][i];
                 w[k] = s;
             }
+            // 1.9.0: the shimmer is heard directly too (not only fed back into the lines), so it is clearly there at moderate settings
+            if (shim > 0.0 && shifted != 0.0) { const double sd = shifted * shim * 1.4 * (1.0 - frz); for (int k = 0; k < n; ++k) if (k != 3) w[k] += sd * (k % 2 == 0 ? 1.0 : 0.92); }
             // early reflections
             if (early > 0.0)
             {
@@ -350,7 +353,7 @@ namespace vlt
         std::array<Out, 8> out;
         float last[kNumParams] {}, pv[kNumParams] {}; double mCur = 0.0, mT = 0.0, doorK = 0.0, sizeA = 1.0, sizeB = 1.0; float rtA[4] = { 2, 2, 2, 2 }, rtB[4] = { 2, 2, 2, 2 }; int mCnt = 0; bool cached = false, snap = true;
         uint32_t seedV = 1;
-        double sz = 1.0, decay = 2.5, diff = 0.7, damp = 0.4, bassM = 1.0, mod01 = 0.3, modRate = 0.4, dryG = 1.0, wetG = 1.0, outG = 1.0, preMs = 15.0, early = 0.5, width = 1.0, shim = 0.0;
+        int algo = 0; double sz = 1.0, decay = 2.5, diff = 0.7, damp = 0.4, bassM = 1.0, mod01 = 0.3, modRate = 0.4, dryG = 1.0, wetG = 1.0, outG = 1.0, preMs = 15.0, early = 0.5, width = 1.0, shim = 0.0;
         double bloomMs = 0.0, frzT = 0.0, frz = 0.0, duck = 0.0, place = 0.0, lowCut = 20.0, highCut = 20000.0, rt[4] = { 2, 2, 2, 2 }, aLp[3] = {};
         int gateLen = 0, slotsUsed = 2; bool lfeOn = false;
         double baseMs[N] = {}, tgt[N] = {}, cur[N] = {}, lfoPh[N] = {}, lfoSp[N] = {}, shIn[N] = {}, shOut[N] = {}, inj[8][N] = {}, osg[8][N] = {};

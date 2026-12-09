@@ -231,17 +231,23 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
 {
     panel ({ 20, 64, 860, 170 });
     screen ({ 28, 72, 844, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTop (g, r); });
-    panel ({ 20, 242, 500, 280 }); panel ({ 528, 242, 212, 280 }); panel ({ 748, 242, 132, 280 });
+    panel ({ 20, 242, 456, 280 }); panel ({ 484, 242, 264, 280 }); panel ({ 756, 242, 124, 280 });
     panel ({ 20, 530, 860, 112 });
 
-    label ("ROOM", { 34, 247, 200, 14 });
-    dial (pSize, "Size", { 26, 270, 98, 118 }); dial (pDecay, "Decay", { 126, 270, 98, 118 }); dial (pPre, "Pre-delay", { 226, 270, 98, 118 }); dial (pDiff, "Diffusion", { 326, 270, 98, 118 }); dial (pDamp, "Damping", { 426, 270, 92, 118 });
-    dial (pBass, "Bass Decay", { 26, 394, 98, 118 }); dial (pMod, "Modulation", { 126, 394, 98, 118 }); dial (pEarly, "Early", { 226, 394, 98, 118 }); dial (pPlace, "Place", { 326, 394, 98, 118 }); dial (pWidth, "Width", { 426, 394, 92, 118 });
-    label ("TAIL", { 542, 247, 200, 14 });
-    dial (pShim, "Shimmer", { 534, 270, 100, 118 }); dial (pBloom, "Bloom", { 634, 270, 100, 118 });
-    dial (pDuck, "Duck", { 534, 394, 100, 118 }); toggleKey (pFreeze, "FREEZE", { 640, 420, 94, 40 }, 11.0f);
-    label ("OUT", { 762, 247, 100, 14 });
-    dial (pMix, "Mix", { 756, 270, 116, 118 }); dial (pOutput, "Output", { 756, 394, 116, 118 });
+    label ("ROOM", { 34, 247, 120, 14 });
+    choiceKeys (pAlgo, { "HALL", "PLATE", "CHAMBER" }, { 250, 245, 70, 16 }, 74, 0, 8.5f);
+    dial (pSize, "Size", { 28, 270, 88, 118 }); dial (pDecay, "Decay", { 117, 270, 88, 118 }); dial (pPre, "Pre-delay", { 206, 270, 88, 118 }); dial (pDiff, "Diffusion", { 295, 270, 88, 118 }); dial (pDamp, "Damping", { 384, 270, 88, 118 });
+    dial (pBass, "Bass Decay", { 28, 394, 88, 118 }); dial (pMod, "Modulation", { 117, 394, 88, 118 }); dial (pEarly, "Early", { 206, 394, 88, 118 }); dial (pPlace, "Place", { 295, 394, 88, 118 }); dial (pWidth, "Width", { 384, 394, 88, 118 });
+    label ("TAIL . SHIMMER AND ITS VOICES", { 498, 247, 240, 14 });
+    dial (pShim, "Shimmer", { 488, 270, 92, 118 });
+    {   // the four shimmer voices beside the Shimmer dial (1.9.0: they were on page 2)
+        const int ps[4] = { pVoiceUp12, pVoiceUp7, pVoiceDn12, pVoiceDn7 }; const char* nm[4] = { "+12", "+7", "-12", "-7" };
+        for (int k = 0; k < 4; ++k) { auto* d = dial (ps[k], nm[k], { 582 + 41 * k, 266, 41, 122 }); d->fader = true; }
+    }
+    dial (pBloom, "Bloom", { 488, 394, 92, 118 }); dial (pDuck, "Duck", { 582, 394, 92, 118 });
+    toggleKey (pFreeze, "FREEZE", { 678, 420, 64, 40 }, 10.0f);
+    label ("OUT", { 770, 247, 100, 14 });
+    dial (pMix, "Mix", { 760, 270, 116, 118 }); dial (pOutput, "Output", { 760, 394, 116, 118 });
     screen ({ 28, 536, 844, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawState (g, r); });
 
     //==========================================================================
@@ -254,7 +260,7 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
     beginPage (1);
     topGraph();
     panel ({ 20, 198, 860, 138 }); panel ({ 20, 344, 860, 138 }); panel ({ 20, 490, 860, 152 });
-    label ("THE TAIL AND THE DUCKER", { 34, 203, 400, 14 }); label ("SHIMMER VOICES . ALL AT ONCE, A MIX FOR EACH (THE SHIMMER DIAL ON PAGE 1 IS THE LEVEL OF ALL)", { 34, 349, 800, 14 }); label ("ROOM AND SURROUND", { 34, 495, 300, 14 });
+    label ("THE TAIL AND THE DUCKER", { 34, 203, 400, 14 }); label ("THE ALGORITHM", { 34, 349, 800, 14 }); label ("ROOM AND SURROUND", { 34, 495, 300, 14 });
     dial (pModRate, "Mod Rate", { 28, 222, 108, 110 }); dial (pLowCut, "Low Cut", { 140, 222, 108, 110 }); dial (pHighCut, "High Cut", { 252, 222, 108, 110 });
     dial (pDuckAtk, "Duck Attack", { 400, 222, 108, 110 }); dial (pDuckRel, "Duck Release", { 512, 222, 108, 110 });
     screen ({ 640, 226, 232, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
@@ -266,24 +272,17 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
         g.setColour (kTextDim); g.setFont (mono (8.5f));
         g.drawFittedText ("The Duck dial on page 1 sets how far the reverb goes down under the sound; Attack and Release set how fast it goes down and comes back.", r.reduced (8.0f, 6.0f).withTrimmedTop (38.0f).toNearestInt(), juce::Justification::topLeft, 5);
     });
-    dial (pVoiceUp12, "Octave Up", { 28, 366, 108, 112 }); dial (pVoiceUp7, "Fifth Up", { 140, 366, 108, 112 }); dial (pVoiceDn12, "Octave Down", { 252, 366, 108, 112 }); dial (pVoiceDn7, "Fifth Down", { 364, 366, 108, 112 });
-    screen ({ 490, 368, 382, 108 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    choiceKeys (pAlgo, { "HALL", "PLATE", "CHAMBER" }, { 28, 372, 140, 30 }, 0, 34, 10.0f);
+    screen ({ 180, 366, 692, 108 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     {
-        const char* nm[4] = { "+12", "+7", "-12", "-7" }; const int ps[4] = { pVoiceUp12, pVoiceUp7, pVoiceDn12, pVoiceDn7 };
-        const float sh = typed.getParam (pShim) * 0.01f;
-        const int leg = juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pShimPitch)));
-        float mx = 0.0f; for (int k = 0; k < 4; ++k) mx = juce::jmax (mx, typed.getParam (ps[k]) * 0.01f);
-        const auto a = r.reduced (12.0f, 8.0f).withTrimmedBottom (14.0f);
-        for (int k = 0; k < 4; ++k)
-        {
-            float m = typed.getParam (ps[k]) * 0.01f; if (k == leg) m += 1.0f - mx;       // the old Shimmer Pitch choice, while the four mixes are low
-            const float w = a.getWidth() / 4.0f, x = a.getX() + w * (float) k + 8.0f;
-            g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRect (x, a.getY(), w - 16.0f, a.getHeight());
-            const float h = a.getHeight() * juce::jlimit (0.0f, 1.0f, m * sh);
-            g.setColour (kLit); g.fillRect (x, a.getBottom() - h, w - 16.0f, h);
-            g.setColour (kText); g.setFont (mono (9.0f)); g.drawText (nm[k], juce::Rectangle<float> (x, a.getBottom() + 1.0f, w - 16.0f, 12.0f), juce::Justification::centred, false);
-        }
-        g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawText ("LEVEL OF EACH VOICE IN THE TAIL (SEMITONES)", r.withTrimmedTop (r.getHeight() - 12.0f), juce::Justification::centredLeft, false);
+        const int a = juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pAlgo)));
+        const char* txt[3] = { "HALL: sixteen long lines (18 to 80 ms): the tail builds slowly and smoothly, with early reflections in front of it. The sound of Vault 1.8 and before.",
+                               "PLATE: short lines (5 to 27 ms) and full diffusion: dense from the first moment, bright and even, with no early reflections, like a metal plate.",
+                               "CHAMBER: lines in between (9 to 39 ms): a quick build and strong early reflections, like a small room with hard walls." };
+        g.setColour (kText); g.setFont (mono (10.0f));
+        g.drawFittedText (txt[a], r.reduced (10.0f, 8.0f).toNearestInt(), juce::Justification::topLeft, 6);
+        g.setColour (kTextDim); g.setFont (mono (8.0f));
+        g.drawText ("SIZE, DECAY AND DAMPING ACT THE SAME IN EVERY ALGORITHM", r.reduced (10.0f, 4.0f).withTrimmedTop (r.getHeight() - 16.0f), juce::Justification::centredLeft, false);
     });
     dial (pSeed, "Room Seed", { 28, 514, 108, 110 });
     toggleKey (pWetOnly, "WET ONLY", { 160, 522, 240, 34 }, 10.5f); toggleKey (pLfe, "REVERB THE LFE TOO", { 160, 566, 240, 34 }, 10.5f);

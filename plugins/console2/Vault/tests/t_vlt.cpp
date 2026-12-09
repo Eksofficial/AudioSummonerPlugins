@@ -201,10 +201,10 @@ int main()
         double pk2 = 0; for (double x : big) pk2 = std::max (pk2, std::abs (x));
         std::printf ("     30 s decay, all voices: peak %.2f, rms 2-5 s %.4f, 17-20 s %.4f\n", pk2, rms (big, 2 * 48000, 5 * 48000), rms (big, 17 * 48000, 20 * 48000));
         check (std::isfinite (pk2) && pk2 < 6.0 && rms (big, 17 * 48000, 20 * 48000) < rms (big, 2 * 48000, 5 * 48000), "30 s decay, all voices at full: stable and decaying");
-        // legacy: Shimmer Pitch = 1 equals Fifth Up at 100 once the legacy weight is gone? no: equal to the voice mix of 0 with the choice (weight 1) vs mix 100 with choice 0 (weight 0 for the choice)
-        tailOf ({ { pShimPitch, 1 } }, leg); tailOf ({ { pVoiceUp7, 100 } }, v0);
+        // 1.9.0: a voice at 0 is silent: all four at 0 with Shimmer up is the same as Shimmer 0 (the old Shimmer Pitch choice no longer adds a voice)
+        tailOf ({ { pVoiceUp12, 0 }, { pShimPitch, 1 } }, leg); tailOf ({ { pVoiceUp12, 0 }, { pShim, 0 } }, v0);
         double md = 0; for (size_t i = 0; i < leg.size(); ++i) md = std::max (md, std::abs (leg[i] - v0[i]));
-        check (md < 1.0e-12, "old Shimmer Pitch = Fifth Up gives exactly the sound of the Fifth Up voice at 100");
+        check (md < 1.0e-12, "every voice at 0: no shimmer at all, whatever Shimmer Pitch says");
         // the ducker: a longer release keeps the tail down for longer after the sound stops
         auto duckRun = [&] (float rel) { Rig r; r.set (pDuck, 100); r.set (pDuckRel, rel); r.set (pMix, 100); r.set (pDecay, 8.0f);
             std::vector<double> L; run (r, SR * 3, [&] (int i) { return i < 48000 ? 0.5 * std::sin (PI2 * 300 * i / SR) + 0.1 * std::sin (PI2 * 1100 * i / SR) : 0.0; }, L); return rms (L, 50000, 60000) / std::max (1e-9, rms (L, 100000, 110000)); };
