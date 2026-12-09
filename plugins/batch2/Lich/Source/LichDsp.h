@@ -101,7 +101,10 @@ namespace lch
         }
 
         // the mark nearest to time tIn (a sample index) and its period
-        bool nearest (double tIn, double& mt, double& mp) const
+        bool nearest (double tIn, double& mt, double& mp) const { double mi; return nearest (tIn, mt, mp, mi); }
+
+        // ... and mi, the real distance to the mark before it (your own pulse-to-pulse timing; the period if there is none)
+        bool nearest (double tIn, double& mt, double& mp, double& mi) const
         {
             if (count == 0) return false;
             int idx = (head - 1) & (kN - 1), k = 0;
@@ -111,7 +114,12 @@ namespace lch
                 const int nx = (idx + 1) & (kN - 1);
                 if (t[(size_t) nx] - tIn < tIn - t[(size_t) idx]) idx = nx;
             }
-            mt = t[(size_t) idx]; mp = per[(size_t) idx];
+            mt = t[(size_t) idx]; mp = per[(size_t) idx]; mi = mp;
+            if (k < count - 1)
+            {
+                const double d = mt - t[(size_t) ((idx - 1) & (kN - 1))];
+                if (d > 0.75 * mp && d < 1.33 * mp) mi = d;
+            }
             return true;
         }
 
@@ -140,7 +148,7 @@ namespace lch
         double ratio = 1.0, beta = 1.0, delay = 0.0, level = 1.0;
         double fry = 0.0, jitter = 0.0, shimmer = 0.0;
 
-        void reset() { for (auto& g : gr) g.on = false; nextEmit = -1.0; alt = false; }
+        void reset() { for (auto& g : gr) g.on = false; nextEmit = -1.0; alt = false; jz = sz = 0.0; fz = 0.5; }
         void sleep() { if (nextEmit >= 0.0) reset(); }
 
         inline double process (const PulseMarks& M, const sk::Ring& in, int64_t n, double lat, bool sync,
@@ -157,14 +165,28 @@ namespace lch
                 {
                     double mt = tIn, mp = T;
                     const double ra = voiced ? ratio : 1.0;
-                    if (M.nearest (tIn, mt, mp)) { c = mt; hh = sk::clampd (mp, 0.0014 * sr, 0.019 * sr); }
+                    double mi = T;
+                    if (M.nearest (tIn, mt, mp, mi)) { c = mt; hh = sk::clampd (mp, 0.0014 * sr, 0.019 * sr); }
+                    else mi = T;
+                    mi = sk::clampd (mi, 0.75 * T, 1.33 * T);
                     if (ra > 1.0) hh /= ra;                       // up: grains no wider than the new period (no doubled pulses)
                     step = beta;
                     if (ra > 1.8) gain *= std::pow (ra / 1.8, -0.35);
                     if (ra < 1.0) gain *= std::pow (std::max (0.25, ra), -0.62);   // down: fewer pulses, keep the level
-                    if (fry > 0.0) { alt = ! alt; if (alt) gain *= 1.0 - fry * (0.5 + 0.45 * rng.uni()); }
-                    if (shimmer > 0.0) gain *= 1.0 + shimmer * 0.5 * rng.bip();
-                    ts = (voiced ? T / ratio : T) * (1.0 + jitter * 0.12 * rng.bip());
+                    // 3.0.0: the unevenness is linked from one pulse to the next (a real throat), not white per pulse
+                    jz += (rng.bip() - jz) * 0.35;
+                    sz += (rng.bip() - sz) * 0.35;
+                    double fryT = 1.0;
+                    if (fry > 0.0)
+                    {
+                        alt = ! alt;
+                        fz += (rng.uni() - fz) * 0.25;
+                        if (alt) gain *= 1.0 - fry * (0.5 + 0.45 * fz);   // every other pulse weaker ...
+                        fryT = 1.0 + (alt ? 0.05 : -0.05) * fry;          // ... and a little later (long-short pairs)
+                    }
+                    if (shimmer > 0.0) gain *= 1.0 + shimmer * 0.9 * sz;
+                    // voiced: your own pulse-to-pulse timing (mi), scaled by the shift
+                    ts = (voiced ? mi / ratio : T) * fryT * (1.0 + jitter * 0.2 * jz);
                 }
                 for (auto& g : gr)
                     if (! g.on) { g.c = c; g.s = nextEmit - hh; g.len = 2.0 * hh; g.g = gain; g.step = step; g.on = true; break; }
@@ -179,15 +201,24 @@ namespace lch
                 if (k >= g.len) { g.on = false; continue; }
                 if (k < 0.0) continue;
                 const double pos = g.c + (k - 0.5 * g.len) * g.step;
-                y += in.read (std::max (0.0, nd - pos)) * sk::hann01 (k / g.len) * g.g;
+                y += read4 (in, std::max (0.0, nd - pos)) * sk::hann01 (k / g.len) * g.g;
             }
             return y;
         }
 
     private:
+        // 4-point (Hermite) read: cleaner highs than the ring's linear read when the grains are resampled
+        static inline double read4 (const sk::Ring& in, double d)
+        {
+            const int D = (int) d;
+            const double t = d - D;
+            const double ym = in.readInt (D > 0 ? D - 1 : 0), y0 = in.readInt (D), y1 = in.readInt (D + 1), y2 = in.readInt (D + 2);
+            const double c1 = 0.5 * (y1 - ym), c2 = ym - 2.5 * y0 + 2.0 * y1 - 0.5 * y2, c3 = 0.5 * (y2 - ym) + 1.5 * (y0 - y1);
+            return ((c3 * t + c2) * t + c1) * t + y0;
+        }
         struct Grain { double c = 0, s = 0, len = 1, g = 0, step = 1; bool on = false; };
         std::array<Grain, kG> gr {};
-        double nextEmit = -1.0;
+        double nextEmit = -1.0, jz = 0.0, sz = 0.0, fz = 0.5;
         bool alt = false;
     };
 
@@ -211,7 +242,7 @@ namespace lch
         {
             buf.fill (0.0f); pos = cnt = hop = 0;
             aa1.reset(); aa2.reset();
-            f0 = 120.0; lf = std::log (120.0); conf = 0.0; voiced = false;
+            f0 = 120.0; lf = std::log (120.0); conf = 0.0; voiced = false; jumpN = 0;
         }
 
         inline void push (double x)
@@ -271,13 +302,19 @@ namespace lch
             if (voiced)
             {
                 const double l = std::log (dsr / tt);
-                lf += (l - lf) * (std::abs (l - lf) > 0.4 ? 1.0 : 0.6);
+                if (std::abs (l - lf) > 0.4)
+                {   // a jump of more than about a fifth is taken only when the next hop agrees (no one-hop octave errors)
+                    if (jumpN > 0 && std::abs (l - jumpL) < 0.15) { lf = l; jumpN = 0; }
+                    else { jumpL = l; jumpN = 1; }
+                }
+                else { lf += (l - lf) * 0.6; jumpN = 0; }
                 f0 = std::exp (lf);
             }
         }
 
         int M = 4, tMin = 17, tMax = 219, W = 219, pos = 0, cnt = 0, hop = 0;
-        double dsr = 12000.0, lf = 4.8;
+        double dsr = 12000.0, lf = 4.8, jumpL = 0.0;
+        int jumpN = 0;
         sk::Biquad aa1, aa2;
         std::array<float, kBuf> buf {};
         std::array<double, 2 * kMaxLag + 2> s {};
@@ -517,6 +554,8 @@ namespace lch
             for (auto& f : secFormant) f.reset();
             fxRing.clear(); echoRing.clear(); stutRing.clear(); combRing.clear();
             for (auto* f : { &subLpA, &subLpB, &spiritHp, &deEssHp, &breathBp, &gargleBp, &growlLp, &whisperLp, &whisperHp }) f->reset();
+            voicedS = 0.0; voicedNow = false; voicedHold = 0; orgW1 = orgW2 = orgTgt = 0.0; orgT = roarT = 0;
+            roarTgt = roarAmS = gargleS = 0.5; spMod = 0.0;
             echoLp.s = echoHp.s = 0.0;
             tracker.reset(); bank.reset(); hissW.reset(); preW.reset();
             dropT = 0; dropGain = 1.0; dropTgt = 1.0; holdN = 0;
@@ -611,7 +650,7 @@ namespace lch
             levelerAmt = v[pLeveler] / 100.0; polish = v[pPolish] / 100.0; glueAmt = v[pGlue] / 100.0; tWeight = v[pWeight] / 100.0;
             tracking = v[pTracking] > 0.5f;
             inputVoice = v[pInput] < 0.5f && tracking;   // Voice mode re-speaks pulses at the tracked pitch; without tracking: plain grains
-            if (tracking != trackingPrev) { trackingPrev = tracking; tracker.reset(); voicedS = 0.0; }
+            if (tracking != trackingPrev) { trackingPrev = tracking; tracker.reset(); voicedS = 0.0; voicedNow = false; voicedHold = 0; }
 
             for (int i = 0; i < NDBL; ++i)
                 dblBase[(size_t) i] = (0.012 + (0.006 + 0.05 * loose) * (0.35 + 0.65 * ((i * 0.618034) - std::floor (i * 0.618034)))) * sr;
@@ -816,7 +855,10 @@ namespace lch
             }
             else vSub2.sleep();
             if (spirit > 0.001)
-                v += spiritLp.process (spiritHp.process (run (vSpirit))) * spirit * (0.9 + 0.25 * rng.bip());
+            {
+                spMod += (rng.bip() - spMod) * 0.0026;   // the same flutter depth as before, but slow (about 20 Hz)
+                v += spiritLp.process (spiritHp.process (run (vSpirit))) * spirit * (0.9 + 0.25 * sk::clampd (spMod * 28.0, -1.0, 1.0));
+            }
             else vSpirit.sleep();
 
             // ---- weight: body on the bass and harmonics that carry it (level-independent saturation of the low band) ----
@@ -1101,7 +1143,7 @@ namespace lch
             const double k = std::pow (2.0, throatS / 12.0);
             const double wob = 1.0 + 0.05 * (growlNow - 0.5);
             for (int i = 0; i < 3; ++i)   // the resonances open up as you get louder
-                formant[(size_t) i].peaking (sr, std::min (0.45 * sr, tn.f[i] * k * wob), 2.0 + 0.5 * i, tn.g[i] * 0.85 * (0.5 + 0.5 * dynS));
+                formant[(size_t) i].peaking (sr, std::min (0.45 * sr, tn.f[i] * k * wob), 1.6 + 0.4 * i, std::min (9.0, tn.g[i] * 0.6) * (0.5 + 0.5 * dynS));
             tiltLo.lowShelf (sr, 250.0, -throatS * 0.35 + tn.tilt * -0.9);
             tiltHi.highShelf (sr, 3200.0, throatS * 0.4 + tn.tilt * 1.4);
             hp.highpass (sr, tn.hp, 0.7);
@@ -1117,7 +1159,7 @@ namespace lch
             {
                 const auto& sc2 = table()[second];
                 for (int i = 0; i < 3; ++i)
-                    secFormant[(size_t) i].peaking (sr, std::min (0.45 * sr, sc2.f[i] * k), 2.0 + 0.5 * i, sc2.g[i] * 0.85 * (0.5 + 0.5 * dynS));
+                    secFormant[(size_t) i].peaking (sr, std::min (0.45 * sr, sc2.f[i] * k), 1.6 + 0.4 * i, std::min (9.0, sc2.g[i] * 0.6) * (0.5 + 0.5 * dynS));
                 secHp.highpass (sr, sc2.hp, 0.7);
                 secLp.lowpass (sr, sc2.lp, 0.7);
             }
@@ -1127,7 +1169,10 @@ namespace lch
             const double f0 = tracker.f0;
             const bool trkVoiced = tracking && tracker.voiced;   // Off: never voiced, f0 stays at its fixed 120 Hz and nothing reads it
             voicedS += ((trkVoiced ? 1.0 : 0.0) - voicedS) * (trkVoiced ? 0.25 : 0.08);
-            voicedNow = voicedS > 0.5;
+            // 3.0.0: on above 0.6, off below 0.35, and each state held at least 30 ms (no flicker at syllable edges)
+            if (voicedHold > 0) voicedHold -= kCtl;
+            else if (! voicedNow && voicedS > 0.6)  { voicedNow = true;  voicedHold = (int) (0.03 * sr); }
+            else if (voicedNow && voicedS < 0.35)   { voicedNow = false; voicedHold = (int) (0.03 * sr); }
             periodNow = marks.period (voicedNow, f0);
 
             updatePossession (lvl);
@@ -1148,7 +1193,9 @@ namespace lch
             bankBlend = std::min (1.0, std::abs (residual) / 3.0);
             if (bankOn) bank.control (residual, bankBlend);
 
-            vMain.ratio = rt (mainC);                              vMain.beta = beta;
+            if ((orgT -= kCtl) <= 0) { orgT = (int) (rng.range (0.12, 0.35) * sr); orgTgt = rng.bip(); }
+            orgW1 += (orgTgt - orgW1) * 0.02; orgW2 += (orgW1 - orgW2) * 0.02;   // two smoothings: a wander, never a step
+            vMain.ratio = rt (mainC + 9.0 * organic * orgW2);      vMain.beta = beta;
             vHarm.ratio = rt (mainC + kIntervalCents[interval]);   vHarm.beta = beta;
             vSub2.ratio = rt (mainC - 1200.0 * subOct);            vSub2.beta = 1.0;
             subHz = f0 * std::pow (2.0, (mainC - 1200.0 * subOct) / 1200.0);
@@ -1224,10 +1271,11 @@ namespace lch
             vibDepth = c.vib + tremble * 45.0;
 
             // growl helpers
-            gargleNow += (gargleTgt - gargleNow) * 0.35;
+            gargleNow += (gargleTgt - gargleNow) * 0.06;
             if ((gargleT -= kCtl) <= 0) { gargleT = (int) (rng.range (0.035, 0.09) * sr); gargleTgt = rng.range (0.05, 1.0); }
             gargleBp.peaking (sr, 300.0 + 1100.0 * gargleNow, 3.0, 9.0 * growlE);
-            roarAmNow += (rng.uni() - roarAmNow) * 0.5;
+            if ((roarT -= kCtl) <= 0) { roarT = (int) (rng.range (0.04, 0.12) * sr); roarTgt = rng.uni(); }
+            roarAmNow += (roarTgt - roarAmNow) * 0.12;
 
             // auto level: the wet follows your level (only while you're there)
             // (K-weighted, while your voice is there, and a little above you: +2 dB)
@@ -1401,13 +1449,15 @@ namespace lch
                     const double drive = 1.0 + 4.0 * g;
                     double lowV = subLpA.process (v);
                     double y = std::tanh ((v + lowV * 1.3) * drive) / std::sqrt (drive);
-                    y *= 1.0 - 0.25 * g * roarAmNow;
+                    roarAmS += (roarAmNow - roarAmS) * 0.003;
+                    y *= 1.0 - 0.25 * g * roarAmS;
                     y = growlLp.process (y);
                     return v + (y * 1.35 - v) * g;
                 }
                 case 3:   // gargle: bubbling, wet undead throat
                 {
-                    double y = v * (1.0 - 0.7 * gargleNow * g + 0.3);
+                    gargleS += (gargleNow - gargleS) * 0.003;
+                    double y = v * (1.0 - 0.7 * gargleS * g + 0.3);
                     y = gargleBp.process (y);
                     y = std::tanh (y * 1.5);
                     return v + (y - v) * g;
@@ -1633,6 +1683,9 @@ namespace lch
         FormantBank bank;
         bool bankOn = true;
         double bankBlend = 1, bankX = 0, voicedS = 0, monoC = 0, subHz = 60, subPh = 0;
+        int voicedHold = 0;
+        double orgW1 = 0, orgW2 = 0, orgTgt = 0, roarTgt = 0.5, roarAmS = 0.5, gargleS = 0.5, spMod = 0;
+        int orgT = 0, roarT = 0;
 
         // growl
         double growl = 0, roarAmNow = 0;

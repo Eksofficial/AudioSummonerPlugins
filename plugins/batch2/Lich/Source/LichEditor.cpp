@@ -1194,7 +1194,7 @@ void LichChain::paint (juce::Graphics& g)
                       juce::Rectangle<float> (10.0f, fy, 250.0f, 18.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     const bool lat = proc.getParam (pPreWhisper) > 0.5f;
     g.setColour (lat ? skc::brass : skc::dim);
-    g.drawFittedText (lat ? "latency 0.4 s (pre-whisper)" : "no added latency", juce::Rectangle<float> (b.getWidth() - 10.0f - 130.0f, fy, 130.0f, 18.0f).toNearestInt(),
+    g.drawFittedText (lat ? "latency 0.45 s (pre-whisper)" : "latency 48 ms", juce::Rectangle<float> (b.getWidth() - 10.0f - 130.0f, fy, 130.0f, 18.0f).toNearestInt(),
                       juce::Justification::centredRight, 1, 0.8f);
 }
 

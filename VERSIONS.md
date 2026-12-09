@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.2.0 | Castbound | 1.16.10 |
 | Matterize | 1.10.1 | Leviathan | 1.14.0 |
 | Warband | 1.12.1 | Loot | 2.5.3 |
-| Beastiary | 1.19.0 | Lich | 1.23.10 |
+| Beastiary | 1.19.0 | Lich | 3.0.0 |
 | Siegecraft | 2.7.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
@@ -111,6 +111,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Lich 3.0.0 (2026-12-09): a cleaner, more natural throat
+- The re-spoken pulses keep your own pulse-to-pulse timing (they were laid on the smoothed pitch, which made the voice too even, then roughened with noise).
+- Organic, Fry and the growls' unevenness are linked from one pulse to the next instead of white per pulse; Organic adds a slow pitch wander (up to about 9 cents at 100). Fry is long-short pulse pairs.
+- Each creature's three resonances are wider and capped at 9 dB (they were up to about 15 dB).
+- Spirit's flutter is slow (about 20 Hz) instead of white noise on every sample; Roar's swell and Gargle's bubbles glide instead of jumping.
+- Voiced / unvoiced switching has hysteresis and a 30 ms hold, and an octave jump in the tracker must hold for two hops.
+- Grains are read with 4-point interpolation.
+- Presets retuned to stay 3 dB apart: Imp Cackler, the four orcs, Troll Cave Dweller, Demon Lesser and Archdemon, Dragon Young Wyrm, Lich Archlich, Revenant Fallen Knight, Eldritch Elder Thing, Banshee Wail.
+- The window's foot said "no added latency"; it says "latency 48 ms" (the engine's look-ahead and limiter).
+- Tested offline on synthetic speech: every preset passes (levels, tails, room noise, 3 dB apart, seeds repeat); voicing switches on gliding speech down from 17 to 13 (about 10 are real). Old sessions sound different (MAJOR).
 
 ### Thud 1.6.0 (2026-12-09): a new main screen
 - MAIN is four columns in the order of the signal, each with its graph on top and its own controls under it: 1 LISTEN (detector scope, Sensitivity with AUTO SENS, Listen, Retrigger, Look-ahead, Pre-roll, Detector High-pass and Low-pass), 2 THE THUMP (the next thump, Shape and SHAPE..., Velocity, Pitch, Drop, Attack, Length, Weight, Hard Hits, WEIGHT / TUNING / COLOUR popovers, FIRE and FIRE HARD), 3 BLEND (a thump / hard hit / Make Room meter, Make Room, Level, Mix, LFE Send, Route, Phase Align), 4 OUT (in, out and limiter meters, Ceiling, Output, Wet Only), and a one-line status strip. The DETECTOR and ROUTING popovers are gone (their controls are on the page). Sound unchanged. Drawn on Linux (no layout faults); the popovers were not opened in the screenshot run.
