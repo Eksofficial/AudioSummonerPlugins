@@ -250,6 +250,7 @@ void WardenConsole::tick()
         }
         hIn[hPos] = view.inDb; hOut[hPos] = view.outDb; hLufs[hPos] = view.lufs; hOpen[hPos] = view.gateOpen > 0 ? 1 : 0;
         hPos = (hPos + 1) % kHist;
+        for (int k = 0; k < 2; ++k) autoTick (k);
     }
     for (auto& c : cycles)
     {
@@ -257,6 +258,52 @@ void WardenConsole::tick()
         const juce::String t = juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String();
         if (c.first->text != t) { c.first->text = t; c.first->repaint(); }
     }
+}
+
+// Auto Threshold (1.5.0), one for the gate (k 0) and one for the de-esser (k 1): the level its detector measures, 30 times a second for up to 8 s
+void WardenConsole::autoPress (int k)
+{
+    if (autoTicks[k] > 0) { autoFinish (k); return; }
+    const int modeP = k == 0 ? pGMode : pDMode;
+    if (typed.getParam (modeP) < 0.5f) typed.setParamFromUi (modeP, 1.0f);
+    autoHeard[k].clear(); autoTicks[k] = 1; autoShow[k] = 0;
+}
+void WardenConsole::autoTick (int k)
+{
+    auto* key = autoKeys[k]; if (key == nullptr) return;
+    if (autoTicks[k] > 0)
+    {
+        const float lv = k == 0 ? view.gateLevelDb : view.deLevelDb;
+        if (lv > -100.0f) autoHeard[k].push_back (lv);
+        if (++autoTicks[k] > 240) { autoFinish (k); return; }
+        const juce::String t = "LISTEN " + juce::String ((240 - autoTicks[k]) / 30 + 1);
+        if (key->text != t) { key->text = t; key->repaint(); }
+    }
+    else if (autoShow[k] > 0 && --autoShow[k] == 0) { key->text = "AUTO"; key->repaint(); }
+}
+void WardenConsole::autoFinish (int k)
+{
+    autoTicks[k] = 0; autoShow[k] = 90;
+    auto& h = autoHeard[k]; auto* key = autoKeys[k];
+    juce::String t = "NOTHING";
+    if (h.size() >= 30)
+    {
+        std::sort (h.begin(), h.end());
+        auto pct = [&h] (float q) { return h[(size_t) juce::jlimit (0, (int) h.size() - 1, (int) std::lround (q * (float) (h.size() - 1)))]; };
+        if (k == 0)
+        {   // the gate: the noise floor (10th percentile) and the sound (90th); the threshold a third of the way up, at least 6 dB over the floor
+            const float lo = pct (0.10f), hi = pct (0.90f);
+            if (hi - lo >= 10.0f) { const float thr = juce::jlimit (-90.0f, 0.0f, juce::jmax (lo + 6.0f, lo + 0.35f * (hi - lo))); typed.setParamFromUi (pGThr, std::round (thr * 10.0f) / 10.0f); t = juce::String (thr, 1) + " DB"; }
+            else t = "NO GAPS";
+        }
+        else
+        {   // the de-esser: the s sounds are the loudest moments of the band; the threshold 6 dB under them (the 95th percentile), at least 3 dB over the median
+            const float med = pct (0.5f), top = pct (0.95f);
+            const float thr = juce::jlimit (-60.0f, 0.0f, juce::jmax (med + 3.0f, top - 6.0f));
+            typed.setParamFromUi (pDThr, std::round (thr * 10.0f) / 10.0f); t = juce::String (thr, 1) + " DB";
+        }
+    }
+    if (key != nullptr) { key->text = t; key->repaint(); }
 }
 
 WardenConsole::WardenConsole (WardenProcessor& p) : Console (p, "Warden", "Gate . de-esser . limiter", kW, kH), typed (p)
@@ -268,12 +315,16 @@ WardenConsole::WardenConsole (WardenProcessor& p) : Console (p, "Warden", "Gate 
 
     // the gate / expander
     label ("GATE / EXPANDER", { 34, 247, 200, 14 });
-    cycleKey (pGMode, { 28, 266, 264, 26 });
+    cycleKey (pGMode, { 28, 266, 180, 26 });
+    autoKeys[0] = key ("AUTO", { 212, 266, 80, 26 }, 10.0f, [this] { return autoTicks[0] > 0; }, [this] { autoPress (0); },
+                       "Auto Threshold for the gate: play the sound (with its quiet parts) and click. Warden listens for up to 8 s (click again to stop sooner) and puts the Threshold between the noise floor and the sound. Turns the gate on if it is off.");
     dial (pGThr, "Threshold", { 26, 296, 90, 94 }); dial (pGRange, "Range", { 116, 296, 90, 94 }); dial (pGRatio, "Ratio", { 206, 296, 90, 94 });
     dial (pGAtk, "Attack", { 26, 394, 90, 94 }); dial (pGHold, "Hold", { 116, 394, 90, 94 }); dial (pGRel, "Release", { 206, 394, 90, 94 });
     // the de-esser
     label ("DE-ESSER", { 324, 247, 200, 14 });
-    cycleKey (pDMode, { 318, 266, 264, 26 });
+    cycleKey (pDMode, { 318, 266, 180, 26 });
+    autoKeys[1] = key ("AUTO", { 502, 266, 80, 26 }, 10.0f, [this] { return autoTicks[1] > 0; }, [this] { autoPress (1); },
+                       "Auto Threshold for the de-esser: play the voice and click. Warden listens for up to 8 s (click again to stop sooner) and sets the Threshold so the loudest s sounds are turned down and the rest of the voice is not. Turns the de-esser on (Split Band) if it is off.");
     dial (pDFreq, "Frequency", { 316, 296, 90, 94 }); dial (pDWidth, "Width", { 406, 296, 90, 94 }); dial (pDThr, "Threshold", { 496, 296, 90, 94 });
     dial (pDRatio, "Ratio", { 316, 394, 90, 94 }); dial (pDRange, "Range", { 406, 394, 90, 94 }); dial (pDRel, "Release", { 496, 394, 90, 94 });
     toggleKey (pDListen, "LISTEN", { 318, 490, 130, 26 }, 10.0f); toggleKey (pDFind, "FIND THE S", { 452, 490, 130, 26 }, 10.0f);

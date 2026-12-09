@@ -32,4 +32,6 @@ private:
     float hIn[kHist] {}, hOut[kHist] {}, hLufs[kHist] {}; int hOpen[kHist] {}, hPos = 0;
     float hold[2][8] {};
     std::vector<std::pair<sk::con::Key*, int>> cycles;
+    void autoPress (int k); void autoTick (int k); void autoFinish (int k);
+    sk::con::Key* autoKeys[2] = {}; int autoTicks[2] = {}, autoShow[2] = {}; std::vector<float> autoHeard[2];
 };
