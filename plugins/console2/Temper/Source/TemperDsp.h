@@ -313,7 +313,15 @@ namespace tpr
 
         //---- the material and the Intensity layers (page 3) ----------------------
         // what a material does to a spectrum, in dB at full amount: peaks where a piece of that material rings (modes in the ratios of a bar, a plate, a block...), and dull highs
+        // the material's response, level-matched: its average power over 100 Hz to 8 kHz is 0 dB, so a stronger material changes the colour, not the loudness
         static double matResp (int mat, double size01, double damp01, double f)
+        {
+            if (mat <= 0 || mat > 6) return 0.0;
+            double p = 0.0;
+            for (int i = 0; i < 32; ++i) p += std::pow (10.0, 0.1 * matRaw (mat, size01, damp01, 100.0 * std::pow (80.0, i / 31.0)));
+            return std::clamp (matRaw (mat, size01, damp01, f) - 10.0 * std::log10 (p / 32.0), -40.0, 18.0);
+        }
+        static double matRaw (int mat, double size01, double damp01, double f)
         {
             if (mat <= 0 || mat > 6) return 0.0;
             static const int cnt[7] = { 0, 5, 6, 5, 3, 5, 1 };
@@ -323,10 +331,11 @@ namespace tpr
             const double f0 = 80.0 * std::pow (15.0, size01), q = q0[mat] * (1.6 - 1.4 * damp01);
             double R = 0.0;
             for (int i = 0; i < cnt[mat]; ++i) { const double fi = f0 * ratio[mat][i], bw = fi / (2.0 * q), d = (f - fi) / bw; R += amp[mat][i] / (1.0 + d * d); }
-            double db = 16.0 * (std::min (R, 1.2) - 0.35);
-            if (mat == 4) db -= 6.0 * std::max (0.0, std::log2 (f / 1500.0));
-            if (mat == 6) db = -10.0 * std::max (0.0, std::log2 (f / 800.0)) + 3.0 * std::min (R, 1.0);
-            return std::clamp (db, -30.0, 14.0);
+            // 2.21.0: about twice as strong (the rings stand out, the rest dips, Flesh and Cloth dull much more)
+            double db = 28.0 * (std::min (R, 1.3) - 0.3);
+            if (mat == 4) db -= 10.0 * std::max (0.0, std::log2 (f / 1200.0));
+            if (mat == 6) db = -16.0 * std::max (0.0, std::log2 (f / 700.0)) + 5.0 * std::min (R, 1.0);
+            return std::clamp (db, -40.0, 22.0);
         }
         double layerFor (int s) const
         {
