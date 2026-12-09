@@ -522,7 +522,8 @@ void LichMap::paintScene (juce::Graphics& g)
     }
     if (view.rotNow > 0.01f)
         tag ("ROT " + juce::String ((int) std::lround (view.rotNow * 100.0f)) + " %", { 8.0f, b.getBottom() - 19.0f, 90.0f, 13.0f }, juce::Justification::centredLeft);
-    infoBox (g, { 8.0f, 8.0f, 150.0f, 28.0f }, "Drag up and down: pitch, sideways: rot", false);
+    if (isMouseOverOrDragging())
+        infoBox (g, { 8.0f, 8.0f, 150.0f, 28.0f }, "Drag up and down: pitch, sideways: rot", false);
 }
 
 void LichMap::mouseDown (const juce::MouseEvent& e)
@@ -785,20 +786,26 @@ namespace
     class DialStack : public juce::Component
     {
     public:
-        DialStack (sk::SkProcessorBase& p, int dialParam, const juce::String& dialLabel) : stack (p)
+        DialStack (sk::SkProcessorBase& p, int dialParam, const juce::String& dialLabel, int secondParam = -1) : stack (p)
         {
             dial = std::make_unique<Knob> (p, dialParam, dialLabel);
             addAndMakeVisible (*dial);
+            if (secondParam >= 0) { dial2 = std::make_unique<Knob> (p, secondParam, juce::String()); addAndMakeVisible (*dial2); }
             addAndMakeVisible (stack);
         }
         void resized() override
         {
-            dial->setBounds (0, 0, getWidth(), 80);
+            if (dial2 != nullptr)   // two dials side by side
+            {
+                dial->setBounds (0, 0, getWidth() / 2, 80);
+                dial2->setBounds (getWidth() / 2, 0, getWidth() - getWidth() / 2, 80);
+            }
+            else dial->setBounds (0, 0, getWidth(), 80);
             stack.setBounds (0, 80, getWidth(), getHeight() - 80);
         }
         Stack stack;
     private:
-        std::unique_ptr<Knob> dial;
+        std::unique_ptr<Knob> dial, dial2;
     };
 
     // One stage of the big card: a dial and a tip on the left, the settings on the right (317 x 184 in all)
@@ -853,7 +860,6 @@ namespace
             mixY = y + nh + 12;
             mixRows[0] = std::make_unique<Row> (p, pWeight, "Weight");
             mixRows[1] = std::make_unique<Row> (p, pGlue, "Glue");
-            mixRows[2] = std::make_unique<Row> (p, pOrganic, "Organic");
             int my = mixY + 22;
             for (auto& r : mixRows) { r->setBounds (14, my, 272, 22); addAndMakeVisible (*r); my += 26; }
             // 1.13: the Matterize-style slam stage
@@ -897,7 +903,7 @@ namespace
         std::unique_ptr<sk::ui::TextButton> reroll;
         sk::ui::Note latency;
         std::array<std::unique_ptr<Row>, 4> slamRows;
-        std::array<std::unique_ptr<Row>, 3> mixRows;
+        std::array<std::unique_ptr<Row>, 2> mixRows;
         int slamY = 200, mixY = 180;
     };
 
@@ -1145,7 +1151,7 @@ void LichChain::paint (juce::Graphics& g)
         g.setColour (skc::text);
         g.setFont (skc::sans (11.0f, true));
         const juce::String v = s == 0 ? choiceName (proc, pInput) + "   gate " + skc::formatValue (proc.info (pGate), proc.getParam (pGate))
-                                      : choiceName (proc, pCreature) + "   " + skc::formatValue (proc.info (pPitch), proc.getParam (pPitch));
+                                      : choiceName (proc, pCreature) + "   " + choiceName (proc, pSize) + ", " + choiceName (proc, pTier);
         g.drawFittedText (v, juce::Rectangle<float> (r.getX() + 8.0f, r.getY() + 14.0f, r.getWidth() - 16.0f, 14.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
     }
     chevron (chipRect (0).getRight() + 4.0f, chipRect (0).getCentreY(), true);
@@ -1182,16 +1188,18 @@ void LichChain::paint (juce::Graphics& g)
             g.setColour (skc::brass);
             g.fillRect (track.withWidth (juce::jmax (2.0f, track.getWidth() * amount)));
         }
-        if (m % 4 != 3) chevron (r.getRight() + 4.0f, r.getCentreY(), on);
     }
 
     // the foot: where it goes, and what the chain costs in time
     const float fy = 174.0f;
     g.setFont (skc::sans (10.5f));
     g.setColour (skc::dim);
-    g.drawFittedText ("Mix " + skc::formatValue (proc.info (pMix), proc.getParam (pMix)) + "    Output " + skc::formatValue (proc.info (pOutput), proc.getParam (pOutput))
-                          + "    Ceiling " + skc::formatValue (proc.info (pCeiling), proc.getParam (pCeiling)),
-                      juce::Rectangle<float> (10.0f, fy, 250.0f, 18.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    {   // what is on (Mix, Output and Ceiling are on the OUTPUT card)
+        int nOn = 0;
+        for (int m = 0; m < 12; ++m) if (moduleAmount (proc, m) > 0.001f) ++nOn;
+        g.drawFittedText (nOn == 0 ? juce::String ("no spells on: click a dot to switch one on") : juce::String (nOn) + (nOn == 1 ? " spell on" : " spells on"),
+                          juce::Rectangle<float> (10.0f, fy, 250.0f, 18.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    }
     const bool lat = proc.getParam (pPreWhisper) > 0.5f;
     g.setColour (lat ? skc::brass : skc::dim);
     g.drawFittedText (lat ? "latency 0.45 s (pre-whisper)" : "latency 48 ms", juce::Rectangle<float> (b.getWidth() - 10.0f - 130.0f, fy, 130.0f, 18.0f).toNearestInt(),
@@ -1272,6 +1280,7 @@ LichEditor::LichEditor (LichProcessor& p)
 {
     setMap (map);
 
+    setPosterArtHeight (43);   // the card pictures clear of the dials under them
     // the plate (860 x 212): the creatures at the left, the skull in the middle, the chain at the right, the gear in the corner
     plate (std::make_unique<LichCaption> ("CREATURE"), { 18, 11, 140, 18 });
     {
@@ -1296,7 +1305,7 @@ LichEditor::LichEditor (LichProcessor& p)
     // ---- the row of cards (74 px header and picture, a 181 px body, a 46 px foot)
     wideCard (0, "VOICE", "its shape", art (0));
     {
-        auto d = std::make_unique<DialStack> (proc, pPitch, juce::String());
+        auto d = std::make_unique<DialStack> (proc, pPitch, juce::String(), pOrganic);   // 3.0.0: Organic, how alive the throat is, out of the gear
         d->stack.slider (pThroat);
         d->stack.slider (pRibcage);
         d->stack.slider (pRasp);
@@ -1346,10 +1355,11 @@ void LichEditor::openExtras()
 
 void LichEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
 {
-    labels.add ("CREATURE"); values.add (fmt (pCreature));
-    labels.add ("PITCH");    values.add (fmt (pPitch));
     Dsp::View v;
     const bool have = typed.copyView (v);
+    // live readings only (the creature and the pitch are on the plate and the VOICE card)
+    labels.add ("VOICE");    values.add (have && v.voiced && v.f0 > 0.0f ? juce::String ((int) std::lround (v.f0)) + " Hz" : juce::String ("-"));
+    labels.add ("GATE");     values.add (have ? juce::String (v.gated ? "shut" : "open") : juce::String ("-"));
     rightLabel = "ROT";
     rightValue = have ? juce::String ((int) std::lround (v.rotNow * 100.0f)) + " %" : fmt (pRot);
 }

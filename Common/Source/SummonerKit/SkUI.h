@@ -1762,6 +1762,7 @@ namespace sk::ui
         void addCard (const juce::String& name, int x, int y, int w, int h, int headerH = 26) { cards.push_back ({ name, y, y + h, headerH, x, w }); }
         void endCard (int y) { if (! cards.empty() && cards.back().y1 < 0) cards.back().y1 = y + 2; }
         void clearCards() { cards.clear(); artBoxes.clear(); }
+        int posterArtH = 44;   // the card picture's height (Editor::setPosterArtHeight; 43 keeps it clear of the controls below)
         // the soft skin's pictures repaint on their own (each its own box); false if this page has none
         bool repaintArt() { for (auto& a : artBoxes) a->repaint(); return ! artBoxes.empty(); }
         // The wide Hand: a card of a row, full height, with a picture at the top and its name along the foot
@@ -1772,7 +1773,7 @@ namespace sk::ui
             if (skc::soft && c.art)
             {
                 const auto r = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0)).reduced (3.0f, 3.0f);
-                const auto box = juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 28.0f, r.getWidth() - 24.0f, 44.0f);
+                const auto box = juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 28.0f, r.getWidth() - 24.0f, (float) posterArtH);
                 artBoxes.push_back (std::make_unique<ArtBox> (c.art, r, box));
                 addAndMakeVisible (*artBoxes.back());
                 c.hasArtBox = true;
@@ -1852,7 +1853,7 @@ namespace sk::ui
             }
             if (c.art && ! c.hasArtBox)
             {
-                const auto box = juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 28.0f, r.getWidth() - 24.0f, 44.0f);
+                const auto box = juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 28.0f, r.getWidth() - 24.0f, (float) posterArtH);
                 const float ir = skc::softRadius * 0.6f;
                 skc::softInset (g, box, ir);
                 juce::Graphics::ScopedSaveState ss (g);
@@ -2468,6 +2469,8 @@ namespace sk::ui
         // Opt-in (call before the first card): with several pages the strip of page tabs under the plate is not drawn and the cards keep the
         // full height; the plugin puts its own switch on the plate and calls selectTab(). (A second set of cards: Legion's two Hands.)
         void hideTabStrip (bool on = true) { tabsHidden = on; }
+        // Opt-in (call before the first card): the card pictures this many px tall (default 44, which touches the controls by 1 px)
+        void setPosterArtHeight (int h) { for (auto& pg : pages) pg.posterArtH = h; }
         // A card of the row: its name and subtitle along the foot, an optional small picture at the top (draw into the rectangle).
         // The rows, choices, toggles, notes and buttons added next stand in this card, stacked; dial() puts a dial in it.
         void wideCard (int page, const juce::String& name, const juce::String& subtitle,

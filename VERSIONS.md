@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.2.0 | Castbound | 1.16.10 |
 | Matterize | 1.10.1 | Leviathan | 1.14.0 |
 | Warband | 1.12.1 | Loot | 2.5.3 |
-| Beastiary | 1.19.0 | Lich | 3.0.0 |
+| Beastiary | 1.19.0 | Lich | 3.1.0 |
 | Siegecraft | 2.7.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
@@ -111,6 +111,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Lich 3.1.0 (2026-12-09): the window tidied
+- Organic is a dial beside Pitch on the VOICE card (it was in the gear).
+- No value is shown twice: the line under the spells says how many spells are on (Mix, Output, Ceiling stay on the OUTPUT card); the CREATURE box shows the creature, its size and tier (the pitch is on the dial); the bottom bar shows the live voice pitch and the gate instead of the creature and the pitch.
+- The arrows between the spell tiles are gone (the grid wraps, so they suggested an order that is not there).
+- The pitch / rot hint on the picture shows only while the mouse is over it.
+- The card pictures are 43 px tall, clear of the dials (kit: `setPosterArtHeight`, opt-in; other plugins unchanged). Drawn on Linux, no layout faults.
 
 ### Lich 3.0.0 (2026-12-09): a cleaner, more natural throat
 - The re-spoken pulses keep your own pulse-to-pulse timing (they were laid on the smoothed pitch, which made the voice too even, then roughened with noise).

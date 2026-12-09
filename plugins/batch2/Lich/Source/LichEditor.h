@@ -25,6 +25,8 @@ public:
     void mouseDrag (const juce::MouseEvent& e) override;
     void mouseUp (const juce::MouseEvent& e) override;
     void mouseDoubleClick (const juce::MouseEvent& e) override;
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }   // the hint shows only while the mouse is over the picture
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
 
 private:
     void tick() override;
