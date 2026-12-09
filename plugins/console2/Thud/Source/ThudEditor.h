@@ -3,12 +3,29 @@
 #include "ThudProcessor.h"
 #include "SkGameKit.h"
 #include <deque>
+#include <functional>
+#include <memory>
+#include <set>
 
 // Thud's window: the detector (the band envelope, the threshold, a mark where each hit fired) and the next thump drawn with its pitch sweep (top), the
-// detector and thump dials, Mode / Shape / Velocity, Level, Make Room, Mix, Output and Ceiling, and the state of the voices. Page 2: the detector band,
-// Look-ahead, Pre-roll, Low-End Lock, Snap to Key, the shapes' own dials, Small Speaker, Click, Air, Humanize, Seed, Phase Align, Route, LFE Send, Listen.
-// Page 3 (GAME): the scrolling detector with Distance, Swell and the FIRE / FIRE HARD / WHOOSH test keys, the hit pad, the Weight ladder, the thump preview,
-// the combo trace and the 7.1 meters.
+// detector and thump dials, Mode / Shape / Velocity, Level, Make Room, Mix, Output and Ceiling, and the state of the voices. There is no EXTRAS page: the detector band, Look-ahead, Pre-roll, tuning, the shapes' own dials, colour, routing and
+// Weight (a graph of what it moves, and Hard Hits) are popovers on MAIN; FIRE, FIRE HARD and WET ONLY sit there too. Page 3 (GAME): the Weight graphs, the hit pad,
+// the combo trace and the 7.1 meters. Distance and Swell mode are no longer on the window (their parameters still load).
+// a transparent layer over a graph: the mouse (a Touch) plus what the pointer is over, and the screen to repaint
+struct Grab : sk::game::Touch
+{
+    int kind = 0, handle = -1, hover = -1;       // handle: held; hover: under the pointer
+    bool inside = false, dragging = false;
+    float y0 = 0.0f, v0 = 0.0f, span0 = 1.0f;    // where a Shift-drag on the Weight graphs started
+    std::function<void (juce::Point<float>)> onMove;
+    juce::Component* under = nullptr;
+    void repaintUnder() { if (under != nullptr) under->repaint(); }
+    void mouseEnter (const juce::MouseEvent& e) override { inside = true; if (onMove) onMove (e.position); }
+    void mouseMove (const juce::MouseEvent& e) override { inside = true; if (onMove) onMove (e.position); }
+    void mouseExit (const juce::MouseEvent&) override { inside = false; hover = -1; repaintUnder(); }
+    void mouseDrag (const juce::MouseEvent& e) override { Touch::mouseDrag (e); }
+};
+
 class ThudConsole : public sk::con::Console
 {
 public:
@@ -22,8 +39,34 @@ private:
     void drawPreview (juce::Graphics& g, juce::Rectangle<float> r, bool big);
     void drawState (juce::Graphics& g, juce::Rectangle<float> r);
     void drawPad (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawWeight (juce::Graphics& g, juce::Rectangle<float> r);
     void drawCombo (juce::Graphics& g, juce::Rectangle<float> r);
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
+
+    // dragging the graphs
+    enum { kScope, kPreview, kWeight, kPad, kCombo };
+    struct PGeom
+    {
+        juce::Rectangle<float> a; float f0 = 55.0f, len = 0.22f, drop = 7.0f, att = 0.001f, span = 0.3f, mid = 0.0f, amp = 0.0f;
+        float xOf (float t) const; float tOf (float x) const; float yOfF (float f) const; float fOfY (float y) const; juce::Point<float> handle (int h) const;
+    };
+    PGeom pgeom (juce::Rectangle<float> r, bool big) const;
+    juce::Rectangle<float> weightCol (juce::Rectangle<float> r, int k) const;
+    juce::Rectangle<float> scopeArea (juce::Rectangle<float> r) const;
+    juce::Rectangle<float> comboArea (juce::Rectangle<float> r) const;
+    float weightVal (int k, float w) const;
+    int hitTest (int kind, juce::Point<float> p, juce::Rectangle<float> r, juce::MouseCursor::StandardCursorType& cur) const;
+    void gset (int idx, float v);
+    void gend();
+    void grabDown (Grab& g, juce::Point<float> p);
+    void grabDrag (Grab& g, juce::Point<float> p);
+    void grabWheel (Grab& g, juce::Point<float> p, float dy);
+    void grabDouble (Grab& g, juce::Point<float> p);
+    void drawOverlay (juce::Graphics& g, juce::Rectangle<float> r, const Grab& gr);
+    void attach (juce::Component& parent, sk::con::Screen* s, int kind, bool onPage, const juce::String& tip);
+    std::vector<std::unique_ptr<Grab>> grabs;
+    std::set<int> openG;
+    float spanLock = 0.0f;
 
     struct Sample { float fast, slow, thr; bool hit; float thump; };
     struct Ring { float t0, strength; };
@@ -38,4 +81,7 @@ private:
     float whooshT = 0.0f;
     sk::game::MeterState meters;
     std::vector<std::pair<sk::con::Key*, int>> cycles;
+    std::vector<std::unique_ptr<sk::con::Screen>> popScreens;
+    sk::con::Screen* weightScreen = nullptr;
+    sk::con::Key* swellOff = nullptr;
 };

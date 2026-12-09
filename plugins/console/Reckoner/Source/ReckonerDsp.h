@@ -96,6 +96,11 @@ namespace rkn
             std::array<float, 4> mbGr {}, mbLevel {}; int mbBands = 0;   // the multiband compressor: what each band takes off (dB) and its level (dB); 0 = single band
             float gr = 0.0f, inLevel = 0.0f, outLevel = 0.0f, lufs = -70.0f;
             bool carveLive = false;
+            // 1.15.0: the nodes as they are NOW (frequency, gain with the dynamic and Gale added, Q), whether a node follows the sound, how much of its gain is in (0..1.5) and how far its peak (or dip) sticks out (dB)
+            std::array<float, kNodes> nodeF {}, nodeG {}, nodeQ {}, trkLevel {}, trkExcess {};
+            std::array<bool, kNodes> trkOn {};
+            // 1.16.0: Gale: how far the EQ is from the Calm curve toward the Gale curve now (0..1, before the Gale amount), and the level that drives it (dB)
+            float galeMorph = 0.0f, galeLevelDb = -120.0f;
         };
 
         // ---- the shared maths (also for the window)
@@ -200,6 +205,14 @@ namespace rkn
             std::memcpy (cur, v, sizeof cur);
             applyAll (cur);
             fixOn = v[pFixOn] > 0.5f; fixFollow = v[pFixFollow] * 0.01;
+            trkAny = false;
+            for (int k = 0; k < kNodes; ++k)
+            {
+                const int ty = std::clamp ((int) (cur[pType (k)] + 0.5f), 0, 5);
+                trkOnK[k] = v[pTrk (k)] > 0.5f && (ty == tBell || ty == tNotch);
+                if (trkOnK[k]) trkAny = true; else { trkLogF[k] = std::log ((double) cur[pF (k)]); trkLogQ[k] = std::log ((double) cur[pQ (k)]); trkLvl[k] = 1.0; trkTgtLvl[k] = 1.0; trkExc[k] = 0.0; trkTgtLogF[k] = trkLogF[k]; trkTgtLogQ[k] = trkLogQ[k]; }
+            }
+            trkRange = v[pTrkRange] * 0.01; trkTau = 0.8 * std::pow (0.05, (double) v[pTrkSpeed] * 0.01);
             autoDb = autoOn ? std::min (18.0, -thresh * (1.0 - 1.0 / std::max (1.0, (double) ratio)) * 0.5) : 0.0;
             if (carveMode == 0) { linkOn = false; }
             // the multiband compressor
@@ -246,6 +259,15 @@ namespace rkn
             for (int i = 0; i < 8; ++i) { v.carveCut[(size_t) i] = (float) cutNow[i]; v.partner[(size_t) i] = (float) partnerDb[i]; v.own[(size_t) i] = (float) ownDb[i]; }
             for (int h = 0; h < kHelpers; ++h) v.helperGain[(size_t) h] = (float) hGain[h];
             v.mbBands = mbN; for (int b = 0; b < 4; ++b) { v.mbGr[(size_t) b] = b < mbN ? (float) mb.grOf (b) : 0.0f; v.mbLevel[(size_t) b] = b < mbN ? (float) mb.levelOf (b) : -120.0f; }
+            for (int k = 0; k < kNodes; ++k)
+            {
+                const bool on = trkOnK[k]; v.trkOn[(size_t) k] = on;
+                v.nodeF[(size_t) k] = (float) (on ? std::exp (trkLogF[k]) : (double) cur[pF (k)]);
+                v.nodeQ[(size_t) k] = (float) (on ? std::exp (trkLogQ[k]) : (double) cur[pQ (k)]);
+                v.nodeG[(size_t) k] = (float) ((on ? (double) cur[pG (k)] * trkLvl[k] : (double) cur[pG (k)]) + nodeOff[k]);
+                v.trkLevel[(size_t) k] = on ? (float) trkLvl[k] : 1.0f; v.trkExcess[(size_t) k] = on ? (float) trkExc[k] : 0.0f;
+            }
+            v.galeMorph = (float) galeM; v.galeLevelDb = (float) (10.0 * std::log10 (galePw + 1.0e-12) + 3.01);
             v.gr = (float) grS; v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.lufs = (float) meter.momentary(); v.carveLive = linkOn;
         }
 
@@ -339,9 +361,63 @@ namespace rkn
         double rate() const { return sr; }
     private:
 
+        // DYNAMIC nodes (1.15.0). Every 1024 samples the live spectrum is read: each dynamic node looks, within Range octaves either way of its place, for the peak
+        // that sticks furthest out of the sound's own smooth shape (a cut) or the deepest dip (a boost). Its target is that spot: the frequency at the centre of the peak,
+        // a Q that fits its width, and the gain you set times how far it sticks out (nothing under 1 dB, all of it at 7 dB). The node glides there (Speed).
+        void trackNodes()
+        {
+            if ((trkTick += 16) >= 1024) { trkTick = 0; trackTargets(); }
+            const double dt = 16.0 / sr, a = 1.0 - std::exp (-dt / std::max (0.02, trkTau));
+            std::memcpy (wk, cur, sizeof wk);
+            for (int k = 0; k < kNodes; ++k)
+            {
+                if (! trkOnK[k]) continue;
+                trkLogF[k] += (trkTgtLogF[k] - trkLogF[k]) * a; trkLogQ[k] += (trkTgtLogQ[k] - trkLogQ[k]) * a; trkLvl[k] += (trkTgtLvl[k] - trkLvl[k]) * a;
+                wk[pF (k)] = (float) std::clamp (std::exp (trkLogF[k]), 20.0, 20000.0); wk[pQ (k)] = (float) std::clamp (std::exp (trkLogQ[k]), 0.3, 8.0);
+                wk[pG (k)] = (float) std::clamp ((double) cur[pG (k)] * trkLvl[k], -18.0, 18.0);
+            }
+        }
+        void trackTargets()
+        {
+            constexpr int N = sk::SpecAnalyser::kCols;
+            const auto& cols = specIn.cols();
+            static const struct Tab { double hz[N]; Tab() { for (int c = 0; c < N; ++c) hz[c] = sk::SpecAnalyser::colHz (c); } } tab;
+            double mx = -200.0; for (int c = 0; c < N; ++c) mx = std::max (mx, (double) cols[(size_t) c]);
+            std::array<double, N> w {}, prom {};
+            for (int c = 0; c < N; ++c) w[(size_t) c] = cols[(size_t) c];
+            for (int pass = 0; pass < 2; ++pass) { std::array<double, N> t = w; for (int c = 1; c < N - 1; ++c) w[(size_t) c] = 0.25 * t[(size_t) c - 1] + 0.5 * t[(size_t) c] + 0.25 * t[(size_t) c + 1]; }
+            for (int c = 0; c < N; ++c)
+            {
+                double s = 0.0; int n = 0;
+                for (int d = -20; d <= 20; ++d) { const int j = c + d; if (j >= 0 && j < N) { s += w[(size_t) j]; ++n; } }
+                prom[(size_t) c] = w[(size_t) c] - s / n;                                      // how far this column is above its own surroundings (an octave each way), dB
+            }
+            const double W = 0.25 + 1.25 * trkRange;                                          // the search, in octaves either way
+            for (int k = 0; k < kNodes; ++k)
+            {
+                if (! trkOnK[k]) continue;
+                const double f0 = cur[pF (k)], q0 = cur[pQ (k)], g0 = cur[pG (k)], pol = g0 < -0.05 ? 1.0 : (g0 > 0.05 ? -1.0 : 1.0);
+                const double lo = f0 / std::pow (2.0, W), hi = f0 * std::pow (2.0, W);
+                int best = -1; double bv = 0.0;
+                if (mx > -85.0) for (int c = 0; c < N; ++c) if (tab.hz[c] >= lo && tab.hz[c] <= hi && pol * prom[(size_t) c] > bv) { bv = pol * prom[(size_t) c]; best = c; }
+                trkExc[k] = best >= 0 ? bv : 0.0;
+                if (best < 0 || bv < 1.0) { trkTgtLvl[k] = 0.0; trkTgtLogF[k] = std::log (f0); trkTgtLogQ[k] = std::log (q0); continue; }
+                const double half = bv * 0.5; int l = best, r = best;
+                while (l > 0 && pol * prom[(size_t) l - 1] >= half) --l;
+                while (r < N - 1 && pol * prom[(size_t) r + 1] >= half) ++r;
+                double sw = 0.0, sl = 0.0;
+                for (int c = l; c <= r; ++c) { const double v = std::max (0.0, pol * prom[(size_t) c]); sw += v; sl += v * std::log (tab.hz[c]); }
+                const double bwOct = std::max (0.15, (double) (r - l + 1) / 20.0), qSpan = 1.0 + 3.0 * trkRange;
+                trkTgtLogF[k] = sw > 0.0 ? sl / sw : std::log (f0);
+                trkTgtLogQ[k] = std::log (std::clamp (1.4427 / bwOct, std::max (0.3, q0 / qSpan), std::min (8.0, q0 * qSpan)));
+                trkTgtLvl[k] = std::clamp ((bv - 1.0) / 6.0, 0.0, 1.0 + 0.5 * trkRange);
+            }
+        }
+
         void update()
         {
             const float* v = cur;
+            if (trkAny) { trackNodes(); v = wk; }
             // node detectors, smoothed offsets
             double bp = 0.0; (void) bp;
             galeAmt = v[pGale] * 0.01;
@@ -507,6 +583,9 @@ namespace rkn
         double hPw[kHelpers] {}, hMean[kHelpers] = {}, hGain[kHelpers] {}, hRaw[kHelpers] {}, hF[kHelpers] {}, tlRaw[kHelpers] {}, bPw = 0.0, aMean = -120.0, fixFollow = 1.0;
         bool hAct[kHelpers] {}, helpersLive = false, tlOn = false, fixOn = true, aMeanSeed = true;
         double galePw = 0.0, galeM = 0.0, galeAmt = 0.0;
+        float wk[kNumParams] {};                                                  // the parameters with the dynamic nodes' frequency, gain and Q folded in
+        bool trkAny = false, trkOnK[kNodes] {}; double trkRange = 0.5, trkTau = 0.2; int trkTick = 0;
+        double trkLogF[kNodes] {}, trkLogQ[kNodes] {}, trkLvl[kNodes] {}, trkTgtLogF[kNodes] {}, trkTgtLogQ[kNodes] {}, trkTgtLvl[kNodes] {}, trkExc[kNodes] {};
         double detPow[kNodes] {}, nodeEnv[kNodes] {}, nodeOff[kNodes] {}, cutNow[8] {}, cutWant[8] {}, ownDb[8] {}, partnerDb[8] {};
         std::array<sk::Limiter, 1> lim;
         sk::LoudMeter meter;

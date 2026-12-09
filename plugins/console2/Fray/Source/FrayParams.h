@@ -14,6 +14,34 @@ namespace fry
         "Tape", "Tube", "Triode", "Pentode", "Transformer", "Soft Diode", "Hard Diode", "Hard Clip", "Soft Clip", "Sine Fold", "Triangle Fold", "Half Rectify",
         "Full Rectify", "Rails", "Fuzz", "Octave Fuzz", "Sine Shaper", "Chebyshev 2", "Chebyshev 3", "Harmonic Stack", "Bit Crush", "Sample Reduce", "Dead Zone", "Staircase"
     };
+    // one line for each drive mode: what it does (shown in the mode picker)
+    inline const char* const kModeInfo[24] =
+    {
+        "Tape: smooth, symmetrical saturation. Peaks round off gently, odd harmonics, the safe warm one.",
+        "Tube: lopsided, the top squashes more than the bottom. Adds even harmonics: warm and thick.",
+        "Triode: a soft, gently asymmetric curve with a tight, singing top. Mild even harmonics.",
+        "Pentode: stays clean, then turns a sharp corner into the limit. Punchy, with some grit.",
+        "Transformer: very soft, round compression of the peaks. Dense, full lows, little fizz.",
+        "Soft Diode: a log curve. Quiet parts are lifted, loud ones soften slowly. Warm, singing overdrive.",
+        "Hard Diode: one side clips fast, the other barely. Ragged, buzzy even harmonics.",
+        "Hard Clip: a straight line, then a flat cut. Bright, harsh, plenty of odd harmonics.",
+        "Soft Clip: a cubic curve that flattens the top. Cleaner than Hard Clip, still crisp.",
+        "Sine Fold: past the top the wave turns back on itself. Metallic, bell-like overtones.",
+        "Triangle Fold: a harder fold that keeps turning. Raw, buzzing, synth-like.",
+        "Half Rectify: the lower half of the wave is cut off. Octave-up and even harmonics, thin and buzzy.",
+        "Full Rectify: the wave is flipped upward. An octave up, with the original almost gone.",
+        "Rails: the top and bottom stop at different heights, like a starved supply. Gritty, lopsided.",
+        "Fuzz: a very high gain with a bias, so the wave sputters near zero. Thick, woolly, spitting.",
+        "Octave Fuzz: a fuzz mixed with a rectified copy. A thick octave above that follows what you play.",
+        "Sine Shaper: a sine wave bent into the curve. Smooth to start, glassy and hollow when pushed.",
+        "Chebyshev 2: adds the second harmonic and nothing else. A clean octave-up shimmer on tones.",
+        "Chebyshev 3: adds the third harmonic. A hollow, clarinet-like edge.",
+        "Harmonic Stack: the 2nd, 3rd, 4th and 5th harmonics together. Rich, organ-like thickening.",
+        "Bit Crush: cuts the number of steps in the level (the drive sets how few). Digital grit and noise. Not oversampled.",
+        "Sample Reduce: holds each sample for longer (the drive sets how long). Aliased, radio-like. Not oversampled.",
+        "Dead Zone: quiet sounds are cut away completely, loud ones pass. Gates tails, crossover grit.",
+        "Staircase: the level is quantised into steps over a soft base. Coarse, game-console crunch."
+    };
     inline const char* const kTremNames[13] =
     {
         "Sine", "Triangle", "Square", "Saw Up", "Saw Down", "Opto", "Harmonic", "Stutter Gate", "Random Steps", "Smooth Random", "Ducker", "Engine", "Power Fail"
@@ -135,7 +163,7 @@ namespace fry
         switch (i)
         {
             case pBands:    return "1 Band drives the whole sound with the Low mode and drive. 3 Bands splits it at the two crossovers (page 2) and gives the low, mid and high band their own mode and drive, so you can keep the bass clean and wreck the highs.";
-            case pMode0: case pMode1: case pMode2: return "The kind of distortion in this band. Tape, Tube, Triode, Pentode and Transformer are warm saturations; the Diodes and Clips are harder; Folds turn the wave back on itself; Rectify makes octaves; Fuzz and Octave Fuzz are fuzz pedals; Rails clips the two halves at different levels; Chebyshev adds a chosen harmonic; Bit Crush and Sample Reduce are digital; Dead Zone is crossover distortion; Staircase quantizes smoothly.";
+            case pMode0: case pMode1: case pMode2: return "Click to pick the kind of distortion from a grid with a picture of each one's curve. The kind of distortion in this band. Tape, Tube, Triode, Pentode and Transformer are warm saturations; the Diodes and Clips are harder; Folds turn the wave back on itself; Rectify makes octaves; Fuzz and Octave Fuzz are fuzz pedals; Rails clips the two halves at different levels; Chebyshev adds a chosen harmonic; Bit Crush and Sample Reduce are digital; Dead Zone is crossover distortion; Staircase quantizes smoothly.";
             case pDrv0: case pDrv1: case pDrv2: return "How hard this band is driven. The level is kept about even, so the dial changes the colour more than the loudness.";
             case pTone:     return "Tilts the sound after the drive: negative darkens (rolls the highs off), positive brightens.";
             case pMix:      return "Dry to driven.";
@@ -155,7 +183,7 @@ namespace fry
             case pBias:     return "Pushes the wave off centre before the drive, which adds even harmonics (a warmer, lopsided sound). The drive's own DC is removed.";
             case pFollow:   return "Lets the sound's own level move the drive: positive drives louder passages harder, negative drives quiet parts harder.";
             case pOrder:    return "Whether the tremolo comes after the distortion (the usual way: the swing is clean) or before it (the distortion reacts to the dip, so it chatters).";
-            case pSeed:     return "The pattern of the random modes and of Damage's dropouts. The same number gives the same pattern every time.";
+            case pSeed:     return "The pattern of the random modes and of Damage's dropouts. The same number gives the same pattern every time. (Not on the window since 1.1.0: new sounds use the default seed; sessions keep theirs.)";
             case pLfe:      return "Also drive the LFE channel. Off passes it untouched.";
             case pHealth:   return "How healthy the thing is, from 100 (clean, nothing added) to 0 (broken). The four Health dials say what it does on the way: more drive, a tremolo, a faster tremolo and a lower level. One value for the game to drive.";
             case pHDrive:   return "How much extra drive Health adds in every band when it is at 0.";

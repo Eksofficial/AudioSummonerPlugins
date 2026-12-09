@@ -33,6 +33,20 @@ int main()
     CHECK (mid > calm + 1.0 && mid < loud - 0.5, "mid morph: %.2f", mid);
     // other frequencies stay put
     CHECK (std::abs (sineGain (p.data(), 200, 0.5)) < 0.5, "200 Hz moved");
+    // 1.16.0 View: the morph and the level that drive the Gale window
+    {
+        auto run = [&] (double amp, double& lv)
+        {
+            Dsp d; d.prepare (SR); d.setParams (p.data()); double o[2];
+            for (long i = 0; i < (long) (3.0 * SR); ++i) { const double x = amp * std::sin (6.283185307179586 * 1000.0 * (double) i / SR); d.process (x, x, o); }
+            Dsp::View v; d.fillView (v); lv = v.galeLevelDb; return (double) v.galeMorph;
+        };
+        double lq, ll; const double mq = run (0.003, lq), ml = run (0.5, ll);
+        std::printf ("view: quiet morph %.2f at %.1f dB, loud morph %.2f at %.1f dB\n", mq, lq, ml, ll);
+        CHECK (mq < 0.05 && ml > 0.95, "view morph %.2f / %.2f", mq, ml);
+        CHECK (lq < -45.0 && ll > -10.0 && ll < 0.0, "view level %.1f / %.1f", lq, ll);
+        p[pGale] = 0; double l0; CHECK (run (0.5, l0) == 0.0, "gale off: morph stays 0");
+    }
     std::printf (fails ? "%d FAILED\n" : "gale ok\n", fails);
     return fails ? 1 : 0;
 }

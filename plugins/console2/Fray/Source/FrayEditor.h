@@ -3,10 +3,10 @@
 #include "FrayProcessor.h"
 #include "SkConsole.h"
 #include "SkGameKit.h"
+#include <memory>
 
 // Fray's window: the transfer curve of each band and the tremolo's level over time (top), the drive panel (a mode and a drive for each of three bands, Tone,
-// Mix, Output), the tremolo panel, Damage and Seed, and a bottom screen with how hard each band plays and the tremolo level at each speaker. Page 2: the two
-// crossovers, Bias, Follow, and the LFE.
+// Mix, Output), the tremolo panel, Damage and Seed, and a bottom screen with how hard each band plays and the tremolo level at each speaker. The crossovers, Bias, Follow and the LFE are popovers on the main page (no EXTRAS page); a mode key opens a picker of curve pictures.
 class FrayConsole : public sk::con::Console
 {
 public:
@@ -30,6 +30,7 @@ private:
     float hist[2][kHist], dropHist[kHist];
     int histPos = 0;
     std::vector<std::pair<sk::con::Key*, int>> cycles;
+    std::unique_ptr<juce::Component> picker; int pickTarget = 0;
     // page 3
     float sevHist[kHist] {}, hitHist[kHist] {};
     sk::game::MeterState meters;

@@ -24,6 +24,16 @@ private:
     void drawBands (juce::Graphics& g, juce::Rectangle<float> r);
     void drawComp (juce::Graphics& g, juce::Rectangle<float> r);
     void drawLearn (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawDynamic (juce::Graphics& g, juce::Rectangle<float> r);          // EXTRAS: what the dynamic nodes do (static curve against the live one, the nodes moving)
+    void drawGale (juce::Graphics& g, juce::Rectangle<float> r);              // EXTRAS, GALE view: the Calm curve, the Gale curve, the curve now, the level that drives the morph
+    void drawGaleNote (juce::Graphics& g, juce::Rectangle<float> r);          // EXTRAS, GALE view: what each Gale knob does, in words
+    int graphMode = 0, galeHover = -1;                                        // 0 = DYNAMIC NODES, 1 = GALE; the Gale knob last pointed at (0..11, -1 none)
+    sk::con::Dial* galeDial[12] {};
+    sk::con::Key* modeKey[2] {};
+    void drawDynNote (juce::Graphics& g, juce::Rectangle<float> r);          // EXTRAS: the plain explanation and a readout for each node
+    void setExpanded (bool on);                                              // the EQ screen fills the window
+    void toggleFollow();
+    void applyAmount();                                                      // Learn's Amount, live: the node gains and the Fix cuts are the learned result times Amount
     void typeMenu (int n);
     void learnPress();
     void matchPress();
@@ -47,6 +57,13 @@ private:
     sk::con::Key* learnKey = nullptr;
     sk::con::Key* matchKey = nullptr;
     sk::con::Key* allKey = nullptr;
+    sk::con::Key* followKey = nullptr;
+    sk::con::Key* expandKey = nullptr;
+    std::vector<juce::Component*> mainComps;                                // everything made for the MAIN page after the header (hidden while the EQ is expanded)
+    bool expanded = false; juce::Rectangle<int> specNormal;
+    static constexpr int kTrail = 48;
+    std::array<std::vector<juce::Point<float>>, rkn::kNodes> trail;           // where each dynamic node has been (frequency, gain), the last 1.6 s
+    rkn::Fit fullFit; bool haveFull = false, fullCopy = false, fullMatch = false; float lastAmt = -1.0f;
     sk::con::Screen* nodeNote = nullptr;
     std::vector<sk::con::Dial*> allDials;
     void carveStatus (juce::String& a, juce::String& b, bool& on);

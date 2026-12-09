@@ -205,6 +205,13 @@ void AnvilConsole::tick()
         if (msgTicks > 0) --msgTicks;
         if (getPage() == 2) repaint();
     }
+    if (listening)
+    {
+        const float sec = haveView && view.analysing ? view.anaSec : 0.0f;       // the first views after the press may still be the last listening's
+        autoKey->text = "LISTENING " + juce::String (sec, 1) + " S . PRESS WHEN DONE"; autoKey->repaint();
+        if (sec >= 10.0f) autoFinish();
+    }
+    else if (autoShow > 0 && --autoShow == 0) { autoKey->text = "AUTO PLACE"; autoKey->repaint(); }
     for (auto& c : cycles)
     {
         const auto& pi = typed.info (c.second); const int i = juce::roundToInt (typed.getParam (c.second));
@@ -213,12 +220,44 @@ void AnvilConsole::tick()
     }
 }
 
+// AUTO PLACE: the first press starts listening to the input (play the sound); the next press, or ten seconds of sound heard, places the three crossovers.
+void AnvilConsole::autoPress()
+{
+    if (! listening) { typed.sendCommand (Dsp::cmdAnalyse); listening = true; view.analysing = false; view.anaSec = 0.0f; return; }
+    if (! haveView || ! view.analysing || view.anaSec < 0.5f) { autoKey->text = "NOTHING HEARD YET . PLAY THE SOUND"; autoKey->repaint(); autoShow = 90; return; }
+    autoFinish();
+}
+
+void AnvilConsole::autoFinish()
+{
+    typed.sendCommand (Dsp::cmdStopAnalyse); listening = false;
+    const auto pl = Dsp::autoPlace (view.spec.data());
+    if (! pl.ok) { autoKey->text = "NOTHING HEARD . PLAY THE SOUND"; autoShow = 90; autoKey->repaint(); return; }
+    typed.setParamFromUi (pX1, pl.x[0]); typed.setParamFromUi (pX2, pl.x[1]); typed.setParamFromUi (pX3, pl.x[2]);
+    autoKey->text = "PLACED " + juce::String ((int) pl.x[0]) + " / " + juce::String ((int) pl.x[1]) + " / " + juce::String ((int) pl.x[2]); autoShow = 150; autoKey->repaint();
+}
+
 AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient shaper . saturator", kW, kH), typed (p)
 {
     panel ({ 20, 64, 860, 190 });
     for (int i = 0; i < 4; ++i) panel ({ (float) (20 + i * 218), 262, 206, 262 });
     panel ({ 20, 532, 860, 100 });
     screen ({ 28, 72, 844, 174 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r); });
+    autoKey = key ("AUTO PLACE", { 440, 75, 240, 20 }, 9.5f, [this] { return listening; }, [this] { autoPress(); },
+                   "Places the three crossovers for you. Press it, play the sound for a few seconds (drums, a loop, a phrase), then press it again (or wait ten seconds of sound): the crossovers are set where the sound's spectrum splits into four parts, in a quiet spot where there is one.");
+    {
+        const int pb = popPanel ("BAND SATURATORS . SOLO . MUTE . DEPTH", "Left to right: Low, Low Mid, High Mid, High. Depth is how much of the band's Attack, Sustain and Drive is applied; the Drive dials stay on the main page.", 640, 230, { 130, 270 });
+        static const char* sn[4] = { "LO SOLO", "LM SOLO", "HM SOLO", "HI SOLO" }; static const char* mn[4] = { "LO MUTE", "LM MUTE", "HM MUTE", "HI MUTE" };
+        static const char* dn[4] = { "Low Depth", "Low Mid Depth", "High Mid Depth", "High Depth" };
+        for (int i = 0; i < 4; ++i)
+        {
+            const int x0 = 8 + i * 158;
+            popCycle (pb, pType0 + i, { x0, 30, 150, 26 });
+            popToggle (pb, pSolo0 + i, sn[i], { x0, 62, 73, 28 }, 9.0f); popToggle (pb, pMute0 + i, mn[i], { x0 + 77, 62, 73, 28 }, 9.0f);
+            popDial (pb, pDepth0 + i, dn[i], { x0 + 25, 94, 100, 88 });
+        }
+        popOpener (pb, { 686, 75, 32, 20 }, 11.0f, "The saturator of each band (Tape, Tube, Diode, Fold), and Solo, Mute and Depth for each band.");
+    }
     for (int i = 0; i < 4; ++i)
     {
         const int x = 20 + i * 218;
@@ -242,24 +281,17 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
         screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r); });
     };
     beginPage (1);
-    topGraph();
-    panel ({ 20, 198, 860, 156 }); panel ({ 20, 362, 430, 150 }); panel ({ 458, 362, 422, 150 }); panel ({ 20, 520, 860, 122 });
-    label ("THE BANDS", { 34, 203, 200, 14 }); label ("THE FOLLOWERS", { 34, 367, 200, 14 }); label ("THE SATURATOR", { 472, 367, 200, 14 }); label ("SURROUND AND LISTEN", { 34, 525, 260, 14 });
-    for (int i = 0; i < 4; ++i)
-    {
-        const int x = 28 + i * 214;
-        label (juce::String (kBandNames[i]), { (float) x + 2.0f, 218.0f, 100.0f, 12.0f }, true);
-        cycleKey (pType0 + i, { x, 232, 204, 26 });
-        toggleKey (pSolo0 + i, "SOLO", { x, 266, 98, 30 }, 10.0f); toggleKey (pMute0 + i, "MUTE", { x, 302, 98, 30 }, 10.0f);
-        dial (pDepth0 + i, "Depth", { x + 104, 264, 100, 86 });
-    }
-    dial (pRange, "Range", { 28, 384, 100, 90 }); dial (pFloor, "Floor", { 132, 384, 100, 90 }); dial (pFast, "Fast", { 236, 384, 100, 90 }); dial (pSlow, "Slow", { 340, 384, 100, 90 });
-    cycleKey (pStMode, { 28, 478, 412, 28 });
-    cycleKey (pSatPos, { 466, 384, 406, 28 });
-    dial (pHitSat, "Hit Sat", { 466, 418, 100, 90 }); dial (pSatMix, "Sat Blend", { 570, 418, 100, 90 });
-    toggleKey (pOver, "OVERSAMPLE 2X", { 684, 440, 180, 34 }, 11.0f);
-    dial (pCentre, "Centre", { 28, 544, 100, 94 }); dial (pRear, "Rear", { 132, 544, 100, 94 });
-    toggleKey (pLfe, "SHAPE THE LFE", { 250, 556, 200, 34 }, 11.0f); toggleKey (pDelta, "DELTA LISTEN", { 250, 598, 200, 34 }, 11.0f);
+    panel ({ 20, 64, 860, 190 });
+    screen ({ 28, 72, 844, 174 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r); });
+    panel ({ 20, 262, 430, 180 }); panel ({ 458, 262, 422, 180 }); panel ({ 20, 450, 860, 182 });
+    label ("THE FOLLOWERS", { 34, 267, 200, 14 }); label ("THE SATURATOR", { 472, 267, 200, 14 }); label ("SURROUND AND LISTEN", { 34, 455, 260, 14 });
+    dial (pRange, "Range", { 28, 286, 100, 100 }); dial (pFloor, "Floor", { 132, 286, 100, 100 }); dial (pFast, "Fast", { 236, 286, 100, 100 }); dial (pSlow, "Slow", { 340, 286, 100, 100 });
+    cycleKey (pStMode, { 28, 396, 412, 30 });
+    cycleKey (pSatPos, { 466, 288, 406, 30 });
+    dial (pHitSat, "Hit Sat", { 466, 330, 100, 104 }); dial (pSatMix, "Sat Blend", { 570, 330, 100, 104 });
+    toggleKey (pOver, "OVERSAMPLE 2X", { 690, 364, 180, 36 }, 11.0f);
+    dial (pCentre, "Centre", { 28, 480, 120, 144 }); dial (pRear, "Rear", { 156, 480, 120, 144 });
+    toggleKey (pLfe, "SHAPE THE LFE", { 320, 510, 240, 40 }, 11.0f); toggleKey (pDelta, "DELTA LISTEN", { 320, 560, 240, 40 }, 11.0f);
 
     //==========================================================================
     // PAGE 3: GAME. One Intensity for the whole hit, the map behind it, the hit rate and the output meters

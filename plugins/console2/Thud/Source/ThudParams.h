@@ -22,6 +22,7 @@ namespace thd
         pHpf, pLpf, pLook, pSnap, pRoot, pScale, pFine, pSmall, pClick, pAir, pHuman, pSeed, pAlign, pRoute, pLfeSend, pListen,          // page 2
         pPreroll, pLock, pPWidth, pPwmRate, pPwmDepth, pDetune, pSawSpread,
         pDistance, pSwell,                                                                                                          // page 3
+        pHardHit, pWetOnly,                                                                                                          // 1.1.0
         kNumParams
     };
 
@@ -67,6 +68,8 @@ namespace thd
         sk::cont   ("sawspread", "Saw Spread",  0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::cont   ("distance", "Distance",     0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::cont   ("swell",    "Swell",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("hardhit",  "Hard Hits",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("wetonly",  "Wet Only",     false),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -119,6 +122,7 @@ namespace thd
             { "Tight Look-ahead Kick", { { pLook, 5 }, { pLock, 3 }, { pPitch, 50 }, { pLength, 180 }, { pWeight, 60 } } },
             { "Free Phase Saw Boom",   { { pAlign, 0 }, { pLock, 6 }, { pShape, 4 }, { pDetune, 30 }, { pSeed, 42 }, { pFine, -20 }, { pPitch, 40 }, { pLength, 600 }, { pLevel, -4 } } },
             { "Distant Swell Rumble",  { { pMode, 2 }, { pDistance, 60 }, { pSwell, 40 }, { pPitch, 38 }, { pLength, 500 } } },
+            { "Heavy Hitter",        { { pSens, 52 }, { pPitch, 52 }, { pDrop, 6 }, { pLength, 260 }, { pLevel, -6 }, { pVelocity, 2 }, { pHardHit, 80 }, { pRoom, 7 }, { pShape, 1 } } },
         };
         return p;
     }
@@ -133,9 +137,9 @@ namespace thd
             case pDrop:     return "How far the pitch moves into the note, in semitones. Positive starts above and falls into it (a kick). Negative starts below and rises into it (a whoosh).";
             case pAttack:   return "How long the thump takes to come up. 1 ms is a hit; a few hundred ms is a soft swell for a whoosh.";
             case pLength:   return "How long the thump takes to fade by 60 dB.";
-            case pMode:     return "Hit: a thump under every hit. Swell: the thump rises and falls with the sound's own level (a whoosh, a riser). Swell + Hit: both, so the end of a whoosh gets its impact.";
+            case pMode:     return "(Swell is not on the window since 1.1.0; sessions and presets that use it still play it.) Hit: a thump under every hit. Swell: the thump rises and falls with the sound's own level (a whoosh, a riser). Swell + Hit: both, so the end of a whoosh gets its impact.";
             case pShape:    return "The tone of the thump: Sine, Triangle, Soft Square, Pulse (with Width and PWM, page 2) or Super Saw (seven detuned saws). Every shape is held to the low end by Low-End Lock.";
-            case pWeight:   return "One dial for size: 50 leaves the settings alone, lower is lighter (higher, shorter), higher is heavier (lower, longer, a bigger drop).";
+            case pWeight:   return "One dial for size (the graph under WEIGHT... shows it): 50 leaves the settings alone, lower is lighter (higher, shorter), higher is heavier (lower, longer, a bigger drop).";
             case pVelocity: return "How a hit's loudness sets its thump: Soft (a quiet hit still gets a thump), Linear, Hard (only loud hits), Fixed (the same every time).";
             case pLevel:    return "The level of the thump against the sound.";
             case pRoom:     return "While a thump plays, turns the sound's own lows down by this much, so the two do not pile into mud.";
@@ -165,12 +169,14 @@ namespace thd
             case pPwmDepth: return "How far the Pulse width moves.";
             case pDetune:   return "How far the outer Super Saw voices are detuned from the centre, in cents.";
             case pSawSpread: return "How wide the Super Saw voices are spread: left and right, or round the room on a surround track.";
-            case pDistance: return "A far hit: the click and the air go, the thump is shorter, quieter and darker.";
-            case pSwell:    return "A game can set the swell level directly with this (0 follows the sound).";
+            case pHardHit:  return "The harder the hit, the more the thump changes: it falls up to three semitones lower, drops further into its note (up to five semitones more) and gets a saturated edge. Quiet hits stay as they are. 0 turns it off (the sound is then as before). FIRE HARD on the main page always plays the hardest case.";
+            case pWetOnly:  return "Solo the wet: you hear only the thump, with none of the original sound. The same as Listen > Thump Only, on a key you can reach at once. Saved with the preset.";
+            case pDistance: return "(Not on the window since 1.1.0; old sessions keep it.) A far hit: the click and the air go, the thump is shorter, quieter and darker.";
+            case pSwell:    return "(Not on the window since 1.1.0; old sessions keep it.) A game can set the swell level directly with this (0 follows the sound).";
             default:        return "";
         }
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-GGGGGGGGGGGGGGGGGGGGGMMMMPPGGGMMGGGGGGGGGMGG"; }
+    inline const char* presetGroups() { return "-GGGGGGGGGGGGGGGGGGGGGMMMMPPGGGMMGGGGGGGGGMGGG"; }
 }

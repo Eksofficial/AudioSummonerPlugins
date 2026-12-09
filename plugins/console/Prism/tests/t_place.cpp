@@ -51,5 +51,15 @@ int main()
         Rig s; s.set (pLines, 1); s.set (pAngle0, -60); s.set (pPath, 1); run (s, 2, 30000); s.d.fillView (v);
         check (std::abs (v.placedAngle[0] + 60.0f) < 0.5f, "an angle set with a Path on is shown as set");
     }
+    { // 6. nobody moved an angle: the default layout mirrors left and right on a stereo track and in a surround room, for 1 to 4 lines
+        auto lr = [] (int lines, int slots) { Rig r; r.set (pLines, (float) lines); r.set (pMix, 100); r.set (pFeedback, 0); r.set (pWobble, 0); r.set (pSpread, 100); r.set (pTime, 120);
+            auto o = run (r, slots, 240000); double L = 0, R = 0; const int a = 4800; for (int i = a; i < 240000; ++i) { L += o[0][(size_t) i] * o[0][(size_t) i] + o[4][(size_t) i] * o[4][(size_t) i]; R += o[1][(size_t) i] * o[1][(size_t) i] + o[5][(size_t) i] * o[5][(size_t) i]; }
+            return 10.0 * std::log10 ((R + 1e-20) / (L + 1e-20)); };
+        for (int slots : { 2, 6, 8 }) for (int lines = 1; lines <= 4; ++lines)
+        { char w[120]; std::snprintf (w, sizeof w, "default layout, %d line%s on %d channels: left and right within 0.5 dB", lines, lines > 1 ? "s" : "", slots); const double db = lr (lines, slots); std::printf ("     %s %.2f\n", w, db); check (std::abs (db) < 0.5, w); }
+        Rig r; r.set (pLines, 1); run (r, 8, 30000); Dsp::View v {}; r.d.fillView (v); check (std::abs (v.placedAngle[0]) < 0.5f && std::abs (v.lineAngle[0]) < 0.5f && std::abs (v.effAngle[0]) < 0.5f, "7.1, one line, default angles: it sits in front (0)");
+        Rig q; q.set (pLines, 3); run (q, 8, 30000); q.d.fillView (v); check (std::abs (v.placedAngle[0]) < 0.5f && v.placedAngle[1] < -5.0f && v.placedAngle[2] > 5.0f && std::abs (v.placedAngle[1] + v.placedAngle[2]) < 0.5f, "7.1, three lines: the first in front, the others mirrored");
+        Rig m; m.set (pLines, 1); m.set (pAngle0, -60); m.set (pAngle1, -21); run (m, 8, 30000); m.d.fillView (v); check (std::abs (v.placedAngle[0] + 60.0f) < 0.5f, "an angle you set is kept");
+    }
     std::printf ("%s (%d failed)\n", fails ? "FAILED" : "all passed", fails); return fails ? 1 : 0;
 }

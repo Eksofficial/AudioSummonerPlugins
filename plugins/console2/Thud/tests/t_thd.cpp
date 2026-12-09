@@ -202,6 +202,49 @@ int main()
         const double sec = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count(); std::printf ("4 s of 96 kHz in %.2f s (%.1f percent of a core)\n", sec, 100.0 * sec / 4.0);
         check (sec / 4.0 < 0.15, "a super saw with many voices at 96 kHz takes under 15 percent of a core");
     }
+    // 20. FIRE is a typical hit, FIRE HARD a different sound (lower, deeper, saturated), not only louder; Hard Hits for real hits; WET ONLY
+    {
+        auto fireOf = [&] (int cmd, float hardAmt, std::function<void (Rig&)> setup = nullptr)
+        {
+            Rig r; thumpOnly (r); r.set (pHuman, 0); r.set (pHardHit, hardAmt); if (setup) setup (r);
+            return render (r, 2, (int) (0.9 * SR), nullptr, [&] (int i) { if (i == 100) r.d.command (cmd); }).ch[0];
+        };
+        auto typical = fireOf (Dsp::cmdFire, 0.0f), hard = fireOf (Dsp::cmdFireHard, 0.0f), strong = fireOf (Dsp::cmdFireStrong, 0.0f);
+        const size_t a0 = 400, a1 = (size_t) (0.45 * SR);
+        const double rt = rms (typical, a0, a1), rh = rms (hard, a0, a1), rs = rms (strong, a0, a1);
+        std::printf ("     thump rms: FIRE %.3f, FIRE STRONG %.3f, FIRE HARD %.3f\n", rt, rs, rh);
+        check (rh > rt * 1.2 && rs > rt, "FIRE HARD is louder than FIRE");
+        // the shape of the sound, not its level: scale each to the same rms and compare the waveforms
+        double d = 0.0, e2 = 0.0; for (size_t i = a0; i < a1; ++i) { const double u = typical[i] / rt - hard[i] / rh; d += u * u; e2 += (typical[i] / rt) * (typical[i] / rt); }
+        std::printf ("     waveform difference after matching level: %.2f of the signal\n", std::sqrt (d / e2));
+        check (std::sqrt (d / e2) > 0.5, "FIRE and FIRE HARD differ in shape, not just in level");
+        // lower at the end of the fall
+        const double ft = zeroFreq (typical, (size_t) (0.08 * SR), (size_t) (0.2 * SR)), fh = zeroFreq (hard, (size_t) (0.08 * SR), (size_t) (0.2 * SR));
+        std::printf ("     frequency at 80-200 ms: FIRE %.1f Hz, FIRE HARD %.1f Hz\n", ft, fh);
+        check (fh < ft * 0.93, "FIRE HARD is lower in pitch once the fall is done");
+        // more harmonics: the third harmonic against the fundamental at the end of the fall
+        auto h3 = [&] (const std::vector<double>& x, double f) { return goertzel (x, (size_t) (0.08 * SR), (size_t) (0.2 * SR), 3.0 * f) / std::max (1e-9, goertzel (x, (size_t) (0.08 * SR), (size_t) (0.2 * SR), f)); };
+        std::printf ("     3rd harmonic / fundamental: FIRE %.3f, FIRE HARD %.3f\n", h3 (typical, ft), h3 (hard, fh));
+        check (h3 (hard, fh) > 1.5 * h3 (typical, ft) + 0.01, "FIRE HARD has a saturated edge (more harmonics)");
+        // Hard Hits = 0: a full-strength hit is exactly the old one, and Hard Hits > 0 changes a loud hit but not a quiet one
+        auto strongHH = fireOf (Dsp::cmdFireStrong, 60.0f), typHH = fireOf (Dsp::cmdFire, 60.0f);
+        double dd = 0; for (size_t i = 0; i < typical.size(); ++i) dd = std::max (dd, std::abs (typical[i] - typHH[i]) );
+        double ds = 0; for (size_t i = 0; i < strong.size(); ++i) ds = std::max (ds, std::abs (strong[i] - strongHH[i]));
+        std::printf ("     Hard Hits 60: change in FIRE %.3f, in FIRE STRONG %.3f\n", dd, ds);
+        check (ds > 0.02 && ds > 1.5 * dd, "Hard Hits changes loud hits much more than typical ones");
+        // WET ONLY: the dry sound is gone and the thump stays; off, the dry sound is there
+        auto wet = [&] (bool on) { Rig r; r.set (pMix, 100); r.set (pWetOnly, on ? 1.0f : 0.0f); r.set (pHuman, 0);
+            auto o = render (r, 2, (int) (0.6 * SR), hits ({ 0.1 }, 0.6), [&] (int i) { if (i == 100) r.d.command (Dsp::cmdFireStrong); });
+            return std::make_pair (rms (o.ch[0], (size_t) (0.1 * SR), (size_t) (0.2 * SR)), rms (o.ch[0], (size_t) (0.45 * SR), (size_t) (0.55 * SR))); };
+        const auto on = wet (true), off = wet (false);
+        std::printf ("     WET ONLY on: %.3f / %.3f, off: %.3f / %.3f\n", on.first, on.second, off.first, off.second);
+        check (on.first > 0.01 && off.first > on.first * 1.05, "WET ONLY removes the dry sound and keeps the thump");
+        // WET ONLY is the same sound as Listen > Thump Only
+        Rig la; la.set (pListen, 1); la.set (pHuman, 0); Rig lb; lb.set (pWetOnly, 1); lb.set (pHuman, 0);
+        auto oa = render (la, 2, 24000, hits ({ 0.1 }, 0.6)), ob = render (lb, 2, 24000, hits ({ 0.1 }, 0.6));
+        double md = 0; for (size_t i = 0; i < oa.ch[0].size(); ++i) md = std::max (md, std::abs (oa.ch[0][i] - ob.ch[0][i]));
+        check (md == 0.0, "WET ONLY is the same as Listen > Thump Only");
+    }
     std::printf ("%d checks, %d failed\n", total, fails);
     return fails != 0;
 }

@@ -69,8 +69,8 @@ void VaultConsole::drawState (juce::Graphics& g, juce::Rectangle<float> r)
 {
     g.setColour (kText); g.setFont (mono (11.0f));
     g.drawText (">> WHAT THE TAIL IS DOING", r.withHeight (22.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
-    const char* nm[4] = { "BLOOM", "CUT GATE", "DUCK", "FREEZE" };
-    const float val[4] = { haveView ? view.bloom : 0.0f, haveView ? view.gate : 1.0f, haveView ? view.duck : 0.0f, haveView ? view.freeze : 0.0f };
+    const char* nm[4] = { "BLOOM", "SHIMMER", "DUCK", "FREEZE" };
+    const float val[4] = { haveView ? view.bloom : 0.0f, typed.getParam (pShim) * 0.01f, haveView ? view.duck : 0.0f, haveView ? view.freeze : 0.0f };
     for (int i = 0; i < 4; ++i)
     {
         const float y = r.getY() + 28.0f + 17.0f * (float) i, x = r.getX() + 14.0f;
@@ -253,19 +253,47 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
     };
     beginPage (1);
     topGraph();
-    panel ({ 20, 198, 860, 138 }); panel ({ 20, 344, 860, 298 });
-    label ("THE TAIL", { 34, 203, 300, 14 }); label ("ROOM AND SURROUND", { 34, 349, 300, 14 });
-    dial (pModRate, "Mod Rate", { 28, 222, 108, 110 }); dial (pLowCut, "Low Cut", { 140, 222, 108, 110 }); dial (pHighCut, "High Cut", { 252, 222, 108, 110 }); dial (pGateLen, "Cut Length", { 364, 222, 108, 110 });
-    cycleKey (pShimPitch, { 500, 250, 220, 34 });
-    dial (pSeed, "Room Seed", { 28, 368, 108, 110 });
-    toggleKey (pWetOnly, "WET ONLY", { 160, 376, 240, 34 }, 10.5f); toggleKey (pLfe, "REVERB THE LFE TOO", { 160, 420, 240, 34 }, 10.5f);
-    screen ({ 28, 490, 844, 144 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    panel ({ 20, 198, 860, 138 }); panel ({ 20, 344, 860, 138 }); panel ({ 20, 490, 860, 152 });
+    label ("THE TAIL AND THE DUCKER", { 34, 203, 400, 14 }); label ("SHIMMER VOICES . ALL AT ONCE, A MIX FOR EACH (THE SHIMMER DIAL ON PAGE 1 IS THE LEVEL OF ALL)", { 34, 349, 800, 14 }); label ("ROOM AND SURROUND", { 34, 495, 300, 14 });
+    dial (pModRate, "Mod Rate", { 28, 222, 108, 110 }); dial (pLowCut, "Low Cut", { 140, 222, 108, 110 }); dial (pHighCut, "High Cut", { 252, 222, 108, 110 });
+    dial (pDuckAtk, "Duck Attack", { 400, 222, 108, 110 }); dial (pDuckRel, "Duck Release", { 512, 222, 108, 110 });
+    screen ({ 640, 226, 232, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        g.setColour (kText); g.setFont (mono (9.0f)); g.drawText ("DUCK NOW", r.reduced (8.0f, 4.0f).withHeight (12.0f), juce::Justification::centredLeft, false);
+        const auto bar = r.reduced (10.0f).withTrimmedTop (18.0f).withHeight (14.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRect (bar);
+        g.setColour (kLit); g.fillRect (bar.withWidth (bar.getWidth() * juce::jlimit (0.0f, 1.0f, haveView ? view.duck : 0.0f)));
+        g.setColour (kTextDim); g.setFont (mono (8.5f));
+        g.drawFittedText ("The Duck dial on page 1 sets how far the reverb goes down under the sound; Attack and Release set how fast it goes down and comes back.", r.reduced (8.0f, 6.0f).withTrimmedTop (38.0f).toNearestInt(), juce::Justification::topLeft, 5);
+    });
+    dial (pVoiceUp12, "Octave Up", { 28, 366, 108, 112 }); dial (pVoiceUp7, "Fifth Up", { 140, 366, 108, 112 }); dial (pVoiceDn12, "Octave Down", { 252, 366, 108, 112 }); dial (pVoiceDn7, "Fifth Down", { 364, 366, 108, 112 });
+    screen ({ 490, 368, 382, 108 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        const char* nm[4] = { "+12", "+7", "-12", "-7" }; const int ps[4] = { pVoiceUp12, pVoiceUp7, pVoiceDn12, pVoiceDn7 };
+        const float sh = typed.getParam (pShim) * 0.01f;
+        const int leg = juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pShimPitch)));
+        float mx = 0.0f; for (int k = 0; k < 4; ++k) mx = juce::jmax (mx, typed.getParam (ps[k]) * 0.01f);
+        const auto a = r.reduced (12.0f, 8.0f).withTrimmedBottom (14.0f);
+        for (int k = 0; k < 4; ++k)
+        {
+            float m = typed.getParam (ps[k]) * 0.01f; if (k == leg) m += 1.0f - mx;       // the old Shimmer Pitch choice, while the four mixes are low
+            const float w = a.getWidth() / 4.0f, x = a.getX() + w * (float) k + 8.0f;
+            g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRect (x, a.getY(), w - 16.0f, a.getHeight());
+            const float h = a.getHeight() * juce::jlimit (0.0f, 1.0f, m * sh);
+            g.setColour (kLit); g.fillRect (x, a.getBottom() - h, w - 16.0f, h);
+            g.setColour (kText); g.setFont (mono (9.0f)); g.drawText (nm[k], juce::Rectangle<float> (x, a.getBottom() + 1.0f, w - 16.0f, 12.0f), juce::Justification::centred, false);
+        }
+        g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawText ("LEVEL OF EACH VOICE IN THE TAIL (SEMITONES)", r.withTrimmedTop (r.getHeight() - 12.0f), juce::Justification::centredLeft, false);
+    });
+    dial (pSeed, "Room Seed", { 28, 514, 108, 110 });
+    toggleKey (pWetOnly, "WET ONLY", { 160, 522, 240, 34 }, 10.5f); toggleKey (pLfe, "REVERB THE LFE TOO", { 160, 566, 240, 34 }, 10.5f);
+    screen ({ 420, 496, 452, 140 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     {
         const int sl = haveView ? view.slots : 2;
         g.setColour (kTextDim); g.setFont (mono (9.0f));
         g.drawText (sl >= 6 ? "SURROUND TRACK:" : "STEREO TRACK:", r.reduced (10.0f, 6.0f).withHeight (14.0f), juce::Justification::centredLeft, false);
         g.setColour (kText); g.setFont (mono (10.0f));
-        g.drawFittedText ("Low Cut and High Cut act on the reverb only. Cut Length gates the tail that many milliseconds after the sound stops (0 is off). Shimmer Pitch is the interval fed back by Shimmer. Every speaker gets its own tail, made from the same sixteen lines mixed a different way. Width works on each left / right pair. The LFE passes dry unless you switch it on. Wet Only mutes the dry sound for a bus or a send.",
+        g.drawFittedText ("Low Cut and High Cut act on the reverb only. The four shimmer voices are fed back together (their total is kept from running away), so you can stack an octave, a fifth and their lows. Every speaker gets its own tail, made from the same sixteen lines mixed a different way.",
                           r.reduced (10.0f, 6.0f).withTrimmedTop (22.0f).toNearestInt(), juce::Justification::topLeft, 10);
     });
 

@@ -91,7 +91,7 @@ namespace chn
             mask = 0; for (int i = 0; i < 12; ++i) if (v[pNote0 + i] > 0.5f) mask |= 1 << i;
             glideMs = v[pGlide]; fineCt = v[pFine]; octSpread = v[pOctSpread] * 0.01; followRoot = v[pFollowRoot] > 0.5f;
             jMode = std::clamp ((int) (v[pJMode] + 0.5f), 0, 2); jFrom = v[pJFrom]; jTo = v[pJTo]; jBars = v[pJBars]; jCurve = v[pJCurve] * 0.01;
-            place = std::clamp ((int) (v[pPlace] + 0.5f), 0, 3); rotateRad = v[pRotate] * 0.017453292519943295; rearLin = sk::dbToLin (v[pRearLvl]);
+            place = std::clamp ((int) (v[pPlace] + 0.5f), 0, 3); rotateRad = v[pRotate] * 0.017453292519943295; rearLin = sk::dbToLin (v[pRearLvl]); send = std::clamp ((int) (v[pSend] + 0.5f), 0, 1);
             rtLow = v[pRtLow]; rtMid = v[pRtMid]; rtHigh = v[pRtHigh]; early = v[pEarly] * 0.01; diffuse = v[pDiffuse] * 0.01;
             crowdN = v[pCrowd]; crowdType = std::clamp ((int) (v[pCrowdType] + 0.5f), 0, 3); crowdLin = sk::dbToLin (v[pCrowdLvl]); crowdScat = v[pCrowdScatter] * 0.01; crowdDet = v[pCrowdDetune] * 0.01; menace = v[pMenace] * 0.01;
             loopHp = v[pLoopHp]; loopLp = v[pLoopLp]; frzIn = v[pFrzIn]; frzOut = v[pFrzOut]; frzSlow = v[pFrzMode] > 0.5f; duckRel = v[pDuckRel];
@@ -223,12 +223,13 @@ namespace chn
                 fbd = softClip (fbd);
                 // what the line hears: even lines lean to the left input, odd lines to the right, and a line with no partner (one line, or the last of an odd number) hears both
                 const bool lone = (k == na - 1) && (na & 1);
-                const double src = n < 2 ? sM : (lone ? 0.5 * (sL + sR) : (k & 1 ? 0.25 * sL + 0.75 * sR : 0.75 * sL + 0.25 * sR));
+                const double src = n < 2 ? sM : (lone ? 0.5 * (sL + sR) : ((send == 0 ? sideR[k] : (k & 1)) ? 0.25 * sL + 0.75 * sR : 0.75 * sL + 0.25 * sR));
                 l.ring.push (src * injG * (1.0 - frzAmt) + fbd);
                 const double lv = rd[k] * l.gain * trim[k];
                 l.level = std::max (l.level * 0.9997, std::abs (lv));
                 // place the line round the room
-                for (int c = 0; c < n; ++c) wet[c] += lv * l.pan[c];
+                if (send == 0) { for (int c = 0; c < n; ++c) { l.cur[c] += (l.pan[c] - l.cur[c]) * 0.003; wet[c] += lv * l.cur[c]; } }      // Channel: a change of side glides over a few ms
+                else for (int c = 0; c < n; ++c) wet[c] += lv * l.pan[c];
             }
             // the crowd: a bank of voices, each a late, drifting, filtered copy of the input at its own place; they come in one by one
             {
@@ -290,7 +291,7 @@ namespace chn
     private:
         struct Line
         {
-            sk::Ring ring; double loSt = 0.0, hiSt = 0.0, hpSt = 0.0, lp2 = 0.0, loK = 0.0, hiK = 0.0, hpK = 0.0, lpK2 = 0.0, rLow = 0.0, rHigh = 0.0, lpState = 0.0, len = 0.0, target = 0.0, level = 0.0, gain = 0.0, fbSelf = 0.0, fbRoom = 0.0, lpK = 0.0, pan[8] {};
+            sk::Ring ring; double loSt = 0.0, hiSt = 0.0, hpSt = 0.0, lp2 = 0.0, loK = 0.0, hiK = 0.0, hpK = 0.0, lpK2 = 0.0, rLow = 0.0, rHigh = 0.0, lpState = 0.0, len = 0.0, target = 0.0, level = 0.0, gain = 0.0, fbSelf = 0.0, fbRoom = 0.0, lpK = 0.0, pan[8] {}, cur[8] {};
         };
         // a four-point (Hermite) read: a fractional delay that keeps the highs, so a loop does not go dull as it goes round
         static double readCubic (const sk::Ring& r, double d)
@@ -354,7 +355,7 @@ namespace chn
                 if (! snapped) l.len = l.target;
                 noteOf[k] = tune > 0.02 ? pc : 12;
                 double gt = k < na ? std::clamp (nAct - k, 0.0, 1.0) : 0.0;
-                if (n <= 2 && k < na) { const double x = std::clamp (nAct - 2.0 * (k / 2), 0.0, 2.0); gt = x > 1.0 ? 0.7 + 0.3 * (x - 1.0) : x; }       // a stereo pair comes in together, so neither side leads
+                if ((n <= 2 || send == 0) && k < na) { const double x = std::clamp (nAct - 2.0 * (k / 2), 0.0, 2.0); gt = x > 1.0 ? 0.7 + 0.3 * (x - 1.0) : x; }       // a stereo pair comes in together, so neither side leads
                 l.gain += (gt - l.gain) * 0.2; if (! snapped) l.gain = gt;
                 // feedback: signed, own (Feedback); and the room's, from Decay (the time to fall by 60 dB)
                 l.fbSelf = std::clamp (feedback, -1.0, 1.0) * 0.97 * l.gain;
@@ -371,7 +372,11 @@ namespace chn
                 else if (place == 3) a += ((k & 1) ? 1.0 : -1.0) * ringPh;
                 a += rotateRad; lineAngDeg[k] = a * 57.29577951308232;
                 for (int c = 0; c < 8; ++c) l.pan[c] = 0.0;
-                if (n <= 2) placeStereo (l, k, na); else placeLine (l, a + panT[k] * 1.5, n, panT[k]);
+                sideR[k] = k & 1;
+                if (send == 0 && (n <= 2 || place != 3)) placeChannel (l, k, na, n);
+                else if (send == 0) placeRingChannel (l, k, na, n);
+                else if (n <= 2) placeStereo (l, k, na); else placeLine (l, a + panT[k] * 1.5, n, panT[k]);
+                if (send == 0 && ! snapped) for (int c = 0; c < 8; ++c) l.cur[c] = l.pan[c];
             }
             // the crowd's voices: the type's character, the menace, where each sits
             if (crowdN > 0.0 || crowdAct > 0.0005)
@@ -419,6 +424,64 @@ namespace chn
             const double th = (p + 1.0) * 0.25 * 3.14159265358979323846;
             if (slotsUsed == 1) l.pan[0] = 1.0; else { l.pan[0] = std::cos (th) * 1.4142; l.pan[1] = std::sin (th) * 1.4142; }
         }
+        // Send = Channel: a line is sent whole to one channel (stereo) or one speaker (5.1 / 7.1), never panned between them. The sides follow the Thue-Morse
+        // order (L R R L R L L R ...), so every pair is one on each side and a rising scale does not lean to one side; a lone line (an odd count) goes to the
+        // centre (both channels, or the centre speaker). Rotate moves the lines round the room: on a stereo track 45 to 135 sends every line right, 180 swaps
+        // the sides, 225 to 315 sends every line left. Line Pan drags a line over to the side it points at.
+        static int tmSide (int k) { int c = 0; for (unsigned v = (unsigned) k; v != 0; v &= v - 1) ++c; return c & 1; }                                    // 1 = right
+        static double nearestSpeaker (double angDeg, int n, int skip, int& best)
+        {
+            static const double deg[8] = { -30, 30, 0, 0, -110, 110, -150, 150 };
+            best = 0; double bd = 1.0e9;
+            for (int c = 0; c < n; ++c)
+            {
+                if (c == skip) continue;
+                double d = deg[c]; if (n >= 8 && (c == 4 || c == 5)) d = c == 4 ? -90.0 : 90.0;
+                double e = std::fmod (std::abs (angDeg - d), 360.0); if (e > 180.0) e = 360.0 - e;
+                if (e < bd - 1.0e-9) { bd = e; best = c; }
+            }
+            return bd;
+        }
+        void placeChannel (Line& l, int k, int na, int n)
+        {
+            const bool lone = (k == na - 1) && (na & 1);
+            if (n <= 2)
+            {
+                if (n == 1) { l.pan[0] = 1.0; lineAngDeg[k] = 0.0; return; }
+                const double bias = 0.999 * std::sin (rotateRad) + panT[k] * 2.0;
+                if (lone && std::abs (bias) < 0.7) { l.pan[0] = l.pan[1] = 1.0; lineAngDeg[k] = rotateRad * 57.29577951308232; return; }       // a lone line is in the middle until Rotate or its own Pan sends it to a side
+                const double s = lone ? 0.0 : (tmSide (k) ? 1.0 : -1.0);
+                const bool right = s * std::cos (rotateRad) + bias > 0.0;
+                sideR[k] = right ? 1.0 : 0.0;
+                l.pan[right ? 1 : 0] = 1.4142; lineAngDeg[k] = right ? 90.0 : -90.0; return;
+            }
+            const int np = std::max (1, na / 2);
+            double th;                                                                       // the line's angle off the front, in degrees (the side comes after)
+            int m = k >> 1, sd = tmSide (k >> 1) ^ (k & 1);                                  // the two lines of a pair are one on each side
+            if (place == 2)                                                                  // a pair is one line in front and its partner behind you on the other side
+                th = (k & 1) ? std::min (150.0, 120.0 + 15.0 * m) : std::min (90.0, 30.0 + 30.0 * m * spread);
+            else
+            {
+                const double thj = place == 1 ? 180.0 * (m + 0.5) / np : 30.0 + 150.0 * m / np;
+                th = 30.0 + (thj - 30.0) * spread;
+            }
+            double ang = lone ? 0.0 : (sd ? th : -th);
+            ang += panT[k] * 86.0 + rotateRad * 57.29577951308232;
+            ang = std::fmod (ang, 360.0); if (ang > 180.0) ang -= 360.0; if (ang < -180.0) ang += 360.0;
+            int c; nearestSpeaker (ang, n, 3, c);
+            l.pan[c] = 1.4142 * (c >= 4 ? rearLin : 1.0);
+            sideR[k] = ang > 0.0; lineAngDeg[k] = ang;
+        }
+        // Rings with Channel: the cosine law is kept (a ring turns, so a line has to pass between speakers), but the layout is a mirror image, so it never leans
+        void placeRingChannel (Line& l, int k, int na, int n)
+        {
+            const int np = std::max (1, na / 2), m = k >> 1; const bool lone = (k == na - 1) && (na & 1);
+            const double s = tmSide (m) ^ (k & 1) ? 1.0 : -1.0;
+            const double thj = 3.14159265358979 * (m + 0.5) / np;
+            const double a = lone ? rotateRad : s * (thj + ringPh) + rotateRad + panT[k] * 1.5;
+            lineAngDeg[k] = a * 57.29577951308232; sideR[k] = s > 0.0;
+            placeLine (l, a, n, panT[k]);
+        }
         void placeLine (Line& l, double a, int n, double panTrim)
         {
             (void) panTrim;
@@ -441,11 +504,11 @@ namespace chn
         // page 2
         unsigned mask = 0; double glideMs = 30.0, fineCt = 0.0, octSpread = 1.0, jFrom = 5.0, jTo = 95.0, jBars = 8.0, jCurve = 0.5, rotateRad = 0.0, rearLin = 1.0, rtLow = 1.0, rtMid = 1.0, rtHigh = 1.0, early = 0.0, diffuse = 0.0,
                loopHp = 20.0, loopLp = 20000.0, frzIn = 0.05, frzOut = 0.05, duckRel = 20.0, frzAmt = 0.0, jT = 0.0, inEnv = 0.0, ringPh = 0.0;
-        int jMode = 0, place = 0, trackedPC = 0, quietFor = 0; bool followRoot = false, frzSlow = false, jRunning = false, playingHost = false, rearmed = true;
+        int jMode = 0, place = 0, send = 0, trackedPC = 0, quietFor = 0; bool followRoot = false, frzSlow = false, jRunning = false, playingHost = false, rearmed = true;
         struct CVoice { double d0 = 800.0, depth = 0.0, rate = 0.5, ph = 0.0, tph = 0.0, bph = 0.0, trRate = 5.0, bRate = 0.3, trem = 0.0, drive = 1.0, hpK = 0.0, lpK = 0.0, hpS = 0.0, lpS = 0.0, lpS2 = 0.0, g = 0.0, lvl = 0.0, r0 = 0, r1 = 0, r2 = 0, r3 = 0, pan[8] {}; bool init = false; };
         static double hash01 (unsigned s, int a) { unsigned long long z = ((unsigned long long) s * 0x9E3779B97F4A7C15ull) ^ ((unsigned long long) (a + 1) * 0xBF58476D1CE4E5B9ull); z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull; z = (z ^ (z >> 27)) * 0x94D049BB133111EBull; z ^= z >> 31; return (double) (z >> 11) * (1.0 / 9007199254740992.0); }
         std::array<CVoice, 16> cv; sk::Ring cring; double crowdN = 0.0, crowdLin = 0.5, crowdScat = 0.5, crowdDet = 0.4, menace = 0.0, crowdAct = 0.0, crowdNorm = 1.0, crowdOutPk = 0.0, crowdAngDeg[16] {}; int crowdType = 1;
-        double lineAngDeg[kLines] {}; sk::Yin yin; std::array<std::array<sk::Allpass, 3>, 2> apd; sk::Ring earlyRing;
+        double lineAngDeg[kLines] {}, sideR[kLines] {}; sk::Yin yin; std::array<std::array<sk::Allpass, 3>, 2> apd; sk::Ring earlyRing;
         double sr = 48000.0, density = 25.0, size = 0.5, feedback = 0.0, decay = 2.5, damping = 0.4, modRate = 0.6, modDepth = 0.4, spread = 0.7, tune = 0.0, mix = 0.4, outG = 1.0;
         double densSm = 25.0, nAct = 3.0, room = 0.0, modSamples = 0.0, lenK = 1.0, injG = 1.0, wetG = 1.0, lfoPhase = 0.0, dcIn = 0.0, dcOut = 0.0, inPk = 0.0, outPk = 0.0;
         int root = 0, scale = 0, tick = 0, slotsUsed = 2, noteOf[kLines] {};

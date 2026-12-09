@@ -25,7 +25,9 @@ namespace anv
     class Dsp
     {
     public:
-        enum Command { cmdNone = 0 };
+        enum Command { cmdNone = 0, cmdAnalyse = 1, cmdStopAnalyse = 2 };      // Analyse: listen to the input to place the crossovers (AUTO PLACE)
+        static constexpr int kSpecN = 32;                          // the listening bank: 32 log-spaced bands from 30 Hz to 14 kHz
+        static constexpr double kSpecLo = 30.0, kSpecHi = 14000.0;
         static constexpr int kDelay = 7;                           // samples: the oversampler's round trip
         struct View
         {
@@ -36,7 +38,60 @@ namespace anv
             int weapon = 0;
             float inLevel = 0.0f, outLevel = 0.0f;
             float x[3] = { 150.0f, 900.0f, 4500.0f };
+            bool analysing = false; float anaSec = 0.0f;                       // AUTO PLACE: listening now, and the seconds of sound heard so far
+            std::array<float, kSpecN> spec {};                                 // the energy heard in each listening band
         };
+
+        // AUTO PLACE: where the three crossovers should go for a heard spectrum (energy per listening band). The content is weighed in dB above 50 dB under
+        // the loudest band, the three crossovers cut that weight in four equal parts along the frequency axis, then each is moved (up to about 3/4 of an
+        // octave) to the quietest nearby spot so the split falls in a valley. Pure function, plain numbers (tests, window).
+        struct Placement { bool ok = false; float x[3] = { 150.0f, 900.0f, 4500.0f }; };
+        static double specFreq (double idx) { return kSpecLo * std::pow (kSpecHi / kSpecLo, idx / (double) (kSpecN - 1)); }
+        static Placement autoPlace (const float* e)
+        {
+            Placement out;
+            double emax = 0.0; for (int k = 0; k < kSpecN; ++k) emax = std::max (emax, (double) e[k]);
+            if (! (emax > 1.0e-12)) return out;
+            double db[kSpecN], w[kSpecN], cum[kSpecN + 1] = {};
+            for (int k = 0; k < kSpecN; ++k)
+            {
+                db[k] = 10.0 * std::log10 (std::max ((double) e[k], emax * 1.0e-9) / emax);
+                w[k] = std::clamp ((db[k] + 50.0) / 50.0, 0.0, 1.0); cum[k + 1] = cum[k] + w[k];
+            }
+            if (cum[kSpecN] < 3.0) return out;
+            double idx[3];
+            for (int j = 0; j < 3; ++j)
+            {
+                const double T = cum[kSpecN] * (j + 1) * 0.25; int k = 0;
+                while (k < kSpecN - 1 && cum[k + 1] < T) ++k;
+                const double fr = w[k] > 1.0e-9 ? std::clamp ((T - cum[k]) / w[k], 0.0, 1.0) : 0.5;
+                idx[j] = (double) k + fr - 0.5;                                      // band k is centred on its own index
+            }
+            // the valley: the quietest of the smoothed bands near each target, a little penalised by the distance
+            double sm[kSpecN];
+            for (int k = 0; k < kSpecN; ++k) sm[k] = (db[std::max (0, k - 1)] + db[k] * 2.0 + db[std::min (kSpecN - 1, k + 1)]) * 0.25;
+            int prev = -2;
+            for (int j = 0; j < 3; ++j)
+            {
+                const int room = 2 * (2 - j);                                             // leave bands for the crossovers still to come
+                const int minK = prev + 2, maxK = std::max (minK, kSpecN - 1 - room);       // at least two bands (1.4 x) apart
+                const int t = std::clamp ((int) std::lround (idx[j]), minK, maxK); int best = t; double bs = sm[t];
+                for (int k = std::max (minK, t - 3); k <= std::min (maxK, t + 3); ++k)
+                {
+                    const double sc = sm[k] + 0.6 * std::abs (k - t);
+                    if (sc < bs - 1.5) { bs = sc; best = k; }
+                }
+                idx[j] = best == t && t == (int) std::lround (idx[j]) ? idx[j] : (double) best;
+                prev = (int) std::lround (idx[j]);
+            }
+            static const double lo[3] = { 40.0, 200.0, 1500.0 }, hi[3] = { 400.0, 3000.0, 12000.0 };
+            double f[3];
+            for (int j = 0; j < 3; ++j) f[j] = std::clamp (specFreq (std::clamp (idx[j], 0.0, (double) (kSpecN - 1))), lo[j], hi[j]);
+            f[1] = std::max (f[1], f[0] * 1.25); f[2] = std::max (f[2], f[1] * 1.25);
+            f[1] = std::min (f[1], hi[1]); f[2] = std::clamp (f[2], lo[2], hi[2]);
+            for (int j = 0; j < 3; ++j) out.x[j] = (float) std::round (f[j]);
+            out.ok = true; return out;
+        }
 
         void prepare (double sampleRate)
         {
@@ -51,7 +106,7 @@ namespace anv
                 coef[k] = (n == 0.0 ? 0.5 : 0.5 * std::sin (x) / x) * w; s += coef[k];
             }
             for (auto& c : coef) c /= s;
-            cached = false; snapped = false;
+            cached = false; snapped = false; ana = false;
             reset();
         }
         void reset()
@@ -63,7 +118,18 @@ namespace anv
         }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
-        void command (int) {}
+        void command (int c)
+        {
+            if (c == cmdAnalyse)
+            {
+                for (int k = 0; k < kSpecN; ++k)
+                {
+                    anaBank[k].bandpass (sr, specFreq (k), 5.0); anaBank[k].reset(); anaE[k] = 0.0;
+                }
+                anaEnv = 0.0; anaSamples = 0.0; ana = true;
+            }
+            else if (c == cmdStopAnalyse) ana = false;
+        }
         void setTransport (double, double, bool) {}
         int getLatencySamples() const { return kDelay + lim[0].latency(); }
         int maxLatencySamples() const { return getLatencySamples(); }
@@ -116,6 +182,8 @@ namespace anv
             for (int i = 0; i < 4; ++i) { v.effAtk[(size_t) i] = (float) (atk[i] * 100.0); v.effSus[(size_t) i] = (float) (sus[i] * 100.0); v.effDrv[(size_t) i] = (float) (drv[i] * 100.0); v.effLvl[(size_t) i] = (float) (20.0 * std::log10 (std::max (1.0e-6, lvl[i]))); }
             v.slots = slotsUsed; v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk);
             v.x[0] = (float) x1; v.x[1] = (float) x2; v.x[2] = (float) x3;
+            v.analysing = ana; v.anaSec = (float) (anaSamples / sr);
+            for (int k = 0; k < kSpecN; ++k) v.spec[(size_t) k] = (float) anaE[k];
         }
 
         void processMulti (const double* in, int numIn, double* out)
@@ -139,6 +207,16 @@ namespace anv
             double x[8] = {}, dry[8] = {};
             double ip = 0.0;
             for (int c = 0; c < n; ++c) { x[c] = std::isfinite (in[c]) ? in[c] : 0.0; ip = std::max (ip, std::abs (x[c])); }
+            if (ana)                                                               // AUTO PLACE listens (the sound itself is not touched)
+            {
+                const double m = n >= 2 ? 0.5 * (x[0] + x[1]) : x[0];
+                anaEnv = std::max (std::abs (m), anaEnv * 0.9995);
+                if (anaEnv > 0.0015)                                              // about -57 dBFS: silence is not listened to
+                {
+                    anaSamples += 1.0;
+                    for (int k = 0; k < kSpecN; ++k) { const double y = anaBank[k].process (m); anaE[k] += y * y; }
+                }
+            }
             const bool ms = stMode == 2 && n >= 2;
             if (ms) { const double m = 0.5 * (x[0] + x[1]), s = 0.5 * (x[0] - x[1]); x[0] = m; x[1] = s; }
             // the dry sound, delayed to line up with the bands
@@ -324,6 +402,7 @@ namespace anv
         int type[4] {}, stMode = 0, tick = 0, slotsUsed = 2;
         bool muted[4] {}, solo[4] {}, anySolo = false, satAfter = true, over = true, lfeOn = false, delta = false, cached = false, snapped = false;
         float last[kNumParams] {};
+        sk::Biquad anaBank[kSpecN]; double anaE[kSpecN] {}, anaEnv = 0.0, anaSamples = 0.0; bool ana = false;
         std::array<float, kNumParams> pv {};
         std::array<Chan, 8> ch;
         std::array<sk::Limiter, 4> lim;

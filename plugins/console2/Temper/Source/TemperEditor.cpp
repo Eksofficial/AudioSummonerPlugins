@@ -374,6 +374,15 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     };
     addAndMakeVisible (skinKey);
 
+    if (typed.binauralOffered())                                          // BIN: a headphone monitor (virtual 7.1 on a stereo track), saved with the session
+    {
+        binKey.text = "BIN"; binKey.font = 10.0f; binKey.lit = kLit;
+        binKey.isOn = [this] { return typed.getBinaural(); };
+        binKey.onClick = [this] { typed.setBinaural (! typed.getBinaural()); };
+        binKey.setTooltip ("Headphone monitor: plays the sound as if through 7.1 speakers, folded to your ears (a stereo track is placed as virtual 7.1 first, so the angles, Orbit and Distance can be heard). Monitoring only: switch it off before you bounce.");
+        addAndMakeVisible (binKey);
+    }
+
     helpButton.accent = [] { return kLit; };
     helpButton.ink = [] { return kText; };
     helpButton.edge = [] { return kInkDim; };
@@ -494,6 +503,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     licenceKey.setBounds (632, 20, 96, 28);
     skinKey.setBounds (734, 20, 50, 28);
     bypassKey.setBounds (790, 20, 80, 28);
+    if (typed.binauralOffered()) { licenceKey.font = 9.0f; licenceKey.setBounds (646, 20, 64, 28); binKey.setBounds (714, 20, 46, 28); skinKey.setBounds (764, 20, 46, 28); bypassKey.setBounds (814, 20, 56, 28); }
 
     statusScreen.setBounds (28, 72, 246, 102);
     exportScreen.setBounds (28, 198, 246, 54);
@@ -536,7 +546,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     // =========================================================================
     // PAGE 2: the streams in the room, where each stream goes, the analysis, the masks
     for (auto* c : getChildren())                                         // everything made so far is page 1 (except the header)
-        if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2 && c != &thirdKey)
+        if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &binKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2 && c != &thirdKey)
             pageOf.push_back ({ c, 0 });
     // EXTRAS and GAME are a drawer: the spectrum graph stays on top, the settings are below it. Drag a stream's dot in the room.
     auto topGraph = [this]
@@ -565,8 +575,8 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     }
     cycleKey (pMotion, { 342, 222, 170, 28 });
     xDial (pMotionRate, "Rate", { 342, 258, 84, 70 }); xDial (pRearLvl, "Rear", { 428, 258, 84, 70 });
-    xScreen ({ 342, 336, 170, 40 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (tcon::kTextDim); g.setFont (tcon::mono (8.0f)); g.drawFittedText (juce::String (haveView && view.slots >= 6 ? "Surround track." : "Stereo: use Pan."), r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 2); });
-    note ({ 342, 380, 170, 230 }, "Drag a stream's dot to place it: round the room is its angle, out from the middle is Distance (the same for every stream). Turn the wheel on a dot for that stream's level. A stream sent to its own output pair sits on the outer ring.\n\nThe split is taken from the left and right of the track; the other channels pass through at Mix below 100.", 8.0f);
+    xScreen ({ 342, 336, 170, 40 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (tcon::kTextDim); g.setFont (tcon::mono (8.0f)); g.drawFittedText (juce::String (haveView && view.slots >= 6 ? "Surround track." : "Stereo: a dot sets its Pan."), r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 2); });
+    note ({ 342, 380, 170, 230 }, "Drag a stream's dot to place it: round the room is its angle (on a stereo track it sets the stream's Pan, and Orbit swings it), out from the middle is Distance (the same for every stream, and nearer is louder). Turn the wheel on a dot for that stream's level. A stream sent to its own output pair sits on the outer ring. BIN plays a stereo track as a 7.1 room, so the angles can be heard.\n\nThe split is taken from the left and right of the track; the other channels pass through at Mix below 100.", 8.0f);
     cycleKey (pOverlap, { 536, 222, 164, 28 }); cycleKey (pEdge, { 708, 222, 164, 28 });
     xDial (pShareMs, "Share ms", { 538, 258, 108, 90 }); xDial (pBinSmooth, "Freq smooth", { 650, 258, 108, 90 }); xDial (pBleed, "Bleed", { 762, 258, 108, 90 });
     note ({ 536, 352, 336, 30 }, "Smoothing steadies the masks (no warble when streams are soloed); Edge shapes them; Bleed lets the streams share.", 8.0f);
@@ -589,7 +599,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     xDial (pMatAmount, "Amount", { 336, 254, 78, 66 }); xDial (pMatSize, "Size", { 414, 254, 78, 66 }); xDial (pMatDamp, "Damping", { 492, 254, 78, 66 });
     xScreen ({ 336, 324, 236, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::noteT<TStyle> (g, r, "Small is bright, large is deep; Damping dulls the ring. The Material dials below say how much each stream gets.", 8.0f); });
     xScreen ({ 596, 220, 276, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLayers (g, r); });
-    xDial (pIntens, "Intensity", { 596, 332, 138, 62 }); xDial (pLayWidth, "Fade Width", { 738, 332, 134, 62 });
+    xDial (pIntens, "Intensity", { 596, 332, 90, 62 }); xDial (pIntensFollow, "Follow", { 688, 332, 90, 62 }); xDial (pLayWidth, "Fade Width", { 780, 332, 92, 62 });
     xScreen ({ 28, 428, 544, 90 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStack (g, r); });
     for (int sIx = 0; sIx < kStreams; ++sIx)
     {
@@ -658,6 +668,12 @@ void TemperConsole::setMode (int m)
 void TemperConsole::timerCallback()
 {
     if (typed.copyView (view)) haveView = true;
+    if (haveView)                                                            // the streams graph: a short history of each stream's energy, and the peak caps
+    {
+        histPos = (histPos + 1) % kHist;
+        for (int s = 0; s < tpr::kStreams; ++s) hist[(size_t) s][(size_t) histPos] = view.stream[(size_t) s];
+        for (int b = 0; b < Dsp::kDisp; ++b) peakHold[(size_t) b] = juce::jmax (view.level[(size_t) b], peakHold[(size_t) b] - 0.012f);
+    }
     blink = (blink + 1) % 30;
     if (tcon::darkSkin)                                                      // the haunting: the glow, the eye, the cracks (about 15 repaints a second)
     {
@@ -677,7 +693,7 @@ void TemperConsole::timerCallback()
     const int m = mode();
     if (m != shownMode) { shownMode = m; setMode (m); }
 
-    for (auto* k : { &prevKey, &nextKey, &bypassKey, &licenceKey, &armKey, &skinKey, &pageKey1, &pageKey2, &thirdKey }) k->refresh();
+    for (auto* k : { &prevKey, &nextKey, &bypassKey, &licenceKey, &armKey, &skinKey, &binKey, &pageKey1, &pageKey2, &thirdKey }) k->refresh();
     for (auto& k : xKeys) k->refresh();
     for (auto& d : xDials) d->refresh();
     for (auto& x : xScreens) x->repaint();
@@ -751,8 +767,12 @@ void TemperConsole::paint (juce::Graphics& g)
 //==============================================================================
 void TemperConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> scr)
 {
+    // 2.17: the streams graph shows what is happening now. Left: the spectrum, each band's bar cut into the streams that own it (a stream that
+    // is not heard, muted or not soloed or not yet in at this Intensity, is drawn as a ghost), with falling peak caps. Right: one row for each
+    // stream with its energy over the last three seconds, a dot that pulses while its mask moves, and a tag that says whether you hear it.
     using namespace tcon;
     const int md = mode(), nS = kStreamCount[md];
+    auto heardOf = [this] (int s) { return ! haveView || (view.audible[(size_t) s] > 0.0f && view.layer[(size_t) s] > 0.05f); };
     const auto head = scr.withHeight (26.0f).reduced (12.0f, 0.0f);
     g.setColour (kText); g.setFont (mono (11.0f));
     g.drawText (">> " + juce::String (kModeNames[md]).toUpperCase() + " SPLIT", head, juce::Justification::centredLeft, false);
@@ -764,34 +784,60 @@ void TemperConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> scr)
             const juce::String nm = juce::String (kStreamNames[md][s]).toUpperCase();
             const float w = (float) nm.length() * 6.6f + 12.0f;
             x -= w + 8.0f;
-            g.setColour (kStream[s]); g.fillRect (x, head.getCentreY() - 3.0f, 6.0f, 6.0f);
-            g.setColour (kTextDim); g.setFont (mono (9.5f)); g.drawText (nm, juce::Rectangle<float> (x + 9.0f, head.getY(), w, head.getHeight()), juce::Justification::centredLeft, false);
+            const bool heard = heardOf (s);
+            if (heard) { g.setColour (kStream[s]); g.fillRect (x, head.getCentreY() - 3.0f, 6.0f, 6.0f); }
+            else { g.setColour (kStream[s].withAlpha (0.55f)); g.drawRect (x, head.getCentreY() - 3.0f, 6.0f, 6.0f, 1.0f); }
+            g.setColour (heard ? kText : kTextDim.withAlpha (0.55f)); g.setFont (mono (9.5f));
+            const juce::Rectangle<float> tr (x + 9.0f, head.getY(), w, head.getHeight());
+            g.drawText (nm, tr, juce::Justification::centredLeft, false);
+            if (! heard) g.fillRect (tr.getX(), tr.getCentreY(), (float) nm.length() * 5.9f, 1.0f);
         }
     }
-    const auto in = scr.reduced (12.0f, 8.0f).withTrimmedTop (22.0f);
+    auto body = scr.reduced (12.0f, 8.0f).withTrimmedTop (22.0f);
+    const float histW = juce::jlimit (150.0f, 330.0f, body.getWidth() * 0.4f);
+    auto hp = body.removeFromRight (histW); body.removeFromRight (10.0f);
+    auto labels = body.removeFromBottom (10.0f);
+    const auto in = body;
+
+    // ---- the spectrum
     g.setColour (kTextDim.withAlpha (0.25f));
     for (int i = 0; i <= 4; ++i) g.fillRect (in.getX(), in.getY() + in.getHeight() * (float) i / 4.0f, in.getWidth(), 1.0f);
+    auto xOfHz = [&] (float hz) { return in.getX() + in.getWidth() * juce::jlimit (0.0f, 1.0f, std::log (hz / 40.0f) / std::log (16000.0f / 40.0f)); };
+    g.setColour (kTextDim); g.setFont (mono (8.0f));
+    for (float hz : { 100.0f, 1000.0f, 10000.0f })
+    {
+        const float x = xOfHz (hz);
+        g.fillRect (x, in.getBottom(), 1.0f, 3.0f);
+        g.drawText (hz >= 1000.0f ? juce::String ((int) (hz / 1000.0f)) + "k" : juce::String ((int) hz), juce::Rectangle<float> (x - 16.0f, labels.getY() + 1.0f, 32.0f, labels.getHeight()), juce::Justification::centred, false);
+    }
     const float bw = in.getWidth() / (float) Dsp::kDisp;
     for (int b = 0; b < Dsp::kDisp; ++b)
     {
-        float lvl = 0.0f, cr = 0.0f, cg = 0.0f, cb = 0.0f, tot = 0.0f;
-        if (haveView)
+        const float lvl = haveView ? view.level[(size_t) b] : 0.0f;
+        float tot = 0.0f;
+        if (haveView) for (int s = 0; s < nS; ++s) tot += view.share[(size_t) s][(size_t) b];
+        const float H = juce::jmax (2.0f, in.getHeight() * lvl), x = in.getX() + (float) b * bw + 1.0f;
+        if (tot < 0.01f) { g.setColour (kTextDim.withAlpha (0.5f)); g.fillRect (x, in.getBottom() - H, bw - 2.0f, H); }
+        else
         {
-            lvl = view.level[(size_t) b];
+            float y = in.getBottom();
             for (int s = 0; s < nS; ++s)
             {
-                const float w = view.share[(size_t) s][(size_t) b];
-                cr += w * kStream[s].getFloatRed(); cg += w * kStream[s].getFloatGreen(); cb += w * kStream[s].getFloatBlue(); tot += w;
+                const float hh = H * view.share[(size_t) s][(size_t) b] / tot;
+                if (hh < 0.4f) continue;
+                y -= hh;
+                g.setColour (heardOf (s) ? kStream[s].withAlpha (0.95f) : kStream[s].withAlpha (0.28f));
+                g.fillRect (x, y, bw - 2.0f, hh);
             }
         }
-        const juce::Colour c = tot > 0.01f ? juce::Colour::fromFloatRGBA (cr / tot, cg / tot, cb / tot, 1.0f) : kTextDim.withAlpha (0.5f);
-        const float h = juce::jmax (2.0f, in.getHeight() * lvl);
-        g.setColour (c.withAlpha (0.92f));
-        g.fillRect (in.getX() + (float) b * bw + 1.0f, in.getBottom() - h, bw - 2.0f, h);
+        if (haveView)
+        {
+            const float py = in.getBottom() - juce::jmax (2.0f, in.getHeight() * peakHold[(size_t) b]);
+            g.setColour (kText.withAlpha (0.55f)); g.fillRect (x, py - 1.0f, bw - 2.0f, 1.5f);
+        }
     }
     // what the mode is cutting on
     auto yOf = [&] (float db) { return in.getBottom() - in.getHeight() * juce::jlimit (0.0f, 1.0f, (db + 90.0f) / 80.0f); };
-    auto xOfHz = [&] (float hz) { return in.getX() + in.getWidth() * juce::jlimit (0.0f, 1.0f, std::log (hz / 40.0f) / std::log (16000.0f / 40.0f)); };
     g.setColour (kText.withAlpha (0.6f));
     if (md == mLoud)
     {
@@ -808,6 +854,50 @@ void TemperConsole::drawSpectrum (juce::Graphics& g, juce::Rectangle<float> scr)
                 g.setColour ((h % 2 == 1 ? kStream[0] : kStream[1]).withAlpha (0.85f));
                 g.fillRect (xOfHz (view.f0 * (float) h) - 1.0f, in.getY(), 2.0f, 6.0f);
             }
+    }
+
+    // ---- the streams, one row each
+    g.setColour (kTextDim.withAlpha (0.3f)); g.fillRect (hp.getX() - 5.0f, hp.getY(), 1.0f, hp.getHeight() + 10.0f);
+    const float rowH = hp.getHeight() / (float) juce::jmax (1, nS);
+    for (int s = 0; s < nS; ++s)
+    {
+        const auto row = juce::Rectangle<float> (hp.getX(), hp.getY() + rowH * (float) s, hp.getWidth(), rowH).reduced (0.0f, 1.5f);
+        const bool heard = heardOf (s);
+        const bool solo = typed.getParam (streamParam (s, fSolo)) > 0.5f, muted = typed.getParam (streamParam (s, fMute)) > 0.5f || (haveView && view.audible[(size_t) s] <= 0.0f);
+        const bool layered = haveView && view.layer[(size_t) s] <= 0.05f && ! muted;
+        const juce::Colour sc = kStream[s];
+        auto r2 = row;
+        auto tagR = r2.removeFromRight (34.0f);
+        auto dotR = r2.removeFromRight (12.0f);
+        auto nameR = r2.removeFromLeft (46.0f);
+        g.setColour (heard ? sc : sc.withAlpha (0.4f)); g.setFont (mono (8.5f));
+        g.drawText (juce::String (kStreamNames[md][s]).toUpperCase(), nameR, juce::Justification::centredLeft, true);
+        // the energy of the last three seconds (the newest at the right)
+        const auto sp = r2.reduced (2.0f, 1.0f);
+        g.setColour (kTextDim.withAlpha (0.12f)); g.fillRect (sp);
+        juce::Path area, line;
+        area.startNewSubPath (sp.getX(), sp.getBottom());
+        for (int i = 0; i < kHist; ++i)
+        {
+            const float v = hist[(size_t) s][(size_t) ((histPos + 1 + i) % kHist)];
+            const float x = sp.getX() + sp.getWidth() * (float) i / (float) (kHist - 1), y = sp.getBottom() - sp.getHeight() * juce::jlimit (0.0f, 1.0f, v);
+            area.lineTo (x, y); if (i == 0) line.startNewSubPath (x, y); else line.lineTo (x, y);
+        }
+        area.lineTo (sp.getRight(), sp.getBottom()); area.closeSubPath();
+        g.setColour (sc.withAlpha (heard ? 0.32f : 0.1f)); g.fillPath (area);
+        g.setColour (sc.withAlpha (heard ? 0.95f : 0.4f)); g.strokePath (line, juce::PathStrokeType (1.3f));
+        // the live level as a bright bar at the right edge of the trace
+        const float lv = haveView ? juce::jlimit (0.0f, 1.0f, view.stream[(size_t) s]) : 0.0f;
+        g.setColour (sc.withAlpha (heard ? 1.0f : 0.45f)); g.fillRect (sp.getRight() - 3.0f, sp.getBottom() - sp.getHeight() * lv, 3.0f, sp.getHeight() * lv);
+        // the mask: a dot that lights while the stream's share of the spectrum is changing
+        const float act = haveView ? juce::jlimit (0.0f, 1.0f, view.maskAct[(size_t) s]) : 0.0f;
+        const auto dc = dotR.getCentre();
+        g.setColour (kTextDim.withAlpha (0.3f)); g.drawEllipse (dc.x - 4.0f, dc.y - 4.0f, 8.0f, 8.0f, 1.0f);
+        g.setColour (sc.withAlpha (0.25f + 0.75f * act)); g.fillEllipse (dc.x - 1.5f - 2.5f * act, dc.y - 1.5f - 2.5f * act, 3.0f + 5.0f * act, 3.0f + 5.0f * act);
+        // the tag
+        g.setFont (mono (8.0f));
+        g.setColour (heard ? kText : kTextDim.withAlpha (0.8f));
+        g.drawText (solo ? "SOLO" : (muted ? "MUTE" : (layered ? "LAYER" : "HEARD")), tagR, juce::Justification::centredRight, false);
     }
     if (dropping)
     {
@@ -1028,6 +1118,14 @@ tcon::Screen* TemperConsole::xScreen (juce::Rectangle<int> b, std::function<void
     xScreens.push_back (std::move (s)); return xScreens.back().get();
 }
 
+// where a stream's dot sits (degrees, 0 in front): a surround room (or BIN) uses the angle, a stereo track its Pan
+static float dotAngle (const sk::SkProcessorBase& p, int s, float ma, bool stereo)
+{
+    const float pan = p.getParam (streamParam (s, fPan)) * 0.01f;
+    if (stereo) return juce::radiansToDegrees (std::asin (juce::jlimit (-1.0f, 1.0f, pan))) + ma;
+    return p.getParam (pAngle0 + s) + ma + pan * 90.0f;
+}
+
 void TemperConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
 {
     using namespace tcon;
@@ -1057,7 +1155,7 @@ void TemperConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
     for (int s = 0; s < nS; ++s)
     {
         const bool main = juce::roundToInt (typed.getParam (pDest0 + s)) == 0;
-        const float ang = typed.getParam (pAngle0 + s) + ma + typed.getParam (streamParam (s, fPan)) * 0.9f;
+        const float ang = dotAngle (typed, s, ma, slots <= 2);
         const auto p = main ? at (R * (0.3f + 0.6f * dist), ang) : at (R * 1.18f, 150.0f + 40.0f * (float) juce::roundToInt (typed.getParam (pDest0 + s)));
         const float lv = haveView ? juce::jlimit (0.0f, 1.0f, view.stream[(size_t) s]) : 0.3f;
         sk::slate::halo (g, p, 12.0f, kStream[s], 0.2f + 0.45f * lv);
@@ -1082,7 +1180,7 @@ void TemperConsole::roomDown (juce::Point<float> p, juce::Rectangle<float> r)
     for (int s = 0; s < kStreamCount[mode()]; ++s)
     {
         if (juce::roundToInt (typed.getParam (pDest0 + s)) != 0) continue;               // a stream on its own output pair has no place in the room
-        const float a = juce::degreesToRadians (typed.getParam (pAngle0 + s) + ma + typed.getParam (streamParam (s, fPan)) * 0.9f), rad = k.R * (0.3f + 0.6f * dist);
+        const float a = juce::degreesToRadians (dotAngle (typed, s, ma, ! haveView || view.slots <= 2)), rad = k.R * (0.3f + 0.6f * dist);
         const float dd = p.getDistanceFrom ({ k.c.x + std::sin (a) * rad, k.c.y - std::cos (a) * rad });
         if (dd < best) { best = dd; dragStream = s; }
     }
@@ -1097,7 +1195,20 @@ void TemperConsole::roomDrag (juce::Point<float> p, juce::Rectangle<float> r)
     if (len > 5.0f)
     {
         const float ma = haveView ? view.motionAngle : 0.0f;
-        float a = juce::radiansToDegrees (std::atan2 (dx, -dy)) - ma - typed.getParam (streamParam (dragStream, fPan)) * 0.9f;
+        const bool stereo = ! haveView || view.slots <= 2;
+        float a = juce::radiansToDegrees (std::atan2 (dx, -dy)) - ma;
+        while (a > 180.0f) a -= 360.0f;
+        while (a < -180.0f) a += 360.0f;
+        if (stereo)
+        {
+            // a stereo track has no behind: the place folds to the front half and is the stream's Pan; the angle follows so BIN and a surround track agree
+            const float az = a > 90.0f ? 180.0f - a : (a < -90.0f ? -180.0f - a : a);
+            const auto& pi = typed.info (streamParam (dragStream, fPan));
+            const float pan = juce::jlimit (pi.lo, pi.hi, (float) juce::roundToInt (std::sin (juce::degreesToRadians (az)) * 100.0f));
+            typed.setParamFromUi (streamParam (dragStream, fPan), pan);
+            a = az - pan * 0.9f;
+        }
+        else a -= typed.getParam (streamParam (dragStream, fPan)) * 0.9f;
         while (a > 180.0f) a -= 360.0f;
         while (a < -180.0f) a += 360.0f;
         const auto& ai = typed.info (pAngle0 + dragStream);

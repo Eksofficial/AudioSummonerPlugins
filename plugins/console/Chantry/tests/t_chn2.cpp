@@ -8,7 +8,7 @@ using namespace chn;
 static int fails = 0, total = 0;
 static void check (bool ok, const char* w) { ++total; std::printf ("%s %s\n", ok ? "ok  " : "FAIL", w); if (! ok) ++fails; }
 static const double SR = 48000.0;
-struct Rig { Dsp d; float v[kNumParams]; Rig() { d.prepare (SR); for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; d.setParams (v); } void set (int p, float x) { v[p] = x; d.setParams (v); } };
+struct Rig { Dsp d; float v[kNumParams]; Rig() { d.prepare (SR); for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def; v[pSend] = 1; d.setParams (v); } void set (int p, float x) { v[p] = x; d.setParams (v); } };
 static std::vector<std::vector<double>> run (Rig& r, int slots, int n, int burst = -1, double amp = 0.3, bool play = false, double bpm = 120.0, std::function<double (int)> g = nullptr)
 {
     std::mt19937 rng (4); std::uniform_real_distribution<double> u (-amp, amp);

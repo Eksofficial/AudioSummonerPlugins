@@ -5,7 +5,7 @@
 #include "SkGameKit.h"
 
 // Anvil's window: a scope of what every band is doing (the gain each band has now as a line, the hit it is in as a glow), four columns of dials (Attack,
-// Sustain, Drive, Level) with a small meter each, and the crossovers. Page 2: each band's saturator, solo, mute and depth; the followers; where the
+// Sustain, Drive, Level) with a small meter each, and the crossovers. Each band's saturator, solo, mute and depth are a popover on the main page (the "..." key). Page 2: the followers; where the
 // saturator sits and Hit Sat; the surround amounts and Delta Listen.
 class AnvilConsole : public sk::con::Console
 {
@@ -24,6 +24,8 @@ private:
     float cellValue (int t, int b) const;
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
     static juce::Colour bandColour (int i);
+    void autoPress();
+    void autoFinish();
 
     AnvilProcessor& typed;
     anv::Dsp::View view {};
@@ -32,6 +34,8 @@ private:
     float histG[4][kHist] {}, histH[4][kHist] {};
     int histPos = 0;
     std::vector<std::pair<sk::con::Key*, int>> cycles;
+    sk::con::Key* autoKey = nullptr;          // AUTO PLACE
+    bool listening = false; int autoShow = 0;
     // page 3
     static constexpr int kH3 = 360;
     float rateHist[kH3] {}, tightHist[kH3] {}, hitHist[kH3] {};

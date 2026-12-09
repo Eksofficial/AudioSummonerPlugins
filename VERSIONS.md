@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.3.3 |
 | | | BellOfSilence | 1.5.3 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.18.0 |
+| | | Temper | 2.19.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,16 +88,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.2 |
-| | | Prism | 2.18.0 |
-| | | Vane | 1.14.0 |
-| | | Chantry | 1.17.0 |
-| | | Reckoner | 1.16.0 |
-| | | Nimbus | 1.11.0 |
-| | | Anvil | 1.7.0 |
-| | | Warden | 1.2.0 |
-| | | Fray | 1.6.0 |
-| | | Vault | 1.6.0 |
-| | | Thud | 1.2.0 |
+| | | Prism | 2.19.0 |
+| | | Vane | 1.15.0 |
+| | | Chantry | 1.18.0 |
+| | | Reckoner | 1.17.0 |
+| | | Nimbus | 1.12.0 |
+| | | Anvil | 1.8.0 |
+| | | Warden | 1.3.0 |
+| | | Fray | 1.7.0 |
+| | | Vault | 1.7.0 |
+| | | Thud | 1.3.0 |
 | | | Throng | 1.0.0 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
@@ -112,6 +112,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Merged with main, Chantry fix for MSVC: Anvil 1.8.0, Chantry 1.18.0, Nimbus 1.12.0, Prism 2.19.0, Reckoner 1.17.0, Vane 1.15.0, Fray 1.7.0, Temper 2.19.0, Thud 1.3.0, Vault 1.7.0, Warden 1.3.0
+- The preset, skin, occlusion and randomise work (entries below, numbered before the merge) joined with main's changes; both sets of numbers below are kept as they were written, these are the new ones.
+- Chantry: `__builtin_popcount` (not in MSVC, error C3861) replaced by a portable bit count; same result.
+- Occlusion in Vault and Prism (`SkOcclusion.h`, Vane's wall maths): Occlusion, Side, Width, Leak on the GAME page (Vault: THE WALL panel; Prism: beside the meters). Off by default: presets bit for bit the same.
+- RND key in the kit console header: randomises the controls of the page shown (not output, trims, solos, toggles); right-click a dial or key to lock it; right-click RND for Undo and Unlock page. Prism and Temper not yet.
+- Vault: the nine scene presets load at Morph 0 (scene A), not 100.
+- Temper: Close Streams Output -8 dB (main's near-Distance gain made it peak +5.6 dB on the offline hit).
+- Every preset of the 11 rendered offline on a synthetic hit after the merge: no NaN, none above +3 dB, CPU under 10 %. The 11 windows compile (Linux). Not built for a DAW, not heard.
+
 ### Skin per user and the old presets reworked: Anvil 1.7.0, Chantry 1.17.0, Nimbus 1.11.0, Prism 2.18.0, Reckoner 1.16.0, Vane 1.14.0, Fray 1.6.0, Temper 2.18.0, Thud 1.2.0, Vault 1.6.0, Warden 1.2.0
 - The light / dark / hardware look is kept for the user (`SkSkinPref.h`, one file in the user's AudioSummoner folder shared by all 11 console windows). A session saved before keeps its own look until the skin key is pressed once; from then on every console opens in that look. Not run in a DAW.
 - About 235 old presets now set page 2 controls that fit them (Bias / Follow in Fray, saturator types and Hit Sat in Anvil, loop filters, glide and per-band decay in Chantry, LFOs, walk, rhythm and follower in Nimbus, wobble shape, humanize, swing and echo path in Prism, detector and dynamic node speeds in Reckoner, path, phase spread, smoothing and front / back resonance in Vane, mask quality in Temper, filters and mod rate in Vault, de-esser attack and gate sidechain in Warden), and the game presets set the GAME page: Fray's Health and Hit dials, Vault's B room (Morph stays 0, so the preset sounds as before until the morph moves), Temper's layer starts (Intensity stays 100, so nothing changes until it is lowered), Nimbus's charge and stability, Chantry's Crowd and Menace, Prism's Magic Trail and room size, Vane's Occlusion, Anvil's Intensity. Presets that touch page 2 went from 197 of 475 to 410.
@@ -124,6 +133,30 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - Prism: presets that set Lines left Spacing at 50 (out of range, clamped to the top); it is 0.5 now, and Time and Div are kept as the preset sets them. Smear has a help line.
 - Anvil: Lofi Diode Break loads with oversampling off. Fray: Even Flinch Output -3 dB.
 - Every preset rendered offline on a synthetic hit (no NaN, CPU under 10 %); two old presets peak above +3 dB by design (Fray Damage Flash, Temper Flesh Thud). All new values are first guesses; not heard.
+
+### Chantry 1.16.0, Prism 2.16.1, Temper 2.17.1
+- Chantry 1.16.0: new Send choice (Channel / Pan, default Channel): in Channel each line goes whole to one channel or speaker (L R R L pattern, lone line in both, mirrored layout without the old +0.6 rad offset, Rotate moves the sides), so the wet sound no longer leans right; Pan is the old law. Balance within 0.5 dB on every preset and Place except three tuned-comb presets (1.3 dB); sessions saved before Send load as Channel. Engine tested offline on noise (t_send.cpp, 19 checks); not heard.
+- Prism 2.16.1: default line placement mirrors left and right (one line in front, two at -30/+30, three in front plus a pair) while the angles are untouched, so line 1 no longer sits at -60 on surround / BIN and the game table's circle starts centred; 3-line stereo no longer leans left; set angles are kept. Engine tested offline; not heard.
+- Temper 2.17.1: Stream 1 Angle defaults to 0 (was -70), so stream 1 sits in the centre on 5.1 / 7.1 and with BIN (stereo Pan was already centred); stored angles are kept. Tested offline; not heard.
+
+### Thud 1.2.0, Vane 1.12.1
+- Thud 1.2.0: every graph is draggable. Weight graphs (drag: Weight, Shift-drag: Pitch / Length / Drop, wheel, double-click reset), the next-thump preview (Length, Pitch, Drop and Attack handles), the detector scope (threshold line = Sensitivity), the Combo graph (Level line) and the hits pad (click fires, Shift-click fires hard); hover readouts and cursors. Sound unchanged. Window drawn on Linux; not built for a DAW, not tried with a mouse.
+- Vane 1.12.1: a stereo source on a 5.1 / 7.1 track, or on a stereo track with BIN (virtual 7.1), now reaches every speaker without Fly-by: when the other channels have been silent for half a second, left and right are fed to every speaker (centre = average, LFE untouched). Stereo hosts, real surround input and every old preset's sound with stereo input are unchanged (checked bit for bit against 1.12.0). Tested offline (t_out.cpp, 11 checks); not heard in a DAW.
+
+### Reckoner 1.16.0, Warden 1.2.0
+- Reckoner 1.16.0: EXTRAS has a GALE view (Calm curve, Gale curve, the curve now, a level meter with the Calm / Gale marks, a plain caption and a per-knob caption on hover); the Gale knobs are renamed (N1..N6 loud) and their help rewritten; View gains galeMorph / galeLevelDb; the sound is unchanged. Drawn on Linux; hover not tried with a mouse; not heard.
+- Warden 1.2.0: the per-channel gate and limiter bars (EXTRAS) show only the channels the host track has (stereo: L R; 5.1: six; 7.1: eight) and dim a channel with no signal in or out ("NO SIGNAL"); setLayoutMask and a channel activity View (chMask, chActive); the sound is unchanged. 5.1 / 7.1 not drawn on a real layout; not heard.
+
+### Warden 1.1.0, Vault 1.1.0, Fray 1.2.0, Thud 1.1.0
+- Warden 1.1.0: EXTRAS is graphs now: a 12 s loudness history (in, out, momentary LUFS, gate open), gate and de-esser curves with live dots, per-channel gate and limiter reduction with peak hold; Surround and Link made small. Engine View fields added, sound unchanged. Tested offline on synthetic sound; not heard.
+- Vault 1.1.0: four shimmer voices at once (octave and fifth, up and down) each with its own mix (old Shimmer Pitch still works when the mixes are 0, and fades out as they rise); Cut Length replaced on the window by Duck Attack and Duck Release (Cut Length still loads); shimmer feedback stability guard (it ran away at Decay 20 s with Shimmer 45, or Decay 6 s with Shimmer 100); 4 new presets. Old presets within 4e-7; tested offline; not heard.
+- Fray 1.2.0: Mid and High Drive greyed in 1 Band (new `enabledIf` on kit Dial and Key); Damage Seed hidden (param kept); EXTRAS page removed, its settings are popovers (SPLIT..., MORE...); a mode picker with a curve picture per drive mode and a description. Engine unchanged; not heard.
+- Thud 1.1.0: FIRE is a typical hit and FIRE HARD a different sound (lower, deeper drop, saturated) through the new Hard Hits param (also for real loud hits); WET ONLY key; EXTRAS replaced by popovers on MAIN; Distance and Swell mode hidden (params kept); Weight graphs (no ladder); Heavy Hitter preset. Old presets bit for bit; 46 checks; not heard.
+
+### Temper 2.17.0, Reckoner 1.15.0, Anvil 1.6.0
+- Temper 2.17.0: dragging the dots pans them (stereo), Distance also changes gain (nearer louder, up to +9 dB), Follow dial (Intensity follows the input level), a live streams graph, BIN key; engine tested offline on synthetic sound (t_tpr3 16 checks), old presets bit for bit; not built for a DAW, not heard.
+- Reckoner 1.15.0: Amount scales Learn live, dynamic nodes follow freq, gain and Q of the sound (Range, Speed), EXTRAS page with a dynamic-node graph (Detector and Carve removed there), Bands renamed COMP, EXPAND for the main EQ; engine tested offline (t_trk 15 checks); window drawn on Linux; not built for a DAW, not heard.
+- Anvil 1.6.0: AUTO PLACE key (listens to the input, places the three crossovers at spectrum quartiles snapped to valleys), the band Saturator / Solo / Mute / Depth controls moved from EXTRAS to a popover on MAIN ('...' key), EXTRAS re-laid out; engine tested offline (t_auto), old presets bit for bit; popover not drawn open; not heard.
 
 ### Vane 1.12.0, Prism 2.16.0, Chantry 1.15.0
 - Vane 1.12.0: room full size on EXTRAS, EXPORT and GAME (window 700 high). Orbit by hand (drag the bright spot; Orbit Hold, Orbit Angle; HOLD ORBIT key). All 8 speaker dots always shown and draggable, also on stereo (dimmed when the track lacks them; BIN plays all 8). FIRE turns Fly-by and Auto on first. Fly Position greyed while Auto is on (kit Dial `greyOn`). Cutoff bars restored on EXTRAS. Old presets unchanged. Engine tested offline (t_hold); window drawn on Linux; not heard.
