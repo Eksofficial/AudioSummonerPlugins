@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.1.2 |
 | | | Reach | 1.2.2 |
 | | | Delve | 1.1.3 |
-| | | Prism | 2.23.0 |
+| | | Prism | 2.23.1 |
 | | | Vane | 1.18.1 |
 | | | Chantry | 1.21.1 |
 | | | Reckoner | 1.20.1 |
@@ -112,6 +112,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Prism 2.23.1 (2026-12-10): MSVC fix
+- The glass constants are at file scope: MSVC would not let the layout lambdas use local constants without capturing them (error C3493). No change to the window or the sound.
 
 ### Prism 2.23.0 (2026-12-10): the path pad
 - **A new window, the same sound.** MAIN, EXTRAS and GAME share one layout: a glass screen with three cells down each side and a pad in the middle, a row of cards under it, Mix and Output as long faders at the foot of every page. No popovers: Duck and Freeze settings are a card on EXTRAS.

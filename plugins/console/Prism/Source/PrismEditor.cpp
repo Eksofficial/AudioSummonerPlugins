@@ -287,6 +287,7 @@ namespace
     };
     const juce::Colour kLineCols[4] = { juce::Colour (0xffff9bb8), juce::Colour (0xff8fd1ff), juce::Colour (0xff9be88a), juce::Colour (0xffffc46b) };
     const juce::Colour kTableB (0xffffb066);
+    constexpr int GX = 30, GW = 840, CW = 102;                                // the glass: x 30 to 870, three cells down each side (102 wide)
 }
 
 PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
@@ -413,7 +414,6 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     if (typed.binauralOffered()) { licenceKey.setBounds (646, 20, 64, 28); binKey.setBounds (714, 20, 46, 28); skinKey.setBounds (764, 20, 46, 28); bypassKey.setBounds (814, 20, 56, 28); }
 
     // The glass: x 30 to 870. Three cells down each side (102 wide), the pad between them.
-    constexpr int GX = 30, GW = 840, CW = 102;
     const auto glassAt = [this] (int gy, int gh, int pg, std::function<void (juce::Graphics&, juce::Rectangle<float>)> pad)
     {
         const juce::Rectangle<int> gr (GX, gy, GW, gh);
