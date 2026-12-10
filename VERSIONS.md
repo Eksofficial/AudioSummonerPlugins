@@ -29,12 +29,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.3.0 | Castbound | 1.16.10 |
 | Matterize | 1.10.1 | Leviathan | 1.14.0 |
 | Warband | 1.12.1 | Loot | 2.5.3 |
-| Beastiary | 1.19.0 | Lich | 3.2.0 |
+| Beastiary | 1.20.0 | Lich | 3.2.0 |
 | Siegecraft | 2.8.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.9.3 |
-| Hearth | 1.5.1 | Mimic | 1.12.3 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.12.3 |
+| Incant | 1.3.1 | Gnomicide | 1.11.0 |
+| Hearth | 1.5.1 | Mimic | 1.14.0 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.14.0 |
 |  |  | ItsComing | 1.4.1 |
 |  |  | GoblinGate | 1.9.3 |
 |  |  | Bramble | 1.6.3 |
@@ -111,6 +111,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Release fixes (2026-12-10): Beastiary 1.20.0, Mimic 1.14.0, Gnomicide 1.11.0, Bonecrawl 1.14.0
+- **Beastiary 1.20.0**: no more clicks going into or out of Brood. The overhead filter's memory was cleared every 256 samples while the height glided; now only its coefficients change. Largest jump between samples, into Brood: 0.155 before, 0.0054 now (0.0003 when nothing changes). Out of Brood: 0.056 before, 0.010 now.
+- **Mimic 1.14.0**: 64 bells instead of 24. A rarity-4 reveal needed 3 more bells than there were and a rarity-5 reveal 20 more; each extra one cut the first fanfare note and restarted it as a coin. If none is free now, the quietest bell is taken.
+- **Gnomicide 1.11.0**: 48 voices instead of 24. Gnome Stampede cut 60 syllables in 10 s, some at full level; Angry Mob cut 3 and Distant Village 10. None is cut in any preset now. The scream stays at 20 voices. Stampede's CPU went from 4.5 % to 3.9 % in this run, so there is no measurable cost.
+- **Bonecrawl 1.14.0**: the swing, hurt, whirl and potion noise bursts fade over their last 10 ms instead of stopping at about -12 dB.
+- All numbers come from synthetic input; Beastiary's test suites pass.
 
 ### Release fixes (2026-12-10): Upmix71 2.3.0, Ouroboros 1.15.0, Grindstone 1.14.0
 - **Upmix71 2.3.0**: on a 5.1 or quad track, and in the headphone preview, the fold down now happens before the linked limiter. Before, the 7.1 signal was limited and folded afterwards, so the sum of the side and rear channels (and of the centre into the fronts on quad) could go past the ceiling and clip. Stereo-in, 7.1-out behaviour is unchanged. Compiled with JUCE 8.0.6, not measured.

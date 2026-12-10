@@ -143,7 +143,7 @@ namespace bcr
                 {
                     const double k = std::min (1.0, t / v.len);
                     if ((v.n & 31) == 0) v.bp.bandpass (sr, v.f + (v.f2 - v.f) * k, v.q);
-                    const double e = t < v.att ? t / v.att : std::exp (-(t - v.att) / v.decay);
+                    const double e = (t < v.att ? t / v.att : std::exp (-(t - v.att) / v.decay)) * std::min (1.0, (v.len - t) / 0.01);   // fades over its last 10 ms
                     y = v.bp.process (rng.bip()) * e * v.amp;
                     if (t > v.len) v.on = false;
                 }

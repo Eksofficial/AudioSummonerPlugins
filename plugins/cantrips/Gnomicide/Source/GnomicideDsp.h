@@ -33,7 +33,7 @@ namespace gnm
     class Dsp
     {
     public:
-        static constexpr int NV = 24, NR = 20, NN = 6, NSPK = 8;
+        static constexpr int NV = 48, NR = 20, NN = 6, NSPK = 8;
 
         struct View
         {
@@ -493,7 +493,7 @@ namespace gnm
 
         void scream()
         {
-            const int n = std::min (NV - 4, 3 + (int) (horde * 0.12 * screamAmt));
+            const int n = std::min (20, 3 + (int) (horde * 0.12 * screamAmt));
             for (int k = 0; k < n; ++k) say (rng.below (horde), kShriek, rng.range (0.1, 0.22), 1.1 * screamAmt, rng.range (1.05, 1.3), -1, 1.4);
             quietT = rng.range (0.7, 1.4);
             if (rng.chance (0.5)) owT = quietT + rng.range (0.1, 0.4);

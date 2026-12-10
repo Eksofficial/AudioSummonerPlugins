@@ -17,7 +17,7 @@ namespace mmc
     class Dsp
     {
     public:
-        static constexpr int NB = 24;
+        static constexpr int NB = 64;
 
         struct View
         {
@@ -200,8 +200,17 @@ namespace mmc
 
         void bell (double f, double decay, double amp, double pan, double delayS)
         {
-            Bell* b = &bells[0];
+            Bell* b = nullptr;
             for (auto& q : bells) if (! q.on) { b = &q; break; }
+            if (b == nullptr)   // none free: take the quietest one that is already sounding
+            {
+                double best = 1.0e30;
+                for (auto& q : bells)
+                {
+                    const double lv = q.wait > 0 ? 1.0e20 : q.amp * std::exp (-q.n / (q.decay * sr));
+                    if (lv < best) { best = lv; b = &q; }
+                }
+            }
             b->on = true; b->n = 0; b->wait = (int) (delayS * sr);
             b->f = f; b->decay = decay; b->amp = amp; b->ph = b->ph2 = b->ph3 = 0.0;
             spatial.placePan (b->pan, pan * 1.2, 0.1, pan);

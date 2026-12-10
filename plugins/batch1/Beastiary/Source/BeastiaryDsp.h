@@ -458,8 +458,9 @@ namespace bst
         {
             ovA[0].peaking (sr, 8000.0, 1.0, 5.0 * elevNow);
             ovB[0].peaking (sr, 1000.0, 0.8, -2.5 * elevNow);
-            for (auto& b : ovA) { b = ovA[0]; b.reset(); }
-            for (auto& b : ovB) { b = ovB[0]; b.reset(); }
+            // new coefficients only: clearing the filters' memory on every update clicked
+            for (auto& b : ovA) { const double z1 = b.z1, z2 = b.z2; b = ovA[0]; b.z1 = z1; b.z2 = z2; }
+            for (auto& b : ovB) { const double z1 = b.z1, z2 = b.z2; b = ovB[0]; b.z1 = z1; b.z2 = z2; }
         }
 
         // Where a creature wants to be for the current formation.
