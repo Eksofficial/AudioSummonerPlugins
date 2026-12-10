@@ -111,7 +111,7 @@ namespace sk::band
     {
         auto f = lk.font;
         g.setColour (lk.text); g.setFont (f (11.0f, true));
-        g.drawText (">> THE GAME SENDS . " + name.toUpperCase(), r.reduced (12.0f, 6.0f).withHeight (16.0f), juce::Justification::centredLeft);
+        g.drawText ((sk::slate::brand ? juce::String ("THE GAME SENDS . ") : juce::String (">> THE GAME SENDS . ")) + name.toUpperCase(), r.reduced (12.0f, 6.0f).withHeight (16.0f), juce::Justification::centredLeft);
         g.setColour (lk.dim); g.setFont (f (8.5f, true));
         g.drawText ("LAST 8 S", r.reduced (12.0f, 8.0f).withHeight (14.0f), juce::Justification::centredRight);
         // the number
