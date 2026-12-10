@@ -164,9 +164,15 @@
    ]
   },
   {
-   "title": "Presets and version 1.10.0",
+   "title": "New in 1.11.0",
+   "bullets": [
+    "48 voices instead of 24. No preset cuts a syllable now."
+   ]
+  },
+  {
+   "title": "Presets and version 1.11.0",
    "paras": [
-    "**12 presets** ship with Gnomicide 1.10.0."
+    "**12 presets** ship with Gnomicide 1.11.0."
    ],
    "bullets": [
     "Garden Party",
@@ -186,7 +192,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Gnomicide is free: no key is needed. Version 1.10.0."
+    "Gnomicide is free: no key is needed. Version 1.11.0."
    ]
   }
  ],

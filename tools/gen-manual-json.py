@@ -157,6 +157,31 @@ NEWS = {  # what changed since the manual was written, in the player's words (fr
  'BellOfSilence': [],
 }
 
+NEWS_MORE = {  # the 2026-12-09 and 12-10 rounds
+ 'Anvil': ["Each band has its own **S** and **M** keys and a saturator picker, with two new saturators: **Clip** and **Fuzz**. The Drives are vertical faders, and there are 14 new presets. Level controls glide, so automating them makes no zipper noise."],
+ 'Chantry': ["Stronger: the Mix, the depth of the lines and the Crowd are all more pronounced. The EXTRAS page gets Freeze Mode, Freeze In / Out, Duck Release and the Ceiling. A line that comes back on starts silent instead of replaying old sound."],
+ 'Nimbus': ["Changing **Quality** keeps what is recorded. Five more Quality modes (Stereo 2 s, 4 s and 8 s, and two crushed ones), 14 new presets, and Freeze is off in every preset."],
+ 'Prism': ["A place table's angles now sound as drawn, and the **Magic Trail** goes into the delay lines. Echoes no longer go dull when Time falls between samples, and a line you switch off fades out and rings out."],
+ 'Reckoner': ["**AUTO LEVELS** on the Gale page listens for up to 15 seconds and sets **Calm At** and **Gale At**. Multiband has a 1 / 3 / 4 band switch and a SOLO key for each band, and 12 new game presets."],
+ 'Vane': ["GAME page: **LOOP** makes the fly-by run again and again. The FLY-BY key is gone (FIRE and AUTO turn it on). The window is a little taller so the footer clears the knobs."],
+ 'Temper': ["Every stream now starts centred in front. **Material** is about twice as strong and level-matched, so the material presets stay within about 3 dB of their old loudness."],
+ 'Fray': ["SPLIT and MORE are small knobs in the DAMAGE panel, and there are 14 new presets."],
+ 'Vault': ["The four shimmer voices are faders on MAIN, and a voice at 0 is silent. The shimmer is also heard directly. A new **Algorithm** switch: Hall, Plate or Chamber."],
+ 'Warden': ["An **AUTO** key for the gate and another for the de-esser: play the sound, click, and it sets the threshold from what it hears."],
+ 'Lich': ["**BEAST**: up to four of your own animal recordings play under the voice, following its loudness, pitch and shape. **RENDER**: record a phrase and get four takes to drag out. **Mouth** makes the creature's first two resonances follow your vowels."],
+ 'Liturgy': ["Servo and Vox-caster are removed, and a limiter keeps the glitches in check."],
+ 'Vessel': ["The tank's EQ bands now stay accurate up to 20 kHz. Sizzle and Clip run oversampled, so they alias far less. The analysis listens to both channels, so sound that is only in the sides moves the water."],
+ 'Siegecraft': ["128 voices instead of 80. When every voice is busy the quietest one fades out, instead of the oldest being cut off. Your sounds are read with a better filter, so re-pitched sounds are cleaner."],
+ 'Upmix71': ["On a 5.1 or quad track, and in the headphone preview, the fold down now happens before the limiter, so the sum can no longer clip past the ceiling."],
+ 'Ouroboros': ["No more clicks at Play, Stop or when a new loop is built."],
+ 'Grindstone': ["A grain no longer starts so close to the end of the sound that it reads off the edge."],
+ 'Beastiary': ["No more clicks going into or out of Brood."],
+ 'Mimic': ["64 bells instead of 24, so a rare reveal no longer cuts its first fanfare note."],
+ 'Gnomicide': ["48 voices instead of 24. No preset cuts a syllable now."],
+ 'Bonecrawl': ["The swing, hurt, whirl and potion noise bursts fade out instead of stopping dead."],
+}
+for _k, _v in NEWS_MORE.items(): NEWS[_k] = NEWS.get(_k, []) + _v
+
 def build(name, new, skip_table=False):
     d = find_dir(name)
     ver = open(f'{d}/VERSION').read().strip()

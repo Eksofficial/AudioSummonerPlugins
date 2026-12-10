@@ -3,7 +3,7 @@
  "tagline": "A spectral splitter: it pulls a sound apart into streams (transient and body, low and high, loud and quiet, harmonic and noise) that you balance, pan, solo and export",
  "stats": [
   [
-   "43",
+   "50",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "2.13.0",
+   "2.21.0",
    "current version"
   ],
   [
@@ -180,7 +180,7 @@
      [
       "Stream 4 Goes To",
       "Main Mix / Out 3-4 / Out 5-6 / Out 7-8",
-      "How far from the middle of the room the streams sit. 0 spreads each over every speaker."
+      "How far from the middle of the room the streams sit. 0 spreads each over every speaker. It also sets the level: 100 is the plain level, nearer is louder by the inverse-distance law (up to 9 dB at the middle)."
      ],
      [
       "Stream 1 Angle",
@@ -190,7 +190,7 @@
      [
       "Stream 2 Angle",
       "-180–180 deg",
-      "Orbit turns all the streams round the room, each keeping its place relative to the others."
+      "Orbit turns all the streams round the room, each keeping its place relative to the others. On a stereo track it swings each stream's Pan from its own place (Pan 0 sweeps left to right and back)."
      ],
      [
       "Stream 3 Angle",
@@ -203,7 +203,7 @@
       "How often the sound is analysed: 87.5 % is smoother (the default); 75 % uses a third less processing and is a little less smooth."
      ],
      [
-      "Distance",
+      "Radius",
       "0–100 %",
       "How fast a bin's share of a stream may change from frame to frame. Longer makes muting and soloing smoother and a little slower to follow the sound; shorter follows it closely."
      ],
@@ -261,6 +261,11 @@
       "Intensity",
       "0–100 %",
       "How wide the fade-in of each stream is."
+     ],
+     [
+      "Stream 1 Comes In At",
+      "0–100 %",
+      "Makes the Intensity follow the loudness of the input: at 0 it stays where the Intensity dial is; at 100 the dial is the most it reaches, and a quiet input plays only the streams that come in early while a loud one plays them all. It follows quickly up and a little slower down."
      ]
     ]
    }
@@ -275,9 +280,15 @@
    "note": "Settings are saved with your project."
   },
   {
-   "title": "Presets and version 2.13.0",
+   "title": "New in 2.21.0",
+   "bullets": [
+    "Every stream now starts centred in front. **Material** is about twice as strong and level-matched, so the material presets stay within about 3 dB of their old loudness."
+   ]
+  },
+  {
+   "title": "Presets and version 2.21.0",
    "paras": [
-    "**43 presets** ship with Temper 2.13.0."
+    "**50 presets** ship with Temper 2.21.0."
    ],
    "bullets": [
     "Temper",
@@ -325,7 +336,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Temper is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.13.0."
+    "Temper is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.21.0."
    ]
   }
  ],

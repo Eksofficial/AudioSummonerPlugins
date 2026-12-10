@@ -367,6 +367,36 @@
       "Organic",
       "0–100 %",
       "How alive the creature is. Every re-spoken pulse gets the small unevenness a real throat has (a fraction of a percent in its timing, a few percent in its level), the pitch wanders a little, and the sub is made mostly of your own voice dropped an octave instead of a clean sine. 0 is the old, steadier sound; 100 is rough and living."
+     ],
+     [
+      "Beast",
+      "0–100 %",
+      "Your own animal recordings under the voice (load up to four on the BEAST stage: pigs, lions, seals, walrus, your own snarls). They play only while you speak, as loud as you are, bend with your pitch and take on the shape of your words."
+     ],
+     [
+      "Beast Sound",
+      "Sound 1 / Sound 2 / Sound 3 / Sound 4 / Cycle",
+      "Which loaded recording the Beast plays. Cycle takes the next one at every new phrase."
+     ],
+     [
+      "Beast Follow",
+      "0–100 %",
+      "How far the Beast bends with the rises and falls of your pitch (0: it keeps its own pitch)."
+     ],
+     [
+      "Beast Shape",
+      "0–100 %",
+      "How much the Beast takes on the shape of your words (0: the raw animal, following only your loudness; 100: it says your vowels)."
+     ],
+     [
+      "Beast Pitch",
+      "-24–12 st",
+      "Moves the Beast's recordings up or down."
+     ],
+     [
+      "Mouth",
+      "0–100 %",
+      "The creature's resonances move with your vowels (ah, ee, oo), the way a real mouth moves, instead of staying fixed. 0 is the old, fixed tone."
      ]
     ]
    }
@@ -383,9 +413,15 @@
    ]
   },
   {
-   "title": "Presets and version 2.0.0",
+   "title": "New in 3.2.0",
+   "bullets": [
+    "**BEAST**: up to four of your own animal recordings play under the voice, following its loudness, pitch and shape. **RENDER**: record a phrase and get four takes to drag out. **Mouth** makes the creature's first two resonances follow your vowels."
+   ]
+  },
+  {
+   "title": "Presets and version 3.2.0",
    "paras": [
-    "**1 presets** ship with Lich 2.0.0."
+    "**1 presets** ship with Lich 3.2.0."
    ],
    "bullets": [
     "Init"
@@ -394,7 +430,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Lich is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.0.0."
+    "Lich is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 3.2.0."
    ]
   }
  ],

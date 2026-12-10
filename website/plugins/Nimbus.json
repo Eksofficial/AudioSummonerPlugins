@@ -3,7 +3,7 @@
  "tagline": "A real-time granular processor with a built-in reverb, after Clouds and Beads. The last seconds of your sound are kept in a buffer (or frozen) and played back as a cloud of small grains: Position, Size, Pitch, Density and Texture, with Scatter, Pitch Jitter, Reverse and a pitch Quantize. Four modes: Granular, Stretch (time stretch and pitch shift apart), Looping Delay and Spectral (a phase vocoder). Feedback, Freeze, a Trigger, four buffer qualities down to lo-fi, and a lush reverb with its own time, damping, size, pre-delay and shimmer.",
  "stats": [
   [
-   "46",
+   "65",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.5.0",
+   "1.15.0",
    "current version"
   ],
   [
@@ -127,8 +127,8 @@
      ],
      [
       "Quality",
-      "Stereo 1 s / Mono 2 s / Lo-Fi Stereo 4 s / Lo-Fi Mono 8 s",
-      "The buffer's memory and quality: stereo for 1 second, mono for 2 seconds, then two lo-fi settings that store 8 bits at a lower rate (a grainy, aliased sound) for 4 seconds in stereo and 8 seconds in mono."
+      "Stereo 1 s / Mono 2 s / Lo-Fi Stereo 4 s / Lo-Fi Mono 8 s / Stereo 2 s / Stereo 4 s / Stereo 8 s / Crushed Stereo 4 s / Crushed Mono 8 s",
+      "The buffer's memory and quality: clean stereo for 1, 2, 4 or 8 seconds, clean mono for 2, lo-fi (8 bits at half the rate, grainy and aliased) for 4 s stereo or 8 s mono, and crushed (5 bits at a quarter of the rate, broken and buzzy) for 4 s stereo or 8 s mono. Changing it keeps what is recorded (as much of it as the new length holds)."
      ],
      [
       "Reverb",
@@ -181,7 +181,7 @@
       "How fast the cloud orbits or sweeps."
      ],
      [
-      "Distance",
+      "Radius",
       "0–100 %",
       "How far from the middle of the room the grains sit. 0 spreads them over every speaker; 100 puts each on the ring of speakers."
      ],
@@ -402,15 +402,16 @@
    "note": "Version 1.2.0."
   },
   {
-   "title": "New in 1.5.0",
+   "title": "New in 1.15.0",
    "bullets": [
-    "**Tempo sync** for the Looping Delay and the cloud size, **Freeze On** (Now, Beat or Bar), a surround fold, and a GAME page with **Stability**, **Charge** and **Discharge**."
+    "**Tempo sync** for the Looping Delay and the cloud size, **Freeze On** (Now, Beat or Bar), a surround fold, and a GAME page with **Stability**, **Charge** and **Discharge**.",
+    "Changing **Quality** keeps what is recorded. Five more Quality modes (Stereo 2 s, 4 s and 8 s, and two crushed ones), 14 new presets, and Freeze is off in every preset."
    ]
   },
   {
-   "title": "Presets and version 1.5.0",
+   "title": "Presets and version 1.15.0",
    "paras": [
-    "**46 presets** ship with Nimbus 1.5.0."
+    "**65 presets** ship with Nimbus 1.15.0."
    ],
    "bullets": [
     "Init Cloud",
@@ -458,7 +459,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Nimbus is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.5.0."
+    "Nimbus is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.15.0."
    ]
   }
  ],

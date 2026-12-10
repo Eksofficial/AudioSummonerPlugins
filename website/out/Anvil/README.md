@@ -2,7 +2,7 @@
 
 *A multiband transient shaper with a saturator in every band. Four bands split by Linkwitz-Riley crossovers; each band has an Attack and a Sustain dial that find the hit without a threshold, a Drive with four saturators (Tape, Tube, Diode, Fold) and a Level. Hit Sat makes the saturation bite on the hit or on the tail; stereo Linked, Dual or Mid / Side; 5.1 and 7.1.*
 
-**36** presets · **28** controls · **1.2.0** current version · **Key** one-time, works offline
+**53** presets · **28** controls · **1.11.0** current version · **Key** one-time, works offline
 
 ## What it is
 

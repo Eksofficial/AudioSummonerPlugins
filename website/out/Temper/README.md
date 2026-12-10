@@ -2,7 +2,7 @@
 
 *A spectral splitter: it pulls a sound apart into streams (transient and body, low and high, loud and quiet, harmonic and noise) that you balance, pan, solo and export*
 
-**43** presets · **22** controls · **2.13.0** current version · **Key** one-time, works offline
+**50** presets · **22** controls · **2.21.0** current version · **Key** one-time, works offline
 
 ## What it is
 

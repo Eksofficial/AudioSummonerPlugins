@@ -3,7 +3,7 @@
  "tagline": "A reverb whose room is a number you can change",
  "stats": [
   [
-   "32",
+   "53",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.1.1",
+   "1.9.0",
    "current version"
   ],
   [
@@ -125,7 +125,7 @@
      [
       "Shimmer",
       "0–100 %",
-      "Feeds a pitch-shifted copy of the tail back into the reverb, so it climbs (or falls) in pitch as it fades. Choose the interval on page 2."
+      "The overall level of the Shimmer: pitch-shifted copies of the tail, heard directly and fed back into the reverb so it climbs (or falls) in pitch as it fades. The four voice faders beside it (octave up, fifth up, octave down, fifth down) set the mix of each; a voice at 0 is silent."
      ],
      [
       "Bloom",
@@ -140,7 +140,7 @@
      [
       "Duck",
       "0–100 %",
-      "Turns the reverb down while the dry sound is playing, so the tail blooms in the gaps."
+      "The ducker: turns the reverb down while the dry sound is playing, so the tail blooms in the gaps. This is how far it ducks; Duck Attack and Duck Release on page 2 set how fast."
      ],
      [
       "Mod Rate",
@@ -156,16 +156,6 @@
       "High Cut",
       "1000–20000 Hz",
       "Takes the highs out of the reverb only."
-     ],
-     [
-      "Cut Length",
-      "0–2000 ms",
-      "A gated reverb: the tail is cut this many milliseconds after the sound stops. 0 turns it off."
-     ],
-     [
-      "Shimmer Pitch",
-      "Octave Up / Fifth Up / Octave Down",
-      "The interval of the Shimmer: an octave or a fifth up, or an octave down."
      ],
      [
       "Wet Only",
@@ -236,20 +226,76 @@
       "B Place",
       "0–100 %",
       "Room B: the distance (a far room)."
+     ],
+     [
+      "Octave Up Mix",
+      "0–100 %",
+      "Shimmer voice: the tail an octave higher (+12 semitones), at its own level (0 is silent). All four voices play together; the Shimmer dial is their overall level, and together they are kept from adding up to a runaway."
+     ],
+     [
+      "Fifth Up Mix",
+      "0–100 %",
+      "Shimmer voice: the tail a fifth higher (+7 semitones), at its own level."
+     ],
+     [
+      "Octave Down Mix",
+      "0–100 %",
+      "Shimmer voice: the tail an octave lower (-12 semitones), at its own level."
+     ],
+     [
+      "Fifth Down Mix",
+      "0–100 %",
+      "Shimmer voice: the tail a fifth lower (-7 semitones), at its own level."
+     ],
+     [
+      "Duck Attack",
+      "0.5–300 ms",
+      "How fast the ducker turns the reverb down when the dry sound starts."
+     ],
+     [
+      "Duck Release",
+      "10–3000 ms",
+      "How fast the reverb comes back after the dry sound stops (long: a slow pump)."
+     ],
+     [
+      "Occlusion",
+      "0–100 %",
+      "A wall between the source and the speakers on one side, as in Vane: how much it blocks. The speakers behind the wall go dull and quieter, the reverb with them. A game can drive this one value as a door shuts or a wall comes between."
+     ],
+     [
+      "Wall Side",
+      "-180–180 deg",
+      "Which side the wall is on, as an angle from the front (0 front, 90 right, 180 behind, -90 left). The speakers round this angle are the ones it covers."
+     ],
+     [
+      "Wall Width",
+      "30–360 deg",
+      "How much of the room the wall covers, in degrees round the listener (360: every speaker, a closed door)."
+     ],
+     [
+      "Leak",
+      "0–100 %",
+      "How much of the sound still gets through the wall unmuffled (a thin wall, a crack under the door)."
+     ],
+     [
+      "Algorithm",
+      "Hall / Plate / Chamber",
+      ""
      ]
     ]
    }
   },
   {
-   "title": "New in 1.1.1",
+   "title": "New in 1.9.0",
    "bullets": [
-    "A **GAME page**: **Scene A / B**. The main dials are room A, the B dials are room B, and **Morph** walks from one to the other over the Travel Time (a game drives one value). **Door Muffle** darkens the tail while the morph is part-way."
+    "A **GAME page**: **Scene A / B**. The main dials are room A, the B dials are room B, and **Morph** walks from one to the other over the Travel Time (a game drives one value). **Door Muffle** darkens the tail while the morph is part-way.",
+    "The four shimmer voices are faders on MAIN, and a voice at 0 is silent. The shimmer is also heard directly. A new **Algorithm** switch: Hall, Plate or Chamber."
    ]
   },
   {
-   "title": "Presets and version 1.1.1",
+   "title": "Presets and version 1.9.0",
    "paras": [
-    "**32 presets** ship with Vault 1.1.1."
+    "**53 presets** ship with Vault 1.9.0."
    ],
    "bullets": [
     "Init",
@@ -267,7 +313,7 @@
     "Fifth Shimmer",
     "Bloom Swell",
     "Gated Burst",
-    "Frozen Pad",
+    "Freeze-Ready Pad",
     "Ducked Wash",
     "Distant Hall",
     "Underwater",
@@ -283,13 +329,21 @@
     "Cathedral to Street",
     "Closet Door",
     "Into the Sewer",
-    "Hall to Hallway"
+    "Hall to Hallway",
+    "Send Hall (Wet Only)",
+    "Another Room (Seed 37)",
+    "Surround Rumble Hall",
+    "Choir of Fifths",
+    "Octave Cloud",
+    "Sinking Fifths",
+    "Pumping Shimmer",
+    "Vocal Plate"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Vault is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.1.1."
+    "Vault is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.9.0."
    ]
   }
  ],
