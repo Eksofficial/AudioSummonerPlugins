@@ -7,10 +7,11 @@
 #include <memory>
 #include <set>
 
-// Thud's window. MAIN is four columns in the order of the signal, each with its graph on top: 1 LISTEN (the detector scope, Sensitivity and AUTO SENS,
-// Listen, Retrigger, Look-ahead, Pre-roll, the detector band), 2 THE THUMP (the next thump, Shape, Velocity, Pitch, Drop, Attack, Length, Weight, Hard Hits,
-// the Shape / Weight / Tuning / Colour popovers, FIRE and FIRE HARD), 3 BLEND (thump against the sound, Make Room, Level, Mix, LFE Send, Route, Phase Align),
-// 4 OUT (levels, Ceiling, Output, Wet Only), and a status line. Page 3 (GAME): the Weight graphs, the hit pad, the combo trace and the 7.1 meters.
+// Thud's window (1.7.0: no popovers). MAIN: a mode bar (IMPACT / WHOOSH / WHOOSH + IMPACT, FIRE, FIRE HARD, WHOOSH TEST), then the flow in four columns:
+// 1 TRIGGER (the detector scope with draggable threshold, Gate and Whoosh Floor / Top lines; AUTO SENS, Listen, Sensitivity, Gate, Retrigger, the detector band,
+// Look-ahead, Whoosh Floor / Top, Pre-roll), 2 + 3 under one wide preview of the next thump: TONE (Shape, Pitch with its note, Snap, Fine, Root, Scale) and
+// MOVEMENT (Punch, Drop, Attack, Length, Weight, Hard Hits), 4 BLEND (levels, Level, Make Room, Mix, Output, Ceiling, Velocity, Wet Only), and a status line.
+// SOUND (page 2): the Weight graphs and the preview, the shapes' dials, Colour, Route and a hit pad. GAME (page 3): the game band, Weight, pad, combo, 7.1 meters.
 // a transparent layer over a graph: the mouse (a Touch) plus what the pointer is over, and the screen to repaint
 struct Grab : sk::game::Touch
 {
@@ -55,6 +56,8 @@ private:
     PGeom pgeom (juce::Rectangle<float> r, bool big) const;
     juce::Rectangle<float> weightCol (juce::Rectangle<float> r, int k) const;
     juce::Rectangle<float> scopeArea (juce::Rectangle<float> r) const;
+    bool scopeLine (juce::Rectangle<float> a, int h, float& y) const;
+    void drawNote (juce::Graphics& g, juce::Rectangle<float> r);
     juce::Rectangle<float> comboArea (juce::Rectangle<float> r) const;
     float weightVal (int k, float w) const;
     int hitTest (int kind, juce::Point<float> p, juce::Rectangle<float> r, juce::MouseCursor::StandardCursorType& cur) const;
@@ -70,7 +73,7 @@ private:
     std::set<int> openG;
     float spanLock = 0.0f;
 
-    struct Sample { float fast, slow, thr; bool hit; float thump; };
+    struct Sample { float fast, slow, thr; bool hit; float thump, swell; };
     struct Ring { float t0, strength; };
 
     ThudProcessor& typed;

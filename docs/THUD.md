@@ -1,4 +1,11 @@
-# Thud (1.0.0, built offline; not heard)
+# Thud (1.7.0: a bass impact and whoosh designer)
+
+**1.7.0 (2026-12-10)** changed what is below in these ways: Level is relative to the hit's own peak (0 dB = as loud as the hit; Velocity is the exponent:
+Soft 0.6, Linear 1, Hard 1.6, Fixed 0); Punch (a +24 st x Punch pitch kick, 11 ms, with the Low-End Lock following it up); Gate, Whoosh Floor and Whoosh Top
+are parameters; Make Room is scaled by Mix; the modes are Impact / Whoosh / Whoosh + Impact; the window has no popovers (MAIN: mode bar, TRIGGER > TONE >
+MOVEMENT > BLEND; SOUND: shape dials, Colour, route, Weight graphs; GAME). See VERSIONS.md "Thud 1.7.0".
+
+## The 1.0.0 plan
 
 Console II, group `console2`, paid 25 USD, in bundle `console2` (207). Same kit, slate skin, three pages (MAIN, EXTRAS, GAME), 7.1 support and 30 to 40
 presets as the other consoles. This file is the plan so it can be built later; nothing here is written or heard.

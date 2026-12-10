@@ -97,7 +97,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.5.1 |
 | | | Fray | 1.9.1 |
 | | | Vault | 1.9.1 |
-| | | Thud | 1.6.1 |
+| | | Thud | 1.7.0 |
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Sanctum | 0.1.0 |
@@ -112,6 +112,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Thud 1.7.0 (2026-12-10): a bass impact and whoosh designer
+- **The thump follows the hit.** Level is now the thump's peak against the hit's own peak (read over the hit's first 15 ms): at 0 dB, the default, a thump as loud as the hit. Before, the level was fixed, so quiet hits got too much and loud ones too little (on a synthetic hit, the lows went up +7.4 dB at -20 dBFS and +0.2 dB at -3 dBFS; now +5.0 and +4.3 dB). Velocity sets how closely it follows (Soft, Linear, Hard, Fixed).
+- **Punch** (new): the thump starts up to two octaves higher and falls into its note in about 10 ms, a little louder at the start: the beater of a kick, the crack of a blow.
+- **Make Room** defaults to 3 dB (was 6) and is scaled by Mix: Mix 0 no longer turns the sound's lows down. **FIRE** is back to its 1.0 strength (a -6 dB hit).
+- **Gate** (new): the quietest hit that triggers (was fixed at about -50 dB). **Whoosh Floor and Top** (new): where the whoosh starts to rise and where it is full (were fixed at -54 and -6 dB).
+- **Modes renamed and on the window**: Impact, Whoosh, Whoosh + Impact, in a bar across the top with FIRE, FIRE HARD and WHOOSH TEST.
+- **A new window with no popovers.** MAIN is the flow: 1 TRIGGER (the scope with draggable threshold, Gate and Whoosh Floor / Top lines; AUTO SENS, Listen, the detector band, Look-ahead, Pre-roll; the controls a mode does not use are dimmed), 2 TONE (Shape, Pitch with its note name, Snap, Fine, Key, Scale), 3 MOVEMENT (Punch, Drop, Attack, Length, Weight, Hard Hits) under one wide preview, 4 BLEND (levels, Level, Make Room, Mix, Output, Ceiling, Velocity, Wet Only). Page 2, SOUND: the Weight graphs, the shapes' own dials, Colour, the route and a pad to fire.
+- **Presets re-tuned by kind**: Sensitivity and Retrigger per kind (explosions 38 to 40 % and 350 to 400 ms, gunshots 62 to 65 % and 40 to 80 ms, footsteps 48 to 50 % and 130 to 150 ms, kicks 55 to 60 % and 90 to 120 ms), Punch on the hits, Level on the new scale, Make Room lower. 9 new: five whooshes, Whoosh Into Impact, Spell Cast Whoosh + Hit, Creature Stomp, Creature Roar Weight, Voice: Giant Weight (69 in all).
+- Sessions saved before 1.7.0 load, but sound different: the level now follows the hit, Make Room's default is lower.
+- Tested offline on synthetic hits and whooshes (t_thd 53 checks, all passing; every preset at three levels: no NaN, CPU under 2.5 % of a core); the window compiled and was drawn on Linux in both skins (no layout faults). The level numbers come from a synthetic hit and cannot show how it lands on real material.
 
 ### Release fixes (2026-12-10): Upmix71 2.4.0
 - **Canopy mode keeps a 5.1 input's centre and LFE.** They were dropped, so a dialogue centre disappeared and Canopy built a new centre from L/R. Now they go to C and LFE through Input Centre and Input LFE, as in Upmix mode.

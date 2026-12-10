@@ -8,7 +8,7 @@
 
 namespace thd
 {
-    inline const char* const kModeNames[3]  = { "Hit", "Swell", "Swell + Hit" };
+    inline const char* const kModeNames[3]  = { "Impact", "Whoosh", "Whoosh + Impact" };
     inline const char* const kShapeNames[5] = { "Sine", "Triangle", "Soft Square", "Pulse", "Super Saw" };
     inline const char* const kVelNames[4]   = { "Soft", "Linear", "Hard", "Fixed" };
     inline const char* const kRouteNames[4] = { "Front", "Centre", "All Round", "LFE Only" };
@@ -24,6 +24,7 @@ namespace thd
         pDistance, pSwell,                                                                                                          // page 3
         pHardHit, pWetOnly,                                                                                                          // 1.1.0
         pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
+        pPunch, pGate, pSwFloor, pSwTop,                                                                                             // 1.7.0
         kNumParams
     };
 
@@ -39,8 +40,8 @@ namespace thd
         sk::choice ("shape",    "Shape",        kShapeNames, 0),
         sk::cont   ("weight",   "Weight",       0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::choice ("velocity", "Velocity",     kVelNames, 1),
-        sk::cont   ("level",    "Level",        -24.0f, 6.0f, 0.1f, -6.0f, 1, "dB"),
-        sk::cont   ("room",     "Make Room",    0.0f, 18.0f, 0.5f, 6.0f, 1, "dB"),
+        sk::cont   ("level",    "Level",        -24.0f, 6.0f, 0.1f, 0.0f, 1, "dB"),
+        sk::cont   ("room",     "Make Room",    0.0f, 18.0f, 0.5f, 3.0f, 1, "dB"),
         sk::cont   ("mix",      "Mix",          0.0f, 100.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont   ("output",   "Output",       -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB"),
         sk::cont   ("ceiling",  "Ceiling",      -12.0f, 0.0f, 0.1f, -1.0f, 1, "dB"),
@@ -72,6 +73,10 @@ namespace thd
         sk::cont   ("hardhit",  "Hard Hits",    0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
         sk::toggle ("wetonly",  "Wet Only",     false),
         sk::cont   ("gdist", "Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("punch",    "Punch",        0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::cont   ("gate",     "Gate",         -80.0f, -20.0f, 0.5f, -50.0f, 1, "dB"),
+        sk::cont   ("swfloor",  "Whoosh Floor", -80.0f, -20.0f, 0.5f, -54.0f, 1, "dB"),
+        sk::cont   ("swtop",    "Whoosh Top",   -40.0f, 0.0f, 0.5f, -6.0f, 1, "dB"),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -79,67 +84,77 @@ namespace thd
         static const std::vector<sk::Preset> p =
         {
             { "Init",                { } },
-            { "Footstep Soft",       { { pSens, 60 }, { pPitch, 62 }, { pDrop, 5 }, { pLength, 120 }, { pLevel, -9 }, { pVelocity, 0 }, { pRoom, 4 }, { pSmall, 30 } } },
-            { "Footstep Boot",       { { pSens, 55 }, { pPitch, 52 }, { pDrop, 7 }, { pLength, 170 }, { pLevel, -6 }, { pRoom, 6 }, { pClick, 20 }, { pSmall, 25 } } },
-            { "Footstep Gravel",     { { pSens, 50 }, { pPitch, 66 }, { pDrop, 4 }, { pLength, 90 }, { pLevel, -10 }, { pVelocity, 0 }, { pRoom, 3 }, { pAir, 20 }, { pHuman, 30 } } },
-            { "Door Slam",           { { pSens, 55 }, { pPitch, 45 }, { pDrop, 9 }, { pLength, 380 }, { pLevel, -5 }, { pRoom, 8 }, { pAir, 25 }, { pSmall, 30 } } },
-            { "Door Creak Close",    { { pSens, 45 }, { pPitch, 50 }, { pDrop, 4 }, { pLength, 260 }, { pAttack, 25 }, { pLevel, -8 }, { pRoom, 5 }, { pVelocity, 0 }, { pHpf, 90 }, { pHuman, 35 }, { pSmall, 20 } } },
-            { "Wood Impact",         { { pSens, 55 }, { pPitch, 70 }, { pDrop, 6 }, { pLength, 140 }, { pLevel, -7 }, { pRoom, 5 }, { pClick, 25 } } },
-            { "Stone Impact",        { { pSens, 55 }, { pPitch, 42 }, { pDrop, 8 }, { pLength, 300 }, { pLevel, -5 }, { pRoom, 8 }, { pShape, 1 }, { pAir, 20 } } },
-            { "Metal Clang Weight",  { { pSens, 55 }, { pPitch, 60 }, { pDrop, 5 }, { pLength, 260 }, { pLevel, -8 }, { pRoom, 4 }, { pShape, 2 }, { pSmall, 30 } } },
-            { "Punch Light",         { { pSens, 60 }, { pPitch, 70 }, { pDrop, 8 }, { pLength, 110 }, { pLevel, -6 }, { pRoom, 5 }, { pClick, 30 } } },
-            { "Punch Heavy",         { { pSens, 55 }, { pPitch, 50 }, { pDrop, 12 }, { pLength, 230 }, { pLevel, -3 }, { pRoom, 9 }, { pClick, 25 }, { pSmall, 30 } } },
-            { "Body Hit",            { { pSens, 55 }, { pPitch, 48 }, { pDrop, 9 }, { pLength, 190 }, { pLevel, -5 }, { pRoom, 7 }, { pAir, 15 }, { pHuman, 25 } } },
-            { "Gunshot Pistol",      { { pSens, 65 }, { pPitch, 58 }, { pDrop, 12 }, { pLength, 180 }, { pLevel, -4 }, { pRoom, 8 }, { pClick, 35 }, { pRetrig, 40 }, { pLfeSend, -3 } } },
-            { "Gunshot Rifle",       { { pSens, 65 }, { pPitch, 48 }, { pDrop, 14 }, { pLength, 320 }, { pLevel, -3 }, { pRoom, 10 }, { pAir, 30 }, { pRetrig, 50 }, { pLfeSend, -3 } } },
-            { "Shotgun",             { { pSens, 65 }, { pPitch, 40 }, { pDrop, 16 }, { pLength, 420 }, { pLevel, -2 }, { pRoom, 11 }, { pAir, 35 }, { pLfeSend, -2 } } },
-            { "Explosion Small",     { { pSens, 55 }, { pPitch, 38 }, { pDrop, 12 }, { pLength, 700 }, { pAttack, 4 }, { pLevel, -4 }, { pRoom, 10 }, { pAir, 40 }, { pShape, 2 }, { pLfeSend, -2 } } },
-            { "Explosion Large",     { { pSens, 50 }, { pPitch, 30 }, { pDrop, 14 }, { pLength, 1000 }, { pAttack, 10 }, { pLevel, -3 }, { pRoom, 12 }, { pAir, 50 }, { pShape, 4 }, { pDetune, 35 }, { pLfeSend, 0 } } },
-            { "UI Click Weighted",   { { pSens, 70 }, { pPitch, 90 }, { pDrop, 4 }, { pLength, 50 }, { pLevel, -10 }, { pVelocity, 3 }, { pRoom, 2 }, { pSmall, 50 } } },
-            { "UI Confirm",          { { pSens, 70 }, { pPitch, 80 }, { pDrop, -3 }, { pAttack, 8 }, { pLength, 90 }, { pLevel, -10 }, { pVelocity, 3 }, { pRoom, 2 }, { pSmall, 50 } } },
-            { "Magic Impact",        { { pSens, 55 }, { pPitch, 55 }, { pDrop, -5 }, { pAttack, 30 }, { pLength, 500 }, { pLevel, -6 }, { pShape, 4 }, { pDetune, 30 }, { pSawSpread, 80 }, { pRoom, 6 } } },
-            { "Sword Hit",           { { pSens, 60 }, { pPitch, 74 }, { pDrop, 6 }, { pLength, 130 }, { pLevel, -8 }, { pRoom, 4 }, { pClick, 30 }, { pHuman, 20 } } },
-            { "Armour Fall",         { { pSens, 50 }, { pPitch, 56 }, { pDrop, 6 }, { pLength, 340 }, { pLevel, -6 }, { pRoom, 7 }, { pShape, 2 }, { pAir, 30 }, { pHuman, 30 } } },
-            { "Kick Reinforce Tight", { { pSens, 60 }, { pPitch, 55 }, { pDrop, 9 }, { pLength, 120 }, { pLevel, -6 }, { pRoom, 8 }, { pVelocity, 2 }, { pHpf, 40 }, { pLpf, 2500 } } },
-            { "Kick Reinforce Deep", { { pSens, 55 }, { pPitch, 42 }, { pDrop, 12 }, { pLength, 260 }, { pLevel, -5 }, { pRoom, 10 }, { pHpf, 40 }, { pLpf, 2500 }, { pLfeSend, -3 } } },
-            { "Snare Body",          { { pSens, 55 }, { pPitch, 95 }, { pDrop, 6 }, { pLength, 100 }, { pLevel, -9 }, { pRoom, 4 }, { pHpf, 120 }, { pLpf, 8000 }, { pShape, 1 } } },
-            { "Tom Floor",           { { pSens, 55 }, { pPitch, 75 }, { pDrop, 7 }, { pLength, 280 }, { pLevel, -7 }, { pRoom, 5 }, { pShape, 1 }, { pHpf, 70 } } },
-            { "Laptop-Safe Thump",   { { pPitch, 70 }, { pDrop, 6 }, { pLength, 150 }, { pLevel, -6 }, { pSmall, 80 }, { pRoom, 5 } } },
-            { "Sub Only LFE",        { { pPitch, 40 }, { pDrop, 10 }, { pLength, 300 }, { pLevel, -4 }, { pRoute, 3 }, { pLfeSend, 0 }, { pRoom, 6 } } },
-            { "Colossal Step",       { { pSens, 50 }, { pWeight, 100 }, { pLength, 500 }, { pAttack, 6 }, { pLevel, -3 }, { pRoom, 10 }, { pShape, 4 }, { pDetune, 30 }, { pAir, 30 }, { pLfeSend, -2 } } },
-            { "Boss Slam",           { { pSens, 50 }, { pWeight, 90 }, { pLength, 700 }, { pAttack, 8 }, { pLevel, -3 }, { pRoom, 12 }, { pShape, 3 }, { pPWidth, 35 }, { pPwmDepth, 20 }, { pPwmRate, 0.6f }, { pAir, 40 }, { pLfeSend, 0 } } },
-            { "Distant Thud",        { { pSens, 50 }, { pPitch, 55 }, { pLength, 240 }, { pLevel, -6 }, { pDistance, 70 }, { pRoom, 6 }, { pAir, 30 }, { pClick, 20 } } },
-            { "Mix Bus Glue",        { { pSens, 45 }, { pPitch, 50 }, { pDrop, 4 }, { pLength, 140 }, { pLevel, -12 }, { pVelocity, 0 }, { pRoom, 3 }, { pMix, 60 }, { pLock, 3 }, { pSmall, 15 } } },
-            { "Tuned Boom in Key",   { { pSens, 55 }, { pPitch, 55 }, { pDrop, 8 }, { pLength, 420 }, { pLevel, -5 }, { pSnap, 100 }, { pRoot, 9 }, { pScale, 2 }, { pRoom, 8 }, { pSmall, 30 } } },
-            { "Whoosh Swell",        { { pMode, 1 }, { pPitch, 52 }, { pDrop, -7 }, { pAttack, 250 }, { pLength, 300 }, { pLevel, -6 }, { pRoom, 5 }, { pPreroll, 80 } } },
-            { "Riser Thump",         { { pMode, 1 }, { pPitch, 48 }, { pDrop, -14 }, { pAttack, 600 }, { pLength, 500 }, { pLevel, -5 }, { pShape, 4 }, { pDetune, 40 }, { pRoom, 6 }, { pPreroll, 120 } } },
-            { "Sword Whoosh + Hit",  { { pMode, 2 }, { pPitch, 62 }, { pDrop, -5 }, { pAttack, 120 }, { pLength, 200 }, { pLevel, -8 }, { pRoom, 5 }, { pClick, 25 }, { pPreroll, 40 } } },
-            { "Fly-by Swell",        { { pMode, 1 }, { pPitch, 58 }, { pDrop, -6 }, { pAttack, 350 }, { pLength, 450 }, { pLevel, -7 }, { pShape, 1 }, { pRoom, 4 }, { pPreroll, 100 } } },
-            { "Super Saw Slam",      { { pSens, 55 }, { pPitch, 46 }, { pDrop, 10 }, { pLength, 380 }, { pLevel, -5 }, { pShape, 4 }, { pDetune, 45 }, { pSawSpread, 80 }, { pRoom, 9 }, { pLfeSend, -3 } } },
-            { "Super Saw Drone Step", { { pSens, 55 }, { pPitch, 38 }, { pDrop, 3 }, { pAttack, 40 }, { pLength, 650 }, { pLevel, -6 }, { pShape, 4 }, { pDetune, 20 }, { pRoom, 8 } } },
-            { "Pulse Thud",          { { pSens, 55 }, { pPitch, 58 }, { pDrop, 7 }, { pLength, 200 }, { pLevel, -6 }, { pShape, 3 }, { pPWidth, 30 }, { pRoom, 6 } } },
-            { "PWM Boss Step",       { { pSens, 50 }, { pPitch, 44 }, { pDrop, 6 }, { pAttack, 20 }, { pLength, 600 }, { pLevel, -5 }, { pShape, 3 }, { pPWidth, 40 }, { pPwmDepth, 35 }, { pPwmRate, 0.8f }, { pRoom, 9 } } },
+            { "Footstep Soft",       { { pSens, 50 }, { pPitch, 62 }, { pDrop, 5 }, { pLength, 120 }, { pLevel, -3 }, { pVelocity, 0 }, { pRoom, 2 }, { pSmall, 30 }, { pRetrig, 150 }, { pPunch, 10 } } },
+            { "Footstep Boot",       { { pSens, 50 }, { pPitch, 52 }, { pDrop, 7 }, { pLength, 170 }, { pLevel, 0 }, { pRoom, 3.5 }, { pClick, 20 }, { pSmall, 25 }, { pRetrig, 150 }, { pPunch, 20 } } },
+            { "Footstep Gravel",     { { pSens, 48 }, { pPitch, 66 }, { pDrop, 4 }, { pLength, 90 }, { pLevel, -4 }, { pVelocity, 0 }, { pRoom, 2 }, { pAir, 20 }, { pHuman, 30 }, { pRetrig, 130 }, { pPunch, 5 } } },
+            { "Door Slam",           { { pSens, 45 }, { pPitch, 45 }, { pDrop, 9 }, { pLength, 380 }, { pLevel, 1 }, { pRoom, 5 }, { pAir, 25 }, { pSmall, 30 }, { pRetrig, 250 }, { pPunch, 30 } } },
+            { "Door Creak Close",    { { pSens, 45 }, { pPitch, 50 }, { pDrop, 4 }, { pLength, 260 }, { pAttack, 25 }, { pLevel, -2 }, { pRoom, 3 }, { pVelocity, 0 }, { pHpf, 90 }, { pHuman, 35 }, { pSmall, 20 }, { pRetrig, 300 } } },
+            { "Wood Impact",         { { pSens, 50 }, { pPitch, 70 }, { pDrop, 6 }, { pLength, 140 }, { pLevel, 1 }, { pRoom, 2 }, { pClick, 25 }, { pRetrig, 150 }, { pPunch, 25 } } },
+            { "Stone Impact",        { { pSens, 48 }, { pPitch, 42 }, { pDrop, 8 }, { pLength, 300 }, { pLevel, 1 }, { pRoom, 5 }, { pShape, 1 }, { pAir, 20 }, { pRetrig, 200 }, { pPunch, 20 } } },
+            { "Metal Clang Weight",  { { pSens, 50 }, { pPitch, 60 }, { pDrop, 5 }, { pLength, 260 }, { pLevel, -2 }, { pRoom, 2.5 }, { pShape, 2 }, { pSmall, 30 }, { pRetrig, 180 }, { pPunch, 15 } } },
+            { "Punch Light",         { { pSens, 58 }, { pPitch, 70 }, { pDrop, 8 }, { pLength, 110 }, { pLevel, 2 }, { pRoom, 2 }, { pClick, 30 }, { pRetrig, 100 }, { pPunch, 40 } } },
+            { "Punch Heavy",         { { pSens, 55 }, { pPitch, 50 }, { pDrop, 12 }, { pLength, 230 }, { pLevel, 3 }, { pRoom, 5.5 }, { pClick, 25 }, { pSmall, 30 }, { pRetrig, 120 }, { pPunch, 50 } } },
+            { "Body Hit",            { { pSens, 55 }, { pPitch, 48 }, { pDrop, 9 }, { pLength, 190 }, { pLevel, 1 }, { pRoom, 4 }, { pAir, 15 }, { pHuman, 25 }, { pRetrig, 140 }, { pPunch, 30 } } },
+            { "Gunshot Pistol",      { { pSens, 65 }, { pPitch, 58 }, { pDrop, 12 }, { pLength, 180 }, { pLevel, 4 }, { pRoom, 5 }, { pClick, 35 }, { pRetrig, 40 }, { pLfeSend, -3 }, { pPunch, 55 } } },
+            { "Gunshot Rifle",       { { pSens, 65 }, { pPitch, 48 }, { pDrop, 14 }, { pLength, 320 }, { pLevel, 3 }, { pRoom, 6 }, { pAir, 30 }, { pRetrig, 50 }, { pLfeSend, -3 }, { pPunch, 60 } } },
+            { "Shotgun",             { { pSens, 62 }, { pPitch, 40 }, { pDrop, 16 }, { pLength, 420 }, { pLevel, 3 }, { pRoom, 6.5 }, { pAir, 35 }, { pLfeSend, -2 }, { pRetrig, 80 }, { pPunch, 50 } } },
+            { "Explosion Small",     { { pSens, 40 }, { pPitch, 38 }, { pDrop, 12 }, { pLength, 700 }, { pAttack, 4 }, { pLevel, 2 }, { pRoom, 6 }, { pAir, 40 }, { pShape, 2 }, { pLfeSend, -2 }, { pRetrig, 350 }, { pPunch, 35 } } },
+            { "Explosion Large",     { { pSens, 38 }, { pPitch, 30 }, { pDrop, 14 }, { pLength, 1000 }, { pAttack, 10 }, { pLevel, 3 }, { pRoom, 7 }, { pAir, 50 }, { pShape, 4 }, { pDetune, 35 }, { pLfeSend, 0 }, { pRetrig, 400 }, { pPunch, 25 } } },
+            { "UI Click Weighted",   { { pSens, 70 }, { pPitch, 90 }, { pDrop, 4 }, { pLength, 50 }, { pLevel, -4 }, { pVelocity, 3 }, { pRoom, 1 }, { pSmall, 50 }, { pRetrig, 40 } } },
+            { "UI Confirm",          { { pSens, 70 }, { pPitch, 80 }, { pDrop, -3 }, { pAttack, 8 }, { pLength, 90 }, { pLevel, -4 }, { pVelocity, 3 }, { pRoom, 1 }, { pSmall, 50 }, { pRetrig, 40 } } },
+            { "Magic Impact",        { { pSens, 45 }, { pPitch, 55 }, { pDrop, -5 }, { pAttack, 30 }, { pLength, 500 }, { pLevel, 0 }, { pShape, 4 }, { pDetune, 30 }, { pSawSpread, 80 }, { pRoom, 3.5 }, { pRetrig, 300 } } },
+            { "Sword Hit",           { { pSens, 60 }, { pPitch, 74 }, { pDrop, 6 }, { pLength, 130 }, { pLevel, 0 }, { pRoom, 2 }, { pClick, 30 }, { pHuman, 20 }, { pRetrig, 80 }, { pPunch, 20 } } },
+            { "Armour Fall",         { { pSens, 45 }, { pPitch, 56 }, { pDrop, 6 }, { pLength, 340 }, { pLevel, 0 }, { pRoom, 4 }, { pShape, 2 }, { pAir, 30 }, { pHuman, 30 }, { pRetrig, 200 }, { pPunch, 10 } } },
+            { "Kick Reinforce Tight", { { pSens, 58 }, { pPitch, 55 }, { pDrop, 9 }, { pLength, 120 }, { pLevel, 3 }, { pRoom, 2 }, { pVelocity, 2 }, { pHpf, 40 }, { pLpf, 2500 }, { pRetrig, 100 }, { pPunch, 55 } } },
+            { "Kick Reinforce Deep", { { pSens, 56 }, { pPitch, 42 }, { pDrop, 12 }, { pLength, 260 }, { pLevel, 3 }, { pRoom, 6 }, { pHpf, 40 }, { pLpf, 2500 }, { pLfeSend, -3 }, { pRetrig, 110 }, { pPunch, 40 } } },
+            { "Snare Body",          { { pSens, 58 }, { pPitch, 95 }, { pDrop, 6 }, { pLength, 100 }, { pLevel, -1 }, { pRoom, 2 }, { pHpf, 120 }, { pLpf, 8000 }, { pShape, 1 }, { pRetrig, 90 }, { pPunch, 20 } } },
+            { "Tom Floor",           { { pSens, 55 }, { pPitch, 75 }, { pDrop, 7 }, { pLength, 280 }, { pLevel, -1 }, { pRoom, 3 }, { pShape, 1 }, { pHpf, 70 }, { pRetrig, 120 }, { pPunch, 25 } } },
+            { "Laptop-Safe Thump",   { { pPitch, 70 }, { pDrop, 6 }, { pLength, 150 }, { pLevel, 0 }, { pSmall, 80 }, { pRoom, 2 }, { pSens, 55 }, { pRetrig, 120 }, { pPunch, 20 } } },
+            { "Sub Only LFE",        { { pPitch, 40 }, { pDrop, 10 }, { pLength, 300 }, { pLevel, 2 }, { pRoute, 3 }, { pLfeSend, 0 }, { pRoom, 3.5 }, { pSens, 50 }, { pRetrig, 150 }, { pPunch, 15 } } },
+            { "Colossal Step",       { { pSens, 45 }, { pWeight, 100 }, { pLength, 500 }, { pAttack, 6 }, { pLevel, 3 }, { pRoom, 6 }, { pShape, 4 }, { pDetune, 30 }, { pAir, 30 }, { pLfeSend, -2 }, { pRetrig, 400 }, { pPunch, 30 } } },
+            { "Boss Slam",           { { pSens, 42 }, { pWeight, 90 }, { pLength, 700 }, { pAttack, 8 }, { pLevel, 1 }, { pRoom, 7 }, { pShape, 3 }, { pPWidth, 35 }, { pPwmDepth, 20 }, { pPwmRate, 0.6f }, { pAir, 40 }, { pLfeSend, 0 }, { pRetrig, 400 }, { pPunch, 35 } } },
+            { "Distant Thud",        { { pSens, 50 }, { pPitch, 55 }, { pLength, 240 }, { pLevel, 0 }, { pDistance, 70 }, { pRoom, 3.5 }, { pAir, 30 }, { pClick, 20 }, { pRetrig, 200 } } },
+            { "Mix Bus Glue",        { { pSens, 50 }, { pPitch, 50 }, { pDrop, 4 }, { pLength, 140 }, { pLevel, -6 }, { pVelocity, 0 }, { pRoom, 2 }, { pMix, 60 }, { pLock, 3 }, { pSmall, 15 }, { pRetrig, 90 }, { pPunch, 10 } } },
+            { "Tuned Boom in Key",   { { pSens, 48 }, { pPitch, 55 }, { pDrop, 8 }, { pLength, 420 }, { pLevel, 1 }, { pSnap, 100 }, { pRoot, 9 }, { pScale, 2 }, { pRoom, 5 }, { pSmall, 30 }, { pRetrig, 300 }, { pPunch, 20 } } },
+            { "Whoosh Swell",        { { pMode, 1 }, { pPitch, 52 }, { pDrop, -7 }, { pAttack, 250 }, { pLength, 300 }, { pLevel, 0 }, { pRoom, 3 }, { pPreroll, 80 } } },
+            { "Riser Thump",         { { pMode, 1 }, { pPitch, 48 }, { pDrop, -14 }, { pAttack, 600 }, { pLength, 500 }, { pLevel, 1 }, { pShape, 4 }, { pDetune, 40 }, { pRoom, 3.5 }, { pPreroll, 120 } } },
+            { "Sword Whoosh + Hit",  { { pMode, 2 }, { pPitch, 62 }, { pDrop, -5 }, { pAttack, 120 }, { pLength, 200 }, { pLevel, -2 }, { pRoom, 3 }, { pClick, 25 }, { pPreroll, 40 }, { pSens, 55 }, { pRetrig, 150 }, { pPunch, 30 } } },
+            { "Fly-by Swell",        { { pMode, 1 }, { pPitch, 58 }, { pDrop, -6 }, { pAttack, 350 }, { pLength, 450 }, { pLevel, -1 }, { pShape, 1 }, { pRoom, 2.5 }, { pPreroll, 100 } } },
+            { "Super Saw Slam",      { { pSens, 50 }, { pPitch, 46 }, { pDrop, 10 }, { pLength, 380 }, { pLevel, 1 }, { pShape, 4 }, { pDetune, 45 }, { pSawSpread, 80 }, { pRoom, 5.5 }, { pLfeSend, -3 }, { pRetrig, 250 }, { pPunch, 30 } } },
+            { "Super Saw Drone Step", { { pSens, 50 }, { pPitch, 38 }, { pDrop, 3 }, { pAttack, 40 }, { pLength, 650 }, { pLevel, 0 }, { pShape, 4 }, { pDetune, 20 }, { pRoom, 5 }, { pRetrig, 200 } } },
+            { "Pulse Thud",          { { pSens, 55 }, { pPitch, 58 }, { pDrop, 7 }, { pLength, 200 }, { pLevel, 2 }, { pShape, 3 }, { pPWidth, 30 }, { pRoom, 3.5 }, { pRetrig, 120 }, { pPunch, 25 } } },
+            { "PWM Boss Step",       { { pSens, 45 }, { pPitch, 44 }, { pDrop, 6 }, { pAttack, 20 }, { pLength, 600 }, { pLevel, 1 }, { pShape, 3 }, { pPWidth, 40 }, { pPwmDepth, 35 }, { pPwmRate, 0.8f }, { pRoom, 5.5 }, { pRetrig, 350 }, { pPunch, 10 } } },
             // 1.1.0: presets that use Swell, Look-ahead, Low-End Lock, Phase Align, Fine and Seed
-            { "Game Swell Rider",      { { pMode, 1 }, { pSwell, 60 }, { pPitch, 45 }, { pLength, 400 }, { pLevel, -6 } } },
-            { "Tight Look-ahead Kick", { { pLook, 5 }, { pLock, 3 }, { pPitch, 50 }, { pLength, 180 }, { pWeight, 60 } } },
-            { "Free Phase Saw Boom",   { { pAlign, 0 }, { pLock, 6 }, { pShape, 4 }, { pDetune, 30 }, { pSeed, 42 }, { pFine, -20 }, { pPitch, 40 }, { pLength, 600 }, { pLevel, -4 } } },
-            { "Distant Swell Rumble",  { { pMode, 2 }, { pDistance, 60 }, { pSwell, 40 }, { pPitch, 38 }, { pLength, 500 } } },
-            { "Heavy Hitter",        { { pSens, 52 }, { pPitch, 52 }, { pDrop, 6 }, { pLength, 260 }, { pLevel, -6 }, { pVelocity, 2 }, { pHardHit, 80 }, { pRoom, 7 }, { pShape, 1 } } },
+            { "Game Swell Rider",      { { pMode, 1 }, { pSwell, 60 }, { pPitch, 45 }, { pLength, 400 }, { pLevel, 0 } } },
+            { "Tight Look-ahead Kick", { { pLook, 5 }, { pLock, 3 }, { pPitch, 50 }, { pLength, 180 }, { pWeight, 60 }, { pSens, 58 }, { pRetrig, 100 }, { pPunch, 50 } } },
+            { "Free Phase Saw Boom",   { { pAlign, 0 }, { pLock, 6 }, { pShape, 4 }, { pDetune, 30 }, { pSeed, 42 }, { pFine, -20 }, { pPitch, 40 }, { pLength, 600 }, { pLevel, 0 }, { pSens, 45 }, { pRetrig, 350 }, { pPunch, 20 } } },
+            { "Distant Swell Rumble",  { { pMode, 2 }, { pDistance, 60 }, { pSwell, 40 }, { pPitch, 38 }, { pLength, 500 }, { pSens, 45 }, { pRetrig, 300 } } },
+            { "Heavy Hitter",        { { pSens, 52 }, { pPitch, 52 }, { pDrop, 6 }, { pLength, 260 }, { pLevel, 3 }, { pVelocity, 2 }, { pHardHit, 80 }, { pRoom, 4 }, { pShape, 1 }, { pRetrig, 150 }, { pPunch, 40 } } },
             // 1.5.0: music and mix
-            { "808 Under Kick (A min)",  { { pSens, 58 }, { pPitch, 55 }, { pDrop, 10 }, { pLength, 650 }, { pLevel, -5 }, { pSnap, 100 }, { pRoot, 9 }, { pScale, 2 }, { pRoom, 9 }, { pVelocity, 2 }, { pHpf, 40 }, { pLpf, 2500 }, { pSmall, 35 } } },
-            { "Trap Long Sub (F min)",   { { pSens, 58 }, { pPitch, 44 }, { pDrop, 12 }, { pLength, 900 }, { pLevel, -5 }, { pSnap, 100 }, { pRoot, 5 }, { pScale, 2 }, { pRoom, 10 }, { pHpf, 40 }, { pLpf, 2500 }, { pShape, 1 }, { pSmall, 40 } } },
-            { "House Kick Body",         { { pSens, 60 }, { pPitch, 52 }, { pDrop, 8 }, { pLength, 200 }, { pLevel, -7 }, { pRoom, 7 }, { pVelocity, 3 }, { pHpf, 40 }, { pLpf, 2500 }, { pClick, 15 } } },
-            { "Rock Kick Punch",         { { pSens, 55 }, { pPitch, 62 }, { pDrop, 9 }, { pLength, 140 }, { pLevel, -7 }, { pRoom, 6 }, { pVelocity, 2 }, { pHpf, 45 }, { pLpf, 3000 }, { pClick, 25 } } },
-            { "Cinematic Hit (D min)",   { { pSens, 50 }, { pPitch, 37 }, { pDrop, 14 }, { pLength, 900 }, { pAttack, 6 }, { pLevel, -4 }, { pSnap, 100 }, { pRoot, 2 }, { pScale, 2 }, { pRoom, 11 }, { pShape, 4 }, { pDetune, 25 }, { pAir, 35 }, { pLfeSend, -3 } } },
-            { "Taiko Weight",            { { pSens, 55 }, { pPitch, 64 }, { pDrop, 7 }, { pLength, 420 }, { pLevel, -6 }, { pRoom, 7 }, { pShape, 1 }, { pHpf, 50 }, { pHuman, 30 }, { pHardHit, 50 } } },
-            { "Bass Note Doubler",       { { pSens, 45 }, { pRetrig, 120 }, { pPitch, 55 }, { pDrop, 0 }, { pAttack, 8 }, { pLength, 500 }, { pLevel, -10 }, { pSnap, 100 }, { pRoom, 3 }, { pHpf, 30 }, { pLpf, 1200 }, { pMix, 70 } } },
-            { "Synthwave Pulse Kick",    { { pSens, 60 }, { pPitch, 50 }, { pDrop, 9 }, { pLength, 260 }, { pLevel, -7 }, { pShape, 3 }, { pPWidth, 35 }, { pPwmDepth, 15 }, { pRoom, 7 }, { pHpf, 40 }, { pLpf, 2500 } } },
-            { "Mix: Thin Kick Fix",      { { pSens, 55 }, { pPitch, 54 }, { pDrop, 6 }, { pLength, 160 }, { pLevel, -10 }, { pRoom, 4 }, { pVelocity, 0 }, { pHpf, 40 }, { pLpf, 2500 }, { pMix, 80 } } },
-            { "Mix: Drum Bus Floor",     { { pSens, 50 }, { pPitch, 50 }, { pDrop, 5 }, { pLength, 180 }, { pLevel, -13 }, { pRoom, 3 }, { pVelocity, 0 }, { pHpf, 40 }, { pLpf, 3000 }, { pMix, 60 }, { pLock, 3 } } },
-            { "Mix: Trailer Bus Weight", { { pSens, 45 }, { pPitch, 40 }, { pDrop, 8 }, { pLength, 500 }, { pLevel, -10 }, { pRoom, 4 }, { pVelocity, 2 }, { pMix, 70 }, { pShape, 1 }, { pLfeSend, -6 } } },
-            { "Mix: Dialogue-Safe Boom", { { pSens, 45 }, { pPitch, 45 }, { pDrop, 6 }, { pLength, 300 }, { pLevel, -10 }, { pRoom, 2 }, { pHpf, 30 }, { pLpf, 1500 }, { pLock, 3 }, { pMix, 70 } } },
-            { "Mix: Small Speaker Lift", { { pSens, 50 }, { pPitch, 60 }, { pDrop, 4 }, { pLength, 150 }, { pLevel, -11 }, { pRoom, 2 }, { pSmall, 70 }, { pMix, 70 } } },
-            { "Mix: LFE From Hits",      { { pSens, 55 }, { pPitch, 42 }, { pDrop, 8 }, { pLength, 300 }, { pLevel, -6 }, { pRoute, 3 }, { pLfeSend, 0 }, { pRoom, 0 } } },
+            { "808 Under Kick (A min)",  { { pSens, 58 }, { pPitch, 55 }, { pDrop, 10 }, { pLength, 650 }, { pLevel, 1 }, { pSnap, 100 }, { pRoot, 9 }, { pScale, 2 }, { pRoom, 5.5 }, { pVelocity, 2 }, { pHpf, 40 }, { pLpf, 2500 }, { pSmall, 35 }, { pRetrig, 120 }, { pPunch, 35 } } },
+            { "Trap Long Sub (F min)",   { { pSens, 58 }, { pPitch, 44 }, { pDrop, 12 }, { pLength, 900 }, { pLevel, 1 }, { pSnap, 100 }, { pRoot, 5 }, { pScale, 2 }, { pRoom, 6 }, { pHpf, 40 }, { pLpf, 2500 }, { pShape, 1 }, { pSmall, 40 }, { pRetrig, 150 }, { pPunch, 30 } } },
+            { "House Kick Body",         { { pSens, 60 }, { pPitch, 52 }, { pDrop, 8 }, { pLength, 200 }, { pLevel, -1 }, { pRoom, 4 }, { pVelocity, 3 }, { pHpf, 40 }, { pLpf, 2500 }, { pClick, 15 }, { pRetrig, 90 }, { pPunch, 45 } } },
+            { "Rock Kick Punch",         { { pSens, 58 }, { pPitch, 62 }, { pDrop, 9 }, { pLength, 140 }, { pLevel, 2 }, { pRoom, 2 }, { pVelocity, 2 }, { pHpf, 45 }, { pLpf, 3000 }, { pClick, 25 }, { pRetrig, 90 }, { pPunch, 55 } } },
+            { "Cinematic Hit (D min)",   { { pSens, 40 }, { pPitch, 37 }, { pDrop, 14 }, { pLength, 900 }, { pAttack, 6 }, { pLevel, 1 }, { pSnap, 100 }, { pRoot, 2 }, { pScale, 2 }, { pRoom, 6.5 }, { pShape, 4 }, { pDetune, 25 }, { pAir, 35 }, { pLfeSend, -3 }, { pRetrig, 400 }, { pPunch, 30 } } },
+            { "Taiko Weight",            { { pSens, 50 }, { pPitch, 64 }, { pDrop, 7 }, { pLength, 420 }, { pLevel, 0 }, { pRoom, 4 }, { pShape, 1 }, { pHpf, 50 }, { pHuman, 30 }, { pHardHit, 50 }, { pRetrig, 250 }, { pPunch, 30 } } },
+            { "Bass Note Doubler",       { { pSens, 45 }, { pRetrig, 120 }, { pPitch, 55 }, { pDrop, 0 }, { pAttack, 8 }, { pLength, 500 }, { pLevel, -4 }, { pSnap, 100 }, { pRoom, 2 }, { pHpf, 30 }, { pLpf, 1200 }, { pMix, 70 } } },
+            { "Synthwave Pulse Kick",    { { pSens, 60 }, { pPitch, 50 }, { pDrop, 9 }, { pLength, 260 }, { pLevel, 1 }, { pShape, 3 }, { pPWidth, 35 }, { pPwmDepth, 15 }, { pRoom, 4 }, { pHpf, 40 }, { pLpf, 2500 }, { pRetrig, 100 }, { pPunch, 40 } } },
+            { "Mix: Thin Kick Fix",      { { pSens, 55 }, { pPitch, 54 }, { pDrop, 6 }, { pLength, 160 }, { pLevel, -2 }, { pRoom, 2 }, { pVelocity, 0 }, { pHpf, 40 }, { pLpf, 2500 }, { pMix, 80 }, { pRetrig, 90 }, { pPunch, 35 } } },
+            { "Mix: Drum Bus Floor",     { { pSens, 50 }, { pPitch, 50 }, { pDrop, 5 }, { pLength, 180 }, { pLevel, -7 }, { pRoom, 2 }, { pVelocity, 0 }, { pHpf, 40 }, { pLpf, 3000 }, { pMix, 60 }, { pLock, 3 }, { pRetrig, 80 }, { pPunch, 15 } } },
+            { "Mix: Trailer Bus Weight", { { pSens, 45 }, { pPitch, 40 }, { pDrop, 8 }, { pLength, 500 }, { pLevel, -4 }, { pRoom, 2.5 }, { pVelocity, 2 }, { pMix, 70 }, { pShape, 1 }, { pLfeSend, -6 }, { pRetrig, 300 }, { pPunch, 20 } } },
+            { "Mix: Dialogue-Safe Boom", { { pSens, 45 }, { pPitch, 45 }, { pDrop, 6 }, { pLength, 300 }, { pLevel, -4 }, { pRoom, 1 }, { pHpf, 30 }, { pLpf, 1500 }, { pLock, 3 }, { pMix, 70 }, { pRetrig, 250 } } },
+            { "Mix: Small Speaker Lift", { { pSens, 50 }, { pPitch, 60 }, { pDrop, 4 }, { pLength, 150 }, { pLevel, -5 }, { pRoom, 1 }, { pSmall, 70 }, { pMix, 70 }, { pRetrig, 120 }, { pPunch, 15 } } },
+            { "Mix: LFE From Hits",      { { pSens, 50 }, { pPitch, 42 }, { pDrop, 8 }, { pLength, 300 }, { pLevel, 0 }, { pRoute, 3 }, { pLfeSend, 0 }, { pRoom, 0 }, { pRetrig, 200 }, { pPunch, 10 } } },
+            // 1.7.0: whooshes (the thump follows the sound's level: Whoosh Floor is where it starts, Whoosh Top where it is full), creatures and voices
+            { "Whoosh: Low Pass-by",     { { pMode, 1 }, { pPitch, 45 }, { pDrop, -12 }, { pAttack, 120 }, { pLength, 350 }, { pSwFloor, -50 }, { pSwTop, -12 }, { pShape, 1 }, { pPreroll, 60 }, { pRoom, 4 } } },
+            { "Whoosh: Sub Riser",       { { pMode, 1 }, { pPitch, 40 }, { pDrop, -24 }, { pAttack, 400 }, { pLength, 300 }, { pSwFloor, -60 }, { pSwTop, -10 }, { pShape, 4 }, { pDetune, 25 }, { pPreroll, 150 }, { pRoom, 5 } } },
+            { "Whoosh: Fist Swing",      { { pMode, 1 }, { pPitch, 70 }, { pDrop, -5 }, { pAttack, 40 }, { pLength, 120 }, { pSwFloor, -45 }, { pSwTop, -15 }, { pPreroll, 30 }, { pLevel, -3 }, { pRoom, 2 } } },
+            { "Whoosh: Car Pass",        { { pMode, 1 }, { pPitch, 38 }, { pDrop, -3 }, { pAttack, 600 }, { pLength, 800 }, { pSwFloor, -55 }, { pSwTop, -15 }, { pShape, 2 }, { pPreroll, 200 }, { pRoom, 4 } } },
+            { "Whoosh Into Impact",      { { pMode, 2 }, { pPitch, 48 }, { pDrop, -7 }, { pAttack, 150 }, { pLength, 260 }, { pSwFloor, -48 }, { pSwTop, -10 }, { pSens, 50 }, { pRetrig, 400 }, { pPunch, 50 }, { pPreroll, 80 }, { pRoom, 6 } } },
+            { "Spell Cast Whoosh + Hit", { { pMode, 2 }, { pPitch, 58 }, { pDrop, -12 }, { pAttack, 200 }, { pLength, 400 }, { pSwFloor, -50 }, { pSwTop, -12 }, { pShape, 4 }, { pDetune, 30 }, { pSens, 48 }, { pRetrig, 400 }, { pPunch, 20 }, { pPreroll, 100 }, { pAir, 20 } } },
+            { "Creature Stomp",          { { pSens, 45 }, { pRetrig, 300 }, { pPitch, 40 }, { pDrop, 10 }, { pLength, 500 }, { pPunch, 30 }, { pHardHit, 50 }, { pHuman, 30 }, { pShape, 1 }, { pRoom, 8 }, { pLfeSend, -3 } } },
+            { "Creature Roar Weight",    { { pMode, 1 }, { pPitch, 42 }, { pDrop, -5 }, { pAttack, 80 }, { pLength, 300 }, { pSwFloor, -45 }, { pSwTop, -12 }, { pShape, 2 }, { pHpf, 80 }, { pLpf, 3000 }, { pRoom, 4 } } },
+            { "Voice: Giant Weight",     { { pMode, 1 }, { pPitch, 50 }, { pDrop, 0 }, { pAttack, 30 }, { pLength, 150 }, { pSwFloor, -50 }, { pSwTop, -12 }, { pHpf, 100 }, { pLpf, 4000 }, { pMix, 80 }, { pRoom, 3 } } },
         };
         return p;
     }
@@ -151,16 +166,16 @@ namespace thd
         {
             case pSens:     return "How big a rise counts as a hit. The detector compares a fast follower with a slow one, so there is no fixed threshold in dB: turn it up to catch smaller hits.";
             case pRetrig:   return "The shortest time between two hits. A ring-out or a double hit inside this time gives one thump.";
-            case pPitch:    return "The note of the thump, in Hz (after Weight). Snap to Key (page 2) can tune it to the song's key.";
+            case pPitch:    return "The note of the thump, in Hz (after Weight). Snap pulls it to the Scale's nearest note.";
             case pDrop:     return "How far the pitch moves into the note, in semitones. Positive starts above and falls into it (a kick). Negative starts below and rises into it (a whoosh).";
             case pAttack:   return "How long the thump takes to come up. 1 ms is a hit; a few hundred ms is a soft swell for a whoosh.";
             case pLength:   return "How long the thump takes to fade by 60 dB.";
-            case pMode:     return "(Swell is not on the window since 1.1.0; sessions and presets that use it still play it.) Hit: a thump under every hit. Swell: the thump rises and falls with the sound's own level (a whoosh, a riser). Swell + Hit: both, so the end of a whoosh gets its impact.";
-            case pShape:    return "The tone of the thump: Sine, Triangle, Soft Square, Pulse (with Width and PWM, page 2) or Super Saw (seven detuned saws). Every shape is held to the low end by Low-End Lock.";
-            case pWeight:   return "One dial for size (the graph under WEIGHT... shows it): 50 leaves the settings alone, lower is lighter (higher, shorter), higher is heavier (lower, longer, a bigger drop).";
-            case pVelocity: return "How a hit's loudness sets its thump: Soft (a quiet hit still gets a thump), Linear, Hard (only loud hits), Fixed (the same every time).";
-            case pLevel:    return "The level of the thump against the sound.";
-            case pRoom:     return "While a thump plays, turns the sound's own lows down by this much, so the two do not pile into mud.";
+            case pMode:     return "Impact: a thump under every hit. Whoosh: the thump follows the sound's own level, rising in pitch as it gets louder (a pass-by, a riser, a roar); Whoosh Floor and Top set its range. Whoosh + Impact: both, so the end of a whoosh gets its hit.";
+            case pShape:    return "The tone of the thump: Sine, Triangle, Soft Square, Pulse (Width and PWM on SOUND) or Super Saw (seven detuned saws). Every shape is held to the low end by Low-End Lock.";
+            case pWeight:   return "One dial for size (the graph on SOUND shows it): 50 leaves the settings alone, lower is lighter (higher, shorter), higher is heavier (lower, longer, a bigger drop).";
+            case pVelocity: return "How closely the thump follows the hit's loudness: Soft (quiet hits are lifted), Linear (in step with the hit), Hard (loud hits stand out), Fixed (the same every time).";
+            case pLevel:    return "The thump's peak against the hit's own peak: at 0 dB a thump as loud as the hit, so a quiet hit gets a quiet thump and a loud hit a loud one (Velocity sets how closely it follows). In Whoosh it is the swell's level.";
+            case pRoom:     return "While a thump plays, turns the sound's own lows down by this much so the two do not pile into mud. Scaled by Mix, so Mix 0 leaves the sound alone.";
             case pMix:      return "How much thump is added (the dry sound always plays).";
             case pOutput:   return "Output level.";
             case pCeiling:  return "The highest the output can go (look-ahead true-peak limiter).";
@@ -189,12 +204,16 @@ namespace thd
             case pSawSpread: return "How wide the Super Saw voices are spread: left and right, or round the room on a surround track.";
             case pHardHit:  return "The harder the hit, the more the thump changes: it falls up to three semitones lower, drops further into its note (up to five semitones more) and gets a saturated edge. Quiet hits stay as they are. 0 turns it off (the sound is then as before). FIRE HARD on the main page always plays the hardest case.";
             case pWetOnly:  return "Solo the wet: you hear only the thump, with none of the original sound. The same as Listen > Thump Only, on a key you can reach at once. Saved with the preset.";
-            case pDistance: return "(Not on the window since 1.1.0; old sessions keep it.) A far hit: the click and the air go, the thump is shorter, quieter and darker.";
-            case pSwell:    return "(Not on the window since 1.1.0; old sessions keep it.) A game can set the swell level directly with this (0 follows the sound).";
+            case pDistance: return "(Not on the window; old sessions keep it. The GAME page's Distance is the one to use.) A far hit: the click and the air go, the thump is shorter, quieter and darker.";
+            case pSwell:    return "(Not on the window; a game or Puppeteer can set it.) Sets the whoosh level directly (0 follows the sound).";
+            case pPunch:    return "A fast knock on the front: the thump starts up to two octaves higher and falls into its note within about 10 ms, a little louder at the start. The beater of a kick, the crack of a body blow.";
+            case pGate:     return "The quietest a hit can be and still trigger, in dB. Raise it to ignore soft footsteps or the tail of a room.";
+            case pSwFloor:  return "Whoosh: the level where the thump starts to rise. Below it there is none.";
+            case pSwTop:    return "Whoosh: the level where the thump is full and its pitch has risen all the way. Set it near the loudest part of the whoosh.";
             default:        return "";
         }
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-GGGGGGGGGGGGGGGGGGGGGMMMMPPGGGMMGGGGGGGGGMGGG" "MMMMMMMMPPPPPP"; }
+    inline const char* presetGroups() { return "-GGGGGGGGGGGGGGGGGGGGGMMMMPPGGGMMGGGGGGGGGMGGG" "MMMMMMMMPPPPPP" "GGGGGGGGG"; }
 }
