@@ -599,6 +599,7 @@ void ExportChip::mouseDown (const juce::MouseEvent& e)
     m.addItem (1, "Save all into a folder...", ok);
     m.addItem (2, "Show the renders folder");
     m.addItem (3, "Render again");
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
         [safe = juce::Component::SafePointer<ExportChip> (this)] (int r)
         {

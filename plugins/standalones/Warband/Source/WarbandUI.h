@@ -477,6 +477,7 @@ public:
         }
         menu.addItem (kReveal, "Show presets folder");
 
+        menu.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth() - 76),
                             [safe = juce::Component::SafePointer<WtPresetBar> (this)] (int result)
                             {

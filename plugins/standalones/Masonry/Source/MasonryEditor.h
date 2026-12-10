@@ -198,6 +198,7 @@ public:
         for (int i = 0; i < names.size(); ++i) m.addItem (i + 1, names[i], true, i == index);
         auto opts = juce::PopupMenu::Options();
         opts = screenArea != nullptr ? opts.withTargetScreenArea (*screenArea) : opts.withTargetComponent (this);
+        m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
         m.showMenuAsync (opts,
                          [safe = juce::Component::SafePointer<ChoiceButton> (this)] (int r)
                          {

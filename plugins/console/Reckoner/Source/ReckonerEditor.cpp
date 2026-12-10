@@ -348,6 +348,7 @@ void ReckonerConsole::typeMenu (int n)
     juce::PopupMenu m; m.addSectionHeader ("Node " + juce::String (n + 1) + " is a...");
     const int cur = juce::roundToInt (typed.getParam (pType (n)));
     for (int i = 0; i < 6; ++i) m.addItem (i + 1, kTypeNames[i], true, i == cur);
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (specScreen), [this, n] (int r) { if (r > 0) { typed.setParamFromUi (pType (n), (float) (r - 1)); repaint(); } });
 }
 

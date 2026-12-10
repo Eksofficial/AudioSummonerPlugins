@@ -478,6 +478,7 @@ void LootEditor::soundMenu()
     m.addSeparator();
     m.addItem (1, "Load a sound file...");
     m.addItem (2, "Use the built-in tink", stage.hasSound());
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (soundButton),
                      [safe = juce::Component::SafePointer<LootEditor> (this)] (int id)
                      {

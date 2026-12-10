@@ -232,6 +232,7 @@ void EchogramView::mouseDown (const juce::MouseEvent& e)
         const float cur = slap ? slapRange : roomRange;
         for (int i = 0; i < 9; ++i)
             m.addItem (i + 1, vals[i] <= 0 ? juce::String ("Auto") : msText (vals[i]), true, vals[i] == cur);
+        m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                          [safe = juce::Component::SafePointer<EchogramView> (this), slap] (int r)
                          {
@@ -1017,6 +1018,7 @@ void MasonryAudioProcessorEditor::showOptions()
     m.addSectionHeader ("LFE SEND");
     const float lfe[4] = { 0.0f, 0.25f, 0.5f, 1.0f };
     for (int i = 0; i < 4; ++i) m.addItem (20 + i, juce::String ((int) (lfe[i] * 100)) + " %", true, std::abs (proc.raw (mp::LfeSend) - lfe[i]) < 0.01f);
+    m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&optionsButton),
                      [safe = juce::Component::SafePointer<MasonryAudioProcessorEditor> (this), lfe] (int r)
                      {
@@ -1128,6 +1130,7 @@ void MasonryAudioProcessorEditor::pickAllWalls()
 {
     juce::PopupMenu m;
     for (int i = 0; i < masonry::Engine::numMaterials(); ++i) m.addItem (i + 1, masonry::Engine::materialName (i));
+    m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&allWallsButton),
                      [safe = juce::Component::SafePointer<MasonryAudioProcessorEditor> (this)] (int r)
                      {

@@ -33,6 +33,9 @@ NODE_PATH=$(npm root -g) node website/build.mjs      # covers and manuals use th
 ## Removing a plugin over and over (`churn`, on request only)
 `build-shots/build/shot_Castbound out Castbound churn 150` opens and removes the plugin 150 times the way a host does: the audio thread runs, the window opens, parameters move, the window closes, the processor is deleted; every third round a second instance lives alongside (the Summoner Link). Run it under `valgrind -q` for memory errors. Window deleted after its processor crashes in `ChoiceGrid::~ChoiceGrid` (JUCE's rule is window first). 2026-11-24, Castbound: 360 rounds, no crash.
 
+## A preset menu open (`presetmenu`, on request only)
+`build-shots/build/shot_<Name> <outdir> <Name> presetmenu [x,y]` clicks the preset selector (found by its class name; a console's preset screen needs `x,y` in window pixels, e.g. `405,39` on Chantry) and saves `<Name>_presetmenu.png` with the menu drawn over the window. It puts the window on the desktop, which under a bare Xvfb fails on missing window-manager atoms: start `Xvfb :96 -noreset ...` and run `xatoms.c` once against it first.
+
 ## Checking that the controls work (on request only)
 - `shot_<Name> out <Name> dragtest`: real mouse events through the window's native peer on every slider (press, drag, release); lists the ones that did not move a parameter.
 - `... slidertest`: sets every slider through its own range and checks a parameter followed (is it wired). `... hittest` (with `HIT_LIST=1` to list everything): is any slider or button covered by another component.

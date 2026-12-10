@@ -426,6 +426,61 @@ static int sliderTestMode (juce::AudioProcessor& proc, juce::AudioProcessorEdito
     return 0;
 }
 
+
+// "presetmenu [x,y]": a real click on the preset selector (found by its class name, or at x,y in the window), then the window and the
+// menu that opened drawn together as <outdir>/<Name>_presetmenu.png (to see the menu in the window's look)
+static void collectAll2 (juce::Component& c, juce::Array<juce::Component*>& out) { for (auto* k : c.getChildren()) { out.add (k); collectAll2 (*k, out); } }
+static int presetMenuMode (juce::AudioProcessorEditor& ed, const juce::File& out, const juce::String& name, const juce::String& at)
+{
+    ed.addToDesktop (0); ed.setVisible (true); ed.toFront (false);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (400);
+    auto* peer = ed.getPeer(); if (peer == nullptr) { std::printf ("%s: no peer\n", name.toRawUTF8()); return 1; }
+    juce::Point<float> pt;
+    if (at.contains (","))
+        pt = { (float) at.upToFirstOccurrenceOf (",", false, false).getIntValue(), (float) at.fromFirstOccurrenceOf (",", false, false).getIntValue() };
+    else
+    {
+        juce::Array<juce::Component*> all; collectAll2 (ed, all); juce::Component* hit = nullptr;
+        for (auto* c : all)
+        {
+            const juce::String t (typeid (*c).name());
+            if (c->isShowing() && (t.contains ("PresetBar") || t.contains ("PresetChip") || t.contains ("4Chip") || t.contains ("Presets"))) { hit = c; break; }
+        }
+        if (hit == nullptr) { std::printf ("%s: no preset selector found (give x,y)\n", name.toRawUTF8()); return 1; }
+        pt = ed.getLocalPoint (hit, hit->getLocalBounds().getCentre().toFloat());
+    }
+    auto send = [&] (bool down)
+    {
+        peer->handleMouseEvent (juce::MouseInputSource::InputSourceType::mouse, peer->getComponent().getLocalPoint (&ed, pt),
+                                down ? juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier) : juce::ModifierKeys(), 1.0f, 0.0f, juce::Time::currentTimeMillis());
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (40);
+    };
+    send (false); send (true); send (false);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (500);
+    auto& desk = juce::Desktop::getInstance();
+    const auto e0 = ed.getScreenPosition();
+    juce::Rectangle<int> area = ed.getLocalBounds();
+    std::vector<juce::Component*> menus;
+    for (int k = 0; k < desk.getNumComponents(); ++k)
+        if (auto* d = desk.getComponent (k)) if (d != &ed && d->isVisible() && d->getWidth() > 4) { menus.push_back (d); area = area.getUnion (d->getScreenBounds() - e0); }
+    if (menus.empty()) { std::printf ("%s: no menu opened\n", name.toRawUTF8()); return 1; }
+    const float sc = 2.0f;
+    juce::Image img (juce::Image::ARGB, (int) (area.getWidth() * sc), (int) (area.getHeight() * sc), true);
+    {
+        juce::Graphics g (img); g.fillAll (juce::Colour (0xff101010));
+        g.drawImage (ed.createComponentSnapshot (ed.getLocalBounds(), true, sc), juce::Rectangle<float> ((float) -area.getX() * sc, (float) -area.getY() * sc, ed.getWidth() * sc, ed.getHeight() * sc));
+        for (auto* d : menus)
+        {
+            const auto r = d->getScreenBounds() - e0 - area.getPosition();
+            g.drawImage (d->createComponentSnapshot (d->getLocalBounds(), true, sc), (r.toFloat() * sc));
+        }
+    }
+    savePng (img, out.getChildFile (name + "_presetmenu.png"));
+    juce::PopupMenu::dismissAllActiveMenus();
+    std::printf ("SHOT %s preset menu (%d window(s))\n", name.toRawUTF8(), (int) menus.size());
+    return 0;
+}
+
 // "dragtest": real mouse events through the window's peer: press on every visible slider, drag 40 px and 90 px sideways and up, release; the plugin's parameter must move
 static int dragTestMode (juce::AudioProcessor& proc, juce::AudioProcessorEditor& ed, const juce::String& name)
 {
@@ -568,6 +623,7 @@ int main (int argc, char** argv)
     ed->setVisible (true);
     juce::MessageManager::getInstance()->runDispatchLoopUntil (700);
     if (argc > 5 && juce::String (argv[3]) == "audiotest") return audioTestMode (*p, argv[4], (float) juce::String (argv[5]).getDoubleValue());
+    if (argc > 3 && juce::String (argv[3]) == "presetmenu") { const int r = presetMenuMode (*ed, out, argv[2], argc > 4 ? juce::String (argv[4]) : juce::String()); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "dragtest") { const int r = dragTestMode (*p, *ed, argv[2]); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "slidertest") { const int r = sliderTestMode (*p, *ed, argv[2]); ed.reset(); p.reset(); return r; }
     if (argc > 3 && juce::String (argv[3]) == "hittest") { const int r = hitTestMode (*ed, argv[2]); ed.reset(); p.reset(); return r; }

@@ -25,92 +25,98 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
-| QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.3.0 | Castbound | 1.16.10 |
-| Matterize | 1.10.1 | Leviathan | 1.14.0 |
-| Warband | 1.12.1 | Loot | 2.5.3 |
-| Beastiary | 1.20.0 | Lich | 3.2.0 |
-| Siegecraft | 2.8.0 |  |  |
+| QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
+| Upmix71 | 2.3.1 | Castbound | 1.17.1 |
+| Matterize | 1.10.2 | Leviathan | 1.14.0 |
+| Warband | 1.12.2 | Loot | 2.6.1 |
+| Beastiary | 1.20.1 | Lich | 3.2.1 |
+| Siegecraft | 2.8.1 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.11.0 |
-| Hearth | 1.5.1 | Mimic | 1.14.0 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.14.0 |
+| Incant | 1.3.1 | Gnomicide | 1.11.1 |
+| Hearth | 1.5.1 | Mimic | 1.14.1 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.14.1 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.9.3 |
-|  |  | Bramble | 1.6.3 |
+|  |  | GoblinGate | 1.10.1 |
+|  |  | Bramble | 1.7.1 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.10.3 |
-| Legion | 3.8.0 | Corruption | 1.12.0 |
-| Inferno | 1.6.0 | Congregation | 1.12.3 |
-| Liturgy | 1.16.0 | Ono | 1.10.3 |
-| Harbinger | 1.21.0 | Grindstone | 1.14.0 |
-| | | Tongues | 1.11.3 |
-| | | Ouroboros | 1.15.0 |
-| | | Farcall | 2.10.12 |
-| | | Penrose | 1.9.3 |
-| | | Changeling | 1.15.12 |
-| | | Wayfarer | 1.9.3 |
+|  |  | SirLongbody | 1.11.1 |
+| Legion | 3.8.0 | Corruption | 1.13.1 |
+| Inferno | 1.6.0 | Congregation | 1.13.1 |
+| Liturgy | 1.17.1 | Ono | 1.11.1 |
+| Harbinger | 1.21.1 | Grindstone | 1.14.1 |
+| | | Tongues | 1.12.1 |
+| | | Ouroboros | 1.15.1 |
+| | | Farcall | 3.0.1 |
+| | | Penrose | 1.11.1 |
+| | | Changeling | 1.15.13 |
+| | | Wayfarer | 1.9.4 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.12.3 |
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
-| | | Conflux | 1.21.0 |
-| | | Vessel | 2.3.0 |
-| | | Exorcist | 1.7.12 |
-| | | Herald | 1.5.12 |
-| | | Coven | 1.8.12 |
-| | | Masquerade | 1.11.12 |
-| | | Aether | 1.12.0 |
-| | | Reaver | 1.11.12 |
-| | | Revenant | 1.9.3 |
-| | | Slumber | 0.14.12 |
-| | | Canopy | 1.13.0 |
-| | | Leyline | 1.6.0 |
-| | | Hallmark | 1.3.3 |
-| | | BellOfSilence | 1.5.3 |
+| | | Conflux | 1.21.1 |
+| | | Vessel | 2.3.1 |
+| | | Exorcist | 2.0.1 |
+| | | Herald | 1.5.13 |
+| | | Coven | 1.8.13 |
+| | | Masquerade | 2.0.1 |
+| | | Aether | 1.12.1 |
+| | | Reaver | 2.0.2 |
+| | | Revenant | 2.0.2 |
+| | | Slumber | 0.15.2 |
+| | | Canopy | 1.13.1 |
+| | | Leyline | 1.6.1 |
+| | | Hallmark | 1.5.2 |
+| | | BellOfSilence | 1.6.2 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.21.0 |
+| | | Temper | 2.21.1 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
 | | | Dwindling | 1.7.12 |
-| | | Shellshock | 1.1.12 |
+| | | Shellshock | 2.0.2 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.12 |
+| | | Puppeteer | 1.7.13 |
 | | |  |  |
-| | | Atlas | 1.11.2 |
-| | | Cataclysm | 2.2.0 |
-| | | Orbit | 1.1.13 |
+| | | Atlas | 1.11.3 |
+| | | Cataclysm | 2.2.1 |
+| | | Orbit | 1.1.14 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.0.0 |
-| | | Horizon | 1.0.0 |
-| | | Reach | 1.0.0 |
-| | | Delve | 1.1.2 |
-| | | Prism | 2.22.0 |
-| | | Vane | 1.18.0 |
-| | | Chantry | 1.21.0 |
-| | | Reckoner | 1.20.0 |
-| | | Nimbus | 1.15.0 |
-| | | Anvil | 1.11.0 |
-| | | Warden | 1.5.0 |
-| | | Fray | 1.9.0 |
-| | | Vault | 1.9.0 |
-| | | Thud | 1.6.0 |
-| | | Throng | 1.0.0 |
+| | | Starchaser | 1.1.2 |
+| | | Horizon | 1.1.2 |
+| | | Reach | 1.2.2 |
+| | | Delve | 1.1.3 |
+| | | Prism | 2.22.1 |
+| | | Vane | 1.18.1 |
+| | | Chantry | 1.21.1 |
+| | | Reckoner | 1.20.1 |
+| | | Nimbus | 1.15.1 |
+| | | Anvil | 1.11.1 |
+| | | Warden | 1.5.1 |
+| | | Fray | 1.9.1 |
+| | | Vault | 1.9.1 |
+| | | Thud | 1.6.1 |
+| | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.10.0 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
-| Apothecary | 1.6.1 | | |
-| Masonry | 1.16.1 | | |
-| Hollow | 1.15.1 | | |
-| Pan71 | 1.10.0 | Sieve | 1.12.0 |
+| Apothecary | 1.7.1 | | |
+| Masonry | 1.17.1 | | |
+| Hollow | 1.15.2 | | |
+| Pan71 | 1.10.1 | Sieve | 1.12.1 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Menus in the window's look (2026-12-10; drawn on Linux with JUCE 8.0.6: Lich, Aether, Mimic, Upmix71, Chantry)
+- Every popup menu (presets, RND, monitor, choices, options, the logo's right-click) opened in JUCE's own grey look with its default font: a JUCE menu does not take the look of the window that opens it unless told to, and none of ours were (Conflagration's were). Each menu now takes its window's look: the slate menu with scan lines on the consoles (written for the 2026-12-09 round but never shown), the house serif with the family's colours on the Hand, Cantrip and Rite windows (Cantrips and Rites gained a menu font), and the window's palette in the standalones (Upmix71, Masonry, Hollow, Pan71, Apothecary and Atlas use `fab::Lnf`, which gained menu colours and a font).
+- Consoles: the PLACE heading in the preset menu is just "PLACE" (the full list as a heading widened the third column past the window); "Paste a place (none copied)".
+- `tools/screenshots`: a `presetmenu [x,y]` mode clicks the preset selector and draws the window with the menu open. Under Xvfb with no window manager a window on the desktop failed on missing atoms; run `tools/screenshots/xatoms.c` once on an Xvfb started with `-noreset`.
+- Plugins (PATCH, look only): Aether 1.12.1, Atlas 1.11.3, Biome 1.0.2, Canopy 1.13.1, Cataclysm 2.2.1, Conflux 1.21.1, Coven 1.8.13, Delve 1.1.3, Exorcist 2.0.1, Herald 1.5.13, Masquerade 2.0.1, Orbit 1.1.14, Puppeteer 1.7.13, Revenant 2.0.2, Slumber 0.15.2, Vessel 2.3.1, Beastiary 1.20.1, Siegecraft 2.8.1, Castbound 1.17.1, Lich 3.2.1, Loot 2.6.1, Harbinger 1.21.1, Liturgy 1.17.1, Bonecrawl 1.14.1, Bramble 1.7.1, Gnomicide 1.11.1, GoblinGate 1.10.1, Hallmark 1.5.2, Leyline 1.6.1, Mimic 1.14.1, Sieve 1.12.1, SirLongbody 1.11.1, Changeling 1.15.13, Congregation 1.13.1, Corruption 1.13.1, Farcall 3.0.1, Grindstone 1.14.1, Ono 1.11.1, Ouroboros 1.15.1, Penrose 1.11.1, Tongues 1.12.1, Wayfarer 1.9.4, BellOfSilence 1.6.2, Horizon 1.1.2, Reach 1.2.2, Reaver 2.0.2, Shellshock 2.0.2, Starchaser 1.1.2, Throng 1.0.1, Anvil 1.11.1, Chantry 1.21.1, Nimbus 1.15.1, Prism 2.22.1, Reckoner 1.20.1, Vane 1.18.1, Fray 1.9.1, Temper 2.21.1, Thud 1.6.1, Vault 1.9.1, Warden 1.5.1, Apothecary 1.7.1, DownmixCheck 1.10.1, Hollow 1.15.2, Masonry 1.17.1, Matterize 1.10.2, Pan71 1.10.1, QuickSolo71 1.6.2, Upmix71 2.3.1, Warband 1.12.2.
 
 ### Release fixes (2026-12-10): Beastiary 1.20.0, Mimic 1.14.0, Gnomicide 1.11.0, Bonecrawl 1.14.0
 - **Beastiary 1.20.0**: no more clicks going into or out of Brood. The overhead filter's memory was cleared every 256 samples while the height glided; now only its coefficients change. Largest jump between samples, into Brood: 0.155 before, 0.0054 now (0.0003 when nothing changes). Out of Brood: 0.056 before, 0.010 now.

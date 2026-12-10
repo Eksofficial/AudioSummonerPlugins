@@ -133,6 +133,7 @@ namespace sk::ui
                 m.addItem (1, "Replace with a sound file...");
                 m.addItem (2, "Clear this sound", lens[(size_t) slot] > 0.0f);
                 m.addItem (3, "Clear the whole row");
+                m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
                 m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (tileArea (r, k))),
                     [safe = juce::Component::SafePointer<SoundBank> (this), r, slot] (int id)
                     {

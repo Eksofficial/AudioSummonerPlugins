@@ -135,6 +135,7 @@ public:
         if (! isEnabled()) return;
         juce::PopupMenu m;
         for (int i = 0; i < names.size(); ++i) m.addItem (i + 1, names[i], true, i == index);
+        m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                          [safe = juce::Component::SafePointer<HlChoice> (this)] (int r)
                          {

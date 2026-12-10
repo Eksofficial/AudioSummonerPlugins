@@ -1270,6 +1270,7 @@ void HarbingerStemChip::mouseDown (const juce::MouseEvent& e)
     juce::PopupMenu m;
     m.addItem (1, "Render the stems again", ! (busy && busy()));
     m.addItem (2, "Show renders folder", ready());
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
         [safe = juce::Component::SafePointer<HarbingerStemChip> (this)] (int r)
         {

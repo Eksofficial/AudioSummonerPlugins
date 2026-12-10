@@ -108,6 +108,7 @@ void HeraldSpecBox::mouseDown (const juce::MouseEvent&)
     const int cur = juce::jlimit (0, kNumSpecs - 1, (int) std::lround (proc.getParam (pSpec)));
     for (int i = 0; i < kNumSpecs; ++i) m.addItem (i + 1, specShort (i), true, i == cur);
     juce::Component::SafePointer<HeraldSpecBox> sp (this);
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [sp] (int r)
     {
         if (sp != nullptr && r > 0) sp->proc.setParamFromUi (pSpec, (float) (r - 1));
@@ -528,6 +529,7 @@ void HeraldMap::showMenu (int idx)
     if (take != nullptr) m.addItem (5, "Forget the dropped take");
     if (m.getNumItems() == 0) return;
     juce::Component::SafePointer<HeraldMap> sp (this);
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [sp, id] (int r)
     {
         if (sp == nullptr) return;

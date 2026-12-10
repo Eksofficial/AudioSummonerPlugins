@@ -340,6 +340,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
             juce::PopupMenu m;
             m.addSectionHeader ("MONITOR (not in the bounce: set Off before you export)");
             for (int i = 0; i < sk::mon::kModes; ++i) m.addItem (i + 1, sk::mon::name (i), true, typed.getMonitor() == i);
+            m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&binKey), [this] (int r)
             {
                 if (r <= 0) return;
@@ -665,6 +666,7 @@ void PrismConsole::presetMenu()
     const int cur = typed.getPresetIndex();
     sk::fillPresetMenu (m, typed, cur);
     sk::clip::addItems (m, typed, typed.getName());                                   // PLACE: copy / paste between consoles (SkPlaceClip.h)
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
                      [this] (int r) { if (sk::clip::handle (r, typed, typed.getName())) return; if (r > 0) typed.applyPreset (r - 1); });
 }
@@ -1037,6 +1039,7 @@ void PrismConsole::randMenu()
     m.addItem (1, "Randomise this page");
     m.addItem (2, "Undo the last random", randSession.canUndo());
     m.addItem (3, "Unlock every control on this page");
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&randKey), [this] (int r)
     {
         if (r == 1) randomisePage();

@@ -605,6 +605,7 @@ void MasqueradeMap::showCardMenu (int i)
     m.addItem (4, "Show the renders folder", ! files.empty());
     m.addItem (5, "Stop");
     juce::Component::SafePointer<MasqueradeMap> sp (this);
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [sp, i, have] (int r)
     {
         if (sp == nullptr || r == 0) return;

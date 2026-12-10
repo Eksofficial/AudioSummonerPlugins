@@ -817,6 +817,7 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
         juce::PopupMenu m;
         for (int i = 0; i < wb::kNumSpaces; ++i) m.addItem (i + 1, wb::kSpaces[i].name);
         juce::Component::SafePointer<WarbandAudioProcessorEditor> self (this);
+        m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&spaceButton), [self] (int r) { if (self != nullptr && r > 0) self->proc.applySpace (r - 1); });
     };
     pages[2].addAndMakeVisible (spaceButton);
