@@ -33,7 +33,7 @@ namespace vne
         // x: the eight speaker samples; slots: how many are in use (for the angles); the ears come back in l and r
         void process (const double* x, int slots, double& l, double& r)
         {
-            pos = (pos + 1) & 63; l = r = 0.0;
+            pos = (pos + 1) & 255; l = r = 0.0;
             const int n = slots >= 8 ? 8 : (slots >= 6 ? 6 : std::max (1, std::min (2, slots)));
             for (int k = 0; k < n; ++k)
             {
@@ -45,7 +45,7 @@ namespace vne
                 for (int e = 0; e < 2; ++e)
                 {
                     const double lag = e == 0 ? lagL : lagR, far = (e == 0 ? sn > 0.0 : sn < 0.0) ? std::abs (sn) : 0.0;
-                    double d = s.ring[e][(pos - (int) lag) & 63] * (1.0 - (lag - (int) lag)) + s.ring[e][(pos - (int) lag - 1) & 63] * (lag - (int) lag);
+                    double d = s.ring[e][(pos - (int) lag) & 255] * (1.0 - (lag - (int) lag)) + s.ring[e][(pos - (int) lag - 1) & 255] * (lag - (int) lag);
                     const double fc = 16000.0 - 13500.0 * far, c = 1.0 - std::exp (-6.283185307179586 * fc / sr);
                     s.lp[e] += (d - s.lp[e]) * c; d = s.lp[e];
                     const double rear = cs < 0.0 ? -cs * 0.6 : 0.0, cr = 1.0 - std::exp (-6.283185307179586 * 6500.0 / sr);       // behind: duller
@@ -63,7 +63,8 @@ namespace vne
             double d = deg[slot]; if (n >= 8 && (slot == 4 || slot == 5)) d = slot == 4 ? -90.0 : 90.0; if (n == 1) d = 0.0;
             return d * 3.14159265358979323846 / 180.0;
         }
-        struct Spk { double ring[2][64] = {}; double lp[2] = {}, rr[2] = {}; };
+        struct Spk { double ring[2][256] = {};          // 1.18.0: 256 (was 64): the far ear's delay is 126 samples at 192 kHz
+                     double lp[2] = {}, rr[2] = {}; };
         double sr = 48000.0; std::array<Spk, 8> sp; int pos = 0;
     };
 
@@ -95,7 +96,7 @@ namespace vne
             for (auto* l : { &lim[0], &lim[1], &lim[2], &lim[3] }) { l->prepare (sr, 1.5, 80.0, true); }
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
             flyBuf.assign ((size_t) (2.0 * sr) + 8, 0.0); flyW = 0;
-            cached = false; snapped = false;
+            cached = false; snapped = false; gSnap = false; smK = 1.0 - sk::timeCoef (0.010, sr);
             reset();
         }
         void reset()
@@ -135,6 +136,7 @@ namespace vne
             lfeOn = v[pLfe] > 0.5f; hold = v[pOrbHold] > 0.5f; holdAng = v[pOrbAngle] * 0.017453292519943295;
             for (int k = 0; k < 8; ++k) own[k] = v[pS0 + k];
             mix = v[pMix] * 0.01; outG = sk::dbToLin (v[pOutput]);
+            if (! gSnap || ! snapped) { mixS = mix; outS = outG; gSnap = true; }
             path = std::clamp ((int) (v[pPath] + 0.5f), 0, 3); phaseSpread = v[pPhaseSpread] * 0.01; smoothMs = v[pSmooth]; resoFB = v[pResoFB] * 0.01; linkPairs = v[pLinkPairs] > 0.5f; lfeFollow = v[pLfeFollow] > 0.5f; lfeMute = v[pLfeMute] > 0.5f; stereoFirst = v[pStereo] > 0.5f; preview = v[pPreview] > 0.5f;
             folAmt = v[pFolAmt]; folAtk = sk::timeCoef (v[pFolAtk] * 0.001, sr); folRel = sk::timeCoef (v[pFolRel] * 0.001, sr); folWho = std::clamp ((int) (v[pFolWho] + 0.5f), 0, 2);
             soloMask = 0; for (int k = 0; k < 8; ++k) if (v[pSolo0 + k] > 0.5f) soloMask |= 1 << k;
@@ -242,7 +244,8 @@ namespace vne
                 if (! std::isfinite (wet[k])) { wet[k] = 0.0; filt[(size_t) k].reset(); }
             }
             double o[8];
-            for (int k = 0; k < 8; ++k) o[k] = (dry[k] * (1.0 - mix) + wet[k] * mix) * outG;
+            mixS += (mix - mixS) * smK; outS += (outG - outS) * smK;                   // 1.18.0: Mix and Output glide
+            for (int k = 0; k < 8; ++k) o[k] = (dry[k] * (1.0 - mixS) + wet[k] * mixS) * outS;
             if (lfeMute) o[3] = 0.0;
             // a wall between the source and some speakers: duller, quieter, with a little leaking through
             if (occNowS > 0.0005)
@@ -351,6 +354,7 @@ namespace vne
         bool flyOnP = false, flyLoop = false, flyAuto = true, flyRun = false, flyActive = false, extFly = false, flyInit = false; double extFlyPos = 0.0;
         double flyTime = 4.0, flyPosP = 0.0, flyAxis = 0.0, flyReach = 70.0, flyDist = 8.0, flyDopp = 1.0, flyT = 0.0, flyG = 0.0, flyLp = 0.0, flyLpA = 0.5, flyDly = 0.0, flyDlyT = 0.0, flyDlyStep = 0.0, flyPosNow = 0.0, flyAng = 0.0, flyR = 8.0, flyGn = 1.0, flyRatioNow = 1.0, flyGains[8] {};
         std::vector<double> flyBuf; int flyW = 0;
+        double mixS = 1.0, outS = 1.0, smK = 0.002; bool gSnap = false;
         double sr = 48000.0, cut = 1200.0, reso = 0.3, drive = 0.0, phaseAmt = 0.0, fb = 0.0, lr = 0.0, orbit = 0.0, rate = 12.0, mix = 1.0, outG = 1.0;
         int path = 0, folWho = 0; unsigned soloMask = 0; bool linkPairs = false, lfeFollow = false, lfeMute = false;
         double phaseSpread = 0.0, smoothMs = 6.0, resoFB = 0.0, folAmt = 0.0, folAtk = 0.99, folRel = 0.999, envNow = 0.0, folLevel = 0.0, randAng = 0.0, randTgt = 0.0, randT = 0.0; sk::Rng rng;

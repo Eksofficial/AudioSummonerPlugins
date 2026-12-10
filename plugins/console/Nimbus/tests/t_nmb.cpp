@@ -135,7 +135,7 @@ int main()
         Rig r; r.set (pMode, 2); r.set (pMix, 100); r.set (pReverb, 0); r.set (pPosition, 50); r.set (pSize, 15); r.set (pTexture, 0); r.set (pScatter, 0); r.set (pSpread, 0); r.set (pFeedback, 60);
         const int lat = r.d.getLatencySamples();
         auto o = render (r, 2, 60000, impulse);
-        size_t pk = 0; double pm = 0; for (size_t i = 3000; i < 40000; ++i) if (std::abs (o[0][i]) > pm) { pm = std::abs (o[0][i]); pk = i; }
+        size_t pk = 0; double pm = 0; for (size_t i = 3100 + (size_t) lat; i < 40000; ++i) if (std::abs (o[0][i]) > pm) { pm = std::abs (o[0][i]); pk = i; }
         const double expect = 0.02 * SR + 0.25 * (30000 - 0.02 * SR - 2.0) + 100 + lat;     // the buffer holds 1 s: Position 50 % -> Position squared 0.25
         (void) expect;
         const double t1 = (double) pk - 100 - lat;

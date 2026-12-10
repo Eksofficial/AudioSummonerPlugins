@@ -182,6 +182,16 @@ namespace sk
             return buf[(size_t) (ri & mask)] * (1.0 - fr) + buf[(size_t) ((ri + 1) & mask)] * fr;
         }
         inline double readInt (int d) const { return buf[(size_t) ((pos - 1 - d) & mask)]; }
+        // a four-point (Hermite) read: keeps the highs at a fractional delay (opt-in; read() stays linear for the plugins that use it)
+        inline double readCubic (double d) const
+        {
+            double rp = (double) (pos - 1) - d;
+            while (rp < 0.0) rp += size;
+            const int i = (int) rp; const double f = rp - i;
+            const double y0 = buf[(size_t) ((i - 1) & mask)], y1 = buf[(size_t) (i & mask)], y2 = buf[(size_t) ((i + 1) & mask)], y3 = buf[(size_t) ((i + 2) & mask)];
+            const double c1 = 0.5 * (y2 - y0), c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3, c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+            return ((c3 * f + c2) * f + c1) * f + y1;
+        }
     };
 
     struct Allpass
@@ -223,6 +233,19 @@ namespace sk
             return (r.read (baseDelay + p * win) * hann01 (p)
                   + r.read (baseDelay + p2 * win) * hann01 (p2)
                   + r.read (baseDelay + p3 * win) * hann01 (p3)) * 0.66666667;
+        }
+        // the same with four-point reads (opt-in): a shifter inside a feedback loop does not dull the sound on every pass
+        inline double processHq (const Ring& r, double baseDelay)
+        {
+            double p = phi + inc;
+            if (p >= 1.0) p -= 1.0;
+            if (p < 0.0) p += 1.0;
+            phi = p;
+            double p2 = p + 0.33333333; if (p2 >= 1.0) p2 -= 1.0;
+            double p3 = p + 0.66666667; if (p3 >= 1.0) p3 -= 1.0;
+            return (r.readCubic (baseDelay + p * win) * hann01 (p)
+                  + r.readCubic (baseDelay + p2 * win) * hann01 (p2)
+                  + r.readCubic (baseDelay + p3 * win) * hann01 (p3)) * 0.66666667;
         }
     };
 

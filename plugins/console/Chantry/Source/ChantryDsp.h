@@ -53,7 +53,7 @@ namespace chn
             for (auto& a : apd) { a[0].init ((int) (0.0071 * sr) + 2); a[1].init ((int) (0.0107 * sr) + 2); a[2].init ((int) (0.0163 * sr) + 2); }
             earlyRing.init ((int) (0.12 * sr) + 16); cring.init ((int) (0.25 * sr) + 16);
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
-            cached = false; snapped = false;
+            cached = false; snapped = false; gSnap = false; naRun = 0; smK = 1.0 - sk::timeCoef (0.010, sr);
             reset();
         }
         void reset()
@@ -95,6 +95,7 @@ namespace chn
             place = std::clamp ((int) (v[pPlace] + 0.5f), 0, 3); rotateRad = v[pRotate] * 0.017453292519943295; rearLin = sk::dbToLin (v[pRearLvl]); send = std::clamp ((int) (v[pSend] + 0.5f), 0, 1);
             rtLow = v[pRtLow]; rtMid = v[pRtMid]; rtHigh = v[pRtHigh]; early = v[pEarly] * 0.01; diffuse = v[pDiffuse] * 0.01;
             crowdN = v[pCrowd]; crowdType = std::clamp ((int) (v[pCrowdType] + 0.5f), 0, 3); crowdLin = sk::dbToLin (v[pCrowdLvl]); crowdScat = v[pCrowdScatter] * 0.01; crowdDet = v[pCrowdDetune] * 0.01; menace = v[pMenace] * 0.01;
+            if (! gSnap || ! snapped) { dryS = dryW; wetS = wetW; crowdS = crowdW; outS = outG; for (int k = 0; k < kLines; ++k) trimS[k] = trim[k]; gSnap = true; }
             loopHp = v[pLoopHp]; loopLp = v[pLoopLp]; frzIn = v[pFrzIn]; frzOut = v[pFrzOut]; frzSlow = v[pFrzMode] > 0.5f; duckRel = v[pDuckRel];
         }
 
@@ -193,8 +194,11 @@ namespace chn
                 sL = sL * (1.0 - diffuse) + dL * diffuse; sR = sR * (1.0 - diffuse) + dR * diffuse; sM = 0.5 * (sL + sR);
             }
             const int na = std::max (1, (int) std::ceil (nAct - 1.0e-9));
+            // 1.21.0: a line that comes back on starts empty (it used to keep the sound it held when it went off, and played it again)
+            for (int k = naRun; k < na; ++k) { Line& l = ln[(size_t) k]; l.ring.clear(); l.lpState = l.loSt = l.hiSt = l.hpSt = l.lp2 = 0.0; l.level = 0.0; }
+            naRun = na;
             // 1. what the lines say now
-            double rd[kLines], sum = 0.0;
+            double rd[kLines], sum = 0.0, gsq = 0.0;
             for (int k = 0; k < na; ++k)
             {
                 Line& l = ln[(size_t) k];
@@ -203,16 +207,16 @@ namespace chn
                 double d = l.len + modSamples * lfo;
                 d = std::clamp (d, 2.0, (double) l.ring.size - 8.0);
                 rd[k] = readCubic (l.ring, d);
-                sum += rd[k];
+                sum += rd[k] * l.gain; gsq += l.gain * l.gain;                          // 1.21.0: a line joins the room's matrix as it fades in
             }
             lfoPhase += 6.283185307179586 * modRateNow / sr; if (lfoPhase > 6.283185307179586) lfoPhase -= 6.283185307179586;
             // 2. the loop: each line feeds itself at low Density and all of them feed each other (a Householder matrix) at high
             double wet[8] = {};
-            const double hh = 2.0 / (double) na;
+            const double hh = gsq > 1.0e-9 ? 2.0 / gsq : 0.0;                           // a Householder reflection on the lines weighted by their fade: still lossless
             for (int k = 0; k < na; ++k)
             {
                 Line& l = ln[(size_t) k];
-                const double own = rd[k], mixed = rd[k] - hh * sum;
+                const double own = rd[k], mixed = rd[k] - hh * l.gain * sum;
                 // the room's tone: the lows and the highs of the matrix decay at their own times
                 l.loSt = l.loK * l.loSt + (1.0 - l.loK) * mixed; l.hiSt = l.hiK * l.hiSt + (1.0 - l.hiK) * mixed;
                 const double mixedAdj = mixed + room * (l.rLow * l.loSt + l.rHigh * (mixed - l.hiSt));
@@ -226,7 +230,8 @@ namespace chn
                 const bool lone = (k == na - 1) && (na & 1);
                 const double src = n < 2 ? sM : (lone ? 0.5 * (sL + sR) : ((send == 0 ? sideR[k] : (k & 1)) ? 0.25 * sL + 0.75 * sR : 0.75 * sL + 0.25 * sR));
                 l.ring.push (src * injG * (1.0 - frzAmt) + fbd);
-                const double lv = rd[k] * l.gain * trim[k];
+                trimS[k] += (trim[k] - trimS[k]) * smK;                                   // 1.21.0: line levels glide
+                const double lv = rd[k] * l.gain * trimS[k];
                 l.level = std::max (l.level * 0.9997, std::abs (lv));
                 // place the line round the room
                 if (send == 0) { for (int c = 0; c < n; ++c) { l.cur[c] += (l.pan[c] - l.cur[c]) * 0.003; wet[c] += lv * l.cur[c]; } }      // Channel: a change of side glides over a few ms
@@ -278,11 +283,12 @@ namespace chn
             { double wm = 0.0; for (int c = 0; c < std::min (n, 2); ++c) wm += wet[c] * wetG; wetSpec.push (0.5 * wm); }
             // 3. mix, output, the limiter on each pair
             double o[8] = {};
+            dryS += (dryW - dryS) * smK; wetS += (wetW - wetS) * smK; crowdS += (crowdW - crowdS) * smK; outS += (outG - outS) * smK;   // 1.21.0: Mix and Output glide
             for (int c = 0; c < n; ++c)
             {
                 const double w = std::isfinite (wet[c]) ? wet[c] * wetG * duckSm : 0.0;
                 const double cw = std::isfinite (cb[c]) ? cb[c] * wetG * duckSm : 0.0;
-                o[c] = (in[c] * dryW + w * wetW + cw * crowdW) * outG;             // equal power (1.20.0): the effect is stronger through the middle of the Mix
+                o[c] = (in[c] * dryS + w * wetS + cw * crowdS) * outS;             // equal power (1.20.0): the effect is stronger through the middle of the Mix
             }
             for (int pr = 0; pr < 4; ++pr) lim[(size_t) pr].process (o[pr * 2], o[pr * 2 + 1], o[pr * 2], o[pr * 2 + 1]);
             double op = 0.0, ip = std::max (std::abs (inL), std::abs (inR));
@@ -365,7 +371,7 @@ namespace chn
                 l.fbSelf = std::clamp (feedback, -1.0, 1.0) * 0.97 * l.gain;
                 const double Lsec = l.len / sr;
                 l.fbRoom = std::min (0.9995, std::pow (10.0, -3.0 * Lsec / std::max (0.05, decay * rtMid))) * l.gain;
-                { const double g0 = std::max (1.0e-6, l.fbRoom / std::max (1.0e-6, l.gain)); l.rLow = std::pow (g0, 1.0 / rtLow - 1.0 / rtMid) - 1.0; l.rHigh = std::pow (g0, 1.0 / rtHigh - 1.0 / rtMid) - 1.0; }
+                { const double g0 = std::max (1.0e-6, l.fbRoom / std::max (1.0e-6, l.gain)); l.rLow = std::pow (g0, rtMid / rtLow - 1.0) - 1.0; l.rHigh = std::pow (g0, rtMid / rtHigh - 1.0) - 1.0; }   // 1.21.0: right whatever Mid is (was 1 / Low - 1 / Mid)
                 l.loK = std::exp (-6.283185307179586 * 250.0 / sr); l.hiK = std::exp (-6.283185307179586 * 3000.0 / sr);
                 l.hpK = loopHp > 21.0 ? std::exp (-6.283185307179586 * loopHp / sr) : 0.0; l.lpK2 = loopLp < 19990.0 ? std::exp (-6.283185307179586 * std::min (loopLp, 0.45 * sr) / sr) : 0.0;
                 l.lpK = lpk;
@@ -513,7 +519,7 @@ namespace chn
         static double hash01 (unsigned s, int a) { unsigned long long z = ((unsigned long long) s * 0x9E3779B97F4A7C15ull) ^ ((unsigned long long) (a + 1) * 0xBF58476D1CE4E5B9ull); z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull; z = (z ^ (z >> 27)) * 0x94D049BB133111EBull; z ^= z >> 31; return (double) (z >> 11) * (1.0 / 9007199254740992.0); }
         std::array<CVoice, 16> cv; sk::Ring cring; double crowdN = 0.0, crowdLin = 0.5, crowdScat = 0.5, crowdDet = 0.4, menace = 0.0, crowdAct = 0.0, crowdNorm = 1.0, crowdOutPk = 0.0, crowdAngDeg[16] {}; int crowdType = 1;
         double lineAngDeg[kLines] {}, sideR[kLines] {}; sk::Yin yin; std::array<std::array<sk::Allpass, 3>, 2> apd; sk::Ring earlyRing;
-        double dryW = 0.8, wetW = 0.59, crowdW = 0.75;
+        double dryW = 0.8, wetW = 0.59, crowdW = 0.75, dryS = 0.8, wetS = 0.59, crowdS = 0.75, outS = 1.0, smK = 0.002, trimS[kLines] {}; bool gSnap = false; int naRun = 0;
         double sr = 48000.0, density = 25.0, size = 0.5, feedback = 0.0, decay = 2.5, damping = 0.4, modRate = 0.6, modDepth = 0.4, spread = 0.7, tune = 0.0, mix = 0.4, outG = 1.0;
         double densSm = 25.0, nAct = 3.0, room = 0.0, modSamples = 0.0, lenK = 1.0, injG = 1.0, wetG = 1.0, lfoPhase = 0.0, dcIn = 0.0, dcOut = 0.0, inPk = 0.0, outPk = 0.0;
         int root = 0, scale = 0, tick = 0, slotsUsed = 2, noteOf[kLines] {};

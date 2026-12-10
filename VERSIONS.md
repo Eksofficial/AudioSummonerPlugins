@@ -88,12 +88,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.0.0 |
 | | | Reach | 1.0.0 |
 | | | Delve | 1.1.2 |
-| | | Prism | 2.21.0 |
-| | | Vane | 1.17.0 |
-| | | Chantry | 1.20.0 |
-| | | Reckoner | 1.19.0 |
-| | | Nimbus | 1.14.0 |
-| | | Anvil | 1.10.0 |
+| | | Prism | 2.22.0 |
+| | | Vane | 1.18.0 |
+| | | Chantry | 1.21.0 |
+| | | Reckoner | 1.20.0 |
+| | | Nimbus | 1.15.0 |
+| | | Anvil | 1.11.0 |
 | | | Warden | 1.5.0 |
 | | | Fray | 1.9.0 |
 | | | Vault | 1.9.0 |
@@ -111,6 +111,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Console audit fixes (2026-12-10): Anvil 1.11.0, Chantry 1.21.0, Nimbus 1.15.0, Prism 2.22.0, Reckoner 1.20.0, Vane 1.18.0
+A DSP audit of the six Console plugins. Every number below comes from synthetic tests (tones, noise, impulses), not from real material or a DAW.
+- All six: Blend / Mix, Output and the other level controls glide over about 10 ms instead of jumping once per block (no zipper noise or clicks when they are automated). They snap to their values until the first sample is processed, so a session opens at its settings.
+- Kit (opt-in, no other plugin changes): `sk::Ring::readCubic` (a Hermite fractional read) and `sk::Shifter::processHq`, which uses it.
+- Prism: echoes and the shifter use the Hermite read instead of linear interpolation, so repeats no longer go dull when Time falls between samples (the 10th echo at 10 kHz: -19.1 dB before, -5.9 dB now, relative to 1 kHz). A line switched off fades out over 30 ms and its echoes ring out; a new line fades in.
+- Vane: the binaural delay ring is 256 samples instead of 64; at 192 kHz the far-ear delay needs 126 samples and used to wrap. At 48 kHz the output is bit for bit the same.
+- Chantry: a line that comes back on (Density going up again) starts silent instead of replaying old audio (-26 dB of stale sound before). The feedback mix stays lossless while lines fade. Low and High decay now follow their times when Mid is not 1 (before this, they were off by the Mid ratio).
+- Nimbus: Stretch aligns its grains to the waveform (a WSOLA search over about 12 ms), and regular grains are levelled by the window sum. On a steady tone the level swing drops from 5.8 to 20.8 dB to 0.6 dB (Stretch, Texture 0 to 30), and from 8.6 dB to 0.6 dB (Looping Delay, Texture 30). Texture 60 and above still pulse, by design.
+- Anvil: oversampling is now an 81-tap polyphase filter (latency 20 samples, was 7) and the saturators use first-order anti-aliasing (ADAA). Aliases under 16 kHz with oversampling on, measured on a 3.5 kHz tone: -31 / +1 / -28 / -23 dB before, -86 / -80 / -93 / -62 dB now (Tape / Fold / Clip / Fuzz). The two low bands follow a held peak, so their followers no longer ripple with the bass: added distortion on a 45 to 160 Hz sine falls from -52 to -71 dB to below -108 dB. Make-up gain is cached. With oversampling off, the sound is unchanged apart from the hold.
+- Reckoner: bells and shelves use a matched (Vicanek) design, so the top octave keeps the analog shape. The worst error up to 20 kHz at 48 kHz is 2.5 dB, was 8.7 dB (bells), and 1 to 2 dB, was 3.4 to 11 dB (shelves at Q 2 or less). Shelves above Q 2 keep the old design. Learn and the window's curve use the same filters. Carve glides every 16 samples.
+- Tests changed: Nimbus "Looping Delay echoes an impulse" now looks for the echo after the impulse's own delay; the repeats are now exactly level, so the earliest repeat was found first.
 
 ### Lich 3.2.0 (2026-12-09): Beast layer, Render mode, Mouth
 - BEAST (a new spell): up to four of your own animal recordings (click a row or drop files; 10 s each) play under the voice as grains that follow its loudness (silent in the gaps), its pitch (Follow, plus a Pitch offset in semitones) and its spectral shape (Shape: a 16-band vocoder blend). Sound picks one recording or Cycle (the next loaded one at each new phrase after a pause). Loading the first sound sets Beast to 50 if it was off.

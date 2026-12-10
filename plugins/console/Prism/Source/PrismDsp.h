@@ -58,7 +58,7 @@ namespace prm
             limiter.prepare (sr); wetSpec.prepare (sr); wall.prepare (sr);
             fast.set (sr, 0.003, 0.12);
             slowEnv.set (sr, 0.004, 0.25);
-            cOut = sk::timeCoef (0.010, sr);
+            cOut = sk::timeCoef (0.010, sr); fadeStep = 1.0 / (0.03 * sr);
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
             last.fill (-1.0e9f);
             dirty = true;
@@ -70,7 +70,7 @@ namespace prm
             trBack[0] = trBack[1] = 0.0;
             for (auto& l : ln) clearLine (l);
             limiter.reset(); wetSpec.reset(); wall.reset();
-            outG = tOut; fast.v = slowEnv.v = 0.0; duckSm = 1.0; duckFilt.reset(); duckFilt2.reset();
+            outG = tOut; gSnap = false; ran = false; fast.v = slowEnv.v = 0.0; duckSm = 1.0; duckFilt.reset(); duckFilt2.reset();
             gPh = 0.0; lfoPh = 0.0; hitHold = 0; cnt = 0; nLast = 0;
             for (auto& l : ln) { l.dSl = l.dTo = l.dFrom = 0.0; l.xf = 1.0; }
             primed = false;
@@ -147,6 +147,7 @@ namespace prm
             wobShape = std::clamp ((int) std::lround (v[pWobShape]), 0, 2); wobRate = v[pWobRate]; glideK = 1.0 - std::exp (-1.0 / (std::max (0.02, (double) v[pGlide]) * sr * 0.22));
             if (! frozenWas && frozen) frzAge = 0.0;
             frozenWas = frozen;
+            if (! gSnap || ! ran) { dryS = dryG; wetS = wetG; for (int i = 0; i < kLines; ++i) effLinS[i] = effLin[i]; gSnap = true; }
             cnt = 0;
         }
 
@@ -170,9 +171,12 @@ namespace prm
 
             // every line: what comes out of it now
             double wet[kLines][2] = {};
-            for (int i = 0; i < nLines; ++i)
+            int nRun = nLines;                                                   // 2.22.0: a line that was switched off rings out over a short fade
+            for (int i = nLines; i < kLines; ++i) if (ln[(size_t) i].fade > 0.0) nRun = i + 1;
+            for (int i = 0; i < nRun; ++i)
             {
                 Line& l = ln[(size_t) i];
+                l.fade = i < nLines ? std::min (1.0, l.fade + fadeStep) : std::max (0.0, l.fade - fadeStep);
                 // its time: it glides (Doppler) or crossfades (Fade) when Time changes
                 const double tgt = l.target;
                 if (mode == mFade)
@@ -206,19 +210,19 @@ namespace prm
                     {
                         const double dl = d - shiftDelay;
                         const double G = std::max (32.0, std::min (grainS, dl - 4.0));
-                        double y = l.r[k].read (dl) * aN;
+                        double y = l.r[k].readCubic (dl) * aN;
                         if (rev > 0.001)
-                            y += aR * (w1 * l.r[k].read (dl - G + 2.0 * G * gPh) + w2 * l.r[k].read (dl - G + 2.0 * G * gp2));   // the delay rises 2 samples a sample: the read runs backwards
+                            y += aR * (w1 * l.r[k].readCubic (dl - G + 2.0 * G * gPh) + w2 * l.r[k].readCubic (dl - G + 2.0 * G * gp2));   // the delay rises 2 samples a sample: the read runs backwards
                         return y;
                     };
                     double y;
                     if (l.xf < 1.0) y = std::cos (l.xf * 1.5707963) * readAt (dFrom) + std::sin (l.xf * 1.5707963) * readAt (dTo);
                     else y = readAt (dTo);
                     l.s[k].push (y);
-                    const double plain = l.s[k].read (shiftDelay);
+                    const double plain = l.s[k].readCubic (shiftDelay);
                     double s;
-                    if (mode >= mShimmer) s = 0.5 * (plain + l.sh[k].process (l.s[k], shiftBase));
-                    else s = l.useShift ? l.sh[k].process (l.s[k], shiftBase) : plain;
+                    if (mode >= mShimmer) s = 0.5 * (plain + l.sh[k].processHq (l.s[k], shiftBase));
+                    else s = l.useShift ? l.sh[k].processHq (l.s[k], shiftBase) : plain;
                     // the effects, only on the echoes
                     s = l.hp[k].process (s);
                     if (l.lpOn) s = l.lp[k].process (s);
@@ -255,13 +259,15 @@ namespace prm
                 }
                 l.r[0].push (a); l.r[1].push (b);
             }
+            for (int i = nLines; i < nRun; ++i) { Line& l = ln[(size_t) i]; l.r[0].push (wet[i][0] * l.fb); l.r[1].push (wet[i][1] * l.fb); }   // fading out: no new sound, the echoes go on
 
             // what you hear: the lines, each placed (a stereo track: by Spread and the line's angle; a surround room: round the listener at the line's angle)
             double ws[8] = {};
             const double norm = 1.0 / std::sqrt ((double) nLines);
-            for (int i = 0; i < nLines; ++i)
+            for (int i = 0; i < nRun; ++i)
             {
-                const double bal = ln[(size_t) i].bal, lv = effLin[i] * norm;
+                effLinS[i] += (effLin[i] - effLinS[i]) * (1.0 - cOut);              // 2.22.0: a line's level glides
+                const double bal = ln[(size_t) i].bal, lv = effLinS[i] * norm * ln[(size_t) i].fade;
                 if (n <= 2)
                 {
                     ws[0] += wet[i][0] * (1.0 - std::max (0.0, bal)) * lv;
@@ -304,12 +310,13 @@ namespace prm
             const double dTarget = 1.0 - duck * x;
             duckSm += (dTarget - duckSm) * (dTarget < duckSm ? duckAtk : duckRel);
             if (tailFading) { tailGain = std::max (0.0, tailGain - 1.0 / (std::max (0.1, fadeS) * sr)); }
-            const double wg = wetG * duckSm * tailGain;
+            ran = true; dryS += (dryG - dryS) * (1.0 - cOut); wetS += (wetG - wetS) * (1.0 - cOut);   // 2.22.0: Mix glides
+            const double wg = wetS * duckSm * tailGain;
             for (int c = 0; c < 8; ++c) ws[c] *= wg;
             const double wl = ws[0], wr = ws[1];
             outG += (tOut - outG) * (1.0 - cOut);
             double io[8];
-            for (int c = 0; c < n; ++c) io[c] = (in[c] * dryG + ws[c]) * outG;
+            for (int c = 0; c < n; ++c) io[c] = (in[c] * dryS + ws[c]) * outG;
             if (wall.active()) { if (++wallCnt >= 32) { wallCnt = 0; wall.control (n, 32); } wall.process (io, n); }     // the wall (Occlusion)
             limiter.process (io, n);
             for (int c = 0; c < 8; ++c) out[c] = (c < n && std::isfinite (io[c])) ? io[c] : 0.0;
@@ -373,7 +380,7 @@ namespace prm
             AP ap[2][2];
             sk::Shifter sh[2];
             sk::Biquad hp[2], lp[2];
-            double held[2] = {}, hph[2] = {};
+            double held[2] = {}, hph[2] = {}, fade = 0.0;
             double dTo = 0.0, dFrom = 0.0, dSl = 0.0, xf = 1.0, target = 0.0, bal = 0.0, lvl = 0.0, drift = 0.0, driftT = 0.0, driftV = 0.0, drift2 = 0.0, driftT2 = 0.0, driftV2 = 0.0, ang = 0.0, wobNow = 0.0, pathPh = 0.0, pathT = 0.0, pathV = 0.0;
             bool active = false;
             // this line's own settings (from its row of controls)
@@ -434,7 +441,11 @@ namespace prm
             for (int i = 0; i < kLines; ++i)
             {
                 Line& l = ln[(size_t) i];
-                if (i < nLines && ! l.active) { clearLine (l); l.active = true; l.dTo = l.dFrom = l.dSl = 0.0; l.xf = 1.0; primedLine (i); }
+                if (i < nLines && ! l.active)
+                {
+                    if (l.fade <= 0.0) { clearLine (l); l.fade = primed ? 0.0 : 1.0; l.dTo = l.dFrom = l.dSl = 0.0; l.xf = 1.0; primedLine (i); }   // still fading out: it simply comes back
+                    l.active = true;
+                }
                 if (i >= nLines) l.active = false;
                 // the shifter's window: long when there is room, short for a short delay (its own delay is taken off the line's)
                 const double minT = 10.0 * 0.001 * sr;
@@ -504,6 +515,7 @@ namespace prm
         int path = 0, tailMode = 0, frzBars = 0, wobShape = 0, slotsUsed = 2; bool wasPlaying = false, tailFading = false, frozenWas = false, frozenTimeout = false;
         double stepDeg = 90.0, distance = 1.0, rearLin = 1.0, baseAng[4] = { -60.0, -20.0, 20.0, 60.0 }, lineLin[4] = { 1.0, 1.0, 1.0, 1.0 }, swing = 0.0, humanize = 0.0, duckAtk = 0.01, duckRel = 0.0012, fadeS = 2.0, wobRate = 1.0, glideK = 0.00045, tailGain = 1.0, frzAge = 0.0;
         bool sync = false, frozen = false, dirty = true, primed = false;
+        double dryS = 1.0, wetS = 0.7, effLinS[4] = { 1.0, 1.0, 1.0, 1.0 }, fadeStep = 1.0 / 1440.0; bool gSnap = false, ran = false;
         double lineDist[4] = { 1.0, 1.0, 1.0, 1.0 }; bool angUsed = false;
         double trBack[2] = { 0.0, 0.0 }, bAng[4] = { -60.0, -20.0, 20.0, 60.0 }; bool aDef = true, bDef = true;
         double bT = 0.0, bCur = 0.0, effAng[4] = { -60.0, -20.0, 20.0, 60.0 }, effLin[4] = { 1.0, 1.0, 1.0, 1.0 }, effDist = 1.0, sizeMul = 1.0; bool bWas = false;

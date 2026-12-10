@@ -39,20 +39,76 @@ namespace rkn
         void reset() { z1 = z2 = 0; }
     };
     inline Coef norm (double b0, double b1, double b2, double a0, double a1, double a2) { return { b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0 }; }
-    inline Coef peaking (double sr, double f, double gDb, double q)
+    inline Coef peakingRbj (double sr, double f, double gDb, double q)
     {
         const double A = std::pow (10.0, gDb / 40.0), w = 6.283185307179586 * std::min (f, sr * 0.49) / sr, al = std::sin (w) / (2.0 * q), c = std::cos (w);
         return norm (1.0 + al * A, -2.0 * c, 1.0 - al * A, 1.0 + al / A, -2.0 * c, 1.0 - al / A);
     }
-    inline Coef lowShelf (double sr, double f, double gDb, double q)
+    inline Coef lowShelfRbj (double sr, double f, double gDb, double q)
     {
         const double A = std::pow (10.0, gDb / 40.0), w = 6.283185307179586 * std::min (f, sr * 0.49) / sr, al = std::sin (w) / (2.0 * q), c = std::cos (w), s = 2.0 * std::sqrt (A) * al;
         return norm (A * ((A + 1) - (A - 1) * c + s), 2 * A * ((A - 1) - (A + 1) * c), A * ((A + 1) - (A - 1) * c - s), (A + 1) + (A - 1) * c + s, -2 * ((A - 1) + (A + 1) * c), (A + 1) + (A - 1) * c - s);
     }
-    inline Coef highShelf (double sr, double f, double gDb, double q)
+    inline Coef highShelfRbj (double sr, double f, double gDb, double q)
     {
         const double A = std::pow (10.0, gDb / 40.0), w = 6.283185307179586 * std::min (f, sr * 0.49) / sr, al = std::sin (w) / (2.0 * q), c = std::cos (w), s = 2.0 * std::sqrt (A) * al;
         return norm (A * ((A + 1) + (A - 1) * c + s), -2 * A * ((A - 1) + (A + 1) * c), A * ((A + 1) + (A - 1) * c - s), (A + 1) - (A - 1) * c + s, 2 * ((A - 1) - (A + 1) * c), (A + 1) - (A - 1) * c - s);
+    }
+    // 1.20.0: bells and shelves that keep their analog shape up to the top of the range (after Vicanek, "Matched Second Order Digital Filters", 2016).
+    // The poles are placed by impulse invariance (not squeezed toward Nyquist the way the bilinear transform squeezes them), and the zeros are chosen so
+    // the magnitude matches the analog filter exactly at 0 Hz, at the node and at Nyquist. A 12 kHz bell at 48 kHz now reaches +3.6 dB at 20 kHz (as the
+    // analog one does) instead of +0.9. Below a few kHz it is the same filter as before. If the poles would sit past Nyquist the old design is used.
+    template <typename Mag2>
+    inline bool matched (double w0, double wp, double qp, Mag2 T, Coef& out)
+    {
+        if (! (wp > 0.0) || wp > 0.9 * 3.141592653589793 || w0 > 0.95 * 3.141592653589793) return false;
+        const double z = 1.0 / (2.0 * qp), e = std::exp (-z * wp);
+        const double a1 = z <= 1.0 ? -2.0 * e * std::cos (std::sqrt (1.0 - z * z) * wp) : -2.0 * e * std::cosh (std::sqrt (z * z - 1.0) * wp), a2 = e * e;
+        const double A0 = (1.0 + a1 + a2) * (1.0 + a1 + a2), A1 = (1.0 - a1 + a2) * (1.0 - a1 + a2), A2 = -4.0 * a2;
+        const double p1 = std::sin (0.5 * w0) * std::sin (0.5 * w0), p0 = 1.0 - p1, p2 = 4.0 * p0 * p1;
+        const double B0 = T (0.0) * A0, B1 = T (3.141592653589793) * A1;
+        if (p2 < 1.0e-12) return false;
+        const double B2 = (T (w0) * (A0 * p0 + A1 * p1 + A2 * p2) - B0 * p0 - B1 * p1) / p2;
+        const double r0 = std::sqrt (std::max (0.0, B0)), r1 = std::sqrt (std::max (0.0, B1)), W = 0.5 * (r0 + r1), disc = W * W + B2;
+        if (disc < 0.0) return false;
+        const double b0 = 0.5 * (W + std::sqrt (disc)), b1 = 0.5 * (r0 - r1), b2 = b0 > 1.0e-15 ? -B2 / (4.0 * b0) : 0.0;
+        if (! std::isfinite (b0) || ! std::isfinite (b2)) return false;
+        out = { b0, b1, b2, a1, a2 };
+        return true;
+    }
+    // a cut is the exact inverse of the boost of the same size (true of the analog bells and shelves): designed as the boost and turned over, so its narrow
+    // zeros are placed as accurately as a boost's poles
+    inline Coef invert (const Coef& c) { return { 1.0 / c.b0, c.a1 / c.b0, c.a2 / c.b0, c.b1 / c.b0, c.b2 / c.b0 }; }
+    inline Coef peaking (double sr, double f, double gDb, double q)
+    {
+        if (gDb < 0.0) { const Coef b = peaking (sr, f, -gDb, q); return invert (b); }
+        const double A = std::pow (10.0, gDb / 40.0), w0 = 6.283185307179586 * std::min (f, sr * 0.49) / sr;
+        auto T = [&] (double w) { const double W = w / w0, u = 1.0 - W * W, n = A * W / q, d = W / (A * q); return (u * u + n * n) / (u * u + d * d); };
+        Coef c; if (matched (w0, w0, A * q, T, c)) return c;
+        return peakingRbj (sr, f, gDb, q);
+    }
+    inline Coef lowShelf (double sr, double f, double gDb, double q)
+    {
+        if (gDb < 0.0) { const Coef b = lowShelf (sr, f, -gDb, q); return invert (b); }
+        const double A = std::pow (10.0, gDb / 40.0), w0 = 6.283185307179586 * std::min (f, sr * 0.49) / sr;
+        auto T = [&] (double w) { const double W = w / w0, W2 = W * W, k = A * W2 / (q * q); return A * A * ((A - W2) * (A - W2) + k) / ((1.0 - A * W2) * (1.0 - A * W2) + k); };
+        Coef c; if (q <= 2.0 && matched (w0, w0 / std::sqrt (A), q, T, c)) return c;                       // a very resonant shelf (Q over 2) keeps the old design
+        return lowShelfRbj (sr, f, gDb, q);
+    }
+    inline Coef highShelf (double sr, double f, double gDb, double q)
+    {
+        if (gDb < 0.0) { const Coef b = highShelf (sr, f, -gDb, q); return invert (b); }
+        const double A = std::pow (10.0, gDb / 40.0), w0 = 6.283185307179586 * std::min (f, sr * 0.49) / sr;
+        // a high shelf is A^2 over the low shelf of the same size (exactly, in analog): its zeros come from the low shelf's poles (placed by impulse
+        // invariance, below the node) and its poles from the fitted zeros, so nothing has to sit past Nyquist
+        auto T = [&] (double w) { const double W = w / w0, W2 = W * W, k = A * W2 / (q * q); return A * A * ((A - W2) * (A - W2) + k) / ((1.0 - A * W2) * (1.0 - A * W2) + k); };
+        Coef c;
+        if (q <= 2.0 && matched (w0, w0 / std::sqrt (A), q, T, c))
+        {
+            Coef h = invert (c); const double A2 = A * A; h.b0 *= A2; h.b1 *= A2; h.b2 *= A2;
+            if (std::abs (h.a2) < 1.0 && std::abs (h.a1) < 1.0 + h.a2) return h;
+        }
+        return highShelfRbj (sr, f, gDb, q);
     }
     inline Coef highpass (double sr, double f, double q = 0.70710678)
     {
@@ -159,7 +215,7 @@ namespace rkn
             meter.prepare (sr); specIn.prepare (sr); specOut.prepare (sr);
             kPow = 1.0 - std::exp (-1.0 / (0.1 * sr));
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
-            cached = false; snapped = false;
+            cached = false; snapped = false; gSnap = false; smK = 1.0 - sk::timeCoef (0.010, sr);
             reset();
         }
         void reset()
@@ -196,7 +252,7 @@ namespace rkn
             const double aa = std::exp (-1.0 / (std::max (0.05, (double) v[pAttack]) * 0.001 * sr)), rr = std::exp (-1.0 / (std::max (1.0, (double) v[pRelease]) * 0.001 * sr));
             atkC = aa; relC = rr;
             detRms = v[pDetMode] > 0.5f; tilt = v[pTilt]; listen = v[pListen] > 0.5f;
-            cvAtk = std::max (0.005, (double) v[pCvAtk] * 0.001); cvRel = std::max (0.02, (double) v[pCvRel] * 0.001); cvQ = v[pCvWidth];
+            cvDirty = true; cvAtk = std::max (0.005, (double) v[pCvAtk] * 0.001); cvRel = std::max (0.02, (double) v[pCvRel] * 0.001); cvQ = v[pCvWidth];
             { const int rg = std::clamp ((int) (v[pCvRange] + 0.5f), 0, 3); for (int i = 0; i < 8; ++i) rangeOn[i] = rg == 0 || (rg == 1 && i <= 2) || (rg == 2 && i >= 3 && i <= 5) || (rg == 3 && i >= 6); }
             cv2Slot = std::clamp ((int) (v[pCv2Slot] + 0.5f), 0, 8) - 1; cv2Depth = v[pCv2Depth] * 0.01; cv3Slot = std::clamp ((int) (v[pCv3Slot] + 0.5f), 0, 8) - 1; cv3Depth = v[pCv3Depth] * 0.01;
             { static const double tau[3] = { 0.25, 0.1, 0.04 }; kPow = 1.0 - std::exp (-1.0 / (tau[std::clamp ((int) (v[pAnSpeed] + 0.5f), 0, 2)] * sr)); }
@@ -276,6 +332,8 @@ namespace rkn
             if (! std::isfinite (inL)) inL = 0.0;
             if (! std::isfinite (inR)) inR = 0.0;
             if ((tick++ & 15) == 0) update();
+            if (! gSnap) { outS = outG * pairTrim; cmS = compMix; mkS = autoDb + makeupDb; gSnap = true; }
+            outS += (outG * pairTrim - outS) * smK; cmS += (compMix - cmS) * smK; mkS += (autoDb + makeupDb - mkS) * smK;   // 1.20.0: Output, Trim, Mix and Makeup glide
             galePw += (0.5 * (inL * inL + inR * inR) - galePw) * (1.0 / (0.3 * sr));
             double x[2] = { inL, inR };
             inPk = std::max (inPk * 0.9997, std::max (std::abs (inL), std::abs (inR)));
@@ -288,7 +346,7 @@ namespace rkn
             carveStage (x);
             if (listen) { x[0] = detL; x[1] = detR; }
             if (thru) { x[0] = inL; x[1] = inR; }
-            for (int c = 0; c < 2; ++c) x[c] *= outG * pairTrim;
+            for (int c = 0; c < 2; ++c) x[c] *= outS;
             (void) dry;
             lim[0].process (x[0], x[1], x[0], x[1]);
             if (! std::isfinite (x[0]) || ! std::isfinite (x[1])) { x[0] = x[1] = 0.0; reset(); }
@@ -494,16 +552,21 @@ namespace rkn
                     }
                 }
                 if (! linkOn) for (int i = 0; i < 8; ++i) cutWant[i] = 0.0;
+                }
+            }
+            // 1.20.0: the cuts glide every 16 samples (they used to move in steps every 1024 samples, up to nearly the whole way at once)
+            if (! follower)
                 for (int i = 0; i < 8; ++i)
                 {
-                    const double c = 1.0 - std::exp (-0.0213 / (cutWant[i] > cutNow[i] ? cvAtk : cvRel));
+                    if (cutNow[i] == cutWant[i] && ! cvDirty) continue;
+                    const double c = 1.0 - std::exp (-dt / (cutWant[i] > cutNow[i] ? cvAtk : cvRel));
                     cutNow[i] += (cutWant[i] - cutNow[i]) * c; if (cutNow[i] < 0.01 && cutWant[i] == 0.0) cutNow[i] = 0.0;
+                    if (std::abs (cutNow[i] - cutWant[i]) < 1.0e-4) cutNow[i] = cutWant[i];
                     const double f = bandHz (i * 4 + 2) ;
                     const Coef cf = cutNow[i] > 0.02 ? peaking (sr, f, -cutNow[i], cvQ) : Coef {};
                     for (int ch = 0; ch < 2; ++ch) carve[(size_t) ch][(size_t) i].c = cf;
                 }
-                }
-            }
+            cvDirty = false;
         }
 
         inline void eqStage (double* x, double mi)
@@ -536,8 +599,8 @@ namespace rkn
                 const double dL = x[0], dR = x[1]; double w[2];
                 mb.process (x, w);
                 grS = mb.maxGr(); grPrev = grS;
-                const double g = std::pow (10.0, (autoDb + makeupDb) / 20.0);
-                x[0] = dL * (1.0 - compMix) + w[0] * g * compMix; x[1] = dR * (1.0 - compMix) + w[1] * g * compMix;
+                const double g = std::pow (10.0, mkS / 20.0);
+                x[0] = dL * (1.0 - cmS) + w[0] * g * cmS; x[1] = dR * (1.0 - cmS) + w[1] * g * cmS;
                 return;
             }
             const double dryL = x[0], dryR = x[1];
@@ -551,9 +614,9 @@ namespace rkn
             const double target = compGr (lv, thresh, ratio, knee);
             grS = target > grS ? target + (grS - target) * atkC : target + (grS - target) * relC;
             grPrev = grS;
-            const double g = std::pow (10.0, (-std::max (grS, extGr) + autoDb + makeupDb) / 20.0);
+            const double g = std::pow (10.0, (-std::max (grS, extGr) + mkS) / 20.0);
             const double wl = dryL * g, wr = dryR * g;
-            x[0] = dryL * (1.0 - compMix) + wl * compMix; x[1] = dryR * (1.0 - compMix) + wr * compMix;
+            x[0] = dryL * (1.0 - cmS) + wl * cmS; x[1] = dryR * (1.0 - cmS) + wr * cmS;
         }
 
         inline void carveStage (double* x)
@@ -565,7 +628,7 @@ namespace rkn
         // page 2
         bool detRms = false, listen = false, follower = false, thru = false; int eqOv = -1, cv2Slot = -1, cv3Slot = -1; bool rangeOn[8] = { true, true, true, true, true, true, true, true };
         double tilt = 0.0, tiltLo = 1.0, tiltHi = 1.0, tiltK = 0.9, tLo[2] = { 0.0, 0.0 }, rmsPw = 0.0, detL = 0.0, detR = 0.0, cvAtk = 0.03, cvRel = 0.2, cvQ = 0.8, cv2Depth = 0.5, cv3Depth = 0.5, dynAtk = 0.008, dynRel = 0.12, pairTrim = 1.0, extGr = 0.0;
-        double sr = 48000.0, kPow = 0.0002;
+        double sr = 48000.0, kPow = 0.0002, outS = 1.0, cmS = 1.0, mkS = 0.0, smK = 0.002; bool gSnap = false, cvDirty = true;
         float cur[kNumParams] {}, last[kNumParams] {};
         std::array<float, kNumParams> pv {};
         bool cached = false, snapped = false, dirty = true, compOn = true, autoOn = true, linkOn = false;
