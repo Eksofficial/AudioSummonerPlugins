@@ -10,12 +10,9 @@
 #include <cmath>
 #include <functional>
 #include <vector>
-#include <cstdlib>
 
 namespace sk::slate
 {
-    // MOCK-UP, off unless SK_CONSOLE_BRAND is set: the consoles in the house look (Grimoire fonts, 2 px corners, diamond rivets; light is parchment)
-    inline bool brand = std::getenv ("SK_CONSOLE_BRAND") != nullptr;
     inline const juce::Colour bg { 0xff131519 }, bg2 { 0xff1f2328 }, bgHi { 0xff2a2f36 }, line { 0xff353c44 }, ink { 0xffe9eaed }, dim { 0xff8f9299 },
                               ember { 0xffd9622e }, emberHi { 0xfff08a52 }, glow { 0xffff7a4a }, screen { 0xff0c0d10 }, well { 0xff16181c };
 
@@ -47,7 +44,7 @@ namespace sk::slate
         m.showMenuAsync (o, [&typed, param] (int r) { if (r > 0) typed.setParamFromUi (param, (float) (r - 1)); });
     }
 
-    inline juce::Font font (float h) { if (brand) return grimoire::display (h * 1.2f); return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h * 0.92f, juce::Font::bold)); }   // the title's face, everywhere
+    inline juce::Font font (float h) { return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h * 0.92f, juce::Font::bold)); }   // the title's face, everywhere
 
     // Menus in the console look (the preset menu, choice keys, the monitor key, RND): a dark screen, the console's mono face, the lit colour for
     // the ticked and hovered rows. The windows' look-and-feel is MenuStyled<theirs>; each window's applySkin() fills menu() with its colours.
@@ -66,7 +63,7 @@ namespace sk::slate
         void drawPopupMenuSectionHeader (juce::Graphics& g, const juce::Rectangle<int>& area, const juce::String& name) override
         {
             g.setColour (litC().withAlpha (0.85f)); g.setFont (font (11.0f));
-            g.drawFittedText ((brand ? juce::String() : juce::String (">> ")) + name.toUpperCase(), area.reduced (12, 0), juce::Justification::bottomLeft, 1);
+            g.drawFittedText (">> " + name.toUpperCase(), area.reduced (12, 0), juce::Justification::bottomLeft, 1);
         }
         void drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted, bool isTicked, bool hasSubMenu,
                                 const juce::String& text, const juce::String& shortcut, const juce::Drawable*, const juce::Colour*) override

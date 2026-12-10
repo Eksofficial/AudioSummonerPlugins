@@ -15,7 +15,6 @@
 #include "SkRandom.h"
 #include "SkGameBand.h"
 #include "SkPlaceClip.h"
-#include "SkSigilUI.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -37,8 +36,7 @@ namespace sk::con
     inline juce::Colour screenLight = kScreen, textLight = kText, textDimLight = kTextDim;
     inline void setColours (juce::Colour lit, juce::Colour arc, juce::Colour screen, juce::Colour text, juce::Colour textDim)
     {
-        if (! sk::slate::brand) { kLit = lit; kArc = arc; }
-        screenLight = screen; textLight = text; textDimLight = textDim;
+        kLit = lit; kArc = arc; screenLight = screen; textLight = text; textDimLight = textDim;
     }
     inline void applySkin (bool d)
     {
@@ -54,16 +52,6 @@ namespace sk::con
             kBack = col (0xff25221f); kCream = col (0xffd8d2c4); kCreamHi = col (0xfff0ebe0); kCreamLo = col (0xffa8a192); kWell = col (0xff9b988e);
             kInk = col (0xff4b473d); kInkDim = col (0xff6f6a5d); kRing = col (0xff141618); kTick = col (0xff62748a);
             kScreen = screenLight; kText = textLight; kTextDim = textDimLight;
-        }
-        if (sk::slate::brand)
-        {
-            namespace gc = grimoire::col;
-            if (d) { kBack = gc::bg; kCream = gc::bg2; kCreamHi = gc::bg2.brighter (0.18f); kCreamLo = gc::bg; kWell = col (0xff0e0a0b);
-                     kInk = gc::fg; kInkDim = gc::muted; kRing = col (0xff070505); kTick = gc::line;
-                     kScreen = col (0xff0c0809); kText = gc::fg; kTextDim = gc::muted; kLit = gc::emberHi; kArc = gc::ember; }
-            else   { kBack = col (0xff2a1d15); kCream = col (0xffe2d3b0); kCreamHi = col (0xffeee3c8); kCreamLo = col (0xffc9b48a); kWell = col (0xff1a1210);
-                     kInk = col (0xff3a2818); kInkDim = col (0xff6f5a3e); kRing = col (0xff3a2818); kTick = col (0xff8a6f4a);
-                     kScreen = col (0xff140e0c); kText = col (0xffeadcc0); kTextDim = col (0xffa08c6c); kLit = col (0xffd2a24c); kArc = col (0xff9c3a24); }
         }
         { auto& mc = sk::slate::menu(); mc.bg = kScreen; mc.text = kText; mc.dim = kTextDim; mc.edge = d ? sk::slate::line : kInk.withAlpha (0.6f); mc.lit = &kLit; }
     }
@@ -81,7 +69,6 @@ namespace sk::con
     }
     inline juce::Font mono (float h, bool bold = true)
     {
-        if (sk::slate::brand) return grimoire::body (h * 1.14f, bold);
         return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h, bold ? juce::Font::bold : juce::Font::plain));
     }
 
@@ -107,51 +94,8 @@ namespace sk::con
         g.setGradientFill (juce::ColourGradient (col (0xff101214), r.getX(), r.getY(), col (0xff1a1c1f), r.getX(), r.getBottom(), false)); g.fillRoundedRectangle (r, 12.0f);
         g.setColour (juce::Colours::black); g.drawRoundedRectangle (r.reduced (0.5f), 12.0f, 1.0f);
     }
-    // MOCK-UP (sk::slate::brand): the house look
-    inline juce::String pre() { return sk::slate::brand ? juce::String() : juce::String (">> "); }
-    inline juce::Font brandTitle (float h)
-    {
-       #if SK_HAS_CINZEL
-        static const juce::Typeface::Ptr face = juce::Typeface::createSystemTypefaceFor (SkFonts::CinzelBold_ttf, (size_t) SkFonts::CinzelBold_ttfSize);
-        if (face != nullptr) return juce::Font (juce::FontOptions (face).withHeight (h)).withExtraKerningFactor (0.08f);
-       #endif
-        return grimoire::display (h * 1.1f);
-    }
-    inline void diamond (juce::Graphics& g, juce::Point<float> p, float s, juce::Colour c)
-    {
-        juce::Path d; d.startNewSubPath (p.x, p.y - s); d.lineTo (p.x + s, p.y); d.lineTo (p.x, p.y + s); d.lineTo (p.x - s, p.y); d.closeSubPath();
-        g.setColour (c); g.fillPath (d);
-    }
-    inline void brandPanel (juce::Graphics& g, juce::Rectangle<float> r)
-    {
-        g.setColour (juce::Colours::black.withAlpha (dark ? 0.45f : 0.4f)); g.fillRect (r.translated (0.0f, 2.0f));
-        if (dark)
-        {
-            g.setGradientFill (juce::ColourGradient (kCreamHi, 0.0f, r.getY(), kCream, 0.0f, r.getBottom(), false)); g.fillRoundedRectangle (r, 2.0f);
-            g.setColour (grimoire::col::line); g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
-            g.setColour (grimoire::col::ember.withAlpha (0.16f)); g.drawLine (r.getX() + 10.0f, r.getY() + 0.5f, r.getRight() - 10.0f, r.getY() + 0.5f, 1.0f);
-        }
-        else
-        {
-            g.setGradientFill (juce::ColourGradient (kCreamHi, 0.0f, r.getY(), kCreamLo, 0.0f, r.getBottom(), false)); g.fillRoundedRectangle (r, 2.0f);
-            juce::Random rr ((juce::int64) (r.getX() * 13 + r.getY()));                                   // a little foxing in the paper
-            for (int i = 0; i < (int) (r.getWidth() * r.getHeight() / 900.0f); ++i)
-            { g.setColour (col (0xff7a5a30).withAlpha (0.03f + 0.04f * rr.nextFloat())); const float d = 1.0f + 3.0f * rr.nextFloat(); g.fillEllipse (r.getX() + rr.nextFloat() * r.getWidth(), r.getY() + rr.nextFloat() * r.getHeight(), d, d); }
-            g.setColour (kInk.withAlpha (0.75f)); g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
-            g.setColour (col (0xffa8823e).withAlpha (0.8f)); g.drawRect (r.reduced (3.5f), 0.8f);              // the gold inner rule
-        }
-        const float in = 9.0f;
-        for (auto p : { juce::Point<float> (r.getX() + in, r.getY() + in), { r.getRight() - in, r.getY() + in }, { r.getX() + in, r.getBottom() - in }, { r.getRight() - in, r.getBottom() - in } })
-            diamond (g, p, 2.6f, dark ? grimoire::col::bone.withAlpha (0.55f) : kInk.withAlpha (0.6f));
-    }
-    inline void brandWell (juce::Graphics& g, juce::Rectangle<float> r)
-    {
-        g.setColour (kWell); g.fillRoundedRectangle (r, 2.0f);
-        g.setColour (dark ? grimoire::col::lineSoft : col (0xffa8823e).withAlpha (0.7f)); g.drawRoundedRectangle (r.reduced (0.5f), 2.0f, 1.0f);
-    }
     inline void cream (juce::Graphics& g, juce::Rectangle<float> r, float rad = 10.0f)
     {
-        if (sk::slate::brand && ! hw) { brandPanel (g, r); return; }
         if (hw) { hwPanel (g, r, rad + 4.0f); return; }
         if (dark) { sk::slate::panel (g, r, rad); return; }
         g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (r.translated (0.0f, 3.0f), rad);
@@ -167,7 +111,6 @@ namespace sk::con
     }
     inline void well (juce::Graphics& g, juce::Rectangle<float> r)
     {
-        if (sk::slate::brand && ! hw) { brandWell (g, r); return; }
         if (hw) { hwDeck (g, r); return; }
         if (dark) { sk::slate::inset (g, r); return; }
         g.setColour (juce::Colours::black.withAlpha (0.3f)); g.fillRoundedRectangle (r.translated (0.0f, 2.0f), 9.0f);
@@ -177,8 +120,7 @@ namespace sk::con
     }
     inline void caption (juce::Graphics& g, const juce::String& t, juce::Rectangle<float> r, juce::Colour c, juce::Justification j = juce::Justification::centredLeft)
     {
-        g.setColour (c); if (sk::slate::brand) { g.setFont (grimoire::display (11.5f).withExtraKerningFactor (0.06f)); g.drawText (t, r, j, false); return; }
-        g.setFont (dark ? sk::slate::font (9.5f).withExtraKerningFactor (0.1f) : mono (9.5f)); g.drawText (dark ? sk::slate::corrupt (t.toUpperCase(), r.getX() > 0 ? (int) r.getX() * 31 + (int) r.getY() : 0) : t, r, j, false);
+        g.setColour (c); g.setFont (dark ? sk::slate::font (9.5f).withExtraKerningFactor (0.1f) : mono (9.5f)); g.drawText (dark ? sk::slate::corrupt (t.toUpperCase(), r.getX() > 0 ? (int) r.getX() * 31 + (int) r.getY() : 0) : t, r, j, false);
     }
 
     //==========================================================================
@@ -217,16 +159,6 @@ namespace sk::con
                 g.setColour (juce::Colours::white.withAlpha (0.12f)); g.drawLine (face.getX() + 5.0f, face.getY() + 1.0f, face.getRight() - 5.0f, face.getY() + 1.0f, 1.0f);
                 g.setColour (on ? (lit.getARGB() == 0 ? col (0xffffc46b) : lit) : col (0xffcfd4da)); g.setFont (mono (font));
                 g.drawText (text, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
-                return;
-            }
-            if (sk::slate::brand)
-            {
-                const auto f = b.reduced (0.5f).withTrimmedTop (down ? 1.0f : 0.0f);
-                const juce::Colour onC = dark ? grimoire::col::ember : kArc;
-                g.setColour (on ? onC : (dark ? (over ? grimoire::col::glow : kCreamHi) : (over ? kCreamHi.brighter (0.05f) : kCreamHi.darker (0.04f)))); g.fillRoundedRectangle (f, 2.0f);
-                g.setColour (on ? onC.brighter (0.3f) : (over ? onC : (dark ? grimoire::col::line : kInk.withAlpha (0.55f)))); g.drawRoundedRectangle (f.reduced (0.5f), 2.0f, 1.0f);
-                g.setColour (on ? (dark ? grimoire::col::ink : kCreamHi) : kInk); g.setFont (grimoire::display (font * 1.18f).withExtraKerningFactor (0.05f));
-                g.drawText (text, f.reduced (2.0f, 0.0f), juce::Justification::centred, true);
                 return;
             }
             if (dark) { sk::slate::key (g, b, text, font, on, over, down, lit.getARGB() == 0 ? sk::slate::emberHi : lit); return; }
@@ -377,31 +309,7 @@ namespace sk::con
                 const float pa = juce::degreesToRadians (-135.0f + 270.0f * n), ps = std::sin (pa), pc = std::cos (pa);
                 g.setColour (col (0xfff4f6f8)); g.drawLine (cx + ps * rr * 0.4f, cy - pc * rr * 0.4f, cx + ps * rr * 0.72f, cy - pc * rr * 0.72f, 2.8f);
             }
-            else if (dark) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::brand ? grimoire::col::ember : sk::slate::ember);          // Matterize's knob
-            else if (sk::slate::brand)
-            {   // a bone knob: 24 inked ticks, an oxblood arc, an ivory cap with an ink pointer
-                const float ringR = R * 0.84f, capR = R * 0.60f;
-                for (int i = 0; i <= 24; ++i)
-                {
-                    const auto d = dir ((float) i / 24.0f); const bool major = i % 6 == 0;
-                    g.setColour (kInkDim.withAlpha (major ? 0.95f : 0.6f));
-                    g.drawLine (cx + d.x * R * (major ? 0.90f : 0.94f), cy + d.y * R * (major ? 0.90f : 0.94f), cx + d.x * R * 1.03f, cy + d.y * R * 1.03f, major ? 1.4f : 0.9f);
-                }
-                juce::Path track; track.addCentredArc (cx, cy, ringR * 0.9f, ringR * 0.9f, 0.0f, juce::degreesToRadians (-135.0f), juce::degreesToRadians (135.0f), true);
-                g.setColour (kInk.withAlpha (0.18f)); g.strokePath (track, juce::PathStrokeType (2.5f));
-                if (n > 0.002f)
-                {
-                    juce::Path arc; arc.addCentredArc (cx, cy, ringR * 0.9f, ringR * 0.9f, 0.0f, juce::degreesToRadians (-135.0f), juce::degreesToRadians (-135.0f + 270.0f * n), true);
-                    g.setColour (kArc); g.strokePath (arc, juce::PathStrokeType (2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
-                }
-                g.setColour (juce::Colours::black.withAlpha (0.22f)); g.fillEllipse (cx - capR, cy - capR + 2.0f, capR * 2.0f, capR * 2.0f);
-                g.setGradientFill (juce::ColourGradient (col (0xfff6eedc), cx - capR * 0.5f, cy - capR, col (0xffc2ad84), cx + capR * 0.5f, cy + capR, false));
-                g.fillEllipse (cx - capR, cy - capR, capR * 2.0f, capR * 2.0f);
-                g.setColour (kInk.withAlpha (0.55f)); g.drawEllipse (cx - capR, cy - capR, capR * 2.0f, capR * 2.0f, 1.0f);
-                const auto d = dir (n);
-                g.setColour (kInk); g.drawLine (cx + d.x * capR * 0.25f, cy + d.y * capR * 0.25f, cx + d.x * capR * 0.9f, cy + d.y * capR * 0.9f, 2.2f);
-                diamond (g, { cx + d.x * capR * 0.9f, cy + d.y * capR * 0.9f }, 2.4f, kArc);
-            }
+            else if (dark) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
             else
             {
                 const float ringR = R * 0.80f, ringW = R * 0.17f, capR = R * 0.62f;
@@ -447,8 +355,8 @@ namespace sk::con
             }
             const float vw = juce::jmin (b.getWidth(), 66.0f);
             const juce::Rectangle<float> vr (b.getCentreX() - vw * 0.5f, b.getBottom() - valueH, vw, valueH);
-            if (! dark && ! sk::slate::brand) { g.setColour (kScreen); g.fillRoundedRectangle (vr, 3.0f); }
-            g.setColour (hw ? kInkDim : (sk::slate::brand && ! dark ? kInk : kText)); g.setFont (mono (9.5f));
+            if (! dark) { g.setColour (kScreen); g.fillRoundedRectangle (vr, 3.0f); }
+            g.setColour (hw ? kInkDim : kText); g.setFont (mono (9.5f));
             g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), vr, juce::Justification::centred, true);
             if (! active()) { g.setColour (kCream.withAlpha (0.66f)); g.fillRect (b.expanded (0.0f)); }
         }
@@ -495,21 +403,13 @@ namespace sk::con
         void paint (juce::Graphics& g) override
         {
             const auto b = getLocalBounds().toFloat();
-            const bool br = sk::slate::brand && ! hw;
-            const float rad = br ? 3.5f : juce::jmin (11.0f, b.getHeight() * 0.35f);
-            g.setColour (br ? (dark ? grimoire::col::line : col (0xffa8823e)) : hw ? col (0xff000000) : (dark ? sk::slate::line : col (0xff090c10))); g.fillRoundedRectangle (b, rad);
+            const float rad = juce::jmin (11.0f, b.getHeight() * 0.35f);
+            g.setColour (hw ? col (0xff000000) : (dark ? sk::slate::line : col (0xff090c10))); g.fillRoundedRectangle (b, rad);
             const auto in = b.reduced (1.5f);
             g.setColour (kScreen); g.fillRoundedRectangle (in, rad - 1.5f);
             juce::Graphics::ScopedSaveState ss (g);
             juce::Path clip; clip.addRoundedRectangle (in, rad - 1.5f);
             g.reduceClipRegion (clip);
-            if (br)
-            {   // a scrying glass: obsidian, a faint ember bloom at the centre, a dark rim; no scan lines
-                if (draw) draw (g, in);
-                g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, in.getCentreX(), in.getCentreY(), juce::Colours::black.withAlpha (0.5f), in.getX(), in.getY(), true));
-                g.fillRect (in);
-                return;
-            }
             if (crt && dark && ! hw) sk::slate::crtScreen (g, in, kScreen, this, [&] (juce::Graphics& gg) { if (draw) draw (gg, in); });
             else if (draw) draw (g, in);
             if (! dark || hw)
@@ -543,12 +443,6 @@ namespace sk::con
 
             brand.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r)
             {
-                if (sk::slate::brand)
-                {
-                    g.setColour (dark ? grimoire::col::bone : kLit); g.setFont (brandTitle (19.0f)); g.drawText (name.toUpperCase(), r.withTrimmedLeft (12.0f).withTrimmedBottom (9.0f), juce::Justification::centredLeft, false);
-                    g.setColour (kTextDim); g.setFont (grimoire::italic (12.0f)); g.drawText (sub, r.withTrimmedLeft (13.0f).withTrimmedTop (r.getHeight() - 15.0f), juce::Justification::centredLeft, false);
-                    return;
-                }
                 g.setColour (kText); g.setFont (mono (17.0f)); g.drawText (name.toUpperCase(), r.withTrimmedLeft (12.0f).withTrimmedBottom (8.0f), juce::Justification::centredLeft, false);
                 g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText (sub.toUpperCase(), r.withTrimmedLeft (13.0f).withTrimmedTop (r.getHeight() - 11.0f), juce::Justification::centredLeft, false);
             };
@@ -559,13 +453,6 @@ namespace sk::con
                 juce::String n = juce::isPositiveAndBelow (i, proc.numPresets()) ? proc.presetName (i) : juce::String ("Custom");
                 if (proc.presetIsEdited()) n << " *";
                 g.setColour (kTextDim); g.setFont (mono (10.0f)); g.drawText (juce::String (i + 1).paddedLeft ('0', 2), r.withTrimmedLeft (10.0f), juce::Justification::centredLeft, false);
-                if (sk::slate::brand)
-                {
-                    const float sh = juce::jmin (r.getHeight() - 6.0f, 20.0f);
-                    sk::sigilui::draw (g, n, juce::Rectangle<float> (sh, sh).withCentre ({ r.getX() + 44.0f, r.getCentreY() }), kLit, 1.1f);
-                    g.setColour (kText); g.setFont (grimoire::body (14.0f, true)); g.drawText (n, r.withTrimmedLeft (60.0f).withTrimmedRight (8.0f), juce::Justification::centredLeft, true);
-                    return;
-                }
                 g.setColour (kText); g.setFont (mono (12.0f)); g.drawText (n.toUpperCase(), r.withTrimmedLeft (34.0f).withTrimmedRight (8.0f), juce::Justification::centredLeft, true);
             };
             addAndMakeVisible (presetScreen);
@@ -960,9 +847,7 @@ namespace sk::con
                 {
                     panelCache = juce::Image (juce::Image::ARGB, (int) std::ceil (b.getWidth() * sc), (int) std::ceil (b.getHeight() * sc), true);
                     juce::Graphics ig (panelCache); ig.addTransform (juce::AffineTransform::scale (sc));
-                    draw (ig);
-                    if (sk::slate::brand) { for (auto p : { juce::Point<float> (12, 12), { b.getRight() - 12, 12 }, { 12, b.getBottom() - 12 }, { b.getRight() - 12, b.getBottom() - 12 } }) diamond (ig, p, 3.5f, grimoire::col::bone.withAlpha (0.5f)); }
-                    else sk::slate::windowNails (ig, b);
+                    draw (ig); sk::slate::windowNails (ig, b);
                     panelCacheAt = nowS;
                 }
                 g.drawImage (panelCache, b);
@@ -1005,7 +890,7 @@ namespace sk::con
                 const juce::String w = sk::slate::haunt().prompt();
                 if (w.isNotEmpty())
                 {
-                    const juce::String t = pre() + sk::slate::corrupt (w, 7); g.setColour (kText); g.setFont (f);
+                    const juce::String t = ">> " + sk::slate::corrupt (w, 7); g.setColour (kText); g.setFont (f);
                     g.drawText (t, line, juce::Justification::centredLeft, true);
                     cx += f.getStringWidthFloat (t) + 3.0f;
                 }
