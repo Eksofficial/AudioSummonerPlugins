@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.3.1 | Castbound | 1.17.1 |
+| Upmix71 | 2.4.0 | Castbound | 1.17.1 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.6.1 |
 | Beastiary | 1.20.1 | Lich | 3.2.1 |
@@ -112,6 +112,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Release fixes (2026-12-10): Upmix71 2.4.0
+- **Canopy mode keeps a 5.1 input's centre and LFE.** They were dropped, so a dialogue centre disappeared and Canopy built a new centre from L/R. Now they go to C and LFE through Input Centre and Input LFE, as in Upmix mode.
+- **Master above 0 dB respects the Ceiling.** The boost now goes in before the limiter. Before, it came after: on a 7.1 output it went over the ceiling, and on 5.1, quad and stereo outputs it was hard-clipped at the ceiling. A Master cut stays after the limiter, so presets and sessions at 0 dB or below sound the same.
+- **A quad or 5.1 input keeps its surround level on a quad or 5.1 output.** The fold mixed the side and rear pairs at -3 dB each, so the input's own surrounds (on the side pair only) came out 3 dB down. They now fold at full level; the added ambience still folds at -3 dB.
+- **The tail is 4 s (was 0)**, so hosts do not cut Canopy mode's Room when the input goes silent or when they render.
+- Compiled with JUCE 8.0.6 (the screenshot build); the three tests pass; not measured in a host.
 
 ### Release fixes (2026-12-10): Corruption 1.14.0
 - **Wither no longer flanges.** It blended the clean sound against a copy delayed about 4 ms that moved with the wow, which cut a moving notch near 150 Hz (13 dB deep at Wither 70, 8.5 dB at 85). The clean side, and Clean Bleed, now come from the same delayed copy, so Wither only bends the pitch and darkens: at Wither 70 the level across 60 Hz to 1 kHz is within 1.7 dB (was 9.3 dB apart).
