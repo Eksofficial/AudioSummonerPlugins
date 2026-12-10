@@ -100,6 +100,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.6.1 |
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
+| | | Sanctum | 0.1.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -111,6 +112,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Sanctum 0.1.0 (2026-12-10): the window only
+- New plugin, group `rack` (workflow `Build Rack`, and Build Set 4 by hand (84)); `docs/SANCTUM.md`. A mixing rack: a 500-series lunchbox of eight
+  equal bays in the house style (board F of the "Sanctum mock-up" canvas): Veil, Litany, Hush, Binding, Brand, an empty bay, Apse (tagged for the
+  Side Chapel) and Measure. Every control is a real, saved parameter (57), nine chain presets by asset type, the IN keys dim a bay to 42 %.
+- **No DSP:** the sound passes through unchanged (every input channel to its own output). The meters, Binding's needle, Hush's S CUT, Apse's window
+  and Measure's screen move with the input level only (the needle and S CUT from the level over Binding's threshold), so they show the look, not a result.
+- Not yet: the module engines, the module picker (the empty bay's `+` lists the 21 greyed out), dragging bays, per-module presets (`< >`), the licence (product 65).
 
 ### Menus in the window's look (2026-12-10; drawn on Linux with JUCE 8.0.6: Lich, Aether, Mimic, Upmix71, Chantry)
 - Every popup menu (presets, RND, monitor, choices, options, the logo's right-click) opened in JUCE's own grey look with its default font: a JUCE menu does not take the look of the window that opens it unless told to, and none of ours were (Conflagration's were). Each menu now takes its window's look: the slate menu with scan lines on the consoles (written for the 2026-12-09 round but never shown), the house serif with the family's colours on the Hand, Cantrip and Rite windows (Cantrips and Rites gained a menu font), and the window's palette in the standalones (Upmix71, Masonry, Hollow, Pan71, Apothecary and Atlas use `fab::Lnf`, which gained menu colours and a font).

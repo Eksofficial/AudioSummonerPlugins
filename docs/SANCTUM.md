@@ -1,4 +1,4 @@
-# Sanctum (design, not built)
+# Sanctum (0.1.0: the window only)
 
 A mixing rack: one plugin holding a chain of up to eight mixing modules (EQ, compressor, de-esser, tape, clipper, reverb, loudness...)
 in a 500-series lunchbox. Paid. Group `rack` (new, its own workflow `build-rack.yml`, `workflow_dispatch` only), licence product 65.
@@ -6,6 +6,10 @@ Price, bundle and the console-owner question are open (see the end).
 
 Mock-up: the published canvas "Sanctum mock-up" (https://claude.ai/artifact/2y1Gd2vCefKemPVkkCaP36), board **F** (eight equal bays, house rules)
 is the reference to build from. It takes the layout of a design-AI pass on board C and puts it back in the house style; A to E are earlier steps.
+
+**0.1.0 (2026-12-10):** `plugins/rack/Sanctum`. The window of board F with the bays fixed (Veil, Litany, Hush, Binding, Brand, an empty bay,
+Apse in the Side Chapel, Measure), 57 saved parameters, nine chain presets. No DSP: the sound passes through; the meters move with the input
+level only. Next: `SkModule.h` and the first engines (Litany, Binding), then the picker and moving bays.
 
 ## Why it exists
 | | Conflagration | The consoles (Reckoner, Warden, Vault...) | Sanctum |
