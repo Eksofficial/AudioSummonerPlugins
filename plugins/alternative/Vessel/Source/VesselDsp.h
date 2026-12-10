@@ -63,7 +63,7 @@ namespace vsl
             limiter.prepareBassSafe (sr);
             lastC1 = lastC2 = -1.0; liquidIdx = -1;
             for (int c = 0; c < 2; ++c) { szHp1[c].highpass (sr, 4000.0); szHp2[c].highpass (sr, 6000.0); }
-            meterFall = std::pow (10.0, -1.0 / sr);                      // the output meter's peak falls 20 dB a second
+            meterFall = std::pow (10.0, -1.0 / sr); szFall = std::pow (0.9995, 48000.0 / sr); fadeK = 1.0 - std::exp (-1.0 / (sr * 0.005));   // (2.3.0: Sizzle's follower falls in the same time at every rate)                      // the output meter's peak falls 20 dB a second
             gaG = 1.0 - std::exp (-1.0 / (sr * 0.001)); grG = 1.0 - std::exp (-1.0 / (sr * 0.030));      // the denoiser: its envelope
             opK = 1.0 - std::exp (-1.0 / (sr * 0.0015)); clK = 1.0 - std::exp (-1.0 / (sr * 0.050));      // and its gate: opens in 1.5 ms, closes in 50 ms
             dynK = 1.0 - std::exp (-1.0 / (sr * 0.0104));               // dynMix: 500 samples at 48 kHz, the same time at every rate
@@ -81,9 +81,9 @@ namespace vsl
         {
             for (int b = 0; b < kMaxB; ++b)
             {
-                an[b].reset(); eqL[b].reset(); eqR[b].reset();
+                an[b].reset(); anR[b].reset(); eqL[b].reset(); eqR[b].reset();
                 pw[b] = 0.0; gDb[b] = gTgt[b] = lastDb[b] = 0.0; hotB[b] = 0.0; relB[b] = 0.0; dbPrev[b] = -120.0;
-                eqL[b].peaking (sr, fc[b], q, 0.0); copyCoefs (eqR[b], eqL[b]);
+                eqL[b].peakingMatched (sr, fc[b], q, 0.0); copyCoefs (eqR[b], eqL[b]);
             }
         }
 
@@ -92,7 +92,7 @@ namespace vsl
             resetBank();
             toneFade = 1.0; pendingB = B; holdCnt = 0;
             pkL = pkR = 0.0;
-            osL.reset(); osR.reset(); osLive = false;
+            osL.reset(); osR.reset(); osLive = false; for (auto& o : osSz) o.reset(); for (auto& o : osClip) o.reset(); szLive = clipLive = false;
             for (int i = 0; i < kN; ++i) { h[i] = 0.5; u[i] = 0.0; cvv[i] = 0.0; hotCell[i] = 0.0; fluxCell[i] = 0.0; }
             clearDyn();
             splitL.reset(); splitR.reset();
@@ -177,7 +177,7 @@ namespace vsl
 
             if (! haveParams)   // the first call: start from the values themselves, nothing to glide from
             {
-                outS = outGain; mixS = mixT; lisS = listen ? 1.0 : 0.0; ceilS = ceilLin;
+                outS = outGain; mixS = mixT; lisS = listen ? 1.0 : 0.0; ceilS = ceilLin; clipS = clipT; pushS = pushT; clipOn = clipT > 0.0 ? 1.0 : 0.0;
                 haveParams = true;
             }
         }
@@ -214,11 +214,12 @@ namespace vsl
             outS += (outGain - outS) * smC; mixS += (mixT - mixS) * smC; lisS += ((listen ? 1.0 : 0.0) - lisS) * smC; ceilS += (ceilLin - ceilS) * smC;
             limiter.setCeiling (ceilS);
 
-            const double m = 0.5 * (inL + inR);
-            for (int b = 0; b < B; ++b)
+            // 2.3.0: each band reads the power of both channels (the old mid sum, (L+R)/2, could not see a sound that is only in the sides)
+            if (inL == inR) for (int b = 0; b < B; ++b) { const double y = an[b].process (inL); anR[b].z1 = an[b].z1; anR[b].z2 = an[b].z2; pw[b] = pc[b] * pw[b] + (1.0 - pc[b]) * y * y; }
+            else for (int b = 0; b < B; ++b)
             {
-                const double y = an[b].process (m);
-                pw[b] = pc[b] * pw[b] + (1.0 - pc[b]) * y * y;
+                const double y = an[b].process (inL), yr = anR[b].process (inR);
+                pw[b] = pc[b] * pw[b] + (1.0 - pc[b]) * 0.5 * (y * y + yr * yr);
             }
             if (--tickCnt <= 0) { tickCnt = tickLen; tick(); }
             if (--subCnt <= 0)  { subCnt = kSub; glide(); }
@@ -275,17 +276,24 @@ namespace vsl
                 }
                 if (heat > 0.0) { dL = saturateOS (dL, osL); dR = saturateOS (dR, osR); osLive = true; }
                 else if (osLive) { osL.reset(); osR.reset(); osLive = false; }   // so it starts clean next time
-                if (sizzle > 0.0) { dL = excite (dL, 0); dR = excite (dR, 1); }
+                if (sizzle > 0.0) { dL = excite (dL, 0); dR = excite (dR, 1); szLive = true; }
+                else if (szLive) { for (auto& o : osSz) o.reset(); szLive = false; }
                 yL = tL + dynMix * (dL - tL); yR = tR + dynMix * (dR - tR);
                 dynWasOn = true;
             }
             else if (dynWasOn) { clearDyn(); splitL.reset(); splitR.reset(); dynWasOn = false; }
 
-            if (clipS > 1.0e-4)   // Clip (2.1.0): a soft clip at the ceiling, before the limiter
+            // Clip (2.1.0): a soft clip at the ceiling, before the limiter. 2.3.0: at 4x (it folded harmonics into the band at 23 to 45 dB under
+            // the tone); while Clip is up the whole signal goes through the oversampler, and turning it on or off crossfades over 5 ms
+            clipOn += ((clipT > 0.0 ? 1.0 : 0.0) - clipOn) * fadeK;
+            if (clipOn < 1.0e-4 && clipT <= 0.0) { clipOn = 0.0; if (clipLive) { osClip[0].reset(); osClip[1].reset(); clipLive = false; } }
+            if (clipOn > 0.0)
             {
-                const double c = std::max (ceilS, 0.05), k = 1.0 / 0.7615941559557649;
-                const double a = c * k * std::tanh (yL / c), b = c * k * std::tanh (yR / c);
-                yL += clipS * (a - yL); yR += clipS * (b - yR);
+                const double c = std::max (ceilS, 0.05), k = 1.0 / 0.7615941559557649, ic = 1.0 / c, ck = c * k, a = clipS;
+                auto f = [ic, ck, a] (double v) { return v + a * (ck * std::tanh (v * ic) - v); };
+                const double cL = osClip[0].process (yL, f), cR = osClip[1].process (yR, f);
+                yL += clipOn * (cL - yL); yR += clipOn * (cR - yR);
+                clipLive = true;
             }
 
             // --- mix, then the bass-safe limiter at the ceiling (8 ms look-ahead, true peak, slow release: loud bass is not modulated into pops)
@@ -400,10 +408,12 @@ namespace vsl
         inline double excite (double x, int c)
         {
             const double hf = szHp1[c].process (x);
-            szEnv[c] = std::max (std::abs (hf), szEnv[c] * 0.9995);
-            const double n = hf / (szEnv[c] + 1.0e-9);
-            const double sat = std::tanh (3.0 * n) / std::tanh (3.0) * szEnv[c];
-            return x + sizzle * 0.6 * szHp2[c].process (sat - hf);
+            szEnv[c] = std::max (std::abs (hf), szEnv[c] * szFall);
+            const double env = szEnv[c], ie = 1.0 / (env + 1.0e-9);
+            // 2.3.0: the shaper runs at 4x (it folded its harmonics back into the band: 16 to 25 dB under a 5 to 10 kHz tone); only the new
+            // harmonics (the shaped minus the input, both at the high rate) come back down, so nothing is delayed against the dry sound
+            const double add = osSz[c].process (hf, [env, ie] (double v) { return std::tanh (3.0 * v * ie) * (env / std::tanh (3.0)) - v; });
+            return x + sizzle * 0.6 * szHp2[c].process (add);
         }
         [[maybe_unused]] inline double softCeil (double x) const
         {
@@ -421,9 +431,9 @@ namespace vsl
             for (int b = 0; b < kMaxB; ++b)
             {
                 fc[b] = 20.0 * std::pow (1000.0, (b + 0.5) / std::max (1, B));
-                an[b].bandpass (sr, fc[b], q);
+                an[b].bandpass (sr, fc[b], q); copyCoefs (anR[b], an[b]);
                 pc[b] = sk::timeCoef (clampd (4.0 / fc[b], 0.015, 0.2), sr);
-                eqL[b].peaking (sr, fc[b], q, 0.0); copyCoefs (eqR[b], eqL[b]);
+                eqL[b].peakingMatched (sr, fc[b], q, 0.0); copyCoefs (eqR[b], eqL[b]);
             }
         }
 
@@ -444,7 +454,7 @@ namespace vsl
             for (int b = 0; b < B; ++b)
             {
                 gDb[b] = lastDb[b] = gTgt[b];
-                eqL[b].peaking (sr, fc[b], q, gDb[b]); copyCoefs (eqR[b], eqL[b]);
+                eqL[b].peakingMatched (sr, fc[b], q, gDb[b]); copyCoefs (eqR[b], eqL[b]);
             }
         }
 
@@ -464,7 +474,7 @@ namespace vsl
                 if (std::abs (gDb[b] - lastDb[b]) > 0.004)
                 {
                     lastDb[b] = gDb[b];
-                    eqL[b].peaking (sr, fc[b], q, gDb[b]);
+                    eqL[b].peakingMatched (sr, fc[b], q, gDb[b]);
                     copyCoefs (eqR[b], eqL[b]);
                 }
             }
@@ -596,7 +606,7 @@ namespace vsl
             // --- keep filter states out of the denormals
             for (int b = 0; b < B; ++b)
             {
-                for (auto* f : { &an[b], &eqL[b], &eqR[b] })
+                for (auto* f : { &an[b], &anR[b], &eqL[b], &eqR[b] })
                 {
                     if (std::abs (f->z1) < 1.0e-25) f->z1 = 0.0;
                     if (std::abs (f->z2) < 1.0e-25) f->z2 = 0.0;
@@ -630,12 +640,13 @@ namespace vsl
         double heatT = 1.0, makeup = 1.0, sizzle = 0.0, szEnv[2] = { 0.0, 0.0 };
         int style = 0;
         sk::Biquad szHp1[2], szHp2[2];
-        Oversampler<kHeatOS> osL, osR;
-        bool osLive = false;
+        Oversampler<kHeatOS> osL, osR, osSz[2], osClip[2];
+        bool osLive = false, szLive = false, clipLive = false;
+        double szFall = 0.9995, clipOn = 0.0, fadeK = 0.004;
         Zone zone[3];
         Split splitL, splitR;
 
-        sk::Biquad an[kMaxB], eqL[kMaxB], eqR[kMaxB];
+        sk::Biquad an[kMaxB], anR[kMaxB], eqL[kMaxB], eqR[kMaxB];
         double fc[kMaxB] = {}, pc[kMaxB] = {}, pw[kMaxB] = {}, gDb[kMaxB] = {}, gTgt[kMaxB] = {}, lastDb[kMaxB] = {}, hotB[kMaxB] = {}, relB[kMaxB] = {}, dbPrev[kMaxB] = {};
         double h[kN] = {}, u[kN] = {}, fl[kN] = {}, cvv[kN] = {}, inflow[kN] = {}, hotCell[kN] = {}, fluxCell[kN] = {};
         std::array<unsigned char, kN + 1> wallAt {};

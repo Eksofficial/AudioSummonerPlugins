@@ -38,7 +38,7 @@ namespace sgc
     class Dsp
     {
     public:
-        static constexpr int SLOTS = kSlots, MAXE = 80, MAXQ = 256, NWASH = 5, NFLASH = 8;
+        static constexpr int SLOTS = kSlots, MAXE = 128, MAXQ = 256, NWASH = 5, NFLASH = 8;
         enum Type { tSteel = 0, tArrow = 1, tImpact = 2, tBlast = 3, tWash = 4, tHoof = 5, tShell = 6, tDrum = 9, tHorn = 10 };
 
         struct EventView { float x = 0, y = 0, energy = 0; int type = -1; };
@@ -62,7 +62,7 @@ namespace sgc
         //======================================================================
         void prepare (double sampleRate)
         {
-            sr = sampleRate; revPrimed = false;
+            sr = sampleRate; revPrimed = false; buildSinc();
             cap = (int) (kSlotSeconds * sr);
             mAudio.assign ((size_t) SLOTS * (size_t) cap, 0.0f);
             mMeta.assign ((size_t) SLOTS * 3, 0.0f);
@@ -314,7 +314,10 @@ namespace sgc
             int wait = 0;   // samples of silence before the sound starts (so it arrives as the arrow does)
             // in the world: where it is now, how it moves, how far it is, its doppler
             double wz = 0, vx = 0, vy = 0, r = 1, prevR = -1, baseRate = 1, dop = 1, dgS = 1, apex = 0;
-            bool placed = false, flashed = false;
+            bool placed = false, flashed = false, releasing = false;
+            // 2.8.0: the read: your sound through a low-pass that follows the rate (so a sound played faster does not fold its top into the band),
+            // then an 8-point windowed-sinc read (the linear read left images 10 to 21 dB under a re-pitched tone)
+            sk::Biquad aa1, aa2; double hb[8] = {}, aaRate = -1.0; int fIdx = 0;
             sk::Pan panNow;   // what is heard (glides toward pan)
         };
 
@@ -388,7 +391,8 @@ namespace sgc
             {
                 if (! q.on) continue;
                 q.count -= kCtl;
-                if (q.count <= 0) { q.on = false; spawn (q); }
+                // 2.8.0: with every voice busy the quietest one fades out (5 ms) and the sound waits for it; one that has waited 60 ms is dropped
+                if (q.count <= 0 && (spawn (q) || q.count < -(int) (0.06 * sr))) q.on = false;
             }
 
             for (auto& e : ev)
@@ -577,15 +581,39 @@ namespace sgc
             enqueue (tShell, 0.05, sx, sy, 1.0, 1.0, 0.0, 0.0, true, px, py);
         }
 
+        // a free voice, or nullptr: then the quietest one that is sounding is faded out (2.8.0: a voice used to be taken over at once, the
+        // oldest first, with no fade: a click, up to 50 a second in a full battle)
         Ev* freeEvent()
         {
             for (auto& e : ev) if (! e.on) return &e;
-            // steal the quietest wash or the oldest event
-            Ev* best = nullptr;
-            for (auto& e : ev) if (e.type == tWash && (best == nullptr || e.energy < best->energy)) best = &e;
-            if (best != nullptr) return best;
-            for (auto& e : ev) if (best == nullptr || e.age > best->age) best = &e;
-            return best;
+            releaseOne();
+            return nullptr;
+        }
+        void releaseOne()
+        {
+            int going = 0;
+            for (const auto& e : ev) if (e.on && e.releasing) ++going;
+            if (going >= 4) return;   // enough are on their way out
+            Ev* best = nullptr; Ev* oldest = nullptr;
+            for (auto& e : ev)
+            {
+                if (! e.on || e.releasing) continue;
+                if (oldest == nullptr || e.age > oldest->age) oldest = &e;
+                if (e.wait > 0 || e.age < 0.05 || e.pos >= e.end) continue;   // a flight still on its way, or one just started (its level is not known yet)
+                if (best == nullptr || e.energy < best->energy) best = &e;
+            }
+            if (best == nullptr) best = oldest;
+            if (best == nullptr) return;
+            Ev& e = *best;
+            e.releasing = true;
+            if (e.pos < e.end)
+            {
+                const double fo = std::min (1.0, (e.end - e.pos) / std::max (1.0, e.fade));
+                const double newEnd = std::min (e.end, e.pos + 0.005 * sr * std::max (e.rate, 0.05));
+                e.fade = std::max (1.0, (newEnd - e.pos) / std::max (fo, 1.0e-3));   // carries on from the level it is at
+                e.end = newEnd;
+            }
+            if (e.type == tArrow || e.type == tShell) e.dur = std::min (e.dur, e.t + 0.006);
         }
 
         // Put a sound in the WORLD; what you hear is where it is from where YOU are,
@@ -660,6 +688,7 @@ namespace sgc
             e.wobInc = v != nullptr ? v->wobHz / sr : 0.0;
             e.wobPh = v != nullptr ? v->wobPh : 0.0;
             e.energy = 0.0; e.age = 0.0;
+            e.aa1.reset(); e.aa2.reset(); e.aaRate = -1.0; e.fIdx = (int) e.pos - 8; for (auto& x : e.hb) x = 0.0;
         }
 
         static int bankOfType (int t)
@@ -672,14 +701,15 @@ namespace sgc
             }
         }
 
-        void spawn (const Pending& q)
+        // false: no voice is free yet (try again shortly)
+        bool spawn (const Pending& q)
         {
-            if (q.type == tArrow) { spawnArrow (q); return; }
-            if (q.type == tShell) { spawnShell (q); return; }
-            const int slot = pickFrom (bankOfType (q.type));
-            if (slot < 0) return;   // nothing of this kind in your sounds
+            if (q.type == tArrow) return spawnArrow (q);
+            if (q.type == tShell) return spawnShell (q);
+            if (! bankHas (bankOfType (q.type))) return true;   // nothing of this kind in your sounds
             Ev* e = freeEvent();
-            if (e == nullptr) return;
+            if (e == nullptr) return false;
+            const int slot = pickFrom (bankOfType (q.type));
             *e = Ev {};
             e->on = true;
             e->type = q.type;
@@ -739,6 +769,7 @@ namespace sgc
                     break;
                 }
             }
+            return true;
         }
 
         //======================================================================
@@ -937,12 +968,12 @@ namespace sgc
 
         // an arrow: it leaves the ranks, climbs and falls on a real arc, and your flight sound bends
         // with its real speed toward or away from you; some fly past behind you
-        void spawnArrow (const Pending& q)
+        bool spawnArrow (const Pending& q)
         {
-            const int slot = pickFrom (bFlight);
-            if (slot < 0) return;
+            if (! bankHas (bFlight)) return true;
             Ev* e = freeEvent();
-            if (e == nullptr) return;
+            if (e == nullptr) return false;
+            const int slot = pickFrom (bFlight);
             *e = Ev {};
             e->on = true;
             e->type = tArrow;
@@ -959,15 +990,16 @@ namespace sgc
             e->x = e->x0; e->y = e->y0;
             startPathSound (*e, slot, 0.75, 1.5, 0.55 + 0.45 * rng.uni(), 1.5);
             updatePath (*e);
+            return true;
         }
 
         // a siege shell: your flight sound slowed right down, arcing high over the field and falling
-        void spawnShell (const Pending& q)
+        bool spawnShell (const Pending& q)
         {
-            const int slot = pickFrom (bFlight);
-            if (slot < 0) { Pending b {}; b.on = true; b.type = tBlast; b.x = q.x1; b.y = q.y1; spawn (b); return; }   // nothing to fly: it just lands
+            if (! bankHas (bFlight)) { enqueue (tBlast, 0.0, q.x1, q.y1, 1.0, 1.0, 0.0, 0.0, false); return true; }   // nothing to fly: it just lands
             Ev* e = freeEvent();
-            if (e == nullptr) return;
+            if (e == nullptr) return false;
+            const int slot = pickFrom (bFlight);
             *e = Ev {};
             e->on = true;
             e->type = tShell;
@@ -979,6 +1011,7 @@ namespace sgc
             e->x = e->x0; e->y = e->y0;
             startPathSound (*e, slot, 0.3, 0.7, 0.8, 1.0);
             updatePath (*e);
+            return true;
         }
 
         // the flight sound is stretched toward the flight time (within limits), and starts late enough to end as it lands
@@ -1003,16 +1036,10 @@ namespace sgc
         {
             if (type == tArrow)
             {
-                if (child)
-                {
-                    Pending q { true, 0, tImpact, x1, y1, 1.0, 0.5 };
-                    spawn (q);
-                }
+                if (child) enqueue (tImpact, 0.0, x1, y1, 1.0, 0.5, 0.0, 0.0, false);   // (through the queue, so it waits for a voice)
                 return;
             }
-            Pending b {};   // the shell lands
-            b.on = true; b.type = tBlast; b.x = x1; b.y = y1;
-            spawn (b);
+            enqueue (tBlast, 0.0, x1, y1, 1.0, 1.0, 0.0, 0.0, false);   // the shell lands
             const int nd = 2 + rng.below (4);
             for (int k = 0; k < nd; ++k)
                 enqueue (tImpact, 0.4 + 2.0 * rng.uni(), x1 + rng.bip() * 12.0, y1 + rng.bip() * 12.0, 1.0, 0.25, 0.0, 0.0, false);
@@ -1024,11 +1051,55 @@ namespace sgc
             if (e.t >= e.dur)
             {
                 e.on = false;
-                finishPath (e.x1, e.y1, e.type, e.child);
+                if (! e.releasing) finishPath (e.x1, e.y1, e.type, e.child);   // (a flight faded out to free its voice does not land)
                 return 0.0;
             }
             if (e.wait > 0) { --e.wait; return 0.0; }
             return renderSlot (e);
+        }
+
+        // the read's kernel: 8 taps, a sinc to 0.45 of the rate in a Kaiser window (beta 6), at kPh + 1 fractional positions, each summing to 1
+        static constexpr int kPh = 256;
+        std::array<std::array<double, 8>, kPh + 1> sincTab {};
+        void buildSinc()
+        {
+            auto bessel0 = [] (double x) { double s = 1.0, t = 1.0; for (int k = 1; k < 30; ++k) { t *= (x / (2.0 * k)) * (x / (2.0 * k)); s += t; } return s; };
+            const double beta = 6.0, fc = 0.45, den = bessel0 (beta);
+            for (int p = 0; p <= kPh; ++p)
+            {
+                const double fr = (double) p / kPh; double sum = 0.0;
+                for (int t = 0; t < 8; ++t)
+                {
+                    const double x = (t - 3) - fr, u = x / 4.0;   // the window spans -4 .. 4
+                    const double w = std::abs (u) < 1.0 ? bessel0 (beta * std::sqrt (1.0 - u * u)) / den : 0.0;
+                    const double sn = std::abs (x) < 1.0e-12 ? 2.0 * fc : std::sin (sk::twoPi * fc * x) / (sk::pi * x);
+                    sincTab[(size_t) p][(size_t) t] = sn * w; sum += sn * w;
+                }
+                for (auto& c : sincTab[(size_t) p]) c /= sum;
+            }
+        }
+        inline double readHq (Ev& e, int i0, double fr)
+        {
+            const double rt = std::max (1.0, e.rate);
+            if (e.aaRate < 0.0 || std::abs (rt - e.aaRate) > 0.01 * e.aaRate)   // a 4th-order Butterworth at 0.45 of the rate (of your sound) over the speed
+            {
+                e.aaRate = rt;
+                e.aa1.lowpass (48000.0, 21600.0 / rt, 0.5411961); e.aa2.lowpass (48000.0, 21600.0 / rt, 1.3065630);   // (normalised: 21.6 kHz of 48)
+            }
+            if (i0 + 4 - e.fIdx > 24) e.fIdx = i0 - 10;   // a jump in place (a start inside the sound): pick the filter up close by
+            const float* a = mAudio.data();
+            const int lo = e.slot * cap, hi = (e.slot + 1) * cap;
+            while (e.fIdx < i0 + 4)
+            {
+                ++e.fIdx;
+                const double v = e.fIdx >= lo && e.fIdx < hi ? (double) a[(size_t) e.fIdx] : 0.0;
+                e.hb[e.fIdx & 7] = e.aa2.process (e.aa1.process (v));
+            }
+            const double ph = fr * kPh; const int p0 = std::min ((int) ph, kPh - 1); const double pf = ph - p0;
+            const double* k0 = sincTab[(size_t) p0].data(); const double* k1 = sincTab[(size_t) p0 + 1].data();
+            double y = 0.0;
+            for (int t = 0; t < 8; ++t) y += e.hb[(i0 - 3 + t) & 7] * (k0[t] + pf * (k1[t] - k0[t]));   // taps at i0-3 .. i0+4
+            return y;
         }
 
         inline double renderSlot (Ev& e)
@@ -1038,9 +1109,7 @@ namespace sgc
             {
                 const int i0 = (int) e.pos;
                 const double fr = e.pos - i0;
-                const float* a = mAudio.data();
-                const int i1 = std::min (i0 + 1, std::min ((int) e.end, (e.slot + 1) * cap - 1));
-                const double x = a[(size_t) i0] * (1.0 - fr) + a[(size_t) i1] * fr;
+                const double x = readHq (e, i0, fr);
                 const double fi = std::min (1.0, (e.pos - e.pos0 + 1.0) / e.fadeIn);
                 const double fo = std::min (1.0, (e.end - e.pos) / std::max (1.0, e.fade));
                 e.dgS += (e.dg - e.dgS) * 0.01;

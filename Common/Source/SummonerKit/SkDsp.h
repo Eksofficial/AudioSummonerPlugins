@@ -116,6 +116,26 @@ namespace sk
             b0 = (1.0 + al * A) / a0; b1 = -2.0 * cs / a0; b2 = (1.0 - al * A) / a0;
             a1 = -2.0 * cs / a0;      a2 = (1.0 - al / A) / a0;
         }
+        // (opt-in) a bell that keeps its analog shape up to the top of the range (after Vicanek, "Matched Second Order Digital Filters",
+        // 2016): poles by impulse invariance, zeros matching the analog magnitude at 0 Hz, the centre and Nyquist. A cut is the exact
+        // inverse of the boost of the same size. Falls back to peaking() where the match is not possible. Same arguments as peaking().
+        void peakingMatched (double sr, double f, double q, double db)
+        {
+            if (db == 0.0) { bypass(); return; }
+            const double g = std::abs (db), A = std::pow (10.0, g / 40.0), w0 = twoPi * clampd (f, 10.0, sr * 0.47) / sr, qp = A * q;
+            auto T = [&] (double w) { const double W = w / w0, u = 1.0 - W * W, n = A * W / q, d = W / (A * q); return (u * u + n * n) / (u * u + d * d); };
+            const double zt = 1.0 / (2.0 * qp), e = std::exp (-zt * w0);
+            const double pa1 = zt <= 1.0 ? -2.0 * e * std::cos (std::sqrt (1.0 - zt * zt) * w0) : -2.0 * e * std::cosh (std::sqrt (zt * zt - 1.0) * w0), pa2 = e * e;
+            const double A0 = (1.0 + pa1 + pa2) * (1.0 + pa1 + pa2), A1 = (1.0 - pa1 + pa2) * (1.0 - pa1 + pa2), A2 = -4.0 * pa2;
+            const double p1 = std::sin (0.5 * w0) * std::sin (0.5 * w0), p0 = 1.0 - p1, p2 = 4.0 * p0 * p1;
+            const double B0 = T (0.0) * A0, B1 = T (pi) * A1;
+            const double B2 = p2 > 1.0e-12 ? (T (w0) * (A0 * p0 + A1 * p1 + A2 * p2) - B0 * p0 - B1 * p1) / p2 : 0.0;
+            const double r0 = std::sqrt (std::max (0.0, B0)), r1 = std::sqrt (std::max (0.0, B1)), W = 0.5 * (r0 + r1), disc = W * W + B2;
+            const double nb0 = disc >= 0.0 ? 0.5 * (W + std::sqrt (disc)) : 0.0, nb1 = 0.5 * (r0 - r1), nb2 = nb0 > 1.0e-15 ? -B2 / (4.0 * nb0) : 0.0;
+            if (p2 <= 1.0e-12 || disc < 0.0 || ! (nb0 > 1.0e-15) || ! std::isfinite (nb2) || w0 > 0.9 * pi) { peaking (sr, f, q, db); return; }
+            if (db > 0.0) { b0 = nb0; b1 = nb1; b2 = nb2; a1 = pa1; a2 = pa2; }
+            else { b0 = 1.0 / nb0; b1 = pa1 / nb0; b2 = pa2 / nb0; a1 = nb1 / nb0; a2 = nb2 / nb0; }   // the inverse of the boost
+        }
         void highShelf (double sr, double f, double db)
         {
             const double A = std::pow (10.0, db / 40.0), w0 = twoPi * clampd (f, 10.0, sr * 0.47) / sr, cs = std::cos (w0);

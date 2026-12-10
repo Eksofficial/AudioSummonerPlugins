@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.10.1 | Leviathan | 1.14.0 |
 | Warband | 1.12.1 | Loot | 2.5.3 |
 | Beastiary | 1.19.0 | Lich | 3.2.0 |
-| Siegecraft | 2.7.0 |  |  |
+| Siegecraft | 2.8.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.9.3 |
 | Hearth | 1.5.1 | Mimic | 1.12.3 |
@@ -56,7 +56,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
 | | | Conflux | 1.21.0 |
-| | | Vessel | 2.2.0 |
+| | | Vessel | 2.3.0 |
 | | | Exorcist | 1.7.12 |
 | | | Herald | 1.5.12 |
 | | | Coven | 1.8.12 |
@@ -111,6 +111,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Audit fixes (2026-12-10): Vessel 2.3.0, Siegecraft 2.8.0
+A DSP audit. Every number below comes from synthetic tests (tones, noise, stand-in sounds), not from real material or a DAW.
+- Kit (opt-in, no other plugin changes): `sk::Biquad::peakingMatched`, a bell that keeps its analog shape near Nyquist (the same design as Reckoner 1.20.0's).
+- Vessel: the tank's EQ bands use the matched bell. The worst error up to 20 kHz drops from 6 to 8 dB to under 0.8 dB at 44.1 and 48 kHz, so the top bands now cut and lift what the water says.
+- Vessel: Sizzle runs at 4x. Its folded harmonics drop from 16 to 25 dB under a 5 to 10 kHz tone to 50 to 65 dB under.
+- Vessel: Clip runs at 4x while it is up, and turning it on or off crossfades over 5 ms. Its folded harmonics drop from 23 to 45 dB under the tone to 68 dB or more under. The Loud presets measure as before.
+- Vessel: the analysis listens to both channels, so sound that is only in the sides now moves the water (it used to read (L+R)/2). Sizzle's follower falls in the same time at every sample rate. Push and Clip start at their values when a session opens.
+- Vessel CPU at 64 bands with everything on: 4.3% in stereo (was 3.4%) and 23.6% in 7.1 (was 16%).
+- Siegecraft: 128 voices (was 80). When every voice is busy, the quietest sounding one fades out over 5 ms and the new sound waits for it (60 ms at most). Before, the oldest was cut off at once: up to 50 clicks a second, the loudest at -30 dBFS, with all four regiments at 100.
+- Siegecraft: your sounds are read through a low-pass that follows the playback rate and an 8-point windowed sinc (it was a linear read). Images under a re-pitched tone drop from 10 to 21 dB under to 52 to 75 dB under, for content up to 16 kHz. Pitched up, content above the new Nyquist no longer folds back.
+- Siegecraft CPU at Fury 100 with every regiment at 100: 8.9% in stereo, 10.6% in 7.1 and 23.5% binaural (was 4.4%, 8.3% and 14.8%, with fewer voices).
 
 ### Console audit fixes (2026-12-10): Anvil 1.11.0, Chantry 1.21.0, Nimbus 1.15.0, Prism 2.22.0, Reckoner 1.20.0, Vane 1.18.0
 A DSP audit of the six Console plugins. Every number below comes from synthetic tests (tones, noise, impulses), not from real material or a DAW.
