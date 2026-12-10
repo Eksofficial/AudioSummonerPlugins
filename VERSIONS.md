@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.1.2 |
 | | | Reach | 1.2.2 |
 | | | Delve | 1.1.3 |
-| | | Prism | 2.22.1 |
+| | | Prism | 2.23.0 |
 | | | Vane | 1.18.1 |
 | | | Chantry | 1.21.1 |
 | | | Reckoner | 1.20.1 |
@@ -112,6 +112,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Prism 2.23.0 (2026-12-10): the path pad
+- **A new window, the same sound.** MAIN, EXTRAS and GAME share one layout: a glass screen with three cells down each side and a pad in the middle, a row of cards under it, Mix and Output as long faders at the foot of every page. No popovers: Duck and Freeze settings are a card on EXTRAS.
+- **MAIN:** the pad shows the lines as points (time across on a log scale, 10 ms to 2 s; pitch up and down, -24 to +24 st), the path through them, the feedback going round, the echoes as hills along the floor (each repeat as loud as Feedback leaves it), the live spectrum faintly behind, a cursor at the real speed when you play. Drag a point for Time and Pitch (Shift: fine pitch; in Tempo Sync it snaps to the nearest note), the wheel over it is its Feedback, a double-click puts the pitch back to 0, a click shows that line in the cards. Cells: Topology (menu), Reverse, Tempo Sync | Lines, Grain, Spread. Cards: LINE n (Time, Feedback, Smear, a chip for each line, Pitch as a screen you drag), ECHO FX (the chain and six small dials), MOTION AND MODE (Wobble, Duck, Freeze and how long it holds, the hexagon with the eye, the four modes).
+- **EXTRAS:** the room on the glass (drag a dot; clicking one chooses that line); cells Echo Path, Step, Radius | Rear, the chosen line's level, the track. Cards GROOVE AND WOBBLE (Swing, Humanize, Glide, Wob rate, shape, TAP and the tapped tempo) and DUCK / FREEZE AND THE TAIL.
+- **GAME:** the band on top as before; the place tables on the glass with Between, Room Size, B Radius | GO TO A, GO TO B, COPY A > B as cells; MAGIC TRAIL and THE WALL cards.
+- The dark skin keeps everything it had: the CRT and its glitches now run over the cells too, cracks, the haunt prompt on the pad, runes off dials at their maximum, the eye, rot in the labels. RND sees the cells and the faders; a right-click locks them. RND now shows on every page (it was on MAIN only).
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
 ### Thud 1.7.0 (2026-12-10): a bass impact and whoosh designer
 - **The thump follows the hit.** Level is now the thump's peak against the hit's own peak (read over the hit's first 15 ms): at 0 dB, the default, a thump as loud as the hit. Before, the level was fixed, so quiet hits got too much and loud ones too little (on a synthetic hit, the lows went up +7.4 dB at -20 dBFS and +0.2 dB at -3 dBFS; now +5.0 and +4.3 dB). Velocity sets how closely it follows (Soft, Linear, Hard, Fixed).
