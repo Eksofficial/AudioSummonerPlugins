@@ -1,0 +1,6 @@
+// Interns the window-manager atoms JUCE looks up only if they exist, so a JUCE window can go on an Xvfb desktop with no window manager
+// (else X_ChangeProperty fails with BadAtom 0). Start Xvfb with -noreset so they stay: gcc xatoms.c -o xatoms -lX11 && DISPLAY=:96 ./xatoms
+#include <X11/Xlib.h>
+#include <stdio.h>
+int main(){ Display* d=XOpenDisplay(0); if(!d) return 1; const char* a[]={"WM_PROTOCOLS","WM_TAKE_FOCUS","WM_DELETE_WINDOW","WM_CHANGE_STATE","WM_STATE","KWM_WIN_DECORATION","_KDE_NET_WM_WINDOW_TYPE_OVERRIDE","_MOTIF_WM_HINTS","_NET_ACTIVE_WINDOW","_NET_FRAME_EXTENTS","_NET_WM_ACTION_CLOSE","_NET_WM_ACTION_FULLSCREEN","_NET_WM_ACTION_MINIMIZE","_NET_WM_ACTION_RESIZE","_NET_WM_ALLOWED_ACTIONS","_NET_WM_ICON","_NET_WM_MOVERESIZE","_NET_WM_PID","_NET_WM_PING","_NET_WM_STATE","_NET_WM_STATE_ABOVE","_NET_WM_STATE_FULLSCREEN","_NET_WM_STATE_HIDDEN","_NET_WM_STATE_MAXIMIZED_HORZ","_NET_WM_STATE_MAXIMIZED_VERT","_NET_WM_STATE_SKIP_TASKBAR","_NET_WM_USER_TIME","_NET_WM_WINDOW_TYPE","_NET_WM_WINDOW_TYPE_COMBO","_NET_WM_WINDOW_TYPE_NORMAL","_NET_WORKAREA","_WIN_HINTS","_XEMBED","_XEMBED_INFO"};
+ for(unsigned i=0;i<sizeof a/sizeof *a;++i) XInternAtom(d,a[i],False); XSync(d,0); XCloseDisplay(d); return 0; }

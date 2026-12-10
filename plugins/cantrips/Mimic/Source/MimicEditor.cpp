@@ -346,6 +346,7 @@ void StashRow::mouseDown (const juce::MouseEvent& e)
             m.addItem (3, "Wear it");
             m.addSeparator();
             m.addItem (4, "Throw it away");
+            m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
             m.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<StashRow> (this), i] (int r)
             {
                 if (safe == nullptr || ! juce::isPositiveAndBelow (i, (int) safe->owner.stash.size())) return;

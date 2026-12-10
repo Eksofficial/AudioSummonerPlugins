@@ -1,0 +1,128 @@
+# Sanctum (0.1.0: the window only)
+
+A mixing rack: one plugin holding a chain of up to eight mixing modules (EQ, compressor, de-esser, tape, clipper, reverb, loudness...)
+in a 500-series lunchbox. Paid. Group `rack` (new, its own workflow `build-rack.yml`, `workflow_dispatch` only), licence product 65.
+Price, bundle and the console-owner question are open (see the end).
+
+Mock-up: the published canvas "Sanctum mock-up" (https://claude.ai/artifact/2y1Gd2vCefKemPVkkCaP36), board **F** (eight equal bays, house rules)
+is the reference to build from. It takes the layout of a design-AI pass on board C and puts it back in the house style; A to E are earlier steps.
+
+**0.1.0 (2026-12-10):** `plugins/rack/Sanctum`. The window of board F with the bays fixed (Veil, Litany, Hush, Binding, Brand, an empty bay,
+Apse in the Side Chapel, Measure), 57 saved parameters, nine chain presets. No DSP: the sound passes through; the meters move with the input
+level only. Next: `SkModule.h` and the first engines (Litany, Binding), then the picker and moving bays.
+
+## Why it exists
+| | Conflagration | The consoles (Reckoner, Warden, Vault...) | Sanctum |
+|---|---|---|---|
+| Job | sound design: make something new | one deep processor each | finish a sound: the everyday insert |
+| Routing | free patching, modulation everywhere | one plugin per job | fixed left-to-right chain, one parallel lane |
+| Controls | many per module | 20+ per plugin, GAME page, placement | 4 to 10 per module, all on the faceplate |
+| A full chain | a patch | 5 to 8 instances, each its own I/O, latency, meters | one instance, one DELTA / MATCH / monitor / latency |
+
+- Chain presets by asset type (Dialogue, Creature, Footsteps, Impacts, UI, Ambience, Music bus, Master) are the main way in.
+- It is the entry to the paid line: a module that needs more depth points to its console (Litany to Reckoner, Apse to Vault).
+- Lighter than stacking consoles: the console-based modules are simplified.
+- Overlap: Apothecary's Track mode and Vessel do part of this. Sanctum's answer is LISTEN AND SET for a whole chain (below); Apothecary stays a bus tool.
+
+## The window (board F)
+1280 x 720 at design size. Eight **equal bays** of 146 px in a lunchbox (walnut end cheeks, engraved top and bottom frames). No double modules
+and no second page: everything a module has is on its faceplate.
+
+**Look: the house style, not the design AI's.** Grimoire tokens from `docs/design-system` (`bg` #120d0f, `bg-raised` #1a1316, `line` #3a2a26,
+`line-soft` #2a1f1d, `fg` #e8dfcd, `muted` #a8977c, `accent` #d9622e, `accent-hi` #f08a52, `accent-2` #c9a46a, `accent-3` #c0503f).
+- Corners 2 px; borders are `line` hairlines, no drop shadows or bevels (a module's faceplate may have a soft top-to-bottom gradient).
+- Type: Cinzel Bold for SANCTUM and module names, IM Fell English SC for labels, keys and preset names, Spectral for values (with units),
+  IM Fell English Italic for the function under a name and for hints. All through `sk::kTextScale`; the window opens at `sk::kDefaultUiScale`.
+- Value arcs ember on a `line-soft` track; knob caps dark, coloured only where it means something (Litany's bands: ember high, gold presence,
+  bone body, blood low; Measure's Gain and Ceiling ember).
+- Faceplates: dark (iron, oxblood, black, violet-black) for most; parchment (#e6dcc8) for Hush and Binding, brass (#c9a46a) for Brand.
+  On the light ones labels are #4a3a30, values #2a1f1d, tracks #bfb39b.
+- Motion as the kit has it (`SkAnim.h`): knobs glide, keys snap; meters and Binding's needle follow the sound; nothing loops for decoration.
+
+**The parts:**
+- **Header:** SANCTUM, Input, the chain preset (`< III / XXIV Dialogue, Clean and Close >`; the module names under it on one line, cut with an
+  ellipsis), Output, DELTA, MATCH, MON (Binaural / Lo/Ro / Lt/Rt / Mono / 7.1, as on the consoles), LOW LATENCY, BYPASS ALL.
+- **A bay:** screws top and bottom, a grip (six dots; drag to move), a power light, the name and function, the controls, a bottom row with the
+  slot numeral, the IN key and the module's own preset `< >`.
+- **Bypassed:** IN unlit, the light off, the whole bay at 42 % (the house rule for inactive controls).
+- **Empty bay:** dashed hairline, a `+` key, "raise an altar"; opens the module picker.
+- **The Side Chapel:** the parallel module sits in a bay like any other, with a gold `chapel` tag; the footer says where it taps from and where it
+  returns. One chapel module at most.
+- **Footer:** The Side Chapel line, latency, a 7.1 output meter with LUFS and true peak, the credit line.
+
+**Taken from the design AI's pass:** the bay layout, parchment and brass for Hush, Binding and Brand, the S CUT readout under Hush, Measure's
+screen with the LUFS figure. **Not taken:** 10 to 22 px radii, drop shadows and bevels, JetBrains Mono labels, unused success / warning /
+error colours. It did not know the house rules (`docs/design-system/README.md`).
+
+## Modules (21 at 1.0; names are first guesses)
+Console-based modules take the console's engine with fewer controls; new ones are new engines (plain C++, tested offline like every `*Dsp.h`).
+
+| Module | Function | From | Controls |
+|---|---|---|---|
+| Veil | Filter | Vane | High Pass, Low Pass, Slope (12 / 24 / 48), Drive |
+| Litany | EQ | Reckoner | 4 bands (Gain, Freq), Bell / Shelf |
+| Binding | Compressor | Reckoner | Character (Opto / VCA / FET / Glue, a `< >` picker), Threshold, Ratio, Attack, Release, Makeup, Auto, SC HP, needle meter |
+| Vigil | Gate | Warden | Threshold, Range, Attack, Release, AUTO |
+| Hush | De-esser | Warden | Frequency, Amount, AUTO, Listen |
+| Seal | Limiter | Warden | Ceiling, Release, Gain |
+| Brand | Saturator | Fray / Anvil | 6 types, Drive, Tone, Mix, Auto Gain |
+| Strike | Transient | Anvil / Temper | Attack, Sustain, Speed |
+| Undertow | Weight | Thud | Weight, Tune, Make Room |
+| Choir | Chorus / Doubler | Chantry | Voices, Width, Rate, Mix |
+| Echoes | Delay | Prism | Time / Sync, Feedback, Tone, Ping Pong, Mix |
+| Apse | Reverb | Vault | Room (`< >`: Chamber, Small Hall, Cathedral, Plate, Crypt, Forest), Size, Decay, Pre-delay, Mix, Duck, Freeze, decay window |
+| Gilding | Colour EQ | new | Low Boost / Atten / Freq, High Boost / Atten / Freq |
+| Shackle | Character Comp | new | Opto / VCA / FET, Squeeze, Attack, Release |
+| Covenant | Bus Glue | new | Threshold, Ratio, Auto Release, Mix |
+| Scroll | Tape | new | Drive, Wow / Flutter, Head Bump, Hiss, 15 / 30 IPS |
+| Shear | Clipper | new | Soft / Hard / Tape, Ceiling, Input, Output, Link, IN / CLIP / OUT ladders |
+| Wings | Width | new | Width, Bass Mono, Below, Mono Check |
+| Absolve | Resonance Tamer | new | Depth, Focus, Speed, Range |
+| Measure | Loudness Target | new (Hallmark's guard) | Target (-14 / -16 / -18 / -23 LUFS), Gain, Ceiling, Release, Look-ahead, True Peak |
+| Pilgrim | Distance | new (game) | Distance, Air Loss, Room (the kit's Distance curve, `SkDistance.h`) |
+
+Binding's Character picker may make Shackle unneeded: decide before building.
+
+## Chain features
+- **DELTA:** the whole chain against the dry input. **MATCH:** the output held at the input's loudness (as Matterize's MATCH: K-weighted, turned down
+  only). Both work on the whole chain, not per module.
+- **Per-module meters** (gain reduction, cut, harmonics, level) so gain staging can be read along the case.
+- **Chain presets** by asset type, plus the user's own (files, as Conflagration's MY PRESETS). A module preset (`< rite >`) recalls one module.
+- **LISTEN AND SET** (to build after 1.0 if it holds up): play the sound, Sanctum picks a chain preset and sets the main control of each module, with reasons,
+  as Apothecary's Track doctor does for one strip.
+- **LOW LATENCY:** modules with look-ahead (Binding, Measure, Seal) drop it; the chain reports the new latency.
+- **Summoner Link:** on (Traits `kLink`), so Puppeteer can move any slot's controls.
+
+## How it is built
+- **A module interface in the kit, opt-in** (`SkModule.h`, plain C++): `prepare (rate, block, channels)`, `process (buffer, n)`, a parameter table
+  (id, name, range, default, unit), presets, two or three meter values, latency in samples, `reset()`. Each module wraps its engine; existing plugins
+  are untouched, bit for bit.
+- **Fixed parameters:** VST3 cannot change its list. 8 slots x 32 parameters + about 16 for the chain = 272 (inside the Link's 384, layout 3).
+  A slot's parameters take the names of the module in it (a parameter-info change to the host; REAPER and Cubase show it, some hosts keep the old names
+  until the project is reopened). No module needs more than 32.
+- **Changing a module:** 20 ms crossfade, the old module's state kept until the next load so undo can bring it back.
+- **State:** the slot list (module id, slot, bypass, parallel tap points) plus every parameter. A preset from a later version with an unknown module
+  loads with that slot empty and says so.
+- **Latency:** the sum of the modules in the main chain; the Side Chapel is delayed to match. Reported to the host on every change.
+- **Surround:** mono to 7.1 like the consoles; console-based modules keep their channel handling; new modules process each channel, LFE left alone
+  unless a module says otherwise. Channels the track does not use get silence.
+- **CPU:** an Eco key per module where the engine has an expensive part (oversampling, the reverb's line count).
+
+## Tests (offline, before any window work)
+Each module: every preset and the extremes of every control, NaN and level checks, CPU per module, seeds repeat. The chain: every chain preset,
+module swaps and reorders while running (no clicks, no NaN), latency matches the measured delay, MATCH holds loudness. Console-based modules:
+at the console's own settings, the module's output matches the console engine's (so a later console change shows up).
+
+## Build order
+1. `SkModule.h` and the fixed parameter pool, with two modules (Litany, Binding) and a chain test.
+2. The other console-based modules (simplified).
+3. The new modules, one by one, each with its test.
+4. The processor (slots, Side Chapel, DELTA / MATCH, latency, state), then the window from board F.
+5. Chain presets; the folder, a `CMakeLists.txt` line, `build-rack.yml`, `tools/gen-build-sets.py`, a `VERSIONS.md` row, VST3 categories and
+   `Common/descriptions.cmake`, a website file.
+
+## Open
+- Price, and whether owners of the console bundles (206, 207) get the matching modules or a discount.
+- Whether Shackle is folded into Binding's Character picker.
+- All 21 at 1.0, or a first set of 12 (Veil, Litany, Binding, Hush, Brand, Gilding, Scroll, Shear, Wings, Apse, Echoes, Measure)?
+- Names: every module name above is a first guess.

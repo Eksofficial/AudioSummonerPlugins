@@ -216,6 +216,7 @@ namespace cor
 
             // ---- 1 Wither ----
             double ml = xl, mr = xr;
+            double refL = xl, refR = xr;   // the clean sound, delayed as far as Wither delays it (so blending the two never combs)
             const double w1 = wS[0];
             if (w1 > 0.003)
             {
@@ -224,13 +225,14 @@ namespace cor
                 const double d = w1 * (0.004 * sr + wow);
                 witherRing[0].push (xl); witherRing[1].push (xr);
                 double wl = witherRing[0].read (std::max (1.0, d)), wr = witherRing[1].read (std::max (1.0, d * 0.94));
+                refL = wl; refR = wr;
                 const double cents = -(25.0 + 55.0 * w1) * (0.65 + 0.35 * std::sin (sk::twoPi * 0.21 * sagPh));
                 witherSh[0].setCents (cents); witherSh[1].setCents (cents * 0.9);
                 const double sl = witherSh[0].process (witherRing[0], 1.0), sr2 = witherSh[1].process (witherRing[1], 1.0);
                 wl = wl * 0.45 + sl * 0.55; wr = wr * 0.45 + sr2 * 0.55;
                 wl = witherLp[0].process (wl); wr = witherLp[1].process (wr);
                 wl = sk::sat (wl * (1.0 + 0.6 * w1)); wr = sk::sat (wr * (1.0 + 0.6 * w1));
-                ml = xl + (wl - xl) * std::min (1.0, w1); mr = xr + (wr - xr) * std::min (1.0, w1);
+                ml = refL + (wl - refL) * std::min (1.0, w1); mr = refR + (wr - refR) * std::min (1.0, w1);
             }
             else { witherRing[0].push (xl); witherRing[1].push (xr); }
 
@@ -250,9 +252,10 @@ namespace cor
                     dropNext = (int) (-std::log (std::max (1.0e-4, rng.uni())) / (0.4 + 5.0 * w3) * sr);
                 }
                 if (dropLeft > 0) --dropLeft;
-                dropG += ((dropLeft > 0 ? 0.12 : 1.0) - dropG) * 0.02;
+                dropG += ((dropLeft > 0 ? 0.12 : 1.0) - dropG) * 0.005;   // 1.14: a softer edge (was 0.02, a click)
                 rl *= dropG; rr *= dropG;
-                if (rng.uni() < w3 * std::min (1.0, eIn * 9.0) * 55.0 / sr) crackRes.y1 += rng.bip() * 0.2;
+                // 1.14: fewer ticks (28 a second at most, was 55), and each one follows the sound's level instead of a fixed 0.2
+                if (rng.uni() < w3 * std::min (1.0, eIn * 9.0) * 28.0 / sr) crackRes.y1 += rng.bip() * std::min (0.08, 0.35 * eIn);
                 crack = crackRes.process (0.0) * 1.0;
                 ml = ml + (rl - ml) * std::min (1.0, w3) + crack;
                 mr = mr + (rr - mr) * std::min (1.0, w3) + crack;
@@ -260,8 +263,8 @@ namespace cor
             }
 
             // clean bleed: the sound is never gone
-            double coreL = xl * bleedS + ml * (1.0 - bleedS);
-            double coreR = xr * bleedS + mr * (1.0 - bleedS);
+            double coreL = refL * bleedS + ml * (1.0 - bleedS);
+            double coreR = refR * bleedS + mr * (1.0 - bleedS);
 
             // ---- 5 Void: the eclipse gate ----
             const double w5 = wS[4];
@@ -367,14 +370,14 @@ namespace cor
             // DC, output
             dcS[0] = dcC * dcS[0] + (1.0 - dcC) * oL; oL -= dcS[0];
             dcS[1] = dcC * dcS[1] + (1.0 - dcC) * oR; oR -= dcS[1];
-            oL *= kTrim * gainS; oR *= kTrim * gainS;
+            oL *= gainS; oR *= gainS;
 
             spatial.begin (bus);
             bus.add (oL, panL);
             bus.add (oR, panR);
             spatial.render (bus, out);
             limiter.process (out, spatial.outputs());
-            delta.process (xl, xr, getLatencySamples(), kTrim * gainS, out[0], out[1]);   // (the dry is what the corruption was fed, your bound sound included)
+            delta.process (xl, xr, getLatencySamples(), gainS, out[0], out[1]);   // (the dry is what the corruption was fed, your bound sound included)
             const double ol = std::abs (out[0]) + std::abs (out[1]);
             outLvl = std::max (outLvl * 0.9996, ol);
             inLvl = eIn;
@@ -430,7 +433,8 @@ namespace cor
             // the clean sound comes back in under the later stages, up to Clean Bleed
             const double u = std::max (0.0, std::min (1.0, (sNow - 0.35) / 0.65));
             bleedT = P (pBleed) * 0.01 * (u * u * (3.0 - 2.0 * u));
-            gainT = sk::dbToLin (P (pOutput));
+            // 1.14: the trim (kTrim) comes in with the first stage, so at 0 % the sound is exactly the bypassed sound
+            gainT = sk::dbToLin (P (pOutput)) * (1.0 - (1.0 - kTrim) * std::min (1.0, sNow * 5.0));
             limiter.setCeiling (sk::dbToLin (P (pCeiling)));
             witherLp[0].lowpass (sr, 15000.0 - 12500.0 * wT[0], 0.7); witherLp[1] = witherLp[0];
             if (snap) { for (int k = 0; k < kStages; ++k) wS[(size_t) k] = wT[(size_t) k]; bleedS = bleedT; gainS = gainT; snap = false; }

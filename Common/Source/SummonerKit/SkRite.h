@@ -96,6 +96,7 @@ namespace sk::rite
             setColour (juce::TooltipWindow::textColourId, P.ink);
             setColour (juce::TooltipWindow::outlineColourId, P.accent);
         }
+        juce::Font getPopupMenuFont() override { return grimoire::body (15.0f); }   // menus in the house serif, as the Hand windows
     };
 
     //==========================================================================
@@ -360,6 +361,7 @@ namespace sk::rite
             m.addSeparator();
             m.addItem (kSave, "Save as new preset...");
             if (proc.isUserPreset (cur)) m.addItem (kDelete, "Delete \"" + proc.presetName (cur) + "\"");
+            m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                              [safe = juce::Component::SafePointer<Chip> (this)] (int r) { if (safe != nullptr) safe->chosen (r); });
         }
@@ -598,6 +600,7 @@ namespace sk::rite
             juce::PopupMenu m;
             m.addItem (1, list.size() > 1 ? "Save copies to a folder..." : "Save a copy as...", ok);
             m.addItem (2, "Show renders folder", ok);
+            m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                 [safe = juce::Component::SafePointer<DragSet> (this), list] (int r)
                 {

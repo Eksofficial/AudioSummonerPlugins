@@ -94,7 +94,13 @@ namespace fab
             setColour (juce::TextButton::buttonColourId, bar);
             setColour (juce::TextButton::textColourOffId, text);
             setColour (juce::TextButton::textColourOnId, text);
+            setColour (juce::PopupMenu::backgroundColourId, bar);   // menus (presets, options) in the window's palette
+            setColour (juce::PopupMenu::textColourId, text);
+            setColour (juce::PopupMenu::headerTextColourId, acc);
+            setColour (juce::PopupMenu::highlightedBackgroundColourId, acc.withAlpha (0.22f));
+            setColour (juce::PopupMenu::highlightedTextColourId, text);
         }
+        juce::Font getPopupMenuFont() override { return sans (12.5f); }
         juce::Font getAlertWindowTitleFont() override { return caps (13.0f); }
         juce::Font getAlertWindowMessageFont() override { return sans (11.5f); }
         juce::Font getAlertWindowFont() override { return sans (11.5f); }
@@ -428,6 +434,7 @@ public:
         for (int i = 0; i < n; ++i)
             sk::sigilui::menuItem (m, i + 1, names[i], i == index && overrideName.isEmpty(), grimoire::on() ? grimoire::col::ember : fab::blue);
         if (addExtraItems) addExtraItems (m);
+        m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                          [safe = juce::Component::SafePointer<FabPresetBar> (this)] (int result)
                          {

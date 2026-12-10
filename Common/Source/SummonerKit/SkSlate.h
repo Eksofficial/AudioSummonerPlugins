@@ -40,6 +40,7 @@ namespace sk::slate
         for (int i = 0; i < n; ++i) m.addItem (i + 1, juce::String (pi.choices[i]), true, i == cur);
         auto o = juce::PopupMenu::Options().withMaximumNumColumns (n > 24 ? 3 : n > 12 ? 2 : 1);
         if (anchor != nullptr) o = o.withTargetComponent (anchor);
+        if (anchor != nullptr) m.setLookAndFeel (&anchor->getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
         m.showMenuAsync (o, [&typed, param] (int r) { if (r > 0) typed.setParamFromUi (param, (float) (r - 1)); });
     }
 

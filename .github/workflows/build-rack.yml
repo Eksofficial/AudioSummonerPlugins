@@ -1,0 +1,30 @@
+name: Build Rack
+
+# The rack (Sanctum, the mixing rack). Builds only when you ask: Actions tab > "Build Rack" > Run workflow,
+# tick the plugins you want (Windows always builds), and optionally macOS / Linux. Each ticked plugin is its
+# own job with its own download.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sanctum:
+        description: 'Sanctum'
+        type: boolean
+        default: false
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  sanctum:
+    if: ${{ inputs.sanctum }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Sanctum
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}

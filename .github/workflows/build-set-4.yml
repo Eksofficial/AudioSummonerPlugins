@@ -80,6 +80,10 @@ on:
         description: '83. Throng'
         type: boolean
         default: false
+      sanctum:
+        description: '84. Sanctum'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -242,5 +246,12 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Throng
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+  sanctum:
+    if: ${{ inputs.sanctum }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Sanctum
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

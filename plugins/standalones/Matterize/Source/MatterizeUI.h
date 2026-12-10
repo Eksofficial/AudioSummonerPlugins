@@ -514,6 +514,7 @@ public:
         }
         if (addExtraItems) addExtraItems (menu);
 
+        menu.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
         menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()),
                             [safe = juce::Component::SafePointer<MzPresetBar> (this)] (int result)
                             {

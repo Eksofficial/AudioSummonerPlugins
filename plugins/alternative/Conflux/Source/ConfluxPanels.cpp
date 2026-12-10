@@ -504,6 +504,7 @@ namespace
             juce::PopupMenu m;
             for (int i = 0; i < in.numChoices; ++i) m.addItem (i + 1, juce::String (in.choices[i]), true, i == cur);
             juce::Component::SafePointer<ChoiceBox> safe (this);
+            m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe] (int r)
             {
                 if (safe == nullptr || r < 1) return;
@@ -598,6 +599,7 @@ namespace
             m.addSubMenu ("Sigil rates", sig);
             m.addSubMenu ("Master", mas);
             juce::Component::SafePointer<TargetBox> safe (this);
+            m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe] (int r)
             {
                 if (safe == nullptr || r < 1) return;
@@ -962,6 +964,7 @@ namespace
             m.addItem (1, "Clear"); m.addItem (2, "Fill"); m.addItem (3, "Dice: a new random pattern");
             m.addSeparator();
             for (int k = 2; k <= 9; ++k) m.addItem (10 + k, "Euclid: " + juce::String (k) + " hits over the Length");
+            m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
             m.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<StepRow> (this)] (int r)
             {
                 if (safe == nullptr || r == 0) return;
@@ -1592,6 +1595,7 @@ namespace
                 if (! proc.isUserPreset (idx)) return;
                 juce::PopupMenu m;
                 m.addItem (1, "Delete \"" + name + "\"");
+                m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
                 m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&list), [this, idx] (int r)
                 {
                     if (r == 1) { proc.deleteUserPreset (idx); refilter(); }
