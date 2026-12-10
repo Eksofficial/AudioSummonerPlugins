@@ -53,7 +53,7 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
+    double getTailLengthSeconds() const override { return 4.0; }   // 2.4.0: Canopy mode's Room rings for about 4 s (was 0: hosts could cut it)
 
     static constexpr int numPresets = 31;   // 15 Upmix, 4 Ambience Bed, 12 Canopy
     static const char* presetNames[numPresets];

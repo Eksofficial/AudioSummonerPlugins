@@ -582,6 +582,7 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         const double masterLin = (double) smMaster.getNextValue();
 
         double out[numOut];
+        double extL = 0.0, extR = 0.0;   // the input's own surrounds inside out[6] / out[7] (2.4.0: a fold to 5.1 or quad keeps them at full level)
 
         if (canopyNow)
         {
@@ -590,6 +591,7 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
             cnyEngine.processMulti (cin, 8, ce);
             out[0] = ce[0]; out[1] = ce[1]; out[2] = ce[2]; out[3] = ce[3];
             out[4] = ce[6]; out[5] = ce[7]; out[6] = ce[4]; out[7] = ce[5];
+            if (src == 2) { out[2] += srcC * inCAmt; out[3] += srcLfe * inLAmt; }   // 2.4.0: a 5.1 input keeps its own centre and LFE (they were dropped)
         }
         else if (bedNow)
         {
@@ -656,6 +658,7 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
             rbLp = surrCoeff * rbLp + (1.0 - surrCoeff) * rbRaw;
 
             // a quad or 5.1 input: its surrounds play on the side speakers as they are; Side Surround adds ambience on top
+            extL = ext ? srcRearL * inSAmt : 0.0; extR = ext ? srcRearR * inSAmt : 0.0;
             const double outLs = (ext ? srcRearL * inSAmt : 0.0) + sideAmt * sGain * hpLs.process (lsLp);
             const double outRs = (ext ? srcRearR * inSAmt : 0.0) + sideAmt * sGain * hpRs.process (rsLp);
             const double outLb = rearAmt * sGain * hpLb.process (lbLp);
@@ -668,14 +671,21 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
             for (int i = 0; i < numOut; ++i) out[i] = o8[i];
         }
 
-        const double modeGain = (double) smModeGain.getNextValue();
+        // 2.4.0: a Master boost (above 0 dB) goes in before the limiter, so the Ceiling holds on every format; a cut stays after it (as before)
+        const double preG = std::max (1.0, masterLin), postG = std::min (1.0, masterLin);
+        const double modeGain = (double) smModeGain.getNextValue() * preG;
         if (modeGain != 1.0)
             for (int i = 0; i < numOut; ++i)
                 out[i] *= modeGain;
+        extL *= modeGain; extR *= modeGain;
 
         // Solo mutes (before the limiter)
         for (int i = 0; i < numOut; ++i)
-            out[i] *= (double) smMute[(size_t) i].getNextValue();
+        {
+            const double m = (double) smMute[(size_t) i].getNextValue();
+            out[i] *= m;
+            if (i == 6) extL *= m; else if (i == 7) extR *= m;
+        }
 
         // ---- the fold to the output format, then the linked look-ahead limiter (the kit's: 2 ms look-ahead, 120 ms release, an exact
         // window minimum) on the channels that are actually sent. 2.3.0: the fold used to come after the limiter and was then hard-clipped
@@ -697,13 +707,13 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         {
             // 5.1: L R C LFE Ls Rs, the sides and rears share the surrounds
             lo[0] = out[0]; lo[1] = out[1]; lo[2] = out[2]; lo[3] = out[3];
-            lo[4] = (out[6] + out[4]) * 0.7071; lo[5] = (out[7] + out[5]) * 0.7071; nl = 6;
+            lo[4] = extL + (out[6] - extL + out[4]) * 0.7071; lo[5] = extR + (out[7] - extR + out[5]) * 0.7071; nl = 6;   // (the input's own surrounds at full level)
         }
         else if (outCh == 4)
         {
             // quad: L R Ls Rs. The centre folds into the fronts (-3 dB), the LFE into both (-6 dB), the sides and rears share the surrounds
             lo[0] = out[0] + out[2] * 0.7071 + out[3] * 0.5; lo[1] = out[1] + out[2] * 0.7071 + out[3] * 0.5;
-            lo[2] = (out[6] + out[4]) * 0.7071; lo[3] = (out[7] + out[5]) * 0.7071; nl = 4;
+            lo[2] = extL + (out[6] - extL + out[4]) * 0.7071; lo[3] = extR + (out[7] - extR + out[5]) * 0.7071; nl = 4;
         }
         else
             for (int i = 0; i < numOut; ++i) lo[i] = out[i];
@@ -712,7 +722,7 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         const double grNow = lim.gainReduction();
         blockMinGain = std::min (blockMinGain, (float) grNow);
 
-        const double og = masterLin * (double) nag.next (lic);
+        const double og = postG * (double) nag.next (lic);
         for (int i = 0; i < numOut; ++i)   // the meters: the 8 speakers, at the limiter's gain now
             blockPeak[i] = juce::jmax (blockPeak[i], (float) std::abs (out[i] * grNow * og));
         if (nl == numOut)
