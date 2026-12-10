@@ -100,6 +100,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.6.1 |
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
+| | | Sanctum | 0.1.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -117,6 +118,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **0 % is the bypassed sound.** The 0.8 output trim now comes in with the first stage (full by 20 %); before, a clean setting was 1.9 dB quieter than bypass. Delta Solo follows the same gain.
 - **Rot is gentler.** At most 28 ticks a second (was 55), each one scaled to the sound's level instead of a fixed size, and dropouts fade in and out over about 5 ms instead of 1 ms. On a steady tone the ticks above 2.5 kHz are 5 dB lower at -10 dBFS and 11 to 24 dB lower on a quiet sound (where they used to peak 13 dB above it). Measured on a synthetic tone.
 - All 13 presets at seven dial positions at 44.1, 48 and 96 kHz: no NaN, CPU at most about 5 %. Sessions open the same; Wither and Rot sound different.
+
+### Sanctum 0.1.0 (2026-12-10): the window only
+- New plugin, group `rack` (workflow `Build Rack`, and Build Set 4 by hand (84)); `docs/SANCTUM.md`. A mixing rack: a 500-series lunchbox of eight
+  equal bays in the house style (board F of the "Sanctum mock-up" canvas): Veil, Litany, Hush, Binding, Brand, an empty bay, Apse (tagged for the
+  Side Chapel) and Measure. Every control is a real, saved parameter (57), nine chain presets by asset type, the IN keys dim a bay to 42 %.
+- **No DSP:** the sound passes through unchanged (every input channel to its own output). The meters, Binding's needle, Hush's S CUT, Apse's window
+  and Measure's screen move with the input level only (the needle and S CUT from the level over Binding's threshold), so they show the look, not a result.
+- Not yet: the module engines, the module picker (the empty bay's `+` lists the 21 greyed out), dragging bays, per-module presets (`< >`), the licence (product 65).
 
 ### Menus in the window's look (2026-12-10; drawn on Linux with JUCE 8.0.6: Lich, Aether, Mimic, Upmix71, Chantry)
 - Every popup menu (presets, RND, monitor, choices, options, the logo's right-click) opened in JUCE's own grey look with its default font: a JUCE menu does not take the look of the window that opens it unless told to, and none of ours were (Conflagration's were). Each menu now takes its window's look: the slate menu with scan lines on the consoles (written for the 2026-12-09 round but never shown), the house serif with the family's colours on the Hand, Cantrip and Rite windows (Cantrips and Rites gained a menu font), and the window's palette in the standalones (Upmix71, Masonry, Hollow, Pan71, Apothecary and Atlas use `fab::Lnf`, which gained menu colours and a font).
