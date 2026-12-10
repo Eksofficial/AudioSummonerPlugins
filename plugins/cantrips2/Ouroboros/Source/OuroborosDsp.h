@@ -321,6 +321,8 @@ namespace our
             capture.prepare (sr, kMaxSeconds);
             builder.prepare (cap);
             front.assign ((size_t) cap, 0.0f);
+            old.assign ((size_t) cap, 0.0f);
+            fadeStep = 1.0 / (0.005 * sr); entStep = 1.0 / (0.020 * sr);
             limiter.prepareBassSafe (sr);
             spatial.prepare (sr);
             spatial.place (panL, -0.4, 0.0, 1.0, 0.0);
@@ -336,6 +338,7 @@ namespace our
             limiter.reset();
             envOut.v = envIn.v = 0.0;
             playing = false; pos = 0; frontLen = 0; ctl = 0; outLvl = inLvl = 0.0;
+            mg = 0.0; ent = 1.0; xfBuf = nullptr; xfLen = xfPos = 0;
             building = false; keyValid = false;
             snap = true;
         }
@@ -352,8 +355,8 @@ namespace our
 
         void command (int c)
         {
-            if (c == cmdPlay) { if (frontLen > 0) { playing = ! playing; if (playing) pos = 0; } else wantPlay = true; }
-            else if (c == cmdStop) playing = false;
+            if (c == cmdPlay) { if (frontLen > 0) { if (playing) playing = false; else startPlay(); } else wantPlay = true; }
+            else if (c == cmdStop) playing = false;   // (the loop fades out over 5 ms)
             else if (c == cmdArm) capture.toggle();
         }
 
@@ -391,11 +394,23 @@ namespace our
             }
             inLvl = envIn.process (liveMono);
 
+            // 1.15.0: Play and Stop ramp over 5 ms, and a loop that is rebuilt (or started again) while it sounds crossfades from where
+            // the old one was over 20 ms (equal power); the loop used to start, stop and change on the spot, with a click
             double lp = 0.0;
-            if (playing && frontLen > 0)
+            mg = playing ? std::min (1.0, mg + fadeStep) : std::max (0.0, mg - fadeStep);
+            if (mg > 0.0 && frontLen > 0)
             {
                 if (pos >= frontLen) pos = 0;
-                lp = front[(size_t) pos++];
+                double a = front[(size_t) pos++];
+                if (ent < 1.0)
+                {
+                    ent = std::min (1.0, ent + entStep);
+                    const double e = ent * 1.5707963267948966;
+                    double b = 0.0;
+                    if (xfBuf != nullptr && xfLen > 0) { if (xfPos >= xfLen) xfPos = 0; b = (*xfBuf)[(size_t) xfPos++]; }
+                    a = a * std::sin (e) + b * std::cos (e);
+                }
+                lp = a * mg;
             }
             lpS += (lp - lpS) * 1.0;
             const double pass = prm[pPass] > 0.5f ? 1.0 : 0.0;
@@ -457,27 +472,39 @@ namespace our
                 builder.begin (mAudio.data(), std::min (cap, (int) mMeta[0]), sr, sp);
                 building = true; lastKey = key; keyValid = true;
             }
-            if (building && soundOk)
+            if (building && soundOk && ent >= 1.0)   // (a finished loop waits for a crossfade still running)
             {
                 if (builder.step (kBudget))
                 {
                     building = false;
                     if (builder.good())
                     {
+                        if (mg > 0.0 && frontLen > 0) { std::swap (old, front); xfBuf = &old; xfLen = frontLen; xfPos = pos; ent = 0.0; }   // the loop now sounding fades out
                         std::swap (front, builder.out);
                         frontLen = builder.length(); frontSeam = builder.seamLength(); frontStart = builder.startSample(); frontJoin = builder.joinScore();
                         if (pos >= frontLen) pos = 0;
-                        if (wantPlay) { playing = true; pos = 0; wantPlay = false; }
+                        if (wantPlay) { startPlay(); wantPlay = false; }
                     }
                     else frontLen = 0;
                 }
             }
         }
 
+        // from the top of the loop; if it is sounding now, from where it is, crossfaded
+        void startPlay()
+        {
+            if (mg > 0.0 && frontLen > 0 && ent >= 1.0) { xfBuf = &front; xfLen = frontLen; xfPos = pos; ent = 0.0; }
+            pos = 0; playing = true;
+        }
+
         //======================================================================
         double sr = 48000.0;
         int cap = 1440000, ctl = 0;
         bool snap = true, captureAllowed = true, building = false, keyValid = false, wantPlay = false;
+        std::vector<float> old;
+        const std::vector<float>* xfBuf = nullptr;
+        int xfLen = 0, xfPos = 0;
+        double mg = 0.0, ent = 1.0, fadeStep = 1.0 / 240.0, entStep = 1.0 / 960.0;
         long long lastKey = 0;
         std::array<float, kNumParams> prm {};
         std::vector<float> mAudio, mMeta;

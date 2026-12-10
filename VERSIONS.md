@@ -26,7 +26,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.6.1 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.2.0 | Castbound | 1.16.10 |
+| Upmix71 | 2.3.0 | Castbound | 1.16.10 |
 | Matterize | 1.10.1 | Leviathan | 1.14.0 |
 | Warband | 1.12.1 | Loot | 2.5.3 |
 | Beastiary | 1.19.0 | Lich | 3.2.0 |
@@ -43,9 +43,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Legion | 3.8.0 | Corruption | 1.12.0 |
 | Inferno | 1.6.0 | Congregation | 1.12.3 |
 | Liturgy | 1.16.0 | Ono | 1.10.3 |
-| Harbinger | 1.21.0 | Grindstone | 1.12.0 |
+| Harbinger | 1.21.0 | Grindstone | 1.14.0 |
 | | | Tongues | 1.11.3 |
-| | | Ouroboros | 1.13.0 |
+| | | Ouroboros | 1.15.0 |
 | | | Farcall | 2.10.12 |
 | | | Penrose | 1.9.3 |
 | | | Changeling | 1.15.12 |
@@ -111,6 +111,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Release fixes (2026-12-10): Upmix71 2.3.0, Ouroboros 1.15.0, Grindstone 1.14.0
+- **Upmix71 2.3.0**: on a 5.1 or quad track, and in the headphone preview, the fold down now happens before the linked limiter. Before, the 7.1 signal was limited and folded afterwards, so the sum of the side and rear channels (and of the centre into the fronts on quad) could go past the ceiling and clip. Stereo-in, 7.1-out behaviour is unchanged. Compiled with JUCE 8.0.6, not measured.
+- **Ouroboros 1.15.0**: no more clicks at Play, Stop or when a new loop is built. Play and Stop fade over 5 ms. A rebuilt or restarted loop crossfades over 20 ms (equal power) from the loop that was already playing. On a synthetic loop the largest sample step at a swap fell from 0.33 to 0.11; the loop's own largest step is 0.10.
+- **Grindstone 1.14.0**: a grain no longer starts so close to the end of the sound that it reads off the edge. At Position 0 the level range of 20 ms windows on a steady tone fell from 25 to 13 dB. With Run on, the dip at the wrap point (about 16 dB) is unchanged: it comes from the playhead jumping back, not from the edges. The numbers come from synthetic tones.
 
 ### Audit fixes (2026-12-10): Vessel 2.3.0, Siegecraft 2.8.0
 A DSP audit. Every number below comes from synthetic tests (tones, noise, stand-in sounds), not from real material or a DAW.

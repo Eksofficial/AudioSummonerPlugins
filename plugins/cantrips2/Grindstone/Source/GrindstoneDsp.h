@@ -37,8 +37,16 @@ namespace grn
 
         void clear() { for (auto& g : gr) g.on = false; countdown = 0; }
 
-        void start (double pos, double inc, int len, double gl, double gr_, double mul = 1.0)
+        // n: the sound's length. 1.14.0: a grain that would run off either end of the sound is moved inside it (it used to read silence
+        // there, so the level dipped at Position 0 and each time a running playhead wrapped); the grains overlap, so near the wrap they
+        // crossfade from the end of the sound to its start
+        void start (double pos, double inc, int len, double gl, double gr_, double mul, int n)
         {
+            {
+                const int L = std::max (16, len);
+                const double span = L * inc * std::max (1.0, std::pow (mul, (double) L)) + 4.0;
+                if (n > span + 8.0) pos = std::max (1.0, std::min (pos, (double) n - 3.0 - span));
+            }
             int slot = 0, oldest = -1;
             for (int i = 0; i < MAXG; ++i)
             {
@@ -219,7 +227,7 @@ namespace grn
                     // standing still (or moving at another speed): a little jitter keeps the repeating slice from buzzing
                     const double jit = jitterAmt > 0.0 ? jr.bip() * jitterAmt * W : 0.0;
                     const double centre = ph + jit - 0.5 * W * pitchRatio;
-                    main.start (centre, pitchRatio, W, 1.0, 1.0);
+                    main.start (centre, pitchRatio, W, 1.0, 1.0, 1.0, n);
                 }
                 double ml = 0.0, mr = 0.0;
                 main.mix (src, n, ml, mr);
@@ -240,7 +248,7 @@ namespace grn
                         pg = 0.5 + 0.5 * m.pan * spread;
                         pgl = std::cos (pg * sk::pi * 0.5); pgr = std::sin (pg * sk::pi * 0.5);
                         const double centre = wrapN (ph + m.offset, n) + m.rng.bip() * m.jit * 0.3 * Wm - 0.5 * Wm * pr;
-                        m.gr.start (centre, pr, Wm, pgl * 1.4142, pgr * 1.4142);
+                        m.gr.start (centre, pr, Wm, pgl * 1.4142, pgr * 1.4142, 1.0, n);
                     }
                     double sl = 0.0, sr_ = 0.0;
                     m.gr.mix (src, n, sl, sr_);
@@ -264,7 +272,7 @@ namespace grn
                             const double pr = pitchRatio * std::exp2 (sv[(size_t) k].oct);
                             const double a = sv[(size_t) k].amp * stairX * 0.5;
                             const double pg = 0.5 + 0.5 * stairPan[(size_t) k] * 0.6;
-                            g.start (ph + jr.bip() * 0.10 * W - 0.5 * W * pr, pr, W, a * std::cos (pg * sk::pi * 0.5) * 1.4142, a * std::sin (pg * sk::pi * 0.5) * 1.4142, stairMul);
+                            g.start (ph + jr.bip() * 0.10 * W - 0.5 * W * pr, pr, W, a * std::cos (pg * sk::pi * 0.5) * 1.4142, a * std::sin (pg * sk::pi * 0.5) * 1.4142, stairMul, n);
                         }
                         double sl = 0.0, sr_ = 0.0;
                         g.mix (src, n, sl, sr_);

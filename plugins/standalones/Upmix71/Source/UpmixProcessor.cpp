@@ -677,53 +677,51 @@ void Upmix71AudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce
         for (int i = 0; i < numOut; ++i)
             out[i] *= (double) smMute[(size_t) i].getNextValue();
 
-        // ---- Linked 8-channel lookahead limiter (the kit's: the same 2 ms look-ahead and 120 ms release, an exact window minimum) ----
-        double lo[numOut];
-        for (int i = 0; i < numOut; ++i) lo[i] = out[i];
-        lim.setCeiling (ceilingLin);
-        lim.process (lo, numOut);
-        blockMinGain = std::min (blockMinGain, (float) lim.gainReduction());
-
-        const float ng = nag.next (lic);
-        double y8[numOut];
-        for (int i = 0; i < numOut; ++i)
-        {
-            const double y = lo[i];
-            y8[i] = y * masterLin * ng;
-            blockPeak[i] = juce::jmax (blockPeak[i], (float) std::abs (y8[i]));
-        }
-
+        // ---- the fold to the output format, then the linked look-ahead limiter (the kit's: 2 ms look-ahead, 120 ms release, an exact
+        // window minimum) on the channels that are actually sent. 2.3.0: the fold used to come after the limiter and was then hard-clipped
+        // at the ceiling (up to about 3 dB over on the 5.1 surrounds and 7 dB on the quad fronts on a hot input)
+        double lo[numOut] = {};
+        int nl = numOut;
         if (preview)
         {
             // every speaker rendered at your ears, on outputs 1 and 2
             double l = 0.0, r = 0.0;
             for (int i = 0; i < numOut; ++i)
             {
-                if (i == 3) { l += y8[i] * 0.7071; r += y8[i] * 0.7071; continue; }   // LFE: both ears
-                binObj[(size_t) i].process (y8[i], 1.0, l, r);
+                if (i == 3) { l += out[i] * 0.7071; r += out[i] * 0.7071; continue; }   // LFE: both ears
+                binObj[(size_t) i].process (out[i], 1.0, l, r);
             }
-            ch[0][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, l * 0.5);
-            ch[1][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, r * 0.5);
-            for (int c = 2; c < outCh; ++c) ch[c][n] = 0.0f;
+            lo[0] = l * 0.5; lo[1] = r * 0.5; nl = 2;
         }
         else if (outCh == 6)
         {
             // 5.1: L R C LFE Ls Rs, the sides and rears share the surrounds
-            ch[0][n] = (float) y8[0]; ch[1][n] = (float) y8[1]; ch[2][n] = (float) y8[2]; ch[3][n] = (float) y8[3];
-            ch[4][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, (y8[6] + y8[4]) * 0.7071);
-            ch[5][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, (y8[7] + y8[5]) * 0.7071);
+            lo[0] = out[0]; lo[1] = out[1]; lo[2] = out[2]; lo[3] = out[3];
+            lo[4] = (out[6] + out[4]) * 0.7071; lo[5] = (out[7] + out[5]) * 0.7071; nl = 6;
         }
         else if (outCh == 4)
         {
             // quad: L R Ls Rs. The centre folds into the fronts (-3 dB), the LFE into both (-6 dB), the sides and rears share the surrounds
-            ch[0][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, y8[0] + y8[2] * 0.7071 + y8[3] * 0.5);
-            ch[1][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, y8[1] + y8[2] * 0.7071 + y8[3] * 0.5);
-            ch[2][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, (y8[6] + y8[4]) * 0.7071);
-            ch[3][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, (y8[7] + y8[5]) * 0.7071);
+            lo[0] = out[0] + out[2] * 0.7071 + out[3] * 0.5; lo[1] = out[1] + out[2] * 0.7071 + out[3] * 0.5;
+            lo[2] = (out[6] + out[4]) * 0.7071; lo[3] = (out[7] + out[5]) * 0.7071; nl = 4;
         }
         else
-            for (int i = 0; i < numOut; ++i) ch[i][n] = (float) y8[i];
+            for (int i = 0; i < numOut; ++i) lo[i] = out[i];
+        lim.setCeiling (ceilingLin);
+        lim.process (lo, nl);
+        const double grNow = lim.gainReduction();
+        blockMinGain = std::min (blockMinGain, (float) grNow);
 
+        const double og = masterLin * (double) nag.next (lic);
+        for (int i = 0; i < numOut; ++i)   // the meters: the 8 speakers, at the limiter's gain now
+            blockPeak[i] = juce::jmax (blockPeak[i], (float) std::abs (out[i] * grNow * og));
+        if (nl == numOut)
+            for (int i = 0; i < numOut; ++i) ch[i][n] = (float) (lo[i] * og);
+        else
+        {
+            for (int c = 0; c < nl; ++c) ch[c][n] = (float) juce::jlimit (-ceilingLin, ceilingLin, lo[c] * og);   // (a guard for Master above 0 dB, as before)
+            for (int c = nl; c < outCh; ++c) ch[c][n] = 0.0f;
+        }
     }
 
     // Meters
