@@ -59,6 +59,7 @@ namespace brand
                 juce::PopupMenu m;
                 m.addItem (1, "Reduce motion", true, ! sk::motion::on());
                 m.addItem (2, "Open the website");
+                m.setLookAndFeel (&comp.getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
                 m.showMenuAsync (juce::PopupMenu::Options(), [] (int r)
                 {
                     if (r == 1) sk::motion::setReduced (sk::motion::on());

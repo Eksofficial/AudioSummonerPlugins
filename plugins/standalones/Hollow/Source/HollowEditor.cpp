@@ -567,6 +567,7 @@ void HollowAudioProcessorEditor::showOptions()
     m.addSeparator();
     m.addSectionHeader ("SEED");
     m.addItem (30, "Seed " + juce::String ((int) std::lround (proc.raw (hp::Seed))) + ": pick another at random");
+    m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&optionsButton),
                      [safe = juce::Component::SafePointer<HollowAudioProcessorEditor> (this), lfe] (int r)
                      {
@@ -649,6 +650,7 @@ void HollowAudioProcessorEditor::pickAllWalls()
 {
     juce::PopupMenu m;
     for (int i = 0; i < hollow::Engine::numMaterials(); ++i) m.addItem (i + 1, hollow::Engine::materialName (i));
+    m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&allWallsButton),
                      [safe = juce::Component::SafePointer<HollowAudioProcessorEditor> (this)] (int r)
                      {

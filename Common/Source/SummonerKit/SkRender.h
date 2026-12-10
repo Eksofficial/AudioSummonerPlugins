@@ -321,6 +321,7 @@ namespace sk::render
             const bool ok = file && file().existsAsFile();
             m.addItem (1, "Save a copy as...", ok);
             m.addItem (2, "Show renders folder", ok);
+            m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                 [safe = juce::Component::SafePointer<DragChip> (this)] (int r)
                 {

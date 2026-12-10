@@ -194,6 +194,7 @@ void Dungeon::upgradeMenu()
         any = true;
     }
     if (! any) { say ("NOTHING TO UPGRADE", 0xffd8c8b0u); return; }
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<Dungeon> (this)] (int r)
     {
         if (safe == nullptr || r <= 0) return;
@@ -431,6 +432,7 @@ void BonecrawlEditor::reroll (int slot)
     const int cost = 25 * (g.rarity + 1) * juce::jmax (1, dungeon.game.floor / 2);
     juce::PopupMenu m;
     m.addItem (1, "Reroll " + bcr::gearName (g) + " (" + juce::String (cost) + " gold)", dungeon.game.gold >= cost);
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<BonecrawlEditor> (this), slot, cost] (int r)
     {
         if (safe == nullptr || r != 1 || safe->dungeon.game.gold < cost) return;

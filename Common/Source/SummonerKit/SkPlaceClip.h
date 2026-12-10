@@ -63,9 +63,9 @@ namespace sk::clip
         int mine = 0; for (int i = 0; i < p.numParams(); ++i) if (shared (plugin, p.info (i).id)) ++mine;
         if (mine <= 1) return;                                                   // Distance alone is not worth a menu section (Anvil, Fray, Thud)
         const auto src = source();
-        m.addSeparator(); m.addSectionHeader ("PLACE (Distance, Radius, Rear Level, the wall, the angles)");
+        m.addSeparator(); m.addSectionHeader ("PLACE");   // copies Distance, Radius, Rear Level, the wall and the angles (the full list as a heading widened the whole column)
         m.addItem (90001, "Copy this place");
-        m.addItem (90002, src.isEmpty() ? juce::String ("Paste a place (nothing copied yet)") : "Paste the place copied from " + src, src.isNotEmpty());
+        m.addItem (90002, src.isEmpty() ? juce::String ("Paste a place (none copied)") : "Paste the place copied from " + src, src.isNotEmpty());
     }
     // true when r was one of them
     inline bool handle (int r, SkProcessorBase& p, const juce::String& plugin)

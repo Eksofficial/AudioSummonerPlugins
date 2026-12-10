@@ -163,6 +163,7 @@ public:
         juce::PopupMenu m;
         for (size_t i = 0; i < values.size(); ++i)
             m.addItem ((int) i + 1, beatsText (values[i]), true, std::abs (values[i] - current) < 0.001f);
+        m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                          [safe = juce::Component::SafePointer<PnValueMenu> (this)] (int r)
                          {

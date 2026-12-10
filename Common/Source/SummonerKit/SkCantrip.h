@@ -576,6 +576,7 @@ namespace sk::cantrip
             m.addSeparator();
             m.addItem (kSave, "Save as new preset...");
             if (proc.isUserPreset (cur)) m.addItem (kDelete, "Delete \"" + proc.presetName (cur) + "\"");
+            m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                              [safe = juce::Component::SafePointer<PresetChip> (this)] (int r) { if (safe != nullptr) safe->chosen (r); });
         }
@@ -633,6 +634,7 @@ namespace sk::cantrip
             setColour (juce::TooltipWindow::textColourId, P.ink);
             setColour (juce::TooltipWindow::outlineColourId, P.gold);
         }
+        juce::Font getPopupMenuFont() override { return grimoire::body (15.0f); }   // menus in the house serif, as the Hand windows
     };
 
     //==========================================================================

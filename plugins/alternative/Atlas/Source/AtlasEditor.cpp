@@ -787,6 +787,7 @@ void AtChoice::mouseDown (const juce::MouseEvent&)
     const auto& in = proc.info (param);
     juce::PopupMenu m;
     for (int i = 0; i < in.numChoices; ++i) m.addItem (i + 1, in.choices[i], true, i == index);
+    m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<AtChoice> (this)] (int r)
     {
         if (safe == nullptr || r <= 0) return;
@@ -825,6 +826,7 @@ void AtPresets::mouseDown (const juce::MouseEvent& e)
         if (i == proc.numFactoryPresets()) m.addSeparator();
         m.addItem (i + 1, proc.presetName (i), true, i == proc.getPresetIndex());
     }
+    m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<AtPresets> (this)] (int r)
     { if (safe != nullptr && r > 0) { safe->proc.applyPreset (r - 1); safe->repaint(); if (safe->onApplied) safe->onApplied(); } });
 }

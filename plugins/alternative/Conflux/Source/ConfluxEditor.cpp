@@ -306,6 +306,7 @@ void Pick::mouseDown (const juce::MouseEvent& e)
     if (x > w * 0.7f) { set ((float) ((cur + 1) % n)); return; }
     juce::PopupMenu m;
     for (int i = 0; i < n && info.choices != nullptr; ++i) m.addItem (i + 1, info.choices[i], true, i == cur);
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                      [safe = juce::Component::SafePointer<Pick> (this)] (int r) { if (safe != nullptr && r > 0) safe->set ((float) (r - 1)); });
 }
@@ -1462,6 +1463,7 @@ void Ring::mouseDown (const juce::MouseEvent& e)
                 if (panel.lay.at[i] < 0) m.addItem (100 + i, juce::String (kInvNames[i]) + "  (" + kInvFns[i] + ")");
         }
         juce::Component::SafePointer<Ring> safe (this);
+        m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
         m.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [safe, k] (int r)
         {
             if (safe == nullptr) return;
@@ -1711,6 +1713,7 @@ void BindStrip::menu()
         m.addItem (b + 1, juce::String (kBindDefs[b].name) + (present ? "" : "  (waits)"), true, panel.proc.getParam (pBind0 + b) > 0.5f);
     }
     juce::Component::SafePointer<BindStrip> safe (this);
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe] (int r)
     {
         if (safe != nullptr && r > 0) { safe->panel.toggleParam (pBind0 + r - 1); safe->repaint(); }
@@ -2099,6 +2102,7 @@ void Drawer::bindMenu()
         m.addItem (rows[(size_t) i] + 1, juce::String (d.name) + (panel.lay.at[other] >= 0 ? "" : "  (waits)"), true, panel.proc.getParam (pBind0 + rows[(size_t) i]) > 0.5f);
     }
     juce::Component::SafePointer<Drawer> safe (this);
+    m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe] (int r)
     {
         if (safe != nullptr && r > 0) { safe->panel.toggleParam (pBind0 + r - 1); safe->repaint(); }
