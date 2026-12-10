@@ -93,7 +93,7 @@ void ChantryConsole::drawMain (juce::Graphics& g, juce::Rectangle<float> r, bool
 {
     const float dens = haveView ? view.density : typed.getParam (pDensity);
     g.setColour (kText); g.setFont (mono (11.0f));
-    g.drawText (">> DENSITY . " + juce::String (kRegionNames[region()]).toUpperCase(), r.withHeight (26.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    g.drawText (pre() + "DENSITY . " + juce::String (kRegionNames[region()]).toUpperCase(), r.withHeight (26.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
     const auto lit = dark ? sk::slate::emberHi : kLit;
     // the axis: five stops, a filled run up to the bead
     const auto st = compact ? stripC (r) : stripOf (r); const float y = st.getCentreY();
@@ -196,9 +196,9 @@ void ChantryConsole::drawStatus (juce::Graphics& g, juce::Rectangle<float> r)
     const int sc = juce::jlimit (0, 9, juce::roundToInt (typed.getParam (pScale))), rt = juce::jlimit (0, 11, juce::roundToInt (typed.getParam (pRoot)));
     const juce::StringArray lines
     {
-        ">> LINES  " + juce::String (haveView ? view.lines : 3.0f, 1) + (typed.getParam (pSync) > 0.5f ? "   LONGEST " + juce::String (kNoteNames[juce::jlimit (0, 9, juce::roundToInt (typed.getParam (pSizeNote)))]) : "   SIZE " + juce::String (juce::roundToInt (typed.getParam (pSize))) + " %"),
-        ">> TUNE   " + (typed.getParam (pTune) < 1.0f ? juce::String ("FREE") : juce::String (kRootNames[rt]) + " " + juce::String (kScaleNames[sc]).toUpperCase() + " " + juce::String (juce::roundToInt (typed.getParam (pTune))) + " %"),
-        juce::String (typed.getParam (pFreeze) > 0.5f ? ">> FROZEN" : ">> DECAY  " + juce::String (typed.getParam (pDecay), 1) + " S")
+        pre() + "LINES  " + juce::String (haveView ? view.lines : 3.0f, 1) + (typed.getParam (pSync) > 0.5f ? "   LONGEST " + juce::String (kNoteNames[juce::jlimit (0, 9, juce::roundToInt (typed.getParam (pSizeNote)))]) : "   SIZE " + juce::String (juce::roundToInt (typed.getParam (pSize))) + " %"),
+        pre() + "TUNE   " + (typed.getParam (pTune) < 1.0f ? juce::String ("FREE") : juce::String (kRootNames[rt]) + " " + juce::String (kScaleNames[sc]).toUpperCase() + " " + juce::String (juce::roundToInt (typed.getParam (pTune))) + " %"),
+        pre() + juce::String (typed.getParam (pFreeze) > 0.5f ? "FROZEN" : "DECAY  " + juce::String (typed.getParam (pDecay), 1) + " S")
     };
     for (int i = 0; i < lines.size(); ++i)
         g.drawText (lines[i], r.withTrimmedLeft (14.0f).withTrimmedTop (36.0f + 16.0f * (float) i).withHeight (16.0f), juce::Justification::centredLeft, false);
@@ -212,7 +212,7 @@ void ChantryConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
     const auto c = juce::Point<float> (r.getCentreX(), r.getCentreY() + 4.0f);
     const float R = 36.0f;
     g.setColour (kTextDim); g.setFont (mono (9.5f));
-    g.drawText (">> REGION", r.withTrimmedLeft (10.0f).withHeight (20.0f), juce::Justification::centredLeft, false);
+    g.drawText (pre() + "REGION", r.withTrimmedLeft (10.0f).withHeight (20.0f), juce::Justification::centredLeft, false);
     juce::Path hex;
     for (int i = 0; i < 6; ++i)
     {
@@ -236,7 +236,7 @@ void ChantryConsole::drawNotes (juce::Graphics& g, juce::Rectangle<float> r)
     for (int k = 0; k < 16; ++k) { int pc = 0; Dsp::pitchHz (k, 0, sc, &pc); inS[pc % 12] = true; }
     if (haveView) for (int k = 0; k < kLines; ++k) if (view.lines - (float) k > 0.5f) { const int pc = juce::roundToInt (view.note[(size_t) k]); if (pc < 12) used[pc] = true; }
     g.setColour (kTextDim); g.setFont (mono (9.0f));
-    g.drawText (">> NOTES", r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
+    g.drawText (pre() + "NOTES", r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
     const float cw = (r.getWidth() - 20.0f) / 12.0f;
     for (int i = 0; i < 12; ++i)
     {
@@ -262,7 +262,7 @@ void ChantryConsole::drawJourney (juce::Graphics& g, juce::Rectangle<float> r)
     const auto lit = dark ? sk::slate::emberHi : kLit;
     const int mode = juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pJMode)));
     g.setColour (kTextDim); g.setFont (mono (9.5f));
-    g.drawText (">> JOURNEY . " + juce::String (kJourneyNames[mode]).toUpperCase(), r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
+    g.drawText (pre() + "JOURNEY . " + juce::String (kJourneyNames[mode]).toUpperCase(), r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
     const auto a = r.reduced (12.0f, 24.0f).withTrimmedBottom (4.0f);
     for (int i = 0; i < 5; ++i)
     {
@@ -287,7 +287,7 @@ void ChantryConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
     const auto lit = dark ? sk::slate::emberHi : kLit;
     const int slots = haveView ? view.slots : 2;
     g.setColour (kTextDim); g.setFont (mono (9.5f));
-    g.drawText (">> " + juce::String (slots >= 8 ? "7.1" : (slots >= 6 ? "5.1" : (slots == 1 ? "MONO" : "STEREO"))) + " ROOM . " + juce::String (kPlaceNames[juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pPlace)))]).toUpperCase(), r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
+    g.drawText (pre() + juce::String (slots >= 8 ? "7.1" : (slots >= 6 ? "5.1" : (slots == 1 ? "MONO" : "STEREO"))) + " ROOM . " + juce::String (kPlaceNames[juce::jlimit (0, 3, juce::roundToInt (typed.getParam (pPlace)))]).toUpperCase(), r.withTrimmedLeft (10.0f).withHeight (18.0f), juce::Justification::centredLeft, false);
     const auto c = juce::Point<float> (r.getCentreX(), r.getCentreY() + 8.0f); const float R = std::min (r.getWidth() * 0.5f - 26.0f, r.getHeight() * 0.5f - 22.0f);
     g.setColour (kTextDim.withAlpha (0.25f));
     for (float f : { 0.4f, 0.7f, 1.0f }) g.drawEllipse (c.x - R * f, c.y - R * f, R * 2 * f, R * 2 * f, 1.0f);
