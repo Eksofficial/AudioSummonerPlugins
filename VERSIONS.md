@@ -100,7 +100,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.7.0 |
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
-| | | Sanctum | 0.1.0 |
+| | | Sanctum | 0.2.0 |
 | | | Gurdy | 0.1.0 |
 | | | Forged | 0.1.0 |
 | | | Thalassa | 1.1.0 |
@@ -114,6 +114,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Sanctum 0.2.0 (2026-12-11): a physical console; Veil, Litany, Binding and Undertow make sound
+- **The window is drawn as a real console:** each bay a faceplate with its own material (brushed, hammered, painted, lacquered, crinkle) and grain, bevels, screws, a lamp, engraved labels and a shadow on the well; walnut cheeks, brushed rails; knobs with a body in five styles; lit push keys; displays behind glass. Veil shows its filter curve and a drive lamp, Binding's needle shows its real gain reduction, Undertow shows its low-end curve and a held / added ladder. Textures are made once per scale.
+- **Four modules make sound, each a little analog** (`Source/SanctumModules.h`): a slow per-channel drift and anti-aliased saturation of their own. Veil (high and low pass, 12/24/48 dB, new Drive 0..18 dB), Litany (four bands, Shelf or Bell, passive shelf interaction, iron on the lows), Binding (Opto, VCA, FET, Glue, each its own knee, detector and release; colour rises with gain reduction; auto makeup; SC HP), and **Undertow** (new, bay VI in place of the empty bay: Weight -100..100 % tightens or adds weight, Tune 30..160 Hz, Make Room). MATCH and DELTA work. Hush, Brand, Apse and Measure still pass through.
+- New parameters `un_in`, `un_weight`, `un_tune`, `un_room` (61 in all). Defaults: Litany Shelf, Binding Makeup 0 dB. A tenth chain preset, Too Much Low End; the other nine set Undertow and Veil Drive.
+- Tested offline with g++ on synthetic signals (`plugins/rack/Sanctum/tests/t_sanctum.cpp`, 171 checks: clicks on every move and switch, levels, silence, drift, filter and EQ response, gain reduction per character, harmonics). Not heard in a host; sessions saved with 0.1.0 open with Undertow at its default.
 
 ### Beastiary 1.21.0 (2026-12-11): card finishes, stone and an ominous glow
 - **Look only, the sound is the same.** Every card face is weathered stone (fine grit, pits, thin broken cracks, a few mica glints) with its own finish: I gilt, II prism (a rainbow sheen), III spectral, IV void (dark with faint stars), V moonsilver. At rest they are faint; a slow shine crosses one card every few seconds.

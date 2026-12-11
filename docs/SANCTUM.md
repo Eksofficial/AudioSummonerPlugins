@@ -1,4 +1,4 @@
-# Sanctum (0.1.0: the window only)
+# Sanctum (0.2.0: a physical console; four modules make sound)
 
 A mixing rack: one plugin holding a chain of up to eight mixing modules (EQ, compressor, de-esser, tape, clipper, reverb, loudness...)
 in a 500-series lunchbox. Paid. Group `rack` (new, its own workflow `build-rack.yml`, `workflow_dispatch` only), licence product 65.
@@ -9,7 +9,30 @@ is the reference to build from. It takes the layout of a design-AI pass on board
 
 **0.1.0 (2026-12-10):** `plugins/rack/Sanctum`. The window of board F with the bays fixed (Veil, Litany, Hush, Binding, Brand, an empty bay,
 Apse in the Side Chapel, Measure), 57 saved parameters, nine chain presets. No DSP: the sound passes through; the meters move with the input
-level only. Next: `SkModule.h` and the first engines (Litany, Binding), then the picker and moving bays.
+level only. 
+
+**0.2.0 (2026-12-11, Kristoff's ask: "feels more 3d like a real console", modules "more unique and feel analog (slight wobble or
+saturation, etc. not super clean)", "a tool to mix and fix issues quickly such as too much low end"):**
+- **Look:** each bay is a faceplate with its own material and grain (brushed iron Veil, hammered oxblood Litany, painted Hush and Binding,
+  brushed brass Brand, hammered bronze Undertow, lacquered violet Apse, crinkle black Measure), bevels, screws, a lamp, engraved labels,
+  bays standing off a deep well with shadows, walnut cheeks, brushed rails, knobs with a body (machined, capped, bakelite, oxblood, copper),
+  lit push keys, displays sunk behind glass. This replaces the "no drop shadows or bevels" rule below for Sanctum. Textures are made once.
+- **Sound:** Veil, Litany, Binding and the new Undertow (bay VI, in place of the empty bay) are built in `Source/SanctumModules.h`
+  (in the plugin, not the kit). Each drifts a little per channel (deterministic, about 0.3 Hz, under 1 % of a corner), and saturates in
+  its own way through first-order anti-aliased tanh: Veil's Drive (0..18 dB, between its high and low pass; slope changes fade), Litany's
+  "iron" (lows only) and passive shelf interaction (a low shelf cut leaves a small bump above it), Binding's colour that rises with gain
+  reduction (Opto, VCA, FET with grit, Glue each its own knee, detector and release), Undertow's harmonics on Weight.
+- **Undertow** (`un_in`, `un_weight` -100..100 %, `un_tune` 30..160 Hz, `un_room` 0..100 %): left of centre tightens (a low shelf that
+  cuts only while the lows are louder than they should be next to the rest), right of centre adds weight (a lift at Tune plus harmonics so
+  small speakers hear it), Make Room dips the mud above (Tune x 3.5) as the lows play. At 0 it passes the sound exactly.
+- Chain: Input, Veil, Litany, Binding, Undertow, Output, then MATCH (turns the chain down to the input's K-weighted loudness, never up) and
+  DELTA. Hush, Brand, Apse and Measure still pass through; their help says so. Latency 0.
+- Defaults: Litany's shape is Shelf, Binding's Makeup 0 dB (auto makeup covers it), Undertow -25 % at 70 Hz, Make Room 20 %. Presets set
+  Undertow, Veil Drive and SC HP; a tenth chain preset, **Too Much Low End** (HP 70 Hz 24 dB, Litany low -3 dB at 120 Hz and body -2 dB
+  at 260 Hz, Glue 2.5:1 with SC HP, Undertow -65 % at 75 Hz, Make Room 45 %).
+- Tested offline only (`tests/t_sanctum.cpp`, g++, synthetic signals; 171 checks): no clicks on any control move or switch, silence stays
+  silent, every preset under +3 dBFS and not louder than its input, about 3 % of one core for the default chain in stereo.
+- Next: Hush, Brand, Apse and Measure; then the picker and moving bays.
 
 ## Why it exists
 | | Conflagration | The consoles (Reckoner, Warden, Vault...) | Sanctum |
@@ -30,7 +53,7 @@ and no second page: everything a module has is on its faceplate.
 
 **Look: the house style, not the design AI's.** Grimoire tokens from `docs/design-system` (`bg` #120d0f, `bg-raised` #1a1316, `line` #3a2a26,
 `line-soft` #2a1f1d, `fg` #e8dfcd, `muted` #a8977c, `accent` #d9622e, `accent-hi` #f08a52, `accent-2` #c9a46a, `accent-3` #c0503f).
-- Corners 2 px; borders are `line` hairlines, no drop shadows or bevels (a module's faceplate may have a soft top-to-bottom gradient).
+- Corners 2 px; borders are `line` hairlines, no drop shadows or bevels (a module's faceplate may have a soft top-to-bottom gradient). From 0.2.0 Sanctum is drawn as a physical console instead (above).
 - Type: Cinzel Bold for SANCTUM and module names, IM Fell English SC for labels, keys and preset names, Spectral for values (with units),
   IM Fell English Italic for the function under a name and for hints. All through `sk::kTextScale`; the window opens at `sk::kDefaultUiScale`.
 - Value arcs ember on a `line-soft` track; knob caps dark, coloured only where it means something (Litany's bands: ember high, gold presence,
