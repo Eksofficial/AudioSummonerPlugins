@@ -102,6 +102,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Conflagration | 0.9.0 |
 | | | Sanctum | 0.1.0 |
 | | | Gurdy | 0.1.0 |
+| | | Forged | 0.1.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -113,6 +114,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Forged 0.1.0 (2026-12-11): cinematic hits from physical models
+- New plugin, group `instruments` (workflow `Build Instruments`, and Build Set 4 by hand (86)); `docs/FORGED.md`. A kit instrument: sixteen
+  pads of up to four layers, played by MIDI notes 36 to 51, out in stereo, 5.1 or 7.1. 17 parameters, 8 master presets, the pads saved with
+  the session (`forged1;`).
+- Every generator is a physical model, rebuilt from the browser prototype `forge` (which layered filtered noise): Strike (a striker and a
+  modal body with an implicit Hertz contact solve, bounce, rattle, cracking and debris), Swing (vortex shedding with a Doppler pass), Brass
+  (Bernoulli lip valves into lossy bores, steepened to a blare), Rise (bowed plate, rotor, pipe).
+- On top: a drive into a short Texture delay pair with one shared feedback loop, after the SOMA Lyra-8 FX, so the hit stays clean; a Hall,
+  Smash, Punch, Drive, Width, Low Cut and a look-ahead limiter at -0.5 dBFS.
+- `tests/forged_test.cpp` and `tests/dsp_test.cpp` pass on synthetic renders (no NaN, peaks under 1, seeds repeat, worst pad 6 % of a core at
+  48 kHz). The window (Grimoire look) is drawn on Linux; not built for Windows or macOS.
 
 ### Gurdy 0.1.0 (2026-12-11): the medieval groovebox, ported from its browser prototype
 - New plugin, group `instruments` (workflow `Build Instruments`, and Build Set 4 by hand (85)); `docs/GURDY.md`. A kit instrument: eight

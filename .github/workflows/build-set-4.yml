@@ -88,6 +88,10 @@ on:
         description: '85. Gurdy'
         type: boolean
         default: false
+      forged:
+        description: '86. Forged'
+        type: boolean
+        default: false
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -264,5 +268,12 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Gurdy
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+  forged:
+    if: ${{ inputs.forged }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Forged
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

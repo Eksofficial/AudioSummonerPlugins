@@ -116,3 +116,4 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/alternative/Puppeteer/plugin.cmake)
 
 # Instruments (kit instrument layer, SkInstrument.h)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/instruments/Gurdy/plugin.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/instruments/Forged/plugin.cmake)

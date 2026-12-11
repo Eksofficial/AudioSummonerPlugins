@@ -1,6 +1,6 @@
 name: Build Instruments
 
-# The instruments (Gurdy, the medieval groovebox). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
+# The instruments (Gurdy, the medieval groovebox; Forged, the cinematic hit designer). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
 # tick the plugins you want (Windows always builds), and optionally macOS / Linux. Each ticked plugin is its
 # own job with its own download.
 
@@ -9,6 +9,10 @@ on:
     inputs:
       gurdy:
         description: 'Gurdy'
+        type: boolean
+        default: false
+      forged:
+        description: 'Forged'
         type: boolean
         default: false
       mac:
@@ -26,5 +30,12 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Gurdy
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+  forged:
+    if: ${{ inputs.forged }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Forged
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
