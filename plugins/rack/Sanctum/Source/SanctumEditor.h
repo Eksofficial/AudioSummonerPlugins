@@ -1,8 +1,9 @@
 #pragma once
 
 // Sanctum's window: a 500-series lunchbox (docs/SANCTUM.md, board F of the "Sanctum mock-up" canvas).
-// 1280 x 720 at design size, scaled by sk::ui::ScaledEditor. The house style (docs/design-system): Grimoire colours,
-// 2 px corners, hairlines and no drop shadows, Cinzel names, IM Fell English SC labels, Spectral values.
+// 1280 x 720 at design size, scaled by sk::ui::ScaledEditor. Grimoire colours and type (Cinzel names, IM Fell English SC
+// labels, Spectral values), drawn as a physical console (0.2, Kristoff's ask): metal and enamel faceplates with their own
+// grain, bevels and shadows, knobs with a body, lit keys, meters behind glass. Textures are made once and kept.
 
 #include "SanctumProcessor.h"
 #include "SkUI.h"
@@ -25,6 +26,11 @@ namespace snc::ui
     juce::Font serif (float h);
     juce::Font ital (float h);
 
+    // A faceplate's material: the grain made once into an image (SanctumEditor.cpp, "Materials")
+    enum class Mat { brushedV, brushedH, hammer, paint, gloss, crinkle };
+    // A knob's body: machined aluminium, a ribbed skirt with a coloured cap, bakelite, oxblood bakelite, copper
+    enum class KnobStyle { machined, capped, bakelite, oxblood, copper };
+
     //==========================================================================
     // The look: knobs, bars and menus
     class Look : public juce::LookAndFeel_V4
@@ -42,11 +48,12 @@ namespace snc::ui
     class Knob : public juce::Component
     {
     public:
-        Knob (SanctumProcessor& p, int param, const juce::String& label, int dial, juce::Colour cap, bool light);
+        Knob (SanctumProcessor& p, int param, const juce::String& label, int dial, juce::Colour cap, bool light, KnobStyle style = KnobStyle::capped);
         void resized() override;
         void paint (juce::Graphics&) override;
         static juce::String format (const sk::ParamInfo& info, float v);
         int preferredHeight() const { return dial + 26; }
+        bool bipolar = false;   // the arc runs from the middle (Undertow's Weight)
 
     private:
         SanctumProcessor& proc;
@@ -115,7 +122,7 @@ namespace snc::ui
 
     //==========================================================================
     // One bay of the lunchbox. Its controls are children; displays are drawn by `extra` (local coordinates).
-    struct Face { juce::Colour top, bottom; bool light; };
+    struct Face { juce::Colour top, bottom; bool light; Mat mat = Mat::paint; KnobStyle knob = KnobStyle::capped; unsigned seed = 1; };
 
     class Bay : public juce::Component
     {
@@ -132,6 +139,7 @@ namespace snc::ui
             return ref;
         }
         Knob& knob (int param, const juce::String& label, int dial, int cx, int y, int cellW, juce::Colour cap);
+        Knob& knob (int param, const juce::String& label, int dial, int cx, int y, int cellW, juce::Colour cap, KnobStyle style);
         Key& toggle (int param, const juce::String& text, juce::Rectangle<int> r);
         Key& option (int param, int index, const juce::String& text, juce::Rectangle<int> r);
         void engraved (const juce::String& text, int y) { labels.push_back ({ text, y }); }
@@ -151,6 +159,8 @@ namespace snc::ui
         std::vector<std::pair<juce::String, int>> labels;
         bool lastIn = true;
         bool isIn() const;
+        juce::Image plate;    // the faceplate's grain, at the scale it was last drawn
+        float plateScale = 0.0f;
     };
 
     //==========================================================================
@@ -184,5 +194,8 @@ namespace snc::ui
         std::unique_ptr<Bar> blend;
         juce::Rectangle<int> presetArea { 330, 22, 400, 40 };
         int lastPreset = -2; bool lastEdited = false;
+        juce::Image backTex, headTex, cheekTex, railTex;   // made once at the scale the window is drawn at
+        float texScale = 0.0f;
+        void makeTextures (float scale);
     };
 }
