@@ -84,8 +84,8 @@ on:
         description: '84. Sanctum'
         type: boolean
         default: false
-      vellum:
-        description: '85. Vellum'
+      gurdy:
+        description: '85. Gurdy'
         type: boolean
         default: false
       mac:
@@ -259,10 +259,10 @@ jobs:
       plugin: Sanctum
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
-  vellum:
-    if: ${{ inputs.vellum }}
+  gurdy:
+    if: ${{ inputs.gurdy }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Vellum
+      plugin: Gurdy
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

@@ -1,14 +1,14 @@
-// Vellum offline checks, through the kit's Dsp wrapper (VellumDsp.h). Synthetic: MIDI, window events and a host
+// Gurdy offline checks, through the kit's Dsp wrapper (GurdyDsp.h). Synthetic: MIDI, window events and a host
 // clock are made up here. Checks: no NaN or runaway level, every instrument, pad and punch-in sounds, the same
 // seed repeats exactly, host-locked steps land on the sixteenths (swing too), presets and the saved pattern come
 // back, Lock Randomness (dsp = pristine) keeps the pattern, and CPU at 44.1, 48, 96 and 192 kHz.
-// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Vellum/Source plugins/instruments/Vellum/tests/vellum_test.cpp
-#include "VellumDsp.h"
+// g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Gurdy/Source plugins/instruments/Gurdy/tests/gurdy_test.cpp
+#include "GurdyDsp.h"
 #include <chrono>
 #include <cstdio>
 #include <memory>
 
-using namespace vel;
+using namespace gdy;
 using View = Dsp::View;
 
 static int fails = 0;

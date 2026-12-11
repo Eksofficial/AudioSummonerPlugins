@@ -1,13 +1,13 @@
-#include "VellumEditor.h"
+#include "GurdyEditor.h"
 #include <cmath>
 #include <cstring>
 
-using namespace vel;
-using namespace vel::ui;
+using namespace gdy;
+using namespace gdy::ui;
 
-juce::AudioProcessorEditor* VellumTraits::createEditor (sk::SkProcessorBase& p)
+juce::AudioProcessorEditor* GurdyTraits::createEditor (sk::SkProcessorBase& p)
 {
-    auto content = std::make_unique<Window> (static_cast<VellumProcessor&> (p));
+    auto content = std::make_unique<Window> (static_cast<GurdyProcessor&> (p));
     return new sk::ui::ScaledEditor (p, std::move (content), Window::kW, Window::kH, 0.7f);
 }
 
@@ -16,18 +16,12 @@ namespace
     juce::Font body (float h, bool bold = false) { return grimoire::body (h, bold); }
     juce::Font disp (float h) { return grimoire::display (h); }
 
-    void roundBox (juce::Graphics& g, juce::Rectangle<float> r, float radius, juce::Colour fill, juce::Colour bottom, float bottomH)
+    // A nearly square box: a fill and a hairline border (borders, never shadows)
+    void box (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour fill, juce::Colour border)
     {
         g.setColour (fill);
-        g.fillRoundedRectangle (r, radius);
-        if (bottomH > 0.0f)
-        {
-            juce::Graphics::ScopedSaveState s (g);
-            juce::Path p; p.addRoundedRectangle (r, radius);
-            g.reduceClipRegion (p);
-            g.setColour (bottom);
-            g.fillRect (r.withTop (r.getBottom() - bottomH));
-        }
+        g.fillRoundedRectangle (r, c::kRadius);
+        if (border.getAlpha() > 0) { g.setColour (border); g.drawRoundedRectangle (r.reduced (0.5f), c::kRadius, 1.0f); }
     }
 
     juce::String noteName (int m)
@@ -42,26 +36,32 @@ namespace
 //==============================================================================
 Look::Look()
 {
-    setColour (juce::PopupMenu::backgroundColourId, c::plate);
-    setColour (juce::PopupMenu::textColourId, c::ink);
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, c::padh);
-    setColour (juce::PopupMenu::highlightedTextColourId, c::ink);
-    setColour (juce::TooltipWindow::backgroundColourId, c::plate);
-    setColour (juce::TooltipWindow::textColourId, c::ink);
+    setColour (juce::PopupMenu::backgroundColourId, c::raised);
+    setColour (juce::PopupMenu::textColourId, c::fg);
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, c::accent.withAlpha (0.25f));
+    setColour (juce::PopupMenu::highlightedTextColourId, c::fg);
+    setColour (juce::TooltipWindow::backgroundColourId, c::raised);
+    setColour (juce::TooltipWindow::textColourId, c::fg);
     setColour (juce::TooltipWindow::outlineColourId, c::line);
 }
 
 juce::Font Look::getPopupMenuFont() { return body (15.0f); }
 
-void Look::drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider::SliderStyle, juce::Slider&)
+void Look::drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider::SliderStyle, juce::Slider& s)
 {
+    // a hairline track, the value in ember, and a diamond thumb
     const float cy = (float) y + (float) h * 0.5f;
     g.setColour (c::line);
-    g.fillRoundedRectangle ((float) x, cy - 4.0f, (float) w, 8.0f, 4.0f);
-    g.setColour (c::plate);
-    g.fillEllipse (pos - 11.0f, cy - 11.0f, 22.0f, 22.0f);
-    g.setColour (c::red);
-    g.fillEllipse (pos - 8.0f, cy - 8.0f, 16.0f, 16.0f);
+    g.fillRect ((float) x, cy - 1.0f, (float) w, 2.0f);
+    g.setColour (c::accent);
+    g.fillRect ((float) x, cy - 1.0f, pos - (float) x, 2.0f);
+    const float r = s.isMouseOverOrDragging() ? 8.0f : 7.0f;
+    juce::Path d;
+    d.addQuadrilateral (pos, cy - r, pos + r, cy, pos, cy + r, pos - r, cy);
+    g.setColour (c::bg); g.fillPath (d);
+    g.setColour (s.isMouseOverOrDragging() ? c::accentHi : c::accent);
+    g.strokePath (d, juce::PathStrokeType (1.5f));
+    g.fillEllipse (pos - 2.0f, cy - 2.0f, 4.0f, 4.0f);
 }
 
 //==============================================================================
@@ -70,44 +70,36 @@ void Btn::paint (juce::Graphics& g)
     const auto r = getLocalBounds().toFloat();
     const bool on = (isOn && isOn()) || (flash && held);
     const bool hover = isMouseOver();
-    juce::Colour tc = c::ink, sc = c::mut;
+    juce::Colour tc = c::fg, sc = c::muted;
     switch (style)
     {
-        case plain: case clock:
-            if (on && style == plain) { roundBox (g, r, 12.0f, c::red, c::red, 0.0f); tc = c::onRed; }
-            else if (on)              { roundBox (g, r, 12.0f, c::ink, c::ink, 0.0f); tc = c::plate; }
-            else roundBox (g, r, 12.0f, hover ? c::padh : c::pad, c::line, 3.0f);
-            break;
-        case inst:
-            if (on) { roundBox (g, r, 12.0f, c::ink, c::ink, 0.0f); tc = c::plate; }
-            else roundBox (g, r, 12.0f, hover ? c::padh : c::pad, c::line, 3.0f);
+        case plain: case clock: case inst:
+            // the house button: an ember outline, filled ember when on
+            if (on) { box (g, r, hover ? c::accentHi : c::accent, juce::Colours::transparentBlack); tc = c::ink; sc = c::ink.withAlpha (0.7f); }
+            else box (g, r, hover ? c::accent.withAlpha (0.18f) : juce::Colours::transparentBlack, c::accent.withAlpha (hover ? 1.0f : 0.75f));
             break;
         case pad:
-            if (on) { roundBox (g, r, 12.0f, c::gold, c::gold, 0.0f); tc = c::onGold; sc = juce::Colour (0xff3b2e14); }
-            else roundBox (g, r, 12.0f, hover ? c::padh : c::pad, c::line, 4.0f);
+            // a pad: soot with a hairline, lit old gold while held
+            if (on) { box (g, r, c::accent2, juce::Colours::transparentBlack); tc = c::ink; sc = c::ink.withAlpha (0.7f); }
+            else box (g, r, hover ? c::glow : c::bg, hover ? c::accent2 : c::line);
             break;
         case punch:
-            if (on) { roundBox (g, r, 12.0f, c::red, c::red, 0.0f); tc = c::onRed; sc = c::onRed.withAlpha (0.75f); }
-            else
-            {
-                g.setColour (hover ? c::red.withAlpha (0.12f) : juce::Colours::transparentBlack);
-                g.fillRoundedRectangle (r.reduced (1.0f), 12.0f);
-                g.setColour (c::red); g.drawRoundedRectangle (r.reduced (1.0f), 11.0f, 2.0f);
-                tc = c::red; sc = c::red.withAlpha (0.75f);
-            }
+            // the punch-ins wear the third accent
+            if (on) { box (g, r, c::accent3, juce::Colours::transparentBlack); tc = c::fg; sc = c::fg.withAlpha (0.75f); }
+            else box (g, r, hover ? c::accent3.withAlpha (0.18f) : juce::Colours::transparentBlack, c::accent3);
             break;
     }
     const auto t = text ? text() : juce::String();
     const auto s = sub ? sub() : juce::String();
     if (s.isEmpty())
     {
-        g.setColour (tc); g.setFont (body (fontSize, true));
+        g.setColour (tc); g.setFont (disp (fontSize));
         g.drawFittedText (t, getLocalBounds().reduced (6, 2), juce::Justification::centred, 2, 0.8f);
     }
     else
     {
         const int mid = getHeight() / 2;
-        g.setColour (tc); g.setFont (body (fontSize, true));
+        g.setColour (tc); g.setFont (disp (fontSize));
         g.drawText (t, 2, mid - 20, getWidth() - 4, 22, juce::Justification::centredBottom, false);
         g.setColour (sc); g.setFont (body (13.0f));
         g.drawText (s, 2, mid + 2, getWidth() - 4, 18, juce::Justification::centredTop, false);
@@ -137,7 +129,7 @@ void Btn::refresh()
 }
 
 //==============================================================================
-Fader::Fader (VellumProcessor& p, int prm, const juce::String& l) : proc (p), param (prm), label (l)
+Fader::Fader (GurdyProcessor& p, int prm, const juce::String& l) : proc (p), param (prm), label (l)
 {
     slider.setSliderStyle (juce::Slider::LinearHorizontal);
     slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -153,10 +145,11 @@ void Fader::resized() { slider.setBounds (0, 16, getWidth(), getHeight() - 16); 
 
 void Fader::paint (juce::Graphics& g)
 {
-    g.setFont (body (14.0f));
-    g.setColour (c::mut);
+    g.setFont (disp (14.0f));
+    g.setColour (c::muted);
     g.drawText (label, 0, 0, getWidth() - 30, 16, juce::Justification::centredLeft, true);
-    g.setColour (c::ink);
+    g.setFont (body (14.0f));
+    g.setColour (c::fg);
     g.drawText (juce::String (juce::roundToInt (proc.getParam (param))), getWidth() - 40, 0, 40, 16, juce::Justification::centredRight, false);
 }
 
@@ -167,7 +160,7 @@ void Fader::refresh()
 }
 
 //==============================================================================
-Picker::Picker (VellumProcessor& p, int prm, const juce::String& l, Look& lk) : proc (p), param (prm), label (l), look (lk)
+Picker::Picker (GurdyProcessor& p, int prm, const juce::String& l, Look& lk) : proc (p), param (prm), label (l), look (lk)
 {
     setTooltip (proc.paramHelp (param));
 }
@@ -176,15 +169,15 @@ void Picker::paint (juce::Graphics& g)
 {
     const auto& info = proc.info (param);
     const int i = juce::jlimit (0, info.numChoices - 1, juce::roundToInt (proc.getParam (param)));
-    g.setFont (body (14.0f)); g.setColour (c::mut);
+    g.setFont (disp (14.0f)); g.setColour (c::muted);
     g.drawText (label, 0, 0, getWidth(), 16, juce::Justification::centredLeft, false);
-    auto box = getLocalBounds().withTop (18).toFloat();
-    roundBox (g, box, 10.0f, isMouseOver() ? c::padh : c::pad, c::pad, 0.0f);
-    g.setColour (c::ink); g.setFont (body (16.0f));
-    g.drawText (info.choices[i], box.reduced (10.0f, 0.0f).withTrimmedRight (14.0f), juce::Justification::centredLeft, true);
-    juce::Path tri; const float cx = box.getRight() - 14.0f, cy = box.getCentreY();
+    auto bx = getLocalBounds().withTop (18).toFloat();
+    box (g, bx, isMouseOver() ? c::glow : c::bg, isMouseOver() ? c::accent : c::line);
+    g.setColour (c::fg); g.setFont (body (16.0f));
+    g.drawText (info.choices[i], bx.reduced (10.0f, 0.0f).withTrimmedRight (14.0f), juce::Justification::centredLeft, true);
+    juce::Path tri; const float cx = bx.getRight() - 14.0f, cy = bx.getCentreY();
     tri.addTriangle (cx - 5.0f, cy - 2.5f, cx + 5.0f, cy - 2.5f, cx, cy + 3.5f);
-    g.setColour (c::mut); g.fillPath (tri);
+    g.setColour (c::accent); g.fillPath (tri);
 }
 
 void Picker::mouseUp (const juce::MouseEvent&)
@@ -208,7 +201,7 @@ void Picker::refresh()
 }
 
 //==============================================================================
-TempoBox::TempoBox (VellumProcessor& p) : proc (p)
+TempoBox::TempoBox (GurdyProcessor& p) : proc (p)
 {
     setSliderStyle (juce::Slider::RotaryVerticalDrag);
     setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -222,10 +215,10 @@ TempoBox::TempoBox (VellumProcessor& p) : proc (p)
 void TempoBox::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
-    roundBox (g, r, 12.0f, isMouseOver() ? c::padh : c::pad, c::line, 3.0f);
-    g.setFont (body (12.0f)); g.setColour (c::mut);
+    box (g, r, isMouseOver() ? c::glow : c::bg, isMouseOver() ? c::accent : c::line);
+    g.setFont (disp (12.0f)); g.setColour (c::muted);
     g.drawText (follow ? "Tempo, host" : "Tempo", 10, 3, getWidth() - 14, 14, juce::Justification::centredLeft, false);
-    g.setFont (body (19.0f, true)); g.setColour (c::ink);
+    g.setFont (body (19.0f, true)); g.setColour (c::fg);
     const double v = follow ? bpm : getValue();
     g.drawText (juce::String (juce::roundToInt (v)) + " bpm", 10, 17, getWidth() - 14, 22, juce::Justification::centredLeft, false);
 }
@@ -239,15 +232,7 @@ void TempoBox::refresh (bool f, double hostBpm)
 void Display::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
-    g.setColour (c::pad);
-    g.fillRoundedRectangle (r, 14.0f);
-    // inner shadow at the top
-    {
-        juce::Graphics::ScopedSaveState s (g);
-        juce::Path p; p.addRoundedRectangle (r, 14.0f); g.reduceClipRegion (p);
-        juce::ColourGradient sh (juce::Colours::black.withAlpha (0.22f), 0.0f, 0.0f, juce::Colours::transparentBlack, 0.0f, 10.0f, false);
-        g.setGradientFill (sh); g.fillRect (r.withHeight (10.0f));
-    }
+    box (g, r, c::bg, c::line);
     // the scope
     const float w = r.getWidth(), h = r.getHeight();
     juce::Path wave;
@@ -257,12 +242,12 @@ void Display::paint (juce::Graphics& g)
         const float y = h * 0.52f - juce::jlimit (-1.2f, 1.2f, view.scope[i]) * h * 0.26f;
         if (i == 0) wave.startNewSubPath (x, y); else wave.lineTo (x, y);
     }
-    g.setColour (c::ink);
+    g.setColour (c::fg.withAlpha (0.9f));
     g.strokePath (wave, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-    g.setColour (c::red); g.setFont (disp (30.0f));
+    g.setColour (c::accent); g.setFont (disp (30.0f));
     g.drawText (kInstNames[juce::jlimit (0, kInst - 1, view.inst)], 16, 10, 300, 32, juce::Justification::centredLeft, false);
-    g.setColour (c::ink); g.setFont (body (16.0f));
+    g.setColour (c::fg); g.setFont (body (16.0f));
     const juce::String info = juce::String (kKeys[juce::jlimit (0, 11, view.root)]) + " " + kModesP[juce::jlimit (0, kModes - 1, view.mode)]
                             + "  \xc2\xb7  " + juce::String (juce::roundToInt (view.bpm)) + " bpm";
     g.drawText (info, getWidth() - 316, 12, 300, 22, juce::Justification::centredRight, false);
@@ -271,7 +256,7 @@ void Display::paint (juce::Graphics& g)
     if (! playOn) hint = "Pattern off. The pads and MIDI notes still play";
     else if (view.followHost && ! view.hostPlaying) hint = "The pattern waits for the host to play";
     else if (view.running) hint = juce::String (view.followHost ? "Locked to the host" : "Free run") + ", step " + juce::String (view.step + 1) + (view.rec ? ", recording" : "");
-    g.setColour (c::mut); g.setFont (body (14.0f));
+    g.setColour (c::muted); g.setFont (grimoire::italic (14.0f));
     g.drawText (hint, 16, getHeight() - 28, getWidth() - 140, 20, juce::Justification::centredLeft, false);
     g.drawText (juce::String (view.voices) + (view.voices == 1 ? " voice" : " voices"), getWidth() - 136, getHeight() - 28, 120, 20, juce::Justification::centredRight, false);
 }
@@ -299,25 +284,25 @@ void SeqGrid::paint (juce::Graphics& g)
     for (int r = 0; r < 13; ++r)
     {
         const auto first = cell (r, 0);
-        g.setColour (c::mut); g.setFont (body (13.0f));
+        g.setColour (c::muted); g.setFont (disp (13.0f));
         g.drawText (r < 12 ? kKitNames[r] : "Melody", 0, first.getY(), kLabelW - 6, first.getHeight(), juce::Justification::centredLeft, true);
         for (int s = 0; s < 16; ++s)
         {
             const auto rc = cell (r, s).toFloat();
             const bool now = s == step;
-            juce::Colour fill = c::pad; juce::String t;
-            if (r < 12) { if (pat.drums[r][s]) fill = now ? c::red : c::ink; }
+            juce::Colour fill = c::bg; juce::String t;
+            if (r < 12) { if (pat.drums[r][s]) fill = now ? c::accent : c::accent2; }
             else
             {
                 const int v = pat.mel[s];
-                if (v > 0) { fill = c::lapis; t = juce::String (v); }
-                else if (v == -1) fill = c::lapis.interpolatedWith (c::pad, 0.55f);
+                if (v > 0) { fill = now ? c::accent : c::accent3; t = juce::String (v); }
+                else if (v == -1) fill = c::accent3.interpolatedWith (c::bg, 0.55f);
             }
-            g.setColour (fill); g.fillRoundedRectangle (rc, 5.0f);
+            box (g, rc, fill, fill == c::bg ? c::line : juce::Colours::transparentBlack);
             if (s % 4 == 0) { g.setColour (c::line); g.fillRect (rc.withWidth (2.0f).reduced (0.0f, 2.0f)); }
-            if (now) { g.setColour (c::gold); g.drawRoundedRectangle (rc.reduced (1.0f), 4.0f, 2.0f); }
-            if (r == 12 && pat.mel[s] == -1) { g.setColour (juce::Colours::white.withAlpha (0.85f)); g.fillRoundedRectangle (rc.withSizeKeepingCentre (10.0f, 2.0f), 1.0f); }   // a hold
-            if (t.isNotEmpty()) { g.setColour (juce::Colours::white); g.setFont (body (13.0f, true)); g.drawText (t, rc, juce::Justification::centred, false); }
+            if (now) { g.setColour (c::accentHi); g.drawRoundedRectangle (rc.reduced (0.5f), c::kRadius, 1.5f); }
+            if (r == 12 && pat.mel[s] == -1) { g.setColour (c::fg.withAlpha (0.85f)); g.fillRect (rc.withSizeKeepingCentre (10.0f, 2.0f)); }   // a hold
+            if (t.isNotEmpty()) { g.setColour (c::fg); g.setFont (body (13.0f, true)); g.drawText (t, rc, juce::Justification::centred, false); }
         }
     }
 }
@@ -374,7 +359,7 @@ int Window::deg2midi (int d) const
     return 48 + root + 12 * oct + 12 * o + MODES[mode][k];
 }
 
-Window::Window (VellumProcessor& p) : proc (p)
+Window::Window (GurdyProcessor& p) : proc (p)
 {
     setLookAndFeel (&look);
     setSize (kW, kH);
@@ -447,7 +432,7 @@ Window::Window (VellumProcessor& p) : proc (p)
         tempo->setBounds (960, 92, 108, 44);
         for (int k = 0; k < 2; ++k)
         {
-            auto& b = addBtn (Btn::clock, { 1068 + 8 + k * 82, 92, 82, 44 });
+            auto& b = addBtn (Btn::clock, { 1076 + k * 84, 92, 80, 44 });
             b.fontSize = 13.0f;
             b.text = [k] { return juce::String (kSyncs[k]); };
             b.isOn = [this, k] { return juce::roundToInt (proc.getParam (pSync)) == k; };
@@ -548,53 +533,50 @@ void Window::timerCallback()
 
 void Window::paint (juce::Graphics& g)
 {
-    g.fillAll (c::page);
+    grimoire::background (g, getLocalBounds().toFloat());
 
     // header
-    g.setColour (c::heading); g.setFont (disp (46.0f));
-    g.drawText ("Vellum", 40, 12, 220, 52, juce::Justification::centredLeft, false);
-    g.setColour (c::onPage); g.setFont (body (16.0f));
+    grimoire::title (g, "Gurdy", "", juce::Rectangle<float> (40.0f, 12.0f, 200.0f, 52.0f), 44.0f);
+    g.setColour (c::muted); g.setFont (grimoire::italic (16.0f));
     g.drawText ("A medieval groovebox where every sound is synthesized: lute, hurdy-gurdy, reeds, chant, bells and battle drums.",
-                236, 22, 640, 36, juce::Justification::centredLeft, true);
+                206, 22, 670, 36, juce::Justification::centredLeft, true);
     {
+        // the pattern (preset) bar
         const auto r = presetArea.toFloat();
-        g.setColour (c::heading); g.drawRoundedRectangle (r.reduced (1.0f), 19.0f, 2.0f);
+        box (g, r, c::bg, c::line);
         const int i = proc.getPresetIndex();
-        g.setFont (body (13.0f)); g.setColour (c::onPage.withAlpha (0.75f));
-        g.drawText ("Pattern", presetArea.getX() + 18, presetArea.getY(), 70, presetArea.getHeight(), juce::Justification::centredLeft, false);
-        g.setFont (body (17.0f, true)); g.setColour (c::onPage);
+        g.setFont (disp (13.0f)); g.setColour (c::muted);
+        g.drawText ("Pattern", presetArea.getX() + 16, presetArea.getY(), 70, presetArea.getHeight(), juce::Justification::centredLeft, false);
+        g.setFont (disp (18.0f)); g.setColour (c::fg);
         g.drawText ((i >= 0 ? proc.presetName (i) : juce::String ("Your own")) + (proc.presetIsEdited() ? " *" : ""),
                     presetArea.getX() + 84, presetArea.getY(), presetArea.getWidth() - 120, presetArea.getHeight(), juce::Justification::centredLeft, true);
-        juce::Path tri; const float cx = r.getRight() - 22.0f, cy = r.getCentreY();
+        juce::Path tri; const float cx = r.getRight() - 20.0f, cy = r.getCentreY();
         tri.addTriangle (cx - 6.0f, cy - 3.0f, cx + 6.0f, cy - 3.0f, cx, cy + 4.0f);
-        g.setColour (c::heading); g.fillPath (tri);
+        g.setColour (c::accent); g.fillPath (tri);
     }
 
-    // the plate
-    const juce::Rectangle<float> plate (16.0f, 74.0f, 1248.0f, 734.0f);
-    g.setColour (c::plate); g.fillRoundedRectangle (plate, 22.0f);
-    g.setColour (c::line); g.drawRoundedRectangle (plate.reduced (1.0f), 21.0f, 2.0f);
+    // the two panels: the instrument on the left, the pattern and mix on the right
+    grimoire::panel (g, juce::Rectangle<float> (16.0f, 74.0f, 656.0f, 734.0f), c::kRadius);
+    grimoire::panel (g, juce::Rectangle<float> (676.0f, 74.0f, 588.0f, 734.0f), c::kRadius);
 
-    auto lab = [&g] (const juce::String& t, int x, int y, int w)
-    {
-        g.setColour (c::mut); g.setFont (body (14.0f, true));
-        g.drawText (t, x, y, w, 16, juce::Justification::centredLeft, true);
-    };
+    auto lab = [&g] (const juce::String& t, int x, int y, int w) { grimoire::heading (g, t, (float) x, (float) y, (float) w); };
     const int inst = juce::jlimit (0, kInst - 1, juce::roundToInt (proc.getParam (pInst)));
-    lab ("Instrument", 40, 250, 300);
-    g.setColour (c::mut); g.setFont (body (14.0f));
+    lab ("Instrument", 40, 250, 620);
+    g.setColour (c::muted); g.setFont (grimoire::italic (14.0f));
     g.drawFittedText (kInstHow[inst], 40, 358, 620, 36, juce::Justification::topLeft, 2, 0.9f);
-    lab ("Shape the " + lower (kInstNames[inst]), 40, 400, 400);
-    lab ("Melody, locked to the mode", 40, 476, 400);
-    lab ("Percussion and foley", 40, 570, 400);
-    lab ("Hold for punch-in effects", 40, 688, 400);
-    lab ("Pattern: click cells to toggle; melody cells step through the degrees and a hold (shift steps back)", 684, 270, 556);
-    lab ("Effects and mix", 684, 606, 400);
+    lab ("Shape the " + lower (kInstNames[inst]), 40, 400, 620);
+    lab ("Melody, locked to the mode", 40, 476, 620);
+    lab ("Percussion and foley", 40, 570, 620);
+    lab ("Hold for punch-in effects", 40, 688, 620);
+    lab ("Pattern", 684, 270, 556);
+    g.setColour (c::muted); g.setFont (grimoire::italic (12.5f));
+    g.drawText ("click to toggle; melody cells step through the degrees and a hold (shift steps back)", 760, 268, 480, 16, juce::Justification::centredRight, true);
+    lab ("Effects and mix", 684, 606, 556);
 
-    g.setColour (c::mut); g.setFont (grimoire::italic (14.0f));
+    g.setColour (c::muted); g.setFont (grimoire::italic (14.0f));
     g.drawFittedText ("MIDI: channel 10 plays the kit from note 36 (the twelve pads, again every octave) and notes 24 to 31 hold the punch-ins. "
                       "Every other channel plays the instrument. With the clock on Follow host, the pattern plays while the host plays, on its bar.",
                       684, 738, 556, 58, juce::Justification::topLeft, 4, 0.9f);
 
-    grimoire::credit (g, juce::Rectangle<float> (16.0f, 814.0f, 1248.0f, 18.0f), c::onPage.withAlpha (0.7f), juce::Justification::centred);
+    grimoire::credit (g, juce::Rectangle<float> (16.0f, 814.0f, 1248.0f, 18.0f), c::muted, juce::Justification::centred);
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-// Vellum's sound engine: a line-for-line C++ port of reference/dsp.js (the browser prototype, the source of truth
+// Gurdy's sound engine: a line-for-line C++ port of reference/dsp.js (the browser prototype, the source of truth
 // for the sound). Plain C++, no JUCE. Every class here is the JS class of the same name; comments mark the few places
 // the port has to differ:
 //  - nothing is allocated while playing: 33 voice slots and every delay line are made in prepare();
@@ -18,7 +18,7 @@
 #include <cstring>
 #include <vector>
 
-namespace vel
+namespace gdy
 {
     constexpr double TAU = 6.283185307179586;
     constexpr double PI  = 3.141592653589793;
@@ -143,9 +143,9 @@ namespace vel
                                        { 0, 2, 4, 5, 7, 9, 10 }, { 0, 2, 3, 5, 7, 8, 10 }, { 0, 2, 4, 5, 7, 9, 11 } };
 
     //==========================================================================
-    // One voice slot. The prototype makes an object per note (Lute, Gurdy, Reed, Flute, Horn, Choir, Bell, Drum,
+    // One voice slot. The prototype makes an object per note (Lute, Gurdy (the hurdy-gurdy, tHurdy here), Reed, Flute, Horn, Choir, Bell, Drum,
     // Shout, Dragon); here a slot holds the state of every kind and `type` says which one is playing.
-    enum Type { tLute, tGurdy, tReed, tFlute, tHorn, tChoir, tBell, tDrum, tShout, tDragon };
+    enum Type { tLute, tHurdy, tReed, tFlute, tHorn, tChoir, tBell, tDrum, tShout, tDragon };
 
     struct Str   // one Karplus-Strong course of the lute
     {
@@ -161,7 +161,7 @@ namespace vel
         bool hasEnv = false; Env env;
         // Lute
         double ring = 0; Str str[2]; Biq b1, b2, b3;
-        // Gurdy, Reed, Flute, Horn, Choir (shared names as in the prototype)
+        // the hurdy-gurdy (the prototype's Gurdy), Reed, Flute, Horn, Choir (shared names as in the prototype)
         double f = 0, ph = 0, j = 0, dog = 0;
         Biq f1, f2, f3, lp, bz, fa, fb, fc, br, bb, bc;
         bool pipe = false; double cf = 0, tf = 0, sub = 0, dr = 0; int grace = 0;
@@ -235,15 +235,15 @@ namespace vel
 
         //------------------------------------------------------------------
         // 1 Hurdy-gurdy: rosined-wheel bowed string, body formants, trompette buzz
-        void initGurdy (double rate, double fr, double velocity, const double* mac, Rng& rng)
+        void initHurdy (double rate, double fr, double velocity, const double* mac, Rng& rng)
         {
-            const double pan = (rng.next() - .5) * .3; base (rate, velocity, pan); type = tGurdy; m = mac; f = fr; ph = rng.next();
+            const double pan = (rng.next() - .5) * .3; base (rate, velocity, pan); type = tHurdy; m = mac; f = fr; ph = rng.next();
             hasEnv = true; env.init (sr, 0.06, 0.3, 0.85, 0.2);
             f1.clear(); f2.clear(); f3.clear(); lp.clear(); bz.clear();
             f1.bp (sr, 480, 2.2); f2.bp (sr, 1150, 2.5); f3.bp (sr, 2700, 3);
             lp.lp (sr, 900 + m[0] * 7000, 0.7); bz.bp (sr, 2300, 3); j = 0; dog = 0;
         }
-        void renderGurdy (float* L, float* R, int n, Rng& rng)
+        void renderHurdy (float* L, float* R, int n, Rng& rng)
         {
             const double dt = f / sr, g = vel * 0.3;
             for (int i = 0; i < n; ++i)
@@ -493,7 +493,7 @@ namespace vel
             switch (type)
             {
                 case tLute:   renderLute (L, R, n); break;
-                case tGurdy:  renderGurdy (L, R, n, rng); break;
+                case tHurdy:  renderHurdy (L, R, n, rng); break;
                 case tReed:   renderReed (L, R, n, rng); break;
                 case tFlute:  renderFlute (L, R, n, rng); break;
                 case tHorn:   renderHorn (L, R, n, rng); break;
@@ -716,7 +716,7 @@ namespace vel
             switch (in)
             {
                 case 0: v.initLute (sr, f, vel, m, rng, raw.data()); break;
-                case 1: v.initGurdy (sr, f, vel, m, rng); break;
+                case 1: v.initHurdy (sr, f, vel, m, rng); break;
                 case 2: v.initReed (sr, f, vel, m, false, rng); break;
                 case 3: v.initReed (sr, f, vel, m, true, rng); v.legato (f, mtof (midi + 2)); break;
                 case 4: v.initFlute (sr, f, vel, m, rng); break;

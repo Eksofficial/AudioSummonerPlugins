@@ -1,23 +1,33 @@
 #pragma once
 
-// Vellum's window: the browser prototype's instrument (reference/, the page's "dev" plate) laid out for a plugin,
-// 1280 x 840 at design size, scaled by sk::ui::ScaledEditor. Vellum keeps its own colours (a lapis page, a dark
-// vellum plate, red, gold and lapis accents); the type is the house's (IM Fell English SC and Spectral, in place of
-// the prototype's web fonts) and the credit line is the house's.
+// Gurdy's window: the browser prototype's instrument (reference/, the page's "dev" plate) laid out for a plugin,
+// 1280 x 840 at design size, scaled by sk::ui::ScaledEditor, in the house's Grimoire look (docs/design-system): soot
+// ground, bone-white text, ember for what is on or live, old gold for the pads and kit, blood for the punch-ins and
+// melody; IM Fell English SC for labels and buttons, Spectral for values; the house credit line.
 
-#include "VellumProcessor.h"
+#include "GurdyProcessor.h"
 #include "SkUI.h"
 #include <functional>
 #include <memory>
 #include <vector>
 
-namespace vel::ui
+namespace gdy::ui
 {
     namespace c
     {
-        const juce::Colour page (0xff0e1747), plate (0xff1e1812), ink (0xfff1e5c9), mut (0xffb6a385), red (0xffff6244), gold (0xffe6b63c),
-                           pad (0xff2d251c), padh (0xff3a3024), line (0xff4b3e2d), lapis (0xff7f95ff), heading (0xfff0c24a), onPage (0xfff4ead3),
-                           onRed (0xfffff8ea), onGold (0xff1d1812);
+        // The Grimoire tokens (docs/design-system/README.md, grimoire::col in Grimoire.h), by their token names
+        inline const juce::Colour& bg      = grimoire::col::bg;       // bg
+        inline const juce::Colour& raised  = grimoire::col::bg2;      // bg-raised
+        inline const juce::Colour& glow    = grimoire::col::glow;     // bg-glow
+        inline const juce::Colour& line    = grimoire::col::line;     // line
+        inline const juce::Colour& fg      = grimoire::col::fg;       // fg
+        inline const juce::Colour& muted   = grimoire::col::muted;    // muted
+        inline const juce::Colour& accent  = grimoire::col::ember;    // accent: a live value or an on state
+        inline const juce::Colour& accentHi= grimoire::col::emberHi;  // accent-hi: hover
+        inline const juce::Colour& accent2 = grimoire::col::bone;     // accent-2: the pads and the kit's cells
+        inline const juce::Colour& accent3 = grimoire::col::blood;    // accent-3: the punch-ins and the melody's cells
+        inline const juce::Colour& ink     = grimoire::col::ink;      // ink: text on a filled accent
+        constexpr float kRadius = 2.0f;                               // nearly square
     }
 
     class Look : public juce::LookAndFeel_V4
@@ -59,12 +69,12 @@ namespace vel::ui
     class Fader : public juce::Component, public juce::SettableTooltipClient
     {
     public:
-        Fader (VellumProcessor& p, int param, const juce::String& label);
+        Fader (GurdyProcessor& p, int param, const juce::String& label);
         void resized() override;
         void paint (juce::Graphics&) override;
         void refresh();
     private:
-        VellumProcessor& proc;
+        GurdyProcessor& proc;
         int param;
         juce::String label;
         juce::Slider slider;
@@ -76,12 +86,12 @@ namespace vel::ui
     class Picker : public juce::Component, public juce::SettableTooltipClient
     {
     public:
-        Picker (VellumProcessor& p, int param, const juce::String& label, Look& look);
+        Picker (GurdyProcessor& p, int param, const juce::String& label, Look& look);
         void paint (juce::Graphics&) override;
         void mouseUp (const juce::MouseEvent&) override;
         void refresh();
     private:
-        VellumProcessor& proc;
+        GurdyProcessor& proc;
         int param;
         juce::String label;
         Look& look;
@@ -92,11 +102,11 @@ namespace vel::ui
     class TempoBox : public juce::Slider
     {
     public:
-        TempoBox (VellumProcessor& p);
+        TempoBox (GurdyProcessor& p);
         void paint (juce::Graphics&) override;
         void refresh (bool followHost, double hostBpm);
     private:
-        VellumProcessor& proc;
+        GurdyProcessor& proc;
         std::unique_ptr<juce::SliderParameterAttachment> att;
         bool follow = true; double bpm = 120.0;
     };
@@ -117,14 +127,14 @@ namespace vel::ui
     class SeqGrid : public juce::Component
     {
     public:
-        explicit SeqGrid (VellumProcessor& p) : proc (p) {}
+        explicit SeqGrid (GurdyProcessor& p) : proc (p) {}
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseDrag (const juce::MouseEvent&) override;
         Pattern pat;     // what is drawn: the engine's pattern, with this window's edits on top until the engine has them
         int step = -1;
     private:
-        VellumProcessor& proc;
+        GurdyProcessor& proc;
         int dragRow = -1, dragValue = 0;
         juce::Rectangle<int> cell (int r, int s) const;
         bool hit (juce::Point<int>, int& r, int& s) const;
@@ -135,7 +145,7 @@ namespace vel::ui
     class Window : public juce::Component, private juce::Timer
     {
     public:
-        explicit Window (VellumProcessor& p);
+        explicit Window (GurdyProcessor& p);
         ~Window() override;
         void paint (juce::Graphics&) override;
         void resized() override {}
@@ -148,7 +158,7 @@ namespace vel::ui
         Btn& addBtn (Btn::Style s, juce::Rectangle<int> r);
         int deg2midi (int deg) const;
 
-        VellumProcessor& proc;
+        GurdyProcessor& proc;
         Look look;
         juce::TooltipWindow tips { this, 600 };
         Dsp::View view {};

@@ -1,6 +1,6 @@
 #pragma once
 
-// Vellum's kit engine: VellumEngine.h (the prototype's engine, ported) behind the Summoner Kit's Dsp contract.
+// Gurdy's kit engine: GurdyEngine.h (the prototype's engine, ported) behind the Summoner Kit's Dsp contract.
 //  - The engine renders 32 samples at a time, like the prototype; process() hands them out one by one. Notes,
 //    pads and punch-ins start at the next 32-sample block (under 1 ms at 44.1 kHz and up), as in the prototype.
 //  - The 16-step pattern follows the host (its tempo, and steps locked to its bar position, swing included) or
@@ -13,10 +13,10 @@
 #include <cstdio>
 #include <string>
 #include "SkSpatial.h"
-#include "VellumEngine.h"
-#include "VellumParams.h"
+#include "GurdyEngine.h"
+#include "GurdyParams.h"
 
-namespace vel
+namespace gdy
 {
     class Dsp
     {
@@ -170,10 +170,10 @@ namespace vel
         // Factory presets set the pattern too (message thread: staged, taken in at the next block).
         void presetApplied (int index) { pendingPreset.store (index); }
 
-        // The pattern, as text: "vellum1;" then twelve rows of sixteen 0/1, then the sixteen melody steps.
+        // The pattern, as text: "gurdy1;" then twelve rows of sixteen 0/1, then the sixteen melody steps.
         std::string saveExtra() const
         {
-            std::string s = "vellum1;";
+            std::string s = "gurdy1;";
             for (int r = 0; r < kKit; ++r) { for (int i = 0; i < kSteps; ++i) s += eng.pat.drums[r][i] ? '1' : '0'; s += ';'; }
             for (int i = 0; i < kSteps; ++i) { s += std::to_string ((int) eng.pat.mel[i]); if (i < kSteps - 1) s += ','; }
             return s;
@@ -181,8 +181,8 @@ namespace vel
         bool loadExtra (const std::string& s)
         {
             if (extraReady.load (std::memory_order_acquire)) return false;   // the last one is still waiting
-            if (s.rfind ("vellum1;", 0) != 0) return true;                  // nothing of ours (an older session): keep the pattern
-            Pattern p; size_t at = 8;
+            if (s.rfind ("gurdy1;", 0) != 0) return true;                  // nothing of ours (an older session): keep the pattern
+            Pattern p; size_t at = 7;   // after "gurdy1;"
             for (int r = 0; r < kKit; ++r)
             {
                 for (int i = 0; i < kSteps; ++i, ++at) if (at < s.size()) p.drums[r][i] = s[at] == '1' ? 1 : 0;

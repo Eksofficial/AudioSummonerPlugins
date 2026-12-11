@@ -1,14 +1,14 @@
 name: Build Instruments
 
-# The instruments (Vellum, the medieval groovebox). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
+# The instruments (Gurdy, the medieval groovebox). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
 # tick the plugins you want (Windows always builds), and optionally macOS / Linux. Each ticked plugin is its
 # own job with its own download.
 
 on:
   workflow_dispatch:
     inputs:
-      vellum:
-        description: 'Vellum'
+      gurdy:
+        description: 'Gurdy'
         type: boolean
         default: false
       mac:
@@ -21,10 +21,10 @@ on:
         default: false
 
 jobs:
-  vellum:
-    if: ${{ inputs.vellum }}
+  gurdy:
+    if: ${{ inputs.gurdy }}
     uses: ./.github/workflows/build-plugin.yml
     with:
-      plugin: Vellum
+      plugin: Gurdy
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}

@@ -1,11 +1,11 @@
 #pragma once
 
-// Vellum parameter table, presets and help. Every control of the prototype is a parameter, so hosts can automate
-// it; the 16-step pattern is engine state of its own (VellumDsp.h: saved with the session, set by the presets).
+// Gurdy parameter table, presets and help. Every control of the prototype is a parameter, so hosts can automate
+// it; the 16-step pattern is engine state of its own (GurdyDsp.h: saved with the session, set by the presets).
 
 #include "SkParams.h"
 
-namespace vel
+namespace gdy
 {
     enum ParamIndex
     {
@@ -47,7 +47,7 @@ namespace vel
     inline const char* const kKitNames[] = { "Frame drum", "Frame slap", "Battle tom", "Tabor", "Tambourine", "Clapper", "Hooves", "Handbell", "Anvil", "Sword clash", "Huzzah", "Dragon" };
     inline const char* const kPunchNames[] = { "Repeat 1/8", "Repeat 1/16", "Repeat 1/32", "Sink", "Rise", "Tape stop", "Cathedral", "Crush" };
 
-    // the prototype's starting shape for each instrument, in % (VellumEngine.h kDefaultMacros)
+    // the prototype's starting shape for each instrument, in % (GurdyEngine.h kDefaultMacros)
     constexpr float kMacroDef[8][4] = { { 50, 60, 50, 50 }, { 50, 50, 30, 30 }, { 60, 50, 30, 20 }, { 60, 50, 50, 30 },
                                         { 40, 40, 50, 50 }, { 60, 50, 30, 30 }, { 40, 50, 20, 40 }, { 50, 50, 30, 50 } };
 
@@ -96,7 +96,7 @@ namespace vel
         sk::toggle ("play",    "Pattern On",       true),
     };
 
-    // The prototype's patterns. Index = factory preset index; VellumDsp.h loads the pattern when one is chosen.
+    // The prototype's patterns. Index = factory preset index; GurdyDsp.h loads the pattern when one is chosen.
     struct PatternPreset { const char* drums[12]; signed char mel[16]; };
     inline const PatternPreset kPatterns[5] =
     {

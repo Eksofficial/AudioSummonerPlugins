@@ -101,7 +101,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Sanctum | 0.1.0 |
-| | | Vellum | 0.1.0 |
+| | | Gurdy | 0.1.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -114,15 +114,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
-### Vellum 0.1.0 (2026-12-11): the medieval groovebox, ported from its browser prototype
-- New plugin, group `instruments` (workflow `Build Instruments`, and Build Set 4 by hand (85)); `docs/VELLUM.md`. A kit instrument: eight
+### Gurdy 0.1.0 (2026-12-11): the medieval groovebox, ported from its browser prototype
+- New plugin, group `instruments` (workflow `Build Instruments`, and Build Set 4 by hand (85)); `docs/GURDY.md`. A kit instrument: eight
   synthesized instruments with four shape controls each, key, mode and octave, a drone, twelve drums and foley sounds, eight held punch-ins,
   a crypt reverb, well echo, consort and drive, and a 16-step pattern that follows the host's tempo and bar (or runs free). 52 parameters,
   5 presets, the pattern saved with the session. MIDI: channel 10 plays the kit and holds the punch-ins, the rest play the instrument.
 - The engine is a line-for-line port of the prototype's `dsp.js` (kept in `reference/`): `tests/reference.sh` renders the same 46 s script
-  in both and finds at most -121.6 dBFS of difference at 44.1 kHz, -139.6 at 48 kHz, none at 96 kHz. `tests/vellum_test.cpp` checks MIDI,
+  in both and finds at most -121.6 dBFS of difference at 44.1 kHz, -139.6 at 48 kHz, none at 96 kHz. `tests/gurdy_test.cpp` checks MIDI,
   the host clock, presets, the saved pattern and the voice cap; CPU 4.4 % of a core at 44.1 kHz, 9.9 % at 96 (synthetic input).
-- The window keeps the prototype's colours (lapis page, vellum plate) with the house type; drawn on Linux, not yet built for Windows or macOS.
+- The window is in the house's Grimoire look (ember, old gold and blood accents on soot); drawn on Linux, not yet built for Windows or macOS.
+  The prototype was called Vellum; the plugin is Gurdy (its hurdy-gurdy voice is `tHurdy` in the engine).
 
 ### Prism 2.23.1 (2026-12-10): MSVC fix
 - The glass constants are at file scope: MSVC would not let the layout lambdas use local constants without capturing them (error C3493). No change to the window or the sound.

@@ -1,4 +1,4 @@
-# Vellum reference test: <sample at 48 kHz> <event>. Made for tests/reference.sh; both engines play it.
+# Gurdy reference test: <sample at 48 kHz> <event>. Made for tests/reference.sh; both engines play it.
 0 inst 0
 0 macro 0 0 0.20
 0 on 100 50 0.6
