@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.6.1 |
 | Beastiary | 1.20.1 | Lich | 3.2.1 |
-| Siegecraft | 2.8.1 |  |  |
+| Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
 | Hearth | 1.5.1 | Mimic | 1.14.1 |
@@ -114,6 +114,26 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Siegecraft 2.9.0 (2026-12-11): audit improvements
+From the 2026-12-11 audit (improvements 2, 3, 4, 5 and 7). The numbers come from offline tests on synthetic stand-in sounds, not from real recordings or a DAW.
+- Distance Haze gives back 60 % of the level it takes from each sound (12 dB at most), measured against the same sound through the air with Haze at 0, so it darkens more than it quietens. Default scene at Haze 80: -2.0 dB against Haze 0 (was -3.1); a wall at 25 m at Haze 100: -11.3 dB (was -22.5).
+- Map: the rings go to 300 m (were 480), so the default regiments sit in the middle of the map, not near YOU; regiment names have a dark backing and draw over the events; the DRUMS, HORNS and ROAR bars keep their names in the small map.
+- Army Roar and Murmur: your sounds can be 8 s long (were cut at 3 s; a saved session keeps the sounds it has). Pieces play 2 to 5 s (were 1 to 2.6 s), up to four overlap with at least 0.15 s between starts, and each crossfades in and out over up to 0.25 and 0.4 s. Murmur alone stays at a steadier distance.
+- YOUR SOUNDS: each bank says which regiments play it (Steel: Shield Wall and Cavalry, Flight: Archers and Siege shells, Impacts: Archers and Siege landings, Ambience: Army Roar and Murmur ...), and a play mark on each full tile plays that sound once, straight ahead, dry and without Haze, at about a default battle's level. Kit (`SkBank.h`): `BankDef::uses`, `setLabelWidth` and `onAudition`, all opt-in (Biome looks and works as before).
+- Presets: Distant Echo lowered where the fight is close (Duel 10, Arena Gladiators 15, Tournament Melee 20, Boarding the Ship 20, Ambush in the Forest 25, Last Stand 30; it was 50), and Battle Level lowered where the limiter worked hardest (Besieged 0, Last Stand 1, Endless War 1, Arena Gladiators 2, Boarding the Ship 3, Castle Breach 3, Trebuchet Barrage 4, War in the Far Hills 6). The limiter now takes more than 3 dB at most 1.0 % of the time in any preset (was up to 13 %, Besieged).
+
+### Siegecraft 2.8.2, Biome 1.0.3 (2026-12-11): audit bug fixes
+From the 2026-12-11 audit. The numbers come from offline tests on synthetic stand-in sounds, not from real recordings or a DAW.
+- Kit (`SkBank.h`, Siegecraft and Biome): a drop or a multi-select of several files on a YOUR SOUNDS row read every file first and changes the memory once (`sk::render::setMemorySlots`). Each file was its own load, read from the engine's memory before the audio thread had taken the last one, so most of the files were lost. Two files in one batch no longer land on the same tile built from your input.
+- Siegecraft: Army Roar and Murmur pieces fade in from where they start inside the sound. 253 of 266 started at full level; now none does, and the biggest sample step on a steady tone halves (15.2 to 7.4 times the mean step).
+- Siegecraft: Battle Level glides over about 10 ms. A jump from -12 to +12 dB inside one block made a step 20 times the largest normal one; now it is under the normal steps.
+- Siegecraft: Murmur keeps its 1400 Hz low-pass when you move (Walk Time, Journey, Flank). Every move used to put the distance filter back over it: with Walk Time 30 s it opened as high as 17 kHz.
+- Siegecraft: Build From Input waits while the session is saved or a sound is loaded, and while Lock Randomness holds the take (`setCaptureAllowed` did nothing). With capture held for 30 s it builds no slots; before it built 15.
+- Siegecraft: Drums on Tempo plays on the host's 8th notes, lined up with the bar, and is heard on the beat. It used the tempo only, so its hits fell anywhere in the beat, each its time of flight late. Now the first drummer lands within 1 ms of the 8th note, and the others 4 to 18 ms after, as before.
+- Siegecraft: a click on empty ground no longer moves the nearest regiment there, and a double-click there no longer resets one: a regiment moves only from within 22 px of it. The pointer shows the move cursor only over a regiment or YOU.
+- Siegecraft: the Journey dial is dimmed and does not move while Walk Time walks you.
+- Siegecraft: blown up, the map's captions say the choice ("BATTLE FLOW: WAVES", "ROUTE: ADVANCE"), as the lists are hidden; the gear panel's PLACES heading is no longer cut off.
 
 ### Forged 0.1.0 (2026-12-11): cinematic hits from physical models
 - New plugin, group `instruments` (workflow `Build Instruments`, and Build Set 4 by hand (86)); `docs/FORGED.md`. A kit instrument: sixteen
