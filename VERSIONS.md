@@ -30,7 +30,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.6.1 |
 | Beastiary | 1.20.1 | Lich | 3.2.1 |
-| Siegecraft | 2.8.2 |  |  |
+| Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
 | Hearth | 1.5.1 | Mimic | 1.14.1 |
@@ -112,6 +112,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Siegecraft 2.9.0 (2026-12-11): audit improvements
+From the 2026-12-11 audit (improvements 2, 3, 4, 5 and 7). The numbers come from offline tests on synthetic stand-in sounds, not from real recordings or a DAW.
+- Distance Haze gives back 60 % of the level it takes from each sound (12 dB at most), measured against the same sound through the air with Haze at 0, so it darkens more than it quietens. Default scene at Haze 80: -2.0 dB against Haze 0 (was -3.1); a wall at 25 m at Haze 100: -11.3 dB (was -22.5).
+- Map: the rings go to 300 m (were 480), so the default regiments sit in the middle of the map, not near YOU; regiment names have a dark backing and draw over the events; the DRUMS, HORNS and ROAR bars keep their names in the small map.
+- Army Roar and Murmur: your sounds can be 8 s long (were cut at 3 s; a saved session keeps the sounds it has). Pieces play 2 to 5 s (were 1 to 2.6 s), up to four overlap with at least 0.15 s between starts, and each crossfades in and out over up to 0.25 and 0.4 s. Murmur alone stays at a steadier distance.
+- YOUR SOUNDS: each bank says which regiments play it (Steel: Shield Wall and Cavalry, Flight: Archers and Siege shells, Impacts: Archers and Siege landings, Ambience: Army Roar and Murmur ...), and a play mark on each full tile plays that sound once, straight ahead, dry and without Haze, at about a default battle's level. Kit (`SkBank.h`): `BankDef::uses`, `setLabelWidth` and `onAudition`, all opt-in (Biome looks and works as before).
+- Presets: Distant Echo lowered where the fight is close (Duel 10, Arena Gladiators 15, Tournament Melee 20, Boarding the Ship 20, Ambush in the Forest 25, Last Stand 30; it was 50), and Battle Level lowered where the limiter worked hardest (Besieged 0, Last Stand 1, Endless War 1, Arena Gladiators 2, Boarding the Ship 3, Castle Breach 3, Trebuchet Barrage 4, War in the Far Hills 6). The limiter now takes more than 3 dB at most 1.0 % of the time in any preset (was up to 13 %, Besieged).
 
 ### Siegecraft 2.8.2, Biome 1.0.3 (2026-12-11): audit bug fixes
 From the 2026-12-11 audit. The numbers come from offline tests on synthetic stand-in sounds, not from real recordings or a DAW.

@@ -64,6 +64,8 @@ namespace sgc
         {
             sr = sampleRate; revPrimed = false; buildSinc();
             levelK = 1.0 - std::exp (-1.0 / (0.01 * sr));
+            envK = 1.0 - std::exp (-1.0 / (0.012 * sr));
+            slotHz.fill (1.0);
             cap = (int) (kSlotSeconds * sr);
             mAudio.assign ((size_t) SLOTS * (size_t) cap, 0.0f);
             mMeta.assign ((size_t) SLOTS * 3, 0.0f);
@@ -102,12 +104,13 @@ namespace sgc
             echoRing.clear(); echoLp1.s = echoLp2.s = 0.0;
             limiter.reset();
             for (auto& e : ev) e.on = false;
+            audition.on = false;
             for (auto& q : queue) q.on = false;
             for (auto& f : flashes) f.age = 99.0;
             ctl = 0; cavBusy = 0.0; pulse.fill (0.0);
             lx = ly = lh = 0.0; walkT = 0.0; tideNow = tide;
             phaseU = kWaveStart; phaseNow = phaseOf (phaseU); phaseFury = furyOf (phaseU); prevPhase = -1;   // a new battle opens with the call to arms
-            drumT = 0.0; drumStep = 0; nextBeat = -1.0; drumPulse = hornPulse = 0.0; hornTimer = 8.0; roarBoost = 0.0;
+            drumT = 0.0; drumStep = 0; nextBeat = -1.0; washT = 0.0; drumPulse = hornPulse = 0.0; hornTimer = 8.0; roarBoost = 0.0;
             dirty = true;
         }
 
@@ -120,6 +123,7 @@ namespace sgc
             {
                 spatial.setMode (m);
                 for (auto& e : ev) e.on = false;   // re-placed from scratch in the new layout
+                audition.on = false;
             }
         }
         void regenerate (unsigned int newSeed) { rng.seed (newSeed); forge.seed (newSeed); }
@@ -131,7 +135,20 @@ namespace sgc
             if (playing) ppqNow = ppq;   // in step with the host every block (control() moves it on between)
         }
 
-        void command (int) {}
+        // 2.9.0: audition (YOUR SOUNDS): command c plays slot c once, straight ahead, dry, with no Haze and no distance
+        // filter, so you hear the sound you gave, at about the level of a default battle. A new one replaces the one playing.
+        void command (int c)
+        {
+            if (c < 0 || c >= SLOTS || (int) mMeta.size() < SLOTS * 3 || meta (c, 0) <= 64.0f) return;
+            auto& a = audition;
+            a = Ev {};
+            a.on = true; a.type = tSteel;
+            startSlot (a, c, 1.0, kSlotSeconds);
+            a.hzG = a.hzNow = 1.0;
+            a.dg = a.dgS = 0.5;   // (-6 dB from a sound at 10 m: about as loud as the default battle)
+            sk::panGains (0.0, a.gL, a.gR);
+            spatial.place (a.pan, 0.0, 0.0, a.gL, a.gR);
+        }
 
         // ---- captured audio (saved with the session) ----
         int memSlots() const { return SLOTS; }
@@ -255,6 +272,12 @@ namespace sgc
                 bus.earL = occE[0].process (bus.earL) * levelLin * kMakeup;
                 bus.earR = occE[1].process (bus.earR) * levelLin * kMakeup;
             }
+            if (audition.on)   // after the Haze filter, and not into the reverb or the echo
+            {
+                const double a = renderSlot (audition) * levelLin * kMakeup;
+                if (bin) { bus.earL += a * 0.7071; bus.earR += a * 0.7071; }
+                else bus.add (a, audition.pan);
+            }
             // the echo of a far army: the whole scene (what each sound sends grows with its distance) comes back dark, late and
             // spread round you by the reverb's lines, whatever the Reverb dial says
             {
@@ -329,6 +352,9 @@ namespace sgc
             sk::Biquad aa1, aa2; double hb[8] = {}, aaRate = -1.0; int fIdx = 0;
             sk::Pan panNow;   // what is heard (glides toward pan)
             double darkC = 0.0;   // 2.8.2: a low-pass this sound keeps wherever it is (Murmur: place() used to undo it as you moved)
+            // 2.9.0: Haze makes up part of what it takes away: the same sound through the air WITHOUT Haze (refC) is followed
+            // beside the real one, and the level it lost (in dB) is given back at kHazeBack, so a bright sound gets more back than a dull one
+            sk::Lp1 rA, rB; double refC = 0.0, eRef = 0.0, eOut = 0.0, hzG = 1.0, hzNow = 1.0;
         };
 
         struct Pending { bool on = false; int count = 0, type = 0; double x = 0, y = 0, rateMul = 1, gainMul = 1, x1 = 0, y1 = 0, vx = 0, vy = 0, dur = 0; int kind = 0; };
@@ -390,12 +416,13 @@ namespace sgc
 
             hostControl (dt);
 
-            // keep the distant wash going
+            // keep the distant wash going (2.9.0: four pieces overlapping, each new one at least 0.15 s after the last, so they never start together)
+            washT -= dt;
             if (std::max (crowdLvl, murmurLvl) > 0.02)
             {
                 int washing = 0;
                 for (auto& e : ev) if (e.on && e.type == tWash) ++washing;
-                if (washing < NWASH && rng.chance (0.35)) spawnWash();
+                if (washing < 4 && (washT <= 0.0 || washing < 2)) spawnWash();
             }
 
             for (auto& q : queue)
@@ -410,6 +437,11 @@ namespace sgc
             {
                 if (! e.on) continue;
                 e.age += dt;
+                if (haze > 0.0 && e.eRef > 1.0e-12)   // Haze gives back part of the level it took (2.9.0)
+                {
+                    e.hzG = std::min (kHazeMax, std::pow ((e.eRef + 1.0e-14) / (e.eOut + 1.0e-14), 0.5 * kHazeBack));
+                    if (e.age > 0.03) slotHz[(size_t) e.slot] += (e.hzG - slotHz[(size_t) e.slot]) * 0.05;   // where the next play of this sound starts
+                }
                 if (e.type == tArrow || e.type == tShell) updatePath (e);
                 else if (e.vx != 0.0 || e.vy != 0.0 || lMoved)
                 {
@@ -655,6 +687,7 @@ namespace sgc
             const double lp = sk::airCutoff (r + 90.0 * haze, 0.6 + 1.2 * air) * (1.0 - 0.4 * rear);
             e.lpA.c = e.lpB.c = sk::lpCoef (std::max (lp, 230.0), sr);
             if (e.darkC > 0.0) e.lpB.c = std::max (e.lpB.c, e.darkC);
+            e.refC = sk::lpCoef (std::max (sk::airCutoff (r, 0.6 + 1.2 * 0.3) * (1.0 - 0.4 * rear), 230.0), sr);   // the same place with Haze at 0
             e.send = 0.15 + 0.85 * std::min (r / 160.0, 1.0);
             if (! e.placed) { e.placed = true; e.panNow = e.pan; e.prevR = r; e.dgS = e.dg; }
         }
@@ -701,6 +734,7 @@ namespace sgc
             e.wobPh = v != nullptr ? v->wobPh : 0.0;
             e.energy = 0.0; e.age = 0.0;
             e.aa1.reset(); e.aa2.reset(); e.aaRate = -1.0; e.fIdx = (int) e.pos - 8; for (auto& x : e.hb) x = 0.0;
+            e.hzG = e.hzNow = haze > 0.0 ? slotHz[(size_t) slot] : 1.0;   // (a short hit is over before its own measure settles)
         }
 
         static int bankOfType (int t)
@@ -988,21 +1022,24 @@ namespace sgc
             *e = Ev {};
             e->on = true;
             e->type = tWash;
-            const double r = farR * 0.9 + 20.0 + 80.0 * rng.uni();
+            const double lvlW = std::max (crowdLvl, roarAmt * boost);
+            const bool murmur = murmurLvl > lvlW;   // only the bed is playing: keep it dark and low
+            const double r = farR * 0.9 + 20.0 + (murmur ? 25.0 : 80.0) * rng.uni();   // (2.9.0: the bed at a steadier distance)
             const double th = meanBear + rng.bip() * (0.4 + 1.0 * spread);
             double wx = r * std::sin (th), wy = r * std::cos (th);
             tidePoint (wx, wy);
             place (*e, wx, wy);
             const auto vy = rollVary (bCrowd, sk::Vary::Sustain, 1.5);
-            startSlot (*e, slot, 0.9 + 0.2 * rng.uni(), 1.0 + 1.6 * rng.uni(), &vy);
+            startSlot (*e, slot, 0.9 + 0.2 * rng.uni(), 2.0 + 3.0 * rng.uni(), &vy);   // (2.9.0: 2 to 5 s; it was 1 to 2.6 s of a 3 s slot)
             const double len = e->end - e->pos;
             e->pos += len * 0.35 * rng.uni();   // start somewhere inside the sound
             e->pos0 = e->pos;                   // 2.8.2: and fade in from there (it started at full level)
-            const double lvlW = std::max (crowdLvl, roarAmt * boost);
-            const bool murmur = murmurLvl > lvlW;   // only the bed is playing: keep it dark and low
+            const double piece = (e->end - e->pos) / std::max (0.05, e->rate);   // samples it will sound for
+            e->fadeIn = std::max (e->fadeIn, std::min (0.2 * piece, 0.25 * sr) * e->rate);   // crossfades between pieces
+            washT = 0.15 + 0.25 * rng.uni();
             e->gain *= std::max (lvlW, murmurLvl) * (murmur ? 1.0 : 0.5 + 0.5 * surge) * kCrowdGain;
             if (murmur) { e->darkC = sk::lpCoef (1400.0, sr); e->lpB.c = std::max (e->lpB.c, e->darkC); }
-            e->fade = std::min ((e->end - e->pos) * 0.45, 0.3 * sr);
+            e->fade = std::min ((e->end - e->pos) * 0.3, 0.4 * sr * e->rate);
             e->send = std::max (e->send, 0.4);
         }
 
@@ -1166,7 +1203,14 @@ namespace sgc
 
             if (e.tl.c > 0.0) s = e.tl.process (s);
             if (e.hp.c > 0.0) s -= e.hp.process (s);
-            return e.lpB.process (e.lpA.process (s));
+            const double y = e.lpB.process (e.lpA.process (s));
+            if (haze <= 0.0) return y;
+            const double rc = std::max (e.refC, e.darkC);
+            e.rA.c = e.rB.c = rc;
+            const double ref = e.rB.process (e.rA.process (s));
+            e.eRef += (ref * ref - e.eRef) * envK; e.eOut += (y * y - e.eOut) * envK;
+            e.hzNow += (e.hzG - e.hzNow) * envK;
+            return y * e.hzNow;
         }
 
         //======================================================================
@@ -1189,6 +1233,7 @@ namespace sgc
 
         sk::Rng rng;
         std::array<Ev, MAXE> ev {};
+        Ev audition;   // 2.9.0: the sound you asked to hear (command)
         std::array<Pending, MAXQ> queue {};
         std::array<Flash, NFLASH> flashes {};
         std::array<float, kNumParams> last {};
@@ -1214,7 +1259,11 @@ namespace sgc
         double waveLen = 75.0, roarAmt = 0.5, murmurAmt = 0.25, murmurLvl = 0.0, haze = 0.8, drums = 0.45, horns = 0.5, hostBpm = 120.0, crowdLvl = 0.0;
         double phaseU = kWaveStart, phaseFury = 1.0;
         int phaseNow = phMelee, prevPhase = phMelee, drumStep = 0;
+        double washT = 0.0;
         double drumT = 0.0, drumPulse = 0.0, hornPulse = 0.0, hornTimer = 8.0, roarBoost = 0.0;
+        static constexpr double kHazeBack = 0.6, kHazeMax = 4.0;   // Haze gives back 60 % of the dB it takes from each sound, 12 dB at most
+        double envK = 0.0005;
+        std::array<double, SLOTS> slotHz {};
         double levelLin = 1.0, levelTgt = 1.0, levelK = 0.002, dryAmt = 0.0, surge = 0.5, iNow = 0.5;
         bool captureOk = true, hostPlaying = false;
         double ppqNow = 0.0, nextBeat = -1.0;   // Drums on Tempo: the host's position, and the next 8th note to schedule

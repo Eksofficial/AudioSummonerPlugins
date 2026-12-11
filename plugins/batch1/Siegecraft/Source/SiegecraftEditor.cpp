@@ -7,7 +7,7 @@ using namespace sgc;
 
 namespace
 {
-    constexpr float maxMetres = 480.0f;
+    constexpr float maxMetres = 300.0f;   // 2.9.0: the farthest a regiment can stand (it was 480: the field used the inner half)
     constexpr float kx = 1.8f;       // the field is wider than tall: metres to the side count 1.8 times as far on screen
     constexpr float kBehind = 0.4f;  // ... and what is behind you is squeezed into the little room under you
 
@@ -115,7 +115,7 @@ void SiegeMap::paint (juce::Graphics& g)
     occ.push_back ({ b.getWidth() - 190.0f, 0.0f, 190.0f, b.getHeight() });   // the right column
 
     // distance rings
-    for (float m : { 25.0f, 60.0f, 120.0f, 240.0f, 400.0f })
+    for (float m : { 25.0f, 60.0f, 120.0f, 200.0f, 300.0f })
     {
         const float r = radiusFor (m);
         juce::Path arc, dashed;
@@ -185,57 +185,6 @@ void SiegeMap::paint (juce::Graphics& g)
             glow (g, gp, 9.0f, c, 0.45f);
             g.setColour (c.withAlpha (0.9f));
             g.fillEllipse (gp.x - 3.0f, gp.y - 3.0f, 6.0f, 6.0f);
-        }
-    }
-
-    // the regiment names, each on the side where there is room (name first, its distance small beneath when it fits)
-    {
-        std::array<juce::Point<float>, kUnits> dots;
-        for (int u = 0; u < kUnits; ++u)
-        {
-            const float d = param (unitDist (u));
-            const float bear = param (unitBear (u)) * juce::MathConstants<float>::pi / 180.0f;
-            dots[(size_t) u] = toScreen (d * std::sin (bear), d * std::cos (bear));
-            occ.push_back (juce::Rectangle<float> (dots[(size_t) u].x - 11.0f, dots[(size_t) u].y - 11.0f, 22.0f, 22.0f));
-        }
-        const auto field = b.reduced (3.0f);
-        for (int u = 0; u < kUnits; ++u)
-        {
-            const auto p = dots[(size_t) u];
-            const float lv = param (unitLevel (u)) / 100.0f;
-            const float a = lv > 0.0f ? 1.0f : 0.35f;
-            const juce::String name (kUnitNames[u]);
-            const juce::String sub = lv > 0.0f ? juce::String (juce::roundToInt (param (unitDist (u)))) + " M" : juce::String ("off");
-            const float w = juce::GlyphArrangement::getStringWidth (skc::sans (9.0f, true), name) + 6.0f;
-            juce::Rectangle<float> pick;
-            int side = 0;
-            bool two = false, found = false;
-            for (int pass = 0; pass < 2 && ! found; ++pass)
-                for (int c = 0; c < 4 && ! found; ++c)
-                {
-                    const float h = pass == 0 ? 22.0f : 12.0f;
-                    juce::Rectangle<float> r;
-                    if (c == 0)      r = { p.x + 12.0f, p.y - h * 0.5f, w, h };
-                    else if (c == 1) r = { p.x - 12.0f - w, p.y - h * 0.5f, w, h };
-                    else if (c == 2) r = { p.x - w * 0.5f, p.y + 11.0f, w, h };
-                    else             r = { p.x - w * 0.5f, p.y - 11.0f - h, w, h };
-                    bool ok = field.contains (r);
-                    for (const auto& o : occ) if (ok && o.intersects (r)) ok = false;
-                    if (ok) { pick = r; side = c; two = pass == 0; found = true; }
-                }
-            if (! found) { pick = { p.x + 12.0f, p.y - 6.0f, w, 12.0f }; side = 0; two = false; }
-            if (pick.getRight() > field.getRight()) pick.setX (field.getRight() - pick.getWidth());
-            occ.push_back (pick);
-            const auto just = side == 0 ? juce::Justification::centredLeft : (side == 1 ? juce::Justification::centredRight : juce::Justification::centred);
-            g.setColour (skc::text.withAlpha (a));
-            g.setFont (skc::sans (9.0f, true));
-            g.drawText (name, pick.withHeight (12.0f), just, false);
-            if (two)
-            {
-                g.setColour (skc::dim.withAlpha (a));
-                g.setFont (skc::sans (8.0f));
-                g.drawText (sub, pick.withTrimmedTop (11.0f), just, false);
-            }
         }
     }
 
@@ -342,6 +291,60 @@ void SiegeMap::paint (juce::Graphics& g)
             }
         }
 
+    // the regiment names, each on the side where there is room (name first, its distance small beneath when it fits);
+    // 2.9.0: drawn over the events on a dark backing (sparks and arrows hid them)
+    {
+        std::array<juce::Point<float>, kUnits> dots;
+        for (int u = 0; u < kUnits; ++u)
+        {
+            const float d = param (unitDist (u));
+            const float bear = param (unitBear (u)) * juce::MathConstants<float>::pi / 180.0f;
+            dots[(size_t) u] = toScreen (d * std::sin (bear), d * std::cos (bear));
+            occ.push_back (juce::Rectangle<float> (dots[(size_t) u].x - 11.0f, dots[(size_t) u].y - 11.0f, 22.0f, 22.0f));
+        }
+        const auto field = b.reduced (3.0f);
+        for (int u = 0; u < kUnits; ++u)
+        {
+            const auto p = dots[(size_t) u];
+            const float lv = param (unitLevel (u)) / 100.0f;
+            const float a = lv > 0.0f ? 1.0f : 0.35f;
+            const juce::String name (kUnitNames[u]);
+            const juce::String sub = lv > 0.0f ? juce::String (juce::roundToInt (param (unitDist (u)))) + " M" : juce::String ("off");
+            const float w = juce::GlyphArrangement::getStringWidth (skc::sans (9.0f, true), name) + 6.0f;
+            juce::Rectangle<float> pick;
+            int side = 0;
+            bool two = false, found = false;
+            for (int pass = 0; pass < 2 && ! found; ++pass)
+                for (int c = 0; c < 4 && ! found; ++c)
+                {
+                    const float h = pass == 0 ? 22.0f : 12.0f;
+                    juce::Rectangle<float> r;
+                    if (c == 0)      r = { p.x + 12.0f, p.y - h * 0.5f, w, h };
+                    else if (c == 1) r = { p.x - 12.0f - w, p.y - h * 0.5f, w, h };
+                    else if (c == 2) r = { p.x - w * 0.5f, p.y + 11.0f, w, h };
+                    else             r = { p.x - w * 0.5f, p.y - 11.0f - h, w, h };
+                    bool ok = field.contains (r);
+                    for (const auto& o : occ) if (ok && o.intersects (r)) ok = false;
+                    if (ok) { pick = r; side = c; two = pass == 0; found = true; }
+                }
+            if (! found) { pick = { p.x + 12.0f, p.y - 6.0f, w, 12.0f }; side = 0; two = false; }
+            if (pick.getRight() > field.getRight()) pick.setX (field.getRight() - pick.getWidth());
+            occ.push_back (pick);
+            const auto just = side == 0 ? juce::Justification::centredLeft : (side == 1 ? juce::Justification::centredRight : juce::Justification::centred);
+            g.setColour (skc::bg.withAlpha (0.7f));
+            g.fillRoundedRectangle ((two ? pick : pick.withHeight (12.0f)).expanded (2.0f, 0.0f), 3.0f);
+            g.setColour (skc::text.withAlpha (a));
+            g.setFont (skc::sans (9.0f, true));
+            g.drawText (name, pick.withHeight (12.0f), just, false);
+            if (two)
+            {
+                g.setColour (skc::dim.withAlpha (a));
+                g.setFont (skc::sans (8.0f));
+                g.drawText (sub, pick.withTrimmedTop (11.0f), just, false);
+            }
+        }
+    }
+
     drawListener (g, you, haveView ? view.heading : 0.0f);
 
     // left column (under the Battle Flow list): the wave, Fury and the tide
@@ -396,7 +399,7 @@ void SiegeMap::paint (juce::Graphics& g)
                 const float v = juce::jlimit (0.0f, 1.0f, vals[k]);
                 const auto c = k == 0 ? skc::rust : (k == 1 ? skc::brass : skc::text);
                 g.setColour (c.withAlpha (0.4f + 0.6f * v));
-                if (expanded) g.drawText (labels[k], juce::Rectangle<float> (680.0f, y, 46.0f, 12.0f), juce::Justification::centredLeft, false);
+                g.drawText (labels[k], juce::Rectangle<float> (680.0f, y, 46.0f, 12.0f), juce::Justification::centredLeft, false);   // (2.9.0: also on the small map)
                 const juce::Rectangle<float> bar (728.0f, y + 3.0f, 114.0f, 5.0f);
                 g.setColour (skc::border);
                 g.fillRect (bar);
@@ -871,7 +874,10 @@ namespace
     std::vector<sk::ui::BankDef> bankDefs()
     {
         std::vector<sk::ui::BankDef> defs;
-        for (int bk = 0; bk < kBanks; ++bk) defs.push_back ({ kBankNames[bk], kBankFirst[bk], kBankCount[bk] });
+        // 2.9.0: each bank says which regiments play it
+        static const char* const uses[kBanks] = { "Shield Wall, Cavalry", "Archers, Siege shells", "Archers, Siege landings", "Cavalry",
+                                                  "Siege Engines", "War Drums", "War Horns", "Army Roar, Murmur" };
+        for (int bk = 0; bk < kBanks; ++bk) defs.push_back ({ kBankNames[bk], kBankFirst[bk], kBankCount[bk], nullptr, uses[bk] });
         return defs;
     }
 
@@ -882,14 +888,16 @@ namespace
         explicit SoundsPanel (SiegecraftProcessor& p)
             : typed (p), fromInput (p, pFromInput, "Build From Input"), bank (p, bankDefs(), kSlotSeconds),
               folder (p, folderTargets(), kSlots, kSlotSeconds),
-              note ("FOLDER... points the banks at a folder of your own sounds: each bank takes what fits it (file names, folder names, how the sound behaves), RESHUFFLE picks others. Build From Input fills what is still empty. Drop files on a row or a tile to use your own: they always come first.")
+              note ("FOLDER... points the banks at a folder of your own sounds: each bank takes what fits it (file names, folder names, how the sound behaves), RESHUFFLE picks others. Build From Input fills what is still empty. Drop files on a row or a tile to use your own: they always come first. The play mark on a full tile lets you hear it.")
         {
             folder.onChanged = [this] { bank.repaint(); };
+            bank.setLabelWidth (126);
+            bank.onAudition = [this] (int slot) { typed.sendCommand (slot); };   // 2.9.0: hear a sound before the battle uses it
             addAndMakeVisible (fromInput);
             addAndMakeVisible (folder);
             addAndMakeVisible (bank);
             addAndMakeVisible (note);
-            constexpr int w = 560;
+            constexpr int w = 640;   // (2.9.0: wider, for what plays each bank)
             noteH = note.heightFor (w - 24);
             setSize (w, 10 + 22 + 6 + 28 + 6 + 9 * 24 + 8 + noteH + 10);
             update();
