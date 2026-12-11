@@ -25,6 +25,7 @@
 #include "SkAnim.h"
 #include "SkParams.h"
 #include "SkProcessor.h"
+#include "SkCardFx.h"
 
 #if __has_include (<SkFonts.h>)
  #include <SkFonts.h>
@@ -1778,8 +1779,47 @@ namespace sk::ui
                 artBoxes.push_back (std::make_unique<ArtBox> (c.art, r, box));
                 addAndMakeVisible (*artBoxes.back());
                 c.hasArtBox = true;
+                c.artIdx = (int) artBoxes.size() - 1;
             }
             cards.push_back (std::move (c));
+        }
+
+        // ---- the card effects (SkCardFx.h, CardLayer): where the wide Hand's cards are, their outlines and pictures
+        struct FxCard { juce::Rectangle<float> face; juce::Path shape; juce::Rectangle<float> art; juce::String name, sub; ArtBox* box = nullptr; };
+        int numFxCards() const { int n = 0; for (auto& c : cards) if (c.poster) ++n; return n; }
+        FxCard fxCard (int index) const
+        {
+            FxCard f;
+            int k = 0;
+            for (auto& c : cards)
+            {
+                if (! c.poster) continue;
+                if (k++ != index) continue;
+                f.name = c.name; f.sub = c.sub;
+                const auto full = juce::Rectangle<float> ((float) c.x, (float) c.y0, (float) c.w, (float) (c.y1 - c.y0));
+                if (skc::soft)
+                {
+                    f.face = full.reduced (3.0f, 3.0f);
+                    f.shape.addRoundedRectangle (f.face, skc::softRadius);
+                    if (c.art) f.art = { f.face.getX() + 12.0f, f.face.getY() + 28.0f, f.face.getWidth() - 24.0f, (float) posterArtH };
+                    if (c.artIdx >= 0 && c.artIdx < (int) artBoxes.size()) f.box = artBoxes[(size_t) c.artIdx].get();
+                }
+                else
+                {
+                    const auto r = full.reduced (1.0f);
+                    f.face = r;
+                    switch (skc::bookNo)
+                    {
+                        case 1:  f.shape.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 6.0f); break;
+                        case 3:  f.shape.addRectangle (r); break;
+                        case 4:  f.shape.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 22.0f, 22.0f, true, false, false, true); break;
+                        default: f.shape.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 40.0f, 40.0f, true, true, false, false); break;
+                    }
+                    if (c.art) f.art = { r.getX() + 8.0f, r.getY() + 26.0f, r.getWidth() - 16.0f, 44.0f };
+                }
+                break;
+            }
+            return f;
         }
 
         void paint (juce::Graphics& g) override
@@ -1832,6 +1872,7 @@ namespace sk::ui
             std::function<void (juce::Graphics&, juce::Rectangle<float>)> art;   // the wide Hand: the small picture
             bool poster = false;
             bool hasArtBox = false;   // the soft skin: the picture is an ArtBox child, not drawn here
+            int artIdx = -1;          // (which ArtBox)
         };
 
         void paintSoftPoster (juce::Graphics& g, const Card& c, int number)
@@ -2027,6 +2068,250 @@ namespace sk::ui
         }
     };
 
+    //==========================================================================
+    // The card effects on a page of wide Hand cards (opt-in: Editor::enableCardFx; SkCardFx.h). A transparent layer over the card
+    // faces and under every control (the page's child just above the pictures); it takes no clicks. Off: hidden, no timer.
+    class CardLayer : public juce::Component, private juce::Timer
+    {
+    public:
+        CardLayer (SkProcessorBase& p, juce::Component& editorIn, Page& page, const std::vector<int>& finishes)
+            : proc (p), editor (editorIn)
+        {
+            setInterceptsMouseClicks (false, false);
+            n = page.numFxCards();
+            float minW = 1.0e9f;
+            for (int i = 0; i < n; ++i) { geo.push_back (page.fxCard (i)); minW = juce::jmin (minW, geo.back().face.getWidth()); }
+            cards.resize ((size_t) n);
+            for (int i = 0; i < n; ++i)
+            {
+                auto& c = cards[(size_t) i];
+                c.face.index = i;
+                c.face.big = geo[(size_t) i].face.getWidth() > minW * 1.5f;
+                c.finish = i < (int) finishes.size() ? (sk::fx::Finish) finishes[(size_t) i]
+                                                     : sk::fx::guessFinish (geo[(size_t) i].name, geo[(size_t) i].sub, i, c.face.big);
+                if (auto* b = geo[(size_t) i].box) c.home = b->getBounds().toFloat();
+            }
+            // the pictures were added card by card between the controls: send them to the back (they overlap nothing), then this layer
+            // goes just above them, under every control
+            int boxes = 0;
+            std::vector<juce::Component*> arts;
+            for (int i = 0; i < page.getNumChildComponents(); ++i)
+                if (dynamic_cast<ArtBox*> (page.getChildComponent (i)) != nullptr) arts.push_back (page.getChildComponent (i));
+            for (auto it = arts.rbegin(); it != arts.rend(); ++it) (*it)->toBack();
+            boxes = (int) arts.size();
+            page.addChildComponent (this, boxes);
+            setBounds (page.getLocalBounds());
+            editor.addMouseListener (this, true);
+            lastSum = paramSum();
+            lastPreset = sk::motion::presetClock().load();
+        }
+        ~CardLayer() override { stopTimer(); editor.removeMouseListener (this); }
+
+        // follow the switch (the editor calls this ten times a second)
+        void sync (int m)
+        {
+            if (m == fxMode) return;
+            fxMode = m;
+            setVisible (m != sk::fx::off);
+            if (m != sk::fx::off) { sk::fx::Stone::get(); lastSum = paramSum(); startTimerHz (30); }
+            else
+            {
+                stopTimer();
+                for (int i = 0; i < n; ++i) { auto& c = cards[(size_t) i]; c = Card { c.face.index, c.face.big, c.finish, c.home }; placeArt (i); }
+            }
+            repaint();
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            auto* pg = getParentComponent();
+            if (pg == nullptr) return;
+            for (int i = 0; i < n; ++i)
+            {
+                const auto& gc = geo[(size_t) i];
+                if (! g.clipRegionIntersects (gc.face.toNearestInt().expanded (2))) continue;
+                auto f = cards[(size_t) i].face;
+                f.strength = fxMode == sk::fx::calm ? 0.55f : 1.0f;
+                f.level = drawnLevel;
+                const float top = gc.art.isEmpty() ? gc.face.getY() + 30.0f : gc.art.getBottom() + 4.0f;
+                sk::fx::paintFace (g, gc.face, gc.shape, gc.art, gc.face.translated ((float) pg->getX(), (float) pg->getY()),
+                                   cards[(size_t) i].finish, f, top, gc.face.getBottom() - 46.0f);
+            }
+        }
+
+    private:
+        struct Card
+        {
+            Card() = default;
+            Card (int idx, bool big, sk::fx::Finish fin, juce::Rectangle<float> h) : finish (fin), home (h) { face.index = idx; face.big = big; }
+            sk::fx::Face face;
+            sk::fx::Finish finish = sk::fx::none;
+            juce::Rectangle<float> home;                     // the picture's place (soft skin: it wobbles with a pop)
+            float ang = 0.0f, angV = 0.0f, sc = 0.0f, scV = 0.0f;
+            float delay = -1.0f;                             // a pop waiting to start (a preset pops the cards one after another)
+            float quiet = 9.0f;                              // seconds since a control on it last moved (a drag pops once, then glows)
+        };
+
+        double paramSum() const
+        {
+            double sum = 0.0;
+            for (int i = 0; i < proc.numParams(); ++i) sum += (double) proc.getParam (i) * (1.0 + 0.0001 * (double) i);
+            return sum;
+        }
+
+        void timerCallback() override
+        {
+            constexpr float dt = 1.0f / 30.0f;
+            if (! isShowing()) return;
+            const bool calmMode = fxMode == sk::fx::calm;
+            ++frame;
+            if (sk::fx::Stone::get().ready.load() && ! stoneShown) { stoneShown = true; repaint(); }
+
+            // the input level (relative to the last few seconds' peak), for the rims
+            {
+                const float env = proc.envAgo (0.0f, false);
+                peak = juce::jmax (env, peak * 0.992f);
+                const float lv = juce::jlimit (0.0f, 1.0f, env / juce::jmax (0.02f, peak));
+                level = lv > level ? lv : sk::motion::approach (level, lv, dt, 0.25f);
+            }
+
+            // a preset pops every card, one after another; a control moved under the pointer pops its card (once per gesture)
+            const double sum = paramSum();
+            const auto pc = sk::motion::presetClock().load();
+            if (pc != lastPreset)
+            {
+                lastPreset = pc;
+                for (int i = 0; i < n; ++i) cards[(size_t) i].delay = 0.07f * (float) i;
+            }
+            else if (sum != lastSum)
+            {
+                const int target = dragCard >= 0 ? dragCard : hovered;
+                if (juce::isPositiveAndBelow (target, n))
+                {
+                    auto& c = cards[(size_t) target];
+                    if (c.quiet > 0.6f && c.delay < 0.0f) c.delay = 0.0f;
+                    c.quiet = 0.0f;
+                }
+            }
+            lastSum = sum;
+
+            // the rare shine (Full only): one card at a time, every twelve seconds
+            if (! calmMode && n > 0)
+            {
+                sweepWait -= dt;
+                if (sweepWait <= 0.0f)
+                {
+                    cards[(size_t) sweepNext].face.sweep = 0.0f;
+                    sweepNext = (sweepNext + 2) % n;
+                    sweepWait = 12.0f;
+                }
+            }
+
+            const bool levelMoved = std::abs (level - drawnLevel) > 0.04f && frame % 3 == 0;
+            if (levelMoved) drawnLevel = level;
+
+            for (int i = 0; i < n; ++i)
+            {
+                auto& c = cards[(size_t) i];
+                auto& f = c.face;
+                bool live = false;
+                c.quiet += dt;
+                if (c.delay >= 0.0f)
+                {
+                    c.delay -= dt;
+                    if (c.delay < 0.0f) kick (c, calmMode ? 0.4f : 0.7f, calmMode ? 0.5f : 1.0f);
+                    live = true;
+                }
+                const float target = (i == hovered) ? 1.0f : 0.0f;
+                if (std::abs (f.hover - target) > 0.002f) { f.hover += (target - f.hover) * 0.22f; live = true; }
+                else f.hover = target;
+                if (i == hovered) { const auto d = mouse - f.light; if (std::abs (d.x) + std::abs (d.y) > 0.002f) { f.light += d * 0.35f; live = true; } }
+                if (f.sweep >= 0.0f) { f.sweep += dt / (f.big ? 1.6f : 1.1f); if (f.sweep > 1.0f) f.sweep = -1.0f; live = true; }
+                f.pop = juce::jmax (0.0f, f.pop - dt * 2.2f);
+                c.angV += (-120.0f * c.ang - 9.0f * c.angV) * dt;  c.ang += c.angV * dt;
+                c.scV  += (-160.0f * c.sc  - 11.0f * c.scV) * dt;  c.sc  += c.scV * dt;
+                if (f.pop > 0.0f || std::abs (c.ang) > 1.0e-4f || std::abs (c.angV) > 1.0e-3f || std::abs (c.sc) > 1.0e-4f) live = true;
+                placeArt (i);
+                if (live) { f.t += dt; repaintAround (i); }
+                else if (levelMoved) repaintRim (i);
+            }
+        }
+
+        static void kick (Card& c, float strength, float wobble)
+        {
+            c.face.pop = juce::jmax (c.face.pop, strength);
+            c.angV += (c.angV >= 0.0f ? -1.0f : 1.0f) * 2.2f * strength * wobble;
+            c.scV += 2.4f * strength * wobble;
+        }
+
+        void placeArt (int i)
+        {
+            auto* b = geo[(size_t) i].box;
+            if (b == nullptr) return;
+            const auto& c = cards[(size_t) i];
+            const float s = 1.0f + c.sc * 0.5f;
+            const auto ctr = c.home.getCentre();
+            const bool active = std::abs (c.ang) + std::abs (c.sc) > 1.0e-3f;
+            const auto tf = active ? juce::AffineTransform::rotation (c.ang * 0.12f, ctr.x, ctr.y).scaled (s, s, ctr.x, ctr.y) : juce::AffineTransform();
+            if (tf != b->getTransform()) b->setTransform (tf);
+        }
+
+        // a card's face, all round its picture but not the picture itself (by far the dearest part of a card to paint)
+        void repaintAround (int i)
+        {
+            const auto r = geo[(size_t) i].face.expanded (2.0f).toNearestInt();
+            const auto a = geo[(size_t) i].art.expanded (1.0f).getSmallestIntegerContainer();
+            if (a.isEmpty() || ! r.contains (a)) { repaint (r); return; }
+            repaint (r.withBottom (a.getY()));
+            repaint (r.withTop (a.getBottom()));
+            repaint (r.withTop (a.getY()).withBottom (a.getBottom()).withRight (a.getX()));
+            repaint (r.withTop (a.getY()).withBottom (a.getBottom()).withLeft (a.getRight()));
+        }
+        // only the rim (the level moved)
+        void repaintRim (int i)
+        {
+            const auto r = geo[(size_t) i].face.expanded (1.0f).toNearestInt();
+            constexpr int e = 9;
+            repaint (r.withHeight (e)); repaint (r.withTop (r.getBottom() - e));
+            repaint (r.withWidth (e));  repaint (r.withLeft (r.getRight() - e));
+        }
+
+        // (the editor's mouse, through addMouseListener: this layer itself takes no clicks)
+        void track (const juce::MouseEvent& e)
+        {
+            auto* parent = getParentComponent();
+            hovered = -1;
+            if (parent == nullptr || ! parent->isShowing()) return;
+            const auto p = e.getEventRelativeTo (this).position;
+            if (! getLocalBounds().toFloat().contains (p)) return;
+            for (int i = 0; i < n; ++i)
+            {
+                const auto r = geo[(size_t) i].face;
+                if (r.contains (p)) { hovered = i; mouse = { (p.x - r.getX()) / r.getWidth(), (p.y - r.getY()) / r.getHeight() }; return; }
+            }
+        }
+        void mouseMove  (const juce::MouseEvent& e) override { track (e); }
+        void mouseEnter (const juce::MouseEvent& e) override { track (e); }
+        void mouseDrag  (const juce::MouseEvent& e) override { track (e); }
+        void mouseDown  (const juce::MouseEvent& e) override { track (e); dragCard = hovered; }
+        void mouseUp    (const juce::MouseEvent& e) override { dragCard = -1; track (e); }
+        void mouseExit  (const juce::MouseEvent& e) override
+        {
+            if (! editor.getLocalBounds().contains (e.getEventRelativeTo (&editor).getPosition())) hovered = -1;
+        }
+
+        SkProcessorBase& proc;
+        juce::Component& editor;
+        std::vector<Page::FxCard> geo;
+        std::vector<Card> cards;
+        int n = 0, hovered = -1, dragCard = -1, sweepNext = 1, fxMode = -1, frame = 0;
+        float sweepWait = 6.0f, peak = 0.02f, level = 0.0f, drawnLevel = 0.0f;
+        double lastSum = 0.0;
+        juce::int64 lastPreset = 0;
+        juce::Point<float> mouse { 0.5f, 0.5f };
+        bool stoneShown = false;
+    };
+
     class MapBase : public juce::Component, protected juce::Timer
     {
     public:
@@ -2124,10 +2409,15 @@ namespace sk::ui
                 sk::motion::drawMotes (g, motes, juce::jmin (16, lk.count), getLocalBounds().toFloat(),
                                        skc::brass.interpolatedWith (skc::text, lk.tint), outSm);
             }
+            // the card effects' stone and fog (opt-in: Editor::enableCardFx; off by default)
+            if (sk::fx::plateWanted())
+                if (const int m = sk::fx::mode(); m != sk::fx::off) plateFx.under (g, getLocalBounds().toFloat(), (float) time, inSm, m == sk::fx::calm);
         }
 
         void endClip (juce::Graphics& g)
         {
+            if (sk::fx::plateWanted())
+                if (const int m = sk::fx::mode(); m != sk::fx::off) plateFx.over (g, getLocalBounds().toFloat(), inSm, m == sk::fx::calm);
             g.restoreState();
             if (sk::motion::on() && outSm > 0.04f)
             {
@@ -2300,6 +2590,7 @@ namespace sk::ui
         float inSm = 0.0f, outSm = 0.0f, inPrev = 0.0f, rippleCool = 0.0f;   // (motion: smoothed levels, onset ripples)
         std::array<float, 4> ripple { 1.0f, 1.0f, 1.0f, 1.0f };
         sk::motion::Motes motes;
+        sk::fx::PlateFx plateFx;   // (the card effects' stone and fog: drawn only when the window opted in and the switch is on)
         int dragV = -1, dragH = -1;
         float dragV0 = 0.0f, dragH0 = 0.0f;
         juce::Point<float> dragStart;
@@ -2650,7 +2941,39 @@ namespace sk::ui
             setSize (kW, kH);
             sk::motion::decorateSliders (*this);   // shift = fine control on every slider
             startTimerHz (10);
+            finished = true;
         }
+
+        // ---- card effects (opt-in; SkCardFx.h): finishes that say what each card does, stone, an ominous glow that follows the sound,
+        // a pop when a control changes under your hand or a preset loads. Off by default: the Full / Calm / Off switch is shared by every
+        // plugin. `ownGear` = the plugin wraps its gear pop-up's content with withFxSwitch(); false = the kit puts a small key in the header.
+        // `finishes` = one sk::fx::Finish per card to override the guess from the card names (none = no finish).
+        void enableCardFx (bool ownGear = true, std::vector<int> finishes = {})
+        {
+            if (! skc::wideHand) return;
+            fxWanted = true;
+            fxOwnGear = ownGear;
+            fxFinishes = std::move (finishes);
+            sk::fx::plateWanted() = true;
+            if (! ownGear)
+            {
+                fxKey.setTooltip ("Card effects: Full, Calm or Off");
+                fxKey.onClick = [this]
+                {
+                    auto box = std::make_unique<FxBox> (fxColours());
+                    juce::CallOutBox::launchAsynchronously (std::move (box), getLocalArea (&fxKey, fxKey.getLocalBounds()), this);
+                };
+                addAndMakeVisible (fxKey);
+                resized();
+            }
+        }
+        // a gear pop-up's content with the card-effects switch at its foot (unchanged when the window has not called enableCardFx)
+        std::unique_ptr<juce::Component> withFxSwitch (std::unique_ptr<juce::Component> c)
+        {
+            if (! fxWanted) return c;
+            return std::make_unique<sk::fx::WithSwitch> (std::move (c), fxColours(), [] (float h) { return skc::sans (h); });
+        }
+        static sk::fx::EffectsSwitch::Colours fxColours() { return { skc::text, skc::dim, skc::brass, skc::line, skc::panel.darker (0.2f) }; }
 
     protected:
         // Per-plugin hooks
@@ -2846,6 +3169,12 @@ namespace sk::ui
 
         void timerCallback() override
         {
+            if (fxWanted && finished)
+            {
+                const int m = sk::fx::mode();
+                if (m != sk::fx::off && ! fxBuilt) buildCardFx();   // (built the first time the switch is on: until then the window is untouched)
+                for (auto& l : cardLayers) l->sync (m);
+            }
             trackUndo();
             presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
             const int mode = proc.getOutputMode();
@@ -2888,7 +3217,9 @@ namespace sk::ui
             ambient.setGlow (skc::codex ? juce::Point<float> (42.0f, 33.0f) : juce::Point<float> (33.0f, 30.0f), 44.0f);
             presetBar.setBounds (kW - 20 - 270, 18, 270, 30);
             helpButton.setBounds (kW - 20 - 270 - 4 - 26, 20, 26, 26);
-            bypassButton.setBounds (helpButton.getX() - 6 - 66, 18, 66, 30);
+            const bool fxKeyShown = fxWanted && ! fxOwnGear;   // (card effects without a gear of the plugin's own: a small key left of "?")
+            if (fxKeyShown) fxKey.setBounds (helpButton.getX() - 4 - 26, 20, 26, 26);
+            bypassButton.setBounds (helpButton.getX() - 6 - 66 - (fxKeyShown ? 30 : 0), 18, 66, 30);
             redoButton.setBounds (bypassButton.getX() - 8 - 30, 18, 30, 30);
             undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
             if (hasExtraButton) extraButton.setBounds (undoButton.getX() - 6 - 100, 22, 100, 22);   // opt-in (setExtraButton): left of undo
@@ -3260,6 +3591,39 @@ namespace sk::ui
         }
         TextButton extraButton { "" };
         bool hasExtraButton = false;
+        // card effects (enableCardFx)
+        struct FxKey : public juce::Button
+        {
+            FxKey() : juce::Button ("Card effects") {}
+            void paintButton (juce::Graphics& g, bool over, bool down) override
+            {
+                const auto b = getLocalBounds().toFloat().reduced (1.0f);
+                g.setColour (skc::panel.withAlpha (down ? 1.0f : 0.85f));
+                g.fillEllipse (b);
+                g.setColour (over ? skc::brass : skc::line);
+                g.drawEllipse (b.reduced (0.5f), 1.0f);
+                sk::fx::glint (g, b.getCentre(), b.getWidth() * 0.32f, (over ? skc::brass.brighter (0.3f) : skc::brass).withAlpha (sk::fx::mode() == sk::fx::off ? 0.55f : 1.0f));
+            }
+        };
+        struct FxBox : public juce::Component
+        {
+            explicit FxBox (sk::fx::EffectsSwitch::Colours c) : sw (c, [] (float h) { return skc::sans (h); }) { addAndMakeVisible (sw); setSize (270, 42); sw.onChange = [this] (int) { if (auto* k = findParentComponentOfClass<juce::CallOutBox>()) k->repaint(); }; }
+            void resized() override { sw.setBounds (getLocalBounds().reduced (10, 8)); }
+            sk::fx::EffectsSwitch sw;
+        };
+        FxKey fxKey;
+        bool fxWanted = false, fxOwnGear = true, finished = false, fxBuilt = false;
+        std::vector<int> fxFinishes;
+        std::vector<std::unique_ptr<CardLayer>> cardLayers;
+        void buildCardFx()
+        {
+            fxBuilt = true;
+            cardLayers.clear();
+            for (auto& pg : pages)
+                if (pg.numFxCards() > 0) cardLayers.push_back (std::make_unique<CardLayer> (proc, *this, pg, fxFinishes));
+            const int m = sk::fx::mode();
+            for (auto& l : cardLayers) l->sync (m);
+        }
     private:
         sk::help::Button helpButton;
         sk::help::TooltipWindow tooltips { this, 650 };

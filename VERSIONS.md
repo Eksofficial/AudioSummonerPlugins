@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.4.0 | Castbound | 1.17.1 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.6.1 |
-| Beastiary | 1.21.0 | Lich | 3.2.1 |
+| Beastiary | 1.22.0 | Lich | 3.2.1 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -114,6 +114,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Beastiary 1.22.0 (2026-12-11): card effects moved into the kit, off by default
+- **Off by default: the window looks as it did in 1.20.1 until you turn them on.** A CARD EFFECTS switch (FULL / CALM / OFF) sits at the foot of the gear pop-up; the choice is kept in `AudioSummoner/card-effects.txt` and shared by every plugin that opts in (only Beastiary does for now).
+- **Finishes with a meaning**: gilt for the main card, prism for pitch and harmony, spectral for space and distance, void for dark, low or destructive, moonsilver for output and level. Beastiary keeps I gilt, II prism, III spectral, IV void, V moonsilver and its colours.
+- **Motion only when it tells you something**: a card pops when one of its controls changes, every card pops in turn on a preset load, the plate's glow and the rims follow the input level, and a rare slow shine crosses a card (Full only). No deal-in on opening and no idle breathing.
+- **Calm** is the softer mode: weaker finishes, smaller pops and wobble, a still fog that moves only with the level.
+- The drawing is in the kit now (`SkCardFx.h`, opt-in with `enableCardFx()` in a wide-Hand editor; `Source/BeastiaryFx.h` is gone). Drawn on Linux in Off, Calm and Full (same 5 layout notes as 1.20.1; Off matches 1.20.1 apart from the version text); the switch in the gear pop-up compiles but was not drawn; not built for a DAW.
 
 ### Sanctum 0.2.0 (2026-12-11): a physical console; Veil, Litany, Binding and Undertow make sound
 - **The window is drawn as a real console:** each bay a faceplate with its own material (brushed, hammered, painted, lacquered, crinkle) and grain, bevels, screws, a lamp, engraved labels and a shadow on the well; walnut cheeks, brushed rails; knobs with a body in five styles; lit push keys; displays behind glass. Veil shows its filter curve and a drive lamp, Binding's needle shows its real gain reduction, Undertow shows its low-end curve and a held / added ladder. Textures are made once per scale.

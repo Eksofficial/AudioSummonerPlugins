@@ -126,7 +126,6 @@ void BeastMap::paint (juce::Graphics& g)
     beginClip (g);
     const auto c = centre();
     const bool brood = view.formation == 4;
-    plateFx.under (g, getLocalBounds().toFloat(), (float) time, inSm);
 
     // a warm pool of light under the plot
     {
@@ -221,7 +220,7 @@ void BeastMap::paint (juce::Graphics& g)
     }
 
     // you: a bright point in a gold ring, in a slow ring of runes
-    bstfx::listenerSigil (g, c, (float) time, inSm);
+    if (sk::fx::plateWanted() && sk::fx::mode() != sk::fx::off) sk::fx::sigil (g, c, (float) time, inSm);   // (card effects on)
     g.setColour (skc::brass.withAlpha (0.8f));
     g.drawEllipse (c.x - 10.0f, c.y - 10.0f, 20.0f, 20.0f, 0.8f);
     if (inNow > 0.02f)
@@ -253,7 +252,6 @@ void BeastMap::paint (juce::Graphics& g)
     if (! haveView || proc.getEnvFrameCount() == 0)
         infoBox (g, { c.x - 130.0f, 26.0f, 260.0f, 22.0f }, "Feed it a growl, roar or screech");
 
-    plateFx.over (g, getLocalBounds().toFloat(), (float) time, inSm);
     endClip (g);
 }
 
@@ -627,17 +625,13 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
 
     finish();
 
-    // the finishes go on the page that holds the cards, over the pictures and under the controls
-    fx = std::make_unique<bstfx::CardFx> (proc, *this, std::vector<std::vector<int>> {
-        { pPack, pSize, pThroat, pVariety }, { pHunger, pWobble, pReaction }, { pDistance, pDepth, pProwl, pFollow, pGlide },
-        { pReverb, pDecay, pAir }, { pLevel, pWidth, pDry, pCeiling } });
-    for (auto* k : getChildren())
-        if (auto* pg = dynamic_cast<sk::ui::Page*> (k); pg != nullptr && pg->repaintArt()) { fx->attachTo (*pg, 5); break; }
+    // card effects (off until the switch in the gear says Full or Calm): one finish per card, in Beastiary's own order
+    enableCardFx (true, { sk::fx::gilt, sk::fx::prism, sk::fx::spectral, sk::fx::voidFinish, sk::fx::moonsilver });
 }
 
 void BeastiaryEditor::openSettings()
 {
-    juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (proc), getLocalArea (gear, gear->getLocalBounds()), this);
+    juce::CallOutBox::launchAsynchronously (withFxSwitch (std::make_unique<SettingsPanel> (proc)), getLocalArea (gear, gear->getLocalBounds()), this);
 }
 
 void BeastiaryEditor::tick()

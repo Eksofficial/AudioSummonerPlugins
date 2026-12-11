@@ -1,23 +1,70 @@
 #pragma once
 
-// Beastiary's finishes: the five cards are dealt like a hand of rare cards (each with its own finish: gilt, prism,
-// spectral, void and moonsilver), the card faces and the plate are cut from grey stone, and an ominous glow breathes
-// round the plate and the card rims. All of it is drawn here, procedurally, over the card faces and under the controls,
-// so nothing covers a dial, a slider or its value.
+// Card effects (opt-in, off by default): a finish on each card that says what the card does, cut stone and an ominous glow.
+// Made for the wide Hand from Beastiary 1.21.0's look; a plugin turns it on with one line (sk::ui::Editor::enableCardFx(),
+// sk::rite::Editor::enableSeal(), sk::con::Console::enableGlass()). A plugin that does not call it looks exactly as before.
 //
-// CPU: the stone and the finish textures are made once (the stone on a background thread) and only blitted. At rest the
-// cards repaint only their thin rims, ten times a second; a card repaints whole only while the mouse is over it, while it
-// pops, or during its glint (one card every few seconds, for about a second). The plate's glow rides on the plate's own repaint.
+//   - One switch for every plugin on this computer: Full, Calm or Off (Off is the default), kept in
+//     AudioSummoner/card-effects.txt; every open window follows a change within two seconds.
+//   - The finishes have a meaning: gilt for the main card, prism for pitch and harmony, spectral for space and distance,
+//     void for dark, low or destructive settings, moonsilver for output and level (guessFinish() reads the card's name).
+//   - Motion only when it tells you something: a card pops when a control on it changes under your hand, every card pops on a
+//     preset load, the glow follows the input level. At rest nothing moves but a rare slow shine (Full only).
+//   - Calm: the same finishes at about half strength, smaller pops, no shine, the fog still.
+//   - All drawing is procedural (no image from anywhere else). Plain JUCE: nothing from the rest of the kit.
+//
+// CPU: the stone and the finish textures are made once (the stone on a background thread) and only blitted; nothing repaints at rest.
 
-#include "SkUI.h"
+#include <juce_gui_basics/juce_gui_basics.h>
 #include <atomic>
 #include <thread>
 #include <mutex>
 #include <array>
 #include <vector>
+#include <chrono>
+#include <cstdlib>
 
-namespace bstfx
+namespace sk::fx
 {
+    //==========================================================================
+    // The switch: 0 = Off (the default), 1 = Calm, 2 = Full. Saved for the user, shared by every plugin.
+    enum Mode { off = 0, calm = 1, full = 2 };
+
+    inline juce::File prefFile()
+    {
+        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                   .getChildFile ("AudioSummoner").getChildFile ("card-effects.txt");
+    }
+    inline int readPref()
+    {
+        if (const char* e = std::getenv ("SK_CARD_FX")) return juce::jlimit (0, 2, std::atoi (e));   // (the screenshot tool)
+        const auto s = prefFile().loadFileAsString();
+        const int at = s.indexOf ("fx=");
+        return at < 0 ? (int) off : juce::jlimit (0, 2, s.substring (at + 3, at + 4).getIntValue());
+    }
+    inline std::atomic<int>& modeRef() { static std::atomic<int> m { readPref() }; return m; }
+    inline std::atomic<juce::int64>& readAt() { static std::atomic<juce::int64> t { juce::Time::currentTimeMillis() }; return t; }
+    // the current mode (another plugin's window may have changed it: the file is read again every second and a half)
+    inline int mode()
+    {
+        const auto now = juce::Time::currentTimeMillis();
+        if (now - readAt().load() > 1500) { readAt() = now; modeRef() = readPref(); }
+        return modeRef().load();
+    }
+    inline void setMode (int m)
+    {
+        m = juce::jlimit (0, 2, m);
+        modeRef() = m;
+        readAt() = juce::Time::currentTimeMillis();
+        const auto f = prefFile();
+        f.getParentDirectory().createDirectory();
+        f.replaceWithText ("fx=" + juce::String (m));
+    }
+    inline const char* modeName (int m) { return m == full ? "Full" : (m == calm ? "Calm" : "Off"); }
+
+    // this plugin's window asked for the plate's stone and fog (sk::ui::Editor::enableCardFx sets it; one binary per plugin)
+    inline bool& plateWanted() { static bool b = false; return b; }
+
     //==========================================================================
     // Noise (deterministic: a fixed integer hash, no random state)
     inline juce::uint32 hash3 (juce::int32 x, juce::int32 y, juce::uint32 s)
@@ -227,8 +274,8 @@ namespace bstfx
         g.fillEllipse (p.x - r * 0.45f, p.y - r * 0.45f, r * 0.9f, r * 0.9f);
     }
 
-    // The ominous light's two colours: the plugin's sickly green and the wine of the window's back
-    inline juce::Colour bile()   { return skc::grimoireAccent().glow; }
+    // The ominous light's two colours, Beastiary's for every plugin (its glow green and the wine of its window's back)
+    inline juce::Colour bile()   { return juce::Colour (0xff18200f); }
     inline juce::Colour wine()   { return juce::Colour (0xff8a1a3c); }
 
     //==========================================================================
@@ -258,36 +305,51 @@ namespace bstfx
     };
 
     //==========================================================================
-    // The plate: stone and a miasma under the plot (drawn first), and an ominous rim (drawn last, at the edges only).
-    // `t` = seconds, `level` = the input level 0..1 (the glow swells with what you feed it). The fog is worked out at a quarter of
-    // the plate's size (it is soft anyway) and drawn stretched: one image, not five gradients, at the plate's thirty frames a second.
+    // The plate: stone and a low fog under the plot (drawn first), and an ominous rim (drawn last, at the edges only).
+    // `t` = seconds, `level` = the input level 0..1 (the fog and the rim swell with what you feed it). Calm: the fog stands still.
+    // The fog is worked out at a quarter of the plate's size (it is soft anyway) and kept with the stone in one picture, remade ten
+    // times a second (Full) or only when the level moves (Calm).
     class PlateFx
     {
     public:
-        void under (juce::Graphics& g, juce::Rectangle<float> b, float t, float level)
+        void under (juce::Graphics& g, juce::Rectangle<float> b, float t, float level, bool calmMode)
         {
-            // the stone, kept at the screen's resolution (once); the fog, laid over a copy of it ten times a second
             const bool stoneNow = Stone::get().ready.load();
-            const bool fresh = stoneNow != stoneDone || t - fogT >= 0.1f || t < fogT;
+            if (calmMode) t = 0.0f;
+            const float lq = std::round (level * 12.0f) / 12.0f;   // (the fog follows the level in small steps)
+            const bool fresh = stoneNow != stoneDone || calmMode != wasCalm || (calmMode ? lq != fogL : (t - fogT >= 0.1f || t < fogT));
             if (stoneNow != stoneDone) stone = {};
             stoneDone = stoneNow;
-            if (fresh) fogT = t;
+            wasCalm = calmMode;
+            if (fresh) { fogT = t; fogL = lq; }
             layer.draw (g, b, [&] (juce::Graphics& lg, juce::Rectangle<float> area)
             {
                 stone.draw (lg, area, [] (juce::Graphics& sg, juce::Rectangle<float> a) { Stone::get().drawPlate (sg, a); });
-                makeFog (t, level, area);
-                // the fog only lies along the lower part of the plate
+                makeFog (t, (calmMode ? 0.5f : 1.0f) * lq, area, calmMode ? 0.6f : 1.0f);
                 lg.drawImage (fog, area.withTop (area.getBottom() - (float) fog.getHeight() * kFogQ), juce::RectanglePlacement::stretchToFit);
             }, fresh);
         }
 
-    private:
-        static constexpr int kFogQ = 4;   // the fog is worked out at a quarter of the plate's size
-        DeviceCache stone, layer;
-        bool stoneDone = false;
-        float fogT = -1.0f;
+        // the rim: lit by the sound only (no breathing at rest)
+        void over (juce::Graphics& g, juce::Rectangle<float> b, float level, bool calmMode)
+        {
+            const auto c = bile().interpolatedWith (wine(), 0.35f);
+            for (int i = 0; i < 4; ++i)
+            {
+                const float a = (0.10f + (calmMode ? 0.18f : 0.35f) * level) * (1.0f - (float) i * 0.24f);
+                g.setColour (c.withAlpha (a * 0.6f));
+                g.drawRoundedRectangle (b.reduced (1.0f + (float) i * 2.0f), 10.0f, 2.0f);
+            }
+        }
 
-        void makeFog (float t, float level, juce::Rectangle<float> b)
+    private:
+        static constexpr int kFogQ = 4;
+        DeviceCache stone, layer;
+        bool stoneDone = false, wasCalm = false;
+        float fogT = -1.0f, fogL = -1.0f;
+        juce::Image fog;
+
+        void makeFog (float t, float level, juce::Rectangle<float> b, float strength)
         {
             constexpr int q = kFogQ;
             const float top = b.getHeight() * 0.30f;   // (nothing above this: the banks stay low)
@@ -295,15 +357,14 @@ namespace bstfx
             if (fog.getWidth() != w || fog.getHeight() != h) fog = juce::Image (juce::Image::ARGB, w, h, true);
             struct Blob { float x, y, rx, ry, a; juce::Colour c; };
             std::array<Blob, 5> bl {};
-            const float breathe = 0.5f + 0.5f * std::sin (t * 0.7f);
-            for (int i = 0; i < 5; ++i)   // slow banks of fog rolling along the foot and up the sides, wine and bile
+            for (int i = 0; i < 5; ++i)   // slow banks of fog along the foot, wine and bile
             {
                 const float ph = t * (0.05f + 0.013f * (float) i) + (float) i * 1.7f;
                 const float r = (110.0f + 40.0f * std::sin (ph * 0.9f)) / (float) q;
                 bl[(size_t) i] = { (float) w * (0.5f + 0.48f * std::sin (ph)),
-                                   (float) h - (10.0f + 26.0f * (0.5f + 0.5f * std::sin (ph * 1.7f + 1.0f))) / (float) q,   // (y within the low band)
+                                   (float) h - (10.0f + 26.0f * (0.5f + 0.5f * std::sin (ph * 1.7f + 1.0f))) / (float) q,
                                    r, r * 0.6f,
-                                   (i % 2 ? 0.20f : 0.10f) * (0.6f + 0.4f * breathe) + 0.12f * level,
+                                   ((i % 2 ? 0.20f : 0.10f) * 0.8f + 0.14f * level) * strength,
                                    i % 2 ? wine() : bile() };
             }
             const juce::Image::BitmapData bd (fog, juce::Image::BitmapData::writeOnly);
@@ -325,27 +386,10 @@ namespace bstfx
                                  (juce::uint8) juce::jmin (255.0f, gg * 255.0f), (juce::uint8) juce::jmin (255.0f, bb * 255.0f));   // (premultiplied)
                 }
         }
-
-    public:
-        void over (juce::Graphics& g, juce::Rectangle<float> b, float t, float level)
-        {
-            // a faint light breathes along the rim, stronger with the sound (the shadowed edges are in the stone)
-            const float breathe = 0.5f + 0.5f * std::sin (t * 1.05f);
-            const auto c = bile().interpolatedWith (wine(), 0.25f + 0.25f * std::sin (t * 0.31f));
-            for (int i = 0; i < 4; ++i)
-            {
-                const float a = (0.10f + 0.10f * breathe + 0.25f * level) * (1.0f - (float) i * 0.24f);
-                g.setColour (c.withAlpha (a * 0.6f));
-                g.drawRoundedRectangle (b.reduced (1.0f + (float) i * 2.0f), 10.0f, 2.0f);
-            }
-        }
-
-    private:
-        juce::Image fog;
     };
 
-    // A slow ring of runes round the listener, lit by the input
-    inline void listenerSigil (juce::Graphics& g, juce::Point<float> c, float t, float level)
+    // A slow ring of runes round a point, lit by the input (Beastiary's listener)
+    inline void sigil (juce::Graphics& g, juce::Point<float> c, float t, float level)
     {
         const float r = 24.0f, a = 0.18f + 0.55f * level;
         g.setColour (bile().withAlpha (a * 0.5f));
@@ -354,7 +398,7 @@ namespace bstfx
         {
             const float ang = t * 0.25f + (float) i / 9.0f * juce::MathConstants<float>::twoPi;
             const juce::Point<float> p (c.x + r * std::cos (ang), c.y + r * 0.55f * std::sin (ang));
-            juce::Path rune;   // a small angular mark, a different one for each place on the ring
+            juce::Path rune;
             const float s = 2.6f;
             rune.startNewSubPath (p.x - s, p.y + s);
             rune.lineTo (p.x, p.y - s);
@@ -365,113 +409,83 @@ namespace bstfx
     }
 
     //==========================================================================
-    // The cards' finishes. A transparent layer laid over the row of cards, above their pictures and under every control
-    // (it is the page's child just above the pictures). It takes no clicks.
-    class CardFx : public juce::Component, private juce::Timer
+    // What a card's finish says about it
+    enum Finish { none = 0, gilt, prism, spectral, voidFinish, moonsilver };
+
+    // A guess from the card's name and subtitle: the first card (or the Grand Hand's big card) is gilt; the rest by their words.
+    // A card the words do not place keeps the stone and the glow and no finish.
+    inline Finish guessFinish (const juce::String& name, const juce::String& sub, int index, bool big)
     {
-    public:
-        enum Finish { gilt, prism, spectral, voidFinish, moonsilver };
-
-        // `params[i]` = the parameters on card i (a change pops the card); `editor` = whose mouse to follow
-        CardFx (sk::SkProcessorBase& p, juce::Component& editorIn, std::vector<std::vector<int>> paramsIn)
-            : proc (p), editor (editorIn), params (std::move (paramsIn))
+        if (index == 0 || big) return gilt;
+        juce::StringArray words;
+        words.addTokens ((name + " " + sub).toLowerCase().retainCharacters ("abcdefghijklmnopqrstuvwxyz "), " ", "");
+        words.removeEmptyStrings();
+        auto has = [&] (std::initializer_list<const char*> keys)
         {
-            setInterceptsMouseClicks (false, false);
-            last.resize (params.size());
-            for (size_t i = 0; i < params.size(); ++i) for (int q : params[i]) last[i].push_back (p.getParam (q));
-            cards.resize (params.size());
-            for (size_t i = 0; i < cards.size(); ++i) cards[i].delay = 0.25f + 0.09f * (float) i;   // the hand is dealt as the window opens
-            editor.addMouseListener (this, true);
-            Stone::get();
-            startTimerHz (30);
-        }
-        ~CardFx() override { stopTimer(); editor.removeMouseListener (this); }
-
-        // Put the layer on the page that holds the cards: over the pictures, under the controls. The pictures are the page's ArtBoxes.
-        void attachTo (juce::Component& page, int numCards)
-        {
-            n = numCards;
-            for (int i = 0; i < page.getNumChildComponents(); ++i)
-                if (auto* a = dynamic_cast<sk::ui::ArtBox*> (page.getChildComponent (i))) arts.push_back (a);
-            // the pictures were added card by card between the controls: send them all to the back (they overlap nothing), then this
-            // layer goes just above them, under every control
-            for (auto it = arts.rbegin(); it != arts.rend(); ++it) (*it)->toBack();
-            page.addChildComponent (this, (int) arts.size());
-            setBounds (page.getLocalBounds());
-            setVisible (true);
-            for (size_t i = 0; i < arts.size(); ++i) artHome.push_back (arts[i]->getBounds().toFloat());
-        }
-
-        void paint (juce::Graphics& g) override
-        {
-            for (int i = 0; i < n; ++i) paintCard (g, i);
-        }
-
-    private:
-        struct Card
-        {
-            float pop = 0.0f, ang = 0.0f, angV = 0.0f, sc = 0.0f, scV = 0.0f;   // the pop: a flash, a wobble and a squash, as springs
-            float delay = -1.0f;                                                // a pop waiting to start (the dealt hand, a preset)
-            float hover = 0.0f;                                                 // 0..1, eased
-            float sweep = -1.0f;                                                // the idle glint crossing the card, 0..1 (< 0: none)
-            float faceT = 0.0f;                                                 // the card's own clock: it stops while the card rests, so a
-                                                                                // control that repaints at rest finds the same face under it
-            juce::Point<float> light { 0.3f, 0.2f };                            // where the light falls, 0..1 across the card
-            bool live = false;                                                  // repainting whole this frame
+            for (auto& w : words) for (auto* k : keys) if (w.startsWith (k)) return true;
+            return false;
         };
+        if (has ({ "output", "out", "level", "loud", "ceiling", "limit", "gain", "mix", "master", "meter", "export", "leave", "volume" })) return moonsilver;
+        if (has ({ "space", "room", "reverb", "distance", "place", "echo", "delay", "air", "where", "wide", "width", "stereo", "surround", "pan",
+                   "hall", "far", "near", "around", "orbit", "field", "scene", "ambien", "spatial", "position", "travel", "move", "path" })) return spectral;
+        if (has ({ "dark", "low", "sub", "bass", "crush", "rot", "grit", "drive", "distort", "corrupt", "doom", "death", "dead", "break", "shatter",
+                   "weight", "drop", "menace", "decay", "ruin", "damage", "wound", "blood", "rumble", "thud", "doom", "chaos", "dirt", "saturat" })) return voidFinish;
+        if (has ({ "pitch", "harmon", "tune", "tuning", "tone", "voice", "chord", "scale", "formant", "shift", "octave", "note", "key", "melod",
+                   "sing", "choir", "vowel", "timbre", "colour", "color", "character", "speech", "word" })) return prism;
+        return none;
+    }
 
-        juce::Rectangle<float> cardRect (int i) const
+    // One card's state: everything that moves on its face
+    struct Face
+    {
+        float t = 0.0f;                         // the card's own clock (it stops while the card rests)
+        float hover = 0.0f;                     // the pointer over it, 0..1, eased
+        float sweep = -1.0f;                    // the rare shine crossing it, 0..1 (< 0: none)
+        float pop = 0.0f;                       // a control on it changed (or a preset loaded): a flash and a burst of glints
+        float level = 0.0f;                     // the input level, 0..1 (the rim)
+        float strength = 1.0f;                  // Full 1, Calm about half
+        juce::Point<float> light { 0.3f, 0.2f };   // where the light falls, 0..1 across the card
+        int index = 0;
+        bool big = false;                       // the Grand Hand's big card: more glints
+    };
+
+    // A card's face, over its own paint and under its controls. `r` = the card, `shape` = its outline, `art` = its picture
+    // (left alone but for the pop), `win` = where the card is in the window (the stone is one slab under the whole window).
+    // `ctrlTop` / `ctrlBottom` = the band of controls (a quiet veil keeps their labels readable).
+    inline void paintFace (juce::Graphics& g, juce::Rectangle<float> r, const juce::Path& shape, juce::Rectangle<float> art,
+                           juce::Rectangle<float> win, Finish finish, const Face& c, float ctrlTop, float ctrlBottom)
+    {
+        const int i = c.index;
+        const float S = c.strength;
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (shape);
         {
-            const float gap = (float) sk::ui::Editor::kPosterGap;
-            const float unit = std::floor (((float) getWidth() - gap * (float) (n - 1)) / (float) n);
-            return juce::Rectangle<float> ((float) i * (unit + gap), 0.0f, unit, (float) getHeight()).reduced (3.0f, 3.0f);
-        }
-        juce::Rectangle<float> artRect (int i) const { return juce::isPositiveAndBelow (i, (int) artHome.size()) ? artHome[(size_t) i] : juce::Rectangle<float>(); }
-
-        void paintCard (juce::Graphics& g, int i)
-        {
-            const auto r = cardRect (i);
-            if (! g.clipRegionIntersects (r.toNearestInt().expanded (2))) return;
-            const auto& c = cards[(size_t) i];
-            const float rad = skc::softRadius;
-            juce::Graphics::ScopedSaveState ss (g);
-            juce::Path clip; clip.addRoundedRectangle (r, rad);
-            g.reduceClipRegion (clip);
-
-            const auto art = artRect (i);
-            const auto win = r.translated ((float) getParentComponent()->getX(), (float) getParentComponent()->getY());
-
-            // nothing but the pop touches the picture's dark glass: it repaints on its own, only when its settings change
-            {
             juce::Graphics::ScopedSaveState s2 (g);
             if (! art.isEmpty()) g.excludeClipRegion (art.expanded (1.0f).toNearestInt());
 
-            // stone on the face
-            Stone::get().draw (g, r, win, 0.55f);
+            Stone::get().draw (g, r, win, 0.55f * (0.4f + 0.6f * S));
 
-            const float t = c.faceT;
-            const float hv = c.hover, sw = c.sweep;
+            const float t = c.t, hv = c.hover * (0.5f + 0.5f * S), sw = c.sweep;
             const juce::Point<float> L (r.getX() + r.getWidth() * c.light.x, r.getY() + r.getHeight() * c.light.y);
-            const float lit = juce::jmax (hv, sw >= 0.0f ? std::sin (sw * juce::MathConstants<float>::pi) : 0.0f);
-            // where the band of light lies along the card's diagonal: follows the mouse, or crosses with the glint, or rests
-            const float band = sw >= 0.0f ? -0.25f + 1.5f * sw : (hv > 0.0f ? c.light.x * 0.7f + c.light.y * 0.3f : 0.18f);
+            const float lit = juce::jmax (hv, sw >= 0.0f ? std::sin (sw * juce::MathConstants<float>::pi) : 0.0f, c.pop * 0.8f);
+            const float band = sw >= 0.0f ? -0.25f + 1.5f * sw : (c.hover > 0.0f ? c.light.x * 0.7f + c.light.y * 0.3f : 0.18f);
             const juce::Point<float> d0 (r.getX() - r.getHeight() * 0.35f, r.getY()), d1 (r.getRight() + r.getHeight() * 0.35f, r.getBottom());
             auto bandGrad = [&] (juce::Colour col, float width, float alpha)
             {
                 juce::ColourGradient gr (col.withAlpha (0.0f), d0, col.withAlpha (0.0f), d1, false);
                 gr.addColour (juce::jlimit (0.001f, 0.998f, band - width), col.withAlpha (0.0f));
-                gr.addColour (juce::jlimit (0.002f, 0.999f, band), col.withAlpha (alpha));
+                gr.addColour (juce::jlimit (0.002f, 0.999f, band), col.withAlpha (alpha * S));
                 gr.addColour (juce::jlimit (0.003f, 0.9995f, band + width), col.withAlpha (0.0f));
                 g.setGradientFill (gr);
                 g.fillRect (r);
             };
 
-            switch ((Finish) (i % 5))
+            switch (finish)
             {
                 case gilt:   // gold leaf: brushed streaks in gold, a warm band of light
                 {
                     const auto gold = juce::Colour (0xffe8c46a);
-                    g.setColour (gold.withAlpha (0.05f + 0.07f * lit));
+                    g.setColour (gold.withAlpha ((0.05f + 0.07f * lit) * S));
                     g.drawImage (brushed(), r, juce::RectanglePlacement::fillDestination, true);
                     bandGrad (gold.brighter (0.4f), 0.10f, 0.10f + 0.20f * lit);
                     bandGrad (juce::Colours::white, 0.025f, 0.06f + 0.22f * lit);
@@ -486,7 +500,7 @@ namespace bstfx
                         const float pos = (float) k / 28.0f;
                         const float hue = std::fmod (pos * 3.0f + shift + 10.0f, 1.0f);
                         const float near = 1.0f - juce::jlimit (0.0f, 1.0f, std::abs (pos - band) * 3.0f);
-                        gr.addColour (juce::jlimit (0.0f, 1.0f, pos), juce::Colour::fromHSV (hue, 0.75f, 1.0f, 0.03f + (0.04f + 0.16f * lit) * near));
+                        gr.addColour (juce::jlimit (0.0f, 1.0f, pos), juce::Colour::fromHSV (hue, 0.75f, 1.0f, (0.03f + (0.04f + 0.16f * lit) * near) * S));
                     }
                     g.setGradientFill (gr);
                     g.fillRect (r);
@@ -498,35 +512,36 @@ namespace bstfx
                     const auto& ir = iridescence();
                     const float ox = 40.0f + 120.0f * (sw >= 0.0f ? sw : c.light.x) + 10.0f * std::sin (t * 0.2f);
                     const float oy = 40.0f + 80.0f * c.light.y;
-                    g.setOpacity (0.06f + 0.12f * lit);
-                    g.drawImage (ir, (int) r.getX(), (int) r.getY(), (int) r.getWidth(), (int) r.getHeight(),
-                                 (int) ox, (int) oy, (int) r.getWidth(), (int) r.getHeight());
+                    const int w = juce::jmin ((int) r.getWidth(), ir.getWidth() - (int) ox), h = juce::jmin ((int) r.getHeight(), ir.getHeight() - (int) oy);
+                    g.setOpacity ((0.06f + 0.12f * lit) * S);
+                    g.drawImage (ir, (int) r.getX(), (int) r.getY(), (int) r.getWidth(), (int) r.getHeight(), (int) ox, (int) oy, juce::jmax (1, w), juce::jmax (1, h));
                     g.setOpacity (1.0f);
                     bandGrad (juce::Colours::white, 0.04f, 0.04f + 0.14f * lit);
                     break;
                 }
                 case voidFinish:   // the void: a darker glass, a violet edge, cold stars that wake under the light
                 {
-                    g.setColour (juce::Colours::black.withAlpha (0.16f));
+                    g.setColour (juce::Colours::black.withAlpha (0.16f * S));
                     g.fillRect (r);
                     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff7a4cff).withAlpha (0.0f), r.getCentreX(), r.getCentreY(),
-                                                             juce::Colour (0xff7a4cff).withAlpha (0.10f + 0.12f * lit), r.getX(), r.getY(), true));
+                                                             juce::Colour (0xff7a4cff).withAlpha ((0.10f + 0.12f * lit) * S), r.getX(), r.getY(), true));
                     g.fillRect (r);
-                    for (int k = 0; k < 26; ++k)
+                    const int stars = c.big ? 48 : 26;
+                    for (int k = 0; k < stars; ++k)
                     {
                         const float sx = r.getX() + 6.0f + hash01 (k, i, 7u) * (r.getWidth() - 12.0f);
                         const float sy = r.getY() + 6.0f + hash01 (k, i, 9u) * (r.getHeight() - 12.0f);
                         const float tw = 0.5f + 0.5f * std::sin (t * (1.0f + hash01 (k, i, 3u) * 2.0f) + (float) k);
-                        g.setColour (juce::Colour (0xffd8ccff).withAlpha ((0.10f + 0.35f * lit) * tw));
+                        g.setColour (juce::Colour (0xffd8ccff).withAlpha ((0.10f + 0.35f * lit) * tw * S));
                         const float s = 0.6f + hash01 (k, i, 5u) * 0.9f;
                         g.fillEllipse (sx - s, sy - s, s * 2.0f, s * 2.0f);
                     }
                     bandGrad (juce::Colour (0xffcbb8ff), 0.05f, 0.03f + 0.14f * lit);
                     break;
                 }
-                default:   // moonsilver: cold silver streaks, two bands of light, glitter
+                case moonsilver:   // cold silver streaks, a band of light, glitter
                 {
-                    g.setColour (juce::Colour (0xffdfe8ff).withAlpha (0.04f + 0.07f * lit));
+                    g.setColour (juce::Colour (0xffdfe8ff).withAlpha ((0.04f + 0.07f * lit) * S));
                     g.drawImage (brushed(), r, juce::RectanglePlacement::fillDestination, true);
                     bandGrad (juce::Colour (0xffdfe8ff), 0.08f, 0.06f + 0.16f * lit);
                     for (int k = 0; k < 18; ++k)
@@ -534,204 +549,154 @@ namespace bstfx
                         const float sx = r.getX() + 6.0f + hash01 (k, i, 21u) * (r.getWidth() - 12.0f);
                         const float sy = r.getY() + 6.0f + hash01 (k, i, 23u) * (r.getHeight() - 12.0f);
                         const float tw = std::pow (0.5f + 0.5f * std::sin (t * 2.3f + (float) k * 2.1f), 6.0f);
-                        if (tw * lit > 0.05f) glint (g, { sx, sy }, 2.0f + 2.5f * tw, juce::Colours::white.withAlpha (0.55f * tw * lit));
+                        if (tw * lit > 0.05f) glint (g, { sx, sy }, 2.0f + 2.5f * tw, juce::Colours::white.withAlpha (0.55f * tw * lit * S));
                     }
                     break;
                 }
+                default: break;
             }
 
-            // a quiet veil where the controls stand (from under the picture to above the name), so labels and tracks keep their contrast
+            // a quiet veil where the controls stand, so labels and tracks keep their contrast
+            if (ctrlBottom > ctrlTop)
             {
-                const float y0 = art.isEmpty() ? r.getY() + 70.0f : art.getBottom() + 4.0f, y1 = r.getBottom() - 46.0f;
-                juce::ColourGradient vg (juce::Colours::black.withAlpha (0.0f), 0.0f, y0 - 6.0f, juce::Colours::black.withAlpha (0.0f), 0.0f, y1 + 10.0f, false);
-                vg.addColour (0.12, juce::Colours::black.withAlpha (0.16f));
-                vg.addColour (0.88, juce::Colours::black.withAlpha (0.16f));
+                juce::ColourGradient vg (juce::Colours::black.withAlpha (0.0f), 0.0f, ctrlTop - 6.0f, juce::Colours::black.withAlpha (0.0f), 0.0f, ctrlBottom + 10.0f, false);
+                vg.addColour (0.12, juce::Colours::black.withAlpha (0.16f * S));
+                vg.addColour (0.88, juce::Colours::black.withAlpha (0.16f * S));
                 g.setGradientFill (vg);
-                g.fillRect (r.getX(), y0 - 6.0f, r.getWidth(), y1 - y0 + 16.0f);
+                g.fillRect (r.getX(), ctrlTop - 6.0f, r.getWidth(), ctrlBottom - ctrlTop + 16.0f);
             }
 
-            // the light itself, under the mouse (the card seems to tip towards you)
+            // the light under the pointer (the card seems to tip towards you)
             if (hv > 0.01f)
             {
                 g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.13f * hv), L.x, L.y,
                                                          juce::Colours::white.withAlpha (0.0f), L.x + r.getWidth() * 0.75f, L.y, true));
                 g.fillRect (r);
-                // and the far edge falls into shadow
                 g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.0f), L.x, L.y,
                                                          juce::Colours::black.withAlpha (0.18f * hv), r.getCentreX() * 2.0f - L.x, r.getCentreY() * 2.0f - L.y, false));
                 g.fillRect (r);
             }
 
-            // the ominous rim: a light that breathes round each card, brighter under the mouse
+            // the ominous rim: lit by the sound, the pointer and a pop (nothing at rest but a faint line)
             {
-                const float breathe = 0.5f + 0.5f * std::sin (t * 1.1f + (float) i * 1.3f);
-                const auto col = bile().interpolatedWith (wine(), 0.35f + 0.35f * std::sin (t * 0.37f + (float) i));
+                const auto col = bile().interpolatedWith (wine(), 0.35f);
+                const auto bounds = shape.getBounds();
+                const float rad = juce::jmin (24.0f, bounds.getWidth() * 0.1f);
                 for (int k = 0; k < 4; ++k)
                 {
-                    const float a = (0.06f + 0.07f * breathe + 0.30f * hv + 0.25f * c.pop) * (1.0f - (float) k * 0.24f);
-                    g.setColour (col.withAlpha (a));
+                    const float a = (0.06f + 0.30f * c.hover + 0.25f * c.pop + 0.35f * c.level) * (0.5f + 0.5f * S) * (1.0f - (float) k * 0.24f);
+                    g.setColour (col.withAlpha (juce::jmin (1.0f, a)));
                     g.drawRoundedRectangle (r.reduced (0.8f + (float) k * 1.6f), rad, 1.6f);
                 }
             }
-            }
+        }
 
-            // the pop: a flash and a burst of glints out of the picture (it wobbles, so the picture repaints too)
-            if (c.pop > 0.01f)
+        // the pop: a flash and a burst of glints out of the picture
+        if (c.pop > 0.01f)
+        {
+            const float p = c.pop * (0.4f + 0.6f * S);
+            g.setColour (juce::Colours::white.withAlpha (0.10f * p * p));
+            g.fillRect (r);
+            const auto o = art.isEmpty() ? r.getCentre() : art.getCentre();
+            const float spread = 1.0f - c.pop, reach = c.big ? 1.8f : 1.0f;
+            const int n = c.big ? 15 : 9;
+            for (int k = 0; k < n; ++k)
             {
-                g.setColour (juce::Colours::white.withAlpha (0.10f * c.pop * c.pop));
-                g.fillRect (r);
-                const auto o = art.isEmpty() ? r.getCentre() : art.getCentre();
-                const float spread = 1.0f - c.pop;
-                for (int k = 0; k < 9; ++k)
-                {
-                    const float a = (float) k / 9.0f * juce::MathConstants<float>::twoPi + (float) i;
-                    const float dist = (18.0f + 22.0f * hash01 (k, i, 31u)) + spread * (40.0f + 30.0f * hash01 (k, i, 33u));
-                    glint (g, { o.x + std::cos (a) * dist * 1.2f, o.y + std::sin (a) * dist * 0.8f }, 1.5f + 3.0f * c.pop,
-                           (k % 3 == 0 ? bile() : juce::Colour (0xfffff3c8)).withAlpha (0.85f * c.pop));
-                }
+                const float a = (float) k / (float) n * juce::MathConstants<float>::twoPi + (float) i;
+                const float dist = (18.0f + 22.0f * hash01 (k, i, 31u)) + spread * (40.0f + 30.0f * hash01 (k, i, 33u));
+                glint (g, { o.x + std::cos (a) * dist * 1.2f * reach, o.y + std::sin (a) * dist * 0.8f }, 1.5f + 3.0f * p,
+                       (k % 3 == 0 ? bile().brighter (2.0f) : juce::Colour (0xfffff3c8)).withAlpha (0.85f * p));
             }
         }
+    }
 
-        //======================================================================
-        void timerCallback() override
+    //==========================================================================
+    // The switch: CARD EFFECTS  [FULL] [CALM] [OFF]. Colours from the window that holds it.
+    class EffectsSwitch : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+    {
+    public:
+        struct Colours { juce::Colour ink, dim, accent, line, fill; };
+        EffectsSwitch (Colours c, std::function<juce::Font (float)> fontIn = {}, juce::String labelIn = "CARD EFFECTS")
+            : col (c), font (std::move (fontIn)), label (std::move (labelIn))
         {
-            constexpr float dt = 1.0f / 30.0f;
-            time += dt;
-            if (! isShowing()) return;
-            const bool stoneNow = Stone::get().ready.load();
-            if (stoneNow && ! stoneShown) { stoneShown = true; repaint(); }
+            setTooltip ("Card effects: finishes, stone and a glow that follows the sound. Full, Calm or Off; every Audio Summoner plugin on this computer follows this switch.");
+            setSize (250, 26);
+            shown = mode();
+            startTimer (1000);   // (another window may change it)
+        }
+        std::function<void (int)> onChange;
 
-            // a change on a card pops it (a preset changes several: they pop one after another)
-            int changed = 0;
-            for (size_t i = 0; i < params.size() && (int) i < n; ++i)
-                for (size_t q = 0; q < params[i].size(); ++q)
-                {
-                    const float v = proc.getParam (params[i][q]);
-                    if (v != last[i][q])
-                    {
-                        last[i][q] = v;
-                        auto& c = cards[i];
-                        if (c.delay < 0.0f) c.delay = 0.07f * (float) changed;
-                        ++changed;
-                        break;
-                    }
-                }
-
-            // the idle glint: one card at a time, every few seconds
-            sweepWait -= dt;
-            if (sweepWait <= 0.0f && n > 0)
+        void paint (juce::Graphics& g) override
+        {
+            const int m = mode();
+            auto f = [this] (float h) { return font ? font (h) : juce::Font (juce::FontOptions (h)); };
+            const auto b = getLocalBounds().toFloat();
+            const float lw = b.getWidth() * 0.40f;
+            g.setColour (col.dim);
+            g.setFont (f (10.0f));
+            g.drawFittedText (label, b.withWidth (lw - 4.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+            const auto seg = b.withTrimmedLeft (lw).reduced (0.0f, 2.0f);
+            const float sw = seg.getWidth() / 3.0f;
+            static const int order[3] = { full, calm, off };
+            for (int k = 0; k < 3; ++k)
             {
-                cards[(size_t) sweepNext].sweep = 0.0f;
-                sweepNext = (sweepNext + 2) % n;   // (II, IV, I, III, V ...: never two neighbours in a row)
-                sweepWait = 7.0f;
-            }
-
-            for (int i = 0; i < n; ++i)
-            {
-                auto& c = cards[(size_t) i];
-                bool live = false;
-                if (c.delay >= 0.0f)
-                {
-                    c.delay -= dt;
-                    if (c.delay < 0.0f) kick (c, changed > 2 ? 0.8f : 0.6f);
-                    live = true;
-                }
-                const float target = (i == hovered) ? 1.0f : 0.0f;
-                if (std::abs (c.hover - target) > 0.002f) { c.hover += (target - c.hover) * 0.22f; live = true; }
-                else c.hover = target;
-                if (i == hovered)
-                {
-                    c.light += (mouse - c.light) * 0.35f;
-                    live = true;
-                }
-                if (c.sweep >= 0.0f) { c.sweep += dt / 1.1f; if (c.sweep > 1.0f) c.sweep = -1.0f; live = true; }
-                // the springs
-                c.pop = juce::jmax (0.0f, c.pop - dt * 2.2f);
-                c.angV += (-120.0f * c.ang - 9.0f * c.angV) * dt;  c.ang += c.angV * dt;
-                c.scV  += (-160.0f * c.sc  - 11.0f * c.scV) * dt;  c.sc  += c.scV * dt;
-                if (c.pop > 0.0f || std::abs (c.ang) > 1.0e-4f || std::abs (c.angV) > 1.0e-3f || std::abs (c.sc) > 1.0e-4f) live = true;
-                c.live = live;
-                placeArt (i);
-                if (live)
-                {
-                    c.faceT += dt;
-                    repaintAround (i);
-                }
+                const auto r = juce::Rectangle<float> (seg.getX() + sw * (float) k, seg.getY(), sw, seg.getHeight()).reduced (1.5f, 0.0f);
+                const bool on = order[k] == m;
+                g.setColour (on ? col.accent.withAlpha (0.28f) : col.fill);
+                g.fillRoundedRectangle (r, 4.0f);
+                g.setColour (on ? col.accent : col.line);
+                g.drawRoundedRectangle (r.reduced (0.5f), 4.0f, 1.0f);
+                g.setColour (on ? col.ink : col.dim);
+                g.setFont (f (10.0f));
+                g.drawText (juce::String (modeName (order[k])).toUpperCase(), r, juce::Justification::centred, false);
             }
         }
-
-        // a card's face, all round its picture but not the picture itself (by far the dearest part of a card to paint)
-        void repaintAround (int i)
+        void mouseUp (const juce::MouseEvent& e) override
         {
-            const auto r = cardRect (i).expanded (2.0f).toNearestInt();
-            const auto a = artRect (i).expanded (1.0f).getSmallestIntegerContainer();
-            if (a.isEmpty() || ! r.contains (a)) { repaint (r); return; }
-            repaint (r.withBottom (a.getY()));
-            repaint (r.withTop (a.getBottom()));
-            repaint (r.withTop (a.getY()).withBottom (a.getBottom()).withRight (a.getX()));
-            repaint (r.withTop (a.getY()).withBottom (a.getBottom()).withLeft (a.getRight()));
+            const auto b = getLocalBounds().toFloat();
+            const float lw = b.getWidth() * 0.40f, x = e.position.x - lw;
+            if (x < 0.0f) return;
+            static const int order[3] = { full, calm, off };
+            const int k = juce::jlimit (0, 2, (int) (x / ((b.getWidth() - lw) / 3.0f)));
+            setMode (order[k]);
+            shown = order[k];
+            repaint();
+            if (onChange) onChange (order[k]);
         }
 
-        static void kick (Card& c, float strength)
-        {
-            c.pop = juce::jmax (c.pop, strength);
-            c.angV += (c.angV >= 0.0f ? -1.0f : 1.0f) * 2.2f * strength;   // a little shake, alternating
-            c.scV += 2.4f * strength;                                       // and a squash
-        }
+    private:
+        Colours col;
+        std::function<juce::Font (float)> font;
+        juce::String label;
+        int shown = 0;
+        void timerCallback() override { if (mode() != shown) { shown = mode(); repaint(); } }
+    };
 
-        // the picture wobbles and squashes with the pop (its own transform: the picture repaints, nothing else moves)
-        void placeArt (int i)
+    // A gear pop-up with the switch at its foot: wrap the pop-up's content (a CallOutBox takes the wrapper's size)
+    class WithSwitch : public juce::Component
+    {
+    public:
+        WithSwitch (std::unique_ptr<juce::Component> c, EffectsSwitch::Colours col, std::function<juce::Font (float)> font = {})
+            : content (std::move (c)), sw (col, std::move (font))
         {
-            if (! juce::isPositiveAndBelow (i, (int) arts.size())) return;
-            const auto& c = cards[(size_t) i];
-            const auto home = artHome[(size_t) i];
-            const float s = 1.0f + c.sc * 0.5f;
-            const auto ctr = home.getCentre();
-            const bool active = std::abs (c.ang) + std::abs (c.sc) > 1.0e-3f;
-            const auto tf = active ? juce::AffineTransform::rotation (c.ang * 0.12f, ctr.x, ctr.y).scaled (s, s, ctr.x, ctr.y) : juce::AffineTransform();
-            if (tf != arts[(size_t) i]->getTransform()) arts[(size_t) i]->setTransform (tf);
+            addAndMakeVisible (*content);
+            addAndMakeVisible (sw);
+            line = col.line;
+            setSize (juce::jmax (content->getWidth(), 240), content->getHeight() + 40);
         }
-
-        //======================================================================
-        // (the editor's mouse, through addMouseListener: this layer itself takes no clicks)
-        void track (const juce::MouseEvent& e)
+        void resized() override
         {
-            auto* parent = getParentComponent();
-            if (parent == nullptr) return;
-            const auto p = e.getEventRelativeTo (this).position;
-            hovered = -1;
-            if (! parent->isShowing() || ! getLocalBounds().toFloat().contains (p)) return;
-            for (int i = 0; i < n; ++i)
-            {
-                const auto r = cardRect (i);
-                if (r.contains (p)) { hovered = i; mouse = { (p.x - r.getX()) / r.getWidth(), (p.y - r.getY()) / r.getHeight() }; return; }
-            }
+            content->setBounds (0, 0, getWidth(), getHeight() - 40);
+            sw.setBounds (juce::Rectangle<int> (0, getHeight() - 34, juce::jmin (260, getWidth()), 26).withCentre ({ getWidth() / 2, getHeight() - 20 }));
         }
-        void mouseMove  (const juce::MouseEvent& e) override { track (e); }
-        void mouseEnter (const juce::MouseEvent& e) override { track (e); }
-        void mouseDrag  (const juce::MouseEvent& e) override { track (e); }
-        void mouseExit  (const juce::MouseEvent& e) override
+        void paint (juce::Graphics& g) override
         {
-            // leaving one child for another also sends an exit: only a pointer outside the window clears the hover
-            if (! editor.getLocalBounds().contains (e.getEventRelativeTo (&editor).getPosition())) hovered = -1;
+            g.setColour (line.withAlpha (0.6f));
+            g.fillRect (8, getHeight() - 39, getWidth() - 16, 1);
         }
-        void mouseDown  (const juce::MouseEvent& e) override
-        {
-            track (e);
-            if (hovered >= 0) kick (cards[(size_t) hovered], 0.45f);
-        }
-
-        sk::SkProcessorBase& proc;
-        juce::Component& editor;
-        std::vector<std::vector<int>> params;
-        std::vector<std::vector<float>> last;
-        std::vector<Card> cards;
-        std::vector<sk::ui::ArtBox*> arts;
-        std::vector<juce::Rectangle<float>> artHome;
-        int n = 0, hovered = -1, sweepNext = 1;
-        float sweepWait = 2.5f;
-        double time = 0.0;
-        juce::Point<float> mouse { 0.5f, 0.5f };
-        bool stoneShown = false;
+    private:
+        std::unique_ptr<juce::Component> content;
+        EffectsSwitch sw;
+        juce::Colour line;
     };
 }
