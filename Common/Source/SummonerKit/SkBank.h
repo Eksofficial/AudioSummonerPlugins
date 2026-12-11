@@ -214,30 +214,48 @@ namespace sk::ui
                 });
         }
 
-        // first goes to `slot` (if >= 0), the rest to the row's empty tiles, then over the oldest
+        // first goes to `slot` (if >= 0), the rest to the row's empty tiles, then over the oldest.
+        // Every file is read first and the memory is changed once (sk::render::setMemorySlots): one load per file read the
+        // engine's memory before the audio thread had taken the previous load, so a drop of several files kept only the last.
         void loadInto (int r, int slot, const juce::Array<juce::File>& files)
         {
             const auto& d = defs[(size_t) r];
-            int next = 0;
+            std::vector<sk::render::SlotLoad> loads;
+            std::vector<juce::String> names;
+            std::vector<bool> taken ((size_t) d.count, false);
             juce::String firstError;
             for (auto& f : files)
             {
-                int target = slot;
-                if (target < 0 || next > 0)
-                {
-                    target = -1;
-                    for (int k = 0; k < d.count && target < 0; ++k) if (lens[(size_t) (d.first + k)] <= 0.0f || isForged (d.first + k)) target = d.first + k;
-                    if (target < 0) target = d.first + (rolling++ % d.count);
-                }
+                std::vector<float> audio, meta;
                 juce::String err;
-                if (sk::render::loadFileToSlot (proc, f, target, maxSeconds, err))
+                if (! sk::render::loadPacked (f, maxSeconds, audio, meta, err))
                 {
-                    proc.state->state.setProperty ("bankName" + juce::String (target), f.getFileNameWithoutExtension(), nullptr);
-                    proc.state->state.setProperty ("bankFolder" + juce::String (target), "", nullptr);   // by hand now (SkFolderUI.h)
-                    lens[(size_t) target] = 0.01f;   // shown as full until the engine's view arrives
-                    ++next;
+                    if (firstError.isEmpty()) firstError = f.getFileName() + ": " + err;
+                    continue;
                 }
-                else if (firstError.isEmpty()) firstError = f.getFileName() + ": " + err;
+                int target = loads.empty() ? slot : -1;
+                if (target < 0)
+                {
+                    for (int k = 0; k < d.count && target < 0; ++k)
+                        if (! taken[(size_t) k] && (lens[(size_t) (d.first + k)] <= 0.0f || isForged (d.first + k))) target = d.first + k;
+                    for (int n = 0; n < d.count && target < 0; ++n)
+                    {
+                        const int k = rolling++ % d.count;
+                        if (! taken[(size_t) k]) target = d.first + k;
+                    }
+                    if (target < 0) break;   // more files than tiles: the rest are left out
+                }
+                if (target >= d.first && target < d.first + d.count) taken[(size_t) (target - d.first)] = true;
+                loads.push_back ({ target, std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f });
+                names.push_back (f.getFileNameWithoutExtension());
+            }
+            if (! loads.empty()) sk::render::setMemorySlots (proc, loads);
+            for (size_t i = 0; i < loads.size(); ++i)
+            {
+                const int target = loads[i].slot;
+                proc.state->state.setProperty ("bankName" + juce::String (target), names[i], nullptr);
+                proc.state->state.setProperty ("bankFolder" + juce::String (target), "", nullptr);   // by hand now (SkFolderUI.h)
+                lens[(size_t) target] = 0.01f;   // shown as full until the engine's view arrives
             }
             repaint();
             if (onChanged) onChanged();

@@ -63,6 +63,7 @@ namespace sgc
         void prepare (double sampleRate)
         {
             sr = sampleRate; revPrimed = false; buildSinc();
+            levelK = 1.0 - std::exp (-1.0 / (0.01 * sr));
             cap = (int) (kSlotSeconds * sr);
             mAudio.assign ((size_t) SLOTS * (size_t) cap, 0.0f);
             mMeta.assign ((size_t) SLOTS * 3, 0.0f);
@@ -106,7 +107,7 @@ namespace sgc
             ctl = 0; cavBusy = 0.0; pulse.fill (0.0);
             lx = ly = lh = 0.0; walkT = 0.0; tideNow = tide;
             phaseU = kWaveStart; phaseNow = phaseOf (phaseU); phaseFury = furyOf (phaseU); prevPhase = -1;   // a new battle opens with the call to arms
-            drumT = 0.0; drumStep = 0; drumPulse = hornPulse = 0.0; hornTimer = 8.0; roarBoost = 0.0;
+            drumT = 0.0; drumStep = 0; nextBeat = -1.0; drumPulse = hornPulse = 0.0; hornTimer = 8.0; roarBoost = 0.0;
             dirty = true;
         }
 
@@ -122,7 +123,13 @@ namespace sgc
             }
         }
         void regenerate (unsigned int newSeed) { rng.seed (newSeed); forge.seed (newSeed); }
-        void setTransport (double bpm, double, bool) { if (bpm > 1.0) hostBpm = bpm; }
+        // 2.8.2: Drums on Tempo follows the host's position too (it used only the tempo, so its 8th notes fell anywhere)
+        void setTransport (double bpm, double ppq, bool playing)
+        {
+            if (bpm > 1.0) hostBpm = bpm;
+            hostPlaying = playing;
+            if (playing) ppqNow = ppq;   // in step with the host every block (control() moves it on between)
+        }
 
         void command (int) {}
 
@@ -131,7 +138,8 @@ namespace sgc
         int memSlotCap() const { return cap; }
         std::vector<float>& memAudio() { return mAudio; }
         std::vector<float>& memMeta() { return mMeta; }
-        void setCaptureAllowed (bool) {}
+        // 2.8.2: Build From Input waits while the session is being saved or a sound loaded, and while Lock Randomness holds the take
+        void setCaptureAllowed (bool b) { captureOk = b; }
         void memorySwapped()
         {
             if ((int) mAudio.size() < SLOTS * cap || (int) mMeta.size() < SLOTS * 3)
@@ -189,13 +197,13 @@ namespace sgc
             varAmt    = v[pVariation] / 100.0;
             pitchMul  = v[pPitchSpread] / 50.0;
             revAmt    = v[pReverb] / 100.0;
-            levelLin  = sk::dbToLin (v[pLevel]);
+            levelTgt  = sk::dbToLin (v[pLevel]);   // 2.8.2: glided to in process() (a jump clicked)
             dryAmt    = v[pDry] / 100.0;
             fromInput = v[pFromInput] > 0.5f;
             forge.setOn (fromInput);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             decayTgt = v[pDecay]; dampTgt = 7500.0 - 4500.0 * air;   // the tail's decay and damping glide to a new setting (process ())
-            if (! revPrimed) { decayNow = decayTgt; dampNow = dampTgt; dryNow = dryAmt; reverb.set (1.8, decayNow, dampNow, 1.0); revPrimed = true; }
+            if (! revPrimed) { decayNow = decayTgt; dampNow = dampTgt; dryNow = dryAmt; levelLin = levelTgt; reverb.set (1.8, decayNow, dampNow, 1.0); revPrimed = true; }
             const double occAmt = std::min (1.5, std::min (1.0, meanDist / 300.0) * 0.8 + 0.75 * haze);   // Warband's occlusion: a far army is dull and set back
             for (auto& o : occ) o.set (sr, occAmt, 2400.0);
             for (auto& o : occE) o.set (sr, occAmt, 2400.0);
@@ -214,8 +222,9 @@ namespace sgc
                     reverb.set (1.8, decayNow, dampNow, 1.0);
                 }
             }
+            levelLin += (levelTgt - levelLin) * levelK;   // Battle Level glides (about 10 ms)
             // your input builds the banks (the empty slots, and renews what it built)
-            if ((int) mAudio.size() >= SLOTS * cap && (int) mMeta.size() >= SLOTS * 3)
+            if (captureOk && (int) mAudio.size() >= SLOTS * cap && (int) mMeta.size() >= SLOTS * 3)
                 forge.process (0.5 * (inL + inR), mAudio.data(), mMeta.data(), [this] (int s)
                 {
                     for (const auto& e : ev) if (e.on && e.slot == s) return true;
@@ -319,6 +328,7 @@ namespace sgc
             // then an 8-point windowed-sinc read (the linear read left images 10 to 21 dB under a re-pitched tone)
             sk::Biquad aa1, aa2; double hb[8] = {}, aaRate = -1.0; int fIdx = 0;
             sk::Pan panNow;   // what is heard (glides toward pan)
+            double darkC = 0.0;   // 2.8.2: a low-pass this sound keeps wherever it is (Murmur: place() used to undo it as you moved)
         };
 
         struct Pending { bool on = false; int count = 0, type = 0; double x = 0, y = 0, rateMul = 1, gainMul = 1, x1 = 0, y1 = 0, vx = 0, vy = 0, dur = 0; int kind = 0; };
@@ -355,6 +365,7 @@ namespace sgc
         void control()
         {
             const double dt = kCtl / sr;
+            if (hostPlaying) ppqNow += dt * hostBpm / 60.0;   // the host's position between blocks
             if (++prepTick >= 6) { prepTick = 0; prep.step (mAudio, mMeta, kBankFirst, kBankCount, kBanks); }   // the sounds you gave: DC, clicks, silence, loudness
             surge = surgeDrift.process (rng, kCtl);
             battleArc (dt);
@@ -643,6 +654,7 @@ namespace sgc
             // air takes the top off even the near sounds and a far one is nearly all low end
             const double lp = sk::airCutoff (r + 90.0 * haze, 0.6 + 1.2 * air) * (1.0 - 0.4 * rear);
             e.lpA.c = e.lpB.c = sk::lpCoef (std::max (lp, 230.0), sr);
+            if (e.darkC > 0.0) e.lpB.c = std::max (e.lpB.c, e.darkC);
             e.send = 0.15 + 0.85 * std::min (r / 160.0, 1.0);
             if (! e.placed) { e.placed = true; e.panNow = e.pan; e.prevR = r; e.dgS = e.dg; }
         }
@@ -900,13 +912,35 @@ namespace sgc
 
         void drumsTick (double dt, bool lull)
         {
-            if (drums <= 0.0) { drumT = 0.0; return; }
+            if (drums <= 0.0) { drumT = 0.0; nextBeat = -1.0; return; }
+            if (drumSync && hostPlaying && hostBpm > 1.0)
+            {
+                // 2.8.2: on the host's 8th notes (bar-aligned), HEARD on the beat: its time of flight is left out
+                // (before, only the tempo was used: the beats fell anywhere, and each arrived its flight time, 0.2 to 0.6 s, late)
+                const double beatS = 60.0 / hostBpm;
+                const double ahead = ppqNow + kDrumAhead / beatS;
+                if (nextBeat < ppqNow - 0.01 || nextBeat > ahead + 1.0) nextBeat = std::ceil (ppqNow * 2.0 - 1.0e-9) * 0.5;   // a start, a jump or a loop
+                while (nextBeat <= ahead)
+                {
+                    drumBeat (((int) std::floor (nextBeat * 2.0 + 0.5)) & 7, lull, (nextBeat - ppqNow) * beatS);
+                    nextBeat += 0.5;
+                }
+                drumT = 0.0;
+                return;
+            }
+            nextBeat = -1.0;
             const double bpm = drumSync && hostBpm > 1.0 ? hostBpm : 58.0 + 74.0 * sk::clampd (iNow / 1.2, 0.0, 1.0);
             drumT -= dt;
             if (drumT > 0.0) return;
             drumT = std::max (drumT + 30.0 / bpm, 0.0);   // 8th notes
             const int st = drumStep;
             drumStep = (drumStep + 1) & 7;
+            drumBeat (st, lull, -1.0);
+        }
+
+        // one 8th note of the pattern; inS >= 0: heard that many seconds from now (on the host's beat), else after its flight
+        void drumBeat (int st, bool lull, double inS)
+        {
             static const int pats[4][8] = { { 1, 0, 0, 0, 1, 0, 0, 0 }, { 1, 0, 0, 1, 1, 0, 2, 0 }, { 1, 0, 2, 1, 1, 2, 1, 2 }, { 1, 2, 1, 2, 1, 1, 2, 1 } };
             int li = iNow < 0.35 ? 0 : (iNow < 0.7 ? 1 : (iNow < 1.05 ? 2 : 3));
             bool ours = waves && (phaseNow == phMuster || phaseNow == phClash);
@@ -919,15 +953,20 @@ namespace sgc
             drumPulse = 1.0;
             double x, y;
             enemyPoint (x, y);
-            drumHit (x, y, hit == 2, g);
-            if (ours) { nearYou (24.0, sk::pi, x, y); drumHit (x, y, hit == 2, g * 0.8); }
+            drumHit (x, y, hit == 2, g, inS);
+            if (ours) { nearYou (24.0, sk::pi, x, y); drumHit (x, y, hit == 2, g * 0.8, inS); }
         }
 
-        void drumHit (double x, double y, bool small, double g)
+        void drumHit (double x, double y, bool small, double g, double inS = -1.0)
         {
             const int n = small ? 1 : 2 + rng.below (2);   // a few drummers, never quite together
             for (int k = 0; k < n; ++k)
-                enqueue (tDrum, 0.004 + 0.018 * rng.uni(), x + rng.bip() * 5.0, y + rng.bip() * 3.0, small ? 1.0 : 0.0, g * (k == 0 ? 1.0 : 0.6));
+            {
+                const double hx = x + rng.bip() * 5.0, hy = y + rng.bip() * 3.0;
+                if (inS < 0.0) enqueue (tDrum, 0.004 + 0.018 * rng.uni(), hx, hy, small ? 1.0 : 0.0, g * (k == 0 ? 1.0 : 0.6));
+                else   // on the beat: the first drummer exactly, the others a little after (no time of flight)
+                    enqueue (tDrum, inS + (k == 0 ? 0.0 : 0.004 + 0.014 * rng.uni()), hx, hy, small ? 1.0 : 0.0, g * (k == 0 ? 1.0 : 0.6), 0.0, 0.0, false);
+            }
         }
 
         // the Crowd bed: how much of your crowd sounds are playing, from the Fury and the clash
@@ -958,10 +997,11 @@ namespace sgc
             startSlot (*e, slot, 0.9 + 0.2 * rng.uni(), 1.0 + 1.6 * rng.uni(), &vy);
             const double len = e->end - e->pos;
             e->pos += len * 0.35 * rng.uni();   // start somewhere inside the sound
+            e->pos0 = e->pos;                   // 2.8.2: and fade in from there (it started at full level)
             const double lvlW = std::max (crowdLvl, roarAmt * boost);
             const bool murmur = murmurLvl > lvlW;   // only the bed is playing: keep it dark and low
             e->gain *= std::max (lvlW, murmurLvl) * (murmur ? 1.0 : 0.5 + 0.5 * surge) * kCrowdGain;
-            if (murmur) e->lpB.c = std::max (e->lpB.c, sk::lpCoef (1400.0, sr));
+            if (murmur) { e->darkC = sk::lpCoef (1400.0, sr); e->lpB.c = std::max (e->lpB.c, e->darkC); }
             e->fade = std::min ((e->end - e->pos) * 0.45, 0.3 * sr);
             e->send = std::max (e->send, 0.4);
         }
@@ -1169,13 +1209,15 @@ namespace sgc
         double revAmt = 0.25;
         std::array<int, kBanks> lastPick {};
         // the host
-        static constexpr double kDrumGain = 1.3, kHornGain = 1.0, kCrowdGain = 0.8;
+        static constexpr double kDrumGain = 1.3, kHornGain = 1.0, kCrowdGain = 0.8, kDrumAhead = 0.05;   // Drums on Tempo schedules its beats 50 ms ahead
         bool waves = true, drumSync = false;
         double waveLen = 75.0, roarAmt = 0.5, murmurAmt = 0.25, murmurLvl = 0.0, haze = 0.8, drums = 0.45, horns = 0.5, hostBpm = 120.0, crowdLvl = 0.0;
         double phaseU = kWaveStart, phaseFury = 1.0;
         int phaseNow = phMelee, prevPhase = phMelee, drumStep = 0;
         double drumT = 0.0, drumPulse = 0.0, hornPulse = 0.0, hornTimer = 8.0, roarBoost = 0.0;
-        double levelLin = 1.0, dryAmt = 0.0, surge = 0.5, iNow = 0.5;
+        double levelLin = 1.0, levelTgt = 1.0, levelK = 0.002, dryAmt = 0.0, surge = 0.5, iNow = 0.5;
+        bool captureOk = true, hostPlaying = false;
+        double ppqNow = 0.0, nextBeat = -1.0;   // Drums on Tempo: the host's position, and the next 8th note to schedule
         double decayTgt = 2.2, decayNow = 2.2, dampTgt = 6000.0, dampNow = 6000.0, dryNow = 0.0;   // glided to (a jump in the reverb's feedback or in the dry level steps the sound)
         bool revPrimed = false; int revTick = 0;
         sk::Forge forge;

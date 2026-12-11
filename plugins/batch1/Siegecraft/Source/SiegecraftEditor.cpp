@@ -62,7 +62,7 @@ void SiegeMap::caption (juce::Graphics& g, const juce::String& t, float x, float
 {
     g.setColour (skc::brass);
     g.setFont (grimoire::on() ? grimoire::display (13.0f).withExtraKerningFactor (0.1f) : skc::title (10.5f));
-    g.drawText (t, juce::Rectangle<float> (x, y, 140.0f, 18.0f), juce::Justification::centredLeft, false);
+    g.drawText (t, juce::Rectangle<float> (x, y, 176.0f, 18.0f), juce::Justification::centredLeft, false);
 }
 
 juce::Point<float> SiegeMap::listener() const { return { getWidth() * 0.5f, expanded ? getHeight() * 0.62f : 128.0f }; }
@@ -347,7 +347,9 @@ void SiegeMap::paint (juce::Graphics& g)
     // left column (under the Battle Flow list): the wave, Fury and the tide
     {
         const auto fontCap = skc::sans (8.5f, true);
-        caption (g, "BATTLE FLOW", 18.0f, 8.0f);
+        // (2.8.2: blown up, the choice lists are hidden, so the caption says the choice)
+        caption (g, expanded ? juce::String ("BATTLE FLOW: ") + juce::String (kFlows[juce::jlimit (0, 1, (int) std::lround (param (pFlow)))]).toUpperCase()
+                             : juce::String ("BATTLE FLOW"), 18.0f, 8.0f);
         if (haveView && view.flow == 1)
         {
             const int ph = juce::jlimit (0, 4, view.phase);
@@ -381,7 +383,8 @@ void SiegeMap::paint (juce::Graphics& g)
 
     // right column (under the Route list): the drums, the horns and the roar
     {
-        caption (g, "ROUTE", 680.0f, 8.0f);
+        caption (g, expanded ? juce::String ("ROUTE: ") + juce::String (kRoutes[juce::jlimit (0, 2, (int) std::lround (param (pRoute)))]).toUpperCase()
+                             : juce::String ("ROUTE"), 680.0f, 8.0f);
         if (haveView)
         {
             const char* const labels[3] = { "DRUMS", "HORNS", "ROAR" };
@@ -462,10 +465,11 @@ void SiegeMap::paint (juce::Graphics& g)
     endClip (g);
 }
 
+// the regiment under the pointer, or -1 (2.8.2: within 22 px; a click anywhere used to move the nearest one there)
 int SiegeMap::unitAt (juce::Point<float> pos) const
 {
-    int best = 0;
-    float bd = 1.0e9f;
+    int best = -1;
+    float bd = 22.0f;
     for (int u = 0; u < kUnits; ++u)
     {
         const float d = param (unitDist (u));
@@ -491,6 +495,7 @@ void SiegeMap::mouseDown (const juce::MouseEvent& e)
     else
     {
         active = unitAt (e.position);
+        if (active < 0) return;   // empty ground
         dragBegin (unitDist (active), unitBear (active));
     }
     mouseDrag (e);
@@ -527,7 +532,9 @@ void SiegeMap::mouseUp (const juce::MouseEvent&) { dragEnd(); active = -1; }
 
 void SiegeMap::mouseMove (const juce::MouseEvent& e)
 {
-    setMouseCursor (stripRect().contains (e.position) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::UpDownLeftRightResizeCursor);
+    const bool overYou = param (pWalk) < 0.5f && e.position.getDistanceFrom (youPos()) < 24.0f;
+    setMouseCursor (stripRect().contains (e.position) ? juce::MouseCursor::PointingHandCursor
+                    : (overYou || unitAt (e.position) >= 0 ? juce::MouseCursor::UpDownLeftRightResizeCursor : juce::MouseCursor::NormalCursor));
 }
 
 void SiegeMap::mouseDoubleClick (const juce::MouseEvent& e)
@@ -535,7 +542,7 @@ void SiegeMap::mouseDoubleClick (const juce::MouseEvent& e)
     if (stripRect().contains (e.position)) return;
     if (e.position.getDistanceFrom (youPos()) < 24.0f) { resetParams ({ pJourney }); return; }
     const int u = unitAt (e.position);
-    resetParams ({ unitDist (u), unitBear (u) });
+    if (u >= 0) resetParams ({ unitDist (u), unitBear (u) });
 }
 
 //==============================================================================
@@ -838,7 +845,7 @@ namespace
         void paint (juce::Graphics& g) override
         {
             g.fillAll (skc::panel);
-            panelHeading (g, "PLACES (OR DRAG THEM ON THE MAP)", 12, 8, 272);
+            panelHeading (g, "PLACES (OR DRAG ON THE MAP)", 12, 8, 272);   // (2.8.2: the longer one was cut off)
             panelHeading (g, "ROUTE AND DRUMS", 298, 8, 272);
             panelHeading (g, "LISTENING & RENDERING", 298, 90, 272);
         }
@@ -981,7 +988,7 @@ SiegecraftEditor::SiegecraftEditor (SiegecraftProcessor& p)
     row (0, pHorns, "Horns");
 
     wideCard (0, "THE MARCH", "you walk the battle", art (3));
-    dial (0, pJourney, "Journey", d);
+    journeyDial = dial (0, pJourney, "Journey", d);
     row (0, pWalk, "Walk Time");
     row (0, pTide, "Tide");
     row (0, pEbb, "Ebb");
@@ -1025,6 +1032,12 @@ void SiegecraftEditor::tick()
 {
     // (Wave Length only matters in Waves)
     if (waveRow != nullptr) waveRow->setDimmed (proc.getParam (pFlow) < 0.5f, "Endless");
+    // (2.8.2: Journey does nothing while Walk Time walks you; it stayed live)
+    if (journeyDial != nullptr)
+    {
+        const bool walking = proc.getParam (pWalk) > 0.5f;
+        if (journeyDial->isEnabled() == walking) { journeyDial->setEnabled (! walking); journeyDial->setAlpha (walking ? 0.4f : 1.0f); }
+    }
 }
 
 void SiegecraftEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
