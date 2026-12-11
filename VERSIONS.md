@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.4.0 | Castbound | 1.17.1 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.6.1 |
-| Beastiary | 1.20.1 | Lich | 3.2.1 |
+| Beastiary | 1.21.0 | Lich | 3.2.1 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -114,6 +114,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Beastiary 1.21.0 (2026-12-11): card finishes, stone and an ominous glow
+- **Look only, the sound is the same.** Every card face is weathered stone (fine grit, pits, thin broken cracks, a few mica glints) with its own finish: I gilt, II prism (a rainbow sheen), III spectral, IV void (dark with faint stars), V moonsilver. At rest they are faint; a slow shine crosses one card every few seconds.
+- **Moving the pointer over a card** lights it from where the pointer is and turns the finish; the rim glows. **Clicking a card or turning one of its controls** makes it pop: its picture jumps and wobbles on a spring, sparks burst from it and the rim flashes. A preset change pops every card in turn, and the cards are dealt in when the window opens.
+- **The plate** is stone too, with a wine and bile fog rolling along its foot, a rim that breathes, and a slow ring of runes round the listener; all three swell with the input level.
+- The effects sit under every control (a darker veil behind the sliders keeps the tracks readable). Original procedural drawing in `Source/BeastiaryFx.h`, no outside art. The stone is made once on a background thread; the plate is kept as one picture at screen resolution and its fog redrawn ten times a second.
+- Drawn on Linux (same 5 layout notes as 1.20.1); not built for a DAW. Paint cost on the software renderer: the plate 17 ms (was 15) at 1x, 55 ms (was 50) at 2x; a card below its picture 6 ms (was 4) at 1x, 13 (was 12) at 2x; the whole window once on opening 143 ms (was 120) at 1x.
 
 ### Siegecraft 2.9.0 (2026-12-11): audit improvements
 From the 2026-12-11 audit (improvements 2, 3, 4, 5 and 7). The numbers come from offline tests on synthetic stand-in sounds, not from real recordings or a DAW.

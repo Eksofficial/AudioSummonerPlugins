@@ -2,6 +2,7 @@
 
 #include "BeastiaryProcessor.h"
 #include "SkUI.h"
+#include "BeastiaryFx.h"
 
 //==============================================================================
 // The hunting ground: you at the centre, the pack moving around you exactly
@@ -35,6 +36,7 @@ private:
     std::array<std::array<juce::Point<float>, trailLen>, NB> trail {};
     std::array<int, NB> trailPos {};
     float trailTimer = 0.0f, pulse = 0.0f;
+    bstfx::PlateFx plateFx;   // stone, fog and the ominous rim (BeastiaryFx.h)
 };
 
 //==============================================================================
@@ -70,4 +72,5 @@ private:
     BeastMap map;
     BeastGear* gear = nullptr;
     std::array<float, 5> lastArt {};
+    std::unique_ptr<bstfx::CardFx> fx;   // the cards' finishes, stone and glow (BeastiaryFx.h)
 };
