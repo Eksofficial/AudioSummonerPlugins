@@ -61,7 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.5.13 |
 | | | Coven | 1.8.13 |
 | | | Masquerade | 2.0.1 |
-| | | Aether | 1.12.1 |
+| | | Aether | 1.13.0 |
 | | | Reaver | 2.0.2 |
 | | | Revenant | 2.0.2 |
 | | | Slumber | 0.15.2 |
@@ -114,6 +114,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Aether 1.13.0 (2026-12-12): card effects, a test (off by default)
+- **A test of Beastiary's card effects on a Rite window, off by default**: the CARD EFFECTS switch (FULL / CALM / OFF) is in the settings drawer (gear), shared with Beastiary. On, the window is stone with a soft glow behind the pitch dial and a low fog in Aether's own blue and violet, and the eight small dials are carved stone caps with a groove for the arc and a finish by what they do (Fine and Formant prism, Tonality spectral, Weight and Punch void, Output and Mix moonsilver, Transients gilt). A dial lights under the pointer and pops when you turn it (once per drag) or a preset loads. Calm is fainter. The big pitch dial and the buttons are unchanged.
+- **To go back to the original**: switch to OFF (the window is drawn exactly as 1.12.1), or delete the one `enableCardFx();` line in `AetherEditor.cpp` (Beastiary's is in `BeastiaryEditor.cpp`); the git tag `pre-card-fx` marks the repo before any of this (Beastiary 1.20.1, Aether 1.12.1).
+- In the kit, opt-in: `Editor::enableCardFx()` in `SkRite.h` (no other Rite changes). Drawn on Linux in Off, Calm and Full (Off matches 1.12.1); the switch in the drawer compiles but was not drawn; not built for a DAW.
 
 ### Beastiary 1.24.0 (2026-12-12): carved stone knobs and sliders
 - **While the card effects are on, the knobs and sliders are carved stone** (chosen from four drawn looks; it replaces 1.23.0's bevelled cap and faceted thumb): the knob's cap is a stone disc with grit, pits and a slightly chipped edge that casts a shadow, its pointer is a groove lit green from inside, and its arc runs in a cut groove and glows; a slider's track is a cut groove with a glowing fill and its diamond thumb is stone with a lit centre. The shapes and colours stay; Off draws them exactly as before.

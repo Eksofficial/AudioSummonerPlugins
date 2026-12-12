@@ -135,10 +135,15 @@ namespace sk::rite
             const bool hot = isMouseOverOrDragging();
             const float from = -kPi * 0.75f, to = kPi * 0.75f;
 
-            g.setColour (P.bg.withAlpha (0.88f));
-            g.fillEllipse (c.x - R - 5.0f, c.y - R - 5.0f, (R + 5.0f) * 2.0f, (R + 5.0f) * 2.0f);
-            glow (g, c, R * 1.7f, P.glow, 0.10f + 0.4f * lit + (hot ? 0.12f : 0.0f));
-            arc (g, c, R, from, to, P.line, 1.8f);
+            if (sk::fx::controls3d())
+                stoneCap (g, c, R, from, to, hot);   // card effects on (opt-in, SkCardFx.h): a carved stone cap with a finish
+            else
+            {
+                g.setColour (P.bg.withAlpha (0.88f));
+                g.fillEllipse (c.x - R - 5.0f, c.y - R - 5.0f, (R + 5.0f) * 2.0f, (R + 5.0f) * 2.0f);
+                glow (g, c, R * 1.7f, P.glow, 0.10f + 0.4f * lit + (hot ? 0.12f : 0.0f));
+                arc (g, c, R, from, to, P.line, 1.8f);
+            }
             for (int t = 0; t <= 6; ++t)
             {
                 const float a = from + (to - from) * (float) t / 6.0f;
@@ -204,6 +209,91 @@ namespace sk::rite
             g.setColour (hot ? P.ink : P.dim);
             g.setFont (cinzel (10.0f).withExtraKerningFactor (0.1f));
             g.drawFittedText ((labelFn ? labelFn() : name).toUpperCase(), juce::Rectangle<float> (0.0f, 64.0f, b.getWidth(), 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        }
+
+        // card effects (only in a plugin that opts in with Editor::enableCardFx, and only while the switch is not Off): a pop when you turn the dial
+        // (once per drag) or a preset loads (the dials in turn)
+        void valueChanged() override
+        {
+            if (sk::fx::controls3d())
+            {
+                const auto pc = sk::motion::presetClock().load();
+                const double now = juce::Time::getMillisecondCounterHiRes();
+                if (pc != lastPresetClock) { popAt = now + 70.0 * (double) (index % 8); popTick.start (*this); }
+                else if (isMouseButtonDown() && ! gesturePopped) { popAt = now; gesturePopped = true; popTick.start (*this); }
+                lastPresetClock = pc;
+            }
+            juce::Slider::valueChanged();
+        }
+        void mouseUp (const juce::MouseEvent& e) override { gesturePopped = false; juce::Slider::mouseUp (e); }
+
+    private:
+        double popAt = -1.0e9;
+        bool gesturePopped = false;
+        decltype (sk::motion::presetClock().load()) lastPresetClock {};
+        struct PopTick : juce::Timer
+        {
+            Node* n = nullptr;
+            void start (Node& node) { n = &node; startTimerHz (30); }
+            void timerCallback() override { n->repaint(); if (juce::Time::getMillisecondCounterHiRes() - n->popAt > 800.0) stopTimer(); }
+        } popTick;
+
+        // the dial's disc in carved stone: a shadow, a stone cap with the finish that fits what the dial does, the arc's groove, a hollow for the value
+        void stoneCap (juce::Graphics& g, juce::Point<float> c, float R, float from, float to, bool hot)
+        {
+            const auto& P = pal();
+            const auto black = juce::Colours::black, white = juce::Colours::white;
+            const bool calm = sk::fx::mode() == sk::fx::calm;
+            const float sr = R + 5.0f;
+            for (int i = 0; i < 5; ++i)
+            {
+                const float rr = sr + 3.5f - (float) i * 0.9f;
+                g.setColour (black.withAlpha (0.08f + 0.04f * (float) i));
+                g.fillEllipse (c.x + 1.0f - rr, c.y + 3.0f - rr, rr * 2.0f, rr * 2.0f);
+            }
+            glow (g, c, R * 1.7f, P.glow, 0.10f + 0.4f * lit + (hot ? 0.12f : 0.0f));
+            const auto cap = juce::Rectangle<float> (c.x - sr, c.y - sr, sr * 2.0f, sr * 2.0f);
+            g.drawImage (sk::fx::stoneDisc (juce::roundToInt (sr * 4.0f), P.panel), cap);
+            {
+                auto fin = sk::fx::none;   // pitch prism, tone spectral, weight void, level moonsilver, attack gilt
+                const auto nm = name.toLowerCase();
+                if (nm.contains ("fine") || nm.contains ("formant") || nm.contains ("pitch") || nm.contains ("semitone")) fin = sk::fx::prism;
+                else if (nm.contains ("tonal") || nm.contains ("tone") || nm.contains ("bright")) fin = sk::fx::spectral;
+                else if (nm.contains ("weight") || nm.contains ("punch") || nm.contains ("sub") || nm.contains ("drive")) fin = sk::fx::voidFinish;
+                else if (nm.contains ("output") || nm.contains ("mix") || nm.contains ("level") || nm.contains ("gain")) fin = sk::fx::moonsilver;
+                else if (nm.contains ("transient") || nm.contains ("attack")) fin = sk::fx::gilt;
+                const double t = juce::Time::getMillisecondCounterHiRes() - popAt;
+                sk::fx::Face f;
+                f.t = (float) (juce::Time::getMillisecondCounterHiRes() * 0.001);
+                f.hover = hot ? (calm ? 0.5f : 1.0f) : 0.0f;
+                f.pop = (t >= 0.0 && t < 700.0) ? (float) (1.0 - t / 700.0) * (calm ? 0.6f : 1.0f) : 0.0f;
+                f.strength = calm ? 0.55f : 1.0f;
+                f.light = { 0.3f, 0.25f };
+                f.index = index;
+                juce::Path sh;
+                sh.addEllipse (cap);
+                const auto win = getTopLevelComponent()->getLocalArea (this, cap.toNearestInt()).toFloat();
+                sk::fx::paintFace (g, cap, sh, {}, win, fin, f, 0.0f, 0.0f);
+            }
+            g.setGradientFill (juce::ColourGradient (white.withAlpha (hot ? 0.14f : 0.08f), c.x, c.y - sr, black.withAlpha (0.4f), c.x, c.y + sr, false));
+            g.fillEllipse (cap);
+            {
+                juce::Path lip;
+                lip.addCentredArc (c.x, c.y + 0.3f, sr - 0.6f, sr - 0.6f, 0.0f, -1.2f, 1.2f, true);
+                g.setColour (white.withAlpha (0.14f));
+                g.strokePath (lip, juce::PathStrokeType (0.9f));
+            }
+            juce::Path gr;
+            gr.addCentredArc (c.x, c.y, R, R, 0.0f, from, to, true);
+            g.setColour (black.withAlpha (0.6f));
+            g.strokePath (gr, juce::PathStrokeType (5.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setColour (P.line.darker (0.4f));
+            g.strokePath (gr, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            const float hr = R - 7.0f;
+            g.setColour (P.bg.withAlpha (0.55f));
+            g.fillEllipse (c.x - hr, c.y - hr, hr * 2.0f, hr * 2.0f);
+            g.setGradientFill (juce::ColourGradient (black.withAlpha (0.45f), c.x, c.y - hr, juce::Colours::transparentBlack, c.x, c.y, false));
+            g.drawEllipse (c.x - hr, c.y - hr, hr * 2.0f, hr * 2.0f, 2.0f);
         }
 
     private:
@@ -871,6 +961,17 @@ namespace sk::rite
         }
         // opt-in: start a second page of settings (only if the first is full)
         void settingsPage() { drawer.newPage(); }
+        // opt-in: card effects (SkCardFx.h), shared with the Hand windows: stone, a glow and a fog, and carved stone dials with a finish each,
+        // all behind a Full / Calm / Off switch in the drawer (off by default, kept for every plugin). Delete this call and the window is as it was.
+        void enableCardFx()
+        {
+            sk::fx::plateWanted() = true;
+            const auto& P = pal();
+            fxSwitch = std::make_unique<sk::fx::EffectsSwitch> (sk::fx::EffectsSwitch::Colours { P.ink, P.ink.withAlpha (0.6f), P.accent, P.line, P.bg.withAlpha (0.6f) },
+                                                                [] (float h) { return cinzel (h); });
+            fxSwitch->onChange = [this] (int) { fxShown = -1; };
+            drawer.add (*fxSwitch);
+        }
         void outputSettings()
         {
             setting (proc.lockParam(), "Lock random");
@@ -904,6 +1005,27 @@ namespace sk::rite
             g.fillAll (P.bg);
             g.setGradientFill (juce::ColourGradient (P.panel.withAlpha (0.9f), (float) W * 0.5f, 270.0f, P.bg, 0.0f, 0.0f, true));
             g.fillRect (getLocalBounds());
+            if (sk::fx::controls3d())   // card effects on (opt-in): the window in stone, a glow behind the middle and a low fog
+            {
+                const bool calm = sk::fx::mode() == sk::fx::calm;
+                const auto wb = getLocalBounds().toFloat();
+                sk::fx::Stone::get().draw (g, wb, wb, calm ? 0.45f : 0.6f);
+                const float cy = (float) stageR.getCentreY() + 2.0f;
+                g.setGradientFill (juce::ColourGradient (P.glow.withAlpha (calm ? 0.10f : 0.16f), (float) W * 0.5f, cy, P.glow.withAlpha (0.0f), (float) W * 0.5f + 260.0f, cy, true));
+                g.fillRect (getLocalBounds());
+                g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, (float) W * 0.5f, (float) H * 0.45f, juce::Colours::black.withAlpha (0.45f), 0.0f, (float) H, true));
+                g.fillRect (getLocalBounds());
+                for (int i = 0; i < 6; ++i)   // the fog: the plugin's own glow and a deep violet
+                {
+                    const float fx = (float) W * (0.12f + 0.16f * (float) i), fy = (float) stageR.getBottom() - 30.0f + 10.0f * std::sin ((float) i * 1.7f);
+                    const float rx = 110.0f + 25.0f * std::sin ((float) i * 2.3f);
+                    const auto fc = i % 2 ? juce::Colour (0xff5a3cc8) : P.glow;
+                    juce::Graphics::ScopedSaveState fs (g);
+                    g.addTransform (juce::AffineTransform::scale (1.0f, 0.45f, fx, fy));
+                    g.setGradientFill (juce::ColourGradient (fc.withAlpha (calm ? 0.07f : 0.13f), fx, fy, fc.withAlpha (0.0f), fx + rx, fy, true));
+                    g.fillEllipse (fx - rx, fy - rx, rx * 2.0f, rx * 2.0f);
+                }
+            }
             g.setColour (P.line.withAlpha (0.7f));
             g.drawRect (getLocalBounds(), 1);
             // the family's gilt corners with their dot (the circle itself is unchanged)
@@ -987,11 +1109,18 @@ namespace sk::rite
 
         std::vector<std::unique_ptr<Node>> nodes;
         std::vector<std::unique_ptr<RiteButton>> buttons;
+        std::unique_ptr<sk::fx::EffectsSwitch> fxSwitch;
+        int fxShown = 0;
 
     private:
         void timerCallback() override
         {
             tick();
+            if (fxSwitch != nullptr)   // card effects: a full repaint when the switch moves, and once more when the stone is ready
+            {
+                const int on = sk::fx::controls3d() ? (sk::fx::Stone::get().ready.load() ? 2 : 1) : 0;
+                if (on != fxShown) { fxShown = on; repaint(); }
+            }
             repaint (0, H - 74, W, 24);
             repaint (0, H - 48, W, 48);
             chip.repaint();

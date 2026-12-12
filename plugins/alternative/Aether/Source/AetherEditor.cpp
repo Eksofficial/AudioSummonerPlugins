@@ -191,6 +191,7 @@ AetherEditor::AetherEditor (AetherProcessor& p)
     setting (pBody, "Body");
     setting (pFTrack, "Formant tracking");
     setting (pLowDetail, "Low detail");
+    enableCardFx();   // card effects, a test (off by default; delete this line for the original window)
 }
 
 void AetherEditor::tick()
