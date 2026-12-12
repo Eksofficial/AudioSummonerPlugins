@@ -5,12 +5,13 @@
 #include "SkGameKit.h"
 #include <memory>
 
-// Fray's window: the transfer curve of each band and the tremolo's level over time (top), the drive panel (a mode and a drive for each of three bands, Tone,
-// Mix, Output), the tremolo panel, Damage and Seed, and a bottom screen with how hard each band plays and the tremolo level at each speaker. The crossovers, Bias, Follow and the LFE are popovers on the main page (no EXTRAS page); a mode key opens a picker of curve pictures.
+// Fray's window (1.10.0, the path pad): the glass holds the transfer curve of each band and the tremolo's level over time, with Bands, Tone, Damage | the
+// tremolo's mode, Depth, Rate as cells; under it the drive (a mode and a drive for each of three bands, the splits, Bias, Follow), the rest of the tremolo, and
+// how hard each band plays with the tremolo level at each speaker. No EXTRAS page; a mode key opens a picker of curve pictures.
 class FrayConsole : public sk::con::Console
 {
 public:
-    static constexpr int kW = 900, kH = 672;
+    static constexpr int kW = 900, kH = 624;
     explicit FrayConsole (FrayProcessor& p);
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }

@@ -95,7 +95,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Nimbus | 1.16.0 |
 | | | Anvil | 1.12.0 |
 | | | Warden | 1.5.1 |
-| | | Fray | 1.9.1 |
+| | | Fray | 1.10.0 |
 | | | Vault | 1.9.1 |
 | | | Thud | 1.8.0 |
 | | | Throng | 1.0.1 |
@@ -207,6 +207,12 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
   the host clock, presets, the saved pattern and the voice cap; CPU 4.4 % of a core at 44.1 kHz, 9.9 % at 96 (synthetic input).
 - The window is in the house's Grimoire look (ember, old gold and blood accents on soot); drawn on Linux, not yet built for Windows or macOS.
   The prototype was called Vellum; the plugin is Gurdy (its hurdy-gurdy voice is `tHurdy` in the engine).
+
+### Fray 1.10.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's look in Fray's own shape (900 x 624, was 672 high): MAIN has the glass with the curve and the tremolo over time in the middle, Bands, Tone, Damage down the left and the tremolo's mode, Depth and Rate down the right. Under it THE DRIVE (a mode key and a drive for each band, Oversample, Delta, Drive LFE, the two splits, Bias, Follow), THE TREMOLO (Shape, Spread, To Drive, Sync, the note, the order) and how hard each band plays with the tremolo at each speaker. Mix and Output are long faders at the foot of both pages. The mode keys still open the picker of curve pictures.
+- **GAME:** the band on top; Health (drag its bar) and the hit's shape on the glass with Drive, Tremolo, Speed | Level, Glide, Hurt Tremolo as cells; the hit's shape key, Fire, Louder Hit Harder and its four dials, what it is doing and the meters below.
+- The dark skin keeps the CRT and its glitches, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
 ### Vane 1.19.0 (2026-12-12): the path pad
 - **A new window, the same sound.** Prism's look in Vane's own shape (900 x 624, was 716 high): MAIN has a tall glass with the room in the middle (drag a dot for its cutoff, drag the room for the Orbit, as before), Kind, Mode, Cutoff, Reso down the left and Drive, Orbit, Orbit Rate, Orbit Angle down the right. Under it THE ROOM (Front/Back, Left/Right, Phase, Orbit Sync, Hold Orbit, LFE too, Headphones), VANE (the status and the filter's hex) and THE SPEAKERS (each speaker's own cutoff). Mix and Output are long faders at the foot of every page.
