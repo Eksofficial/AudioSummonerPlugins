@@ -10,6 +10,21 @@
 //  - the Consort's line grows above 96 kHz (the prototype's 4096 samples is too short at 192 kHz).
 // The engine renders in blocks of up to 32 samples (B), exactly like the prototype: sequencer steps, voice
 // removal and the punch-in filter sweep move once a block.
+//
+// Since 0.2.0 the plugin no longer plays the prototype's sound exactly: `Engine::proto` (false in the plugin, true
+// only in tests/reference_render.cpp) keeps the prototype's behaviour so tests/reference.sh still checks the port
+// bit-close. With proto off (the plugin), the engine fixes the prototype's faults (docs/GURDY.md "Changes from the
+// prototype"):
+//  - the lute's string loop uses a first-order Thiran allpass for the fractional delay and compensates its loop
+//    filter, so every note decays at its design time and high notes keep sounding;
+//  - shawm and bagpipe voices carry no DC (the pulse's mean is taken off, then a 10 Hz blocker per voice);
+//  - stolen voices, a retriggered Huzzah or Dragon and a panic fade out over 3 ms instead of stopping dead;
+//  - gains and mixes are smoothed per sample, the echo time glides when the tempo changes, Drive crossfades in
+//    and is level matched;
+//  - punch-ins crossfade in and out over 5 ms, the Cathedral's return and feedback ramp, Sink and Rise start
+//    from a clear filter, and Tape stop starts from the newest sample;
+//  - the drone always tunes to the key's root at 48 + root (the prototype's "scale" rule);
+//  - new: pitch bend, Bells damping on note-off, accents, four patterns with a chain, stems, All Sound Off.
 
 #include <algorithm>
 #include <array>
@@ -23,8 +38,11 @@ namespace gdy
     constexpr double TAU = 6.283185307179586;
     constexpr double PI  = 3.141592653589793;
     constexpr int B = 32;          // the engine's block
-    constexpr int kSlots = 33;     // voice slots: up to 32 sound, the 33rd is the one being added
-    constexpr int kKit = 12, kSteps = 16, kPunch = 8, kInst = 8;
+    constexpr int kVoices = 32;    // voices that sound at once
+    constexpr int kFadeSlots = 8;  // room for stolen voices fading out (3 ms) beside them
+    constexpr int kSlots = kVoices + 1 + kFadeSlots;   // the prototype needs 33: 32 sound, the 33rd is the one being added
+    constexpr int kKit = 12, kSteps = 16, kPunch = 8, kInst = 8, kPats = 4, kChain = 16;
+    constexpr double kAccent = 1.3;   // an accented step plays this much louder
 
     // Math.random(), seeded: mulberry32 (the same code is in tests/ref_render.js)
     struct Rng
@@ -58,6 +76,7 @@ namespace gdy
         Biq& lp (double sr, double f, double q) { double c, a; w (sr, f, q, c, a); const double n = 1.0 / (1.0 + a); b0 = (1.0 - c) / 2.0 * n; b1 = (1.0 - c) * n; b2 = b0; a1 = -2.0 * c * n; a2 = (1.0 - a) * n; return *this; }
         Biq& hp (double sr, double f, double q) { double c, a; w (sr, f, q, c, a); const double n = 1.0 / (1.0 + a); b0 = (1.0 + c) / 2.0 * n; b1 = -(1.0 + c) * n; b2 = b0; a1 = -2.0 * c * n; a2 = (1.0 - a) * n; return *this; }
         void clear() { b0 = 1; b1 = b2 = a1 = a2 = z1 = z2 = 0; }
+        void zero() { z1 = z2 = 0; }   // the state only (the coefficients stay)
         double run (double x) { const double y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; }
     };
 
@@ -151,7 +170,19 @@ namespace gdy
     {
         float* buf = nullptr; int cap = 0;
         std::int64_t mask = 0, w = 0; double D = 0, s = 0, prev = 0, f = 0, g = 1;
+        // the plugin's loop (proto off): integer delay M, a Thiran allpass (eta) for the rest, and the loop gain
+        // gc = g / |H(f)| that makes up for the averaging filter's loss at the note
+        int M = 1; double eta = 0, apx = 0, apy = 0, hm = 1, gc = 1, f0 = 0;
     };
+
+    // Phase delays (in samples) at w (radians per sample): the lute's averaging filter (1 - s) + s z^-1, and a
+    // first-order allpass (eta + z^-1) / (1 + eta z^-1).
+    inline double avgDelay (double s, double w) { return std::atan2 (s * std::sin (w), (1.0 - s) + s * std::cos (w)) / w; }
+    inline double apDelay (double eta, double w)
+    {
+        const double num = std::atan2 (-std::sin (w), eta + std::cos (w)), den = std::atan2 (-eta * std::sin (w), 1.0 + eta * std::cos (w));
+        return -(num - den) / w;
+    }
 
     struct Voice
     {
@@ -159,6 +190,9 @@ namespace gdy
         Type type = tLute; double sr = 48000, vel = 1; std::int64_t t = 0; bool gate = true, done = false;
         double gl = 1, gr = 0, pk = 0; int id = 0, kind = 0, pad = -1; const double* m = nullptr;
         bool hasEnv = false; Env env;
+        // the plugin (proto off): a fade-out when the voice is stolen or cut (kill), the pitch bend (a ratio),
+        // a DC blocker (reeds)
+        bool proto = false, killing = false; double fg = 1, fstep = 0, bend = 1, dcx = 0, dcy = 0, dcR = 0;
         // Lute
         double ring = 0; Str str[2]; Biq b1, b2, b3;
         // the hurdy-gurdy (the prototype's Gurdy), Reed, Flute, Horn, Choir (shared names as in the prototype)
@@ -168,7 +202,7 @@ namespace gdy
         double vph = 0, ce = 1, cd = 0, sc = 0, scc = 0;
         double cph[4] = {}, vp[3] = {}, vr[3] = { 4.6, 5.1, 5.5 }, tl = 0; Formants fm;
         // Bell
-        struct Partial { double re, im, c, s, a, d; };
+        struct Partial { double re, im, c, s, a, d, w; };
         Partial part[10]; int np = 0; double click = 0, pn = 0;
         // Drum
         struct DMode { double w, a0, a, d, ph; };
@@ -182,20 +216,28 @@ namespace gdy
         {
             sr = rate; vel = velocity; t = 0; gate = true; done = false; pk = 0; hasEnv = false; id = 0; kind = 0; pad = -1;
             gl = std::cos ((pan + 1.0) * PI / 4.0); gr = std::sin ((pan + 1.0) * PI / 4.0);
+            killing = false; fg = 1; fstep = 0; bend = 1; dcx = dcy = 0; dcR = std::exp (-TAU * 10.0 / sr);
         }
         // L, R are the engine's float block buffers (Float32Array in the prototype)
         void out (float* L, float* R, int i, double y)
         {
+            if (killing) { y *= fg; fg -= fstep; if (fg <= 0.0) { fg = 0.0; done = true; } }
             L[i] = (float) ((double) L[i] + y * gl); R[i] = (float) ((double) R[i] + y * gr);
             const double a = y < 0 ? -y : y; pk = a > pk ? a : pk * 0.9997;
+        }
+        // stop the voice with a short fade (the prototype cut it dead)
+        void kill (double seconds)
+        {
+            if (! killing) { killing = true; fg = 1.0; }
+            fstep = 1.0 / std::max (1.0, seconds * sr); gate = false; id = 0;
         }
         bool quiet() const { return (double) t > sr * 0.05 && pk < 1e-4; }
 
         //------------------------------------------------------------------
         // 0 Lute: double-course Karplus-Strong with pluck position and body resonances
-        void mk (Str& st, double fr, double lvl, Rng& rng, float* raw)
+        void mk (Str& st, double fr, double lvl, Rng& rng, float* raw, double room = 1.0)
         {
-            const double N = sr / fr; std::int64_t size = 4; while ((double) size < N + 4) size <<= 1;
+            const double N = sr / fr; std::int64_t size = 4; while ((double) size < N * room + 4) size <<= 1;   // (room: pitch bend down)
             size = std::min<std::int64_t> (size, st.cap);   // (the slot's buffer is made for 8 Hz, below MIDI note 0)
             std::fill (st.buf, st.buf + size, 0.0f);
             const int n = (int) std::ceil (N); const double s = 0.5 - m[0] * 0.4;
@@ -205,18 +247,71 @@ namespace gdy
             for (int i = 0; i < n; ++i) st.buf[i] = (float) (((double) raw[i] - (i >= pos ? (double) raw[i - pos] : 0.0)) * lv);
             st.mask = size - 1; st.w = n; st.D = N - s; st.s = s; st.prev = 0; st.f = fr; st.g = 1;
         }
-        void luteSetG() { for (auto& st : str) { const double T = gate ? ring * std::pow (220.0 / st.f, 0.35) : 0.15; st.g = std::pow (10.0, -3.0 / (T * st.f)); } }
+        void luteSetG()
+        {
+            for (auto& st : str)
+            {
+                const double T = gate ? ring * std::pow (220.0 / st.f, 0.35) : 0.15; st.g = std::pow (10.0, -3.0 / (T * st.f));
+                st.gc = std::min (0.99995, st.g / st.hm);   // (the plugin's loop only)
+            }
+        }
+        // The plugin's string loop (proto off) for a course at st.f: the loop delay is exactly sr / f at the note (M whole
+        // samples, a Thiran allpass, the averaging filter), and the loop gain makes up for the averaging filter's loss at
+        // the note, so the note decays in its design time (ring * (220 / f)^0.35 seconds to -60 dB) at every pitch and
+        // rate. Where that loss is more than the decay allows (the top notes), the filter is opened just enough to keep the
+        // loop gain under 1 at every frequency.
+        void luteLoop (Str& st)
+        {
+            const double fr = st.f, N = sr / fr, w = std::min (TAU * fr / sr, PI * 0.95);
+            const double T = ring * std::pow (220.0 / fr, 0.35), g = std::pow (10.0, -3.0 / (T * fr));
+            double s = 0.5 - m[0] * 0.4;
+            const double need = std::min (1.0, g / 0.99995), omc = 1.0 - std::cos (w);
+            if (omc > 1.0e-12)
+            {
+                const double Q = (1.0 - need * need) / (2.0 * omc);
+                if (Q < 0.25) s = std::min (s, 0.5 * (1.0 - std::sqrt (1.0 - 4.0 * Q)));
+            }
+            st.s = s;
+            st.hm = std::sqrt ((1.0 - s) * (1.0 - s) + s * s + 2.0 * s * (1.0 - s) * std::cos (w));
+            const double want = N - avgDelay (s, w);
+            int M = (int) std::floor (want - 0.5); M = std::max (1, std::min (M, (int) st.mask - 2));
+            const double target = want - (double) M;
+            double d = std::max (0.05, target), eta = (1.0 - d) / (1.0 + d);
+            for (int it = 0; it < 4; ++it) { d += target - apDelay (eta, w); d = std::max (0.05, d); eta = std::clamp ((1.0 - d) / (1.0 + d), -0.95, 0.95); }
+            st.M = M; st.eta = eta;
+        }
         void initLute (double rate, double fr, double velocity, const double* mac, Rng& rng, float* raw)
         {
             const double pan = (rng.next() - .5) * .5; base (rate, velocity, pan); type = tLute; m = mac;
             ring = 0.5 + m[3] * 6.0;
-            mk (str[0], fr, 0, rng, raw); mk (str[1], fr * (1.0 + m[2] * 0.007), 0.7, rng, raw);
+            const double room = proto ? 1.0 : 4.0;   // the plugin: room for two octaves of bend down
+            mk (str[0], fr, 0, rng, raw, room); mk (str[1], fr * (1.0 + m[2] * 0.007), 0.7, rng, raw, room);
+            for (auto& st : str) { st.f0 = st.f; st.apx = st.apy = 0; st.hm = 1; }
+            if (! proto) for (auto& st : str) luteLoop (st);
             luteSetG();
             b1.clear(); b2.clear(); b3.clear(); b1.bp (sr, 116, 3); b2.bp (sr, 247, 3); b3.bp (sr, 530, 2.5);
         }
         void renderLute (float* L, float* R, int n)
         {
             const double body = m[1], g = vel * 0.75;
+            if (! proto)
+            {
+                for (int i = 0; i < n; ++i)
+                {
+                    double y = 0;
+                    for (int k = 0; k < 2; ++k)
+                    {
+                        Str& st = str[k];
+                        const double x = st.buf[(st.w - st.M) & st.mask];
+                        const double v = st.eta * x + st.apx - st.eta * st.apy; st.apx = x; st.apy = v;
+                        st.buf[st.w & st.mask] = (float) (((1.0 - st.s) * v + st.s * st.prev) * st.gc); st.prev = v; st.w++; y += v;
+                    }
+                    y = y + body * (b1.run (y) * 2.2 + b2.run (y) * 1.6 + b3.run (y) * 1.1);
+                    out (L, R, i, y * g); t++;
+                }
+                if (quiet()) done = true;
+                return;
+            }
             for (int i = 0; i < n; ++i)
             {
                 double y = 0;
@@ -245,7 +340,7 @@ namespace gdy
         }
         void renderHurdy (float* L, float* R, int n, Rng& rng)
         {
-            const double dt = f / sr, g = vel * 0.3;
+            const double dt = f * bend / sr, g = vel * 0.3;
             for (int i = 0; i < n; ++i)
             {
                 const double ev = env.next();
@@ -284,7 +379,7 @@ namespace gdy
             {
                 const double ev = env.next();
                 if (grace > 0) { if (--grace == 0) cf = tf; } else cf += (tf - cf) * 0.004;
-                double fr = cf;
+                double fr = cf * bend;
                 if (pipe) { dr += 0.0004 * ((rng.next() * 2.0 - 1.0) - dr); fr *= 1 + dr * m[3] * 0.6; }
                 else fr *= 1 + std::sin (TAU * 5.3 * (double) t / sr) * 0.002 * std::min (1.0, (double) t / sr);
                 const double dt = fr / sr;
@@ -293,7 +388,9 @@ namespace gdy
                 double x = (ph < pw ? 1 : -1) + blep (ph, dt) - blep (p2, dt);
                 if (! pipe && m[3] > 0.01) { sub += dt / 2; if (sub >= 1) sub -= 1; x += (sub < 0.5 ? 1 : -1) * m[3] * 0.35; }
                 if (! pipe) x += br.run (rng.next() * 2.0 - 1.0) * m[2] * 1.2;
-                const double y = lp.run (x) * 0.35 + fa.run (x) * (1 + m[1] * 1.5) + fb.run (x) * 0.8 + fc.run (x) * 0.45;
+                if (! proto) x -= 2.0 * pw - 1.0;   // the plugin: the pulse's mean (its DC) taken off
+                double y = lp.run (x) * 0.35 + fa.run (x) * (1 + m[1] * 1.5) + fb.run (x) * 0.8 + fc.run (x) * 0.45;
+                if (! proto) { const double h = y - dcx + dcR * dcy; dcx = y; dcy = h; y = h; }   // and a 10 Hz DC blocker
                 out (L, R, i, y * ev * g); t++;
             }
             if (env.done()) done = true;
@@ -314,7 +411,7 @@ namespace gdy
             {
                 const double ev = env.next(), ts = (double) t / sr;
                 double vib = 0; if (ts > 0.25) { vph += TAU * 5.2 / sr; vib = std::sin (vph) * m[3] * 0.009 * std::min (1.0, (ts - 0.25) / 0.4); }
-                ph += f * (1 + vib) / sr; if (ph >= 1) ph -= 1;
+                ph += f * bend * (1 + vib) / sr; if (ph >= 1) ph -= 1;
                 const double p = TAU * ph, x = std::sin (p) + m[0] * (0.35 * std::sin (2 * p) + 0.2 * std::sin (3 * p) + 0.08 * std::sin (4 * p));
                 const double nzv = rng.next() * 2.0 - 1.0, brv = bb.run (nzv) * m[1] * 1.6 + nzv * m[1] * 0.025, ch = bc.run (nzv) * ce * m[2] * 3;
                 ce *= cd;
@@ -339,7 +436,7 @@ namespace gdy
                 if ((t & 15) == 0) lp.lp (sr, std::min (16000.0, f * (1.2 + (2 + 11 * m[0]) * ev * ev)), 0.9);
                 sc *= scc;
                 double vib = 0; if (ts > 0.3) { vph += TAU * 5 / sr; vib = std::sin (vph) * m[3] * 0.007 * std::min (1.0, (ts - 0.3) / 0.5); }
-                const double dt = f * (1 - sc) * (1 + vib) / sr;
+                const double dt = f * bend * (1 - sc) * (1 + vib) / sr;
                 ph += dt; if (ph >= 1) ph -= 1;
                 const double x = std::tanh ((2 * ph - 1 - blep (ph, dt)) * 1.8) + (rng.next() * 2.0 - 1.0) * m[2] * 0.25 * ev;
                 out (L, R, i, lp.run (x) * ev * g); t++;
@@ -365,7 +462,7 @@ namespace gdy
                 for (int k = 0; k < 3; ++k)
                 {
                     vp[k] += TAU * vr[k] / sr;
-                    const double dt = f * (1 + (k - 1) * sp + std::sin (vp[k]) * m[3] * 0.012) / sr;
+                    const double dt = f * bend * (1 + (k - 1) * sp + std::sin (vp[k]) * m[3] * 0.012) / sr;
                     double p = cph[k] + dt; if (p >= 1) p -= 1; cph[k] = p;
                     s += 2 * p - 1 - blep (p, dt);
                 }
@@ -386,7 +483,7 @@ namespace gdy
                 const double hz = fr * std::pow (BR[i], 1 + 0.05 * m[2]); if (hz > sr * 0.45) continue;
                 const double a = BA[i] * (i == 0 ? m[1] * 1.6 : 1) * (i >= 4 ? 0.25 + m[0] * 1.2 : 1);
                 const double T = (0.6 + m[3] * 7) * BT[i] * std::pow (440 / fr, 0.4), w = TAU * hz / sr;
-                part[np++] = { 1, 0, std::cos (w), std::sin (w), a, T60 (T, sr) };
+                part[np++] = { 1, 0, std::cos (w), std::sin (w), a, T60 (T, sr), w };
             }
             click = 0.2 + m[0] * 0.5; cd = T60 (0.006, sr); pn = 0;
         }
@@ -443,9 +540,9 @@ namespace gdy
         {
             for (int i = 0; i < n; ++i)
             {
-                const double ev = env.next(), ts = (double) t / sr, bend = 1 - 0.22 * std::min (1.0, ts / 0.4);
+                const double ev = env.next(), ts = (double) t / sr, sag = 1 - 0.22 * std::min (1.0, ts / 0.4);
                 if ((t & 63) == 0) fm.set (0.5 - 0.22 * std::min (1.0, ts / 0.35));
-                double s = 0; for (int k = 0; k < 4; ++k) { const double dt = sf[k] * bend / sr; double p = cph[k] + dt; if (p >= 1) p -= 1; cph[k] = p; s += 2 * p - 1 - blep (p, dt); }
+                double s = 0; for (int k = 0; k < 4; ++k) { const double dt = sf[k] * sag / sr; double p = cph[k] + dt; if (p >= 1) p -= 1; cph[k] = p; s += 2 * p - 1 - blep (p, dt); }
                 tl += 0.4 * (s - tl);
                 out (L, R, i, fm.run (tl + (rng.next() * 2.0 - 1.0) * 0.8) * ev * vel * 1.1); t++;
             }
@@ -478,15 +575,28 @@ namespace gdy
         }
 
         //------------------------------------------------------------------
-        void off()
+        void off (double bellDamp = 0.0)
         {
             switch (type)
             {
                 case tLute:  gate = false; luteSetG(); break;
-                case tBell:  gate = false; break;
+                case tBell:
+                    gate = false;
+                    // the plugin's Bells damping: on note-off every partial dies up to 31 times faster (0: the prototype's ring)
+                    if (! proto && bellDamp > 0.0) for (int k = 0; k < np; ++k) part[k].d = std::pow (part[k].d, 1.0 + 30.0 * bellDamp);
+                    break;
                 case tDrum: case tShout: case tDragon: break;   // one-shots: off() does nothing (gate stays true)
                 default:     gate = false; if (hasEnv) env.off(); break;
             }
+        }
+        // pitch bend (a frequency ratio; melodic voices only). The oscillators read `bend` every sample; the lute's loop
+        // and the bells' partials are retuned here.
+        void setBend (double b)
+        {
+            if (b == bend) return;
+            bend = b;
+            if (type == tLute) { for (auto& st : str) { st.f = st.f0 * b; luteLoop (st); } luteSetG(); }
+            else if (type == tBell) for (int k = 0; k < np; ++k) { const double w = std::min (PI * 0.98, part[k].w * b); part[k].c = std::cos (w); part[k].s = std::sin (w); }
         }
         void render (float* L, float* R, int n, Rng& rng)
         {
@@ -544,12 +654,14 @@ namespace gdy
         std::vector<float> b; size_t i = 0; double s = 0;
         void init (int n) { b.assign ((size_t) std::max (1, n), 0.0f); i = 0; s = 0; }
         double run (double x, double fb, double d) { const double y = b[i]; s = y * (1 - d) + s * d; b[i] = (float) (x + s * fb); if (++i >= b.size()) i = 0; return y; }
+        void zero() { std::fill (b.begin(), b.end(), 0.0f); s = 0; }
     };
     struct AP
     {
         std::vector<float> b; size_t i = 0;
         void init (int n) { b.assign ((size_t) std::max (1, n), 0.0f); i = 0; }
         double run (double x) { const double bb = b[i], y = bb - x; b[i] = (float) (x + bb * 0.5); if (++i >= b.size()) i = 0; return y; }
+        void zero() { std::fill (b.begin(), b.end(), 0.0f); }
     };
 
     // Crypt: the comb and allpass reverb
@@ -570,6 +682,7 @@ namespace gdy
             for (int i = 0; i < 4; ++i) { L = al[i].run (L); R = ar[i].run (R); }
             l = L * 3; r = R * 3;
         }
+        void zero() { for (auto& c : cl) c.zero(); for (auto& c : cr) c.zero(); for (auto& a : al) a.zero(); for (auto& a : ar) a.zero(); l = r = 0; }
     };
 
     // Well: the ping-pong dotted-eighth echo with darkening repeats
@@ -594,6 +707,7 @@ namespace gdy
             const std::int64_t m = n - 1; bl[(size_t) (w & m)] = (float) ((xl + xr) * 0.5 + fr * fb); br[(size_t) (w & m)] = (float) (fl * fb); w++;
             l = yl; r = yr;
         }
+        void zero() { std::fill (bl.begin(), bl.end(), 0.0f); std::fill (br.begin(), br.end(), 0.0f); fl = fr = l = r = 0; }
     };
 
     // Consort: the three-voice ensemble on the melodic parts
@@ -618,7 +732,9 @@ namespace gdy
             }
             w++; l = (t[0] + t[1]) * 0.5; r = (t[1] + t[2]) * 0.5;
         }
+        void zero() { std::fill (b.begin(), b.end(), 0.0f); l = r = 0; }
     };
+
 
     //==========================================================================
     // the engine
@@ -630,9 +746,26 @@ namespace gdy
 
     struct Pattern
     {
-        std::uint8_t drums[kKit][kSteps] {};
-        std::int8_t mel[kSteps] {};   // 0 rest, 1..10 a degree, -1 hold
+        std::uint8_t drums[kKit][kSteps] {};   // 0 off, 1 on, 2 on and accented
+        std::int8_t mel[kSteps] {};            // 0 rest, 1..10 a degree, -1 hold
+        std::uint8_t macc[kSteps] {};          // 1: the melody step is accented
     };
+
+    // The four patterns (A to D), the chain and the pattern playing.
+    struct Bank
+    {
+        Pattern p[kPats];
+        std::int8_t chain[kChain] { 0, 1, 2, 3, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };   // -1: an empty slot
+        bool chainOn = false;
+        int cur = 0;
+        int chainLen() const { int n = 0; for (auto c : chain) n += c >= 0 ? 1 : 0; return n; }
+        int chainAt (int k) const { for (auto c : chain) if (c >= 0 && k-- == 0) return c; return 0; }
+    };
+
+    // An offline render's stems (Engine::stems): the mix, then drums, melody (with the Consort), drone and the effect
+    // returns (Crypt and Well), each through Drive and Volume on its own.
+    enum Stem { stMix, stDrums, stMelody, stDrone, stFx, kStems };
+    struct StemOut { double* L[kStems] {}; double* R[kStems] {}; };
 
     constexpr double kDefaultMacros[kInst][4] = { { .5, .6, .5, .5 }, { .5, .5, .3, .3 }, { .6, .5, .3, .2 }, { .6, .5, .5, .3 },
                                                   { .4, .4, .5, .5 }, { .6, .5, .3, .3 }, { .4, .5, .2, .4 }, { .5, .5, .3, .5 } };
@@ -642,14 +775,21 @@ namespace gdy
     public:
         static constexpr int kSeqId = 1;   // the sequencer's note id ("seq" in the prototype)
 
+        bool proto = false;   // true: the prototype's behaviour exactly (tests/reference_render.cpp only)
         double sr = 48000;
         Rng rng;
         double macros[kInst][4] {};
         int inst = 0, root = 2, mode = 0, oct = 0;
         Params p;
-        Pattern pat;
+        Bank bk;
+        int queued = -1, chainPos = -1;   // a pattern waiting for the next bar; the chain's place
         bool playing = false; int step = -1; double ctr = 0;
         int lastStep = -1;   // the step most recently played (for the window)
+        double bellDamp = 0.0, bendTarget = 1.0;   // Bells damping 0..1; pitch bend as a frequency ratio
+        StemOut* stems = nullptr;                    // offline renders only
+
+        Pattern& pat() { return bk.p[bk.cur]; }
+        const Pattern& pat() const { return bk.p[bk.cur]; }
 
         void prepare (double rate)
         {
@@ -663,24 +803,27 @@ namespace gdy
             rn = (std::int64_t) 1 << (int) std::ceil (std::log2 (sr * 8));
             rl.assign ((size_t) rn, 0.0f); rr.assign ((size_t) rn, 0.0f);
             crypt.init (sr); well.init (sr); cons.init (sr);
+            aGain = 1.0 - std::exp (-1.0 / (0.010 * sr)); aSlow = 1.0 - std::exp (-1.0 / (0.050 * sr)); aEcho = 1.0 - std::exp (-1.0 / (0.120 * sr));
+            xStep = 1.0 / (0.005 * sr); aBend = 1.0 - std::exp (-(double) B / (0.004 * sr));
             reset();
         }
 
         // everything back to the prototype's constructor state (the voices, effects, tape and punch-ins; not the settings)
         void reset()
         {
-            nv = 0; playing = false; step = -1; ctr = 0; lastStep = -1;
-            drone.init (sr); drone.tune (base());
+            nv = 0; playing = false; step = -1; ctr = 0; lastStep = -1; queued = -1; chainPos = -1;
+            drone.init (sr); drone.tune (proto ? base() : 48 + root);   // the plugin: the drone's one rule, 48 + root (see setScale)
             crypt.init (sr); well.init (sr); cons.init (sr);
             std::fill (rl.begin(), rl.end(), 0.0f); std::fill (rr.begin(), rr.end(), 0.0f); rw = 0;
             std::memset (pk, 0, sizeof (pk)); st = -1; stS = 0; stL = 1; stP = 0; ts = 0; tsR = 1; tsOn = false;
             lpC = 20000; hpC = 15; for (auto& f : flp) f.clear(); for (auto& f : fhp) f.clear(); cr[0] = cr[1] = 0; crc = 0;
+            stX = tsX = crX = lpX = hpX = 0; smInit = false; muteState = 0; muteG = 1; bendNow = bendTarget;
         }
 
         void defaults()
         {
             std::memcpy (macros, kDefaultMacros, sizeof (macros));
-            inst = 0; root = 2; mode = 0; oct = 0; p = Params(); pat = Pattern();
+            inst = 0; root = 2; mode = 0; oct = 0; p = Params(); bk = Bank();
         }
 
         Engine() { defaults(); }
@@ -697,10 +840,23 @@ namespace gdy
         void setScale (int r, int m, int o) { root = r; mode = std::clamp (m, 0, kModes - 1); oct = o; drone.tune (48 + root); }
         void setPlaying (bool on)
         {
-            if (on && ! playing) { playing = true; step = -1; ctr = 0; }
+            if (on && ! playing) { playing = true; step = -1; ctr = 0; chainPos = -1; }
             else if (! on) { playing = false; noteOff (kSeqId); lastStep = -1; }
         }
-        void panic() { nv = 0; }
+        // panic: the prototype drops every voice at once; the plugin fades them out over 3 ms
+        void panic()
+        {
+            if (proto) { nv = 0; return; }
+            for (int k = 0; k < nv; ++k) slot[ord[k]].kill (0.003);
+        }
+        // All Sound Off (MIDI CC 120, the plugin only): every voice fades out over 3 ms, the output over 5 ms, and the
+        // effect tails are cleared while it is silent
+        void soundOff()
+        {
+            if (proto) { nv = 0; return; }
+            for (int k = 0; k < nv; ++k) slot[ord[k]].kill (0.003);
+            muteState = 1;
+        }
 
         void noteOn (int id, int midi, double vel, int in = -1)
         {
@@ -713,6 +869,7 @@ namespace gdy
                     if (v.type == tReed && v.pipe && v.gate) { v.legato (f, mtof (midi + 2)); v.id = id; return; }
                 }
             const int s = freeSlot(); Voice& v = slot[s];
+            v.proto = proto;
             switch (in)
             {
                 case 0: v.initLute (sr, f, vel, m, rng, raw.data()); break;
@@ -725,20 +882,26 @@ namespace gdy
                 default: v.initBell (sr, f, vel, m, rng); break;
             }
             v.id = id; v.kind = 0; add (s);
+            if (! proto) v.setBend (bendNow);
         }
         void noteOff (int id)
         {
             if (id == 0) return;
-            for (int k = 0; k < nv; ++k) { Voice& v = slot[ord[k]]; if (v.id == id && v.gate) { v.off(); v.id = 0; } }
+            for (int k = 0; k < nv; ++k) { Voice& v = slot[ord[k]]; if (v.id == id && v.gate) { v.off (bellDamp); v.id = 0; } }
         }
-        void releaseAll() { for (int k = 0; k < nv; ++k) { Voice& v = slot[ord[k]]; if (v.gate && v.kind == 0) { v.off(); v.id = 0; } } }
+        void releaseAll() { for (int k = 0; k < nv; ++k) { Voice& v = slot[ord[k]]; if (v.gate && v.kind == 0) { v.off (bellDamp); v.id = 0; } } }
 
         void drum (int pad, double vel)
         {
             if (pad < 0 || pad >= kKit) return;
             const KitSpec& s = KIT[pad]; const double tune = std::pow (2.0, (p.kpitch - 0.5) * 14 / 12), dec = 0.4 + p.kdec * 1.2;
-            for (int k = 0; k < nv; ++k) { Voice& v = slot[ord[k]]; if (v.pad == pad && (double) v.t > sr * 0.03 && (pad == 10 || pad == 11)) v.done = true; }
+            for (int k = 0; k < nv; ++k)
+            {
+                Voice& v = slot[ord[k]];
+                if (v.pad == pad && (double) v.t > sr * 0.03 && (pad == 10 || pad == 11) && ! v.killing) { if (proto) v.done = true; else v.kill (0.003); }
+            }
             const int sl = freeSlot(); Voice& v = slot[sl];
+            v.proto = proto;
             if (s.special == 1) v.initShout (sr, vel, tune, rng);
             else if (s.special == 2) v.initDragon (sr, vel, tune);
             else v.initDrum (sr, s, vel, tune, dec);
@@ -754,20 +917,39 @@ namespace gdy
                 if (on) { const double mul[3] = { 2, 1, 0.5 }; stL = (std::int64_t) std::max (64.0, jsRound (stepLen() * mul[i])); stS = (rw - stL + rn) % rn; stP = 0; st = i; }
                 else if (st == i) st = -1;
             }
-            if (i == 5) { if (on) { tsOn = true; ts = (double) rw; tsR = 1; } else tsOn = false; }
+            // tape stop: the prototype starts at the slot about to be written (audio from 8 s ago); the plugin at the newest sample
+            if (i == 5) { if (on) { tsOn = true; ts = proto ? (double) rw : (double) rw - 1.0; tsR = 1; } else tsOn = false; }
+            if (i == 7 && on && ! proto) crc = 5;   // the crush holds a fresh sample at once
         }
         bool punchOn (int i) const { return i >= 0 && i < kPunch && pk[i] != 0; }
 
-        void doStep (int s)
+        // A step of the pattern. At the bar (step 0) the plugin switches to a waiting pattern, or follows the chain:
+        // `bar` is the host's bar number when the host clock gives it (the chain then follows the song position), -1
+        // in free run (the chain moves on one pattern a bar).
+        void doStep (int s, long long bar = -1)
         {
-            for (int pd = 0; pd < kKit; ++pd) if (pat.drums[pd][s]) drum (pd, s % 4 == 0 ? 0.95 : 0.8);
-            const int v = pat.mel[s];
-            if (v != -1) { if (! (v > 0 && inst == 3)) noteOff (kSeqId); if (v > 0) noteOn (kSeqId, deg2midi (v), 0.85); }
+            if (! proto && s == 0)
+            {
+                if (queued >= 0) { bk.cur = queued; queued = -1; }
+                else if (bk.chainOn)
+                {
+                    const int len = bk.chainLen();
+                    if (len > 0)
+                    {
+                        chainPos = bar >= 0 ? (int) (((bar % len) + len) % len) : (chainPos + 1) % len;
+                        bk.cur = bk.chainAt (chainPos);
+                    }
+                }
+            }
+            const Pattern& pt = bk.p[bk.cur];
+            for (int pd = 0; pd < kKit; ++pd) if (pt.drums[pd][s]) drum (pd, (s % 4 == 0 ? 0.95 : 0.8) * (pt.drums[pd][s] == 2 ? kAccent : 1.0));
+            const int v = pt.mel[s];
+            if (v != -1) { if (! (v > 0 && inst == 3)) noteOff (kSeqId); if (v > 0) noteOn (kSeqId, deg2midi (v), 0.85 * (pt.macc[s] ? kAccent : 1.0)); }
             lastStep = s;
         }
 
         // Steps from outside (the host's clock): the plugin fires them itself and leaves `playing` off.
-        void externalStep (int s) { doStep (((s % kSteps) + kSteps) % kSteps); }
+        void externalStep (int s, long long bar = -1) { doStep (((s % kSteps) + kSteps) % kSteps, bar); }
 
         // Render n (<= B) samples at L + off, R + off.
         void block (double* L, double* R, int off, int n)
@@ -777,6 +959,78 @@ namespace gdy
                 ctr -= n;
                 while (ctr <= 0) { step = (step + 1) % 16; doStep (step); const double sw = p.swing * 0.6; ctr += stepLen() * (step % 2 == 0 ? 1 + sw : 1 - sw); }
             }
+            if (proto) blockProto (L, R, off, n); else blockPlugin (L, R, off, n);
+        }
+
+        // voices that sound (the plugin does not count voices fading out after a steal)
+        int voiceCount() const
+        {
+            if (proto) return nv;
+            int c = 0; for (int k = 0; k < nv; ++k) c += slot[ord[k]].killing ? 0 : 1;
+            return c;
+        }
+        double tapeStopRate() const { return tsOn ? tsR : 1.0; }
+        double bendNowRatio() const { return bendNow; }
+        double droneTune (int k) const { return drone.tf[std::clamp (k, 0, 2)]; }   // a drone string's target frequency (tests)
+
+    private:
+        Voice slot[kSlots];
+        int ord[kSlots] {}; int nv = 0;   // the playing voices, in the prototype's array order
+        std::int64_t strCap = 4; std::vector<float> strMem, raw;
+        float mL[B] {}, mR[B] {}, dL[B] {}, dR[B] {}, nL[B] {}, nR[B] {};
+        Drone drone; Crypt crypt; Well well; Consort cons;
+        std::int64_t rn = 1; std::vector<float> rl, rr; std::int64_t rw = 0;
+        std::uint8_t pk[kPunch] {}; int st = -1; std::int64_t stS = 0, stL = 1, stP = 0; double ts = 0, tsR = 1; bool tsOn = false;
+        double lpC = 20000, hpC = 15; Biq flp[2], fhp[2]; double cr[2] {}; int crc = 0;
+        // the plugin: smoothed gains and mixes, the echo time, crossfades of the punch-ins, the All Sound Off ramp, the bend
+        struct Smooth { double vol = 0.8, rv = 0.3, ec = 0.15, cons = 0.25, klvl = 0.8, wfb = 0.35, cfb = 0.86, damp = 0.32, drive = 0.15, D = 1; } sm;
+        bool smInit = false;
+        double aGain = 0.002, aSlow = 0.0004, aEcho = 0.0002, xStep = 0.004, aBend = 0.15;
+        double stX = 0, tsX = 0, crX = 0, lpX = 0, hpX = 0;
+        int muteState = 0; double muteG = 1;
+        double bendNow = 1.0;
+
+        int freeSlot()
+        {
+            bool used[kSlots] {};
+            for (int k = 0; k < nv; ++k) used[ord[k]] = true;
+            for (int s = 0; s < kSlots; ++s) if (! used[s]) return s;
+            // every slot taken (only while many stolen voices fade at once): drop the fade nearest its end
+            int best = 0; double g = 2.0;
+            for (int k = 0; k < nv; ++k) { const Voice& x = slot[ord[k]]; if (x.killing && x.fg < g) { g = x.fg; best = k; } }
+            const int s = ord[best];
+            for (int k = best; k < nv - 1; ++k) ord[k] = ord[k + 1];
+            --nv;
+            return s;
+        }
+        // voices.push, then if over 32, drop the first released or percussion voice (else the oldest). The plugin fades
+        // that voice out over 3 ms instead of dropping it.
+        void add (int s)
+        {
+            ord[nv++] = s;
+            if (proto)
+            {
+                if (nv > kVoices)
+                {
+                    int idx = -1;
+                    for (int k = 0; k < nv; ++k) { const Voice& x = slot[ord[k]]; if (! x.gate || x.kind == 1) { idx = k; break; } }
+                    if (idx < 0) idx = 0;
+                    for (int k = idx; k < nv - 1; ++k) ord[k] = ord[k + 1];
+                    --nv;
+                }
+                return;
+            }
+            int live = 0; for (int k = 0; k < nv; ++k) live += slot[ord[k]].killing ? 0 : 1;
+            if (live <= kVoices) return;
+            int idx = -1;
+            for (int k = 0; k < nv && idx < 0; ++k) { const Voice& x = slot[ord[k]]; if (! x.killing && (! x.gate || x.kind == 1)) idx = k; }
+            for (int k = 0; k < nv && idx < 0; ++k) if (! slot[ord[k]].killing) idx = k;
+            if (idx >= 0) slot[ord[idx]].kill (0.003);
+        }
+
+        // the prototype's block, unchanged (proto)
+        void blockProto (double* L, double* R, int off, int n)
+        {
             std::memset (mL, 0, sizeof (mL)); std::memset (mR, 0, sizeof (mR)); std::memset (dL, 0, sizeof (dL)); std::memset (dR, 0, sizeof (dR));
             for (int k = 0; k < nv; ++k) { Voice& v = slot[ord[k]]; if (v.kind) v.render (dL, dR, n, rng); else v.render (mL, mR, n, rng); }
             { int w = 0; for (int k = 0; k < nv; ++k) if (! slot[ord[k]].done) ord[w++] = ord[k]; nv = w; }
@@ -818,38 +1072,124 @@ namespace gdy
             }
         }
 
-        int voiceCount() const { return nv; }
-        double tapeStopRate() const { return tsOn ? tsR : 1.0; }
-
-    private:
-        Voice slot[kSlots];
-        int ord[kSlots] {}; int nv = 0;   // the playing voices, in the prototype's array order
-        std::int64_t strCap = 4; std::vector<float> strMem, raw;
-        float mL[B] {}, mR[B] {}, dL[B] {}, dR[B] {};
-        Drone drone; Crypt crypt; Well well; Consort cons;
-        std::int64_t rn = 1; std::vector<float> rl, rr; std::int64_t rw = 0;
-        std::uint8_t pk[kPunch] {}; int st = -1; std::int64_t stS = 0, stL = 1, stP = 0; double ts = 0, tsR = 1; bool tsOn = false;
-        double lpC = 20000, hpC = 15; Biq flp[2], fhp[2]; double cr[2] {}; int crc = 0;
-
-        int freeSlot() const
+        // Hearth drive, the plugin's: level matched (a signal at 0.35 comes out at 0.35; louder is squashed, quieter
+        // lifted), crossfaded in from dry over the first 5 % so it has no step at the bottom of its range.
+        static double driveOf (double x, double amt, double k, double kn)
         {
-            bool used[kSlots] {};
-            for (int k = 0; k < nv; ++k) used[ord[k]] = true;
-            for (int s = 0; s < kSlots; ++s) if (! used[s]) return s;
-            return 0;   // (cannot happen: at most 32 voices play when one is added)
+            if (amt < 1.0e-6) return x;
+            const double wet = 0.35 * std::tanh (k * x) / kn, mw = std::min (1.0, amt / 0.05);
+            return x + (wet - x) * mw;
         }
-        // voices.push, then if over 32, drop the first released or percussion voice (else the oldest)
-        void add (int s)
+
+        // the plugin's block (proto off)
+        void blockPlugin (double* L, double* R, int off, int n)
         {
-            ord[nv++] = s;
-            if (nv > 32)
+            std::memset (mL, 0, sizeof (mL)); std::memset (mR, 0, sizeof (mR)); std::memset (dL, 0, sizeof (dL)); std::memset (dR, 0, sizeof (dR));
+            std::memset (nL, 0, sizeof (nL)); std::memset (nR, 0, sizeof (nR));
+            // the pitch bend glides (about 4 ms) and reaches the melodic voices once a block
+            bendNow += (bendTarget - bendNow) * aBend; if (std::abs (bendTarget - bendNow) < 1.0e-9) bendNow = bendTarget;
+            for (int k = 0; k < nv; ++k)
             {
-                int idx = -1;
-                for (int k = 0; k < nv; ++k) { const Voice& x = slot[ord[k]]; if (! x.gate || x.kind == 1) { idx = k; break; } }
-                if (idx < 0) idx = 0;
-                for (int k = idx; k < nv - 1; ++k) ord[k] = ord[k + 1];
-                --nv;
+                Voice& v = slot[ord[k]];
+                if (v.kind) v.render (dL, dR, n, rng);
+                else { v.setBend (bendNow); v.render (mL, mR, n, rng); }
             }
+            { int w = 0; for (int k = 0; k < nv; ++k) if (! slot[ord[k]].done) ord[w++] = ord[k]; nv = w; }
+            drone.render (nL, nR, n, p.drone > 0, p.dlvl, rng);
+            // punch-in filter targets (as the prototype); the filters crossfade in and out below
+            lpC = pk[3] ? std::max (260.0, lpC * std::pow (0.996, n)) : lpX > 0.0 ? lpC : std::min (20000.0, lpC * std::pow (1.02, n));
+            hpC = pk[4] ? std::min (2600.0, hpC * std::pow (1.004, n)) : hpX > 0.0 ? hpC : std::max (15.0, hpC * std::pow (0.97, n));   // (held while they fade out)
+            const bool lpOn = lpC < 19000, hpOn = hpC > 20;
+            if (lpOn) for (auto& f : flp) f.lp (sr, lpC, 1.4);
+            if (hpOn) for (auto& f : fhp) f.hp (sr, hpC, 1.2);
+            const bool cath = pk[6] != 0;
+            const double tFb = cath ? 0.985 : 0.7 + p.size * 0.27, tDamp = cath ? 0.1 : 0.2 + (1 - p.size) * 0.3, tRv = cath ? 1 : p.rv;
+            const double tD = stepLen() * 3;
+            if (! smInit)
+            {
+                sm.vol = p.vol; sm.rv = tRv; sm.ec = p.ec; sm.cons = p.cons; sm.klvl = p.klvl; sm.wfb = p.fb; sm.cfb = tFb; sm.damp = tDamp; sm.drive = p.drive; sm.D = tD;
+                smInit = true;
+            }
+            const std::int64_t m = rn - 1;
+            const bool stOn = st >= 0;
+            for (int i = 0; i < n; ++i)
+            {
+                sm.vol += (p.vol - sm.vol) * aGain; sm.rv += (tRv - sm.rv) * aGain; sm.ec += (p.ec - sm.ec) * aGain; sm.cons += (p.cons - sm.cons) * aGain;
+                sm.klvl += (p.klvl - sm.klvl) * aGain; sm.drive += (p.drive - sm.drive) * aGain;
+                sm.wfb += (p.fb - sm.wfb) * aSlow; sm.cfb += (tFb - sm.cfb) * aSlow; sm.damp += (tDamp - sm.damp) * aSlow;
+                sm.D += (tD - sm.D) * aEcho;
+                const double k = 1.0 + sm.drive * 6.0, kn = std::tanh (k * 0.35);
+
+                const double nl = nL[i], nr = nR[i];
+                const double al = (double) mL[i] + nl, ar = (double) mR[i] + nr;
+                cons.run ((al + ar) * 0.5);
+                const double ml = al + cons.l * sm.cons * 1.4, mr = ar + cons.r * sm.cons * 1.4;
+                const double dl = dL[i] * sm.klvl, dr = dR[i] * sm.klvl;
+                crypt.run (ml + dl * 0.5, mr + dr * 0.5, sm.cfb, sm.damp);
+                well.run (ml + dl * 0.3, mr + dr * 0.3, sm.D, sm.wfb);
+                const double fxl = crypt.l * sm.rv + well.l * sm.ec * 1.3, fxr = crypt.r * sm.rv + well.r * sm.ec * 1.3;
+                double l = driveOf (ml + dl + fxl, sm.drive, k, kn), r = driveOf (mr + dr + fxr, sm.drive, k, kn);
+                // capture ring for stutter and tape stop
+                const std::int64_t w = rw & m; rl[(size_t) w] = (float) l; rr[(size_t) w] = (float) r; rw = (rw + 1) & m;
+                // tape stop, then the repeats over it (a repeat wins, as in the prototype); each crossfades in and out over 5 ms
+                if (tsOn || tsX > 0.0)
+                {
+                    tsX = tsOn ? std::min (1.0, tsX + xStep) : std::max (0.0, tsX - xStep);
+                    tsR = std::max (0.0, tsR - 1 / (sr * 1.1)); ts += tsR;
+                    const double q = ts; const std::int64_t kk = (std::int64_t) std::floor (q); const double f = q - (double) kk; const std::int64_t a = kk & m, b = (kk + 1) & m; const double g = std::sqrt (tsR);
+                    const double tl = ((double) rl[(size_t) a] + ((double) rl[(size_t) b] - (double) rl[(size_t) a]) * f) * g, tr = ((double) rr[(size_t) a] + ((double) rr[(size_t) b] - (double) rr[(size_t) a]) * f) * g;
+                    l += (tl - l) * tsX; r += (tr - r) * tsX;
+                }
+                if (stOn || stX > 0.0)
+                {
+                    stX = stOn ? std::min (1.0, stX + xStep) : std::max (0.0, stX - xStep);
+                    const std::int64_t jj = (stS + stP) & m; const double e = std::min (1.0, (double) std::min (stP, stL - stP) / 48);
+                    const double sl = rl[(size_t) jj] * e, sr2 = rr[(size_t) jj] * e; stP = (stP + 1) % stL;
+                    l += (sl - l) * stX; r += (sr2 - r) * stX;
+                }
+                // Sink and Rise: in over 5 ms as the sweep starts; on release, out over 5 ms while the filter is still
+                // closed (its fast reopening sweep jumped the coefficients every block: a 3.5x click)
+                if (pk[3] || lpX > 0.0)
+                {
+                    lpX = pk[3] ? std::min (1.0, lpX + xStep) : std::max (0.0, lpX - xStep);
+                    const double fl = flp[0].run (l), fr = flp[1].run (r); l += (fl - l) * lpX; r += (fr - r) * lpX;
+                    if (lpX <= 0.0) { flp[0].zero(); flp[1].zero(); }   // bypassed: no stale state for the next time
+                }
+                if (pk[4] || hpX > 0.0)
+                {
+                    hpX = pk[4] ? std::min (1.0, hpX + xStep) : std::max (0.0, hpX - xStep);
+                    const double fl = fhp[0].run (l), fr = fhp[1].run (r); l += (fl - l) * hpX; r += (fr - r) * hpX;
+                    if (hpX <= 0.0) { fhp[0].zero(); fhp[1].zero(); }
+                }
+                if (pk[7] || crX > 0.0)
+                {
+                    crX = pk[7] ? std::min (1.0, crX + xStep) : std::max (0.0, crX - xStep);
+                    if (++crc >= 6) { crc = 0; cr[0] = jsRound (l * 16) / 16; cr[1] = jsRound (r * 16) / 16; }
+                    l += (cr[0] - l) * crX; r += (cr[1] - r) * crX;
+                }
+                // All Sound Off: down over 5 ms, the tails cleared at silence, then up again
+                if (muteState == 1) { muteG -= 1.0 / (0.005 * sr); if (muteG <= 0.0) { muteG = 0.0; muteState = 2; clearTails(); } }
+                else if (muteState == 2) { muteG += 1.0 / (0.005 * sr); if (muteG >= 1.0) { muteG = 1.0; muteState = 0; } }
+                L[off + i] = std::tanh (l * sm.vol) * muteG; R[off + i] = std::tanh (r * sm.vol) * muteG;
+                if (stems != nullptr)
+                {
+                    const double sx[kStems][2] = { { 0, 0 }, { dl, dr }, { ml - nl, mr - nr }, { nl, nr }, { fxl, fxr } };
+                    stems->L[stMix][off + i] = L[off + i]; stems->R[stMix][off + i] = R[off + i];
+                    for (int c = 1; c < kStems; ++c)
+                    {
+                        stems->L[c][off + i] = std::tanh (driveOf (sx[c][0], sm.drive, k, kn) * sm.vol);
+                        stems->R[c][off + i] = std::tanh (driveOf (sx[c][1], sm.drive, k, kn) * sm.vol);
+                    }
+                }
+            }
+        }
+
+        void clearTails()
+        {
+            crypt.zero(); well.zero(); cons.zero();
+            for (auto& f : flp) f.zero();
+            for (auto& f : fhp) f.zero();
+            std::memset (pk, 0, sizeof (pk)); st = -1; tsOn = false; stX = tsX = crX = 0;
         }
     };
 }

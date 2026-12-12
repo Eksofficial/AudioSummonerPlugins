@@ -9,5 +9,6 @@ summoner_add_instrument(Gurdy Grdy "Instrument|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/GurdyEditor.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/GurdyDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/GurdyEngine.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/GurdyExport.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/GurdyParams.h
 )

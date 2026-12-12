@@ -2,8 +2,12 @@
 // clock are made up here. Checks: no NaN or runaway level, every instrument, pad and punch-in sounds, the same
 // seed repeats exactly, host-locked steps land on the sixteenths (swing too), presets and the saved pattern come
 // back, Lock Randomness (dsp = pristine) keeps the pattern, and CPU at 44.1, 48, 96 and 192 kHz.
+// 0.2.0 adds a check for each fix of the 2026-12-12 audit (B1 to B11; "proto" runs the prototype's behaviour for a
+// before figure where it helps) and for each new feature (damping, bend, wheel, pedal, record, patterns and chain,
+// accents, the save format, the MIDI file, the stems).
 // g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/instruments/Gurdy/Source plugins/instruments/Gurdy/tests/gurdy_test.cpp
-#include "GurdyDsp.h"
+#include "GurdyExport.h"
+#include <numeric>
 #include <chrono>
 #include <cstdio>
 #include <memory>
@@ -27,7 +31,9 @@ struct Rig
     std::vector<float> v = defaults();
     double sr; double bpm = 120, ppq = 0; bool playing = false;
     double peak = 0; long nonFinite = 0;
-    explicit Rig (double rate, unsigned seed = 7) : sr (rate) { d->prepare (sr); d->regenerate (seed); d->setParams (v.data()); }
+    std::vector<float> L;   // the left channel of everything played
+    explicit Rig (double rate, unsigned seed = 7, bool proto = false) : sr (rate) { d->engine().proto = proto; d->prepare (sr); d->regenerate (seed); d->setParams (v.data()); }
+    long t() const { return (long) L.size(); }
     // one host block of n samples; returns the block's peak
     double run (int n, std::vector<float>* rec = nullptr)
     {
@@ -39,6 +45,7 @@ struct Rig
             d->process (0, 0, o);
             for (int c = 0; c < 8; ++c) if (! std::isfinite (o[c])) ++nonFinite;
             pk = std::max ({ pk, std::abs (o[0]), std::abs (o[1]) });
+            L.push_back ((float) o[0]);
             for (int c = 2; c < 8; ++c) if (o[c] != 0.0) ++nonFinite;   // L/R only
             if (rec) { rec->push_back ((float) o[0]); rec->push_back ((float) o[1]); }
         }
@@ -46,8 +53,34 @@ struct Rig
         peak = std::max (peak, pk);
         return pk;
     }
-    double seconds (double s, std::vector<float>* rec = nullptr) { double pk = 0; const long n = (long) (s * sr); for (long i = 0; i < n; i += 512) pk = std::max (pk, run ((int) std::min<long> (512, n - i), rec)); return pk; }
+    double seconds (double s, std::vector<float>* rec = nullptr, int bs = 512) { double pk = 0; const long n = (long) (s * sr); for (long i = 0; i < n; i += bs) pk = std::max (pk, run ((int) std::min<long> (bs, n - i), rec)); return pk; }
+    void midi (int type, int ch, int a, int b = 100) { d->midiEvent (type, ch, a, b); }
 };
+
+static double rmsOf (const std::vector<float>& x, long a, long b) { double s = 0; long n = 0; for (long i = std::max (0L, a); i < b && i < (long) x.size(); ++i) { s += (double) x[(size_t) i] * x[(size_t) i]; ++n; } return n ? std::sqrt (s / (double) n) : 0.0; }
+static double meanOf (const std::vector<float>& x, long a, long b) { double s = 0; long n = 0; for (long i = std::max (0L, a); i < b && i < (long) x.size(); ++i) { s += x[(size_t) i]; ++n; } return n ? s / (double) n : 0.0; }
+static double peakOf (const std::vector<float>& x, long a, long b) { double m = 0; for (long i = std::max (0L, a); i < b && i < (long) x.size(); ++i) m = std::max (m, (double) std::abs (x[(size_t) i])); return m; }
+static double maxStep (const std::vector<float>& x, long a, long b) { double m = 0; for (long i = std::max (1L, a); i < std::min ((long) x.size(), b); ++i) m = std::max (m, std::abs ((double) x[(size_t) i] - x[(size_t) i - 1])); return m; }
+static double maxD2 (const std::vector<float>& x, long a, long b) { double m = 0; for (long i = std::max (2L, a); i < std::min ((long) x.size(), b); ++i) m = std::max (m, std::abs ((double) x[(size_t) i] - 2.0 * x[(size_t) i - 1] + x[(size_t) i - 2])); return m; }
+static double goertzel (const std::vector<float>& x, long a, long n, double sr, double f)
+{
+    const double w = 2 * PI * f / sr; double re = 0, im = 0;
+    for (long i = 0; i < n; ++i) { const double win = 0.5 - 0.5 * std::cos (2 * PI * (double) i / (double) (n - 1)); re += x[(size_t) (a + i)] * win * std::cos (w * (double) i); im += x[(size_t) (a + i)] * win * std::sin (w * (double) i); }
+    return std::sqrt (re * re + im * im);
+}
+// the fundamental near `expect` (autocorrelation with a parabolic peak)
+static double f0Of (const std::vector<float>& x, long a, long n, double sr, double expect)
+{
+    std::vector<double> y (x.begin() + a, x.begin() + a + n); const double mu = std::accumulate (y.begin(), y.end(), 0.0) / (double) n; for (auto& v : y) v -= mu;
+    const int lo = std::max (2, (int) std::floor (sr / (expect * 1.26))), hi = std::min ((int) n / 2, (int) std::ceil (sr / (expect / 1.26)));
+    std::vector<double> r ((size_t) hi + 2, 0.0);
+    for (int k = lo - 1; k <= hi + 1; ++k) { double sm = 0, e0 = 0, e1 = 0; for (long i = 0; i + k < n; ++i) { sm += y[(size_t) i] * y[(size_t) (i + k)]; e0 += y[(size_t) i] * y[(size_t) i]; e1 += y[(size_t) (i + k)] * y[(size_t) (i + k)]; } r[(size_t) k] = sm / std::sqrt (e0 * e1 + 1e-30); }
+    int best = lo; for (int k = lo; k <= hi; ++k) if (r[(size_t) k] > r[(size_t) best]) best = k;
+    const double a1 = r[(size_t) best - 1], b1 = r[(size_t) best], c1 = r[(size_t) best + 1], den = a1 - 2 * b1 + c1;
+    return sr / ((double) best + (den != 0 ? 0.5 * (a1 - c1) / den : 0.0));
+}
+static double cents (double f, double ref) { return 1200.0 * std::log2 (f / ref); }
+static void quiet (std::vector<float>& v) { v[pReverb] = 0; v[pEcho] = 0; v[pConsort] = 0; v[pDrive] = 0; v[pDrone] = 0; v[pPlay] = 0; }
 
 int main()
 {
@@ -138,7 +171,7 @@ int main()
         Rig r (48000);
         r.d->presetApplied (2); r.run (32);
         View vw; r.d->fillView (vw);
-        CHECK (vw.pat.mel[0] == 5 && vw.pat.drums[0][3] == 1, "Tavern pattern not loaded");
+        CHECK (vw.bank.p[vw.bank.cur].mel[0] == 5 && vw.bank.p[vw.bank.cur].drums[0][3] == 1, "Tavern pattern not loaded");
         r.d->event (Dsp::evDrumCell, 11, 5, 1); r.d->event (Dsp::evMelCell, 7, -1, 0); r.run (32);
         const std::string saved = r.d->saveExtra();
         Rig q (48000);
@@ -146,10 +179,10 @@ int main()
         CHECK (! q.d->loadExtra (saved), "a second loadExtra before the block should wait");
         q.run (32);
         View w2; q.d->fillView (w2);
-        CHECK (w2.pat.drums[11][5] == 1 && w2.pat.mel[7] == -1 && w2.pat.mel[0] == 5, "saved pattern did not come back");
+        CHECK (w2.bank.p[w2.bank.cur].drums[11][5] == 1 && w2.bank.p[w2.bank.cur].mel[7] == -1 && w2.bank.p[w2.bank.cur].mel[0] == 5, "saved pattern did not come back");
         Dsp pristine; pristine.prepare (48000); pristine.regenerate (7);
         *q.d = pristine; q.run (32); q.d->fillView (w2);
-        CHECK (w2.pat.drums[11][5] == 1, "Lock Randomness restart lost the pattern");
+        CHECK (w2.bank.p[w2.bank.cur].drums[11][5] == 1, "Lock Randomness restart lost the pattern");
         CHECK (q.d->engine().voiceCount() == 0 || w2.running, "restart left voices");
     }
 
@@ -158,7 +191,7 @@ int main()
         Rig r (48000); r.v[pSync] = 1; r.d->presetApplied (4); r.run (32);
         r.d->event (Dsp::evRecord, 1, 0, 0); r.seconds (0.3);
         r.d->event (Dsp::evDrum, 8, 0, 0); r.run (32);
-        View vw; r.d->fillView (vw); int hits = 0; for (int s = 0; s < 16; ++s) hits += vw.pat.drums[8][s];
+        View vw; r.d->fillView (vw); int hits = 0; for (int s = 0; s < 16; ++s) hits += vw.bank.p[vw.bank.cur].drums[8][s];
         CHECK (hits == 1, "record wrote %d anvil steps, expected 1", hits);
     }
 
@@ -181,6 +214,314 @@ int main()
         const double el = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
         std::printf ("CPU at %.0f Hz: %.2f%% of one core (10 s rendered in %.3f s), peak %.3f\n", sr, el / 10.0 * 100, el, r.peak);
         CHECK (r.nonFinite == 0, "non-finite at %.0f Hz", sr);
+    }
+
+
+    //==========================================================================
+    // 0.2.0: the audit's bugs (B1 to B11)
+
+    // B1) a host's re-prepare keeps a pattern you made (0.1.0 loaded Estampie again)
+    {
+        Rig r (44100); r.d->event (Dsp::evClear, 0, 0, 0); r.d->event (Dsp::evDrumCell, 7, 3, 1); r.run (64);
+        r.d->prepare (96000); r.sr = 96000; r.run (64);
+        View vw; r.d->fillView (vw); int on = 0; for (auto& row : vw.bank.p[0].drums) for (auto c : row) on += c;
+        CHECK (vw.bank.p[0].drums[7][3] == 1 && on == 1, "B1: re-prepare changed the pattern (%d cells on)", on);
+    }
+
+    // B2) Tape stop after a long silence plays silence, not audio from 10.9 s before (0.1.0: a 0.497 peak)
+    for (bool proto : { true, false })
+    {
+        Rig r (48000, 7, proto); quiet (r.v); r.v[pInst] = 6; r.run (64);
+        for (int n : { 50, 57, 62, 65 }) r.midi (1, 1, n, 110);
+        r.seconds (2.0); for (int n : { 50, 57, 62, 65 }) r.midi (2, 1, n, 0);
+        r.seconds (9.5);
+        r.midi (1, 10, 29, 100); const long a = r.t(); r.seconds (0.05);
+        const double pk = peakOf (r.L, a + 32, a + 480);
+        std::printf ("B2 tape stop after 9.5 s of silence (%s): peak in the first 10 ms %.4f\n", proto ? "before" : "after", pk);
+        if (! proto) CHECK (pk < 0.005, "B2: tape stop played stale audio (peak %.4f)", pk);
+    }
+
+    // B3) every punch-in engages and lets go without a click: the largest 2nd difference in the 10 ms after, against a
+    // steady recorder tone's (0.1.0: x6 for Repeat, Tape stop and Crush, x29 for Cathedral). The Crush's own steps are its
+    // sound, so it is measured over its 5 ms crossfade's first 0.5 ms only.
+    {
+        double worstOn = 0, worstOff = 0; int wOn = 0, wOff = 0;
+        for (int i = 0; i < kPunch; ++i)
+        {
+            Rig r (48000); quiet (r.v); r.v[pInst] = 4; r.run (64);
+            r.midi (1, 10, 31, 100); r.midi (2, 10, 31, 0);   // (the Crush's first use: its held sample starts fresh)
+            r.midi (1, 1, 69, 110); r.seconds (0.6);
+            const double steady = maxD2 (r.L, r.t() - 9600, r.t());
+            const long win = i == 7 ? 24 : 480;
+            r.midi (1, 10, 24 + i, 100); r.run (32); const long a = r.t() - 32; r.seconds (0.4);
+            const double on = maxD2 (r.L, a, a + 32 + win) / steady;
+            r.midi (2, 10, 24 + i, 0); r.run (32); const long b = r.t() - 32; r.seconds (0.2);
+            const double off = i == 7 ? 0.0 : maxD2 (r.L, b, b + 32 + win) / steady;
+            if (on > worstOn) { worstOn = on; wOn = i; }
+            if (off > worstOff) { worstOff = off; wOff = i; }
+        }
+        std::printf ("B3 punch-ins: worst engage 2nd difference x%.2f of the steady tone's (%s), worst release x%.2f (%s)\n", worstOn, kPunchNames[wOn], worstOff, kPunchNames[wOff]);
+        CHECK (worstOn < 2.0 && worstOff < 2.0, "B3: a punch-in clicks (engage x%.2f, release x%.2f)", worstOn, worstOff);
+        // the Sink's and Rise's filters keep no stale state between uses
+    }
+
+    // B4) the Shawm and the Bagpipe carry no DC (0.1.0: Shawm chord DC 45 % of its RMS)
+    for (int inst : { 2, 3 })
+    {
+        Rig r (48000); quiet (r.v); r.v[pInst] = (float) inst; r.run (64);
+        for (int n : { 45, 52, 57, 61 }) r.midi (1, 1, n, 110);
+        r.seconds (2.0);
+        const double dc = meanOf (r.L, r.t() - 48000, r.t()), rms = rmsOf (r.L, r.t() - 48000, r.t());
+        std::printf ("B4 %s chord: DC %+.4f, %.1f %% of the RMS\n", kInstNames[inst], dc, 100.0 * std::abs (dc) / rms);
+        CHECK (std::abs (dc) < 0.03 * rms, "B4: %s DC %.4f (RMS %.3f)", kInstNames[inst], dc, rms);
+    }
+
+    // B5) Volume, Reverb and a tempo change under the Echo move smoothly (0.1.0: x3.5, x13 and x18.7)
+    {
+        Rig r (48000); quiet (r.v); r.v[pInst] = 4; r.run (64); r.midi (1, 1, 69, 110); r.seconds (0.6);
+        const double st = maxStep (r.L, r.t() - 9600, r.t());
+        r.v[pVolume] = 10; const long a = r.t(); r.seconds (0.1);
+        const double vol = maxStep (r.L, a, a + 2400) / st;
+        Rig e (48000); quiet (e.v); e.v[pInst] = 4; e.v[pEcho] = 100; e.v[pRepeats] = 60; e.v[pSync] = 1; e.run (64);
+        e.midi (1, 1, 69, 110); e.seconds (2.0); const double est = maxD2 (e.L, e.t() - 14400, e.t());
+        e.v[pTempo] = 140; const long b = e.t(); e.seconds (0.3);
+        const double echo = maxD2 (e.L, b, b + 4800) / est;
+        Rig v (48000); quiet (v.v); v.v[pInst] = 6; v.v[pReverb] = 100; v.run (64);
+        for (int n : { 50, 57, 62 }) v.midi (1, 1, n, 110);
+        v.seconds (1.0); for (int n : { 50, 57, 62 }) v.midi (2, 1, n, 0);
+        v.seconds (0.3); const double vst = maxD2 (v.L, v.t() - 4800, v.t());
+        v.v[pReverb] = 0; const long c = v.t(); v.seconds (0.1);
+        const double rev = maxD2 (v.L, c, c + 2400) / vst;
+        std::printf ("B5 steps: Volume 80->10 %% x%.2f of the steady step, Echo tempo 126->140 x%.2f, Reverb 100->0 x%.2f\n", vol, echo, rev);
+        CHECK (vol < 1.3 && echo < 1.5 && rev < 1.5, "B5: a parameter jumps (volume x%.2f, echo x%.2f, reverb x%.2f)", vol, echo, rev);
+    }
+
+    // B6) Drive is level matched and has no step at the bottom of its range (0.1.0: +2.6 dB at 2 %, +5.4 dB at 15 %)
+    {
+        auto level = [] (float drive)
+        {
+            Rig r (48000); quiet (r.v); r.v[pInst] = 4; r.v[pDrive] = drive; r.run (64); r.midi (1, 1, 62, 100); r.seconds (0.8);
+            return rmsOf (r.L, r.t() - 19200, r.t());
+        };
+        const double l0 = level (0), l2 = level (2), l15 = level (15);
+        const double d2 = 20 * std::log10 (l2 / l0), d15 = 20 * std::log10 (l15 / l0);
+        std::printf ("B6 Drive on a recorder D4: 2 %% %+.2f dB, 15 %% %+.2f dB against 0 %%\n", d2, d15);
+        CHECK (std::abs (d2) < 0.5 && std::abs (d15) < 1.5, "B6: Drive changes the level (%+.2f dB at 2 %%, %+.2f dB at 15 %%)", d2, d15);
+    }
+
+    // B7) the lute's fundamental decays in its design time at every note and rate (0.1.0: up to -171 dB/s for -35)
+    for (double sr : { 44100.0, 96000.0 })
+    {
+        double worst = 0; int worstNote = 0;
+        for (int note = 48; note <= 96; note += 6)
+        {
+            Rig r (sr); quiet (r.v); r.v[pInst] = 0; r.v[pMacro0 + 2] = 0; r.seconds (0.1);
+            const long t0s = r.t(); r.midi (1, 1, note, 100); r.seconds (1.2);
+            const double f = 440.0 * std::pow (2.0, (note - 69) / 12.0), ring = 0.5 + kDefaultMacros[0][3] * 6.0, T = ring * std::pow (220.0 / f, 0.35);
+            const long n = (long) (0.08 * sr);
+            const double a = goertzel (r.L, t0s + (long) (0.15 * sr), n, sr, f), b = goertzel (r.L, t0s + (long) (0.95 * sr), n, sr, f);
+            const double off = std::abs (20 * std::log10 (b / a) / 0.8 + 60.0 / T);
+            if (off > worst) { worst = off; worstNote = note; }
+        }
+        std::printf ("B7 lute at %.0f Hz: fundamental decay within %.1f dB/s of its design (worst at note %d)\n", sr, worst, worstNote);
+        CHECK (worst < 4.0, "B7: lute decay off by %.1f dB/s at note %d, %.0f Hz", worst, worstNote, sr);
+    }
+
+    // B8) the drone has one octave rule: the same after a key change, a re-prepare and a restart (0.1.0: 146.8 or 293.7 Hz)
+    for (int oct : { 0, 2 })
+    {
+        Rig r (48000); r.v[pOctave] = (float) oct; r.run (64);
+        const double first = r.d->engine().droneTune (2);
+        r.v[pKey] = 3; r.run (64); r.v[pKey] = 2; r.run (64);
+        const double afterKey = r.d->engine().droneTune (2);
+        r.d->prepare (48000); r.run (64);
+        const double afterPrep = r.d->engine().droneTune (2);
+        CHECK (std::abs (first - afterKey) < 0.01 && std::abs (first - afterPrep) < 0.01, "B8: drone %0.2f / %0.2f / %0.2f Hz", first, afterKey, afterPrep);
+        if (oct == 2) std::printf ("B8 drone with Octave High: %.2f Hz at first, %.2f after a key change, %.2f after a re-prepare\n", first, afterKey, afterPrep);
+    }
+
+    // B9) a stolen voice, a retriggered Dragon and Panic fade out instead of cutting (0.1.0: a 0.092 jump on the 33rd note)
+    {
+        Rig r (48000); quiet (r.v); r.v[pInst] = 4; r.run (64);
+        for (int k = 0; k < 32; ++k) { r.midi (1, 1, 50 + k, 90); r.run (64); }
+        r.seconds (0.5); const double st = maxStep (r.L, r.t() - 9600, r.t());
+        r.midi (1, 1, 90, 90); const long a = r.t(); r.seconds (0.05);
+        const double steal = maxStep (r.L, a, a + 480) / st;
+        Rig g (48000); quiet (g.v); g.run (64); g.midi (1, 10, 47, 120); g.seconds (0.5);
+        const double gst = maxStep (g.L, g.t() - 4800, g.t());
+        g.midi (1, 10, 47, 120); const long b = g.t(); g.seconds (0.05);
+        const double dragon = maxStep (g.L, b, b + 480) / gst;
+        Rig p (48000); quiet (p.v); p.v[pInst] = 4; p.run (64); p.midi (1, 1, 69, 110); p.seconds (0.5);
+        const double pst = maxStep (p.L, p.t() - 9600, p.t());
+        p.d->event (Dsp::evPanic, 0, 0, 0); const long c = p.t(); p.seconds (0.05);
+        const double panic = maxStep (p.L, c, c + 480) / pst, after = rmsOf (p.L, c + 480, c + 960);
+        std::printf ("B9 steps: 33rd note x%.2f of the steady step, Dragon retrigger x%.2f, Panic x%.2f (RMS 10-20 ms after Panic %.6f)\n", steal, dragon, panic, after);
+        CHECK (steal < 1.3 && dragon < 1.5 && panic < 1.3 && after < 1e-4, "B9: a voice is cut (steal x%.2f, dragon x%.2f, panic x%.2f)", steal, dragon, panic);
+    }
+
+    // B10) host-clocked steps do not depend on the host's block size (0.1.0: differed between 1 and 512)
+    {
+        auto take = [] (int bs) { Rig r (48000); r.playing = true; r.bpm = 128; r.seconds (4.0, nullptr, bs); return r.L; };
+        const auto ref = take (512);
+        double worst = 0; for (int bs : { 1, 7, 333, 2048 }) { const auto o = take (bs); for (size_t i = 0; i < ref.size(); ++i) worst = std::max (worst, (double) std::abs (o[i] - ref[i])); }
+        std::printf ("B10 host clock: largest difference between host blocks of 1, 7, 333, 2048 and 512: %.2e\n", worst);
+        CHECK (worst < 1e-6, "B10: output depends on the host's block size (%.2e)", worst);
+    }
+
+    // B11) the smaller ones
+    {
+        // a factory preset's pattern is taken in by the audio thread, at the next block
+        Rig r (48000); r.run (64);
+        r.d->presetApplied (2);
+        View vw; r.d->fillView (vw);
+        CHECK (vw.bank.p[vw.bank.cur].mel[0] == 1, "B11: a preset wrote the pattern from the message thread");
+        r.run (64); r.d->fillView (vw);
+        CHECK (vw.bank.p[vw.bank.cur].mel[0] == 5, "B11: the preset's pattern was not taken in");
+        // a huge number in a saved pattern is clamped; a newer version is read as far as it is known
+        Bank b; CHECK (Dsp::textToBank ("gurdy1;" + std::string (12 * 17, '0') + "99999999999999999999,-77777777777,3", b), "B11: gurdy1 refused");
+        CHECK (b.p[0].mel[0] == 10 && b.p[0].mel[1] == -1 && b.p[0].mel[2] == 3, "B11: huge numbers %d %d %d", b.p[0].mel[0], b.p[0].mel[1], b.p[0].mel[2]);
+        Bank c; CHECK (Dsp::textToBank ("gurdy3;cur=2;future=9;C=1000000000000000|5!,0,-1;", c) && c.cur == 2 && c.p[2].drums[0][0] == 1 && c.p[2].mel[0] == 5 && c.p[2].macc[0] == 1,
+                       "B11: a newer version was not read");
+        Bank d0; CHECK (! Dsp::textToBank ("gurdyX;", d0) && ! Dsp::textToBank ("hello", d0), "B11: garbage taken as a pattern");
+        // GM kick (note 35, channel 10) plays the frame drum, as note 36 does, not the Dragon
+        auto hit = [] (int note) { Rig q (48000); quiet (q.v); q.run (64); q.midi (1, 10, note, 110); q.seconds (0.5); return q.L; };
+        CHECK (hit (35) == hit (36), "B11: note 35 on channel 10 is not the frame drum");
+        // All Sound Off silences at once (with a short fade); All Notes Off releases
+        for (int kind : { 1, 0 })
+        {
+            Rig q (48000); quiet (q.v); q.v[pInst] = 6; q.run (64);
+            for (int n : { 50, 57, 62 }) q.midi (1, 1, n, 110);
+            q.seconds (0.5);
+            const std::uint8_t k = (std::uint8_t) kind; q.d->setAllOffKinds (&k, 1);
+            q.midi (3, 1, 0, 0); const long a = q.t(); q.seconds (0.05);
+            const double r10 = rmsOf (q.L, a + 240, a + 480), st = maxStep (q.L, a - 4800, a), cut = maxStep (q.L, a, a + 480);
+            if (kind == 1) CHECK (r10 < 1e-5 && cut < 1.3 * st, "B11: All Sound Off left %.5f (step x%.2f)", r10, cut / st);
+            else CHECK (r10 > 0.01, "B11: All Notes Off cut the notes (%.5f)", r10);
+            std::printf ("B11 %s on a chant chord: RMS 5-10 ms after %.6f\n", kind ? "All Sound Off (CC 120)" : "All Notes Off (CC 123)", r10);
+        }
+    }
+
+    //==========================================================================
+    // 0.2.0: new controls and workflow
+
+    // Bells damping: off by default; 50 % damps a released bell
+    {
+        double at1s[2] {};
+        for (int k = 0; k < 2; ++k)
+        {
+            Rig r (48000); quiet (r.v); r.v[pInst] = 7; r.v[pBellDamp] = k ? 50.0f : 0.0f; r.run (64);
+            r.midi (1, 1, 60, 110); r.seconds (0.05); r.midi (2, 1, 60, 0); const long a = r.t(); r.seconds (1.0);
+            at1s[k] = rmsOf (r.L, a + 45600, a + 48000);
+        }
+        std::printf ("Bells damping: RMS 1 s after the note-off %.5f at 0 %%, %.6f at 50 %%\n", at1s[0], at1s[1]);
+        CHECK (kParams[pBellDamp].def == 0.0f && at1s[0] > 0.01 && at1s[1] < 0.001, "Bells damping does not damp (%.5f, %.6f)", at1s[0], at1s[1]);
+    }
+    // pitch bend: 2 semitones by default, then 12
+    {
+        Rig r (48000); quiet (r.v); r.v[pInst] = 2; r.run (64); r.midi (1, 1, 57, 110); r.seconds (0.6);
+        const double f0 = f0Of (r.L, r.t() - 9600, 9600, 48000, 220);
+        r.midi (5, 1, 16383, 0); r.seconds (0.4); const double up = f0Of (r.L, r.t() - 9600, 9600, 48000, 247);
+        r.v[pBendRange] = 12; r.midi (5, 1, 0, 0); r.seconds (0.4); const double dn = f0Of (r.L, r.t() - 9600, 9600, 48000, 110);
+        std::printf ("pitch bend on a shawm A3: %+.1f c at rest, %+.1f c full up (2 st), %+.1f c full down (12 st)\n", cents (f0, 220), cents (up, 220), cents (dn, 220));
+        CHECK (kParams[pBendRange].def == 2.0f && std::abs (cents (up, 220) - 200) < 5 && std::abs (cents (dn, 220) + 1200) < 5, "pitch bend off");
+    }
+    // the mod wheel pushes the chosen shape control towards 100 %
+    {
+        Rig r (48000); quiet (r.v); r.v[pInst] = 2; r.v[pWheel] = 2; r.run (64);
+        const double m0 = r.d->engine().macros[2][1]; r.midi (4, 1, 1, 127); r.seconds (0.1);
+        const double m1 = r.d->engine().macros[2][1]; r.midi (4, 1, 1, 0); r.seconds (0.3);
+        CHECK (m1 > 0.98 && std::abs (r.d->engine().macros[2][1] - m0) < 1e-3, "mod wheel: %.3f -> %.3f -> %.3f", m0, m1, r.d->engine().macros[2][1]);
+    }
+    // the sustain pedal holds released notes until it is let up
+    {
+        Rig r (48000); quiet (r.v); r.v[pInst] = 4; r.run (64);
+        r.midi (4, 1, 64, 127); r.midi (1, 1, 60, 100); r.seconds (0.2); r.midi (2, 1, 60, 0); r.seconds (0.5);
+        const double held = rmsOf (r.L, r.t() - 4800, r.t());
+        r.midi (4, 1, 64, 0); r.seconds (1.5);
+        CHECK (held > 0.05 && r.d->engine().voiceCount() == 0, "sustain pedal: held RMS %.4f, voices after %d", held, r.d->engine().voiceCount());
+    }
+    // Record: MIDI into the pattern on show, on the nearest step; channel 10 into the drum rows, other channels as the nearest degree
+    {
+        Rig r (48000); r.v[pSync] = 1; r.v[pTempo] = 120; quiet (r.v); r.v[pPlay] = 1; r.v[pSync] = 1;
+        r.d->event (Dsp::evClear, 0, 0, 0); r.d->event (Dsp::evRecord, 1, 0, 0); r.run (32);
+        r.seconds (0.5 - 32.0 / 48000 + 0.01);                 // just after step 4 (a sixteenth is 0.125 s)
+        r.midi (1, 10, 38, 100); r.midi (1, 1, 64, 100);    // the battle tom; E4 in D Dorian is degree 9
+        r.run (64);
+        View vw; r.d->fillView (vw);
+        const auto& p = vw.bank.p[0];
+        CHECK (p.drums[2][4] == 1 && p.mel[4] == 9, "record: tom at step 5 %d, melody step 5 %d", p.drums[2][4], p.mel[4]);
+    }
+    // four patterns: a change while playing waits for the bar; MIDI notes 12 to 15 choose; the chain plays in turn
+    {
+        Rig r (48000); r.v[pSync] = 1; r.v[pTempo] = 120; r.run (32);
+        r.seconds (0.6); r.midi (1, 10, 13, 100); r.run (64);
+        View vw; r.d->fillView (vw);
+        CHECK (vw.bank.cur == 0 && vw.queued == 1, "pattern B should wait for the bar (cur %d, queued %d)", vw.bank.cur, vw.queued);
+        r.seconds (1.5); r.d->fillView (vw);
+        CHECK (vw.bank.cur == 1 && vw.queued < 0, "pattern B did not take over at the bar (cur %d)", vw.bank.cur);
+        Rig h (48000); h.playing = true; h.d->event (Dsp::evChainSlot, 1, 2, 0); h.d->event (Dsp::evChainSlot, 2, -1, 0); h.d->event (Dsp::evChainSlot, 3, -1, 0);
+        h.d->event (Dsp::evChain, 1, 0, 0);
+        std::string seen;
+        for (int bar = 0; bar < 4; ++bar) { h.seconds (1.0); View w; h.d->fillView (w); seen += (char) ('A' + w.bank.cur); h.seconds (1.0); }
+        h.ppq = 4 * 7; h.seconds (0.2); View w; h.d->fillView (w); seen += (char) ('A' + w.bank.cur);
+        CHECK (seen == "ACACC", "chain A C on the host's bars, then a jump to bar 8 (C): %s", seen.c_str());
+    }
+    // an accented step plays louder
+    {
+        auto peakWith = [] (int cell)
+        {
+            Rig r (48000); quiet (r.v); r.v[pPlay] = 1; r.v[pSync] = 1; r.d->event (Dsp::evClear, 0, 0, 0); r.d->event (Dsp::evDrumCell, 2, 0, (float) cell);
+            r.seconds (0.1); return r.peak;
+        };
+        const double a = peakWith (1), b = peakWith (2);
+        std::printf ("accent: a tom on step 1 peaks at %.3f, accented %.3f\n", a, b);
+        CHECK (b > a * 1.15, "accent is not louder (%.3f vs %.3f)", b, a);
+    }
+    // the save format: gurdy2 round trip, gurdy1 still loads into A
+    {
+        Rig r (48000); r.d->presetApplied (3); r.run (64);
+        r.d->event (Dsp::evDrumCell, 1 * 16 + 4, 9, 2); r.d->event (Dsp::evMelCell, 2 * 16 + 3, 7, 1); r.d->event (Dsp::evChainSlot, 5, 3, 0); r.d->event (Dsp::evChain, 1, 0, 0); r.run (64);
+        const std::string t = r.d->saveExtra();
+        Bank b; CHECK (t.rfind ("gurdy2;", 0) == 0 && Dsp::textToBank (t, b) && Dsp::bankToText (b) == t, "gurdy2 round trip");
+        CHECK (b.p[1].drums[4][9] == 2 && b.p[2].mel[3] == 7 && b.p[2].macc[3] == 1 && b.chain[5] == 3 && b.chainOn, "gurdy2 fields lost");
+        Bank o; const std::string v1 = "gurdy1;x...............;................;................;................;................;................;................;................;................;................;................;................;3,-1,0,2";
+        CHECK (Dsp::textToBank (v1, o) && o.p[0].drums[0][0] == 0 && o.p[0].mel[0] == 3 && o.p[0].mel[1] == -1 && o.p[0].mel[3] == 2, "gurdy1 did not load");
+        std::string v1b = "gurdy1;1000000000000000"; for (int k = 0; k < 11; ++k) v1b += ";0000000000000000"; v1b += ";4,0";
+        CHECK (Dsp::textToBank (v1b, o) && o.p[0].drums[0][0] == 1 && o.p[0].mel[0] == 4 && o.cur == 0, "gurdy1 (0.1.0's own text) did not load");
+    }
+    // the MIDI file: a header, three tracks, a note-on for every hit and melody note
+    {
+        Bank b; Dsp tmp; tmp.prepare (48000); tmp.presetApplied (3); std::vector<float> v = defaults(); tmp.setParams (v.data()); b = tmp.readBank();
+        const auto f = xport::patternToMidi (b, false, 2, 0, 0, 112, 0.0);
+        int ons = 0, tracks = 0;
+        for (size_t i = 0; i + 3 < f.size(); ++i) if (f[i] == 'M' && f[i + 1] == 'T' && f[i + 2] == 'r' && f[i + 3] == 'k') ++tracks;
+        for (size_t i = 0; i + 2 < f.size(); ++i) if ((f[i] == 0x90 || f[i] == 0x99) && f[i + 1] < 128 && f[i + 2] > 0 && f[i + 2] < 128) ++ons;
+        int want = 0; const auto& p = b.p[b.cur]; for (auto& row : p.drums) for (auto c : row) want += c ? 1 : 0; for (auto m : p.mel) want += m > 0 ? 1 : 0;
+        CHECK (f.size() > 14 && f[0] == 'M' && f[1] == 'T' && f[2] == 'h' && f[3] == 'd' && tracks == 3 && ons >= want && ons <= want + 2, "MIDI file: %d tracks, %d note-ons for %d", tracks, ons, want);
+        std::printf ("MIDI file of Ride out: %zu bytes, %d tracks, %d note-ons (%d in the pattern)\n", f.size(), tracks, ons, want);
+    }
+    // the stems: five stereo files of the right length, finite, the drone stem silent with the drone off, the loop's start carrying the tails
+    {
+        xport::StemJob j; j.params = defaults(); j.params[pDrone] = 0; j.params[pReverb] = 60;
+        Dsp tmp; tmp.prepare (48000); tmp.presetApplied (2); tmp.setParams (j.params.data()); j.bank = tmp.readBank();
+        j.sr = 48000; j.bpm = 120; j.bars = 2; j.seed = 9;
+        xport::StemResult res; std::atomic<bool> cancel { false }; std::atomic<float> prog { 0 };
+        const auto t0 = std::chrono::steady_clock::now();
+        const bool ok = xport::renderStems (j, res, cancel, &prog);
+        const double el = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
+        bool finite = true; for (int c = 0; c < kStems; ++c) for (float x : res.L[c]) finite = finite && std::isfinite (x);
+        const long n = (long) res.L[stMix].size();
+        const double mix = rmsOf (res.L[stMix], 0, n), drums = rmsOf (res.L[stDrums], 0, n), mel = rmsOf (res.L[stMelody], 0, n), drone = rmsOf (res.L[stDrone], 0, n),
+                     fxStart = rmsOf (res.L[stFx], 0, 480), peak = peakOf (res.L[stMix], 0, n);
+        std::printf ("stems: 2 bars at 120 bpm, %ld samples in %.2f s; RMS mix %.3f drums %.3f melody %.3f drone %.5f, fx in the first 10 ms %.4f, mix peak %.3f\n",
+                     n, el, mix, drums, mel, drone, fxStart, peak);
+        CHECK (ok && n == 192000 && finite && prog.load() == 1.0f, "stems: render failed (%ld samples)", n);
+        CHECK (mix > 0.03 && drums > 0.01 && mel > 0.01 && drone < 1e-6 && fxStart > 1e-3 && peak < 1.0, "stems: levels off");
+        // the same job renders the same stems (Lock Randomness's seed)
+        xport::StemResult again; xport::renderStems (j, again, cancel);
+        CHECK (again.L[stMix] == res.L[stMix], "stems: the same job differs");
+        std::atomic<bool> stop { true }; xport::StemResult none;
+        CHECK (! xport::renderStems (j, none, stop), "stems: cancel ignored");
     }
 
     std::printf (fails == 0 ? "all checks passed\n" : "%d checks failed\n", fails);

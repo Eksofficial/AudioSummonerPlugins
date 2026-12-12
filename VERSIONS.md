@@ -101,7 +101,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Sanctum | 0.4.0 |
-| | | Gurdy | 0.1.0 |
+| | | Gurdy | 0.2.0 |
 | | | Forged | 0.1.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
@@ -308,6 +308,21 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
 - Siegecraft: a click on empty ground no longer moves the nearest regiment there, and a double-click there no longer resets one: a regiment moves only from within 22 px of it. The pointer shows the move cursor only over a regiment or YOU.
 - Siegecraft: the Journey dial is dimmed and does not move while Walk Time walks you.
 - Siegecraft: blown up, the map's captions say the choice ("BATTLE FLOW: WAVES", "ROUTE: ADVANCE"), as the lists are hidden; the gear panel's PLACES heading is no longer cut off.
+
+### Gurdy 0.2.0 (2026-12-12): the audit's fixes, four patterns with a chain, MIDI and stems out
+- All 11 faults from the 2026-12-12 audit fixed (B1 to B11; `docs/GURDY.md` "Changes from the prototype"): a host re-prepare no longer
+  resets the pattern; Tape stop starts from the newest sample; punch-ins, Cathedral, Sink and Rise crossfade and ramp; Shawm and Bagpipe
+  carry no DC; gains glide per sample; Drive is level matched; the lute decays at its design time at every rate; the drone tunes to 48 +
+  root; stolen voices fade over 3 ms; the host clock is counted per sample, so output does not depend on the block size. The prototype's
+  behaviour stays under `Engine::proto` for `tests/reference.sh`.
+- New: four patterns A to D with a 16-slot chain (channel 10 notes 12 to 15 pick a pattern), accents, record from MIDI, undo and redo (100
+  steps), a MIDI file and offline stems dragged out (`GurdyExport.h`), pitch bend, mod wheel, sustain, Bells damping, and a question before a
+  factory preset replaces an edited pattern. User presets keep the patterns. 55 parameters; window 1280 x 960. Saves as `gurdy2;`;
+  `gurdy1;` still loads.
+- `tests/gurdy_test.cpp` passes with one check per fault and per feature; `tests/reference.sh` still matches `dsp.js` (-121.6 dBFS at 44.1
+  kHz, -139.6 at 48, exact at 96). CPU 4.5 % of a core at 44.1 kHz. Known: lute notes above about 90 run up to 6 cents sharp; with 1-sample
+  host blocks the first step at transport start can be up to 19 samples late.
+- The window is drawn on Linux with the screenshot harness: no layout faults. Not built for Windows or macOS.
 
 ### Forged 0.1.0 (2026-12-11): cinematic hits from physical models
 - New plugin, group `instruments` (workflow `Build Instruments`, and Build Set 4 by hand (86)); `docs/FORGED.md`. A kit instrument: sixteen

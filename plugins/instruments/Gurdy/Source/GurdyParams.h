@@ -18,8 +18,10 @@ namespace gdy
         pTempo, pSwing,
         // effects and mix
         pReverb, pSize, pEcho, pRepeats, pConsort, pDrive, pKitPitch, pKitDecay, pKitLevel, pVolume,
-        // transport (presets leave these alone)
-        pSync, pPlay,
+        // Bells: damping on note-off (0.2.0)
+        pBellDamp,
+        // transport and playing (presets leave these alone; the last two are 0.2.0)
+        pSync, pPlay, pBendRange, pWheel,
         kNumParams
     };
 
@@ -44,6 +46,7 @@ namespace gdy
     inline const char* const kModesP[]  = { "Dorian", "Phrygian", "Lydian", "Mixolydian", "Aeolian", "Ionian" };
     inline const char* const kOctaves[] = { "Low", "Middle", "High" };
     inline const char* const kSyncs[]   = { "Follow host", "Free run" };
+    inline const char* const kWheels[]  = { "Off", "Shape 1", "Shape 2", "Shape 3", "Shape 4" };
     inline const char* const kKitNames[] = { "Frame drum", "Frame slap", "Battle tom", "Tabor", "Tambourine", "Clapper", "Hooves", "Handbell", "Anvil", "Sword clash", "Huzzah", "Dragon" };
     inline const char* const kPunchNames[] = { "Repeat 1/8", "Repeat 1/16", "Repeat 1/32", "Sink", "Rise", "Tape stop", "Cathedral", "Crush" };
 
@@ -76,24 +79,27 @@ namespace gdy
         sk::choice ("mode",    "Mode",        kModesP, 0),
         sk::choice ("octave",  "Octave",      kOctaves, 1),
         sk::toggle ("drone",   "Drone",       true),
-        sk::cont   ("drone_lvl", "Drone Level", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("drone_lvl", "Drone Level", 0.0f, 100.0f, 0.1f, 50.0f, 1, "%"),
 
         sk::cont   ("tempo",   "Tempo",       40.0f, 220.0f, 1.0f, 126.0f, 0, "bpm"),
         sk::cont   ("swing",   "Swing",       0.0f, 50.0f, 1.0f, 0.0f, 0, "%"),
 
-        sk::cont   ("reverb",  "Crypt Reverb",     0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont   ("reverb",  "Crypt Reverb",     0.0f, 100.0f, 0.1f, 30.0f, 1, "%"),
         sk::cont   ("size",    "Crypt Size",       0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
-        sk::cont   ("echo",    "Well Echo",        0.0f, 100.0f, 1.0f, 15.0f, 0, "%"),
-        sk::cont   ("repeats", "Well Repeats",     0.0f, 85.0f, 1.0f, 35.0f, 0, "%"),
-        sk::cont   ("consort", "Consort Ensemble", 0.0f, 100.0f, 1.0f, 25.0f, 0, "%"),
-        sk::cont   ("drive",   "Hearth Drive",     0.0f, 100.0f, 1.0f, 15.0f, 0, "%"),
+        sk::cont   ("echo",    "Well Echo",        0.0f, 100.0f, 0.1f, 15.0f, 1, "%"),
+        sk::cont   ("repeats", "Well Repeats",     0.0f, 85.0f, 0.1f, 35.0f, 1, "%"),
+        sk::cont   ("consort", "Consort Ensemble", 0.0f, 100.0f, 0.1f, 25.0f, 1, "%"),
+        sk::cont   ("drive",   "Hearth Drive",     0.0f, 100.0f, 0.1f, 15.0f, 1, "%"),
         sk::cont   ("kpitch",  "Kit Pitch",        0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("kdecay",  "Kit Decay",        0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
-        sk::cont   ("klevel",  "Kit Level",        0.0f, 100.0f, 1.0f, 80.0f, 0, "%"),
-        sk::cont   ("volume",  "Volume",           0.0f, 150.0f, 1.0f, 80.0f, 0, "%"),
+        sk::cont   ("klevel",  "Kit Level",        0.0f, 100.0f, 0.1f, 80.0f, 1, "%"),
+        sk::cont   ("volume",  "Volume",           0.0f, 150.0f, 0.1f, 80.0f, 1, "%"),
+        sk::cont   ("bell_damp", "Bells Damping",  0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
 
         sk::choice ("sync",    "Sequencer Clock",  kSyncs, 0),
         sk::toggle ("play",    "Pattern On",       true),
+        sk::cont   ("bend_range", "Pitch Bend Range", 0.0f, 24.0f, 1.0f, 2.0f, 0, "st"),
+        sk::choice ("wheel",   "Mod Wheel To",     kWheels, 1),
     };
 
     // The prototype's patterns. Index = factory preset index; GurdyDsp.h loads the pattern when one is chosen.
@@ -149,7 +155,10 @@ namespace gdy
             case pKitLevel: return "The level of the drums against the melody.";
             case pVolume:   return "The output level, through a soft limiter.";
             case pSync:     return "Follow host: the pattern plays while the host plays, locked to its tempo and bar. Free run: the pattern plays on its own at Tempo.";
-            case pPlay:     return "Turns the pattern on or off. MIDI notes and the pads play either way.";
+            case pPlay:     return "Turns the pattern on or off. Following the host, it plays only while the host plays. MIDI notes and the pads play either way.";
+            case pBellDamp: return "Bells only: how quickly a bell is damped when its note ends. 0 lets every bell ring out, as before.";
+            case pBendRange:return "How far MIDI pitch bend moves the instrument, in semitones up and down (0: off).";
+            case pWheel:    return "Which of the chosen instrument's four shape controls the MIDI mod wheel pushes towards 100 %.";
             default:        return "";
         }
     }
