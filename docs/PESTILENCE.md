@@ -1,0 +1,113 @@
+# Pestilence (0.1.0)
+
+Swarms for games and film: up to four hundred small creatures moving round the listener in 3D, every sound synthesized from how the
+creature makes it and nothing sampled. Eight kinds, two of them mixed by Blend, six behaviours, one-shot actions on MIDI notes and
+buttons, out in stereo, binaural, 5.1 or 7.1. A seamless loop, an Agitation ladder and variations of every action are rendered in the
+background and dragged out as WAV files for a game. Group `instruments`. Kit instrument (`SkInstrument.h`): MIDI in, VST3, plugin code
+`Pstl`. Free (no licence key).
+
+## Files
+- `Source/PestilenceCore.h`: small parts (noise whose level per hertz is the same at every sample rate, a state-variable filter, one-pole
+  filters, the six surface bodies, a struck four-mode resonator, decaying exciters, a windowed FM chirp, a band-limited wing oscillator,
+  a fractional delay).
+- `Source/PestilenceKinds.h`: the eight creatures, each as a full voice (`Creature`) and as a mass stream (`MassGen`).
+- `Source/PestilenceEngine.h`: the swarm (agents, behaviours, actions), the level of detail, the output (`sk::Spatial`), a small
+  eight-line room, a DC blocker, Volume and a peak limiter with no look-ahead (latency 0).
+- `Source/PestilenceDsp.h`: the kit's Dsp contract: parameters, Run, MIDI, the window's events.
+- `Source/PestilenceRender.h`: the offline renders for the export (loop, ladder, actions) and the file names.
+- `Source/PestilenceParams.h`: 18 parameters, 18 presets, help.
+- `Source/PestilenceEditor.*`: the window, 1280 x 840 at design size, scaled, in the Grimoire look.
+- `tests/pestilence_test.cpp`: the offline test (below).
+
+## The creatures
+- **Rats**: claws ticking on the surface in a walk, trot or four-beat gallop (stride rate from speed), fur brushing along, squeaks as short
+  FM chirps, in runs when agitated.
+- **Flies**: a wingbeat near 190 Hz (Size moves it from about 95 to 380 Hz) through two body resonances, turbulence pulsed by each stroke,
+  a slow roll in level and a wobble in pitch as they manoeuvre; each full voice has its own Doppler.
+- **Locusts**: wing membranes crackling on every stroke (about 19 a second) in flight; perched ones stridulate in trains of fast pulses.
+- **Beetles**: a low droning wingbeat near 85 Hz with its weight in the fundamental, hard chitin clicks, leg taps when crawling.
+- **Spiders**: bursts of fast leg-tip contacts on the surface (40 to 110 a second), a skitter, a pause, another skitter.
+- **Bats**: leathery flap pulses on each downstroke (about 11 a second) and echolocation sweeps brought down into hearing (9 to 4 kHz),
+  a feeding buzz of short calls when frenzied, social chirps.
+- **Maggots** (worms and maggots): a wet mass of tiny bubble pops (a sine whose pitch rises as it decays), cavity pops and slow viscous
+  squelches over a low bed.
+- **Moths**: a soft dusty flutter of powdered wings (about 30 strokes a second) and taps where they batter against something.
+
+Claws, legs and wings strike small modal bodies chosen by **Surface**: Stone, Wood, Earth, Leaves (with a dry crunch), Metal, Bone.
+
+## The swarm
+- Each agent has a place in the swarm (inside a ball the size of Spread, flattened to a sheet for crawlers at Height) and seeks it at its
+  kind's speed, darting a little, resting and running; the more agitated, the less they rest and the more often and further they dash to
+  a new place. Rats run at about 0.1 m/s on average at Agitation 0 and 1.3 m/s at 100.
+- **Behaviours**: Mill (idle round its middle), Circle (round you at Distance), Approach (closes in and surrounds you over about ten
+  seconds), Pass (sweeps from left to right past you at Distance, and again), Scatter (bursts outward from its middle; those that get far
+  away start again in the middle), Gather (streams in to its middle; those that arrive are replaced from far out).
+- **Actions** (one-shots over the behaviour): Scatter, Swarm passes (streams in from one side, past you and away), Gather, Burst out (they
+  pour out of a hole in front of you and spread).
+- **Level of detail**: the 32 agents that would be heard best (near, loud, moving) are full voices with their own direction, distance,
+  air absorption and Doppler delay; everyone else is the mass: one stream per kind and per eighth of the circle whose event rate,
+  spectrum and level follow the agents it stands for. An agent crossfades between the two.
+- **Agitation** is the main control for a game parameter: speed, rest, gait, wingbeat, calls and level all follow it. A held note's
+  velocity adds a burst that dies away over a couple of seconds; the mod wheel adds up to 50 points.
+- **Seed** sets the swarm; a change dips the sound for under a tenth of a second while the new swarm is built.
+
+## How it plays
+- **Run**: Off (only while a MIDI note or Hold is held), With host (while the host plays, and with notes), Always. The swarm fades in with
+  a time constant of a quarter of a second and out with one of 0.6 s.
+- **MIDI**, any channel, C3 = 60:
+
+  | Note | | What it does |
+  |---|---|---|
+  | 36 (C1) | Scatter | velocity sets how hard |
+  | 37 (C#1) | Swarm passes | |
+  | 38 (D1) | Gather | |
+  | 39 (Eb1) | Burst out | |
+  | 40 (E1) and up | Hold | runs the swarm while held; velocity is an Agitation burst |
+  | CC 1 | Mod wheel | adds Agitation |
+
+  The same actions are buttons in the window; an action runs the swarm while it plays, even with Run Off.
+- **Output**: stereo, or binaural with Headphones on a stereo track (each full voice placed at its own ears, near ones closer), 5.1 or
+  7.1, following the track; the kit's LFE Send feeds the sub. Unused speakers stay silent.
+
+## Export for games
+Rendered offline on a background thread from the settings at the moment you press Render, at the session's rate, as 24-bit stereo WAV
+(binaural when Headphones is on), and dragged out of the window as a set (right-click to save copies or show the folder). Sets never
+dragged out are removed when the window closes.
+- **Seamless loop** (Loop Length 5 to 30 s): the swarm is warmed up first, then Length plus a crossfade (a fifth of the length, 0.5 to
+  2 s) is rendered and the extra tail is laid over the head with an equal-power fade, so the last sample runs on into the first.
+- **Agitation ladder**: the same loop (same seed, same length) at Agitation 0, 25, 50, 75 and 100, for a game to crossfade between.
+- **Actions**: Variations (1 to 16) of each of the four actions, each starting and ending in silence.
+- Names: `Pestilence_Rats_Loop.wav`, `Pestilence_Rats_Loop_Agit3.wav` (the third step, Agitation 50), `Pestilence_Rats_Scatter_01.wav`;
+  with two kinds heard, `Pestilence_Rats-Flies_...`.
+
+## The window
+Three panels in the Grimoire look: the swarm seen from above (you in the middle facing up, every creature a dot, Kind A in ember and Kind
+B in old gold, full voices ringed, the mass a faint cloud, rings at 1, 2, 5, 10 and 20 m), the actions, Run, Hold and Silence and the
+note map; the creatures (two pickers with a drawing of each kind, Blend, Count, Agitation, Speed, Size, Behaviour, Surface); Place
+(Distance, Spread, Height, Room, Seed, Volume), the export with its drag chips, and the output (a meter per speaker, Headphones, LFE Send,
+the limiter). The header has Undo and Redo (Ctrl or Cmd + Z, up to 100 steps) and the preset bar (factory and your own presets, save,
+delete, the folder, and arrows).
+
+## Presets
+Plague cellar, Fly-blown corpse, Locust cloud, Bat cave startled, Spider nest, Rats in the walls, Maggot pit, Moths at the lantern, Swarm
+passes overhead, Carrion flies, Ossuary beetles, The horde comes, Gathering storm of flies, Bat colony at dusk, Leaf litter crawlers,
+Crypt of bones, Scattering vermin, Giant moths. Presets leave Run, Loop Length and Variations alone. The parameter defaults are Plague cellar, so a new instance opens on it.
+
+## Checked offline (synthetic, no listening)
+`tests/pestilence_test.cpp` (recipe at its top; `quick` runs 48 kHz only):
+- every kind with every behaviour and every preset at 44.1, 48 and 96 kHz: finite, peaks at most 0.70, DC under 0.001 (worst 1.4e-4), not silent; the
+  same swarm sits within 1.6 dB at the three rates;
+- 5.1 and 7.1: the speakers the track lacks are exactly silent, the others carry sound, the LFE gets the send; binaural works;
+- seeds repeat and differ for every kind; odd host blocks (1 to 999 samples) give the same samples as 512-sample blocks; no allocation
+  in `process()` (operator new counted) with notes, actions and a seed change;
+- Run Off is silent, a held note runs the swarm, it falls more than 50 dB within 4 s of the release; notes 36 to 39 fire the actions;
+- loops of 5, 6 and 30 s: exact length, the step across the seam under twice the 99th-percentile step inside the loop, the level across
+  the seam within the loop's own variation; the ladder rises at every step, 7.7 to 12.2 dB from 0 to 100 by kind; every action starts
+  and ends in silence and its variations differ;
+- CPU at 48 kHz on one core of the test machine: 5 to 14 % at Count 50, 7 to 16 % at Count 400 in stereo, up to 20 % at Count 400
+  binaural (Maggots are the dearest);
+- plausibility by measurement: fly wingbeat 190 Hz, beetle 87.5 Hz, locust strokes 19.6 a second, bat 11.6, moth 30.3; rat strides 2.2
+  a second walking and 9.1 sprinting.
+
+Not heard, not built for a DAW; every level and preset is a first guess. Known to be weak by design: the limiter has no look-ahead, so
+loud presets (Maggot pit, Fly-blown corpse, Bat cave startled) reach its 0.7 ceiling on single clicks.

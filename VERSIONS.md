@@ -103,6 +103,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Sanctum | 0.4.0 |
 | | | Gurdy | 0.2.0 |
 | | | Forged | 0.2.0 |
+| | | Pestilence | 0.1.0 |
+| | | Carrion | 0.1.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -308,6 +310,34 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
 - Siegecraft: a click on empty ground no longer moves the nearest regiment there, and a double-click there no longer resets one: a regiment moves only from within 22 px of it. The pointer shows the move cursor only over a regiment or YOU.
 - Siegecraft: the Journey dial is dimmed and does not move while Walk Time walks you.
 - Siegecraft: blown up, the map's captions say the choice ("BATTLE FLOW: WAVES", "ROUTE: ADVANCE"), as the lists are hidden; the gear panel's PLACES heading is no longer cut off.
+
+### Carrion 0.1.0 (2026-12-12): creature bodies in motion from physical models
+- New plugin, group `instruments` (workflow `Build Instruments`, and Build Set 5 (88)); `docs/CARRION.md`. A kit instrument, code `Crrn`:
+  sixteen pads of up to four layers, played by MIDI notes 36 to 51, out in stereo, 5.1 or 7.1. 8 parameters, 8 master presets, the pads
+  saved with the session (`carrion1;`) and in bank files (`.carrion`). Free, no licence key.
+- The movement, not the voice (it pairs with Beastiary, Lich and Ono), every body a model solved per sample: Wings (dragon membrane, bat
+  leather, great and crow feathers, moth; the stroke rate follows the size), Claws (an implicit Hertz contact on stone, wood, bone, metal or
+  earth, scrapes by stick and slip), Scales, Chitin, Bone (fracture, snap, joint creak, rattle) and Flesh.
+- Loops sound while their note is held; fly-bys and orbits move round the listener; a short Hall and a true-peak limiter (latency 144
+  samples at 48 kHz). An export card renders the chosen pad as variations, seamless loops or a Size or Effort ladder, dragged out as WAV.
+- `tests/carrion_test.cpp`: 7907 checks pass on synthetic renders at 44.1, 48 and 96 kHz (no NaN, worst true peak -1.10 dBTP on the factory
+  pads, seeds repeat, block size changes nothing, no allocation in process, loop seams clean). Worst case 32 moving loops: 29 % of a core at
+  48 kHz in stereo.
+- The window (1280 x 840, Grimoire look) is drawn on Linux with the screenshot harness: no layout faults. Not built for Windows or macOS.
+
+### Pestilence 0.1.0 (2026-12-12): swarms round the listener, every creature synthesized
+- New plugin, group `instruments` (workflow `Build Instruments`, and Build Set 5 (87)); `docs/PESTILENCE.md`. A kit instrument, code `Pstl`:
+  up to four hundred rats, flies, locusts, beetles, spiders, bats, maggots or moths moving round the listener in 3D, out in stereo, binaural,
+  5.1 or 7.1. 18 parameters, 18 presets. Free, no licence key.
+- Each creature is synthesized from how it makes its sound (claws and squeaks, wingbeats through body resonances, stridulation,
+  echolocation brought into hearing); the nearest are full voices with their own Doppler, the rest a mass stream. Two kinds mixed by Blend,
+  six behaviours, a small room.
+- MIDI notes 36 to 39 fire the actions (also on buttons); a note from 40 up holds the swarm. The export renders a seamless loop, an
+  Agitation ladder and variations of every action in the background, dragged out as WAV files.
+- `tests/pestilence_test.cpp`: 1102 checks pass at 44.1, 48 and 96 kHz (no NaN, peaks at most 0.70, seeds repeat, block size changes
+  nothing, no allocation in process, loop seams clean, the ladder rises). CPU up to 20 % of a core at Count 400 binaural. The limiter has no
+  look-ahead, so the loudest presets reach its 0.7 ceiling on single clicks.
+- The window (1280 x 840, Grimoire look) is drawn on Linux with the screenshot harness: no layout faults. The parameter defaults are the first preset, Plague cellar, so a new instance opens on it unedited (it showed the name with an edited mark over other settings). Not built for Windows or macOS.
 
 ### Forged 0.2.0 (2026-12-12): the audit fixed, render, takes and undo
 - All 13 faults from the 2026-12-12 audit fixed. The limiter holds true peaks at -1 dBTP (look-ahead plus a true-peak window; latency 136

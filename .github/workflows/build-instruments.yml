@@ -1,6 +1,7 @@
 name: Build Instruments
 
-# The instruments (Gurdy, the medieval groovebox; Forged, the cinematic hit designer). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
+# The instruments (Gurdy, the medieval groovebox; Forged, the cinematic hit designer; Pestilence, the swarm generator;
+# Carrion, creature bodies in motion). Builds only when you ask: Actions tab > "Build Instruments" > Run workflow,
 # tick the plugins you want (Windows always builds), and optionally macOS / Linux. Each ticked plugin is its
 # own job with its own download.
 
@@ -13,6 +14,14 @@ on:
         default: false
       forged:
         description: 'Forged'
+        type: boolean
+        default: false
+      pestilence:
+        description: 'Pestilence'
+        type: boolean
+        default: false
+      carrion:
+        description: 'Carrion'
         type: boolean
         default: false
       mac:
@@ -37,5 +46,19 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Forged
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+  pestilence:
+    if: ${{ inputs.pestilence }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Pestilence
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+  carrion:
+    if: ${{ inputs.carrion }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Carrion
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
