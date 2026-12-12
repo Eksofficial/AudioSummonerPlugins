@@ -89,7 +89,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reach | 1.2.2 |
 | | | Delve | 1.1.3 |
 | | | Prism | 2.23.1 |
-| | | Vane | 1.18.1 |
+| | | Vane | 1.19.0 |
 | | | Chantry | 1.22.0 |
 | | | Reckoner | 1.21.0 |
 | | | Nimbus | 1.16.0 |
@@ -207,6 +207,14 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
   the host clock, presets, the saved pattern and the voice cap; CPU 4.4 % of a core at 44.1 kHz, 9.9 % at 96 (synthetic input).
 - The window is in the house's Grimoire look (ember, old gold and blood accents on soot); drawn on Linux, not yet built for Windows or macOS.
   The prototype was called Vellum; the plugin is Gurdy (its hurdy-gurdy voice is `tHurdy` in the engine).
+
+### Vane 1.19.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's look in Vane's own shape (900 x 624, was 716 high): MAIN has a tall glass with the room in the middle (drag a dot for its cutoff, drag the room for the Orbit, as before), Kind, Mode, Cutoff, Reso down the left and Drive, Orbit, Orbit Rate, Orbit Angle down the right. Under it THE ROOM (Front/Back, Left/Right, Phase, Orbit Sync, Hold Orbit, LFE too, Headphones), VANE (the status and the filter's hex) and THE SPEAKERS (each speaker's own cutoff). Mix and Output are long faders at the foot of every page.
+- **EXTRAS:** the room (it works here too) and every speaker's cutoff on the glass, with Reso F/B, Smooth, Phase Spread | the follower's Amount, Attack, Release as cells; THE SPEAKERS (links, the LFE, solos, Export), THE ORBIT'S PATH and MOVEMENT FROM THE SOUND.
+- **EXPORT:** your sound and the files on the glass, with Pass, Layout, Turns | Headphones File, Input (arm), Forget as cells; what the pass does and the files to drag below.
+- **GAME:** the band on top; the room with the wall and the flight (drag round it for the wall's side), behind the wall and the level and pitch along the pass on the glass, with Occlusion, Wall Width, Leak | Time, Closest, Reach as cells; the fly-by (Doppler, Pass side, Position, Fire, Loop, Auto), each speaker and the meters below.
+- The dark skin keeps the CRT and its glitches, the eye in the hex, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
 ### Reckoner 1.21.0 (2026-12-12): the path pad
 - **A new window, the same sound.** Prism's look in Reckoner's own shape (900 x 624, was 720 high): MAIN has the spectrum on the glass with the chosen node round it (what it is: click to choose, Freq, Gain | Q, Loudness, Loud Above; with ALL chosen the cells move every node, and the node cell switches Add and Absolute). The node keys, ALL and Static/Dynamic sit under the glass. Under them three cards: THE COMPRESSOR (its curve, Auto, Comp On, the order and its eight dials), LEARN (the modes, what to do, Listen and Match, Amount, Undo, Fix Layer, Nodes Follow) and FILTERS AND CARVE (HP, LP, what the EQ works on, Fix Dynamic, Carve and its channel and depth). Makeup and Output are long faders at the foot of every page. EXPAND still fills the window with the EQ.
