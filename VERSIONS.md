@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.5.2 |
 | | | BellOfSilence | 1.6.2 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.21.1 |
+| | | Temper | 2.22.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -207,6 +207,14 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
   the host clock, presets, the saved pattern and the voice cap; CPU 4.4 % of a core at 44.1 kHz, 9.9 % at 96 (synthetic input).
 - The window is in the house's Grimoire look (ember, old gold and blood accents on soot); drawn on Linux, not yet built for Windows or macOS.
   The prototype was called Vellum; the plugin is Gurdy (its hurdy-gurdy voice is `tHurdy` in the engine).
+
+### Temper 2.22.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's look in Temper's own shape (900 x 624, nothing runs under the credit line now): MAIN has the glass with the streams graph in the middle, Mode, Quality and Export down the left and Input (click to arm), the kept sound and the streams and their delay down the right. Under it the status screen and the mode hexagon, THE SPLIT (the chosen mode's dials and its note) and THE STREAMS (meter, Gain, Pan, Mute and Solo for each). Mix, the drag chip and Output sit on a strip at the foot of every page.
+- **EXTRAS:** the room (drag a stream's dot; the wheel is its level) and the streams graph on the glass, with Motion, Rate, Rear | Overlap, Edge, Bleed as cells; ANALYSIS (Share ms, Freq smooth) and STREAM OUTPUTS (where each stream goes).
+- **GAME:** the game band, then Material and the Intensity layers on the glass with Material, Amount, Size | Damping, Follow, Fade Width as cells; THE STREAMS (Material and Comes in for each) and EVERY SPEAKER.
+- RND now shows on every page (it was only on MAIN).
+- The dark skin keeps the CRT and its glitches, the prompt line, the eye, the cracks and runes off dials, cells and the foot faders at their maximum.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
 ### Warden 1.6.0 (2026-12-12): the path pad
 - **A new window, the same sound.** Prism's look in Warden's own shape (900 x 624, was 672 high): MAIN has the glass with what the gate, the de-esser and the limiter take off over time and now, the three switches (Gate, De-esser, Limiter) down the left and the report (Peak, click it to reset; Most Off; Loudness) down the right. Under it a card each for the gate / expander, the de-esser and the limiter (with the latency). Input and Ceiling are long faders at the foot of both pages.
