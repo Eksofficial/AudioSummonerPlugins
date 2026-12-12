@@ -13,4 +13,5 @@ summoner_add_instrument(Forged Frgd "Instrument|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/ForgedBank.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ForgedCore.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/ForgedParams.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/ForgedRender.h
 )

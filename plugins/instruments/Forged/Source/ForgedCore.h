@@ -4,6 +4,7 @@
 // preallocated arena, the speaker layouts, the panner and the motion paths.
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -39,12 +40,31 @@ namespace fgd
         std::uint32_t u32() { return (std::uint32_t) (next() * 4294967296.0); }
     };
 
-    // audio-rate noise: a fast LCG, -1..1
+    // audio-rate noise: a fast LCG, -k..k. k = sqrt (sr / 48000) keeps the noise's spectral density (its level per hertz) the
+    // same at every sample rate, so a filtered or modal-driven noise sounds as loud at 192 kHz as at 44.1 kHz
     struct Noise
     {
-        std::uint32_t s = 1;
+        std::uint32_t s = 1; double k = 1.0;
         void seed (std::uint32_t v) { s = v ? v : 1u; }
-        inline double operator()() { s = s * 1664525u + 1013904223u; return (double) s / 2147483648.0 - 1.0; }
+        void setRate (double sr) { k = std::sqrt (std::max (1000.0, sr) / 48000.0); }
+        inline double operator()() { s = s * 1664525u + 1013904223u; return ((double) s / 2147483648.0 - 1.0) * k; }
+    };
+
+    // a lock-free triple buffer: one writer thread publishes whole values, one reader thread takes the newest
+    template <class T>
+    struct TripleBuffer
+    {
+        T buf[3];
+        std::atomic<int> mid { 1 };   // index of the middle slot; bit 4 = fresh
+        int back = 0, front = 2;
+        T& writeSlot() { return buf[back]; }
+        void publish() { back = mid.exchange (back | 4) & 3; }
+        bool take()    // reader: true when a newer value is in front()
+        {
+            if ((mid.load (std::memory_order_relaxed) & 4) == 0) return false;
+            front = mid.exchange (front) & 3; return true;
+        }
+        const T& frontSlot() const { return buf[front]; }
     };
 
     // asymmetric saturation that turns into odd-harmonic folding when pushed (the prototype's "Grit")
@@ -144,7 +164,8 @@ namespace fgd
         {
             if (! b) return x;
             const double d = b[i], y = d - g * x; b[i] = (float) (x + g * y);
-            if (++i >= n) i = 0; return y;
+            if (++i >= n) i = 0;
+            return y;
         }
     };
 
@@ -158,27 +179,29 @@ namespace fgd
         double f0[N] {}, sig[N] {}, cr[N] {}, ci[N] {}, b[N] {}, w[N] {}, phi[N] {}, u[N] {}, v[N] {};
         double psi[N] {}, b2[N] {}, mass[N] {};   // a second drive point (loose parts rattling against the body)
         double sr = 48000.0;
-        void clear() { n = 0; }
+        void clear() { n = 0; comp = -1.0; }
         void zero() { for (int k = 0; k < n; ++k) u[k] = v[k] = 0.0; }
         // f: Hz, t60: seconds, mass: modal mass (kg), shape: mode shape at the drive point, out: output weight
         bool add (double rate, double f, double t60, double mass, double shape, double out)
         {
             sr = rate;
-            if (n >= N || f < 15.0 || f > sr * 0.45) return false;
+            if (n >= N || f < 15.0 || f > std::min (sr * 0.45, 20000.0)) return false;   // nothing above 20 kHz: inaudible, and it costs
             const double om = kTau * f;
             f0[n] = f; sig[n] = 6.9078 / std::max (0.003, t60);
             phi[n] = shape; w[n] = out; b[n] = shape / (sr * mass * om); this->mass[n] = mass;
             psi[n] = b2[n] = 0.0; u[n] = v[n] = 0.0;
-            tune (n, 1.0);
-            ++n; return true;
+            ++n; tune (n - 1, 1.0);
+            return true;
         }
         void tune (int k, double ratio)
         {
             const double om = kTau * f0[k] * ratio / sr, r = std::exp (-sig[k] / sr);
             cr[k] = r * std::cos (om); ci[k] = r * std::sin (om);
+            comp = -1.0;
         }
         void retune (double ratio) { for (int k = 0; k < n; ++k) tune (k, ratio); }
         void damp (double mul) { for (int k = 0; k < n; ++k) { sig[k] *= mul; } }
+        double comp = -1.0;   // the compliance, cached (it changes only when the modes are retuned)
         void setSecond (int k, double shape) { psi[k] = shape; b2[k] = shape / (sr * mass[k] * kTau * f0[k]); }
         inline double disp2() const { double s = 0.0; for (int k = 0; k < n; ++k) s += psi[k] * v[k]; return s; }
         inline double tick2 (double F, double F2)
@@ -209,7 +232,7 @@ namespace fgd
         // implicit contact helpers: the forces enter as impulses at the start of the step, so the displacement after
         // the step is dispNext (F2) + compliance() * F, which lets the contact force be solved against it
         inline double dispNext (double F2) const { double s = 0.0; for (int k = 0; k < n; ++k) s += phi[k] * (ci[k] * (u[k] + b2[k] * F2) + cr[k] * v[k]); return s; }
-        inline double compliance() const { double s = 0.0; for (int k = 0; k < n; ++k) s += phi[k] * ci[k] * b[k]; return s; }
+        inline double compliance() { if (comp < -0.5) { double s = 0.0; for (int k = 0; k < n; ++k) s += phi[k] * ci[k] * b[k]; comp = std::max (0.0, s); } return comp; }
         inline double tickI (double F, double F2)
         {
             double out = 0.0;
@@ -220,6 +243,25 @@ namespace fgd
                 u[k] = nu; v[k] = nv; out += w[k] * nu;
             }
             return out;
+        }
+        // drops the modes that have died away (their output under thr): a ringing body costs less as its high modes fade
+        void prune (double thr)
+        {
+            const double t2 = thr * thr;
+            for (int k = 0; k < n;)
+            {
+                if (w[k] * w[k] * (u[k] * u[k] + v[k] * v[k]) < t2)
+                {
+                    const int j = --n;
+                    if (k != j)
+                    {
+                        f0[k] = f0[j]; sig[k] = sig[j]; cr[k] = cr[j]; ci[k] = ci[j]; b[k] = b[j]; w[k] = w[j]; phi[k] = phi[j];
+                        u[k] = u[j]; v[k] = v[j]; psi[k] = psi[j]; b2[k] = b2[j]; mass[k] = mass[j];
+                    }
+                    comp = -1.0;
+                }
+                else ++k;
+            }
         }
         // an impulse straight into the velocities (debris bounces): every mode gets imp * its gain
         void strike (double imp) { for (int k = 0; k < n; ++k) u[k] += b[k] * imp; }

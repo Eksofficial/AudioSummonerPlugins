@@ -2,7 +2,9 @@
 
 // Forged parameter table, presets and help. The master section (the Hall, the Texture, the finishing chain) is
 // made of parameters, so hosts can automate it; the sixteen pads and their layers are engine state of their own
-// (ForgedDsp.h: saved with the session, edited in the window, kept when a preset changes).
+// (ForgedDsp.h: saved with the session, edited in the window, kept when a preset changes). Each pad's Level is a
+// parameter too (Pad 1 Level to Pad 16 Level), so a mix can ride each pad; presets leave those, "Notes 36 to 51 only"
+// and "Fold to stereo" alone.
 
 #include "SkParams.h"
 
@@ -16,6 +18,8 @@ namespace fgd
         pTexMix, pTexDrive, pTexTime, pTexFb, pTexMotion, pTexTone,
         // the finishing chain
         pSmash, pGlue, pDrive, pWidth, pCut, pGrit, pVelocity, pVolume,
+        // per pad, and two switches (presets leave these alone)
+        pPad1, pPad16 = pPad1 + 15, pNotesOnly, pFold,
         kNumParams
     };
 
@@ -40,6 +44,16 @@ namespace fgd
         sk::cont ("grit",    "Layer Grit",     0.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
         sk::cont ("vel",     "Velocity",       0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::cont ("volume",  "Volume",         0.0f, 150.0f, 1.0f, 85.0f, 0, "%"),
+        sk::cont ("pad1",  "Pad 1 Level",  0.0f, 150.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("pad2",  "Pad 2 Level",  0.0f, 150.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("pad3",  "Pad 3 Level",  0.0f, 150.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("pad4",  "Pad 4 Level",  0.0f, 150.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("pad5",  "Pad 5 Level",  0.0f, 150.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("pad6",  "Pad 6 Level",  0.0f, 150.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("pad7",  "Pad 7 Level",  0.0f, 150.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("pad8",  "Pad 8 Level",  0.0f, 150.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("pad9",  "Pad 9 Level",  0.0f, 150.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("pad10", "Pad 10 Level", 0.0f, 150.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("pad11", "Pad 11 Level", 0.0f, 150.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("pad12", "Pad 12 Level", 0.0f, 150.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("pad13", "Pad 13 Level", 0.0f, 150.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("pad14", "Pad 14 Level", 0.0f, 150.0f, 1.0f, 100.0f, 0, "%"),
+        sk::cont ("pad15", "Pad 15 Level", 0.0f, 150.0f, 1.0f, 100.0f, 0, "%"), sk::cont ("pad16", "Pad 16 Level", 0.0f, 150.0f, 1.0f, 100.0f, 0, "%"),
+        sk::toggle ("notes1651", "Notes 36 to 51 only", false),
+        sk::toggle ("fold", "Fold to stereo", false),
     };
 
     // Presets change the master section only: the pads are yours (Restore pads in the window brings back the factory ones).
@@ -79,8 +93,10 @@ namespace fgd
             case pCut:      return "A high-pass on the output, from 12 Hz up to about 190 Hz.";
             case pGrit:     return "Scales every layer's own Grit at once. 100 is as the pads set it.";
             case pVelocity: return "How much MIDI velocity changes the hit: 0 plays every note at full force.";
-            case pVolume:   return "The output level, into a look-ahead limiter that keeps the peaks under -0.5 dBFS.";
-            default:        return "";
+            case pVolume:   return "The output level, into a look-ahead limiter that keeps the true peaks under -1 dBTP.";
+            case pNotesOnly:return "On: only notes 36 to 51 (C1 to D#2) play the pads, so a keyboard split or a melody on the same track leaves them alone. Off: every note plays a pad, the sixteen repeating up and down the keyboard.";
+            case pFold:     return "A monitor for surround tracks: folds 5.1 or 7.1 down to the front pair (left and right with the centre and surrounds at -3 dB, the LFE left out), so a surround pad can be checked on headphones. Leave it off to render.";
+            default:        return p >= pPad1 && p <= pPad16 ? "That pad's level, on top of its layers' own levels. A parameter, so it can be automated." : "";
         }
     }
 }

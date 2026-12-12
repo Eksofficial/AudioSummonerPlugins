@@ -1,7 +1,10 @@
 // Forged offline test: every factory pad and every mode of every type, in stereo, 5.1 and 7.1.
 // Checks: no NaN or Inf, peaks under 1, not silent, seeds repeat, CPU. Writes WAVs when given a folder.
+// 0.2.0 adds: true peaks under -1 dBTP on every pad, a full voice pool keeps a new hit, the same level at every rate,
+// master parameters glide.
 #include "ForgedEngine.h"
 #include <chrono>
+#include <memory>
 #include <xmmintrin.h>
 #include <cstdio>
 #include <string>
@@ -19,6 +22,23 @@ static void writeWav (const std::string& path, const std::vector<float>& x, int 
     w32 ((unsigned) sr); w32 ((unsigned) sr * nc * bps); w16 ((unsigned short) (nc * bps)); w16 (16); std::fwrite ("data", 1, 4, f); w32 (data);
     for (long i = 0; i < frames; ++i) for (int c = 0; c < nc; ++c) { int v = (int) std::lround (clampv (x[(size_t) i * kMaxCh + c], -1.0f, 1.0f) * 32767.0f); short s = (short) v; std::fwrite (&s, 2, 1, f); }
     std::fclose (f);
+}
+
+// true peak: 4x oversampled with a 64-tap windowed sinc, over the first nc channels
+static double truePeak (const std::vector<float>& x, int nc)
+{
+    const int L = 4, taps = 16; double best = 0;
+    static double h[L * taps * 2]; static bool made = false;
+    if (! made) { for (int k = 0; k < L * taps * 2; ++k) { const double t = (k - L * taps) / (double) L; const double s = std::abs (t) < 1e-9 ? 1.0 : std::sin (kPi * t) / (kPi * t); h[k] = s * (0.5 - 0.5 * std::cos (kTau * (k + 0.5) / (L * taps * 2))); } made = true; }
+    const long N = (long) (x.size() / kMaxCh);
+    for (int c = 0; c < nc; ++c)
+        for (long n = taps; n + taps < N; ++n)
+            for (int ph = 0; ph < L; ++ph)
+            {
+                double acc = 0; for (int j = -taps; j < taps; ++j) { const int k = (j + taps) * L + ph; acc += x[(size_t) (n + j) * kMaxCh + (size_t) c] * h[k]; }
+                best = std::max (best, std::abs (acc));
+            }
+    return best;
 }
 
 struct Stats { double peak = 0, rms = 0, tail = 0; bool finite = true; double chPeak[kMaxCh] {}; };
@@ -105,6 +125,72 @@ int main (int argc, char** argv)
     }
     // bank text round trip
     { Bank b; check (bankFromText (bankToText (factoryBank()), b) && bankToText (b) == bankToText (factoryBank()), "bank text round trip"); }
+
+    // 0.2.0: the limiter holds -1 dBTP on every pad, at Volume 85 and at 150 (true peak read 4x oversampled, 64 taps)
+    {
+        std::printf ("\n%-22s %8s %8s %8s %8s\n", "pad (stereo)", "peak", "dBTP", "pk@150", "dBTP@150");
+        double worst = 0.0;
+        for (int pad = 0; pad < kPads; ++pad)
+        {
+            double r[4];
+            for (int k = 0; k < 2; ++k)
+            {
+                e.p = Master(); e.p.vol = k ? 1.5 : 0.85; e.reset(); e.setFormat (0); e.update();
+                auto x = renderPad (e, pad, 1.0, 4242u + (unsigned) pad, 4.0);
+                r[k * 2] = stats (x, sr).peak; r[k * 2 + 1] = truePeak (x, 2);
+                worst = std::max (worst, r[k * 2 + 1]);
+            }
+            std::printf ("%-22s %8.3f %8.2f %8.3f %8.2f\n", fac.pads[pad].name, r[0], 20 * std::log10 (r[1]), r[2], 20 * std::log10 (r[3]));
+        }
+        check (worst <= 0.8913 * 1.006, "true peak under -1 dBTP (worst " + std::to_string (20 * std::log10 (worst)) + " dBTP)");
+        e.p = Master(); e.reset(); e.update();
+    }
+    // 0.2.0: a full pool keeps every layer of a new hit (the voice that was just played is never stolen)
+    {
+        e.reset(); e.update();
+        Pad keep = e.bank.pads[0]; Pad& P = e.bank.pads[0]; P.n = 1; P.vary = 0; Layer L; L.type = tBrass; L.mode = 0; L.defaults(); L.p[2] = 1.0f; P.L[0] = L;
+        for (int i = 0; i < 40; ++i) { e.trigger (0, 1.0, (unsigned) i + 1); e.block (kBlk); }
+        for (int b = 0; b < 100; ++b) e.block (kBlk);
+        e.trigger (15, 1.0, 7u);   // Suck to boom: four layers, three of them waiting for the end of the suck
+        int got = 0; for (const auto& v : e.voices) got += v.live && v.pad == 15 && ! v.fading() ? 1 : 0;
+        check (got == e.bank.pads[15].n, "a full pool keeps all " + std::to_string (e.bank.pads[15].n) + " layers of Suck to boom (" + std::to_string (got) + ")");
+        e.bank.pads[0] = keep; e.reset();
+    }
+    // 0.2.0: the same loudness at every rate (dry master, 4 takes each): 96 and 192 kHz run the models at 48 kHz
+    {
+        struct M { int t, m; } modes[4] = { { tStrike, 2 }, { tSwing, 4 }, { tBrass, 0 }, { tRise, 0 } };
+        std::printf ("\n%-8s %-10s %8s %8s %8s %8s  (dB of the dry layer)\n", "type", "mode", "44.1", "48", "96", "192");
+        for (const auto& q : modes)
+        {
+            double lv[4]; const double rates[4] = { 44100, 48000, 96000, 192000 };
+            for (int r = 0; r < 4; ++r)
+            {
+                auto f = std::make_unique<Engine>(); f->prepare (rates[r]); f->p.rv = 0; f->p.tmix = 0; f->p.smash = 0; f->p.glue = 0; f->p.drive = 0; f->p.vol = 0.1; f->settled = false; f->update();
+                Pad& P = f->bank.pads[0]; P.n = 1; P.vary = 0; Layer L; L.type = q.t; L.mode = q.m; L.defaults(); P.L[0] = L;
+                double pw = 0;
+                for (unsigned sd = 1; sd <= 4; ++sd) { f->reset(); auto x = renderPad (*f, 0, 1.0, sd * 31u, 3.0); for (size_t i = 0; i < x.size(); i += kMaxCh) pw += (double) x[i] * x[i] + (double) x[i + 1] * x[i + 1]; }
+                lv[r] = 10 * std::log10 (pw / (rates[r] * 3.0 * 4.0) + 1e-30);
+            }
+            std::printf ("%-8s %-10s %8.2f %8.2f %8.2f %8.2f\n", typeInfo (q.t).name, typeInfo (q.t).modes[q.m], lv[0], lv[1], lv[2], lv[3]);
+            check (std::abs (lv[2] - lv[1]) < 1.0 && std::abs (lv[3] - lv[1]) < 1.0 && std::abs (lv[0] - lv[1]) < 1.5, std::string ("rate-independent level ") + typeInfo (q.t).modes[q.m]);
+        }
+    }
+    // 0.2.0: master parameters glide (Drive 0 to 100 at a block edge on a steady brass note: no step)
+    {
+        e.p = Master(); e.p.drive = 0.0; e.p.rv = 0; e.p.tmix = 0; e.reset(); e.update();
+        Pad keep = e.bank.pads[0]; Pad& P = e.bank.pads[0]; P.n = 1; P.vary = 0; Layer L; L.type = tBrass; L.mode = 0; L.defaults(); L.p[2] = 1.0f; L.p[1] = 0.0f; P.L[0] = L;
+        e.trigger (0, 1.0, 3u);
+        double before = 0, after = 0, prev = 0;
+        for (int b = 0; b < 1500; ++b)
+        {
+            if (b == 1000) e.p.drive = 1.0;
+            e.block (kBlk);
+            for (int j = 0; j < kBlk; ++j) { const double y = e.outBlk[j][0], d = std::abs (y - prev); prev = y; if (b >= 900 && b < 1000) before = std::max (before, d); if (b >= 1000 && b < 1010) after = std::max (after, d); }
+        }
+        std::printf ("Drive 0 to 100: largest step %.4f after, %.4f before\n", after, before);
+        check (after < before * 2.0, "Drive glides (no step)");
+        e.bank.pads[0] = keep;
+    }
     std::printf ("worst CPU %.3f x real time (one pad, %g Hz)\n%s (%d failures)\n", worstRT, sr, fails ? "FAILED" : "ALL PASS", fails);
     return fails ? 1 : 0;
 }

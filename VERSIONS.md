@@ -102,7 +102,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Conflagration | 0.9.0 |
 | | | Sanctum | 0.4.0 |
 | | | Gurdy | 0.2.0 |
-| | | Forged | 0.1.0 |
+| | | Forged | 0.2.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -308,6 +308,19 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
 - Siegecraft: a click on empty ground no longer moves the nearest regiment there, and a double-click there no longer resets one: a regiment moves only from within 22 px of it. The pointer shows the move cursor only over a regiment or YOU.
 - Siegecraft: the Journey dial is dimmed and does not move while Walk Time walks you.
 - Siegecraft: blown up, the map's captions say the choice ("BATTLE FLOW: WAVES", "ROUTE: ADVANCE"), as the lists are hidden; the gear panel's PLACES heading is no longer cut off.
+
+### Forged 0.2.0 (2026-12-12): the audit fixed, render, takes and undo
+- All 13 faults from the 2026-12-12 audit fixed. The limiter holds true peaks at -1 dBTP (look-ahead plus a true-peak window; latency 136
+  samples at 48 kHz, reported to the host). Every model runs at 44.1 or 48 kHz and is interpolated up, so pads sound the same from 44.1 to
+  192 kHz; noise keeps its level per hertz at every rate; gains, mixes, Texture Time, Hall Size and Pre-delay glide per sample; a hit never
+  steals a voice younger than 50 ms; a voice that goes non-finite is dropped; the window edits a copy that reaches the audio thread whole
+  and is what the session saves; the pads text ignores the locale and clamps bad numbers.
+- New: Pad Level 1 to 16 as host parameters, pad rename, undo and redo, takes and round robin, choke groups, solo and mute, Delay in beats,
+  Land on end, bank files (`.forged`), "Notes 36 to 51 only", Fold to stereo, a Punch knob, render of takes and stems dragged out as WAV
+  (`ForgedRender.h`), and the prototype's layers restored. Window 1280 x 900. The pads save as `forged2;`; `forged1;` still loads.
+- `forged_test` and `dsp_test` (30 checks) pass on synthetic renders: every pad at -0.99 dBTP or under at Volume 150, four modes within
+  0.25 dB from 44.1 to 192 kHz, notes land 137 samples after they are played at every block size, worst pad 9 % of a core at 48 kHz.
+- The window is drawn on Linux with the screenshot harness: no layout faults; two notes in the master column (the limiter and the render folder) were drawn in the heading colour and almost unreadable, now in the notes colour. Not built for Windows or macOS.
 
 ### Gurdy 0.2.0 (2026-12-12): the audit's fixes, four patterns with a chain, MIDI and stems out
 - All 11 faults from the 2026-12-12 audit fixed (B1 to B11; `docs/GURDY.md` "Changes from the prototype"): a host re-prepare no longer

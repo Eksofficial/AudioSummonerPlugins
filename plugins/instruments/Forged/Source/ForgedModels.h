@@ -22,7 +22,7 @@ namespace fgd
 {
     struct Hit   // one layer, as triggered (knobs already jittered by the pad's variation)
     {
-        int type = 0, mode = 0, move = 0;
+        int type = 0, mode = 0, move = 0, pad = -1;
         double p[kMaxKnobs] {};
         double vel = 0.85, lvl = 0.8, dly = 0.0, pitch = 0.0, az = 0.0, spread = 0.1, send = 0.25, grit = 1.0;
     };
@@ -61,6 +61,8 @@ namespace fgd
         void clear() { for (auto& x : g) x.live = false; }
         Grain* get() { for (auto& x : g) if (! x.live) return &x; return nullptr; }
         // returns left and right
+        long minGap = 30;   // re-strikes closer than this (0.6 ms) stop the bouncing
+        void setRate (double sr) { minGap = std::max (2L, (long) std::lround (0.000625 * sr)); }
         inline void tick (long t, double& L, double& R)
         {
             L = R = 0.0;
@@ -71,7 +73,7 @@ namespace fgd
                 {
                     x.strike (x.amp); x.amp *= x.e; --x.left;
                     x.interval = (long) (x.interval * x.e); x.next = t + std::max (1L, x.interval);
-                    if (x.interval < 30) x.left = 0;
+                    if (x.interval < minGap) x.left = 0;
                 }
                 const double o = x.tick();
                 L += o * (0.5 - 0.5 * x.side); R += o * (0.5 + 0.5 * x.side);
@@ -93,7 +95,7 @@ namespace fgd
         static const Material M[7] = {
             //  shape       fref  eta0    eta1   mass modes brittle rest soft rough radFc outG fragF fragT60 fragE
             { shPlate,     260, 3.0e-4, 4.0e-4, 3.0, 40, 0.05, 0.85, 1.0, 0.05, 2500, 1.0, 2600, 0.45, 0.55 },   // Steel
-            { shShell,     330, 2.5e-3, 1.0e-3, 2.5, 34, 0.10, 0.70, 1.1, 0.25, 2200, 1.0, 2200, 0.25, 0.50 },   // Armor
+            { shShell,     330, 2.5e-3, 1.0e-3, 2.5, 34, 0.30, 0.70, 1.1, 0.25, 2200, 1.0, 2200, 0.25, 0.50 },   // Armor
             { shBeam,      200, 1.2e-2, 4.0e-3, 4.0, 28, 0.50, 0.50, 1.6, 0.15, 1800, 1.0, 1300, 0.05, 0.40 },   // Wood
             { shSlab,      150, 6.0e-3, 1.2e-2, 40., 30, 0.80, 0.45, 1.0, 0.50, 1500, 1.0, 1900, 0.06, 0.35 },   // Stone
             { shBody,       75, 1.8e-1, 5.0e-2, 25., 10, 0.30, 0.20, 6.0, 0.10,  600, 2.2, 1000, 0.03, 0.20 },   // Body (bone cracks)
@@ -192,6 +194,11 @@ namespace fgd
         // fracture
         double crushAmt = 0, crack = 0, crackEnv = 0; SVF crackF; double crackleRate = 0, crackleDecay = 0;
         double norm = 1, stkMix = 0.5; Biq subLP; double grit = 0;
+        // bounce: each rebound leaves with at least this share of the speed it came in with; the striker gone for good stops the solve
+        double kick = 0.0, vIn = 0.0; long leftAt = -1;
+        // punch: the low thump of the blow, a damped sine falling in pitch, started at the first force peak
+        double punch = 0.0, thF0 = 100, thF1 = 60, thPh = 0, thA = 0, thE = 0, thD = 0.999, thGlide = 0.99, thFr = 0, outPk = 0; bool thOn = false;
+        double crackK = 0.9985;
         long t = 0;
 
         void init (const Hit& h, double rate, Rng& rng, Noise& nz, double& lenSec)
@@ -199,7 +206,8 @@ namespace fgd
             sr = rate; dt = 1.0 / sr; t = 0;
             M = &material (h.mode);
             const double force = h.p[0], size = h.p[1], hard = h.p[2], weight = h.p[3], ring = h.p[4], bounce = h.p[5], rattle = h.p[6], crush = h.p[7];
-            grit = h.p[8] * h.grit;
+            punch = h.p[8]; grit = h.p[9] * h.grit;
+            grains.setRate (sr);
             drum = M->shape == shMembrane;
             const double pm = std::pow (2.0, h.pitch / 12.0);
             const double f1 = M->fref * std::pow (2.0, (0.5 - size) * 4.0) * pm;
@@ -226,14 +234,15 @@ namespace fgd
             // the striker
             m = 0.04 * std::pow (750.0, weight);
             v0 = (0.4 + 9.6 * std::pow (force, 1.4)) * (0.35 + 0.65 * h.vel);
-            const double Tc = std::max (5.5 / sr, 6.0e-3 * std::pow (1.0 / 60.0, hard) * M->soft);
+            const double Tc = std::max (std::max (1.15e-4, 4.0 / sr), 6.0e-3 * std::pow (1.0 / 60.0, hard) * M->soft);   // a floor in time, not samples
             const double vr = 3.0, dmax = Tc * vr / 2.94;
             k = 5.0 * m * vr * vr / (4.0 * std::pow (dmax, 2.5));
             e = clampv (M->rest * (0.55 + 0.45 * hard), 0.05, 0.95);
             rough = M->rough;
             xs = -v0 * dt * 1.5; vs = v0; dprev = 0.0; contact = false; contacts = 0; Fpk = Fprev = 0.0; broke = false; peakSeen = false;
-            const double tb = lerp (0.15, 0.014, bounce);
-            gEff = bounce > 0.01 ? 2.0 * v0 * e / tb : 0.0;
+            const double tb = lerp (0.25, 0.05, bounce);
+            kick = bounce > 0.01 ? 0.65 * bounce : 0.0; vIn = v0; leftAt = -1;
+            gEff = bounce > 0.01 ? 2.0 * v0 * std::max (e, kick) / tb : 0.0;
             // the striker's own ring: steel for hard strikers, wood in the middle, nothing for a fist or a felt mallet
             stkMix = 0.0;
             if (hard > 0.35)
@@ -283,6 +292,11 @@ namespace fgd
             norm = 0.06 * M->outG / std::pow (share, 0.45) / (1.0 + 0.0 * share);
             if (drum) norm *= 0.5;
             subLP.lp (sr, 90.0, 0.707);
+            // punch: 50 to 160 Hz by size, from three times that down in 35 ms, ringing 0.1 to 0.3 s
+            thF1 = 160.0 * std::pow (2.0, (0.5 - size) * 1.4) * pm * (drum ? 0.7 : 1.0) * 0.6; thF0 = thF1 * 3.0;
+            thD = std::exp (-1.0 / ((0.1 + size * 0.2) * sr)); thGlide = std::exp (-1.0 / (0.035 * sr / 3.0));
+            thPh = 0.0; thA = 0.0; thE = 0.0; thFr = thF0; thOn = false; outPk = 0.0;
+            crackK = std::exp (-1.0 / (0.0139 * sr));
             (void) nz;
         }
 
@@ -310,6 +324,8 @@ namespace fgd
 
         void ctl()
         {
+            // once the striker has gone, modes that have rung down to -160 dB are dropped (they cost and are never heard)
+            if (contacts > 0 && ! contact && t - leftAt > (long) (0.05 * sr) && ! drum) body.prune (1.0e-8 / std::max (1.0e-9, norm));
             if (drum && contacts > 0 && ! contact)
             {
                 const double E = body.energy();
@@ -333,14 +349,16 @@ namespace fgd
                 rv += (Fr / rm - rw2 * rx - rz * rv) * dt; rx += rv * dt;
                 if (! std::isfinite (rx)) { rx = rv = 0.0; Fr = 0.0; }
             }
-            const double xsP = xs + (vs - gEff * dt) * dt;
-            const double xbP = body.dispNext (-Fr);
-            const double alpha = dt * dt / m + std::max (0.0, body.compliance());
-            const double D0 = xsP - xbP;
+            // the striker has gone for good (no bounce, moving away for 30 ms): nothing more to solve
+            const bool gone = contacts > 0 && ! contact && gEff == 0.0 && vs <= 0.0 && leftAt >= 0 && t - leftAt > (long) (0.03 * sr);
             double F = 0.0;
+            const double xsP = gone ? 0.0 : xs + (vs + gEff * dt) * dt;
+            const double xbP = gone ? 0.0 : body.dispNext (-Fr);
+            const double alpha = gone ? 1.0 : dt * dt / m + body.compliance();
+            const double D0 = gone ? -1.0 : xsP - xbP;
             if (D0 > 0.0)
             {
-                if (! contact) { contact = true; dprev = 0.0; ++contacts; lam = 1.5 * (1.0 - e) / std::max (0.05, vs); }
+                if (! contact) { contact = true; dprev = 0.0; ++contacts; vIn = std::max (0.0, vs); lam = 1.5 * (1.0 - e) / std::max (0.05, vs); }
                 auto force = [&] (double d) { const double f = k * d * std::sqrt (d) * (1.0 + lam * (d - dprev) * sr); return f > 0.0 ? f : 0.0; };
                 double lo = 0.0, hi = D0, d = D0 * 0.5;
                 for (int it = 0; it < 14; ++it)
@@ -353,19 +371,24 @@ namespace fgd
                     if (std::abs (dn - d) < 1e-13) { d = dn; break; }
                     d = dn;
                 }
-                F = force (d) * (1.0 + rough * 0.6 * nz());
+                F = force (d) * std::max (0.0, 1.0 + rough * 0.6 * nz() / nz.k);
                 dprev = d;
                 if (F > Fpk) Fpk = F;
-                if (! peakSeen && F < Fprev && contacts == 1) { peakSeen = true; if (crushAmt > 0.06 && ! broke) fracture (rng, vel); }
+                if (! peakSeen && F < Fprev && contacts == 1)
+                {
+                    peakSeen = true; if (crushAmt > 0.06 && ! broke) fracture (rng, vel);
+                    if (punch > 0.005) { thOn = true; thE = 1.0; }
+                }
                 Fprev = F;
             }
             else if (contact)
             {
-                contact = false;
+                contact = false; leftAt = t;
+                if (kick > 0.0 && vs > -kick * vIn) vs = -kick * vIn;   // Bounce: thrown back hard enough to come again
                 if (vs < 0.0 && -vs < 0.05 * v0) gEff = 0.0;   // too slow to come back: it settles away
                 if (contacts >= 8) gEff = 0.0;
             }
-            vs += (-F / m - gEff) * dt; xs += vs * dt;
+            if (! gone) { vs += (-F / m + gEff) * dt; xs += vs * dt; }   // gEff pulls the striker back down onto the body (Bounce)
             if (! std::isfinite (xs) || ! std::isfinite (vs)) { xs = -1.0; vs = 0.0; gEff = 0.0; }
 
             const double ob = body.tickI (F, -Fr);
@@ -374,7 +397,7 @@ namespace fgd
 
             // fracture: the crack itself, then a crackle of smaller cracks running through the material
             double ocr = 0.0;
-            if (crackEnv > 1e-4) { ocr = crackF.hp (nz()) * crack * crackEnv; crackEnv *= 0.9985; }
+            if (crackEnv > 1e-4) { ocr = crackF.hp (nz()) * crack * crackEnv; crackEnv *= crackK; }
             if (crackleRate > 1e-6)
             {
                 if (rng.next() < crackleRate)
@@ -387,7 +410,16 @@ namespace fgd
             }
             double gl = 0.0, gr = 0.0; grains.tick (t, gl, gr);
 
-            const double main = (ob + os) * norm;
+            double main = (ob + os) * norm;
+            if (t < (long) (0.004 * sr)) outPk = std::max (outPk, std::abs (main));   // the punch follows the blow's own level
+            if (thOn)
+            {
+                if (thA == 0.0) thA = punch * (0.25 + 0.75 * outPk) * 0.9;
+                thFr = thF1 + (thFr - thF1) * thGlide;
+                thPh += thFr / sr; if (thPh >= 1.0) thPh -= 1.0;
+                main += std::sin (kTau * thPh) * thA * thE * std::min (1.0, (double) (t + 1) / (0.0015 * sr));
+                thE *= thD; if (thE < 1e-5) thOn = false;
+            }
             const double sub = subLP.run (main);
             const double side = (orat * norm);
             y[0] = sat (main - sub + ocr + side * 0.3, grit);
@@ -429,8 +461,9 @@ namespace fgd
         Modes<10> ringB; double ringIn = 0.0, dRingIn = 0.0;
         GrainPool<24> links; double linkRate = 0.0; bool burst = false;
         double flapPh = 0.0, flapRate = 0.0, snapEnv = 0.0, snapAmp = 0.0; SVF snapF;
-        double flutPh = 0.0, flutRate = 80.0;
+        double flutPh = 0.0, flutRate = 80.0, flutDepth = 0.0, speedComp = 1.0;
         long t = 0;
+        static constexpr double kRingDrive = 0.02, kRingOut = 100.0;   // how hard the turbulence shakes the object, and how loud its ring is (Ring)
 
         void init (const Hit& h, double rate, Rng& rng, Arena& arena, double& lenSamples)
         {
@@ -438,9 +471,11 @@ namespace fgd
             const double speed = h.p[0], length = h.p[1]; size = h.p[2]; whistle = h.p[3]; pass = h.p[4]; spin = h.p[5]; ringAmt = h.p[6]; grit = h.p[7] * h.grit;
             const double sz = std::pow (2.0, (size - 0.5) * 1.6);
             dur = std::max (0.05, (0.08 + std::pow (length, 1.5) * 1.6) * (S->translate ? 1.4 : 1.0)) * sr;
-            lenSamples = dur;
             const double vtip = (14.0 + 0.85 * S->vmax * speed) * (0.55 + 0.45 * h.vel) * std::pow (2.0, h.pitch / 24.0);
             vref = 0.6 * S->vmax;
+            // the air's loudness climbs with the cube of the speed (about 60 dB over the knob); half of that is taken back
+            // here so a slow swing is quiet but there (velocity keeps its full effect)
+            speedComp = std::pow ((14.0 + 0.85 * S->vmax * 0.65) / (14.0 + 0.85 * S->vmax * speed), 1.5);
             const double R = S->armR + S->len * sz;
             wmax = vtip / R; vtrans = S->translate ? vtip : 0.0;
             // sources along the object
@@ -455,8 +490,13 @@ namespace fgd
                 s.amp = s.wamp = s.dAmp = s.dW = 0.0; s.tone.clear(); s.wk.clear(); s.whp.y = 0.0;
             }
             phiRot = rng.range (0.0, 0.3); dir = 0.0;
-            // the ear
-            dop.init (arena, 0.1 * sr);
+            // the ear: the line holds the longest distance the path reaches (a long, fast fly-by is well over 100 m)
+            vtrans = S->translate ? vtip : 0.0;
+            double far = S->translate ? std::sqrt (std::pow (vtrans * 0.5 * dur / sr, 2.0) + 2.2 * 2.2) : 1.3 + S->len * 0.5 * sz;
+            far = std::min (far, 0.9 * 343.0);   // under a second of travel
+            const double maxDly = far / 343.0 * sr + 8.0;
+            dop.init (arena, maxDly + 8.0);
+            lenSamples = dur + maxDly;   // the last of it is still on its way to the ear when the swing ends
             dly = distance (0.0) / 343.0 * sr; dDly = 0.0; distG = 0.0; air.y = 0.0;
             // the object's own ring, shaken by the turbulence
             ringB.clear();
@@ -468,9 +508,16 @@ namespace fgd
                 ringB.add (sr, f, clampv (6.9078 / (kPi * f * S->ringEta), 0.004, 6.0), 0.05, std::cos (i * 1.7 + 0.3), std::cos (i * 2.3) * kTau * f);
             }
             links.clear(); linkRate = 0.0; burst = false;
-            flapPh = rng.next(); snapEnv = 0.0; snapF.set (sr, 1400.0 * rng.range (0.8, 1.3), 0.9);
-            flutRate = rng.range (70.0, 110.0);
-            outG = S->outG * 0.2;
+            flapPh = rng.next(); snapEnv = 0.0; snapF.set (sr, 1400.0 * rng.range (0.8, 1.3), 0.9); snapK = std::exp (-1.0 / (0.00594 * sr));
+            // an arrow's fletching: Spin sets how fast it spins and flutters, Ring adds a little to the flutter
+            flutRate = (30.0 + 120.0 * spin) * rng.range (0.9, 1.1);
+            flutDepth = clampv (0.25 * ringAmt + 0.75 * spin, 0.0, 0.95);
+            outG = S->outG * 0.2 * speedComp;
+            // Ring: how hard the turbulence shakes the object. A blade, a staff, an arrow and an axe ring far less than a
+            // chain or cloth flaps, so their Ring is boosted (measured offline: at 1 the ring sits about level with the air)
+            static const double rGain[6] = { 5.0, 4.5, 1.0, 8.0, 1.0, 2.8 };
+            const int sm = clampv (h.mode, 0, 5);
+            ringK = (S->links || S->cloth) ? ringAmt : rGain[sm] * std::pow (ringAmt, 1.3);
         }
 
         double distance (double ph) const
@@ -523,7 +570,7 @@ namespace fgd
             azOff = S->translate ? std::atan2 (vtrans * (ph - 0.5) * dur / sr, lerp (2.2, 0.35, pass)) / kDeg * (0.3 + 0.7 * pass)
                                  : pass * 70.0 * (ph - 0.5) * 2.0 * (spin < 0.05 ? 1.0 : 0.3);
             // turbulence shaking the object
-            const double ra = ringAmt * (vt / vref) * (vt / vref) * 0.0025;
+            const double ra = ringK * (vt / vref) * (vt / vref) * kRingDrive * speedComp;
             dRingIn = (ra - ringIn) / kCR;
             // chain links striking each other, and the snap of the whole chain as the swing stops
             if (S->links)
@@ -534,7 +581,7 @@ namespace fgd
             if (S->cloth) flapRate = 0.55 * vt / (0.45 * std::pow (2.0, (size - 0.5))) / sr;
             curS = s;
         }
-        double curS = 0.0;
+        double curS = 0.0, snapK = 0.9965, ringK = 0.0;
 
         void spawnLink (Rng& rng, double a, long delay)
         {
@@ -555,10 +602,16 @@ namespace fgd
                 s.amp += s.dAmp; s.wamp += s.dW;
                 x += s.tone.bp (nz()) * s.amp + s.whp.hp (s.wk.lp (nz())) * s.wamp;
             }
-            if (S->translate) { flutPh += flutRate / sr; if (flutPh >= 1.0) flutPh -= 1.0; x *= 1.0 + 0.5 * std::sin (kTau * flutPh) * ringAmt; }
+            if (S->translate)
+            {
+                // the vanes pass the air in pulses (sin^4 has a mean of 3/8, so the level stays about the same)
+                flutPh += flutRate / sr; if (flutPh >= 1.0) flutPh -= 1.0;
+                const double sn = std::sin (kPi * flutPh), s4 = sn * sn * sn * sn / 0.375;
+                x *= (1.0 - flutDepth) + flutDepth * s4;
+            }
             dir += dDir; x *= dir;
             ringIn += dRingIn;
-            x += ringB.tick (nz() * ringIn) * 0.02;
+            x += ringB.tick (nz() * ringIn) * kRingOut;
             double sl = 0.0, sr2 = 0.0;
             if (S->links)
             {
@@ -569,13 +622,13 @@ namespace fgd
             {
                 flapPh += flapRate;
                 if (flapPh >= 1.0) { flapPh -= 1.0; snapEnv = 1.0; snapAmp = std::pow (curS, 2.5) * (0.3 + 1.2 * ringAmt) * rng.range (0.6, 1.0); }
-                if (snapEnv > 1e-4) { const double sn = snapF.bp (nz()) * snapEnv * snapAmp * 2.0; snapEnv *= 0.9965; x += sn; sl += sn * 0.3; sr2 += sn * 0.3; }
+                if (snapEnv > 1e-4) { const double sn = snapF.bp (nz()) * snapEnv * snapAmp * 2.0; snapEnv *= snapK; x += sn; sl += sn * 0.3; sr2 += sn * 0.3; }
             }
             dop.write (x);
             dly += dDly; distG += dDistG;
             const double heard = air.lp (dop.read (std::max (1.0, dly))) * distG;
             y[0] = sat (heard * outG, grit);
-            y[1] = sat (sl, grit * 0.5); y[2] = sat (sr2, grit * 0.5); y[3] = 0.0;
+            y[1] = sat (sl * speedComp, grit * 0.5); y[2] = sat (sr2 * speedComp, grit * 0.5); y[3] = 0.0;
             ++t;
         }
     };
@@ -585,20 +638,21 @@ namespace fgd
     // ======================================================================================================
     struct Brass
     {
-        static constexpr int kPlayers = 8, kSteep = 3, kSteepLen = 64;
+        static constexpr int kPlayers = 8, kSteep = 3, kSteepLen = 256;   // the steepener holds up to 80 samples at 192 kHz
         struct Player
         {
             DelayLine bore; double len = 100, lenT = 100, lipF = 100;
             double x = 0.02, xv = 0.0, om = 100.0;      // the lips: opening and its speed, resonance
             double lpy = 0, lpa = 0.5, last = 0;
-            double sbuf[kSteep][kSteepLen] {}; int sw = 0;
+            float sbuf[kSteep][kSteepLen] {}; int sw = 0;
             double f0 = 100, gain = 1, side = 0, growlF = 30, growlPh = 0; long onset = 0; bool sub = false; double fall = 0;
             OnePole breath; OnePole bellHP;
         };
         Player pl[kPlayers]; int np = 0;
-        double sr = 48000.0, maxP = 0.8, steepK = 0.0, growl = 0.0, grit = 0.0, bell = 0.5, dropSemis = 0.0;
+        double sr = 48000.0, maxP = 0.8, steepK = 0.0, growl = 0.0, grit = 0.0, bell = 0.5, dropSemis = 0.0, steepS = 1.0, boreA = 0.01;
         long att = 1, hold = 1, rel = 1; long t = 0; double outG = 1.0; bool machine = false, horns = false;
         Modes<28> tank; Biq subLP;
+        static constexpr double kTankOut = 2.5e-3 * 200.0;   // the tank rings about as loud as the section (it was 48 dB under)
 
         void init (const Hit& h, double rate, Rng& rng, Arena& arena, double& lenSec)
         {
@@ -607,11 +661,13 @@ namespace fgd
             growl = h.p[4]; bell = h.p[7]; grit = h.p[8] * h.grit;
             att = (long) ((0.03 + std::pow (swell, 1.5) * 1.5) * sr);
             hold = (long) ((0.25 + std::pow (length, 1.4) * 4.0) * sr);
-            rel = (long) ((0.25 + drop * 0.5) * sr);
+            rel = (long) ((0.25 + drop * 1.2) * sr);   // a fall needs time to be heard
             dropSemis = drop * 12.0;
             lenSec = (double) (att + hold + rel) / sr;
             maxP = 0.4 + 0.6 * blow;
             steepK = blow * blow * 8.0;
+            steepS = sr / 48000.0;                              // the steepener's delays are times (set at 48 kHz), not samples
+            boreA = 1.0 - std::exp (-1.0 / (0.00208 * sr));     // the bore follows a new length over about 2 ms
             const double rootM = std::round (28.0 + root * 20.0) + h.pitch + (horns ? 12.0 : 0.0);
             static const double offs[kPlayers] = { 0, 0, -12, 12, 7, 0, 12, -12 };
             static const double gains[kPlayers] = { 1.0, 0.9, 0.85, 0.65, 0.5, 0.8, 0.55, 0.6 };
@@ -621,12 +677,14 @@ namespace fgd
             {
                 Player& p = pl[i];
                 const double cents = rng.sym() * 7.0;
-                p.f0 = std::max (24.0, mtof (rootM + offs[i] + cents / 100.0));
+                // under 27.5 Hz a player would only buzz: it folds up an octave (and again if it must), so it stays in tune
+                p.f0 = mtof (rootM + offs[i] + cents / 100.0);
+                while (p.f0 < 27.5) p.f0 *= 2.0;
                 p.gain = gains[i]; p.side = sides[i]; p.sub = offs[i] < 0;
                 p.onset = (long) (rng.next() * 0.035 * sr);
                 p.growlF = rng.range (24.0, 38.0); p.growlPh = rng.next();
-                const double fmin = std::max (22.0, p.f0 * std::pow (2.0, -dropSemis / 12.0));
-                p.bore.init (arena, 2.0 * sr / fmin + 16.0);
+                const double fmin = std::max (13.0, p.f0 * std::pow (2.0, -dropSemis / 12.0));
+                p.bore.init (arena, 1.05 * sr / fmin + 16.0);
                 p.x = kX0; p.xv = 0.0; p.lpy = p.last = 0.0;
                 for (auto& row : p.sbuf) for (auto& v : row) v = 0.0;
                 p.sw = 0; p.fall = 0.0;
@@ -670,7 +728,7 @@ namespace fgd
             if (dropSemis > 0.0 && t > att + hold)
             {
                 const double ph = clampv ((double) (t - att - hold) / (double) rel, 0.0, 1.0);
-                const double ratio = std::pow (2.0, -dropSemis * ph * ph / 12.0);
+                const double ratio = std::pow (2.0, -dropSemis * (1.0 - (1.0 - ph) * (1.0 - ph)) / 12.0);   // falls fast, then settles
                 for (int i = 0; i < np; ++i) tunePlayer (pl[i], ratio);
             }
         }
@@ -679,7 +737,7 @@ namespace fgd
         {
             if (tt < att) { const double x = (double) tt / att; return x * x * (3.0 - 2.0 * x) * (1.0 + 0.2 * x * maxP); }
             if (tt < att + hold) { const double x = (double) (tt - att) / (0.2 * sr); return 1.0 + 0.2 * maxP * std::exp (-x * 3.0); }
-            const double x = (double) (tt - att - hold) / rel; return x >= 1.0 ? 0.0 : (1.0 - x) * (1.0 - x);
+            const double x = (double) (tt - att - hold) / rel; return x >= 1.0 ? 0.0 : (dropSemis > 0.0 ? (1.0 - x) * (1.0 - 0.5 * x) : (1.0 - x) * (1.0 - x));
         }
 
         inline void tick (Noise& nz, double* y)
@@ -690,7 +748,7 @@ namespace fgd
                 Player& p = pl[i];
                 const long tt = t - p.onset;
                 if (tt < 0) continue;
-                p.len += (p.lenT - p.len) * 0.01;
+                p.len += (p.lenT - p.len) * boreA;
                 p.growlPh += p.growlF / sr; if (p.growlPh >= 1.0) p.growlPh -= 1.0;
                 const double br = p.breath.lp (nz());
                 const double g = 1.0 + growl * (0.3 * std::sin (kTau * p.growlPh) + 0.12 * br);
@@ -709,20 +767,21 @@ namespace fgd
                 double s = p.last;
                 for (int k = 0; k < kSteep; ++k)
                 {
-                    double* b = p.sbuf[k];
-                    b[p.sw] = s;
-                    const double d = clampv (20.0 - steepK * s * 4.0, 1.0, kSteepLen - 3.0);
+                    float* b = p.sbuf[k];
+                    b[p.sw] = (float) s;
+                    const double d = clampv ((20.0 - steepK * s * 4.0) * steepS, std::max (1.0, steepS), kSteepLen - 3.0);
                     const double pos = (double) p.sw - d + kSteepLen;
                     const int i0 = (int) pos; const double fr = pos - i0;
-                    s = b[i0 % kSteepLen] + (b[(i0 + 1) % kSteepLen] - b[i0 % kSteepLen]) * fr;
+                    const double a0 = b[i0 & (kSteepLen - 1)];
+                    s = a0 + (b[(i0 + 1) & (kSteepLen - 1)] - a0) * fr;
                 }
-                p.sw = (p.sw + 1) % kSteepLen;
+                p.sw = (p.sw + 1) & (kSteepLen - 1);
                 const double o = p.bellHP.hp (s) * p.gain;
                 if (p.sub) sb += o;
                 if (p.side < -0.3) l += o; else if (p.side > 0.3) r += o; else c += o;
             }
             double tk = 0.0;
-            if (machine) tk = tank.tick ((c + l + r) * 40.0) * 2.5e-3;
+            if (machine) tk = tank.tick ((c + l + r) * 40.0) * kTankOut;
             const double sub = subLP.run (sb);
             y[0] = sat ((c - sub * 0.5 + tk) * outG, grit);
             y[1] = sat ((l + tk * 0.5) * outG, grit);
@@ -751,6 +810,8 @@ namespace fgd
         DelayLine pipe; double pipeLen = 100, pipeFb = 0, pipeLp = 0, jetAmp = 0, dJet = 0, edgeAmp = 0, dEdge = 0, u = 0; SVF jetLP, edgeBP;
         Modes<8> thud; bool thudDone = false;
         Biq subLP; double airAmp = 0, dAir = 0; SVF airBP;
+        Allpass wA[2], wB[2];                    // two different diffusers feed the wide pair, so left and right are not one signal
+        double pumpPh = 0, pumpRate = 0, pumpDepth = 0, casingOut = 0.004;
 
         void init (const Hit& h, double rate, Rng& rng, Arena& arena, double& lenSamples)
         {
@@ -761,6 +822,9 @@ namespace fgd
             lenSamples = dur;
             env = 0.0;
             subLP.lp (sr, 100.0, 0.707);
+            wA[0].init (arena, (int) std::lround (0.0071 * sr)); wA[1].init (arena, (int) std::lround (0.0113 * sr));
+            wB[0].init (arena, (int) std::lround (0.0083 * sr)); wB[1].init (arena, (int) std::lround (0.0137 * sr));
+            pumpPh = 0.0; pumpRate = 0.0; pumpDepth = 0.0;
             airBP.set (sr, 1200.0, 0.8);
             if (mode == 0)
             {
@@ -783,12 +847,14 @@ namespace fgd
             {
                 nBlades = 3.0 + std::round (pulse * 9.0);
                 rpsMax = (20.0 + range * 140.0) * pm / std::sqrt (nBlades / 6.0);
-                for (int k = 0; k < 8; ++k) hAmp[k] = std::pow (k + 1.0, -1.2) * rng.range (0.7, 1.2);
+                // Tone: how sharp the blades' edges are (dark rolloff to bright buzz), and how big and loud the casing is
+                for (int k = 0; k < 8; ++k) hAmp[k] = std::pow (k + 1.0, -(1.2 + (0.5 - tone) * 1.8)) * rng.range (0.7, 1.2);
                 casing.clear();
                 ModeSpec ms[64]; const int nm = buildModes (shShell, rng, 24, ms);
                 const double f1 = 170.0 * std::pow (2.0, (tone - 0.5) * 2.0);
                 for (int i = 0; i < nm; ++i) { const double f = f1 * ms[i].ratio, eta = 1.5e-3 + 6e-4 * f / 1000.0; casing.add (sr, f, clampv (6.9078 / (kPi * f * eta), 0.01, 5.0), 0.2, ms[i].shape, ms[i].obs * kTau * f); }
                 phB = phS = 0.0; rps = mode == 2 ? rpsMax : 0.0;
+                casingOut = 0.004 * 100.0 * std::pow (4.0, (tone - 0.5) * 2.0);   // Tone: a bigger, louder casing
                 bladeAmp = flowAmp = 0.0;
             }
             else
@@ -843,15 +909,18 @@ namespace fgd
                 const double fbp = rps * nBlades;
                 const double bA = s * s; dBladeAmp = (bA - bladeAmp) / kCR;
                 const double fA = s * s * s * airK; dFlow = (fA - flowAmp) / kCR;
-                flowBP.set (sr, clampv (fbp * 1.6, 150.0, 12000.0), 1.1); flowLP.set (sr, clampv (200.0 + 3000.0 * s, 100.0, 9000.0), 0.7);
+                flowBP.set (sr, clampv (fbp * 1.6, 150.0, 12000.0), 1.1); flowLP.set (sr, clampv ((200.0 + 3000.0 * s) * (0.5 + tone), 100.0, 12000.0), 0.7);
                 const double eT = (mode == 1 ? tail : 1.0) * std::min (1.0, (double) t / (0.01 * sr)); dEnv = (eT - env) / kCR;
             }
             else
             {
-                const double k = 3.0 + tension * 6.0;
+                // the draw grows all the way through (it used to stay 20 dB down for most of a long one)
+                const double k = 1.5 + tension * 4.0;
                 const double a = (std::exp (k * ph) - 1.0) / (std::exp (k) - 1.0);
                 u = (6.0 + range * 60.0) * a;
-                const double lv = a * a * a;
+                const double lv = std::pow (std::max (a, 0.0), 1.5) * std::min (1.0, (double) t / (0.03 * sr));
+                // Pulse: the air pumps, faster as the draw grows
+                pumpRate = (1.5 + 10.0 * pulse) * (0.5 + a) / sr; pumpDepth = std::min (0.85, pulse * 1.2);
                 dJet = (lv * airK - jetAmp) / kCR;
                 dEdge = (lv * (1.0 - 0.6 * airK) - edgeAmp) / kCR;
                 jetLP.set (sr, clampv (300.0 + u * 140.0 * (0.5 + tone), 100.0, 16000.0), 0.7);
@@ -885,7 +954,8 @@ namespace fgd
                 }
                 o *= 4.0;
                 airAmp += dAir; o += airBP.bp (nz()) * airAmp;
-                o *= 0.9;
+                // Pulse: the bow eases off as it turns at each end of a stroke, so the strokes are heard
+                o *= 0.9 * (1.0 - 0.75 * pulse * (1.0 - std::abs (stroke)));
             }
             else if (mode == 1 || mode == 2)
             {
@@ -900,7 +970,7 @@ namespace fgd
                 bp *= bladeAmp;
                 const double shaft = std::sin (kTau * phS) * bladeAmp * 0.35;
                 const double flow = flowBP.bp (nz()) * flowAmp * 1.4 + flowLP.lp (nz()) * flowAmp * 0.6;
-                const double cs = casing.tick ((bp * 0.6 + flow) * 1.0) * 0.004;
+                const double cs = casing.tick ((bp * 0.6 + flow) * 1.0) * casingOut;
                 o = (bp * 0.5 + flow + cs) * 0.5;
                 sub = shaft + (mode == 2 ? subLP.run (bp) * 0.6 : 0.0);
             }
@@ -914,11 +984,13 @@ namespace fgd
                 pipeLp += 0.35 * (fbv - pipeLp);
                 pipe.write (in + pipeLp * 0.88);
                 o = (in * 0.6 + pipeLp * 0.6) * 0.6;
+                if (pumpDepth > 0.0) { pumpPh += pumpRate; if (pumpPh >= 1.0) pumpPh -= 1.0; o *= 1.0 - pumpDepth * (0.5 - 0.5 * std::cos (kTau * pumpPh)); }
                 o += thud.tick (0.0) * 0.02;
             }
             const double main = o * env;
             y[0] = sat (main, grit);
-            y[1] = sat (main * 0.35, grit * 0.5); y[2] = -y[1] * 0.8;
+            const double wl = wA[1].run (wA[0].run (main, 0.6), 0.55), wr = wB[1].run (wB[0].run (main, 0.6), 0.55);
+            y[1] = sat (wl * 0.35, grit * 0.5); y[2] = sat (wr * 0.35, grit * 0.5);
             y[3] = sub * env * 0.6 + (mode == 3 ? 0.0 : 0.0);
             ++t;
         }
@@ -929,28 +1001,72 @@ namespace fgd
     // ======================================================================================================
     struct Voice
     {
-        bool live = false; int type = 0; unsigned age = 0;
+        bool live = false; int type = 0; unsigned age = 0; int pad = -1;
         Hit h; double sr = 48000.0; Rng rng; Noise nz; Arena arena;
         long wait = 0, t = 0; int cr = 0; double len = 1.0; long minT = 1, maxT = 1; double pk = 0.0, g = 1.0, send = 0.25;
         bool wide = false, sub = false, first = true; double azOff = 0.0;
+        double pkK = 0.9995;
+        double fade = 1.0, fadeStep = 0.0;   // a voice being stolen or choked fades out over a few milliseconds
         double G[4][kMaxCh] {}, D[4][kMaxCh] {};
         Strike st; Swing sw; Brass br; Rise rs;
 
+        bool fading() const { return fadeStep > 0.0; }
+        void fadeOut (double ms) { if (! live) return; if (wait > 0) { live = false; return; } fadeStep = std::max (fadeStep, 1.0 / std::max (1.0, ms * 0.001 * sr)); }
+        // how long it has been sounding (0 while it still waits for its delay)
+        double ageSec() const { return wait > 0 ? 0.0 : (double) t / sr; }
+
+        // Above 60 kHz every model plays at the host rate divided by a whole number (44.1 or 48 kHz) and is interpolated up
+        // (Catmull-Rom, two model samples late): the objects, the air and the lips then sound the same at every rate, a voice
+        // costs about as much at 192 kHz as at 48, and a hit still starts on its own output sample.
+        static int overFor (double hostRate) { return std::max (1, (int) std::lround (hostRate / 48000.0)); }
+        int over = 1, oph = 0, mcr = 0; double oh[4][4] {};
+
         void start (const Hit& hit, double rate, std::uint32_t seed, int fmt)
         {
-            h = hit; sr = rate; type = hit.type; rng.seed (seed); nz.seed ((seed ^ 0x9E3779B9u) | 1u);
-            arena.reset(); live = true; t = 0; cr = 0; pk = 0.0; first = true; azOff = 0.0;
-            wait = (long) std::round (hit.dly * 0.001 * sr); g = hit.lvl; send = hit.send;
+            h = hit; sr = rate; type = hit.type; pad = hit.pad; rng.seed (seed); nz.seed ((seed ^ 0x9E3779B9u) | 1u);
+            over = overFor (sr); oph = 0; mcr = 0; for (auto& r : oh) for (auto& v : r) v = 0.0;
+            const double ir = sr / over;   // the models' rate
+            nz.setRate (ir);
+            arena.reset(); live = true; t = 0; cr = 0; pk = 0.0; pkK = std::exp (-1.0 / (0.0417 * sr)); first = true; azOff = 0.0; fade = 1.0; fadeStep = 0.0;
+            wait = (long) std::round (hit.dly * 0.001 * sr);
+            g = hit.lvl * std::pow (10.0, modeGainDb (hit.type, hit.mode) / 20.0); send = hit.send;
             minT = (long) (0.1 * sr); maxT = (long) (20.0 * sr);
-            double lenSec = 1.0, lenS = sr;
+            double lenSec = 1.0, lenS = ir;
             switch (type)
             {
-                case tStrike: st.~Strike(); new (&st) Strike(); st.init (hit, sr, rng, nz, lenSec); len = lenSec * sr; wide = true; sub = true; break;
-                case tSwing:  sw.~Swing(); new (&sw) Swing(); sw.init (hit, sr, rng, arena, lenS); len = lenS; minT = (long) lenS; wide = true; sub = false; break;
-                case tBrass:  br.~Brass(); new (&br) Brass(); br.init (hit, sr, rng, arena, lenSec); len = lenSec * sr; minT = (long) len; wide = true; sub = true; break;
-                default:      rs.~Rise(); new (&rs) Rise(); rs.init (hit, sr, rng, arena, lenS); len = lenS; minT = (long) lenS; wide = true; sub = rs.mode == 1 || rs.mode == 2; break;
+                case tStrike: st.~Strike(); new (&st) Strike(); st.init (hit, ir, rng, nz, lenSec); len = lenSec * sr; wide = true; sub = true; break;
+                case tSwing:  sw.~Swing(); new (&sw) Swing(); sw.init (hit, ir, rng, arena, lenS); len = lenS * over; minT = (long) len; wide = true; sub = false; break;
+                case tBrass:  br.~Brass(); new (&br) Brass(); br.init (hit, ir, rng, arena, lenSec); len = lenSec * sr; minT = (long) len; wide = true; sub = true; break;
+                default:      rs.~Rise(); new (&rs) Rise(); rs.init (hit, ir, rng, arena, lenS); len = lenS * over; minT = (long) len; wide = true; sub = rs.mode == 1 || rs.mode == 2; break;
             }
             (void) fmt;
+        }
+
+        inline void modelCtl()
+        {
+            switch (type) { case tStrike: st.ctl(); break; case tSwing: sw.ctl (rng); azOff = sw.azOff; break; case tBrass: br.ctl(); break; default: rs.ctl(); break; }
+        }
+        inline void modelTick (double* y)
+        {
+            switch (type) { case tStrike: st.tick (rng, nz, h.vel, y); break; case tSwing: sw.tick (rng, nz, y); break; case tBrass: br.tick (nz, y); break; default: rs.tick (nz, y); break; }
+        }
+        // the model's next output sample at the host rate
+        inline void next (double* y)
+        {
+            if (over <= 1) { modelTick (y); return; }
+            if (oph == 0)
+            {
+                for (int k = 0; k < 3; ++k) for (int c = 0; c < 4; ++c) oh[k][c] = oh[k + 1][c];
+                if (mcr <= 0) { modelCtl(); mcr = kCR; }
+                modelTick (oh[3]); --mcr;
+            }
+            const double u = (double) oph / over;
+            for (int c = 0; c < 4; ++c)
+            {
+                const double a = oh[0][c], b = oh[1][c], d = oh[2][c], e = oh[3][c];
+                y[c] = b + 0.5 * u * (d - a + u * (2.0 * a - 5.0 * b + 4.0 * d - e + u * (3.0 * (b - d) + e - a)));
+            }
+            if (++oph >= over) oph = 0;
         }
 
         void gains (int fmt)
@@ -974,25 +1090,30 @@ namespace fgd
             first = false;
         }
 
-        // add n samples into B (dry bus) and S (reverb send bus), nc channels
-        void render (float B[][32], float Sd[][32], int n, int fmt)
+        // add n samples into B (dry bus) and S (reverb send bus), nc channels; the pad's level ramps from pg0 to pg1 over the block
+        void render (float B[][32], float Sd[][32], int n, int fmt, double pg0 = 1.0, double pg1 = 1.0)
         {
             int i = 0;
             if (wait > 0) { if (wait >= n) { wait -= n; return; } i = (int) wait; wait = 0; }
             const int nc = layout (fmt).n;
+            const double pgStep = (pg1 - pg0) / std::max (1, n);
             double y[4];
             while (i < n)
             {
                 if (cr <= 0)
                 {
-                    switch (type) { case tStrike: st.ctl(); break; case tSwing: sw.ctl (rng); azOff = sw.azOff; break; case tBrass: br.ctl(); break; default: rs.ctl(); break; }
+                    if (over <= 1) modelCtl();   // above 60 kHz the model keeps its own control clock (next())
                     gains (fmt); cr = kCR;
                 }
                 const int m = std::min (n - i, cr);
                 for (int j = 0; j < m; ++j, ++i)
                 {
-                    switch (type) { case tStrike: st.tick (rng, nz, h.vel, y); break; case tSwing: sw.tick (rng, nz, y); break; case tBrass: br.tick (nz, y); break; default: rs.tick (nz, y); break; }
-                    const double y0 = y[0] * g, y1 = y[1] * g, y2 = y[2] * g, y3 = y[3] * g;
+                    next (y);
+                    // a model that blew up is dropped before it touches the mix (one bad voice must never silence the rest)
+                    if (! (std::isfinite (y[0]) && std::isfinite (y[1]) && std::isfinite (y[2]) && std::isfinite (y[3]))) { live = false; return; }
+                    if (fadeStep > 0.0) { fade -= fadeStep; if (fade <= 0.0) { live = false; return; } }
+                    const double gg = g * fade * (pg0 + pgStep * i);
+                    const double y0 = y[0] * gg, y1 = y[1] * gg, y2 = y[2] * gg, y3 = y[3] * gg;
                     for (int c = 0; c < nc; ++c)
                     {
                         G[0][c] += D[0][c]; double v = y0 * G[0][c];
@@ -1001,8 +1122,7 @@ namespace fgd
                         if (sub) { G[3][c] += D[3][c]; B[c][i] += (float) (y3 * G[3][c]); }
                     }
                     const double a = std::abs (y0) + std::abs (y1) + std::abs (y2) + std::abs (y3);
-                    pk = a > pk ? a : pk * 0.9995;
-                    if (! std::isfinite (pk)) { live = false; return; }
+                    pk = a > pk ? a : pk * pkK;
                     ++t;
                 }
                 cr -= m;

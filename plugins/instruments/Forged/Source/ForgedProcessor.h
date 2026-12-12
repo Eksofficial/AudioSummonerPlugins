@@ -11,6 +11,7 @@ struct ForgedTraits
     static constexpr int kNumParams = fgd::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;
+    static constexpr int kKeepFirst = fgd::pPad1, kKeepLast = fgd::pFold;   // presets change the master section only
     static const sk::ParamInfo* params() { return fgd::kParams; }
     static const std::vector<sk::Preset>& presets() { return fgd::presets(); }
     static const char* name() { return "Forged"; }
@@ -19,4 +20,26 @@ struct ForgedTraits
     static const char* help (int i) { return fgd::help (i); }
 };
 
-using ForgedProcessor = sk::SkProcessor<ForgedTraits>;
+// The pads are saved as the window has them (the message thread's copy in the Dsp, which every edit, undo and restore
+// sets at once), so edits made while the host is stopped are never lost; each edit marks the session as changed.
+class ForgedProcessor : public sk::SkProcessor<ForgedTraits>
+{
+public:
+    void getStateInformation (juce::MemoryBlock& destData) override
+    {
+        sk::SkProcessor<ForgedTraits>::getStateInformation (destData);
+        if (std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (destData.getData(), (int) destData.getSize())); xml != nullptr)
+        {
+            const std::string s = engineForUi().saveExtra();
+            xml->setAttribute ("extra", juce::String::fromUTF8 (s.c_str(), (int) s.size()));
+            destData.reset();
+            copyXmlToBinary (*xml, destData);
+        }
+    }
+
+    // a pad edit from the window (message thread): the session has changed, so the host offers to save it
+    void padsEdited()
+    {
+        updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+    }
+};
