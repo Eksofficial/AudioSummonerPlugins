@@ -138,7 +138,7 @@ namespace snc
             case pOutput: return "Level out of the rack.";
             case pDelta:  return "Hear only what the whole chain changes (the chain against the dry sound).";
             case pMatch:  return "Holds the output at the input's loudness, so you judge the chain and not the level.";
-            case pLowLat: return "Modules with look-ahead (Binding, Measure) drop it, and the chain's delay falls.";
+            case pLowLat: return "Measure drops its look-ahead, so the plugin adds no delay (the limiter then catches a peak as it arrives).";
             case pMonitor: return "How you listen: stereo, or a surround track folded to headphones (Binaural), to a matrix (Lo/Ro, Lt/Rt) or to one speaker.";
             case pBlend:  return "How much of the Side Chapel (the parallel lane through Apse) comes back into the chain.";
             case vlHp:    return "Veil: takes off rumble and low build-up below this, with a soft, slightly drooping corner.";
@@ -153,11 +153,29 @@ namespace snc
             case unWeight: return "Undertow: below 0 holds the lows back when they swell (a boomy note, a proximity swell); above 0 adds weight and harmonics that read on small speakers.";
             case unTune:  return "Undertow: where the low end sits. The split is at 1.6 x Tune, the lift at Tune.";
             case unRoom:  return "Undertow: dips the low mids (3.5 x Tune) while the lows play, so the mud goes and the low end reads.";
-            case hsIn: case hsFreq: case hsAmt: case hsAuto: case hsListen:
-            case brIn: case brType: case brDrive: case brTone: case brMix: case brAuto:
-            case rvIn: case rvRoom: case rvSize: case rvDecay: case rvPre: case rvMix: case rvDuck: case rvFreeze:
-            case lmIn: case lmTarget: case lmGain: case lmCeil: case lmRel: case lmLook: case lmTp:
-                return "Not built yet: this control is saved but does not change the sound.";
+            case hsFreq:  return "Hush: where the sibilance sits. Hush watches a band around here and turns down the top from a little below it.";
+            case hsAmt:   return "Hush: how much it catches and how deep it cuts (up to 20 dB). The S CUT ladder shows what it takes off.";
+            case hsAuto:  return "Hush: the threshold follows the voice, so quiet and loud lines are de-essed alike. Off: a fixed threshold set by Amount.";
+            case hsListen: return "Hush: hear only the band Hush watches, to find the sibilance. Turn it off before you print.";
+            case brType:  return "Brand: the circuit. Tape rounds the top first, Tube warms (second harmonic), Iron thickens the lows, Diode clips one side sooner, Fold folds the peaks (the strongest), Rust wanders and crackles.";
+            case brDrive: return "Brand: how early the circuit starts to round (up to 10 dB into it). Quiet sound passes at the same level; only the peaks change. Saturation adds up down a chain, so a little goes a long way.";
+            case brTone:  return "Brand: darker or brighter, on the saturated sound only (a tilt of up to 4 dB about 700 Hz).";
+            case brMix:   return "Brand: the saturated sound against the clean (parallel).";
+            case brAuto:  return "Brand: holds the saturated sound at the clean sound's level, so you judge the colour and not the loudness.";
+            case rvRoom:  return "Apse: Chamber small and bright, Small Hall, Cathedral long and dark, Plate dense and bright, Crypt stone and very dark, Forest sparse and open.";
+            case rvSize:  return "Apse: how big the room is.";
+            case rvDecay: return "Apse: how long the tail lasts (RT60, the time to fall 60 dB).";
+            case rvPre:   return "Apse: a gap before the room answers. More keeps the dry sound clear in front of it.";
+            case rvMix:   return "Apse: the room against the dry sound inside the Side Chapel. At 100 % only the room comes back (Blend sets how much).";
+            case rvDuck:  return "Apse: the room steps back 9 dB while the sound plays and comes back in the gaps.";
+            case rvFreeze: return "Apse: the tail holds for as long as this is on; nothing new goes in.";
+            case lmTarget: return "Measure: the loudness the screen reads against (short-term LUFS). It does not change the sound; Gain does.";
+            case lmGain:  return "Measure: level into the limiter.";
+            case lmCeil:  return "Measure: the peak the output never passes.";
+            case lmRel:   return "Measure: how quickly the limiter lets go.";
+            case lmLook:  return "Measure: the limiter sees peaks this early and turns down before them. This is the plugin's latency (none with LOW LATENCY).";
+            case lmTp:    return "Measure: also catch the peaks between samples, so a render or an MP3 does not clip at the ceiling.";
+            case hsIn: case brIn: case rvIn: case lmIn: return "Switches the module in or out (a 20 ms crossfade, no click).";
             default: return "";
         }
     }

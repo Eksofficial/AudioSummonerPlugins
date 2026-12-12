@@ -156,7 +156,7 @@ int main()
 
     // 3. the drift is there: two channels fed the same sound differ a little (not by much)
     {
-        defaults (v); v[pMatch] = 0;
+        defaults (v); v[pMatch] = 0; v[rvIn] = 0;   // the room is meant to differ left and right
         const Sig o = render (sine (2.0, 1000.0, 0.25), v);
         double diff = 0, sum = 0; for (size_t i = 24000; i < o.size() / 2; ++i) { diff += (o[2 * i] - o[2 * i + 1]) * (o[2 * i] - o[2 * i + 1]); sum += o[2 * i] * o[2 * i]; }
         const double rel = 10.0 * std::log10 (diff / sum + 1e-20);
@@ -177,10 +177,17 @@ int main()
             { "Litany low -12 -> +12", [] (float* p) { p[eqLg] = 12; } }, { "Binding FET -> Opto", [] (float* p) { p[cpChar] = 0; } },
             { "Binding threshold -60", [] (float* p) { p[cpThr] = -60; } }, { "Undertow -100 -> +100", [] (float* p) { p[unWeight] = 100; } },
             { "Input +12 dB", [] (float* p) { p[pInput] = 12; } }, { "Output -24 dB", [] (float* p) { p[pOutput] = -24; } },
+            { "Hush out", [] (float* p) { p[hsIn] = 0; } }, { "Hush listen", [] (float* p) { p[hsListen] = 1; } },
+            { "Brand out", [] (float* p) { p[brIn] = 0; } }, { "Brand Tape -> Fold", [] (float* p) { p[brType] = 4; } },
+            { "Brand drive 0 -> 100", [] (float* p) { p[brDrive] = 100; } },
+            { "Apse out", [] (float* p) { p[rvIn] = 0; } }, { "Apse Freeze", [] (float* p) { p[rvFreeze] = 1; } },
+            { "Apse Small Hall -> Crypt", [] (float* p) { p[rvRoom] = 4; } }, { "Blend 18 -> 100", [] (float* p) { p[pBlend] = 100; } },
+            { "Measure out", [] (float* p) { p[lmIn] = 0; } }, { "Measure look-ahead 1.5 -> 5", [] (float* p) { p[lmLook] = 5; } },
+            { "Low latency on", [] (float* p) { p[pLowLat] = 1; } }, { "Measure gain +24", [] (float* p) { p[lmGain] = 24; } },
         };
         for (auto& cs : cases)
         {
-            defaults (v); v[vlHp] = 20; v[vlSlope] = 0; v[eqLg] = -12; v[cpChar] = 2; v[unWeight] = -100; v[pMatch] = 1;
+            defaults (v); v[vlHp] = 20; v[vlSlope] = 0; v[eqLg] = -12; v[cpChar] = 2; v[unWeight] = -100; v[pMatch] = 1; v[brDrive] = 0;
             const Sig o = render (s, v, [&] (float* p, size_t i) { if (i == at) cs.fn (p); });
             const double r = clickRatio (o, at, 2400);
             char what[120]; std::snprintf (what, sizeof what, "no click: %s", cs.name);
@@ -285,16 +292,151 @@ int main()
         check (hl > hhh + 10.0, "Litany: the transformer colours the lows first", hl - hhh);
     }
 
+    // 5b. the four newer modules, each on its own (the rest out, MATCH off)
+    auto only = [&] (int in) { defaults (v); v[pMatch] = 0; for (int m : { vlIn, eqIn, hsIn, cpIn, brIn, unIn, rvIn, lmIn }) v[m] = m == in ? 1.0f : 0.0f; };
+    {
+        // Hush: a voice-like 250 Hz tone with bursts of 7 kHz hiss ("s"): the hiss comes down, the tone stays
+        Sig vx = sine (3.0, 250.0, 0.2);
+        { an::Rng r; r.seed (9); an::Svf b1, b2; b1.set (an::Svf::highpass, 5500, 0.7, 0, SR); b2.set (an::Svf::lowpass, 9000, 0.7, 0, SR);
+          for (size_t i = 0; i < vx.size() / 2; ++i) { const double t = std::fmod ((double) i / SR, 0.5); const double e = t > 0.2 && t < 0.35 ? 0.35 : 0.0;
+            const double sn = b2.process (b1.process (r.next(), 0), 0) * e; vx[2 * i] += sn; vx[2 * i + 1] += sn; } }
+        only (hsIn);
+        const Sig o = render (vx, v);
+        const double sib = bandDb (o, 6000, 9000) - bandDb (vx, 6000, 9000), body = bandDb (o, 200, 300) - bandDb (vx, 200, 300);
+        std::printf ("Hush on bursts of 7 kHz hiss over a 250 Hz tone: hiss %.1f dB, tone %.2f dB\n", sib, body);
+        check (sib < -3.0 && sib > -20.0, "Hush: the sibilance down 3..20 dB", sib);
+        check (std::abs (body) < 0.3, "Hush: the voice under it untouched", body);
+        // nothing to catch: a plain tone passes exactly
+        const Sig t = sine (1.0, 300.0, 0.2), to = render (t, v);
+        double e = 0; for (size_t i = 0; i < t.size(); ++i) e = std::max (e, std::abs (to[i] - t[i]));
+        check (e < 1e-6, "Hush with nothing to catch: the sound passes untouched", e);
+        // Listen: only the band
+        v[hsListen] = 1;
+        const Sig ol = render (vx, v);
+        check (bandDb (ol, 200, 300) < bandDb (vx, 200, 300) - 30.0, "Hush Listen: the voice gone, the band left", bandDb (ol, 200, 300) - bandDb (vx, 200, 300));
+    }
+    {
+        // Brand: unity for small signals, harmonics only on the peaks, every type sound and silent in silence
+        only (brIn);
+        const Sig q = sine (1.0, 500.0, an::dbToLin (-40.0));
+        double worstSmall = 0.0, tapeH = 0.0, foldH = 0.0;
+        for (int ty = 0; ty < 6; ++ty)
+        {
+            v[brType] = (float) ty; v[brDrive] = 35; v[brMix] = 100; v[brAuto] = 0;
+            const Sig o = render (q, v);
+            worstSmall = std::max (worstSmall, std::abs (rmsDb (o, 24000) - rmsDb (q, 24000)));
+            v[brDrive] = 100;
+            const Sig h = render (sine (1.0, 500.0, 0.7), v), z = render (Sig ((size_t) SR * 2, 0.0), v);
+            char what[120]; std::snprintf (what, sizeof what, "Brand %s drive 100: finite, under +3 dBFS, silent in silence", kSatType[ty]);
+            check (finite (h) && peak (h) < 1.41 && peak (z) < 1e-9, what, peak (h));
+            double hs = 0; for (int k = 2; k <= 6; ++k) hs += std::pow (10.0, (toneDb (h, 500.0 * k) - toneDb (h, 500.0)) / 10.0);
+            if (ty == 0) tapeH = 10.0 * std::log10 (hs);
+            if (ty == 4) foldH = 10.0 * std::log10 (hs);
+        }
+        std::printf ("Brand: small signals within %.2f dB of the input; drive 100 on a -3 dBFS sine: Tape %.1f dB, Fold %.1f dB of harmonics\n", worstSmall, tapeH, foldH);
+        check (worstSmall < 0.3, "Brand: unity for small signals (Drive does not turn the sound up)", worstSmall);
+        check (foldH > tapeH + 3.0, "Brand: Fold is the strongest", foldH - tapeH);
+        // the default: gentle
+        defaults (v); only (brIn);
+        const Sig d = render (sine (1.0, 1000.0, an::dbToLin (-18.0)), v);
+        double hd = 0; for (int k = 2; k <= 6; ++k) hd += std::pow (10.0, (toneDb (d, 1000.0 * k) - toneDb (d, 1000.0)) / 10.0);
+        std::printf ("Brand default on a -18 dBFS sine: harmonics %.1f dB under\n", 10.0 * std::log10 (hd));
+        check (10.0 * std::log10 (hd) < -50.0, "Brand default: harmonics more than 50 dB under at -18 dBFS", 10.0 * std::log10 (hd));
+    }
+    {
+        // Apse: a click rings for about Decay; Freeze holds it; the lows stay out; Duck steps back under the sound
+        only (rvIn); v[pBlend] = 100; v[rvMix] = 100; v[rvPre] = 0;
+        Sig imp ((size_t) (SR * 4) * 2, 0.0); imp[2 * 100] = imp[2 * 100 + 1] = 0.9;
+        auto envDb = [] (const Sig& s, double t0, double t1) { double m = 0; for (size_t i = (size_t) (t0 * SR); i < (size_t) (t1 * SR); ++i) m += s[2 * i] * s[2 * i]; return 10.0 * std::log10 (m / ((t1 - t0) * SR) + 1e-30); };
+        v[rvDecay] = 1.2;
+        const Sig o = render (imp, v);
+        const double fall = envDb (o, 0.15, 0.25) - envDb (o, 0.75, 0.85);   // over 0.6 s: about 60 * 0.6 / 1.2 = 30 dB
+        const double rt = 60.0 * 0.6 / std::max (1.0, fall);
+        std::printf ("Apse Small Hall, Decay 1.2 s: RT60 measured about %.2f s\n", rt);
+        check (rt > 0.8 && rt < 1.7, "Apse: the tail lasts about Decay", rt);
+        for (int rm = 0; rm < 6; ++rm)
+        {
+            v[rvRoom] = (float) rm; v[rvDecay] = 10.0f;
+            const Sig r = render (pink, v);
+            char what[120]; std::snprintf (what, sizeof what, "Apse %s, Decay 10 s on noise: finite, under +6 dBFS", kRoom[rm]);
+            check (finite (r) && peak (r) < 2.0, what, peak (r));
+        }
+        v[rvRoom] = 1; v[rvDecay] = 1.2f;
+        const Sig fz = render (imp, v, [] (float* p, size_t i) { if (i >= 9600) p[rvFreeze] = 1; });
+        const double held = envDb (fz, 3.0, 3.5) - envDb (fz, 0.25, 0.35);
+        std::printf ("Apse Freeze: the tail 3 s later %.1f dB against at the start\n", held);
+        check (held > -8.0 && held < 3.0, "Apse Freeze: the tail holds", held);
+        v[pDelta] = 1;   // the room alone (the chain against the dry sound)
+        const Sig lo = render (sine (2.0, 40.0, 0.5), v), mi = render (sine (2.0, 1000.0, 0.5), v);
+        check (rmsDb (lo, 48000) < rmsDb (mi, 48000) - 12.0, "Apse: the lows stay out of the room", rmsDb (lo, 48000) - rmsDb (mi, 48000));
+        // Duck: noise bursts, the room under the bursts quieter with Duck on
+        Sig bursts = pink; for (size_t i = 0; i < bursts.size() / 2; ++i) if (std::fmod ((double) i / SR, 1.0) > 0.5) bursts[2 * i] = bursts[2 * i + 1] = 0.0;
+        v[pBlend] = 100; v[rvMix] = 100;
+        const Sig d0 = render (bursts, v); v[rvDuck] = 1; const Sig d1 = render (bursts, v);
+        const double under = envDb (d1, 2.2, 2.45) - envDb (d0, 2.2, 2.45), gap = envDb (d1, 2.75, 2.95) - envDb (d0, 2.75, 2.95);
+        std::printf ("Apse Duck: the room under the sound %.1f dB, in the gaps %.1f dB\n", under, gap);
+        check (under < -3.0 && gap > under + 2.0, "Apse Duck: steps back under the sound, blooms in the gaps", under);
+        // Blend 0: the chapel adds nothing
+        only (rvIn); v[pBlend] = 0;
+        const Sig b0 = render (pink, v); double e = 0; for (size_t i = 0; i < pink.size(); ++i) e = std::max (e, std::abs (b0[i] - pink[i]));
+        check (e < 1e-9, "Blend 0: the Side Chapel adds nothing", e);
+    }
+    {
+        // Measure: the ceiling holds, the latency is the look-ahead, LUFS reads right, the LFE alone
+        only (lmIn); v[lmGain] = 12; v[lmCeil] = -1; v[lmTp] = 1;
+        Dsp d; d.prepare (SR); d.setParams (v);
+        check (d.getLatencySamples() == 72, "Measure: latency 1.5 ms (72 samples at 48 kHz)", d.getLatencySamples());
+        const Sig o = render (pink, v);
+        const double pk = an::linToDb (peak (o));
+        std::printf ("Measure +12 dB into a -1 dB ceiling on noise: peak %.2f dBFS\n", pk);
+        check (pk <= -1.0 + 1e-6, "Measure: the sample peak never passes the ceiling", pk);
+        v[pLowLat] = 1; d.setParams (v);
+        check (d.getLatencySamples() == 0, "LOW LATENCY: Measure's look-ahead dropped", d.getLatencySamples());
+        const Sig ol = render (pink, v);
+        check (an::linToDb (peak (ol)) <= -1.0 + 1e-6, "Measure without look-ahead: the ceiling still holds", an::linToDb (peak (ol)));
+        // a -20 dBFS 1 kHz sine in both channels reads -20 LUFS (BS.1770: one channel of a full-scale 1 kHz sine is -3.01 LUFS)
+        only (lmIn); v[lmGain] = 0;
+        Dsp m; m.prepare (SR); m.setParams (v); double out8[8];
+        for (int i = 0; i < 48000 * 20; ++i) { const double x = 0.1 * std::sin (2.0 * an::kPi * 1000.0 * i / SR); m.process (x, x, out8); }
+        Dsp::View vw; m.fillView (vw);
+        std::printf ("Measure: a -20 dBFS 1 kHz sine reads %.2f LUFS\n", vw.lufs);
+        check (std::abs (vw.lufs - (-20.0)) < 0.3, "Measure: the loudness reading", vw.lufs);
+        // DELTA lines up: with every module out and Measure at 0 dB, DELTA is silence
+        only (lmIn); v[lmGain] = 0; v[pDelta] = 1;
+        const Sig dz = render (sine (1.0, 300.0, 0.2), v);
+        double e = 0; for (size_t i = 9600; i < dz.size(); ++i) e = std::max (e, std::abs (dz[i]));
+        check (e < 1e-9, "DELTA with the look-ahead: the dry sound lined up (silence when nothing changes)", e);
+    }
+
+    // 5c. distortion does not pile up: harmonics of a sine through the whole chain (synthetic test)
+    {
+        auto thd = [&] (double hz, double dbfs) {
+            const Sig o = render (sine (2.0, hz, an::dbToLin (dbfs)), v);
+            double h = 0; for (int k = 2; k <= 8; ++k) if (k * hz < 20000) h += std::pow (10.0, (toneDb (o, hz * k) - toneDb (o, hz)) / 10.0);
+            return 10.0 * std::log10 (h + 1e-30); };
+        defaults (v); v[rvIn] = 0;
+        const double a = thd (1000, -18), b = thd (1000, -6), c = thd (100, -6);
+        std::printf ("default chain (room out): harmonics at 1 kHz -18 dBFS %.1f dB, -6 dBFS %.1f dB, 100 Hz -6 dBFS %.1f dB\n", a, b, c);
+        check (a < -55.0, "default chain: harmonics under -55 dB at -18 dBFS", a);
+        check (b < -40.0 && c < -40.0, "default chain: harmonics under -40 dB at -6 dBFS", std::max (b, c));
+        defaults (v); for (int m : { hsIn, brIn, rvIn, lmIn }) v[m] = 0;
+        const double e = thd (1000, -18);
+        std::printf ("the four first modules at their defaults: %.1f dB at -18 dBFS\n", e);
+        check (e < -60.0, "Veil, Litany, Binding, Undertow at their defaults: harmonics under -60 dB at -18 dBFS", e);
+    }
+
     // 6. surround: a 7.1 frame, LFE untouched, nothing above 8
     {
         Dsp d; d.prepare (SR); defaults (v); v[pMatch] = 0; v[unWeight] = -100; d.setParams (v);
         double in[8], o[8], lfeErr = 0; bool ok = true;
+        const int lat = d.getLatencySamples();
+        auto lfe = [] (int i) { return i < 0 ? 0.0 : 0.2 * std::sin (2.0 * an::kPi * 79.0 * i / SR); };
         for (int i = 0; i < 48000; ++i)
         {
             for (int c = 0; c < 8; ++c) in[c] = 0.2 * std::sin (2.0 * an::kPi * (40.0 + 13.0 * c) * i / SR);
             d.processMulti (in, 8, o);
             for (int c = 0; c < 8; ++c) ok &= std::isfinite (o[c]);
-            lfeErr = std::max (lfeErr, std::abs (o[3] - in[3]));
+            lfeErr = std::max (lfeErr, std::abs (o[3] - lfe (i - lat)));   // only delayed, by Measure's look-ahead
         }
         check (ok, "7.1: finite");
         check (lfeErr < 1e-9, "7.1: the LFE passes untouched", lfeErr);
