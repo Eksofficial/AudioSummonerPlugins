@@ -8,7 +8,10 @@
 //   dynamic node: a band-pass at the node's frequency measures that band; above the Dynamic Threshold the node's gain moves by Dynamic x 12 dB
 //                 (negative cuts more the louder the band is; positive lifts), smoothed (8 ms attack, 120 ms release).
 //   compressor:   gain reduction (dB) from the level the detector sees: level_in - Character x last gain reduction (a feedback detector at 100),
-//                 a soft knee, smoothed in dB with the attack and release. Linked: both channels get the same gain.
+//                 a soft knee, smoothed in dB with the attack and release. Linked: both channels get the same gain. Peak: the level is the peak
+//                 held for 13 ms (a cycle of a low note) and then falling, so a steady tone gets the dial's ratio; the slope makes up for
+//                 Character's feedback, so the static ratio is the dial's at any Character. Auto Makeup adds back half of the average reduction
+//                 (followed over about a second), so a sound under the threshold is left as it is.
 //   Carve:        Send writes this instance's eight band levels to a channel (ReckonerLink.h); Receive reads the channel and, in each band, turns this
 //                 sound down by Depth x 12 dB x clamp ((theirs - ours + 6) / 18).
 // Latency is the limiter's (1.5 ms).
@@ -16,12 +19,14 @@
 #include "SkDsp.h"
 #include "SkMeter.h"
 #include "SkSpectrum.h"
+#include "ReckonerSpec.h"
 #include "SkSpatial.h"
 #include "ReckonerParams.h"
 #include "ReckonerLink.h"
 #include "ReckonerMb.h"
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -146,6 +151,7 @@ namespace rkn
         {
             std::array<float, kBands> inBands {}, outBands {};     // dB, 0 = a full-scale sine
             std::array<float, sk::SpecAnalyser::kCols> specIn {}, specOut {};   // the live spectrum, as Matterize draws it (SkSpectrum.h)
+            std::array<float, sk::SpecAnalyser::kCols> specLearn {};             // the input for LEARN: the same columns, finer, untilted (ReckonerSpec.h)
             std::array<float, kNodes> nodeLevel {}, nodeOffset {}; // each node's band level (dB) and what its dynamic adds now (dB)
             std::array<float, 8> carveCut {}, partner {}, own {};  // Carve: what is taken off each band (dB), what the other instance sends, what this one measures
             std::array<float, kHelpers> helperGain {};             // the Fix layer: what each helper takes off now (dB)
@@ -212,10 +218,11 @@ namespace rkn
             for (int k = 0; k < kNodes; ++k) { det[(size_t) k].c = bandpass (sr, 1000.0, 1.0); det[(size_t) k].reset(); }
             for (int h = 0; h < kHelpers; ++h) { hDet[(size_t) h].c = bandpass (sr, 1000.0, 2.0); hDet[(size_t) h].reset(); }
             for (auto& l : lim) l.prepare (sr, 1.5, 80.0, true);
-            meter.prepare (sr); specIn.prepare (sr); specOut.prepare (sr);
+            meter.prepare (sr); specIn.prepare (sr); specOut.prepare (sr); specLearn.prepare (sr);
             kPow = 1.0 - std::exp (-1.0 / (0.1 * sr));
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
             cached = false; snapped = false; gSnap = false; smK = 1.0 - sk::timeCoef (0.010, sr);
+            if (! link) link = std::make_shared<Link>();   // Carve's shared file is opened here, not on the audio thread when Carve is first switched on
             reset();
         }
         void reset()
@@ -229,8 +236,8 @@ namespace rkn
             for (auto& b : hDet) b.reset(); for (auto& c : hq) for (auto& b : c) b.reset();
             for (int h = 0; h < kHelpers; ++h) { hPw[h] = 0.0; hMean[h] = -120.0; hGain[h] = 0.0; hRaw[h] = 0.0; hAct[h] = false; } bPw = 0.0; aMean = -120.0; aMeanSeed = true;
             for (auto& l : lim) l.reset();
-            meter.reset(); specIn.reset(); specOut.reset();
-            grS = 0.0; grPrev = 0.0; mb.reset(); tick = 0; for (auto& v : nodeEnv) v = 0.0; for (auto& v : nodeOff) v = 0.0; for (auto& v : cutNow) v = 0.0; for (auto& v : cutWant) v = 0.0;
+            meter.reset(); specIn.reset(); specOut.reset(); specLearn.reset();
+            grS = 0.0; grPrev = 0.0; pkEnv = 0.0; pkHold = 0; grMean = 0.0; mb.reset(); tick = 0; for (auto& v : nodeEnv) v = 0.0; for (auto& v : nodeOff) v = 0.0; for (auto& v : cutNow) v = 0.0; for (auto& v : cutWant) v = 0.0;
             inPk = outPk = 0.0;
         }
         void regenerate (unsigned int) {}
@@ -248,9 +255,11 @@ namespace rkn
             makeupDb = v[pMakeup]; autoOn = v[pAuto] > 0.5f; order = v[pOrder] > 0.5f ? 1 : 0; eqMode = std::clamp ((int) (v[pEqMode] + 0.5f), 0, 2);
             carveMode = std::clamp ((int) (v[pCarveMode] + 0.5f), 0, 2); carveSlot = std::clamp ((int) (v[pCarveSlot] + 0.5f), 0, 7); carveDepth = v[pCarveDepth] * 0.01;
             outG = sk::dbToLin (v[pOutput]);
-            for (auto& l : lim) l.setCeiling (sk::dbToLin (v[pCeiling]));
+            ceilLin = sk::dbToLin (v[pCeiling]);
+            for (auto& l : lim) l.setCeiling (thru ? 1.0e12 : ceilLin);
             const double aa = std::exp (-1.0 / (std::max (0.05, (double) v[pAttack]) * 0.001 * sr)), rr = std::exp (-1.0 / (std::max (1.0, (double) v[pRelease]) * 0.001 * sr));
             atkC = aa; relC = rr;
+            holdN = (int) std::lround (0.013 * sr); pkRel = std::exp (-1.0 / (0.005 * sr)); mkK = 1.0 - std::exp (-1.0 / (1.0 * sr));
             detRms = v[pDetMode] > 0.5f; tilt = v[pTilt]; listen = v[pListen] > 0.5f;
             cvDirty = true; cvAtk = std::max (0.005, (double) v[pCvAtk] * 0.001); cvRel = std::max (0.02, (double) v[pCvRel] * 0.001); cvQ = v[pCvWidth];
             { const int rg = std::clamp ((int) (v[pCvRange] + 0.5f), 0, 3); for (int i = 0; i < 8; ++i) rangeOn[i] = rg == 0 || (rg == 1 && i <= 2) || (rg == 2 && i >= 3 && i <= 5) || (rg == 3 && i >= 6); }
@@ -269,33 +278,31 @@ namespace rkn
                 if (trkOnK[k]) trkAny = true; else { trkLogF[k] = std::log ((double) cur[pF (k)]); trkLogQ[k] = std::log ((double) cur[pQ (k)]); trkLvl[k] = 1.0; trkTgtLvl[k] = 1.0; trkExc[k] = 0.0; trkTgtLogF[k] = trkLogF[k]; trkTgtLogQ[k] = trkLogQ[k]; }
             }
             trkRange = v[pTrkRange] * 0.01; trkTau = 0.8 * std::pow (0.05, (double) v[pTrkSpeed] * 0.01);
-            autoDb = autoOn ? std::min (18.0, -thresh * (1.0 - 1.0 / std::max (1.0, (double) ratio)) * 0.5) : 0.0;
+            slopeU = MbComp::feedbackSlope (ratio, character, std::min (atkC, relC));
             if (carveMode == 0) { linkOn = false; }
             // the multiband compressor
             mbN = std::clamp ((int) (v[pMbMode] + 0.5f), 0, 2) == 0 ? 0 : (std::clamp ((int) (v[pMbMode] + 0.5f), 0, 2) == 1 ? 3 : 4);
             if (mbN > 0)
             {
                 const double xf[3] = { v[pMbX0], v[pMbX1], v[pMbX2] };
-                MbComp::Band bd[4]; double sumAuto = 0.0;
+                MbComp::Band bd[4];
                 for (int b = 0; b < mbN; ++b)
                 {
                     bd[b].thr = v[pMbB (b, 0)] + (thresh + 18.0); bd[b].ratio = v[pMbB (b, 1)]; bd[b].atk = v[pMbB (b, 2)] * 0.001; bd[b].rel = v[pMbB (b, 3)] * 0.001; bd[b].gainDb = v[pMbB (b, 4)];
-                    sumAuto += -bd[b].thr * (1.0 - 1.0 / std::max (1.0, bd[b].ratio)) * 0.5;
                 }
                 mb.setup (mbN, xf, bd, knee, character, detRms, std::clamp ((int) (v[pMbSolo] + 0.5f), 0, 4));
-                autoDb = autoOn ? std::min (18.0, sumAuto / (double) mbN) : 0.0;
             }
         }
 
         // for the multichannel wrapper (Multi, below)
         void setEqOverride (int m) { eqOv = m; }
         void setFollower (bool f) { follower = f; }
-        void setThru (bool t) { thru = t; }
+        void setThru (bool t) { thru = t; for (auto& l : lim) l.setCeiling (t ? 1.0e12 : ceilLin); }   // Off: untouched (the limiter only delays it)
         void setTrim (double lin) { pairTrim = lin; }
         void setExtGr (double g) { extGr = g; }
         double grNow() const { return grS; }
-        double grApplied() const { return std::max (grS, extGr); }
-        bool compActive() const { return compOn; }
+        double grApplied() const { return thru || ! compOn ? 0.0 : std::max (grS, extGr); }   // what is taken off this pair now (the link included)
+        bool compActive() const { return compOn && ! thru; }
         void copyCarve (const Dsp& L)
         {
             linkOn = L.linkOn;
@@ -310,7 +317,7 @@ namespace rkn
         void fillView (View& v) const
         {
             for (int b = 0; b < kBands; ++b) { v.inBands[(size_t) b] = (float) bandDb (0, b); v.outBands[(size_t) b] = (float) bandDb (1, b); }
-            v.specIn = specIn.cols(); v.specOut = specOut.cols();
+            v.specIn = specIn.cols(); v.specOut = specOut.cols(); v.specLearn = specLearn.cols();
             for (int k = 0; k < kNodes; ++k) { v.nodeLevel[(size_t) k] = (float) nodeEnv[k]; v.nodeOffset[(size_t) k] = (float) nodeOff[k]; }
             for (int i = 0; i < 8; ++i) { v.carveCut[(size_t) i] = (float) cutNow[i]; v.partner[(size_t) i] = (float) partnerDb[i]; v.own[(size_t) i] = (float) ownDb[i]; }
             for (int h = 0; h < kHelpers; ++h) v.helperGain[(size_t) h] = (float) hGain[h];
@@ -324,7 +331,7 @@ namespace rkn
                 v.trkLevel[(size_t) k] = on ? (float) trkLvl[k] : 1.0f; v.trkExcess[(size_t) k] = on ? (float) trkExc[k] : 0.0f;
             }
             v.galeMorph = (float) galeM; v.galeLevelDb = (float) (10.0 * std::log10 (galePw + 1.0e-12) + 3.01);
-            v.gr = (float) grS; v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.lufs = (float) meter.momentary(); v.carveLive = linkOn;
+            v.gr = (float) grApplied(); v.inLevel = (float) std::min (1.0, inPk); v.outLevel = (float) std::min (1.0, outPk); v.lufs = (float) meter.momentary(); v.carveLive = linkOn;
         }
 
         inline void process (double inL, double inR, double* out)
@@ -332,6 +339,7 @@ namespace rkn
             if (! std::isfinite (inL)) inL = 0.0;
             if (! std::isfinite (inR)) inR = 0.0;
             if ((tick++ & 15) == 0) update();
+            autoDb = autoOn ? std::min (18.0, 0.5 * grMean) : 0.0;
             if (! gSnap) { outS = outG * pairTrim; cmS = compMix; mkS = autoDb + makeupDb; gSnap = true; }
             outS += (outG * pairTrim - outS) * smK; cmS += (compMix - cmS) * smK; mkS += (autoDb + makeupDb - mkS) * smK;   // 1.20.0: Output, Trim, Mix and Makeup glide
             galePw += (0.5 * (inL * inL + inR * inR) - galePw) * (1.0 / (0.3 * sr));
@@ -339,14 +347,14 @@ namespace rkn
             inPk = std::max (inPk * 0.9997, std::max (std::abs (inL), std::abs (inR)));
             // the analyser, and the node detectors, hear the input
             const double mi = 0.5 * (inL + inR);
-            analyse (0, mi); specIn.push (mi);
+            analyse (0, mi); specIn.push (mi); if (! follower || trkAny) specLearn.push (mi);
             const double dry[2] = { inL, inR };
             if (order == 0) { eqStage (x, mi); compStage (x); }
             else { compStage (x); eqStage (x, mi); }
             carveStage (x);
             if (listen) { x[0] = detL; x[1] = detR; }
             if (thru) { x[0] = inL; x[1] = inR; }
-            for (int c = 0; c < 2; ++c) x[c] *= outS;
+            if (! thru) for (int c = 0; c < 2; ++c) x[c] *= outS;   // Off: no Output or Trim either
             (void) dry;
             lim[0].process (x[0], x[1], x[0], x[1]);
             if (! std::isfinite (x[0]) || ! std::isfinite (x[1])) { x[0] = x[1] = 0.0; reset(); }
@@ -438,7 +446,7 @@ namespace rkn
         void trackTargets()
         {
             constexpr int N = sk::SpecAnalyser::kCols;
-            const auto& cols = specIn.cols();
+            const auto& cols = specLearn.cols();                                               // finer than the display's, untilted
             static const struct Tab { double hz[N]; Tab() { for (int c = 0; c < N; ++c) hz[c] = sk::SpecAnalyser::colHz (c); } } tab;
             double mx = -200.0; for (int c = 0; c < N; ++c) mx = std::max (mx, (double) cols[(size_t) c]);
             std::array<double, N> w {}, prom {};
@@ -596,11 +604,12 @@ namespace rkn
             if (! compOn) return;
             if (mbN > 0)
             {
-                const double dL = x[0], dR = x[1]; double w[2];
-                mb.process (x, w);
+                double w[2];
+                const double own = mb.maxGr(), extra = std::pow (10.0, -std::max (0.0, extGr - own) / 20.0);   // the pair link: down to the linked reduction
+                mb.process (x, w, cmS, std::pow (10.0, mkS / 20.0), extra);                                     // Comp Mix band by band
                 grS = mb.maxGr(); grPrev = grS;
-                const double g = std::pow (10.0, mkS / 20.0);
-                x[0] = dL * (1.0 - cmS) + w[0] * g * cmS; x[1] = dR * (1.0 - cmS) + w[1] * g * cmS;
+                grMean += (mb.meanGr() + std::max (0.0, extGr - own) - grMean) * mkK;
+                x[0] = w[0]; x[1] = w[1];
                 return;
             }
             const double dryL = x[0], dryR = x[1];
@@ -609,11 +618,17 @@ namespace rkn
             detL = dl; detR = dr;
             double lvIn;
             if (detRms) { const double pw = std::max (dl * dl, dr * dr); rmsPw += (pw - rmsPw) * 0.002; lvIn = 10.0 * std::log10 (std::max (1.0e-12, rmsPw)) + 3.01; }
-            else lvIn = 20.0 * std::log10 (std::max (1.0e-6, std::max (std::abs (dl), std::abs (dr))));
+            else
+            {   // the peak, held over a cycle of a low note (13 ms), then falling (5 ms): a raw |x| made the gain follow the waveform
+                const double a = std::max (std::abs (dl), std::abs (dr));
+                if (a >= pkEnv) { pkEnv = a; pkHold = holdN; } else if (pkHold > 0) --pkHold; else pkEnv *= pkRel;
+                lvIn = 20.0 * std::log10 (std::max (1.0e-6, pkEnv));
+            }
             const double lv = lvIn - character * grPrev;                         // at Character 100 the detector sees what comes out
-            const double target = compGr (lv, thresh, ratio, knee);
+            const double target = MbComp::grFromSlope (lv, thresh, slopeU, knee);   // the slope makes up for the feedback: the dial's ratio at any Character
             grS = target > grS ? target + (grS - target) * atkC : target + (grS - target) * relC;
             grPrev = grS;
+            grMean += (std::max (grS, extGr) - grMean) * mkK;                    // Auto Makeup follows the average reduction
             const double g = std::pow (10.0, (-std::max (grS, extGr) + mkS) / 20.0);
             const double wl = dryL * g, wr = dryR * g;
             x[0] = dryL * (1.0 - cmS) + wl * cmS; x[1] = dryR * (1.0 - cmS) + wr * cmS;
@@ -635,6 +650,7 @@ namespace rkn
         double thresh = -18.0, ratio = 2.0, knee = 6.0, character = 0.3, compMix = 1.0, makeupDb = 0.0, autoDb = 0.0, carveDepth = 0.5, outG = 1.0;
         MbComp mb; int mbN = 0;
         double atkC = 0.99, relC = 0.999, grS = 0.0, grPrev = 0.0, inPk = 0.0, outPk = 0.0;
+        double slopeU = 0.5, pkEnv = 0.0, pkRel = 0.996, grMean = 0.0, mkK = 2.0e-5, ceilLin = 0.89; int pkHold = 0, holdN = 624;
         int order = 0, eqMode = 0, carveMode = 0, carveSlot = 0, tick = 0, carveTick = 0;
         std::array<std::array<Bq, kNodes>, 2> eq;
         std::array<Bq, 2> hp, lp, scHp;
@@ -652,13 +668,13 @@ namespace rkn
         double detPow[kNodes] {}, nodeEnv[kNodes] {}, nodeOff[kNodes] {}, cutNow[8] {}, cutWant[8] {}, ownDb[8] {}, partnerDb[8] {};
         std::array<sk::Limiter, 1> lim;
         sk::LoudMeter meter;
-        sk::SpecAnalyser specIn, specOut;
+        sk::SpecAnalyser specIn, specOut; LearnSpec specLearn;
         std::shared_ptr<Link> link;
     };
 
     // ---------------------------------------------------------------------------------------------------------------------------------
     // The plugin's engine: one Dsp for every channel pair of the track (L R, C, LFE, Ls Rs, Lsr Rsr; a mono channel is a pair with itself).
-    // Each pair has its own switch (Off passes it through the limiter untouched), Trim, EQ mode and Link (the compressors of the linked pairs all turn down
+    // Each pair has its own switch (Off passes it through untouched: no Output, Trim or limiting, only the limiter's delay), Trim, EQ mode and Link (the compressors of the linked pairs all turn down
     // by the most any of them does). Carve is measured and heard by the first pair and copied to the others.
     // processMulti: in = 8 slots (L R C LFE Ls Rs Lsr Rsr), numIn = 1, 2, 6 or 8; out = the same slots.
     class Multi
@@ -678,6 +694,7 @@ namespace rkn
 
         void setParams (const float* v)
         {
+            if (tlStaged.load (std::memory_order_acquire)) { tlTab = stTab; tlValid = stValid; tlStaged.store (false, std::memory_order_release); }   // a loaded Timeline (same sizes: no allocation)
             for (int p = 0; p < kPairs; ++p)
             {
                 auto& e = eng[(size_t) p];
@@ -693,11 +710,13 @@ namespace rkn
             tlRec = rec; tlMode = v[pFixMode] > 0.5f;
         }
 
-        // the Timeline of the Fix layer: the helpers' raw cuts (dB, tenths) against the song position, a cell every 1/16 beat, kept with the session
-        static constexpr int kCells = 4096;
+        // the Timeline of the Fix layer: the helpers' raw cuts (dB, in 0.2 dB steps) against the song position, a cell every 1/16 beat, kept with the session.
+        // 1.22.0: 2048 beats (was 256: 2 min 8 s at 120 bpm), cuts down to -25.4 dB (they were clipped at -12.7 dB, though a helper reaches -18 dB),
+        // and a loaded table is staged and taken in by the audio thread at its next setParams (it was written while the audio thread read it)
+        static constexpr int kCells = 16 * 2048;
         std::string saveExtra() const
         {
-            static const char* hx = "0123456789abcdef"; std::string out = "RKT1";
+            static const char* hx = "0123456789abcdef"; std::string out = "RKT2";
             for (int i = 0; i < kCells; ++i)
                 if (tlValid[(size_t) i])
                 {
@@ -708,7 +727,10 @@ namespace rkn
         }
         bool loadExtra (const std::string& t)
         {
-            if (t.size() < 4 || t.compare (0, 4, "RKT1") != 0) return true;
+            const bool v1 = t.size() >= 4 && t.compare (0, 4, "RKT1") == 0;
+            if (t.size() < 4 || (! v1 && t.compare (0, 4, "RKT2") != 0)) return true;
+            if (tlStaged.load (std::memory_order_acquire)) return false;            // an earlier one is still waiting: the kit tries again shortly
+            auto& tlTab = stTab; auto& tlValid = stValid;
             std::fill (tlValid.begin(), tlValid.end(), (uint8_t) 0);
             auto nib = [] (char c) { return c >= '0' && c <= '9' ? c - '0' : (c >= 'a' && c <= 'f' ? c - 'a' + 10 : 0); };
             const size_t rec = 4 + 2 * kHelpers;
@@ -716,9 +738,14 @@ namespace rkn
             {
                 const int i = (nib (t[p]) << 12) | (nib (t[p + 1]) << 8) | (nib (t[p + 2]) << 4) | nib (t[p + 3]);
                 if (i < 0 || i >= kCells) continue;
-                for (int h = 0; h < kHelpers; ++h) tlTab[(size_t) (i * kHelpers + h)] = (int8_t) (uint8_t) ((nib (t[p + 4 + 2 * h]) << 4) | nib (t[p + 5 + 2 * h]));
+                for (int h = 0; h < kHelpers; ++h)
+                {
+                    const int b = (int) (int8_t) (uint8_t) ((nib (t[p + 4 + 2 * h]) << 4) | nib (t[p + 5 + 2 * h]));
+                    tlTab[(size_t) (i * kHelpers + h)] = (int8_t) (v1 ? (int) std::lround (b * 0.5) : b);   // RKT1 held tenths of a dB
+                }
                 tlValid[(size_t) i] = 1;
             }
+            tlStaged.store (true, std::memory_order_release);
             return true;
         }
         bool timelineRecorded() const { for (int i = 0; i < kCells; ++i) if (tlValid[(size_t) i]) return true; return false; }
@@ -744,7 +771,7 @@ namespace rkn
                 {
                     for (int h = 0; h < kHelpers; ++h)
                     {
-                        const int q = (int) std::lround (std::clamp (eng[0].helperRaw (h), -12.7, 0.0) * 10.0);
+                        const int q = (int) std::lround (std::clamp (eng[0].helperRaw (h), -25.4, 0.0) * 5.0);
                         int8_t& d = tlTab[(size_t) (cell * kHelpers + h)];
                         d = tlValid[(size_t) cell] ? (int8_t) std::min ((int) d, q) : (int8_t) q;
                     }
@@ -752,14 +779,14 @@ namespace rkn
                 }
                 const bool play = inRange && ! tlRec && tlMode && tlValid[(size_t) cell];
                 double raw[kHelpers] = {};
-                if (play) for (int h = 0; h < kHelpers; ++h) raw[h] = 0.1 * (double) tlTab[(size_t) (cell * kHelpers + h)];
+                if (play) for (int h = 0; h < kHelpers; ++h) raw[h] = 0.2 * (double) tlTab[(size_t) (cell * kHelpers + h)];
                 for (int p = 0; p < pairs; ++p) eng[(size_t) p].setTimeline (play, raw);
             }
             // the pairs: (L R) (C) (LFE) (Ls Rs) (Lsr Rsr)
             static const int a[kPairs] = { 0, 2, 3, 4, 6 }, b[kPairs] = { 1, -1, -1, 5, 7 };
             double o[8] = {};
             double grMax = 0.0;
-            for (int p = 0; p < pairs; ++p) if (link[p] && eng[(size_t) p].compActive()) grMax = std::max (grMax, eng[(size_t) p].grNow());
+            for (int p = 0; p < pairs; ++p) if (link[p] && eng[(size_t) p].compActive()) grMax = std::max (grMax, eng[(size_t) p].grNow());   // a pair switched Off (or with its compressor off) does not push the others
             for (int p = 0; p < pairs; ++p)
             {
                 const double l = in[a[p]], r = (n >= 2 && b[p] >= 0) ? in[b[p]] : l;
@@ -779,6 +806,14 @@ namespace rkn
         std::array<Dsp, kPairs> eng;
         std::vector<int8_t> tlTab = std::vector<int8_t> ((size_t) kCells * kHelpers, 0);
         std::vector<uint8_t> tlValid = std::vector<uint8_t> ((size_t) kCells, 0);
+        std::vector<int8_t> stTab = std::vector<int8_t> ((size_t) kCells * kHelpers, 0);   // a loaded table waits here for the audio thread
+        std::vector<uint8_t> stValid = std::vector<uint8_t> ((size_t) kCells, 0);
+        struct StageFlag                                                       // an atomic flag that a copy of the engine starts without (nothing staged)
+        {
+            std::atomic<bool> b { false };
+            StageFlag() = default; StageFlag (const StageFlag&) {} StageFlag& operator= (const StageFlag&) { b.store (false); return *this; }
+            bool load (std::memory_order o) const { return b.load (o); } void store (bool x, std::memory_order o) { b.store (x, o); }
+        } tlStaged;
         double tBpm = 120.0, tPpq = 0.0; bool tPlaying = false, tlRec = false, tlMode = false, tlSeen = false; unsigned tlTick = 0;
         bool link[kPairs] = { true, false, false, true, true };
         double lvl[kPairs] = {};

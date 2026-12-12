@@ -91,7 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Prism | 2.26.0 |
 | | | Vane | 1.21.0 |
 | | | Chantry | 1.24.0 |
-| | | Reckoner | 1.21.1 |
+| | | Reckoner | 1.22.0 |
 | | | Nimbus | 1.18.0 |
 | | | Anvil | 1.14.0 |
 | | | Warden | 1.6.0 |
@@ -114,6 +114,18 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Reckoner 1.22.0 (2026-12-12): audit bug fixes
+- Multiband with Comp Mix below 100 % no longer cuts notches at the crossovers (it was a -33 dB hole at 50 % on 3 bands): each band is blended with itself.
+- Neutral is neutral: Auto Makeup adds back half of the average reduction, followed over about a second, so a sound under the threshold is left as it is (it was +4.5 dB).
+- The Ratio dial gives its ratio: the detector holds the peak over a cycle of a low note, and the slope makes up for Character's feedback (20:1 measured 3.1:1 at the default Character, now 19.9:1; above Character 80 it tops out at 5:1). Bass distorts less at fast settings.
+- A channel pair switched Off passes through untouched and no longer pushes the linked pairs down; in multiband the pair link now works, and the meters show the reduction that is applied.
+- Learn and Dynamic nodes read their own spectrum, about 12 Hz a bin at every rate and without the display's tilt: an 80 Hz tone at 192 kHz is now found at 83 Hz (it was 185 to 427 Hz).
+- Learn Fix cuts a tone once (at most 10 dB, as the help says; it stacked -22.5 dB at 1 kHz) and no longer puts +6 dB fills beside a tone or between a square wave's harmonics.
+- Turning Learn Amount after APPLY keeps the node gains you changed by hand.
+- A left click on the chosen node opens its type menu.
+- Carve's shared file is opened when the plugin starts, not on the audio thread.
+- Fix Timeline: 2048 beats (was 256), cuts down to -25.4 dB (was clipped at -12.7 dB), and a loaded table is taken in by the audio thread instead of being written under it.
 
 ### Prism 2.26.0 (2026-12-12): audit bug fixes
 - Saturation, Distortion and Bit Depth no longer make the echoes go on for ever: what goes round again has the effects' gain taken off, so the loop follows Feedback. Warm Saturated Echo, Broken Radio and Lo-Fi Tape now die away. The echoes you hear keep their drive.

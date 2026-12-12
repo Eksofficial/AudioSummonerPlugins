@@ -36,7 +36,7 @@ private:
     void drawDynNote (juce::Graphics& g, juce::Rectangle<float> r);          // EXTRAS: the plain explanation and a readout for each node
     void setExpanded (bool on);                                              // the EQ screen fills the window
     void toggleFollow();
-    void applyAmount();                                                      // Learn's Amount, live: the node gains and the Fix cuts are the learned result times Amount
+    void applyAmount (bool all = false);                                                      // Learn's Amount, live: the node gains and the Fix cuts are the learned result times Amount
     void typeMenu (int n);
     void learnPress();
     void matchPress();
@@ -67,6 +67,7 @@ private:
     static constexpr int kTrail = 48;
     std::array<std::vector<juce::Point<float>>, rkn::kNodes> trail;           // where each dynamic node has been (frequency, gain), the last 1.6 s
     rkn::Fit fullFit; bool haveFull = false, fullCopy = false, fullMatch = false; float lastAmt = -1.0f;
+    float wroteG[rkn::kNodes] {}, wroteH[rkn::kHelpers] {};                          // 1.22.0: what Amount last wrote, so a hand edit is kept
     sk::con::Screen* nodeNote = nullptr;
     std::vector<sk::con::Dial*> allDials;
     void carveStatus (juce::String& a, juce::String& b, bool& on);

@@ -1,5 +1,8 @@
 // Reckoner's multiband compressor (1.10.0): the sound is split into 3 or 4 bands by Linkwitz-Riley (24 dB per octave) crossovers that add back flat,
 // every band has its own compressor (threshold, ratio, attack, release, gain), both channels of a pair turn down together, and the bands add back up.
+// The detector holds each band's peak (13 ms, then a 5 ms fall), so a steady tone is compressed by the dial's ratio; Character's feedback is
+// made up for in the slope, so the static ratio is the dial's at any Character. Comp Mix blends dry and compressed band by band (the dry
+// signal carries the crossovers' phase too, so nothing cancels at the crossovers).
 // Plain C++ (no JUCE). In 1 Band mode Reckoner's own single compressor runs and none of this is touched.
 #pragma once
 #include "SkDsp.h"
@@ -15,12 +18,17 @@ namespace rkn
 
         struct Band { double thr = -18.0, ratio = 2.0, atk = 0.01, rel = 0.1, gainDb = 0.0; };
 
-        void prepare (double sampleRate) { sr = sampleRate; xs[0] = xs[1] = xs[2] = -1.0; reset(); }
+        void prepare (double sampleRate)
+        {
+            sr = sampleRate; xs[0] = xs[1] = xs[2] = -1.0;
+            holdN = (int) std::lround (0.013 * sr); pkRel = std::exp (-1.0 / (0.005 * sr));
+            reset();
+        }
         void reset()
         {
             for (auto& c : ch) { for (auto& q : c.lpM) q.reset(); for (auto& q : c.hpM) q.reset(); for (auto& q : c.lp1) q.reset(); for (auto& q : c.hp1) q.reset();
                                  for (auto& q : c.lp3) q.reset(); for (auto& q : c.hp3) q.reset(); c.ap1.reset(); c.ap3.reset(); }
-            for (int b = 0; b < kMax; ++b) { gr[b] = 0.0; grPrev[b] = 0.0; pw[b] = 0.0; lvDb[b] = -120.0; }
+            for (int b = 0; b < kMax; ++b) { gr[b] = 0.0; grPrev[b] = 0.0; pw[b] = 0.0; lvDb[b] = -120.0; pk[b] = 0.0; hold[b] = 0; }
         }
 
         // n = 3 or 4 bands, f = the crossover frequencies (x1 < x2 < x3), bands = one setting for each band
@@ -35,12 +43,14 @@ namespace rkn
                 band[b] = bands[b];
                 atkC[b] = std::exp (-1.0 / (std::max (0.05, bands[b].atk * 1000.0) * 0.001 * sr));
                 relC[b] = std::exp (-1.0 / (std::max (1.0, bands[b].rel * 1000.0) * 0.001 * sr));
+                slope[b] = feedbackSlope (bands[b].ratio, character, std::min (atkC[b], relC[b]));
                 gLin[b] = std::pow (10.0, bands[b].gainDb / 20.0);
             }
         }
 
-        // x[2] in, x[2] out (the compressed sum). The two channels of a pair share every band's gain.
-        void process (const double* in, double* out)
+        // x[2] in, x[2] out. The two channels of a pair share every band's gain. Each band comes out as (1 - mix) of itself plus mix x its
+        // compressed self x mk (the makeup) x extra (a further turn-down from the pair link, on the compressed part).
+        void process (const double* in, double* out, double mix = 1.0, double mk = 1.0, double extra = 1.0)
         {
             double b[2][4] = {};
             for (int c = 0; c < 2; ++c) split (ch[c], in[c], b[c]);
@@ -50,12 +60,17 @@ namespace rkn
                 const double pl = std::abs (b[0][i]), pr = std::abs (b[1][i]);
                 double lv;
                 if (rms) { pw[i] += (std::max (b[0][i] * b[0][i], b[1][i] * b[1][i]) - pw[i]) * 0.002; lv = 10.0 * std::log10 (std::max (1.0e-12, pw[i])) + 3.01; }
-                else lv = 20.0 * std::log10 (std::max (1.0e-6, std::max (pl, pr)));
+                else
+                {   // the peak, held over a cycle of a low note, then falling (a raw |x| made the gain follow the waveform)
+                    const double a = std::max (pl, pr);
+                    if (a >= pk[i]) { pk[i] = a; hold[i] = holdN; } else if (hold[i] > 0) --hold[i]; else pk[i] *= pkRel;
+                    lv = 20.0 * std::log10 (std::max (1.0e-6, pk[i]));
+                }
                 lvDb[i] += (lv - lvDb[i]) * 0.01;
-                const double target = compGr (lv - character * grPrev[i], band[i].thr, band[i].ratio, knee);
+                const double target = grFromSlope (lv - character * grPrev[i], band[i].thr, slope[i], knee);
                 gr[i] = target > gr[i] ? target + (gr[i] - target) * atkC[i] : target + (gr[i] - target) * relC[i];
                 grPrev[i] = gr[i];
-                const double g = std::pow (10.0, -gr[i] / 20.0) * gLin[i];
+                const double g = (1.0 - mix) + mix * std::pow (10.0, -gr[i] / 20.0) * gLin[i] * mk * extra;
                 if (solo == 0 || solo == i + 1) { sumL += b[0][i] * g; sumR += b[1][i] * g; }
             }
             out[0] = sumL; out[1] = sumR;
@@ -67,12 +82,27 @@ namespace rkn
         double levelOf (int i) const { return lvDb[i]; }
         double xover (int i) const { return xs[i]; }
 
-        static double compGr (double inDb, double thr, double ratio, double knee)
+        static double compGr (double inDb, double thr, double ratio, double knee) { return grFromSlope (inDb, thr, 1.0 - 1.0 / std::max (1.0, ratio), knee); }
+        static double grFromSlope (double inDb, double thr, double slope, double knee)
         {
-            const double over = inDb - thr, slope = 1.0 - 1.0 / std::max (1.0, ratio);
+            const double over = inDb - thr;
             if (knee > 0.01 && over > -knee * 0.5 && over < knee * 0.5) return slope * (over + knee * 0.5) * (over + knee * 0.5) / (2.0 * knee);
             return over <= 0.0 ? 0.0 : over * slope;
         }
+        // The slope that gives the dial's ratio although Character feeds the reduction back (the detector sees level - Character x GR, so a
+        // slope s comes out as s / (1 + Character s)): s = t / (1 - Character t) for the wanted t = 1 - 1 / ratio. The loop gain Character x s
+        // is held at 4 at most, as in a feedback compressor (it also makes the attack and release up to 5 times quicker), so at high
+        // Character the ratio tops out: 5:1 at 100, 9:1 at 90; and where the loop with the smoothing (coefficient a) could ring.
+        static double feedbackSlope (double ratio, double character, double a)
+        {
+            const double t = 1.0 - 1.0 / std::max (1.0, ratio);
+            if (character <= 1.0e-6) return t;
+            const double kMax = std::min (4.0, a / std::max (1.0e-9, 1.0 - a));
+            const double den = 1.0 - character * t;
+            const double s = den > 1.0e-9 ? t / den : 1.0e9;
+            return std::min (s, kMax / character);
+        }
+        double meanGr() const { double m = 0.0; for (int i = 0; i < n; ++i) m += gr[i]; return m / (double) n; }
 
     private:
         struct Chan { sk::Biquad lpM[2], hpM[2], lp1[2], hp1[2], lp3[2], hp3[2], ap1, ap3; };
@@ -119,5 +149,6 @@ namespace rkn
         int n = 3, solo = 0; bool rms = false;
         Chan ch[2]; Band band[kMax];
         double atkC[kMax] = {}, relC[kMax] = {}, gLin[kMax] = { 1, 1, 1, 1 }, gr[kMax] = {}, grPrev[kMax] = {}, pw[kMax] = {}, lvDb[kMax] = { -120, -120, -120, -120 };
+        double slope[kMax] = { 0.5, 0.5, 0.5, 0.5 }, pk[kMax] = {}, pkRel = 0.996; int hold[kMax] = {}, holdN = 624;
     };
 }

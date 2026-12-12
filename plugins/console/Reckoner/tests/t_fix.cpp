@@ -62,7 +62,7 @@ int main()
     // 2. LEARN finds the problem that comes and goes: a Learner fed the real analyser's frames
     Fit fit; double on0, off0;
     {
-        sk::SpecAnalyser an; an.prepare (SR); std::mt19937 g (3); Learner L; long hop = 0;
+        LearnSpec an; an.prepare (SR); std::mt19937 g (3); Learner L; long hop = 0;
         for (long i = 0; i < (long) (SR * 20.0); ++i)
         {
             const double x = sig (g, i); an.push (x);
@@ -74,7 +74,7 @@ int main()
         check (best >= 0 && std::abs (std::log2 (fit.helper[best].f / 2000.0)) < 0.35 && fit.helper[best].cut < -3.0, "LEARN places a Fix-layer cut on the 2 kHz that comes and goes");
         Rig r; bandLevels (r, 2000.0, on0, off0);
         // a steady bump is not a helper's job
-        sk::SpecAnalyser an2; an2.prepare (SR); std::mt19937 g2 (4); Learner L2; hop = 0; std::uniform_real_distribution<double> u (-0.05, 0.05); Bq steady; steady.c = peaking (SR, 3000.0, 9.0, 2.0);
+        LearnSpec an2; an2.prepare (SR); std::mt19937 g2 (4); Learner L2; hop = 0; std::uniform_real_distribution<double> u (-0.05, 0.05); Bq steady; steady.c = peaking (SR, 3000.0, 9.0, 2.0);
         for (long i = 0; i < (long) (SR * 20.0); ++i) { an2.push (steady.process (u (g2))); if (++hop >= (long) (SR / 30.0)) { hop = 0; L2.feed (an2.cols(), 0.05f, 1.0 / 30.0); } }
         const Fit f2 = L2.fit (false, 100.0f);
         check (f2.helpers == 0 || f2.helper[0].cut > -2.0f, "a steady bump gets no helper (the nodes take it)");

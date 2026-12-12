@@ -89,6 +89,38 @@ int main()
         for (int i = 0; i < 48000; ++i) { const double x = 0.4 * std::sin (6.283185307179586 * 220.0 * i / SR); a.d.process (x, x, oa); b.d.process (x, x, ob); diff = std::max (diff, std::abs (oa[0] - ob[0])); }
         check (diff == 0.0, "1 Band ignores every multiband setting (bit for bit)");
     }
+    // 6. Comp Mix below 100 % blends each band with itself, so nothing cancels at the crossovers (it was a -33 dB hole at 50 %)
+    for (int mode : { 1, 2 })
+        for (float mix : { 50.0f, 25.0f })
+        {
+            double worst = 0.0;
+            for (double f = 40.0; f < 16000.0; f *= 1.12)
+            {
+                Rig q (mode); q.set (pCompMix, mix); for (int k = 0; k < 4; ++k) q.set (pMbB (k, 0), 0.0f);
+                double a, b; q.run (f, -20, f * 1.37, -90, a, b, 24000); worst = std::max (worst, std::abs (a + 20.0));
+            }
+            std::printf ("     %s, Comp Mix %.0f %%: worst %.2f dB\n", mode == 1 ? "3 bands" : "4 bands", mix, worst);
+            check (worst < 0.35, "Comp Mix below 100 % stays flat (no notches at the crossovers)");
+        }
+    // 7. the pair link: a pair switched Off pushes nobody (and gets no Output or Trim); the link reaches the bands in multiband
+    for (int mb : { 0, 2 })
+        for (int off : { 0, 1 })
+        {
+            Multi m; float v[kNumParams]; for (int i = 0; i < kNumParams; ++i) v[i] = kParams[i].def;
+            v[pCompOn] = 1; v[pAuto] = 0; v[pMbMode] = (float) mb; v[pChOn0 + 3] = off ? 0.0f : 1.0f; v[pChTrim0 + 3] = 6.0f;
+            m.prepare (SR); m.setParams (v); double ef = 0, es = 0, ei = 0, ej = 0;
+            for (int i = 0; i < 96000; ++i)
+            {
+                double in[8] = {}, out[8] = {}; const double s0 = std::sin (6.283185307179586 * 500.0 * i / SR);
+                in[0] = in[1] = 0.02 * s0; in[4] = in[5] = 0.3 * s0; m.processMulti (in, 6, out);
+                if (i >= 48000) { ef += out[0] * out[0]; ei += in[0] * in[0]; es += out[4] * out[4]; ej += in[4] * in[4]; }
+            }
+            const double front = 10.0 * std::log10 (ef / ei), surr = 10.0 * std::log10 (es / ej);
+            Multi::View mv; m.fillView (mv); const double ap = mv.pairGr[0];
+            std::printf ("     %s, Ls Rs %s: front %.2f dB (applied GR %.1f), surrounds %.2f dB\n", mb ? "4 bands" : "1 band", off ? "Off" : "on ", front, ap, surr);
+            if (off) check (std::abs (front) < 0.1 && std::abs (surr) < 0.1 && ap < 0.05, "an Off pair passes untouched and does not push the linked pairs");
+            else check (front < -3.0 && std::abs (front + ap) < 1.0 && std::abs (mv.gr - ap) < 0.05, "a linked loud pair turns the quiet one down, and the meters show it");
+        }
     std::printf ("%s (%d failed)\n", fails ? "FAILED" : "all ok", fails);
     return fails != 0;
 }

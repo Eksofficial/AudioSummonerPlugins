@@ -52,7 +52,7 @@ public:
     {
         if (pf) pf->endChangeGesture(); if (pg) pg->endChangeGesture(); pf = pg = nullptr;
         const int n = k; k = -1;
-        if (n >= 0 && wasSel && ! moved && e.mods.isLeftButtonDown() == false) owner.typeMenu (n);         // a click on the node that is already chosen: what is it?
+        if (n >= 0 && wasSel && ! moved) owner.typeMenu (n);         // a click on the node that is already chosen: what is it? (1.22.0: a left click too; mouseUp still holds the button released, so only a right click opened it)
     }
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
@@ -395,7 +395,7 @@ void ReckonerConsole::learnPress()
     }
     if (! copy && ! matchMode) typed.setParamFromUi (pFixOn, 1.0f);
     typed.setParamFromUi (pCompThresh, fit.threshold); typed.setParamFromUi (pRatio, fit.ratio); typed.setParamFromUi (pCompOn, 1.0f);
-    fullFit = fit; fullCopy = copy; fullMatch = matchMode; haveFull = true; applyAmount();
+    fullFit = fit; fullCopy = copy; fullMatch = matchMode; haveFull = true; applyAmount (true);
     learnNote = juce::String (fit.used) + " nodes" + ((! copy && ! matchMode && fit.helpers > 0) ? " + " + juce::String (fit.helpers) + " fix-layer cuts" : juce::String()) + " placed, threshold " + juce::String (juce::roundToInt (fit.threshold)) + " dB, ratio " + juce::String (fit.ratio, 1);
     repaint();
 }
@@ -497,16 +497,25 @@ void ReckonerConsole::drawNodeNote (juce::Graphics& g, juce::Rectangle<float> r)
     g.drawFittedText (body, r.reduced (8.0f, 15.0f).toNearestInt(), juce::Justification::topLeft, 4, 1.0f);
 }
 
-// Learn's Amount, live: what LEARN found is kept at full strength, and the node gains and the Fix layer's cuts are that times Amount (turn it after APPLY)
-void ReckonerConsole::applyAmount()
+// Learn's Amount, live: what LEARN found is kept at full strength, and the node gains and the Fix layer's cuts are that times Amount (turn it after APPLY).
+// 1.22.0: a gain changed by hand since Learn wrote it is left alone (before, a turn of Amount wrote every node again and wiped the hand edits)
+void ReckonerConsole::applyAmount (bool all)
 {
     if (! haveFull) return;
     const float amt = typed.getParam (pLearnAmt) * 0.01f;
-    for (int k = 0; k < kNodes; ++k) typed.setParamFromUi (pG (k), fullFit.node[k].used ? fullFit.node[k].g * amt : 0.0f);
+    const auto mine = [] (float now, float wrote) { return std::abs (now - wrote) < 0.06f; };
+    for (int k = 0; k < kNodes; ++k)
+    {
+        if (! all && ! mine (typed.getParam (pG (k)), wroteG[k])) continue;
+        wroteG[k] = fullFit.node[k].used ? fullFit.node[k].g * amt : 0.0f;
+        typed.setParamFromUi (pG (k), wroteG[k]); wroteG[k] = typed.getParam (pG (k));
+    }
     for (int h = 0; h < kHelpers; ++h)
     {
+        const int p = pHelper0 + 3 * h + 2;
+        if (! all && ! mine (typed.getParam (p), wroteH[h])) continue;
         const auto& hf = fullFit.helper[h]; const bool put = ! fullCopy && ! fullMatch && hf.used;
-        typed.setParamFromUi (pHelper0 + 3 * h + 2, put ? hf.cut * amt : 0.0f);
+        typed.setParamFromUi (p, put ? hf.cut * amt : 0.0f); wroteH[h] = typed.getParam (p);
     }
     lastAmt = typed.getParam (pLearnAmt);
 }
@@ -851,7 +860,7 @@ void ReckonerConsole::tick()
         if (galeTicks >= 15 * 30) galeFinish();
     }
     else if (galeShow > 0 && --galeShow == 0) { galeAutoKey->text = "AUTO LEVELS"; galeAutoKey->repaint(); }
-    if (learning && haveView) learner.feed (view.specIn, view.inLevel, 1.0 / 30.0);
+    if (learning && haveView) learner.feed (view.specLearn, view.inLevel, 1.0 / 30.0);
     if (haveFull && typed.getParam (pLearnAmt) != lastAmt) applyAmount();                     // Amount scales what LEARN found, live
     { static bool once = false; if (! once && getPage() == 0) { once = true; if (std::getenv ("SK_EXPAND") != nullptr) setExpanded (true); } }     // for the screenshot tool
     if (expanded && getPage() != 0) setExpanded (false);

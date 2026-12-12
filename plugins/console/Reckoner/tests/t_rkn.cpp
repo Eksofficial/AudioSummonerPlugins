@@ -62,7 +62,12 @@ int main()
         Rig q; q.set (pCompOn, 1); q.set (pCompThresh, -18); q.set (pRatio, 4); q.set (pKnee, 0); q.set (pAuto, 0); q.set (pAttack, 1); q.set (pCharacter, 0);
         check (std::abs (q.gainDb (1000, -30, 48000)) < 0.3, "and nothing below the threshold");
         Rig m; m.set (pCompOn, 1); m.set (pCompThresh, -18); m.set (pRatio, 4); m.set (pKnee, 0); m.set (pAuto, 1); m.set (pAttack, 1); m.set (pRelease, 50); m.set (pCharacter, 0); m.set (pScHP, 20);
-        check (m.gainDb (1000, -6, 96000) > g + 4.0, "Auto Makeup adds back about half");
+        // Auto Makeup follows the average reduction over about a second: run 5 s so it has settled (9 dB off -> about 4.5 dB back)
+        const double gm = m.gainDb (1000, -6, 240000);
+        std::printf ("     with Auto Makeup: %.2f dB (%.2f dB added back)\n", gm, gm - g);
+        check (std::abs (gm - g - 4.5) < 0.7, "Auto Makeup adds back about half");
+        Rig z; z.set (pCompOn, 1); z.set (pCompThresh, -18); z.set (pRatio, 4); z.set (pAuto, 1);
+        check (std::abs (z.gainDb (1000, -30, 96000)) < 0.1, "and adds nothing when the sound stays under the threshold");
     }
     // 4. attack and release times
     {
@@ -81,16 +86,16 @@ int main()
         check (t63 > 8 && t63 < 45, "the attack time is about what was set");
         check (r63 > 90 && r63 < 420, "the release time is about what was set");
     }
-    // 5. Character: at 100 the compressor is gentler than at 0 on the same sound (it listens to its own output)
+    // 5. Character: the feedback detector changes how it moves, not the ratio the dial shows (18 dB over at 4:1 -> 13.5 dB off at any Character)
     {
-        double gr[2];
-        for (int i = 0; i < 2; ++i)
+        double gr[3]; const float chs[3] = { 0.0f, 30.0f, 100.0f };
+        for (int i = 0; i < 3; ++i)
         {
-            Rig r; r.set (pCompOn, 1); r.set (pCompThresh, -24); r.set (pRatio, 6); r.set (pKnee, 0); r.set (pAuto, 0); r.set (pAttack, 2); r.set (pRelease, 60); r.set (pCharacter, i ? 100.0f : 0.0f); r.set (pScHP, 20);
+            Rig r; r.set (pCompOn, 1); r.set (pCompThresh, -24); r.set (pRatio, 4); r.set (pKnee, 0); r.set (pAuto, 0); r.set (pAttack, 2); r.set (pRelease, 60); r.set (pCharacter, chs[i]); r.set (pScHP, 20);
             r.gainDb (1000, -6, 48000); Dsp::View v; r.d.fillView (v); gr[i] = v.gr;
         }
-        std::printf ("     GR at Character 0: %.1f dB, at 100: %.1f dB\n", gr[0], gr[1]);
-        check (gr[1] < gr[0] - 2.0, "Character 100 takes less off than Character 0 (the feedback detector)");
+        std::printf ("     GR at Character 0: %.1f dB, at 30: %.1f dB, at 100: %.1f dB (4:1 says 13.5)\n", gr[0], gr[1], gr[2]);
+        check (std::abs (gr[0] - 13.5) < 0.6 && std::abs (gr[1] - 13.5) < 0.6 && std::abs (gr[2] - 13.5) < 0.6, "the Ratio dial holds at every Character (the feedback detector is compensated)");
     }
     // 6. a dynamic node cuts more when the band is loud
     {

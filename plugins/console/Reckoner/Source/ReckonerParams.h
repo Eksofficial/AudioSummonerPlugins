@@ -311,11 +311,11 @@ namespace rkn
             case pAttack:     return "How fast it clamps down on a loud sound. Slow lets the start of a hit through.";
             case pRelease:    return "How fast it lets go.";
             case pKnee:       return "How gently it starts to compress around the threshold.";
-            case pCharacter:  return "0 listens to the input (smooth, modern, exact). 100 listens to its own output (the feedback of an old compressor: it breathes and punches). In between blends them.";
+            case pCharacter:  return "0 listens to the input (smooth, modern, exact). 100 listens to its own output (the feedback of an old compressor: it breathes and punches). In between blends them. The Ratio stays what the dial says, except above about 80, where the highest ratios top out (5:1 at 100).";
             case pScHP:       return "The compressor listens with this high-pass on, so low notes do not make it pump.";
             case pCompMix:    return "Dry to compressed: below 100 it is parallel compression.";
             case pMakeup:     return "Gain added after the compressor (on top of Auto Makeup when that is on).";
-            case pAuto:       return "Adds back about half of what the compressor takes off.";
+            case pAuto:       return "Adds back about half of what the compressor takes off on average (it follows the reduction over about a second). Nothing is added while the sound stays under the threshold.";
             case pOrder:      return "Whether the EQ comes before the compressor or after it.";
             case pCompOn:     return "Switch the compressor off.";
             case pCarveMode:  return "Carve ducks the bands another instance of Reckoner is using. Send: this track's spectrum goes out on the channel. Receive: this track gets out of the way of what is sent on the channel.";
@@ -347,7 +347,7 @@ namespace rkn
             case pOutput:     return "Output level.";
             case pCeiling:    return "Maximum output level (look-ahead limiter).";
             case pChOn0: case pChOn0 + 1: case pChOn0 + 2: case pChOn0 + 3: case pChOn0 + 4: return "Processes this channel pair (EQ, compressor, Carve). Off passes it through untouched. The pairs are L R, C, LFE, Ls Rs and Lsr Rsr.";
-            case pChLink0: case pChLink0 + 1: case pChLink0 + 2: case pChLink0 + 3: case pChLink0 + 4: return "Links this pair's compressor to the other linked pairs: they all turn down by the most any of them does, so the room does not lean to one side.";
+            case pChLink0: case pChLink0 + 1: case pChLink0 + 2: case pChLink0 + 3: case pChLink0 + 4: return "Links this pair's compressor to the other linked pairs: they all turn down by the most any of them does, so the room does not lean to one side. A pair that is Off is left out.";
             case pChTrim0: case pChTrim0 + 1: case pChTrim0 + 2: case pChTrim0 + 3: case pChTrim0 + 4: return "This pair's own output level.";
             case pChMode0: case pChMode0 + 1: case pChMode0 + 2: case pChMode0 + 3: case pChMode0 + 4: return "What the EQ works on for this pair: Main follows the EQ On setting on the main page; or Stereo, Mid or Side.";
             case pDetMode:    return "What the compressor measures: Peak (every peak counts: tight, fast) or RMS (the average level over about 10 ms: smoother, like a person hears it).";
