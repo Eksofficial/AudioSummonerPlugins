@@ -90,7 +90,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Delve | 1.1.3 |
 | | | Prism | 2.23.1 |
 | | | Vane | 1.18.1 |
-| | | Chantry | 1.21.1 |
+| | | Chantry | 1.22.0 |
 | | | Reckoner | 1.20.1 |
 | | | Nimbus | 1.15.1 |
 | | | Anvil | 1.12.0 |
@@ -207,6 +207,13 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
   the host clock, presets, the saved pattern and the voice cap; CPU 4.4 % of a core at 44.1 kHz, 9.9 % at 96 (synthetic input).
 - The window is in the house's Grimoire look (ember, old gold and blood accents on soot); drawn on Linux, not yet built for Windows or macOS.
   The prototype was called Vellum; the plugin is Gurdy (its hurdy-gurdy voice is `tHurdy` in the engine).
+
+### Chantry 1.22.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's layout (900 x 624, was 720 high): MAIN has the glass with Region (click: the next region), Feedback and Decay down the left and Root, Scale and Tune down the right, the Density axis and the lines in the middle (drag the bead, drag a bar as before). Under it THE LINES (Size, Damping, Mod Rate, Mod Depth, Spread as a long fader, Freeze and its settings), REGION (the hex and a small status), THE NOTES (the twelve note keys when Scale is Custom) and THE WET SOUND (Tempo Sync, Pre-delay, Low Cut, High Cut and Duck as long faders, the Duck settings). Mix and Output are long faders at the foot of every page.
+- **EXTRAS:** cells Place, Send, Rotate | Rear, Loop HP, Loop LP; where the lines sit and the loop on the glass; FREEZE, DUCK, CEILING, JOURNEY and THE ROOM'S TONE cards. The small copy of the main screen on top of EXTRAS is gone (the main page has it).
+- **GAME:** the band on top as before; the crowd and the last 8 seconds on the glass with Crowd, Level, Voices | Scatter, Detune, Menace as cells; WHAT ONE VOICE SOUNDS LIKE and EVERY SPEAKER cards.
+- The dark skin keeps the CRT and its glitches, the eye in the hex, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
 ### Anvil 1.12.0 (2026-12-12): the path pad
 - **A new window, the same sound.** Prism's layout (900 x 624, was 672 high): MAIN has the glass with the three crossovers down the left and AUTO PLACE, Speed and Ceiling down the right, every band's gain over time and the band meters in the middle; under it the four bands as cards (Solo, Mute, the saturator key, Attack, Sustain, Level, Depth, Drive as a long fader, the band's meter). Mix and Output are long faders at the foot of every page.
