@@ -100,7 +100,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.9.0 |
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
-| | | Sanctum | 0.4.0 |
+| | | Sanctum | 0.5.0 |
 | | | Gurdy | 0.2.0 |
 | | | Forged | 0.2.0 |
 | | | Pestilence | 0.1.0 |
@@ -116,6 +116,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Sanctum 0.5.0 (2026-12-12): nine cards rebuilt in Blender, each around its own centrepiece
+- **Veil, Litany, Hush, Binding, Brand, Undertow, Apse, Seal and Scroll** are now real 3D objects rendered in Blender (Cycles, AgX, denoised): modelled and bevelled faceplates, knobs, skirts, meters, glass, screws and lenses; engraving and sigils displaced into the plate; aged iron, bone and brass with varying roughness, fingerprints, scratches, edge wear, soot and tarnish; the top-left key light plus a dim HDRI. Each card is built around one hero: Veil a velvet shroud parted behind a slit window, Litany four bone tablets under an all-seeing eye, Hush a pierced brass grille with a lamp behind it, Binding a trembling needle crowned by ten Guilt lamps, Brand one great drive knob under a riveted iron hood, Undertow a bolted porthole over black-green water, Apse a decay dial under seven vigil candles, Seal a heavy iron bar meter in chains, Scroll two turning reels in a brass reliquary. Same family trait on all: screws, double engraved border, gilded title, the diamond-and-rule trim, maker's line.
+- Knobs are 64-frame, 270 degree filmstrips rendered as real frames with the light fixed; meters, steps, toggles and buttons are rendered frames too; lamps and glows are rendered lit-minus-unlit passes. The editor only picks frames and lights glows (`Source/SanctumArt.h`, generated from each card's `sanctum.json`); it now draws non-square meter filmstrips and lamp boards that read one band each.
+- The kit for each card (`faceplate_layers/`: albedo, diffuse light, AO, shadow, specular, soot, height, normal, brass and engrave masks, composite and emission at 2x and 1x, plus `manifest.json`) is made by `art/blender/export.py`; the 2D renderer still draws the other 12 cards until their Blender versions land.
+- Drawn on Linux with the default chain (19 layout notes, all hit-area overlaps of the Litany faders and Binding's controls); sound unchanged from 0.4.0; not built for a DAW.
 
 ### Lich 3.4.0 (2026-12-12): the power buttons mute Tier and Size too
 - A module's power button now turns off what Tier and Size add to it too (Growl, Sub, Doubles, Harmony and a Boss's lower voice). Before, the button only zeroed the knob, so a Boss kept its Doubles, Harmony and lower voice playing with the module shown off. Turning it on again brings the share and the knob back.

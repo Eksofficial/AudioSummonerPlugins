@@ -563,7 +563,8 @@ def cpp_str(s): return '"' + s + '"'
 def main():
     os.makedirs(ASSETS, exist_ok=True)
     rng = S.Rng(1313)
-    names = [n for n in SPECS if not ONLY or n in ONLY]
+    def redesigned(n): return os.path.exists(os.path.join(HERE, "blender", "out", n.lower(), "sanctum.json"))
+    names = [n for n in SPECS if (not ONLY or n in ONLY) and not redesigned(n)]
     for n in names:
         print("plate", n, flush=True)
         save_jpg(os.path.join(ASSETS, f"plate_{n.lower()}.jpg"), Plate(SPECS[n], S.Rng(SPECS[n]["id"] * 101)).render())
@@ -571,7 +572,8 @@ def main():
         save_jpg(os.path.join(ASSETS, "plate_empty.jpg"), empty_plate(S.Rng(5)))
     # shared parts
     parts = dict(knob=set(), toggle=set(), button=set(), lamp=set(), needle=set())
-    for s in SPECS.values():
+    for nm_, s in SPECS.items():
+        if redesigned(nm_): continue
         for c in s["controls"]:
             t = c["type"]
             if t in ("knob", "sel"): parts["knob"].add((c["fam"], c["size"], bool(c.get("seal"))))
@@ -617,7 +619,7 @@ def write_header():
            "// Where each card's controls and meters sit on its rendered faceplate (bay points, 146 x 500), and the images they use",
            "// (Assets/, at 2x). The editor only places, turns and lights these images.", "",
            "#include <vector>", "", "namespace snc::art", "{",
-           "    enum Kind { knob, sel, toggle, button, needle, lamp, ladder, grid, flame, overlay, eye };",
+           "    enum Kind { knob, sel, toggle, button, needle, lamp, ladder, grid, flame, overlay, eye, slider, dial, spin, glow };",
            "    enum Src { none, mod, lufs, level, cut };",
            "    struct Ctl",
            "    {",
@@ -628,11 +630,19 @@ def write_header():
            "        float a0 = 0, a1 = 0, pivot = 0;                                 // needle: its swing (degrees) and pivot in the image (2x px)",
            "        float dx = 0, dy = 0; int n = 1, rows = 1; bool invert = false, each = false;   // ladders and grids",
            "        const char* lit = nullptr;                                       // the lit lamp (or lamps, comma separated, per row)",
+           "        bool flicker = false;                                            // glow and dial: a candle's flicker, a needle's tremble",
            "    };",
            "    struct Panel { int id; const char* plate; std::vector<Ctl> ctls; };", "",
            "    inline const std::vector<Panel>& panels()", "    {", "        static const std::vector<Panel> p = {"]
     def res(n): return n.replace(".", "_").replace("-", "_")
     for name, s in SPECS.items():
+        rd = os.path.join(HERE, "blender", "out", name.lower(), "sanctum.json")
+        if os.path.exists(rd):     # redesigned in Blender: rows, plate and strips come from art/blender/export.py
+            j = json.load(open(rd))
+            out.append(f'            {{ {j["id"]}, "{j["plate"]}", {{')
+            out += ["                " + r + "," for r in j["rows"]]
+            out.append("            } },")
+            continue
         rows = []
         for c in s["controls"]:
             t = c["type"]; x, y = c["x"] / K, c["y"] / K

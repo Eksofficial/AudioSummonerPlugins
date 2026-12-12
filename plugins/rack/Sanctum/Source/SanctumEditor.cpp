@@ -440,17 +440,27 @@ Part::Part (Card& c, SanctumProcessor& p, const art::Ctl& ct, int prm) : ctl (ct
     }
     if (ctl.kind == art::button && ctl.lit != nullptr) lit = asset (ctl.lit);
     const float size = ctl.kind == art::eye ? ctl.r * 2.0f : (float) fw * 0.5f;
-    setBounds (juce::Rectangle<float> (ctl.x - size * 0.5f, ctl.y - size * 0.5f, size, size).getSmallestIntegerContainer());
-    setMouseCursor (ctl.kind == art::knob ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::PointingHandCursor);
+    if (ctl.kind == art::slider)   // the whole track, so the cap can travel along it
+        setBounds (juce::Rectangle<float> ({ ctl.x, ctl.y }, { ctl.x + ctl.dx, ctl.y + ctl.dy }).expanded (size * 0.5f).getSmallestIntegerContainer());
+    else
+        setBounds (juce::Rectangle<float> (ctl.x - size * 0.5f, ctl.y - size * 0.5f, size, size).getSmallestIntegerContainer());
+    setMouseCursor (ctl.kind == art::knob ? juce::MouseCursor::UpDownResizeCursor
+                    : ctl.kind == art::slider ? (std::abs (ctl.dy) > std::abs (ctl.dx) ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::LeftRightResizeCursor)
+                    : juce::MouseCursor::PointingHandCursor);
     const auto& info = proc.info (param);
     juce::String tip = juce::String (info.name);
     if (const char* h = snc::help (param)) if (*h != 0) tip << "\n" << h;
     setTooltip (tip);
 }
 
+juce::Point<float> Part::capAt (float norm) const
+{
+    return juce::Point<float> (ctl.x + ctl.dx * norm, ctl.y + ctl.dy * norm) - getPosition().toFloat();
+}
+
 bool Part::hitTest (int x, int y)
 {
-    const auto c = getLocalBounds().toFloat().getCentre();
+    const auto c = ctl.kind == art::slider ? capAt (rp != nullptr ? rp->getValue() : 0.0f) : getLocalBounds().toFloat().getCentre();
     return juce::Point<float> ((float) x, (float) y).getDistanceFrom (c) <= juce::jmax (8.0f, ctl.r);
 }
 
@@ -460,6 +470,7 @@ int Part::frameNow() const
     switch (ctl.kind)
     {
         case art::knob:   return juce::jlimit (0, frames - 1, juce::roundToInt ((rp != nullptr ? rp->getValue() : 0.0f) * (float) (frames - 1)));
+        case art::slider: return juce::roundToInt ((rp != nullptr ? rp->getValue() : 0.0f) * 1000.0f);   // a position, not a frame
         case art::sel:
         {
             const int i = juce::roundToInt (v);
@@ -477,6 +488,13 @@ void Part::paint (juce::Graphics& g)
     g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
     const int f = frameNow();
     lastFrame = f;
+    if (ctl.kind == art::slider)
+    {
+        const auto c = capAt ((float) f / 1000.0f);
+        const float s = (float) fw * 0.5f;
+        g.drawImage (strip, juce::Rectangle<float> (c.x - s * 0.5f, c.y - s * 0.5f, s, s));
+        return;
+    }
     g.drawImage (strip, 0, 0, getWidth(), getHeight(), 0, f * fw, fw, fw);
     if (ctl.kind == art::button && proc.getParam (param) > 0.5f)
         drawLamp (g, lit, (float) getWidth() * 0.5f, (float) getHeight() * 0.5f, 3.2f, 0.9f);
@@ -522,15 +540,23 @@ void Part::mouseDown (const juce::MouseEvent& e)
     }
     startNorm = rp->getValue();
     startY = e.position.y;
-    if (ctl.kind == art::knob || ctl.kind == art::sel) { dragging = true; gesture (true); card.showValue (this); }
+    startX = e.position.x;
+    if (ctl.kind == art::knob || ctl.kind == art::sel || ctl.kind == art::slider) { dragging = true; gesture (true); card.showValue (this); }
 }
 
 void Part::mouseDrag (const juce::MouseEvent& e)
 {
     if (! dragging || rp == nullptr) return;
     const float dy = startY - e.position.y;
-    if (std::abs (dy) > 2.0f) moved = true;
-    if (ctl.kind == art::knob)
+    if (std::abs (dy) > 2.0f || std::abs (e.position.x - startX) > 2.0f) moved = true;
+    if (ctl.kind == art::slider)
+    {
+        // the cap follows the hand along its track (Shift: finer)
+        const float len2 = juce::jmax (1.0f, ctl.dx * ctl.dx + ctl.dy * ctl.dy);
+        const float along = ((e.position.x - startX) * ctl.dx + (e.position.y - startY) * ctl.dy) / len2;
+        rp->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, startNorm + along * (e.mods.isShiftDown() ? 0.25f : 1.0f)));
+    }
+    else if (ctl.kind == art::knob)
     {
         const float range = e.mods.isShiftDown() ? 800.0f : 200.0f;
         rp->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, startNorm + dy / range));
@@ -568,7 +594,7 @@ void Part::mouseUp (const juce::MouseEvent& e)
 
 void Part::mouseDoubleClick (const juce::MouseEvent&)
 {
-    if (rp == nullptr || (ctl.kind != art::knob)) return;
+    if (rp == nullptr || (ctl.kind != art::knob && ctl.kind != art::slider)) return;
     rp->beginChangeGesture();
     rp->setValueNotifyingHost (rp->getDefaultValue());
     rp->endChangeGesture();
@@ -577,10 +603,10 @@ void Part::mouseDoubleClick (const juce::MouseEvent&)
 
 void Part::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
 {
-    if (rp == nullptr || (ctl.kind != art::knob && ctl.kind != art::sel)) return;
+    if (rp == nullptr || (ctl.kind != art::knob && ctl.kind != art::sel && ctl.kind != art::slider)) return;
     const float d = (w.isReversed ? -1.0f : 1.0f) * w.deltaY;
     if (std::abs (d) < 1.0e-4f) return;
-    if (ctl.kind == art::knob) proc.setParamFromUi (param, rp->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, rp->getValue() + (d > 0 ? 0.02f : -0.02f))));
+    if (ctl.kind == art::knob || ctl.kind == art::slider) proc.setParamFromUi (param, rp->convertFrom0to1 (juce::jlimit (0.0f, 1.0f, rp->getValue() + (d > 0 ? 0.02f : -0.02f))));
     else
     {
         const auto& info = proc.info (param);
@@ -603,6 +629,7 @@ void Card::build (int module)
     shown = nullptr;
     parts.clear();
     meter.clear();
+    spin.clear();
     id = module;
     panel = art::panel (module);
     plate = asset (panel != nullptr ? panel->plate : "plate_empty_jpg");
@@ -613,6 +640,7 @@ void Card::build (int module)
         {
             const int n = c.kind == art::grid ? c.n * c.rows : (c.kind == art::ladder && c.each ? c.n : 1);
             meter.emplace_back ((size_t) n, 0.0f);
+            spin.push_back (0.0f);
             if (c.param == nullptr) continue;
             const int prm = paramIndex (c.param);
             if (prm < 0) { jassertfalse; continue; }
@@ -635,7 +663,7 @@ float Card::reading (const art::Ctl& c, int i, const snc::Dsp::View& v) const
         case art::mod:   x = v.mod[id][juce::jlimit (0, 3, c.k + (c.each ? i : 0))]; break;
         case art::lufs:  x = v.lufs; break;
         case art::level: x = 20.0f * std::log10 (juce::jmax (1.0e-6f, juce::jmax (v.peak[0], v.peak[1]))); break;
-        case art::cut:   x = v.cut[juce::jlimit (0, an::Absolve::NB - 1, i % juce::jmax (1, c.n))]; break;
+        case art::cut:   x = v.cut[juce::jlimit (0, an::Absolve::NB - 1, c.n > 1 ? i % c.n : c.k)]; break;
         default: return 0.0f;
     }
     if (c.each) return x < -1.5f ? 0.0f : 0.35f + 0.65f * (0.5f + 0.5f * juce::jlimit (-1.0f, 1.0f, x));   // Choir: a voice on, and where its sweep is
@@ -659,6 +687,21 @@ juce::Rectangle<int> Card::meterArea (const art::Ctl& c) const
             return juce::Rectangle<float> (juce::Point<float> (c.x, c.y), juce::Point<float> (x1, y1)).expanded (pad).getSmallestIntegerContainer();
         }
         case art::flame:   return juce::Rectangle<float> (c.x - 22.0f, c.y - 40.0f, 44.0f, 52.0f).getSmallestIntegerContainer();
+        case art::dial:
+            if (c.n <= 1) { const float r = (float) c.frame * 0.25f + 1.0f; return juce::Rectangle<float> (c.x - r, c.y - r, 2.0f * r, 2.0f * r).getSmallestIntegerContainer(); }
+            [[fallthrough]];
+        case art::spin:
+        {
+            const auto& im = asset (c.img);
+            const float w = (float) im.getWidth() * 0.5f, h = (float) im.getHeight() / (float) juce::jmax (1, c.n) * 0.5f;
+            return juce::Rectangle<float> (c.x - w * 0.5f, c.y - h * 0.5f, w, h).expanded (1.0f).getSmallestIntegerContainer();
+        }
+        case art::glow:
+        {
+            const auto& im = asset (c.img);
+            const float w = (float) im.getWidth() * 0.5f, h = (float) im.getHeight() * 0.5f;
+            return juce::Rectangle<float> (c.x - w * 0.5f, c.y - h * 0.5f, w, h).expanded (1.0f).getSmallestIntegerContainer();
+        }
         case art::overlay: case art::eye: return getLocalBounds();
         default:
         {
@@ -686,13 +729,20 @@ void Card::tick (const snc::Dsp::View& v, int module)
         for (size_t j = 0; j < m.size(); ++j)
         {
             const float target = in ? reading (c, (int) j, v) : 0.0f;
-            const float k = c.kind == art::needle ? (target > m[j] ? 0.45f : 0.15f) : (target > m[j] ? 0.6f : 0.25f);   // a needle's weight; a lamp's filament
+            const float k = (c.kind == art::needle || c.kind == art::dial) ? (target > m[j] ? 0.45f : 0.15f) : (target > m[j] ? 0.6f : 0.25f);   // a needle's weight; a lamp's filament
             const float nv = m[j] + k * (target - m[j]);
             if (std::abs (nv - m[j]) > 0.002f) changed = true;
             m[j] = nv;
         }
         if (c.kind == art::eye) changed = proc.getParam (paramIndex (c.param)) > 0.5f;   // the eye's glow breathes
         if (c.kind == art::flame || (flag && c.kind == art::needle)) changed = true;     // the candle flickers, the needle trembles
+        if (c.flicker && m[0] > 0.01f) changed = true;
+        if (c.kind == art::spin && in)                                                  // the reels turn, faster when it's loud
+        {
+            const int n = juce::jmax (1, c.n);
+            spin[i] = std::fmod (spin[i] + 0.35f + 0.9f * m[0], (float) n);
+            changed = true;
+        }
         if (changed) repaint (meterArea (c));
     }
 }
@@ -765,6 +815,41 @@ void Card::drawMeter (juce::Graphics& g, const art::Ctl& c, size_t i)
                                             .scaled (0.5f, 0.5f * fl).rotated (sway).translated (c.x, c.y + 6.0f));
             g.setOpacity (1.0f);
             juce::ignoreUnused (w, h);
+            break;
+        }
+        case art::dial:
+        {
+            // a rendered needle behind its glass: one frame per position, the light fixed
+            const auto& im = asset (c.img);
+            const int fw = c.n > 1 ? im.getWidth() : juce::jmax (1, c.frame), n = c.n > 1 ? c.n : juce::jmax (1, im.getHeight() / fw);
+            const int fh = c.n > 1 ? im.getHeight() / n : fw;
+            float pos = m[0] * (float) (n - 1);
+            if (c.flicker) pos += (0.25f + 1.2f * m[0]) * (std::sin (t * 41.0f) * 0.6f + std::sin (t * 23.0f) * 0.4f);   // it trembles under load
+            const int f = juce::jlimit (0, n - 1, juce::roundToInt (pos));
+            const float sw = (float) fw * 0.5f, sh = (float) fh * 0.5f;     // any moving hero: one rendered frame per position
+            g.drawImage (im, juce::roundToInt (c.x - sw * 0.5f), juce::roundToInt (c.y - sh * 0.5f), juce::roundToInt (sw), juce::roundToInt (sh), 0, f * fh, fw, fh);
+            break;
+        }
+        case art::spin:
+        {
+            const auto& im = asset (c.img);
+            const int n = juce::jmax (1, c.n), fh = im.getHeight() / n, fw = im.getWidth();
+            const int f = juce::jlimit (0, n - 1, (int) spin[i]);
+            const float w = (float) fw * 0.5f, h = (float) fh * 0.5f;
+            g.drawImage (im, juce::roundToInt (c.x - w * 0.5f), juce::roundToInt (c.y - h * 0.5f), juce::roundToInt (w), juce::roundToInt (h), 0, f * fh, fw, fh);
+            break;
+        }
+        case art::glow:
+        {
+            // the plate as rendered with this lamp or flame lit, faded in by the reading
+            float b = m[0];
+            if (c.flicker) b *= 0.86f + 0.08f * std::sin (t * 13.1f + c.x) + 0.04f * std::sin (t * 7.3f + c.y) + 0.02f * std::sin (t * 29.0f);
+            if (b <= 0.01f) break;
+            const auto& im = asset (c.img);
+            const float w = (float) im.getWidth() * 0.5f, h = (float) im.getHeight() * 0.5f;
+            g.setOpacity (juce::jlimit (0.0f, 1.0f, b));
+            g.drawImage (im, { c.x - w * 0.5f, c.y - h * 0.5f, w, h });
+            g.setOpacity (1.0f);
             break;
         }
         case art::overlay:

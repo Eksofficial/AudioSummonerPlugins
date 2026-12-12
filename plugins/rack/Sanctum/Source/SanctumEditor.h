@@ -114,6 +114,7 @@ namespace snc::ui
         bool dragging = false;
     private:
         int frameNow() const;
+        juce::Point<float> capAt (float norm) const;   // a slider's cap, in the part's own coordinates
         void set (float plain);
         void gesture (bool begin);
         Card& card;
@@ -121,7 +122,7 @@ namespace snc::ui
         juce::RangedAudioParameter* rp = nullptr;
         juce::Image strip, lit;
         int frames = 1, fw = 1, lastFrame = -1;
-        float startNorm = 0.0f, startY = 0.0f;
+        float startNorm = 0.0f, startY = 0.0f, startX = 0.0f;
         bool moved = false;
     };
 
@@ -162,6 +163,7 @@ namespace snc::ui
         juce::Image plate;
         std::vector<std::unique_ptr<Part>> parts;
         std::vector<std::vector<float>> meter;   // smoothed meter values per control (a grid has one per lamp)
+        std::vector<float> spin;                 // a reel window's frame, turning while the card is in
         float t = 0.0f;                          // seconds, for the candle and the trembles
         bool hover = false, lastIn = true, dragStarted = false;
         Part* shown = nullptr;

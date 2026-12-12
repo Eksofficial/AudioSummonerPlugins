@@ -1,4 +1,4 @@
-# Sanctum (0.4.0: 22 cards, any card in any bay; rendered faceplates)
+# Sanctum (0.5.0: 22 cards, any card in any bay; faceplates rebuilt in Blender)
 
 A mixing rack: one plugin holding a chain of up to eight mixing modules (EQ, compressor, de-esser, tape, clipper, reverb, loudness...)
 in a 500-series lunchbox. Paid. Group `rack` (new, its own workflow `build-rack.yml`, `workflow_dispatch` only), licence product 65.
@@ -55,6 +55,16 @@ estimate how long to build all 13 planned ones", and a reference photo of silver
   plate, knob style (new: `modular`, `chicken` pointer, `ledring`, `ivory`), type, screen colour, decoration (`Face::deco`) and wordmark.
   Ferro & Sons (Veil), Halvorsen Broadcast (Litany), Signal Works (Hush), Marlowe Electronics (Binding), Atelier Noir (Brand),
   Bramble & Co. (Undertow, walnut), Lumen Hall (Apse), Kessler Instruments (Measure). No real maker's panel or name is copied. Meters wired: Hush cut, Brand heat, Apse window, Measure LUFS and limiter, latency.
+
+**0.5.0 (2026-12-12, Kristoff: each module its own object with one hero element, a shared family trait, a Blender spec for geometry,
+PBR materials, light, camera and export; "Push to main when done", then "Can you push to main the 8 that are ready while you keep working"):**
+- `art/blender/`: `scene.py` (bpy scene, materials, lights, AgX, render), `maps.py` (plate height, albedo, roughness, metal and normal maps,
+  engraving, inlay, recesses), `bparts.py` (knobs, skirts, toggles, buttons, lenses, screws), `heroes.py` (meters of any shape, shroud,
+  grille, rod, lantern, anvil, lancets, crypt, cartouche, blades, board, road...), `specs6.py` and `specs16.py` (each card's concept, hero,
+  material, sigil and controls with their parameter ids), `export.py NAME [spp]` (layers, filmstrips, glows, manifest, `sanctum.json`),
+  `preview.py`, `sheet.py`. Needs Blender as a Python module (`bpy`, run with python3.13). Renders go to `art/blender/out/` (not committed).
+- `art/rack.py` writes a card's binding from `art/blender/out/<card>/sanctum.json` when it exists, and skips the old plate and parts for it.
+- Rebuilt so far: Veil, Litany, Hush, Binding, Brand, Undertow, Apse, Seal, Scroll. The other 12 follow the same way.
 
 **0.4.0 (2026-12-12, Kristoff: "do all 13 other modules, the swapping and reordering tech and push to main again. Remember to keep it
 analog feeling and to make the modules weird and unique in look and functionality", his philosophy notes, the Flagellant spec, and "Build the
