@@ -653,8 +653,170 @@ namespace sk::ui
 
     // Batch II gem knob: a faceted octagon inside a ring of pips that light up.
     // Ring knob (Book II/III/IV frame): a thin value arc round a dark disc, a bead on the arc, the pointer inside.
+    // ringKnob with depth (only while card effects are on in a plugin that opts in, SkCardFx.h controls3d): the same ticks, arc, cap and pointer,
+    // with a cast shadow, a bevelled cap lit from the top left, a cut groove for the arc, an engraved pointer and a small sphere for the value dot.
+    inline void ringKnob3d (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot)
+    {
+        constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;
+        pos = juce::jlimit (0.0f, 1.0f, pos);
+        const float a = a0 + pos * (a1 - a0), ar = r + 3.0f, cr = r - 4.0f;
+        const auto black = juce::Colours::black, white = juce::Colours::white;
+        for (int i = 0; i < 24; ++i)
+        {
+            const float ta = juce::MathConstants<float>::twoPi * (float) i / 24.0f;
+            const float t0 = r + 8.0f, t1 = t0 + (i % 6 == 0 ? 4.0f : 2.5f);
+            const float sx = std::sin (ta), cy = std::cos (ta);
+            g.setColour (black.withAlpha (0.35f));
+            g.drawLine (c.x + t0 * sx + 0.6f, c.y - t0 * cy + 0.9f, c.x + t1 * sx + 0.6f, c.y - t1 * cy + 0.9f, 1.0f);
+            g.setColour (skc::border.brighter (0.2f + 0.25f * juce::jmax (0.0f, -cy * 0.5f - sx * 0.5f)));   // ticks facing the light a little brighter
+            g.drawLine (c.x + t0 * sx, c.y - t0 * cy, c.x + t1 * sx, c.y - t1 * cy, 1.0f);
+        }
+        // the groove the arc runs in: a dark cut with a faint lit lower lip
+        juce::Path track;
+        track.addCentredArc (c.x, c.y, ar, ar, 0.0f, a0, a1, true);
+        g.setColour (black.withAlpha (0.5f));
+        g.strokePath (track, juce::PathStrokeType (5.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (skc::border.darker (0.25f));
+        g.strokePath (track, juce::PathStrokeType (3.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        {
+            juce::Path lip;
+            lip.addCentredArc (c.x, c.y + 1.6f, ar, ar, 0.0f, juce::MathConstants<float>::pi * 1.55f, juce::MathConstants<float>::pi * 2.45f, true);
+            g.setColour (white.withAlpha (0.05f));
+            g.strokePath (lip, juce::PathStrokeType (1.0f));
+        }
+        if (pos > 0.002f)
+        {
+            juce::Path val;
+            val.addCentredArc (c.x, c.y, ar, ar, 0.0f, a0, a, true);
+            const auto col = hot ? skc::brass.brighter (0.25f) : skc::brass;
+            g.setColour (col.withAlpha (0.25f));
+            g.strokePath (val, juce::PathStrokeType (7.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            g.setGradientFill (juce::ColourGradient (col.brighter (0.45f), c.x, c.y - ar, col.darker (0.35f), c.x, c.y + ar, false));
+            g.strokePath (val, juce::PathStrokeType (3.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            juce::Path core;
+            core.addCentredArc (c.x, c.y, ar - 0.6f, ar - 0.6f, 0.0f, a0, a, true);
+            g.setColour (col.brighter (0.9f).withAlpha (0.45f));
+            g.strokePath (core, juce::PathStrokeType (1.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        // the cap's shadow on the card, cast down and a little right
+        for (int i = 0; i < 5; ++i)
+        {
+            const float sr = cr + 3.5f - (float) i * 0.9f;
+            g.setColour (black.withAlpha (0.07f + 0.03f * (float) i));
+            g.fillEllipse (c.x + 1.0f - sr, c.y + 3.0f - sr, sr * 2.0f, sr * 2.0f);
+        }
+        // the bevel: lit at the top, dark at the bottom
+        g.setGradientFill (juce::ColourGradient (skc::panel.brighter (0.7f), c.x - cr * 0.4f, c.y - cr, skc::panel.darker (0.7f), c.x + cr * 0.4f, c.y + cr, false));
+        g.fillEllipse (c.x - cr, c.y - cr, cr * 2.0f, cr * 2.0f);
+        // the face, a shallow dome lit from the top left
+        const float fr = cr - 2.2f;
+        const auto face = hot ? skc::panel.brighter (0.12f) : skc::panel;
+        g.setGradientFill (juce::ColourGradient (face.brighter (0.35f), c.x - fr * 0.4f, c.y - fr * 0.5f, face.darker (0.3f), c.x + fr * 0.9f, c.y + fr * 0.9f, true));
+        g.fillEllipse (c.x - fr, c.y - fr, fr * 2.0f, fr * 2.0f);
+        for (int i = 1; i < 4; ++i)   // faint turned rings
+        {
+            const float rr = fr * (float) i / 4.0f;
+            g.setColour (white.withAlpha (0.025f));
+            g.drawEllipse (c.x - rr, c.y - rr, rr * 2.0f, rr * 2.0f, 0.7f);
+        }
+        {
+            // a soft highlight near the top left
+            const float hx = c.x - fr * 0.35f, hy = c.y - fr * 0.45f;
+            juce::ColourGradient hl (white.withAlpha (0.16f), hx, hy, white.withAlpha (0.0f), hx + fr * 0.6f, hy, true);
+            g.setGradientFill (hl);
+            g.fillEllipse (hx - fr * 0.6f, hy - fr * 0.42f, fr * 1.2f, fr * 0.84f);
+        }
+        g.setColour (skc::line.withAlpha (0.7f));
+        g.drawEllipse (c.x - cr, c.y - cr, cr * 2.0f, cr * 2.0f, 1.0f);
+        g.setColour (black.withAlpha (0.35f));
+        g.drawEllipse (c.x - fr, c.y - fr, fr * 2.0f, fr * 2.0f, 0.8f);
+        // the pointer, engraved: a dark cut with the line on its upper edge
+        const float px0 = (r - 4.0f) * 0.30f, px1 = (r - 4.0f) * 0.72f, sa = std::sin (a), ca = std::cos (a);
+        g.setColour (black.withAlpha (0.55f));
+        g.drawLine (c.x + px0 * sa + 0.7f, c.y - px0 * ca + 1.0f, c.x + px1 * sa + 0.7f, c.y - px1 * ca + 1.0f, 2.6f);
+        g.setColour (skc::text.withAlpha (0.9f));
+        g.drawLine (c.x + px0 * sa, c.y - px0 * ca, c.x + px1 * sa, c.y - px1 * ca, 2.0f);
+        // the value dot, a small sphere with its own shadow
+        const float dx = c.x + ar * sa, dy = c.y - ar * ca;
+        g.setColour (black.withAlpha (0.5f));
+        g.fillEllipse (dx - 3.8f + 0.6f, dy - 3.8f + 1.4f, 7.6f, 7.6f);
+        g.setGradientFill (juce::ColourGradient (white, dx - 1.4f, dy - 1.6f, skc::text.darker (0.45f), dx + 2.6f, dy + 3.0f, true));
+        g.fillEllipse (dx - 3.5f, dy - 3.5f, 7.0f, 7.0f);
+        g.setColour (skc::bg);
+        g.drawEllipse (dx - 3.5f, dy - 3.5f, 7.0f, 7.0f, 1.2f);
+    }
+
+    // The codex slider with depth (as ringKnob3d): the same hairline track, gilt fill and diamond thumb, with a cut groove, a rounded fill and a
+    // faceted thumb that casts a shadow (the shadow stays on the track when the thumb bumps up at a detent).
+    inline void slider3d (juce::Graphics& g, int x, int w, float cy, float sliderPos, float minPos, float lift, juce::Slider& s)
+    {
+        const auto black = juce::Colours::black, white = juce::Colours::white;
+        g.setColour (black.withAlpha (0.5f));
+        g.fillRoundedRectangle ((float) x, cy - 2.0f, (float) w, 4.0f, 2.0f);
+        g.setColour (skc::border);
+        g.fillRect ((float) x, cy - 1.0f, (float) w, 2.0f);
+        g.setColour (white.withAlpha (0.05f));
+        g.fillRect ((float) x + 1.0f, cy + 2.0f, (float) w - 2.0f, 0.8f);
+        const auto range = s.getRange();
+        float from = minPos;
+        if (range.getStart() < 0.0 && range.getEnd() > 0.0)
+            from = (float) s.getPositionOfValue (0.0);
+        if (skc::soft && std::abs (sliderPos - from) > 1.0f)
+        {
+            g.setColour (skc::brass.withAlpha (0.064f));
+            g.fillRoundedRectangle (juce::jmin (from, sliderPos) - 1.0f, cy - 5.0f, std::abs (sliderPos - from) + 2.0f, 10.0f, 5.0f);
+            g.setColour (skc::brass.withAlpha (0.04f)); g.fillEllipse (sliderPos - 11.0f, cy - 11.0f, 22.0f, 22.0f);
+            g.setColour (skc::brass.withAlpha (0.056f)); g.fillEllipse (sliderPos - 7.0f, cy - 7.0f, 14.0f, 14.0f);
+        }
+        const auto col = s.isMouseOverOrDragging() ? skc::brass.brighter (0.2f) : skc::brass;
+        if (std::abs (sliderPos - from) > 0.5f)
+        {
+            const auto fill = juce::Rectangle<float> (juce::jmin (from, sliderPos), cy - 1.75f, std::abs (sliderPos - from), 3.5f);
+            g.setGradientFill (juce::ColourGradient (col.brighter (0.5f), 0.0f, fill.getY(), col.darker (0.35f), 0.0f, fill.getBottom(), false));
+            g.fillRoundedRectangle (fill, 1.75f);
+            g.setColour (white.withAlpha (0.22f));
+            g.fillRect (fill.getX() + 0.5f, fill.getY() + 0.4f, juce::jmax (0.0f, fill.getWidth() - 1.0f), 0.7f);
+        }
+        if (s.isDoubleClickReturnEnabled())
+        {
+            const float dx = (float) s.getPositionOfValue (s.getDoubleClickReturnValue());
+            g.setColour (skc::dim.withAlpha (0.9f));
+            g.fillRect (juce::Rectangle<float> (dx - 0.5f, cy - 6.0f, 1.0f, 3.0f));
+        }
+        const float k = s.isMouseOverOrDragging() ? 7.0f : 6.0f, ty = cy - lift;
+        {
+            juce::Path sh;
+            const float sk = k + 1.0f, sy = cy + 2.2f;
+            sh.addQuadrilateral (sliderPos + 0.8f, sy - sk, sliderPos + 0.8f + sk, sy, sliderPos + 0.8f, sy + sk, sliderPos + 0.8f - sk, sy);
+            g.setColour (black.withAlpha (0.45f - juce::jmin (0.2f, lift * 0.06f)));
+            g.fillPath (sh);
+        }
+        // four facets lit from the top left
+        const juce::Point<float> top (sliderPos, ty - k), right (sliderPos + k, ty), bot (sliderPos, ty + k), left (sliderPos - k, ty), mid (sliderPos, ty);
+        auto facet = [&] (juce::Point<float> p1, juce::Point<float> p2, juce::Colour fc)
+        {
+            juce::Path f; f.startNewSubPath (mid); f.lineTo (p1); f.lineTo (p2); f.closeSubPath();
+            g.setColour (fc); g.fillPath (f);
+        };
+        facet (left, top, skc::bg.interpolatedWith (col, 0.42f));
+        facet (top, right, skc::bg.interpolatedWith (col, 0.2f));
+        facet (right, bot, skc::bg.darker (0.4f));
+        facet (bot, left, skc::bg.interpolatedWith (col, 0.08f));
+        juce::Path d;
+        d.addQuadrilateral (top.x, top.y, right.x, right.y, bot.x, bot.y, left.x, left.y);
+        g.setGradientFill (juce::ColourGradient (col.brighter (0.55f), sliderPos - k, ty - k, col.darker (0.3f), sliderPos + k, ty + k, false));
+        g.strokePath (d, juce::PathStrokeType (1.5f));
+        g.setColour (white.withAlpha (0.4f));
+        g.drawLine (left.x + 1.6f, left.y - 1.0f, top.x - 1.0f, top.y + 1.6f, 0.8f);
+        g.setColour (col.brighter (0.4f));
+        g.fillEllipse (sliderPos - 1.6f, ty - 1.6f, 3.2f, 3.2f);
+        g.setColour (white.withAlpha (0.7f));
+        g.fillEllipse (sliderPos - 1.0f, ty - 1.2f, 1.1f, 1.1f);
+    }
+
     inline void ringKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot)
     {
+        if (sk::fx::controls3d()) { ringKnob3d (g, c, r, pos, hot); return; }
         constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;   // the design system's 288 degree sweep
         pos = juce::jlimit (0.0f, 1.0f, pos);
         const float a = a0 + pos * (a1 - a0), ar = r + 3.0f;
@@ -905,6 +1067,7 @@ namespace sk::ui
             if (skc::codex)
             {
                 // Batch II: a hairline track, a gilt fill and a diamond thumb
+                if (sk::fx::controls3d()) { slider3d (g, x, w, cy, sliderPos, minPos, lift, s); return; }
                 g.setColour (skc::border);
                 g.fillRect ((float) x, cy - 1.0f, (float) w, 2.0f);
                 const auto range = s.getRange();
@@ -3174,6 +3337,7 @@ namespace sk::ui
                 const int m = sk::fx::mode();
                 if (m != sk::fx::off && ! fxBuilt) buildCardFx();   // (built the first time the switch is on: until then the window is untouched)
                 for (auto& l : cardLayers) l->sync (m);
+                if ((m != sk::fx::off) != fxControlsOn) { fxControlsOn = (m != sk::fx::off); repaint(); }   // knobs and sliders change look (controls3d)
             }
             trackUndo();
             presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
@@ -3613,6 +3777,7 @@ namespace sk::ui
         };
         FxKey fxKey;
         bool fxWanted = false, fxOwnGear = true, finished = false, fxBuilt = false;
+        bool fxControlsOn = false;
         std::vector<int> fxFinishes;
         std::vector<std::unique_ptr<CardLayer>> cardLayers;
         void buildCardFx()

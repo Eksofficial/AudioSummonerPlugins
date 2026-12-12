@@ -64,6 +64,9 @@ namespace sk::fx
 
     // this plugin's window asked for the plate's stone and fog (sk::ui::Editor::enableCardFx sets it; one binary per plugin)
     inline bool& plateWanted() { static bool b = false; return b; }
+    // The opt-in plugin's knobs and sliders get depth (a lit cap, a cast shadow, cut grooves, a faceted thumb) while the effects are on (SkUI.h
+    // ringKnob3d, slider3d); the same shapes and colours. Off, or in any plugin that does not opt in, they are drawn exactly as before.
+    inline bool controls3d() { return plateWanted() && mode() != off; }
 
     //==========================================================================
     // Noise (deterministic: a fixed integer hash, no random state)

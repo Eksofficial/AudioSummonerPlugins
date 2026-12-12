@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.4.0 | Castbound | 1.17.1 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.6.1 |
-| Beastiary | 1.22.0 | Lich | 3.2.1 |
+| Beastiary | 1.23.0 | Lich | 3.2.1 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -114,6 +114,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Beastiary 1.23.0 (2026-12-12): knobs and sliders with depth
+- **While the card effects are on (Full or Calm), the knobs and sliders have depth**, with the same shapes and colours: the knob's cap is bevelled and lit from the top left and casts a shadow, its arc runs in a cut groove with a rounded fill, the pointer is engraved and the value dot is a small sphere; a slider's track is a groove, its fill is rounded and its diamond thumb is faceted and casts a shadow that stays on the track when the thumb bumps at a detent. Off, they are drawn exactly as before.
+- In the kit (`ringKnob3d`, `slider3d` in `SkUI.h`, `sk::fx::controls3d()` in `SkCardFx.h`), used only by a plugin that calls `enableCardFx()` (Beastiary). Drawn on Linux in Off and Full (same 5 layout notes); not built for a DAW.
 
 ### Beastiary 1.22.0 (2026-12-11): card effects moved into the kit, off by default
 - **Off by default: the window looks as it did in 1.20.1 until you turn them on.** A CARD EFFECTS switch (FULL / CALM / OFF) sits at the foot of the gear pop-up; the choice is kept in `AudioSummoner/card-effects.txt` and shared by every plugin that opts in (only Beastiary does for now).
