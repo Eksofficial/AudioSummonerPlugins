@@ -96,7 +96,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Anvil | 1.12.0 |
 | | | Warden | 1.5.1 |
 | | | Fray | 1.10.0 |
-| | | Vault | 1.9.1 |
+| | | Vault | 1.10.0 |
 | | | Thud | 1.8.0 |
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
@@ -207,6 +207,13 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
   the host clock, presets, the saved pattern and the voice cap; CPU 4.4 % of a core at 44.1 kHz, 9.9 % at 96 (synthetic input).
 - The window is in the house's Grimoire look (ember, old gold and blood accents on soot); drawn on Linux, not yet built for Windows or macOS.
   The prototype was called Vellum; the plugin is Gurdy (its hurdy-gurdy voice is `tHurdy` in the engine).
+
+### Vault 1.10.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's look in Vault's own shape (900 x 624, was 672 high): MAIN has the glass with the decay map and the sixteen lines in the middle, Algorithm, Size, Decay down the left and Pre-delay, Damping, Bass Decay down the right. Under it THE ROOM (Diffusion, Modulation, Early, Place, Width, Room Seed), THE TAIL (Shimmer and its four voices, Bloom, Duck, Freeze) and what the tail is doing. Mix and Output are long faders at the foot of every page.
+- **EXTRAS:** the decay map on the glass with Mod Rate, Low Cut, High Cut | the ducker's Attack and Release, Room Seed as cells; THE ALGORITHM (its keys and what each does), THE DUCKER (how far it ducks now) and ROOM AND SURROUND (Wet Only, the LFE).
+- **GAME:** the band on top; rooms A and B (drag the dot), the tail falling away and the wall on the glass, with Morph, Door Muffle, Occlusion | the wall's Side, Width and Leak as cells; ROOM B's eight dials, THE WALK (Travel, To A, To B, A > B) and the meters below.
+- The dark skin keeps the CRT and its glitches, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
 ### Fray 1.10.0 (2026-12-12): the path pad
 - **A new window, the same sound.** Prism's look in Fray's own shape (900 x 624, was 672 high): MAIN has the glass with the curve and the tremolo over time in the middle, Bands, Tone, Damage down the left and the tremolo's mode, Depth and Rate down the right. Under it THE DRIVE (a mode key and a drive for each band, Oversample, Delta, Drive LFE, the two splits, Bias, Follow), THE TREMOLO (Shape, Spread, To Drive, Sync, the note, the order) and how hard each band plays with the tremolo at each speaker. Mix and Output are long faders at the foot of both pages. The mode keys still open the picker of curve pictures.
