@@ -277,7 +277,7 @@ HorizonEditor::HorizonEditor (HorizonProcessor& p)
     stage.onFile = [this] (const juce::File& f)
     {
         juce::String err;
-        if (sound.load (f, err)) { msg = "Loaded: " + f.getFileNameWithoutExtension(); typed.sendCommand (cmdPlay); }
+        if (sound.load (f, err)) { msg = "Loaded: " + f.getFileNameWithoutExtension(); playAfter = stage.haveView ? stage.view.memVersion : -2; }   // (1.2.0) plays once the new sound is in
         else msg = err;
         msgTicks = 30;
     };
@@ -306,6 +306,7 @@ void HorizonEditor::tick()
         armButton->setToggleState (v.armed || v.recording, juce::dontSendNotification);
         armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
         playButton->setToggleState (v.playing, juce::dontSendNotification);
+        if (playAfter != -1 && v.memVersion != playAfter && ! v.playing && v.hasSound) { playAfter = -1; typed.sendCommand (cmdPlay); }
     }
     if (msgTicks > 0) --msgTicks;
 }

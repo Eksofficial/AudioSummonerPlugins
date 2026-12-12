@@ -85,7 +85,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Orbit | 1.2.0 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.1.3 |
-| | | Horizon | 1.1.3 |
+| | | Horizon | 1.2.0 |
 | | | Reach | 1.2.3 |
 | | | Delve | 1.1.3 |
 | | | Prism | 2.26.0 |
@@ -116,6 +116,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Horizon 1.2.0 (2026-12-12): Audit bug fixes
+Audit bug fixes. Numbers are from offline synthetic tests.
+- The take now sounds the same at every sample rate. The DC blocker, the lens damping, the erosion hold and the hole chance follow the rate (the same as before at 48 kHz). Default hit fall at 192 kHz: -20.8 dB before, -18.4 dB now (48 kHz: -18.3 dB). Crumbling Signal echo at 192 kHz: -74.5 dB before, -47.6 dB now.
+- The level hold eases back over about half a second after the horizon instead of dropping at once (Power Down lost up to 8.6 dB within 20 ms).
+- The last echo no longer clicks one lens delay after the horizon. A lens tap could read one sample past the end of its line (a lone zero sample), and the readers now fade over 20 ms past the horizon instead of stopping dead.
+- The "last echo only" take starts 30 ms early with a fade-in that matches the fall's fade-out, so the two takes add up to the full take and the echo file starts from silence.
+- AUDITION fades in and out of the track over 10 ms (stop step 0.376 before, 0.006 now), and the sound's loudness is measured a little at a time instead of all at once when AUDITION is pressed.
+- Tidal Sub follows the sound's loudness below -20 dB, so a quiet sound is not buried under it (quiet hit take peak 0.128 before, 0.010 now).
+- A dropped file plays once the new sound is in, not possibly the old one.
 
 ### Reckoner 1.22.0 (2026-12-12): audit bug fixes
 - Multiband with Comp Mix below 100 % no longer cuts notches at the crossovers (it was a -33 dB hole at 50 % on 3 bands): each band is blended with itself.

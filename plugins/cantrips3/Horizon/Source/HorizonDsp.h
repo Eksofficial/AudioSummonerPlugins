@@ -33,6 +33,7 @@
 namespace hzn
 {
     enum Part { partWhole = 0, partFall = 1, partEcho = 2 };
+    static constexpr double kSubRef = 0.1;   // (1.2.0) a sound at least this loud (gated rms, -20 dB) gets the full tidal sub
 
     struct Settings
     {
@@ -59,11 +60,18 @@ namespace hzn
             sr = sampleRate;
             maxDelay = (int) (1.6 * sr) + 8;
             dlL.assign ((size_t) maxDelay, 0.0); dlR.assign ((size_t) maxDelay, 0.0);
+            // (1.2.0) per-sample constants scaled to the rate, so a take sounds the same at 44.1 and 192 kHz (as at 48 kHz before)
+            dcR = std::exp (-sk::twoPi * 38.3 / sr);
+            lensK = 1.0 - std::pow (0.65, 48000.0 / sr);
+            holdK = sr / 48000.0; holeK = 48000.0 / sr;
+            fadeN = std::max (1, (int) (0.03 * sr)); lensTail = std::max (1, (int) (0.02 * sr));
+            agcBackK = 1.0 / (0.5 * sr);
             finished = true;
         }
 
         // x: the sound (mono, n samples, must stay valid while the voice plays). false if it is too short.
-        bool begin (const float* x, int nIn, const Settings& s, unsigned seed, int part)
+        // rmsHint: the sound's gated loudness if already measured (the audition measures it ahead, off the audio call); < 0 measures it here
+        bool begin (const float* x, int nIn, const Settings& s, unsigned seed, int part, double rmsHint = -1.0)
         {
             if (x == nullptr || nIn < 256) { finished = true; return false; }
             src = x; n = nIn; st = s;
@@ -82,18 +90,27 @@ namespace hzn
             for (int c = 0; c < 2; ++c) { holdCnt[c] = 0; held[c] = 0.0; holeLeft[c] = 0; }
             t = 0; part_ = part;
             endAt = (part == partFall) ? Ls : totalS;
-            startAt = (part == partEcho) ? Ls : 0;
+            startAt = (part == partEcho) ? std::max (0, Ls - fadeN) : 0;   // (1.2.0) the echo take fades in over the fall's last 30 ms
             finished = false; uNow = 0.0; rateNow = 1.0; erodeNow = 0.0; dBlock = 0;
             setFilter (0.0);
             // level hold: the loudness of the sound (gated, so a hit followed by silence is measured on the hit); the fall keeps near it
-            { double e = 0.0; long long cnt = 0; const int m = std::min (n, (int) (10.0 * sr));
-              for (int i = 0; i < m; ++i) { const double v = (double) x[i] * x[i]; if (v > 1e-5) { e += v; ++cnt; } }   // above -50 dB
-              srcRms = cnt > 0 ? std::sqrt (e / (double) cnt) : 0.1; }
-            envP = 0.0; agc = 1.0;
+            srcRms = rmsHint >= 0.0 ? rmsHint : gatedRms (x, n, sr);
+            envP = 0.0; agc = 1.0; rdRate = 1.0;
+            // (1.2.0) the tidal sub follows the sound's loudness, so a quiet sound is not buried under it
+            subLvl = std::min (1.0, srcRms / kSubRef);
             return true;
         }
 
+        // the gated loudness the level hold aims at (the first 10 s, samples above -50 dB)
+        static double gatedRms (const float* x, int n, double rate)
+        {
+            double e = 0.0; long long cnt = 0; const int m = std::min (n, (int) (10.0 * rate));
+            for (int i = 0; i < m; ++i) { const double v = (double) x[i] * x[i]; if (v > 1e-5) { e += v; ++cnt; } }   // above -50 dB
+            return cnt > 0 ? std::sqrt (e / (double) cnt) : 0.1;
+        }
+
         bool done() const { return finished; }
+        int echoLead() const { return Ls - (int) startAtFor (partEcho); }
         long long position() const { return t; }
         int fallSamples() const { return Ls; }
         int totalSamples() const { return totalS; }
@@ -115,22 +132,25 @@ namespace hzn
 
             // ---- the readers ----
             double sTape = 0.0, sGrain = 0.0;
-            if (falling)
+            // (1.2.0) the readers run on for 20 ms past the horizon and fade, so the lens is not fed a step
+            const bool reading = falling || t < (long long) Ls + lensTail;
+            if (reading)
             {
-                if ((dBlock++ & 7) == 0) { rateNow = std::pow (std::max (0.0, 1.0 - u), st.pull - 1.0); setFilter (u); }
-                pos += rateNow; pos2 += std::max (rateNow, 0.03);
+                if (falling && (dBlock++ & 7) == 0) { rdRate = std::pow (std::max (0.0, 1.0 - u), st.pull - 1.0); setFilter (u); }
+                rateNow = falling ? rdRate : 0.0;
+                pos += rdRate; pos2 += std::max (rdRate, 0.03);
                 if (st.redshift > 0.0) sTape = readAt (pos2);
                 if (st.redshift < 1.0)
                 {
                     if (--spawnIn <= 0)
                     {
-                        const double lr = 1.0 - rateNow;
+                        const double lr = 1.0 - rdRate;
                         const int G = (int) ((0.09 + 0.16 * lr * lr) * sr);
                         for (auto& g : grains)
                             if (! g.on)
                             {
                                 g.on = true; g.age = 0; g.len = G;
-                                g.start = pos + (rateNow < 0.6 ? (rng.uni() - 0.5) * 0.5 * (double) G : 0.0);
+                                g.start = pos + (rdRate < 0.6 ? (rng.uni() - 0.5) * 0.5 * (double) G : 0.0);
                                 break;
                             }
                         spawnIn = std::max (1, G / 2);
@@ -146,9 +166,10 @@ namespace hzn
             }
             else rateNow = 0.0;
             double s = st.redshift * sTape + (1.0 - st.redshift) * sGrain;
+            if (! falling) s *= std::max (0.0, 1.0 - (double) (t - Ls) / (double) lensTail);
             s = svf (s);
-            // no DC from the slowed reader
-            const double dc = s - dcX + 0.995 * dcY; dcX = s; dcY = dc; s = dc;
+            // no DC from the slowed reader (a high-pass near 38 Hz at any rate)
+            const double dc = s - dcX + dcR * dcY; dcX = s; dcY = dc; s = dc;
             const double dryG = falling ? 1.0 - u * u * u : 0.0;
 
             // ---- the disc ----
@@ -191,7 +212,7 @@ namespace hzn
                 const double fb = std::min (0.86, lensAmt * (0.35 + 0.5 * uu));
                 yL = tapAt (dlL, d0 * sr); yR = tapAt (dlR, d0 * 1.31 * sr);
                 const double in = (s * 0.7 + 0.5 * (dL + dR)) * (0.5 + 0.5 * lensAmt);   // (the lens sees the sound the dry path has lost)
-                fbL += (yR - fbL) * 0.35; fbR += (yL - fbR) * 0.35;         // each repeat is darker
+                fbL += (yR - fbL) * lensK; fbR += (yL - fbR) * lensK;         // each repeat is darker
                 dlL[(size_t) wp] = std::tanh (in + fb * fbL); dlR[(size_t) wp] = std::tanh (in * 0.8 + fb * fbR);
                 if (++wp >= maxDelay) wp = 0;
             }
@@ -203,7 +224,7 @@ namespace hzn
             {
                 const double f = 40.0 * (1.0 - 0.35 * u);
                 subPh += sk::twoPi * f / sr; if (subPh > sk::twoPi) subPh -= sk::twoPi;
-                sub = std::sin (subPh) * st.sub * 0.45 * (falling ? u * u : 1.0);
+                sub = std::sin (subPh) * st.sub * 0.45 * (falling ? u * u : 1.0) * subLvl;
             }
 
             double wl = s * dryG + dL + yL * lensMix + sub;
@@ -217,6 +238,12 @@ namespace hzn
                 envP += (pw - envP) * (1.0 / (0.3 * sr));
                 const double want = std::min (2.0, std::max (1.0, 0.6 * srcRms / std::sqrt (envP + 1e-12)));
                 agc += (want - agc) * (want > agc ? 1.0 / (0.6 * sr) : 1.0 / (0.15 * sr));
+                wl *= agc; wr *= agc;
+            }
+            else
+            {
+                // (1.2.0) after the horizon the hold eases back to 1 over about half a second instead of dropping at once
+                agc += (1.0 - agc) * agcBackK;
                 wl *= agc; wr *= agc;
             }
 
@@ -234,7 +261,8 @@ namespace hzn
                 g *= 1.0 + (st.echoG - 1.0) * std::min (1.0, m / (0.05 * sr));
                 if (t >= Ls + afterS) g *= std::max (0.0, 1.0 - (double) (t - Ls - afterS) / (double) std::max (1, tailFade));
             }
-            else if (part_ == partFall && t > Ls - (int) (0.03 * sr)) g = (double) (Ls - t) / (0.03 * sr);   // the fall file ends softly
+            else if (part_ == partFall && t > Ls - fadeN) g = (double) (Ls - t) / (double) fadeN;   // the fall file ends softly
+            else if (part_ == partEcho && t >= Ls - fadeN) g = (double) (t - (Ls - fadeN)) / (double) fadeN;   // and the echo file starts softly: the two add up to the whole
             if (t < 64) g *= (double) t / 64.0;
             wl *= 0.95 * g * st.outG; wr *= 0.95 * g * st.outG;   // (after the fall the hold is frozen into the echoes it fed)
             ++t;
@@ -283,7 +311,8 @@ namespace hzn
         {
             d = std::max (1.0, std::min ((double) maxDelay - 4.0, d));
             double rp = (double) wp - d; if (rp < 0.0) rp += (double) maxDelay;
-            const int i0 = (int) rp, i1 = i0 + 1 >= maxDelay ? 0 : i0 + 1;
+            int i0 = (int) rp; if (i0 >= maxDelay) { i0 -= maxDelay; rp -= (double) maxDelay; }   // (1.2.0) a hair below 0 rounds up to maxDelay: read past the end
+            const int i1 = i0 + 1 >= maxDelay ? 0 : i0 + 1;
             const double f = rp - (double) i0;
             return line[(size_t) i0] * (1.0 - f) + line[(size_t) i1] * f;
         }
@@ -295,11 +324,11 @@ namespace hzn
             {   // a new held sample, with fewer bits (the depth is fixed for as long as it is held)
                 const double lv = std::pow (2.0, 16.0 - 11.0 * e);
                 held[c] = std::round (x * lv) / lv;
-                holdCnt[c] = std::max (1, (int) (1.0 + 23.0 * e * e + 3.0 * e * rng.uni()));
+                holdCnt[c] = std::max (1, (int) ((1.0 + 23.0 * e * e + 3.0 * e * rng.uni()) * holdK));
             }
             double y = held[c];
             if (holeLeft[c] > 0) { --holeLeft[c]; y = 0.0; }
-            else if (rng.uni() < e * e * 0.00012) holeLeft[c] = (int) ((0.005 + 0.055 * rng.uni()) * sr);
+            else if (rng.uni() < e * e * 0.00012 * holeK) holeLeft[c] = (int) ((0.005 + 0.055 * rng.uni()) * sr);
             return y;
         }
 
@@ -322,7 +351,10 @@ namespace hzn
 
         double sr = 48000.0, pos = 0.0, pos2 = 0.0, theta = 0.0, subPh = 0.0, hold = 0.0;
         double uNow = 0.0, rateNow = 1.0, erodeNow = 0.0;
-        double srcRms = 0.1, envP = 0.0, agc = 1.0;
+        double srcRms = 0.1, envP = 0.0, agc = 1.0, subLvl = 1.0, rdRate = 1.0;
+        double dcR = 0.995, lensK = 0.35, holdK = 1.0, holeK = 1.0, agcBackK = 1.0 / 24000.0;
+        int fadeN = 1440, lensTail = 960;
+        long long startAtFor (int part) const { return part == partEcho ? std::max (0, Ls - fadeN) : 0; }
         double g_ = 0.1, a1 = 1.0, a2 = 0.0, a3 = 0.0, ic1 = 0.0, ic2 = 0.0, dcX = 0.0, dcY = 0.0, fbL = 0.0, fbR = 0.0;
         const float* src = nullptr;
         int n = 0, loopLen = 1, xf = 1, Ls = 1, afterS = 1, tailFade = 1, totalS = 1, part_ = 0, dBlock = 0, spawnIn = 0, discIn = 0, maxDelay = 1, wp = 0;
@@ -344,7 +376,7 @@ namespace hzn
         Voice v; v.prepare (sr);
         if (! v.begin (x, n, Settings::from (prm), seed, part)) return false;
         const int total = v.totalSamples(), fall = v.fallSamples();
-        const int from = part == partEcho ? fall : 0, to = part == partFall ? fall : total;
+        const int from = part == partEcho ? fall - v.echoLead() : 0, to = part == partFall ? fall : total;
         L.assign ((size_t) (to - from), 0.0f); R.assign ((size_t) (to - from), 0.0f);
         for (int i = 0; i < to; ++i)
         {
@@ -362,6 +394,7 @@ namespace hzn
         static constexpr int SLOTS = 1;
         static constexpr double kMaxSeconds = 30.0;
         static constexpr int kHist = 96;
+        static constexpr int kScanStep = 64;      // samples of the loudness scan per audio call
 
         struct View
         {
@@ -387,7 +420,7 @@ namespace hzn
 
         void reset()
         {
-            capture.reset(); playing = false; lvl = 0.0; hist.fill (0.0f); histMax = 0.0; histTick = 0;
+            capture.reset(); playing = false; startPending = false; mix = 0.0; lvl = 0.0; hist.fill (0.0f); histMax = 0.0; histTick = 0;
         }
 
         void regenerate (unsigned int s) { seed = s ? s : 1u; }
@@ -401,10 +434,10 @@ namespace hzn
             if (c == cmdArm) { playing = false; capture.toggle(); }
             else if (c == cmdPlay)
             {
-                if (playing) { playing = false; return; }
+                if (playing || startPending) { playing = false; startPending = false; return; }   // (the audition fades out over 10 ms)
                 if (mMeta.size() < 3 || mMeta[0] < 512.0f || capture.recording) return;
-                const int len = std::min ((int) mMeta[0], (int) mAudio.size());
-                playing = voice.begin (mAudio.data(), len, cfg, seed, partWhole);
+                if (mix > 0.0) { startPending = true; return; }   // still fading out: start once it is silent
+                startVoice();
             }
         }
 
@@ -421,7 +454,7 @@ namespace hzn
                 mAudio.assign ((size_t) (SLOTS * cap), 0.0f);
                 mMeta.assign ((size_t) (SLOTS * 3), 0.0f);
             }
-            playing = false;
+            playing = false; startPending = false; mix = 0.0;   // (the voice read the old memory: it stops at once)
             ++memVersion;
         }
 
@@ -437,12 +470,28 @@ namespace hzn
             if (! std::isfinite (inL)) inL = 0.0;
             if (! std::isfinite (inR)) inR = 0.0;
             if ((capture.armed || capture.recording) && capture.process (0.5 * (inL + inR), captureAllowed, mAudio.data(), mMeta.data(), cap)) ++memVersion;
+            // the sound's loudness for the next audition, measured a little at a time (1.2.0: was all at once on AUDITION)
+            if (scanVer != memVersion) { scanVer = memVersion; scanPos = 0; scanE = 0.0; scanCnt = 0; scanLen = -1; }
+            if (scanLen < 0 && mMeta.size() >= 3 && mMeta[0] >= 512.0f && ! capture.recording)
+                scanLen = std::min (std::min ((int) mMeta[0], (int) mAudio.size()), (int) (10.0 * sr));
+            if (scanLen > 0 && scanPos < scanLen)
+                for (int k = 0, e = std::min (scanLen, scanPos + kScanStep); scanPos < e; ++scanPos, ++k)
+                {
+                    const double v = (double) mAudio[(size_t) scanPos] * mAudio[(size_t) scanPos];
+                    if (v > 1e-5) { scanE += v; ++scanCnt; }
+                }
             double l = inL, r = inR;                       // not auditioning: the track passes straight through
-            if (playing)
+            if (playing || mix > 0.0)
             {
-                voice.next (l, r);
-                if (voice.done()) playing = false;
+                // (1.2.0) the audition fades in and out of the track over 10 ms
+                double vl = 0.0, vr = 0.0;
+                if (! voice.done()) voice.next (vl, vr);
+                if (playing && voice.done()) playing = false;
+                const double step = 1.0 / (0.01 * sr);
+                mix = playing ? std::min (1.0, mix + step) : std::max (0.0, mix - step);
+                l = inL + (vl - inL) * mix; r = inR + (vr - inR) * mix;
             }
+            else if (startPending) { startPending = false; startVoice(); }
             out[0] = l; out[1] = r;
             for (int k = 2; k < 8; ++k) out[k] = 0.0;
             lvl = std::max (lvl * 0.9997, std::abs (l) + std::abs (r));
@@ -473,6 +522,13 @@ namespace hzn
     private:
         void derive() { cfg = Settings::from (prm.data()); }
 
+        void startVoice()
+        {
+            const int len = std::min ((int) mMeta[0], (int) mAudio.size());
+            const double hint = scanCnt > 0 ? std::sqrt (scanE / (double) scanCnt) : 0.1;   // (the same measure as a rendered take)
+            playing = voice.begin (mAudio.data(), len, cfg, seed, partWhole, hint);
+        }
+
         double sr = 48000.0, lvl = 0.0, histMax = 0.0;
         int cap = 0, memVersion = 0, histTick = 0;
         unsigned seed = 1u;
@@ -481,7 +537,10 @@ namespace hzn
         std::vector<float> mAudio, mMeta;
         Settings cfg;
         Voice voice;
-        bool captureAllowed = true, playing = false;
+        bool captureAllowed = true, playing = false, startPending = false;
+        double mix = 0.0, scanE = 0.0;
+        int scanVer = -1, scanPos = 0, scanLen = -1;
+        long long scanCnt = 0;
         sk::Capture capture;
     };
 }

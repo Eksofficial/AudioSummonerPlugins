@@ -56,6 +56,7 @@ private:
     sk::rite::RiteButton* armButton = nullptr;
     sk::rite::RiteButton* playButton = nullptr;
     int lastCaptures = -1;
+    int playAfter = -1;   // a dropped file plays once the engine has its memory (the view's memVersion moves on)
     juce::String msg;
     int msgTicks = 0;
 };
