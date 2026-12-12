@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.4.0 | Castbound | 1.17.1 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.6.1 |
-| Beastiary | 1.23.0 | Lich | 3.2.1 |
+| Beastiary | 1.24.0 | Lich | 3.2.1 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -114,6 +114,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Beastiary 1.24.0 (2026-12-12): carved stone knobs and sliders
+- **While the card effects are on, the knobs and sliders are carved stone** (chosen from four drawn looks; it replaces 1.23.0's bevelled cap and faceted thumb): the knob's cap is a stone disc with grit, pits and a slightly chipped edge that casts a shadow, its pointer is a groove lit green from inside, and its arc runs in a cut groove and glows; a slider's track is a cut groove with a glowing fill and its diamond thumb is stone with a lit centre. The shapes and colours stay; Off draws them exactly as before.
+- The stone is made once per size (`sk::fx::stoneDisc` in `SkCardFx.h`). Drawn on Linux in Off and Full (Off matches 1.22.0; same 5 layout notes); not built for a DAW.
 
 ### Beastiary 1.23.0 (2026-12-12): knobs and sliders with depth
 - **While the card effects are on (Full or Calm), the knobs and sliders have depth**, with the same shapes and colours: the knob's cap is bevelled and lit from the top left and casts a shadow, its arc runs in a cut groove with a rounded fill, the pointer is engraved and the value dot is a small sphere; a slider's track is a groove, its fill is rounded and its diamond thumb is faceted and casts a shadow that stays on the track when the thumb bumps at a detent. Off, they are drawn exactly as before.

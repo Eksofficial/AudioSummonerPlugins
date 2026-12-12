@@ -1,4 +1,5 @@
 #pragma once
+#include <map>
 
 // Card effects (opt-in, off by default): a finish on each card that says what the card does, cut stone and an ominous glow.
 // Made for the wide Hand from Beastiary 1.21.0's look; a plugin turns it on with one line (sk::ui::Editor::enableCardFx(),
@@ -64,8 +65,8 @@ namespace sk::fx
 
     // this plugin's window asked for the plate's stone and fog (sk::ui::Editor::enableCardFx sets it; one binary per plugin)
     inline bool& plateWanted() { static bool b = false; return b; }
-    // The opt-in plugin's knobs and sliders get depth (a lit cap, a cast shadow, cut grooves, a faceted thumb) while the effects are on (SkUI.h
-    // ringKnob3d, slider3d); the same shapes and colours. Off, or in any plugin that does not opt in, they are drawn exactly as before.
+    // The opt-in plugin's knobs and sliders are carved stone (a stone cap and thumb with a glowing groove, cut tracks, a cast shadow) while the effects
+    // are on (SkUI.h ringKnob3d, slider3d); the same shapes and colours. Off, or in any plugin that does not opt in, they are drawn exactly as before.
     inline bool controls3d() { return plateWanted() && mode() != off; }
 
     //==========================================================================
@@ -99,6 +100,29 @@ namespace sk::fx
             x = x * 2.03f + 17.1f; y = y * 2.03f + 9.7f; amp *= 0.5f;
         }
         return sum / norm;
+    }
+
+    // A small carved-stone disc for a knob cap or a slider thumb (SkUI.h ringKnob3d, slider3d): grit, a few pits, a slightly chipped edge, lit from the
+    // top left. Made once per size and colour on the message thread; `d` is in pixels (the caller asks for twice its drawn size).
+    inline const juce::Image& stoneDisc (int d, juce::Colour base)
+    {
+        static std::map<juce::int64, juce::Image> cache;
+        const auto key = ((juce::int64) d << 32) | (juce::int64) base.getARGB();
+        if (auto it = cache.find (key); it != cache.end()) return it->second;
+        juce::Image im (juce::Image::ARGB, juce::jmax (1, d), juce::jmax (1, d), true);
+        const float R = (float) d * 0.5f;
+        for (int y = 0; y < d; ++y)
+            for (int x = 0; x < d; ++x)
+            {
+                const float dx = (float) x + 0.5f - R, dy = (float) y + 0.5f - R, dist = std::sqrt (dx * dx + dy * dy);
+                const float edge = R - 0.6f - 1.2f * valueNoise (std::atan2 (dy, dx) * 3.0f + 10.0f, 0.0f, 77u);
+                if (dist > edge) continue;
+                const float n = fbm ((float) x * 0.35f, (float) y * 0.35f, 91u, 4);
+                const float pit = hash01 (x, y, 5u) > 0.985f ? -0.25f : 0.0f;
+                const float shade = 0.75f + 0.5f * n + pit - 0.21f * (dy / R) - 0.08f * (dx / R);
+                im.setPixelAt (x, y, base.withMultipliedBrightness (juce::jlimit (0.2f, 2.2f, shade * 1.6f)).withAlpha (juce::jlimit (0.0f, 1.0f, edge - dist)));
+            }
+        return cache[key] = im;
     }
 
     //==========================================================================
