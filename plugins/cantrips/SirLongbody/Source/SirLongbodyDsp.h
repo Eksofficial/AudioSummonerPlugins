@@ -42,11 +42,12 @@ namespace slb
         bool operator== (const RenderKey& o) const { return token == o.token && params == o.params && seed == o.seed; }
     };
 
-    // Only what changes the sound of the render (not Track, not Stop After Silence).
+    // Only what changes the stretch itself (not Track, not Stop After Silence; Level and Ceiling are applied
+    // after the render, by the head as it plays and to the file as it is written, so moving them is instant).
     inline std::uint64_t renderParamsHash (const float* v)
     {
         std::uint64_t h = 1469598103934665603ull;
-        for (int i : { (int) pStretch, (int) pSmear, (int) pWag, (int) pAttacks, (int) pVoice, (int) pLevel, (int) pCeiling })
+        for (int i : { (int) pStretch, (int) pSmear, (int) pWag, (int) pAttacks, (int) pVoice })
         {
             std::uint32_t bits; std::memcpy (&bits, &v[i], sizeof bits);
             for (int b = 0; b < 4; ++b) { h ^= (bits >> (8 * b)) & 0xffu; h *= 1099511628211ull; }
@@ -62,10 +63,29 @@ namespace slb
         s.wag = std::max (0.0, std::min (1.0, v[pWag] / 100.0));
         s.attacks = std::max (0.0, std::min (1.0, v[pAttacks] / 100.0));
         s.voice = std::max (0, std::min (2, (int) std::lround (v[pVoice])));
-        s.level = sk::dbToLin (v[pLevel]);
-        s.ceiling = sk::dbToLin (v[pCeiling]);
+        s.level = 1.0;          // (the render is kept at unity: Level and Ceiling come after it, see finishRender)
+        s.ceiling = 1.0e9;
         s.seed = seed;
         return s;
+    }
+
+    // The file you drag out: the render at Level, through the Ceiling (look-ahead limiter, its delay taken out),
+    // as the head plays it through its own output limiter.
+    inline void finishRender (const Rendered& r, const float* v, std::vector<float>& L, std::vector<float>& R)
+    {
+        const double level = sk::dbToLin (v[pLevel]);
+        sk::Limiter lim;
+        lim.prepare (r.rate);
+        lim.setCeiling (sk::dbToLin (v[pCeiling]));
+        const int lat = lim.latency(), n = (int) r.L.size();
+        L.assign ((size_t) n, 0.0f); R.assign ((size_t) n, 0.0f);
+        for (int i = 0; i < n + lat; ++i)
+        {
+            double io[2] = { 0.0, 0.0 };
+            if (i < n) { io[0] = r.L[(size_t) i] * level; io[1] = r.R[(size_t) i] * level; }
+            lim.process (io, 2);
+            if (i >= lat) { L[(size_t) (i - lat)] = (float) io[0]; R[(size_t) (i - lat)] = (float) io[1]; }
+        }
     }
 
     //==========================================================================
@@ -83,8 +103,21 @@ namespace slb
             const std::lock_guard<std::mutex> lock (m);
             for (size_t i = 0; i < live.size(); ++i) if (live[i].key == k) { graveyard.push_back (std::move (live[i].r)); live.erase (live.begin() + (long) i); break; }
             live.push_back ({ k, std::move (r) });
-            while (live.size() > 2) { graveyard.push_back (std::move (live.front().r)); live.erase (live.begin()); }
+            // keep two, but never drop one an engine is holding (several instances: each keeps the render it plays)
+            for (size_t i = 0; live.size() > 2 && i + 1 < live.size();)
+                if (live[i].r.use_count() == 1) { graveyard.push_back (std::move (live[i].r)); live.erase (live.begin() + (long) i); }
+                else ++i;
             collectLocked();
+        }
+
+        // The editor says which settings it renders for a sound: its host values. An engine whose own values differ
+        // (Summoner Link moves them) plays that render, the file you drag, rather than waiting for one never made.
+        void want (unsigned int token, unsigned int seed, std::uint64_t params)
+        {
+            const std::lock_guard<std::mutex> lock (m);
+            for (auto& w : wanted) if (w.token == token) { w.key = { token, params, seed }; return; }
+            wanted.push_back ({ token, { token, params, seed } });
+            if (wanted.size() > 64) wanted.erase (wanted.begin());
         }
 
         // audio-thread safe: null if busy or not there
@@ -93,6 +126,9 @@ namespace slb
             std::unique_lock<std::mutex> lock (m, std::try_to_lock);
             if (! lock.owns_lock()) return nullptr;
             for (auto& e : live) if (e.key == k) return e.r;
+            for (auto& w : wanted)
+                if (w.token == k.token && w.key.seed == k.seed && ! (w.key == k))
+                    for (auto& e : live) if (e.key == w.key) return e.r;
             return nullptr;
         }
 
@@ -107,6 +143,7 @@ namespace slb
 
     private:
         struct Entry { RenderKey key; std::shared_ptr<const Rendered> r; };
+        struct Want { unsigned int token; RenderKey key; };
         void collectLocked()
         {
             for (size_t i = graveyard.size(); i-- > 0;)
@@ -114,6 +151,7 @@ namespace slb
         }
         std::mutex m;
         std::vector<Entry> live;
+        std::vector<Want> wanted;
         std::vector<std::shared_ptr<const Rendered>> graveyard;
     };
 
@@ -127,13 +165,18 @@ namespace slb
         {
             {
                 const std::lock_guard<std::mutex> lock (m);
-                for (auto& e : entries) if (e.token == token) return e.a;
+                for (size_t i = 0; i < entries.size(); ++i)
+                    if (entries[i].token == token)
+                    {   // most recently used last: with several instances, each keeps its own
+                        auto e = entries[i]; entries.erase (entries.begin() + (long) i); entries.push_back (e);
+                        return e.a;
+                    }
             }
             auto a = analyse (L, R, n, sr, cancel);
             if (a == nullptr) return nullptr;
             const std::lock_guard<std::mutex> lock (m);
             entries.push_back ({ token, a });
-            if (entries.size() > 2) entries.erase (entries.begin());
+            if (entries.size() > 4) entries.erase (entries.begin());
             return a;
         }
 
@@ -146,7 +189,8 @@ namespace slb
     //==========================================================================
     // The whole job for one setting, from the packed memory (audio = left then right;
     // meta = [rate, slots, (len, peak, flag) per slot]). Makes (or finds) the render and
-    // puts it in the bank. Returns null if cancelled or there is no sound.
+    // puts it in the bank. Returns null if cancelled or there is no sound. The render is at
+    // unity (no Level, no Ceiling): finishRender() makes the file from it.
     inline std::shared_ptr<const Rendered> renderMemory (const std::vector<float>& memAudio, const std::vector<float>& memMeta,
                                                          const std::vector<float>& params, unsigned int seed, unsigned int token,
                                                          double sr, const std::atomic<bool>& cancel)
@@ -194,6 +238,12 @@ namespace slb
             mMeta.assign (6, 0.0f);
             preL.init ((int) (0.05 * sr)); preR.init ((int) (0.05 * sr));
             recEnv.set (sr, 0.001, 0.06);
+            hold.assign ((size_t) std::max (1, (int) (0.15 * sr)), Held {});
+            kMs = 1.0 - std::exp (-1.0 / (0.02 * sr));
+            chunkLen = std::max (1, (int) (0.1 * sr));
+            floorChunks.fill (1.0e30); chunkIdx = chunkN = 0; chunkMin = 1.0e30; warm = (int) (0.1 * sr);
+            kGlide = 1.0 - std::exp (-1.0 / (0.005 * sr));
+            ms20 = floorMs = 0.0;
             limiter.prepare (sr);
             reset();
         }
@@ -201,7 +251,8 @@ namespace slb
         void reset()
         {
             playing = false; fadeOut = 0; pending = false; xf = 0; prev = nullptr;
-            armed = recording = finishReq = false;
+            armed = recording = finishReq = tidy = false; held = 0;
+            levelGlide = -1.0;
             preL.clear(); preR.clear();
             limiter.reset();
             keyDirty = true;
@@ -232,6 +283,8 @@ namespace slb
             if (h != paramsHash) { paramsHash = h; keyDirty = true; }
             dry = v[pDry] / 100.0;
             silenceS = v[pSilence];
+            level = sk::dbToLin (v[pLevel]);
+            if (levelGlide < 0.0) levelGlide = level;   // (the first values: no glide from the default)
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             stretchNow = v[pStretch];
         }
@@ -245,6 +298,7 @@ namespace slb
         void memorySwapped()
         {
             playing = false; pending = false; xf = 0; prev = nullptr;
+            if (recording || tidy) { recording = false; armed = false; finishReq = false; tidy = false; held = 0; }   // a sound dropped or restored mid-take wins
             // a mono sound (only slot 0): play it on both sides
             if (mMeta[3] < 1.0f && mMeta[0] > 0.0f)
             {
@@ -295,10 +349,11 @@ namespace slb
                 }
             }
             for (int i = 0; i < 8; ++i) out[i] = 0.0;
-            out[0] = inL * dry + wl;
-            out[1] = inR * dry + wr;
+            levelGlide += (level - levelGlide) * kGlide;   // Level: applied here (and to the file), gliding over 5 ms
+            out[0] = inL * dry + wl * levelGlide;
+            out[1] = inR * dry + wr * levelGlide;
             limiter.process (out, 2);
-            outLvl = std::max (outLvl * 0.9995, std::abs (wl) + std::abs (wr));
+            outLvl = std::max (outLvl * 0.9995, (std::abs (wl) + std::abs (wr)) * levelGlide);
         }
 
         void fillView (View& v) const
@@ -353,27 +408,82 @@ namespace slb
         }
         void stopPlay() { if (playing && fadeOut == 0) fadeOut = kFade; }
 
+        // ARM INPUT (as Goblin Gate). The floor is the track's level between sounds (a slow minimum of its 20 ms
+        // power), so on a noisy track a take starts above the noise, stops when it is back down to it and is trimmed
+        // against it. Over silence, or a floor under about -80 dBFS, the fixed thresholds decide, as before.
+        // The take is written straight into the memory and the length in meta follows it, so a save at any moment
+        // stores a whole sound; a block without the memory lock (a host save) is held and written afterwards.
         void capture (double l, double r)
         {
             preL.push (l); preR.push (r);
-            if (recording)
+            ms20 += (0.5 * (l * l + r * r) - ms20) * kMs;
+            if (! captureAllowed)
             {
-                if (! captureAllowed) { recording = false; armed = false; return; }
-                write (l, r);
-                const double e = recEnv.process (std::max (std::abs (l), std::abs (r)));
-                if (recLen > (int) (0.1 * sr) && e < std::max (recPeak * 0.003, 1.0e-4)) ++quiet; else quiet = 0;
-                if (finishReq || recLen >= cap - 1 || quiet > (int) (silenceS * sr)) finish();
+                if (recording)
+                {
+                    if (held < (int) hold.size()) hold[(size_t) held++] = { (float) l, (float) r, (float) ms20 };
+                    else { recording = false; tidy = true; held = 0; }   // still no lock after 0.15 s (Lock Randomness): the take ends here
+                }
                 return;
             }
-            if (armed && captureAllowed && std::max (std::abs (l), std::abs (r)) > 0.002)
+            if (tidy) finish();
+            if (recording)
             {
-                recording = true; finishReq = false;
-                recLen = 0; recPeak = 0.0; quiet = 0; recEnv.v = 0.0;
-                ready = false; readyBuf = nullptr;
-                const int preN = (int) (0.012 * sr);           // keep the attack
-                for (int i = preN - 1; i >= 0; --i) write (preL.readInt (i), preR.readInt (i));
-                for (int i = 0; i < 64 && i < recLen; ++i) { const float g = (float) (i / 64.0); mAudio[(size_t) i] *= g; mAudio[(size_t) (cap + i)] *= g; }
+                double msPrev = msLast;
+                for (int i = 0; i < held && recording; ++i) { take (hold[(size_t) i].l, hold[(size_t) i].r, hold[(size_t) i].ms, msPrev); msPrev = hold[(size_t) i].ms; }
+                held = 0;
+                if (recording) take (l, r, ms20, msPrev);
+                msLast = ms20;
+                return;
             }
+            msLast = ms20;
+            // between takes, the floor is the lowest 20 ms power of the last two seconds (a slow swell or a long
+            // sound does not lift it; a noise that came in is learned within two seconds)
+            if (warm > 0) --warm;   // (the 20 ms power settles first)
+            else
+            {
+                chunkMin = std::min (chunkMin, ms20);
+                if (++chunkN >= chunkLen) { floorChunks[(size_t) chunkIdx] = chunkMin; chunkIdx = (chunkIdx + 1) % (int) floorChunks.size(); chunkMin = 1.0e30; chunkN = 0; }
+                floorMs = chunkMin;
+                for (double c : floorChunks) floorMs = std::min (floorMs, c);
+            }
+            if (armed && std::max (std::abs (l), std::abs (r)) > std::max (0.002, 6.0 * std::sqrt (floorMs))) startTake();
+        }
+
+        void startTake()
+        {
+            recording = true; finishReq = false;
+            recLen = 0; recPeak = 0.0; quiet = 0; recEnv.v = 0.0;
+            onFloor = true; fMin = 1.0e30; fMax = 0.0;
+            ready = false; readyBuf = nullptr;
+            const int preN = (int) (0.012 * sr);           // keep the attack
+            for (int i = preN - 1; i >= 0; --i) write (preL.readInt (i), preR.readInt (i));
+            for (int i = 0; i < 64 && i < recLen; ++i) { const float g = (float) (i / 64.0); mAudio[(size_t) i] *= g; mAudio[(size_t) (cap + i)] *= g; }
+        }
+
+        // one sample of a take (ms: the 20 ms power with it, msPrev: before it)
+        void take (double l, double r, double ms, double msPrev)
+        {
+            const double pk = std::max (std::abs (l), std::abs (r));
+            if (onFloor && recLen > (int) (0.06 * sr))
+            {
+                // The take so far is only a steady floor (a noisy track that came in from silence): a sound well
+                // above it is the real start, so the take starts again there, and that floor is the floor.
+                const bool rising = msPrev > fMax && recLen > (int) (0.3 * sr);
+                fMin = std::min (fMin, msPrev); fMax = std::max (fMax, msPrev);
+                if (fMax > 4.0 * fMin || fMax > 1.0e-3)
+                {
+                    onFloor = false;
+                    if (rising && fMax <= 1.0e-3) floorMs = std::max (floorMs, fMin);   // a sound rising slowly out of a steady floor: that floor is the floor
+                }
+                else if (pk > std::max (0.002, 10.0 * std::sqrt (fMax))) { floorMs = std::sqrt (fMin * fMax); startTake(); onFloor = false; return; }
+                else if (recLen > (int) (2.0 * sr)) { floorMs = std::sqrt (fMin * fMax); startTake(); return; }   // two seconds of floor alone: keep waiting for the sound, holding only the last moment
+            }
+            write (l, r);
+            const double e = recEnv.process (pk);
+            const bool still = e < std::max (recPeak * 0.003, 1.0e-4) || ms < 4.0 * floorMs;   // quiet, or back down to the floor
+            if (recLen > (int) (0.1 * sr) && still) ++quiet; else quiet = 0;
+            if (finishReq || recLen >= cap - 1 || quiet > (int) (silenceS * sr)) finish();
         }
 
         void write (double l, double r)
@@ -383,15 +493,32 @@ namespace slb
             mAudio[(size_t) (cap + recLen)] = (float) r;
             ++recLen;
             recPeak = std::max (recPeak, std::max (std::abs (l), std::abs (r)));
+            mMeta[0] = mMeta[3] = (float) recLen;   // (the memory always holds a whole sound: the take so far)
+            mMeta[1] = mMeta[4] = (float) recPeak;
+            mMeta[2] = mMeta[5] = 1.0f;
         }
 
         void finish()
         {
-            recording = false; armed = false; finishReq = false;
+            recording = false; armed = false; finishReq = false; tidy = false; held = 0;
             // trim the silent tail: back to the last sample above -60 dB of the peak, plus 50 ms
             const float thr = (float) std::max (recPeak * 0.001, 1.0e-5);
             int lastLoud = recLen - 1;
-            while (lastLoud > 0 && std::abs (mAudio[(size_t) lastLoud]) < thr && std::abs (mAudio[(size_t) (cap + lastLoud)]) < thr) --lastLoud;
+            if (3.0 * std::sqrt (floorMs) <= thr)   // (a floor well under the threshold: as before)
+                while (lastLoud > 0 && std::abs (mAudio[(size_t) lastLoud]) < thr && std::abs (mAudio[(size_t) (cap + lastLoud)]) < thr) --lastLoud;
+            else
+            {   // over a noise floor: back to the last 5 ms that stand 6 dB above it
+                const int B = std::max (16, (int) (0.005 * sr));
+                while (lastLoud > 0)
+                {
+                    const int b0 = std::max (0, lastLoud - B + 1);
+                    double p = 0.0;
+                    for (int i = b0; i <= lastLoud; ++i) p += 0.5 * ((double) mAudio[(size_t) i] * mAudio[(size_t) i] + (double) mAudio[(size_t) (cap + i)] * mAudio[(size_t) (cap + i)]);
+                    if (p / (lastLoud - b0 + 1) > 4.0 * floorMs) break;
+                    lastLoud = b0 - 1;
+                }
+                lastLoud = std::max (0, lastLoud);
+            }
             const int n = std::max (64, std::min (recLen, lastLoud + 1 + (int) (0.05 * sr)));
             for (int i = 0; i < 128 && i < n; ++i)
             {
@@ -417,13 +544,18 @@ namespace slb
         unsigned int token = 0;
         std::uint64_t paramsHash = 0;
         int pos = 0, fadeOut = 0, plays = 0, pollCount = 0, xf = 0, prevPos = 0;
-        double dry = 1.0, outLvl = 0.0, stretchNow = 2.0;
+        double dry = 1.0, outLvl = 0.0, stretchNow = 2.0, level = 1.0, levelGlide = -1.0, kGlide = 1.0;
         sk::Limiter limiter;
 
         // capture
-        bool armed = false, recording = false, finishReq = false, captureAllowed = true;
-        int recLen = 0, quiet = 0, captures = 0, memVersion = 0;
+        bool armed = false, recording = false, finishReq = false, captureAllowed = true, tidy = false, onFloor = false;
+        int recLen = 0, quiet = 0, captures = 0, memVersion = 0, held = 0;
         double recPeak = 0.0, silenceS = 1.5;
+        double ms20 = 0.0, msLast = 0.0, floorMs = 0.0, fMin = 0.0, fMax = 0.0, kMs = 1.0, chunkMin = 1.0e30;
+        std::array<double, 20> floorChunks {};   // (1e30: not measured yet)
+        int chunkLen = 4800, chunkIdx = 0, chunkN = 0, warm = 0;
+        struct Held { float l = 0.0f, r = 0.0f, ms = 0.0f; };
+        std::vector<Held> hold;   // input held through blocks without the memory lock
         sk::Ring preL, preR;
         sk::Env recEnv;
     };

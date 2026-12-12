@@ -39,7 +39,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | GoblinGate | 1.11.0 |
 |  |  | Bramble | 1.7.1 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.11.1 |
+|  |  | SirLongbody | 1.12.0 |
 | Legion | 3.8.0 | Corruption | 1.14.1 |
 | Inferno | 1.6.0 | Congregation | 1.13.1 |
 | Liturgy | 1.17.1 | Ono | 1.11.2 |
@@ -114,6 +114,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### SirLongbody 1.12.0 (2026-12-12): noise keeps its level, Link no longer stops playback
+- **Noise, breath and Smear keep their level when stretched**: overlap-adding frames whose phases no longer line up lost 3 to 7 dB (white noise -2.9 dB at 1x, -5.2 dB at 8x, -7.3 dB at 8x with Smear 85). The render's 200 ms power is now brought back up to the source's at the same place (it only ever raises, by up to 9 dB): every band, stretch and Smear within 0.5 dB. Pitched voice is unchanged (-7.7 dB in and out); Ghost Hound, Washed Out and Frozen Cathedral on a voice were 5 to 6 dB quieter and now match it; stretched drums come up about 2 dB.
+- **Summoner Link no longer stops playback**: the engine plays the render the window made for the host values when its modulated setting has no render.
+- **Level and Ceiling no longer re-render the stretch**: they are applied after the render, for playback and for the file.
+- **A host save during ARM INPUT no longer loses the take** (a short hold through a block without the memory lock; the stored sound is always whole).
+- **ARM INPUT works on a noisy track**, as in Goblin Gate 1.11.0 (the floor is the lowest 20 ms power of the last two seconds); over silence a take is as before.
+- Renders an instance is playing are never dropped from the shared cache; the analysis cache keeps 4.
+- Track and Stop After Silence changes no longer rewrite the WAV.
+- New test: `tests/t_noise_level.cpp`.
 
 ### GoblinGate 1.11.0 (2026-12-12): ARM INPUT on noisy tracks and through host saves, seamless loop files
 - **ARM INPUT works on a noisy track**: the floor is the lowest 20 ms power of the last two seconds, a take starts above it, stops when the sound is back down to it and is trimmed against it. Synthetic floors of -66 to -40 dBFS with a hit, a slow swell and a breathy word: every take ends on its own and keeps about the sound's length (before: from about -75 dBFS up a take ran on to the 12 s limit or never ended). A take that began on the floor itself starts again at the first sound 20 dB above it; two seconds of floor alone are not kept. Over digital silence and a -120 dBFS floor a take is bit-identical to before.

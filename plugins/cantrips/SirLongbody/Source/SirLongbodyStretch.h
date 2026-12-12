@@ -955,6 +955,39 @@ namespace slb
             }
         }
 
+        // Level match: overlap-adding frames whose phases no longer line up (noise, breath, Smear) loses power
+        // (about 3 dB at 1x up to 7 dB stretched with Smear). The output's 200 ms power is brought back up to the
+        // source's power at the same place (both envelopes smoothed forwards and backwards, so nothing lags);
+        // it only ever raises (by up to 9 dB), so pitched sound, which keeps its level, is left as it is.
+        if (! identity)
+        {
+            const double k = 1.0 - std::exp (-1.0 / (0.2 * sr));
+            auto smooth2 = [k] (std::vector<double>& e)
+            {
+                double v = e.empty() ? 0.0 : e[0];
+                for (auto& x : e) { v += (x - v) * k; x = v; }
+                v = e.empty() ? 0.0 : e.back();
+                for (size_t i = e.size(); i-- > 0;) { v += (e[i] - v) * k; e[i] = v; }
+            };
+            std::vector<double> ein ((size_t) n), eout ((size_t) outN);
+            for (int i = 0; i < n; ++i) ein[(size_t) i] = 0.5 * ((double) L[i] * L[i] + (double) R[i] * R[i]);
+            for (int i = 0; i < outN; ++i) eout[(size_t) i] = 0.5 * ((double) out->L[(size_t) i] * out->L[(size_t) i] + (double) out->R[(size_t) i] * out->R[(size_t) i]);
+            smooth2 (ein); smooth2 (eout);
+            if (cancel.load()) return nullptr;
+            int seg = 0;
+            double g = 1.0;
+            for (int i = 0; i < outN; ++i)
+            {
+                if ((i & 31) == 0)
+                {
+                    const int a = (int) std::lround (std::min ((double) n - 1, std::max (0.0, map.srcAt ((double) i, seg, sr))));
+                    const double want = ein[(size_t) a], have = eout[(size_t) i];
+                    g = have > 1.0e-12 ? std::min (2.8, std::max (1.0, std::sqrt (want / have))) : 1.0;
+                }
+                out->L[(size_t) i] *= (float) g; out->R[(size_t) i] *= (float) g;
+            }
+        }
+
         // the wag: sway and swell
         if (s.wag > 0.0)
             for (int i = 0; i < outN; ++i)
