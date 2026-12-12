@@ -90,7 +90,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Delve | 1.1.3 |
 | | | Prism | 2.25.0 |
 | | | Vane | 1.20.0 |
-| | | Chantry | 1.23.0 |
+| | | Chantry | 1.24.0 |
 | | | Reckoner | 1.21.1 |
 | | | Nimbus | 1.17.0 |
 | | | Anvil | 1.14.0 |
@@ -115,6 +115,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Chantry 1.24.0 (2026-12-12): audit bug fixes
+- Freeze holds the sound: the loop closes in 2 ms and only the input fades over Freeze In. Frozen level now within 3 dB of the playing sound at every Density and Freeze In (was down to -32 dB, or silence with a 2 s Freeze In; synthetic chord test). Mid Density freezes without loss.
+- Slow Decay falls 60 dB in 30 s at every Density (it was a fixed amount per pass, so fast at low Density and nearly still at 100).
+- 5.1 and 7.1: the centre and surrounds now feed the lines and the crowd (dialogue on the centre gave no effect at all).
+- Duck, the On Play trigger and Follow Pitch hear both sides (they heard the left only).
+- No more clicks from Density and Crowd ramps, High Cut and Low Cut near their ends, Send, Crowd count and type, Menace, Low Cut and Pre-Delay jumps, Tempo Sync, Journey mode, Line Pan, Early and Diffusion (synthetic tone, worst step now x1-x2.8 of the steady sound, was up to x44). A line length that jumps by more than an octave dips the line for 10 ms instead of sweeping.
+- Spread works with Send = Channel on stereo: below 50 it narrows the sides.
+- Line Pan no longer wraps a surround line round to the wrong side.
+- The crowd no longer replays old audio when it comes back on, and each voice keeps its place when the count changes.
+- Presets: Rotated Rings uses Rotate 180 (90 put every line on one side); Fanned Lines is now six lines in level-matched pairs (it leaned 3 dB left); Plucked Strings -6 dB and Odd Harmonics -2 dB Output so the limiter stays out of the sound.
+- Test fix: t_chn2 measures the Loop Low-pass while the loop still rings.
 ### Prism 2.25.0 (2026-12-12): the 3D look, a test (off by default)
 - **A 3D look for the MAIN page, off unless you turn it on.** Click the preset name: the menu has "3D look (test, MAIN page)" at its foot. On, the MAIN page sits on plates rendered in Blender (Night bright lighting, both skins): the panels, screws, screen bezels and glass, knob caps and collars, key caps and fader slots are pictures, with real light and shadow. Everything that moves stays drawn in code on top: the knob arcs and pointers (the dark skin's sigil ticks, ember arc and dot), lit keys (a lit render of each cap), labels and values, every screen with its CRT effects, glitches and cracks, the runes at the maximum, the faders and their thumbs (a rendered thumb), the captions and the line lamp. The glass over the screens catches the light (a sheen from the render, drawn over the screens). The dark skin's ember glow still breathes between the panels.
 - Kept for the user on this computer, like the skin (`prism-3d.txt` beside `console-skin.txt`). EXTRAS and GAME stay drawn as before; so does the licence key while it shows. With the look off the window is unchanged (pixel for pixel on Linux).

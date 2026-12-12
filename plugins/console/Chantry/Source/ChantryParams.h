@@ -145,9 +145,9 @@ namespace chn
             { "Negative Flange",    { { pDensity, 3 }, { pFeedback, -75 }, { pModRate, 0.3f }, { pModDepth, 60 }, { pMix, 50 }, { pLoopHp, 200 } } },
             { "Slow Flange",        { { pDensity, 6 }, { pFeedback, 55 }, { pModRate, 0.07f }, { pModDepth, 90 }, { pMix, 45 }, { pLoopLp, 8000 } } },
             { "Comb Pipe",          { { pDensity, 50 }, { pSize, 20 }, { pFeedback, 85 }, { pModDepth, 0 }, { pMix, 50 }, { pLoopLp, 6000 }, { pGlide, 200 }, { pMenace, 20 } } },
-            { "Odd Harmonics",      { { pDensity, 50 }, { pSize, 20 }, { pFeedback, -85 }, { pModDepth, 0 }, { pMix, 50 }, { pLoopLp, 7000 } } },
+            { "Odd Harmonics",      { { pDensity, 50 }, { pSize, 20 }, { pFeedback, -85 }, { pModDepth, 0 }, { pMix, 50 }, { pLoopLp, 7000 }, { pOutput, -2 } } },
             { "Tuned Pipes (C)",    { { pDensity, 50 }, { pFeedback, 88 }, { pTune, 100 }, { pScale, 2 }, { pModDepth, 8 }, { pMix, 55 }, { pGlide, 120 }, { pOctSpread, 60 } } },
-            { "Plucked Strings",    { { pDensity, 48 }, { pSize, 15 }, { pFeedback, 92 }, { pTune, 100 }, { pScale, 4 }, { pDamping, 60 }, { pModDepth, 0 }, { pMix, 60 }, { pOctSpread, 50 }, { pGlide, 10 } } },
+            { "Plucked Strings",    { { pDensity, 48 }, { pSize, 15 }, { pFeedback, 92 }, { pTune, 100 }, { pScale, 4 }, { pDamping, 60 }, { pModDepth, 0 }, { pMix, 60 }, { pOctSpread, 50 }, { pGlide, 10 }, { pOutput, -6 } } },
             { "Choir of Fifths",    { { pDensity, 72 }, { pDecay, 4 }, { pTune, 100 }, { pScale, 2 }, { pSpread, 90 }, { pModDepth, 25 }, { pMix, 45 }, { pGlide, 200 }, { pOctSpread, 70 }, { pRtHigh, 0.7 } } },
             { "Choir (Minor)",      { { pDensity, 75 }, { pDecay, 5 }, { pTune, 100 }, { pScale, 1 }, { pSpread, 85 }, { pModDepth, 30 }, { pMix, 50 }, { pGlide, 250 }, { pRtHigh, 0.7 } } },
             { "Major Seventh Hall", { { pDensity, 80 }, { pDecay, 6 }, { pTune, 100 }, { pScale, 7 }, { pDamping, 50 }, { pSpread, 90 }, { pMix, 45 }, { pRtLow, 1.2 }, { pRtHigh, 0.8 }, { pEarly, 30 } } },
@@ -181,12 +181,12 @@ namespace chn
             // 1.16.0: presets that use Tempo Sync, a custom scale, the line levels and pans, the room filters, Fine Tune, Octaves, Rotate and the journey's curve
             { "Tempo Chorus 1/8.", { { pSync, 1 }, { pSizeNote, 5 }, { pModNote, 3 }, { pDensity, 25 }, { pModDepth, 50 }, { pMix, 40 }, { pLoopHp, 100 } } },
             { "Desert Choir (Custom Scale)", { { pDensity, 70 }, { pDecay, 3.0f }, { pTune, 100 }, { pScale, 9 }, { pNote0 + 1, 1 }, { pNote0 + 2, 0 }, { pNote0 + 8, 1 }, { pNote0 + 9, 0 }, { pNote0 + 10, 1 }, { pNote0 + 11, 0 }, { pMix, 45 }, { pGlide, 180 }, { pOctSpread, 60 } } },
-            { "Fanned Lines", { { pDensity, 30 }, { pSpread, 50 }, { pMix, 40 },
-                                { pLvl0 + 1, -2 }, { pLvl0 + 2, -4 }, { pLvl0 + 3, -6 }, { pLvl0 + 4, -8 }, { pLvl0 + 5, -10 }, { pLvl0 + 6, -12 }, { pLvl0 + 7, -14 },
+            { "Fanned Lines", { { pDensity, 75 }, { pSpread, 50 }, { pMix, 40 },
+                                { pLvl0 + 2, -4 }, { pLvl0 + 3, -4 }, { pLvl0 + 4, -8 }, { pLvl0 + 5, -8 }, { pLvl0 + 6, -12 }, { pLvl0 + 7, -12 },
                                 { pPan0, -80 }, { pPan0 + 1, 80 }, { pPan0 + 2, -60 }, { pPan0 + 3, 60 }, { pPan0 + 4, -40 }, { pPan0 + 5, 40 }, { pPan0 + 6, -20 }, { pPan0 + 7, 20 }, { pLoopHp, 80 }, { pLoopLp, 15000 } } },
             { "Dark Distant Cathedral", { { pDensity, 100 }, { pDecay, 5.0f }, { pPreDelay, 60 }, { pLowCut, 150 }, { pHighCut, 5000 }, { pRoot, 2 }, { pScale, 1 }, { pTune, 60 }, { pFine, -12 }, { pOctSpread, 40 }, { pRtMid, 1.4f }, { pRotate, 180 }, { pMix, 35 }, { pMenace, 25 } } },
             { "Slow-Start Journey", { { pJMode, 1 }, { pJFrom, 5 }, { pJTo, 95 }, { pJBars, 16 }, { pJCurve, 80 }, { pMix, 40 } } },
-            { "Rotated Rings", { { pDensity, 45 }, { pPlace, 3 }, { pRotate, 90 }, { pDecay, 3.0f }, { pMix, 40 } } },
+            { "Rotated Rings", { { pDensity, 45 }, { pPlace, 3 }, { pRotate, 180 }, { pDecay, 3.0f }, { pMix, 40 } } },
             // 1.20.0: more for post and mix, and for games (Freeze is never on in a preset)
             { "Vocal Doubler",         { { pDensity, 20 }, { pSize, 30 }, { pModDepth, 35 }, { pModRate, 0.35f }, { pSpread, 85 }, { pMix, 35 }, { pLowCut, 150 } } },
             { "Dialogue Small Booth",  { { pDensity, 92 }, { pSize, 12 }, { pDecay, 0.35f }, { pDamping, 60 }, { pEarly, 50 }, { pMix, 22 }, { pLowCut, 120 }, { pHighCut, 9000 } } },
@@ -253,7 +253,7 @@ namespace chn
             case pDiffuse:  return "Smears the sound before it enters the lines, for a denser, smoother wash.";
             case pLoopHp:   return "A high-pass inside the loop: the lows do not build up as the sound goes round.";
             case pLoopLp:   return "A low-pass inside the loop: every pass gets darker.";
-            case pFrzIn:    return "How long Freeze takes to take hold.";
+            case pFrzIn:    return "How long the input takes to fade out once Freeze is on (the sound already going round is held at once).";
             case pFrzOut:   return "How long the frozen sound takes to let go.";
             case pFrzMode:  return "Hold keeps the frozen sound as it is; Slow Decay lets it fade over a long time.";
             case pCrowd:    return "A crowd made from the sound: this many voices (0 is off), each a copy that is a little late, a little out of tune and sits at its own place round you. They fade in one by one as you turn it up.";
