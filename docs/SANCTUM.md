@@ -1,4 +1,4 @@
-# Sanctum (0.5.0: 22 cards, any card in any bay; faceplates rebuilt in Blender)
+# Sanctum (0.6.0: 22 cards, any card in any bay; all 21 faceplates rendered in Blender)
 
 A mixing rack: one plugin holding a chain of up to eight mixing modules (EQ, compressor, de-esser, tape, clipper, reverb, loudness...)
 in a 500-series lunchbox. Paid. Group `rack` (new, its own workflow `build-rack.yml`, `workflow_dispatch` only), licence product 65.
@@ -55,6 +55,18 @@ estimate how long to build all 13 planned ones", and a reference photo of silver
   plate, knob style (new: `modular`, `chicken` pointer, `ledring`, `ivory`), type, screen colour, decoration (`Face::deco`) and wordmark.
   Ferro & Sons (Veil), Halvorsen Broadcast (Litany), Signal Works (Hush), Marlowe Electronics (Binding), Atelier Noir (Brand),
   Bramble & Co. (Undertow, walnut), Lumen Hall (Apse), Kessler Instruments (Measure). No real maker's panel or name is copied. Meters wired: Hush cut, Brand heat, Apse window, Measure LUFS and limiter, latency.
+
+**0.6.0 (2026-12-12, Kristoff: "Push to main when done"; the same spec as 0.5.0):**
+- The other 12 cards are rebuilt in Blender: Measure (a brass rider on an ivory loudness rod), Vigil (a hanging iron lantern that glows while
+  the gate is open), Strike (an anvil and a hammer that swings with the transients), Choir (four stained-glass lancets, one lit per voice),
+  Echoes (a nested crypt arch with five lamps receding into it), Gilding (two gilded cartouches holding the frequency steps), Shackle (a
+  chained gauge with a strain bar), Covenant (a framed parchment GR meter over a wax drop that swells with it), Shear (crossed shears pinned by a red jewel that lights when peaks are cut), Wings (two fan
+  meters, phase and flap), Absolve (a board of 64 lamps, one per band) and Pilgrim (a road to a star, with a small lantern walking away down it as Distance grows).
+  Flagellant keeps its own rendered face.
+- `export.py` draws meters of any shape (circle, rect, fan), poses any object as a filmstrip (`anim`: rotate, move, scale) and renders
+  named glows. `tools/screenshots/main.cpp`: `SHOT_SET` takes `name=value,...` pairs and sets saved parameters too, so any cards can be
+  put in the bays for a screenshot.
+- The old 2D plates and parts no longer used are removed from `Assets/` (71 files).
 
 **0.5.0 (2026-12-12, Kristoff: each module its own object with one hero element, a shared family trait, a Blender spec for geometry,
 PBR materials, light, camera and export; "Push to main when done", then "Can you push to main the 8 that are ready while you keep working"):**

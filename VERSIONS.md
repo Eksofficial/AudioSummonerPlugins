@@ -100,7 +100,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.9.0 |
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
-| | | Sanctum | 0.5.0 |
+| | | Sanctum | 0.6.0 |
 | | | Gurdy | 0.2.0 |
 | | | Forged | 0.2.0 |
 | | | Pestilence | 0.1.0 |
@@ -116,6 +116,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Sanctum 0.6.0 (2026-12-12): all 21 cards rendered in Blender, each around its own centrepiece
+- **Measure, Vigil, Strike, Choir, Echoes, Gilding, Shackle, Covenant, Shear, Wings, Absolve and Pilgrim** are now real 3D objects rendered in Blender, built the same way as the nine in 0.5.0 (bevelled meshes, displaced engraving, aged iron, bone and brass, top-left key light and a dim HDRI, AgX, denoised). Each has one hero: Measure a brass rider on an ivory loudness rod, Vigil a hanging iron lantern that glows while the gate is open, Strike an anvil with a hammer that swings with the transients, Choir four stained-glass lancets lit per voice, Echoes a nested crypt arch with five receding lamps, Gilding two gilded cartouches holding the frequency steps, Shackle a chained gauge with a strain bar, Covenant a framed parchment GR meter over a wax drop that swells with it, Shear crossed shears pinned by a red jewel that lights when peaks are cut, Wings two fan meters (phase and flap), Absolve a board of 64 band lamps, Pilgrim a road to a star with a small lantern walking away down it as Distance grows. Flagellant keeps its own rendered face.
+- `art/blender/export.py` now renders meters of any shape (circle, rect, fan), poses any object as a filmstrip and renders named glows; each card's kit (`faceplate_layers/` at 2x and 1x plus `manifest.json`) comes out of the same run.
+- The old 2D plates and parts no longer used are removed from `Assets/` (71 files). The screenshot tool's `SHOT_SET` takes `name=value,...` pairs and can set saved parameters, so any cards can be shown in the bays.
+- Drawn on Linux with three sets of cards (each card shown at least once; 7 to 19 layout notes, all hit-area overlaps of faders and close controls on Litany, Binding and Scroll); sound unchanged from 0.5.0; not built for a DAW.
 
 ### Horizon 1.2.1 (2026-12-12): takes render with Summoner Link's values
 - The dragged takes render with the values Summoner Link has moved the knobs to at that moment, the way you hear the plugin. They used the knob positions alone, so with Puppeteer driving Horizon the takes did not match what played.

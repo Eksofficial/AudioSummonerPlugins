@@ -600,13 +600,19 @@ int main (int argc, char** argv)
         }
         if (argc > 4) suffix = juce::String ("_") + argv[4];
     }
-    if (const char* sk = std::getenv ("SHOT_SET"))      // SHOT_SET=name=value: a state attribute set before the window opens (works with any mode, e.g. perf)
+    if (const char* sk = std::getenv ("SHOT_SET"))      // SHOT_SET=name=value[,name=value...]: state attributes, or saved parameters by id, set before the window opens (works with any mode, e.g. perf)
     {
-        const auto kv = juce::StringArray::fromTokens (juce::String (sk), "=", "");
         juce::MemoryBlock mb; p->getStateInformation (mb);
         if (auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()))
         {
-            xml->setAttribute (kv[0], kv[1]);
+            for (const auto& pair : juce::StringArray::fromTokens (juce::String (sk), ",", ""))
+            {
+                const auto kv = juce::StringArray::fromTokens (pair, "=", "");
+                bool asParam = false;
+                for (auto* c : xml->getChildWithTagNameIterator ("PARAM"))
+                    if (c->getStringAttribute ("id") == kv[0]) { c->setAttribute ("value", kv[1]); asParam = true; }
+                if (! asParam) xml->setAttribute (kv[0], kv[1]);
+            }
             juce::MemoryBlock nb; juce::AudioProcessor::copyXmlToBinary (*xml, nb);
             p->setStateInformation (nb.getData(), (int) nb.getSize());
         }
