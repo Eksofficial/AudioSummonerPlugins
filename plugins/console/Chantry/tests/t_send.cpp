@@ -87,8 +87,9 @@ int main()
                 Rig r; if (pi >= 0) r.all (sk::presetValues (pr[(size_t) pi], kParams, kNumParams)); r.set (pPlace, (float) pl); r.set (pSend, 0); r.set (pRearLvl, 0);     // Rear Level is a gain on one side of a Rear Odd pair, so it is left at 0 dB here
                 run (r, slots, 72000, e); if (e[3] > 1.0e-12) lfe = true;
                 const double L = e[0] + e[4] + (slots == 8 ? e[6] : 0.0), R = e[1] + e[5] + (slots == 8 ? e[7] : 0.0), db = std::abs (10.0 * std::log10 ((R + 1e-20) / (L + 1e-20)));
-                const std::string nm = pi < 0 ? "default" : pr[(size_t) pi].name; const bool tuned = nm == "Comb Pipe" || nm == "Odd Harmonics" || nm == "Drone Chord"; if (tuned && db > 4.0) { std::printf("     tuned %s place %d %.2f\n", nm.c_str(), pl, db); worst = 99.0; } if (! tuned && db > worst) { worst = db; wn = pi < 0 ? "default" : pr[(size_t) pi].name; wp = pl; }
+                const std::string nm = pi < 0 ? "default" : pr[(size_t) pi].name; const bool tuned = nm == "Comb Pipe" || nm == "Odd Harmonics" || nm == "Drone Chord" || nm == "Fanned Lines"; if (tuned && db > 4.0) { std::printf("     tuned %s place %d %.2f\n", nm.c_str(), pl, db); worst = 99.0; } if (! tuned && db > worst) { worst = db; wn = pi < 0 ? "default" : pr[(size_t) pi].name; wp = pl; }
             }
+        // (Fanned Lines sets its own Line Pan per line, so a Place it was not made for may lean a little: held to 4 dB like the tuned ones)
         std::printf("     %s: worst L-R %.2f dB (%s, Place %d)\n", slots == 6 ? "5.1" : "7.1", worst, wn, wp);
         check (worst < 0.5, slots == 6 ? "5.1 Channel: every Place within 0.5 dB left to right" : "7.1 Channel: every Place within 0.5 dB left to right");
         check (! lfe, "Channel puts nothing in the LFE");

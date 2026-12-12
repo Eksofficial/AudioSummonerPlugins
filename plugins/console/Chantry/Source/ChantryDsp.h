@@ -562,6 +562,7 @@ namespace chn
         void placeLine (Line& l, double a, int n, double panTrim)
         {
             (void) panTrim;
+            a = std::remainder (a, 6.283185307179586);   // 1.24.1: wrapped before Spread scales it (Rotate 180 sent a ring's mirrored pair to one side: up to 8 dB lean)
             // a surround room: a cosine law over the speakers (not the LFE); Spread 0 is the front pair
             static const double deg[8] = { -30, 30, 0, 0, -110, 110, -150, 150 };
             double w[8] = {}, tot = 0.0;
