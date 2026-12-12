@@ -91,7 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Prism | 2.23.1 |
 | | | Vane | 1.18.1 |
 | | | Chantry | 1.22.0 |
-| | | Reckoner | 1.20.1 |
+| | | Reckoner | 1.21.0 |
 | | | Nimbus | 1.16.0 |
 | | | Anvil | 1.12.0 |
 | | | Warden | 1.5.1 |
@@ -207,6 +207,13 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
   the host clock, presets, the saved pattern and the voice cap; CPU 4.4 % of a core at 44.1 kHz, 9.9 % at 96 (synthetic input).
 - The window is in the house's Grimoire look (ember, old gold and blood accents on soot); drawn on Linux, not yet built for Windows or macOS.
   The prototype was called Vellum; the plugin is Gurdy (its hurdy-gurdy voice is `tHurdy` in the engine).
+
+### Reckoner 1.21.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's look in Reckoner's own shape (900 x 624, was 720 high): MAIN has the spectrum on the glass with the chosen node round it (what it is: click to choose, Freq, Gain | Q, Loudness, Loud Above; with ALL chosen the cells move every node, and the node cell switches Add and Absolute). The node keys, ALL and Static/Dynamic sit under the glass. Under them three cards: THE COMPRESSOR (its curve, Auto, Comp On, the order and its eight dials), LEARN (the modes, what to do, Listen and Match, Amount, Undo, Fix Layer, Nodes Follow) and FILTERS AND CARVE (HP, LP, what the EQ works on, Fix Dynamic, Carve and its channel and depth). Makeup and Output are long faders at the foot of every page. EXPAND still fills the window with the EQ.
+- **EXTRAS:** the dynamic-node or Gale graph and the node list on the glass with Gale, Calm Level, Gale Level | Gust, HP Res, LP Res as cells; THE DYNAMIC NODES card (static or dynamic, each node's Gale gain, Range, Speed, Loud attack and release), THE CHANNELS and THE ANALYZER.
+- **COMP:** the bands on the glass with Bands (click: the next), Cross 1 | Cross 2, Cross 3 as cells; a card for each band.
+- The dark skin keeps the CRT and its glitches, the eye, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
 ### Nimbus 1.16.0 (2026-12-12): the path pad
 - **A new window, the same sound.** Prism's look in Nimbus's own shape (900 x 624, was 720 high): MAIN has a low glass with Mode, Position and Size down the left and Pitch, Density and Quality down the right, the buffer and its grains in the middle (drag across it as before). Under it tall cards: THE CLOUD (Texture, Scatter, Spread, Reverse, Jitter, Trigger, Freeze and its settings), MODE (the hex and a small status), THE BUFFER (Quantize, In Gain, Feedback, Ceiling) and THE REVERB (its decay picture and six dials). Mix and Output are long faders at the foot of every page.
