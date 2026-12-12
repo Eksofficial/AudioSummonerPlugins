@@ -320,7 +320,14 @@ static bool passJob (const sk::rite::TakeSet<VaneProcessor>::Snapshot& s, const 
     const double turns = juce::jmax (1.0, (double) s.params[(size_t) pTurns]);
     auto q = s.params; q[(size_t) pPreview] = 0.0f;
     Dsp d; d.prepare (s.rate); d.setParams (q.data());
-    const int lat = d.getLatencySamples(), tail = (int) (0.4 * s.rate), N = len + lat + tail;
+    // 1.21.0: a fly-by's tail also covers the flight's delay at the far end of the path (a fixed 0.4 s could cut the flown sound off)
+    double flyTail = 0.0;
+    if (fly)
+    {
+        const double h = juce::jlimit (0.0, 89.0, (double) s.params[(size_t) pFlyReach]) * 0.017453292519943295, D = juce::jmax (1.0, (double) s.params[(size_t) pFlyDist]);
+        flyTail = (D / std::cos (h) - D) / 343.0 * juce::jmax (0.0, (double) s.params[(size_t) pFlyDopp]) * 0.01;
+    }
+    const int lat = d.getLatencySamples(), tail = (int) ((0.4 + flyTail) * s.rate), N = len + lat + tail;
     std::vector<std::vector<float>> spk ((size_t) n);
     for (auto& v : spk) v.reserve ((size_t) len + (size_t) tail);
     sk::Biquad lfe; lfe.lowpass (s.rate, 120.0, 0.7071);

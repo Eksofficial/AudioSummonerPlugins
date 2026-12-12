@@ -74,6 +74,7 @@ namespace vne
         enum Command { cmdNone = 0 };
         static constexpr int SLOTS = 1;
         static constexpr double kMaxSeconds = 10.0;
+        static constexpr double kFlyMaxSec = 5.6;            // the longest fly-by delay: (60 m / cos 85 - 60 m) / 343 m/s x Doppler 300 % is about 5.5 s
         struct View
         {
             std::array<float, 8> level {}, cutHz {};            // the peak of each slot (0..1) and the cutoff it has now
@@ -95,7 +96,8 @@ namespace vne
             cap = (int) (kMaxSeconds * sr); mAudio.assign ((size_t) (SLOTS * cap), 0.0f); mMeta.assign ((size_t) (SLOTS * 3), 0.0f); capture.prepare (sr, 6.0); bin.prepare (sr);
             for (auto* l : { &lim[0], &lim[1], &lim[2], &lim[3] }) { l->prepare (sr, 1.5, 80.0, true); }
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
-            flyBuf.assign ((size_t) (2.0 * sr) + 8, 0.0); flyW = 0;
+            // 1.21.0: big enough for the longest delay the settings allow (Closest 60 m, Reach 85, Doppler 300 %: about 5.5 s); it was 2 s, so far flights were clamped
+            flyBuf.assign ((size_t) (kFlyMaxSec * sr) + 8, 0.0f); flyBufLfe.assign (flyBuf.size(), 0.0f); flyW = 0;
             cached = false; snapped = false; gSnap = false; smK = 1.0 - sk::timeCoef (0.010, sr);
             reset();
         }
@@ -105,7 +107,7 @@ namespace vne
             for (auto& l : lim) l.reset();
             for (auto& v : peak) v = 0.0;
             tick = 0; phase = 0.0; capture.reset(); bin.reset();
-            quietRun = 0; spreadG = 0.0; std::fill (flyBuf.begin(), flyBuf.end(), 0.0); flyW = 0; flyT = 0.0; flyRun = false; flyG = 0.0; flyLp = 0.0; flyDly = flyDlyT = flyDlyStep = 0.0; for (auto& o : occLp) o = 0.0; for (auto& o : occLp2) o = 0.0; for (auto& o : occS) o = 0.0; occNowS = 0.0;
+            quietRun = 0; spreadG = 0.0; std::fill (flyBuf.begin(), flyBuf.end(), 0.0f); std::fill (flyBufLfe.begin(), flyBufLfe.end(), 0.0f); flyW = 0; surroundSeen = false; soloInit = false; pvG = preview ? 1.0 : 0.0; xfLeft = 0; flyPosS = flyPosP; flyPosInit = false; flyT = 0.0; flyRun = false; flyG = 0.0; flyLp = 0.0; flyDly = flyDlyT = flyDlyStep = 0.0; for (auto& o : occLp) o = 0.0; for (auto& o : occLp2) o = 0.0; for (auto& o : occS) o = 0.0; occNowS = 0.0;
         }
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode, double) {}
@@ -215,10 +217,13 @@ namespace vne
             double x[8]; for (int k = 0; k < 8; ++k) x[k] = k < n ? in[k] : 0.0;
             if (n > 2)
             {
+                // 1.21.0: once the centre or a surround has carried any sound, the source is a real surround mix and is never spread again (until the host resets);
+                // it used to copy the front into them in every quiet half second of a real 5.1 mix
                 double oth = 0.0; for (int k : { 2, 4, 5, 6, 7 }) if (k < n) oth = std::max (oth, std::abs (in[k]));
+                if (oth >= 1.0e-4) surroundSeen = true;
                 if (oth < 1.0e-4) { if (quietRun < 1000000) ++quietRun; } else quietRun = 0;
-                const double tgt = quietRun > (int) (0.5 * sr) ? 1.0 : 0.0;
-                spreadG += (tgt - spreadG) * (tgt > spreadG ? 0.0007 : 0.01);
+                const double tgt = ! surroundSeen && quietRun > (int) (0.5 * sr) ? 1.0 : 0.0;
+                spreadG += (tgt - spreadG) * (tgt > spreadG ? 0.0007 : 0.0005);
                 if (spreadG < 1.0e-5 && tgt == 0.0) spreadG = 0.0;
                 if (spreadG > 0.0)
                 {
@@ -241,8 +246,14 @@ namespace vne
                 ip = std::max (ip, std::abs (dry[k]));
                 if (k >= n) { wet[k] = 0.0; continue; }
                 wet[k] = (k == 3 && ! lfeOn) ? dry[k] : filt[(size_t) k].process (dry[k]);
+                if (xfLeft > 0 && ! (k == 3 && ! lfeOn))                                // 1.21.0: a change of Filter or Mode crossfades from the old filter over 10 ms (it jumped)
+                {
+                    const double g = (double) xfLeft / (double) xfLen, old = filtOld[(size_t) k].process (dry[k]);
+                    if (std::isfinite (old)) wet[k] = old * std::sin (g * 1.5707963267948966) + wet[k] * std::cos (g * 1.5707963267948966);
+                }
                 if (! std::isfinite (wet[k])) { wet[k] = 0.0; filt[(size_t) k].reset(); }
             }
+            if (xfLeft > 0) --xfLeft;
             double o[8];
             mixS += (mix - mixS) * smK; outS += (outG - outS) * smK;                   // 1.18.0: Mix and Output glide
             for (int k = 0; k < 8; ++k) o[k] = (dry[k] * (1.0 - mixS) + wet[k] * mixS) * outS;
@@ -260,10 +271,12 @@ namespace vne
                 }
             // a fly-by: the sound is a thing that passes you on a straight path
             flyG += ((flyActive ? 1.0 : 0.0) - flyG) * 0.0008;
+            {   // 1.21.0: the delay line always listens, so a flight starts with sound in it (it started empty: a drop-out for distance / 343 seconds)
+                double src = 0.5 * (o[0] + (n >= 2 ? o[1] : o[0])); if (n >= 6) src += 0.7071 * o[2];
+                flyBuf[(size_t) flyW] = (float) src; flyBufLfe[(size_t) flyW] = (float) (n >= 6 ? o[3] : 0.0); flyW = flyW + 1 >= (int) flyBuf.size() ? 0 : flyW + 1;
+            }
             if (flyG > 0.0005)
             {
-                double src = 0.5 * (o[0] + (n >= 2 ? o[1] : o[0])); if (n >= 6) src += 0.7071 * o[2];
-                flyBuf[(size_t) flyW] = src; flyW = flyW + 1 >= (int) flyBuf.size() ? 0 : flyW + 1;
                 flyDly += flyDlyStep;
                 const double dd = std::clamp (flyDly + 1.0, 1.0, (double) flyBuf.size() - 3.0);
                 double p = (double) flyW - dd; if (p < 0) p += (double) flyBuf.size();
@@ -271,15 +284,31 @@ namespace vne
                 double y = flyBuf[(size_t) i0] * (1.0 - fr) + flyBuf[(size_t) i1] * fr;
                 flyLp += (y - flyLp) * flyLpA; y = flyLp * flyGn;
                 for (int k = 0; k < n; ++k) if (k != 3) o[k] = o[k] * (1.0 - flyG) + y * flyGains[k] * flyG;
+                // 1.21.0: the LFE flies too: the same delay and distance level, no panning (it stayed as it was)
+                if (n >= 6) { const double yl = (flyBufLfe[(size_t) i0] * (1.0 - fr) + flyBufLfe[(size_t) i1] * fr) * flyGn; o[3] = o[3] * (1.0 - flyG) + yl * flyG; }
             }
-            else if (! flyBuf.empty()) { flyBuf[(size_t) flyW] = 0.0; flyW = flyW + 1 >= (int) flyBuf.size() ? 0 : flyW + 1; }
             for (int pr = 0; pr < 4; ++pr) lim[(size_t) pr].process (o[pr * 2], o[pr * 2 + 1], o[pr * 2], o[pr * 2 + 1]);
-            if (soloMask != 0) for (int k = 0; k < 8; ++k) if (! (soloMask & (1 << k))) o[k] = 0.0;
-            if (preview) { double l, r; bin.process (o, n, l, r); for (int k = 0; k < 8; ++k) o[k] = k == 0 ? l : (k == 1 ? r : 0.0); }
+            // 1.21.0: Solo and Preview fade over 5 ms (they switched at once)
+            {
+                const double fk = 1.0 - std::exp (-1.0 / (0.005 * sr));
+                for (int k = 0; k < 8; ++k)
+                {
+                    const double t = (soloMask == 0 || (soloMask & (1u << k))) ? 1.0 : 0.0;
+                    if (! soloInit) soloG[k] = t; else soloG[k] += (t - soloG[k]) * fk;
+                    o[k] *= soloG[k];
+                }
+                soloInit = true;
+                pvG += ((preview ? 1.0 : 0.0) - pvG) * fk; if (pvG < 1.0e-6 && ! preview) pvG = 0.0; if (pvG > 1.0 - 1.0e-6 && preview) pvG = 1.0;
+                if (pvG > 0.0)
+                {
+                    double l, r; bin.process (o, n, l, r);
+                    for (int k = 0; k < 8; ++k) o[k] = o[k] * (1.0 - pvG) + pvG * (k == 0 ? l : (k == 1 ? r : 0.0));
+                }
+            }
             double op = 0.0;
             for (int k = 0; k < 8; ++k)
             {
-                out[k] = (k < n || (preview && k < 2)) ? o[k] : 0.0;
+                out[k] = (k < n || (pvG > 0.0 && k < 2)) ? o[k] : 0.0;
                 const double a = std::abs (out[k]); op = std::max (op, a);
                 peak[(size_t) k] = std::max (peak[(size_t) k] * 0.9997, a);
             }
@@ -324,7 +353,9 @@ namespace vne
             {
                 if (flyRun && flyAuto) { flyT += step; if (flyT >= flyTime) { if (flyLoop) flyT -= flyTime; else { flyRun = false; flyT = flyTime; } } }
                 flyActive = extFly ? true : (flyOnP && (flyAuto ? flyRun : true));
-                const double pos = extFly ? extFlyPos : (flyAuto ? std::clamp (flyT / std::max (0.1, flyTime), 0.0, 1.0) : flyPosP);
+                // 1.21.0: Fly Position by hand (or from a game) glides over about 50 ms (a jump played the whole delay change in 8 samples)
+                if (! flyPosInit || ! snapped) { flyPosS = flyPosP; flyPosInit = true; } else flyPosS += (flyPosP - flyPosS) * (1.0 - std::exp (-step / 0.05));
+                const double pos = extFly ? extFlyPos : (flyAuto ? std::clamp (flyT / std::max (0.1, flyTime), 0.0, 1.0) : flyPosS);
                 flyPosNow = pos;
                 const double h = flyReach * 0.017453292519943295, s = std::tan (h) * (2.0 * pos - 1.0), D = std::max (1.0, flyDist);
                 const double r = D * std::sqrt (1.0 + s * s), angDeg = flyAxis + std::atan (s) * 57.29577951308232;
@@ -338,13 +369,22 @@ namespace vne
                 flyRatioNow = 1.0 - (flyAuto || extFly ? 1.0 : 0.0) * (flyActive ? vr / 343.0 * flyDopp : 0.0);
                 flyLpA = 1.0 - std::exp (-6.283185307179586 * std::min (0.45 * sr, 20000.0 / (1.0 + (r - D) / 12.0)) / sr);
             }
+            if (! snapped) { kindCur = kind; modeCur = mode; phaseS = phaseAmt; }
+            else if (kind != kindCur || mode != modeCur)
+            {
+                filtOld = filt; kindOld = kindCur; modeOld = modeCur; kindCur = kind; modeCur = mode;
+                for (auto& f : filt) f.reset();
+                xfLen = std::max (1, (int) (0.01 * sr)); xfLeft = xfLen;
+            }
+            phaseS += (phaseAmt - phaseS) * (1.0 - std::exp (-step / 0.02));          // 1.21.0: Phase glides (a jump clicked)
             for (int k = 0; k < n; ++k)
             {
                 const double want = cut * std::pow (2.0, std::clamp (offsetOf (k, n, phase), -8.0, 8.0));
                 if (! snapped) curHz[k] = want;
                 curHz[k] += (want - curHz[k]) * (1.0 - std::exp (-step / std::max (0.0005, smoothMs * 0.001)));
                 const double rk = std::clamp (reso + (stereoFirst ? 0.0 : resoFB * 0.5 * (-std::cos (angleOf (k, n)))), 0.0, 1.0);
-                filt[(size_t) k].set (curHz[k], sk::Meridian::normOf (curHz[k]), rk, kind, mode, drive, phaseAmt);
+                filt[(size_t) k].set (curHz[k], sk::Meridian::normOf (curHz[k]), rk, kindCur, modeCur, drive, phaseS);
+                if (xfLeft > 0) filtOld[(size_t) k].set (curHz[k], sk::Meridian::normOf (curHz[k]), rk, kindOld, modeOld, drive, phaseS);
             }
             snapped = true;
         }
@@ -353,7 +393,10 @@ namespace vne
         double occAmt = 0.0, occSide = 90.0, occWidth = 140.0, occLeak = 0.15, occWt[8] {}, occS[8] {}, occA[8] {}, occLp[8] {}, occLp2[8] {}, occNowS = 0.0, occCutHz = 20000.0;
         bool flyOnP = false, flyLoop = false, flyAuto = true, flyRun = false, flyActive = false, extFly = false, flyInit = false; double extFlyPos = 0.0;
         double flyTime = 4.0, flyPosP = 0.0, flyAxis = 0.0, flyReach = 70.0, flyDist = 8.0, flyDopp = 1.0, flyT = 0.0, flyG = 0.0, flyLp = 0.0, flyLpA = 0.5, flyDly = 0.0, flyDlyT = 0.0, flyDlyStep = 0.0, flyPosNow = 0.0, flyAng = 0.0, flyR = 8.0, flyGn = 1.0, flyRatioNow = 1.0, flyGains[8] {};
-        std::vector<double> flyBuf; int flyW = 0;
+        std::vector<float> flyBuf, flyBufLfe; int flyW = 0;
+        // 1.21.0
+        bool surroundSeen = false, soloInit = false, flyPosInit = false; double soloG[8] {}, pvG = 0.0, phaseS = 0.0, flyPosS = 0.0;
+        int kindCur = 0, modeCur = 0, kindOld = 0, modeOld = 0, xfLeft = 0, xfLen = 480; std::array<sk::Meridian, 8> filtOld;
         double mixS = 1.0, outS = 1.0, smK = 0.002; bool gSnap = false;
         double sr = 48000.0, cut = 1200.0, reso = 0.3, drive = 0.0, phaseAmt = 0.0, fb = 0.0, lr = 0.0, orbit = 0.0, rate = 12.0, mix = 1.0, outG = 1.0;
         int path = 0, folWho = 0; unsigned soloMask = 0; bool linkPairs = false, lfeFollow = false, lfeMute = false;

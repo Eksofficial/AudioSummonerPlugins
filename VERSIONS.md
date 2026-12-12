@@ -89,7 +89,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reach | 1.2.3 |
 | | | Delve | 1.1.3 |
 | | | Prism | 2.25.0 |
-| | | Vane | 1.20.0 |
+| | | Vane | 1.21.0 |
 | | | Chantry | 1.24.0 |
 | | | Reckoner | 1.21.1 |
 | | | Nimbus | 1.17.0 |
@@ -114,6 +114,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Vane 1.21.0 (2026-12-12): audit bug fixes
+- A real 5.1 or 7.1 mix is no longer spread: once the centre or a surround has carried sound, the front is never copied into them (it was, in every quiet half second; synthetic dialogue-gap test now -240 dB in the gaps, was -16.5 dB). A stereo source on a surround track still spreads.
+- A fly-by starts with sound: the delay line always listens and holds up to 5.6 s (was 2 s), so far flights are no longer clamped. Closest 60 m now has no drop-out (was 215 ms).
+- The LFE flies too, with the same delay and distance level (it stayed put); the fly-by export's LFE stem follows.
+- Filter and Mode changes crossfade over 10 ms, and Phase glides (steps x1-x1.5 of steady, were x20-x38).
+- Fly Position by hand or from a game glides over 50 ms (a 20 to 80 jump: x3 of steady, was x35); turning Fly-by on with Auto off no longer jumps.
+- Solo and Preview fade over 5 ms.
+- The fly-by export's tail covers the flight's delay (it was a fixed 0.4 s).
+- Telephone Behind and Band-Pass No LFE +10 dB Output, Stereo Envelope Wah +12 dB, so they are not 22-30 dB under the input.
 
 ### Chantry 1.24.0 (2026-12-12): audit bug fixes
 - Freeze holds the sound: the loop closes in 2 ms and only the input fades over Freeze In. Frozen level now within 3 dB of the playing sound at every Density and Freeze In (was down to -32 dB, or silence with a 2 s Freeze In; synthetic chord test). Mid Density freezes without loss.
