@@ -707,8 +707,8 @@ namespace sk::fx
                     {
                         const float pos = (float) k / 28.0f;
                         const float hue = std::fmod (pos * 3.0f + shift + 10.0f, 1.0f);
-                        const float near = 1.0f - juce::jlimit (0.0f, 1.0f, std::abs (pos - band) * 3.0f);
-                        gr.addColour (juce::jlimit (0.0f, 1.0f, pos), juce::Colour::fromHSV (hue, 0.75f, 1.0f, (0.03f + (0.04f + 0.16f * lit) * near) * S));
+                        const float nearBand = 1.0f - juce::jlimit (0.0f, 1.0f, std::abs (pos - band) * 3.0f);
+                        gr.addColour (juce::jlimit (0.0f, 1.0f, pos), juce::Colour::fromHSV (hue, 0.75f, 1.0f, (0.03f + (0.04f + 0.16f * lit) * nearBand) * S));
                     }
                     g.setGradientFill (gr);
                     g.fillRect (r);

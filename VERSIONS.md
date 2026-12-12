@@ -91,7 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Prism | 2.26.0 |
 | | | Vane | 1.21.0 |
 | | | Chantry | 1.24.0 |
-| | | Reckoner | 1.22.0 |
+| | | Reckoner | 1.22.1 |
 | | | Nimbus | 1.18.0 |
 | | | Anvil | 1.14.0 |
 | | | Warden | 1.6.0 |
@@ -116,6 +116,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Reckoner 1.22.1 (2026-12-12): MSVC build fix
+- The Windows build stopped with errors C2513 and C2059: `windows.h` (pulled in by `ReckonerLink.h` for Carve) defines `near` and `far` as empty macros, so variables of that name vanished (in `ReckonerLearn.h`, and in the kit's `SkCardFx.h` prism effect). `ReckonerLink.h` now undefines both after including `windows.h`, and the two variables are renamed. No change to the sound or the window; no other plugin changes (the kit edit is a rename).
 
 ### Congregation 1.14.0 (2026-12-12): Audit bug fixes
 Audit bug fixes. Numbers are from offline synthetic tests.

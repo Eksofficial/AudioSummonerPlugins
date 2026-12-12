@@ -79,12 +79,12 @@ namespace rkn
                 while (l2 > 0 && std::abs (w[(size_t) l2 - 1]) >= 1.0 && (w[(size_t) l2 - 1] > 0) == (bv > 0)) --l2;
                 while (r2 < N - 1 && std::abs (w[(size_t) r2 + 1]) >= 1.0 && (w[(size_t) r2 + 1] > 0) == (bv > 0)) ++r2;
                 for (int c = std::max (0, l2 - 1); c <= std::min (N - 1, r2 + 1); ++c) w[(size_t) c] = 0.0;
-                bool near = false;                                          // a sixth of an octave from a bell of the same sign: it is the same thing
-                for (int k = 0; k < n; ++k) if ((found[k].g < 0) == ((copy ? bv : -bv) < 0) && std::abs (std::log2 (found[k].f / f)) < 1.0 / 6.0) near = true;
+                bool sameBump = false;                                          // a sixth of an octave from a bell of the same sign: it is the same thing
+                for (int k = 0; k < n; ++k) if ((found[k].g < 0) == ((copy ? bv : -bv) < 0) && std::abs (std::log2 (found[k].f / f)) < 1.0 / 6.0) sameBump = true;
                 // 1.22.0: a smaller bump the other way within an octave of one already taken is that one's skirt (the dips beside a tone, or between a
                 // square's harmonics), not a thing of its own: before, Fix put +6 dB "fills" on both sides of a tone it cut
-                for (int k = 0; k < n; ++k) if ((found[k].g < 0) != ((copy ? bv : -bv) < 0) && std::abs (std::log2 (found[k].f / f)) < 1.0 && std::abs (bv) < bump[k]) near = true;
-                if (near) { --n; continue; }
+                for (int k = 0; k < n; ++k) if ((found[k].g < 0) != ((copy ? bv : -bv) < 0) && std::abs (std::log2 (found[k].f / f)) < 1.0 && std::abs (bv) < bump[k]) sameBump = true;
+                if (sameBump) { --n; continue; }
                 bump[n] = std::abs (bv);
                 double g = (copy ? bv : -bv) * (double) amount * 0.01;
                 g = std::clamp (g, -10.0, 6.0);
