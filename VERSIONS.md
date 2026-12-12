@@ -85,7 +85,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Orbit | 1.2.0 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.1.3 |
-| | | Horizon | 1.2.0 |
+| | | Horizon | 1.2.1 |
 | | | Reach | 1.2.3 |
 | | | Delve | 1.1.3 |
 | | | Prism | 2.26.0 |
@@ -116,6 +116,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Horizon 1.2.1 (2026-12-12): takes render with Summoner Link's values
+- The dragged takes render with the values Summoner Link has moved the knobs to at that moment, the way you hear the plugin. They used the knob positions alone, so with Puppeteer driving Horizon the takes did not match what played.
+- Kit (opt-in, only Horizon uses it): TakeSet::useLinkValues. The values go through the same mapping the Link itself uses. Every other plugin's takes render as before.
 
 ### Reckoner 1.22.2 (2026-12-12): the Fix Timeline survives Lock Randomness
 - The Fix Timeline is no longer wiped when Lock Randomness restarts the engine on play. Before, every play with Lock on copied the clean engine over it, so the recorded Timeline, a session's loaded one waiting to be taken in, and REC in progress were lost.

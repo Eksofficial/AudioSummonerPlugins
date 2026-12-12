@@ -252,6 +252,7 @@ HorizonEditor::HorizonEditor (HorizonProcessor& p)
           return true;
       })
 {
+    set.useLinkValues (true);   // 1.2.1: the takes render with Summoner Link's moves, as you hear them (they used the knobs alone)
     setStage (stage);
 
     auto place = [this] (int param, const char* label, float cx, float cy) { auto* n = node (param, label, 0.0f); n->setBounds ((int) (20.0f + cx - 42.0f), (int) (70.0f + cy - 42.0f), 84, 84); };
