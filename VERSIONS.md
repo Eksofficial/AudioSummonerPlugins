@@ -117,7 +117,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ### Aether 1.13.0 (2026-12-12): card effects, a test (off by default)
 - **A test of Beastiary's card effects on a Rite window, off by default**: the CARD EFFECTS switch (FULL / CALM / OFF) is in the settings drawer (gear), shared with Beastiary. On, the window is stone with a soft glow behind the pitch dial and a low fog in Aether's own blue and violet, and the eight small dials are carved stone caps with a groove for the arc and a finish by what they do (Fine and Formant prism, Tonality spectral, Weight and Punch void, Output and Mix moonsilver, Transients gilt). A dial lights under the pointer and pops when you turn it (once per drag) or a preset loads. Calm is fainter. The big pitch dial and the buttons are unchanged.
-- **To go back to the original**: switch to OFF (the window is drawn exactly as 1.12.1), or delete the one `enableCardFx();` line in `AetherEditor.cpp` (Beastiary's is in `BeastiaryEditor.cpp`); the git tag `pre-card-fx` marks the repo before any of this (Beastiary 1.20.1, Aether 1.12.1).
+- **To go back to the original**: switch to OFF (the window is drawn exactly as 1.12.1), or delete the one `enableCardFx();` line in `AetherEditor.cpp` (Beastiary's is in `BeastiaryEditor.cpp`); the branch `pre-card-fx` (commit 4689e4c) marks the repo before any of this (Beastiary 1.20.1, Aether 1.12.1).
 - In the kit, opt-in: `Editor::enableCardFx()` in `SkRite.h` (no other Rite changes). Drawn on Linux in Off, Calm and Full (Off matches 1.12.1); the switch in the drawer compiles but was not drawn; not built for a DAW.
 
 ### Beastiary 1.24.0 (2026-12-12): carved stone knobs and sliders
