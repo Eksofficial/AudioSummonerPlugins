@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.7.0 |
-| Beastiary | 1.25.0 | Lich | 3.3.0 |
+| Beastiary | 1.25.0 | Lich | 3.4.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -116,6 +116,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Lich 3.4.0 (2026-12-12): the power buttons mute Tier and Size too
+- A module's power button now turns off what Tier and Size add to it too (Growl, Sub, Doubles, Harmony and a Boss's lower voice). Before, the button only zeroed the knob, so a Boss kept its Doubles, Harmony and lower voice playing with the module shown off. Turning it on again brings the share and the knob back.
+- Turning Second Voice off on a Boss no longer swaps in the Boss's own lower voice.
+- The setting is saved with the session and presets (Tier Mute, hidden from automation). Old sessions load with nothing muted and sound the same.
+- tests/t_lch_mute.cpp: 5 checks.
 
 ### Chantry 1.25.0 (2026-12-12): Surround Rings no longer lean
 - 5.1 and 7.1 with Place Rings, Send Channel and a Rotate past 90: the rings no longer lean to one side. The angle was scaled by Spread before it was wrapped, so a mirrored pair could land on one side (Dark Distant Cathedral leaned up to 6.7 dB and Rotated Rings up to 8.2 dB over 10 s of noise; now within 0.3 dB). Synthetic test.

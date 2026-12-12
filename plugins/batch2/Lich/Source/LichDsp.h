@@ -874,6 +874,9 @@ namespace lch
             idleType = std::max (0, std::min (4, (int) std::lround (v[pIdle])));
             idleLvl  = v[pIdleLevel] / 100.0;
             auto c01 = [] (double x) { return std::max (0.0, std::min (1.0, x)); };
+            // 3.4.0: a module whose power button is off plays none of what Tier / Size add (it kept playing them)
+            const int mute = std::max (0, std::min (31, (int) std::lround (v[pMacroMute])));
+            auto on = [mute] (int bit) { return (mute & (1 << bit)) == 0 ? 1.0 : 0.0; };
 
             pitchSt  = v[pPitch] + kSizePitch[sizeIdx];
             throat   = v[pThroat] + kSizeThroat[sizeIdx];
@@ -886,13 +889,13 @@ namespace lch
             mix      = v[pMix] / 100.0;
             outGain  = sk::dbToLin (v[pOutput]);
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
-            tSub     = c01 (v[pSub] / 100.0 + kSizeSub[sizeIdx] + kTierSub[tier]);
+            tSub     = c01 (v[pSub] / 100.0 + on (kMuteSub) * (kSizeSub[sizeIdx] + kTierSub[tier]));
             subOct   = v[pSubOct] > 0.5f ? 2 : 1;
-            tDbl     = c01 (v[pDoubles] / 100.0 + kTierDbl[tier]);
+            tDbl     = c01 (v[pDoubles] / 100.0 + on (kMuteDbl) * kTierDbl[tier]);
             dblCount = std::max (1, std::min (NDBL, (int) std::lround (v[pDoubleCount])));
-            if (tier == 2) dblCount = std::max (3, dblCount);
+            if (tier == 2 && on (kMuteDbl) > 0.5) dblCount = std::max (3, dblCount);
             loose    = v[pLoose] / 100.0;
-            tHarm    = c01 (v[pHarmony] / 100.0 + kTierHarm[tier]);
+            tHarm    = c01 (v[pHarmony] / 100.0 + on (kMuteHarm) * kTierHarm[tier]);
             interval = std::max (0, std::min (5, (int) std::lround (v[pInterval])));
             tSpirit  = v[pSpirit] / 100.0;
             tChorus  = v[pChorus] / 100.0;
@@ -904,7 +907,7 @@ namespace lch
             tEcho    = v[pEcho] / 100.0;
             echoD    = std::min (1.25 * sr, v[pEchoTime] * 0.001 * sr);
             echoFb   = v[pEchoFb] / 100.0;
-            tGrowl   = c01 (v[pGrowl] / 100.0 + kTierGrowl[tier]);
+            tGrowl   = c01 (v[pGrowl] / 100.0 + on (kMuteGrowl) * kTierGrowl[tier]);
             growlType = std::max (0, std::min (4, (int) std::lround (v[pGrowlType])));
             gateDb   = v[pGate];
             gateOn   = gateDb > -89.5;
@@ -913,7 +916,7 @@ namespace lch
             second   = std::max (0, std::min (kNumCreatures, (int) std::lround (v[pSecond]))) - 1;
             secSt    = v[pSecondPitch];
             secLvl   = v[pSecondLevel] / 100.0;
-            if (tier == 2 && second < 0) { second = creature; secSt = -12.0; secLvl = 0.4; }   // a boss has a lower voice under it
+            if (tier == 2 && second < 0 && on (kMuteSecond) > 0.5) { second = creature; secSt = -12.0; secLvl = 0.4; }   // a boss has a lower voice under it
             preWhisper = v[pPreWhisper] / 100.0;
             pwOn     = preWhisper > 0.005;
             possess  = v[pPossess] / 100.0;
@@ -1353,6 +1356,17 @@ namespace lch
             vw.idle = (float) (idleG * std::min (1.0, idleEnv + 0.2));
             vw.distance = (float) distS;
             vw.tier = tier; vw.size = sizeIdx;
+        }
+
+        // 3.4.0: the bits of Tier Mute (a module's power button off also mutes what Tier / Size add to it)
+        enum { kMuteGrowl = 0, kMuteSub = 1, kMuteDbl = 2, kMuteHarm = 3, kMuteSecond = 4 };
+        static int muteBit (int param)
+        {
+            switch (param)
+            {
+                case pGrowl: return kMuteGrowl; case pSub: return kMuteSub; case pDoubles: return kMuteDbl;
+                case pHarmony: return kMuteHarm; case pSecondLevel: return kMuteSecond; default: return -1;
+            }
         }
 
         // What Size and Tier add on top of a module's knob (0 to 1; the chain shows it). Second Voice: a Boss with none set gets 0.4.

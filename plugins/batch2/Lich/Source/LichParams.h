@@ -32,6 +32,8 @@ namespace lch
         pOrganic,
         // 3.2.0: the Beast (your own animal recordings under the voice) and vowels that move the creature's resonances (appended)
         pBeast, pBeastSound, pBeastFollow, pBeastShape, pBeastPitch, pMouth,
+        // 3.4.0: which modules' Tier / Size share is switched off by their power button (bits: Growl, Sub, Doubles, Harmony, Second Voice; appended, hidden)
+        pMacroMute,
         kNumParams
     };
 
@@ -124,6 +126,7 @@ namespace lch
         sk::cont   ("beastshp", "Beast Shape", 0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::cont   ("beastpit", "Beast Pitch", -24.0f, 12.0f, 0.1f, 0.0f, 1, "st"),
         sk::cont   ("mouth",    "Mouth",       0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        { "macroMute", "Tier Mute", 0.0f, 31.0f, 1.0f, 0.0f, 0, "", 0, nullptr, 0, 0.0f, false, false },   // saved, hidden from automation
     };
 
     // 1.18: remade for mix-ready use. Creature voices as games make them: a pitch and throat shift, a chest, a little grit, a sub under

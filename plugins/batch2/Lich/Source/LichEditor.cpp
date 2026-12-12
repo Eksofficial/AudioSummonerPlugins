@@ -603,9 +603,17 @@ namespace
         return amount;
     }
 
-    // what Tier and Size add on top of the knob (they play even with the knob at 0)
+    // is this module's Tier / Size share switched off by its power button (3.4.0)
+    bool macroMuted (sk::SkProcessorBase& p, int m)
+    {
+        const int bit = Dsp::muteBit (kChain[m].param);
+        return bit >= 0 && (((int) std::lround (p.getParam (pMacroMute)) >> bit) & 1) != 0;
+    }
+
+    // what Tier and Size add on top of the knob (they play even with the knob at 0, unless its power button muted them)
     float macroAmount (sk::SkProcessorBase& p, int m)
     {
+        if (macroMuted (p, m)) return 0.0f;
         const int param = kChain[m].param;
         const int tierIdx = (int) std::lround (p.getParam (pTier)), size = (int) std::lround (p.getParam (pSize));
         if (param == pSecondLevel) return tierIdx == 2 && (int) std::lround (p.getParam (pSecond)) == 0 ? 0.4f : 0.0f;   // a Boss's lower voice
@@ -626,7 +634,7 @@ namespace
         const int tierIdx = (int) std::lround (p.getParam (pTier)), size = (int) std::lround (p.getParam (pSize));
         const bool bySize = Dsp::macroAdd (param, 0, size) > 0.0, byTier = Dsp::macroAdd (param, tierIdx, 1) > Dsp::macroAdd (param, 0, 1);
         const juce::String from = bySize && byTier ? "TIER + SIZE" : bySize ? "SIZE" : "TIER";
-        if (knobAmount (p, m) <= 0.001f)   // on only through Tier / Size: say so (its power button adds the knob; Tier / Size take it away)
+        if (knobAmount (p, m) <= 0.001f)   // on only through Tier / Size: say so (its power button mutes that too)
             return param == pSecondLevel ? juce::String ("BOSS VOICE") : from + " " + juce::String (juce::roundToInt (add * 100.0f)) + "%";
         const auto v = param == pSecondLevel ? choiceName (p, pSecond) : skc::formatValue (p.info (param), p.getParam (param));
         return add > 0.001f ? v + " +" + juce::String (juce::roundToInt (add * 100.0f)) : v;
@@ -1352,19 +1360,23 @@ void LichChain::mouseDown (const juce::MouseEvent& e)
     repaint();
 }
 
-// Off = the module's amount at zero; on = what it had before (or 50 %). The second voice is on when a creature is chosen and its level is up.
+// Off = nothing of the module plays: its knob at zero and what Tier / Size add muted (3.4.0: they kept playing).
+// On = the mute lifted and the knob back where it was (or 50 % when nothing else would play). The second voice is on when a creature is chosen and its level is up.
 void LichChain::togglePower (int m)
 {
     const int param = kChain[m].param;
-    const bool on = knobAmount (proc, m) > 0.001f;   // (the knob: what Tier and Size add stays until they change)
+    const bool on = moduleAmount (proc, m) > 0.001f;
+    const int bit = Dsp::muteBit (param);
+    const int mute = (int) std::lround (proc.getParam (pMacroMute));
+    if (bit >= 0) proc.setParamFromUi (pMacroMute, (float) (on ? (mute | (1 << bit)) : (mute & ~(1 << bit))));
     if (param == pSecondLevel)
     {
         if (on)
         {
-            memorySecond = proc.getParam (pSecond);
+            if ((int) std::lround (proc.getParam (pSecond)) != 0) memorySecond = proc.getParam (pSecond);
             proc.setParamFromUi (pSecond, 0.0f);
         }
-        else
+        else if (memorySecond > 0.5f || moduleAmount (proc, m) <= 0.001f)   // (a Boss's own lower voice may be enough)
         {
             if ((int) std::lround (proc.getParam (pSecond)) == 0)
                 proc.setParamFromUi (pSecond, memorySecond > 0.5f ? memorySecond : proc.getParam (pCreature) + 1.0f);   // (the same creature as yours)
@@ -1375,11 +1387,13 @@ void LichChain::togglePower (int m)
     const auto& inf = proc.info (param);
     if (on)
     {
-        memory[(size_t) m] = proc.getParam (param);
+        if (proc.getParam (param) > inf.lo + 0.5f) memory[(size_t) m] = proc.getParam (param);
         proc.setParamFromUi (param, inf.lo);
     }
-    else
-        proc.setParamFromUi (param, memory[(size_t) m] > inf.lo + 0.5f ? memory[(size_t) m] : 50.0f);
+    else if (memory[(size_t) m] > inf.lo + 0.5f)
+        proc.setParamFromUi (param, memory[(size_t) m]);
+    else if (moduleAmount (proc, m) <= 0.001f)
+        proc.setParamFromUi (param, 50.0f);
 }
 
 void LichChain::paint (juce::Graphics& g)
