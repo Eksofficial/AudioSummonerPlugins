@@ -36,7 +36,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Hearth | 1.5.1 | Mimic | 1.14.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.14.1 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.10.1 |
+|  |  | GoblinGate | 1.11.0 |
 |  |  | Bramble | 1.7.1 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.11.1 |
@@ -114,6 +114,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### GoblinGate 1.11.0 (2026-12-12): ARM INPUT on noisy tracks and through host saves, seamless loop files
+- **ARM INPUT works on a noisy track**: the floor is the lowest 20 ms power of the last two seconds, a take starts above it, stops when the sound is back down to it and is trimmed against it. Synthetic floors of -66 to -40 dBFS with a hit, a slow swell and a breathy word: every take ends on its own and keeps about the sound's length (before: from about -75 dBFS up a take ran on to the 12 s limit or never ended). A take that began on the floor itself starts again at the first sound 20 dB above it; two seconds of floor alone are not kept. Over digital silence and a -120 dBFS floor a take is bit-identical to before.
+- **A host save during ARM INPUT no longer spoils the take**: the input is held through a block without the memory lock and written afterwards, and the length in memory follows the take, so a save at any moment stores a whole sound (never the old length over new audio). A sound dropped or restored mid-take cancels the take.
+- Tape Start with Tape Stop on a sound shorter than the two ramps: the ramps share the sound, so the file is no longer empty; Tape Stop alone starts from full speed.
+- Loop files are one exact turn of the tape (wow and stumbles included), with no Tape Start inside and no end fade, so they loop without a seam (end within 0.5 samples of the loop point on every preset).
+- Loop with Tape Stop: stopping the audition winds the tape down over Ramp Time.
+- PLAY is refused while armed (it read the memory being recorded).
+- Level and Track glide over 5 ms instead of stepping.
+- A sound that renders to under 64 samples gives no file.
+- New test: `tests/t_capture.cpp`.
 
 ### Lich 3.2.3 (2026-12-12): back-to-back slot edits both stay
 - A Beast row clear followed at once by a load no longer undoes the clear (kit fix in `SkRender.h`, see Loot 2.7.0).
