@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.1.3 |
 | | | Reach | 1.2.3 |
 | | | Delve | 1.1.3 |
-| | | Prism | 2.25.0 |
+| | | Prism | 2.26.0 |
 | | | Vane | 1.21.0 |
 | | | Chantry | 1.24.0 |
 | | | Reckoner | 1.21.1 |
@@ -114,6 +114,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Prism 2.26.0 (2026-12-12): audit bug fixes
+- Saturation, Distortion and Bit Depth no longer make the echoes go on for ever: what goes round again has the effects' gain taken off, so the loop follows Feedback. Warm Saturated Echo, Broken Radio and Lo-Fi Tape now die away. The echoes you hear keep their drive.
+- Freeze holds in Shimmer and De-Shimmer: the plain pad goes round and the shifted copy is added only to what you hear (before, the pad faded out within about 25 s).
+- Tempo Sync is on the beat for 1 Bar below 120 bpm and 1/2 below 60 bpm (it was clamped to 2 s).
+- Fade mode: a small Time change glides and a new crossfade waits for the one under way, so automating Time, Room Size and Humanize no longer click.
+- Reverse, Pitch to or from 0, Low Pass, High Pass, Spread, Lines, Saturation, Distortion, Wobble, Feedback and Grain glide instead of jumping; each reversed grain keeps its length until it starts again.
+- Swing works in Ping Pong: it delays the left echoes and brings the right ones forward (Ping Pong 1/8 now swings).
+- The reported tail is 30 s (was 8 s). The t_place test sets a table off its defaults (a table at its defaults means the automatic places since 2.21.0).
 
 ### Nimbus 1.18.0 (2026-12-12): audit bug fixes
 - Stretch, Voice Harmoniser and the other Stretch presets no longer drop out at 96 and 192 kHz: the join search costs the same at every rate (slowest block at 192 kHz was up to 8 times a block's length, now under two thirds).

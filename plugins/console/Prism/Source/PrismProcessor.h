@@ -20,7 +20,7 @@ struct PrismTraits
     static const std::vector<sk::Preset>& presets() { return prm::presets(); }
     static const char* presetGroups() { return prm::presetGroups(); }
     static const char* name() { return "Prism"; }
-    static double tailSeconds() { return 8.0; }
+    static double tailSeconds() { return 30.0; }   // 2.26.0: was 8 s; Echoes Round the Room was still at -55 dB after 20 s
     static juce::AudioProcessorEditor* createEditor (sk::SkProcessorBase&);
     static const char* help (int i) { return prm::help (i); }
 };

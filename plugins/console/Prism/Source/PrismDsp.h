@@ -54,11 +54,13 @@ namespace prm
             sr = sampleRate;
             const int lineLen = (int) (4.4 * sr);
             for (auto& l : ln)
-                for (int k = 0; k < 2; ++k) { l.r[k].init (lineLen); l.s[k].init ((int) (0.25 * sr)); l.ap[k][0].init ((int) (0.0031 * sr * (1.0 + 0.13 * k))); l.ap[k][1].init ((int) (0.0083 * sr * (1.0 + 0.13 * k))); }
+                for (int k = 0; k < 2; ++k) { l.r[k].init (lineLen); l.s[k].init ((int) (0.25 * sr)); l.ap[k][0].init ((int) (0.0031 * sr * (1.0 + 0.13 * k))); l.ap[k][1].init ((int) (0.0083 * sr * (1.0 + 0.13 * k)));
+                                              l.apd[k][0].init ((int) (0.0031 * sr * (1.0 + 0.13 * k))); l.apd[k][1].init ((int) (0.0083 * sr * (1.0 + 0.13 * k))); }
             limiter.prepare (sr); wetSpec.prepare (sr); wall.prepare (sr);
             fast.set (sr, 0.003, 0.12);
             slowEnv.set (sr, 0.004, 0.25);
             cOut = sk::timeCoef (0.010, sr); fadeStep = 1.0 / (0.03 * sr);
+            swK = 1.0 - sk::timeCoef (0.020, sr); fadeGlideK = 1.0 - sk::timeCoef (0.030, sr); filtK = 1.0 - std::exp (-32.0 / (0.015 * sr));   // 2.26.0: the glides
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
             last.fill (-1.0e9f);
             dirty = true;
@@ -110,7 +112,7 @@ namespace prm
             {
                 Line& l = ln[(size_t) i];
                 const double ms = sync ? kDivBeats[std::max (0, std::min (8, (int) std::lround (v[pL (i, lDiv)])))] * 60000.0 / hostBpm : (double) v[pL (i, lTime)];
-                l.base = std::max (10.0, std::min (2000.0, ms)) * 0.001 * sr * sizeMul;
+                l.base = std::max (10.0, std::min (sync ? 4300.0 : 2000.0, ms)) * 0.001 * sr * sizeMul;     // 2.26.0: a synced note may be longer than the Time dial's 2 s (1 Bar below 120 bpm), up to the line's 4.3 s
                 const float fb = v[pL (i, lFeedback)];
                 l.fb = frozen ? 1.0 : (double) fb * 0.01 * 0.98 + (fb >= 99.5f ? 0.02 : 0.0);
                 l.st = (double) v[pL (i, lPitch)];
@@ -147,7 +149,13 @@ namespace prm
             wobShape = std::clamp ((int) std::lround (v[pWobShape]), 0, 2); wobRate = v[pWobRate]; glideK = 1.0 - std::exp (-1.0 / (std::max (0.02, (double) v[pGlide]) * sr * 0.22));
             if (! frozenWas && frozen) frzAge = 0.0;
             frozenWas = frozen;
-            if (! gSnap || ! ran) { dryS = dryG; wetS = wetG; for (int i = 0; i < kLines; ++i) effLinS[i] = effLin[i]; gSnap = true; }
+            if (! gSnap || ! ran)
+            {
+                dryS = dryG; wetS = wetG; for (int i = 0; i < kLines; ++i) effLinS[i] = effLin[i];
+                normS = 1.0 / std::sqrt ((double) nLines); spreadS = spread; wobS = wobble; gLat = gLen1 = gLen2 = grainS;
+                for (auto& l : ln) { l.revS = l.rev; l.satDS = l.satD; l.distGS = l.distG; l.satM = l.satOn ? 1.0 : 0.0; l.distM = l.distOn ? 1.0 : 0.0; l.lpS = l.lpF; l.hpS = l.hpF; l.pM = -1.0; l.fbS = l.fb; }
+                gSnap = true;
+            }
             cnt = 0;
         }
 
@@ -162,7 +170,11 @@ namespace prm
             if (frozen && frzBars > 0) { frzAge += 1.0 / sr; if (frzAge > frzBars * 4.0 * 60.0 / hostBpm) frozenTimeout = true; } else frozenTimeout = false;
 
             lfoPh += wobRate / sr;
-            gPh += 1.0 / std::max (32.0, grainS); if (gPh >= 1.0) gPh -= 1.0;
+            gLat = glide (gLat, grainS, swK);                                   // 2.26.0: the Grain length, Wobble, Spread and 1/sqrt(Lines) glide (they jumped: clicks)
+            wobS = glide (wobS, wobble, swK); spreadS = glide (spreadS, spread, swK); normS = glide (normS, 1.0 / std::sqrt ((double) nLines), swK);
+            const double gWas = gPh;
+            gPh += 1.0 / std::max (32.0, gLat); if (gPh >= 1.0) { gPh -= 1.0; gLen1 = gLat; }
+            if (gWas < 0.5 && gPh >= 0.5) gLen2 = gLat;                         // 2.26.0: each reversed grain keeps its length until it starts again
             double gp2 = gPh + 0.5; if (gp2 >= 1.0) gp2 -= 1.0;
             const double w1 = sk::hann01 (gPh), w2 = sk::hann01 (gp2);
             const double inMono = 0.5 * (inL + inR);
@@ -170,7 +182,8 @@ namespace prm
             const double gin = frz ? 0.0 : 1.0;
 
             // every line: what comes out of it now
-            double wet[kLines][2] = {};
+            double wet[kLines][2] = {}, loop[kLines][2] = {};                        // 2.26.0: what you hear, and what goes round again
+            const double maxRd = 4.38 * sr;
             int nRun = nLines;                                                   // 2.22.0: a line that was switched off rings out over a short fade
             for (int i = nLines; i < kLines; ++i) if (ln[(size_t) i].fade > 0.0) nRun = i + 1;
             for (int i = 0; i < nRun; ++i)
@@ -181,13 +194,16 @@ namespace prm
                 const double tgt = l.target;
                 if (mode == mFade)
                 {
-                    if (! primed || std::abs (tgt - l.dTo) > 0.0015 * sr)
+                    // 2.26.0: a new crossfade waits until the one under way has finished (before, it restarted from 0 and dropped the half-faded
+                    // read), and a change under 1.5 ms glides over about 30 ms instead of jumping (automation, Room Size, Humanize clicked)
+                    if (! primed) { l.dFrom = l.dTo = tgt; l.xf = 1.0; }
+                    else if (l.xf >= 1.0)
                     {
-                        if (! primed) { l.dFrom = l.dTo = tgt; l.xf = 1.0; }
-                        else { l.dFrom = l.xf < 0.5 ? l.dFrom : l.dTo; l.dTo = tgt; l.xf = 0.0; }
+                        if (std::abs (tgt - l.dTo) > 0.0015 * sr) { l.dFrom = l.dTo; l.dTo = tgt; l.xf = 0.0; }
+                        else l.dTo = glide (l.dTo, tgt, fadeGlideK);
                     }
-                    else l.dTo = tgt;
                     if (l.xf < 1.0) l.xf = std::min (1.0, l.xf + 1.0 / (0.09 * sr));
+                    l.dSl = l.dTo;
                 }
                 else
                 {
@@ -199,45 +215,69 @@ namespace prm
                 if (wobShape == 1) wv = 1.6 * (std::abs (2.0 * sk::frac (0.63 * lfoPh + 0.31 * i) - 1.0) * 2.0 - 1.0) + 0.5 * std::sin (6.2831853 * 1.71 * lfoPh + 1.3 + (double) i);
                 else if (wobShape == 2) wv = 1.6 * l.drift2;
                 else wv = std::sin (6.2831853 * 0.63 * lfoPh + (double) i * 1.9) + 0.55 * std::sin (6.2831853 * 1.71 * lfoPh + 1.3 + (double) i) + 0.3 * std::sin (6.2831853 * 3.1 * lfoPh + 0.4 * (double) i);
-                const double wob = wobble * 0.0016 * sr * wv; l.wobNow = wob;
+                const double wob = wobS * 0.0016 * sr * wv; l.wobNow = wob;
                 const double shiftDelay = l.shD;
                 const double dTo = std::max (shiftDelay + 8.0, l.dTo + wob), dFrom = std::max (shiftDelay + 8.0, l.dFrom + wob);
-                const double rev = l.rev;
+                const double rev = l.revS = glide (l.revS, l.rev, swK);                 // 2.26.0: Reverse glides
                 const double aN = std::cos (rev * 1.5707963), aR = std::sin (rev * 1.5707963);
+                l.sideS = glide (l.sideS, l.sideT, swK);
+                // 2.26.0: the plain and the shifted copies are blended by gains that glide (Pitch to or from 0 and a change of mode jumped); in
+                // Shimmer and De-Shimmer a freeze holds the plain pad and adds the shifted copy only to what you hear (before, the shifted copy went
+                // round with it and climbed an octave a pass out of hearing: a frozen pad died away in 25 s)
+                const bool shimmer = mode >= mShimmer;
+                const double tP = shimmer ? (frz ? 1.0 : 0.5) : (l.useShift ? 0.0 : 1.0), tS = shimmer ? 1.0 - tP : 1.0 - tP;
+                l.spk = glide (l.spk, shimmer && frz ? 0.70710678 : 0.0, swK);
+                if (l.pM < 0.0) { l.pM = tP; l.sM = tS; }
+                l.pM = glide (l.pM, tP, swK); l.sM = glide (l.sM, tS, swK);
+                // 2.26.0: Saturation and Distortion glide, and on and off they fade in and out
+                l.satDS = glide (l.satDS, l.satD, swK); l.satM = glide (l.satM, l.satOn ? 1.0 : 0.0, swK);
+                l.distGS = glide (l.distGS, l.distG, swK); l.distM = glide (l.distM, l.distOn ? 1.0 : 0.0, swK);
+                const double distN = 1.0 / (1.0 + 0.45 * (l.distGS - 1.0) / 24.0 * 4.0);
+                // 2.26.0: what goes round again has the gain of the effects taken off (their gain for quiet sound, up to 4x for Saturation and
+                // 8.9x for Distortion), so the loop gain stays at Feedback and the echoes die away (they ran away for good); the echoes you hear keep it
+                const double mk = (1.0 + l.satM * 0.6 * (l.satDS - 1.0)) * (1.0 - l.distM + l.distM * l.distGS * distN), invMk = 1.0 / mk;
                 for (int k = 0; k < 2; ++k)
                 {
                     auto readAt = [&] (double d)
                     {
                         const double dl = d - shiftDelay;
-                        const double G = std::max (32.0, std::min (grainS, dl - 4.0));
+                        const double G1 = std::max (32.0, std::min (gLen1, dl - 4.0)), G2 = std::max (32.0, std::min (gLen2, dl - 4.0));
                         double y = l.r[k].readCubic (dl) * aN;
                         if (rev > 0.001)
-                            y += aR * (w1 * l.r[k].readCubic (dl - G + 2.0 * G * gPh) + w2 * l.r[k].readCubic (dl - G + 2.0 * G * gp2));   // the delay rises 2 samples a sample: the read runs backwards
+                            y += aR * (w1 * l.r[k].readCubic (dl - G1 + 2.0 * G1 * gPh) + w2 * l.r[k].readCubic (dl - G2 + 2.0 * G2 * gp2));   // the delay rises 2 samples a sample: the read runs backwards
                         return y;
                     };
                     double y;
-                    if (l.xf < 1.0) y = std::cos (l.xf * 1.5707963) * readAt (dFrom) + std::sin (l.xf * 1.5707963) * readAt (dTo);
-                    else y = readAt (dTo);
+                    const double side = k == 0 ? l.sideS : -l.sideS;                    // 2.26.0: Swing in Ping Pong: the left echoes late, the right early
+                    if (l.xf < 1.0) y = std::cos (l.xf * 1.5707963) * readAt (std::min (maxRd, dFrom + side)) + std::sin (l.xf * 1.5707963) * readAt (std::min (maxRd, dTo + side));
+                    else y = readAt (std::min (maxRd, dTo + side));
                     l.s[k].push (y);
                     const double plain = l.s[k].readCubic (shiftDelay);
-                    double s;
-                    if (mode >= mShimmer) s = 0.5 * (plain + l.sh[k].processHq (l.s[k], shiftBase));
-                    else s = l.useShift ? l.sh[k].processHq (l.s[k], shiftBase) : plain;
+                    double s = l.pM * plain, shv = 0.0;
+                    if (l.sM > 0.0 || l.spk > 0.0 || l.useShift) { shv = l.sh[k].processHq (l.s[k], shiftBase); s += l.sM * shv; }
                     // the effects, only on the echoes
                     s = l.hp[k].process (s);
                     if (l.lpOn) s = l.lp[k].process (s);
-                    if (l.satOn) s = std::tanh (s * l.satD) * (1.0 + 0.6 * (l.satD - 1.0)) / l.satD;
-                    if (l.distOn) s = std::max (-1.0, std::min (1.0, s * l.distG)) * (1.0 / (1.0 + 0.45 * (l.distG - 1.0) / 24.0 * 4.0));
+                    if (l.satM > 0.0) { const double y = std::tanh (s * l.satDS) * (1.0 + 0.6 * (l.satDS - 1.0)) / l.satDS; s = l.satM >= 1.0 ? y : s + l.satM * (y - s); }
+                    if (l.distM > 0.0) { const double y = std::max (-1.0, std::min (1.0, s * l.distGS)) * distN; s = l.distM >= 1.0 ? y : s + l.distM * (y - s); }
                     if (l.rateOn)
                     {
                         l.hph[k] += 1.0 / l.rateF;
                         if (l.hph[k] >= 1.0) { l.hph[k] -= std::floor (l.hph[k]); l.held[k] = s; }
                         s = l.held[k];
                     }
-                    if (l.bitsOn) s = std::round (s * l.bitsQ) / l.bitsQ;
-                    if (l.smOn) s = l.ap[k][1].process (l.ap[k][0].process (s, l.smG), l.smG);
+                    // 2.26.0: the copy that goes round is crushed toward 0 (round to nearest held a quiet echo for good: a -30 dB hum at Bit Depth 4),
+                    // except while frozen, where the pad must hold
+                    double q = s;
+                    if (l.bitsOn) { s = std::round (s * l.bitsQ) / l.bitsQ; q = frz ? s : std::trunc (q * l.bitsQ) / l.bitsQ; }
+                    if (l.smOn) { s = l.ap[k][1].process (l.ap[k][0].process (s, l.smG), l.smG); q = l.apd[k][1].process (l.apd[k][0].process (q, l.smG), l.smG); }
+                    else q = l.bitsOn ? q : s;
+                    const bool same = q == s;
                     s = std::tanh (s * 0.9) * (1.0 / 0.9);
+                    q = (same ? s : std::tanh (q * 0.9) * (1.0 / 0.9)) * invMk;
+                    if (l.spk > 0.0) s += l.spk * shv;
                     wet[i][k] = std::isfinite (s) ? s : 0.0;
+                    loop[i][k] = std::isfinite (q) ? q : 0.0;
                 }
             }
             primed = true;
@@ -247,27 +287,29 @@ namespace prm
             {
                 Line& l = ln[(size_t) i];
                 double a, b;
-                const double fbE = (frozen && frozenTimeout) ? (double) pv[pL (i, lFeedback)] * 0.01 * 0.98 : l.fb;
+                l.fbS = glide (l.fbS, (frozen && frozenTimeout) ? (double) pv[pL (i, lFeedback)] * 0.01 * 0.98 : l.fb, swK);   // 2.26.0: Feedback glides
+                const double fbE = l.fbS;
                 switch (topo)
                 {
-                    case tPingPong: a = inMono * gin + wet[i][1] * fbE + trBack[0]; b = wet[i][0] * fbE + trBack[1]; break;
+                    case tPingPong: a = inMono * gin + loop[i][1] * fbE + trBack[0]; b = loop[i][0] * fbE + trBack[1]; break;
                     case tCascade:
-                        if (i == 0) { const double f = (frozen && frozenTimeout) ? (double) pv[pL (nLines - 1, lFeedback)] * 0.01 * 0.98 : ln[(size_t) (nLines - 1)].fb; a = inL * gin + wet[nLines - 1][0] * f + trBack[0]; b = inR * gin + wet[nLines - 1][1] * f + trBack[1]; }
-                        else { a = wet[i - 1][0]; b = wet[i - 1][1]; }
+                        if (i == 0) { const double f = ln[(size_t) (nLines - 1)].fbS; a = inL * gin + loop[nLines - 1][0] * f + trBack[0]; b = inR * gin + loop[nLines - 1][1] * f + trBack[1]; }
+                        else { a = loop[i - 1][0]; b = loop[i - 1][1]; }
                         break;
-                    default: a = inL * gin + wet[i][0] * fbE + trBack[0]; b = inR * gin + wet[i][1] * fbE + trBack[1]; break;
+                    default: a = inL * gin + loop[i][0] * fbE + trBack[0]; b = inR * gin + loop[i][1] * fbE + trBack[1]; break;
                 }
                 l.r[0].push (a); l.r[1].push (b);
             }
-            for (int i = nLines; i < nRun; ++i) { Line& l = ln[(size_t) i]; l.r[0].push (wet[i][0] * l.fb); l.r[1].push (wet[i][1] * l.fb); }   // fading out: no new sound, the echoes go on
+            for (int i = nLines; i < nRun; ++i) { Line& l = ln[(size_t) i]; l.r[0].push (loop[i][0] * l.fbS); l.r[1].push (loop[i][1] * l.fbS); }   // fading out: no new sound, the echoes go on
 
             // what you hear: the lines, each placed (a stereo track: by Spread and the line's angle; a surround room: round the listener at the line's angle)
             double ws[8] = {};
-            const double norm = 1.0 / std::sqrt ((double) nLines);
+            const double norm = normS;
             for (int i = 0; i < nRun; ++i)
             {
                 effLinS[i] += (effLin[i] - effLinS[i]) * (1.0 - cOut);              // 2.22.0: a line's level glides
-                const double bal = ln[(size_t) i].bal, lv = effLinS[i] * norm * ln[(size_t) i].fade;
+                ln[(size_t) i].balS = glide (ln[(size_t) i].balS, ln[(size_t) i].bal, swK);
+                const double bal = ln[(size_t) i].balS, lv = effLinS[i] * norm * ln[(size_t) i].fade;
                 if (n <= 2)
                 {
                     ws[0] += wet[i][0] * (1.0 - std::max (0.0, bal)) * lv;
@@ -275,7 +317,7 @@ namespace prm
                 }
                 else
                 {
-                    double gA[8], gB[8]; const double off = 22.0 * spread;
+                    double gA[8], gB[8]; const double off = 22.0 * spreadS;
                     const double dl = effDist * lineDist[i];
                     sk::Place::gains (n, ln[(size_t) i].ang - off, dl, gA); sk::Place::gains (n, ln[(size_t) i].ang + off, dl, gB);
                     for (int c = 0; c < 8; ++c) ws[c] += (wet[i][0] * gA[c] + wet[i][1] * gB[c]) * lv * (c >= 4 ? rearLin : 1.0);
@@ -377,12 +419,13 @@ namespace prm
         struct Line
         {
             sk::Ring r[2], s[2];
-            AP ap[2][2];
+            AP ap[2][2], apd[2][2];                                         // 2.26.0: apd smears the copy that goes round (it is crushed differently)
             sk::Shifter sh[2];
             sk::Biquad hp[2], lp[2];
             double held[2] = {}, hph[2] = {}, fade = 0.0;
             double dTo = 0.0, dFrom = 0.0, dSl = 0.0, xf = 1.0, target = 0.0, bal = 0.0, lvl = 0.0, drift = 0.0, driftT = 0.0, driftV = 0.0, drift2 = 0.0, driftT2 = 0.0, driftV2 = 0.0, ang = 0.0, wobNow = 0.0, pathPh = 0.0, pathT = 0.0, pathV = 0.0;
             bool active = false;
+            double revS = 0.0, pM = -1.0, sM = 0.0, satDS = 1.0, satM = 0.0, distGS = 1.0, distM = 0.0, lpS = 12000.0, hpS = 20.0, balS = 0.0, sideT = 0.0, sideS = 0.0, spk = 0.0, fbS = -1.0;   // 2.26.0: the glides
             // this line's own settings (from its row of controls)
             double base = 18240.0, fb = 0.45, st = 0.0, rev = 0.0, shD = 1500.0, hpF = 20.0, lpF = 12000.0, satD = 1.0, distG = 1.0, bitsQ = 32768.0, rateF = 1.0, smG = 0.0;
             bool useShift = false, lpOn = false, satOn = false, distOn = false, bitsOn = false, rateOn = false, smOn = false;
@@ -390,7 +433,7 @@ namespace prm
 
         void clearLine (Line& l)
         {
-            for (int k = 0; k < 2; ++k) { l.r[k].clear(); l.s[k].clear(); l.sh[k].phi = 0.0; l.hp[k].reset(); l.lp[k].reset(); l.held[k] = l.hph[k] = 0.0; l.ap[k][0].clear(); l.ap[k][1].clear(); }
+            for (int k = 0; k < 2; ++k) { l.r[k].clear(); l.s[k].clear(); l.sh[k].phi = 0.0; l.hp[k].reset(); l.lp[k].reset(); l.held[k] = l.hph[k] = 0.0; l.ap[k][0].clear(); l.ap[k][1].clear(); l.apd[k][0].clear(); l.apd[k][1].clear(); }
             l.lvl = 0.0;
         }
 
@@ -455,12 +498,15 @@ namespace prm
                 if (mode == mShimmer && std::abs (st) < 0.004) st = 12.0;
                 if (mode == mDeShimmer && std::abs (st) < 0.004) st = -12.0;
                 l.useShift = std::abs (st) > 0.004;
-                l.lpOn = l.lpF < 0.449 * sr;
+                // 2.26.0: Low Pass and High Pass glide (about 15 ms, on a log scale); their coefficients jumped inside the loop
+                auto lg = [this] (double c, double t) { const double r = t / std::max (1.0, c); return std::abs (r - 1.0) < 1.0e-4 ? t : c * std::pow (r, filtK); };
+                l.lpS = lg (l.lpS, l.lpF); l.hpS = lg (l.hpS, l.hpF);
+                l.lpOn = l.lpS < 0.449 * sr;
                 for (int k = 0; k < 2; ++k)
                 {
                     l.sh[k].setWindow (win); l.sh[k].setCents (st * 100.0);
-                    l.hp[k].highpass (sr, std::max (20.0, l.hpF), 0.62);
-                    if (l.lpOn) l.lp[k].lowpass (sr, l.lpF, 0.62);
+                    l.hp[k].highpass (sr, std::max (20.0, l.hpS), 0.62);
+                    if (l.lpOn) l.lp[k].lowpass (sr, l.lpS, 0.62);
                 }
                 // slow wandering for Adrift: each line has its own random walk
                 l.driftT -= 32.0;
@@ -473,9 +519,11 @@ namespace prm
                 l.drift2 += (l.driftV2 - l.drift2) * 0.00012 * 32.0;
                 l.driftT2 -= 32.0; if (l.driftT2 <= 0.0) { l.driftT2 = (0.15 + 0.5 * ((hash ((uint32_t) (i * 977 + 5 + (int) (lfoPh * 7.0))) >> 8) * (1.0 / 16777216.0))) * sr; l.driftV2 = ((hash ((uint32_t) (i * 311 + 3 + cnt)) >> 8) * (1.0 / 16777216.0)) * 2.0 - 1.0; }
                 double t = l.base;
-                t *= 1.0 + 0.25 * swing * (double) (i & 1) + 0.03 * humanize * l.drift2;
+                const bool pp = topo == tPingPong;                                  // 2.26.0: in Ping Pong, Swing swings the sides (one line did nothing)
+                t *= 1.0 + (pp ? 0.0 : 0.25 * swing * (double) (i & 1)) + 0.03 * humanize * l.drift2;
                 if (topo == tAdrift) t *= 1.0 + 0.07 * l.drift;
                 l.target = std::max (l.shD + 8.0, std::min (4.3 * sr - 8.0, t));
+                l.sideT = pp ? 0.25 * swing * l.target : 0.0;
                 // where it stands: alternate sides, wider for the later lines
                 double pos = nLines == 1 ? 0.0 : ((i % 2 == 0 ? -1.0 : 1.0) * (0.45 + 0.55 * (double) (i / 2) / std::max (1.0, (double) (nLines - 1) * 0.5)));
                 if (nLines == 2) pos = i == 0 ? -1.0 : 1.0;
@@ -523,5 +571,7 @@ namespace prm
         std::array<Res, 6> trRes; sk::Biquad trHp; double trAmt = 0.0, trLen = 2.0, trRoot = 0.0, trSpin = 30.0, trSpinPh = 0.0, trFeed = 0.0; int trScale = 0, trHold = 0, trKickIdx = 6, trKickCnt = 0; bool trActive = false, trDirty = true;
         int hitHold = 0, hits = 0;
         unsigned int cnt = 0;
+        double swK = 0.001, fadeGlideK = 0.0007, filtK = 0.04, normS = 1.0, spreadS = 0.4, wobS = 0.0, gLat = 7200.0, gLen1 = 7200.0, gLen2 = 7200.0;   // 2.26.0: the glides
+        static double glide (double c, double t, double k) { c += (t - c) * k; return std::abs (t - c) < 1.0e-7 * (1.0 + std::abs (t)) ? t : c; }
     };
 }

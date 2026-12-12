@@ -288,7 +288,7 @@ namespace prm
             case pAngle0: case pAngle1: case pAngle2: case pAngle3: return "Where this line sits in the room: 0 is in front, positive to the right, 180 behind. On a stereo track it sets the pan.";
             case pLvl0: case pLvl1: case pLvl2: case pLvl3: return "This line's own level.";
             case pPol0: case pPol1: case pPol2: case pPol3: return "Flips the polarity of this line (a line against another can cancel or thicken a sound).";
-            case pSwing:    return "Delays every second line, for a shuffle in time.";
+            case pSwing:    return "Delays every second line, for a shuffle in time. In Ping Pong it delays the left echoes and brings the right ones forward, so one line swings too.";
             case pHumanize: return "Lets each line's time wander a little at random, so the repeats are not machine-exact.";
             case pDuckAtk:  return "How fast the echoes duck when the sound plays.";
             case pDuckRel:  return "How fast the echoes come back after the sound that ducked them.";

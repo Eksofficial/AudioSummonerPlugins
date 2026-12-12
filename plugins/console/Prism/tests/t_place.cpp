@@ -48,7 +48,7 @@ int main()
         check (std::abs (v.placedAngle[0]) < 0.5f && std::abs (v.lineAngle[0]) < 0.5f, "stereo, one line, default angles: the dot is at 0 (centred)");
         Rig q; q.set (pLines, 2); run (q, 2, 30000); q.d.fillView (v);
         check (v.placedAngle[0] < -5.0f && v.placedAngle[1] > 5.0f, "two lines: left and right");
-        Rig s; s.set (pLines, 1); s.set (pAngle0, -60); s.set (pPath, 1); run (s, 2, 30000); s.d.fillView (v);
+        Rig s; s.set (pLines, 1); s.set (pAngle0, -60); s.set (pAngle1, -21); s.set (pPath, 1); run (s, 2, 30000); s.d.fillView (v);   // 2.26.0: since 2.21.0 a table left at its defaults means the automatic places, so the test moves one more angle
         check (std::abs (v.placedAngle[0] + 60.0f) < 0.5f, "an angle set with a Path on is shown as set");
     }
     { // 6. nobody moved an angle: the default layout mirrors left and right on a stereo track and in a surround room, for 1 to 4 lines
