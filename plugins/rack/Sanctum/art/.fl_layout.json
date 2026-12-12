@@ -1,0 +1,166 @@
+{
+ "scale": 4,
+ "bay": [
+  146,
+  500
+ ],
+ "layout": {
+  "screws": [
+   [
+    60,
+    60
+   ],
+   [
+    524,
+    60
+   ],
+   [
+    60,
+    1940
+   ],
+   [
+    524,
+    1940
+   ]
+  ],
+  "title": [
+   292.0,
+   168
+  ],
+  "sigil": [
+   292.0,
+   282
+  ],
+  "meter": {
+   "x": 292.0,
+   "y": 566,
+   "r": 150
+  },
+  "voice": {
+   "x": 292.0,
+   "y": 916,
+   "r": 28,
+   "arc": 140
+  },
+  "knobs": [
+   {
+    "id": "vow",
+    "label": "VOW",
+    "x": 170,
+    "y": 1094,
+    "R": 62,
+    "seal": true,
+    "collar": 88
+   },
+   {
+    "id": "penance",
+    "label": "PENANCE",
+    "x": 414,
+    "y": 1094,
+    "R": 62,
+    "seal": true,
+    "collar": 88
+   },
+   {
+    "id": "omen",
+    "label": "OMEN",
+    "x": 170,
+    "y": 1306,
+    "R": 48,
+    "seal": false,
+    "collar": 56
+   },
+   {
+    "id": "absolution",
+    "label": "ABSOLUTION",
+    "x": 414,
+    "y": 1306,
+    "R": 48,
+    "seal": false,
+    "collar": 56
+   },
+   {
+    "id": "tithe",
+    "label": "TITHE",
+    "x": 126,
+    "y": 1494,
+    "R": 34,
+    "seal": false,
+    "collar": 40
+   },
+   {
+    "id": "communion",
+    "label": "COMMUNION",
+    "x": 292.0,
+    "y": 1494,
+    "R": 34,
+    "seal": false,
+    "collar": 40
+   },
+   {
+    "id": "veil",
+    "label": "VEIL",
+    "x": 458,
+    "y": 1494,
+    "R": 34,
+    "seal": false,
+    "collar": 40
+   }
+  ],
+  "toggle": {
+   "x": 118,
+   "y": 1684,
+   "s": 62
+  },
+  "button": {
+   "x": 292.0,
+   "y": 1684,
+   "s": 62
+  },
+  "candle": {
+   "x": 466,
+   "y": 1690,
+   "r": 26
+  },
+  "guilt": [
+   {
+    "x": 184.0,
+    "y": 1872.0,
+    "r": 11
+   },
+   {
+    "x": 238.0,
+    "y": 1877.25,
+    "r": 11
+   },
+   {
+    "x": 292.0,
+    "y": 1879.0,
+    "r": 11
+   },
+   {
+    "x": 346.0,
+    "y": 1877.25,
+    "r": 11
+   },
+   {
+    "x": 400.0,
+    "y": 1872.0,
+    "r": 11
+   }
+  ]
+ },
+ "strips": {
+  "knob_vow": 136,
+  "knob_penance": 136,
+  "knob_omen": 108,
+  "knob_absolution": 108,
+  "knob_tithe": 80,
+  "knob_communion": 80,
+  "knob_veil": 80
+ },
+ "lever": 240,
+ "toggle": 120,
+ "button": 80,
+ "needle_pivot": 136
+}

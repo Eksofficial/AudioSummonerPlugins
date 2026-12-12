@@ -1,4 +1,4 @@
-# Sanctum (0.3.0: all eight bays make sound; modular faceplates)
+# Sanctum (0.4.0: 22 cards, any card in any bay; rendered faceplates)
 
 A mixing rack: one plugin holding a chain of up to eight mixing modules (EQ, compressor, de-esser, tape, clipper, reverb, loudness...)
 in a 500-series lunchbox. Paid. Group `rack` (new, its own workflow `build-rack.yml`, `workflow_dispatch` only), licence product 65.
@@ -55,6 +55,24 @@ estimate how long to build all 13 planned ones", and a reference photo of silver
   plate, knob style (new: `modular`, `chicken` pointer, `ledring`, `ivory`), type, screen colour, decoration (`Face::deco`) and wordmark.
   Ferro & Sons (Veil), Halvorsen Broadcast (Litany), Signal Works (Hush), Marlowe Electronics (Binding), Atelier Noir (Brand),
   Bramble & Co. (Undertow, walnut), Lumen Hall (Apse), Kessler Instruments (Measure). No real maker's panel or name is copied. Meters wired: Hush cut, Brand heat, Apse window, Measure LUFS and limiter, latency.
+
+**0.4.0 (2026-12-12, Kristoff: "do all 13 other modules, the swapping and reordering tech and push to main again. Remember to keep it
+analog feeling and to make the modules weird and unique in look and functionality", his philosophy notes, the Flagellant spec, and "Build the
+panels as layered, photoreal skeuomorphism, not a flat illustration"):**
+- **The rack:** `slot1`..`slot8` (saved, not automated) pick the card in each bay; a card sits in one bay (the lowest wins). Click a card's
+  name (or right-click it, or click an Empty card) for the menu: any card, Empty, Move left or right, In. A card already in another bay
+  trades places. Drag a card onto another bay to swap. Swaps fade over 10 ms. Bay VII is always the Side Chapel (tap after bay III).
+- **Cards (22 with Empty):** the first eight, plus Vigil, Seal, Strike, Choir, Echoes, Gilding, Shackle, Covenant, Scroll, Shear, Wings,
+  Absolve, Pilgrim and Flagellant (`Source/SanctumModules2.h`). Shared analog parts in `SanctumDsp.h`: a birth certificate of tolerances
+  per rack (Moon seed, Age), 1/f drift with L/R mismatch, transformer hysteresis, supply sag shared across bays, wear through a session.
+  Every card stays inside the distortion budget (default chain -57.6 dB at -18 dBFS, -46.3 dB at -6 dBFS, 1 kHz).
+- **Art pipeline:** faceplates are rendered offline, never drawn as vectors in code. `art/rack.py` (numpy + Pillow; `sart.py` materials
+  and the light, `sigils.py`, `parts.py`) renders `Assets/plate_<card>.jpg`, the shared knob, toggle, button, lamp and needle sprites,
+  and writes `Source/SanctumArt.h` (where every control sits and which frames it uses; generated, do not hand-edit). Flagellant comes from
+  `art/flagellant.py`: render it into a folder, then `python3 -I rack.py <that folder>` copies its layers in as `fl_*`. One light from the
+  top-left, warm and dim; every control has a base gradient, inner highlight, contact shadow and occlusion; grain and soot on every plate.
+  The editor only picks knob frames, turns needles, lights lamps and animates Flagellant's candle, needle, soot and eye.
+- Tested offline (317 checks, synthetic). Drawn on Linux in three sets of cards; not yet heard in a host.
 
 ## Why it exists
 | | Conflagration | The consoles (Reckoner, Warden, Vault...) | Sanctum |

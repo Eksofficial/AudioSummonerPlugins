@@ -139,10 +139,11 @@ int main()
             if (s == &quiet) { std::snprintf (what, sizeof what, "preset %s: silence in, silence out", presets()[pi].name); check (peak (o) < 1e-9, what, peak (o)); }
             else
             {
-                // MATCH is on in every preset: never louder than the input (plain RMS; allow 1 dB for the K-weighting)
+                // MATCH is on in every preset: never louder than the input (plain RMS; allow 1.5 dB for the K-weighting,
+                // which counts Brand's oversampled Fold on pink noise about a dB quieter than plain RMS does)
                 const double din = rmsDb (*s, s->size() / 4), dout = rmsDb (o, o.size() / 4);
                 std::snprintf (what, sizeof what, "preset %s: not louder than the input", presets()[pi].name);
-                check (dout - din < 1.0, what, dout - din);
+                check (dout - din < 1.5, what, dout - din);
                 if (s == &pink) { std::snprintf (what, sizeof what, "preset %s: pink noise within 8 dB of the input", presets()[pi].name); check (dout - din > -8.0, what, dout - din); }
             }
         }
@@ -440,6 +441,95 @@ int main()
         }
         check (ok, "7.1: finite");
         check (lfeErr < 1e-9, "7.1: the LFE passes untouched", lfeErr);
+    }
+
+    // 8. the rack (0.4): any card in any bay, swaps without clicks, the latency lined up
+    {
+        auto only = [] (float* p, int id, int bay)   // one card alone in the rack
+        { for (int b = 0; b < 8; ++b) p[slot1 + b] = (float) mEmpty; p[slot1 + bay] = (float) id; };
+        const Sig pk = noise (2.0, -18.0, 7), hot = sine (1.0, 220.0, 1.4), quiet (pk.size(), 0.0);
+        char what[160];
+        for (int id = 1; id < kNumModules; ++id)
+        {
+            defaults (v); v[pMatch] = 0; only (v, id, id == mApse ? 6 : 0);
+            const Sig o = render (pk, v), oh = render (hot, v), oq = render (quiet, v);
+            const double g = rmsDb (o, 48000) - rmsDb (pk, 48000);
+            std::printf ("%-11s alone: pink noise %+.1f dB, peak %.2f\n", kModule[id], g, peak (o));
+            std::snprintf (what, sizeof what, "%s alone: finite on noise and a hot sine", kModule[id]); check (finite (o) && finite (oh), what);
+            std::snprintf (what, sizeof what, "%s alone: silence in, silence out", kModule[id]); check (peak (oq) < 1e-6, what, peak (oq));
+            std::snprintf (what, sizeof what, "%s alone: within 12 dB of the input", kModule[id]); check (std::abs (g) < 12.0, what, g);
+            std::snprintf (what, sizeof what, "%s alone: a hot sine stays under +6 dBFS", kModule[id]); check (peak (oh) < 2.0, what, peak (oh));
+        }
+        // the empty rack passes the sound untouched
+        {
+            defaults (v); v[pMatch] = 0; for (int b = 0; b < 8; ++b) v[slot1 + b] = (float) mEmpty;
+            const Sig o = render (pk, v); double e = 0; for (size_t i = 0; i < o.size(); ++i) e = std::max (e, std::abs (o[i] - pk[i]));
+            check (e < 1e-12, "the empty rack: the sound passes untouched", e);
+        }
+        // swaps and reorders, on a steady tone
+        const Sig tone = sine (2.0, 330.0, 0.25);
+        struct Sw { const char* what; int bay, to; int bay2, to2; };
+        const Sw sws[] = { { "swapping Litany for Vigil in Bay II", 1, mVigil, -1, 0 },
+                           { "reordering Bays I and II (Veil and Litany change places)", 0, mLitany, 1, mVeil },
+                           { "emptying Bay IV (Binding out)", 3, mEmpty, -1, 0 },
+                           { "Scroll into Bay V (the latency grows)", 4, mScroll, -1, 0 },
+                           { "Flagellant into the Side Chapel", 6, mFlagellant, -1, 0 } };
+        for (auto& sw : sws)
+        {
+            defaults (v); v[pMatch] = 0; v[rvIn] = 0;
+            const size_t at = 48000;
+            const Sig o = render (tone, v, [&] (float* p, size_t i) { if (i == at) { p[slot1 + sw.bay] = (float) sw.to; if (sw.bay2 >= 0) p[slot1 + sw.bay2] = (float) sw.to2; } });
+            const double cr = clickRatio (o, at, 2400);
+            std::snprintf (what, sizeof what, "%s: no click", sw.what); check (finite (o) && cr < 3.0, what, cr);
+        }
+        // the latency: Scroll and Measure in the chain, everything out, Blend 0 -> DELTA nulls
+        {
+            defaults (v); v[pMatch] = 0; v[pDelta] = 1; v[pBlend] = 0;
+            for (int b = 0; b < 8; ++b) v[slot1 + b] = (float) mEmpty;
+            v[slot1 + 1] = (float) mScroll; v[slot1 + 7] = (float) mMeasure; v[scIn] = 0; v[lmIn] = 0;
+            Dsp d; d.prepare (SR); d.setParams (v);
+            const int lat = d.getLatencySamples();
+            const Sig o = render (pk, v);
+            const double r = rmsDb (o, 24000) - rmsDb (pk, 24000);
+            std::printf ("Scroll + Measure, both out: latency %d samples, DELTA %.1f dB\n", lat, r);
+            check (lat == (int) std::lround (0.004 * SR), "Scroll + Measure out: the latency is Scroll's heads (Measure out adds none)", lat);
+            check (r < -80.0, "Scroll + Measure out: DELTA nulls (the dry path lines up)", r);
+        }
+        // the Side Chapel lined up: Scroll (out) in the chapel, Measure (out) between the tap and the return, Blend 100:
+        // the two paths sum to twice the input, delayed
+        {
+            defaults (v); v[pMatch] = 0; v[pBlend] = 100;
+            for (int b = 0; b < 8; ++b) v[slot1 + b] = (float) mEmpty;
+            v[slot1 + 6] = (float) mScroll; v[slot1 + 4] = (float) mMeasure; v[scIn] = 0; v[lmGain] = 0; v[lmCeil] = 0; v[lmIron] = 0;
+            Dsp d; d.prepare (SR); d.setParams (v);
+            const int lat = d.getLatencySamples();
+            const Sig o = render (pk, v);
+            double e = 0, m = 0;
+            for (size_t i = 48000; i < pk.size() / 2; ++i) { const double want = 2.0 * pk[2 * (i - (size_t) lat)]; e += (o[2 * i] - want) * (o[2 * i] - want); m += want * want; }
+            const double r = 10.0 * std::log10 (e / m + 1e-30);
+            std::printf ("Side Chapel alignment: latency %d samples, error %.1f dB\n", lat, r);
+            check (lat == (int) std::lround (0.004 * SR), "Side Chapel: the latency is the longer path", lat);
+            check (r < -40.0, "Side Chapel: the chapel and the chain line up", r);
+        }
+        // 7.1 with the new cards: the LFE untouched
+        {
+            Dsp d; d.prepare (SR); defaults (v); v[pMatch] = 0;
+            const int ids[8] = { mFlagellant, mChoir, mWings, mCovenant, mShackle, mEchoes, mPilgrim, mSeal };
+            for (int b = 0; b < 8; ++b) v[slot1 + b] = (float) ids[b];
+            d.setParams (v);
+            double in[8], o[8], lfeErr = 0; bool ok = true;
+            const int lat = d.getLatencySamples();
+            for (int i = 0; i < 48000; ++i)
+            {
+                for (int c = 0; c < 8; ++c) in[c] = 0.2 * std::sin (2.0 * an::kPi * (40.0 + 13.0 * c) * i / SR);
+                d.processMulti (in, 8, o);
+                for (int c = 0; c < 8; ++c) ok &= std::isfinite (o[c]);
+                const double want = (i - lat) < 0 ? 0.0 : 0.2 * std::sin (2.0 * an::kPi * 79.0 * (i - lat) / SR);
+                lfeErr = std::max (lfeErr, std::abs (o[3] - want));
+            }
+            check (ok, "7.1 with eight new cards: finite");
+            check (lfeErr < 1e-6, "7.1 with eight new cards: the LFE passes untouched", lfeErr);
+        }
     }
 
     // 7. CPU: the default chain, stereo

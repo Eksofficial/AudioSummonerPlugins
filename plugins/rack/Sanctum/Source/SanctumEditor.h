@@ -6,9 +6,12 @@
 // grain, bevels and shadows, knobs with a body, lit keys, meters behind glass. Textures are made once and kept.
 // 0.3: modular faceplates (Kristoff's reference photo): brushed silver, corner screws, a black panel behind the main knobs,
 // black knobs with a white line, LED ladders. Sanctum's own names and layout; no other maker's panel design.
+// 0.4: the rack. Each bay shows the card its slot holds, on a faceplate rendered offline (art/, Kristoff's brief: layered,
+// photoreal, one light from the top-left); code only places, turns, lights and animates those images (SanctumArt.h).
 
 #include "SanctumProcessor.h"
 #include "SkUI.h"
+#include "SanctumArt.h"
 #include <functional>
 #include <memory>
 #include <vector>
@@ -31,45 +34,15 @@ namespace snc::ui
 
     // A faceplate's material: the grain made once into an image (SanctumEditor.cpp, "Materials")
     enum class Mat { brushedV, brushedH, hammer, paint, gloss, crinkle, wood };
-    // A knob's body: machined aluminium, a ribbed skirt with a coloured cap, bakelite, oxblood bakelite, copper
-    // (0.3) modular: a black knob with a white line, as on a modular faceplate
-    // (makers mock-up) chicken: a pointer knob; ledring: a small machined knob in a ring of LEDs; ivory: cream bakelite
-    enum class KnobStyle { machined, capped, bakelite, oxblood, copper, modular, chicken, ledring, ivory };
-
     //==========================================================================
     // The look: knobs, bars and menus
     class Look : public juce::LookAndFeel_V4
     {
     public:
         Look();
-        void drawRotarySlider (juce::Graphics&, int x, int y, int w, int h, float pos, float start, float end, juce::Slider&) override;
         void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float minPos, float maxPos,
                                juce::Slider::SliderStyle, juce::Slider&) override;
         juce::Font getPopupMenuFont() override { return serif (12.5f); }
-    };
-
-    //==========================================================================
-    // A dial with its label above the value (IM Fell SC label, Spectral value)
-    class Knob : public juce::Component
-    {
-    public:
-        Knob (SanctumProcessor& p, int param, const juce::String& label, int dial, juce::Colour cap, bool light, KnobStyle style = KnobStyle::capped);
-        void resized() override;
-        void paint (juce::Graphics&) override;
-        static juce::String format (const sk::ParamInfo& info, float v);
-        int preferredHeight() const { return dial + 26; }
-        bool bipolar = false;   // the arc runs from the middle (Undertow's Weight)
-        juce::Colour ink {}, inkVal {};   // label and value colours (transparent: from light)
-        bool sansText = false;
-        void prop (const juce::Identifier& id, const juce::var& v) { slider.getProperties().set (id, v); }
-
-    private:
-        SanctumProcessor& proc;
-        int param, dial;
-        juce::String label;
-        bool light;
-        juce::Slider slider;
-        std::unique_ptr<juce::SliderParameterAttachment> att;
     };
 
     //==========================================================================
@@ -97,22 +70,6 @@ namespace snc::ui
     };
 
     //==========================================================================
-    // "< VCA >": step a choice parameter with the arrows, or pick from a menu in the middle
-    class Picker : public juce::Component
-    {
-    public:
-        Picker (SanctumProcessor& p, int param, bool light);
-        void paint (juce::Graphics&) override;
-        void mouseUp (const juce::MouseEvent&) override;
-        void refresh();
-    private:
-        SanctumProcessor& proc;
-        int param;
-        bool light;
-        int last = -1;
-    };
-
-    //==========================================================================
     // A thin horizontal fader (Input, Output, Chapel Blend)
     class Bar : public juce::Component
     {
@@ -128,58 +85,91 @@ namespace snc::ui
         std::unique_ptr<juce::SliderParameterAttachment> att;
     };
 
-    //==========================================================================
-    // One bay of the lunchbox. Its controls are children; displays are drawn by `extra` (local coordinates).
-    // inset: a black panel let into the plate (bay coordinates); controls inside it are drawn dark-style
-    struct Face { juce::Colour top, bottom; bool light; Mat mat = Mat::paint; KnobStyle knob = KnobStyle::capped; unsigned seed = 1;
-                  juce::Rectangle<int> inset {}; juce::Colour accent = juce::Colour (0xffd9622e);
-                  // a maker of its own (makers mock-up): text colours, type, a wordmark, a decoration, knob caps
-                  juce::Colour ink = juce::Colour (0xff2c2b2a), inkVal = juce::Colour (0xff141413); bool sans = false;
-                  juce::String maker; int deco = 0; bool insetDark = true; juce::Colour cap {}; };
+    juce::String formatValue (const sk::ParamInfo& info, float v);
+    const juce::Image& asset (const char* name);   // an image from Assets/ (2x), decoded once
 
-    class Bay : public juce::Component
+    class Window;
+    class Card;
+
+    //==========================================================================
+    // One control on a card's faceplate: a rendered knob, selector, toggle or button (a filmstrip from Assets/).
+    // Code only picks the frame: drag up and down to turn, double-click for the default, a selector also steps on a click.
+    class Part : public juce::Component, public juce::SettableTooltipClient
     {
     public:
-        Bay (SanctumProcessor& p, juce::String name, juce::String function, juce::String numeral, Face face, int inParam);
+        Part (Card& card, SanctumProcessor& p, const art::Ctl& c, int param);
         void paint (juce::Graphics&) override;
-        void resized() override;
-        template <class C> C& add (std::unique_ptr<C> child, juce::Rectangle<int> r)
-        {
-            auto& ref = *child;
-            addAndMakeVisible (ref);
-            ref.setBounds (r);
-            kids.push_back (std::move (child));
-            return ref;
-        }
-        Knob& knob (int param, const juce::String& label, int dial, int cx, int y, int cellW, juce::Colour cap);
-        Knob& knob (int param, const juce::String& label, int dial, int cx, int y, int cellW, juce::Colour cap, KnobStyle style);
-        Key& toggle (int param, const juce::String& text, juce::Rectangle<int> r);
-        Key& option (int param, int index, const juce::String& text, juce::Rectangle<int> r);
-        void engraved (const juce::String& text, int y) { labels.push_back ({ text, y }); }
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseDoubleClick (const juce::MouseEvent&) override;
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+        void mouseEnter (const juce::MouseEvent&) override;
+        void mouseExit (const juce::MouseEvent&) override;
+        bool hitTest (int x, int y) override;
         void refresh();
-        std::function<void (juce::Graphics&)> extra;
-        juce::String tag;   // a small gold tag at the top right ("chapel")
-        bool light() const { return face.light; }
-        bool onInset (juce::Rectangle<int> r) const { return ! face.inset.isEmpty() && face.inset.contains (r.getCentre()); }
-        static constexpr int kW = 146, kH = 500;
-
+        juce::String valueText() const;
+        const art::Ctl& ctl;
+        const int param;
+        bool dragging = false;
     private:
+        int frameNow() const;
+        void set (float plain);
+        void gesture (bool begin);
+        Card& card;
         SanctumProcessor& proc;
-        juce::String name, function, numeral;
-        Face face;
-        int inParam;
-        Key inKey;
-        std::vector<std::unique_ptr<juce::Component>> kids;
-        std::vector<std::pair<juce::String, int>> labels;
-        bool lastIn = true;
-        bool isIn() const;
-        void paintDeco (juce::Graphics&);   // the maker's own decoration (makers mock-up)
-        juce::Image plate;    // the faceplate's grain, at the scale it was last drawn
-        float plateScale = 0.0f;
+        juce::RangedAudioParameter* rp = nullptr;
+        juce::Image strip, lit;
+        int frames = 1, fw = 1, lastFrame = -1;
+        float startNorm = 0.0f, startY = 0.0f;
+        bool moved = false;
     };
 
     //==========================================================================
-    class Window : public juce::Component, private juce::Timer
+    // One bay of the rack. It shows whichever card the bay's slot holds, on that card's rendered faceplate; the meters
+    // (needles, lamps, ladders) are drawn over the plate from the view. Click the card's name for the menu (any card, Empty,
+    // move left or right, In); drag the plate onto another bay to swap the two.
+    class Card : public juce::Component, public juce::DragAndDropTarget, public juce::SettableTooltipClient
+    {
+    public:
+        Card (SanctumProcessor& p, Window& w, int bay);
+        void paint (juce::Graphics&) override;
+        void paintOverChildren (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        bool isInterestedInDragSource (const SourceDetails&) override;
+        void itemDragEnter (const SourceDetails&) override { hover = true; repaint(); }
+        void itemDragExit (const SourceDetails&) override { hover = false; repaint(); }
+        void itemDropped (const SourceDetails&) override;
+        void tick (const snc::Dsp::View& v, int module);   // 30 times a second: the card it holds now, the meters and the parts
+        void showValue (Part* p) { if (shown != p) { shown = p; repaint(); } }
+        int module() const { return id; }
+        static constexpr int kW = 146, kH = 500;
+        const int bay;
+
+    private:
+        void build (int module);
+        void menu();
+        bool isIn() const;
+        float reading (const art::Ctl& c, int i, const snc::Dsp::View& v) const;
+        juce::Rectangle<int> meterArea (const art::Ctl& c) const;
+        void drawMeter (juce::Graphics&, const art::Ctl& c, size_t i);
+        SanctumProcessor& proc;
+        Window& win;
+        int id = -1, inParam = -1;
+        const art::Panel* panel = nullptr;
+        juce::Image plate;
+        std::vector<std::unique_ptr<Part>> parts;
+        std::vector<std::vector<float>> meter;   // smoothed meter values per control (a grid has one per lamp)
+        float t = 0.0f;                          // seconds, for the candle and the trembles
+        bool hover = false, lastIn = true, dragStarted = false;
+        Part* shown = nullptr;
+        juce::Rectangle<int> nameArea { 18, 14, 110, 34 };
+    };
+
+    //==========================================================================
+    class Window : public juce::Component, public juce::DragAndDropContainer, private juce::Timer
     {
     public:
         explicit Window (SanctumProcessor& p);
@@ -191,7 +181,10 @@ namespace snc::ui
     private:
         void timerCallback() override;
         void buildHeader();
-        void buildBays();
+        void swapBays (int a, int b);   // trade the two bays' cards (slot params): the chain plays in the new order
+        void putCard (int bay, int module);   // a card into a bay; where it was, the bay's old card goes
+        juce::String chainLine() const;
+        friend class Card;
         void presetMenu();
         juce::String presetLine() const;
 
@@ -199,14 +192,10 @@ namespace snc::ui
         Look look;
         juce::TooltipWindow tips { this, 600 };
         snc::Dsp::View view {};
-        float level = 0.0f, levelDb = -120.0f, grDb = 0.0f;   // smoothed for the needle, ladders and screens
-        float hushDb = 0.0f, heat = 0.0f, ring = 0.0f, limDb = 0.0f;
-        std::array<float, 40> history {};                      // Measure's screen: the last seconds of level
-        float histAcc = 0.0f;
         std::vector<std::unique_ptr<juce::Component>> header;
-        std::vector<std::unique_ptr<Bay>> bays;
+        std::vector<std::unique_ptr<Card>> bays;
         std::vector<Key*> keys;
-        std::vector<Picker*> pickers;
+        int lastSlots[8] {};
         std::unique_ptr<Bar> blend;
         juce::Rectangle<int> presetArea { 330, 22, 400, 40 };
         int lastPreset = -2; bool lastEdited = false;
