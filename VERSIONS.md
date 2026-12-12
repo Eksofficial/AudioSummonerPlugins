@@ -26,10 +26,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.4.0 | Castbound | 1.17.1 |
+| Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.6.1 |
-| Beastiary | 1.25.0 | Lich | 3.2.1 |
+| Beastiary | 1.25.0 | Lich | 3.2.2 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -40,13 +40,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Bramble | 1.7.1 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.11.1 |
-| Legion | 3.8.0 | Corruption | 1.14.0 |
+| Legion | 3.8.0 | Corruption | 1.14.1 |
 | Inferno | 1.6.0 | Congregation | 1.13.1 |
-| Liturgy | 1.17.1 | Ono | 1.11.1 |
-| Harbinger | 1.21.1 | Grindstone | 1.14.1 |
-| | | Tongues | 1.12.1 |
-| | | Ouroboros | 1.15.1 |
-| | | Farcall | 3.0.1 |
+| Liturgy | 1.17.1 | Ono | 1.11.2 |
+| Harbinger | 1.21.2 | Grindstone | 1.14.2 |
+| | | Tongues | 1.12.2 |
+| | | Ouroboros | 1.15.2 |
+| | | Farcall | 3.0.2 |
 | | | Penrose | 1.11.1 |
 | | | Changeling | 1.15.13 |
 | | | Wayfarer | 1.9.4 |
@@ -60,23 +60,23 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Exorcist | 2.0.1 |
 | | | Herald | 1.5.13 |
 | | | Coven | 1.8.13 |
-| | | Masquerade | 2.0.1 |
+| | | Masquerade | 2.0.2 |
 | | | Aether | 1.14.0 |
 | | | Reaver | 2.0.2 |
-| | | Revenant | 2.0.2 |
+| | | Revenant | 2.0.3 |
 | | | Slumber | 0.15.2 |
 | | | Canopy | 1.13.1 |
 | | | Leyline | 1.6.1 |
 | | | Hallmark | 1.5.2 |
 | | | BellOfSilence | 1.6.2 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.22.0 |
+| | | Temper | 2.22.1 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
 | | | Dwindling | 1.7.12 |
-| | | Shellshock | 2.0.2 |
+| | | Shellshock | 2.0.3 |
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.7.13 |
 | | |  |  |
@@ -84,12 +84,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Cataclysm | 2.2.1 |
 | | | Orbit | 1.1.14 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.1.2 |
-| | | Horizon | 1.1.2 |
-| | | Reach | 1.2.2 |
+| | | Starchaser | 1.1.3 |
+| | | Horizon | 1.1.3 |
+| | | Reach | 1.2.3 |
 | | | Delve | 1.1.3 |
 | | | Prism | 2.23.2 |
-| | | Vane | 1.19.1 |
+| | | Vane | 1.19.2 |
 | | | Chantry | 1.22.1 |
 | | | Reckoner | 1.21.1 |
 | | | Nimbus | 1.16.1 |
@@ -114,6 +114,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Kit capture fix: Masquerade 2.0.2, Revenant 2.0.3, Castbound 1.17.2, Lich 3.2.2, Harbinger 1.21.2, Corruption 1.14.1, Farcall 3.0.2, Grindstone 1.14.2, Ono 1.11.2, Ouroboros 1.15.2, Tongues 1.12.2, Horizon 1.1.3, Reach 1.2.3, Shellshock 2.0.3, Starchaser 1.1.3, Vane 1.19.2 and Temper 2.22.1 (2026-12-12): ARM INPUT keeps recording through a host save
+- **ARM INPUT keeps recording through a host save** (kit, `SkCapture.h`): a take used to stop whenever one audio block ran without the memory lock (a save or autosave reads the memory), after it had already written over the start of the old sound, so the slot kept the old length over new audio. Up to a quarter of a second of input is now held through such blocks and written once the lock is back, so the take ends exactly as it would have without the save. Only a lock missing for longer (Lock Randomness switched on mid-take) still stops the take, as before. Takes without a save are bit-identical (checked offline).
 
 ### Beastiary 1.25.0 and Aether 1.14.0 (2026-12-12): two textures and three extras for the card effects (off by default)
 - **In the card-effects settings** (Beastiary: the gear pop-up; Aether: the settings drawer), two rows under FULL / CALM / OFF, dimmed while it is off. **TEXTURE**: STONE (as before), BONE (ossuary bone: ivory with pores, carved ridges and brown cracks) or OBSIDIAN (dark glass with facets and thin ember veins that glow with the input level). **EXTRAS**, each a toggle, all off: EMBERS (embers and ash rise from the bottom, more when the sound is loud), CIRCLE (a chalk circle with runes is drawn round a dial you turn by hand, and round each dial a preset moves; automation draws none), CRACKS (when the output reaches -1 dBFS, Beastiary's ceiling, cracks run in from an edge, glow, and heal over about 8 s; at most three at once). All of it is drawn under the controls. Calm is fainter and has fewer embers. The choices are kept with the switch in `AudioSummoner/card-effects.txt` and shared by both plugins; a texture is built about a second after it is first picked.
