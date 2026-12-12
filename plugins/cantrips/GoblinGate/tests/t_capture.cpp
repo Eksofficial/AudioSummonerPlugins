@@ -44,6 +44,27 @@ int main (int argc, char** argv)
             for (int k = 0; k < 4; ++k) { char nm[64]; std::snprintf (nm, sizeof nm, "floor %5.0f dB, %s", fdb, kinds[k]); scenario (nm, fdb, k); }
         scenario ("silence, hit, 96 kHz", -999.0, 0, 96000.0);
     }
+    if (want ("late"))
+    {   // 1.12.0: armed over a noise floor with nothing above it for 6 s, then a hit: the hit is kept (the floor alone no longer ends the take)
+        for (double fdb : { -50.0, -40.0 })
+        {
+            const double sr = 48000.0;
+            auto d = std::make_unique<Dsp>(); d->prepare (sr); auto v = defaults(); d->setParams (v.data());
+            d->command (cmdArm);
+            sk::Rng r; r.seed (5); const double fl = std::pow (10.0, fdb / 20.0); double out[8];
+            for (long i = 0; i < (long) (12 * sr); ++i)
+            {
+                const double t = i / sr - 6.0;
+                double x = fl * r.bip() * 1.7;
+                if (t >= 0 && t < 0.4) x += 0.5 * std::sin (6.2831853 * 300 * t) * std::exp (-t * 8.0);
+                d->process (x, x, out);
+            }
+            const int n = (int) d->mMeta[0];
+            float pk = 0; for (int i = 0; i < n; ++i) pk = std::max (pk, std::abs (d->mAudio[(size_t) i]));
+            std::printf ("floor %3.0f dB, 6 s of floor then a hit: captures %d recording %d kept %.3f s peak %.2f %s\n", fdb, d->captures, (int) d->recording,
+                         n / sr, pk, d->captures == 1 && pk > 0.4 && n / sr < 1.0 ? "ok" : "FAIL");
+        }
+    }
     if (want ("lock2"))
     {   // a 1 s tone with one block without the lock 0.5 s in, against the same with none
         for (int miss : { 0, 1 })

@@ -521,7 +521,7 @@ namespace ggt
             write (l, r);
             const double e = recEnv.process (pk);
             const bool still = e < std::max (recPeak * 0.003, 1.0e-4) || ms < 4.0 * floorMs;   // quiet, or back down to the floor
-            if (recLen > (int) (0.1 * sr) && still) ++quiet; else quiet = 0;
+            if (recLen > (int) (0.1 * sr) && still && ! onFloor) ++quiet; else quiet = 0;   // 1.12.0: a take of nothing but the floor keeps waiting (it ended as 50 ms of noise and disarmed)
             if (finishReq || recLen >= cap - 1 || quiet > (int) (silenceS * sr)) finish();
         }
 

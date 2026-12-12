@@ -36,7 +36,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Hearth | 1.5.1 | Mimic | 1.14.1 |
 | Weathercaller | 1.4.1 | Bonecrawl | 1.14.1 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.11.0 |
+|  |  | GoblinGate | 1.11.1 |
 |  |  | Bramble | 1.7.1 |
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.12.0 |
@@ -117,6 +117,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### GoblinGate 1.11.1 (2026-12-12): ARM INPUT waits past the noise
+- ARM INPUT over a noisy track keeps waiting until a sound stands above the noise. Before, if nothing came within about 2 seconds, it kept 50 ms of the noise and disarmed, so the sound you then played was missed (-50 and -40 dB floors, synthetic: a hit 6 s after arming was lost; now it is kept whole, 0.48 to 0.50 s, peak 0.5).
+- A sound quieter than the noise (a -48 dBFS blip under a -40 dB floor) no longer counts as a take.
+- tests/t_capture.cpp: new "late" check. Every other capture case keeps exactly what it kept before.
 ### Sanctum 0.5.0 (2026-12-12): nine cards rebuilt in Blender, each around its own centrepiece
 - **Veil, Litany, Hush, Binding, Brand, Undertow, Apse, Seal and Scroll** are now real 3D objects rendered in Blender (Cycles, AgX, denoised): modelled and bevelled faceplates, knobs, skirts, meters, glass, screws and lenses; engraving and sigils displaced into the plate; aged iron, bone and brass with varying roughness, fingerprints, scratches, edge wear, soot and tarnish; the top-left key light plus a dim HDRI. Each card is built around one hero: Veil a velvet shroud parted behind a slit window, Litany four bone tablets under an all-seeing eye, Hush a pierced brass grille with a lamp behind it, Binding a trembling needle crowned by ten Guilt lamps, Brand one great drive knob under a riveted iron hood, Undertow a bolted porthole over black-green water, Apse a decay dial under seven vigil candles, Seal a heavy iron bar meter in chains, Scroll two turning reels in a brass reliquary. Same family trait on all: screws, double engraved border, gilded title, the diamond-and-rule trim, maker's line.
 - Knobs are 64-frame, 270 degree filmstrips rendered as real frames with the light fixed; meters, steps, toggles and buttons are rendered frames too; lamps and glows are rendered lit-minus-unlit passes. The editor only picks frames and lights glows (`Source/SanctumArt.h`, generated from each card's `sanctum.json`); it now draws non-square meter filmstrips and lamp boards that read one band each.
