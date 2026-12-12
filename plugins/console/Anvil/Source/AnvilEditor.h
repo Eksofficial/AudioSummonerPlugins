@@ -4,14 +4,17 @@
 #include "SkConsole.h"
 #include "SkGameKit.h"
 
-// Anvil's window: a scope of what every band is doing (the gain each band has now as a line, the hit it is in as a glow), four bands (Solo, Mute, a saturator key
+// Anvil's window (1.12.0: the path pad, Prism's layout). MAIN: the glass (the three crossovers | Auto Place, Speed, Ceiling; the gain of every band over time
+// in the middle), four band cards (Solo, Mute, the saturator, Attack, Sustain, Level, Depth, Drive, a meter), Mix and Output at the foot. EXTRAS: the glass
+// (where the saturator sits, Hit Sat, Sat Blend | Stereo, Oversample, Delta Listen; the four curves and the bands), THE FOLLOWERS and SURROUND cards.
+// GAME: the band, the Intensity map on the glass (Weapon, Busy Mix), THE HITS and EVERY SPEAKER. Before 1.12.0: a scope of what every band is doing (the gain each band has now as a line, the hit it is in as a glow), four bands (Solo, Mute, a saturator key
 // that opens a picker with a picture of each curve, Attack, Sustain, Level, Depth, the Drive as a fader) with a small meter each, and the crossovers. Page 2: the followers; where the
 // saturator sits and Hit Sat; the surround amounts and Delta Listen.
 class AnvilConsole : public sk::con::Console
 {
 public:
-    static constexpr int kW = 900, kH = 672;
-    static constexpr float kCellH = 40.0f;
+    static constexpr int kW = 900, kH = 624;
+    static constexpr float kCellH = 34.0f;
     explicit AnvilConsole (AnvilProcessor& p);
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
@@ -21,6 +24,7 @@ private:
     void drawMini (juce::Graphics& g, juce::Rectangle<float> r, int band);
     void drawMap (juce::Graphics& g, juce::Rectangle<float> r);
     void drawRate (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawCurves (juce::Graphics& g, juce::Rectangle<float> r);
     float cellValue (int t, int b) const;
     sk::con::Key* cycleKey (int param, juce::Rectangle<int> b);
     static juce::Colour bandColour (int i);
@@ -34,7 +38,7 @@ private:
     float histG[4][kHist] {}, histH[4][kHist] {};
     int histPos = 0;
     std::vector<std::pair<sk::con::Key*, int>> cycles;
-    sk::con::Key* autoKey = nullptr;          // AUTO PLACE
+    juce::String autoText;                    // what the AUTO PLACE cell says after a press
     bool listening = false; int autoShow = 0;
     // page 3
     static constexpr int kH3 = 360;

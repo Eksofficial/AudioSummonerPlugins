@@ -464,7 +464,7 @@ namespace sk::con
     class Fader : public juce::Component, public juce::SettableTooltipClient
     {
     public:
-        bool rnd = true;
+        bool rnd = true, foot = false;               // foot: on the strip of every page (footFaders)
         Fader (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), label (std::move (lbl))
         {
             prm = proc.state->getParameter (proc.info (idx).id);
@@ -486,7 +486,7 @@ namespace sk::con
             const juce::Rectangle<float> th (tr.getX() + tr.getWidth() * n - 5.0f, b.getCentreY() - 9.0f, 10.0f, 18.0f);
             g.setColour (dark ? sk::slate::ink : kCreamHi); g.fillRoundedRectangle (th, 3.0f);
             g.setColour (juce::Colours::black.withAlpha (0.45f)); g.drawRoundedRectangle (th, 3.0f, 1.0f);
-            const juce::Rectangle<float> pill (b.getRight() - 70.0f, b.getCentreY() - 9.0f, 68.0f, 18.0f);
+            const juce::Rectangle<float> pill (b.getRight() - pillW, b.getCentreY() - 9.0f, pillW - 2.0f, 18.0f);
             g.setColour (kScreen); g.fillRoundedRectangle (pill, 3.0f);
             g.setColour (kText); g.setFont (mono (9.5f));
             g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), pill, juce::Justification::centred, true);
@@ -510,9 +510,9 @@ namespace sk::con
             if (prm == nullptr) return;
             prm->beginChangeGesture(); prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, prm->getValue() + (w.deltaY > 0 ? 0.02f : -0.02f))); prm->endChangeGesture();
         }
-        float labelW = 44.0f;
+        float labelW = 44.0f, pillW = 70.0f;
     private:
-        juce::Rectangle<float> track() const { return { labelW, getHeight() * 0.5f - 2.0f, (float) getWidth() - labelW - 80.0f, 4.0f }; }
+        juce::Rectangle<float> track() const { return { labelW, getHeight() * 0.5f - 2.0f, (float) getWidth() - labelW - pillW - 10.0f, 4.0f }; }
         void setFromX (float x) { if (prm != nullptr) { const auto tr = track(); prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (x - tr.getX()) / tr.getWidth())); } }
         sk::SkProcessorBase& proc; int index; juce::String label;
         juce::RangedAudioParameter* prm = nullptr; float last = -1.0e9f; bool dragging = false;
@@ -749,8 +749,14 @@ namespace sk::con
         {
             panels.push_back ({ { 20.0f, (float) y, 860.0f, 40.0f }, true, -1 });
             const int w = keyGap > 0 ? 380 - (keyGap + 24) / 2 : 380;
-            if (mixParam >= 0) { auto f = std::make_unique<Fader> (proc, mixParam, "MIX"); f->setBounds (32, y + 4, w, 32); addAndMakeVisible (*f); faders.push_back (std::move (f)); }
-            if (outParam >= 0) { auto f = std::make_unique<Fader> (proc, outParam, "OUTPUT"); f->rnd = false; f->labelW = 56.0f; f->setBounds (868 - w, y + 4, w, 32); addAndMakeVisible (*f); faders.push_back (std::move (f)); }
+            if (mixParam >= 0) { auto f = std::make_unique<Fader> (proc, mixParam, "MIX"); f->foot = true; f->setBounds (32, y + 4, w, 32); addAndMakeVisible (*f); faders.push_back (std::move (f)); }
+            if (outParam >= 0) { auto f = std::make_unique<Fader> (proc, outParam, "OUTPUT"); f->foot = true; f->rnd = false; f->labelW = 56.0f; f->setBounds (868 - w, y + 4, w, 32); addAndMakeVisible (*f); faders.push_back (std::move (f)); }
+        }
+        // a long fader of the path pad's kind on the current page (in a card)
+        Fader* fader (int param, const juce::String& lbl, juce::Rectangle<int> b, float labelW = 44.0f)
+        {
+            auto f = std::make_unique<Fader> (proc, param, lbl); f->labelW = labelW; f->setBounds (b);
+            addAndMakeVisible (*f); reg (*f); faders.push_back (std::move (f)); return faders.back().get();
         }
         // a panel on the current page with a caption at its top left (a card)
         void card (juce::Rectangle<float> r, const juce::String& title, const juce::String& dimNote = {})
@@ -935,9 +941,10 @@ namespace sk::con
                 if (e.page != page) continue;
                 if (auto* d = dynamic_cast<Dial*> (e.c)) { if (d->active()) out.push_back (d->currentIndex()); continue; }
                 if (auto* h = dynamic_cast<GlassHit*> (e.c)) { if (h->rnd && h->paramIndex() >= 0) out.push_back (h->paramIndex()); continue; }
+                if (auto* f = dynamic_cast<Fader*> (e.c)) { if (f->rnd) out.push_back (f->currentIndex()); continue; }
                 for (auto& ck : rndChoices) if (ck.first == e.c) out.push_back (ck.second);
             }
-            for (auto& f : faders) if (f->rnd) out.push_back (f->currentIndex());   // the path pad's foot faders (on every page)
+            for (auto& f : faders) if (f->foot && f->rnd) out.push_back (f->currentIndex());   // the path pad's foot faders (on every page)
             return out;
         }
         void randomisePage() { randSession.randomise (proc, pageControls()); repaint(); }

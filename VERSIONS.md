@@ -93,7 +93,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Chantry | 1.21.1 |
 | | | Reckoner | 1.20.1 |
 | | | Nimbus | 1.15.1 |
-| | | Anvil | 1.11.1 |
+| | | Anvil | 1.12.0 |
 | | | Warden | 1.5.1 |
 | | | Fray | 1.9.1 |
 | | | Vault | 1.9.1 |
@@ -207,6 +207,14 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
   the host clock, presets, the saved pattern and the voice cap; CPU 4.4 % of a core at 44.1 kHz, 9.9 % at 96 (synthetic input).
 - The window is in the house's Grimoire look (ember, old gold and blood accents on soot); drawn on Linux, not yet built for Windows or macOS.
   The prototype was called Vellum; the plugin is Gurdy (its hurdy-gurdy voice is `tHurdy` in the engine).
+
+### Anvil 1.12.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's layout (900 x 624, was 672 high): MAIN has the glass with the three crossovers down the left and AUTO PLACE, Speed and Ceiling down the right, every band's gain over time and the band meters in the middle; under it the four bands as cards (Solo, Mute, the saturator key, Attack, Sustain, Level, Depth, Drive as a long fader, the band's meter). Mix and Output are long faders at the foot of every page.
+- **EXTRAS:** cells Sat Sits, Hit Sat, Sat Blend | Stereo, Oversample, Delta Listen; the four saturator curves and the bands on the glass; THE FOLLOWERS (Range, Floor, Fast, Slow) and SURROUND (Centre, Rear, Shape the LFE) cards.
+- **GAME:** the band on top as before; the Intensity map on the glass with Weapon and Busy Mix as cells (drag a cell of the map as before); THE HITS and EVERY SPEAKER cards.
+- The dark skin keeps the CRT and its glitches, cracks, runes off dials at their maximum and the rot in the labels. The saturator picker is unchanged.
+- Kit: the path pad gains `fader()` (a long fader inside a card); opt-in, no other plugin changes.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
 ### Thud 1.8.0 (2026-12-12): the path pad
 - **A new window, the same sound.** Thud takes Prism's layout (900 x 624, was 672 high): a glass screen with three cells down each side and the graphs in the middle, a row of cards under it, Mix and Output as long faders at the foot of every page with WET ONLY between them.
