@@ -426,6 +426,99 @@ namespace sk::con
     };
 
     //==========================================================================
+    // THE PATH PAD (opt-in; Prism's window from 2.23 for the kit consoles). A glass screen with cells down its sides and a pad in the middle,
+    // a row of cards under it, long Mix and Output faders at the foot. The glass draws the cells (so the CRT, its glitches and the cracks run
+    // over them); a GlassHit on top of each takes the mouse. Nothing here is used unless a window calls Console::glass() / footFaders().
+    class GlassHit : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        std::function<void (const juce::MouseEvent&)> onDown, onDrag, onUp, onDouble;
+        std::function<void (const juce::MouseEvent&, float)> onWheel;
+        std::function<int()> param;                  // a cell that stands for a parameter: RND sees it, a right-click locks it
+        sk::SkProcessorBase* proc = nullptr;
+        bool hover = true, rnd = true;
+        float startNorm = 0.0f; juce::RangedAudioParameter* gest = nullptr;
+        GlassHit() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+        int paramIndex() const { return param ? param() : -1; }
+        void paint (juce::Graphics& g) override
+        {
+            if (hover && over) { g.setColour ((dark ? sk::slate::emberHi : kLit).withAlpha (0.08f)); g.fillRect (getLocalBounds().reduced (1)); }
+            if (proc != nullptr && paramIndex() >= 0 && sk::rnd::isLocked (*proc, paramIndex())) sk::rnd::drawLock (g, getLocalBounds().toFloat().reduced (2.0f), kLit);
+        }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu()) { if (proc != nullptr && paramIndex() >= 0) { sk::rnd::toggleLock (*proc, paramIndex()); repaint(); } return; }
+            if (onDown) onDown (e);
+        }
+        void mouseDrag (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu() && onDrag) onDrag (e); }
+        void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu() && onUp) onUp (e); }
+        void mouseDoubleClick (const juce::MouseEvent& e) override { if (onDouble) onDouble (e); }
+        void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { if (onWheel) onWheel (e, w.deltaY); }
+        void mouseEnter (const juce::MouseEvent&) override { over = true; repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { over = false; repaint(); }
+    private:
+        bool over = false;
+    };
+
+    // a long fader on the strip at the foot (Mix, Output): drag or click along it; double-click resets; the wheel steps; a right-click locks it from RND
+    class Fader : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        bool rnd = true;
+        Fader (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), label (std::move (lbl))
+        {
+            prm = proc.state->getParameter (proc.info (idx).id);
+            setTooltip (proc.paramHelp (idx) + " Drag along it; double-click resets; right-click locks it from RND.");
+            setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+        }
+        int currentIndex() const { return index; }
+        void refresh() { const float v = proc.getParam (index); if (v != last) { last = v; repaint(); } }
+        void paint (juce::Graphics& g) override
+        {
+            const auto b = getLocalBounds().toFloat();
+            const auto tr = track();
+            const float n = prm != nullptr ? prm->convertTo0to1 (proc.getParam (index)) : 0.0f;
+            const auto lit = dark ? sk::slate::emberHi : kArc;
+            caption (g, label, { 0.0f, 0.0f, labelW, b.getHeight() }, hw ? kInk : kInk);
+            g.setColour (dark ? sk::slate::line : kCreamLo.darker (0.35f)); g.fillRoundedRectangle (tr, 2.0f);
+            g.setColour (lit); g.fillRoundedRectangle (tr.withWidth (juce::jmax (2.0f, tr.getWidth() * n)), 2.0f);
+            if (dark && n > 0.02f) sk::slate::halo (g, { tr.getX() + tr.getWidth() * n, tr.getCentreY() }, 10.0f, lit, 0.3f);
+            const juce::Rectangle<float> th (tr.getX() + tr.getWidth() * n - 5.0f, b.getCentreY() - 9.0f, 10.0f, 18.0f);
+            g.setColour (dark ? sk::slate::ink : kCreamHi); g.fillRoundedRectangle (th, 3.0f);
+            g.setColour (juce::Colours::black.withAlpha (0.45f)); g.drawRoundedRectangle (th, 3.0f, 1.0f);
+            const juce::Rectangle<float> pill (b.getRight() - 70.0f, b.getCentreY() - 9.0f, 68.0f, 18.0f);
+            g.setColour (kScreen); g.fillRoundedRectangle (pill, 3.0f);
+            g.setColour (kText); g.setFont (mono (9.5f));
+            g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), pill, juce::Justification::centred, true);
+            if (sk::rnd::isLocked (proc, index)) sk::rnd::drawLock (g, pill, kLit);
+        }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu()) { sk::rnd::toggleLock (proc, index); repaint(); return; }
+            if (prm == nullptr) return;
+            dragging = true; prm->beginChangeGesture(); setFromX (e.position.x);
+        }
+        void mouseDrag (const juce::MouseEvent& e) override { if (dragging) setFromX (e.position.x); }
+        void mouseUp (const juce::MouseEvent&) override { if (dragging && prm != nullptr) prm->endChangeGesture(); dragging = false; }
+        void mouseDoubleClick (const juce::MouseEvent&) override
+        {
+            if (prm == nullptr) return;
+            prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (proc.info (index).def)); prm->endChangeGesture();
+        }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
+        {
+            if (prm == nullptr) return;
+            prm->beginChangeGesture(); prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, prm->getValue() + (w.deltaY > 0 ? 0.02f : -0.02f))); prm->endChangeGesture();
+        }
+        float labelW = 44.0f;
+    private:
+        juce::Rectangle<float> track() const { return { labelW, getHeight() * 0.5f - 2.0f, (float) getWidth() - labelW - 80.0f, 4.0f }; }
+        void setFromX (float x) { if (prm != nullptr) { const auto tr = track(); prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (x - tr.getX()) / tr.getWidth())); } }
+        sk::SkProcessorBase& proc; int index; juce::String label;
+        juce::RangedAudioParameter* prm = nullptr; float last = -1.0e9f; bool dragging = false;
+    };
+
+    //==========================================================================
     // The window. A plugin adds panels, captions, keys, dials and screens in its constructor and overrides tick() / levels().
     class Console : public juce::Component, private juce::Timer
     {
@@ -532,6 +625,171 @@ namespace sk::con
             startTimerHz (30);
         }
         ~Console() override { stopTimer(); setLookAndFeel (nullptr); }
+
+        // ---- THE PATH PAD (opt-in; see GlassHit). glass() makes the glass screen on the current page: pad() draws the middle; the cells made after it
+        // (valueCell, choiceCell, actionCell, infoCell at cellRect()) are drawn on it. footFaders() puts Mix and Output on the strip at the foot of every page.
+        struct GlassCell { juce::Rectangle<int> r; const Screen* on = nullptr; std::function<juce::String()> top, big, bot; std::function<float()> gauge; std::function<bool()> lit, grey; };
+        static constexpr int kCellW = 102;
+        static juce::Rectangle<int> cellRect (juce::Rectangle<int> glass, bool right, int row, int rows = 3)
+        {
+            const int h0 = (glass.getHeight() - 2) / rows;
+            return { right ? glass.getRight() - kCellW : glass.getX() + 1, glass.getY() + 1 + row * h0, kCellW - 1, row == rows - 1 ? glass.getHeight() - 2 - (rows - 1) * h0 : h0 };
+        }
+        // the pad between the cells (a side with no cells gives its room to the pad)
+        static juce::Rectangle<int> padRect (juce::Rectangle<int> glass, bool cellsLeft = true, bool cellsRight = true)
+        {
+            const int l = cellsLeft ? kCellW + 1 : 2, r = cellsRight ? kCellW + 1 : 2;
+            return { glass.getX() + l, glass.getY() + 2, glass.getWidth() - l - r, glass.getHeight() - 4 };
+        }
+        Screen* glass (juce::Rectangle<int> gr, std::function<void (juce::Graphics&, juce::Rectangle<float>)> pad, bool cellsLeft = true, bool cellsRight = true)
+        {
+            Screen* sp = screen (gr, {});
+            const auto padLocal = (padRect (gr, cellsLeft, cellsRight) - gr.getPosition()).toFloat();
+            sp->draw = [this, gr, pad, padLocal, cellsLeft, cellsRight, sp] (juce::Graphics& g, juce::Rectangle<float> in)
+            {
+                g.setColour (kTextDim.withAlpha (0.10f));
+                for (float y = in.getY() + 8.0f; y < in.getBottom(); y += 16.0f)
+                    for (float x = padLocal.getX() + 6.0f; x < padLocal.getRight() - 2.0f; x += 16.0f) g.fillRect (x, y, 1.0f, 1.0f);
+                g.setColour (kTextDim.withAlpha (0.28f));
+                if (cellsLeft) g.fillRect ((float) kCellW, in.getY(), 1.0f, in.getHeight());
+                if (cellsRight) g.fillRect ((float) gr.getWidth() - kCellW - 1.0f, in.getY(), 1.0f, in.getHeight());
+                for (const auto& c : glassCells)
+                    if (c.on == sp) drawGlassCell (g, (c.r - gr.getPosition()).toFloat(), c, c.r.getBottom() >= gr.getBottom() - 3);
+                if (pad) { juce::Graphics::ScopedSaveState ss (g); g.reduceClipRegion (padLocal.toNearestInt()); pad (g, padLocal); }
+                if (dark) sk::slate::cracks (g, in);
+            };
+            currentGlass = sp;
+            return sp;
+        }
+        GlassHit* glassHit (juce::Rectangle<int> r)
+        {
+            auto h = std::make_unique<GlassHit>(); h->proc = &proc; h->setBounds (r);
+            addAndMakeVisible (*h); reg (*h);
+            glassHits.push_back (std::move (h)); return glassHits.back().get();
+        }
+        GlassHit* addCell (GlassCell c, bool interactive = true)
+        {
+            c.on = currentGlass; const auto r = c.r;
+            glassCells.push_back (std::move (c));
+            return interactive ? glassHit (r) : nullptr;
+        }
+        // a hit that drags a parameter up and down (a cell, or any screen that shows a value)
+        void makeValue (GlassHit* h, std::function<int()> param)
+        {
+            h->param = std::move (param); h->setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+            h->onDown = [this, h] (const juce::MouseEvent&) { if (auto* p = paramOf (h->paramIndex())) { h->startNorm = p->getValue(); p->beginChangeGesture(); h->gest = p; } };
+            h->onDrag = [h] (const juce::MouseEvent& e) { if (h->gest != nullptr) h->gest->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, h->startNorm - (float) e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 700.0f : 170.0f))); };
+            h->onUp = [h] (const juce::MouseEvent&) { if (h->gest != nullptr) h->gest->endChangeGesture(); h->gest = nullptr; };
+            h->onDouble = [this, h] (const juce::MouseEvent&) { const int i = h->paramIndex(); if (auto* p = paramOf (i)) { p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (proc.info (i).def)); p->endChangeGesture(); } };
+            h->onWheel = [this, h] (const juce::MouseEvent&, float dy) { if (auto* p = paramOf (h->paramIndex())) { p->beginChangeGesture(); p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, p->getValue() + (dy > 0 ? 0.03f : -0.03f))); p->endChangeGesture(); } };
+        }
+        GlassHit* valueCell (juce::Rectangle<int> r, const juce::String& top, std::function<int()> param, std::function<bool()> grey = {})
+        {
+            GlassCell c; c.r = r; c.top = [top] { return top; }; c.grey = std::move (grey);
+            c.big = [this, param] { const int i = param(); return skc::formatValue (proc.info (i), proc.getParam (i)).toUpperCase(); };
+            c.gauge = [this, param] { return normOf (param()); };
+            auto* h = addCell (std::move (c));
+            makeValue (h, param);
+            h->setTooltip (proc.paramHelp (h->paramIndex()) + " Drag up and down; double-click resets; right-click locks it from RND.");
+            return h;
+        }
+        GlassHit* valueCell (juce::Rectangle<int> r, const juce::String& top, int param, std::function<bool()> grey = {}) { return valueCell (r, top, [param] { return param; }, std::move (grey)); }
+        GlassHit* choiceCell (juce::Rectangle<int> r, const juce::String& top, int param, std::function<bool()> grey = {})
+        {
+            GlassCell c; c.r = r; c.top = [top] { return top; }; c.grey = std::move (grey);
+            c.big = [this, param] { return choiceText (param); };
+            c.bot = [] { return juce::String ("CLICK TO CHOOSE"); };
+            c.lit = [] { return true; };
+            auto* h = addCell (std::move (c));
+            h->param = [param] { return param; };
+            h->setTooltip (proc.paramHelp (param) + " Click to choose.");
+            h->onUp = [this, h, param] (const juce::MouseEvent& e)
+            {
+                if (! h->getLocalBounds().contains (e.getPosition())) return;
+                const auto& pi = proc.info (param); const int cur = juce::roundToInt (proc.getParam (param));
+                juce::PopupMenu m;
+                for (int i = 0; i < pi.numChoices; ++i) m.addItem (i + 1, juce::String (pi.choices[i]), true, i == cur);
+                m.setLookAndFeel (&getLookAndFeel());
+                m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (h), [this, param] (int res) { if (res > 0) proc.setParamFromUi (param, (float) (res - 1)); });
+            };
+            return h;
+        }
+        // a switch: lit while the parameter is on, a click flips it
+        GlassHit* toggleCell (juce::Rectangle<int> r, const juce::String& top, int param, const juce::String& onText = "ON", const juce::String& offText = "OFF")
+        {
+            auto* h = actionCell (r, top, [this, param, onText, offText] { return proc.getParam (param) > 0.5f ? onText : offText; }, [] { return juce::String ("CLICK"); },
+                                  [this, param] { return proc.getParam (param) > 0.5f; }, [this, param] { flip (proc.info (param).id); }, proc.paramHelp (param));
+            h->param = [param] { return param; };
+            return h;
+        }
+        GlassHit* actionCell (juce::Rectangle<int> r, const juce::String& top, std::function<juce::String()> big, std::function<juce::String()> bot, std::function<bool()> lit, std::function<void()> click, const juce::String& tip)
+        {
+            GlassCell c; c.r = r; c.top = [top] { return top; }; c.big = std::move (big); c.bot = std::move (bot); c.lit = std::move (lit);
+            auto* h = addCell (std::move (c));
+            h->setTooltip (tip);
+            h->onUp = [h, click] (const juce::MouseEvent& e) { if (h->getLocalBounds().contains (e.getPosition()) && click) click(); };
+            return h;
+        }
+        // a cell that only shows something (no mouse)
+        void infoCell (juce::Rectangle<int> r, const juce::String& top, std::function<juce::String()> big, std::function<juce::String()> bot = {}, std::function<float()> gauge = {})
+        {
+            GlassCell c; c.r = r; c.top = [top] { return top; }; c.big = std::move (big); c.bot = std::move (bot); c.gauge = std::move (gauge);
+            addCell (std::move (c), false);
+        }
+        juce::String choiceText (int param) const
+        {
+            const auto& pi = proc.info (param); const int i = juce::roundToInt (proc.getParam (param));
+            return juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String();
+        }
+        juce::RangedAudioParameter* paramOf (int i) const { return i >= 0 ? proc.state->getParameter (proc.info (i).id) : nullptr; }
+        float normOf (int i) const { auto* p = paramOf (i); return p != nullptr ? p->convertTo0to1 (proc.getParam (i)) : 0.0f; }
+        // the strip at the foot of every page (y 548 to 588 in a 624 high window): Mix on the left, Output on the right. A key between them is the window's own.
+        // keyGap: room between them for the window's own key (x 404 to 484 with 80)
+        void footFaders (int mixParam, int outParam, int y = 548, int keyGap = 0)
+        {
+            panels.push_back ({ { 20.0f, (float) y, 860.0f, 40.0f }, true, -1 });
+            const int w = keyGap > 0 ? 380 - (keyGap + 24) / 2 : 380;
+            if (mixParam >= 0) { auto f = std::make_unique<Fader> (proc, mixParam, "MIX"); f->setBounds (32, y + 4, w, 32); addAndMakeVisible (*f); faders.push_back (std::move (f)); }
+            if (outParam >= 0) { auto f = std::make_unique<Fader> (proc, outParam, "OUTPUT"); f->rnd = false; f->labelW = 56.0f; f->setBounds (868 - w, y + 4, w, 32); addAndMakeVisible (*f); faders.push_back (std::move (f)); }
+        }
+        // a panel on the current page with a caption at its top left (a card)
+        void card (juce::Rectangle<float> r, const juce::String& title, const juce::String& dimNote = {})
+        {
+            panel (r);
+            if (title.isNotEmpty()) label (title, { r.getX() + 12.0f, r.getY() + 5.0f, r.getWidth() * 0.6f, 14.0f });
+            if (dimNote.isNotEmpty()) label (dimNote, { r.getX() + r.getWidth() * 0.4f, r.getY() + 5.0f, r.getWidth() * 0.6f - 12.0f, 14.0f }, true, juce::Justification::centredRight);
+        }
+        void drawGlassCell (juce::Graphics& g, juce::Rectangle<float> r, const GlassCell& c, bool lastRow)
+        {
+            const auto lit = dark ? sk::slate::emberHi : kLit;
+            const bool on = c.lit && c.lit();
+            const float alpha = c.grey && c.grey() ? 0.38f : 1.0f;
+            if (! lastRow) { g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect (r.getX() + 8.0f, r.getBottom() - 0.5f, r.getWidth() - 16.0f, 1.0f); }
+            const juce::String top = c.top ? c.top() : juce::String();
+            g.setColour (kTextDim.withMultipliedAlpha (alpha)); g.setFont (mono (8.5f));
+            g.drawText (dark ? sk::slate::corrupt (top, (int) r.getX() * 17 + (int) r.getY()) : top, r.reduced (9.0f, 6.0f).withHeight (12.0f), juce::Justification::centredLeft, false);
+            const bool small = r.getHeight() < 60.0f;
+            if (c.big)
+            {
+                const juce::String b = c.big();
+                const auto br = juce::Rectangle<float> (r.getX() + 4.0f, r.getY() + (small ? 16.0f : 20.0f), r.getWidth() - 8.0f, r.getHeight() - (small ? 30.0f : 40.0f));
+                if (on && alpha > 0.5f) sk::slate::halo (g, br.getCentre(), 20.0f, lit, 0.12f);
+                g.setColour ((on ? lit : kText).withMultipliedAlpha (alpha)); g.setFont (mono (b.length() > 7 ? 11.0f : (b.length() > 4 ? 14.0f : (small ? 15.0f : 18.0f))));
+                g.drawFittedText (b, br.toNearestInt(), juce::Justification::centred, 2, 0.8f);
+            }
+            if (c.gauge)
+            {
+                const float v = juce::jlimit (0.0f, 1.0f, c.gauge());
+                const juce::Rectangle<float> tr (r.getX() + 12.0f, r.getBottom() - (small ? 9.0f : 15.0f), r.getWidth() - 24.0f, small ? 3.0f : 4.0f);
+                g.setColour (kTextDim.withAlpha (0.25f * alpha)); g.fillRoundedRectangle (tr, 2.0f);
+                g.setColour (lit.withAlpha (0.9f * alpha)); g.fillRoundedRectangle (tr.withWidth (juce::jmax (2.0f, tr.getWidth() * v)), 2.0f);
+            }
+            else if (c.bot && ! small)
+            {
+                g.setColour (kTextDim.withMultipliedAlpha (alpha)); g.setFont (mono (8.0f));
+                g.drawText (c.bot(), juce::Rectangle<float> (r.getX(), r.getBottom() - 19.0f, r.getWidth(), 12.0f), juce::Justification::centred, false);
+            }
+        }
 
         // ---- building blocks for the derived window
         void panel (juce::Rectangle<float> r, bool isWell = false) { panels.push_back ({ r, isWell, building }); }
@@ -676,8 +934,10 @@ namespace sk::con
             {
                 if (e.page != page) continue;
                 if (auto* d = dynamic_cast<Dial*> (e.c)) { if (d->active()) out.push_back (d->currentIndex()); continue; }
+                if (auto* h = dynamic_cast<GlassHit*> (e.c)) { if (h->rnd && h->paramIndex() >= 0) out.push_back (h->paramIndex()); continue; }
                 for (auto& ck : rndChoices) if (ck.first == e.c) out.push_back (ck.second);
             }
+            for (auto& f : faders) if (f->rnd) out.push_back (f->currentIndex());   // the path pad's foot faders (on every page)
             return out;
         }
         void randomisePage() { randSession.randomise (proc, pageControls()); repaint(); }
@@ -868,6 +1128,7 @@ namespace sk::con
         std::vector<std::unique_ptr<Key>> keys;
         std::vector<std::unique_ptr<Dial>> dials;
         std::vector<std::unique_ptr<Screen>> screens;
+        std::vector<std::unique_ptr<GlassHit>> glassHits; std::vector<GlassCell> glassCells; std::vector<std::unique_ptr<Fader>> faders; const Screen* currentGlass = nullptr;   // the path pad (opt-in)
         // popover layer (see popPanel)
         sk::pop::Layer popLayer;
         std::vector<sk::pop::Panel*> popPanels;
@@ -928,6 +1189,7 @@ namespace sk::con
             for (auto* k : { &prevKey, &nextKey, &bypassKey, &skinKey, &licenceKey, &pageKey1, &pageKey2, &thirdKey, &binKey }) k->refresh();
             if (licenceKey.isVisible() && proc.licensed.load()) licenceKey.setVisible (false);
             for (auto& d : dials) d->refresh();
+            for (auto& f : faders) f->refresh();
             for (auto& s : screens) s->repaint();
             presetScreen.repaint();
             if (dark)

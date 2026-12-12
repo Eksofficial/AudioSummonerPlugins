@@ -1,4 +1,9 @@
-# Thud (1.7.0: a bass impact and whoosh designer)
+# Thud (1.8.0: a bass impact and whoosh designer)
+
+**1.8.0 (2026-12-12)** gives Thud Prism's path pad window (900 x 624): a glass screen with three cells down each side (MAIN: Listen, Auto Sens, Velocity |
+Shape, Key, Note; SOUND: Route, Phase Align, LFE Send | Shape, Humanize, Seed), the graphs in the middle (MAIN: the detector and the next thump, with the mode
+and fire keys on the glass; SOUND: the Weight graphs and the next thump; GAME: the combo and the hits), a row of cards under it (TRIGGER, TONE AND MOVEMENT,
+BLEND; SHAPE, COLOUR, TRY IT; WEIGHT, EVERY SPEAKER) and Mix, Wet Only and Output at the foot of every page. The status line is gone. The sound is the same.
 
 **1.7.0 (2026-12-10)** changed what is below in these ways: Level is relative to the hit's own peak (0 dB = as loud as the hit; Velocity is the exponent:
 Soft 0.6, Linear 1, Hard 1.6, Fixed 0); Punch (a +24 st x Punch pitch kick, 11 ms, with the Low-End Lock following it up); Gate, Whoosh Floor and Whoosh Top
