@@ -150,6 +150,20 @@ namespace pcon
         void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { if (onWheel) onWheel (e.position, w.deltaY); }
     };
 
+    // 2.23.2: runes rise off a glass cell's gauge or a foot strip's thumb at its maximum (dark skin); stateless, driven by the clock
+    inline void maxRunes (juce::Graphics& g, juce::Point<float> from, int seed, float rise)
+    {
+        const double t = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        for (int k = 0; k < 3; ++k)
+        {
+            const double ph = t / 1.8 + (double) k / 3.0 + (double) (seed & 7) * 0.11;
+            const float u = (float) (ph - std::floor (ph));
+            const int cyc = (int) std::floor (ph), glyph = (cyc * 5 + k * 7 + seed) & 0x7fffffff;
+            const float dx = (float) ((glyph % 5) - 2) * 0.5f;
+            sk::slate::rune (g, { from.x + dx * u * 9.0f, from.y - u * rise }, glyph % 12, 0.55f, sk::slate::emberHi.withAlpha (0.7f * std::sin (juce::MathConstants<float>::pi * u)));
+        }
+    }
+
     // An invisible place to click, drag or turn on the glass (a cell, the pad): the glass under it draws what it stands for
     class Hit : public juce::Component, public juce::SettableTooltipClient
     {
@@ -193,7 +207,7 @@ namespace pcon
         void mouseUp (const juce::MouseEvent&) override;
         void mouseDoubleClick (const juce::MouseEvent&) override;
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
-        void refresh() { const float v = proc.getParam (index); if (v != last) { last = v; repaint(); } }
+        void refresh() { const float v = proc.getParam (index); if (v != last || (darkSkin && prm != nullptr && prm->convertTo0to1 (v) >= 0.985f)) { last = v; repaint(); } }
         int currentIndex() const { return index; }
     private:
         juce::Rectangle<float> track() const { return { 44.0f, getHeight() * 0.5f - 2.0f, (float) getWidth() - 44.0f - 80.0f, 4.0f }; }

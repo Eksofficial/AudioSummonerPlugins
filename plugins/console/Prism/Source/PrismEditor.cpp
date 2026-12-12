@@ -222,6 +222,7 @@ namespace pcon
         const juce::Rectangle<float> th (tr.getX() + tr.getWidth() * n - 5.0f, b.getCentreY() - 9.0f, 10.0f, 18.0f);
         g.setColour (darkSkin ? sk::slate::ink : kCreamHi); g.fillRoundedRectangle (th, 3.0f);
         g.setColour (juce::Colours::black.withAlpha (0.45f)); g.drawRoundedRectangle (th, 3.0f, 1.0f);
+        if (darkSkin && n >= 0.985f) maxRunes (g, { th.getCentreX(), th.getY() + 2.0f }, index, 16.0f);
         const juce::Rectangle<float> pill (b.getRight() - 70.0f, b.getCentreY() - 9.0f, 68.0f, 18.0f);
         g.setColour (kScreen); g.fillRoundedRectangle (pill, 3.0f);
         g.setColour (kText); g.setFont (mono (9.5f));
@@ -958,6 +959,7 @@ void PrismConsole::drawCell (juce::Graphics& g, juce::Rectangle<float> r, const 
         const juce::Rectangle<float> tr (r.getX() + 12.0f, r.getBottom() - 15.0f, r.getWidth() - 24.0f, 4.0f);
         g.setColour (kTextDim.withAlpha (0.25f)); g.fillRoundedRectangle (tr, 2.0f);
         g.setColour (lit.withAlpha (0.9f)); g.fillRoundedRectangle (tr.withWidth (juce::jmax (2.0f, tr.getWidth() * v)), 2.0f);
+        if (darkSkin && v >= 0.985f) maxRunes (g, { tr.getRight() - 2.0f, tr.getY() }, (int) r.getX() + (int) r.getY() * 3, 22.0f);
     }
     else if (c.bot)
     {

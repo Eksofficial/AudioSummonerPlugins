@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.1.2 |
 | | | Reach | 1.2.2 |
 | | | Delve | 1.1.3 |
-| | | Prism | 2.23.1 |
+| | | Prism | 2.23.2 |
 | | | Vane | 1.19.1 |
 | | | Chantry | 1.22.1 |
 | | | Reckoner | 1.21.1 |
@@ -207,6 +207,10 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
   the host clock, presets, the saved pattern and the voice cap; CPU 4.4 % of a core at 44.1 kHz, 9.9 % at 96 (synthetic input).
 - The window is in the house's Grimoire look (ember, old gold and blood accents on soot); drawn on Linux, not yet built for Windows or macOS.
   The prototype was called Vellum; the plugin is Gurdy (its hurdy-gurdy voice is `tHurdy` in the engine).
+
+### Prism 2.23.2 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a foot fader (Mix, Output) at its maximum, as they do off a dial. The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
 ### Temper 2.22.0 (2026-12-12): the path pad
 - **A new window, the same sound.** Prism's look in Temper's own shape (900 x 624, nothing runs under the credit line now): MAIN has the glass with the streams graph in the middle, Mode, Quality and Export down the left and Input (click to arm), the kept sound and the streams and their delay down the right. Under it the status screen and the mode hexagon, THE SPLIT (the chosen mode's dials and its note) and THE STREAMS (meter, Gain, Pan, Mute and Solo for each). Mix, the drag chip and Output sit on a strip at the foot of every page.
