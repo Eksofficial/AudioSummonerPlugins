@@ -59,6 +59,14 @@ namespace cng
             reverb.prepare (sr, 2.5, 41041u);
             envIn.set (sr, 0.01, 0.4);
             dcC = sk::lpCoef (18.0, sr);
+            // (1.14.0) per-sample glides scaled to the rate, so timings and levels match 48 kHz at any rate; the control tick keeps its length in time
+            const double q = 48000.0 / sr;
+            auto per = [q] (double k48) { return 1.0 - std::pow (1.0 - k48, q); };
+            kAct = per (0.0006); kHush = per (0.0008); kFollow = per (0.0015); kSylUp = per (0.0016); kSylDn = per (0.0007);
+            kEnv = per (0.0012); kPan = per (0.003); kAmpFall = std::pow (0.9997, q); kAmpOff = std::pow (0.99, q); kOutFall = std::pow (0.9996, q);
+            kGlide = 1.0 - std::exp (-1.0 / (0.02 * sr));   // Level and Dry: 20 ms
+            nScale = std::sqrt (sr / 48000.0);
+            ctlN = std::max (16, (int) std::lround (64.0 * sr / 48000.0));
             cap = (int) (kMaxSeconds * sr);
             mAudio.assign ((size_t) cap, 0.0f);
             mMeta.assign ((size_t) 3, 0.0f);
@@ -75,7 +83,7 @@ namespace cng
             for (auto& m : mem) { for (auto& f : m.f) f.reset(); m.lpS = 0.0; m.env = 0.0; m.amp = 0.0; }
             reverb.reset(); limiter.reset();
             envIn.v = 0.0; hush = 0.0; follow = 1.0; dcS.fill (0.0); outLvl = 0.0;
-            snap = true; ctl = 0;
+            snap = true; ctl = 0; gNow = -1.0; dryNow = -1.0;
             voiceRing.clear(); loopPos = 0; voxHold = 0;
             for (auto& m : mem) { m.vEnv = 0.0; m.vMix = 0.0; }
         }
@@ -166,22 +174,22 @@ namespace cng
             }
             else { mMeta[0] = mMeta[1] = mMeta[2] = 0.0f; }
             memorySwapped();
-            while (analysing) analyseStep (1 << 30);
+            while (analysing) analyseStep (1 << 30);   // (it never stops part-way: each stage moves on once its work is done)
         }
 
         //======================================================================
         inline void process (double inL, double inR, double* out)
         {
-            if (--ctl <= 0) { ctl = kCtl; control(); }
+            if (--ctl <= 0) { ctl = ctlN; control(); }
 
             const double e = envIn.process (0.5 * (inL + inR));
             const double eLvl = std::min (1.0, e * 8.0);
-            hush += ((1.0 - reactAmt * eLvl) - hush) * 0.0008;
-            follow += ((1.0 - followAmt + followAmt * eLvl) - follow) * 0.0015;
+            hush += ((1.0 - reactAmt * eLvl) - hush) * kHush;
+            follow += ((1.0 - followAmt + followAmt * eLvl) - follow) * kFollow;
 
             spatial.begin (bus);
             const int nv = bus.n;
-            double revIn = 0.0, sumOut = 0.0;
+            double revIn = 0.0, sumOut = 0.0, actSum = 0.0;
 
             // your voice: one loop into one ring, shared by everyone
             const bool voxOn = voiceReady && voxHold > 0;
@@ -194,37 +202,38 @@ namespace cng
             for (int i = 0; i < kMax; ++i)
             {
                 auto& m = mem[(size_t) i];
-                m.act += ((i < members ? 1.0 : 0.0) - m.act) * 0.0006;
-                if (m.act < 0.0005) { m.amp *= 0.99; continue; }
+                m.act += ((i < members ? 1.0 : 0.0) - m.act) * kAct;
+                actSum += m.act;
+                if (m.act < 0.0005) { m.amp *= kAmpOff; continue; }
 
                 // the source: a saw and breath
                 m.ph += m.f0Now / sr; if (m.ph >= 1.0) m.ph -= 1.0;
                 m.noiseSeed ^= m.noiseSeed << 13; m.noiseSeed ^= m.noiseSeed >> 17; m.noiseSeed ^= m.noiseSeed << 5;
                 const double noise = ((m.noiseSeed >> 8) * (1.0 / 16777216.0)) * 2.0 - 1.0;
                 const double saw = 2.0 * m.ph - 1.0;
-                m.sylEnv += ((m.sylTarget) - m.sylEnv) * (m.sylTarget > m.sylEnv ? 0.0016 : 0.0007);
-                m.env += (m.envT - m.env) * 0.0012;
-                const double src = saw * m.av + noise * m.an;
+                m.sylEnv += ((m.sylTarget) - m.sylEnv) * (m.sylTarget > m.sylEnv ? kSylUp : kSylDn);
+                m.env += (m.envT - m.env) * kEnv;
+                const double src = saw * m.av + noise * nScale * m.an;   // (the breath keeps the same level per Hz at any rate)
 
                 double y = m.f[0].process (src) + 0.7 * m.f[1].process (src) + 0.45 * m.f[2].process (src);
                 y *= m.env * m.gain * m.act * hush * follow;
                 if (voxOn)
                 {
                     const double v = m.vSh.process (voiceRing, m.vBaseNow);
-                    m.vEnv += (m.vEnvT - m.vEnv) * 0.0012;
-                    m.vMix += (m.vMixT - m.vMix) * 0.0012;
+                    m.vEnv += (m.vEnvT - m.vEnv) * kEnv;
+                    m.vMix += (m.vMixT - m.vMix) * kEnv;
                     y = y * (1.0 - m.vMix) + v * m.vEnv * m.gain * m.act * hush * follow * kVoiceGain;
                 }
                 m.lpS = m.lpC * m.lpS + (1.0 - m.lpC) * y;
                 y = m.lpS;
 
-                if (moving) sk::approach (m.pan, m.tgt, 0.003, nv);
+                if (moving) sk::approach (m.pan, m.tgt, kPan, nv);
                 bus.add (y, m.pan);
                 revIn += y * m.send;
                 sumOut += y * y;
-                m.amp = std::max (m.amp * 0.9997, std::abs (y) * 6.0);
+                m.amp = std::max (m.amp * kAmpFall, std::abs (y) * 6.0);
             }
-            levelNow = std::max (levelNow * 0.9997, std::sqrt (sumOut) * 3.0);
+            levelNow = std::max (levelNow * kAmpFall, std::sqrt (sumOut) * 3.0);
 
             // the room
             double rev[8], rL, rR;
@@ -233,13 +242,20 @@ namespace cng
             for (auto& r : rev) r *= rg;
             spatial.reverb (bus, rev, rL * 0.5 * rg, rR * 0.5 * rg);
 
-            bus.scaleAll (outGain);
-            bus.dryL = inL * dryAmt;
-            bus.dryR = inR * dryAmt;
+            // (1.14.0) Level and Dry glide, and the crowd is scaled by how many are really singing (members fade in and out),
+            // so neither a Level jump nor a Faithful change steps or dips
+            if (gNow < 0.0) gNow = gainT;
+            gNow += (gainT - gNow) * kGlide;
+            if (dryNow < 0.0) dryNow = dryAmt;
+            dryNow += (dryAmt - dryNow) * kGlide;
+            bus.scaleAll (gNow / std::sqrt (std::max (1.0, actSum)));
+            bus.dryL = bus.dryR = 0.0;
             spatial.render (bus, out);
+            // the 18 Hz DC filter is on the crowd only: the track passes untouched (1.14.0)
             for (int c = 0; c < 2; ++c) { dcS[(size_t) c] = dcC * dcS[(size_t) c] + (1.0 - dcC) * out[c]; out[c] -= dcS[(size_t) c]; }
+            out[0] += inL * dryNow; out[1] += inR * dryNow;
             limiter.process (out, spatial.outputs());
-            outLvl = std::max (outLvl * 0.9996, std::abs (out[0]) + std::abs (out[1]));
+            outLvl = std::max (outLvl * kOutFall, std::abs (out[0]) + std::abs (out[1]));
         }
 
         void fillView (View& v) const
@@ -264,7 +280,7 @@ namespace cng
         }
 
     private:
-        static constexpr int kCtl = 64;
+        static constexpr int kCtl = 64;   // the control tick at 48 kHz (ctlN keeps its length in time at other rates)
         static constexpr double kTrim = 0.7;
 
         // the kit's grain pitch shifter with a table for the window (32 of them run at once)
@@ -340,13 +356,13 @@ namespace cng
             followAmt = P (pFollow) * 0.01;
             voxAmt = P (pVoice) * 0.01;
             if (voiceReady && voxAmt > 0.001) voxHold = 200; else if (voxHold > 0) --voxHold;
-            analyseStep (2048);
+            analyseStep (2048 * ctlN / kCtl);   // (the same share of each second at any rate)
             dryAmt = P (pDry) * 0.01;
-            outGain = sk::dbToLin (P (pLevel)) * kTrim / std::sqrt ((double) members) * 4.2;
+            gainT = sk::dbToLin (P (pLevel)) * kTrim * 4.2;   // (over the square root of the members singing, in process)
             limiter.setCeiling (sk::dbToLin (P (pCeiling)));
             rootHz = 440.0 * std::pow (2.0, (36.0 + key - 69.0) / 12.0);
 
-            const double dt = (double) kCtl / sr;
+            const double dt = (double) ctlN / sr;
             cyc += dt / std::max (1.0, period);
             cyc -= std::floor (cyc);
             swellNow = 0.5 - 0.5 * std::cos (sk::twoPi * cyc);
@@ -478,6 +494,7 @@ namespace cng
         void startAnalysis()
         {
             voiceReady = false; analysing = false; hopI = 0; aPos = 0; loopLen = 0; voiceHz = 0.0;
+            aStage = 0; hIn = 0; hE = 0.0;
             const int n = std::min ((int) mMeta[0], cap);
             if (mMeta[2] <= 0.0f || n < (int) (0.08 * sr)) return;
             hop = std::max (64, (int) (0.02 * sr));
@@ -487,52 +504,106 @@ namespace cng
             analysing = true;
         }
 
+        // (1.14.0) all of the analysis and the loop-making runs a little per control tick, in stages, with the same results as before:
+        // it used to finish its last hop and build the loop inside one tick (20 ms of work at 192 kHz)
         void analyseStep (int budget)
         {
             int done = 0;
             while (analysing && done < budget)
             {
-                if (hopI >= nHops) { chooseLoop(); analysing = false; break; }
-                double e = 0.0;
-                const float* a = mAudio.data() + aPos;
-                for (int i = 0; i < hop; ++i) { const double x = a[i]; e += x * x; yin.push (x); }
-                hRms[(size_t) hopI] = (float) std::sqrt (e / hop);
-                hF0[(size_t) hopI] = yin.voiced && yin.f0 > 40.0 ? (float) yin.f0 : 0.0f;
-                aPos += hop; ++hopI; done += hop;
+                switch (aStage)
+                {
+                    case 0:   // level and YIN pitch, hop by hop (a hop may be split across ticks)
+                    {
+                        if (hopI >= nHops) { aStage = 1; sI = 0; bestScore = -1.0; best = 0; W = std::min (nHops, 40); if (nHops < 5) sI = nHops; break; }
+                        const float* a = mAudio.data() + aPos;
+                        const int k = std::min (hop - hIn, std::max (1, budget - done));
+                        for (int i = hIn; i < hIn + k; ++i) { const double x = a[i]; hE += x * x; yin.push (x); }
+                        hIn += k; done += k;
+                        if (hIn >= hop)
+                        {
+                            hRms[(size_t) hopI] = (float) std::sqrt (hE / hop);
+                            hF0[(size_t) hopI] = yin.voiced && yin.f0 > 40.0 ? (float) yin.f0 : 0.0f;
+                            aPos += hop; ++hopI; hIn = 0; hE = 0.0;
+                        }
+                        break;
+                    }
+                    case 1:   // the steadiest, most voiced stretch
+                    {
+                        if (sI + W > nHops || nHops < 5) { loopSetup(); break; }
+                        const int s = sI++;
+                        double m = 0.0, v2 = 0.0, lm = 0.0, lv = 0.0; int vc = 0;
+                        for (int h = s; h < s + W; ++h) m += hRms[(size_t) h];
+                        m /= W;
+                        for (int h = s; h < s + W; ++h)
+                        {
+                            const double d = hRms[(size_t) h] - m; v2 += d * d;
+                            if (hF0[(size_t) h] > 0.0f) { lm += std::log2 ((double) hF0[(size_t) h]); ++vc; }
+                        }
+                        if (vc > 0) lm /= vc;
+                        for (int h = s; h < s + W; ++h)
+                            if (hF0[(size_t) h] > 0.0f) { const double d = std::log2 ((double) hF0[(size_t) h]) - lm; lv += d * d; }
+                        const double cv = m > 1.0e-6 ? std::sqrt (v2 / W) / m : 9.0;
+                        const double sd = vc > 1 ? std::sqrt (lv / vc) : 1.0;
+                        const double vf = (double) vc / W;
+                        const double score = std::sqrt (m + 1.0e-6) * (0.15 + vf) / (0.15 + cv + 4.0 * sd);
+                        if (score > bestScore) { bestScore = score; best = s; }
+                        done += 6 * W + 64;
+                        break;
+                    }
+                    case 2:   // the tail slides in phase to meet the head: one lag at a time
+                    {
+                        if (dI > dHi) { aStage = 3; bI = 0; bMean = 0.0; break; }
+                        const float* in = mAudio.data();
+                        double c = 0.0;
+                        for (int i = 0; i < X; i += 4) c += (double) in[a0 + i] * (double) in[a0 + N + dI + i];
+                        if (c > bestC) { bestC = c; dBest = dI; }
+                        ++dI; done += X / 64 + 1;   // (cheap per lag: a strided dot product)
+                        break;
+                    }
+                    case 3:   // the loop: the head crossfaded with the slid tail
+                    {
+                        const float* in = mAudio.data();
+                        const int e = std::min (N, bI + std::max (64, budget - done));
+                        for (int i = bI; i < e; ++i)
+                        {
+                            double x = in[a0 + i];
+                            if (i < X)
+                            {
+                                const double u = ((double) i + 0.5) / (double) X;
+                                x = x * std::sin (u * 1.5707963267948966) + (double) in[a0 + N + dBest + i] * std::cos (u * 1.5707963267948966);
+                            }
+                            loopBuf[(size_t) i] = (float) x; bMean += x;
+                        }
+                        done += 4 * (e - bI); bI = e;
+                        if (bI >= N) { bMean /= std::max (1, N); aStage = 4; bI = 0; bE = 0.0; }
+                        break;
+                    }
+                    case 4:   // no DC
+                    {
+                        const int e = std::min (N, bI + std::max (64, budget - done));
+                        for (int i = bI; i < e; ++i) { loopBuf[(size_t) i] -= (float) bMean; bE += (double) loopBuf[(size_t) i] * loopBuf[(size_t) i]; }
+                        done += e - bI; bI = e;
+                        if (bI >= N) { bG = bE > 1.0e-12 ? 0.25 / std::sqrt (bE / N) : 0.0; aStage = 5; bI = 0; }
+                        break;
+                    }
+                    default:  // to a set level, then ready
+                    {
+                        const int e = std::min (N, bI + std::max (64, budget - done));
+                        for (int i = bI; i < e; ++i) loopBuf[(size_t) i] = (float) std::max (-1.5, std::min (1.5, loopBuf[(size_t) i] * bG));
+                        done += e - bI; bI = e;
+                        if (bI >= N) { loopLen = std::max (1, N); loopPos = 0; voiceReady = bG > 0.0; analysing = false; }
+                        break;
+                    }
+                }
             }
         }
 
-        void chooseLoop()
+        // the stretch is chosen: its pitch, and where the loop's crossfade search runs
+        void loopSetup()
         {
-            const int W = std::min (nHops, 40);
-            int best = 0;
-            if (nHops >= 5)
-            {
-                double bestScore = -1.0;
-                for (int s = 0; s + W <= nHops; ++s)
-                {
-                    double m = 0.0, v2 = 0.0, lm = 0.0, lv = 0.0; int vc = 0;
-                    for (int h = s; h < s + W; ++h) m += hRms[(size_t) h];
-                    m /= W;
-                    for (int h = s; h < s + W; ++h)
-                    {
-                        const double d = hRms[(size_t) h] - m; v2 += d * d;
-                        if (hF0[(size_t) h] > 0.0f) { lm += std::log2 ((double) hF0[(size_t) h]); ++vc; }
-                    }
-                    if (vc > 0) lm /= vc;
-                    for (int h = s; h < s + W; ++h)
-                        if (hF0[(size_t) h] > 0.0f) { const double d = std::log2 ((double) hF0[(size_t) h]) - lm; lv += d * d; }
-                    const double cv = m > 1.0e-6 ? std::sqrt (v2 / W) / m : 9.0;
-                    const double sd = vc > 1 ? std::sqrt (lv / vc) : 1.0;
-                    const double vf = (double) vc / W;
-                    const double score = std::sqrt (m + 1.0e-6) * (0.15 + vf) / (0.15 + cv + 4.0 * sd);
-                    if (score > bestScore) { bestScore = score; best = s; }
-                }
-            }
-            const int a0 = nHops >= 5 ? best * hop : 0;
+            a0 = nHops >= 5 ? best * hop : 0;
             const int Lw = nHops >= 5 ? W * hop : aN;
-
-            // the voice's pitch: the median of the voiced hops in the window
             voiceHz = 0.0;
             if (nHops >= 5)
             {
@@ -540,41 +611,15 @@ namespace cng
                 for (int h = best; h < best + W && nf < 64; ++h) if (hF0[(size_t) h] > 0.0f) fv[(size_t) nf++] = hF0[(size_t) h];
                 if (nf >= W / 4) { std::sort (fv.begin(), fv.begin() + nf); voiceHz = fv[(size_t) (nf / 2)]; }
             }
-
-            // a seamless loop: the tail of the window slides in phase to meet the head and is crossfaded into it
-            const int X = (int) (Lw * 0.3), N = Lw - X;
-            const float* in = mAudio.data();
-            int dBest = 0;
+            X = (int) (Lw * 0.3); N = Lw - X;
+            dBest = 0; bestC = -1.0e30; dI = 1; dHi = 0;
             if (X > 64 && voiceHz > 0.0)
             {
                 const int dmax = std::min ((int) (1.5 * sr / voiceHz), (int) (0.02 * sr));
-                const int dHi = std::min (dmax, aN - (a0 + Lw)), dLo = -std::min (dmax, N - X > 0 ? N - X : 0);
-                double bestC = -1.0e30;
-                for (int d = dLo; d <= dHi; ++d)
-                {
-                    double c = 0.0;
-                    for (int i = 0; i < X; i += 4) c += (double) in[a0 + i] * (double) in[a0 + N + d + i];
-                    if (c > bestC) { bestC = c; dBest = d; }
-                }
+                dHi = std::min (dmax, aN - (a0 + Lw));
+                dI = -std::min (dmax, N - X > 0 ? N - X : 0);
             }
-            double mean = 0.0;
-            for (int i = 0; i < N; ++i)
-            {
-                double x = in[a0 + i];
-                if (i < X)
-                {
-                    const double u = ((double) i + 0.5) / (double) X;
-                    x = x * std::sin (u * 1.5707963267948966) + (double) in[a0 + N + dBest + i] * std::cos (u * 1.5707963267948966);
-                }
-                loopBuf[(size_t) i] = (float) x; mean += x;
-            }
-            mean /= std::max (1, N);
-            double e = 0.0;
-            for (int i = 0; i < N; ++i) { loopBuf[(size_t) i] -= (float) mean; e += (double) loopBuf[(size_t) i] * loopBuf[(size_t) i]; }
-            const double g = e > 1.0e-12 ? 0.25 / std::sqrt (e / N) : 0.0;
-            for (int i = 0; i < N; ++i) loopBuf[(size_t) i] = (float) std::max (-1.5, std::min (1.5, loopBuf[(size_t) i] * g));
-            loopLen = std::max (1, N); loopPos = 0;
-            voiceReady = g > 0.0;
+            aStage = 2;
         }
 
         //======================================================================
@@ -583,6 +628,8 @@ namespace cng
         bool voiceReady = false, analysing = false;
         double voiceHz = 0.0, voxAmt = 1.0;
         std::vector<float> mAudio, mMeta, loopBuf, hRms, hF0;
+        int aStage = 0, hIn = 0, sI = 0, W = 1, best = 0, a0 = 0, X = 0, N = 0, dI = 1, dHi = 0, dBest = 0, bI = 0;
+        double hE = 0.0, bestScore = -1.0, bestC = -1.0e30, bMean = 0.0, bE = 0.0, bG = 0.0;
         sk::Ring voiceRing;
         sk::Yin yin;
         int ctl = 0, members = 12, scaleIdx = 0, moveTicks = 0;
@@ -592,6 +639,10 @@ namespace cng
         double fervour = 0.55, dist = 0.35, discord = 0.25, vowelPos = 1.0, period = 14.0, swellAmt = 0.55, reactAmt = 0.0, followAmt = 0.0, follow = 1.0;
         double dryAmt = 1.0, outGain = 0.5, rootHz = 73.4, roomGain = 0.6, cyc = 0.0, swellNow = 0.0, lastDist = -1.0;
         double hush = 1.0, levelNow = 0.0, outLvl = 0.0, dcC = 0.999;
+        double kAct = 0.0006, kHush = 0.0008, kFollow = 0.0015, kSylUp = 0.0016, kSylDn = 0.0007, kEnv = 0.0012, kPan = 0.003;
+        double kAmpFall = 0.9997, kAmpOff = 0.99, kOutFall = 0.9996, kGlide = 0.001, gainT = 1.0, gNow = -1.0, dryNow = -1.0;
+        int ctlN = kCtl;
+        double nScale = 1.0;
         std::array<double, 2> dcS {};
         sk::Env envIn;
         sk::Fdn8 reverb;

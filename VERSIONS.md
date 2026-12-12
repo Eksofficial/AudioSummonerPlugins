@@ -41,7 +41,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | Polymorph | 1.10.1 |
 |  |  | SirLongbody | 1.12.0 |
 | Legion | 3.8.0 | Corruption | 1.14.1 |
-| Inferno | 1.6.0 | Congregation | 1.13.1 |
+| Inferno | 1.6.0 | Congregation | 1.14.0 |
 | Liturgy | 1.17.1 | Ono | 1.11.2 |
 | Harbinger | 1.21.2 | Grindstone | 1.14.2 |
 | | | Tongues | 1.12.2 |
@@ -116,6 +116,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Congregation 1.14.0 (2026-12-12): Audit bug fixes
+Audit bug fixes. Numbers are from offline synthetic tests.
+- Loading a voice no longer stalls the audio. The analysis and the loop-making now run a little per control tick, with the same result. Worst block with a 6 s voice: 20.2 ms before, 0.3 ms now at 192 kHz (5.3 to 0.3 ms at 96 kHz, 1.5 to 0.5 ms at 48 kHz).
+- Timings and levels match across sample rates: the per-sample glides follow the rate, the control tick keeps its length in time, and the breath keeps its level per Hz. A syllable reaches 63% in 12.9 ms at 48 and 192 kHz (it was 3.2 ms at 192 kHz); Hush halves in 20.3 ms at both (was 6.9 ms). Whispered Oath across 44.1 to 192 kHz: 2.6 dB apart before, 0.4 dB now. Nothing changes at 48 kHz.
+- Level and Dry glide over 20 ms, and the crowd is scaled by how many members are really singing. Jump steps against normal: Level 4.2x to 0.5x, Faithful 3.1x to 0.5x, Dry 2.2x to 0.6x.
+- The 18 Hz DC filter now works on the congregation only, so the track passes untouched (a 15 Hz tone lost 3.9 dB; now 0.0 dB). The Ceiling still applies to the whole output.
+- The Loop button follows the parameter, so after a preset, undo or automation it shows the length BIND LOOP will render.
 
 ### Horizon 1.2.0 (2026-12-12): Audit bug fixes
 Audit bug fixes. Numbers are from offline synthetic tests.
