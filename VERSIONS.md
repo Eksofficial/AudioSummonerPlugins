@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.1.3 |
 | | | Reach | 1.2.3 |
 | | | Delve | 1.1.3 |
-| | | Prism | 2.24.0 |
+| | | Prism | 2.25.0 |
 | | | Vane | 1.20.0 |
 | | | Chantry | 1.23.0 |
 | | | Reckoner | 1.21.1 |
@@ -114,6 +114,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Prism 2.25.0 (2026-12-12): the 3D look, a test (off by default)
+- **A 3D look for the MAIN page, off unless you turn it on.** Click the preset name: the menu has "3D look (test, MAIN page)" at its foot. On, the MAIN page sits on plates rendered in Blender (Night bright lighting, both skins): the panels, screws, screen bezels and glass, knob caps and collars, key caps and fader slots are pictures, with real light and shadow. Everything that moves stays drawn in code on top: the knob arcs and pointers (the dark skin's sigil ticks, ember arc and dot), lit keys (a lit render of each cap), labels and values, every screen with its CRT effects, glitches and cracks, the runes at the maximum, the faders and their thumbs (a rendered thumb), the captions and the line lamp. The glass over the screens catches the light (a sheen from the render, drawn over the screens). The dark skin's ember glow still breathes between the panels.
+- Kept for the user on this computer, like the skin (`prism-3d.txt` beside `console-skin.txt`). EXTRAS and GAME stay drawn as before; so does the licence key while it shows. With the look off the window is unchanged (pixel for pixel on Linux).
+- Art: rendered in Blender 5.3 (Cycles) from a model of the window (the scene script is kept outside the repo), turned into `Assets/plate_<skin>_{base,lit}.jpg` and `plate_<skin>_sheen.png` (about 2 MB in all). The screenshot tool takes `SK_3D=1` and, for the dark skin's printed slate, `SK_PLATE=1` (the bare panels).
+- Drawn on Linux in both skins with the look on and off; not built for a DAW.
 
 ### Lich 3.3.0 (2026-12-12): audit bug fixes
 - Slam now works on every output in 5.1 and 7.1 (the centre used to pass untouched); the LFE is left out of the detector.

@@ -4,6 +4,7 @@
 #include "SkPresetMenu.h"
 #include "SkSkinPref.h"
 #include "SkOcclusionUI.h"
+#include "PrismAssets.h"
 #include <cmath>
 
 using namespace prm;
@@ -37,6 +38,47 @@ namespace pcon
         g.setColour (c); g.setFont (darkSkin ? sk::slate::font (9.5f).withExtraKerningFactor (0.1f) : mono (9.5f)); g.drawText (darkSkin ? sk::slate::corrupt (t.toUpperCase(), (int) r.getX() * 31 + (int) r.getY()) : t, r, j, false);
     }
 
+    // ---- the 3D look (2.25, a test): plates rendered in Blender under the live parts
+    const Plates& plates()
+    {
+        juce::SharedResourcePointer<PlateStore> store;                       // kept alive by every open window's own pointer
+        auto& p = darkSkin ? store->dark : store->light;
+        if (! p.base.isValid())
+        {
+            using namespace PrismAssets;
+            auto img = [] (const char* d, int n) { return juce::ImageFileFormat::loadFrom (d, (size_t) n); };
+            if (darkSkin) { p.base = img (plate_dark_base_jpg, plate_dark_base_jpgSize); p.lit = img (plate_dark_lit_jpg, plate_dark_lit_jpgSize); p.sheen = img (plate_dark_sheen_png, plate_dark_sheen_pngSize); }
+            else          { p.base = img (plate_light_base_jpg, plate_light_base_jpgSize); p.lit = img (plate_light_lit_jpg, plate_light_lit_jpgSize); p.sheen = img (plate_light_sheen_png, plate_light_sheen_pngSize); }
+        }
+        return p;
+    }
+    void drawPlate (juce::Graphics& g, const juce::Image& img, juce::Point<float> at, juce::Rectangle<float> clip)
+    {
+        if (! img.isValid()) return;
+        const float k = (float) PrismConsole::kW / (float) img.getWidth();          // window px per plate px
+        const auto src = ((clip + at) / k).getSmallestIntegerContainer().getIntersection (img.getBounds());
+        if (src.isEmpty()) return;
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (clip.getSmallestIntegerContainer());
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        g.setOpacity (1.0f);                                                      // an image takes the current colour's alpha
+        g.drawImage (img.getClippedImage (src), src.toFloat() * k - at);
+    }
+    juce::Point<float> windowPos (const juce::Component& c)
+    {
+        if (auto* con = c.findParentComponentOfClass<PrismConsole>()) return con->getLocalPoint (&c, juce::Point<float>());
+        return c.getPosition().toFloat();
+    }
+    bool on3D (const juce::Component& c)
+    {
+        if (! threeD) return false;
+        auto* con = c.findParentComponentOfClass<PrismConsole>();
+        return con != nullptr && con->show3D() && plates().base.isValid();
+    }
+    static juce::File file3D() { return sk::skinpref::file().getSiblingFile ("prism-3d.txt"); }
+    bool load3D() { const auto f = file3D(); return f.existsAsFile() && f.loadFileAsString().trim() == "3d=1"; }
+    void save3D (bool on) { const auto f = file3D(); f.getParentDirectory().createDirectory(); f.replaceWithText (on ? "3d=1" : "3d=0"); }
+
     void Key::paint (juce::Graphics& g)
     {
         const auto b = getLocalBounds().toFloat().reduced (1.0f);
@@ -56,6 +98,16 @@ namespace pcon
             g.setColour (over ? juce::Colour (0xfff4f4f0) : juce::Colour (0xffd9dad4)); g.fillEllipse (kx, pill.getY() + 2.0f, kr, kr);
             g.setFont (mono (7.5f)); g.setColour (on ? (darkSkin ? sk::slate::bg : kInk) : (darkSkin ? sk::slate::dim : kInk));
             g.drawText (on ? "ON" : "OFF", on ? pill.withTrimmedRight (kr + 2.0f) : pill.withTrimmedLeft (kr + 3.0f), juce::Justification::centred, false);
+            return;
+        }
+        if (plated && on3D (*this))
+        {   // the cap is on the plate; lit, it is the lit plate's; the label is drawn
+            if (on) drawPlate (g, plates().lit, windowPos (*this), getLocalBounds().toFloat());
+            const auto cap = b.reduced (0.8f, 0.0f).withTrimmedTop (0.4f).withTrimmedBottom (1.8f);
+            if (down || over) { g.setColour (down ? juce::Colours::black.withAlpha (0.16f) : juce::Colours::white.withAlpha (0.07f)); g.fillRoundedRectangle (cap, 4.5f); }
+            g.setColour (on ? (darkSkin ? sk::slate::bg : lit.darker (0.9f)) : (darkSkin ? sk::slate::ink : kInk));
+            g.setFont (darkSkin ? sk::slate::font (font * 0.95f).withExtraKerningFactor (0.06f) : mono (font));
+            g.drawText (darkSkin ? text.toUpperCase() : text, cap.reduced (2.0f, 0.0f).translated (0.0f, down ? 1.0f : 0.0f), juce::Justification::centred, true);
             return;
         }
         if (darkSkin) { sk::slate::key (g, b, text, font, on, over, down, lit == kLit ? sk::slate::emberHi : lit); return; }
@@ -126,7 +178,47 @@ namespace pcon
         const float n = norm();
         auto dir = [] (float t) { const float a = juce::degreesToRadians (-135.0f + 270.0f * t); return juce::Point<float> (std::sin (a), -std::cos (a)); };
         const float ringR = R * 0.80f, ringW = R * 0.17f, capR = R * 0.62f;
-        if (darkSkin) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
+        if (plated && on3D (*this))
+        {   // the collar, the channel and the cap are on the plate: the arc, the pointer (and the dark skin's ticks and ember dot) are drawn
+            if (darkSkin)
+            {
+                const float r = R - 9.0f, ir = r - 6.0f;
+                constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;
+                const float ang = a0 + juce::jlimit (0.0f, 1.0f, n) * (a1 - a0);
+                g.setColour (grimoire::col::fg.withAlpha (0.22f));
+                for (int i = 0; i < 24; ++i)
+                {
+                    const float a = (float) i / 24.0f * juce::MathConstants<float>::twoPi, r0 = r + 3.0f, r1 = r + ((i % 2) ? 5.5f : 8.0f) * 0.7f;
+                    g.drawLine (cx + r0 * std::sin (a), cy - r0 * std::cos (a), cx + r1 * std::sin (a), cy - r1 * std::cos (a), 1.0f);
+                }
+                if (n > 0.001f)
+                {
+                    juce::Path v; v.addCentredArc (cx, cy, r, r, 0.0f, a0, ang, true);
+                    g.setColour (sk::slate::ember.withAlpha (0.25f)); g.strokePath (v, juce::PathStrokeType (4.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                    g.setColour (sk::slate::ember); g.strokePath (v, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                }
+                g.setColour (grimoire::col::fg);
+                g.drawLine (cx + ir * 0.25f * std::sin (ang), cy - ir * 0.25f * std::cos (ang), cx + ir * 0.92f * std::sin (ang), cy - ir * 0.92f * std::cos (ang), 1.8f);
+                g.setColour (sk::slate::ember);
+                g.fillEllipse (cx + (ir + 0.5f) * std::sin (ang) - 2.0f, cy - (ir + 0.5f) * std::cos (ang) - 2.0f, 4.0f, 4.0f);
+            }
+            else
+            {
+                if (n > 0.002f)
+                {
+                    juce::Path arc;
+                    arc.addCentredArc (cx, cy, ringR, ringR, 0.0f, juce::degreesToRadians (-135.0f), juce::degreesToRadians (-135.0f + 270.0f * n), true);
+                    g.setColour (col (0xff5aa9ee).withAlpha (0.25f)); g.strokePath (arc, juce::PathStrokeType (ringW * 1.05f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+                    g.setColour (col (0xff5aa9ee)); g.strokePath (arc, juce::PathStrokeType (ringW * 0.7f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+                }
+                const auto d = dir (n);
+                g.setColour (juce::Colours::white.withAlpha (0.45f));
+                g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f + 0.8f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f + 0.8f, 3.0f);
+                g.setColour (col (0xff4a5668));
+                g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f, 3.0f);
+            }
+        }
+        else if (darkSkin) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
         else
         {
         g.setColour (kTick);
@@ -181,7 +273,7 @@ namespace pcon
     {
         const auto b = getLocalBounds().toFloat();
         const float rad = juce::jmin (11.0f, b.getHeight() * 0.35f);
-        g.setColour (darkSkin ? sk::slate::line : col (0xff090c10)); g.fillRoundedRectangle (b, rad);
+        if (! (plated && on3D (*this))) { g.setColour (darkSkin ? sk::slate::line : col (0xff090c10)); g.fillRoundedRectangle (b, rad); }   // 3D: the bezel is on the plate
         const auto in = b.reduced (1.5f);
         g.setColour (kScreen); g.fillRoundedRectangle (in, rad - 1.5f);
         {
@@ -215,13 +307,22 @@ namespace pcon
         const auto tr = track();
         const float n = prm != nullptr ? prm->convertTo0to1 (proc.getParam (index)) : 0.0f;
         const auto lit = darkSkin ? sk::slate::emberHi : col (0xff5aa9ee);
+        const bool p3 = plated && on3D (*this);                              // 3D: the slot and the thumb are the plate's
         caption (g, label, { 0.0f, 0.0f, 44.0f, b.getHeight() }, kInk);
-        g.setColour (darkSkin ? sk::slate::line : kCreamLo.darker (0.35f)); g.fillRoundedRectangle (tr, 2.0f);
+        if (! p3) { g.setColour (darkSkin ? sk::slate::line : kCreamLo.darker (0.35f)); g.fillRoundedRectangle (tr, 2.0f); }
         g.setColour (lit); g.fillRoundedRectangle (tr.withWidth (juce::jmax (2.0f, tr.getWidth() * n)), 2.0f);
         if (darkSkin && n > 0.02f) sk::slate::halo (g, { tr.getX() + tr.getWidth() * n, tr.getCentreY() }, 10.0f, lit, 0.3f);
         const juce::Rectangle<float> th (tr.getX() + tr.getWidth() * n - 5.0f, b.getCentreY() - 9.0f, 10.0f, 18.0f);
+        if (p3)
+        {   // the lit plate has the thumb at the middle of the slot: its cap only, with a soft shadow of its own
+            for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.09f)); g.fillRoundedRectangle (th.expanded ((float) i * 0.8f).translated (0.8f, 1.6f), 3.0f + (float) i * 0.8f); }
+            drawPlate (g, plates().lit, windowPos (*this) - juce::Point<float> (tr.getWidth() * (n - 0.5f), 0.0f), th.expanded (0.6f));
+        }
+        else
+        {
         g.setColour (darkSkin ? sk::slate::ink : kCreamHi); g.fillRoundedRectangle (th, 3.0f);
         g.setColour (juce::Colours::black.withAlpha (0.45f)); g.drawRoundedRectangle (th, 3.0f, 1.0f);
+        }
         if (darkSkin && n >= 0.985f) maxRunes (g, { th.getCentreX(), th.getY() + 2.0f }, index, 16.0f);
         const juce::Rectangle<float> pill (b.getRight() - 70.0f, b.getCentreY() - 9.0f, 68.0f, 18.0f);
         g.setColour (kScreen); g.fillRoundedRectangle (pill, 3.0f);
@@ -623,6 +724,27 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     // ---- the strip at the foot (every page): Mix and Output
     mixStrip = std::make_unique<pcon::Strip> (typed, pMix, "MIX");       mixStrip->setBounds (32, 552, 400, 32); addAndMakeVisible (*mixStrip);
     outStrip = std::make_unique<pcon::Strip> (typed, pOutput, "OUTPUT"); outStrip->setBounds (468, 552, 400, 32); addAndMakeVisible (*outStrip);
+    markPlated();
+    set3D (pcon::load3D());                                                // the 3D look (a test): the user's choice, off until they turn it on
+}
+
+void PrismConsole::markPlated()
+{
+    auto onMain = [this] (const juce::Component* c) { for (const auto& e : pageOf) if (e.c == c) return e.page == 0; return false; };
+    for (auto& k : keys) k->plated = onMain (k.get()) && ! k->sw && ! k->screenStyle;
+    for (auto* k : { &prevKey, &nextKey, &randKey, &pageKey1, &pageKey2, &binKey, &skinKey, &bypassKey }) k->plated = true;   // not the licence key (it goes once the key is in)
+    for (auto& d : dials) d->plated = onMain (d.get());
+    for (auto& x : extraScreens) x->plated = onMain (x.get());
+    for (auto* x : { &brand, &presetScreen, &hexScreen, &chainScreen }) x->plated = true;
+    mixStrip->plated = outStrip->plated = true;
+}
+
+void PrismConsole::set3D (bool on)
+{
+    pcon::threeD = on;
+    helpButton.setAlpha (show3D() && pcon::plates().base.isValid() ? 0.0f : 1.0f);   // the plate has the help key (it still takes the click)
+    plateCache = {}; sheenCache = {};
+    repaint();
 }
 
 pcon::Hit* PrismConsole::addHit (juce::Rectangle<int> r)
@@ -777,15 +899,22 @@ void PrismConsole::flip (const char* id)
     }
 }
 
+static constexpr int kItem3D = 91001;   // the preset menu's 3D item (presets are 1..n, PLACE is 90001-90002)
+
 void PrismConsole::presetMenu()
 {
     juce::PopupMenu m;
     const int cur = typed.getPresetIndex();
     sk::fillPresetMenu (m, typed, cur);
     sk::clip::addItems (m, typed, typed.getName());                                   // PLACE: copy / paste between consoles (SkPlaceClip.h)
+    m.addSeparator(); m.addItem (kItem3D, "3D look (test, MAIN page)", true, pcon::threeD);   // 2.25: off by default, kept for the user
     m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
-                     [this] (int r) { if (sk::clip::handle (r, typed, typed.getName())) return; if (r > 0) typed.applyPreset (r - 1); });
+                     [this] (int r)
+                     {
+                         if (r == kItem3D) { pcon::save3D (! pcon::threeD); set3D (! pcon::threeD); return; }
+                         if (sk::clip::handle (r, typed, typed.getName())) return; if (r > 0) typed.applyPreset (r - 1);
+                     });
 }
 
 void PrismConsole::timerCallback()
@@ -819,7 +948,9 @@ void PrismConsole::timerCallback()
         const juce::String tx = juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String();
         if (c.first->text != tx) { c.first->text = tx; c.first->repaint(); }
     }
-    if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick(); }     // for the screenshot tool
+    if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick();
+                          if (const char* e3 = std::getenv ("SK_3D")) set3D (std::atoi (e3) != 0);
+                          if (std::getenv ("SK_PLATE") != nullptr) { platePrint = true; for (auto* c : getChildren()) c->setVisible (false); repaint(); } }     // for the screenshot tool (SK_PLATE: the bare panels, the print for the 3D plate)
     for (auto* d : lineDials[sel]) d->setAlpha (sel < juce::roundToInt (typed.getParam (pLines)) ? 1.0f : 0.45f);          // a line that is off
 }
 
@@ -839,7 +970,30 @@ void PrismConsole::paint (juce::Graphics& g)
         }
         well (gg, { 20, 548, 860, 40 });                                        // the strip: Mix and Output
     };
-    if (darkSkin)
+    if (show3D() && plates().base.isValid())
+    {   // the 3D look: the rendered plate (scaled once to the screen's pixels and kept), then the live parts on top
+        const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+        const int pw = (int) std::ceil (b.getWidth() * sc), ph = (int) std::ceil (b.getHeight() * sc);
+        if (! plateCache.isValid() || plateCache.getWidth() != pw || plateCacheDark != darkSkin)
+        {
+            plateCache = juce::Image (juce::Image::RGB, pw, ph, false);
+            juce::Graphics ig (plateCache); ig.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+            ig.drawImage (plates().base, juce::Rectangle<float> (0.0f, 0.0f, (float) pw, (float) ph));
+            plateCacheDark = darkSkin; sheenCache = {};
+        }
+        g.setOpacity (1.0f); g.drawImage (plateCache, b);
+        if (darkSkin)
+        {   // the glow still breathes, between the panels
+            juce::Path gaps; gaps.setUsingNonZeroWinding (false); gaps.addRectangle (b);
+            for (auto r : { juce::Rectangle<float> (20, 14, 860, 40), { 20, 64, 860, 280 }, { 20, 352, 280, 188 }, { 308, 352, 292, 188 }, { 608, 352, 272, 188 }, { 20, 548, 860, 40 } })
+                gaps.addRoundedRectangle (r, 10.0f);
+            const auto tc = sk::slate::ember.darker (0.7f);
+            juce::ColourGradient wash (tc.withAlpha (0.0f), 0.0f, b.getY(), tc.withAlpha (juce::jmin (0.5f, 0.3f * sk::slate::haunt().glow())), 0.0f, b.getBottom(), false);
+            wash.addColour (0.42, tc.withAlpha (0.0f));
+            g.setGradientFill (wash); g.fillPath (gaps);
+        }
+    }
+    else if (darkSkin)
     {
         sk::slate::backdrop (g, b);
         const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
@@ -859,6 +1013,7 @@ void PrismConsole::paint (juce::Graphics& g)
         g.fillRect (b);
         panels (g);
     }
+    if (platePrint) return;
     if (page >= 1) { for (const auto& c : extraCaps) if (c.pg == page) caption (g, c.t, c.r, kInk); }
     else
     {
@@ -868,6 +1023,23 @@ void PrismConsole::paint (juce::Graphics& g)
         caption (g, "MOTION AND MODE", { 622, 357, 240, 12 }, kInk);
     }
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
+}
+
+void PrismConsole::paintOverChildren (juce::Graphics& g)
+{
+    if (! show3D()) return;
+    const auto& sh = pcon::plates().sheen;                                   // the glass over the screens catches the light
+    if (! sh.isValid()) return;
+    const auto b = getLocalBounds().toFloat();
+    const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    const int pw = (int) std::ceil (b.getWidth() * sc), ph = (int) std::ceil (b.getHeight() * sc);
+    if (! sheenCache.isValid() || sheenCache.getWidth() != pw)
+    {
+        sheenCache = juce::Image (juce::Image::ARGB, pw, ph, true);
+        juce::Graphics ig (sheenCache); ig.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        ig.drawImage (sh, juce::Rectangle<float> (0.0f, 0.0f, (float) pw, (float) ph));
+    }
+    g.setOpacity (1.0f); g.drawImage (sheenCache, b);
 }
 
 //==============================================================================
@@ -1174,7 +1346,7 @@ void PrismConsole::setPage (int p)
     page = p; panelCache = {};
     for (auto& e : pageOf) e.c->setVisible (e.page == page);
     if (page == 0) selectLine (sel);
-    repaint();
+    set3D (pcon::threeD);
 }
 
 pcon::Key* PrismConsole::cycleKey (int param, juce::Rectangle<int> b)

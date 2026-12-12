@@ -50,6 +50,20 @@ namespace pcon
     };
     inline const char* const kNoteName[12] = { "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B" };
 
+    // Prism 2.25: the 3D look, a test that is off by default. The MAIN page sits on plates rendered in Blender (Assets/, art in
+    // prism-blender/prism_scene.py --plate): the panels, bezels, knob caps, key caps and fader slots are pictures; the live parts (arcs,
+    // pointers, lit keys, labels, values, the screens with their CRT effects, the faders) are drawn in code on top. Kept for the user,
+    // like the skin (one file on this computer).
+    inline bool threeD = false;          // the user's choice (the MAIN page only: the other pages stay drawn)
+    struct Plates { juce::Image base, lit, sheen; };
+    struct PlateStore { Plates light, dark; };   // shared by the open Prism windows (a juce::SharedResourcePointer)
+    const Plates& plates();              // the current skin's: base (no live parts), lit (every key lit, the fader thumbs), sheen (the glass)
+    bool on3D (const juce::Component& c); // c's window shows the 3D look now
+    // draw a plate clipped to clip (local), for a component whose top left sits at at in the window
+    void drawPlate (juce::Graphics& g, const juce::Image& img, juce::Point<float> at, juce::Rectangle<float> clip);
+    juce::Point<float> windowPos (const juce::Component& c);
+    bool load3D(); void save3D (bool on);
+
     inline juce::Font mono (float h, bool bold = true)
     {
         return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h, bold ? juce::Font::bold : juce::Font::plain));
@@ -66,6 +80,7 @@ namespace pcon
         float font = 11.0f;
         bool screenStyle = false;        // drawn as part of a CRT (the title screen's page key)
         bool sw = false;                 // drawn as a little slide switch that says ON or OFF (the number is its text)
+        bool plated = false;             // its cap is on the 3D plate
 
         explicit Key (juce::String t = {}) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
         void paint (juce::Graphics& g) override;
@@ -96,6 +111,7 @@ namespace pcon
     public:
         // opt-in: while altOn() is true the dial stands for another parameter (altIndex) under altLabel (Time becomes the note length when Tempo Sync is on)
         int altIndex = -1; juce::String altLabel; std::function<bool()> altOn;
+        bool plated = false;             // its cap is on the 3D plate
         Dial (sk::SkProcessorBase& p, int idx, juce::String label);
         ~Dial() override { stopTimer(); }
         void paint (juce::Graphics& g) override;
@@ -138,6 +154,7 @@ namespace pcon
     {
     public:
         std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw;
+        bool plated = false;             // its bezel is on the 3D plate
         // opt-in: a screen that can be dragged on (the room and the place tables); the point is in the screen's own coordinates
         std::function<void (juce::Point<float>)> onDown, onDrag;
         std::function<void (juce::Point<float>, float)> onWheel;
@@ -209,6 +226,7 @@ namespace pcon
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
         void refresh() { const float v = proc.getParam (index); if (v != last || (darkSkin && prm != nullptr && prm->convertTo0to1 (v) >= 0.985f)) { last = v; repaint(); } }
         int currentIndex() const { return index; }
+        bool plated = false;             // its slot is on the 3D plate
     private:
         juce::Rectangle<float> track() const { return { 44.0f, getHeight() * 0.5f - 2.0f, (float) getWidth() - 44.0f - 80.0f, 4.0f }; }
         void setFromX (float x);
@@ -225,6 +243,8 @@ public:
     ~PrismConsole() override { stopTimer(); setLookAndFeel (nullptr); }
 
     void paint (juce::Graphics& g) override;
+    void paintOverChildren (juce::Graphics& g) override;
+    bool show3D() const { return pcon::threeD && page == 0; }
     void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }
 
     static constexpr int kW = 900, kH = 624;
@@ -243,6 +263,8 @@ private:
     void drawEchoMap (juce::Graphics& g, juce::Rectangle<float> r);
     sk::game::MeterState meters;
     void setPage (int p);
+    void set3D (bool on);
+    void markPlated();                                // the keys, dials, screens and faders that are on the plate (MAIN)
     // Prism 2.23: the path pad. A glass screen on every page with three cells down each side (a value to drag, a choice, a switch) and a pad in
     // the middle (MAIN: the lines as points, time across, pitch up; EXTRAS: the room; GAME: the place tables), a row of cards under it, the Mix
     // and Output strip at the foot. The cells are drawn by the glass (so the CRT, its glitches and the cracks run over them) with a Hit on top.
@@ -289,7 +311,7 @@ private:
     std::unique_ptr<sk::band::Watch> bandWatch; std::unique_ptr<sk::band::Slider> bandSlider; std::unique_ptr<sk::band::TimeSlider> bandTime; juce::String bandName;
     std::vector<int> pageControls();                  // RND: the dials and choice keys on show
     void randomisePage(); void randMenu();
-    std::vector<std::pair<pcon::Key*, int>> cycles; std::vector<double> taps; int page = 0, building = 0; bool startPageDone = false;
+    std::vector<std::pair<pcon::Key*, int>> cycles; std::vector<double> taps; int page = 0, building = 0; bool startPageDone = false, platePrint = false;
     pcon::Key pageKey1, pageKey2, thirdKey;
     pcon::Key* key (const juce::String& text, juce::Rectangle<int> b, float font, std::function<bool()> on, std::function<void()> click, const juce::String& tip);
     pcon::Dial* dial (int param, const juce::String& label, juce::Rectangle<int> b);
@@ -301,6 +323,7 @@ private:
 
     prm::Dsp::View view {};
     juce::Image panelCache; double panelCacheAt = 0.0; int hauntTick = 0;
+    juce::SharedResourcePointer<pcon::PlateStore> plateStore; juce::Image plateCache, sheenCache; bool plateCacheDark = false;
     bool haveView = false;
     int lastHits = -1, blink = 0;
     float t = 0.0f, inSm = 0.0f;
