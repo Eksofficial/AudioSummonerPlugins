@@ -201,13 +201,13 @@ namespace anv
             case pGDist: return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second. Shared with the other consoles on this track while the track link is on.";
             case pAtk0: case pAtk1: case pAtk2: case pAtk3: return "How much the start of every sound in this band is turned up (positive) or softened (negative). The attack is found as the fast level running ahead of the slow one, so there is no threshold to set.";
             case pSus0: case pSus1: case pSus2: case pSus3: return "How much of this band's body and tail is turned up (positive) or dried out (negative). It leaves the start of a hit alone and does not lift the noise floor (see Floor on the extras page).";
-            case pDrv0: case pDrv1: case pDrv2: case pDrv3: return "How hard this band is saturated. The level is kept about even, so the dial changes the colour more than the loudness.";
+            case pDrv0: case pDrv1: case pDrv2: case pDrv3: return "How hard this band is saturated. The make-up gain is set for a loud sound (a -12 dBFS tone keeps about its level), so on loud material the dial changes the colour more than the loudness; quiet sound comes up a lot as it is driven (a -30 dBFS tone by about 19 dB at Drive 100).";
             case pLvl0: case pLvl1: case pLvl2: case pLvl3: return "This band's level after the shaper and the saturator.";
             case pX1: return "Where the Low band ends and the Low Mid band begins (a 24 dB per octave Linkwitz-Riley split: the bands add back flat).";
             case pX2: return "Where the Low Mid band ends and the High Mid band begins.";
             case pX3: return "Where the High Mid band ends and the High band begins.";
             case pSpeed: return "How fast every follower runs, in all bands. Faster catches shorter clicks, slower works on the larger swing of a phrase.";
-            case pMix: return "Dry to shaped. The dry sound is delayed to line up with the bands.";
+            case pMix: return "Dry to shaped. The dry sound is delayed and phase-matched to line up with the bands, so a blend does not comb at the crossovers.";
             case pOutput: return "Output level.";
             case pCeiling: return "Maximum output level (look-ahead limiter on every pair of channels).";
             case pType0: case pType1: case pType2: case pType3: return "The saturator in this band. Tape: smooth and symmetric (odd harmonics). Tube: lopsided, with even harmonics. Diode: a hard side and a soft side. Fold: the wave folds back on itself, a metallic edge. Clip: a hard clipper, flat tops. Fuzz: part rectified, an octave and a buzz. Click to pick from the pictures.";
@@ -217,7 +217,7 @@ namespace anv
             case pSatPos: return "Whether the saturator comes before the shaper (it saturates the sound as it is, then the shaper works on the result) or after it (a boosted transient is driven harder).";
             case pHitSat: return "Makes the Drive follow the hit. Positive: the saturation bites on the attack and eases off in the tail. Negative: it works on the tail and leaves the attack clean. 0 is even.";
             case pSatMix: return "How much of the saturation is heard: 0 is none, 100 is all of it (the clean band stays underneath).";
-            case pOver: return "Runs the saturators at twice the sample rate, so the new highs do not fold back as a harsh alias. Costs a little more CPU.";
+            case pOver: return "Runs the saturators at four times the sample rate, so the new highs do not fold back as a harsh alias. Costs more CPU.";
             case pRange: return "The most a band can be turned up or down by Attack or Sustain at 100 %.";
             case pFloor: return "Below this level the Sustain dial stops lifting, so a quiet room noise is not pulled up between hits.";
             case pFast: return "How quickly the fast follower rises: the shorter, the sooner a hit is found.";

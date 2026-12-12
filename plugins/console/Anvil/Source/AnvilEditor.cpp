@@ -388,7 +388,7 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
         valueCell (cellRect (G, false, 1), "HIT SAT", pHitSat);
         valueCell (cellRect (G, false, 2), "SAT BLEND", pSatMix);
         choiceCell (cellRect (G, true, 0), "STEREO", pStMode);
-        toggleCell (cellRect (G, true, 1), "OVERSAMPLE", pOver, "2X", "OFF");
+        toggleCell (cellRect (G, true, 1), "OVERSAMPLE", pOver, "4X", "OFF");
         toggleCell (cellRect (G, true, 2), "DELTA LISTEN", pDelta);
     }
     card ({ 20, 352, 452, 188 }, "THE FOLLOWERS", "HOW EACH BAND HEARS A HIT");

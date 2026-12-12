@@ -93,7 +93,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Chantry | 1.22.1 |
 | | | Reckoner | 1.21.1 |
 | | | Nimbus | 1.16.1 |
-| | | Anvil | 1.12.1 |
+| | | Anvil | 1.13.0 |
 | | | Warden | 1.6.0 |
 | | | Fray | 1.10.1 |
 | | | Vault | 1.10.1 |
@@ -114,6 +114,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Anvil 1.13.0 (2026-12-12): no comb at the crossovers in a blend, no clicks on switches
+- **Mix and Delta no longer comb at the crossovers.** The dry sound now goes through the same all-pass the four bands add up to. Mix 50 with nothing set: 150 Hz -11.1 / 900 Hz -27.8 / 4.5 kHz -9.9 dB before, 0.0 dB everywhere now; Delta with nothing set is silent (about -94 dB, was up to +6 dB). Parallel Crunch, Room Mic Smash, Lofi Diode Break and Breakbeat Fuzz are 2 to 3.3 dB louder (nothing cancels at the crossovers any more); Transient Delta is 9.2 dB quieter, because it now plays only what the shaping changes.
+- **Linked mode no longer weakens on silent channels.** A channel counts in the linked gain only while it has sound in that band, so the BIN / monitor key and an empty centre no longer change the sound. All Attacks +100 on a stereo hit: +6.4 dB on a stereo track, now also +6.4 dB on 5.1 and as virtual 7.1 (was +1.5 and +1.0 dB).
+- **A saturator type change no longer clicks**: the new curve crossfades in over 10 ms and the anti-aliasing step starts on the new curve. Largest step Tape to Tube 0.81 -> 0.030, Tape to Clip 0.50 -> 0.029, Tape to Fuzz 0.97 -> 0.059 (0.03 to 0.06 with no change).
+- **Drive or Sat Blend going to 0 no longer clicks**: the saturator fades in and out over 3 ms, starts again with fresh anti-aliasing memory, lets its DC blocker ring out, and Sat Blend glides like the other dials. Fuzz Drive 0 <-> 40: 0.275 -> 0.059 (0.059 with no change); Sat Blend 0 <-> 100: 0.187 -> 0.059.
+- **Switching Stereo between Linked / Dual and Mid / Side no longer clicks**: the filters' and delays' memories are carried into the new pair. No shaping: 0.467 -> 0.020 (0.020 normal); with shaping and Drive on every band: 0.391 -> 0.078 (0.046 normal; the followers settle on the new pair).
+- **The saturators sound the same at every sample rate**: the DC blocker after the curve is about 38 Hz at every rate (it was 38 Hz at 48 kHz but 153 Hz at 192 kHz). Low band, Drive 60, 60 Hz at -12 dBFS, Tape fundamental +1.38 dB at 48 kHz and now +1.38 at 192 kHz (was +0.29); Fuzz 2nd harmonic -12.4 dB at both (was -16.1 at 192 kHz). 44.1 and 48 kHz sound as before.
+- The Drive help now says what it does: the make-up is set for a loud sound, so quiet sound comes up a lot as it is driven (+19 dB at -30 dBFS at Drive 100).
+- The Oversample switch reads 4X and its help says four times the sample rate (it has been 4x since 1.11.0). The Mix help says the dry sound is phase-matched.
 
 ### Orbit 1.2.0 (2026-12-12): even 5.x and 7.x decode, no rotation zipper, Size keeps the level
 - **The Speakers decode is even on 5.x and 7.x**: a decoder made for each layout (energy-preserving AllRAD, tables optimised offline) replaces the plain sampling decoder with its switched-off speaker weights. A point source going round 5.1: level swing 5.34 -> 0.31 dB, worst direction error 36.7 -> 18.4 degrees; 7.1: 1.66 -> 0.03 dB and 14.9 -> 1.6 degrees; quad unchanged (exact).
