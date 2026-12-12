@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.7.0 |
-| Beastiary | 1.25.0 | Lich | 3.2.3 |
+| Beastiary | 1.25.0 | Lich | 3.3.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -114,6 +114,14 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Lich 3.3.0 (2026-12-12): audit bug fixes
+- Slam now works on every output in 5.1 and 7.1 (the centre used to pass untouched); the LFE is left out of the detector.
+- Creature amount, the second voice, Polish, echo time and the creature tricks now fade instead of clicking when moved or automated.
+- Pre-Whisper keeps the words in time with the dry track.
+- Renders keep going until the tail has died away (at most 8 s more), so long echoes are no longer cut off.
+- The effect chain shows when a module is on only because of Tier or Size ("TIER 35%", "BOSS VOICE"), and its power button turns off the knob part.
+- The output picture no longer shows "over ceiling" at default settings.
 
 ### Distance track link removed: Anvil 1.14.0, Chantry 1.23.0, Nimbus 1.17.0, Prism 2.24.0, Vane 1.20.0, Fray 1.11.0, Temper 2.23.0, Thud 1.9.0 and Vault 1.11.0 (2026-12-12): the Distance track link is removed
 - **The Distance is no longer shared between plugins by track name**: the TRACK LINK key under the Distance dial is gone, with the shared file behind it (kit: `SkTrackLink.h` removed). It could load a Distance from another project, or another plugin's, on a track with the same name. Each plugin now keeps its own Distance in its session and presets; the curve is the same on every console as before. The Distance dial takes the key's place.

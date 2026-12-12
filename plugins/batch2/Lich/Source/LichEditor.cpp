@@ -594,8 +594,8 @@ namespace
         { "Render",       "A take, rendered with the whole line in view.",  "" }
     };
 
-    // how much of a module is on (0 to 1)
-    float moduleAmount (sk::SkProcessorBase& p, int m)
+    // how much of a module's own knob is on (0 to 1): what its power button turns on and off
+    float knobAmount (sk::SkProcessorBase& p, int m)
     {
         const int param = kChain[m].param;
         float amount = n01 (p, param);
@@ -603,11 +603,33 @@ namespace
         return amount;
     }
 
+    // what Tier and Size add on top of the knob (they play even with the knob at 0)
+    float macroAmount (sk::SkProcessorBase& p, int m)
+    {
+        const int param = kChain[m].param;
+        const int tierIdx = (int) std::lround (p.getParam (pTier)), size = (int) std::lround (p.getParam (pSize));
+        if (param == pSecondLevel) return tierIdx == 2 && (int) std::lround (p.getParam (pSecond)) == 0 ? 0.4f : 0.0f;   // a Boss's lower voice
+        return (float) Dsp::macroAdd (param, tierIdx, size);
+    }
+
+    // how much of a module plays (0 to 1): the knob and what Tier and Size add
+    float moduleAmount (sk::SkProcessorBase& p, int m)
+    {
+        return juce::jmin (1.0f, knobAmount (p, m) + juce::jmax (0.0f, macroAmount (p, m)));
+    }
+
     juce::String moduleValue (sk::SkProcessorBase& p, int m)
     {
         if (moduleAmount (p, m) <= 0.001f) return "off";
         const int param = kChain[m].param;
-        return param == pSecondLevel ? choiceName (p, pSecond) : skc::formatValue (p.info (param), p.getParam (param));
+        const float add = macroAmount (p, m);
+        const int tierIdx = (int) std::lround (p.getParam (pTier)), size = (int) std::lround (p.getParam (pSize));
+        const bool bySize = Dsp::macroAdd (param, 0, size) > 0.0, byTier = Dsp::macroAdd (param, tierIdx, 1) > Dsp::macroAdd (param, 0, 1);
+        const juce::String from = bySize && byTier ? "TIER + SIZE" : bySize ? "SIZE" : "TIER";
+        if (knobAmount (p, m) <= 0.001f)   // on only through Tier / Size: say so (its power button adds the knob; Tier / Size take it away)
+            return param == pSecondLevel ? juce::String ("BOSS VOICE") : from + " " + juce::String (juce::roundToInt (add * 100.0f)) + "%";
+        const auto v = param == pSecondLevel ? choiceName (p, pSecond) : skc::formatValue (p.info (param), p.getParam (param));
+        return add > 0.001f ? v + " +" + juce::String (juce::roundToInt (add * 100.0f)) : v;
     }
 
     // The little pictures of the stages (a 40 x 40 box, drawn as strokes)
@@ -1216,8 +1238,9 @@ namespace
             default:  // the output: a meter held under the Ceiling (Output sets the height), a spread of wet dots (Spread, Mix) over a dry one
             {
                 const float wd = n01 (p, pWidth), mx = n01 (p, pMix);
-                const auto& oi = p.info (pOutput);
-                const float outN = n01 (p, pOutput), ceilN = juce::jlimit (0.0f, 1.0f, (p.getParam (pCeiling) - oi.lo) / (oi.hi - oi.lo));
+                // both on one dBFS scale (-30..+6): the bar is a typical -6 dBFS peak moved by Output, so it only goes rust when Output pushes that peak over the Ceiling
+                const auto toN = [] (float db) { return juce::jlimit (0.0f, 1.0f, (db + 30.0f) / 36.0f); };
+                const float outN = toN (-6.0f + p.getParam (pOutput)), ceilN = toN (p.getParam (pCeiling));
                 const float bh = 34.0f * outN, ch = 34.0f * ceilN, top = juce::jmin (bh, ch);
                 g.setColour (gold.withAlpha (0.8f));
                 g.fillRect (14.0f, 42.0f - top, 16.0f, top);
@@ -1333,7 +1356,7 @@ void LichChain::mouseDown (const juce::MouseEvent& e)
 void LichChain::togglePower (int m)
 {
     const int param = kChain[m].param;
-    const bool on = moduleAmount (proc, m) > 0.001f;
+    const bool on = knobAmount (proc, m) > 0.001f;   // (the knob: what Tier and Size add stays until they change)
     if (param == pSecondLevel)
     {
         if (on)
