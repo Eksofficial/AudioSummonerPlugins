@@ -103,7 +103,8 @@ namespace lot
             for (auto& s : sparks) s.on = false;
             playT = -1; armed = false; recording = false; holdoff = 0;
             for (auto& h : hold) h = 0.0;
-            holdN = 0;
+            holdN = 0.0;
+            tailG = 1.0;
             dirty = true;
         }
 
@@ -183,7 +184,7 @@ namespace lot
             const double rk = rarityF / 4.0;
             reverb.set (1.0 + 0.6 * rk, 0.6 + 2.4 * rk + 1.5 * shineLv, 9000.0, 1.0);
             spatial.place (centre, 0.0, 0.0, 0.7071, 0.7071);
-            holdN = 1 + (int) std::lround (7.0 * retro * retro);
+            holdN = (1.0 + (double) std::lround (7.0 * retro * retro)) * sr / 48000.0;   // the hold in time: N samples at 48 kHz
             bits = std::pow (2.0, 15.0 - 11.0 * retro);
             updateSeedGain();
             dirty = false;
@@ -226,7 +227,8 @@ namespace lot
                 for (auto& v : voices)
                 {
                     if (! v.on) continue;
-                    const double s = voiceSample (v);
+                    double s = voiceSample (v);
+                    if (v.rel > 0) { s *= (double) v.rel / relLen; if (--v.rel == 0) v.on = false; }   // an old note fading under a new play
                     bus.add (s, v.pan);
                     send += s;
                 }
@@ -257,9 +259,11 @@ namespace lot
                 // 8-bit: hold and quantise every channel
                 if (retro > 0.001)
                 {
-                    if (++holdCount >= holdN)
+                    holdCount += 1.0;
+                    if (holdCount >= holdN)
                     {
-                        holdCount = 0;
+                        holdCount -= holdN;
+                        if (holdCount >= 1.0) holdCount = 0.0;   // the hold got shorter: start again
                         for (int i = 0; i < bus.n; ++i) hold[(size_t) i] = std::round (bus.v[i] * bits) / bits;
                     }
                     const double m = std::min (1.0, retro * 1.6);
@@ -269,11 +273,13 @@ namespace lot
                 // your own shine sound rings out after the last note, into the shimmer
                 if (shineT >= 0)
                 {
-                    const double sh = slotSmp (3, shinePos) * slotGain (3) * shineLv * 0.9;
+                    double sh = slotSmp (3, shinePos) * slotGain (3) * shineLv * 0.9;
+                    bool faded = false;
+                    if (shineRel > 0) { sh *= (double) shineRel / relLen; faded = --shineRel == 0; }
                     shinePos += rootRat;
                     bus.add (sh, centre);
                     send += sh * 1.6;
-                    if (++shineT > (long long) slotLen (3)) shineT = -1;
+                    if (faded || ++shineT > (long long) slotLen (3)) { shineT = -1; shineRel = 0; }
                 }
 
                 // the shine
@@ -296,6 +302,7 @@ namespace lot
                 }
             }
 
+            if (tailG < 1.0) { tailBus.scaleAll (tailG); tailG = std::min (1.0, tailG + tailGStep); }
             bus.mix (tailBus);
             if (flavour > 0 && flavAmt > 0.0) touch (bus);
             bus.scaleAll (outGain * (playT >= 0 ? fadeGain : 0.0));
@@ -336,7 +343,7 @@ namespace lot
                     }
                     case 2:   // Corrupted: a lower sample rate and fewer bits, and now and then a stutter of the last 60 ms
                     {
-                        const double hf = 1.0 + 5.0 * a, lv = std::pow (2.0, 12.0 - 7.0 * a);
+                        const double hf = (1.0 + 5.0 * a) * sr / 48000.0, lv = std::pow (2.0, 12.0 - 7.0 * a);   // the hold in time (samples at 48 kHz)
                         if (i == 0) { flavHold += 1.0; if (flavHold >= hf) flavHold -= hf; }
                         if (flavHold < 1.0) flavSrc[(size_t) i] = std::round (x * lv) / lv;
                         x = flavSrc[(size_t) i];
@@ -404,7 +411,7 @@ namespace lot
         struct Voice
         {
             bool on = false, chordVoice = false;
-            int n = 0, len = 1, chimeLen = 1, seedLen = 0;
+            int n = 0, len = 1, chimeLen = 1, seedLen = 0, rel = 0;   // rel: samples left of a retrigger's fade-out (0 = none)
             double semi = 0, seedPos = 0, seedInc = 1, ph = 0, mph = 0, f = 880, amp = 1, att = 64, chimePos = 0, chimeInc = 1;
             sk::Pan pan;
         };
@@ -465,20 +472,31 @@ namespace lot
 
         void startPlay()
         {
-            if (playT >= 0) { reverb.reset(); shimRing.clear(); }
+            // PLAY again (or the next hit with Input Hits) while it rings: the notes still sounding fade out over
+            // 20 ms and the shine and room ring on under the new play, instead of stopping on the spot
+            relLen = std::max (1, (int) (0.02 * sr));
+            const bool again = playT >= 0;
+            // caught in the closing fade: what still rings starts from where that fade had got to (no jump up)
+            const int relFrom = std::max (1, (int) std::lround ((again ? fadeGain : 1.0) * relLen));
+            if (again && fadeGain < 1.0) { tailG = std::max (0.0, fadeGain); tailGStep = (1.0 - tailG) / relLen; }
             numNotes = pattern (kind, rarity, notes, chord);
             playT = 0;
             nextNote = 0;
             fadeGain = 1.0;
             ++playCount;
-            for (auto& v : voices) v.on = false;
+            for (auto& v : voices)
+            {
+                if (again && v.on) { v.rel = v.rel == 0 ? relFrom : std::min (v.rel, relFrom); }
+                else { v.on = false; v.rel = 0; }
+            }
             const double last = (numNotes + (chord ? 1.0 : 0.0)) * step;
             const double tail = chord ? 1.4 + 0.5 * rarityF : step * 1.5 + 0.25;
             sparkleUntil = (long long) ((last + tail * 0.7) * sr);
             endT = (long long) ((last + tail + 0.4 + (0.6 + 2.4 * rarityF / 4.0 + 1.5 * shineLv) * shineLv * 1.1) * sr);
             if (! usingStarter()) endT = std::max (endT, (long long) ((last + std::min (1.2, seedLen() / sr)) * sr));
             if (slotLen (3) > 0) endT = std::max (endT, (long long) ((last + slotLen (3) / sr / rootRat + 0.5) * sr));
-            shineT = -1;
+            if (again && shineT >= 0) shineRel = shineRel == 0 ? relFrom : std::min (shineRel, relFrom);
+            else { shineT = -1; shineRel = 0; }
             const double subK[6] = { 0.15, 0.3, 0.5, 0.8, 1.0, 1.25 };
             const int rb = std::min (4, (int) std::floor (rarityF)); const double rf = rarityF - (double) rb;
             subAmp = subLv * (subK[rb] + rf * (subK[rb + 1] - subK[rb])) * 0.9;
@@ -489,6 +507,7 @@ namespace lot
         void finishPlay()
         {
             playT = -1;
+            tailG = 1.0;
             reverb.reset(); shimRing.clear();
             for (auto& v : voices) v.on = false;
             for (auto& s : sparks) s.on = false;
@@ -501,6 +520,7 @@ namespace lot
             for (auto& c : voices) if (! c.on) { v = &c; break; }
             if (v == nullptr) v = &voices[(size_t) (k % NV)];
             v->on = true;
+            v->rel = 0;
             v->chordVoice = chordVoice;
             v->semi = notes[(size_t) k];
             v->n = 0;
@@ -516,7 +536,7 @@ namespace lot
             v->chimePos = 0.0;
             // your own sound may ring on past the note (up to 1.2 s)
             v->seedLen = usingStarter() ? 0 : (int) std::min (1.2 * sr, seedLen() / std::max (0.25, v->seedInc));
-            if (k == numNotes - 1 && ! chordVoice && slotLen (3) > 0) { shineT = 0; shinePos = 0.0; }
+            if (k == numNotes - 1 && ! chordVoice && slotLen (3) > 0) { shineT = 0; shinePos = 0.0; shineRel = 0; }
             const double baseHz = kind == 7 ? 220.0 : (kind == 3 ? 1318.5 : 880.0);
             v->f = baseHz * ratio;
             while (v->f > 9000.0) v->f *= 0.5;
@@ -695,6 +715,8 @@ namespace lot
 
         long long playT = -1, endT = 0, sparkleUntil = 0, subT = -1, shineT = -1;
         double shinePos = 0.0;
+        int relLen = 960, shineRel = 0;   // a retrigger's fade of the old notes and your own shine
+        double tailG = 1.0, tailGStep = 0.0;   // the room's way back up from a closing fade a retrigger caught
         double fadeGain = 1, subPh = 0, subAmp = 0, level = 0, tailLevel = 0;
         std::array<Voice, NV> voices {};
         std::array<Spark, NS> sparks {};
@@ -702,7 +724,7 @@ namespace lot
         sk::Pan centre;
 
         std::array<double, sk::MaxV> hold {};
-        int holdN = 1, holdCount = 0;
+        double holdN = 1.0, holdCount = 0.0;
 
         sk::Ring shimRing;
         sk::Shifter shimSh;

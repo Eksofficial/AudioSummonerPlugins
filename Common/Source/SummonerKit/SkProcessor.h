@@ -1106,6 +1106,14 @@ namespace sk
             return ! meta.empty();
         }
 
+        // Like readMemory, but a load the audio thread has not taken in yet counts (what the engine plays from
+        // its next block): sk::render::setMemorySlot starts from this, so back-to-back slot loads and clears all stay.
+        bool readLatestMemory (std::vector<float>& audio, std::vector<float>& meta)
+        {
+            exportMemory (audio, meta, currentSr, true);
+            return ! meta.empty();
+        }
+
         int numMemorySlots() const
         {
             if constexpr (T::hasMemory) return dsp.memSlots();
@@ -1264,7 +1272,8 @@ namespace sk
         }
 
         // Captured audio as compact slots. Meta: [sr, slots, (length, peak, flag) * slots].
-        void exportMemory (std::vector<float>& audio, std::vector<float>& meta, double sr)
+        // staged: read a load still waiting for the audio thread, if there is one (readLatestMemory)
+        void exportMemory (std::vector<float>& audio, std::vector<float>& meta, double sr, bool staged = false)
         {
             if constexpr (T::hasMemory)
             {
@@ -1273,8 +1282,9 @@ namespace sk
                 if (pendingPacked != nullptr) { audio = pendingPacked->first; meta = pendingPacked->second; return; }
                 if (! prepared) return;
                 const int slots = dsp.memSlots(), cap = dsp.memSlotCap();
-                const auto& a = dsp.memAudio();
-                const auto& m = dsp.memMeta();
+                const bool useStaged = staged && stagedReady.load() && (int) stagedMeta.size() >= slots * 3 && (int) stagedAudio.size() >= slots * cap;
+                const auto& a = useStaged ? stagedAudio : dsp.memAudio();
+                const auto& m = useStaged ? stagedMeta : dsp.memMeta();
                 if ((int) m.size() < slots * 3 || (int) a.size() < slots * cap) return;
                 meta.push_back ((float) sr);
                 meta.push_back ((float) slots);
@@ -1289,7 +1299,7 @@ namespace sk
             }
             else
             {
-                juce::ignoreUnused (audio, meta, sr);
+                juce::ignoreUnused (audio, meta, sr, staged);
             }
         }
 

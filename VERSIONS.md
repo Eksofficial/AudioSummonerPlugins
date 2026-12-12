@@ -28,8 +28,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
-| Warband | 1.12.2 | Loot | 2.6.1 |
-| Beastiary | 1.25.0 | Lich | 3.2.2 |
+| Warband | 1.12.2 | Loot | 2.7.0 |
+| Beastiary | 1.25.0 | Lich | 3.2.3 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -114,6 +114,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Lich 3.2.3 (2026-12-12): back-to-back slot edits both stay
+- A Beast row clear followed at once by a load no longer undoes the clear (kit fix in `SkRender.h`, see Loot 2.7.0).
+
+### Loot 2.7.0 (2026-12-12): your own layers in the dragged render, RESET ALL LAYERS clears all three
+- **Your own Chime, Sparkle and Shine are in the dragged render**: the drag-out render used the built-in layers, because the kit copied only slot 0 into its private engine (kit, `SkRender.h` `renderOneShot`: every slot is copied now; Castbound and Corruption, with one slot, render bit-identical on every preset).
+- **RESET ALL LAYERS clears all three layers**: only Shine was cleared, because three slot edits in a row each started from the memory the audio thread had not taken in yet (kit: `setMemorySlot` / `setMemorySlots` start from `SkProcessor::readLatestMemory`, which counts a staged load; edits a block apart give bit-identical memory).
+- The card and the note row follow Rarity blend, as the sound does (Almost Legendary shows Legendary with 7 notes and the chord).
+- 8-Bit's and Corrupted's hold are counted in time, so they sound the same at 44.1, 96 and 192 kHz (48 kHz is bit-identical).
+- PLAY again (or the next Input Hit) while it rings: the old notes and your own shine fade out over 20 ms and the room rings on under the new play, instead of stopping on the spot.
+- About text: Rarity runs to Mythic; the gear list names Rarity blend, Flavour and Flavour amount.
 
 ### Kit capture fix: Masquerade 2.0.2, Revenant 2.0.3, Castbound 1.17.2, Lich 3.2.2, Harbinger 1.21.2, Corruption 1.14.1, Farcall 3.0.2, Grindstone 1.14.2, Ono 1.11.2, Ouroboros 1.15.2, Tongues 1.12.2, Horizon 1.1.3, Reach 1.2.3, Shellshock 2.0.3, Starchaser 1.1.3, Vane 1.19.2 and Temper 2.22.1 (2026-12-12): ARM INPUT keeps recording through a host save
 - **ARM INPUT keeps recording through a host save** (kit, `SkCapture.h`): a take used to stop whenever one audio block ran without the memory lock (a save or autosave reads the memory), after it had already written over the start of the old sound, so the slot kept the old length over new audio. Up to a quarter of a second of input is now held through such blocks and written once the lock is back, so the take ends exactly as it would have without the save. Only a lock missing for longer (Lock Randomness switched on mid-take) still stops the take, as before. Takes without a save are bit-identical (checked offline).
