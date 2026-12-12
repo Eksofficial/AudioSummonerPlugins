@@ -282,6 +282,13 @@ namespace sk
     template <class D>
     struct HasLayoutMask<D, std::void_t<decltype (std::declval<D&>().setLayoutMask (0))>> : std::true_type {};
 
+    // State the engine keeps when Lock Randomness restarts it from its clean copy (optional: a type Dsp::Kept, sized
+    // like the engine's own, and Dsp::keepSwap (Kept&)). The kit swaps it out before the copy and back after, so
+    // nothing is allocated on the audio thread. Engines without it restart whole, as before.
+    template <class D, class = void> struct KeptOf { struct type {}; static constexpr bool has = false; };
+    template <class D>
+    struct KeptOf<D, std::void_t<typename D::Kept>> { using type = typename D::Kept; static constexpr bool has = true; };
+
     // Does the engine take a sidechain input? (optional Dsp::sidechain (sc, numSc)): the plugin
     // then has a second, optional input bus. Engines without it keep the single input bus.
     template <class D, class = void> struct HasSidechain : std::false_type {};
@@ -1460,7 +1467,9 @@ namespace sk
                 std::swap (dsp.memAudio(), memHoldA);
                 std::swap (dsp.memMeta(), memHoldM);
             }
+            if constexpr (KeptOf<Dsp>::has) dsp.keepSwap (kept);   // (opt-in: what the engine keeps through a restart)
             dsp = *pristine;
+            if constexpr (KeptOf<Dsp>::has) dsp.keepSwap (kept);
             if constexpr (T::hasMemory)
             {
                 std::swap (dsp.memAudio(), memHoldA);
@@ -1475,6 +1484,7 @@ namespace sk
         Dsp dsp;
         std::unique_ptr<Dsp> pristine;
         std::vector<float> memHoldA, memHoldM;
+        typename KeptOf<Dsp>::type kept;
         bool wasPlaying = false, restartPending = false, engineNonFinite = false;
         juce::StringArray userNames;
         std::vector<std::vector<float>> userValues;

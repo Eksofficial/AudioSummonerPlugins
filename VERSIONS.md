@@ -91,7 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Prism | 2.26.0 |
 | | | Vane | 1.21.1 |
 | | | Chantry | 1.25.0 |
-| | | Reckoner | 1.22.1 |
+| | | Reckoner | 1.22.2 |
 | | | Nimbus | 1.18.0 |
 | | | Anvil | 1.14.0 |
 | | | Warden | 1.6.0 |
@@ -116,6 +116,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Reckoner 1.22.2 (2026-12-12): the Fix Timeline survives Lock Randomness
+- The Fix Timeline is no longer wiped when Lock Randomness restarts the engine on play. Before, every play with Lock on copied the clean engine over it, so the recorded Timeline, a session's loaded one waiting to be taken in, and REC in progress were lost.
+- Kit (opt-in, only Reckoner uses it): an engine can name state it keeps through that restart (Dsp::Kept and keepSwap). The kit swaps it out and back, with nothing allocated on the audio thread. Every other plugin restarts exactly as before.
+- tests/t_keep.cpp: 4 checks.
 
 ### Vane 1.21.1 (2026-12-12): no clicks when the fly-by jumps
 - Fly Position moved by hand or from a game no longer clicks. The place's level and pan now move sample by sample between updates (they stepped every 8 samples), and the glide starts and ends gently. A 20 to 80 jump: the click energy (4th difference) 0.023 down to 0.0012 (synthetic). The quick pitch sweep of a fast move stays: that is the Doppler.

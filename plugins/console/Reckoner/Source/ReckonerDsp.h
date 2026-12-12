@@ -748,6 +748,19 @@ namespace rkn
             tlStaged.store (true, std::memory_order_release);
             return true;
         }
+        // 1.22.2: the Timeline survives Lock Randomness's restart on play (the kit copied the clean engine over it and wiped it)
+        struct Kept
+        {
+            std::vector<int8_t> tab = std::vector<int8_t> ((size_t) kCells * kHelpers, 0), st = std::vector<int8_t> ((size_t) kCells * kHelpers, 0);
+            std::vector<uint8_t> valid = std::vector<uint8_t> ((size_t) kCells, 0), stV = std::vector<uint8_t> ((size_t) kCells, 0);
+            bool staged = false, rec = false, seen = false;
+        };
+        void keepSwap (Kept& k)
+        {
+            std::swap (tlTab, k.tab); std::swap (tlValid, k.valid); std::swap (stTab, k.st); std::swap (stValid, k.stV);
+            const bool s = tlStaged.load (std::memory_order_acquire); tlStaged.store (k.staged, std::memory_order_release); k.staged = s;
+            std::swap (tlRec, k.rec); std::swap (tlSeen, k.seen);
+        }
         bool timelineRecorded() const { for (int i = 0; i < kCells; ++i) if (tlValid[(size_t) i]) return true; return false; }
 
         void fillView (View& v) const
