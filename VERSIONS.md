@@ -89,15 +89,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reach | 1.2.2 |
 | | | Delve | 1.1.3 |
 | | | Prism | 2.23.1 |
-| | | Vane | 1.19.0 |
-| | | Chantry | 1.22.0 |
-| | | Reckoner | 1.21.0 |
-| | | Nimbus | 1.16.0 |
-| | | Anvil | 1.12.0 |
-| | | Warden | 1.5.1 |
-| | | Fray | 1.10.0 |
-| | | Vault | 1.10.0 |
-| | | Thud | 1.8.0 |
+| | | Vane | 1.19.1 |
+| | | Chantry | 1.22.1 |
+| | | Reckoner | 1.21.1 |
+| | | Nimbus | 1.16.1 |
+| | | Anvil | 1.12.1 |
+| | | Warden | 1.6.0 |
+| | | Fray | 1.10.1 |
+| | | Vault | 1.10.1 |
+| | | Thud | 1.8.1 |
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Sanctum | 0.4.0 |
@@ -208,6 +208,16 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
 - The window is in the house's Grimoire look (ember, old gold and blood accents on soot); drawn on Linux, not yet built for Windows or macOS.
   The prototype was called Vellum; the plugin is Gurdy (its hurdy-gurdy voice is `tHurdy` in the engine).
 
+### Warden 1.6.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's look in Warden's own shape (900 x 624, was 672 high): MAIN has the glass with what the gate, the de-esser and the limiter take off over time and now, the three switches (Gate, De-esser, Limiter) down the left and the report (Peak, click it to reset; Most Off; Loudness) down the right. Under it a card each for the gate / expander, the de-esser and the limiter (with the latency). Input and Ceiling are long faders at the foot of both pages.
+- **EXTRAS:** the loudness in and out on the glass, with what the gate hears (high-pass, low-pass), Hysteresis | the de-esser's Attack, Click Sens. and Gate the LFE as cells; how the gate answers, how the de-esser answers, and what each channel gives up.
+- The dark skin keeps the CRT and its glitches, the prompt line, cracks, runes off dials, cells and faders at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Vault 1.10.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
 ### Vault 1.10.0 (2026-12-12): the path pad
 - **A new window, the same sound.** Prism's look in Vault's own shape (900 x 624, was 672 high): MAIN has the glass with the decay map and the sixteen lines in the middle, Algorithm, Size, Decay down the left and Pre-delay, Damping, Bass Decay down the right. Under it THE ROOM (Diffusion, Modulation, Early, Place, Width, Room Seed), THE TAIL (Shimmer and its four voices, Bloom, Duck, Freeze) and what the tail is doing. Mix and Output are long faders at the foot of every page.
 - **EXTRAS:** the decay map on the glass with Mod Rate, Low Cut, High Cut | the ducker's Attack and Release, Room Seed as cells; THE ALGORITHM (its keys and what each does), THE DUCKER (how far it ducks now) and ROOM AND SURROUND (Wet Only, the LFE).
@@ -215,10 +225,18 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
 - The dark skin keeps the CRT and its glitches, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
 - Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
+### Fray 1.10.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
 ### Fray 1.10.0 (2026-12-12): the path pad
 - **A new window, the same sound.** Prism's look in Fray's own shape (900 x 624, was 672 high): MAIN has the glass with the curve and the tremolo over time in the middle, Bands, Tone, Damage down the left and the tremolo's mode, Depth and Rate down the right. Under it THE DRIVE (a mode key and a drive for each band, Oversample, Delta, Drive LFE, the two splits, Bias, Follow), THE TREMOLO (Shape, Spread, To Drive, Sync, the note, the order) and how hard each band plays with the tremolo at each speaker. Mix and Output are long faders at the foot of both pages. The mode keys still open the picker of curve pictures.
 - **GAME:** the band on top; Health (drag its bar) and the hit's shape on the glass with Drive, Tremolo, Speed | Level, Glide, Hurt Tremolo as cells; the hit's shape key, Fire, Louder Hit Harder and its four dials, what it is doing and the meters below.
 - The dark skin keeps the CRT and its glitches, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Vane 1.19.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
 - Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
 ### Vane 1.19.0 (2026-12-12): the path pad
@@ -229,11 +247,19 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
 - The dark skin keeps the CRT and its glitches, the eye in the hex, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
 - Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
+### Reckoner 1.21.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
 ### Reckoner 1.21.0 (2026-12-12): the path pad
 - **A new window, the same sound.** Prism's look in Reckoner's own shape (900 x 624, was 720 high): MAIN has the spectrum on the glass with the chosen node round it (what it is: click to choose, Freq, Gain | Q, Loudness, Loud Above; with ALL chosen the cells move every node, and the node cell switches Add and Absolute). The node keys, ALL and Static/Dynamic sit under the glass. Under them three cards: THE COMPRESSOR (its curve, Auto, Comp On, the order and its eight dials), LEARN (the modes, what to do, Listen and Match, Amount, Undo, Fix Layer, Nodes Follow) and FILTERS AND CARVE (HP, LP, what the EQ works on, Fix Dynamic, Carve and its channel and depth). Makeup and Output are long faders at the foot of every page. EXPAND still fills the window with the EQ.
 - **EXTRAS:** the dynamic-node or Gale graph and the node list on the glass with Gale, Calm Level, Gale Level | Gust, HP Res, LP Res as cells; THE DYNAMIC NODES card (static or dynamic, each node's Gale gain, Range, Speed, Loud attack and release), THE CHANNELS and THE ANALYZER.
 - **COMP:** the bands on the glass with Bands (click: the next), Cross 1 | Cross 2, Cross 3 as cells; a card for each band.
 - The dark skin keeps the CRT and its glitches, the eye, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Nimbus 1.16.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
 - Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
 ### Nimbus 1.16.0 (2026-12-12): the path pad
@@ -243,11 +269,19 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
 - The dark skin keeps the CRT and its glitches, the eye in the hex, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
 - Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
+### Chantry 1.22.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
 ### Chantry 1.22.0 (2026-12-12): the path pad
 - **A new window, the same sound.** Prism's layout (900 x 624, was 720 high): MAIN has the glass with Region (click: the next region), Feedback and Decay down the left and Root, Scale and Tune down the right, the Density axis and the lines in the middle (drag the bead, drag a bar as before). Under it THE LINES (Size, Damping, Mod Rate, Mod Depth, Spread as a long fader, Freeze and its settings), REGION (the hex and a small status), THE NOTES (the twelve note keys when Scale is Custom) and THE WET SOUND (Tempo Sync, Pre-delay, Low Cut, High Cut and Duck as long faders, the Duck settings). Mix and Output are long faders at the foot of every page.
 - **EXTRAS:** cells Place, Send, Rotate | Rear, Loop HP, Loop LP; where the lines sit and the loop on the glass; FREEZE, DUCK, CEILING, JOURNEY and THE ROOM'S TONE cards. The small copy of the main screen on top of EXTRAS is gone (the main page has it).
 - **GAME:** the band on top as before; the crowd and the last 8 seconds on the glass with Crowd, Level, Voices | Scatter, Detune, Menace as cells; WHAT ONE VOICE SOUNDS LIKE and EVERY SPEAKER cards.
 - The dark skin keeps the CRT and its glitches, the eye in the hex, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Anvil 1.12.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
 - Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
 ### Anvil 1.12.0 (2026-12-12): the path pad
@@ -256,6 +290,10 @@ From the 2026-12-11 audit. The numbers come from offline tests on synthetic stan
 - **GAME:** the band on top as before; the Intensity map on the glass with Weapon and Busy Mix as cells (drag a cell of the map as before); THE HITS and EVERY SPEAKER cards.
 - The dark skin keeps the CRT and its glitches, cracks, runes off dials at their maximum and the rot in the labels. The saturator picker is unchanged.
 - Kit: the path pad gains `fader()` (a long fader inside a card); opt-in, no other plugin changes.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Thud 1.8.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
 - Drawn on Linux in both skins (no layout faults); not built for a DAW.
 
 ### Thud 1.8.0 (2026-12-12): the path pad

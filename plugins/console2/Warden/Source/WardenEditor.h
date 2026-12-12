@@ -3,13 +3,13 @@
 #include "WardenProcessor.h"
 #include "SkConsole.h"
 
-// Warden's window: a scope of what the gate, the de-esser and the limiter take off over time, three panels (gate / expander, de-esser, limiter) with their
-// dials, and a report of the highest peak, the most the limiter took off and the loudness. Page 2: a loudness history (in, out, momentary
-// LUFS, gate open), the gate and de-esser curves with the live level, the gate and limiter gain reduction of every channel, and the side settings.
+// Warden's window (1.6.0, the path pad): the glass holds what the gate, the de-esser and the limiter take off over time, with their switches down the left
+// and the report (highest peak, most off, loudness) down the right; a card for each part under it; Input and Ceiling at the foot. Page 2: the loudness
+// history on the glass with the side settings as cells, the gate and de-esser curves with the live level, and what every channel gives up.
 class WardenConsole : public sk::con::Console
 {
 public:
-    static constexpr int kW = 900, kH = 672;
+    static constexpr int kW = 900, kH = 624;
     explicit WardenConsole (WardenProcessor& p);
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }

@@ -461,6 +461,21 @@ namespace sk::con
     };
 
     // a long fader on the strip at the foot (Mix, Output): drag or click along it; double-click resets; the wheel steps; a right-click locks it from RND
+    // the dark look's runes rising off a path-pad control at its maximum (a glass cell's gauge, a long fader's thumb), like the dials' (1 path pad only):
+    // drawn from the clock, so whatever repaints the control every frame animates them
+    inline void maxRunes (juce::Graphics& g, juce::Point<float> from, int seed, float rise)
+    {
+        const double t = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        for (int k = 0; k < 3; ++k)
+        {
+            const double ph = t / 1.8 + (double) k / 3.0 + (double) (seed & 7) * 0.11;
+            const float u = (float) (ph - std::floor (ph));
+            const int cyc = (int) std::floor (ph), glyph = (cyc * 5 + k * 7 + seed) & 0x7fffffff;
+            const float dx = (float) ((glyph % 5) - 2) * 0.5f;
+            sk::slate::rune (g, { from.x + dx * u * 9.0f, from.y - u * rise }, glyph % 12, 0.55f, sk::slate::emberHi.withAlpha (0.7f * std::sin (juce::MathConstants<float>::pi * u)));
+        }
+    }
+
     class Fader : public juce::Component, public juce::SettableTooltipClient
     {
     public:
@@ -472,7 +487,7 @@ namespace sk::con
             setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
         }
         int currentIndex() const { return index; }
-        void refresh() { const float v = proc.getParam (index); if (v != last) { last = v; repaint(); } }
+        void refresh() { const float v = proc.getParam (index); if (v != last || atMax()) { last = v; repaint(); } }   // at its maximum in the dark look it repaints every frame for the runes
         void paint (juce::Graphics& g) override
         {
             const auto b = getLocalBounds().toFloat();
@@ -491,6 +506,7 @@ namespace sk::con
             g.setColour (kText); g.setFont (mono (9.5f));
             g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), pill, juce::Justification::centred, true);
             if (sk::rnd::isLocked (proc, index)) sk::rnd::drawLock (g, pill, kLit);
+            if (atMax()) maxRunes (g, { th.getCentreX(), th.getY() + 2.0f }, index, th.getY());
         }
         void mouseDown (const juce::MouseEvent& e) override
         {
@@ -512,6 +528,7 @@ namespace sk::con
         }
         float labelW = 44.0f, pillW = 70.0f;
     private:
+        bool atMax() const { return dark && prm != nullptr && prm->convertTo0to1 (proc.getParam (index)) >= 0.985f; }
         juce::Rectangle<float> track() const { return { labelW, getHeight() * 0.5f - 2.0f, (float) getWidth() - labelW - pillW - 10.0f, 4.0f }; }
         void setFromX (float x) { if (prm != nullptr) { const auto tr = track(); prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (x - tr.getX()) / tr.getWidth())); } }
         sk::SkProcessorBase& proc; int index; juce::String label;
@@ -789,6 +806,7 @@ namespace sk::con
                 const juce::Rectangle<float> tr (r.getX() + 12.0f, r.getBottom() - (small ? 9.0f : 15.0f), r.getWidth() - 24.0f, small ? 3.0f : 4.0f);
                 g.setColour (kTextDim.withAlpha (0.25f * alpha)); g.fillRoundedRectangle (tr, 2.0f);
                 g.setColour (lit.withAlpha (0.9f * alpha)); g.fillRoundedRectangle (tr.withWidth (juce::jmax (2.0f, tr.getWidth() * v)), 2.0f);
+                if (dark && v >= 0.985f && alpha > 0.5f) maxRunes (g, { tr.getRight() - 4.0f, tr.getY() - 2.0f }, (int) r.getY() + (int) r.getX(), 22.0f);   // runes off a cell at its maximum, as off a dial
             }
             else if (c.bot && ! small)
             {
