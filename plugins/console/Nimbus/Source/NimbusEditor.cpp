@@ -423,7 +423,7 @@ void NimbusConsole::drawTrace (juce::Graphics& g, juce::Rectangle<float> r)
 {
     using namespace sk::game;
     title (g, r, "THE LAST 8 SECONDS");
-    const auto a = r.reduced (14.0f, 30.0f).withTrimmedBottom (16.0f);
+    const auto a = r.reduced (14.0f, 0.0f).withTrimmedTop (30.0f).withTrimmedBottom (18.0f);
     g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f); grid (g, a, 8, 4);
     const int n = (int) trCharge.size(); if (n < 2) return;
     auto xat = [&] (int i) { return a.getRight() - a.getWidth() * (float) (n - 1 - i) / 240.0f; };
@@ -440,149 +440,155 @@ void NimbusConsole::drawTrace (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (kTextDim); g.drawText ("-8 S", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredLeft, false); g.drawText ("NOW", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredRight, false);
 }
 
+// the small status under the hex: the grains sounding and their overlap (or the frames in Spectral mode), and (dark) the prompt line with its cursor
+void NimbusConsole::drawMini (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    g.setFont (mono (9.0f, false)); g.setColour (kText);
+    const auto row = [r] (int i) { return r.withTrimmedLeft (8.0f).withTrimmedTop (6.0f + 16.0f * (float) i).withHeight (16.0f); };
+    int active = 0; if (haveView) for (const auto& gr : view.gr) if (gr.on) ++active;
+    if (mode() == 3) { g.drawText (">> FRAMES", row (0), juce::Justification::centredLeft, false); g.drawText (">> 1024 / 256", row (1), juce::Justification::centredLeft, false); }
+    else { g.drawText (">> GRAINS " + juce::String (active), row (0), juce::Justification::centredLeft, false); g.drawText (">> OVERLAP " + juce::String (haveView ? view.overlap : 0.0f, 1), row (1), juce::Justification::centredLeft, false); }
+    g.drawText (">> " + juce::String ((haveView ? view.frozen : typed.getParam (pFreeze) > 0.5f) ? "FROZEN" : "RECORDING"), row (2), juce::Justification::centredLeft, false);
+    const float cx = promptLine (g, row (3), mono (9.0f, false));
+    if (blink < 18) { g.setColour (kTextDim); g.fillRect (cx, row (3).getY() + 3.0f, 6.0f, 9.0f); }
+}
+
 //==============================================================================
 NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granular cloud . reverb", kW, kH), typed (p)
 {
-    panel ({ 20, 64, 560, 288 });
-    panel ({ 588, 64, 292, 140 });
-    panel ({ 588, 212, 292, 140 });
-    panel ({ 20, 362, 560, 230 });
-    panel ({ 588, 362, 292, 230 });
-    panel ({ 20, 602, 860, 88 });
-    label ("THE CLOUD", { 34, 367, 200, 14 });
-    label ("THE BUFFER", { 602, 367, 200, 14 });
-    label ("THE REVERB", { 34, 606, 200, 14 });
-    label ("MODE", { 740, 216, 100, 12 }, true);
+    footFaders (pMix, pOutput);
 
-    mainScreen = screen ({ 28, 72, 544, 272 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMain (g, r); });
-    hit = std::make_unique<Hit> (*this, p);
-    hit->setBounds (juce::Rectangle<float> (28, 72, 544, 272).reduced (1.5f).toNearestInt().withTrimmedTop (40).withTrimmedBottom (30).reduced (14, 0));
-    addAndMakeVisible (*hit); reg (*hit);
-    statusScreen = screen ({ 596, 72, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); });
-    hexScreen = screen ({ 596, 220, 124, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); });
-    revScreen = screen ({ 628, 610, 244, 72 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawReverb (g, r); });
-
-    // the four modes as keys
-    for (int i = 0; i < 4; ++i)
-        key (juce::String (kModeNames[i]).toUpperCase(), { 730, 234 + i * 27, 142, 24 }, i == 2 ? 9.5f : 10.5f, [this, i] { return mode() == i; },
-             [this, i] { typed.setParamFromUi (pMode, (float) i); }, typed.paramHelp (pMode));
-
+    //==========================================================================
+    // MAIN. A low glass: Mode, Position, Size | Pitch, Density, Quality round the buffer (drag across it: left and right is Position, up and down
+    // is Size). Under it tall cards: the cloud, the mode, the buffer and the reverb.
+    {
+        const juce::Rectangle<int> G (30, 72, 840, 210);
+        const auto P = padRect (G);
+        panel ({ 20, 64, 860, 226 });
+        mainScreen = glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawMain (g, pad); });
+        choiceCell (cellRect (G, false, 0), "MODE", pMode);
+        valueCell (cellRect (G, false, 1), "POSITION", pPosition);
+        valueCell (cellRect (G, false, 2), "SIZE", pSize);
+        valueCell (cellRect (G, true, 0), "PITCH", pPitch);
+        valueCell (cellRect (G, true, 1), "DENSITY", pDensity);
+        choiceCell (cellRect (G, true, 2), "QUALITY", pQuality);
+        hit = std::make_unique<Hit> (*this, p);
+        hit->setBounds (P.withTrimmedTop (40).withTrimmedBottom (30).reduced (14, 0));
+        addAndMakeVisible (*hit); reg (*hit);
+    }
     // the cloud
+    card ({ 20, 298, 300, 242 }, "THE CLOUD");
     {
-        const int ps[8] = { pPosition, pSize, pPitch, pDensity, pTexture, pScatter, pSpread, pReverse };
-        const char* nm[8] = { "Position", "Size", "Pitch", "Density", "Texture", "Scatter", "Spread", "Reverse" };
-        for (int i = 0; i < 8; ++i)
-        {
-            auto* d = dial (ps[i], nm[i], { 28 + (i % 4) * 104, 388 + (i / 4) * 100, 100, 94 });
-            (void) d;
-        }
+        const int ps[4] = { pTexture, pScatter, pSpread, pReverse };
+        const char* nm[4] = { "Texture", "Scatter", "Spread", "Reverse" };
+        for (int i = 0; i < 4; ++i) dial (ps[i], nm[i], { 26 + i * 72, 318, 72, 94 });
     }
-    dial (pMix, "Blend", { 446, 388, 62, 94 }); dial (pOutput, "Output", { 512, 388, 62, 94 });
-    toggleKey (pFreeze, "FREEZE", { 450, 498, 94, 34 }, 12.0f);
-    {
-        const int pf = popPanel ("FREEZE", "Now freezes at once; Next Beat or Next Bar waits for the song, so a frozen loop starts in time.", 340, 124, { 360, 330 });
-        popCycle (pf, pFreezeQ, { 12, 32, 316, 24 });
-        popOpener (pf, { 548, 498, 22, 34 }, 11.0f, "Freeze settings: when Freeze takes hold (now, or on the next beat or bar).");
-    }
-    key ("TRIGGER", { 450, 538, 120, 34 }, 12.0f, [] { return false; }, [this] { typed.sendCommand (Dsp::cmdFire); },
+    dial (pJitter, "Jitter", { 26, 418, 72, 94 });
+    key ("TRIGGER", { 106, 426, 206, 34 }, 12.0f, [] { return false; }, [this] { typed.sendCommand (Dsp::cmdFire); },
          "Fires a grain at once, from the Position and Size you have set. With Density at 0, the trigger is how you play the cloud.");
+    toggleKey (pFreeze, "FREEZE", { 106, 466, 176, 34 }, 12.0f);
+    {
+        const int pf = popPanel ("FREEZE", "Now freezes at once; Next Beat or Next Bar waits for the song, so a frozen loop starts in time.", 340, 124, { 280, 330 });
+        popCycle (pf, pFreezeQ, { 12, 32, 316, 24 });
+        popOpener (pf, { 286, 466, 26, 34 }, 11.0f, "Freeze settings: when Freeze takes hold (now, or on the next beat or bar).");
+    }
+    // the mode: the hex and the small status
+    card ({ 328, 298, 132, 242 }, "MODE");
+    hexScreen = screen ({ 336, 320, 116, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); });
+    statusScreen = screen ({ 336, 450, 116, 82 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMini (g, r); });
     // the buffer
-    dial (pJitter, "Pitch Jitter", { 596, 388, 90, 94 }); dial (pQuant, "Quantize", { 690, 388, 90, 94 }); dial (pQuality, "Quality", { 784, 388, 90, 94 });
-    dial (pGain, "In Gain", { 596, 488, 90, 94 }); dial (pFeedback, "Feedback", { 690, 488, 90, 94 }); dial (pCeiling, "Ceiling", { 784, 488, 90, 94 });
+    card ({ 468, 298, 180, 242 }, "THE BUFFER");
+    dial (pQuant, "Quantize", { 474, 318, 84, 94 }); dial (pGain, "In Gain", { 558, 318, 84, 94 });
+    dial (pFeedback, "Feedback", { 474, 418, 84, 94 }); dial (pCeiling, "Ceiling", { 558, 418, 84, 94 });
     // the reverb
+    card ({ 656, 298, 224, 242 }, "THE REVERB");
+    revScreen = screen ({ 664, 320, 208, 70 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawReverb (g, r); });
     {
         const int ps[6] = { pReverb, pRevTime, pRevDamp, pRevSize, pRevPre, pRevMod };
         const char* nm[6] = { "Reverb", "Time", "Damping", "Room Size", "Pre-Delay", "Shimmer" };
-        for (int i = 0; i < 6; ++i) dial (ps[i], nm[i], { 34 + i * 98, 622, 94, 66 });
+        for (int i = 0; i < 6; ++i) dial (ps[i], nm[i], { 662 + (i % 3) * 70, 396 + (i / 3) * 72, 70, 70 });
     }
 
     //==========================================================================
-    // The buffer, small, at the top of EXTRAS and GAME (drag across it as on the main page); the page's settings fill the drawer below it.
-    auto topGraph = [this, &p]
-    {
-        panel ({ 20, 64, 860, 126 });
-        screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMain (g, r, true); });
-        auto h = std::make_unique<Hit> (*this, p);
-        h->setBounds (areaC (juce::Rectangle<float> (28, 72, 844, 110).reduced (1.5f)).toNearestInt()); addAndMakeVisible (*h); reg (*h);
-        extraHits.push_back (std::move (h));
-    };
-
-    // PAGE 2: the room, modulation, rhythm, follow, a chord and the reverb in the room
+    // PAGE 2: EXTRAS. Six cards: the cloud in the room, modulation, rhythm, follow, pitch from a chord and the reverb in the room
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
-    topGraph();
-    panel ({ 20, 198, 560, 182 });  panel ({ 588, 198, 292, 182 });
-    panel ({ 20, 386, 560, 158 }); panel ({ 588, 386, 292, 158 });
-    panel ({ 20, 550, 430, 140 }); panel ({ 458, 550, 422, 140 });
-    label ("THE CLOUD IN THE ROOM", { 34, 203, 260, 14 }); label ("MODULATION", { 602, 203, 200, 14 });
-    label ("RHYTHM", { 34, 391, 200, 14 });               label ("FOLLOW", { 602, 391, 200, 14 });
-    label ("PITCH FROM A CHORD", { 34, 555, 260, 14 });   label ("THE REVERB IN THE ROOM", { 472, 555, 260, 14 });
+    card ({ 20, 64, 560, 170 }, "THE CLOUD IN THE ROOM"); card ({ 588, 64, 292, 170 }, "MODULATION");
+    card ({ 20, 242, 560, 154 }, "RHYTHM");               card ({ 588, 242, 292, 154 }, "FOLLOW");
+    card ({ 20, 404, 430, 136 }, "PITCH FROM A CHORD");   card ({ 458, 404, 422, 136 }, "THE REVERB IN THE ROOM");
     // the room (the cloud's Spread is on the main page)
-    screen ({ 28, 220, 226, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
-    cycleKey (pMotion, { 266, 222, 100, 28 });
-    dial (pMotionRate, "Rate", { 372, 218, 66, 84 }); dial (pDistance, "Radius", { 440, 218, 66, 84 }); dial (pRearLvl, "Rear", { 508, 218, 66, 84 });
-    toggleKey (pSync, "SYNC", { 372, 308, 62, 24 }, 9.5f); cycleKey (pNote, { 438, 308, 134, 24 }); toggleKey (pFold, "FOLD ROOM IN", { 372, 340, 200, 24 }, 9.0f);
+    screen ({ 28, 86, 226, 142 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
+    cycleKey (pMotion, { 266, 88, 100, 28 });
+    dial (pMotionRate, "Rate", { 372, 84, 66, 84 }); dial (pDistance, "Radius", { 440, 84, 66, 84 }); dial (pRearLvl, "Rear", { 508, 84, 66, 84 });
+    toggleKey (pSync, "SYNC", { 372, 174, 62, 24 }, 9.5f); cycleKey (pNote, { 438, 174, 134, 24 }); toggleKey (pFold, "FOLD ROOM IN", { 372, 204, 200, 24 }, 9.0f);
+    screen ({ 266, 120, 100, 108 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     {
-        auto* n = screen ({ 266, 254, 100, 120 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-        {
-            g.setColour (kTextDim); g.setFont (mono (8.5f));
-            const int sl = haveView ? view.slots : 2;
-            g.drawText (sl >= 6 ? "SURROUND TRACK:" : "STEREO TRACK:", r.withTrimmedLeft (4.0f).withHeight (16.0f), juce::Justification::centredLeft, false);
-            g.setColour (kText);
-            g.drawFittedText (sl >= 6 ? "Grains sit round you. Orbit and Sweep move the cloud's centre; Spread scatters grains round it." : "Only the pan moves. Open this on a 5.1 or 7.1 track to place the cloud round the room.", r.reduced (4.0f).withTrimmedTop (18.0f).toNearestInt(), juce::Justification::topLeft, 7);
-        }); (void) n;
-    }
+        g.setColour (kTextDim); g.setFont (mono (8.5f));
+        const int sl = haveView ? view.slots : 2;
+        g.drawText (sl >= 6 ? "SURROUND TRACK:" : "STEREO TRACK:", r.withTrimmedLeft (4.0f).withHeight (16.0f), juce::Justification::centredLeft, false);
+        g.setColour (kText);
+        g.drawFittedText (sl >= 6 ? "Grains sit round you. Orbit and Sweep move the cloud's centre; Spread scatters grains round it." : "Only the pan moves. Open this on a 5.1 or 7.1 track to place the cloud round the room.", r.reduced (4.0f).withTrimmedTop (18.0f).toNearestInt(), juce::Justification::topLeft, 7);
+    });
     // modulation
     {
         const int tgt[3] = { pL1Tgt, pL2Tgt, pWkTgt }, shp[3] = { pL1Shape, pL2Shape, -1 }, rate[3] = { pL1Rate, pL2Rate, pWkSpeed }, dep[3] = { pL1Depth, pL2Depth, pWkDepth };
         const char* nm[3] = { "LFO 1", "LFO 2", "WALK" };
         for (int i = 0; i < 3; ++i)
         {
-            const int y = 222 + i * 52;
+            const int y = 86 + i * 48;
             label (nm[i], { 600, (float) y, 40, 12 }, true);
             cycleKey (tgt[i], { 600, y + 14, 64, 24 });
             if (shp[i] >= 0) cycleKey (shp[i], { 668, y + 14, 56, 24 });
-            dial (rate[i], "Rate", { 724, y - 2, 76, 52 }); dial (dep[i], "Depth", { 800, y - 2, 76, 52 });
+            dial (rate[i], "Rate", { 724, y - 4, 76, 48 }); dial (dep[i], "Depth", { 800, y - 4, 76, 48 });
         }
     }
     // rhythm
-    screen ({ 28, 408, 200, 130 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawEuclid (g, r); });
-    cycleKey (pRhMode, { 238, 408, 96, 26 }); cycleKey (pRhRate, { 338, 408, 70, 26 });
+    screen ({ 28, 264, 200, 126 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawEuclid (g, r); });
+    cycleKey (pRhMode, { 238, 264, 96, 26 }); cycleKey (pRhRate, { 338, 264, 70, 26 });
     for (int i = 0; i < 5; ++i)
     {
         static const int rp[5] = { pRhSteps, pRhPulses, pRhRotate, pRhSwing, pRhSkip }; static const char* rn[5] = { "Steps", "Pulses", "Rotate", "Swing", "Skip" };
-        dial (rp[i], rn[i], { 238 + i * 68, 438, 66, 62 });
+        dial (rp[i], rn[i], { 238 + i * 68, 294, 66, 62 });
     }
-    screen ({ 238, 502, 336, 38 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Grains play on the song's beats instead of by Density: Steps long, Pulses of them played, spread evenly. Sync follows the transport, Free runs at its tempo, On Play restarts with the song. Granular mode.", r.reduced (4.0f, 2.0f).toNearestInt(), juce::Justification::topLeft, 4); });
+    screen ({ 238, 358, 336, 34 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Grains play on the song's beats instead of by Density: Steps long, Pulses of them played. Sync follows the transport, Free runs at its tempo, On Play restarts with the song.", r.reduced (6.0f, 1.0f).toNearestInt(), juce::Justification::centredLeft, 3); });
     // follow
-    screen ({ 596, 410, 100, 72 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFollow (g, r); });
-    cycleKey (pFolTgt, { 702, 410, 170, 24 }); cycleKey (pTrig, { 702, 438, 170, 24 });
-    dial (pFolAmt, "Amount", { 596, 486, 69, 54 }); dial (pFolThr, "Threshold", { 665, 486, 69, 54 }); dial (pFolAtk, "Attack", { 734, 486, 69, 54 }); dial (pFolRel, "Release", { 803, 486, 69, 54 });
+    screen ({ 596, 266, 100, 72 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawFollow (g, r); });
+    cycleKey (pFolTgt, { 702, 266, 170, 24 }); cycleKey (pTrig, { 702, 294, 170, 24 });
+    dial (pFolAmt, "Amount", { 596, 342, 69, 50 }); dial (pFolThr, "Threshold", { 665, 342, 69, 50 }); dial (pFolAtk, "Attack", { 734, 342, 69, 50 }); dial (pFolRel, "Release", { 803, 342, 69, 50 });
     // chord
-    screen ({ 28, 572, 190, 52 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawChord (g, r); });
-    cycleKey (pChord, { 28, 632, 120, 26 }); cycleKey (pRoot, { 152, 632, 66, 26 });
-    dial (pChordSpread, "Octaves", { 232, 574, 100, 98 }); dial (pFollowPitch, "Follow pitch", { 338, 574, 100, 98 });
+    screen ({ 28, 426, 190, 52 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawChord (g, r); });
+    cycleKey (pChord, { 28, 486, 120, 26 }); cycleKey (pRoot, { 152, 486, 66, 26 });
+    dial (pChordSpread, "Octaves", { 232, 426, 100, 98 }); dial (pFollowPitch, "Follow pitch", { 338, 426, 100, 98 });
     // reverb in the room
-    screen ({ 466, 572, 150, 112 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRvRoom (g, r); });
-    cycleKey (pRvPlace, { 624, 572, 248, 26 });
-    dial (pRvWidth, "Width", { 624, 602, 80, 84 }); dial (pRvRear, "Rear", { 708, 602, 80, 84 }); dial (pRvDuck, "Duck", { 792, 602, 80, 84 });
+    screen ({ 466, 426, 150, 108 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRvRoom (g, r); });
+    cycleKey (pRvPlace, { 624, 426, 248, 26 });
+    dial (pRvWidth, "Width", { 624, 456, 80, 80 }); dial (pRvRear, "Rear", { 708, 456, 80, 80 }); dial (pRvDuck, "Duck", { 792, 456, 80, 80 });
 
     //==========================================================================
-    // PAGE 3: GAME. The charge and the bed
+    // PAGE 3: GAME. The charge and the bed on the glass, with their controls as cells
     beginPage (2);
     gameBand (pStability, "Stability");                                              // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
-    panel ({ 20, 198, 560, 252 }); panel ({ 588, 198, 292, 252 }); panel ({ 20, 458, 560, 232 }); panel ({ 588, 458, 292, 232 });
-    label ("CHARGE", { 34, 203, 200, 14 }); label ("BED", { 602, 203, 200, 14 }); label ("OVER TIME", { 34, 463, 200, 14 }); label ("OUTPUT", { 602, 463, 200, 14 });
-    screen ({ 28, 220, 544, 120 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCharge (g, r); });
-    dial (pChargeTime, "Charge Time", { 28, 346, 100, 96 }); dial (pDischarge, "Discharge", { 132, 346, 100, 96 });
-    toggleKey (pDischargeAuto, "AUTO", { 240, 352, 100, 32 }, 11.0f);
-    key ("FIRE", { 348, 352, 224, 32 }, 13.0f, [] { return false; }, [this] { typed.sendCommand (Dsp::cmdDischarge); }, "Releases the charge now: a burst of grains thrown wide in pitch and place, as big as the charge was.");
-    screen ({ 240, 392, 332, 50 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "It fills while sound plays and leaks when quiet. A game can call Discharge on a hit.", 8.0f); });
-    screen ({ 596, 220, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawBed (g, r); });
-    dial (pStability, "Stability", { 596, 348, 130, 96 });
-    screen ({ 732, 348, 140, 96 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Stability evens out the grains and thickens them: a cloud becomes a steady bed.", 8.0f); });
-    screen ({ 28, 482, 544, 202 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTrace (g, r); });
-    screen ({ 596, 482, 276, 202 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    {
+        const juce::Rectangle<int> G (30, 206, 840, 190);
+        panel ({ 20, 198, 860, 206 });
+        glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad)
+        {
+            const float split = 250.0f;
+            drawCharge (g, pad.withWidth (split).reduced (2.0f, 2.0f));
+            g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect (pad.getX() + split, pad.getY() + 8.0f, 1.0f, pad.getHeight() - 16.0f);
+            drawBed (g, pad.withTrimmedLeft (split + 1.0f).reduced (2.0f, 2.0f));
+        });
+        valueCell (cellRect (G, false, 0), "CHARGE TIME", pChargeTime);
+        valueCell (cellRect (G, false, 1), "DISCHARGE", pDischarge);
+        toggleCell (cellRect (G, false, 2), "AUTO DISCHARGE", pDischargeAuto);
+        actionCell (cellRect (G, true, 0, 2), "DISCHARGE", [] { return juce::String ("FIRE"); }, [] { return juce::String ("RELEASE IT NOW"); }, [] { return false; },
+                    [this] { typed.sendCommand (Dsp::cmdDischarge); }, "Releases the charge now: a burst of grains thrown wide in pitch and place, as big as the charge was. It fills while sound plays and leaks when quiet; a game can call Discharge on a hit.");
+        valueCell (cellRect (G, true, 1, 2), "STABILITY", pStability);
+    }
+    card ({ 20, 412, 560, 128 }, {});
+    screen ({ 28, 420, 544, 114 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTrace (g, r); });
+    card ({ 588, 412, 292, 128 }, "EVERY SPEAKER");
+    screen ({ 596, 430, 276, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::drawMeters (g, r.reduced (6.0f, 4.0f), meters); });
     beginPage (0);
 }
