@@ -913,7 +913,7 @@ namespace sk::rite
         }
 
         // ---- building (call in the constructor) ----
-        void setStage (Stage& s) { stage = &s; addAndMakeVisible (s); s.toBack(); resized(); }
+        void setStage (Stage& s) { stage = &s; addAndMakeVisible (s); s.toBack(); if (fxLayer != nullptr) fxLayer->toBack(); s.toBack(); resized(); }
 
         // a dial standing on the ring at 'degrees' (0 = top, clockwise)
         Node* node (int param, const juce::String& label, float degrees, float radius = 164.0f)
@@ -971,6 +971,21 @@ namespace sk::rite
                                                                 [] (float h) { return cinzel (h); });
             fxSwitch->onChange = [this] (int) { fxShown = -1; };
             drawer.add (*fxSwitch);
+            // the texture (stone, bone, obsidian) and the extras (embers, a circle round a dial, cracks), on rows under the switch
+            const sk::fx::EffectsSwitch::Colours fc { P.ink, P.ink.withAlpha (0.6f), P.accent, P.line, P.bg.withAlpha (0.6f) };
+            texSwitch = std::make_unique<sk::fx::EffectsSwitch> (fc, [] (float h) { return cinzel (h); }, juce::String(), sk::fx::EffectsSwitch::textureRow);
+            extSwitch = std::make_unique<sk::fx::EffectsSwitch> (fc, [] (float h) { return cinzel (h); }, juce::String(), sk::fx::EffectsSwitch::extrasRow);
+            texSwitch->onChange = [this] (int) { fxShown = -1; };
+            extSwitch->onChange = [this] (int) { fxShown = -1; };
+            fxSwitch->onChange = [this] (int) { fxShown = -1; if (texSwitch) texSwitch->repaint(); if (extSwitch) extSwitch->repaint(); };
+            drawer.add (*texSwitch);
+            drawer.add (*extSwitch);
+            // the extras are drawn on a layer just above the stage and under every dial
+            fxLayer = std::make_unique<FxLayer> (*this);
+            addAndMakeVisible (*fxLayer);
+            fxLayer->toBack();
+            if (stage != nullptr) stage->toBack();
+            fxLayer->setBounds (getLocalBounds());
         }
         void outputSettings()
         {
@@ -979,6 +994,7 @@ namespace sk::rite
 
         void resized() override
         {
+            if (fxLayer != nullptr) fxLayer->setBounds (getLocalBounds());
             chip.setBounds (W - 18 - 28 - 6 - 28 - 8 - 182, 14, 182, 28);   // 182 wide (was 172): a little more room for long preset names, still clear of the "RITE" tag (196 clipped it)
             gear.setBounds (W - 18 - 28 - 6 - 28, 14, 28, 28);
             help.setBounds (W - 18 - 28, 14, 28, 28);
@@ -1109,17 +1125,53 @@ namespace sk::rite
 
         std::vector<std::unique_ptr<Node>> nodes;
         std::vector<std::unique_ptr<RiteButton>> buttons;
-        std::unique_ptr<sk::fx::EffectsSwitch> fxSwitch;
+        std::unique_ptr<sk::fx::EffectsSwitch> fxSwitch, texSwitch, extSwitch;
         int fxShown = 0;
+        float glowShown = 0.0f;
+
+        // the card effects' extras (embers and ash, the ritual circle, the overload cracks): no clicks; its timer reads the level and does nothing more while they are off
+        struct FxLayer : public juce::Component, private juce::Timer
+        {
+            explicit FxLayer (Editor& e) : ed (e) { setInterceptsMouseClicks (false, false); startTimerHz (30); }
+            ~FxLayer() override { stopTimer(); }
+            void paint (juce::Graphics& g) override { extras.paint (g); }
+            void timerCallback() override
+            {
+                constexpr float dt = 1.0f / 30.0f;
+                const bool any = sk::fx::extra (sk::fx::embersFx) || sk::fx::extra (sk::fx::circleFx) || sk::fx::extra (sk::fx::cracksFx);
+                // the input level against the last few seconds' peak (the obsidian's veins and the embers follow it)
+                const float env = ed.proc.envAgo (0.0f, false);
+                peak = juce::jmax (env, peak * 0.992f);
+                const float lv = juce::jlimit (0.0f, 1.0f, env / juce::jmax (0.02f, peak));
+                level = lv > level ? lv : sk::motion::approach (level, lv, dt, 0.25f);
+                if (sk::fx::mode() != sk::fx::off) sk::fx::glowLevel() = level;
+                if (! any && ! extras.active()) return;
+                if (! demoDone && std::getenv ("SK_CARD_DEMO") != nullptr) { demoDone = true; extras.demo (getLocalBounds().toFloat(), ed, *this); return; }   // (the screenshot tool)
+                if (! isShowing()) return;
+                float outPeak = 0.0f;
+                for (int k = 0; k < 4; ++k) outPeak = juce::jmax (outPeak, ed.proc.envAgo (10.0f * (float) k, true));
+                extras.step (dt, getLocalBounds().toFloat(), ed, *this, level, outPeak, sk::motion::presetClock().load());
+            }
+            Editor& ed;
+            sk::fx::Extras extras;
+            float peak = 0.02f, level = 0.0f;
+            bool demoDone = false;
+        };
+        std::unique_ptr<FxLayer> fxLayer;
 
     private:
         void timerCallback() override
         {
             tick();
-            if (fxSwitch != nullptr)   // card effects: a full repaint when the switch moves, and once more when the stone is ready
+            if (fxSwitch != nullptr)   // card effects: a full repaint when the switch or the texture moves, and once more when the stone is ready
             {
-                const int on = sk::fx::controls3d() ? (sk::fx::Stone::get().ready.load() ? 2 : 1) : 0;
+                const int on = sk::fx::controls3d() ? (sk::fx::Stone::get().ready.load() ? 2 : 1) + 4 * sk::fx::texture() : 0;
                 if (on != fxShown) { fxShown = on; repaint(); }
+                else if (on != 0 && sk::fx::texture() == sk::fx::obsidianTex && std::abs (sk::fx::glowLevel().load() - glowShown) > 0.06f)
+                {   // the obsidian's veins glow with the level (ten times a second at most)
+                    glowShown = sk::fx::glowLevel().load();
+                    repaint();
+                }
             }
             repaint (0, H - 74, W, 24);
             repaint (0, H - 48, W, 48);

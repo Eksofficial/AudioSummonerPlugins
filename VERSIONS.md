@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.4.0 | Castbound | 1.17.1 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.6.1 |
-| Beastiary | 1.24.0 | Lich | 3.2.1 |
+| Beastiary | 1.25.0 | Lich | 3.2.1 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -61,7 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.5.13 |
 | | | Coven | 1.8.13 |
 | | | Masquerade | 2.0.1 |
-| | | Aether | 1.13.0 |
+| | | Aether | 1.14.0 |
 | | | Reaver | 2.0.2 |
 | | | Revenant | 2.0.2 |
 | | | Slumber | 0.15.2 |
@@ -114,6 +114,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Beastiary 1.25.0 and Aether 1.14.0 (2026-12-12): two textures and three extras for the card effects (off by default)
+- **In the card-effects settings** (Beastiary: the gear pop-up; Aether: the settings drawer), two rows under FULL / CALM / OFF, dimmed while it is off. **TEXTURE**: STONE (as before), BONE (ossuary bone: ivory with pores, carved ridges and brown cracks) or OBSIDIAN (dark glass with facets and thin ember veins that glow with the input level). **EXTRAS**, each a toggle, all off: EMBERS (embers and ash rise from the bottom, more when the sound is loud), CIRCLE (a chalk circle with runes is drawn round a dial you turn by hand, and round each dial a preset moves; automation draws none), CRACKS (when the output reaches -1 dBFS, Beastiary's ceiling, cracks run in from an edge, glow, and heal over about 8 s; at most three at once). All of it is drawn under the controls. Calm is fainter and has fewer embers. The choices are kept with the switch in `AudioSummoner/card-effects.txt` and shared by both plugins; a texture is built about a second after it is first picked.
+- In the kit (`SkCardFx.h`: `texture()`, `extra()`, `Extras`, three-row switch; `SkUI.h` CardLayer and gear box; `SkRite.h` drawer rows and a layer behind the dials), used only by the two plugins that call `enableCardFx()`. OFF draws the windows exactly as before (Beastiary compared pixel for pixel on Linux). Drawn on Linux with each texture and the extras (`SK_CARD_TEX`, `SK_CARD_EXTRA`, `SK_CARD_DEMO` for screenshots); not built for a DAW.
 
 ### Aether 1.13.0 (2026-12-12): card effects, a test (off by default)
 - **A test of Beastiary's card effects on a Rite window, off by default**: the CARD EFFECTS switch (FULL / CALM / OFF) is in the settings drawer (gear), shared with Beastiary. On, the window is stone with a soft glow behind the pitch dial and a low fog in Aether's own blue and violet, and the eight small dials are carved stone caps with a groove for the arc and a finish by what they do (Fine and Formant prism, Tonality spectral, Weight and Punch void, Output and Mix moonsilver, Transients gilt). A dial lights under the pointer and pops when you turn it (once per drag) or a preset loads. Calm is fainter. The big pitch dial and the buttons are unchanged.

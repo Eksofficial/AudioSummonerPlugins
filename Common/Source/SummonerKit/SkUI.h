@@ -2225,10 +2225,16 @@ namespace sk::ui
             if (m == fxMode) return;
             fxMode = m;
             setVisible (m != sk::fx::off);
-            if (m != sk::fx::off) { sk::fx::Stone::get(); lastSum = paramSum(); startTimerHz (30); }
+            if (m != sk::fx::off)
+            {
+                sk::fx::Stone::get(); lastSum = paramSum(); startTimerHz (30);
+                if (! demoDone && std::getenv ("SK_CARD_DEMO") != nullptr)   // (the screenshot tool: a few seconds of the extras at once)
+                    if (auto* pg = getParentComponent()) { demoDone = true; extras.demo (getLocalBounds().toFloat(), *pg, *this); }
+            }
             else
             {
                 stopTimer();
+                extras = {};
                 for (int i = 0; i < n; ++i) { auto& c = cards[(size_t) i]; c = Card { c.face.index, c.face.big, c.finish, c.home }; placeArt (i); }
             }
             repaint();
@@ -2249,6 +2255,8 @@ namespace sk::ui
                 sk::fx::paintFace (g, gc.face, gc.shape, gc.art, gc.face.translated ((float) pg->getX(), (float) pg->getY()),
                                    cards[(size_t) i].finish, f, top, gc.face.getBottom() - 46.0f);
             }
+            // the extras the switch turned on (embers, a ritual circle round a dial, cracks): over the faces, under every control
+            extras.paint (g);
         }
 
     private:
@@ -2277,7 +2285,12 @@ namespace sk::ui
             if (! isShowing()) return;
             const bool calmMode = fxMode == sk::fx::calm;
             ++frame;
-            if (sk::fx::Stone::get().ready.load() && ! stoneShown) { stoneShown = true; repaint(); }
+            {
+                // the stone, bone or obsidian: repaint once it is ready, and when the switch picks another
+                const int tex = sk::fx::texture();
+                const bool ready = sk::fx::Stone::get().ready.load();
+                if (tex != texShown || (ready && ! stoneShown)) { texShown = tex; stoneShown = ready; repaint(); }
+            }
 
             // the input level (relative to the last few seconds' peak), for the rims
             {
@@ -2285,6 +2298,17 @@ namespace sk::ui
                 peak = juce::jmax (env, peak * 0.992f);
                 const float lv = juce::jlimit (0.0f, 1.0f, env / juce::jmax (0.02f, peak));
                 level = lv > level ? lv : sk::motion::approach (level, lv, dt, 0.25f);
+                sk::fx::glowLevel() = level;
+            }
+
+            // the extras: the input level, the output's peak since the last frame (the cracks start at -1 dBFS), the preset clock
+            {
+                float outPeak = 0.0f;
+                for (int k = 0; k < 4; ++k) outPeak = juce::jmax (outPeak, proc.envAgo (10.0f * (float) k, true));
+                if (auto* pg = getParentComponent())
+                {
+                    extras.step (dt, getLocalBounds().toFloat(), *pg, *this, level, outPeak, sk::motion::presetClock().load());
+                }
             }
 
             // a preset pops every card, one after another; a control moved under the pointer pops its card (once per gesture)
@@ -2345,7 +2369,7 @@ namespace sk::ui
                 if (f.pop > 0.0f || std::abs (c.ang) > 1.0e-4f || std::abs (c.angV) > 1.0e-3f || std::abs (c.sc) > 1.0e-4f) live = true;
                 placeArt (i);
                 if (live) { f.t += dt; repaintAround (i); }
-                else if (levelMoved) repaintRim (i);
+                else if (levelMoved) { if (texShown == sk::fx::obsidianTex) repaintAround (i); else repaintRim (i); }   // (obsidian's veins glow with the level)
             }
         }
 
@@ -2421,7 +2445,9 @@ namespace sk::ui
         double lastSum = 0.0;
         juce::int64 lastPreset = 0;
         juce::Point<float> mouse { 0.5f, 0.5f };
-        bool stoneShown = false;
+        bool stoneShown = false, demoDone = false;
+        int texShown = -1;
+        sk::fx::Extras extras;
     };
 
     class MapBase : public juce::Component, protected juce::Timer
@@ -3720,9 +3746,27 @@ namespace sk::ui
         };
         struct FxBox : public juce::Component
         {
-            explicit FxBox (sk::fx::EffectsSwitch::Colours c) : sw (c, [] (float h) { return skc::sans (h); }) { addAndMakeVisible (sw); setSize (270, 42); sw.onChange = [this] (int) { if (auto* k = findParentComponentOfClass<juce::CallOutBox>()) k->repaint(); }; }
-            void resized() override { sw.setBounds (getLocalBounds().reduced (10, 8)); }
-            sk::fx::EffectsSwitch sw;
+            // three rows: Full / Calm / Off, the texture (stone, bone, obsidian), and the extras (embers, circle, cracks)
+            explicit FxBox (sk::fx::EffectsSwitch::Colours c)
+                : sw (c, [] (float h) { return skc::sans (h); }),
+                  tex (c, [] (float h) { return skc::sans (h); }, {}, sk::fx::EffectsSwitch::textureRow),
+                  ext (c, [] (float h) { return skc::sans (h); }, {}, sk::fx::EffectsSwitch::extrasRow)
+            {
+                for (auto* r : { &sw, &tex, &ext })
+                {
+                    addAndMakeVisible (*r);
+                    r->onChange = [this] (int) { repaint(); if (auto* k = findParentComponentOfClass<juce::CallOutBox>()) k->repaint(); };
+                }
+                setSize (290, 16 + 3 * 30);
+            }
+            void resized() override
+            {
+                auto b = getLocalBounds().reduced (10, 8);
+                sw.setBounds (b.removeFromTop (30).withSizeKeepingCentre (b.getWidth(), 26));
+                tex.setBounds (b.removeFromTop (30).withSizeKeepingCentre (b.getWidth(), 26));
+                ext.setBounds (b.removeFromTop (30).withSizeKeepingCentre (b.getWidth(), 26));
+            }
+            sk::fx::EffectsSwitch sw, tex, ext;
         };
         FxKey fxKey;
         bool fxWanted = false, fxOwnGear = true, finished = false, fxBuilt = false;
