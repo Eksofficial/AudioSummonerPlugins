@@ -69,19 +69,19 @@ namespace orb
         switch (i)
         {
             case pMode:      return "What Orbit does. Encode: the speaker channels of the track (quad, 5.0, 5.1, 7.1) become first-order ambisonics in the first four channels (the rest go silent). Object: the first channel (Left) is one sound placed by Azimuth, Elevation, Distance and Size, written as ambisonics in the first four channels. Rotate: ambisonics in the first four channels are turned. Decode: ambisonics in the first four channels become speakers, headphones or a stereo pair. The track needs four or more channels (use a quad, 5.1 or 7.1 track).";
-            case pOutput:    return "Decode only. Speakers: the track's own speakers (quad, 5.0, 5.1, 7.1); an LFE channel gets LFE Send. Binaural: two channels for headphones, in the first two channels (the rest go silent), through the same head model as the rest of the lineup. Stereo: two virtual microphones 110 degrees apart.";
+            case pOutput:    return "Decode only. Speakers: the track's own speakers (quad, 5.0, 5.1, 7.1), the same level from every direction; an LFE channel gets Decode LFE. Binaural: two channels for headphones, in the first two channels (the rest go silent), through the same head model as the rest of the lineup. Stereo: two virtual microphones 110 degrees apart.";
             case pAzimuth:   return "Object: where the sound is, 0 in front, +90 to the right, 180 behind. Automate it or drive it from Puppeteer.";
             case pElevation: return "Object: up (+) or down (-), in degrees.";
             case pDistance:  return "Object: how far, in metres: it gets quieter (inverse distance, loudest at 0.5 m) and dull when far (air).";
-            case pSize:      return "Object: how spread out the sound is. 0 is a point; 100 % is everywhere around you.";
+            case pSize:      return "Object: how spread out the sound is. 0 is a point; 100 % is everywhere around you. The loudness stays about the same.";
             case pYaw:       return "Turns the whole scene clockwise seen from above: a sound in front moves to the right.";
             case pPitch:     return "Tips the scene so that sounds in front go up.";
             case pRoll:      return "Rolls the scene so that sounds on the right go up.";
             case pSpin:      return "Turns the scene all the time, in turns per minute: a sound in front circles to the right (+) or the left (-). Added to Yaw.";
             case pSharp:     return "Decode: how tightly a sound is placed. Low spreads it over more speakers (smooth, soft); high puts it in few (sharp, but with a hole between speakers). The default is the usual compromise (max-rE).";
-            case pLfe:       return "Decode to speakers: how much of the low end (below 120 Hz of the omni channel) goes to the LFE channel, if the track has one.";
+            case pLfe:       return "Decode to speakers: how much of the low end (below 120 Hz of the omni channel) goes to the LFE channel, if the track has one. (The host also lists an \"LFE Send\" that every plugin of the lineup has; Orbit does not use it: this is Orbit's LFE control.)";
             case pGain:      return "Output level.";
-            case pCeiling:   return "Decode only: maximum output level (look-ahead limiter). Encode, Object and Rotate are not limited.";
+            case pCeiling:   return "Decode only: maximum output level (look-ahead limiter). Encode, Object and Rotate are not limited, and a track with fewer than four channels passes through untouched.";
             default:         return "";
         }
     }

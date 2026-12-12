@@ -197,6 +197,79 @@ int main()
         std::printf ("CPU binaural decode: 10 s in %.3f s (%.1f x real time)\n", s, 10.0 / s);
         CHECK (10.0 / s > 25.0, "binaural too slow");
     }
+    // 10. (audit 2026-12-12) the Speakers decode: a plane wave has the same power from every direction and the energy points where it should
+    {
+        struct Lay { int mask, nIn; double az[8]; double maxSwing, maxErr; const char* name; };
+        const Lay lays[3] = { { 0x33, 4, { 45, -45, 0, 0, 135, -135, 0, 0 }, 0.1, 1.0, "quad" },
+                              { 0x3F, 6, { 30, -30, 0, 0, 110, -110, 0, 0 }, 0.5, 20.0, "5.1" },
+                              { 0xFF, 8, { 30, -30, 0, 0, 90, -90, 150, -150 }, 0.1, 3.0, "7.1" } };
+        for (auto& L : lays)
+        {
+            double pMin = 1e9, pMax = -1e9, errMax = 0;
+            for (int azi = -180; azi < 180; azi += 5)
+            {
+                auto v = defaults(); v[pMode] = 3; v[pOutput] = 0; v[pCeiling] = 0;
+                Dsp d = make (L.mask, v);
+                const double az = azi * 3.14159265358979 / 180.0;
+                std::vector<int> sl; for (int k = 0; k < 8; ++k) if (L.mask & (1 << k)) sl.push_back (k);
+                double in[8] = {}, out[8] = {};
+                in[sl[0]] = 0.1; in[sl[1]] = 0.1 * std::sin (az); in[sl[3]] = 0.1 * std::cos (az);
+                for (int i = 0; i < 400; ++i) d.processMulti (in, L.nIn, out);
+                double p = 0, ex = 0, ey = 0;
+                for (int k = 0; k < 8; ++k) if ((L.mask & (1 << k)) && k != 3) { const double g = out[k] / 0.1, a = L.az[k] * 3.14159265358979 / 180.0; p += g * g; ex += g * g * std::cos (a); ey += g * g * std::sin (a); }
+                pMin = std::min (pMin, db (p)); pMax = std::max (pMax, db (p));
+                double e = std::atan2 (ey, ex) * 180.0 / 3.14159265358979 - azi; while (e > 180) e -= 360; while (e < -180) e += 360; errMax = std::max (errMax, std::abs (e));
+            }
+            std::printf ("%s speaker decode: power %+.2f .. %+.2f dB, worst direction error %.1f deg\n", L.name, pMin, pMax, errMax);
+            CHECK (pMax - pMin < L.maxSwing && std::abs (pMax) < 0.5 && errMax < L.maxErr, "%s decode: swing %.2f dB, error %.1f deg", L.name, pMax - pMin, errMax);
+        }
+    }
+
+    // 11. (audit) a stereo track in Decode passes through without the limiter; a Yaw jump glides without a zipper
+    {
+        auto v = defaults(); v[pMode] = 3;
+        Dsp d = make (0x03, v); double pk = 0;
+        run (d, 0x03, 20000, [&] (int i, double* x) { x[0] = x[1] = 0.99 * std::sin (0.05 * i); });
+        Chan o = run (d, 0x03, 20000, [&] (int i, double* x) { x[0] = x[1] = 0.99 * std::sin (0.05 * i); });
+        for (double s : o.x[0]) pk = std::max (pk, std::abs (s));
+        CHECK (pk > 0.98, "stereo track in Decode is limited (peak %.3f)", pk);
+        for (double sr : { 48000.0, 192000.0 })
+        {
+            auto r = defaults(); r[pMode] = 2; r[pCeiling] = 0;
+            Dsp e; e.prepare (sr); e.setLayoutMask (0x33); e.setParams (r.data());
+            double prev = 0, prev5 = 0, steady = 0, jump = 0;
+            for (int i = 0; i < (int) sr; ++i)
+            {
+                if (i == (int) (0.5 * sr)) { r[pYaw] = 170; e.setParams (r.data()); }
+                double in[8] = {}, out[8] = {}; const double s = 0.5 * std::sin (2 * 3.14159265358979 * 100.0 * i / sr);
+                in[0] = s; in[5] = s;   // W and X (slots 0 and 5 of a quad track): a sound in front
+                e.processMulti (in, 4, out);
+                const double st = std::max (std::abs (out[1] - prev), std::abs (out[5] - prev5)); prev = out[1]; prev5 = out[5];
+                if (i > 1000 && i < (int) (0.5 * sr)) steady = std::max (steady, st);
+                if (i >= (int) (0.5 * sr)) jump = std::max (jump, st);
+            }
+            std::printf ("yaw jump 0 -> 170 at %.0f kHz: largest step %.2fx the steady one\n", sr / 1000, jump / steady);
+            CHECK (jump < 2.0 * steady, "yaw jump zippers at %.0f Hz (%.1fx)", sr, jump / steady);
+        }
+    }
+
+    // 12. (audit) Size keeps the loudness through the quad and 7.1 Speakers decode
+    for (int mask : { 0x33, 0xFF })
+    {
+        double lv[2] = {};
+        for (int k = 0; k < 2; ++k)
+        {
+            auto vo = defaults(); vo[pMode] = 1; vo[pDistance] = 1; vo[pSize] = k ? 100.0f : 0.0f; vo[pCeiling] = 0;
+            auto vd = defaults(); vd[pMode] = 3; vd[pOutput] = 0; vd[pCeiling] = 0;
+            Dsp o = make (mask, vo), d = make (mask, vd);
+            Chan amb = run (o, mask, N, [&] (int, double* x) { x[0] = 0.1 * wn(); });
+            Chan back = run (d, mask, N, [&] (int i, double* x) { for (int c = 0; c < 8; ++c) x[c] = amb.x[c][(size_t) i]; });
+            for (int c = 0; c < 8; ++c) if (c != 3) lv[k] += power (back.x[c], 4800);
+        }
+        std::printf ("mask %x: Size 100 vs 0 %+.2f dB\n", mask, db (lv[1] / lv[0]));
+        CHECK (std::abs (db (lv[1] / lv[0])) < 0.5, "Size changes the level by %+.2f dB", db (lv[1] / lv[0]));
+    }
+
     std::printf (fails == 0 ? "ALL OK\n" : "%d FAILED\n", fails);
     return fails != 0;
 }

@@ -82,7 +82,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | |  |  |
 | | | Atlas | 1.11.3 |
 | | | Cataclysm | 2.2.1 |
-| | | Orbit | 1.1.14 |
+| | | Orbit | 1.2.0 |
 | | | Gallows | 1.0.1 |
 | | | Starchaser | 1.1.3 |
 | | | Horizon | 1.1.3 |
@@ -114,6 +114,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Orbit 1.2.0 (2026-12-12): even 5.x and 7.x decode, no rotation zipper, Size keeps the level
+- **The Speakers decode is even on 5.x and 7.x**: a decoder made for each layout (energy-preserving AllRAD, tables optimised offline) replaces the plain sampling decoder with its switched-off speaker weights. A point source going round 5.1: level swing 5.34 -> 0.31 dB, worst direction error 36.7 -> 18.4 degrees; 7.1: 1.66 -> 0.03 dB and 14.9 -> 1.6 degrees; quad unchanged (exact).
+- **Sharpness** has 2D weights for the Speakers decode (0.5 / 0.707 / 1 at 0 / 37 / 100 %), so the default is max-rE there too; binaural unchanged.
+- **Yaw, Pitch and Roll no longer zipper**: the rotation moves on every sample, and its glide is the same at every sample rate (a jump: 7.8x and 15.3x the normal step at 48 and 192 kHz before, 1.0x now; 90 % in 12.3 ms at both).
+- **Size keeps the level**: W comes up as the first-order channels go down (quad and 7.1 speakers, Size 0 -> 100: +0.0 / +0.1 dB, was -2.2 / -3.3 dB).
+- **The limiter acts only in Decode on four or more channels**, as the help says: a stereo track passes untouched (peak 0.891 -> 0.990), and Encode, Object and Rotate are no longer limited at +12 dBFS.
+- The LFE control is "Decode LFE" in the window and the help, and the help says the host's shared "LFE Send" is not used by Orbit.
+- Tests: decode level and direction per layout, stereo passthrough, the yaw zipper at 48 and 192 kHz, Size level (`tests/orbit_test.cpp`).
 
 ### SirLongbody 1.12.0 (2026-12-12): noise keeps its level, Link no longer stops playback
 - **Noise, breath and Smear keep their level when stretched**: overlap-adding frames whose phases no longer line up lost 3 to 7 dB (white noise -2.9 dB at 1x, -5.2 dB at 8x, -7.3 dB at 8x with Smear 85). The render's 200 ms power is now brought back up to the source's at the same place (it only ever raises, by up to 9 dB): every band, stretch and Smear within 0.5 dB. Pitched voice is unchanged (-7.7 dB in and out); Ghost Hound, Washed Out and Frozen Cathedral on a voice were 5 to 6 dB quieter and now match it; stretched drums come up about 2 dB.
