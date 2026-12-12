@@ -92,7 +92,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vane | 1.21.0 |
 | | | Chantry | 1.24.0 |
 | | | Reckoner | 1.21.1 |
-| | | Nimbus | 1.17.0 |
+| | | Nimbus | 1.18.0 |
 | | | Anvil | 1.14.0 |
 | | | Warden | 1.6.0 |
 | | | Fray | 1.11.0 |
@@ -114,6 +114,17 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Nimbus 1.18.0 (2026-12-12): audit bug fixes
+- Stretch, Voice Harmoniser and the other Stretch presets no longer drop out at 96 and 192 kHz: the join search costs the same at every rate (slowest block at 192 kHz was up to 8 times a block's length, now under two thirds).
+- Feedback fades out in Stretch at every setting (from about 78 % it used to hold for good).
+- Freeze no longer clicks in Granular at low Position, and reversed grains no longer click near Position 100.
+- A Quality change no longer clicks or copies the buffer while playing: the buffer is always 8 s long and the grains play on.
+- Tempo Sync reaches back over all 8 s recorded, whatever the Quality.
+- In Gain, Feedback, Reverb, Room Size, Reverb Width and Reverb Duck glide. Turned to 0, the reverb fades and rings out instead of cutting off and coming back later with an old tail.
+- Automation and Summoner Link no longer speed up the LFOs and the Walk.
+- Stability works in every mode (Stretch, Looping Delay, Spectral), FIRE throws a small burst with Charge Time 0, and FIRE and TRIGGER no longer stay pending in Spectral.
+- Magic Portal's Motion Rate is 30 (it was 0.3). The reported tail is 30 s (was 20 s).
 
 ### Vane 1.21.0 (2026-12-12): audit bug fixes
 - A real 5.1 or 7.1 mix is no longer spread: once the centre or a surround has carried sound, the front is never copied into them (it was, in every quiet half second; synthetic dialogue-gap test now -240 dB in the gaps, was -16.5 dB). A stereo source on a surround track still spreads.

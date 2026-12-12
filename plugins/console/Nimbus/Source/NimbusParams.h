@@ -196,7 +196,7 @@ namespace nmb
             { "Foley Sweetener",      { { pQuality, 4 }, { pPosition, 15 }, { pSize, 15 }, { pDensity, 40 }, { pPitch, 12 }, { pMix, 15 }, { pReverb, 10 } } },
             { "Ambience Extender",    { { pQuality, 6 }, { pMode, 1 }, { pPosition, 60 }, { pSize, 90 }, { pDensity, 70 }, { pTexture, 30 }, { pSpread, 90 }, { pMix, 35 }, { pReverb, 40 }, { pRevTime, 4.0f } } },
             { "Bus Shimmer Tail",     { { pQuality, 5 }, { pPitch, 12 }, { pPosition, 50 }, { pSize, 50 }, { pDensity, 50 }, { pMix, 18 }, { pReverb, 45 }, { pRevTime, 3.5f } } },
-            { "Magic Portal",         { { pQuality, 5 }, { pPitch, 7 }, { pPosition, 60 }, { pSize, 40 }, { pDensity, 85 }, { pTexture, 40 }, { pMotion, 1 }, { pMotionRate, 0.3f }, { pMix, 55 }, { pReverb, 40 }, { pStability, 60 } } },
+            { "Magic Portal",         { { pQuality, 5 }, { pPitch, 7 }, { pPosition, 60 }, { pSize, 40 }, { pDensity, 85 }, { pTexture, 40 }, { pMotion, 1 }, { pMotionRate, 30 }, { pMix, 55 }, { pReverb, 40 }, { pStability, 60 } } },
             { "Unstable Rift",        { { pQuality, 7 }, { pPosition, 50 }, { pSize, 35 }, { pDensity, 80 }, { pScatter, 70 }, { pJitter, 50 }, { pMix, 60 }, { pStability, 20 }, { pChargeTime, 3 }, { pDischarge, 80 }, { pDischargeAuto, 1 } } },
             { "Memory Flashback",     { { pQuality, 3 }, { pMode, 1 }, { pPosition, 85 }, { pSize, 70 }, { pDensity, 60 }, { pTexture, 30 }, { pReverse, 40 }, { pMix, 60 }, { pReverb, 50 } } },
             { "Spell Charge-Up",      { { pQuality, 5 }, { pPitch, 12 }, { pDensity, 70 }, { pSize, 30 }, { pMix, 55 }, { pReverb, 30 }, { pChargeTime, 2 }, { pDischarge, 100 }, { pStability, 50 } } },
@@ -226,7 +226,7 @@ namespace nmb
             case pFeedback: return "Sends the output of the grains back into the buffer, filtered so the lows do not build up: echoes that smear, rising and falling repeats with Pitch, runaway clouds. Soft-clipped, so it cannot blow up.";
             case pMix:      return "The dry sound against the cloud and its reverb (equal power).";
             case pFreeze:   return "Stops recording, so the grains keep playing from what the buffer holds now. Position then moves through the frozen sound. In Looping Delay the frozen sound becomes a loop.";
-            case pQuality:  return "The buffer's memory and quality: clean stereo for 1, 2, 4 or 8 seconds, clean mono for 2, lo-fi (8 bits at half the rate, grainy and aliased) for 4 s stereo or 8 s mono, and crushed (5 bits at a quarter of the rate, broken and buzzy) for 4 s stereo or 8 s mono. Changing it keeps what is recorded (as much of it as the new length holds).";
+            case pQuality:  return "The buffer's memory and quality: clean stereo for 1, 2, 4 or 8 seconds, clean mono for 2, lo-fi (8 bits at half the rate, grainy and aliased) for 4 s stereo or 8 s mono, and crushed (5 bits at a quarter of the rate, broken and buzzy) for 4 s stereo or 8 s mono. Changing it keeps what is recorded and the grains play on.";
             case pReverb:   return "How much of the lush reverb is mixed with the cloud (before Blend). It hears the grains, so a frozen cloud becomes a wash.";
             case pRevTime:  return "How long the reverb rings, in seconds.";
             case pRevDamp:  return "How fast the highs die in the reverb. 0 is bright, 100 is dark.";
@@ -264,13 +264,13 @@ namespace nmb
             case pRvRear:    return "The level of the reverb in the rear speakers.";
             case pRvDuck:    return "The reverb stays low while the sound is playing and swells in the gaps.";
             case pRvPlace:   return "Where the reverb sits in the room: in front, around you, or only behind you.";
-            case pSync:      return "Sets the time from the song's tempo: in Looping Delay the delay time (and the loop when frozen) is the note value; in the other modes the grain Size is the note value. Position and Size then do not set that time.";
+            case pSync:      return "Sets the time from the song's tempo: in Looping Delay the delay time (and the loop when frozen) is the note value; in the other modes the grain Size is the note value. Position and Size then do not set that time. A synced time may be longer than the Quality: the delay reaches back up to 8 s, a grain up to 4 s.";
             case pNote:      return "The note value for Tempo Sync.";
             case pFreezeQ:   return "When Freeze (and its release) takes hold: Now, or waiting for the next beat or bar of the song, so a frozen loop starts in time.";
-            case pStability: return "Turns the cloud into a steady bed: the grains arrive evenly, scatter and pitch jitter calm down and the overlap thickens, so it hums without lumps. 0 is the normal cloud.";
+            case pStability: return "Turns the cloud into a steady bed: the grains arrive evenly, scatter and pitch jitter calm down and the overlap thickens, so it hums without lumps. In Stretch it thickens the overlap, in Looping Delay it calms the wobble and the pitch jitter, in Spectral it holds the spectrum steadier and calms the phase scramble. 0 is the normal cloud.";
             case pChargeTime: return "Turns Charge on: how many seconds of sound it takes to fill the charge (0 is off). The cloud thickens as it fills. Quiet lets it leak away slowly.";
             case pDischarge: return "How big the burst is when the charge is released: more grains, thrown wider in pitch and place, scaled by how full the charge was.";
-            case pDischargeAuto: return "Releases the charge by itself when it is full. Off: only the FIRE key (or a game) releases it.";
+            case pDischargeAuto: return "Releases the charge by itself when it is full. Off: only the FIRE key (or a game) releases it. With Charge Time 0, FIRE still throws a small burst.";
             case pFold:      return "On a 5.1 or 7.1 track, also feeds the centre and the surround channels into the cloud (the front pair only, when off).";
             default:        return "";
         }
