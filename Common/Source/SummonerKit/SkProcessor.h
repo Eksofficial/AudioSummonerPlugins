@@ -67,7 +67,6 @@
 #include "SkBinaural.h"
 #include "SkMonitor.h"
 #include "SkDistance.h"
-#include "SkTrackLink.h"
 #include <cstring>
 #include "SkRoomLink.h"
 #include "SkSpatial.h"
@@ -164,10 +163,8 @@ namespace sk
         bool getBinaural() const { return monitor.load() != sk::mon::off; }       // true when a stereo track runs as virtual 7.1
         std::atomic<int> monitor { 0 };
         int getOutputMode() const { return outputMode.load(); }   // sk::OutMode as int
-        // the game Distance (opt-in, Traits kGameDistance = its parameter; SkDistance.h) and its track link (SkTrackLink.h)
+        // the game Distance (opt-in, Traits kGameDistance = its parameter; SkDistance.h)
         virtual int gameDistanceParam() const { return -1; }
-        virtual sk::tracklink::Follower* distanceLink() { return nullptr; }
-        void setDistanceLink (bool on) { if (auto* f = distanceLink()) { f->setOn (on); state->state.setProperty ("distLink", on, nullptr); } }
 
         void sendCommand (int cmd) { pendingCmd.fetch_or (1 << cmd); }
 
@@ -309,7 +306,7 @@ namespace sk
     template <class X, class = void> struct SanitizesInput : std::false_type {};
     template <class X> struct SanitizesInput<X, std::void_t<decltype (X::kSanitizeInput)>> : std::bool_constant<X::kSanitizeInput> {};
     // Opt-in: Traits `static constexpr int kGameDistance = <the plugin's Distance parameter>;` the kit applies SkDistance.h's curve to every output channel
-    // after the engine (0 = untouched) and shares the value with the other consoles on the track (SkTrackLink.h).
+    // after the engine (0 = untouched). Each plugin keeps its own value (it is not shared between plugins or projects).
     template <class X, class = void> struct HasGameDistance : std::false_type {};
     template <class X> struct HasGameDistance<X, std::void_t<decltype (X::kGameDistance)>> : std::true_type {};
     template <class X, class = void> struct HasLink : std::false_type {};
@@ -383,9 +380,6 @@ namespace sk
                         if (const char* nm = Dsp::linkSignalName (k)) sigNames[nSig++] = nm;
                 linkSide = std::make_unique<sk::link::LinkSide> (*this, apvts, T::name(), T::params(), N, sigNames, nSig);
             }
-            if constexpr (HasGameDistance<T>::value)
-                distFollow = std::make_unique<sk::tracklink::Follower> ([this] { return raw[(size_t) T::kGameDistance]->load(); },
-                                                                        [this] (float x) { setParamFromUi (T::kGameDistance, x); });
             if constexpr (HasRoomLink<T>::value)
                 roomSide = std::make_unique<sk::roomlink::Side> (apvts.state, [this] (sk::room::RoomData& r) { T::roomRead (*this, r); },
                                                                  [this] (const sk::room::RoomData& r) { T::roomApply (*this, r); }, roomLinkFileId<T>());
@@ -840,13 +834,6 @@ namespace sk
         void updateTrackProperties (const TrackProperties& props) override
         {
             if constexpr (HasLink<T>::value) { if (linkSide != nullptr) linkSide->setTrack (props); }
-            if constexpr (HasGameDistance<T>::value)
-            {
-                juce::String nm;
-                using NT = std::decay_t<decltype (props.name)>;
-                if constexpr (std::is_same_v<NT, juce::String>) nm = props.name; else if (props.name.has_value()) nm = *props.name;
-                distFollow->setTrack (nm);
-            }
             juce::ignoreUnused (props);
         }
 
@@ -1187,7 +1174,7 @@ namespace sk
             apvts.replaceState (tree);
             undoStack.clear(); redoStack.clear(); undoSnap.clear();
             currentPreset.store ((int) apvts.state.getProperty ("preset", 0));
-            if (distFollow != nullptr) distFollow->setOn ((bool) apvts.state.getProperty ("distLink", true));
+            apvts.state.removeProperty ("distLink", nullptr);   // (the Distance track link of 1.x sessions is gone)
             monitor.store (juce::jlimit (0, sk::mon::kModes - 1, (int) apvts.state.getProperty ("monitor", (bool) apvts.state.getProperty ("binaural", false) ? 1 : 0)));
             currentUserName = apvts.state.getProperty ("userPreset", "").toString();
             if (currentUserName.isNotEmpty()) refreshUserPresets();
@@ -1500,10 +1487,8 @@ namespace sk
         int outInternal[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
         sk::mon::Monitor binHead; int lastMonitor = 0;
         sk::dist::Stage distStage;
-        std::unique_ptr<sk::tracklink::Follower> distFollow;
     public:
         int gameDistanceParam() const override { if constexpr (HasGameDistance<T>::value) return T::kGameDistance; else return -1; }
-        sk::tracklink::Follower* distanceLink() override { return distFollow.get(); }
     private:
         int inKit[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
         double inFoldL[sk::MaxOut] = { 1.0 }, inFoldR[sk::MaxOut] = { 0.0, 1.0 };

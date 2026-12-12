@@ -188,7 +188,7 @@ namespace tpr
 
     inline const char* help (int i)
     {
-        if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second. Shared with the other consoles on this track while the track link is on.";
+        if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second.";
         switch (i)
         {
             case pMaterial: return "What the sound seems to be made of. Each stream is shaped so it rings at the modes of a piece of wood, metal, stone, flesh, glass or cloth (a spectral shaping: it colours what is there, it does not add a ring).";

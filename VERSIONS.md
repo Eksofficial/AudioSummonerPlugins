@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.5.2 |
 | | | BellOfSilence | 1.6.2 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.22.1 |
+| | | Temper | 2.23.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -88,16 +88,16 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.1.3 |
 | | | Reach | 1.2.3 |
 | | | Delve | 1.1.3 |
-| | | Prism | 2.23.2 |
-| | | Vane | 1.19.2 |
-| | | Chantry | 1.22.1 |
+| | | Prism | 2.24.0 |
+| | | Vane | 1.20.0 |
+| | | Chantry | 1.23.0 |
 | | | Reckoner | 1.21.1 |
-| | | Nimbus | 1.16.1 |
-| | | Anvil | 1.13.0 |
+| | | Nimbus | 1.17.0 |
+| | | Anvil | 1.14.0 |
 | | | Warden | 1.6.0 |
-| | | Fray | 1.10.1 |
-| | | Vault | 1.10.1 |
-| | | Thud | 1.8.1 |
+| | | Fray | 1.11.0 |
+| | | Vault | 1.11.0 |
+| | | Thud | 1.9.0 |
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Sanctum | 0.4.0 |
@@ -114,6 +114,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Distance track link removed: Anvil 1.14.0, Chantry 1.23.0, Nimbus 1.17.0, Prism 2.24.0, Vane 1.20.0, Fray 1.11.0, Temper 2.23.0, Thud 1.9.0 and Vault 1.11.0 (2026-12-12): the Distance track link is removed
+- **The Distance is no longer shared between plugins by track name**: the TRACK LINK key under the Distance dial is gone, with the shared file behind it (kit: `SkTrackLink.h` removed). It could load a Distance from another project, or another plugin's, on a track with the same name. Each plugin now keeps its own Distance in its session and presets; the curve is the same on every console as before. The Distance dial takes the key's place.
 
 ### Anvil 1.13.0 (2026-12-12): no comb at the crossovers in a blend, no clicks on switches
 - **Mix and Delta no longer comb at the crossovers.** The dry sound now goes through the same all-pass the four bands add up to. Mix 50 with nothing set: 150 Hz -11.1 / 900 Hz -27.8 / 4.5 kHz -9.9 dB before, 0.0 dB everywhere now; Delta with nothing set is silent (about -94 dB, was up to +6 dB). Parallel Crunch, Room Mic Smash, Lofi Diode Break and Breakbeat Fuzz are 2 to 3.3 dB louder (nothing cancels at the crossovers any more); Transient Delta is 9.2 dB quieter, because it now plays only what the shaping changes.

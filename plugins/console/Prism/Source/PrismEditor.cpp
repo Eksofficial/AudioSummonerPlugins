@@ -1358,7 +1358,7 @@ void PrismConsole::drawRoom (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (kText); g.fillEllipse (c.x - 3.0f, c.y - 3.0f, 6.0f, 6.0f);
 }
 
-// the game band: the game dial (top left), THE GAME SENDS with SYNC / SWEEP / sweep time, the shared Distance and its track link (y 64 to 190, as on every console)
+// the game band: the game dial (top left), THE GAME SENDS with SYNC / SWEEP / sweep time, the Distance (y 64 to 190, as on every console)
 sk::band::Look PrismConsole::bandLook() const
 {
     sk::band::Look lk; lk.text = pcon::kText; lk.dim = pcon::kTextDim; lk.lit = pcon::darkSkin ? sk::slate::emberHi : pcon::kLit; lk.grid = pcon::kTextDim.withAlpha (0.22f);
@@ -1383,8 +1383,6 @@ void PrismConsole::gameBand (int param, const juce::String& name)
     if (typed.gameDistanceParam() >= 0)
     {
         extraPanels.push_back ({ juce::Rectangle<float> (752, 64, 128, 126), false, 2 }); extraCaps.push_back ({ "DISTANCE", { 764, 68, 112, 14 }, 2 });
-        dial (typed.gameDistanceParam(), "Distance", { 758, 82, 116, 84 });
-        key ("TRACK LINK", { 762, 168, 108, 16 }, 8.0f, [this] { auto* f = typed.distanceLink(); return f != nullptr && f->isOn(); },
-             [this] { auto* f = typed.distanceLink(); if (f != nullptr) typed.setDistanceLink (! f->isOn()); }, sk::band::distanceTip());
+        dial (typed.gameDistanceParam(), "Distance", { 758, 82, 116, 104 });
     }
 }

@@ -1483,7 +1483,7 @@ void TemperConsole::roomWheel (juce::Point<float> p, float dy, juce::Rectangle<f
     dragStream = -1;
 }
 
-// the game band: the game dial (top left), THE GAME SENDS with SYNC / SWEEP / sweep time, the shared Distance and its track link (y 64 to 190, as on every console)
+// the game band: the game dial (top left), THE GAME SENDS with SYNC / SWEEP / sweep time, the Distance (y 64 to 190, as on every console)
 sk::band::Look TemperConsole::bandLook() const
 {
     sk::band::Look lk; lk.text = tcon::kText; lk.dim = tcon::kTextDim; lk.lit = tcon::darkSkin ? sk::slate::emberHi : tcon::kLit; lk.grid = tcon::kTextDim.withAlpha (0.22f);
@@ -1508,8 +1508,6 @@ void TemperConsole::gameBand (int param, const juce::String& name)
     if (typed.gameDistanceParam() >= 0)
     {
         extraPanels.push_back ({ juce::Rectangle<float> (752, 64, 128, 126), 2 }); extraCaps.push_back ({ "DISTANCE", { 764, 68, 112, 14 }, 2 });
-        xDial (typed.gameDistanceParam(), "Distance", { 758, 82, 116, 84 });
-        xKey ("TRACK LINK", { 762, 168, 108, 16 }, 8.0f, [this] { auto* f = typed.distanceLink(); return f != nullptr && f->isOn(); },
-             [this] { auto* f = typed.distanceLink(); if (f != nullptr) typed.setDistanceLink (! f->isOn()); }, sk::band::distanceTip());
+        xDial (typed.gameDistanceParam(), "Distance", { 758, 82, 116, 104 });
     }
 }

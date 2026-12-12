@@ -6,7 +6,7 @@
 //   air     = a 12 dB / octave low-pass from 20 kHz down to 3 kHz at 32 m
 //   place   = a small room and a soft echo (80 to 140 ms) that rise with the distance (none at 0, about -9 dB under the sound at 100)
 // Applied to every output channel after the engine (the LFE is only turned down). Distance 0 is the sound untouched (bit for bit). It moves
-// slowly (a 0.4 s glide), so a game value that jumps does not jump the sound. The value can be shared on the track (SkTrackLink.h).
+// slowly (a 0.4 s glide), so a game value that jumps does not jump the sound.
 #include <algorithm>
 #include <cmath>
 #include <vector>

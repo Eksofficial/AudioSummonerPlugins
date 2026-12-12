@@ -144,7 +144,7 @@ namespace vlt
     inline const char* help (int i)
     {
         if (i == pAlgo) return "The kind of reverb. Hall: long lines, a slow, smooth build and early reflections (the sound of 1.8 and before). Plate: short lines, dense from the first moment, bright, no early reflections (a metal plate). Chamber: lines in between, a quick build and strong early reflections (a small hard room).";
-        if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second. Shared with the other consoles on this track while the track link is on.";
+        if (i == pGDist) return "How far the sound is from the listener, the same on every console: 0 is untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m. Farther is quieter (-2.5 dB a doubling), duller (air takes the top) and has a little more room and echo; a change glides over about half a second.";
         switch (i)
         {
             case pSize:     return "The size of the room: scales every delay inside it, and the reflections. Moving it while sound plays bends the tail (a morph).";

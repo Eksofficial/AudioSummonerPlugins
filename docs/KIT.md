@@ -156,6 +156,6 @@ On for every plugin built on the kit: ten detents on every slider (a notch flash
 
 ## Console extras (2026-12-09)
 - `SkMonitor.h`: the console header's monitor key (Off, Binaural, Lo/Ro, Lt/Rt, Mono); the kit processor runs it when Traits `kBinaural` is on (`setMonitor`, `getMonitor`; `getBinaural()` is true for any mode but Off).
-- `SkDistance.h` + `SkTrackLink.h`: Traits `static constexpr int kGameDistance = <param>;` applies one Distance curve to every output channel after the engine and shares the value on the track (`setDistanceLink`, state property `distLink`).
-- `SkGameBand.h`: `gameBand (param, name)` on the GAME page (kit console; Prism and Temper have their own copy): the game dial, THE GAME SENDS with PREVIEW / SWEEP / HOLD, Distance and TRACK LINK, at y 64 to 190.
+- `SkDistance.h`: Traits `static constexpr int kGameDistance = <param>;` applies one Distance curve to every output channel after the engine. Each plugin keeps its own value (the track link that shared it by track name was removed on 2026-12-12: it could load a value from another project with a track of the same name).
+- `SkGameBand.h`: `gameBand (param, name)` on the GAME page (kit console; Prism and Temper have their own copy): the game dial, THE GAME SENDS with PREVIEW / SWEEP / HOLD, Distance, at y 64 to 190.
 - `SkRandom.h`: the RND key (randomise the page shown, right-click locks). `SkPlaceClip.h`: PLACE copy / paste in the preset menu. `SkOcclusion.h` / `SkOcclusionUI.h`: Vane's wall for any engine's output.

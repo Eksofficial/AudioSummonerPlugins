@@ -967,7 +967,7 @@ namespace sk::con
         }
         void randomisePage() { randSession.randomise (proc, pageControls()); repaint(); }
         // ---- the game band (SkGameBand.h): call it on the GAME page where the top graph would be. The game dial (top left), THE GAME SENDS
-        // readout with SYNC / SWEEP / sweep time, and the shared Distance with its track link. y 64 to 190, the same place on every console.
+        // readout with SYNC / SWEEP / sweep time, and the Distance. y 64 to 190, the same place on every console.
         sk::band::Look bandLook() const
         {
             sk::band::Look lk; lk.text = kText; lk.dim = kTextDim; lk.lit = dark ? sk::slate::emberHi : kLit; lk.grid = kTextDim.withAlpha (0.22f);
@@ -992,10 +992,7 @@ namespace sk::con
             if (proc.gameDistanceParam() >= 0)
             {
                 panel ({ 752, 64, 128, 126 }); label ("DISTANCE", { 764, 68, 112, 14 });
-                dial (proc.gameDistanceParam(), "Distance", { 758, 82, 116, 84 });
-                auto* lk = key ("TRACK LINK", { 762, 168, 108, 16 }, 8.0f, [this] { auto* f = proc.distanceLink(); return f != nullptr && f->isOn(); },
-                                [this] { auto* f = proc.distanceLink(); if (f != nullptr) proc.setDistanceLink (! f->isOn()); }, sk::band::distanceTip());
-                bandLinkKey = lk;
+                dial (proc.gameDistanceParam(), "Distance", { 758, 82, 116, 104 });
             }
         }
         void monitorMenu()
@@ -1159,7 +1156,7 @@ namespace sk::con
         std::vector<sk::pop::Panel*> popPanels;
         std::vector<std::pair<Key*, int>> popCycles;
         Key randKey;
-        std::unique_ptr<sk::band::Watch> bandWatch; std::unique_ptr<sk::band::Slider> bandSlider; std::unique_ptr<sk::band::TimeSlider> bandTime; juce::String bandName; Key* bandLinkKey = nullptr;
+        std::unique_ptr<sk::band::Watch> bandWatch; std::unique_ptr<sk::band::Slider> bandSlider; std::unique_ptr<sk::band::TimeSlider> bandTime; juce::String bandName;
         std::vector<std::pair<Key*, int>> rndChoices;
         sk::rnd::Session randSession;
         Screen brand, presetScreen;

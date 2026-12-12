@@ -4,7 +4,7 @@
 //   THE GAME SENDS     that control's value, big, where it comes from (host automation, Puppeteer, the preview, by hand), its last 8 s,
 //                      and a way to try it without a game: the slider moves the dial, SWEEP moves it up and down by itself (off puts it
 //                      back), the time slider sets one round (seconds, or bars of the host's tempo with SYNC)
-//   DISTANCE           the one game Distance (SkDistance.h) and its track link (SkTrackLink.h)
+//   DISTANCE           the one game Distance (SkDistance.h)
 // The windows draw the dials and keys in their own look; this file holds the watching, the preview and the drawing of the readout.
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "SkProcessor.h"
@@ -186,17 +186,8 @@ namespace sk::band
         Watch& w; Look lk; float start = 0.0f;
     };
 
-    inline juce::String linkText (sk::SkProcessorBase& proc)
-    {
-        auto* f = proc.distanceLink();
-        if (f == nullptr) return {};
-        if (! f->isOn()) return "THIS PLUGIN ONLY";
-        const auto t = f->trackName();
-        return t.isEmpty() ? "NO TRACK NAME" : "TRACK: " + t.toUpperCase();
-    }
     inline juce::String distanceTip()
     {
-        return "Distance, the same on every console: 0 untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m (quieter and duller). "
-               "TRACK LINK: every console on this track shares it (move one, the others follow). The host must give the plugin its track name.";
+        return "Distance, the same curve on every console: 0 untouched, 20 is 2 m, 40 is 4 m, 60 is 8 m, 80 is 16 m, 100 is 32 m (quieter and duller).";
     }
 }
