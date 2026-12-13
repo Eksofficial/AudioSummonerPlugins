@@ -2249,7 +2249,7 @@ namespace sk::ui
                 const auto& gc = geo[(size_t) i];
                 if (! g.clipRegionIntersects (gc.face.toNearestInt().expanded (2))) continue;
                 auto f = cards[(size_t) i].face;
-                f.strength = fxMode == sk::fx::calm ? 0.55f : 1.0f;
+                f.strength = 0.55f;   // (Full draws the cards as Calm does: Full only adds the rare shine)
                 f.level = drawnLevel;
                 const float top = gc.art.isEmpty() ? gc.face.getY() + 30.0f : gc.art.getBottom() + 4.0f;
                 sk::fx::paintFace (g, gc.face, gc.shape, gc.art, gc.face.translated ((float) pg->getX(), (float) pg->getY()),
@@ -2270,6 +2270,7 @@ namespace sk::ui
             float ang = 0.0f, angV = 0.0f, sc = 0.0f, scV = 0.0f;
             float delay = -1.0f;                             // a pop waiting to start (a preset pops the cards one after another)
             float quiet = 9.0f;                              // seconds since a control on it last moved (a drag pops once, then glows)
+            float sincePop = 99.0f;                          // seconds since it last popped
         };
 
         double paramSum() const
@@ -2281,13 +2282,15 @@ namespace sk::ui
 
         void timerCallback() override
         {
-            constexpr float dt = 1.0f / 30.0f;
+            // 30 frames a second while something moves (a pop, a shine, the pointer on a card, embers), ten at rest
+            constexpr float dt = 1.0f / 30.0f;                                            // (the springs' step)
+            const float rdt = (float) juce::jmax (1, getTimerInterval()) * 0.001f;     // (real time since the last frame)
             if (! isShowing()) return;
             const bool calmMode = fxMode == sk::fx::calm;
             ++frame;
             {
-                // the stone, bone or obsidian: repaint once it is ready, and when the switch picks another
-                const int tex = sk::fx::texture();
+                // the bone or obsidian: repaint once it is ready, and when the switch picks another
+                const int tex = sk::fx::handTexture();
                 const bool ready = sk::fx::Stone::get().ready.load();
                 if (tex != texShown || (ready && ! stoneShown)) { texShown = tex; stoneShown = ready; repaint(); }
             }
@@ -2297,27 +2300,27 @@ namespace sk::ui
                 const float env = proc.envAgo (0.0f, false);
                 peak = juce::jmax (env, peak * 0.992f);
                 const float lv = juce::jlimit (0.0f, 1.0f, env / juce::jmax (0.02f, peak));
-                level = lv > level ? lv : sk::motion::approach (level, lv, dt, 0.25f);
-                sk::fx::glowLevel() = level;
+                level = lv > level ? lv : sk::motion::approach (level, lv, rdt, 0.25f);
             }
 
-            // the extras: the input level, the output's peak since the last frame (the cracks start at -1 dBFS), the preset clock
+            // the embers: a burst when the input turns suddenly loud (the input's peak over the last frame)
             {
-                float outPeak = 0.0f;
-                for (int k = 0; k < 4; ++k) outPeak = juce::jmax (outPeak, proc.envAgo (10.0f * (float) k, true));
-                if (auto* pg = getParentComponent())
-                {
-                    extras.step (dt, getLocalBounds().toFloat(), *pg, *this, level, outPeak, sk::motion::presetClock().load());
-                }
+                float inPeak = 0.0f;
+                const int hops = juce::jlimit (1, 12, (int) (rdt * 100.0f) + 1);   // (10 ms each)
+                for (int k = 0; k < hops; ++k) inPeak = juce::jmax (inPeak, proc.envAgo (10.0f * (float) k, false));
+                if (auto* pg = getParentComponent()) extras.step (rdt, getLocalBounds().toFloat(), *pg, *this, inPeak);
             }
 
-            // a preset pops every card, one after another; a control moved under the pointer pops its card (once per gesture)
+            // a preset pops every card, one after another (at most every ten seconds); a control moved under the pointer pops its card
+            // (once per gesture, and at most every thirty seconds for each card): rare, so they stay a surprise
             const double sum = paramSum();
             const auto pc = sk::motion::presetClock().load();
+            presetQuiet += rdt;
             if (pc != lastPreset)
             {
                 lastPreset = pc;
-                for (int i = 0; i < n; ++i) cards[(size_t) i].delay = 0.07f * (float) i;
+                if (presetQuiet > 10.0f) for (int i = 0; i < n; ++i) cards[(size_t) i].delay = 0.07f * (float) i;
+                presetQuiet = 0.0f;
             }
             else if (sum != lastSum)
             {
@@ -2325,7 +2328,7 @@ namespace sk::ui
                 if (juce::isPositiveAndBelow (target, n))
                 {
                     auto& c = cards[(size_t) target];
-                    if (c.quiet > 0.6f && c.delay < 0.0f) c.delay = 0.0f;
+                    if (c.quiet > 0.6f && c.sincePop > 30.0f && c.delay < 0.0f) c.delay = 0.0f;
                     c.quiet = 0.0f;
                 }
             }
@@ -2334,28 +2337,32 @@ namespace sk::ui
             // the rare shine (Full only): one card at a time, every twelve seconds
             if (! calmMode && n > 0)
             {
-                sweepWait -= dt;
+                sweepWait -= rdt;
                 if (sweepWait <= 0.0f)
                 {
                     cards[(size_t) sweepNext].face.sweep = 0.0f;
                     sweepNext = (sweepNext + 2) % n;
-                    sweepWait = 12.0f;
+                    sweepWait = 45.0f;
                 }
             }
 
-            const bool levelMoved = std::abs (level - drawnLevel) > 0.04f && frame % 3 == 0;
+            rimWait -= rdt;
+            const bool levelMoved = std::abs (level - drawnLevel) > 0.06f && rimWait <= 0.0f;   // (the rims follow the level five times a second)
+            if (levelMoved) rimWait = 0.2f;
             if (levelMoved) drawnLevel = level;
 
+            anyLive = false;
             for (int i = 0; i < n; ++i)
             {
                 auto& c = cards[(size_t) i];
                 auto& f = c.face;
                 bool live = false;
-                c.quiet += dt;
+                c.quiet += rdt;
+                c.sincePop += rdt;
                 if (c.delay >= 0.0f)
                 {
-                    c.delay -= dt;
-                    if (c.delay < 0.0f) kick (c, calmMode ? 0.4f : 0.7f, calmMode ? 0.5f : 1.0f);
+                    c.delay -= rdt;
+                    if (c.delay < 0.0f) { kick (c, 0.4f, 0.5f); c.sincePop = 0.0f; }   // (Calm's pop in Full too)
                     live = true;
                 }
                 const float target = (i == hovered) ? 1.0f : 0.0f;
@@ -2369,8 +2376,11 @@ namespace sk::ui
                 if (f.pop > 0.0f || std::abs (c.ang) > 1.0e-4f || std::abs (c.angV) > 1.0e-3f || std::abs (c.sc) > 1.0e-4f) live = true;
                 placeArt (i);
                 if (live) { f.t += dt; repaintAround (i); }
-                else if (levelMoved) { if (texShown == sk::fx::obsidianTex) repaintAround (i); else repaintRim (i); }   // (obsidian's veins glow with the level)
+                else if (levelMoved) repaintRim (i);
+                anyLive = anyLive || live;
             }
+            const int want = (anyLive || extras.active() || hovered >= 0 || dragCard >= 0) ? 30 : 10;
+            if (getTimerInterval() != 1000 / want) startTimerHz (want);
         }
 
         static void kick (Card& c, float strength, float wobble)
@@ -2441,7 +2451,8 @@ namespace sk::ui
         std::vector<Page::FxCard> geo;
         std::vector<Card> cards;
         int n = 0, hovered = -1, dragCard = -1, sweepNext = 1, fxMode = -1, frame = 0;
-        float sweepWait = 6.0f, peak = 0.02f, level = 0.0f, drawnLevel = 0.0f;
+        float sweepWait = 6.0f, peak = 0.02f, level = 0.0f, drawnLevel = 0.0f, presetQuiet = 99.0f, rimWait = 0.0f;
+        bool anyLive = false;
         double lastSum = 0.0;
         juce::int64 lastPreset = 0;
         juce::Point<float> mouse { 0.5f, 0.5f };

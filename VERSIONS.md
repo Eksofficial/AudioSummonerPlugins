@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.7.0 |
-| Beastiary | 1.25.0 | Lich | 3.4.0 |
+| Beastiary | 1.26.0 | Lich | 3.4.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -61,7 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.5.13 |
 | | | Coven | 1.8.13 |
 | | | Masquerade | 2.0.2 |
-| | | Aether | 1.14.0 |
+| | | Aether | 1.15.0 |
 | | | Reaver | 2.0.2 |
 | | | Revenant | 2.0.3 |
 | | | Slumber | 0.15.2 |
@@ -116,6 +116,13 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Beastiary 1.26.0 and Aether 1.15.0 (2026-12-13): card effects reworked from listening notes (still off by default)
+- **Textures by window**: a Rite (Aether) is always stone and has no texture row; a wide or Grand Hand (Beastiary) has BONE (the default) or OBSIDIAN. Obsidian's veins hold still on the cards and the window (they follow the level only on the plate).
+- **Embers**: an EMBERS ON / OFF row. A short burst (14 motes, 7 in Calm) rises only when the input turns suddenly loud, at most every 5 s (9 s in Calm), and is gone in about 3 s; every control above the layer is cut out, so no mote crosses a knob, slider, row or button.
+- **Removed**: the ritual circle and the overload cracks (the cracks waited for -1 dBFS, which Beastiary's ceiling never passes).
+- **Card finishes at Calm's look in Full too**, and rarer: a card or dial pops at most once every 30 s when you turn it, a preset pops them at most every 10 s, the shine crosses a card every 45 s (was 12; Full only).
+- **Less redrawing**: the card layer runs at 10 frames a second at rest and 30 only while something moves; the rims follow the level 5 times a second (was 10); embers repaint only the spots they move through and nothing between bursts; Aether's window no longer repaints for the obsidian glow. Drawn on Linux (Off unchanged, Full, Calm, bone, obsidian, embers, both settings panels); not built for a DAW, CPU not measured on a real machine.
 
 ### Sanctum 0.6.0 (2026-12-12): all 21 cards rendered in Blender, each around its own centrepiece
 - **Measure, Vigil, Strike, Choir, Echoes, Gilding, Shackle, Covenant, Shear, Wings, Absolve and Pilgrim** are now real 3D objects rendered in Blender, built the same way as the nine in 0.5.0 (bevelled meshes, displaced engraving, aged iron, bone and brass, top-left key light and a dim HDRI, AgX, denoised). Each has one hero: Measure a brass rider on an ivory loudness rod, Vigil a hanging iron lantern that glows while the gate is open, Strike an anvil with a hammer that swings with the transients, Choir four stained-glass lancets lit per voice, Echoes a nested crypt arch with five receding lamps, Gilding two gilded cartouches holding the frequency steps, Shackle a chained gauge with a strain bar, Covenant a framed parchment GR meter over a wax drop that swells with it, Shear crossed shears pinned by a red jewel that lights when peaks are cut, Wings two fan meters (phase and flap), Absolve a board of 64 band lamps, Pilgrim a road to a star with a small lantern walking away down it as Distance grows. Flagellant keeps its own rendered face.

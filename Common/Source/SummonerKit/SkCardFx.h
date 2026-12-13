@@ -38,9 +38,10 @@ namespace sk::fx
         return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
                    .getChildFile ("AudioSummoner").getChildFile ("card-effects.txt");
     }
-    // The file holds the switch and the choices under it: "fx=2", "tex=1", "embers=1", "circle=0", "cracks=1" (one per line; a missing key = its default)
+    // The file holds the switch and the choices under it: "fx=2", "tex=2", "embers=1" (one per line; a missing key = its default).
+    // The texture is for the wide and Grand Hand windows (bone or obsidian); a Rite window is always stone.
     enum Texture { stoneTex = 0, boneTex = 1, obsidianTex = 2 };
-    enum Extra { embersFx = 1, circleFx = 2, cracksFx = 4 };
+    enum Extra { embersFx = 1 };
     struct Prefs { int fx = off, tex = stoneTex, extras = 0; };
     inline int prefKey (const juce::String& s, const char* key, int def, int hi)
     {
@@ -59,11 +60,11 @@ namespace sk::fx
         Prefs p;
         p.fx = prefKey (s, "fx", off, 2);
         p.tex = prefKey (s, "tex", stoneTex, 2);
-        p.extras = (prefKey (s, "embers", 0, 1) ? embersFx : 0) | (prefKey (s, "circle", 0, 1) ? circleFx : 0) | (prefKey (s, "cracks", 0, 1) ? cracksFx : 0);
+        p.extras = prefKey (s, "embers", 0, 1) ? embersFx : 0;
         // (the screenshot tool)
         if (const char* e = std::getenv ("SK_CARD_FX")) p.fx = juce::jlimit (0, 2, std::atoi (e));
         if (const char* e = std::getenv ("SK_CARD_TEX")) { const juce::String t (e); p.tex = t == "bone" ? boneTex : (t == "obsidian" ? obsidianTex : stoneTex); }
-        if (const char* e = std::getenv ("SK_CARD_EXTRA")) { const juce::String t (e); p.extras = (t.contains ("embers") ? embersFx : 0) | (t.contains ("circle") ? circleFx : 0) | (t.contains ("cracks") ? cracksFx : 0); }
+        if (const char* e = std::getenv ("SK_CARD_EXTRA")) p.extras = juce::String (e).contains ("embers") ? embersFx : 0;
         return p;
     }
     inline int readPref() { return readPrefs().fx; }
@@ -79,6 +80,8 @@ namespace sk::fx
         return modeRef().load();
     }
     inline int texture() { mode(); return texRef().load(); }
+    // the texture of a wide or Grand Hand window: bone (the default) or obsidian
+    inline int handTexture() { return texture() == obsidianTex ? obsidianTex : boneTex; }
     inline bool extra (int e) { return (mode() != off) && (extrasRef().load() & e) != 0; }
     inline void writePrefs()
     {
@@ -87,14 +90,11 @@ namespace sk::fx
         f.getParentDirectory().createDirectory();
         const int x = extrasRef().load();
         f.replaceWithText ("fx=" + juce::String (modeRef().load()) + "\ntex=" + juce::String (texRef().load())
-                           + "\nembers=" + juce::String ((x & embersFx) ? 1 : 0) + "\ncircle=" + juce::String ((x & circleFx) ? 1 : 0)
-                           + "\ncracks=" + juce::String ((x & cracksFx) ? 1 : 0) + "\n");
+                           + "\nembers=" + juce::String ((x & embersFx) ? 1 : 0) + "\n");
     }
     inline void setMode (int m)     { modeRef() = juce::jlimit (0, 2, m); writePrefs(); }
     inline void setTexture (int t)  { texRef() = juce::jlimit (0, 2, t); writePrefs(); }
     inline void setExtra (int e, bool on) { extrasRef() = on ? (extrasRef().load() | e) : (extrasRef().load() & ~e); writePrefs(); }
-    // how lit the obsidian's ember veins are (0..1: the input level; the window that draws them sets it)
-    inline std::atomic<float>& glowLevel() { static std::atomic<float> v { 0.0f }; return v; }
     inline const char* modeName (int m) { return m == full ? "Full" : (m == calm ? "Calm" : "Off"); }
 
     // this plugin's window asked for the plate's stone and fog (sk::ui::Editor::enableCardFx sets it; one binary per plugin)
@@ -333,7 +333,7 @@ namespace sk::fx
 
     // One slab of the chosen texture for the whole window, made on a background thread (about a second) the first time that texture is shown,
     // and shared by every window; and the plate's own copy, with its darkened edges baked in, so the plate (which repaints all the time)
-    // draws one image. Obsidian also has its ember veins, drawn over it as bright as the input is loud (glowLevel()).
+    // draws one image. Obsidian also has its ember veins (on the plate they follow the level; elsewhere they hold still, so nothing repaints for them).
     struct Stone
     {
         static constexpr float res = 2.0f;   // image pixels per window pixel (sharp at 200 %)
@@ -341,7 +341,7 @@ namespace sk::fx
         std::atomic<bool> ready { false };
         juce::Image img, plate, veins, plateVeins;
 
-        static Stone& get() { return get (texture()); }
+        static Stone& get() { return get (handTexture()); }   // (a Rite asks for get (stoneTex))
         static Stone& get (int tex)
         {
             static Stone s[3];
@@ -366,7 +366,7 @@ namespace sk::fx
             g.drawImage (img, dest.getX(), dest.getY(), dest.getWidth(), dest.getHeight(), src.getX(), src.getY(), src.getWidth(), src.getHeight());
             if (veins.isValid())
             {
-                g.setOpacity (juce::jlimit (0.0f, 1.0f, alpha * 1.4f * (0.30f + 0.70f * glowLevel().load())));
+                g.setOpacity (juce::jlimit (0.0f, 1.0f, alpha * 0.8f));
                 g.drawImage (veins, dest.getX(), dest.getY(), dest.getWidth(), dest.getHeight(), src.getX(), src.getY(), src.getWidth(), src.getHeight());
             }
             g.setOpacity (1.0f);
@@ -518,7 +518,7 @@ namespace sk::fx
     public:
         void under (juce::Graphics& g, juce::Rectangle<float> b, float t, float level, bool calmMode)
         {
-            const int texNow = texture();
+            const int texNow = handTexture();
             const bool stoneNow = Stone::get().ready.load();
             if (calmMode) t = 0.0f;
             const float lq = std::round (level * 12.0f) / 12.0f;   // (the fog follows the level in small steps)
@@ -655,6 +655,7 @@ namespace sk::fx
         juce::Point<float> light { 0.3f, 0.2f };   // where the light falls, 0..1 across the card
         int index = 0;
         bool big = false;                       // the Grand Hand's big card: more glints
+        int tex = -1;                           // the texture under it (-1: the Hand's, bone or obsidian; a Rite's dial asks for stoneTex)
     };
 
     // A card's face, over its own paint and under its controls. `r` = the card, `shape` = its outline, `art` = its picture
@@ -671,7 +672,7 @@ namespace sk::fx
             juce::Graphics::ScopedSaveState s2 (g);
             if (! art.isEmpty()) g.excludeClipRegion (art.expanded (1.0f).toNearestInt());
 
-            Stone::get().draw (g, r, win, 0.55f * (0.4f + 0.6f * S));
+            (c.tex >= 0 ? Stone::get (c.tex) : Stone::get()).draw (g, r, win, 0.55f * (0.4f + 0.6f * S));
 
             const float t = c.t, hv = c.hover * (0.5f + 0.5f * S), sw = c.sweep;
             const juce::Point<float> L (r.getX() + r.getWidth() * c.light.x, r.getY() + r.getHeight() * c.light.y);
@@ -823,144 +824,60 @@ namespace sk::fx
     //==========================================================================
     // The extras under the switch (EXTRAS row): embers and ash rising from the bottom edge, a chalk ritual circle that traces itself round a
     // dial while you turn it or load a preset, and cracks across the slab when the output reaches the top (-1 dBFS) that slowly heal.
-    // A painter, not a component: the window's layer under its controls steps it 30 times a second and paints it, so nothing it draws ever
-    // lies over a control. It asks only for the small areas that changed to be repainted.
+    // Embers and ash (the EMBERS row, off by default): a short burst rises from the lower half when the sound turns suddenly loud, at most
+    // every five seconds (nine in Calm), and is gone in about three. A painter, not a component: the window's layer under its controls steps it
+    // and paints it, with every control above that layer cut out, so no mote ever crosses a control. Only the spots that move are repainted,
+    // and nothing between bursts.
     class Extras
     {
     public:
-        juce::Colour chalk { 0xffece6d4 }, glow { 0xffa8e070 };   // the circle's chalk and the light where it is being drawn
-
-        // dt in seconds; `area` = where embers rise and cracks run (the layer's coordinates); `root` = the component whose rotary sliders
-        // get circles; `layer` = the layer itself (for coordinates and repaints); `inLevel` 0..1; `peak` = the output's absolute peak since the last step;
-        // `presetClock` = the kit's preset clock (a change = a preset was loaded: every dial it moves draws its circle, one after another)
-        void step (float dt, juce::Rectangle<float> area, juce::Component& root, juce::Component& layer, float inLevel, float peak, juce::int64 presetClock)
+        // dt in seconds; `area` = where the motes rise (the layer's coordinates); `root` = the component whose controls are cut out;
+        // `layer` = the layer itself; `inEnv` = the input's absolute peak over the last frame
+        void step (float dt, juce::Rectangle<float> area, juce::Component& root, juce::Component& layer, float inEnv)
         {
-            presetNow = presetClock;
-            const bool calmMode = mode() == calm;
-            dirty = {};
+            const bool on = extra (embersFx), calmMode = mode() == calm;
+            cool -= dt;
+            const bool sudden = inEnv > 0.05f && inEnv > slow * 2.5f && inEnv >= recent * 0.8f;   // well over the last second or so, near the loudest lately
+            slow += (inEnv - slow) * (inEnv > slow ? 0.03f : 0.02f);
+            recent = juce::jmax (inEnv, recent * 0.997f);
+            if (on && sudden && cool <= 0.0f && motes.empty() && ! area.isEmpty())
+            {
+                cool = calmMode ? 9.0f : 5.0f;
+                collectCuts (root, layer);
+                burst (area, calmMode ? 7 : 14, calmMode);
+            }
+            if (motes.empty()) return;
             t += dt;
-            stepEmbers (dt, area, inLevel, calmMode, extra (embersFx));
-            stepCircles (dt, root, layer, extra (circleFx));
-            stepCracks (dt, area, peak, calmMode, extra (cracksFx));
-            if (! dirty.isEmpty()) layer.repaint (dirty.getSmallestIntegerContainer().expanded (2));
-        }
-        bool active() const { return ! embers.empty() || ! circles.empty() || ! cracks.empty(); }
-
-        void paint (juce::Graphics& g) const
-        {
-            paintCracks (g);
-            paintCircles (g);
-            paintEmbers (g);
-        }
-
-        // (the screenshot tool: fill the window with what a few seconds would show)
-        void demo (juce::Rectangle<float> area, juce::Component& root, juce::Component& layer)
-        {
-            demoMode = true;
-            for (int i = 0; i < 150; ++i) step (1.0f / 30.0f, area, root, layer, 0.6f, i == 2 ? 1.0f : 0.0f, presetNow);
-            if (extra (circleFx))
+            for (auto& m : motes)
             {
-                std::vector<juce::Slider*> all;
-                collect (root, all);
-                int k = 0;
-                for (auto* sl : all)
-                {
-                    bool vis = true;
-                    for (juce::Component* q = sl; q != nullptr && q != &root; q = q->getParentComponent()) vis = vis && q->isVisible();
-                    if (! vis || k >= 3) continue;
-                    Circle c;
-                    c.s = sl;
-                    c.seed = 0x9e37u * (juce::uint32) (k + 1);
-                    const auto b = layer.getLocalArea (sl, sl->getLocalBounds()).toFloat();
-                    c.c = b.getCentre();
-                    c.R = juce::jmin (b.getWidth(), b.getHeight()) * 0.5f * 1.04f + 5.0f;
-                    c.p = k == 0 ? 0.62f : 1.0f; c.fade = 1.0f; c.hold = 99.0f;
-                    circles.push_back (c);
-                    touch (circleBounds (c));
-                    ++k;
-                }
-            }
-            layer.repaint();
-        }
-
-    private:
-        float t = 0.0f;
-        juce::int64 presetNow = 0;
-        juce::Random rnd { 0x5e1du };
-        juce::Rectangle<float> dirty;
-        bool demoMode = false;
-        void touch (juce::Rectangle<float> r) { dirty = dirty.isEmpty() ? r : dirty.getUnion (r); }
-
-        // ---- embers and ash ----
-        struct Mote { float x, y, vx, vy, age, life, r, ph; bool ember; };
-        std::vector<Mote> embers;
-        float spawnDebt = 0.0f;
-
-        void stepEmbers (float dt, juce::Rectangle<float> area, float level, bool calmMode, bool on)
-        {
-            if (on && ! area.isEmpty())
-            {
-                const float rate = (calmMode ? 0.5f : 1.0f) * (3.0f + 22.0f * level);   // motes a second: a few at rest, a flurry when loud
-                spawnDebt += rate * dt;
-                while (spawnDebt >= 1.0f && (int) embers.size() < (calmMode ? 40 : 90))
-                {
-                    spawnDebt -= 1.0f;
-                    Mote m;
-                    m.ember = rnd.nextFloat() < 0.45f;
-                    m.x = area.getX() + rnd.nextFloat() * area.getWidth();
-                    m.y = area.getBottom() - rnd.nextFloat() * 6.0f;
-                    m.vx = (rnd.nextFloat() - 0.5f) * 8.0f;
-                    m.vy = -(m.ember ? 24.0f + 30.0f * rnd.nextFloat() : 12.0f + 14.0f * rnd.nextFloat()) * (calmMode ? 0.6f : 1.0f);
-                    m.age = 0.0f;
-                    m.life = (m.ember ? 2.0f + 3.5f * rnd.nextFloat() : 4.0f + 4.0f * rnd.nextFloat());
-                    m.r = m.ember ? 0.6f + 0.9f * rnd.nextFloat() : 0.6f + 0.7f * rnd.nextFloat();
-                    m.ph = rnd.nextFloat() * 6.28f;
-                    embers.push_back (m);
-                }
-                spawnDebt = juce::jmin (spawnDebt, 2.0f);
-            }
-            for (auto& m : embers)
-            {
-                touch (moteBounds (m));
+                auto r = moteBounds (m);
                 m.age += dt;
                 m.vx += std::sin (t * 1.7f + m.ph) * 10.0f * dt;   // the air turns them
                 m.vy += (m.ember ? -4.0f : -1.5f) * dt;            // heat lifts the embers
                 m.x += m.vx * dt;
                 m.y += m.vy * dt;
-                touch (moteBounds (m));
+                layer.repaint (r.getUnion (moteBounds (m)).getSmallestIntegerContainer().expanded (1));
             }
-            embers.erase (std::remove_if (embers.begin(), embers.end(), [&] (const Mote& m)
-                          { return m.age >= m.life || m.y < area.getY() - 4.0f || (! on && ! demoMode); }), embers.end());
+            motes.erase (std::remove_if (motes.begin(), motes.end(), [&] (const Mote& m) { return m.age >= m.life || ! on; }), motes.end());
         }
-        static juce::Rectangle<float> moteBounds (const Mote& m) { const float e = m.ember ? m.r * 5.0f + 2.0f : m.r * 2.0f + 1.0f; return { m.x - e, m.y - e, e * 2.0f, e * 2.0f }; }
-        static float moteAlpha (const Mote& m) { const float u = m.age / m.life; return juce::jlimit (0.0f, 1.0f, juce::jmin (u * 6.0f, 1.0f - u)); }
-        static const juce::Image& emberSprite()
+        bool active() const { return ! motes.empty(); }
+
+        void paint (juce::Graphics& g) const
         {
-            static const juce::Image img = []
+            if (motes.empty()) return;
+            juce::Graphics::ScopedSaveState keep (g);
+            for (const auto& r : cuts) g.excludeClipRegion (r);
+            for (const auto& m : motes)
             {
-                juce::Image im (juce::Image::ARGB, 32, 32, true);
-                juce::Graphics g (im);
-                g.setGradientFill (juce::ColourGradient (juce::Colour (0xffff5a14).withAlpha (0.55f), 16.0f, 16.0f, juce::Colour (0x00ff3000), 32.0f, 16.0f, true));
-                g.fillEllipse (0.0f, 0.0f, 32.0f, 32.0f);
-                return im;
-            }();
-            return img;
-        }
-        void paintEmbers (juce::Graphics& g) const
-        {
-            for (const auto& m : embers)
-            {
-                const float a = moteAlpha (m);
+                const float u = m.age / m.life, a = juce::jlimit (0.0f, 1.0f, juce::jmin (u * 6.0f, 1.0f - u));
                 if (a <= 0.01f) continue;
                 if (m.ember)
                 {
-                    const float flick = 0.75f + 0.25f * std::sin (t * 13.0f + m.ph * 3.0f);
-                    const float gr = m.r * 5.0f;
+                    const float flick = 0.75f + 0.25f * std::sin (t * 13.0f + m.ph * 3.0f), gr = m.r * 5.0f;
                     g.setOpacity (a * flick);
-                    g.drawImage (emberSprite(), juce::Rectangle<float> (m.x - gr, m.y - gr, gr * 2.0f, gr * 2.0f));
+                    g.drawImage (sprite(), juce::Rectangle<float> (m.x - gr, m.y - gr, gr * 2.0f, gr * 2.0f));
                     g.setOpacity (1.0f);
-                    const float cool = m.age / m.life;   // yellow, then orange, then a dull red
-                    g.setColour (juce::Colour (0xffffd070).interpolatedWith (juce::Colour (0xffc02008), cool).withAlpha (a));
+                    g.setColour (juce::Colour (0xffffd070).interpolatedWith (juce::Colour (0xffc02008), u).withAlpha (a));   // yellow, orange, a dull red
                     g.fillEllipse (m.x - m.r, m.y - m.r, m.r * 2.0f, m.r * 2.0f);
                 }
                 else
@@ -973,263 +890,76 @@ namespace sk::fx
             }
         }
 
-        // ---- the ritual circle ----
-        struct Circle
+        // (the screenshot tool: a burst a second after it started)
+        void demo (juce::Rectangle<float> area, juce::Component& root, juce::Component& layer)
         {
-            juce::Component::SafePointer<juce::Slider> s;
-            juce::Point<float> c;
-            float R = 0, p = 0, fade = 0, hold = 0, delay = 0;
-            juce::uint32 seed = 0;
-        };
-        std::vector<Circle> circles;
-        std::vector<std::pair<juce::Component::SafePointer<juce::Slider>, double>> watched;
-        float rescan = 0.0f, presetWindow = 0.0f;
-        juce::int64 lastPreset = -1;
-        int presetOrder = 0;
-
-        static void collect (juce::Component& c, std::vector<juce::Slider*>& out)
-        {
-            for (auto* ch : c.getChildren())
-            {
-                if (auto* sl = dynamic_cast<juce::Slider*> (ch))
-                {
-                    const auto st = sl->getSliderStyle();
-                    if ((st == juce::Slider::Rotary || st == juce::Slider::RotaryHorizontalDrag || st == juce::Slider::RotaryVerticalDrag
-                         || st == juce::Slider::RotaryHorizontalVerticalDrag) && juce::jmin (sl->getWidth(), sl->getHeight()) < 170)
-                        out.push_back (sl);
-                }
-                collect (*ch, out);
-            }
+            collectCuts (root, layer);
+            burst (area, 14, false);
+            for (int i = 0; i < 30; ++i) step (1.0f / 30.0f, area, root, layer, 0.0f);
+            layer.repaint();
         }
 
-        void stepCircles (float dt, juce::Component& root, juce::Component& layer, bool on)
-        {
-            rescan -= dt;
-            if (rescan <= 0.0f || ! on)
-            {
-                rescan = 2.0f;
-                std::vector<juce::Slider*> all;
-                if (on) collect (root, all);
-                std::vector<std::pair<juce::Component::SafePointer<juce::Slider>, double>> next;
-                for (auto* sl : all)
-                {
-                    double v = sl->getValue();
-                    for (auto& w : watched) if (w.first.getComponent() == sl) v = w.second;
-                    next.emplace_back (sl, v);
-                }
-                watched.swap (next);
-            }
-            const auto pc = presetNow;
-            if (pc != lastPreset) { if (lastPreset >= 0) { presetWindow = 0.4f; presetOrder = 0; } lastPreset = pc; }
-            presetWindow -= dt;
-            if (on)
-                for (auto& w : watched)
-                {
-                    auto* sl = w.first.getComponent();
-                    if (sl == nullptr || ! sl->isShowing()) continue;
-                    const double v = sl->getValue();
-                    if (v == w.second) continue;
-                    w.second = v;
-                    const bool byHand = sl->isMouseButtonDown();
-                    if (! byHand && presetWindow <= 0.0f && ! demoMode) continue;   // (automation does not draw circles)
-                    Circle* c = nullptr;
-                    for (auto& k : circles) if (k.s.getComponent() == sl) c = &k;
-                    if (c == nullptr)
-                    {
-                        circles.push_back ({});
-                        c = &circles.back();
-                        c->s = sl;
-                        c->seed = (juce::uint32) (reinterpret_cast<juce::pointer_sized_uint> (sl) >> 4);
-                        c->delay = byHand ? 0.0f : 0.07f * (float) (presetOrder++);
-                        c->p = 0.0f;
-                    }
-                    const auto b = layer.getLocalArea (sl, sl->getLocalBounds()).toFloat();
-                    c->c = b.getCentre();
-                    c->R = juce::jmin (b.getWidth(), b.getHeight()) * 0.5f * 1.04f + 5.0f;
-                    c->hold = byHand ? 0.35f : 0.5f;
-                }
-            for (auto& c : circles)
-            {
-                touch (circleBounds (c));
-                if (c.delay > 0.0f) { c.delay -= dt; continue; }
-                if (auto* sl = c.s.getComponent(); sl != nullptr && sl->isMouseButtonDown()) c.hold = juce::jmax (c.hold, 0.2f);
-                c.p = juce::jmin (1.0f, c.p + dt / 0.45f);
-                if (c.p < 1.0f || c.hold > 0.0f) { c.fade = juce::jmin (1.0f, c.fade + dt / 0.12f); if (c.p >= 1.0f) c.hold -= dt; }
-                else c.fade -= dt / 0.8f;
-            }
-            circles.erase (std::remove_if (circles.begin(), circles.end(), [&] (const Circle& c)
-                           { return (c.fade <= 0.0f && c.p >= 1.0f) || c.s.getComponent() == nullptr || ! on; }), circles.end());
-        }
-        static juce::Rectangle<float> circleBounds (const Circle& c) { const float e = c.R * 1.18f + 12.0f; return { c.c.x - e, c.c.y - e, e * 2.0f, e * 2.0f }; }
+    private:
+        struct Mote { float x, y, vx, vy, age, life, r, ph; bool ember; };
+        std::vector<Mote> motes;
+        juce::RectangleList<int> cuts;
+        juce::Random rnd { 0x5e1du };
+        float t = 0.0f, cool = 0.0f, slow = 0.0f, recent = 0.0f;
 
-        void paintCircles (juce::Graphics& g) const
+        void burst (juce::Rectangle<float> area, int count, bool calmMode)
         {
-            const bool calmMode = mode() == calm;
-            for (const auto& c : circles)
+            const float cx = area.getX() + area.getWidth() * (0.15f + 0.7f * rnd.nextFloat());   // a burst rises from one part of the window
+            for (int i = 0; i < count; ++i)
             {
-                if (c.delay > 0.0f || c.fade <= 0.0f) continue;
-                juce::Random r ((juce::int64) c.seed);
-                const float a = juce::jlimit (0.0f, 1.0f, c.fade);
-                const float end = c.p * juce::MathConstants<float>::twoPi;   // clockwise from the top
-                // chalk: broken, uneven arcs on two rings
-                for (int ring = 0; ring < 2; ++ring)
-                {
-                    const float rr = ring == 0 ? c.R : c.R * 0.87f, wd = ring == 0 ? 1.6f : 1.0f;
-                    float ang = 0.0f;
-                    while (ang < end)
-                    {
-                        const float seg = juce::jmin (end - ang, 0.07f + 0.10f * r.nextFloat());
-                        const float j = (r.nextFloat() - 0.5f) * 0.8f;
-                        juce::Path arc;
-                        arc.addCentredArc (c.c.x, c.c.y, rr + j, rr + j, 0.0f, ang, ang + seg, true);
-                        g.setColour (chalk.withAlpha (a * (0.55f + 0.35f * r.nextFloat())));
-                        g.strokePath (arc, juce::PathStrokeType (wd * (0.75f + 0.4f * r.nextFloat()), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-                        ang += seg + 0.02f * r.nextFloat();
-                    }
-                }
-                // runes between the rings, and the five points of the sigil just outside
-                const int n = 12;
-                for (int i = 0; i < n; ++i)
-                {
-                    const float ang = ((float) i + 0.5f) / (float) n * juce::MathConstants<float>::twoPi;
-                    const int kind = r.nextInt (5);
-                    if (ang > end) continue;
-                    const float rr = c.R * 0.935f, x = c.c.x + std::sin (ang) * rr, y = c.c.y - std::cos (ang) * rr, h = 2.6f;
-                    juce::Path gl;
-                    gl.startNewSubPath (0.0f, -h); gl.lineTo (0.0f, h);
-                    if (kind & 1) { gl.startNewSubPath (0.0f, -h * 0.4f); gl.lineTo (h * 0.7f, -h); }
-                    if (kind & 2) { gl.startNewSubPath (-h * 0.6f, h * 0.3f); gl.lineTo (h * 0.6f, h * 0.3f); }
-                    if (kind == 4) { gl.startNewSubPath (0.0f, h * 0.2f); gl.lineTo (-h * 0.7f, h); }
-                    g.setColour (chalk.withAlpha (a * 0.8f));
-                    g.strokePath (gl, juce::PathStrokeType (0.9f), juce::AffineTransform::rotation (ang).translated (x, y));
-                }
-                for (int i = 0; i < 5; ++i)
-                {
-                    const float ang = (float) i / 5.0f * juce::MathConstants<float>::twoPi;
-                    if (ang > end) continue;
-                    const float x = c.c.x + std::sin (ang) * c.R * 1.12f, y = c.c.y - std::cos (ang) * c.R * 1.12f;
-                    juce::Path d;
-                    d.addQuadrilateral (x, y - 2.6f, x + 1.8f, y, x, y + 2.6f, x - 1.8f, y);
-                    g.setColour (chalk.withAlpha (a * 0.8f));
-                    g.strokePath (d, juce::PathStrokeType (0.9f));
-                }
-                // the light where the chalk is being drawn, with a short fading trail
-                if (c.p < 1.0f && ! calmMode)
-                    for (int k = 12; k >= 0; --k)
-                    {
-                        const float ang = end - (float) k * 0.06f;
-                        if (ang < 0.0f) continue;
-                        const float x = c.c.x + std::sin (ang) * c.R, y = c.c.y - std::cos (ang) * c.R;
-                        const float rr = k == 0 ? 7.0f : 3.5f, al = (k == 0 ? 0.9f : 0.55f * (1.0f - (float) k / 13.0f)) * a;
-                        g.setGradientFill (juce::ColourGradient (glow.withAlpha (al), x, y, glow.withAlpha (0.0f), x + rr, y, true));
-                        g.fillEllipse (x - rr, y - rr, rr * 2.0f, rr * 2.0f);
-                    }
+                Mote m;
+                m.ember = rnd.nextFloat() < 0.55f;
+                m.x = cx + (rnd.nextFloat() - 0.5f) * area.getWidth() * 0.45f;
+                m.y = area.getBottom() - area.getHeight() * 0.5f * rnd.nextFloat();
+                m.vx = (rnd.nextFloat() - 0.5f) * 10.0f;
+                m.vy = -(m.ember ? 26.0f + 30.0f * rnd.nextFloat() : 14.0f + 14.0f * rnd.nextFloat()) * (calmMode ? 0.7f : 1.0f);
+                m.age = -0.25f * rnd.nextFloat();   // (not all at once)
+                m.life = m.ember ? 1.6f + 1.4f * rnd.nextFloat() : 2.2f + 1.2f * rnd.nextFloat();
+                m.r = 0.6f + 0.9f * rnd.nextFloat();
+                m.ph = rnd.nextFloat() * 6.28f;
+                motes.push_back (m);
             }
         }
-
-        // ---- overload cracks ----
-        struct Crack
+        // every control drawn above the layer, in the layer's coordinates (the motes never cross them)
+        void collectCuts (juce::Component& root, juce::Component& layer)
         {
-            std::vector<juce::Point<float>> pts;   // one polyline per branch, branches separated by a point at -1e9
-            std::vector<float> at;                 // when each point appears (0..1 of the growth)
-            juce::Rectangle<float> bounds;
-            float grow = 0, age = 0;
-        };
-        std::vector<Crack> cracks;
-        float crackCool = 0.0f;
-        int healStep = -1;
-
-        void branch (Crack& k, juce::Point<float> p, float ang, float len, float t0, int depth, juce::Rectangle<float> area)
-        {
-            const int steps = juce::jmax (2, (int) (len / 6.0f));
-            k.pts.push_back ({ -1.0e9f, -1.0e9f }); k.at.push_back (t0);
-            k.pts.push_back (p); k.at.push_back (t0);
-            for (int i = 1; i <= steps; ++i)
+            cuts.clear();
+            auto* lp = layer.getParentComponent();
+            const int below = lp != nullptr ? lp->getIndexOfChildComponent (&layer) : -1;
+            std::function<void (juce::Component&)> walk = [&] (juce::Component& c)
             {
-                ang += (rnd.nextFloat() - 0.5f) * 0.56f;
-                p += juce::Point<float> (std::cos (ang), std::sin (ang)) * 6.0f;
-                if (! area.expanded (4.0f).contains (p)) break;
-                const float ti = t0 + (1.0f - t0) * (float) i / (float) steps;
-                k.pts.push_back (p); k.at.push_back (ti);
-                k.bounds = k.bounds.getUnion (juce::Rectangle<float> (p.x - 6.0f, p.y - 6.0f, 12.0f, 12.0f));
-                if (depth < 3 && rnd.nextFloat() < 0.06f)
-                    branch (k, p, ang + (rnd.nextBool() ? 1.0f : -1.0f) * (0.5f + 0.6f * rnd.nextFloat()), len * (0.3f + 0.3f * rnd.nextFloat()), ti, depth + 1, area);
-            }
+                for (int i = 0; i < c.getNumChildComponents(); ++i)
+                {
+                    auto* ch = c.getChildComponent (i);
+                    if (ch == &layer || ! ch->isVisible() || (&c == lp && i < below)) continue;   // (what lies under the layer is under the motes too)
+                    if (ch->getNumChildComponents() == 0 || dynamic_cast<juce::Slider*> (ch) != nullptr || dynamic_cast<juce::Button*> (ch) != nullptr)
+                        cuts.add (layer.getLocalArea (ch, ch->getLocalBounds()).expanded (3));
+                    else walk (*ch);
+                }
+            };
+            walk (root);
         }
-
-        void stepCracks (float dt, juce::Rectangle<float> area, float peak, bool calmMode, bool on)
+        static juce::Rectangle<float> moteBounds (const Mote& m) { const float e = m.ember ? m.r * 5.0f + 2.0f : m.r * 2.0f + 1.0f; return { m.x - e, m.y - e, e * 2.0f, e * 2.0f }; }
+        static const juce::Image& sprite()
         {
-            crackCool -= dt;
-            if (on && peak >= 0.891f && crackCool <= 0.0f && (int) cracks.size() < 3 && ! area.isEmpty())   // -1 dBFS
+            static const juce::Image img = []
             {
-                crackCool = 1.5f;
-                Crack k;
-                // from a point on one of the edges, inward
-                const int side = rnd.nextInt (4);
-                const float u = 0.15f + 0.7f * rnd.nextFloat();
-                juce::Point<float> p; float ang;
-                switch (side)
-                {
-                    case 0:  p = { area.getX() + u * area.getWidth(), area.getY() };      ang =  1.57f; break;
-                    case 1:  p = { area.getRight(), area.getY() + u * area.getHeight() }; ang =  3.14f; break;
-                    case 2:  p = { area.getX() + u * area.getWidth(), area.getBottom() }; ang = -1.57f; break;
-                    default: p = { area.getX(), area.getY() + u * area.getHeight() };     ang =  0.0f;  break;
-                }
-                k.bounds = juce::Rectangle<float> (p.x - 6.0f, p.y - 6.0f, 12.0f, 12.0f);
-                const float len = (calmMode ? 0.6f : 1.0f) * juce::jmin (area.getWidth(), area.getHeight()) * (0.5f + 0.5f * rnd.nextFloat());
-                for (int b = 0; b < 3; ++b) branch (k, p, ang + (rnd.nextFloat() - 0.5f) * 1.6f, len * (0.6f + 0.6f * rnd.nextFloat()), 0.0f, 0, area);
-                cracks.push_back (std::move (k));
-            }
-            bool healing = false;
-            for (auto& k : cracks)
-            {
-                k.age += dt;
-                if (k.grow < 1.0f) { k.grow = juce::jmin (1.0f, k.grow + dt / 0.45f); touch (k.bounds); }
-                else if (k.age > 2.0f) healing = true;
-                if (k.age < 1.2f) touch (k.bounds);   // (the fresh glow cools)
-            }
-            // healing: repaint in small steps, four times a second (a slow fade needs no more)
-            const int hs = (int) (t * 4.0f);
-            if (healing && hs != healStep) { healStep = hs; for (auto& k : cracks) if (k.age > 2.0f) touch (k.bounds); }
-            cracks.erase (std::remove_if (cracks.begin(), cracks.end(), [&] (const Crack& k)
-                          { const bool gone = k.age > 8.0f || (! on && ! demoMode); if (gone) touch (k.bounds); return gone; }), cracks.end());
-        }
-
-        void paintCracks (juce::Graphics& g) const
-        {
-            const bool calmMode = mode() == calm;
-            for (const auto& k : cracks)
-            {
-                if (! g.clipRegionIntersects (k.bounds.getSmallestIntegerContainer())) continue;
-                const float heal = k.age < 2.0f ? 1.0f : juce::jlimit (0.0f, 1.0f, 1.0f - (std::floor ((k.age - 2.0f) * 4.0f) / 4.0f) / 6.0f);
-                const float hot = calmMode ? 0.0f : juce::jlimit (0.0f, 1.0f, 1.0f - k.age / 1.2f);
-                juce::Path p;
-                for (size_t i = 0; i < k.pts.size(); ++i)
-                {
-                    if (k.at[i] > k.grow) continue;
-                    if (k.pts[i].x < -1.0e8f) { if (i + 1 < k.pts.size()) p.startNewSubPath (k.pts[i + 1]); ++i; continue; }
-                    if (p.isEmpty()) p.startNewSubPath (k.pts[i]); else p.lineTo (k.pts[i]);
-                }
-                if (hot > 0.0f)
-                {
-                    g.setColour (juce::Colour (0xffff4010).withAlpha (0.22f * hot * heal));
-                    g.strokePath (p, juce::PathStrokeType (5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-                }
-                g.setColour (juce::Colours::black.withAlpha (0.85f * heal));
-                g.strokePath (p, juce::PathStrokeType (1.4f, juce::PathStrokeType::mitered, juce::PathStrokeType::rounded));
-                g.setColour (juce::Colour (0xffe8dcc4).withAlpha (0.22f * heal));   // the lit lip
-                g.strokePath (p, juce::PathStrokeType (0.6f), juce::AffineTransform::translation (0.0f, -1.2f));
-                if (hot > 0.0f)
-                {
-                    g.setColour (juce::Colour (0xffffa040).withAlpha (0.7f * hot * heal));   // still glowing inside
-                    g.strokePath (p, juce::PathStrokeType (0.5f));
-                }
-            }
+                juce::Image im (juce::Image::ARGB, 32, 32, true);
+                juce::Graphics g (im);
+                g.setGradientFill (juce::ColourGradient (juce::Colour (0xffff5a14).withAlpha (0.55f), 16.0f, 16.0f, juce::Colour (0x00ff3000), 32.0f, 16.0f, true));
+                g.fillEllipse (0.0f, 0.0f, 32.0f, 32.0f);
+                return im;
+            }();
+            return img;
         }
     };
 
-    // The switch and the rows under it: kind 0 = the mode (FULL / CALM / OFF), 1 = TEXTURE (STONE / BONE / OBSIDIAN), 2 = EXTRAS (EMBERS,
-    // CIRCLE, CRACKS: each on or off). Every plugin that opted in follows the same choices.
+    // The switch and the rows under it: kind 0 = the mode (FULL / CALM / OFF), 1 = TEXTURE (BONE / OBSIDIAN: the wide and Grand Hand
+    // windows only; a Rite is stone), 2 = EMBERS (ON / OFF). Every plugin that opted in follows the same choices.
     class EffectsSwitch : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
     {
     public:
@@ -1238,9 +968,9 @@ namespace sk::fx
         EffectsSwitch (Colours c, std::function<juce::Font (float)> fontIn = {}, juce::String labelIn = {}, int kindIn = modeRow)
             : col (c), font (std::move (fontIn)), label (std::move (labelIn)), kind (kindIn)
         {
-            if (label.isEmpty()) label = kind == textureRow ? "TEXTURE" : (kind == extrasRow ? "EXTRAS" : "CARD EFFECTS");
-            setTooltip (kind == textureRow ? "The texture of the window while the card effects are on: carved stone, ossuary bone or obsidian with ember veins that glow with the sound."
-                      : kind == extrasRow  ? "Extras while the card effects are on: embers and ash rising from the bottom, a chalk circle round a dial you turn, cracks when the output reaches the top. Click each to turn it on or off."
+            if (label.isEmpty()) label = kind == textureRow ? "TEXTURE" : (kind == extrasRow ? "EMBERS" : "CARD EFFECTS");
+            setTooltip (kind == textureRow ? "The texture of the window while the card effects are on: ossuary bone, or obsidian with ember veins."
+                      : kind == extrasRow  ? "Embers and ash while the card effects are on: a short burst rises when the sound turns suddenly loud, never over a control."
                                            : "Card effects: finishes, stone and a glow that follows the sound. Full, Calm or Off; every Audio Summoner plugin on this computer follows this switch.");
             setSize (250, 26);
             shown = state();
@@ -1252,14 +982,14 @@ namespace sk::fx
         {
             auto f = [this] (float h) { return font ? font (h) : juce::Font (juce::FontOptions (h)); };
             const auto b = getLocalBounds().toFloat();
-            const float lw = b.getWidth() * (kind == modeRow ? 0.40f : 0.30f);
+            const float lw = b.getWidth() * 0.40f;
             const bool live = kind == modeRow || mode() != off;   // (the rows under the switch are dimmed while it is off)
             g.setColour (col.dim);
             g.setFont (f (10.0f));
             g.drawFittedText (label, b.withWidth (lw - 4.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
             const auto seg = b.withTrimmedLeft (lw).reduced (0.0f, 2.0f);
-            const float sw = seg.getWidth() / 3.0f;
-            for (int k = 0; k < 3; ++k)
+            const float sw = seg.getWidth() / (float) count();
+            for (int k = 0; k < count(); ++k)
             {
                 const auto r = juce::Rectangle<float> (seg.getX() + sw * (float) k, seg.getY(), sw, seg.getHeight()).reduced (1.5f, 0.0f);
                 const bool on = isOn (k);
@@ -1275,14 +1005,13 @@ namespace sk::fx
         void mouseUp (const juce::MouseEvent& e) override
         {
             const auto b = getLocalBounds().toFloat();
-            const float lw = b.getWidth() * (kind == modeRow ? 0.40f : 0.30f), x = e.position.x - lw;
+            const float lw = b.getWidth() * 0.40f, x = e.position.x - lw;
             if (x < 0.0f) return;
-            const int k = juce::jlimit (0, 2, (int) (x / ((b.getWidth() - lw) / 3.0f)));
+            const int k = juce::jlimit (0, count() - 1, (int) (x / ((b.getWidth() - lw) / (float) count())));
             static const int order[3] = { full, calm, off };
-            static const int bits[3] = { embersFx, circleFx, cracksFx };
             if (kind == modeRow)         setMode (order[k]);
-            else if (kind == textureRow) setTexture (k);
-            else                         setExtra (bits[k], (extrasRef().load() & bits[k]) == 0);
+            else if (kind == textureRow) setTexture (k == 0 ? boneTex : obsidianTex);
+            else                         setExtra (embersFx, k == 0);
             shown = state();
             repaint();
             if (auto* p = getParentComponent()) p->repaint();   // (the rows under the switch dim with it)
@@ -1295,29 +1024,29 @@ namespace sk::fx
         juce::String label;
         int kind = modeRow, shown = 0;
         int state() const { return mode() + 4 * texRef().load() + 16 * extrasRef().load(); }
+        int count() const { return kind == modeRow ? 3 : 2; }
         bool isOn (int k) const
         {
             static const int order[3] = { full, calm, off };
-            static const int bits[3] = { embersFx, circleFx, cracksFx };
             if (kind == modeRow) return order[k] == mode();
-            if (kind == textureRow) return texRef().load() == k;
-            return (extrasRef().load() & bits[k]) != 0;
+            if (kind == textureRow) return (texRef().load() == obsidianTex) == (k == 1);
+            return ((extrasRef().load() & embersFx) != 0) == (k == 0);
         }
         juce::String name (int k) const
         {
             static const char* m[3] = { "FULL", "CALM", "OFF" };
-            static const char* t[3] = { "STONE", "BONE", "OBSIDIAN" };
-            static const char* x[3] = { "EMBERS", "CIRCLE", "CRACKS" };
+            static const char* t[2] = { "BONE", "OBSIDIAN" };
+            static const char* x[2] = { "ON", "OFF" };
             return kind == modeRow ? m[k] : (kind == textureRow ? t[k] : x[k]);
         }
         void timerCallback() override { if (state() != shown) { shown = state(); repaint(); } }
     };
 
-    // A gear pop-up with the switch and its two rows at its foot: wrap the pop-up's content (a CallOutBox takes the wrapper's size)
+    // A gear pop-up (a wide or Grand Hand window) with the switch and its two rows at its foot: wrap the pop-up's content (a CallOutBox takes the wrapper's size)
     class WithSwitch : public juce::Component
     {
     public:
-        static constexpr int kFoot = 40 + 2 * 30;   // the switch, then the TEXTURE and EXTRAS rows
+        static constexpr int kFoot = 40 + 2 * 30;   // the switch, then the TEXTURE and EMBERS rows
         WithSwitch (std::unique_ptr<juce::Component> c, EffectsSwitch::Colours col, std::function<juce::Font (float)> font = {})
             : content (std::move (c)), sw (col, font), tex (col, font, {}, EffectsSwitch::textureRow), ext (col, font, {}, EffectsSwitch::extrasRow)
         {
