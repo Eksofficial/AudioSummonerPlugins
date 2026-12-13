@@ -61,7 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.5.13 |
 | | | Coven | 1.8.13 |
 | | | Masquerade | 2.0.2 |
-| | | Aether | 1.15.0 |
+| | | Aether | 1.16.0 |
 | | | Reaver | 2.0.2 |
 | | | Revenant | 2.0.3 |
 | | | Slumber | 0.15.2 |
@@ -116,6 +116,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Aether 1.16.0 (2026-12-13): the original dials with card effects on
+- With card effects on, Aether's dials are the original Rite dials again (no carved stone caps, no pops); the stone stays behind them, with the fog and the embers. Off is unchanged. Drawn on Linux; not built for a DAW.
 
 ### Beastiary 1.26.0 and Aether 1.15.0 (2026-12-13): card effects reworked from listening notes (still off by default)
 - **Textures by window**: a Rite (Aether) is always stone and has no texture row; a wide or Grand Hand (Beastiary) has BONE (the default) or OBSIDIAN. Obsidian's veins hold still on the cards and the window (they follow the level only on the plate).

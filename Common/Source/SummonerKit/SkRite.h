@@ -135,15 +135,11 @@ namespace sk::rite
             const bool hot = isMouseOverOrDragging();
             const float from = -kPi * 0.75f, to = kPi * 0.75f;
 
-            if (sk::fx::controls3d())
-                stoneCap (g, c, R, from, to, hot);   // card effects on (opt-in, SkCardFx.h): a carved stone cap with a finish
-            else
-            {
-                g.setColour (P.bg.withAlpha (0.88f));
-                g.fillEllipse (c.x - R - 5.0f, c.y - R - 5.0f, (R + 5.0f) * 2.0f, (R + 5.0f) * 2.0f);
-                glow (g, c, R * 1.7f, P.glow, 0.10f + 0.4f * lit + (hot ? 0.12f : 0.0f));
-                arc (g, c, R, from, to, P.line, 1.8f);
-            }
+            // (the dials stay as they are with card effects on: a Rite's effects are the stone behind them and the embers)
+            g.setColour (P.bg.withAlpha (0.88f));
+            g.fillEllipse (c.x - R - 5.0f, c.y - R - 5.0f, (R + 5.0f) * 2.0f, (R + 5.0f) * 2.0f);
+            glow (g, c, R * 1.7f, P.glow, 0.10f + 0.4f * lit + (hot ? 0.12f : 0.0f));
+            arc (g, c, R, from, to, P.line, 1.8f);
             for (int t = 0; t <= 6; ++t)
             {
                 const float a = from + (to - from) * (float) t / 6.0f;
@@ -209,97 +205,6 @@ namespace sk::rite
             g.setColour (hot ? P.ink : P.dim);
             g.setFont (cinzel (10.0f).withExtraKerningFactor (0.1f));
             g.drawFittedText ((labelFn ? labelFn() : name).toUpperCase(), juce::Rectangle<float> (0.0f, 64.0f, b.getWidth(), 14.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
-        }
-
-        // card effects (only in a plugin that opts in with Editor::enableCardFx, and only while the switch is not Off): a pop when you turn the dial
-        // (once per drag, at most every thirty seconds for each dial) or a preset loads (the dials in turn, at most every ten seconds): rare, so
-        // they stay a surprise
-        void valueChanged() override
-        {
-            if (sk::fx::controls3d())
-            {
-                const auto pc = sk::motion::presetClock().load();
-                const double now = juce::Time::getMillisecondCounterHiRes();
-                static double presetPopAt = -1.0e9;   // (shared by the dials: one preset, one round of pops)
-                if (pc != lastPresetClock)
-                {
-                    if (now - presetPopAt > 10000.0 || now - presetPopAt < 1000.0) { if (now - presetPopAt > 10000.0) presetPopAt = now; popAt = now + 70.0 * (double) (index % 8); popTick.start (*this); }
-                }
-                else if (isMouseButtonDown() && ! gesturePopped && now - popAt > 30000.0) { popAt = now; gesturePopped = true; popTick.start (*this); }
-                lastPresetClock = pc;
-            }
-            juce::Slider::valueChanged();
-        }
-        void mouseUp (const juce::MouseEvent& e) override { gesturePopped = false; juce::Slider::mouseUp (e); }
-
-    private:
-        double popAt = -1.0e9;
-        bool gesturePopped = false;
-        decltype (sk::motion::presetClock().load()) lastPresetClock {};
-        struct PopTick : juce::Timer
-        {
-            Node* n = nullptr;
-            void start (Node& node) { n = &node; startTimerHz (30); }
-            void timerCallback() override { n->repaint(); if (juce::Time::getMillisecondCounterHiRes() - n->popAt > 800.0) stopTimer(); }
-        } popTick;
-
-        // the dial's disc in carved stone: a shadow, a stone cap with the finish that fits what the dial does, the arc's groove, a hollow for the value
-        void stoneCap (juce::Graphics& g, juce::Point<float> c, float R, float from, float to, bool hot)
-        {
-            const auto& P = pal();
-            const auto black = juce::Colours::black, white = juce::Colours::white;
-            const bool calm = sk::fx::mode() == sk::fx::calm;
-            const float sr = R + 5.0f;
-            for (int i = 0; i < 5; ++i)
-            {
-                const float rr = sr + 3.5f - (float) i * 0.9f;
-                g.setColour (black.withAlpha (0.08f + 0.04f * (float) i));
-                g.fillEllipse (c.x + 1.0f - rr, c.y + 3.0f - rr, rr * 2.0f, rr * 2.0f);
-            }
-            glow (g, c, R * 1.7f, P.glow, 0.10f + 0.4f * lit + (hot ? 0.12f : 0.0f));
-            const auto cap = juce::Rectangle<float> (c.x - sr, c.y - sr, sr * 2.0f, sr * 2.0f);
-            g.drawImage (sk::fx::stoneDisc (juce::roundToInt (sr * 4.0f), P.panel), cap);
-            {
-                auto fin = sk::fx::none;   // pitch prism, tone spectral, weight void, level moonsilver, attack gilt
-                const auto nm = name.toLowerCase();
-                if (nm.contains ("fine") || nm.contains ("formant") || nm.contains ("pitch") || nm.contains ("semitone")) fin = sk::fx::prism;
-                else if (nm.contains ("tonal") || nm.contains ("tone") || nm.contains ("bright")) fin = sk::fx::spectral;
-                else if (nm.contains ("weight") || nm.contains ("punch") || nm.contains ("sub") || nm.contains ("drive")) fin = sk::fx::voidFinish;
-                else if (nm.contains ("output") || nm.contains ("mix") || nm.contains ("level") || nm.contains ("gain")) fin = sk::fx::moonsilver;
-                else if (nm.contains ("transient") || nm.contains ("attack")) fin = sk::fx::gilt;
-                const double t = juce::Time::getMillisecondCounterHiRes() - popAt;
-                sk::fx::Face f;
-                f.t = (float) (juce::Time::getMillisecondCounterHiRes() * 0.001);
-                f.hover = hot ? 0.5f : 0.0f;   // (Calm's finish in Full too)
-                f.pop = (t >= 0.0 && t < 700.0) ? (float) (1.0 - t / 700.0) * 0.6f : 0.0f;
-                f.strength = 0.55f;
-                f.light = { 0.3f, 0.25f };
-                f.index = index;
-                f.tex = sk::fx::stoneTex;
-                juce::Path sh;
-                sh.addEllipse (cap);
-                const auto win = getTopLevelComponent()->getLocalArea (this, cap.toNearestInt()).toFloat();
-                sk::fx::paintFace (g, cap, sh, {}, win, fin, f, 0.0f, 0.0f);
-            }
-            g.setGradientFill (juce::ColourGradient (white.withAlpha (hot ? 0.14f : 0.08f), c.x, c.y - sr, black.withAlpha (0.4f), c.x, c.y + sr, false));
-            g.fillEllipse (cap);
-            {
-                juce::Path lip;
-                lip.addCentredArc (c.x, c.y + 0.3f, sr - 0.6f, sr - 0.6f, 0.0f, -1.2f, 1.2f, true);
-                g.setColour (white.withAlpha (0.14f));
-                g.strokePath (lip, juce::PathStrokeType (0.9f));
-            }
-            juce::Path gr;
-            gr.addCentredArc (c.x, c.y, R, R, 0.0f, from, to, true);
-            g.setColour (black.withAlpha (0.6f));
-            g.strokePath (gr, juce::PathStrokeType (5.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            g.setColour (P.line.darker (0.4f));
-            g.strokePath (gr, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            const float hr = R - 7.0f;
-            g.setColour (P.bg.withAlpha (0.55f));
-            g.fillEllipse (c.x - hr, c.y - hr, hr * 2.0f, hr * 2.0f);
-            g.setGradientFill (juce::ColourGradient (black.withAlpha (0.45f), c.x, c.y - hr, juce::Colours::transparentBlack, c.x, c.y, false));
-            g.drawEllipse (c.x - hr, c.y - hr, hr * 2.0f, hr * 2.0f, 2.0f);
         }
 
     private:
