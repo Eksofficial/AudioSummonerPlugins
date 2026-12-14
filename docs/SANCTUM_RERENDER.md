@@ -49,3 +49,16 @@ writing and parts bigger, not by scaling the picture. The look, light, materials
 
 ## Not part of this
 - No change to sound, parameters or presets. No new cards. No change to the Rite frame or the preset bars.
+
+## Test render (2026-12-14, Veil)
+Blender 5.3.1 runs here (`pip install bpy openexr numpy Pillow`, python3.13). One card takes about 10 to 17 minutes on 4 cores.
+The scripts now take `PLATE_W=900` (plate width in kit 2x px; default 600 = no change), `ASSETS_DIR=<dir>` (write the images there, not into
+`Assets/`) and `MAPCACHE=` (empty: ignore the cached maps, which are for the 600 plate). `specs_wide.py` holds the wide spec of each card as it is converted (Veil first):
+
+    cd plugins/rack/Sanctum/art/blender && mkdir -p /tmp/bl /tmp/out
+    MAPCACHE= PLATE_W=900 ASSETS_DIR=/tmp/out python3 export.py VEIL 4
+
+Veil, wide (900 x 2100): knob radii 52 -> 76 (high and low pass), 36 -> 54 (drive), 40 -> 58 (haunt), selector 34 -> 50; labels 21 -> 30, tick numbers
+14 -> 21, selector positions 16 -> 24, title 62 -> 88, "FILTER" 19 -> 28, the maker line 17 -> 24; the window hero stays the same height and grows 140 -> 240 wide.
+Knob frames went from 103 to 147 px (1.43x). Known gaps: the In toggle and its IN / OUT writing did not grow (the toggle size is fixed in the exporter's crop),
+and the tick numbers on the knobs are still small. Only the Veil spec is converted; the other 20 cards still need theirs in `specs_wide.py`.

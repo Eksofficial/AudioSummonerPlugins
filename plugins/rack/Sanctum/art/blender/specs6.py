@@ -34,7 +34,7 @@ def finish(s):
                 s["engrave_lines"].append(([pt(x, y, r + 7, a), pt(x, y, r + 17, a)], 2.6))
                 if t: s["labels"].append((t, *pt(x, y, r + (c.get("lralt") if c.get("lralt") and i % 2 else c.get("lr", 38)), a), c.get("psize", 16)))
             s["engrave_lines"].append(([pt(x, y, r + 4, a_) for a_ in [(-sp / 2 + sp * j / 24 + c.get("rot", 0)) for j in range(25)]], 1.4))
-            if c.get("label"): s["labels"].append((c["label"], x, y + r + c.get("ldy", 36), 19))
+            if c.get("label"): s["labels"].append((c["label"], x, y + r + c.get("ldy", 36), c.get("lsize", 19)))
             s["ctl"].append((x, y, r))
         elif k == "vslider":
             x, y0, y1 = c["x"], c["y0"], c["y1"]; w = c.get("slot", 18)
