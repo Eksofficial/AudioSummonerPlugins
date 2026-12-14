@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.7.0 |
-| Beastiary | 1.26.0 | Lich | 3.4.0 |
+| Beastiary | 1.27.0 | Lich | 3.4.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -116,6 +116,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Beastiary 1.27.0 (2026-12-14): obsidian by default, its own knobs and sliders with the card effects
+- **Obsidian is the texture** while the card effects are on, until BONE is picked in the TEXTURE row (a pick is kept as before). Forged, Pestilence and Carrion still start on bone.
+- **No stone knobs or sliders**: with the effects on, Beastiary keeps the knobs and sliders it has with them off (the carved-stone controls from 1.24.0 are gone from Beastiary; the other wide Hands that opt in still have them).
+- In the kit (`SkCardFx.h`): `handDefault()` and `stoneControlsWanted()`, both opt-in, set by `BeastiaryEditor.cpp` before `enableCardFx()`. Sound unchanged. Off is pixel for pixel the same as 1.26.0 (Linux); Calm and Full drawn on Linux; not built for a DAW.
 
 ### Aether 1.17.0 (2026-12-14): Calm card effects and embers always on, steadier embers
 - Aether always draws the card effects at Calm with the embers: the CARD EFFECTS and EMBERS rows are gone from the drawer, and Aether neither reads nor changes the switch the other plugins share (`sk::rite::Editor::enableCardFx (sk::fx::calm, sk::fx::embersFx)`; `sk::fx::fixLook`). The sound is unchanged.

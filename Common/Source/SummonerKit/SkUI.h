@@ -765,7 +765,7 @@ namespace sk::ui
 
     inline void ringKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot)
     {
-        if (sk::fx::controls3d()) { ringKnob3d (g, c, r, pos, hot); return; }
+        if (sk::fx::stoneControls()) { ringKnob3d (g, c, r, pos, hot); return; }
         constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;   // the design system's 288 degree sweep
         pos = juce::jlimit (0.0f, 1.0f, pos);
         const float a = a0 + pos * (a1 - a0), ar = r + 3.0f;
@@ -1016,7 +1016,7 @@ namespace sk::ui
             if (skc::codex)
             {
                 // Batch II: a hairline track, a gilt fill and a diamond thumb
-                if (sk::fx::controls3d()) { slider3d (g, x, w, cy, sliderPos, minPos, lift, s); return; }
+                if (sk::fx::stoneControls()) { slider3d (g, x, w, cy, sliderPos, minPos, lift, s); return; }
                 g.setColour (skc::border);
                 g.fillRect ((float) x, cy - 1.0f, (float) w, 2.0f);
                 const auto range = s.getRange();

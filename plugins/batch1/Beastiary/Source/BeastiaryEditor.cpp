@@ -625,7 +625,10 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
 
     finish();
 
-    // card effects (off until the switch in the gear says Full or Calm): one finish per card, in Beastiary's own order
+    // card effects (off until the switch in the gear says Full or Calm): one finish per card, in Beastiary's own order;
+    // obsidian unless BONE is picked, and the window's own knobs and sliders (no stone controls)
+    sk::fx::handDefault() = sk::fx::obsidianTex;
+    sk::fx::stoneControlsWanted() = false;
     enableCardFx (true, { sk::fx::gilt, sk::fx::prism, sk::fx::spectral, sk::fx::voidFinish, sk::fx::moonsilver });
 }
 

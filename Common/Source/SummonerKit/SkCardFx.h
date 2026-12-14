@@ -87,8 +87,10 @@ namespace sk::fx
         return modeRef().load();
     }
     inline int texture() { mode(); return texRef().load(); }
-    // the texture of a wide or Grand Hand window: bone (the default) or obsidian
-    inline int handTexture() { return texture() == obsidianTex ? obsidianTex : boneTex; }
+    // the texture a Hand window shows until the user picks one in the TEXTURE row: bone, unless the plugin asks for obsidian (Beastiary does)
+    inline int& handDefault() { static int t = boneTex; return t; }
+    // the texture of a wide or Grand Hand window: bone or obsidian (the user's pick, or the plugin's default)
+    inline int handTexture() { const int t = texture(); return t == stoneTex ? handDefault() : t; }
     inline bool extra (int e) { return (mode() != off) && ((lookFixed() ? fixedExtrasRef().load() : extrasRef().load()) & e) != 0; }
     inline void writePrefs()
     {
@@ -109,6 +111,9 @@ namespace sk::fx
     // The opt-in plugin's knobs and sliders are carved stone (a stone cap and thumb with a glowing groove, cut tracks, a cast shadow) while the effects
     // are on (SkUI.h ringKnob3d, slider3d); the same shapes and colours. Off, or in any plugin that does not opt in, they are drawn exactly as before.
     inline bool controls3d() { return plateWanted() && mode() != off; }
+    // a plugin may keep its own knobs and sliders while the effects are on (Beastiary does): set false before enableCardFx()
+    inline bool& stoneControlsWanted() { static bool b = true; return b; }
+    inline bool stoneControls() { return stoneControlsWanted() && controls3d(); }
 
     //==========================================================================
     // Noise (deterministic: a fixed integer hash, no random state)
@@ -1070,7 +1075,7 @@ namespace sk::fx
         {
             static const int order[3] = { full, calm, off };
             if (kind == modeRow) return order[k] == mode();
-            if (kind == textureRow) return (texRef().load() == obsidianTex) == (k == 1);
+            if (kind == textureRow) return (handTexture() == obsidianTex) == (k == 1);
             return ((extrasRef().load() & embersFx) != 0) == (k == 0);
         }
         juce::String name (int k) const
