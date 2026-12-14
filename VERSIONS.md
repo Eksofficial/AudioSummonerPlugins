@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.7.0 |
-| Beastiary | 1.29.0 | Lich | 3.4.0 |
+| Beastiary | 1.30.0 | Lich | 3.4.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -101,10 +101,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Sanctum | 0.6.0 |
-| | | Gurdy | 0.3.0 |
-| | | Forged | 0.3.0 |
-| | | Pestilence | 0.2.1 |
-| | | Carrion | 0.4.0 |
+| | | Gurdy | 0.4.0 |
+| | | Forged | 0.4.0 |
+| | | Pestilence | 0.3.0 |
+| | | Carrion | 0.5.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -116,6 +116,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Card effects move: Beastiary 1.30.0, Gurdy 0.4.0, Forged 0.4.0, Pestilence 0.3.0, Carrion 0.5.0 (2026-12-14)
+- **Beastiary**: no card effects any more; its gear has no card-effects row. The window is the plain one it had before them. Sound unchanged.
+- **Gurdy, Forged, Pestilence, Carrion**: card effects on by default at Calm, each with its own ON / OFF switch at the foot of its gear (no Full / Calm / Off, texture or embers rows). A card shows them only while the pointer is on it or one of its controls is turned, then they fade; the plate's own effects stay off. Gurdy's gear (Playing settings) now carries the switch. Textures and controls as before. Sound unchanged.
+- In the kit: `Editor::cardFxWakeOnPointer()` (SkUI.h), opt-in, used by these four. Drawn on Linux with no settings file: each gear shows ON, a card wakes under SK_CARD_WAKE; not built for a DAW.
 
 ### Aether 1.18.1 (2026-12-14): the stone fades less toward the middle
 - The stone keeps 40 % of its strength over the inner dial (was none), 80 % by the ring of dials, and is full from about 260 px out (was 290). Drawn on Linux; not built for a DAW.

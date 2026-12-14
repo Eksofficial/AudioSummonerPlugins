@@ -798,6 +798,10 @@ CarrionEditor::CarrionEditor (CarrionProcessor& p)
     buildLayerPage();
     buildMasterPage();
     finish();
+    // card effects: on at Calm unless its own ON / OFF switch in the gear says OFF; a card shows them only while the pointer is on it
+    // (or one of its controls is turned), then they fade
+    sk::fx::useOwnSwitch ("carrion");
+    cardFxWakeOnPointer();
     enableCardFx (true);
 
     // the page tabs say what is on them (and the hover help names them)

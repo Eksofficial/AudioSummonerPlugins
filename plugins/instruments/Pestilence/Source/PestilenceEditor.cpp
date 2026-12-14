@@ -896,7 +896,7 @@ void SwarmMap::paint (juce::Graphics& g)
     }
 
     // you, facing up, in a gold ring
-    if (sk::fx::plateWanted() && sk::fx::mode() != sk::fx::off) sk::fx::sigil (g, { cx, cy }, (float) time, outSm);   // (card effects on)
+    if (sk::fx::plateWanted() && ! sk::fx::wakeOnly() && sk::fx::mode() != sk::fx::off) sk::fx::sigil (g, { cx, cy }, (float) time, outSm);   // (card effects on)
     g.setColour (skc::brass.withAlpha (0.8f));
     g.drawEllipse (cx - 10.0f, cy - 10.0f, 20.0f, 20.0f, 0.8f);
     juce::Path head; head.addTriangle (cx, cy - 6.5f, cx - 4.5f, cy + 4.0f, cx + 4.5f, cy + 4.0f);
@@ -1099,6 +1099,10 @@ PestilenceEditor::PestilenceEditor (PestilenceProcessor& p)
              "or show the files. Sets never dragged out are removed when the window closes.", 4);
 
     finish();
+    // card effects: on at Calm unless its own ON / OFF switch in the gear says OFF; a card shows them only while the pointer is on it
+    // (or one of its controls is turned), then they fade
+    sk::fx::useOwnSwitch ("pestilence");
+    cardFxWakeOnPointer();
     enableCardFx (true);
 }
 

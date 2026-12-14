@@ -623,17 +623,7 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     wideCard (0, "THE HOWL", "what leaves", art (4));
     body (pLevel, { { pWidth, {} }, { pDry, {} }, { pCeiling, {} } }, {});
 
-    finish();
-
-    // card effects (on at Calm unless the ON / OFF switch in the gear says OFF): one finish per card, in Beastiary's own order;
-    // obsidian, the window's own knobs and sliders (no stone controls); hairline veins
-    sk::fx::handDefault() = sk::fx::obsidianTex;
-    sk::fx::stoneControlsWanted() = false;
-    sk::fx::hairlineVeins() = true;
-    sk::fx::useOwnSwitch ("beastiary");   // its own ON / OFF (ON = Calm, the default), not the switch other plugins share
-    // a card shows its effects only while the pointer is on it (or a control on it is turned) and its main control is at the top
-    cardFxWakeOn ({ pPack, pHunger, pDistance, pReverb, pLevel });
-    enableCardFx (true, { sk::fx::gilt, sk::fx::prism, sk::fx::spectral, sk::fx::voidFinish, sk::fx::moonsilver });
+    finish();   // (no card effects in Beastiary since 1.30.0)
 }
 
 void BeastiaryEditor::openSettings()

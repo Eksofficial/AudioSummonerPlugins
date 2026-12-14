@@ -1001,6 +1001,11 @@ GurdyEditor::GurdyEditor (GurdyProcessor& p)
     }
 
     finish();
+    // card effects: on at Calm unless its own ON / OFF switch in the gear says OFF; a card shows them only while the pointer is on it
+    // (or one of its controls is turned), then they fade
+    sk::fx::useOwnSwitch ("gurdy");
+    cardFxWakeOnPointer();
+    enableCardFx (true);
 
     // the kit's preset bar asks before a preset replaces patterns you have edited
     for (auto* c : getChildren())
@@ -1076,7 +1081,7 @@ void GurdyEditor::copyMenu (juce::Component& target)
 
 void GurdyEditor::openGear (juce::Component& target)
 {
-    juce::CallOutBox::launchAsynchronously (std::make_unique<PlayingPanel> (proc), getLocalArea (&target, target.getLocalBounds()), this);
+    juce::CallOutBox::launchAsynchronously (withFxSwitch (std::make_unique<PlayingPanel> (proc)), getLocalArea (&target, target.getLocalBounds()), this);
 }
 
 juce::Button* GurdyEditor::kitArrow (bool redo)
