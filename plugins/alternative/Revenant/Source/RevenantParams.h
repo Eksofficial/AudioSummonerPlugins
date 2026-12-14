@@ -91,6 +91,10 @@ namespace rev
             { "Tension: Heartbeat Rising", { { pMode, 2 }, { pTLength, 7 }, { pTPulse, 3.5f }, { pTPulseDepth, 85 }, { pTSag, -2 }, { pTClosed, 500 }, { pTHush, 700 } } },
             { "Tension: Sinking Dread", { { pMode, 2 }, { pTLength, 9 }, { pTSag, -12 }, { pTClosed, 120 }, { pTShape, 35 }, { pTPulseDepth, 10 }, { pTAfter, 6 }, { pTTone, 2200 } } },
             { "Gentle Reverse Verb", { { pLevel, -6 }, { pDark, 8000 }, { pTail, 1.4f }, { pSize, 45 } } },
+            // 2.1: presets that use Phrase Source, Sensitivity, Pause, Voice and the Tension build / blow levels
+            { "Sensitive Whisper Swell", { { pTail, 3 }, { pSize, 85 }, { pSens, 80 }, { pPause, 350 }, { pVoice, -3 }, { pLevel, -10 }, { pDark, 6000 } } },
+            { "Tension Build Loud Blow", { { pTail, 2.5f }, { pSize, 75 }, { pTBuildLvl, -3 }, { pTBlowLvl, 3 }, { pTLength, 6 }, { pTHush, 40 }, { pTPulseDepth, 60 }, { pTSag, -6 } } },
+            { "Long Phrases, Live",     { { pTail, 4.5f }, { pSize, 90 }, { pSource, 5 }, { pSens, 40 }, { pPause, 1200 }, { pVoice, -6 }, { pLevel, -14 }, { pDark, 5000 } } },
         };
         return p;
     }

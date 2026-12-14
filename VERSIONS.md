@@ -335,6 +335,14 @@ New presets only, appended at the end; no existing preset, default or sound chan
 - Herald: 3 presets with Spec on Custom and the Target dial (-30, -20, -18 LUFS), with Output and Ceiling. Mode, Scan and Look-ahead delay stay out: presets leave them alone by design.
 - Not changed: Hallmark (Peak, Squash Alarm and Auto Export are left alone by presets by design) and Vessel (its unused settings are structural: Bands, Walls In Tank, Wall Height, Wall Leak, Lift Cool Bands, Hear Change).
 
+### Richer presets, batch 5: Prism 2.28.0, Vault 1.12.0, Beastiary 1.27.0, Revenant 2.1.0, Siegecraft 2.10.0 (2026-12-14): new presets for settings no preset used
+New presets only, appended at the end (`presetGroups` extended for Prism and Vault); no existing preset, default or sound changed. First guesses, unheard.
+- Prism: 4 presets using Freeze, line 1's Level, the Polarity switches, the occlusion wall (Side, Width, Leak), each line's Distance and the game Distance.
+- Vault: 4 presets using Freeze, the Scene A / B Morph and Door, the ducker's Attack and Release, the occlusion wall and the game Distance.
+- Beastiary: 4 presets using Answer Each Other, Charge / Flee, the Fly-by (Time, Path, Rush) and the Fly-by key.
+- Revenant: 3 presets using Phrase Source, Sensitivity, Pause, Voice level and the Tension build / blow levels.
+- Siegecraft: 3 presets using Journey, Pitch Spread and Variation.
+
 ### Preset audit fixes: Liturgy 1.17.2, Reckoner 1.22.3, Shellshock 2.0.4 (2026-12-14): three presets asked for values outside their range
 - Liturgy "Chaos Daemon" asked for Unison 8 (the range is 1 to 7) and set Formant and Shift twice (the later value won). Now Unison 7 and each set once; the sound is unchanged.
 - Reckoner "Game: Underwater" asked for a Low Pass of 900 Hz (the range starts at 2000), so it always ran at 2000. It now says 2000. The sound is unchanged; if 900 Hz was meant, the range has to go lower (not done: it moves the dial for every preset).

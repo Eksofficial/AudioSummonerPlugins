@@ -151,6 +151,10 @@ namespace sgc
             { "Rout",               { { pFury, 70 }, { pTide, -55 }, { pEbb, 30 }, { pSpread, 70 }, { pWall, 40 }, { pWallDist, 60 }, { pArchers, 20 }, { pCavalry, 85 },
                                       { pCavDist, 80 }, { pCavBear, 0 }, { pSiege, 10 }, { pReverb, 30 } } },
             { "Arena Gladiators",   {  { pHaze, 35 }, { pMurmur, 20 },{ pFlow, 0 }, { pRoar, 90 }, { pDrums, 25 }, { pHorns, 45 }, { pFury, 70 }, { pSpread, 15 }, { pWall, 100 }, { pWallDist, 18 }, { pArchers, 0 }, { pCavalry, 0 }, { pSiege, 0 }, { pReverb, 45 }, { pDecay, 2.8f }, { pEcho, 15 }, { pLevel, 2 } } },
+            // 2.10: presets that use Journey, Pitch Spread, Variation and From Input
+            { "March To The Gates",   { { pJourney, 60 }, { pRoute, 1 }, { pWalk, 45 }, { pReach, 150 }, { pFury, 55 }, { pSpread, 50 }, { pPitchSpread, 30 }, { pVariation, 75 }, { pWall, 100 }, { pWallDist, 120 }, { pHaze, 40 } } },
+            { "Uniform Drilled Line",  { { pFury, 40 }, { pSpread, 20 }, { pPitchSpread, 5 }, { pVariation, 15 }, { pWall, 100 }, { pWallDist, 30 }, { pDrums, 45 } } },
+            { "Ragged Mob, Wild Pitch", { { pFury, 80 }, { pSpread, 75 }, { pPitchSpread, 85 }, { pVariation, 95 }, { pWall, 80 }, { pWallDist, 50 }, { pMurmur, 35 }, { pHaze, 25 } } },
         };
         return p;
     }

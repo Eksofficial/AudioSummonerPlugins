@@ -137,6 +137,11 @@ namespace vlt
             { "Mix: Dialogue Room",  { { pAlgo, 2 }, { pSize, 30 }, { pDecay, 0.6f }, { pEarly, 65 }, { pDamp, 50 }, { pMix, 14 }, { pLowCut, 180 }, { pHighCut, 9000 } } },
             { "Mix: Ducked Vocal Hall", { { pSize, 65 }, { pDecay, 2.6f }, { pPre, 40 }, { pDuck, 70 }, { pMix, 25 }, { pLowCut, 220 } } },
             { "Mix: Ambient Send",   { { pSize, 75 }, { pDecay, 4.5f }, { pMix, 100 }, { pWetOnly, 1 }, { pLowCut, 250 }, { pHighCut, 9000 }, { pMod, 40 } } },
+            // 1.12: presets that use Freeze, the Scene A / B Morph, the ducker's attack, the occlusion wall and the game Distance
+            { "Frozen Pad Hall",     { { pFreeze, 1 }, { pSize, 80 }, { pDecay, 8 }, { pShim, 30 }, { pBloom, 40 }, { pMix, 60 }, { pLowCut, 200 }, { pHighCut, 9000 } } },
+            { "Two Rooms, Morphing", { { pSize, 40 }, { pDecay, 1.2f }, { pMorph, 50 }, { pBSize, 85 }, { pBDecay, 5 }, { pBPre, 30 }, { pBDamp, 55 }, { pBEarly, 30 }, { pMix, 30 }, { pDoor, 40 } } },
+            { "Ducked, Slow Attack", { { pSize, 65 }, { pDecay, 3 }, { pDuck, 75 }, { pDuckAtk, 40 }, { pDuckRel, 600 }, { pMix, 28 }, { pLowCut, 200 } } },
+            { "Behind A Wall, Far",  { { pSize, 55 }, { pDecay, 2.2f }, { pOcc, 65 }, { pOccSide, 90 }, { pOccWidth, 160 }, { pOccLeak, 20 }, { pGDist, 60 }, { pMix, 30 } } },
         };
         return p;
     }
@@ -197,5 +202,5 @@ namespace vlt
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-PPMPMMGGGMMMMMMMPGGGGPGGGGGGGGGPGPMMGM" "MMMMPPPMMMPPPP"; }
+    inline const char* presetGroups() { return "-PPMPMMGGGMMMMMMMPGGGGPGGGGGGGGGPGPMMGM" "MMMMPPPMMMPPPP" "GMPG"; }
 }

@@ -112,6 +112,11 @@ namespace bst
                                       { pProwl, 10 }, { pFollow, 25 }, { pDry, 25 }, { pReverb, 65 }, { pDecay, 4.8f }, { pAir, 60 }, { pHarmony, 1 } } },
             { "Ghost Pack Overhead",{ { pPack, 11 }, { pSize, -3 }, { pHunger, 35 }, { pVariety, 500 }, { pWobble, 80 }, { pReaction, 800 }, { pFormation, 4 },
                                       { pDistance, 2 }, { pDepth, 30 }, { pProwl, 40 }, { pFollow, 45 }, { pWidth, 100 }, { pReverb, 45 }, { pDecay, 3.2f }, { pAir, 20 } } },
+            // 1.27: presets that use Answer Each Other, Charge / Flee, the Fly-by (Time, Path, Rush) and the Fly-by key
+            { "Wolves Answer Back",   { { pPack, 7 }, { pHunger, 40 }, { pProwl, 40 }, { pFollow, 55 }, { pAnswer, 70 }, { pReverb, 25 }, { pDecay, 2.2f } } },
+            { "Pack Charges You",     { { pPack, 7 }, { pHunger, 70 }, { pCharge, 75 }, { pFollow, 70 }, { pDistance, 14 }, { pFly, 1 }, { pFlyTime, 3.5f }, { pFlyPath, 0 }, { pRush, 1 }, { pReverb, 18 } } },
+            { "Herd Flees, Left",     { { pPack, 3 }, { pHunger, 20 }, { pCharge, -80 }, { pFollow, 80 }, { pDistance, 10 }, { pReverb, 30 } } },
+            { "Fly-by Over You",      { { pPack, 7 }, { pHunger, 55 }, { pFly, 1 }, { pFlyTime, 5 }, { pFlyPath, 2 }, { pDepth, 10 }, { pReverb, 28 }, { pDecay, 2.4f } } },
         };
         return p;
     }

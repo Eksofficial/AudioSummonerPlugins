@@ -247,6 +247,11 @@ namespace prm
             { "Crystal Cave Drips",  { { pTime, 520 }, { pLines, 4 }, { pSpacing, 27 }, { pFeedback, 55 }, { pPitch, 12 }, { pReverse, 40 }, { pTrail, 40 }, { pLowPass, 7000 }, { pMix, 38 } } },
             { "Radio Tower Ping",    { { pTime, 260 }, { pFeedback, 48 }, { pHighPass, 600 }, { pLowPass, 3500 }, { pBits, 8 }, { pMix, 35 }, { pOcc, 40 } } },
             { "Canyon Shout",        { { pTime, 640 }, { pLines, 3 }, { pSpacing, 55 }, { pFeedback, 35 }, { pLowPass, 4500 }, { pMix, 32 }, { pDistance, 80 } } },
+            // 2.28: presets that use Freeze, the first line's Level and Polarity, the occlusion wall and the game Distance
+            { "Frozen Hall Of Echoes", { { pFreeze, 1 }, { pFrzBars, 2 }, { pTime, 420 }, { pLines, 4 }, { pFeedback, 78 }, { pLowPass, 6500 }, { pMix, 45 }, { pLvl0, -3 }, { pPol1, 1 } } },
+            { "Behind A Wall, Echoing", { { pTime, 320 }, { pLines, 3 }, { pFeedback, 50 }, { pLowPass, 4200 }, { pMix, 40 }, { pOcc, 70 }, { pOccSide, -90 }, { pOccWidth, 200 }, { pOccLeak, 25 } } },
+            { "Far Valley Calls",    { { pTime, 700 }, { pLines, 3 }, { pFeedback, 42 }, { pLowPass, 3600 }, { pMix, 38 }, { pGDist, 70 }, { pLDist0, 40 }, { pLDist1, 70 }, { pLDist2, 100 } } },
+            { "Polarity Flip Doubling", { { pTime, 40 }, { pLines, 2 }, { pFeedback, 15 }, { pMix, 35 }, { pPol0, 1 }, { pPol2, 1 }, { pLvl0, -4 }, { pLvl1, -6 }, { pSpread, 60 } } },
         });
         return p;
     }
@@ -320,7 +325,7 @@ namespace prm
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-MMMMMMMGMMGGPGGPMMGMMGMPPGPMMMMPMMPMPPGGGPGMP" "MPPMGGGG"; }
+    inline const char* presetGroups() { return "-MMMMMMMGMMGGPGGPMMGMMGMPPGPMMMMPMMPMPPGGGPGMP" "MPPMGGGG" "GMGM"; }
 
     // Where the lines sit while nobody has moved an angle: the four angles still hold the stored defaults (-60, -20, 20, 60). Then the layout follows the Lines
     // count and mirrors left and right: one line is in front, two sit left and right, three are the front line and a pair, four fan out. (Angles you set stay.)
