@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.2.1 |
 | | | Reach | 1.2.3 |
 | | | Delve | 1.1.3 |
-| | | Prism | 2.26.0 |
+| | | Prism | 2.26.1 |
 | | | Vane | 1.21.1 |
 | | | Chantry | 1.25.0 |
 | | | Reckoner | 1.22.2 |
@@ -116,6 +116,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Prism 2.26.1 (2026-12-14): the 3D look, clean and flat
+- The 3D look (still a test, off by default: the preset menu's "3D look (test, MAIN page)") is rendered again with a clean, flat light, in both skins. Four soft lights from every side take the place of the one cool key, no part casts a shadow on another, and the grime, scratches, worn edges and fingerprints are gone, so the keys and knobs no longer sit in dark rings. Only the plates in `Assets/` changed; the live parts drawn in code are the same.
+- Drawn on Linux in both skins with the look on; not built for a DAW.
 
 ### Aether 1.16.0 (2026-12-13): the original dials with card effects on
 - With card effects on, Aether's dials are the original Rite dials again (no carved stone caps, no pops); the stone stays behind them, with the fog and the embers. Off is unchanged. Drawn on Linux; not built for a DAW.
