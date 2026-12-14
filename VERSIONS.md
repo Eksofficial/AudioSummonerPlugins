@@ -61,7 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.5.13 |
 | | | Coven | 1.8.13 |
 | | | Masquerade | 2.0.2 |
-| | | Aether | 1.18.0 |
+| | | Aether | 1.18.1 |
 | | | Reaver | 2.0.2 |
 | | | Revenant | 2.0.3 |
 | | | Slumber | 0.15.2 |
@@ -116,6 +116,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Aether 1.18.1 (2026-12-14): the stone fades less toward the middle
+- The stone keeps 40 % of its strength over the inner dial (was none), 80 % by the ring of dials, and is full from about 260 px out (was 290). Drawn on Linux; not built for a DAW.
 
 ### Beastiary 1.29.0 (2026-12-14): one ON / OFF switch, on at Calm by default
 - **Card effects: ON / OFF only**: the gear's card-effects section in Beastiary is now one ON / OFF row, ON by default (Calm). The Full / Calm / Off choice, the texture row and the embers row are gone from Beastiary's settings. Beastiary keeps its own switch (AudioSummoner/card-effects-beastiary.txt) and no longer reads or writes the switch the other plugins share.

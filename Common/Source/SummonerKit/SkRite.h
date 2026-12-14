@@ -1054,15 +1054,15 @@ namespace sk::rite
         std::unique_ptr<sk::fx::EffectsSwitch> fxSwitch, extSwitch;
         int fxShown = 0;
         bool cardFx = false;
-        juce::Image stoneMask;   // the stone's reach: none at the middle of the dial, full from about 290 px out
+        juce::Image stoneMask;   // the stone's reach: 40 % at the middle of the dial, full from about 260 px out
         juce::Image makeStoneMask() const
         {
             juce::Image m (juce::Image::SingleChannel, W, H, true);
             juce::Graphics mg (m);
             const juce::Point<float> c ((float) W * 0.5f, (float) stageR.getY() + (float) stageR.getHeight() * 0.47f);
-            juce::ColourGradient gr (juce::Colours::transparentWhite, c, juce::Colours::white, c.translated (290.0f, 0.0f), true);
-            gr.addColour (0.22, juce::Colours::transparentWhite);   // (clear over the inner dial)
-            gr.addColour (0.60, juce::Colours::white.withAlpha (0.55f));
+            juce::ColourGradient gr (juce::Colours::white.withAlpha (0.40f), c, juce::Colours::white, c.translated (260.0f, 0.0f), true);
+            gr.addColour (0.30, juce::Colours::white.withAlpha (0.45f));   // (faint over the inner dial)
+            gr.addColour (0.65, juce::Colours::white.withAlpha (0.80f));
             mg.setGradientFill (gr);
             mg.fillAll();
             return m;
