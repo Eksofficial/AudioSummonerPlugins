@@ -982,8 +982,23 @@ private:
             for (int b = 0; b < kB; ++b)
                 ch_.gT[b][l] = std::exp (-0.5f * rate2[kMap3[b]] * (ch_.dS2[l] + co_.gd[b]) * invSr);
         const float minRate2 = std::min ({ rate2[0], rate2[1], rate2[2] });
-        const float k12 = chOn ? std::min (lossMid * Adoor / Amid, 0.9f * minRate1) : 0.f;
-        const float k21 = chOn ? std::min (loss2Mid * Adoor / A2mid, 0.9f * minRate2) : 0.f;
+        float k12 = chOn ? std::min (lossMid * Adoor / Amid, 0.9f * minRate1) : 0.f;
+        float k21 = chOn ? std::min (loss2Mid * Adoor / A2mid, 0.9f * minRate2) : 0.f;
+        if (chOn && k12 > 0.f && k21 > 0.f)
+        {
+            // Stability (2026-12-14 audit): the exchange loop gain k12 * k21 must stay under the product of the two rooms'
+            // own decay rates in EVERY band, or the pair grows without limit. The caps (30 s) and Decay multipliers can make the
+            // rates smaller than the physical losses the couplings were worked out from, so scale both down together.
+            float worst = 1e9f;
+            for (int b = 0; b < kB; ++b)
+            {
+                float r1b = 1e9f;
+                for (int g = 0; g < 4; ++g) r1b = std::min (r1b, lineRate[g][b]);
+                worst = std::min (worst, r1b * rate2[kMap3[b]]);
+            }
+            const float lim = 0.0005f * worst;   // measured: the energy model above is off by a large factor in the real network; 150 random chamber settings (45 s each) are all stable and all decay at this value, 6 of 150 grew at 0.02
+            if (k12 * k21 > lim) { const float s = std::sqrt (lim / (k12 * k21)); k12 *= s; k21 *= s; }
+        }
         const float D1 = main_.totalDelaySec (sr_), D2 = ch_.totalDelaySec (sr_);
         kap12_.t = std::sqrt (k12 * D1);
         kap21_.t = std::sqrt (k21 * D2);

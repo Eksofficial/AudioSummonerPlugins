@@ -105,13 +105,13 @@ namespace sk::roomlink
         using Read = std::function<void (sk::room::RoomData&)>;
         using Apply = std::function<void (const sk::room::RoomData&)>;
 
-        Side (juce::ValueTree& stateTree, Read r, Apply a, int roomFileId = 1) : state (stateTree), read (std::move (r)), apply (std::move (a)), fileId (roomFileId), id (sk::link::nowUs() ^ (uint64_t) juce::Random::getSystemRandom().nextInt64() | 1u)
+        Side (juce::ValueTree& stateTree, Read r, Apply a, int roomFileId = 1, bool defaultLinked = true) : state (stateTree), read (std::move (r)), apply (std::move (a)), fileId (roomFileId), defaultOn (defaultLinked), id (sk::link::nowUs() ^ (uint64_t) juce::Random::getSystemRandom().nextInt64() | 1u)
         {
             startTimerHz (10);
         }
         ~Side() override { stopTimer(); }
 
-        bool linked() const { return (bool) state.getProperty ("roomLink", true); }
+        bool linked() const { return (bool) state.getProperty ("roomLink", defaultOn); }
         void setLinked (bool on)
         {
             state.setProperty ("roomLink", on, nullptr);
@@ -159,6 +159,7 @@ namespace sk::roomlink
         Read read;
         Apply apply;
         int fileId;
+        bool defaultOn = true;   // a state with no saved choice: linked (Masonry, Hollow) or not (Atlas: a scene is a whole map, a peer's room would overwrite Room 1)
         uint64_t id;
         bool joining = true;
         int32_t lastVersion = 0;

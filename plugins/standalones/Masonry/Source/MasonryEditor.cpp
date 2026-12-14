@@ -1277,7 +1277,7 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
             lines.add (juce::String (view.roomW, 1) + " x " + juce::String (view.roomD, 1) + " x " + juce::String (view.roomH, 1) + " m");
             lines.add ("1st refl. " + msText (view.firstReflectionMs));
             lines.add ("direct " + msText (view.directMs) + ", " + juce::String (view.directMs * 0.001f * masonry::kSpeedOfSound, 1) + " m");
-            lines.add ("taps " + juce::String (view.numTaps));
+            lines.add ("taps " + juce::String (view.numTaps) + ", order " + juce::String ((int) std::lround (proc.raw (mp::MaxOrder))) + (proc.raw (mp::Physical) > 0.5f ? ", physical" : ", classic"));
         }
         for (int i = 0; i < lines.size(); ++i)
             g.drawFittedText (lines[i], juce::Rectangle<float> (x, y + 13.0f * (float) i, 120.0f, 13.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
@@ -1295,6 +1295,10 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
             const juce::Colour c = i <= 2 ? fab::blue : (i == 3 ? fab::violet : fab::teal);
             g.setColour (c);
             if (exists (i)) g.fillRoundedRectangle (r.withTop (r.getBottom() - std::max (2.0f, r.getHeight() * f)), 2.0f);
+            static const char* names[8] = { "L", "R", "C", "LF", "Lb", "Rb", "Ls", "Rs" };   // 2026-12-14: the meters were unlabeled
+            g.setColour (fab::dim.withAlpha (exists (i) ? 1.0f : 0.5f));
+            g.setFont (fab::sans (6.5f));
+            g.drawText (names[i], juce::Rectangle<float> (r.getX() - 1.0f, r.getBottom() + 1.0f, 9.0f, 8.0f), juce::Justification::centred, false);
         }
     }
 
@@ -1305,9 +1309,10 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawRoundedRectangle (stripRect.reduced (0.5f), 10.0f, 1.0f);
 
     struct Section { const char* name; int start; int count; juce::Colour col; };
-    const Section roomSections[] = { { "ROOM", 0, 2, fab::blue }, { "TAIL", 2, 3, fab::teal }, { "CHARACTER", 5, 2, fab::violet }, { "OUTPUT", 7, 2, fab::amber } };
+    // 12 knobs of 69 px (Size Dist | Pre Fade Reflect | Exaggerate Brightness Giant Diffuse | Seed Mix Output); the headers were laid out for 9 knobs of 92 px
+    const Section roomSections[] = { { "ROOM", 0, 2, fab::blue }, { "TIMING", 2, 3, fab::teal }, { "CHARACTER", 5, 4, fab::violet }, { "SEED / OUTPUT", 9, 3, fab::amber } };
     const Section slapSections[] = { { "ECHO", 0, 3, fab::blue }, { "TONE AND TIME", 3, 3, fab::teal }, { "OUTPUT", 6, 2, fab::amber } };
-    const float cell = shownSlap ? 104.0f : 92.0f;
+    const float cell = shownSlap ? 104.0f : 69.0f;
     const float xs = shownSlap ? 14.0f : 16.0f;
     const Section* secs = shownSlap ? slapSections : roomSections;
     for (int si = 0; si < (shownSlap ? 3 : 4); ++si)

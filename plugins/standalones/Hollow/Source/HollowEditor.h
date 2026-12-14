@@ -177,6 +177,16 @@ class SketchView : public HollowDisplay
 public:
     using HollowDisplay::HollowDisplay;
     void paint (juce::Graphics&) override;
+    // 2026-12-14 audit: S (Source) and L (Listener) are dragged in the sketch; they write Source X / Y and Listener X / Y
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+private:
+    juce::Rectangle<float> roomRect;   // the main room as last drawn
+    bool sourceDraggable = false;
+    int dragging = -1;                 // 0 = source, 1 = listener
+    juce::Point<float> markPos (int which) const;
+    void moveTo (int which, juce::Point<float> p);
 };
 
 // Reverb time readouts: bands, axes, chamber, exterior.
@@ -240,7 +250,7 @@ private:
     HlMiniSlider mW, mD, mH, mSize;
     HlMiniSlider mCSize, mCDecay, mDoorway, mCLevel;
     HlMiniSlider mOpenSpeed, mOutLevel;
-    FabSwitch sChamber, sSource, sPreview;
+    FabSwitch sChamber, sSource, sNatural, sAuto, sPreview;
     std::unique_ptr<HlChoice> mats[6];
     HlChoice chamberMat, outsideType;
     HlTextButton linkButton { "LINKED" };

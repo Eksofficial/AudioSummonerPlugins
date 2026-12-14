@@ -12,6 +12,7 @@ struct AtlasTraits
     static constexpr bool hasMemory = false;
     static constexpr bool kLink = true;   // Summoner Link: Puppeteer can open and close a door, move a source or the listener
     static constexpr int kCeilingParam = atl::pCeiling;
+    static constexpr bool kRoomLinkDefaultOn = false;   // 2026-12-14 audit: a scene is a whole map; a peer's room would overwrite its Room 1 and Source 1, so Atlas joins only when you click LINK
     static constexpr bool kRoomLink = true;   // the live room link with Masonry and Hollow: Room 1, Source 1 and the listener follow their room
     static void roomRead (sk::SkProcessorBase& p, sk::room::RoomData& rd);
     static void roomApply (sk::SkProcessorBase& p, const sk::room::RoomData& rd);

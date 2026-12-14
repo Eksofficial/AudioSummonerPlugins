@@ -29,7 +29,8 @@ namespace
         mp::MatW, mp::MatE, mp::MatN, mp::MatS, mp::MatFloor, mp::MatCeil, mp::MaxOrder,
         mp::Move, mp::Speed, mp::Loop, mp::LineAx, mp::LineAy, mp::LineBx, mp::LineBy, mp::Orbit, mp::PathScale, mp::Doppler,
         mp::SlapDist, mp::SlapSync, mp::SlapNote, mp::SlapLevel, mp::SlapRepeats, mp::SlapTone, mp::SlapWidth,
-        mp::Slap2On, mp::Slap2Dist, mp::Slap2Level
+        mp::Slap2On, mp::Slap2Dist, mp::Slap2Level,
+        mp::Exaggerate, mp::Bright, mp::Giant, mp::Physical   // 2026-12-14 audit: a preset sets these too
     };
     constexpr int numPresetIdx = (int) (sizeof (presetIdx) / sizeof (presetIdx[0]));
 
@@ -47,6 +48,7 @@ namespace
         add (p.lineAx); add (p.lineAy); add (p.lineBx); add (p.lineBy); add (p.orbitRadius); add (p.pathScale); add ((float) p.doppler);
         add (p.slapDistM); add ((float) p.slapSync); add ((float) p.slapNote); add (p.slapLevelDb); add (p.slapRepeats);
         add (p.slapToneHz); add (p.slapWidth); add ((float) p.slap2On); add (p.slap2DistM); add (p.slap2LevelDb);
+        add (p.exaggerate); add (p.brightness); add (p.giant); add ((float) p.physical);
         return v;
     }
 
@@ -137,6 +139,7 @@ namespace
                 p.moveMode = MoveLine; p.moveSpeed = 14.0f; p.moveLoop = 1; p.doppler = 1;
                 p.lineAx = 1.5f; p.lineAy = 3.0f; p.lineBx = 22.5f; p.lineBy = 3.0f;
             }
+            L.push_back ({ "Default Room", Params {} });   // 1.18.0: what a new instance opens as (it opened as "Tavern *" over this room)
             return L;
         }();
         return list;
@@ -195,6 +198,7 @@ namespace
                     q.fadeOutMs = 800.0f; q.reflectPct = 100.0f; q.diffuse = 0.4f;
                 }
             }
+            out.back().p = Params {};   // 1.18.0: "Default Room" is exactly the default (the pass above would give it the slapback of its far wall)
             return out;
         }();
         return list;
@@ -278,7 +282,7 @@ juce::String MasonryAudioProcessor::paramHelp (const juce::String& id) const
     if (id == "giant")       return "GIANT: makes the same room sound that many times bigger by stretching every reflection's delay (up to 10 times), without changing the levels or the tail window. For impossible halls and canyons.";
     if (id == "reflectPct")  return "Level of all reflections against the direct sound. 100% is the physical level of the room.";
     if (id == "diffuse")     return "Roughens the walls: each reflection gets a small random delay and level change, and the first ones get extra small echoes. 0 is a perfect, mathematical room.";
-    if (id == "seed")        return "Picks the random layout of the roughness. The same number always sounds the same. 0 is the exact geometry, with no random changes at all; any other number also nudges each wall by up to 1.5%.";
+    if (id == "seed")        return "Picks the random layout of the roughness. The same number always sounds the same. 0 puts the walls exactly where they are drawn; any other number nudges each wall by up to 1.5%. Diffuse still scatters the echoes whatever the seed.";
     if (id == "matW")        return "Material of the west wall (left of the plan). " + materials;
     if (id == "matE")        return "Material of the east wall (right of the plan). " + materials;
     if (id == "matN")        return "Material of the north wall (top of the plan, in front of you). " + materials;
@@ -419,6 +423,7 @@ MasonryAudioProcessor::MasonryAudioProcessor()
 {
     for (int i = 0; i < mp::Count; ++i)
         pv[(size_t) i] = apvts.getRawParameterValue (mp::ids[i]);
+    currentPreset.store (presetCount() - 1);   // "Default Room", the last one: a new instance is that room (a saved state sets its own)
 
     // a valid View for an editor opened before the first prepareToPlay
     engine->setParams (readParams());
@@ -477,6 +482,7 @@ void MasonryAudioProcessor::prepareToPlay (double sampleRate, int)
     engine->setParams (readParams());
     engine->prepare (fs, chunk);
 
+    outStage.softCeiling = true;   // 2026-12-14 audit: the wet tail can pass 0 dBFS
     outStage.prepare (fs, raw (mp::Mix), raw (mp::Trim));
 }
 

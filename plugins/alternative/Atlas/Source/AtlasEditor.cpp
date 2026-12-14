@@ -411,6 +411,18 @@ void AtlasMap::mouseDown (const juce::MouseEvent& e)
         default: break;
     }
     if (active.kind >= kRoomW && active.kind != kObstacle) { const auto& R = world.room[active.idx]; grabRoom[0] = R.x; grabRoom[1] = R.y; grabRoom[2] = R.x1(); grabRoom[3] = R.y1(); }
+    carried.clear();
+    if (active.kind == kRoomBody)
+    {
+        const auto& R = world.room[active.idx];
+        auto inside = [&] (double x, double y, double pad) { return x >= R.x - pad && x <= R.x1() + pad && y >= R.y - pad && y <= R.y1() + pad; };
+        auto take = [&] (int px, int py) { carried.push_back ({ px, typed.getParam (px) }); carried.push_back ({ py, typed.getParam (py) }); };
+        for (int q = 0; q < kPortals; ++q) if (world.portal[q].on && inside (world.portal[q].x, world.portal[q].y, 0.05)) take (pPortal (q, qfX), pPortal (q, qfY));
+        for (int s = 0; s < kSources; ++s)
+            if (typed.getParam (pSource (s, sfOn)) > 0.5f && inside (typed.getParam (pSource (s, sfX)), typed.getParam (pSource (s, sfY)), 0.0)) take (pSource (s, sfX), pSource (s, sfY));
+        if (typed.getParam (pPathOn) < 0.5f && inside (typed.getParam (pLisX), typed.getParam (pLisY), 0.0)) take (pLisX, pLisY);
+        for (auto& cp : carried) if (auto* p = typed.state->getParameter (typed.info (cp.first).id)) p->beginChangeGesture();
+    }
 }
 
 void AtlasMap::mouseDrag (const juce::MouseEvent& e)
@@ -465,11 +477,17 @@ void AtlasMap::mouseDrag (const juce::MouseEvent& e)
                 const double my0 = magnet (ny, false, active.idx), my1 = magnet (ny + R.d, false, active.idx) - R.d;
                 if (my0 != ny) ny = my0; else if (std::abs (my1 - ny) < 0.4) ny = my1;
             }
-            dragSet (pRoom (active.idx, rfX), (float) nx); dragSet (pRoom (active.idx, rfY), (float) ny); break;
+            dragSet (pRoom (active.idx, rfX), (float) nx); dragSet (pRoom (active.idx, rfY), (float) ny);
+            for (size_t k = 0; k + 1 < carried.size(); k += 2)   // what stands in the room or on its walls moves with it
+            {
+                dragSet (carried[k].first, carried[k].second + (float) (nx - grabRoom[0]));
+                dragSet (carried[k + 1].first, carried[k + 1].second + (float) (ny - grabRoom[1]));
+            }
+            break;
         }
-        case kRoomW: dragSet (pRoom (active.idx, rfX), (float) x); dragSet (pRoom (active.idx, rfW), (float) (grabRoom[2] - x)); break;
+        case kRoomW: { const double xx = std::min (x, grabRoom[2] - 2.0); dragSet (pRoom (active.idx, rfX), (float) xx); dragSet (pRoom (active.idx, rfW), (float) (grabRoom[2] - xx)); break; }   // (2026-12-14: past the minimum width the room used to slide)
         case kRoomE: dragSet (pRoom (active.idx, rfW), (float) (x - grabRoom[0])); break;
-        case kRoomN: dragSet (pRoom (active.idx, rfY), (float) y); dragSet (pRoom (active.idx, rfD), (float) (grabRoom[3] - y)); break;
+        case kRoomN: { const double yy = std::min (y, grabRoom[3] - 2.0); dragSet (pRoom (active.idx, rfY), (float) yy); dragSet (pRoom (active.idx, rfD), (float) (grabRoom[3] - yy)); break; }
         case kRoomS: dragSet (pRoom (active.idx, rfD), (float) (y - grabRoom[1])); break;
         default: break;
     }
@@ -479,6 +497,8 @@ void AtlasMap::mouseUp (const juce::MouseEvent&)
 {
     panning = false;
     if (active.kind != kNone) dragEnd();
+    for (auto& cp : carried) if (auto* p = typed.state->getParameter (typed.info (cp.first).id)) p->endChangeGesture();
+    carried.clear();
     if (active.kind == kPortal && ! moved)
         typed.setParamFromUi (pPortal (active.idx, qfOpen), typed.getParam (pPortal (active.idx, qfOpen)) > 50.0f ? 0.0f : 100.0f);
     active = {};
@@ -556,7 +576,15 @@ void AtlasMap::removeHit (const Hit& h)
 {
     switch (h.kind)
     {
-        case kRoomBody: case kRoomW: case kRoomE: case kRoomN: case kRoomS: typed.setParamFromUi (pRoom (h.idx, rfOn), 0.0f); break;
+        case kRoomBody: case kRoomW: case kRoomE: case kRoomN: case kRoomS:
+        {   // 2026-12-14 audit: a room is the one thing a stray right-click should not take away unasked
+            const int idx = h.idx;
+            juce::AlertWindow::showAsync (juce::MessageBoxOptions().withIconType (juce::MessageBoxIconType::QuestionIcon).withTitle ("Remove room")
+                                              .withMessage ("Remove Room " + juce::String (idx + 1) + "? Its doors stay where they are.").withButton ("Remove").withButton ("Keep"),
+                                          [safe = juce::Component::SafePointer<AtlasMap> (this), idx] (int r)
+                                          { if (r == 1 && safe != nullptr) safe->typed.setParamFromUi (pRoom (idx, rfOn), 0.0f); });
+            break;
+        }
         case kPortal: case kPortalJamb: typed.setParamFromUi (pPortal (h.idx, qfOn), 0.0f); break;
         case kPortalExit: typed.setParamFromUi (pTwist (h.idx, twTo), 0.0f); break;
         case kSource: typed.setParamFromUi (pSource (h.idx, sfOn), 0.0f); break;
@@ -864,9 +892,9 @@ AtlasEditor::AtlasEditor (AtlasProcessor& p) : typed (p), map (p), presets (p)
     layout.resize (panels.size());
     auto add = [this] (int panel, juce::Component& c) { layout[(size_t) panel].push_back (&c); addAndMakeVisible (c); };
     add (0, mini (pRolloff, "ROLLOFF")); add (0, mini (pRefDist, "REFERENCE")); add (0, mini (pMaxDist, "MAX DISTANCE")); add (0, mini (pSmooth, "SMOOTHING"));
-    add (0, toggle (pDoppler, "Doppler")); add (0, toggle (pAir, "Air absorption")); add (0, mini (pOutput, "OUTPUT")); add (0, mini (pCeiling, "CEILING")); add (0, toggle (pKeepLevel, "Keep level"));
+    add (0, toggle (pDoppler, "Doppler")); add (0, toggle (pAir, "Air absorption")); add (0, mini (pOutput, "OUTPUT")); add (0, mini (pCeiling, "CEILING"));
     add (1, mini (pReverb, "REVERB")); add (1, mini (pEarly, "EARLY ECHOES")); add (1, mini (pEarlyOrder, "EARLY ORDER")); add (1, mini (pScatter, "SCATTERING"));
-    add (1, mini (pWallLoss, "WALL LOSS")); add (1, mini (pTimeScale, "TIMING SCALE")); add (1, toggle (pAutoTime, "Auto timing"));
+    add (1, mini (pWallLoss, "WALL LOSS")); add (1, mini (pTimeScale, "TIMING SCALE")); add (1, toggle (pAutoTime, "Auto timing")); add (1, toggle (pKeepLevel, "Keep level"));   // (2026-12-14: Keep level moved here, nine controls overflowed the 160 px WORLD panel onto THE WALK)
     add (3, toggle (pPathOn, "Walk the path")); add (3, toggle (pPathSync, "Follow the host")); add (3, mini (pPathSpeed, "SPEED")); add (3, mini (pPathCount, "WAYPOINTS"));
     add (3, choice (pPathLoop, "At the end")); add (3, choice (pFaceMode, "Facing")); add (3, pathButton);
     pathButton.setTooltip ("Starts the walk again from its first waypoint.");

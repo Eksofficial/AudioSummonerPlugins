@@ -184,6 +184,7 @@ private:
     float twistPhase = 0.0f;      // 0..1, the pulse of the impossible doors' markers
     int dragA = -1, dragB = -1;
     juce::Point<double> grab;     // where in the room the mouse took hold
+    std::vector<std::pair<int, float>> carried;   // 2026-12-14 audit: what a room carries along when it is moved (doors on its walls, sources and the listener inside): parameter, start value
     double grabRoom[4] = {};      // the room as it was (x, y, right, bottom) when an edge was taken
 };
 
