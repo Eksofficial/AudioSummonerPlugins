@@ -946,7 +946,12 @@ namespace sk::rite
             {
                 const bool calm = sk::fx::mode() == sk::fx::calm;
                 const auto wb = getLocalBounds().toFloat();
-                sk::fx::Stone::get (sk::fx::stoneTex).draw (g, wb, wb, calm ? 0.45f : 0.6f);   // (a Rite is always stone)
+                {   // (a Rite is always stone; lighter, and fading out toward the middle of the dial)
+                    juce::Graphics::ScopedSaveState ss (g);
+                    if (! stoneMask.isValid() || stoneMask.getWidth() != W || stoneMask.getHeight() != H) stoneMask = makeStoneMask();
+                    g.reduceClipRegion (stoneMask, {});
+                    sk::fx::Stone::get (sk::fx::stoneTex).draw (g, wb, wb, calm ? 0.30f : 0.42f);
+                }
                 const float cy = (float) stageR.getCentreY() + 2.0f;
                 g.setGradientFill (juce::ColourGradient (P.glow.withAlpha (calm ? 0.10f : 0.16f), (float) W * 0.5f, cy, P.glow.withAlpha (0.0f), (float) W * 0.5f + 260.0f, cy, true));
                 g.fillRect (getLocalBounds());
@@ -1049,6 +1054,19 @@ namespace sk::rite
         std::unique_ptr<sk::fx::EffectsSwitch> fxSwitch, extSwitch;
         int fxShown = 0;
         bool cardFx = false;
+        juce::Image stoneMask;   // the stone's reach: none at the middle of the dial, full from about 290 px out
+        juce::Image makeStoneMask() const
+        {
+            juce::Image m (juce::Image::SingleChannel, W, H, true);
+            juce::Graphics mg (m);
+            const juce::Point<float> c ((float) W * 0.5f, (float) stageR.getY() + (float) stageR.getHeight() * 0.47f);
+            juce::ColourGradient gr (juce::Colours::transparentWhite, c, juce::Colours::white, c.translated (290.0f, 0.0f), true);
+            gr.addColour (0.22, juce::Colours::transparentWhite);   // (clear over the inner dial)
+            gr.addColour (0.60, juce::Colours::white.withAlpha (0.55f));
+            mg.setGradientFill (gr);
+            mg.fillAll();
+            return m;
+        }
 
         // the embers (the EMBERS row): no clicks; ten frames a second to watch the input, thirty while a burst rises
         struct FxLayer : public juce::Component, private juce::Timer

@@ -61,7 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.5.13 |
 | | | Coven | 1.8.13 |
 | | | Masquerade | 2.0.2 |
-| | | Aether | 1.17.0 |
+| | | Aether | 1.18.0 |
 | | | Reaver | 2.0.2 |
 | | | Revenant | 2.0.3 |
 | | | Slumber | 0.15.2 |
@@ -116,6 +116,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Aether 1.18.0 (2026-12-14): lighter stone that fades out toward the middle
+- The stone behind the window is lighter (Calm 0.30, was 0.45) and fades out toward the middle of the dial: none over the inner dial, half by the ring of dials, full toward the edges (a radial clip mask in `SkRite.h`, made once per window size). Only a Rite with card effects (Aether) draws it. Drawn on Linux; not built for a DAW.
 
 ### Reckoner 1.23.0 (2026-12-14): the 3D look
 - **Reckoner gets Prism's 3D look** (the kit's, Anvil 1.15.0): all three pages (MAIN, EXTRAS, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 4.1 MB.
