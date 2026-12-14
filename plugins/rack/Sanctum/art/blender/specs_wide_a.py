@@ -64,7 +64,7 @@ BINDING = bold(dict(
         dict(k="vu", x=CX, y=680, r=215, face=172, pivot=(CX, 810), nl=214, v=0.42, face_col="bone", scale="gr"),
         *[dict(k="lamp", x=pt(CX, 680, 252, a)[0], y=pt(CX, 680, 252, a)[1], r=13, col=(1.0, 0.16, 0.05), lit=0.0 if i > 3 else 1.0 - 0.18 * i, style="dome")
           for i, a in enumerate([-64 + 128 * j / 9 for j in range(10)])],
-        dict(k="step", x=215, y=1090, r=64, style="chicken_bone", pos=["OPTO", "VCA", "FET", "GLUE"], span=120, v=0, label="CHARACTER", lr=58, ldy=62),
+        dict(k="step", x=215, y=1090, r=64, style="chicken_bone", pos=["OPTO", "VCA", "FET", "GLUE"], span=120, v=0, label="CHARACTER", lr=76, ldy=90),
         kn(655, 1085, 99, "iron_knurl", 0.55, "THRESHOLD", nums=["-40", "", "-20", "", "0"], numr=58, nt=21, major=(0, 5, 10, 15, 20), tl=13, ldy=62),
         kn(165, 1405, 50, "bakelite", 0.3, "ATTACK"),
         kn(450, 1405, 50, "bakelite", 0.6, "RELEASE"),
