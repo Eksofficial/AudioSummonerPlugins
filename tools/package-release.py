@@ -10,14 +10,14 @@ AudioSummoner-All.zip with every plugin zip found in the output folder (so run i
 --bundles writes one Bundle-<Name>-Windows.zip per themed bundle (the plugin zips inside; a plugin with no zip yet is
 left out and reported), for the bundle download. Keep BUNDLES in step with SkLicense.h and VERSIONS.md.
 
-  python3 tools/package-release.py --add-mac <Mac download from Build All: its zip or the unzipped folder> <folder with the zips> [--mac-note]
+  python3 tools/package-release.py --add-mac <Mac download from Build All: its zip or the unzipped folder> <folder with the zips> [--no-mac-note]
 
 --add-mac puts each plugin's Mac build beside its Windows one: from <Name>-v<version>-Windows.zip it writes
 <Name>-v<version>.zip with Windows/<Name>.vst3, macOS/<Name>.vst3 and the manual and README at the top. The Windows
 zip is left as it is. The Mac build is taken from <Name>-VST3-macOS.zip (Build All's macOS job; found at any depth,
 also inside zips) and copied entry by entry, so its file modes and signature stay as built. A plugin whose Mac build
-is missing or has another version keeps only its Windows zip (reported). --mac-note adds "macOS - read me first.txt"
-(unsigned beta, where to put it, how to open it). --all and --bundles use the combined zip where there is one.
+is missing or has another version keeps only its Windows zip (reported). Each combined zip also gets
+"macOS - read me first.txt" (unsigned beta, where to put it, how to open it); --no-mac-note leaves it out. --all and --bundles use the combined zip where there is one.
 """
 BUNDLES = {
  'Console': ['Prism', 'Vane', 'Chantry', 'Reckoner', 'Nimbus', 'Anvil'],
@@ -122,7 +122,7 @@ def main():
     if '--add-mac' in sys.argv:
         args = [a for a in sys.argv[1:] if not a.startswith('--')]
         if len(args) < 2: print(__doc__); sys.exit(1)
-        add_mac(args[0], args[1], '--mac-note' in sys.argv); return
+        add_mac(args[0], args[1], '--no-mac-note' not in sys.argv); return
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     if len(args) < 2: print(__doc__); sys.exit(1)
     src, out = args
