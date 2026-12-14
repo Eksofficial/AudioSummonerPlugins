@@ -157,9 +157,9 @@ void AtlasMap::fitToScene()
     add (typed.getParam (pLisX), typed.getParam (pLisY));
     if (typed.getParam (pPathOn) > 0.5f) for (int w = 0; w < juce::jlimit (2, kWay, (int) std::lround (typed.getParam (pPathCount))); ++w) add (typed.getParam (pWay (w, 0)), typed.getParam (pWay (w, 1)));
     if (x1 < x0) { x0 = -10; x1 = 10; y0 = -6; y1 = 6; }
-    x0 -= 3; x1 += 3; y0 -= 3; y1 += 3;
-    if (x1 - x0 < 20) { const double m = 0.5 * (x0 + x1); x0 = m - 10; x1 = m + 10; }
-    if (y1 - y0 < 10) { const double m = 0.5 * (y0 + y1); y0 = m - 5; y1 = m + 5; }
+    x0 -= 2; x1 += 2; y0 -= 2; y1 += 2;   // (2026-12-14: was 3 and a 20 x 10 minimum; one small room filled 40 % of the plan)
+    if (x1 - x0 < 14) { const double m = 0.5 * (x0 + x1); x0 = m - 7; x1 = m + 7; }
+    if (y1 - y0 < 8) { const double m = 0.5 * (y0 + y1); y0 = m - 4; y1 = m + 4; }
     sc = std::min ((double) viewR.getWidth() / (x1 - x0), (double) viewR.getHeight() / (y1 - y0));
     cx = 0.5 * (x0 + x1); cy = 0.5 * (y0 + y1);
 }
@@ -739,7 +739,26 @@ AtMini::AtMini (sk::SkProcessorBase& p, int paramIndex, const juce::String& labe
     setDoubleClickReturnValue (true, in.def);
     setValue (proc.getParam (paramIndex), juce::dontSendNotification);
     onValueChange = [this] { if (std::abs ((float) getValue() - proc.getParam (param)) > 1.0e-6f) proc.setParamFromUi (param, (float) getValue()); };
-    setTooltip (proc.paramHelp (paramIndex));
+    setTooltip (proc.paramHelp (paramIndex) + "\n\nRight-click to type a value, double-click to reset.");
+}
+
+void AtMini::mouseDown (const juce::MouseEvent& e)
+{
+    if (! e.mods.isPopupMenu()) { juce::Slider::mouseDown (e); return; }
+    const auto& in = proc.info (param);
+    auto* w = new juce::AlertWindow (label.isEmpty() ? juce::String (in.id) : label, "Type a value (" + juce::String (in.lo) + " to " + juce::String (in.hi) + ")", juce::MessageBoxIconType::NoIcon);
+    w->addTextEditor ("v", juce::String (proc.getParam (param), 3));
+    w->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<AtMini> (this), w] (int r)
+    {
+        if (r == 1 && safe != nullptr)
+        {
+            const auto& i2 = safe->proc.info (safe->param);
+            const float v = juce::jlimit (i2.lo, i2.hi, w->getTextEditorContents ("v").getFloatValue());
+            safe->proc.setParamFromUi (safe->param, v);
+        }
+    }), true);
 }
 void AtMini::sync()
 {
@@ -849,11 +868,29 @@ void AtPresets::mouseDown (const juce::MouseEvent& e)
     if (e.position.x > (float) getWidth() - arrowsW) { step (e.position.x > (float) getWidth() - arrowsW * 0.5f ? 1 : -1); return; }
     proc.refreshUserPresets();
     juce::PopupMenu m;
-    for (int i = 0; i < proc.numPresets(); ++i)
+    // 2026-12-14 audit: 50 scenes in one flat list; now four groups (the scenes keep their order and numbers)
+    static const std::pair<const char*, const char*> groupOf[] = {
+        { "Cottage and Yard", "Homes" }, { "Two Rooms and a Door", "Homes" }, { "Bathroom", "Homes" }, { "Bedroom, Carpet", "Homes" }, { "Open-Plan Loft", "Homes" },
+        { "Tavern and Kitchen", "Homes" }, { "Hallway, Flat Door Shut", "Homes" }, { "Closed Door, Next Room", "Homes" }, { "Open Door, Next Room", "Homes" },
+        { "Window to the Yard", "Homes" }, { "Dry Studio (no rooms)", "Homes" }, { "Behind the Wall", "Homes" }, { "Impossible Door", "Homes" },
+        { "Atlas (one hall)", "Halls" }, { "Cathedral Nave", "Halls" }, { "Warehouse", "Halls" }, { "Sports Hall", "Halls" }, { "Throne Room", "Halls" }, { "Pillared Hall", "Halls" },
+        { "Concert Hall", "Halls" }, { "Antechamber and Throne", "Halls" }, { "Cloister", "Halls" }, { "Car Park", "Halls" }, { "Subway Platform", "Halls" }, { "Elevator Shaft", "Halls" },
+        { "Courtyard Echoes", "Outdoors" }, { "Cave Mouth", "Outdoors" }, { "Street Corner", "Outdoors" }, { "Forest Clearing", "Outdoors" }, { "Canyon Shout", "Outdoors" },
+        { "Open Field", "Outdoors" }, { "Market Square", "Outdoors" }, { "Cave System", "Outdoors" }, { "Castle Gate", "Outdoors" }, { "Mountain Pass", "Outdoors" },
+        { "Rooftop", "Outdoors" }, { "City Alley", "Outdoors" }, { "Cabin in the Woods", "Outdoors" }, { "Lighthouse", "Outdoors" }, { "Greenhouse", "Outdoors" }
+    };
+    const char* const groups[] = { "Homes", "Halls", "Outdoors", "Buildings and vehicles" };
+    juce::PopupMenu sub[4];
+    for (int i = 0; i < proc.numFactoryPresets(); ++i)
     {
-        if (i == proc.numFactoryPresets()) m.addSeparator();
-        m.addItem (i + 1, proc.presetName (i), true, i == proc.getPresetIndex());
+        int g = 3;
+        for (const auto& p : groupOf) if (proc.presetName (i) == p.first) { for (int k = 0; k < 3; ++k) if (juce::String (groups[k]) == p.second) g = k; break; }
+        sub[g].addItem (i + 1, proc.presetName (i), true, i == proc.getPresetIndex());
     }
+    for (int k = 0; k < 4; ++k) m.addSubMenu (groups[k], sub[k]);
+    if (proc.numPresets() > proc.numFactoryPresets()) m.addSeparator();
+    for (int i = proc.numFactoryPresets(); i < proc.numPresets(); ++i)
+        m.addItem (i + 1, proc.presetName (i), true, i == proc.getPresetIndex());
     m.setLookAndFeel (&fab::lnf());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<AtPresets> (this)] (int r)
     { if (safe != nullptr && r > 0) { safe->proc.applyPreset (r - 1); safe->repaint(); if (safe->onApplied) safe->onApplied(); } });

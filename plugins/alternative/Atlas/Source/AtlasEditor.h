@@ -62,6 +62,7 @@ class AtMini : public juce::Slider
 public:
     AtMini (sk::SkProcessorBase& p, int paramIndex, const juce::String& labelText);
     void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent&) override;   // right-click: type a value (2026-12-14 audit: every slider was NoTextBox)
     void sync();      // follow the parameter (host automation, presets) unless it is being dragged
     int param;
 private:

@@ -109,8 +109,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.12.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
-| Masonry | 1.19.0 | | |
-| Hollow | 1.18.0 | | |
+| Masonry | 1.20.0 | | |
+| Hollow | 1.19.0 | | |
 | Pan71 | 1.12.0 | Sieve | 1.13.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.4.2 | | |
@@ -494,6 +494,11 @@ The existing presets were edited (same names and positions; only settings added,
 - Wayfarer: all 14 old presets now set Body, Shoe, Texture, Width and, where they fit, Wetness and Distance.
 - Masquerade: all 14 character presets and the 10 crowd presets now set Mood sliders and Intensity, Sibilance, Plosives, Pitch Steadiness, Glide and Pitch Tracking where they fit.
 - Lich: the old creature presets now set Mouth, De-Ess, Leveler, Gate, Glue, Rot Over Time and Beast (no Punch, Squash, Slam or Crunch: they made presets much louder). The preset test passes.
+
+### Room audit round 2: Hollow 1.19.0, Masonry 1.20.0, Atlas 1.15.0 (2026-12-14; `docs/AUDIT_ROOMS.md`): synthetic tests and Linux-drawn windows only, nothing heard in a DAW
+- Hollow: the EDC graph draws the LOW and HIGH bands with a key; the TIMING header shows the Auto Timing pre-delay and onset; a mono track no longer gets the dry 3 dB hot; the reported tail is 60 s (120 s with Endless).
+- Masonry: Fade-out help says when it does anything.
+- Atlas: right-click an AtMini to type a value; the scene menu is grouped (Homes, Halls, Outdoors, Buildings and vehicles); FIT frames tighter; reset clears the voice state; ATLAS.md brought up to date.
 
 ### Room audit fixes: Hollow 1.18.0, Masonry 1.19.0, Atlas 1.14.0 (2026-12-14; `docs/AUDIT_ROOMS.md`): engines tested offline on synthetic sound, windows drawn on Linux, nothing built for a DAW or heard
 

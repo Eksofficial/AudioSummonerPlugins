@@ -67,7 +67,7 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 30.0; }
+    double getTailLengthSeconds() const override { return raw (hp::Endless) > 0.01f ? 120.0 : 60.0; }   // (2026-12-14: 30 s was shorter than the tails of the big stone rooms; Endless runs to 120 s)
 
     int getNumPrograms() override;
     int getCurrentProgram() override { return currentPreset.load(); }

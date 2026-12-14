@@ -526,7 +526,7 @@ void HollowAudioProcessor::processInner (juce::AudioBuffer<float>& buffer, juce:
         for (int c = 0; c < numOut; ++c) eo[c] = eOut[c];
         engine->process (inL, stereoInput ? inR : nullptr, eo, len);
 
-        outStage.render (eo, inL, inR, 1.0f, ch, outCh, preview, s0, len);
+        outStage.render (eo, inL, inR, getTotalNumInputChannels() < 2 ? 0.7071f : 1.0f, ch, outCh, preview, s0, len);   // (2026-12-14: a mono track's dry went to L and R at full level, 3 dB hot; the stage documents 0.7071)
     }
 }
 

@@ -105,6 +105,8 @@ void EdcView::paint (juce::Graphics& g)
             g.setColour (c.withAlpha (0.55f));
             g.drawDashedLine (ln, dash, 2, 1.0f);
         };
+        refLine (view.rt60[0], fab::teal);     // 2026-12-14: the low and high bands too (the engine decays each of its 7 bands on its own)
+        refLine (view.rt60[2], fab::violet);
         refLine (view.rt60[1], mainColour());
         refLine (view.rtChamber, chamberColour());
 
@@ -135,6 +137,17 @@ void EdcView::paint (juce::Graphics& g)
         g.fillPath (fill);
         g.setColour (mainColour());
         g.strokePath (line, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    {   // key to the dashed lines
+        g.setFont (fab::sans (8.5f));
+        const char* names[3] = { "LOW", "MID", "HIGH" };
+        const juce::Colour cols[3] = { fab::teal, mainColour(), fab::violet };
+        for (int i = 0; i < 3; ++i)
+        {
+            const float x = plot.getRight() - 150.0f + 48.0f * (float) i, y = plot.getBottom() - 14.0f;
+            g.setColour (cols[i]); g.fillRect (x, y + 5.0f, 12.0f, 2.0f);
+            g.setColour (fab::dim); g.drawText (names[i], juce::Rectangle<float> (x + 15.0f, y, 30.0f, 12.0f), juce::Justification::centredLeft, false);
+        }
     }
 
     // RT labels
@@ -905,7 +918,10 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
         const float x1 = stripRect.getX() + cell * (float) (s.start + s.count) - 8.0f;
         g.setColour (s.col.interpolatedWith (fab::dim, 0.35f));
         g.setFont (fab::caps (9.0f));
-        g.drawText (s.name, juce::Rectangle<float> (x0, stripRect.getY() + 8.0f, x1 - x0, 16.0f), juce::Justification::centred, false);
+        juce::String title = s.name;
+        if (s.start == 0 && proc.raw (hp::AutoTiming) > 0.5f)   // 2026-12-14: under Auto Timing the two dials are multipliers, so say the real times
+            title = "TIMING  AUTO " + juce::String (juce::roundToInt (view.preDelayMsEff)) + " / " + juce::String (juce::roundToInt (view.onsetMsEff)) + " MS";
+        g.drawText (title, juce::Rectangle<float> (x0, stripRect.getY() + 8.0f, x1 - x0, 16.0f), juce::Justification::centred, false);
         g.setColour (s.col.interpolatedWith (fab::strip, 0.62f));
         g.fillRect (x0, stripRect.getY() + 26.0f, x1 - x0, 1.0f);
     }

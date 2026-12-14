@@ -206,6 +206,7 @@ struct View
     float criticalDistance; // m, where the direct sound and the reverberant field are equally loud (sqrt (S a / (16 pi (1 - a))), mid band)
     float naturalDb;        // dB, the gain Natural adds to the tail for the current source-listener distance (0 when Natural is off)
     float roomW, roomD, roomH; // m after Size
+    float preDelayMsEff, onsetMsEff;   // ms actually used (after Auto Timing worked the dials into multipliers)
 };
 
 //==============================================================================
@@ -562,7 +563,7 @@ namespace detail
         float scatter;               // cross-group energy exchange rate (1/s)
         float r2, k12, k21;          // chamber mid rate, couplings (1/s)
         float mainOut, chOut, extOut, extE0, extPre;
-        float openArea, doorArea, volume, chamberVolume, mfp, W, D, H, exteriorDb, critDist, naturalDb;
+        float openArea, doorArea, volume, chamberVolume, mfp, W, D, H, exteriorDb, critDist, naturalDb, preMs, onMs;
         bool  chamber;
     };
 } // namespace detail
@@ -752,6 +753,7 @@ public:
         for (int b = 0; b < 3; ++b) { v.rt60[b] = m.rt60[b]; v.rtAxis[b] = m.rtAxis[b]; }
         for (int b = 0; b < 7; ++b) v.rt7[b] = m.rt7[b];
         v.rtChamber = m.chamber ? m.rtChamber : 0.f;
+        v.preDelayMsEff = m.preMs; v.onsetMsEff = m.onMs;
         v.eff_open = s.openEff;
         for (int c = 0; c < kNumOut; ++c) v.outPeakDb[c] = s.peakDb[c];
         v.rtExterior = m.rtExterior; v.exteriorDb = m.exteriorDb;
@@ -1069,7 +1071,7 @@ private:
         mo_.exteriorDb = (outL * std::sqrt (openEff_) > 1e-6f) ? 20.f * std::log10 (outL * std::sqrt (openEff_)) : -120.f;
         mo_.openArea = fOpen * 2.f * (Sx + Sy);
         mo_.doorArea = Adoor; mo_.volume = V; mo_.chamberVolume = Vc; mo_.mfp = 4.f * V / S;
-        mo_.W = W; mo_.D = D; mo_.H = H;
+        mo_.W = W; mo_.D = D; mo_.H = H; mo_.preMs = p_.preDelayMs; mo_.onMs = p_.onsetMs;
         mo_.chamber = chOn;
     }
 

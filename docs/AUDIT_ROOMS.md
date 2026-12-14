@@ -233,3 +233,15 @@ Specific faults:
 - Seed repeatability: same seed gives identical output across runs, re-prepare + reset, a seed change and back, and block sizes 1 / 37 / 64 / 512 / 1000 / 4096; seeds 0, 5, 6 and 999 all differ.
 - Presets: all values inside parameter ranges, no duplicate names, positions inside the room.
 - Silence: exact zeros after a burst in 2.2 s (Tavern); 44-76 s for 30 s class stone rooms (never for bug 1).
+
+## Status and re-score (2026-12-14)
+
+Fixed: the seven items except 5 (left on purpose), plus typed values, grouped scene menu, tighter FIT, EDC band lines, Auto Timing readout, labelled meters, strip headers, mono dry level, tail length, docs. Offline tests pass; all three windows drawn on Linux with 0 layout notes. Nothing was heard in a DAW; scores are my own judgment.
+
+| | Workflow | Layout | Clarity | Design-system |
+|---|---|---|---|---|
+| Masonry | 8 | 7.5 | 8 | 6.5 |
+| Atlas | 7.5 | 7 | 7.5 | 7 |
+| Hollow | 8 | 8 | 8 | 6.5 |
+
+Still below 8: design-system (32 px controls, 16 px inset, dimming reasons, Atlas's own widgets need a layout rework), Atlas layout, and the physics items left alone (wall/door loss, porous bass, air above 4 kHz, room modes, Plaster/Water).
