@@ -70,7 +70,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Hallmark | 1.5.2 |
 | | | BellOfSilence | 1.6.2 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.23.0 |
+| | | Temper | 2.24.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
@@ -116,6 +116,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Temper 2.24.0 (2026-12-14): the 3D look
+- **Temper gets Prism's 3D look** (as in Prism 2.28.0): MAIN in each of its four modes, EXTRAS and GAME now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 10.0 MB.
+- Temper draws its own console, so the look is ported into its own code: MAIN has a plate for each mode, since the streams change with the mode. The mode segments and the chip stay drawn flat. No menu item: the plates are the look (`SK_3D=0` and `SK_MODE` for the screenshot tool).
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
 
 ### Beastiary 1.27.0 (2026-12-14): obsidian by default, its own knobs and sliders with the card effects
 - **Obsidian is the texture** while the card effects are on, until BONE is picked in the TEXTURE row (a pick is kept as before). Forged, Pestilence and Carrion still start on bone.
