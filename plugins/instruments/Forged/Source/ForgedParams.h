@@ -69,6 +69,12 @@ namespace fgd
             { "Cathedral",          { { pReverb, 70 }, { pSize, 95 }, { pPre, 45 }, { pTexMix, 20 }, { pSmash, 25 }, { pWidth, 90 } } },
             { "Iron and rust",      { { pTexMix, 50 }, { pTexDrive, 90 }, { pTexTime, 55 }, { pTexFb, 60 }, { pTexTone, 30 }, { pGrit, 170 }, { pDrive, 25 } } },
             { "Shimmering metal",   { { pTexMix, 55 }, { pTexDrive, 30 }, { pTexTime, 12 }, { pTexFb, 85 }, { pTexMotion, 20 }, { pTexTone, 85 }, { pReverb, 40 } } },
+            // 0.4: use the Low Cut, Velocity and Volume (presets change the master section only)
+            { "Low-end hits, cut clean", { { pCut, 35 }, { pVelocity, 85 }, { pReverb, 15 }, { pSmash, 40 }, { pGlue, 45 }, { pDrive, 10 }, { pWidth, 55 }, { pVolume, 80 } } },
+            { "Soft hands",         { { pVelocity, 30 }, { pCut, 18 }, { pReverb, 30 }, { pSize, 70 }, { pTexMix, 15 }, { pSmash, 10 }, { pGlue, 20 }, { pWidth, 70 }, { pVolume, 95 } } },
+            { "Hits forward",       { { pSmash, 50 }, { pGlue, 55 }, { pVelocity, 80 }, { pCut, 20 }, { pReverb, 28 }, { pSize, 60 }, { pDrive, 15 }, { pWidth, 65 } } },
+            { "Trailer, low-end tight", { { pReverb, 50 }, { pSize, 90 }, { pTexMix, 35 }, { pTexDrive, 60 }, { pSmash, 65 }, { pGlue, 60 }, { pDrive, 18 }, { pWidth, 85 }, { pCut, 28 }, { pVelocity, 80 }, { pVolume, 78 } } },
+            { "Quiet room, fixed velocity", { { pVelocity, 0 }, { pReverb, 12 }, { pPre, 10 }, { pTexMix, 5 }, { pSmash, 15 }, { pGlue, 25 }, { pWidth, 30 }, { pCut, 25 }, { pVolume, 90 } } },
         };
         return p;
     }

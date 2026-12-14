@@ -118,6 +118,12 @@ namespace slm
             { "Cathedral Never Ends",{ { pModel, mDigital }, { pTime, 1900 }, { pEcho, 90 }, { pFog, 85 }, { pResMix, 40 }, { pResDecay, 6.0f }, { pTone, 60 }, { pSpread, sWide }, { pWobbleDepth, 0 }, { pMix, 75 } } },
             { "Sleeping Giant",      { { pDrone, 90 }, { pPitch, -24 }, { pTone, 10 }, { pDrive, 50 }, { pFog, 30 }, { pEcho, 10 }, { pFollow, 20 }, { pMix, 60 } } },
             { "Bright Room Tone",    { { pDrone, 15 }, { pPitch, 12 }, { pFilter, fHigh }, { pTone, 78 }, { pFog, 10 }, { pEcho, 5 }, { pMix, 35 } } },
+            // 0.16: presets that use Whorl (the second stage; its Mix is 0 until a preset raises it), the bed's Loop source/position and the Wobble shapes
+            { "Whorl Shimmer Bed",   { { pDrone, 40 }, { pPitch, -12 }, { pFog, 50 }, { pEcho, 30 }, { pMix, 60 }, { pW0 + whl::pMix, 55 }, { pW0 + whl::pPitch, 70 }, { pW0 + whl::pReverb, 65 }, { pW0 + whl::pDelay, 40 }, { pW0 + whl::pReverbSize, 80 }, { pW0 + whl::pColor, -15 } } },
+            { "Whorl Motion Tape",   { { pModel, mTape }, { pLoop, 50 }, { pSpeed, 0.7f }, { pMix, 65 }, { pW0 + whl::pMix, 45 }, { pW0 + whl::pMod, -60 }, { pW0 + whl::pModRate, 2 }, { pW0 + whl::pMotion, 40 }, { pW0 + whl::pDelay, 30 }, { pW0 + whl::pColor, -30 }, { pW0 + whl::pDelayTone, 3500 }, { pW0 + whl::matIndex (whl::sL1, whl::dDelay), 35 }, { pW0 + whl::pL1Rate, 0.3f }, { pW0 + whl::pL1Shape, 1 } } },
+            { "Whorl Granular Fog",  { { pFog, 70 }, { pDrone, 25 }, { pEcho, 25 }, { pMix, 70 }, { pW0 + whl::pMix, 70 }, { pW0 + whl::pTexture, -55 }, { pW0 + whl::pTexRoute, 1 }, { pW0 + whl::pReverb, 55 }, { pW0 + whl::pReverbDamp, 60 }, { pW0 + whl::matIndex (whl::sRnd, whl::dTex), 30 }, { pW0 + whl::pRndDiv, 4 }, { pW0 + whl::pRndGlide, 70 } } },
+            { "Whorl Envelope Duck", { { pDrone, 35 }, { pFollow, 80 }, { pMix, 55 }, { pW0 + whl::pMix, 50 }, { pW0 + whl::pDelay, 55 }, { pW0 + whl::pReverb, 40 }, { pW0 + whl::pEnvAtk, 8 }, { pW0 + whl::pEnvRel, 900 }, { pW0 + whl::pEnvGain, 80 }, { pW0 + whl::matIndex (whl::sEnv, whl::dMix), -50 }, { pW0 + whl::matIndex (whl::sEnv, whl::dReverb), 40 } } },
+            { "Resampling Loop, Post Resonator", { { pLoop, 85 }, { pLoopSrc, 1 }, { pLoopPost, 1 }, { pSpeed, 0.5f }, { pResMix, 55 }, { pResDecay, 2.5f }, { pPitch, -7 }, { pFilter, fBand }, { pReso, 40 }, { pWobble, 5 }, { pWobbleDepth, 50 }, { pOutput, -2 }, { pMix, 75 } } },
         };
         return p;
     }

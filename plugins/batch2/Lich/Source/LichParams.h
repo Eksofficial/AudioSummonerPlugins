@@ -190,6 +190,14 @@ namespace lch
             mk ("Game: Distant Warning",   { { pCreature, 3 }, { pPitch, 3 }, { pThroat, 3 }, { pRibcage, 12 }, { pSpirit, 25 }, { pDistance, 40 }, { pEnv, 3 }, { pOutput, 7 } }),
             mk ("Game: Sleeping Troll",    { { pCreature, 7 }, { pPitch, -8 }, { pThroat, -6 }, { pRibcage, 55 }, { pSize, 2 }, { pIdle, 4 }, { pIdleLevel, 60 }, { pEnv, 1 }, { pGrowl, 25 }, { pGrowlType, 3 } }),
             mk ("Game: Crypt Breather",    { { pCreature, 3 }, { pPitch, -3 }, { pThroat, 0 }, { pRibcage, 20 }, { pRasp, 8 }, { pIdle, 2 }, { pIdleLevel, 18 }, { pEnv, 0 }, { pDistance, 15 }, { pOutput, 3 } }),
+            // ---- 3.5: the controls the older presets never touched (Beast, Mouth, the dynamics stages, Rot Over Time, Sub Octave)
+            mk ("Beast: Wolf Under The Voice", { { pCreature, 7 }, { pPitch, -3 }, { pThroat, -2 }, { pRibcage, 50 }, { pBeast, 55 }, { pBeastSound, 0 }, { pBeastFollow, 80 }, { pBeastShape, 70 }, { pBeastPitch, -4 }, { pMouth, 65 }, { pGrowl, 30 }, { pGrowlType, 1 } }),
+            mk ("Beast: Cycling Hounds",       { { pCreature, 8 }, { pPitch, -6 }, { pRibcage, 55 }, { pBeast, 70 }, { pBeastSound, 4 }, { pBeastFollow, 60 }, { pBeastShape, 50 }, { pBeastPitch, -8 }, { pMouth, 40 }, { pDoubles, 30 }, { pDoubleCount, 3 }, { pSub, 20 } }),
+            mk ("Crypt: Rotting Lich",         { { pCreature, 3 }, { pPitch, -4 }, { pThroat, -2 }, { pDead, 45 }, { pRot, 40 }, { pDecay, 1 }, { pSub, 30 }, { pSubOct, 1 }, { pWeight, 40 }, { pEcho, 15 }, { pEchoTime, 460 }, { pEchoFb, 40 }, { pGate, -55 } }),
+            mk ("Crypt: Fast Decay",           { { pCreature, 3 }, { pPitch, -2 }, { pDead, 35 }, { pRot, 60 }, { pDecay, 2 }, { pRasp, 20 }, { pDeEss, 60 }, { pGate, -50 } }),
+            mk ("Game: Boss Scream, Hot",      { { pCreature, 4 }, { pPitch, -7 }, { pThroat, -5 }, { pRibcage, 65 }, { pRasp, 45 }, { pGrowl, 55 }, { pGrowlType, 2 }, { pSquash, 25 }, { pPunch, 25 }, { pCrunch, 12 }, { pSlam, 12 }, { pLeveler, 75 }, { pGlue, 55 }, { pSub, 30 }, { pSubOct, 0 }, { pTier, 1 }, { pOutput, -11 } }),
+            mk ("Game: Dialogue Creature, Clear", { { pCreature, 2 }, { pPitch, -2 }, { pThroat, -1 }, { pRibcage, 30 }, { pClarity, 60 }, { pCreatureAmt, 70 }, { pDeEss, 65 }, { pLeveler, 80 }, { pGlue, 30 }, { pGate, -65 }, { pMouth, 70 } }),
+            mk ("Instrument: Cello As A Beast", { { pInput, 1 }, { pCreature, 6 }, { pPitch, -10 }, { pThroat, -6 }, { pRibcage, 75 }, { pOutput, -5 }, { pTracking, 0 }, { pBeast, 40 }, { pBeastSound, 2 }, { pBeastFollow, 40 }, { pBeastShape, 60 }, { pSub, 25 }, { pSubOct, 1 }, { pSquash, 25 }, { pGlue, 50 } }),
         };
         return p;
     }

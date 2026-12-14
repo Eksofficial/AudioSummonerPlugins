@@ -77,6 +77,11 @@ namespace wyf
             { "Running Soldier",     { { pSurface, sGravel }, { pFootwear, fHobnail }, { pGait, gRun }, { pPace, 110 }, { pWeight, 70 }, { pStagger, 25 } } },
             { "Limping Wanderer",    { { pSurface, sDirt }, { pFootwear, fLeather }, { pGait, gLimp }, { pPace, 88 }, { pWeight, 55 }, { pLeftRight, 70 } } },
             { "Cobbled Street",      { { pSurface, sCobbles }, { pFootwear, fLeather }, { pPace, 104 }, { pWeight, 52 }, { pDistance, 22 } } },
+            { "Heavy Steps In Mud",  { { pSurface, sMud }, { pFootwear, fHobnail }, { pGait, gDrag }, { pPace, 78 }, { pWeight, 85 }, { pBody, 25 }, { pShoe, -30 }, { pTexture, 45 }, { pWetness, 60 }, { pDistance, 18 }, { pWidth, 70 } } },
+            { "Tiptoe On Tile",      { { pSurface, sTile }, { pFootwear, fBarefoot }, { pGait, gTiptoe }, { pPace, 70 }, { pWeight, 20 }, { pBody, -40 }, { pShoe, 20 }, { pTexture, -25 }, { pStagger, 60 }, { pDistance, 6 }, { pWidth, 40 } } },
+            { "Metal Walkway Patrol",{ { pSurface, sGrate }, { pFootwear, fPlate }, { pGait, gWalk }, { pPace, 92 }, { pWeight, 80 }, { pBody, -15 }, { pShoe, 35 }, { pTexture, 30 }, { pDistance, 30 }, { pWidth, 80 }, { pCeiling, -2 } } },
+            { "Footfalls On Your Hits", { { pSurface, sCobbles }, { pFootwear, fLeather }, { pTrigger, 1 }, { pSensitivity, 70 }, { pWeight, 58 }, { pStagger, 20 }, { pDistance, 12 }, { pRecording, 80 }, { pDry, 0 } } },
+            { "Snow Hike Variations",{ { pSurface, sSnow }, { pFootwear, fHobnail }, { pGait, gWalk }, { pPace, 84 }, { pWeight, 65 }, { pTexture, 40 }, { pVariations, 8 }, { pLength, 12 }, { pSeed, 41 }, { pDistance, 25 }, { pOutput, -2 } } },
         };
         return p;
     }

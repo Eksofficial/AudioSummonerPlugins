@@ -180,6 +180,12 @@ namespace mum
             charPreset ("Children Playing",   4, { { pTakes, 8 },  { pVariation, 70 }, { pSeed, 7 } }),
             { "Doubles (Subtle)",    { { pVariation, 25 }, { pTakes, 4 }, { pJitter, 20 }, { pDrift, 15 } } },
             { "Same Voice, New Take",{ { pVariation, 15 }, { pTakes, 8 }, { pJitter, 15 }, { pDrift, 10 }, { pBreath, 5 } } },
+            charPreset ("Panicked Villager",  6, { { pEmPanic, 75 }, { pEmotion, 80 }, { pSibilance, 20 }, { pPlosive, -20 }, { pSteady, 60 }, { pTakes, 4 }, { pSeed, 31 } }),
+            charPreset ("Wounded Guard",      5, { { pEmInjured, 70 }, { pEmTired, 30 }, { pEmotion, 90 }, { pBreath, 25 }, { pGlide, 30 }, { pTakes, 4 }, { pSeed, 52 } }),
+            charPreset ("Exhausted Merchant", 7, { { pEmTired, 80 }, { pEmotion, 85 }, { pSteady, 70 }, { pGlide, 20 }, { pSibilance, -25 }, { pTakes, 4 }, { pSeed, 17 } }),
+            charPreset ("Hostile Ogre Boss",  9, { { pEmHostile, 85 }, { pEmotion, 100 }, { pPlosive, 30 }, { pSibilance, -30 }, { pTakes, 4 }, { pSeed, 90 } }),
+            charPreset ("Smooth Live Voice",  3, { { pMode, 1 }, { pLiveTake, 0 }, { pSteady, 80 }, { pGlide, 35 }, { pTrack, 1 }, { pSibilance, -15 }, { pPlosive, -25 }, { pMatch, 1 } }),
+            charPreset ("Steady Giant Live",  10, { { pMode, 1 }, { pSteady, 75 }, { pGlide, 50 }, { pTrack, 0 }, { pPlosive, -35 }, { pOutput, -1 } }),
         };
         return p;
     }

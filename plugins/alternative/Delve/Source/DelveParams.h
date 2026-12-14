@@ -185,6 +185,28 @@ namespace dlv
             add ("Doors Between Rooms", v); }
         { V v; v.push_back ({ pTravel, 2 }); v.push_back ({ pTravelTime, 2 });
             add ("Stinger Cuts", v); }
+        // 1.2: presets that use the globals and each place's own levels, distance, space and variation
+        { V v;   // a long crawl: quiet beds, close enemies, a long aftermath
+            place (v, 0, 0, 2, 1, 20, 1, 50, 45, 65, 55, 35, 6, 1);
+            place (v, 1, 1, 0, 2, 50, 3, 70, 20, 60, 60, 45, 5, 4);
+            place (v, 2, 6, 7, 5, 35, 2, 40, 60, 40, 45, 45, 5, 6);
+            v.push_back ({ pLoc, 2 }); v.push_back ({ pThreat, 70 }); v.push_back ({ pCombatLevel, -6 }); v.push_back ({ pAfter, 30 });
+            v.push_back ({ pLoop, 28 }); v.push_back ({ pSeed, 314 }); v.push_back ({ pOneLevel, -6 }); v.push_back ({ pWidth, 90 }); v.push_back ({ pOutput, -1 });
+            for (int l = 0; l < 3; ++l) { v.push_back ({ lp (l, lLevel), -2.f }); v.push_back ({ lp (l, lEvLevel), -5.f }); v.push_back ({ lp (l, lDist), 45.f + 10 * l });
+                                          v.push_back ({ lp (l, lEnLevel), -2.f }); v.push_back ({ lp (l, lSpace), 55.f }); v.push_back ({ lp (l, lVar), 12.f * (l + 1) }); }
+            add ("Long Crawl, Close Enemies", v); }
+        { V v;   // an open place that is mostly air: wide, far, roomy
+            place (v, 0, 4, 7, 0, 15, 0, 20, 90, 30, 30, 70, 4, 1);
+            place (v, 1, 9, 5, 1, 25, 0, 25, 85, 40, 35, 60, 3, 7);
+            v.push_back ({ pLoc, 1 }); v.push_back ({ pThreat, 30 }); v.push_back ({ pLoop, 36 }); v.push_back ({ pSeed, 77 }); v.push_back ({ pOneLevel, -3 }); v.push_back ({ pWidth, 100 }); v.push_back ({ pDry, 100 });
+            for (int l = 0; l < 2; ++l) { v.push_back ({ lp (l, lLevel), 1.f }); v.push_back ({ lp (l, lDist), 85.f }); v.push_back ({ lp (l, lSpace), 85.f }); v.push_back ({ lp (l, lEvLevel), -1.f }); v.push_back ({ lp (l, lVar), 40.f + 20 * l }); }
+            add ("Far Open Country", v); }
+        { V v;   // short loop, loud combat, hot ceiling for a trailer
+            place (v, 0, 7, 3, 3, 70, 5, 85, 15, 85, 60, 60, 7, 4);
+            v.push_back ({ pLoc, 1 }); v.push_back ({ pThreat, 95 }); v.push_back ({ pCombat, 1 }); v.push_back ({ pBpm, 150 }); v.push_back ({ pCombatLevel, 0 }); v.push_back ({ pDuck, 60 });
+            v.push_back ({ pAfter, 6 }); v.push_back ({ pLoop, 12 }); v.push_back ({ pSeed, 900 }); v.push_back ({ pOneLevel, 0 }); v.push_back ({ pCeiling, -2 });
+            v.push_back ({ lp (0, lEnLevel), 2.f }); v.push_back ({ lp (0, lDist), 30.f }); v.push_back ({ lp (0, lSpace), 20.f }); v.push_back ({ lp (0, lVar), 5.f });
+            add ("Trailer Fight, Short Loop", v); }
         return ps;
     }
     inline const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p = makePresets(); return p; }

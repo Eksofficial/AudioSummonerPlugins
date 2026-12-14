@@ -309,6 +309,15 @@ Audit bug fixes. Numbers are from offline synthetic tests.
 - Swing works in Ping Pong: it delays the left echoes and brings the right ones forward (Ping Pong 1/8 now swings).
 - The reported tail is 30 s (was 8 s). The t_place test sets a table off its defaults (a table at its defaults means the automatic places since 2.21.0).
 
+### Richer presets, batch 1: Wayfarer 1.10.0, Masquerade 2.1.0, Lich 3.5.0, Delve 1.2.0, Forged 0.4.0, Slumber 0.16.0 (2026-12-14): new presets for settings no preset used
+New presets only, appended at the end of each list; no existing preset, default or sound changed. Written from the preset audit (`docs/PRESET_AUDIT.md`); they are first guesses, unheard.
+- Wayfarer: 5 presets using Body, Shoe, Texture, Wetness, Width, Sensitivity (Input Hits), Variations and Length.
+- Masquerade: 6 presets using the four Mood sliders and Mood Intensity, Sibilance, Plosives, Pitch Steadiness, Glide, Pitch Tracking and the Live mode.
+- Lich: 7 presets using Beast (and its sound, follow, shape, pitch), Mouth, Squash / Punch / Crunch / Slam, Leveler, Glue, Gate, De-Ess, Clarity, Creature amount, Rot Over Time, Sub Octave and the Instrument input. The preset test passes (levels within the spread).
+- Delve: 3 presets using Threat, Combat Level, Aftermath, Loop Length, Seed, One-Shot Level, Width, Ceiling and each place's Bed / Event / Enemy level, Distance, Space and Variation.
+- Forged: 4 presets using Low Cut, Velocity and Volume (Forged presets change the master section only, so Pad Levels stay out by design).
+- Slumber: 5 presets using Whorl (its Mix is 0 until a preset raises it), Texture, Motion, the Envelope and Random sources and matrix entries, Loop Source and Loop Position.
+
 ### Preset audit fixes: Liturgy 1.17.2, Reckoner 1.22.3, Shellshock 2.0.4 (2026-12-14): three presets asked for values outside their range
 - Liturgy "Chaos Daemon" asked for Unison 8 (the range is 1 to 7) and set Formant and Shift twice (the later value won). Now Unison 7 and each set once; the sound is unchanged.
 - Reckoner "Game: Underwater" asked for a Low Pass of 900 Hz (the range starts at 2000), so it always ran at 2000. It now says 2000. The sound is unchanged; if 900 Hz was meant, the range has to go lower (not done: it moves the dial for every preset).
