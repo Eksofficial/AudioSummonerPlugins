@@ -25,6 +25,7 @@
 #include "SkAnim.h"
 #include "SkParams.h"
 #include "SkProcessor.h"
+#include "SkTipTitles.h"   // the tip card's heading from the parameter (SkHelp.h)
 #include "SkCardFx.h"
 
 #if __has_include (<SkFonts.h>)
@@ -1136,6 +1137,7 @@ namespace sk::ui
         {
             if (p.linkOn()) linkRing.start (*this);   // Summoner Link: a line under the slider shows how far Puppeteer moves it
             setTooltip (p.paramHelp (paramIndex));
+            sk::help::setTipTitle (*this, juce::String (p.info (paramIndex).name));   // the tip card's heading
             slider.setTooltip (getTooltip());
             slider.setSliderStyle (juce::Slider::LinearHorizontal);
             slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -1265,6 +1267,7 @@ namespace sk::ui
             : label (labelText.isEmpty() ? juce::String (p.info (paramIndex).name) : labelText)
         {
             setTooltip (p.paramHelp (paramIndex));
+            sk::help::setTipTitle (*this, juce::String (p.info (paramIndex).name));   // the tip card's heading
             button.setTooltip (getTooltip());
             button.setClickingTogglesState (true);
             addAndMakeVisible (button);
@@ -1327,6 +1330,7 @@ namespace sk::ui
             : proc (p), idx (paramIndex), cols (juce::jmax (1, columns))
         {
             setTooltip (p.paramHelp (paramIndex));
+            sk::help::setTipTitle (*this, juce::String (p.info (paramIndex).name));   // the tip card's heading
             proc.state->addParameterListener (proc.info (idx).id, this);
         }
         ~ChoiceGrid() override { proc.state->removeParameterListener (proc.info (idx).id, this); }
@@ -1714,6 +1718,7 @@ namespace sk::ui
         {
             if (p.linkOn()) linkRing.start (*this);   // Summoner Link: an outer arc shows how far Puppeteer moves the dial
             setTooltip (p.paramHelp (paramIndex));
+            sk::help::setTipTitle (*this, juce::String (p.info (paramIndex).name));   // the tip card's heading
             slider.setTooltip (getTooltip());
             slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
             slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);

@@ -8,6 +8,7 @@
 #include "SkUI.h"
 #include "SkPop.h"
 #include "SkHelp.h"
+#include "SkTipTitles.h"   // the tip card's heading from the parameter (SkHelp.h)
 #include "SkSlate.h"
 #include "SkPathStrip.h"
 #include "SkPresetMenu.h"
@@ -232,6 +233,7 @@ namespace sk::con
         {
             prm = proc.state->getParameter (proc.info (idx).id);
             setTooltip (proc.paramHelp (idx));
+            sk::help::setTipTitle (*this, juce::String (proc.info (idx).name));   // the tip card's heading
             setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
         }
         ~Dial() override { stopTimer(); }
@@ -243,6 +245,7 @@ namespace sk::con
             if (dragging && prm != nullptr) prm->endChangeGesture();
             dragging = false; index = want; label = a ? altLabel : baseLabel;
             prm = proc.state->getParameter (proc.info (index).id); setTooltip (proc.paramHelp (index));
+            sk::help::setTipTitle (*this, juce::String (proc.info (index).name));   // the tip card's heading
             lastValue = -1.0e9f; repaint();
         }
         // opt-in: a right-click locks the dial from RND (a padlock shows it)
@@ -548,6 +551,7 @@ namespace sk::con
         {
             prm = proc.state->getParameter (proc.info (idx).id);
             setTooltip (proc.paramHelp (idx) + " Drag along it; double-click resets; right-click locks it from RND.");
+            sk::help::setTipTitle (*this, juce::String (proc.info (idx).name));   // the tip card's heading
             setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
         }
         int currentIndex() const { return index; }
@@ -684,6 +688,11 @@ namespace sk::con
             helpButton.edge = [] { return kInkDim; };
             helpButton.fill = [] { return kScreen; };
             addAndMakeVisible (helpButton);
+            tooltips.palette = []   // the tip card in the skin: cream with ink in LIGHT (and HARDWARE), the slate's well in DARK
+            {
+                const bool slate = dark && ! hw;
+                return sk::help::TipPalette { slate ? kWell : kCreamHi, kInk, slate ? kLit : kArc };
+            };
             brand.setBounds (30, 19, 190, 30);
             prevKey.setBounds (234, 20, 34, 28); presetScreen.setBounds (272, 19, 164, 30); nextKey.setBounds (440, 20, 32, 28); randKey.setBounds (476, 20, 32, 28);
             randKey.text = "RND"; randKey.font = 8.5f; randKey.isOn = [] { return false; };
@@ -783,6 +792,7 @@ namespace sk::con
             auto* h = addCell (std::move (c));
             makeValue (h, param);
             h->setTooltip (proc.paramHelp (h->paramIndex()) + " Drag up and down; double-click resets; right-click locks it from RND.");
+            sk::help::setTipTitle (*h, juce::String (proc.info (h->paramIndex()).name));   // the tip card's heading
             return h;
         }
         GlassHit* valueCell (juce::Rectangle<int> r, const juce::String& top, int param, std::function<bool()> grey = {}) { return valueCell (r, top, [param] { return param; }, std::move (grey)); }
@@ -795,6 +805,7 @@ namespace sk::con
             auto* h = addCell (std::move (c));
             h->param = [param] { return param; };
             h->setTooltip (proc.paramHelp (param) + " Click to choose.");
+            sk::help::setTipTitle (*h, juce::String (proc.info (param).name));   // the tip card's heading
             h->onUp = [this, h, param] (const juce::MouseEvent& e)
             {
                 if (! h->getLocalBounds().contains (e.getPosition())) return;
@@ -1139,6 +1150,7 @@ namespace sk::con
             k->font = 9.5f; k->isOn = [] { return false; }; k->setBounds (b);
             k->onClick = [this, param] { sk::slate::pickChoice (proc, param, popCycles); };
             k->setTooltip (proc.paramHelp (param) + " Click to choose.");
+            sk::help::setTipTitle (*k, juce::String (proc.info (param).name));   // the tip card's heading
             popPanels[(size_t) id]->addAndMakeVisible (*k); popCycles.push_back ({ kp, param }); keys.push_back (std::move (k)); return kp;
         }
         Key* popToggle (int id, int param, const juce::String& text, juce::Rectangle<int> b, float font = 10.0f)

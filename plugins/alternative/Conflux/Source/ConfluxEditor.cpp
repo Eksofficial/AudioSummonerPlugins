@@ -2553,7 +2553,6 @@ void RitualPanel::onRoll()
 ConfluxEditor::ConfluxEditor (ConfluxProcessor& p) : proc (p), tips (nullptr, 600), chip (p)
 {
     setLookAndFeel (&lnf);
-    tips.setLookAndFeel (&lnf);
     ritual = std::make_unique<RitualPanel> (p, *this);
     others[0] = makeSigilsPanel (p);
     others[1] = makePerformPanel (p);
@@ -2608,7 +2607,6 @@ ConfluxEditor::ConfluxEditor (ConfluxProcessor& p) : proc (p), tips (nullptr, 60
 ConfluxEditor::~ConfluxEditor()
 {
     stopTimer();
-    tips.setLookAndFeel (nullptr);
     setLookAndFeel (nullptr);
 }
 

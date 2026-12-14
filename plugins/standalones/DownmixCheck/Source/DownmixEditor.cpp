@@ -129,7 +129,10 @@ DownmixCheckAudioProcessorEditor::DownmixCheckAudioProcessorEditor (DownmixCheck
         { &sNormalise, "normalise" }, { &sLowpass, "lfeLowpass" }, { &sPolarity, "lfePolarity" }, { &sMute, "lfeMute" },
         { &sBypass, "bypass" } };
     for (auto& h : helps)
+    {
         if (auto* tc = dynamic_cast<juce::SettableTooltipClient*> (h.first)) tc->setTooltip (proc.paramHelp (h.second));
+        if (auto* p = proc.apvts.getParameter (h.second)) sk::help::setTipTitle (*h.first, p->getName (48));   // the tip card's heading
+    }
     presetBar.setTooltip ("Click for the list (and your own presets); the arrows step through.");
 
     kCentre.setDoubleClickReturnValue  (true, -3.0);
