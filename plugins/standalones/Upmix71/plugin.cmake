@@ -43,9 +43,9 @@ target_link_libraries(Upmix71
         juce::juce_recommended_lto_flags
 )
 
-# Canopy mode shares the Canopy plugin's engine (plain C++) and the kit headers it includes
+# Canopy mode shares the retired Canopy plugin's engine (plain C++, kept in retired/Canopy) and the kit headers it includes
 target_include_directories(Upmix71 PRIVATE
-    ${CMAKE_CURRENT_LIST_DIR}/../../alternative/Canopy/Source
+    ${CMAKE_CURRENT_LIST_DIR}/../../../retired/Canopy/Source
     ${CMAKE_CURRENT_LIST_DIR}/../../../Common/Source/SummonerKit)
 
 # the version shown in the editor (Brand.h)

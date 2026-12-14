@@ -1,5 +1,5 @@
 // Offline test of the Canopy engine (no JUCE):
-//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/alternative/Canopy/Source plugins/alternative/Canopy/tests/t_cny.cpp -o t_cny && ./t_cny
+//   g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Canopy/Source retired/Canopy/tests/t_cny.cpp -o t_cny && ./t_cny
 // Synthetic mixes: a centred voice, a hard-panned guitar, a wide decorrelated pad, a centred bass. Checks where each
 // ends up, the stereo fold-down, mono, quad, 5.1 vs 7.1, passthrough on a stereo bus, every preset (NaN, level, seeds
 // repeat), CPU. A synthetic test cannot say it sounds good: that needs ears on real film and game mixes.

@@ -2,7 +2,7 @@
 // parameter's range, then renders pink-ish stereo noise through the Bed and the Canopy engine with each preset's values (level dials through the
 // dB law, as the processor does) and checks the output is finite and not wild, and that a preset with surround in it puts level behind you.
 // The Upmix engine itself is processor code (no JUCE-free copy), so for Upmix only the ranges are checked.
-//   g++ -std=c++17 -O2 -I plugins/standalones/Upmix71/Source -I plugins/alternative/Canopy/Source -I Common/Source/SummonerKit plugins/standalones/Upmix71/tests/presets_test.cpp
+//   g++ -std=c++17 -O2 -I plugins/standalones/Upmix71/Source -I retired/Canopy/Source -I Common/Source/SummonerKit plugins/standalones/Upmix71/tests/presets_test.cpp
 #include "UpmixPresets.h"
 #include "UpmixLaw.h"
 #include "BedDsp.h"

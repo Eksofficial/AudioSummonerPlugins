@@ -48,10 +48,6 @@ on:
         description: '13. Bramble'
         type: boolean
         default: false
-      canopy:
-        description: '14. Canopy'
-        type: boolean
-        default: false
       castbound:
         description: '15. Castbound'
         type: boolean
@@ -159,14 +155,6 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: Bramble
-      mac: ${{ inputs.mac == true }}
-      linux: ${{ inputs.linux == true }}
-
-  canopy:
-    if: ${{ inputs.canopy }}
-    uses: ./.github/workflows/build-plugin.yml
-    with:
-      plugin: Canopy
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 

@@ -117,6 +117,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 
 ## Changelog
 
+### Canopy retired (2026-12-14)
+- **Retired** (to `retired/Canopy`, out of CMake, `build-alternative.yml`, Build Set 1 and Build All; its name and description lines are gone from `Common/`). Its last version was 1.13.1; licence product 45 stays in `SkLicense.h` and `tools/keygen.py`, and `website/plugins/Canopy.json` stays but is not built.
+- Its engine is still used: Upmix71's Canopy mode and Conflagration's Nave now include it from `retired/Canopy/Source` (the include path in `plugins/standalones/Upmix71/plugin.cmake` and `ConflagrationSurround.h`). Nothing in either plugin changes, so neither is bumped. `tools/changed-plugins.py` rebuilds both when `retired/Canopy` changes.
+
 ### Prism 2.27.0 (2026-12-14): the 3D look on EXTRAS and GAME
 - The 3D look (still a test, off by default) now covers all three pages: EXTRAS and GAME sit on their own Blender plates, lit and clean like MAIN, in both skins. The dark skin keeps the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top; GAME's SYNC and SWEEP sit on the screen's glass and stay drawn. The menu item is now "3D look (test)".
 - The screenshot tool can write a page's layout (`SK_LAYOUT`), which the Blender scene reads to model EXTRAS and GAME.
