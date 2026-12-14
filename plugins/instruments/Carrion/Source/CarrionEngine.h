@@ -96,7 +96,7 @@ namespace crn
 
     // ---------------------------------------------------------------------------------------------------- limiter
     // True-peak limiter, linked across the channels. The peak between every two samples is found by 8x polyphase
-    // interpolation (a 32-tap windowed sinc per phase), aiming 0.3 dB under the ceiling; the gain each sample needs is held as the minimum over the look-ahead (D + 1 samples), released
+    // interpolation (a 32-tap windowed sinc per phase), aiming 0.7 dB under the ceiling (the gain's own movement can lift a peak between samples); the gain each sample needs is held as the minimum over the look-ahead (D + 1 samples), released
     // slowly, then averaged over D + 1 samples, so the gain is at or below what every sample needs by the time that
     // sample leaves: it settles fully within the look-ahead and does not overshoot. A last clamp catches rounding.
     struct TPLimiter
@@ -115,7 +115,7 @@ namespace crn
         void prepare (double rate, double ceilDb)
         {
             sr = rate; D = std::max (8, (int) std::lround (0.002 * sr));
-            ceil = std::pow (10.0, (ceilDb - 0.3) / 20.0); hard = std::pow (10.0, ceilDb / 20.0);
+            ceil = std::pow (10.0, (ceilDb - 0.7) / 20.0); hard = std::pow (10.0, ceilDb / 20.0);
             rel = 1.0 - std::exp (-1.0 / (0.08 * sr));
             for (int p = 0; p < kPh - 1; ++p)
             {
@@ -197,6 +197,9 @@ namespace crn
         double send = 0.2, dsend = 0.0, sendT = 0.2, sub = 1.0, dsub = 0.0;
         OnePole air[3]; double azNow = 0.0, rNow = 2.0, lvlNow = 0.0;
         int tail = 0;   // samples left to flush the movement delay after the model is done
+        // above 64 kHz the model runs at a half (or a quarter) of the rate and is brought up by a polyphase interpolator
+        static constexpr int kIT = 16;
+        int mph = 0; long mlife = 0; double hist[4][kIT] {};
 
         double passSeconds() const
         {
@@ -231,6 +234,22 @@ namespace crn
         void prepare (double rate)
         {
             sr = rate > 0.0 ? rate : 48000.0;
+            // the models run at 44.1 or 48 kHz whatever the host's rate: their physics (contacts, friction, modes) is
+            // then the same at every rate, and 96 kHz costs what 48 kHz does. A Kaiser-windowed sinc brings them up.
+            mdec = clampv ((int) std::lround (sr / 48000.0), 1, kMaxDec); mrate = sr / mdec;
+            if (mdec > 1)
+            {
+                const int N = mdec * Voice::kIT; const double D = 0.5 * (N - 1), fc = 0.5 / mdec;
+                auto bessel0 = [] (double x) { double s = 1.0, t = 1.0; for (int k = 1; k < 30; ++k) { t *= (x / (2.0 * k)) * (x / (2.0 * k)); s += t; } return s; };
+                const double beta = 6.0, i0b = bessel0 (beta);
+                for (int n = 0; n < N; ++n)
+                {
+                    const double xx = 2.0 * fc * (n - D), sinc = std::abs (xx) < 1e-12 ? 1.0 : std::sin (kPi * xx) / (kPi * xx);
+                    const double r = (n - D) / D, win = bessel0 (beta * std::sqrt (std::max (0.0, 1.0 - r * r))) / i0b;
+                    ih[n % mdec][n / mdec] = 2.0 * fc * sinc * win * mdec;
+                }
+                for (int p = 0; p < mdec; ++p) { double sum = 0.0; for (int j = 0; j < Voice::kIT; ++j) sum += ih[p][j]; for (int j = 0; j < Voice::kIT; ++j) ih[p][j] /= sum; }
+            }
             hall.prepare (sr); lim.prepare (sr, -1.0);
             const double maxD = 0.3 * sr + 8.0;
             arena.reserve ((size_t) kMovers * 4 * (size_t) pow2 (maxD + 4.0) + 64);
@@ -253,7 +272,7 @@ namespace crn
         }
         void setFormat (int f) { if (f != fmt) { fmt = clampv (f, 0, 2); for (auto& v : V) if (v.state) startFade (v); lim.clear(); hall.clear(); } }
         int format() const { return fmt; }
-        int latency() const { return kBlk + lim.latency(); }
+        int latency() const { return kBlk + lim.latency() + (mdec > 1 ? (mdec * Voice::kIT) / 2 : 0); }
         double rate() const { return sr; }
 
         // ---------- triggers (offset: the sample in the next block where it starts) ----------
@@ -331,7 +350,9 @@ namespace crn
         const Voice& voice (int i) const { return V[clampv (i, 0, kSlots - 1)]; }
 
     private:
-        double sr = 48000.0;
+        double sr = 48000.0, mrate = 48000.0;
+        static constexpr int kMaxDec = 4;
+        int mdec = 1; double ih[kMaxDec][Voice::kIT] {};
         int fmt = 0;
         Voice V[kSlots];
         Mover movers[kMovers]; bool moverUsed[kMovers] {};
@@ -405,12 +426,12 @@ namespace crn
             double len = 1.0;
             switch (h.body)
             {
-                case bWings:  v.w.init (h, sr, r, len); break;
-                case bClaws:  v.c.init (h, sr, r, len); break;
-                case bScales: v.s.init (h, sr, r, len); break;
-                case bChitin: v.ch.init (h, sr, r, len); break;
-                case bBone:   v.b.init (h, sr, r, len); break;
-                default:      v.f.init (h, sr, r, len); break;
+                case bWings:  v.w.init (h, mrate, r, len); break;
+                case bClaws:  v.c.init (h, mrate, r, len); break;
+                case bScales: v.s.init (h, mrate, r, len); break;
+                case bChitin: v.ch.init (h, mrate, r, len); break;
+                case bBone:   v.b.init (h, mrate, r, len); break;
+                default:      v.f.init (h, mrate, r, len); break;
             }
             v.state = Voice::sOn; v.pad = pad; v.layer = layer; v.note = note;
             v.loop = ! isRel && isLoop (h.body, action); v.rel = v.loop ? L.rel : -1;
@@ -427,6 +448,7 @@ namespace crn
                 for (int k = 0; k < kMovers; ++k) if (! moverUsed[k]) { moverUsed[k] = true; v.mover = k; break; }
             if (v.mover >= 0) { for (auto& d : movers[v.mover].d) { d.w = 0; } v.maxDly = movers[v.mover].d[0].maxDelay(); clearMover (v.mover); }
             v.dly = 0.0; v.dlyStep = 0.0; v.tail = 0;
+            v.mph = 0; v.mlife = 0; for (auto& hh : v.hist) for (auto& x : hh) x = 0.0;
             for (auto& a : v.air) a.y = 0.0;
             for (int c = 0; c < kMaxCh; ++c) { v.gm[c] = v.gl[c] = v.gr[c] = 0.0; v.dgm[c] = v.dgl[c] = v.dgr[c] = 0.0; }
             v.send = 0.0; v.dsend = 0.0; v.sub = 0.0; v.dsub = 0.0;
@@ -479,13 +501,30 @@ namespace crn
             Mover* mv = v.mover >= 0 ? &movers[v.mover] : nullptr;
             for (int i = i0; i < kBlk; ++i)
             {
-                if ((v.life & (kCR - 1)) == 0) { m.ctl (v.rng); space (v, false); }
                 if (v.relAt == 0 && ! v.released) { v.released = true; m.release(); }
                 if (v.relAt >= 0) --v.relAt;
                 double y[4] = { 0.0, 0.0, 0.0, 0.0 };
                 const bool done = v.tail > 0 || m.done();
-                if (! done) m.tick (v.rng, v.nz, y);
-                else if (v.tail == 0) v.tail = mv ? (int) std::ceil (v.dly) + kCR + 2 : 1;
+                if (mdec == 1)
+                {
+                    if ((v.life & (kCR - 1)) == 0) { m.ctl (v.rng); space (v, false); }
+                    if (! done) m.tick (v.rng, v.nz, y);
+                }
+                else
+                {
+                    if ((v.life & (kCR - 1)) == 0) space (v, false);
+                    if (v.mph == 0)
+                    {
+                        // one model sample, into the interpolator's history
+                        double ym[4] = { 0.0, 0.0, 0.0, 0.0 };
+                        if (! done) { if ((v.mlife & (kCR - 1)) == 0) m.ctl (v.rng); m.tick (v.rng, v.nz, ym); ++v.mlife; }
+                        for (int c = 0; c < 4; ++c) { for (int j = Voice::kIT - 1; j > 0; --j) v.hist[c][j] = v.hist[c][j - 1]; v.hist[c][0] = ym[c]; }
+                    }
+                    const double* hp_ = ih[v.mph];
+                    for (int c = 0; c < 4; ++c) { double a = 0.0; for (int j = 0; j < Voice::kIT; ++j) a += hp_[j] * v.hist[c][j]; y[c] = a; }
+                    if (++v.mph >= mdec) v.mph = 0;
+                }
+                if (done && v.tail == 0) v.tail = (mv ? (int) std::ceil (v.dly) + kCR + 2 : 1) + (mdec > 1 ? mdec * Voice::kIT : 0);
                 // the voice's fade (steal, panic)
                 if (v.fading) { v.fade -= v.fadeStep; if (v.fade <= 0.0) { v.fade = 0.0; } }
                 const double fg = v.fade;

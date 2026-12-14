@@ -7,7 +7,8 @@
 //    so its release action (a hover that lands) is part of the file.
 //  - renderLoop: the pad's loop layers only, held, cut into a seamless loop. A loop with a stroke (a hovering wing)
 //    is cut to a whole number of strokes and closed with a short equal-gain crossfade; a loop with no fixed period
-//    (a scramble, a slither, a skitter, a rattle) is closed with an equal-power crossfade. Either way the last sample
+//    (a scramble, a slither, a skitter, a rattle) is cut where its level runs on evenly and closed with an equal-power
+//    crossfade. Either way the last sample
 //    leads into the first as any sample leads into the next.
 //  - ladderPad: the pad with every layer's Size or Effort moved by one of five steps (-0.3 to +0.3 around its own value).
 //  - fileStem / fileName: "Dragon takeoff" -> "Carrion_DragonTakeoff_03.wav".
@@ -108,8 +109,27 @@ namespace crn::render
                 a.push_back ((float) e.outBlk[i][0]); b.push_back ((float) e.outBlk[i][1]);
             }
         }
-        L.assign ((size_t) len, 0.0f); R.assign ((size_t) len, 0.0f);
         const bool periodic = P > 0.0;
+        if (! periodic)
+        {
+            // a loop with no stroke is cut where its level runs on most evenly (within the last quarter second of the
+            // length asked for), so the seam does not fall between a burst and a lull
+            const long w = (long) (0.05 * sr), step = std::max (1L, (long) (0.005 * sr));
+            auto en = [&] (long from) { double s = 1e-12; for (long i = from; i < from + w; ++i) s += (double) a[(size_t) i] * a[(size_t) i] + (double) b[(size_t) i] * b[(size_t) i]; return s; };
+            long best = len; double bestD = 1e30;
+            for (long c = len; c >= std::max (X + 2 * w, len - (long) (0.25 * sr)); c -= step)
+            {
+                const double e0 = en (warm + c - w), e1 = en (warm + c);
+                // and never right on an onset: the step from the last sample into the first stays within the local level
+                const double rms = std::sqrt ((e0 + e1) / (4.0 * (double) w));
+                const size_t k = (size_t) (warm + c);
+                if (std::abs (a[k] - a[k - 1]) > rms || std::abs (b[k] - b[k - 1]) > rms) continue;
+                const double d = std::abs (10.0 * std::log10 (e0 / e1));
+                if (d < bestD - 1e-9) { bestD = d; best = c; }
+            }
+            len = best;
+        }
+        L.assign ((size_t) len, 0.0f); R.assign ((size_t) len, 0.0f);
         for (long i = 0; i < len; ++i)
         {
             const size_t s = (size_t) (warm + i);

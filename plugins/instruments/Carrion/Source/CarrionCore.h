@@ -185,13 +185,17 @@ namespace crn
         int n = 0;
         double f0[N] {}, sig[N] {}, cr[N] {}, ci[N] {}, b[N] {}, w[N] {}, phi[N] {}, u[N] {}, v[N] {};
         double sr = 48000.0;
-        void clear() { n = 0; }
+        // a bank whose ringing has fallen 120 dB under its own loudest moment, with nothing pushing it, sleeps (is not
+        // run) until it is pushed again
+        double pkWin = 0.0, pkMax = 0.0; int cntS = 0; bool sleeping = false;
+        void clear() { n = 0; pkWin = pkMax = 0.0; cntS = 0; sleeping = false; }
         void zero() { for (int k = 0; k < n; ++k) u[k] = v[k] = 0.0; }
         // f: Hz, t60: seconds, mass: modal mass (kg), shape: mode shape at the drive point, out: output weight
         bool add (double rate, double f, double t60, double mass, double shape, double out)
         {
             sr = rate;
-            if (n >= N || f < 15.0 || f > sr * 0.45) return false;     // modes above 0.45 sr are dropped
+            if (n == 0) { pkWin = pkMax = 0.0; cntS = 0; sleeping = false; }
+            if (n >= N || f < 15.0 || f > std::min (sr * 0.45, 21600.0)) return false;   // modes above hearing (or 0.45 sr) are dropped: the same modes at 48 and 96 kHz
             const double om = kTau * f;
             f0[n] = f; sig[n] = 6.9078 / std::max (0.002, t60);
             phi[n] = shape; w[n] = out * airTaper (f, sr); b[n] = shape / (sr * mass * om);
@@ -210,12 +214,30 @@ namespace crn
         inline double disp() const { double s = 0.0; for (int k = 0; k < n; ++k) s += phi[k] * v[k]; return s; }
         inline double tick (double F)
         {
-            double out = 0.0;
-            for (int k = 0; k < n; ++k)
+            if (sleeping) { if (F == 0.0) return 0.0; sleeping = false; }
+            // two modes at a time with two sums (the compiler can pair them in one vector register)
+            double o0 = 0.0, o1 = 0.0; int k = 0;
+            for (; k + 2 <= n; k += 2)
+            {
+                const double ua = u[k] + b[k] * F, ub = u[k + 1] + b[k + 1] * F;
+                const double nua = cr[k] * ua - ci[k] * v[k], nva = ci[k] * ua + cr[k] * v[k];
+                const double nub = cr[k + 1] * ub - ci[k + 1] * v[k + 1], nvb = ci[k + 1] * ub + cr[k + 1] * v[k + 1];
+                u[k] = nua; v[k] = nva; u[k + 1] = nub; v[k + 1] = nvb;
+                o0 += w[k] * nua; o1 += w[k + 1] * nub;
+            }
+            double out = o0 + o1;
+            for (; k < n; ++k)
             {
                 const double uu = u[k] + b[k] * F;
                 const double nu = cr[k] * uu - ci[k] * v[k], nv = ci[k] * uu + cr[k] * v[k];
                 u[k] = nu; v[k] = nv; out += w[k] * nu;
+            }
+            const double ao = std::abs (out); if (ao > pkWin) pkWin = ao;
+            if (++cntS >= 64)
+            {
+                if (pkWin > pkMax) pkMax = pkWin;
+                if (F == 0.0 && pkWin < pkMax * 1e-6) { sleeping = true; zero(); }
+                cntS = 0; pkWin = 0.0;
             }
             return out;
         }
@@ -224,7 +246,7 @@ namespace crn
         inline double dispNext() const { double s = 0.0; for (int k = 0; k < n; ++k) s += phi[k] * (ci[k] * u[k] + cr[k] * v[k]); return s; }
         inline double compliance() const { double s = 0.0; for (int k = 0; k < n; ++k) s += phi[k] * ci[k] * b[k]; return s; }
         // an impulse J (newton-seconds) at the drive point
-        void impulse (double J) { const double F = J * sr; for (int k = 0; k < n; ++k) u[k] += b[k] * F; }
+        void impulse (double J) { const double F = J * sr; for (int k = 0; k < n; ++k) u[k] += b[k] * F; sleeping = false; }
         double energy() const { double e = 0.0; for (int k = 0; k < n; ++k) e += u[k] * u[k] + v[k] * v[k]; return e; }
     };
 
@@ -292,20 +314,28 @@ namespace crn
     // ---------- Minnaert bubbles: a bubble of radius R rings at about 3.26 / R Hz, its pitch rising as it frees itself ----------
     struct Bubble
     {
-        bool live = false; double ph = 0, f = 500, chirp = 0, env = 0, dec = 0, amp = 0, side = 0, sr = 48000.0;
+        // the ringing is a rotating phasor (no sine per sample); its rate is re-aimed every 16 samples as the pitch rises
+        bool live = false; double c = 1, s = 0, cw = 1, sw = 0, f = 500, chirp16 = 1, env = 0, dec = 0, amp = 0, side = 0, sr = 48000.0; int cnt = 0;
         void set (double rate, double radius, double a, double sd, double rise)
         {
             sr = rate; f = clampv (3.26 / std::max (2e-4, radius), 60.0, sr * 0.4);
             const double d = 0.043 * f + 0.0014 * std::pow (f, 1.5);          // damping, 1/s (van den Doel)
             dec = std::exp (-d / sr);
-            chirp = 1.0 + rise * d * 0.1 / sr;                                    // f (1 + xi d t), as a per-sample growth
-            env = 1.0; amp = a; side = sd; ph = 0.0; live = true;
+            chirp16 = std::pow (1.0 + rise * d * 0.1 / sr, 16.0);              // f (1 + xi d t), as a growth each 16 samples
+            aim();
+            c = 1.0; s = 0.0; cnt = 0;
+            env = 1.0; amp = a; side = sd; live = true;
         }
+        void aim() { const double w = kTau * f / sr; cw = std::cos (w); sw = std::sin (w); }
         inline double tick()
         {
-            ph += f / sr; if (ph >= 1.0) ph -= 1.0;
-            f = std::min (f * chirp, sr * 0.42);
-            const double o = std::sin (kTau * ph) * env * amp;
+            const double ns = s * cw + c * sw; c = c * cw - s * sw; s = ns;
+            if ((++cnt & 15) == 0)
+            {
+                f = std::min (f * chirp16, sr * 0.42); aim();
+                const double r = 1.0 / std::sqrt (c * c + s * s); c *= r; s *= r;
+            }
+            const double o = s * env * amp;
             env *= dec; if (env < 1e-4) live = false;
             return o;
         }
@@ -355,6 +385,7 @@ namespace crn
         struct P { long start = 0, len = 1; double amp = 0.0; bool live = false; };
         P p[8];
         void clear() { for (auto& x : p) x.live = false; }
+        bool any() const { for (auto& x : p) if (x.live) return true; return false; }
         void add (long start, double lenSec, double amp, double sr)
         {
             for (auto& x : p) if (! x.live) { x.start = start; x.len = std::max (2L, (long) (lenSec * sr)); x.amp = amp; x.live = true; return; }

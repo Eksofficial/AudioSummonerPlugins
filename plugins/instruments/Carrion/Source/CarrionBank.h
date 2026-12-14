@@ -28,27 +28,27 @@ namespace crn
             { "Wings", "Kind", 5, { "Dragon", "Bat", "Great feather", "Crow", "Moth" },
               6, { "Flap", "Takeoff", "Hover", "Glide", "Land", "Fly-by" }, (1u << 2) | (1u << 3), { -1, -1, 4, 4, -1, -1 },
               0.6f, 0.6f, 0.5f, 0.0f,
-              "Each downstroke pushes a pulse of air whose low whump grows with the wing; a membrane flutters as a bank of damped modes and snaps taut where the stroke turns; feathers rustle as many tiny contacts; big wings creak at the joint. The stroke rate follows the size: a dragon beats about once or twice a second, a crow four to six times." },
+              "The wing's motion is solved: the push it gives the air is the low whump, the flow past each strip of the wing sets its edge noise and whistles, a membrane is a stretched skin whose snap at each turn comes out of its tension, and feathers flutter and rub once the air is fast enough. The stroke rate follows the size: a dragon beats about once or twice a second, a crow four to six times." },
             { "Claws", "Surface", 5, { "Stone", "Wood", "Bone", "Metal", "Earth" },
               4, { "Step", "Scrape", "Scramble", "Slash" }, (1u << 2), { -1, -1, -1, -1, -1, -1 },
               0.5f, 0.5f, 0.5f, 0.0f,
-              "A keratin claw meets the surface: the contact force between the claw and the surface's resonances is solved every sample, so faster and heavier claws come out brighter and louder. Scrapes are friction: the claw catches and slips on the surface's grain." },
+              "A keratin claw strikes the surface's resonances, bending back as the surface gives, so faster and heavier claws come out brighter and louder. A scrape is the claw's tip riding the surface's grain under the paw's weight: it bounces over grit, catches on wood, squeals on metal and tears grains loose. A footpad lands soft and heavy; a slash pushes air, then the claws rake." },
             { "Scales", "Surface", 4, { "Stone", "Sand", "Leaves", "Water edge" },
               3, { "Slither", "Coil", "Strike" }, (1u << 0), { -1, -1, -1, -1, -1, -1 },
               0.55f, 0.45f, 0.5f, 0.0f,
-              "Overlapping plates slide over the ground: friction grains pulse at the rate the scale ridges pass (speed over scale size), the body's weight thumps where its coils press down, and the ground answers: grit on stone, hiss in sand, crackling leaves, a wet edge of water." },
+              "A scaled belly dragged over the ground: pebbles and clumps under it ride the scale edges and ring the scales, sand grains knock together, dry leaves buckle through, and at a water edge the belly traps bubbles and pushes the water. The body moves in a wave, so coils press down in turn; a coil rubs scale on scale, a strike whips the head through the air and snaps the jaws." },
             { "Chitin", "Surface", 5, { "Stone", "Wood", "Bone", "Metal", "Earth" },
               4, { "Skitter", "Click", "Leg stab", "Mandible" }, (1u << 0), { -1, -1, -1, -1, -1, -1 },
               0.45f, 0.55f, 0.4f, 0.0f,
-              "Hard, tiny contacts: every leg tip and plate rings with high modes that die in a few milliseconds. Legs land in the gait of a spider or a beetle, a stab drives a leg into the surface, mandibles clack and rub." },
+              "A stiff, light shell on jointed legs: each leg tip strikes the surface and bends, and the hit runs up the leg into the shell; tips often slip a little after landing. A click beetle's peg creaks under load, lets go into the shell and the body hops. A stab drives a leg in (in earth it sinks and is dragged out); mandibles clack shut and grind." },
             { "Bone", "Kind", 3, { "Dry", "Ancient", "Fresh" },
               4, { "Crack", "Snap", "Joint creak", "Rattle" }, (1u << 3), { -1, -1, -1, -1, -1, -1 },
               0.5f, 0.6f, 0.5f, 0.0f,
-              "Brittle fracture: a burst of small cracks runs through the bone's resonances. A snap loads up and breaks clean; a joint creaks by stick and slip; loose bones rattle against each other. Fresh bone is wet and dull, ancient bone crumbles." },
+              "A bone is a tube of fibers sharing a load: the weakest gives, its load moves to the rest and breaks run on in bursts, each a crack into the bone's resonances, which sink as the bone weakens. A snap goes all the way and the two halves ring on, higher. A joint creaks by stick and slip; loose bones on cords swing into each other. Fresh bone is wet and dull, ancient bone crumbles." },
             { "Flesh", "Kind", 3, { "Raw", "Rotten", "Slime" },
               4, { "Squelch", "Tear", "Gore drip", "Wet impact" }, 0u, { -1, -1, -1, -1, -1, -1 },
               0.5f, 0.55f, 0.5f, 0.6f,
-              "Cavities and bubbles: a squeezed wet cavity rings at its own low resonance while bubbles ring and pop at a pitch set by their size (Minnaert); tearing is a crackle of small fractures through the tissue; drips land and burst." },
+              "Soft wet tissue with air and fluid in it: a squeezed air pocket forces its wet lips open, the flow sucks them shut again, and it splutters out. A tear pulls fiber bundles apart one after another, popping liquid bridges. Drops land and trap bubbles that ring as they settle; a heavy wet mass lands, bubbles out and throws droplets that fall again." },
         };
         return B[clampv (b, 0, kNumBodies - 1)];
     }
@@ -114,34 +114,34 @@ namespace crn
         pad (0,  "Dragon takeoff",   { { bWings, 0, 1, 0.92f, 0.85f, 0.85f, 0.0f, 0.25f, 0.79f },
                                        { bClaws, 0, 0, 0.95f, 0.75f, 0.95f, 0.0f, 0.25f, 0.58f } });
         pad (1,  "Dragon hover",     { { bWings,  0, 2,  0.92f, 0.65f, 0.85f, 0.0f, 0.3f,  0.95f } });
-        pad (2,  "Dragon land",      { { bWings,  0, 4,  0.92f, 0.75f, 0.9f,  0.0f, 0.25f, 0.95f } });
+        pad (2,  "Dragon land",      { { bWings,  0, 4,  0.92f, 0.75f, 0.9f,  0.0f, 0.25f, 0.78f } });
         pad (3,  "Bat swarm flap",   { { bWings, 1, 2, 0.22f, 0.7f, 0.3f, 0.0f, 0.3f, 1.16f, 0.0f, -45.0f, 0.0f, 0.5f },
                                        { bWings, 1, 2, 0.28f, 0.6f, 0.3f, 0.0f, 0.35f, 1.08f, 40.0f, 10.0f, 1.0f, 0.5f },
                                        { bWings, 1, 2, 0.18f, 0.75f, 0.3f, 0.0f, 0.4f, 1.01f, 85.0f, 55.0f, -1.0f, 0.5f } });
         pad (4,  "Crow flies off",   { { bWings, 3, 1, 0.32f, 0.7f, 0.4f, 0.0f, 0.2f, 1.19f },
                                        { bClaws, 1, 0, 0.25f, 0.5f, 0.3f, 0.0f, 0.2f, 0.70f } });
-        pad (5,  "Griffin fly-by",   { { bWings, 2, 5, 0.82f, 0.8f, 0.75f, 0.0f, 0.3f, 1.33f, 0.0f, 0.0f, 0.0f, 0.3f, 1 } });
+        pad (5,  "Griffin fly-by",   { { bWings, 2, 5, 0.82f, 0.8f, 0.75f, 0.0f, 0.3f, 1.05f, 0.0f, 0.0f, 0.0f, 0.3f, 1 } });
         pad (6,  "Claws on stone",   { { bClaws,  0, 1,  0.6f,  0.65f, 0.55f, 0.0f, 0.15f, 0.85f },
                                        { bClaws,  0, 0,  0.6f,  0.6f,  0.6f,  0.0f, 0.15f, 0.60f } });
         pad (7,  "Ghoul scramble",   { { bClaws,  0, 2,  0.5f,  0.75f, 0.5f,  0.15f, 0.2f, 0.85f, 0.0f, -20.0f },
                                        { bClaws,  4, 2,  0.5f,  0.7f,  0.45f, 0.25f, 0.25f, 0.70f, 0.0f, 25.0f } });
-        pad (8,  "Serpent slither",  { { bScales, 0, 0, 0.65f, 0.45f, 0.6f, 0.0f, 0.2f, 1.05f } });
-        pad (9,  "Giant spider skitter", { { bChitin, 0, 0, 0.8f, 0.6f,  0.6f,  0.0f, 0.2f,  0.9f, 0.0f, -15.0f },
-                                       { bChitin, 0, 0,  0.78f, 0.55f, 0.55f, 0.0f, 0.25f, 0.7f, 0.0f, 20.0f, 0.5f } });
+        pad (8,  "Serpent slither",  { { bScales, 0, 0, 0.65f, 0.6f, 0.6f, 0.0f, 0.2f, 1.50f } });
+        pad (9,  "Giant spider skitter", { { bChitin, 0, 0, 0.8f, 0.6f,  0.6f,  0.0f, 0.2f,  0.75f, 0.0f, -15.0f },
+                                       { bChitin, 0, 0,  0.78f, 0.55f, 0.55f, 0.0f, 0.25f, 0.58f, 0.0f, 20.0f, 0.5f } });
         pad (10, "Bone snap",        { { bBone, 0, 1, 0.6f, 0.9f, 0.55f, 0.0f, 0.15f, 1.50f },
                                        { bBone, 0, 0, 0.45f, 0.6f, 0.4f, 0.0f, 0.15f, 1.50f, 12.0f } });
-        pad (11, "Skeleton rises",   { { bBone, 0, 3, 0.5f, 0.55f, 0.5f, 0.0f, 0.25f, 1.10f },
-                                       { bBone, 1, 2, 0.6f, 0.5f, 0.6f, 0.0f, 0.2f, 0.98f },
-                                       { bBone, 1, 2, 0.45f, 0.6f, 0.5f, 0.0f, 0.25f, 0.78f, 700.0f, 40.0f } });
-        pad (12, "Wet tear",         { { bFlesh, 0, 1, 0.6f, 0.65f, 0.55f, 0.7f, 0.15f, 0.78f },
-                                       { bBone, 2, 0, 0.4f, 0.4f, 0.4f, 0.5f, 0.15f, 0.33f, 180.0f } });
+        pad (11, "Skeleton rises",   { { bBone, 0, 3, 0.5f, 0.7f, 0.5f, 0.0f, 0.25f, 1.50f },
+                                       { bBone, 1, 2, 0.6f, 0.65f, 0.6f, 0.0f, 0.2f, 1.40f },
+                                       { bBone, 1, 2, 0.45f, 0.7f, 0.5f, 0.0f, 0.25f, 1.10f, 700.0f, 40.0f } });
+        pad (12, "Wet tear",         { { bFlesh, 0, 1, 0.6f, 0.75f, 0.55f, 0.7f, 0.15f, 1.00f },
+                                       { bBone, 2, 0, 0.4f, 0.4f, 0.4f, 0.5f, 0.15f, 0.42f, 180.0f } });
         pad (13, "Gore drop",        { { bFlesh,  0, 3,  0.5f,  0.6f,  0.6f,  0.75f, 0.15f, 0.9f },
                                        { bFlesh,  0, 2,  0.45f, 0.5f,  0.5f,  0.8f, 0.15f,  0.7f, 260.0f } });
         pad (14, "Wyrm coil",        { { bScales, 0, 1,  0.95f, 0.6f,  0.95f, 0.0f, 0.25f, 0.95f },
                                        { bScales, 1, 1,  0.9f,  0.5f,  0.9f,  0.0f, 0.3f,  0.55f, 120.0f, 35.0f } });
-        pad (15, "Moth at the lantern", { { bWings, 4, 2, 0.1f, 0.6f, 0.1f, 0.0f, 0.1f, 1.20f },
-                                       { bChitin, 3, 1, 0.1f, 0.5f, 0.1f, 0.0f, 0.1f, 0.73f, 350.0f, 20.0f },
-                                       { bChitin, 3, 1, 0.1f, 0.6f, 0.1f, 0.0f, 0.1f, 0.67f, 950.0f, -15.0f } });
+        pad (15, "Moth at the lantern", { { bWings, 4, 2, 0.1f, 0.6f, 0.1f, 0.0f, 0.1f, 0.85f },
+                                       { bChitin, 3, 1, 0.1f, 0.5f, 0.1f, 0.0f, 0.1f, 0.52f, 350.0f, 20.0f },
+                                       { bChitin, 3, 1, 0.1f, 0.6f, 0.1f, 0.0f, 0.1f, 0.48f, 950.0f, -15.0f } });
         return b;
     }
 

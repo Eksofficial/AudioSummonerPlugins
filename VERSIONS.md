@@ -104,7 +104,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gurdy | 0.3.0 |
 | | | Forged | 0.3.0 |
 | | | Pestilence | 0.2.1 |
-| | | Carrion | 0.3.0 |
+| | | Carrion | 0.4.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -116,6 +116,23 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Carrion 0.4.0 (2026-12-14): claws, scales, chitin, bone and flesh rebuilt as true physical models
+- The five bodies the wings left behind are now solved, not shaped noise (`CarrionBodies.h`, shared mechanics in
+  `CarrionPhysics.h`): Hertz and Hunt-Crossley contacts solved every sample against modal surfaces, LuGre friction of a tip
+  riding a surface profile, grain clicks, buckling leaves and plates, fiber bundles failing under equal load sharing, a lip
+  valve driven by Bernoulli flow, Minnaert bubbles and drag dipoles.
+- Claws: a keratin cantilever striking and bending back; scrapes bounce over grit, catch on wood grain and squeal on metal; the
+  footpad lands soft and heavy; a slash pushes air, then three claws rake. Scales: pebbles and clumps under a scaled belly ride
+  the scale edges, sand grains knock, leaves buckle, the belly traps bubbles at a water edge; the body moves in a travelling
+  wave. Chitin: leg tips striking and slipping, a click beetle's latch letting go, a stab that sinks in earth, mandibles
+  clacking and grinding. Bone: fibers breaking in avalanches as the load moves on, the modes sinking as the bone weakens, the
+  halves ringing after a snap, a joint creaking by stick and slip, five hung bones knocking. Flesh: a squeezed air pocket
+  spluttering through wet lips, fiber bundles tearing with liquid bridges popping, drops trapping bubbles, a wet mass landing.
+- The models run at 44.1 or 48 kHz at any host rate: above 64 kHz they run at the rate divided by 2, 3 or 4 and are brought up
+  by a polyphase Kaiser sinc, so a sound is the same at every rate (latency grows by half the interpolator at those rates).
+- The limiter aims 0.7 dB under its ceiling; loops with no stroke are cut where their level runs on evenly; the factory pads
+  were levelled again (5.2 LU apart) and the calibration table measured anew. The window and the bank format are unchanged.
 
 ### Canopy retired (2026-12-14)
 - **Retired** (to `retired/Canopy`, out of CMake, `build-alternative.yml`, Build Set 1 and Build All; its name and description lines are gone from `Common/`). Its last version was 1.13.1; licence product 45 stays in `SkLicense.h` and `tools/keygen.py`, and `website/plugins/Canopy.json` stays but is not built.
