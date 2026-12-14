@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.2.1 |
 | | | Reach | 1.2.3 |
 | | | Delve | 1.1.3 |
-| | | Prism | 2.26.2 |
+| | | Prism | 2.27.0 |
 | | | Vane | 1.21.1 |
 | | | Chantry | 1.25.0 |
 | | | Reckoner | 1.22.2 |
@@ -116,6 +116,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Prism 2.27.0 (2026-12-14): the 3D look on EXTRAS and GAME
+- The 3D look (still a test, off by default) now covers all three pages: EXTRAS and GAME sit on their own Blender plates, lit and clean like MAIN, in both skins. The dark skin keeps the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top; GAME's SYNC and SWEEP sit on the screen's glass and stay drawn. The menu item is now "3D look (test)".
+- The screenshot tool can write a page's layout (`SK_LAYOUT`), which the Blender scene reads to model EXTRAS and GAME.
+- Drawn on Linux in both skins on every page with the look on; not built for a DAW.
 
 ### Prism 2.26.2 (2026-12-14): the 3D look, a clean dark skin
 - The dark skin's 3D look (still a test, off by default) is as clean as the light one: the panels are one flat slate on a plain dark grey, rendered with an even sheen, where they used to carry the dark skin's printed smoke and the brown ember fade behind them. The ember glow that breathed between the panels is gone from the 3D look. The screens keep their CRT effects, and the drawn dark skin (3D off) is unchanged.

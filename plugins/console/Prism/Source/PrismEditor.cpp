@@ -39,18 +39,30 @@ namespace pcon
     }
 
     // ---- the 3D look (2.25, a test): plates rendered in Blender under the live parts
-    const Plates& plates()
+    const Plates& plates (int page)
     {
         juce::SharedResourcePointer<PlateStore> store;                       // kept alive by every open window's own pointer
-        auto& p = darkSkin ? store->dark : store->light;
-        if (! p.base.isValid())
-        {
-            using namespace PrismAssets;
-            auto img = [] (const char* d, int n) { return juce::ImageFileFormat::loadFrom (d, (size_t) n); };
-            if (darkSkin) { p.base = img (plate_dark_base_jpg, plate_dark_base_jpgSize); p.lit = img (plate_dark_lit_jpg, plate_dark_lit_jpgSize); p.sheen = img (plate_dark_sheen_png, plate_dark_sheen_pngSize); }
-            else          { p.base = img (plate_light_base_jpg, plate_light_base_jpgSize); p.lit = img (plate_light_lit_jpg, plate_light_lit_jpgSize); p.sheen = img (plate_light_sheen_png, plate_light_sheen_pngSize); }
+        page = juce::jlimit (0, 2, page);
+        auto& p = (darkSkin ? store->dark : store->light)[(size_t) page];
+        if (! p.tried)
+        {   // plate_<skin>_<base|lit|sheen>[_p<page>] (MAIN has no suffix)
+            p.tried = true;
+            auto img = [&] (const char* kind, const char* ext)
+            {
+                const juce::String nm = juce::String ("plate_") + (darkSkin ? "dark_" : "light_") + kind + (page > 0 ? "_p" + juce::String (page) : juce::String()) + "_" + ext;
+                int n = 0;
+                if (const char* d = PrismAssets::getNamedResource (nm.toRawUTF8(), n)) return juce::ImageFileFormat::loadFrom (d, (size_t) n);
+                return juce::Image();
+            };
+            p.base = img ("base", "jpg"); p.lit = img ("lit", "jpg"); p.sheen = img ("sheen", "png");
         }
         return p;
+    }
+    int pageOf (const juce::Component& c)
+    {
+        if (auto* con = dynamic_cast<const PrismConsole*> (&c)) return con->currentPage();
+        if (auto* con = c.findParentComponentOfClass<PrismConsole>()) return con->currentPage();
+        return 0;
     }
     void drawPlate (juce::Graphics& g, const juce::Image& img, juce::Point<float> at, juce::Rectangle<float> clip)
     {
@@ -73,7 +85,7 @@ namespace pcon
     {
         if (! threeD) return false;
         auto* con = c.findParentComponentOfClass<PrismConsole>();
-        return con != nullptr && con->show3D() && plates().base.isValid();
+        return con != nullptr && con->show3D();
     }
     static juce::File file3D() { return sk::skinpref::file().getSiblingFile ("prism-3d.txt"); }
     bool load3D() { const auto f = file3D(); return f.existsAsFile() && f.loadFileAsString().trim() == "3d=1"; }
@@ -102,7 +114,7 @@ namespace pcon
         }
         if (plated && on3D (*this))
         {   // the cap is on the plate; lit, it is the lit plate's; the label is drawn
-            if (on) drawPlate (g, plates().lit, windowPos (*this), getLocalBounds().toFloat());
+            if (on) drawPlate (g, plates (pageOf (*this)).lit, windowPos (*this), getLocalBounds().toFloat());
             const auto cap = b.reduced (0.8f, 0.0f).withTrimmedTop (0.4f).withTrimmedBottom (1.8f);
             if (down || over) { g.setColour (down ? juce::Colours::black.withAlpha (0.16f) : juce::Colours::white.withAlpha (0.07f)); g.fillRoundedRectangle (cap, 4.5f); }
             g.setColour (on ? (darkSkin ? sk::slate::bg : lit.darker (0.9f)) : (darkSkin ? sk::slate::ink : kInk));
@@ -316,7 +328,7 @@ namespace pcon
         if (p3)
         {   // the lit plate has the thumb at the middle of the slot: its cap only, with a soft shadow of its own
             for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.09f)); g.fillRoundedRectangle (th.expanded ((float) i * 0.8f).translated (0.8f, 1.6f), 3.0f + (float) i * 0.8f); }
-            drawPlate (g, plates().lit, windowPos (*this) - juce::Point<float> (tr.getWidth() * (n - 0.5f), 0.0f), th.expanded (0.6f));
+            drawPlate (g, plates (pageOf (*this)).lit, windowPos (*this) - juce::Point<float> (tr.getWidth() * (n - 0.5f), 0.0f), th.expanded (0.6f));
         }
         else
         {
@@ -728,10 +740,41 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     set3D (pcon::load3D());                                                // the 3D look (a test): the user's choice, off until they turn it on
 }
 
+// for the screenshot tool (SK_LAYOUT): the page on show as JSON (panels, captions, keys, dials, screens, strips), for the 3D plates' model
+void PrismConsole::dumpLayout (const juce::File& f)
+{
+    auto rect = [] (juce::Rectangle<float> r) { juce::Array<juce::var> a; a.add (r.getX()); a.add (r.getY()); a.add (r.getWidth()); a.add (r.getHeight()); return juce::var (a); };
+    auto obj = [] { return juce::var (new juce::DynamicObject()); };
+    juce::var root = obj(); root.getDynamicObject()->setProperty ("page", page);
+    juce::Array<juce::var> pan, cap, ks, ds, ss, st;
+    for (const auto& e : extraPanels) if (e.pg == page) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (e.r)); o.getDynamicObject()->setProperty ("well", e.well); pan.add (o); }
+    for (const auto& c : extraCaps) if (c.pg == page) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (c.r)); o.getDynamicObject()->setProperty ("t", c.t); cap.add (o); }
+    for (auto& k : keys) if (k->isVisible())
+    {
+        auto o = obj(); auto* d = o.getDynamicObject();
+        d->setProperty ("r", rect (k->getBounds().toFloat())); d->setProperty ("t", k->text); d->setProperty ("font", k->font);
+        d->setProperty ("sw", k->sw); d->setProperty ("screen", k->screenStyle); d->setProperty ("lit", (int) (k->lit.getARGB() & 0xffffff)); ks.add (o);
+    }
+    for (auto& dl : dials) if (dl->isVisible()) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (dl->getBounds().toFloat())); ds.add (o); }
+    for (auto& x : extraScreens) if (x->isVisible()) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (x->getBounds().toFloat())); ss.add (o); }
+    for (auto* x : { &hexScreen, &chainScreen }) if (x->isVisible()) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (x->getBounds().toFloat())); o.getDynamicObject()->setProperty ("main", true); ss.add (o); }
+    for (auto* x : { mixStrip.get(), outStrip.get() }) if (x != nullptr && x->isVisible()) st.add (rect (x->getBounds().toFloat()));
+    auto* d = root.getDynamicObject();
+    d->setProperty ("panels", pan); d->setProperty ("caps", cap); d->setProperty ("keys", ks); d->setProperty ("dials", ds); d->setProperty ("screens", ss); d->setProperty ("strips", st);
+    f.replaceWithText (juce::JSON::toString (root));
+}
+
 void PrismConsole::markPlated()
 {
-    auto onMain = [this] (const juce::Component* c) { for (const auto& e : pageOf) if (e.c == c) return e.page == 0; return false; };
-    for (auto& k : keys) k->plated = onMain (k.get()) && ! k->sw && ! k->screenStyle;
+    // 2.27: EXTRAS and GAME have plates too; a key that sits on a screen's glass (GAME's SYNC and SWEEP) stays drawn
+    auto pg = [this] (const juce::Component* c) { for (const auto& e : pageOf) if (e.c == c) return e.page; return -1; };
+    auto onMain = [&] (const juce::Component* c) { return pg (c) >= 0; };
+    auto onGlass = [this, &pg] (const juce::Component* c)
+    {
+        for (auto& x : extraScreens) if (pg (x.get()) == pg (c) && x->getBounds().expanded (1).contains (c->getBounds())) return true;
+        return false;
+    };
+    for (auto& k : keys) k->plated = onMain (k.get()) && ! k->sw && ! k->screenStyle && ! onGlass (k.get());
     for (auto* k : { &prevKey, &nextKey, &randKey, &pageKey1, &pageKey2, &binKey, &skinKey, &bypassKey }) k->plated = true;   // not the licence key (it goes once the key is in)
     for (auto& d : dials) d->plated = onMain (d.get());
     for (auto& x : extraScreens) x->plated = onMain (x.get());
@@ -742,7 +785,7 @@ void PrismConsole::markPlated()
 void PrismConsole::set3D (bool on)
 {
     pcon::threeD = on;
-    helpButton.setAlpha (show3D() && pcon::plates().base.isValid() ? 0.0f : 1.0f);   // the plate has the help key (it still takes the click)
+    helpButton.setAlpha (show3D() ? 0.0f : 1.0f);   // the plate has the help key (it still takes the click)
     plateCache = {}; sheenCache = {};
     repaint();
 }
@@ -907,7 +950,7 @@ void PrismConsole::presetMenu()
     const int cur = typed.getPresetIndex();
     sk::fillPresetMenu (m, typed, cur);
     sk::clip::addItems (m, typed, typed.getName());                                   // PLACE: copy / paste between consoles (SkPlaceClip.h)
-    m.addSeparator(); m.addItem (kItem3D, "3D look (test, MAIN page)", true, pcon::threeD);   // 2.25: off by default, kept for the user
+    m.addSeparator(); m.addItem (kItem3D, "3D look (test)", true, pcon::threeD);   // 2.25: off by default, kept for the user; every page since 2.27
     m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
                      [this] (int r)
@@ -950,6 +993,7 @@ void PrismConsole::timerCallback()
     }
     if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick();
                           if (const char* e3 = std::getenv ("SK_3D")) set3D (std::atoi (e3) != 0);
+                          if (const char* lp = std::getenv ("SK_LAYOUT")) dumpLayout (juce::File (juce::String (lp)));
                           if (std::getenv ("SK_PLATE") != nullptr) { platePrint = true; for (auto* c : getChildren()) c->setVisible (false); repaint(); } }     // for the screenshot tool (SK_PLATE: the bare panels, the print for the 3D plate)
     for (auto* d : lineDials[sel]) d->setAlpha (sel < juce::roundToInt (typed.getParam (pLines)) ? 1.0f : 0.45f);          // a line that is off
 }
@@ -970,16 +1014,16 @@ void PrismConsole::paint (juce::Graphics& g)
         }
         well (gg, { 20, 548, 860, 40 });                                        // the strip: Mix and Output
     };
-    if (show3D() && plates().base.isValid())
+    if (show3D())
     {   // the 3D look: the rendered plate (scaled once to the screen's pixels and kept), then the live parts on top
         const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
         const int pw = (int) std::ceil (b.getWidth() * sc), ph = (int) std::ceil (b.getHeight() * sc);
-        if (! plateCache.isValid() || plateCache.getWidth() != pw || plateCacheDark != darkSkin)
+        if (! plateCache.isValid() || plateCache.getWidth() != pw || plateCacheDark != darkSkin || plateCachePage != page)
         {
             plateCache = juce::Image (juce::Image::RGB, pw, ph, false);
             juce::Graphics ig (plateCache); ig.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-            ig.drawImage (plates().base, juce::Rectangle<float> (0.0f, 0.0f, (float) pw, (float) ph));
-            plateCacheDark = darkSkin; sheenCache = {};
+            ig.drawImage (plates (page).base, juce::Rectangle<float> (0.0f, 0.0f, (float) pw, (float) ph));
+            plateCacheDark = darkSkin; plateCachePage = page; sheenCache = {};
         }
         g.setOpacity (1.0f); g.drawImage (plateCache, b);
         // 2.26.2: no ember wash between the panels in the 3D look: the dark skin stays as clean as the light one
@@ -1019,14 +1063,14 @@ void PrismConsole::paint (juce::Graphics& g)
 void PrismConsole::paintOverChildren (juce::Graphics& g)
 {
     if (! show3D()) return;
-    const auto& sh = pcon::plates().sheen;                                   // the glass over the screens catches the light
+    const auto& sh = pcon::plates (page).sheen;                                   // the glass over the screens catches the light
     if (! sh.isValid()) return;
     const auto b = getLocalBounds().toFloat();
     const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     const int pw = (int) std::ceil (b.getWidth() * sc), ph = (int) std::ceil (b.getHeight() * sc);
-    if (! sheenCache.isValid() || sheenCache.getWidth() != pw)
+    if (! sheenCache.isValid() || sheenCache.getWidth() != pw || sheenCachePage != page || sheenCacheDark != pcon::darkSkin)
     {
-        sheenCache = juce::Image (juce::Image::ARGB, pw, ph, true);
+        sheenCache = juce::Image (juce::Image::ARGB, pw, ph, true); sheenCachePage = page; sheenCacheDark = pcon::darkSkin;
         juce::Graphics ig (sheenCache); ig.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
         ig.drawImage (sh, juce::Rectangle<float> (0.0f, 0.0f, (float) pw, (float) ph));
     }

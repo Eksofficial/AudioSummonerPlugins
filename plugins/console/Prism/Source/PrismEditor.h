@@ -50,14 +50,15 @@ namespace pcon
     };
     inline const char* const kNoteName[12] = { "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B" };
 
-    // Prism 2.25: the 3D look, a test that is off by default. The MAIN page sits on plates rendered in Blender (Assets/, art in
-    // prism-blender/prism_scene.py --plate): the panels, bezels, knob caps, key caps and fader slots are pictures; the live parts (arcs,
+    // Prism 2.25: the 3D look, a test that is off by default. Each page sits on plates rendered in Blender (Assets/, art in
+    // prism-blender/prism_scene.py --plate; EXTRAS and GAME since 2.27, as plate_*_p1 / plate_*_p2): the panels, bezels, knob caps, key caps and fader slots are pictures; the live parts (arcs,
     // pointers, lit keys, labels, values, the screens with their CRT effects, the faders) are drawn in code on top. Kept for the user,
     // like the skin (one file on this computer).
-    inline bool threeD = false;          // the user's choice (the MAIN page only: the other pages stay drawn)
-    struct Plates { juce::Image base, lit, sheen; };
-    struct PlateStore { Plates light, dark; };   // shared by the open Prism windows (a juce::SharedResourcePointer)
-    const Plates& plates();              // the current skin's: base (no live parts), lit (every key lit, the fader thumbs), sheen (the glass)
+    inline bool threeD = false;          // the user's choice (every page that has plates)
+    struct Plates { juce::Image base, lit, sheen; bool tried = false; };
+    struct PlateStore { Plates light[3], dark[3]; };   // a set for each page (MAIN, EXTRAS, GAME), shared by the open Prism windows (a juce::SharedResourcePointer)
+    const Plates& plates (int page);     // page: 0 MAIN, 1 EXTRAS, 2 GAME (empty images where a page has none)
+    int pageOf (const juce::Component& c);              // the current skin's: base (no live parts), lit (every key lit, the fader thumbs), sheen (the glass)
     bool on3D (const juce::Component& c); // c's window shows the 3D look now
     // draw a plate clipped to clip (local), for a component whose top left sits at at in the window
     void drawPlate (juce::Graphics& g, const juce::Image& img, juce::Point<float> at, juce::Rectangle<float> clip);
@@ -244,7 +245,8 @@ public:
 
     void paint (juce::Graphics& g) override;
     void paintOverChildren (juce::Graphics& g) override;
-    bool show3D() const { return pcon::threeD && page == 0; }
+    bool show3D() const { return pcon::threeD && pcon::plates (page).base.isValid(); }
+    int currentPage() const { return page; }
     void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }
 
     static constexpr int kW = 900, kH = 624;
@@ -265,6 +267,7 @@ private:
     void setPage (int p);
     void set3D (bool on);
     void markPlated();                                // the keys, dials, screens and faders that are on the plate (MAIN)
+    void dumpLayout (const juce::File& f);           // for the screenshot tool (SK_LAYOUT): the page on show, for the 3D model
     // Prism 2.23: the path pad. A glass screen on every page with three cells down each side (a value to drag, a choice, a switch) and a pad in
     // the middle (MAIN: the lines as points, time across, pitch up; EXTRAS: the room; GAME: the place tables), a row of cards under it, the Mix
     // and Output strip at the foot. The cells are drawn by the glass (so the CRT, its glitches and the cracks run over them) with a Hit on top.
@@ -323,7 +326,7 @@ private:
 
     prm::Dsp::View view {};
     juce::Image panelCache; double panelCacheAt = 0.0; int hauntTick = 0;
-    juce::SharedResourcePointer<pcon::PlateStore> plateStore; juce::Image plateCache, sheenCache; bool plateCacheDark = false;
+    juce::SharedResourcePointer<pcon::PlateStore> plateStore; juce::Image plateCache, sheenCache; bool plateCacheDark = false, sheenCacheDark = false; int plateCachePage = -1, sheenCachePage = -1;
     bool haveView = false;
     int lastHits = -1, blink = 0;
     float t = 0.0f, inSm = 0.0f;
