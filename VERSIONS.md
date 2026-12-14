@@ -26,96 +26,102 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.4.0 | Castbound | 1.17.2 |
-| Matterize | 1.10.2 | Leviathan | 1.14.0 |
-| Warband | 1.18.0 | Loot | 2.7.0 |
-| Beastiary | 1.30.0 | Lich | 3.4.0 |
-| Siegecraft | 2.9.0 |  |  |
+| Upmix71 | 2.6.0 | Castbound | 1.19.0 |
+| Matterize | 1.11.0 | Leviathan | 1.14.0 |
+| Warband | 1.20.0 | Loot | 2.9.0 |
+| Beastiary | 1.32.0 | Lich | 3.7.0 |
+| Siegecraft | 2.12.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.11.1 |
-| Hearth | 1.5.1 | Mimic | 1.14.1 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.14.1 |
+| Incant | 1.3.1 | Gnomicide | 1.13.0 |
+| Hearth | 1.5.1 | Mimic | 1.15.0 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.16.0 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.11.1 |
-|  |  | Bramble | 1.7.1 |
+|  |  | GoblinGate | 1.13.0 |
+|  |  | Bramble | 1.9.0 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.12.0 |
-| Legion | 3.8.0 | Corruption | 1.14.1 |
-| Inferno | 1.6.0 | Congregation | 1.14.0 |
-| Liturgy | 1.17.2 | Ono | 1.11.2 |
-| Harbinger | 1.21.2 | Grindstone | 1.14.2 |
-| | | Tongues | 1.12.2 |
-| | | Ouroboros | 1.15.2 |
-| | | Farcall | 3.0.2 |
-| | | Penrose | 1.11.1 |
-| | | Changeling | 1.15.13 |
-| | | Wayfarer | 1.9.4 |
+|  |  | SirLongbody | 1.14.0 |
+| Legion | 3.8.0 | Corruption | 1.15.0 |
+| Inferno | 1.6.0 | Congregation | 1.16.0 |
+| Liturgy | 1.18.0 | Ono | 1.12.0 |
+| Harbinger | 1.23.0 | Grindstone | 1.15.0 |
+| | | Tongues | 1.13.0 |
+| | | Ouroboros | 1.16.0 |
+| | | Farcall | 3.3.0 |
+| | | Penrose | 1.12.0 |
+| | | Changeling | 1.16.0 |
+| | | Wayfarer | 1.12.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.12.3 |
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
-| | | Conflux | 1.22.0 |
-| | | Vessel | 2.4.0 |
-| | | Exorcist | 2.0.1 |
-| | | Herald | 1.5.13 |
-| | | Coven | 1.8.13 |
-| | | Masquerade | 2.0.2 |
-| | | Aether | 1.18.1 |
-| | | Reaver | 2.0.2 |
-| | | Revenant | 2.0.3 |
-| | | Slumber | 0.17.0 |
+| | | Conflux | 1.23.0 |
+| | | Vessel | 2.5.0 |
+| | | Exorcist | 2.3.0 |
+| | | Herald | 1.8.0 |
+| | | Coven | 1.9.0 |
+| | | Masquerade | 2.3.0 |
+| | | Aether | 1.19.0 |
+| | | Reaver | 2.3.0 |
+| | | Revenant | 2.3.0 |
+| | | Slumber | 0.18.0 |
 | | | Canopy | 1.13.1 |
-| | | Leyline | 1.7.0 |
-| | | Hallmark | 1.5.2 |
-| | | BellOfSilence | 1.6.2 |
+| | | Leyline | 1.8.0 |
+| | | Hallmark | 1.6.0 |
+| | | BellOfSilence | 1.7.0 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.24.0 |
+| | | Temper | 2.25.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
 | | | Dwindling | 1.7.12 |
-| | | Shellshock | 2.1.0 |
+| | | Shellshock | 2.2.0 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.8.0 |
+| | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.12.0 |
-| | | Cataclysm | 2.2.1 |
-| | | Orbit | 1.3.0 |
+| | | Atlas | 1.13.0 |
+| | | Cataclysm | 2.5.0 |
+| | | Orbit | 1.4.0 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.3.0 |
-| | | Horizon | 1.2.1 |
-| | | Reach | 1.2.3 |
-| | | Delve | 1.1.3 |
-| | | Prism | 2.28.0 |
-| | | Vane | 1.22.0 |
-| | | Chantry | 1.27.0 |
-| | | Reckoner | 1.23.0 |
-| | | Nimbus | 1.20.0 |
-| | | Anvil | 1.16.0 |
-| | | Warden | 1.7.0 |
-| | | Fray | 1.12.0 |
-| | | Vault | 1.12.0 |
-| | | Thud | 1.10.0 |
-| | | Throng | 1.0.1 |
-| | | Conflagration | 0.9.0 |
-| | | Sanctum | 0.7.0 |
-| | | Gurdy | 0.5.1 |
-| | | Forged | 0.5.1 |
-| | | Pestilence | 0.4.1 |
-| | | Carrion | 0.6.1 |
+| | | Starchaser | 1.4.0 |
+| | | Horizon | 1.3.0 |
+| | | Reach | 1.3.0 |
+| | | Delve | 1.4.0 |
+| | | Prism | 2.30.0 |
+| | | Vane | 1.23.0 |
+| | | Chantry | 1.29.0 |
+| | | Reckoner | 1.25.0 |
+| | | Nimbus | 1.22.0 |
+| | | Anvil | 1.18.0 |
+| | | Warden | 1.8.0 |
+| | | Fray | 1.13.0 |
+| | | Vault | 1.14.0 |
+| | | Thud | 1.12.0 |
+| | | Throng | 1.1.0 |
+| | | Conflagration | 0.12.0 |
+| | | Sanctum | 0.8.0 |
+| | | Gurdy | 0.6.0 |
+| | | Forged | 0.6.0 |
+| | | Pestilence | 0.5.0 |
+| | | Carrion | 0.7.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.12.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
-| Apothecary | 1.7.1 | | |
-| Masonry | 1.17.1 | | |
-| Hollow | 1.15.2 | | |
-| Pan71 | 1.10.1 | Sieve | 1.12.1 |
+| Apothecary | 1.9.0 | | |
+| Masonry | 1.18.0 | | |
+| Hollow | 1.17.0 | | |
+| Pan71 | 1.12.0 | Sieve | 1.13.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Tooltips: the Matched card (2026-12-14): Aether 1.19.0, Atlas 1.13.0, Biome 1.3.0, Cataclysm 2.5.0, Conflagration 0.12.0, Conflux 1.23.0, Coven 1.9.0, Delve 1.4.0, Exorcist 2.3.0, Herald 1.8.0, Masquerade 2.3.0, Orbit 1.4.0, Puppeteer 1.9.0, Revenant 2.3.0, Slumber 0.18.0, Vessel 2.5.0, Beastiary 1.32.0, Siegecraft 2.12.0, Castbound 1.19.0, Lich 3.7.0, Loot 2.9.0, Harbinger 1.23.0, Liturgy 1.18.0, Bonecrawl 1.16.0, Bramble 1.9.0, Gnomicide 1.13.0, GoblinGate 1.13.0, Hallmark 1.6.0, Leyline 1.8.0, Mimic 1.15.0, Sieve 1.13.0, SirLongbody 1.14.0, Changeling 1.16.0, Congregation 1.16.0, Corruption 1.15.0, Farcall 3.3.0, Grindstone 1.15.0, Ono 1.12.0, Ouroboros 1.16.0, Penrose 1.12.0, Tongues 1.13.0, Wayfarer 1.12.0, BellOfSilence 1.7.0, Horizon 1.3.0, Reach 1.3.0, Reaver 2.3.0, Shellshock 2.2.0, Starchaser 1.4.0, Throng 1.1.0, Anvil 1.18.0, Chantry 1.29.0, Nimbus 1.22.0, Prism 2.30.0, Reckoner 1.25.0, Vane 1.23.0, Fray 1.13.0, Temper 2.25.0, Thud 1.12.0, Vault 1.14.0, Warden 1.8.0, Carrion 0.7.0, Forged 0.6.0, Gurdy 0.6.0, Pestilence 0.5.0, Sanctum 0.8.0, Apothecary 1.9.0, DownmixCheck 1.12.0, Hollow 1.17.0, Masonry 1.18.0, Matterize 1.11.0, Pan71 1.12.0, Upmix71 2.6.0, Warband 1.20.0
+- **Every hover tip is a "Matched" card** (the kit's `SkHelp.h`, `StyledTipWindow`; Kristoff picked it from the mock-ups): the window's own colours, the parameter's name as an engraved heading over the help text in Spectral, a thin edge in the plugin's accent, a small pointer toward the mouse, and placed beside the pointer so the control and its name stay in view. The background lets a little of the window show through (90 % solid, `kTipAlpha`), with a soft shadow round the edge and a faint halo under the words.
+- Before, most windows (the Hand windows, the consoles, Prism, Temper, the standalones) showed JUCE's stock charcoal box with bold system text, because the parentless tip window never took the plugin's look; the Rites, Cantrips and Conflux had their colours on the stock shape.
+- Colours: the console follows its skin (cream with ink in LIGHT and HARDWARE, the slate in DARK); a Rite uses its panel colour; other windows their tooltip colours or their "?" button's. The heading comes from the control (`sk::help::setTipTitle`), a tip written "Name\nhelp" (Sanctum), or the parameter whose help the tip starts with (`SkTipTitles.h`).
+- The tip window is no longer opaque and has no system shadow (the card draws its own). Drawn on Linux in Beastiary, Aether, Sanctum, Anvil (cream and dark), Prism, Reaver and Gurdy with the real tip code; not built for a DAW, and the see-through window not seen on Windows or macOS yet. Quick Solo 7.1 has no tips; Scribe has tip text but no tip window, unchanged.
 
 ### Nimbus 1.20.0 (2026-12-14): the 3D look
 - **Nimbus gets Prism's 3D look** (the kit's, Anvil 1.15.0): all three pages (MAIN, EXTRAS, GAME), with the 1.19.0 controls (Clouds Texture, Delay Glide) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 4.6 MB.

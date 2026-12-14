@@ -92,7 +92,7 @@ namespace sk::rite
             setColour (juce::TextEditor::outlineColourId, P.line);
             setColour (juce::TextButton::buttonColourId, P.bg);
             setColour (juce::TextButton::textColourOffId, P.ink);
-            setColour (juce::TooltipWindow::backgroundColourId, P.bg);
+            setColour (juce::TooltipWindow::backgroundColourId, P.panel);   // the tip card (SkHelp.h)
             setColour (juce::TooltipWindow::textColourId, P.ink);
             setColour (juce::TooltipWindow::outlineColourId, P.accent);
         }
@@ -113,6 +113,7 @@ namespace sk::rite
             setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             setMouseDragSensitivity (190);
             setTooltip (p.paramHelp (param));
+            sk::help::setTipTitle (*this, juce::String (p.info (param).name));   // the tip card's heading
             attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), *this, nullptr);
             setDoubleClickReturnValue (true, info.def);
         }
@@ -425,6 +426,7 @@ namespace sk::rite
             setSliderStyle (juce::Slider::LinearHorizontal);
             setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             setTooltip (p.paramHelp (param));
+            sk::help::setTipTitle (*this, juce::String (p.info (param).name));   // the tip card's heading
             attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), *this, nullptr);
             setDoubleClickReturnValue (true, info.def);
         }
@@ -496,6 +498,7 @@ namespace sk::rite
         {
             setClickingTogglesState (true);
             setTooltip (p.paramHelp (param));
+            sk::help::setTipTitle (*this, juce::String (p.info (param).name));   // the tip card's heading
             attachment = std::make_unique<juce::ButtonParameterAttachment> (*p.state->getParameter (p.info (param).id), *this, nullptr);
         }
 
@@ -809,7 +812,6 @@ namespace sk::rite
         Editor (SkProcessorBase& p, Spec s) : proc (p), spec (std::move (s)), chip (p), tips (this, 600)
         {
             setLookAndFeel (&lnf);
-            tips.setLookAndFeel (&lnf);
             addAndMakeVisible (chip);
             addAndMakeVisible (gear);
             addAndMakeVisible (help);
@@ -838,7 +840,6 @@ namespace sk::rite
         ~Editor() override
         {
             stopTimer();
-            tips.setLookAndFeel (nullptr);
             setLookAndFeel (nullptr);
         }
 
@@ -1250,7 +1251,7 @@ namespace sk::rite
         Glyph gear { Glyph::gear }, help { Glyph::help };
         juce::TextButton licenseButton { "ENTER KEY" };   // shown only while the plugin is unlicensed
         // 1.x: the tip is a window of its own (no parent): as a child of the scaled editor it was painted under or over its neighbours and left blocks (Reaver, Vessel, Slumber)
-        struct SoftTip : juce::TooltipWindow { SoftTip (juce::Component*, int delayMs) : juce::TooltipWindow (nullptr, delayMs) {} };
+        struct SoftTip : sk::help::StyledTipWindow { using sk::help::StyledTipWindow::StyledTipWindow; };   // always on (no "?" gate), the kit's tip card
         SoftTip tips;
         Stage* stage = nullptr;
         DragSet* dragSet = nullptr;

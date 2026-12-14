@@ -362,6 +362,7 @@ namespace sk::cantrip
         Bar (SkProcessorBase& p, int param, juce::String label) : proc (p), index (param), name (std::move (label))
         {
             setTooltip (proc.paramHelp (index));
+            sk::help::setTipTitle (*this, juce::String (proc.info (index).name));   // the tip card's heading
             if (name.isEmpty()) name = proc.info (index).name;
         }
 
@@ -656,7 +657,6 @@ namespace sk::cantrip
         Editor (SkProcessorBase& p, Spec s) : proc (p), spec (std::move (s)), presets (p), tips (this, 600)
         {
             setLookAndFeel (&lnf);
-            tips.setLookAndFeel (&lnf);
             addAndMakeVisible (presets);
             addAndMakeVisible (gearButton);
             addAndMakeVisible (helpButton);
@@ -690,7 +690,6 @@ namespace sk::cantrip
         ~Editor() override
         {
             stopTimer();
-            tips.setLookAndFeel (nullptr);
             setLookAndFeel (nullptr);
         }
 
@@ -1019,7 +1018,7 @@ namespace sk::cantrip
         IconButton gearButton { "Settings", '*' }, helpButton { "Help", '?' };
         juce::TextButton licenseButton { "ENTER KEY" };   // shown only while the plugin is unlicensed
         // 1.x: the tip is a window of its own (no parent): as a child of the scaled editor it was painted under or over its neighbours and left blocks (Reaver, Vessel, Slumber)
-        struct SoftTip : juce::TooltipWindow { SoftTip (juce::Component*, int delayMs) : juce::TooltipWindow (nullptr, delayMs) {} };
+        struct SoftTip : sk::help::StyledTipWindow { using sk::help::StyledTipWindow::StyledTipWindow; };   // always on (no "?" gate), the kit's tip card
         SoftTip tips;
         Scene* scene = nullptr;
         std::vector<std::unique_ptr<Bar>> bars;
