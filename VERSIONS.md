@@ -343,6 +343,12 @@ New presets only, appended at the end (`presetGroups` extended for Prism and Vau
 - Revenant: 3 presets using Phrase Source, Sensitivity, Pause, Voice level and the Tension build / blow levels.
 - Siegecraft: 3 presets using Journey, Pitch Spread and Variation.
 
+### Old presets enriched: Wayfarer 1.11.0, Masquerade 2.2.0, Lich 3.6.0 (2026-12-14): the existing presets now use more settings
+The existing presets were edited (same names and positions; only settings added, nothing they already set was changed). First guesses, unheard.
+- Wayfarer: all 14 old presets now set Body, Shoe, Texture, Width and, where they fit, Wetness and Distance.
+- Masquerade: all 14 character presets and the 10 crowd presets now set Mood sliders and Intensity, Sibilance, Plosives, Pitch Steadiness, Glide and Pitch Tracking where they fit.
+- Lich: the old creature presets now set Mouth, De-Ess, Leveler, Gate, Glue, Rot Over Time and Beast (no Punch, Squash, Slam or Crunch: they made presets much louder). The preset test passes.
+
 ### Richer presets, batch 6: Nimbus 1.20.0, Cataclysm 2.3.0, Reaver 2.1.0, Farcall 3.1.0, Thud 1.10.0 (2026-12-14): new presets for settings no preset used
 New presets only, appended at the end (`presetGroups` extended for Nimbus and Thud); no existing preset, default or sound changed. First guesses, unheard.
 - Nimbus: 3 presets using Clouds Texture, Delay Glide and Freeze.
