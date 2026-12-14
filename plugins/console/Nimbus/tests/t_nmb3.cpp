@@ -66,18 +66,13 @@ int main()
             bool f1, f2; auto oa = run (a, (int) (3 * SR), noise, 1000, 0.3, 2, &f1), ob = run (b, (int) (3 * SR), noise, 1000, 0.3, 2, &f2);
             std::printf ("TEX mode %d texture 10: off %.1f dB, on %.1f dB\n", m, meanDb (oa, (size_t) SR), meanDb (ob, (size_t) SR));
             check (f1 && f2 && meanDb (ob, (size_t) SR) < meanDb (oa, (size_t) SR) - 6.0, m == 1 ? "Stretch: Texture 10 closes the low-pass (at least 6 dB down on noise)" : "Looping Delay: Texture 10 closes the low-pass (at least 6 dB down on noise)");
+            // Texture 100 opens a high-pass at 12 kHz: a 1 kHz tone goes at least 20 dB down (with the key off it does not)
             Rig c, d; for (auto* r : { &c, &d }) { r->set (pMode, (float) m); r->set (pMix, 100); r->set (pReverb, 0); r->set (pTexture, 100); }
             c.set (pCloudsTex, 1);
-            auto oc = run (c, (int) (3 * SR), noise, 1000, 0.3, 2, &f1), od = run (d, (int) (3 * SR), noise, 1000, 0.3, 2, &f2);
-            check (f1 && meanDb (oc, (size_t) SR) < meanDb (od, (size_t) SR) - 1.5, "Texture 100 opens a high-pass: less noise than with it off, and finite");
+            auto oc = run (c, (int) (3 * SR), tone, 1000, 0.3, 2, &f1), od = run (d, (int) (3 * SR), tone, 1000, 0.3, 2, &f2);
+            std::printf ("TEX100 mode %d: 1 kHz tone on %.1f dB, off %.1f dB\n", m, meanDb (oc, (size_t) SR), meanDb (od, (size_t) SR));
+            check (f1 && f2 && meanDb (oc, (size_t) SR) < meanDb (od, (size_t) SR) - 20.0, "Texture 100 opens a high-pass: a 1 kHz tone goes 20 dB down");
         }
-        // the diffuser smears an impulse in Granular at Texture 100
-        Rig a, b; for (auto* r : { &a, &b }) { r->set (pMix, 100); r->set (pReverb, 0); r->set (pTexture, 100); r->set (pDensity, 0); r->set (pSize, 5); r->set (pPosition, 5); r->set (pScatter, 0); }
-        b.set (pCloudsTex, 1);
-        auto fire = [] (Rig& r) { return [&r] (int i) { if (i == 24000) r.d.command (Dsp::cmdFire); }; };
-        auto oa = run (a, (int) (1.5 * SR), tone, 1000, 0.0, 2, nullptr, 0, fire (a));
-        auto ob = run (b, (int) (1.5 * SR), impulse, 1000, 0.3, 2, nullptr, 0, fire (b));
-        (void) oa; (void) ob;
         // all modes, 8 slots, toggle on: finite
         bool allFin = true;
         for (int m = 0; m < 4; ++m) { Rig r; r.set (pMode, (float) m); r.set (pCloudsTex, 1); r.set (pTexture, 80); r.set (pDensity, 70); r.set (pFeedback, 60); bool f; run (r, (int) (2 * SR), noise, 1000, 0.3, 8, &f); allFin = allFin && f; }
