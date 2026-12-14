@@ -87,9 +87,6 @@ namespace pcon
         auto* con = c.findParentComponentOfClass<PrismConsole>();
         return con != nullptr && con->show3D();
     }
-    static juce::File file3D() { return sk::skinpref::file().getSiblingFile ("prism-3d.txt"); }
-    bool load3D() { const auto f = file3D(); return f.existsAsFile() && f.loadFileAsString().trim() == "3d=1"; }
-    void save3D (bool on) { const auto f = file3D(); f.getParentDirectory().createDirectory(); f.replaceWithText (on ? "3d=1" : "3d=0"); }
 
     void Key::paint (juce::Graphics& g)
     {
@@ -737,7 +734,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     mixStrip = std::make_unique<pcon::Strip> (typed, pMix, "MIX");       mixStrip->setBounds (32, 552, 400, 32); addAndMakeVisible (*mixStrip);
     outStrip = std::make_unique<pcon::Strip> (typed, pOutput, "OUTPUT"); outStrip->setBounds (468, 552, 400, 32); addAndMakeVisible (*outStrip);
     markPlated();
-    set3D (pcon::load3D());                                                // the 3D look (a test): the user's choice, off until they turn it on
+    set3D (pcon::threeD);                                                  // the 3D look: the console's look since 2.28 (no menu item)
 }
 
 // for the screenshot tool (SK_LAYOUT): the page on show as JSON (panels, captions, keys, dials, screens, strips), for the 3D plates' model
@@ -942,20 +939,16 @@ void PrismConsole::flip (const char* id)
     }
 }
 
-static constexpr int kItem3D = 91001;   // the preset menu's 3D item (presets are 1..n, PLACE is 90001-90002)
-
 void PrismConsole::presetMenu()
 {
     juce::PopupMenu m;
     const int cur = typed.getPresetIndex();
     sk::fillPresetMenu (m, typed, cur);
     sk::clip::addItems (m, typed, typed.getName());                                   // PLACE: copy / paste between consoles (SkPlaceClip.h)
-    m.addSeparator(); m.addItem (kItem3D, "3D look (test)", true, pcon::threeD);   // 2.25: off by default, kept for the user; every page since 2.27
     m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
                      [this] (int r)
                      {
-                         if (r == kItem3D) { pcon::save3D (! pcon::threeD); set3D (! pcon::threeD); return; }
                          if (sk::clip::handle (r, typed, typed.getName())) return; if (r > 0) typed.applyPreset (r - 1);
                      });
 }

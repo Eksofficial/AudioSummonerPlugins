@@ -88,12 +88,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.2.1 |
 | | | Reach | 1.2.3 |
 | | | Delve | 1.1.3 |
-| | | Prism | 2.27.1 |
+| | | Prism | 2.28.0 |
 | | | Vane | 1.21.1 |
-| | | Chantry | 1.26.0 |
+| | | Chantry | 1.27.0 |
 | | | Reckoner | 1.22.2 |
 | | | Nimbus | 1.18.0 |
-| | | Anvil | 1.15.0 |
+| | | Anvil | 1.16.0 |
 | | | Warden | 1.6.0 |
 | | | Fray | 1.11.0 |
 | | | Vault | 1.11.0 |
@@ -116,6 +116,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Prism 2.28.0, Anvil 1.16.0, Chantry 1.27.0 (2026-12-14): the 3D look is the only look
+- **The 3D look is on for good**: the preset menu's "3D look (test)" item is gone and the Blender-rendered plates are always shown, in both skins, on every page that has them. The flat drawing stays only where a page has no plates yet, in the HW look, and for the screenshot tool (`SK_3D=0`). The old `<plugin>-3d.txt` choice is no longer read. The sound is unchanged.
+- **Kit** (`SkConsole.h`): `threeD` is on, the menu item and the saved choice are removed; a console that calls `enable3D()` shows its plates. Only Anvil and Chantry call it so far, so no other plugin changes.
+- Drawn on Linux with no settings file, in both skins; not built for a DAW.
 
 ### Chantry 1.26.0 (2026-12-14): the 3D look (a test, off by default)
 - **Chantry gets Prism's 3D look** (the kit's, Anvil 1.15.0): "3D look (test)" in the preset menu puts all three pages (MAIN, EXTRAS, GAME) on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. Off by default; the choice is kept on this computer (`chantry-3d.txt`). The sound is unchanged. Assets about 4.8 MB.

@@ -72,7 +72,7 @@ namespace sk::con
     // SK_LAYOUT dump, make_plates.py turns the renders into the plugin's Assets/). The panels, bezels, knob caps, key caps and fader
     // slots are pictures; the live parts (arcs, pointers, values, labels, lit keys, the screens and their CRT) are drawn on top.
     // Nothing changes for a window that does not call enable3D(), nor in the HW look.
-    inline bool threeD = false;                                                        // the user's choice (kept in <tag>-3d.txt beside the skin choice)
+    inline bool threeD = true;                                                         // the console look: a window that calls enable3D() shows its plates (SK_3D=0 turns them off for tests)
     inline bool plated3D (const juce::Component& c);                                   // c's window shows its plates now (defined after Console)
     inline void drawLitPlate (juce::Graphics& g, const juce::Component& c, juce::Rectangle<float> clip, juce::Point<float> shift = {});   // the lit plate under clip (c's own coordinates)
 
@@ -1172,10 +1172,9 @@ namespace sk::con
             const int cur = proc.getPresetIndex();
             sk::fillPresetMenu (m, proc, cur);                                            // grouped when the plugin has presetGroups()
             sk::clip::addItems (m, proc, proc.getName());                                 // PLACE: copy / paste between consoles (SkPlaceClip.h)
-            if (has3D()) { m.addSeparator(); m.addItem (kItem3D, "3D look (test)", true, threeD); }   // the 3D look (opt-in windows): off until the user turns it on
             m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
-                             [this] (int r) { if (r == kItem3D) { save3D (! threeD); set3D (! threeD); return; } if (sk::clip::handle (r, proc, proc.getName())) return; if (r > 0) proc.applyPreset (r - 1); });
+                             [this] (int r) { if (sk::clip::handle (r, proc, proc.getName())) return; if (r > 0) proc.applyPreset (r - 1); });
         }
 
         void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }
@@ -1233,18 +1232,17 @@ namespace sk::con
             grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) getHeight() - 28.0f, (float) getWidth() - 40.0f, 18.0f), hw ? col (0xff6b7580) : (dark ? sk::slate::dim : col (0xff8a8272)), juce::Justification::centred);
         }
 
-        // ---- THE 3D LOOK (opt-in; see threeD above). Call enable3D() last in the window's constructor, with the plugin's own
-        // juce_add_binary_data getter (e.g. AnvilAssets::getNamedResource) and a short tag for the file that keeps the choice.
+        // ---- THE 3D LOOK (opt-in per window; on wherever a window has it, no menu item). Call enable3D() last in the window's constructor,
+        // with the plugin's own juce_add_binary_data getter (e.g. AnvilAssets::getNamedResource) and the plugin's name as its tag.
         // Plates are plate_<light|dark>_<base|lit|sheen>[_p<page>].<jpg|png> (MAIN has no _p); a page without plates stays drawn.
         struct Plates { juce::Image base, lit, sheen; bool tried = false; };
         struct PlateStore { Plates light[8], dark[8]; };                                // shared by the plugin's open windows
-        static constexpr int kItem3D = 91001;                                         // the preset menu's item (presets are 1..n, PLACE is 90001-90002)
         void enable3D (std::function<const char* (const char*, int&)> getResource, const juce::String& tag)
         {
             plateRes = std::move (getResource); plateTag = tag;
             plateStore = std::make_unique<juce::SharedResourcePointer<PlateStore>>();
             markPlated();
-            set3D (load3D());
+            set3D (threeD);
         }
         bool has3D() const { return (bool) plateRes; }
         bool show3D() { return has3D() && threeD && ! hw && plateFits() && plates (page).base.isValid(); }
@@ -1278,9 +1276,6 @@ namespace sk::con
             plateCache = {}; sheenCache = {};
             repaint();
         }
-        juce::File file3D() const { return sk::skinpref::file().getSiblingFile (plateTag.toLowerCase() + "-3d.txt"); }
-        bool load3D() const { const auto f = file3D(); return f.existsAsFile() && f.loadFileAsString().trim() == "3d=1"; }
-        void save3D (bool on) const { const auto f = file3D(); f.getParentDirectory().createDirectory(); f.replaceWithText (on ? "3d=1" : "3d=0"); }
         // which parts are on the plates: every key, dial, screen and fader of the window itself (not in a popover), except a key that is
         // drawn as part of a screen or sits on a screen's glass, a dial drawn as a fader, and the licence key (it goes once the key is in)
         void markPlated()
