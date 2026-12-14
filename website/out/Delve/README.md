@@ -2,7 +2,7 @@
 
 *Eight places to explore, all made of synthesis*
 
-**11** presets · **0** controls · **1.1.2** current version · **Free** no key needed
+**14** presets · **0** controls · **1.4.0** current version · **Free** no key needed
 
 ## What it is
 

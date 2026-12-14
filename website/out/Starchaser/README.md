@@ -2,7 +2,7 @@
 
 *An ambience bed built from your own one-shots, scattered over a day: eight sounds, each with a habit (dawn, midday, dusk, night), a rate, a level, a random pitch, place and distance, flurries, and a night sky you can place stars on; the bed loops without a seam and is exported as files*
 
-**10** presets · **18** controls · **1.1.1** current version · **Free** no key needed
+**13** presets · **18** controls · **1.4.0** current version · **Free** no key needed
 
 ## What it is
 

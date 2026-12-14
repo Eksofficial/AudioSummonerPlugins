@@ -2,7 +2,7 @@
 
 *A voice reaches for a machine*
 
-**10** presets · **9** controls · **1.2.1** current version · **Free** no key needed
+**10** presets · **9** controls · **1.3.0** current version · **Free** no key needed
 
 ## What it is
 

@@ -2,7 +2,7 @@
 
 *Ring the bell across the field: put any sound far away, behind a wall, around a corner or under water, then send it past.*
 
-**3** cards: where, what's between, what hears it · **6** barriers · **37** presets · **Key** one-time, works offline
+**3** cards: where, what's between, what hears it · **6** barriers · **39** presets · **Key** one-time, works offline
 
 ## What it is
 

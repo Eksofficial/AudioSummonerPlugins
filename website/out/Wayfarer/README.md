@@ -2,7 +2,7 @@
 
 *Footsteps for games and film: pick the ground, the boots and the way of walking, and it walks.*
 
-**12** surfaces · **7** gaits · **14** presets · **Free** no key needed
+**12** surfaces · **7** gaits · **19** presets · **Free** no key needed
 
 ## What it is
 

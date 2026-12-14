@@ -2,7 +2,7 @@
 
 *One voice actor becomes a crowd: variant takes of a line, a character at a time, for background and minor characters.*
 
-**16** seeded takes from one line · **15** characters, Old man to Robot-ish · **27** presets · **Key** one-time, works offline
+**16** seeded takes from one line · **15** characters, Old man to Robot-ish · **33** presets · **Key** one-time, works offline
 
 ## What it is
 

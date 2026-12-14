@@ -2,7 +2,7 @@
 
 *A surround filter*
 
-**48** presets · **29** controls · **1.18.0** current version · **Key** one-time, works offline
+**48** presets · **29** controls · **1.23.0** current version · **Key** one-time, works offline
 
 ## What it is
 

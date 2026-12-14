@@ -2,7 +2,7 @@
 
 *A sound falls into a black hole*
 
-**10** presets · **13** controls · **1.1.1** current version · **Free** no key needed
+**10** presets · **13** controls · **1.3.0** current version · **Free** no key needed
 
 ## What it is
 
