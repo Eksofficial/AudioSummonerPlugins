@@ -284,6 +284,13 @@ namespace rkn
             { "Game: Dialogue Bark",     { { pHP, 90 }, { pG (1), -2.5f }, { pF (1), 250 }, { pG (3), 3.0f }, { pF (3), 3000 }, { pCompThresh, -24 }, { pRatio, 4 }, { pAttack, 5 }, { pRelease, 90 } } },
             { "Game: Loud Gets Brighter Hit", { { pGale, 100 }, { pG (4), 0.0f }, { pF (4), 4000 }, { pGaleG0 + 4, 4.0f }, { pG (0), 0.0f }, { pGaleG0 + 0, 2.0f }, { pCalmAt, -40 }, { pGaleAt, -12 }, { pGust, 0.3f } } },
             { "Game: Multiband Impact",  { { pMbMode, 1 }, { pMbB (0, 0), -18 }, { pMbB (0, 1), 4 }, { pMbB (0, 2), 20 }, { pMbB (1, 0), -20 }, { pMbB (1, 1), 3 }, { pMbB (2, 0), -22 }, { pMbB (2, 1), 3 }, { pMbB (2, 2), 2 } } },
+            // 1.23: presets that use the Fix layer (helpers), dynamic nodes, the notch and cut node types, ALL NODES and the surround pairs' Link / Mode
+            { "Fix: Boxy Voice",         { { pFixOn, 1 }, { pFixFollow, 85 }, { pFixMode, 0 }, { pHelper0 + 0, 280 }, { pHelper0 + 1, 3 }, { pHelper0 + 2, -5 }, { pHelper0 + 3, 520 }, { pHelper0 + 4, 4 }, { pHelper0 + 5, -4 },
+                                           { pHelper0 + 6, 3200 }, { pHelper0 + 7, 5 }, { pHelper0 + 8, -4 }, { pLearnMode, 0 }, { pLearnAmt, 70 }, { pCompThresh, -20 }, { pRatio, 2.5f } } },
+            { "Dynamic Tracking Notch",  { { pTypeBase + 1, tNotch }, { pF (1), 1800 }, { pG (1), -9 }, { pQ (1), 6 }, { pTrk0 + 1, 1 }, { pTrkRange, 60 }, { pTrkSpeed, 65 }, { pLearnFollow, 1 }, { pTypeBase + 0, tLowCut }, { pF (0), 80 } } },
+            { "Mid-Side Master Tilt",    { { pAllG, 1.5f }, { pAllD, 20 }, { pAllDT, 3 }, { pTypeBase + 2, tLowShelf }, { pF (2), 120 }, { pG (2), 1.5f }, { pTypeBase + 4, tHighShelf }, { pF (4), 9000 }, { pG (4), 2 },
+                                           { pChMode0 + 0, 2 }, { pChMode0 + 3, 3 }, { pChLink0 + 0, 0 }, { pCeiling, -1 } } },
+            { "Surround Pairs, Rears Softer", { { pChLink0 + 3, 0 }, { pChMode0 + 3, 1 }, { pChTrim0 + 3, -3 }, { pChLink0 + 4, 1 }, { pChMode0 + 4, 1 }, { pChTrim0 + 4, -4 }, { pChTrim0 + 2, -6 }, { pF (3), 5000 }, { pG (3), -2 }, { pCompThresh, -22 }, { pRatio, 2 } } },
         });
         return p;
     }
@@ -378,5 +385,5 @@ namespace rkn
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-MMMPPMMPPMMPGPMMGGGGGPPPMPMMPPPPPPPMMGMPPM" "GGGGGGGGGGGG"; }
+    inline const char* presetGroups() { return "-MMMPPMMPPMMPGPMMGGGGGPPPMPMMPPPPPPPMMGMPPM" "GGGGGGGGGGGG" "MPPM"; }
 }
