@@ -750,7 +750,9 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     bypassButton.setClickingTogglesState (true);
     bypassAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("bypass"), bypassButton, nullptr);
 
-    const char* tabNames[6] = { "ARMY", "VOICES", "SPACE", "OUTPUT", "TONE", "MIX" };
+    // Tabs follow the signal flow; the page numbers below keep their build order
+    // (0 ARMY, 1 VOICES, 2 SPACE, 3 OUTPUT, 4 TONE, 5 MIX): tab i shows page kTabPage[i].
+    const char* tabNames[6] = { "ARMY", "VOICES", "MIX", "SPACE", "TONE", "OUTPUT" };
     for (int i = 0; i < 6; ++i)
     {
         tabs[(size_t) i] = std::make_unique<WtTextButton> (tabNames[i], true);
@@ -952,11 +954,12 @@ WarbandAudioProcessorEditor::~WarbandAudioProcessorEditor()
 
 void WarbandAudioProcessorEditor::showTab (int index)
 {
-    currentTab = index;
+    static constexpr int kTabPage[6] = { 0, 1, 5, 2, 4, 3 };
+    currentTab = kTabPage[index];   // the page number (4 = TONE)
     for (int i = 0; i < 6; ++i)
     {
         tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
-        pages[(size_t) i].setVisible (i == index);
+        pages[(size_t) kTabPage[i]].setVisible (i == index);
     }
 }
 

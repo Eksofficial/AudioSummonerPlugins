@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
-| Warband | 1.17.0 | Loot | 2.7.0 |
+| Warband | 1.17.1 | Loot | 2.7.0 |
 | Beastiary | 1.28.0 | Lich | 3.4.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -1330,6 +1330,9 @@ The three were plain JUCE buttons (system font, flat navy). They are now `MzText
 ### Matterize 1.9.0 and Vessel 1.25.12: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the Matterize processor change is NOT compiled (no JUCE here); not heard)
 - **Matterize 1.9.0:** a NaN / Inf in the input is zeroed, and if the core ever goes non-finite it restarts clean (was: silent until reload). The limiter is the kit's bass-safe one (8 ms look-ahead, 220 ms release, true-peak estimate; was 1.5 ms, sample peak), so the boom and sub are not modulated by the gain: **the sound of all 20 presets changes a little and the reported latency grows by about 6.5 ms**. Clip, Crunch (its mix, hold and steps), Ceiling, the crossovers and each band's make-up gain now glide (15 ms; the crossovers move over a few ms) instead of stepping at the block edge; steady settings sound the same. Not done: High Tame still switches with stale state; CPU (transcendentals at 4x) untouched.
 - **Vessel 1.25.12:** no sound change at 48 kHz. The header no longer says "zero latency" (it reports the limiter's 8 ms). The dynamics fade (`dynMix`) and the window's level-meter fall are set in time, not samples, so they match at 44.1, 96 and 192 kHz. `t_robust` and `t_click` pass.
+
+### Warband 1.17.1: tabs in signal order (2026-12-14; order only; compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW)
+- The tabs now read ARMY, VOICES, MIX, SPACE, TONE, OUTPUT: who stands there, how they sound, balance the layers, where they stand, tone, final level. Nothing else changed.
 
 ### Warband 1.17.0: the MIX tab as cards (2026-12-14; look only; compiled with JUCE 8.0.6 and drawn on Linux, 0 layout notes; not built for a DAW)
 - Each layer (Army, Deep, Giants, Octave Up) is a framed card with a live picture of its tone curve (Level, Low, High), S and M in the corner, and its Level, Low and High sliders. The soloed layer's card is framed bright; the others dim and say NOT SOLOED (or MUTED). Duck has a card with a picture of the army dipping under your sound and recovering over the Release. Same parameters as before.
