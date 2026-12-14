@@ -790,24 +790,32 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     groupsRow = row (0, wb::pChantGroups, "Chant Groups", 364);
 
     // VOICES (a page is 396 px tall)
+    auto toggle = [this] (int page, const char* id, const juce::String& label, int y)
+    {
+        auto t = std::make_unique<WtToggleRow> (proc.apvts, id, label);
+        t->setBounds (0, y, panelRect.getWidth(), 22);
+        pages[(size_t) page].addAndMakeVisible (*t);
+        extraToggles.push_back (std::move (t));
+    };
     pages[1].addHeading ("PERSONALITY", 0);
-    row (1, wb::pPitch, "Pitch Spread", 22);
-    row (1, wb::pTone, "Tone Variation", 46);
-    row (1, wb::pWobble, "Wobble", 70);
-    row (1, wb::pVoiceSize, "Voice Size", 94);
-    row (1, wb::pGrit, "Grit", 118);
-    pages[1].addHeading ("LAYERS", 146);
-    row (1, wb::pDeep, "Deep Voices", 168);
-    row (1, wb::pGiants, "Giants", 192);
-    row (1, wb::pOctUp, "Octave Up", 216);
-    pages[1].addHeading ("SWARM", 244);
+    row (1, wb::pPitch, "Pitch Spread", 20);
+    row (1, wb::pTone, "Tone Variation", 42);
+    row (1, wb::pWobble, "Wobble", 64);
+    row (1, wb::pVoiceSize, "Voice Size", 86);
+    row (1, wb::pGrit, "Grit", 108);
+    toggle (1, "clean", "Clean Voices (clear hits)", 130);
+    pages[1].addHeading ("LAYERS", 156);
+    row (1, wb::pDeep, "Deep Voices", 176);
+    row (1, wb::pGiants, "Giants", 198);
+    row (1, wb::pOctUp, "Octave Up", 220);
+    pages[1].addHeading ("SWARM", 246);
     row (1, wb::pSwarm, "Swarm", 266);
-    row (1, wb::pSwarmDepth, "Swarm Depth", 290);
-    pages[1].addHeading ("BABBLE (DIFFERENT WORDS)", 318);
+    row (1, wb::pSwarmDepth, "Swarm Depth", 288);
+    pages[1].addHeading ("BABBLE (DIFFERENT WORDS)", 314);
     babbleToggle = std::make_unique<WtToggleRow> (proc.apvts, "babble", "Babble");
-    babbleToggle->setBounds (0, 340, panelRect.getWidth(), 22);
+    babbleToggle->setBounds (0, 334, panelRect.getWidth(), 22);
     pages[1].addAndMakeVisible (*babbleToggle);
-    row (1, wb::pBabbleAmt, "Babble Amount", 364);
+    row (1, wb::pBabbleAmt, "Babble Amount", 356);
 
     // SPACE
     pages[2].addHeading ("PLACE", 0);
@@ -822,18 +830,19 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     };
     pages[2].addAndMakeVisible (spaceButton);
     pages[2].addHeading ("OUTDOOR SPACE", 56);
-    row (2, wb::pReverb, "Reverb", 80);
-    row (2, wb::pDecay, "Decay", 106);
-    row (2, wb::pForest, "Forest Density", 132);
-    row (2, wb::pAir, "Air Damping", 158);
-    pages[2].addHeading ("HILLSIDE ECHO", 190);
-    row (2, wb::pEcho, "Echo", 214);
-    row (2, wb::pEchoTime, "Echo Time", 240);
-    row (2, wb::pEchoFb, "Echo Feedback", 266);
-    pages[2].addHeading ("CROWD BED", 298);
-    row (2, wb::pMurmur, "Murmur", 322);
-    row (2, wb::pMurmurLen, "Murmur Spread", 348);
-    row (2, wb::pSmear, "Smear", 374);
+    row (2, wb::pReverb, "Reverb", 78);
+    row (2, wb::pDecay, "Decay", 102);
+    row (2, wb::pForest, "Forest Density", 126);
+    row (2, wb::pAir, "Air Damping", 150);
+    pages[2].addHeading ("HILLSIDE ECHO", 176);
+    row (2, wb::pEcho, "Echo", 198);
+    row (2, wb::pEchoTime, "Echo Time", 222);
+    row (2, wb::pEchoFb, "Echo Feedback", 246);
+    toggle (2, "cleanEcho", "Clean Echo (clear bounces)", 270);
+    pages[2].addHeading ("CROWD BED", 296);
+    row (2, wb::pMurmur, "Murmur", 318);
+    row (2, wb::pMurmurLen, "Murmur Spread", 342);
+    row (2, wb::pSmear, "Smear", 366);
 
     // OUTPUT
     pages[3].addHeading ("CROWD SQUASH", 0);
@@ -841,10 +850,11 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     row (3, wb::pMakeup, "Squash Makeup", 48);
     pages[3].addHeading ("OUTPUT", 82);
     row (3, wb::pLevel, "Army Level", 104);
-    row (3, wb::pDry, "Dry", 130);
+    row (3, wb::pDry, "Dry (your sound)", 130);
     row (3, wb::pCeiling, "Ceiling", 156);
     pages[3].addHeading ("PERSONALITIES", 190);
     rerollButton.setBounds (0, 214, panelRect.getWidth(), 30);
+    rerollButton.setTooltip ("Draws a new set of voice personalities (pitch, position, timing, tone) from a new random seed.");
     rerollButton.onClick = [this] { proc.reroll(); };
     pages[3].addAndMakeVisible (rerollButton);
 

@@ -122,7 +122,7 @@ namespace wb
 {
     enum ExtraParamIndex { pHeadphones = kNumParams, pLfe, pLock, pWrap,
                            pPreLow, pPreMid, pPreHigh, pPostLow, pPostMid, pPostHigh, pTame, pScatter,
-                           pBabble, pBabbleAmt, pDuck, pDuckRel,
+                           pBabble, pBabbleAmt, pDuck, pDuckRel, pClean, pCleanEcho,
                            pLayerBase,                       // 4 layers x 5: Level, Low, High, Solo, Mute (see layerParam)
                            kNumAllParams = pLayerBase + 20 };
 
@@ -150,6 +150,8 @@ namespace wb
         { "babbleAmt", "Babble Amount", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%", 0 },
         { "duck", "Duck", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%", 0 },
         { "duckRel", "Duck Release", 50.0f, 1000.0f, 1.0f, 250.0f, 0, "ms", 0 },
+        { "clean", "Clean Voices", 0.0f, 1.0f, 1.0f, 1.0f, 0, "", 1 },
+        { "cleanEcho", "Clean Echo", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
         { "lyarmyLevel", "Army Layer Level", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
         { "lyarmyLow", "Army Layer Low", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
         { "lyarmyHigh", "Army Layer High", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
@@ -209,7 +211,7 @@ namespace wb
             case pEcho: return "Echo back from the hillsides.";
             case pEchoTime: return "Time before the hillside echo comes back.";
             case pLevel: return "Level of the army.";
-            case pDry: return "Your original sound mixed in.";
+            case pDry: return "Your own sound, untouched, mixed in beside the army (dry = not processed). Army Level is the level of everything Warband makes.";
             case pCeiling: return "Maximum output level (look-ahead limiter).";
             case pMass: return "Makes the army feel bigger than its voice count: thicker, more swarm and murmur.";
             case pVoiceSize: return "Tilts every voice darker and bigger, or lighter and smaller.";
@@ -230,8 +232,8 @@ namespace wb
             case pMurmur: return "A low, continuous babble of the crowd underneath.";
             case pMurmurLen: return "How long and spread out the murmur is.";
             case pMakeup: return "Level after Crowd Squash.";
-            case pBands: return "Splits the army into separate bands standing apart.";
-            case pBandSpread: return "How far apart the bands stand.";
+            case pBands: return "Splits the army into separate groups (bands) that stand apart from each other. 1: one body. With 2 or more, Band Spread sets how far apart they stand, left to right, in distance and in time.";
+            case pBandSpread: return "How far apart the bands stand (needs 2 or more Bands).";
             case pHeadphones: return "Render for headphones: the army placed around your head (binaural). Stereo outputs only.";
             case pLfe: return "How much of the low end goes to the LFE (sub) channel in 5.1 and 7.1.";
             case pLock: return "Lock the randomness: every playback from the same point renders exactly the same.";
@@ -247,6 +249,8 @@ namespace wb
             case pBabbleAmt: return "How far the voices jump to a different part of your sound, and how often it feels like different words.";
             case pScatter: return "Gives each voice its own few milliseconds of delay, so voices singing together don't phase or comb.";
             case pDuck: return "Lowers the whole army (voices, reverb and echo) while your dry sound is playing, so your voice stays in front. 0: off.";
+            case pClean: return "On: a voice only blends between its two readings of your sound for a few milliseconds when it has to hop back, instead of all the time. Clean hits and transients, no hollow, grainy comb. Off: the older, smeared blend.";
+            case pCleanEcho: return "On: the hillside echo repeats as a clear copy of the sound (no blur, no wobble, only a light roll-off). Off: each bounce gets darker and blurrier.";
             case pDuckRel: return "How fast the army comes back up after your sound stops.";
             default:
                 if (p >= pLayerBase && p < kNumAllParams)

@@ -187,6 +187,7 @@ private:
     std::unique_ptr<WtToggleRow> headphonesToggle, lockToggle;
     std::unique_ptr<WtRow> footDry, footArmy;   // Dry and Army Level in the footer, always at hand
     std::vector<std::unique_ptr<WtMiniToggle>> miniToggles;
+    std::vector<std::unique_ptr<WtToggleRow>> extraToggles;   // Clean Voices, Clean Echo
     std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;
     int currentTab = 0;
 

@@ -205,6 +205,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             for (int k = 0; k < 5; ++k)
                 lay[l * 5 + k] = raw[(size_t) wb::layerParam (l, k)]->load();
         dsp.setLayers (lay);
+        dsp.setClean (raw[(size_t) wb::pClean]->load() > 0.5f, raw[(size_t) wb::pCleanEcho]->load() > 0.5f);
         dsp.setDuck (raw[(size_t) wb::pDuck]->load() / 100.0, raw[(size_t) wb::pDuckRel]->load());
     }
 

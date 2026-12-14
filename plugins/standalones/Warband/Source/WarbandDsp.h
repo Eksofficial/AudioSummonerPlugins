@@ -327,6 +327,13 @@ namespace wb
         }
 
         // Duck: the army (everything but your dry sound) goes down while your input is playing. amount 0..1, release in ms.
+        // Clean Voices: a short crossfade between a voice's two readings only when it hops back (see voiceTaps). Clean Echo: a clear echo.
+        void setClean (bool voices, bool echo)
+        {
+            cleanVoices = voices;
+            if (echo != cleanEcho) { cleanEcho = echo; dirty = true; }
+        }
+
         void setDuck (double amount, double releaseMs)
         {
             duckAmt = amount;
@@ -437,6 +444,7 @@ namespace wb
             limRelC  = std::exp (-1.0 / (0.080 * sr));
             const double farDark = 0.5 + 0.5 * std::exp (-distM / 120.0);   // a far army's echo and tail are darker too
             echoLpC  = std::exp (-2.0 * pi * std::max (900.0, (3600.0 - 1900.0 * airK - 800.0 * forestK) * farDark) / sr);
+            if (cleanEcho) echoLpC = std::exp (-2.0 * pi * 9000.0 / sr);   // Clean Echo: only a light roll-off
             echoDiffG = 0.5 + 0.25 * forestK;
             revLpC   = std::exp (-2.0 * pi * (10000.0 - 7000.0 * airK) / sr);
             rhpC     = std::exp (-2.0 * pi * 90.0 / sr);
@@ -666,14 +674,14 @@ namespace wb
             // ===== Echo: ping-pong, darker and blurrier each bounce =====
             ephase += 0.31 / sr;
             if (ephase >= 1.0) ephase -= 1.0;
-            const double em = sin01 (ephase) * emDepth;
+            const double em = cleanEcho ? 0.0 : sin01 (ephase) * emDepth;
             const double yEL = readRing (echoL, EB, ewp, sEchoT + em);
             const double yER = readRing (echoR, EB, ewp, sEchoT - em);
             echoLpL = echoLpC * echoLpL + (1.0 - echoLpC) * yEL;
             echoLpR = echoLpC * echoLpR + (1.0 - echoLpC) * yER;
 
-            echoL[(size_t) ewp] = allpass (ea[0], eaPos[0], eaLen[0], 0.5 * (busL + busR) + echoLpR * efbS, echoDiffG);
-            echoR[(size_t) ewp] = allpass (ea[1], eaPos[1], eaLen[1], echoLpL * efbS, echoDiffG);
+            echoL[(size_t) ewp] = cleanEcho ? 0.5 * (busL + busR) + echoLpR * efbS : allpass (ea[0], eaPos[0], eaLen[0], 0.5 * (busL + busR) + echoLpR * efbS, echoDiffG);
+            echoR[(size_t) ewp] = cleanEcho ? echoLpL * efbS : allpass (ea[1], eaPos[1], eaLen[1], echoLpL * efbS, echoDiffG);
             if (++ewp >= EB) ewp = 0;
             const double echoOutL = (echoLpL + 0.35 * echoLpR) * sEcho;
             const double echoOutR = (echoLpR + 0.35 * echoLpL) * sEcho;
@@ -912,13 +920,13 @@ namespace wb
             // ===== Echo: from the hillsides either side of the line =====
             ephase += 0.31 / sr;
             if (ephase >= 1.0) ephase -= 1.0;
-            const double em = sin01 (ephase) * emDepth;
+            const double em = cleanEcho ? 0.0 : sin01 (ephase) * emDepth;
             const double yEL = readRing (echoL, EB, ewp, sEchoT + em);
             const double yER = readRing (echoR, EB, ewp, sEchoT - em);
             echoLpL = echoLpC * echoLpL + (1.0 - echoLpC) * yEL;
             echoLpR = echoLpC * echoLpR + (1.0 - echoLpC) * yER;
-            echoL[(size_t) ewp] = allpass (ea[0], eaPos[0], eaLen[0], busMono + echoLpR * efbS, echoDiffG);
-            echoR[(size_t) ewp] = allpass (ea[1], eaPos[1], eaLen[1], echoLpL * efbS, echoDiffG);
+            echoL[(size_t) ewp] = cleanEcho ? busMono + echoLpR * efbS : allpass (ea[0], eaPos[0], eaLen[0], busMono + echoLpR * efbS, echoDiffG);
+            echoR[(size_t) ewp] = cleanEcho ? echoLpL * efbS : allpass (ea[1], eaPos[1], eaLen[1], echoLpL * efbS, echoDiffG);
             if (++ewp >= EB) ewp = 0;
             bus.add ((echoLpL + 0.35 * echoLpR) * sEcho, echoPanL);
             bus.add ((echoLpR + 0.35 * echoLpL) * sEcho, echoPanR);
@@ -974,7 +982,7 @@ namespace wb
             double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, drv = 1, drvC = 1, lfoInc = 0, amInc = 0, win = 2000;
             double delay = 0, lvlC = 0, panLC = 1, panRC = 1, lpC = 0, outL = 0, outR = 0, phiInc = 0;
             double gain = 0, phi = 0, lfoPh = 0, amPh = 0, hpS = 0, z1 = 0, z2 = 0, lp1 = 0, lp2 = 0, duck = 0;
-            double panEff = 0, totD = 0, still = 0, stillT = 0, tnA = 0, tnB = 0;
+            double panEff = 0, totD = 0, still = 0, stillT = 0, tnA = 0, tnB = 0, xfE = 0.5;
             int kind = 0;
             double outG = 0, lp3 = 0, adx = 0, adF = 0;
             bool adOk = false, babJump = false;
@@ -1151,6 +1159,17 @@ namespace wb
             return 1.0 - duckAmt * (1.0 - 0.126) * t * t * (3.0 - 2.0 * t);   // down to -18 dB
         }
 
+        // Weight of the reading at phase p (the other reading, half a turn on, has the rest): 1 for most of the turn, with a raised-cosine
+        // crossfade of width e at each end. e = 0.5 is the old Hann blend.
+        static inline double trapGain (double p, double e)
+        {
+            if (e >= 0.5) return hann01 (p);
+            if (p < e) return 0.5 - 0.5 * std::cos (pi * p / e);
+            if (p <= 0.5) return 1.0;
+            if (p < 0.5 + e) return 0.5 + 0.5 * std::cos (pi * (p - 0.5) / e);
+            return 0.0;
+        }
+
         // The voice's read of the input: a pair or triple of crossfading taps (the pitch shift), or, when the voice is not
         // shifted at all (Pitch Spread and Wobble both 0), one plain read at the taps' average delay. Standing still the taps
         // would only make a comb filter and a hollow, delayed sound; a plain read keeps the voice's timing and stays clean.
@@ -1160,6 +1179,18 @@ namespace wb
             const double plain = (v.still > 0.0) ? readInC (v.delay + 0.5 * vw) : 0.0;
             if (v.still >= 1.0) return plain;
 
+            if (cleanVoices)
+            {
+                // One reading carries the voice; the other takes over only for a few ms when the first has to hop back by a
+                // grain (the pitch shift). Two readings blended all the time make a comb filter that barely moves for a small shift.
+                const double g = trapGain (phi, v.xfE);
+                double q = phi + 0.5;
+                if (q >= 1.0) q -= 1.0;
+                const double a = g > 0.0 ? rdIn (cubic, v.delay + phi * vw) : 0.0;
+                const double b = g < 1.0 ? rdIn (cubic, v.delay + q * vw) : 0.0;
+                const double mc = a * g + b * (1.0 - g);
+                return v.still > 0.0 ? mc + (plain - mc) * v.still : mc;
+            }
             const double s1 = rdIn (cubic, v.delay + phi * vw);
             double ph2 = phi + (three ? 0.33333333 : 0.5);
             if (ph2 >= 1.0) ph2 -= 1.0;
@@ -1396,6 +1427,12 @@ namespace wb
                 v.kind = isG ? 2 : (isU ? 3 : (isDeep ? 1 : 0));
                 v.win = sr * (isG ? 0.075 : (isU ? 0.034 : (isDeep ? 0.06 : 0.05))) * (0.85 + 0.3 * v.rHp);
                 v.pitch = semis + v.rPitch * pitchSpread * (isU ? 1.4 : (isG ? 0.7 : 1.0));
+                {
+                    // the crossfade lasts about 12 ms at the fastest the voice's pitch can move (Pitch Spread and Wobble together)
+                    const double cmax = std::abs (v.pitch) + wobble * (v.kind >= 2 ? 0.6 : 1.0);
+                    const double rmax = std::max (std::abs (1.0 - std::pow (2.0, cmax / 1200.0)), std::abs (1.0 - std::pow (2.0, -cmax / 1200.0)));
+                    v.xfE = std::min (0.5, 0.012 * sr * rmax / v.win);
+                }
 
                 // Reaction time
                 double tMs;
@@ -1605,6 +1642,7 @@ namespace wb
         // layers and duck
         double layG[kNumLayers] = { 1, 1, 1, 1 }, layGT[kNumLayers] = { 1, 1, 1, 1 }, layLo[kNumLayers] = { 1, 1, 1, 1 }, layHi[kNumLayers] = { 1, 1, 1, 1 };
         bool layToneOn = false, layActive = false, laySnap = true;
+        bool cleanVoices = true, cleanEcho = false;
         double tnLoC = 0.97, tnHiC = 0.6;
         double duckAmt = 0.0, duckEnv = 0.0, duckRef = 0.0, duckAtkC = 0.99, duckRelC = 0.999, duckRefC = 0.99999;
 

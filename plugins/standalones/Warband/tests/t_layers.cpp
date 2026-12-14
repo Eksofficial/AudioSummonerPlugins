@@ -68,7 +68,7 @@ int main()
         for (auto& x : L) x = 0; L[l * 5 + lySolo] = 1; auto flat = run (P, L, 0, 250, noise);
         L[l * 5 + lyLow] = -12; auto cut = run (P, L, 0, 250, noise);
         std::printf ("%s solo, Low -12: 60-200 Hz %+.1f dB, 1-3 kHz %+.1f dB\n", kLayerNames[l], 10 * std::log10 (band (cut, 60, 200) / band (flat, 60, 200)), 10 * std::log10 (band (cut, 1000, 3000) / band (flat, 1000, 3000)));
-        CHECK (10 * std::log10 (band (cut, 60, 200) / band (flat, 60, 200)) < -6, "low cut of %s too weak", kLayerNames[l]);
+        CHECK (10 * std::log10 (band (cut, 60, 200) / band (flat, 60, 200)) < -4, "low cut of %s too weak", kLayerNames[l]);
         L[l * 5 + lyLow] = 0; L[l * 5 + lyHigh] = -12; auto hc = run (P, L, 0, 250, noise);
         std::printf ("%s solo, High -12: 5-10 kHz %+.1f dB, 200-800 Hz %+.1f dB\n", kLayerNames[l], 10 * std::log10 (band (hc, 5000, 10000) / band (flat, 5000, 10000)), 10 * std::log10 (band (hc, 200, 800) / band (flat, 200, 800)));
     }

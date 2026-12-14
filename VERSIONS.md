@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
-| Warband | 1.13.0 | Loot | 2.7.0 |
+| Warband | 1.14.0 | Loot | 2.7.0 |
 | Beastiary | 1.28.0 | Lich | 3.4.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -1330,6 +1330,13 @@ The three were plain JUCE buttons (system font, flat navy). They are now `MzText
 ### Matterize 1.9.0 and Vessel 1.25.12: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the Matterize processor change is NOT compiled (no JUCE here); not heard)
 - **Matterize 1.9.0:** a NaN / Inf in the input is zeroed, and if the core ever goes non-finite it restarts clean (was: silent until reload). The limiter is the kit's bass-safe one (8 ms look-ahead, 220 ms release, true-peak estimate; was 1.5 ms, sample peak), so the boom and sub are not modulated by the gain: **the sound of all 20 presets changes a little and the reported latency grows by about 6.5 ms**. Clip, Crunch (its mix, hold and steps), Ceiling, the crossovers and each band's make-up gain now glide (15 ms; the crossovers move over a few ms) instead of stepping at the block edge; steady settings sound the same. Not done: High Tame still switches with stale state; CPU (transcendentals at 4x) untouched.
 - **Vessel 1.25.12:** no sound change at 48 kHz. The header no longer says "zero latency" (it reports the limiter's 8 ms). The dynamics fade (`dynMix`) and the window's level-meter fall are set in time, not samples, so they match at 44.1, 96 and 192 kHz. `t_robust` and `t_click` pass.
+
+### Warband 1.14.0: Clean Voices, Clean Echo, clearer names (2026-12-14; engine tested offline on synthetic sounds, `tests/t_cleanmode.cpp`; window compiled with JUCE 8.0.6 and drawn on Linux, 0 layout notes; not built for a DAW, not heard)
+- **From the same review (graininess on hits, no clean echo).** Cause found: a voice read your sound with two taps blended by a Hann window all the time; for a small pitch shift (the default 40 cents) the taps barely move (one turn takes about 20 s), so they sat 25 ms apart and made a slowly moving comb filter (hollow, smeared, "vibrating" hits). **Clean Voices** (VOICES tab, on by default): one tap carries the voice and the other takes over only for a crossfade of about 12 ms when the first has to hop back. A click through one voice (spread 40, wobble 15): 33 % of its energy away from the main peak before, 1.8 % now; a held tone moves 0.4 to 0.9 dB, as before; the pitch is the same (within the test's 1 Hz resolution); 8 voices with big shifts show no clicks at the hops (largest second difference 0.0025 against 0.0016, within the test's limit). It also reads one tap instead of two most of the time. **Off** is the old blend.
+- **This changes the sound of every preset a little** (clearer transients, no hollow comb); the old sound is one click away (Clean Voices off). Old sessions open with it on. Needs an ear: A/B on hits, claps and voices.
+- **Clean Echo** (SPACE tab, off by default, so presets sound as before): the hillside echo repeats as a clear copy: no diffusion, no delay wobble, a 9 kHz roll-off instead of 0.9 to 3.6 kHz. A click's first echo: peak 0.031 blurred, 0.130 clean; 37 % of its energy in 7 samples before, 97 % after. The reverb is not changed (Air Damping 0 brightens it).
+- **Names and help:** Dry is "Dry (your sound)" with a longer tip; Bands and Band Spread explain themselves; REROLL VOICES has a tip. VOICES and SPACE rows are respaced to fit the new switches.
+- 2 new parameters (`clean`, `cleanEcho`), not part of the presets.
 
 ### Warband 1.13.0: layer solo and tone, Duck, Dry and Army Level in the footer (2026-12-14; engine tested offline on synthetic sounds, `tests/t_layers.cpp`; engine, processor and window compiled with JUCE 8.0.6 and drawn on Linux (0 layout notes); not built for a DAW, not heard)
 - **From the same review.** A new MIX tab: for each of the four layers of voices (Army, Deep, Giants, Octave Up) a Level (-24 to +12 dB), a Low and a High (+-12 dB; lows under about 250 Hz, highs over about 3.5 kHz) and two very small buttons, S (solo) and M (mute), beside the Level slider. Solo and mute act on the voices only (reverb, echo, murmur and your dry sound stay); solos add back up to the whole to within 0.1 dB; a solo switch does not click (levels glide). Muting Giants also takes their rumble.
