@@ -1,4 +1,5 @@
 #include "ChantryEditor.h"
+#include "ChantryAssets.h"
 #include <algorithm>
 #include <cmath>
 
@@ -604,4 +605,7 @@ ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "C
     card ({ 588, 412, 292, 128 }, "EVERY SPEAKER");
     screen ({ 596, 430, 276, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::drawMeters (g, r.reduced (6.0f, 4.0f), meters); });
     beginPage (0);
+    if (noteScreen != nullptr) keepFlat (*noteScreen);                         // the note keys and the note screen swap places with the scale
+    for (auto& nk : noteKeys) keepFlat (*nk.first);
+    enable3D (ChantryAssets::getNamedResource, "Chantry");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }
