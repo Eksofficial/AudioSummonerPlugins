@@ -85,6 +85,9 @@ namespace cat
             { "Warm Tape Low",     { { pSub, 20 }, { pHarm, 30 }, { pBody, 3 }, { pPunch, 10 }, { pTight, 15 }, { pSat, 60 } } },
             { "Low Only (Replace)", { { pSub, 70 }, { pHarm, 50 }, { pBody, 4 }, { pPunch, 40 }, { pTight, 40 }, { pDryLows, -12 }, { pSat, 25 } } },
             { "Huge",              { { pAmount, 130 }, { pSub, 100 }, { pSubOct, 2 }, { pHarm, 60 }, { pBody, 8 }, { pPunch, 60 }, { pTight, 45 }, { pSat, 45 }, { pDrop, 50 }, { pDropFreq, 42 }, { pDropTime, 0.8f } } },
+            // 2.3: Sub Shape and the lows-mono switch
+            { "Sine Sub, Stereo Lows", { { pAmount, 95 }, { pSub, 80 }, { pSubOct, 1 }, { pSubShape, 1 }, { pMono, 0 }, { pBody, 6 }, { pTight, 35 } } },
+            { "Saw Sub Growl",         { { pAmount, 100 }, { pSub, 70 }, { pSubOct, 1 }, { pSubShape, 3 }, { pHarm, 55 }, { pSat, 50 }, { pTight, 40 } } },
         };
         return p;
     }

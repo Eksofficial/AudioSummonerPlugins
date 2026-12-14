@@ -155,6 +155,9 @@ namespace thd
             { "Creature Stomp",          { { pSens, 45 }, { pRetrig, 300 }, { pPitch, 40 }, { pDrop, 10 }, { pLength, 500 }, { pPunch, 30 }, { pHardHit, 50 }, { pHuman, 30 }, { pShape, 1 }, { pRoom, 8 }, { pLfeSend, -3 } } },
             { "Creature Roar Weight",    { { pMode, 1 }, { pPitch, 42 }, { pDrop, -5 }, { pAttack, 80 }, { pLength, 300 }, { pSwFloor, -45 }, { pSwTop, -12 }, { pShape, 2 }, { pHpf, 80 }, { pLpf, 3000 }, { pRoom, 4 } } },
             { "Voice: Giant Weight",     { { pMode, 1 }, { pPitch, 50 }, { pDrop, 0 }, { pAttack, 30 }, { pLength, 150 }, { pSwFloor, -50 }, { pSwTop, -12 }, { pHpf, 100 }, { pLpf, 4000 }, { pMix, 80 }, { pRoom, 3 } } },
+            // 1.10: Gate (the quietest hit that triggers)
+            { "Voice: Only Loud Hits",   { { pMode, 0 }, { pGate, -32 }, { pPitch, 48 }, { pDrop, -10 }, { pLength, 160 }, { pMix, 70 } } },
+            { "Voice: Catch Soft Hits",  { { pMode, 0 }, { pGate, -68 }, { pPitch, 55 }, { pDrop, -8 }, { pLength, 120 }, { pMix, 60 } } },
         };
         return p;
     }
@@ -215,5 +218,5 @@ namespace thd
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-GGGGGGGGGGGGGGGGGGGGGMMMMPPGGGMMGGGGGGGGGMGGG" "MMMMMMMMPPPPPP" "GGGGGGGGG"; }
+    inline const char* presetGroups() { return "-GGGGGGGGGGGGGGGGGGGGGMMMMPPGGGMMGGGGGGGGGMGGG" "MMMMMMMMPPPPPP" "GGGGGGGGG" "GG"; }
 }

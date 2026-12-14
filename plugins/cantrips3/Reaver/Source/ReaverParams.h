@@ -128,6 +128,9 @@ namespace rvr
             { "Synced Hammer 1 Bar", { { pSwing, sHammer }, { pSync, 1 }, { pDiv, 4 }, { pRest, 200 }, { pWeight, 90 } } },
             { "Synced Whirl 2 Bars", { { pSwing, sWhirl }, { pSync, 1 }, { pDiv, 5 }, { pRest, 0 }, { pKinetic, 80 } } },
             { "Offset Start",     { { pTrigger, tManual }, { pPos, 40 }, { pTime, 800 }, { pEdge, 70 } } },
+            // 2.1: Sensitivity and Holdoff for Fire-on-hit
+            { "Touchy, Quick Swings", { { pTrigger, tFire }, { pSens, 80 }, { pHold, 80 }, { pKinetic, 70 } } },
+            { "Heavy Hits Only",      { { pTrigger, tFire }, { pSens, 25 }, { pHold, 700 }, { pKinetic, 100 } } },
         };
         return p;
     }

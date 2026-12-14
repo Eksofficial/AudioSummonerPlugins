@@ -343,6 +343,14 @@ New presets only, appended at the end (`presetGroups` extended for Prism and Vau
 - Revenant: 3 presets using Phrase Source, Sensitivity, Pause, Voice level and the Tension build / blow levels.
 - Siegecraft: 3 presets using Journey, Pitch Spread and Variation.
 
+### Richer presets, batch 6: Nimbus 1.20.0, Cataclysm 2.3.0, Reaver 2.1.0, Farcall 3.1.0, Thud 1.10.0 (2026-12-14): new presets for settings no preset used
+New presets only, appended at the end (`presetGroups` extended for Nimbus and Thud); no existing preset, default or sound changed. First guesses, unheard.
+- Nimbus: 3 presets using Clouds Texture, Delay Glide and Freeze.
+- Cataclysm: 2 presets using Sub Shape and Lows Mono off.
+- Reaver: 2 presets using Sensitivity and Holdoff.
+- Farcall: 2 presets using Doppler, Barrier Body and Make-up.
+- Thud: 2 presets using Gate. (Its test "no preset without Click and Air has energy above 1.2 kHz" already failed before this change.)
+
 ### Preset audit fixes: Liturgy 1.17.2, Reckoner 1.22.3, Shellshock 2.0.4 (2026-12-14): three presets asked for values outside their range
 - Liturgy "Chaos Daemon" asked for Unison 8 (the range is 1 to 7) and set Formant and Shift twice (the later value won). Now Unison 7 and each set once; the sound is unchanged.
 - Reckoner "Game: Underwater" asked for a Low Pass of 900 Hz (the range starts at 2000), so it always ran at 2000. It now says 2000. The sound is unchanged; if 900 Hz was meant, the range has to go lower (not done: it moves the dial for every preset).

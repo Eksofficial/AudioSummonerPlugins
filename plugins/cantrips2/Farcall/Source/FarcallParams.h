@@ -118,6 +118,9 @@ namespace fcl
             { "Cathedral Window",    { { pDistance, 15 }, { pRange, 60 }, { pSpace, 3 }, { pMaterial, 6 }, { pAmount, 60 }, { pOpening, 10 }, { pRoom, 55 }, { pJitter, 50 } } },
             { "Keyhole Whistle",     { { pDistance, 6 }, { pRange, 20 }, { pSpace, 3 }, { pMaterial, 3 }, { pAmount, 95 }, { pOpening, 8 }, { pRoom, 20 } } },
             { "Crack in the Stone",  { { pDistance, 18 }, { pRange, 50 }, { pSpace, 4 }, { pMaterial, 1 }, { pAmount, 90 }, { pOpening, 25 }, { pRoom, 60 }, { pJitter, 55 } } },
+            // 3.1: Doppler, Barrier Body and Make-up
+            { "No Doppler, Heavy Wall", { { pDistance, 30 }, { pRange, 60 }, { pDoppler, 0 }, { pBody, 90 }, { pMakeup, 40 }, { pRoom, 50 } } },
+            { "Fast Pass, Full Doppler", { { pDistance, 22 }, { pRange, 80 }, { pDoppler, 100 }, { pBody, 25 }, { pMakeup, 80 }, { pRoom, 35 } } },
         };
         return p;
     }

@@ -206,6 +206,10 @@ namespace nmb
             { "Spell Charge-Up",      { { pQuality, 5 }, { pPitch, 12 }, { pDensity, 70 }, { pSize, 30 }, { pMix, 55 }, { pReverb, 30 }, { pChargeTime, 2 }, { pDischarge, 100 }, { pStability, 50 } } },
             { "Ghost Echoes",         { { pQuality, 6 }, { pMode, 2 }, { pPosition, 55 }, { pSize, 60 }, { pFeedback, 55 }, { pReverse, 50 }, { pMix, 45 }, { pReverb, 45 } } },
             { "Radio From Afar",      { { pQuality, 8 }, { pPosition, 30 }, { pSize, 40 }, { pDensity, 50 }, { pTexture, 40 }, { pMix, 70 }, { pReverb, 25 }, { pOutput, 2 } } },
+            // 1.20: Clouds Texture, Delay Glide and Freeze
+            { "Clouds Reverse Wash",  { { pMode, 1 }, { pCloudsTex, 1 }, { pSize, 70 }, { pDensity, 65 }, { pTexture, 35 }, { pFeedback, 35 }, { pReverb, 45 }, { pMix, 55 } } },
+            { "Tape Slide Delay",     { { pMode, 2 }, { pDelGlide, 900 }, { pPosition, 45 }, { pFeedback, 55 }, { pTexture, 60 }, { pCloudsTex, 1 }, { pMix, 50 } } },
+            { "Frozen Grain Pad",     { { pMode, 0 }, { pFreeze, 1 }, { pSize, 60 }, { pDensity, 70 }, { pSpread, 80 }, { pReverb, 55 }, { pFeedback, 30 }, { pMix, 100 } } },
         };
         return p;
     }
@@ -283,5 +287,5 @@ namespace nmb
     }
     // The preset menu's groups, one letter per preset above, in order: '-' at the top (Init), M Music, P Post and mix, G Game and design
     // (SkPresetMenu.h). Add a letter when a preset is added: a string of the wrong length leaves the menu flat.
-    inline const char* presetGroups() { return "-GGGMMMMMGGGMMMMMMGGGGPMGMGPMMMMMMMMPPGMMMPGGGGMMMG" "MMMPPPPPGGGGGG"; }
+    inline const char* presetGroups() { return "-GGGMMMMMGGGMMMMMMGGGGPMGMGPMMMMMMMMPPGMMMPGGGGMMMG" "MMMPPPPPGGGGGG" "MMG"; }
 }
