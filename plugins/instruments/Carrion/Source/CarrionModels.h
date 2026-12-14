@@ -1,9 +1,10 @@
 #pragma once
 
 // Carrion's six bodies, every sound a physical model:
-//  - Wings: a pressure pulse per downstroke (the whump, low and loud on a big wing), a membrane fluttering as a bank of
-//    damped modes with a leathery snap where the stroke turns, feathers rustling as many tiny contact grains, the wing
-//    pushing air (rush), and the joint of a big wing creaking by stick and slip. The stroke rate follows the size.
+//  - Wings (CarrionWings.h): solved from the wing's motion: the force it puts on the air radiates as a dipole (the whump),
+//    turbulent edge noise and Aeolian tones are set from the flow at each strip of the wing, a membrane panel is a 2D
+//    mesh with nonlinear tension (its snap at each turn comes out of the solve), feather vanes are aeroelastic
+//    oscillators that flutter past a critical speed and rub by stick and slip. The stroke rate follows the size.
 //  - Claws: a keratin striker meets a surface's modes (Hertz contact solved implicitly every sample, as in Forged),
 //    a footpad presses the ground, and scrapes are friction: asperities caught and let go, with the claw chattering.
 //  - Scales: overlapping plates sliding, friction grains pulsing at the rate the scale ridges pass, the body thumping
@@ -17,8 +18,8 @@
 #include "CarrionBank.h"
 
 #ifdef CRN_PROBE
-namespace crn { inline double probe[16] {}; }
-#define CRN_P(i, x) (crn::probe[i] += (x) * (x))
+namespace crn { inline double probe[16] {}; inline double probePk[16] {}; inline int probeOnly = -1; }
+#define CRN_P(i, x) (crn::probe[i] += (x) * (x), crn::probePk[i] = std::max (crn::probePk[i], std::abs (x)))
 #else
 #define CRN_P(i, x) ((void) 0)
 #endif
@@ -40,12 +41,12 @@ namespace crn
         static const double C[kNumBodies][kMaxActions][kMaxKinds] = {
             // body, action, kind (an action or kind a body does not have is 1)
             {   // Wings
-                { 2.6847, 4.2164, 1.4218, 1.4449, 3.3980 },   // Flap
-                { 2.1707, 3.2363, 1.2984, 1.3458, 2.4026 },   // Takeoff
-                { 1.9759, 2.9025, 1.1394, 1.2098, 2.1217 },   // Hover
-                { 3.7043, 5.5484, 3.6762, 4.1595, 5.4931 },   // Glide
-                { 2.6571, 3.6046, 1.4884, 1.5302, 1.9139 },   // Land
-                { 2.4648, 3.6133, 1.4393, 1.5567, 2.6145 },   // Fly-by
+                { 4.5376, 3.7402, 2.2766, 2.2278, 8.1867 },   // Flap
+                { 3.1232, 2.9590, 1.6496, 1.5635, 5.5073 },   // Takeoff
+                { 3.6716, 3.2011, 1.6313, 1.6476, 5.9995 },   // Hover
+                { 2.0926, 3.4096, 0.7287, 0.5636, 20.2467 },   // Glide
+                { 2.8121, 0.9012, 2.2800, 2.1927, 4.3442 },   // Land
+                { 1.7473, 1.8469, 0.8550, 0.8069, 5.1727 },   // Fly-by
             },
             {   // Claws
                 { 7.6305, 0.4530, 0.2870, 0.7737, 4.3729 },   // Step
@@ -282,255 +283,12 @@ namespace crn
         bool busy() const { return active || nq > 0; }
     };
 
-    // ======================================================================================================
-    // WINGS
-    // ======================================================================================================
-    struct WingKind { double rateMul, whump, membrane, feather, flutF, flutT60, snap, creak, rush; };
-    inline const WingKind& wingKind (int k)
-    {
-        static const WingKind W[5] = {
-            // rate  whump membr feath flutF  flutT  snap  creak rush
-            { 1.00, 1.0,  1.0,  0.0,  150,  0.18,  1.0,  1.0,  1.0 },   // Dragon membrane
-            { 1.15, 0.55, 1.0,  0.0,  430,  0.07,  0.8,  0.25, 0.7 },   // Bat leather
-            { 0.90, 0.9,  0.0,  1.0,  600,  0.05,  0.25, 0.55, 1.0 },   // Great feather (griffin, roc)
-            { 0.85, 0.7,  0.0,  1.0,  900,  0.04,  0.2,  0.1,  0.8 },   // Crow feather
-            { 1.60, 0.25, 0.35, 0.5, 2200,  0.02,  0.1,  0.0,  0.5 },   // Moth / fae
-        };
-        return W[clampv (k, 0, 4)];
-    }
-    // strokes a second: about 13 for a sparrow, 1.3 for the biggest dragon; faster with effort
-    inline double strokeRate (int kind, double size, double effort)
-    {
-        return 13.0 * std::pow (0.1, clampv (size, 0.0, 1.0)) * wingKind (kind).rateMul * (0.88 + 0.24 * clampv (effort, 0.0, 1.0));
-    }
+}
 
-    struct Wings
-    {
-        enum Act { aFlap = 0, aTakeoff, aHover, aGlide, aLand, aFlyby };
-        static constexpr double kWhump = 710.0, kRush = 1.4, kMem = 9.0, kSnap = 2.0, kCreak = 1.2, kFea = 30.0, kSwish = 1.0, kTurb = 2.0, kMemHit = 0.2;
-        const WingKind* K = nullptr;
-        double sr = 48000.0, nb = 1.0, fs = 2.0, A = 1.0, Aj = 1.0, size = 0.5, effort = 0.5, weight = 0.5, wet = 0.0, pm = 1.0;
-        double ph = 0.0, rate = 2.0, rateT = 2.0, Acur = 0.0, Atgt = 0.0, dA = 0.0, gSize = 1.0, gDist = 1.0;
-        int act = 0, strokes = 0, nStrokes = 1; bool flapping = true, released = false, stopAtTop = false, impactDone = false;
-        double distMul = 1.0, distT = 1.0, dDist = 0.0;
-        long t = 0, impactAt = -1, endAt = 0, stopT = 0, relT = 0;
-        Modes<2> air; Pulses whumpP; double whumpAmp = 1.0, fw = 60.0;
-        Modes<20> mem; SVF memBP; double memAmt = 0.0;
-        SVF snapBP; double snapEnv = 0.0, snapAmp = 0.0;
-        GrainPool<24> fea; double feaRate = 0.0; double feaF = 4000.0;
-        SVF rushBP, swishBP; double rushAmt = 1.0;
-        Modes<6> bone; StickSlip creak; double creakAmt = 0.0;
-        Surface ground; bool useGround = false;
-        double glideLfoPh[3] {}, luffRate = 5.0;
-        BubblePool<10> drops;
-        double outG = 1.0;
+#include "CarrionWings.h"
 
-        void init (const Hit& h, double rate_, Rng& rng, double& lenSec)
-        {
-            sr = rate_; nb = std::sqrt (sr / 48000.0); t = 0; K = &wingKind (h.kind); act = h.action;
-            memBP.clear(); snapBP.clear(); rushBP.clear(); swishBP.clear();   // a voice slot is reused: no state from the last sound
-            size = h.size; effort = h.effort; weight = h.weight; wet = h.wet; pm = std::pow (2.0, h.pitch / 12.0);
-            fs = strokeRate (h.kind, size, effort) * std::pow (pm, 0.25);
-            A = (0.55 + 0.45 * effort) * (0.45 + 0.55 * h.vel);
-            const double fsz = std::pow (2.0, (0.5 - size) * 3.0);
-            // air loading on the wing: the whump
-            fw = 300.0 * std::pow (25.0 / 300.0, size) * std::pow (2.0, (0.5 - weight) * 0.5) * pm;
-            air.clear(); air.add (sr, fw, 3.0 / fw, 1.0, 1.0, kTau * fw); air.add (sr, fw * 2.3, 1.5 / fw, 1.0, 0.4, kTau * fw * 2.3 * 0.3);
-            whumpP.clear();
-            whumpAmp = K->whump * (0.2 + 0.8 * size) * (0.6 + 0.4 * weight) * 0.35;
-            gSize = 0.35 + 0.65 * size;
-            // the membrane
-            mem.clear(); memAmt = K->membrane;
-            if (memAmt > 0.0)
-            {
-                double ratio[24], shape[24];
-                const int nm = plateRatios (rng, 20, ratio, shape, 1.45);
-                const double f1 = K->flutF * fsz * pm * rng.range (0.92, 1.08);
-                for (int i = 0; i < nm; ++i)
-                {
-                    const double f = f1 * ratio[i];
-                    mem.add (sr, f, K->flutT60 * std::pow (f1 / f, 0.4) * (0.7 + 0.6 * (1.0 - wet)), 0.05, shape[i], shape[i] * kTau * f);
-                }
-            }
-            memBP.set (sr, K->flutF * fsz * pm * 2.0, 0.7);
-            snapBP.set (sr, 2300.0 * std::pow (fsz, 0.5) * pm, 1.2); snapEnv = 0.0;
-            // feathers
-            fea.clear(); feaF = 5200.0 * std::pow (2.0, (0.4 - size) * 1.2) * pm;
-            feaRate = K->feather * (120.0 + 380.0 * (1.0 - size));
-            // air pushed by the wing
-            rushBP.set (sr, 520.0 * std::pow (fsz, 0.7) * pm, 0.6); swishBP.set (sr, 1900.0 * std::pow (fsz, 0.5) * pm, 0.9);
-            rushAmt = K->rush;
-            // the joint
-            bone.clear(); creakAmt = K->creak * sstep ((size - 0.4) / 0.45);
-            {
-                double ratio[16], shape[16]; const int nm = beamRatios (rng, 6, ratio, shape);
-                const double f1 = 330.0 * std::pow (fsz, 0.5) * pm;
-                for (int i = 0; i < nm; ++i) bone.add (sr, f1 * ratio[i], 0.05, 0.5, shape[i], shape[i] * kTau * f1 * ratio[i]);
-            }
-            creak.init (sr, 260.0, 0.35);
-            useGround = act == aTakeoff || act == aLand;
-            if (useGround) ground.init (sr, 0, pm, rng, wet);
-            for (auto& p : glideLfoPh) p = rng.next();
-            luffRate = rng.range (4.0, 7.0) * std::pow (fsz, 0.3);
-            drops.clear();
-            // the action's shape
-            flapping = act != aGlide; released = false; stopAtTop = false; impactDone = false; impactAt = -1;
-            ph = 0.78; rate = rateT = fs; strokes = 0; distMul = distT = 1.0; dDist = 0.0;
-            Acur = 0.0; Atgt = A; Aj = 1.0;
-            switch (act)
-            {
-                case aFlap:    nStrokes = 1; ph = 0.82; Acur = A; lenSec = 1.0 / fs + 0.9; break;
-                case aTakeoff: nStrokes = 4 + (int) std::lround (3.0 * effort); Acur = 0.7 * A; rate = fs * 1.15;
-                               lenSec = nStrokes / fs + 1.2;
-                               ground.pads.add ((long) (0.02 * sr), 0.02 + 0.05 * size, 9.81 * creatureMass() * 2.5, sr);
-                               for (int i = 0; i < 3; ++i) ground.strike ((long) ((0.03 + 0.012 * i) * sr), 0.6 + effort, 0.03 * szLaw (size, 24.0), 0.0003);
-                               break;
-                case aHover:   nStrokes = 1 << 30; Acur = A; lenSec = 3.0; break;
-                case aGlide:   nStrokes = 0; Acur = 0.0; lenSec = 3.0; break;
-                case aLand:    nStrokes = 3 + (int) std::lround (effort); rate = fs * 1.2; Acur = A; distMul = distT = 2.2;
-                               impactAt = (long) ((nStrokes / (fs * 1.2) + 0.12 / fs) * sr); lenSec = (double) impactAt / sr + 1.2; break;
-                default:       nStrokes = 4 + (int) std::lround (2.0 * effort); Acur = A; lenSec = nStrokes / fs + 0.6; break;   // fly-by
-            }
-            endAt = (long) (lenSec * sr);
-            outG = calGain (bWings, act, h.kind);
-        }
-        double creatureMass() const { return 2.0 * szLaw (size, 30.0) * (0.5 + weight); }
-        double passSeconds() const { return act == aFlyby ? nStrokes / fs : (act == aHover || act == aGlide ? 3.0 / (0.6 + 0.8 * effort) : (double) endAt / sr); }
-        double loopPeriod() const { return act == aHover ? 1.0 / rate : 0.0; }
-        void release() { if (released) return; released = true; relT = t; if (act == aHover) stopAtTop = true; else if (act == aGlide) Atgt = 0.0; }
-        bool done() const
-        {
-            if (act == aHover) return released && ! flapping && t > stopT + (long) (0.9 * sr);
-            if (act == aGlide) return released && Acur < 1e-3 && t > relT + (long) (0.3 * sr);
-            return t > endAt;
-        }
-
-        void ctl (Rng& rng)
-        {
-            const double tau = (double) t / sr;
-            if (act == aTakeoff)
-            {
-                const double p = clampv (strokes / 2.0 + ph * 0.5, 0.0, 1.0);
-                Atgt = A * (0.7 + 0.3 * sstep (p));
-                rateT = fs * (1.15 - 0.15 * clampv (strokes / 3.0, 0.0, 1.0));
-                distT = 1.0 + 2.2 * sstep ((strokes - 1.5) / std::max (1.0, nStrokes - 1.5));
-            }
-            else if (act == aLand)
-            {
-                distT = 1.0 + 1.2 * (1.0 - sstep ((double) t / std::max (1.0, (double) impactAt)));
-                Atgt = A;
-                if (! impactDone && impactAt >= 0 && t >= impactAt)
-                {
-                    impactDone = true; flapping = false;
-                    const double M = creatureMass();
-                    ground.pads.add (t, 0.03 + 0.06 * size, 9.81 * M * (3.0 + 3.0 * effort), sr);
-                    ground.pads.add (t + (long) (0.12 * sr), 0.04 + 0.05 * size, 9.81 * M * 1.2, sr);
-                    for (int i = 0; i < 4; ++i) ground.strike (t + (long) ((0.004 + 0.011 * i) * sr), 0.8 + effort, 0.03 * szLaw (size, 24.0), 0.0003);
-                    snapEnv = 1.0; snapAmp = 0.7 * K->snap; mem.impulse (0.002 * kMemHit * A * K->snap * (0.3 + size));
-                    for (int i = 0; i < 30; ++i) if (feaRate > 0.0) fea.spawn (t + i, sr, feaF * rng.range (0.6, 1.4), rng.range (1.5, 2.2), rng.range (2.5, 3.4), rng.range (0.002, 0.008), rng.sym(), 0.02 * kFea * rng.range (0.2, 1.0));
-                }
-            }
-            else if (act == aGlide)
-            {
-                if (! released) Atgt = A * 0.8;
-            }
-            else if (act == aHover || act == aFlyby) Atgt = A * Aj;
-            // envelope and distance glide toward their targets over a control period
-            const double aCoef = act == aGlide && released ? 1.0 - std::exp (-kCR / (0.18 * sr)) : 1.0 - std::exp (-kCR / (0.05 * sr));
-            dA = (Acur + (Atgt - Acur) * aCoef - Acur) / kCR;
-            const double dCoef = 1.0 - std::exp (-kCR / (0.25 * sr));
-            dDist = (distMul + (distT - distMul) * dCoef - distMul) / kCR;
-            gDist = std::pow (std::max (1.0, distMul), -0.8);
-            rate += (rateT - rate) * (1.0 - std::exp (-kCR / (0.3 * sr)));
-            (void) tau;
-        }
-
-        inline void tick (Rng& rng, Noise& nz, double* y)
-        {
-            Acur += dA; distMul += dDist;
-            double whumpF = 0.0, rush = 0.0, memF = 0.0, sw = 0.0, mainX = 0.0;
-            double s = 0.0, w = 0.0;   // stroke position and speed (positive on the downstroke)
-            if (flapping)
-            {
-                const double prev = ph;
-                ph += rate / sr;
-                if (prev < 0.5 && ph >= 0.5) mem.impulse (0.0006 * kMemHit * Acur * K->snap * (0.3 + size));   // the bottom turn, a softer snap
-                if (ph >= 1.0)
-                {
-                    ph -= 1.0;
-                    if (stopAtTop || (act != aHover && strokes >= nStrokes)) { flapping = false; stopT = t; }
-                    else
-                    {
-                        ++strokes;
-                        // the top turn: the membrane snaps taut and the downstroke starts with its pressure pulse
-                        snapEnv = 1.0; snapAmp = Acur * K->snap;
-                        mem.impulse (0.0015 * kMemHit * Acur * K->snap * (0.3 + size));
-                        whumpP.add (t, 1.25 / fw, Acur * whumpAmp, sr);
-                        if (act == aHover || act == aFlyby) Aj = 1.0 + 0.1 * rng.sym();
-                        if (wet > 0.05) for (int i = 0; i < 1 + (int) (wet * 4.0); ++i) drops.spawn (sr, rng.range (0.8e-3, 2.5e-3), 0.015 * wet, rng.sym(), 1.0);
-                    }
-                }
-                if (flapping)
-                {
-                    s = std::sin (kTau * ph); w = s;   // downstroke for ph in [0, 0.5)
-                    const double down = s > 0.0 ? s : 0.25 * s;   // the upstroke moves less air: the wing is folded
-                    rush = std::abs (down) * std::sqrt (std::abs (down));
-                }
-            }
-            if (act == aGlide)
-            {
-                for (int i = 0; i < 3; ++i) { glideLfoPh[i] += (0.13 + 0.21 * i) / sr; if (glideLfoPh[i] >= 1.0) glideLfoPh[i] -= 1.0; }
-                const double lfo = 0.6 + 0.25 * std::sin (kTau * glideLfoPh[0]) + 0.15 * std::sin (kTau * glideLfoPh[1]);
-                rush = 0.55 * lfo;
-                glideLfoPh[2] += luffRate / sr - 0.21 / sr;   // the trailing edge luffing
-                const double luff = std::pow (std::max (0.0, std::sin (kTau * glideLfoPh[2] * 7.0)), 4.0);
-                memF = (0.2 + 0.8 * luff);
-                w = 0.35 * lfo;
-            }
-            const double nzb = nz() * nb;
-            // the wing pushing air: broadband rush, and (feathers) a brighter swish
-            const double rushN = rushBP.bp (nzb) * rush * Acur * rushAmt * gSize * kRush;
-            mainX += rushN;
-            if (K->feather > 0.0) { sw = swishBP.bp (nz() * nb) * w * w * Acur * K->feather * gSize * kSwish; mainX += sw; }
-            // the membrane, driven by the turbulent air on it and by the turns
-            double om = 0.0;
-            if (memAmt > 0.0)
-            {
-                const double turb = memBP.bp (nz() * nb) * (std::abs (w) + memF) * Acur * memAmt;
-                om = mem.tick (turb * kTurb * (0.3 + size)) * kMem;
-            }
-            // the snap where the stroke turns
-            double sn = 0.0;
-            if (snapEnv > 1e-4) { sn = snapBP.bp (nz() * nb) * snapEnv * snapAmp * gSize * kSnap; snapEnv *= std::exp (-1.0 / (0.006 * sr)); }
-            // feathers: many tiny contacts while the wing moves
-            if (feaRate > 0.0 && rng.next() < feaRate * std::abs (w) * Acur / sr)
-                fea.spawn (t, sr, feaF * rng.range (0.55, 1.6), rng.range (1.5, 2.2), rng.range (2.5, 3.4), rng.range (0.0015, 0.007) * (0.6 + size), rng.sym(), 0.025 * kFea * gSize * rng.range (0.2, 1.0) * Acur);
-            double fl, fr; fea.tick (t, fl, fr);
-            // the joint creaking under load
-            double ob = 0.0;
-            if (creakAmt > 0.0)
-            {
-                const double sl = creak.tick (std::abs (w) * Acur * creakAmt, rng);
-                if (sl > 0.0) bone.impulse (sl * creakAmt * 0.019);
-                ob = bone.tick (0.0) * kCreak;
-            }
-            // the whump
-            whumpF = whumpP.tick (t);
-            const double wh = air.tick (whumpF) * kWhump;
-            double gsub = 0.0, gl = 0.0, gr = 0.0, gm = 0.0;
-            if (useGround) gm = ground.tick (t, rng, nz, 0.0, gsub, gl, gr);
-            double dl, dr; drops.tick (dl, dr);
-            CRN_P (0, rushN); CRN_P (1, sw); CRN_P (2, om); CRN_P (3, sn); CRN_P (4, fl + fr); CRN_P (5, ob); CRN_P (6, wh); CRN_P (7, gm + gsub);
-            const double main = mainX + om + sn + ob + gm + (fl + fr) * 0.3;
-            const double wg = outG * gDist;
-            y[0] = (main - gm) * wg + gm * outG;
-            y[1] = (fl * 0.7 + dl + om * 0.3) * wg + gl * outG;
-            y[2] = (fr * 0.7 + dr - om * 0.3) * wg + gr * outG;
-            y[3] = wh * wg + gsub * outG;
-            ++t;
-        }
-    };
-
+namespace crn
+{
     // ======================================================================================================
     // CLAWS
     // ======================================================================================================

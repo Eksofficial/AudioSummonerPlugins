@@ -104,7 +104,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Gurdy | 0.3.0 |
 | | | Forged | 0.3.0 |
 | | | Pestilence | 0.2.0 |
-| | | Carrion | 0.1.0 |
+| | | Carrion | 0.2.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -116,6 +116,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Carrion 0.2.0 (2026-12-14): wings rebuilt as true physical models
+- Wings is solved from the wing's motion instead of shaped noise and modal banks (`CarrionWings.h`). The stroke's force on the air
+  (quasi-steady normal force plus added mass, per strip) radiates as a dipole: that is the whump. Turbulent edge noise and the Aeolian
+  tone off the bones or feather shafts take their level, pitch and width from the flow at each strip. A membrane panel (dragon, bat,
+  moth) is a 2D finite-difference mesh with Kirchhoff-Carrier tension, loaded by the air, the beating frame and the chordwise flow; it
+  goes slack on the upstroke and is pulled taut before the top, and the snap comes out of the solve. Feather vanes (a moth's scale
+  patches) are aeroelastic oscillators that flutter past a critical speed, and neighbours rub by stick and slip as the wing opens and
+  folds. Asked for after 0.1.0 sounded generic.
+- A takeoff and a fly-by keep beating as they leave and fade out; every shot ends on a fade, never cut off.
+- Above 60 kHz the wing runs at half the host's rate, interpolated, so 96 kHz costs about what 48 kHz does.
+- The other five bodies are unchanged; they are next, once the wings have been heard. `calGain`'s Wings rows recalibrated.
+- `carrion_test` passes (7907 checks): pads within 4.6 LU, seeds repeat bit for bit, loops seamless, the worst case 0.80 x real time in
+  7.1 at 96 kHz. Not built for a DAW.
 
 ### Pestilence 0.2.0 (2026-12-14): the window rebuilt on the house layout
 - The window is the house's wide Hand (`sk::ui::Editor`, `EditorSpec::frame = 3`, soft skin), beside Beastiary, with Pestilence's own

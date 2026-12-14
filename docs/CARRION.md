@@ -12,9 +12,12 @@ VST3, code `Crrn`. Free, no licence key.
   modal banks (modes above 0.45 of the sample rate are dropped, and the air takes the top octave off between 14 and 20 kHz),
   grain and bubble pools, stick-slip, force pulses, speaker layouts, the eight movements, a triple buffer.
 - `Source/CarrionModels.h`: the six bodies, each a model solved per sample.
-  - **Wings** (Dragon membrane, Bat leather, Great feather, Crow feather, Moth): every downstroke pushes a pulse of air whose low
-    whump grows with the wing; a membrane flutters as a damped modal bank and snaps taut where the stroke turns; feathers rustle as
-    many small contacts; big wings creak at the joint (stick-slip). The stroke rate follows the size: a dragon beats about once or
+  - **Wings** (Dragon membrane, Bat leather, Great feather, Crow feather, Moth), solved from the wing's motion: the force the wing
+    puts on the air radiates as a dipole (the low whump grows with the wing); turbulent edge noise and the Aeolian tone off the
+    bones or feather shafts follow the flow at each part of the wing; a membrane is a 2D mesh with tension that stiffens as it
+    stretches, loaded by the air, and its snap at each turn comes out of the solve; feather vanes flutter past a critical speed and
+    rub against each other by stick and slip as the wing opens and folds; big wings creak at the joint. A wing that takes off or
+    flies by keeps beating as it leaves. The stroke rate follows the size: a dragon beats about once or
     twice a second, a crow four to six times, a bat about nine, a moth about seventeen. Actions: Flap, Takeoff, Hover (a loop),
     Glide (a loop), Land, Fly-by.
   - **Claws** on Stone, Wood, Bone, Metal or Earth: a keratin striker meets the surface's modes and the ground under it; the Hertz

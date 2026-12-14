@@ -12,6 +12,7 @@ summoner_add_instrument(Carrion Crrn "Instrument|Synth"
     ${CMAKE_CURRENT_LIST_DIR}/Source/CarrionDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CarrionEngine.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CarrionModels.h
+    ${CMAKE_CURRENT_LIST_DIR}/Source/CarrionWings.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CarrionBank.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CarrionCore.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/CarrionParams.h
