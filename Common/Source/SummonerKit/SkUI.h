@@ -3798,16 +3798,18 @@ namespace sk::ui
         {
             // three rows: Full / Calm / Off, the texture (stone, bone, obsidian), and the extras (embers, circle, cracks)
             explicit FxBox (sk::fx::EffectsSwitch::Colours c)
-                : sw (c, [] (float h) { return skc::sans (h); }),
+                : sw (c, [] (float h) { return skc::sans (h); }, {}, sk::fx::ownSwitch().isNotEmpty() ? sk::fx::EffectsSwitch::onOffRow : sk::fx::EffectsSwitch::modeRow),
                   tex (c, [] (float h) { return skc::sans (h); }, {}, sk::fx::EffectsSwitch::textureRow),
                   ext (c, [] (float h) { return skc::sans (h); }, {}, sk::fx::EffectsSwitch::extrasRow)
             {
+                const bool own = sk::fx::ownSwitch().isNotEmpty();   // (one ON / OFF row)
                 for (auto* r : { &sw, &tex, &ext })
                 {
+                    if (own && r != &sw) continue;
                     addAndMakeVisible (*r);
                     r->onChange = [this] (int) { repaint(); if (auto* k = findParentComponentOfClass<juce::CallOutBox>()) k->repaint(); };
                 }
-                setSize (290, 16 + 3 * 30);
+                setSize (290, 16 + (own ? 1 : 3) * 30);
             }
             void resized() override
             {

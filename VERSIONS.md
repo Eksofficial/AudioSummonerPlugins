@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.7.0 |
-| Beastiary | 1.28.0 | Lich | 3.4.0 |
+| Beastiary | 1.29.0 | Lich | 3.4.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -116,6 +116,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Beastiary 1.29.0 (2026-12-14): one ON / OFF switch, on at Calm by default
+- **Card effects: ON / OFF only**: the gear's card-effects section in Beastiary is now one ON / OFF row, ON by default (Calm). The Full / Calm / Off choice, the texture row and the embers row are gone from Beastiary's settings. Beastiary keeps its own switch (AudioSummoner/card-effects-beastiary.txt) and no longer reads or writes the switch the other plugins share.
+- In the kit: `sk::fx::useOwnSwitch()` and the ON / OFF row (SkCardFx.h, SkUI.h), opt-in, only Beastiary calls them; other plugins look and behave as before. Sound unchanged. Drawn on Linux with no settings file: the gear shows ON, a card at its top wakes, and with no card awake the window matches Off; not built for a DAW.
 
 ### Aether 1.18.0 (2026-12-14): lighter stone that fades out toward the middle
 - The stone behind the window is lighter (Calm 0.30, was 0.45) and fades out toward the middle of the dial: none over the inner dial, half by the ring of dials, full toward the edges (a radial clip mask in `SkRite.h`, made once per window size). Only a Rite with card effects (Aether) draws it. Drawn on Linux; not built for a DAW.
