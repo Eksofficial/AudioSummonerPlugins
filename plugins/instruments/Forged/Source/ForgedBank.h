@@ -182,7 +182,7 @@ namespace fgd
             { tBrass, 0, { { "root", 0.43f }, { "swell", 0.15f }, { "length", 0.45f }, { "blow", 0.85f }, { "growl", 0.35f }, { "section", 0.8f }, { "drop", 0.0f }, { "bell", 0.55f }, { "grit", 0.3f } }, 0.9f, 0, 0, 0.4f, 0.45f },
             { tStrike, 6, { { "force", 0.9f }, { "size", 0.95f }, { "hard", 0.4f }, { "weight", 0.9f }, { "ring", 0.6f }, { "punch", 0.7f }, { "grit", 0.25f } }, 0.7f, 0, 0, 0.2f, 0.3f } });
         pad (13, "Braam drop", 0.15f, {
-            { tBrass, 2, { { "root", 0.5f }, { "swell", 0.15f }, { "length", 0.55f }, { "blow", 0.95f }, { "growl", 0.55f }, { "section", 1.0f }, { "drop", 0.55f }, { "bell", 0.6f }, { "grit", 0.4f } }, 0.9f, 0, 0, 0.5f, 0.5f },
+            { tBrass, 2, { { "root", 0.5f }, { "swell", 0.15f }, { "length", 0.55f }, { "blow", 0.95f }, { "growl", 0.55f }, { "section", 1.0f }, { "drop", 0.55f }, { "bell", 0.6f }, { "grit", 0.3f } }, 0.9f, 0, 0, 0.5f, 0.5f },
             { tRise, 2, { { "length", 0.45f }, { "range", 0.55f }, { "air", 0.3f }, { "pulse", 0.3f }, { "tension", 0.4f }, { "tone", 0.4f }, { "grit", 0.2f } }, 0.5f, 0, 0, 0.3f, 0.3f } });
         // the hits land on the riser's end (Land on end), whatever its length and the variation make it
         pad (14, "Riser to hit", 0.15f, {
@@ -196,10 +196,91 @@ namespace fgd
             { tBrass, 2, { { "root", 0.4f }, { "swell", 0.0f }, { "length", 0.15f }, { "blow", 0.95f }, { "growl", 0.5f }, { "section", 0.75f }, { "bell", 0.55f }, { "grit", 0.35f } }, 0.5f, 0, 0, 0.5f, 0.4f, 0, 0.0f, true } });
         // level trims (dB) measured offline so the pads sit within about 8 LU at the Forge preset: swings about -17 LUFS,
         // hits -14, the big ones (trailer hit, braams, risers) -12
-        static const float trimDb[kPads] = { 7.0f, 2.9f, -2.5f, 1.9f, 9.3f, -3.7f, 6.6f, 11.1f, -6.1f, 1.4f, 5.5f, -4.8f, 0.9f, -13.3f, -5.8f, -3.3f };
+        static const float trimDb[kPads] = { 7.0f, 2.9f, -2.5f, 1.9f, 9.3f, -3.7f, 6.6f, 11.1f, -3.5f, 1.4f, 5.5f, -4.8f, 0.9f, 3.6f, -5.8f, -3.3f };
         for (int i = 0; i < kPads; ++i)
             for (int l = 0; l < b.pads[i].n; ++l) b.pads[i].L[l].lvl = clampv (b.pads[i].L[l].lvl * std::pow (10.0f, trimDb[i] / 20.0f), 0.0f, 1.5f);
         return b;
+    }
+
+    // ---------- Randomize: a new pad from a recipe that holds together (a hit with its whoosh, a riser that lands on a
+    // hit, a braam over a drum...), every mode and knob drawn from a range that sounds like something. Grit stays low.
+    inline void randomizePad (Rng& r, Pad& p)
+    {
+        auto rr = [&] (double a, double b) { return (float) (a + (b - a) * r.next()); };
+        auto pick = [&] (int n) { return std::min (n - 1, (int) (r.next() * n)); };
+        auto strike = [&] (int mode, bool big) {
+            Layer L; L.type = tStrike; L.mode = mode; L.defaults();
+            const float v[10] = { rr (0.7, 1.0), big ? rr (0.65, 1.0) : rr (0.2, 0.75), mode == 4 ? rr (0.15, 0.45) : rr (0.55, 0.97),
+                                  big ? rr (0.6, 1.0) : rr (0.1, 0.8), rr (0.25, 0.8), rr (0.0, 0.3), rr (0.0, 0.6), rr (0.0, mode == 3 || mode == 5 ? 1.0 : 0.4),
+                                  rr (0.4, 1.0), rr (0.0, 0.22) };
+            for (int k = 0; k < 10; ++k) L.p[k] = v[k];
+            L.lvl = rr (0.7, 1.0); L.spread = rr (0.05, 0.4); L.send = rr (0.15, 0.45);
+            return L; };
+        auto swing = [&] (bool fly) {
+            Layer L; L.type = tSwing; L.mode = pick (6); L.defaults();
+            const float v[8] = { rr (0.5, 0.9), rr (0.15, 0.6), rr (0.25, 0.7), rr (0.3, 0.7), fly ? rr (0.6, 0.95) : rr (0.1, 0.4),
+                                 r.next() < 0.25 ? rr (0.3, 0.8) : 0.0f, rr (0.2, 0.8), rr (0.0, 0.12) };
+            for (int k = 0; k < 8; ++k) L.p[k] = v[k];
+            L.lvl = rr (0.7, 1.0); L.spread = rr (0.05, 0.3); L.send = rr (0.15, 0.35); L.move = fly ? 1 + pick (2) : 0;
+            return L; };
+        auto brass = [&] {
+            Layer L; L.type = tBrass; L.mode = pick (3); L.defaults();
+            const float v[9] = { rr (0.3, 0.55), rr (0.0, 0.5), rr (0.25, 0.6), rr (0.7, 0.95), rr (0.15, 0.6), rr (0.6, 1.0),
+                                 r.next() < 0.3 ? rr (0.3, 0.7) : 0.0f, rr (0.4, 0.65), rr (0.05, 0.25) };
+            for (int k = 0; k < 9; ++k) L.p[k] = v[k];
+            L.lvl = rr (0.8, 1.0); L.spread = rr (0.3, 0.5); L.send = rr (0.3, 0.5);
+            return L; };
+        auto rise = [&] (int mode) {
+            Layer L; L.type = tRise; L.mode = mode; L.defaults();
+            const float v[7] = { mode == 3 ? rr (0.12, 0.35) : rr (0.25, 0.6), rr (0.3, 0.8), rr (0.2, 0.7), rr (0.1, 0.6), rr (0.35, 0.7), rr (0.3, 0.8), rr (0.0, 0.2) };
+            for (int k = 0; k < 7; ++k) L.p[k] = v[k];
+            L.lvl = rr (0.7, 0.9); L.spread = rr (0.1, 0.35); L.send = rr (0.25, 0.45); L.move = r.next() < 0.4 ? 5 : 0;
+            return L; };
+        static const char* const tail[7] = { "hit", "smash", "impact", "slam", "crash", "blow", "strike" };
+        auto mname = [&] (int t, int m) { std::string x = typeInfo (t).modes[m]; for (auto& c : x) if (c >= 'A' && c <= 'Z') c = (char) (c - 'A' + 'a'); return x; };
+        Pad n; n.vary = rr (0.2, 0.4); n.takes = 0; n.choke = p.choke; n.seed = (std::uint32_t) (r.next() * 4294967295.0) | 1u;
+        std::string name;
+        switch (pick (7))
+        {
+            case 0: {   // a hit, with a second material under it
+                const int a = pick (7), b = pick (7);
+                n.L[n.n++] = strike (a, false);
+                Layer L = strike (b, r.next() < 0.5); L.lvl = rr (0.35, 0.6); L.dly = rr (0.0, 6.0); L.pitch = rr (-5.0, 2.0); n.L[n.n++] = L;
+                name = mname (tStrike, a) + (a != b ? " and " + mname (tStrike, b) : "") + " " + tail[pick (7)];
+                break; }
+            case 1: {   // a whoosh into a hit
+                Layer w = swing (false); n.L[n.n++] = w;
+                const int a = pick (7); Layer h = strike (a, false); h.dly = rr (60.0, 260.0); n.L[n.n++] = h;
+                if (r.next() < 0.5) { Layer b = strike (4, false); b.lvl = rr (0.3, 0.5); b.dly = h.dly + 2.0f; n.L[n.n++] = b; }
+                name = mname (tSwing, w.mode) + " into " + mname (tStrike, a); break; }
+            case 2: {   // a big stack
+                const int a = pick (7);
+                n.L[n.n++] = strike (6, true);
+                Layer m = strike (a, true); m.lvl = rr (0.5, 0.8); n.L[n.n++] = m;
+                if (r.next() < 0.5) { Layer d = strike (3, true); d.lvl = rr (0.3, 0.5); d.pitch = rr (-4.0, 0.0); n.L[n.n++] = d; }
+                name = "Big " + mname (tStrike, a) + " " + tail[pick (7)]; break; }
+            case 3: {   // a braam over a drum
+                Layer b = brass(); n.L[n.n++] = b;
+                Layer d = strike (6, true); d.lvl = rr (0.5, 0.8); n.L[n.n++] = d;
+                name = mname (tBrass, b.mode) + " braam"; break; }
+            case 4: {   // a riser that lands on a hit
+                const int m = pick (2) == 0 ? 0 : 1; n.L[n.n++] = rise (m);
+                Layer h = strike (6, true); h.land = true; n.L[n.n++] = h;
+                const int a = pick (6); Layer h2 = strike (a, true); h2.land = true; h2.lvl = rr (0.4, 0.7); n.L[n.n++] = h2;
+                name = mname (tRise, m) + " to " + mname (tStrike, a) + " " + tail[pick (7)]; break; }
+            case 5: {   // whooshes
+                Layer a = swing (r.next() < 0.4); n.L[n.n++] = a;
+                if (r.next() < 0.5) { Layer b = swing (false); b.lvl = rr (0.3, 0.6); n.L[n.n++] = b; }
+                name = mname (tSwing, a.mode) + (a.move ? " pass-by" : " whoosh"); break; }
+            default: {  // a suck into a boom
+                n.L[n.n++] = rise (3);
+                Layer h = strike (6, true); h.land = true; n.L[n.n++] = h;
+                if (r.next() < 0.5) { Layer d = rise (2); d.land = true; d.lvl = rr (0.4, 0.6); n.L[n.n++] = d; }
+                name = "Suck to " + std::string (tail[pick (7)]); break; }
+        }
+        if (! name.empty() && name[0] >= 'a' && name[0] <= 'z') name[0] = (char) (name[0] - 'a' + 'A');
+        n.setName (name.c_str());
+        p = n;
     }
 
     // ---------- the bank as text (saved with the session and in .forged bank files) ----------

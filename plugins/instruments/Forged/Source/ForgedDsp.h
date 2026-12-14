@@ -13,11 +13,13 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include <string>
 #include <vector>
 #include "SkSpatial.h"
 #include "ForgedEngine.h"
+#include "ForgedKits.h"
 #include "ForgedParams.h"
 
 namespace fgd
@@ -138,7 +140,19 @@ namespace fgd
             std::lock_guard<std::mutex> g (ui.m);
             ui.undo.clear(); ui.redo.clear();
             setLocked (b);
+            ui.loadedAt = std::chrono::steady_clock::now();
             return true;
+        }
+        // a factory preset was chosen (message thread): its kit replaces the pads, one step of undo. A host that sets
+        // the program while it restores a session (just before or after the state) leaves the saved pads alone.
+        void presetApplied (int index)
+        {
+            if (index < 0 || index >= kNumKits) return;
+            {
+                std::lock_guard<std::mutex> g (ui.m);
+                if (std::chrono::steady_clock::now() - ui.loadedAt < std::chrono::milliseconds (1500)) return;
+            }
+            uiEdit (kitBank (index), true);
         }
         Bank uiBank() const { std::lock_guard<std::mutex> g (ui.m); return ui.bank; }
         unsigned uiRev() const { return ui.rev.load(); }
@@ -185,6 +199,7 @@ namespace fgd
             std::mutex m;
             Bank bank = factoryBank();
             std::atomic<unsigned> rev { 1 };
+            std::chrono::steady_clock::time_point loadedAt {};   // the last session restore (loadExtra)
             std::vector<std::string> undo, redo;
             TripleBuffer<Bank> pub;
         };

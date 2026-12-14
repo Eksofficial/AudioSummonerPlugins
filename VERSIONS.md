@@ -102,7 +102,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Conflagration | 0.9.0 |
 | | | Sanctum | 0.6.0 |
 | | | Gurdy | 0.4.0 |
-| | | Forged | 0.4.0 |
+| | | Forged | 0.5.0 |
 | | | Pestilence | 0.3.0 |
 | | | Carrion | 0.5.0 |
 | | | Thalassa | 1.1.0 |
@@ -116,6 +116,20 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Forged 0.5.0 (2026-12-14): less distortion, kits as presets, Randomize
+- Less distortion: at the default preset every pad went 4 to 7 dB into the limiter, and a layer's Grit added up to 11 dB of gain before
+  a hard fold. Grit is now a soft saturation with no gain (a gentle fold only past 60 %), the output into the limiter is 4.8 dB lower,
+  the Drive default is 4 % (was 12) and the Texture Drive default 35 % (was 50). The pads now go at most 2.5 dB into the limiter.
+- Presets load kits: each of the 12 presets brings its own sixteen pads with a master section to suit them (Forge, the factory pads;
+  Battlefield, Trailer, Brass and braams, Whooshes, Fist fight, Stone and earth, Glass and ice, Iron and rust, Horror, Sci-fi armory,
+  War drums; `ForgedKits.h`, written by `tools/forged_kits.py`). Undo takes a kit back. A host that sets the program while it restores
+  a session keeps the saved pads. The pads of each kit sit within about 7 LU at its preset (`tools/forged_kits_cal.cpp`).
+- Randomize (new button beside Silence all and Bank): a new sound on the chosen pad from a recipe that holds together (two materials,
+  a whoosh into a hit, a big stack, a braam over a drum, a riser or suck that lands on a hit, whooshes). The Bank menu randomizes all
+  sixteen. Restore and the Bank menu's put-back now use the preset's kit.
+- Braam drop is 6.6 dB louder, to sit with the other pads. Tests: every kit pad and 64 randomized pads finite, sounding, under -1 dBTP
+  at Volume 150 and through the bank text; presets and kits in the same order; Undo of a kit; a restore keeps its pads.
 
 ### Vane 1.22.0 (2026-12-14): the 3D look
 - **Vane gets Prism's 3D look** (the kit's, Anvil 1.15.0): all four pages (MAIN, EXTRAS, PASS, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 6.7 MB.

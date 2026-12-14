@@ -1,8 +1,10 @@
 // Forged offline test: every factory pad and every mode of every type, in stereo, 5.1 and 7.1.
 // Checks: no NaN or Inf, peaks under 1, not silent, seeds repeat, CPU. Writes WAVs when given a folder.
 // 0.2.0 adds: true peaks under -1 dBTP on every pad, a full voice pool keeps a new hit, the same level at every rate,
-// master parameters glide.
+// master parameters glide. 0.4.0 adds: every pad of every kit and 64 randomized pads are finite, sound, stay under
+// -1 dBTP at full volume and survive the bank text.
 #include "ForgedEngine.h"
+#include "ForgedKits.h"
 #include <chrono>
 #include <memory>
 #include <xmmintrin.h>
@@ -190,6 +192,40 @@ int main (int argc, char** argv)
         std::printf ("Drive 0 to 100: largest step %.4f after, %.4f before\n", after, before);
         check (after < before * 2.0, "Drive glides (no step)");
         e.bank.pads[0] = keep;
+    }
+    // 0.4.0: the kits and Randomize
+    {
+        double worst = 0.0; bool ok = true;
+        for (int k = 1; k < kNumKits; ++k)
+        {
+            const Bank kb = kitBank (k); Bank back;
+            check (bankFromText (bankToText (kb), back) && bankToText (back) == bankToText (kb), std::string ("kit text round trip ") + kitName (k));
+            e.bank = kb;
+            for (int pad = 0; pad < kPads; ++pad)
+            {
+                e.p = Master(); e.p.vol = 1.5; e.reset(); e.setFormat (0); e.update();
+                auto x = renderPad (e, pad, 1.0, 99u + (unsigned) pad, 3.0); const Stats s = stats (x, sr); const double tp = truePeak (x, 2);
+                worst = std::max (worst, tp);
+                if (! s.finite || s.peak < 0.05) { ok = false; std::printf ("kit %s pad %s: peak %.3f\n", kitName (k), kb.pads[pad].name, s.peak); }
+            }
+        }
+        check (ok, "every kit pad sounds and is finite");
+        check (worst <= 0.8913 * 1.006, "kits: true peak under -1 dBTP (worst " + std::to_string (20 * std::log10 (worst)) + " dBTP)");
+        Rng r (12345u); bool rok = true; double rw = 0.0; Bank rb = factoryBank();
+        for (int i = 0; i < 64; ++i)
+        {
+            randomizePad (r, rb.pads[i % kPads]); e.bank = rb;
+            const Pad& P = rb.pads[i % kPads];
+            rok = rok && P.n >= 1 && P.n <= kLayers && P.name[0] != 0;
+            e.p = Master(); e.p.vol = 1.5; e.reset(); e.update();
+            auto x = renderPad (e, i % kPads, 1.0, 7u + (unsigned) i, 3.0); const Stats s = stats (x, sr); rw = std::max (rw, truePeak (x, 2));
+            if (! s.finite || s.peak < 0.05) { rok = false; std::printf ("random pad %d (%s): peak %.3f\n", i, P.name, s.peak); }
+            if (i < 8) std::printf ("random pad: %s (%d layers)\n", P.name, P.n);
+            Bank back; rok = rok && bankFromText (bankToText (rb), back) && bankToText (back) == bankToText (rb);
+        }
+        check (rok, "64 randomized pads: named, finite, sound, survive the bank text");
+        check (rw <= 0.8913 * 1.006, "randomized pads: true peak under -1 dBTP");
+        e.bank = factoryBank(); e.p = Master(); e.reset(); e.update();
     }
     std::printf ("worst CPU %.3f x real time (one pad, %g Hz)\n%s (%d failures)\n", worstRT, sr, fails ? "FAILED" : "ALL PASS", fails);
     return fails ? 1 : 0;
