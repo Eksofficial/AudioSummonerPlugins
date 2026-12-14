@@ -42,7 +42,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 |  |  | SirLongbody | 1.12.0 |
 | Legion | 3.8.0 | Corruption | 1.14.1 |
 | Inferno | 1.6.0 | Congregation | 1.14.0 |
-| Liturgy | 1.17.1 | Ono | 1.11.2 |
+| Liturgy | 1.17.2 | Ono | 1.11.2 |
 | Harbinger | 1.21.2 | Grindstone | 1.14.2 |
 | | | Tongues | 1.12.2 |
 | | | Ouroboros | 1.15.2 |
@@ -76,7 +76,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
 | | | Dwindling | 1.7.12 |
-| | | Shellshock | 2.0.3 |
+| | | Shellshock | 2.0.4 |
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.7.13 |
 | | |  |  |
@@ -91,7 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Prism | 2.27.0 |
 | | | Vane | 1.21.1 |
 | | | Chantry | 1.25.0 |
-| | | Reckoner | 1.22.2 |
+| | | Reckoner | 1.22.3 |
 | | | Nimbus | 1.19.0 |
 | | | Anvil | 1.14.0 |
 | | | Warden | 1.6.0 |
@@ -308,6 +308,12 @@ Audit bug fixes. Numbers are from offline synthetic tests.
 - Reverse, Pitch to or from 0, Low Pass, High Pass, Spread, Lines, Saturation, Distortion, Wobble, Feedback and Grain glide instead of jumping; each reversed grain keeps its length until it starts again.
 - Swing works in Ping Pong: it delays the left echoes and brings the right ones forward (Ping Pong 1/8 now swings).
 - The reported tail is 30 s (was 8 s). The t_place test sets a table off its defaults (a table at its defaults means the automatic places since 2.21.0).
+
+### Preset audit fixes: Liturgy 1.17.2, Reckoner 1.22.3, Shellshock 2.0.4 (2026-12-14): three presets asked for values outside their range
+- Liturgy "Chaos Daemon" asked for Unison 8 (the range is 1 to 7) and set Formant and Shift twice (the later value won). Now Unison 7 and each set once; the sound is unchanged.
+- Reckoner "Game: Underwater" asked for a Low Pass of 900 Hz (the range starts at 2000), so it always ran at 2000. It now says 2000. The sound is unchanged; if 900 Hz was meant, the range has to go lower (not done: it moves the dial for every preset).
+- Shellshock "Flatline" asked for a Ring Pitch of 1000 Hz (the range starts at 1500). It now says 1500. The sound is unchanged.
+- Found by the full preset audit in `docs/PRESET_AUDIT.md`.
 
 ### Nimbus 1.19.0 (2026-12-14): after Clouds: Clouds Texture, Delay Glide, grain-count level, feedback high-pass, freeze bloom
 - **Clouds Texture** (a key under the cloud's Freeze, off by default; with it off the sound is bit for bit 1.18.0 in Stretch and Looping Delay, checked with Feedback 0). On: in Stretch and Looping Delay, Texture sweeps a low-pass (below 50 %, down to about 47 Hz, with more ring at low Feedback) and a high-pass (above it) over the cloud, and Density smears it through a diffuser (eight allpass lines, Clouds' lengths scaled to the rate). In Granular, Texture above 75 % smears through the diffuser and the random per-grain filter is off. It sits before the feedback tap, so the feedback carries the filter and the smear.

@@ -276,7 +276,7 @@ namespace rkn
             { "Game: Weapon Punch",      { { pG (0), 3.0f }, { pF (0), 80 }, { pG (2), -3.0f }, { pF (2), 400 }, { pG (4), 2.5f }, { pF (4), 3500 }, { pCompThresh, -16 }, { pRatio, 4 }, { pAttack, 15 }, { pRelease, 80 }, { pCharacter, 70 } } },
             { "Game: Creature Body",     { { pG (0), 4.0f }, { pF (0), 120 }, { pG (2), 2.0f }, { pF (2), 600 }, { pG (5), -3.0f }, { pF (5), 9000 }, { pCompThresh, -20 }, { pRatio, 3 }, { pAttack, 25 }, { pRelease, 150 } } },
             { "Game: Radio Chatter",     { { pHP, 400 }, { pLP, 3500 }, { pG (3), 4.0f }, { pF (3), 1800 }, { pCompThresh, -26 }, { pRatio, 6 }, { pAttack, 2 }, { pRelease, 50 } } },
-            { "Game: Underwater",        { { pLP, 900 }, { pG (0), 3.0f }, { pF (0), 150 }, { pG (5), -12.0f }, { pF (5), 2000 }, { pCompThresh, -24 }, { pRatio, 3 } } },
+            { "Game: Underwater",        { { pLP, 2000 }, { pG (0), 3.0f }, { pF (0), 150 }, { pG (5), -12.0f }, { pF (5), 2000 }, { pCompThresh, -24 }, { pRatio, 3 } } },
             { "Game: Distant Explosion", { { pLP, 2500 }, { pG (0), 3.0f }, { pF (0), 60 }, { pG (2), -2.0f }, { pF (2), 800 }, { pCompThresh, -14 }, { pRatio, 2.5f }, { pAttack, 30 }, { pRelease, 300 } } },
             { "Game: Magic Air",         { { pHP, 200 }, { pG (5), 5.0f }, { pF (5), 11000 }, { pG (4), 2.0f }, { pF (4), 5000 }, { pCompThresh, -22 }, { pRatio, 2 } } },
             { "Game: UI Click Tight",    { { pHP, 150 }, { pG (2), -2.0f }, { pF (2), 500 }, { pG (4), 3.0f }, { pF (4), 4000 }, { pCompThresh, -18 }, { pRatio, 4 }, { pAttack, 1 }, { pRelease, 30 } } },
