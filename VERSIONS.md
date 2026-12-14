@@ -89,7 +89,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Reach | 1.2.3 |
 | | | Delve | 1.1.3 |
 | | | Prism | 2.28.0 |
-| | | Vane | 1.21.1 |
+| | | Vane | 1.22.0 |
 | | | Chantry | 1.27.0 |
 | | | Reckoner | 1.23.0 |
 | | | Nimbus | 1.18.0 |
@@ -116,6 +116,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Vane 1.22.0 (2026-12-14): the 3D look
+- **Vane gets Prism's 3D look** (the kit's, Anvil 1.15.0): all four pages (MAIN, EXTRAS, PASS, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 6.7 MB.
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
 
 ### Card effects move: Beastiary 1.30.0, Gurdy 0.4.0, Forged 0.4.0, Pestilence 0.3.0, Carrion 0.5.0 (2026-12-14)
 - **Beastiary**: no card effects any more; its gear has no card-effects row. The window is the plain one it had before them. Sound unchanged.
