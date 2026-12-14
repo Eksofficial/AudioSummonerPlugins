@@ -162,7 +162,7 @@ namespace
                 auto& p = room ("Hay Barn", 12.0f, 20.0f, 7.0f, MatWood, MatWood, MatWood, MatWood, MatEarth, MatWood, 49, 10.f, 35.f, 0.4f);
                 p.openness = 0.2f; p.outsideType = hollow::OutsideForest; p.outsideLevelDb = -3.f; p.occupancy = 0.15f;
             }
-            { Params d; d.autoTiming = 1; L.push_back ({ "Default Hall", d }); }   // (the Auto Timing switch is on in a new instance)   // 1.17.0: what a new instance opens as (it opened as "Tavern *" over this room)
+            { Params d; d.autoTiming = 1; L.push_back ({ "Default Hall", d }); }   // (the Auto Timing switch is on in a new instance)   // 1.18.0: what a new instance opens as (it opened as "Tavern *" over this room)
             return L;
         }();
         return list;

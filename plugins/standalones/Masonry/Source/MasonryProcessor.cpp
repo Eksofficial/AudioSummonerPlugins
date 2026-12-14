@@ -139,7 +139,7 @@ namespace
                 p.moveMode = MoveLine; p.moveSpeed = 14.0f; p.moveLoop = 1; p.doppler = 1;
                 p.lineAx = 1.5f; p.lineAy = 3.0f; p.lineBx = 22.5f; p.lineBy = 3.0f;
             }
-            L.push_back ({ "Default Room", Params {} });   // 1.18.0: what a new instance opens as (it opened as "Tavern *" over this room)
+            L.push_back ({ "Default Room", Params {} });   // 1.19.0: what a new instance opens as (it opened as "Tavern *" over this room)
             return L;
         }();
         return list;
@@ -198,7 +198,7 @@ namespace
                     q.fadeOutMs = 800.0f; q.reflectPct = 100.0f; q.diffuse = 0.4f;
                 }
             }
-            out.back().p = Params {};   // 1.18.0: "Default Room" is exactly the default (the pass above would give it the slapback of its far wall)
+            out.back().p = Params {};   // 1.19.0: "Default Room" is exactly the default (the pass above would give it the slapback of its far wall)
             return out;
         }();
         return list;

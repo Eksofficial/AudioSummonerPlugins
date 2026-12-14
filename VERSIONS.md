@@ -80,7 +80,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.13.0 |
+| | | Atlas | 1.14.0 |
 | | | Cataclysm | 2.5.0 |
 | | | Orbit | 1.4.0 |
 | | | Gallows | 1.0.1 |
