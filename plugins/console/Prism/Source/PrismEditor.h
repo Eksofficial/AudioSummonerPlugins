@@ -333,6 +333,7 @@ private:
     std::vector<float> pulses;   // ages in seconds of the sounds that went into the lanes
 
     pcon::Screen brand, presetScreen, hexScreen, chainScreen;
+    float hexHover = 0.0f; double hexEyeT = 0.0;            // 2.27.1: the hexagon's eye closes back into the number under the mouse
     int sel = 0;                                                             // the line whose dials are shown
     void selectLine (int L);
     std::vector<pcon::Dial*> lineDials[4];                                   // a row of controls for each line: they dim when the line is off

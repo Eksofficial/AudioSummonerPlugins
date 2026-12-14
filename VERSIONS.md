@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.2.1 |
 | | | Reach | 1.2.3 |
 | | | Delve | 1.1.3 |
-| | | Prism | 2.27.0 |
+| | | Prism | 2.27.1 |
 | | | Vane | 1.21.1 |
 | | | Chantry | 1.25.0 |
 | | | Reckoner | 1.22.2 |
@@ -116,6 +116,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Prism 2.27.1 (2026-12-14): the eye comes out of the number
+- Dark skin: the eye in the hexagon is no longer drawn in orange on top of the mode number. The number is the eye: while there is sound it squeezes shut into a line and opens as the eye, in the number's own colour; in silence, and while the mouse is over the hexagon, it closes back into the number. The light skin and the 3D look are unchanged.
+- Drawn on Linux in the dark skin at each stage of the change; not built for a DAW.
 
 ### Anvil 1.15.0 (2026-12-14): the 3D look (a test, off by default)
 - **Anvil gets Prism's 3D look**: "3D look (test)" in the preset menu puts all three pages (MAIN, EXTRAS, GAME) on Blender-rendered plates in both skins, clean and flat with four soft lights and no cast shadows, like Prism 2.27.0. The dark skin sits on the plain grey back (no ember fade, no smoke). Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. Off by default; the choice is kept on this computer (`anvil-3d.txt` next to the skin file). The sound is unchanged.
