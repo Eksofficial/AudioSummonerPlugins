@@ -1,4 +1,5 @@
 #include "ThudEditor.h"
+#include "ThudAssets.h"
 #include <algorithm>
 #include <cmath>
 
@@ -820,4 +821,5 @@ ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Bass impact a
     screen ({ 596, 430, 276, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::drawMeters (g, r.reduced (6.0f, 4.0f), meters); });
     toggleKey (pWetOnly, "WET ONLY", { 404, 554, 92, 28 }, 9.0f);
     beginPage (0);
+    enable3D (ThudAssets::getNamedResource, "Thud");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }

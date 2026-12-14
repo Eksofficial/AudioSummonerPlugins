@@ -97,7 +97,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Warden | 1.6.0 |
 | | | Fray | 1.12.0 |
 | | | Vault | 1.11.0 |
-| | | Thud | 1.9.0 |
+| | | Thud | 1.10.0 |
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Sanctum | 0.6.0 |
@@ -116,6 +116,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Thud 1.10.0 (2026-12-14): the 3D look
+- **Thud gets Prism's 3D look** (the kit's, Anvil 1.15.0): all three pages (MAIN, SOUND, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 4.6 MB.
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
 
 ### Fray 1.12.0 (2026-12-14): the 3D look
 - **Fray gets Prism's 3D look** (the kit's, Anvil 1.15.0): both pages (MAIN, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 3.0 MB.
