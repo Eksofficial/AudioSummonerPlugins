@@ -1,4 +1,5 @@
 #include "ReckonerEditor.h"
+#include "ReckonerAssets.h"
 #include <algorithm>
 #include <cmath>
 
@@ -1096,4 +1097,7 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     }
 
     beginPage (0);
+    if (learnKey != nullptr) keepFlat (*learnKey);                             // LISTEN grows and shrinks, MATCH TO IT comes and goes with the mode
+    if (matchKey != nullptr) keepFlat (*matchKey);
+    enable3D (ReckonerAssets::getNamedResource, "Reckoner");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }

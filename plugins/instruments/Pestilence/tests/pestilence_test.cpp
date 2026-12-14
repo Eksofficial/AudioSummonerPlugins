@@ -469,6 +469,31 @@ int main (int argc, char** argv)
         }
     }
 
+    // ---------------------------------------------------------------- Weight, Smash and Punch (0.4.0)
+    {
+        std::printf ("\n-- Weight, Smash and Punch (0.4.0)\n");
+        auto lowShare = [] (const Take& t, double fs)
+        {
+            Heft::Bq a, b; a.set (fs, 120, 0.707, false); b.set (fs, 120, 0.707, false); double lo = 0, all = 0;
+            for (long i = (long) fs; i < t.frames; ++i) { const double m = 0.5 * (t.x[(size_t) i * kMaxCh] + t.x[(size_t) i * kMaxCh + 1]); const double l = b.run (a.run (m)); lo += l * l; all += m * m; }
+            return 10 * std::log10 (lo / (all + 1e-30) + 1e-30);
+        };
+        double addLow = 0; int n = 0;
+        for (int i : { 0, 4, 11, 12 })
+        {
+            Params p = presetParams (i), z = p; z.v[pHeft] = z.v[pSmash] = z.v[pPunch] = 0;
+            const double l1 = lowShare (run (p, 48000.0, sk::OutMode::stereo, 6.0), 48000.0), l0 = lowShare (run (z, 48000.0, sk::OutMode::stereo, 6.0), 48000.0);
+            addLow += l1 - l0; ++n;
+        }
+        addLow /= n;
+        check (addLow >= 3.0, "Weight, Smash and Punch at their defaults add low end under the swarm");
+        Params f = presetParams (11); f.v[pHeft] = 100; f.v[pSmash] = 100; f.v[pPunch] = 100; f.v[pVolume] = 150; f.v[pCount] = 400; f.v[pAgitation] = 100;
+        const Stats st = stats (run (f, 48000.0, sk::OutMode::surround71, 8.0, 0));
+        check (st.finite, "everything at full in 7.1: finite");
+        check (st.peak <= 1.0, "everything at full in 7.1: peaks under 0 dBFS");
+        std::printf ("defaults add %.1f dB under 120 Hz; everything at full in 7.1: peak %.2f dBFS, DC %.5f\n", addLow, db (st.peak), st.dc);
+    }
+
     std::printf ("\n%s (%d checks, %d failures)\n", fails == 0 ? "ALL PASS" : "FAILURES", checks, fails);
     return fails == 0 ? 0 : 1;
 }

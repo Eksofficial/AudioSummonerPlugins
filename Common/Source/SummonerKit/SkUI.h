@@ -765,7 +765,7 @@ namespace sk::ui
 
     inline void ringKnob (juce::Graphics& g, juce::Point<float> c, float r, float pos, bool hot)
     {
-        if (sk::fx::controls3d()) { ringKnob3d (g, c, r, pos, hot); return; }
+        if (sk::fx::stoneControls()) { ringKnob3d (g, c, r, pos, hot); return; }
         constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;   // the design system's 288 degree sweep
         pos = juce::jlimit (0.0f, 1.0f, pos);
         const float a = a0 + pos * (a1 - a0), ar = r + 3.0f;
@@ -1016,7 +1016,7 @@ namespace sk::ui
             if (skc::codex)
             {
                 // Batch II: a hairline track, a gilt fill and a diamond thumb
-                if (sk::fx::controls3d()) { slider3d (g, x, w, cy, sliderPos, minPos, lift, s); return; }
+                if (sk::fx::stoneControls()) { slider3d (g, x, w, cy, sliderPos, minPos, lift, s); return; }
                 g.setColour (skc::border);
                 g.fillRect ((float) x, cy - 1.0f, (float) w, 2.0f);
                 const auto range = s.getRange();
@@ -2186,8 +2186,8 @@ namespace sk::ui
     class CardLayer : public juce::Component, private juce::Timer
     {
     public:
-        CardLayer (SkProcessorBase& p, juce::Component& editorIn, Page& page, const std::vector<int>& finishes)
-            : proc (p), editor (editorIn)
+        CardLayer (SkProcessorBase& p, juce::Component& editorIn, Page& page, const std::vector<int>& finishes, const std::vector<int>& wakeOn = {})
+            : proc (p), editor (editorIn), wakeParams (wakeOn), wakeMode (! wakeOn.empty())
         {
             setInterceptsMouseClicks (false, false);
             n = page.numFxCards();
@@ -2228,6 +2228,9 @@ namespace sk::ui
             if (m != sk::fx::off)
             {
                 sk::fx::Stone::get(); lastSum = paramSum(); startTimerHz (30);
+                if (wakeMode)   // (the screenshot tool: SK_CARD_WAKE=n draws card n awake)
+                    if (const char* w = std::getenv ("SK_CARD_WAKE"))
+                        if (const int k = std::atoi (w); juce::isPositiveAndBelow (k, n) && mainAtTop (k)) { cards[(size_t) k].wake = 1.0f; cards[(size_t) k].awake = -1.0e6f; }
                 if (! demoDone && std::getenv ("SK_CARD_DEMO") != nullptr)   // (the screenshot tool: a few seconds of the extras at once)
                     if (auto* pg = getParentComponent()) { demoDone = true; extras.demo (getLocalBounds().toFloat(), *pg, *this); }
             }
@@ -2252,8 +2255,12 @@ namespace sk::ui
                 f.strength = 0.55f;   // (Full draws the cards as Calm does: Full only adds the rare shine)
                 f.level = drawnLevel;
                 const float top = gc.art.isEmpty() ? gc.face.getY() + 30.0f : gc.art.getBottom() + 4.0f;
+                const float w = wakeMode ? cards[(size_t) i].wake : 1.0f;   // (wake mode: only a card that woke shows, fading in and out)
+                if (w <= 0.002f) continue;
+                if (w < 0.998f) g.beginTransparencyLayer (w);
                 sk::fx::paintFace (g, gc.face, gc.shape, gc.art, gc.face.translated ((float) pg->getX(), (float) pg->getY()),
                                    cards[(size_t) i].finish, f, top, gc.face.getBottom() - 46.0f);
+                if (w < 0.998f) g.endTransparencyLayer();
             }
             // the extras the switch turned on (embers, a ritual circle round a dial, cracks): over the faces, under every control
             extras.paint (g);
@@ -2271,6 +2278,7 @@ namespace sk::ui
             float delay = -1.0f;                             // a pop waiting to start (a preset pops the cards one after another)
             float quiet = 9.0f;                              // seconds since a control on it last moved (a drag pops once, then glows)
             float sincePop = 99.0f;                          // seconds since it last popped
+            float wake = 0.0f, awake = 99.0f;                // (wake mode) how much it shows, and seconds since it was last pointed at or turned with its main control at the top
         };
 
         double paramSum() const
@@ -2374,6 +2382,21 @@ namespace sk::ui
                 c.angV += (-120.0f * c.ang - 9.0f * c.angV) * dt;  c.ang += c.angV * dt;
                 c.scV  += (-160.0f * c.sc  - 11.0f * c.scV) * dt;  c.sc  += c.scV * dt;
                 if (f.pop > 0.0f || std::abs (c.ang) > 1.0e-4f || std::abs (c.angV) > 1.0e-3f || std::abs (c.sc) > 1.0e-4f) live = true;
+                if (wakeMode)
+                {
+                    // a card wakes while the pointer is on it or a control on it is being turned, and only while its main control is at
+                    // the top of its range; it fades out three seconds after
+                    c.awake = ((i == hovered || i == dragCard) && mainAtTop (i)) ? 0.0f : c.awake + rdt;
+                    const float want = c.awake < 3.0f ? 1.0f : 0.0f;
+                    if (std::abs (c.wake - want) > 0.002f)
+                    {
+                        c.wake = want > c.wake ? juce::jmin (1.0f, c.wake + rdt / 0.35f) : juce::jmax (0.0f, c.wake - rdt / 1.2f);
+                        repaint (geo[(size_t) i].face.expanded (2.0f).toNearestInt());
+                        live = true;
+                    }
+                    else c.wake = want;
+                    if (c.wake <= 0.0f) { placeArt (i); anyLive = anyLive || live; continue; }   // (asleep: nothing to draw)
+                }
                 placeArt (i);
                 if (live) { f.t += dt; repaintAround (i); }
                 else if (levelMoved) repaintRim (i);
@@ -2381,6 +2404,17 @@ namespace sk::ui
             }
             const int want = (anyLive || extras.active() || hovered >= 0 || dragCard >= 0) ? 30 : 10;
             if (getTimerInterval() != 1000 / want) startTimerHz (want);
+        }
+
+        // (wake mode) the card's main control is at the top of its range
+        bool mainAtTop (int i) const
+        {
+            if (! juce::isPositiveAndBelow (i, (int) wakeParams.size())) return false;
+            const int p = wakeParams[(size_t) i];
+            if (p == -2) return true;                    // (cardFxWakeOnPointer) any value: the pointer alone wakes it
+            if (! juce::isPositiveAndBelow (p, proc.numParams())) return false;
+            const auto& in = proc.info (p);
+            return proc.getParam (p) >= in.hi - juce::jmax (1.0e-4f, 0.001f * (in.hi - in.lo));
         }
 
         static void kick (Card& c, float strength, float wobble)
@@ -2448,6 +2482,8 @@ namespace sk::ui
 
         SkProcessorBase& proc;
         juce::Component& editor;
+        std::vector<int> wakeParams;                     // (wake mode) each card's main control
+        bool wakeMode = false;
         std::vector<Page::FxCard> geo;
         std::vector<Card> cards;
         int n = 0, hovered = -1, dragCard = -1, sweepNext = 1, fxMode = -1, frame = 0;
@@ -2559,13 +2595,13 @@ namespace sk::ui
                                        skc::brass.interpolatedWith (skc::text, lk.tint), outSm);
             }
             // the card effects' stone and fog (opt-in: Editor::enableCardFx; off by default)
-            if (sk::fx::plateWanted())
+            if (sk::fx::plateWanted() && ! sk::fx::wakeOnly())
                 if (const int m = sk::fx::mode(); m != sk::fx::off) plateFx.under (g, getLocalBounds().toFloat(), (float) time, inSm, m == sk::fx::calm);
         }
 
         void endClip (juce::Graphics& g)
         {
-            if (sk::fx::plateWanted())
+            if (sk::fx::plateWanted() && ! sk::fx::wakeOnly())
                 if (const int m = sk::fx::mode(); m != sk::fx::off) plateFx.over (g, getLocalBounds().toFloat(), inSm, m == sk::fx::calm);
             g.restoreState();
             if (sk::motion::on() && outSm > 0.04f)
@@ -3116,6 +3152,12 @@ namespace sk::ui
                 resized();
             }
         }
+        // Opt-in (Beastiary): the card effects show only on a card that wakes: one the pointer is on or whose control is being turned, while
+        // its main control (one parameter per card, in card order; -1 = never) is at the top of its range; it fades out three seconds after.
+        // The rest of the window and the plate stay as they are with the effects off. Call before enableCardFx().
+        void cardFxWakeOn (std::vector<int> mainParams) { fxWake = std::move (mainParams); sk::fx::wakeOnly() = true; }
+        // Opt-in: the same, with no control rule: a card wakes while the pointer is on it or one of its controls is turned.
+        void cardFxWakeOnPointer() { cardFxWakeOn (std::vector<int> (64, -2)); }
         // a gear pop-up's content with the card-effects switch at its foot (unchanged when the window has not called enableCardFx)
         std::unique_ptr<juce::Component> withFxSwitch (std::unique_ptr<juce::Component> c)
         {
@@ -3759,16 +3801,18 @@ namespace sk::ui
         {
             // three rows: Full / Calm / Off, the texture (stone, bone, obsidian), and the extras (embers, circle, cracks)
             explicit FxBox (sk::fx::EffectsSwitch::Colours c)
-                : sw (c, [] (float h) { return skc::sans (h); }),
+                : sw (c, [] (float h) { return skc::sans (h); }, {}, sk::fx::ownSwitch().isNotEmpty() ? sk::fx::EffectsSwitch::onOffRow : sk::fx::EffectsSwitch::modeRow),
                   tex (c, [] (float h) { return skc::sans (h); }, {}, sk::fx::EffectsSwitch::textureRow),
                   ext (c, [] (float h) { return skc::sans (h); }, {}, sk::fx::EffectsSwitch::extrasRow)
             {
+                const bool own = sk::fx::ownSwitch().isNotEmpty();   // (one ON / OFF row)
                 for (auto* r : { &sw, &tex, &ext })
                 {
+                    if (own && r != &sw) continue;
                     addAndMakeVisible (*r);
                     r->onChange = [this] (int) { repaint(); if (auto* k = findParentComponentOfClass<juce::CallOutBox>()) k->repaint(); };
                 }
-                setSize (290, 16 + 3 * 30);
+                setSize (290, 16 + (own ? 1 : 3) * 30);
             }
             void resized() override
             {
@@ -3783,13 +3827,14 @@ namespace sk::ui
         bool fxWanted = false, fxOwnGear = true, finished = false, fxBuilt = false;
         bool fxControlsOn = false;
         std::vector<int> fxFinishes;
+        std::vector<int> fxWake;                         // (cardFxWakeOn) each card's main control
         std::vector<std::unique_ptr<CardLayer>> cardLayers;
         void buildCardFx()
         {
             fxBuilt = true;
             cardLayers.clear();
             for (auto& pg : pages)
-                if (pg.numFxCards() > 0) cardLayers.push_back (std::make_unique<CardLayer> (proc, *this, pg, fxFinishes));
+                if (pg.numFxCards() > 0) cardLayers.push_back (std::make_unique<CardLayer> (proc, *this, pg, fxFinishes, fxWake));
             const int m = sk::fx::mode();
             for (auto& l : cardLayers) l->sync (m);
         }

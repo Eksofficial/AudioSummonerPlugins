@@ -134,6 +134,203 @@ private:
 };
 
 //==============================================================================
+// The output meter in the footer: a peak bar (60 dB, falling 20 dB a second), the number, and a light that is on while the limiter takes level off.
+class WtOutMeter : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+{
+public:
+    explicit WtOutMeter (WarbandAudioProcessor& p) : proc (p)
+    {
+        setTooltip ("Output level (peak, falling 20 dB a second). The light comes on while the limiter at the Ceiling is taking level off.");
+        startTimerHz (30);
+    }
+    ~WtOutMeter() override { stopTimer(); }
+
+    void paint (juce::Graphics& g) override
+    {
+        const float cy = (float) getHeight() * 0.5f;
+        g.setColour (limiting ? wt::alert : wt::border);
+        g.fillEllipse (2.0f, cy - 4.0f, 8.0f, 8.0f);
+        if (! limiting) { g.setColour (wt::line); g.drawEllipse (2.0f, cy - 4.0f, 8.0f, 8.0f, 1.0f); }
+        const float x0 = 20.0f, bw = 104.0f;
+        const float f = juce::jlimit (0.0f, 1.0f, (peakDb + 60.0f) / 60.0f);
+        g.setColour (wt::bg);
+        g.fillRoundedRectangle (x0, cy - 4.0f, bw, 8.0f, 2.0f);
+        g.setColour (peakDb >= -1.0f ? wt::rust : (peakDb >= -6.0f ? wt::alert : wt::brass));
+        g.fillRoundedRectangle (x0, cy - 4.0f, bw * f, 8.0f, 2.0f);
+        g.setColour (wt::border);
+        g.drawRoundedRectangle (x0, cy - 4.0f, bw, 8.0f, 2.0f, 1.0f);
+        g.setColour (wt::dim);
+        g.setFont (wt::sans (11.0f));
+        wt::fitText (g, peakDb < -59.0f ? juce::String ("-inf") : juce::String (peakDb, 1) + " dB", (int) (x0 + bw + 8.0f), 0, getWidth() - (int) (x0 + bw + 8.0f), getHeight(),
+                     juce::Justification::centredLeft);
+    }
+
+private:
+    void timerCallback() override
+    {
+        const float now = proc.getMeterPeak();
+        peakDb = juce::jmax (now, peakDb - 20.0f / 30.0f);
+        const bool lim = proc.getMeterGr() < -0.3f;
+        if (lim) holdLight = 6;
+        const bool show = holdLight > 0;
+        if (holdLight > 0) --holdLight;
+        if (show != limiting) limiting = show;
+        repaint();
+    }
+
+    WarbandAudioProcessor& proc;
+    float peakDb = -100.0f;
+    bool limiting = false;
+    int holdLight = 0;
+};
+
+//==============================================================================
+// MIX tab, card version: a framed card per layer with a live picture (its tone curve), and one for Duck (what it does to the army).
+class WtMixCard : public juce::Component, private juce::Timer
+{
+public:
+    // layer >= 0: that layer's card; layer < 0: the Duck card
+    WtMixCard (WarbandAudioProcessor& p, int layerIndex) : proc (p), layer (layerIndex)
+    {
+        auto& st = proc.apvts;
+        auto add = [&] (int param, const juce::String& label)
+        {
+            auto r = std::make_unique<WtRow> (st, param, label);
+            r->setLabelWidth (44);
+            addAndMakeVisible (*r);
+            rows.push_back (std::move (r));
+        };
+        if (layer >= 0)
+        {
+            add (wb::layerParam (layer, wb::lyLevel), "Level");
+            add (wb::layerParam (layer, wb::lyLow), "Low");
+            add (wb::layerParam (layer, wb::lyHigh), "High");
+            solo = std::make_unique<WtMiniToggle> (st, wb::layerParam (layer, wb::lySolo), "S", false);
+            mute = std::make_unique<WtMiniToggle> (st, wb::layerParam (layer, wb::lyMute), "M", true);
+            addAndMakeVisible (*solo);
+            addAndMakeVisible (*mute);
+        }
+        else
+        {
+            add (wb::pDuck, "Duck");
+            add (wb::pDuckRel, "Release");
+        }
+        startTimerHz (12);
+    }
+    ~WtMixCard() override { stopTimer(); }
+
+    void resized() override
+    {
+        const int w = getWidth();
+        const int rowH = 18;
+        const int top = 20;
+        const int x = 112;
+        for (size_t i = 0; i < rows.size(); ++i)
+            rows[i]->setBounds (x, top + (int) i * rowH, w - x - 8, rowH);
+        if (solo != nullptr) { solo->setBounds (w - 46, 4, 17, 15); mute->setBounds (w - 25, 4, 17, 15); }
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto b = getLocalBounds().toFloat().reduced (0.5f);
+        const bool isLayer = layer >= 0;
+        const bool soloed = isLayer && proc.getParam (wb::layerParam (layer, wb::lySolo)) > 0.5f;
+        const bool muted  = isLayer && proc.getParam (wb::layerParam (layer, wb::lyMute)) > 0.5f;
+        bool anySolo = false;
+        for (int l = 0; l < wb::kNumLayers; ++l) anySolo = anySolo || proc.getParam (wb::layerParam (l, wb::lySolo)) > 0.5f;
+        const bool silent = isLayer && (muted || (anySolo && ! soloed));
+
+        g.setColour (wt::panel.withAlpha (0.55f));
+        g.fillRoundedRectangle (b, 5.0f);
+        g.setColour (soloed ? wt::brass : wt::border);
+        g.drawRoundedRectangle (b, 5.0f, soloed ? 1.5f : 1.0f);
+
+        // header: pip, numeral, name
+        g.setColour (silent ? wt::dim.withAlpha (0.6f) : wt::brass);
+        g.fillEllipse (9.0f, 9.0f, 5.0f, 5.0f);
+        g.setFont (wt::title (11.5f));
+        const juce::String name = isLayer ? juce::String (wb::kLayerNames[layer]).toUpperCase() : juce::String ("DUCK");
+        wt::fitText (g, name, 20, 3, 90, 17, juce::Justification::centredLeft);
+        if (silent)
+        {
+            g.setColour (wt::dim);
+            g.setFont (wt::sans (9.5f, true));
+            const int nx = 20 + (int) juce::GlyphArrangement::getStringWidth (wt::title (11.5f), name) + 10;
+            wt::fitText (g, muted ? "MUTED" : "NOT SOLOED", nx, 3, getWidth() - nx - 52, 17, juce::Justification::centredLeft);
+        }
+
+        // the picture
+        const auto pic = juce::Rectangle<float> (8.0f, 24.0f, 96.0f, (float) getHeight() - 32.0f);
+        g.setColour (wt::bg);
+        g.fillRoundedRectangle (pic, 3.0f);
+        g.setColour (wt::border);
+        g.drawRoundedRectangle (pic, 3.0f, 1.0f);
+        g.saveState();
+        g.reduceClipRegion (pic.toNearestInt());
+        const auto ink = silent ? wt::dim.withAlpha (0.5f) : wt::brass;
+        juce::Path curve, fillP;
+        const float cx0 = pic.getX() + 3.0f, cx1 = pic.getRight() - 3.0f, cy = pic.getCentreY(), ch = pic.getHeight() * 0.5f - 4.0f;
+        if (isLayer)
+        {
+            const double lv = proc.getParam (wb::layerParam (layer, wb::lyLevel));
+            const double lo = std::pow (10.0, proc.getParam (wb::layerParam (layer, wb::lyLow)) / 20.0);
+            const double hi = std::pow (10.0, proc.getParam (wb::layerParam (layer, wb::lyHigh)) / 20.0);
+            g.setColour (wt::border);
+            g.fillRect (cx0, cy, cx1 - cx0, 1.0f);   // 0 dB
+            for (int i = 0; i <= 48; ++i)
+            {
+                const double t = i / 48.0, f = 40.0 * std::pow (16000.0 / 40.0, t);
+                const double lp = 1.0 / std::sqrt (1.0 + (f / 250.0) * (f / 250.0));
+                const double hp = (f / 3500.0) / std::sqrt (1.0 + (f / 3500.0) * (f / 3500.0));
+                const double db = lv + 20.0 * std::log10 (std::max (0.05, 1.0 + lp * (lo - 1.0) + hp * (hi - 1.0)));
+                const float x = cx0 + (float) t * (cx1 - cx0), y = cy - (float) juce::jlimit (-1.0, 1.0, db / 24.0) * ch;
+                if (i == 0) { curve.startNewSubPath (x, y); fillP.startNewSubPath (x, cy); fillP.lineTo (x, y); }
+                else { curve.lineTo (x, y); fillP.lineTo (x, y); }
+            }
+            fillP.lineTo (cx1, cy);
+            fillP.closeSubPath();
+            g.setColour (ink.withAlpha (0.18f));
+            g.fillPath (fillP);
+            g.setColour (ink);
+            g.strokePath (curve, juce::PathStrokeType (1.6f));
+        }
+        else
+        {
+            // your sound (a block) and the army's level under it: down by Duck while it plays, back over the Release
+            const double amt = proc.getParam (wb::pDuck) / 100.0, rel = proc.getParam (wb::pDuckRel) / 1000.0;
+            const float x0 = pic.getX() + 4.0f, x1 = pic.getRight() - 4.0f, yTop = pic.getY() + 5.0f, yBot = pic.getBottom() - 5.0f;
+            const float onA = x0 + (x1 - x0) * 0.12f, onB = x0 + (x1 - x0) * 0.42f;
+            g.setColour (wt::steel.withAlpha (0.5f));
+            g.fillRect (onA, yTop, onB - onA, 5.0f);   // your sound
+            const float dn = (float) (amt * 0.874);
+            for (int i = 0; i <= 60; ++i)
+            {
+                const float x = x0 + (x1 - x0) * (float) i / 60.0f;
+                float gain = 1.0f;
+                if (x >= onA && x <= onB) gain = 1.0f - dn;
+                else if (x > onB) gain = 1.0f - dn * (float) std::exp (-(double) (x - onB) / ((x1 - x0) * 0.58 * (0.05 + rel) / 1.05) * 1.0);
+                const float y = yBot - gain * (yBot - (yTop + 12.0f));
+                if (i == 0) curve.startNewSubPath (x, y); else curve.lineTo (x, y);
+            }
+            g.setColour (ink);
+            g.strokePath (curve, juce::PathStrokeType (1.6f));
+            g.setColour (wt::dim);
+            g.setFont (wt::sans (8.5f));
+            wt::fitText (g, "your sound", (int) onA - 2, (int) yTop + 6, 60, 10, juce::Justification::centredLeft);
+        }
+        g.restoreState();
+    }
+
+private:
+    void timerCallback() override { if (isShowing()) repaint(); }
+
+    WarbandAudioProcessor& proc;
+    int layer;
+    std::vector<std::unique_ptr<WtRow>> rows;
+    std::unique_ptr<WtMiniToggle> solo, mute;
+};
+
+//==============================================================================
 class WarbandAudioProcessorEditor : public juce::Component, private juce::Timer, private grimoire::Listener
 {
 public:
@@ -167,14 +364,15 @@ private:
     WtTextButton spaceButton { "CHOOSE A SPACE ..." };
     std::unique_ptr<WtToggleRow> babbleToggle;
     WtMeterBox meters { proc };
+    WtOutMeter outMeter { proc };
     WtArrowButton undoButton { false }, redoButton { true };
     WtTextButton licenseButton { "UNLICENSED - ENTER KEY" };
     sk::help::Button helpButton;
     sk::help::TooltipWindow tooltips { this, 650 };
     int touchTicks = 0;
 
-    std::array<std::unique_ptr<WtTextButton>, 5> tabs;
-    std::array<WtPage, 5> pages;
+    std::array<std::unique_ptr<WtTextButton>, 6> tabs;
+    std::array<WtPage, 6> pages;
     std::vector<std::unique_ptr<WtRow>> rows;
     std::unique_ptr<WtToggleRow> chantToggle;
     std::unique_ptr<WtShapeGrid> shapeGrid;
@@ -185,6 +383,10 @@ private:
     WtRow* lfeRow = nullptr;
     WtRow* wrapRow = nullptr;
     std::unique_ptr<WtToggleRow> headphonesToggle, lockToggle;
+    std::unique_ptr<WtRow> footDry, footArmy;   // Dry and Army Level in the footer, always at hand
+    std::vector<std::unique_ptr<WtMiniToggle>> miniToggles;
+    std::vector<std::unique_ptr<WtMixCard>> mixCards;
+    std::vector<std::unique_ptr<WtToggleRow>> extraToggles;   // Clean Voices, Clean Echo
     std::unique_ptr<juce::ButtonParameterAttachment> bypassAtt;
     int currentTab = 0;
 

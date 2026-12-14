@@ -1,5 +1,6 @@
 #include "SkPlaceClip.h"
 #include "TemperEditor.h"
+#include "TemperAssets.h"
 #include <algorithm>
 #include "SkPresetMenu.h"
 #include "SkSkinPref.h"
@@ -36,12 +37,72 @@ namespace tcon
         g.setColour (c); g.setFont (darkSkin ? sk::slate::font (9.5f).withExtraKerningFactor (0.1f) : mono (9.5f)); g.drawText (darkSkin ? sk::slate::corrupt (t.toUpperCase(), (int) r.getX() * 31 + (int) r.getY()) : t, r, j, false);
     }
 
+    // ---- the 3D look (2.24, a test): plates rendered in Blender under the live parts (Prism's, 2.27)
+    const Plates& plates (int slot)
+    {
+        juce::SharedResourcePointer<PlateStore> store;                       // kept alive by every open window's own pointer
+        slot = juce::jlimit (0, 7, slot);
+        auto& p = (darkSkin ? store->dark : store->light)[(size_t) slot];
+        if (! p.tried)
+        {   // plate_<skin>_<base|lit|sheen>[_p<slot>] (slot 0 has no suffix)
+            p.tried = true;
+            auto img = [&] (const char* kind, const char* ext)
+            {
+                const juce::String nm = juce::String ("plate_") + (darkSkin ? "dark_" : "light_") + kind + (slot > 0 ? "_p" + juce::String (slot) : juce::String()) + "_" + ext;
+                int n = 0;
+                if (const char* d = TemperAssets::getNamedResource (nm.toRawUTF8(), n)) return juce::ImageFileFormat::loadFrom (d, (size_t) n);
+                return juce::Image();
+            };
+            p.base = img ("base", "jpg"); p.lit = img ("lit", "jpg"); p.sheen = img ("sheen", "png");
+        }
+        return p;
+    }
+    int slotOf (const juce::Component& c)
+    {
+        if (auto* con = dynamic_cast<const TemperConsole*> (&c)) return con->plateSlot();
+        if (auto* con = c.findParentComponentOfClass<TemperConsole>()) return con->plateSlot();
+        return 0;
+    }
+    void drawPlate (juce::Graphics& g, const juce::Image& img, juce::Point<float> at, juce::Rectangle<float> clip)
+    {
+        if (! img.isValid()) return;
+        const float k = (float) TemperConsole::kW / (float) img.getWidth();         // window px per plate px
+        const auto src = ((clip + at) / k).getSmallestIntegerContainer().getIntersection (img.getBounds());
+        if (src.isEmpty()) return;
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (clip.getSmallestIntegerContainer());
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        g.setOpacity (1.0f);                                                      // an image takes the current colour's alpha
+        g.drawImage (img.getClippedImage (src), src.toFloat() * k - at);
+    }
+    juce::Point<float> windowPos (const juce::Component& c)
+    {
+        if (auto* con = c.findParentComponentOfClass<TemperConsole>()) return con->getLocalPoint (&c, juce::Point<float>());
+        return c.getPosition().toFloat();
+    }
+    bool on3D (const juce::Component& c)
+    {
+        if (! threeD) return false;
+        auto* con = c.findParentComponentOfClass<TemperConsole>();
+        return con != nullptr && con->show3D();
+    }
+
     //==========================================================================
     void Key::paint (juce::Graphics& g)
     {
         const auto b = getLocalBounds().toFloat().reduced (1.0f);
         const bool on = isOn && isOn();
         if (screenStyle) { sk::slate::screenKey (g, b, text, font, on, over, down, lit, kScreen); return; }
+        if (plated && on3D (*this))
+        {   // the cap is on the plate; lit, it is the lit plate's; the label is drawn
+            if (on) drawPlate (g, plates (slotOf (*this)).lit, windowPos (*this), getLocalBounds().toFloat());
+            const auto cap = b.reduced (0.8f, 0.0f).withTrimmedTop (0.4f).withTrimmedBottom (1.8f);
+            if (down || over) { g.setColour (down ? juce::Colours::black.withAlpha (0.16f) : juce::Colours::white.withAlpha (0.07f)); g.fillRoundedRectangle (cap, 4.5f); }
+            g.setColour (on ? (darkSkin ? sk::slate::bg : lit.darker (0.9f)) : (darkSkin ? sk::slate::ink : kInk));
+            g.setFont (darkSkin ? sk::slate::font (font * 0.95f).withExtraKerningFactor (0.06f) : mono (font));
+            g.drawText (darkSkin ? text.toUpperCase() : text, cap.reduced (2.0f, 0.0f).translated (0.0f, down ? 1.0f : 0.0f), juce::Justification::centred, true);
+            return;
+        }
         if (darkSkin) { sk::slate::key (g, b, text, font, on, over, down, lit == kLit ? sk::slate::emberHi : lit); return; }
         g.setColour (kCreamLo.darker (0.35f)); g.fillRoundedRectangle (b, 5.0f);
         const auto face = b.withTrimmedBottom (down ? 1.0f : 4.0f).withTrimmedTop (down ? 3.0f : 0.0f);
@@ -111,7 +172,47 @@ namespace tcon
         const float n = norm();
         auto dir = [] (float t) { const float a = juce::degreesToRadians (-135.0f + 270.0f * t); return juce::Point<float> (std::sin (a), -std::cos (a)); };
         const float ringR = R * 0.80f, ringW = R * 0.17f, capR = R * 0.62f;
-        if (darkSkin) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
+        if (plated && on3D (*this))
+        {   // the collar, the channel and the cap are on the plate: the arc, the pointer (and the dark skin's ticks and ember dot) are drawn
+            if (darkSkin)
+            {
+                const float r = R - 9.0f, ir = r - 6.0f;
+                constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;
+                const float ang = a0 + juce::jlimit (0.0f, 1.0f, n) * (a1 - a0);
+                g.setColour (grimoire::col::fg.withAlpha (0.22f));
+                for (int i = 0; i < 24; ++i)
+                {
+                    const float a = (float) i / 24.0f * juce::MathConstants<float>::twoPi, r0 = r + 3.0f, r1 = r + ((i % 2) ? 5.5f : 8.0f) * 0.7f;
+                    g.drawLine (cx + r0 * std::sin (a), cy - r0 * std::cos (a), cx + r1 * std::sin (a), cy - r1 * std::cos (a), 1.0f);
+                }
+                if (n > 0.001f)
+                {
+                    juce::Path v; v.addCentredArc (cx, cy, r, r, 0.0f, a0, ang, true);
+                    g.setColour (sk::slate::ember.withAlpha (0.25f)); g.strokePath (v, juce::PathStrokeType (4.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                    g.setColour (sk::slate::ember); g.strokePath (v, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                }
+                g.setColour (grimoire::col::fg);
+                g.drawLine (cx + ir * 0.25f * std::sin (ang), cy - ir * 0.25f * std::cos (ang), cx + ir * 0.92f * std::sin (ang), cy - ir * 0.92f * std::cos (ang), 1.8f);
+                g.setColour (sk::slate::ember);
+                g.fillEllipse (cx + (ir + 0.5f) * std::sin (ang) - 2.0f, cy - (ir + 0.5f) * std::cos (ang) - 2.0f, 4.0f, 4.0f);
+            }
+            else
+            {
+                if (n > 0.002f)
+                {
+                    juce::Path arc;
+                    arc.addCentredArc (cx, cy, ringR, ringR, 0.0f, juce::degreesToRadians (-135.0f), juce::degreesToRadians (-135.0f + 270.0f * n), true);
+                    g.setColour (col (0xffee8f2e).withAlpha (0.25f)); g.strokePath (arc, juce::PathStrokeType (ringW * 1.05f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+                    g.setColour (col (0xffee8f2e)); g.strokePath (arc, juce::PathStrokeType (ringW * 0.7f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+                }
+                const auto d = dir (n);
+                g.setColour (juce::Colours::white.withAlpha (0.45f));
+                g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f + 0.8f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f + 0.8f, 3.0f);
+                g.setColour (col (0xff4a5668));
+                g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f, 3.0f);
+            }
+        }
+        else if (darkSkin) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
         else
         {
         // slate ticks: top and the two ends of the sweep
@@ -200,7 +301,7 @@ namespace tcon
     {
         const auto b = getLocalBounds().toFloat();
         const float rad = juce::jmin (11.0f, b.getHeight() * 0.35f);
-        g.setColour (darkSkin ? sk::slate::line : col (0xff0a0d0c)); g.fillRoundedRectangle (b, rad);
+        if (! (plated && on3D (*this))) { g.setColour (darkSkin ? sk::slate::line : col (0xff0a0d0c)); g.fillRoundedRectangle (b, rad); }   // 3D: the bezel is on the plate
         const auto in = b.reduced (1.5f);
         g.setColour (kScreen); g.fillRoundedRectangle (in, rad - 1.5f);
         {
@@ -234,13 +335,22 @@ namespace tcon
         const auto tr = track();
         const float n = norm();
         const auto lit = darkSkin ? sk::slate::emberHi : col (0xffe0a040);
+        const bool p3 = plated && on3D (*this);                              // 3D: the slot and the thumb are the plate's
         caption (g, label, { 0.0f, 0.0f, 52.0f, b.getHeight() }, kInk);
-        g.setColour (darkSkin ? sk::slate::line : kCreamLo.darker (0.35f)); g.fillRoundedRectangle (tr, 2.0f);
+        if (! p3) { g.setColour (darkSkin ? sk::slate::line : kCreamLo.darker (0.35f)); g.fillRoundedRectangle (tr, 2.0f); }
         g.setColour (lit); g.fillRoundedRectangle (tr.withWidth (juce::jmax (2.0f, tr.getWidth() * n)), 2.0f);
         if (darkSkin && n > 0.02f) sk::slate::halo (g, { tr.getX() + tr.getWidth() * n, tr.getCentreY() }, 10.0f, lit, 0.3f);
         const juce::Rectangle<float> th (tr.getX() + tr.getWidth() * n - 5.0f, b.getCentreY() - 9.0f, 10.0f, 18.0f);
+        if (p3)
+        {   // the lit plate has the thumb at the middle of the slot: its cap only, with a soft shadow of its own
+            for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.09f)); g.fillRoundedRectangle (th.expanded ((float) i * 0.8f).translated (0.8f, 1.6f), 3.0f + (float) i * 0.8f); }
+            drawPlate (g, plates (slotOf (*this)).lit, windowPos (*this) - juce::Point<float> (tr.getWidth() * (n - 0.5f), 0.0f), th.expanded (0.6f));
+        }
+        else
+        {
         g.setColour (darkSkin ? sk::slate::ink : kCreamHi); g.fillRoundedRectangle (th, 3.0f);
         g.setColour (juce::Colours::black.withAlpha (0.45f)); g.drawRoundedRectangle (th, 3.0f, 1.0f);
+        }
         if (atMax()) maxRunes (g, { th.getCentreX(), th.getY() + 2.0f }, index, 16.0f);
         const juce::Rectangle<float> pill (b.getRight() - 70.0f, b.getCentreY() - 9.0f, 68.0f, 18.0f);
         g.setColour (kScreen); g.fillRoundedRectangle (pill, 3.0f);
@@ -701,6 +811,79 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     mixStrip = std::make_unique<tcon::Strip> (typed, pMix, "MIX");       mixStrip->setBounds (32, 552, 320, 32); addAndMakeVisible (*mixStrip);
     chip.setBounds (372, 553, 156, 30);
     outStrip = std::make_unique<tcon::Strip> (typed, pOutput, "OUTPUT"); outStrip->setBounds (548, 552, 320, 32); addAndMakeVisible (*outStrip);
+    markPlated();
+    set3D (tcon::threeD);                                                  // the 3D look: the console's look (no menu item)
+}
+
+// the 3D look (2.24): which parts are on the plates. Every key, dial, screen and strip of the window, but the licence key (it goes once the key
+// is in), the title screen's page key and a key on a screen's glass; the cells' segments and the drag chip stay drawn
+void TemperConsole::markPlated()
+{
+    using namespace tcon;
+    auto pg = [this] (const juce::Component* c) { for (const auto& e : pageOf) if (e.c == c) return e.page; return 0; };
+    auto onGlass = [&] (const juce::Component* c)
+    {
+        for (auto* x : getChildren()) if (x != c && dynamic_cast<Screen*> (x) != nullptr && pg (x) == pg (c) && x->getBounds().expanded (1).contains (c->getBounds())) return true;
+        return false;
+    };
+    for (auto* c : getChildren())
+    {
+        if (auto* k = dynamic_cast<Key*> (c)) k->plated = k != &licenceKey && ! k->screenStyle && ! onGlass (k);
+        else if (auto* d = dynamic_cast<Dial*> (c)) d->plated = true;
+        else if (auto* x = dynamic_cast<Screen*> (c)) x->plated = true;
+        else if (auto* st = dynamic_cast<tcon::Strip*> (c)) st->plated = true;
+    }
+}
+
+void TemperConsole::set3D (bool on)
+{
+    tcon::threeD = on;
+    helpButton.setAlpha (show3D() ? 0.0f : 1.0f);   // the plate has the help key (it still takes the click)
+    plateCache = {}; sheenCache = {};
+    repaint();
+}
+
+// for the screenshot tool (SK_LAYOUT): the plated parts on show as JSON, which tools/console3d/console_scene.py models
+void TemperConsole::dumpLayout (const juce::File& f)
+{
+    using namespace tcon;
+    auto rect = [] (juce::Rectangle<float> r) { juce::Array<juce::var> a; a.add (r.getX()); a.add (r.getY()); a.add (r.getWidth()); a.add (r.getHeight()); return juce::var (a); };
+    auto obj = [] { return juce::var (new juce::DynamicObject()); };
+    juce::var root = obj(); auto* rd = root.getDynamicObject();
+    rd->setProperty ("page", plateSlot()); rd->setProperty ("w", kW); rd->setProperty ("h", kH); rd->setProperty ("dark", darkSkin);
+    rd->setProperty ("plugin", "Temper"); rd->setProperty ("klit", (int) (kLit.getARGB() & 0xffffff));
+    juce::Array<juce::var> pan, ks, ds, ss, fs;
+    std::vector<juce::Rectangle<float>> pr { { 20, 14, 860, 40 }, { 20, 548, 860, 40 } };          // as paint() draws them
+    if (page == 1) pr.push_back ({ 20, 64, 860, 240 });
+    if (page == 2) pr.push_back ({ 20, 198, 860, 206 });
+    if (page >= 1) { for (const auto& e : extraPanels) if (e.pg == page) pr.push_back (e.r); }
+    else { pr.push_back ({ 20, 64, 860, 240 }); pr.push_back ({ 228, 312, 280, 228 }); pr.push_back ({ 516, 312, 364, 228 }); }
+    for (auto& r : pr) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (r)); o.getDynamicObject()->setProperty ("well", false); pan.add (o); }
+    for (auto* c : getChildren())
+    {
+        if (! c->isVisible()) continue;
+        const auto r = rect (c->getBounds().toFloat());
+        if (auto* k = dynamic_cast<Key*> (c))
+        {
+            if (! k->plated) continue;
+            auto o = obj(); auto* d = o.getDynamicObject();
+            d->setProperty ("r", r); d->setProperty ("t", k->text); d->setProperty ("font", k->font);
+            d->setProperty ("lit", (int) (k->lit.getARGB() & 0xffffff)); d->setProperty ("own", k->lit != kLit); ks.add (o);
+        }
+        else if (auto* dl = dynamic_cast<Dial*> (c)) { if (dl->plated) { auto o = obj(); o.getDynamicObject()->setProperty ("r", r); ds.add (o); } }
+        else if (auto* x = dynamic_cast<Screen*> (c)) { if (x->plated) { auto o = obj(); o.getDynamicObject()->setProperty ("r", r); ss.add (o); } }
+        else if (auto* st = dynamic_cast<tcon::Strip*> (c))
+        {
+            if (! st->plated) continue;
+            auto o = obj(); auto* d = o.getDynamicObject();
+            d->setProperty ("r", r);
+            d->setProperty ("track", rect (st->trackRect() + st->getPosition().toFloat())); d->setProperty ("pill", rect (st->pillRect() + st->getPosition().toFloat()));
+            fs.add (o);
+        }
+    }
+    rd->setProperty ("panels", pan); rd->setProperty ("keys", ks); rd->setProperty ("dials", ds); rd->setProperty ("screens", ss); rd->setProperty ("faders", fs);
+    rd->setProperty ("help", rect (helpButton.getBounds().toFloat()));
+    f.replaceWithText (juce::JSON::toString (root));
 }
 
 //==============================================================================
@@ -847,7 +1030,27 @@ void TemperConsole::presetMenu()
     sk::clip::addItems (m, typed, typed.getName());                                   // PLACE: copy / paste between consoles (SkPlaceClip.h)
     m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
-                     [this] (int r) { if (sk::clip::handle (r, typed, typed.getName())) return; if (r > 0) typed.applyPreset (r - 1); });
+                     [this] (int r)
+                     {
+                         if (sk::clip::handle (r, typed, typed.getName())) return; if (r > 0) typed.applyPreset (r - 1);
+                     });
+}
+
+void TemperConsole::paintOverChildren (juce::Graphics& g)
+{
+    if (! show3D()) return;
+    const auto& sh = tcon::plates (plateSlot()).sheen;                             // the glass over the screens catches the light
+    if (! sh.isValid()) return;
+    const auto b = getLocalBounds().toFloat();
+    const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    const int pw = (int) std::ceil (b.getWidth() * sc), ph = (int) std::ceil (b.getHeight() * sc);
+    if (! sheenCache.isValid() || sheenCache.getWidth() != pw || sheenCacheSlot != plateSlot() || sheenCacheDark != tcon::darkSkin)
+    {
+        sheenCache = juce::Image (juce::Image::ARGB, pw, ph, true); sheenCacheSlot = plateSlot(); sheenCacheDark = tcon::darkSkin;
+        juce::Graphics ig (sheenCache); ig.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        ig.drawImage (sh, juce::Rectangle<float> (0.0f, 0.0f, (float) pw, (float) ph));
+    }
+    g.setOpacity (1.0f); g.drawImage (sheenCache, b);
 }
 
 void TemperConsole::filesDropped (const juce::StringArray& files, int, int)
@@ -922,7 +1125,10 @@ void TemperConsole::timerCallback()
         const juce::String tx = juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String();
         if (c.first->text != tx) { c.first->text = tx; c.first->repaint(); }
     }
-    if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick(); }     // for the screenshot tool
+    if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick();     // for the screenshot tool
+                           if (const char* em = std::getenv ("SK_MODE")) { typed.setParamFromUi (pMode, (float) std::atoi (em)); shownMode = mode(); setMode (shownMode); }   // the 3D plates: MAIN in each mode
+                           if (const char* e3 = std::getenv ("SK_3D")) set3D (std::atoi (e3) != 0);
+                           if (const char* lp = std::getenv ("SK_LAYOUT")) dumpLayout (juce::File (juce::String (lp))); }
     for (auto& k : modeKeys) k->refresh();
     exportSeg->refresh(); qualitySeg->refresh();
     mixDial->refresh(); outDial->refresh(); mixStrip->refresh(); outStrip->refresh();
@@ -951,7 +1157,20 @@ void TemperConsole::paint (juce::Graphics& g)
         cream (gg, { 228, 312, 280, 228 });
         cream (gg, { 516, 312, 364, 228 });
     };
-    if (darkSkin)
+    if (show3D())
+    {   // the 3D look: the rendered plate (scaled once to the screen's pixels and kept), then the live parts on top
+        const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+        const int pw = (int) std::ceil (b.getWidth() * sc), ph = (int) std::ceil (b.getHeight() * sc);
+        if (! plateCache.isValid() || plateCache.getWidth() != pw || plateCacheDark != darkSkin || plateCacheSlot != plateSlot())
+        {
+            plateCache = juce::Image (juce::Image::RGB, pw, ph, false);
+            juce::Graphics ig (plateCache); ig.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+            ig.drawImage (plates (plateSlot()).base, juce::Rectangle<float> (0.0f, 0.0f, (float) pw, (float) ph));
+            plateCacheDark = darkSkin; plateCacheSlot = plateSlot(); sheenCache = {};
+        }
+        g.setOpacity (1.0f); g.drawImage (plateCache, b);                // no ember glow between the panels: the dark skin stays clean, like Prism's
+    }
+    else if (darkSkin)
     {
         sk::slate::backdrop (g, b);                                   // the glow behind is live (it breathes); the panels and their nails are drawn once and kept
         const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());

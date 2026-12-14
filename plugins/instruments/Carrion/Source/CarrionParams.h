@@ -8,7 +8,7 @@
 
 namespace crn
 {
-    enum ParamIndex { pHall, pHallSize, pDrive, pTone, pCut, pWidth, pVelocity, pVolume, kNumParams };
+    enum ParamIndex { pHall, pHallSize, pDrive, pTone, pCut, pWidth, pVelocity, pVolume, pHeft, pSmash, pPunch, kNumParams };   // 0.6.0 adds the last three
 
     inline const sk::ParamInfo kParams[kNumParams] =
     {
@@ -20,6 +20,9 @@ namespace crn
         sk::cont ("width",    "Width",     0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::cont ("vel",      "Velocity",  0.0f, 100.0f, 1.0f, 70.0f, 0, "%"),
         sk::cont ("volume",   "Volume",    0.0f, 150.0f, 1.0f, 85.0f, 0, "%"),
+        sk::cont ("heft",     "Heft",    0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont ("smash",    "Smash",     0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont ("punch",    "Punch",     0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
     };
 
     // Presets change the master section only: the pads are yours (Restore all pads in the window brings back the factory ones).
@@ -28,13 +31,16 @@ namespace crn
         static const std::vector<sk::Preset> p =
         {
             { "Lair",            {} },
-            { "Dry and close",   { { pHall, 5 }, { pHallSize, 20 }, { pDrive, 0 }, { pWidth, 45 }, { pTone, 52 }, { pCut, 14 }, { pVelocity, 75 } } },
-            { "Cavern",          { { pHall, 55 }, { pHallSize, 85 }, { pTone, 42 }, { pWidth, 80 }, { pDrive, 12 }, { pCut, 8 }, { pVelocity, 60 }, { pVolume, 80 } } },
-            { "Open sky",        { { pHall, 12 }, { pHallSize, 60 }, { pTone, 56 }, { pCut, 18 }, { pWidth, 85 }, { pDrive, 4 }, { pVelocity, 55 } } },
-            { "Crypt",           { { pHall, 40 }, { pHallSize, 55 }, { pTone, 38 }, { pDrive, 15 }, { pCut, 6 }, { pWidth, 50 }, { pVelocity, 65 }, { pVolume, 80 } } },
-            { "Heavy and dark",  { { pDrive, 35 }, { pTone, 30 }, { pCut, 4 }, { pHall, 20 }, { pHallSize, 50 }, { pWidth, 70 }, { pVelocity, 90 }, { pVolume, 80 } } },
-            { "Bright and near", { { pHall, 10 }, { pTone, 68 }, { pCut, 22 }, { pWidth, 50 }, { pHallSize, 30 }, { pDrive, 5 }, { pVelocity, 60 } } },
-            { "Game ready",      { { pHall, 0 }, { pDrive, 5 }, { pCut, 15 }, { pWidth, 40 }, { pVolume, 95 }, { pHallSize, 20 }, { pTone, 55 }, { pVelocity, 40 } } },
+            { "Dry and close",   { { pHeft, 35 }, { pSmash, 45 }, { pPunch, 40 }, { pHall, 5 }, { pHallSize, 20 }, { pDrive, 0 }, { pWidth, 45 } } },
+            { "Cavern",          { { pHeft, 60 }, { pSmash, 35 }, { pHall, 55 }, { pHallSize, 85 }, { pTone, 42 }, { pWidth, 80 } } },
+            { "Open sky",        { { pHeft, 30 }, { pPunch, 25 }, { pHall, 12 }, { pHallSize, 60 }, { pTone, 56 }, { pCut, 18 }, { pWidth, 85 } } },
+            { "Crypt",           { { pHeft, 55 }, { pSmash, 40 }, { pHall, 40 }, { pHallSize, 55 }, { pTone, 38 }, { pDrive, 15 } } },
+            { "Heavy and dark",  { { pHeft, 85 }, { pSmash, 45 }, { pPunch, 50 }, { pDrive, 35 }, { pTone, 30 }, { pCut, 4 }, { pHall, 20 } } },
+            { "Bright and near", { { pHeft, 25 }, { pSmash, 35 }, { pPunch, 45 }, { pHall, 10 }, { pTone, 68 }, { pCut, 22 }, { pWidth, 50 } } },
+            { "Game ready",      { { pHeft, 55 }, { pSmash, 40 }, { pPunch, 45 }, { pHall, 0 }, { pDrive, 5 }, { pCut, 15 }, { pWidth, 40 }, { pVolume, 95 } } },
+            { "Colossus",        { { pHeft, 95 }, { pSmash, 50 }, { pPunch, 60 }, { pHall, 35 }, { pHallSize, 75 }, { pTone, 40 }, { pDrive, 18 }, { pWidth, 80 } } },
+            { "In your face",    { { pHeft, 70 }, { pSmash, 70 }, { pPunch, 70 }, { pHall, 8 }, { pHallSize, 25 }, { pDrive, 12 }, { pWidth, 50 } } },
+            { "Light and airy",  { { pHeft, 10 }, { pSmash, 15 }, { pPunch, 20 }, { pHall, 30 }, { pTone, 60 }, { pCut, 25 } } },
         };
         return p;
     }
@@ -51,6 +57,9 @@ namespace crn
             case pWidth:    return "How wide the front pair is: 0 is mono, 100 is wide.";
             case pVelocity: return "How much MIDI velocity changes each pad: 0 plays every note at full force.";
             case pVolume:   return "The output level, into a true-peak limiter that keeps the peaks under -1 dBTP.";
+            case pHeft:   return "Heft: the creature's weight under the sound (the master's, for every pad; a layer's own Weight is its mass): a sub an octave below its own low end, and two low chest resonances that its weight rings. More is a bigger animal.";
+            case pSmash:    return "A three-band compressor that brings up the tails, the breath and the room, so the sound is dense and close.";
+            case pPunch:    return "A slow-attack compressor that lets the front of each hit, step or wingbeat through, then holds the body up.";
             default:        return "";
         }
     }

@@ -54,13 +54,22 @@ namespace sk::fx
         }
         return def;
     }
+    // Opt-in (Beastiary, useOwnSwitch): this plugin's own ON / OFF instead of the shared switch, kept in its own file
+    // (AudioSummoner/card-effects-<name>.txt, "on=1"); ON is Calm and is the default; no texture or embers choice (the plugin's defaults).
+    inline juce::String& ownSwitch() { static juce::String s; return s; }
+    inline juce::File ownFile() { return prefFile().getSiblingFile ("card-effects-" + ownSwitch() + ".txt"); }
     inline Prefs readPrefs()
     {
-        const auto s = prefFile().loadFileAsString();
         Prefs p;
-        p.fx = prefKey (s, "fx", off, 2);
-        p.tex = prefKey (s, "tex", stoneTex, 2);
-        p.extras = prefKey (s, "embers", 0, 1) ? embersFx : 0;
+        if (ownSwitch().isNotEmpty())
+            p.fx = prefKey (ownFile().loadFileAsString(), "on", 1, 1) ? calm : off;
+        else
+        {
+            const auto s = prefFile().loadFileAsString();
+            p.fx = prefKey (s, "fx", off, 2);
+            p.tex = prefKey (s, "tex", stoneTex, 2);
+            p.extras = prefKey (s, "embers", 0, 1) ? embersFx : 0;
+        }
         // (the screenshot tool)
         if (const char* e = std::getenv ("SK_CARD_FX")) p.fx = juce::jlimit (0, 2, std::atoi (e));
         if (const char* e = std::getenv ("SK_CARD_TEX")) { const juce::String t (e); p.tex = t == "bone" ? boneTex : (t == "obsidian" ? obsidianTex : stoneTex); }
@@ -72,20 +81,36 @@ namespace sk::fx
     inline std::atomic<int>& texRef()    { static std::atomic<int> m { readPrefs().tex }; return m; }
     inline std::atomic<int>& extrasRef() { static std::atomic<int> m { readPrefs().extras }; return m; }
     inline std::atomic<juce::int64>& readAt() { static std::atomic<juce::int64> t { juce::Time::currentTimeMillis() }; return t; }
+    // A plugin may fix its own look instead (opt-in, one binary per plugin: fixLook): its window then shows no switch or rows,
+    // ignores the shared file and never writes it. -1 = not fixed (the shared switch).
+    inline std::atomic<int>& fixedModeRef()   { static std::atomic<int> m { -1 }; return m; }
+    inline std::atomic<int>& fixedExtrasRef() { static std::atomic<int> m { 0 }; return m; }
+    inline void fixLook (int m, int extras) { fixedExtrasRef() = extras; fixedModeRef() = juce::jlimit (0, 2, m); }
+    inline bool lookFixed() { return fixedModeRef().load() >= 0; }
     // the current mode (another plugin's window may have changed it: the file is read again every second and a half)
     inline int mode()
     {
+        if (const int f = fixedModeRef().load(); f >= 0) return f;
         const auto now = juce::Time::currentTimeMillis();
         if (now - readAt().load() > 1500) { readAt() = now; const auto p = readPrefs(); modeRef() = p.fx; texRef() = p.tex; extrasRef() = p.extras; }
         return modeRef().load();
     }
     inline int texture() { mode(); return texRef().load(); }
-    // the texture of a wide or Grand Hand window: bone (the default) or obsidian
-    inline int handTexture() { return texture() == obsidianTex ? obsidianTex : boneTex; }
-    inline bool extra (int e) { return (mode() != off) && (extrasRef().load() & e) != 0; }
+    // the texture a Hand window shows until the user picks one in the TEXTURE row: bone, unless the plugin asks for obsidian (Beastiary does)
+    inline int& handDefault() { static int t = boneTex; return t; }
+    // the texture of a wide or Grand Hand window: bone or obsidian (the user's pick, or the plugin's default)
+    inline int handTexture() { const int t = texture(); return t == stoneTex ? handDefault() : t; }
+    inline bool extra (int e) { return (mode() != off) && ((lookFixed() ? fixedExtrasRef().load() : extrasRef().load()) & e) != 0; }
     inline void writePrefs()
     {
         readAt() = juce::Time::currentTimeMillis();
+        if (ownSwitch().isNotEmpty())   // (its own file only: the shared switch is left alone)
+        {
+            const auto o = ownFile();
+            o.getParentDirectory().createDirectory();
+            o.replaceWithText ("on=" + juce::String (modeRef().load() != off ? 1 : 0) + "\n");
+            return;
+        }
         const auto f = prefFile();
         f.getParentDirectory().createDirectory();
         const int x = extrasRef().load();
@@ -95,6 +120,13 @@ namespace sk::fx
     inline void setMode (int m)     { modeRef() = juce::jlimit (0, 2, m); writePrefs(); }
     inline void setTexture (int t)  { texRef() = juce::jlimit (0, 2, t); writePrefs(); }
     inline void setExtra (int e, bool on) { extrasRef() = on ? (extrasRef().load() | e) : (extrasRef().load() & ~e); writePrefs(); }
+    inline void useOwnSwitch (const juce::String& name)
+    {
+        ownSwitch() = name;
+        const auto p = readPrefs();
+        modeRef() = p.fx; texRef() = p.tex; extrasRef() = p.extras;
+        readAt() = juce::Time::currentTimeMillis();
+    }
     inline const char* modeName (int m) { return m == full ? "Full" : (m == calm ? "Calm" : "Off"); }
 
     // this plugin's window asked for the plate's stone and fog (sk::ui::Editor::enableCardFx sets it; one binary per plugin)
@@ -102,6 +134,14 @@ namespace sk::fx
     // The opt-in plugin's knobs and sliders are carved stone (a stone cap and thumb with a glowing groove, cut tracks, a cast shadow) while the effects
     // are on (SkUI.h ringKnob3d, slider3d); the same shapes and colours. Off, or in any plugin that does not opt in, they are drawn exactly as before.
     inline bool controls3d() { return plateWanted() && mode() != off; }
+    // a plugin may keep its own knobs and sliders while the effects are on (Beastiary does): set false before enableCardFx()
+    inline bool& stoneControlsWanted() { static bool b = true; return b; }
+    inline bool stoneControls() { return stoneControlsWanted() && controls3d(); }
+    // Opt-in (Beastiary): obsidian's veins as a faint hairline web instead of the wider ember veins.
+    inline bool& hairlineVeins() { static bool b = false; return b; }
+    // Opt-in (Beastiary, sk::ui::Editor::cardFxWakeOn): the window stays as it is with the effects off, and only a card that wakes shows them
+    // (no stone, fog or glow on the window or the plate).
+    inline bool& wakeOnly() { static bool b = false; return b; }
 
     //==========================================================================
     // Noise (deterministic: a fixed integer hash, no random state)
@@ -314,7 +354,23 @@ namespace sk::fx
                 if (l < 0.0f) p = over ({ 0, 0, 0, juce::jmin (0.6f, -l * 0.6f) }, p);
                 const float e = edge[(size_t) (y * w + x)];
                 if (e < 0.9f) p = over ({ 0.75f, 0.78f, 0.9f, 0.12f * (1.0f - e / 0.9f) }, p);   // a sharp facet edge catches the light
-                // ember veins
+                // ember veins (or, opt-in, a hairline web: denser, thinner and fainter)
+                if (hairlineVeins())
+                {
+                    const float wq = fbm (wx / 40.0f, wy / 40.0f, seed + 61u, 2) * 50.0f;
+                    const float cn = std::abs (fbm ((wx + wq) / 102.0f, (wy - wq) / 102.0f, seed + 41u, 4) - 0.5f);
+                    const float runs = valueNoise (wx / 110.0f, wy / 110.0f, seed + 71u);
+                    if (runs > 0.22f)
+                    {
+                        const float r = (runs - 0.22f) / 0.78f;
+                        const float core = (0.0007f + 0.0010f * r) * 0.55f, glow = core + (0.0033f + 0.0090f * r) * 0.35f;
+                        if (cn < core) putPx (vd, x, y, { 1.0f, 0.55f, 0.30f, 0.85f });
+                        else if (cn < glow) { const float t = 1.0f - (cn - core) / (glow - core); putPx (vd, x, y, { 0.9f, 0.15f, 0.04f, 0.55f * t * t }); }
+                        if (cn < glow * 1.3f) p = over ({ 0.05f, 0.0f, 0.0f, 0.3f }, p);
+                    }
+                    putPx (bd, x, y, p);
+                    continue;
+                }
                 const float wq = fbm (wx / 40.0f, wy / 40.0f, seed + 61u, 2) * 50.0f;
                 const float cn = std::abs (fbm ((wx + wq) / 170.0f, (wy - wq) / 170.0f, seed + 41u, 4) - 0.5f);
                 const float runs = valueNoise (wx / 110.0f, wy / 110.0f, seed + 71u);
@@ -838,8 +894,16 @@ namespace sk::fx
             const bool on = extra (embersFx), calmMode = mode() == calm;
             cool -= dt;
             const bool sudden = inEnv > 0.05f && inEnv > slow * 2.5f && inEnv >= recent * 0.8f;   // well over the last second or so, near the loudest lately
-            slow += (inEnv - slow) * (inEnv > slow ? 0.03f : 0.02f);
-            recent = juce::jmax (inEnv, recent * 0.997f);
+            if (steady)   // in seconds, whatever the frame rate: the average of about the last second, the loudest of the last few seconds
+            {
+                slow += (inEnv - slow) * (1.0f - std::exp (-dt / (inEnv > slow ? 1.0f : 1.5f)));
+                recent = juce::jmax (inEnv, recent * std::exp (-dt * 0.35f));   // (halves in 2 s)
+            }
+            else   // (per frame: the old behaviour, kept for the plugins that have not opted in)
+            {
+                slow += (inEnv - slow) * (inEnv > slow ? 0.03f : 0.02f);
+                recent = juce::jmax (inEnv, recent * 0.997f);
+            }
             if (on && sudden && cool <= 0.0f && motes.empty() && ! area.isEmpty())
             {
                 cool = calmMode ? 9.0f : 5.0f;
@@ -861,6 +925,8 @@ namespace sk::fx
             motes.erase (std::remove_if (motes.begin(), motes.end(), [&] (const Mote& m) { return m.age >= m.life || ! on; }), motes.end());
         }
         bool active() const { return ! motes.empty(); }
+        // opt-in (a Rite): the detector counts in seconds, not frames, and a burst rises where the fewest controls hide it
+        bool steady = false;
 
         void paint (juce::Graphics& g) const
         {
@@ -894,7 +960,8 @@ namespace sk::fx
         void demo (juce::Rectangle<float> area, juce::Component& root, juce::Component& layer)
         {
             collectCuts (root, layer);
-            burst (area, 14, false);
+            const bool calmDemo = steady && mode() == calm;   // (steady: the burst this window really makes)
+            burst (area, calmDemo ? 7 : 14, calmDemo);
             for (int i = 0; i < 30; ++i) step (1.0f / 30.0f, area, root, layer, 0.0f);
             layer.repaint();
         }
@@ -908,21 +975,44 @@ namespace sk::fx
 
         void burst (juce::Rectangle<float> area, int count, bool calmMode)
         {
-            const float cx = area.getX() + area.getWidth() * (0.15f + 0.7f * rnd.nextFloat());   // a burst rises from one part of the window
+            float cx = area.getX() + area.getWidth() * (0.15f + 0.7f * rnd.nextFloat());   // a burst rises from one part of the window
+            if (steady) cx = openColumn (area);
             for (int i = 0; i < count; ++i)
             {
                 Mote m;
-                m.ember = rnd.nextFloat() < 0.55f;
+                m.ember = steady ? i < (count * 7 + 5) / 10 : rnd.nextFloat() < 0.55f;   // (steady: the same share of embers in every burst, 5 of 7 in Calm)
                 m.x = cx + (rnd.nextFloat() - 0.5f) * area.getWidth() * 0.45f;
                 m.y = area.getBottom() - area.getHeight() * 0.5f * rnd.nextFloat();
                 m.vx = (rnd.nextFloat() - 0.5f) * 10.0f;
                 m.vy = -(m.ember ? 26.0f + 30.0f * rnd.nextFloat() : 14.0f + 14.0f * rnd.nextFloat()) * (calmMode ? 0.7f : 1.0f);
                 m.age = -0.25f * rnd.nextFloat();   // (not all at once)
                 m.life = m.ember ? 1.6f + 1.4f * rnd.nextFloat() : 2.2f + 1.2f * rnd.nextFloat();
-                m.r = 0.6f + 0.9f * rnd.nextFloat();
+                m.r = steady ? 0.9f + 0.6f * rnd.nextFloat() : 0.6f + 0.9f * rnd.nextFloat();   // (steady: no specks too small to see)
                 m.ph = rnd.nextFloat() * 6.28f;
                 motes.push_back (m);
             }
+        }
+        // (steady) of a few random places, the one whose column (where its motes rise) is least covered by controls
+        float openColumn (juce::Rectangle<float> area)
+        {
+            float best = 0.0f, bestFree = -1.0f;
+            const float half = area.getWidth() * 0.225f;
+            for (int c = 0; c < 6; ++c)
+            {
+                const float x = area.getX() + area.getWidth() * (0.15f + 0.7f * rnd.nextFloat());
+                const auto col = juce::Rectangle<float> (x - half, area.getY() + area.getHeight() * 0.25f, half * 2.0f, area.getHeight() * 0.75f).getIntersection (area);
+                int total = 0, free = 0;
+                for (int sy = 0; sy < 12; ++sy)
+                    for (int sx = 0; sx < 12; ++sx)
+                    {
+                        const auto pt = juce::Point<float> (col.getX() + col.getWidth() * ((float) sx + 0.5f) / 12.0f, col.getY() + col.getHeight() * ((float) sy + 0.5f) / 12.0f).roundToInt();
+                        ++total;
+                        if (! cuts.containsPoint (pt)) ++free;
+                    }
+                const float f = (float) free / (float) juce::jmax (1, total);
+                if (f > bestFree + 0.02f) { bestFree = f; best = x; }
+            }
+            return best;
         }
         // every control drawn above the layer, in the layer's coordinates (the motes never cross them)
         void collectCuts (juce::Component& root, juce::Component& layer)
@@ -964,13 +1054,14 @@ namespace sk::fx
     {
     public:
         struct Colours { juce::Colour ink, dim, accent, line, fill; };
-        enum Kind { modeRow = 0, textureRow = 1, extrasRow = 2 };
+        enum Kind { modeRow = 0, textureRow = 1, extrasRow = 2, onOffRow = 3 };   // (onOffRow: a plugin with its own switch, ON = Calm)
         EffectsSwitch (Colours c, std::function<juce::Font (float)> fontIn = {}, juce::String labelIn = {}, int kindIn = modeRow)
             : col (c), font (std::move (fontIn)), label (std::move (labelIn)), kind (kindIn)
         {
             if (label.isEmpty()) label = kind == textureRow ? "TEXTURE" : (kind == extrasRow ? "EMBERS" : "CARD EFFECTS");
             setTooltip (kind == textureRow ? "The texture of the window while the card effects are on: ossuary bone, or obsidian with ember veins."
                       : kind == extrasRow  ? "Embers and ash while the card effects are on: a short burst rises when the sound turns suddenly loud, never over a control."
+                      : kind == onOffRow   ? "Card effects in this plugin's window: On or Off."
                                            : "Card effects: finishes, stone and a glow that follows the sound. Full, Calm or Off; every Audio Summoner plugin on this computer follows this switch.");
             setSize (250, 26);
             shown = state();
@@ -983,7 +1074,7 @@ namespace sk::fx
             auto f = [this] (float h) { return font ? font (h) : juce::Font (juce::FontOptions (h)); };
             const auto b = getLocalBounds().toFloat();
             const float lw = b.getWidth() * 0.40f;
-            const bool live = kind == modeRow || mode() != off;   // (the rows under the switch are dimmed while it is off)
+            const bool live = kind == modeRow || kind == onOffRow || mode() != off;   // (the rows under the switch are dimmed while it is off)
             g.setColour (col.dim);
             g.setFont (f (10.0f));
             g.drawFittedText (label, b.withWidth (lw - 4.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
@@ -1010,12 +1101,13 @@ namespace sk::fx
             const int k = juce::jlimit (0, count() - 1, (int) (x / ((b.getWidth() - lw) / (float) count())));
             static const int order[3] = { full, calm, off };
             if (kind == modeRow)         setMode (order[k]);
+            else if (kind == onOffRow)   setMode (k == 0 ? calm : off);
             else if (kind == textureRow) setTexture (k == 0 ? boneTex : obsidianTex);
             else                         setExtra (embersFx, k == 0);
             shown = state();
             repaint();
             if (auto* p = getParentComponent()) p->repaint();   // (the rows under the switch dim with it)
-            if (onChange) onChange (kind == modeRow ? order[k] : k);
+            if (onChange) onChange (kind == modeRow ? order[k] : (kind == onOffRow ? (k == 0 ? calm : off) : k));
         }
 
     private:
@@ -1029,7 +1121,8 @@ namespace sk::fx
         {
             static const int order[3] = { full, calm, off };
             if (kind == modeRow) return order[k] == mode();
-            if (kind == textureRow) return (texRef().load() == obsidianTex) == (k == 1);
+            if (kind == onOffRow) return (k == 0) == (mode() != off);
+            if (kind == textureRow) return (handTexture() == obsidianTex) == (k == 1);
             return ((extrasRef().load() & embersFx) != 0) == (k == 0);
         }
         juce::String name (int k) const
@@ -1037,7 +1130,7 @@ namespace sk::fx
             static const char* m[3] = { "FULL", "CALM", "OFF" };
             static const char* t[2] = { "BONE", "OBSIDIAN" };
             static const char* x[2] = { "ON", "OFF" };
-            return kind == modeRow ? m[k] : (kind == textureRow ? t[k] : x[k]);
+            return kind == modeRow ? m[k] : (kind == textureRow ? t[k] : x[k]);   // (onOffRow: ON / OFF, as the extras)
         }
         void timerCallback() override { if (state() != shown) { shown = state(); repaint(); } }
     };
@@ -1046,14 +1139,16 @@ namespace sk::fx
     class WithSwitch : public juce::Component
     {
     public:
-        static constexpr int kFoot = 40 + 2 * 30;   // the switch, then the TEXTURE and EMBERS rows
+        // the switch, then the TEXTURE and EMBERS rows (a plugin with its own switch: one ON / OFF row)
+        const bool own = ownSwitch().isNotEmpty();
+        const int kFoot = own ? 40 : 40 + 2 * 30;
         WithSwitch (std::unique_ptr<juce::Component> c, EffectsSwitch::Colours col, std::function<juce::Font (float)> font = {})
-            : content (std::move (c)), sw (col, font), tex (col, font, {}, EffectsSwitch::textureRow), ext (col, font, {}, EffectsSwitch::extrasRow)
+            : content (std::move (c)), sw (col, font, {}, own ? EffectsSwitch::onOffRow : EffectsSwitch::modeRow),
+              tex (col, font, {}, EffectsSwitch::textureRow), ext (col, font, {}, EffectsSwitch::extrasRow)
         {
             addAndMakeVisible (*content);
             addAndMakeVisible (sw);
-            addAndMakeVisible (tex);
-            addAndMakeVisible (ext);
+            if (! own) { addAndMakeVisible (tex); addAndMakeVisible (ext); }
             line = col.line;
             setSize (juce::jmax (content->getWidth(), 260), content->getHeight() + kFoot);
         }

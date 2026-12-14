@@ -92,6 +92,10 @@ namespace wb
             smK = 1.0 - std::exp (-1.0 / (0.020 * sr));
             smEK = 1.0 - std::exp (-1.0 / (0.120 * sr));
             gainK = 1.0 - std::exp (-1.0 / (0.0104 * sr));
+            tnLoC = std::exp (-2.0 * pi * 250.0 / sr);
+            tnHiC = std::exp (-2.0 * pi * 3500.0 / sr);
+            duckAtkC = std::exp (-1.0 / (0.004 * sr));
+            duckRefC = std::exp (-1.0 / (4.0 * sr));
             ctlN = std::max (1, (int) std::lround (16.0 * sr / 48000.0));
 
             reset();
@@ -172,7 +176,7 @@ namespace wb
             for (auto& d : ea) std::fill (d.begin(), d.end(), 0.0);
 
             initStatics();
-            rbSeed = 0x2545F491u; smSnap = true;
+            rbSeed = 0x2545F491u; smSnap = true; laySnap = true; duckEnv = duckRef = 0.0;
             wp = ewp = erW = sbp = fdnW = mbp = 0;
             diffPos.fill (0); dfPos.fill (0); fdnLp.fill (0.0);
             eaPos[0] = eaPos[1] = 0;
@@ -198,7 +202,7 @@ namespace wb
             for (auto& v : voices)
             {
                 v.gain = v.phi = v.hpS = v.z1 = v.z2 = v.lp1 = v.lp2 = v.lp3 = v.duck = 0.0;
-                v.outL = v.outR = v.phiInc = 0.0;
+                v.outL = v.outR = v.phiInc = v.still = v.stillT = v.tnA = v.tnB = 0.0;
                 v.adOk = false; v.adx = v.adF = 0.0;
                 v.babRng = v.babSeed; v.babOff = 0.0; v.babT = 0; v.babJump = false;
             }
@@ -302,6 +306,39 @@ namespace wb
         // Babble: each voice now and then hops to a different moment of the input (a different word), through the
         // same fade the delay jumps use. Not part of the presets.
         void setBabble (bool on, double amount) { babbleOn = on; babbleAmt = amount; }
+
+        // Layers: for each of Army, Deep, Giants and Octave Up, { level dB, low dB, high dB, solo, mute } (kNumLayers x 5 floats,
+        // the order of layerParam). Solo and mute act on the voices only. Neutral settings leave the sound bit for bit as it was.
+        void setLayers (const float* p)
+        {
+            bool anySolo = false;
+            for (int l = 0; l < kNumLayers; ++l) anySolo = anySolo || p[l * 5 + lySolo] > 0.5f;
+            layToneOn = false;
+            for (int l = 0; l < kNumLayers; ++l)
+            {
+                const float* q = p + l * 5;
+                const bool on = q[lyMute] < 0.5f && (! anySolo || q[lySolo] > 0.5f);
+                layGT[(size_t) l] = on ? std::pow (10.0, q[lyLevel] / 20.0) : 0.0;
+                layLo[(size_t) l] = std::pow (10.0, q[lyLow] / 20.0);
+                layHi[(size_t) l] = std::pow (10.0, q[lyHigh] / 20.0);
+                if (q[lyLow] != 0.0f || q[lyHigh] != 0.0f) layToneOn = true;
+            }
+            if (laySnap) { for (int l = 0; l < kNumLayers; ++l) layG[(size_t) l] = layGT[(size_t) l]; laySnap = false; }
+        }
+
+        // Duck: the army (everything but your dry sound) goes down while your input is playing. amount 0..1, release in ms.
+        // Clean Voices: a short crossfade between a voice's two readings only when it hops back (see voiceTaps). Clean Echo: a clear echo.
+        void setClean (bool voices, bool echo)
+        {
+            cleanVoices = voices;
+            if (echo != cleanEcho) { cleanEcho = echo; dirty = true; }
+        }
+
+        void setDuck (double amount, double releaseMs)
+        {
+            duckAmt = amount;
+            duckRelC = std::exp (-1.0 / (std::max (releaseMs, 10.0) * 0.001 * sr));
+        }
         // 0: off, 1: cubic reads for small crowds, 2: cubic reads and three taps (the default); for tests
         void setSmallMode (int m) { smallMode = m; }
 
@@ -407,6 +444,7 @@ namespace wb
             limRelC  = std::exp (-1.0 / (0.080 * sr));
             const double farDark = 0.5 + 0.5 * std::exp (-distM / 120.0);   // a far army's echo and tail are darker too
             echoLpC  = std::exp (-2.0 * pi * std::max (900.0, (3600.0 - 1900.0 * airK - 800.0 * forestK) * farDark) / sr);
+            if (cleanEcho) echoLpC = std::exp (-2.0 * pi * 9000.0 / sr);   // Clean Echo: only a light roll-off
             echoDiffG = 0.5 + 0.25 * forestK;
             revLpC   = std::exp (-2.0 * pi * (10000.0 - 7000.0 * airK) / sr);
             rhpC     = std::exp (-2.0 * pi * 90.0 / sr);
@@ -473,27 +511,7 @@ namespace wb
                 if (phi < 0.0) phi += 1.0;
                 v.phi = phi;
 
-                const double vw = v.win;
-                const bool three = vi >= GB || (smallCrowd && smallMode > 1);
-                const bool cubic = smallCrowd || vi >= GB;
-                const double s1 = rdIn (cubic, v.delay + phi * vw);
-                double ph2 = phi + (three ? 0.33333333 : 0.5);
-                if (ph2 >= 1.0) ph2 -= 1.0;
-                const double s2 = rdIn (cubic, v.delay + ph2 * vw);
-                const double g1 = hann01 (phi);
-                double sv;
-
-                if (three)
-                {
-                    double ph3 = phi + 0.66666667;
-                    if (ph3 >= 1.0) ph3 -= 1.0;
-                    const double s3 = rdIn (cubic, v.delay + ph3 * vw);
-                    sv = (s1 * g1 + s2 * hann01 (ph2) + s3 * hann01 (ph3)) * 0.66666667;
-                }
-                else
-                {
-                    sv = s1 * g1 + s2 * (1.0 - g1);
-                }
+                double sv = voiceTaps (v, vi >= GB || (smallCrowd && smallMode > 1), smallCrowd || vi >= GB, phi);
 
                 v.hpS = v.hpC * v.hpS + (1.0 - v.hpC) * sv;
                 sv -= v.hpS;
@@ -507,6 +525,7 @@ namespace wb
                 v.lp2 = lpc * v.lp2 + (1.0 - lpc) * v.lp1;
 
                 sv = satV (v, v.lp2 * v.drv) * v.drvC * vgn;
+                if (layActive) sv = layerShape (v, vi, sv);
                 if (v.kind == 1 || v.kind == 2)
                 {
                     v.lp3 = lpc * v.lp3 + (1.0 - lpc) * sv;   // no fizz from the grit above their muffled top
@@ -655,14 +674,14 @@ namespace wb
             // ===== Echo: ping-pong, darker and blurrier each bounce =====
             ephase += 0.31 / sr;
             if (ephase >= 1.0) ephase -= 1.0;
-            const double em = sin01 (ephase) * emDepth;
+            const double em = cleanEcho ? 0.0 : sin01 (ephase) * emDepth;
             const double yEL = readRing (echoL, EB, ewp, sEchoT + em);
             const double yER = readRing (echoR, EB, ewp, sEchoT - em);
             echoLpL = echoLpC * echoLpL + (1.0 - echoLpC) * yEL;
             echoLpR = echoLpC * echoLpR + (1.0 - echoLpC) * yER;
 
-            echoL[(size_t) ewp] = allpass (ea[0], eaPos[0], eaLen[0], 0.5 * (busL + busR) + echoLpR * efbS, echoDiffG);
-            echoR[(size_t) ewp] = allpass (ea[1], eaPos[1], eaLen[1], echoLpL * efbS, echoDiffG);
+            echoL[(size_t) ewp] = cleanEcho ? 0.5 * (busL + busR) + echoLpR * efbS : allpass (ea[0], eaPos[0], eaLen[0], 0.5 * (busL + busR) + echoLpR * efbS, echoDiffG);
+            echoR[(size_t) ewp] = cleanEcho ? echoLpL * efbS : allpass (ea[1], eaPos[1], eaLen[1], echoLpL * efbS, echoDiffG);
             if (++ewp >= EB) ewp = 0;
             const double echoOutL = (echoLpL + 0.35 * echoLpR) * sEcho;
             const double echoOutR = (echoLpR + 0.35 * echoLpL) * sEcho;
@@ -670,6 +689,7 @@ namespace wb
             // ===== Mix and limit =====
             double wet[2] = { busL + revL + echoOutL, busR + revR + echoOutR };
             postChain (wet, 2, -1);
+            { const double dg = duckGain (inL, inR); wet[0] *= dg; wet[1] *= dg; }
             const double outL = inL * sDry + wet[0];
             const double outR = inR * sDry + wet[1];
 
@@ -712,24 +732,7 @@ namespace wb
                 if (phi < 0.0) phi += 1.0;
                 v.phi = phi;
 
-                const double vw = v.win;
-                const bool three = vi >= GB || (smallCrowd && smallMode > 1);
-                const bool cubic = smallCrowd || vi >= GB;
-                const double s1 = rdIn (cubic, v.delay + phi * vw);
-                double ph2 = phi + (three ? 0.33333333 : 0.5);
-                if (ph2 >= 1.0) ph2 -= 1.0;
-                const double s2 = rdIn (cubic, v.delay + ph2 * vw);
-                const double g1 = hann01 (phi);
-                double sv;
-                if (three)
-                {
-                    double ph3 = phi + 0.66666667;
-                    if (ph3 >= 1.0) ph3 -= 1.0;
-                    const double s3 = rdIn (cubic, v.delay + ph3 * vw);
-                    sv = (s1 * g1 + s2 * hann01 (ph2) + s3 * hann01 (ph3)) * 0.66666667;
-                }
-                else sv = s1 * g1 + s2 * (1.0 - g1);
-
+                double sv = voiceTaps (v, vi >= GB || (smallCrowd && smallMode > 1), smallCrowd || vi >= GB, phi);
                 v.hpS = v.hpC * v.hpS + (1.0 - v.hpC) * sv;
                 sv -= v.hpS;
                 const double yq = v.b0 * sv + v.z1;
@@ -739,6 +742,7 @@ namespace wb
                 v.lp1 = lpc * v.lp1 + (1.0 - lpc) * yq;
                 v.lp2 = lpc * v.lp2 + (1.0 - lpc) * v.lp1;
                 sv = satV (v, v.lp2 * v.drv) * v.drvC * vgn;
+                if (layActive) sv = layerShape (v, vi, sv);
                 if (v.kind == 1 || v.kind == 2)
                 {
                     v.lp3 = lpc * v.lp3 + (1.0 - lpc) * sv;
@@ -916,13 +920,13 @@ namespace wb
             // ===== Echo: from the hillsides either side of the line =====
             ephase += 0.31 / sr;
             if (ephase >= 1.0) ephase -= 1.0;
-            const double em = sin01 (ephase) * emDepth;
+            const double em = cleanEcho ? 0.0 : sin01 (ephase) * emDepth;
             const double yEL = readRing (echoL, EB, ewp, sEchoT + em);
             const double yER = readRing (echoR, EB, ewp, sEchoT - em);
             echoLpL = echoLpC * echoLpL + (1.0 - echoLpC) * yEL;
             echoLpR = echoLpC * echoLpR + (1.0 - echoLpC) * yER;
-            echoL[(size_t) ewp] = allpass (ea[0], eaPos[0], eaLen[0], busMono + echoLpR * efbS, echoDiffG);
-            echoR[(size_t) ewp] = allpass (ea[1], eaPos[1], eaLen[1], echoLpL * efbS, echoDiffG);
+            echoL[(size_t) ewp] = cleanEcho ? busMono + echoLpR * efbS : allpass (ea[0], eaPos[0], eaLen[0], busMono + echoLpR * efbS, echoDiffG);
+            echoR[(size_t) ewp] = cleanEcho ? echoLpL * efbS : allpass (ea[1], eaPos[1], eaLen[1], echoLpL * efbS, echoDiffG);
             if (++ewp >= EB) ewp = 0;
             bus.add ((echoLpL + 0.35 * echoLpR) * sEcho, echoPanL);
             bus.add ((echoLpR + 0.35 * echoLpL) * sEcho, echoPanR);
@@ -933,6 +937,7 @@ namespace wb
             spatial.render (bus, out);
             const int no = spatial.outputs();
             postChain (out, no, no >= 6 ? 3 : -1);
+            { const double dg = duckGain (inL, inR); if (dg != 1.0) for (int c = 0; c < no; ++c) out[c] *= dg; }
             out[0] += inL * sDry;
             out[1] += inR * sDry;
             for (int c = 0; c < no; ++c) outLevel = std::max (outLevel, std::abs (out[c]));
@@ -977,7 +982,7 @@ namespace wb
             double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, drv = 1, drvC = 1, lfoInc = 0, amInc = 0, win = 2000;
             double delay = 0, lvlC = 0, panLC = 1, panRC = 1, lpC = 0, outL = 0, outR = 0, phiInc = 0;
             double gain = 0, phi = 0, lfoPh = 0, amPh = 0, hpS = 0, z1 = 0, z2 = 0, lp1 = 0, lp2 = 0, duck = 0;
-            double panEff = 0, totD = 0;
+            double panEff = 0, totD = 0, still = 0, stillT = 0, tnA = 0, tnB = 0, xfE = 0.5;
             int kind = 0;
             double outG = 0, lp3 = 0, adx = 0, adF = 0;
             bool adOk = false, babJump = false;
@@ -1126,6 +1131,83 @@ namespace wb
             return ((c3 * f + c2) * f + c1) * f + y0;
         }
 
+        // Which layer a voice belongs to: 0 army, 1 deep voices, 2 giants, 3 octave up.
+        static inline int layerOf (const Voice& v, int vi) { return vi >= UB ? 3 : (vi >= GB ? 2 : (v.kind == 1 ? 1 : 0)); }
+
+        // The layer's level (with solo and mute) and its tone: lows below about 250 Hz and highs above about 3.5 kHz.
+        inline double layerShape (Voice& v, int vi, double sv)
+        {
+            const int l = layerOf (v, vi);
+            if (layToneOn)
+            {
+                v.tnA = tnLoC * v.tnA + (1.0 - tnLoC) * sv;
+                v.tnB = tnHiC * v.tnB + (1.0 - tnHiC) * sv;
+                sv += v.tnA * (layLo[(size_t) l] - 1.0) + (sv - v.tnB) * (layHi[(size_t) l] - 1.0);
+            }
+            return sv * layG[(size_t) l];
+        }
+
+        // The ducking gain for this sample, from the input level against its own recent loudness.
+        inline double duckGain (double inL, double inR)
+        {
+            if (duckAmt <= 0.0) { duckEnv = 0.0; return 1.0; }
+            const double x = std::max (std::abs (inL), std::abs (inR));
+            duckEnv = x > duckEnv ? duckAtkC * duckEnv + (1.0 - duckAtkC) * x : duckRelC * duckEnv + (1.0 - duckRelC) * x;
+            duckRef = std::max (duckEnv, duckRef * duckRefC);
+            const double rel = duckEnv / std::max (duckRef, 0.02);
+            const double t = std::min (1.0, std::max (0.0, (rel - 0.15) / 0.5));
+            return 1.0 - duckAmt * (1.0 - 0.126) * t * t * (3.0 - 2.0 * t);   // down to -18 dB
+        }
+
+        // Weight of the reading at phase p (the other reading, half a turn on, has the rest): 1 for most of the turn, with a raised-cosine
+        // crossfade of width e at each end. e = 0.5 is the old Hann blend.
+        static inline double trapGain (double p, double e)
+        {
+            if (e >= 0.5) return hann01 (p);
+            if (p < e) return 0.5 - 0.5 * std::cos (pi * p / e);
+            if (p <= 0.5) return 1.0;
+            if (p < 0.5 + e) return 0.5 + 0.5 * std::cos (pi * (p - 0.5) / e);
+            return 0.0;
+        }
+
+        // The voice's read of the input: a pair or triple of crossfading taps (the pitch shift), or, when the voice is not
+        // shifted at all (Pitch Spread and Wobble both 0), one plain read at the taps' average delay. Standing still the taps
+        // would only make a comb filter and a hollow, delayed sound; a plain read keeps the voice's timing and stays clean.
+        inline double voiceTaps (const Voice& v, bool three, bool cubic, double phi) const
+        {
+            const double vw = v.win;
+            const double plain = (v.still > 0.0) ? readInC (v.delay + 0.5 * vw) : 0.0;
+            if (v.still >= 1.0) return plain;
+
+            if (cleanVoices)
+            {
+                // One reading carries the voice; the other takes over only for a few ms when the first has to hop back by a
+                // grain (the pitch shift). Two readings blended all the time make a comb filter that barely moves for a small shift.
+                const double g = trapGain (phi, v.xfE);
+                double q = phi + 0.5;
+                if (q >= 1.0) q -= 1.0;
+                const double a = g > 0.0 ? rdIn (cubic, v.delay + phi * vw) : 0.0;
+                const double b = g < 1.0 ? rdIn (cubic, v.delay + q * vw) : 0.0;
+                const double mc = a * g + b * (1.0 - g);
+                return v.still > 0.0 ? mc + (plain - mc) * v.still : mc;
+            }
+            const double s1 = rdIn (cubic, v.delay + phi * vw);
+            double ph2 = phi + (three ? 0.33333333 : 0.5);
+            if (ph2 >= 1.0) ph2 -= 1.0;
+            const double s2 = rdIn (cubic, v.delay + ph2 * vw);
+            const double g1 = hann01 (phi);
+            double m;
+            if (three)
+            {
+                double ph3 = phi + 0.66666667;
+                if (ph3 >= 1.0) ph3 -= 1.0;
+                const double s3 = rdIn (cubic, v.delay + ph3 * vw);
+                m = (s1 * g1 + s2 * hann01 (ph2) + s3 * hann01 (ph3)) * 0.66666667;
+            }
+            else m = s1 * g1 + s2 * (1.0 - g1);
+            return v.still > 0.0 ? m + (plain - m) * v.still : m;
+        }
+
         static inline uint32_t xs32 (uint32_t& x) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x; }
 
         static inline double readRing (const std::vector<double>& buf, int size, int pos, double d)
@@ -1181,6 +1263,16 @@ namespace wb
             sArmy += (armyLin - sArmy) * smK;   sDry += (dryAmt - sDry) * smK;      sMake += (makeupLin - sMake) * smK;
             sRev += (revSend - sRev) * smK;     sEcho += (echoAmt - sEcho) * smK;    sSwarm += (swarmEff - sSwarm) * smK;
             sSmear += (smearEff - sSmear) * smK; sForest += (forestK - sForest) * smK; sCrowd += (crowdEff - sCrowd) * smK;
+            {
+                bool act = layToneOn;
+                for (size_t l = 0; l < (size_t) kNumLayers; ++l)
+                {
+                    layG[l] += (layGT[l] - layG[l]) * smK;
+                    if (std::abs (layG[l] - layGT[l]) < 1.0e-6) layG[l] = layGT[l];
+                    if (layG[l] != 1.0) act = true;
+                }
+                layActive = act;
+            }
             sMur += (muEff - sMur) * smK;       sEchoT += (echoSamp - sEchoT) * smEK;   // Echo Time glides like a tape
         }
 
@@ -1194,6 +1286,7 @@ namespace wb
         }
         inline double satV (Voice& v, double x)
         {
+            if (v.drv <= 1.0) { v.adOk = false; return x; }   // Grit 0: the voice is not saturated at all
             if (v.drv < 2.5) { v.adOk = false; return sat (x); }
             const double F = satF (x);
             double y;
@@ -1221,6 +1314,9 @@ namespace wb
                     v.lfoPh = lph;
                     const double cents = v.pitch + sin01 (lph) * wobble * (v.kind >= 2 ? 0.6 : 1.0);
                     v.phiInc = (1.0 - std::pow (2.0, cents / 1200.0)) / v.win;
+                    v.stillT = (cents == 0.0) ? 1.0 : 0.0;
+                    v.still += (v.stillT - v.still) * 0.15;
+                    if (v.still > 0.995) v.still = 1.0; else if (v.still < 0.005) v.still = 0.0;
 
                     // Babble: a hop to another moment of the input every half second to two seconds
                     if (babbleOn)
@@ -1331,6 +1427,12 @@ namespace wb
                 v.kind = isG ? 2 : (isU ? 3 : (isDeep ? 1 : 0));
                 v.win = sr * (isG ? 0.075 : (isU ? 0.034 : (isDeep ? 0.06 : 0.05))) * (0.85 + 0.3 * v.rHp);
                 v.pitch = semis + v.rPitch * pitchSpread * (isU ? 1.4 : (isG ? 0.7 : 1.0));
+                {
+                    // the crossfade lasts about 12 ms at the fastest the voice's pitch can move (Pitch Spread and Wobble together)
+                    const double cmax = std::abs (v.pitch) + wobble * (v.kind >= 2 ? 0.6 : 1.0);
+                    const double rmax = std::max (std::abs (1.0 - std::pow (2.0, cmax / 1200.0)), std::abs (1.0 - std::pow (2.0, -cmax / 1200.0)));
+                    v.xfE = std::min (0.5, 0.012 * sr * rmax / v.win);
+                }
 
                 // Reaction time
                 double tMs;
@@ -1537,6 +1639,12 @@ namespace wb
         double smK = 0.001, smEK = 0.0002, gainK = 0.002;
         int ctlN = 16;
         bool smSnap = true;
+        // layers and duck
+        double layG[kNumLayers] = { 1, 1, 1, 1 }, layGT[kNumLayers] = { 1, 1, 1, 1 }, layLo[kNumLayers] = { 1, 1, 1, 1 }, layHi[kNumLayers] = { 1, 1, 1, 1 };
+        bool layToneOn = false, layActive = false, laySnap = true;
+        bool cleanVoices = true, cleanEcho = false;
+        double tnLoC = 0.97, tnHiC = 0.6;
+        double duckAmt = 0.0, duckEnv = 0.0, duckRef = 0.0, duckAtkC = 0.99, duckRelC = 0.999, duckRefC = 0.99999;
 
         double echoLpL = 0, echoLpR = 0, ephase = 0, rhpS = 0, rlpS = 0, revLpL = 0, revLpR = 0;
         double muLp1 = 0, muLp2 = 0, muHp = 0, muEnv = 0;

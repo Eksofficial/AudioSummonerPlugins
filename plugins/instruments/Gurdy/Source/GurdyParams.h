@@ -1,7 +1,7 @@
 #pragma once
 
 // Gurdy parameter table, presets and help. Every control of the prototype is a parameter, so hosts can automate
-// it; the 16-step pattern is engine state of its own (GurdyDsp.h: saved with the session, set by the presets).
+// it; the patterns (0.5.0: up to 64 steps) are engine state of their own (GurdyDsp.h: saved with the session, set by the presets).
 
 #include "SkParams.h"
 
@@ -123,17 +123,43 @@ namespace gdy
         static const std::vector<sk::Preset> p =
         {
             { "Estampie",     {} },
-            { "Processional", { { pTempo, 76 }, { pInst, 6 }, { pMacro0 + 24, 35 }, { pMacro0 + 25, 65 }, { pMacro0 + 26, 30 }, { pMacro0 + 27, 35 }, { pDroneLvl, 55 }, { pReverb, 70 }, { pSize, 85 }, { pEcho, 20 }, { pRepeats, 40 }, { pConsort, 35 }, { pDrive, 5 }, { pKitPitch, 40 }, { pKitDecay, 75 }, { pKitLevel, 55 }, { pBellDamp, 30 } } },
-            { "Tavern",       { { pTempo, 148 }, { pSwing, 14 }, { pInst, 0 }, { pKey, 7 }, { pMode, 3 }, { pDrone, 0 }, { pMacro0 + 0, 60 }, { pMacro0 + 1, 55 }, { pMacro0 + 2, 65 }, { pMacro0 + 3, 45 }, { pDroneLvl, 30 }, { pReverb, 20 }, { pSize, 35 }, { pEcho, 10 }, { pRepeats, 25 }, { pConsort, 30 }, { pDrive, 20 }, { pKitPitch, 55 }, { pKitDecay, 40 }, { pKitLevel, 85 }, { pBellDamp, 20 } } },
-            { "Ride out",     { { pTempo, 112 }, { pInst, 5 }, { pMode, 3 }, { pMacro0 + 20, 65 }, { pMacro0 + 21, 60 }, { pMacro0 + 22, 45 }, { pMacro0 + 23, 25 }, { pKey, 5 }, { pDroneLvl, 60 }, { pReverb, 35 }, { pSize, 65 }, { pEcho, 12 }, { pRepeats, 30 }, { pConsort, 50 }, { pDrive, 30 }, { pKitPitch, 45 }, { pKitDecay, 60 }, { pKitLevel, 90 }, { pSwing, 8 }, { pVolume, 78 } } },
-            { "Empty",        { { pTempo, 120 }, { pInst, 0 }, { pDrone, 0 }, { pMacro0 + 1, 55 }, { pMacro0 + 3, 40 }, { pDroneLvl, 30 }, { pReverb, 25 }, { pSize, 50 }, { pEcho, 10 }, { pRepeats, 30 }, { pConsort, 10 }, { pDrive, 5 }, { pKitPitch, 50 }, { pKitDecay, 50 } } },
-            // 0.4: use the shape controls, the effects, the drone level, the octave and the kit
-            { "Hall Lute",        { { pTempo, 92 }, { pInst, 0 }, { pMacro0 + 0, 65 }, { pMacro0 + 1, 70 }, { pMacro0 + 2, 60 }, { pMacro0 + 3, 55 }, { pReverb, 60 }, { pSize, 80 }, { pEcho, 20 }, { pRepeats, 40 }, { pConsort, 15 }, { pDrone, 1 }, { pDroneLvl, 30 }, { pOctave, 1 }, { pVolume, 85 } } },
-            { "Rough Gurdy Dance", { { pTempo, 134 }, { pSwing, 22 }, { pInst, 1 }, { pMacro0 + 4, 45 }, { pMacro0 + 5, 65 }, { pMacro0 + 6, 75 }, { pMacro0 + 7, 80 }, { pDrone, 1 }, { pDroneLvl, 65 }, { pDrive, 40 }, { pReverb, 20 }, { pEcho, 8 }, { pConsort, 10 }, { pKitPitch, 60 }, { pKitDecay, 35 }, { pKitLevel, 90 } } },
-            { "Shawm Fanfare",     { { pTempo, 108 }, { pInst, 2 }, { pMode, 3 }, { pMacro0 + 8, 70 }, { pMacro0 + 9, 60 }, { pMacro0 + 10, 25 }, { pMacro0 + 11, 45 }, { pDrone, 0 }, { pDrive, 25 }, { pReverb, 45 }, { pSize, 70 }, { pEcho, 25 }, { pRepeats, 30 }, { pConsort, 60 }, { pOctave, 2 } } },
-            { "Bagpipe Lament",    { { pTempo, 66 }, { pInst, 3 }, { pMacro0 + 12, 50 }, { pMacro0 + 13, 70 }, { pMacro0 + 14, 40 }, { pMacro0 + 15, 25 }, { pDrone, 1 }, { pDroneLvl, 70 }, { pReverb, 55 }, { pSize, 75 }, { pConsort, 0 }, { pKitLevel, 40 }, { pKitDecay, 70 } } },
-            { "Chant And Bells",   { { pTempo, 60 }, { pInst, 6 }, { pMacro0 + 24, 45 }, { pMacro0 + 25, 70 }, { pMacro0 + 26, 50 }, { pMacro0 + 27, 40 }, { pDrone, 1 }, { pDroneLvl, 45 }, { pReverb, 80 }, { pSize, 90 }, { pEcho, 35 }, { pRepeats, 55 }, { pConsort, 45 }, { pBellDamp, 40 }, { pKitPitch, 40 }, { pKitDecay, 80 }, { pKitLevel, 60 }, { pVolume, 82 } } },
-            { "Recorder Round",    { { pTempo, 118 }, { pSwing, 8 }, { pInst, 4 }, { pMacro0 + 16, 55 }, { pMacro0 + 17, 35 }, { pMacro0 + 18, 45 }, { pMacro0 + 19, 40 }, { pDrone, 0 }, { pReverb, 30 }, { pEcho, 30 }, { pRepeats, 50 }, { pConsort, 80 }, { pDrive, 0 }, { pOctave, 2 } } },
+            { "Processional", { { pTempo, 76 }, { pInst, 6 } } },
+            { "Tavern",       { { pTempo, 148 }, { pSwing, 14 }, { pInst, 0 }, { pKey, 7 }, { pMode, 3 }, { pDrone, 0 } } },
+            { "Ride out",     { { pTempo, 112 }, { pInst, 5 }, { pMode, 3 } } },
+            { "Empty",        { { pTempo, 120 }, { pInst, 0 }, { pDrone, 0 } } },
+            // 0.5.0: songs, four patterns and a chain each (GurdyGen.h kSongs, in this order)
+            { "Tavern brawl",     { {pInst,0}, {pKey,7}, {pMode,3}, {pTempo,152}, {pSwing,18}, {pDrone,0}, {pDrive,25} } },
+            { "Dungeon crawl",    { {pInst,1}, {pKey,2}, {pMode,1}, {pTempo,92}, {pReverb,55}, {pSize,80} } },
+            { "Boss approaches",  { {pInst,5}, {pKey,0}, {pMode,1}, {pTempo,128}, {pDrive,40}, {pKitLevel,90} } },
+            { "Village morning",  { {pInst,4}, {pKey,5}, {pMode,5}, {pTempo,104}, {pSwing,10}, {pReverb,35}, {pDrone,0} } },
+            { "Dragon's lair",    { {pInst,6}, {pKey,9}, {pMode,4}, {pOctave,0}, {pTempo,80}, {pReverb,70}, {pSize,90} } },
+            { "Market square",    { {pInst,2}, {pKey,2}, {pMode,3}, {pTempo,132}, {pSwing,12} } },
+            { "Siege engine",     { {pInst,1}, {pKey,4}, {pMode,4}, {pTempo,110}, {pDrive,45} } },
+            { "Coronation",       { {pInst,5}, {pKey,2}, {pMode,5}, {pTempo,96}, {pReverb,50} } },
+            { "Funeral march",    { {pInst,7}, {pKey,0}, {pMode,4}, {pTempo,64}, {pReverb,60}, {pDrone,0} } },
+            { "Night watch",      { {pInst,4}, {pKey,4}, {pMode,0}, {pTempo,88}, {pEcho,40}, {pDrone,0} } },
+            { "Goblin chase",     { {pInst,2}, {pKey,11}, {pMode,1}, {pTempo,176}, {pDrive,30} } },
+            { "Elven grove",      { {pInst,7}, {pKey,9}, {pMode,2}, {pTempo,100}, {pReverb,65}, {pEcho,35}, {pDrone,0} } },
+            { "Harvest dance",    { {pInst,3}, {pKey,7}, {pMode,3}, {pTempo,140}, {pSwing,15} } },
+            { "Pirate reel",      { {pInst,1}, {pKey,2}, {pMode,0}, {pTempo,160}, {pSwing,8} } },
+            { "Monastery",        { {pInst,6}, {pKey,5}, {pMode,0}, {pTempo,70}, {pReverb,75}, {pSize,90}, {pDroneLvl,60} } },
+            { "War drums",        { {pInst,2}, {pKey,0}, {pMode,4}, {pTempo,120}, {pKitLevel,100}, {pDrive,35} } },
+            { "Victory fanfare",  { {pInst,5}, {pKey,10}, {pMode,5}, {pTempo,120}, {pReverb,45} } },
+            { "Smithy",           { {pInst,0}, {pKey,4}, {pMode,3}, {pTempo,116}, {pKitDecay,35}, {pDrone,0} } },
+            { "Crusade",          { {pInst,1}, {pKey,2}, {pMode,0}, {pTempo,108}, {pDrive,25} } },
+            { "Witch's hut",      { {pInst,7}, {pKey,6}, {pMode,1}, {pTempo,84}, {pEcho,50}, {pRepeats,60}, {pDrone,0} } },
+            { "Caravan",          { {pInst,2}, {pKey,9}, {pMode,1}, {pTempo,98}, {pSwing,20} } },
+            { "Throne room",      { {pInst,0}, {pKey,0}, {pMode,2}, {pTempo,90}, {pReverb,50}, {pConsort,45} } },
+            { "Jester",           { {pInst,4}, {pKey,7}, {pMode,5}, {pTempo,168}, {pSwing,22}, {pDrone,0} } },
+            { "Lullaby",          { {pInst,7}, {pKey,3}, {pMode,5}, {pTempo,72}, {pReverb,55}, {pKitLevel,50}, {pDrone,0} } },
+            { "Highland",         { {pInst,3}, {pKey,9}, {pMode,3}, {pTempo,118} } },
+            { "Shrine",           { {pInst,6}, {pKey,2}, {pMode,4}, {pTempo,76}, {pReverb,70} } },
+            { "Arena",            { {pInst,5}, {pKey,4}, {pMode,1}, {pTempo,138}, {pDrive,35}, {pKitLevel,95} } },
+            { "Plague cart",      { {pInst,1}, {pKey,1}, {pMode,1}, {pTempo,86}, {pDrive,30}, {pEcho,30} } },
+            { "Bandit camp",      { {pInst,0}, {pKey,11}, {pMode,4}, {pTempo,124}, {pSwing,25}, {pDrone,0} } },
+            { "Hall of kings",    { {pInst,2}, {pKey,7}, {pMode,0}, {pTempo,100}, {pConsort,55}, {pReverb,50} } },
+            { "Skirmish",         { {pInst,2}, {pKey,2}, {pMode,4}, {pTempo,96}, {pDrive,30} } },
+            { "Clockwork tower",  { {pInst,7}, {pKey,9}, {pMode,0}, {pTempo,112}, {pEcho,30}, {pDrone,0} } },
         };
         return p;
     }

@@ -61,6 +61,7 @@ WarbandAudioProcessor::WarbandAudioProcessor()
         raw[(size_t) i] = apvts.getRawParameterValue (wb::paramInfo (i).id);
 
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter ("bypass"));
+    link = std::make_unique<sk::link::LinkSide> (*this, apvts, "Warband", linkParams(), wb::kNumAllParams, nullptr, 0);
     licensed.store (sk::lic::isLicensed (sk::lic::warband));
 
     for (auto& e : inEnv)  e.store (0.0f);
@@ -105,6 +106,9 @@ void WarbandAudioProcessor::prepareToPlay (double sampleRate, int)
     wetSmooth.reset (sampleRate, 0.02);
     wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
 
+    dipDownK = 1.0f - (float) std::exp (-1.0 / (0.003 * sampleRate));
+    dipUpK = 1.0f - (float) std::exp (-1.0 / (0.012 * sampleRate));
+    dipG = presetDip.load() ? 0.0f : 1.0f;
     corrK = std::exp (-1.0 / (0.4 * sampleRate));
     cLL = cRR = cLR = 0.0;
     hop = juce::jmax (1, (int) (sampleRate / 100.0));
@@ -148,6 +152,29 @@ void WarbandAudioProcessor::updateLayout()
     }
 }
 
+// The parameter table Puppeteer sees: every control, ranges and skew as the host has them
+const sk::ParamInfo* WarbandAudioProcessor::linkParams()
+{
+    static sk::ParamInfo t[wb::kNumAllParams];
+    static bool done = false;
+    if (! done)
+    {
+        for (int i = 0; i < wb::kNumAllParams; ++i)
+        {
+            const auto& p = wb::paramInfo (i);
+            if (p.kind == 1) t[i] = sk::toggle (p.id, p.name, p.def > 0.5f);
+            else if (p.kind == 2) t[i] = sk::choice (p.id, p.name, wb::kShapeNames, (int) p.def);
+            else
+            {
+                const float c = skewCentreFor (p.id);
+                t[i] = sk::cont (p.id, p.name, p.lo, p.hi, p.step >= 1.0f ? 1.0f : 0.01f, p.def, p.decimals, p.unit, c > p.lo && c < p.hi ? c : 0.0f);
+            }
+        }
+        done = true;
+    }
+    return t;
+}
+
 void WarbandAudioProcessor::reroll()
 {
     pendingSeed.store ((unsigned int) juce::Random::getSystemRandom().nextInt (0x7fffffff) | 1u);
@@ -184,25 +211,58 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     if (locked && playing && ! wasPlaying) restartEngine();
     wasPlaying = playing;
 
+    // Summoner Link: the engine gets the host's values plus Puppeteer's offsets (once a block: Army Size and
+    // the other rebuild-on-change controls must not be rebuilt every 32 samples). Host values are never changed.
+    float vv[wb::kNumAllParams];
+    for (int i = 0; i < wb::kNumAllParams; ++i) vv[i] = raw[(size_t) i]->load();
+    bool linked = false;
+    if (link != nullptr)
+    {
+        bool lplaying = false; double bpm = 120.0, ppq = 0.0;
+        if (auto* ph = getPlayHead())
+            if (const auto pos = ph->getPosition())
+            {
+                lplaying = pos->getIsPlaying();
+                if (const auto bb = pos->getBpm()) bpm = *bb;
+                if (const auto qq = pos->getPpqPosition()) ppq = *qq;
+            }
+        linked = link->target.beginBlock (getSampleRate(), lplaying, bpm, ppq);
+        if (linked)
+        {
+            float vm[wb::kNumAllParams];
+            link->target.modulate (vv, vm, 0);
+            for (int i = 0; i < wb::kNumAllParams; ++i) vv[i] = vm[i];
+        }
+    }
+
     if (getTotalNumOutputChannels() != layoutOutCh || inCh != layoutInCh) updateLayout();
     const int outCh = juce::jmin (layoutOutCh, buffer.getNumChannels(), sk::MaxOut);
     sk::OutMode mode = sk::OutMode::stereo;
     if (outCh >= 8) mode = sk::OutMode::surround71;
     else if (outCh >= 6 || layoutSurround) mode = sk::OutMode::surround51;   // quad and 5.0 render as 5.1
-    else if (raw[(size_t) wb::pHeadphones]->load() > 0.5f) mode = sk::OutMode::binaural;
+    else if (vv[wb::pHeadphones] > 0.5f) mode = sk::OutMode::binaural;
     outputMode.store ((int) mode);
-    dsp.setOutput (mode, raw[(size_t) wb::pLfe]->load() / 100.0, raw[(size_t) wb::pWrap]->load() / 100.0);
+    dsp.setOutput (mode, vv[wb::pLfe] / 100.0, vv[wb::pWrap] / 100.0);
     {
-        const float pre[3]  = { raw[(size_t) wb::pPreLow]->load(),  raw[(size_t) wb::pPreMid]->load(),  raw[(size_t) wb::pPreHigh]->load() };
-        const float post[3] = { raw[(size_t) wb::pPostLow]->load(), raw[(size_t) wb::pPostMid]->load(), raw[(size_t) wb::pPostHigh]->load() };
-        dsp.setTone (pre, post, raw[(size_t) wb::pTame]->load() / 100.0, raw[(size_t) wb::pScatter]->load());
+        const float pre[3]  = { vv[wb::pPreLow],  vv[wb::pPreMid],  vv[wb::pPreHigh] };
+        const float post[3] = { vv[wb::pPostLow], vv[wb::pPostMid], vv[wb::pPostHigh] };
+        dsp.setTone (pre, post, vv[wb::pTame] / 100.0, vv[wb::pScatter]);
     }
 
-    dsp.setBabble (raw[(size_t) wb::pBabble]->load() > 0.5f, raw[(size_t) wb::pBabbleAmt]->load());
+    dsp.setBabble (vv[wb::pBabble] > 0.5f, vv[wb::pBabbleAmt]);
+    {
+        float lay[wb::kNumLayers * 5];
+        for (int l = 0; l < wb::kNumLayers; ++l)
+            for (int k = 0; k < 5; ++k)
+                lay[l * 5 + k] = vv[wb::layerParam (l, k)];
+        dsp.setLayers (lay);
+        dsp.setClean (vv[wb::pClean] > 0.5f, vv[wb::pCleanEcho] > 0.5f);
+        dsp.setDuck (vv[wb::pDuck] / 100.0, vv[wb::pDuckRel]);
+    }
 
     float v[wb::kNumParams];
     for (int i = 0; i < wb::kNumParams; ++i)
-        v[i] = raw[(size_t) i]->load();
+        v[i] = vv[i];
     dsp.setParams (v);
 
     wetSmooth.setTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
@@ -213,6 +273,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     const int inUse = juce::jmin (inCh, sk::MaxOut);
     float gMin = 1.0f, pkBlock = 0.0f;
     const bool isLicensedNow = licensed.load (std::memory_order_relaxed);
+    const float inPkBlk = buffer.getMagnitude (0, n);   // for the link's In Level (before the block is overwritten)
 
     for (int i = 0; i < n; ++i)
     {
@@ -237,6 +298,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
         // bypass crossfade against the input on the same channel, delayed to match
         const float w = wetSmooth.getNextValue();
+        { const float dt = presetDip.load (std::memory_order_relaxed) ? 0.0f : 1.0f; dipG += (dt - dipG) * (dt < dipG ? dipDownK : dipUpK); }
         const float ng = nag.next (isLicensedNow);
         float pkIn = 0.0f, pkOut = 0.0f;
         for (int c = 0; c < outCh; ++c)
@@ -245,9 +307,9 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             dryDelay[(size_t) (sk::MaxOut * dryPos + c)] = d;
             const float dd = dryDelay[(size_t) (sk::MaxOut * ((dryPos + 1) % dn) + c)];
             const int k = outInternal[c];
-            float wet = k >= 0 ? (float) out[k] * ng : 0.0f;
-            if (layoutFoldC && (c == 0 || c == 1)) wet += (float) (0.70710678 * out[2]) * ng;   // quad has no centre
-            else if (layoutMonoSum && c == 0) wet = (float) (0.5 * (out[0] + out[1])) * ng;       // LFE only: one channel
+            float wet = k >= 0 ? (float) out[k] * ng * dipG : 0.0f;
+            if (layoutFoldC && (c == 0 || c == 1)) wet += (float) (0.70710678 * out[2]) * ng * dipG;   // quad has no centre
+            else if (layoutMonoSum && c == 0) wet = (float) (0.5 * (out[0] + out[1])) * ng * dipG;       // LFE only: one channel
             ch[c][i] = dd + (wet - dd) * w;
             pkIn = juce::jmax (pkIn, std::abs (d));
             pkOut = juce::jmax (pkOut, std::abs (ch[c][i]));
@@ -271,6 +333,16 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             hopPos = 0;
             hopIn = hopOut = 0.0f;
         }
+    }
+
+    if (link != nullptr)
+    {
+        if (linked) link->target.endBlock (n);
+        const float fall = (float) n / (float) juce::jmax (1.0, getSampleRate());
+        auto lvl = [] (float pk) { return juce::jlimit (0.0f, 1.0f, (juce::Decibels::gainToDecibels (pk, -100.0f) + 60.0f) / 60.0f); };
+        linkLvlIn = juce::jmax (lvl (inPkBlk), linkLvlIn - fall);
+        linkLvlOut = juce::jmax (lvl (pkBlock), linkLvlOut - fall);
+        link->target.publish (linkLvlIn, linkLvlOut, nullptr);
     }
 
     dsp.outLevel = 0.0;
@@ -318,6 +390,23 @@ juce::String WarbandAudioProcessor::presetName (int index) const
 }
 
 void WarbandAudioProcessor::applyPreset (int index)
+{
+    if (! juce::isPositiveAndBelow (index, numPresets()))
+        return;
+    // the last click wins if several come within the dip
+    pendingPreset = index;
+    presetDip.store (true);
+    dipTimer.fn = [this]
+    {
+        const int i = pendingPreset;
+        pendingPreset = -1;
+        if (i >= 0) applyPresetNow (i);
+        presetDip.store (false);
+    };
+    dipTimer.startTimer (15);
+}
+
+void WarbandAudioProcessor::applyPresetNow (int index)
 {
     if (! juce::isPositiveAndBelow (index, numPresets()))
         return;

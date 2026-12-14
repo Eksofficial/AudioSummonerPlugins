@@ -1,4 +1,5 @@
 #include "FrayEditor.h"
+#include "FrayAssets.h"
 #include <algorithm>
 #include <cmath>
 
@@ -427,4 +428,5 @@ FrayConsole::FrayConsole (FrayProcessor& p) : Console (p, "Fray", "Drive . tremo
     screen ({ 448, 412, 250, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLive (g, r); });
     screen ({ 706, 412, 174, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
+    enable3D (FrayAssets::getNamedResource, "Fray");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }

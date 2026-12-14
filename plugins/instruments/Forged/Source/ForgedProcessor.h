@@ -8,6 +8,7 @@ struct ForgedTraits
     using Dsp  = fgd::Dsp;
     using View = fgd::Dsp::View;
     static constexpr bool isInstrument = true;   // MIDI in (SkInstrument.h)
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can move any control
     static constexpr int kNumParams = fgd::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;

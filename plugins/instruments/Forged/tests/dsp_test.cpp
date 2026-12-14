@@ -57,7 +57,7 @@ int main()
             d->reset();
             auto y = run (*d, v, 48000, 256, [&] (long s) { if (s == 10) d->midiEvent (1, 1, 36 + p, 110); });
             ok = ok && finite (y); double pp = 0; for (int c = 0; c < 8; ++c) pp = std::max (pp, peakOf (y, c)); pk = std::max (pk, pp);
-            if (pp < 0.05) ok = false;
+            if (pp < 0.02) ok = false;   // 0.4.0: the output sits about 5 dB lower; a riser is quiet in its first second
         }
         check (ok && pk < 0.8913 + 1e-4, "7.1: every pad plays, finite, sample peak " + std::to_string (pk) + " <= -1 dBFS");
     }
@@ -247,6 +247,20 @@ int main()
         render::Job one = j; one.takes = 1; one.stems = false; one.fmt = 2; one.pad = 0;
         const auto s71 = render::renderJob (one);
         check (s71.size() == 1 && s71[0].nc == 8 && render::wavBytes (s71[0].audio, 8, 48000.0)[40] == 0x3F, "7.1 render: one file, 8 channels, mask 0x63F");
+    }
+
+    // ---------- 0.4.0: a factory preset loads its kit (undoable); a program set while a session restores keeps the saved pads
+    {
+        auto d = makeDsp();
+        d->presetApplied (3);
+        check (bankToText (d->uiBank()) == bankToText (kitBank (3)) && std::string (d->uiBank().pads[0].name) == "Braam low", "preset 3 loads the kit Brass and braams");
+        check (d->uiUndo() && bankToText (d->uiBank()) == bankToText (factoryBank()), "Undo takes a kit back");
+        Bank mine = kitBank (5); mine.pads[2].setName ("Mine"); const std::string saved = bankToText (mine);
+        auto e = makeDsp(); e->loadExtra (saved); e->presetApplied (0);
+        check (e->saveExtra() == saved, "a program set while a session restores leaves the saved pads alone");
+        e->presetApplied (99); check (e->saveExtra() == saved, "a preset past the kits changes nothing");
+        bool names = true; for (int k = 0; k < kNumKits; ++k) names = names && std::string (kitName (k)) == presets()[(size_t) k].name;
+        check (names && (int) presets().size() == kNumKits, "every preset has its kit, in the same order");
     }
 
     std::printf (fails ? "%d FAILED\n" : "ALL PASS\n", fails);

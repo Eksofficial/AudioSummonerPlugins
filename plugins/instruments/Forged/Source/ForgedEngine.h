@@ -18,8 +18,8 @@ namespace fgd
 
     struct Master
     {
-        double rv = 0.35, size = 0.65, pre = 0.2, smash = 0.35, glue = 0.4, drive = 0.12, width = 0.6, cut = 0.12, vol = 0.85;
-        double tmix = 0.3, tdrive = 0.5, ttime = 0.35, tfb = 0.45, tmotion = 0.35, ttone = 0.55;   // Texture
+        double rv = 0.35, size = 0.65, pre = 0.2, smash = 0.35, glue = 0.4, drive = 0.04, width = 0.6, cut = 0.12, vol = 0.85;
+        double tmix = 0.3, tdrive = 0.35, ttime = 0.35, tfb = 0.45, tmotion = 0.35, ttone = 0.55;   // Texture
         double grit = 1.0;    // trim on every layer's grit
         double lfe = 0.3;     // the kit's LFE send
     };
@@ -499,7 +499,7 @@ namespace fgd
                 double pk = 0.0; for (int c = 0; c < nc; ++c) pk = std::max (pk, std::abs (fr[c]));
                 ce += (pk > ce ? cat : crl) * (pk - ce);
                 const double cgt = ce > thr ? std::pow (thr / ce, 0.7) : 1.0; cg += (cgt - cg) * cgA;
-                const double gain = cg * (1.0 + ms.glue * 0.9) * ms.vol * 1.3;
+                const double gain = cg * (1.0 + ms.glue * 0.9) * ms.vol * 0.75;   // 0.4.0: 1.3 in 0.3.0 pushed every pad 4 to 8 dB into the limiter
                 bool bad = false;
                 for (int c = 0; c < nc; ++c)
                 {

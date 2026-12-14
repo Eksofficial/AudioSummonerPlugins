@@ -13,6 +13,7 @@ struct GurdyTraits
     using Dsp  = gdy::Dsp;
     using View = gdy::Dsp::View;
     static constexpr bool isInstrument = true;   // MIDI in (SkInstrument.h)
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can move any control
     static constexpr float kDefaultUiScale = 1.35f;   // the window opens a little larger than the house's 1.15: the pattern grid is dense
     static constexpr int kNumParams = gdy::kNumParams;
     static constexpr bool hasMemory = false;
@@ -28,7 +29,7 @@ struct GurdyTraits
 };
 
 // The kit's processor, with Gurdy's own:
-//  - User presets carry the patterns: saving one adds a <GurdyPattern text="gurdy2;..."/> element to the preset file
+//  - User presets carry the patterns: saving one adds a <GurdyPattern text="gurdy3;..."/> element to the preset file
 //    (the kit reads only its Param elements, so the file stays a normal preset), and loading one brings the patterns
 //    back. A preset saved before 0.2.0 has none, and leaves the patterns as they are. (No separate pattern files.)
 //  - The kit passes All Notes Off (CC 123) and All Sound Off (CC 120) to the engine the same way; this looks at the
@@ -86,12 +87,15 @@ public:
         }
     }
 
-    // A preset that sets the patterns: a factory preset sets the pattern on show, a user preset (0.2.0 on) all four.
+    // A preset that sets the patterns: the first five factory presets set the pattern on show, the songs and user
+    // presets (0.2.0 on) all four.
     bool presetSetsPattern (int index) const
     {
         if (! isUserPreset (index)) return juce::isPositiveAndBelow (index, numFactoryPresets());
         std::string t; return patternOfUserPreset (presetName (index), t);
     }
+    // A factory song (0.5.0's presets): sets all four patterns and the chain.
+    bool presetIsSong (int index) const { return ! isUserPreset (index) && index >= 5 && index < numFactoryPresets(); }
     // The window: a preset's sounds only, the patterns as they are.
     void applyPresetKeepingPattern (int index)
     {

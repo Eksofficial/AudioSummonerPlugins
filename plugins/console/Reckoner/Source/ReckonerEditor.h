@@ -64,6 +64,7 @@ private:
     sk::con::Key* expandKey = nullptr;
     std::vector<juce::Component*> mainComps;                                // everything made for the MAIN page after the header (hidden while the EQ is expanded)
     bool expanded = false; juce::Rectangle<int> specNormal;
+    bool plateFits() const override { return ! expanded; }                   // the 3D look: the expanded EQ has no plate, so it shows flat
     static constexpr int kTrail = 48;
     std::array<std::vector<juce::Point<float>>, rkn::kNodes> trail;           // where each dynamic node has been (frequency, gain), the last 1.6 s
     rkn::Fit fullFit; bool haveFull = false, fullCopy = false, fullMatch = false; float lastAmt = -1.0f;

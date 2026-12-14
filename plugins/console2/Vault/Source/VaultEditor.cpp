@@ -1,4 +1,5 @@
 #include "VaultEditor.h"
+#include "VaultAssets.h"
 #include "SkOcclusionUI.h"
 #include <algorithm>
 #include <cmath>
@@ -363,4 +364,5 @@ VaultConsole::VaultConsole (VaultProcessor& p) : Console (p, "Vault", "Reverb . 
     }, "Copy room A into room B: make room B the same as room A, to start a morph from where you are.");
     screen ({ 664, 412, 216, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
     beginPage (0);
+    enable3D (VaultAssets::getNamedResource, "Vault");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }

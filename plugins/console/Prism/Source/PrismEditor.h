@@ -54,7 +54,7 @@ namespace pcon
     // prism-blender/prism_scene.py --plate; EXTRAS and GAME since 2.27, as plate_*_p1 / plate_*_p2): the panels, bezels, knob caps, key caps and fader slots are pictures; the live parts (arcs,
     // pointers, lit keys, labels, values, the screens with their CRT effects, the faders) are drawn in code on top. Kept for the user,
     // like the skin (one file on this computer).
-    inline bool threeD = false;          // the user's choice (every page that has plates)
+    inline bool threeD = true;           // the console look (every page that has plates; SK_3D=0 turns it off for tests)
     struct Plates { juce::Image base, lit, sheen; bool tried = false; };
     struct PlateStore { Plates light[3], dark[3]; };   // a set for each page (MAIN, EXTRAS, GAME), shared by the open Prism windows (a juce::SharedResourcePointer)
     const Plates& plates (int page);     // page: 0 MAIN, 1 EXTRAS, 2 GAME (empty images where a page has none)
@@ -63,7 +63,6 @@ namespace pcon
     // draw a plate clipped to clip (local), for a component whose top left sits at at in the window
     void drawPlate (juce::Graphics& g, const juce::Image& img, juce::Point<float> at, juce::Rectangle<float> clip);
     juce::Point<float> windowPos (const juce::Component& c);
-    bool load3D(); void save3D (bool on);
 
     inline juce::Font mono (float h, bool bold = true)
     {
@@ -333,6 +332,7 @@ private:
     std::vector<float> pulses;   // ages in seconds of the sounds that went into the lanes
 
     pcon::Screen brand, presetScreen, hexScreen, chainScreen;
+    float hexHover = 0.0f; double hexEyeT = 0.0;            // 2.27.1: the hexagon's eye closes back into the number under the mouse
     int sel = 0;                                                             // the line whose dials are shown
     void selectLine (int L);
     std::vector<pcon::Dial*> lineDials[4];                                   // a row of controls for each line: they dim when the line is off

@@ -1,4 +1,4 @@
-# Sanctum (0.6.0: 22 cards, any card in any bay; all 21 faceplates rendered in Blender)
+# Sanctum (0.7.0: Rite frame, bigger plates, ~120 chain presets and presets on every card; 0.6.0: 22 cards, any card in any bay; all 21 faceplates rendered in Blender)
 
 A mixing rack: one plugin holding a chain of up to eight mixing modules (EQ, compressor, de-esser, tape, clipper, reverb, loudness...)
 in a 500-series lunchbox. Paid. Group `rack` (new, its own workflow `build-rack.yml`, `workflow_dispatch` only), licence product 65.
@@ -55,6 +55,10 @@ estimate how long to build all 13 planned ones", and a reference photo of silver
   plate, knob style (new: `modular`, `chicken` pointer, `ledring`, `ivory`), type, screen colour, decoration (`Face::deco`) and wordmark.
   Ferro & Sons (Veil), Halvorsen Broadcast (Litany), Signal Works (Hush), Marlowe Electronics (Binding), Atelier Noir (Brand),
   Bramble & Co. (Undertow, walnut), Lumen Hall (Apse), Kessler Instruments (Measure). No real maker's panel or name is copied. Meters wired: Hush cut, Brand heat, Apse window, Measure LUFS and limiter, latency.
+
+**0.7.0 (2026-12-14, Kristoff: presets had no dropdown and too few, each module needs its own, controls and text too small, layout like Conflagration):**
+see VERSIONS.md "Sanctum 0.7.0". The window is a `sk::rite::Editor` (`RackEditor`) with the rack in its stage (`Window`, 1320 x 800); VIEW BIG (1.4x, six bays) or ALL;
+chain presets in `SanctumParams.h` `presets()` ("Category, Name"), card presets in `modulePresets (card)` and the files `Modules/<Card>/*.txt` in the presets folder (`id=value` lines).
 
 **0.6.0 (2026-12-12, Kristoff: "Push to main when done"; the same spec as 0.5.0):**
 - The other 12 cards are rebuilt in Blender: Measure (a brass rider on an ivory loudness rod), Vigil (a hanging iron lantern that glows while

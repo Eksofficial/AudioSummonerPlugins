@@ -12,6 +12,8 @@ source, so one LFO or macro moves several plugins at once. Puppeteer's own audio
 Linked now (Traits `kLink = true`): **Slumber**, **Aether**, and every plugin whose window carries a Book (2026-11-19): Coven, Exorcist, Herald, Masquerade, Vessel, Whorl, Beastiary, Siegecraft, Castbound, Gauntlet, Lich, Portal, Legion, Harbinger, Liturgy, Farcall, Reaver, Conjure; and (2026-11-19) the rest of `alternative`: Augur, Canopy, Conflux, Leviathan, Revenant; then Cantrips II and III (Changeling, Congregation, Corruption, Grindstone, ONO, Ouroboros, Penrose, Tongues, Wayfarer, Bell of Silence, Temper and Aeolus, Plate, Quarrel, Rift, Shroom, Undercroft, Visage), Loot, and Matterize (own code, linked by hand in its processor; no knob ring yet). Up to 384 parameters per plugin (bus layout 3; Conflux has 354). Adding a plugin is one line in its Traits
 (plus, optionally, two signals in its Dsp).
 
+Also linked (2026-12-14, Puppeteer 1.8.0): Carrion, Forged, Gurdy, Pestilence (kit `kLink`) and Warband (by hand, `WarbandProcessor.cpp`; its values move once per block). Not linked: Apothecary, Hollow, Masonry, Pan71, QuickSolo71, Upmix71, DownmixCheck, Scribe. Test for the instruments: `tests/t_linknew.cpp`.
+
 ## Sources
 | # | Source | Notes |
 |---|---|---|

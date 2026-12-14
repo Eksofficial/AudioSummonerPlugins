@@ -8,10 +8,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import sart as S, sigils as G
 
-PW, PH = 600, 2100          # kit 2x
+PW, PH = int(os.environ.get("PLATE_W", 600)), 2100          # kit 2x (PLATE_W=900: the wide plate of docs/SANCTUM_RERENDER.md)
+CX = PW / 2
 Q = 2                       # map scale over 2x
 MW, MH = PW * Q, PH * Q
-PX = PW / 38.1              # 2x pixels per mm (the plate is 1.5 x 5.25 in)
+PX = 600 / 38.1             # 2x pixels per mm (a 600 px plate is 1.5 x 5.25 in; a wider plate is wider in mm, the parts keep their scale)
 
 class Canvas:
     def __init__(self): self.im = Image.new("L", (MW, MH), 0); self.d = ImageDraw.Draw(self.im)
@@ -114,13 +115,13 @@ def build(spec, seed=1):
     if spec.get("title"):
         tgt = inl if spec.get("titlekind", "inlay") == "inlay" else eng
         tgt.text(spec["title"], spec.get("tx", PW / 2), ty, spec.get("tsize", 62), spec.get("tfont", "CinzelBold.ttf"), spec.get("tspace", 6))
-    if spec.get("sub"): eng.text(spec["sub"], PW / 2, spec.get("suby", ty + 52), 19, "SpectralMedium.ttf", 5)
+    if spec.get("sub"): eng.text(spec["sub"], PW / 2, spec.get("suby", ty + 52), spec.get("subsize", 19), "SpectralMedium.ttf", 5)
     def trim(y):
-        inl.line([(150, y), (282, y)], 2.2); inl.line([(318, y), (450, y)], 2.2)
-        inl.poly([(300, y - 10), (310, y), (300, y + 10), (290, y)]); inl.line([(300, y - 16), (300, y + 16)], 1.6); inl.line([(272, y), (328, y)], 1.0)
-        for x in (150, 450): inl.disc(x, y, 3.2)
+        inl.line([(CX - 150, y), (CX - 18, y)], 2.2); inl.line([(CX + 18, y), (CX + 150, y)], 2.2)
+        inl.poly([(CX, y - 10), (CX + 10, y), (CX, y + 10), (CX - 10, y)]); inl.line([(CX, y - 16), (CX, y + 16)], 1.6); inl.line([(CX - 28, y), (CX + 28, y)], 1.0)
+        for x in (CX - 150, CX + 150): inl.disc(x, y, 3.2)
     trim(spec.get("trim1", ty + 80)); trim(PH - 185)
-    eng.text(spec.get("maker", ""), PW / 2, PH - 140, 17, "SpectralMedium.ttf", 4)
+    eng.text(spec.get("maker", ""), PW / 2, PH - 140, spec.get("makersize", 17), "SpectralMedium.ttf", 4)
     if spec.get("sigil"):
         k, sx, sy, sz = spec["sigil"]
         m, _ = G.sigil_mask(k, MW, MH, sx * Q, sy * Q, sz * Q, rng)

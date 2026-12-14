@@ -220,7 +220,7 @@ void BeastMap::paint (juce::Graphics& g)
     }
 
     // you: a bright point in a gold ring, in a slow ring of runes
-    if (sk::fx::plateWanted() && sk::fx::mode() != sk::fx::off) sk::fx::sigil (g, c, (float) time, inSm);   // (card effects on)
+    if (sk::fx::plateWanted() && ! sk::fx::wakeOnly() && sk::fx::mode() != sk::fx::off) sk::fx::sigil (g, c, (float) time, inSm);   // (card effects on)
     g.setColour (skc::brass.withAlpha (0.8f));
     g.drawEllipse (c.x - 10.0f, c.y - 10.0f, 20.0f, 20.0f, 0.8f);
     if (inNow > 0.02f)
@@ -623,10 +623,7 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     wideCard (0, "THE HOWL", "what leaves", art (4));
     body (pLevel, { { pWidth, {} }, { pDry, {} }, { pCeiling, {} } }, {});
 
-    finish();
-
-    // card effects (off until the switch in the gear says Full or Calm): one finish per card, in Beastiary's own order
-    enableCardFx (true, { sk::fx::gilt, sk::fx::prism, sk::fx::spectral, sk::fx::voidFinish, sk::fx::moonsilver });
+    finish();   // (no card effects in Beastiary since 1.30.0)
 }
 
 void BeastiaryEditor::openSettings()

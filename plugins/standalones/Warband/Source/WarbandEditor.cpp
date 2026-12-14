@@ -738,6 +738,7 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     addAndMakeVisible (styleSwitch);
 
     addAndMakeVisible (map);
+    addAndMakeVisible (outMeter);
     addAndMakeVisible (presetBar);
     helpButton.accent = [] { return wt::brass; };
     helpButton.ink    = [] { return wt::text; };
@@ -749,8 +750,10 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     bypassButton.setClickingTogglesState (true);
     bypassAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("bypass"), bypassButton, nullptr);
 
-    const char* tabNames[5] = { "ARMY", "VOICES", "SPACE", "OUTPUT", "TONE" };
-    for (int i = 0; i < 5; ++i)
+    // Tabs follow the signal flow; the page numbers below keep their build order
+    // (0 ARMY, 1 VOICES, 2 SPACE, 3 OUTPUT, 4 TONE, 5 MIX): tab i shows page kTabPage[i].
+    const char* tabNames[6] = { "ARMY", "VOICES", "MIX", "SPACE", "TONE", "OUTPUT" };
+    for (int i = 0; i < 6; ++i)
     {
         tabs[(size_t) i] = std::make_unique<WtTextButton> (tabNames[i], true);
         tabs[(size_t) i]->onClick = [this, i] { showTab (i); };
@@ -768,10 +771,27 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
         return raw;
     };
 
+    // S and M for a layer, between a row's slider and its value (the same parameters as on the MIX tab)
+    auto layerButtons = [this] (int page, WtRow* r, int layer)
+    {
+        constexpr int bw = 18, gap = 3;
+        r->setReserve (2 * bw + gap + 6);
+        const int right = panelRect.getWidth() - WtRow::valueWidth() - 2;
+        const int y = r->getY() + (r->getHeight() - bw) / 2;
+        auto s = std::make_unique<WtMiniToggle> (proc.apvts, wb::layerParam (layer, wb::lySolo), "S", false);
+        auto m = std::make_unique<WtMiniToggle> (proc.apvts, wb::layerParam (layer, wb::lyMute), "M", true);
+        s->setBounds (right - 2 * bw - gap, y, bw, bw);
+        m->setBounds (right - bw, y, bw, bw);
+        pages[(size_t) page].addAndMakeVisible (*s);
+        pages[(size_t) page].addAndMakeVisible (*m);
+        miniToggles.push_back (std::move (s));
+        miniToggles.push_back (std::move (m));
+    };
+
     // ARMY
     auto& army = pages[0];
     army.addHeading ("THE HOST", 0);
-    row (0, wb::pSize, "Army Size", 22);
+    layerButtons (0, row (0, wb::pSize, "Army Size", 22), 0);
     row (0, wb::pMass, "Mass", 48);
     row (0, wb::pDistance, "Distance", 74);
     row (0, wb::pDepth, "Depth of Ranks", 100);
@@ -790,24 +810,32 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     groupsRow = row (0, wb::pChantGroups, "Chant Groups", 364);
 
     // VOICES (a page is 396 px tall)
+    auto toggle = [this] (int page, const char* id, const juce::String& label, int y)
+    {
+        auto t = std::make_unique<WtToggleRow> (proc.apvts, id, label);
+        t->setBounds (0, y, panelRect.getWidth(), 22);
+        pages[(size_t) page].addAndMakeVisible (*t);
+        extraToggles.push_back (std::move (t));
+    };
     pages[1].addHeading ("PERSONALITY", 0);
-    row (1, wb::pPitch, "Pitch Spread", 22);
-    row (1, wb::pTone, "Tone Variation", 46);
-    row (1, wb::pWobble, "Wobble", 70);
-    row (1, wb::pVoiceSize, "Voice Size", 94);
-    row (1, wb::pGrit, "Grit", 118);
-    pages[1].addHeading ("LAYERS", 146);
-    row (1, wb::pDeep, "Deep Voices", 168);
-    row (1, wb::pGiants, "Giants", 192);
-    row (1, wb::pOctUp, "Octave Up", 216);
-    pages[1].addHeading ("SWARM", 244);
+    row (1, wb::pPitch, "Pitch Spread", 20);
+    row (1, wb::pTone, "Tone Variation", 42);
+    row (1, wb::pWobble, "Wobble", 64);
+    row (1, wb::pVoiceSize, "Voice Size", 86);
+    row (1, wb::pGrit, "Grit", 108);
+    toggle (1, "clean", "Clean Voices (clear hits)", 130);
+    pages[1].addHeading ("LAYERS", 156);
+    layerButtons (1, row (1, wb::pDeep, "Deep Voices", 176), 1);
+    layerButtons (1, row (1, wb::pGiants, "Giants", 198), 2);
+    layerButtons (1, row (1, wb::pOctUp, "Octave Up", 220), 3);
+    pages[1].addHeading ("SWARM", 246);
     row (1, wb::pSwarm, "Swarm", 266);
-    row (1, wb::pSwarmDepth, "Swarm Depth", 290);
-    pages[1].addHeading ("BABBLE (DIFFERENT WORDS)", 318);
+    row (1, wb::pSwarmDepth, "Swarm Depth", 288);
+    pages[1].addHeading ("BABBLE (DIFFERENT WORDS)", 314);
     babbleToggle = std::make_unique<WtToggleRow> (proc.apvts, "babble", "Babble");
-    babbleToggle->setBounds (0, 340, panelRect.getWidth(), 22);
+    babbleToggle->setBounds (0, 334, panelRect.getWidth(), 22);
     pages[1].addAndMakeVisible (*babbleToggle);
-    row (1, wb::pBabbleAmt, "Babble Amount", 364);
+    row (1, wb::pBabbleAmt, "Babble Amount", 356);
 
     // SPACE
     pages[2].addHeading ("PLACE", 0);
@@ -822,18 +850,19 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     };
     pages[2].addAndMakeVisible (spaceButton);
     pages[2].addHeading ("OUTDOOR SPACE", 56);
-    row (2, wb::pReverb, "Reverb", 80);
-    row (2, wb::pDecay, "Decay", 106);
-    row (2, wb::pForest, "Forest Density", 132);
-    row (2, wb::pAir, "Air Damping", 158);
-    pages[2].addHeading ("HILLSIDE ECHO", 190);
-    row (2, wb::pEcho, "Echo", 214);
-    row (2, wb::pEchoTime, "Echo Time", 240);
-    row (2, wb::pEchoFb, "Echo Feedback", 266);
-    pages[2].addHeading ("CROWD BED", 298);
-    row (2, wb::pMurmur, "Murmur", 322);
-    row (2, wb::pMurmurLen, "Murmur Spread", 348);
-    row (2, wb::pSmear, "Smear", 374);
+    row (2, wb::pReverb, "Reverb", 78);
+    row (2, wb::pDecay, "Decay", 102);
+    row (2, wb::pForest, "Forest Density", 126);
+    row (2, wb::pAir, "Air Damping", 150);
+    pages[2].addHeading ("HILLSIDE ECHO", 176);
+    row (2, wb::pEcho, "Echo", 198);
+    row (2, wb::pEchoTime, "Echo Time", 222);
+    row (2, wb::pEchoFb, "Echo Feedback", 246);
+    toggle (2, "cleanEcho", "Clean Echo (clear bounces)", 270);
+    pages[2].addHeading ("CROWD BED", 296);
+    row (2, wb::pMurmur, "Murmur", 318);
+    row (2, wb::pMurmurLen, "Murmur Spread", 342);
+    row (2, wb::pSmear, "Smear", 366);
 
     // OUTPUT
     pages[3].addHeading ("CROWD SQUASH", 0);
@@ -841,10 +870,11 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     row (3, wb::pMakeup, "Squash Makeup", 48);
     pages[3].addHeading ("OUTPUT", 82);
     row (3, wb::pLevel, "Army Level", 104);
-    row (3, wb::pDry, "Dry", 130);
+    row (3, wb::pDry, "Dry (your sound)", 130);
     row (3, wb::pCeiling, "Ceiling", 156);
     pages[3].addHeading ("PERSONALITIES", 190);
     rerollButton.setBounds (0, 214, panelRect.getWidth(), 30);
+    rerollButton.setTooltip ("Draws a new set of voice personalities (pitch, position, timing, tone) from a new random seed.");
     rerollButton.onClick = [this] { proc.reroll(); };
     pages[3].addAndMakeVisible (rerollButton);
 
@@ -876,6 +906,33 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     meters.setBounds (0, 324, panelRect.getWidth(), 66);
     pages[4].addAndMakeVisible (meters);
 
+    // MIX: a card per layer (a picture of its tone, solo, mute, level, low, high) and one for Duck
+    {
+        auto& mix = pages[5];
+        const int w = panelRect.getWidth();
+        for (int l = 0; l < wb::kNumLayers; ++l)
+        {
+            auto c = std::make_unique<WtMixCard> (proc, l);
+            c->setBounds (0, l * 80, w, 78);
+            mix.addAndMakeVisible (*c);
+            mixCards.push_back (std::move (c));
+        }
+        auto d = std::make_unique<WtMixCard> (proc, -1);
+        d->setBounds (0, wb::kNumLayers * 80, w, 62);
+        mix.addAndMakeVisible (*d);
+        mixCards.push_back (std::move (d));
+    }
+
+    // the footer: Dry and Army Level, always at hand
+    footDry  = std::make_unique<WtRow> (proc.apvts, wb::pDry, "DRY");
+    footArmy = std::make_unique<WtRow> (proc.apvts, wb::pLevel, "ARMY");
+    footDry->setLabelWidth (34);
+    footArmy->setLabelWidth (40);
+    footDry->setBounds (20, footY + 10, 190, 22);
+    footArmy->setBounds (222, footY + 10, 200, 22);
+    addAndMakeVisible (*footDry);
+    addAndMakeVisible (*footArmy);
+
     presetBar.onSelect = [this] (int i)
     {
         proc.applyPreset (i);
@@ -897,11 +954,12 @@ WarbandAudioProcessorEditor::~WarbandAudioProcessorEditor()
 
 void WarbandAudioProcessorEditor::showTab (int index)
 {
-    currentTab = index;
-    for (int i = 0; i < 5; ++i)
+    static constexpr int kTabPage[6] = { 0, 1, 5, 2, 4, 3 };
+    currentTab = kTabPage[index];   // the page number (4 = TONE)
+    for (int i = 0; i < 6; ++i)
     {
         tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
-        pages[(size_t) i].setVisible (i == index);
+        pages[(size_t) kTabPage[i]].setVisible (i == index);
     }
 }
 
@@ -942,9 +1000,10 @@ void WarbandAudioProcessorEditor::resized()
     redoButton.setBounds (bypassButton.getX() - 8 - 30, 18, 30, 30);
     undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
     licenseButton.setBounds (20, kH - 33, 200, 22);
+    outMeter.setBounds (kW - 20 - 200, kH - 33, 200, 22);
 
-    const int tabW = panelRect.getWidth() / 5;
-    for (int i = 0; i < 5; ++i)
+    const int tabW = panelRect.getWidth() / 6;
+    for (int i = 0; i < 6; ++i)
         tabs[(size_t) i]->setBounds (panelRect.getX() + i * tabW, panelRect.getY(), tabW, 26);
 
     for (auto& page : pages)
@@ -1103,18 +1162,6 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     // Footer
     g.fillRect (20, footY, kW - 40, 1);
     g.setFont (wt::sans (11.0f));
-    auto item = [&g] (const juce::String& label, const juce::String& value, int x)
-    {
-        g.setColour (wt::dim);
-        wt::fitText (g, label, x, footY + 10, 200, 22, juce::Justification::centredLeft);
-        const int lw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), label);
-        g.setColour (wt::text);
-        wt::fitText (g, value, x + lw + 6, footY + 10, 120, 22, juce::Justification::centredLeft);
-    };
-    item ("DRY", wt::formatValue (wb::pDry, proc.getParam (wb::pDry)), 20);
-    item ("ARMY LEVEL", wt::formatValue (wb::pLevel, proc.getParam (wb::pLevel)), 110);
-    item ("CEILING", wt::formatValue (wb::pCeiling, proc.getParam (wb::pCeiling)), 250);
-
     const int army  = juce::jmin ((int) std::lround (proc.getParam (wb::pSize)), 128);
     const int giant = (int) std::ceil (proc.getParam (wb::pGiants) / 100.0f * 24.0f);
     const int up    = (int) std::ceil (proc.getParam (wb::pOctUp) / 100.0f * 24.0f);
@@ -1126,6 +1173,10 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     wt::fitText (g, voices, kW - 20 - vw, footY + 10, vw, 22, juce::Justification::centredRight);
     g.setColour (wt::dim);
     wt::fitText (g, "VOICES", kW - 20 - vw - 66, footY + 10, 60, 22, juce::Justification::centredRight);
+
+    // the wide Hand's frame: gilt corners round the window and the map
+    wt::corners (g, juce::Rectangle<float> (7.0f, 7.0f, (float) kW - 14.0f, (float) kH - 14.0f), wt::brass.withAlpha (0.55f), 16.0f);
+    wt::corners (g, mapRect.toFloat().expanded (5.0f), wt::brass.withAlpha (0.4f), 12.0f);
 
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 30.0f, (float) kW - 40.0f, 18.0f), wt::dim.withAlpha (0.8f),
                       juce::Justification::centred);

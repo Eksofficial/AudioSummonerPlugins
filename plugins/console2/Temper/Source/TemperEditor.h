@@ -56,6 +56,20 @@ namespace tcon
     }
 
     //==========================================================================
+    // 2.24: the 3D look (a test, off by default), Prism's (2.27): plates rendered in Blender (tools/console3d) under the live parts. The plates hold
+    // the panels, bezels, knob caps, key caps and fader slots; the arcs, pointers, lit keys, labels, values, the screens with their CRT effects
+    // and the faders are drawn in code on top. MAIN has a plate for each mode (its cards change with it). Kept for the user, like the skin.
+    inline bool threeD = true;           // the console look (SK_3D=0 turns it off for tests)
+    struct Plates { juce::Image base, lit, sheen; bool tried = false; };
+    struct PlateStore { Plates light[8], dark[8]; };   // a set for each plate slot (TemperConsole::plateSlot), shared by the open windows
+    const Plates& plates (int slot);     // the current skin's: base (no live parts), lit (every key lit, the fader thumbs), sheen (the glass)
+    int slotOf (const juce::Component& c);
+    bool on3D (const juce::Component& c); // c's window shows the 3D look now
+    // draw a plate clipped to clip (local), for a component whose top left sits at at in the window
+    void drawPlate (juce::Graphics& g, const juce::Image& img, juce::Point<float> at, juce::Rectangle<float> clip);
+    juce::Point<float> windowPos (const juce::Component& c);
+
+    //==========================================================================
     // A lit keycap: off it is cream, on it glows. Clicking runs onClick; isOn says whether it is lit.
     class Key : public juce::Component, public juce::SettableTooltipClient
     {
@@ -66,6 +80,7 @@ namespace tcon
         juce::Colour lit = kLit;
         float font = 11.0f;
         bool screenStyle = false;        // drawn as part of a CRT (the title screen's page key)
+        bool plated = false;             // its cap is on the 3D plate
 
         explicit Key (juce::String t = {}) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
         void paint (juce::Graphics& g) override;
@@ -104,6 +119,7 @@ namespace tcon
         void mouseDoubleClick (const juce::MouseEvent&) override;
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
         int currentIndex() const { return index; }
+        bool plated = false;             // its collar and cap are on the 3D plate
         void paintOverChildren (juce::Graphics& g) override { if (sk::rnd::isLocked (proc, index)) sk::rnd::drawLock (g, getLocalBounds().toFloat(), kLit); }
         void refresh() { if (proc.linkOn()) { const float lo = proc.linkOffset (index); if (std::abs (lo - linkOff) > 0.002f || (lo == 0.0f) != (linkOff == 0.0f)) { linkOff = lo; repaint(); } } const float v = proc.getParam (index); if (v != lastValue) { lastValue = v; repaint(); atMax = darkSkin && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); } }
     private:
@@ -197,6 +213,9 @@ namespace tcon
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
         void refresh() { const float v = proc.getParam (index); if (v != last || atMax()) { last = v; repaint(); } }
         int currentIndex() const { return index; }
+        bool plated = false;             // its slot is on the 3D plate
+        juce::Rectangle<float> trackRect() const { return track(); }                            // for the 3D plates' layout
+        juce::Rectangle<float> pillRect() const { return { (float) getWidth() - 70.0f, getHeight() * 0.5f - 9.0f, 68.0f, 18.0f }; }
     private:
         float norm() const { return prm != nullptr ? prm->convertTo0to1 (proc.getParam (index)) : 0.0f; }
         bool atMax() const { return darkSkin && norm() >= 0.985f; }
@@ -212,6 +231,7 @@ namespace tcon
     public:
         std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw;
         bool dynamic = true;
+        bool plated = false;             // its bezel is on the 3D plate
         // opt-in: a screen that can be dragged on (the room); the point is in the screen's own coordinates
         std::function<void (juce::Point<float>)> onDown, onDrag;
         std::function<void (juce::Point<float>, float)> onWheel;
@@ -241,6 +261,10 @@ public:
     void fileDragExit (const juce::StringArray&) override { dropping = false; repaint(); }
 
     static constexpr int kW = 900, kH = 624;
+    void paintOverChildren (juce::Graphics& g) override;          // the 3D look: the glass's sheen over the screens
+    // the 3D look's plate for what is on show: 0 MAIN in the first mode, 1 EXTRAS, 2 GAME, 3 to 5 MAIN in the other modes
+    int plateSlot() const { return page > 0 ? page : (mode() == 0 ? 0 : 2 + mode()); }
+    bool show3D() const { return tcon::threeD && tcon::plates (plateSlot()).base.isValid(); }
 
 private:
     void timerCallback() override;
@@ -248,6 +272,11 @@ private:
     int mode() const { return juce::jlimit (0, tpr::kNumModes - 1, juce::roundToInt (typed.getParam (tpr::pMode))); }
     void flip (const char* id);
     void presetMenu();
+    void set3D (bool on);
+    void markPlated();
+    void dumpLayout (const juce::File& f);                       // for the screenshot tool (SK_LAYOUT): the plated parts on show, for tools/console3d
+    juce::SharedResourcePointer<tcon::PlateStore> plateKeep;   // keeps the plugin's plates loaded while a window is open (tcon::plates reads the same store)
+    juce::Image plateCache, sheenCache; int plateCacheSlot = -1, sheenCacheSlot = -1; bool plateCacheDark = false, sheenCacheDark = false;
     void drawSpectrum (juce::Graphics& g, juce::Rectangle<float> r);
     void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);

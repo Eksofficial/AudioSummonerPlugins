@@ -87,9 +87,6 @@ namespace pcon
         auto* con = c.findParentComponentOfClass<PrismConsole>();
         return con != nullptr && con->show3D();
     }
-    static juce::File file3D() { return sk::skinpref::file().getSiblingFile ("prism-3d.txt"); }
-    bool load3D() { const auto f = file3D(); return f.existsAsFile() && f.loadFileAsString().trim() == "3d=1"; }
-    void save3D (bool on) { const auto f = file3D(); f.getParentDirectory().createDirectory(); f.replaceWithText (on ? "3d=1" : "3d=0"); }
 
     void Key::paint (juce::Graphics& g)
     {
@@ -737,7 +734,7 @@ PrismConsole::PrismConsole (PrismProcessor& p) : typed (p)
     mixStrip = std::make_unique<pcon::Strip> (typed, pMix, "MIX");       mixStrip->setBounds (32, 552, 400, 32); addAndMakeVisible (*mixStrip);
     outStrip = std::make_unique<pcon::Strip> (typed, pOutput, "OUTPUT"); outStrip->setBounds (468, 552, 400, 32); addAndMakeVisible (*outStrip);
     markPlated();
-    set3D (pcon::load3D());                                                // the 3D look (a test): the user's choice, off until they turn it on
+    set3D (pcon::threeD);                                                  // the 3D look: the console's look since 2.28 (no menu item)
 }
 
 // for the screenshot tool (SK_LAYOUT): the page on show as JSON (panels, captions, keys, dials, screens, strips), for the 3D plates' model
@@ -942,20 +939,16 @@ void PrismConsole::flip (const char* id)
     }
 }
 
-static constexpr int kItem3D = 91001;   // the preset menu's 3D item (presets are 1..n, PLACE is 90001-90002)
-
 void PrismConsole::presetMenu()
 {
     juce::PopupMenu m;
     const int cur = typed.getPresetIndex();
     sk::fillPresetMenu (m, typed, cur);
     sk::clip::addItems (m, typed, typed.getName());                                   // PLACE: copy / paste between consoles (SkPlaceClip.h)
-    m.addSeparator(); m.addItem (kItem3D, "3D look (test)", true, pcon::threeD);   // 2.25: off by default, kept for the user; every page since 2.27
     m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
                      [this] (int r)
                      {
-                         if (r == kItem3D) { pcon::save3D (! pcon::threeD); set3D (! pcon::threeD); return; }
                          if (sk::clip::handle (r, typed, typed.getName())) return; if (r > 0) typed.applyPreset (r - 1);
                      });
 }
@@ -1093,18 +1086,53 @@ void PrismConsole::drawHex (juce::Graphics& g, juce::Rectangle<float> r)
     }
     hex.closeSubPath();
     g.setColour (kText); g.strokePath (hex, juce::PathStrokeType (2.0f, juce::PathStrokeType::mitered));
-    g.setFont (mono (20.0f)); g.drawText (juce::String (md + 1).paddedLeft ('0', 2), juce::Rectangle<float> (c.x - 30.0f, c.y - 14.0f, 60.0f, 28.0f), juce::Justification::centred, false);
-    if (darkSkin)                                                      // an eye over the number: shut while it is quiet, open while it works; it looks away from the mouse
+    const juce::String num = juce::String (md + 1).paddedLeft ('0', 2);
+    const juce::Rectangle<float> numBox (c.x - 30.0f, c.y - 14.0f, 60.0f, 28.0f);
+    g.setFont (mono (20.0f));
+    if (! darkSkin) { g.drawText (num, numBox, juce::Justification::centred, false); return; }
+
+    // 2.27.1, the dark skin: the number is the eye. While there is sound the number squeezes shut into a line and opens as the eye,
+    // in the number's own colour; it closes back into the number in silence, and while the mouse is over the hexagon (so it can be read)
+    const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+    const float dt = (float) juce::jlimit (0.0, 0.2, now - hexEyeT); hexEyeT = now;
+    const bool hover = hexScreen.isMouseOver (true);
+    hexHover += ((hover ? 1.0f : 0.0f) - hexHover) * (1.0f - std::exp (-dt / 0.12f));
+    float m = sk::slate::haunt().eyeOpen() * (1.0f - hexHover);
+    auto smooth = [] (float a, float b, float x) { const float t = juce::jlimit (0.0f, 1.0f, (x - a) / (b - a)); return t * t * (3.0f - 2.0f * t); };
+    const float squash = 1.0f - smooth (0.0f, 0.5f, m);              // the digits' height: 1 is the number, 0 a line
+    const float numW = g.getCurrentFont().getStringWidthFloat (num);
+    if (squash > 0.04f)
     {
-        const auto ec = juce::Point<float> (r.getRight() - 20.0f, r.getY() + 15.0f);
+        juce::Graphics::ScopedSaveState keep (g);
+        g.addTransform (juce::AffineTransform::scale (1.0f, squash, c.x, c.y));
+        g.drawText (num, numBox, juce::Justification::centred, false);
+    }
+    const float lid = smooth (0.3f, 0.5f, m) * (1.0f - smooth (0.5f, 0.75f, m));   // the line the number becomes, before it opens
+    if (lid > 0.01f) { g.setColour (kText.withAlpha (lid)); g.drawLine (c.x - numW * 0.5f, c.y, c.x + numW * 0.5f, c.y, 1.6f); }
+    const float open = smooth (0.5f, 1.0f, m);
+    if (open > 0.02f)
+    {
         juce::Point<float> look (std::sin ((float) sk::slate::haunt().age() * 0.35f) * 0.3f, 0.0f);
-        const auto m = hexScreen.getMouseXYRelative().toFloat() - juce::Point<float> (1.5f, 1.5f);
-        if (hexScreen.getLocalBounds().expanded (30).contains (m.toInt()))
+        const auto mp = hexScreen.getMouseXYRelative().toFloat() + hexScreen.getPosition().toFloat();
+        if (hexScreen.getBounds().expanded (30).toFloat().contains (mp))
         {
-            const auto d = m - ec; const float len = std::max (1.0f, std::sqrt (d.x * d.x + d.y * d.y));
+            const auto d = mp - (c + hexScreen.getPosition().toFloat()); const float len = std::max (1.0f, std::sqrt (d.x * d.x + d.y * d.y));
             look = { -d.x / len, -d.y / len };
         }
-        sk::slate::eye (g, ec, 24.0f, sk::slate::haunt().eyeOpen(), look);
+        // the eye, drawn as the number was: an almond in the number's colour, a pale iris and a slit pupil
+        const float w = juce::jmax (numW + 6.0f, 30.0f), h = w * 0.30f * open;
+        juce::Path a; a.startNewSubPath (c.x - w * 0.5f, c.y);
+        a.quadraticTo (c.x, c.y - h * 2.0f, c.x + w * 0.5f, c.y); a.quadraticTo (c.x, c.y + h * 2.0f, c.x - w * 0.5f, c.y); a.closeSubPath();
+        g.setColour (juce::Colours::black.withAlpha (0.7f * open)); g.fillPath (a);
+        {
+            juce::Graphics::ScopedSaveState keep (g);
+            g.reduceClipRegion (a);
+            const float ir = juce::jmin (h * 1.15f, w * 0.17f), ix = c.x + look.x * w * 0.16f, iy = c.y + look.y * h * 0.5f;
+            g.setGradientFill (juce::ColourGradient (kText.withAlpha (open), ix, iy, kText.darker (0.9f).withAlpha (open), ix + ir, iy + ir, true));
+            g.fillEllipse (ix - ir, iy - ir, ir * 2.0f, ir * 2.0f);
+            g.setColour (juce::Colours::black.withAlpha (open)); g.fillEllipse (ix - ir * 0.22f, iy - ir * 0.8f, ir * 0.44f, ir * 1.6f);
+        }
+        g.setColour (kText.withAlpha (open)); g.strokePath (a, juce::PathStrokeType (1.6f));
     }
 }
 

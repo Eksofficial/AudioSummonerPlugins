@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 mm, L, pt = P.mm, P.L, None
 import specs6
 pt = specs6.pt
-HDRI = "/root/.local/lib/python3.13/site-packages/bpy/5.3/datafiles/studiolights/world/interior.exr"
+HDRI = os.path.join(bpy.utils.system_resource("DATAFILES"), "studiolights", "world", "interior.exr")   # (wherever pip put bpy)
 
 LIT = None      # export: None = as specified, 0 = every lamp and flame dark, 1 = all lit
 def lit_of(c, key="lit"): return c.get(key, 0) if LIT is None else LIT
@@ -205,7 +205,7 @@ def slider(c, vertical=True):
     return at(o, x, y)
 
 def toggle(c):
-    R = L(20)
+    R = L(c.get("tr", 20))
     nut = P.lathe("nut", [(0, 0), (R * 0.4, 1.0), (R * 0.95, 1.0), (R, 0.8), (R, 0.1), (R * 0.95, 0)], 6, MAT("steel"))
     nut.rotation_euler[2] = math.radians(30)
     bush = P.lathe("bush", [(0.42 * R, 2.6), (0.5 * R, 2.5), (0.5 * R, 0.9)], 48, MAT("steel"), mod=lambda th, r, z: 0.03 * R * np.sin(z * 18))

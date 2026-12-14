@@ -67,14 +67,17 @@ namespace fgd
         const T& frontSlot() const { return buf[front]; }
     };
 
-    // asymmetric saturation that turns into odd-harmonic folding when pushed (the prototype's "Grit")
+    // asymmetric saturation that turns into odd-harmonic folding when pushed (the prototype's "Grit"). Since 0.4.0 it is
+    // blended in with the amount (a quiet signal passes at unity, a low Grit only rounds the loudest peaks) and drives
+    // less hard: 0.3.0's curve put every layer with Grit 0.2 or more well into clipping
     inline double sat (double x, double a)
     {
         if (a < 0.005) return x;
-        const double g = 1.0 + a * a * 22.0, b = 0.3 * a;
-        double y = std::tanh (g * x + b) - std::tanh (b);
-        if (a > 0.5) { const double f = (a - 0.5) * 2.0; y += f * 0.4 * std::sin (3.1 * y); }
-        return y * (1.15 / (1.0 + a * 0.9));
+        const double g = 1.0 + a * a * 10.0, b = 0.3 * a, tb = std::tanh (b);
+        double y = (std::tanh (g * x + b) - tb) / (g * (1.0 - tb * tb));
+        if (a > 0.6) { const double f = (a - 0.6) * 2.5; y += f * 0.3 * std::sin (3.1 * y); }
+        const double mix = std::min (1.0, a * 2.0);
+        return x + (y - x) * mix;
     }
 
     struct SVF   // trapezoidal state-variable filter
