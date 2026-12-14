@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.11.0",
+   "1.18.0",
    "current version"
   ],
   [
@@ -93,7 +93,7 @@
      [
       "Mix",
       "0–100 %",
-      "Dry to shaped. The dry sound is delayed to line up with the bands."
+      "Dry to shaped. The dry sound is delayed and phase-matched to line up with the bands, so a blend does not comb at the crossovers."
      ],
      [
       "Output",
@@ -143,7 +143,7 @@
      [
       "Oversample",
       "on / off",
-      "Runs the saturators at twice the sample rate, so the new highs do not fold back as a harsh alias. Costs a little more CPU."
+      "Runs the saturators at four times the sample rate, so the new highs do not fold back as a harsh alias. Costs more CPU."
      ],
      [
       "Range",
@@ -222,16 +222,18 @@
    "note": "Version 1.0.1."
   },
   {
-   "title": "New in 1.11.0",
+   "title": "New in 1.18.0",
    "bullets": [
     "A **GAME page** (the third page): **Intensity** (0 to 100) with a **Weapon** (Custom, Pistol, Rifle, Shotgun, Sword, Explosion) pushes every band's Attack, Sustain, Drive and Level along a map you can drag. **Busy Mix** shortens the low bands' tails when hits come fast. Both at 0 is the old sound.",
-    "Each band has its own **S** and **M** keys and a saturator picker, with two new saturators: **Clip** and **Fuzz**. The Drives are vertical faders, and there are 14 new presets. Level controls glide, so automating them makes no zipper noise."
+    "Each band has its own **S** and **M** keys and a saturator picker, with two new saturators: **Clip** and **Fuzz**. The Drives are vertical faders, and there are 14 new presets. Level controls glide, so automating them makes no zipper noise.",
+    "A new window, the same sound: the three crossovers and the gain over time on a glass screen, the four bands as cards, and Mix and Output as long faders on every page. It sits on rendered 3D plates in both skins. Mix and Delta no longer comb at the crossovers, and switching a saturator makes no click. The Distance track link is gone.",
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
-   "title": "Presets and version 1.11.0",
+   "title": "Presets and version 1.18.0",
    "paras": [
-    "**53 presets** ship with Anvil 1.11.0."
+    "**53 presets** ship with Anvil 1.18.0."
    ],
    "bullets": [
     "Init",
@@ -279,7 +281,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Anvil is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.11.0."
+    "Anvil is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.18.0."
    ]
   }
  ],

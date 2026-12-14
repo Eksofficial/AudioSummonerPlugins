@@ -3,7 +3,7 @@
  "tagline": "An ambience made only of your own sounds",
  "stats": [
   [
-   "10",
+   "14",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.0.1",
+   "1.3.0",
    "current version"
   ],
   [
@@ -142,9 +142,15 @@
    "note": "Version 1.0.0."
   },
   {
-   "title": "Presets and version 1.0.1",
+   "title": "New in 1.3.0",
+   "bullets": [
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+   ]
+  },
+  {
+   "title": "Presets and version 1.3.0",
    "paras": [
-    "**10 presets** ship with Biome 1.0.1."
+    "**14 presets** ship with Biome 1.3.0."
    ],
    "bullets": [
     "Biome",
@@ -156,13 +162,17 @@
     "Camp at Night",
     "Factory Floor",
     "Sparse",
-    "Busy"
+    "Busy",
+    "Jungle Dawn, Six Layers",
+    "Harbour Dusk",
+    "Ruined Temple, Quiet",
+    "Steady Machine Hall"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Biome is free: no key is needed. Version 1.0.1."
+    "Biome is free: no key is needed. Version 1.3.0."
    ]
   }
  ],

@@ -3,7 +3,7 @@
  "tagline": "An EQ and a compressor built for sound design. Six EQ nodes, each with its own dials and its own type (bell, low or high shelf, notch, low cut, high cut: click the chosen node to change it) and its own dynamic amount and threshold, plus a high-pass and a low-pass, and the whole EQ able to work on the Mid or the Side only. A compressor whose Character runs from listening to the input to listening to its own output, with a sidechain high-pass, a knee, parallel mix and auto makeup, before or after the EQ. Carve turns this track down in the bands another instance on the computer is using. Learn: press LEARN, play a sound, press APPLY and the nodes and the compressor are placed for it (Fix evens out what is off in it, Copy gives its character to other sounds), with UNDO. 17 presets.",
  "stats": [
   [
-   "55",
+   "59",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.20.0",
+   "1.25.0",
    "current version"
   ],
   [
@@ -113,7 +113,7 @@
      [
       "Bell 3 Freq",
       "20–20000 Hz",
-      "Adds back about half of what the compressor takes off."
+      "Adds back about half of what the compressor takes off on average (it follows the reduction over about a second). Nothing is added while the sound stays under the threshold."
      ],
      [
       "Bell 3 Gain",
@@ -324,16 +324,18 @@
    }
   },
   {
-   "title": "New in 1.20.0",
+   "title": "New in 1.25.0",
    "bullets": [
     "A **MULTIBAND** page: 1, 3 or 4 compressor bands, each with its own Threshold, Ratio, Attack, Release and Gain, and a Solo. 1 Band is the old compressor.",
-    "**AUTO LEVELS** on the Gale page listens for up to 15 seconds and sets **Calm At** and **Gale At**. Multiband has a 1 / 3 / 4 band switch and a SOLO key for each band, and 12 new game presets."
+    "**AUTO LEVELS** on the Gale page listens for up to 15 seconds and sets **Calm At** and **Gale At**. Multiband has a 1 / 3 / 4 band switch and a SOLO key for each band, and 12 new game presets.",
+    "A new window, the same sound: the spectrum and the chosen node on a glass screen, cards for the compressor, Learn and the filters, and a COMP page for the bands, on rendered 3D plates in both skins. The Fix Timeline survives Lock Randomness.",
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
-   "title": "Presets and version 1.20.0",
+   "title": "Presets and version 1.25.0",
    "paras": [
-    "**55 presets** ship with Reckoner 1.20.0."
+    "**59 presets** ship with Reckoner 1.25.0."
    ],
    "bullets": [
     "Neutral",
@@ -381,7 +383,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Reckoner is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.20.0."
+    "Reckoner is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.25.0."
    ]
   }
  ],

@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.18.0",
+   "1.23.0",
    "current version"
   ],
   [
@@ -299,16 +299,18 @@
    }
   },
   {
-   "title": "New in 1.18.0",
+   "title": "New in 1.23.0",
    "bullets": [
     "A **GAME page**: **Occlusion** (a wall over part of the room: the speakers behind it go duller and quieter, with a Leak) and a **Fly-by** (the sound passes you on a straight path, with Doppler). Fly-by is also an Export Kind. HEADPHONES (PREVIEW) folds the room to a stereo pair.",
-    "GAME page: **LOOP** makes the fly-by run again and again. The FLY-BY key is gone (FIRE and AUTO turn it on). The window is a little taller so the footer clears the knobs."
+    "GAME page: **LOOP** makes the fly-by run again and again. The FLY-BY key is gone (FIRE and AUTO turn it on). The window is a little taller so the footer clears the knobs.",
+    "A new window, the same sound: the room on a tall glass screen (drag a dot for its cutoff, drag the room for the Orbit), cards for the room and every speaker, and an EXPORT page, on rendered 3D plates in both skins. No clicks when the fly-by jumps. The Distance track link is gone.",
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
-   "title": "Presets and version 1.18.0",
+   "title": "Presets and version 1.23.0",
    "paras": [
-    "**48 presets** ship with Vane 1.18.0."
+    "**48 presets** ship with Vane 1.23.0."
    ],
    "bullets": [
     "Vane",
@@ -356,7 +358,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Vane is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.18.0."
+    "Vane is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.23.0."
    ]
   }
  ],

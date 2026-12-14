@@ -3,7 +3,7 @@
  "tagline": "A four-line delay that can also be a crystallizer",
  "stats": [
   [
-   "54",
+   "58",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "2.22.0",
+   "2.30.0",
    "current version"
   ],
   [
@@ -138,7 +138,7 @@
      [
       "Low Pass 2",
       "200–20000 Hz",
-      "Delays every second line, for a shuffle in time."
+      "Delays every second line, for a shuffle in time. In Ping Pong it delays the left echoes and brings the right ones forward, so one line swings too."
      ],
      [
       "Saturation 2",
@@ -274,16 +274,18 @@
    }
   },
   {
-   "title": "New in 2.22.0",
+   "title": "New in 2.30.0",
    "bullets": [
     "A **GAME page**: two place tables with **Between** moving the echoes from one to the other, **Room Size**, and a **Magic Trail** of ringing notes circling the listener. The duck can listen to a band of the input. All off is the old sound.",
-    "A place table's angles now sound as drawn, and the **Magic Trail** goes into the delay lines. Echoes no longer go dull when Time falls between samples, and a line you switch off fades out and rings out."
+    "A place table's angles now sound as drawn, and the **Magic Trail** goes into the delay lines. Echoes no longer go dull when Time falls between samples, and a line you switch off fades out and rings out.",
+    "A new window, the same sound: a glass screen with the delay lines as points you drag (time across, pitch up and down), the path through them, the echoes as hills along the floor and a live cursor, with cards for the groove, the duck and freeze and the place tables. The window is drawn on rendered 3D plates in both skins. The Distance track link is gone: each Prism keeps its own Distance.",
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
-   "title": "Presets and version 2.22.0",
+   "title": "Presets and version 2.30.0",
    "paras": [
-    "**54 presets** ship with Prism 2.22.0."
+    "**58 presets** ship with Prism 2.30.0."
    ],
    "bullets": [
     "Clean Echo",
@@ -331,7 +333,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Prism is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.22.0."
+    "Prism is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.30.0."
    ]
   }
  ],

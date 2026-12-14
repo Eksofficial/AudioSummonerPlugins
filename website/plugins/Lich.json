@@ -11,7 +11,7 @@
    "chain modules"
   ],
   [
-   "1",
+   "46",
    "presets, Init included"
   ],
   [
@@ -413,24 +413,65 @@
    ]
   },
   {
-   "title": "New in 3.2.0",
+   "title": "New in 3.7.0",
    "bullets": [
-    "**BEAST**: up to four of your own animal recordings play under the voice, following its loudness, pitch and shape. **RENDER**: record a phrase and get four takes to drag out. **Mouth** makes the creature's first two resonances follow your vowels."
+    "**BEAST**: up to four of your own animal recordings play under the voice, following its loudness, pitch and shape. **RENDER**: record a phrase and get four takes to drag out. **Mouth** makes the creature's first two resonances follow your vowels.",
+    "Slam works on every output in 5.1 and 7.1. The creature amount and tricks fade instead of clicking. A module's power button now also turns off what Tier and Size add to it. Renders wait for the tail to die away.",
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
-   "title": "Presets and version 3.2.0",
+   "title": "Presets and version 3.7.0",
    "paras": [
-    "**1 presets** ship with Lich 3.2.0."
+    "**46 presets** ship with Lich 3.7.0."
    ],
    "bullets": [
-    "Init"
+    "Init",
+    "Goblin: Scrapper",
+    "Goblin: Chieftain",
+    "Imp: Cackler",
+    "Gremlin: Swarm",
+    "Orc: Raw",
+    "Orc: Brute Chief",
+    "Orc: Shaman Chant",
+    "Orc: Grunt",
+    "Orc: Warlord",
+    "Troll: Cave Dweller",
+    "Giant: Mountain",
+    "Demon: Lesser",
+    "Demon: Pit Lord",
+    "Demon: Archdemon",
+    "Demon: Whispering Tempter",
+    "Demon: Possessed Host",
+    "Dragon: Young Wyrm",
+    "Dragon: Ancient",
+    "Dragon: Speaking",
+    "Lich: Archlich",
+    "Lich: Tomb King",
+    "Ghoul: Crypt Feeder",
+    "Zombie: Shambler",
+    "Revenant: Fallen Knight",
+    "Wraith: Haunting",
+    "Ghost: Whisper",
+    "Banshee: Wail",
+    "Golem: Stone Guardian",
+    "Construct: Sentinel",
+    "Insectoid: Hive Drone",
+    "Insectoid: Hive Queen",
+    "Eldritch: Elder Thing",
+    "Eldritch: Murmuring Voices",
+    "Game: Minion Attack",
+    "Game: Elite Pain",
+    "Game: Distant Warning",
+    "Game: Sleeping Troll",
+    "Game: Crypt Breather",
+    "Beast: Wolf Under The Voice"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Lich is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 3.2.0."
+    "Lich is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 3.7.0."
    ]
   }
  ],

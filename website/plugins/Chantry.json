@@ -3,7 +3,7 @@
  "tagline": "Chorus, flanger, comb filter, choir and reverb on one axis. Density runs a bank of one to sixteen modulated delay lines from a flanger through a chorus, a resonant comb and a choir of six singing lines to a reverb of sixteen mixed together, as a smooth morph. Tune snaps the lines to the notes of a scale, so a comb becomes a pipe, the choir a chord and the room a reverb that rings in a key. Spread places the lines round a stereo or surround room; drag a line's bar to give it its own level and pan; Freeze holds them as a pad. Tempo sync, pre-delay, low and high cut on the wet sound, and a duck. 24 presets.",
  "stats": [
   [
-   "60",
+   "65",
    "presets"
   ],
   [
@@ -11,7 +11,7 @@
    "controls"
   ],
   [
-   "1.21.0",
+   "1.29.0",
    "current version"
   ],
   [
@@ -253,7 +253,7 @@
      [
       "Line 7 Pan",
       "-100–100 %",
-      "How long Freeze takes to take hold."
+      "How long the input takes to fade out once Freeze is on (the sound already going round is held at once)."
      ],
      [
       "Line 8 Pan",
@@ -309,16 +309,18 @@
    }
   },
   {
-   "title": "New in 1.21.0",
+   "title": "New in 1.29.0",
    "bullets": [
     "A **GAME page** with a **Crowd** engine: 1 to 16 voices made from the wet sound (Whispers, Chant, Horde, Swarm) placed round the room, and one **Menace** value that widens, darkens and roughens them. Crowd 0 is the old sound.",
-    "Stronger: the Mix, the depth of the lines and the Crowd are all more pronounced. The EXTRAS page gets Freeze Mode, Freeze In / Out, Duck Release and the Ceiling. A line that comes back on starts silent instead of replaying old sound."
+    "Stronger: the Mix, the depth of the lines and the Crowd are all more pronounced. The EXTRAS page gets Freeze Mode, Freeze In / Out, Duck Release and the Ceiling. A line that comes back on starts silent instead of replaying old sound.",
+    "A new window, the same sound: the Density axis and the lines on a glass screen, with cards for the lines, the region, the notes and the wet sound, on rendered 3D plates in both skins. Surround rings no longer lean to one side on 5.1 and 7.1. The Distance track link is gone.",
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
-   "title": "Presets and version 1.21.0",
+   "title": "Presets and version 1.29.0",
    "paras": [
-    "**60 presets** ship with Chantry 1.21.0."
+    "**65 presets** ship with Chantry 1.29.0."
    ],
    "bullets": [
     "Chorus",
@@ -366,7 +368,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Chantry is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.21.0."
+    "Chantry is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 1.29.0."
    ]
   }
  ],

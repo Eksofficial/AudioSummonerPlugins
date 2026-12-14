@@ -11,7 +11,7 @@
    "characters, Hero to Crowd"
   ],
   [
-   "21",
+   "24",
    "presets"
   ],
   [
@@ -183,9 +183,15 @@
    ]
   },
   {
-   "title": "Presets and version 1.5.12",
+   "title": "New in 1.8.0",
+   "bullets": [
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+   ]
+  },
+  {
+   "title": "Presets and version 1.8.0",
    "paras": [
-    "**21 presets** ship with Herald 1.5.12."
+    "**24 presets** ship with Herald 1.8.0."
    ],
    "bullets": [
     "Herald",
@@ -208,13 +214,16 @@
     "Long Pauses",
     "Fast Exchange",
     "Noisy Room Safe",
-    "Just Listen"
+    "Just Listen",
+    "Custom -20 Loud Hero",
+    "Custom -30 Whisper Bed",
+    "Custom -18 Streaming Trim"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Herald is free: no key is needed. Version 1.5.12."
+    "Herald is free: no key is needed. Version 1.8.0."
    ]
   }
  ],

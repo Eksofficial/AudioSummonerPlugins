@@ -11,7 +11,7 @@
    "regiments on the map"
   ],
   [
-   "32",
+   "35",
    "presets"
   ],
   [
@@ -328,15 +328,17 @@
    ]
   },
   {
-   "title": "New in 2.8.0",
+   "title": "New in 2.12.0",
    "bullets": [
-    "128 voices instead of 80. When every voice is busy the quietest one fades out, instead of the oldest being cut off. Your sounds are read with a better filter, so re-pitched sounds are cleaner."
+    "128 voices instead of 80. When every voice is busy the quietest one fades out, instead of the oldest being cut off. Your sounds are read with a better filter, so re-pitched sounds are cleaner.",
+    "Distance Haze darkens more than it quietens. The map rings go to 300 m, and your Army Roar and Murmur sounds can be 8 s long and play longer pieces. Each bank of your sounds says which regiments use it, with a play mark to hear one sound on its own.",
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
    ]
   },
   {
-   "title": "Presets and version 2.8.0",
+   "title": "Presets and version 2.12.0",
    "paras": [
-    "**32 presets** ship with Siegecraft 2.8.0."
+    "**35 presets** ship with Siegecraft 2.12.0."
    ],
    "bullets": [
     "Init",
@@ -370,13 +372,16 @@
     "Field of the Wounded",
     "Drummers' Duel",
     "Rout",
-    "Arena Gladiators"
+    "Arena Gladiators",
+    "March To The Gates",
+    "Uniform Drilled Line",
+    "Ragged Mob, Wild Pitch"
    ]
   },
   {
    "title": "Your licence key",
    "paras": [
-    "Siegecraft is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.8.0."
+    "Siegecraft is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.12.0."
    ]
   }
  ],

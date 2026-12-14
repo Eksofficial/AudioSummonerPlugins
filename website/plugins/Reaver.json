@@ -11,7 +11,7 @@
    "triggers"
   ],
   [
-   "40",
+   "42",
    "presets"
   ],
   [
@@ -238,9 +238,15 @@
    "note": "Reaver adds no delay to the track."
   },
   {
-   "title": "Presets and version 2.0.1",
+   "title": "New in 2.3.0",
+   "bullets": [
+    "More presets, and the older presets now set more of the controls, so each one shows off a different part of the plugin."
+   ]
+  },
+  {
+   "title": "Presets and version 2.3.0",
    "paras": [
-    "**40 presets** ship with Reaver 2.0.1."
+    "**42 presets** ship with Reaver 2.3.0."
    ],
    "bullets": [
     "Heavy Cleaver",
@@ -288,7 +294,7 @@
   {
    "title": "Your licence key",
    "paras": [
-    "Reaver is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.0.1."
+    "Reaver is a paid plugin. Until you enter a licence key it works fully, but the sound goes silent for 5 seconds in every 50. Paste your key (it starts with **AS-**) with the button in the window; it is checked on your computer, so no internet is needed, and it is kept in one shared file, so a key for a bundle unlocks every plugin in it. Version 2.3.0."
    ]
   }
  ],
