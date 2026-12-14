@@ -1,4 +1,5 @@
 #include "WardenEditor.h"
+#include "WardenAssets.h"
 #include <algorithm>
 #include <cmath>
 
@@ -194,14 +195,15 @@ void WardenConsole::drawDeCurve (juce::Graphics& g, juce::Rectangle<float> r)
 
 void WardenConsole::drawChannels (juce::Graphics& g, juce::Rectangle<float> r)
 {
+    const bool narrow = r.getWidth() < 420.0f;                                      // a card: the title shorter, the key and the note on their own rows
     g.setColour (kText); g.setFont (mono (11.0f));
-    g.drawText (">> TAKEN OFF EACH CHANNEL . GATE AND LIMITER", r.withHeight (20.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
+    g.drawText (narrow ? ">> TAKEN OFF EACH CHANNEL" : ">> TAKEN OFF EACH CHANNEL . GATE AND LIMITER", r.withHeight (20.0f).reduced (12.0f, 0.0f), juce::Justification::centredLeft, false);
     // only the channels the host track has (a stereo track: L and R; mono: one; 5.1: six; 7.1: eight); one with no signal in or out lately is dimmed
     int mask = haveView ? view.chMask : 3, idx[8], n = 0;
     for (int c = 0; c < 8; ++c) if (mask & (1 << c)) idx[n++] = c;
     if (n == 0) { idx[n++] = 0; mask = 1; }
     static const char* nm8[8] = { "L", "R", "C", "LFE", "LS", "RS", "BL", "BR" };
-    const auto a = r.reduced (14.0f, 26.0f).withTrimmedBottom (18.0f);
+    const auto a = narrow ? r.reduced (14.0f, 0.0f).withTrimmedTop (40.0f).withTrimmedBottom (44.0f) : r.reduced (14.0f, 26.0f).withTrimmedBottom (18.0f);
     const float range = 24.0f, cw = a.getWidth() / (float) std::max (2, n);
     g.setColour (kTextDim.withAlpha (0.25f));
     for (int k = 0; k <= 4; ++k) g.drawHorizontalLine ((int) (a.getY() + a.getHeight() * (float) k / 4.0f), a.getX(), a.getRight());
@@ -222,6 +224,16 @@ void WardenConsole::drawChannels (juce::Graphics& g, juce::Rectangle<float> r)
         g.setColour ((live ? kText : kTextDim).withAlpha (live ? 1.0f : 0.55f)); g.setFont (mono (8.5f));
         g.drawText (nm8[c], juce::Rectangle<float> (x, a.getBottom() + 2.0f, cw, 12.0f), juce::Justification::centred, false);
         if (! live) { g.setColour (kTextDim.withAlpha (0.7f)); g.setFont (mono (7.5f)); g.drawText ("NO SIGNAL", juce::Rectangle<float> (x, a.getCentreY() - 6.0f, cw, 12.0f), juce::Justification::centred, false); }
+    }
+    g.setFont (mono (8.5f));
+    if (narrow)
+    {
+        const auto kr = r.withTrimmedTop (21.0f).withHeight (14.0f).reduced (14.0f, 0.0f);
+        g.setColour (laneColour (0)); g.drawText ("GATE (LEFT)", kr, juce::Justification::centredLeft, false);
+        g.setColour (laneColour (2)); g.drawText ("LIMITER (RIGHT)", kr, juce::Justification::centredRight, false);
+        g.setColour (kTextDim); g.setFont (mono (8.0f));
+        g.drawFittedText ("0 DB (TOP) TO -24 DB OFF . WHITE TICK = PEAK HOLD . DIM = NO SIGNAL", r.reduced (14.0f, 4.0f).withTop (r.getBottom() - 28.0f).toNearestInt(), juce::Justification::centredLeft, 2);
+        return;
     }
     g.setColour (laneColour (0)); g.drawText ("GATE", r.withTrimmedRight (92.0f).withHeight (20.0f), juce::Justification::centredRight, false);
     g.setColour (laneColour (2)); g.drawText ("LIMITER", r.withHeight (20.0f).reduced (12.0f, 0.0f), juce::Justification::centredRight, false);
@@ -308,55 +320,83 @@ void WardenConsole::autoFinish (int k)
 
 WardenConsole::WardenConsole (WardenProcessor& p) : Console (p, "Warden", "Gate . de-esser . limiter", kW, kH), typed (p)
 {
-    panel ({ 20, 64, 860, 170 });
-    screen ({ 28, 72, 844, 154 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r); });
-    for (int i = 0; i < 3; ++i) panel ({ (float) (20 + i * 290), 242, 280, 280 });
-    panel ({ 20, 530, 860, 112 });
-
-    // the gate / expander
-    label ("GATE / EXPANDER", { 34, 247, 200, 14 });
-    cycleKey (pGMode, { 28, 266, 180, 26 });
-    autoKeys[0] = key ("AUTO", { 212, 266, 80, 26 }, 10.0f, [this] { return autoTicks[0] > 0; }, [this] { autoPress (0); },
-                       "Auto Threshold for the gate: play the sound (with its quiet parts) and click. Warden listens for up to 8 s (click again to stop sooner) and puts the Threshold between the noise floor and the sound. Turns the gate on if it is off.");
-    dial (pGThr, "Threshold", { 26, 296, 90, 94 }); dial (pGRange, "Range", { 116, 296, 90, 94 }); dial (pGRatio, "Ratio", { 206, 296, 90, 94 });
-    dial (pGAtk, "Attack", { 26, 394, 90, 94 }); dial (pGHold, "Hold", { 116, 394, 90, 94 }); dial (pGRel, "Release", { 206, 394, 90, 94 });
-    // the de-esser
-    label ("DE-ESSER", { 324, 247, 200, 14 });
-    cycleKey (pDMode, { 318, 266, 180, 26 });
-    autoKeys[1] = key ("AUTO", { 502, 266, 80, 26 }, 10.0f, [this] { return autoTicks[1] > 0; }, [this] { autoPress (1); },
-                       "Auto Threshold for the de-esser: play the voice and click. Warden listens for up to 8 s (click again to stop sooner) and sets the Threshold so the loudest s sounds are turned down and the rest of the voice is not. Turns the de-esser on (Split Band) if it is off.");
-    dial (pDFreq, "Frequency", { 316, 296, 90, 94 }); dial (pDWidth, "Width", { 406, 296, 90, 94 }); dial (pDThr, "Threshold", { 496, 296, 90, 94 });
-    dial (pDRatio, "Ratio", { 316, 394, 90, 94 }); dial (pDRange, "Range", { 406, 394, 90, 94 }); dial (pDRel, "Release", { 496, 394, 90, 94 });
-    toggleKey (pDListen, "LISTEN", { 318, 490, 130, 26 }, 10.0f); toggleKey (pDFind, "FIND THE S", { 452, 490, 130, 26 }, 10.0f);
-    // the limiter
-    label ("LIMITER", { 614, 247, 200, 14 });
-    toggleKey (pLOn, "LIMITER ON", { 608, 266, 264, 26 }, 10.5f);
-    dial (pInput, "Input", { 606, 296, 90, 94 }); dial (pCeiling, "Ceiling", { 696, 296, 90, 94 }); dial (pLRel, "Release", { 786, 296, 90, 94 });
-    dial (pLink, "Link", { 606, 394, 90, 94 });
-    cycleKey (pLChar, { 700, 400, 172, 26 }); toggleKey (pLAuto, "AUTO RELEASE", { 700, 432, 172, 26 }, 10.0f);
-    toggleKey (pSafe, "SAFE EXPORT -1 DB", { 700, 464, 172, 26 }, 9.5f);
-    // the report
-    screen ({ 28, 536, 560, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawReport (g, r); });
-    key ("RESET REPORT", { 600, 540, 130, 28 }, 10.0f, [] { return false; }, [this] { typed.sendCommand (1); }, "Clears the highest peak and the most the limiter took off, to measure a take from the start.");
+    // the foot of both pages: the limiter's Input and Ceiling as long faders (Warden has no Mix or Output)
+    footFaders (-1, -1);
     {
-        auto* n = screen ({ 600, 574, 272, 62 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("The chain runs gate, de-esser, then limiter. The sound is delayed 5 ms (2 for the gate's look-ahead, 3 for the limiter's), reported to the host.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 5); });
-        (void) n;
+        auto f = std::make_unique<Fader> (p, pInput, "INPUT"); f->foot = true; f->labelW = 52.0f; f->setBounds (32, 552, 380, 32);
+        addAndMakeVisible (*f); faders.push_back (std::move (f));
+        auto c = std::make_unique<Fader> (p, pCeiling, "CEILING"); c->foot = true; c->labelW = 62.0f; c->setBounds (488, 552, 380, 32);
+        addAndMakeVisible (*c); faders.push_back (std::move (c));
     }
 
     //==========================================================================
-    // PAGE 2: what the sound did over time, how the gate and the de-esser answer a level, what each channel gives up; the side settings
+    // MAIN. The glass: what each part takes off over time and now, with the gate's, the de-esser's and the limiter's switches down the left
+    // and the report (the highest peak, the most the limiter took off, the loudness) down the right. Under it a card for each part.
+    {
+        const juce::Rectangle<int> G (30, 72, 840, 198);
+        panel ({ 20, 64, 860, 214 });
+        glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawScope (g, pad); });
+        choiceCell (cellRect (G, false, 0), "GATE", pGMode);
+        choiceCell (cellRect (G, false, 1), "DE-ESSER", pDMode);
+        toggleCell (cellRect (G, false, 2), "LIMITER", pLOn);
+        actionCell (cellRect (G, true, 0), "PEAK",
+                    [this] { return haveView && view.peakDb > -100.0f ? juce::String (view.peakDb, 1) + " DB" : juce::String ("--"); },
+                    [] { return juce::String ("CLICK TO RESET"); },
+                    [this] { return haveView && view.peakDb > typed.getParam (pCeiling) + 0.05f; },
+                    [this] { typed.sendCommand (1); },
+                    "The highest peak since the last reset (lit when it went over the Ceiling). Click to reset it and MOST OFF, to measure a take from the start.");
+        infoCell (cellRect (G, true, 1), "MOST OFF", [this] { return haveView ? juce::String (view.maxGr, 1) + " DB" : juce::String ("--"); },
+                  [] { return juce::String ("BY THE LIMITER"); });
+        infoCell (cellRect (G, true, 2), "LOUDNESS", [this] { return haveView && view.lufs > -69.0f ? juce::String (view.lufs, 1) : juce::String ("--"); },
+                  [] { return juce::String ("LUFS MOMENTARY"); });
+    }
+    // the gate / expander
+    card ({ 20, 286, 280, 254 }, "GATE / EXPANDER");
+    autoKeys[0] = key ("AUTO", { 214, 289, 78, 20 }, 9.0f, [this] { return autoTicks[0] > 0; }, [this] { autoPress (0); },
+                       "Auto Threshold for the gate: play the sound (with its quiet parts) and click. Warden listens for up to 8 s (click again to stop sooner) and puts the Threshold between the noise floor and the sound. Turns the gate on if it is off.");
+    dial (pGThr, "Threshold", { 26, 314, 90, 108 }); dial (pGRange, "Range", { 116, 314, 90, 108 }); dial (pGRatio, "Ratio", { 206, 314, 90, 108 });
+    dial (pGAtk, "Attack", { 26, 426, 90, 108 }); dial (pGHold, "Hold", { 116, 426, 90, 108 }); dial (pGRel, "Release", { 206, 426, 90, 108 });
+    // the de-esser
+    card ({ 308, 286, 284, 254 }, "DE-ESSER");
+    autoKeys[1] = key ("AUTO", { 506, 289, 78, 20 }, 9.0f, [this] { return autoTicks[1] > 0; }, [this] { autoPress (1); },
+                       "Auto Threshold for the de-esser: play the voice and click. Warden listens for up to 8 s (click again to stop sooner) and sets the Threshold so the loudest s sounds are turned down and the rest of the voice is not. Turns the de-esser on (Split Band) if it is off.");
+    dial (pDFreq, "Frequency", { 314, 312, 90, 100 }); dial (pDWidth, "Width", { 404, 312, 90, 100 }); dial (pDThr, "Threshold", { 494, 312, 90, 100 });
+    dial (pDRatio, "Ratio", { 314, 412, 90, 98 }); dial (pDRange, "Range", { 404, 412, 90, 98 }); dial (pDRel, "Release", { 494, 412, 90, 98 });
+    toggleKey (pDListen, "LISTEN", { 316, 510, 132, 24 }, 10.0f); toggleKey (pDFind, "FIND THE S", { 452, 510, 132, 24 }, 10.0f);
+    // the limiter (Input and Ceiling are the long faders at the foot)
+    card ({ 600, 286, 280, 254 }, "LIMITER", "INPUT, CEILING BELOW");
+    dial (pLRel, "Release", { 606, 314, 90, 104 }); dial (pLink, "Link", { 696, 314, 90, 104 });
+    screen ({ 790, 318, 82, 96 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawText ("LATENCY", r.withHeight (22.0f), juce::Justification::centred, false);
+        g.setColour (kText); g.setFont (mono (16.0f)); g.drawText ("5 MS", r.withTrimmedTop (22.0f).withHeight (30.0f), juce::Justification::centred, false);
+        g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawFittedText ("2 GATE\n3 LIMITER", r.withTrimmedTop (54.0f).reduced (4.0f, 2.0f).toNearestInt(), juce::Justification::centredTop, 2);
+    });
+    cycleKey (pLChar, { 608, 424, 264, 24 }); toggleKey (pLAuto, "AUTO RELEASE", { 608, 452, 264, 24 }, 10.0f);
+    toggleKey (pSafe, "SAFE EXPORT -1 DB", { 608, 480, 264, 24 }, 9.5f);
+    screen ({ 608, 508, 264, 26 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
+    { g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawFittedText ("THE CHAIN: GATE, DE-ESSER, THEN LIMITER", r.reduced (6.0f, 2.0f).toNearestInt(), juce::Justification::centredLeft, 1); });
+
+    //==========================================================================
+    // PAGE 2 (EXTRAS). The glass: the loudness in and out over the last 12 s, with what the gate listens to (High-pass, Low-pass, Hysteresis) down the left
+    // and the de-esser's Attack, the Click Sens. and the LFE down the right. Cards: how the gate answers a level, how the de-esser does, each channel.
     beginPage (1);
-    panel ({ 20, 64, 860, 150 }); panel ({ 20, 222, 430, 232 }); panel ({ 458, 222, 422, 232 }); panel ({ 20, 462, 560, 180 }); panel ({ 588, 462, 292, 180 });
-    screen ({ 28, 72, 844, 134 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHistory (g, r); });
-    label ("THE GATE LISTENS TO", { 34, 227, 300, 14 }); label ("THE DE-ESSER", { 472, 227, 200, 14 }); label ("SURROUND AND LINK", { 602, 467, 200, 14 });
-    dial (pGScHP, "High-pass", { 28, 244, 100, 94 }); dial (pGScLP, "Low-pass", { 132, 244, 100, 94 }); dial (pGHyst, "Hysteresis", { 236, 244, 100, 94 });
-    screen ({ 28, 342, 414, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawGateCurve (g, r); });
-    dial (pDAtk, "Attack", { 466, 244, 100, 94 }); dial (pClick, "Click Sens.", { 570, 244, 100, 94 });
-    screen ({ 466, 342, 406, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawDeCurve (g, r); });
-    screen ({ 28, 470, 544, 164 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawChannels (g, r); });
-    toggleKey (pDynLfe, "GATE AND DE-ESS THE LFE", { 596, 488, 276, 30 }, 10.0f);
-    screen ({ 596, 524, 276, 110 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.5f)); g.drawFittedText ("Link (page 1): at 100 % the loudest channel decides for all, so the image does not shift. At 0 % every channel works alone. The limiter always counts the LFE.", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 8); });
+    {
+        const juce::Rectangle<int> G (30, 72, 840, 198);
+        panel ({ 20, 64, 860, 214 });
+        glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawHistory (g, pad); });
+        valueCell (cellRect (G, false, 0), "GATE HEARS ABOVE", pGScHP);
+        valueCell (cellRect (G, false, 1), "GATE HEARS BELOW", pGScLP);
+        valueCell (cellRect (G, false, 2), "HYSTERESIS", pGHyst);
+        valueCell (cellRect (G, true, 0), "DE-ESS ATTACK", pDAtk);
+        valueCell (cellRect (G, true, 1), "CLICK SENS.", pClick);
+        toggleCell (cellRect (G, true, 2), "GATE THE LFE", pDynLfe);
+    }
+    card ({ 20, 286, 280, 254 }, "HOW THE GATE ANSWERS");
+    screen ({ 28, 306, 264, 226 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawGateCurve (g, r); });
+    card ({ 308, 286, 284, 254 }, "HOW THE DE-ESSER ANSWERS");
+    screen ({ 316, 306, 268, 226 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawDeCurve (g, r); });
+    screen ({ 600, 286, 280, 254 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawChannels (g, r); });
     beginPage (0);
+    enable3D (WardenAssets::getNamedResource, "Warden");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }

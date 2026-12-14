@@ -1,9 +1,13 @@
 #pragma once
 
 // Reckoner Learn (plain C++, no JUCE): listen to a sound and place the six nodes and the compressor for it.
-//   feed()  is called a few times a second with the live spectrum (SpecAnalyser columns, dB) and the input level while Learn is listening.
-//   fit()   finds what stands out of the sound's average spectrum (against its own smooth shape, one octave either way) and places a bell on each of the six biggest
-//           things: Fix puts a bell the opposite way (cut a peak, fill a hole), Copy puts it the same way (another sound takes on this one's character).
+//   feed()  is called a few times a second with the live spectrum (LearnSpec columns, dB: SpecAnalyser's columns, finer and untilted) and the input level while
+//           Learn is listening.
+//   fit()   finds what stands out of the sound's average spectrum (against its own smooth shape: a straight line fitted one octave either way, leaving out
+//           what sticks out, so a loud tone does not lift its neighbours' baseline and the top and bottom edges are not bent) and places a bell on each of the
+//           six biggest things: Fix puts a bell the opposite way (cut a peak, fill a hole), Copy puts it the same way (another sound takes on this one's
+//           character). Each thing gets one bell: its whole bump is taken out before the next look, and nothing within a sixth of an octave of a bell gets a
+//           second one, so a tone is cut once (at most 10 dB, as the help says).
 //           The compressor's threshold comes from the sound's level and its ratio from how peaky it is.
 
 #include "SkSpectrum.h"
@@ -49,13 +53,7 @@ namespace rkn
             Fit out; if (! ready()) return out;
             std::array<double, N> avg {}, base {}, w {};
             for (int c = 0; c < N; ++c) avg[(size_t) c] = 10.0 * std::log10 (std::max (1.0e-12, pw[(size_t) c] / frames));
-            const int span = 20;                                           // about an octave each way
-            for (int c = 0; c < N; ++c)
-            {
-                double s = 0.0; int n = 0;
-                for (int d = -span; d <= span; ++d) { const int k = c + d; if (k >= 0 && k < N) { s += avg[(size_t) k]; ++n; } }
-                base[(size_t) c] = s / n;
-            }
+            baseline (avg, base);
             for (int c = 0; c < N; ++c) w[(size_t) c] = avg[(size_t) c] - base[(size_t) c];
             for (int pass = 0; pass < 2; ++pass)                           // a light smoothing: the spectrum is jagged
             {
@@ -64,7 +62,7 @@ namespace rkn
             }
             const auto lo = [] { for (int c = 0; c < N; ++c) if (sk::SpecAnalyser::colHz (c) >= 45.0) return c; return 0; }();
             const auto hi = [] { for (int c = N - 1; c >= 0; --c) if (sk::SpecAnalyser::colHz (c) <= 16000.0) return c; return N - 1; }();
-            NodeFit found[kNodes]; int n = 0;
+            NodeFit found[kNodes]; double bump[kNodes] = {}; int n = 0;
             for (; n < kNodes; ++n)
             {
                 int best = -1; double bv = 0.0;
@@ -76,11 +74,21 @@ namespace rkn
                 const double bwOct = std::max (0.25, (double) (r - l + 1) / 20.0);
                 const double q = std::clamp (1.4427 / bwOct, 0.5, 6.0);
                 const double f = sk::SpecAnalyser::colHz (best);
+                // this bump is taken: clear all of it (out to where it falls under 1 dB or turns over, and its skirt), so the next look finds something else
+                int l2 = best, r2 = best;
+                while (l2 > 0 && std::abs (w[(size_t) l2 - 1]) >= 1.0 && (w[(size_t) l2 - 1] > 0) == (bv > 0)) --l2;
+                while (r2 < N - 1 && std::abs (w[(size_t) r2 + 1]) >= 1.0 && (w[(size_t) r2 + 1] > 0) == (bv > 0)) ++r2;
+                for (int c = std::max (0, l2 - 1); c <= std::min (N - 1, r2 + 1); ++c) w[(size_t) c] = 0.0;
+                bool sameBump = false;                                          // a sixth of an octave from a bell of the same sign: it is the same thing
+                for (int k = 0; k < n; ++k) if ((found[k].g < 0) == ((copy ? bv : -bv) < 0) && std::abs (std::log2 (found[k].f / f)) < 1.0 / 6.0) sameBump = true;
+                // 1.22.0: a smaller bump the other way within an octave of one already taken is that one's skirt (the dips beside a tone, or between a
+                // square's harmonics), not a thing of its own: before, Fix put +6 dB "fills" on both sides of a tone it cut
+                for (int k = 0; k < n; ++k) if ((found[k].g < 0) != ((copy ? bv : -bv) < 0) && std::abs (std::log2 (found[k].f / f)) < 1.0 && std::abs (bv) < bump[k]) sameBump = true;
+                if (sameBump) { --n; continue; }
+                bump[n] = std::abs (bv);
                 double g = (copy ? bv : -bv) * (double) amount * 0.01;
                 g = std::clamp (g, -10.0, 6.0);
                 found[n] = { (float) f, (float) g, (float) q, true };
-                const Coef cf = peaking (48000.0, f, bv, q);               // take what this bell explains out of the picture, then look again
-                for (int c = 0; c < N; ++c) w[(size_t) c] -= magDb (cf, sk::SpecAnalyser::colHz (c), 48000.0);
             }
             std::sort (found, found + n, [] (const NodeFit& a, const NodeFit& b) { return a.f < b.f; });
             static const float defF[kNodes] = { 90.0f, 250.0f, 1000.0f, 3500.0f, 7500.0f, 11000.0f };
@@ -181,6 +189,30 @@ namespace rkn
         }
 
     private:
+        // the smooth shape under a spectrum: at each column a straight line fitted over an octave either way (cut short at the ends, where a mean would bend),
+        // fitted twice, the second time without the columns more than 3 dB off the first line (the peaks and holes we are looking for)
+        static void baseline (const std::array<double, N>& a, std::array<double, N>& out)
+        {
+            const int span = 20;
+            for (int c = 0; c < N; ++c)
+            {
+                double at = 0.0, slope = 0.0;
+                for (int pass = 0; pass < 2; ++pass)
+                {
+                    double s0 = 0.0, s1 = 0.0, s2 = 0.0, sy = 0.0, sxy = 0.0;
+                    for (int d = -span; d <= span; ++d)
+                    {
+                        const int k = c + d; if (k < 0 || k >= N) continue;
+                        if (pass == 1 && std::abs (a[(size_t) k] - (at + slope * d)) > 3.0) continue;
+                        s0 += 1.0; s1 += d; s2 += (double) d * d; sy += a[(size_t) k]; sxy += (double) d * a[(size_t) k];
+                    }
+                    if (s0 < 3.0) break;
+                    const double den = s0 * s2 - s1 * s1;
+                    slope = den > 1.0e-9 ? (s0 * sxy - s1 * sy) / den : 0.0; at = (sy - slope * s1) / s0;
+                }
+                out[(size_t) c] = at;
+            }
+        }
         std::array<double, N> pw {};
         std::vector<std::array<float, N>> hist;
         int frames = 0; double ms = 0.0, peakDb = -120.0, seconds = 0.0;

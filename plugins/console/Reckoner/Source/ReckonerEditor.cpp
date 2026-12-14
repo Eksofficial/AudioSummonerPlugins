@@ -1,4 +1,5 @@
 #include "ReckonerEditor.h"
+#include "ReckonerAssets.h"
 #include <algorithm>
 #include <cmath>
 
@@ -52,7 +53,7 @@ public:
     {
         if (pf) pf->endChangeGesture(); if (pg) pg->endChangeGesture(); pf = pg = nullptr;
         const int n = k; k = -1;
-        if (n >= 0 && wasSel && ! moved && e.mods.isLeftButtonDown() == false) owner.typeMenu (n);         // a click on the node that is already chosen: what is it?
+        if (n >= 0 && wasSel && ! moved) owner.typeMenu (n);         // a click on the node that is already chosen: what is it? (1.22.0: a left click too; mouseUp still holds the button released, so only a right click opened it)
     }
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
@@ -395,7 +396,7 @@ void ReckonerConsole::learnPress()
     }
     if (! copy && ! matchMode) typed.setParamFromUi (pFixOn, 1.0f);
     typed.setParamFromUi (pCompThresh, fit.threshold); typed.setParamFromUi (pRatio, fit.ratio); typed.setParamFromUi (pCompOn, 1.0f);
-    fullFit = fit; fullCopy = copy; fullMatch = matchMode; haveFull = true; applyAmount();
+    fullFit = fit; fullCopy = copy; fullMatch = matchMode; haveFull = true; applyAmount (true);
     learnNote = juce::String (fit.used) + " nodes" + ((! copy && ! matchMode && fit.helpers > 0) ? " + " + juce::String (fit.helpers) + " fix-layer cuts" : juce::String()) + " placed, threshold " + juce::String (juce::roundToInt (fit.threshold)) + " dB, ratio " + juce::String (fit.ratio, 1);
     repaint();
 }
@@ -497,16 +498,25 @@ void ReckonerConsole::drawNodeNote (juce::Graphics& g, juce::Rectangle<float> r)
     g.drawFittedText (body, r.reduced (8.0f, 15.0f).toNearestInt(), juce::Justification::topLeft, 4, 1.0f);
 }
 
-// Learn's Amount, live: what LEARN found is kept at full strength, and the node gains and the Fix layer's cuts are that times Amount (turn it after APPLY)
-void ReckonerConsole::applyAmount()
+// Learn's Amount, live: what LEARN found is kept at full strength, and the node gains and the Fix layer's cuts are that times Amount (turn it after APPLY).
+// 1.22.0: a gain changed by hand since Learn wrote it is left alone (before, a turn of Amount wrote every node again and wiped the hand edits)
+void ReckonerConsole::applyAmount (bool all)
 {
     if (! haveFull) return;
     const float amt = typed.getParam (pLearnAmt) * 0.01f;
-    for (int k = 0; k < kNodes; ++k) typed.setParamFromUi (pG (k), fullFit.node[k].used ? fullFit.node[k].g * amt : 0.0f);
+    const auto mine = [] (float now, float wrote) { return std::abs (now - wrote) < 0.06f; };
+    for (int k = 0; k < kNodes; ++k)
+    {
+        if (! all && ! mine (typed.getParam (pG (k)), wroteG[k])) continue;
+        wroteG[k] = fullFit.node[k].used ? fullFit.node[k].g * amt : 0.0f;
+        typed.setParamFromUi (pG (k), wroteG[k]); wroteG[k] = typed.getParam (pG (k));
+    }
     for (int h = 0; h < kHelpers; ++h)
     {
+        const int p = pHelper0 + 3 * h + 2;
+        if (! all && ! mine (typed.getParam (p), wroteH[h])) continue;
         const auto& hf = fullFit.helper[h]; const bool put = ! fullCopy && ! fullMatch && hf.used;
-        typed.setParamFromUi (pHelper0 + 3 * h + 2, put ? hf.cut * amt : 0.0f);
+        typed.setParamFromUi (p, put ? hf.cut * amt : 0.0f); wroteH[h] = typed.getParam (p);
     }
     lastAmt = typed.getParam (pLearnAmt);
 }
@@ -526,15 +536,15 @@ void ReckonerConsole::setExpanded (bool on)
     if (on)
     {
         for (auto* c : mainComps) c->setVisible (c == specScreen || c == specHit.get() || c == expandKey);
-        const juce::Rectangle<int> whole (20, 64, 860, 626);
-        specScreen->setBounds (whole); specHit->setBounds (whole);
+        const juce::Rectangle<int> whole (20, 64, 860, 476);
+        specScreen->setBounds (whole); specHit->setBounds (whole); specScreen->setVisible (true);
         expandKey->text = "BACK"; expandKey->setBounds (806, 70, 66, 22);
         specScreen->toFront (false); specHit->toFront (false); expandKey->toFront (false);
     }
     else
     {
         specScreen->setBounds (specNormal); specHit->setBounds (specNormal);
-        expandKey->text = "EXPAND"; expandKey->setBounds (496, 76, 70, 20);
+        expandKey->text = "EXPAND"; expandKey->setBounds (specNormal.getRight() - 76, specNormal.getY() + 4, 70, 20);
         setPage (0); selectNode (sel);
     }
     expandKey->repaint(); repaint();
@@ -851,7 +861,7 @@ void ReckonerConsole::tick()
         if (galeTicks >= 15 * 30) galeFinish();
     }
     else if (galeShow > 0 && --galeShow == 0) { galeAutoKey->text = "AUTO LEVELS"; galeAutoKey->repaint(); }
-    if (learning && haveView) learner.feed (view.specIn, view.inLevel, 1.0 / 30.0);
+    if (learning && haveView) learner.feed (view.specLearn, view.inLevel, 1.0 / 30.0);
     if (haveFull && typed.getParam (pLearnAmt) != lastAmt) applyAmount();                     // Amount scales what LEARN found, live
     { static bool once = false; if (! once && getPage() == 0) { once = true; if (std::getenv ("SK_EXPAND") != nullptr) setExpanded (true); } }     // for the screenshot tool
     if (expanded && getPage() != 0) setExpanded (false);
@@ -884,14 +894,14 @@ void ReckonerConsole::tick()
         if (c.first->text != t) { c.first->text = t; c.first->repaint(); }
     }
     learnScreen->repaint();
-    nodeNote->repaint();
+    if (nodeNote != nullptr) nodeNote->repaint();
     {
         const int mode = juce::roundToInt (typed.getParam (pLearnMode));
         if (learnKey != nullptr)
         {
             const juce::String t = mode == 2 ? (learning && ! matching ? "STORE" : "SET REFERENCE") : (learning ? "APPLY" : "LISTEN");
             if (learnKey->text != t) { learnKey->text = t; learnKey->repaint(); }
-            const auto want = juce::Rectangle<int> (596, 306, mode == 2 ? 96 : 196, 28);
+            const auto want = juce::Rectangle<int> (456, 438, mode == 2 ? 130 : 216, 28);
             if (learnKey->getBounds() != want) learnKey->setBounds (want);
         }
         if (matchKey != nullptr)
@@ -905,8 +915,6 @@ void ReckonerConsole::tick()
     {
         const int ty = juce::roundToInt (typed.getParam (pType (n)));
         if (nodeKeys[n] != nullptr) nodeKeys[n]->text = juce::String (n + 1) + "  " + juce::String (kTypeNames[juce::jlimit (0, 5, ty)]).toUpperCase();
-        const bool hasGain = ty <= tHighShelf;                                                     // a notch and the cuts have no gain
-        nodeDials[n][1]->setAlpha (hasGain ? 1.0f : 0.3f); nodeDials[n][3]->setAlpha (hasGain ? 1.0f : 0.3f); nodeDials[n][5]->setAlpha (hasGain ? 1.0f : 0.3f);
     }
 }
 
@@ -915,151 +923,167 @@ ReckonerConsole::~ReckonerConsole() {}
 //==============================================================================
 ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner", "EQ . compressor . learn", kW, kH), typed (p)
 {
+    // the foot of every page: Makeup and Output as long faders (made before the main page's parts, so the expanded EQ leaves them alone)
+    footFaders (-1, pOutput);
+    {
+        auto f = std::make_unique<sk::con::Fader> (p, pMakeup, "MAKEUP"); f->foot = true; f->labelW = 58.0f; f->setBounds (32, 552, 380, 32);
+        addAndMakeVisible (*f); faders.push_back (std::move (f));
+    }
     const int firstChild = getNumChildComponents();
-    // the plates
-    panel ({ 20, 64, 560, 288 });
-    panel ({ 588, 64, 292, 140 });
-    panel ({ 588, 212, 292, 140 });
-    panel ({ 20, 362, 424, 230 });
-    panel ({ 452, 362, 428, 230 });
-    panel ({ 20, 602, 860, 88 });
-    label ("THE NODE  /  ALL NODES", { 34, 367, 300, 14 });
-    label ("THE COMPRESSOR", { 466, 367, 200, 14 });
-    label ("CARVE", { 504, 606, 100, 12 });
+    auto hasGain = [this] { return sel >= kNodes || juce::roundToInt (typed.getParam (pType (sel))) <= tHighShelf; };      // a notch and the cuts have no gain
 
-    specScreen = screen ({ 28, 72, 544, 240 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); });
-    compScreen = screen ({ 596, 72, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawComp (g, r); });
-    learnScreen = screen ({ 596, 246, 196, 56 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLearn (g, r); });
-    specHit = std::make_unique<SpecHit> (*this, p); specHit->setBounds (specScreen->getBounds()); addAndMakeVisible (*specHit); reg (*specHit);
-    specNormal = specScreen->getBounds();
-    expandKey = key ("EXPAND", { 496, 76, 70, 20 }, 8.5f, [this] { return expanded; }, [this] { setExpanded (! expanded); }, "Make the EQ fill the whole window so the nodes are easier to drag. Click again (BACK) to return.");
-
-    // the node keys under the spectrum (they say what each node is)
+    //==========================================================================
+    // MAIN. The glass: the chosen node (what it is, Freq, Gain | Q, Loudness, Loud Above) round the spectrum with its six nodes (drag them; click
+    // the chosen one to say what it is). Under the glass the node keys; under that the compressor, Learn, and the EQ's filters and Carve.
+    {
+        const juce::Rectangle<int> G (30, 72, 840, 196);
+        const auto P = padRect (G);
+        panel ({ 20, 64, 860, 238 });
+        glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawSpectrum (g, pad.reduced (1.5f)); });
+        actionCell (cellRect (G, false, 0), "NODE",
+                    [this] { return sel < kNodes ? juce::String (sel + 1) + " " + juce::String (kTypeNames[juce::jlimit (0, 5, juce::roundToInt (typed.getParam (pType (sel))))]).toUpperCase() : juce::String ("ALL"); },
+                    [this] { return sel < kNodes ? juce::String ("CLICK: WHAT IT IS") : juce::String (typed.getParam (pAllMode) > 0.5f ? "ABSOLUTE" : "ADD"); },
+                    [] { return false; },
+                    [this] { if (sel < kNodes) typeMenu (sel); else typed.setParamFromUi (pAllMode, typed.getParam (pAllMode) > 0.5f ? 0.0f : 1.0f); },
+                    "The chosen node and what kind it is (Bell, Low Shelf, High Shelf, Notch, Low Cut, High Cut): click to choose. With ALL chosen, click to switch between Add (the dials move the six nodes as one, on top of each node) and Absolute (every node gets the same Q, Loudness and threshold).");
+        valueCell (cellRect (G, false, 1), "FREQ", [this] { return sel < kNodes ? pF (sel) : (int) pAllF; });
+        valueCell (cellRect (G, false, 2), "GAIN", [this] { return sel < kNodes ? pG (sel) : (int) pAllG; }, [hasGain] { return ! hasGain(); });
+        valueCell (cellRect (G, true, 0), "Q", [this] { return sel < kNodes ? pQ (sel) : (int) pAllQ; });
+        valueCell (cellRect (G, true, 1), "LOUDNESS", [this] { return sel < kNodes ? pD (sel) : (int) pAllD; }, [hasGain] { return ! hasGain(); });
+        valueCell (cellRect (G, true, 2), "LOUD ABOVE", [this] { return sel < kNodes ? pDT (sel) : (int) pAllDT; }, [hasGain] { return ! hasGain(); });
+        specHit = std::make_unique<SpecHit> (*this, p); specHit->setBounds (P); addAndMakeVisible (*specHit); reg (*specHit);
+        specNormal = P;
+        expandKey = key ("EXPAND", { P.getRight() - 76, P.getY() + 4, 70, 20 }, 8.5f, [this] { return expanded; }, [this] { setExpanded (! expanded); }, "Make the EQ fill the whole window so the nodes are easier to drag. Click again (BACK) to return.");
+    }
+    // the big EQ screen, shown only while the EQ is expanded (on a page of its own, so the page keys never show it)
+    beginPage (9);
+    specScreen = screen ({ 20, 64, 860, 476 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); });
+    beginPage (0);
+    // the node keys under the glass (they say what each node is), ALL, and static or dynamic
     for (int n = 0; n < kNodes; ++n)
-        nodeKeys[n] = key (juce::String (n + 1), { 28 + n * 80, 318, 77, 26 }, 9.0f, [this, n] { return sel == n; }, [this, n] { selectNode (n); }, "Choose this node: its dials are below. Or click its dot on the spectrum; click it again to choose what kind of node it is.");
-
-    allKey = key ("ALL", { 508, 318, 64, 26 }, 9.5f, [this] { return sel == kNodes; }, [this] { selectNode (kNodes); }, "ALL NODES: dials that move the six nodes as one (on top of each node, or the same Q, Dynamic and threshold on every node).");
-    followKey = key ("", { 236, 488, 194, 26 }, 9.0f, [this] { if (sel < kNodes) return typed.getParam (pTrk (sel)) > 0.5f; for (int k = 0; k < kNodes; ++k) if (typed.getParam (pTrk (k)) > 0.5f) return true; return false; }, [this] { toggleFollow(); },
+        nodeKeys[n] = key (juce::String (n + 1), { 30 + n * 104, 274, 100, 24 }, 8.5f, [this, n] { return sel == n; }, [this, n] { selectNode (n); }, "Choose this node: it shows in the cells on the glass. Or click its dot on the spectrum; click it again to choose what kind of node it is.");
+    allKey = key ("ALL", { 654, 274, 60, 24 }, 9.0f, [this] { return sel == kNodes; }, [this] { selectNode (kNodes); }, "ALL NODES: the cells move the six nodes as one (on top of each node, or the same Q, Loudness and threshold on every node).");
+    followKey = key ("", { 718, 274, 152, 24 }, 8.5f, [this] { if (sel < kNodes) return typed.getParam (pTrk (sel)) > 0.5f; for (int k = 0; k < kNodes; ++k) if (typed.getParam (pTrk (k)) > 0.5f) return true; return false; }, [this] { toggleFollow(); },
         "Static: the node stays where it is set. Dynamic: the node follows the sound (its frequency, gain and Q move to the peak it cuts or the dip it fills). Range and Speed are on the EXTRAS page, which also shows what the dynamic nodes do.");
-    nodeNote = screen ({ 232, 518, 202, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawNodeNote (g, r); });
-    {
-        const int ps[6] = { pAllF, pAllG, pAllQ, pAllD, pAllMode, pAllDT }; const char* nm[6] = { "Freq", "Gain", "Q", "Loudness", "Mode", "Loud Above" };
-        for (int i = 0; i < 6; ++i) allDials.push_back (dial (ps[i], nm[i], { 28 + (i % 4) * 102, 388 + (i / 4) * 100, 100, 94 }));
-    }
-    // each node has its own dials: frequency, gain, Q, how dynamic it is and how loud the band has to be for that, and what kind of node it is
-    for (int n = 0; n < kNodes; ++n)
-    {
-        const int ps[6] = { pF (n), pG (n), pQ (n), pD (n), pType (n), pDT (n) }; const char* nm[6] = { "Freq", "Gain", "Q", "Loudness", "Type", "Loud Above" };
-        for (int i = 0; i < 6; ++i) nodeDials[n].push_back (dial (ps[i], nm[i], { 28 + (i % 4) * 102, 388 + (i / 4) * 100, 100, 94 }));
-    }
     // the compressor
+    card ({ 20, 310, 420, 230 }, "THE COMPRESSOR");
+    compScreen = screen ({ 28, 332, 156, 136 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawComp (g, r); });
+    toggleKey (pAuto, "AUTO", { 28, 474, 76, 26 }, 9.5f); toggleKey (pCompOn, "COMP ON", { 108, 474, 76, 26 }, 9.0f);
+    choiceKeys (pOrder, { "EQ>COMP", "COMP>EQ" }, { 28, 504, 76, 28 }, 80, 0, 9.0f);
     {
         const int ps[8] = { pCompThresh, pRatio, pAttack, pRelease, pKnee, pCharacter, pScHP, pCompMix };
         const char* nm[8] = { "Threshold", "Ratio", "Attack", "Release", "Knee", "Character", "Side HP", "Comp Mix" };
-        for (int i = 0; i < 8; ++i) dial (ps[i], nm[i], { 460 + (i % 4) * 104, 388 + (i / 4) * 100, 100, 94 });
+        for (int i = 0; i < 8; ++i) dial (ps[i], nm[i], { 188 + (i % 4) * 62, 330 + (i / 4) * 102, 62, 98 });
     }
-    // the bottom strip
-    dial (pMakeup, "Makeup", { 28, 608, 64, 80 }); dial (pOutput, "Output", { 92, 608, 64, 80 });
-    toggleKey (pAuto, "AUTO", { 160, 616, 56, 26 }, 10.0f); toggleKey (pCompOn, "COMP ON", { 160, 648, 56, 26 }, 9.0f);
-    choiceKeys (pOrder, { "EQ>COMP", "COMP>EQ" }, { 220, 616, 80, 26 }, 0, 32, 9.0f);
-    dial (pHP, "High Pass", { 304, 608, 64, 80 }); dial (pLP, "Low Pass", { 368, 608, 64, 80 }); dial (pEqMode, "EQ On", { 432, 608, 64, 80 });
-    choiceKeys (pCarveMode, { "OFF", "SEND", "RECV" }, { 504, 616, 56, 20 }, 0, 24, 9.0f);
-    dial (pCarveSlot, "Channel", { 562, 608, 64, 80 }); dial (pCarveDepth, "Depth", { 626, 608, 64, 80 });
-    // learn: one panel (the mode tabs, what it does, the key that follows the steps, Amount and Undo)
-    // the Fix layer: Dynamic (how much it follows the sound), on / off; and whether LEARN makes the nodes it places follow the sound
-    dial (pFixFollow, "Fix dynamic", { 704, 608, 64, 80 });
-    toggleKey (pFixOn, "FIX LAYER", { 772, 612, 100, 22 }, 9.0f);
-    toggleKey (pLearnFollow, "NODES FOLLOW", { 772, 638, 100, 22 }, 8.5f);
-    choiceKeys (pLearnMode, { "FIX THIS", "GIVE TO OTHERS", "MATCH A REF" }, { 596, 220, 90, 22 }, 94, 0, 8.5f);
-    dial (pLearnAmt, "Amount", { 806, 244, 64, 80 });
-    learnKey = key ("LISTEN", { 596, 306, 196, 28 }, 10.0f, [this] { return learning && ! matching; }, [this] { learnPress(); }, "Fix and Copy: press LISTEN, play a sound, press APPLY. Match: press SET REFERENCE, play the sound to copy, press STORE, then use MATCH TO IT.");
-    matchKey = key ("MATCH TO IT", { 700, 306, 92, 28 }, 9.0f, [this] { return learning && matching; }, [this] { matchPress(); }, "After a reference is stored: press MATCH TO IT, play the sound to change, press APPLY. Reckoner sets the nodes and the compressor to make it sound like the reference.");
-    key ("UNDO", { 806, 326, 64, 18 }, 9.0f, [] { return false; }, [this] { learnUndo(); }, "Put the nodes and the compressor back as they were before the last Learn.");
+    // learn: the mode keys, what it does, the key that follows the steps, Amount, Undo, the Fix layer and whether the nodes it places follow the sound
+    card ({ 448, 310, 232, 230 }, "LEARN");
+    choiceKeys (pLearnMode, { "FIX THIS", "GIVE AWAY", "MATCH REF" }, { 456, 332, 70, 22 }, 73, 0, 8.0f);
+    learnScreen = screen ({ 456, 358, 216, 74 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLearn (g, r); });
+    learnKey = key ("LISTEN", { 456, 438, 216, 28 }, 10.0f, [this] { return learning && ! matching; }, [this] { learnPress(); }, "Fix and Copy: press LISTEN, play a sound, press APPLY. Match: press SET REFERENCE, play the sound to copy, press STORE, then use MATCH TO IT.");
+    matchKey = key ("MATCH TO IT", { 590, 438, 82, 28 }, 8.5f, [this] { return learning && matching; }, [this] { matchPress(); }, "After a reference is stored: press MATCH TO IT, play the sound to change, press APPLY. Reckoner sets the nodes and the compressor to make it sound like the reference.");
+    fader (pLearnAmt, "AMOUNT", { 456, 472, 150, 26 }, 54.0f)->pillW = 46.0f;
+    key ("UNDO", { 610, 472, 62, 26 }, 9.0f, [] { return false; }, [this] { learnUndo(); }, "Put the nodes and the compressor back as they were before the last Learn.");
+    toggleKey (pFixOn, "FIX LAYER", { 456, 504, 106, 28 }, 9.0f);
+    toggleKey (pLearnFollow, "NODES FOLLOW", { 566, 504, 106, 28 }, 8.5f);
+    // the EQ's filters, what it works on, the Fix layer's follow, and Carve
+    card ({ 688, 310, 192, 230 }, "FILTERS AND CARVE");
+    fader (pHP, "HP", { 696, 332, 176, 24 }, 28.0f)->pillW = 62.0f;
+    fader (pLP, "LP", { 696, 360, 176, 24 }, 28.0f)->pillW = 62.0f;
+    cycleKey (pEqMode, { 696, 388, 176, 24 });
+    fader (pFixFollow, "FIX DYN", { 696, 418, 176, 24 }, 52.0f)->pillW = 50.0f;
+    choiceKeys (pCarveMode, { "OFF", "SEND", "RECV" }, { 696, 450, 56, 22 }, 60, 0, 9.0f);
+    cycleKey (pCarveSlot, { 696, 476, 176, 24 });
+    fader (pCarveDepth, "DEPTH", { 696, 506, 176, 26 }, 44.0f)->pillW = 50.0f;
     selectNode (sel);
 
     //==========================================================================
-    // PAGE 2 (EXTRAS: the dynamic nodes) and PAGE 3 (COMP: the multiband compressor)
+    // PAGE 2 (EXTRAS: the dynamic nodes and Gale) and PAGE 3 (COMP: the multiband compressor)
     for (int i = firstChild; i < getNumChildComponents(); ++i) mainComps.push_back (getChildComponent (i));
     thirdPageKey ("COMP", "The COMP page, the multiband compressor: 3 or 4 bands, each with its own threshold, ratio, attack, release and gain.");
     beginPage (1);
-    panel ({ 20, 64, 860, 250 });
-    screen ({ 28, 72, 600, 234 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { if (graphMode == 1) drawGale (g, r); else drawDynamic (g, r); });
-    modeKey[0] = key ("DYNAMIC NODES", { 36, 76, 116, 18 }, 8.5f, [this] { return graphMode == 0; }, [this] { graphMode = 0; repaint(); }, "Show what the dynamic nodes do: the EQ as it is set against the EQ now.");
-    modeKey[1] = key ("GALE", { 156, 76, 56, 18 }, 8.5f, [this] { return graphMode == 1; }, [this] { graphMode = 1; repaint(); }, "Show what Gale does: the Calm curve, the Gale curve, the curve the EQ has now between them, and the level that drives the morph. Point at a Gale knob to see what it does.");
-    screen ({ 636, 72, 236, 234 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawDynNote (g, r); });
-    panel ({ 20, 322, 860, 108 });
-    label ("THE DYNAMIC NODES: STATIC OR DYNAMIC, HOW FAR, HOW FAST", { 34, 327, 560, 14 });
+    {
+        const juce::Rectangle<int> G (30, 72, 840, 220);
+        const auto P = padRect (G);
+        const float split = 420.0f;
+        panel ({ 20, 64, 860, 236 });
+        glass (G, [this, split] (juce::Graphics& g, juce::Rectangle<float> pad)
+        {
+            const auto gr = pad.withWidth (split).withTrimmedTop (22.0f);                                // the keys sit above the graph's own key
+            if (graphMode == 1) drawGale (g, gr); else drawDynamic (g, gr);
+            g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect (pad.getX() + split, pad.getY() + 8.0f, 1.0f, pad.getHeight() - 16.0f);
+            drawDynNote (g, pad.withTrimmedLeft (split + 1.0f).reduced (2.0f, 2.0f));
+        });
+        // the Gale cells (pointing at one shows the Gale view and says what it does, as the Gale knobs below do)
+        galeDial[0] = valueCell (cellRect (G, false, 0), "GALE", pGale);
+        galeDial[1] = valueCell (cellRect (G, false, 1), "CALM LEVEL", pCalmAt);
+        galeDial[2] = valueCell (cellRect (G, false, 2), "GALE LEVEL", pGaleAt);
+        galeDial[3] = valueCell (cellRect (G, true, 0), "GUST", pGust);
+        galeDial[4] = valueCell (cellRect (G, true, 1), "HP RES", pHPRes);
+        galeDial[5] = valueCell (cellRect (G, true, 2), "LP RES", pLPRes);
+        modeKey[0] = key ("DYNAMIC NODES", { P.getX() + 8, P.getY() + 4, 116, 18 }, 8.5f, [this] { return graphMode == 0; }, [this] { graphMode = 0; repaint(); }, "Show what the dynamic nodes do: the EQ as it is set against the EQ now.");
+        modeKey[1] = key ("GALE", { P.getX() + 128, P.getY() + 4, 56, 18 }, 8.5f, [this] { return graphMode == 1; }, [this] { graphMode = 1; repaint(); }, "Show what Gale does: the Calm curve, the Gale curve, the curve the EQ has now between them, and the level that drives the morph. Point at a Gale cell or knob to see what it does.");
+        galeAutoKey = key ("AUTO LEVELS", { P.getX() + (int) split - 120, P.getY() + 4, 112, 18 }, 8.5f, [this] { return galeListening; }, [this] { galeAutoPress(); },
+                           "Sets Calm level and Gale level for you: press it, play the sound for a few seconds (its quiet and its loud parts), then press it again (or wait 15 s). Calm level goes where the sound is quiet most of the time (its 25th percentile), Gale level near its loudest (the 92nd).");
+    }
+    // the dynamic nodes: static or dynamic, each node's Gale gain, how far, how fast
+    card ({ 20, 308, 860, 120 }, "THE DYNAMIC NODES: STATIC OR DYNAMIC, GALE, HOW FAR, HOW FAST");
     for (int k = 0; k < kNodes; ++k)
     {
-        const int x = 30 + k * 100;
-        label (juce::String ("NODE ") + juce::String (k + 1), { (float) x, 346.0f, 94.0f, 11.0f }, true, juce::Justification::centred);
-        cycleKey (pTrk (k), { x, 360, 94, 26 });
+        const int x = 28 + k * 80;
+        label (juce::String ("NODE ") + juce::String (k + 1), { (float) x, 330.0f, 76.0f, 11.0f }, true, juce::Justification::centred);
+        cycleKey (pTrk (k), { x, 344, 76, 24 });
+        galeDial[6 + k] = dial (pGaleG0 + k, "Gale", { x, 370, 76, 56 });
     }
-    screen ({ 28, 392, 590, 32 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    {
-        g.setColour (kTextDim); g.setFont (mono (8.0f, false));
-        g.drawFittedText ("STATIC: THE NODE STAYS WHERE THE MAIN PAGE SETS IT.  DYNAMIC: IT FOLLOWS THE SOUND. ONLY BELL AND NOTCH NODES CAN FOLLOW; LEARN SETS THEM WHEN NODES FOLLOW IS ON.", r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 3, 1.0f);
-    });
-    dial (pTrkRange, "Range", { 630, 336, 62, 90 }); dial (pTrkSpeed, "Speed", { 694, 336, 62, 90 }); dial (pDynAtk, "Loud atk", { 758, 336, 62, 90 }); dial (pDynRel, "Loud rel", { 820, 336, 58, 90 });
-    panel ({ 20, 438, 500, 152 }); panel ({ 528, 438, 352, 152 }); panel ({ 20, 598, 860, 92 });
-    label ("THE CHANNELS", { 34, 443, 260, 14 }); label ("THE ANALYZER", { 542, 443, 200, 14 }); label ("GALE: CALM CURVE TO LOUD CURVE BY LEVEL, AND THE FILTERS", { 34, 603, 500, 14 });
-    galeAutoKey = key ("AUTO LEVELS", { 640, 600, 232, 16 }, 8.5f, [this] { return galeListening; }, [this] { galeAutoPress(); },
-                       "Sets Calm level and Gale level for you: press it, play the sound for a few seconds (its quiet and its loud parts), then press it again (or wait 15 s). Calm level goes where the sound is quiet most of the time (its 25th percentile), Gale level near its loudest (the 92nd), at least 6 dB apart.");
+    dial (pTrkRange, "Range", { 512, 328, 90, 98 }); dial (pTrkSpeed, "Speed", { 604, 328, 90, 98 }); dial (pDynAtk, "Loud atk", { 696, 328, 90, 98 }); dial (pDynRel, "Loud rel", { 788, 328, 88, 98 });
+    // the channels and the analyzer
+    card ({ 20, 436, 560, 104 }, "THE CHANNELS");
     {
         static const char* nm[kPairs] = { "L R", "C", "LFE", "Ls Rs", "Lsr Rsr" };
         for (int i = 0; i < kPairs; ++i)
         {
-            const int x = 30 + i * 98;
-            label (nm[i], { (float) x, 460.0f, 90.0f, 12.0f }, true, juce::Justification::centred);
-            toggleKey (pChOn0 + i, "ON", { x, 474, 40, 24 }, 10.0f); toggleKey (pChLink0 + i, "LINK", { x + 42, 474, 48, 24 }, 9.0f);
-            dial (pChTrim0 + i, "Trim", { x + 6, 500, 78, 58 });
-            cycleKey (pChMode0 + i, { x, 560, 90, 24 });
+            const int x = 28 + i * 110;
+            label (nm[i], { (float) x, 454.0f, 106.0f, 11.0f }, true, juce::Justification::centred);
+            toggleKey (pChOn0 + i, "ON", { x, 468, 46, 20 }, 9.0f); toggleKey (pChLink0 + i, "LINK", { x, 490, 46, 20 }, 8.5f);
+            cycleKey (pChMode0 + i, { x, 512, 46, 22 });
+            dial (pChTrim0 + i, "Trim", { x + 48, 464, 58, 72 });
         }
     }
+    card ({ 588, 436, 292, 104 }, "THE ANALYZER");
     {
         const char* nm[3] = { "SPEED", "RANGE", "SLOPE" }; const int ps[3] = { pAnSpeed, pAnRange, pAnSlope };
-        for (int i = 0; i < 3; ++i) { label (nm[i], { 540.0f, 472.0f + (float) i * 36.0f, 60.0f, 12.0f }, true); cycleKey (ps[i], { 610, 466 + i * 36, 262, 28 }); }
-    }
-    {
-        const int ps[12] = { pGale, pCalmAt, pGaleAt, pGust, pHPRes, pLPRes, pGaleG0, pGaleG0 + 1, pGaleG0 + 2, pGaleG0 + 3, pGaleG0 + 4, pGaleG0 + 5 };
-        const char* nm[12] = { "Gale", "Calm level", "Gale level", "Gust", "HP res", "LP res", "N1 loud", "N2 loud", "N3 loud", "N4 loud", "N5 loud", "N6 loud" };
-        for (int i = 0; i < 12; ++i) galeDial[i] = dial (ps[i], nm[i], { 26 + 71 * i, 618, 70, 70 });
+        for (int i = 0; i < 3; ++i) { label (nm[i], { 598.0f, 462.0f + (float) i * 25.0f, 56.0f, 12.0f }, true); cycleKey (ps[i], { 656, 456 + i * 25, 216, 22 }); }
     }
 
     //==========================================================================
-    // PAGE 3: the multiband compressor
+    // PAGE 3: the multiband compressor. The glass: Bands, Cross 1 | Cross 2, Cross 3 round the bands; a card for each band.
     beginPage (2);
-    panel ({ 20, 64, 860, 126 });
-    screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawBands (g, r); });
-    panel ({ 20, 198, 860, 116 });
-    label ("COMP . MULTIBAND COMPRESSOR", { 34, 203, 300, 14 });
-    // how many bands: a switch of three keys (1.19.0, was a menu)
     auto bandsNow = [this] { const int m = juce::roundToInt (typed.getParam (pMbMode)); return m == 1 ? 3 : (m == 2 ? 4 : 1); };
     {
+        const juce::Rectangle<int> G (30, 72, 840, 152);
+        panel ({ 20, 64, 860, 168 });
+        glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawBands (g, pad.reduced (2.0f, 2.0f)); });
         static const char* bn[3] = { "1 BAND", "3 BANDS", "4 BANDS" };
-        for (int m = 0; m < 3; ++m)
-            key (bn[m], { 34 + m * 68, 224, 64, 30 }, 9.5f, [this, m] { return juce::roundToInt (typed.getParam (pMbMode)) == m; }, [this, m] { typed.setParamFromUi (pMbMode, (float) m); typed.setParamFromUi (pMbSolo, 0.0f); },
-                 typed.paramHelp (pMbMode));
+        actionCell (cellRect (G, false, 0, 2), "BANDS", [this] { return juce::String (bn[juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pMbMode)))]); },
+                    [] { return juce::String ("CLICK: NEXT"); }, [] { return false; },
+                    [this] { typed.setParamFromUi (pMbMode, (float) ((juce::roundToInt (typed.getParam (pMbMode)) + 1) % 3)); typed.setParamFromUi (pMbSolo, 0.0f); },
+                    typed.paramHelp (pMbMode) + " Click for the next. SOLO is on each band; bands not in use are greyed out.");
+        valueCell (cellRect (G, false, 1, 2), "CROSS 1", pMbX0, [bandsNow] { return bandsNow() < 3; });
+        valueCell (cellRect (G, true, 0, 2), "CROSS 2", pMbX1, [bandsNow] { return bandsNow() < 3; });
+        valueCell (cellRect (G, true, 1, 2), "CROSS 3", pMbX2, [bandsNow] { return bandsNow() < 4; });
     }
-    screen ({ 34, 262, 200, 44 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawFittedText ("SOLO is on each band. Bands not in use are greyed out.", r.reduced (6.0f, 3.0f).toNearestInt(), juce::Justification::centredLeft, 3); });
-    dial (pMbX0, "Cross 1", { 260, 218, 100, 90 })->enabledIf = [bandsNow] { return bandsNow() >= 3; };
-    dial (pMbX1, "Cross 2", { 364, 218, 100, 90 })->enabledIf = [bandsNow] { return bandsNow() >= 3; };
-    dial (pMbX2, "Cross 3", { 468, 218, 100, 90 })->enabledIf = [bandsNow] { return bandsNow() >= 4; };
     for (int b = 0; b < 4; ++b)
     {
         const int x = 20 + b * 217;
-        panel ({ (float) x, 322.0f, 208.0f, 318.0f });
-        label ((juce::String ("BAND ") + juce::String (b + 1) + (b == 3 ? "  (4 BANDS)" : "")), { (float) x + 14.0f, 327.0f, 130.0f, 14.0f });
+        card ({ (float) x, 240.0f, 209.0f, 300.0f }, juce::String ("BAND ") + juce::String (b + 1) + (b == 3 ? "  (4 BANDS)" : ""));
         auto used = [bandsNow, b] { return bandsNow() > b && bandsNow() >= 3; };
-        auto* solo = key ("SOLO", { x + 146, 325, 54, 18 }, 8.5f, [this, b] { return juce::roundToInt (typed.getParam (pMbSolo)) == b + 1; },
+        auto* solo = key ("SOLO", { x + 147, 244, 54, 18 }, 8.5f, [this, b] { return juce::roundToInt (typed.getParam (pMbSolo)) == b + 1; },
                           [this, b] { typed.setParamFromUi (pMbSolo, juce::roundToInt (typed.getParam (pMbSolo)) == b + 1 ? 0.0f : (float) (b + 1)); },
                           "Plays this band alone, to set it by ear. Click again to hear every band.");
         solo->enabledIf = used;
-        dial (pMbB (b, 0), "Threshold", { x + 2, 346, 100, 94 })->enabledIf = used; dial (pMbB (b, 1), "Ratio", { x + 106, 346, 100, 94 })->enabledIf = used;
-        dial (pMbB (b, 2), "Attack", { x + 2, 442, 100, 94 })->enabledIf = used; dial (pMbB (b, 3), "Release", { x + 106, 442, 100, 94 })->enabledIf = used;
-        dial (pMbB (b, 4), "Gain", { x + 2, 538, 100, 94 })->enabledIf = used;
-        screen ({ x + 110, 552, 90, 66 }, [this, b] (juce::Graphics& g, juce::Rectangle<float> r)
+        dial (pMbB (b, 0), "Threshold", { x + 2, 264, 100, 92 })->enabledIf = used; dial (pMbB (b, 1), "Ratio", { x + 106, 264, 100, 92 })->enabledIf = used;
+        dial (pMbB (b, 2), "Attack", { x + 2, 358, 100, 92 })->enabledIf = used; dial (pMbB (b, 3), "Release", { x + 106, 358, 100, 92 })->enabledIf = used;
+        dial (pMbB (b, 4), "Gain", { x + 2, 452, 100, 84 })->enabledIf = used;
+        screen ({ x + 110, 460, 90, 70 }, [this, b] (juce::Graphics& g, juce::Rectangle<float> r)
         {
             const bool one = haveView && view.mbBands == 0 && b == 0;                                   // 1 band: Band 1 shows the single compressor
             const bool live = haveView && (view.mbBands > b || one);
@@ -1073,4 +1097,7 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
     }
 
     beginPage (0);
+    if (learnKey != nullptr) keepFlat (*learnKey);                             // LISTEN grows and shrinks, MATCH TO IT comes and goes with the mode
+    if (matchKey != nullptr) keepFlat (*matchKey);
+    enable3D (ReckonerAssets::getNamedResource, "Reckoner");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }

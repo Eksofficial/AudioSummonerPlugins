@@ -2,9 +2,11 @@
 #include "SummonerKit/SkSafeClose.h"
 
 #include "SummonerKit/SkLicense.h"
+#include "SummonerKit/SkLinkHost.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <vector>
 #include "WarbandDsp.h"
@@ -17,7 +19,7 @@ public:
     using VoiceView = wb::WarbandDsp::VoiceView;
 
     WarbandAudioProcessor();
-    ~WarbandAudioProcessor() override { sk::closeEditorFirst (*this); }
+    ~WarbandAudioProcessor() override { dipTimer.stopTimer(); sk::closeEditorFirst (*this); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -62,7 +64,10 @@ public:
     int  numPresets() const { return wb::kNumPresets + userNames.size(); }
     bool isUserPreset (int index) const { return index >= wb::kNumPresets && index < numPresets(); }
     juce::String presetName (int index) const;
+    // A preset switch dips the sound for about 15 ms (the wet only, over 3 ms), changes the settings in the silence and brings it back over 12 ms,
+    // so the jumps in delay times, filters and voices are not heard as a click. applyPresetNow is the change itself.
     void applyPreset (int index);
+    void applyPresetNow (int index);
     int  getPresetIndex() const { return currentPreset.load(); }
     bool presetIsEdited() const;
     juce::File userPresetFolder() const;
@@ -90,6 +95,12 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
+    // Summoner Link (Puppeteer can modulate every control; host values are never changed)
+    static const sk::ParamInfo* linkParams();
+    std::unique_ptr<sk::link::LinkSide> link;   // made in the constructor, after apvts
+    float linkLvlIn = 0.0f, linkLvlOut = 0.0f;
+    void updateTrackProperties (const TrackProperties& props) override { if (link != nullptr) link->setTrack (props); }
+
     // Licensing (offline keys): unlicensed copies go silent for 5 s every 50 s.
     std::atomic<bool> licensed { false };
     juce::String activateLicense (const juce::String& key)
@@ -114,6 +125,10 @@ private:
     std::array<std::atomic<float>*, wb::kNumAllParams> raw {};
     juce::AudioParameterBool* bypassParam = nullptr;
     juce::SmoothedValue<float> wetSmooth;
+    std::atomic<bool> presetDip { false };
+    float dipG = 1.0f, dipDownK = 0.01f, dipUpK = 0.002f;
+    struct DipTimer : juce::Timer { std::function<void()> fn; void timerCallback() override { stopTimer(); if (fn) fn(); } } dipTimer;
+    int pendingPreset = -1;
 
     std::atomic<int> currentPreset { 0 };
     std::atomic<unsigned int> pendingSeed { 0 };

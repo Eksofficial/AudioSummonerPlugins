@@ -157,18 +157,28 @@ namespace lch::render
         d->setPitchTrack (&tr.f0, &tr.voiced, tr.hop);
         const int lat = d->getLatencySamples();
         const double echoS = params[(size_t) pEcho] > 0.5f ? params[(size_t) pEchoTime] * 0.001 * (1.0 + 6.0 * params[(size_t) pEchoFb] / 100.0) : 0.0;
-        const int tail = (int) ((1.5 + std::min (6.0, echoS)) * sr);
-        const int total = n + lat + tail;
-        L.assign ((size_t) (n + tail), 0.0f); R.assign ((size_t) (n + tail), 0.0f);
-        double o[8];
+        // 3.2.2: the tail runs at least 1.5 s (and the echo), then on until 0.1 s stays 60 dB under the peak, at most 8 s more
+        // (an idle-breathing creature ends between two breaths, not in the middle of one)
+        const int minTail = (int) ((1.5 + std::min (6.0, echoS)) * sr), maxTail = minTail + (int) (8.0 * sr);
+        const int total = n + lat + maxTail, needQuiet = (int) (0.1 * sr);
+        L.assign ((size_t) (n + maxTail), 0.0f); R.assign ((size_t) (n + maxTail), 0.0f);
+        double o[8], peak = 0.0;
+        int quietRun = 0, used = (int) L.size();
         for (int i = 0; i < total; ++i)
         {
             if (cancel != nullptr && (i & 8191) == 0 && cancel->load()) return false;
             const double in = i < n ? (double) x[i] : 0.0;
             d->process (in, in, o);
             const int j = i - lat;
-            if (j >= 0 && j < (int) L.size()) { L[(size_t) j] = (float) o[0]; R[(size_t) j] = (float) o[1]; }
+            if (j < 0 || j >= (int) L.size()) continue;
+            L[(size_t) j] = (float) o[0]; R[(size_t) j] = (float) o[1];
+            const double a = std::max (std::abs (o[0]), std::abs (o[1]));
+            peak = std::max (peak, a);
+            if (j < n + minTail) continue;
+            quietRun = a < peak * 1.0e-3 ? quietRun + 1 : 0;
+            if (quietRun >= needQuiet) { used = j + 1; break; }
         }
+        L.resize ((size_t) used); R.resize ((size_t) used);
         // the tail ends at silence (trim what is under -80 dB at the end)
         int end = (int) L.size();
         while (end > n && std::abs (L[(size_t) (end - 1)]) < 1.0e-4f && std::abs (R[(size_t) (end - 1)]) < 1.0e-4f) --end;

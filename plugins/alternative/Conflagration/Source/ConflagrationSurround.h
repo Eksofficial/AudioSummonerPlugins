@@ -5,7 +5,7 @@
 // the eight channels as lamps. On a stereo or 5.1 track the extra channels are folded into what the track has.
 
 #include "ConflagrationGraph.h"
-#include "../../Canopy/Source/CanopyDsp.h"
+#include "../../../../retired/Canopy/Source/CanopyDsp.h"
 #include <atomic>
 #include <memory>
 

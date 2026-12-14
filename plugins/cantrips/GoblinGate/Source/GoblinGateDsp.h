@@ -16,6 +16,7 @@
 #include "SkDsp.h"
 #include "SkSpatial.h"
 #include "GoblinGateParams.h"
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -88,10 +89,22 @@ namespace ggt
             wowPh = rng.uni(); flutPh = rng.uni(); wowHz = 0.75; wowDrift.set (sr, 1.3); wowDrift.v = rng.uni();
             nextStumble = stumbleGap();
             stT = -1; stLen = 1; stDepth = 0; stDrop = 0;
-            rateNow = 0.0;
+            rateNow = 0.0; travelled = 0.0; stopping = false; stopT = 0;
+            lvl = set.level; lvlK = 1.0 - std::exp (-1.0 / (0.005 * sr));   // Level glides (5 ms) when it is moved while it plays
+            fitRamps();
         }
 
-        void update (const TapeSettings& s) { set = s; }
+        void update (const TapeSettings& s) { set = s; fitRamps(); }
+
+        // Looping: the tape never reaches its end, so Tape Stop winds it down when you stop it (over Ramp Time).
+        bool windDown()
+        {
+            if (done || ! set.loop || (set.ramp & 2) == 0) return false;
+            if (! stopping) { stopping = true; stopT = 0; }
+            return true;
+        }
+        bool windingDown() const { return stopping; }
+        double travelledSamples() const { return travelled; }
 
         bool finished() const { return done; }
         double progress() const { return len > 0 ? std::min (1.0, pos / len) : 0.0; }
@@ -112,7 +125,8 @@ namespace ggt
                 flutPh += (6.5 + 2.0 * wd) / sr;       if (flutPh >= 1.0) flutPh -= 1.0;
                 rt *= 1.0 + set.wow * (0.009 * sk::sin01 (wowPh) * (0.6 + 0.8 * wd) + 0.0022 * sk::sin01 (flutPh));
             }
-            double gain = set.level;
+            lvl += (set.level - lvl) * lvlK;
+            double gain = lvl;
             if (set.stumble > 0.0)
             {
                 if (stT < 0)
@@ -137,15 +151,21 @@ namespace ggt
             }
             if ((set.ramp & 1) != 0)   // tape start
             {
-                const double k = std::min (1.0, t / (set.rampS * sr));
+                const double k = std::min (1.0, t / (rampS * sr));
                 rt *= k * k * (3.0 - 2.0 * k);
             }
             if (! set.loop && (set.ramp & 2) != 0)   // tape stop: decelerate evenly so it halts exactly at the end
             {
                 const double rem = len - pos;
-                const double stopLen = set.ratio * set.rampS * sr * 0.5;
-                if (rem < stopLen) rt = std::min (rt, std::sqrt (std::max (0.0, 2.0 * rem * set.ratio / (set.rampS * sr))));
+                const double stopLen = set.ratio * rampS * sr * 0.5;
+                if (rem < stopLen) rt = std::min (rt, std::sqrt (std::max (0.0, 2.0 * rem * set.ratio / (rampS * sr))));
                 if (rem <= 0.5 || (rem < stopLen && rt < 1.0e-4 && t > 0)) { finishOut (outL, outR); return false; }
+            }
+            if (stopping)   // a loop wound down: the same even deceleration, over Ramp Time from where it was stopped
+            {
+                const double k = 1.0 - (double) stopT++ / (set.rampS * sr);
+                if (k <= 0.0) { finishOut (outL, outR); return false; }
+                rt *= k;
             }
             rateNow = rt;
 
@@ -179,6 +199,7 @@ namespace ggt
             outR = yr * c * gain;
 
             pos += rt;
+            travelled += rt;
             ++t;
             if (set.loop && len > 0)
             {
@@ -192,6 +213,17 @@ namespace ggt
         }
 
     private:
+        // Ramp Time, shortened when the ramps would not fit in the sound: Start + Stop share it (half each), a Stop
+        // alone must begin at full speed. (A sound shorter than the ramps gave an empty file, or a stop that began slow.)
+        void fitRamps()
+        {
+            rampS = set.rampS;
+            const double perSec = set.ratio * sr;   // source samples per second at full speed
+            if (set.loop || len <= 0 || perSec <= 0.0) return;
+            if (set.ramp == 3)      rampS = std::min (rampS, (double) len / perSec);
+            else if (set.ramp == 2) rampS = std::min (rampS, 2.0 * (double) len / perSec);
+            rampS = std::max (rampS, 1.0e-4);
+        }
         void finishOut (double& l, double& r) { done = true; l = r = 0.0; }
         int stumbleGap()
         {
@@ -202,9 +234,9 @@ namespace ggt
         const float* L = nullptr;
         const float* R = nullptr;
         int len = 0;
-        double sr = 48000.0, pos = 0.0, rateNow = 0.0;
-        long long t = 0;
-        bool done = true;
+        double sr = 48000.0, pos = 0.0, rateNow = 0.0, travelled = 0.0, rampS = 0.8, lvl = 1.0, lvlK = 1.0;
+        long long t = 0, stopT = 0;
+        bool done = true, stopping = false;
         TapeSettings set;
         sk::Rng rng;
         double wowPh = 0, flutPh = 0, wowHz = 0.75;
@@ -220,7 +252,7 @@ namespace ggt
                             unsigned int seed, double sr, const std::atomic<bool>& cancel,
                             std::vector<float>& outL, std::vector<float>& outR)
     {
-        if (memMeta.size() < 5 || memMeta[2] < 1.0f) return false;
+        if (memMeta.size() < 5 || memMeta[2] < 1.0f) return false;   // (a file under 64 samples is refused below)
         const int lenL = (int) memMeta[2];
         const int lenR = memMeta.size() >= 8 && memMeta[1] >= 2.0f ? (int) memMeta[5] : 0;
         if ((int) memAudio.size() < lenL) return false;
@@ -228,7 +260,8 @@ namespace ggt
         const float* r = lenR == lenL && (int) memAudio.size() >= lenL * 2 ? memAudio.data() + lenL : l;
         const double rate = memMeta[0] > 1000.0f ? memMeta[0] : sr;   // play at the memory's rate
 
-        const TapeSettings s = TapeSettings::from (params.data());
+        TapeSettings s = TapeSettings::from (params.data());
+        if (s.loop) s.ramp &= ~1;   // a loop file is the steady loop: no spin-up inside it (the audition still spins up once)
         TapeVoice v;
         v.start (l, r, lenL, rate, s, seed);
         sk::Limiter lim;
@@ -236,9 +269,10 @@ namespace ggt
         lim.setCeiling (sk::dbToLin (params[(size_t) pCeiling]));
         const int lat = lim.latency();
         const long long maxN = (long long) (600.0 * rate);
-        const long long loopN = s.loop ? (long long) std::ceil (lenL / std::max (0.01, s.ratio)) : maxN;
+        // a loop file holds exactly one turn of the tape (however wow and stumbles moved it), so it loops without a seam
+        long long loopN = -1;
         outL.clear(); outR.clear();
-        outL.reserve ((size_t) std::min<long long> (s.loop ? loopN + 1024 : maxN, (long long) (lenL / std::max (0.125, s.ratio)) + 1024));
+        outL.reserve ((size_t) std::min<long long> (maxN, (long long) (lenL / std::max (0.125, s.ratio)) + 1024));
         outR.reserve (outL.capacity());
         long long n = 0;
         int tail = lat;
@@ -246,17 +280,25 @@ namespace ggt
         {
             if ((n & 4095) == 0 && cancel.load()) return false;
             double o[2] = { 0.0, 0.0 };
+            const double at = v.travelledSamples();
             const bool more = v.next (o[0], o[1]);
-            if (s.loop && n >= loopN + lat) break;
+            if (s.loop)
+            {
+                if (loopN < 0 && at + 0.5 * v.rate() >= (double) lenL) loopN = n;   // this sample starts the second turn
+                if (loopN >= 0 && n >= loopN + lat) break;                       // (the limiter still looks ahead into it)
+            }
             if (! more && tail-- <= 0) break;
             lim.process (o, 2);
             if (n >= lat) { outL.push_back ((float) o[0]); outR.push_back ((float) o[1]); }
             if (++n > maxN) break;
         }
-        // a short fade at the very end
-        const size_t fade = std::min (outL.size(), (size_t) (0.004 * rate));
-        for (size_t i = 0; i < fade; ++i) { const float g = (float) i / (float) fade; outL[outL.size() - 1 - i] *= g; outR[outR.size() - 1 - i] *= g; }
-        return ! outL.empty();
+        // a short fade at the very end (not on a loop: its end runs on into its start)
+        if (! s.loop)
+        {
+            const size_t fade = std::min (outL.size(), (size_t) (0.004 * rate));
+            for (size_t i = 0; i < fade; ++i) { const float g = (float) i / (float) fade; outL[outL.size() - 1 - i] *= g; outR[outR.size() - 1 - i] *= g; }
+        }
+        return outL.size() >= 64;   // a sound of a few samples: no file (an empty file looked valid)
     }
 
     //==========================================================================
@@ -280,6 +322,12 @@ namespace ggt
             mMeta.assign (6, 0.0f);
             preL.init ((int) (0.05 * sr)); preR.init ((int) (0.05 * sr));
             recEnv.set (sr, 0.001, 0.06);
+            hold.assign ((size_t) std::max (1, (int) (0.15 * sr)), Held {});
+            kMs = 1.0 - std::exp (-1.0 / (0.02 * sr));
+            chunkLen = std::max (1, (int) (0.1 * sr));
+            floorChunks.fill (1.0e30); chunkIdx = chunkN = 0; chunkMin = 1.0e30; warm = (int) (0.1 * sr);
+            kGlide = 1.0 - std::exp (-1.0 / (0.005 * sr));
+            ms20 = floorMs = 0.0;
             limiter.prepare (sr);
             reset();
         }
@@ -287,7 +335,8 @@ namespace ggt
         void reset()
         {
             playing = false; fadeOut = 0;
-            armed = recording = finishReq = false;
+            armed = recording = finishReq = tidy = false; held = 0;
+            dryGlide = -1.0;
             preL.clear(); preR.clear();
             limiter.reset();
         }
@@ -301,7 +350,7 @@ namespace ggt
             if (c == cmdArm)
             {
                 if (recording) finishReq = true;
-                else { armed = ! armed; if (armed) stopPlay(); }
+                else { armed = ! armed; if (armed) stopPlay (true); }
             }
             else if (c == cmdPlay)
             {
@@ -315,6 +364,7 @@ namespace ggt
         {
             for (int i = 0; i < kNumParams; ++i) last[(size_t) i] = v[i];
             dry = v[pDry] / 100.0;
+            if (dryGlide < 0.0) dryGlide = dry;   // (the first values: no glide from the default)
             silenceS = v[pSilence];
             limiter.setCeiling (sk::dbToLin (v[pCeiling]));
             if (playing) voice.update (TapeSettings::from (last.data()));
@@ -329,6 +379,7 @@ namespace ggt
         void memorySwapped()
         {
             playing = false;
+            if (recording || tidy) { recording = false; armed = false; finishReq = false; tidy = false; held = 0; }   // a sound dropped or restored mid-take wins
             // a mono sound (only slot 0): play it on both sides
             if (mMeta[3] < 1.0f && mMeta[0] > 0.0f)
             {
@@ -354,8 +405,9 @@ namespace ggt
                 }
             }
             for (int i = 0; i < 8; ++i) out[i] = 0.0;
-            out[0] = inL * dry + wl;
-            out[1] = inR * dry + wr;
+            dryGlide += (dry - dryGlide) * kGlide;   // Track glides (5 ms) when it is moved
+            out[0] = inL * dryGlide + wl;
+            out[1] = inR * dryGlide + wr;
             limiter.process (out, 2);
             outLvl = std::max (outLvl * 0.9995, std::abs (wl) + std::abs (wr));
         }
@@ -383,34 +435,94 @@ namespace ggt
         void startPlay()
         {
             const int len = (int) mMeta[0];
-            if (len < 1 || recording) return;
+            if (len < 1 || recording || armed) return;   // armed: the next take may overwrite what it would play
             const int lenR = (int) mMeta[3];
             voice.start (mAudio.data(), lenR == len ? mAudio.data() + cap : mAudio.data(), len, sr, TapeSettings::from (last.data()), seed);
             playing = true; fadeOut = 0;
             ++plays;
         }
-        void stopPlay() { if (playing && fadeOut == 0) fadeOut = kFade; }
+        void stopPlay (bool now = false)
+        {
+            if (! playing || fadeOut != 0) return;
+            if (! now && ! voice.windingDown() && voice.windDown()) return;   // a loop with Tape Stop winds down
+            fadeOut = kFade;
+        }
 
+        // ARM INPUT. The floor is the track's level between sounds (a slow minimum of its 20 ms power), so on a
+        // noisy track a take starts above the noise, stops when it is back down to it and is trimmed against it.
+        // Over silence, or a floor under about -70 dBFS, the fixed thresholds decide, as before.
+        // The take is written straight into the memory and the length in meta follows it, so a save at any moment
+        // stores a whole sound; a block without the memory lock (a host save) is held and written afterwards.
         void capture (double l, double r)
         {
             preL.push (l); preR.push (r);
-            if (recording)
+            ms20 += (0.5 * (l * l + r * r) - ms20) * kMs;
+            if (! captureAllowed)
             {
-                if (! captureAllowed) { recording = false; armed = false; return; }
-                write (l, r);
-                const double e = recEnv.process (std::max (std::abs (l), std::abs (r)));
-                if (recLen > (int) (0.1 * sr) && e < std::max (recPeak * 0.003, 1.0e-4)) ++quiet; else quiet = 0;
-                if (finishReq || recLen >= cap - 1 || quiet > (int) (silenceS * sr)) finish();
+                if (recording)
+                {
+                    if (held < (int) hold.size()) hold[(size_t) held++] = { (float) l, (float) r, (float) ms20 };
+                    else { recording = false; tidy = true; held = 0; }   // still no lock after 0.15 s (Lock Randomness): the take ends here
+                }
                 return;
             }
-            if (armed && captureAllowed && std::max (std::abs (l), std::abs (r)) > 0.002)
+            if (tidy) finish();
+            if (recording)
             {
-                recording = true; finishReq = false;
-                recLen = 0; recPeak = 0.0; quiet = 0; recEnv.v = 0.0;
-                const int preN = (int) (0.012 * sr);           // keep the attack
-                for (int i = preN - 1; i >= 0; --i) write (preL.readInt (i), preR.readInt (i));
-                for (int i = 0; i < 64 && i < recLen; ++i) { const float g = (float) (i / 64.0); mAudio[(size_t) i] *= g; mAudio[(size_t) (cap + i)] *= g; }
+                double msPrev = msLast;
+                for (int i = 0; i < held && recording; ++i) { take (hold[(size_t) i].l, hold[(size_t) i].r, hold[(size_t) i].ms, msPrev); msPrev = hold[(size_t) i].ms; }
+                held = 0;
+                if (recording) take (l, r, ms20, msPrev);
+                msLast = ms20;
+                return;
             }
+            msLast = ms20;
+            // between takes, the floor is the lowest 20 ms power of the last two seconds (a slow swell or a long
+            // sound does not lift it; a noise that came in is learned within two seconds)
+            if (warm > 0) --warm;   // (the 20 ms power settles first)
+            else
+            {
+                chunkMin = std::min (chunkMin, ms20);
+                if (++chunkN >= chunkLen) { floorChunks[(size_t) chunkIdx] = chunkMin; chunkIdx = (chunkIdx + 1) % (int) floorChunks.size(); chunkMin = 1.0e30; chunkN = 0; }
+                floorMs = chunkMin;
+                for (double c : floorChunks) floorMs = std::min (floorMs, c);
+            }
+            if (armed && std::max (std::abs (l), std::abs (r)) > std::max (0.002, 6.0 * std::sqrt (floorMs))) startTake();
+        }
+
+        void startTake()
+        {
+            recording = true; finishReq = false;
+            recLen = 0; recPeak = 0.0; quiet = 0; recEnv.v = 0.0;
+            onFloor = true; fMin = 1.0e30; fMax = 0.0;
+            const int preN = (int) (0.012 * sr);           // keep the attack
+            for (int i = preN - 1; i >= 0; --i) write (preL.readInt (i), preR.readInt (i));
+            for (int i = 0; i < 64 && i < recLen; ++i) { const float g = (float) (i / 64.0); mAudio[(size_t) i] *= g; mAudio[(size_t) (cap + i)] *= g; }
+        }
+
+        // one sample of a take (ms: the 20 ms power with it, msPrev: before it)
+        void take (double l, double r, double ms, double msPrev)
+        {
+            const double pk = std::max (std::abs (l), std::abs (r));
+            if (onFloor && recLen > (int) (0.06 * sr))
+            {
+                // The take so far is only a steady floor (a noisy track that came in from silence): a sound well
+                // above it is the real start, so the take starts again there, and that floor is the floor.
+                const bool rising = msPrev > fMax && recLen > (int) (0.3 * sr);
+                fMin = std::min (fMin, msPrev); fMax = std::max (fMax, msPrev);
+                if (fMax > 4.0 * fMin || fMax > 1.0e-3)
+                {
+                    onFloor = false;
+                    if (rising && fMax <= 1.0e-3) floorMs = std::max (floorMs, fMin);   // a sound rising slowly out of a steady floor: that floor is the floor
+                }
+                else if (pk > std::max (0.002, 10.0 * std::sqrt (fMax))) { floorMs = std::sqrt (fMin * fMax); startTake(); onFloor = false; return; }
+                else if (recLen > (int) (2.0 * sr)) { floorMs = std::sqrt (fMin * fMax); startTake(); return; }   // two seconds of floor alone: keep waiting for the sound, holding only the last moment
+            }
+            write (l, r);
+            const double e = recEnv.process (pk);
+            const bool still = e < std::max (recPeak * 0.003, 1.0e-4) || ms < 4.0 * floorMs;   // quiet, or back down to the floor
+            if (recLen > (int) (0.1 * sr) && still && ! onFloor) ++quiet; else quiet = 0;   // 1.12.0: a take of nothing but the floor keeps waiting (it ended as 50 ms of noise and disarmed)
+            if (finishReq || recLen >= cap - 1 || quiet > (int) (silenceS * sr)) finish();
         }
 
         void write (double l, double r)
@@ -420,15 +532,32 @@ namespace ggt
             mAudio[(size_t) (cap + recLen)] = (float) r;
             ++recLen;
             recPeak = std::max (recPeak, std::max (std::abs (l), std::abs (r)));
+            mMeta[0] = mMeta[3] = (float) recLen;   // (the memory always holds a whole sound: the take so far)
+            mMeta[1] = mMeta[4] = (float) recPeak;
+            mMeta[2] = mMeta[5] = 1.0f;
         }
 
         void finish()
         {
-            recording = false; armed = false; finishReq = false;
+            recording = false; armed = false; finishReq = false; tidy = false; held = 0;
             // trim the silent tail: back to the last sample above -60 dB of the peak, plus 50 ms
             const float thr = (float) std::max (recPeak * 0.001, 1.0e-5);
             int lastLoud = recLen - 1;
-            while (lastLoud > 0 && std::abs (mAudio[(size_t) lastLoud]) < thr && std::abs (mAudio[(size_t) (cap + lastLoud)]) < thr) --lastLoud;
+            if (3.0 * std::sqrt (floorMs) <= thr)   // (a floor well under the threshold: as before)
+                while (lastLoud > 0 && std::abs (mAudio[(size_t) lastLoud]) < thr && std::abs (mAudio[(size_t) (cap + lastLoud)]) < thr) --lastLoud;
+            else
+            {   // over a noise floor: back to the last 5 ms that stand 6 dB above it
+                const int B = std::max (16, (int) (0.005 * sr));
+                while (lastLoud > 0)
+                {
+                    const int b0 = std::max (0, lastLoud - B + 1);
+                    double p = 0.0;
+                    for (int i = b0; i <= lastLoud; ++i) p += 0.5 * ((double) mAudio[(size_t) i] * mAudio[(size_t) i] + (double) mAudio[(size_t) (cap + i)] * mAudio[(size_t) (cap + i)]);
+                    if (p / (lastLoud - b0 + 1) > 4.0 * floorMs) break;
+                    lastLoud = b0 - 1;
+                }
+                lastLoud = std::max (0, lastLoud);
+            }
             const int n = std::max (64, std::min (recLen, lastLoud + 1 + (int) (0.05 * sr)));
             for (int i = 0; i < 128 && i < n; ++i)
             {
@@ -453,13 +582,18 @@ namespace ggt
         TapeVoice voice;
         bool playing = false;
         int fadeOut = 0, plays = 0;
-        double dry = 1.0, outLvl = 0.0;
+        double dry = 1.0, dryGlide = -1.0, kGlide = 1.0, outLvl = 0.0;
         sk::Limiter limiter;
 
         // capture
-        bool armed = false, recording = false, finishReq = false, captureAllowed = true;
-        int recLen = 0, quiet = 0, captures = 0, memVersion = 0;
+        bool armed = false, recording = false, finishReq = false, captureAllowed = true, tidy = false, onFloor = false;
+        int recLen = 0, quiet = 0, captures = 0, memVersion = 0, held = 0;
         double recPeak = 0.0, silenceS = 1.5;
+        double ms20 = 0.0, msLast = 0.0, floorMs = 0.0, fMin = 0.0, fMax = 0.0, kMs = 1.0, chunkMin = 1.0e30;
+        std::array<double, 20> floorChunks {};   // (1e30: not measured yet)
+        int chunkLen = 4800, chunkIdx = 0, chunkN = 0, warm = 0;
+        struct Held { float l = 0.0f, r = 0.0f, ms = 0.0f; };
+        std::vector<Held> hold;   // input held through blocks without the memory lock
         sk::Ring preL, preR;
         sk::Env recEnv;
     };

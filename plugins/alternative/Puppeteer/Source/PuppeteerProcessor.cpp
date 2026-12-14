@@ -59,14 +59,30 @@ juce::String PuppeteerProcessor::threadPlace (const Thread& t) const
     return "not loaded";
 }
 
-void PuppeteerProcessor::addThread (int src, uint64_t target, const juce::String& param, float amount)
+int PuppeteerProcessor::threadsInto (uint64_t target) const
+{
+    int n = 0;
+    for (auto& t : routes) if (t.target == target) ++n;
+    return n;
+}
+
+juce::String PuppeteerProcessor::fullReason (uint64_t target) const
+{
+    if ((int) routes.size() >= 256) return "This Puppeteer holds 256 threads: remove some first.";
+    if (threadsInto (target) >= kRoutes) return "A plugin takes at most " + juce::String (kRoutes) + " threads from one Puppeteer: remove one first.";
+    return {};
+}
+
+bool PuppeteerProcessor::addThread (int src, uint64_t target, const juce::String& param, float amount)
 {
     for (auto& t : routes)
-        if (t.src == src && t.target == target && t.param == param) { store(); return; }   // already there
-    if ((int) routes.size() >= 256) return;
+        if (t.src == src && t.target == target && t.param == param) { store(); return true; }   // already there
+    // the bus holds kRoutes threads per plugin: a 25th would show in the list and do nothing
+    if ((int) routes.size() >= 256 || threadsInto (target) >= kRoutes) return false;
     routes.push_back ({ src, target, param, juce::jlimit (-1.0f, 1.0f, amount), 0.0f });
     store();
     pushRoutes();
+    return true;
 }
 
 void PuppeteerProcessor::removeThread (int index)
@@ -133,6 +149,8 @@ void PuppeteerProcessor::store()
     apvts.state.setProperty ("threads", th, nullptr);
     apvts.state.setProperty ("ears", es, nullptr);
     lastSaved = th + "#" + es;
+    // the threads live in the state tree, not in parameters: tell the host the session has changed (it offers to save)
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
 }
 
 void PuppeteerProcessor::restoreIfChanged()
@@ -213,6 +231,9 @@ void PuppeteerProcessor::timerCallback()
 void PuppeteerProcessor::refreshLive()
 {
     auto* b = globalBus();
+    // The list is rebuilt every tick (15 Hz) but an entry whose description has not changed is moved over as it is:
+    // a plugin with 100+ controls is 200+ strings, and 60 of them would be allocated again every tick.
+    std::vector<Linked> old (std::move (live));
     live.clear();
     const int64_t now = nowUs();
     for (int t = 0; t < kTargets; ++t)
@@ -221,7 +242,15 @@ void PuppeteerProcessor::refreshLive()
         auto& info = (*infos)[(size_t) t];
         const uint32_t seq = b->t[t].descSeq.load();
         const uint64_t id = b->t[t].id.load();
-        if (seq != seenSeq[(size_t) t] || id != seenId[(size_t) t] || info.id != id)
+        const bool changed = seq != seenSeq[(size_t) t] || id != seenId[(size_t) t] || info.id != id;
+        if (! changed)
+        {
+            bool reused = false;
+            for (auto& o : old)
+                if (o.slot == t && o.id == id && o.seq == seenSeq[(size_t) t]) { live.push_back (std::move (o)); reused = true; break; }
+            if (reused) continue;
+        }
+        else
         {
             if (! readTarget (*b, t, info)) continue;
             seenSeq[(size_t) t] = seq;
@@ -230,6 +259,7 @@ void PuppeteerProcessor::refreshLive()
         Linked l;
         l.slot = t;
         l.id = info.id;
+        l.seq = seenSeq[(size_t) t];
         l.plugin = juce::String::fromUTF8 (info.plugin);
         l.track = juce::String::fromUTF8 (info.track);
         l.colour = juce::Colour (info.trackColour);

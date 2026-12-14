@@ -37,6 +37,11 @@ jobs:
       - name: Build ${{ inputs.plugin }}
         run: cmake --build build --config Release --target ${{ inputs.plugin }}_VST3 --parallel
 
+      # MSVC's linker leaves <Plugin>.lib and <Plugin>.exp beside the bundle; the download holds only <Plugin>.vst3.
+      - name: Keep only the .vst3 folder
+        shell: bash
+        run: rm -f build/${{ inputs.plugin }}_artefacts/Release/VST3/*.lib build/${{ inputs.plugin }}_artefacts/Release/VST3/*.exp
+
       - name: Upload
         uses: actions/upload-artifact@v4
         with:

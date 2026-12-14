@@ -67,7 +67,6 @@
 #include "SkBinaural.h"
 #include "SkMonitor.h"
 #include "SkDistance.h"
-#include "SkTrackLink.h"
 #include <cstring>
 #include "SkRoomLink.h"
 #include "SkSpatial.h"
@@ -164,10 +163,8 @@ namespace sk
         bool getBinaural() const { return monitor.load() != sk::mon::off; }       // true when a stereo track runs as virtual 7.1
         std::atomic<int> monitor { 0 };
         int getOutputMode() const { return outputMode.load(); }   // sk::OutMode as int
-        // the game Distance (opt-in, Traits kGameDistance = its parameter; SkDistance.h) and its track link (SkTrackLink.h)
+        // the game Distance (opt-in, Traits kGameDistance = its parameter; SkDistance.h)
         virtual int gameDistanceParam() const { return -1; }
-        virtual sk::tracklink::Follower* distanceLink() { return nullptr; }
-        void setDistanceLink (bool on) { if (auto* f = distanceLink()) { f->setOn (on); state->state.setProperty ("distLink", on, nullptr); } }
 
         void sendCommand (int cmd) { pendingCmd.fetch_or (1 << cmd); }
 
@@ -285,6 +282,13 @@ namespace sk
     template <class D>
     struct HasLayoutMask<D, std::void_t<decltype (std::declval<D&>().setLayoutMask (0))>> : std::true_type {};
 
+    // State the engine keeps when Lock Randomness restarts it from its clean copy (optional: a type Dsp::Kept, sized
+    // like the engine's own, and Dsp::keepSwap (Kept&)). The kit swaps it out before the copy and back after, so
+    // nothing is allocated on the audio thread. Engines without it restart whole, as before.
+    template <class D, class = void> struct KeptOf { struct type {}; static constexpr bool has = false; };
+    template <class D>
+    struct KeptOf<D, std::void_t<typename D::Kept>> { using type = typename D::Kept; static constexpr bool has = true; };
+
     // Does the engine take a sidechain input? (optional Dsp::sidechain (sc, numSc)): the plugin
     // then has a second, optional input bus. Engines without it keep the single input bus.
     template <class D, class = void> struct HasSidechain : std::false_type {};
@@ -309,7 +313,7 @@ namespace sk
     template <class X, class = void> struct SanitizesInput : std::false_type {};
     template <class X> struct SanitizesInput<X, std::void_t<decltype (X::kSanitizeInput)>> : std::bool_constant<X::kSanitizeInput> {};
     // Opt-in: Traits `static constexpr int kGameDistance = <the plugin's Distance parameter>;` the kit applies SkDistance.h's curve to every output channel
-    // after the engine (0 = untouched) and shares the value with the other consoles on the track (SkTrackLink.h).
+    // after the engine (0 = untouched). Each plugin keeps its own value (it is not shared between plugins or projects).
     template <class X, class = void> struct HasGameDistance : std::false_type {};
     template <class X> struct HasGameDistance<X, std::void_t<decltype (X::kGameDistance)>> : std::true_type {};
     template <class X, class = void> struct HasLink : std::false_type {};
@@ -383,9 +387,6 @@ namespace sk
                         if (const char* nm = Dsp::linkSignalName (k)) sigNames[nSig++] = nm;
                 linkSide = std::make_unique<sk::link::LinkSide> (*this, apvts, T::name(), T::params(), N, sigNames, nSig);
             }
-            if constexpr (HasGameDistance<T>::value)
-                distFollow = std::make_unique<sk::tracklink::Follower> ([this] { return raw[(size_t) T::kGameDistance]->load(); },
-                                                                        [this] (float x) { setParamFromUi (T::kGameDistance, x); });
             if constexpr (HasRoomLink<T>::value)
                 roomSide = std::make_unique<sk::roomlink::Side> (apvts.state, [this] (sk::room::RoomData& r) { T::roomRead (*this, r); },
                                                                  [this] (const sk::room::RoomData& r) { T::roomApply (*this, r); }, roomLinkFileId<T>());
@@ -840,13 +841,6 @@ namespace sk
         void updateTrackProperties (const TrackProperties& props) override
         {
             if constexpr (HasLink<T>::value) { if (linkSide != nullptr) linkSide->setTrack (props); }
-            if constexpr (HasGameDistance<T>::value)
-            {
-                juce::String nm;
-                using NT = std::decay_t<decltype (props.name)>;
-                if constexpr (std::is_same_v<NT, juce::String>) nm = props.name; else if (props.name.has_value()) nm = *props.name;
-                distFollow->setTrack (nm);
-            }
             juce::ignoreUnused (props);
         }
 
@@ -1106,6 +1100,14 @@ namespace sk
             return ! meta.empty();
         }
 
+        // Like readMemory, but a load the audio thread has not taken in yet counts (what the engine plays from
+        // its next block): sk::render::setMemorySlot starts from this, so back-to-back slot loads and clears all stay.
+        bool readLatestMemory (std::vector<float>& audio, std::vector<float>& meta)
+        {
+            exportMemory (audio, meta, currentSr, true);
+            return ! meta.empty();
+        }
+
         int numMemorySlots() const
         {
             if constexpr (T::hasMemory) return dsp.memSlots();
@@ -1179,7 +1181,7 @@ namespace sk
             apvts.replaceState (tree);
             undoStack.clear(); redoStack.clear(); undoSnap.clear();
             currentPreset.store ((int) apvts.state.getProperty ("preset", 0));
-            if (distFollow != nullptr) distFollow->setOn ((bool) apvts.state.getProperty ("distLink", true));
+            apvts.state.removeProperty ("distLink", nullptr);   // (the Distance track link of 1.x sessions is gone)
             monitor.store (juce::jlimit (0, sk::mon::kModes - 1, (int) apvts.state.getProperty ("monitor", (bool) apvts.state.getProperty ("binaural", false) ? 1 : 0)));
             currentUserName = apvts.state.getProperty ("userPreset", "").toString();
             if (currentUserName.isNotEmpty()) refreshUserPresets();
@@ -1264,7 +1266,8 @@ namespace sk
         }
 
         // Captured audio as compact slots. Meta: [sr, slots, (length, peak, flag) * slots].
-        void exportMemory (std::vector<float>& audio, std::vector<float>& meta, double sr)
+        // staged: read a load still waiting for the audio thread, if there is one (readLatestMemory)
+        void exportMemory (std::vector<float>& audio, std::vector<float>& meta, double sr, bool staged = false)
         {
             if constexpr (T::hasMemory)
             {
@@ -1273,8 +1276,9 @@ namespace sk
                 if (pendingPacked != nullptr) { audio = pendingPacked->first; meta = pendingPacked->second; return; }
                 if (! prepared) return;
                 const int slots = dsp.memSlots(), cap = dsp.memSlotCap();
-                const auto& a = dsp.memAudio();
-                const auto& m = dsp.memMeta();
+                const bool useStaged = staged && stagedReady.load() && (int) stagedMeta.size() >= slots * 3 && (int) stagedAudio.size() >= slots * cap;
+                const auto& a = useStaged ? stagedAudio : dsp.memAudio();
+                const auto& m = useStaged ? stagedMeta : dsp.memMeta();
                 if ((int) m.size() < slots * 3 || (int) a.size() < slots * cap) return;
                 meta.push_back ((float) sr);
                 meta.push_back ((float) slots);
@@ -1289,7 +1293,7 @@ namespace sk
             }
             else
             {
-                juce::ignoreUnused (audio, meta, sr);
+                juce::ignoreUnused (audio, meta, sr, staged);
             }
         }
 
@@ -1463,7 +1467,9 @@ namespace sk
                 std::swap (dsp.memAudio(), memHoldA);
                 std::swap (dsp.memMeta(), memHoldM);
             }
+            if constexpr (KeptOf<Dsp>::has) dsp.keepSwap (kept);   // (opt-in: what the engine keeps through a restart)
             dsp = *pristine;
+            if constexpr (KeptOf<Dsp>::has) dsp.keepSwap (kept);
             if constexpr (T::hasMemory)
             {
                 std::swap (dsp.memAudio(), memHoldA);
@@ -1478,6 +1484,7 @@ namespace sk
         Dsp dsp;
         std::unique_ptr<Dsp> pristine;
         std::vector<float> memHoldA, memHoldM;
+        typename KeptOf<Dsp>::type kept;
         bool wasPlaying = false, restartPending = false, engineNonFinite = false;
         juce::StringArray userNames;
         std::vector<std::vector<float>> userValues;
@@ -1490,10 +1497,8 @@ namespace sk
         int outInternal[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
         sk::mon::Monitor binHead; int lastMonitor = 0;
         sk::dist::Stage distStage;
-        std::unique_ptr<sk::tracklink::Follower> distFollow;
     public:
         int gameDistanceParam() const override { if constexpr (HasGameDistance<T>::value) return T::kGameDistance; else return -1; }
-        sk::tracklink::Follower* distanceLink() override { return distFollow.get(); }
     private:
         int inKit[sk::MaxOut] = { 0, 1, -1, -1, -1, -1, -1, -1 };
         double inFoldL[sk::MaxOut] = { 1.0 }, inFoldR[sk::MaxOut] = { 0.0, 1.0 };

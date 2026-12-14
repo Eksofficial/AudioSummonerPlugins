@@ -154,12 +154,16 @@ int main()
     }
     // 9. Make Room
     {
-        Rig r; r.set (pMix, 0); r.set (pRoom, 12); r.set (pLength, 300); r.set (pPitch, 55); r.set (pHuman, 0);
+        Rig r; r.set (pMix, 100); r.set (pRoom, 12); r.set (pLength, 300); r.set (pPitch, 110); r.set (pDrop, 0); r.set (pLock, 2); r.set (pHuman, 0);   // 1.7.0: Mix 0 has no duck, so the thump sits an octave up, out of the 60 Hz bin
         auto o = render (r, 2, (int) (1.5 * SR), [] (int i) { return 0.1 * std::sin (6.2831853 * 60.0 * i / SR) + hits ({ 0.5 }, 0.8)(i); });
         const size_t lat = (size_t) r.d.getLatencySamples();
         const double before = goertzel (o.ch[0], lat + (size_t) (0.37 * SR), lat + (size_t) (0.47 * SR), 60.0), during = goertzel (o.ch[0], lat + (size_t) (0.53 * SR), lat + (size_t) (0.63 * SR), 60.0), after = goertzel (o.ch[0], lat + (size_t) (1.2 * SR), lat + (size_t) (1.4 * SR), 60.0);
         std::printf ("60 Hz dry: before %.4f during %.4f after %.4f\n", before, during, after);
         check (during < 0.5 * before, "the dry lows go down while a thump plays"); check (std::abs (db (after / before)) < 1.5, "and come back after it");
+        Rig z; z.set (pMix, 0); z.set (pRoom, 12); z.set (pHuman, 0);
+        auto oz = render (z, 2, (int) (1.0 * SR), [] (int i) { return 0.1 * std::sin (6.2831853 * 60.0 * i / SR) + hits ({ 0.5 }, 0.8)(i); });
+        const size_t lz = (size_t) z.d.getLatencySamples();
+        check (goertzel (oz.ch[0], lz + (size_t) (0.53 * SR), lz + (size_t) (0.63 * SR), 60.0) > 0.097, "Mix 0: no thump and no duck");
     }
     // 10. Phase Align
     {
@@ -245,6 +249,25 @@ int main()
         double md = 0; for (size_t i = 0; i < oa.ch[0].size(); ++i) md = std::max (md, std::abs (oa.ch[0][i] - ob.ch[0][i]));
         check (md == 0.0, "WET ONLY is the same as Listen > Thump Only");
     }
+    // 1.7.0: the level follows the hit, Punch, Gate, Whoosh Floor / Top
+    {
+        auto thumpFor = [&] (double amp, int vel) { Rig r; thumpOnly (r); r.set (pHuman, 0); r.set (pVelocity, (float) vel); auto o = render (r, 2, (int) (0.5 * SR), hits ({ 0.1 }, amp)); double p = 0; for (auto x : o.ch[0]) p = std::max (p, std::abs (x)); return p; };
+        const double q = thumpFor (0.05, 1) / 0.05, l = thumpFor (0.5, 1) / 0.5;
+        std::printf ("     Linear: thump / hit peak %.2f (quiet) %.2f (loud)\n", q, l);
+        check (std::abs (db (q / l)) < 1.5, "Linear: the thump keeps the same level against quiet and loud hits");
+        check (db (l) > -3.0 && db (l) < 3.0, "Level 0 dB: the thump peaks about as high as the hit");
+        auto early = [&] (float punch) { Rig r; thumpOnly (r); r.set (pHuman, 0); r.set (pPunch, punch); auto o = render (r, 2, (int) (0.4 * SR), nullptr, [&] (int i) { if (i == 100) r.d.command (Dsp::cmdFire); });
+            const size_t a = 100 + (size_t) r.d.getLatencySamples() * 0, b = a + (size_t) (0.012 * SR); return zeroFreq (o.ch[0], a, b); };
+        std::printf ("     first 12 ms: Punch 0 %.0f Hz, Punch 100 %.0f Hz\n", early (0), early (100));
+        check (early (100) > 1.6 * early (0), "Punch starts the thump much higher");
+        Rig g; g.set (pListen, 1); g.set (pGate, -30); render (g, 2, (int) (1.0 * SR), hits ({ 0.3 }, 0.01)); Dsp::View v; g.d.fillView (v); check (v.hits == 0, "Gate -30 dB ignores a -40 dB hit");
+        Rig h; h.set (pListen, 1); h.set (pGate, -60); render (h, 2, (int) (1.0 * SR), hits ({ 0.3 }, 0.01)); h.d.fillView (v); check (v.hits == 1, "Gate -60 dB takes it");
+        auto sw = [&] (float floorDb, float topDb) { Rig r; thumpOnly (r); r.set (pMode, 1); r.set (pSwFloor, floorDb); r.set (pSwTop, topDb); r.set (pAttack, 20);
+            auto o = render (r, 2, (int) (1.0 * SR), [] (int i) { return 0.03 * std::sin (6.2831853 * 900.0 * i / SR); }); Dsp::View w; r.d.fillView (w); return (double) w.swellLvl; };
+        std::printf ("     a steady -30 dB tone: swell %.2f (floor -54, top -6), %.2f (floor -40, top -30)\n", sw (-54, -6), sw (-40, -30));
+        check (sw (-40, -30) > 1.5 * sw (-54, -6) && sw (-54, -6) > 0.2 && sw (-20, -6) < 0.01, "Whoosh Floor and Top set where the swell starts and where it is full");
+    }
+
     std::printf ("%d checks, %d failed\n", total, fails);
     return fails != 0;
 }

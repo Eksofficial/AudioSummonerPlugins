@@ -219,7 +219,8 @@ void BeastMap::paint (juce::Graphics& g)
         }
     }
 
-    // you: a bright point in a gold ring
+    // you: a bright point in a gold ring, in a slow ring of runes
+    if (sk::fx::plateWanted() && ! sk::fx::wakeOnly() && sk::fx::mode() != sk::fx::off) sk::fx::sigil (g, c, (float) time, inSm);   // (card effects on)
     g.setColour (skc::brass.withAlpha (0.8f));
     g.drawEllipse (c.x - 10.0f, c.y - 10.0f, 20.0f, 20.0f, 0.8f);
     if (inNow > 0.02f)
@@ -622,12 +623,12 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     wideCard (0, "THE HOWL", "what leaves", art (4));
     body (pLevel, { { pWidth, {} }, { pDry, {} }, { pCeiling, {} } }, {});
 
-    finish();
+    finish();   // (no card effects in Beastiary since 1.30.0)
 }
 
 void BeastiaryEditor::openSettings()
 {
-    juce::CallOutBox::launchAsynchronously (std::make_unique<SettingsPanel> (proc), getLocalArea (gear, gear->getLocalBounds()), this);
+    juce::CallOutBox::launchAsynchronously (withFxSwitch (std::make_unique<SettingsPanel> (proc)), getLocalArea (gear, gear->getLocalBounds()), this);
 }
 
 void BeastiaryEditor::tick()

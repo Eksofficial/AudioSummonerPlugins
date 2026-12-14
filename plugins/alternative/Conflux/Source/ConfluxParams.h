@@ -4,6 +4,9 @@
 // (enums, ParamInfo, targets, Bindings) is in ConfluxParamTable.h.
 
 #include "ConfluxParamTable.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <cstring>
 
 namespace cfx
@@ -42,6 +45,7 @@ namespace cfx
     }
     inline void enrichPresets (std::vector<sk::Preset>& v);
     inline void addRichPresets (std::vector<sk::Preset>& v);
+    inline void enrichSettings (std::vector<sk::Preset>& v);
 
     inline const std::vector<sk::Preset>& presets()
     {
@@ -185,6 +189,7 @@ namespace cfx
         };
         enrichPresets (v);
         addRichPresets (v);
+        enrichSettings (v);
         return v;
         } ();
         return p;
@@ -200,6 +205,71 @@ namespace cfx
                                                "Ruin", "Choir", "Ruin", "Space", "Motion", "Quiet", "Motion", "Ruin", "Bells", "Choir", "Ruin", "Motion", "Ruin", "Space", "Bells", "Space", "Time", "Space", "Choir", "Motion" };
     inline const char* const kCategoryNames[] = { "Ruin", "Choir", "Space", "Motion", "Quiet", "Time", "Bells" };
     constexpr int kNumCategories = 7;
+
+    // ---- 1.13.1: the old Manifestations set only a few settings of each Invocation they run. enrichSettings() gives every Invocation a
+    // Manifestation uses (ring or lane) the settings it leaves alone (Void Dark, Decay Tone / Mode / Crush / Fold, The Many Lag / Detune /
+    // Harmonise, Displacement Stages, Veil Colour, Fragmentation Pitch / Reverse / Scramble, Suppression Attack / Release, Stammer Slice /
+    // Swing, Rend Scratch / Rate / Bits / Smear / Zone, Stillness Pitch / Position / Width, Clang Fine / Spread / Follow, Aether Size / Dark /
+    // Pre-delay / Width / Interval, Orbit Shape / Phase / Smooth / Offset, Tremor Offset / Smooth / Shape, Resonators Damp / Spread / Detune /
+    // Excite, Gate Hold / Release / Look / Filter). Each value is a first guess in the middle of its range, varied by a hash of the
+    // Manifestation's name so that no two sound alike; settings a Manifestation already sets are never touched. Not heard.
+    inline void enrichSettings (std::vector<sk::Preset>& v)
+    {
+        for (size_t n = 1; n < v.size(); ++n)                 // 0 is Init
+        {
+            auto& vals = v[n].values;
+            uint32_t base = 2166136261u;
+            for (const char* c = v[n].name; *c; ++c) base = (base ^ (uint32_t) (unsigned char) *c) * 16777619u;
+            auto h = [base] (int salt)
+            {
+                uint32_t x = base ^ ((uint32_t) (salt + 1) * 2654435761u);
+                x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; x ^= x >> 16;
+                return (float) (x & 0xffffu) / 65535.0f;
+            };
+            auto has = [&] (int p) { for (auto& e : vals) if (e.first == p) return true; return false; };
+            auto put = [&] (int p, float value) { if (! has (p)) vals.push_back ({ p, value }); };
+            auto putI = [&] (int p, float value) { put (p, (float) std::lround (value)); };
+            bool on[kNumInv + 2] = {};
+            for (int i = 0; i < 8; ++i) on[(int) std::lround (getPreset (vals, pSlot0 + i))] = true;
+            for (int i = 0; i < 3; ++i) on[(int) std::lround (getPreset (vals, pLane0 + i))] = true;
+            int k = 0;
+            if (on[sVoid])   putI (pVdDark, 35 + 30 * h (k++));
+            if (on[sCorr])
+            {
+                putI (pCoPurify, 10 + 30 * h (k++)); putI (pCoTone, 40 + 40 * h (k++));
+                const float drive = getPreset (vals, pCoDrive);
+                putI (pCoMode, drive >= 40 ? (h (k++) < 0.5f ? 3 : 4) : (h (k++) < 0.5f ? 0 : 2));
+                putI (pCoBias, (h (k++) - 0.5f) * 40); putI (pCoCrush, 15 + 30 * h (k++)); putI (pCoFold, 15 + 30 * h (k++));
+            }
+            if (on[sMany])
+            {
+                putI (pMnLag, 15 + 40 * h (k++)); putI (pMnDetune, 15 + 35 * h (k++));
+                if (h (k++) > 0.6f) { putI (pMnHarm, 20 + 30 * h (k++)); putI (pMnKey, (float) std::min (11, (int) (12 * h (k++)))); putI (pMnScale, (float) std::min (5, (int) (6 * h (k++)))); }
+            }
+            if (on[sDisp])   putI (pPhStages, 30 + 40 * h (k++));
+            if (on[sVeil])   putI (pVlColour, 30 + 40 * h (k++));
+            if (on[sFrag])
+            {
+                static const float semis[] = { -12.f, -7.f, -5.f, 0.f, 0.f, 5.f, 7.f, 12.f };
+                putI (pFgPitch, semis[std::min (7, (int) (8 * h (k++)))]);
+                if (h (k++) > 0.7f) putI (pFgReverse, 20 + 25 * h (k++));
+                if (h (k++) > 0.5f) putI (pFgScramble, 10 + 20 * h (k++));
+            }
+            if (on[sSupp])   { put (pSpAttack, std::round ((4 + 12 * h (k++)) * 10.0f) / 10.0f); putI (pSpRelease, 100 + 200 * h (k++)); }
+            if (on[sStammer]) { putI (pStSlice, 60 + 40 * h (k++)); putI (pStSwing, 10 * (float) std::min (4, (int) (5 * h (k++)))); }
+            if (on[sRend])   { putI (pRdScratch, (h (k++) - 0.5f) * 60); putI (pRdRate, 30 + 40 * h (k++)); putI (pRdBits, 20 + 30 * h (k++));
+                               putI (pRdSmear, 10 + 30 * h (k++)); putI (pRdZone, (float) std::min (6, (int) (7 * h (k++)))); }
+            if (on[sStill])  { static const float semis[] = { -12.f, -7.f, 0.f, 0.f, 0.f, 5.f, 7.f, 12.f };
+                               putI (pSlPitch, semis[std::min (7, (int) (8 * h (k++)))]); putI (pSlPos, 60 * h (k++)); putI (pSlWidth, 50 + 40 * h (k++)); }
+            if (on[sClang])  { putI (pClFine, (h (k++) - 0.5f) * 40); putI (pClSpread, 10 + 30 * h (k++)); if (h (k++) > 0.6f) putI (pClFollow, 30 + 30 * h (k++)); }
+            if (on[sAether]) { putI (pAeSize, 40 + 40 * h (k++)); putI (pAeDark, 20 + 50 * h (k++)); putI (pAePre, 10 + 60 * h (k++));
+                               putI (pAeWidth, 60 + 40 * h (k++)); putI (pAeInterval, (float) std::min (3, (int) (4 * h (k++)))); }
+            if (on[sOrbit])  { putI (pOrShape, (float) std::min (3, (int) (4 * h (k++)))); putI (pOrPhase, 100 * h (k++)); putI (pOrSmooth, 20 + 40 * h (k++)); putI (pOrOffset, (h (k++) - 0.5f) * 40); }
+            if (on[sTremor]) { putI (pTrOffset, 50 * h (k++)); putI (pTrSmooth, 10 + 40 * h (k++)); putI (pTrShape, (float) std::min (3, (int) (4 * h (k++)))); }
+            if (on[sReson])  { putI (pRsDamp, 25 + 40 * h (k++)); putI (pRsSpread, 30 + 50 * h (k++)); putI (pRsDetune, 5 + 25 * h (k++)); putI (pRsExcite, 30 + 50 * h (k++)); }
+            if (on[sGate])   { putI (pGtHold, 20 + 80 * h (k++)); putI (pGtRelease, 60 + 200 * h (k++)); putI (pGtLook, 70 + 30 * h (k++)); putI (pGtFilter, 60 + 120 * h (k++)); }
+        }
+    }
 
     inline void enrichPresets (std::vector<sk::Preset>& v)
     {

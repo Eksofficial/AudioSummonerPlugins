@@ -252,6 +252,7 @@ HorizonEditor::HorizonEditor (HorizonProcessor& p)
           return true;
       })
 {
+    set.useLinkValues (true);   // 1.2.1: the takes render with Summoner Link's moves, as you hear them (they used the knobs alone)
     setStage (stage);
 
     auto place = [this] (int param, const char* label, float cx, float cy) { auto* n = node (param, label, 0.0f); n->setBounds ((int) (20.0f + cx - 42.0f), (int) (70.0f + cy - 42.0f), 84, 84); };
@@ -277,7 +278,7 @@ HorizonEditor::HorizonEditor (HorizonProcessor& p)
     stage.onFile = [this] (const juce::File& f)
     {
         juce::String err;
-        if (sound.load (f, err)) { msg = "Loaded: " + f.getFileNameWithoutExtension(); typed.sendCommand (cmdPlay); }
+        if (sound.load (f, err)) { msg = "Loaded: " + f.getFileNameWithoutExtension(); playAfter = stage.haveView ? stage.view.memVersion : -2; }   // (1.2.0) plays once the new sound is in
         else msg = err;
         msgTicks = 30;
     };
@@ -306,6 +307,7 @@ void HorizonEditor::tick()
         armButton->setToggleState (v.armed || v.recording, juce::dontSendNotification);
         armButton->setButtonText (v.recording ? "RECORDING" : (v.armed ? "ARMED..." : "ARM INPUT"));
         playButton->setToggleState (v.playing, juce::dontSendNotification);
+        if (playAfter != -1 && v.memVersion != playAfter && ! v.playing && v.hasSound) { playAfter = -1; typed.sendCommand (cmdPlay); }
     }
     if (msgTicks > 0) --msgTicks;
 }

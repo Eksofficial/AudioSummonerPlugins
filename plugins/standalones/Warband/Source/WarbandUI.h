@@ -81,6 +81,25 @@ namespace wt
         g.drawFittedText (t, x, y, w, h, j, 1, 0.8f);
     }
 
+    // Gilt corners: small L-brackets with a diamond on each arm, at the four corners of a box (the wide Hand's frame, drawn here for Warband).
+    inline void corners (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, float len = 14.0f, float th = 1.5f)
+    {
+        g.setColour (c);
+        const float x0 = r.getX(), y0 = r.getY(), x1 = r.getRight(), y1 = r.getBottom();
+        g.fillRect (x0, y0, len, th);            g.fillRect (x0, y0, th, len);
+        g.fillRect (x1 - len, y0, len, th);      g.fillRect (x1 - th, y0, th, len);
+        g.fillRect (x0, y1 - th, len, th);       g.fillRect (x0, y1 - len, th, len);
+        g.fillRect (x1 - len, y1 - th, len, th); g.fillRect (x1 - th, y1 - len, th, len);
+        auto diamond = [&] (float cx, float cy)
+        {
+            juce::Path d;
+            d.addQuadrilateral (cx, cy - 2.5f, cx + 2.5f, cy, cx, cy + 2.5f, cx - 2.5f, cy);
+            g.fillPath (d);
+        };
+        diamond (x0 + len + 5.0f, y0 + th * 0.5f); diamond (x1 - len - 5.0f, y0 + th * 0.5f);
+        diamond (x0 + len + 5.0f, y1 - th * 0.5f); diamond (x1 - len - 5.0f, y1 - th * 0.5f);
+    }
+
     inline juce::String formatValue (int idx, double v)
     {
         const auto& p = wb::paramInfo (idx);
@@ -167,7 +186,12 @@ public:
         }
 
         g.setColour (wt::text);
-        g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ sliderPos, cy - lift }));
+        {
+            const float tx = sliderPos, ty = cy - lift, r = 7.5f;   // a diamond, as on the wide Hand's sliders
+            juce::Path d;
+            d.addQuadrilateral (tx, ty - r, tx + r, ty, tx, ty + r, tx - r, ty);
+            g.fillPath (d);
+        }
     }
 
     int getSliderThumbRadius (juce::Slider&) override { return 6; }
@@ -206,10 +230,15 @@ public:
 
     void resized() override
     {
-        slider.setBounds (labelW, 0, getWidth() - labelW - valueW - 6, getHeight());
+        slider.setBounds (labelW, 0, getWidth() - labelW - valueW - 6 - reserveW, getHeight());
     }
 
+    // Leaves room between the slider and the value for small buttons (solo, mute).
+    void setReserve (int w) { reserveW = w; resized(); }
+    static constexpr int valueWidth() { return valueW; }
+
     void setLabel (const juce::String& text) { if (text != label) { label = text; repaint(); } }
+    void setLabelWidth (int w) { labelW = w; resized(); repaint(); }
 
     // Dims the row and shows why it has no effect right now.
     void setDimmed (bool shouldDim, const juce::String& why = {})
@@ -246,11 +275,44 @@ public:
     juce::Slider slider;
 
 private:
-    static constexpr int labelW = 96, valueW = 58;
+    static constexpr int valueW = 58;
+    int labelW = 96, reserveW = 0;
     int idx;
     juce::String label, note;
     bool dimmed = false;
     std::unique_ptr<juce::SliderParameterAttachment> attachment;
+};
+
+//==============================================================================
+// A very small letter button on a bool parameter (S = solo, M = mute), placed beside a slider.
+class WtMiniToggle : public juce::Button
+{
+public:
+    WtMiniToggle (juce::AudioProcessorValueTreeState& state, int paramIndex, const juce::String& letter, bool isMute)
+        : juce::Button (letter), mute (isMute)
+    {
+        setTooltip (wb::help (paramIndex));
+        setClickingTogglesState (true);
+        attachment = std::make_unique<juce::ButtonParameterAttachment> (*state.getParameter (wb::paramInfo (paramIndex).id), *this, nullptr);
+    }
+
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        const auto b = getLocalBounds().toFloat().reduced (0.5f);
+        const bool on = getToggleState();
+        const auto c = mute ? wt::alert : wt::brass;
+        g.setColour (on ? c.withAlpha (0.35f) : (down ? wt::brass.withAlpha (0.2f) : wt::panel));
+        g.fillRoundedRectangle (b, 3.0f);
+        g.setColour (on ? c : (over ? wt::dim : wt::border));
+        g.drawRoundedRectangle (b, 3.0f, 1.0f);
+        g.setColour (on ? c : wt::dim);
+        g.setFont (wt::sans (10.0f, true));
+        wt::fitText (g, getButtonText(), b, juce::Justification::centred);
+    }
+
+private:
+    bool mute;
+    std::unique_ptr<juce::ButtonParameterAttachment> attachment;
 };
 
 //==============================================================================

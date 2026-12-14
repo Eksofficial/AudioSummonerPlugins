@@ -68,6 +68,7 @@ private:
     SiegecraftProcessor& typed;
     SiegeMap map;
     sk::ui::Row* waveRow = nullptr;
+    juce::Component* journeyDial = nullptr;
     juce::Component* gearButton = nullptr;
     juce::Component* soundsButton = nullptr;
     juce::Component::SafePointer<juce::CallOutBox> soundsBox;

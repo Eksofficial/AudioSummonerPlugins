@@ -51,27 +51,34 @@ namespace nmb
         void prepare (double sampleRate)
         {
             sr = sampleRate;
-            cap = (int) (8.0 * sr) + 8192;
+            cap = (int) (8.0 * sr) + 8192; ringLen = cap;                             // 1.18.0: the ring is always 8 s long; Quality sets how much of it is played
             bufL.assign ((size_t) cap, 0.0f); bufR.assign ((size_t) cap, 0.0f);
             fdn[0].prepare (sr, 2.5, 987123u); fdn[1].prepare (sr, 2.5, 55512u);
             for (auto& r : pre) r.init ((int) (0.25 * sr) + 16);
-            for (auto& b : fbHp) b.highpass (sr, 140.0);
+            fbFc = -1.0; for (auto& b : fbHp) b.highpass (sr, 20.0);
+            for (int k = 0; k < 8; ++k) for (int j = 0; j < 4; ++j) { const int base = (k & 1) ? kDiffR[j] : kDiffL[j]; diff[k].ap[j].init (std::max (8, (int) (base * sr / 32000.0 + 0.5))); }
+            freezeLp = 0.0; freezeK = 1.0 - sk::timeCoef (1.5, sr); glideOn = false;
+            cntS = 0.0; cntRiseK = 1.0 - sk::timeCoef (0.004, sr); cntFallK = 1.0 - sk::timeCoef (0.040, sr);
             for (auto& l : lim) l.prepare (sr, 1.5, 80.0, true);
             wetSpec.prepare (sr); yin.prepare (sr);
             initFft();
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
-            cached = false; qualityNow = -1; revCached = false; gSnap = false; ran = false; smK = 1.0 - sk::timeCoef (0.010, sr);
+            cached = false; qualityNow = -1; revCached = false; gSnap = false; ran = false; smK = 1.0 - sk::timeCoef (0.010, sr); sizeK = 1.0 - sk::timeCoef (0.150, sr);
             rng.seed (24680u);
             reset();
         }
         void reset()
         {
             std::fill (bufL.begin(), bufL.end(), 0.0f); std::fill (bufR.begin(), bufR.end(), 0.0f);
-            wr = 0; filled = 0;
+            wr = 0; filled = 0; frozenWas = false; revHold = 0;
             for (auto& g : grains) g.on = false;
             for (auto& f : fdn) f.reset();
             for (auto& r : pre) r.clear();
             for (auto& b : fbHp) b.reset();
+            for (auto& b : texLp) b.reset();
+            for (auto& b : texHp) b.reset();
+            for (auto& d : diff) d.clear();
+            freezeLp = 0.0; cntS = 0.0; tS = 0.0; tapeV = 0.0; glideOn = false;
             for (auto& l : lim) l.reset();
             wetSpec.reset(); yin.reset();
             env = 0.0; duckEnv = 0.0; motionPh = 0.0; lfoPh[0] = lfoPh[1] = 0.0; lfoSh[0] = lfoSh[1] = 0.0; walkV = walkT = 0.0; modTick = 0; gateOpen = true; rearmed = true; burstLeft = 0; burstCd = 0;
@@ -103,18 +110,24 @@ namespace nmb
             scatter = v[pScatter] * 0.01; jitter = v[pJitter] * 0.01; reverseP = v[pReverse] * 0.01; quant = std::clamp ((int) (v[pQuant] + 0.5f), 0, 6);
             spread = v[pSpread] * 0.01; inG = sk::dbToLin (v[pGain]); feedback = v[pFeedback] * 0.01; mix = v[pMix] * 0.01;
             frozenReq = v[pFreeze] > 0.5f; syncOn = v[pSync] > 0.5f; syncNote = std::clamp ((int) (v[pNote] + 0.5f), 0, 7); freezeQ = std::clamp ((int) (v[pFreezeQ] + 0.5f), 0, 2); foldIn = v[pFold] > 0.5f;
+            { const bool ct = v[pCloudsTex] > 0.5f; if (ct != cloudsTex || mode != modePrev) { for (auto& b : texLp) b.reset(); for (auto& b : texHp) b.reset(); for (auto& d : diff) d.clear(); } cloudsTex = ct; modePrev = mode; }
+            delGlideMs = v[pDelGlide];
+            { const double fc = 20.0 + 100.0 * feedback * feedback; if (fc != fbFc) { fbFc = fc; for (auto& b : fbHp) b.highpass (sr, fc); } }       // 1.19.0: after Clouds, 20 Hz at no feedback up to 120 Hz at full (it was 140 Hz)
+            setTexFilters();
             const int q = std::clamp ((int) (v[pQuality] + 0.5f), 0, kQualities - 1);
             if (q != qualityNow)
             {
                 const int newLen = std::min (cap, (int) (kQualitySeconds[q] * sr));
                 if (qualityNow < 0) { wr = 0; filled = 0; std::fill (bufL.begin(), bufL.end(), 0.0f); std::fill (bufR.begin(), bufR.end(), 0.0f); for (auto& g : grains) g.on = false; }
-                else resizeKeeping (newLen);                                      // 1.14.0: a new Quality keeps what is recorded
+                // 1.18.0: a new Quality keeps all that is recorded, with nothing moved: the ring stays 8 s long, so the grains read on (before, a shorter
+                // Quality rotated and copied the buffer on the audio thread, up to 11 ms at 192 kHz, and stopped the grains outside what was kept: a click)
                 qualityNow = q; bufLen = newLen; stereoBuf = kQualityStereo[q]; lofiLvl = kQualityLofi[q]; lofi = lofiLvl > 0;
                 for (auto& s : sp) s.reset();
             }
             rev = v[pReverb] * 0.01;
-            fdn[0].set (v[pRevSize] * 0.01 * 1.3, v[pRevTime], 20000.0 * std::pow (0.07, v[pRevDamp] * 0.01) , 0.3 + 2.4 * v[pRevMod] * 0.01);
-            fdn[1].set (v[pRevSize] * 0.01 * 1.3 * 1.07, v[pRevTime], 20000.0 * std::pow (0.07, v[pRevDamp] * 0.01), 0.3 + 2.4 * v[pRevMod] * 0.01);
+            revSizeT = v[pRevSize] * 0.01 * 1.3; revTimeV = v[pRevTime]; revDampHz = 20000.0 * std::pow (0.07, v[pRevDamp] * 0.01); revModV = 0.3 + 2.4 * v[pRevMod] * 0.01;
+            if (! gSnap || ! ran) revSizeS = revSizeT;
+            setFdn();
             for (auto& f : fdn) f.setDiffusion (0.72);
             preSamples = v[pRevPre] * 0.001 * sr;
             outG = sk::dbToLin (v[pOutput]);
@@ -129,9 +142,9 @@ namespace nmb
             folAmt = v[pFolAmt] * 0.01; folAtk = sk::timeCoef (v[pFolAtk] * 0.001, sr); folRel = sk::timeCoef (v[pFolRel] * 0.001, sr); folThr = sk::dbToLin (v[pFolThr]); folTgt = std::clamp ((int) (v[pFolTgt] + 0.5f), 0, 2); trig = std::clamp ((int) (v[pTrig] + 0.5f), 0, 2);
             chord = std::clamp ((int) (v[pChord] + 0.5f), 0, 7); chordRoot = std::clamp ((int) (v[pRoot] + 0.5f), 0, 11); chordOct = v[pChordSpread] * 0.01; followPitch = v[pFollowPitch] * 0.01;
             rvWidth = v[pRvWidth] * 0.01; rvRear = sk::dbToLin (v[pRvRear]); rvDuck = v[pRvDuck] * 0.01; rvPlace = std::clamp ((int) (v[pRvPlace] + 0.5f), 0, 2);
-            if (! gSnap || ! ran) { mixS = mix; outS = outG; gSnap = true; }
+            if (! gSnap || ! ran) { mixS = mix; outS = outG; inGS = inG; fbS = feedback; revS = rev; rvWidthS = rvWidth; rvDuckS = rvDuck; gSnap = true; }
             position0 = position; size0 = size; pitch0 = pitch; density0 = density;
-            modUpdate();
+            modUpdate (false);                                                    // 1.18.0: the new knob values at once, without moving the LFOs and the Walk on
         }
 
         //==========================================================================
@@ -150,7 +163,7 @@ namespace nmb
                 o.on = g.on;
                 if (g.on && av > 1.0)
                 {
-                    double lag = (double) wr - g.src; while (lag < 0.0) lag += bufLen; while (lag >= bufLen) lag -= bufLen;
+                    double lag = (double) wr - g.src; while (lag < 0.0) lag += ringLen; while (lag >= ringLen) lag -= ringLen;
                     o.lag = (float) std::clamp (lag / av, 0.0, 1.0); o.ang = (float) g.ang; o.prog = (float) g.age / (float) std::max (1, g.len); o.amp = (float) std::min (1.0, g.amp * 1.2); o.pan = (float) g.pan;
                     o.len = (float) std::min (1.0, (double) g.len * std::abs (g.inc) / av);
                 }
@@ -164,7 +177,7 @@ namespace nmb
                 float pk = 0.0f;
                 for (int s = s0; s < s1; s += step)
                 {
-                    int idx = wr - a + s; while (idx < 0) idx += bufLen; while (idx >= bufLen) idx -= bufLen;
+                    int idx = wr - a + s; while (idx < 0) idx += ringLen; while (idx >= ringLen) idx -= ringLen;
                     pk = std::max (pk, std::abs (bufL[(size_t) idx]));
                 }
                 v.wave[(size_t) c] = std::min (1.0f, pk);
@@ -197,6 +210,8 @@ namespace nmb
               if (freezeQ == 0) frozenLatch = frozenReq;
               else if (frozenLatch != frozenReq) { const double b = freezeQ == 1 ? 1.0 : 4.0; if (std::floor (qBeat / b) != std::floor (q0 / b)) frozenLatch = frozenReq; } }
             frozen = isFrozen();
+            if (frozen && ! frozenWas) guardHead();                               // 1.18.0: grains that would run into the frozen write head fade out first
+            frozenWas = frozen;
             double inL = in[0], inR = n >= 2 ? in[1] : in[0];
             if (foldIn && n >= 6)       // the centre and the surrounds go into the cloud too
             {
@@ -219,37 +234,61 @@ namespace nmb
                 }
                 dischargeReq = false;
             }
-            else { charge = 0.0; dischargeReq = false; }
+            else
+            {
+                charge = 0.0;
+                if (dischargeReq) { dischargeLeft = 6 + (int) (0.3 * dischAmt * 30.0); dischargeSpread = 3.0 + dischAmt * 0.3 * 12.0; dischargeCd = 0; dischView = 1.0f; }   // 1.18.0: FIRE with Charge off: a small burst
+                dischargeReq = false;
+            }
             dischView *= 0.9997f;
             duckEnv += (std::abs (mono) - duckEnv) * (std::abs (mono) > duckEnv ? 0.01 : 0.0006);
             if (followPitch > 0.0) { yin.push (mono); if ((tick & 255) == 0 && yin.voiced && yin.conf > 0.6 && yin.f0 > 30.0) { const int pc = ((int) std::lround (12.0 * std::log2 (yin.f0 / 261.6255653)) % 12 + 12) % 12; trackedPC = pc; } }
-            if ((modTick++ & 31) == 0) modUpdate();
+            if ((modTick++ & 31) == 0) modUpdate (true);
             if (motionMode == 1) motionPh += motionRate / sr; else if (motionMode == 2) motionPh += motionRate / sr * 0.5;
             if (motionPh > 1.0e6) motionPh = 0.0;
             motionAng = motionMode == 1 ? std::fmod (motionPh, 1.0) * 360.0 : (motionMode == 2 ? 80.0 * std::sin (motionPh * 6.283185307179586) : 0.0);
             // ---- record (the input and the feedback), unless frozen
             {
-                double xl = inL * inG + fbPrev[0], xr = inR * inG + fbPrev[1];
+                inGS += (inG - inGS) * smK;                                        // 1.18.0: In Gain glides
+                double xl = inL * inGS + fbPrev[0], xr = inR * inGS + fbPrev[1];
                 if (! stereoBuf) { xl = 0.5 * (xl + xr); xr = xl; }
                 if (lofiLvl == 1) { if ((holdN++ & 1) == 0) { holdL = mulaw (xl); holdR = mulaw (xr); } xl = holdL; xr = holdR; }
                 else if (lofiLvl == 2) { if ((holdN++ & 3) == 0) { holdL = crush (xl); holdR = crush (xr); } xl = holdL; xr = holdR; }
                 if (! frozen)
                 {
                     bufL[(size_t) wr] = (float) xl; bufR[(size_t) wr] = (float) xr;
-                    if (++wr >= bufLen) wr = 0;
-                    if (filled < bufLen) ++filled;
+                    if (++wr >= ringLen) wr = 0;
+                    if (filled < ringLen) ++filled;
                 }
             }
             // ---- the cloud
             for (auto& x : acc) x = 0.0;
             if (mode == 3) spectral(); else granular();
+            // ---- 1.19.0 Clouds Texture: Stretch and Looping Delay sweep a low-pass / high-pass with Texture; Density (Granular: Texture above 75 %) smears the cloud
+            // through a diffuser. It sits before the feedback tap, as on Clouds, so the feedback carries the filter and the smear too.
+            if (cloudsTex && mode != 3)
+            {
+                if (mode != 0) for (int k = 0; k < outSlots; ++k) acc[k] = texHp[(size_t) k].process (texLp[(size_t) k].process (acc[k]));
+                const double amt = mode == 0 ? (texture > 0.75 ? (texture - 0.75) * 4.0 : 0.0) : density;
+                if (amt > 0.001) for (int k = 0; k < outSlots; ++k) acc[k] += amt * (diff[k].process (acc[k]) - acc[k]);
+            }
             // ---- the feedback: the cloud goes round again, without its lows, soft-clipped
             const double cl = acc[0] + 0.5 * (acc[2] + acc[4] + acc[6]), cr = acc[1] + 0.5 * (acc[2] + acc[5] + acc[7]);
-            if (feedback > 0.0) { fbPrev[0] = softClip (fbHp[0].process (cl)) * feedback * 1.05; fbPrev[1] = softClip (fbHp[1].process (cr)) * feedback * 1.05; }
+            // 1.18.0: Feedback glides, and Stretch's send is divided by its window level (1.5), so 100 % fades in every mode (in Stretch it held for good from about 78 %)
+            fbS = glide (fbS, feedback);
+            if (fbS > 0.0) { const double fg = fbS * 1.05 * (mode == 1 ? 1.0 / 1.5 : 1.0); fbPrev[0] = softClip (fbHp[0].process (cl)) * fg; fbPrev[1] = softClip (fbHp[1].process (cr)) * fg; }
             else { fbPrev[0] = fbPrev[1] = 0.0; }
             // ---- the reverb, placed in the room
-            double wet[8]; for (int k = 0; k < 8; ++k) wet[k] = acc[k] * (1.0 - 0.35 * rev);
-            if (rev > 0.001)
+            // 1.18.0: Reverb, its Width and Duck glide; Room Size glides (about 150 ms); turned to 0 the reverb goes on running (silent) until its tail has died, so it
+            // never comes back with an old tail
+            // 1.19.0, after Clouds: a frozen buffer cannot take feedback, so Feedback opens the reverb instead (the freeze blooms, over about 1.5 s)
+            freezeLp += ((frozen ? 1.0 : 0.0) - freezeLp) * freezeK;
+            revS = glide (revS, std::min (1.0, rev + feedback * (2.0 - feedback) * freezeLp)); rvWidthS = glide (rvWidthS, rvWidth); rvDuckS = glide (rvDuckS, rvDuck);
+            if (revSizeS != revSizeT) { revSizeS += (revSizeT - revSizeS) * sizeK; if (std::abs (revSizeT - revSizeS) < 1.0e-5) revSizeS = revSizeT; if ((tick & 15) == 0 || revSizeS == revSizeT) setFdn(); }
+            if (revS > 0.001) revHold = (int) ((1.5 * revTimeV + 0.5) * sr);
+            else if (revHold > 0 && --revHold == 0) { for (auto& f : fdn) f.reset(); for (auto& r : pre) r.clear(); }
+            double wet[8]; for (int k = 0; k < 8; ++k) wet[k] = acc[k] * (1.0 - 0.35 * revS);
+            if (revS > 0.001 || revHold > 0)
             {
                 pre[0].push (cl); pre[1].push (cr);
                 double sl = cl, sr2 = cr;
@@ -257,8 +296,8 @@ namespace nmb
                 double aL, aR, bL, bR;
                 fdn[0].process (sl, aL, aR); fdn[1].process (sr2, bL, bR);
                 double rl = aL * 0.72 + bL * 0.28, rr = bR * 0.72 + aR * 0.28;
-                const double m = 0.5 * (rl + rr); rl = m + (rl - m) * rvWidth; rr = m + (rr - m) * rvWidth;
-                const double dk = 1.0 - rvDuck * std::min (1.0, duckEnv * 6.0), g0 = rev * 2.2 * dk;
+                const double m = 0.5 * (rl + rr); rl = m + (rl - m) * rvWidthS; rr = m + (rr - m) * rvWidthS;
+                const double dk = 1.0 - rvDuckS * std::min (1.0, duckEnv * 6.0), g0 = revS * 2.2 * dk;
                 if (outSlots == 2) { wet[0] += rl * g0; wet[1] += rr * g0; }
                 else
                 {
@@ -292,6 +331,7 @@ namespace nmb
         {
             bool on = false; double gA[8] = {}, gB[8] = {}, ang = 0.0; double src = 0.0, inc = 1.0, gl = 1.0, gr = 1.0, amp = 1.0, pan = 0.0, wa = 0.5, wd = 2.0, fk = 0.0, sL = 0.0, sR = 0.0;
             int len = 1, age = 0, wtype = 0, ftype = 0; bool reg = false;
+            int fadeAt = 0, fadeN = 0;                                              // 1.18.0: a fade-out from age fadeAt over fadeN samples (0: none)
         };
 
         // Freeze takes hold once there is something to hold (half a second recorded): a preset that is frozen from the start records first
@@ -299,34 +339,21 @@ namespace nmb
         int avail() const { return std::max(0, std::min (filled, bufLen)); }
         static double softClip (double x) { const double a = std::abs (x); return a <= 1.0 ? x : (x < 0 ? -1.0 : 1.0) * (1.0 + std::tanh (a - 1.0)); }
         static double crush (double x) { const double a = std::clamp (x, -1.0, 1.0); return std::round (a * 15.0) / 15.0; }      // 5 bits (31 steps)
-        // the buffer takes a new length and keeps the newest of what it holds: the ring is unrolled (oldest first), the newest part moved to the start, the rest
-        // cleared; grains that read inside what is kept go on reading the same sound, the others stop
-        void resizeKeeping (int newLen)
+        int availRing() const { return std::max (0, std::min (filled, ringLen - 8)); }       // all that is recorded, whatever the Quality (Tempo Sync reads it)
+        double glide (double s, double t) const { s += (t - s) * smK; return std::abs (t - s) < 1.0e-7 ? t : s; }          // about 10 ms, then exactly there
+        // 1.18.0: at the moment Freeze takes hold, a forward grain that would read past the newest sample (the write head stops there) fades out just before
+        void guardHead()
         {
-            const int oldLen = bufLen, keep = std::min (std::min (filled, oldLen), newLen);
+            const int fl = std::max (8, (int) (0.005 * sr));
             for (auto& g : grains)
             {
-                if (! g.on) continue;
-                double lag = (double) wr - g.src; while (lag < 0.0) lag += oldLen; while (lag >= oldLen) lag -= oldLen;
-                if (lag + 4.0 >= (double) keep) { g.on = false; continue; }
-                g.src = (double) (keep % newLen) - lag; while (g.src < 0.0) g.src += newLen;
+                if (! g.on || g.inc <= 0.0) continue;
+                double lag = (double) wr - g.src; while (lag < 0.0) lag += ringLen; while (lag >= ringLen) lag -= ringLen;
+                const double room = (lag - 3.0) / g.inc;                    // samples until its read reaches the newest sample
+                if (room >= (double) (g.len - g.age)) continue;
+                const int n = std::max (1, std::min (fl, (int) room));
+                g.fadeAt = g.age + std::max (0, (int) room - n); g.fadeN = n;
             }
-            if (filled >= oldLen && wr > 0)
-            {
-                std::rotate (bufL.begin(), bufL.begin() + wr, bufL.begin() + oldLen);
-                std::rotate (bufR.begin(), bufR.begin() + wr, bufR.begin() + oldLen);
-                wr = oldLen;
-            }
-            else if (filled >= oldLen) wr = oldLen;
-            // the newest `keep` samples end at wr: move them to [0, keep)
-            if (wr - keep > 0)
-            {
-                std::copy (bufL.begin() + (wr - keep), bufL.begin() + wr, bufL.begin());
-                std::copy (bufR.begin() + (wr - keep), bufR.begin() + wr, bufR.begin());
-            }
-            std::fill (bufL.begin() + keep, bufL.begin() + std::max (keep, std::max (newLen, oldLen)), 0.0f);
-            std::fill (bufR.begin() + keep, bufR.begin() + std::max (keep, std::max (newLen, oldLen)), 0.0f);
-            filled = keep; wr = keep % newLen;
         }
         static double mulaw (double x)
         {
@@ -336,10 +363,10 @@ namespace nmb
             const double e = (std::pow (1.0 + mu, y) - 1.0) / mu;
             return x < 0 ? -e : e;
         }
-        int wrapI (int i) const { while (i < 0) i += bufLen; while (i >= bufLen) i -= bufLen; return i; }
+        int wrapI (int i) const { while (i < 0) i += ringLen; while (i >= ringLen) i -= ringLen; return i; }
         double readCubic (const std::vector<float>& b, double idx) const
         {
-            while (idx < 0.0) idx += bufLen; while (idx >= bufLen) idx -= bufLen;
+            while (idx < 0.0) idx += ringLen; while (idx >= ringLen) idx -= ringLen;
             const int i = (int) idx; const double f = idx - i;
             const double y0 = b[(size_t) wrapI (i - 1)], y1 = b[(size_t) i], y2 = b[(size_t) wrapI (i + 1)], y3 = b[(size_t) wrapI (i + 2)];
             const double c1 = 0.5 * (y2 - y0), c2 = y0 - 2.5 * y1 + 2.0 * y2 - 0.5 * y3, c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
@@ -365,7 +392,10 @@ namespace nmb
             if (rev)
             {
                 const double top = 64.0, maxTop = std::max (top, av - regionLen - 4.0);
-                return top + p * (maxTop - top);
+                const double lag = top + p * (maxTop - top);
+                // 1.18.0: while recording, a reversed grain falls back (1 + ratio) samples a sample: it must start a grain-length newer than the oldest, or it
+                // runs past the oldest sample into the write head (clicks at Position near 100, or Position moved up by Scatter, the Walk or an LFO)
+                return frozen ? lag : std::min (lag, std::max (top, av - regionLen - (double) len - 4.0));
             }
             const double minLag = frozen ? regionLen + 64.0 : (ratio > 1.0 ? (double) len * (ratio - 1.0) + 64.0 : 64.0);
             const double maxLag = std::max (minLag, av - 2.0);
@@ -397,8 +427,8 @@ namespace nmb
             { const double sc = dischargeActive ? 1.0 : scatter * (1.0 - 0.8 * stability); if (sc > 0.0 && ! forceRegular) p = std::clamp (p + rng.bip() * sc * 0.5, 0.0, 1.0); }
             const double regionLen = (double) len * ratio;
             const double lag = lagOverride >= 0.0 ? lagOverride : lagFor (p, regionLen, ratio, rev, len);
-            g.on = true; g.age = 0; g.len = std::max (16, len); g.reg = forceRegular; if (forceRegular) lastReg = ix;
-            g.src = (double) wr - lag; while (g.src < 0.0) g.src += bufLen; while (g.src >= bufLen) g.src -= bufLen;
+            g.on = true; g.age = 0; g.len = std::max (16, len); g.reg = forceRegular; g.fadeAt = g.fadeN = 0; if (forceRegular) lastReg = ix;
+            g.src = (double) wr - lag; while (g.src < 0.0) g.src += ringLen; while (g.src >= ringLen) g.src -= ringLen;
             g.inc = rev ? -ratio : ratio;
             // window: Texture 0 is a Hann, the middle a flat-topped trapezoid, above it a pluck that decays
             const double t = std::clamp (texture / 0.6, 0.0, 1.0);
@@ -421,7 +451,7 @@ namespace nmb
             ++spawned;
             // a filter for the high Textures
             g.ftype = 0; g.sL = g.sR = 0.0;
-            if (texture > 0.6)
+            if (texture > 0.6 && ! cloudsTex)
             {
                 const double u = (texture - 0.6) / 0.4;
                 if (rng.uni() < 0.25 + 0.75 * u)
@@ -431,20 +461,20 @@ namespace nmb
                     g.fk = std::exp (-6.283185307179586 * std::min (f, sr * 0.45) / sr);
                 }
             }
-            g.amp = ampFor (overlapNow); if (dischargeActive) g.amp *= 1.4;
+            g.amp = mode == 0 ? 1.0 : ampFor (overlapNow); if (dischargeActive) g.amp *= mode == 0 ? 1.65 : 1.4;      // 1.19.0 (Granular's burst is 1.65, to keep it as loud as before the count levelling): Granular is levelled by the grains sounding (render), the other modes by the expected overlap
         }
         static double ampFor (double ovl) { return 1.0 / std::sqrt (std::max (1.0, ovl * 0.5)); }
 
         double noteSamples() const { return kNoteBeats[syncNote] * 60.0 / std::max (20.0, bpmHost) * sr; }
         double sizeSamples() const
         {
-            if (syncOn && mode != 2) return std::min (std::max (64.0, noteSamples()), (double) std::max (64, avail() / 2));
+            if (syncOn && mode != 2) return std::min (std::max (64.0, noteSamples()), (double) std::max (64, availRing() / 2));   // 1.18.0: up to half of all that is recorded, whatever the Quality
             const double ms = 5.0 * std::pow (200.0, size);                 // 5 ms to 1 s
             return std::min (ms * 0.001 * sr, (double) std::max (64, avail() / 2));
         }
 
         // the effective Position, Size, Pitch and Density: the knobs plus the two LFOs, the random walk and the follower (every 32 samples)
-        static double lfoWave (int shape, double ph, double& sh, double& target, Dsp& d)
+        static double lfoWave (int shape, double ph, double& sh, double& target, Dsp& d, bool advance)
         {
             switch (shape)
             {
@@ -452,19 +482,21 @@ namespace nmb
                 case 1: return 4.0 * std::abs (ph - 0.5) - 1.0;
                 case 2: return 2.0 * ph - 1.0;
                 case 3: return ph < 0.5 ? 1.0 : -1.0;
-                default: { if (ph < d.lastPh) target = d.rng.bip(); sh += (target - sh) * 0.002 * 32.0 * 4.0; return sh; }
+                default: { if (advance) { if (ph < d.lastPh) target = d.rng.bip(); sh += (target - sh) * 0.002 * 32.0 * 4.0; } return sh; }
             }
         }
         double lastPh = 0.0;
-        void modUpdate()
+        // advance: every 32 samples the LFOs, the Walk and the trigger move on; from setParams (advance false) only the targets are worked out again, so
+        // automation (or Summoner Link, every 32 samples) no longer speeds the LFOs up (1.18.0)
+        void modUpdate (bool advance)
         {
             double v[2];
             for (int i = 0; i < 2; ++i)
             {
-                lfoPh[i] += lfoRate[i] * 32.0 / sr; lfoPh[i] -= std::floor (lfoPh[i]);
-                lastPh = lfoPrev[i]; v[i] = lfoWave (lfoShape[i], lfoPh[i], lfoSh[i], lfoRnd[i], *this); lfoPrev[i] = lfoPh[i];
+                if (advance) { lfoPh[i] += lfoRate[i] * 32.0 / sr; lfoPh[i] -= std::floor (lfoPh[i]); }
+                lastPh = lfoPrev[i]; v[i] = lfoWave (lfoShape[i], lfoPh[i], lfoSh[i], lfoRnd[i], *this, advance); if (advance) lfoPrev[i] = lfoPh[i];
             }
-            walkT += wkSpeed * 32.0 / sr * (rng.uni() - 0.5) * 8.0; walkV += (std::clamp (walkT, -1.0, 1.0) - walkV) * 0.002 * 32.0 * (0.2 + wkSpeed); if (std::abs (walkT) > 1.0) walkT *= 0.5;
+            if (advance) { walkT += wkSpeed * 32.0 / sr * (rng.uni() - 0.5) * 8.0; walkV += (std::clamp (walkT, -1.0, 1.0) - walkV) * 0.002 * 32.0 * (0.2 + wkSpeed); if (std::abs (walkT) > 1.0) walkT *= 0.5; }
             const double lv = std::min (1.0, std::max (0.0, (20.0 * std::log10 (std::max (env, 1.0e-6)) + 60.0) / 60.0));
             double p = position0, z = size0, pt = pitch0, d = density0;
             auto add = [&] (int tgt, double amt) { if (tgt == 0) p += amt * 0.5; else if (tgt == 1) z += amt * 0.5; else if (tgt == 2) pt += amt * 12.0; else d += amt * 0.5; };
@@ -472,6 +504,7 @@ namespace nmb
             if (folAmt > 0.0) { if (folTgt == 0) d += folAmt * lv * 0.6; else if (folTgt == 1) z += folAmt * lv * 0.5; else p += folAmt * lv * 0.5; }
             position = std::clamp (p, 0.0, 1.0); size = std::clamp (z, 0.0, 1.0); pitch = std::clamp (pt, -24.0, 24.0); density = std::clamp (d, 0.0, 1.0);
             modV1 = v[0]; modV2 = v[1];
+            if (! advance) return;
             // the transient trigger
             const bool above = env > folThr;
             if (trig == 2) gateOpen = above || (gateOpen && env > folThr * 0.5); else gateOpen = true;
@@ -482,6 +515,7 @@ namespace nmb
         void granular()
         {
             const double av = (double) avail();
+            if (mode != 2) { glideOn = false; tapeV = 0.0; }
             if (av < 64.0) { headLagNow = 0.0; render(); return; }
             const int len = (int) std::max (32.0, sizeSamples());
             double p = position;
@@ -497,27 +531,35 @@ namespace nmb
                 const double base = 64.0 + p * std::max (0.0, av - 64.0 - 2.0 * len), span = std::max (4.0 * len, av - base - 2.0 * len);
                 while (drift >= span) drift -= span; while (drift < 0.0) drift += span;
                 headLagNow = std::min (av, base + drift);
-                overlapNow = 3.0;
+                overlapNow = 3.0 + 2.5 * stability;                                 // 1.18.0: Stability thickens the overlap here too (the level is kept by render())
                 if (--countdown <= 0.0) { if (gateOpen) spawn (0.0, len, aligned (std::min (av - 2.0, headLagNow + (frozen ? (double) len * 1.2 : 0.0)), len, av), true); countdown += std::max (4.0, (double) len / overlapNow); }
             }
             else if (mode == 2)
             {
                 // Looping Delay: a delay made of crossfading grains (Position is its time); frozen, the buffer between Position and Size loops
                 const double minT = 0.02 * sr;
+                const double avS = syncOn ? (double) availRing() : av;                // 1.18.0: a synced time may be longer than the Quality (all 8 s that are recorded)
                 if (frozen)
                 {
-                    const double loop = syncOn ? std::clamp (noteSamples(), minT * 2.0, std::max (minT * 2.0, av * 0.98)) : std::clamp (minT * 2.0 + size * size * av, minT * 2.0, std::max (minT * 2.0, av * 0.98));
+                    glideOn = false; tapeV = 0.0;
+                    const double loop = syncOn ? std::clamp (noteSamples(), minT * 2.0, std::max (minT * 2.0, avS * 0.98)) : std::clamp (minT * 2.0 + size * size * av, minT * 2.0, std::max (minT * 2.0, av * 0.98));
                     xfadeFrac = std::clamp (0.06 * sr / (loop + 0.12 * sr), 0.01, 0.2);
                     const double xf = loop * xfadeFrac;
-                    const double startLag = std::min (av - 2.0, loop + xf + position * std::max (0.0, av - loop - 2.0 * xf - 4.0));
+                    const double startLag = std::min (avS - 2.0, loop + xf + position * std::max (0.0, av - loop - 2.0 * xf - 4.0));
                     headLagNow = startLag;
                     overlapNow = 1.0 + 2.0 * xfadeFrac;
                     if (--countdown <= 0.0) { spawn (0.0, (int) (loop + 2.0 * xf), startLag + xf, true); countdown += loop; }
                 }
                 else
                 {
-                    const double t = syncOn ? std::min (av - 2.0, std::max (minT, noteSamples())) : std::min (av - 2.0, minT + position * position * std::max (0.0, 0.97 * (double) bufLen - minT));
-                    const double wobble = scatter > 0.0 ? rng.bip() * scatter * 0.004 * sr : 0.0;
+                    const double tTarget = syncOn ? std::min (avS - 2.0, std::max (minT, noteSamples())) : std::min (av - 2.0, minT + position * position * std::max (0.0, 0.97 * (double) bufLen - minT));
+                    // 1.19.0 Delay Glide: the time follows its target over Glide ms, and the grains in flight are read at a speed that follows it, so it bends the
+                    // pitch like a tape delay (longer: lower, shorter: higher); 0 jumps at once, as before
+                    if (delGlideMs > 0.0f && glideOn) { const double k = 1.0 / std::max (1.0, (double) delGlideMs * 0.001 * sr), d = (tTarget - tS) * k; tS += d; tapeV = std::clamp (d, -1.5, 1.5); }
+                    else { tS = tTarget; tapeV = 0.0; }
+                    glideOn = delGlideMs > 0.0f;
+                    const double t = tS;
+                    const double wobble = scatter > 0.0 ? rng.bip() * scatter * 0.004 * sr * (1.0 - 0.8 * stability) : 0.0;    // 1.18.0: Stability calms the wobble
                     headLagNow = t;
                     overlapNow = 2.0;
                     const int xl = std::max (64, (int) std::min (sizeSamples() * 1.6, t * 0.9 + 256.0));
@@ -525,7 +567,7 @@ namespace nmb
                     {
                         const double ratio = std::pow (2.0, quantise (pitch, quant) / 12.0);
                         const double lag = std::max (t + wobble, ratio > 1.0 ? (double) xl * (ratio - 1.0) + 64.0 : 64.0);
-                        spawn (0.0, xl, std::min (av - 2.0, lag), true); countdown += std::max (4.0, (double) xl * 0.5);
+                        spawn (0.0, xl, std::min (avS - 2.0, lag), true); countdown += std::max (4.0, (double) xl * 0.5);
                     }
                 }
             }
@@ -572,6 +614,9 @@ namespace nmb
 
         // 1.15.0, Stretch: the new grain starts where the sound best continues the grain that is playing (a search of +-12 ms by correlation), so
         // overlapping grains add up in phase instead of phasing (WSOLA)
+        // 1.18.0: the search runs in two steps whose cost does not grow with the sample rate: first every q-th offset with every q-th sample (q about
+        // sr / 12 kHz), then each offset next to the best with every q/2-th sample. Before, it grew with the square of the rate: a single join took
+        // longer than a whole 256-sample block at 96 and 192 kHz (a dropout)
         double aligned (double lag, int len, double av) const
         {
             if (lastReg < 0 || reverseP > 0.0) return lag;
@@ -580,20 +625,24 @@ namespace nmb
             const int L = std::max (16, std::min ((int) (0.006 * sr), len / 4)), D = std::max (8, std::min ((int) (0.012 * sr), len / 4));
             const double s0 = (double) wr - lag, inc = p.inc;
             const double minLag = 64.0 + std::max (0.0, (double) len * (inc - 1.0)), maxLag = av - 2.0;
-            double best = -1.0e30; int bo = 0;
-            for (int o = -D; o <= D; ++o)
+            const int q = std::max (1, (int) std::lround (sr / 12000.0)), qf = std::max (1, q / 2);
+            auto score = [&] (int o, int step)
             {
-                const double lg = lag - o; if (lg < minLag || lg > maxLag) continue;
                 double xy = 0.0, yy = 1.0e-12;
-                for (int j = 0; j < L; j += 2)
+                for (int j = 0; j < L; j += step)
                 {
                     const int a = wrapI ((int) (p.src + j * inc)), b = wrapI ((int) (s0 + o + j * inc));
                     const double x = (double) bufL[(size_t) a] + bufR[(size_t) a], y = (double) bufL[(size_t) b] + bufR[(size_t) b];
                     xy += x * y; yy += y * y;
                 }
-                const double sc = xy / std::sqrt (yy);
-                if (sc > best) { best = sc; bo = o; }
-            }
+                return xy / std::sqrt (yy);
+            };
+            auto ok = [&] (int o) { const double lg = lag - o; return lg >= minLag && lg <= maxLag; };
+            double best = -1.0e30; int bo = 0; bool any = false;
+            for (int o = -D; o <= D; o += q) { if (! ok (o)) continue; const double sc = score (o, q); if (! any || sc > best) { best = sc; bo = o; any = true; } }
+            if (! any) return lag;
+            const int c = bo; best = -1.0e30;
+            for (int o = c - q + 1; o <= c + q - 1; ++o) { if (o < -D || o > D || ! ok (o)) continue; const double sc = score (o, qf); if (sc > best) { best = sc; bo = o; } }
             return lag - bo;
         }
 
@@ -608,20 +657,53 @@ namespace nmb
                 const double tgt = mode == 1 ? 1.5 : 1.0;                       // what Hann windows add up to at Texture 0 (the sound there is unchanged)
                 nrm = tgt / std::max (ws, 0.25 * tgt);
             }
+            // 1.19.0: in Granular the level follows the grains that are sounding (their count, smoothed: quick up, slow down), after Clouds, not the overlap the
+            // settings expect, so Scatter, Density moves and bursts no longer swing the level
+            const bool byCount = mode == 0;
+            double tmp[8] = {}; double* dst = byCount ? tmp : acc; int cnt = 0;
+            const double tape = (mode == 2 && glideOn) ? tapeV : 0.0;
             for (auto& g : grains)
             {
                 if (! g.on) continue;
-                const double w = windowOf (g) * g.amp * (g.reg ? nrm : 1.0);
+                if (byCount) ++cnt;
+                double w = windowOf (g) * g.amp * (g.reg ? nrm : 1.0);
+                if (g.fadeN > 0 && g.age >= g.fadeAt) w *= std::max (0.0, 1.0 - (double) (g.age - g.fadeAt + 1) / (double) g.fadeN);
                 double a = readCubic (bufL, g.src), b = stereoBuf ? readCubic (bufR, g.src) : a;
                 if (g.ftype == 1) { g.sL = g.fk * g.sL + (1.0 - g.fk) * a; g.sR = g.fk * g.sR + (1.0 - g.fk) * b; a = g.sL; b = g.sR; }
                 else if (g.ftype == 2) { g.sL = g.fk * g.sL + (1.0 - g.fk) * a; g.sR = g.fk * g.sR + (1.0 - g.fk) * b; a -= g.sL; b -= g.sR; }
                 a *= w; b *= w;
-                for (int k = 0; k < outSlots; ++k) acc[k] += a * g.gA[k] + b * g.gB[k];
-                g.src += g.inc; while (g.src < 0.0) g.src += bufLen; while (g.src >= bufLen) g.src -= bufLen;
-                if (++g.age >= g.len) g.on = false;
+                for (int k = 0; k < outSlots; ++k) dst[k] += a * g.gA[k] + b * g.gB[k];
+                g.src += g.reg ? g.inc - tape : g.inc; while (g.src < 0.0) g.src += ringLen; while (g.src >= ringLen) g.src -= ringLen;
+                if (++g.age >= g.len || (g.fadeN > 0 && g.age >= g.fadeAt + g.fadeN)) g.on = false;
+            }
+            if (byCount)
+            {
+                cntS += ((double) cnt - cntS) * ((double) cnt > cntS ? cntRiseK : cntFallK);
+                const double gn = ampFor (cntS);
+                for (int k = 0; k < outSlots; ++k) acc[k] += tmp[k] * gn;
             }
             for (int k = 0; k < 8; ++k) if (! std::isfinite (acc[k])) acc[k] = 0.0;
         }
+
+        // 1.19.0 Clouds Texture: the low-pass and high-pass on Texture (Stretch, Looping Delay). Texture 0.5 is open; below it the low-pass closes (down to
+        // about 47 Hz), above it the high-pass rises; the low-pass rings more when Feedback is low. A diffuser of four allpasses per channel.
+        void setTexFilters()
+        {
+            const double t = texture, oct = 18.0;
+            const double lp = 0.5 * sr * std::pow (2.0, (t < 0.5 ? t - 0.5 : 0.0) * oct), hp = 0.25 * sr * std::pow (2.0, (t < 0.5 ? -0.5 : t - 1.0) * oct);
+            const double lpC = std::min (lp, sr * 0.45), hpC = std::min (hp, sr * 0.45);
+            const double q = 1.0 + 3.0 * (1.0 - feedback) * std::max (0.0, 0.5 - lpC / sr);
+            for (auto& b : texLp) b.lowpass (sr, lpC, q);
+            for (auto& b : texHp) b.highpass (sr, hpC, 1.0);
+        }
+        struct Allpass
+        {
+            std::vector<double> b; int i = 0;
+            void init (int n) { b.assign ((size_t) n, 0.0); i = 0; }
+            double process (double x) { const double k = 0.625, d = b[(size_t) i], w = x + k * d; b[(size_t) i] = w; if (++i >= (int) b.size()) i = 0; return d - k * w; }
+        };
+        struct Diffuser { Allpass ap[4]; double process (double x) { for (auto& a : ap) x = a.process (x); return x; } void clear() { for (auto& a : ap) std::fill (a.b.begin(), a.b.end(), 0.0); } };
+        static constexpr int kDiffL[4] = { 126, 180, 269, 444 }, kDiffR[4] = { 151, 205, 245, 405 };      // Clouds' lengths at 32 kHz, scaled to the rate
 
         //==========================================================================
         // ---- Spectral: a phase vocoder per channel
@@ -670,6 +752,10 @@ namespace nmb
         void spectral()
         {
             const double av = (double) avail();
+            // 1.18.0: TRIGGER (it stayed pending here and fired a grain after a change of mode) and a discharge (FIRE, Auto Discharge) play here too: a burst
+            // of frames thrown in pitch, about 6 ms a step
+            if (fireNow) { fireNow = false; fireView = 1.0f; if (dischargeLeft < 4) { dischargeLeft = 4; dischargeSpread = 3.0; dischargeCd = 0; } }
+            if (dischargeLeft > 0 && --dischargeCd <= 0) { --dischargeLeft; dischargeCd = (int) (0.006 * sr); fireView = 1.0f; }
             if (--spCount <= 0)
             {
                 spCount = kHop;
@@ -681,9 +767,11 @@ namespace nmb
                 {
                     const int endB = wrapI (wr - (int) lag), endA = wrapI (endB - kHop);
                     double ratio = 1.0;
-                    { double semis = pitch + (jitter > 0.0 ? rng.bip() * jitter * 12.0 : 0.0); ratio = std::pow (2.0, quantise (semis, quant) / 12.0); }
+                    const bool burst = dischargeLeft > 0;
+                    { double semis = pitch + (jitter > 0.0 ? rng.bip() * jitter * (1.0 - 0.9 * stability) * 12.0 : 0.0); ratio = std::pow (2.0, quantise (semis, quant) / 12.0);
+                      if (burst) ratio *= std::pow (2.0, rng.bip() * dischargeSpread / 12.0); }
                     for (int c = 0; c < 2; ++c)
-                        spectralFrame (c, stereoBuf || c == 0 ? (c == 0 ? bufL : bufR) : bufL, endA, endB, ratio);
+                        spectralFrame (c, stereoBuf || c == 0 ? (c == 0 ? bufL : bufR) : bufL, endA, endB, ratio, burst ? 1.4 : 1.0);
                 }
                 else for (int c = 0; c < 2; ++c) { /* nothing recorded yet: silence */ }
             }
@@ -697,7 +785,7 @@ namespace nmb
                 for (int k = 0; k < outSlots; ++k) acc[k] += o[0] * spL[k] + o[1] * spR[k];
             }
         }
-        void spectralFrame (int c, const std::vector<float>& b, int endA, int endB, double ratio)
+        void spectralFrame (int c, const std::vector<float>& b, int endA, int endB, double ratio, double gainMul)
         {
             auto& s = sp[(size_t) c];
             analyse (b, endA, are, aim);
@@ -714,10 +802,11 @@ namespace nmb
                 magB[(size_t) k] = m; maxMag = std::max (maxMag, m);
             }
             // Size: the spectrum smears in time (and a little across the bins)
-            const double a = std::clamp (size, 0.0, 1.0) * 0.96;
+            double a = std::clamp (size, 0.0, 1.0) * 0.96;
+            if (stability > 0.0 && a < 0.97) a += (0.97 - a) * 0.6 * stability;    // 1.18.0: Stability holds the spectrum steadier (a longer smear)
             for (int k = 0; k < kBins; ++k) s.magS[(size_t) k] = a * s.magS[(size_t) k] + (1.0 - a) * magB[(size_t) k];
             // Density: a low setting keeps only the strongest partials
-            const double thr = std::pow (1.0 - std::clamp (density, 0.0, 1.0), 1.5) * 0.6 * maxMag;
+            const double thr = std::pow (1.0 - std::clamp (density, 0.0, 1.0), 1.5) * 0.6 * maxMag * (1.0 - 0.7 * charge);   // 1.18.0: the charge thickens it (more partials kept)
             std::fill (s.outMag.begin(), s.outMag.end(), 0.0);
             for (int k = 0; k < kBins; ++k) s.outW[(size_t) k] = wk0 * k;
             for (int k = 0; k < kBins; ++k)
@@ -729,7 +818,7 @@ namespace nmb
                 if (m > s.outMag[(size_t) k2]) { s.outMag[(size_t) k2] = m; s.outW[(size_t) k2] = trueW[(size_t) k] * ratio; }
             }
             // Texture: phases scramble (a whisper), then holes appear
-            const double scr = std::clamp (texture * 2.0, 0.0, 1.0), holes = std::clamp ((texture - 0.5) * 1.6, 0.0, 0.8);
+            const double scr = std::clamp (texture * 2.0, 0.0, 1.0) * (1.0 - 0.8 * stability), holes = std::clamp ((texture - 0.5) * 1.6, 0.0, 0.8) * (1.0 - stability);   // 1.18.0: Stability steadies the scramble
             for (int k = 0; k < kBins; ++k)
             {
                 s.synPh[(size_t) k] += s.outW[(size_t) k] * kHop;
@@ -738,6 +827,7 @@ namespace nmb
                 if (scr > 0.0) ph += rng.bip() * 3.141592653589793 * scr;
                 if (holes > 0.0 && rng.uni() < holes) m = 0.0;
                 if (c == 1 && spread > 0.0) ph += spreadPh (k) * spread;
+                m *= gainMul;
                 fre[(size_t) k] = m * std::cos (ph); fim[(size_t) k] = m * std::sin (ph);
             }
             fim[0] = 0.0; fim[(size_t) kBins - 1] = 0.0;
@@ -765,7 +855,7 @@ namespace nmb
         int currentStep() const { return curStep; }
     private:
         int lofiLvl = 0;
-        int cap = 0, bufLen = 48000, wr = 0, filled = 0, qualityNow = -1, slotsUsed = 2, tick = 0, holdN = 0, spCount = 0;
+        int cap = 0, ringLen = 48000, revHold = 0, bufLen = 48000, wr = 0, filled = 0, qualityNow = -1, slotsUsed = 2, tick = 0, holdN = 0, spCount = 0;
         std::vector<float> bufL, bufR;
         bool syncOn = false, foldIn = false, frozenLatch = false; int syncNote = 1, freezeQ = 0; double qBeat = 0.0;
         bool stereoBuf = true, lofi = false, frozenReq = false, frozen = false, cached = false, revCached = false, fireNow = false;
@@ -773,6 +863,8 @@ namespace nmb
         double countdown = 1.0, drift = 0.0, xfadeFrac = 0.1, overlapNow = 1.0, headLagNow = 0.0;
         double fbPrev[2] = { 0.0, 0.0 }, holdL = 0.0, holdR = 0.0;
         std::array<sk::Biquad, 2> fbHp;
+        std::array<sk::Biquad, 8> texLp, texHp; std::array<Diffuser, 8> diff;
+        bool cloudsTex = false; int modePrev = -1; float delGlideMs = 0.0f; double fbFc = -1.0, freezeLp = 0.0, freezeK = 1.0, cntS = 0.0, cntRiseK = 0.1, cntFallK = 0.01, tS = 0.0, tapeV = 0.0; bool glideOn = false;
         std::array<sk::Fdn8, 2> fdn;
         std::array<sk::Ring, 2> pre;
         std::array<sk::Limiter, 4> lim;
@@ -785,6 +877,8 @@ namespace nmb
         double position = 0.4, size = 0.45, pitch = 0.0, density = 0.55, texture = 0.3, scatter = 0.15, jitter = 0.0, reverseP = 0.0, spread = 0.5, inG = 1.0,
                feedback = 0.0, mix = 0.5, rev = 0.25, preSamples = 0.0, outG = 1.0;
         double inPk = 0.0, outPk = 0.0; float fireView = 0.0f; double mixS = 0.5, outS = 1.0, smK = 0.002; bool gSnap = false, ran = false; int lastReg = -1;
+        double inGS = 1.0, fbS = 0.0, revS = 0.25, rvWidthS = 1.0, rvDuckS = 0.0, revSizeT = 1.3, revSizeS = 1.3, sizeK = 0.0004, revTimeV = 3.0, revDampHz = 7000.0, revModV = 1.0; bool frozenWas = false;
+        void setFdn() { fdn[0].set (revSizeS, revTimeV, revDampHz, revModV); fdn[1].set (revSizeS * 1.07, revTimeV, revDampHz, revModV); }
         double stability = 0.0, charge = 0.0, dischargeSpread = 0.0; float chargeTime = 0.0f, dischAmt = 0.6f, dischView = 0.0f; bool dischAuto = true, dischargeReq = false, dischargeActive = false; int dischargeLeft = 0, dischargeCd = 0;
     };
 }

@@ -26,92 +26,941 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Plugin | Version | Plugin | Version |
 |---|---|---|---|
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
-| Upmix71 | 2.4.0 | Castbound | 1.17.1 |
-| Matterize | 1.10.2 | Leviathan | 1.14.0 |
-| Warband | 1.12.2 | Loot | 2.6.1 |
-| Beastiary | 1.20.1 | Lich | 3.2.1 |
-| Siegecraft | 2.8.1 |  |  |
+| Upmix71 | 2.6.0 | Castbound | 1.19.0 |
+| Matterize | 1.11.0 | Leviathan | 1.14.0 |
+| Warband | 1.20.0 | Loot | 2.9.0 |
+| Beastiary | 1.32.0 | Lich | 3.7.0 |
+| Siegecraft | 2.12.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
-| Incant | 1.3.1 | Gnomicide | 1.11.1 |
-| Hearth | 1.5.1 | Mimic | 1.14.1 |
-| Weathercaller | 1.4.1 | Bonecrawl | 1.14.1 |
+| Incant | 1.3.1 | Gnomicide | 1.13.0 |
+| Hearth | 1.5.1 | Mimic | 1.15.0 |
+| Weathercaller | 1.4.1 | Bonecrawl | 1.16.0 |
 |  |  | ItsComing | 1.4.1 |
-|  |  | GoblinGate | 1.10.1 |
-|  |  | Bramble | 1.7.1 |
+|  |  | GoblinGate | 1.13.0 |
+|  |  | Bramble | 1.9.0 |
 |  |  | Polymorph | 1.10.1 |
-|  |  | SirLongbody | 1.11.1 |
-| Legion | 3.8.0 | Corruption | 1.14.0 |
-| Inferno | 1.6.0 | Congregation | 1.13.1 |
-| Liturgy | 1.17.1 | Ono | 1.11.1 |
-| Harbinger | 1.21.1 | Grindstone | 1.14.1 |
-| | | Tongues | 1.12.1 |
-| | | Ouroboros | 1.15.1 |
-| | | Farcall | 3.0.1 |
-| | | Penrose | 1.11.1 |
-| | | Changeling | 1.15.13 |
-| | | Wayfarer | 1.9.4 |
+|  |  | SirLongbody | 1.14.0 |
+| Legion | 3.8.0 | Corruption | 1.15.0 |
+| Inferno | 1.6.0 | Congregation | 1.16.0 |
+| Liturgy | 1.18.0 | Ono | 1.12.0 |
+| Harbinger | 1.23.0 | Grindstone | 1.15.0 |
+| | | Tongues | 1.13.0 |
+| | | Ouroboros | 1.16.0 |
+| | | Farcall | 3.3.0 |
+| | | Penrose | 1.12.0 |
+| | | Changeling | 1.16.0 |
+| | | Wayfarer | 1.12.0 |
 | | | Alembic | 1.3.1 |
 | | | Distance | 1.3.0 |
 | | | Quarrel | 1.12.3 |
 | | | Plate | 1.10.3 |
 | | | Undercroft | 1.10.3 |
-| | | Conflux | 1.21.1 |
-| | | Vessel | 2.3.1 |
-| | | Exorcist | 2.0.1 |
-| | | Herald | 1.5.13 |
-| | | Coven | 1.8.13 |
-| | | Masquerade | 2.0.1 |
-| | | Aether | 1.12.1 |
-| | | Reaver | 2.0.2 |
-| | | Revenant | 2.0.2 |
-| | | Slumber | 0.15.2 |
+| | | Conflux | 1.23.0 |
+| | | Vessel | 2.5.0 |
+| | | Exorcist | 2.3.0 |
+| | | Herald | 1.8.0 |
+| | | Coven | 1.9.0 |
+| | | Masquerade | 2.3.0 |
+| | | Aether | 1.19.0 |
+| | | Reaver | 2.3.0 |
+| | | Revenant | 2.3.0 |
+| | | Slumber | 0.18.0 |
 | | | Canopy | 1.13.1 |
-| | | Leyline | 1.6.1 |
-| | | Hallmark | 1.5.2 |
-| | | BellOfSilence | 1.6.2 |
+| | | Leyline | 1.8.0 |
+| | | Hallmark | 1.6.0 |
+| | | BellOfSilence | 1.7.0 |
 | | | Aeolus | 1.5.3 |
-| | | Temper | 2.21.1 |
+| | | Temper | 2.25.0 |
 | | | Shroom | 1.5.2 |
 | | | Rift | 1.5.2 |
 | | | Fracture | 1.4.2 |
 | | | Tumbler | 1.2.3 |
 | | | Dwindling | 1.7.12 |
-| | | Shellshock | 2.0.2 |
+| | | Shellshock | 2.2.0 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.13 |
+| | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.11.3 |
-| | | Cataclysm | 2.2.1 |
-| | | Orbit | 1.1.14 |
+| | | Atlas | 1.13.0 |
+| | | Cataclysm | 2.5.0 |
+| | | Orbit | 1.4.0 |
 | | | Gallows | 1.0.1 |
-| | | Starchaser | 1.1.2 |
-| | | Horizon | 1.1.2 |
-| | | Reach | 1.2.2 |
-| | | Delve | 1.1.3 |
-| | | Prism | 2.22.1 |
-| | | Vane | 1.18.1 |
-| | | Chantry | 1.21.1 |
-| | | Reckoner | 1.20.1 |
-| | | Nimbus | 1.15.1 |
-| | | Anvil | 1.11.1 |
-| | | Warden | 1.5.1 |
-| | | Fray | 1.9.1 |
-| | | Vault | 1.9.1 |
-| | | Thud | 1.6.1 |
-| | | Throng | 1.0.1 |
-| | | Conflagration | 0.9.0 |
-| | | Sanctum | 0.1.0 |
+| | | Starchaser | 1.4.0 |
+| | | Horizon | 1.3.0 |
+| | | Reach | 1.3.0 |
+| | | Delve | 1.4.0 |
+| | | Prism | 2.30.0 |
+| | | Vane | 1.23.0 |
+| | | Chantry | 1.29.0 |
+| | | Reckoner | 1.25.0 |
+| | | Nimbus | 1.22.0 |
+| | | Anvil | 1.18.0 |
+| | | Warden | 1.8.0 |
+| | | Fray | 1.13.0 |
+| | | Vault | 1.14.0 |
+| | | Thud | 1.12.0 |
+| | | Throng | 1.1.0 |
+| | | Conflagration | 0.12.0 |
+| | | Sanctum | 0.8.0 |
+| | | Gurdy | 0.6.0 |
+| | | Forged | 0.6.0 |
+| | | Pestilence | 0.5.0 |
+| | | Carrion | 0.7.0 |
 | | | Thalassa | 1.1.0 |
-| DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
+| DownmixCheck | 1.12.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
-| Apothecary | 1.7.1 | | |
-| Masonry | 1.17.1 | | |
-| Hollow | 1.15.2 | | |
-| Pan71 | 1.10.1 | Sieve | 1.12.1 |
+| Apothecary | 1.9.0 | | |
+| Masonry | 1.18.0 | | |
+| Hollow | 1.17.0 | | |
+| Pan71 | 1.12.0 | Sieve | 1.13.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Tooltips: the Matched card (2026-12-14): Aether 1.19.0, Atlas 1.13.0, Biome 1.3.0, Cataclysm 2.5.0, Conflagration 0.12.0, Conflux 1.23.0, Coven 1.9.0, Delve 1.4.0, Exorcist 2.3.0, Herald 1.8.0, Masquerade 2.3.0, Orbit 1.4.0, Puppeteer 1.9.0, Revenant 2.3.0, Slumber 0.18.0, Vessel 2.5.0, Beastiary 1.32.0, Siegecraft 2.12.0, Castbound 1.19.0, Lich 3.7.0, Loot 2.9.0, Harbinger 1.23.0, Liturgy 1.18.0, Bonecrawl 1.16.0, Bramble 1.9.0, Gnomicide 1.13.0, GoblinGate 1.13.0, Hallmark 1.6.0, Leyline 1.8.0, Mimic 1.15.0, Sieve 1.13.0, SirLongbody 1.14.0, Changeling 1.16.0, Congregation 1.16.0, Corruption 1.15.0, Farcall 3.3.0, Grindstone 1.15.0, Ono 1.12.0, Ouroboros 1.16.0, Penrose 1.12.0, Tongues 1.13.0, Wayfarer 1.12.0, BellOfSilence 1.7.0, Horizon 1.3.0, Reach 1.3.0, Reaver 2.3.0, Shellshock 2.2.0, Starchaser 1.4.0, Throng 1.1.0, Anvil 1.18.0, Chantry 1.29.0, Nimbus 1.22.0, Prism 2.30.0, Reckoner 1.25.0, Vane 1.23.0, Fray 1.13.0, Temper 2.25.0, Thud 1.12.0, Vault 1.14.0, Warden 1.8.0, Carrion 0.7.0, Forged 0.6.0, Gurdy 0.6.0, Pestilence 0.5.0, Sanctum 0.8.0, Apothecary 1.9.0, DownmixCheck 1.12.0, Hollow 1.17.0, Masonry 1.18.0, Matterize 1.11.0, Pan71 1.12.0, Upmix71 2.6.0, Warband 1.20.0
+- **Every hover tip is a "Matched" card** (the kit's `SkHelp.h`, `StyledTipWindow`; Kristoff picked it from the mock-ups): the window's own colours, the parameter's name as an engraved heading over the help text in Spectral, a thin edge in the plugin's accent, a small pointer toward the mouse, and placed beside the pointer so the control and its name stay in view. The background lets a little of the window show through (90 % solid, `kTipAlpha`), with a soft shadow round the edge and a faint halo under the words.
+- Before, most windows (the Hand windows, the consoles, Prism, Temper, the standalones) showed JUCE's stock charcoal box with bold system text, because the parentless tip window never took the plugin's look; the Rites, Cantrips and Conflux had their colours on the stock shape.
+- Colours: the console follows its skin (cream with ink in LIGHT and HARDWARE, the slate in DARK); a Rite uses its panel colour; other windows their tooltip colours or their "?" button's. The heading comes from the control (`sk::help::setTipTitle`), a tip written "Name\nhelp" (Sanctum), or the parameter whose help the tip starts with (`SkTipTitles.h`).
+- The tip window is no longer opaque and has no system shadow (the card draws its own). Drawn on Linux in Beastiary, Aether, Sanctum, Anvil (cream and dark), Prism, Reaver and Gurdy with the real tip code; not built for a DAW, and the see-through window not seen on Windows or macOS yet. Quick Solo 7.1 has no tips; Scribe has tip text but no tip window, unchanged.
+
+### Nimbus 1.20.0 (2026-12-14): the 3D look
+- **Nimbus gets Prism's 3D look** (the kit's, Anvil 1.15.0): all three pages (MAIN, EXTRAS, GAME), with the 1.19.0 controls (Clouds Texture, Delay Glide) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 4.6 MB.
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
+
+### Warden 1.7.0 (2026-12-14): the 3D look
+- **Warden gets Prism's 3D look** (the kit's, Anvil 1.15.0): both pages (MAIN, EXTRAS) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 3.3 MB.
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
+
+### Vault 1.12.0 (2026-12-14): the 3D look
+- **Vault gets Prism's 3D look** (the kit's, Anvil 1.15.0): all three pages (MAIN, EXTRAS, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 4.9 MB.
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
+
+### Gurdy 0.5.0 (2026-12-14): a longer, deeper groovebox; 32 song presets
+- **Longer patterns**: each of A to D is 1 to 64 steps (Length on the strip; Double copies the steps into the new half, Halve) with its own
+  Step: 1/8, 1/16, 1/16 triplet or 1/32. The grid shows sixteen steps a page; the page numbers sit above the row names and follow the
+  playhead. Steps past the length are kept. The chain plays each pattern at its own length.
+- **More complex playing**: right-click any step for Chance (75, 50, 25 %), Repeats (2 to 4 hits through the step) and, on the melody, Octave
+  up or down, as well as the accent and degree. The grid marks each.
+- **Generate**: a new riff, drums in ten styles, a melody in six, Vary, Thin into a break, or a whole song (A to D and a chain), Calm, Lively
+  or Wild. Undo takes it back.
+- **32 new presets**, each a song of four patterns and a chain with its own instrument, key, mode and tempo (Tavern brawl, Dungeon crawl,
+  Boss approaches, Dragon's lair, Goblin chase, Elven grove, Monastery, War drums, Clockwork tower and more). The five old presets still
+  set the pattern on show.
+- Saved as `gurdy3;` (0.4.0 and earlier texts load; 0.4.0 reads a gurdy3 pattern's first sixteen steps). The MIDI file writes each pattern
+  at its own length and step, repeats and octaves included. Record lands on the pattern's own step. `GurdyGen.h` is new.
+- Tests: `gurdy_test` all pass with new checks for each of these; `reference.sh` unchanged (-121.6 dBFS at 44.1 kHz, -139.6 at 48, exact at
+  96). Window drawn on Linux, no layout faults; not built for a DAW.
+
+### Pestilence 0.4.0 (2026-12-14): Heft, Smash and Punch
+- The owner found the swarms weak, so the master has Carrion's new weight stage (`PestilenceHeft.h`, the same code) after the room:
+  Heft (default 50 %: a sub an octave below the swarm's own low end and two low resonances it rings, to the front speakers and the
+  LFE), Smash (30 %, three bands toward -16 dB) and Punch (35 %, a slow-attack compressor with the volume). A new card, V the heft,
+  between the room and the output; the cards now stand six to a row. At the defaults the presets have 7.6 dB more under 120 Hz on
+  average and are 1.4 dB louder. All three at 0 is the 0.3.0 sound. The three parameters come last, so sessions keep their places.
+- Tests: the defaults add low end under four presets; everything at full in 7.1 is finite and under 0 dBFS.
+
+### Carrion 0.6.0 (2026-12-14): Heft, Smash and Punch; three presets
+- The owner found Carrion weak next to Forged. The master has a new card, II the heft, after the Hall (`CarrionHeft.h`): Heft (default
+  50 %) adds the creature's weight under every pad (a sub an octave below the mix's own low end, from its zero crossings, and two
+  chest resonances at 62 and 104 Hz that the low end rings), Smash (30 %) brings three bands toward -16 dB after the low cut, and
+  Punch (35 %) is Forged's slow-attack glue with the volume. A layer's Weight (the creature's mass) is unchanged. At the defaults the
+  factory pads have about 6 dB more under 120 Hz and are about 2.5 LU louder, 3.5 LU apart; all three at 0 is the 0.5.0 sound.
+- Presets set their own Heft, Smash and Punch; new: Colossus, In your face, Light and airy. Export's card now takes two places.
+- Tests: Heft at 50 % adds 4.4 dB under 120 Hz on average and moves no pad more than 2 LU; everything at full in 7.1 stays finite and
+  under -1 dBTP. The level across sample rates may move 2.25 dB (was 2.0: Smash and Punch react to level).
+
+### Thud 1.10.0 (2026-12-14): the 3D look
+- **Thud gets Prism's 3D look** (the kit's, Anvil 1.15.0): all three pages (MAIN, SOUND, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 4.6 MB.
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
+
+### Fray 1.12.0 (2026-12-14): the 3D look
+- **Fray gets Prism's 3D look** (the kit's, Anvil 1.15.0): both pages (MAIN, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 3.0 MB.
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
+
+### Forged 0.5.0 (2026-12-14): less distortion, kits as presets, Randomize
+- Less distortion: at the default preset every pad went 4 to 7 dB into the limiter, and a layer's Grit added up to 11 dB of gain before
+  a hard fold. Grit is now a soft saturation with no gain (a gentle fold only past 60 %), the output into the limiter is 4.8 dB lower,
+  the Drive default is 4 % (was 12) and the Texture Drive default 35 % (was 50). The pads now go at most 2.5 dB into the limiter.
+- Presets load kits: each of the 12 presets brings its own sixteen pads with a master section to suit them (Forge, the factory pads;
+  Battlefield, Trailer, Brass and braams, Whooshes, Fist fight, Stone and earth, Glass and ice, Iron and rust, Horror, Sci-fi armory,
+  War drums; `ForgedKits.h`, written by `tools/forged_kits.py`). Undo takes a kit back. A host that sets the program while it restores
+  a session keeps the saved pads. The pads of each kit sit within about 7 LU at its preset (`tools/forged_kits_cal.cpp`).
+- Randomize (new button beside Silence all and Bank): a new sound on the chosen pad from a recipe that holds together (two materials,
+  a whoosh into a hit, a big stack, a braam over a drum, a riser or suck that lands on a hit, whooshes). The Bank menu randomizes all
+  sixteen. Restore and the Bank menu's put-back now use the preset's kit.
+- Braam drop is 6.6 dB louder, to sit with the other pads. Tests: every kit pad and 64 randomized pads finite, sounding, under -1 dBTP
+  at Volume 150 and through the bank text; presets and kits in the same order; Undo of a kit; a restore keeps its pads.
+
+### Vane 1.22.0 (2026-12-14): the 3D look
+- **Vane gets Prism's 3D look** (the kit's, Anvil 1.15.0): all four pages (MAIN, EXTRAS, PASS, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 6.7 MB.
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
+
+### Card effects move: Beastiary 1.30.0, Gurdy 0.4.0, Forged 0.4.0, Pestilence 0.3.0, Carrion 0.5.0 (2026-12-14)
+- **Beastiary**: no card effects any more; its gear has no card-effects row. The window is the plain one it had before them. Sound unchanged.
+- **Gurdy, Forged, Pestilence, Carrion**: card effects on by default at Calm, each with its own ON / OFF switch at the foot of its gear (no Full / Calm / Off, texture or embers rows). A card shows them only while the pointer is on it or one of its controls is turned, then they fade; the plate's own effects stay off. Gurdy's gear (Playing settings) now carries the switch. Textures and controls as before. Sound unchanged.
+- In the kit: `Editor::cardFxWakeOnPointer()` (SkUI.h), opt-in, used by these four. Drawn on Linux with no settings file: each gear shows ON, a card wakes under SK_CARD_WAKE; not built for a DAW.
+
+### Aether 1.18.1 (2026-12-14): the stone fades less toward the middle
+- The stone keeps 40 % of its strength over the inner dial (was none), 80 % by the ring of dials, and is full from about 260 px out (was 290). Drawn on Linux; not built for a DAW.
+
+### Beastiary 1.29.0 (2026-12-14): one ON / OFF switch, on at Calm by default
+- **Card effects: ON / OFF only**: the gear's card-effects section in Beastiary is now one ON / OFF row, ON by default (Calm). The Full / Calm / Off choice, the texture row and the embers row are gone from Beastiary's settings. Beastiary keeps its own switch (AudioSummoner/card-effects-beastiary.txt) and no longer reads or writes the switch the other plugins share.
+- In the kit: `sk::fx::useOwnSwitch()` and the ON / OFF row (SkCardFx.h, SkUI.h), opt-in, only Beastiary calls them; other plugins look and behave as before. Sound unchanged. Drawn on Linux with no settings file: the gear shows ON, a card at its top wakes, and with no card awake the window matches Off; not built for a DAW.
+
+### Aether 1.18.0 (2026-12-14): lighter stone that fades out toward the middle
+- The stone behind the window is lighter (Calm 0.30, was 0.45) and fades out toward the middle of the dial: none over the inner dial, half by the ring of dials, full toward the edges (a radial clip mask in `SkRite.h`, made once per window size). Only a Rite with card effects (Aether) draws it. Drawn on Linux; not built for a DAW.
+
+### Reckoner 1.23.0 (2026-12-14): the 3D look
+- **Reckoner gets Prism's 3D look** (the kit's, Anvil 1.15.0): all three pages (MAIN, EXTRAS, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 4.1 MB.
+- While EXPAND fills the window with the EQ screen, Reckoner shows its flat drawing; the Learn and Match keys, which change with the mode, stay drawn flat over the plate.
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
+
+### Beastiary 1.28.0 (2026-12-14): card effects only on a card that wakes, hairline veins
+- **A card wakes** while the pointer is on it or one of its controls is being turned, and only while its main control is at the top of its range: Pack Size at 32 (I), Hunger at 100 % (II), Distance at 120 m (III), Reverb at 100 % (IV), Pack Level at +12 dB (V). It fades in, then fades out three seconds after. With the effects on (Calm or Full), the rest of the window and the plate look exactly as with them off: no stone, fog, glow or sigil.
+- **Obsidian's veins** are a faint hairline web (denser, thinner, dimmer).
+- In the kit: `Editor::cardFxWakeOn()` and `sk::fx::wakeOnly()`, `sk::fx::hairlineVeins()` (SkUI.h, SkCardFx.h), opt-in, only Beastiary calls them; `SK_CARD_WAKE=n` draws card n awake for screenshots. Sound unchanged. Drawn on Linux: Calm with no card awake matches Off (apart from the plate's own animation, which differs between any two runs); cards II and IV awake at their tops; not built for a DAW.
+
+### Temper 2.24.0 (2026-12-14): the 3D look
+- **Temper gets Prism's 3D look** (as in Prism 2.28.0): MAIN in each of its four modes, EXTRAS and GAME now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 10.0 MB.
+- Temper draws its own console, so the look is ported into its own code: MAIN has a plate for each mode, since the streams change with the mode. The mode segments and the chip stay drawn flat. No menu item: the plates are the look (`SK_3D=0` and `SK_MODE` for the screenshot tool).
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
+
+### Beastiary 1.27.0 (2026-12-14): obsidian by default, its own knobs and sliders with the card effects
+- **Obsidian is the texture** while the card effects are on, until BONE is picked in the TEXTURE row (a pick is kept as before). Forged, Pestilence and Carrion still start on bone.
+- **No stone knobs or sliders**: with the effects on, Beastiary keeps the knobs and sliders it has with them off (the carved-stone controls from 1.24.0 are gone from Beastiary; the other wide Hands that opt in still have them).
+- In the kit (`SkCardFx.h`): `handDefault()` and `stoneControlsWanted()`, both opt-in, set by `BeastiaryEditor.cpp` before `enableCardFx()`. Sound unchanged. Off is pixel for pixel the same as 1.26.0 (Linux); Calm and Full drawn on Linux; not built for a DAW.
+
+### Aether 1.17.0 (2026-12-14): Calm card effects and embers always on, steadier embers
+- Aether always draws the card effects at Calm with the embers: the CARD EFFECTS and EMBERS rows are gone from the drawer, and Aether neither reads nor changes the switch the other plugins share (`sk::rite::Editor::enableCardFx (sk::fx::calm, sk::fx::embersFx)`; `sk::fx::fixLook`). The sound is unchanged.
+- Embers, opt-in for a Rite with a fixed look (`Extras::steady`; Beastiary is pixel for pixel the same): the detector's "last second" average and "loudest lately" are timed in seconds (they were counted in frames, and the layer runs at 10 or 30 frames a second, so the average spanned 1 to 3 s and one loud hit raised the bar for 8 to 23 s); a burst rises from the stage above the buttons, where the fewest dials hide it; every burst has the same share of embers (5 of 7 in Calm, was a coin toss for each, so some bursts were all grey ash) and no speck too small to see. A burst still needs a sudden jump in the input and waits 9 s after the last one.
+- Drawn on Linux (the window with a burst, the drawer); the detector checked on a synthetic level sequence; not built for a DAW.
+
+### Prism 2.28.0, Anvil 1.16.0, Chantry 1.27.0 (2026-12-14): the 3D look is the only look
+- **The 3D look is on for good**: the preset menu's "3D look (test)" item is gone and the Blender-rendered plates are always shown, in both skins, on every page that has them. The flat drawing stays only where a page has no plates yet, in the HW look, and for the screenshot tool (`SK_3D=0`). The old `<plugin>-3d.txt` choice is no longer read. The sound is unchanged.
+- **Kit** (`SkConsole.h`): `threeD` is on, the menu item and the saved choice are removed; a console that calls `enable3D()` shows its plates. Only Anvil and Chantry call it so far, so no other plugin changes.
+- Drawn on Linux with no settings file, in both skins; not built for a DAW.
+
+### Chantry 1.26.0 (2026-12-14): the 3D look (a test, off by default)
+- **Chantry gets Prism's 3D look** (the kit's, Anvil 1.15.0): "3D look (test)" in the preset menu puts all three pages (MAIN, EXTRAS, GAME) on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. Off by default; the choice is kept on this computer (`chantry-3d.txt`). The sound is unchanged. Assets about 4.8 MB.
+- The note keys and the note screen, which swap places when the scale is Custom, stay drawn flat over the plate.
+- Drawn on Linux in both skins on every page with the look on; not built for a DAW.
+
+### Prism 2.27.1 (2026-12-14): the eye comes out of the number
+- Dark skin: the eye in the hexagon is no longer drawn in orange on top of the mode number. The number is the eye: while there is sound it squeezes shut into a line and opens as the eye, in the number's own colour; in silence, and while the mouse is over the hexagon, it closes back into the number. The light skin and the 3D look are unchanged.
+- Drawn on Linux in the dark skin at each stage of the change; not built for a DAW.
+
+### Anvil 1.15.0 (2026-12-14): the 3D look (a test, off by default)
+- **Anvil gets Prism's 3D look**: "3D look (test)" in the preset menu puts all three pages (MAIN, EXTRAS, GAME) on Blender-rendered plates in both skins, clean and flat with four soft lights and no cast shadows, like Prism 2.27.0. The dark skin sits on the plain grey back (no ember fade, no smoke). Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. Off by default; the choice is kept on this computer (`anvil-3d.txt` next to the skin file). The sound is unchanged.
+- **Kit**: the 3D look moved into the Summoner Kit (`SkConsole.h`), opt-in: a console calls `enable3D (<Name>Assets::getNamedResource, "<Name>")` and ships `Assets/plate_<skin>_{base,lit}[_p<page>].jpg` and `plate_<skin>_sheen[_p<page>].png`. Consoles that don't call it look and behave as before. `keepFlat()` leaves a part that comes and goes drawn flat over the plate, and `plateFits()` can turn the plates off for a while. The screenshot tool's `SK_LAYOUT` writes a page's plated parts, which `tools/console3d/console_scene.py` (Blender 5.3, bpy) models; `render_all.py` renders every page and `make_plates.py` makes the assets (about 4.6 MB).
+- Drawn on Linux in both skins on every page with the look on; not built for a DAW.
+
+### Carrion 0.4.0 (2026-12-14): claws, scales, chitin, bone and flesh rebuilt as true physical models
+- The five bodies the wings left behind are now solved, not shaped noise (`CarrionBodies.h`, shared mechanics in
+  `CarrionPhysics.h`): Hertz and Hunt-Crossley contacts solved every sample against modal surfaces, LuGre friction of a tip
+  riding a surface profile, grain clicks, buckling leaves and plates, fiber bundles failing under equal load sharing, a lip
+  valve driven by Bernoulli flow, Minnaert bubbles and drag dipoles.
+- Claws: a keratin cantilever striking and bending back; scrapes bounce over grit, catch on wood grain and squeal on metal; the
+  footpad lands soft and heavy; a slash pushes air, then three claws rake. Scales: pebbles and clumps under a scaled belly ride
+  the scale edges, sand grains knock, leaves buckle, the belly traps bubbles at a water edge; the body moves in a travelling
+  wave. Chitin: leg tips striking and slipping, a click beetle's latch letting go, a stab that sinks in earth, mandibles
+  clacking and grinding. Bone: fibers breaking in avalanches as the load moves on, the modes sinking as the bone weakens, the
+  halves ringing after a snap, a joint creaking by stick and slip, five hung bones knocking. Flesh: a squeezed air pocket
+  spluttering through wet lips, fiber bundles tearing with liquid bridges popping, drops trapping bubbles, a wet mass landing.
+- The models run at 44.1 or 48 kHz at any host rate: above 64 kHz they run at the rate divided by 2, 3 or 4 and are brought up
+  by a polyphase Kaiser sinc, so a sound is the same at every rate (latency grows by half the interpolator at those rates).
+- The limiter aims 0.7 dB under its ceiling; loops with no stroke are cut where their level runs on evenly; the factory pads
+  were levelled again (5.2 LU apart) and the calibration table measured anew. The window and the bank format are unchanged.
+
+### Canopy retired (2026-12-14)
+- **Retired** (to `retired/Canopy`, out of CMake, `build-alternative.yml`, Build Set 1 and Build All; its name and description lines are gone from `Common/`). Its last version was 1.13.1; licence product 45 stays in `SkLicense.h` and `tools/keygen.py`, and `website/plugins/Canopy.json` stays but is not built.
+- Its engine is still used: Upmix71's Canopy mode and Conflagration's Nave now include it from `retired/Canopy/Source` (the include path in `plugins/standalones/Upmix71/plugin.cmake` and `ConflagrationSurround.h`). Nothing in either plugin changes, so neither is bumped. `tools/changed-plugins.py` rebuilds both when `retired/Canopy` changes.
+
+### Prism 2.27.0 (2026-12-14): the 3D look on EXTRAS and GAME
+- The 3D look (still a test, off by default) now covers all three pages: EXTRAS and GAME sit on their own Blender plates, lit and clean like MAIN, in both skins. The dark skin keeps the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top; GAME's SYNC and SWEEP sit on the screen's glass and stay drawn. The menu item is now "3D look (test)".
+- The screenshot tool can write a page's layout (`SK_LAYOUT`), which the Blender scene reads to model EXTRAS and GAME.
+- Drawn on Linux in both skins on every page with the look on; not built for a DAW.
+
+### Prism 2.26.2 (2026-12-14): the 3D look, a clean dark skin
+- The dark skin's 3D look (still a test, off by default) is as clean as the light one: the panels are one flat slate on a plain dark grey, rendered with an even sheen, where they used to carry the dark skin's printed smoke and the brown ember fade behind them. The ember glow that breathed between the panels is gone from the 3D look. The screens keep their CRT effects, and the drawn dark skin (3D off) is unchanged.
+- Drawn on Linux in the dark skin with the look on; not built for a DAW.
+
+### Carrion 0.3.0 (2026-12-14): the window rebuilt on the house layout
+- The window is the house's wide Hand (`sk::ui::Editor`, `EditorSpec::frame = 3`, soft skin), like Forged and Pestilence, in
+  Carrion's own dried blood with old bone, Emblem claw. Two pages with the cards in the order the sound is made.
+- The plate: the 16 pads (press to play and choose, hold for a loop; each shows its first layer's sigil and lights while a loop
+  is held), "around you" (the track's speakers lit by level, every sounding layer as a dot in its body's colour, the chosen
+  layer's direction and distance with its movement drawn dashed; drag the ring to aim it), and the chosen pad: name (double-click
+  to rename), Play (held), - and +, Copy to, Restore, four layer tabs with an on switch, Silence all, Bank, Velocity.
+- Page "PAD AND LAYER": I the body (six bodies as sigils, kind or surface, action with loops marked, Release, Layer on), II the
+  creature (Size, Effort or Speed, Weight, Wetness, Variation), III the place (Level, Pitch, Delay, Distance, Direction, Movement).
+- Page "MASTER AND EXPORT": I the hall, II the colour (Tone, Drive, Low Cut), III the finish (Width, Volume and a live limiter
+  meter), IV the export (Variations, Loops, Size or Effort ladder, Files, Loop length, Export the pad, the files chip).
+- The header's Undo and Redo step through the pads and the master section as one history. The LFE Send moved to the gear.
+- Exports now keep the newest 24 folders and every folder you dragged out, as Forged does, instead of deleting files when the
+  window closes. The engine and the sound are unchanged.
+
+### Carrion 0.2.0 (2026-12-14): wings rebuilt as true physical models
+- Wings is solved from the wing's motion instead of shaped noise and modal banks (`CarrionWings.h`). The stroke's force on the air
+  (quasi-steady normal force plus added mass, per strip) radiates as a dipole: that is the whump. Turbulent edge noise and the Aeolian
+  tone off the bones or feather shafts take their level, pitch and width from the flow at each strip. A membrane panel (dragon, bat,
+  moth) is a 2D finite-difference mesh with Kirchhoff-Carrier tension, loaded by the air, the beating frame and the chordwise flow; it
+  goes slack on the upstroke and is pulled taut before the top, and the snap comes out of the solve. Feather vanes (a moth's scale
+  patches) are aeroelastic oscillators that flutter past a critical speed, and neighbours rub by stick and slip as the wing opens and
+  folds. Asked for after 0.1.0 sounded generic.
+- A takeoff and a fly-by keep beating as they leave and fade out; every shot ends on a fade, never cut off.
+- Above 60 kHz the wing runs at half the host's rate, interpolated, so 96 kHz costs about what 48 kHz does.
+- The other five bodies are unchanged; they are next, once the wings have been heard. `calGain`'s Wings rows recalibrated.
+- `carrion_test` passes (7907 checks): pads within 4.6 LU, seeds repeat bit for bit, loops seamless, the worst case 0.80 x real time in
+  7.1 at 96 kHz. Not built for a DAW.
+
+### Pestilence 0.2.1 (2026-12-14): a screenshot switch removed
+- Removed a leftover switch that opened the second page when a screenshot variable was set. Nothing else changes.
+
+### Pestilence 0.2.0 (2026-12-14): the window rebuilt on the house layout
+- The window is the house's wide Hand (`sk::ui::Editor`, `EditorSpec::frame = 3`, soft skin), beside Beastiary, with Pestilence's own
+  accent, a bile yellow-green. It replaces the 1280 x 840 window of 0.1.0, which was laid out apart from the other plugins and did not
+  follow the sound.
+- Plate: Kind A and Kind B, the swarm seen from above, Behaviour and the four Actions (notes 36 to 39), Run, Hold and Silence. Two tabs:
+  Swarm, with cards in the order the sound flows (I the swarm, II the mood, III the place, IV the room, V the output), and Export (Loop
+  Length, Variations, Render and the drag chip). Every control of 0.1.0 is kept. `docs/PESTILENCE.md` "The window (0.2.0)".
+- The footer names both kinds when Blend is up ("120 rats and maggots"); before, it named Kind A only.
+- The engine is unchanged; `pestilence_test` passes. The window is drawn on Linux with the screenshot harness: no layout faults. Not built
+  for Windows or macOS.
+
+### Forged 0.3.0 (2026-12-14): the window rebuilt on the house layout
+- The window is the house's wide Hand (`sk::ui::Editor`, `EditorSpec::frame = 3`, soft skin), like Beastiary and Conjure, with Forged's own
+  accent, a hot iron red. It replaces the 1280 x 900 window of 0.2.0, which was laid out apart from the other plugins and did not follow the
+  sound.
+- Plate: the sixteen pads, "Around you" (where the chosen layer sits and moves) and the chosen pad (rename by double-click, Play, layers,
+  Copy to, Restore, the layer tiles with Mute and Solo, Silence all, Bank, Notes 36 to 51 only, Fold to stereo). The gear holds LFE Send.
+- Two tabs in the order the sound flows. Pad and layer: I the pad, II the source, III the place. Master and render: I the texture, II the
+  hall, III the finish, IV the render. Every control of 0.2.0 is kept. `docs/FORGED.md` "The window (0.3.0)".
+- The engine is unchanged; `forged_test` passes. The window is drawn on Linux with the screenshot harness, both tabs: no layout faults. Not
+  built for Windows or macOS.
+
+### Gurdy 0.3.0 (2026-12-14): the window rebuilt on the house layout
+- The window is the house's wide Hand (`sk::ui::Editor`, `EditorSpec::frame = 3`, soft skin), like Beastiary and Conjure, with Gurdy's own
+  accent, rose madder. It replaces the 0.2.0 window, which was laid out apart from the other plugins and did not follow the sound.
+- Plate, always in view: the pattern strip (A to D, Chain, Copy to, Record, Clear, Pattern on, Follow host or Free run, Tempo, Swing) and
+  the grid (twelve drum rows, the melody row, the chain). The gear holds Bend range, Mod wheel target and the MIDI map; the expand button
+  fills the window with the grid.
+- Cards in the order the sound flows: I the voice, II the mode, III the kit, IV the hall, V the punch-ins, VI the out (Volume, Drag MIDI,
+  Render stems, Drag stems). Every control of 0.2.0 is kept. It opens at 1.35, as the grid is dense. `docs/GURDY.md` "The window (0.3.0)".
+- The engine is unchanged; `gurdy_test` passes. The window is drawn on Linux with the screenshot harness: no layout faults. Not built for
+  Windows or macOS.
+
+### Prism 2.26.1 (2026-12-14): the 3D look, clean and flat
+- The 3D look (still a test, off by default: the preset menu's "3D look (test, MAIN page)") is rendered again with a clean, flat light, in both skins. Four soft lights from every side take the place of the one cool key, no part casts a shadow on another, and the grime, scratches, worn edges and fingerprints are gone, so the keys and knobs no longer sit in dark rings. Only the plates in `Assets/` changed; the live parts drawn in code are the same.
+- Drawn on Linux in both skins with the look on; not built for a DAW.
+
+### Aether 1.16.0 (2026-12-13): the original dials with card effects on
+- With card effects on, Aether's dials are the original Rite dials again (no carved stone caps, no pops); the stone stays behind them, with the fog and the embers. Off is unchanged. Drawn on Linux; not built for a DAW.
+
+### Beastiary 1.26.0 and Aether 1.15.0 (2026-12-13): card effects reworked from listening notes (still off by default)
+- **Textures by window**: a Rite (Aether) is always stone and has no texture row; a wide or Grand Hand (Beastiary) has BONE (the default) or OBSIDIAN. Obsidian's veins hold still on the cards and the window (they follow the level only on the plate).
+- **Embers**: an EMBERS ON / OFF row. A short burst (14 motes, 7 in Calm) rises only when the input turns suddenly loud, at most every 5 s (9 s in Calm), and is gone in about 3 s; every control above the layer is cut out, so no mote crosses a knob, slider, row or button.
+- **Removed**: the ritual circle and the overload cracks (the cracks waited for -1 dBFS, which Beastiary's ceiling never passes).
+- **Card finishes at Calm's look in Full too**, and rarer: a card or dial pops at most once every 30 s when you turn it, a preset pops them at most every 10 s, the shine crosses a card every 45 s (was 12; Full only).
+- **Less redrawing**: the card layer runs at 10 frames a second at rest and 30 only while something moves; the rims follow the level 5 times a second (was 10); embers repaint only the spots they move through and nothing between bursts; Aether's window no longer repaints for the obsidian glow. Drawn on Linux (Off unchanged, Full, Calm, bone, obsidian, embers, both settings panels); not built for a DAW, CPU not measured on a real machine.
+
+### Sanctum 0.7.0 (2026-12-14): the Rite frame, bigger plates, 100 chain presets, presets on every card
+- **Window on the Rite frame, as Conflagration's** (`RackEditor`, `sk::rite::Editor`, 1360 x 992): title and mark, the preset chip with arrows (now a real dropdown: it was never wired to a menu), gear, help, the big bottom buttons (VIEW, BAYS < >, DELTA, MATCH, LOW LATENCY, MONITOR, BYPASS), a hint line with the chain, a footer. Input, Output, Moon and Age are in the gear drawer; Chapel Blend sits in the rack's footer. The rack (walnut cheeks, rail, Side Chapel strip, 7.1 meter) is the stage.
+- **Bigger plates:** VIEW: BIG (the default) shows six bays at 1.4 times, so knobs, engraved writing and value plaques are 40 % larger; BAYS < > or the wheel scroll. VIEW: ALL is the old eight-bay view. The plates are 2x images, so the bigger view is not blurred. The window opens shrunk to fit the screen. Larger than this needs plates re-rendered wider in Blender (not available here).
+- **Chain presets: 10 -> about 120**, in the kit's new grouped preset menu (`Editor::groupPresets`, opt-in; submenus by the name before the first ", "): Dialogue, Creature, Foley, Impact, UI, Ambience, Music, Master, Fix, Character, Space. Many bring other cards into the chain (Vigil, Strike, Shear, Wings, Pilgrim, Absolve, Scroll, Covenant, Gilding, Echoes in the Side Chapel...). The first ten keep their numbers, with category names (Creature, Roar; Fix, Too Much Low End ...). User presets: Save as new in the chip menu.
+- **Presets on every card:** a bar above each bay (< name > and a menu): 6 to 10 factory presets per card (22 cards), Default (resets the card), Save this card as a preset (files under the presets folder, `Modules/<Card>/`), delete, show folder. A card preset sets only that card's controls (all put back to default first; the In switch is left alone); the bar shows Default, the preset name, or Custom.
+- A chain preset now leaves Input, Output, Delta, Match, Low Latency and Monitor as they are (`kKeepFirst` / `kKeepLast`).
+- Kit: `sk::rite::Chip::groupByComma`, `Editor::groupPresets()` (off by default: no other plugin changes).
+- Tested offline (`tests/t_sanctum.cpp`, every preset on noise, boomy and hot signals); window drawn on Linux; not built for a DAW, not heard (every preset is a first guess).
+
+### Sanctum 0.6.0 (2026-12-12): all 21 cards rendered in Blender, each around its own centrepiece
+- **Measure, Vigil, Strike, Choir, Echoes, Gilding, Shackle, Covenant, Shear, Wings, Absolve and Pilgrim** are now real 3D objects rendered in Blender, built the same way as the nine in 0.5.0 (bevelled meshes, displaced engraving, aged iron, bone and brass, top-left key light and a dim HDRI, AgX, denoised). Each has one hero: Measure a brass rider on an ivory loudness rod, Vigil a hanging iron lantern that glows while the gate is open, Strike an anvil with a hammer that swings with the transients, Choir four stained-glass lancets lit per voice, Echoes a nested crypt arch with five receding lamps, Gilding two gilded cartouches holding the frequency steps, Shackle a chained gauge with a strain bar, Covenant a framed parchment GR meter over a wax drop that swells with it, Shear crossed shears pinned by a red jewel that lights when peaks are cut, Wings two fan meters (phase and flap), Absolve a board of 64 band lamps, Pilgrim a road to a star with a small lantern walking away down it as Distance grows. Flagellant keeps its own rendered face.
+- `art/blender/export.py` now renders meters of any shape (circle, rect, fan), poses any object as a filmstrip and renders named glows; each card's kit (`faceplate_layers/` at 2x and 1x plus `manifest.json`) comes out of the same run.
+- The old 2D plates and parts no longer used are removed from `Assets/` (71 files). The screenshot tool's `SHOT_SET` takes `name=value,...` pairs and can set saved parameters, so any cards can be shown in the bays.
+- Drawn on Linux with three sets of cards (each card shown at least once; 7 to 19 layout notes, all hit-area overlaps of faders and close controls on Litany, Binding and Scroll); sound unchanged from 0.5.0; not built for a DAW.
+
+### Horizon 1.2.1 (2026-12-12): takes render with Summoner Link's values
+- The dragged takes render with the values Summoner Link has moved the knobs to at that moment, the way you hear the plugin. They used the knob positions alone, so with Puppeteer driving Horizon the takes did not match what played.
+- Kit (opt-in, only Horizon uses it): TakeSet::useLinkValues. The values go through the same mapping the Link itself uses. Every other plugin's takes render as before.
+
+### Reckoner 1.22.2 (2026-12-12): the Fix Timeline survives Lock Randomness
+- The Fix Timeline is no longer wiped when Lock Randomness restarts the engine on play. Before, every play with Lock on copied the clean engine over it, so the recorded Timeline, a session's loaded one waiting to be taken in, and REC in progress were lost.
+- Kit (opt-in, only Reckoner uses it): an engine can name state it keeps through that restart (Dsp::Kept and keepSwap). The kit swaps it out and back, with nothing allocated on the audio thread. Every other plugin restarts exactly as before.
+- tests/t_keep.cpp: 4 checks.
+
+### Vane 1.21.1 (2026-12-12): no clicks when the fly-by jumps
+- Fly Position moved by hand or from a game no longer clicks. The place's level and pan now move sample by sample between updates (they stepped every 8 samples), and the glide starts and ends gently. A 20 to 80 jump: the click energy (4th difference) 0.023 down to 0.0012 (synthetic). The quick pitch sweep of a fast move stays: that is the Doppler.
+- FIRE during a flight, or a looping flight starting its next pass, crossfades over 10 ms from where the source was to the start of the path. It jumped: 1 s flights fired back to back went from 0.197 to 0.00045.
+- tests/t_flyclick.cpp: 4 checks.
+
+### GoblinGate 1.11.1 (2026-12-12): ARM INPUT waits past the noise
+- ARM INPUT over a noisy track keeps waiting until a sound stands above the noise. Before, if nothing came within about 2 seconds, it kept 50 ms of the noise and disarmed, so the sound you then played was missed (-50 and -40 dB floors, synthetic: a hit 6 s after arming was lost; now it is kept whole, 0.48 to 0.50 s, peak 0.5).
+- A sound quieter than the noise (a -48 dBFS blip under a -40 dB floor) no longer counts as a take.
+- tests/t_capture.cpp: new "late" check. Every other capture case keeps exactly what it kept before.
+
+### Sanctum 0.5.0 (2026-12-12): nine cards rebuilt in Blender, each around its own centrepiece
+- **Veil, Litany, Hush, Binding, Brand, Undertow, Apse, Seal and Scroll** are now real 3D objects rendered in Blender (Cycles, AgX, denoised): modelled and bevelled faceplates, knobs, skirts, meters, glass, screws and lenses; engraving and sigils displaced into the plate; aged iron, bone and brass with varying roughness, fingerprints, scratches, edge wear, soot and tarnish; the top-left key light plus a dim HDRI. Each card is built around one hero: Veil a velvet shroud parted behind a slit window, Litany four bone tablets under an all-seeing eye, Hush a pierced brass grille with a lamp behind it, Binding a trembling needle crowned by ten Guilt lamps, Brand one great drive knob under a riveted iron hood, Undertow a bolted porthole over black-green water, Apse a decay dial under seven vigil candles, Seal a heavy iron bar meter in chains, Scroll two turning reels in a brass reliquary. Same family trait on all: screws, double engraved border, gilded title, the diamond-and-rule trim, maker's line.
+- Knobs are 64-frame, 270 degree filmstrips rendered as real frames with the light fixed; meters, steps, toggles and buttons are rendered frames too; lamps and glows are rendered lit-minus-unlit passes. The editor only picks frames and lights glows (`Source/SanctumArt.h`, generated from each card's `sanctum.json`); it now draws non-square meter filmstrips and lamp boards that read one band each.
+- The kit for each card (`faceplate_layers/`: albedo, diffuse light, AO, shadow, specular, soot, height, normal, brass and engrave masks, composite and emission at 2x and 1x, plus `manifest.json`) is made by `art/blender/export.py`; the 2D renderer still draws the other 12 cards until their Blender versions land.
+- Drawn on Linux with the default chain (19 layout notes, all hit-area overlaps of the Litany faders and Binding's controls); sound unchanged from 0.4.0; not built for a DAW.
+
+### Lich 3.4.0 (2026-12-12): the power buttons mute Tier and Size too
+- A module's power button now turns off what Tier and Size add to it too (Growl, Sub, Doubles, Harmony and a Boss's lower voice). Before, the button only zeroed the knob, so a Boss kept its Doubles, Harmony and lower voice playing with the module shown off. Turning it on again brings the share and the knob back.
+- Turning Second Voice off on a Boss no longer swaps in the Boss's own lower voice.
+- The setting is saved with the session and presets (Tier Mute, hidden from automation). Old sessions load with nothing muted and sound the same.
+- tests/t_lch_mute.cpp: 5 checks.
+
+### Chantry 1.25.0 (2026-12-12): Surround Rings no longer lean
+- 5.1 and 7.1 with Place Rings, Send Channel and a Rotate past 90: the rings no longer lean to one side. The angle was scaled by Spread before it was wrapped, so a mirrored pair could land on one side (Dark Distant Cathedral leaned up to 6.7 dB and Rotated Rings up to 8.2 dB over 10 s of noise; now within 0.3 dB). Synthetic test.
+- Test: t_send holds Fanned Lines to the 4 dB allowance of the tuned presets, because it sets its own Line Pan per line.
+
+### Reckoner 1.22.1 (2026-12-12): MSVC build fix
+- The Windows build stopped with errors C2513 and C2059: `windows.h` (pulled in by `ReckonerLink.h` for Carve) defines `near` and `far` as empty macros, so variables of that name vanished (in `ReckonerLearn.h`, and in the kit's `SkCardFx.h` prism effect). `ReckonerLink.h` now undefines both after including `windows.h`, and the two variables are renamed. No change to the sound or the window; no other plugin changes (the kit edit is a rename).
+
+### Congregation 1.14.0 (2026-12-12): Audit bug fixes
+Audit bug fixes. Numbers are from offline synthetic tests.
+- Loading a voice no longer stalls the audio. The analysis and the loop-making now run a little per control tick, with the same result. Worst block with a 6 s voice: 20.2 ms before, 0.3 ms now at 192 kHz (5.3 to 0.3 ms at 96 kHz, 1.5 to 0.5 ms at 48 kHz).
+- Timings and levels match across sample rates: the per-sample glides follow the rate, the control tick keeps its length in time, and the breath keeps its level per Hz. A syllable reaches 63% in 12.9 ms at 48 and 192 kHz (it was 3.2 ms at 192 kHz); Hush halves in 20.3 ms at both (was 6.9 ms). Whispered Oath across 44.1 to 192 kHz: 2.6 dB apart before, 0.4 dB now. Nothing changes at 48 kHz.
+- Level and Dry glide over 20 ms, and the crowd is scaled by how many members are really singing. Jump steps against normal: Level 4.2x to 0.5x, Faithful 3.1x to 0.5x, Dry 2.2x to 0.6x.
+- The 18 Hz DC filter now works on the congregation only, so the track passes untouched (a 15 Hz tone lost 3.9 dB; now 0.0 dB). The Ceiling still applies to the whole output.
+- The Loop button follows the parameter, so after a preset, undo or automation it shows the length BIND LOOP will render.
+
+### Horizon 1.2.0 (2026-12-12): Audit bug fixes
+Audit bug fixes. Numbers are from offline synthetic tests.
+- The take now sounds the same at every sample rate. The DC blocker, the lens damping, the erosion hold and the hole chance follow the rate (the same as before at 48 kHz). Default hit fall at 192 kHz: -20.8 dB before, -18.4 dB now (48 kHz: -18.3 dB). Crumbling Signal echo at 192 kHz: -74.5 dB before, -47.6 dB now.
+- The level hold eases back over about half a second after the horizon instead of dropping at once (Power Down lost up to 8.6 dB within 20 ms).
+- The last echo no longer clicks one lens delay after the horizon. A lens tap could read one sample past the end of its line (a lone zero sample), and the readers now fade over 20 ms past the horizon instead of stopping dead.
+- The "last echo only" take starts 30 ms early with a fade-in that matches the fall's fade-out, so the two takes add up to the full take and the echo file starts from silence.
+- AUDITION fades in and out of the track over 10 ms (stop step 0.376 before, 0.006 now), and the sound's loudness is measured a little at a time instead of all at once when AUDITION is pressed.
+- Tidal Sub follows the sound's loudness below -20 dB, so a quiet sound is not buried under it (quiet hit take peak 0.128 before, 0.010 now).
+- A dropped file plays once the new sound is in, not possibly the old one.
+
+### Reckoner 1.22.0 (2026-12-12): audit bug fixes
+- Multiband with Comp Mix below 100 % no longer cuts notches at the crossovers (it was a -33 dB hole at 50 % on 3 bands): each band is blended with itself.
+- Neutral is neutral: Auto Makeup adds back half of the average reduction, followed over about a second, so a sound under the threshold is left as it is (it was +4.5 dB).
+- The Ratio dial gives its ratio: the detector holds the peak over a cycle of a low note, and the slope makes up for Character's feedback (20:1 measured 3.1:1 at the default Character, now 19.9:1; above Character 80 it tops out at 5:1). Bass distorts less at fast settings.
+- A channel pair switched Off passes through untouched and no longer pushes the linked pairs down; in multiband the pair link now works, and the meters show the reduction that is applied.
+- Learn and Dynamic nodes read their own spectrum, about 12 Hz a bin at every rate and without the display's tilt: an 80 Hz tone at 192 kHz is now found at 83 Hz (it was 185 to 427 Hz).
+- Learn Fix cuts a tone once (at most 10 dB, as the help says; it stacked -22.5 dB at 1 kHz) and no longer puts +6 dB fills beside a tone or between a square wave's harmonics.
+- Turning Learn Amount after APPLY keeps the node gains you changed by hand.
+- A left click on the chosen node opens its type menu.
+- Carve's shared file is opened when the plugin starts, not on the audio thread.
+- Fix Timeline: 2048 beats (was 256), cuts down to -25.4 dB (was clipped at -12.7 dB), and a loaded table is taken in by the audio thread instead of being written under it.
+
+### Prism 2.26.0 (2026-12-12): audit bug fixes
+- Saturation, Distortion and Bit Depth no longer make the echoes go on for ever: what goes round again has the effects' gain taken off, so the loop follows Feedback. Warm Saturated Echo, Broken Radio and Lo-Fi Tape now die away. The echoes you hear keep their drive.
+- Freeze holds in Shimmer and De-Shimmer: the plain pad goes round and the shifted copy is added only to what you hear (before, the pad faded out within about 25 s).
+- Tempo Sync is on the beat for 1 Bar below 120 bpm and 1/2 below 60 bpm (it was clamped to 2 s).
+- Fade mode: a small Time change glides and a new crossfade waits for the one under way, so automating Time, Room Size and Humanize no longer click.
+- Reverse, Pitch to or from 0, Low Pass, High Pass, Spread, Lines, Saturation, Distortion, Wobble, Feedback and Grain glide instead of jumping; each reversed grain keeps its length until it starts again.
+- Swing works in Ping Pong: it delays the left echoes and brings the right ones forward (Ping Pong 1/8 now swings).
+- The reported tail is 30 s (was 8 s). The t_place test sets a table off its defaults (a table at its defaults means the automatic places since 2.21.0).
+
+### Richer presets, batch 1: Wayfarer 1.10.0, Masquerade 2.1.0, Lich 3.5.0, Delve 1.2.0, Forged 0.4.0, Slumber 0.16.0 (2026-12-14): new presets for settings no preset used
+New presets only, appended at the end of each list; no existing preset, default or sound changed. Written from the preset audit (`docs/PRESET_AUDIT.md`); they are first guesses, unheard.
+- Wayfarer: 5 presets using Body, Shoe, Texture, Wetness, Width, Sensitivity (Input Hits), Variations and Length.
+- Masquerade: 6 presets using the four Mood sliders and Mood Intensity, Sibilance, Plosives, Pitch Steadiness, Glide, Pitch Tracking and the Live mode.
+- Lich: 7 presets using Beast (and its sound, follow, shape, pitch), Mouth, Squash / Punch / Crunch / Slam, Leveler, Glue, Gate, De-Ess, Clarity, Creature amount, Rot Over Time, Sub Octave and the Instrument input. The preset test passes (levels within the spread).
+- Delve: 3 presets using Threat, Combat Level, Aftermath, Loop Length, Seed, One-Shot Level, Width, Ceiling and each place's Bed / Event / Enemy level, Distance, Space and Variation.
+- Forged: 4 presets using Low Cut, Velocity and Volume (Forged presets change the master section only, so Pad Levels stay out by design).
+- Slumber: 5 presets using Whorl (its Mix is 0 until a preset raises it), Texture, Motion, the Envelope and Random sources and matrix entries, Loop Source and Loop Position.
+
+### Richer presets, batch 2: Biome 1.1.0, Starchaser 1.2.0, Gurdy 0.4.0 (2026-12-14): new presets for settings no preset used
+New presets only, appended at the end of each list; no existing preset, default or sound changed. First guesses, unheard.
+- Biome: 4 presets using all six layers, both beds, each layer's Level, Range and Pitch Spread, bed Width, Variation, Height, Level and Ceiling.
+- Starchaser: 3 presets using all eight slots (Habit, Rate, Level), Loop on and off, Seed, Variations, Auto-start, Output and Ceiling.
+- Gurdy: 6 presets using each instrument's four shape controls, the Octave, the Drone level, Reverb Size, Echo and Repeats, Consort, Drive, Bell Damp and the Kit.
+
+### Richer presets, batch 3: Chantry 1.26.0, Reckoner 1.23.0 (2026-12-14): new presets for settings no preset used
+New presets only, appended at the end; `presetGroups` extended by one letter each (65 and 59 presets). No existing preset, default or sound changed. First guesses, unheard.
+- Chantry: 5 presets that mix all sixteen lines (level and pan of lines 9 to 16), use the notes Eb, F and F# of a custom scale, Freeze with its In time, Ceiling and the game Distance.
+- Reckoner: 4 presets using the Fix layer (three helper cuts), a dynamic tracking notch with Track Range and Speed, All Nodes, the notch / low cut / shelf node types and the surround pairs' Link, Mode and Trim.
+
+### Richer presets, batch 4: Exorcist 2.1.0, Herald 1.6.0 (2026-12-14): new presets for settings no preset used
+New presets only, appended at the end; no existing preset, default or sound changed. First guesses, unheard.
+- Exorcist: 3 presets using Strength, Output and Ceiling (Listen stays off: presets leave it alone).
+- Herald: 3 presets with Spec on Custom and the Target dial (-30, -20, -18 LUFS), with Output and Ceiling. Mode, Scan and Look-ahead delay stay out: presets leave them alone by design.
+- Not changed: Hallmark (Peak, Squash Alarm and Auto Export are left alone by presets by design) and Vessel (its unused settings are structural: Bands, Walls In Tank, Wall Height, Wall Leak, Lift Cool Bands, Hear Change).
+
+### Richer presets, batch 5: Prism 2.28.0, Vault 1.12.0, Beastiary 1.27.0, Revenant 2.1.0, Siegecraft 2.10.0 (2026-12-14): new presets for settings no preset used
+New presets only, appended at the end (`presetGroups` extended for Prism and Vault); no existing preset, default or sound changed. First guesses, unheard.
+- Prism: 4 presets using Freeze, line 1's Level, the Polarity switches, the occlusion wall (Side, Width, Leak), each line's Distance and the game Distance.
+- Vault: 4 presets using Freeze, the Scene A / B Morph and Door, the ducker's Attack and Release, the occlusion wall and the game Distance.
+- Beastiary: 4 presets using Answer Each Other, Charge / Flee, the Fly-by (Time, Path, Rush) and the Fly-by key.
+- Revenant: 3 presets using Phrase Source, Sensitivity, Pause, Voice level and the Tension build / blow levels.
+- Siegecraft: 3 presets using Journey, Pitch Spread and Variation.
+
+### Old presets enriched: Wayfarer 1.11.0, Masquerade 2.2.0, Lich 3.6.0 (2026-12-14): the existing presets now use more settings
+The existing presets were edited (same names and positions; only settings added, nothing they already set was changed). First guesses, unheard.
+- Wayfarer: all 14 old presets now set Body, Shoe, Texture, Width and, where they fit, Wetness and Distance.
+- Masquerade: all 14 character presets and the 10 crowd presets now set Mood sliders and Intensity, Sibilance, Plosives, Pitch Steadiness, Glide and Pitch Tracking where they fit.
+- Lich: the old creature presets now set Mouth, De-Ess, Leveler, Gate, Glue, Rot Over Time and Beast (no Punch, Squash, Slam or Crunch: they made presets much louder). The preset test passes.
+
+### Richer presets, batch 6: Nimbus 1.20.0, Cataclysm 2.3.0, Reaver 2.1.0, Farcall 3.1.0, Thud 1.10.0 (2026-12-14): new presets for settings no preset used
+New presets only, appended at the end (`presetGroups` extended for Nimbus and Thud); no existing preset, default or sound changed. First guesses, unheard.
+- Nimbus: 3 presets using Clouds Texture, Delay Glide and Freeze.
+- Cataclysm: 2 presets using Sub Shape and Lows Mono off.
+- Reaver: 2 presets using Sensitivity and Holdoff.
+- Farcall: 2 presets using Doppler, Barrier Body and Make-up.
+- Thud: 2 presets using Gate. (Its test "no preset without Click and Air has energy above 1.2 kHz" already failed before this change.)
+
+### Old presets enriched, group B: Atlas 1.12.0, Conflux 1.22.0, Harbinger 1.22.0, Puppeteer 1.8.0, Beastiary 1.28.0, Siegecraft 2.11.0, Revenant 2.2.0, Exorcist 2.2.0, Herald 1.7.0, Orbit 1.3.0, GoblinGate 1.12.0, SirLongbody 1.13.0, Leyline 1.7.0, Loot 2.8.0, Castbound 1.18.0, Bonecrawl 1.15.0, Bramble 1.8.0, Failing (in Shellshock 2.1.0), Congregation 1.15.0, Gnomicide 1.12.0, Farcall 3.2.0, Reaver 2.2.0, Cataclysm 2.4.0, Vessel 2.4.0 (2026-12-14): the existing presets now use more settings
+The old presets were edited (same names, same order, nothing they already set was changed; only settings they left on the default were added, so they sound different on purpose). Settings the plugins keep out of presets (Herald Mode / Scan / Delay, Exorcist Listen, Leyline Look-ahead / Hear Original, Cataclysm Solo Added, Harbinger Mute / Solo) are untouched; Output and Ceiling were mostly left alone to keep levels. Every number is a first guess from the preset's own character, unheard.
+- Atlas: every scene now sets Rolloff, Reference Distance, Maximum Distance, Air Absorption, Scattering, Early Order and Listener Height by its size (tiny rooms, rooms, halls, open air), and Wall Loss where a wall or door separates rooms.
+- Conflux: a new pass (`enrichSettings`, like the older `enrichPresets`) gives every Invocation a Manifestation runs the settings it left alone (Void Dark, Decay Purify / Tone / Mode / Bias / Crush / Fold, The Many Lag / Detune / Harmonise / Key / Scale, Displacement Stages, Veil Colour, Fragmentation Pitch / Reverse / Scramble, Suppression Attack / Release, Stammer Slice / Swing, Rend Zone / Scratch / Rate / Bit Shift / Smear, Stillness Pitch / Position / Width, Clang Fine / Spread / Follow, Aether Size / Dark / Pre-delay / Width / Interval, Orbit Shape / Phase / Smooth / Offset, Tremor Shape / Offset / Smooth, Resonators Damp / Spread / Detune / Excite, Gate Hold / Release / Look / Filter); values are spread by a hash of the Manifestation's name and never replace a set value.
+- Harbinger: the motion of the layers that suit each Character (Noise sweep, Shepard rise, Pulses, Reverse swell, Scrape, Crack, Body, Tail), Sub swell and Boom width for Bass Drop, Noise colour, Shepard brightness, Crack brightness and Tail damping from each preset's Brightness, a Body material blend per Character, Tail diffusion and Tail pre-delay.
+- Puppeteer: the seven working presets now set LFO shapes, phases, polarities and divisions, Steps 1 (length, division and eight steps for Pulse Grid), Random 2, Chaos Type / Smooth, Hit Sensitivity / Attack / Decay, Follower Attack / Release, Math 1 and Math 2 (operation, inputs, amount) and Macro 1 / 2.
+- Beastiary: Throat from Size, Vibrato from Hunger, Size Variety from the pack size, Air Damping from Distance, Reverb Decay from Reverb, Width, Move Time from Prowl, Reaction Spread from Follow Input, Answer Each Other and Harmony (Random) for packs.
+- Siegecraft: Swell and Pitch Spread / Variation from Fury and Spread, Murmur, Distance Haze from the wall distance, Distant Echo from the Reverb, Archer Bearing and Wall Bearing.
+- Revenant: Width, Curve, Gap, Swell Level, Voice, Sensitivity, Pause, Longest Phrase, Size, Tone and Shimmer for the reverse-reverb presets; Filter Open / Closed, Pulse Rate, Tension Shape, Hush, Aftermath, Aftermath Tone, Build Level and Blow Level for the Tension presets.
+- Exorcist: Keep Air, Natural, Hum Mains / Harmonics / Depth, Tail / Early, Mouth Clicks, Level Even-out, Strength, Voice Type and Ceiling where they fit (not Listen).
+- Herald: Ride Range, Max Boost, Max Cut, Line Gap, Level Lines, Pause Lift, Ceiling, Character and Ride for the presets that left them alone (not Mode, Scan or Delay).
+- Orbit: Elevation, Azimuth and Size for the Object presets, Yaw / Pitch / Roll for Rotate, Sharpness and Decode LFE for Decode.
+- GoblinGate: Wow & Flutter, Stumbles, Track, Ramp and Ramp Time, Stop After Silence, Level / Ceiling for the very slow speeds, Loop for Goblin Chatter.
+- SirLongbody: Smear, Wag, Keep Attacks, Single Voice, Stop After Silence and Ceiling for the long stretches.
+- Leyline: Range, Speed, Strength, Level and Ceiling for the delivery and level presets (not Look-ahead or Hear Original).
+- Loot: Chime and Width from Kind and Rarity, Flavour and Flavour Amount for eleven presets, Rarity Blend for nine.
+- Castbound: Charge, Cast, Impact, Projectile, Curve by Element and Target Angle where the preset left them on the default.
+- Bonecrawl: Battle Sounds, empty gear slots, Rarity for each slot and Effect.
+- Bramble: Leaf Size, Dryness, Width, Distance, Speed, Recording and Sensitivity (Input Hits) for every bush and mode.
+- Failing (Dwindling modes of Shellshock): Dullness, Stages, Flatline (off for the presets that recover), Scar, Sag, Grit, Noise and Dropouts where they fit.
+- Congregation: Key, Scale, Vowel, Discord, Hush, Follow and Loop Length.
+- Gnomicide: Squeak, Babble, React, Distance, Mimic, Mix and Moods Change (off for fixed-mood presets).
+- Farcall: Air from Distance, Ground and Scatter for far calls, Barrier Body and Make-up for barriers and materials, Doppler for moving sounds, Jitter and Opening per material, Haunt Weather.
+- Reaver: Weight and Edge by swing type, Doppler from Swing Time, Kinetic, Whip, Sweep, Rest for loops, Suction, Gap, Sensitivity, Holdoff, Momentum and Alternate for On Hit presets.
+- Cataclysm: Sub Shape, Sub Tone, Body Freq, Harmonic Top, Colour, Drop Sensitivity, Sub Source, Sub Gate, Low Band Top and Lows Mono (not Solo Added).
+- Vessel: Wall Leak, Wall Height, Bands (64) and Lift Cool Bands on 11 of the 37 presets (Tame, Emphasize, Morph, Take Away, Give Life, Storm). The others are level-matched by their Output and the preset test measures what each one does, so they were left alone; the first try with Bands 64 / Lift on Morph: Chasing Peaks and Give Life missed the preset test's level match, so those two only got Wall Leak.
+- Tests: every plugin's own offline tests were re-run and pass, except two that fail the same way without these edits (Conflux `conflux_test` "width wrong"; Harbinger `t_harbinger` 54 preset-length checks and `t_presets` 4 loudness-spread checks, Gunshot / Door Slam / Hammer on Anvil). Synthetic sound only; nothing was heard or built for a DAW.
+
+### Old presets enriched, group A: Delve 1.3.0, Forged 0.5.0, Slumber 0.17.0 (and Whorl), Biome 1.2.0, Starchaser 1.3.0, Gurdy 0.5.0, Sanctum 0.7.0, Carrion 0.5.0 (2026-12-14): the existing presets now use more settings
+- The owner asked for the old presets to be edited, not only new ones appended. Each old preset keeps its name, index and the values it already set; only unset settings were added (a preset that did not set a control rode on its default, so these presets now sound different on purpose). Plugin-wide excluded controls stay out (Forged pad levels / Notes Only / Fold, Gurdy clock / Pattern On / bend range / wheel). Every number is a first guess, not heard; checked only for range, step and duplicates and by the plugin tests (Delve 269, Biome 13, Carrion 7907, Starchaser 297, Sanctum 317, Slumber and Forged and Gurdy all pass).
+- **Delve 1.3.0**: the 6 place-bank presets (Haunted Keep, Wild Frontier, Sunken Temple, Siege Night, Nothing Below, Quiet Caverns) now set each place's Bed Level, Event Level, Distance, Enemy Level, Space and Variation, and the globals Threat, Aftermath, Loop Length, Seed, One-Shot Level and Width (Haunted Keep, Wild Frontier and Sunken Temple also Travel Time; Sunken Temple and Siege Night Combat Level; Siege Night Combat Tempo and Duck; Nothing Below Duck). Slow Dread, Fight Now, Doors Between Rooms and Stinger Cuts add Threat, Aftermath, Loop Length, Seed, One-Shot Level and Width (Fight Now and Doors also Combat Level / Location, Stinger Cuts Duck).
+- **Forged 0.5.0**: the 7 old presets after Forge now set Low Cut, Velocity, Hall Size and Pre-delay (where unset), the unset Texture controls (Drive, Time, Feedback, Motion, Tone), Punch, Layer Grit and Width, and Volume 80 on the heavy ones (Trailer, Cathedral, Iron and rust) so they stay no louder. Pad levels stay out.
+- **Carrion 0.5.0**: 7 old presets add Velocity (and Volume 80 on Cavern, Crypt, Heavy and dark), Tone, Low Cut, Drive, Width and Hall Size where unset.
+- **Slumber 0.17.0**: the 20 old presets add Wobble Rate, Echo High-pass and Low-pass, Drone Follow, Output (Held Breath, Sleeping Giant -1 dB), Loop Source (Machine Lullaby, Burnt Tape: Output) and a light Whorl stage (Whorl Mix 10 to 30 with Delay, Reverb, Reverb Size / Damping, Pitch, Mod, Mod Rate, Color, Color Mode, Texture, Motion, Range, Time, Delay Tone chosen per preset; Whorl Mix defaults to 0, so before this they ran no Whorl). Loop Rec is left off (a record button, not preset material). **Whorl table (`WhorlParams.h`)**: the 25 old presets after Init add Delay Tone, Delay Spread, Reverb Size, Reverb Damping, Color Resonance, Color Acts On, Mod Rate, Motion, Mod, and LFO / Envelope / Random settings with matrix routes (Env > Reverb / Delay, LFO > Color / Time / Mod / Reverb, Random > Mod). Slumber does not list the Whorl table as presets (only the retired Whorl plugin does), so this affects the Whorl standalone table and the test.
+- **Biome 1.2.0**: the 9 old presets add the Layer 1 to 6 Levels, Pitch Spread, extra Densities and Ranges, the Layer 4 to 6 categories where they did not fit the place, Bed 1 Width, Bed 2 Category and Level, Height, Variation, Air, Room, Activity (and Level -2 for Busy).
+- **Starchaser 1.3.0**: the 9 old presets add Habit and Rate for slots 4 to 8 (and 1 to 4 rates where unset), Level 1 to 6, Seed, Width, Level Variation, Spacing, Room and Flurries where unset. Loop, Play With Song, Variations and Dry stay at their defaults.
+- **Gurdy 0.5.0**: the 4 old presets after Estampie add the instrument's four shape controls (Chant, Lute, Herald horn), Key (Ride out), Drone Level, Crypt Reverb and Size, Well Echo and Repeats, Consort, Hearth Drive, Kit Pitch / Decay / Level, Bells Damping, Swing and Volume 78 for Ride out. The Estampie init stays empty.
+- **Sanctum 0.7.0**: the 9 chain presets after the init add values for the eight default cards (Veil Slope, Low Pass, Drive; Litany High / Presence / Body / Low frequencies and gains, Band Shape untouched; Hush Frequency and Amount; Binding Threshold, Ratio, Attack, Release; Brand Tone and Mix; Undertow Tune; Apse Size, Decay, Pre-delay, Mix, Duck; Measure Release and Look-ahead), the eight twists (Haunt, Swing, Mercy, Tremble, Hunger, Pull, Seance, Iron), Moon, Age and Chapel Blend. Bays stay as they were; no preset sets Input, Output, Delta, Match, Low Latency or Monitor.
+
+### Old presets enriched, group C: Reckoner 1.24.0, Prism 2.29.0, Vault 1.13.0, Vane 1.22.0, Temper 2.24.0, Thud 1.11.0, Fray 1.12.0, Warden 1.7.0, Anvil 1.15.0, Nimbus 1.21.0, Apothecary 1.8.0, Warband 1.13.0, Hollow 1.16.0, Pan71 1.11.0, DownmixCheck 1.11.0, Upmix71 2.5.0 (2026-12-14)
+
+The old factory presets now set more of each plugin's settings (names, order and every value they already set are unchanged; nothing excluded from presets was added; no Ceiling / Output changes). All added numbers are unheard first guesses chosen from each preset's name and its existing values; tune from listening notes. Param files re-dumped with the audit tool: no range, step, enum or toggle faults.
+- **Chantry**: not enriched. The enrichment broke Chantry's left / right symmetry test (t_send, 0.5 dB), so the old presets stay as they were. In the new presets "Sixteen Lines, Fanned" now has equal levels on mirrored lines and "Frozen, Held Wide" became "Long Held Hall" (no Freeze) so the test passes.
+- **Reckoner** (44; Neutral and Send To Carve left): node Q, dynamic thresholds, compressor knee / character / detector / sidechain HP / tilt / mix, HP / LP, Gale gust, multiband ratio / attack / release, Carve attack / release / width, follow.
+- **Prism** (58, line-1 terms): high pass, saturation, wobble (shape, rate), humanize, size, distance, rear level, path, step, line levels, duck attack / release, tail fade, swing, smear, bits, Magic Trail settings.
+- **Vault** (56; Init left): pre-delay, diffusion, damping, bass, mod, early, width, cuts, place, bloom, duck times, scene B extras, travel, door, shimmer pitch.
+- **Vane** (45): smoothing, drive, resonance feedback, phase spread, rate, phase, follower times, occlusion leak / width.
+- **Temper** (49): per-mode settings (transient decay / smooth / tilt, frequency splits / nudge / spin / angles / distance, loudness, harmonic quality), bleed, material damping, layer width, intensity follow, stream pans.
+- **Thud** (70; Init left): weight, HP / LP, humanize, small-speaker, click, air, LFE send, PWM, saw spread, swell shape, hard-hit. The existing "no preset without Click and Air has energy above 1.2 kHz" test failure is pre-existing (Pulse Thud, -44.4 dB).
+- **Fray** (47; Init left): tone, bias, follow, tremolo-to-drive, trem shape / spread, damage, hit threshold / tremor, hit output / glide.
+- **Warden** (28): gate hysteresis / hold / attack / release / range / sidechain filters, ratio, de-esser frequency / width / threshold / ratio / range / times, click, limiter character / release / link.
+- **Anvil** (51; Init and Transient Delta left): crossovers, speeds, range, floor, fast / slow, saturator position / mix, Hit Sat, depth, intensity, busy.
+- **Nimbus** (67; Init Cloud left): reverb time / damping / pre-delay / mod / width / duck / place / rear, scatter, jitter, feedback, spread, LFO, walk, distance, stability.
+- **Apothecary** (19; Clean Slate left): rumble HP, mono bass, LFE low-pass, glue mix / ratio / threshold / times, depth, air, surround balance, centre / rear group EQ and trim, rider range / speed, bus limit / ceiling, dialogue lift, LFE limit, tilt, widths, bass redirect, weight.
+- **Warband** (50; Init left): values that sat at the default now fit the character: width, wobble, tone, mass, murmur, smear, swarm, giants, octave up, echo, voice size. Its extra controls (headphones, LFE, EQ, tame, babble) are not preset members by design.
+- **Hollow** (about 31 named rooms): low / high decay multipliers and occupancy where they were still at the default.
+- **Pan71** (14 presets plus the fly-bys): width, close bright / metres, rear dark, distance spread, keep L/R, floor, roll-off, reference distance, phase, restart on play.
+- **DownmixCheck**: Check stereo and Console 5.1 use the LFE low-pass, Check mono normalises, Small speakers sets the crossover, Stereo loud surrounds sets custom side / rear levels.
+- **Upmix71** (2.5.0): Bed presets derive drift, rate and dark from the preset (drift capped at 30, seed kept at 1 after a peak failure with higher drift); Canopy-mode presets now set crossover, surround HP, rear dark, room size / decay and movement; the 12 retired Canopy presets that feed them got the same plus decorrelation and front take.
+- **Masonry** unchanged: its unset members (size, distance, max order, movement) would change a room's identity. **Matterize** unchanged: its presets already hold every parameter.
+- Tests: all plugin tests pass on synthetic sound (Prism 138, Anvil 27, Nimbus 36, Apothecary, Upmix71 bed / law / presets, DownmixCheck three tests). Chantry's t_send "Sixteen Lines, Fanned" (L-R 1.5 dB) is pre-existing; CPU-speed checks fail only under parallel load. Pan71 and Hollow processors syntax-checked with JUCE; not built for a DAW.
+
+### Preset audit fixes: Liturgy 1.17.2, Reckoner 1.22.3, Shellshock 2.0.4 (2026-12-14): three presets asked for values outside their range
+- Liturgy "Chaos Daemon" asked for Unison 8 (the range is 1 to 7) and set Formant and Shift twice (the later value won). Now Unison 7 and each set once; the sound is unchanged.
+- Reckoner "Game: Underwater" asked for a Low Pass of 900 Hz (the range starts at 2000), so it always ran at 2000. It now says 2000. The sound is unchanged; if 900 Hz was meant, the range has to go lower (not done: it moves the dial for every preset).
+- Shellshock "Flatline" asked for a Ring Pitch of 1000 Hz (the range starts at 1500). It now says 1500. The sound is unchanged.
+- Found by the full preset audit in `docs/PRESET_AUDIT.md`.
+
+### Nimbus 1.19.0 (2026-12-14): after Clouds: Clouds Texture, Delay Glide, grain-count level, feedback high-pass, freeze bloom
+- **Clouds Texture** (a key under the cloud's Freeze, off by default; with it off the sound is bit for bit 1.18.0 in Stretch and Looping Delay, checked with Feedback 0). On: in Stretch and Looping Delay, Texture sweeps a low-pass (below 50 %, down to about 47 Hz, with more ring at low Feedback) and a high-pass (above it) over the cloud, and Density smears it through a diffuser (eight allpass lines, Clouds' lengths scaled to the rate). In Granular, Texture above 75 % smears through the diffuser and the random per-grain filter is off. It sits before the feedback tap, so the feedback carries the filter and the smear.
+- **Delay Glide** (page 2, THE CLOUD IN THE ROOM; 0 to 2000 ms, 0 = as before): the Looping Delay's time follows Position (and Sync) over this time, and the grains in flight are read at a speed that follows it, so a longer time bends the pitch down and a shorter one up, like a tape delay.
+- **Granular level by grain count**: each grain is no longer scaled by the overlap the settings expect; the sum is scaled by the grains actually sounding (smoothed, quick up and slow down), as Clouds does. Steady clouds sound the same to within 1 dB (0.2 to 0.9 dB quieter at Density 50 to 56, in a synthetic test); bursts (FIRE, Auto Discharge) keep their loudness (RMS within 0.2 dB) with peaks about 1 dB lower, so they hit the limiter less.
+- **Feedback high-pass** is 20 Hz at no feedback rising to 120 Hz at full (it was a fixed 140 Hz): more low end stays in the repeats. Presets with Feedback above 0 sound a little fuller.
+- **Freeze bloom**: while frozen, Feedback (which cannot feed a frozen buffer) opens the reverb over about 1.5 s, as on Clouds. Frozen presets with Feedback above 0 get more reverb.
+- Tested offline on synthetic sound (`tests/t_nmb3.cpp`, 9 checks; `t_nmb.cpp` still 36 of 36); the window was not compiled or drawn (no JUCE here): the CLOUDS TEXTURE key is at 106, 506 and the Delay Glide dial at 270, 178 on page 2. Not heard.
+
+### Nimbus 1.18.0 (2026-12-12): audit bug fixes
+- Stretch, Voice Harmoniser and the other Stretch presets no longer drop out at 96 and 192 kHz: the join search costs the same at every rate (slowest block at 192 kHz was up to 8 times a block's length, now under two thirds).
+- Feedback fades out in Stretch at every setting (from about 78 % it used to hold for good).
+- Freeze no longer clicks in Granular at low Position, and reversed grains no longer click near Position 100.
+- A Quality change no longer clicks or copies the buffer while playing: the buffer is always 8 s long and the grains play on.
+- Tempo Sync reaches back over all 8 s recorded, whatever the Quality.
+- In Gain, Feedback, Reverb, Room Size, Reverb Width and Reverb Duck glide. Turned to 0, the reverb fades and rings out instead of cutting off and coming back later with an old tail.
+- Automation and Summoner Link no longer speed up the LFOs and the Walk.
+- Stability works in every mode (Stretch, Looping Delay, Spectral), FIRE throws a small burst with Charge Time 0, and FIRE and TRIGGER no longer stay pending in Spectral.
+- Magic Portal's Motion Rate is 30 (it was 0.3). The reported tail is 30 s (was 20 s).
+
+### Vane 1.21.0 (2026-12-12): audit bug fixes
+- A real 5.1 or 7.1 mix is no longer spread: once the centre or a surround has carried sound, the front is never copied into them (it was, in every quiet half second; synthetic dialogue-gap test now -240 dB in the gaps, was -16.5 dB). A stereo source on a surround track still spreads.
+- A fly-by starts with sound: the delay line always listens and holds up to 5.6 s (was 2 s), so far flights are no longer clamped. Closest 60 m now has no drop-out (was 215 ms).
+- The LFE flies too, with the same delay and distance level (it stayed put); the fly-by export's LFE stem follows.
+- Filter and Mode changes crossfade over 10 ms, and Phase glides (steps x1-x1.5 of steady, were x20-x38).
+- Fly Position by hand or from a game glides over 50 ms (a 20 to 80 jump: x3 of steady, was x35); turning Fly-by on with Auto off no longer jumps.
+- Solo and Preview fade over 5 ms.
+- The fly-by export's tail covers the flight's delay (it was a fixed 0.4 s).
+- Telephone Behind and Band-Pass No LFE +10 dB Output, Stereo Envelope Wah +12 dB, so they are not 22-30 dB under the input.
+
+### Chantry 1.24.0 (2026-12-12): audit bug fixes
+- Freeze holds the sound: the loop closes in 2 ms and only the input fades over Freeze In. Frozen level now within 3 dB of the playing sound at every Density and Freeze In (was down to -32 dB, or silence with a 2 s Freeze In; synthetic chord test). Mid Density freezes without loss.
+- Slow Decay falls 60 dB in 30 s at every Density (it was a fixed amount per pass, so fast at low Density and nearly still at 100).
+- 5.1 and 7.1: the centre and surrounds now feed the lines and the crowd (dialogue on the centre gave no effect at all).
+- Duck, the On Play trigger and Follow Pitch hear both sides (they heard the left only).
+- No more clicks from Density and Crowd ramps, High Cut and Low Cut near their ends, Send, Crowd count and type, Menace, Low Cut and Pre-Delay jumps, Tempo Sync, Journey mode, Line Pan, Early and Diffusion (synthetic tone, worst step now x1-x2.8 of the steady sound, was up to x44). A line length that jumps by more than an octave dips the line for 10 ms instead of sweeping.
+- Spread works with Send = Channel on stereo: below 50 it narrows the sides.
+- Line Pan no longer wraps a surround line round to the wrong side.
+- The crowd no longer replays old audio when it comes back on, and each voice keeps its place when the count changes.
+- Presets: Rotated Rings uses Rotate 180 (90 put every line on one side); Fanned Lines is now six lines in level-matched pairs (it leaned 3 dB left); Plucked Strings -6 dB and Odd Harmonics -2 dB Output so the limiter stays out of the sound.
+- Test fix: t_chn2 measures the Loop Low-pass while the loop still rings.
+### Prism 2.25.0 (2026-12-12): the 3D look, a test (off by default)
+- **A 3D look for the MAIN page, off unless you turn it on.** Click the preset name: the menu has "3D look (test, MAIN page)" at its foot. On, the MAIN page sits on plates rendered in Blender (Night bright lighting, both skins): the panels, screws, screen bezels and glass, knob caps and collars, key caps and fader slots are pictures, with real light and shadow. Everything that moves stays drawn in code on top: the knob arcs and pointers (the dark skin's sigil ticks, ember arc and dot), lit keys (a lit render of each cap), labels and values, every screen with its CRT effects, glitches and cracks, the runes at the maximum, the faders and their thumbs (a rendered thumb), the captions and the line lamp. The glass over the screens catches the light (a sheen from the render, drawn over the screens). The dark skin's ember glow still breathes between the panels.
+- Kept for the user on this computer, like the skin (`prism-3d.txt` beside `console-skin.txt`). EXTRAS and GAME stay drawn as before; so does the licence key while it shows. With the look off the window is unchanged (pixel for pixel on Linux).
+- Art: rendered in Blender 5.3 (Cycles) from a model of the window (the scene script is kept outside the repo), turned into `Assets/plate_<skin>_{base,lit}.jpg` and `plate_<skin>_sheen.png` (about 2 MB in all). The screenshot tool takes `SK_3D=1` and, for the dark skin's printed slate, `SK_PLATE=1` (the bare panels).
+- Drawn on Linux in both skins with the look on and off; not built for a DAW.
+
+### Lich 3.3.0 (2026-12-12): audit bug fixes
+- Slam now works on every output in 5.1 and 7.1 (the centre used to pass untouched); the LFE is left out of the detector.
+- Creature amount, the second voice, Polish, echo time and the creature tricks now fade instead of clicking when moved or automated.
+- Pre-Whisper keeps the words in time with the dry track.
+- Renders keep going until the tail has died away (at most 8 s more), so long echoes are no longer cut off.
+- The effect chain shows when a module is on only because of Tier or Size ("TIER 35%", "BOSS VOICE"), and its power button turns off the knob part.
+- The output picture no longer shows "over ceiling" at default settings.
+
+### Distance track link removed: Anvil 1.14.0, Chantry 1.23.0, Nimbus 1.17.0, Prism 2.24.0, Vane 1.20.0, Fray 1.11.0, Temper 2.23.0, Thud 1.9.0 and Vault 1.11.0 (2026-12-12): the Distance track link is removed
+- **The Distance is no longer shared between plugins by track name**: the TRACK LINK key under the Distance dial is gone, with the shared file behind it (kit: `SkTrackLink.h` removed). It could load a Distance from another project, or another plugin's, on a track with the same name. Each plugin now keeps its own Distance in its session and presets; the curve is the same on every console as before. The Distance dial takes the key's place.
+
+### Anvil 1.13.0 (2026-12-12): no comb at the crossovers in a blend, no clicks on switches
+- **Mix and Delta no longer comb at the crossovers.** The dry sound now goes through the same all-pass the four bands add up to. Mix 50 with nothing set: 150 Hz -11.1 / 900 Hz -27.8 / 4.5 kHz -9.9 dB before, 0.0 dB everywhere now; Delta with nothing set is silent (about -94 dB, was up to +6 dB). Parallel Crunch, Room Mic Smash, Lofi Diode Break and Breakbeat Fuzz are 2 to 3.3 dB louder (nothing cancels at the crossovers any more); Transient Delta is 9.2 dB quieter, because it now plays only what the shaping changes.
+- **Linked mode no longer weakens on silent channels.** A channel counts in the linked gain only while it has sound in that band, so the BIN / monitor key and an empty centre no longer change the sound. All Attacks +100 on a stereo hit: +6.4 dB on a stereo track, now also +6.4 dB on 5.1 and as virtual 7.1 (was +1.5 and +1.0 dB).
+- **A saturator type change no longer clicks**: the new curve crossfades in over 10 ms and the anti-aliasing step starts on the new curve. Largest step Tape to Tube 0.81 -> 0.030, Tape to Clip 0.50 -> 0.029, Tape to Fuzz 0.97 -> 0.059 (0.03 to 0.06 with no change).
+- **Drive or Sat Blend going to 0 no longer clicks**: the saturator fades in and out over 3 ms, starts again with fresh anti-aliasing memory, lets its DC blocker ring out, and Sat Blend glides like the other dials. Fuzz Drive 0 <-> 40: 0.275 -> 0.059 (0.059 with no change); Sat Blend 0 <-> 100: 0.187 -> 0.059.
+- **Switching Stereo between Linked / Dual and Mid / Side no longer clicks**: the filters' and delays' memories are carried into the new pair. No shaping: 0.467 -> 0.020 (0.020 normal); with shaping and Drive on every band: 0.391 -> 0.078 (0.046 normal; the followers settle on the new pair).
+- **The saturators sound the same at every sample rate**: the DC blocker after the curve is about 38 Hz at every rate (it was 38 Hz at 48 kHz but 153 Hz at 192 kHz). Low band, Drive 60, 60 Hz at -12 dBFS, Tape fundamental +1.38 dB at 48 kHz and now +1.38 at 192 kHz (was +0.29); Fuzz 2nd harmonic -12.4 dB at both (was -16.1 at 192 kHz). 44.1 and 48 kHz sound as before.
+- The Drive help now says what it does: the make-up is set for a loud sound, so quiet sound comes up a lot as it is driven (+19 dB at -30 dBFS at Drive 100).
+- The Oversample switch reads 4X and its help says four times the sample rate (it has been 4x since 1.11.0). The Mix help says the dry sound is phase-matched.
+
+### Orbit 1.2.0 (2026-12-12): even 5.x and 7.x decode, no rotation zipper, Size keeps the level
+- **The Speakers decode is even on 5.x and 7.x**: a decoder made for each layout (energy-preserving AllRAD, tables optimised offline) replaces the plain sampling decoder with its switched-off speaker weights. A point source going round 5.1: level swing 5.34 -> 0.31 dB, worst direction error 36.7 -> 18.4 degrees; 7.1: 1.66 -> 0.03 dB and 14.9 -> 1.6 degrees; quad unchanged (exact).
+- **Sharpness** has 2D weights for the Speakers decode (0.5 / 0.707 / 1 at 0 / 37 / 100 %), so the default is max-rE there too; binaural unchanged.
+- **Yaw, Pitch and Roll no longer zipper**: the rotation moves on every sample, and its glide is the same at every sample rate (a jump: 7.8x and 15.3x the normal step at 48 and 192 kHz before, 1.0x now; 90 % in 12.3 ms at both).
+- **Size keeps the level**: W comes up as the first-order channels go down (quad and 7.1 speakers, Size 0 -> 100: +0.0 / +0.1 dB, was -2.2 / -3.3 dB).
+- **The limiter acts only in Decode on four or more channels**, as the help says: a stereo track passes untouched (peak 0.891 -> 0.990), and Encode, Object and Rotate are no longer limited at +12 dBFS.
+- The LFE control is "Decode LFE" in the window and the help, and the help says the host's shared "LFE Send" is not used by Orbit.
+- Tests: decode level and direction per layout, stereo passthrough, the yaw zipper at 48 and 192 kHz, Size level (`tests/orbit_test.cpp`).
+
+### SirLongbody 1.12.0 (2026-12-12): noise keeps its level, Link no longer stops playback
+- **Noise, breath and Smear keep their level when stretched**: overlap-adding frames whose phases no longer line up lost 3 to 7 dB (white noise -2.9 dB at 1x, -5.2 dB at 8x, -7.3 dB at 8x with Smear 85). The render's 200 ms power is now brought back up to the source's at the same place (it only ever raises, by up to 9 dB): every band, stretch and Smear within 0.5 dB. Pitched voice is unchanged (-7.7 dB in and out); Ghost Hound, Washed Out and Frozen Cathedral on a voice were 5 to 6 dB quieter and now match it; stretched drums come up about 2 dB.
+- **Summoner Link no longer stops playback**: the engine plays the render the window made for the host values when its modulated setting has no render.
+- **Level and Ceiling no longer re-render the stretch**: they are applied after the render, for playback and for the file.
+- **A host save during ARM INPUT no longer loses the take** (a short hold through a block without the memory lock; the stored sound is always whole).
+- **ARM INPUT works on a noisy track**, as in Goblin Gate 1.11.0 (the floor is the lowest 20 ms power of the last two seconds); over silence a take is as before.
+- Renders an instance is playing are never dropped from the shared cache; the analysis cache keeps 4.
+- Track and Stop After Silence changes no longer rewrite the WAV.
+- New test: `tests/t_noise_level.cpp`.
+
+### GoblinGate 1.11.0 (2026-12-12): ARM INPUT on noisy tracks and through host saves, seamless loop files
+- **ARM INPUT works on a noisy track**: the floor is the lowest 20 ms power of the last two seconds, a take starts above it, stops when the sound is back down to it and is trimmed against it. Synthetic floors of -66 to -40 dBFS with a hit, a slow swell and a breathy word: every take ends on its own and keeps about the sound's length (before: from about -75 dBFS up a take ran on to the 12 s limit or never ended). A take that began on the floor itself starts again at the first sound 20 dB above it; two seconds of floor alone are not kept. Over digital silence and a -120 dBFS floor a take is bit-identical to before.
+- **A host save during ARM INPUT no longer spoils the take**: the input is held through a block without the memory lock and written afterwards, and the length in memory follows the take, so a save at any moment stores a whole sound (never the old length over new audio). A sound dropped or restored mid-take cancels the take.
+- Tape Start with Tape Stop on a sound shorter than the two ramps: the ramps share the sound, so the file is no longer empty; Tape Stop alone starts from full speed.
+- Loop files are one exact turn of the tape (wow and stumbles included), with no Tape Start inside and no end fade, so they loop without a seam (end within 0.5 samples of the loop point on every preset).
+- Loop with Tape Stop: stopping the audition winds the tape down over Ramp Time.
+- PLAY is refused while armed (it read the memory being recorded).
+- Level and Track glide over 5 ms instead of stepping.
+- A sound that renders to under 64 samples gives no file.
+- New test: `tests/t_capture.cpp`.
+
+### Lich 3.2.3 (2026-12-12): back-to-back slot edits both stay
+- A Beast row clear followed at once by a load no longer undoes the clear (kit fix in `SkRender.h`, see Loot 2.7.0).
+
+### Loot 2.7.0 (2026-12-12): your own layers in the dragged render, RESET ALL LAYERS clears all three
+- **Your own Chime, Sparkle and Shine are in the dragged render**: the drag-out render used the built-in layers, because the kit copied only slot 0 into its private engine (kit, `SkRender.h` `renderOneShot`: every slot is copied now; Castbound and Corruption, with one slot, render bit-identical on every preset).
+- **RESET ALL LAYERS clears all three layers**: only Shine was cleared, because three slot edits in a row each started from the memory the audio thread had not taken in yet (kit: `setMemorySlot` / `setMemorySlots` start from `SkProcessor::readLatestMemory`, which counts a staged load; edits a block apart give bit-identical memory).
+- The card and the note row follow Rarity blend, as the sound does (Almost Legendary shows Legendary with 7 notes and the chord).
+- 8-Bit's and Corrupted's hold are counted in time, so they sound the same at 44.1, 96 and 192 kHz (48 kHz is bit-identical).
+- PLAY again (or the next Input Hit) while it rings: the old notes and your own shine fade out over 20 ms and the room rings on under the new play, instead of stopping on the spot.
+- About text: Rarity runs to Mythic; the gear list names Rarity blend, Flavour and Flavour amount.
+
+### Kit capture fix: Masquerade 2.0.2, Revenant 2.0.3, Castbound 1.17.2, Lich 3.2.2, Harbinger 1.21.2, Corruption 1.14.1, Farcall 3.0.2, Grindstone 1.14.2, Ono 1.11.2, Ouroboros 1.15.2, Tongues 1.12.2, Horizon 1.1.3, Reach 1.2.3, Shellshock 2.0.3, Starchaser 1.1.3, Vane 1.19.2 and Temper 2.22.1 (2026-12-12): ARM INPUT keeps recording through a host save
+- **ARM INPUT keeps recording through a host save** (kit, `SkCapture.h`): a take used to stop whenever one audio block ran without the memory lock (a save or autosave reads the memory), after it had already written over the start of the old sound, so the slot kept the old length over new audio. Up to a quarter of a second of input is now held through such blocks and written once the lock is back, so the take ends exactly as it would have without the save. Only a lock missing for longer (Lock Randomness switched on mid-take) still stops the take, as before. Takes without a save are bit-identical (checked offline).
+
+### Beastiary 1.25.0 and Aether 1.14.0 (2026-12-12): two textures and three extras for the card effects (off by default)
+- **In the card-effects settings** (Beastiary: the gear pop-up; Aether: the settings drawer), two rows under FULL / CALM / OFF, dimmed while it is off. **TEXTURE**: STONE (as before), BONE (ossuary bone: ivory with pores, carved ridges and brown cracks) or OBSIDIAN (dark glass with facets and thin ember veins that glow with the input level). **EXTRAS**, each a toggle, all off: EMBERS (embers and ash rise from the bottom, more when the sound is loud), CIRCLE (a chalk circle with runes is drawn round a dial you turn by hand, and round each dial a preset moves; automation draws none), CRACKS (when the output reaches -1 dBFS, Beastiary's ceiling, cracks run in from an edge, glow, and heal over about 8 s; at most three at once). All of it is drawn under the controls. Calm is fainter and has fewer embers. The choices are kept with the switch in `AudioSummoner/card-effects.txt` and shared by both plugins; a texture is built about a second after it is first picked.
+- In the kit (`SkCardFx.h`: `texture()`, `extra()`, `Extras`, three-row switch; `SkUI.h` CardLayer and gear box; `SkRite.h` drawer rows and a layer behind the dials), used only by the two plugins that call `enableCardFx()`. OFF draws the windows exactly as before (Beastiary compared pixel for pixel on Linux). Drawn on Linux with each texture and the extras (`SK_CARD_TEX`, `SK_CARD_EXTRA`, `SK_CARD_DEMO` for screenshots); not built for a DAW.
+
+### Aether 1.13.0 (2026-12-12): card effects, a test (off by default)
+- **A test of Beastiary's card effects on a Rite window, off by default**: the CARD EFFECTS switch (FULL / CALM / OFF) is in the settings drawer (gear), shared with Beastiary. On, the window is stone with a soft glow behind the pitch dial and a low fog in Aether's own blue and violet, and the eight small dials are carved stone caps with a groove for the arc and a finish by what they do (Fine and Formant prism, Tonality spectral, Weight and Punch void, Output and Mix moonsilver, Transients gilt). A dial lights under the pointer and pops when you turn it (once per drag) or a preset loads. Calm is fainter. The big pitch dial and the buttons are unchanged.
+- **To go back to the original**: switch to OFF (the window is drawn exactly as 1.12.1), or delete the one `enableCardFx();` line in `AetherEditor.cpp` (Beastiary's is in `BeastiaryEditor.cpp`); the branch `pre-card-fx` (commit 4689e4c) marks the repo before any of this (Beastiary 1.20.1, Aether 1.12.1).
+- In the kit, opt-in: `Editor::enableCardFx()` in `SkRite.h` (no other Rite changes). Drawn on Linux in Off, Calm and Full (Off matches 1.12.1); the switch in the drawer compiles but was not drawn; not built for a DAW.
+
+### Beastiary 1.24.0 (2026-12-12): carved stone knobs and sliders
+- **While the card effects are on, the knobs and sliders are carved stone** (chosen from four drawn looks; it replaces 1.23.0's bevelled cap and faceted thumb): the knob's cap is a stone disc with grit, pits and a slightly chipped edge that casts a shadow, its pointer is a groove lit green from inside, and its arc runs in a cut groove and glows; a slider's track is a cut groove with a glowing fill and its diamond thumb is stone with a lit centre. The shapes and colours stay; Off draws them exactly as before.
+- The stone is made once per size (`sk::fx::stoneDisc` in `SkCardFx.h`). Drawn on Linux in Off and Full (Off matches 1.22.0; same 5 layout notes); not built for a DAW.
+
+### Beastiary 1.23.0 (2026-12-12): knobs and sliders with depth
+- **While the card effects are on (Full or Calm), the knobs and sliders have depth**, with the same shapes and colours: the knob's cap is bevelled and lit from the top left and casts a shadow, its arc runs in a cut groove with a rounded fill, the pointer is engraved and the value dot is a small sphere; a slider's track is a groove, its fill is rounded and its diamond thumb is faceted and casts a shadow that stays on the track when the thumb bumps at a detent. Off, they are drawn exactly as before.
+- In the kit (`ringKnob3d`, `slider3d` in `SkUI.h`, `sk::fx::controls3d()` in `SkCardFx.h`), used only by a plugin that calls `enableCardFx()` (Beastiary). Drawn on Linux in Off and Full (same 5 layout notes); not built for a DAW.
+
+### Beastiary 1.22.0 (2026-12-11): card effects moved into the kit, off by default
+- **Off by default: the window looks as it did in 1.20.1 until you turn them on.** A CARD EFFECTS switch (FULL / CALM / OFF) sits at the foot of the gear pop-up; the choice is kept in `AudioSummoner/card-effects.txt` and shared by every plugin that opts in (only Beastiary does for now).
+- **Finishes with a meaning**: gilt for the main card, prism for pitch and harmony, spectral for space and distance, void for dark, low or destructive, moonsilver for output and level. Beastiary keeps I gilt, II prism, III spectral, IV void, V moonsilver and its colours.
+- **Motion only when it tells you something**: a card pops when one of its controls changes, every card pops in turn on a preset load, the plate's glow and the rims follow the input level, and a rare slow shine crosses a card (Full only). No deal-in on opening and no idle breathing.
+- **Calm** is the softer mode: weaker finishes, smaller pops and wobble, a still fog that moves only with the level.
+- The drawing is in the kit now (`SkCardFx.h`, opt-in with `enableCardFx()` in a wide-Hand editor; `Source/BeastiaryFx.h` is gone). Drawn on Linux in Off, Calm and Full (same 5 layout notes as 1.20.1; Off matches 1.20.1 apart from the version text); the switch in the gear pop-up compiles but was not drawn; not built for a DAW.
+
+### Sanctum 0.4.0 (2026-12-12): 22 cards, any card in any bay, rendered faceplates
+- **The rack:** eight bays, and any of the 22 cards in any bay (new saved parameters `slot1`..`slot8`, not automated; a card sits in one bay at a time). Click a card's name for a menu (any card, Empty, Move left or right, In); choosing a card that sits in another bay makes the two trade places; drag a card onto another bay to swap them. Swaps and reorders fade over 10 ms with no click; latency follows the new order; bay VII is the Side Chapel whatever it holds (the LFE stays out of it). Defaults are the 0.3 chain, so 0.3 sessions open as they were.
+- **14 new cards** (`Source/SanctumModules2.h`): Vigil (gate), Seal (limiter), Strike (transients), Choir (chorus), Echoes (tape delay), Gilding (passive colour EQ), Shackle (vari-mu), Covenant (bus glue), Scroll (tape), Shear (clipper), Wings (width), Absolve (resonance tamer), Pilgrim (distance) and Flagellant (Kristoff's design: Vow, Penance, Omen, Absolution, Tithe, Communion, Veil; Monk / Zealot / Heretic voices; Heresy; Sacrifice; Confession; Guilt kept subtle, Monk by default).
+- **Every card is a little analog and a little strange** (Kristoff's philosophy): saturation inside feedback loops, each rack born with its own part tolerances (a Moon seed and an Age), slow 1/f drift that differs left to right, transformer hysteresis, a supply rail that sags under load and leans on its neighbours, parts that wear through a session, a twist control on each of the first eight (Haunt, Swing, Mercy, Tremble, Hunger, Pull, Seance, Iron). The distortion budget holds: the default chain's harmonics at 1 kHz are -57.6 dB at -18 dBFS and -46.3 dB at -6 dBFS.
+- **The window is rendered, not drawn:** each card is a layered, photoreal faceplate made offline (`art/`: numpy and Pillow, one warm light from the top-left, base gradients, inner highlights, cast contact shadows, ambient occlusion and grain on every surface, soot in the corners), from 21 made-up makers, each its own material, knobs, type and meters, plus a blanking plate for Empty. Flagellant follows Kristoff's reference render (dark and candlelit, bone knobs with carved runes, the eye-in-triangle sigil). New sigils: open hand on Litany, candle on Apse, cracked skull on Scroll, horned crown on Brand. Code only picks knob frames, turns needles and lights lamps (`Source/SanctumArt.h`, generated): needles with their own weight, lamps and ladders from each card's readings, Flagellant's candle flickers, its needle trembles, its soot follows Guilt and the eye wakes with Heresy. 99 images, 11 MB.
+- 173 parameters. Tested offline with g++ on synthetic signals (317 checks, adding every new card, swaps and reorders while running, latency after a move, the Side Chapel's alignment); about 9 % of one core for the default chain in stereo. Drawn on Linux with three sets of cards in the bays (the screenshot harness now links a plugin's `<Plugin>Assets` images); not heard in a host.
+
+### Sanctum 0.3.0 (2026-12-12): all eight bays make sound; less distortion; modular faceplates
+- **Hush, Brand, Apse and Measure are built** (`Source/SanctumModules.h`). Hush: a split-band de-esser (a band-pass detector, a dynamic high shelf that is flat at rest), Auto threshold that follows the voice, Listen. Brand: six saturation types (Tape, Tube, Iron, Diode, Fold, Rust), each unity for small signals and silent in silence, Drive 0..10 dB, Tone tilt, parallel Mix, Auto Gain, 30 ms crossfade between types. Apse: an eight-line feedback delay network with diffusion, six rooms, Size, Decay, Pre-delay up to 210 ms, Mix, Duck and Freeze, lows under 90 Hz kept out; in the Side Chapel (tapped after Hush, back in before Measure through Blend). Measure: a look-ahead limiter (up to 5.1 ms, a windowed minimum, optional true peak) with Gain and Ceiling, and a short-term LUFS reading against the Target; Low Latency drops its look-ahead. The chain reports Measure's latency; MATCH and DELTA line up the dry sound with it.
+- **Less distortion, so it does not stack up:** Veil's Drive now runs 0..12 dB and fades its colour in, Litany's iron and Binding's colours are about a quarter of what they were. Harmonics of the default chain (room out, 1 kHz): -58 dB at -18 dBFS and -46 dB at -6 dBFS; Veil, Litany, Binding and Undertow together -65 dB and -52 dB (0.2.0: -50 dB and -38 dB). Radio Far and Creature Roar keep their deliberate grit.
+- **Every bay looks like a different maker's module** (Kristoff: "as a rack has many modules from many manufacturers"), each with corner screws and its own made-up maker's wordmark: Veil (Ferro & Sons: brushed silver, a black panel, black knobs with a white line), Litany (Halvorsen Broadcast: grey-green hammertone, pointer knobs, framed bands), Hush (Signal Works: black anodised, LED-ring knobs, a green pixel screen), Binding (Marlowe Electronics: warm ivory, steel-blue caps and stripe, the VU), Brand (Atelier Noir: mustard paint with printed rings and stripes, teal caps), Undertow (Bramble & Co.: walnut with a brass plate, copper knobs), Apse (Lumen Hall: teal lacquer, gold deco lines and sunburst, ivory knobs), Measure (Kessler Instruments: instrument-grey crinkle, machined knobs, an amber screen). Controls stay where they were. New meters: Hush's cut, Brand's heat, Apse's window follows the room, Measure's LUFS history, target and limiter ladder, the footer's latency.
+- Tail 10 s (Apse's longest Decay). Tested offline with g++ on synthetic signals (217 checks, adding clicks on every new switch and move, Hush on hiss bursts, Brand per type, Apse's RT60, Freeze and Duck, Measure's ceiling, latency and LUFS, and a distortion budget); about 7 % of one core for the default chain in stereo. Drawn on Linux; not heard in a host.
+
+### Sanctum 0.2.0 (2026-12-11): a physical console; Veil, Litany, Binding and Undertow make sound
+- **The window is drawn as a real console:** each bay a faceplate with its own material (brushed, hammered, painted, lacquered, crinkle) and grain, bevels, screws, a lamp, engraved labels and a shadow on the well; walnut cheeks, brushed rails; knobs with a body in five styles; lit push keys; displays behind glass. Veil shows its filter curve and a drive lamp, Binding's needle shows its real gain reduction, Undertow shows its low-end curve and a held / added ladder. Textures are made once per scale.
+- **Four modules make sound, each a little analog** (`Source/SanctumModules.h`): a slow per-channel drift and anti-aliased saturation of their own. Veil (high and low pass, 12/24/48 dB, new Drive 0..18 dB), Litany (four bands, Shelf or Bell, passive shelf interaction, iron on the lows), Binding (Opto, VCA, FET, Glue, each its own knee, detector and release; colour rises with gain reduction; auto makeup; SC HP), and **Undertow** (new, bay VI in place of the empty bay: Weight -100..100 % tightens or adds weight, Tune 30..160 Hz, Make Room). MATCH and DELTA work. Hush, Brand, Apse and Measure still pass through.
+- New parameters `un_in`, `un_weight`, `un_tune`, `un_room` (61 in all). Defaults: Litany Shelf, Binding Makeup 0 dB. A tenth chain preset, Too Much Low End; the other nine set Undertow and Veil Drive.
+- Tested offline with g++ on synthetic signals (`plugins/rack/Sanctum/tests/t_sanctum.cpp`, 171 checks: clicks on every move and switch, levels, silence, drift, filter and EQ response, gain reduction per character, harmonics). Not heard in a host; sessions saved with 0.1.0 open with Undertow at its default.
+
+### Beastiary 1.21.0 (2026-12-11): card finishes, stone and an ominous glow
+- **Look only, the sound is the same.** Every card face is weathered stone (fine grit, pits, thin broken cracks, a few mica glints) with its own finish: I gilt, II prism (a rainbow sheen), III spectral, IV void (dark with faint stars), V moonsilver. At rest they are faint; a slow shine crosses one card every few seconds.
+- **Moving the pointer over a card** lights it from where the pointer is and turns the finish; the rim glows. **Clicking a card or turning one of its controls** makes it pop: its picture jumps and wobbles on a spring, sparks burst from it and the rim flashes. A preset change pops every card in turn, and the cards are dealt in when the window opens.
+- **The plate** is stone too, with a wine and bile fog rolling along its foot, a rim that breathes, and a slow ring of runes round the listener; all three swell with the input level.
+- The effects sit under every control (a darker veil behind the sliders keeps the tracks readable). Original procedural drawing in `Source/BeastiaryFx.h`, no outside art. The stone is made once on a background thread; the plate is kept as one picture at screen resolution and its fog redrawn ten times a second.
+- Drawn on Linux (same 5 layout notes as 1.20.1); not built for a DAW. Paint cost on the software renderer: the plate 17 ms (was 15) at 1x, 55 ms (was 50) at 2x; a card below its picture 6 ms (was 4) at 1x, 13 (was 12) at 2x; the whole window once on opening 143 ms (was 120) at 1x.
+
+### Siegecraft 2.9.0 (2026-12-11): audit improvements
+From the 2026-12-11 audit (improvements 2, 3, 4, 5 and 7). The numbers come from offline tests on synthetic stand-in sounds, not from real recordings or a DAW.
+- Distance Haze gives back 60 % of the level it takes from each sound (12 dB at most), measured against the same sound through the air with Haze at 0, so it darkens more than it quietens. Default scene at Haze 80: -2.0 dB against Haze 0 (was -3.1); a wall at 25 m at Haze 100: -11.3 dB (was -22.5).
+- Map: the rings go to 300 m (were 480), so the default regiments sit in the middle of the map, not near YOU; regiment names have a dark backing and draw over the events; the DRUMS, HORNS and ROAR bars keep their names in the small map.
+- Army Roar and Murmur: your sounds can be 8 s long (were cut at 3 s; a saved session keeps the sounds it has). Pieces play 2 to 5 s (were 1 to 2.6 s), up to four overlap with at least 0.15 s between starts, and each crossfades in and out over up to 0.25 and 0.4 s. Murmur alone stays at a steadier distance.
+- YOUR SOUNDS: each bank says which regiments play it (Steel: Shield Wall and Cavalry, Flight: Archers and Siege shells, Impacts: Archers and Siege landings, Ambience: Army Roar and Murmur ...), and a play mark on each full tile plays that sound once, straight ahead, dry and without Haze, at about a default battle's level. Kit (`SkBank.h`): `BankDef::uses`, `setLabelWidth` and `onAudition`, all opt-in (Biome looks and works as before).
+- Presets: Distant Echo lowered where the fight is close (Duel 10, Arena Gladiators 15, Tournament Melee 20, Boarding the Ship 20, Ambush in the Forest 25, Last Stand 30; it was 50), and Battle Level lowered where the limiter worked hardest (Besieged 0, Last Stand 1, Endless War 1, Arena Gladiators 2, Boarding the Ship 3, Castle Breach 3, Trebuchet Barrage 4, War in the Far Hills 6). The limiter now takes more than 3 dB at most 1.0 % of the time in any preset (was up to 13 %, Besieged).
+
+### Siegecraft 2.8.2, Biome 1.0.3 (2026-12-11): audit bug fixes
+From the 2026-12-11 audit. The numbers come from offline tests on synthetic stand-in sounds, not from real recordings or a DAW.
+- Kit (`SkBank.h`, Siegecraft and Biome): a drop or a multi-select of several files on a YOUR SOUNDS row read every file first and changes the memory once (`sk::render::setMemorySlots`). Each file was its own load, read from the engine's memory before the audio thread had taken the last one, so most of the files were lost. Two files in one batch no longer land on the same tile built from your input.
+- Siegecraft: Army Roar and Murmur pieces fade in from where they start inside the sound. 253 of 266 started at full level; now none does, and the biggest sample step on a steady tone halves (15.2 to 7.4 times the mean step).
+- Siegecraft: Battle Level glides over about 10 ms. A jump from -12 to +12 dB inside one block made a step 20 times the largest normal one; now it is under the normal steps.
+- Siegecraft: Murmur keeps its 1400 Hz low-pass when you move (Walk Time, Journey, Flank). Every move used to put the distance filter back over it: with Walk Time 30 s it opened as high as 17 kHz.
+- Siegecraft: Build From Input waits while the session is saved or a sound is loaded, and while Lock Randomness holds the take (`setCaptureAllowed` did nothing). With capture held for 30 s it builds no slots; before it built 15.
+- Siegecraft: Drums on Tempo plays on the host's 8th notes, lined up with the bar, and is heard on the beat. It used the tempo only, so its hits fell anywhere in the beat, each its time of flight late. Now the first drummer lands within 1 ms of the 8th note, and the others 4 to 18 ms after, as before.
+- Siegecraft: a click on empty ground no longer moves the nearest regiment there, and a double-click there no longer resets one: a regiment moves only from within 22 px of it. The pointer shows the move cursor only over a regiment or YOU.
+- Siegecraft: the Journey dial is dimmed and does not move while Walk Time walks you.
+- Siegecraft: blown up, the map's captions say the choice ("BATTLE FLOW: WAVES", "ROUTE: ADVANCE"), as the lists are hidden; the gear panel's PLACES heading is no longer cut off.
+
+### Carrion 0.1.0 (2026-12-12): creature bodies in motion from physical models
+- New plugin, group `instruments` (workflow `Build Instruments`, and Build Set 5 (88)); `docs/CARRION.md`. A kit instrument, code `Crrn`:
+  sixteen pads of up to four layers, played by MIDI notes 36 to 51, out in stereo, 5.1 or 7.1. 8 parameters, 8 master presets, the pads
+  saved with the session (`carrion1;`) and in bank files (`.carrion`). Free, no licence key.
+- The movement, not the voice (it pairs with Beastiary, Lich and Ono), every body a model solved per sample: Wings (dragon membrane, bat
+  leather, great and crow feathers, moth; the stroke rate follows the size), Claws (an implicit Hertz contact on stone, wood, bone, metal or
+  earth, scrapes by stick and slip), Scales, Chitin, Bone (fracture, snap, joint creak, rattle) and Flesh.
+- Loops sound while their note is held; fly-bys and orbits move round the listener; a short Hall and a true-peak limiter (latency 144
+  samples at 48 kHz). An export card renders the chosen pad as variations, seamless loops or a Size or Effort ladder, dragged out as WAV.
+- `tests/carrion_test.cpp`: 7907 checks pass on synthetic renders at 44.1, 48 and 96 kHz (no NaN, worst true peak -1.10 dBTP on the factory
+  pads, seeds repeat, block size changes nothing, no allocation in process, loop seams clean). Worst case 32 moving loops: 29 % of a core at
+  48 kHz in stereo.
+- The window (1280 x 840, Grimoire look) is drawn on Linux with the screenshot harness: no layout faults. Not built for Windows or macOS.
+
+### Pestilence 0.1.0 (2026-12-12): swarms round the listener, every creature synthesized
+- New plugin, group `instruments` (workflow `Build Instruments`, and Build Set 5 (87)); `docs/PESTILENCE.md`. A kit instrument, code `Pstl`:
+  up to four hundred rats, flies, locusts, beetles, spiders, bats, maggots or moths moving round the listener in 3D, out in stereo, binaural,
+  5.1 or 7.1. 18 parameters, 18 presets. Free, no licence key.
+- Each creature is synthesized from how it makes its sound (claws and squeaks, wingbeats through body resonances, stridulation,
+  echolocation brought into hearing); the nearest are full voices with their own Doppler, the rest a mass stream. Two kinds mixed by Blend,
+  six behaviours, a small room.
+- MIDI notes 36 to 39 fire the actions (also on buttons); a note from 40 up holds the swarm. The export renders a seamless loop, an
+  Agitation ladder and variations of every action in the background, dragged out as WAV files.
+- `tests/pestilence_test.cpp`: 1102 checks pass at 44.1, 48 and 96 kHz (no NaN, peaks at most 0.70, seeds repeat, block size changes
+  nothing, no allocation in process, loop seams clean, the ladder rises). CPU up to 20 % of a core at Count 400 binaural. The limiter has no
+  look-ahead, so the loudest presets reach its 0.7 ceiling on single clicks.
+- The window (1280 x 840, Grimoire look) is drawn on Linux with the screenshot harness: no layout faults. The parameter defaults are the first preset, Plague cellar, so a new instance opens on it unedited (it showed the name with an edited mark over other settings). Not built for Windows or macOS.
+
+### Forged 0.2.0 (2026-12-12): the audit fixed, render, takes and undo
+- All 13 faults from the 2026-12-12 audit fixed. The limiter holds true peaks at -1 dBTP (look-ahead plus a true-peak window; latency 136
+  samples at 48 kHz, reported to the host). Every model runs at 44.1 or 48 kHz and is interpolated up, so pads sound the same from 44.1 to
+  192 kHz; noise keeps its level per hertz at every rate; gains, mixes, Texture Time, Hall Size and Pre-delay glide per sample; a hit never
+  steals a voice younger than 50 ms; a voice that goes non-finite is dropped; the window edits a copy that reaches the audio thread whole
+  and is what the session saves; the pads text ignores the locale and clamps bad numbers.
+- New: Pad Level 1 to 16 as host parameters, pad rename, undo and redo, takes and round robin, choke groups, solo and mute, Delay in beats,
+  Land on end, bank files (`.forged`), "Notes 36 to 51 only", Fold to stereo, a Punch knob, render of takes and stems dragged out as WAV
+  (`ForgedRender.h`), and the prototype's layers restored. Window 1280 x 900. The pads save as `forged2;`; `forged1;` still loads.
+- `forged_test` and `dsp_test` (30 checks) pass on synthetic renders: every pad at -0.99 dBTP or under at Volume 150, four modes within
+  0.25 dB from 44.1 to 192 kHz, notes land 137 samples after they are played at every block size, worst pad 9 % of a core at 48 kHz.
+- The window is drawn on Linux with the screenshot harness: no layout faults; two notes in the master column (the limiter and the render folder) were drawn in the heading colour and almost unreadable, now in the notes colour. Not built for Windows or macOS.
+
+### Gurdy 0.2.0 (2026-12-12): the audit's fixes, four patterns with a chain, MIDI and stems out
+- All 11 faults from the 2026-12-12 audit fixed (B1 to B11; `docs/GURDY.md` "Changes from the prototype"): a host re-prepare no longer
+  resets the pattern; Tape stop starts from the newest sample; punch-ins, Cathedral, Sink and Rise crossfade and ramp; Shawm and Bagpipe
+  carry no DC; gains glide per sample; Drive is level matched; the lute decays at its design time at every rate; the drone tunes to 48 +
+  root; stolen voices fade over 3 ms; the host clock is counted per sample, so output does not depend on the block size. The prototype's
+  behaviour stays under `Engine::proto` for `tests/reference.sh`.
+- New: four patterns A to D with a 16-slot chain (channel 10 notes 12 to 15 pick a pattern), accents, record from MIDI, undo and redo (100
+  steps), a MIDI file and offline stems dragged out (`GurdyExport.h`), pitch bend, mod wheel, sustain, Bells damping, and a question before a
+  factory preset replaces an edited pattern. User presets keep the patterns. 55 parameters; window 1280 x 960. Saves as `gurdy2;`;
+  `gurdy1;` still loads.
+- `tests/gurdy_test.cpp` passes with one check per fault and per feature; `tests/reference.sh` still matches `dsp.js` (-121.6 dBFS at 44.1
+  kHz, -139.6 at 48, exact at 96). CPU 4.5 % of a core at 44.1 kHz. Known: lute notes above about 90 run up to 6 cents sharp; with 1-sample
+  host blocks the first step at transport start can be up to 19 samples late.
+- The window is drawn on Linux with the screenshot harness: no layout faults. Not built for Windows or macOS.
+
+### Forged 0.1.0 (2026-12-11): cinematic hits from physical models
+- New plugin, group `instruments` (workflow `Build Instruments`, and Build Set 4 by hand (86)); `docs/FORGED.md`. A kit instrument: sixteen
+  pads of up to four layers, played by MIDI notes 36 to 51, out in stereo, 5.1 or 7.1. 17 parameters, 8 master presets, the pads saved with
+  the session (`forged1;`).
+- Every generator is a physical model, rebuilt from the browser prototype `forge` (which layered filtered noise): Strike (a striker and a
+  modal body with an implicit Hertz contact solve, bounce, rattle, cracking and debris), Swing (vortex shedding with a Doppler pass), Brass
+  (Bernoulli lip valves into lossy bores, steepened to a blare), Rise (bowed plate, rotor, pipe).
+- On top: a drive into a short Texture delay pair with one shared feedback loop, after the SOMA Lyra-8 FX, so the hit stays clean; a Hall,
+  Smash, Punch, Drive, Width, Low Cut and a look-ahead limiter at -0.5 dBFS.
+- `tests/forged_test.cpp` and `tests/dsp_test.cpp` pass on synthetic renders (no NaN, peaks under 1, seeds repeat, worst pad 6 % of a core at
+  48 kHz). The window (Grimoire look) is drawn on Linux; not built for Windows or macOS.
+
+### Gurdy 0.1.0 (2026-12-11): the medieval groovebox, ported from its browser prototype
+- New plugin, group `instruments` (workflow `Build Instruments`, and Build Set 4 by hand (85)); `docs/GURDY.md`. A kit instrument: eight
+  synthesized instruments with four shape controls each, key, mode and octave, a drone, twelve drums and foley sounds, eight held punch-ins,
+  a crypt reverb, well echo, consort and drive, and a 16-step pattern that follows the host's tempo and bar (or runs free). 52 parameters,
+  5 presets, the pattern saved with the session. MIDI: channel 10 plays the kit and holds the punch-ins, the rest play the instrument.
+- The engine is a line-for-line port of the prototype's `dsp.js` (kept in `reference/`): `tests/reference.sh` renders the same 46 s script
+  in both and finds at most -121.6 dBFS of difference at 44.1 kHz, -139.6 at 48 kHz, none at 96 kHz. `tests/gurdy_test.cpp` checks MIDI,
+  the host clock, presets, the saved pattern and the voice cap; CPU 4.4 % of a core at 44.1 kHz, 9.9 % at 96 (synthetic input).
+- The window is in the house's Grimoire look (ember, old gold and blood accents on soot); drawn on Linux, not yet built for Windows or macOS.
+  The prototype was called Vellum; the plugin is Gurdy (its hurdy-gurdy voice is `tHurdy` in the engine).
+
+### Prism 2.23.2 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a foot fader (Mix, Output) at its maximum, as they do off a dial. The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Temper 2.22.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's look in Temper's own shape (900 x 624, nothing runs under the credit line now): MAIN has the glass with the streams graph in the middle, Mode, Quality and Export down the left and Input (click to arm), the kept sound and the streams and their delay down the right. Under it the status screen and the mode hexagon, THE SPLIT (the chosen mode's dials and its note) and THE STREAMS (meter, Gain, Pan, Mute and Solo for each). Mix, the drag chip and Output sit on a strip at the foot of every page.
+- **EXTRAS:** the room (drag a stream's dot; the wheel is its level) and the streams graph on the glass, with Motion, Rate, Rear | Overlap, Edge, Bleed as cells; ANALYSIS (Share ms, Freq smooth) and STREAM OUTPUTS (where each stream goes).
+- **GAME:** the game band, then Material and the Intensity layers on the glass with Material, Amount, Size | Damping, Follow, Fade Width as cells; THE STREAMS (Material and Comes in for each) and EVERY SPEAKER.
+- RND now shows on every page (it was only on MAIN).
+- The dark skin keeps the CRT and its glitches, the prompt line, the eye, the cracks and runes off dials, cells and the foot faders at their maximum.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Warden 1.6.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's look in Warden's own shape (900 x 624, was 672 high): MAIN has the glass with what the gate, the de-esser and the limiter take off over time and now, the three switches (Gate, De-esser, Limiter) down the left and the report (Peak, click it to reset; Most Off; Loudness) down the right. Under it a card each for the gate / expander, the de-esser and the limiter (with the latency). Input and Ceiling are long faders at the foot of both pages.
+- **EXTRAS:** the loudness in and out on the glass, with what the gate hears (high-pass, low-pass), Hysteresis | the de-esser's Attack, Click Sens. and Gate the LFE as cells; how the gate answers, how the de-esser answers, and what each channel gives up.
+- The dark skin keeps the CRT and its glitches, the prompt line, cracks, runes off dials, cells and faders at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Vault 1.10.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Vault 1.10.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's look in Vault's own shape (900 x 624, was 672 high): MAIN has the glass with the decay map and the sixteen lines in the middle, Algorithm, Size, Decay down the left and Pre-delay, Damping, Bass Decay down the right. Under it THE ROOM (Diffusion, Modulation, Early, Place, Width, Room Seed), THE TAIL (Shimmer and its four voices, Bloom, Duck, Freeze) and what the tail is doing. Mix and Output are long faders at the foot of every page.
+- **EXTRAS:** the decay map on the glass with Mod Rate, Low Cut, High Cut | the ducker's Attack and Release, Room Seed as cells; THE ALGORITHM (its keys and what each does), THE DUCKER (how far it ducks now) and ROOM AND SURROUND (Wet Only, the LFE).
+- **GAME:** the band on top; rooms A and B (drag the dot), the tail falling away and the wall on the glass, with Morph, Door Muffle, Occlusion | the wall's Side, Width and Leak as cells; ROOM B's eight dials, THE WALK (Travel, To A, To B, A > B) and the meters below.
+- The dark skin keeps the CRT and its glitches, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Fray 1.10.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Fray 1.10.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's look in Fray's own shape (900 x 624, was 672 high): MAIN has the glass with the curve and the tremolo over time in the middle, Bands, Tone, Damage down the left and the tremolo's mode, Depth and Rate down the right. Under it THE DRIVE (a mode key and a drive for each band, Oversample, Delta, Drive LFE, the two splits, Bias, Follow), THE TREMOLO (Shape, Spread, To Drive, Sync, the note, the order) and how hard each band plays with the tremolo at each speaker. Mix and Output are long faders at the foot of both pages. The mode keys still open the picker of curve pictures.
+- **GAME:** the band on top; Health (drag its bar) and the hit's shape on the glass with Drive, Tremolo, Speed | Level, Glide, Hurt Tremolo as cells; the hit's shape key, Fire, Louder Hit Harder and its four dials, what it is doing and the meters below.
+- The dark skin keeps the CRT and its glitches, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Vane 1.19.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Vane 1.19.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's look in Vane's own shape (900 x 624, was 716 high): MAIN has a tall glass with the room in the middle (drag a dot for its cutoff, drag the room for the Orbit, as before), Kind, Mode, Cutoff, Reso down the left and Drive, Orbit, Orbit Rate, Orbit Angle down the right. Under it THE ROOM (Front/Back, Left/Right, Phase, Orbit Sync, Hold Orbit, LFE too, Headphones), VANE (the status and the filter's hex) and THE SPEAKERS (each speaker's own cutoff). Mix and Output are long faders at the foot of every page.
+- **EXTRAS:** the room (it works here too) and every speaker's cutoff on the glass, with Reso F/B, Smooth, Phase Spread | the follower's Amount, Attack, Release as cells; THE SPEAKERS (links, the LFE, solos, Export), THE ORBIT'S PATH and MOVEMENT FROM THE SOUND.
+- **EXPORT:** your sound and the files on the glass, with Pass, Layout, Turns | Headphones File, Input (arm), Forget as cells; what the pass does and the files to drag below.
+- **GAME:** the band on top; the room with the wall and the flight (drag round it for the wall's side), behind the wall and the level and pitch along the pass on the glass, with Occlusion, Wall Width, Leak | Time, Closest, Reach as cells; the fly-by (Doppler, Pass side, Position, Fire, Loop, Auto), each speaker and the meters below.
+- The dark skin keeps the CRT and its glitches, the eye in the hex, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Reckoner 1.21.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Reckoner 1.21.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's look in Reckoner's own shape (900 x 624, was 720 high): MAIN has the spectrum on the glass with the chosen node round it (what it is: click to choose, Freq, Gain | Q, Loudness, Loud Above; with ALL chosen the cells move every node, and the node cell switches Add and Absolute). The node keys, ALL and Static/Dynamic sit under the glass. Under them three cards: THE COMPRESSOR (its curve, Auto, Comp On, the order and its eight dials), LEARN (the modes, what to do, Listen and Match, Amount, Undo, Fix Layer, Nodes Follow) and FILTERS AND CARVE (HP, LP, what the EQ works on, Fix Dynamic, Carve and its channel and depth). Makeup and Output are long faders at the foot of every page. EXPAND still fills the window with the EQ.
+- **EXTRAS:** the dynamic-node or Gale graph and the node list on the glass with Gale, Calm Level, Gale Level | Gust, HP Res, LP Res as cells; THE DYNAMIC NODES card (static or dynamic, each node's Gale gain, Range, Speed, Loud attack and release), THE CHANNELS and THE ANALYZER.
+- **COMP:** the bands on the glass with Bands (click: the next), Cross 1 | Cross 2, Cross 3 as cells; a card for each band.
+- The dark skin keeps the CRT and its glitches, the eye, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Nimbus 1.16.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Nimbus 1.16.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's look in Nimbus's own shape (900 x 624, was 720 high): MAIN has a low glass with Mode, Position and Size down the left and Pitch, Density and Quality down the right, the buffer and its grains in the middle (drag across it as before). Under it tall cards: THE CLOUD (Texture, Scatter, Spread, Reverse, Jitter, Trigger, Freeze and its settings), MODE (the hex and a small status), THE BUFFER (Quantize, In Gain, Feedback, Ceiling) and THE REVERB (its decay picture and six dials). Mix and Output are long faders at the foot of every page.
+- **EXTRAS:** the same six cards as before (the cloud in the room, modulation, rhythm, follow, pitch from a chord, the reverb in the room); the small copy of the buffer on top is gone (the main page has it).
+- **GAME:** the band on top as before; the charge and the grains on the glass with Charge Time, Discharge, Auto Discharge | Fire, Stability as cells; THE LAST 8 SECONDS and EVERY SPEAKER cards.
+- The dark skin keeps the CRT and its glitches, the eye in the hex, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Chantry 1.22.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Chantry 1.22.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's layout (900 x 624, was 720 high): MAIN has the glass with Region (click: the next region), Feedback and Decay down the left and Root, Scale and Tune down the right, the Density axis and the lines in the middle (drag the bead, drag a bar as before). Under it THE LINES (Size, Damping, Mod Rate, Mod Depth, Spread as a long fader, Freeze and its settings), REGION (the hex and a small status), THE NOTES (the twelve note keys when Scale is Custom) and THE WET SOUND (Tempo Sync, Pre-delay, Low Cut, High Cut and Duck as long faders, the Duck settings). Mix and Output are long faders at the foot of every page.
+- **EXTRAS:** cells Place, Send, Rotate | Rear, Loop HP, Loop LP; where the lines sit and the loop on the glass; FREEZE, DUCK, CEILING, JOURNEY and THE ROOM'S TONE cards. The small copy of the main screen on top of EXTRAS is gone (the main page has it).
+- **GAME:** the band on top as before; the crowd and the last 8 seconds on the glass with Crowd, Level, Voices | Scatter, Detune, Menace as cells; WHAT ONE VOICE SOUNDS LIKE and EVERY SPEAKER cards.
+- The dark skin keeps the CRT and its glitches, the eye in the hex, the prompt line, cracks, runes off dials at their maximum and the rot in the labels.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Anvil 1.12.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Anvil 1.12.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Prism's layout (900 x 624, was 672 high): MAIN has the glass with the three crossovers down the left and AUTO PLACE, Speed and Ceiling down the right, every band's gain over time and the band meters in the middle; under it the four bands as cards (Solo, Mute, the saturator key, Attack, Sustain, Level, Depth, Drive as a long fader, the band's meter). Mix and Output are long faders at the foot of every page.
+- **EXTRAS:** cells Sat Sits, Hit Sat, Sat Blend | Stereo, Oversample, Delta Listen; the four saturator curves and the bands on the glass; THE FOLLOWERS (Range, Floor, Fast, Slow) and SURROUND (Centre, Rear, Shape the LFE) cards.
+- **GAME:** the band on top as before; the Intensity map on the glass with Weapon and Busy Mix as cells (drag a cell of the map as before); THE HITS and EVERY SPEAKER cards.
+- The dark skin keeps the CRT and its glitches, cracks, runes off dials at their maximum and the rot in the labels. The saturator picker is unchanged.
+- Kit: the path pad gains `fader()` (a long fader inside a card); opt-in, no other plugin changes.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Thud 1.8.1 (2026-12-12): runes off the glass
+- In the dark skin, runes now rise off a glass cell or a long fader at its maximum, as they do off a dial (kit). The sound is the same.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Thud 1.8.0 (2026-12-12): the path pad
+- **A new window, the same sound.** Thud takes Prism's layout (900 x 624, was 672 high): a glass screen with three cells down each side and the graphs in the middle, a row of cards under it, Mix and Output as long faders at the foot of every page with WET ONLY between them.
+- **MAIN:** cells Listen, Auto Sens (shows Sensitivity, the countdown while it listens and the answer), Velocity | Shape, Key (root and scale in one menu), Note (the thump's note and Hz; drag it for Pitch). On the glass: IMPACT / WHOOSH / WHOOSH + IMPACT and FIRE / FIRE HARD / WHOOSH TEST over the detector (drag its lines) and the next thump (drag its dots). Cards TRIGGER (Sens, Gate, Retrigger, Look-ahead, Det HP, Det LP, Floor, Top, Pre-roll), TONE AND MOVEMENT (Pitch, Fine, Snap, Weight, Hard Hits, Punch, Drop, Attack, Length) and BLEND (the levels, Level, Make Room, Ceiling). The status line along the bottom is gone (hits and pitch show on the graphs).
+- **SOUND:** cells Route, Phase Align, LFE Send | Shape, Humanize, Seed; the Weight graphs and the next thump on the glass; cards SHAPE (the shapes' own dials and Low-End Lock), COLOUR (Small Speaker, Click, Air) and TRY IT (the hit pad).
+- **GAME:** the band on top as before; the combo (drag the Level line) and the hits on the glass; WEIGHT and EVERY SPEAKER cards.
+- The dark skin keeps the CRT and its glitches (now over the cells too), the cracks, runes off dials at their maximum and the rot in the labels. RND sees the cells and the faders; a right-click locks them.
+- Kit: `SkConsole.h` gains the path pad parts Prism has in its own window (the glass with cells, `GlassHit`, the foot `Fader`s, `card()`), opt-in: no other plugin uses them yet and none changes.
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Prism 2.23.1 (2026-12-10): MSVC fix
+- The glass constants are at file scope: MSVC would not let the layout lambdas use local constants without capturing them (error C3493). No change to the window or the sound.
+
+### Prism 2.23.0 (2026-12-10): the path pad
+- **A new window, the same sound.** MAIN, EXTRAS and GAME share one layout: a glass screen with three cells down each side and a pad in the middle, a row of cards under it, Mix and Output as long faders at the foot of every page. No popovers: Duck and Freeze settings are a card on EXTRAS.
+- **MAIN:** the pad shows the lines as points (time across on a log scale, 10 ms to 2 s; pitch up and down, -24 to +24 st), the path through them, the feedback going round, the echoes as hills along the floor (each repeat as loud as Feedback leaves it), the live spectrum faintly behind, a cursor at the real speed when you play. Drag a point for Time and Pitch (Shift: fine pitch; in Tempo Sync it snaps to the nearest note), the wheel over it is its Feedback, a double-click puts the pitch back to 0, a click shows that line in the cards. Cells: Topology (menu), Reverse, Tempo Sync | Lines, Grain, Spread. Cards: LINE n (Time, Feedback, Smear, a chip for each line, Pitch as a screen you drag), ECHO FX (the chain and six small dials), MOTION AND MODE (Wobble, Duck, Freeze and how long it holds, the hexagon with the eye, the four modes).
+- **EXTRAS:** the room on the glass (drag a dot; clicking one chooses that line); cells Echo Path, Step, Radius | Rear, the chosen line's level, the track. Cards GROOVE AND WOBBLE (Swing, Humanize, Glide, Wob rate, shape, TAP and the tapped tempo) and DUCK / FREEZE AND THE TAIL.
+- **GAME:** the band on top as before; the place tables on the glass with Between, Room Size, B Radius | GO TO A, GO TO B, COPY A > B as cells; MAGIC TRAIL and THE WALL cards.
+- The dark skin keeps everything it had: the CRT and its glitches now run over the cells too, cracks, the haunt prompt on the pad, runes off dials at their maximum, the eye, rot in the labels. RND sees the cells and the faders; a right-click locks them. RND now shows on every page (it was on MAIN only).
+- Drawn on Linux in both skins (no layout faults); not built for a DAW.
+
+### Thud 1.7.0 (2026-12-10): a bass impact and whoosh designer
+- **The thump follows the hit.** Level is now the thump's peak against the hit's own peak (read over the hit's first 15 ms): at 0 dB, the default, a thump as loud as the hit. Before, the level was fixed, so quiet hits got too much and loud ones too little (on a synthetic hit, the lows went up +7.4 dB at -20 dBFS and +0.2 dB at -3 dBFS; now +5.0 and +4.3 dB). Velocity sets how closely it follows (Soft, Linear, Hard, Fixed).
+- **Punch** (new): the thump starts up to two octaves higher and falls into its note in about 10 ms, a little louder at the start: the beater of a kick, the crack of a blow.
+- **Make Room** defaults to 3 dB (was 6) and is scaled by Mix: Mix 0 no longer turns the sound's lows down. **FIRE** is back to its 1.0 strength (a -6 dB hit).
+- **Gate** (new): the quietest hit that triggers (was fixed at about -50 dB). **Whoosh Floor and Top** (new): where the whoosh starts to rise and where it is full (were fixed at -54 and -6 dB).
+- **Modes renamed and on the window**: Impact, Whoosh, Whoosh + Impact, in a bar across the top with FIRE, FIRE HARD and WHOOSH TEST.
+- **A new window with no popovers.** MAIN is the flow: 1 TRIGGER (the scope with draggable threshold, Gate and Whoosh Floor / Top lines; AUTO SENS, Listen, the detector band, Look-ahead, Pre-roll; the controls a mode does not use are dimmed), 2 TONE (Shape, Pitch with its note name, Snap, Fine, Key, Scale), 3 MOVEMENT (Punch, Drop, Attack, Length, Weight, Hard Hits) under one wide preview, 4 BLEND (levels, Level, Make Room, Mix, Output, Ceiling, Velocity, Wet Only). Page 2, SOUND: the Weight graphs, the shapes' own dials, Colour, the route and a pad to fire.
+- **Presets re-tuned by kind**: Sensitivity and Retrigger per kind (explosions 38 to 40 % and 350 to 400 ms, gunshots 62 to 65 % and 40 to 80 ms, footsteps 48 to 50 % and 130 to 150 ms, kicks 55 to 60 % and 90 to 120 ms), Punch on the hits, Level on the new scale, Make Room lower. 9 new: five whooshes, Whoosh Into Impact, Spell Cast Whoosh + Hit, Creature Stomp, Creature Roar Weight, Voice: Giant Weight (69 in all).
+- Sessions saved before 1.7.0 load, but sound different: the level now follows the hit, Make Room's default is lower.
+- Tested offline on synthetic hits and whooshes (t_thd 53 checks, all passing; every preset at three levels: no NaN, CPU under 2.5 % of a core); the window compiled and was drawn on Linux in both skins (no layout faults). The level numbers come from a synthetic hit and cannot show how it lands on real material.
 
 ### Release fixes (2026-12-10): Upmix71 2.4.0
 - **Canopy mode keeps a 5.1 input's centre and LFE.** They were dropped, so a dialogue centre disappeared and Canopy built a new centre from L/R. Now they go to C and LFE through Input Centre and Input LFE, as in Upmix mode.
@@ -712,6 +1561,46 @@ The three were plain JUCE buttons (system font, flat navy). They are now `MzText
 ### Matterize 1.9.0 and Vessel 1.25.12: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the Matterize processor change is NOT compiled (no JUCE here); not heard)
 - **Matterize 1.9.0:** a NaN / Inf in the input is zeroed, and if the core ever goes non-finite it restarts clean (was: silent until reload). The limiter is the kit's bass-safe one (8 ms look-ahead, 220 ms release, true-peak estimate; was 1.5 ms, sample peak), so the boom and sub are not modulated by the gain: **the sound of all 20 presets changes a little and the reported latency grows by about 6.5 ms**. Clip, Crunch (its mix, hold and steps), Ceiling, the crossovers and each band's make-up gain now glide (15 ms; the crossovers move over a few ms) instead of stepping at the block edge; steady settings sound the same. Not done: High Tame still switches with stale state; CPU (transcendentals at 4x) untouched.
 - **Vessel 1.25.12:** no sound change at 48 kHz. The header no longer says "zero latency" (it reports the limiter's 8 ms). The dynamics fade (`dynMix`) and the window's level-meter fall are set in time, not samples, so they match at 44.1, 96 and 192 kHz. `t_robust` and `t_click` pass.
+
+### Puppeteer 1.8.0, Warband 1.18.0, Carrion 0.6.1, Forged 0.5.1, Gurdy 0.5.1, Pestilence 0.4.1: every plugin on the link, and a Puppeteer audit (2026-12-14; engines and the link tested offline, windows compiled with JUCE 8.0.6 and drawn on Linux, 0 new layout notes; not built for a DAW, no threads tried in a host)
+- **Linked now (Traits `kLink`):** Carrion, Forged, Gurdy and Pestilence (the instruments; the kit moves their values every 32 samples like any effect). Warband (its own code, so by hand like Matterize): every control, the layer, Duck and Clean switches included, with In Level / Out Level; its values move once per block, so Army Size and the other rebuild-on-change controls are not rebuilt every 32 samples. Still without the link: Apothecary, Hollow, Masonry, Pan71, QuickSolo71, Upmix71, DownmixCheck and Scribe (their own code, mostly utilities). Test `plugins/alternative/Puppeteer/tests/t_linknew.cpp`: each parameter of the four instruments routed from a macro at both ends (every one moves, always in range, output finite, CPU the same as unlinked); `t_puppeteer.cpp` still passes (25 checks).
+- **Picker:** it listed only the first 9 linked plugins and the rest could not be reached. It now scrolls (8 at a time, "1-8 of 23 (scroll)"). Clicking a bound tile unbinds it (it was a silent no-op). The wheel no longer scrolls on horizontal movement. The empty-state texts no longer say only Book plugins, Slumber and Aether work.
+- **Threads:** a plugin holds 24 threads from one Puppeteer; the 25th used to appear in the list and do nothing. It is now refused, with the reason in the picker's footer (also for the 256 total). Adding or removing a thread now tells the host the session changed (the DAW offers to save; before, threads alone did not).
+- **Message thread:** the list of linked plugins was rebuilt every tick (15 Hz) with every parameter name copied; unchanged plugins are now moved over as they are (60 plugins of 100+ controls allocated about 10,000 strings a second for nothing).
+- **Known, not changed:** a thread onto Pestilence's Seed reseeds the swarm at every step it takes (an integer: do not modulate it); Conflagration exposes only its 16 slots (its module dials are its own patch cables); the threads are not in Undo and X removes at once; a thread whose plugin was replaced stays "not loaded" and has to be made again.
+
+### Warband 1.17.1: tabs in signal order (2026-12-14; order only; compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW)
+- The tabs now read ARMY, VOICES, MIX, SPACE, TONE, OUTPUT: who stands there, how they sound, balance the layers, where they stand, tone, final level. Nothing else changed.
+
+### Warband 1.17.0: the MIX tab as cards (2026-12-14; look only; compiled with JUCE 8.0.6 and drawn on Linux, 0 layout notes; not built for a DAW)
+- Each layer (Army, Deep, Giants, Octave Up) is a framed card with a live picture of its tone curve (Level, Low, High), S and M in the corner, and its Level, Low and High sliders. The soloed layer's card is framed bright; the others dim and say NOT SOLOED (or MUTED). Duck has a card with a picture of the army dipping under your sound and recovering over the Release. Same parameters as before.
+
+### Warband 1.16.1: S and M beside the layer sliders (2026-12-14; layout only; compiled with JUCE 8.0.6 and drawn on Linux, 0 layout notes; not built for a DAW)
+- Solo and mute buttons sit between the slider and the value on Army Size (the Army layer) and on Deep Voices, Giants and Octave Up (VOICES tab). Same parameters as the MIX tab, so the two stay in step. The slider is shorter by the buttons' width on those four rows.
+
+### Warband 1.16.0: the wide Hand's frame and an output meter (2026-12-14; look only; compiled with JUCE 8.0.6 and drawn on Linux, 0 layout notes; not built for a DAW)
+- Gilt corner brackets round the window and the map, diamond slider thumbs (both as on the wide Hand plugins), and an output meter in the footer: a peak bar (60 dB, falls 20 dB a second), the number, and a light that stays on briefly while the limiter takes level off. The sound is unchanged.
+
+### Warband 1.15.0: a click-free preset switch (2026-12-14; processor change; compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
+- Picking a preset dips the wet sound for about 15 ms (down over 3 ms), changes the settings in the silence and brings it back over 12 ms, so the jumps in delay times, filters and voices are not heard as a click. If several clicks come within the dip, the last one wins. Written on branch `claude/hopeful-cray-7w6agj` as "Warband 1.12.3" (a number this file already gave to the clean-voice fix); brought in here by hand, and the dip's names changed from "duck" to "dip" so they are not confused with the Duck control. Reckoner and Pestilence on that branch are not brought in (they clash with the versions on `main`).
+
+### Warband 1.14.0: Clean Voices, Clean Echo, clearer names (2026-12-14; engine tested offline on synthetic sounds, `tests/t_cleanmode.cpp`; window compiled with JUCE 8.0.6 and drawn on Linux, 0 layout notes; not built for a DAW, not heard)
+- **From the same review (graininess on hits, no clean echo).** Cause found: a voice read your sound with two taps blended by a Hann window all the time; for a small pitch shift (the default 40 cents) the taps barely move (one turn takes about 20 s), so they sat 25 ms apart and made a slowly moving comb filter (hollow, smeared, "vibrating" hits). **Clean Voices** (VOICES tab, on by default): one tap carries the voice and the other takes over only for a crossfade of about 12 ms when the first has to hop back. A click through one voice (spread 40, wobble 15): 33 % of its energy away from the main peak before, 1.8 % now; a held tone moves 0.4 to 0.9 dB, as before; the pitch is the same (within the test's 1 Hz resolution); 8 voices with big shifts show no clicks at the hops (largest second difference 0.0025 against 0.0016, within the test's limit). It also reads one tap instead of two most of the time. **Off** is the old blend.
+- **This changes the sound of every preset a little** (clearer transients, no hollow comb); the old sound is one click away (Clean Voices off). Old sessions open with it on. Needs an ear: A/B on hits, claps and voices.
+- **Clean Echo** (SPACE tab, off by default, so presets sound as before): the hillside echo repeats as a clear copy: no diffusion, no delay wobble, a 9 kHz roll-off instead of 0.9 to 3.6 kHz. A click's first echo: peak 0.031 blurred, 0.130 clean; 37 % of its energy in 7 samples before, 97 % after. The reverb is not changed (Air Damping 0 brightens it).
+- **Names and help:** Dry is "Dry (your sound)" with a longer tip; Bands and Band Spread explain themselves; REROLL VOICES has a tip. VOICES and SPACE rows are respaced to fit the new switches.
+- 2 new parameters (`clean`, `cleanEcho`), not part of the presets.
+
+### Warband 1.13.0: layer solo and tone, Duck, Dry and Army Level in the footer (2026-12-14; engine tested offline on synthetic sounds, `tests/t_layers.cpp`; engine, processor and window compiled with JUCE 8.0.6 and drawn on Linux (0 layout notes); not built for a DAW, not heard)
+- **From the same review.** A new MIX tab: for each of the four layers of voices (Army, Deep, Giants, Octave Up) a Level (-24 to +12 dB), a Low and a High (+-12 dB; lows under about 250 Hz, highs over about 3.5 kHz) and two very small buttons, S (solo) and M (mute), beside the Level slider. Solo and mute act on the voices only (reverb, echo, murmur and your dry sound stay); solos add back up to the whole to within 0.1 dB; a solo switch does not click (levels glide). Muting Giants also takes their rumble.
+- **Duck** (MIX tab, 0 to 100 %, Release 50 to 1000 ms): the army (voices, reverb and echo) goes down by up to 18 dB while your input is playing, so your sound stays in front; it follows the input level against its own recent loudness, so a quiet noise floor does not duck. 100 % took 18.0 dB off while the input played and was back within about 1.5 s after; 0 is off.
+- **Footer:** DRY and ARMY are sliders now (drag, double-click to reset, click the value to type); the read-only CEILING in the footer is gone (it stays on the OUTPUT tab with the same two sliders).
+- 24 new parameters (not part of the presets, saved with the session; defaults are neutral). With them neutral all 51 presets render bit for bit as in 1.12.3.
+
+### Warband 1.12.3: a voice with no pitch shift is clean (2026-12-14; engine tested offline on synthetic sounds, `plugins/standalones/Warband/tests/t_clean.cpp` and `t_presets.cpp`; no JUCE side changed; not heard)
+- **From a review:** with every control at zero and Army Size 1 the sound was grey, delayed and slightly distorted. Two causes, both in the voice: (1) with Pitch Spread and Wobble both 0 the voice's two crossfading taps stood still 25 ms apart and made a comb filter (a 1 kHz tone came out 32 dB down, 3 kHz 22 dB down, 47% of a click's energy outside its peak); such a voice is now one plain read at the same average delay (a short fade in and out of that state, so no click when the controls move; timing unchanged). (2) Grit 0 still ran the voice through the saturator at unity drive (a loud sine made harmonics, a 0.9 peak came out at 0.73); Grit 0 now bypasses it.
+- **Result at zero (Size 1, Grit 0, Pitch 0, Wobble 0, Dry 0):** 1 kHz at -0.2 dB, flat to about 1 dB from 500 Hz to 6 kHz, harmonics below -270 dB, one echo of a click. What is left is the voice's own personality: a random high-pass at 60 to 170 Hz (no control for it) and a 17 kHz roll-off, and the average 36 ms delay of the voice. With Pitch Spread or Wobble above 0 the voices still shift by the grain method as before.
+- **Presets:** 46 of 51 are bit for bit the old sound; the five with Grit 0 (Ghost Army, Elven Choir Afar, Whispering Host, Sacred Procession, Cultists at Prayer) lose the unity saturation (a touch cleaner). No NaN in any preset.
 
 ### Warband 1.12.1: the Babble rows and the output check fit the page (2026-11-30; layout only, from a screenshot; not recompiled)
 - A page is 396 px tall: the VOICES and TONE pages are respaced (24 px rows) so Babble Amount and the output check are inside it.

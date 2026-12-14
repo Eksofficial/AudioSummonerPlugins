@@ -14,6 +14,8 @@
 #include <memory>
 #include <vector>
 
+// Temper 2.22: the path pad (Prism's design language): one wide glass under the header with three cells down each side and the
+// spectrum between them, cards below, Mix and Output on a strip at the foot of every page.
 // Temper 2.3: the window is a corner of a retro control room (cream plastic, dark CRT screens, grey knobs, lit keycaps), after a picture
 // of a sci-fi console. Everything here is Temper's own (no Hand frame, no Book marks): the kit supplies only the scaled window, the
 // licence dialog, the help button, the drag chip and the sound box.
@@ -54,6 +56,20 @@ namespace tcon
     }
 
     //==========================================================================
+    // 2.24: the 3D look (a test, off by default), Prism's (2.27): plates rendered in Blender (tools/console3d) under the live parts. The plates hold
+    // the panels, bezels, knob caps, key caps and fader slots; the arcs, pointers, lit keys, labels, values, the screens with their CRT effects
+    // and the faders are drawn in code on top. MAIN has a plate for each mode (its cards change with it). Kept for the user, like the skin.
+    inline bool threeD = true;           // the console look (SK_3D=0 turns it off for tests)
+    struct Plates { juce::Image base, lit, sheen; bool tried = false; };
+    struct PlateStore { Plates light[8], dark[8]; };   // a set for each plate slot (TemperConsole::plateSlot), shared by the open windows
+    const Plates& plates (int slot);     // the current skin's: base (no live parts), lit (every key lit, the fader thumbs), sheen (the glass)
+    int slotOf (const juce::Component& c);
+    bool on3D (const juce::Component& c); // c's window shows the 3D look now
+    // draw a plate clipped to clip (local), for a component whose top left sits at at in the window
+    void drawPlate (juce::Graphics& g, const juce::Image& img, juce::Point<float> at, juce::Rectangle<float> clip);
+    juce::Point<float> windowPos (const juce::Component& c);
+
+    //==========================================================================
     // A lit keycap: off it is cream, on it glows. Clicking runs onClick; isOn says whether it is lit.
     class Key : public juce::Component, public juce::SettableTooltipClient
     {
@@ -64,6 +80,7 @@ namespace tcon
         juce::Colour lit = kLit;
         float font = 11.0f;
         bool screenStyle = false;        // drawn as part of a CRT (the title screen's page key)
+        bool plated = false;             // its cap is on the 3D plate
 
         explicit Key (juce::String t = {}) : text (std::move (t)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
         void paint (juce::Graphics& g) override;
@@ -102,6 +119,7 @@ namespace tcon
         void mouseDoubleClick (const juce::MouseEvent&) override;
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
         int currentIndex() const { return index; }
+        bool plated = false;             // its collar and cap are on the 3D plate
         void paintOverChildren (juce::Graphics& g) override { if (sk::rnd::isLocked (proc, index)) sk::rnd::drawLock (g, getLocalBounds().toFloat(), kLit); }
         void refresh() { if (proc.linkOn()) { const float lo = proc.linkOffset (index); if (std::abs (lo - linkOff) > 0.002f || (lo == 0.0f) != (linkOff == 0.0f)) { linkOff = lo; repaint(); } } const float v = proc.getParam (index); if (v != lastValue) { lastValue = v; repaint(); atMax = darkSkin && norm() >= 0.985f; if (atMax && ! isTimerRunning()) startTimer (40); } }
     private:
@@ -136,12 +154,84 @@ namespace tcon
         std::vector<std::unique_ptr<Key>> keys;
     };
 
+    // 2.22: runes rise off a glass cell's gauge or a foot strip's thumb at its maximum (dark skin); stateless, driven by the clock
+    inline void maxRunes (juce::Graphics& g, juce::Point<float> from, int seed, float rise)
+    {
+        const double t = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        for (int k = 0; k < 3; ++k)
+        {
+            const double ph = t / 1.8 + (double) k / 3.0 + (double) (seed & 7) * 0.11;
+            const float u = (float) (ph - std::floor (ph));
+            const int cyc = (int) std::floor (ph), glyph = (cyc * 5 + k * 7 + seed) & 0x7fffffff;
+            const float dx = (float) ((glyph % 5) - 2) * 0.5f;
+            sk::slate::rune (g, { from.x + dx * u * 9.0f, from.y - u * rise }, glyph % 12, 0.55f, sk::slate::emberHi.withAlpha (0.7f * std::sin (juce::MathConstants<float>::pi * u)));
+        }
+    }
+
+    // 2.22: an invisible place to click, drag or turn on the glass (a cell, the room): the glass under it draws what it stands for
+    class Hit : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        std::function<void (const juce::MouseEvent&)> onDown, onDrag, onUp, onDouble;
+        std::function<void (const juce::MouseEvent&, float)> onWheel;
+        std::function<int()> param;                  // a cell that stands for a parameter: RND sees it, a right-click locks it
+        sk::SkProcessorBase* proc = nullptr;
+        bool hover = true, rnd = true;
+        float startNorm = 0.0f; juce::RangedAudioParameter* gest = nullptr;
+        Hit() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+        int paramIndex() const { return param ? param() : -1; }
+        void paint (juce::Graphics& g) override
+        {
+            if (hover && over) { g.setColour ((darkSkin ? sk::slate::emberHi : kLit).withAlpha (0.08f)); g.fillRect (getLocalBounds().reduced (1)); }
+            if (proc != nullptr && paramIndex() >= 0 && sk::rnd::isLocked (*proc, paramIndex())) sk::rnd::drawLock (g, getLocalBounds().toFloat().reduced (2.0f), kLit);
+        }
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu()) { if (proc != nullptr && paramIndex() >= 0) { sk::rnd::toggleLock (*proc, paramIndex()); repaint(); } return; }
+            if (onDown) onDown (e);
+        }
+        void mouseDrag (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu() && onDrag) onDrag (e); }
+        void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu() && onUp) onUp (e); }
+        void mouseDoubleClick (const juce::MouseEvent& e) override { if (onDouble) onDouble (e); }
+        void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override { if (onWheel) onWheel (e, w.deltaY); }
+        void mouseEnter (const juce::MouseEvent&) override { over = true; repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { over = false; repaint(); }
+    private:
+        bool over = false;
+    };
+
+    // 2.22: a long fader on the strip at the foot of every page (Mix, Output): drag or click along it; double-click resets; the wheel steps
+    class Strip : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        Strip (sk::SkProcessorBase& p, int idx, juce::String lbl);
+        void paint (juce::Graphics& g) override;
+        void mouseDown (const juce::MouseEvent& e) override;
+        void mouseDrag (const juce::MouseEvent& e) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseDoubleClick (const juce::MouseEvent&) override;
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override;
+        void refresh() { const float v = proc.getParam (index); if (v != last || atMax()) { last = v; repaint(); } }
+        int currentIndex() const { return index; }
+        bool plated = false;             // its slot is on the 3D plate
+        juce::Rectangle<float> trackRect() const { return track(); }                            // for the 3D plates' layout
+        juce::Rectangle<float> pillRect() const { return { (float) getWidth() - 70.0f, getHeight() * 0.5f - 9.0f, 68.0f, 18.0f }; }
+    private:
+        float norm() const { return prm != nullptr ? prm->convertTo0to1 (proc.getParam (index)) : 0.0f; }
+        bool atMax() const { return darkSkin && norm() >= 0.985f; }
+        juce::Rectangle<float> track() const { return { 52.0f, getHeight() * 0.5f - 2.0f, (float) getWidth() - 52.0f - 80.0f, 4.0f }; }
+        void setFromX (float x);
+        sk::SkProcessorBase& proc; int index; juce::String label;
+        juce::RangedAudioParameter* prm = nullptr; float last = -1.0e9f; bool dragging = false;
+    };
+
     // A dark screen that draws itself with a function (and repaints on every tick when dynamic).
     class Screen : public juce::Component
     {
     public:
         std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw;
         bool dynamic = true;
+        bool plated = false;             // its bezel is on the 3D plate
         // opt-in: a screen that can be dragged on (the room); the point is in the screen's own coordinates
         std::function<void (juce::Point<float>)> onDown, onDrag;
         std::function<void (juce::Point<float>, float)> onWheel;
@@ -171,6 +261,10 @@ public:
     void fileDragExit (const juce::StringArray&) override { dropping = false; repaint(); }
 
     static constexpr int kW = 900, kH = 624;
+    void paintOverChildren (juce::Graphics& g) override;          // the 3D look: the glass's sheen over the screens
+    // the 3D look's plate for what is on show: 0 MAIN in the first mode, 1 EXTRAS, 2 GAME, 3 to 5 MAIN in the other modes
+    int plateSlot() const { return page > 0 ? page : (mode() == 0 ? 0 : 2 + mode()); }
+    bool show3D() const { return tcon::threeD && tcon::plates (plateSlot()).base.isValid(); }
 
 private:
     void timerCallback() override;
@@ -178,6 +272,11 @@ private:
     int mode() const { return juce::jlimit (0, tpr::kNumModes - 1, juce::roundToInt (typed.getParam (tpr::pMode))); }
     void flip (const char* id);
     void presetMenu();
+    void set3D (bool on);
+    void markPlated();
+    void dumpLayout (const juce::File& f);                       // for the screenshot tool (SK_LAYOUT): the plated parts on show, for tools/console3d
+    juce::SharedResourcePointer<tcon::PlateStore> plateKeep;   // keeps the plugin's plates loaded while a window is open (tcon::plates reads the same store)
+    juce::Image plateCache, sheenCache; int plateCacheSlot = -1, sheenCacheSlot = -1; bool plateCacheDark = false, sheenCacheDark = false;
     void drawSpectrum (juce::Graphics& g, juce::Rectangle<float> r);
     void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
@@ -256,4 +355,23 @@ private:
     struct Strip { tcon::Screen name, meter; std::unique_ptr<tcon::Dial> gain, pan; tcon::Key mute, solo; };
     std::array<Strip, tpr::kStreams> strips;
     tcon::Screen modeNote;
+    // 2.22: the path pad. The glass (x 30 to 870) has three cells down each side, 102 wide, and the pad between them
+    static constexpr int GX = 30, GW = 840, CW = 102;
+    struct CellDef { juce::Rectangle<int> r; int pg = 0; std::function<juce::String()> top, big, bot; std::function<float()> gauge; std::function<bool()> on; };
+    std::vector<CellDef> cellDefs;
+    std::vector<std::unique_ptr<tcon::Hit>> hits;
+    tcon::Hit* addHit (juce::Rectangle<int> r);
+    tcon::Hit* addCell (CellDef d, bool interactive = true);
+    void makeValue (tcon::Hit* h, std::function<int()> param);
+    tcon::Hit* valueCell (juce::Rectangle<int> r, const juce::String& top, int param);
+    tcon::Hit* choiceCell (juce::Rectangle<int> r, const juce::String& top, int param, bool rnd = true);
+    tcon::Hit* actionCell (juce::Rectangle<int> r, const juce::String& top, std::function<juce::String()> big, std::function<juce::String()> bot, std::function<bool()> on, std::function<void()> click, const juce::String& tip);
+    void infoCell (juce::Rectangle<int> r, const juce::String& top, std::function<juce::String()> big, std::function<juce::String()> bot);
+    juce::RangedAudioParameter* paramOf (int i) const { return i >= 0 ? typed.state->getParameter (typed.info (i).id) : nullptr; }
+    float normOf (int i) const { auto* p = paramOf (i); return p != nullptr ? p->convertTo0to1 (typed.getParam (i)) : 0.0f; }
+    tcon::Screen* glassAt (int gy, int gh, std::function<void (juce::Graphics&, juce::Rectangle<float>)> pad);
+    static juce::Rectangle<int> cellRect (bool right, int gy, int gh, int row) { const int h0 = gh / 3; return { right ? GX + GW - CW : GX + 1, gy + 1 + row * h0, CW - 1, row == 2 ? gh - 2 - 2 * h0 : h0 }; }
+    void drawGlass (juce::Graphics& g, juce::Rectangle<float> in, juce::Rectangle<int> glass, int pg);
+    void drawCell (juce::Graphics& g, juce::Rectangle<float> r, const CellDef& c, bool lastRow);
+    std::unique_ptr<tcon::Strip> mixStrip, outStrip;
 };

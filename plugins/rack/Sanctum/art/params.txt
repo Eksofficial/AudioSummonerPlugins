@@ -1,0 +1,173 @@
+0 input|Input|k0|-24..24 d0|0
+1 output|Output|k0|-24..24 d0|0
+2 delta|Delta|k1|0..1 d0|0
+3 match|Match|k1|0..1 d1|0
+4 lowlat|Low Latency|k1|0..1 d0|0
+5 monitor|Monitor|k2|0..4 d0|5|Stereo,Binaural,Lo/Ro,Lt/Rt,Mono,
+6 blend|Chapel Blend|k0|0..100 d18|0
+7 vl_in|Veil In|k1|0..1 d1|0
+8 vl_hp|Veil High Pass|k0|20..1000 d90|0
+9 vl_lp|Veil Low Pass|k0|1000..20000 d16000|0
+10 vl_slope|Veil Slope|k2|0..2 d1|3|12,24,48,
+11 vl_drive|Veil Drive|k0|0..100 d0|0
+12 eq_in|Litany In|k1|0..1 d1|0
+13 eq_hg|Litany High Gain|k0|-12..12 d1.2|0
+14 eq_hf|Litany High Freq|k0|2000..20000 d10000|0
+15 eq_pg|Litany Presence Gain|k0|-12..12 d2|0
+16 eq_pf|Litany Presence Freq|k0|500..8000 d3200|0
+17 eq_bg|Litany Body Gain|k0|-12..12 d-1.5|0
+18 eq_bf|Litany Body Freq|k0|100..1000 d220|0
+19 eq_lg|Litany Low Gain|k0|-12..12 d0|0
+20 eq_lf|Litany Low Freq|k0|20..300 d80|0
+21 eq_shape|Litany Band Shape|k2|0..1 d1|2|Bell,Shelf,
+22 hs_in|Hush In|k1|0..1 d1|0
+23 hs_freq|Hush Freq|k0|3000..12000 d6800|0
+24 hs_amt|Hush Amount|k0|0..100 d45|0
+25 hs_auto|Hush Auto|k1|0..1 d1|0
+26 hs_listen|Hush Listen|k1|0..1 d0|0
+27 cp_in|Binding In|k1|0..1 d1|0
+28 cp_char|Binding Character|k2|0..3 d1|4|Opto,VCA,FET,Glue,
+29 cp_thr|Binding Threshold|k0|-60..0 d-18|0
+30 cp_ratio|Binding Ratio|k0|1..20 d4|0
+31 cp_att|Binding Attack|k0|0.1..100 d8|0
+32 cp_rel|Binding Release|k0|10..1000 d90|0
+33 cp_make|Binding Makeup|k0|0..24 d0|0
+34 cp_auto|Binding Auto|k1|0..1 d1|0
+35 cp_schp|Binding SC HP|k1|0..1 d0|0
+36 br_in|Brand In|k1|0..1 d1|0
+37 br_type|Brand Type|k2|0..5 d0|6|Tape,Tube,Iron,Diode,Fold,Rust,
+38 br_drive|Brand Drive|k0|0..100 d35|0
+39 br_tone|Brand Tone|k0|-100..100 d0|0
+40 br_mix|Brand Mix|k0|0..100 d60|0
+41 br_auto|Brand Auto Gain|k1|0..1 d1|0
+42 un_in|Undertow In|k1|0..1 d1|0
+43 un_weight|Undertow Weight|k0|-100..100 d-25|0
+44 un_tune|Undertow Tune|k0|30..160 d70|0
+45 un_room|Undertow Make Room|k0|0..100 d20|0
+46 rv_in|Apse In|k1|0..1 d1|0
+47 rv_room|Apse Room|k2|0..5 d1|6|Chamber,Small Hall,Cathedral,Plate,Crypt,Forest,
+48 rv_size|Apse Size|k0|0..100 d50|0
+49 rv_decay|Apse Decay|k0|0.2..10 d1.2|0
+50 rv_pre|Apse Pre-delay|k0|0..200 d15|0
+51 rv_mix|Apse Mix|k0|0..100 d100|0
+52 rv_duck|Apse Duck|k1|0..1 d0|0
+53 rv_freeze|Apse Freeze|k1|0..1 d0|0
+54 lm_in|Measure In|k1|0..1 d1|0
+55 lm_target|Measure Target|k2|0..3 d2|4|-14,-16,-18,-23,
+56 lm_gain|Measure Gain|k0|-12..24 d4|0
+57 lm_ceil|Measure Ceiling|k0|-12..0 d-1|0
+58 lm_rel|Measure Release|k0|1..500 d60|0
+59 lm_look|Measure Look-ahead|k0|0..5 d1.5|0
+60 lm_tp|Measure True Peak|k1|0..1 d1|0
+61 vl_haunt|Veil Haunt|k0|0..100 d0|0
+62 eq_swing|Litany Swing|k0|0..100 d20|0
+63 hs_mercy|Hush Mercy|k0|0..100 d0|0
+64 cp_tremble|Binding Tremble|k0|0..100 d0|0
+65 br_hunger|Brand Hunger|k0|0..100 d0|0
+66 un_pull|Undertow Pull|k0|0..100 d0|0
+67 rv_seance|Apse Seance|k0|0..100 d0|0
+68 lm_iron|Measure Iron|k0|0..100 d0|0
+69 moon|Moon|k2|0..7 d0|8|New,Waxing Crescent,First Quarter,Waxing Gibbous,Full,Waning Gibbous,Last Quarter,Waning Crescent,
+70 age|Age|k2|0..3 d1|4|Mint,Clean,Worn,Relic,
+71 slot1|Bay I|k2|0..22 d1|23|Empty,Veil,Litany,Hush,Binding,Brand,Undertow,Apse,Measure,Vigil,Seal,Strike,Choir,Echoes,Gilding,Shackle,Covenant,Scroll,Shear,Wings,Absolve,Pilgrim,Flagellant,
+72 slot2|Bay II|k2|0..22 d2|23|Empty,Veil,Litany,Hush,Binding,Brand,Undertow,Apse,Measure,Vigil,Seal,Strike,Choir,Echoes,Gilding,Shackle,Covenant,Scroll,Shear,Wings,Absolve,Pilgrim,Flagellant,
+73 slot3|Bay III|k2|0..22 d3|23|Empty,Veil,Litany,Hush,Binding,Brand,Undertow,Apse,Measure,Vigil,Seal,Strike,Choir,Echoes,Gilding,Shackle,Covenant,Scroll,Shear,Wings,Absolve,Pilgrim,Flagellant,
+74 slot4|Bay IV|k2|0..22 d4|23|Empty,Veil,Litany,Hush,Binding,Brand,Undertow,Apse,Measure,Vigil,Seal,Strike,Choir,Echoes,Gilding,Shackle,Covenant,Scroll,Shear,Wings,Absolve,Pilgrim,Flagellant,
+75 slot5|Bay V|k2|0..22 d5|23|Empty,Veil,Litany,Hush,Binding,Brand,Undertow,Apse,Measure,Vigil,Seal,Strike,Choir,Echoes,Gilding,Shackle,Covenant,Scroll,Shear,Wings,Absolve,Pilgrim,Flagellant,
+76 slot6|Bay VI|k2|0..22 d6|23|Empty,Veil,Litany,Hush,Binding,Brand,Undertow,Apse,Measure,Vigil,Seal,Strike,Choir,Echoes,Gilding,Shackle,Covenant,Scroll,Shear,Wings,Absolve,Pilgrim,Flagellant,
+77 slot7|Side Chapel|k2|0..22 d7|23|Empty,Veil,Litany,Hush,Binding,Brand,Undertow,Apse,Measure,Vigil,Seal,Strike,Choir,Echoes,Gilding,Shackle,Covenant,Scroll,Shear,Wings,Absolve,Pilgrim,Flagellant,
+78 slot8|Bay VIII|k2|0..22 d8|23|Empty,Veil,Litany,Hush,Binding,Brand,Undertow,Apse,Measure,Vigil,Seal,Strike,Choir,Echoes,Gilding,Shackle,Covenant,Scroll,Shear,Wings,Absolve,Pilgrim,Flagellant,
+79 vg_in|Vigil In|k1|0..1 d1|0
+80 vg_thr|Vigil Threshold|k0|-80..0 d-50|0
+81 vg_range|Vigil Range|k0|0..80 d40|0
+82 vg_rel|Vigil Release|k0|5..2000 d150|0
+83 vg_darken|Vigil Darken|k0|0..100 d0|0
+84 vg_key|Vigil Key|k0|20..2000 d80|0
+85 se_in|Seal In|k1|0..1 d1|0
+86 se_gain|Seal Gain|k0|0..24 d0|0
+87 se_ceil|Seal Ceiling|k0|-12..0 d-0.3|0
+88 se_rel|Seal Release|k0|1..1000 d120|0
+89 se_wax|Seal Wax|k0|0..100 d40|0
+90 st_in|Strike In|k1|0..1 d1|0
+91 st_attack|Strike Attack|k0|-100..100 d0|0
+92 st_sustain|Strike Sustain|k0|-100..100 d0|0
+93 st_speed|Strike Speed|k0|1..100 d10|0
+94 st_anvil|Strike Anvil|k0|0..100 d0|0
+95 st_tune|Strike Tune|k0|40..2000 d220|0
+96 ch_in|Choir In|k1|0..1 d1|0
+97 ch_voices|Choir Voices|k2|0..3 d1|4|1,2,3,4,
+98 ch_rate|Choir Rate|k0|0.05..8 d0.6|0
+99 ch_depth|Choir Depth|k0|0..100 d40|0
+100 ch_width|Choir Width|k0|0..100 d70|0
+101 ch_age|Choir Age|k0|0..100 d30|0
+102 ch_mix|Choir Mix|k0|0..100 d50|0
+103 ec_in|Echoes In|k1|0..1 d1|0
+104 ec_time|Echoes Time|k0|20..2000 d320|0
+105 ec_fb|Echoes Feedback|k0|0..95 d35|0
+106 ec_tone|Echoes Tone|k0|-100..100 d-20|0
+107 ec_wear|Echoes Wear|k0|0..100 d30|0
+108 ec_scatter|Echoes Scatter|k0|0..100 d0|0
+109 ec_ping|Echoes Ping Pong|k1|0..1 d0|0
+110 ec_mix|Echoes Mix|k0|0..100 d25|0
+111 gd_in|Gilding In|k1|0..1 d1|0
+112 gd_lboost|Gilding Low Boost|k0|0..10 d0|0
+113 gd_latten|Gilding Low Atten|k0|0..10 d0|0
+114 gd_lfreq|Gilding Low Freq|k2|0..3 d1|4|20,30,60,100,
+115 gd_hboost|Gilding High Boost|k0|0..10 d0|0
+116 gd_hfreq|Gilding High Freq|k2|0..6 d3|7|3k,4k,5k,8k,10k,12k,16k,
+117 gd_hatten|Gilding High Atten|k0|0..10 d0|0
+118 sh_in|Shackle In|k1|0..1 d1|0
+119 sh_squeeze|Shackle Squeeze|k0|0..100 d30|0
+120 sh_speed|Shackle Speed|k2|0..2 d1|3|Slow,Medium,Fast,
+121 sh_strain|Shackle Strain|k0|0..100 d40|0
+122 sh_rattle|Shackle Rattle|k0|0..100 d10|0
+123 sh_mix|Shackle Mix|k0|0..100 d100|0
+124 cv_in|Covenant In|k1|0..1 d1|0
+125 cv_thr|Covenant Threshold|k0|-40..0 d-12|0
+126 cv_ratio|Covenant Ratio|k2|0..3 d1|4|1.5,2,4,10,
+127 cv_attack|Covenant Attack|k2|0..5 d3|6|0.1,0.3,1,3,10,30,
+128 cv_release|Covenant Release|k2|0..4 d4|5|0.1,0.3,0.6,1.2,Auto,
+129 cv_mix|Covenant Mix|k0|0..100 d100|0
+130 cv_oath|Covenant Oath|k1|0..1 d0|0
+131 sc_in|Scroll In|k1|0..1 d1|0
+132 sc_drive|Scroll Drive|k0|0..100 d30|0
+133 sc_wow|Scroll Wow|k0|0..100 d20|0
+134 sc_flutter|Scroll Flutter|k0|0..100 d20|0
+135 sc_bump|Scroll Bump|k0|0..100 d50|0
+136 sc_hiss|Scroll Hiss|k0|0..100 d0|0
+137 sc_speed|Scroll Speed|k2|0..2 d1|3|7.5,15,30,
+138 sc_age|Scroll Age|k0|0..100 d0|0
+139 sr_in|Shear In|k1|0..1 d1|0
+140 sr_type|Shear Edge|k2|0..3 d0|4|Soft,Hard,Tape,Glass,
+141 sr_input|Shear Input|k0|-12..24 d0|0
+142 sr_ceil|Shear Ceiling|k0|-12..0 d-1|0
+143 sr_output|Shear Output|k0|-12..12 d0|0
+144 sr_shatter|Shear Shatter|k0|0..100 d0|0
+145 wg_in|Wings In|k1|0..1 d1|0
+146 wg_width|Wings Width|k0|0..200 d100|0
+147 wg_bass|Wings Bass Mono|k0|0..400 d0|0
+148 wg_flap|Wings Flap|k0|0..100 d0|0
+149 wg_rate|Wings Rate|k0|0.02..2 d0.15|0
+150 wg_mono|Wings Mono|k1|0..1 d0|0
+151 ab_in|Absolve In|k1|0..1 d1|0
+152 ab_depth|Absolve Depth|k0|0..100 d40|0
+153 ab_focus|Absolve Focus|k2|0..3 d0|4|Full,Low,Mid,High,
+154 ab_speed|Absolve Speed|k0|0..100 d50|0
+155 ab_sharp|Absolve Sharp|k0|0..100 d50|0
+156 pg_in|Pilgrim In|k1|0..1 d1|0
+157 pg_distance|Pilgrim Distance|k0|0..100 d0|0
+158 pg_air|Pilgrim Air|k0|0..100 d50|0
+159 pg_wander|Pilgrim Wander|k0|0..100 d0|0
+160 pg_side|Pilgrim Side|k0|-100..100 d0|0
+161 fl_in|Flagellant In|k1|0..1 d1|0
+162 fl_vow|Flagellant Vow|k0|-60..0 d-18|0
+163 fl_penance|Flagellant Penance|k0|1..20 d4|0
+164 fl_omen|Flagellant Omen|k0|0.1..100 d10|0
+165 fl_absolution|Flagellant Absolution|k0|10..2000 d150|0
+166 fl_tithe|Flagellant Tithe|k0|-12..24 d0|0
+167 fl_communion|Flagellant Communion|k0|0..100 d100|0
+168 fl_veil|Flagellant Veil|k0|20..500 d20|0
+169 fl_voice|Flagellant Voice|k2|0..2 d0|3|Monk,Zealot,Heretic,
+170 fl_heresy|Flagellant Heresy|k2|0..2 d0|3|Off,Width,Tilt,
+171 fl_sacrifice|Flagellant Sacrifice|k1|0..1 d0|0
+172 fl_confess|Flagellant Confession|k1|0..1 d0|0

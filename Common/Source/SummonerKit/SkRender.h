@@ -127,18 +127,31 @@ namespace sk::render
         auto d = std::make_unique<Dsp>();
         d->prepare (sr);
         d->regenerate (seed);
-        if (memMeta.size() >= 5 && memMeta[2] > 0.0f)
+        // every slot (an engine with layers keeps them in slots 1 and up), laid out as the engine wants: slot s at s * cap
+        bool any = false;
+        if (memMeta.size() >= 5)
         {
             auto& a = d->memAudio();
             auto& m = d->memMeta();
             const int cap = d->memSlotCap();
             const double ratio = memMeta[0] > 1000.0f ? memMeta[0] / sr : 1.0;
-            const int srcLen = juce::jmin ((int) memMeta[2], (int) memAudio.size());
-            const int len = juce::jmin (cap, (int) (srcLen / ratio));
-            sk::resampleSinc (memAudio.data(), srcLen, ratio, a.data(), len);
-            m[0] = (float) len; m[1] = memMeta[3]; m[2] = memMeta[4];
-            d->memorySwapped();
+            const int slots = juce::jmin ((int) memMeta[1], (int) (memMeta.size() - 2) / 3, d->memSlots());
+            size_t off = 0;
+            for (int s = 0; s < slots; ++s)
+            {
+                const int packed = juce::jmax (0, (int) memMeta[(size_t) (2 + s * 3)]);
+                const int srcLen = juce::jmin (packed, (int) memAudio.size() - (int) off);
+                if (srcLen > 0 && (int) a.size() >= (s + 1) * cap && (int) m.size() >= (s + 1) * 3)
+                {
+                    const int len = juce::jmin (cap, (int) (srcLen / ratio));
+                    sk::resampleSinc (memAudio.data() + off, srcLen, ratio, a.data() + (size_t) s * (size_t) cap, len);
+                    m[(size_t) (s * 3)] = (float) len; m[(size_t) (s * 3 + 1)] = memMeta[(size_t) (3 + s * 3)]; m[(size_t) (s * 3 + 2)] = memMeta[(size_t) (4 + s * 3)];
+                    any = true;
+                }
+                off += (size_t) packed;
+            }
         }
+        if (any) d->memorySwapped();
         d->setOutput (sk::OutMode::stereo, 0.0);
         d->setParams (params.data());
         d->command (startCommand);
@@ -345,13 +358,24 @@ namespace sk::render
     };
 
     //==========================================================================
+    // The memory a slot edit starts from: a load still waiting for the audio thread counts
+    // (SkProcessor::readLatestMemory), so two edits before the next audio block both stay.
+    namespace detail
+    {
+        template <class Proc>
+        auto readLatest (Proc& proc, std::vector<float>& a, std::vector<float>& m, int) -> decltype (proc.readLatestMemory (a, m), void())
+        { proc.readLatestMemory (a, m); }
+        template <class Proc>
+        void readLatest (Proc& proc, std::vector<float>& a, std::vector<float>& m, long) { proc.readMemory (a, m); }
+    }
+
     // Replace one slot of an engine's memory, keeping the others (any number of
     // slots; audio is resampled to the memory's rate).
     template <class Proc>
     void setMemorySlot (Proc& proc, int slot, const std::vector<float>& audio, double audioRate, float peak)
     {
         std::vector<float> a, m;
-        proc.readMemory (a, m);
+        detail::readLatest (proc, a, m, 0);
         const double rate = m.size() >= 2 && m[0] > 1000.0f ? (double) m[0] : (proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0);
         if (m.size() < 2) m = { (float) rate, 0.0f };
         const int slots = std::max ({ (int) m[1], slot + 1, proc.numMemorySlots() });
@@ -394,7 +418,7 @@ namespace sk::render
     void setMemorySlots (Proc& proc, const std::vector<SlotLoad>& loads)
     {
         std::vector<float> a, m;
-        proc.readMemory (a, m);
+        detail::readLatest (proc, a, m, 0);
         const double rate = m.size() >= 2 && m[0] > 1000.0f ? (double) m[0] : (proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0);
         if (m.size() < 2) m = { (float) rate, 0.0f };
         int slots = std::max ((int) m[1], proc.numMemorySlots());

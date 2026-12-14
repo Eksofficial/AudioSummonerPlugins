@@ -304,8 +304,13 @@ void SirLongbodyEditor::tick()
     // re-render a moment after the last change (at once when he was asked to play)
     juce::uint64 h = 1469598103934665603ull;
     auto mixIn = [&h] (const void* data, size_t n) { auto* b = static_cast<const unsigned char*> (data); for (size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 1099511628211ull; } };
-    for (int i = 0; i < kNumParams; ++i) { const float p = typed.getParam (i); mixIn (&p, sizeof p); }
+    for (int i = 0; i < kNumParams; ++i) if (i != pDry && i != pSilence) { const float p = typed.getParam (i); mixIn (&p, sizeof p); }   // (Track and Stop After Silence do not change the file)
     const unsigned int sd = typed.currentSeed();
+    {   // the settings the head should play: the host's (Summoner Link may move the engine's own values)
+        std::vector<float> hp ((size_t) kNumParams);
+        for (int i = 0; i < kNumParams; ++i) hp[(size_t) i] = typed.getParam (i);
+        if (v.token != 0) RenderBank::get().want (v.token, sd, renderParamsHash (hp.data()));
+    }
     mixIn (&sd, sizeof sd);
     mixIn (&lastMem, sizeof lastMem);
     if (h != lastHash) { lastHash = h; dirty = true; quietTicks = 0; }
@@ -343,8 +348,10 @@ void SirLongbodyEditor::requestRender()
     {
         const auto r = renderMemory (a, m, params, sd, token, rate, cancel);   // also what the head plays
         if (r == nullptr) return false;
+        std::vector<float> fl, fr;
+        finishRender (*r, params.data(), fl, fr);   // Level and Ceiling, as the head plays it
         out = folder.getChildFile (name + ".wav");
-        if (! sk::render::writeWav (out, r->L, r->R, r->rate)) return false;
+        if (! sk::render::writeWav (out, fl, fr, r->rate)) return false;
         const juce::ScopedLock sl (sess->lock);
         sess->written.add (out.getFullPathName());
         while (sess->written.size() > 4)

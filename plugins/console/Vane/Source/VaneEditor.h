@@ -4,11 +4,12 @@
 #include "SkGameKit.h"
 #include "SkRiteSound.h"
 
-// Vane's window: Temper's console, with the room as the main screen (a top-down 7.1 room: drag a speaker's dot up and down to set its own cutoff, drag the room to place the Orbit's bright spot).
+// Vane's window (1.19.0, the path pad): a tall glass with the room in the middle (a top-down 7.1 room: drag a speaker's dot up and down to set its own cutoff,
+// drag the room to place the Orbit's bright spot) and the filter's cells down both sides; the room's place, Vane's status and the speakers in cards under it.
 class VaneConsole : public sk::con::Console, public juce::FileDragAndDropTarget
 {
 public:
-    static constexpr int kH = 716;                                // taller than the kit's 624 so the room is full size on every page
+    static constexpr int kH = 624;
     explicit VaneConsole (VaneProcessor& p);
 
     void tick() override;

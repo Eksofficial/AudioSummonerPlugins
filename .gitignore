@@ -13,3 +13,7 @@ website/.tmp-*.html
 *.f64
 build-shots/
 build-vessel/
+
+# Sanctum Blender renders (kits are copied to the project files)
+plugins/rack/Sanctum/art/blender/out/
+__pycache__/

@@ -46,7 +46,7 @@ Upmix71's second mode (UPMIX / AMBIENCE BED switch): a seeded, drifting, decorre
 In Upmix mode, a 5.1 or quad input keeps its own centre, surrounds and LFE; INPUT CENTRE, IN SURR and IN LFE (100 % = as it is, 0 removes, 200 % = +6 dB) scale them. Check offline with `tools/screenshots` `multitest <inChannels> "<Param name>=<0..1>"`.
 
 ## Upmix71 Canopy mode
-Upmix71's third mode (UPMIX / AMBIENCE BED / CANOPY): the Canopy plugin's engine (`plugins/alternative/Canopy/Source/CanopyDsp.h`, `docs/CANOPY.md`) behind Upmix71's input, output, limiter, solos and headphone preview. 12 "Canopy: ..." presets.
+Upmix71's third mode (UPMIX / AMBIENCE BED / CANOPY): the Canopy plugin's engine (`retired/Canopy/Source/CanopyDsp.h`, `docs/CANOPY.md`; the Canopy plugin itself is retired) behind Upmix71's input, output, limiter, solos and headphone preview. 12 "Canopy: ..." presets.
 
 ## Scribe
 Free UCS file namer (1.2: iXML metadata, a CHECK tab that lints existing names, category guesses and recents). RENAME mode writes renamed copies of dropped WAVs (never the originals); EXPORT mode records the audio passing through (which is never changed) to a 24-bit WAV with the UCS name. Category search runs over the official list in `SkUcs.h`. Name: `CatID(-UserCategory)_(VendorCategory-)FXName_CreatorID_SourceID(_UserData).wav` (pattern unverified against the spec). Engine: `ScribeName.h` (namespace `scribe`). Test: `tests/scribe_test.cpp`.

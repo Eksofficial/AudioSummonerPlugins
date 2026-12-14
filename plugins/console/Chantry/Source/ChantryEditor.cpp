@@ -1,4 +1,5 @@
 #include "ChantryEditor.h"
+#include "ChantryAssets.h"
 #include <algorithm>
 #include <cmath>
 
@@ -384,7 +385,7 @@ void ChantryConsole::drawVoice (juce::Graphics& g, juce::Rectangle<float> r)
 {
     using namespace sk::game;
     title (g, r, "WHAT ONE VOICE SOUNDS LIKE");
-    const auto a = r.reduced (12.0f, 30.0f).withTrimmedBottom (18.0f);
+    const auto a = r.reduced (12.0f, 0.0f).withTrimmedTop (30.0f).withTrimmedBottom (18.0f);
     g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
     grid (g, a, 6, 4);
     struct Cfg { float hp, lp, drive; };
@@ -431,153 +432,180 @@ void ChantryConsole::drawTrace (juce::Graphics& g, juce::Rectangle<float> r)
     g.setColour (kTextDim); g.drawText ("-8 S", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredLeft, false); g.drawText ("NOW", a.withTrimmedTop (a.getHeight() + 2.0f).withHeight (11.0f), juce::Justification::centredRight, false);
 }
 
+// the loop: what one pass round the loop leaves of each frequency (the loop High-pass and Low-pass), and after four and sixteen passes
+void ChantryConsole::drawLoop (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    sk::game::title (g, r, "THE LOOP . 1, 4 AND 16 PASSES");
+    const auto a = r.reduced (12.0f, 0.0f).withTrimmedTop (30.0f).withTrimmedBottom (18.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
+    g.setColour (kTextDim.withAlpha (0.25f));
+    for (float hz : { 100.0f, 1000.0f, 10000.0f }) g.drawVerticalLine ((int) (a.getX() + a.getWidth() * std::log (hz / 20.0f) / std::log (1000.0f)), a.getY(), a.getBottom());
+    g.setColour (kTextDim); g.setFont (mono (8.0f));
+    g.drawText ("100", juce::Rectangle<float> (a.getX() + a.getWidth() * std::log (5.0f) / std::log (1000.0f) - 20.0f, a.getBottom() + 2.0f, 40.0f, 11.0f), juce::Justification::centred, false);
+    g.drawText ("1k", juce::Rectangle<float> (a.getX() + a.getWidth() * std::log (50.0f) / std::log (1000.0f) - 20.0f, a.getBottom() + 2.0f, 40.0f, 11.0f), juce::Justification::centred, false);
+    g.drawText ("10k", juce::Rectangle<float> (a.getX() + a.getWidth() * std::log (500.0f) / std::log (1000.0f) - 20.0f, a.getBottom() + 2.0f, 40.0f, 11.0f), juce::Justification::centred, false);
+    const float hp = typed.getParam (pLoopHp), lp = typed.getParam (pLoopLp);
+    auto one = [hp, lp] (float hz) { const float h = hz / std::sqrt (hz * hz + hp * hp), l = lp / std::sqrt (hz * hz + lp * lp); return h * l; };
+    const int passes[3] = { 1, 4, 16 }; const float al[3] = { 1.0f, 0.6f, 0.32f };
+    for (int k = 0; k < 3; ++k)
+        sk::game::curve (g, a, [&] (float x) { const float hz = 20.0f * std::pow (1000.0f, x); const float db = 20.0f * std::log10 (std::max (1.0e-6f, std::pow (one (hz), (float) passes[k]))); return 1.0f + juce::jlimit (-36.0f, 0.0f, db) / 36.0f; },
+               kLit.withAlpha (al[k]), k == 0 ? 2.0f : 1.4f);
+    g.setColour (kTextDim); g.drawText ("0 dB", a.reduced (4.0f, 2.0f), juce::Justification::topRight, false);
+    g.drawText ("-36 dB", a.reduced (4.0f, 2.0f), juce::Justification::bottomRight, false);
+}
+
+// the small status under the hex: the lines sounding and (dark) the prompt line with its cursor
+void ChantryConsole::drawMini (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    g.setFont (mono (9.0f, false)); g.setColour (kText);
+    const auto row = [r] (int i) { return r.withTrimmedLeft (8.0f).withTrimmedTop (4.0f + 15.0f * (float) i).withHeight (15.0f); };
+    g.drawText (">> LINES " + juce::String (haveView ? view.lines : 3.0f, 1), row (0), juce::Justification::centredLeft, false);
+    const float cx = promptLine (g, row (1), mono (9.0f, false));
+    if (blink < 18) { g.setColour (kTextDim); g.fillRect (cx, row (1).getY() + 3.0f, 6.0f, 9.0f); }
+}
+
 //==============================================================================
 ChantryConsole::ChantryConsole (ChantryProcessor& p) : Console (p, "Chantry", "Chorus . comb . reverb", kW, kH), typed (p)
 {
-    panel ({ 20, 64, 560, 288 });
-    panel ({ 588, 64, 292, 140 });
-    panel ({ 588, 212, 292, 140 });
-    panel ({ 20, 362, 560, 230 });
-    panel ({ 588, 362, 292, 230 });
-    panel ({ 20, 602, 860, 88 });
-    label ("THE LINES", { 34, 367, 200, 14 });
-    label ("THE WET SOUND", { 34, 606, 200, 14 });
-    label ("THE TUNING", { 602, 367, 200, 14 });
-    label ("REGION", { 740, 216, 100, 12 }, true);
+    footFaders (pMix, pOutput);
 
-    mainScreen = screen ({ 28, 72, 544, 272 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMain (g, r); });
-    hit = std::make_unique<Hit> (*this, p);
-    hit->setBounds (juce::Rectangle<float> (28, 72, 544, 272).toNearestInt().withTrimmedTop (36).withHeight (40).reduced (14, 0));
-    addAndMakeVisible (*hit); reg (*hit);
+    //==========================================================================
+    // MAIN. The glass: Region, Feedback, Decay | Root, Scale, Tune; the Density axis and the lines in the middle. Under it the lines, the region,
+    // the notes and the wet sound.
     {
-        const auto area = barsOf (juce::Rectangle<float> (28, 72, 544, 272).reduced (1.5f));
-        lineHit = std::make_unique<LineHit> (*this, p); lineHit->setBounds (area.toNearestInt().withTrimmedTop (-2)); addAndMakeVisible (*lineHit); reg (*lineHit);
+        const juce::Rectangle<int> G (30, 72, 840, 264);
+        const auto P = padRect (G);
+        panel ({ 20, 64, 860, 280 });
+        mainScreen = glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad) { drawMain (g, pad); });
+        actionCell (cellRect (G, false, 0), "REGION", [this] { return juce::String (kRegionNames[region()]).toUpperCase(); },
+                    [] { return juce::String ("CLICK: NEXT"); }, [] { return false; },
+                    [this] { typed.setParamFromUi (pDensity, (float) kStops[(region() + 1) % 5]); },
+                    "The region of the Density axis: Flange, Chorus, Comb, Choir or Room. Click to jump the bead to the next one; drag the bead on the axis for anything between.");
+        valueCell (cellRect (G, false, 1), "FEEDBACK", pFeedback);
+        valueCell (cellRect (G, false, 2), "DECAY", pDecay);
+        choiceCell (cellRect (G, true, 0), "ROOT", pRoot);
+        choiceCell (cellRect (G, true, 1), "SCALE", pScale);
+        valueCell (cellRect (G, true, 2), "TUNE", pTune);
+        hit = std::make_unique<Hit> (*this, p);
+        hit->setBounds (P.withTrimmedTop (36).withHeight (40).reduced (14, 0));
+        addAndMakeVisible (*hit); reg (*hit);
+        lineHit = std::make_unique<LineHit> (*this, p);
+        lineHit->setBounds (barsOf (P.toFloat()).toNearestInt().withTrimmedTop (-2)); addAndMakeVisible (*lineHit); reg (*lineHit);
     }
-    statusScreen = screen ({ 596, 72, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); });
-    hexScreen = screen ({ 596, 220, 124, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); });
-    noteScreen = screen ({ 596, 494, 276, 90 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawNotes (g, r); });
-    {   // Scale is Custom: the twelve note keys take the place of the note screen
-        static const char* nn[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-        for (int i = 0; i < 12; ++i)
-            noteKeys.push_back ({ key (nn[i], { 596 + (i % 6) * 46, 496 + (i / 6) * 42, 44, 38 }, 9.5f, [this, i] { return typed.getParam (pNote0 + i) > 0.5f; },
-                                       [this, i] { flip (typed.info (pNote0 + i).id); }, typed.paramHelp (pNote0 + i)), 0 });
-    }
-
-    // the five regions as keys: jump the axis to a stop
-    for (int i = 0; i < 5; ++i)
-        key (juce::String (kRegionNames[i]).toUpperCase(), { 730, 232 + i * 22, 142, 20 }, 10.0f, [this, i] { return region() == i; }, [this, i] { typed.setParamFromUi (pDensity, (float) kStops[i]); },
-             "Jump to the " + juce::String (kRegionNames[i]) + " end of the Density axis.");
-
     // the lines
+    card ({ 20, 352, 300, 188 }, "THE LINES");
     {
-        const int ps[8] = { pDensity, pSize, pFeedback, pDecay, pDamping, pModRate, pModDepth, pSpread };
-        const char* nm[8] = { "Density", "Size", "Feedback", "Decay", "Damping", "Mod Rate", "Mod Depth", "Spread" };
-        for (int i = 0; i < 8; ++i)
+        const int ps[4] = { pSize, pDamping, pModRate, pModDepth };
+        const char* nm[4] = { "Size", "Damping", "Mod Rate", "Mod Depth" };
+        for (int i = 0; i < 4; ++i)
         {
-            auto* d = dial (ps[i], nm[i], { 28 + (i % 4) * 104, 388 + (i / 4) * 100, 100, 94 });
+            auto* d = dial (ps[i], nm[i], { 26 + i * 72, 372, 72, 94 });
             if (ps[i] == pSize)    { d->altIndex = pSizeNote; d->altLabel = "Note";     d->altOn = [this] { return typed.getParam (pSync) > 0.5f; }; }
             if (ps[i] == pModRate) { d->altIndex = pModNote;  d->altLabel = "Mod Note"; d->altOn = [this] { return typed.getParam (pSync) > 0.5f; }; }
         }
     }
-    dial (pMix, "Mix", { 446, 388, 62, 94 }); dial (pOutput, "Output", { 512, 388, 62, 94 });
-    toggleKey (pFreeze, "FREEZE", { 450, 500, 94, 36 }, 12.0f);
+    fader (pSpread, "SPREAD", { 28, 472, 284, 24 }, 56.0f);
+    toggleKey (pFreeze, "FREEZE", { 28, 502, 254, 30 }, 12.0f);
     {
-        const int pf = popPanel ("FREEZE", "Freeze fades in and out over these times; the mode sets what the frozen room does. Slow Decay lets it die over time.", 340, 204, { 360, 340 });
+        const int pf = popPanel ("FREEZE", "Freeze fades in and out over these times; the mode sets what the frozen room does. Slow Decay lets it die over time.", 340, 204, { 280, 300 });
         popCycle (pf, pFrzMode, { 12, 32, 316, 24 });
         popDial (pf, pFrzIn, "Freeze in", { 12, 62, 104, 100 }); popDial (pf, pFrzOut, "Freeze out", { 118, 62, 104, 100 });
-        popOpener (pf, { 548, 500, 22, 36 }, 11.0f, "Freeze settings: how fast it fades in and out, and the mode.");
-        const int pd = popPanel ("DUCK", "Duck lowers the room while the sound plays (the Duck dial is how much). Release is how fast the room comes back.", 340, 204, { 360, 400 });
-        popDial (pd, pDuckRel, "Duck release", { 12, 62, 104, 100 });
-        popOpener (pd, { 464, 606, 22, 18 }, 10.0f, "Duck settings: how fast the room comes back after the sound that ducked it.");
+        popOpener (pf, { 286, 502, 26, 30 }, 11.0f, "Freeze settings: how fast it fades in and out, and the mode.");
     }
-    // the tuning
+    // the region: the hex and the small status
+    card ({ 328, 352, 132, 188 }, "REGION");
+    hexScreen = screen ({ 336, 374, 116, 120 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); });
+    statusScreen = screen ({ 336, 498, 116, 34 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMini (g, r); });
+    // the notes (Scale is Custom: the twelve note keys take the place of the note screen)
+    card ({ 468, 352, 196, 188 }, "THE NOTES");
+    noteScreen = screen ({ 476, 374, 180, 158 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawNotes (g, r); });
+    {
+        static const char* nn[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        for (int i = 0; i < 12; ++i)
+            noteKeys.push_back ({ key (nn[i], { 476 + (i % 4) * 45, 376 + (i / 4) * 52, 43, 48 }, 9.5f, [this, i] { return typed.getParam (pNote0 + i) > 0.5f; },
+                                       [this, i] { flip (typed.info (pNote0 + i).id); }, typed.paramHelp (pNote0 + i)), 0 });
+    }
     // the wet sound
-    toggleKey (pSync, "TEMPO SYNC", { 28, 622, 130, 28 }, 11.0f);
-    dial (pPreDelay, "Pre-Delay", { 170, 608, 70, 80 }); dial (pLowCut, "Low Cut", { 244, 608, 70, 80 }); dial (pHighCut, "High Cut", { 318, 608, 70, 80 }); dial (pDuck, "Duck", { 392, 608, 70, 80 });
-    dial (pRoot, "Root", { 596, 388, 90, 94 }); dial (pScale, "Scale", { 690, 388, 90, 94 }); dial (pTune, "Tune", { 784, 388, 90, 94 });
+    card ({ 672, 352, 208, 188 }, "THE WET SOUND");
+    toggleKey (pSync, "TEMPO SYNC", { 680, 374, 192, 26 }, 10.5f);
+    fader (pPreDelay, "PRE-DLY", { 680, 408, 192, 24 }, 52.0f);
+    fader (pLowCut, "LOW CUT", { 680, 438, 192, 24 }, 52.0f);
+    fader (pHighCut, "HI CUT", { 680, 468, 192, 24 }, 52.0f);
+    fader (pDuck, "DUCK", { 680, 498, 192, 24 }, 52.0f);
+    {
+        const int pd = popPanel ("DUCK", "Duck lowers the room while the sound plays (the Duck fader is how much). Release is how fast the room comes back.", 340, 204, { 520, 300 });
+        popDial (pd, pDuckRel, "Duck release", { 12, 62, 104, 100 });
+        popOpener (pd, { 834, 356, 26, 16 }, 10.0f, "Duck settings: how fast the room comes back after the sound that ducked it.");
+    }
 
     //==========================================================================
-    // The main screen, small, at the top of EXTRAS and GAME (the bead and the bars work here too); the page's settings fill the drawer below it.
-    auto topGraph = [this, &p]
-    {
-        panel ({ 20, 64, 860, 126 });
-        screen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMain (g, r, true); });
-        const auto rr = juce::Rectangle<float> (28, 72, 844, 110).reduced (1.5f);
-        const auto st = stripC (rr);
-        auto h1 = std::make_unique<Hit> (*this, p);
-        h1->setBounds (juce::Rectangle<int> ((int) st.getX() - 4, (int) st.getCentreY() - 20, (int) st.getWidth() + 8, 40)); addAndMakeVisible (*h1); reg (*h1);
-        auto h2 = std::make_unique<LineHit> (*this, p);
-        h2->setBounds (barsC (rr).toNearestInt().withTrimmedTop (-2)); addAndMakeVisible (*h2); reg (*h2);
-        extraHits.push_back (std::move (h1)); extraHits.push_back (std::move (h2));
-    };
-
-    // PAGE 2: the freeze and the duck, the journey, where the lines sit, the room's tone, the loop
+    // PAGE 2: EXTRAS. The glass: Place, Send, Rotate | Rear, Loop HP, Loop LP; where the lines sit and the loop. Under it the freeze, the journey
+    // and the room's tone.
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
     beginPage (1);
-    topGraph();
-    panel ({ 20, 198, 430, 168 }); panel ({ 458, 198, 422, 168 });
-    panel ({ 20, 374, 500, 154 }); panel ({ 528, 374, 352, 154 });
-    panel ({ 20, 536, 860, 154 });
-    label ("FREEZE, DUCK AND CEILING", { 34, 203, 300, 14 });  label ("JOURNEY", { 472, 203, 200, 14 });
-    label ("WHERE THE LINES SIT", { 34, 379, 260, 14 }); label ("THE ROOM'S TONE", { 542, 379, 260, 14 });
-    label ("THE LOOP", { 34, 541, 200, 14 });
-    // the freeze, the duck and the ceiling (1.20.0: the tuning left this page; Root, Scale and Tune stay on the main page)
-    cycleKey (pFrzMode, { 28, 222, 200, 26 });
-    screen ({ 234, 222, 208, 26 }, [] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawFittedText ("Freeze is the key on the main page; it is never on in a preset.", r.reduced (6.0f, 1.0f).toNearestInt(), juce::Justification::centredLeft, 2); });
-    dial (pFrzIn, "Freeze in", { 28, 254, 100, 106 }); dial (pFrzOut, "Freeze out", { 130, 254, 100, 106 });
-    dial (pDuckRel, "Duck release", { 232, 254, 100, 106 }); dial (pCeiling, "Ceiling", { 340, 254, 100, 106 });
+    {
+        const juce::Rectangle<int> G (30, 72, 840, 264);
+        const float split = 250.0f;
+        panel ({ 20, 64, 860, 280 });
+        glass (G, [this, split] (juce::Graphics& g, juce::Rectangle<float> pad)
+        {
+            drawRoom (g, pad.withWidth (split).reduced (2.0f, 2.0f));
+            g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect (pad.getX() + split, pad.getY() + 8.0f, 1.0f, pad.getHeight() - 16.0f);
+            drawLoop (g, pad.withTrimmedLeft (split + 1.0f).reduced (2.0f, 2.0f));
+        });
+        choiceCell (cellRect (G, false, 0), "PLACE", pPlace);
+        choiceCell (cellRect (G, false, 1), "SEND", pSend);
+        valueCell (cellRect (G, false, 2), "ROTATE", pRotate);
+        valueCell (cellRect (G, true, 0), "REAR", pRearLvl);
+        valueCell (cellRect (G, true, 1), "LOOP HP", pLoopHp);
+        valueCell (cellRect (G, true, 2), "LOOP LP", pLoopLp);
+    }
+    // the freeze, the duck and the ceiling
+    card ({ 20, 352, 300, 188 }, "FREEZE, DUCK, CEILING");
+    cycleKey (pFrzMode, { 28, 374, 284, 24 });
+    dial (pFrzIn, "Freeze in", { 26, 402, 72, 98 }); dial (pFrzOut, "Freeze out", { 98, 402, 72, 98 });
+    dial (pDuckRel, "Duck rel", { 170, 402, 72, 98 }); dial (pCeiling, "Ceiling", { 242, 402, 72, 98 });
+    screen ({ 28, 504, 284, 28 }, [] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawFittedText ("Freeze is the key on the main page; it is never on in a preset.", r.reduced (6.0f, 1.0f).toNearestInt(), juce::Justification::centredLeft, 2); });
     // the journey
-    screen ({ 466, 220, 170, 102 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawJourney (g, r); });
-    cycleKey (pJMode, { 466, 328, 170, 26 });
-    dial (pJFrom, "From", { 640, 220, 118, 70 }); dial (pJTo, "To", { 758, 220, 118, 70 }); dial (pJBars, "Time", { 640, 292, 118, 70 }); dial (pJCurve, "Curve", { 758, 292, 118, 70 });
-    // the lines in the room
-    screen ({ 28, 396, 252, 126 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
-    cycleKey (pPlace, { 288, 396, 110, 26 }); cycleKey (pSend, { 402, 396, 110, 26 });
-    dial (pRotate, "Rotate", { 288, 426, 108, 96 }); dial (pRearLvl, "Rear", { 400, 426, 108, 96 });
+    card ({ 328, 352, 276, 188 }, "JOURNEY");
+    screen ({ 336, 374, 132, 126 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawJourney (g, r); });
+    cycleKey (pJMode, { 336, 506, 132, 26 });
+    dial (pJFrom, "From", { 472, 372, 64, 80 }); dial (pJTo, "To", { 536, 372, 64, 80 }); dial (pJBars, "Time", { 472, 454, 64, 80 }); dial (pJCurve, "Curve", { 536, 454, 64, 80 });
     // the room's tone
+    card ({ 612, 352, 268, 188 }, "THE ROOM'S TONE");
     {
         const int tp[5] = { pRtLow, pRtMid, pRtHigh, pEarly, pDiffuse };
         const char* tn[5] = { "Decay lows", "Decay mids", "Decay highs", "Early", "Diffusion" };
-        for (int i = 0; i < 5; ++i) dial (tp[i], tn[i], { 536 + i * 67, 400, 67, 100 });
+        for (int i = 0; i < 5; ++i) dial (tp[i], tn[i], i < 3 ? juce::Rectangle<int> (620 + i * 84, 372, 84, 80) : juce::Rectangle<int> (662 + (i - 3) * 84, 454, 84, 80));
     }
-    // the loop
-    dial (pLoopHp, "High-pass", { 28, 560, 96, 94 }); dial (pLoopLp, "Low-pass", { 126, 560, 96, 94 });
-    screen ({ 236, 556, 636, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
-    {
-        // what one pass round the loop leaves of each frequency (the loop High-pass and Low-pass), and after four and sixteen passes
-        sk::game::title (g, r, "THE LOOP . WHAT IS LEFT AFTER 1, 4 AND 16 PASSES");
-        const auto a = r.reduced (12.0f, 0.0f).withTrimmedTop (26.0f).withTrimmedBottom (16.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
-        g.setColour (kTextDim.withAlpha (0.25f));
-        for (float hz : { 100.0f, 1000.0f, 10000.0f }) g.drawVerticalLine ((int) (a.getX() + a.getWidth() * std::log (hz / 20.0f) / std::log (1000.0f)), a.getY(), a.getBottom());
-        g.setColour (kTextDim); g.setFont (mono (8.0f));
-        g.drawText ("100", juce::Rectangle<float> (a.getX() + a.getWidth() * std::log (5.0f) / std::log (1000.0f) - 20.0f, a.getBottom() + 2.0f, 40.0f, 11.0f), juce::Justification::centred, false);
-        g.drawText ("1k", juce::Rectangle<float> (a.getX() + a.getWidth() * std::log (50.0f) / std::log (1000.0f) - 20.0f, a.getBottom() + 2.0f, 40.0f, 11.0f), juce::Justification::centred, false);
-        g.drawText ("10k", juce::Rectangle<float> (a.getX() + a.getWidth() * std::log (500.0f) / std::log (1000.0f) - 20.0f, a.getBottom() + 2.0f, 40.0f, 11.0f), juce::Justification::centred, false);
-        const float hp = typed.getParam (pLoopHp), lp = typed.getParam (pLoopLp);
-        auto one = [hp, lp] (float hz) { const float h = hz / std::sqrt (hz * hz + hp * hp), l = lp / std::sqrt (hz * hz + lp * lp); return h * l; };
-        const int passes[3] = { 1, 4, 16 }; const float al[3] = { 1.0f, 0.6f, 0.32f };
-        for (int k = 0; k < 3; ++k)
-            sk::game::curve (g, a, [&] (float x) { const float hz = 20.0f * std::pow (1000.0f, x); const float db = 20.0f * std::log10 (std::max (1.0e-6f, std::pow (one (hz), (float) passes[k]))); return 1.0f + juce::jlimit (-36.0f, 0.0f, db) / 36.0f; },
-                   kLit.withAlpha (al[k]), k == 0 ? 2.0f : 1.4f);
-        g.setColour (kTextDim); g.drawText ("0 dB", a.reduced (4.0f, 2.0f), juce::Justification::topRight, false);
-        g.drawText ("-36 dB", a.reduced (4.0f, 2.0f), juce::Justification::bottomRight, false);
-    });
 
     //==========================================================================
     // PAGE 3: GAME. The crowd and the menace
     beginPage (2);
     gameBand (pMenace, "Menace");                                              // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
-    panel ({ 20, 198, 560, 252 }); panel ({ 588, 198, 292, 252 }); panel ({ 20, 458, 560, 232 }); panel ({ 588, 458, 292, 232 });
-    label ("CROWD", { 34, 203, 200, 14 }); label ("MENACE", { 602, 203, 200, 14 }); label ("OVER TIME", { 34, 463, 200, 14 }); label ("OUTPUT", { 602, 463, 200, 14 });
-    screen ({ 28, 220, 544, 116 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCrowd (g, r); });
-    dial (pCrowd, "Crowd", { 28, 342, 100, 100 }); dial (pCrowdLvl, "Level", { 132, 342, 100, 100 }); dial (pCrowdScatter, "Scatter", { 236, 342, 100, 100 }); dial (pCrowdDetune, "Detune", { 340, 342, 100, 100 });
-    cycleKey (pCrowdType, { 448, 348, 124, 32 });
-    screen ({ 448, 384, 124, 58 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Whispers, Chant, Horde, Swarm.", 8.0f); });
-    screen ({ 596, 220, 276, 124 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawVoice (g, r); });
-    dial (pMenace, "Menace", { 596, 348, 130, 96 });
-    screen ({ 732, 348, 140, 96 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::note (g, r, "Menace widens the drift, darkens and roughens the voices and makes them tremble. One value for a game.", 8.0f); });
-    screen ({ 28, 482, 544, 202 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawTrace (g, r); });
-    screen ({ 596, 482, 276, 202 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    {
+        const juce::Rectangle<int> G (30, 206, 840, 190);
+        panel ({ 20, 198, 860, 206 });
+        glass (G, [this] (juce::Graphics& g, juce::Rectangle<float> pad)
+        {
+            const float split = 260.0f;
+            drawCrowd (g, pad.withWidth (split).reduced (2.0f, 2.0f));
+            g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect (pad.getX() + split, pad.getY() + 8.0f, 1.0f, pad.getHeight() - 16.0f);
+            drawTrace (g, pad.withTrimmedLeft (split + 1.0f).reduced (2.0f, 2.0f));
+        });
+        valueCell (cellRect (G, false, 0), "CROWD", pCrowd);
+        valueCell (cellRect (G, false, 1), "LEVEL", pCrowdLvl);
+        choiceCell (cellRect (G, false, 2), "VOICES", pCrowdType);
+        valueCell (cellRect (G, true, 0), "SCATTER", pCrowdScatter);
+        valueCell (cellRect (G, true, 1), "DETUNE", pCrowdDetune);
+        valueCell (cellRect (G, true, 2), "MENACE", pMenace);
+    }
+    card ({ 20, 412, 560, 128 }, {});
+    screen ({ 28, 420, 544, 114 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawVoice (g, r); });
+    card ({ 588, 412, 292, 128 }, "EVERY SPEAKER");
+    screen ({ 596, 430, 276, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::drawMeters (g, r.reduced (6.0f, 4.0f), meters); });
     beginPage (0);
+    if (noteScreen != nullptr) keepFlat (*noteScreen);                         // the note keys and the note screen swap places with the scale
+    for (auto& nk : noteKeys) keepFlat (*nk.first);
+    enable3D (ChantryAssets::getNamedResource, "Chantry");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }

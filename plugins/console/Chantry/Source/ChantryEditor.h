@@ -3,12 +3,12 @@
 #include "ChantryProcessor.h"
 #include "SkGameKit.h"
 
-// Chantry's window: the Density axis across the top of the main screen (drag the bead), the lines below it (a bar for each, as long as its delay,
-// coloured by the note it is tuned to), the tuning on the right with the twelve notes lit.
+// Chantry's window (1.22.0, the path pad): the main glass holds the Density axis (drag the bead) and the lines (a bar for each, as long as its delay,
+// coloured by the note it is tuned to) between the region, feedback and decay cells and the root, scale and tune cells.
 class ChantryConsole : public sk::con::Console
 {
 public:
-    static constexpr int kW = 900, kH = 720;
+    static constexpr int kW = 900, kH = 624;
     explicit ChantryConsole (ChantryProcessor& p);
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
@@ -21,6 +21,8 @@ private:
     void drawNotes (juce::Graphics& g, juce::Rectangle<float> r);
     void drawJourney (juce::Graphics& g, juce::Rectangle<float> r);
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawLoop (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawMini (juce::Graphics& g, juce::Rectangle<float> r);
     // page 3 (GAME): the crowd, the menace
     void drawCrowd (juce::Graphics& g, juce::Rectangle<float> r);
     void drawVoice (juce::Graphics& g, juce::Rectangle<float> r);

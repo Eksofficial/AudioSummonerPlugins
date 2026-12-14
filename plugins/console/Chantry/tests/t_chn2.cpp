@@ -89,7 +89,7 @@ int main()
     {
         auto low = [] (float hp) { Rig r; r.set (pDensity, 50); r.set (pFeedback, 85); r.set (pMix, 100); r.set (pLoopHp, hp); r.set (pSize, 70); auto o = run (r, 2, 100000, 9600, 0.4); return gz (o[0], 30000, 100000, 90.0) + gz (o[0], 30000, 100000, 140.0); };
         check (low (2000) < 0.6 * low (20), "Loop High-pass 2 kHz keeps the lows from building up");
-        auto high = [] (float lp) { Rig r; r.set (pDensity, 50); r.set (pFeedback, 85); r.set (pMix, 100); r.set (pLoopLp, lp); r.set (pSize, 70); auto o = run (r, 2, 100000, 9600, 0.4); return gz (o[0], 30000, 100000, 5000.0) + gz (o[0], 30000, 100000, 7000.0); };
+        auto high = [] (float lp) { Rig r; r.set (pDensity, 50); r.set (pFeedback, 85); r.set (pMix, 100); r.set (pLoopLp, lp); r.set (pSize, 70); auto o = run (r, 2, 100000, 9600, 0.4); return gz (o[0], 11000, 20000, 5000.0) + gz (o[0], 11000, 20000, 7000.0); };   // measured while the loop still rings, after the first pass (at 30000+ it had died away to about -170 dB)
         check (high (1500) < 0.5 * high (20000), "Loop Low-pass 1.5 kHz darkens the loop");
     }
     // 8. freeze fades: a long Freeze Out lets the frozen sound go slowly

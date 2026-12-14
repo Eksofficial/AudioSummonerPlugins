@@ -7,10 +7,14 @@
 #include <memory>
 #include <set>
 
-// Thud's window. MAIN is four columns in the order of the signal, each with its graph on top: 1 LISTEN (the detector scope, Sensitivity and AUTO SENS,
-// Listen, Retrigger, Look-ahead, Pre-roll, the detector band), 2 THE THUMP (the next thump, Shape, Velocity, Pitch, Drop, Attack, Length, Weight, Hard Hits,
-// the Shape / Weight / Tuning / Colour popovers, FIRE and FIRE HARD), 3 BLEND (thump against the sound, Make Room, Level, Mix, LFE Send, Route, Phase Align),
-// 4 OUT (levels, Ceiling, Output, Wet Only), and a status line. Page 3 (GAME): the Weight graphs, the hit pad, the combo trace and the 7.1 meters.
+// Thud's window (1.8.0: the path pad, Prism's layout). MAIN: the glass (Listen, Auto Sens, Velocity | Shape, Key, Note; the detector and the next thump with the mode
+// and fire keys over them), the cards TRIGGER, TONE AND MOVEMENT and BLEND, and Mix / Wet Only / Output at the foot. SOUND: Route, Phase Align, LFE Send |
+// Shape, Humanize, Seed; the Weight graphs and the next thump; the cards SHAPE, COLOUR and TRY IT. GAME: the game band, the combo and the hits on the glass,
+// WEIGHT and EVERY SPEAKER. Before 1.8.0 (no popovers). MAIN: a mode bar (IMPACT / WHOOSH / WHOOSH + IMPACT, FIRE, FIRE HARD, WHOOSH TEST), then the flow in four columns:
+// 1 TRIGGER (the detector scope with draggable threshold, Gate and Whoosh Floor / Top lines; AUTO SENS, Listen, Sensitivity, Gate, Retrigger, the detector band,
+// Look-ahead, Whoosh Floor / Top, Pre-roll), 2 + 3 under one wide preview of the next thump: TONE (Shape, Pitch with its note, Snap, Fine, Root, Scale) and
+// MOVEMENT (Punch, Drop, Attack, Length, Weight, Hard Hits), 4 BLEND (levels, Level, Make Room, Mix, Output, Ceiling, Velocity, Wet Only), and a status line.
+// SOUND (page 2): the Weight graphs and the preview, the shapes' dials, Colour, Route and a hit pad. GAME (page 3): the game band, Weight, pad, combo, 7.1 meters.
 // a transparent layer over a graph: the mouse (a Touch) plus what the pointer is over, and the screen to repaint
 struct Grab : sk::game::Touch
 {
@@ -29,7 +33,7 @@ struct Grab : sk::game::Touch
 class ThudConsole : public sk::con::Console
 {
 public:
-    static constexpr int kW = 900, kH = 672;
+    static constexpr int kW = 900, kH = 624;
     explicit ThudConsole (ThudProcessor& p);
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
@@ -37,9 +41,7 @@ public:
 private:
     void drawScope (juce::Graphics& g, juce::Rectangle<float> r, bool big);
     void drawPreview (juce::Graphics& g, juce::Rectangle<float> r, bool big);
-    void drawState (juce::Graphics& g, juce::Rectangle<float> r);
     void drawBlend (juce::Graphics& g, juce::Rectangle<float> r);
-    void drawOut (juce::Graphics& g, juce::Rectangle<float> r);
     void drawPad (juce::Graphics& g, juce::Rectangle<float> r);
     void drawWeight (juce::Graphics& g, juce::Rectangle<float> r);
     void drawCombo (juce::Graphics& g, juce::Rectangle<float> r);
@@ -55,6 +57,7 @@ private:
     PGeom pgeom (juce::Rectangle<float> r, bool big) const;
     juce::Rectangle<float> weightCol (juce::Rectangle<float> r, int k) const;
     juce::Rectangle<float> scopeArea (juce::Rectangle<float> r) const;
+    bool scopeLine (juce::Rectangle<float> a, int h, float& y) const;
     juce::Rectangle<float> comboArea (juce::Rectangle<float> r) const;
     float weightVal (int k, float w) const;
     int hitTest (int kind, juce::Point<float> p, juce::Rectangle<float> r, juce::MouseCursor::StandardCursorType& cur) const;
@@ -70,7 +73,7 @@ private:
     std::set<int> openG;
     float spanLock = 0.0f;
 
-    struct Sample { float fast, slow, thr; bool hit; float thump; };
+    struct Sample { float fast, slow, thr; bool hit; float thump, swell; };
     struct Ring { float t0, strength; };
 
     ThudProcessor& typed;
@@ -84,8 +87,16 @@ private:
     sk::game::MeterState meters;
     std::vector<std::pair<sk::con::Key*, int>> cycles;
     std::vector<std::unique_ptr<sk::con::Screen>> popScreens;
-    sk::con::Screen* weightScreen = nullptr;
-    sk::con::Key* swellOff = nullptr;
-    sk::con::Key* autoKey = nullptr;
     unsigned int lastAuto = 0; int autoShow = 0; bool autoSeen = false;
+    juce::String autoText;         // what the AUTO SENS cell shows after an answer
+
+    // the path pad: graphs drawn on the glass (a Grab over each area takes the mouse), and keys drawn on the glass
+    Grab* attachArea (juce::Rectangle<int> area, sk::con::Screen* under, int kind, const juce::String& tip);
+    void drawOn (juce::Graphics& g, const Grab* gr, juce::Rectangle<int> glassAt, std::function<void (juce::Graphics&, juce::Rectangle<float>)> fn);
+    struct GKey { juce::Rectangle<int> r; juce::String text; std::function<bool()> on; int page = 0; };
+    std::vector<GKey> gkeys;
+    void glassKey (int page, juce::Rectangle<int> r, const juce::String& text, std::function<bool()> on, std::function<void()> click, const juce::String& tip);
+    void drawGlassKeys (juce::Graphics& g, int page, juce::Point<int> glassPos);
+    juce::String noteName (float hz, int* cents = nullptr) const;
+    Grab* mScope = nullptr; Grab* mPrev = nullptr; Grab* sWeight = nullptr; Grab* sPrev = nullptr; Grab* gCombo = nullptr; Grab* gHits = nullptr;
 };

@@ -52,6 +52,8 @@ static void check (juce::Component& c, juce::StringArray& out, int depth)
     }
 }
 
+extern "C" bool shotClickKey (void*, const char*);   // kitstyle.cpp, one per plugin: clicks a console key (MAIN / EXTRAS / GAME)
+static bool clickKey (juce::Component& c, const juce::String& tipStart) { return shotClickKey (&c, tipStart.toRawUTF8()); }
 static juce::Button* findButton (juce::Component& c, const juce::String& tipStart)
 {
     for (auto* k : c.getChildren())
@@ -600,13 +602,19 @@ int main (int argc, char** argv)
         }
         if (argc > 4) suffix = juce::String ("_") + argv[4];
     }
-    if (const char* sk = std::getenv ("SHOT_SET"))      // SHOT_SET=name=value: a state attribute set before the window opens (works with any mode, e.g. perf)
+    if (const char* sk = std::getenv ("SHOT_SET"))      // SHOT_SET=name=value[,name=value...]: state attributes, or saved parameters by id, set before the window opens (works with any mode, e.g. perf)
     {
-        const auto kv = juce::StringArray::fromTokens (juce::String (sk), "=", "");
         juce::MemoryBlock mb; p->getStateInformation (mb);
         if (auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize()))
         {
-            xml->setAttribute (kv[0], kv[1]);
+            for (const auto& pair : juce::StringArray::fromTokens (juce::String (sk), ",", ""))
+            {
+                const auto kv = juce::StringArray::fromTokens (pair, "=", "");
+                bool asParam = false;
+                for (auto* c : xml->getChildWithTagNameIterator ("PARAM"))
+                    if (c->getStringAttribute ("id") == kv[0]) { c->setAttribute ("value", kv[1]); asParam = true; }
+                if (! asParam) xml->setAttribute (kv[0], kv[1]);
+            }
             juce::MemoryBlock nb; juce::AudioProcessor::copyXmlToBinary (*xml, nb);
             p->setStateInformation (nb.getData(), (int) nb.getSize());
         }
@@ -683,6 +691,7 @@ int main (int argc, char** argv)
     {
         const auto parts = juce::StringArray::fromTokens (juce::String (argv[3]).substring (5), ":", "");
         if (auto* b = findButton (*ed, parts[0])) { b->triggerClick(); juce::MessageManager::getInstance()->runDispatchLoopUntil (900); }
+        else if (clickKey (*ed, parts[0])) juce::MessageManager::getInstance()->runDispatchLoopUntil (900);
         const auto imgV = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
         const auto fv = out.getChildFile (juce::String (argv[2]) + "_" + (parts.size() > 1 ? parts[1] : juce::String ("view")) + ".png");
         fv.deleteFile();

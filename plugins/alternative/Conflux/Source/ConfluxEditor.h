@@ -442,7 +442,7 @@ namespace cfx::ui
 
         ConfluxProcessor& proc;
         sk::rite::LookAndFeel lnf;
-        juce::TooltipWindow tips;
+        sk::help::StyledTipWindow tips;   // the kit's tip card, always on
         brand::Hook brandHook { *this };
         sk::rite::Chip chip;
         sk::rite::RiteButton rollBtn { "ROLL" };

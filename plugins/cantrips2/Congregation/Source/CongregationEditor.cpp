@@ -363,6 +363,9 @@ void CongregationEditor::tick()
 {
     bindButton->busy = loop.busy();
     bindButton->repaint();
+    // (1.14.0) the Loop button follows the parameter, so a preset, undo or automation shows what BIND LOOP will render
+    const int loopNow = juce::jlimit (0, 3, (int) std::lround (typed.getParam (pLoop)));
+    if (loopNow != shownLoop) { shownLoop = loopNow; loopButton->setButtonText ("Loop: " + juce::String (kLoops[loopNow])); }
     if (stage.haveView)
     {
         const auto& v = stage.view;

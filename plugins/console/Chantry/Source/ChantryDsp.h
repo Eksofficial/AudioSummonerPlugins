@@ -53,14 +53,14 @@ namespace chn
             for (auto& a : apd) { a[0].init ((int) (0.0071 * sr) + 2); a[1].init ((int) (0.0107 * sr) + 2); a[2].init ((int) (0.0163 * sr) + 2); }
             earlyRing.init ((int) (0.12 * sr) + 16); cring.init ((int) (0.25 * sr) + 16);
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
-            cached = false; snapped = false; gSnap = false; naRun = 0; smK = 1.0 - sk::timeCoef (0.010, sr);
+            cached = false; snapped = false; gSnap = false; naRun = 0; smK = 1.0 - sk::timeCoef (0.010, sr); crowdK = 1.0 - std::exp (-1.0 / (0.03 * sr)); jStep = 1.0 / (0.01 * sr); crowdSnap = false; lcS = 20.0; hcS = 20000.0;
             reset();
         }
         void reset()
         {
             for (auto& l : ln) { l.ring.clear(); l.lpState = 0.0; }
             for (auto& l : lim) l.reset();
-            wetSpec.reset(); yin.reset(); for (auto& a : apd) for (auto& x : a) x.clear(); earlyRing.clear(); cring.clear(); for (auto& c : cv) c = CVoice(); crowdOutPk = 0.0; frzAmt = 0.0; jT = 0.0; jRunning = false; inEnv = 0.0; quietFor = 0; trackedPC = 0; rearmed = true; for (auto& l : ln) { l.loSt = l.hiSt = l.hpSt = l.lp2 = 0.0; }
+            wetSpec.reset(); yin.reset(); for (auto& a : apd) for (auto& x : a) x.clear(); earlyRing.clear(); cring.clear(); for (auto& c : cv) c = CVoice(); crowdOutPk = 0.0; frzAmt = 0.0; frzLoop = 0.0; preInit = false; difS = diffuse; earlyS = early; jT = 0.0; jRunning = false; inEnv = 0.0; quietFor = 0; trackedPC = 0; rearmed = true; for (auto& l : ln) { l.loSt = l.hiSt = l.hpSt = l.lp2 = 0.0; }
             for (auto& r : pd) r.clear(); for (auto& b : hp) b.reset(); for (auto& b : lp) b.reset(); duckSm = 1.0;
             tick = 0; lfoPhase = 0.0; dcIn = dcOut = 0.0; inPk = outPk = 0.0;
         }
@@ -95,7 +95,7 @@ namespace chn
             place = std::clamp ((int) (v[pPlace] + 0.5f), 0, 3); rotateRad = v[pRotate] * 0.017453292519943295; rearLin = sk::dbToLin (v[pRearLvl]); send = std::clamp ((int) (v[pSend] + 0.5f), 0, 1);
             rtLow = v[pRtLow]; rtMid = v[pRtMid]; rtHigh = v[pRtHigh]; early = v[pEarly] * 0.01; diffuse = v[pDiffuse] * 0.01;
             crowdN = v[pCrowd]; crowdType = std::clamp ((int) (v[pCrowdType] + 0.5f), 0, 3); crowdLin = sk::dbToLin (v[pCrowdLvl]); crowdScat = v[pCrowdScatter] * 0.01; crowdDet = v[pCrowdDetune] * 0.01; menace = v[pMenace] * 0.01;
-            if (! gSnap || ! snapped) { dryS = dryW; wetS = wetW; crowdS = crowdW; outS = outG; for (int k = 0; k < kLines; ++k) trimS[k] = trim[k]; gSnap = true; }
+            if (! gSnap || ! snapped) { dryS = dryW; wetS = wetW; crowdS = crowdW; outS = outG; for (int k = 0; k < kLines; ++k) trimS[k] = trim[k]; difS = diffuse; earlyS = early; gSnap = true; }
             loopHp = v[pLoopHp]; loopLp = v[pLoopLp]; frzIn = v[pFrzIn]; frzOut = v[pFrzOut]; frzSlow = v[pFrzMode] > 0.5f; duckRel = v[pDuckRel];
         }
 
@@ -171,42 +171,66 @@ namespace chn
             const int n = numIn >= 8 ? 8 : (numIn >= 6 ? 6 : std::max (1, std::min (2, numIn)));
             slotsUsed = n;
             if ((tick++ & 15) == 0) update (n);
-            const double inL = in[0], inR = n >= 2 ? in[1] : in[0], mono = in[0];
-            // the pre-delay: the lines hear the sound a little late
-            pd[0].push (inL); pd[1].push (inR); pd[2].push (mono);
-            preSm += (preMs * 0.001 * sr - preSm) * 0.002;
-            double sL = inL, sR = inR, sM = mono;
-            if (preSm > 1.0) { const double d = std::min (preSm, (double) pd[0].size - 8.0); sL = pd[0].read (d); sR = pd[1].read (d); sM = pd[2].read (d); }
-            const double dkLvl = fast.process (mono);
+            double inL = in[0], inR = n >= 2 ? in[1] : in[0];
+            if (n > 2)                                                                  // 1.22.0: on 5.1 / 7.1 the centre and the surrounds feed the lines too (they used to hear L and R only)
+            {
+                double sl = in[4], sr2 = in[5]; if (n >= 8) { sl += in[6]; sr2 += in[7]; }
+                inL += 0.7071 * (in[2] + sl); inR += 0.7071 * (in[2] + sr2);
+            }
+            const double mono = 0.5 * (inL + inR), peakIn = std::max (std::abs (inL), std::abs (inR));   // 1.22.0: Duck, On Play and Follow Pitch hear both sides (they heard the left only)
+            // the pre-delay: the lines hear the sound a little late (1.22.0: a change crossfades to the new time instead of sweeping, which bent the pitch and clicked)
+            pd[0].push (inL); pd[1].push (inR);
+            {
+                const double preT = std::clamp (preMs * 0.001 * sr, 0.0, (double) pd[0].size - 8.0);
+                if (! preInit) { preA = preB = preT; preX = 1.0; preInit = true; }
+                if (preX >= 1.0 && std::abs (preT - preA) > 0.5) { preB = preT; preX = 0.0; }
+            }
+            double sL, sR;
+            if (preX < 1.0)
+            {
+                preX = std::min (1.0, preX + 1.0 / (0.02 * sr));
+                const double g = std::sin (preX * 1.5707963267948966), h = std::cos (preX * 1.5707963267948966);
+                sL = h * pd[0].read (preA) + g * pd[0].read (preB); sR = h * pd[1].read (preA) + g * pd[1].read (preB);
+                if (preX >= 1.0) preA = preB;
+            }
+            else { sL = pd[0].read (preA); sR = pd[1].read (preA); }
+            double sM = 0.5 * (sL + sR);
+            const double dkLvl = fast.process (peakIn);
             { const double x = std::min (1.0, dkLvl * 7.0), tg = 1.0 - duck * x; duckSm += (tg - duckSm) * (tg < duckSm ? 0.01 : 1.0 - std::exp (-1.0 / (std::max (0.02, duckRel) * 0.001 * sr))); }
             // the input's level (a new note or hit starts a Journey) and pitch (Follow pitch moves the root); the rings turn
-            { const double l = std::abs (mono); inEnv = l > inEnv ? 0.99 * inEnv + 0.01 * l : 0.9995 * inEnv + 0.0005 * l; }
+            { const double l = peakIn; inEnv = l > inEnv ? 0.99 * inEnv + 0.01 * l : 0.9995 * inEnv + 0.0005 * l; }
             if (inEnv > 0.04 && rearmed) { rearmed = false; if (jMode == 2) { jT = 0.0; jRunning = true; } }
             if (inEnv < 0.015) { if (++quietFor > (int) (0.25 * sr)) rearmed = true; } else quietFor = 0;
             if (followRoot) { yin.push (mono); if ((tick & 255) == 0 && yin.voiced && yin.conf > 0.6 && yin.f0 > 30.0) trackedPC = ((int) std::lround (12.0 * std::log2 (yin.f0 / 261.6255653)) % 12 + 12) % 12; }
             ringPh += 6.283185307179586 * 0.05 / sr; if (ringPh > 6.283185307179586) ringPh -= 6.283185307179586;
-            { const double tgt = freeze ? 1.0 : 0.0, cf = tgt > frzAmt ? 1.0 - std::exp (-1.0 / (std::max (0.005, frzIn) * sr)) : 1.0 - std::exp (-1.0 / (std::max (0.005, frzOut) * sr)); frzAmt += (tgt - frzAmt) * cf; }
+            { const double tgt = freeze ? 1.0 : 0.0, cf = tgt > frzAmt ? 1.0 - std::exp (-1.0 / (std::max (0.005, frzIn) * sr)) : 1.0 - std::exp (-1.0 / (std::max (0.005, frzOut) * sr)); frzAmt += (tgt - frzAmt) * cf;
+              // 1.22.0: the loop closes in 2 ms when Freeze goes on (only the input fades over Freeze In), so nothing held is lost on the way in
+              frzLoop += (tgt - frzLoop) * (freeze ? 1.0 - std::exp (-1.0 / (0.002 * sr)) : cf); }
+            rfS += ((room > 0.5 ? 1.0 : 0.0) - rfS) * (1.0 - std::exp (-1.0 / (0.03 * sr)));
             // diffusion: the lines hear a smeared sound
-            if (diffuse > 0.001)
+            difS += (diffuse - difS) * smK;                                             // 1.22.0: Diffusion glides, and its all-passes always run (switching it on clicked)
             {
-                const double g = 0.35 + 0.35 * diffuse;
+                const double g = 0.35 + 0.35 * difS;
                 const double dL = apd[0][2].process (apd[0][1].process (apd[0][0].process (sL, g), g), g), dR = apd[1][2].process (apd[1][1].process (apd[1][0].process (sR, g), g), g);
-                sL = sL * (1.0 - diffuse) + dL * diffuse; sR = sR * (1.0 - diffuse) + dR * diffuse; sM = 0.5 * (sL + sR);
+                if (difS > 1.0e-4) { sL = sL * (1.0 - difS) + dL * difS; sR = sR * (1.0 - difS) + dR * difS; sM = 0.5 * (sL + sR); }
             }
             const int na = std::max (1, (int) std::ceil (nAct - 1.0e-9));
             // 1.21.0: a line that comes back on starts empty (it used to keep the sound it held when it went off, and played it again)
-            for (int k = naRun; k < na; ++k) { Line& l = ln[(size_t) k]; l.ring.clear(); l.lpState = l.loSt = l.hiSt = l.hpSt = l.lp2 = 0.0; l.level = 0.0; }
+            for (int k = naRun; k < na; ++k) { Line& l = ln[(size_t) k]; l.ring.clear(); l.lpState = l.loSt = l.hiSt = l.hpSt = l.lp2 = 0.0; l.level = 0.0; l.inj = tick > 1 ? 0.0 : 1.0; }
             naRun = na;
             // 1. what the lines say now
             double rd[kLines], sum = 0.0, gsq = 0.0;
             for (int k = 0; k < na; ++k)
             {
                 Line& l = ln[(size_t) k];
-                l.len += (l.target - l.len) * lenK;
-                const double lfo = std::sin (lfoPhase + 6.283185307179586 * (double) k / (double) na);
+                // 1.22.0: a length that has to move by more than an octave at once (Tempo Sync, Journey, a jump of Size or Density) dips the line for 10 ms and jumps,
+                // instead of sweeping the whole delay in a few ms (a loud whoosh and a click); smaller moves still glide
+                if (l.jumping) { l.jg -= jStep; if (l.jg <= 0.0) { l.jg = 0.0; l.len = l.target; l.jumping = false; } }
+                else { if (l.jg < 1.0) l.jg = std::min (1.0, l.jg + jStep); l.len += (l.target - l.len) * lenK; }
+                const double lfo = std::sin (lfoPhase + 6.283185307179586 * (double) k / std::max (1.0, nAct));     // 1.22.0: spaced by the smooth line count (a new line moved every line's wave at once)
                 double d = l.len + modSamples * lfo;
                 d = std::clamp (d, 2.0, (double) l.ring.size - 8.0);
-                rd[k] = readCubic (l.ring, d);
+                rd[k] = readCubic (l.ring, d) * l.jg;
                 sum += rd[k] * l.gain; gsq += l.gain * l.gain;                          // 1.21.0: a line joins the room's matrix as it fades in
             }
             lfoPhase += 6.283185307179586 * modRateNow / sr; if (lfoPhase > 6.283185307179586) lfoPhase -= 6.283185307179586;
@@ -221,36 +245,42 @@ namespace chn
                 l.loSt = l.loK * l.loSt + (1.0 - l.loK) * mixed; l.hiSt = l.hiK * l.hiSt + (1.0 - l.hiK) * mixed;
                 const double mixedAdj = mixed + room * (l.rLow * l.loSt + l.rHigh * (mixed - l.hiSt));
                 double fbv = (1.0 - room) * l.fbSelf * own + room * l.fbRoom * mixedAdj;                    // signed own feedback, then the room's matrix
-                if (frzAmt > 0.0005) { const double fz = ((1.0 - room) * own + room * mixedAdj) * (frzSlow ? 0.9998 : 1.0); fbv = (1.0 - frzAmt) * fbv + frzAmt * fz; }
-                if (l.hpK > 0.0) { l.hpSt = l.hpK * l.hpSt + (1.0 - l.hpK) * fbv; fbv -= l.hpSt; }       // the loop's own high-pass
-                l.lpState = l.lpK * l.lpState + (1.0 - l.lpK) * fbv; double fbd = (1.0 - frzAmt) * l.lpState + frzAmt * fbv;
-                if (l.lpK2 > 0.0) { l.lp2 = l.lpK2 * l.lp2 + (1.0 - l.lpK2) * fbd; fbd = l.lp2; }           // the loop's own low-pass
+                // 1.22.0: a frozen loop is lossless: each line on its own, or the whole room's matrix (a blend of the two lost the sound), with no tone tilt or loop filters
+                if (frzLoop > 0.0005) { const double fz = ((1.0 - rfS) * own + rfS * mixed) * l.slowG; fbv = (1.0 - frzLoop) * fbv + frzLoop * fz; }
+                if (l.hpK > 0.0) { l.hpSt = l.hpK * l.hpSt + (1.0 - l.hpK) * fbv; fbv -= (1.0 - frzLoop) * l.hpSt; }       // the loop's own high-pass
+                l.lpState = l.lpK * l.lpState + (1.0 - l.lpK) * fbv; double fbd = (1.0 - frzLoop) * l.lpState + frzLoop * fbv;
+                if (l.lpK2 > 0.0) { l.lp2 = l.lpK2 * l.lp2 + (1.0 - l.lpK2) * fbd; fbd = (1.0 - frzLoop) * l.lp2 + frzLoop * fbd; }           // the loop's own low-pass
                 fbd = softClip (fbd);
                 // what the line hears: even lines lean to the left input, odd lines to the right, and a line with no partner (one line, or the last of an odd number) hears both
-                const bool lone = (k == na - 1) && (na & 1);
-                const double src = n < 2 ? sM : (lone ? 0.5 * (sL + sR) : ((send == 0 ? sideR[k] : (k & 1)) ? 0.25 * sL + 0.75 * sR : 0.75 * sL + 0.25 * sR));
-                l.ring.push (src * injG * (1.0 - frzAmt) + fbd);
+                // (1.22.0: a line that is joining its partner moves from both inputs to its own side as the partner fades in, and a change of side glides)
+                l.sw += ((send == 0 ? sideR[k] : (double) (k & 1)) - l.sw) * 0.003;
+                const double src = n < 2 ? sM : l.lam * 0.5 * (sL + sR) + (1.0 - l.lam) * ((0.75 - 0.5 * l.sw) * sL + (0.25 + 0.5 * l.sw) * sR);
+                // while frozen, the input that still comes in over Freeze In adds up to about one pass, so a long Freeze In does not pile the sound up
+                const double injF = (1.0 - frzLoop + frzLoop * l.frzInj) * l.inj;
+                if (l.inj < 1.0) l.inj = std::min (1.0, l.inj + 2.0 * jStep);                // 1.22.0: a line that has just come on starts hearing the input over 5 ms (a hard start clicked a line-length later)
+                l.ring.push (src * injG * (1.0 - frzAmt) * injF + fbd);
                 trimS[k] += (trim[k] - trimS[k]) * smK;                                   // 1.21.0: line levels glide
                 const double lv = rd[k] * l.gain * trimS[k];
                 l.level = std::max (l.level * 0.9997, std::abs (lv));
                 // place the line round the room
-                if (send == 0) { for (int c = 0; c < n; ++c) { l.cur[c] += (l.pan[c] - l.cur[c]) * 0.003; wet[c] += lv * l.cur[c]; } }      // Channel: a change of side glides over a few ms
-                else for (int c = 0; c < n; ++c) wet[c] += lv * l.pan[c];
+                for (int c = 0; c < n; ++c) { l.cur[c] += (l.pan[c] - l.cur[c]) * 0.003; wet[c] += lv * l.cur[c]; }      // a change of place glides over a few ms (1.22.0: Send = Pan too, it jumped)
             }
             // the crowd: a bank of voices, each a late, drifting, filtered copy of the input at its own place; they come in one by one
             // (1.20.0: on their own bus, heard at least at 75 % whatever the Mix, so a crowd is a crowd even on a mostly dry setting)
             double cb[8] = {};
             {
                 const bool want = crowdN > 0.0, any = want || crowdAct > 0.0005;
+                cring.push (mono);                                                      // 1.22.0: always listening, so a crowd that comes back on does not replay old sound
+                crowdNormS += (crowdNorm - crowdNormS) * smK;
                 if (any)
                 {
-                    cring.push (0.5 * (inL + inR));
                     crowdAct = 0.0; double cp = 0.0;
                     for (int q = 0; q < 16; ++q)
                     {
                         CVoice& c = cv[(size_t) q];
                         const double tg = std::clamp (crowdN - q, 0.0, 1.0);
                         c.g += (tg - c.g) * 0.0008; crowdAct = std::max (crowdAct, c.g);
+                        c.d0 += (c.d0T - c.d0) * crowdK; c.depth += (c.depthT - c.depth) * crowdK; c.drive += (c.driveT - c.drive) * crowdK; c.hpK += (c.hpKT - c.hpK) * crowdK; c.lpK += (c.lpKT - c.lpK) * crowdK; c.trem += (c.tremT - c.trem) * crowdK;   // 1.22.0: Menace and Crowd Type glide (the voices jumped)
                         if (c.g < 0.0002) { c.lvl *= 0.999; continue; }
                         c.ph += c.rate / sr; if (c.ph > 1.0) c.ph -= 1.0; c.tph += c.trRate / sr; if (c.tph > 1.0) c.tph -= 1.0; c.bph += c.bRate / sr; if (c.bph > 1.0) c.bph -= 1.0;
                         double d = c.d0 + c.depth * std::sin (6.283185307179586 * c.ph);
@@ -262,23 +292,28 @@ namespace chn
                         const double breath = 0.75 + 0.25 * std::sin (6.283185307179586 * c.bph);
                         y *= trem * breath;
                         if (c.drive > 1.001) y = std::tanh (y * c.drive) / std::sqrt (c.drive);
-                        y *= c.g * crowdLin * crowdNorm; c.lvl = std::max (c.lvl * 0.9997, std::abs (y)); cp += std::abs (y);
+                        y *= c.g * crowdLin * crowdNormS; c.lvl = std::max (c.lvl * 0.9997, std::abs (y)); cp += std::abs (y);
                         for (int ch = 0; ch < n; ++ch) cb[ch] += y * c.pan[ch];
                     }
                     crowdOutPk = std::max (crowdOutPk * 0.9997, cp);
                 }
             }
-            if (early > 0.001)
+            earlyRing.push (sM);                                                         // 1.22.0: always listening, and the amount glides
+            earlyS += (early - earlyS) * smK;
+            if (earlyS > 1.0e-4)
             {
-                earlyRing.push (sM);
                 static const double tm[6] = { 0.0073, 0.0131, 0.0199, 0.0293, 0.0417, 0.0539 }, tg[6] = { 0.7, 0.6, 0.5, 0.4, 0.3, 0.25 };
                 for (int t = 0; t < 6; ++t)
                 {
-                    const double v = earlyRing.read (tm[t] * sr) * tg[t] * early * 1.6;
+                    const double v = earlyRing.read (tm[t] * sr) * tg[t] * earlyS * 1.6;
                     if (n == 1) wet[0] += v; else if (n == 2) wet[t & 1] += v; else { const int c = (t & 1) + ((t & 2) ? 4 : 0); wet[c] += v * (c >= 4 ? rearLin : 1.0); }
                 }
             }
-            for (int c = 0; c < n; ++c) wet[c] = lp[(size_t) c].process (hp[(size_t) c].process (wet[c]));          // Low Cut and High Cut: on the lines' sound only
+            for (int c = 0; c < n; ++c)                                                  // Low Cut and High Cut: on the lines' sound only (1.22.0: always running, faded out at the ends instead of switched)
+            {
+                const double x0 = wet[c], x1 = lcDry * x0 + (1.0 - lcDry) * hp[(size_t) c].process (x0);
+                wet[c] = hcDry * x1 + (1.0 - hcDry) * lp[(size_t) c].process (x1);
+            }
             // the analyser hears the wet sound (before the mix)
             { double wm = 0.0; for (int c = 0; c < std::min (n, 2); ++c) wm += wet[c] * wetG; wetSpec.push (0.5 * wm); }
             // 3. mix, output, the limiter on each pair
@@ -301,7 +336,7 @@ namespace chn
     private:
         struct Line
         {
-            sk::Ring ring; double loSt = 0.0, hiSt = 0.0, hpSt = 0.0, lp2 = 0.0, loK = 0.0, hiK = 0.0, hpK = 0.0, lpK2 = 0.0, rLow = 0.0, rHigh = 0.0, lpState = 0.0, len = 0.0, target = 0.0, level = 0.0, gain = 0.0, fbSelf = 0.0, fbRoom = 0.0, lpK = 0.0, pan[8] {}, cur[8] {};
+            sk::Ring ring; bool jumping = false; double inj = 1.0, jg = 1.0, lam = 0.0, sw = 0.0, slowG = 1.0, frzInj = 1.0, loSt = 0.0, hiSt = 0.0, hpSt = 0.0, lp2 = 0.0, loK = 0.0, hiK = 0.0, hpK = 0.0, lpK2 = 0.0, rLow = 0.0, rHigh = 0.0, lpState = 0.0, len = 0.0, target = 0.0, level = 0.0, gain = 0.0, fbSelf = 0.0, fbRoom = 0.0, lpK = 0.0, pan[8] {}, cur[8] {};
         };
         // a four-point (Hermite) read: a fractional delay that keeps the highs, so a loop does not go dull as it goes round
         static double readCubic (const sk::Ring& r, double d)
@@ -329,6 +364,7 @@ namespace chn
             static const double nk[5] = { 1.0, 3.0, 2.0, 6.0, 16.0 };
             nAct = kf (densSm, nk);
             const double x = std::clamp ((densSm - 78.0) / 20.0, 0.0, 1.0); room = x * x * (3.0 - 2.0 * x);   // the lines join into a room only near the top of the axis
+            if (! snapped) rfS = room > 0.5 ? 1.0 : 0.0;
             double sizeF = 0.35 * std::pow (6.3, size);
             if (sync)                                                                   // the longest line is the note
             {
@@ -336,10 +372,12 @@ namespace chn
                 sizeF = (kNoteBeats[noteIx] * 60000.0 / hostBpm) / baseMs (nl - 1, densSm);
             }
             modRateNow = sync ? hostBpm / 60.0 / kModBeats[modIx] : modRate;
-            for (int c = 0; c < 8; ++c)
             {
-                if (lowCut > 21.0) hp[(size_t) c].highpass (sr, lowCut, 0.707); else hp[(size_t) c].bypass();
-                if (highCut < 19990.0) lp[(size_t) c].lowpass (sr, std::min (highCut, 0.45 * sr), 0.707); else lp[(size_t) c].bypass();
+                const double kc = snapped ? 1.0 - std::exp (-ds / 0.03) : 1.0;
+                lcS = std::exp (std::log (lcS) + (std::log (std::max (20.0, lowCut)) - std::log (lcS)) * kc);
+                hcS = std::exp (std::log (hcS) + (std::log (std::max (20.0, highCut)) - std::log (hcS)) * kc);
+                lcDry = std::clamp ((40.0 - lcS) / 20.0, 0.0, 1.0); hcDry = std::clamp ((hcS - 15000.0) / 5000.0, 0.0, 1.0);
+                for (int c = 0; c < 8; ++c) { hp[(size_t) c].highpass (sr, lcS, 0.707); lp[(size_t) c].lowpass (sr, std::min (hcS, 0.45 * sr), 0.707); }
             }
             const double dk[5] = { 5.5, 7.0, 0.4, 2.4, 1.4 };                 // 1.20.0: deeper (was 3, 4, 0.25, 1.5, 0.9)
             modSamples = kf (densSm, dk) * modDepth * 0.001 * sr * 1.0;
@@ -362,15 +400,29 @@ namespace chn
                 const double Lt = period * m;
                 const double L = std::exp (std::log (Ls) + (std::log (Lt) - std::log (Ls)) * tune);
                 l.target = std::clamp (L, 4.0, (double) l.ring.size - 40.0);
-                if (! snapped) l.len = l.target;
+                if (! snapped) { l.len = l.target; l.jumping = false; l.jg = 1.0; }
+                else if (! l.jumping && (l.target > 2.0 * l.len || l.target < 0.5 * l.len)) l.jumping = true;
                 noteOf[k] = tune > 0.02 ? pc : 12;
-                double gt = k < na ? std::clamp (nAct - k, 0.0, 1.0) : 0.0;
-                if ((n <= 2 || send == 0) && k < na) { const double x = std::clamp (nAct - 2.0 * (k / 2), 0.0, 2.0); gt = x > 1.0 ? 0.7 + 0.3 * (x - 1.0) : x; }       // a stereo pair comes in together, so neither side leads
+                double gt = k < na ? std::clamp (nAct - k, 0.0, 1.0) : 0.0, lam = (k == na - 1) && (na & 1) ? 1.0 : 0.0;
+                if (n <= 2 || send == 0)
+                {
+                    // 1.22.0: a pair comes in without a jump: the first line fades in alone in the middle, then moves out to its side while its partner fades in on the other
+                    // (it used to drop from 1.0 to 0.7 and jump to a side the moment the partner started)
+                    const double x = std::clamp (nAct - 2.0 * (k / 2), 0.0, 2.0);
+                    // (the move takes the first 0.15 of a line's worth, so at rest a line is still on one side alone; the partner's level rises as the square root,
+                    // and the moving line's place blends by power, so left and right stay level all the way)
+                    const double t = std::clamp ((x - 1.0) / 0.15, 0.0, 1.0);
+                    gt = (k & 1) ? std::sqrt (t) : std::clamp (x, 0.0, 1.0);
+                    lam = (k & 1) ? 0.0 : 1.0 - t;
+                }
+                l.lam = lam;
                 l.gain += (gt - l.gain) * 0.2; if (! snapped) l.gain = gt;
                 // feedback: signed, own (Feedback); and the room's, from Decay (the time to fall by 60 dB)
                 l.fbSelf = std::clamp (feedback, -1.0, 1.0) * 0.97 * l.gain;
                 const double Lsec = l.len / sr;
                 l.fbRoom = std::min (0.9995, std::pow (10.0, -3.0 * Lsec / std::max (0.05, decay * rtMid))) * l.gain;
+                l.slowG = frzSlow ? std::pow (10.0, -3.0 * Lsec / 30.0) : 1.0;                   // 1.22.0: Slow Decay falls 60 dB in 30 s at every Density (it was a fixed amount per pass)
+                l.frzInj = std::min (1.0, Lsec / std::max (Lsec, frzIn));
                 { const double g0 = std::max (1.0e-6, l.fbRoom / std::max (1.0e-6, l.gain)); l.rLow = std::pow (g0, rtMid / rtLow - 1.0) - 1.0; l.rHigh = std::pow (g0, rtMid / rtHigh - 1.0) - 1.0; }   // 1.21.0: right whatever Mid is (was 1 / Low - 1 / Mid)
                 l.loK = std::exp (-6.283185307179586 * 250.0 / sr); l.hiK = std::exp (-6.283185307179586 * 3000.0 / sr);
                 l.hpK = loopHp > 21.0 ? std::exp (-6.283185307179586 * loopHp / sr) : 0.0; l.lpK2 = loopLp < 19990.0 ? std::exp (-6.283185307179586 * std::min (loopLp, 0.45 * sr) / sr) : 0.0;
@@ -381,12 +433,22 @@ namespace chn
                 else if (place == 2) { a = (k & 1) ? 3.14159265358979 + ((k / 2) - 0.5 * (na / 2)) * 0.5 : ((k / 2) - 0.5 * ((na + 1) / 2)) * 0.5; }
                 else if (place == 3) a += ((k & 1) ? 1.0 : -1.0) * ringPh;
                 a += rotateRad; lineAngDeg[k] = a * 57.29577951308232;
-                for (int c = 0; c < 8; ++c) l.pan[c] = 0.0;
-                sideR[k] = k & 1;
-                if (send == 0 && (n <= 2 || place != 3)) placeChannel (l, k, na, n);
-                else if (send == 0) placeRingChannel (l, k, na, n);
-                else if (n <= 2) placeStereo (l, k, na); else placeLine (l, a + panT[k] * 1.5, n, panT[k]);
-                if (send == 0 && ! snapped) for (int c = 0; c < 8; ++c) l.cur[c] = l.pan[c];
+                auto placeAs = [&] (bool lone)
+                {
+                    for (int c = 0; c < 8; ++c) l.pan[c] = 0.0;
+                    sideR[k] = k & 1;
+                    if (send == 0 && (n <= 2 || place != 3)) placeChannel (l, k, na, n, lone);
+                    else if (send == 0) placeRingChannel (l, k, na, n, lone);
+                    else if (n <= 2) placeStereo (l, k, na, lone); else placeLine (l, a + panT[k] * 1.5, n, panT[k]);
+                };
+                if (lam > 0.0 && lam < 1.0)
+                {
+                    placeAs (true); double pl[8]; std::copy (l.pan, l.pan + 8, pl); const double angL = lineAngDeg[k];
+                    placeAs (false); for (int c = 0; c < 8; ++c) l.pan[c] = std::sqrt (lam * pl[c] * pl[c] + (1.0 - lam) * l.pan[c] * l.pan[c]);
+                    if (lam > 0.5) lineAngDeg[k] = angL;
+                }
+                else placeAs (lam >= 1.0);
+                if (! snapped) { for (int c = 0; c < 8; ++c) l.cur[c] = l.pan[c]; l.sw = send == 0 ? sideR[k] : (double) (k & 1); }
             }
             // the crowd's voices: the type's character, the menace, where each sits
             if (crowdN > 0.0 || crowdAct > 0.0005)
@@ -397,34 +459,37 @@ namespace chn
                 const Cfg& C = cf[crowdType]; const double m = menace;
                 const int nv = std::max (1, (int) std::ceil (crowdN - 1.0e-9));
                 crowdNorm = 5.0 / std::sqrt (std::max (1.0, crowdN));                 // 1.20.0: louder (was 3)
+                if (! crowdSnap) crowdNormS = crowdNorm;
                 for (int q = 0; q < 16; ++q)
                 {
                     CVoice& c = cv[(size_t) q];
                     if (! c.init) { c.init = true; auto h = [&] (int a) { return hash01 (777u + (unsigned) q * 31u, a); }; c.r0 = h (1); c.r1 = h (2); c.r2 = h (3); c.r3 = h (4); c.ph = h (5); c.tph = h (6); c.bph = h (7); }
                     const double dm = C.d0 + 1.6 * C.dSpan * crowdScat * c.r0 + 0.6 * q;     // 1.20.0: the voices further apart in time
-                    c.d0 = std::max (3.0, dm * 0.001 * sr * (1.0 + 0.4 * m));
+                    c.d0T = std::max (3.0, dm * 0.001 * sr * (1.0 + 0.4 * m));
                     c.rate = C.rate0 + C.rateSpan * c.r1;
-                    c.depth = 2.0 * C.depthMs * 0.001 * sr * crowdDet * (0.4 + 0.6 * c.r2) * (1.0 + 1.2 * m);   // 1.20.0: twice the drift in pitch
-                    c.depth = std::min (c.depth, c.d0 - 2.0 > 0.0 ? c.d0 - 2.0 : 0.0);
-                    c.hpK = std::exp (-6.283185307179586 * C.hp * (crowdType == 2 ? 1.0 - 0.3 * m : 1.0) / sr);
-                    c.lpK = std::exp (-6.283185307179586 * std::min (0.45 * sr, C.lp * (crowdType == 3 ? 1.0 + 0.3 * m : 1.0 - 0.55 * m)) / sr);
-                    c.trem = std::min (0.95, C.trem + 0.5 * m * (1.0 - C.trem)); c.trRate = C.trRate * (0.7 + 0.6 * c.r3) * (1.0 + 0.5 * m);
-                    c.bRate = 0.15 + 0.4 * c.r3; c.drive = C.drive + 4.0 * m;
-                    double a = ((double) q + 0.5) / (double) nv * 6.283185307179586 + 0.9 * c.r1 + rotateRad;
+                    c.depthT = 2.0 * C.depthMs * 0.001 * sr * crowdDet * (0.4 + 0.6 * c.r2) * (1.0 + 1.2 * m);   // 1.20.0: twice the drift in pitch
+                    c.depthT = std::min (c.depthT, c.d0T - 2.0 > 0.0 ? c.d0T - 2.0 : 0.0);
+                    c.hpKT = std::exp (-6.283185307179586 * C.hp * (crowdType == 2 ? 1.0 - 0.3 * m : 1.0) / sr);
+                    c.lpKT = std::exp (-6.283185307179586 * std::min (0.45 * sr, C.lp * (crowdType == 3 ? 1.0 + 0.3 * m : 1.0 - 0.55 * m)) / sr);
+                    c.tremT = std::min (0.95, C.trem + 0.5 * m * (1.0 - C.trem)); c.trRate = C.trRate * (0.7 + 0.6 * c.r3) * (1.0 + 0.5 * m);
+                    c.bRate = 0.15 + 0.4 * c.r3; c.driveT = C.drive + 4.0 * m;
+                    if (! crowdSnap) { c.d0 = c.d0T; c.depth = c.depthT; c.drive = c.driveT; c.hpK = c.hpKT; c.lpK = c.lpKT; c.trem = c.tremT; }
+                    // 1.22.0: each voice keeps its own place (a golden-angle walk), so a change of the voice count does not move the others (it moved them all at once)
+                    double a = 0.5 + (double) q * 2.399963229728653 + 0.9 * c.r1 + rotateRad; (void) nv;
                     crowdAngDeg[q] = sk::Place::wrap (a * 57.29577951308232);
                     for (int ch = 0; ch < 8; ++ch) c.pan[ch] = 0.0;
                     if (n <= 2) { const double p = std::clamp (std::sin (a) * (0.4 + 0.6 * spread), -1.0, 1.0), th = (p + 1.0) * 0.25 * 3.14159265358979323846; if (n == 1) c.pan[0] = 1.0; else { c.pan[0] = std::cos (th) * 1.4142; c.pan[1] = std::sin (th) * 1.4142; } }
                     else { double gg[8]; sk::Place::gains (n, crowdAngDeg[q], 1.0, gg); for (int ch = 0; ch < n; ++ch) c.pan[ch] = ch == 3 ? 0.0 : gg[ch] * (ch >= 4 ? rearLin : 1.0); }
                 }
+                crowdSnap = true;
             }
             snapped = true;
         }
         // a stereo room is mirrored: the lines go in pairs (an even line on the left, its odd partner the same distance on the right), so the wet
         // sound weighs the same on both sides; a line with no partner sits in the middle. Spread sets how far out the outermost pair sits.
-        void placeStereo (Line& l, int k, int na)
+        void placeStereo (Line& l, int k, int na, bool lone)
         {
             const int np = std::max (1, na / 2);
-            const bool lone = (k == na - 1) && (na & 1);
             double p = 0.0;
             if (! lone) { const double m = spread * (double) (k / 2 + 1) / (double) np; p = (k & 1) ? m : -m; }
             p = std::clamp (p + panT[k] * 2.0, -1.0, 1.0);                                                                 // -1 left .. 1 right
@@ -452,9 +517,8 @@ namespace chn
             }
             return bd;
         }
-        void placeChannel (Line& l, int k, int na, int n)
+        void placeChannel (Line& l, int k, int na, int n, bool lone)
         {
-            const bool lone = (k == na - 1) && (na & 1);
             if (n <= 2)
             {
                 if (n == 1) { l.pan[0] = 1.0; lineAngDeg[k] = 0.0; return; }
@@ -463,7 +527,10 @@ namespace chn
                 const double s = lone ? 0.0 : (tmSide (k) ? 1.0 : -1.0);
                 const bool right = s * std::cos (rotateRad) + bias > 0.0;
                 sideR[k] = right ? 1.0 : 0.0;
-                l.pan[right ? 1 : 0] = 1.4142; lineAngDeg[k] = right ? 90.0 : -90.0; return;
+                // 1.22.0: Spread narrows the sides below 50 (it did nothing with Send = Channel on a stereo track); from 50 up a line is on its side alone, as before
+                const double w = std::min (1.0, 2.0 * spread), th = ((right ? 1.0 : -1.0) * w + 1.0) * 0.25 * 3.14159265358979323846;
+                if (w >= 1.0) l.pan[right ? 1 : 0] = 1.4142; else { l.pan[0] = std::cos (th) * 1.4142; l.pan[1] = std::sin (th) * 1.4142; }
+                lineAngDeg[k] = (right ? 90.0 : -90.0) * w; return;
             }
             const int np = std::max (1, na / 2);
             double th;                                                                       // the line's angle off the front, in degrees (the side comes after)
@@ -476,16 +543,16 @@ namespace chn
                 th = 30.0 + (thj - 30.0) * spread;
             }
             double ang = lone ? 0.0 : (sd ? th : -th);
-            ang += panT[k] * 86.0 + rotateRad * 57.29577951308232;
+            ang = std::clamp (ang + panT[k] * 86.0, -179.0, 179.0) + rotateRad * 57.29577951308232;   // 1.22.0: Line Pan stops at the back (it wrapped round, so a right line could land on the left)
             ang = std::fmod (ang, 360.0); if (ang > 180.0) ang -= 360.0; if (ang < -180.0) ang += 360.0;
             int c; nearestSpeaker (ang, n, 3, c);
             l.pan[c] = 1.4142 * (c >= 4 ? rearLin : 1.0);
             sideR[k] = ang > 0.0; lineAngDeg[k] = ang;
         }
         // Rings with Channel: the cosine law is kept (a ring turns, so a line has to pass between speakers), but the layout is a mirror image, so it never leans
-        void placeRingChannel (Line& l, int k, int na, int n)
+        void placeRingChannel (Line& l, int k, int na, int n, bool lone)
         {
-            const int np = std::max (1, na / 2), m = k >> 1; const bool lone = (k == na - 1) && (na & 1);
+            const int np = std::max (1, na / 2), m = k >> 1;
             const double s = tmSide (m) ^ (k & 1) ? 1.0 : -1.0;
             const double thj = 3.14159265358979 * (m + 0.5) / np;
             const double a = lone ? rotateRad : s * (thj + ringPh) + rotateRad + panT[k] * 1.5;
@@ -495,6 +562,7 @@ namespace chn
         void placeLine (Line& l, double a, int n, double panTrim)
         {
             (void) panTrim;
+            a = std::remainder (a, 6.283185307179586);   // 1.24.1: wrapped before Spread scales it (Rotate 180 sent a ring's mirrored pair to one side: up to 8 dB lean)
             // a surround room: a cosine law over the speakers (not the LFE); Spread 0 is the front pair
             static const double deg[8] = { -30, 30, 0, 0, -110, 110, -150, 150 };
             double w[8] = {}, tot = 0.0;
@@ -515,7 +583,7 @@ namespace chn
         unsigned mask = 0; double glideMs = 30.0, fineCt = 0.0, octSpread = 1.0, jFrom = 5.0, jTo = 95.0, jBars = 8.0, jCurve = 0.5, rotateRad = 0.0, rearLin = 1.0, rtLow = 1.0, rtMid = 1.0, rtHigh = 1.0, early = 0.0, diffuse = 0.0,
                loopHp = 20.0, loopLp = 20000.0, frzIn = 0.05, frzOut = 0.05, duckRel = 20.0, frzAmt = 0.0, jT = 0.0, inEnv = 0.0, ringPh = 0.0;
         int jMode = 0, place = 0, send = 0, trackedPC = 0, quietFor = 0; bool followRoot = false, frzSlow = false, jRunning = false, playingHost = false, rearmed = true;
-        struct CVoice { double d0 = 800.0, depth = 0.0, rate = 0.5, ph = 0.0, tph = 0.0, bph = 0.0, trRate = 5.0, bRate = 0.3, trem = 0.0, drive = 1.0, hpK = 0.0, lpK = 0.0, hpS = 0.0, lpS = 0.0, lpS2 = 0.0, g = 0.0, lvl = 0.0, r0 = 0, r1 = 0, r2 = 0, r3 = 0, pan[8] {}; bool init = false; };
+        struct CVoice { double tremT = 0.0, hpKT = 0.0, lpKT = 0.0, d0T = 800.0, depthT = 0.0, driveT = 1.0, d0 = 800.0, depth = 0.0, rate = 0.5, ph = 0.0, tph = 0.0, bph = 0.0, trRate = 5.0, bRate = 0.3, trem = 0.0, drive = 1.0, hpK = 0.0, lpK = 0.0, hpS = 0.0, lpS = 0.0, lpS2 = 0.0, g = 0.0, lvl = 0.0, r0 = 0, r1 = 0, r2 = 0, r3 = 0, pan[8] {}; bool init = false; };
         static double hash01 (unsigned s, int a) { unsigned long long z = ((unsigned long long) s * 0x9E3779B97F4A7C15ull) ^ ((unsigned long long) (a + 1) * 0xBF58476D1CE4E5B9ull); z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull; z = (z ^ (z >> 27)) * 0x94D049BB133111EBull; z ^= z >> 31; return (double) (z >> 11) * (1.0 / 9007199254740992.0); }
         std::array<CVoice, 16> cv; sk::Ring cring; double crowdN = 0.0, crowdLin = 0.5, crowdScat = 0.5, crowdDet = 0.4, menace = 0.0, crowdAct = 0.0, crowdNorm = 1.0, crowdOutPk = 0.0, crowdAngDeg[16] {}; int crowdType = 1;
         double lineAngDeg[kLines] {}, sideR[kLines] {}; sk::Yin yin; std::array<std::array<sk::Allpass, 3>, 2> apd; sk::Ring earlyRing;
@@ -526,6 +594,9 @@ namespace chn
         bool freeze = false, cached = false, snapped = false, sync = false;
         double hostBpm = 120.0, modRateNow = 0.6, preMs = 0.0, preSm = 0.0, lowCut = 20.0, highCut = 20000.0, duck = 0.0, duckSm = 1.0, trim[kLines] {}, panT[kLines] {};
         int noteIx = 4, modIx = 2;
+        // 1.22.0
+        double frzLoop = 0.0, rfS = 0.0, preA = 0.0, preB = 0.0, preX = 1.0, difS = 0.0, earlyS = 0.0, crowdNormS = 1.0, crowdK = 0.001, lcS = 20.0, hcS = 20000.0, lcDry = 1.0, hcDry = 1.0;
+        bool preInit = false, crowdSnap = false; double jStep = 0.002;
         std::array<sk::Ring, 3> pd;
         std::array<sk::Biquad, 8> hp, lp;
         sk::Env fast;

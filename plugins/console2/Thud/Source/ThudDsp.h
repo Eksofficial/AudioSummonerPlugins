@@ -93,6 +93,7 @@ namespace thd
         bool on = false; int dying = 0;
         double age = 0.0, att = 0.001, len = 0.2, f0 = 55.0, drop = 0.0, dropT = 0.04, amp = 1.0;
         double clickAmp = 0.0, airAmp = 0.0, airS = 0.0, prevN = 0.0, env = 0.0, sat = 0.0;
+        double pk = 0.0, ampK = 1.0, ampS = 1.0, ampSign = 1.0, lockBase = 400.0, punch = 0.0; int pkLeft = 0;   // 1.7.0: the level follows the hit's own peak for its first 15 ms; Punch
         Osc osc;
     };
 
@@ -111,6 +112,7 @@ namespace thd
             float effPitch = 55.0f, effLen = 0.22f, effDrop = 7.0f, effAtt = 0.001f;   // the thump as the controls and Weight make it
             float autoProgress = -1.0f;                                     // Auto Sensitivity: -1 idle, 0..1 listening
             float autoSens = -1.0f; unsigned int autoDone = 0;             // its answer (-1: too few hits heard) and a count that ticks once per answer
+            float swellDb = -120.0f, swellLvl = 0.0f, lastPeakDb = -120.0f; // 1.7.0: what the whoosh follower hears (dB), how far up the swell is (0..1), the last hit's peak
         };
 
         void prepare (double sampleRate)
@@ -119,6 +121,7 @@ namespace thd
             maxDelay = (int) std::lround (0.2605 * sr) + 16;
             for (auto& d : dly) d.assign ((size_t) maxDelay + 1, 0.0);
             lim.prepareBassSafe (sr, 3.0, 120.0);
+            ampA = 1.0 - std::exp (-1.0 / (0.002 * sr));
             cached = false;
             reset();
         }
@@ -128,7 +131,7 @@ namespace thd
             wp = 0;
             for (auto& v : voices) v = Voice();
             swellOsc = Osc(); swellOn = false; lvlSm = 0.0; eS = 0.0;
-            f = s = 0.0; lf = lf2 = 0.0; armed = true; cool = 0; pendActive = false; pendLeft = 0; pendPeak = 0.0; lfAcc = 0.0;
+            f = s = 0.0; lf = lf2 = 0.0; armed = true; cool = 0; pendActive = false; pendLeft = 0; pendPeak = 0.0; pendDry = 0.0; lfAcc = 0.0;
             for (auto& b : roomLp) b.reset(); for (auto& b : hp25) b.reset(); lfeLp.reset(); detHp.reset(); detLp.reset();
             duckSm = 0.0; thumpEnv = 0.0; hits = 0; lastStrength = 0.0; lastPitch = 0.0; inPk = outPk = 0.0; limGr = 1.0;
             fireReq = fireStrongReq = false; whooshT = -1.0; whLp = 0.0; vThump = vSwell = 0.0; pitchNow = 0.0;
@@ -160,6 +163,8 @@ namespace thd
             small = v[pSmall] * 0.01; click = v[pClick] * 0.01; air = v[pAir] * 0.01; human = v[pHuman] * 0.01; seedV = (int) v[pSeed];
             align = v[pAlign] > 0.5f; route = std::clamp ((int) (v[pRoute] + 0.5f), 0, 3); lfeSend = v[pLfeSend] <= -59.5f ? 0.0 : sk::dbToLin (v[pLfeSend]);
             listen = std::clamp ((int) (v[pListen] + 0.5f), 0, 2);
+            punch = v[pPunch] * 0.01; gateLin = sk::dbToLin (v[pGate]);
+            swFloor = v[pSwFloor]; swTop = std::max (swFloor + 6.0, (double) v[pSwTop]);
             lockMul = v[pLock]; pwidth = v[pPWidth] * 0.01; pwmRate = v[pPwmRate]; pwmDepth = v[pPwmDepth] * 0.01; detune = v[pDetune]; spread = v[pSawSpread] * 0.01;
             distance = v[pDistance] * 0.01; swellSet = v[pSwell] * 0.01; hardAmt = v[pHardHit] * 0.01; wetOnly = v[pWetOnly] > 0.5f;
             detHp.highpass (sr, v[pHpf]); detLp.lowpass (sr, v[pLpf]);
@@ -180,6 +185,7 @@ namespace thd
             v.limGr = (float) (-20.0 * std::log10 (std::max (1.0e-3, lim.gainReduction()))); v.slots = slotsUsed;
             v.lastHard = (float) lastHard; v.effPitch = (float) snapPitch (effPitch()); v.effLen = (float) effLength(); v.effDrop = (float) effDrop(); v.effAtt = (float) attack;
             int nv = 0; for (const auto& vo : voices) if (vo.on) ++nv; v.voices = nv;
+            v.swellDb = (float) (20.0 * std::log10 (eS + 1.0e-9)); v.swellLvl = (float) lvlSm; v.lastPeakDb = (float) (20.0 * std::log10 (lastPeak + 1.0e-9));
             v.autoProgress = autoLeft > 0 ? (float) (1.0 - (double) autoLeft / autoLen) : -1.0f; v.autoSens = (float) autoResult; v.autoDone = autoDone;
         }
 
@@ -220,28 +226,33 @@ namespace thd
             autoListen();
             if (mode != 1)
             {
-                if (armed && cool == 0 && f > s * thrRatio() && f > 0.003 && ! pendActive)
-                { pendActive = true; pendLeft = std::max(1, D - 12); pendPeak = f; lfAcc = 0.0; armed = false; cool = retrigS; }
+                if (armed && cool == 0 && f > s * thrRatio() && f > gateLin && ! pendActive)
+                { pendActive = true; pendLeft = std::max(1, D - 12); pendPeak = f; pendDry = std::abs (m); lfAcc = 0.0; armed = false; cool = retrigS; }
                 if (! armed && f < s * 1.3) armed = true;
                 if (pendActive)
                 {
-                    pendPeak = std::max (pendPeak, f); lfAcc += lf2;
-                    if (--pendLeft <= 0) { startVoice (pendPeak, lfAcc); pendActive = false; }
+                    pendPeak = std::max (pendPeak, f); pendDry = std::max (pendDry, std::abs (m)); lfAcc += lf2;
+                    if (--pendLeft <= 0) { startVoice (pendPeak, lfAcc, -1.0, pendDry, true); pendActive = false; }
                 }
             }
             else { pendActive = false; if (! armed && f < s * 1.3) armed = true; }
-            if (fireReq) { fireReq = false; startVoice (0.25, 1.0); }          // a typical hit (-12 dB: 0.76 of the velocity scale)
-            if (fireStrongReq) { fireStrongReq = false; startVoice (1.0, 1.0); }
-            if (fireHardReq) { fireHardReq = false; startVoice (1.0, 1.0, 1.0); }
+            if (fireReq) { fireReq = false; startVoice (0.5, 1.0, -1.0, 0.5); }          // a typical hit (-6 dB, as in 1.0)
+            if (fireStrongReq) { fireStrongReq = false; startVoice (1.0, 1.0, -1.0, 1.0); }
+            if (fireHardReq) { fireHardReq = false; startVoice (1.0, 1.0, 1.0, 1.0); }
+            const double am = std::abs (m);
             // the thump voices
             double tl = 0.0, tc = 0.0, tr = 0.0, envSum = 0.0, pn = 0.0, duckT = 0.0;
             for (auto& v : voices)
             {
                 if (! v.on) continue;
-                const double t = v.age / sr, semis = v.drop * std::exp (-t / v.dropT), fr2 = v.f0 * std::pow (2.0, semis / 12.0);
+                const double t = v.age / sr, pkick = v.punch > 0.0 ? std::exp (-t / 0.011) : 0.0;
+                const double semis = v.drop * std::exp (-t / v.dropT) + 24.0 * v.punch * pkick, fr2 = v.f0 * std::pow (2.0, semis / 12.0);
+                if (v.punch > 0.0 && ((int) v.age & 31) == 0) v.osc.setLock (sr, std::clamp (lockMul * fr2, v.lockBase, 1600.0));   // the lock follows the punch up, then rests where it always was
+                if (v.pkLeft > 0) { --v.pkLeft; if (am > v.pk) { v.pk = am; v.amp = v.ampSign * ampFor (v.pk, v.ampK); } }      // the level follows the hit's own peak
+                v.ampS += (v.amp - v.ampS) * ampA;
                 const double ramp = t < v.att ? 0.5 - 0.5 * std::cos (3.141592653589793 * t / v.att) : 1.0;
                 const double te = std::max (0.0, t - v.att), dec = std::exp (-6.907755 * te / v.len);
-                double e = ramp * dec * v.amp;
+                double e = ramp * dec * v.ampS * (1.0 + 0.3 * v.punch * pkick);
                 if (v.dying > 0) { e *= (double) v.dying / dyingS; if (--v.dying == 0) { v.on = false; continue; } }
                 double l, c, r;
                 v.osc.process (shape, fr2, sr, pwidth, pwmDepth, pwmRate, detune, spread, small, l, c, r);
@@ -259,7 +270,7 @@ namespace thd
             if (mode >= 1)
             {
                 const double aE = std::abs (a); eS += (aE - eS) * (aE > eS ? 1.0 - std::exp (-1.0 / (0.004 * sr)) : 1.0 - std::exp (-1.0 / (0.040 * sr)));
-                double target = swellSet > 0.0 ? swellSet : std::pow (std::clamp ((20.0 * std::log10 (eS + 1.0e-9) + 54.0) / 48.0, 0.0, 1.0), 1.2);
+                double target = swellSet > 0.0 ? swellSet : std::pow (std::clamp ((20.0 * std::log10 (eS + 1.0e-9) - swFloor) / (swTop - swFloor), 0.0, 1.0), 1.2);
                 const double att = std::max (0.005, attack), len = std::max (0.02, effLength());
                 lvlSm += (target - lvlSm) * (target > lvlSm ? 1.0 - std::exp (-1.0 / (att * sr)) : 1.0 - std::exp (-1.0 / (len * sr)));
                 if (lvlSm > 1.0e-4)
@@ -267,9 +278,9 @@ namespace thd
                     if (! swellOn) { swellOn = true; swellOsc.start (nullptr, sr, lockFor (effPitch(), std::max (0.0, effDrop()))); static const double ph[7] = { 0.1, 0.23, 0.37, 0.0, 0.52, 0.68, 0.84 }; for (int i = 0; i < 7; ++i) swellOsc.sp[i] = ph[i]; }
                     const double semis = effDrop() * (1.0 - lvlSm), fs = snapPitch (effPitch()) * std::pow (2.0, semis / 12.0);
                     double l, c, r; swellOsc.process (shape, fs, sr, pwidth, pwmDepth, pwmRate, detune, spread, small, l, c, r);
-                    const double g = std::pow (lvlSm, 1.5) * sk::dbToLin (effLevelDb());
+                    const double g = std::pow (lvlSm, 1.5) * 0.5 * sk::dbToLin (effLevelDb());   // 1.7.0: Level 0 dB here is the old -6 dB
                     tl += l * g; tc += c * g; tr += r * g; envSum += g; pn = std::max (pn, fs); vSwell = lvlSm;
-                    duckT = std::max (duckT, lvlSm * std::min (1.0, sk::dbToLin (effLevelDb()) * 4.0));
+                    duckT = std::max (duckT, lvlSm * std::min (1.0, 0.5 * sk::dbToLin (effLevelDb()) * 4.0));
                 }
                 else { swellOn = false; vSwell = 0.0; }
             }
@@ -278,7 +289,7 @@ namespace thd
             // Make Room: the dry sound's lows go down while a thump plays
             const double dt = duckT;
             duckSm += (dt - duckSm) * (dt > duckSm ? 0.012 : 0.0006);
-            const double gRoom = 1.0 - duckSm * (1.0 - sk::dbToLin (-roomDb));
+            const double gRoom = 1.0 - duckSm * std::min (1.0, mix) * (1.0 - sk::dbToLin (-roomDb));   // 1.7.0: no thump (Mix 0), no duck
             double y[8] = {};
             for (int c = 0; c < n; ++c)
             {
@@ -357,10 +368,14 @@ namespace thd
             return 440.0 * std::pow (2.0, (m - 69.0) / 12.0);
         }
 
-        void startVoice (double strength, double lfSign, double hardForce = -1.0)
+        // 1.7.0: the thump's peak against the hit's peak. Level 0 dB: a thump as loud as the hit (Linear); Soft lifts quiet hits, Hard favours loud ones, Fixed is
+        // the same every time (as loud as a -6 dBFS hit).
+        static double ampFor (double peak, double k) { const double ref = 0.5; return 1.4142 * ref * std::pow (std::clamp (peak, 1.0e-4, 2.0) / ref, k); }   // x 1.41: the thump is panned centre (-3 dB a side)
+        double velK() const { return vel == 0 ? 0.6 : (vel == 1 ? 1.0 : (vel == 2 ? 1.6 : 0.0)); }
+
+        void startVoice (double strength, double lfSign, double hardForce, double peak, bool follow = false)
         {
             const double sDb = 20.0 * std::log10 (strength + 1.0e-9), s01 = std::clamp ((sDb + 50.0) / 50.0, 0.0, 1.0);
-            const double vv = vel == 0 ? std::pow (s01, 0.4) : (vel == 1 ? s01 : (vel == 2 ? std::pow (s01, 2.2) : 1.0));
             int ix = -1, oldest = -1; double oldAge = -1.0; int live = 0;
             for (int i = 0; i < kVoices; ++i) { if (voices[(size_t) i].on && voices[(size_t) i].dying == 0) { ++live; if (voices[(size_t) i].age > oldAge) { oldAge = voices[(size_t) i].age; oldest = i; } } }
             if (live >= kLive && oldest >= 0) voices[(size_t) oldest].dying = (int) dyingS;
@@ -373,14 +388,16 @@ namespace thd
             v.sat = hard; lastHard = hard;
             v.f0 = snapPitch (base); v.drop = effDrop() + 5.0 * hard; v.att = std::max (0.001, attack); v.len = std::max (0.02, effLength());
             v.dropT = std::max (v.len / 5.0, v.drop < 0.0 ? v.att * 0.5 : 0.0);
-            v.amp = sk::dbToLin (effLevelDb() + hl) * vv * (align && lfSign < 0.0 ? -1.0 : 1.0);
+            v.ampK = velK(); v.ampSign = sk::dbToLin (effLevelDb() + hl) * (align && lfSign < 0.0 ? -1.0 : 1.0);
+            v.pk = peak; v.pkLeft = follow ? (int) (0.015 * sr) : 0; v.amp = v.ampSign * ampFor (v.pk, v.ampK); v.ampS = v.amp; v.punch = punch;
             v.clickAmp = click * (1.0 - distance) * 0.5 * (align && lfSign < 0.0 ? -1.0 : 1.0); v.airAmp = air * (1.0 - distance) * 0.5;
             double ph[7]; for (auto& p : ph) p = rng.uni();
-            v.osc.start (ph, sr, std::clamp (lockMul * (1.0 - 0.35 * distance) * v.f0 * std::pow (2.0, std::max (0.0, v.drop) / 12.0), 60.0, 400.0));
-            ++hits; lastStrength = s01; lastPitch = v.f0;
+            v.lockBase = std::clamp (lockMul * (1.0 - 0.35 * distance) * v.f0 * std::pow (2.0, std::max (0.0, v.drop) / 12.0), 60.0, 400.0);
+            v.osc.start (ph, sr, v.punch > 0.0 ? std::clamp (lockMul * v.f0 * std::pow (2.0, (v.drop + 24.0 * v.punch) / 12.0), v.lockBase, 1600.0) : v.lockBase);
+            ++hits; lastStrength = s01; lastPitch = v.f0; lastPeak = peak;
         }
 
-        double sr = 48000.0;
+        double sr = 48000.0, ampA = 0.01, punch = 0.0, gateLin = 0.003, swFloor = -54.0, swTop = -6.0, pendDry = 0.0, lastPeak = 0.0;
         bool cached = false; float last[kNumParams] = {};
         int slotsUsed = 2, maxDelay = 0, wp = 0;
         std::array<std::vector<double>, 8> dly;
@@ -396,7 +413,7 @@ namespace thd
         double duckSm = 0.0, thumpEnv = 0.0, inPk = 0.0, outPk = 0.0, limGr = 1.0, vThump = 0.0, vSwell = 0.0, pitchNow = 0.0, whooshT = -1.0, whLp = 0.0, detLast = 0.0;
         unsigned int hits = 0; double lastStrength = 0.0, lastPitch = 0.0, lastHard = 0.0, hardAmt = 0.0; bool wetOnly = false, fireHardReq = false;
         // settings
-        double sens = 0.55, pitch = 55.0, drop = 7.0, attack = 0.001, length = 0.22, weight = 0.0, levelDb = -6.0, roomDb = 6.0, mix = 1.0, outG = 1.0;
+        double sens = 0.55, pitch = 55.0, drop = 7.0, attack = 0.001, length = 0.22, weight = 0.0, levelDb = 0.0, roomDb = 3.0, mix = 1.0, outG = 1.0;
         int retrigS = 2880, mode = 0, shape = 0, vel = 1, lookS = 144, preS = 0, root = 0, scale = 0, seedV = 1, route = 0, listen = 0;
         double snap = 0.0, fine = 0.0, small = 0.0, click = 0.0, air = 0.0, human = 0.0, lfeSend = 0.5, lockMul = 4.0, pwidth = 0.5, pwmRate = 1.0, pwmDepth = 0.0;
         double detune = 25.0, spread = 0.6, distance = 0.0, swellSet = 0.0; bool align = true;

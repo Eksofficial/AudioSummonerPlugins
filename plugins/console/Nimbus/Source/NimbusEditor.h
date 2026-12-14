@@ -3,13 +3,13 @@
 #include "NimbusProcessor.h"
 #include "SkGameKit.h"
 
-// Nimbus's window: the buffer as a picture (oldest sound on the left, newest on the right) with every grain drawn where it is reading and the scan
-// marker for Position (drag across it: left and right is Position, up and down is Size), the status screen, the four modes, the cloud's dials,
-// the buffer's dials and the reverb with a picture of its decay.
+// Nimbus's window (1.16.0, the path pad): a low glass with the buffer as a picture (oldest sound on the left, newest on the right), every grain drawn
+// where it is reading and the scan marker for Position (drag across it: left and right is Position, up and down is Size), between the Mode, Position,
+// Size and Pitch, Density, Quality cells; under it tall cards for the cloud, the mode, the buffer and the reverb with a picture of its decay.
 class NimbusConsole : public sk::con::Console
 {
 public:
-    static constexpr int kW = 900, kH = 720;
+    static constexpr int kW = 900, kH = 624;
     explicit NimbusConsole (NimbusProcessor& p);
     void tick() override;
     void levels (float& level, bool& clipped) override { level = haveView ? juce::jmax (view.inLevel, view.outLevel) : 0.0f; clipped = haveView && view.outLevel >= 0.98f; }
@@ -20,6 +20,7 @@ private:
     void drawStatus (juce::Graphics& g, juce::Rectangle<float> r);
     void drawHex (juce::Graphics& g, juce::Rectangle<float> r);
     void drawReverb (juce::Graphics& g, juce::Rectangle<float> r);
+    void drawMini (juce::Graphics& g, juce::Rectangle<float> r);
     // page 2
     void drawRoom (juce::Graphics& g, juce::Rectangle<float> r);
     void drawEuclid (juce::Graphics& g, juce::Rectangle<float> r);

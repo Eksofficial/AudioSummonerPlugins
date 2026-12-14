@@ -1,5 +1,7 @@
 # Canopy: a live stereo or quad to 5.1 / 7.1 upmixer for film and games
 
+**Retired 2026-12-14** (`retired/Canopy`, not built): the engine below stays in use by Upmix71's Canopy mode and Conflagration's Nave.
+
 Group `alternative`, a Rite (Slumber's card in matte moss green). Free (no licence key). Zero latency. Engine: `plugins/alternative/Canopy/Source/CanopyDsp.h` (namespace `cny`, plain C++); test `tests/t_cny.cpp`.
 
 ## The window (1.11.0)

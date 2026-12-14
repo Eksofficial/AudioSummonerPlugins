@@ -1,0 +1,43 @@
+name: Build Set 5 (plugins 87-88)
+
+# Plugins 87 to 88, oldest first. Builds only when you ask: Actions tab >
+# "Build Set 5" > Run workflow, tick the plugins you want (Windows always builds), and optionally
+# macOS / Linux. Each ticked plugin is its own job with its own download.
+# Added by hand like Set 4's later entries (two more in Set 4 would pass GitHub's limit of 25 inputs). workflow_dispatch only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      pestilence:
+        description: '87. Pestilence'
+        type: boolean
+        default: false
+      carrion:
+        description: '88. Carrion'
+        type: boolean
+        default: false
+      mac:
+        description: 'Also build macOS'
+        type: boolean
+        default: false
+      linux:
+        description: 'Also build Linux'
+        type: boolean
+        default: false
+
+jobs:
+  pestilence:
+    if: ${{ inputs.pestilence }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Pestilence
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}
+
+  carrion:
+    if: ${{ inputs.carrion }}
+    uses: ./.github/workflows/build-plugin.yml
+    with:
+      plugin: Carrion
+      mac: ${{ inputs.mac == true }}
+      linux: ${{ inputs.linux == true }}

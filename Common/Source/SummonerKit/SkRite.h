@@ -92,7 +92,7 @@ namespace sk::rite
             setColour (juce::TextEditor::outlineColourId, P.line);
             setColour (juce::TextButton::buttonColourId, P.bg);
             setColour (juce::TextButton::textColourOffId, P.ink);
-            setColour (juce::TooltipWindow::backgroundColourId, P.bg);
+            setColour (juce::TooltipWindow::backgroundColourId, P.panel);   // the tip card (SkHelp.h)
             setColour (juce::TooltipWindow::textColourId, P.ink);
             setColour (juce::TooltipWindow::outlineColourId, P.accent);
         }
@@ -113,6 +113,7 @@ namespace sk::rite
             setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             setMouseDragSensitivity (190);
             setTooltip (p.paramHelp (param));
+            sk::help::setTipTitle (*this, juce::String (p.info (param).name));   // the tip card's heading
             attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), *this, nullptr);
             setDoubleClickReturnValue (true, info.def);
         }
@@ -135,6 +136,7 @@ namespace sk::rite
             const bool hot = isMouseOverOrDragging();
             const float from = -kPi * 0.75f, to = kPi * 0.75f;
 
+            // (the dials stay as they are with card effects on: a Rite's effects are the stone behind them and the embers)
             g.setColour (P.bg.withAlpha (0.88f));
             g.fillEllipse (c.x - R - 5.0f, c.y - R - 5.0f, (R + 5.0f) * 2.0f, (R + 5.0f) * 2.0f);
             glow (g, c, R * 1.7f, P.glow, 0.10f + 0.4f * lit + (hot ? 0.12f : 0.0f));
@@ -351,8 +353,25 @@ namespace sk::rite
             proc.refreshUserPresets();
             const int f = proc.numFactoryPresets(), total = proc.numPresets(), cur = proc.getPresetIndex();
             juce::PopupMenu m;
-            m.addSectionHeader ("Presets");
-            for (int i = 0; i < f; ++i) sk::sigilui::menuItem (m, i + 1, proc.presetName (i), i == cur, pal().accent);
+            if (groupByComma)
+            {
+                // opt-in (Editor::groupPresets): "Category, Name" presets in a submenu per category, in the order the categories first appear
+                std::vector<std::pair<juce::String, juce::PopupMenu>> cats;
+                for (int i = 0; i < f; ++i)
+                {
+                    const auto full = proc.presetName (i);
+                    const auto cat = full.contains (", ") ? full.upToFirstOccurrenceOf (", ", false, false) : juce::String ("Other");
+                    auto it = std::find_if (cats.begin(), cats.end(), [&] (const auto& c) { return c.first == cat; });
+                    if (it == cats.end()) { cats.emplace_back (cat, juce::PopupMenu()); it = cats.end() - 1; }
+                    sk::sigilui::menuItem (it->second, i + 1, full.contains (", ") ? full.fromFirstOccurrenceOf (", ", false, false) : full, i == cur, pal().accent, full);
+                }
+                for (auto& c : cats) { c.second.setLookAndFeel (&getLookAndFeel()); m.addSubMenu (c.first, c.second, true, nullptr, cur >= 0 && cur < f && proc.presetName (cur).startsWith (c.first + ", ")); }
+            }
+            else
+            {
+                m.addSectionHeader ("Presets");
+                for (int i = 0; i < f; ++i) sk::sigilui::menuItem (m, i + 1, proc.presetName (i), i == cur, pal().accent);
+            }
             if (total > f)
             {
                 m.addSectionHeader ("Your presets");
@@ -366,6 +385,8 @@ namespace sk::rite
                              [safe = juce::Component::SafePointer<Chip> (this)] (int r) { if (safe != nullptr) safe->chosen (r); });
         }
 
+    public:
+        bool groupByComma = false;   // opt-in: the menu groups "Category, Name" presets into submenus
     private:
         enum { kSave = 100001, kDelete };
         void chosen (int r)
@@ -405,6 +426,7 @@ namespace sk::rite
             setSliderStyle (juce::Slider::LinearHorizontal);
             setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             setTooltip (p.paramHelp (param));
+            sk::help::setTipTitle (*this, juce::String (p.info (param).name));   // the tip card's heading
             attachment = std::make_unique<juce::SliderParameterAttachment> (*p.state->getParameter (info.id), *this, nullptr);
             setDoubleClickReturnValue (true, info.def);
         }
@@ -476,6 +498,7 @@ namespace sk::rite
         {
             setClickingTogglesState (true);
             setTooltip (p.paramHelp (param));
+            sk::help::setTipTitle (*this, juce::String (p.info (param).name));   // the tip card's heading
             attachment = std::make_unique<juce::ButtonParameterAttachment> (*p.state->getParameter (p.info (param).id), *this, nullptr);
         }
 
@@ -789,7 +812,6 @@ namespace sk::rite
         Editor (SkProcessorBase& p, Spec s) : proc (p), spec (std::move (s)), chip (p), tips (this, 600)
         {
             setLookAndFeel (&lnf);
-            tips.setLookAndFeel (&lnf);
             addAndMakeVisible (chip);
             addAndMakeVisible (gear);
             addAndMakeVisible (help);
@@ -818,12 +840,11 @@ namespace sk::rite
         ~Editor() override
         {
             stopTimer();
-            tips.setLookAndFeel (nullptr);
             setLookAndFeel (nullptr);
         }
 
         // ---- building (call in the constructor) ----
-        void setStage (Stage& s) { stage = &s; addAndMakeVisible (s); s.toBack(); resized(); }
+        void setStage (Stage& s) { stage = &s; addAndMakeVisible (s); s.toBack(); if (fxLayer != nullptr) fxLayer->toBack(); s.toBack(); resized(); }
 
         // a dial standing on the ring at 'degrees' (0 = top, clockwise)
         Node* node (int param, const juce::String& label, float degrees, float radius = 164.0f)
@@ -845,6 +866,7 @@ namespace sk::rite
             resized();
             return buttons.back().get();
         }
+        void groupPresets (bool on = true) { chip.groupByComma = on; }   // opt-in: the preset menu in submenus by the name before the first ", "
         void setDragSet (DragSet& d) { dragSet = &d; addAndMakeVisible (d); resized(); }
 
         // A setting that is already on the main page (a dial, or a button the plugin has told us about with claimMain) is never also
@@ -871,6 +893,42 @@ namespace sk::rite
         }
         // opt-in: start a second page of settings (only if the first is full)
         void settingsPage() { drawer.newPage(); }
+        // opt-in: card effects (SkCardFx.h), shared with the Hand windows: stone, a glow and a fog, and carved stone dials with a finish each,
+        // all behind a Full / Calm / Off switch in the drawer (off by default, kept for every plugin). Delete this call and the window is as it was.
+        // fixedLook (opt-in): this window always draws that mode (sk::fx::calm or full) and those extras (sk::fx::embersFx), with no switch
+        // or rows in the drawer; the shared switch of the other plugins is neither read nor changed.
+        void enableCardFx (int fixedMode = -1, int fixedExtras = 0)
+        {
+            sk::fx::plateWanted() = true;
+            cardFx = true;
+            if (fixedMode >= 0)
+            {
+                sk::fx::fixLook (fixedMode, fixedExtras);
+                fxLayer = std::make_unique<FxLayer> (*this);
+                addAndMakeVisible (*fxLayer);
+                fxLayer->toBack();
+                if (stage != nullptr) stage->toBack();
+                fxLayer->setBounds (getLocalBounds());
+                return;
+            }
+            const auto& P = pal();
+            fxSwitch = std::make_unique<sk::fx::EffectsSwitch> (sk::fx::EffectsSwitch::Colours { P.ink, P.ink.withAlpha (0.6f), P.accent, P.line, P.bg.withAlpha (0.6f) },
+                                                                [] (float h) { return cinzel (h); });
+            fxSwitch->onChange = [this] (int) { fxShown = -1; };
+            drawer.add (*fxSwitch);
+            // the EMBERS row under the switch (a Rite is always stone: no texture row)
+            const sk::fx::EffectsSwitch::Colours fc { P.ink, P.ink.withAlpha (0.6f), P.accent, P.line, P.bg.withAlpha (0.6f) };
+            extSwitch = std::make_unique<sk::fx::EffectsSwitch> (fc, [] (float h) { return cinzel (h); }, juce::String(), sk::fx::EffectsSwitch::extrasRow);
+            extSwitch->onChange = [this] (int) { fxShown = -1; };
+            fxSwitch->onChange = [this] (int) { fxShown = -1; if (extSwitch) extSwitch->repaint(); };
+            drawer.add (*extSwitch);
+            // the embers are drawn on a layer just above the stage and under every dial
+            fxLayer = std::make_unique<FxLayer> (*this);
+            addAndMakeVisible (*fxLayer);
+            fxLayer->toBack();
+            if (stage != nullptr) stage->toBack();
+            fxLayer->setBounds (getLocalBounds());
+        }
         void outputSettings()
         {
             setting (proc.lockParam(), "Lock random");
@@ -878,6 +936,7 @@ namespace sk::rite
 
         void resized() override
         {
+            if (fxLayer != nullptr) fxLayer->setBounds (getLocalBounds());
             chip.setBounds (W - 18 - 28 - 6 - 28 - 8 - 182, 14, 182, 28);   // 182 wide (was 172): a little more room for long preset names, still clear of the "RITE" tag (196 clipped it)
             gear.setBounds (W - 18 - 28 - 6 - 28, 14, 28, 28);
             help.setBounds (W - 18 - 28, 14, 28, 28);
@@ -904,6 +963,32 @@ namespace sk::rite
             g.fillAll (P.bg);
             g.setGradientFill (juce::ColourGradient (P.panel.withAlpha (0.9f), (float) W * 0.5f, 270.0f, P.bg, 0.0f, 0.0f, true));
             g.fillRect (getLocalBounds());
+            if (sk::fx::controls3d())   // card effects on (opt-in): the window in stone, a glow behind the middle and a low fog
+            {
+                const bool calm = sk::fx::mode() == sk::fx::calm;
+                const auto wb = getLocalBounds().toFloat();
+                {   // (a Rite is always stone; lighter, and fading out toward the middle of the dial)
+                    juce::Graphics::ScopedSaveState ss (g);
+                    if (! stoneMask.isValid() || stoneMask.getWidth() != W || stoneMask.getHeight() != H) stoneMask = makeStoneMask();
+                    g.reduceClipRegion (stoneMask, {});
+                    sk::fx::Stone::get (sk::fx::stoneTex).draw (g, wb, wb, calm ? 0.30f : 0.42f);
+                }
+                const float cy = (float) stageR.getCentreY() + 2.0f;
+                g.setGradientFill (juce::ColourGradient (P.glow.withAlpha (calm ? 0.10f : 0.16f), (float) W * 0.5f, cy, P.glow.withAlpha (0.0f), (float) W * 0.5f + 260.0f, cy, true));
+                g.fillRect (getLocalBounds());
+                g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, (float) W * 0.5f, (float) H * 0.45f, juce::Colours::black.withAlpha (0.45f), 0.0f, (float) H, true));
+                g.fillRect (getLocalBounds());
+                for (int i = 0; i < 6; ++i)   // the fog: the plugin's own glow and a deep violet
+                {
+                    const float fx = (float) W * (0.12f + 0.16f * (float) i), fy = (float) stageR.getBottom() - 30.0f + 10.0f * std::sin ((float) i * 1.7f);
+                    const float rx = 110.0f + 25.0f * std::sin ((float) i * 2.3f);
+                    const auto fc = i % 2 ? juce::Colour (0xff5a3cc8) : P.glow;
+                    juce::Graphics::ScopedSaveState fs (g);
+                    g.addTransform (juce::AffineTransform::scale (1.0f, 0.45f, fx, fy));
+                    g.setGradientFill (juce::ColourGradient (fc.withAlpha (calm ? 0.07f : 0.13f), fx, fy, fc.withAlpha (0.0f), fx + rx, fy, true));
+                    g.fillEllipse (fx - rx, fy - rx, rx * 2.0f, rx * 2.0f);
+                }
+            }
             g.setColour (P.line.withAlpha (0.7f));
             g.drawRect (getLocalBounds(), 1);
             // the family's gilt corners with their dot (the circle itself is unchanged)
@@ -987,11 +1072,63 @@ namespace sk::rite
 
         std::vector<std::unique_ptr<Node>> nodes;
         std::vector<std::unique_ptr<RiteButton>> buttons;
+        std::unique_ptr<sk::fx::EffectsSwitch> fxSwitch, extSwitch;
+        int fxShown = 0;
+        bool cardFx = false;
+        juce::Image stoneMask;   // the stone's reach: 40 % at the middle of the dial, full from about 260 px out
+        juce::Image makeStoneMask() const
+        {
+            juce::Image m (juce::Image::SingleChannel, W, H, true);
+            juce::Graphics mg (m);
+            const juce::Point<float> c ((float) W * 0.5f, (float) stageR.getY() + (float) stageR.getHeight() * 0.47f);
+            juce::ColourGradient gr (juce::Colours::white.withAlpha (0.40f), c, juce::Colours::white, c.translated (260.0f, 0.0f), true);
+            gr.addColour (0.30, juce::Colours::white.withAlpha (0.45f));   // (faint over the inner dial)
+            gr.addColour (0.65, juce::Colours::white.withAlpha (0.80f));
+            mg.setGradientFill (gr);
+            mg.fillAll();
+            return m;
+        }
+
+        // the embers (the EMBERS row): no clicks; ten frames a second to watch the input, thirty while a burst rises
+        struct FxLayer : public juce::Component, private juce::Timer
+        {
+            explicit FxLayer (Editor& e) : ed (e) { setInterceptsMouseClicks (false, false); extras.steady = sk::fx::lookFixed(); startTimerHz (10); }
+            ~FxLayer() override { stopTimer(); }
+            void paint (juce::Graphics& g) override { extras.paint (g); }
+            void timerCallback() override
+            {
+                if (! sk::fx::extra (sk::fx::embersFx) && ! extras.active()) return;
+                if (! demoDone && std::getenv ("SK_CARD_DEMO") != nullptr) { demoDone = true; extras.demo (riseArea(), ed, *this); return; }   // (the screenshot tool)
+                if (! isShowing()) return;
+                const float rdt = (float) juce::jmax (1, getTimerInterval()) * 0.001f;
+                float inPeak = 0.0f;
+                const int hops = juce::jlimit (1, 12, (int) (rdt * 100.0f) + 1);   // (10 ms each)
+                for (int k = 0; k < hops; ++k) inPeak = juce::jmax (inPeak, ed.proc.envAgo (10.0f * (float) k, false));
+                extras.step (rdt, riseArea(), ed, *this, inPeak);
+                const int want = extras.active() ? 30 : 10;
+                if (getTimerInterval() != 1000 / want) startTimerHz (want);
+            }
+            // where a burst starts and rises: the whole window, or (steady) the stage above the buttons, where the motes are not hidden
+            juce::Rectangle<float> riseArea() const
+            {
+                const auto b = getLocalBounds().toFloat();
+                return extras.steady ? b.withBottom (juce::jmin (b.getBottom(), (float) ed.stageR.getBottom())) : b;
+            }
+            Editor& ed;
+            sk::fx::Extras extras;
+            bool demoDone = false;
+        };
+        std::unique_ptr<FxLayer> fxLayer;
 
     private:
         void timerCallback() override
         {
             tick();
+            if (cardFx)   // card effects: a full repaint when the switch moves, and once more when the stone is ready
+            {
+                const int on = sk::fx::controls3d() ? (sk::fx::Stone::get (sk::fx::stoneTex).ready.load() ? 2 : 1) : 0;
+                if (on != fxShown) { fxShown = on; repaint(); }
+            }
             repaint (0, H - 74, W, 24);
             repaint (0, H - 48, W, 48);
             chip.repaint();
@@ -1114,7 +1251,7 @@ namespace sk::rite
         Glyph gear { Glyph::gear }, help { Glyph::help };
         juce::TextButton licenseButton { "ENTER KEY" };   // shown only while the plugin is unlicensed
         // 1.x: the tip is a window of its own (no parent): as a child of the scaled editor it was painted under or over its neighbours and left blocks (Reaver, Vessel, Slumber)
-        struct SoftTip : juce::TooltipWindow { SoftTip (juce::Component*, int delayMs) : juce::TooltipWindow (nullptr, delayMs) {} };
+        struct SoftTip : sk::help::StyledTipWindow { using sk::help::StyledTipWindow::StyledTipWindow; };   // always on (no "?" gate), the kit's tip card
         SoftTip tips;
         Stage* stage = nullptr;
         DragSet* dragSet = nullptr;

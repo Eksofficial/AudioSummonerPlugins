@@ -213,7 +213,7 @@ OrbitEditor::OrbitEditor (OrbitProcessor& p)
 
     wideCard (0, "III THE LISTENER", "who hears it", art (2));
     row (0, pSharp, "Sharpness");
-    row (0, pLfe, "LFE send");
+    row (0, pLfe, "Decode LFE");
     row (0, pGain, "Output");
     row (0, pCeiling, "Ceiling");
 

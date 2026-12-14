@@ -7,6 +7,8 @@
 // session (the audio is saved by the processor's memory). Plain slots, so the
 // engine decides what each bank is for.
 // Drop files on a tile to fill that slot, or on a row to fill its empty tiles.
+// Opt-in: BankDef::uses (what plays the bank, a second line under its name, with setLabelWidth for room), and
+// onAudition (a play mark on each full tile; a click on it hands the slot to the engine, e.g. proc.sendCommand (slot)).
 
 #include "SkRender.h"
 
@@ -25,10 +27,11 @@ namespace sk::ui
     }
 
     // tileNames (opt-in): what each empty tile of the bank is for ("fire", "air"), drawn instead of "+"
-    struct BankDef { const char* name; int first; int count; const char* const* tileNames = nullptr; };
+    // uses (opt-in): what plays the bank ("Archers, Siege"), drawn small under its name
+    struct BankDef { const char* name; int first; int count; const char* const* tileNames = nullptr; const char* uses = nullptr; };
 
     template <class Proc>
-    class SoundBank : public juce::Component, public juce::FileDragAndDropTarget
+    class SoundBank : public juce::Component, public juce::FileDragAndDropTarget, public juce::TooltipClient
     {
     public:
         SoundBank (Proc& p, std::vector<BankDef> banks, double maxSoundSeconds)
@@ -58,6 +61,20 @@ namespace sk::ui
 
         int filled() const { int n = 0; for (auto f : lens) if (f > 0.0f) ++n; return n; }
         std::function<void()> onChanged;
+        // opt-in: set it and each full tile shows a play mark at its left; a click there calls it with the slot
+        std::function<void (int slot)> onAudition;
+        // opt-in: room for the bank names (and their uses) left of the tiles (74 by default)
+        void setLabelWidth (int w) { labelW = std::max (40, w); repaint(); }
+
+        juce::String getTooltip() override
+        {
+            const auto p = getMouseXYRelative();
+            const int r = rowAt (p);
+            if (r < 0) return {};
+            for (int k = 0; k < defs[(size_t) r].count; ++k)
+                if (onPlayMark (r, k, p)) return "Play this sound (dry, without Haze, straight ahead)";
+            return {};
+        }
 
         void paint (juce::Graphics& g) override
         {
@@ -66,7 +83,17 @@ namespace sk::ui
             {
                 const auto row = rowArea ((int) r);
                 g.setColour (hover == (int) r ? skc::text : skc::dim);
-                g.drawText (juce::String (defs[r].name).toUpperCase(), row.withWidth (labelW - 4).toFloat(), juce::Justification::centredLeft, false);
+                if (defs[r].uses != nullptr)
+                {
+                    const auto lab = row.withWidth (labelW - 4);
+                    g.drawText (juce::String (defs[r].name).toUpperCase(), lab.withTrimmedBottom (lab.getHeight() / 2 - 1).toFloat(), juce::Justification::bottomLeft, false);
+                    g.setColour (skc::dim.withAlpha (0.85f));
+                    g.setFont (skc::sans (8.5f));
+                    g.drawFittedText (defs[r].uses, lab.withTrimmedTop (lab.getHeight() / 2 + 1), juce::Justification::topLeft, 1, 0.8f);
+                    g.setFont (skc::sans (9.5f, true));
+                }
+                else
+                    g.drawText (juce::String (defs[r].name).toUpperCase(), row.withWidth (labelW - 4).toFloat(), juce::Justification::centredLeft, false);
                 for (int k = 0; k < defs[r].count; ++k)
                 {
                     const auto t = tileArea ((int) r, k).toFloat();
@@ -80,7 +107,8 @@ namespace sk::ui
                         g.drawRoundedRectangle (t, 3.0f, 1.0f);
                         g.setColour (skc::dim);
                         g.setFont (skc::sans (8.5f));
-                        g.drawFittedText ("from input", t.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.7f);
+                        g.drawFittedText ("from input", t.toNearestInt().reduced (3, 0).withTrimmedLeft (onAudition ? playW : 0), juce::Justification::centred, 1, 0.7f);
+                        if (onAudition) drawPlayMark (g, t, skc::steel);
                     }
                     else if (len > 0.0f)
                     {
@@ -91,9 +119,10 @@ namespace sk::ui
                         const juce::String nm = slotName (slot);
                         g.setColour (skc::text);
                         g.setFont (skc::sans (9.0f));
-                        g.drawText (nm.isEmpty() ? "sound" : nm, t.reduced (4.0f, 0.0f).withTrimmedRight (26.0f), juce::Justification::centredLeft, true);
+                        g.drawText (nm.isEmpty() ? "sound" : nm, t.reduced (4.0f, 0.0f).withTrimmedRight (26.0f).withTrimmedLeft (onAudition ? (float) playW : 0.0f), juce::Justification::centredLeft, true);
                         g.setColour (skc::dim);
                         g.drawText (juce::String (len, 1) + "s", t.reduced (4.0f, 0.0f), juce::Justification::centredRight, false);
+                        if (onAudition) drawPlayMark (g, t, skc::brass);
                     }
                     else
                     {
@@ -128,6 +157,7 @@ namespace sk::ui
             {
                 if (! tileArea (r, k).contains (e.getPosition())) continue;
                 const int slot = defs[(size_t) r].first + k;
+                if (onPlayMark (r, k, e.getPosition()) && ! e.mods.isPopupMenu()) { onAudition (slot); return; }
                 if ((lens[(size_t) slot] <= 0.0f || isForged (slot)) && ! e.mods.isPopupMenu()) { browse (r, slot); return; }
                 juce::PopupMenu m;
                 m.addItem (1, "Replace with a sound file...");
@@ -168,7 +198,24 @@ namespace sk::ui
         }
 
     private:
-        static constexpr int labelW = 74, gap = 4;
+        static constexpr int gap = 4, playW = 14;
+        int labelW = 74;
+
+        // a full tile's play mark (onAudition): the left playW pixels of the tile
+        bool onPlayMark (int r, int k, juce::Point<int> p) const
+        {
+            if (! onAudition) return false;
+            const int slot = defs[(size_t) r].first + k;
+            return lens[(size_t) slot] > 0.0f && tileArea (r, k).withWidth (playW + 4).contains (p);
+        }
+        static void drawPlayMark (juce::Graphics& g, juce::Rectangle<float> t, juce::Colour c)
+        {
+            const float cx = t.getX() + 4.0f + playW * 0.5f, cy = t.getCentreY();
+            juce::Path tri;
+            tri.addTriangle (cx - 3.0f, cy - 4.0f, cx - 3.0f, cy + 4.0f, cx + 4.0f, cy);
+            g.setColour (c.withAlpha (0.9f));
+            g.fillPath (tri);
+        }
 
         int totalSlots() const { int n = 0; for (auto& b : defs) n = std::max (n, b.first + b.count); return n; }
         juce::Rectangle<int> rowArea (int r) const
@@ -214,30 +261,48 @@ namespace sk::ui
                 });
         }
 
-        // first goes to `slot` (if >= 0), the rest to the row's empty tiles, then over the oldest
+        // first goes to `slot` (if >= 0), the rest to the row's empty tiles, then over the oldest.
+        // Every file is read first and the memory is changed once (sk::render::setMemorySlots): one load per file read the
+        // engine's memory before the audio thread had taken the previous load, so a drop of several files kept only the last.
         void loadInto (int r, int slot, const juce::Array<juce::File>& files)
         {
             const auto& d = defs[(size_t) r];
-            int next = 0;
+            std::vector<sk::render::SlotLoad> loads;
+            std::vector<juce::String> names;
+            std::vector<bool> taken ((size_t) d.count, false);
             juce::String firstError;
             for (auto& f : files)
             {
-                int target = slot;
-                if (target < 0 || next > 0)
-                {
-                    target = -1;
-                    for (int k = 0; k < d.count && target < 0; ++k) if (lens[(size_t) (d.first + k)] <= 0.0f || isForged (d.first + k)) target = d.first + k;
-                    if (target < 0) target = d.first + (rolling++ % d.count);
-                }
+                std::vector<float> audio, meta;
                 juce::String err;
-                if (sk::render::loadFileToSlot (proc, f, target, maxSeconds, err))
+                if (! sk::render::loadPacked (f, maxSeconds, audio, meta, err))
                 {
-                    proc.state->state.setProperty ("bankName" + juce::String (target), f.getFileNameWithoutExtension(), nullptr);
-                    proc.state->state.setProperty ("bankFolder" + juce::String (target), "", nullptr);   // by hand now (SkFolderUI.h)
-                    lens[(size_t) target] = 0.01f;   // shown as full until the engine's view arrives
-                    ++next;
+                    if (firstError.isEmpty()) firstError = f.getFileName() + ": " + err;
+                    continue;
                 }
-                else if (firstError.isEmpty()) firstError = f.getFileName() + ": " + err;
+                int target = loads.empty() ? slot : -1;
+                if (target < 0)
+                {
+                    for (int k = 0; k < d.count && target < 0; ++k)
+                        if (! taken[(size_t) k] && (lens[(size_t) (d.first + k)] <= 0.0f || isForged (d.first + k))) target = d.first + k;
+                    for (int n = 0; n < d.count && target < 0; ++n)
+                    {
+                        const int k = rolling++ % d.count;
+                        if (! taken[(size_t) k]) target = d.first + k;
+                    }
+                    if (target < 0) break;   // more files than tiles: the rest are left out
+                }
+                if (target >= d.first && target < d.first + d.count) taken[(size_t) (target - d.first)] = true;
+                loads.push_back ({ target, std::move (audio), meta.size() >= 4 ? (double) meta[0] : 48000.0, meta.size() >= 4 ? meta[3] : 1.0f });
+                names.push_back (f.getFileNameWithoutExtension());
+            }
+            if (! loads.empty()) sk::render::setMemorySlots (proc, loads);
+            for (size_t i = 0; i < loads.size(); ++i)
+            {
+                const int target = loads[i].slot;
+                proc.state->state.setProperty ("bankName" + juce::String (target), names[i], nullptr);
+                proc.state->state.setProperty ("bankFolder" + juce::String (target), "", nullptr);   // by hand now (SkFolderUI.h)
+                lens[(size_t) target] = 0.01f;   // shown as full until the engine's view arrives
             }
             repaint();
             if (onChanged) onChanged();

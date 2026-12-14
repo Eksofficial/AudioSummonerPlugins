@@ -191,6 +191,7 @@ AetherEditor::AetherEditor (AetherProcessor& p)
     setting (pBody, "Body");
     setting (pFTrack, "Formant tracking");
     setting (pLowDetail, "Low detail");
+    enableCardFx (sk::fx::calm, sk::fx::embersFx);   // card effects, always Calm with embers (no switch in the drawer; delete this line for the original window)
 }
 
 void AetherEditor::tick()

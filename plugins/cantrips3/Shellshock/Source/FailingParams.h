@@ -53,25 +53,25 @@ namespace bro
         std::vector<sk::Preset> ps;
         auto add = [&] (const char* name, V v) { ps.push_back ({ name, v }); };
         add ("Dwindling", {});
-        add ("Dying Battery",     { { pMode, 0 }, { pCourse, 1 }, { pLength, 20 }, { pSag, 80 }, { pNoise, 40 }, { pDrop, 40 } });
-        add ("Intermittent Comms", { { pMode, 0 }, { pCourse, 3 }, { pLength, 14 }, { pDrop, 90 }, { pNoise, 70 } });
-        add ("Jammed Signal",     { { pMode, 0 }, { pHealth, 35 }, { pNoise, 90 }, { pGrit, 70 }, { pDrop, 50 }, { pDevice, 2 } });
-        add ("Helmet Radio Dies", { { pMode, 0 }, { pDevice, 1 }, { pCourse, 4 }, { pLength, 8 } });
-        add ("Ship Comms Failing", { { pMode, 0 }, { pDevice, 3 }, { pCourse, 2 }, { pLength, 18 }, { pGrit, 80 } });
-        add ("Engine Wearing Out", { { pMode, 1 }, { pCourse, 2 }, { pLength, 24 }, { pSag, 60 }, { pGrit, 70 } });
-        add ("Machine Misfires",  { { pMode, 1 }, { pHealth, 45 }, { pDrop, 90 }, { pNoise, 50 } });
-        add ("Reactor Meltdown",  { { pMode, 1 }, { pCourse, 2 }, { pLength, 16 }, { pScar, 100 }, { pSag, 90 }, { pNoise, 90 } });
-        add ("Power Cut",         { { pMode, 1 }, { pCourse, 4 }, { pLength, 6 }, { pSag, 100 } });
-        add ("Repairable Fault",  { { pMode, 1 }, { pCourse, 3 }, { pLength, 12 }, { pScar, 0 } });
+        add ("Dying Battery",     { { pMode, 0 }, { pCourse, 1 }, { pLength, 20 }, { pSag, 80 }, { pNoise, 40 }, { pDrop, 40 }, { pDull, 75 }, { pStages, 6 } });
+        add ("Intermittent Comms", { { pMode, 0 }, { pCourse, 3 }, { pLength, 14 }, { pDrop, 90 }, { pNoise, 70 }, { pDull, 55 }, { pFlat, 0 }, { pStages, 5 } });
+        add ("Jammed Signal",     { { pMode, 0 }, { pHealth, 35 }, { pNoise, 90 }, { pGrit, 70 }, { pDrop, 50 }, { pDevice, 2 }, { pDull, 70 }, { pScar, 20 } });
+        add ("Helmet Radio Dies", { { pMode, 0 }, { pDevice, 1 }, { pCourse, 4 }, { pLength, 8 }, { pDull, 80 }, { pFlat, 1 }, { pScar, 30 } });
+        add ("Ship Comms Failing", { { pMode, 0 }, { pDevice, 3 }, { pCourse, 2 }, { pLength, 18 }, { pGrit, 80 }, { pDull, 65 }, { pStages, 7 }, { pNoise, 50 } });
+        add ("Engine Wearing Out", { { pMode, 1 }, { pCourse, 2 }, { pLength, 24 }, { pSag, 60 }, { pGrit, 70 }, { pDull, 70 }, { pStages, 6 }, { pDrop, 30 } });
+        add ("Machine Misfires",  { { pMode, 1 }, { pHealth, 45 }, { pDrop, 90 }, { pNoise, 50 }, { pDull, 40 }, { pFlat, 0 }, { pStages, 4 }, { pGrit, 60 } });
+        add ("Reactor Meltdown",  { { pMode, 1 }, { pCourse, 2 }, { pLength, 16 }, { pScar, 100 }, { pSag, 90 }, { pNoise, 90 }, { pDull, 85 }, { pStages, 8 }, { pDrop, 50 } });
+        add ("Power Cut",         { { pMode, 1 }, { pCourse, 4 }, { pLength, 6 }, { pSag, 100 }, { pDull, 90 }, { pFlat, 1 }, { pNoise, 30 }, { pGrit, 20 } });
+        add ("Repairable Fault",  { { pMode, 1 }, { pCourse, 3 }, { pLength, 12 }, { pScar, 0 }, { pDull, 35 }, { pFlat, 0 }, { pStages, 4 }, { pSag, 40 }, { pNoise, 40 }, { pGrit, 30 }, { pDrop, 50 } });
         // 1.1.0: the noise types
-        add ("Humming Generator", { { pMode, 1 }, { pNoiseType, 3 }, { pNoise, 80 }, { pCourse, 1 }, { pLength, 20 }, { pSag, 70 } });
-        add ("Failing Transmitter", { { pMode, 0 }, { pNoiseType, 6 }, { pNoise, 60 }, { pCourse, 2 }, { pLength, 16 }, { pDrop, 50 } });
-        add ("Sparking Panel",    { { pMode, 1 }, { pNoiseType, 7 }, { pNoise, 90 }, { pCourse, 3 }, { pLength, 10 }, { pDrop, 70 } });
-        add ("Rattling Engine",   { { pMode, 1 }, { pNoiseType, 8 }, { pNoise, 75 }, { pCourse, 2 }, { pLength, 20 }, { pGrit, 80 } });
-        add ("Tape Hiss Fading",  { { pMode, 0 }, { pNoiseType, 2 }, { pNoise, 70 }, { pCourse, 1 }, { pLength, 24 }, { pDevice, 0 } });
-        add ("Buzzing Reactor",   { { pMode, 1 }, { pNoiseType, 4 }, { pNoise, 85 }, { pCourse, 2 }, { pLength, 18 }, { pScar, 60 } });
-        add ("Storm on the Line", { { pMode, 0 }, { pNoiseType, 9 }, { pNoise, 80 }, { pHealth, 50 }, { pDrop, 60 }, { pDevice, 2 } });
-        add ("Crackling Field Radio", { { pMode, 0 }, { pNoiseType, 5 }, { pNoise, 90 }, { pHealth, 45 }, { pDevice, 2 } });
+        add ("Humming Generator", { { pMode, 1 }, { pNoiseType, 3 }, { pNoise, 80 }, { pCourse, 1 }, { pLength, 20 }, { pSag, 70 }, { pDull, 50 }, { pStages, 5 }, { pDrop, 20 } });
+        add ("Failing Transmitter", { { pMode, 0 }, { pNoiseType, 6 }, { pNoise, 60 }, { pCourse, 2 }, { pLength, 16 }, { pDrop, 50 }, { pDull, 65 }, { pSag, 60 }, { pGrit, 40 }, { pStages, 6 } });
+        add ("Sparking Panel",    { { pMode, 1 }, { pNoiseType, 7 }, { pNoise, 90 }, { pCourse, 3 }, { pLength, 10 }, { pDrop, 70 }, { pDull, 30 }, { pFlat, 0 }, { pSag, 40 }, { pGrit, 70 } });
+        add ("Rattling Engine",   { { pMode, 1 }, { pNoiseType, 8 }, { pNoise, 75 }, { pCourse, 2 }, { pLength, 20 }, { pGrit, 80 }, { pDull, 55 }, { pStages, 6 }, { pSag, 65 }, { pDrop, 40 } });
+        add ("Tape Hiss Fading",  { { pMode, 0 }, { pNoiseType, 2 }, { pNoise, 70 }, { pCourse, 1 }, { pLength, 24 }, { pDevice, 0 }, { pDull, 80 }, { pSag, 70 }, { pGrit, 25 }, { pDrop, 30 } });
+        add ("Buzzing Reactor",   { { pMode, 1 }, { pNoiseType, 4 }, { pNoise, 85 }, { pCourse, 2 }, { pLength, 18 }, { pScar, 60 }, { pDull, 60 }, { pStages, 7 }, { pSag, 75 }, { pDrop, 40 } });
+        add ("Storm on the Line", { { pMode, 0 }, { pNoiseType, 9 }, { pNoise, 80 }, { pHealth, 50 }, { pDrop, 60 }, { pDevice, 2 }, { pDull, 50 }, { pFlat, 0 }, { pSag, 35 }, { pGrit, 55 }, { pScar, 25 } });
+        add ("Crackling Field Radio", { { pMode, 0 }, { pNoiseType, 5 }, { pNoise, 90 }, { pHealth, 45 }, { pDevice, 2 }, { pDull, 45 }, { pFlat, 0 }, { pSag, 30 }, { pGrit, 75 }, { pDrop, 50 } });
         return ps;
     }
     inline const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p = makePresets(); return p; }

@@ -1,4 +1,5 @@
 #include "ThudEditor.h"
+#include "ThudAssets.h"
 #include <algorithm>
 #include <cmath>
 
@@ -19,7 +20,7 @@ juce::AudioProcessorEditor* ThudTraits::createEditor (sk::SkProcessorBase& p)
 void ThudConsole::drawScope (juce::Graphics& g, juce::Rectangle<float> r, bool big)
 {
     using namespace sk::game;
-    title (g, r, "DETECTOR . 8 S");
+    title (g, r, typed.getParam (pMode) > 0.5f ? "DETECTOR . WHOOSH RANGE" : "DETECTOR . 8 S");
     const auto a = r.reduced (14.0f, 28.0f).withTrimmedBottom (big ? 14.0f : 6.0f);
     g.setColour (juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (a, 3.0f);
     grid (g, a, 8, 4);
@@ -36,7 +37,7 @@ void ThudConsole::drawScope (juce::Graphics& g, juce::Rectangle<float> r, bool b
             const auto& s = hist[(size_t) i];
             auto add = [&] (juce::Path& p, float y) { if (i == 0) p.startNewSubPath (x, y); else p.lineTo (x, y); };
             add (pf, yOf (s.fast)); add (ps, yOf (s.slow)); add (pth, yOf (s.thr));
-            const float th = a.getHeight() * 0.35f * juce::jlimit (0.0f, 1.0f, s.thump);
+            const float th = a.getHeight() * 0.35f * juce::jlimit (0.0f, 1.0f, std::max (s.thump, s.swell));
             if (i == 0) pt.startNewSubPath (x, a.getBottom()); pt.lineTo (x, a.getBottom() - th);
         }
         pt.lineTo (a.getRight(), a.getBottom()); pt.closeSubPath();
@@ -52,6 +53,10 @@ void ThudConsole::drawScope (juce::Graphics& g, juce::Rectangle<float> r, bool b
                 g.fillEllipse (x - 3.5f, a.getY() + 2.0f, 7.0f, 7.0f);
             }
     }
+    // the Gate (the quietest hit taken) and, in the whoosh modes, Whoosh Floor and Top: dashed lines, dragged on the overlay
+    auto dashed = [&] (float db, juce::Colour c) { const float y = yOf (db); g.setColour (c); for (float x = a.getX(); x < a.getRight(); x += 7.0f) g.fillRect (x, y, 3.5f, 1.0f); };
+    dashed (typed.getParam (pGate), kTextDim.withAlpha (0.7f));
+    if (typed.getParam (pMode) > 0.5f) { dashed (typed.getParam (pSwFloor), kLit.withAlpha (0.55f)); dashed (typed.getParam (pSwTop), kLit.withAlpha (0.9f)); }
     g.setColour (kTextDim); g.setFont (mono (8.0f));
     g.drawText ("0 DB", a.withHeight (11.0f).translated (3.0f, 1.0f), juce::Justification::topLeft, false);
     g.drawText ("-72", a.withTrimmedTop (a.getHeight() - 11.0f).translated (3.0f, -1.0f), juce::Justification::bottomLeft, false);
@@ -127,53 +132,24 @@ void ThudConsole::drawPreview (juce::Graphics& g, juce::Rectangle<float> r, bool
     g.drawText (juce::String (kShapeNames[juce::jlimit (0, 4, shape)]).toUpperCase(), a.withHeight (12.0f).translated (-4.0f, 2.0f), juce::Justification::topRight, false);
 }
 
-// the status line: hits, voices, the pitch now and the last hit
-void ThudConsole::drawState (juce::Graphics& g, juce::Rectangle<float> r)
-{
-    g.setColour (kText); g.setFont (mono (9.5f));
-    g.drawText ("HITS " + juce::String ((int) (haveView ? view.hits : 0u)) + "   .   VOICES " + juce::String (haveView ? view.voices : 0) + "   .   NOW "
-                + juce::String (haveView ? view.pitchNow : 0.0f, 1) + " HZ   .   LAST HIT " + juce::String (haveView ? view.lastPitch : 0.0f, 1) + " HZ",
-                r.reduced (10.0f, 0.0f), juce::Justification::centredLeft, false);
-    g.setColour (kTextDim); g.setFont (mono (8.5f));
-    g.drawText ("ALWAYS LOW END: THE THUMP STAYS BELOW LOCK x ITS NOTE", r.reduced (10.0f, 0.0f), juce::Justification::centredRight, false);
-}
-
-// 3 BLEND: how loud the thump is and how far Make Room turns the sound's own lows down
+// 4 BLEND: the level in, the thump, how far Make Room turns the sound's own lows down, the level out and what the limiter takes off
 void ThudConsole::drawBlend (juce::Graphics& g, juce::Rectangle<float> r)
 {
-    sk::game::title (g, r, "THUMP VS SOUND");
-    const auto a = r.reduced (10.0f, 26.0f).withTrimmedBottom (2.0f);
-    const char* nm[3] = { "THUMP", "HARD", "ROOM" };
-    const float val[3] = { haveView ? view.thump : 0.0f, haveView ? view.lastHard : 0.0f, haveView ? view.duck : 0.0f };
-    const float w = a.getWidth() / 3.0f;
-    for (int i = 0; i < 3; ++i)
-    {
-        const auto col = juce::Rectangle<float> (a.getX() + w * (float) i + 6.0f, a.getY() + 4.0f, w - 12.0f, a.getHeight() - 20.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRect (col);
-        const float h = col.getHeight() * juce::jlimit (0.0f, 1.0f, val[i]);
-        g.setColour (i == 2 ? kTextDim : kLit);
-        if (i == 2) g.fillRect (col.withHeight (h));                 // Make Room goes down from the top: the sound's lows turned down
-        else g.fillRect (col.withTrimmedTop (col.getHeight() - h));
-        g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawText (nm[i], juce::Rectangle<float> (col.getX() - 4.0f, col.getBottom() + 3.0f, col.getWidth() + 8.0f, 12.0f), juce::Justification::centred, false);
-    }
-}
-
-// 4 OUT: the level in and out and what the limiter takes off
-void ThudConsole::drawOut (juce::Graphics& g, juce::Rectangle<float> r)
-{
     sk::game::title (g, r, "LEVELS");
-    const auto a = r.reduced (10.0f, 26.0f).withTrimmedBottom (2.0f);
-    const char* nm[3] = { "IN", "OUT", "LIM" };
-    const float val[3] = { haveView ? view.inLevel : 0.0f, haveView ? view.outLevel : 0.0f, haveView ? juce::jlimit (0.0f, 1.0f, view.limGr / 6.0f) : 0.0f };
-    const float w = a.getWidth() / 3.0f;
-    for (int i = 0; i < 3; ++i)
+    const auto a = r.reduced (8.0f, 26.0f).withTrimmedBottom (2.0f);
+    const char* nm[5] = { "IN", "THUMP", "ROOM", "OUT", "LIM" };
+    const float val[5] = { haveView ? view.inLevel : 0.0f, haveView ? std::max (view.thump, view.swell) : 0.0f, haveView ? view.duck : 0.0f,
+                           haveView ? view.outLevel : 0.0f, haveView ? juce::jlimit (0.0f, 1.0f, view.limGr / 6.0f) : 0.0f };
+    const float w = a.getWidth() / 5.0f;
+    for (int i = 0; i < 5; ++i)
     {
-        const auto col = juce::Rectangle<float> (a.getX() + w * (float) i + 5.0f, a.getY() + 4.0f, w - 10.0f, a.getHeight() - 20.0f);
+        const auto col = juce::Rectangle<float> (a.getX() + w * (float) i + 4.0f, a.getY() + 4.0f, w - 8.0f, a.getHeight() - 20.0f);
         g.setColour (juce::Colours::black.withAlpha (0.5f)); g.fillRect (col);
         const float h = col.getHeight() * juce::jlimit (0.0f, 1.0f, val[i]);
-        g.setColour (i == 2 ? kTextDim : kLit);
-        if (i == 2) g.fillRect (col.withHeight (h)); else g.fillRect (col.withTrimmedTop (col.getHeight() - h));
-        g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawText (nm[i], juce::Rectangle<float> (col.getX() - 4.0f, col.getBottom() + 3.0f, col.getWidth() + 8.0f, 12.0f), juce::Justification::centred, false);
+        const bool down = i == 2 || i == 4;                              // Make Room and the limiter go down from the top
+        g.setColour (down ? kTextDim : kLit);
+        if (down) g.fillRect (col.withHeight (h)); else g.fillRect (col.withTrimmedTop (col.getHeight() - h));
+        g.setColour (kTextDim); g.setFont (mono (7.5f)); g.drawText (nm[i], juce::Rectangle<float> (col.getX() - 6.0f, col.getBottom() + 3.0f, col.getWidth() + 12.0f, 12.0f), juce::Justification::centred, false);
     }
 }
 
@@ -281,6 +257,16 @@ juce::Rectangle<float> ThudConsole::weightCol (juce::Rectangle<float> r, int k) 
     return { r.getX() + cw * (float) k + 8.0f, r.getY() + 20.0f, cw - 16.0f, r.getHeight() - 44.0f };
 }
 juce::Rectangle<float> ThudConsole::scopeArea (juce::Rectangle<float> r) const { return r.reduced (14.0f, 28.0f).withTrimmedBottom (6.0f); }
+// the scope's draggable lines: 0 the threshold (Sensitivity), 1 Gate, 2 Whoosh Floor, 3 Whoosh Top (2 and 3 only in the whoosh modes)
+bool ThudConsole::scopeLine (juce::Rectangle<float> a, int h, float& y) const
+{
+    float db = 0.0f;
+    if (h == 0) { if (! haveView || view.slowDb < -90.0f || juce::roundToInt (typed.getParam (pMode)) == 1) return false; db = view.thrDb; }
+    else if (h == 1) { if (juce::roundToInt (typed.getParam (pMode)) == 1) return false; db = typed.getParam (pGate); }
+    else { if (typed.getParam (pMode) < 0.5f) return false; db = typed.getParam (h == 2 ? pSwFloor : pSwTop); }
+    y = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, (db + 72.0f) / 72.0f);
+    return true;
+}
 juce::Rectangle<float> ThudConsole::comboArea (juce::Rectangle<float> r) const { return r.reduced (14.0f, 26.0f).withTrimmedBottom (6.0f); }
 
 void ThudConsole::gset (int idx, float v)
@@ -317,10 +303,11 @@ int ThudConsole::hitTest (int kind, juce::Point<float> p, juce::Rectangle<float>
         case kScope:
         {
             const auto a = scopeArea (r);
-            if (! haveView || view.slowDb < -90.0f) return -1;
-            const float y = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, (view.thrDb + 72.0f) / 72.0f);
-            if (std::abs (p.y - y) < 14.0f && a.expanded (4.0f).contains (p)) { cur = juce::MouseCursor::UpDownResizeCursor; return 0; }
-            return -1;
+            if (! a.expanded (4.0f).contains (p)) return -1;
+            int best = -1; float bd = 10.0f;
+            for (int h = 0; h < 4; ++h) { float y; if (! scopeLine (a, h, y)) continue; const float d = std::abs (p.y - y); if (d < bd) { bd = d; best = h; } }
+            if (best >= 0) cur = juce::MouseCursor::UpDownResizeCursor;
+            return best;
         }
         case kPreview:
         {
@@ -368,9 +355,10 @@ void ThudConsole::grabDrag (Grab& gr, juce::Point<float> p)
     {
         case kScope:
         {
-            const auto a = scopeArea (r); if (! haveView) return;
+            const auto a = scopeArea (r);
             const float db = -72.0f + 72.0f * juce::jlimit (0.0f, 1.0f, (a.getBottom() - p.y) / a.getHeight());
-            gset (pSens, (18.0f + view.slowDb - db) / 0.15f);               // the engine's threshold: slow level + 18 dB - 0.15 per Sensitivity %
+            if (gr.handle == 0) { if (haveView) gset (pSens, (18.0f + view.slowDb - db) / 0.15f); }   // the engine's threshold: slow level + 18 dB - 0.15 per Sensitivity %
+            else gset (gr.handle == 1 ? pGate : (gr.handle == 2 ? pSwFloor : pSwTop), db);
             break;
         }
         case kPreview:
@@ -423,7 +411,7 @@ void ThudConsole::grabWheel (Grab& gr, juce::Point<float> p, float dy)
     juce::ignoreUnused (bump);
     switch (gr.kind)
     {
-        case kScope: bumpClamped (pSens, 30.0f); break;                                         // anywhere on the scope
+        case kScope: bumpClamped (h == 1 ? pGate : (h == 2 ? pSwFloor : (h == 3 ? pSwTop : pSens)), h >= 1 ? 6.0f : 30.0f); break;   // a line under the pointer, else Sensitivity
         case kPreview:
             if (h == 0) bumpClamped (pLength, typed.getParam (pLength) * 1.2f);
             else if (h == 1) bumpClamped (pPitch, 10.0f);
@@ -444,7 +432,7 @@ void ThudConsole::grabDouble (Grab& gr, juce::Point<float> p)
     auto reset = [this] (int idx) { typed.setParamFromUi (idx, typed.info (idx).def); };
     switch (gr.kind)
     {
-        case kScope: reset (pSens); break;
+        case kScope: reset (h == 1 ? pGate : (h == 2 ? pSwFloor : (h == 3 ? pSwTop : pSens))); break;
         case kPreview: if (h == 0) reset (pLength); else if (h == 1) reset (pPitch); else if (h == 2) reset (pDrop); else if (h == 3) reset (pAttack); break;
         case kWeight: if (h >= 0) reset (juce::ModifierKeys::currentModifiers.isShiftDown() ? (h == 0 ? pPitch : (h == 1 ? pLength : pDrop)) : pWeight); break;
         case kCombo: reset (pLevel); break;
@@ -472,10 +460,14 @@ void ThudConsole::drawOverlay (juce::Graphics& g, juce::Rectangle<float> r, cons
     {
         case kScope:
         {
-            const auto a = scopeArea (r); if (! haveView || view.slowDb < -90.0f) return;
-            const float y = a.getBottom() - a.getHeight() * juce::jlimit (0.0f, 1.0f, (view.thrDb + 72.0f) / 72.0f);
-            handleDot ({ a.getRight() - 9.0f, y }, held || (gr.inside && gr.hover >= 0));
-            if (gr.inside || held) readout ("THRESHOLD " + juce::String (view.thrDb, 0) + " DB . SENS " + juce::String (juce::roundToInt (typed.getParam (pSens))) + " %", a);
+            const auto a = scopeArea (r);
+            const int lit = held ? gr.handle : (gr.inside ? gr.hover : -1);
+            const float xs[4] = { a.getRight() - 9.0f, a.getX() + 30.0f, a.getX() + 60.0f, a.getX() + 90.0f };
+            for (int h = 0; h < 4; ++h) { float y; if (scopeLine (a, h, y)) handleDot ({ xs[h], y }, h == lit); }
+            if (lit == 0 && haveView) readout ("THRESHOLD " + juce::String (view.thrDb, 0) + " DB . SENS " + juce::String (juce::roundToInt (typed.getParam (pSens))) + " %", a);
+            else if (lit == 1) readout ("GATE " + juce::String (typed.getParam (pGate), 1) + " DB", a);
+            else if (lit == 2) readout ("WHOOSH FLOOR " + juce::String (typed.getParam (pSwFloor), 1) + " DB", a);
+            else if (lit == 3) readout ("WHOOSH TOP " + juce::String (typed.getParam (pSwTop), 1) + " DB", a);
             break;
         }
         case kPreview:
@@ -508,6 +500,7 @@ void ThudConsole::drawOverlay (juce::Graphics& g, juce::Rectangle<float> r, cons
             break;
         }
         case kPad:
+            if (r.getWidth() < 220.0f) break;                                  // too narrow beside its title (the tooltip says it)
             g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawText ("CLICK: FIRE . SHIFT: HARD", r.withHeight (12.0f).translated (0.0f, 14.0f).reduced (14.0f, 0.0f), juce::Justification::topRight, false);
             break;
         default:
@@ -565,28 +558,19 @@ void ThudConsole::tick()
         if (hit) { if (lastHits != 0 || view.hits > 0) { rings.push_back ({ t, juce::jlimit (0.0f, 1.0f, view.lastStrength) }); hitTimes.push_back (t); } lastHits = view.hits; }
         while (rings.size() > 8) rings.pop_front();
         while (! hitTimes.empty() && t - hitTimes.front() > 8.0f) hitTimes.pop_front();
-        hist.push_back ({ view.fastDb, view.slowDb, view.thrDb, hit, view.thump });
+        hist.push_back ({ view.fastDb, view.slowDb, view.thrDb, hit, view.thump, view.swellLvl });
         // Auto Sensitivity: show the countdown; when an answer comes, set the dial (a window opened later skips an old answer)
         if (! autoSeen) { autoSeen = true; lastAuto = view.autoDone; }
-        if (autoKey != nullptr)
+        if (view.autoDone != lastAuto)
         {
-            juce::String t = autoKey->text;
-            if (view.autoDone != lastAuto)
-            {
-                lastAuto = view.autoDone; autoShow = 90;
-                if (view.autoSens >= 0.0f) { typed.setParamFromUi (pSens, (float) juce::roundToInt (view.autoSens)); t = "SENS " + juce::String (juce::roundToInt (view.autoSens)) + " %"; }
-                else t = "NO HITS HEARD";
-            }
-            else if (view.autoProgress >= 0.0f) t = "LISTENING " + juce::String (juce::roundToInt (8.0f * (1.0f - view.autoProgress))) + " S";
-            else if (autoShow > 0) { if (--autoShow == 0) t = "AUTO SENS"; }
-            else t = "AUTO SENS";
-            if (t != autoKey->text) { autoKey->text = t; autoKey->repaint(); }
+            lastAuto = view.autoDone; autoShow = 90;
+            if (view.autoSens >= 0.0f) { typed.setParamFromUi (pSens, (float) juce::roundToInt (view.autoSens)); autoText = "SET " + juce::String (juce::roundToInt (view.autoSens)) + " %"; }
+            else autoText = "NO HITS";
         }
+        else if (autoShow > 0) --autoShow;
         while (hist.size() > 240) hist.pop_front();
     }
     { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
-    if (swellOff != nullptr) swellOff->setVisible (getPage() == 0 && typed.getParam (pMode) > 0.5f);
-    if (weightScreen != nullptr && weightScreen->isShowing()) weightScreen->repaint();
     for (auto& gr : grabs) if (gr->inside && gr->isShowing()) gr->repaintUnder();
     for (auto& c : cycles)
     {
@@ -596,124 +580,246 @@ void ThudConsole::tick()
     }
 }
 
-ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Low-end designer . tuned thump", kW, kH), typed (p)
+
+//==============================================================================
+// THE PATH PAD (1.8.0). The graphs on the glass are drawn by its pad; a Grab over each area takes the mouse, as attach() does for a screen of its own.
+Grab* ThudConsole::attachArea (juce::Rectangle<int> area, sk::con::Screen* under, int kind, const juce::String& tip)
 {
-    const juce::String tipScope = "Drag the threshold line (the dot at its right end) up or down: that is Sensitivity. Wheel: Sensitivity. Double-click: reset it.";
+    auto gp = std::make_unique<Grab>(); Grab* gr = gp.get();
+    gr->kind = kind; gr->setBounds (area); gr->setTooltip (tip);
+    gr->onDown = [this, gr] (juce::Point<float> p) { gr->dragging = true; grabDown (*gr, p); gr->repaintUnder(); };
+    gr->onDrag = [this, gr] (juce::Point<float> p) { grabDrag (*gr, p); gr->repaintUnder(); };
+    gr->onUp = [this, gr] { gend(); gr->dragging = false; gr->handle = -1; gr->repaintUnder(); };
+    gr->onWheel = [this, gr] (juce::Point<float> p, float dy) { grabWheel (*gr, p, dy); gr->repaintUnder(); };
+    gr->onDouble = [this, gr] (juce::Point<float> p) { grabDouble (*gr, p); gr->repaintUnder(); };
+    gr->onMove = [this, gr] (juce::Point<float> p)
+    {
+        juce::MouseCursor::StandardCursorType cur;
+        gr->hover = hitTest (gr->kind, p, gr->getLocalBounds().toFloat().reduced (1.5f), cur);
+        gr->setMouseCursor (cur); gr->repaintUnder();
+    };
+    gr->under = under;
+    addChildComponent (*gr); gr->setVisible (true); gr->toFront (false);
+    reg (*gr);
+    grabs.push_back (std::move (gp));
+    return gr;
+}
+
+// draws a graph at its Grab's place on the glass (glass-local), then the Grab's handles over it
+void ThudConsole::drawOn (juce::Graphics& g, const Grab* gr, juce::Rectangle<int> glassAt, std::function<void (juce::Graphics&, juce::Rectangle<float>)> fn)
+{
+    if (gr == nullptr) return;
+    const auto r = (gr->getBounds() - glassAt.getPosition()).toFloat().reduced (1.5f);
+    fn (g, r);
+    drawOverlay (g, r, *gr);
+}
+
+// a key drawn on the glass (the mode bar and the fire keys): a GlassHit takes the click
+void ThudConsole::glassKey (int pg, juce::Rectangle<int> r, const juce::String& text, std::function<bool()> on, std::function<void()> click, const juce::String& tip)
+{
+    gkeys.push_back ({ r, text, std::move (on), pg });
+    auto* h = glassHit (r);
+    h->setTooltip (tip);
+    h->onUp = [h, click] (const juce::MouseEvent& e) { if (h->getLocalBounds().contains (e.getPosition()) && click) click(); };
+}
+
+void ThudConsole::drawGlassKeys (juce::Graphics& g, int pg, juce::Point<int> glassPos)
+{
+    const auto lit = sk::con::dark ? sk::slate::emberHi : kLit;
+    for (const auto& k : gkeys)
+    {
+        if (k.page != pg) continue;
+        const auto r = (k.r - glassPos).toFloat().reduced (0.5f);
+        const bool on = k.on && k.on();
+        if (on) sk::slate::halo (g, r.getCentre(), 18.0f, lit, 0.18f);
+        g.setColour (on ? lit.withAlpha (0.18f) : juce::Colours::black.withAlpha (0.35f)); g.fillRoundedRectangle (r, 3.0f);
+        g.setColour (on ? lit : kTextDim.withAlpha (0.45f)); g.drawRoundedRectangle (r, 3.0f, on ? 1.4f : 1.0f);
+        g.setColour (on ? lit : kText); g.setFont (mono (9.0f, on));
+        g.drawText (k.text, r, juce::Justification::centred, false);
+    }
+}
+
+juce::String ThudConsole::noteName (float hz, int* cents) const
+{
+    const float midi = 69.0f + 12.0f * std::log2 (std::max (1.0f, hz) / 440.0f);
+    const int n = juce::roundToInt (midi);
+    if (cents != nullptr) *cents = juce::roundToInt ((midi - (float) n) * 100.0f);
+    static const char* nm[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    return juce::String (nm[((n % 12) + 12) % 12]) + juce::String (n / 12 - 1);
+}
+
+ThudConsole::ThudConsole (ThudProcessor& p) : Console (p, "Thud", "Bass impact and whoosh designer", kW, kH), typed (p)
+{
+    const juce::String tipScope = "Drag a line up or down: the threshold (Sensitivity, the dot on the right), Gate (the quietest hit taken) and, in the whoosh modes, Whoosh Floor and Top (where the swell starts and where it is full). Wheel: the line under the pointer, else Sensitivity. Double-click: reset it.";
     const juce::String tipW = "Drag a dot across: Weight. Shift-drag up or down: that graph's own Pitch, Length or Drop. Wheel: fine change. Double-click: reset (Shift: the curve's own setting).";
     const juce::String tipPrev = "Drag a dot: Length (along the decay), Pitch (where the sweep settles), Drop (where it starts) and Attack (the top of the ramp). Wheel over a dot: fine change. Double-click a dot: reset it.";
+    const juce::String tipPad = "Click: fire a thump (the FIRE key). Shift-click: the hardest hit. The rings are the last eight hits.";
+    auto isMode = [this] (int m) { return [this, m] { return juce::roundToInt (typed.getParam (pMode)) == m; }; };
+    auto impactOff = [this] { return juce::roundToInt (typed.getParam (pMode)) == 1; };      // Whoosh alone: the hit controls are not used
+    auto whooshOff = [this] { return juce::roundToInt (typed.getParam (pMode)) == 0; };      // Impact alone: the whoosh controls are not used
+    auto d = [this] (int prm, const char* nm, juce::Rectangle<int> b, std::function<bool()> grey) { auto* x = dial (prm, nm, b); if (grey) x->greyOn = grey; return x; };
+    auto listening = [this] { return haveView && view.autoProgress >= 0.0f; };
 
-    // MAIN: four columns in the order of the signal. 1 LISTEN (the detector finds the hits) > 2 THE THUMP (the tone each hit fires)
-    // > 3 BLEND (the thump against the sound) > 4 OUT; each column has its graph on top and its own controls and keys under it.
-    const int y0 = 64, y1 = 606;
-    panel ({ 20, y0, 228, y1 - y0 }); panel ({ 256, y0, 300, y1 - y0 }); panel ({ 564, y0, 170, y1 - y0 }); panel ({ 742, y0, 138, y1 - y0 });
-    label ("1  LISTEN", { 34, 69, 160, 14 }); label (">>", { 228, 69, 18, 14 });
-    label ("2  THE THUMP", { 270, 69, 200, 14 }); label (">>", { 536, 69, 18, 14 });
-    label ("3  BLEND", { 578, 69, 120, 14 }); label (">>", { 714, 69, 18, 14 });
-    label ("4  OUT", { 756, 69, 100, 14 });
+    // the strip at the foot of every page: Mix, Wet Only, Output
+    footFaders (pMix, pOutput, 548, 80);
 
-    auto addScreen = [this] (int id, juce::Rectangle<int> b, std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw)
+    //==========================================================================
+    // MAIN. The glass: Listen, Auto Sens, Velocity | Shape, Key, Note; in the pad the detector (left) and the next thump (right), the mode and fire keys on top.
     {
-        auto sc = std::make_unique<sk::con::Screen>(); sc->draw = std::move (draw); sc->setBounds (b); popPanels[(size_t) id]->addAndMakeVisible (*sc);
-        popScreens.push_back (std::move (sc)); return popScreens.back().get();
-    };
-    const int ptun = popPanel ("TUNING", "Snap to Key pulls the thump's note to the nearest note of the Scale (0 leaves it free, 100 is in key). Fine detunes it in cents.", 420, 204, { 300, 300 });
-    popDial (ptun, pSnap, "Snap to Key", { 12, 32, 98, 118 }); popDial (ptun, pFine, "Fine", { 108, 32, 98, 118 }); popCycle (ptun, pRoot, { 222, 44, 176, 30 }); popCycle (ptun, pScale, { 222, 88, 176, 30 });
-    const int pshp = popPanel ("SHAPE", "The shapes' own dials. Pulse Width and PWM move the Pulse; Detune and Saw Spread are for the Super Saw. Low-End Lock keeps every shape thick and low: the tone is low-passed at this multiple of its note.", 640, 204, { 130, 300 });
-    popDial (pshp, pPWidth, "Pulse Width", { 12, 32, 98, 118 }); popDial (pshp, pPwmRate, "PWM Rate", { 108, 32, 98, 118 }); popDial (pshp, pPwmDepth, "PWM Depth", { 204, 32, 98, 118 });
-    popDial (pshp, pDetune, "Detune", { 300, 32, 98, 118 }); popDial (pshp, pSawSpread, "Saw Spread", { 396, 32, 98, 118 }); popDial (pshp, pLock, "Low-End Lock", { 492, 32, 98, 118 });
-    const int pcol = popPanel ("COLOUR", "Small Speaker adds the octave above so a laptop can hear the thump. Click and Air are the only things above the low end. Humanize varies every thump a little (the Seed picks which way).", 540, 204, { 180, 300 });
-    popDial (pcol, pSmall, "Small Speaker", { 12, 32, 98, 118 }); popDial (pcol, pClick, "Click", { 108, 32, 98, 118 }); popDial (pcol, pAir, "Air", { 204, 32, 98, 118 });
-    popDial (pcol, pHuman, "Humanize", { 300, 32, 98, 118 }); popDial (pcol, pSeed, "Seed", { 396, 32, 98, 118 });
-    const int pwt = popPanel ("WEIGHT", "There is no ladder: Weight is one dial for size. 50 leaves Pitch, Length and Drop as set; lower makes the thump lighter, higher heavier. The graphs show what it does to each. Hard Hits makes loud hits deeper and rougher.", 600, 278, { 150, 150 });
-    popDial (pwt, pWeight, "Weight", { 380, 32, 98, 118 }); popDial (pwt, pHardHit, "Hard Hits", { 484, 32, 98, 118 });
-    weightScreen = addScreen (pwt, { 12, 30, 360, 190 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWeight (g, r); });
-    attach (*popPanels[(size_t) pwt], weightScreen, kWeight, false, tipW);
-    {
-        auto* sc = addScreen (pwt, { 380, 156, 208, 64 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+        const juce::Rectangle<int> G (30, 72, 840, 264);
+        const int split = 450, top = 104;
+        panel ({ 20, 64, 860, 280 });
+        glass (G, [this, G, split] (juce::Graphics& g, juce::Rectangle<float> pad)
         {
-            g.setColour (kTextDim); g.setFont (mono (8.0f));
-            g.drawFittedText ("Pitch x 2^-w, Length x 2^(1.2 w), Drop + 4 w, where w is Weight from -1 (0 %) to +1 (100 %).", r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 5);
+            g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect ((float) (split - G.getX()), pad.getY() + 32.0f, 1.0f, pad.getHeight() - 40.0f);
+            drawOn (g, mScope, G, [this] (juce::Graphics& gg, juce::Rectangle<float> r) { drawScope (gg, r, false); });
+            drawOn (g, mPrev, G, [this] (juce::Graphics& gg, juce::Rectangle<float> r) { drawPreview (gg, r, false); });
+            drawGlassKeys (g, 0, G.getPosition());
         });
-        (void) sc;
+        choiceCell (cellRect (G, false, 0), "LISTEN", pListen);
+        actionCell (cellRect (G, false, 1), "AUTO SENS",
+                    [this] { if (haveView && view.autoProgress >= 0.0f) return juce::String (juce::roundToInt (8.0f * (1.0f - view.autoProgress))) + " S";
+                             if (autoShow > 0) return autoText;
+                             return juce::String (juce::roundToInt (typed.getParam (pSens))) + " %"; },
+                    [this] { return juce::String (haveView && view.autoProgress >= 0.0f ? "LISTENING: CLICK" : "CLICK TO LISTEN"); }, listening,
+                    [this] { typed.sendCommand (haveView && view.autoProgress >= 0.0f ? thd::Dsp::cmdAutoStop : thd::Dsp::cmdAutoSens); },
+                    "Auto Sensitivity: play the sound and click. Thud listens for up to 8 s (click again to stop sooner) and sets Sensitivity so the hits clear the threshold and the sound between them does not.");
+        choiceCell (cellRect (G, false, 2), "VELOCITY", pVelocity);
+        choiceCell (cellRect (G, true, 0), "SHAPE", pShape);
+        {
+            GlassCell c; c.r = cellRect (G, true, 1); c.top = [] { return juce::String ("KEY"); };
+            c.big = [this] { return choiceText (pRoot) + " " + choiceText (pScale); };
+            c.bot = [] { return juce::String ("CLICK TO CHOOSE"); }; c.lit = [] { return true; };
+            auto* h = addCell (std::move (c));
+            h->param = [] { return (int) pRoot; };
+            h->setTooltip ("The key Snap to Key pulls the thump's note into: its root and its scale. Click to choose.");
+            h->onUp = [this, h] (const juce::MouseEvent& e)
+            {
+                if (! h->getLocalBounds().contains (e.getPosition())) return;
+                juce::PopupMenu m, mr, ms;
+                const auto& ri = typed.info (pRoot); const auto& si = typed.info (pScale);
+                const int r0 = juce::roundToInt (typed.getParam (pRoot)), s0 = juce::roundToInt (typed.getParam (pScale));
+                for (int i = 0; i < ri.numChoices; ++i) mr.addItem (1 + i, juce::String (ri.choices[i]), true, i == r0);
+                for (int i = 0; i < si.numChoices; ++i) ms.addItem (101 + i, juce::String (si.choices[i]), true, i == s0);
+                m.addSubMenu ("Root", mr); m.addSubMenu ("Scale", ms);
+                m.setLookAndFeel (&getLookAndFeel());
+                m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (h), [this] (int res)
+                {
+                    if (res >= 101) typed.setParamFromUi (pScale, (float) (res - 101));
+                    else if (res >= 1) typed.setParamFromUi (pRoot, (float) (res - 1));
+                });
+            };
+        }
+        {
+            GlassCell c; c.r = cellRect (G, true, 2); c.top = [] { return juce::String ("NOTE"); };
+            c.big = [this] { return noteName (haveView ? view.effPitch : typed.getParam (pPitch)); };
+            c.bot = [this] { const float hz = haveView ? view.effPitch : typed.getParam (pPitch); return juce::String (hz, 1) + " HZ"; };
+            auto* h = addCell (std::move (c));
+            makeValue (h, [] { return (int) pPitch; });
+            h->setTooltip ("The thump's note after Weight and Snap. Drag up and down: Pitch; double-click resets; right-click locks it from RND.");
+        }
+        // the mode bar and the fire keys, on the glass above the two graphs
+        const int ky = 79;
+        glassKey (0, { 140, ky, 68, 20 }, "IMPACT", isMode (0), [this] { typed.setParamFromUi (pMode, 0.0f); }, "Impact: a tuned bass thump under every hit the detector finds (kicks, footsteps, punches, explosions).");
+        glassKey (0, { 212, ky, 68, 20 }, "WHOOSH", isMode (1), [this] { typed.setParamFromUi (pMode, 1.0f); }, "Whoosh: the bass follows the sound's own level and rises in pitch as it gets louder (pass-bys, risers, swings, roars). Set where it starts and where it is full with Whoosh Floor and Top.");
+        glassKey (0, { 284, ky, 112, 20 }, "WHOOSH + IMPACT", isMode (2), [this] { typed.setParamFromUi (pMode, 2.0f); }, "Both: the bass swells with the whoosh and every hit in it gets its thump, so the end of a whoosh lands.");
+        glassKey (0, { 556, ky, 52, 20 }, "FIRE", [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFire); }, "Fire one thump now, as a -6 dB hit would, with no sound going in.");
+        glassKey (0, { 612, ky, 72, 20 }, "FIRE HARD", [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFireHard); }, "Fire the hardest hit: full strength, lower, dropping further and with a saturated edge (the top case of Hard Hits).");
+        glassKey (0, { 688, ky, 74, 20 }, "WHOOSH TEST", [this] { return haveView && view.whoosh > 0.0f; }, [this] { typed.sendCommand (thd::Dsp::cmdWhoosh); }, "Plays a 2 s rising whoosh of noise into Thud (you hear it too) to try the whoosh modes and the Floor / Top lines.");
+        auto* gs = const_cast<sk::con::Screen*> (currentGlass);
+        mScope = attachArea ({ 134, top, split - 136, G.getBottom() - 2 - top }, gs, kScope, tipScope);
+        mPrev = attachArea ({ split + 2, top, G.getRight() - 104 - split - 2, G.getBottom() - 2 - top }, gs, kPreview, tipPrev);
     }
 
+    // the cards: TRIGGER, TONE AND MOVEMENT, BLEND
+    card ({ 20, 352, 296, 188 }, "TRIGGER", "WHEN IT FIRES");
+    const int dw = 56, dh = 82, r1 = 372, r2 = 456;
+    auto at = [dw, dh] (int x0, int i, int y) { return juce::Rectangle<int> (x0 + i * dw, y, dw, dh); };
+    d (pSens, "Sens", at (28, 0, r1), impactOff); d (pGate, "Gate", at (28, 1, r1), impactOff); d (pRetrig, "Retrigger", at (28, 2, r1), impactOff);
+    d (pLook, "Look-ahead", at (28, 3, r1), {}); d (pHpf, "Det HP", at (28, 4, r1), {});
+    d (pLpf, "Det LP", at (28, 0, r2), {}); d (pSwFloor, "Floor", at (28, 1, r2), whooshOff); d (pSwTop, "Top", at (28, 2, r2), whooshOff); d (pPreroll, "Pre-roll", at (28, 3, r2), whooshOff);
 
-    // 1 LISTEN: the detector
-    attach (*this, screen ({ 28, 86, 212, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r, false); }), kScope, true, tipScope);
-    dial (pSens, "Sensitivity", { 26, 222, 116, 136 });
-    autoKey = key ("AUTO SENS", { 148, 236, 92, 28 }, 9.5f, [this] { return haveView && view.autoProgress >= 0.0f; },
-                   [this] { typed.sendCommand (haveView && view.autoProgress >= 0.0f ? thd::Dsp::cmdAutoStop : thd::Dsp::cmdAutoSens); },
-                   "Auto Sensitivity: play the sound and click. Thud listens for up to 8 s (click again to stop sooner) and sets Sensitivity so the hits clear the threshold and the sound between them does not.");
-    label ("LISTEN TO", { 150, 280, 90, 12 });
-    cycleKey (pListen, { 148, 294, 92, 28 });
-    dial (pRetrig, "Retrigger", { 26, 366, 72, 100 }); dial (pLook, "Look-ahead", { 98, 366, 72, 100 }); dial (pPreroll, "Pre-roll", { 170, 366, 72, 100 });
-    dial (pHpf, "Det High-pass", { 26, 476, 72, 100 }); dial (pLpf, "Det Low-pass", { 98, 476, 72, 100 });
-    {
-        auto* sc = screen ({ 172, 480, 68, 92 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (kTextDim); g.setFont (mono (7.5f)); g.drawFittedText ("THE BAND THE DETECTOR HEARS", r.reduced (5.0f).toNearestInt(), juce::Justification::centred, 4); });
-        (void) sc;
-    }
+    card ({ 324, 352, 296, 188 }, "TONE AND MOVEMENT", "THE THUMP");
+    dial (pPitch, "Pitch", at (332, 0, r1)); dial (pFine, "Fine", at (332, 1, r1)); dial (pSnap, "Snap", at (332, 2, r1));
+    dial (pWeight, "Weight", at (332, 3, r1)); d (pHardHit, "Hard Hits", at (332, 4, r1), impactOff);
+    dial (pPunch, "Punch", at (332, 0, r2)); dial (pDrop, "Drop", at (332, 1, r2)); dial (pAttack, "Attack", at (332, 2, r2)); dial (pLength, "Length", at (332, 3, r2));
 
-    // 2 THE THUMP: the tone each hit fires
-    attach (*this, screen ({ 264, 86, 284, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPreview (g, r, false); }), kPreview, true, tipPrev);
-    label ("SHAPE", { 266, 220, 120, 12 }); label ("VELOCITY", { 462, 220, 86, 12 });
-    {
-        auto* k = key ({}, { 264, 234, 118, 26 }, 9.5f, [] { return false; }, [this] { sk::slate::pickChoice (typed, pShape, cycles); }, typed.paramHelp (pShape) + " Click to choose.");
-        cycles.push_back ({ k, pShape });
-        key ("SHAPE...", { 386, 234, 72, 26 }, 9.5f, [] { return false; }, [this, pshp] { openPop (pshp); }, "The shapes' own dials: Pulse Width, PWM, Detune, Saw Spread, Low-End Lock.");
-    }
-    cycleKey (pVelocity, { 462, 234, 86, 26 });
-    dial (pPitch, "Pitch", { 262, 268, 72, 100 }); dial (pDrop, "Drop", { 334, 268, 72, 100 }); dial (pAttack, "Attack", { 406, 268, 72, 100 }); dial (pLength, "Length", { 478, 268, 72, 100 });
-    dial (pWeight, "Weight", { 262, 376, 116, 136 }); dial (pHardHit, "Hard Hits", { 380, 392, 80, 104 });
-    key ("WEIGHT...", { 466, 384, 82, 26 }, 9.5f, [] { return false; }, [this, pwt] { openPop (pwt); }, "What Weight does to Pitch, Length and Drop (a graph), and Hard Hits.");
-    key ("TUNING...", { 466, 418, 82, 26 }, 9.5f, [] { return false; }, [this, ptun] { openPop (ptun); }, "Snap to Key, Fine, Root and Scale.");
-    key ("COLOUR...", { 466, 452, 82, 26 }, 9.5f, [] { return false; }, [this, pcol] { openPop (pcol); }, "Small Speaker, Click, Air, Humanize and Seed.");
-    key ("FIRE", { 264, 528, 138, 34 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFire); }, "Fire one typical thump now at Level, with no sound going in.");
-    key ("FIRE HARD", { 410, 528, 138, 34 }, 11.0f, [] { return false; }, [this] { typed.sendCommand (thd::Dsp::cmdFireHard); }, "Fire the hardest hit: full strength, lower, dropping further and with a saturated edge (the top case of Hard Hits).");
-    swellOff = key ("SWELL MODE: OFF", { 264, 570, 284, 26 }, 9.0f, [] { return true; }, [this] { typed.setParamFromUi (pMode, 0.0f); }, "This session was saved with Swell mode on (it is no longer on the window). Click to go back to Hit.");
-    swellOff->setVisible (false);
-
-    // 3 BLEND: the thump against the sound
-    screen ({ 572, 86, 154, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawBlend (g, r); });
-    dial (pRoom, "Make Room", { 570, 222, 79, 104 }); dial (pLevel, "Level", { 649, 222, 79, 104 });
-    dial (pMix, "Mix", { 570, 334, 79, 104 }); dial (pLfeSend, "LFE Send", { 649, 334, 79, 104 });
-    label ("ROUTE", { 574, 448, 140, 12 });
-    cycleKey (pRoute, { 572, 462, 154, 26 });
-    toggleKey (pAlign, "PHASE ALIGN", { 572, 496, 154, 26 }, 10.0f);
-    screen ({ 572, 532, 154, 64 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawFittedText ("Make Room turns the sound's own lows down while the thump plays, so the two do not pile up.", r.reduced (7.0f, 5.0f).toNearestInt(), juce::Justification::topLeft, 5); });
-
-    // 4 OUT
-    screen ({ 750, 86, 122, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawOut (g, r); });
-    dial (pCeiling, "Ceiling", { 750, 222, 122, 120 }); dial (pOutput, "Output", { 750, 350, 122, 120 });
-    toggleKey (pWetOnly, "WET ONLY", { 750, 482, 122, 28 }, 10.5f);
-    screen ({ 750, 518, 122, 78 }, [] (juce::Graphics& g, juce::Rectangle<float> r)
-    { g.setColour (kTextDim); g.setFont (mono (8.0f)); g.drawFittedText ("A bass-safe limiter keeps the sound and the thump under the Ceiling. Wet Only: the thump alone.", r.reduced (7.0f, 5.0f).toNearestInt(), juce::Justification::topLeft, 6); });
-
-    // one line along the bottom: what the thump is doing
-    panel ({ 20, 612, 860, 32 });
-    screen ({ 26, 616, 848, 24 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawState (g, r); });
+    card ({ 628, 352, 252, 188 }, "BLEND");
+    screen ({ 636, 374, 118, 158 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawBlend (g, r); });
+    dial (pLevel, "Level", { 758, r1, 58, dh }); dial (pRoom, "Make Room", { 816, r1, 58, dh });
+    dial (pCeiling, "Ceiling", { 758, r2, 58, dh });
+    toggleKey (pWetOnly, "WET ONLY", { 404, 554, 92, 28 }, 9.0f);
 
     //==========================================================================
-    // PAGE 2 (EXTRAS) and PAGE 3 (GAME): the detector and the next thump stay visible above the settings
+    // PAGE 2: SOUND. The glass: Route, Phase Align, LFE Send | Shape, Humanize, Seed; the Weight graphs (left) and the next thump (right).
+    pageKey2.text = "SOUND"; pageKey2.setTooltip ("The SOUND page: the shapes' own dials, Click, Air, Small Speaker, Humanize, the route to a surround track, and the Weight graphs.");
     thirdPageKey ("GAME", "The GAME page: the controls a game can drive, with their graphs and the 7.1 meters.");
-    auto topGraph = [this, tipScope, tipPrev]
+    beginPage (1);
     {
-        panel ({ 20, 64, 860, 126 });
-        attach (*this, screen ({ 28, 72, 416, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawScope (g, r, false); }), kScope, true, tipScope);
-        attach (*this, screen ({ 456, 72, 416, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPreview (g, r, false); }), kPreview, true, tipPrev);
-    };
-    pageKey2.setVisible (false);                                              // no EXTRAS page: its settings are popovers on MAIN (the page numbers stay: 2 is GAME)
+        const juce::Rectangle<int> G (30, 72, 840, 264);
+        const int split = 450, top = 78;
+        panel ({ 20, 64, 860, 280 });
+        glass (G, [this, G, split] (juce::Graphics& g, juce::Rectangle<float> pad)
+        {
+            g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect ((float) (split - G.getX()), pad.getY() + 8.0f, 1.0f, pad.getHeight() - 16.0f);
+            drawOn (g, sWeight, G, [this] (juce::Graphics& gg, juce::Rectangle<float> r)
+            {
+                sk::game::title (gg, r, "WEIGHT . LIGHT TO HEAVY");
+                drawWeight (gg, r.withTrimmedTop (26.0f));
+            });
+            drawOn (g, sPrev, G, [this] (juce::Graphics& gg, juce::Rectangle<float> r) { drawPreview (gg, r, false); });
+        });
+        choiceCell (cellRect (G, false, 0), "ROUTE", pRoute);
+        toggleCell (cellRect (G, false, 1), "PHASE ALIGN", pAlign);
+        valueCell (cellRect (G, false, 2), "LFE SEND", pLfeSend);
+        choiceCell (cellRect (G, true, 0), "SHAPE", pShape);
+        valueCell (cellRect (G, true, 1), "HUMANIZE", pHuman);
+        valueCell (cellRect (G, true, 2), "SEED", pSeed);
+        auto* gs = currentGlass;
+        sWeight = attachArea ({ 134, top, split - 136, G.getBottom() - 2 - top }, const_cast<sk::con::Screen*> (gs), kWeight, tipW);
+        sPrev = attachArea ({ split + 2, top, G.getRight() - 104 - split - 2, G.getBottom() - 2 - top }, const_cast<sk::con::Screen*> (gs), kPreview, tipPrev);
+    }
+    card ({ 20, 352, 428, 188 }, "SHAPE", "THE SHAPES' OWN DIALS");
+    auto shapeIs = [this] (std::initializer_list<int> s) { std::vector<int> v (s); return [this, v] { const int k = juce::roundToInt (typed.getParam (pShape)); return std::find (v.begin(), v.end(), k) == v.end(); }; };
+    {
+        const int w6 = 68;
+        auto a6 = [w6] (int i) { return juce::Rectangle<int> (30 + i * w6, 374, w6, 92); };
+        d (pPWidth, "Pulse Width", a6 (0), shapeIs ({ 3 })); d (pPwmRate, "PWM Rate", a6 (1), shapeIs ({ 3 })); d (pPwmDepth, "PWM Depth", a6 (2), shapeIs ({ 3 }));
+        d (pDetune, "Detune", a6 (3), shapeIs ({ 4 })); d (pSawSpread, "Saw Spread", a6 (4), shapeIs ({ 4 })); dial (pLock, "Low-End Lock", a6 (5));
+    }
+    label ("PULSE WIDTH AND PWM: THE PULSE. DETUNE, SPREAD: THE SAW.", { 32, 478, 404, 12 }, true);
+    label ("LOW-END LOCK: EVERY SHAPE STAYS BELOW THIS x ITS NOTE.", { 32, 494, 404, 12 }, true);
+    card ({ 456, 352, 260, 188 }, "COLOUR", "ABOVE THE LOW END");
+    dial (pSmall, "Small Speaker", { 464, 374, 80, 92 }); dial (pClick, "Click", { 546, 374, 80, 92 }); dial (pAir, "Air", { 628, 374, 80, 92 });
+    label ("SMALL SPEAKER ADDS THE OCTAVE ABOVE", { 468, 478, 240, 12 }, true);
+    label ("FOR LAPTOPS AND PHONES.", { 468, 494, 240, 12 }, true);
+    card ({ 724, 352, 156, 188 }, "TRY IT");
+    attach (*this, screen ({ 732, 374, 140, 158 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPad (g, r); }), kPad, true, tipPad);
+    toggleKey (pWetOnly, "WET ONLY", { 404, 554, 92, 28 }, 9.0f);
 
     //==========================================================================
-    // PAGE 3: GAME
+    // PAGE 3: GAME. The band, then the combo and the hits on the glass, then WEIGHT and EVERY SPEAKER.
     beginPage (2);
     gameBand (pWeight, "Weight");                                              // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
-    panel ({ 20, 198, 560, 140 }); panel ({ 588, 198, 292, 226 }); panel ({ 20, 346, 560, 296 }); panel ({ 588, 432, 292, 210 });
-    label ("WEIGHT", { 34, 203, 260, 14 }); label ("HITS", { 602, 203, 200, 14 }); label ("COMBO", { 34, 351, 300, 14 }); label ("OUTPUT", { 602, 437, 200, 14 });
-    attach (*this, screen ({ 28, 220, 544, 112 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWeight (g, r); }), kWeight, true, tipW);
-    attach (*this, screen ({ 596, 220, 276, 198 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawPad (g, r); }), kPad, true, "Click: fire a thump (the FIRE key). Shift-click: the hardest hit. The rings are the last eight hits.");
-    attach (*this, screen ({ 28, 372, 544, 262 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawCombo (g, r); }), kCombo, true, "Drag the dashed line up or down: Level. Wheel: Level. Double-click: reset it. The trace is the thump level of the last 8 seconds.");
-    screen ({ 596, 456, 276, 180 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
+    {
+        const juce::Rectangle<int> G (30, 206, 840, 190);
+        const int split = 560;
+        panel ({ 20, 198, 860, 206 });
+        glass (G, [this, G, split] (juce::Graphics& g, juce::Rectangle<float> pad)
+        {
+            g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect ((float) (split - G.getX()), pad.getY() + 8.0f, 1.0f, pad.getHeight() - 16.0f);
+            drawOn (g, gCombo, G, [this] (juce::Graphics& gg, juce::Rectangle<float> r) { drawCombo (gg, r); });
+            drawOn (g, gHits, G, [this] (juce::Graphics& gg, juce::Rectangle<float> r) { drawPad (gg, r); });
+        }, false, false);
+        auto* gs = const_cast<sk::con::Screen*> (currentGlass);
+        gCombo = attachArea ({ 34, 210, split - 36, G.getBottom() - 4 - 210 }, gs, kCombo, "Drag the dashed line up or down: Level. Wheel: Level. Double-click: reset it. The trace is the thump level of the last 8 seconds.");
+        gHits = attachArea ({ split + 2, 210, G.getRight() - 4 - split - 2, G.getBottom() - 4 - 210 }, gs, kPad, tipPad);
+    }
+    card ({ 20, 412, 560, 128 }, "WEIGHT", "WHAT THE GAME DIAL MOVES");
+    attach (*this, screen ({ 28, 430, 544, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawWeight (g, r); }), kWeight, true, tipW);
+    card ({ 588, 412, 292, 128 }, "EVERY SPEAKER");
+    screen ({ 596, 430, 276, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::drawMeters (g, r.reduced (6.0f, 4.0f), meters); });
+    toggleKey (pWetOnly, "WET ONLY", { 404, 554, 92, 28 }, 9.0f);
     beginPage (0);
+    enable3D (ThudAssets::getNamedResource, "Thud");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }

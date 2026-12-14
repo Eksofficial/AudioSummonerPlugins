@@ -14,6 +14,7 @@
 
 #include "SkRender.h"
 #include "SkRite.h"
+#include "SkLink.h"
 #include <atomic>
 #include <functional>
 #include <memory>
@@ -121,6 +122,10 @@ namespace sk::rite
                 if (! session->kept.contains (path)) juce::File (path).deleteFile();
         }
 
+        // Opt-in: the takes render with the values Summoner Link has moved the parameters to (at the moment they render),
+        // not the host's. Off by default: the takes follow the knobs, as before.
+        void useLinkValues (bool on) { linkValues = on; }
+
         // From the editor's timer. soundChanged: the sound just changed.
         void poll (bool soundChanged, bool hasSound)
         {
@@ -166,7 +171,17 @@ namespace sk::rite
             proc.readMemory (snap->audio, snap->meta);
             if (! (snap->meta.size() >= 5 && snap->meta[2] > 0.0f)) return;
             snap->params.resize ((size_t) proc.numParams());
-            for (int i = 0; i < proc.numParams(); ++i) snap->params[(size_t) i] = proc.getParam (i);
+            for (int i = 0; i < proc.numParams(); ++i)
+            {
+                float v = proc.getParam (i);
+                if (linkValues && proc.linkOn())   // (opt-in: the takes render with Summoner Link's moves as they are now, as you hear it)
+                    if (const float o = proc.linkOffset (i); o != 0.0f)
+                    {
+                        const auto d = sk::link::descOf (proc.info (i)); const double k = sk::link::skewOf (d);
+                        v = (float) sk::link::from01 (d, k, sk::link::to01 (d, k, v) + o);
+                    }
+                snap->params[(size_t) i] = v;
+            }
             snap->seed = proc.currentSeed();
             snap->rate = proc.engineSampleRate() > 1000.0 ? proc.engineSampleRate() : 48000.0;
             const auto folder = sk::render::renderFolder (plugin);
@@ -208,7 +223,7 @@ namespace sk::rite
         juce::String plugin;
         Job job;
         sk::render::Renderer renderer;
-        bool dirty = true;
+        bool dirty = true, linkValues = false;
         int quiet = 0, renderCount = 0;
         juce::uint64 lastHash = 0;
         std::shared_ptr<Session> session = std::make_shared<Session>();

@@ -70,11 +70,14 @@ int main()
         CHECK (renderTake (src.data(), (int) src.size(), SR, p.data(), 1, partEcho, eL, eR));
         const size_t Ls = (size_t) (4 * SR);
         CHECK (fL.size() == Ls);
-        CHECK (wL.size() == Ls + eL.size());
-        double d1 = 0, d2 = 0;
+        const size_t lead = (size_t) (int) (0.03 * SR);   // (1.2.0) the echo take starts 30 ms early, fading in as the fall fades out
+        CHECK (wL.size() + lead == Ls + eL.size());
+        double d1 = 0, d2 = 0, d3 = 0;
         for (size_t i = 0; i + (size_t) (0.04 * SR) < Ls; ++i) d1 = std::max (d1, (double) std::abs (wL[i] - fL[i]));
-        for (size_t i = 0; i < eL.size(); ++i) d2 = std::max (d2, (double) std::abs (wL[Ls + i] - eL[i]));
+        for (size_t i = lead; i < eL.size(); ++i) d2 = std::max (d2, (double) std::abs (wL[Ls - lead + i] - eL[i]));
+        for (size_t i = 0; i < lead; ++i) d3 = std::max (d3, (double) std::abs (wL[Ls - lead + i] - fL[Ls - lead + i] - eL[i]));
         CHECK (d1 == 0.0 && d2 == 0.0);
+        CHECK (d3 < 1e-6 && std::abs (eL[0]) < 1e-6);   // the halves add up to the whole, and the echo file starts from silence
         CHECK (rms (wL, 0, Ls) > 0.02);
         std::printf ("take lengths: whole %.2f s, fall %.2f s, last echo %.2f s\n", wL.size() / SR, fL.size() / SR, eL.size() / SR);
     }

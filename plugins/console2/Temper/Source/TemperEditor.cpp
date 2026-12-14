@@ -1,5 +1,6 @@
 #include "SkPlaceClip.h"
 #include "TemperEditor.h"
+#include "TemperAssets.h"
 #include <algorithm>
 #include "SkPresetMenu.h"
 #include "SkSkinPref.h"
@@ -23,7 +24,7 @@ namespace tcon
             g.setColour (kInkDim); g.drawLine (p.x - 1.5f, p.y + 1.0f, p.x + 1.5f, p.y - 1.0f, 0.8f);
         }
     }
-    static void well (juce::Graphics& g, juce::Rectangle<float> r)
+    [[maybe_unused]] static void well (juce::Graphics& g, juce::Rectangle<float> r)
     {
         if (darkSkin) { sk::slate::inset (g, r); return; }
         g.setColour (juce::Colours::black.withAlpha (0.3f)); g.fillRoundedRectangle (r.translated (0.0f, 2.0f), 9.0f);
@@ -36,12 +37,72 @@ namespace tcon
         g.setColour (c); g.setFont (darkSkin ? sk::slate::font (9.5f).withExtraKerningFactor (0.1f) : mono (9.5f)); g.drawText (darkSkin ? sk::slate::corrupt (t.toUpperCase(), (int) r.getX() * 31 + (int) r.getY()) : t, r, j, false);
     }
 
+    // ---- the 3D look (2.24, a test): plates rendered in Blender under the live parts (Prism's, 2.27)
+    const Plates& plates (int slot)
+    {
+        juce::SharedResourcePointer<PlateStore> store;                       // kept alive by every open window's own pointer
+        slot = juce::jlimit (0, 7, slot);
+        auto& p = (darkSkin ? store->dark : store->light)[(size_t) slot];
+        if (! p.tried)
+        {   // plate_<skin>_<base|lit|sheen>[_p<slot>] (slot 0 has no suffix)
+            p.tried = true;
+            auto img = [&] (const char* kind, const char* ext)
+            {
+                const juce::String nm = juce::String ("plate_") + (darkSkin ? "dark_" : "light_") + kind + (slot > 0 ? "_p" + juce::String (slot) : juce::String()) + "_" + ext;
+                int n = 0;
+                if (const char* d = TemperAssets::getNamedResource (nm.toRawUTF8(), n)) return juce::ImageFileFormat::loadFrom (d, (size_t) n);
+                return juce::Image();
+            };
+            p.base = img ("base", "jpg"); p.lit = img ("lit", "jpg"); p.sheen = img ("sheen", "png");
+        }
+        return p;
+    }
+    int slotOf (const juce::Component& c)
+    {
+        if (auto* con = dynamic_cast<const TemperConsole*> (&c)) return con->plateSlot();
+        if (auto* con = c.findParentComponentOfClass<TemperConsole>()) return con->plateSlot();
+        return 0;
+    }
+    void drawPlate (juce::Graphics& g, const juce::Image& img, juce::Point<float> at, juce::Rectangle<float> clip)
+    {
+        if (! img.isValid()) return;
+        const float k = (float) TemperConsole::kW / (float) img.getWidth();         // window px per plate px
+        const auto src = ((clip + at) / k).getSmallestIntegerContainer().getIntersection (img.getBounds());
+        if (src.isEmpty()) return;
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (clip.getSmallestIntegerContainer());
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        g.setOpacity (1.0f);                                                      // an image takes the current colour's alpha
+        g.drawImage (img.getClippedImage (src), src.toFloat() * k - at);
+    }
+    juce::Point<float> windowPos (const juce::Component& c)
+    {
+        if (auto* con = c.findParentComponentOfClass<TemperConsole>()) return con->getLocalPoint (&c, juce::Point<float>());
+        return c.getPosition().toFloat();
+    }
+    bool on3D (const juce::Component& c)
+    {
+        if (! threeD) return false;
+        auto* con = c.findParentComponentOfClass<TemperConsole>();
+        return con != nullptr && con->show3D();
+    }
+
     //==========================================================================
     void Key::paint (juce::Graphics& g)
     {
         const auto b = getLocalBounds().toFloat().reduced (1.0f);
         const bool on = isOn && isOn();
         if (screenStyle) { sk::slate::screenKey (g, b, text, font, on, over, down, lit, kScreen); return; }
+        if (plated && on3D (*this))
+        {   // the cap is on the plate; lit, it is the lit plate's; the label is drawn
+            if (on) drawPlate (g, plates (slotOf (*this)).lit, windowPos (*this), getLocalBounds().toFloat());
+            const auto cap = b.reduced (0.8f, 0.0f).withTrimmedTop (0.4f).withTrimmedBottom (1.8f);
+            if (down || over) { g.setColour (down ? juce::Colours::black.withAlpha (0.16f) : juce::Colours::white.withAlpha (0.07f)); g.fillRoundedRectangle (cap, 4.5f); }
+            g.setColour (on ? (darkSkin ? sk::slate::bg : lit.darker (0.9f)) : (darkSkin ? sk::slate::ink : kInk));
+            g.setFont (darkSkin ? sk::slate::font (font * 0.95f).withExtraKerningFactor (0.06f) : mono (font));
+            g.drawText (darkSkin ? text.toUpperCase() : text, cap.reduced (2.0f, 0.0f).translated (0.0f, down ? 1.0f : 0.0f), juce::Justification::centred, true);
+            return;
+        }
         if (darkSkin) { sk::slate::key (g, b, text, font, on, over, down, lit == kLit ? sk::slate::emberHi : lit); return; }
         g.setColour (kCreamLo.darker (0.35f)); g.fillRoundedRectangle (b, 5.0f);
         const auto face = b.withTrimmedBottom (down ? 1.0f : 4.0f).withTrimmedTop (down ? 3.0f : 0.0f);
@@ -111,7 +172,47 @@ namespace tcon
         const float n = norm();
         auto dir = [] (float t) { const float a = juce::degreesToRadians (-135.0f + 270.0f * t); return juce::Point<float> (std::sin (a), -std::cos (a)); };
         const float ringR = R * 0.80f, ringW = R * 0.17f, capR = R * 0.62f;
-        if (darkSkin) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
+        if (plated && on3D (*this))
+        {   // the collar, the channel and the cap are on the plate: the arc, the pointer (and the dark skin's ticks and ember dot) are drawn
+            if (darkSkin)
+            {
+                const float r = R - 9.0f, ir = r - 6.0f;
+                constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;
+                const float ang = a0 + juce::jlimit (0.0f, 1.0f, n) * (a1 - a0);
+                g.setColour (grimoire::col::fg.withAlpha (0.22f));
+                for (int i = 0; i < 24; ++i)
+                {
+                    const float a = (float) i / 24.0f * juce::MathConstants<float>::twoPi, r0 = r + 3.0f, r1 = r + ((i % 2) ? 5.5f : 8.0f) * 0.7f;
+                    g.drawLine (cx + r0 * std::sin (a), cy - r0 * std::cos (a), cx + r1 * std::sin (a), cy - r1 * std::cos (a), 1.0f);
+                }
+                if (n > 0.001f)
+                {
+                    juce::Path v; v.addCentredArc (cx, cy, r, r, 0.0f, a0, ang, true);
+                    g.setColour (sk::slate::ember.withAlpha (0.25f)); g.strokePath (v, juce::PathStrokeType (4.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                    g.setColour (sk::slate::ember); g.strokePath (v, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                }
+                g.setColour (grimoire::col::fg);
+                g.drawLine (cx + ir * 0.25f * std::sin (ang), cy - ir * 0.25f * std::cos (ang), cx + ir * 0.92f * std::sin (ang), cy - ir * 0.92f * std::cos (ang), 1.8f);
+                g.setColour (sk::slate::ember);
+                g.fillEllipse (cx + (ir + 0.5f) * std::sin (ang) - 2.0f, cy - (ir + 0.5f) * std::cos (ang) - 2.0f, 4.0f, 4.0f);
+            }
+            else
+            {
+                if (n > 0.002f)
+                {
+                    juce::Path arc;
+                    arc.addCentredArc (cx, cy, ringR, ringR, 0.0f, juce::degreesToRadians (-135.0f), juce::degreesToRadians (-135.0f + 270.0f * n), true);
+                    g.setColour (col (0xffee8f2e).withAlpha (0.25f)); g.strokePath (arc, juce::PathStrokeType (ringW * 1.05f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+                    g.setColour (col (0xffee8f2e)); g.strokePath (arc, juce::PathStrokeType (ringW * 0.7f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+                }
+                const auto d = dir (n);
+                g.setColour (juce::Colours::white.withAlpha (0.45f));
+                g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f + 0.8f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f + 0.8f, 3.0f);
+                g.setColour (col (0xff4a5668));
+                g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f, 3.0f);
+            }
+        }
+        else if (darkSkin) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
         else
         {
         // slate ticks: top and the two ends of the sweep
@@ -200,7 +301,7 @@ namespace tcon
     {
         const auto b = getLocalBounds().toFloat();
         const float rad = juce::jmin (11.0f, b.getHeight() * 0.35f);
-        g.setColour (darkSkin ? sk::slate::line : col (0xff0a0d0c)); g.fillRoundedRectangle (b, rad);
+        if (! (plated && on3D (*this))) { g.setColour (darkSkin ? sk::slate::line : col (0xff0a0d0c)); g.fillRoundedRectangle (b, rad); }   // 3D: the bezel is on the plate
         const auto in = b.reduced (1.5f);
         g.setColour (kScreen); g.fillRoundedRectangle (in, rad - 1.5f);
         {
@@ -220,6 +321,61 @@ namespace tcon
             g.fillRoundedRectangle (in.reduced (3.0f).withHeight (in.getHeight() * 0.35f), rad * 0.6f);
             }
         }
+    }
+
+    Strip::Strip (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), label (std::move (lbl))
+    {
+        prm = proc.state->getParameter (proc.info (idx).id);
+        setTooltip (proc.paramHelp (idx) + " Drag along it; double-click resets; right-click locks it from RND.");
+        setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
+    }
+    void Strip::paint (juce::Graphics& g)
+    {
+        const auto b = getLocalBounds().toFloat();
+        const auto tr = track();
+        const float n = norm();
+        const auto lit = darkSkin ? sk::slate::emberHi : col (0xffe0a040);
+        const bool p3 = plated && on3D (*this);                              // 3D: the slot and the thumb are the plate's
+        caption (g, label, { 0.0f, 0.0f, 52.0f, b.getHeight() }, kInk);
+        if (! p3) { g.setColour (darkSkin ? sk::slate::line : kCreamLo.darker (0.35f)); g.fillRoundedRectangle (tr, 2.0f); }
+        g.setColour (lit); g.fillRoundedRectangle (tr.withWidth (juce::jmax (2.0f, tr.getWidth() * n)), 2.0f);
+        if (darkSkin && n > 0.02f) sk::slate::halo (g, { tr.getX() + tr.getWidth() * n, tr.getCentreY() }, 10.0f, lit, 0.3f);
+        const juce::Rectangle<float> th (tr.getX() + tr.getWidth() * n - 5.0f, b.getCentreY() - 9.0f, 10.0f, 18.0f);
+        if (p3)
+        {   // the lit plate has the thumb at the middle of the slot: its cap only, with a soft shadow of its own
+            for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.09f)); g.fillRoundedRectangle (th.expanded ((float) i * 0.8f).translated (0.8f, 1.6f), 3.0f + (float) i * 0.8f); }
+            drawPlate (g, plates (slotOf (*this)).lit, windowPos (*this) - juce::Point<float> (tr.getWidth() * (n - 0.5f), 0.0f), th.expanded (0.6f));
+        }
+        else
+        {
+        g.setColour (darkSkin ? sk::slate::ink : kCreamHi); g.fillRoundedRectangle (th, 3.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.45f)); g.drawRoundedRectangle (th, 3.0f, 1.0f);
+        }
+        if (atMax()) maxRunes (g, { th.getCentreX(), th.getY() + 2.0f }, index, 16.0f);
+        const juce::Rectangle<float> pill (b.getRight() - 70.0f, b.getCentreY() - 9.0f, 68.0f, 18.0f);
+        g.setColour (kScreen); g.fillRoundedRectangle (pill, 3.0f);
+        g.setColour (kText); g.setFont (mono (9.5f));
+        g.drawText (skc::formatValue (proc.info (index), proc.getParam (index)), pill, juce::Justification::centred, true);
+        if (sk::rnd::isLocked (proc, index)) sk::rnd::drawLock (g, pill, kLit);
+    }
+    void Strip::setFromX (float x) { if (prm != nullptr) { const auto tr = track(); prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (x - tr.getX()) / tr.getWidth())); } }
+    void Strip::mouseDown (const juce::MouseEvent& e)
+    {
+        if (e.mods.isPopupMenu()) { sk::rnd::toggleLock (proc, index); repaint(); return; }
+        if (prm == nullptr) return;
+        dragging = true; prm->beginChangeGesture(); setFromX (e.position.x);
+    }
+    void Strip::mouseDrag (const juce::MouseEvent& e) { if (dragging) setFromX (e.position.x); }
+    void Strip::mouseUp (const juce::MouseEvent&) { if (dragging && prm != nullptr) prm->endChangeGesture(); dragging = false; }
+    void Strip::mouseDoubleClick (const juce::MouseEvent&)
+    {
+        if (prm == nullptr) return;
+        prm->beginChangeGesture(); prm->setValueNotifyingHost (prm->convertTo0to1 (proc.info (index).def)); prm->endChangeGesture();
+    }
+    void Strip::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
+    {
+        if (prm == nullptr) return;
+        prm->beginChangeGesture(); prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, prm->getValue() + (w.deltaY > 0 ? 0.02f : -0.02f))); prm->endChangeGesture();
     }
 }
 
@@ -403,8 +559,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     addAndMakeVisible (helpButton);
 
     // ---- the main screen, the modes
-    mainScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); if (darkSkin) sk::slate::cracks (g, r); };
-    addAndMakeVisible (mainScreen);
+    mainScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); if (darkSkin) sk::slate::cracks (g, r); };   // 2.22: the glass draws it
     for (int i = 0; i < kNumModes; ++i)
     {
         auto k = std::make_unique<Key> (juce::String (kModeNames[i]).toUpperCase());
@@ -412,20 +567,18 @@ TemperConsole::TemperConsole (TemperProcessor& p)
         k->isOn = [this, i] { return mode() == i; };
         k->onClick = [this, i] { typed.setParamFromUi (pMode, (float) i); };
         k->setTooltip (typed.paramHelp (pMode));
-        addAndMakeVisible (*k);
         modeKeys[(size_t) i] = std::move (k);
     }
     statusScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStatus (g, r); };
     hexScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawHex (g, r); };
     exportScreen.draw = [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawExportScreen (g, r); };
-    addAndMakeVisible (statusScreen); addAndMakeVisible (hexScreen); addAndMakeVisible (exportScreen);
+    addAndMakeVisible (statusScreen); addAndMakeVisible (hexScreen);      // 2.22: the export screen's news is in the SOUND cell
 
     // ---- the export unit
     armKey.text = "ARM INPUT"; armKey.font = 11.5f; armKey.lit = kRed;
     armKey.isOn = [this] { return haveView && (view.armed || view.recording); };
     armKey.onClick = [this] { typed.sendCommand (0); };
     armKey.setTooltip ("Arm, then play a sound on the track (or drop a file on the screen): it is kept, and the chip below gives you its streams as separate files.");
-    addAndMakeVisible (armKey);
     chip.monoFace = true; chip.readyText = "DRAG THE STREAMS";
     chip.busyText = "RENDERING...";
     chip.files = [this] { return set.files(); };
@@ -435,9 +588,9 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     addAndMakeVisible (chip);
     exportSeg = std::make_unique<Segment> (typed, pExport, std::vector<juce::String> { "THIS MODE", "ALL FOUR" }, false);
     qualitySeg = std::make_unique<Segment> (typed, pQuality, std::vector<juce::String> { "FAST", "NORM", "FINE" }, false);
-    addAndMakeVisible (*exportSeg); addAndMakeVisible (*qualitySeg);
+
     mixDial = std::make_unique<Dial> (typed, pMix, "Mix"); outDial = std::make_unique<Dial> (typed, pOutput, "Output");
-    addAndMakeVisible (*mixDial); addAndMakeVisible (*outDial);
+    // 2.22: the mode keys, the arm key, the export and quality keys and the two dials are now cells on the glass and strips at the foot
 
     // ---- the split: the dials of every mode (only the chosen mode's are shown)
     auto dial = [this] (int m, int slot, int param, const char* label)
@@ -483,7 +636,7 @@ TemperConsole::TemperConsole (TemperProcessor& p)
         {
             g.setColour (kStream[s]); g.fillEllipse (r.getX() + 7.0f, r.getCentreY() - 3.5f, 7.0f, 7.0f);
             g.setColour (kText); g.setFont (mono (10.0f));
-            g.drawText (juce::String (s + 1).paddedLeft ('0', 2) + " " + juce::String (kStreamNames[mode()][s]).toUpperCase(), r.withTrimmedLeft (19.0f), juce::Justification::centredLeft, true);
+            g.drawText (juce::String (kStreamNames[mode()][s]).toUpperCase(), r.withTrimmedLeft (19.0f), juce::Justification::centredLeft, true);
         };
         st.meter.draw = [this, s] (juce::Graphics& g, juce::Rectangle<float> r) { drawMeter (g, r, s); };
         st.gain = std::make_unique<Dial> (typed, streamParam (s, fGain), "Gain");
@@ -523,39 +676,46 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     bypassKey.setBounds (790, 20, 80, 28);
     if (typed.binauralOffered()) { licenceKey.font = 9.0f; licenceKey.setBounds (646, 20, 64, 28); binKey.setBounds (714, 20, 46, 28); skinKey.setBounds (764, 20, 46, 28); bypassKey.setBounds (814, 20, 56, 28); }
 
-    statusScreen.setBounds (28, 72, 246, 102);
-    exportScreen.setBounds (28, 198, 246, 54);
-    armKey.setBounds (28, 258, 246, 26);
-    chip.setBounds (28, 288, 246, 26);
-    exportSeg->setBounds (28, 320, 246, 24);
+    // 2.22: the path pad. MAIN: the glass (the cells and the spectrum), the status and mode screens, THE SPLIT and THE STREAMS cards
+    building = 0;
+    glassAt (72, 224, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); });
+    choiceCell (cellRect (false, 72, 224, 0), "MODE", pMode, false);
+    choiceCell (cellRect (false, 72, 224, 1), "QUALITY", pQuality, false);
+    choiceCell (cellRect (false, 72, 224, 2), "EXPORT", pExport, false);
+    actionCell (cellRect (true, 72, 224, 0), "INPUT",
+                [this] { return juce::String (haveView && view.recording ? "REC" : (haveView && view.armed ? "ARMED" : "ARM")); },
+                [this] { return juce::String (haveView && view.recording ? "RECORDING" : (haveView && view.armed ? "PLAY A SOUND" : "CLICK TO ARM")); },
+                [this] { return haveView && (view.armed || view.recording); }, [this] { typed.sendCommand (0); },
+                "Arm, then play a sound on the track (or drop a file on the window): it is kept, and the chip at the foot gives you its streams as separate files.");
+    infoCell (cellRect (true, 72, 224, 1), "SOUND",
+              [this] { return sound.hasSound() ? juce::String (sound.seconds(), 1) + " S" : juce::String ("NONE"); },
+              [this] { return juce::String (sound.hasSound() ? (set.busy() ? "RENDERING" : "DRAG IT BELOW") : "OR DROP A FILE"); });
+    infoCell (cellRect (true, 72, 224, 2), "STREAMS",
+              [this] { return juce::String (kStreamCount[mode()]); },
+              [this] { return "DELAY " + juce::String (kQualityMs[juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pQuality)))]) + " MS"; });
 
-    mainScreen.setBounds (298, 72, 414, 216);
-    for (int i = 0; i < kNumModes; ++i) modeKeys[(size_t) i]->setBounds (298 + i * 105, 310, 98, 36);
-
-    hexScreen.setBounds (736, 72, 136, 124);
-    mixDial->setBounds (736, 228, 68, 70); outDial->setBounds (804, 228, 68, 70);
-    qualitySeg->setBounds (736, 316, 136, 26);
-
+    statusScreen.setBounds (20, 312, 200, 100);
+    hexScreen.setBounds (20, 420, 200, 120);
     for (int s = 0; s < kStreams; ++s)
     {
-        const int x = 460 + s * 104;
+        const int x = 522 + s * 88;
         auto& st = strips[(size_t) s];
-        st.name.setBounds (x, 384, 100, 20);
-        st.meter.setBounds (x + 4, 410, 16, 142);
-        st.gain->setBounds (x + 26, 408, 70, 70);
-        st.pan->setBounds (x + 26, 480, 70, 70);
-        st.mute.setBounds (x + 4, 558, 46, 24); st.solo.setBounds (x + 54, 558, 46, 24);
+        st.name.setBounds (x, 334, 84, 18);
+        st.meter.setBounds (x + 2, 358, 12, 146);
+        st.gain->setBounds (x + 16, 356, 68, 74);
+        st.pan->setBounds (x + 16, 432, 68, 74);
+        st.mute.setBounds (x + 2, 510, 40, 24); st.solo.setBounds (x + 44, 510, 40, 24);
     }
-    modeNote.setBounds (28, 484, 408, 100);
+    modeNote.setBounds (236, 434, 264, 98);
 
     for (auto& c : cells)
     {
         const int col = c.slot % 3, row = c.slot / 3;
-        const int x = 28 + col * 136, y = 386 + row * 94;
+        const int x = 234 + col * 89, y = 334 + row * 100;
         if (dynamic_cast<Segment*> (c.comp.get()) != nullptr)
-            c.comp->setBounds (x + 4, y + (c.mode == mHarmonic ? 6 : 28), 128, c.mode == mHarmonic ? 78 : 30);
+            c.comp->setBounds (x + 2, y + (c.mode == mHarmonic ? 6 : 34), 85, c.mode == mHarmonic ? 84 : 30);
         else
-            c.comp->setBounds (x + 18, y + 2, 100, 84);
+            c.comp->setBounds (x + 2, y, 85, 96);
     }
 
     setMode (mode());
@@ -564,70 +724,292 @@ TemperConsole::TemperConsole (TemperProcessor& p)
     // =========================================================================
     // PAGE 2: the streams in the room, where each stream goes, the analysis, the masks
     for (auto* c : getChildren())                                         // everything made so far is page 1 (except the header)
-        if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &binKey && c != &bypassKey && c != &pageKey1 && c != &pageKey2 && c != &thirdKey)
+        if (c != &brand && c != &presetScreen && c != &prevKey && c != &nextKey && c != &helpButton && c != &licenceKey && c != &skinKey && c != &binKey && c != &bypassKey && c != &chip && c != &randKey && c != &pageKey1 && c != &pageKey2 && c != &thirdKey)
             pageOf.push_back ({ c, 0 });
-    // EXTRAS and GAME are a drawer: the spectrum graph stays on top, the settings are below it. Drag a stream's dot in the room.
-    auto topGraph = [this]
-    {
-        extraPanels.push_back ({ { 20, 64, 860, 126 }, building });
-        xScreen ({ 28, 72, 844, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpectrum (g, r); if (tcon::darkSkin) sk::slate::cracks (g, r); });
-    };
-    const auto note = [this] (juce::Rectangle<int> b, juce::String text, float font = 8.5f)
+    // EXTRAS and GAME: the glass under the header (EXTRAS) or under the game band (GAME), cards below. Drag a stream's dot in the room.
+    const auto note = [this] (juce::Rectangle<int> b, std::function<juce::String()> text, float font)
     {
         xScreen (b, [text, font] (juce::Graphics& g, juce::Rectangle<float> r)
-        { g.setColour (tcon::kTextDim); g.setFont (tcon::mono (font)); g.drawFittedText (text, r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 12); });
+        { g.setColour (tcon::kTextDim); g.setFont (tcon::mono (font)); g.drawFittedText (text(), r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft, 14); });
     };
 
     building = 1;
-    topGraph();
-    extraPanels.push_back ({ { 20, 198, 500, 420 }, 1 }); extraPanels.push_back ({ { 528, 198, 352, 420 }, 1 });
-    extraCaps = { { "WHERE THE STREAMS SIT", { 34, 203, 260, 14 } }, { "ANALYSIS", { 542, 203, 200, 14 } }, { "STREAM OUTPUTS", { 542, 385, 200, 14 } } };
     {
-        auto* room = xScreen ({ 28, 220, 300, 390 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawRoom (g, r); });
-        room->setInterceptsMouseClicks (true, false); room->setMouseCursor (juce::MouseCursor::PointingHandCursor);
-        auto inner = [room] { return room->getLocalBounds().toFloat().reduced (1.5f); };
-        room->onDown = [this, inner] (juce::Point<float> p) { roomDown (p, inner()); };
-        room->onDrag = [this, inner] (juce::Point<float> p) { roomDrag (p, inner()); };
-        room->onUp = [this] { dragStream = -1; };
-        room->onWheel = [this, inner] (juce::Point<float> p, float dy) { roomWheel (p, dy, inner()); };
+        constexpr int roomW = 240;
+        glassAt (72, 224, [this, roomW] (juce::Graphics& g, juce::Rectangle<float> r)
+        {
+            drawRoom (g, r.withWidth ((float) roomW));
+            g.setColour (tcon::kTextDim.withAlpha (0.28f)); g.fillRect (r.getX() + (float) roomW + 2.0f, r.getY(), 1.0f, r.getHeight());
+            drawSpectrum (g, r.withTrimmedLeft ((float) roomW + 6.0f));
+        });
+        auto* room = addHit ({ GX + CW + 1, 74, roomW, 220 }); room->hover = false;
+        room->setTooltip ("Drag a stream's dot to place it; the wheel on a dot is that stream's level.");
+        room->onDown = [this, room] (const juce::MouseEvent& e) { roomDown (e.position, room->getLocalBounds().toFloat()); };
+        room->onDrag = [this, room] (const juce::MouseEvent& e) { roomDrag (e.position, room->getLocalBounds().toFloat()); };
+        room->onUp = [this] (const juce::MouseEvent&) { dragStream = -1; };
+        room->onWheel = [this, room] (const juce::MouseEvent& e, float dy) { roomWheel (e.position, dy, room->getLocalBounds().toFloat()); };
     }
-    cycleKey (pMotion, { 342, 222, 170, 28 });
-    xDial (pMotionRate, "Rate", { 342, 258, 84, 70 }); xDial (pRearLvl, "Rear", { 428, 258, 84, 70 });
-    xScreen ({ 342, 336, 170, 40 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { g.setColour (tcon::kTextDim); g.setFont (tcon::mono (8.0f)); g.drawFittedText (juce::String (haveView && view.slots >= 6 ? "Surround track." : "Stereo: a dot sets its Pan."), r.reduced (6.0f, 4.0f).toNearestInt(), juce::Justification::topLeft, 2); });
-    note ({ 342, 380, 170, 230 }, "Drag a stream's dot to place it: round the room is its angle (on a stereo track it sets the stream's Pan, and Orbit swings it), out from the middle is Distance (the same for every stream, and nearer is louder). Turn the wheel on a dot for that stream's level. A stream sent to its own output pair sits on the outer ring. BIN plays a stereo track as a 7.1 room, so the angles can be heard.\n\nThe split is taken from the left and right of the track; the other channels pass through at Mix below 100.", 8.0f);
-    cycleKey (pOverlap, { 536, 222, 164, 28 }); cycleKey (pEdge, { 708, 222, 164, 28 });
-    xDial (pShareMs, "Share ms", { 538, 258, 108, 90 }); xDial (pBinSmooth, "Freq smooth", { 650, 258, 108, 90 }); xDial (pBleed, "Bleed", { 762, 258, 108, 90 });
-    note ({ 536, 352, 336, 30 }, "Smoothing steadies the masks (no warble when streams are soloed); Edge shapes them; Bleed lets the streams share.", 8.0f);
+    choiceCell (cellRect (false, 72, 224, 0), "MOTION", pMotion);
+    valueCell (cellRect (false, 72, 224, 1), "RATE", pMotionRate);
+    valueCell (cellRect (false, 72, 224, 2), "REAR", pRearLvl);
+    choiceCell (cellRect (true, 72, 224, 0), "OVERLAP", pOverlap);
+    choiceCell (cellRect (true, 72, 224, 1), "EDGE", pEdge);
+    valueCell (cellRect (true, 72, 224, 2), "BLEED", pBleed);
+    extraPanels.push_back ({ { 20, 312, 280, 228 }, 1 }); extraPanels.push_back ({ { 308, 312, 572, 228 }, 1 });
+    extraCaps = { { "ANALYSIS", { 34, 317, 200, 14 } }, { "STREAM OUTPUTS", { 322, 317, 200, 14 } } };
+    xDial (pShareMs, "Share ms", { 28, 336, 128, 120 }); xDial (pBinSmooth, "Freq smooth", { 164, 336, 128, 120 });
+    note ({ 28, 466, 264, 66 }, [] { return juce::String ("Smoothing steadies the masks (no warble when streams are soloed); Edge shapes them; Bleed lets the streams share."); }, 8.0f);
     for (int sIx = 0; sIx < kStreams; ++sIx)
     {
-        const int y = 404 + sIx * 52;
-        xScreen ({ 536, y, 130, 36 }, [this, sIx] (juce::Graphics& g, juce::Rectangle<float> r)
+        const int y = 336 + sIx * 50;
+        xScreen ({ 316, y, 150, 42 }, [this, sIx] (juce::Graphics& g, juce::Rectangle<float> r)
         { const int m = mode(); const bool on = sIx < kStreamCount[m]; g.setColour (on ? tcon::kStream[sIx] : tcon::kTextDim.withAlpha (0.3f)); g.fillRect (r.getX() + 8.0f, r.getCentreY() - 3.0f, 6.0f, 6.0f); g.setColour (on ? tcon::kText : tcon::kTextDim.withAlpha (0.4f)); g.setFont (tcon::mono (9.5f)); g.drawText (on ? juce::String (sIx + 1) + " " + juce::String (kStreamNames[m][sIx]).toUpperCase() : juce::String ("--"), r.withTrimmedLeft (22.0f), juce::Justification::centredLeft, false); });
-        cycleKey (pDest0 + sIx, { 672, y, 200, 36 });
+        cycleKey (pDest0 + sIx, { 472, y, 180, 42 });
     }
+    note ({ 660, 336, 212, 196 }, [this]
+    {
+        return juce::String (haveView && view.slots >= 6 ? "SURROUND TRACK." : "STEREO TRACK: A DOT SETS ITS PAN.")
+             + "\n\nDrag a stream's dot in the room: round the room is its angle (Orbit swings it), out from the middle is Distance (nearer is louder). "
+               "The wheel on a dot is that stream's level. A stream sent to its own output pair sits on the outer ring. "
+               "The split is taken from the left and right; the other channels pass through at Mix below 100.";
+    }, 8.0f);
 
     // =========================================================================
     // PAGE 3: GAME. Material, Intensity layers, the output meters
     building = 2;
     gameBand (pIntens, "Intensity");                                            // the game dial, THE GAME SENDS, Distance (SkGameBand.h)
-    extraPanels.push_back ({ { 20, 198, 560, 200 }, 2 }); extraPanels.push_back ({ { 588, 198, 292, 200 }, 2 }); extraPanels.push_back ({ { 20, 406, 560, 212 }, 2 }); extraPanels.push_back ({ { 588, 406, 292, 212 }, 2 });
-    extraCaps.push_back ({ "MATERIAL", { 34, 203, 200, 14 }, 2 }); extraCaps.push_back ({ "INTENSITY", { 602, 203, 200, 14 }, 2 }); extraCaps.push_back ({ "THE STREAMS", { 34, 411, 200, 14 }, 2 }); extraCaps.push_back ({ "OUTPUT", { 602, 411, 200, 14 }, 2 });
-    xScreen ({ 28, 220, 300, 170 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawMaterial (g, r); });
-    cycleKey (pMaterial, { 336, 222, 236, 26 });
-    xDial (pMatAmount, "Amount", { 336, 254, 78, 66 }); xDial (pMatSize, "Size", { 414, 254, 78, 66 }); xDial (pMatDamp, "Damping", { 492, 254, 78, 66 });
-    xScreen ({ 336, 324, 236, 66 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::noteT<TStyle> (g, r, "Small is bright, large is deep; Damping dulls the ring. The Material dials below say how much each stream gets.", 8.0f); });
-    xScreen ({ 596, 220, 276, 110 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawLayers (g, r); });
-    xDial (pIntens, "Intensity", { 596, 332, 90, 62 }); xDial (pIntensFollow, "Follow", { 688, 332, 90, 62 }); xDial (pLayWidth, "Fade Width", { 780, 332, 92, 62 });
-    xScreen ({ 28, 428, 544, 90 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawStack (g, r); });
+    {
+        constexpr int matW = 262;
+        glassAt (206, 190, [this, matW] (juce::Graphics& g, juce::Rectangle<float> r)
+        {
+            drawMaterial (g, r.withWidth ((float) matW));
+            g.setColour (tcon::kTextDim.withAlpha (0.28f)); g.fillRect (r.getX() + (float) matW + 2.0f, r.getY(), 1.0f, r.getHeight());
+            auto rest = r.withTrimmedLeft ((float) matW + 6.0f);
+            drawLayers (g, rest.removeFromTop (r.getHeight() * 0.5f));
+            drawStack (g, rest);
+        });
+    }
+    choiceCell (cellRect (false, 206, 190, 0), "MATERIAL", pMaterial);
+    valueCell (cellRect (false, 206, 190, 1), "AMOUNT", pMatAmount);
+    valueCell (cellRect (false, 206, 190, 2), "SIZE", pMatSize);
+    valueCell (cellRect (true, 206, 190, 0), "DAMPING", pMatDamp);
+    valueCell (cellRect (true, 206, 190, 1), "FOLLOW", pIntensFollow);
+    valueCell (cellRect (true, 206, 190, 2), "FADE WIDTH", pLayWidth);
+    extraPanels.push_back ({ { 20, 412, 560, 128 }, 2 }); extraPanels.push_back ({ { 588, 412, 292, 128 }, 2 });
+    extraCaps.push_back ({ "THE STREAMS", { 34, 416, 200, 14 }, 2 }); extraCaps.push_back ({ "EVERY SPEAKER", { 602, 416, 200, 14 }, 2 });
     for (int sIx = 0; sIx < kStreams; ++sIx)
     {
         const int x = 28 + sIx * 138;
-        xScreen ({ x, 520, 130, 14 }, [this, sIx] (juce::Graphics& g, juce::Rectangle<float> r) { const bool on = sIx < kStreamCount[mode()]; g.setColour (on ? tcon::kStream[sIx] : tcon::kTextDim.withAlpha (0.3f)); g.setFont (tcon::mono (9.0f)); g.drawText (on ? juce::String (kStreamNames[mode()][sIx]).toUpperCase() : "-", r, juce::Justification::centred, false); });
-        xDial (pMatS0 + sIx, "Material", { x, 536, 64, 72 });
-        xDial (pLayStart0 + sIx, "Comes in", { x + 66, 536, 64, 72 });
+        xScreen ({ x, 432, 130, 14 }, [this, sIx] (juce::Graphics& g, juce::Rectangle<float> r) { const bool on = sIx < kStreamCount[mode()]; g.setColour (on ? tcon::kStream[sIx] : tcon::kTextDim.withAlpha (0.3f)); g.setFont (tcon::mono (9.0f)); g.drawText (on ? juce::String (kStreamNames[mode()][sIx]).toUpperCase() : "-", r, juce::Justification::centred, false); });
+        xDial (pMatS0 + sIx, "Material", { x, 448, 64, 88 });
+        xDial (pLayStart0 + sIx, "Comes in", { x + 66, 448, 64, 88 });
     }
-    xScreen ({ 596, 430, 276, 180 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::titleT<TStyle> (g, r, "EVERY SPEAKER"); sk::game::drawMetersT<TStyle> (g, r.withTrimmedTop (22.0f).reduced (6.0f, 4.0f), meters); });
-    building = 1;
+    xScreen ({ 596, 434, 276, 100 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::drawMetersT<TStyle> (g, r.reduced (6.0f, 4.0f), meters); });
+    building = 0;
+
+    // ---- the strip at the foot (every page): Mix, the drag chip, Output
+    mixStrip = std::make_unique<tcon::Strip> (typed, pMix, "MIX");       mixStrip->setBounds (32, 552, 320, 32); addAndMakeVisible (*mixStrip);
+    chip.setBounds (372, 553, 156, 30);
+    outStrip = std::make_unique<tcon::Strip> (typed, pOutput, "OUTPUT"); outStrip->setBounds (548, 552, 320, 32); addAndMakeVisible (*outStrip);
+    markPlated();
+    set3D (tcon::threeD);                                                  // the 3D look: the console's look (no menu item)
+}
+
+// the 3D look (2.24): which parts are on the plates. Every key, dial, screen and strip of the window, but the licence key (it goes once the key
+// is in), the title screen's page key and a key on a screen's glass; the cells' segments and the drag chip stay drawn
+void TemperConsole::markPlated()
+{
+    using namespace tcon;
+    auto pg = [this] (const juce::Component* c) { for (const auto& e : pageOf) if (e.c == c) return e.page; return 0; };
+    auto onGlass = [&] (const juce::Component* c)
+    {
+        for (auto* x : getChildren()) if (x != c && dynamic_cast<Screen*> (x) != nullptr && pg (x) == pg (c) && x->getBounds().expanded (1).contains (c->getBounds())) return true;
+        return false;
+    };
+    for (auto* c : getChildren())
+    {
+        if (auto* k = dynamic_cast<Key*> (c)) k->plated = k != &licenceKey && ! k->screenStyle && ! onGlass (k);
+        else if (auto* d = dynamic_cast<Dial*> (c)) d->plated = true;
+        else if (auto* x = dynamic_cast<Screen*> (c)) x->plated = true;
+        else if (auto* st = dynamic_cast<tcon::Strip*> (c)) st->plated = true;
+    }
+}
+
+void TemperConsole::set3D (bool on)
+{
+    tcon::threeD = on;
+    helpButton.setAlpha (show3D() ? 0.0f : 1.0f);   // the plate has the help key (it still takes the click)
+    plateCache = {}; sheenCache = {};
+    repaint();
+}
+
+// for the screenshot tool (SK_LAYOUT): the plated parts on show as JSON, which tools/console3d/console_scene.py models
+void TemperConsole::dumpLayout (const juce::File& f)
+{
+    using namespace tcon;
+    auto rect = [] (juce::Rectangle<float> r) { juce::Array<juce::var> a; a.add (r.getX()); a.add (r.getY()); a.add (r.getWidth()); a.add (r.getHeight()); return juce::var (a); };
+    auto obj = [] { return juce::var (new juce::DynamicObject()); };
+    juce::var root = obj(); auto* rd = root.getDynamicObject();
+    rd->setProperty ("page", plateSlot()); rd->setProperty ("w", kW); rd->setProperty ("h", kH); rd->setProperty ("dark", darkSkin);
+    rd->setProperty ("plugin", "Temper"); rd->setProperty ("klit", (int) (kLit.getARGB() & 0xffffff));
+    juce::Array<juce::var> pan, ks, ds, ss, fs;
+    std::vector<juce::Rectangle<float>> pr { { 20, 14, 860, 40 }, { 20, 548, 860, 40 } };          // as paint() draws them
+    if (page == 1) pr.push_back ({ 20, 64, 860, 240 });
+    if (page == 2) pr.push_back ({ 20, 198, 860, 206 });
+    if (page >= 1) { for (const auto& e : extraPanels) if (e.pg == page) pr.push_back (e.r); }
+    else { pr.push_back ({ 20, 64, 860, 240 }); pr.push_back ({ 228, 312, 280, 228 }); pr.push_back ({ 516, 312, 364, 228 }); }
+    for (auto& r : pr) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (r)); o.getDynamicObject()->setProperty ("well", false); pan.add (o); }
+    for (auto* c : getChildren())
+    {
+        if (! c->isVisible()) continue;
+        const auto r = rect (c->getBounds().toFloat());
+        if (auto* k = dynamic_cast<Key*> (c))
+        {
+            if (! k->plated) continue;
+            auto o = obj(); auto* d = o.getDynamicObject();
+            d->setProperty ("r", r); d->setProperty ("t", k->text); d->setProperty ("font", k->font);
+            d->setProperty ("lit", (int) (k->lit.getARGB() & 0xffffff)); d->setProperty ("own", k->lit != kLit); ks.add (o);
+        }
+        else if (auto* dl = dynamic_cast<Dial*> (c)) { if (dl->plated) { auto o = obj(); o.getDynamicObject()->setProperty ("r", r); ds.add (o); } }
+        else if (auto* x = dynamic_cast<Screen*> (c)) { if (x->plated) { auto o = obj(); o.getDynamicObject()->setProperty ("r", r); ss.add (o); } }
+        else if (auto* st = dynamic_cast<tcon::Strip*> (c))
+        {
+            if (! st->plated) continue;
+            auto o = obj(); auto* d = o.getDynamicObject();
+            d->setProperty ("r", r);
+            d->setProperty ("track", rect (st->trackRect() + st->getPosition().toFloat())); d->setProperty ("pill", rect (st->pillRect() + st->getPosition().toFloat()));
+            fs.add (o);
+        }
+    }
+    rd->setProperty ("panels", pan); rd->setProperty ("keys", ks); rd->setProperty ("dials", ds); rd->setProperty ("screens", ss); rd->setProperty ("faders", fs);
+    rd->setProperty ("help", rect (helpButton.getBounds().toFloat()));
+    f.replaceWithText (juce::JSON::toString (root));
+}
+
+//==============================================================================
+// 2.22: the path pad (Prism's): the glass, its cells and the invisible places to click on them
+tcon::Screen* TemperConsole::glassAt (int gy, int gh, std::function<void (juce::Graphics&, juce::Rectangle<float>)> pad)
+{
+    const juce::Rectangle<int> gr (GX, gy, GW, gh);
+    const int pg = building;
+    const auto padLocal = juce::Rectangle<float> ((float) CW + 1.0f, 2.0f, (float) (GW - 2 * CW - 2), (float) gh - 4.0f);
+    return xScreen (gr, [this, gr, pg, pad, padLocal] (juce::Graphics& g, juce::Rectangle<float> in)
+    {
+        drawGlass (g, in, gr, pg);
+        { juce::Graphics::ScopedSaveState ss (g); g.reduceClipRegion (padLocal.toNearestInt()); pad (g, padLocal); }
+        if (tcon::darkSkin) sk::slate::cracks (g, in);
+    });
+}
+
+tcon::Hit* TemperConsole::addHit (juce::Rectangle<int> r)
+{
+    auto h = std::make_unique<tcon::Hit>(); h->proc = &typed; h->setBounds (r);
+    addAndMakeVisible (*h); reg (*h);
+    hits.push_back (std::move (h)); return hits.back().get();
+}
+tcon::Hit* TemperConsole::addCell (CellDef d, bool interactive)
+{
+    d.pg = building; const auto r = d.r;
+    cellDefs.push_back (std::move (d));
+    return interactive ? addHit (r) : nullptr;
+}
+void TemperConsole::makeValue (tcon::Hit* h, std::function<int()> param)
+{
+    h->param = std::move (param); h->setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+    h->onDown = [this, h] (const juce::MouseEvent&) { if (auto* p = paramOf (h->paramIndex())) { h->startNorm = p->getValue(); p->beginChangeGesture(); h->gest = p; } };
+    h->onDrag = [h] (const juce::MouseEvent& e) { if (h->gest != nullptr) h->gest->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, h->startNorm - (float) e.getDistanceFromDragStartY() / (e.mods.isShiftDown() ? 700.0f : 170.0f))); };
+    h->onUp = [h] (const juce::MouseEvent&) { if (h->gest != nullptr) h->gest->endChangeGesture(); h->gest = nullptr; };
+    h->onDouble = [this, h] (const juce::MouseEvent&) { const int i = h->paramIndex(); if (auto* p = paramOf (i)) { p->beginChangeGesture(); p->setValueNotifyingHost (p->convertTo0to1 (typed.info (i).def)); p->endChangeGesture(); } };
+    h->onWheel = [this, h] (const juce::MouseEvent&, float dy) { if (auto* p = paramOf (h->paramIndex())) { p->beginChangeGesture(); p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, p->getValue() + (dy > 0 ? 0.03f : -0.03f))); p->endChangeGesture(); } };
+}
+tcon::Hit* TemperConsole::valueCell (juce::Rectangle<int> r, const juce::String& top, int param)
+{
+    CellDef d; d.r = r; d.top = [top] { return top; };
+    d.big = [this, param] { return skc::formatValue (typed.info (param), typed.getParam (param)).toUpperCase(); };
+    d.gauge = [this, param] { return normOf (param); };
+    auto* h = addCell (std::move (d));
+    makeValue (h, [param] { return param; });
+    h->setTooltip (typed.paramHelp (param) + " Drag up and down; double-click resets; right-click locks it from RND.");
+    return h;
+}
+tcon::Hit* TemperConsole::choiceCell (juce::Rectangle<int> r, const juce::String& top, int param, bool rnd)
+{
+    CellDef d; d.r = r; d.top = [top] { return top; };
+    d.big = [this, param] { const auto& pi = typed.info (param); const int i = juce::roundToInt (typed.getParam (param)); return juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String(); };
+    d.bot = [] { return juce::String ("CLICK TO CHOOSE"); };
+    d.on = [] { return true; };
+    auto* h = addCell (std::move (d));
+    h->param = [param] { return param; }; h->rnd = rnd;
+    h->setTooltip (typed.paramHelp (param) + " Click to choose.");
+    h->onUp = [this, h, param] (const juce::MouseEvent& e)
+    {
+        if (! h->getLocalBounds().contains (e.getPosition())) return;
+        const auto& pi = typed.info (param); const int cur = juce::roundToInt (typed.getParam (param));
+        juce::PopupMenu m;
+        for (int i = 0; i < pi.numChoices; ++i) m.addItem (i + 1, juce::String (pi.choices[i]), true, i == cur);
+        m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (h), [this, param] (int res) { if (res > 0) typed.setParamFromUi (param, (float) (res - 1)); });
+    };
+    return h;
+}
+tcon::Hit* TemperConsole::actionCell (juce::Rectangle<int> r, const juce::String& top, std::function<juce::String()> big, std::function<juce::String()> bot, std::function<bool()> on, std::function<void()> click, const juce::String& tip)
+{
+    CellDef d; d.r = r; d.top = [top] { return top; }; d.big = std::move (big); d.bot = std::move (bot); d.on = std::move (on);
+    auto* h = addCell (std::move (d));
+    h->setTooltip (tip);
+    h->onUp = [h, click] (const juce::MouseEvent& e) { if (h->getLocalBounds().contains (e.getPosition()) && click) click(); };
+    return h;
+}
+void TemperConsole::infoCell (juce::Rectangle<int> r, const juce::String& top, std::function<juce::String()> big, std::function<juce::String()> bot)
+{
+    CellDef d; d.r = r; d.top = [top] { return top; }; d.big = std::move (big); d.bot = std::move (bot);
+    addCell (std::move (d), false);
+}
+
+// the glass: a faint grid, the two rules between the cells and the pad, the cells
+void TemperConsole::drawGlass (juce::Graphics& g, juce::Rectangle<float> in, juce::Rectangle<int> glass, int pg)
+{
+    using namespace tcon;
+    const auto off = glass.getPosition().toFloat();
+    g.setColour (kTextDim.withAlpha (0.10f));
+    for (float y = in.getY() + 8.0f; y < in.getBottom(); y += 16.0f)
+        for (float x = in.getX() + 108.0f; x < in.getRight() - 104.0f; x += 16.0f) g.fillRect (x, y, 1.0f, 1.0f);
+    g.setColour (kTextDim.withAlpha (0.28f));
+    g.fillRect ((float) CW, in.getY(), 1.0f, in.getHeight()); g.fillRect ((float) glass.getWidth() - (float) CW - 1.0f, in.getY(), 1.0f, in.getHeight());
+    for (const auto& c : cellDefs)
+        if (c.pg == pg) drawCell (g, c.r.toFloat() - off, c, c.r.getBottom() >= glass.getBottom() - 3);
+}
+
+void TemperConsole::drawCell (juce::Graphics& g, juce::Rectangle<float> r, const CellDef& c, bool lastRow)
+{
+    using namespace tcon;
+    const auto lit = darkSkin ? sk::slate::emberHi : kLit;
+    const bool on = c.on && c.on();
+    if (! lastRow) { g.setColour (kTextDim.withAlpha (0.28f)); g.fillRect (r.getX() + 8.0f, r.getBottom() - 0.5f, r.getWidth() - 16.0f, 1.0f); }
+    const juce::String top = c.top ? c.top() : juce::String();
+    g.setColour (kTextDim); g.setFont (mono (8.5f));
+    g.drawText (darkSkin ? sk::slate::corrupt (top, (int) r.getX() * 17 + (int) r.getY()) : top, r.reduced (9.0f, 6.0f).withHeight (12.0f), juce::Justification::centredLeft, false);
+    if (c.big)
+    {
+        const juce::String b = c.big();
+        const auto br = juce::Rectangle<float> (r.getX() + 4.0f, r.getY() + 18.0f, r.getWidth() - 8.0f, r.getHeight() - 36.0f);
+        if (on) sk::slate::halo (g, br.getCentre(), 20.0f, lit, 0.12f);
+        g.setColour (on ? lit : kText); g.setFont (mono (b.length() > 7 ? 11.0f : (b.length() > 4 ? 14.0f : 18.0f)));
+        g.drawFittedText (b, br.toNearestInt(), juce::Justification::centred, 2, 0.8f);
+    }
+    if (c.gauge)
+    {
+        const float v = juce::jlimit (0.0f, 1.0f, c.gauge());
+        const juce::Rectangle<float> tr (r.getX() + 12.0f, r.getBottom() - 14.0f, r.getWidth() - 24.0f, 4.0f);
+        g.setColour (kTextDim.withAlpha (0.25f)); g.fillRoundedRectangle (tr, 2.0f);
+        g.setColour (lit.withAlpha (0.9f)); g.fillRoundedRectangle (tr.withWidth (juce::jmax (2.0f, tr.getWidth() * v)), 2.0f);
+        if (darkSkin && v >= 0.985f) maxRunes (g, { tr.getRight() - 2.0f, tr.getY() }, (int) r.getX() + (int) r.getY() * 3, 22.0f);
+    }
+    else if (c.bot)
+    {
+        g.setColour (kTextDim); g.setFont (mono (8.0f));
+        g.drawText (c.bot(), juce::Rectangle<float> (r.getX(), r.getBottom() - 18.0f, r.getWidth(), 12.0f), juce::Justification::centred, false);
+    }
 }
 
 void TemperConsole::flip (const char* id)
@@ -648,7 +1030,27 @@ void TemperConsole::presetMenu()
     sk::clip::addItems (m, typed, typed.getName());                                   // PLACE: copy / paste between consoles (SkPlaceClip.h)
     m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
-                     [this] (int r) { if (sk::clip::handle (r, typed, typed.getName())) return; if (r > 0) typed.applyPreset (r - 1); });
+                     [this] (int r)
+                     {
+                         if (sk::clip::handle (r, typed, typed.getName())) return; if (r > 0) typed.applyPreset (r - 1);
+                     });
+}
+
+void TemperConsole::paintOverChildren (juce::Graphics& g)
+{
+    if (! show3D()) return;
+    const auto& sh = tcon::plates (plateSlot()).sheen;                             // the glass over the screens catches the light
+    if (! sh.isValid()) return;
+    const auto b = getLocalBounds().toFloat();
+    const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    const int pw = (int) std::ceil (b.getWidth() * sc), ph = (int) std::ceil (b.getHeight() * sc);
+    if (! sheenCache.isValid() || sheenCache.getWidth() != pw || sheenCacheSlot != plateSlot() || sheenCacheDark != tcon::darkSkin)
+    {
+        sheenCache = juce::Image (juce::Image::ARGB, pw, ph, true); sheenCacheSlot = plateSlot(); sheenCacheDark = tcon::darkSkin;
+        juce::Graphics ig (sheenCache); ig.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        ig.drawImage (sh, juce::Rectangle<float> (0.0f, 0.0f, (float) pw, (float) ph));
+    }
+    g.setOpacity (1.0f); g.drawImage (sheenCache, b);
 }
 
 void TemperConsole::filesDropped (const juce::StringArray& files, int, int)
@@ -673,14 +1075,14 @@ void TemperConsole::setMode (int m)
         c.comp->setVisible (on && page == 0);
         if (on) ++shownCells;
     }
-    modeNote.setVisible (shownCells <= 3);
+    modeNote.setVisible (shownCells <= 3 && page == 0);
     const int n = kStreamCount[m];
     for (int s = 0; s < kStreams; ++s)
     {
         auto& st = strips[(size_t) s];
         const bool on = s < n;
         for (juce::Component* c : { (juce::Component*) &st.meter, (juce::Component*) st.gain.get(), (juce::Component*) st.pan.get(), (juce::Component*) &st.mute, (juce::Component*) &st.solo })
-            c->setVisible (on);
+            c->setVisible (on && page == 0);
     }
     repaint();
 }
@@ -723,10 +1125,14 @@ void TemperConsole::timerCallback()
         const juce::String tx = juce::isPositiveAndBelow (i, pi.numChoices) ? juce::String (pi.choices[i]).toUpperCase() : juce::String();
         if (c.first->text != tx) { c.first->text = tx; c.first->repaint(); }
     }
-    if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick(); }     // for the screenshot tool
+    if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick();     // for the screenshot tool
+                           if (const char* em = std::getenv ("SK_MODE")) { typed.setParamFromUi (pMode, (float) std::atoi (em)); shownMode = mode(); setMode (shownMode); }   // the 3D plates: MAIN in each mode
+                           if (const char* e3 = std::getenv ("SK_3D")) set3D (std::atoi (e3) != 0);
+                           if (const char* lp = std::getenv ("SK_LAYOUT")) dumpLayout (juce::File (juce::String (lp))); }
     for (auto& k : modeKeys) k->refresh();
     exportSeg->refresh(); qualitySeg->refresh();
-    mixDial->refresh(); outDial->refresh();
+    mixDial->refresh(); outDial->refresh(); mixStrip->refresh(); outStrip->refresh();
+    for (auto& h : hits) if (h->isVisible() && h->paramIndex() >= 0 && sk::rnd::isLocked (typed, h->paramIndex())) h->repaint();
     for (auto& c : cells) if (c.refresh) c.refresh();
     { float m8[8]; const int mk = typed.copyMeters (m8); float w8[8]; typed.copyWetMeters (w8); meters.update (m8, mk, w8); }
     for (auto& st : strips) { st.gain->refresh(); st.pan->refresh(); st.mute.refresh(); st.solo.refresh(); }
@@ -743,17 +1149,28 @@ void TemperConsole::paint (juce::Graphics& g)
     auto panels = [this] (juce::Graphics& gg)
     {
         cream (gg, { 20, 14, 860, 40 });
+        cream (gg, { 20, 548, 860, 40 });                                 // 2.22: the strip at the foot (every page)
+        if (page == 1) cream (gg, { 20, 64, 860, 240 });                  // the glass's bezel
+        if (page == 2) cream (gg, { 20, 198, 860, 206 });
         if (page >= 1) { for (const auto& e : extraPanels) if (e.pg == page) cream (gg, e.r); return; }
-        cream (gg, { 20, 64, 262, 118 });
-        cream (gg, { 20, 190, 262, 162 });
-        cream (gg, { 290, 64, 430, 232 });
-        cream (gg, { 290, 304, 430, 48 });
-        cream (gg, { 728, 64, 152, 140 });
-        well (gg, { 728, 212, 152, 140 });
-        cream (gg, { 20, 362, 424, 230 });
-        cream (gg, { 452, 362, 428, 230 });
+        cream (gg, { 20, 64, 860, 240 });
+        cream (gg, { 228, 312, 280, 228 });
+        cream (gg, { 516, 312, 364, 228 });
     };
-    if (darkSkin)
+    if (show3D())
+    {   // the 3D look: the rendered plate (scaled once to the screen's pixels and kept), then the live parts on top
+        const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+        const int pw = (int) std::ceil (b.getWidth() * sc), ph = (int) std::ceil (b.getHeight() * sc);
+        if (! plateCache.isValid() || plateCache.getWidth() != pw || plateCacheDark != darkSkin || plateCacheSlot != plateSlot())
+        {
+            plateCache = juce::Image (juce::Image::RGB, pw, ph, false);
+            juce::Graphics ig (plateCache); ig.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+            ig.drawImage (plates (plateSlot()).base, juce::Rectangle<float> (0.0f, 0.0f, (float) pw, (float) ph));
+            plateCacheDark = darkSkin; plateCacheSlot = plateSlot(); sheenCache = {};
+        }
+        g.setOpacity (1.0f); g.drawImage (plateCache, b);                // no ember glow between the panels: the dark skin stays clean, like Prism's
+    }
+    else if (darkSkin)
     {
         sk::slate::backdrop (g, b);                                   // the glow behind is live (it breathes); the panels and their nails are drawn once and kept
         const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
@@ -775,11 +1192,9 @@ void TemperConsole::paint (juce::Graphics& g)
     }
     if (page >= 1) { for (const auto& c : extraCaps) if (c.pg == page) caption (g, c.t, c.r, kInk); }
     else {
-    caption (g, "BLEND", { 740, 215, 100, 12 }, kInk);
-    caption (g, "QUALITY", { 740, 300, 100, 12 }, kInk);
-    caption (g, "THE SPLIT", { 34, 367, 160, 14 }, kInk);
-    caption (g, "THE STREAMS", { 466, 367, 160, 14 }, kInk);
-    caption (g, "DELAY " + juce::String (kQualityMs[juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pQuality)))]) + " MS", { 290, 367, 138, 14 }, kInkDim, juce::Justification::centredRight);
+    caption (g, "THE SPLIT", { 242, 317, 160, 14 }, kInk);
+    caption (g, "THE STREAMS", { 530, 317, 160, 14 }, kInk);
+    caption (g, "DELAY " + juce::String (kQualityMs[juce::jlimit (0, 2, juce::roundToInt (typed.getParam (pQuality)))]) + " MS", { 360, 317, 134, 14 }, kInkDim, juce::Justification::centredRight);
     }
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 28.0f, (float) kW - 40.0f, 18.0f), col (0xff8a8272), juce::Justification::centred);
 }
@@ -1141,6 +1556,8 @@ std::vector<int> TemperConsole::pageControls()
             if (auto* d = dynamic_cast<tcon::Dial*> (ch)) { out.push_back (d->currentIndex()); continue; }
             if (auto* k = dynamic_cast<tcon::Key*> (ch)) { for (auto& ck : cycles) if (ck.first == k) out.push_back (ck.second); continue; }
             if (auto* sg = dynamic_cast<tcon::Segment*> (ch)) { if (typed.info (sg->param()).kind == 2) out.push_back (sg->param()); continue; }
+            if (auto* h = dynamic_cast<tcon::Hit*> (ch)) { if (h->rnd && h->paramIndex() >= 0) out.push_back (h->paramIndex()); continue; }
+            if (auto* st = dynamic_cast<tcon::Strip*> (ch)) { out.push_back (st->currentIndex()); continue; }
             walk (*ch);
         }
     };
@@ -1285,7 +1702,7 @@ void TemperConsole::roomWheel (juce::Point<float> p, float dy, juce::Rectangle<f
     dragStream = -1;
 }
 
-// the game band: the game dial (top left), THE GAME SENDS with SYNC / SWEEP / sweep time, the shared Distance and its track link (y 64 to 190, as on every console)
+// the game band: the game dial (top left), THE GAME SENDS with SYNC / SWEEP / sweep time, the Distance (y 64 to 190, as on every console)
 sk::band::Look TemperConsole::bandLook() const
 {
     sk::band::Look lk; lk.text = tcon::kText; lk.dim = tcon::kTextDim; lk.lit = tcon::darkSkin ? sk::slate::emberHi : tcon::kLit; lk.grid = tcon::kTextDim.withAlpha (0.22f);
@@ -1310,8 +1727,6 @@ void TemperConsole::gameBand (int param, const juce::String& name)
     if (typed.gameDistanceParam() >= 0)
     {
         extraPanels.push_back ({ juce::Rectangle<float> (752, 64, 128, 126), 2 }); extraCaps.push_back ({ "DISTANCE", { 764, 68, 112, 14 }, 2 });
-        xDial (typed.gameDistanceParam(), "Distance", { 758, 82, 116, 84 });
-        xKey ("TRACK LINK", { 762, 168, 108, 16 }, 8.0f, [this] { auto* f = typed.distanceLink(); return f != nullptr && f->isOn(); },
-             [this] { auto* f = typed.distanceLink(); if (f != nullptr) typed.setDistanceLink (! f->isOn()); }, sk::band::distanceTip());
+        xDial (typed.gameDistanceParam(), "Distance", { 758, 82, 116, 104 });
     }
 }
