@@ -96,7 +96,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Anvil | 1.16.0 |
 | | | Warden | 1.6.0 |
 | | | Fray | 1.12.0 |
-| | | Vault | 1.11.0 |
+| | | Vault | 1.12.0 |
 | | | Thud | 1.10.0 |
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
@@ -116,6 +116,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Vault 1.12.0 (2026-12-14): the 3D look
+- **Vault gets Prism's 3D look** (the kit's, Anvil 1.15.0): all three pages (MAIN, EXTRAS, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 4.9 MB.
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
 
 ### Gurdy 0.5.0 (2026-12-14): a longer, deeper groovebox; 32 song presets
 - **Longer patterns**: each of A to D is 1 to 64 steps (Length on the strip; Double copies the steps into the new half, Halve) with its own
