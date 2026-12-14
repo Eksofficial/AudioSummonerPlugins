@@ -52,6 +52,8 @@ static void check (juce::Component& c, juce::StringArray& out, int depth)
     }
 }
 
+extern "C" bool shotClickKey (void*, const char*);   // kitstyle.cpp, one per plugin: clicks a console key (MAIN / EXTRAS / GAME)
+static bool clickKey (juce::Component& c, const juce::String& tipStart) { return shotClickKey (&c, tipStart.toRawUTF8()); }
 static juce::Button* findButton (juce::Component& c, const juce::String& tipStart)
 {
     for (auto* k : c.getChildren())
@@ -689,6 +691,7 @@ int main (int argc, char** argv)
     {
         const auto parts = juce::StringArray::fromTokens (juce::String (argv[3]).substring (5), ":", "");
         if (auto* b = findButton (*ed, parts[0])) { b->triggerClick(); juce::MessageManager::getInstance()->runDispatchLoopUntil (900); }
+        else if (clickKey (*ed, parts[0])) juce::MessageManager::getInstance()->runDispatchLoopUntil (900);
         const auto imgV = ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f);
         const auto fv = out.getChildFile (juce::String (argv[2]) + "_" + (parts.size() > 1 ? parts[1] : juce::String ("view")) + ".png");
         fv.deleteFile();
