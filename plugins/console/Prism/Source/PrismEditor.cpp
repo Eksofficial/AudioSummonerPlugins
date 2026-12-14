@@ -982,16 +982,7 @@ void PrismConsole::paint (juce::Graphics& g)
             plateCacheDark = darkSkin; sheenCache = {};
         }
         g.setOpacity (1.0f); g.drawImage (plateCache, b);
-        if (darkSkin)
-        {   // the glow still breathes, between the panels
-            juce::Path gaps; gaps.setUsingNonZeroWinding (false); gaps.addRectangle (b);
-            for (auto r : { juce::Rectangle<float> (20, 14, 860, 40), { 20, 64, 860, 280 }, { 20, 352, 280, 188 }, { 308, 352, 292, 188 }, { 608, 352, 272, 188 }, { 20, 548, 860, 40 } })
-                gaps.addRoundedRectangle (r, 10.0f);
-            const auto tc = sk::slate::ember.darker (0.7f);
-            juce::ColourGradient wash (tc.withAlpha (0.0f), 0.0f, b.getY(), tc.withAlpha (juce::jmin (0.5f, 0.3f * sk::slate::haunt().glow())), 0.0f, b.getBottom(), false);
-            wash.addColour (0.42, tc.withAlpha (0.0f));
-            g.setGradientFill (wash); g.fillPath (gaps);
-        }
+        // 2.26.2: no ember wash between the panels in the 3D look: the dark skin stays as clean as the light one
     }
     else if (darkSkin)
     {

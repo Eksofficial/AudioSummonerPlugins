@@ -88,7 +88,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Horizon | 1.2.1 |
 | | | Reach | 1.2.3 |
 | | | Delve | 1.1.3 |
-| | | Prism | 2.26.1 |
+| | | Prism | 2.26.2 |
 | | | Vane | 1.21.1 |
 | | | Chantry | 1.25.0 |
 | | | Reckoner | 1.22.2 |
@@ -116,6 +116,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Prism 2.26.2 (2026-12-14): the 3D look, a clean dark skin
+- The dark skin's 3D look (still a test, off by default) is as clean as the light one: the panels are one flat slate on a plain dark grey, rendered with an even sheen, where they used to carry the dark skin's printed smoke and the brown ember fade behind them. The ember glow that breathed between the panels is gone from the 3D look. The screens keep their CRT effects, and the drawn dark skin (3D off) is unchanged.
+- Drawn on Linux in the dark skin with the look on; not built for a DAW.
 
 ### Carrion 0.3.0 (2026-12-14): the window rebuilt on the house layout
 - The window is the house's wide Hand (`sk::ui::Editor`, `EditorSpec::frame = 3`, soft skin), like Forged and Pestilence, in
