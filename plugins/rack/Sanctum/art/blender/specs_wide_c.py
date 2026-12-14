@@ -32,7 +32,7 @@ CHOIR = bold(dict(
     controls=[
         dict(k="lancets", xs=CH_X, w=CH_W, ys=CH_YS, ybot=CH_YB, pointed=1.45, framemat="pewter", lit=0.7),
         *[dict(k="glow", box=(x - 84, 382, x + 84, 1040), feather=12, src=("mod", i, 0, 1, 0), id=f"voice{i}") for i, x in enumerate(CH_X)],
-        dict(k="step", x=200, y=1210, r=64, style="chicken_bone", pos=["I", "II", "III", "IV"], span=110, v=1, label="VOICES", lr=56, pid="ch_voices"),
+        dict(k="step", x=200, y=1210, r=64, style="chicken_bone", pos=["I", "II", "III", "IV"], span=110, v=1, label="VOICES", lr=56, ldy=82, pid="ch_voices"),
         kn(CX, 1210, 90, "pewter", 0.3, "RATE", nums=["", "", "", "", ""], pid="ch_rate"),
         kn(165, 1510, 50, "bakelite", 0.4, "DEPTH", pid="ch_depth"),
         kn(CX, 1510, 50, "bakelite", 0.7, "WIDTH", pid="ch_width"),
@@ -96,8 +96,8 @@ SHACKLE = bold(dict(
                        texts=[("GR", CX, 794, 30)], fox=0.1, seed=15),
              emit=0.5, ncol="bone", pcap=23, pcapmat="brass_dark", src=("mod", 0, 0, 20, 1), flicker=True),
         kn(235, 1160, 99, "iron_big", 0.3, "SQUEEZE", pid="sh_squeeze"),
-        dict(k="vslider", x=690, y0=1065, y1=1265, cw=84, ch=100, slot=29, style="iron_fader", v=0.4, label="STRAIN", ly=1350, pid="sh_strain"),   # at its ends the cap reached the ring and covered STRAIN
-        dict(k="step", x=CX, y=1500, r=64, style="chicken_iron", pos=["SLOW", "MED", "FAST"], span=120, v=1, label="SPEED", lr=66, ldy=72, pid="sh_speed"),
+        dict(k="vslider", x=690, y0=1065, y1=1240, cw=84, ch=100, slot=29, style="iron_fader", v=0.4, label="STRAIN", ly=1368, pid="sh_strain"),   # at its ends the cap reached the ring and covered STRAIN
+        dict(k="step", x=CX, y=1500, r=64, style="chicken_iron", pos=["SLOW", "MED", "FAST"], span=120, v=1, label="SPEED", lr=66, ldy=100, pid="sh_speed"),
         kn(165, 1500, 54, "bakelite", 0.1, "RATTLE", pid="sh_rattle"),
         kn(735, 1500, 64, "pewter", 1.0, "MIX", pid="sh_mix"),
         dict(k="toggle", x=CX, y=1780, v=1, up="IN", dn="OUT", pid="sh_in"),
