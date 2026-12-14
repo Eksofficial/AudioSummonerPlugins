@@ -37,6 +37,7 @@ NODE_PATH=$(npm root -g) node website/build.mjs      # covers and manuals use th
 `build-shots/build/shot_<Name> <outdir> <Name> presetmenu [x,y]` clicks the preset selector (found by its class name; a console's preset screen needs `x,y` in window pixels, e.g. `405,39` on Chantry) and saves `<Name>_presetmenu.png` with the menu drawn over the window. It puts the window on the desktop, which under a bare Xvfb fails on missing window-manager atoms: start `Xvfb :96 -noreset ...` and run `xatoms.c` once against it first.
 
 ## Checking that the controls work (on request only)
+- A console window's EXTRAS or GAME page: `shot_<Name> out <Name> "view:The extras page:extras"` (the key is found by the start of its tooltip; the GAME key starts "The GAME page").
 - `shot_<Name> out <Name> dragtest`: real mouse events through the window's native peer on every slider (press, drag, release); lists the ones that did not move a parameter.
 - `... slidertest`: sets every slider through its own range and checks a parameter followed (is it wired). `... hittest` (with `HIT_LIST=1` to list everything): is any slider or button covered by another component.
 - `... audiotest <Parameter name> <0..1>`: runs the real processor on a voiced test tone with Mode = Live (when it has one), at the default and with that parameter set; prints the pitch and level out.
