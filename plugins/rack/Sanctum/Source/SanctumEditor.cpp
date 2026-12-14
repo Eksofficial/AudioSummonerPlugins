@@ -1,5 +1,6 @@
 #include "SanctumEditor.h"
 #include "SanctumAssets.h"
+#include "SkRite.h"
 #include <cmath>
 #include <algorithm>
 #include <map>
@@ -7,10 +8,20 @@
 using namespace snc;
 using namespace snc::ui;
 
+// The window is the family's Rite frame (as Conflagration's): title, preset chip, gear, help, the buttons, the hint line and the footer.
+// The rack stands in its stage. It is tall (the plates are), so the first window is shrunk to fit the screen.
 juce::AudioProcessorEditor* SanctumTraits::createEditor (sk::SkProcessorBase& p)
 {
-    auto content = std::make_unique<Window> (static_cast<SanctumProcessor&> (p));
-    return new sk::ui::ScaledEditor (p, std::move (content), Window::kW, Window::kH, 0.7f);
+    sanctumPalette();
+    auto* w = sk::rite::makeEditor<RackEditor> (static_cast<SanctumProcessor&> (p));
+    if (auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+    {
+        const auto a = d->userArea;
+        const float maxSc = juce::jmin (0.90f * (float) a.getHeight() / (float) RackEditor::kDesignH, 0.96f * (float) a.getWidth() / (float) RackEditor::kDesignW);
+        const float sc = (float) w->getWidth() / (float) RackEditor::kDesignW;
+        if (maxSc > 0.3f && sc > maxSc) w->setSize (juce::roundToInt ((float) RackEditor::kDesignW * maxSc), juce::roundToInt ((float) RackEditor::kDesignH * maxSc));
+    }
+    return w;
 }
 
 //==============================================================================
@@ -981,21 +992,193 @@ void Card::menu()
 }
 
 //==============================================================================
+// A card's own presets
+ModBar::ModBar (SanctumProcessor& p, Window& w, int b) : bay (b), proc (p), win (w)
+{
+    setTooltip ("This card's own presets. Click for the list and to save your own; the arrows step through them");
+    setVisible (false);
+}
+
+int ModBar::count() const { return (int) modulePresets (id).size() + (int) user.size(); }
+
+void ModBar::refreshUser()
+{
+    user.clear();
+    if (id <= 0) return;
+    auto files = win.moduleDir (id).findChildFiles (juce::File::findFiles, false, "*.txt");
+    std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName() < b.getFileName(); });
+    for (auto& f : files)
+    {
+        User u;
+        u.name = f.getFileNameWithoutExtension();
+        for (auto& line : juce::StringArray::fromLines (f.loadFileAsString()))
+        {
+            const int eq = line.indexOfChar ('=');
+            if (eq <= 0) continue;
+            const int prm = paramIndex (line.substring (0, eq).trim().toRawUTF8());
+            if (prm >= 0) u.values.emplace_back (prm, line.substring (eq + 1).getFloatValue());
+        }
+        user.push_back (std::move (u));
+    }
+}
+
+int ModBar::current() const
+{
+    if (id <= 0) return -1;
+    const auto ids = moduleParams (id);
+    auto matches = [&] (const std::vector<std::pair<int, float>>& vals)
+    {
+        for (int prm : ids)
+        {
+            float want = kParams[prm].def;
+            for (auto& kv : vals) if (kv.first == prm) want = kv.second;
+            if (std::abs (proc.getParam (prm) - want) > (kParams[prm].hi - kParams[prm].lo) * 0.004f) return false;
+        }
+        return true;
+    };
+    if (matches ({})) return -2;
+    const auto& f = modulePresets (id);
+    for (size_t i = 0; i < f.size(); ++i) if (matches (f[i].values)) return (int) i;
+    for (size_t i = 0; i < user.size(); ++i) if (matches (user[i].values)) return (int) (f.size() + i);
+    return -1;
+}
+
+void ModBar::tick (int module)
+{
+    const bool vis = module > 0 && win.isParentOf (this) && win.visibleBays() > 0;
+    if (module != id) { id = module; refreshUser(); shown = -3; }
+    const int cur = id > 0 ? current() : -3;
+    if (cur != shown) { shown = cur; repaint(); }
+    juce::ignoreUnused (vis);
+}
+
+void ModBar::paint (juce::Graphics& g)
+{
+    if (id <= 0) return;
+    const auto b = getLocalBounds().toFloat().reduced (0.5f);
+    softShadow (g, b, 3.0f, 3.0f, { 0.0f, 2.0f }, 0.6f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2d2224), 0.0f, b.getY(), juce::Colour (0xff161011), 0.0f, b.getBottom(), false));
+    g.fillRoundedRectangle (b, 3.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.08f)); g.drawLine (b.getX() + 3.0f, b.getY() + 0.8f, b.getRight() - 3.0f, b.getY() + 0.8f, 1.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.8f)); g.drawRoundedRectangle (b, 3.0f, 0.9f);
+    g.setColour (c::gold);
+    for (int side = 0; side < 2; ++side)
+    {
+        const float x = side == 0 ? b.getX() + 11.0f : b.getRight() - 11.0f, d = side == 0 ? 1.0f : -1.0f;
+        juce::Path a;
+        a.startNewSubPath (x + 3.5f * d, b.getCentreY() - 5.0f);
+        a.lineTo (x - 2.0f * d, b.getCentreY());
+        a.lineTo (x + 3.5f * d, b.getCentreY() + 5.0f);
+        g.strokePath (a, juce::PathStrokeType (1.6f));
+    }
+    juce::String name = shown == -2 ? "Default" : (shown == -1 ? "Custom" : "");
+    if (shown >= 0)
+    {
+        const auto& f = modulePresets (id);
+        name = shown < (int) f.size() ? juce::String (f[(size_t) shown].name) : (shown - (int) f.size() < (int) user.size() ? user[(size_t) (shown - (int) f.size())].name : juce::String());
+    }
+    g.setColour (shown >= 0 ? juce::Colour (0xfff7d2aa) : c::muted);
+    g.setFont (sc (12.5f));
+    g.drawFittedText (name, getLocalBounds().reduced (22, 0), juce::Justification::centred, 1, 0.65f);
+}
+
+void ModBar::step (int d)
+{
+    const int n = count();
+    if (n <= 0) return;
+    const int cur = current();
+    const int from = cur >= 0 ? cur : (d > 0 ? -1 : 0);
+    const int to = (from + d + n) % n;
+    const auto& f = modulePresets (id);
+    win.applyModule (id, to < (int) f.size() ? f[(size_t) to].values : user[(size_t) (to - (int) f.size())].values);
+}
+
+void ModBar::mouseDown (const juce::MouseEvent& e)
+{
+    if (id <= 0) return;
+    if (e.x < 22) step (-1);
+    else if (e.x > getWidth() - 22) step (1);
+    else menu();
+}
+
+void ModBar::menu()
+{
+    refreshUser();
+    const int cur = current();
+    const auto& f = modulePresets (id);
+    juce::PopupMenu m;
+    m.addSectionHeader (juce::String (kModule[id]) + " presets");
+    m.addItem (1, "Default (every control reset)", true, cur == -2);
+    for (size_t i = 0; i < f.size(); ++i) m.addItem (100 + (int) i, f[i].name, true, cur == (int) i);
+    if (! user.empty())
+    {
+        m.addSectionHeader ("Your presets");
+        for (size_t i = 0; i < user.size(); ++i) m.addItem (1000 + (int) i, user[i].name, true, cur == (int) (f.size() + i));
+    }
+    m.addSeparator();
+    m.addItem (2, "Save this card as a preset...");
+    const bool onUser = cur >= (int) f.size();
+    if (onUser) m.addItem (3, "Delete \"" + user[(size_t) (cur - (int) f.size())].name + "\"");
+    m.addItem (4, "Show the folder of your presets");
+    m.setLookAndFeel (&getLookAndFeel());
+    juce::Component::SafePointer<ModBar> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (juce::jmax (180, getWidth())), [safe, cur] (int r)
+    {
+        if (safe == nullptr || r <= 0) return;
+        auto& self = *safe;
+        const auto& fp = modulePresets (self.id);
+        if (r == 1) self.win.applyModule (self.id, {});
+        else if (r >= 1000 && r - 1000 < (int) self.user.size()) self.win.applyModule (self.id, self.user[(size_t) (r - 1000)].values);
+        else if (r >= 100 && r - 100 < (int) fp.size()) self.win.applyModule (self.id, fp[(size_t) (r - 100)].values);
+        else if (r == 2) self.saveDialog();
+        else if (r == 3 && cur >= (int) fp.size())
+        {
+            self.win.moduleDir (self.id).getChildFile (self.user[(size_t) (cur - (int) fp.size())].name + ".txt").deleteFile();
+            self.refreshUser(); self.shown = -3;
+        }
+        else if (r == 4) { auto d = self.win.moduleDir (self.id); d.createDirectory(); d.startAsProcess(); }
+    });
+}
+
+void ModBar::saveDialog()
+{
+    auto* w = new juce::AlertWindow ("Save " + juce::String (kModule[id]) + " preset", "Name this card's settings. They are kept in your presets folder and appear in this card's list, in any rack.", juce::MessageBoxIconType::NoIcon, this);
+    w->setLookAndFeel (&getLookAndFeel());
+    w->addTextEditor ("name", "My " + juce::String (kModule[id]));
+    w->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    w->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    w->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<ModBar> (this), w] (int r)
+    {
+        if (safe == nullptr || r != 1) return;
+        auto name = juce::File::createLegalFileName (w->getTextEditorContents ("name").trim());
+        if (name.isEmpty()) return;
+        auto dir = safe->win.moduleDir (safe->id);
+        dir.createDirectory();
+        juce::String txt;
+        for (auto& kv : safe->win.readModule (safe->id)) txt << kParams[kv.first].id << "=" << juce::String (kv.second, 4) << "\n";
+        dir.getChildFile (name + ".txt").replaceWithText (txt);
+        safe->refreshUser(); safe->shown = -3;
+    }), true);
+}
+
+//==============================================================================
 Window::Window (SanctumProcessor& p) : proc (p)
 {
     setLookAndFeel (&look);
     setSize (kW, kH);
-    buildHeader();
+    isBig = ! proc.state->state.hasProperty ("sncBig") || (bool) proc.state->state.getProperty ("sncBig");
     for (int b = 0; b < 8; ++b)
     {
         bays.push_back (std::make_unique<Card> (proc, *this, b));
         addAndMakeVisible (*bays.back());
-        bays.back()->setTopLeftPosition (42 + b * 150, 98);
+        bars.push_back (std::make_unique<ModBar> (proc, *this, b));
+        addAndMakeVisible (*bars.back());
         lastSlots[b] = -1;
     }
     blend = std::make_unique<Bar> (proc, pBlend, "blend");
     addAndMakeVisible (*blend);
-    blend->setBounds (690, 625, 110, 33);
+    blend->setBounds (718, 762, 110, 33);
+    layout();
     startTimerHz (30);
 }
 
@@ -1005,74 +1188,70 @@ Window::~Window()
     setLookAndFeel (nullptr);
 }
 
-void Window::buildHeader()
+void Window::setBig (bool b)
 {
-    auto addKey = [this] (std::unique_ptr<Key> k, juce::Rectangle<int> r) -> Key&
-    {
-        auto& ref = *k;
-        addAndMakeVisible (ref);
-        ref.setBounds (r);
-        keys.push_back (&ref);
-        header.push_back (std::move (k));
-        return ref;
-    };
-    auto toggleKey = [this, addKey] (int param, const juce::String& text, juce::Rectangle<int> r, const juce::String& tip) -> Key&
-    {
-        auto k = std::make_unique<Key> (text, false, Key::filled);
-        k->fontSize = 11.5f;
-        k->isOn = [this, param] { return proc.getParam (param) > 0.5f; };
-        k->onClick = [this, param] { proc.setParamFromUi (param, proc.getParam (param) > 0.5f ? 0.0f : 1.0f); };
-        k->setTooltip (tip);
-        return addKey (std::move (k), r);
-    };
-
-    auto in = std::make_unique<Bar> (proc, pInput, "input");
-    addAndMakeVisible (*in); in->setBounds (214, 25, 96, 33); header.push_back (std::move (in));
-    auto out = std::make_unique<Bar> (proc, pOutput, "output");
-    addAndMakeVisible (*out); out->setBounds (780, 25, 96, 33); header.push_back (std::move (out));
-
-    auto prev = std::make_unique<Key> ("<", false, Key::filled);
-    prev->fontSize = 13.0f;
-    prev->onClick = [this] { const int n = proc.numPresets(); if (n > 0) proc.applyPreset ((juce::jmax (0, proc.getPresetIndex()) + n - 1) % n); };
-    addKey (std::move (prev), { 322, 27, 28, 30 });
-    auto next = std::make_unique<Key> (">", false, Key::filled);
-    next->fontSize = 13.0f;
-    next->onClick = [this] { const int n = proc.numPresets(); if (n > 0) proc.applyPreset ((proc.getPresetIndex() + 1) % n); };
-    addKey (std::move (next), { 738, 27, 28, 30 });
-
-    toggleKey (pDelta, "Delta", { 890, 27, 56, 30 }, "Hear only what the chain changes");
-    toggleKey (pMatch, "Match", { 950, 27, 58, 30 }, "Hold the output at the input's loudness");
-    auto mon = std::make_unique<Key> ("Mon", false, Key::filled);
-    mon->fontSize = 11.5f;
-    mon->textFn = [this] { return "Mon " + juce::String (kMonitor[juce::jlimit (0, 4, juce::roundToInt (proc.getParam (pMonitor)))]); };
-    mon->onClick = [this] { proc.setParamFromUi (pMonitor, (float) ((juce::roundToInt (proc.getParam (pMonitor)) + 1) % 5)); };
-    addKey (std::move (mon), { 1012, 27, 76, 30 });
-    toggleKey (pLowLat, "Low Latency", { 1092, 27, 80, 30 }, "Drop Measure's look-ahead, so the plugin adds no delay");
-    auto byp = std::make_unique<Key> ("Bypass All", false, Key::filled);
-    byp->fontSize = 11.5f;
-    byp->isOn = [this] { auto* b = proc.state->getParameter ("bypass"); return b != nullptr && b->getValue() > 0.5f; };
-    byp->onClick = [this] { if (auto* b = proc.state->getParameter ("bypass")) { b->beginChangeGesture(); b->setValueNotifyingHost (b->getValue() > 0.5f ? 0.0f : 1.0f); b->endChangeGesture(); } };
-    addKey (std::move (byp), { 1176, 27, 78, 30 });
+    if (b == isBig) return;
+    isBig = b;
+    proc.state->state.setProperty ("sncBig", b, nullptr);
+    first = juce::jlimit (0, 8 - visibleBays(), first);
+    layout();
+    repaint();
 }
 
-juce::String Window::presetLine() const
+void Window::scrollBays (int d)
 {
-    const int i = proc.getPresetIndex();
-    const juce::String name = i >= 0 ? proc.presetName (i) : juce::String ("No preset");
-    return roman (i + 1) + " / " + roman (proc.numPresets()) + "    " + name + (proc.presetIsEdited() ? " *" : "");
+    const int f = juce::jlimit (0, 8 - visibleBays(), first + d);
+    if (f == first) return;
+    first = f;
+    layout();
+    repaint();
 }
 
-void Window::presetMenu()
+void Window::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
 {
-    juce::PopupMenu m;
-    const int cur = proc.getPresetIndex();
-    for (int i = 0; i < proc.numPresets(); ++i) m.addItem (i + 1, proc.presetName (i), true, i == cur);
-    m.setLookAndFeel (&look);
-    juce::Component::SafePointer<Window> safe (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (presetArea)), [safe] (int r)
+    if (isBig && std::abs (w.deltaY) > 0.0f) scrollBays (w.deltaY > 0.0f ? -1 : 1);
+}
+
+// every bay in its place at the current zoom; a card is scaled with a transform (the plates are 2x images), so its controls and writing grow with it
+void Window::layout()
+{
+    if (bays.size() < 8 || bars.size() < 8) return;   // (setSize in the constructor)
+    const float z = zoom();
+    first = juce::jlimit (0, 8 - visibleBays(), first);
+    for (int b = 0; b < 8; ++b)
     {
-        if (safe != nullptr && r > 0) safe->proc.applyPreset (r - 1);
-    });
+        const bool vis = b >= first && b < first + visibleBays();
+        bays[(size_t) b]->setVisible (vis);
+        bars[(size_t) b]->setVisible (vis);
+        if (! vis) continue;
+        const float x = bayLeft() + (float) (b - first) * pitch(), y = bayTop();
+        bays[(size_t) b]->setTransform (juce::AffineTransform::scale (z));
+        bays[(size_t) b]->setTopLeftPosition (juce::roundToInt (x / z), juce::roundToInt (y / z));
+        bars[(size_t) b]->setBounds (juce::roundToInt (x), juce::roundToInt (y - 34.0f), juce::roundToInt (146.0f * z), 28);
+    }
+    texScale = 0.0f;
+}
+
+juce::File Window::moduleDir (int module) const
+{
+    return proc.userPresetFolder().getChildFile ("Modules").getChildFile (juce::String (kModule[juce::jlimit (0, kNumModules - 1, module)]));
+}
+
+std::vector<std::pair<int, float>> Window::readModule (int module) const
+{
+    std::vector<std::pair<int, float>> v;
+    for (int prm : moduleParams (module)) v.emplace_back (prm, proc.getParam (prm));
+    return v;
+}
+
+void Window::applyModule (int module, const std::vector<std::pair<int, float>>& values)
+{
+    for (int prm : moduleParams (module))
+    {
+        float want = kParams[prm].def;
+        for (auto& kv : values) if (kv.first == prm) want = kv.second;
+        if (std::abs (proc.getParam (prm) - want) > 1.0e-5f) proc.setParamFromUi (prm, want);
+    }
 }
 
 void Window::timerCallback()
@@ -1090,16 +1269,9 @@ void Window::timerCallback()
         want[b] = id;
         if (want[b] != lastSlots[b]) { lastSlots[b] = want[b]; chain = true; }
     }
-    for (auto* k : keys) k->refresh();
-    for (int b = 0; b < 8; ++b) bays[(size_t) b]->tick (view, want[b]);
-    if (chain || proc.getPresetIndex() != lastPreset || proc.presetIsEdited() != lastEdited)
-    {
-        lastPreset = proc.getPresetIndex(); lastEdited = proc.presetIsEdited();
-        repaint (presetArea);
-    }
-    if (chain) repaint (16, 624, 880, 36);
-    repaint (900, 624, 364, 36);
-    repaint (800, 626, 96, 32);
+    for (int b = 0; b < 8; ++b) { bays[(size_t) b]->tick (view, want[b]); bars[(size_t) b]->tick (want[b]); }
+    if (chain) repaint (0, 0, kW, 22);
+    repaint (0, 760, kW, 40);
 }
 
 void Window::swapBays (int a, int b)
@@ -1122,17 +1294,15 @@ void Window::putCard (int bay, int module)
 juce::String Window::chainLine() const
 {
     juce::StringArray names;
-    for (int b = 0; b < 8; ++b) names.add (juce::String (kModule[juce::jlimit (0, kNumModules - 1, lastSlots[b])]).toUpperCase());
-    return names.joinIntoString (" . ");
+    for (int b = 0; b < 8; ++b) names.add (juce::String (roman (b + 1)) + " " + juce::String (kModule[juce::jlimit (0, kNumModules - 1, lastSlots[b])]));
+    return names.joinIntoString ("  .  ");
 }
 
 void Window::makeTextures (float scale)
 {
     texScale = scale;
-    backTex  = makeMaterial (kW, kH, scale * 0.5f, Mat::paint, juce::Colour (0xff1a1214), juce::Colour (0xff0c0809), 31);
-    headTex  = makeMaterial (1248, 56, scale, Mat::brushedH, juce::Colour (0xff2c2426), juce::Colour (0xff151012), 37);
-    cheekTex = makeWood (26, 540, scale, 41);
-    railTex  = makeMaterial (1196, 20, scale, Mat::brushedH, juce::Colour (0xff6a625a), juce::Colour (0xff2c2723), 43);
+    cheekTex = makeWood (26, 740, scale, 41);
+    railTex  = makeMaterial (kW - 52, 20, scale, Mat::brushedH, juce::Colour (0xff6a625a), juce::Colour (0xff2c2723), 43);
 }
 
 void Window::paint (juce::Graphics& g)
@@ -1141,60 +1311,15 @@ void Window::paint (juce::Graphics& g)
     if (std::abs (scale - texScale) > 0.01f) makeTextures (scale);
     g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
 
-    // the wall behind: dark, lit a little from above
-    g.drawImage (backTex, getLocalBounds().toFloat());
-    g.setGradientFill (juce::ColourGradient (c::glow.withAlpha (0.55f), (float) kW * 0.5f, -80.0f, juce::Colours::transparentBlack, (float) kW * 0.5f, (float) kH * 0.7f, true));
-    g.fillAll();
-
-    // header: a brushed panel standing out of the wall
-    const juce::Rectangle<float> hdr (16.0f, 14.0f, 1248.0f, 56.0f);
-    softShadow (g, hdr, 3.0f, 6.0f, { 0.0f, 5.0f }, 0.9f);
-    {
-        juce::Graphics::ScopedSaveState s (g);
-        juce::Path p; p.addRoundedRectangle (hdr, 3.0f);
-        g.reduceClipRegion (p);
-        g.drawImage (headTex, hdr);
-    }
-    g.setColour (juce::Colours::white.withAlpha (0.12f));
-    g.drawLine (hdr.getX() + 3.0f, hdr.getY() + 0.8f, hdr.getRight() - 3.0f, hdr.getY() + 0.8f, 1.2f);
-    g.setColour (juce::Colours::black.withAlpha (0.7f));
-    g.drawRoundedRectangle (hdr, 3.0f, 0.8f);
-    for (float sx : { 24.0f, 1256.0f }) { screw (g, sx, 24.0f, false, 0.6f); screw (g, sx, 60.0f, false, 1.9f); }
-    g.setFont (cinzel (21.0f));
-    g.setColour (juce::Colours::black.withAlpha (0.8f));
-    g.drawText ("SANCTUM", 38, 19, 180, 28, juce::Justification::centredLeft, false);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff0d29a), 0.0f, 20.0f, juce::Colour (0xffa8854c), 0.0f, 44.0f, false));
-    g.drawText ("SANCTUM", 38, 18, 180, 28, juce::Justification::centredLeft, false);
-    g.setFont (ital (11.0f));
-    inlaid (g, "the lunchbox", { 40.0f, 45.0f, 160.0f, 16.0f }, juce::Justification::centredLeft, c::muted, false);
-
-    // the chain preset: a lit display behind glass
-    const auto pa = presetArea.toFloat().withTrimmedLeft (24.0f).withTrimmedRight (24.0f);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff0c0807), 0.0f, pa.getY(), juce::Colour (0xff3a302c), 0.0f, pa.getBottom(), false));
-    g.fillRoundedRectangle (pa.expanded (3.0f), 4.0f);
-    recess (g, pa, 3.0f, juce::Colour (0xff140a07), false);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0x40d9622e), pa.getCentreX(), pa.getCentreY(), juce::Colour (0x00000000), pa.getX(), pa.getY(), true));
-    g.fillRoundedRectangle (pa.reduced (1.0f), 3.0f);
-    g.setFont (sc (14.0f));
-    g.setColour (c::emberHi.withAlpha (0.35f));
-    g.drawText (presetLine(), pa.withHeight (24.0f).translated (0.0f, 2.0f).expanded (1.0f, 0.0f), juce::Justification::centred, true);
-    g.setColour (juce::Colour (0xfff7d2aa));
-    g.drawText (presetLine(), pa.withHeight (24.0f).translated (0.0f, 2.0f), juce::Justification::centred, true);
-    g.setColour (c::muted);
-    g.setFont (serif (8.5f));
-    g.drawText (chainLine(), pa.withTrimmedTop (24.0f), juce::Justification::centred, true);
-    glass (g, pa, 3.0f);
-
-    // the case: walnut cheeks, brushed rails, the deep well behind the bays
-    softShadow (g, { 16.0f, 78.0f, 1248.0f, 540.0f }, 3.0f, 8.0f, { 0.0f, 6.0f }, 0.9f);
+    // the case: walnut cheeks, a brushed rail, the deep well behind the bays
+    softShadow (g, { 0.0f, 20.0f, (float) kW, 740.0f }, 3.0f, 8.0f, { 0.0f, 6.0f }, 0.9f);
     auto cheek = [&] (float x)
     {
-        const juce::Rectangle<float> r (x, 78.0f, 26.0f, 540.0f);
+        const juce::Rectangle<float> r (x, 20.0f, 26.0f, 740.0f);
         juce::Graphics::ScopedSaveState s (g);
         juce::Path p; p.addRoundedRectangle (r, 4.0f);
         g.reduceClipRegion (p);
         g.drawImage (cheekTex, r);
-        // round the wood: light on the left face, falling away to the right
         juce::ColourGradient cyl (juce::Colours::white.withAlpha (0.10f), r.getX(), 0.0f, juce::Colours::black.withAlpha (0.55f), r.getRight(), 0.0f, false);
         cyl.addColour (0.35, juce::Colours::white.withAlpha (0.16f));
         cyl.addColour (0.7, juce::Colours::black.withAlpha (0.15f));
@@ -1205,47 +1330,47 @@ void Window::paint (juce::Graphics& g)
         g.setColour (juce::Colours::black.withAlpha (0.6f));
         g.drawRoundedRectangle (r.reduced (0.4f), 4.0f, 0.8f);
     };
-    cheek (16.0f);
-    cheek (1238.0f);
-    const juce::Rectangle<float> well (42.0f, 98.0f, 1196.0f, 500.0f);
+    cheek (0.0f);
+    cheek ((float) kW - 26.0f);
+    const juce::Rectangle<float> well (26.0f, 20.0f, (float) kW - 52.0f, 740.0f);
     g.setColour (juce::Colour (0xff050404));
     g.fillRect (well);
-    // the top rail casts its shadow into the well
     g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.9f), 0.0f, well.getY(), juce::Colours::transparentBlack, 0.0f, well.getY() + 14.0f, false));
     g.fillRect (well.withHeight (14.0f));
     // the bays stand off the back: a shadow down and to the right of each
-    for (int i = 0; i < 8; ++i)
-        softShadow (g, { 42.0f + (float) i * 150.0f, 98.0f, (float) Card::kW, (float) Card::kH }, 2.5f, 3.0f, { 2.0f, 3.0f }, 0.9f);
+    for (int b = first; b < first + visibleBays(); ++b)
+        softShadow (g, { bayLeft() + (float) (b - first) * pitch(), bayTop(), 146.0f * zoom(), 500.0f * zoom() }, 2.5f, 3.0f, { 2.0f, 3.0f }, 0.9f);
 
-    auto rail = [&] (float y, const juce::String& text)
+    // the top rail, with the threaded holes along it and its engraving
     {
-        const juce::Rectangle<float> r (42.0f, y, 1196.0f, 20.0f);
+        const juce::Rectangle<float> r (26.0f, 0.0f, (float) kW - 52.0f, 20.0f);
         g.drawImage (railTex, r);
         g.setColour (juce::Colours::white.withAlpha (0.25f));
         g.drawLine (r.getX(), r.getY() + 0.6f, r.getRight(), r.getY() + 0.6f, 1.0f);
         g.setColour (juce::Colours::black.withAlpha (0.6f));
         g.drawLine (r.getX(), r.getBottom() - 0.6f, r.getRight(), r.getBottom() - 0.6f, 1.2f);
-        // the threaded holes along the rail, one each side of every bay
-        for (int i = 0; i < 8; ++i)
-            for (float hx : { 12.0f, (float) Card::kW - 12.0f })
+        for (int b = first; b < first + visibleBays(); ++b)
+            for (float hx : { 12.0f, 146.0f - 12.0f })
             {
-                const float cx = 42.0f + (float) i * 150.0f + hx, cy = r.getCentreY();
-                if (std::abs (cx - r.getCentreX()) < 210.0f) continue;   // the engraving runs there
+                const float cx = bayLeft() + (float) (b - first) * pitch() + hx * zoom(), cy = r.getCentreY();
+                if (std::abs (cx - r.getCentreX()) < 330.0f) continue;   // the engraving runs there
                 g.setColour (juce::Colours::black.withAlpha (0.75f));
                 g.fillEllipse (cx - 2.6f, cy - 2.6f, 5.2f, 5.2f);
                 g.setColour (juce::Colours::white.withAlpha (0.25f));
                 g.drawEllipse (cx - 2.6f, cy - 2.0f, 5.2f, 5.2f, 0.5f);
             }
-        g.setFont (sc (10.5f));
+        const juce::String text = isBig ? "bays " + roman (first + 1) + " to " + roman (first + visibleBays()) + " of viii   .   wheel or bays < > to scroll   .   drag a card to swap"
+                                        : juce::String ("all eight bays   .   any card in any bay   .   drag a card to swap");
+        g.setFont (sc (11.0f));
         g.setColour (juce::Colours::black.withAlpha (0.8f));
         g.drawText (text, r.translated (0.0f, 1.0f), juce::Justification::centred, false);
         g.setColour (c::gold);
         g.drawText (text, r, juce::Justification::centred, false);
-    };
-    rail (78.0f, "s a n c t u m   .   e i g h t   b a y s   .   a n y   c a r d   i n   a n y   b a y");
-    rail (598.0f, "left to right   .   drag a card to swap   .   the side chapel runs beside the chain");
+    }
 
     // footer: the Side Chapel, MATCH, the latency, the 7.1 out meter, on panels standing off the wall
+    juce::Graphics::ScopedSaveState fs (g);
+    g.addTransform (juce::AffineTransform::translation (28.0f, 138.0f));
     const juce::Rectangle<float> ft (16.0f, 626.0f, 880.0f, 32.0f);
     softShadow (g, ft, 3.0f, 3.0f, { 0.0f, 2.0f }, 0.6f);
     g.setGradientFill (juce::ColourGradient (juce::Colour (0xff261d1f), 0.0f, ft.getY(), juce::Colour (0xff140f10), 0.0f, ft.getBottom(), false));
@@ -1287,6 +1412,104 @@ void Window::paint (juce::Graphics& g)
     glass (g, { 980.0f, 631.0f, 180.0f, 22.0f }, 2.5f);
     g.setFont (serif (10.0f));
     inlaid (g, view.peakDb > -70.0f ? juce::String (view.peakDb, 1) + " dBTP" : juce::String ("-inf dBTP"), { 1166.0f, 626.0f, 90.0f, 32.0f }, juce::Justification::centredRight, c::fg, false);
+}
 
-    grimoire::credit (g, juce::Rectangle<float> (16.0f, 666.0f, 1248.0f, 18.0f), c::muted, juce::Justification::centred);
+//==============================================================================
+// The Rite frame around the rack
+void snc::ui::sanctumPalette()
+{
+    auto& P = sk::rite::pal();   // the same ink and ember as Conflagration
+    P.bg = grimoire::col::bg;
+    P.panel = juce::Colour (0xff1c1214);
+    P.line = juce::Colour (0xff3d2a28);
+    P.ink = juce::Colour (0xffeee3d4);
+    P.dim = juce::Colour (0xffa8977c);
+    P.accent = juce::Colour (0xffe0642b);
+    P.accent2 = juce::Colour (0xffffe2b8);
+    P.glow = juce::Colour (0xffff9a55);
+}
+
+static void drawSanctumMark (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour col)
+{
+    // three bays of a rack, a knob in each
+    g.setColour (col);
+    const float w = r.getWidth() / 3.0f;
+    for (int i = 0; i < 3; ++i)
+    {
+        const auto bay = juce::Rectangle<float> (r.getX() + (float) i * w + 0.8f, r.getY(), w - 1.6f, r.getHeight());
+        g.drawRect (bay, 1.0f);
+        g.fillEllipse (bay.getCentreX() - 1.4f, bay.getY() + bay.getHeight() * 0.35f, 2.8f, 2.8f);
+        g.drawLine (bay.getCentreX() - 1.6f, bay.getBottom() - 3.5f, bay.getCentreX() + 1.6f, bay.getBottom() - 3.5f, 1.0f);
+    }
+}
+
+RackEditor::RackEditor (SanctumProcessor& p)
+    : sk::rite::Editor (p, { "Sanctum", "A rack of mixing cards in a lunchbox: any of 22 cards in any of eight bays, left to right, with the Side Chapel running beside the chain.\n\n"
+                              "The preset at the top is a whole chain (the cards, in their bays, set). Each card has its own presets on the bar above it, and you can save your own for both.\n\n"
+                              "VIEW switches between all eight bays and the bigger plates (six bays; BAYS < > or the wheel scroll). Click a card's name on its plate for the cards menu; drag a plate onto another bay to swap.",
+                              drawSanctumMark, kDesignW, kDesignH }),
+      typed (p), win (p)
+{
+    addAndMakeVisible (win);
+    groupPresets();
+
+    viewB = button ("VIEW: BIG", [this] { win.setBig (! win.big()); });
+    viewB->wantW = 120; viewB->setTooltip ("All eight bays, or bigger plates (six bays at a time) with larger controls and writing");
+    auto* l = button ("BAYS <", [this] { win.scrollBays (-1); });
+    l->wantW = 92; l->setTooltip ("Scroll the bigger view one bay to the left (or the wheel)");
+    auto* r = button ("BAYS >", [this] { win.scrollBays (1); });
+    r->wantW = 92; r->setTooltip ("Scroll the bigger view one bay to the right (or the wheel)");
+
+    auto toggle = [this] (int param, const juce::String& text, const juce::String& tip, int w) -> sk::rite::RiteButton*
+    {
+        claimMain (param);
+        auto* b = button (text, [this, param] { typed.setParamFromUi (param, typed.getParam (param) > 0.5f ? 0.0f : 1.0f); });
+        b->wantW = w; b->setTooltip (tip);
+        toggles.push_back ({ b, param });
+        return b;
+    };
+    toggle (pDelta, "DELTA", "Hear only what the chain changes", 96);
+    toggle (pMatch, "MATCH", "Hold the output at the input's loudness", 96);
+    toggle (pLowLat, "LOW LATENCY", "Drop Measure's look-ahead, so the plugin adds no delay", 150);
+    claimMain (pMonitor);
+    monB = button ("MONITOR", [this] { typed.setParamFromUi (pMonitor, (float) ((juce::roundToInt (typed.getParam (pMonitor)) + 1) % 5)); });
+    monB->wantW = 170; monB->setTooltip ("How you listen: stereo, or a surround track folded to headphones (Binaural), to a matrix (Lo/Ro, Lt/Rt) or to one speaker");
+    bypB = button ("BYPASS", [this]
+    {
+        if (auto* b = typed.state->getParameter ("bypass")) { b->beginChangeGesture(); b->setValueNotifyingHost (b->getValue() > 0.5f ? 0.0f : 1.0f); b->endChangeGesture(); }
+    });
+    bypB->wantW = 110; bypB->setTooltip ("Pass the sound through untouched");
+
+    claimMain (pBlend);
+    setting (pInput, "Input");
+    setting (pOutput, "Output");
+    setting (gMoon, "Moon");
+    setting (gAge, "Age");
+    resized();
+    tick();
+}
+
+RackEditor::~RackEditor() = default;
+
+void RackEditor::resized()
+{
+    sk::rite::Editor::resized();
+    win.setBounds (stageR);
+}
+
+void RackEditor::tick()
+{
+    for (auto& t : toggles) t.b->setToggleState (typed.getParam (t.param) > 0.5f, juce::dontSendNotification);
+    viewB->setButtonText (win.big() ? "VIEW: BIG" : "VIEW: ALL");
+    viewB->setToggleState (win.big(), juce::dontSendNotification);
+    monB->setButtonText ("MONITOR: " + juce::String (kMonitor[juce::jlimit (0, 4, juce::roundToInt (typed.getParam (pMonitor)))]).toUpperCase());
+    if (auto* b = typed.state->getParameter ("bypass")) bypB->setToggleState (b->getValue() > 0.5f, juce::dontSendNotification);
+}
+
+void RackEditor::status (juce::String& s) { s = win.chainLine(); }
+
+void RackEditor::footer (juce::String& left, juce::String& right)
+{
+    left = win.big() ? "Bays " + roman (win.firstBay() + 1) + " to " + roman (win.firstBay() + win.visibleBays()) + " of viii" : juce::String ("Eight bays");
+    right = juce::String (win.channels() >= 8 ? "7.1" : (win.channels() >= 6 ? "5.1" : "Stereo")) + "  .  " + juce::String (win.latencyMs(), 1) + " ms";
 }

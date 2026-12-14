@@ -100,7 +100,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.10.0 |
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
-| | | Sanctum | 0.6.0 |
+| | | Sanctum | 0.7.0 |
 | | | Gurdy | 0.5.0 |
 | | | Forged | 0.5.0 |
 | | | Pestilence | 0.4.0 |
@@ -348,6 +348,15 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Removed**: the ritual circle and the overload cracks (the cracks waited for -1 dBFS, which Beastiary's ceiling never passes).
 - **Card finishes at Calm's look in Full too**, and rarer: a card or dial pops at most once every 30 s when you turn it, a preset pops them at most every 10 s, the shine crosses a card every 45 s (was 12; Full only).
 - **Less redrawing**: the card layer runs at 10 frames a second at rest and 30 only while something moves; the rims follow the level 5 times a second (was 10); embers repaint only the spots they move through and nothing between bursts; Aether's window no longer repaints for the obsidian glow. Drawn on Linux (Off unchanged, Full, Calm, bone, obsidian, embers, both settings panels); not built for a DAW, CPU not measured on a real machine.
+
+### Sanctum 0.7.0 (2026-12-14): the Rite frame, bigger plates, 100 chain presets, presets on every card
+- **Window on the Rite frame, as Conflagration's** (`RackEditor`, `sk::rite::Editor`, 1360 x 992): title and mark, the preset chip with arrows (now a real dropdown: it was never wired to a menu), gear, help, the big bottom buttons (VIEW, BAYS < >, DELTA, MATCH, LOW LATENCY, MONITOR, BYPASS), a hint line with the chain, a footer. Input, Output, Moon and Age are in the gear drawer; Chapel Blend sits in the rack's footer. The rack (walnut cheeks, rail, Side Chapel strip, 7.1 meter) is the stage.
+- **Bigger plates:** VIEW: BIG (the default) shows six bays at 1.4 times, so knobs, engraved writing and value plaques are 40 % larger; BAYS < > or the wheel scroll. VIEW: ALL is the old eight-bay view. The plates are 2x images, so the bigger view is not blurred. The window opens shrunk to fit the screen. Larger than this needs plates re-rendered wider in Blender (not available here).
+- **Chain presets: 10 -> about 120**, in the kit's new grouped preset menu (`Editor::groupPresets`, opt-in; submenus by the name before the first ", "): Dialogue, Creature, Foley, Impact, UI, Ambience, Music, Master, Fix, Character, Space. Many bring other cards into the chain (Vigil, Strike, Shear, Wings, Pilgrim, Absolve, Scroll, Covenant, Gilding, Echoes in the Side Chapel...). The first ten keep their numbers, with category names (Creature, Roar; Fix, Too Much Low End ...). User presets: Save as new in the chip menu.
+- **Presets on every card:** a bar above each bay (< name > and a menu): 6 to 10 factory presets per card (22 cards), Default (resets the card), Save this card as a preset (files under the presets folder, `Modules/<Card>/`), delete, show folder. A card preset sets only that card's controls (all put back to default first; the In switch is left alone); the bar shows Default, the preset name, or Custom.
+- A chain preset now leaves Input, Output, Delta, Match, Low Latency and Monitor as they are (`kKeepFirst` / `kKeepLast`).
+- Kit: `sk::rite::Chip::groupByComma`, `Editor::groupPresets()` (off by default: no other plugin changes).
+- Tested offline (`tests/t_sanctum.cpp`, every preset on noise, boomy and hot signals); window drawn on Linux; not built for a DAW, not heard (every preset is a first guess).
 
 ### Sanctum 0.6.0 (2026-12-12): all 21 cards rendered in Blender, each around its own centrepiece
 - **Measure, Vigil, Strike, Choir, Echoes, Gilding, Shackle, Covenant, Shear, Wings, Absolve and Pilgrim** are now real 3D objects rendered in Blender, built the same way as the nine in 0.5.0 (bevelled meshes, displaced engraving, aged iron, bone and brass, top-left key light and a dim HDRI, AgX, denoised). Each has one hero: Measure a brass rider on an ivory loudness rod, Vigil a hanging iron lantern that glows while the gate is open, Strike an anvil with a hammer that swings with the transients, Choir four stained-glass lancets lit per voice, Echoes a nested crypt arch with five receding lamps, Gilding two gilded cartouches holding the frequency steps, Shackle a chained gauge with a strain bar, Covenant a framed parchment GR meter over a wax drop that swells with it, Shear crossed shears pinned by a red jewel that lights when peaks are cut, Wings two fan meters (phase and flap), Absolve a board of 64 band lamps, Pilgrim a road to a star with a small lantern walking away down it as Distance grows. Flagellant keeps its own rendered face.
