@@ -245,3 +245,7 @@ Fixed: the seven items except 5 (left on purpose), plus typed values, grouped sc
 | Hollow | 8 | 8 | 8 | 6.5 |
 
 Still below 8: design-system (32 px controls, 16 px inset, dimming reasons, Atlas's own widgets need a layout rework), Atlas layout, and the physics items left alone (wall/door loss, porous bass, air above 4 kHz, room modes, Plaster/Water).
+
+## Design-system rework (2026-12-14)
+
+Hollow, Masonry and Atlas now follow the tokens: 16 px inset, 32 px controls, 48 px header, 8 px gaps, dimming to 42 % with the reason in the value slot (`SkMetrics.h`, `FabSwitch::setReason`). Windows drawn on Linux, 0 layout notes; engines untouched, tests pass. Not seen in a DAW. Re-score (my judgment): design-system Masonry 8, Hollow 8, Atlas 8; Atlas layout 7.5. Atlas still uses its own At* widgets (same metrics, not the shared class).

@@ -1,21 +1,24 @@
 #include "HollowEditor.h"
 #include "RoomFiles.h"
+#include "SummonerKit/SkMetrics.h"
 
 namespace
 {
     constexpr int kW = HollowAudioProcessorEditor::designW;
     constexpr int kH = HollowAudioProcessorEditor::designH;
 
-    const juce::Rectangle<int> edcRect    (14, 50, 544, 250);
-    const juce::Rectangle<int> sketchRect (566, 50, 176, 164);
-    const juce::Rectangle<int> rtRect     (750, 50, 176, 164);
-    const juce::Rectangle<int> spkRect    (566, 222, 360, 78);
-    const juce::Rectangle<float> roomPanel   (14.0f, 308.0f, 292.0f, 252.0f);
-    const juce::Rectangle<float> couplePanel (314.0f, 308.0f, 612.0f, 100.0f);
-    const juce::Rectangle<float> openPanel   (314.0f, 416.0f, 276.0f, 144.0f);
-    const juce::Rectangle<float> anisoPanel  (598.0f, 416.0f, 196.0f, 144.0f);
-    const juce::Rectangle<float> occPanel    (802.0f, 416.0f, 124.0f, 144.0f);
-    const juce::Rectangle<float> stripRect   (14.0f, 568.0f, 912.0f, 132.0f);
+    // design system: 16 px inset, 32 px controls, a 48 px bar, 8 px between panels (SkMetrics.h)
+    constexpr int kIn = sk::metrics::kInset, kCtl = sk::metrics::kControlH, kBar = sk::metrics::kHeaderH;
+    const juce::Rectangle<int> edcRect    (16, 58, 540, 250);
+    const juce::Rectangle<int> sketchRect (564, 58, 176, 164);
+    const juce::Rectangle<int> rtRect     (748, 58, 176, 164);
+    const juce::Rectangle<int> spkRect    (564, 230, 360, 78);
+    const juce::Rectangle<float> roomPanel   (16.0f, 316.0f, 292.0f, 330.0f);
+    const juce::Rectangle<float> couplePanel (316.0f, 316.0f, 608.0f, 140.0f);
+    const juce::Rectangle<float> openPanel   (316.0f, 464.0f, 276.0f, 182.0f);
+    const juce::Rectangle<float> anisoPanel  (600.0f, 464.0f, 196.0f, 182.0f);
+    const juce::Rectangle<float> occPanel    (804.0f, 464.0f, 120.0f, 182.0f);
+    const juce::Rectangle<float> stripRect   (16.0f, 654.0f, 908.0f, 140.0f);
 
     constexpr int kStripKnobs = 10;   // (Axis, Occupancy and Openness live in their panels only; Size is in the ROOM panel)
     constexpr float kKnobScale = 0.8f;
@@ -544,6 +547,8 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     presetBar.overrideName = proc.editorState.userPreset;
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     presetBar.setTooltip ("Click for the list (and your own presets); the arrows step through.");
+    for (auto* s : { &sChamber, &sSource, &sNatural, &sAuto, &sPreview })
+        s->setPill (72.0f, 26.0f, 10.5f);   // 32 px high controls (docs/design-system)
     setSize (kW, kH);
 
     for (auto* c : std::initializer_list<juce::Component*> { &edc, &sketch, &rt, &spk })
@@ -569,7 +574,7 @@ HollowAudioProcessorEditor::HollowAudioProcessorEditor (HollowAudioProcessor& p)
     allWallsButton.setTooltip ("Sets all six surfaces (four walls, floor and ceiling) to one material in one go. You can still change any of them after.");
     linkButton.onClick = [this]
     {
-        if (auto* l = proc.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "LINKED" : "UNLINKED"); }
+        if (auto* l = proc.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "ROOM LINK: LINKED" : "ROOM LINK: UNLINKED"); }
     };
     linkButton.setTooltip ("Linked: the room (size, walls, positions, seed, occupancy, openings) is shared live with every other linked Masonry, Hollow and Atlas on this computer: change it in one and the others follow. Click to unlink this one.");
     optionsButton.onClick = [this] { showOptions(); };
@@ -677,19 +682,23 @@ void HollowAudioProcessorEditor::timerCallback()
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     if (presetBar.overrideName != proc.editorState.userPreset) { presetBar.overrideName = proc.editorState.userPreset; presetBar.repaint(); }
     undo.tick();
-    if (auto* l = proc.roomLink()) { const juce::String t = l->linked() ? "LINKED" : "UNLINKED"; if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
+    if (auto* l = proc.roomLink()) { const juce::String t = l->linked() ? "ROOM LINK: LINKED" : "ROOM LINK: UNLINKED"; if (linkButton.getButtonText() != t) linkButton.setButtonText (t); }
     undoButton.setEnabled (undo.canUndo());
     redoButton.setEnabled (undo.canRedo());
     const bool stereoOut = proc.outputChannels() == 2;
     sPreview.setEnabled (! stereoOut);
     sPreview.setAlpha (stereoOut ? 0.5f : 1.0f);
 
-    // the chamber controls are inactive while the chamber is off
+    // the chamber controls are inactive while the chamber is off: dimmed to 42 % with the reason in the value slot
     const bool ch = proc.raw (hp::ChamberOn) > 0.5f;
-    for (auto* c : std::initializer_list<juce::Component*> { &mCSize, &mCDecay, &mDoorway, &mCLevel, &chamberMat })
-        c->setAlpha (ch ? 1.0f : 0.4f);
+    const juce::String why = ch ? juce::String() : "CHAMBER ON is Off";
+    for (auto* s : { &mCSize, &mCDecay, &mDoorway, &mCLevel })
+        s->setReason (why, ! ch);
+    chamberMat.setReason (why, ! ch);
+    sSource.setReason (why, ! ch);
     chamberMat.setEnabled (ch);
-    mOutLevel.setAlpha (proc.raw (hp::Openness) > 0.0f ? 1.0f : 0.5f);
+    const bool open = proc.raw (hp::Openness) > 0.0f;
+    mOutLevel.setReason (open ? juce::String() : "OPENNESS is 0", ! open);
 
     if (statusText.isNotEmpty() && juce::Time::getMillisecondCounter() > statusUntil)
     {
@@ -752,8 +761,8 @@ void HollowAudioProcessorEditor::resized()
         const float cell = stripRect.getWidth() / (float) kStripKnobs;
         FabKnob* knobs[kStripKnobs] = { &kPre, &kOnset, &kTail, &kDecay, &kBright, &kEndless, &kLow, &kHigh, &kMix, &kOut };
         for (int i = 0; i < kStripKnobs; ++i)
-            knobs[i]->setBounds ((int) std::round (stripRect.getX() + cell * (float) i), (int) stripRect.getY() + 30,
-                                 (int) std::round (cell), (int) std::round (120.0f * kKnobScale));
+            knobs[i]->setBounds ((int) std::round (stripRect.getX() + cell * (float) i), (int) stripRect.getY() + 34,
+                                 (int) std::round (cell) - 1, (int) std::round (120.0f * kKnobScale));
     }
 
     edc.setBounds (edcRect);
@@ -761,52 +770,52 @@ void HollowAudioProcessorEditor::resized()
     rt.setBounds (rtRect);
     spk.setBounds (spkRect);
 
-    // header
-    presetBar.setBounds (160, 7, 244, 26);
-    helpButton.setBounds (408, 8, 24, 24);
-    undoButton.setBounds (438, 7, 28, 26);
-    redoButton.setBounds (470, 7, 28, 26);
-    licenseButton.setBounds (606, 8, 84, 24);   // (was on top of OPTIONS)
-    optionsButton.setBounds (514, 8, 84, 24);
-    styleSwitch.setBounds (kW - 14 - 140, 8, 140, 24);
+    // header (a 48 px bar of 32 px controls)
+    presetBar.setBounds (160, 8, 250, kCtl);
+    helpButton.setBounds (418, 8, kCtl, kCtl);
+    undoButton.setBounds (458, 8, 38, kCtl);
+    redoButton.setBounds (500, 8, 38, kCtl);
+    optionsButton.setBounds (550, 8, 90, kCtl);
+    licenseButton.setBounds (648, 8, 100, kCtl);   // (was on top of OPTIONS)
+    styleSwitch.setBounds (kW - kIn - 150, 8, 150, kCtl);
 
     // room panel
     {
         const int x = (int) roomPanel.getX() + 12, y = (int) roomPanel.getY();
-        mW.setBounds (x, y + 26, 128, 28);       mD.setBounds (x + 140, y + 26, 128, 28);
-        mH.setBounds (x, y + 58, 128, 28);       mSize.setBounds (x + 140, y + 58, 128, 28);
+        mW.setBounds (x, y + 26, 128, kCtl);       mD.setBounds (x + 140, y + 26, 128, kCtl);
+        mH.setBounds (x, y + 62, 128, kCtl);       mSize.setBounds (x + 140, y + 62, 128, kCtl);
+        allWallsButton.setBounds (x + 92, y + 98, 176, kCtl);
         for (int i = 0; i < 6; ++i)
-            mats[i]->setBounds (x + (i % 3) * 92, y + 108 + (i / 3) * 38, 88, 34);
-        allWallsButton.setBounds (x + 92, y + 88, 176, 18);
-        linkButton.setBounds (x, y + 192, 268, 17);
-        sNatural.setBounds (x, y + 212, 268, 17);
-        sAuto.setBounds (x, y + 231, 268, 17);
+            mats[i]->setBounds (x + (i % 3) * 92, y + 134 + (i / 3) * 40, 88, 36);
+        linkButton.setBounds (x, y + 214, 268, kCtl);
+        sNatural.setBounds (x, y + 250, 268, kCtl);
+        sAuto.setBounds (x, y + 286, 268, kCtl);
     }
 
     // coupled room
     {
         const int x = (int) couplePanel.getX(), y = (int) couplePanel.getY();
-        sChamber.setBounds (x + 12, y + 24, 186, 18);
-        sSource.setBounds (x + 12, y + 44, 186, 18);
-        chamberMat.setBounds (x + 12, y + 64, 172, 30);
-        mCSize.setBounds (x + 212, y + 28, 188, 28);   mCDecay.setBounds (x + 416, y + 28, 188, 28);
-        mDoorway.setBounds (x + 212, y + 62, 188, 28); mCLevel.setBounds (x + 416, y + 62, 188, 28);
+        sChamber.setBounds (x + 12, y + 26, 186, kCtl);
+        sSource.setBounds (x + 12, y + 62, 186, kCtl);
+        chamberMat.setBounds (x + 12, y + 98, 186, kCtl);
+        mCSize.setBounds (x + 214, y + 26, 184, kCtl);   mCDecay.setBounds (x + 410, y + 26, 184, kCtl);
+        mDoorway.setBounds (x + 214, y + 66, 184, kCtl); mCLevel.setBounds (x + 410, y + 66, 184, kCtl);
     }
 
     // openings
     {
         const int x = (int) openPanel.getX(), y = (int) openPanel.getY();
-        kOpen.setBounds (x + 6, y + 22, 104, 120);
-        outsideType.setBounds (x + 118, y + 24, 150, 32);
-        mOpenSpeed.setBounds (x + 118, y + 60, 150, 28);
-        mOutLevel.setBounds (x + 118, y + 90, 150, 28);
+        kOpen.setBounds (x + 6, y + 30, 104, 120);
+        outsideType.setBounds (x + 118, y + 30, 150, kCtl);
+        mOpenSpeed.setBounds (x + 118, y + 72, 150, kCtl);
+        mOutLevel.setBounds (x + 118, y + 108, 150, kCtl);
     }
 
-    kAxis.setBounds ((int) anisoPanel.getX() + 6, (int) anisoPanel.getY() + 22, 104, 120);
-    kOcc.setBounds ((int) occPanel.getX() + 10, (int) occPanel.getY() + 22, 104, 120);
+    kAxis.setBounds ((int) anisoPanel.getX() + 6, (int) anisoPanel.getY() + 30, 104, 120);
+    kOcc.setBounds ((int) occPanel.getX() + 8, (int) occPanel.getY() + 30, 104, 120);
 
-    storeLink.setBounds (14, kH - 28, 240, 22);
-    sPreview.setBounds (kW - 14 - 220, kH - 28, 220, 24);
+    storeLink.setBounds (kIn, kH - kIn - kCtl, 240, kCtl);
+    sPreview.setBounds (kW - kIn - 260, kH - kIn - kCtl, 260, kCtl);
 }
 
 void HollowAudioProcessorEditor::paint (juce::Graphics& g)
@@ -816,18 +825,18 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
 
     // ---------- Top bar ----------
     g.setColour (fab::bar);
-    g.fillRect (0, 0, kW, 40);
+    g.fillRect (0, 0, kW, kBar);
     g.setColour (fab::border);
-    g.fillRect (0, 40, kW, 1);
+    g.fillRect (0, kBar, kW, 1);
 
     if (grimoire::on())
     {
         grimoire::background (g, getLocalBounds().toFloat());
         g.setColour (fab::bar.withAlpha (0.6f));
-        g.fillRect (0, 0, kW, 40);
+        g.fillRect (0, 0, kW, kBar);
         g.setColour (fab::border);
-        g.fillRect (0, 40, kW, 1);
-        grimoire::title (g, "Hol", "low", juce::Rectangle<float> (20.0f, 2.0f, 160.0f, 38.0f), 22.0f);
+        g.fillRect (0, kBar, kW, 1);
+        grimoire::title (g, "Hol", "low", juce::Rectangle<float> (20.0f, 4.0f, 160.0f, 40.0f), 22.0f);
     }
     else
     {
@@ -835,7 +844,7 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
         title.setJustification (juce::Justification::centredLeft);
         title.append ("HOL", fab::sans (15.0f, true), fab::text);
         title.append ("LOW", fab::sans (15.0f, true), fab::blue);
-        title.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 120.0f, 40.0f));
+        title.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 120.0f, 48.0f));
     }
 
     // ---------- Panels ----------
@@ -846,7 +855,7 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (fab::border);
         g.drawRoundedRectangle (r.reduced (0.5f), 10.0f, 1.0f);
         g.setColour (col.interpolatedWith (fab::dim, 0.35f));
-        g.setFont (fab::caps (9.0f));
+        g.setFont (fab::caps (10.0f));
         g.drawText (name, juce::Rectangle<float> (r.getX() + 12.0f, r.getY() + 6.0f, r.getWidth() - 24.0f, 16.0f),
                     juce::Justification::centredLeft, false);
     };
@@ -856,27 +865,26 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
     panel (anisoPanel, "ANISOTROPY", fab::violet);
     panel (occPanel, "OCCUPANCY", fab::violet);
 
-    g.setFont (fab::sans (9.0f));
+    g.setFont (fab::sans (10.0f));
     g.setColour (fab::dim);
-    g.drawText ("WALL MATERIALS", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 91.0f, 84.0f, 14.0f),
+    g.drawText ("WALL MATERIALS", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 104.0f, 84.0f, 14.0f),
                 juce::Justification::centredLeft, false);
-    g.drawText ("ROOM LINK  (Masonry, Atlas)", juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 180.0f, 200.0f, 12.0f),
-                juce::Justification::centredLeft, false);
+
     if (statusText.isNotEmpty())
     {
         g.setColour (statusOk ? fab::teal : fab::amber);
         g.setFont (fab::sans (10.5f, true));
-        g.drawText (statusText, juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 220.0f, roomPanel.getWidth() - 24.0f, 16.0f),
-                    juce::Justification::centredLeft, false);
+        g.drawText (statusText, juce::Rectangle<float> (roomPanel.getX() + 12.0f, roomPanel.getY() + 6.0f, roomPanel.getWidth() - 24.0f, 16.0f),
+                    juce::Justification::centredRight, false);
     }
     g.setColour (fab::dim);
-    g.setFont (fab::sans (9.0f));
+    g.setFont (fab::sans (10.0f));
     g.drawText ("a second room joined through a doorway: two decay slopes",
                 juce::Rectangle<float> (couplePanel.getX() + 200.0f, couplePanel.getY() + 6.0f, 404.0f, 16.0f), juce::Justification::centredRight, false);
 
     // openings readout
     {
-        const float x = openPanel.getX() + 118.0f, y = openPanel.getY() + 122.0f;
+        const float x = openPanel.getX() + 118.0f, y = openPanel.getY() + 150.0f;
         g.setColour (fab::text);
         g.setFont (fab::sans (10.0f, true));
         fab::fitText (g, "open " + juce::String (view.openArea, 1) + " m2  (" + juce::String ((int) std::lround (view.eff_open * 100.0f)) + "% now)",
@@ -885,7 +893,7 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
 
     // anisotropy readout
     {
-        const float x = anisoPanel.getX() + 114.0f, y = anisoPanel.getY() + 30.0f;
+        const float x = anisoPanel.getX() + 114.0f, y = anisoPanel.getY() + 38.0f;
         g.setColour (fab::dim);
         g.setFont (fab::sans (9.0f));
         fab::fitText (g, "share of the tail", juce::Rectangle<float> (x, y, 78.0f, 12.0f), juce::Justification::centredLeft);
@@ -926,6 +934,6 @@ void HollowAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillRect (x0, stripRect.getY() + 26.0f, x1 - x0, 1.0f);
     }
 
-    grimoire::credit (g, juce::Rectangle<float> (260.0f, stripRect.getBottom() + 6.0f, (float) kW - 520.0f, 16.0f),
+    grimoire::credit (g, juce::Rectangle<float> (280.0f, stripRect.getBottom() + 18.0f, (float) kW - 560.0f, 16.0f),
                       fab::dim.withAlpha (0.8f), juce::Justification::centred);
 }

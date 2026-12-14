@@ -1,4 +1,5 @@
 #pragma once
+#include "SummonerKit/SkMetrics.h"
 
 // Atlas's window, in the look of Masonry and Hollow: the Grimoire style (soot, bone, engraved caps) with a golden main colour, a title bar with the
 // preset bar, the scene as a big plan on top and labelled panels under it. Built from FabUI.h (the look shared with the standalones) and a few
@@ -51,7 +52,7 @@ public:
         g.setColour (acc);
         g.drawRoundedRectangle (b, 4.0f, 1.0f);
         g.setColour (over ? fab::text : acc.interpolatedWith (fab::text, 0.3f));
-        g.setFont (fab::sans (10.0f, true));
+        g.setFont (fab::sans (11.0f, true));
         g.drawFittedText (getButtonText(), b.reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
     }
 };
@@ -64,10 +65,11 @@ public:
     void paint (juce::Graphics& g) override;
     void mouseDown (const juce::MouseEvent&) override;   // right-click: type a value (2026-12-14 audit: every slider was NoTextBox)
     void sync();      // follow the parameter (host automation, presets) unless it is being dragged
+    void setReason (const juce::String& r, bool dimmed) { if (reason != r) { reason = r; repaint(); } setAlpha (dimmed ? sk::metrics::kDimAlpha : 1.0f); }   // docs/design-system: dim, and say why in the value slot
     int param;
 private:
     sk::SkProcessorBase& proc;
-    juce::String label;
+    juce::String label, reason;
 };
 
 // An on/off switch bound to a parameter (a golden pill).
@@ -77,9 +79,11 @@ public:
     AtToggle (sk::SkProcessorBase& p, int paramIndex, const juce::String& labelText);
     void paintButton (juce::Graphics& g, bool over, bool down) override;
     void sync();
+    void setReason (const juce::String& r, bool dimmed) { if (reason != r) { reason = r; repaint(); } setAlpha (dimmed ? sk::metrics::kDimAlpha : 1.0f); }
     int param;
 private:
     sk::SkProcessorBase& proc;
+    juce::String reason;
 };
 
 // The current choice of a choice parameter; a click opens the list.
@@ -92,10 +96,11 @@ public:
     void mouseEnter (const juce::MouseEvent&) override { repaint(); }
     void mouseExit (const juce::MouseEvent&) override { repaint(); }
     void sync() { const int v = juce::roundToInt (proc.getParam (param)); if (v != index) { index = v; repaint(); } }
+    void setReason (const juce::String& r, bool dimmed) { if (reason != r) { reason = r; repaint(); } setAlpha (dimmed ? sk::metrics::kDimAlpha : 1.0f); }
     int param;
 private:
     sk::SkProcessorBase& proc;
-    juce::String caption;
+    juce::String caption, reason;
     int index = 0;
 };
 
@@ -193,7 +198,7 @@ private:
 class AtlasEditor : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int designW = 900, designH = 712;
+    static constexpr int designW = 900, designH = 782;
     explicit AtlasEditor (AtlasProcessor& p);
     ~AtlasEditor() override { stopTimer(); }
     void paint (juce::Graphics& g) override;

@@ -73,10 +73,10 @@ public:
         g.setColour (fab::dim);
         g.setFont (fab::caps (9.0f));
         g.drawText (label, b.withHeight (14.0f), juce::Justification::centredLeft, false);
-        const auto vtxt = juce::String (getValue(), decimals) + suffix;
+        const auto vtxt = reason.isNotEmpty() ? reason : juce::String (getValue(), decimals) + suffix;   // a control that does not apply says why in the value slot
         vtick.changed (vtxt);   // value tick (SkAnim.h)
-        g.setColour (vtick.colour (fab::text, *accentRef));
-        g.setFont (fab::sans (10.0f, true));
+        g.setColour (reason.isNotEmpty() ? fab::dim : vtick.colour (fab::text, *accentRef));
+        g.setFont (fab::sans (reason.isNotEmpty() ? 9.5f : 10.0f, reason.isEmpty()));
         g.drawText (vtxt, b.withHeight (14.0f).translated (0.0f, vtick.offset()), juce::Justification::centredRight, false);
         const float y = b.getBottom() - 7.0f, x0 = b.getX() + 4.0f, x1 = b.getRight() - 4.0f;
         // ten detents: the one the thumb crosses flashes and the thumb gives a small bump (SkTactile.h)
@@ -93,7 +93,13 @@ public:
         g.fillRoundedRectangle (x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
         g.fillEllipse (xv - 5.0f, y - 5.0f - lift, 10.0f, 10.0f);
     }
+    void setReason (const juce::String& r, bool dimmed)   // docs/design-system: dim to 42 %, the reason in the value slot
+    {
+        if (reason != r) { reason = r; repaint(); }
+        setAlpha (dimmed ? 0.42f : 1.0f);
+    }
 private:
+    juce::String reason;
     sk::anim::ValueTick vtick { *this };
     juce::String label, suffix;
     int decimals;
@@ -317,7 +323,7 @@ class MasonryAudioProcessorEditor : public juce::Component,
                                     private grimoire::Listener
 {
 public:
-    static constexpr int designW = 860, designH = 632;
+    static constexpr int designW = 860, designH = 744;
 
     explicit MasonryAudioProcessorEditor (MasonryAudioProcessor&);
     ~MasonryAudioProcessorEditor() override;

@@ -1,16 +1,19 @@
 #include "MasonryEditor.h"
+#include "SummonerKit/SkMetrics.h"
 
 namespace
 {
     constexpr int kW = 860;
     constexpr int kH = MasonryAudioProcessorEditor::designH;
 
-    const juce::Rectangle<int> echoRect  (14, 50, 560, 268);
-    const juce::Rectangle<int> planRect  (582, 50, 264, 268);
-    const juce::Rectangle<float> panelA  (14.0f, 326.0f, 270.0f, 104.0f);
-    const juce::Rectangle<float> panelB  (292.0f, 326.0f, 332.0f, 104.0f);
-    const juce::Rectangle<float> panelC  (632.0f, 326.0f, 214.0f, 104.0f);
-    const juce::Rectangle<float> stripRect (14.0f, 436.0f, 832.0f, 160.0f);
+    // design system: 16 px inset, 32 px controls, a 48 px bar, 8 px between panels (SkMetrics.h)
+    constexpr int kIn = sk::metrics::kInset, kCtl = sk::metrics::kControlH, kBar = sk::metrics::kHeaderH;
+    const juce::Rectangle<int> echoRect  (16, 58, 556, 268);
+    const juce::Rectangle<int> planRect  (580, 58, 264, 268);
+    const juce::Rectangle<float> panelA  (16.0f, 334.0f, 270.0f, 182.0f);
+    const juce::Rectangle<float> panelB  (294.0f, 334.0f, 332.0f, 182.0f);
+    const juce::Rectangle<float> panelC  (634.0f, 334.0f, 210.0f, 182.0f);
+    const juce::Rectangle<float> stripRect (16.0f, 524.0f, 828.0f, 168.0f);
 
     const char* const surfaceNames[7] = { "West wall", "East wall", "North wall", "South wall", "Floor", "Ceiling", "2nd / 3rd order" };
     const int meterEngineIdx[8] = { 0, 1, 2, 3, 6, 7, 4, 5 };   // processor order L R C LFE Lb Rb Ls Rs -> engine index
@@ -926,6 +929,8 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     presetBar.overrideName = proc.editorState.userPreset;
     presetBar.setState (proc.getPresetIndex(), proc.presetIsEdited());
     presetBar.setTooltip ("Click for the list (and your own presets); the arrows step through.");
+    for (auto* s : { &sLoop, &sDoppler, &sSync, &sSlap2, &sPreview })
+        s->setPill (72.0f, 26.0f, 10.5f);   // 32 px high controls (docs/design-system)
     setSize (kW, kH);
 
     addAndMakeVisible (echo);
@@ -949,7 +954,7 @@ MasonryAudioProcessorEditor::MasonryAudioProcessorEditor (MasonryAudioProcessor&
     allWallsButton.setTooltip ("Sets all six surfaces (four walls, floor and ceiling) to one material in one go. You can still change any of them after.");
     linkButton.onClick = [this]
     {
-        if (auto* l = proc.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "LINKED" : "UNLINKED"); }
+        if (auto* l = proc.roomLink()) { l->setLinked (! l->linked()); linkButton.setButtonText (l->linked() ? "ROOM LINK: LINKED" : "ROOM LINK: UNLINKED"); }
     };
     linkButton.setTooltip ("Linked: the room (size, walls, positions, seed) is shared live with every other linked Masonry, Hollow and Atlas on this computer: change it in one and the others follow. Click to unlink this one.");
 
@@ -1057,18 +1062,22 @@ void MasonryAudioProcessorEditor::timerCallback()
     sPreview.setEnabled (! stereoOut);
     sPreview.setAlpha (stereoOut ? 0.5f : 1.0f);
 
+    // controls that do not apply are dimmed to 42 % and say why in the value slot (docs/design-system)
     const int mm = (int) std::lround (proc.raw (mp::Move));
-    mSpeed.setAlpha (mm == 0 ? 0.4f : 1.0f);
-    sLoop.setAlpha (mm == 0 ? 0.4f : 1.0f);
-    sDoppler.setAlpha (mm == 0 ? 0.4f : 1.0f);
-    mRadius.setAlpha (mm == masonry::MoveOrbit || mm == masonry::MoveFigure8 ? 1.0f : 0.4f);
+    const juce::String still = mm == 0 ? "SOURCE is Still" : juce::String();
+    mSpeed.setReason (still, mm == 0);
+    sLoop.setReason (still, mm == 0);
+    sDoppler.setReason (still, mm == 0);
+    const bool turns = mm == masonry::MoveOrbit || mm == masonry::MoveFigure8;
+    mRadius.setReason (turns ? juce::String() : "Orbit or Fig-8 only", ! turns);
     const bool sync = proc.raw (mp::SlapSync) > 0.5f;
-    kSDist.setAlpha (sync ? 0.4f : 1.0f);
+    kSDist.setAlpha (sync ? 0.42f : 1.0f);
     noteButton.setEnabled (sync);
-    noteButton.setAlpha (sync ? 1.0f : 0.5f);
+    noteButton.setAlpha (sync ? 1.0f : 0.42f);
     const bool two = proc.raw (mp::Slap2On) > 0.5f;
-    mS2Dist.setAlpha (two ? 1.0f : 0.4f);
-    mS2Level.setAlpha (two ? 1.0f : 0.4f);
+    const juce::String noTwo = two ? juce::String() : "SECOND WALL is Off";
+    mS2Dist.setReason (noTwo, ! two);
+    mS2Level.setReason (noTwo, ! two);
 
     if (statusText.isNotEmpty() && juce::Time::getMillisecondCounter() > statusUntil)
     {
@@ -1148,11 +1157,11 @@ void MasonryAudioProcessorEditor::pickAllWalls()
 void MasonryAudioProcessorEditor::resized()
 {
     ambient.setBounds (getLocalBounds());
-    const int y = 472, h = 120;
+    const int y = (int) stripRect.getY() + 40, h = 120;
     if (shownSlap)
     {
         FabKnob* knobs[8] = { &kSDist, &kSLevel, &kSRep, &kSTone, &kSWidth, &kPre, &kMix, &kOut };
-        for (int i = 0; i < 8; ++i) { knobs[i]->setScale (1.0f); knobs[i]->setBounds (14 + 104 * i, y, 104, h); }
+        for (int i = 0; i < 8; ++i) { knobs[i]->setScale (1.0f); knobs[i]->setBounds (kIn + (int) std::round (103.5 * i), y, 103, h); }
     }
     else
     {
@@ -1166,36 +1175,36 @@ void MasonryAudioProcessorEditor::resized()
 
     // header
     // (the preset bar is 54 px narrower so the licence button has a place of its own; it used to stand under the mode switch)
-    presetBar.setBounds (160, 7, 190, 26);
-    helpButton.setBounds (354, 8, 24, 24);
-    undoButton.setBounds (384, 7, 28, 26);
-    redoButton.setBounds (416, 7, 28, 26);
-    licenseButton.setBounds (452, 8, 84, 24);
-    modeSwitch.setBounds (544, 8, 160, 24);
-    styleSwitch.setBounds (kW - 14 - 140, 8, 140, 24);
+    presetBar.setBounds (160, 8, 190, kCtl);
+    helpButton.setBounds (356, 8, kCtl, kCtl);
+    undoButton.setBounds (394, 8, 36, kCtl);
+    redoButton.setBounds (434, 8, 36, kCtl);
+    licenseButton.setBounds (478, 8, 96, kCtl);
+    modeSwitch.setBounds (582, 8, 150, kCtl);
+    styleSwitch.setBounds (kW - kIn - 110, 8, 110, kCtl);
 
     // panel A / B (Room: surfaces + moving source; Slapback: echo timing + second wall)
+    allWallsButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 24, 246, kCtl);
     for (int i = 0; i < 6; ++i)
-        mats[i]->setBounds ((int) panelA.getX() + 12 + (i % 3) * 82, (int) panelA.getY() + 23 + (i / 3) * 29, 78, 27);
-    allWallsButton.setBounds ((int) panelA.getX() + 170, (int) panelA.getY() + 3, 88, 16);
-    linkButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 83, 246, 17);
-    sSync.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 26, 246, 20);
-    noteButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 54, 120, 34);
+        mats[i]->setBounds ((int) panelA.getX() + 12 + (i % 3) * 83, (int) panelA.getY() + 60 + (i / 3) * 40, 80, 36);
+    linkButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 142, 246, kCtl);
+    sSync.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 26, 246, kCtl);
+    noteButton.setBounds ((int) panelA.getX() + 12, (int) panelA.getY() + 64, 120, kCtl);
 
     const int bx = (int) panelB.getX() + 12, by = (int) panelB.getY();
-    moveSwitch.setBounds (bx, by + 26, 308, 22);
-    mSpeed.setBounds (bx, by + 54, 148, 28);
-    mRadius.setBounds (bx + 160, by + 54, 148, 28);
-    sLoop.setBounds (bx, by + 84, 148, 18);
-    sDoppler.setBounds (bx + 160, by + 84, 148, 18);
-    sSlap2.setBounds (bx, by + 26, 150, 20);
-    mS2Dist.setBounds (bx, by + 54, 148, 28);
-    mS2Level.setBounds (bx + 160, by + 54, 148, 28);
+    moveSwitch.setBounds (bx, by + 26, 308, kCtl);
+    mSpeed.setBounds (bx, by + 66, 148, kCtl);
+    mRadius.setBounds (bx + 160, by + 66, 148, kCtl);
+    sLoop.setBounds (bx, by + 106, 148, kCtl);
+    sDoppler.setBounds (bx + 160, by + 106, 148, kCtl);
+    sSlap2.setBounds (bx, by + 26, 150, kCtl);
+    mS2Dist.setBounds (bx, by + 66, 148, kCtl);
+    mS2Level.setBounds (bx + 160, by + 66, 148, kCtl);
 
-    optionsButton.setBounds ((int) panelC.getX() + 12, (int) panelC.getY() + 80, 80, 18);
+    optionsButton.setBounds ((int) panelC.getX() + 12, (int) panelC.getY() + 142, 100, kCtl);
 
-    storeLink.setBounds (14, kH - 30, 240, 22);
-    sPreview.setBounds (kW - 14 - 220, kH - 30, 220, 24);
+    storeLink.setBounds (kIn, kH - kIn - kCtl, 240, kCtl);
+    sPreview.setBounds (kW - kIn - 260, kH - kIn - kCtl, 260, kCtl);
 }
 
 void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
@@ -1205,18 +1214,18 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
 
     // ---------- Top bar ----------
     g.setColour (fab::bar);
-    g.fillRect (0, 0, kW, 40);
+    g.fillRect (0, 0, kW, kBar);
     g.setColour (fab::border);
-    g.fillRect (0, 40, kW, 1);
+    g.fillRect (0, kBar, kW, 1);
 
     if (grimoire::on())
     {
         grimoire::background (g, getLocalBounds().toFloat());
         g.setColour (fab::bar.withAlpha (0.6f));
-        g.fillRect (0, 0, kW, 40);
+        g.fillRect (0, 0, kW, kBar);
         g.setColour (fab::border);
-        g.fillRect (0, 40, kW, 1);
-        grimoire::title (g, "Mason", "ry", juce::Rectangle<float> (20.0f, 2.0f, 160.0f, 38.0f), 22.0f);
+        g.fillRect (0, kBar, kW, 1);
+        grimoire::title (g, "Mason", "ry", juce::Rectangle<float> (20.0f, 4.0f, 160.0f, 40.0f), 22.0f);
     }
     else
     {
@@ -1224,7 +1233,7 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
         title.setJustification (juce::Justification::centredLeft);
         title.append ("MASON", fab::sans (15.0f, true), fab::text);
         title.append ("RY",    fab::sans (15.0f, true), fab::blue);
-        title.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 120.0f, 40.0f));
+        title.draw (g, juce::Rectangle<float> (20.0f, 0.0f, 120.0f, 48.0f));
     }
 
     // ---------- Panels ----------
@@ -1249,20 +1258,20 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
     }
 
     g.setColour (fab::dim);
-    g.setFont (fab::sans (9.0f));
+    g.setFont (fab::sans (10.0f));
     if (shownSlap)
     {
         g.drawFittedText (proc.raw (mp::SlapSync) > 0.5f ? "tempo " + juce::String (proc.hostBpm(), 1) + " bpm" : "set by the wall distance",
-                    juce::Rectangle<float> (panelA.getX() + 144.0f, panelA.getY() + 60.0f, 116.0f, 24.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+                    juce::Rectangle<float> (panelA.getX() + 144.0f, panelA.getY() + 64.0f, 116.0f, 32.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
         g.drawText ("the second wall adds its own echoes, drawn teal",
-                    juce::Rectangle<float> (panelB.getX() + 12.0f, panelB.getY() + 86.0f, 300.0f, 14.0f), juce::Justification::centredLeft, false);
+                    juce::Rectangle<float> (panelB.getX() + 12.0f, panelB.getY() + 110.0f, 308.0f, 16.0f), juce::Justification::centredLeft, false);
     }
 
     // readouts
     {
         g.setColour (fab::text);
         g.setFont (fab::sans (10.0f));
-        const float x = panelC.getX() + 12.0f, y = panelC.getY() + 24.0f;
+        const float x = panelC.getX() + 12.0f, y = panelC.getY() + 28.0f;
         juce::StringArray lines;
         if (shownSlap)
         {
@@ -1280,7 +1289,7 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
             lines.add ("taps " + juce::String (view.numTaps) + ", order " + juce::String ((int) std::lround (proc.raw (mp::MaxOrder))) + (proc.raw (mp::Physical) > 0.5f ? ", physical" : ", classic"));
         }
         for (int i = 0; i < lines.size(); ++i)
-            g.drawFittedText (lines[i], juce::Rectangle<float> (x, y + 13.0f * (float) i, 120.0f, 13.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+            g.drawFittedText (lines[i], juce::Rectangle<float> (x, y + 19.0f * (float) i, 112.0f, 18.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
 
         // output meters (the 8 speakers, wet only)
         const int nOut = proc.outputChannels();   // 1.13.0: only the speakers the track has show a level
@@ -1289,7 +1298,7 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
         {
             const float db = exists (i) ? view.outPeakDb[meterEngineIdx[i]] : -120.0f;
             const float f = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
-            const juce::Rectangle<float> r (panelC.getRight() - 12.0f - 8.0f * 9.0f + 9.0f * (float) i, panelC.getY() + 26.0f, 7.0f, 64.0f);
+            const juce::Rectangle<float> r (panelC.getRight() - 12.0f - 8.0f * 10.0f + 10.0f * (float) i, panelC.getY() + 28.0f, 8.0f, 90.0f);
             g.setColour (fab::barBg);
             g.fillRoundedRectangle (r, 2.0f);
             const juce::Colour c = i <= 2 ? fab::blue : (i == 3 ? fab::violet : fab::teal);
@@ -1297,8 +1306,8 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
             if (exists (i)) g.fillRoundedRectangle (r.withTop (r.getBottom() - std::max (2.0f, r.getHeight() * f)), 2.0f);
             static const char* names[8] = { "L", "R", "C", "LF", "Lb", "Rb", "Ls", "Rs" };   // 2026-12-14: the meters were unlabeled
             g.setColour (fab::dim.withAlpha (exists (i) ? 1.0f : 0.5f));
-            g.setFont (fab::sans (6.5f));
-            g.drawText (names[i], juce::Rectangle<float> (r.getX() - 1.0f, r.getBottom() + 1.0f, 9.0f, 8.0f), juce::Justification::centred, false);
+            g.setFont (fab::sans (7.5f));
+            g.drawText (names[i], juce::Rectangle<float> (r.getX() - 1.0f, r.getBottom() + 2.0f, 10.0f, 10.0f), juce::Justification::centred, false);
         }
     }
 
@@ -1312,8 +1321,8 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
     // 12 knobs of 69 px (Size Dist | Pre Fade Reflect | Exaggerate Brightness Giant Diffuse | Seed Mix Output); the headers were laid out for 9 knobs of 92 px
     const Section roomSections[] = { { "ROOM", 0, 2, fab::blue }, { "TIMING", 2, 3, fab::teal }, { "CHARACTER", 5, 4, fab::violet }, { "SEED / OUTPUT", 9, 3, fab::amber } };
     const Section slapSections[] = { { "ECHO", 0, 3, fab::blue }, { "TONE AND TIME", 3, 3, fab::teal }, { "OUTPUT", 6, 2, fab::amber } };
-    const float cell = shownSlap ? 104.0f : 69.0f;
-    const float xs = shownSlap ? 14.0f : 16.0f;
+    const float cell = shownSlap ? 103.5f : 69.0f;
+    const float xs = 16.0f;
     const Section* secs = shownSlap ? slapSections : roomSections;
     for (int si = 0; si < (shownSlap ? 3 : 4); ++si)
     {
@@ -1322,11 +1331,11 @@ void MasonryAudioProcessorEditor::paint (juce::Graphics& g)
         const float x1 = xs + cell * (float) (s.start + s.count) - 8.0f;
         g.setColour (s.col.interpolatedWith (fab::dim, 0.35f));
         g.setFont (fab::caps (9.0f));
-        g.drawFittedText (s.name, juce::Rectangle<float> (x0, stripRect.getY() + 10.0f, x1 - x0, 16.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        g.drawFittedText (s.name, juce::Rectangle<float> (x0, stripRect.getY() + 12.0f, x1 - x0, 16.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
         g.setColour (s.col.interpolatedWith (fab::strip, 0.62f));
-        g.fillRect (x0, stripRect.getY() + 30.0f, x1 - x0, 1.0f);
+        g.fillRect (x0, stripRect.getY() + 32.0f, x1 - x0, 1.0f);
     }
 
-    grimoire::credit (g, juce::Rectangle<float> (260.0f, stripRect.getBottom() + 5.0f, (float) kW - 520.0f, 16.0f),   // clear of the Headphone Preview switch
+    grimoire::credit (g, juce::Rectangle<float> (280.0f, stripRect.getBottom() + 18.0f, (float) kW - 560.0f, 16.0f),   // clear of the Headphone Preview switch
                       fab::dim.withAlpha (0.8f));
 }

@@ -80,7 +80,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.15.0 |
+| | | Atlas | 1.16.0 |
 | | | Cataclysm | 2.5.0 |
 | | | Orbit | 1.4.0 |
 | | | Gallows | 1.0.1 |
@@ -109,8 +109,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.12.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
-| Masonry | 1.20.0 | | |
-| Hollow | 1.19.0 | | |
+| Masonry | 1.21.0 | | |
+| Hollow | 1.20.0 | | |
 | Pan71 | 1.12.0 | Sieve | 1.13.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.4.2 | | |
@@ -494,6 +494,12 @@ The existing presets were edited (same names and positions; only settings added,
 - Wayfarer: all 14 old presets now set Body, Shoe, Texture, Width and, where they fit, Wetness and Distance.
 - Masquerade: all 14 character presets and the 10 crowd presets now set Mood sliders and Intensity, Sibilance, Plosives, Pitch Steadiness, Glide and Pitch Tracking where they fit.
 - Lich: the old creature presets now set Mouth, De-Ess, Leveler, Gate, Glue, Rot Over Time and Beast (no Punch, Squash, Slam or Crunch: they made presets much louder). The preset test passes.
+
+### Design-system rework: Hollow 1.20.0, Masonry 1.21.0, Atlas 1.16.0 (2026-12-14; `docs/AUDIT_ROOMS.md`): windows drawn on Linux (0 layout notes), engines untouched (tests pass); not seen in a DAW
+- All three: 16 px edge inset, 32 px controls (buttons, switches, selectors, preset bar, header), a 48 px header, 8 px between panels, captions 9.5 to 10.5 pt. Windows are taller (Hollow 940 x 850, Masonry 860 x 744, Atlas 900 x 782).
+- A control that does not apply is dimmed to 42 % and says why in its value slot (Hollow: "CHAMBER ON is Off", "OPENNESS is 0"; Masonry: "SOURCE is Still", "SECOND WALL is Off"; Atlas: "WALK Off", "ECHOES Off", "AIR None").
+- Hollow and Masonry: the link button reads "ROOM LINK: LINKED"; Natural / Auto in one column of 32 px switches.
+- Kit (opt-in): `SkMetrics.h` (the spacing tokens); `FabSwitch::setPill` and `setReason` (other plugins unchanged).
 
 ### Room audit round 2: Hollow 1.19.0, Masonry 1.20.0, Atlas 1.15.0 (2026-12-14; `docs/AUDIT_ROOMS.md`): synthetic tests and Linux-drawn windows only, nothing heard in a DAW
 - Hollow: the EDC graph draws the LOW and HIGH bands with a key; the TIMING header shows the Auto Timing pre-delay and onset; a mono track no longer gets the dry 3 dB hot; the reported tail is 60 s (120 s with Endless).
