@@ -487,6 +487,7 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     key ("TRIGGER", { 106, 426, 206, 34 }, 12.0f, [] { return false; }, [this] { typed.sendCommand (Dsp::cmdFire); },
          "Fires a grain at once, from the Position and Size you have set. With Density at 0, the trigger is how you play the cloud.");
     toggleKey (pFreeze, "FREEZE", { 106, 466, 176, 34 }, 12.0f);
+    toggleKey (pCloudsTex, "CLOUDS TEXTURE", { 106, 506, 206, 28 }, 10.5f);
     {
         const int pf = popPanel ("FREEZE", "Now freezes at once; Next Beat or Next Bar waits for the song, so a frozen loop starts in time.", 340, 124, { 280, 330 });
         popCycle (pf, pFreezeQ, { 12, 32, 316, 24 });
@@ -521,13 +522,14 @@ NimbusConsole::NimbusConsole (NimbusProcessor& p) : Console (p, "Nimbus", "Granu
     cycleKey (pMotion, { 266, 88, 100, 28 });
     dial (pMotionRate, "Rate", { 372, 84, 66, 84 }); dial (pDistance, "Radius", { 440, 84, 66, 84 }); dial (pRearLvl, "Rear", { 508, 84, 66, 84 });
     toggleKey (pSync, "SYNC", { 372, 174, 62, 24 }, 9.5f); cycleKey (pNote, { 438, 174, 134, 24 }); toggleKey (pFold, "FOLD ROOM IN", { 372, 204, 200, 24 }, 9.0f);
-    screen ({ 266, 120, 100, 108 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
+    dial (pDelGlide, "Delay Glide", { 270, 178, 92, 52 });
+    screen ({ 266, 120, 100, 56 }, [this] (juce::Graphics& g, juce::Rectangle<float> r)
     {
         g.setColour (kTextDim); g.setFont (mono (8.5f));
         const int sl = haveView ? view.slots : 2;
         g.drawText (sl >= 6 ? "SURROUND TRACK:" : "STEREO TRACK:", r.withTrimmedLeft (4.0f).withHeight (16.0f), juce::Justification::centredLeft, false);
         g.setColour (kText);
-        g.drawFittedText (sl >= 6 ? "Grains sit round you. Orbit and Sweep move the cloud's centre; Spread scatters grains round it." : "Only the pan moves. Open this on a 5.1 or 7.1 track to place the cloud round the room.", r.reduced (4.0f).withTrimmedTop (18.0f).toNearestInt(), juce::Justification::topLeft, 7);
+        g.drawFittedText (sl >= 6 ? "Grains sit round you; Spread scatters them." : "Only the pan moves. Use a 5.1 or 7.1 track for the room.", r.reduced (4.0f).withTrimmedTop (18.0f).toNearestInt(), juce::Justification::topLeft, 7);
     });
     // modulation
     {
