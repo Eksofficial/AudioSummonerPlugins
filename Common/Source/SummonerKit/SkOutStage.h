@@ -96,6 +96,12 @@ namespace sk::sa
                 y[0] += d * dryGain * dryL[k];   // dry: the input to the front L / R
                 y[1] += d * dryGain * dryR[k];
                 for (int i = 0; i < numOut; ++i) y[i] *= og;
+                if (softCeiling)   // opt-in: identity under 0.9, a smooth knee to 1.0 above (2026-12-14: the wet tail of a big room could pass +10 dBFS)
+                    for (int i = 0; i < numOut; ++i)
+                    {
+                        const float a = std::abs (y[i]);
+                        if (a > 0.9f) y[i] = std::copysign (0.9f + 0.1f * std::tanh ((a - 0.9f) * 10.0f), y[i]);
+                    }
 
                 const int o = offset + k;
                 if (preview)
@@ -128,6 +134,8 @@ namespace sk::sa
             }
         }
 
+    public:
+        bool softCeiling = false;   // set by a plugin that wants its output kept under 0 dBFS (Masonry, Hollow)
     private:
         double fs = 44100.0;
         std::array<sk::BinObj, numOut> bin;

@@ -41,7 +41,7 @@ public:
         g.fillRoundedRectangle (b, 4.0f);
         g.setColour (acc);
         g.drawRoundedRectangle (b, 4.0f, 1.0f);
-        g.setFont (fab::sans (10.0f, true));
+        g.setFont (fab::sans (11.0f, true));
         g.drawText (getButtonText(), b, juce::Justification::centred, false);
     }
 };
@@ -61,8 +61,8 @@ public:
         const auto b = getLocalBounds().toFloat();
         const auto mo = sk::motion::animate (*this, (float) valueToProportionOfLength (getValue()), 0.002f);   // glides, glows
         const float pos = mo.v;
-        const auto valueText = juce::String (getValue(), decimals) + suffix;
-        const auto valueFont = fab::sans (10.0f, true);
+        const auto valueText = reason.isNotEmpty() ? reason : juce::String (getValue(), decimals) + suffix;   // a control that does not apply says why in the value slot
+        const auto valueFont = fab::sans (reason.isNotEmpty() ? 9.5f : 10.0f, reason.isEmpty());
         const float valueW = juce::GlyphArrangement::getStringWidth (valueFont, valueText) + 6.0f;
         g.setColour (fab::dim);
         g.setFont (fab::caps (9.0f));
@@ -86,7 +86,13 @@ public:
         g.fillRoundedRectangle (x0, y - 1.5f, xv - x0, 3.0f, 1.5f);
         g.fillEllipse (xv - 5.0f, y - 5.0f - lift, 10.0f, 10.0f);
     }
+    void setReason (const juce::String& r, bool dimmed)   // docs/design-system: dim to 42 %, the reason in the value slot
+    {
+        if (reason != r) { reason = r; repaint(); }
+        setAlpha (dimmed ? 0.42f : 1.0f);
+    }
 private:
+    juce::String reason;
     sk::anim::ValueTick vtick { *this };
     juce::String label, suffix;
     int decimals;
@@ -105,6 +111,8 @@ public:
     {
         attach.sendInitialUpdate();
     }
+    void setReason (const juce::String& r, bool dimmed) { if (reason != r) { reason = r; repaint(); } setAlpha (dimmed ? 0.42f : 1.0f); }
+    juce::String reason;
     void paint (juce::Graphics& g) override
     {
         const auto b = getLocalBounds().toFloat().reduced (0.5f);
@@ -123,12 +131,12 @@ public:
         if (caption.isNotEmpty())
         {
             g.setColour (fab::dim);
-            g.setFont (fab::caps (8.0f));
+            g.setFont (fab::caps (9.0f));
             g.drawText (caption, inner.removeFromTop (inner.getHeight() * 0.42f), juce::Justification::centredLeft, false);
         }
-        g.setColour (isEnabled() ? fab::text : fab::dim);
-        g.setFont (fab::sans (10.5f, true));
-        g.drawFittedText (names[index], inner.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+        g.setColour (isEnabled() && reason.isEmpty() ? fab::text : fab::dim);
+        g.setFont (fab::sans (10.5f, reason.isEmpty()));
+        g.drawFittedText (reason.isNotEmpty() ? reason : names[index], inner.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     }
     void mouseDown (const juce::MouseEvent&) override
     {
@@ -177,6 +185,16 @@ class SketchView : public HollowDisplay
 public:
     using HollowDisplay::HollowDisplay;
     void paint (juce::Graphics&) override;
+    // 2026-12-14 audit: S (Source) and L (Listener) are dragged in the sketch; they write Source X / Y and Listener X / Y
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+private:
+    juce::Rectangle<float> roomRect;   // the main room as last drawn
+    bool sourceDraggable = false;
+    int dragging = -1;                 // 0 = source, 1 = listener
+    juce::Point<float> markPos (int which) const;
+    void moveTo (int which, juce::Point<float> p);
 };
 
 // Reverb time readouts: bands, axes, chamber, exterior.
@@ -201,7 +219,7 @@ class HollowAudioProcessorEditor : public juce::Component,
                                    private grimoire::Listener
 {
 public:
-    static constexpr int designW = 940, designH = 730;
+    static constexpr int designW = 940, designH = 850;
 
     explicit HollowAudioProcessorEditor (HollowAudioProcessor&);
     ~HollowAudioProcessorEditor() override;
@@ -240,7 +258,7 @@ private:
     HlMiniSlider mW, mD, mH, mSize;
     HlMiniSlider mCSize, mCDecay, mDoorway, mCLevel;
     HlMiniSlider mOpenSpeed, mOutLevel;
-    FabSwitch sChamber, sSource, sPreview;
+    FabSwitch sChamber, sSource, sNatural, sAuto, sPreview;
     std::unique_ptr<HlChoice> mats[6];
     HlChoice chamberMat, outsideType;
     HlTextButton linkButton { "LINKED" };

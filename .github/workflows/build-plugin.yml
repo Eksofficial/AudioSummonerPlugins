@@ -1,6 +1,6 @@
 # Reusable build recipe. It never runs by itself; the small
 # build-<plugin>.yml files call it and say which plugin to build.
-# Windows always builds. macOS and Linux build only when asked.
+# Windows builds unless a caller passes windows: false. macOS and Linux build only when asked.
 # Artifacts expire after 7 days so they do not fill the account's Actions storage.
 # Downloads are named <Plugin>-v<version>-VST3-<OS>, the version coming from
 # plugins/<group>/<Plugin>/VERSION (see VERSIONS.md).
@@ -12,6 +12,10 @@ on:
       plugin:
         required: true
         type: string
+      windows:
+        required: false
+        type: boolean
+        default: true
       mac:
         required: false
         type: boolean
@@ -23,6 +27,7 @@ on:
 
 jobs:
   windows:
+    if: ${{ inputs.windows }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,18 +57,43 @@ jobs:
   macos:
     if: ${{ inputs.mac }}
     runs-on: macos-latest
+    # ccache keeps each plugin's compiled files between runs (actions/cache, one cache per plugin), so a rebuild
+    # compiles only what changed. The launcher variables reach JUCE's own juceaide build too.
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 400M
+      CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CMAKE_OBJC_COMPILER_LAUNCHER: ccache
+      CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install ccache
+        run: brew install ccache
+
+      - name: Restore compiled files from earlier runs
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-macos-${{ inputs.plugin }}-${{ github.sha }}
+          restore-keys: ccache-macos-${{ inputs.plugin }}-
 
       - name: Read version
         shell: bash
         run: echo "VERSION=$(tr -d '[:space:]' < plugins/*/${{ inputs.plugin }}/VERSION)" >> "$GITHUB_ENV"
 
-      - name: Configure (universal binary)
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+      # Without a deployment target the plugin would load only on the runner's own macOS version or newer.
+      - name: Configure (universal binary, macOS 10.15 and later)
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15
 
       - name: Build ${{ inputs.plugin }}
         run: cmake --build build --config Release --target ${{ inputs.plugin }}_VST3 --parallel
+
+      - name: Compiler cache use
+        run: ccache -s
 
       - name: Ad-hoc sign and zip
         run: |

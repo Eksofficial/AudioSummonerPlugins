@@ -80,7 +80,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Augur | 2.3.3 |
 | | | Puppeteer | 1.9.0 |
 | | |  |  |
-| | | Atlas | 1.13.0 |
+| | | Atlas | 1.16.0 |
 | | | Cataclysm | 2.5.0 |
 | | | Orbit | 1.4.0 |
 | | | Gallows | 1.0.1 |
@@ -109,8 +109,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | DownmixCheck | 1.12.0 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
 | Apothecary | 1.9.0 | | |
-| Masonry | 1.18.0 | | |
-| Hollow | 1.17.0 | | |
+| Masonry | 1.21.0 | | |
+| Hollow | 1.20.0 | | |
 | Pan71 | 1.12.0 | Sieve | 1.13.0 |
 | Conjure | 1.16.9 | | |
 | Scribe | 1.4.2 | | |
@@ -494,6 +494,27 @@ The existing presets were edited (same names and positions; only settings added,
 - Wayfarer: all 14 old presets now set Body, Shoe, Texture, Width and, where they fit, Wetness and Distance.
 - Masquerade: all 14 character presets and the 10 crowd presets now set Mood sliders and Intensity, Sibilance, Plosives, Pitch Steadiness, Glide and Pitch Tracking where they fit.
 - Lich: the old creature presets now set Mouth, De-Ess, Leveler, Gate, Glue, Rot Over Time and Beast (no Punch, Squash, Slam or Crunch: they made presets much louder). The preset test passes.
+
+### Design-system rework: Hollow 1.20.0, Masonry 1.21.0, Atlas 1.16.0 (2026-12-14; `docs/AUDIT_ROOMS.md`): windows drawn on Linux (0 layout notes), engines untouched (tests pass); not seen in a DAW
+- All three: 16 px edge inset, 32 px controls (buttons, switches, selectors, preset bar, header), a 48 px header, 8 px between panels, captions 9.5 to 10.5 pt. Windows are taller (Hollow 940 x 850, Masonry 860 x 744, Atlas 900 x 782).
+- A control that does not apply is dimmed to 42 % and says why in its value slot (Hollow: "CHAMBER ON is Off", "OPENNESS is 0"; Masonry: "SOURCE is Still", "SECOND WALL is Off"; Atlas: "WALK Off", "ECHOES Off", "AIR None").
+- Hollow and Masonry: the link button reads "ROOM LINK: LINKED"; Natural / Auto in one column of 32 px switches.
+- Kit (opt-in): `SkMetrics.h` (the spacing tokens); `FabSwitch::setPill` and `setReason` (other plugins unchanged).
+
+### Room audit round 2: Hollow 1.19.0, Masonry 1.20.0, Atlas 1.15.0 (2026-12-14; `docs/AUDIT_ROOMS.md`): synthetic tests and Linux-drawn windows only, nothing heard in a DAW
+- Hollow: the EDC graph draws the LOW and HIGH bands with a key; the TIMING header shows the Auto Timing pre-delay and onset; a mono track no longer gets the dry 3 dB hot; the reported tail is 60 s (120 s with Endless).
+- Masonry: Fade-out help says when it does anything.
+- Atlas: right-click an AtMini to type a value; the scene menu is grouped (Homes, Halls, Outdoors, Buildings and vehicles); FIT frames tighter; reset clears the voice state; ATLAS.md brought up to date.
+
+### Room audit fixes: Hollow 1.18.0, Masonry 1.19.0, Atlas 1.14.0 (2026-12-14; `docs/AUDIT_ROOMS.md`): engines tested offline on synthetic sound, windows drawn on Linux, nothing built for a DAW or heard
+
+- **Hollow, the coupled chamber could grow without limit** (22 of 150 random chamber settings; the repro was the default room, all Stone, Chamber on, Stone chamber, Size 1, Doorway 0.5). The two couplings are now scaled down together so their product stays under 0.0005 of the two rooms' decay-rate product in every band: 150 random settings of 45 s each are all stable and all decay (6 of 150 still grew at 0.02). The energy model the couplings come from is off by a large factor in the real network, so the cap is empirical, and **a stone chamber's second decay slope is now much weaker than before: listen to "Hall with Chapel", "Cave with Back Chamber" and "Chapel Behind the Door".** `hollow_test` passes again (its Silence check failed because of this).
+- **Hollow presets** now also set Decay, Brightness, Endless, Natural, Auto Timing, Stereo In and LFE Send, and the edited mark sees them. Presets therefore switch Auto Timing off, so a preset's pre-delay and onset are the times it lists (Cathedral 30 / 90 ms; with Auto Timing on they were multipliers).
+- **Hollow window**: S and L in the top view are the real Source and Listener, drag them (a line between them, "DIST", "CRIT" and the Natural gain shown); Natural Level and Auto Timing are switches in the ROOM panel; the duplicate Size knob is gone from the strip and the strip headers match the knobs; the RT labels say 350 Hz and 2.8 kHz; a new instance opens as "Default Hall" (the last preset) instead of "Tavern *"; the output has a soft ceiling (identity under 0.9, a smooth knee to 1.0).
+- **Masonry**: presets also set Exaggerate, Brightness, Giant and Physical; an open ceiling is a sky and returns nothing (Courtyard and Flyby lose their ceiling echo); taps past the end of the delay line are dropped, not piled on its last sample (Size 4 with Giant 10); strip headers match the 12 knobs; the output meters are labelled and the readout shows the bounce order and physical / classic; a new instance opens as "Default Room"; the same soft ceiling; the Seed help is right.
+- **Atlas**: the room link starts off (`kRoomLinkDefaultOn = false` in the kit's `SkRoomLink.h` / `SkProcessor.h`, opt-in; Masonry and Hollow still start linked) so a peer cannot rewrite a saved scene's Room 1 and Source 1; KEEP LEVEL moved to the ROOMS panel (it overflowed WORLD onto THE WALK); dragging a room carries the doors on its walls and the sources and listener inside it; dragging a west or north edge past the minimum no longer slides the room; removing a room asks first.
+- Kit: `SkOutStage.h` `softCeiling` (off unless a plugin turns it on), `SkRoomLink.h` `defaultLinked`. No other plugin changes.
+- **Not done** (see the audit): Hollow's mono input gain, 30 s reported tail, link edit loss, per-band decay curves, Pre-delay / Onset real times under Auto Timing; Masonry's Fade-out range, porous bass, air above 4 kHz; Atlas's critical distance, wall and door losses, room coupling, `reset()`, stale `docs/ATLAS.md`; the Plaster and Water absorption values (left alone on purpose).
 
 ### Richer presets, batch 6: Nimbus 1.20.0, Cataclysm 2.3.0, Reaver 2.1.0, Farcall 3.1.0, Thud 1.10.0 (2026-12-14): new presets for settings no preset used
 New presets only, appended at the end (`presetGroups` extended for Nimbus and Thud); no existing preset, default or sound changed. First guesses, unheard.

@@ -248,6 +248,14 @@ private:
 class FabSwitch : public juce::Button
 {
 public:
+    float pillW = 64.0f, pillHeight = 18.0f, labelPt = 9.0f;   // a rebuilt window sets 32 px high controls (setPill) and a larger label
+    juce::String reason;                                       // when not empty the switch shows it instead of its label (set with the dimming)
+    void setPill (float w, float h, float pt) { pillW = w; pillHeight = h; labelPt = pt; repaint(); }
+    void setReason (const juce::String& r, bool dimmed)
+    {
+        if (reason != r) { reason = r; repaint(); }
+        setAlpha (dimmed ? 0.42f : 1.0f);
+    }
     FabSwitch (const juce::String& text, const juce::Colour& accentColour)
         : juce::Button (text), accentRef (&accentColour)
     {
@@ -259,7 +267,7 @@ public:
     {
         const juce::Colour accent = *accentRef;
         const auto b = getLocalBounds().toFloat();
-        const float pillW = 64.0f, pillH = 18.0f;
+        const float pillH = pillHeight;
         const juce::Rectangle<float> pill (b.getRight() - pillW, b.getCentreY() - pillH * 0.5f, pillW, pillH);
         const bool on = getToggleState();
         if (seen && on != wasOn) ring.fire();   // toggle snap (SkAnim.h): both styles get a ring; the Classic knob springs
@@ -267,9 +275,16 @@ public:
         pos.to (on ? 1.0f : 0.0f);
 
         g.setColour (fab::dim);
-        g.setFont (fab::caps (9.0f));
-        fab::fitText (g, getButtonText(), b.withTrimmedRight (pillW + 12.0f),
-                    juce::Justification::centredRight);
+        if (reason.isNotEmpty())   // does not apply: say why, in the label's place (docs/design-system: dim to 42 %, reason in the value slot)
+        {
+            g.setFont (fab::sans (labelPt, false));
+            fab::fitText (g, reason, b.withTrimmedRight (pillW + 12.0f), juce::Justification::centredRight);
+        }
+        else
+        {
+            g.setFont (fab::caps (labelPt));
+            fab::fitText (g, getButtonText(), b.withTrimmedRight (pillW + 12.0f), juce::Justification::centredRight);
+        }
         if (ring.get() > 0.01f)
         {
             g.setColour (accent.withAlpha (0.5f * ring.get()));

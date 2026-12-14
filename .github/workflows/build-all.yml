@@ -3,14 +3,18 @@ name: Build All
 # Builds only the plugins that changed since the last successful Build All run on this branch
 # (tools/changed-plugins.py; a change to Common/ rebuilds all, a CMakeLists.txt edit that only adds plugins builds just those). Tick 'all' to build
 # every plugin in CMakeLists.txt. One job each with its own download.
-# Builds only when you ask: Actions tab > "Build All" > Run workflow. Windows always builds;
-# tick macOS and / or Linux to add those too. This workflow is workflow_dispatch only: nothing
+# Builds only when you ask: Actions tab > "Build All" > Run workflow. Windows builds unless you untick it;
+# tick macOS and / or Linux to add those too (untick Windows and tick macOS for a Mac-only run). This workflow is workflow_dispatch only: nothing
 # runs on a push or a pull request. To build just a few plugins, use their group's workflow instead.
 # (A plugin added to CMakeLists.txt is picked up automatically.)
 
 on:
   workflow_dispatch:
     inputs:
+      windows:
+        description: 'Build Windows'
+        type: boolean
+        default: true
       mac:
         description: 'Also build macOS'
         type: boolean
@@ -57,6 +61,7 @@ jobs:
     uses: ./.github/workflows/build-plugin.yml
     with:
       plugin: ${{ matrix.plugin }}
+      windows: ${{ inputs.windows == true }}
       mac: ${{ inputs.mac == true }}
       linux: ${{ inputs.linux == true }}
 
