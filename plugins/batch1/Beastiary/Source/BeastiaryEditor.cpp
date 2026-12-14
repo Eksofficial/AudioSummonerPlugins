@@ -220,7 +220,7 @@ void BeastMap::paint (juce::Graphics& g)
     }
 
     // you: a bright point in a gold ring, in a slow ring of runes
-    if (sk::fx::plateWanted() && sk::fx::mode() != sk::fx::off) sk::fx::sigil (g, c, (float) time, inSm);   // (card effects on)
+    if (sk::fx::plateWanted() && ! sk::fx::wakeOnly() && sk::fx::mode() != sk::fx::off) sk::fx::sigil (g, c, (float) time, inSm);   // (card effects on)
     g.setColour (skc::brass.withAlpha (0.8f));
     g.drawEllipse (c.x - 10.0f, c.y - 10.0f, 20.0f, 20.0f, 0.8f);
     if (inNow > 0.02f)
@@ -626,9 +626,12 @@ BeastiaryEditor::BeastiaryEditor (BeastiaryProcessor& p)
     finish();
 
     // card effects (off until the switch in the gear says Full or Calm): one finish per card, in Beastiary's own order;
-    // obsidian unless BONE is picked, and the window's own knobs and sliders (no stone controls)
+    // obsidian unless BONE is picked, and the window's own knobs and sliders (no stone controls); hairline veins
     sk::fx::handDefault() = sk::fx::obsidianTex;
     sk::fx::stoneControlsWanted() = false;
+    sk::fx::hairlineVeins() = true;
+    // a card shows its effects only while the pointer is on it (or a control on it is turned) and its main control is at the top
+    cardFxWakeOn ({ pPack, pHunger, pDistance, pReverb, pLevel });
     enableCardFx (true, { sk::fx::gilt, sk::fx::prism, sk::fx::spectral, sk::fx::voidFinish, sk::fx::moonsilver });
 }
 

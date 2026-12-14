@@ -29,7 +29,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
 | Warband | 1.12.2 | Loot | 2.7.0 |
-| Beastiary | 1.27.0 | Lich | 3.4.0 |
+| Beastiary | 1.28.0 | Lich | 3.4.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
 | Incant | 1.3.1 | Gnomicide | 1.11.1 |
@@ -116,6 +116,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Beastiary 1.28.0 (2026-12-14): card effects only on a card that wakes, hairline veins
+- **A card wakes** while the pointer is on it or one of its controls is being turned, and only while its main control is at the top of its range: Pack Size at 32 (I), Hunger at 100 % (II), Distance at 120 m (III), Reverb at 100 % (IV), Pack Level at +12 dB (V). It fades in, then fades out three seconds after. With the effects on (Calm or Full), the rest of the window and the plate look exactly as with them off: no stone, fog, glow or sigil.
+- **Obsidian's veins** are a faint hairline web (denser, thinner, dimmer).
+- In the kit: `Editor::cardFxWakeOn()` and `sk::fx::wakeOnly()`, `sk::fx::hairlineVeins()` (SkUI.h, SkCardFx.h), opt-in, only Beastiary calls them; `SK_CARD_WAKE=n` draws card n awake for screenshots. Sound unchanged. Drawn on Linux: Calm with no card awake matches Off (apart from the plate's own animation, which differs between any two runs); cards II and IV awake at their tops; not built for a DAW.
 
 ### Temper 2.24.0 (2026-12-14): the 3D look
 - **Temper gets Prism's 3D look** (as in Prism 2.28.0): MAIN in each of its four modes, EXTRAS and GAME now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 10.0 MB.

@@ -114,6 +114,11 @@ namespace sk::fx
     // a plugin may keep its own knobs and sliders while the effects are on (Beastiary does): set false before enableCardFx()
     inline bool& stoneControlsWanted() { static bool b = true; return b; }
     inline bool stoneControls() { return stoneControlsWanted() && controls3d(); }
+    // Opt-in (Beastiary): obsidian's veins as a faint hairline web instead of the wider ember veins.
+    inline bool& hairlineVeins() { static bool b = false; return b; }
+    // Opt-in (Beastiary, sk::ui::Editor::cardFxWakeOn): the window stays as it is with the effects off, and only a card that wakes shows them
+    // (no stone, fog or glow on the window or the plate).
+    inline bool& wakeOnly() { static bool b = false; return b; }
 
     //==========================================================================
     // Noise (deterministic: a fixed integer hash, no random state)
@@ -326,7 +331,23 @@ namespace sk::fx
                 if (l < 0.0f) p = over ({ 0, 0, 0, juce::jmin (0.6f, -l * 0.6f) }, p);
                 const float e = edge[(size_t) (y * w + x)];
                 if (e < 0.9f) p = over ({ 0.75f, 0.78f, 0.9f, 0.12f * (1.0f - e / 0.9f) }, p);   // a sharp facet edge catches the light
-                // ember veins
+                // ember veins (or, opt-in, a hairline web: denser, thinner and fainter)
+                if (hairlineVeins())
+                {
+                    const float wq = fbm (wx / 40.0f, wy / 40.0f, seed + 61u, 2) * 50.0f;
+                    const float cn = std::abs (fbm ((wx + wq) / 102.0f, (wy - wq) / 102.0f, seed + 41u, 4) - 0.5f);
+                    const float runs = valueNoise (wx / 110.0f, wy / 110.0f, seed + 71u);
+                    if (runs > 0.22f)
+                    {
+                        const float r = (runs - 0.22f) / 0.78f;
+                        const float core = (0.0007f + 0.0010f * r) * 0.55f, glow = core + (0.0033f + 0.0090f * r) * 0.35f;
+                        if (cn < core) putPx (vd, x, y, { 1.0f, 0.55f, 0.30f, 0.85f });
+                        else if (cn < glow) { const float t = 1.0f - (cn - core) / (glow - core); putPx (vd, x, y, { 0.9f, 0.15f, 0.04f, 0.55f * t * t }); }
+                        if (cn < glow * 1.3f) p = over ({ 0.05f, 0.0f, 0.0f, 0.3f }, p);
+                    }
+                    putPx (bd, x, y, p);
+                    continue;
+                }
                 const float wq = fbm (wx / 40.0f, wy / 40.0f, seed + 61u, 2) * 50.0f;
                 const float cn = std::abs (fbm ((wx + wq) / 170.0f, (wy - wq) / 170.0f, seed + 41u, 4) - 0.5f);
                 const float runs = valueNoise (wx / 110.0f, wy / 110.0f, seed + 71u);
