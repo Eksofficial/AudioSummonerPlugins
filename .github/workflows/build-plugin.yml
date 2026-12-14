@@ -57,8 +57,29 @@ jobs:
   macos:
     if: ${{ inputs.mac }}
     runs-on: macos-latest
+    # ccache keeps each plugin's compiled files between runs (actions/cache, one cache per plugin), so a rebuild
+    # compiles only what changed. The launcher variables reach JUCE's own juceaide build too.
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 400M
+      CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CMAKE_OBJC_COMPILER_LAUNCHER: ccache
+      CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install ccache
+        run: brew install ccache
+
+      - name: Restore compiled files from earlier runs
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-macos-${{ inputs.plugin }}-${{ github.sha }}
+          restore-keys: ccache-macos-${{ inputs.plugin }}-
 
       - name: Read version
         shell: bash
@@ -70,6 +91,9 @@ jobs:
 
       - name: Build ${{ inputs.plugin }}
         run: cmake --build build --config Release --target ${{ inputs.plugin }}_VST3 --parallel
+
+      - name: Compiler cache use
+        run: ccache -s
 
       - name: Ad-hoc sign and zip
         run: |
