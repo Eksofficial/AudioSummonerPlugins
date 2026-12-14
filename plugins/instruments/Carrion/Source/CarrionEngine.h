@@ -17,6 +17,7 @@
 
 #include <memory>
 #include "CarrionModels.h"
+#include "CarrionHeft.h"
 
 namespace crn
 {
@@ -24,7 +25,7 @@ namespace crn
 
     struct Master
     {
-        double hall = 0.25, hsize = 0.4, drive = 0.1, tone = 0.5, cut = 0.1, width = 0.6, vol = 0.85, lfe = 0.5;
+        double hall = 0.25, hsize = 0.4, drive = 0.1, tone = 0.5, cut = 0.1, width = 0.6, vol = 0.85, lfe = 0.5, weight = 0.5, smash = 0.3, punch = 0.35;
     };
 
     struct View
@@ -250,7 +251,7 @@ namespace crn
                 }
                 for (int p = 0; p < mdec; ++p) { double sum = 0.0; for (int j = 0; j < Voice::kIT; ++j) sum += ih[p][j]; for (int j = 0; j < Voice::kIT; ++j) ih[p][j] /= sum; }
             }
-            hall.prepare (sr); lim.prepare (sr, -1.0);
+            hall.prepare (sr); lim.prepare (sr, -1.0); heft.prepare (sr);
             const double maxD = 0.3 * sr + 8.0;
             arena.reserve ((size_t) kMovers * 4 * (size_t) pow2 (maxD + 4.0) + 64);
             arena.reset();
@@ -261,7 +262,7 @@ namespace crn
         {
             for (auto& v : V) v.state = Voice::sFree;
             for (auto& u : moverUsed) u = false;
-            hall.clear(); lim.clear();
+            hall.clear(); lim.clear(); heft.clear();
             for (auto& z : hp) z.clear();
             for (auto& z : lfeLP) z.clear();
             lfeHP.clear();
@@ -357,7 +358,7 @@ namespace crn
         Voice V[kSlots];
         Mover movers[kMovers]; bool moverUsed[kMovers] {};
         Arena arena;
-        Hall hall; TPLimiter lim;
+        Hall hall; TPLimiter lim; Heft heft;
         Master ms;
         double bus[kBlk][kMaxCh] {}, snd[kBlk][kMaxCh] {}, subBus[kBlk] {};
         Biq hp[kMaxCh], lfeLP[2], lfeHP; OnePole toneLP[kMaxCh];
@@ -598,7 +599,8 @@ namespace crn
                 ms.hall += (p.hall - ms.hall) * a; ms.hsize += (p.hsize - ms.hsize) * a; ms.drive += (p.drive - ms.drive) * a;
                 ms.tone += (p.tone - ms.tone) * a; ms.cut += (p.cut - ms.cut) * a; ms.width += (p.width - ms.width) * a;
                 ms.vol += (p.vol - ms.vol) * a; ms.lfe += (p.lfe - ms.lfe) * a;
-                if ((bc++ & (kCR - 1)) == 0) { setFilters (false); hall.blk(); }
+                ms.weight += (p.weight - ms.weight) * a; ms.smash += (p.smash - ms.smash) * a; ms.punch += (p.punch - ms.punch) * a;
+                if ((bc++ & (kCR - 1)) == 0) { setFilters (false); hall.blk(); heft.update (ms.smash); }
                 const double* S = snd[i];
                 for (int c = 0; c < kMaxCh; ++c) fr[c] = c < nc && c != lfe ? bus[i][c] : 0.0;
                 const double rv = ms.hall * 1.4; const double* o = hall.o;
@@ -621,6 +623,8 @@ namespace crn
                     fr[4] += (o[2] - o[4]) * 0.7 * rv; fr[5] += (o[3] - o[5]) * 0.7 * rv;
                     fr[6] += (o[2] + o[6]) * 0.7 * rv; fr[7] += (o[3] + o[7]) * 0.7 * rv;
                 }
+                // 0.6.0: the Weight under the front speakers (its body reaches the LFE through them)
+                heft.weight (fr, nc, lfe, ms.weight);
                 // tone (a tilt around 700 Hz), drive, then the low cut (after the drive, so the drive leaves no DC)
                 const double drv = 1.0 + ms.drive * 6.0, dw = sstep (ms.drive / 0.05), mk = 1.0 + ms.drive * 0.8;
                 for (int c = 0; c < nc; ++c)
@@ -631,9 +635,10 @@ namespace crn
                     x = x + dw * (std::tanh (drv * x) / drv * mk - x);
                     fr[c] = hp[c].run (x);
                 }
+                heft.smash (fr, nc, lfe);
                 // width on the front pair
                 { const double wd = ms.width * 1.6, mi = (fr[0] + fr[1]) * 0.5, si = (fr[0] - fr[1]) * 0.5 * wd; fr[0] = mi + si; fr[1] = mi - si; }
-                const double vol = ms.vol;
+                const double vol = ms.vol * heft.punch (fr, nc, ms.punch) * 0.8;   // 0.6.0: Weight, Smash and Punch add about 2 dB, taken back here
                 for (int c = 0; c < nc; ++c) fr[c] *= vol;
                 if (lfe >= 0)
                 {
@@ -641,8 +646,8 @@ namespace crn
                     const double x = subBus[i] * 1.4 * vol + s * 0.1;
                     fr[lfe] = lfeHP.run (lfeLP[0].run (lfeLP[1].run (x))) * ms.lfe * 1.5;
                 }
-                bool bad = false; for (int c = 0; c < nc; ++c) if (! std::isfinite (fr[c])) bad = true;
-                if (bad) { for (int c = 0; c < nc; ++c) fr[c] = 0.0; hall.clear(); for (auto& z : hp) z.clear(); for (auto& z : toneLP) z.y = 0.0; for (auto& z : lfeLP) z.clear(); lfeHP.clear(); }
+                bool bad = ! heft.finite(); for (int c = 0; c < nc; ++c) if (! std::isfinite (fr[c])) bad = true;
+                if (bad) { for (int c = 0; c < nc; ++c) fr[c] = 0.0; hall.clear(); heft.clear(); for (auto& z : hp) z.clear(); for (auto& z : toneLP) z.y = 0.0; for (auto& z : lfeLP) z.clear(); lfeHP.clear(); }
                 lim.run (fr, nc);
                 for (int c = 0; c < kMaxCh; ++c)
                 {

@@ -2,7 +2,7 @@
 
 // Forged parameter table, presets and help. The master section (the Hall, the Texture, the finishing chain) is
 // made of parameters, so hosts can automate it; the sixteen pads and their layers are engine state of their own
-// (ForgedDsp.h: saved with the session, edited in the window, kept when a preset changes). Each pad's Level is a
+// (ForgedDsp.h: saved with the session, edited in the window, replaced by a preset's kit (ForgedKits.h), undoable). Each pad's Level is a
 // parameter too (Pad 1 Level to Pad 16 Level), so a mix can ride each pad; presets leave those, "Notes 36 to 51 only"
 // and "Fold to stereo" alone.
 
@@ -30,7 +30,7 @@ namespace fgd
         sk::cont ("pre",     "Hall Pre-delay", 0.0f, 100.0f, 1.0f, 20.0f, 0, "%"),
 
         sk::cont ("tmix",    "Texture",        0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
-        sk::cont ("tdrive",  "Texture Drive",  0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont ("tdrive",  "Texture Drive",  0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
         sk::cont ("ttime",   "Texture Time",   0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
         sk::cont ("tfb",     "Texture Feedback", 0.0f, 100.0f, 1.0f, 45.0f, 0, "%"),
         sk::cont ("tmotion", "Texture Motion", 0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
@@ -38,7 +38,7 @@ namespace fgd
 
         sk::cont ("smash",   "Smash",          0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
         sk::cont ("glue",    "Punch",          0.0f, 100.0f, 1.0f, 40.0f, 0, "%"),
-        sk::cont ("drive",   "Drive",          0.0f, 100.0f, 1.0f, 12.0f, 0, "%"),
+        sk::cont ("drive",   "Drive",          0.0f, 100.0f, 1.0f, 4.0f, 0, "%"),
         sk::cont ("width",   "Width",          0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::cont ("cut",     "Low Cut",        0.0f, 100.0f, 1.0f, 12.0f, 0, "%"),
         sk::cont ("grit",    "Layer Grit",     0.0f, 200.0f, 1.0f, 100.0f, 0, "%"),
@@ -56,19 +56,24 @@ namespace fgd
         sk::toggle ("fold", "Fold to stereo", false),
     };
 
-    // Presets change the master section only: the pads are yours (Restore pads in the window brings back the factory ones).
+    // Each preset loads a kit of sixteen pads (ForgedKits.h, the same order) with its master section; Forge brings back
+    // the factory pads. Undo in the window takes a kit back. A session keeps its own pads: they are saved with it.
     inline const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p =
         {
             { "Forge",              {} },
-            { "Dry and close",      { { pReverb, 8 }, { pTexMix, 10 }, { pSmash, 20 }, { pGlue, 30 }, { pDrive, 5 }, { pWidth, 40 } } },
-            { "Trailer",            { { pReverb, 45 }, { pSize, 85 }, { pTexMix, 40 }, { pTexDrive, 65 }, { pSmash, 60 }, { pGlue, 60 }, { pDrive, 20 }, { pWidth, 80 } } },
-            { "Lyra texture",       { { pReverb, 20 }, { pTexMix, 70 }, { pTexDrive, 75 }, { pTexTime, 25 }, { pTexFb, 75 }, { pTexMotion, 60 }, { pTexTone, 45 }, { pDrive, 5 } } },
-            { "Clean",              { { pTexMix, 0 }, { pSmash, 0 }, { pGlue, 0 }, { pDrive, 0 }, { pGrit, 0 } } },
-            { "Cathedral",          { { pReverb, 70 }, { pSize, 95 }, { pPre, 45 }, { pTexMix, 20 }, { pSmash, 25 }, { pWidth, 90 } } },
-            { "Iron and rust",      { { pTexMix, 50 }, { pTexDrive, 90 }, { pTexTime, 55 }, { pTexFb, 60 }, { pTexTone, 30 }, { pGrit, 170 }, { pDrive, 25 } } },
-            { "Shimmering metal",   { { pTexMix, 55 }, { pTexDrive, 30 }, { pTexTime, 12 }, { pTexFb, 85 }, { pTexMotion, 20 }, { pTexTone, 85 }, { pReverb, 40 } } },
+            { "Battlefield",       { { pReverb, 30 }, { pSize, 70 }, { pTexMix, 25 }, { pSmash, 40 }, { pGlue, 45 } } },
+            { "Trailer",           { { pReverb, 45 }, { pSize, 85 }, { pTexMix, 40 }, { pTexDrive, 50 }, { pSmash, 55 }, { pGlue, 55 }, { pDrive, 8 }, { pWidth, 80 } } },
+            { "Brass and braams",  { { pReverb, 45 }, { pSize, 85 }, { pTexMix, 30 }, { pSmash, 40 }, { pWidth, 75 } } },
+            { "Whooshes",          { { pReverb, 25 }, { pTexMix, 15 }, { pSmash, 30 }, { pWidth, 75 } } },
+            { "Fist fight",        { { pReverb, 8 }, { pTexMix, 10 }, { pSmash, 25 }, { pGlue, 40 }, { pDrive, 3 }, { pWidth, 40 } } },
+            { "Stone and earth",   { { pReverb, 35 }, { pSize, 75 }, { pTexMix, 30 }, { pTexTone, 40 }, { pSmash, 40 } } },
+            { "Glass and ice",     { { pReverb, 40 }, { pTexMix, 55 }, { pTexDrive, 30 }, { pTexTime, 12 }, { pTexFb, 80 }, { pTexMotion, 20 }, { pTexTone, 85 } } },
+            { "Iron and rust",     { { pTexMix, 50 }, { pTexDrive, 70 }, { pTexTime, 55 }, { pTexFb, 60 }, { pTexTone, 30 }, { pGrit, 130 }, { pDrive, 10 }, { pReverb, 30 } } },
+            { "Horror",            { { pReverb, 60 }, { pSize, 90 }, { pPre, 30 }, { pTexMix, 45 }, { pTexFb, 70 }, { pTexTone, 35 }, { pWidth, 85 } } },
+            { "Sci-fi armory",     { { pReverb, 20 }, { pTexMix, 55 }, { pTexDrive, 55 }, { pTexTime, 15 }, { pTexFb, 70 }, { pTexMotion, 60 }, { pTexTone, 70 } } },
+            { "War drums",         { { pReverb, 40 }, { pSize, 80 }, { pTexMix, 15 }, { pSmash, 45 }, { pGlue, 55 } } },
         };
         return p;
     }

@@ -303,22 +303,424 @@ namespace snc
         hidden (sk::toggle ("fl_confess", "Flagellant Confession", false)),
     };
 
+    // Chain presets: "Category, Name" (the window's preset menu has a submenu for each category). The first ten keep their places
+    // (sessions remember a preset by its number). A card that is not in the default chain comes in with its slot value.
     inline const std::vector<sk::Preset>& presets()
     {
         static const std::vector<sk::Preset> p =
         {
             { "Dialogue, Clean and Close", {} },
             { "Dialogue, Radio Far",   { { vlHp, 300 }, { vlLp, 4500 }, { vlDrive, 35 }, { eqPg, 4 }, { brType, 3 }, { brDrive, 55 }, { brMix, 80 }, { unIn, 0 }, { rvIn, 0 } } },
-            { "Creature Roar",         { { vlHp, 40 }, { eqLg, 3 }, { eqBg, 2 }, { cpChar, 2 }, { cpRatio, 6 }, { brType, 1 }, { brDrive, 60 }, { unWeight, 45 }, { unTune, 55 }, { unRoom, 30 }, { rvRoom, 4 }, { lmTarget, 1 } } },
-            { "Footsteps",             { { vlHp, 60 }, { eqBg, -3 }, { eqPg, 1.5f }, { hsIn, 0 }, { cpAtt, 3 }, { cpRel, 60 }, { brIn, 0 }, { unWeight, -40 }, { unTune, 80 }, { unRoom, 35 }, { rvRoom, 0 }, { pBlend, 10 } } },
-            { "Impacts",               { { vlHp, 30 }, { eqLg, 4 }, { cpChar, 0 }, { cpThr, -12 }, { cpAtt, 20 }, { cpSchp, 1 }, { brType, 4 }, { brDrive, 45 }, { unWeight, 35 }, { unTune, 50 }, { unRoom, 25 }, { rvRoom, 2 }, { lmTarget, 0 } } },
-            { "UI Clicks",             { { vlHp, 200 }, { eqHg, 2 }, { hsIn, 0 }, { cpRatio, 2 }, { brIn, 0 }, { unIn, 0 }, { rvIn, 0 }, { lmTarget, 1 } } },
-            { "Ambience Bed",          { { vlHp, 50 }, { vlLp, 12000 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { brType, 0 }, { brDrive, 15 }, { unWeight, -30 }, { unRoom, 30 }, { rvRoom, 5 }, { pBlend, 30 }, { lmTarget, 3 } } },
-            { "Music Bus",             { { vlHp, 25 }, { eqHg, 1.5f }, { eqLg, 1 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { cpThr, -14 }, { cpSchp, 1 }, { brDrive, 20 }, { unWeight, -10 }, { unTune, 55 }, { unRoom, 15 }, { rvIn, 0 }, { lmTarget, 0 } } },
-            { "Master",                { { vlHp, 20 }, { eqHg, 0.5f }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 1.5f }, { brIn, 0 }, { unWeight, 0 }, { unRoom, 0 }, { rvIn, 0 }, { lmTarget, 1 }, { lmCeil, -1 } } },
-            { "Too Much Low End",      { { vlHp, 70 }, { vlSlope, 1 }, { eqLg, -3 }, { eqLf, 120 }, { eqBg, -2 }, { eqBf, 260 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2.5f }, { cpThr, -20 }, { cpSchp, 1 }, { brIn, 0 }, { unWeight, -65 }, { unTune, 75 }, { unRoom, 45 }, { rvIn, 0 } } },
+            { "Creature, Roar",        { { vlHp, 40 }, { eqLg, 3 }, { eqBg, 2 }, { cpChar, 2 }, { cpRatio, 6 }, { brType, 1 }, { brDrive, 60 }, { unWeight, 45 }, { unTune, 55 }, { unRoom, 30 }, { rvRoom, 4 }, { lmTarget, 1 } } },
+            { "Foley, Footsteps",      { { vlHp, 60 }, { eqBg, -3 }, { eqPg, 1.5f }, { hsIn, 0 }, { cpAtt, 3 }, { cpRel, 60 }, { brIn, 0 }, { unWeight, -40 }, { unTune, 80 }, { unRoom, 35 }, { rvRoom, 0 }, { pBlend, 10 } } },
+            { "Impact, Hits",          { { vlHp, 30 }, { eqLg, 4 }, { cpChar, 0 }, { cpThr, -12 }, { cpAtt, 20 }, { cpSchp, 1 }, { brType, 4 }, { brDrive, 45 }, { unWeight, 35 }, { unTune, 50 }, { unRoom, 25 }, { rvRoom, 2 }, { lmTarget, 0 } } },
+            { "UI, Clicks",            { { vlHp, 200 }, { eqHg, 2 }, { hsIn, 0 }, { cpRatio, 2 }, { brIn, 0 }, { unIn, 0 }, { rvIn, 0 }, { lmTarget, 1 } } },
+            { "Ambience, Bed",         { { vlHp, 50 }, { vlLp, 12000 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { brType, 0 }, { brDrive, 15 }, { unWeight, -30 }, { unRoom, 30 }, { rvRoom, 5 }, { pBlend, 30 }, { lmTarget, 3 } } },
+            { "Music, Bus",            { { vlHp, 25 }, { eqHg, 1.5f }, { eqLg, 1 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { cpThr, -14 }, { cpSchp, 1 }, { brDrive, 20 }, { unWeight, -10 }, { unTune, 55 }, { unRoom, 15 }, { rvIn, 0 }, { lmTarget, 0 } } },
+            { "Master, Final",         { { vlHp, 20 }, { eqHg, 0.5f }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 1.5f }, { brIn, 0 }, { unWeight, 0 }, { unRoom, 0 }, { rvIn, 0 }, { lmTarget, 1 }, { lmCeil, -1 } } },
+            { "Fix, Too Much Low End", { { vlHp, 70 }, { vlSlope, 1 }, { eqLg, -3 }, { eqLf, 120 }, { eqBg, -2 }, { eqBf, 260 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2.5f }, { cpThr, -20 }, { cpSchp, 1 }, { brIn, 0 }, { unWeight, -65 }, { unTune, 75 }, { unRoom, 45 }, { rvIn, 0 } } },
+
+            // ---- Dialogue
+            { "Dialogue, Warm Narration", { { vlHp, 70 }, { eqLg, 1.5f }, { eqLf, 110 }, { eqBg, 1 }, { eqBf, 250 }, { eqPg, 1.5f }, { hsAmt, 55 }, { cpChar, 0 }, { cpThr, -22 }, { cpRatio, 3 }, { brType, 1 }, { brDrive, 25 }, { brMix, 40 }, { unWeight, 10 }, { unTune, 90 }, { unRoom, 10 }, { pBlend, 0 } } },
+            { "Dialogue, Broadcast", { { vlHp, 80 }, { eqLg, 2 }, { eqLf, 100 }, { eqBg, -2 }, { eqPg, 3 }, { eqPf, 3500 }, { hsAmt, 60 }, { cpChar, 2 }, { cpThr, -24 }, { cpRatio, 5 }, { cpAtt, 5 }, { cpRel, 70 }, { brType, 0 }, { brDrive, 30 }, { lmGain, 6 }, { pBlend, 0 } } },
+            { "Dialogue, Podcast Tight", { { vlHp, 90 }, { vlSlope, 2 }, { eqPg, 2.5f }, { hsAmt, 55 }, { cpChar, 1 }, { cpThr, -24 }, { cpRatio, 4 }, { cpMake, 2 }, { brType, 1 }, { brDrive, 20 }, { slot6, mVigil }, { vgThr, -48 }, { vgRange, 18 }, { vgRel, 120 }, { vgKey, 120 }, { pBlend, 0 }, { lmTarget, 1 } } },
+            { "Dialogue, Phone Call", { { vlHp, 400 }, { vlLp, 3400 }, { vlSlope, 2 }, { vlDrive, 40 }, { eqPg, 4 }, { eqPf, 1800 }, { eqHg, -4 }, { brType, 3 }, { brDrive, 50 }, { unIn, 0 }, { pBlend, 0 } } },
+            { "Dialogue, Walkie Talkie", { { vlHp, 500 }, { vlLp, 2800 }, { vlSlope, 2 }, { vlDrive, 60 }, { eqPg, 5 }, { eqPf, 1500 }, { cpChar, 2 }, { cpThr, -30 }, { cpRatio, 10 }, { brType, 5 }, { brDrive, 55 }, { brMix, 70 }, { unIn, 0 }, { pBlend, 0 } } },
+            { "Dialogue, Whisper Lift", { { vlHp, 100 }, { eqHg, 3 }, { eqPg, 2.5f }, { hsAmt, 65 }, { cpChar, 0 }, { cpThr, -34 }, { cpRatio, 3 }, { cpMake, 3 }, { unWeight, 0 }, { unRoom, 5 }, { lmGain, 8 }, { pBlend, 0 } } },
+            { "Dialogue, Shouting Tamed", { { vlHp, 90 }, { eqPg, -1 }, { hsAmt, 65 }, { cpChar, 2 }, { cpThr, -16 }, { cpRatio, 6 }, { cpAtt, 3 }, { slot5, mShear }, { srType, 0 }, { srInput, 3 }, { srCeil, -5 }, { pBlend, 0 } } },
+            { "Dialogue, Boxy Room Fix", { { vlHp, 80 }, { eqBg, -4 }, { eqBf, 320 }, { eqPg, 1 }, { hsAmt, 40 }, { slot5, mAbsolve }, { abDepth, 55 }, { abFocus, 2 }, { rvIn, 0 }, { pBlend, 0 } } },
+            { "Dialogue, Behind a Wall", { { vlHp, 120 }, { vlLp, 4200 }, { eqPg, -2 }, { hsIn, 0 }, { slot5, mPilgrim }, { pgDistance, 35 }, { pgAir, 65 }, { unIn, 0 }, { pBlend, 0 } } },
+            { "Dialogue, Intimate Close", { { vlHp, 60 }, { vlLp, 14000 }, { eqHg, 2 }, { eqLg, 1 }, { eqLf, 120 }, { hsAmt, 70 }, { hsMercy, 40 }, { cpChar, 0 }, { cpThr, -26 }, { cpRatio, 2.5f }, { brType, 1 }, { brDrive, 20 }, { brMix, 35 }, { pBlend, 0 } } },
+            { "Dialogue, In a Hall", { { vlHp, 90 }, { eqPg, 1.5f }, { hsAmt, 50 }, { cpChar, 1 }, { cpThr, -22 }, { cpRatio, 3 }, { rvRoom, 1 }, { rvSize, 60 }, { rvDecay, 1.8f }, { rvPre, 30 }, { pBlend, 22 } } },
+            { "Dialogue, Dubbing Match", { { vlHp, 110 }, { vlLp, 9000 }, { eqPg, 2 }, { eqBg, -2 }, { hsAmt, 55 }, { cpChar, 1 }, { cpThr, -20 }, { cpRatio, 3 }, { slot5, mPilgrim }, { pgDistance, 20 }, { rvRoom, 0 }, { rvDecay, 0.5f }, { pBlend, 12 } } },
+            { "Dialogue, Voice-Over Gate", { { vlHp, 85 }, { vlSlope, 1 }, { eqPg, 2.5f }, { hsAmt, 50 }, { cpChar, 1 }, { cpThr, -22 }, { cpRatio, 3 }, { slot5, mVigil }, { vgThr, -52 }, { vgRange, 22 }, { vgRel, 180 }, { vgKey, 100 }, { unIn, 0 }, { pBlend, 0 } } },
+
+            // ---- Creature
+            { "Creature, Giant Growl", { { vlHp, 30 }, { eqLg, 4 }, { eqLf, 60 }, { eqBg, -1 }, { cpChar, 2 }, { cpRatio, 6 }, { brType, 4 }, { brDrive, 50 }, { brMix, 50 }, { unWeight, 60 }, { unTune, 45 }, { unRoom, 25 }, { rvRoom, 2 }, { rvSize, 70 }, { rvDecay, 2.5f }, { pBlend, 25 } } },
+            { "Creature, Small Chitter", { { vlHp, 400 }, { eqHg, 4 }, { eqPg, 3 }, { hsIn, 0 }, { cpChar, 2 }, { cpAtt, 2 }, { cpRatio, 5 }, { brType, 3 }, { brDrive, 50 }, { slot6, mChoir }, { chVoices, 2 }, { chDepth, 60 }, { chRate, 3 }, { chMix, 40 }, { rvRoom, 5 }, { pBlend, 15 } } },
+            { "Creature, Demon Voice", { { vlHp, 50 }, { eqLg, 3 }, { eqLf, 90 }, { cpChar, 2 }, { cpRatio, 5 }, { brType, 5 }, { brDrive, 70 }, { slot6, mChoir }, { chVoices, 2 }, { chRate, 0.1f }, { chDepth, 80 }, { chAge, 80 }, { chMix, 65 }, { rvRoom, 4 }, { rvDecay, 3 }, { pBlend, 30 } } },
+            { "Creature, Ghost Wail", { { vlHp, 300 }, { vlHaunt, 70 }, { eqHg, 3 }, { hsAmt, 55 }, { cpChar, 0 }, { brType, 0 }, { brDrive, 20 }, { unIn, 0 }, { rvRoom, 2 }, { rvSize, 80 }, { rvDecay, 5 }, { rvSeance, 60 }, { pBlend, 45 } } },
+            { "Creature, Swamp Thing", { { vlHp, 60 }, { vlLp, 5000 }, { eqLg, 3 }, { eqBg, 2 }, { cpChar, 0 }, { cpRatio, 4 }, { brType, 5 }, { brDrive, 60 }, { brHunger, 40 }, { unWeight, 35 }, { unTune, 60 }, { rvRoom, 5 }, { rvDecay, 2.2f }, { pBlend, 25 } } },
+            { "Creature, Beast Breath", { { vlHp, 80 }, { eqLg, 2 }, { eqPg, -1 }, { hsIn, 0 }, { cpChar, 0 }, { cpThr, -26 }, { cpRatio, 3 }, { brType, 1 }, { brDrive, 30 }, { unWeight, 30 }, { unTune, 70 }, { rvRoom, 4 }, { pBlend, 10 } } },
+            { "Creature, Alien Screech", { { vlHp, 500 }, { vlHaunt, 30 }, { eqHg, 5 }, { eqPg, 3 }, { eqPf, 4500 }, { hsAmt, 70 }, { cpChar, 2 }, { brType, 4 }, { brDrive, 55 }, { slot6, mChoir }, { chVoices, 1 }, { chRate, 4 }, { chDepth, 70 }, { chMix, 50 }, { rvRoom, 3 }, { pBlend, 20 } } },
+            { "Creature, Dragon Rumble", { { vlHp, 25 }, { eqLg, 3 }, { eqLf, 55 }, { eqBg, 0 }, { cpChar, 3 }, { cpRatio, 4 }, { brType, 2 }, { brDrive, 40 }, { unWeight, 50 }, { unTune, 45 }, { unPull, 30 }, { rvRoom, 2 }, { rvDecay, 3.5f }, { pBlend, 30 } } },
+
+            // ---- Foley
+            { "Foley, Cloth and Leather", { { vlHp, 80 }, { eqHg, 2.5f }, { eqPg, 1 }, { hsIn, 0 }, { cpChar, 1 }, { cpThr, -22 }, { cpRatio, 3 }, { cpAtt, 15 }, { brIn, 0 }, { unIn, 0 }, { rvIn, 0 } } },
+            { "Foley, Metal Clank", { { vlHp, 150 }, { eqPg, 2.5f }, { hsAmt, 50 }, { slot3, mStrike }, { stAttack, 40 }, { stSustain, -30 }, { cpChar, 2 }, { cpThr, -16 }, { brType, 3 }, { brDrive, 30 }, { slot6, mAbsolve }, { abDepth, 45 }, { abFocus, 3 }, { rvRoom, 0 }, { pBlend, 12 } } },
+            { "Foley, Heavy Boots", { { vlHp, 50 }, { eqBg, -2 }, { slot3, mStrike }, { stAttack, 30 }, { stSustain, -10 }, { cpChar, 2 }, { cpThr, -20 }, { cpRatio, 4 }, { brIn, 0 }, { unWeight, 30 }, { unTune, 65 }, { unRoom, 30 }, { rvRoom, 0 }, { pBlend, 8 } } },
+            { "Foley, Doors and Handles", { { vlHp, 70 }, { eqLg, 1 }, { eqPg, 1.5f }, { hsIn, 0 }, { slot3, mStrike }, { stAttack, 25 }, { stSustain, 20 }, { cpChar, 1 }, { cpThr, -20 }, { brType, 2 }, { brDrive, 25 }, { unWeight, 15 }, { rvRoom, 1 }, { pBlend, 14 } } },
+            { "Foley, Gravel and Grit", { { vlHp, 120 }, { eqHg, 2 }, { eqPg, 2 }, { hsIn, 0 }, { cpChar, 1 }, { cpThr, -24 }, { cpRatio, 3 }, { brIn, 0 }, { slot6, mVigil }, { vgThr, -46 }, { vgRange, 14 }, { vgRel, 80 }, { rvIn, 0 } } },
+            { "Foley, Water Splash", { { vlHp, 150 }, { eqHg, 2.5f }, { hsAmt, 45 }, { cpChar, 0 }, { cpThr, -26 }, { cpRatio, 3 }, { brIn, 0 }, { unIn, 0 }, { rvRoom, 3 }, { rvDecay, 1.0f }, { pBlend, 12 } } },
+            { "Foley, Glass and Shards", { { vlHp, 200 }, { eqHg, 3 }, { eqPg, 1.5f }, { hsAmt, 55 }, { slot3, mStrike }, { stAttack, 35 }, { stSustain, -20 }, { cpChar, 2 }, { cpThr, -14 }, { brType, 3 }, { brDrive, 25 }, { unIn, 0 }, { rvRoom, 0 }, { pBlend, 10 } } },
+            { "Foley, Sword Draw", { { vlHp, 250 }, { eqHg, 3.5f }, { eqPg, 2 }, { eqPf, 5000 }, { hsAmt, 55 }, { cpChar, 2 }, { cpThr, -18 }, { brType, 3 }, { brDrive, 35 }, { slot6, mAbsolve }, { abDepth, 50 }, { abFocus, 3 }, { rvRoom, 0 }, { pBlend, 10 } } },
+
+            // ---- Impact
+            { "Impact, Heavy Slam", { { vlHp, 30 }, { eqLg, 4 }, { eqLf, 70 }, { slot3, mStrike }, { stAttack, 50 }, { stSustain, -20 }, { stAnvil, 30 }, { stTune, 90 }, { cpChar, 2 }, { cpThr, -14 }, { cpRatio, 6 }, { brType, 2 }, { brDrive, 45 }, { slot6, mUndertow }, { unWeight, 55 }, { unTune, 50 }, { slot5, mShear }, { srType, 0 }, { srInput, 3 }, { srCeil, -3 }, { rvRoom, 2 }, { pBlend, 25 }, { lmTarget, 0 } } },
+            { "Impact, Explosion Close", { { vlHp, 25 }, { eqLg, 3 }, { eqPg, 1 }, { slot3, mShackle }, { shSqueeze, 60 }, { shSpeed, 2 }, { shRattle, 40 }, { cpChar, 3 }, { cpRatio, 4 }, { brType, 4 }, { brDrive, 50 }, { unWeight, 50 }, { unTune, 50 }, { rvRoom, 2 }, { rvDecay, 3 }, { pBlend, 30 }, { lmTarget, 0 } } },
+            { "Impact, Distant Boom", { { vlHp, 30 }, { vlLp, 4500 }, { eqLg, 3 }, { hsIn, 0 }, { cpChar, 0 }, { brType, 0 }, { brDrive, 20 }, { slot5, mPilgrim }, { pgDistance, 60 }, { pgAir, 65 }, { unWeight, 40 }, { unTune, 50 }, { rvRoom, 2 }, { rvDecay, 4 }, { pBlend, 35 } } },
+            { "Impact, Metal Ring Tamed", { { vlHp, 60 }, { eqPg, -1 }, { slot3, mAbsolve }, { abDepth, 70 }, { abSharp, 70 }, { abFocus, 0 }, { cpChar, 2 }, { cpThr, -16 }, { brType, 3 }, { brDrive, 25 }, { unWeight, 20 }, { rvRoom, 0 }, { pBlend, 10 } } },
+            { "Impact, Wood Crack", { { vlHp, 100 }, { eqPg, 3 }, { eqPf, 2500 }, { eqBg, -1 }, { slot3, mStrike }, { stAttack, 55 }, { stSustain, -40 }, { stSpeed, 4 }, { cpChar, 2 }, { cpThr, -12 }, { cpRatio, 6 }, { brType, 4 }, { brDrive, 25 }, { rvRoom, 1 }, { pBlend, 12 } } },
+            { "Impact, Glass Smash", { { vlHp, 300 }, { eqHg, 4 }, { hsAmt, 55 }, { slot3, mStrike }, { stAttack, 40 }, { stSustain, -25 }, { cpChar, 2 }, { slot5, mShear }, { srType, 3 }, { srInput, 5 }, { srCeil, -3 }, { srShatter, 45 }, { rvRoom, 3 }, { pBlend, 15 } } },
+            { "Impact, Gunshot Tail", { { vlHp, 80 }, { eqLg, 2 }, { eqPg, 2 }, { slot3, mStrike }, { stAttack, 45 }, { stSustain, -15 }, { cpChar, 2 }, { cpThr, -12 }, { cpRatio, 8 }, { brType, 4 }, { brDrive, 35 }, { slot7, mEchoes }, { ecTime, 140 }, { ecFb, 25 }, { ecTone, -50 }, { ecWear, 10 }, { ecMix, 100 }, { pBlend, 18 } } },
+            { "Impact, Cinematic Hit", { { vlHp, 25 }, { eqLg, 4 }, { eqLf, 60 }, { eqHg, 2 }, { slot3, mStrike }, { stAttack, 35 }, { stAnvil, 40 }, { stTune, 70 }, { cpChar, 3 }, { cpRatio, 4 }, { brType, 2 }, { brDrive, 50 }, { unWeight, 65 }, { unTune, 45 }, { rvRoom, 2 }, { rvSize, 90 }, { rvDecay, 5 }, { rvPre, 40 }, { pBlend, 40 }, { lmTarget, 0 } } },
+            { "Impact, Whoosh Lift", { { vlHp, 200 }, { vlLp, 14000 }, { eqHg, 2 }, { hsIn, 0 }, { cpChar, 0 }, { cpThr, -26 }, { slot5, mWings }, { wgWidth, 150 }, { wgBass, 150 }, { wgFlap, 40 }, { unIn, 0 }, { rvRoom, 3 }, { pBlend, 15 } } },
+
+            // ---- UI
+            { "UI, Soft Taps", { { vlHp, 250 }, { vlLp, 9000 }, { eqHg, -1 }, { hsIn, 0 }, { cpChar, 0 }, { cpRatio, 2 }, { brType, 1 }, { brDrive, 20 }, { unIn, 0 }, { rvIn, 0 }, { lmTarget, 2 } } },
+            { "UI, Bright Beeps", { { vlHp, 300 }, { eqHg, 4 }, { eqPg, 2 }, { hsAmt, 40 }, { cpChar, 1 }, { cpRatio, 3 }, { brIn, 0 }, { unIn, 0 }, { rvRoom, 3 }, { rvDecay, 0.6f }, { pBlend, 8 }, { lmTarget, 1 } } },
+            { "UI, Retro Blips", { { vlHp, 200 }, { vlLp, 8000 }, { hsIn, 0 }, { slot5, mShear }, { srType, 1 }, { srInput, 7 }, { srCeil, -4 }, { slot6, mScroll }, { scDrive, 30 }, { scSpeed, 0 }, { scHiss, 10 }, { rvIn, 0 }, { lmTarget, 1 } } },
+            { "UI, Notification Bell", { { vlHp, 400 }, { eqHg, 3 }, { hsAmt, 40 }, { cpChar, 1 }, { cpThr, -20 }, { brIn, 0 }, { unIn, 0 }, { rvRoom, 3 }, { rvDecay, 1.4f }, { rvPre, 10 }, { pBlend, 22 }, { lmTarget, 1 } } },
+            { "UI, Whoosh Transition", { { vlHp, 250 }, { eqHg, 2 }, { hsIn, 0 }, { cpChar, 0 }, { cpThr, -24 }, { slot5, mWings }, { wgWidth, 160 }, { wgBass, 200 }, { wgFlap, 50 }, { wgRate, 0.5f }, { slot7, mEchoes }, { ecTime, 180 }, { ecFb, 30 }, { ecMix, 100 }, { pBlend, 15 } } },
+            { "UI, Game Menu Warmth", { { vlHp, 150 }, { vlLp, 12000 }, { eqLg, 1 }, { hsAmt, 40 }, { cpChar, 0 }, { cpRatio, 2.5f }, { slot5, mScroll }, { scDrive, 25 }, { scSpeed, 1 }, { rvRoom, 0 }, { pBlend, 8 }, { lmTarget, 1 } } },
+
+            // ---- Ambience
+            { "Ambience, Forest", { { vlHp, 60 }, { vlLp, 14000 }, { eqHg, 1.5f }, { hsIn, 0 }, { cpChar, 0 }, { cpThr, -26 }, { cpRatio, 2 }, { brIn, 0 }, { unWeight, -30 }, { rvRoom, 5 }, { rvSize, 70 }, { rvDecay, 3 }, { pBlend, 30 }, { lmTarget, 3 } } },
+            { "Ambience, City Rumble Tamed", { { vlHp, 90 }, { vlSlope, 2 }, { eqLg, -3 }, { eqLf, 150 }, { eqBg, -2 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { slot5, mAbsolve }, { abDepth, 45 }, { abFocus, 1 }, { unWeight, -60 }, { unRoom, 40 }, { rvIn, 0 }, { lmTarget, 3 } } },
+            { "Ambience, Cave Drip", { { vlHp, 120 }, { vlLp, 10000 }, { eqHg, 1 }, { hsIn, 0 }, { cpChar, 0 }, { brIn, 0 }, { unWeight, -20 }, { rvRoom, 4 }, { rvSize, 80 }, { rvDecay, 5 }, { rvPre, 25 }, { pBlend, 40 }, { lmTarget, 3 } } },
+            { "Ambience, Wind Soften", { { vlHp, 70 }, { vlLp, 7000 }, { eqLg, -2 }, { hsIn, 0 }, { cpChar, 0 }, { cpThr, -28 }, { cpRatio, 2 }, { brIn, 0 }, { unWeight, -40 }, { unRoom, 25 }, { slot5, mWings }, { wgWidth, 140 }, { wgBass, 150 }, { wgFlap, 30 }, { rvIn, 0 }, { lmTarget, 3 } } },
+            { "Ambience, Distant Crowd", { { vlHp, 150 }, { vlLp, 6000 }, { eqPg, -2 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { brIn, 0 }, { slot5, mPilgrim }, { pgDistance, 55 }, { pgAir, 60 }, { pgWander, 30 }, { unWeight, -30 }, { rvRoom, 3 }, { rvDecay, 1.6f }, { pBlend, 20 }, { lmTarget, 3 } } },
+            { "Ambience, Underwater", { { vlHp, 60 }, { vlLp, 1400 }, { vlSlope, 2 }, { eqLg, 2 }, { hsIn, 0 }, { cpChar, 0 }, { brIn, 0 }, { slot5, mChoir }, { chVoices, 2 }, { chRate, 0.2f }, { chDepth, 70 }, { chMix, 55 }, { unWeight, 20 }, { rvRoom, 2 }, { rvDecay, 3 }, { pBlend, 30 }, { lmTarget, 3 } } },
+            { "Ambience, Haunted Hall", { { vlHp, 100 }, { vlHaunt, 50 }, { vlLp, 9000 }, { hsIn, 0 }, { cpChar, 0 }, { brIn, 0 }, { slot5, mPilgrim }, { pgDistance, 35 }, { pgWander, 50 }, { unWeight, -20 }, { rvRoom, 2 }, { rvSize, 85 }, { rvDecay, 6 }, { rvSeance, 55 }, { pBlend, 45 }, { lmTarget, 3 } } },
+            { "Ambience, Room Tone Gated", { { vlHp, 80 }, { vlLp, 12000 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { brIn, 0 }, { slot5, mVigil }, { vgThr, -58 }, { vgRange, 10 }, { vgRel, 400 }, { unWeight, -30 }, { rvIn, 0 }, { lmTarget, 3 } } },
+            { "Ambience, Rain Window", { { vlHp, 120 }, { vlLp, 11000 }, { eqHg, 1 }, { hsIn, 0 }, { cpChar, 0 }, { brIn, 0 }, { slot5, mWings }, { wgWidth, 130 }, { wgBass, 180 }, { unWeight, -30 }, { rvRoom, 0 }, { rvDecay, 0.7f }, { pBlend, 20 }, { lmTarget, 3 } } },
+
+            // ---- Music
+            { "Music, Glue Mix Bus", { { vlHp, 25 }, { eqHg, 1 }, { eqLg, 0.5f }, { hsIn, 0 }, { slot4, mCovenant }, { cvThr, -14 }, { cvRatio, 0 }, { cvAttack, 3 }, { cvRelease, 4 }, { brType, 0 }, { brDrive, 20 }, { unWeight, -10 }, { rvIn, 0 }, { lmTarget, 0 } } },
+            { "Music, Vintage Tape Bus", { { vlHp, 30 }, { slot2, mGilding }, { gdLowBoost, 3 }, { gdLowAtten, 2 }, { gdHighBoost, 3 }, { hsIn, 0 }, { slot4, mCovenant }, { cvThr, -14 }, { slot5, mScroll }, { scDrive, 40 }, { scWow, 15 }, { scFlutter, 12 }, { unWeight, 0 }, { rvIn, 0 }, { lmTarget, 0 } } },
+            { "Music, Wide Pad", { { vlHp, 40 }, { eqHg, 2 }, { hsIn, 0 }, { cpChar, 0 }, { cpRatio, 2 }, { slot5, mChoir }, { chVoices, 2 }, { chRate, 0.3f }, { chDepth, 45 }, { chWidth, 100 }, { chMix, 45 }, { slot6, mWings }, { wgWidth, 140 }, { wgBass, 150 }, { rvRoom, 2 }, { rvDecay, 3 }, { pBlend, 30 } } },
+            { "Music, Punchy Drums", { { vlHp, 30 }, { eqLg, 2 }, { eqPg, 2 }, { hsIn, 0 }, { slot3, mStrike }, { stAttack, 40 }, { stSustain, -10 }, { cpChar, 2 }, { cpThr, -16 }, { cpRatio, 4 }, { cpAtt, 15 }, { brType, 3 }, { brDrive, 30 }, { unWeight, 20 }, { unTune, 60 }, { rvRoom, 0 }, { pBlend, 8 }, { lmTarget, 0 } } },
+            { "Music, Bass Weight", { { vlHp, 22 }, { vlLp, 8000 }, { eqLg, 2 }, { eqLf, 70 }, { eqBg, -1.5f }, { hsIn, 0 }, { cpChar, 1 }, { cpThr, -18 }, { cpRatio, 4 }, { brType, 2 }, { brDrive, 40 }, { unWeight, 40 }, { unTune, 55 }, { unRoom, 30 }, { rvIn, 0 }, { lmTarget, 0 } } },
+            { "Music, Vocal Silk", { { vlHp, 80 }, { slot2, mGilding }, { gdLowBoost, 1 }, { gdHighBoost, 4 }, { gdHighFreq, 3 }, { gdHighAtten, 2 }, { hsAmt, 55 }, { slot4, mShackle }, { shSqueeze, 40 }, { shSpeed, 1 }, { brType, 1 }, { brDrive, 25 }, { brMix, 40 }, { rvRoom, 3 }, { rvDecay, 1.4f }, { pBlend, 18 } } },
+            { "Music, Guitar Crunch", { { vlHp, 80 }, { vlLp, 9000 }, { eqPg, 2 }, { eqPf, 2000 }, { eqBg, -1 }, { hsIn, 0 }, { cpChar, 2 }, { cpThr, -20 }, { cpRatio, 4 }, { brType, 3 }, { brDrive, 55 }, { brMix, 70 }, { unIn, 0 }, { rvRoom, 0 }, { pBlend, 10 } } },
+            { "Music, Lo-Fi Dust", { { vlHp, 120 }, { vlLp, 6500 }, { vlSlope, 1 }, { hsIn, 0 }, { cpChar, 0 }, { cpRatio, 3 }, { slot5, mScroll }, { scDrive, 45 }, { scWow, 45 }, { scFlutter, 35 }, { scHiss, 30 }, { scSpeed, 0 }, { scAge, 50 }, { unWeight, 0 }, { rvRoom, 0 }, { pBlend, 12 } } },
+            { "Music, Dub Echo", { { vlHp, 60 }, { hsIn, 0 }, { cpChar, 1 }, { cpRatio, 3 }, { brType, 1 }, { brDrive, 25 }, { slot7, mEchoes }, { ecTime, 450 }, { ecFb, 60 }, { ecTone, -45 }, { ecWear, 55 }, { ecMix, 100 }, { rvIn, 0 }, { pBlend, 35 } } },
+            { "Music, Piano Room", { { vlHp, 35 }, { eqHg, 1.5f }, { eqBg, -1 }, { hsIn, 0 }, { cpChar, 0 }, { cpThr, -22 }, { cpRatio, 2 }, { brType, 1 }, { brDrive, 15 }, { unWeight, -5 }, { rvRoom, 1 }, { rvSize, 65 }, { rvDecay, 1.9f }, { pBlend, 25 } } },
+            { "Music, Mastering Light", { { vlHp, 20 }, { eqHg, 1 }, { eqLg, 0.5f }, { hsIn, 0 }, { slot4, mCovenant }, { cvThr, -10 }, { cvRatio, 0 }, { cvAttack, 4 }, { cvRelease, 3 }, { brIn, 0 }, { unIn, 0 }, { slot6, mWings }, { wgWidth, 110 }, { wgBass, 120 }, { rvIn, 0 }, { lmTarget, 0 }, { lmCeil, -1 } } },
+            { "Music, Drum Room", { { vlHp, 35 }, { eqLg, 2 }, { hsIn, 0 }, { cpChar, 2 }, { cpThr, -20 }, { cpRatio, 8 }, { cpAtt, 3 }, { brType, 4 }, { brDrive, 35 }, { brMix, 40 }, { rvRoom, 0 }, { rvSize, 55 }, { rvDecay, 0.8f }, { pBlend, 35 } } },
+
+            // ---- Master
+            { "Master, Loud and Proud", { { vlHp, 22 }, { eqHg, 1 }, { hsIn, 0 }, { slot4, mCovenant }, { cvThr, -12 }, { cvRatio, 1 }, { slot5, mSeal }, { seGain, 5 }, { seCeil, -0.5f }, { seRel, 80 }, { seWax, 40 }, { unIn, 0 }, { rvIn, 0 }, { lmTarget, 0 }, { lmGain, 2 } } },
+            { "Master, Gentle Glue", { { vlHp, 20 }, { hsIn, 0 }, { slot4, mCovenant }, { cvThr, -8 }, { cvRatio, 0 }, { cvAttack, 4 }, { cvRelease, 4 }, { brIn, 0 }, { unIn, 0 }, { rvIn, 0 }, { lmTarget, 1 }, { lmGain, 2 } } },
+            { "Master, Streaming -14", { { vlHp, 20 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 1.5f }, { brIn, 0 }, { unIn, 0 }, { rvIn, 0 }, { lmTarget, 0 }, { lmGain, 6 }, { lmCeil, -1 }, { lmTp, 1 } } },
+            { "Master, Film -23", { { vlHp, 25 }, { hsIn, 0 }, { cpChar, 0 }, { cpRatio, 1.5f }, { cpThr, -26 }, { brIn, 0 }, { unIn, 0 }, { rvIn, 0 }, { lmTarget, 3 }, { lmGain, 0 }, { lmCeil, -3 }, { lmLook, 3 } } },
+            { "Master, Warm and Wide", { { vlHp, 22 }, { slot2, mGilding }, { gdLowBoost, 2 }, { gdHighBoost, 3 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { slot5, mScroll }, { scDrive, 25 }, { scWow, 5 }, { scFlutter, 5 }, { slot6, mWings }, { wgWidth, 120 }, { wgBass, 140 }, { rvIn, 0 }, { lmTarget, 0 } } },
+            { "Master, Clip and Limit", { { vlHp, 22 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { slot5, mShear }, { srType, 2 }, { srInput, 5 }, { srCeil, -2 }, { unIn, 0 }, { rvIn, 0 }, { lmTarget, 0 }, { lmGain, 3 }, { lmIron, 30 } } },
+
+            // ---- Fix
+            { "Fix, Harsh Highs", { { vlLp, 14000 }, { eqHg, -3 }, { eqHf, 8000 }, { eqPg, -2 }, { hsAmt, 70 }, { slot5, mAbsolve }, { abDepth, 55 }, { abFocus, 3 }, { cpChar, 0 }, { unIn, 0 }, { rvIn, 0 } } },
+            { "Fix, Muddy Mids", { { vlHp, 60 }, { eqBg, -4 }, { eqBf, 280 }, { eqPg, 1.5f }, { hsIn, 0 }, { slot5, mAbsolve }, { abDepth, 50 }, { abFocus, 2 }, { unWeight, -30 }, { unRoom, 55 }, { rvIn, 0 } } },
+            { "Fix, Sibilant Voice", { { vlHp, 80 }, { eqHg, -2 }, { hsFreq, 7200 }, { hsAmt, 85 }, { hsMercy, 50 }, { cpChar, 0 }, { brIn, 0 }, { unIn, 0 }, { rvIn, 0 } } },
+            { "Fix, Thin and Weak", { { vlHp, 35 }, { eqLg, 3 }, { eqLf, 110 }, { eqBg, 1.5f }, { eqBf, 200 }, { cpChar, 1 }, { brType, 1 }, { brDrive, 40 }, { brMix, 60 }, { unWeight, 55 }, { unTune, 90 }, { unRoom, 10 }, { rvIn, 0 } } },
+            { "Fix, Boomy Room", { { vlHp, 80 }, { eqLg, -2 }, { eqLf, 100 }, { eqBg, -3.5f }, { eqBf, 200 }, { slot5, mAbsolve }, { abDepth, 50 }, { abFocus, 1 }, { cpChar, 3 }, { cpSchp, 1 }, { unWeight, -60 }, { unTune, 80 }, { unRoom, 50 }, { rvIn, 0 } } },
+            { "Fix, Ringing Resonance", { { vlHp, 60 }, { hsIn, 0 }, { slot3, mAbsolve }, { abDepth, 80 }, { abSharp, 80 }, { abSpeed, 40 }, { abFocus, 0 }, { cpChar, 1 }, { brIn, 0 }, { rvIn, 0 } } },
+            { "Fix, Dull and Lifeless", { { vlHp, 40 }, { eqHg, 4 }, { eqHf, 11000 }, { eqPg, 2.5f }, { hsIn, 0 }, { cpChar, 2 }, { cpRatio, 3 }, { brType, 3 }, { brDrive, 35 }, { brTone, 30 }, { brMix, 45 }, { rvIn, 0 } } },
+            { "Fix, Too Wide", { { vlHp, 40 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { brIn, 0 }, { slot5, mWings }, { wgWidth, 70 }, { wgBass, 250 }, { unIn, 0 }, { rvIn, 0 } } },
+            { "Fix, Too Dynamic", { { vlHp, 70 }, { cpChar, 1 }, { cpThr, -26 }, { cpRatio, 5 }, { cpAtt, 6 }, { cpRel, 120 }, { cpMake, 2 }, { slot5, mShackle }, { shSqueeze, 55 }, { shSpeed, 1 }, { shStrain, 50 }, { unIn, 0 }, { rvIn, 0 } } },
+            { "Fix, Over-Compressed", { { vlHp, 50 }, { hsIn, 0 }, { slot4, mStrike }, { stAttack, 50 }, { stSustain, -10 }, { brIn, 0 }, { unIn, 0 }, { rvIn, 0 }, { lmGain, 0 } } },
+            { "Fix, Hum and Rumble", { { vlHp, 120 }, { vlSlope, 2 }, { eqLg, -4 }, { eqLf, 60 }, { hsIn, 0 }, { cpChar, 1 }, { brIn, 0 }, { unWeight, -50 }, { unTune, 50 }, { unRoom, 15 }, { rvIn, 0 } } },
+            { "Fix, Nasal Honk", { { vlHp, 80 }, { eqPg, -3.5f }, { eqPf, 1200 }, { eqBg, -1 }, { eqHg, 1.5f }, { hsAmt, 45 }, { cpChar, 0 }, { brIn, 0 }, { unIn, 0 }, { rvIn, 0 } } },
+            { "Fix, Noisy Gaps", { { vlHp, 90 }, { vlLp, 12000 }, { hsAmt, 55 }, { cpChar, 1 }, { cpThr, -22 }, { slot5, mVigil }, { vgThr, -50 }, { vgRange, 35 }, { vgRel, 200 }, { vgDarken, 30 }, { unIn, 0 }, { rvIn, 0 } } },
+
+            // ---- Character
+            { "Character, Vintage Console", { { vlHp, 40 }, { eqSwing, 50 }, { eqLg, 1.5f }, { eqHg, 2 }, { cpChar, 0 }, { cpThr, -20 }, { cpRatio, 3 }, { cpTremble, 15 }, { brType, 2 }, { brDrive, 35 }, { unIn, 0 }, { rvIn, 0 } } },
+            { "Character, Tube Warmth", { { vlHp, 40 }, { eqLg, 1 }, { hsIn, 0 }, { cpChar, 0 }, { brType, 1 }, { brDrive, 45 }, { brMix, 70 }, { brTone, -15 }, { unWeight, 15 }, { rvIn, 0 } } },
+            { "Character, Tape Saturation", { { vlHp, 30 }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 2 }, { slot5, mScroll }, { scDrive, 55 }, { scWow, 18 }, { scFlutter, 15 }, { scBump, 60 }, { scSpeed, 1 }, { unIn, 0 }, { rvIn, 0 } } },
+            { "Character, Transformer Thick", { { vlHp, 30 }, { eqLg, 2 }, { eqSwing, 60 }, { hsIn, 0 }, { cpChar, 1 }, { brType, 2 }, { brDrive, 55 }, { brMix, 65 }, { unWeight, 30 }, { unTune, 60 }, { rvIn, 0 }, { lmIron, 40 } } },
+            { "Character, Lo-Fi Radio", { { vlHp, 350 }, { vlLp, 4200 }, { vlSlope, 2 }, { vlDrive, 50 }, { eqPg, 3 }, { eqPf, 2000 }, { hsIn, 0 }, { cpChar, 2 }, { cpRatio, 8 }, { brType, 5 }, { brDrive, 60 }, { slot6, mScroll }, { scDrive, 40 }, { scHiss, 40 }, { scSpeed, 0 }, { scAge, 60 }, { rvIn, 0 } } },
+            { "Character, Broken Speaker", { { vlHp, 250 }, { vlLp, 5000 }, { vlDrive, 70 }, { eqPg, 4 }, { hsIn, 0 }, { cpChar, 2 }, { slot5, mShear }, { srType, 3 }, { srInput, 10 }, { srCeil, -6 }, { srShatter, 60 }, { unIn, 0 }, { rvIn, 0 } } },
+            { "Character, Haunted Tape", { { vlHp, 100 }, { vlHaunt, 55 }, { hsIn, 0 }, { cpChar, 0 }, { slot5, mScroll }, { scDrive, 40 }, { scWow, 70 }, { scFlutter, 40 }, { scHiss, 25 }, { scSpeed, 0 }, { scAge, 70 }, { rvRoom, 4 }, { rvDecay, 3 }, { rvSeance, 50 }, { pBlend, 25 } } },
+            { "Character, Vinyl Dust", { { vlHp, 60 }, { vlLp, 10000 }, { hsIn, 0 }, { cpChar, 0 }, { brIn, 0 }, { slot5, mScroll }, { scDrive, 20 }, { scWow, 25 }, { scBump, 70 }, { scHiss, 35 }, { scSpeed, 0 }, { scAge, 80 }, { unIn, 0 }, { rvIn, 0 } } },
+            { "Character, Glass Shimmer", { { vlHp, 80 }, { eqHg, 4 }, { eqHf, 12000 }, { hsAmt, 40 }, { cpChar, 0 }, { slot5, mChoir }, { chVoices, 3 }, { chRate, 1.2f }, { chDepth, 25 }, { chWidth, 100 }, { chAge, 10 }, { chMix, 35 }, { slot6, mGilding }, { gdHighBoost, 5 }, { gdHighFreq, 6 }, { rvRoom, 3 }, { pBlend, 20 } } },
+            { "Character, Dark Weight", { { vlHp, 30 }, { vlLp, 8000 }, { eqHg, -2 }, { eqLg, 2.5f }, { hsIn, 0 }, { cpChar, 3 }, { cpRatio, 3 }, { brType, 2 }, { brDrive, 45 }, { brTone, -40 }, { unWeight, 45 }, { unTune, 55 }, { rvRoom, 4 }, { pBlend, 15 } } },
+            { "Character, Warm Opto Smooth", { { vlHp, 50 }, { eqLg, 1 }, { eqHg, 0.5f }, { hsAmt, 40 }, { cpChar, 0 }, { cpThr, -24 }, { cpRatio, 3.5f }, { cpAtt, 15 }, { cpRel, 250 }, { brType, 1 }, { brDrive, 20 }, { unIn, 0 }, { rvIn, 0 } } },
+
+            // ---- Space
+            { "Space, Small Room", { { hsIn, 0 }, { brIn, 0 }, { unIn, 0 }, { cpChar, 1 }, { cpRatio, 2 }, { rvRoom, 0 }, { rvSize, 30 }, { rvDecay, 0.5f }, { rvPre, 5 }, { pBlend, 25 } } },
+            { "Space, Chapel", { { hsIn, 0 }, { brIn, 0 }, { unIn, 0 }, { cpChar, 0 }, { cpRatio, 2 }, { rvRoom, 1 }, { rvSize, 65 }, { rvDecay, 2.4f }, { rvPre, 25 }, { pBlend, 30 } } },
+            { "Space, Cathedral", { { hsIn, 0 }, { brIn, 0 }, { unIn, 0 }, { cpChar, 0 }, { cpRatio, 2 }, { rvRoom, 2 }, { rvSize, 90 }, { rvDecay, 6 }, { rvPre, 40 }, { pBlend, 40 } } },
+            { "Space, Stone Crypt", { { vlHp, 80 }, { hsIn, 0 }, { brIn, 0 }, { unIn, 0 }, { cpChar, 0 }, { rvRoom, 4 }, { rvSize, 75 }, { rvDecay, 4.5f }, { rvPre, 20 }, { pBlend, 42 } } },
+            { "Space, Bright Plate", { { hsIn, 0 }, { brIn, 0 }, { unIn, 0 }, { cpChar, 1 }, { rvRoom, 3 }, { rvSize, 55 }, { rvDecay, 1.9f }, { rvPre, 10 }, { pBlend, 28 } } },
+            { "Space, Forest Clearing", { { vlHp, 70 }, { hsIn, 0 }, { brIn, 0 }, { unIn, 0 }, { cpChar, 0 }, { rvRoom, 5 }, { rvSize, 70 }, { rvDecay, 2.6f }, { rvPre, 35 }, { pBlend, 32 } } },
+            { "Space, Slapback Tape", { { hsIn, 0 }, { brIn, 0 }, { unIn, 0 }, { cpChar, 1 }, { slot7, mEchoes }, { ecTime, 110 }, { ecFb, 15 }, { ecTone, -25 }, { ecWear, 35 }, { ecMix, 100 }, { pBlend, 25 } } },
+            { "Space, Dub Chamber", { { vlHp, 60 }, { hsIn, 0 }, { brType, 1 }, { brDrive, 25 }, { unIn, 0 }, { slot7, mEchoes }, { ecTime, 380 }, { ecFb, 55 }, { ecTone, -40 }, { ecWear, 55 }, { ecScatter, 30 }, { ecMix, 100 }, { pBlend, 40 } } },
+            { "Space, Far Away", { { vlHp, 120 }, { vlLp, 7000 }, { hsIn, 0 }, { brIn, 0 }, { unIn, 0 }, { slot5, mPilgrim }, { pgDistance, 70 }, { pgAir, 65 }, { rvRoom, 1 }, { rvSize, 70 }, { rvDecay, 2.2f }, { pBlend, 30 } } },
+            { "Space, Seance", { { vlHp, 120 }, { vlHaunt, 60 }, { hsIn, 0 }, { brIn, 0 }, { unIn, 0 }, { cpChar, 0 }, { rvRoom, 4 }, { rvSize, 85 }, { rvDecay, 7 }, { rvSeance, 75 }, { rvPre, 30 }, { pBlend, 50 } } },
+            { "Space, Frozen Hall", { { hsIn, 0 }, { brIn, 0 }, { unIn, 0 }, { rvRoom, 2 }, { rvSize, 80 }, { rvDecay, 8 }, { rvFreeze, 1 }, { rvPre, 30 }, { pBlend, 35 } } },
+            { "Space, Ducked Hall", { { vlHp, 80 }, { hsAmt, 50 }, { brIn, 0 }, { unIn, 0 }, { cpChar, 1 }, { rvRoom, 1 }, { rvSize, 70 }, { rvDecay, 2.6f }, { rvDuck, 1 }, { pBlend, 40 } } },
         };
         return p;
+    }
+
+    // ---- Module presets: each card has its own. A preset sets only that card's controls (the others stay), after putting every one of
+    // the card's controls back to its default; the card's In switch is left alone. Your own are files, kept by the window.
+    struct ModPreset { const char* name; std::vector<std::pair<int, float>> values; };
+
+    struct ModRange { int first, last, twist; };   // a card's controls run from first to last, with a twist outside the run (-1: none)
+    inline ModRange moduleRange (int m)
+    {
+        switch (m)
+        {
+            case mVeil:      return { vlIn, vlDrive, vlHaunt };
+            case mLitany:    return { eqIn, eqShape, eqSwing };
+            case mHush:      return { hsIn, hsListen, hsMercy };
+            case mBinding:   return { cpIn, cpSchp, cpTremble };
+            case mBrand:     return { brIn, brAuto, brHunger };
+            case mUndertow:  return { unIn, unRoom, unPull };
+            case mApse:      return { rvIn, rvFreeze, rvSeance };
+            case mMeasure:   return { lmIn, lmTp, lmIron };
+            case mVigil:     return { vgIn, vgKey, -1 };
+            case mSeal:      return { seIn, seWax, -1 };
+            case mStrike:    return { stIn, stTune, -1 };
+            case mChoir:     return { chIn, chMix, -1 };
+            case mEchoes:    return { ecIn, ecMix, -1 };
+            case mGilding:   return { gdIn, gdHighAtten, -1 };
+            case mShackle:   return { shIn, shMix, -1 };
+            case mCovenant:  return { cvIn, cvOath, -1 };
+            case mScroll:    return { scIn, scAge, -1 };
+            case mShear:     return { srIn, srShatter, -1 };
+            case mWings:     return { wgIn, wgMono, -1 };
+            case mAbsolve:   return { abIn, abSharp, -1 };
+            case mPilgrim:   return { pgIn, pgSide, -1 };
+            case mFlagellant: return { flIn, flSacrifice, -1 };   // (Confession is a button, not a setting)
+            default:         return { -1, -2, -1 };
+        }
+    }
+    // the controls a module preset sets (not the In switch)
+    inline std::vector<int> moduleParams (int m)
+    {
+        std::vector<int> v;
+        const auto r = moduleRange (m);
+        for (int i = r.first + 1; i <= r.last; ++i) v.push_back (i);
+        if (r.twist >= 0) v.push_back (r.twist);
+        return v;
+    }
+
+    inline const std::vector<ModPreset>& modulePresets (int m)
+    {
+        static const std::vector<std::vector<ModPreset>> all = []
+        {
+            std::vector<std::vector<ModPreset>> a ((size_t) kNumModules);
+            a[mVeil] = {
+                { "Rumble Cut", { { vlHp, 60 }, { vlLp, 20000 } } },
+                { "Voice Band", { { vlHp, 100 }, { vlLp, 12000 } } },
+                { "Steep Low Cut", { { vlHp, 120 }, { vlSlope, 2 } } },
+                { "Air Roll-off", { { vlLp, 9000 }, { vlSlope, 0 } } },
+                { "Warm Veil", { { vlHp, 40 }, { vlLp, 11000 }, { vlDrive, 30 }, { vlHaunt, 20 } } },
+                { "Telephone", { { vlHp, 400 }, { vlLp, 3400 }, { vlSlope, 2 }, { vlDrive, 35 } } },
+                { "Lo-Fi Box", { { vlHp, 250 }, { vlLp, 5000 }, { vlSlope, 2 }, { vlDrive, 55 } } },
+                { "Haunted Veil", { { vlHp, 150 }, { vlLp, 7000 }, { vlHaunt, 80 } } },
+            };
+            a[mLitany] = {
+                { "Voice Presence", { { eqPg, 3.5f }, { eqPf, 3000 }, { eqBg, -2 }, { eqBf, 250 }, { eqHg, 1.5f } } },
+                { "Air and Sparkle", { { eqHg, 4 }, { eqHf, 12000 }, { eqPg, 1 }, { eqBg, 0 } } },
+                { "Low End Cut", { { eqLg, -4 }, { eqLf, 120 }, { eqBg, -2 }, { eqBf, 260 } } },
+                { "Warm Lows", { { eqLg, 3 }, { eqLf, 90 }, { eqBg, 1 }, { eqBf, 200 }, { eqHg, 0 } } },
+                { "Scoop", { { eqLg, 2 }, { eqBg, -4 }, { eqBf, 400 }, { eqShape, 0 }, { eqPg, -1 }, { eqPf, 2000 }, { eqHg, 3 } } },
+                { "De-Box", { { eqBg, -4 }, { eqBf, 320 }, { eqShape, 0 }, { eqPg, 1 } } },
+                { "Smile", { { eqLg, 3 }, { eqHg, 3 }, { eqPg, -2 }, { eqBg, -1 } } },
+                { "Telephone Band", { { eqLg, -12 }, { eqLf, 300 }, { eqHg, -8 }, { eqPg, 5 }, { eqPf, 1800 } } },
+            };
+            a[mHush] = {
+                { "Gentle", { { hsFreq, 7000 }, { hsAmt, 30 } } },
+                { "Standard", { { hsAmt, 45 } } },
+                { "Strong", { { hsAmt, 75 } } },
+                { "Female Voice", { { hsFreq, 8000 }, { hsAmt, 55 } } },
+                { "Male Voice", { { hsFreq, 5800 }, { hsAmt, 50 } } },
+                { "Soft S, Keep Air", { { hsAmt, 60 }, { hsMercy, 70 } } },
+                { "Narrator", { { hsFreq, 6500 }, { hsAmt, 55 }, { hsMercy, 30 } } },
+                { "Harsh Cymbals", { { hsFreq, 9500 }, { hsAmt, 60 } } },
+            };
+            a[mBinding] = {
+                { "Opto Leveller", { { cpChar, 0 }, { cpThr, -24 }, { cpRatio, 3 }, { cpAtt, 12 }, { cpRel, 200 } } },
+                { "Vocal VCA", { { cpChar, 1 }, { cpThr, -20 }, { cpRatio, 4 }, { cpAtt, 8 }, { cpRel, 90 } } },
+                { "FET Punch", { { cpChar, 2 }, { cpThr, -16 }, { cpRatio, 6 }, { cpAtt, 3 }, { cpRel, 60 } } },
+                { "Glue", { { cpChar, 3 }, { cpThr, -14 }, { cpRatio, 2 }, { cpAtt, 20 }, { cpRel, 150 }, { cpSchp, 1 } } },
+                { "Peak Catch", { { cpChar, 1 }, { cpThr, -10 }, { cpRatio, 10 }, { cpAtt, 0.5f }, { cpRel, 50 } } },
+                { "Gentle Touch", { { cpChar, 0 }, { cpThr, -28 }, { cpRatio, 2 }, { cpAtt, 15 }, { cpRel, 250 } } },
+                { "Drum Smash", { { cpChar, 2 }, { cpThr, -24 }, { cpRatio, 10 }, { cpAtt, 1 }, { cpRel, 120 } } },
+                { "Trembling Nerves", { { cpChar, 0 }, { cpThr, -22 }, { cpRatio, 4 }, { cpTremble, 70 } } },
+            };
+            a[mBrand] = {
+                { "Tape Warmth", { { brType, 0 }, { brDrive, 30 }, { brMix, 50 } } },
+                { "Tube Glow", { { brType, 1 }, { brDrive, 35 }, { brTone, -10 }, { brMix, 55 } } },
+                { "Iron Weight", { { brType, 2 }, { brDrive, 45 }, { brTone, -20 }, { brMix, 60 } } },
+                { "Diode Bite", { { brType, 3 }, { brDrive, 50 }, { brTone, 15 } } },
+                { "Fold Fire", { { brType, 4 }, { brDrive, 55 }, { brMix, 40 } } },
+                { "Rust Crackle", { { brType, 5 }, { brDrive, 50 }, { brMix, 45 }, { brHunger, 30 } } },
+                { "Parallel Crunch", { { brType, 3 }, { brDrive, 70 }, { brMix, 25 } } },
+                { "Hungry Tube", { { brType, 1 }, { brDrive, 40 }, { brHunger, 70 } } },
+            };
+            a[mUndertow] = {
+                { "Tighten Lows", { { unWeight, -50 }, { unTune, 70 }, { unRoom, 35 } } },
+                { "Fix Boom", { { unWeight, -75 }, { unTune, 60 }, { unRoom, 50 } } },
+                { "Add Weight", { { unWeight, 45 }, { unTune, 60 }, { unRoom, 20 } } },
+                { "Small Speaker Bass", { { unWeight, 60 }, { unTune, 90 }, { unRoom, 10 } } },
+                { "Sub Thump", { { unWeight, 70 }, { unTune, 45 }, { unRoom, 30 } } },
+                { "Make Room", { { unWeight, 0 }, { unTune, 120 }, { unRoom, 70 } } },
+                { "Door Shudder", { { unWeight, 30 }, { unTune, 55 }, { unPull, 70 } } },
+            };
+            a[mApse] = {
+                { "Small Booth", { { rvRoom, 0 }, { rvSize, 20 }, { rvDecay, 0.4f }, { rvPre, 5 } } },
+                { "Studio Chamber", { { rvRoom, 0 }, { rvSize, 45 }, { rvDecay, 0.9f }, { rvPre, 10 } } },
+                { "Small Hall", { { rvRoom, 1 }, { rvSize, 50 }, { rvDecay, 1.4f } } },
+                { "Cathedral", { { rvRoom, 2 }, { rvSize, 85 }, { rvDecay, 5 }, { rvPre, 30 } } },
+                { "Bright Plate", { { rvRoom, 3 }, { rvSize, 50 }, { rvDecay, 1.8f } } },
+                { "Stone Crypt", { { rvRoom, 4 }, { rvSize, 70 }, { rvDecay, 4 }, { rvPre, 20 } } },
+                { "Forest", { { rvRoom, 5 }, { rvSize, 60 }, { rvDecay, 2 } } },
+                { "Ducked Hall", { { rvRoom, 1 }, { rvSize, 60 }, { rvDecay, 2.2f }, { rvDuck, 1 } } },
+                { "Frozen Hall", { { rvRoom, 2 }, { rvSize, 80 }, { rvDecay, 8 }, { rvFreeze, 1 } } },
+                { "Seance", { { rvRoom, 4 }, { rvSize, 80 }, { rvDecay, 6 }, { rvSeance, 70 } } },
+            };
+            a[mMeasure] = {
+                { "Streaming -14", { { lmTarget, 0 }, { lmGain, 6 }, { lmCeil, -1 } } },
+                { "Game -16", { { lmTarget, 1 }, { lmGain, 5 }, { lmCeil, -1 } } },
+                { "Dialogue -23", { { lmTarget, 3 }, { lmGain, 2 }, { lmCeil, -3 } } },
+                { "Loud Master", { { lmTarget, 0 }, { lmGain, 10 }, { lmCeil, -0.5f }, { lmRel, 40 }, { lmIron, 20 } } },
+                { "Gentle Safety", { { lmGain, 2 }, { lmCeil, -1 }, { lmLook, 3 }, { lmRel, 120 } } },
+                { "Transparent", { { lmGain, 0 }, { lmLook, 5 }, { lmRel, 200 } } },
+                { "Iron Limiter", { { lmGain, 4 }, { lmIron, 60 } } },
+            };
+            a[mVigil] = {
+                { "Light Gate", { { vgThr, -55 }, { vgRange, 18 }, { vgRel, 150 } } },
+                { "Dialogue Gate", { { vgThr, -48 }, { vgRange, 25 }, { vgRel, 120 }, { vgKey, 120 } } },
+                { "Hard Gate", { { vgThr, -40 }, { vgRange, 60 }, { vgRel, 60 } } },
+                { "Noise Floor", { { vgThr, -60 }, { vgRange, 12 }, { vgRel, 300 } } },
+                { "Slow Door", { { vgThr, -45 }, { vgRange, 40 }, { vgRel, 600 }, { vgDarken, 60 } } },
+                { "Drum Tight", { { vgThr, -30 }, { vgRange, 50 }, { vgRel, 40 }, { vgKey, 100 } } },
+                { "Breath Remover", { { vgThr, -42 }, { vgRange, 30 }, { vgRel, 90 }, { vgKey, 200 } } },
+            };
+            a[mSeal] = {
+                { "Safe Peaks", { { seGain, 0 }, { seCeil, -1 }, { seRel, 120 }, { seWax, 30 } } },
+                { "Loud", { { seGain, 6 }, { seCeil, -0.5f }, { seRel, 80 }, { seWax, 40 } } },
+                { "Waxed Warm", { { seGain, 4 }, { seCeil, -1 }, { seRel, 200 }, { seWax, 80 } } },
+                { "Fast Brickwall", { { seGain, 8 }, { seCeil, -0.3f }, { seRel, 20 }, { seWax, 10 } } },
+                { "Gentle", { { seGain, 2 }, { seCeil, -2 }, { seRel, 300 }, { seWax, 60 } } },
+                { "Broadcast", { { seGain, 5 }, { seCeil, -1 }, { seRel, 150 }, { seWax, 50 } } },
+            };
+            a[mStrike] = {
+                { "Punch", { { stAttack, 45 }, { stSustain, -10 }, { stSpeed, 10 } } },
+                { "Snap", { { stAttack, 70 }, { stSustain, -30 }, { stSpeed, 5 } } },
+                { "Soften", { { stAttack, -40 } } },
+                { "Bloom", { { stSustain, 50 }, { stSpeed, 25 } } },
+                { "Dry Up", { { stSustain, -60 } } },
+                { "Anvil Ring", { { stAttack, 20 }, { stAnvil, 60 }, { stTune, 300 } } },
+                { "Deep Anvil", { { stAttack, 30 }, { stAnvil, 70 }, { stTune, 90 } } },
+                { "Click Fix", { { stAttack, -20 }, { stSpeed, 4 } } },
+            };
+            a[mChoir] = {
+                { "Subtle Double", { { chVoices, 1 }, { chRate, 0.4f }, { chDepth, 25 }, { chWidth, 60 }, { chAge, 20 }, { chMix, 35 } } },
+                { "Wide Chorus", { { chVoices, 2 }, { chRate, 0.8f }, { chDepth, 45 }, { chWidth, 90 }, { chMix, 50 } } },
+                { "Slow Ensemble", { { chVoices, 3 }, { chRate, 0.25f }, { chDepth, 55 }, { chWidth, 100 }, { chAge, 40 }, { chMix, 55 } } },
+                { "Tape Ensemble", { { chVoices, 2 }, { chDepth, 35 }, { chAge, 70 } } },
+                { "Seasick", { { chVoices, 1 }, { chRate, 0.15f }, { chDepth, 90 }, { chMix, 60 } } },
+                { "Fast Shimmer", { { chRate, 5 }, { chDepth, 25 }, { chMix, 40 } } },
+                { "Demon Choir", { { chVoices, 3 }, { chRate, 0.1f }, { chDepth, 80 }, { chAge, 90 }, { chMix, 70 } } },
+                { "Near Mono", { { chWidth, 10 }, { chMix, 35 } } },
+            };
+            a[mEchoes] = {
+                { "Slapback", { { ecTime, 110 }, { ecFb, 15 }, { ecMix, 22 } } },
+                { "Tape Eighth", { { ecTime, 320 }, { ecFb, 35 } } },
+                { "Dub", { { ecTime, 450 }, { ecFb, 60 }, { ecTone, -45 }, { ecWear, 55 }, { ecMix, 35 } } },
+                { "Ping Pong", { { ecTime, 280 }, { ecPing, 1 }, { ecFb, 40 } } },
+                { "Long Wash", { { ecTime, 900 }, { ecFb, 70 }, { ecTone, -35 }, { ecMix, 30 } } },
+                { "Scattered", { { ecTime, 380 }, { ecScatter, 70 }, { ecFb, 45 } } },
+                { "Worn Tape", { { ecWear, 85 }, { ecTone, -30 } } },
+                { "Doubler", { { ecTime, 30 }, { ecFb, 0 }, { ecMix, 40 } } },
+            };
+            a[mGilding] = {
+                { "Classic Lift", { { gdLowBoost, 3 }, { gdLowAtten, 2 }, { gdLowFreq, 2 }, { gdHighBoost, 3 }, { gdHighFreq, 4 } } },
+                { "Air", { { gdHighBoost, 5 }, { gdHighFreq, 6 } } },
+                { "Fat Low", { { gdLowBoost, 5 }, { gdLowAtten, 3 }, { gdLowFreq, 1 } } },
+                { "Vocal Silk", { { gdHighBoost, 4 }, { gdHighFreq, 3 }, { gdHighAtten, 2 } } },
+                { "Smooth Top", { { gdHighAtten, 5 } } },
+                { "Bright Presence", { { gdHighBoost, 4 }, { gdHighFreq, 1 } } },
+                { "Kick Drum", { { gdLowBoost, 6 }, { gdLowAtten, 3 }, { gdLowFreq, 2 } } },
+                { "Warm and Dark", { { gdLowBoost, 3 }, { gdLowFreq, 3 }, { gdHighAtten, 4 } } },
+            };
+            a[mShackle] = {
+                { "Smooth Squeeze", { { shSqueeze, 35 }, { shSpeed, 1 }, { shStrain, 40 }, { shRattle, 10 } } },
+                { "Slow Glow", { { shSqueeze, 45 }, { shSpeed, 0 }, { shStrain, 30 } } },
+                { "Fast Grab", { { shSqueeze, 55 }, { shSpeed, 2 } } },
+                { "Strained", { { shSqueeze, 65 }, { shStrain, 80 }, { shRattle, 30 } } },
+                { "Parallel Heavy", { { shSqueeze, 70 }, { shMix, 40 } } },
+                { "Gentle Bus", { { shSqueeze, 25 } } },
+                { "Rattling Tube", { { shSqueeze, 60 }, { shRattle, 70 } } },
+                { "Heavy Breathing", { { shSqueeze, 70 }, { shStrain, 100 }, { shSpeed, 0 } } },
+            };
+            a[mCovenant] = {
+                { "Gentle Glue", { { cvThr, -12 }, { cvRatio, 0 }, { cvAttack, 3 }, { cvRelease, 4 } } },
+                { "Drum Bus", { { cvThr, -16 }, { cvRatio, 1 }, { cvAttack, 2 }, { cvRelease, 1 } } },
+                { "Mix Bus 2:1", { { cvRatio, 1 }, { cvAttack, 3 }, { cvRelease, 4 } } },
+                { "Hard Glue 4:1", { { cvRatio, 2 }, { cvAttack, 3 }, { cvRelease, 2 } } },
+                { "Mid-Side Oath", { { cvOath, 1 } } },
+                { "Parallel Smash", { { cvThr, -24 }, { cvRatio, 3 }, { cvMix, 30 } } },
+                { "Slow Mastering", { { cvThr, -8 }, { cvRatio, 0 }, { cvAttack, 4 }, { cvRelease, 3 } } },
+                { "Fast Pump", { { cvThr, -20 }, { cvRatio, 2 }, { cvAttack, 1 }, { cvRelease, 0 } } },
+            };
+            a[mScroll] = {
+                { "Clean Tape", { { scDrive, 25 }, { scWow, 10 }, { scFlutter, 10 }, { scSpeed, 2 } } },
+                { "Warm 15 ips", { { scDrive, 40 }, { scSpeed, 1 } } },
+                { "Cassette", { { scDrive, 55 }, { scWow, 40 }, { scFlutter, 35 }, { scHiss, 30 }, { scSpeed, 0 }, { scAge, 30 } } },
+                { "Worn Reel", { { scWow, 55 }, { scFlutter, 45 }, { scAge, 70 }, { scHiss, 35 } } },
+                { "Hot Tape", { { scDrive, 80 }, { scBump, 70 } } },
+                { "Seasick Tape", { { scWow, 90 }, { scFlutter, 20 } } },
+                { "Dusty Archive", { { scAge, 90 }, { scHiss, 50 }, { scSpeed, 0 } } },
+                { "Subtle Glue", { { scDrive, 20 }, { scWow, 5 }, { scFlutter, 5 }, { scBump, 30 } } },
+            };
+            a[mShear] = {
+                { "Soft Round", { { srType, 0 }, { srInput, 3 }, { srCeil, -2 } } },
+                { "Hard Clip", { { srType, 1 }, { srInput, 6 } } },
+                { "Tape Clip", { { srType, 2 }, { srInput, 5 } } },
+                { "Glass Brittle", { { srType, 3 }, { srInput, 6 }, { srShatter, 40 } } },
+                { "Loudness Clip", { { srType, 1 }, { srInput, 9 }, { srCeil, -3 }, { srOutput, 2 } } },
+                { "Peak Shave", { { srType, 0 }, { srInput, 1 }, { srCeil, -1 } } },
+                { "Crackle", { { srType, 3 }, { srInput, 8 }, { srShatter, 80 } } },
+            };
+            a[mWings] = {
+                { "Wider", { { wgWidth, 130 }, { wgBass, 120 } } },
+                { "Mono Check", { { wgMono, 1 } } },
+                { "Narrow", { { wgWidth, 60 } } },
+                { "Breathing Wide", { { wgWidth, 140 }, { wgFlap, 60 }, { wgRate, 0.15f }, { wgBass, 100 } } },
+                { "Safe Wide", { { wgWidth, 120 }, { wgBass, 200 } } },
+                { "Mono Lows", { { wgBass, 250 } } },
+                { "Big Flap", { { wgWidth, 160 }, { wgFlap, 90 }, { wgRate, 0.5f } } },
+                { "Hyper Wide", { { wgWidth, 190 }, { wgBass, 160 } } },
+            };
+            a[mAbsolve] = {
+                { "Gentle Tame", { { abDepth, 30 } } },
+                { "Resonance Hunter", { { abDepth, 60 }, { abSharp, 70 } } },
+                { "Tame Lows", { { abFocus, 1 }, { abDepth, 55 } } },
+                { "Tame Mids", { { abFocus, 2 }, { abDepth, 50 } } },
+                { "Tame Highs", { { abFocus, 3 }, { abDepth, 50 } } },
+                { "Fast Smoothing", { { abSpeed, 85 } } },
+                { "Surgical", { { abDepth, 45 }, { abSharp, 90 }, { abSpeed, 40 } } },
+                { "Heavy Ring Fix", { { abDepth, 85 }, { abSharp, 60 } } },
+            };
+            a[mPilgrim] = {
+                { "Near", { { pgDistance, 15 } } },
+                { "Across the Room", { { pgDistance, 35 } } },
+                { "Far Away", { { pgDistance, 65 }, { pgAir, 60 } } },
+                { "Horizon", { { pgDistance, 90 }, { pgAir, 70 } } },
+                { "Walking Past", { { pgDistance, 40 }, { pgWander, 70 } } },
+                { "Left Hand", { { pgDistance, 25 }, { pgSide, -70 } } },
+                { "Right Hand", { { pgDistance, 25 }, { pgSide, 70 } } },
+                { "Dry Air", { { pgDistance, 55 }, { pgAir, 15 } } },
+            };
+            a[mFlagellant] = {
+                { "Monk Calm", { { flVoice, 0 }, { flVow, -20 }, { flPenance, 3 }, { flOmen, 15 }, { flAbsolution, 200 } } },
+                { "Zealot Bite", { { flVoice, 1 }, { flVow, -24 }, { flPenance, 6 }, { flOmen, 3 }, { flAbsolution, 80 } } },
+                { "Heretic Wander", { { flVoice, 2 }, { flVow, -22 }, { flPenance, 4 }, { flAbsolution, 250 } } },
+                { "Width Tamer", { { flHeresy, 1 }, { flVow, -20 } } },
+                { "Tilt Fix", { { flHeresy, 2 }, { flVow, -20 } } },
+                { "Warm Penance", { { flSacrifice, 1 }, { flVow, -26 }, { flPenance, 5 } } },
+                { "Parallel Mercy", { { flCommunion, 40 }, { flVow, -30 }, { flPenance, 8 } } },
+                { "Heavy Guilt", { { flVow, -30 }, { flPenance, 10 }, { flAbsolution, 600 } } },
+            };
+            return a;
+        }();
+        static const std::vector<ModPreset> none;
+        return (m >= 0 && m < kNumModules) ? all[(size_t) m] : none;
     }
 
     inline const char* help (int p)

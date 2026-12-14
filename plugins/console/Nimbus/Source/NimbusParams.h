@@ -55,6 +55,8 @@ namespace nmb
         // page 3 (GAME): a steady bed, and a charge that discharges in a burst
         pStability, pChargeTime, pDischarge, pDischargeAuto,
         pGDist,                                                                     // the game Distance, shared by every console (SkDistance.h)
+        // 1.19.0: Clouds Texture (the filter and diffuser on Texture and Density) and the Looping Delay's time glide; appended so older sessions keep their slots
+        pCloudsTex, pDelGlide,
         kNumParams
     };
 
@@ -129,6 +131,8 @@ namespace nmb
         sk::cont   ("discharge", "Discharge",   0.0f, 100.0f, 1.0f, 60.0f, 0, "%"),
         sk::toggle ("dischargeauto", "Auto Discharge", true),
         sk::cont   ("gdist", "Distance", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%"),
+        sk::toggle ("cloudstex", "Clouds Texture", false),
+        sk::cont   ("delglide", "Delay Glide", 0.0f, 2000.0f, 1.0f, 0.0f, 0, "ms", 250.0f),
     };
 
     inline const std::vector<sk::Preset>& presets()
@@ -271,6 +275,8 @@ namespace nmb
             case pChargeTime: return "Turns Charge on: how many seconds of sound it takes to fill the charge (0 is off). The cloud thickens as it fills. Quiet lets it leak away slowly.";
             case pDischarge: return "How big the burst is when the charge is released: more grains, thrown wider in pitch and place, scaled by how full the charge was.";
             case pDischargeAuto: return "Releases the charge by itself when it is full. Off: only the FIRE key (or a game) releases it. With Charge Time 0, FIRE still throws a small burst.";
+            case pCloudsTex: return "Texture and Density work as on Clouds. Stretch and Looping Delay: Texture sweeps a low-pass (below the middle) and a high-pass (above it) over the cloud, and Density smears it through a diffuser. Granular: Texture above 75 % smears the cloud through the diffuser instead of filtering single grains. Off: the old Texture.";
+            case pDelGlide:  return "Looping Delay: how long the delay time takes to follow Position (and Sync). While it moves, the pitch bends like a tape delay: longer time falls, shorter time rises. 0 jumps at once, as before.";
             case pFold:      return "On a 5.1 or 7.1 track, also feeds the centre and the surround channels into the cloud (the front pair only, when off).";
             default:        return "";
         }

@@ -1,4 +1,4 @@
-# Forged (0.3.0)
+# Forged (0.5.0)
 
 Cinematic hits, swings, braams and risers, every sound a physical model and nothing sampled. Sixteen pads of up to four layers, a
 drive into a short metallic Texture delay pair (after the SOMA Lyra-8 FX), a Hall and a finishing chain, out in stereo, 5.1 or 7.1.
@@ -34,14 +34,24 @@ had lost from the prototype (`reference/forge-v2-dsp.js`): the Punch knob, Body 
   Width, the sub, the stereo fold-down, and a true-peak look-ahead limiter at -1 dBTP.
 - `Source/ForgedDsp.h`: the kit's Dsp contract: parameters, MIDI, the window's bank and its undo, the meters, the pads saved with the session.
 - `Source/ForgedRender.h`: the offline render (takes, stems, WAV files in stereo, 5.1 and 7.1), plain C++.
-- `Source/ForgedParams.h`: 35 parameters (17 master, 16 pad levels, two switches), 8 master presets, help.
+- `Source/ForgedParams.h`: 35 parameters (17 master, 16 pad levels, two switches), 12 presets (each with its kit), help.
+- `Source/ForgedKits.h`: the eleven kits of sixteen pads that the presets load (written by `tools/forged_kits.py`, levels measured by
+  `tools/forged_kits_cal.cpp`).
 - `Source/ForgedProcessor.h`: saves the window's bank with the session and tells the host when the pads change.
 - `Source/ForgedEditor.*`: the window on the kit's `sk::ui::Editor` (since 0.3.0; see "The window").
 - `tests/forged_test.cpp`: every pad in stereo, 5.1 and 7.1; every mode and every knob at its ends; the Texture at its extremes; a 40-hit
-  burst; seeds; true peaks per pad at Volume 85 and 150; a full voice pool; the level of four modes at 44.1 to 192 kHz; Drive gliding; CPU.
+  burst; seeds; true peaks per pad at Volume 85 and 150; a full voice pool; the level of four modes at 44.1 to 192 kHz; Drive gliding; CPU;
+  every pad of every kit and 64 randomized pads (finite, sounding, under -1 dBTP at Volume 150, through the bank text).
 - `tests/dsp_test.cpp`: MIDI on 7.1; latency and sample-accurate notes at every block phase and host block size; edits with the host
   stopped; undo, redo and one step per drag; forged1, forged2 and bad text; Notes 36 to 51 only; pad levels; the fold-down; takes; choke,
-  solo and mute; Delay in beats; Land on end; the render's files.
+  solo and mute; Delay in beats; Land on end; the render's files; a preset loading its kit, Undo taking it back, and a program
+  set while a session restores keeping the saved pads.
+
+## Less distortion (0.5.0)
+At the default preset every factory pad drove the master 4 to 7 dB into the limiter, and a layer's Grit added up to 11 dB of gain before a
+hard fold. 0.5.0 makes Grit a soft saturation with no gain (unity at low level, a gentle fold only past 60 %), lowers the output into
+the limiter by 4.8 dB, the master Drive default from 12 to 4 % and the Texture Drive default from 50 to 35 %. Now the pads go at most
+2.5 dB into the limiter at the default Volume, most of them less, and the presets that used heavy drive (Trailer, Iron and rust) use about half of it.
 
 ## The Texture (after the Lyra-8 FX)
 The Lyra-8 FX is a dual delay whose two lines share one feedback path and can modulate each other, followed by distortion; with feedback
@@ -57,7 +67,7 @@ low-passed, saturating feedback loop that cannot run away. Controls: Texture (mi
   Stone smash, Glass shatter, Trailer hit, Braam, Braam drop, Riser to hit, Suck to boom. Their levels are trimmed so the pads sit within
   about 8 LU of each other on the default preset (27 LU in 0.1.0).
 - **Each pad**: a name (double-click to rename), Variation, up to four layers, Copy to (the copy gets its own name, "Name copy"),
-  Restore, a **Level** (a host parameter, below), **Takes** (new every hit; the same every hit, a seed lock; or cycling through 2 to
+  Restore (the pad as the preset's kit has it), **Randomize**, a **Level** (a host parameter, below), **Takes** (new every hit; the same every hit, a seed lock; or cycling through 2 to
   16 takes, a round robin, with a new seed on request), and a **Choke group** (1 to 8: a hit stops the other pads of its group with a
   10 ms fade).
 - **Each layer**: type (Strike, Swing, Brass, Rise: a row of blocks in each type's colour) and mode (the row under it, plain text with an
@@ -79,13 +89,19 @@ low-passed, saturating feedback loop that cannot run away. Controls: Texture (mi
 - **Output**: stereo (binaural is taken as stereo), 5.1 or 7.1, following the track; the kit's LFE Send feeds the sub. Instruments in the
   kit take no quad. **Fold to stereo** (a parameter) folds a surround track down to L and R (Lo/Ro: centre and surrounds at -3 dB, the
   LFE left out) before the limiter, to check a surround pad on headphones; leave it off for the real mix.
-- **Presets** change the master section only; the pads, their levels and the two switches are kept.
+- **Presets** (0.5.0) each load a kit of sixteen pads with a master section to suit it: Forge (the factory pads), Battlefield, Trailer,
+  Brass and braams, Whooshes, Fist fight, Stone and earth, Glass and ice, Iron and rust, Horror, Sci-fi armory and War drums. Undo takes a
+  kit back. Pad levels and the two switches are kept. A host that sets the program while it restores a session (within 1.5 s of the
+  state) does not replace the saved pads. The pads of each kit sit within about 7 LU of each other at its preset.
+- **Randomize** (0.5.0) makes a new sound on the chosen pad from a recipe that holds together: two materials struck at once, a whoosh into
+  a hit, a big stack, a braam over a drum, a riser or a suck that lands on a hit, or whooshes, with every mode and knob drawn from a range
+  that sounds like something and Grit kept low. The Bank menu randomizes all sixteen. Undo takes it back.
 
 ## The window (0.3.0)
 The house's wide Hand (`EditorSpec::frame = 3`, soft skin) with Forged's own accent, a hot iron red. Design size 900 x 624, scaled.
 - **Plate**: the sixteen pads (C1 to Eb2) on the left; "Around you" in the middle (where the chosen layer sits and moves, the layers
   sounding); the chosen pad on the right: its name (double-click to rename), Play, fewer or more layers, Copy to, Restore, the layer tiles
-  (generator, model, Mute and Solo; + Add), Silence all, Bank, Notes 36 to 51 only and Fold to stereo. The gear holds the LFE Send.
+  (generator, model, Mute and Solo; + Add), Silence all, Randomize, Bank, Notes 36 to 51 only and Fold to stereo. The gear holds the LFE Send.
 - **Tabs** under the plate, in the order the sound flows: Pad and layer, then Master and render.
 - **Pad and layer**: I the pad (Pad Level, Variation, Takes, Choke), II the source (Strike, Swing, Brass or Rise, the model and its
   controls), III the place (Level, Pitch, Delay with In beats, Direction, Spread, Hall Send, Movement, Land on end).

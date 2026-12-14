@@ -36,6 +36,9 @@ namespace pst
         s.room = clampv ((double) v[pRoom] / 100.0, 0.0, 1.0);
         s.seed = clampv ((int) std::lround (v[pSeed]), 1, 9999);
         s.vol = clampv ((double) v[pVolume] / 100.0, 0.0, 1.5);
+        s.weight = clampv ((double) v[pHeft] / 100.0, 0.0, 1.0);
+        s.smash = clampv ((double) v[pSmash] / 100.0, 0.0, 1.0);
+        s.punch = clampv ((double) v[pPunch] / 100.0, 0.0, 1.0);
         return s;
     }
 

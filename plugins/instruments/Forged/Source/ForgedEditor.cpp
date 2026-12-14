@@ -688,6 +688,10 @@ ForgedEditor::ForgedEditor (ForgedProcessor& p)
     buildPadPage();
     buildMasterPage();
     finish();
+    // card effects: on at Calm unless its own ON / OFF switch in the gear says OFF; a card shows them only while the pointer is on it
+    // (or one of its controls is turned), then they fade
+    sk::fx::useOwnSwitch ("forged");
+    cardFxWakeOnPointer();
     enableCardFx (true);
 
     // the page tabs say what is on them (and the hover help names them)
@@ -765,16 +769,21 @@ void ForgedEditor::buildPlate()
         if (P.n < kLayers) { P.L[P.n] = Layer(); model.layer = P.n; ++P.n; commit (true); showPad(); }
     });
     button ("Copy to", { 720, 38, 61, 24 }, "Copies this pad, every layer of it, onto another pad, as a copy with its own name.", [this] (juce::Button* b) { copyMenu (b); });
-    button ("Restore", { 785, 38, 59, 24 }, "Puts back this pad's factory sound (Undo takes it back).", [this] (juce::Button*)
+    button ("Restore", { 785, 38, 59, 24 }, "Puts back this pad as the preset's kit has it (Undo takes it back).", [this] (juce::Button*)
     {
-        model.pad() = factoryBank().pads[model.sel];
+        model.pad() = kitBank (kitIndex()).pads[model.sel];
         model.layer = juce::jmin (model.layer, model.pad().n - 1);
         commit (true); showPad();
     });
     for (int l = 0; l < kLayers; ++l)
         plate (std::make_unique<LayerTab> (model, l), { 546 + l * 75, 70, 71, 46 });
-    button ("Silence all", { 546, 124, 146, 24 }, "Stops every sound at once, tails and all.", [this] (juce::Button*) { typed.postEvent (Dsp::evPanic); });
-    button ("Bank", { 698, 124, 146, 24 }, "Saves all sixteen pads as a bank file (.forged), loads one, or puts back the factory pads.", [this] (juce::Button* b) { bankMenu (b); });
+    button ("Silence all", { 546, 124, 96, 24 }, "Stops every sound at once, tails and all.", [this] (juce::Button*) { typed.postEvent (Dsp::evPanic); });
+    button ("Randomize", { 646, 124, 96, 24 }, "Makes a new sound on this pad: a hit with its whoosh, a riser that lands, a braam over a drum, each layer's mode and knobs drawn at random (Undo takes it back). The Bank menu randomizes every pad.", [this] (juce::Button*)
+    {
+        randomize (model.sel);
+        commit (true); showPad();
+    });
+    button ("Bank", { 746, 124, 98, 24 }, "Saves all sixteen pads as a bank file (.forged), loads one, puts back the preset's kit or randomizes every pad.", [this] (juce::Button* b) { bankMenu (b); });
     plate (std::make_unique<sk::ui::ToggleRow> (proc, pNotesOnly, "Notes 36 to 51 only"), { 546, 156, 298, 22 });
     plate (std::make_unique<sk::ui::ToggleRow> (proc, pFold, "Fold to stereo"), { 546, 182, 298, 22 });
 }
@@ -1247,20 +1256,37 @@ void ForgedEditor::chokeMenu (juce::Component* from)
     });
 }
 
+// the kit of the preset on show (a user preset, or none: the factory pads)
+int ForgedEditor::kitIndex() const
+{
+    const int i = typed.getPresetIndex();
+    return i >= 0 && i < kNumKits && ! typed.isUserPreset (i) ? i : 0;
+}
+
+// a new sound on one pad (ForgedBank.h: randomizePad); the caller commits
+void ForgedEditor::randomize (int pad)
+{
+    Rng r ((std::uint32_t) juce::Random::getSystemRandom().nextInt() | 1u);
+    randomizePad (r, model.bank.pads[pad]);
+    model.layer = 0;
+}
+
 void ForgedEditor::bankMenu (juce::Component* from)
 {
     juce::PopupMenu m;
     m.addItem (1, "Save the bank as...");
     m.addItem (2, "Load a bank...");
     m.addSeparator();
-    m.addItem (3, "Put back all sixteen factory pads (Undo takes it back)");
+    m.addItem (3, "Put back all sixteen pads of the kit " + juce::String (kitName (kitIndex())) + " (Undo takes it back)");
+    m.addItem (4, "Randomize every pad (Undo takes it back)");
     juce::Component::SafePointer<ForgedEditor> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (from), [safe] (int r)
     {
         if (safe == nullptr) return;
         if (r == 1) safe->saveBank();
         else if (r == 2) safe->loadBank();
-        else if (r == 3) { safe->model.bank = factoryBank(); safe->commit (true); safe->showPad(); }
+        else if (r == 3) { safe->model.bank = kitBank (safe->kitIndex()); safe->commit (true); safe->showPad(); }
+        else if (r == 4) { for (int i = 0; i < kPads; ++i) safe->randomize (i); safe->commit (true); safe->showPad(); }
     });
 }
 

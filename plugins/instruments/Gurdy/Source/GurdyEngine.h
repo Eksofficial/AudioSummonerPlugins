@@ -42,6 +42,9 @@ namespace gdy
     constexpr int kFadeSlots = 8;  // room for stolen voices fading out (3 ms) beside them
     constexpr int kSlots = kVoices + 1 + kFadeSlots;   // the prototype needs 33: 32 sound, the 33rd is the one being added
     constexpr int kKit = 12, kSteps = 16, kPunch = 8, kInst = 8, kPats = 4, kChain = 16;
+    constexpr int kMaxSteps = 64;   // 0.5.0: a pattern is 1 to 64 steps long (kSteps, 16, is the prototype's and the default)
+    constexpr int kRates = 4;       // 0.5.0: a pattern's step: 1/8, 1/16, 1/16 triplet, 1/32
+    inline int stepsPerBeat (int rate) { static const int k[kRates] = { 2, 4, 6, 8 }; return k[rate < 0 ? 0 : rate >= kRates ? kRates - 1 : rate]; }
     constexpr double kAccent = 1.3;   // an accented step plays this much louder
 
     // Math.random(), seeded: mulberry32 (the same code is in tests/ref_render.js)
@@ -744,11 +747,32 @@ namespace gdy
                kpitch = 0.5, kdec = 0.5, klvl = 0.8, vol = 0.8, drone = 0, dlvl = 0.5;
     };
 
+    // A step's extras (0.5.0), one byte: bits 0-1 the chance (0: always, 1: 75 %, 2: 50 %, 3: 25 %), bits 2-3 the repeats
+    // minus one (a step plays 1 to 4 times, evenly through its length), bits 4-5 the melody's octave (0: as written, 1: up,
+    // 2: down; drums ignore it).
+    namespace sx
+    {
+        inline int chance (std::uint8_t x)  { return x & 3; }
+        inline int repeats (std::uint8_t x) { return ((x >> 2) & 3) + 1; }
+        inline int octave (std::uint8_t x)  { const int o = (x >> 4) & 3; return o == 1 ? 1 : o == 2 ? -1 : 0; }
+        inline double chanceOf (std::uint8_t x) { static const double c[4] = { 1.0, 0.75, 0.5, 0.25 }; return c[x & 3]; }
+        inline std::uint8_t make (int chance, int repeats, int octave)
+        {
+            const int o = octave > 0 ? 1 : octave < 0 ? 2 : 0;
+            return (std::uint8_t) ((std::clamp (chance, 0, 3)) | ((std::clamp (repeats, 1, 4) - 1) << 2) | (o << 4));
+        }
+    }
+
     struct Pattern
     {
-        std::uint8_t drums[kKit][kSteps] {};   // 0 off, 1 on, 2 on and accented
-        std::int8_t mel[kSteps] {};            // 0 rest, 1..10 a degree, -1 hold
-        std::uint8_t macc[kSteps] {};          // 1: the melody step is accented
+        std::uint8_t drums[kKit][kMaxSteps] {};   // 0 off, 1 on, 2 on and accented
+        std::int8_t mel[kMaxSteps] {};            // 0 rest, 1..10 a degree, -1 hold
+        std::uint8_t macc[kMaxSteps] {};          // 1: the melody step is accented
+        std::uint8_t dx[kKit][kMaxSteps] {};      // 0.5.0: each drum step's extras (sx)
+        std::uint8_t mx[kMaxSteps] {};            // 0.5.0: each melody step's extras (sx)
+        std::uint8_t len = kSteps, rate = 1;      // 0.5.0: 1 to 64 steps; the step, 0 to 3 (stepsPerBeat)
+        int length() const { return std::clamp ((int) len, 1, kMaxSteps); }
+        int stepRate() const { return std::clamp ((int) rate, 0, kRates - 1); }
     };
 
     // The four patterns (A to D), the chain and the pattern playing.
@@ -785,6 +809,11 @@ namespace gdy
         int queued = -1, chainPos = -1;   // a pattern waiting for the next bar; the chain's place
         bool playing = false; int step = -1; double ctr = 0;
         int lastStep = -1;   // the step most recently played (for the window)
+        // 0.5.0: the repeats of the step playing, and where the host's steps stand in the pattern
+        struct Rep { double at; int pad; double vel; int midi; };
+        static constexpr int kMaxRep = kKit * 3 + 3;
+        Rep rep[kMaxRep] {}; int nRep = 0;
+        long long lastAbs = 0, patStart = 0; bool hasAbs = false;
         double bellDamp = 0.0, bendTarget = 1.0;   // Bells damping 0..1; pitch bend as a frequency ratio
         StemOut* stems = nullptr;                    // offline renders only
 
@@ -834,14 +863,17 @@ namespace gdy
             const int i = d - 1, o = (int) std::floor (i / 7.0), k = ((i % 7) + 7) % 7;
             return base() + 12 * o + MODES[mode][k];
         }
-        double stepLen() const { return sr * 60 / p.bpm / 4; }
+        double stepLen() const { return sr * 60 / p.bpm / 4; }   // a sixteenth (the punch-in repeats, the Well)
+        // the playing pattern's step (0.5.0; the prototype's is always a sixteenth)
+        double patStepLen() const { return proto ? stepLen() : sr * 60 / p.bpm / stepsPerBeat (pat().stepRate()); }
+        int patLen() const { return proto ? kSteps : pat().length(); }
 
         // ("scale" message)
         void setScale (int r, int m, int o) { root = r; mode = std::clamp (m, 0, kModes - 1); oct = o; drone.tune (48 + root); }
         void setPlaying (bool on)
         {
             if (on && ! playing) { playing = true; step = -1; ctr = 0; chainPos = -1; }
-            else if (! on) { playing = false; noteOff (kSeqId); lastStep = -1; }
+            else if (! on) { playing = false; noteOff (kSeqId); lastStep = -1; nRep = 0; }
         }
         // panic: the prototype drops every voice at once; the plugin fades them out over 3 ms
         void panic()
@@ -928,7 +960,16 @@ namespace gdy
         // in free run (the chain moves on one pattern a bar).
         void doStep (int s, long long bar = -1)
         {
-            if (! proto && s == 0)
+            if (proto)
+            {
+                const Pattern& pt = bk.p[bk.cur];
+                for (int pd = 0; pd < kKit; ++pd) if (pt.drums[pd][s]) drum (pd, (s % 4 == 0 ? 0.95 : 0.8) * (pt.drums[pd][s] == 2 ? kAccent : 1.0));
+                const int v = pt.mel[s];
+                if (v != -1) { if (! (v > 0 && inst == 3)) noteOff (kSeqId); if (v > 0) noteOn (kSeqId, deg2midi (v), 0.85 * (pt.macc[s] ? kAccent : 1.0)); }
+                lastStep = s;
+                return;
+            }
+            if (s == 0)
             {
                 if (queued >= 0) { bk.cur = queued; queued = -1; }
                 else if (bk.chainOn)
@@ -941,15 +982,92 @@ namespace gdy
                     }
                 }
             }
+            playStep (s);
+        }
+
+        // One step of the playing pattern (0.5.0): its chance, its repeats spread through the step, the melody's octave.
+        // The chance draws from the engine's random numbers only for a step that has one, so a pattern without chances
+        // plays exactly as before.
+        void playStep (int s)
+        {
             const Pattern& pt = bk.p[bk.cur];
-            for (int pd = 0; pd < kKit; ++pd) if (pt.drums[pd][s]) drum (pd, (s % 4 == 0 ? 0.95 : 0.8) * (pt.drums[pd][s] == 2 ? kAccent : 1.0));
+            s = std::clamp (s, 0, kMaxSteps - 1);
+            nRep = 0;
+            const double sl = patStepLen();
+            const double beatVel = (s % std::max (1, stepsPerBeat (pt.stepRate())) == 0 ? 0.95 : 0.8);
+            for (int pd = 0; pd < kKit; ++pd)
+            {
+                if (! pt.drums[pd][s]) continue;
+                const std::uint8_t x = pt.dx[pd][s];
+                if (sx::chance (x) != 0 && rng.next() >= sx::chanceOf (x)) continue;
+                const double vel = beatVel * (pt.drums[pd][s] == 2 ? kAccent : 1.0);
+                drum (pd, vel);
+                const int r = sx::repeats (x);
+                for (int k = 1; k < r && nRep < kMaxRep; ++k) rep[nRep++] = { sl * k / r, pd, vel * (0.82 + 0.06 * k), -1 };
+            }
             const int v = pt.mel[s];
-            if (v != -1) { if (! (v > 0 && inst == 3)) noteOff (kSeqId); if (v > 0) noteOn (kSeqId, deg2midi (v), 0.85 * (pt.macc[s] ? kAccent : 1.0)); }
+            if (v != -1)
+            {
+                const std::uint8_t x = pt.mx[s];
+                const bool skip = v > 0 && sx::chance (x) != 0 && rng.next() >= sx::chanceOf (x);
+                if (! skip)
+                {
+                    if (! (v > 0 && inst == 3)) noteOff (kSeqId);
+                    if (v > 0)
+                    {
+                        const int midi = deg2midi (v) + 12 * sx::octave (x);
+                        const double vel = 0.85 * (pt.macc[s] ? kAccent : 1.0);
+                        noteOn (kSeqId, midi, vel);
+                        const int r = sx::repeats (x);
+                        for (int k = 1; k < r && nRep < kMaxRep; ++k) rep[nRep++] = { sl * k / r, -1, vel * 0.9, midi };
+                    }
+                }
+            }
             lastStep = s;
         }
 
+        // A step from the host's clock (0.5.0): `abs` counts the pattern's steps from the song's start. Steps one after
+        // another walk through the pattern and on to the next at its end (the chain moves one slot); a jump (a start, a
+        // loop, a locate) places every pattern as if they all had the playing one's length, so a loop plays the right
+        // pattern at the right step.
+        void hostStep (long long abs)
+        {
+            if (proto) { doStep ((int) (((abs % kSteps) + kSteps) % kSteps), floorDiv (abs, kSteps)); return; }
+            const bool next = hasAbs && abs == lastAbs + 1;
+            lastAbs = abs; hasAbs = true;
+            if (next)
+            {
+                const int pos = (int) (abs - patStart);
+                if (pos >= patLen() || pos < 0) { patStart = abs; doStep (0, -1); }
+                else playStep (pos);
+                return;
+            }
+            // a jump
+            nRep = 0;
+            int len = patLen();
+            long long cyc = floorDiv (abs, len);
+            if (queued >= 0) { bk.cur = queued; queued = -1; len = patLen(); cyc = floorDiv (abs, len); }
+            else if (bk.chainOn && bk.chainLen() > 0)
+            {
+                const int cl = bk.chainLen();
+                chainPos = (int) (((cyc % cl) + cl) % cl);
+                bk.cur = bk.chainAt (chainPos);
+                len = patLen(); cyc = floorDiv (abs, len);
+            }
+            const int pos = (int) (abs - cyc * len);
+            patStart = abs - pos;
+            playStep (pos);
+        }
+        // the host's grid changed under a new pattern's step (its rate): the step just played is its first
+        void rebaseHost (long long abs) { lastAbs = abs; patStart = abs; hasAbs = true; }
+        void forgetHost() { hasAbs = false; nRep = 0; }
+        static long long floorDiv (long long a, long long b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
+
         // Steps from outside (the host's clock): the plugin fires them itself and leaves `playing` off.
         void externalStep (int s, long long bar = -1) { doStep (((s % kSteps) + kSteps) % kSteps, bar); }
+
+        // samples until the next repeat of a step (0.5.0), or a large number if none waits
+        double nextRepIn() const { double m = 1.0e30; for (int k = 0; k < nRep; ++k) m = std::min (m, rep[k].at); return m; }
 
         // Render n (<= B) samples at L + off, R + off.
         void block (double* L, double* R, int off, int n)
@@ -957,9 +1075,29 @@ namespace gdy
             if (playing)
             {
                 ctr -= n;
-                while (ctr <= 0) { step = (step + 1) % 16; doStep (step); const double sw = p.swing * 0.6; ctr += stepLen() * (step % 2 == 0 ? 1 + sw : 1 - sw); }
+                while (ctr <= 0) { step = (step + 1) % patLen(); doStep (step); const double sw = p.swing * 0.6; ctr += patStepLen() * (step % 2 == 0 ? 1 + sw : 1 - sw); }
             }
-            if (proto) blockProto (L, R, off, n); else blockPlugin (L, R, off, n);
+            if (proto) { blockProto (L, R, off, n); return; }
+            // the repeats of a step (0.5.0): the block is cut where one falls due, so it lands on its sample
+            for (int done = 0; done < n;)
+            {
+                for (int k = 0; k < nRep;)
+                {
+                    if (rep[k].at <= 0.0)
+                    {
+                        const Rep r = rep[k]; rep[k] = rep[--nRep];
+                        if (r.pad >= 0) drum (r.pad, r.vel);
+                        else { if (inst != 3) noteOff (kSeqId); noteOn (kSeqId, r.midi, r.vel); }
+                    }
+                    else ++k;
+                }
+                int m = n - done;
+                const double nr = nextRepIn();
+                if (nr < (double) m) m = std::clamp ((int) std::ceil (nr - 1.0e-9), 1, m);
+                for (int k = 0; k < nRep; ++k) rep[k].at -= m;
+                blockPlugin (L, R, off + done, m);
+                done += m;
+            }
         }
 
         // voices that sound (the plugin does not count voices fading out after a steal)

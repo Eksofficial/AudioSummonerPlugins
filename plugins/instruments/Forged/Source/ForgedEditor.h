@@ -4,7 +4,7 @@
 // hot iron red with molten gold.
 //  - The plate: the sixteen pads (play and choose), "around you" (every speaker of the track, every sounding layer, and the
 //    chosen layer's direction, which you can drag), and the chosen pad: its name, Play, its layers (tabs with Mute and Solo),
-//    Copy to, Restore, Silence all, Bank, and the two switches Notes 36 to 51 only and Fold to stereo.
+//    Copy to, Restore, Silence all, Randomize, Bank, and the two switches Notes 36 to 51 only and Fold to stereo.
 //  - The cards follow the sound, left to right. Page "PAD AND LAYER": I the pad (its level, variation, takes, choke),
 //    II the source (the chosen layer's generator: type, model and its controls), III the place (where and when the layer
 //    plays). Page "MASTER AND RENDER": I the texture, II the hall, III the finish (and the limiter), IV the render.
@@ -245,6 +245,8 @@ private:
     void takesMenu (juce::Component*);
     void chokeMenu (juce::Component*);
     void bankMenu (juce::Component*);
+    int kitIndex() const;
+    void randomize (int pad);
     void formatMenu (juce::Component*);
     void saveBank();
     void loadBank();

@@ -2411,6 +2411,7 @@ namespace sk::ui
         {
             if (! juce::isPositiveAndBelow (i, (int) wakeParams.size())) return false;
             const int p = wakeParams[(size_t) i];
+            if (p == -2) return true;                    // (cardFxWakeOnPointer) any value: the pointer alone wakes it
             if (! juce::isPositiveAndBelow (p, proc.numParams())) return false;
             const auto& in = proc.info (p);
             return proc.getParam (p) >= in.hi - juce::jmax (1.0e-4f, 0.001f * (in.hi - in.lo));
@@ -3155,6 +3156,8 @@ namespace sk::ui
         // its main control (one parameter per card, in card order; -1 = never) is at the top of its range; it fades out three seconds after.
         // The rest of the window and the plate stay as they are with the effects off. Call before enableCardFx().
         void cardFxWakeOn (std::vector<int> mainParams) { fxWake = std::move (mainParams); sk::fx::wakeOnly() = true; }
+        // Opt-in: the same, with no control rule: a card wakes while the pointer is on it or one of its controls is turned.
+        void cardFxWakeOnPointer() { cardFxWakeOn (std::vector<int> (64, -2)); }
         // a gear pop-up's content with the card-effects switch at its foot (unchanged when the window has not called enableCardFx)
         std::unique_ptr<juce::Component> withFxSwitch (std::unique_ptr<juce::Component> c)
         {
@@ -3798,16 +3801,18 @@ namespace sk::ui
         {
             // three rows: Full / Calm / Off, the texture (stone, bone, obsidian), and the extras (embers, circle, cracks)
             explicit FxBox (sk::fx::EffectsSwitch::Colours c)
-                : sw (c, [] (float h) { return skc::sans (h); }),
+                : sw (c, [] (float h) { return skc::sans (h); }, {}, sk::fx::ownSwitch().isNotEmpty() ? sk::fx::EffectsSwitch::onOffRow : sk::fx::EffectsSwitch::modeRow),
                   tex (c, [] (float h) { return skc::sans (h); }, {}, sk::fx::EffectsSwitch::textureRow),
                   ext (c, [] (float h) { return skc::sans (h); }, {}, sk::fx::EffectsSwitch::extrasRow)
             {
+                const bool own = sk::fx::ownSwitch().isNotEmpty();   // (one ON / OFF row)
                 for (auto* r : { &sw, &tex, &ext })
                 {
+                    if (own && r != &sw) continue;
                     addAndMakeVisible (*r);
                     r->onChange = [this] (int) { repaint(); if (auto* k = findParentComponentOfClass<juce::CallOutBox>()) k->repaint(); };
                 }
-                setSize (290, 16 + 3 * 30);
+                setSize (290, 16 + (own ? 1 : 3) * 30);
             }
             void resized() override
             {

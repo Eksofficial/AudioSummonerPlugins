@@ -25,6 +25,7 @@
 #include "SkSpatial.h"
 #include "GurdyEngine.h"
 #include "GurdyParams.h"
+#include "GurdyGen.h"
 
 namespace gdy
 {
@@ -40,15 +41,17 @@ namespace gdy
             evNoteOff,      // a = id
             evDrum,         // a = pad, b = velocity (0..1; 0 = the old fixed 0.9)
             evPunch,        // a = punch-in, b = on
-            evDrumCell,     // a = pattern * 16 + row, b = step, c = 0 off, 1 on, 2 accented
-            evMelCell,      // a = pattern * 16 + step, b = -1 hold, 0 rest, 1..10 degree, c = accent
-            evClear,        // a = pattern
+            evDrumCell,     // a = pattern * 16 + row, b = step (0 to 63), c = 0 off, 1 on, 2 accented
+            evMelCell,      // a = pattern * 64 + step, b = -1 hold, 0 rest, 1..10 degree, c = accent
+            evClear,        // a = pattern (its length and step stay)
             evRecord,       // a = on
             evPanic,
             evSelect,       // a = pattern: now when stopped, at the next bar while playing
             evChain,        // a = on
             evChainSlot,    // a = slot, b = pattern or -1
-            evCopy          // a = from, b = to
+            evCopy,         // a = from, b = to
+            evStepX,        // 0.5.0: a = pattern * 64 + step, b = row (-1: the melody), c = the step's extras (sx)
+            evPatShape      // 0.5.0: a = pattern, b = length (1 to 64), c = step rate (0 to 3)
         };
 
         struct View
@@ -100,7 +103,7 @@ namespace gdy
             if (pi >= 0 || ex || st)
             {
                 beginWrite();
-                if (pi >= 0) { loadPreset (pi); editedMask &= (std::uint8_t) ~(1u << eng.bk.cur); }
+                if (pi >= 0) { const int was = eng.bk.cur; loadPreset (pi); editedMask &= (std::uint8_t) ~(1u << was); }
                 if (ex) { eng.bk = stagedExtra; eng.queued = -1; editedMask = 0; extraReady.store (false, std::memory_order_release); }
                 if (st)
                 {
@@ -240,13 +243,13 @@ namespace gdy
                 case evDrumCell:
                 {
                     const int pp = (int) a / 16, r = (int) a % 16, s = (int) b;
-                    if (pp >= 0 && pp < kPats && r >= 0 && r < kKit && s >= 0 && s < kSteps) { eng.bk.p[pp].drums[r][s] = (std::uint8_t) std::clamp ((int) c, 0, 2); markEdited (pp); }
+                    if (pp >= 0 && pp < kPats && r >= 0 && r < kKit && s >= 0 && s < kMaxSteps) { eng.bk.p[pp].drums[r][s] = (std::uint8_t) std::clamp ((int) c, 0, 2); markEdited (pp); }
                     break;
                 }
                 case evMelCell:
                 {
-                    const int pp = (int) a / 16, s = (int) a % 16;
-                    if (pp >= 0 && pp < kPats && s >= 0 && s < kSteps)
+                    const int pp = (int) a / kMaxSteps, s = (int) a % kMaxSteps;
+                    if (pp >= 0 && pp < kPats && s >= 0 && s < kMaxSteps)
                     {
                         auto& pt = eng.bk.p[pp];
                         pt.mel[s] = (std::int8_t) std::clamp ((int) b, -1, 10);
@@ -255,7 +258,7 @@ namespace gdy
                     }
                     break;
                 }
-                case evClear:    { const int pp = (int) a; if (pp >= 0 && pp < kPats) { eng.bk.p[pp] = Pattern(); markEdited (pp); } break; }
+                case evClear:    { const int pp = (int) a; if (pp >= 0 && pp < kPats) { auto& pt = eng.bk.p[pp]; const auto l = pt.len, rt = pt.rate; pt = Pattern(); pt.len = l; pt.rate = rt; markEdited (pp); } break; }
                 case evRecord:   rec = a > 0.5f; break;
                 case evPanic:    eng.panic(); clearSustain (false); for (int i = 0; i < kPunch; ++i) eng.punch (i, false); break;
                 case evSelect:   select ((int) a); break;
@@ -265,6 +268,29 @@ namespace gdy
                 {
                     const int f = (int) a, t = (int) b;
                     if (f >= 0 && f < kPats && t >= 0 && t < kPats && f != t) { eng.bk.p[t] = eng.bk.p[f]; markEdited (t); }
+                    break;
+                }
+                case evStepX:
+                {
+                    const int pp = (int) a / kMaxSteps, s = (int) a % kMaxSteps, r = (int) b;
+                    if (pp >= 0 && pp < kPats && s >= 0 && s < kMaxSteps && r >= -1 && r < kKit)
+                    {
+                        const auto x = (std::uint8_t) std::clamp ((int) c, 0, 63);
+                        if (r < 0) eng.bk.p[pp].mx[s] = x; else eng.bk.p[pp].dx[r][s] = x;
+                        markEdited (pp);
+                    }
+                    break;
+                }
+                case evPatShape:
+                {
+                    const int pp = (int) a;
+                    if (pp >= 0 && pp < kPats)
+                    {
+                        auto& pt = eng.bk.p[pp];
+                        pt.len = (std::uint8_t) std::clamp ((int) b, 1, kMaxSteps);
+                        pt.rate = (std::uint8_t) std::clamp ((int) c, 0, kRates - 1);
+                        markEdited (pp);
+                    }
                     break;
                 }
                 default: break;
@@ -343,30 +369,54 @@ namespace gdy
             return true;
         }
 
-        // "gurdy2;cur=0;chain=1;order=01-3;A=<12 drum rows of 16 of 0/1/2, joined by '/'>|<16 melody steps>;B=...;"
+        // "gurdy3;cur=0;chain=1;order=01-3;A=<12 drum rows of 0/1/2, joined by '/'>|<melody steps>|<length>,<rate>|<extras>;B=...;"
         // A melody step is -1 (hold), 0 (rest) or a degree 1 to 10; "!" after a degree is an accent; a drum cell 2 is
-        // an accented hit.
+        // an accented hit. The rows hold every step up to the pattern's length or its last used step, whichever is
+        // later (steps past the length are kept, so making a pattern longer again brings them back). The extras, only
+        // when a step has any: thirteen rows (the twelve drums, then the melody) of two hex digits a step, joined by
+        // '/'. (gurdy2, before 0.5.0, had sixteen steps and no length, rate or extras: 0.4.0 reads a gurdy3 pattern's
+        // first sixteen steps.)
         static std::string bankToText (const Bank& b)
         {
-            std::string s = "gurdy2;cur=" + std::to_string (std::clamp (b.cur, 0, kPats - 1)) + ";chain=" + (b.chainOn ? "1" : "0") + ";order=";
+            std::string s = "gurdy3;cur=" + std::to_string (std::clamp (b.cur, 0, kPats - 1)) + ";chain=" + (b.chainOn ? "1" : "0") + ";order=";
             {
                 std::string o; for (auto c : b.chain) o += c >= 0 ? (char) ('0' + c) : '-';
                 while (! o.empty() && o.back() == '-') o.pop_back();   // the slots as they are, '-' for an empty one
                 s += o + ';';
             }
+            static const char* hex = "0123456789abcdef";
             for (int p = 0; p < kPats; ++p)
             {
                 const Pattern& pt = b.p[p];
+                int w = pt.length(); bool anyX = false;
+                for (int i = 0; i < kMaxSteps; ++i)
+                {
+                    bool used = pt.mel[i] != 0 || pt.mx[i] != 0;
+                    for (int r = 0; r < kKit; ++r) used = used || pt.drums[r][i] != 0 || pt.dx[r][i] != 0;
+                    if (used) w = std::max (w, i + 1);
+                    anyX = anyX || pt.mx[i] != 0;
+                    for (int r = 0; r < kKit; ++r) anyX = anyX || pt.dx[r][i] != 0;
+                }
                 s += (char) ('A' + p); s += '=';
-                for (int r = 0; r < kKit; ++r) { for (int i = 0; i < kSteps; ++i) s += (char) ('0' + std::min<int> (2, pt.drums[r][i])); if (r < kKit - 1) s += '/'; }
+                for (int r = 0; r < kKit; ++r) { for (int i = 0; i < w; ++i) s += (char) ('0' + std::min<int> (2, pt.drums[r][i])); if (r < kKit - 1) s += '/'; }
                 s += '|';
-                for (int i = 0; i < kSteps; ++i) { s += std::to_string ((int) pt.mel[i]); if (pt.macc[i] && pt.mel[i] > 0) s += '!'; if (i < kSteps - 1) s += ','; }
+                for (int i = 0; i < w; ++i) { s += std::to_string ((int) pt.mel[i]); if (pt.macc[i] && pt.mel[i] > 0) s += '!'; if (i < w - 1) s += ','; }
+                s += '|' + std::to_string (pt.length()) + ',' + std::to_string (pt.stepRate());
+                if (anyX)
+                {
+                    s += '|';
+                    for (int r = 0; r <= kKit; ++r)
+                    {
+                        for (int i = 0; i < w; ++i) { const int x = r < kKit ? pt.dx[r][i] : pt.mx[i]; s += hex[(x >> 4) & 15]; s += hex[x & 15]; }
+                        if (r < kKit) s += '/';
+                    }
+                }
                 s += ';';
             }
             return s;
         }
 
-        // Reads "gurdy1;" (one pattern: it goes into A, the rest is cleared) and "gurdy2;" or later (what it knows of
+        // Reads "gurdy1;" (one pattern: it goes into A, the rest is cleared) and "gurdy2;", "gurdy3;" or later (what it knows of
         // it; a newer version's extra fields are skipped). False: nothing of ours, so `b` stays as it is. Never reads
         // past the text; a number is read to four digits at most.
         static bool textToBank (const std::string& s, Bank& b)
@@ -420,26 +470,47 @@ namespace gdy
                 }
                 else if (k.size() == 1 && k[0] >= 'A' && k[0] < 'A' + kPats)
                 {
+                    // the fields, split at '|': drums, melody, then (gurdy3) shape and extras
+                    std::string part[4]; { size_t q0 = 0; for (int i = 0; i < 4; ++i) { const size_t e2 = v.find ('|', q0); part[i] = v.substr (q0, e2 == std::string::npos ? std::string::npos : e2 - q0); if (e2 == std::string::npos) break; q0 = e2 + 1; } }
                     Pattern p; size_t q = 0;
-                    const size_t bar = v.find ('|');
-                    const size_t drumEnd = bar == std::string::npos ? v.size() : bar;
-                    for (int r = 0; r < kKit && q < drumEnd; ++r)
+                    const std::string& dr = part[0];
+                    for (int r = 0; r < kKit && q < dr.size(); ++r)
                     {
-                        for (int i = 0; i < kSteps && q < drumEnd && v[q] != '/'; ++i, ++q)
-                            p.drums[r][i] = (std::uint8_t) (v[q] == '2' ? 2 : v[q] == '1' ? 1 : 0);
-                        while (q < drumEnd && v[q] != '/') ++q;
-                        if (q < drumEnd) ++q;
+                        for (int i = 0; i < kMaxSteps && q < dr.size() && dr[q] != '/'; ++i, ++q)
+                            p.drums[r][i] = (std::uint8_t) (dr[q] == '2' ? 2 : dr[q] == '1' ? 1 : 0);
+                        while (q < dr.size() && dr[q] != '/') ++q;
+                        if (q < dr.size()) ++q;
                     }
-                    if (bar != std::string::npos)
+                    const std::string& ml = part[1];
+                    q = 0;
+                    for (int i = 0; i < kMaxSteps && q < ml.size(); ++i)
                     {
-                        q = bar + 1;
-                        for (int i = 0; i < kSteps && q < v.size(); ++i)
+                        int x = 0;
+                        if (readInt (ml, q, x)) p.mel[i] = (std::int8_t) std::clamp (x, -1, 10);
+                        if (q < ml.size() && ml[q] == '!') { p.macc[i] = p.mel[i] > 0 ? 1 : 0; ++q; }
+                        while (q < ml.size() && ml[q] != ',') ++q;
+                        if (q < ml.size()) ++q;
+                    }
+                    if (! part[2].empty())
+                    {
+                        q = 0; int l = kSteps, rt = 1;
+                        if (readInt (part[2], q, l)) p.len = (std::uint8_t) std::clamp (l, 1, kMaxSteps);
+                        if (q < part[2].size() && part[2][q] == ',') { ++q; if (readInt (part[2], q, rt)) p.rate = (std::uint8_t) std::clamp (rt, 0, kRates - 1); }
+                    }
+                    if (! part[3].empty())
+                    {
+                        const std::string& xs = part[3]; q = 0;
+                        auto hv = [] (char ch) { return ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 : -1; };
+                        for (int r = 0; r <= kKit && q < xs.size(); ++r)
                         {
-                            int x = 0;
-                            if (readInt (v, q, x)) p.mel[i] = (std::int8_t) std::clamp (x, -1, 10);
-                            if (q < v.size() && v[q] == '!') { p.macc[i] = p.mel[i] > 0 ? 1 : 0; ++q; }
-                            while (q < v.size() && v[q] != ',') ++q;
-                            if (q < v.size()) ++q;
+                            for (int i = 0; i < kMaxSteps && q + 1 < xs.size() && xs[q] != '/' && xs[q + 1] != '/'; ++i, q += 2)
+                            {
+                                const int h = hv (xs[q]), l2 = hv (xs[q + 1]);
+                                const auto x = (std::uint8_t) (h < 0 || l2 < 0 ? 0 : ((h << 4) | l2) & 63);
+                                if (r < kKit) p.dx[r][i] = x; else p.mx[i] = x;
+                            }
+                            while (q < xs.size() && xs[q] != '/') ++q;
+                            if (q < xs.size()) ++q;
                         }
                     }
                     nb.p[k[0] - 'A'] = p; any = true;
@@ -565,7 +636,15 @@ namespace gdy
 
         void loadPreset (int index)
         {
-            if (index < 0 || index >= (int) (sizeof (kPatterns) / sizeof (kPatterns[0]))) return;
+            constexpr int nOld = (int) (sizeof (kPatterns) / sizeof (kPatterns[0]));
+            if (index >= nOld && index < nOld + gen::kNumSongs)
+            {
+                // 0.5.0's presets: a whole song, four patterns and a chain, built from its recipe
+                gen::makeSong (gen::kSongs[index - nOld], eng.bk);
+                eng.queued = -1; eng.chainPos = -1; eng.forgetHost(); editedMask = 0;
+                return;
+            }
+            if (index < 0 || index >= nOld) return;
             const auto& src = kPatterns[index]; Pattern p;
             for (int r = 0; r < kKit; ++r) if (src.drums[r] != nullptr) for (int i = 0; i < kSteps; ++i) p.drums[r][i] = src.drums[r][i] == 'x' ? 1 : 0;
             for (int i = 0; i < kSteps; ++i) p.mel[i] = src.mel[i];
@@ -579,8 +658,8 @@ namespace gdy
             if (! rec || ! wasRunning || eng.lastStep < 0) return -1;
             int s = eng.lastStep; long long since = sampleClock - stepClock;
             if (since < 0) { if (prevStep < 0) return eng.lastStep; s = prevStep; since = sampleClock - prevStepClock; }
-            const double len = eng.stepLen();
-            return (double) since > len / 2 ? (s + 1) % kSteps : s;
+            const double len = eng.patStepLen();
+            return (double) since > len / 2 ? (s + 1) % eng.patLen() : s;
         }
         void recordDrum (int pad, bool accent)
         {
@@ -604,16 +683,17 @@ namespace gdy
             beginWrite(); auto& pt = eng.pat(); pt.mel[s] = (std::int8_t) best; pt.macc[s] = accent ? 1 : 0; markEdited (eng.bk.cur); endWrite();
         }
 
-        // the host's step at a bar position (sixteenths, swung in pairs) and where the next step starts
+        // the host's step at a bar position (the playing pattern's steps, swung in pairs) and where the next step starts
+        double pairLen() const { return 2.0 / stepsPerBeat (eng.pat().stepRate()); }
         long long stepAt (double ppq) const
         {
-            const double pairs = ppq / 0.5, pair = std::floor (pairs), sw = eng.p.swing * 0.6;
+            const double pl = pairLen(), pairs = ppq / pl, pair = std::floor (pairs), sw = eng.p.swing * 0.6;
             return (long long) pair * 2 + ((pairs - pair) >= 0.5 * (1.0 + sw) ? 1 : 0);
         }
         double nextBoundary (double ppq) const
         {
-            const double pairs = ppq / 0.5, pair = std::floor (pairs), sw = eng.p.swing * 0.6, mid = 0.5 * (1.0 + sw);
-            return ((pairs - pair) < mid ? pair + mid : pair + 1.0) * 0.5;
+            const double pl = pairLen(), pairs = ppq / pl, pair = std::floor (pairs), sw = eng.p.swing * 0.6, mid = 0.5 * (1.0 + sw);
+            return ((pairs - pair) < mid ? pair + mid : pair + 1.0) * pl;
         }
         static long long floorDiv (long long a, long long b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
         void noteStep (int off) { prevStep = stepNow; prevStepClock = stepClock; stepNow = eng.lastStep; stepClock = sampleClock + off; }
@@ -626,7 +706,7 @@ namespace gdy
             if (follow)
             {
                 if (eng.playing) eng.setPlaying (false);
-                if (! running && wasRunning) { eng.noteOff (Engine::kSeqId); hostStep = kNoStep; eng.lastStep = -1; }
+                if (! running && wasRunning) { eng.noteOff (Engine::kSeqId); hostStep = kNoStep; eng.lastStep = -1; eng.forgetHost(); }
             }
             else
             {
@@ -648,9 +728,17 @@ namespace gdy
                     const double pps = hostBpm / (60.0 * rate);
                     const double ppq = hostPpq + ((double) (sinceHost + off) + 1.0e-3) * pps;
                     const long long s = stepAt (ppq);
-                    if (s != hostStep) { hostStep = s; eng.externalStep ((int) (((s % kSteps) + kSteps) % kSteps), floorDiv (s, kSteps)); noteStep (off); }
+                    if (s != hostStep)
+                    {
+                        const int rateWas = eng.pat().stepRate();
+                        hostStep = s; eng.hostStep (s); noteStep (off);
+                        // a pattern with another step began: count the host's steps in its step from here
+                        if (eng.pat().stepRate() != rateWas) { hostStep = stepAt (ppq); eng.rebaseHost (hostStep); }
+                    }
                     const double k = (nextBoundary (ppq) - ppq) / pps;
                     if (k < (double) n) n = std::clamp ((int) std::ceil (k - 1.0e-9), 1, n);
+                    const double rr = eng.nextRepIn();
+                    if (rr < (double) n) n = std::clamp ((int) std::ceil (rr - 1.0e-9), 1, n);
                     eng.block (bufL, bufR, off, n);
                 }
                 else if (! follow && running)
@@ -658,6 +746,8 @@ namespace gdy
                     // the engine fires a step at the start of the piece in which its counter runs out
                     const double c = eng.ctr;
                     if (c > 1.0 && c < (double) n) n = std::max (1, (int) std::ceil (c) - 1);
+                    const double rr = eng.nextRepIn();
+                    if (rr < (double) n) n = std::clamp ((int) std::ceil (rr - 1.0e-9), 1, n);
                     const int before = eng.lastStep;
                     eng.block (bufL, bufR, off, n);
                     if (eng.lastStep != before) noteStep (off);

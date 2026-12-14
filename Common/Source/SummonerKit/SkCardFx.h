@@ -54,13 +54,22 @@ namespace sk::fx
         }
         return def;
     }
+    // Opt-in (Beastiary, useOwnSwitch): this plugin's own ON / OFF instead of the shared switch, kept in its own file
+    // (AudioSummoner/card-effects-<name>.txt, "on=1"); ON is Calm and is the default; no texture or embers choice (the plugin's defaults).
+    inline juce::String& ownSwitch() { static juce::String s; return s; }
+    inline juce::File ownFile() { return prefFile().getSiblingFile ("card-effects-" + ownSwitch() + ".txt"); }
     inline Prefs readPrefs()
     {
-        const auto s = prefFile().loadFileAsString();
         Prefs p;
-        p.fx = prefKey (s, "fx", off, 2);
-        p.tex = prefKey (s, "tex", stoneTex, 2);
-        p.extras = prefKey (s, "embers", 0, 1) ? embersFx : 0;
+        if (ownSwitch().isNotEmpty())
+            p.fx = prefKey (ownFile().loadFileAsString(), "on", 1, 1) ? calm : off;
+        else
+        {
+            const auto s = prefFile().loadFileAsString();
+            p.fx = prefKey (s, "fx", off, 2);
+            p.tex = prefKey (s, "tex", stoneTex, 2);
+            p.extras = prefKey (s, "embers", 0, 1) ? embersFx : 0;
+        }
         // (the screenshot tool)
         if (const char* e = std::getenv ("SK_CARD_FX")) p.fx = juce::jlimit (0, 2, std::atoi (e));
         if (const char* e = std::getenv ("SK_CARD_TEX")) { const juce::String t (e); p.tex = t == "bone" ? boneTex : (t == "obsidian" ? obsidianTex : stoneTex); }
@@ -95,6 +104,13 @@ namespace sk::fx
     inline void writePrefs()
     {
         readAt() = juce::Time::currentTimeMillis();
+        if (ownSwitch().isNotEmpty())   // (its own file only: the shared switch is left alone)
+        {
+            const auto o = ownFile();
+            o.getParentDirectory().createDirectory();
+            o.replaceWithText ("on=" + juce::String (modeRef().load() != off ? 1 : 0) + "\n");
+            return;
+        }
         const auto f = prefFile();
         f.getParentDirectory().createDirectory();
         const int x = extrasRef().load();
@@ -104,6 +120,13 @@ namespace sk::fx
     inline void setMode (int m)     { modeRef() = juce::jlimit (0, 2, m); writePrefs(); }
     inline void setTexture (int t)  { texRef() = juce::jlimit (0, 2, t); writePrefs(); }
     inline void setExtra (int e, bool on) { extrasRef() = on ? (extrasRef().load() | e) : (extrasRef().load() & ~e); writePrefs(); }
+    inline void useOwnSwitch (const juce::String& name)
+    {
+        ownSwitch() = name;
+        const auto p = readPrefs();
+        modeRef() = p.fx; texRef() = p.tex; extrasRef() = p.extras;
+        readAt() = juce::Time::currentTimeMillis();
+    }
     inline const char* modeName (int m) { return m == full ? "Full" : (m == calm ? "Calm" : "Off"); }
 
     // this plugin's window asked for the plate's stone and fog (sk::ui::Editor::enableCardFx sets it; one binary per plugin)
@@ -1031,13 +1054,14 @@ namespace sk::fx
     {
     public:
         struct Colours { juce::Colour ink, dim, accent, line, fill; };
-        enum Kind { modeRow = 0, textureRow = 1, extrasRow = 2 };
+        enum Kind { modeRow = 0, textureRow = 1, extrasRow = 2, onOffRow = 3 };   // (onOffRow: a plugin with its own switch, ON = Calm)
         EffectsSwitch (Colours c, std::function<juce::Font (float)> fontIn = {}, juce::String labelIn = {}, int kindIn = modeRow)
             : col (c), font (std::move (fontIn)), label (std::move (labelIn)), kind (kindIn)
         {
             if (label.isEmpty()) label = kind == textureRow ? "TEXTURE" : (kind == extrasRow ? "EMBERS" : "CARD EFFECTS");
             setTooltip (kind == textureRow ? "The texture of the window while the card effects are on: ossuary bone, or obsidian with ember veins."
                       : kind == extrasRow  ? "Embers and ash while the card effects are on: a short burst rises when the sound turns suddenly loud, never over a control."
+                      : kind == onOffRow   ? "Card effects in this plugin's window: On or Off."
                                            : "Card effects: finishes, stone and a glow that follows the sound. Full, Calm or Off; every Audio Summoner plugin on this computer follows this switch.");
             setSize (250, 26);
             shown = state();
@@ -1050,7 +1074,7 @@ namespace sk::fx
             auto f = [this] (float h) { return font ? font (h) : juce::Font (juce::FontOptions (h)); };
             const auto b = getLocalBounds().toFloat();
             const float lw = b.getWidth() * 0.40f;
-            const bool live = kind == modeRow || mode() != off;   // (the rows under the switch are dimmed while it is off)
+            const bool live = kind == modeRow || kind == onOffRow || mode() != off;   // (the rows under the switch are dimmed while it is off)
             g.setColour (col.dim);
             g.setFont (f (10.0f));
             g.drawFittedText (label, b.withWidth (lw - 4.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
@@ -1077,12 +1101,13 @@ namespace sk::fx
             const int k = juce::jlimit (0, count() - 1, (int) (x / ((b.getWidth() - lw) / (float) count())));
             static const int order[3] = { full, calm, off };
             if (kind == modeRow)         setMode (order[k]);
+            else if (kind == onOffRow)   setMode (k == 0 ? calm : off);
             else if (kind == textureRow) setTexture (k == 0 ? boneTex : obsidianTex);
             else                         setExtra (embersFx, k == 0);
             shown = state();
             repaint();
             if (auto* p = getParentComponent()) p->repaint();   // (the rows under the switch dim with it)
-            if (onChange) onChange (kind == modeRow ? order[k] : k);
+            if (onChange) onChange (kind == modeRow ? order[k] : (kind == onOffRow ? (k == 0 ? calm : off) : k));
         }
 
     private:
@@ -1096,6 +1121,7 @@ namespace sk::fx
         {
             static const int order[3] = { full, calm, off };
             if (kind == modeRow) return order[k] == mode();
+            if (kind == onOffRow) return (k == 0) == (mode() != off);
             if (kind == textureRow) return (handTexture() == obsidianTex) == (k == 1);
             return ((extrasRef().load() & embersFx) != 0) == (k == 0);
         }
@@ -1104,7 +1130,7 @@ namespace sk::fx
             static const char* m[3] = { "FULL", "CALM", "OFF" };
             static const char* t[2] = { "BONE", "OBSIDIAN" };
             static const char* x[2] = { "ON", "OFF" };
-            return kind == modeRow ? m[k] : (kind == textureRow ? t[k] : x[k]);
+            return kind == modeRow ? m[k] : (kind == textureRow ? t[k] : x[k]);   // (onOffRow: ON / OFF, as the extras)
         }
         void timerCallback() override { if (state() != shown) { shown = state(); repaint(); } }
     };
@@ -1113,14 +1139,16 @@ namespace sk::fx
     class WithSwitch : public juce::Component
     {
     public:
-        static constexpr int kFoot = 40 + 2 * 30;   // the switch, then the TEXTURE and EMBERS rows
+        // the switch, then the TEXTURE and EMBERS rows (a plugin with its own switch: one ON / OFF row)
+        const bool own = ownSwitch().isNotEmpty();
+        const int kFoot = own ? 40 : 40 + 2 * 30;
         WithSwitch (std::unique_ptr<juce::Component> c, EffectsSwitch::Colours col, std::function<juce::Font (float)> font = {})
-            : content (std::move (c)), sw (col, font), tex (col, font, {}, EffectsSwitch::textureRow), ext (col, font, {}, EffectsSwitch::extrasRow)
+            : content (std::move (c)), sw (col, font, {}, own ? EffectsSwitch::onOffRow : EffectsSwitch::modeRow),
+              tex (col, font, {}, EffectsSwitch::textureRow), ext (col, font, {}, EffectsSwitch::extrasRow)
         {
             addAndMakeVisible (*content);
             addAndMakeVisible (sw);
-            addAndMakeVisible (tex);
-            addAndMakeVisible (ext);
+            if (! own) { addAndMakeVisible (tex); addAndMakeVisible (ext); }
             line = col.line;
             setSize (juce::jmax (content->getWidth(), 260), content->getHeight() + kFoot);
         }

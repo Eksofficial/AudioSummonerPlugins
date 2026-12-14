@@ -1,7 +1,7 @@
 #pragma once
 
 // Gurdy parameter table, presets and help. Every control of the prototype is a parameter, so hosts can automate
-// it; the 16-step pattern is engine state of its own (GurdyDsp.h: saved with the session, set by the presets).
+// it; the patterns (0.5.0: up to 64 steps) are engine state of their own (GurdyDsp.h: saved with the session, set by the presets).
 
 #include "SkParams.h"
 
@@ -127,6 +127,39 @@ namespace gdy
             { "Tavern",       { { pTempo, 148 }, { pSwing, 14 }, { pInst, 0 }, { pKey, 7 }, { pMode, 3 }, { pDrone, 0 } } },
             { "Ride out",     { { pTempo, 112 }, { pInst, 5 }, { pMode, 3 } } },
             { "Empty",        { { pTempo, 120 }, { pInst, 0 }, { pDrone, 0 } } },
+            // 0.5.0: songs, four patterns and a chain each (GurdyGen.h kSongs, in this order)
+            { "Tavern brawl",     { {pInst,0}, {pKey,7}, {pMode,3}, {pTempo,152}, {pSwing,18}, {pDrone,0}, {pDrive,25} } },
+            { "Dungeon crawl",    { {pInst,1}, {pKey,2}, {pMode,1}, {pTempo,92}, {pReverb,55}, {pSize,80} } },
+            { "Boss approaches",  { {pInst,5}, {pKey,0}, {pMode,1}, {pTempo,128}, {pDrive,40}, {pKitLevel,90} } },
+            { "Village morning",  { {pInst,4}, {pKey,5}, {pMode,5}, {pTempo,104}, {pSwing,10}, {pReverb,35}, {pDrone,0} } },
+            { "Dragon's lair",    { {pInst,6}, {pKey,9}, {pMode,4}, {pOctave,0}, {pTempo,80}, {pReverb,70}, {pSize,90} } },
+            { "Market square",    { {pInst,2}, {pKey,2}, {pMode,3}, {pTempo,132}, {pSwing,12} } },
+            { "Siege engine",     { {pInst,1}, {pKey,4}, {pMode,4}, {pTempo,110}, {pDrive,45} } },
+            { "Coronation",       { {pInst,5}, {pKey,2}, {pMode,5}, {pTempo,96}, {pReverb,50} } },
+            { "Funeral march",    { {pInst,7}, {pKey,0}, {pMode,4}, {pTempo,64}, {pReverb,60}, {pDrone,0} } },
+            { "Night watch",      { {pInst,4}, {pKey,4}, {pMode,0}, {pTempo,88}, {pEcho,40}, {pDrone,0} } },
+            { "Goblin chase",     { {pInst,2}, {pKey,11}, {pMode,1}, {pTempo,176}, {pDrive,30} } },
+            { "Elven grove",      { {pInst,7}, {pKey,9}, {pMode,2}, {pTempo,100}, {pReverb,65}, {pEcho,35}, {pDrone,0} } },
+            { "Harvest dance",    { {pInst,3}, {pKey,7}, {pMode,3}, {pTempo,140}, {pSwing,15} } },
+            { "Pirate reel",      { {pInst,1}, {pKey,2}, {pMode,0}, {pTempo,160}, {pSwing,8} } },
+            { "Monastery",        { {pInst,6}, {pKey,5}, {pMode,0}, {pTempo,70}, {pReverb,75}, {pSize,90}, {pDroneLvl,60} } },
+            { "War drums",        { {pInst,2}, {pKey,0}, {pMode,4}, {pTempo,120}, {pKitLevel,100}, {pDrive,35} } },
+            { "Victory fanfare",  { {pInst,5}, {pKey,10}, {pMode,5}, {pTempo,120}, {pReverb,45} } },
+            { "Smithy",           { {pInst,0}, {pKey,4}, {pMode,3}, {pTempo,116}, {pKitDecay,35}, {pDrone,0} } },
+            { "Crusade",          { {pInst,1}, {pKey,2}, {pMode,0}, {pTempo,108}, {pDrive,25} } },
+            { "Witch's hut",      { {pInst,7}, {pKey,6}, {pMode,1}, {pTempo,84}, {pEcho,50}, {pRepeats,60}, {pDrone,0} } },
+            { "Caravan",          { {pInst,2}, {pKey,9}, {pMode,1}, {pTempo,98}, {pSwing,20} } },
+            { "Throne room",      { {pInst,0}, {pKey,0}, {pMode,2}, {pTempo,90}, {pReverb,50}, {pConsort,45} } },
+            { "Jester",           { {pInst,4}, {pKey,7}, {pMode,5}, {pTempo,168}, {pSwing,22}, {pDrone,0} } },
+            { "Lullaby",          { {pInst,7}, {pKey,3}, {pMode,5}, {pTempo,72}, {pReverb,55}, {pKitLevel,50}, {pDrone,0} } },
+            { "Highland",         { {pInst,3}, {pKey,9}, {pMode,3}, {pTempo,118} } },
+            { "Shrine",           { {pInst,6}, {pKey,2}, {pMode,4}, {pTempo,76}, {pReverb,70} } },
+            { "Arena",            { {pInst,5}, {pKey,4}, {pMode,1}, {pTempo,138}, {pDrive,35}, {pKitLevel,95} } },
+            { "Plague cart",      { {pInst,1}, {pKey,1}, {pMode,1}, {pTempo,86}, {pDrive,30}, {pEcho,30} } },
+            { "Bandit camp",      { {pInst,0}, {pKey,11}, {pMode,4}, {pTempo,124}, {pSwing,25}, {pDrone,0} } },
+            { "Hall of kings",    { {pInst,2}, {pKey,7}, {pMode,0}, {pTempo,100}, {pConsort,55}, {pReverb,50} } },
+            { "Skirmish",         { {pInst,2}, {pKey,2}, {pMode,4}, {pTempo,96}, {pDrive,30} } },
+            { "Clockwork tower",  { {pInst,7}, {pKey,9}, {pMode,0}, {pTempo,112}, {pEcho,30}, {pDrone,0} } },
         };
         return p;
     }

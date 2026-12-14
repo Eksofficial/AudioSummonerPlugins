@@ -12,20 +12,20 @@ import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 os.environ.setdefault("MAPCACHE", "1")
-import scene as SC, specs6, specs16, heroes, maps as M, bparts as P
+import scene as SC, specs6, specs16, specs_wide, heroes, maps as M, bparts as P
 heroes.register()
 import OpenEXR
 
 NAME = sys.argv[1]; FSPP = int(sys.argv[2]) if len(sys.argv) > 2 else 32
 ONLY = sys.argv[3].split(",") if len(sys.argv) > 3 else None          # debug: only these control labels
-SPEC = [s for s in specs6.SIX + specs16.FIFTEEN if s["name"] == NAME][0]
+SPEC = [s for s in (specs_wide.WIDE if M.PW != 600 else specs6.SIX + specs16.FIFTEEN) if s["name"] == NAME][0]
 OUT = os.path.join(HERE, "out", NAME.lower()); LAY = os.path.join(OUT, "faceplate_layers"); KIT = os.path.join(OUT, "assets")
-ASSETS = os.path.normpath(os.path.join(HERE, "..", "..", "Assets"))
+ASSETS = os.environ.get("ASSETS_DIR") or os.path.normpath(os.path.join(HERE, "..", "..", "Assets"))   # ASSETS_DIR: render somewhere else (a test) without touching the plugin
 for d in (LAY, KIT): os.makedirs(d, exist_ok=True)
 TAG = SPEC.get("tag") or dict(BINDING="bd", APSE="ap", LITANY="lt", SCROLL="sl", BRAND="bn", SEAL="se")[NAME]
 MID = SPEC.get("mid") or dict(BINDING=4, APSE=7, LITANY=2, SCROLL=17, BRAND=5, SEAL=10)[NAME]
 MOVING = {"knob", "step", "vslider", "hslider", "toggle", "button"}
-S2 = 1000 / 2100; PAD = (292 - 600 * S2) / 2                       # kit 2x px -> bay 2x px
+S2 = 1000 / 2100; BAYW = 292 if M.PW == 600 else 438; PAD = (BAYW - M.PW * S2) / 2   # kit 2x px -> bay 2x px (a wide plate: a bay of 438 = 219 design px)
 def bay(x, y): return ((x * S2 + PAD) / 2, y * S2 / 2)              # kit 2x px -> bay points
 PIDS = dict(
     BINDING={"CHARACTER": "cp_char", "THRESHOLD": "cp_thr", "ATTACK": "cp_att", "RELEASE": "cp_rel", "TREMBLE": "cp_tremble",
@@ -183,8 +183,8 @@ if not ONLY:
     layer("brass_mask", half(np.clip(mp["inlay"], 0, 1)))
     layer("engrave_mask", half(np.clip(mp["engrave"], 0, 1)))
     layer("composite", COMP)
-    pl = Image.fromarray(u8(COMP), "RGBA").resize((int(round(600 * S2)), 1000), Image.LANCZOS)
-    bg = Image.new("RGB", (292, 1000), (3, 3, 3)); bg.paste(pl, (int(round(PAD)), 0), pl)
+    pl = Image.fromarray(u8(COMP), "RGBA").resize((int(round(M.PW * S2)), 1000), Image.LANCZOS)
+    bg = Image.new("RGB", (BAYW, 1000), (3, 3, 3)); bg.paste(pl, (int(round(PAD)), 0), pl)
     pfn = f"{TAG}_plate.jpg"; bg.save(os.path.join(ASSETS, pfn), quality=92, optimize=True)
     print("plate layers", round(time.time() - T0), "s", flush=True)
     if os.environ.get("LAYERS_ONLY"): sys.exit(0)

@@ -352,8 +352,25 @@ namespace sk::rite
             proc.refreshUserPresets();
             const int f = proc.numFactoryPresets(), total = proc.numPresets(), cur = proc.getPresetIndex();
             juce::PopupMenu m;
-            m.addSectionHeader ("Presets");
-            for (int i = 0; i < f; ++i) sk::sigilui::menuItem (m, i + 1, proc.presetName (i), i == cur, pal().accent);
+            if (groupByComma)
+            {
+                // opt-in (Editor::groupPresets): "Category, Name" presets in a submenu per category, in the order the categories first appear
+                std::vector<std::pair<juce::String, juce::PopupMenu>> cats;
+                for (int i = 0; i < f; ++i)
+                {
+                    const auto full = proc.presetName (i);
+                    const auto cat = full.contains (", ") ? full.upToFirstOccurrenceOf (", ", false, false) : juce::String ("Other");
+                    auto it = std::find_if (cats.begin(), cats.end(), [&] (const auto& c) { return c.first == cat; });
+                    if (it == cats.end()) { cats.emplace_back (cat, juce::PopupMenu()); it = cats.end() - 1; }
+                    sk::sigilui::menuItem (it->second, i + 1, full.contains (", ") ? full.fromFirstOccurrenceOf (", ", false, false) : full, i == cur, pal().accent, full);
+                }
+                for (auto& c : cats) { c.second.setLookAndFeel (&getLookAndFeel()); m.addSubMenu (c.first, c.second, true, nullptr, cur >= 0 && cur < f && proc.presetName (cur).startsWith (c.first + ", ")); }
+            }
+            else
+            {
+                m.addSectionHeader ("Presets");
+                for (int i = 0; i < f; ++i) sk::sigilui::menuItem (m, i + 1, proc.presetName (i), i == cur, pal().accent);
+            }
             if (total > f)
             {
                 m.addSectionHeader ("Your presets");
@@ -367,6 +384,8 @@ namespace sk::rite
                              [safe = juce::Component::SafePointer<Chip> (this)] (int r) { if (safe != nullptr) safe->chosen (r); });
         }
 
+    public:
+        bool groupByComma = false;   // opt-in: the menu groups "Category, Name" presets into submenus
     private:
         enum { kSave = 100001, kDelete };
         void chosen (int r)
@@ -846,6 +865,7 @@ namespace sk::rite
             resized();
             return buttons.back().get();
         }
+        void groupPresets (bool on = true) { chip.groupByComma = on; }   // opt-in: the preset menu in submenus by the name before the first ", "
         void setDragSet (DragSet& d) { dragSet = &d; addAndMakeVisible (d); resized(); }
 
         // A setting that is already on the main page (a dial, or a button the plugin has told us about with claimMain) is never also
@@ -946,7 +966,12 @@ namespace sk::rite
             {
                 const bool calm = sk::fx::mode() == sk::fx::calm;
                 const auto wb = getLocalBounds().toFloat();
-                sk::fx::Stone::get (sk::fx::stoneTex).draw (g, wb, wb, calm ? 0.45f : 0.6f);   // (a Rite is always stone)
+                {   // (a Rite is always stone; lighter, and fading out toward the middle of the dial)
+                    juce::Graphics::ScopedSaveState ss (g);
+                    if (! stoneMask.isValid() || stoneMask.getWidth() != W || stoneMask.getHeight() != H) stoneMask = makeStoneMask();
+                    g.reduceClipRegion (stoneMask, {});
+                    sk::fx::Stone::get (sk::fx::stoneTex).draw (g, wb, wb, calm ? 0.30f : 0.42f);
+                }
                 const float cy = (float) stageR.getCentreY() + 2.0f;
                 g.setGradientFill (juce::ColourGradient (P.glow.withAlpha (calm ? 0.10f : 0.16f), (float) W * 0.5f, cy, P.glow.withAlpha (0.0f), (float) W * 0.5f + 260.0f, cy, true));
                 g.fillRect (getLocalBounds());
@@ -1049,6 +1074,19 @@ namespace sk::rite
         std::unique_ptr<sk::fx::EffectsSwitch> fxSwitch, extSwitch;
         int fxShown = 0;
         bool cardFx = false;
+        juce::Image stoneMask;   // the stone's reach: 40 % at the middle of the dial, full from about 260 px out
+        juce::Image makeStoneMask() const
+        {
+            juce::Image m (juce::Image::SingleChannel, W, H, true);
+            juce::Graphics mg (m);
+            const juce::Point<float> c ((float) W * 0.5f, (float) stageR.getY() + (float) stageR.getHeight() * 0.47f);
+            juce::ColourGradient gr (juce::Colours::white.withAlpha (0.40f), c, juce::Colours::white, c.translated (260.0f, 0.0f), true);
+            gr.addColour (0.30, juce::Colours::white.withAlpha (0.45f));   // (faint over the inner dial)
+            gr.addColour (0.65, juce::Colours::white.withAlpha (0.80f));
+            mg.setGradientFill (gr);
+            mg.fillAll();
+            return m;
+        }
 
         // the embers (the EMBERS row): no clicks; ten frames a second to watch the input, thirty while a burst rises
         struct FxLayer : public juce::Component, private juce::Timer

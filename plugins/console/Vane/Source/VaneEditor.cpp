@@ -1,4 +1,5 @@
 #include "VaneEditor.h"
+#include "VaneAssets.h"
 #include <algorithm>
 #include <cmath>
 
@@ -728,4 +729,5 @@ VaneConsole::VaneConsole (VaneProcessor& p) : Console (p, "Vane", "Surround filt
     screen ({ 448, 412, 212, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawSpeakers (g, r); });
     screen ({ 668, 412, 212, 128 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::title (g, r, "EVERY SPEAKER"); sk::game::drawMeters (g, r.withTrimmedTop (20.0f).reduced (6.0f, 3.0f), meters); });
     beginPage (0);
+    enable3D (VaneAssets::getNamedResource, "Vane");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }

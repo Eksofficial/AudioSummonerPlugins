@@ -79,6 +79,7 @@ namespace crn
             Master& p = eng->p;
             p.hall = v[pHall] / 100.0; p.hsize = v[pHallSize] / 100.0; p.drive = v[pDrive] / 100.0; p.tone = v[pTone] / 100.0;
             p.cut = v[pCut] / 100.0; p.width = v[pWidth] / 100.0; p.vol = v[pVolume] / 100.0;
+            p.weight = v[pHeft] / 100.0; p.smash = v[pSmash] / 100.0; p.punch = v[pPunch] / 100.0;
             velSens = v[pVelocity] / 100.0;
         }
 
