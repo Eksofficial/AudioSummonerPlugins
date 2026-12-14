@@ -50,9 +50,11 @@ VST3, code `Crrn`. Free, no licence key.
 - `Source/CarrionParams.h`: 8 parameters (Hall, Hall Size, Drive, Tone, Low Cut, Width, Velocity, Volume), 8 master presets
   (Lair, Dry and close, Cavern, Open sky, Crypt, Heavy and dark, Bright and near, Game ready), help.
 - `Source/CarrionRender.h`: the export renders, no JUCE (the test runs them too): a shot, a seamless loop, a ladder, file names.
-- `Source/CarrionProcessor.*`, `Source/CarrionEditor.*`: the plugin and the window, 1280 x 840, Grimoire look (ember for on and
-  live, old gold for the pads, blood for flesh and the limiter), a sigil drawn for each body (wings, talons, scales, a carapace,
-  a bone, a drop).
+- `Source/CarrionProcessor.*`, `Source/CarrionEditor.*`: the plugin and the window: the house's wide Hand (`sk::ui::Editor`,
+  frame 3, soft skin) in dried blood with old bone, a sigil drawn for each body (wings, talons, scales, a carapace, a bone, a
+  drop). The plate holds the pads, "around you" and the chosen pad with its layer tabs; page "PAD AND LAYER" has I the body,
+  II the creature, III the place; page "MASTER AND EXPORT" has I the hall, II the colour, III the finish, IV the export, in
+  the order the sound goes through them.
 - `tests/carrion_test.cpp`: the offline test (below).
 
 ## How it plays
@@ -65,7 +67,8 @@ VST3, code `Crrn`. Free, no licence key.
 - **Each layer**: body, kind or surface, action, release, Size, Effort (Speed for the bodies that move over the ground), Weight,
   Wetness, Distance, Variation, Level, Pitch, Delay, Direction, Movement (static, fly-bys left to right and right to left, front
   to back, back to front, overhead, orbits), on / off. **Each pad**: up to four layers, Copy to, Restore.
-- **The window** also has Silence all, Restore all pads, Undo and Redo for the pads, Save bank and Load bank (`.carrion` text).
+- **The window** also has Silence all, Restore, Bank (save, load as `.carrion` text, or restore all factory pads), and the
+  header's Undo and Redo, which step through the pads and the master section as one history. Drag the ring to aim a layer.
 - **Output**: stereo (binaural is taken as stereo), 5.1 or 7.1, following the track; the wings' whump and the ground's thump go
   to the LFE through the kit's LFE Send. Instruments in the kit take no quad.
 - **Presets** change the master section only; the pads are saved with the session.
@@ -74,8 +77,8 @@ VST3, code `Crrn`. Free, no licence key.
   layers as seamless loops of about 2 to 12 seconds: a hovering wing is cut to whole strokes and closed with a short equal-gain
   crossfade, any other loop with an equal-power one), Size or Effort ladder (five files, every layer moved by -30, -15, 0, +15
   and +30). Names like `Carrion_DragonTakeoff_03.wav`, `Carrion_DragonHover_Loop01.wav`, `Carrion_BoneSnap_Size2.wav`. One chip
-  drags every file of the newest export onto a track (right-click: save copies in a folder). Files you did not drag out or save
-  are deleted when the window closes.
+  drags every file of the newest export onto a track (right-click: save copies in a folder). Export folders: the newest 24 are kept, and
+  every folder you dragged out or saved is kept too.
 
 ## Checked offline (synthetic, no listening)
 `carrion_test` (7907 checks, all pass):

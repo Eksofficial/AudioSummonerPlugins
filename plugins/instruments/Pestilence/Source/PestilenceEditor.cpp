@@ -1100,7 +1100,6 @@ PestilenceEditor::PestilenceEditor (PestilenceProcessor& p)
 
     finish();
     enableCardFx (true);
-    if (std::getenv ("PST_SHOT_EXPORT") != nullptr) selectTab (1);   // TEMP
 }
 
 PestilenceEditor::~PestilenceEditor()

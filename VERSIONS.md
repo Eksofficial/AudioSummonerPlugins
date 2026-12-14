@@ -103,8 +103,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Sanctum | 0.6.0 |
 | | | Gurdy | 0.3.0 |
 | | | Forged | 0.3.0 |
-| | | Pestilence | 0.2.0 |
-| | | Carrion | 0.2.0 |
+| | | Pestilence | 0.2.1 |
+| | | Carrion | 0.3.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -116,6 +116,21 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Carrion 0.3.0 (2026-12-14): the window rebuilt on the house layout
+- The window is the house's wide Hand (`sk::ui::Editor`, `EditorSpec::frame = 3`, soft skin), like Forged and Pestilence, in
+  Carrion's own dried blood with old bone, Emblem claw. Two pages with the cards in the order the sound is made.
+- The plate: the 16 pads (press to play and choose, hold for a loop; each shows its first layer's sigil and lights while a loop
+  is held), "around you" (the track's speakers lit by level, every sounding layer as a dot in its body's colour, the chosen
+  layer's direction and distance with its movement drawn dashed; drag the ring to aim it), and the chosen pad: name (double-click
+  to rename), Play (held), - and +, Copy to, Restore, four layer tabs with an on switch, Silence all, Bank, Velocity.
+- Page "PAD AND LAYER": I the body (six bodies as sigils, kind or surface, action with loops marked, Release, Layer on), II the
+  creature (Size, Effort or Speed, Weight, Wetness, Variation), III the place (Level, Pitch, Delay, Distance, Direction, Movement).
+- Page "MASTER AND EXPORT": I the hall, II the colour (Tone, Drive, Low Cut), III the finish (Width, Volume and a live limiter
+  meter), IV the export (Variations, Loops, Size or Effort ladder, Files, Loop length, Export the pad, the files chip).
+- The header's Undo and Redo step through the pads and the master section as one history. The LFE Send moved to the gear.
+- Exports now keep the newest 24 folders and every folder you dragged out, as Forged does, instead of deleting files when the
+  window closes. The engine and the sound are unchanged.
 
 ### Carrion 0.2.0 (2026-12-14): wings rebuilt as true physical models
 - Wings is solved from the wing's motion instead of shaped noise and modal banks (`CarrionWings.h`). The stroke's force on the air
@@ -130,6 +145,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The other five bodies are unchanged; they are next, once the wings have been heard. `calGain`'s Wings rows recalibrated.
 - `carrion_test` passes (7907 checks): pads within 4.6 LU, seeds repeat bit for bit, loops seamless, the worst case 0.80 x real time in
   7.1 at 96 kHz. Not built for a DAW.
+
+### Pestilence 0.2.1 (2026-12-14): a screenshot switch removed
+- Removed a leftover switch that opened the second page when a screenshot variable was set. Nothing else changes.
 
 ### Pestilence 0.2.0 (2026-12-14): the window rebuilt on the house layout
 - The window is the house's wide Hand (`sk::ui::Editor`, `EditorSpec::frame = 3`, soft skin), beside Beastiary, with Pestilence's own
