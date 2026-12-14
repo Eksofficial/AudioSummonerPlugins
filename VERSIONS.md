@@ -92,7 +92,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vane | 1.22.0 |
 | | | Chantry | 1.27.0 |
 | | | Reckoner | 1.23.0 |
-| | | Nimbus | 1.19.0 |
+| | | Nimbus | 1.20.0 |
 | | | Anvil | 1.16.0 |
 | | | Warden | 1.7.0 |
 | | | Fray | 1.12.0 |
@@ -116,6 +116,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Nimbus 1.20.0 (2026-12-14): the 3D look
+- **Nimbus gets Prism's 3D look** (the kit's, Anvil 1.15.0): all three pages (MAIN, EXTRAS, GAME), with the 1.19.0 controls (Clouds Texture, Delay Glide) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 4.6 MB.
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
 
 ### Warden 1.7.0 (2026-12-14): the 3D look
 - **Warden gets Prism's 3D look** (the kit's, Anvil 1.15.0): both pages (MAIN, EXTRAS) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 3.3 MB.
