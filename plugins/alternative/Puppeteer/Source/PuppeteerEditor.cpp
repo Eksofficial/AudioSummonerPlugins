@@ -428,7 +428,7 @@ namespace pptui
             if (! proc.linkWorks()) { head = "THE LINK COULD NOT OPEN (no shared file)"; hc = crimson(); }
             else if (proc.slot() < 0) { head = "FOUR PUPPETEERS ARE ALREADY LINKED"; hc = crimson(); }
             else if (proc.isLearning()) { head = "LINK " + juce::String (kSourceNames[proc.learnSource()]).toUpperCase() + ": MOVE A CONTROL IN ANY LINKED PLUGIN  (click to cancel)"; hc = crimson(); }
-            else if (L.empty()) head = "NO PLUGINS LINKED: LOAD ANY BOOK PLUGIN, SLUMBER OR AETHER ON A TRACK";
+            else if (L.empty()) head = "NO PLUGINS LINKED: PUT ANY AUDIO SUMMONER PLUGIN ON A TRACK";
             else head = "LINKED PLUGINS (" + juce::String ((int) L.size()) + ")  -  click one to add a thread from " + juce::String (kSourceNames[sel]);
             g.setColour (hc);
             g.drawFittedText (head, juce::Rectangle<int> (68, 2, getWidth() - 74, kHead - 4), juce::Justification::centredLeft, 1, 0.7f);
@@ -510,7 +510,7 @@ namespace pptui
         }
         void mouseMove (const juce::MouseEvent& e) override { const int h = rowAt (e.position); if (h != hover) { hover = h; repaint(); } }
         void mouseExit (const juce::MouseEvent&) override { hover = -1; repaint(); }
-        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { first += w.deltaY < 0 ? 1 : -1; repaint(); }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { if (w.deltaY == 0.0f) return; first += w.deltaY < 0 ? 1 : -1; repaint(); }
     private:
         juce::Rectangle<float> rowRect (int i) const { return { 68.0f, (float) (kHead + i * kRowH), (float) getWidth() - 74.0f, (float) kRowH - 4.0f }; }
         int rowAt (juce::Point<float> p) const
@@ -706,7 +706,7 @@ namespace pptui
             if (first + i < (int) idx.size()) { proc.setAmount (idx[(size_t) (first + i)], 0.25f); proc.setPhase (idx[(size_t) (first + i)], 0.0f); }
             repaint();
         }
-        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { first += w.deltaY < 0 ? 1 : -1; repaint(); }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { if (w.deltaY == 0.0f) return; first += w.deltaY < 0 ? 1 : -1; repaint(); }
 
     private:
         int sel() const { return shared != nullptr ? shared->sel : 0; }
@@ -1008,7 +1008,7 @@ namespace pptui
             {
                 const int k = s - srcListen;
                 auto* b = p->left.button ("CHOOSE...", [this, k] { chooseEar (k); });
-                b->setTooltip ("Choose a signal one of the linked plugins publishes (its levels, and its own: Slumber's echo and fog, Aether's pitch and hits).");
+                b->setTooltip ("Choose a signal one of the linked plugins publishes (its levels, and its own: Slumber's echo and fog, Aether's pitch and hits). Plugins that publish only levels show In Level and Out Level.");
                 earButtons[(size_t) k] = b;
                 p->left.note ("A signal from a linked plugin, as a source: one plugin's sound moves another's settings.");
             }
@@ -1168,11 +1168,20 @@ namespace pptui
             {
                 g.setColour (skc::dim.withAlpha (a));
                 g.setFont (skc::sans (11.5f));
-                g.drawFittedText ("No plugins linked yet. Load any Book plugin (Lich, Harbinger, Liturgy...), Slumber or Aether on a track.", juce::Rectangle<float> (P.getX() + 20.0f, P.getY() + 84.0f, 160.0f, 60.0f).toNearestInt(), juce::Justification::topLeft, 4, 0.9f);
+                g.drawFittedText ("No plugins linked yet. Put any Audio Summoner plugin on a track (an effect or an instrument) and it appears here.", juce::Rectangle<float> (P.getX() + 20.0f, P.getY() + 84.0f, 160.0f, 60.0f).toNearestInt(), juce::Justification::topLeft, 4, 0.9f);
             }
-            for (int i = 0; i < (int) L.size() && i < 9; ++i)
+            plugFirst = juce::jlimit (0, juce::jmax (0, (int) L.size() - kPlugVis), plugFirst);
+            if ((int) L.size() > kPlugVis)
             {
-                const auto r = plugRect (i);
+                g.setColour (skc::dim.withAlpha (a));
+                g.setFont (skc::sans (9.5f));
+                g.drawText (juce::String (plugFirst + 1) + "-" + juce::String (juce::jmin ((int) L.size(), plugFirst + kPlugVis)) + " of " + juce::String ((int) L.size()) + " (scroll)",
+                            juce::Rectangle<float> (P.getX() + 16.0f, P.getBottom() - 26.0f, 164.0f, 14.0f), juce::Justification::centredLeft, false);
+            }
+            for (int v = 0; v < kPlugVis && plugFirst + v < (int) L.size(); ++v)
+            {
+                const int i = plugFirst + v;
+                const auto r = plugRect (v);
                 const bool on = L[(size_t) i].id == chosen, hov = i == hoverPlug;
                 g.setColour ((on ? gold().withAlpha (0.16f) : (hov ? skc::panel.brighter (0.15f) : skc::panel)).withMultipliedAlpha (a));
                 g.fillRoundedRectangle (r, 3.0f);
@@ -1232,7 +1241,8 @@ namespace pptui
             // the foot
             g.setColour (skc::dim.withAlpha (a));
             g.setFont (grimoire::on() ? grimoire::italic (12.5f) : skc::sans (10.5f));
-            g.drawText (juce::String::fromUTF8 (ear >= 0 ? "Click to listen  \xc2\xb7  Esc to close" : "Click to bind  \xc2\xb7  Shift-click to bind several  \xc2\xb7  Esc to close"),
+            if (note.isNotEmpty()) { g.setColour (crimson().brighter (0.4f).withAlpha (a)); }
+            g.drawText (note.isNotEmpty() ? note : juce::String::fromUTF8 (ear >= 0 ? "Click to listen  \xc2\xb7  Esc to close" : "Click a tile to bind or unbind  \xc2\xb7  Shift-click to bind several  \xc2\xb7  Esc to close"),
                         juce::Rectangle<float> (P.getX() + 196.0f, P.getBottom() - 26.0f, P.getWidth() - 214.0f, 16.0f), juce::Justification::centredLeft, false);
         }
 
@@ -1253,8 +1263,15 @@ namespace pptui
             const auto T = tiles();
             if (const int h = tileAt (e.position); juce::isPositiveAndBelow (h, (int) T.size())) bind (T[(size_t) h], e.mods.isShiftDown());
         }
-        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override
+        void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w) override
         {
+            if (w.deltaY == 0.0f) return;
+            if (e.position.x < panel.getX() + 190.0f)   // over the list of plugins
+            {
+                plugFirst = juce::jlimit (0, juce::jmax (0, (int) proc.linked().size() - kPlugVis), plugFirst + (w.deltaY < 0 ? 1 : -1));
+                repaint();
+                return;
+            }
             const int rows = ((int) tiles().size() + kCols - 1) / kCols;
             const int vis = (int) (tileArea().getHeight() / kRowH);
             scroll = juce::jlimit (0, juce::jmax (0, rows - vis), scroll + (w.deltaY < 0 ? 1 : -1));
@@ -1264,6 +1281,9 @@ namespace pptui
 
     private:
         static constexpr int kCols = 3;
+        static constexpr int kPlugVis = 8;   // plugins shown at once in the list (scroll for the rest)
+        int plugFirst = 0;
+        juce::String note;
         static constexpr float kRowH = 46.0f;
         struct Tile { juce::String id, name, info; int kind = 0; bool bound = false; float amount = 0.0f; };
 
@@ -1347,7 +1367,14 @@ namespace pptui
         void bind (const Tile& t, bool keepOpen)
         {
             if (ear >= 0) proc.setEar (ear, chosen, t.id);
-            else proc.addThread (src, chosen, t.id);
+            else if (t.bound)
+            {
+                // a bound tile is a thread that exists: clicking it again unbinds it
+                const auto& th = proc.threads();
+                for (int i = 0; i < (int) th.size(); ++i)
+                    if (th[(size_t) i].src == src && th[(size_t) i].target == chosen && th[(size_t) i].param == t.id) { proc.removeThread (i); break; }
+            }
+            else if (! proc.addThread (src, chosen, t.id)) note = proc.fullReason (chosen);
             if (keepOpen) repaint(); else dismiss();
         }
         void dismiss() { stopTimer(); if (close) { auto c = close; close = nullptr; c(); } }
@@ -1361,7 +1388,7 @@ namespace pptui
         juce::Rectangle<float> plugRect (int i) const { return { panel.getX() + 16.0f, panel.getY() + 84.0f + (float) i * 34.0f, 164.0f, 30.0f }; }
         int plugAt (juce::Point<float> p) const
         {
-            for (int i = 0; i < (int) proc.linked().size() && i < 9; ++i) if (plugRect (i).contains (p)) return i;
+            for (int v = 0; v < kPlugVis && plugFirst + v < (int) proc.linked().size(); ++v) if (plugRect (v).contains (p)) return plugFirst + v;
             return -1;
         }
         juce::Rectangle<float> tileArea() const { return { panel.getX() + 196.0f, panel.getY() + 94.0f, panel.getWidth() - 214.0f, panel.getHeight() - 128.0f }; }

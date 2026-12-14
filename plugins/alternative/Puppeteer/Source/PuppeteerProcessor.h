@@ -45,6 +45,7 @@ public:
     {
         int slot = -1;
         uint64_t id = 0;
+        uint32_t seq = 0;                 // the description it was built from (rebuilt only when it changes)
         juce::String plugin, track;
         juce::Colour colour;
         std::vector<std::pair<juce::String, juce::String>> params;   // (id, name)
@@ -62,7 +63,9 @@ public:
     juce::String threadPlace (const Thread& t) const;     // "Track 3 - Slumber" / "not loaded"
     bool threadLive (const Thread& t) const;
 
-    void addThread (int src, uint64_t target, const juce::String& param, float amount = 0.25f);
+    // false when it was not added (already there is true; a plugin holds at most kRoutes threads, a Puppeteer 256)
+    bool addThread (int src, uint64_t target, const juce::String& param, float amount = 0.25f);
+    juce::String fullReason (uint64_t target) const;   // why the last addThread said no
     void removeThread (int index);
     void setAmount (int index, float amount);
     void setPhase (int index, float phase);
@@ -80,6 +83,7 @@ public:
 private:
     void timerCallback() override;
     void refreshLive();
+    int threadsInto (uint64_t target) const;
     void pushRoutes();
     void pushEars();
     void store();

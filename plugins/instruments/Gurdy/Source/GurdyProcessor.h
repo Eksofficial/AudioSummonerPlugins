@@ -13,6 +13,7 @@ struct GurdyTraits
     using Dsp  = gdy::Dsp;
     using View = gdy::Dsp::View;
     static constexpr bool isInstrument = true;   // MIDI in (SkInstrument.h)
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can move any control
     static constexpr float kDefaultUiScale = 1.35f;   // the window opens a little larger than the house's 1.15: the pattern grid is dense
     static constexpr int kNumParams = gdy::kNumParams;
     static constexpr bool hasMemory = false;

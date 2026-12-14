@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
-| Warband | 1.17.1 | Loot | 2.7.0 |
+| Warband | 1.18.0 | Loot | 2.7.0 |
 | Beastiary | 1.28.0 | Lich | 3.4.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -78,7 +78,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Dwindling | 1.7.12 |
 | | | Shellshock | 2.0.3 |
 | | | Augur | 2.3.3 |
-| | | Puppeteer | 1.7.13 |
+| | | Puppeteer | 1.8.0 |
 | | |  |  |
 | | | Atlas | 1.11.3 |
 | | | Cataclysm | 2.2.1 |
@@ -101,10 +101,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Sanctum | 0.6.0 |
-| | | Gurdy | 0.3.0 |
-| | | Forged | 0.3.0 |
-| | | Pestilence | 0.2.1 |
-| | | Carrion | 0.4.0 |
+| | | Gurdy | 0.3.1 |
+| | | Forged | 0.3.1 |
+| | | Pestilence | 0.2.2 |
+| | | Carrion | 0.4.1 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -1330,6 +1330,13 @@ The three were plain JUCE buttons (system font, flat navy). They are now `MzText
 ### Matterize 1.9.0 and Vessel 1.25.12: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the Matterize processor change is NOT compiled (no JUCE here); not heard)
 - **Matterize 1.9.0:** a NaN / Inf in the input is zeroed, and if the core ever goes non-finite it restarts clean (was: silent until reload). The limiter is the kit's bass-safe one (8 ms look-ahead, 220 ms release, true-peak estimate; was 1.5 ms, sample peak), so the boom and sub are not modulated by the gain: **the sound of all 20 presets changes a little and the reported latency grows by about 6.5 ms**. Clip, Crunch (its mix, hold and steps), Ceiling, the crossovers and each band's make-up gain now glide (15 ms; the crossovers move over a few ms) instead of stepping at the block edge; steady settings sound the same. Not done: High Tame still switches with stale state; CPU (transcendentals at 4x) untouched.
 - **Vessel 1.25.12:** no sound change at 48 kHz. The header no longer says "zero latency" (it reports the limiter's 8 ms). The dynamics fade (`dynMix`) and the window's level-meter fall are set in time, not samples, so they match at 44.1, 96 and 192 kHz. `t_robust` and `t_click` pass.
+
+### Puppeteer 1.8.0, Warband 1.18.0, Carrion 0.4.1, Forged 0.3.1, Gurdy 0.3.1, Pestilence 0.2.2: every plugin on the link, and a Puppeteer audit (2026-12-14; engines and the link tested offline, windows compiled with JUCE 8.0.6 and drawn on Linux, 0 new layout notes; not built for a DAW, no threads tried in a host)
+- **Linked now (Traits `kLink`):** Carrion, Forged, Gurdy and Pestilence (the instruments; the kit moves their values every 32 samples like any effect). Warband (its own code, so by hand like Matterize): every control, the layer, Duck and Clean switches included, with In Level / Out Level; its values move once per block, so Army Size and the other rebuild-on-change controls are not rebuilt every 32 samples. Still without the link: Apothecary, Hollow, Masonry, Pan71, QuickSolo71, Upmix71, DownmixCheck and Scribe (their own code, mostly utilities). Test `plugins/alternative/Puppeteer/tests/t_linknew.cpp`: each parameter of the four instruments routed from a macro at both ends (every one moves, always in range, output finite, CPU the same as unlinked); `t_puppeteer.cpp` still passes (25 checks).
+- **Picker:** it listed only the first 9 linked plugins and the rest could not be reached. It now scrolls (8 at a time, "1-8 of 23 (scroll)"). Clicking a bound tile unbinds it (it was a silent no-op). The wheel no longer scrolls on horizontal movement. The empty-state texts no longer say only Book plugins, Slumber and Aether work.
+- **Threads:** a plugin holds 24 threads from one Puppeteer; the 25th used to appear in the list and do nothing. It is now refused, with the reason in the picker's footer (also for the 256 total). Adding or removing a thread now tells the host the session changed (the DAW offers to save; before, threads alone did not).
+- **Message thread:** the list of linked plugins was rebuilt every tick (15 Hz) with every parameter name copied; unchanged plugins are now moved over as they are (60 plugins of 100+ controls allocated about 10,000 strings a second for nothing).
+- **Known, not changed:** a thread onto Pestilence's Seed reseeds the swarm at every step it takes (an integer: do not modulate it); Conflagration exposes only its 16 slots (its module dials are its own patch cables); the threads are not in Undo and X removes at once; a thread whose plugin was replaced stays "not loaded" and has to be made again.
 
 ### Warband 1.17.1: tabs in signal order (2026-12-14; order only; compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW)
 - The tabs now read ARMY, VOICES, MIX, SPACE, TONE, OUTPUT: who stands there, how they sound, balance the layers, where they stand, tone, final level. Nothing else changed.

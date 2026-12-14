@@ -8,6 +8,7 @@ struct PestilenceTraits
     using Dsp  = pst::Dsp;
     using View = pst::Dsp::View;
     static constexpr bool isInstrument = true;   // MIDI in (SkInstrument.h): held notes run the swarm, notes 36 to 39 fire actions
+    static constexpr bool kLink = true;   // Summoner Link: Puppeteer can move any control
     static constexpr int kNumParams = pst::kNumParams;
     static constexpr bool hasMemory = false;
     static constexpr int kCeilingParam = -1;

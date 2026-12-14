@@ -2,6 +2,7 @@
 #include "SummonerKit/SkSafeClose.h"
 
 #include "SummonerKit/SkLicense.h"
+#include "SummonerKit/SkLinkHost.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 #include <atomic>
@@ -93,6 +94,12 @@ public:
     float getOutputEnv (int frame) const { return outEnv[(size_t) (frame & (envFrames - 1))].load (std::memory_order_relaxed); }
 
     juce::AudioProcessorValueTreeState apvts;
+
+    // Summoner Link (Puppeteer can modulate every control; host values are never changed)
+    static const sk::ParamInfo* linkParams();
+    std::unique_ptr<sk::link::LinkSide> link;   // made in the constructor, after apvts
+    float linkLvlIn = 0.0f, linkLvlOut = 0.0f;
+    void updateTrackProperties (const TrackProperties& props) override { if (link != nullptr) link->setTrack (props); }
 
     // Licensing (offline keys): unlicensed copies go silent for 5 s every 50 s.
     std::atomic<bool> licensed { false };
