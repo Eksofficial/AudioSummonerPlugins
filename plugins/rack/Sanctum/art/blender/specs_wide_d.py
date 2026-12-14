@@ -82,10 +82,10 @@ ABSOLVE = bold(dict(
     controls=[
         dict(k="board", box=AB_BOX_W, cols=16),
         *_board_lamps_w(),
-        kn(CX, 1125, 96, "walnut_brass", 0.4, "DEPTH", nums=["0", "", "50", "", "100"], numr=58, tl=13, ldy=62, pid="ab_depth"),
+        kn(CX, 1125, 96, "walnut_brass", 0.4, "DEPTH", nums=["0", "", "50", "", "100"], numr=76, tl=13, ldy=62, pid="ab_depth"),
         kn(170, 1615, 58, "pewter", 0.5, "SPEED", pid="ab_speed"),
         # the four focus words on a switch of their own row
-        dict(k="step", x=CX, y=1478, r=62, style="chicken_bone", pos=["FULL", "LOW", "MID", "HIGH"], span=200, v=0, label="FOCUS", lr=82, ldy=60, pid="ab_focus"),
+        dict(k="step", x=CX, y=1478, r=62, style="chicken_bone", pos=["FULL", "LOW", "MID", "HIGH"], span=200, v=0, label="FOCUS", lr=100, ldy=95, pid="ab_focus"),
         kn(730, 1615, 58, "pewter", 0.5, "SHARP", pid="ab_sharp"),
         dict(k="toggle", x=CX, y=1795, v=1, up="IN", dn="OUT", pid="ab_in"),
     ]))
