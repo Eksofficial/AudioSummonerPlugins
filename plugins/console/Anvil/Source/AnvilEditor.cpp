@@ -1,4 +1,5 @@
 #include "AnvilEditor.h"
+#include "AnvilAssets.h"
 #include <algorithm>
 #include <cmath>
 
@@ -426,4 +427,5 @@ AnvilConsole::AnvilConsole (AnvilProcessor& p) : Console (p, "Anvil", "Transient
     card ({ 588, 412, 292, 128 }, "EVERY SPEAKER");
     screen ({ 596, 430, 276, 104 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { sk::game::drawMeters (g, r.reduced (6.0f, 4.0f), meters); });
     beginPage (0);
+    enable3D (AnvilAssets::getNamedResource, "Anvil");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }

@@ -1,4 +1,8 @@
 # Anvil: a multiband transient shaper with a saturator in every band (paid, VST3)
+# the 3D look (a test, off by default): plates rendered in Blender for every page, in Assets/ (tools/console3d)
+
+file(GLOB ANVIL_ASSETS CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/Assets/*.png ${CMAKE_CURRENT_LIST_DIR}/Assets/*.jpg)
+juce_add_binary_data(AnvilAssets HEADER_NAME AnvilAssets.h NAMESPACE AnvilAssets SOURCES ${ANVIL_ASSETS})
 
 summoner_add_plugin(Anvil Anvl "Fx|Dynamics"
     ${CMAKE_CURRENT_LIST_DIR}/Source/AnvilProcessor.cpp
@@ -8,3 +12,4 @@ summoner_add_plugin(Anvil Anvl "Fx|Dynamics"
     ${CMAKE_CURRENT_LIST_DIR}/Source/AnvilDsp.h
     ${CMAKE_CURRENT_LIST_DIR}/Source/AnvilParams.h
 )
+target_link_libraries(Anvil PRIVATE AnvilAssets)

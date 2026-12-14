@@ -93,7 +93,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Chantry | 1.25.0 |
 | | | Reckoner | 1.22.2 |
 | | | Nimbus | 1.18.0 |
-| | | Anvil | 1.14.0 |
+| | | Anvil | 1.15.0 |
 | | | Warden | 1.6.0 |
 | | | Fray | 1.11.0 |
 | | | Vault | 1.11.0 |
@@ -116,6 +116,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Anvil 1.15.0 (2026-12-14): the 3D look (a test, off by default)
+- **Anvil gets Prism's 3D look**: "3D look (test)" in the preset menu puts all three pages (MAIN, EXTRAS, GAME) on Blender-rendered plates in both skins, clean and flat with four soft lights and no cast shadows, like Prism 2.27.0. The dark skin sits on the plain grey back (no ember fade, no smoke). Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. Off by default; the choice is kept on this computer (`anvil-3d.txt` next to the skin file). The sound is unchanged.
+- **Kit**: the 3D look moved into the Summoner Kit (`SkConsole.h`), opt-in: a console calls `enable3D (<Name>Assets::getNamedResource, "<Name>")` and ships `Assets/plate_<skin>_{base,lit}[_p<page>].jpg` and `plate_<skin>_sheen[_p<page>].png`. Consoles that don't call it look and behave as before. `keepFlat()` leaves a part that comes and goes drawn flat over the plate, and `plateFits()` can turn the plates off for a while. The screenshot tool's `SK_LAYOUT` writes a page's plated parts, which `tools/console3d/console_scene.py` (Blender 5.3, bpy) models; `render_all.py` renders every page and `make_plates.py` makes the assets (about 4.6 MB).
+- Drawn on Linux in both skins on every page with the look on; not built for a DAW.
 
 ### Carrion 0.4.0 (2026-12-14): claws, scales, chitin, bone and flesh rebuilt as true physical models
 - The five bodies the wings left behind are now solved, not shaped noise (`CarrionBodies.h`, shared mechanics in

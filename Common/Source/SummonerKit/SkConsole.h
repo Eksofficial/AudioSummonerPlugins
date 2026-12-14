@@ -67,6 +67,15 @@ namespace sk::con
             kScreen = col (0xff070908); kText = col (0xffd8e8dc); kTextDim = col (0xff7f9487); kLit = col (0xffffc46b);
         }
     }
+    // ---- THE 3D LOOK (opt-in, a test, off by default; Prism's look from 2.25, in the kit from 2026-12-14). A window that calls
+    // Console::enable3D() sits on plates rendered in Blender (tools/console3d: console_scene.py builds each page from the window's
+    // SK_LAYOUT dump, make_plates.py turns the renders into the plugin's Assets/). The panels, bezels, knob caps, key caps and fader
+    // slots are pictures; the live parts (arcs, pointers, values, labels, lit keys, the screens and their CRT) are drawn on top.
+    // Nothing changes for a window that does not call enable3D(), nor in the HW look.
+    inline bool threeD = false;                                                        // the user's choice (kept in <tag>-3d.txt beside the skin choice)
+    inline bool plated3D (const juce::Component& c);                                   // c's window shows its plates now (defined after Console)
+    inline void drawLitPlate (juce::Graphics& g, const juce::Component& c, juce::Rectangle<float> clip, juce::Point<float> shift = {});   // the lit plate under clip (c's own coordinates)
+
     inline juce::Font mono (float h, bool bold = true)
     {
         return juce::Font (juce::FontOptions (juce::Font::getDefaultMonospacedFontName(), h, bold ? juce::Font::bold : juce::Font::plain));
@@ -134,6 +143,7 @@ namespace sk::con
         juce::Colour lit = col (0);                                                    // 0: the plugin's colour (kLit)
         float font = 11.0f;
         bool screenStyle = false;                                                      // drawn as part of a CRT (the title screen's page key)
+        bool plated = false;                                                           // the 3D look: its cap is on the plate
         std::function<bool()> enabledIf;                                               // opt-in: while it returns false the key is greyed out and does nothing
         bool active() const { return ! enabledIf || enabledIf(); }
 
@@ -159,6 +169,16 @@ namespace sk::con
                 g.setColour (juce::Colours::white.withAlpha (0.12f)); g.drawLine (face.getX() + 5.0f, face.getY() + 1.0f, face.getRight() - 5.0f, face.getY() + 1.0f, 1.0f);
                 g.setColour (on ? (lit.getARGB() == 0 ? col (0xffffc46b) : lit) : col (0xffcfd4da)); g.setFont (mono (font));
                 g.drawText (text, face.reduced (2.0f, 0.0f), juce::Justification::centred, true);
+                return;
+            }
+            if (plated && plated3D (*this))
+            {   // the 3D look: the cap is on the plate (lit, the lit plate's); the label is drawn
+                if (on) drawLitPlate (g, *this, getLocalBounds().toFloat());
+                const auto cap = b.reduced (0.8f, 0.0f).withTrimmedTop (0.4f).withTrimmedBottom (1.8f);
+                if (down || over) { g.setColour (down ? juce::Colours::black.withAlpha (0.16f) : juce::Colours::white.withAlpha (0.07f)); g.fillRoundedRectangle (cap, 4.5f); }
+                g.setColour (on ? (dark ? sk::slate::bg : lc.darker (0.9f)) : (dark ? sk::slate::ink : kInk));
+                g.setFont (dark ? sk::slate::font (font * 0.95f).withExtraKerningFactor (0.06f) : mono (font));
+                g.drawText (dark ? text.toUpperCase() : text, cap.reduced (2.0f, 0.0f).translated (0.0f, down ? 1.0f : 0.0f), juce::Justification::centred, true);
                 return;
             }
             if (dark) { sk::slate::key (g, b, text, font, on, over, down, lit.getARGB() == 0 ? sk::slate::emberHi : lit); return; }
@@ -207,6 +227,7 @@ namespace sk::con
         std::function<bool()> greyOn;
         // opt-in: drawn as a vertical fader (a slot, a lit fill and a cap) instead of a knob; the mouse works the same (Anvil: the band Drives)
         bool fader = false;
+        bool plated = false;                                   // the 3D look: the collar and the cap are on the plate (never a fader)
         Dial (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), baseIndex (idx), label (lbl), baseLabel (lbl)
         {
             prm = proc.state->getParameter (proc.info (idx).id);
@@ -309,6 +330,47 @@ namespace sk::con
                 const float pa = juce::degreesToRadians (-135.0f + 270.0f * n), ps = std::sin (pa), pc = std::cos (pa);
                 g.setColour (col (0xfff4f6f8)); g.drawLine (cx + ps * rr * 0.4f, cy - pc * rr * 0.4f, cx + ps * rr * 0.72f, cy - pc * rr * 0.72f, 2.8f);
             }
+            else if (plated && plated3D (*this))
+            {   // the 3D look: the collar, the channel and the cap are on the plate; the arc and the pointer (and the dark look's ticks and ember dot) are drawn
+                if (dark)
+                {
+                    const float r = R - 9.0f, ir = r - 6.0f;
+                    constexpr float a0 = juce::MathConstants<float>::pi * 1.2f, a1 = juce::MathConstants<float>::pi * 2.8f;
+                    const float ang = a0 + juce::jlimit (0.0f, 1.0f, n) * (a1 - a0);
+                    g.setColour (grimoire::col::fg.withAlpha (0.22f));
+                    for (int i = 0; i < 24; ++i)
+                    {
+                        const float a = (float) i / 24.0f * juce::MathConstants<float>::twoPi, r0 = r + 3.0f, r1 = r + ((i % 2) ? 5.5f : 8.0f) * 0.7f;
+                        g.drawLine (cx + r0 * std::sin (a), cy - r0 * std::cos (a), cx + r1 * std::sin (a), cy - r1 * std::cos (a), 1.0f);
+                    }
+                    if (n > 0.001f)
+                    {
+                        juce::Path v; v.addCentredArc (cx, cy, r, r, 0.0f, a0, ang, true);
+                        g.setColour (sk::slate::ember.withAlpha (0.25f)); g.strokePath (v, juce::PathStrokeType (4.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                        g.setColour (sk::slate::ember); g.strokePath (v, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                    }
+                    g.setColour (grimoire::col::fg);
+                    g.drawLine (cx + ir * 0.25f * std::sin (ang), cy - ir * 0.25f * std::cos (ang), cx + ir * 0.92f * std::sin (ang), cy - ir * 0.92f * std::cos (ang), 1.8f);
+                    g.setColour (sk::slate::ember);
+                    g.fillEllipse (cx + (ir + 0.5f) * std::sin (ang) - 2.0f, cy - (ir + 0.5f) * std::cos (ang) - 2.0f, 4.0f, 4.0f);
+                }
+                else
+                {
+                    const float ringR = R * 0.80f, ringW = R * 0.17f, capR = R * 0.62f;
+                    if (n > 0.002f)
+                    {
+                        juce::Path arc;
+                        arc.addCentredArc (cx, cy, ringR, ringR, 0.0f, juce::degreesToRadians (-135.0f), juce::degreesToRadians (-135.0f + 270.0f * n), true);
+                        g.setColour (kArc.withAlpha (0.25f)); g.strokePath (arc, juce::PathStrokeType (ringW * 1.05f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+                        g.setColour (kArc); g.strokePath (arc, juce::PathStrokeType (ringW * 0.7f, juce::PathStrokeType::curved, juce::PathStrokeType::butt));
+                    }
+                    const auto d = dir (n);
+                    g.setColour (juce::Colours::white.withAlpha (0.45f));
+                    g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f + 0.8f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f + 0.8f, 3.0f);
+                    g.setColour (col (0xff4a5668));
+                    g.drawLine (cx + d.x * capR * 0.52f, cy + d.y * capR * 0.52f, cx + d.x * capR * 0.86f, cy + d.y * capR * 0.86f, 3.0f);
+                }
+            }
             else if (dark) grimoire::sigilKnob (g, { cx, cy }, R - 9.0f, n, false, false, sk::slate::ember);          // Matterize's knob
             else
             {
@@ -399,12 +461,13 @@ namespace sk::con
     {
     public:
         std::function<void (juce::Graphics&, juce::Rectangle<float>)> draw;
+        bool plated = false;                                                           // the 3D look: its bezel is on the plate
         Screen() { setInterceptsMouseClicks (false, false); }
         void paint (juce::Graphics& g) override
         {
             const auto b = getLocalBounds().toFloat();
             const float rad = juce::jmin (11.0f, b.getHeight() * 0.35f);
-            g.setColour (hw ? col (0xff000000) : (dark ? sk::slate::line : col (0xff090c10))); g.fillRoundedRectangle (b, rad);
+            if (! (plated && plated3D (*this))) { g.setColour (hw ? col (0xff000000) : (dark ? sk::slate::line : col (0xff090c10))); g.fillRoundedRectangle (b, rad); }
             const auto in = b.reduced (1.5f);
             g.setColour (kScreen); g.fillRoundedRectangle (in, rad - 1.5f);
             juce::Graphics::ScopedSaveState ss (g);
@@ -480,6 +543,7 @@ namespace sk::con
     {
     public:
         bool rnd = true, foot = false;               // foot: on the strip of every page (footFaders)
+        bool plated = false;                         // the 3D look: the slot and the thumb are the plate's
         Fader (sk::SkProcessorBase& p, int idx, juce::String lbl) : proc (p), index (idx), label (std::move (lbl))
         {
             prm = proc.state->getParameter (proc.info (idx).id);
@@ -494,13 +558,22 @@ namespace sk::con
             const auto tr = track();
             const float n = prm != nullptr ? prm->convertTo0to1 (proc.getParam (index)) : 0.0f;
             const auto lit = dark ? sk::slate::emberHi : kArc;
+            const bool p3 = plated && plated3D (*this);
             caption (g, label, { 0.0f, 0.0f, labelW, b.getHeight() }, hw ? kInk : kInk);
-            g.setColour (dark ? sk::slate::line : kCreamLo.darker (0.35f)); g.fillRoundedRectangle (tr, 2.0f);
+            if (! p3) { g.setColour (dark ? sk::slate::line : kCreamLo.darker (0.35f)); g.fillRoundedRectangle (tr, 2.0f); }
             g.setColour (lit); g.fillRoundedRectangle (tr.withWidth (juce::jmax (2.0f, tr.getWidth() * n)), 2.0f);
             if (dark && n > 0.02f) sk::slate::halo (g, { tr.getX() + tr.getWidth() * n, tr.getCentreY() }, 10.0f, lit, 0.3f);
             const juce::Rectangle<float> th (tr.getX() + tr.getWidth() * n - 5.0f, b.getCentreY() - 9.0f, 10.0f, 18.0f);
-            g.setColour (dark ? sk::slate::ink : kCreamHi); g.fillRoundedRectangle (th, 3.0f);
-            g.setColour (juce::Colours::black.withAlpha (0.45f)); g.drawRoundedRectangle (th, 3.0f, 1.0f);
+            if (p3)
+            {   // the lit plate has the thumb at the middle of the slot: its cap only, with a soft shadow of its own
+                for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.09f)); g.fillRoundedRectangle (th.expanded ((float) i * 0.8f).translated (0.8f, 1.6f), 3.0f + (float) i * 0.8f); }
+                drawLitPlate (g, *this, th.expanded (0.6f), { tr.getWidth() * (0.5f - n), 0.0f });
+            }
+            else
+            {
+                g.setColour (dark ? sk::slate::ink : kCreamHi); g.fillRoundedRectangle (th, 3.0f);
+                g.setColour (juce::Colours::black.withAlpha (0.45f)); g.drawRoundedRectangle (th, 3.0f, 1.0f);
+            }
             const juce::Rectangle<float> pill (b.getRight() - pillW, b.getCentreY() - 9.0f, pillW - 2.0f, 18.0f);
             g.setColour (kScreen); g.fillRoundedRectangle (pill, 3.0f);
             g.setColour (kText); g.setFont (mono (9.5f));
@@ -527,6 +600,8 @@ namespace sk::con
             prm->beginChangeGesture(); prm->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, prm->getValue() + (w.deltaY > 0 ? 0.02f : -0.02f))); prm->endChangeGesture();
         }
         float labelW = 44.0f, pillW = 70.0f;
+        juce::Rectangle<float> trackRect() const { return track(); }
+        juce::Rectangle<float> pillRect() const { return { (float) getWidth() - pillW, getHeight() * 0.5f - 9.0f, pillW - 2.0f, 18.0f }; }
     private:
         bool atMax() const { return dark && prm != nullptr && prm->convertTo0to1 (proc.getParam (index)) >= 0.985f; }
         juce::Rectangle<float> track() const { return { labelW, getHeight() * 0.5f - 2.0f, (float) getWidth() - labelW - pillW - 10.0f, 4.0f }; }
@@ -1097,9 +1172,10 @@ namespace sk::con
             const int cur = proc.getPresetIndex();
             sk::fillPresetMenu (m, proc, cur);                                            // grouped when the plugin has presetGroups()
             sk::clip::addItems (m, proc, proc.getName());                                 // PLACE: copy / paste between consoles (SkPlaceClip.h)
+            if (has3D()) { m.addSeparator(); m.addItem (kItem3D, "3D look (test)", true, threeD); }   // the 3D look (opt-in windows): off until the user turns it on
             m.setLookAndFeel (&getLookAndFeel());   // the menu takes the window's look (a menu has none of its own)
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetScreen).withMaximumNumColumns (3),
-                             [this] (int r) { if (sk::clip::handle (r, proc, proc.getName())) return; if (r > 0) proc.applyPreset (r - 1); });
+                             [this] (int r) { if (r == kItem3D) { save3D (! threeD); set3D (! threeD); return; } if (sk::clip::handle (r, proc, proc.getName())) return; if (r > 0) proc.applyPreset (r - 1); });
         }
 
         void mouseDown (const juce::MouseEvent& e) override { if (e.eventComponent == &presetScreen) presetMenu(); }
@@ -1108,7 +1184,20 @@ namespace sk::con
         {
             const auto b = getLocalBounds().toFloat();
             auto draw = [this] (juce::Graphics& gg) { for (const auto& p : panels) { if (p.page != -1 && p.page != page) continue; if (p.isWell) well (gg, p.r); else cream (gg, p.r); } };
-            if (hw)
+            if (show3D())
+            {   // the 3D look: the rendered plate (scaled once to the screen's pixels and kept), then the live parts on top
+                const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+                const int pw = (int) std::ceil (b.getWidth() * sc), ph = (int) std::ceil (b.getHeight() * sc);
+                if (! plateCache.isValid() || plateCache.getWidth() != pw || plateCacheDark != dark || plateCachePage != page)
+                {
+                    plateCache = juce::Image (juce::Image::RGB, pw, ph, false);
+                    juce::Graphics ig (plateCache); ig.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+                    ig.drawImage (plates (page).base, juce::Rectangle<float> (0.0f, 0.0f, (float) pw, (float) ph));
+                    plateCacheDark = dark; plateCachePage = page;
+                }
+                g.setOpacity (1.0f); g.drawImage (plateCache, b);
+            }
+            else if (hw)
             {
                 g.setGradientFill (juce::ColourGradient (col (0xffd5dbe1), b.getCentreX(), 0.0f, col (0xffb4bec7), b.getCentreX(), b.getBottom(), false));
                 g.fillRect (b);
@@ -1142,6 +1231,129 @@ namespace sk::con
             }
             for (const auto& c : caps) if (c.page == -1 || c.page == page) caption (g, c.text, c.r, c.dim ? (hw ? kInkDim : kTextDim) : kInk, c.j);
             grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) getHeight() - 28.0f, (float) getWidth() - 40.0f, 18.0f), hw ? col (0xff6b7580) : (dark ? sk::slate::dim : col (0xff8a8272)), juce::Justification::centred);
+        }
+
+        // ---- THE 3D LOOK (opt-in; see threeD above). Call enable3D() last in the window's constructor, with the plugin's own
+        // juce_add_binary_data getter (e.g. AnvilAssets::getNamedResource) and a short tag for the file that keeps the choice.
+        // Plates are plate_<light|dark>_<base|lit|sheen>[_p<page>].<jpg|png> (MAIN has no _p); a page without plates stays drawn.
+        struct Plates { juce::Image base, lit, sheen; bool tried = false; };
+        struct PlateStore { Plates light[8], dark[8]; };                                // shared by the plugin's open windows
+        static constexpr int kItem3D = 91001;                                         // the preset menu's item (presets are 1..n, PLACE is 90001-90002)
+        void enable3D (std::function<const char* (const char*, int&)> getResource, const juce::String& tag)
+        {
+            plateRes = std::move (getResource); plateTag = tag;
+            plateStore = std::make_unique<juce::SharedResourcePointer<PlateStore>>();
+            markPlated();
+            set3D (load3D());
+        }
+        bool has3D() const { return (bool) plateRes; }
+        bool show3D() { return has3D() && threeD && ! hw && plateFits() && plates (page).base.isValid(); }
+        // a console whose page changes shape (a part that comes and goes, moves or grows) keeps that part flat: call before enable3D.
+        // plateFits() false (a console's own override) shows the flat look for now, e.g. while a screen fills the window
+        void keepFlat (juce::Component& c) { flatOnes.push_back (&c); }
+        virtual bool plateFits() const { return true; }
+        const Plates& plates (int pg)
+        {
+            static const Plates none;
+            if (plateStore == nullptr || ! juce::isPositiveAndBelow (pg, 8)) return none;
+            auto& p = (dark ? (*plateStore)->dark : (*plateStore)->light)[(size_t) pg];
+            if (! p.tried)
+            {
+                p.tried = true;
+                auto img = [&] (const char* kind, const char* ext)
+                {
+                    const juce::String nm = juce::String ("plate_") + (dark ? "dark_" : "light_") + kind + (pg > 0 ? "_p" + juce::String (pg) : juce::String()) + "_" + ext;
+                    int n = 0;
+                    if (const char* d = plateRes (nm.toRawUTF8(), n)) return juce::ImageFileFormat::loadFrom (d, (size_t) n);
+                    return juce::Image();
+                };
+                p.base = img ("base", "jpg"); p.lit = img ("lit", "jpg"); p.sheen = img ("sheen", "png");
+            }
+            return p;
+        }
+        void set3D (bool on)
+        {
+            threeD = on;
+            helpButton.setAlpha (show3D() ? 0.0f : 1.0f);                             // the plate has the help key (it still takes the click)
+            plateCache = {}; sheenCache = {};
+            repaint();
+        }
+        juce::File file3D() const { return sk::skinpref::file().getSiblingFile (plateTag.toLowerCase() + "-3d.txt"); }
+        bool load3D() const { const auto f = file3D(); return f.existsAsFile() && f.loadFileAsString().trim() == "3d=1"; }
+        void save3D (bool on) const { const auto f = file3D(); f.getParentDirectory().createDirectory(); f.replaceWithText (on ? "3d=1" : "3d=0"); }
+        // which parts are on the plates: every key, dial, screen and fader of the window itself (not in a popover), except a key that is
+        // drawn as part of a screen or sits on a screen's glass, a dial drawn as a fader, and the licence key (it goes once the key is in)
+        void markPlated()
+        {
+            auto pg = [this] (const juce::Component* c) { for (const auto& e : pageOf) if (e.c == c) return e.page; return -1; };
+            auto onGlass = [&] (const juce::Component* c)
+            {
+                for (auto& x : screens) if (x->getParentComponent() == this && pg (x.get()) == pg (c) && x->getBounds().expanded (1).contains (c->getBounds())) return true;
+                return false;
+            };
+            for (auto& k : keys) k->plated = k->getParentComponent() == this && ! k->screenStyle && ! onGlass (k.get());
+            for (auto* k : { &prevKey, &nextKey, &randKey, &pageKey1, &pageKey2, &binKey, &skinKey, &bypassKey }) k->plated = true;
+            for (auto& d : dials) d->plated = d->getParentComponent() == this && ! d->fader;
+            for (auto& x : screens) x->plated = x->getParentComponent() == this;
+            for (auto* x : { &brand, &presetScreen }) x->plated = true;
+            for (auto& f : faders) f->plated = f->getParentComponent() == this;
+            for (auto* c : flatOnes)                                                    // parts that come and go or move: drawn flat over the plate
+            {
+                if (auto* k = dynamic_cast<Key*> (c)) k->plated = false;
+                if (auto* d = dynamic_cast<Dial*> (c)) d->plated = false;
+                if (auto* x = dynamic_cast<Screen*> (c)) x->plated = false;
+                if (auto* f = dynamic_cast<Fader*> (c)) f->plated = false;
+            }
+        }
+        // for the screenshot tool (SK_LAYOUT=<file>): the plated parts of the page on show as JSON, which console_scene.py models
+        void dumpLayout (const juce::File& f)
+        {
+            auto rect = [] (juce::Rectangle<float> r) { juce::Array<juce::var> a; a.add (r.getX()); a.add (r.getY()); a.add (r.getWidth()); a.add (r.getHeight()); return juce::var (a); };
+            auto obj = [] { return juce::var (new juce::DynamicObject()); };
+            auto shown = [this] (const juce::Component& c) { return c.isVisible() && c.getParentComponent() == this; };
+            juce::var root = obj(); auto* rd = root.getDynamicObject();
+            rd->setProperty ("page", page); rd->setProperty ("w", getWidth()); rd->setProperty ("h", getHeight()); rd->setProperty ("dark", dark);
+            rd->setProperty ("plugin", proc.getName()); rd->setProperty ("klit", (int) (kLit.getARGB() & 0xffffff));
+            juce::Array<juce::var> pan, ks, ds, ss, fs;
+            for (const auto& p : panels) if (p.page == -1 || p.page == page) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (p.r)); o.getDynamicObject()->setProperty ("well", p.isWell); pan.add (o); }
+            auto addKey = [&] (const Key& k)
+            {
+                if (! k.plated || ! shown (k)) return;
+                auto o = obj(); auto* d = o.getDynamicObject();
+                d->setProperty ("r", rect (k.getBounds().toFloat())); d->setProperty ("t", k.text); d->setProperty ("font", k.font);
+                d->setProperty ("lit", (int) (k.lit.getARGB() & 0xffffff)); d->setProperty ("own", k.lit.getARGB() != 0); ks.add (o);
+            };
+            for (auto* k : { &prevKey, &nextKey, &randKey, &pageKey1, &pageKey2, &binKey, &skinKey, &bypassKey }) addKey (*k);
+            for (auto& k : keys) addKey (*k);
+            for (auto& dl : dials) if (dl->plated && shown (*dl)) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (dl->getBounds().toFloat())); ds.add (o); }
+            for (auto* x : { &brand, &presetScreen }) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (x->getBounds().toFloat())); ss.add (o); }
+            for (auto& x : screens) if (x->plated && shown (*x)) { auto o = obj(); o.getDynamicObject()->setProperty ("r", rect (x->getBounds().toFloat())); ss.add (o); }
+            for (auto& fd : faders) if (fd->plated && shown (*fd))
+            {
+                auto o = obj(); auto* d = o.getDynamicObject();
+                d->setProperty ("r", rect (fd->getBounds().toFloat()));
+                d->setProperty ("track", rect (fd->trackRect() + fd->getPosition().toFloat())); d->setProperty ("pill", rect (fd->pillRect() + fd->getPosition().toFloat()));
+                fs.add (o);
+            }
+            rd->setProperty ("panels", pan); rd->setProperty ("keys", ks); rd->setProperty ("dials", ds); rd->setProperty ("screens", ss); rd->setProperty ("faders", fs);
+            rd->setProperty ("help", rect (helpButton.getBounds().toFloat()));
+            f.replaceWithText (juce::JSON::toString (root));
+        }
+        void paintOverChildren (juce::Graphics& g) override
+        {
+            if (! show3D()) return;
+            const auto& sh = plates (page).sheen;                                      // the glass over the screens catches the light
+            if (! sh.isValid()) return;
+            const auto b = getLocalBounds().toFloat();
+            const float sc = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+            const int pw = (int) std::ceil (b.getWidth() * sc), ph = (int) std::ceil (b.getHeight() * sc);
+            if (! sheenCache.isValid() || sheenCache.getWidth() != pw || sheenCachePage != page || sheenCacheDark != dark)
+            {
+                sheenCache = juce::Image (juce::Image::ARGB, pw, ph, true); sheenCachePage = page; sheenCacheDark = dark;
+                juce::Graphics ig (sheenCache); ig.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+                ig.drawImage (sh, juce::Rectangle<float> (0.0f, 0.0f, (float) pw, (float) ph));
+            }
+            g.setOpacity (1.0f); g.drawImage (sheenCache, b);
         }
 
     protected:
@@ -1198,7 +1410,8 @@ namespace sk::con
     private:
         void timerCallback() override
         {
-            if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick(); if (const char* e = std::getenv ("SK_POP")) openPop (std::atoi (e)); }     // for the screenshot tool: open on the extras page
+            if (! startPageDone) { startPageDone = true; if (const char* e = std::getenv ("SK_START_PAGE")) setPage (std::atoi (e)); if (std::getenv ("SK_DARK") != nullptr) skinKey.onClick(); if (const char* e = std::getenv ("SK_POP")) openPop (std::atoi (e));     // for the screenshot tool: open on the extras page
+                                   if (has3D()) { if (const char* e3 = std::getenv ("SK_3D")) set3D (std::atoi (e3) != 0); if (const char* lp = std::getenv ("SK_LAYOUT")) dumpLayout (juce::File (juce::String (lp))); } }   // the 3D look: on or off, and the page's layout for console_scene.py
             blink = (blink + 1) % 30;
             tick();
             for (auto& c : popCycles)
@@ -1230,5 +1443,33 @@ namespace sk::con
         struct PageComp { juce::Component* c; int page; };
         std::vector<PageComp> pageOf; int building = 0, page = 0; bool startPageDone = false;
         PathSetup pathSetup; std::unique_ptr<juce::Component> pathPick;
+        std::vector<juce::Component*> flatOnes;                                             // keepFlat
+        std::function<const char* (const char*, int&)> plateRes; juce::String plateTag;        // the 3D look (enable3D)
+        std::unique_ptr<juce::SharedResourcePointer<PlateStore>> plateStore;
+        juce::Image plateCache, sheenCache; int plateCachePage = -1, sheenCachePage = -1; bool plateCacheDark = false, sheenCacheDark = false;
     };
+
+    // ---- the 3D look's helpers for the widgets (declared at the top)
+    inline bool plated3D (const juce::Component& c)
+    {
+        if (! threeD) return false;
+        auto* con = dynamic_cast<Console*> (c.getParentComponent());
+        return con != nullptr && con->show3D();
+    }
+    inline void drawLitPlate (juce::Graphics& g, const juce::Component& c, juce::Rectangle<float> clip, juce::Point<float> shift)
+    {
+        auto* con = dynamic_cast<Console*> (c.getParentComponent());
+        if (con == nullptr) return;
+        const auto& img = con->plates (con->getPage()).lit;
+        if (! img.isValid()) return;
+        const auto at = c.getPosition().toFloat() + shift;                          // where c's top left sits on the plate
+        const float k = (float) con->getWidth() / (float) img.getWidth();          // window px per plate px
+        const auto src = ((clip + at) / k).getSmallestIntegerContainer().getIntersection (img.getBounds());
+        if (src.isEmpty()) return;
+        juce::Graphics::ScopedSaveState ss (g);
+        g.reduceClipRegion (clip.getSmallestIntegerContainer());
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        g.setOpacity (1.0f);                                                       // an image takes the current colour's alpha
+        g.drawImage (img.getClippedImage (src), src.toFloat() * k - at);
+    }
 }
