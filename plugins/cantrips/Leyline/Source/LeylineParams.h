@@ -36,12 +36,12 @@ namespace lyl
         static const std::vector<sk::Preset> p =
         {
             { "Leyline",             {} },
-            { "Game Dialogue -24", { { pLevel, -24 }, { pCeiling, -1 } } },
-            { "Streaming -16",     { { pLevel, -16 }, { pCeiling, -1 } } },
-            { "Broadcast -23",     { { pLevel, -23 }, { pCeiling, -2 } } },
-            { "Gentle",            { { pStrength, 60 }, { pRange, 8 }, { pSpeed, 25 } } },
-            { "Tight Lines",       { { pRange, 18 }, { pSpeed, 80 } } },
-            { "Rescue Quiet Take", { { pLevel, -22 }, { pRange, 24 }, { pSpeed, 35 } } },
+            { "Game Dialogue -24", { { pLevel, -24 }, { pCeiling, -1 }, { pRange, 15 }, { pSpeed, 65 }, { pStrength, 90 } } },
+            { "Streaming -16",     { { pLevel, -16 }, { pCeiling, -1 }, { pRange, 12 }, { pSpeed, 55 }, { pStrength, 85 } } },
+            { "Broadcast -23",     { { pLevel, -23 }, { pCeiling, -2 }, { pRange, 10 }, { pSpeed, 40 }, { pStrength, 80 } } },
+            { "Gentle",            { { pStrength, 60 }, { pRange, 8 }, { pSpeed, 25 }, { pLevel, -20 } } },
+            { "Tight Lines",       { { pRange, 18 }, { pSpeed, 80 }, { pLevel, -18 }, { pStrength, 100 }, { pCeiling, -1.5f } } },
+            { "Rescue Quiet Take", { { pLevel, -22 }, { pRange, 24 }, { pSpeed, 35 }, { pStrength, 100 }, { pCeiling, -1.5f } } },
         };
         return p;
     }

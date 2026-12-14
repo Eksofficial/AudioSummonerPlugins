@@ -183,13 +183,13 @@ namespace ppt
         static const std::vector<sk::Preset> p =
         {
             { "Blank Strings", {} },
-            { "Slow Breath",   { { lfoP (0, lShape), 0 }, { lfoP (0, lDiv), 1 }, { lfoP (1, lShape), 6 }, { lfoP (1, lSync), 0 }, { lfoP (1, lRate), 0.07f } } },
-            { "Pulse Grid",    { { lfoP (0, lShape), 4 }, { lfoP (0, lDiv), 17 }, { lfoP (1, lShape), 1 }, { lfoP (1, lDiv), 15 }, { lfoP (2, lDiv), 13 }, { stepP (0, sGlide), 20 } } },
-            { "Polyrhythm 3 Over 4", { { lfoP (0, lDiv), 8 }, { lfoP (1, lDiv), 10 }, { lfoP (2, lDiv), 9 }, { lfoP (3, lDiv), 14 } } },
-            { "Restless",      { { rndP (0, rMode), 1 }, { rndP (0, rSync), 0 }, { rndP (0, rRate), 0.4f }, { rndP (0, rSmooth), 40 }, { pChSpeed, 0.2f }, { pChChar, 70 } } },
-            { "Hit Driven",    { { rndP (0, rMode), 2 }, { pHitSens, 70 }, { pHitDecay, 450 }, { mathP (0, xOp), 6 }, { mathP (0, xA), srcTransient }, { mathP (0, xAmt), 30 } } },
-            { "Voice Rider",   { { pFolAtk, 25 }, { pFolRel, 400 }, { pFolGain, 6 }, { mathP (0, xOp), 6 }, { mathP (0, xA), srcFollower }, { mathP (0, xAmt), 20 } } },
-            { "Strange Attractor", { { pChType, 0 }, { pChSpeed, 0.08f }, { pChChar, 85 }, { pChSmooth, 40 } } },
+            { "Slow Breath",   { { lfoP (0, lShape), 0 }, { lfoP (0, lDiv), 1 }, { lfoP (1, lShape), 6 }, { lfoP (1, lSync), 0 }, { lfoP (1, lRate), 0.07f }, { lfoP (0, lPolar), 1 }, { lfoP (1, lPhase), 90 }, { lfoP (2, lShape), 1 }, { lfoP (2, lDiv), 2 }, { lfoP (2, lPhase), 180 }, { lfoP (2, lPolar), 1 }, { pMacro1 + 0, 50 } } },
+            { "Pulse Grid",    { { lfoP (0, lShape), 4 }, { lfoP (0, lDiv), 17 }, { lfoP (1, lShape), 1 }, { lfoP (1, lDiv), 15 }, { lfoP (2, lDiv), 13 }, { stepP (0, sGlide), 20 }, { lfoP (0, lPolar), 1 }, { lfoP (2, lShape), 5 }, { lfoP (3, lShape), 3 }, { lfoP (3, lDiv), 19 }, { stepP (0, sLen), 8 }, { stepP (0, sSync), 1 }, { stepP (0, sDiv), 17 }, { stepP (0, sStep1 + 0), 100 }, { stepP (0, sStep1 + 1), -20 }, { stepP (0, sStep1 + 2), 60 }, { stepP (0, sStep1 + 3), -60 }, { stepP (0, sStep1 + 4), 100 }, { stepP (0, sStep1 + 5), 0 }, { stepP (0, sStep1 + 6), 40 }, { stepP (0, sStep1 + 7), -100 } } },
+            { "Polyrhythm 3 Over 4", { { lfoP (0, lDiv), 8 }, { lfoP (1, lDiv), 10 }, { lfoP (2, lDiv), 9 }, { lfoP (3, lDiv), 14 }, { lfoP (0, lShape), 1 }, { lfoP (1, lShape), 1 }, { lfoP (2, lShape), 0 }, { lfoP (3, lShape), 4 }, { lfoP (1, lPhase), 120 }, { lfoP (2, lPhase), 240 }, { lfoP (3, lPhase), 90 }, { lfoP (0, lPolar), 1 } } },
+            { "Restless",      { { rndP (0, rMode), 1 }, { rndP (0, rSync), 0 }, { rndP (0, rRate), 0.4f }, { rndP (0, rSmooth), 40 }, { pChSpeed, 0.2f }, { pChChar, 70 }, { rndP (1, rMode), 1 }, { rndP (1, rRate), 0.15f }, { rndP (1, rSmooth), 60 }, { lfoP (0, lShape), 6 }, { lfoP (0, lSync), 0 }, { lfoP (0, lRate), 0.3f }, { pChType, 1 }, { pChSmooth, 30 } } },
+            { "Hit Driven",    { { rndP (0, rMode), 2 }, { pHitSens, 70 }, { pHitDecay, 450 }, { mathP (0, xOp), 6 }, { mathP (0, xA), srcTransient }, { mathP (0, xAmt), 30 }, { pHitAtk, 5 }, { mathP (0, xB), 0 }, { pMacro1 + 0, 60 }, { pFolAtk, 8 }, { pFolRel, 150 }, { mathP (1, xOp), 9 }, { mathP (1, xA), 15 }, { mathP (1, xAmt), 40 } } },
+            { "Voice Rider",   { { pFolAtk, 25 }, { pFolRel, 400 }, { pFolGain, 6 }, { mathP (0, xOp), 6 }, { mathP (0, xA), srcFollower }, { mathP (0, xAmt), 20 }, { pHitSens, 45 }, { pHitDecay, 250 }, { mathP (0, xB), 0 }, { pMacro1 + 0, 40 }, { mathP (1, xOp), 11 }, { mathP (1, xA), 14 }, { mathP (1, xAmt), 60 }, { rndP (1, rSmooth), 50 } } },
+            { "Strange Attractor", { { pChType, 0 }, { pChSpeed, 0.08f }, { pChChar, 85 }, { pChSmooth, 40 }, { rndP (1, rMode), 1 }, { rndP (1, rRate), 0.1f }, { rndP (1, rSmooth), 70 }, { mathP (0, xOp), 5 }, { mathP (0, xA), 18 }, { mathP (0, xB), 17 }, { mathP (0, xAmt), 40 }, { pMacro1 + 1, 30 } } },
         };
         return p;
     }

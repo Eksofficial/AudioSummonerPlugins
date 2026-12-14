@@ -61,21 +61,21 @@ namespace brm
     {
         static const std::vector<sk::Preset> p =
         {
-            { "Garden Shrub",        {} },
-            { "Gentle Breeze",       { { pWind, 22 }, { pCreak, 20 }, { pSnap, 0 }, { pAir, 15 } } },
-            { "Hedge in a Gale",     { { pBush, 1 }, { pWind, 90 }, { pAir, 45 }, { pCreak, 60 }, { pAmount, 20 } } },
-            { "Meadow Grass",        { { pBush, 2 }, { pWind, 40 }, { pAir, 30 }, { pCreak, 0 }, { pSnap, 0 } } },
-            { "Autumn Bramble",      { { pBush, 3 }, { pWind, 50 }, { pDryness, 40 }, { pCreak, 60 }, { pSnap, 35 } } },
-            { "Pine in a Storm",     { { pBush, 4 }, { pWind, 95 }, { pAir, 55 }, { pCreak, 75 }, { pSnap, 40 } } },
-            { "Reed Bed",            { { pBush, 5 }, { pWind, 55 }, { pAir, 30 }, { pCreak, 30 }, { pSnap, 0 } } },
-            { "Sneaking Through",    { { pMode, 1 }, { pSpeed, 15 }, { pForce, 25 }, { pSnap, 10 }, { pCreak, 30 } } },
-            { "Running Through",     { { pMode, 1 }, { pBush, 1 }, { pSpeed, 90 }, { pForce, 85 }, { pSnap, 45 } } },
-            { "Wading the Grass",    { { pMode, 1 }, { pBush, 2 }, { pSpeed, 45 }, { pForce, 55 }, { pSnap, 0 } } },
-            { "Crunching Dead Brush", { { pMode, 1 }, { pBush, 3 }, { pDryness, 80 }, { pSpeed, 55 }, { pForce, 75 }, { pSnap, 70 } } },
-            { "Footsteps in Leaves", { { pMode, 1 }, { pTrigger, 1 }, { pForce, 55 }, { pSnap, 15 } } },
-            { "Pinecone Drop",       { { pMode, 2 }, { pBush, 4 }, { pImpact, 0 }, { pForce, 45 } } },
-            { "Rock Thrown In",      { { pMode, 2 }, { pImpact, 1 }, { pForce, 65 }, { pSnap, 40 } } },
-            { "Body in the Bushes",  { { pMode, 2 }, { pImpact, 2 }, { pForce, 85 }, { pSnap, 65 }, { pCreak, 70 } } },
+            { "Garden Shrub",        { { pLeafSize, 0 }, { pWidth, 60 }, { pDistance, 10 }, { pDryness, -10 } } },
+            { "Gentle Breeze",       { { pWind, 22 }, { pCreak, 20 }, { pSnap, 0 }, { pAir, 15 }, { pLeafSize, -30 }, { pWidth, 80 }, { pDistance, 20 }, { pSpeed, 30 } } },
+            { "Hedge in a Gale",     { { pBush, 1 }, { pWind, 90 }, { pAir, 45 }, { pCreak, 60 }, { pAmount, 20 }, { pLeafSize, 20 }, { pWidth, 85 }, { pDistance, 15 }, { pDryness, 10 } } },
+            { "Meadow Grass",        { { pBush, 2 }, { pWind, 40 }, { pAir, 30 }, { pCreak, 0 }, { pSnap, 0 }, { pLeafSize, -40 }, { pWidth, 90 }, { pDistance, 30 }, { pDryness, -20 } } },
+            { "Autumn Bramble",      { { pBush, 3 }, { pWind, 50 }, { pDryness, 40 }, { pCreak, 60 }, { pSnap, 35 }, { pLeafSize, -10 }, { pWidth, 75 }, { pDistance, 20 } } },
+            { "Pine in a Storm",     { { pBush, 4 }, { pWind, 95 }, { pAir, 55 }, { pCreak, 75 }, { pSnap, 40 }, { pLeafSize, -60 }, { pWidth, 90 }, { pDistance, 25 }, { pDryness, 20 } } },
+            { "Reed Bed",            { { pBush, 5 }, { pWind, 55 }, { pAir, 30 }, { pCreak, 30 }, { pSnap, 0 }, { pLeafSize, 40 }, { pWidth, 95 }, { pDistance, 35 }, { pDryness, -30 } } },
+            { "Sneaking Through",    { { pMode, 1 }, { pSpeed, 15 }, { pForce, 25 }, { pSnap, 10 }, { pCreak, 30 }, { pLeafSize, -20 }, { pWidth, 55 }, { pDistance, 8 }, { pDryness, 10 } } },
+            { "Running Through",     { { pMode, 1 }, { pBush, 1 }, { pSpeed, 90 }, { pForce, 85 }, { pSnap, 45 }, { pLeafSize, 25 }, { pWidth, 70 }, { pDistance, 5 }, { pDryness, 20 } } },
+            { "Wading the Grass",    { { pMode, 1 }, { pBush, 2 }, { pSpeed, 45 }, { pForce, 55 }, { pSnap, 0 }, { pLeafSize, -30 }, { pWidth, 65 }, { pDistance, 10 }, { pDryness, -25 } } },
+            { "Crunching Dead Brush", { { pMode, 1 }, { pBush, 3 }, { pDryness, 80 }, { pSpeed, 55 }, { pForce, 75 }, { pSnap, 70 }, { pLeafSize, -15 }, { pWidth, 60 }, { pDistance, 6 }, { pRecording, 100 } } },
+            { "Footsteps in Leaves", { { pMode, 1 }, { pTrigger, 1 }, { pForce, 55 }, { pSnap, 15 }, { pLeafSize, -5 }, { pWidth, 50 }, { pDistance, 8 }, { pSensitivity, 45 }, { pDryness, 50 }, { pRecording, 100 } } },
+            { "Pinecone Drop",       { { pMode, 2 }, { pBush, 4 }, { pImpact, 0 }, { pForce, 45 }, { pLeafSize, -50 }, { pWidth, 60 }, { pDistance, 12 }, { pDryness, 15 } } },
+            { "Rock Thrown In",      { { pMode, 2 }, { pImpact, 1 }, { pForce, 65 }, { pSnap, 40 }, { pLeafSize, 10 }, { pWidth, 65 }, { pDistance, 18 }, { pDryness, 0 } } },
+            { "Body in the Bushes",  { { pMode, 2 }, { pImpact, 2 }, { pForce, 85 }, { pSnap, 65 }, { pCreak, 70 }, { pLeafSize, 45 }, { pWidth, 75 }, { pDistance, 10 }, { pDryness, -10 } } },
         };
         return p;
     }

@@ -44,22 +44,22 @@ namespace orb
         auto add = [&] (const char* name, V v) { ps.push_back ({ name, v }); };
         add ("Orbit", {});
         add ("Mix To Ambisonics",    { { pMode, 0 } });
-        add ("Ambisonics To Headphones", { { pMode, 3 }, { pOutput, 1 } });
-        add ("Ambisonics To Speakers",   { { pMode, 3 }, { pOutput, 0 }, { pSharp, 37 } });
-        add ("Ambisonics To Stereo",     { { pMode, 3 }, { pOutput, 2 } });
-        add ("Object In Front",    { { pMode, 1 }, { pAzimuth, 0 }, { pDistance, 2 } });
-        add ("Object On The Right", { { pMode, 1 }, { pAzimuth, 90 }, { pDistance, 3 } });
-        add ("Object Behind You",  { { pMode, 1 }, { pAzimuth, 180 }, { pDistance, 3 } });
-        add ("Object Overhead",    { { pMode, 1 }, { pElevation, 80 }, { pDistance, 4 } });
-        add ("Far Away",           { { pMode, 1 }, { pAzimuth, 40 }, { pDistance, 40 } });
-        add ("Big Close Sound",    { { pMode, 1 }, { pDistance, 1.5f }, { pSize, 60 } });
-        add ("Slow Orbit",         { { pMode, 1 }, { pDistance, 3 }, { pSpin, 6 } });
-        add ("Fast Orbit",         { { pMode, 1 }, { pDistance, 2 }, { pSpin, 40 } });
-        add ("Turn Around",        { { pMode, 2 }, { pYaw, 180 } });
-        add ("Look Up",            { { pMode, 2 }, { pPitch, 45 } });
-        add ("Slow Scene Turn",    { { pMode, 2 }, { pSpin, -4 } });
-        add ("Dizzy",              { { pMode, 2 }, { pSpin, 30 }, { pRoll, 25 } });
-        add ("Headphones, Sharp",  { { pMode, 3 }, { pOutput, 1 }, { pSharp, 60 } });
+        add ("Ambisonics To Headphones", { { pMode, 3 }, { pOutput, 1 }, { pSharp, 45 } });
+        add ("Ambisonics To Speakers",   { { pMode, 3 }, { pOutput, 0 }, { pSharp, 37 }, { pLfe, 30 } });
+        add ("Ambisonics To Stereo",     { { pMode, 3 }, { pOutput, 2 }, { pSharp, 30 } });
+        add ("Object In Front",    { { pMode, 1 }, { pAzimuth, 0 }, { pDistance, 2 }, { pElevation, 0 }, { pSize, 8 } });
+        add ("Object On The Right", { { pMode, 1 }, { pAzimuth, 90 }, { pDistance, 3 }, { pElevation, 5 }, { pSize, 8 } });
+        add ("Object Behind You",  { { pMode, 1 }, { pAzimuth, 180 }, { pDistance, 3 }, { pElevation, 0 }, { pSize, 12 } });
+        add ("Object Overhead",    { { pMode, 1 }, { pElevation, 80 }, { pDistance, 4 }, { pAzimuth, 0 }, { pSize, 15 } });
+        add ("Far Away",           { { pMode, 1 }, { pAzimuth, 40 }, { pDistance, 40 }, { pElevation, 8 }, { pSize, 25 } });
+        add ("Big Close Sound",    { { pMode, 1 }, { pDistance, 1.5f }, { pSize, 60 }, { pElevation, -10 }, { pAzimuth, -20 } });
+        add ("Slow Orbit",         { { pMode, 1 }, { pDistance, 3 }, { pSpin, 6 }, { pElevation, 15 }, { pSize, 10 } });
+        add ("Fast Orbit",         { { pMode, 1 }, { pDistance, 2 }, { pSpin, 40 }, { pElevation, 10 }, { pSize, 5 } });
+        add ("Turn Around",        { { pMode, 2 }, { pYaw, 180 }, { pPitch, 0 }, { pRoll, 0 } });
+        add ("Look Up",            { { pMode, 2 }, { pPitch, 45 }, { pYaw, 20 } });
+        add ("Slow Scene Turn",    { { pMode, 2 }, { pSpin, -4 }, { pYaw, 30 }, { pPitch, -10 } });
+        add ("Dizzy",              { { pMode, 2 }, { pSpin, 30 }, { pRoll, 25 }, { pYaw, 20 }, { pPitch, -10 } });
+        add ("Headphones, Sharp",  { { pMode, 3 }, { pOutput, 1 }, { pSharp, 60 }, { pLfe, 0 } });
         return ps;
     }
     inline const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p = makePresets(); return p; }

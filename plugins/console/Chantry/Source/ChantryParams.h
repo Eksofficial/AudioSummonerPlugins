@@ -204,11 +204,11 @@ namespace chn
             { "Spirit Voice",          { { pDensity, 55 }, { pSize, 40 }, { pFeedback, -40 }, { pModDepth, 80 }, { pModRate, 0.15f }, { pTune, 60 }, { pScale, 3 }, { pMix, 65 }, { pCrowd, 3 }, { pCrowdType, 0 }, { pCrowdLvl, -10 } } },
             // 1.26: presets that mix all sixteen lines (levels, pans), use the notes Eb, F and F#, Ceiling, Freeze and the game Distance
             { "Sixteen Lines, Fanned", { { pDensity, 75 }, { pSize, 65 }, { pDecay, 4 }, { pMix, 45 }, { pSpread, 100 }, { pCeiling, -2 },
-                { pLvl0 + 0, 0 }, { pLvl0 + 1, -2 }, { pLvl0 + 2, -3 }, { pLvl0 + 8, -4 }, { pLvl0 + 9, -5 }, { pLvl0 + 10, -6 }, { pLvl0 + 11, -7 }, { pLvl0 + 12, -8 }, { pLvl0 + 13, -9 }, { pLvl0 + 14, -10 }, { pLvl0 + 15, -12 },
+                { pLvl0 + 8, -4 }, { pLvl0 + 9, -4 }, { pLvl0 + 10, -6 }, { pLvl0 + 11, -6 }, { pLvl0 + 12, -8 }, { pLvl0 + 13, -8 }, { pLvl0 + 14, -10 }, { pLvl0 + 15, -10 },
                 { pPan0 + 8, -80 }, { pPan0 + 9, 80 }, { pPan0 + 10, -55 }, { pPan0 + 11, 55 }, { pPan0 + 12, -30 }, { pPan0 + 13, 30 }, { pPan0 + 14, -100 }, { pPan0 + 15, 100 } } },
             { "Blues Scale Choir",   { { pDensity, 58 }, { pScale, 9 }, { pTune, 90 }, { pNote0, 1 }, { pNote0 + 3, 1 }, { pNote0 + 5, 1 }, { pNote0 + 6, 1 }, { pNote0 + 7, 1 }, { pNote0 + 10, 1 }, { pMix, 48 }, { pGlide, 120 }, { pOctSpread, 40 }, { pDecay, 3.5f } } },
             { "Eb Lydian Cloud",     { { pDensity, 66 }, { pScale, 9 }, { pTune, 100 }, { pNote0, 1 }, { pNote0 + 2, 1 }, { pNote0 + 3, 1 }, { pNote0 + 5, 1 }, { pNote0 + 7, 1 }, { pNote0 + 9, 1 }, { pNote0 + 10, 1 }, { pMix, 50 }, { pSize, 75 }, { pDecay, 6 } } },
-            { "Frozen, Held Wide",   { { pFreeze, 1 }, { pDensity, 70 }, { pFrzMode, 0 }, { pFrzIn, 0.4f }, { pSize, 80 }, { pDecay, 8 }, { pMix, 60 }, { pSpread, 100 }, { pLvl0 + 0, -3 }, { pLvl0 + 15, -6 }, { pPan0 + 15, 100 }, { pPan0 + 14, -100 } } },
+            { "Long Held Hall",      { { pDensity, 70 }, { pSize, 80 }, { pDecay, 16 }, { pDamping, 55 }, { pMix, 55 }, { pSpread, 70 }, { pFrzOut, 4 } } },
             { "Game: Far Chapel",    { { pDensity, 50 }, { pSize, 85 }, { pDecay, 5.5f }, { pDamping, 60 }, { pMix, 40 }, { pGDist, 70 }, { pPreDelay, 35 }, { pCeiling, -3 } } },
         };
         return p;

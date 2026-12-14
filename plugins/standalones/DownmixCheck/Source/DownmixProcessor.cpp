@@ -22,12 +22,12 @@ namespace
     const float presetValues[DownmixCheckAudioProcessor::numPresets][nPresetIds] =
     {
         { 0, 0, -3, -3, -3, 0,   0, 0, 0,  80,  0, 0, 0, 0, 0 },   // Flat 7.1: everything neutral
-        { 2, 0, -3, -3, -3, 0,   0, 0, 0,  80, -3, 0, 0, 0, 0 },   // Check stereo (ITU)
-        { 3, 0, -3, -3, -3, 0,   0, 0, 0,  80, -3, 0, 0, 0, 0 },   // Check mono (ITU)
-        { 1, 0, -3, -3, -3, 0,   0, 0, 0,  80, -3, 0, 0, 0, 0 },   // Console 5.1 (ITU)
-        { 1, 0, -3, -3, -3, 0,   0, 0, 1,  80, -3, 1, 0, 0, 0 },   // Small speakers: lows go to the LFE
+        { 2, 0, -3, -3, -3, 0,   0, 0, 0,  80, -3, 1, 0, 0, 0 },   // Check stereo (ITU), LFE low-passed
+        { 3, 0, -3, -3, -3, 0,   0, 1, 0,  80, -3, 0, 0, 0, 0 },   // Check mono (ITU), normalised so the fold cannot clip
+        { 1, 0, -3, -3, -3, 0,   0, 0, 0,  80, -3, 1, 0, 0, 0 },   // Console 5.1 (ITU), LFE low-passed
+        { 1, 0, -3, -3, -3, 0,   0, 0, 1, 100, -3, 1, 0, 0, 0 },   // Small speakers: lows go to the LFE (crossover 100 Hz)
         { 2, 0, -3, -3, -3, 0,   0, 0, 0,  80, -6, 1, 0, 0, 0 },   // LFE safe: low-passed, -6 dB ceiling
-        { 2, 1, -3, -3, -3, 0,   0, 0, 0,  80, -3, 0, 0, 0, 0 },   // Stereo, loud surrounds
+        { 2, 1, -3, -1.5f, -1.5f, 0,   0, 0, 0,  80, -3, 0, 0, 0, 0 },   // Stereo, loud surrounds (the Custom values match them)
         { 2, 0, -3, -3, -3, 1, -10, 1, 0,  80, -3, 1, 0, 0, 0 },   // Stereo with the LFE folded in, peak-safe
     };
 }
