@@ -134,6 +134,57 @@ private:
 };
 
 //==============================================================================
+// The output meter in the footer: a peak bar (60 dB, falling 20 dB a second), the number, and a light that is on while the limiter takes level off.
+class WtOutMeter : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+{
+public:
+    explicit WtOutMeter (WarbandAudioProcessor& p) : proc (p)
+    {
+        setTooltip ("Output level (peak, falling 20 dB a second). The light comes on while the limiter at the Ceiling is taking level off.");
+        startTimerHz (30);
+    }
+    ~WtOutMeter() override { stopTimer(); }
+
+    void paint (juce::Graphics& g) override
+    {
+        const float cy = (float) getHeight() * 0.5f;
+        g.setColour (limiting ? wt::alert : wt::border);
+        g.fillEllipse (2.0f, cy - 4.0f, 8.0f, 8.0f);
+        if (! limiting) { g.setColour (wt::line); g.drawEllipse (2.0f, cy - 4.0f, 8.0f, 8.0f, 1.0f); }
+        const float x0 = 20.0f, bw = 104.0f;
+        const float f = juce::jlimit (0.0f, 1.0f, (peakDb + 60.0f) / 60.0f);
+        g.setColour (wt::bg);
+        g.fillRoundedRectangle (x0, cy - 4.0f, bw, 8.0f, 2.0f);
+        g.setColour (peakDb >= -1.0f ? wt::rust : (peakDb >= -6.0f ? wt::alert : wt::brass));
+        g.fillRoundedRectangle (x0, cy - 4.0f, bw * f, 8.0f, 2.0f);
+        g.setColour (wt::border);
+        g.drawRoundedRectangle (x0, cy - 4.0f, bw, 8.0f, 2.0f, 1.0f);
+        g.setColour (wt::dim);
+        g.setFont (wt::sans (11.0f));
+        wt::fitText (g, peakDb < -59.0f ? juce::String ("-inf") : juce::String (peakDb, 1) + " dB", (int) (x0 + bw + 8.0f), 0, getWidth() - (int) (x0 + bw + 8.0f), getHeight(),
+                     juce::Justification::centredLeft);
+    }
+
+private:
+    void timerCallback() override
+    {
+        const float now = proc.getMeterPeak();
+        peakDb = juce::jmax (now, peakDb - 20.0f / 30.0f);
+        const bool lim = proc.getMeterGr() < -0.3f;
+        if (lim) holdLight = 6;
+        const bool show = holdLight > 0;
+        if (holdLight > 0) --holdLight;
+        if (show != limiting) limiting = show;
+        repaint();
+    }
+
+    WarbandAudioProcessor& proc;
+    float peakDb = -100.0f;
+    bool limiting = false;
+    int holdLight = 0;
+};
+
+//==============================================================================
 class WarbandAudioProcessorEditor : public juce::Component, private juce::Timer, private grimoire::Listener
 {
 public:
@@ -167,6 +218,7 @@ private:
     WtTextButton spaceButton { "CHOOSE A SPACE ..." };
     std::unique_ptr<WtToggleRow> babbleToggle;
     WtMeterBox meters { proc };
+    WtOutMeter outMeter { proc };
     WtArrowButton undoButton { false }, redoButton { true };
     WtTextButton licenseButton { "UNLICENSED - ENTER KEY" };
     sk::help::Button helpButton;

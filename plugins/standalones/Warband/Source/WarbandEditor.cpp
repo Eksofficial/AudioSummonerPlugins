@@ -738,6 +738,7 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     addAndMakeVisible (styleSwitch);
 
     addAndMakeVisible (map);
+    addAndMakeVisible (outMeter);
     addAndMakeVisible (presetBar);
     helpButton.accent = [] { return wt::brass; };
     helpButton.ink    = [] { return wt::text; };
@@ -988,6 +989,7 @@ void WarbandAudioProcessorEditor::resized()
     redoButton.setBounds (bypassButton.getX() - 8 - 30, 18, 30, 30);
     undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
     licenseButton.setBounds (20, kH - 33, 200, 22);
+    outMeter.setBounds (kW - 20 - 200, kH - 33, 200, 22);
 
     const int tabW = panelRect.getWidth() / 6;
     for (int i = 0; i < 6; ++i)
@@ -1160,6 +1162,10 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     wt::fitText (g, voices, kW - 20 - vw, footY + 10, vw, 22, juce::Justification::centredRight);
     g.setColour (wt::dim);
     wt::fitText (g, "VOICES", kW - 20 - vw - 66, footY + 10, 60, 22, juce::Justification::centredRight);
+
+    // the wide Hand's frame: gilt corners round the window and the map
+    wt::corners (g, juce::Rectangle<float> (7.0f, 7.0f, (float) kW - 14.0f, (float) kH - 14.0f), wt::brass.withAlpha (0.55f), 16.0f);
+    wt::corners (g, mapRect.toFloat().expanded (5.0f), wt::brass.withAlpha (0.4f), 12.0f);
 
     grimoire::credit (g, juce::Rectangle<float> (20.0f, (float) kH - 30.0f, (float) kW - 40.0f, 18.0f), wt::dim.withAlpha (0.8f),
                       juce::Justification::centred);

@@ -81,6 +81,25 @@ namespace wt
         g.drawFittedText (t, x, y, w, h, j, 1, 0.8f);
     }
 
+    // Gilt corners: small L-brackets with a diamond on each arm, at the four corners of a box (the wide Hand's frame, drawn here for Warband).
+    inline void corners (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c, float len = 14.0f, float th = 1.5f)
+    {
+        g.setColour (c);
+        const float x0 = r.getX(), y0 = r.getY(), x1 = r.getRight(), y1 = r.getBottom();
+        g.fillRect (x0, y0, len, th);            g.fillRect (x0, y0, th, len);
+        g.fillRect (x1 - len, y0, len, th);      g.fillRect (x1 - th, y0, th, len);
+        g.fillRect (x0, y1 - th, len, th);       g.fillRect (x0, y1 - len, th, len);
+        g.fillRect (x1 - len, y1 - th, len, th); g.fillRect (x1 - th, y1 - len, th, len);
+        auto diamond = [&] (float cx, float cy)
+        {
+            juce::Path d;
+            d.addQuadrilateral (cx, cy - 2.5f, cx + 2.5f, cy, cx, cy + 2.5f, cx - 2.5f, cy);
+            g.fillPath (d);
+        };
+        diamond (x0 + len + 5.0f, y0 + th * 0.5f); diamond (x1 - len - 5.0f, y0 + th * 0.5f);
+        diamond (x0 + len + 5.0f, y1 - th * 0.5f); diamond (x1 - len - 5.0f, y1 - th * 0.5f);
+    }
+
     inline juce::String formatValue (int idx, double v)
     {
         const auto& p = wb::paramInfo (idx);
@@ -167,7 +186,12 @@ public:
         }
 
         g.setColour (wt::text);
-        g.fillEllipse (juce::Rectangle<float> (12.0f, 12.0f).withCentre ({ sliderPos, cy - lift }));
+        {
+            const float tx = sliderPos, ty = cy - lift, r = 7.5f;   // a diamond, as on the wide Hand's sliders
+            juce::Path d;
+            d.addQuadrilateral (tx, ty - r, tx + r, ty, tx, ty + r, tx - r, ty);
+            g.fillPath (d);
+        }
     }
 
     int getSliderThumbRadius (juce::Slider&) override { return 6; }

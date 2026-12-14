@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
-| Warband | 1.15.0 | Loot | 2.7.0 |
+| Warband | 1.16.0 | Loot | 2.7.0 |
 | Beastiary | 1.28.0 | Lich | 3.4.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -1330,6 +1330,9 @@ The three were plain JUCE buttons (system font, flat navy). They are now `MzText
 ### Matterize 1.9.0 and Vessel 1.25.12: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the Matterize processor change is NOT compiled (no JUCE here); not heard)
 - **Matterize 1.9.0:** a NaN / Inf in the input is zeroed, and if the core ever goes non-finite it restarts clean (was: silent until reload). The limiter is the kit's bass-safe one (8 ms look-ahead, 220 ms release, true-peak estimate; was 1.5 ms, sample peak), so the boom and sub are not modulated by the gain: **the sound of all 20 presets changes a little and the reported latency grows by about 6.5 ms**. Clip, Crunch (its mix, hold and steps), Ceiling, the crossovers and each band's make-up gain now glide (15 ms; the crossovers move over a few ms) instead of stepping at the block edge; steady settings sound the same. Not done: High Tame still switches with stale state; CPU (transcendentals at 4x) untouched.
 - **Vessel 1.25.12:** no sound change at 48 kHz. The header no longer says "zero latency" (it reports the limiter's 8 ms). The dynamics fade (`dynMix`) and the window's level-meter fall are set in time, not samples, so they match at 44.1, 96 and 192 kHz. `t_robust` and `t_click` pass.
+
+### Warband 1.16.0: the wide Hand's frame and an output meter (2026-12-14; look only; compiled with JUCE 8.0.6 and drawn on Linux, 0 layout notes; not built for a DAW)
+- Gilt corner brackets round the window and the map, diamond slider thumbs (both as on the wide Hand plugins), and an output meter in the footer: a peak bar (60 dB, falls 20 dB a second), the number, and a light that stays on briefly while the limiter takes level off. The sound is unchanged.
 
 ### Warband 1.15.0: a click-free preset switch (2026-12-14; processor change; compiled with JUCE 8.0.6 and drawn on Linux; not built for a DAW, not heard)
 - Picking a preset dips the wet sound for about 15 ms (down over 3 ms), changes the settings in the silence and brings it back over 12 ms, so the jumps in delay times, filters and voices are not heard as a click. If several clicks come within the dip, the last one wins. Written on branch `claude/hopeful-cray-7w6agj` as "Warband 1.12.3" (a number this file already gave to the clean-voice fix); brought in here by hand, and the dip's names changed from "duck" to "dip" so they are not confused with the Duck control. Reckoner and Pestilence on that branch are not brought in (they clash with the versions on `main`).
