@@ -1,6 +1,7 @@
 #pragma once
 
 // Gurdy's window (0.3.0): the house's wide Hand (sk::ui::Editor, frame 3) in the soft skin, Gurdy's own rose-madder accent.
+// 0.5.0 adds the pages of a long pattern, Length, Step, each step's menu (chance, repeats, octave) and Generate.
 //  - The plate is the pattern: the A to D patterns, chain, copy, record, clear, Pattern on, the clock, tempo and swing in a
 //    strip on the left, the 16-step grid (twelve kit rows and the melody row) and the chain's sixteen slots beside it. The
 //    corner button blows the plate up over the whole window for a big grid. Pattern edits have their own undo arrows there.
@@ -59,7 +60,8 @@ namespace gdy::ui
     };
 
     //==========================================================================
-    // The 16-step pattern on show: step numbers, twelve drum rows and the melody row (laid out to its own size)
+    // The pattern on show, sixteen steps at a time (0.5.0: a page of a pattern up to 64 steps long): the pages and the
+    // step numbers, twelve drum rows and the melody row (laid out to its own size)
     class SeqGrid : public juce::Component, public juce::SettableTooltipClient
     {
     public:
@@ -71,6 +73,10 @@ namespace gdy::ui
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
         Bank bank;      // what is drawn: the engine's patterns, with this window's edits on top until the engine has them
         int step = -1;
+        int page = 0;   // which sixteen steps are on show (0 to 3)
+        int pagesUsed() const { return (pat().length() + 15) / 16; }
+        // while the pattern plays, the page follows the step, unless the mouse is on the grid or a page was just picked
+        void followStep();
         std::function<void()> beginEdit;          // before each edit: the window keeps the undo history
         std::function<int (int degree)> noteOf;   // a degree's MIDI note now (for the menu)
         int labelW = 78, headH = 13;
@@ -84,6 +90,10 @@ namespace gdy::ui
         bool hit (juce::Point<int>, int& r, int& s) const;
         void setDrum (int r, int s, int v);
         void setMel (int s, int v, bool accent);
+        void setExtra (int r, int s, std::uint8_t x);   // r 12: the melody
+        void stepMenu (int r, int s);
+        juce::Rectangle<int> pageTab (int k) const;
+        juce::uint32 pagePicked = 0;
         Pattern& pat() { return bank.p[juce::jlimit (0, kPats - 1, bank.cur)]; }
         const Pattern& pat() const { return bank.p[juce::jlimit (0, kPats - 1, bank.cur)]; }
     };
@@ -140,7 +150,7 @@ namespace gdy::ui
         std::unique_ptr<ChainRow> chain;
         std::unique_ptr<ValueBox> tempo, swing;
         std::array<std::unique_ptr<sk::ui::TextButton>, kPats> pats;
-        std::unique_ptr<sk::ui::TextButton> chainBtn, copyBtn, recBtn, clearBtn, playBtn;
+        std::unique_ptr<sk::ui::TextButton> chainBtn, copyBtn, recBtn, clearBtn, playBtn, genBtn, lenBtn, rateBtn;
         std::unique_ptr<sk::ui::ChoiceGrid> clock;
         std::unique_ptr<sk::ui::ArrowButton> undoBtn, redoBtn;
         std::unique_ptr<juce::Button> gear;
@@ -167,6 +177,10 @@ namespace gdy::ui
         void beginEdit();     // the patterns as they are now go on the undo history
         void undoPattern (bool redo);
         void copyMenu (juce::Component& target);
+        void lengthMenu (juce::Component& target);   // 0.5.0: the pattern's length, its step, the generator
+        void rateMenu (juce::Component& target);
+        void generateMenu (juce::Component& target);
+        void applyBank (const Bank& b, std::uint8_t editedMask);   // a whole new set of patterns from the window
         void openGear (juce::Component& target);
         int deg2midi (int deg) const;
         const Dsp::View& currentView() const { return view; }
@@ -194,6 +208,7 @@ namespace gdy::ui
         juce::Component* presetBarComp = nullptr;
         int shownInst = -1;
         int stemBars = 4; bool stemHostTempo = true;
+        double genBusy = 0.6;   // the generator's How busy
         // Ctrl / Cmd + Z: whichever kind of edit came last, a pattern edit or a control's move
         juce::uint32 lastPatternEdit = 0, lastParamEdit = 0;
         bool lastUndoWasPattern = false;

@@ -101,7 +101,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Sanctum | 0.6.0 |
-| | | Gurdy | 0.4.0 |
+| | | Gurdy | 0.5.0 |
 | | | Forged | 0.5.0 |
 | | | Pestilence | 0.4.0 |
 | | | Carrion | 0.6.0 |
@@ -116,6 +116,22 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Gurdy 0.5.0 (2026-12-14): a longer, deeper groovebox; 32 song presets
+- **Longer patterns**: each of A to D is 1 to 64 steps (Length on the strip; Double copies the steps into the new half, Halve) with its own
+  Step: 1/8, 1/16, 1/16 triplet or 1/32. The grid shows sixteen steps a page; the page numbers sit above the row names and follow the
+  playhead. Steps past the length are kept. The chain plays each pattern at its own length.
+- **More complex playing**: right-click any step for Chance (75, 50, 25 %), Repeats (2 to 4 hits through the step) and, on the melody, Octave
+  up or down, as well as the accent and degree. The grid marks each.
+- **Generate**: a new riff, drums in ten styles, a melody in six, Vary, Thin into a break, or a whole song (A to D and a chain), Calm, Lively
+  or Wild. Undo takes it back.
+- **32 new presets**, each a song of four patterns and a chain with its own instrument, key, mode and tempo (Tavern brawl, Dungeon crawl,
+  Boss approaches, Dragon's lair, Goblin chase, Elven grove, Monastery, War drums, Clockwork tower and more). The five old presets still
+  set the pattern on show.
+- Saved as `gurdy3;` (0.4.0 and earlier texts load; 0.4.0 reads a gurdy3 pattern's first sixteen steps). The MIDI file writes each pattern
+  at its own length and step, repeats and octaves included. Record lands on the pattern's own step. `GurdyGen.h` is new.
+- Tests: `gurdy_test` all pass with new checks for each of these; `reference.sh` unchanged (-121.6 dBFS at 44.1 kHz, -139.6 at 48, exact at
+  96). Window drawn on Linux, no layout faults; not built for a DAW.
 
 ### Pestilence 0.4.0 (2026-12-14): Heft, Smash and Punch
 - The owner found the swarms weak, so the master has Carrion's new weight stage (`PestilenceHeft.h`, the same code) after the room:

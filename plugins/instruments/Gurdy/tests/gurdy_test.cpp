@@ -80,6 +80,8 @@ static double f0Of (const std::vector<float>& x, long a, long n, double sr, doub
     return sr / ((double) best + (den != 0 ? 0.5 * (a1 - c1) / den : 0.0));
 }
 static double cents (double f, double ref) { return 1200.0 * std::log2 (f / ref); }
+static int rSlapRow() { return 1; }   // the frame slap
+static double midiHz (int m) { return 440.0 * std::pow (2.0, (m - 69) / 12.0); }
 static void quiet (std::vector<float>& v) { v[pReverb] = 0; v[pEcho] = 0; v[pConsort] = 0; v[pDrive] = 0; v[pDrone] = 0; v[pPlay] = 0; }
 
 int main()
@@ -480,10 +482,16 @@ int main()
     // the save format: gurdy2 round trip, gurdy1 still loads into A
     {
         Rig r (48000); r.d->presetApplied (3); r.run (64);
-        r.d->event (Dsp::evDrumCell, 1 * 16 + 4, 9, 2); r.d->event (Dsp::evMelCell, 2 * 16 + 3, 7, 1); r.d->event (Dsp::evChainSlot, 5, 3, 0); r.d->event (Dsp::evChain, 1, 0, 0); r.run (64);
+        r.d->event (Dsp::evDrumCell, 1 * 16 + 4, 9, 2); r.d->event (Dsp::evMelCell, 2 * 64 + 3, 7, 1); r.d->event (Dsp::evChainSlot, 5, 3, 0); r.d->event (Dsp::evChain, 1, 0, 0); r.run (64);
         const std::string t = r.d->saveExtra();
-        Bank b; CHECK (t.rfind ("gurdy2;", 0) == 0 && Dsp::textToBank (t, b) && Dsp::bankToText (b) == t, "gurdy2 round trip");
-        CHECK (b.p[1].drums[4][9] == 2 && b.p[2].mel[3] == 7 && b.p[2].macc[3] == 1 && b.chain[5] == 3 && b.chainOn, "gurdy2 fields lost");
+        Bank b; CHECK (t.rfind ("gurdy3;", 0) == 0 && Dsp::textToBank (t, b) && Dsp::bankToText (b) == t, "gurdy3 round trip");
+        CHECK (b.p[1].drums[4][9] == 2 && b.p[2].mel[3] == 7 && b.p[2].macc[3] == 1 && b.chain[5] == 3 && b.chainOn, "gurdy3 fields lost");
+        // 0.4.0's text still loads: sixteen steps, the old length and step
+        std::string v2 = "gurdy2;cur=1;chain=1;order=01;A="; for (int k = 0; k < 12; ++k) v2 += std::string (k == 0 ? "2000100010001000" : "0000000000000000") + (k < 11 ? "/" : "");
+        v2 += "|1,-1,3!,0,5,-1,-1,-1,0,0,0,0,0,0,0,8;";
+        Bank o2;
+        CHECK (Dsp::textToBank (v2, o2) && o2.cur == 1 && o2.p[0].drums[0][0] == 2 && o2.p[0].drums[0][4] == 1 && o2.p[0].mel[2] == 3 && o2.p[0].macc[2] == 1
+               && o2.p[0].mel[15] == 8 && o2.p[0].length() == 16 && o2.p[0].stepRate() == 1, "gurdy2 (0.4.0's text) did not load");
         Bank o; const std::string v1 = "gurdy1;x...............;................;................;................;................;................;................;................;................;................;................;................;3,-1,0,2";
         CHECK (Dsp::textToBank (v1, o) && o.p[0].drums[0][0] == 0 && o.p[0].mel[0] == 3 && o.p[0].mel[1] == -1 && o.p[0].mel[3] == 2, "gurdy1 did not load");
         std::string v1b = "gurdy1;1000000000000000"; for (int k = 0; k < 11; ++k) v1b += ";0000000000000000"; v1b += ";4,0";
@@ -522,6 +530,160 @@ int main()
         CHECK (again.L[stMix] == res.L[stMix], "stems: the same job differs");
         std::atomic<bool> stop { true }; xport::StemResult none;
         CHECK (! xport::renderStems (j, none, stop), "stems: cancel ignored");
+    }
+
+
+    //==========================================================================
+    // 0.5.0: long patterns, step rates, chance, repeats, octaves, the generator and the song presets
+    {
+        CHECK ((int) presets().size() == 5 + gen::kNumSongs, "%d presets for %d songs", (int) presets().size(), gen::kNumSongs);
+        std::printf ("0.5.0: %d presets (%d songs)\n", (int) presets().size(), gen::kNumSongs);
+    }
+    // the save format keeps a long pattern, its step and its extras, and steps past the length
+    {
+        Bank b; Pattern& p = b.p[2]; p.len = 40; p.rate = 2; p.drums[3][37] = 2; p.dx[3][37] = sx::make (2, 3, 0); p.mel[39] = 9; p.mx[39] = sx::make (1, 2, 1); p.macc[39] = 1;
+        b.p[0].len = 8; b.p[0].drums[0][50] = 1;   // a step past the length
+        const std::string t = Dsp::bankToText (b); Bank o;
+        CHECK (Dsp::textToBank (t, o) && Dsp::bankToText (o) == t && o.p[2].length() == 40 && o.p[2].stepRate() == 2 && o.p[2].drums[3][37] == 2
+               && sx::chance (o.p[2].dx[3][37]) == 2 && sx::repeats (o.p[2].dx[3][37]) == 3 && o.p[2].mel[39] == 9 && sx::octave (o.p[2].mx[39]) == 1
+               && sx::repeats (o.p[2].mx[39]) == 2 && o.p[2].macc[39] == 1 && o.p[0].length() == 8 && o.p[0].drums[0][50] == 1, "gurdy3: a long pattern did not come back");
+        // a damaged text never reads past its end or into nonsense
+        for (size_t cut = 0; cut < t.size(); cut += 7) { Bank z; Dsp::textToBank (t.substr (0, cut), z); for (auto& q : z.p) CHECK (q.length() >= 1 && q.length() <= kMaxSteps, "a cut text gave a bad length"); }
+    }
+    // the host's clock: a 64-step pattern counts to 64; at 1/8 the steps fall on the eighths
+    {
+        for (int rate : { 1, 0, 3 })
+        {
+            Rig r (48000); r.v[pSync] = 0; r.playing = true; quiet (r.v); r.v[pPlay] = 1;
+            r.d->event (Dsp::evPatShape, 0, 64, (float) rate); r.run (32);
+            const int spb = stepsPerBeat (rate); bool ok = true; int bad = -1, last = -1, steps = 0, wraps = 0;
+            for (long n = 0; n < 48000L * 9; n += 64)
+            {
+                r.run (64);
+                View vw; r.d->fillView (vw);
+                if (vw.step != last && vw.step >= 0)
+                {
+                    if (last >= 0 && vw.step != (last + 1) % 64 && ok) { ok = false; bad = vw.step; }
+                    if (vw.step == 0 && last == 63) ++wraps;
+                    last = vw.step; ++steps;
+                }
+            }
+            // 9 s at 120 bpm: 18 beats
+            const int want = 18 * spb;
+            ok = ok && std::abs (steps - want) <= 1 && wraps == want / 64;
+            if (! ok && bad < 0) bad = steps;
+            CHECK (ok, "rate %d: host steps off (%d, %d steps)", rate, bad, steps);
+        }
+    }
+    // a chain of a 1/16 pattern and a 1/8 one: each lasts its bar, the steps follow the new step
+    {
+        Rig h (48000); h.playing = true; quiet (h.v); h.v[pPlay] = 1; h.v[pSync] = 0;
+        h.d->event (Dsp::evPatShape, 0, 16, 1); h.d->event (Dsp::evPatShape, 1, 8, 0);
+        h.d->event (Dsp::evChainSlot, 2, -1, 0); h.d->event (Dsp::evChainSlot, 3, -1, 0); h.d->event (Dsp::evChain, 1, 0, 0);
+        std::string seen; int stepB = -1;
+        for (int bar = 0; bar < 4; ++bar) { h.seconds (1.0); View w; h.d->fillView (w); seen += (char) ('A' + w.bank.cur); if (w.bank.cur == 1) stepB = w.step; h.seconds (1.0); }
+        CHECK (seen == "ABAB", "chain of a 1/16 and a 1/8 pattern: %s", seen.c_str());
+        CHECK (stepB == 3 || stepB == 4, "the 1/8 pattern at half its bar is on step %d", stepB);
+        // a jump back to the start: pattern A, step 0
+        h.ppq = 0.02; h.seconds (0.05); View w; h.d->fillView (w);
+        CHECK (w.bank.cur == 0 && w.step == 0, "a loop back to the start plays A step 0 (%c step %d)", 'A' + w.bank.cur, w.step);
+    }
+    // free run: a 48-step 1/16 triplet pattern wraps at 48
+    {
+        Rig r (48000); r.v[pSync] = 1; r.v[pTempo] = 120; quiet (r.v); r.v[pPlay] = 1;
+        r.d->event (Dsp::evPatShape, 0, 48, 2); r.run (32);
+        r.seconds (2.0 + 0.5 / 12.0);   // 2 s = 4 beats = 24 steps, then half a step
+        View a; r.d->fillView (a);
+        r.seconds (2.0);
+        View b2; r.d->fillView (b2);
+        CHECK (std::abs (a.step - 24) <= 1 && (b2.step <= 1 || b2.step >= 47), "free run at 1/16T: step %d after 2 s, %d after 4 s", a.step, b2.step);
+    }
+    // repeats: a slap that repeats four times hits again a quarter of a step on; chance plays some of the hits
+    {
+        auto render = [] (std::uint8_t x, int steps, std::vector<float>& out)
+        {
+            Rig r (48000); r.v[pSync] = 1; r.v[pTempo] = 120; quiet (r.v); r.v[pPlay] = 1; r.v[pKitDecay] = 0;
+            r.d->event (Dsp::evClear, 0, 0, 0); r.d->event (Dsp::evPatShape, 0, steps, 1);
+            for (int s = 0; s < steps; ++s) { r.d->event (Dsp::evDrumCell, rSlapRow (), (float) s, 1); r.d->event (Dsp::evStepX, (float) s, (float) rSlapRow (), (float) x); }
+            r.run (32); const long t0 = r.t();
+            r.seconds (steps * 0.125 + 0.2);
+            out.assign (r.L.begin() + t0, r.L.end());
+        };
+        std::vector<float> one, four;
+        render (sx::make (0, 1, 0), 1, one); render (sx::make (0, 4, 0), 1, four);
+        // 6000 samples a step at 120 bpm, 48 kHz: the second hit at 1500
+        const double a = rmsOf (one, 1500, 1800), b = rmsOf (four, 1500, 1800);
+        std::printf ("repeats: a slap's step at 1500 to 1800 samples, RMS %.4f once, %.4f four times\n", a, b);
+        CHECK (b > a * 2.0 + 1e-4, "repeats: no second hit (%.4f vs %.4f)", b, a);
+        std::vector<float> all, some;
+        render (sx::make (0, 1, 0), 64, all); render (sx::make (3, 1, 0), 64, some);
+        const double ra = rmsOf (all, 0, (long) all.size()), rs = rmsOf (some, 0, (long) some.size());
+        std::printf ("chance: 64 slaps at 25 %%, RMS %.4f of %.4f\n", rs, ra);
+        CHECK (rs > ra * 0.2 && rs < ra * 0.8, "chance 25 %%: RMS %.4f of %.4f", rs, ra);
+    }
+    // a melody step an octave up sounds an octave up
+    {
+        auto f0 = [] (int oct)
+        {
+            Rig r (48000); r.v[pSync] = 1; r.v[pTempo] = 60; quiet (r.v); r.v[pPlay] = 1; r.v[pInst] = 4; r.v[pKitLevel] = 0;
+            r.d->event (Dsp::evClear, 0, 0, 0); r.d->event (Dsp::evPatShape, 0, 1, 0);
+            r.d->event (Dsp::evMelCell, 0, 3, 0); r.d->event (Dsp::evStepX, 0, -1, (float) sx::make (0, 1, oct));
+            r.run (32); const long t0 = r.t(); r.seconds (0.4);
+            return f0Of (r.L, t0 + 9000, 8192, 48000, oct > 0 ? 2.0 * midiHz (r.d->engine().deg2midi (3)) : midiHz (r.d->engine().deg2midi (3)));
+        };
+        const double lo = f0 (0), hi = f0 (1);
+        std::printf ("octave: %.1f Hz as written, %.1f Hz an octave up (%.0f cents)\n", lo, hi, cents (hi, lo));
+        CHECK (std::abs (cents (hi, lo) - 1200.0) < 30.0, "octave up: %.0f cents", cents (hi, lo));
+    }
+    // the generator: the same seed builds the same song, another seed another; every song is whole and plays cleanly
+    {
+        Bank x, y, z; gen::makeSong (gen::kSongs[0], x); gen::makeSong (gen::kSongs[0], y);
+        gen::Song other = gen::kSongs[0]; other.seed += 1; gen::makeSong (other, z);
+        CHECK (Dsp::bankToText (x) == Dsp::bankToText (y) && Dsp::bankToText (x) != Dsp::bankToText (z), "the generator is not deterministic");
+        int worstHits = 1 << 30, worstNotes = 1 << 30; double worstPeak = 0, quietest = 1; long nf = 0; int withX = 0;
+        for (int i = 0; i < gen::kNumSongs; ++i)
+        {
+            Rig r (48000); r.playing = true; r.bpm = 120;
+            r.d->presetApplied (5 + i);
+            // the preset's own parameters, as the kit sets them
+            r.v = defaults(); for (auto& o : presets()[(size_t) (5 + i)].values) r.v[(size_t) o.first] = o.second;
+            r.v[pSync] = 0; r.v[pPlay] = 1; r.run (32);
+            View vw; r.d->fillView (vw);
+            bool hasX = false;
+            for (int p = 0; p < kPats; ++p)
+            {
+                const Pattern& pt = vw.bank.p[p]; int hits = 0, notes = 0;
+                for (int s = 0; s < pt.length(); ++s) { for (int k = 0; k < kKit; ++k) { hits += pt.drums[k][s] ? 1 : 0; hasX = hasX || pt.dx[k][s] != 0; } notes += pt.mel[s] > 0 ? 1 : 0; hasX = hasX || pt.mx[s] != 0; }
+                worstHits = std::min (worstHits, hits); worstNotes = std::min (worstNotes, notes);
+                CHECK (pt.length() >= 16, "%s: pattern %c is %d steps", presets()[(size_t) (5 + i)].name, 'A' + p, pt.length());
+            }
+            withX += hasX ? 1 : 0;
+            CHECK (vw.bank.chainOn && vw.bank.chainLen() >= 4 && vw.edited == 0, "%s: no chain", presets()[(size_t) (5 + i)].name);
+            const long t0 = r.t();
+            const double pk = r.seconds (4.0);
+            worstPeak = std::max (worstPeak, pk); quietest = std::min (quietest, rmsOf (r.L, t0, r.t())); nf += r.nonFinite;
+        }
+        std::printf ("songs: %d, fewest hits in a pattern %d, fewest notes %d, %d with chances, repeats or octaves; peak %.3f, quietest RMS %.4f\n",
+                     gen::kNumSongs, worstHits, worstNotes, withX, worstPeak, quietest);
+        CHECK (worstHits >= 2 && worstNotes >= 3 && nf == 0 && worstPeak < 1.0 && quietest > 0.01, "songs: a pattern is empty, or a song clips or is silent");
+        CHECK (withX >= gen::kNumSongs / 2, "songs: only %d use chances, repeats or octaves", withX);
+        // the old presets still set only the pattern on show, sixteen steps
+        Rig r (48000); r.d->presetApplied (2); r.run (32); View vw; r.d->fillView (vw);
+        CHECK (vw.bank.p[0].length() == 16 && vw.bank.p[0].stepRate() == 1 && ! vw.bank.chainOn, "Tavern no longer sets one 16-step pattern");
+    }
+    // the MIDI file of a song's chain: every hit, every repeat
+    {
+        Bank b; gen::makeSong (gen::kSongs[1], b);
+        const auto f = xport::patternToMidi (b, true, 2, 0, 0, 112, 0.1);
+        int ons = 0; for (size_t i = 0; i + 2 < f.size(); ++i) if ((f[i] == 0x90 || f[i] == 0x99) && f[i + 1] < 128 && f[i + 2] > 0 && f[i + 2] < 128) ++ons;
+        int want = 0;
+        for (int k = 0; k < b.chainLen(); ++k)
+        {
+            const auto& p = b.p[b.chainAt (k)];
+            for (int s = 0; s < p.length(); ++s) { for (int r = 0; r < kKit; ++r) if (p.drums[r][s]) want += sx::repeats (p.dx[r][s]); if (p.mel[s] > 0) want += sx::repeats (p.mx[s]); }
+        }
+        std::printf ("MIDI file of %s's chain: %zu bytes, %d note-ons (%d expected)\n", presets()[6].name, f.size(), ons, want);
+        CHECK (ons >= want && ons <= want + 4, "song MIDI: %d note-ons for %d", ons, want);
     }
 
     std::printf (fails == 0 ? "all checks passed\n" : "%d checks failed\n", fails);

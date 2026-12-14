@@ -67,7 +67,8 @@ bool gdy::ui::sameBank (const Bank& a, const Bank& b)
     if (std::memcmp (a.chain, b.chain, sizeof (a.chain)) != 0) return false;
     for (int p = 0; p < kPats; ++p)
         if (std::memcmp (a.p[p].drums, b.p[p].drums, sizeof (a.p[p].drums)) != 0 || std::memcmp (a.p[p].mel, b.p[p].mel, sizeof (a.p[p].mel)) != 0
-            || std::memcmp (a.p[p].macc, b.p[p].macc, sizeof (a.p[p].macc)) != 0) return false;
+            || std::memcmp (a.p[p].macc, b.p[p].macc, sizeof (a.p[p].macc)) != 0 || std::memcmp (a.p[p].dx, b.p[p].dx, sizeof (a.p[p].dx)) != 0
+            || std::memcmp (a.p[p].mx, b.p[p].mx, sizeof (a.p[p].mx)) != 0 || a.p[p].len != b.p[p].len || a.p[p].rate != b.p[p].rate) return false;
     return true;
 }
 
@@ -177,6 +178,7 @@ float SeqGrid::pitch() const
 
 juce::Rectangle<int> SeqGrid::cell (int r, int s) const
 {
+    // s is the column on the page (0 to 15)
     const float cw = (float) (getWidth() - labelW) / 16.0f, p = pitch();
     const float y0 = (float) headH + (r < 12 ? (float) r * p : 12.0f * p + 2.0f);
     const float h = r < 12 ? p : p * 1.5f;
@@ -185,12 +187,27 @@ juce::Rectangle<int> SeqGrid::cell (int r, int s) const
     return { x0, juce::roundToInt (y0), x1 - x0, juce::jmax (4, juce::roundToInt (h) - gap) };
 }
 
+juce::Rectangle<int> SeqGrid::pageTab (int k) const
+{
+    // four page tabs in the corner above the row names
+    const int w = juce::jmax (12, (labelW - 8) / 4);
+    return { k * w, 0, w - 2, juce::jmax (8, headH - 1) };
+}
+
 bool SeqGrid::hit (juce::Point<int> p, int& r, int& s) const
 {
+    // r: the row (12 the melody); s: the step in the pattern (the page's column plus the page)
     for (r = 0; r < 13; ++r)
-        for (s = 0; s < 16; ++s)
-            if (cell (r, s).expanded (1).contains (p)) return true;
+        for (int c = 0; c < 16; ++c)
+            if (cell (r, c).expanded (1).contains (p)) { s = page * 16 + c; return true; }
     return false;
+}
+
+void SeqGrid::followStep()
+{
+    if (step < 0 || isMouseOver (true) || juce::Time::getMillisecondCounter() - pagePicked < 4000) return;
+    const int pg = juce::jlimit (0, 3, step / 16);
+    if (pg != page) { page = pg; repaint(); }
 }
 
 void SeqGrid::paint (juce::Graphics& g)
@@ -198,19 +215,32 @@ void SeqGrid::paint (juce::Graphics& g)
     const Pattern& pt = pat();
     const float p = pitch();
     const float fs = juce::jlimit (10.5f, 15.0f, p * 0.92f);
+    const int len = pt.length(), spb = stepsPerBeat (pt.stepRate()), used = pagesUsed();
+    if (page >= 4) page = 3;
     // the column playing: a soft light down the whole grid
-    if (step >= 0)
+    if (step >= 0 && step / 16 == page)
     {
-        const auto top = cell (0, step), bot = cell (12, step);
+        const auto top = cell (0, step % 16), bot = cell (12, step % 16);
         g.setColour (skc::brass.withAlpha (0.12f));
         g.fillRoundedRectangle (juce::Rectangle<int> (top.getX() - 1, 0, top.getWidth() + 2, bot.getBottom() + 1).toFloat(), 3.0f);
     }
-    // step numbers, the beats brighter
-    for (int s = 0; s < 16; ++s)
+    // the pages: the one on show lit, the one playing marked, the ones past the length faint
+    for (int k = 0; k < 4; ++k)
     {
-        const auto rc = cell (0, s);
-        g.setColour (s == step ? skc::spark : s % 4 == 0 ? skc::text : skc::dim);
-        g.setFont (sans (juce::jlimit (10.0f, 13.0f, fs - 0.5f), s % 4 == 0));
+        const auto rc = pageTab (k).toFloat();
+        const bool on = k == page, live = k < used, playing = step >= 0 && step / 16 == k;
+        cellBox (g, rc, on ? skc::brass : playing ? skc::spark.withAlpha (0.35f) : skc::bg.withAlpha (0.4f), live ? skc::brass.withAlpha (on ? 1.0f : 0.6f) : skc::line.withAlpha (0.5f), 2.0f);
+        g.setColour (on ? skc::bg : live ? skc::text : skc::dim.withAlpha (0.6f));
+        g.setFont (sans (juce::jlimit (9.0f, 13.0f, rc.getHeight() * 0.85f), true));
+        g.drawText (juce::String (k + 1), rc, juce::Justification::centred, false);
+    }
+    // step numbers, the beats brighter
+    for (int c = 0; c < 16; ++c)
+    {
+        const int s = page * 16 + c;
+        const auto rc = cell (0, c);
+        g.setColour (s == step ? skc::spark : s >= len ? skc::dim.withAlpha (0.45f) : s % spb == 0 ? skc::text : skc::dim);
+        g.setFont (sans (juce::jlimit (10.0f, 13.0f, fs - 0.5f), s % spb == 0));
         g.drawText (juce::String (s + 1), rc.getX(), 0, rc.getWidth(), headH, juce::Justification::centred, false);
     }
 
@@ -222,12 +252,15 @@ void SeqGrid::paint (juce::Graphics& g)
         g.setFont (disp (r < 12 ? fs : fs + 1.0f));
         g.drawFittedText (r < 12 ? juce::String (kKitNames[r]) : juce::String ("Melody"), 0, first.getY() - 2, labelW - 6, first.getHeight() + 4,
                           juce::Justification::centredLeft, 1, 0.8f);
-        for (int s = 0; s < 16; ++s)
+        for (int c = 0; c < 16; ++c)
         {
-            const auto rc = cell (r, s).toFloat();
+            const int s = page * 16 + c;
+            const bool past = s >= len;   // past the length: kept, not played
+            const auto rc = cell (r, c).toFloat();
             const bool now = s == step;
-            const juce::Colour empty = (s / 4) % 2 == 0 ? skc::bg.withAlpha (0.55f) : skc::panel.withAlpha (0.55f);
+            const juce::Colour empty = (s / spb) % 2 == 0 ? skc::bg.withAlpha (past ? 0.2f : 0.55f) : skc::panel.withAlpha (past ? 0.2f : 0.55f);
             juce::Colour fill = empty; juce::String t; bool acc = false, lit = false;
+            const std::uint8_t x = r < 12 ? pt.dx[r][s] : pt.mx[s];
             if (r < 12) { if (pt.drums[r][s]) { lit = true; acc = pt.drums[r][s] == 2; fill = now ? skc::spark : acc ? skc::alert : skc::brass; } }
             else
             {
@@ -235,7 +268,10 @@ void SeqGrid::paint (juce::Graphics& g)
                 if (v > 0) { lit = true; fill = now ? skc::spark : melCol; t = juce::String (v); acc = pt.macc[s] != 0; }
                 else if (v == -1) fill = melCol.withAlpha (0.28f);
             }
-            cellBox (g, rc, fill, lit ? juce::Colours::transparentBlack : skc::line.withAlpha (0.7f), p > 20.0f ? 3.0f : 2.0f);
+            // a hit that may not play is drawn paler, as likely as it is
+            if (lit && sx::chance (x) != 0) fill = fill.withMultipliedAlpha ((float) (0.35 + 0.65 * sx::chanceOf (x)));
+            if (past) fill = fill.withMultipliedAlpha (0.4f);
+            cellBox (g, rc, fill, lit ? juce::Colours::transparentBlack : skc::line.withAlpha (past ? 0.3f : 0.7f), p > 20.0f ? 3.0f : 2.0f);
             if (acc)
             {
                 // an accent: a notch in the top corner
@@ -243,7 +279,23 @@ void SeqGrid::paint (juce::Graphics& g)
                 juce::Path tri; tri.addTriangle (rc.getRight() - n, rc.getY(), rc.getRight(), rc.getY(), rc.getRight(), rc.getY() + n);
                 g.setColour (skc::bg.withAlpha (0.85f)); g.fillPath (tri);
             }
-            if (r == 12 && pt.mel[s] == -1) { g.setColour (melCol.withAlpha (0.9f)); g.fillRect (rc.withSizeKeepingCentre (juce::jmin (12.0f, rc.getWidth() * 0.4f), 2.0f)); }   // a hold
+            if (lit)
+            {
+                // repeats: a tick for each hit along the foot; an octave: a bar at the top (up) or the foot (down)
+                const int rep = sx::repeats (x);
+                g.setColour (skc::bg.withAlpha (0.85f));
+                if (rep > 1)
+                {
+                    const float tw = juce::jmax (1.5f, rc.getWidth() / 12.0f), th = juce::jmax (2.0f, rc.getHeight() * 0.22f);
+                    for (int k = 0; k < rep; ++k) g.fillRect (rc.getX() + 2.0f + (float) k * tw * 2.0f, rc.getBottom() - th - 1.0f, tw, th);
+                }
+                if (r == 12 && sx::octave (x) != 0)
+                {
+                    const float bw = rc.getWidth() * 0.5f;
+                    g.fillRect (rc.getX() + 1.0f, sx::octave (x) > 0 ? rc.getY() + 1.0f : rc.getBottom() - 3.0f, bw, 2.0f);
+                }
+            }
+            if (r == 12 && pt.mel[s] == -1) { g.setColour (melCol.withAlpha (past ? 0.4f : 0.9f)); g.fillRect (rc.withSizeKeepingCentre (juce::jmin (12.0f, rc.getWidth() * 0.4f), 2.0f)); }   // a hold
             if (t.isNotEmpty()) { g.setColour (skc::bg); g.setFont (sans (juce::jmin (13.0f, rc.getHeight() * 0.8f), true)); g.drawText (t, rc, juce::Justification::centred, false); }
         }
     }
@@ -259,52 +311,95 @@ void SeqGrid::setMel (int s, int v, bool accent)
 {
     auto& p = pat();
     p.mel[s] = (std::int8_t) v; p.macc[s] = (accent && v > 0) ? 1 : 0;
-    proc.postEvent (Dsp::evMelCell, (float) (bank.cur * 16 + s), (float) v, accent ? 1.0f : 0.0f);
+    proc.postEvent (Dsp::evMelCell, (float) (bank.cur * kMaxSteps + s), (float) v, accent ? 1.0f : 0.0f);
+}
+
+void SeqGrid::setExtra (int r, int s, std::uint8_t x)
+{
+    if (r < 12) pat().dx[r][s] = x; else pat().mx[s] = x;
+    proc.postEvent (Dsp::evStepX, (float) (bank.cur * kMaxSteps + s), (float) (r < 12 ? r : -1), (float) x);
+}
+
+// A step's menu: the melody's degree or the drum's hit, the accent, and how it plays (chance, repeats, octave)
+void SeqGrid::stepMenu (int r, int s)
+{
+    const Pattern& pt = pat();
+    const std::uint8_t x = r < 12 ? pt.dx[r][s] : pt.mx[s];
+    juce::PopupMenu m;
+    m.addSectionHeader ((r < 12 ? juce::String (kKitNames[r]) : juce::String ("Melody")) + ", step " + juce::String (s + 1));
+    if (r < 12)
+    {
+        m.addItem (1, "Off", true, pt.drums[r][s] == 0);
+        m.addItem (2, "Hit", true, pt.drums[r][s] == 1);
+        m.addItem (3, "Accented hit", true, pt.drums[r][s] == 2);
+    }
+    else
+    {
+        const int cur = pt.mel[s]; const bool acc = pt.macc[s] != 0;
+        m.addItem (100, "Rest", true, cur == 0);
+        m.addItem (99, "Hold the note before", true, cur == -1);
+        juce::PopupMenu deg;
+        for (int d = 1; d <= 10; ++d) deg.addItem (100 + d, juce::String (d) + "   " + (noteOf ? noteName (noteOf (d)) : juce::String()), true, cur == d);
+        m.addSubMenu ("Degree", deg);
+        m.addItem (200, "Accent", cur > 0, acc);
+    }
+    m.addSeparator();
+    juce::PopupMenu ch, rp;
+    static const char* const chances[4] = { "Always", "75 %", "50 %", "25 %" };
+    for (int k = 0; k < 4; ++k) ch.addItem (300 + k, chances[k], true, sx::chance (x) == k);
+    for (int k = 1; k <= 4; ++k) rp.addItem (310 + k, k == 1 ? juce::String ("Once") : juce::String (k) + " times", true, sx::repeats (x) == k);
+    m.addSubMenu ("Chance", ch);
+    m.addSubMenu ("Repeats", rp);
+    if (r == 12)
+    {
+        juce::PopupMenu oc;
+        oc.addItem (320, "As written", true, sx::octave (x) == 0);
+        oc.addItem (321, "An octave up", true, sx::octave (x) > 0);
+        oc.addItem (322, "An octave down", true, sx::octave (x) < 0);
+        m.addSubMenu ("Octave", oc);
+    }
+    juce::Component::SafePointer<SeqGrid> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (cell (r, s % 16))), [safe, r, s] (int res)
+    {
+        if (safe == nullptr || res <= 0) return;
+        if (safe->beginEdit) safe->beginEdit();
+        const auto& p = safe->pat();
+        const std::uint8_t cx = r < 12 ? p.dx[r][s] : p.mx[s];
+        if (res >= 300)
+        {
+            int c = sx::chance (cx), n = sx::repeats (cx), o = sx::octave (cx);
+            if (res < 310) c = res - 300; else if (res < 320) n = res - 310; else o = res == 321 ? 1 : res == 322 ? -1 : 0;
+            safe->setExtra (r, s, sx::make (c, n, o));
+            // a chance or a repeat on an empty drum step makes it a hit
+            if (r < 12 && p.drums[r][s] == 0) safe->setDrum (r, s, 1);
+        }
+        else if (r < 12) safe->setDrum (r, s, res - 1);
+        else if (res == 200) safe->setMel (s, p.mel[s], p.macc[s] == 0);
+        else safe->setMel (s, res - 100, p.macc[s] != 0 && res > 100);
+        safe->repaint();
+    });
 }
 
 void SeqGrid::mouseDown (const juce::MouseEvent& e)
 {
     int r, s;
     dragRow = -1; melStep = -1;
+    for (int k = 0; k < 4; ++k)
+        if (pageTab (k).expanded (1).contains (e.getPosition()))
+        {
+            page = k; pagePicked = juce::Time::getMillisecondCounter();
+            repaint();
+            return;
+        }
     if (! hit (e.getPosition(), r, s)) return;
+    if (e.mods.isPopupMenu()) { stepMenu (r, s); return; }
     if (r < 12)
     {
         if (beginEdit) beginEdit();
-        if (e.mods.isPopupMenu())
-        {
-            // right-click: an accent on or off (an empty cell becomes an accented hit)
-            setDrum (r, s, pat().drums[r][s] == 2 ? 1 : 2);
-        }
-        else
-        {
-            dragValue = pat().drums[r][s] ? 0 : 1;
-            setDrum (r, s, dragValue);
-            dragRow = r;
-        }
-    }
-    else if (e.mods.isPopupMenu())
-    {
-        // the degree menu
-        const int cur = pat().mel[s]; const bool acc = pat().macc[s] != 0;
-        juce::PopupMenu m;
-        m.addSectionHeader ("Step " + juce::String (s + 1));
-        m.addItem (100, "Rest", true, cur == 0);
-        m.addItem (99, "Hold the note before", true, cur == -1);
-        m.addSeparator();
-        for (int d = 1; d <= 10; ++d) m.addItem (100 + d, juce::String (d) + "   " + (noteOf ? noteName (noteOf (d)) : juce::String()), true, cur == d);
-        m.addSeparator();
-        m.addItem (200, "Accent", cur > 0, acc);
-        juce::Component::SafePointer<SeqGrid> safe (this);
-        m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (cell (12, s))), [safe, s] (int res)
-        {
-            if (safe == nullptr || res <= 0) return;
-            if (safe->beginEdit) safe->beginEdit();
-            const auto& p = safe->pat();
-            if (res == 200) safe->setMel (s, p.mel[s], p.macc[s] == 0);
-            else safe->setMel (s, res - 100, p.macc[s] != 0 && res > 100);
-            safe->repaint();
-        });
-        return;
+        dragValue = pat().drums[r][s] ? 0 : 1;
+        setDrum (r, s, dragValue);
+        if (dragValue == 0 && pat().dx[r][s] != 0) setExtra (r, s, 0);   // an emptied step forgets how it played
+        dragRow = r;
     }
     else
     {
@@ -331,6 +426,7 @@ void SeqGrid::mouseDrag (const juce::MouseEvent& e)
     int r, s;
     if (! hit (e.getPosition(), r, s) || r != dragRow || (pat().drums[r][s] != 0) == (dragValue != 0)) return;
     setDrum (r, s, dragValue);
+    if (dragValue == 0 && pat().dx[r][s] != 0) setExtra (r, s, 0);
     repaint();
 }
 
@@ -700,8 +796,8 @@ PatternPlate::PatternPlate (GurdyProcessor& p, GurdyEditor& ed) : MapBase (p), t
     addAndMakeVisible (*seq);
     seq->beginEdit = [this] { editor.beginEdit(); };
     seq->noteOf = [this] (int d) { return editor.deg2midi (d); };
-    seq->setTooltip ("Click a cell to set it; drag along a row. Right-click a drum cell for an accent. "
-                     "A melody cell: click to step through the degrees (shift: back), drag up or down, use the wheel, or right-click for the list.");
+    seq->setTooltip ("Click a cell to set it; drag along a row. A melody cell: click to step through the degrees (shift: back), drag up or down or use the wheel. "
+                     "Right-click any step for its menu: accent, chance, repeats and (melody) octave. The numbers in the corner are the pages of a long pattern.");
     chain = std::make_unique<ChainRow> (p);
     addAndMakeVisible (*chain);
     chain->bank = &seq->bank;
@@ -743,13 +839,24 @@ PatternPlate::PatternPlate (GurdyProcessor& p, GurdyEditor& ed) : MapBase (p), t
     {
         editor.beginEdit();
         typed.postEvent (Dsp::evClear, (float) seq->bank.cur);
-        seq->bank.p[seq->bank.cur] = Pattern();
+        auto& pt = seq->bank.p[seq->bank.cur];
+        const auto len = pt.len, rate = pt.rate;
+        pt = Pattern(); pt.len = len; pt.rate = rate;   // the length and step stay
         seq->repaint();
     };
-    playBtn = std::make_unique<sk::ui::TextButton> ("PATTERN ON");
+    playBtn = std::make_unique<sk::ui::TextButton> ("ON");
     playBtn->setTooltip (p.paramHelp (pPlay));
     playBtn->onClick = [this] { typed.setParamFromUi (pPlay, typed.getParam (pPlay) > 0.5f ? 0.0f : 1.0f); };
-    for (auto* b : { chainBtn.get(), copyBtn.get(), recBtn.get(), clearBtn.get(), playBtn.get() }) addAndMakeVisible (*b);
+    genBtn = std::make_unique<sk::ui::TextButton> ("GENERATE");
+    genBtn->setTooltip ("Writes a new riff, drums or melody into the pattern on show in a style, varies it, or writes a whole song: A to D and a chain. Undo brings back what was there.");
+    genBtn->onClick = [this] { editor.generateMenu (*genBtn); };
+    lenBtn = std::make_unique<sk::ui::TextButton> ("LENGTH 16");
+    lenBtn->setTooltip ("How many steps the pattern on show plays, 1 to 64. Steps past the length are kept for when it grows again. Double copies the steps into the new half.");
+    lenBtn->onClick = [this] { editor.lengthMenu (*lenBtn); };
+    rateBtn = std::make_unique<sk::ui::TextButton> ("STEP 1/16");
+    rateBtn->setTooltip ("How long each step of the pattern on show is: an eighth, a sixteenth, a sixteenth triplet or a thirty-second. Each pattern keeps its own.");
+    rateBtn->onClick = [this] { editor.rateMenu (*rateBtn); };
+    for (auto* b : { chainBtn.get(), copyBtn.get(), recBtn.get(), clearBtn.get(), playBtn.get(), genBtn.get(), lenBtn.get(), rateBtn.get() }) addAndMakeVisible (*b);
 
     clock = std::make_unique<sk::ui::ChoiceGrid> (p, pSync, 2);
     addAndMakeVisible (*clock);
@@ -786,14 +893,15 @@ void PatternPlate::resized()
     gear->setBounds (x + w - 41, 8, 19, 19);
 
     int y = 32;
-    const int rowH = big ? 30 : 22, gap = big ? 8 : 4;
+    const int rowH = big ? 30 : 20, gap = big ? 8 : 3;   // (0.5.0: 20 and 3, for the Length and Step row)
     const int bw = (w - 3 * 4) / 4;
     for (int i = 0; i < kPats; ++i) pats[(size_t) i]->setBounds (x + i * (bw + 4), y, bw, rowH + 2);
     y += rowH + 2 + gap;
     const int half = (w - 4) / 2;
     chainBtn->setBounds (x, y, half, rowH); copyBtn->setBounds (x + w - half, y, half, rowH); y += rowH + gap;
     recBtn->setBounds (x, y, half, rowH); clearBtn->setBounds (x + w - half, y, half, rowH); y += rowH + gap;
-    playBtn->setBounds (x, y, w, rowH + 2); y += rowH + 2 + gap;
+    genBtn->setBounds (x, y, half, rowH + 2); playBtn->setBounds (x + w - half, y, half, rowH + 2); y += rowH + 2 + gap;
+    lenBtn->setBounds (x, y, half, rowH); rateBtn->setBounds (x + w - half, y, half, rowH); y += rowH + gap;
     clock->setBounds (x, y, w, rowH); y += rowH + gap;
     tempo->setBounds (x, y, half, rowH); swing->setBounds (x + w - half, y, half, rowH);
 
@@ -811,7 +919,14 @@ void PatternPlate::refresh (const Dsp::View& v)
 {
     const bool sync = typed.getParam (pSync) < 0.5f;
     const bool on = typed.getParam (pPlay) > 0.5f;
-    const juce::String playText = sync ? juce::String (on ? "PATTERN ON" : "PATTERN OFF") : juce::String (on ? "STOP" : "PLAY");
+    const juce::String playText = sync ? juce::String (on ? "ON" : "OFF") : juce::String (on ? "STOP" : "PLAY");
+    {
+        static const char* const rates[kRates] = { "1/8", "1/16", "1/16T", "1/32" };
+        const auto& pt = seq->bank.p[juce::jlimit (0, kPats - 1, seq->bank.cur)];
+        const juce::String lt = "LENGTH " + juce::String (pt.length()), rt = juce::String ("STEP ") + rates[pt.stepRate()];
+        if (lenBtn->getButtonText() != lt) lenBtn->setButtonText (lt);
+        if (rateBtn->getButtonText() != rt) rateBtn->setButtonText (rt);
+    }
     if (playBtn->getButtonText() != playText) playBtn->setButtonText (playText);
     playBtn->setToggleState (on, juce::dontSendNotification);
     recBtn->setToggleState (v.rec, juce::dontSendNotification);
@@ -828,7 +943,7 @@ void PatternPlate::refresh (const Dsp::View& v)
     else if (v.followHost && ! v.hostPlaying) s = "Waits for the host to play";
     else if (v.running)
     {
-        s = "Step " + juce::String (v.step + 1);
+        s = "Step " + juce::String (v.step + 1) + " of " + juce::String (v.bank.p[juce::jlimit (0, kPats - 1, v.bank.cur)].length());
         if (v.queued >= 0) s << ", " << patName (v.queued) << " next bar";
         else if (v.bank.chainOn) s << ", chain";
         if (v.rec) s << ", recording";
@@ -853,8 +968,8 @@ void PatternPlate::paint (juce::Graphics& g)
 
     // what the pattern is doing, at the foot of the strip
     g.setColour (skc::dim);
-    g.setFont (ital (12.0f));
-    const int sy = swing->getBottom() + 3;
+    g.setFont (ital (isExpanded() ? 12.0f : 11.5f));
+    const int sy = swing->getBottom() + 2;
     g.drawFittedText (status, juce::Rectangle<int> (x + 2, sy, w - 2, getHeight() - sy - 4), juce::Justification::centredLeft, 1, 0.8f);
     endClip (g);
 }
@@ -1079,6 +1194,122 @@ void GurdyEditor::copyMenu (juce::Component& target)
     });
 }
 
+void GurdyEditor::applyBank (const Bank& b, std::uint8_t editedMask)
+{
+    auto& seq = *plateView.seq;
+    gp.stageBank (b, true, (std::uint8_t) (view.edited | editedMask));
+    seq.bank = b; seq.repaint(); plateView.chain->repaint();
+}
+
+void GurdyEditor::lengthMenu (juce::Component& target)
+{
+    auto& seq = *plateView.seq;
+    const Pattern& pt = seq.bank.p[seq.bank.cur];
+    const int len = pt.length();
+    juce::PopupMenu m, other;
+    m.addSectionHeader ("Pattern " + patName (seq.bank.cur) + ": how many steps");
+    for (int n : { 4, 8, 12, 16, 24, 32, 48, 64 }) m.addItem (n, juce::String (n) + " steps", true, len == n);
+    for (int n = 1; n <= kMaxSteps; ++n) other.addItem (n, juce::String (n), true, len == n);
+    m.addSubMenu ("Other", other);
+    m.addSeparator();
+    m.addItem (200, "Double it (copies the steps into the new half)", len <= kMaxSteps / 2);
+    m.addItem (201, "Halve it", len >= 2);
+    juce::Component::SafePointer<GurdyEditor> safe (this);
+    m.showMenuAsync (menuAt (&target), [safe] (int r)
+    {
+        if (safe == nullptr || r <= 0) return;
+        auto& sq = *safe->plateView.seq;
+        Bank b = sq.bank; Pattern& p = b.p[b.cur];
+        const int l = p.length();
+        if (r == 200)
+        {
+            for (int s = 0; s < l; ++s)
+            {
+                for (int k = 0; k < kKit; ++k) { p.drums[k][l + s] = p.drums[k][s]; p.dx[k][l + s] = p.dx[k][s]; }
+                p.mel[l + s] = p.mel[s]; p.macc[l + s] = p.macc[s]; p.mx[l + s] = p.mx[s];
+            }
+            p.len = (std::uint8_t) (2 * l);
+        }
+        else if (r == 201) p.len = (std::uint8_t) juce::jmax (1, l / 2);
+        else p.len = (std::uint8_t) juce::jlimit (1, kMaxSteps, r);
+        if (p.len == sq.bank.p[b.cur].len && r != 200) return;
+        safe->beginEdit();
+        safe->applyBank (b, (std::uint8_t) (1u << b.cur));
+        if (sq.page >= sq.pagesUsed()) { sq.page = sq.pagesUsed() - 1; sq.repaint(); }
+    });
+}
+
+void GurdyEditor::rateMenu (juce::Component& target)
+{
+    auto& seq = *plateView.seq;
+    const int rate = seq.bank.p[seq.bank.cur].stepRate();
+    juce::PopupMenu m;
+    m.addSectionHeader ("Pattern " + patName (seq.bank.cur) + ": each step is");
+    static const char* const names[kRates] = { "An eighth (1/8)", "A sixteenth (1/16)", "A sixteenth triplet (1/16T)", "A thirty-second (1/32)" };
+    for (int k = 0; k < kRates; ++k) m.addItem (k + 1, names[k], true, rate == k);
+    juce::Component::SafePointer<GurdyEditor> safe (this);
+    m.showMenuAsync (menuAt (&target), [safe] (int r)
+    {
+        if (safe == nullptr || r <= 0) return;
+        auto& sq = *safe->plateView.seq;
+        if (r - 1 == sq.bank.p[sq.bank.cur].stepRate()) return;
+        safe->beginEdit();
+        Bank b = sq.bank; b.p[b.cur].rate = (std::uint8_t) (r - 1);
+        safe->applyBank (b, (std::uint8_t) (1u << b.cur));
+    });
+}
+
+void GurdyEditor::generateMenu (juce::Component& target)
+{
+    auto& seq = *plateView.seq;
+    juce::PopupMenu m, dr, ml, busy;
+    m.addSectionHeader ("Pattern " + patName (seq.bank.cur));
+    m.addItem (1, "A new riff (drums and melody)");
+    for (int k = 0; k < gen::kDrumStyles; ++k) dr.addItem (100 + k, gen::kDrumStyleNames[k]);
+    for (int k = 0; k < gen::kMelStyles; ++k) ml.addItem (200 + k, gen::kMelStyleNames[k]);
+    m.addSubMenu ("New drums", dr);
+    m.addSubMenu ("New melody", ml);
+    m.addItem (2, "Vary it");
+    m.addItem (3, "Thin it into a break");
+    m.addSeparator();
+    m.addSectionHeader ("All four");
+    m.addItem (4, "A new song: A to D and a chain");
+    m.addSeparator();
+    busy.addItem (300, "Calm", true, genBusy < 0.45);
+    busy.addItem (301, "Lively", true, genBusy >= 0.45 && genBusy < 0.75);
+    busy.addItem (302, "Wild", true, genBusy >= 0.75);
+    m.addSubMenu ("How busy", busy);
+    juce::Component::SafePointer<GurdyEditor> safe (this);
+    m.showMenuAsync (menuAt (&target), [safe] (int r)
+    {
+        if (safe == nullptr || r <= 0) return;
+        if (r >= 300) { safe->genBusy = r == 300 ? 0.3 : r == 301 ? 0.6 : 0.9; return; }
+        auto& sq = *safe->plateView.seq;
+        auto& rnd = juce::Random::getSystemRandom();
+        gen::Gen g ((std::uint32_t) rnd.nextInt());
+        Bank b = sq.bank; Pattern& p = b.p[b.cur];
+        const double cx = safe->genBusy;
+        std::uint8_t mask = (std::uint8_t) (1u << b.cur);
+        if (r == 1) { gen::drums (p, rnd.nextInt (gen::kDrumStyles), g, cx); gen::melody (p, rnd.nextInt (gen::kMelStyles), g, cx); }
+        else if (r >= 100 && r < 100 + gen::kDrumStyles) gen::drums (p, r - 100, g, cx);
+        else if (r >= 200 && r < 200 + gen::kMelStyles) gen::melody (p, r - 200, g, cx);
+        else if (r == 2) gen::vary (p, g, 0.35);
+        else if (r == 3) gen::thin (p, g);
+        else if (r == 4)
+        {
+            static const char* const orders[] = { "AABACABD", "ABACABAD", "AABBCDDD", "AABACCBD", "ABABCDAD" };
+            const int spb = stepsPerBeat (p.stepRate());
+            gen::Song sg { rnd.nextInt (gen::kDrumStyles), rnd.nextInt (gen::kMelStyles), juce::jmax (1, (int) std::lround (p.length() / (4.0 * spb))), p.stepRate(),
+                           (std::uint32_t) rnd.nextInt(), (float) cx, orders[rnd.nextInt (5)], -1 };
+            gen::makeSong (sg, b);
+            mask = 0x0f;
+        }
+        else return;
+        safe->beginEdit();
+        safe->applyBank (b, mask);
+    });
+}
+
 void GurdyEditor::openGear (juce::Component& target)
 {
     juce::CallOutBox::launchAsynchronously (withFxSwitch (std::make_unique<PlayingPanel> (proc)), getLocalArea (&target, target.getLocalBounds()), this);
@@ -1121,7 +1352,8 @@ void GurdyEditor::presetChosen (int index)
     // A preset that would replace patterns with your edits in them asks first: replace them, or keep them and take
     // only the preset's sound. (A factory preset sets the pattern on show; a user preset all four.)
     const bool user = gp.isUserPreset (index);
-    const std::uint8_t mask = user ? (std::uint8_t) 0x0f : (std::uint8_t) (1u << plateView.seq->bank.cur);
+    const bool all = user || gp.presetIsSong (index);   // a user preset or a song sets all four
+    const std::uint8_t mask = all ? (std::uint8_t) 0x0f : (std::uint8_t) (1u << plateView.seq->bank.cur);
     const bool sets = gp.presetSetsPattern (index);
     if (! sets || (view.edited & mask) == 0)
     {
@@ -1130,8 +1362,8 @@ void GurdyEditor::presetChosen (int index)
         return;
     }
     juce::PopupMenu m;
-    m.addSectionHeader (user ? juce::String ("Your patterns have edits") : "Pattern " + patName (plateView.seq->bank.cur) + " has your edits");
-    m.addItem (1, user ? juce::String ("Load the preset's patterns") : juce::String ("Load the preset's pattern"));
+    m.addSectionHeader (all ? juce::String ("Your patterns have edits") : "Pattern " + patName (plateView.seq->bank.cur) + " has your edits");
+    m.addItem (1, all ? juce::String ("Load the preset's patterns") : juce::String ("Load the preset's pattern"));
     m.addItem (2, "Keep my patterns, load the sound only");
     m.addItem (3, "Cancel");
     juce::Component::SafePointer<GurdyEditor> safe (this);
@@ -1161,6 +1393,7 @@ void GurdyEditor::poll()
             seq.bank = view.bank; seq.repaint(); chain.repaint();
         }
         if (seq.step != view.step) { seq.step = view.step; seq.repaint(); }
+        seq.followStep();
         const int cp = view.running && view.bank.chainOn ? view.chainPos : -1;
         if (chain.playing != cp) { chain.playing = cp; chain.repaint(); }
     }

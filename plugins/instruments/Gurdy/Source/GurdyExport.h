@@ -1,7 +1,8 @@
 #pragma once
 
 // Gurdy's exports, plain C++ (no JUCE; GurdyProcessor writes the files):
-//  - patternToMidi: the pattern on show (or the whole chain, one bar per slot) as a Standard MIDI File, type 1, 480
+//  - patternToMidi: the pattern on show (or the whole chain, one pattern per slot, each at its own length and step) as
+//    a Standard MIDI File, type 1, 480
 //    ticks a quarter: a tempo track, the melody on channel 1 (the notes of the key, mode and octave set now; a hold
 //    lengthens the note) and the kit on channel 10 (note 36 + the pad, as Gurdy plays it back), swing included. An
 //    accent is velocity 127; other steps keep the pattern's own levels.
@@ -63,17 +64,11 @@ namespace gdy::xport
     inline std::vector<std::uint8_t> patternToMidi (const Bank& b, bool wholeChain, int root, int mode, int oct, double bpm, double swing)
     {
         using namespace midi_detail;
-        constexpr int kPpq = 480, kStep = kPpq / 4;
+        constexpr int kPpq = 480;
         std::vector<int> bars;
         if (wholeChain && b.chainLen() > 0) for (int k = 0; k < b.chainLen(); ++k) bars.push_back (b.chainAt (k));
         else bars.push_back (std::clamp (b.cur, 0, kPats - 1));
         const double sw = std::clamp (swing, 0.0, 0.5) * 0.6;
-        auto at = [&] (int gstep) -> std::uint32_t   // a step's tick, swung in pairs as the engine plays it
-        {
-            const int pair = gstep / 2;
-            return (std::uint32_t) (pair * 2 * kStep + ((gstep % 2) ? (int) std::lround (kStep * (1.0 + sw)) : 0));
-        };
-        const int total = (int) bars.size() * kSteps;
         std::vector<Ev> mel, kit;
         int noteOn = -1; std::uint32_t onAt = 0; std::uint8_t onVel = 0;
         auto endNote = [&] (std::uint32_t t)
@@ -83,30 +78,55 @@ namespace gdy::xport
             mel.push_back ({ std::max (t, onAt + 1), 0, 0x80, (std::uint8_t) noteOn, 0 });
             noteOn = -1;
         };
-        for (int g = 0; g < total; ++g)
+        // each pattern in turn at its own length and step (0.5.0); a step's repeats are written out, its octave
+        // applied; a step with a chance is written as if it plays
+        std::uint32_t start = 0;
+        for (const int pi : bars)
         {
-            const Pattern& pt = b.p[bars[(size_t) (g / kSteps)]];
-            const int s = g % kSteps;
-            const std::uint32_t t = at (g), tNext = at (g + 1);
-            for (int pd = 0; pd < kKit; ++pd)
-                if (pt.drums[pd][s])
-                {
-                    const double v = (s % 4 == 0 ? 0.95 : 0.8);
-                    const std::uint8_t vel = pt.drums[pd][s] == 2 ? 127 : (std::uint8_t) std::lround (v * 127.0);
-                    kit.push_back ({ t, 1, 0x99, (std::uint8_t) (36 + pd), vel });
-                    kit.push_back ({ t + (tNext - t) / 2, 0, 0x89, (std::uint8_t) (36 + pd), 0 });
-                }
-            const int v = pt.mel[s];
-            if (v == 0) endNote (t);
-            else if (v > 0)
+            const Pattern& pt = b.p[pi];
+            const int len = pt.length(), spb = stepsPerBeat (pt.stepRate()), stepT = kPpq / spb;
+            auto at = [&] (int s) -> std::uint32_t   // a step's tick, swung in pairs as the engine plays it
             {
-                endNote (t);
-                noteOn = std::clamp (degreeToMidi (v, root, mode, oct), 0, 127); onAt = t;
-                onVel = pt.macc[s] ? 127 : 100;
+                const int pair = s / 2;
+                return start + (std::uint32_t) (pair * 2 * stepT + ((s % 2) ? (int) std::lround (stepT * (1.0 + sw)) : 0));
+            };
+            for (int s = 0; s < len; ++s)
+            {
+                const std::uint32_t t = at (s), tNext = s + 1 < len ? at (s + 1) : start + (std::uint32_t) (len * stepT);
+                const std::uint32_t span = tNext > t ? tNext - t : 1;
+                for (int pd = 0; pd < kKit; ++pd)
+                    if (pt.drums[pd][s])
+                    {
+                        const double v = (s % spb == 0 ? 0.95 : 0.8);
+                        const std::uint8_t vel = pt.drums[pd][s] == 2 ? 127 : (std::uint8_t) std::lround (v * 127.0);
+                        const int r = sx::repeats (pt.dx[pd][s]);
+                        for (int k = 0; k < r; ++k)
+                        {
+                            const std::uint32_t tk = t + span * (std::uint32_t) k / (std::uint32_t) r, len2 = std::max<std::uint32_t> (1, span / (std::uint32_t) (2 * r));
+                            const std::uint8_t vk = k == 0 ? vel : (std::uint8_t) std::clamp ((int) std::lround (vel * (0.82 + 0.06 * k)), 1, 127);
+                            kit.push_back ({ tk, 1, 0x99, (std::uint8_t) (36 + pd), vk });
+                            kit.push_back ({ tk + len2, 0, 0x89, (std::uint8_t) (36 + pd), 0 });
+                        }
+                    }
+                const int v = pt.mel[s];
+                if (v == 0) endNote (t);
+                else if (v > 0)
+                {
+                    endNote (t);
+                    const int midiNote = std::clamp (degreeToMidi (v, root, mode, oct) + 12 * sx::octave (pt.mx[s]), 0, 127);
+                    const std::uint8_t vel = pt.macc[s] ? 127 : 100;
+                    const int r = sx::repeats (pt.mx[s]);
+                    for (int k = 0; k < r; ++k)
+                    {
+                        if (k > 0) endNote (t + span * (std::uint32_t) k / (std::uint32_t) r);
+                        noteOn = midiNote; onAt = t + span * (std::uint32_t) k / (std::uint32_t) r; onVel = k == 0 ? vel : (std::uint8_t) std::lround (vel * 0.9);
+                    }
+                }
+                // -1: a hold, the note goes on
             }
-            // -1: a hold, the note goes on
+            start += (std::uint32_t) (len * stepT);
         }
-        endNote (at (total));
+        endNote (start);
 
         std::vector<std::uint8_t> f;
         f.push_back ('M'); f.push_back ('T'); f.push_back ('h'); f.push_back ('d');
