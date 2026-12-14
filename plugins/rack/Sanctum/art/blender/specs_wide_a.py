@@ -87,8 +87,8 @@ BRAND = bold(dict(
         dict(k="lamp", x=160, y=855, r=19, col=(1.0, 0.35, 0.05), lit=1.0, style="ember"),
         dict(k="lamp", x=740, y=855, r=19, col=(1.0, 0.35, 0.05), lit=0.35, style="ember"),
         # six types round a switch of its own across the plate, the words spread over 250 degrees (Kristoff: they crowded)
-        dict(k="step", x=CX, y=1215, r=62, style="chicken_iron", pos=["TAPE", "TUBE", "IRON", "DIODE", "FOLD", "RUST"], span=250, v=2, label="TYPE", lr=118, ldy=62),
-        dict(k="step", x=165, y=1500, r=44, style="chicken_copper", pos=["DARK", "", "", "", "", "", "", "", "", "", "BRIGHT"], span=230, v=6, label="TONE", lr=60, ldy=82),   # a shorter lever: at its ends it covered DARK and BRIGHT
+        dict(k="step", x=CX, y=1215, r=62, style="chicken_iron", pos=["TAPE", "TUBE", "IRON", "DIODE", "FOLD", "RUST"], span=250, v=2, label="TYPE", lr=118, ldy=120),   # TYPE below the lever's tail
+        dict(k="step", x=200, y=1500, r=44, style="chicken_copper", pos=["DARK", "", "", "", "", "", "", "", "", "", "BRIGHT"], span=200, v=6, label="TONE", lr=100, ldy=82),   # a shorter lever: at its ends it covered DARK and BRIGHT
         kn(CX, 1500, 58, "copper", 0.7, "MIX"),
         kn(735, 1500, 58, "copper", 0.3, "HUNGER"),
         dict(k="button", x=230, y=1730, r=48, style="iron_key", lit=1.0, label="AUTO GAIN", lamp=(1.0, 0.4, 0.08)),

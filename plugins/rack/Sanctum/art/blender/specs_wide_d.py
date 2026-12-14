@@ -36,7 +36,7 @@ SHEAR = bold(dict(
         lamp(190, 740, ("mod", 0, 0, 1, 0), col=(1.0, 0.55, 0.12), r=15),
         lamp(710, 740, ("mod", 2, 0, 1, 0), col=(1.0, 0.55, 0.12), r=15),
         # four edges on a switch of its own, the words spread wide
-        dict(k="step", x=CX, y=1012, r=64, style="chicken_iron", pos=["SOFT", "HARD", "TAPE", "GLASS"], span=150, v=0, label="EDGE", lr=95, ldy=50, pid="sr_type"),
+        dict(k="step", x=CX, y=988, r=64, style="chicken_iron", pos=["SOFT", "HARD", "TAPE", "GLASS"], span=150, v=0, label="EDGE", lr=95, ldy=74, pid="sr_type"),
         kn(170, 1260, 70, "iron_knurl", 0.33, "INPUT", pid="sr_input"),
         kn(CX, 1290, 90, "iron_knurl", 0.9, "CEILING", ldy=54, pid="sr_ceil"),
         kn(730, 1260, 70, "iron_knurl", 0.5, "OUTPUT", pid="sr_output"),
