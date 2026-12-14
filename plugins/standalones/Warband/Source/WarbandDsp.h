@@ -198,7 +198,7 @@ namespace wb
             for (auto& v : voices)
             {
                 v.gain = v.phi = v.hpS = v.z1 = v.z2 = v.lp1 = v.lp2 = v.lp3 = v.duck = 0.0;
-                v.outL = v.outR = v.phiInc = 0.0;
+                v.outL = v.outR = v.phiInc = v.still = v.stillT = 0.0;
                 v.adOk = false; v.adx = v.adF = 0.0;
                 v.babRng = v.babSeed; v.babOff = 0.0; v.babT = 0; v.babJump = false;
             }
@@ -473,27 +473,7 @@ namespace wb
                 if (phi < 0.0) phi += 1.0;
                 v.phi = phi;
 
-                const double vw = v.win;
-                const bool three = vi >= GB || (smallCrowd && smallMode > 1);
-                const bool cubic = smallCrowd || vi >= GB;
-                const double s1 = rdIn (cubic, v.delay + phi * vw);
-                double ph2 = phi + (three ? 0.33333333 : 0.5);
-                if (ph2 >= 1.0) ph2 -= 1.0;
-                const double s2 = rdIn (cubic, v.delay + ph2 * vw);
-                const double g1 = hann01 (phi);
-                double sv;
-
-                if (three)
-                {
-                    double ph3 = phi + 0.66666667;
-                    if (ph3 >= 1.0) ph3 -= 1.0;
-                    const double s3 = rdIn (cubic, v.delay + ph3 * vw);
-                    sv = (s1 * g1 + s2 * hann01 (ph2) + s3 * hann01 (ph3)) * 0.66666667;
-                }
-                else
-                {
-                    sv = s1 * g1 + s2 * (1.0 - g1);
-                }
+                double sv = voiceTaps (v, vi >= GB || (smallCrowd && smallMode > 1), smallCrowd || vi >= GB, phi);
 
                 v.hpS = v.hpC * v.hpS + (1.0 - v.hpC) * sv;
                 sv -= v.hpS;
@@ -712,24 +692,7 @@ namespace wb
                 if (phi < 0.0) phi += 1.0;
                 v.phi = phi;
 
-                const double vw = v.win;
-                const bool three = vi >= GB || (smallCrowd && smallMode > 1);
-                const bool cubic = smallCrowd || vi >= GB;
-                const double s1 = rdIn (cubic, v.delay + phi * vw);
-                double ph2 = phi + (three ? 0.33333333 : 0.5);
-                if (ph2 >= 1.0) ph2 -= 1.0;
-                const double s2 = rdIn (cubic, v.delay + ph2 * vw);
-                const double g1 = hann01 (phi);
-                double sv;
-                if (three)
-                {
-                    double ph3 = phi + 0.66666667;
-                    if (ph3 >= 1.0) ph3 -= 1.0;
-                    const double s3 = rdIn (cubic, v.delay + ph3 * vw);
-                    sv = (s1 * g1 + s2 * hann01 (ph2) + s3 * hann01 (ph3)) * 0.66666667;
-                }
-                else sv = s1 * g1 + s2 * (1.0 - g1);
-
+                double sv = voiceTaps (v, vi >= GB || (smallCrowd && smallMode > 1), smallCrowd || vi >= GB, phi);
                 v.hpS = v.hpC * v.hpS + (1.0 - v.hpC) * sv;
                 sv -= v.hpS;
                 const double yq = v.b0 * sv + v.z1;
@@ -977,7 +940,7 @@ namespace wb
             double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, drv = 1, drvC = 1, lfoInc = 0, amInc = 0, win = 2000;
             double delay = 0, lvlC = 0, panLC = 1, panRC = 1, lpC = 0, outL = 0, outR = 0, phiInc = 0;
             double gain = 0, phi = 0, lfoPh = 0, amPh = 0, hpS = 0, z1 = 0, z2 = 0, lp1 = 0, lp2 = 0, duck = 0;
-            double panEff = 0, totD = 0;
+            double panEff = 0, totD = 0, still = 0, stillT = 0;
             int kind = 0;
             double outG = 0, lp3 = 0, adx = 0, adF = 0;
             bool adOk = false, babJump = false;
@@ -1126,6 +1089,32 @@ namespace wb
             return ((c3 * f + c2) * f + c1) * f + y0;
         }
 
+        // The voice's read of the input: a pair or triple of crossfading taps (the pitch shift), or, when the voice is not
+        // shifted at all (Pitch Spread and Wobble both 0), one plain read at the taps' average delay. Standing still the taps
+        // would only make a comb filter and a hollow, delayed sound; a plain read keeps the voice's timing and stays clean.
+        inline double voiceTaps (const Voice& v, bool three, bool cubic, double phi) const
+        {
+            const double vw = v.win;
+            const double plain = (v.still > 0.0) ? readInC (v.delay + 0.5 * vw) : 0.0;
+            if (v.still >= 1.0) return plain;
+
+            const double s1 = rdIn (cubic, v.delay + phi * vw);
+            double ph2 = phi + (three ? 0.33333333 : 0.5);
+            if (ph2 >= 1.0) ph2 -= 1.0;
+            const double s2 = rdIn (cubic, v.delay + ph2 * vw);
+            const double g1 = hann01 (phi);
+            double m;
+            if (three)
+            {
+                double ph3 = phi + 0.66666667;
+                if (ph3 >= 1.0) ph3 -= 1.0;
+                const double s3 = rdIn (cubic, v.delay + ph3 * vw);
+                m = (s1 * g1 + s2 * hann01 (ph2) + s3 * hann01 (ph3)) * 0.66666667;
+            }
+            else m = s1 * g1 + s2 * (1.0 - g1);
+            return v.still > 0.0 ? m + (plain - m) * v.still : m;
+        }
+
         static inline uint32_t xs32 (uint32_t& x) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x; }
 
         static inline double readRing (const std::vector<double>& buf, int size, int pos, double d)
@@ -1194,6 +1183,7 @@ namespace wb
         }
         inline double satV (Voice& v, double x)
         {
+            if (v.drv <= 1.0) { v.adOk = false; return x; }   // Grit 0: the voice is not saturated at all
             if (v.drv < 2.5) { v.adOk = false; return sat (x); }
             const double F = satF (x);
             double y;
@@ -1221,6 +1211,9 @@ namespace wb
                     v.lfoPh = lph;
                     const double cents = v.pitch + sin01 (lph) * wobble * (v.kind >= 2 ? 0.6 : 1.0);
                     v.phiInc = (1.0 - std::pow (2.0, cents / 1200.0)) / v.win;
+                    v.stillT = (cents == 0.0) ? 1.0 : 0.0;
+                    v.still += (v.stillT - v.still) * 0.15;
+                    if (v.still > 0.995) v.still = 1.0; else if (v.still < 0.005) v.still = 0.0;
 
                     // Babble: a hop to another moment of the input every half second to two seconds
                     if (babbleOn)

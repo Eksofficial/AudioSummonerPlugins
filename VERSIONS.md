@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
-| Warband | 1.12.2 | Loot | 2.7.0 |
+| Warband | 1.12.3 | Loot | 2.7.0 |
 | Beastiary | 1.28.0 | Lich | 3.4.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -1330,6 +1330,11 @@ The three were plain JUCE buttons (system font, flat navy). They are now `MzText
 ### Matterize 1.9.0 and Vessel 1.25.12: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the Matterize processor change is NOT compiled (no JUCE here); not heard)
 - **Matterize 1.9.0:** a NaN / Inf in the input is zeroed, and if the core ever goes non-finite it restarts clean (was: silent until reload). The limiter is the kit's bass-safe one (8 ms look-ahead, 220 ms release, true-peak estimate; was 1.5 ms, sample peak), so the boom and sub are not modulated by the gain: **the sound of all 20 presets changes a little and the reported latency grows by about 6.5 ms**. Clip, Crunch (its mix, hold and steps), Ceiling, the crossovers and each band's make-up gain now glide (15 ms; the crossovers move over a few ms) instead of stepping at the block edge; steady settings sound the same. Not done: High Tame still switches with stale state; CPU (transcendentals at 4x) untouched.
 - **Vessel 1.25.12:** no sound change at 48 kHz. The header no longer says "zero latency" (it reports the limiter's 8 ms). The dynamics fade (`dynMix`) and the window's level-meter fall are set in time, not samples, so they match at 44.1, 96 and 192 kHz. `t_robust` and `t_click` pass.
+
+### Warband 1.12.3: a voice with no pitch shift is clean (2026-12-14; engine tested offline on synthetic sounds, `plugins/standalones/Warband/tests/t_clean.cpp` and `t_presets.cpp`; no JUCE side changed; not heard)
+- **From a review:** with every control at zero and Army Size 1 the sound was grey, delayed and slightly distorted. Two causes, both in the voice: (1) with Pitch Spread and Wobble both 0 the voice's two crossfading taps stood still 25 ms apart and made a comb filter (a 1 kHz tone came out 32 dB down, 3 kHz 22 dB down, 47% of a click's energy outside its peak); such a voice is now one plain read at the same average delay (a short fade in and out of that state, so no click when the controls move; timing unchanged). (2) Grit 0 still ran the voice through the saturator at unity drive (a loud sine made harmonics, a 0.9 peak came out at 0.73); Grit 0 now bypasses it.
+- **Result at zero (Size 1, Grit 0, Pitch 0, Wobble 0, Dry 0):** 1 kHz at -0.2 dB, flat to about 1 dB from 500 Hz to 6 kHz, harmonics below -270 dB, one echo of a click. What is left is the voice's own personality: a random high-pass at 60 to 170 Hz (no control for it) and a 17 kHz roll-off, and the average 36 ms delay of the voice. With Pitch Spread or Wobble above 0 the voices still shift by the grain method as before.
+- **Presets:** 46 of 51 are bit for bit the old sound; the five with Grit 0 (Ghost Army, Elven Choir Afar, Whispering Host, Sacred Procession, Cultists at Prayer) lose the unity saturation (a touch cleaner). No NaN in any preset.
 
 ### Warband 1.12.1: the Babble rows and the output check fit the page (2026-11-30; layout only, from a screenshot; not recompiled)
 - A page is 396 px tall: the VOICES and TONE pages are respaced (24 px rows) so Babble Amount and the output check are inside it.
