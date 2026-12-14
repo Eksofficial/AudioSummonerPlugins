@@ -1,4 +1,5 @@
 #include "WardenEditor.h"
+#include "WardenAssets.h"
 #include <algorithm>
 #include <cmath>
 
@@ -397,4 +398,5 @@ WardenConsole::WardenConsole (WardenProcessor& p) : Console (p, "Warden", "Gate 
     screen ({ 316, 306, 268, 226 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawDeCurve (g, r); });
     screen ({ 600, 286, 280, 254 }, [this] (juce::Graphics& g, juce::Rectangle<float> r) { drawChannels (g, r); });
     beginPage (0);
+    enable3D (WardenAssets::getNamedResource, "Warden");                       // the 3D look (a test, off by default): plates for every page in Assets/
 }
