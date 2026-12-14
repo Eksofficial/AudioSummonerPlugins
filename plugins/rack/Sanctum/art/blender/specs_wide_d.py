@@ -57,7 +57,7 @@ WINGS = bold(dict(
         dict(k="meter", id="right", style="fan", shape="fan", zf=0.25, nz=0.42, nw=6.0, ncol="blackiron", pivot=(467, 705), fan=(48, 297, 6, 88), nl=274, a0=12, a1=82, v=0.2,
              dial=dict(WG_DIAL, lo=0, hi=1, marks=[(0, "0"), (0.5, ""), (1, "1")], minor=[0.25, 0.75],
                        texts=[("FLAP", 600, 621, 32)], seed=20), pcap=16, src=("mod", 1, 0, 1, 0), flicker=False),
-        kn(CX, 990, 99, "iron_knurl", 0.5, "WIDTH", nums=["0", "", "100", "", "200"], numr=58, tl=13, ldy=62, pid="wg_width"),
+        kn(CX, 990, 99, "iron_knurl", 0.5, "WIDTH", nums=["0", "", "100", "", "200"], numr=76, tl=13, ldy=62, pid="wg_width"),
         kn(165, 1310, 58, "bakelite", 0.0, "BASS", pid="wg_bass"),
         kn(CX, 1310, 58, "pewter", 0.15, "RATE", pid="wg_rate"),
         kn(735, 1310, 58, "bone", 0.0, "FLAP", pid="wg_flap"),
