@@ -289,7 +289,7 @@ int main (int argc, char** argv)
                     if (f > 0) check (s.peak[3] > 1e-4, "LFE fed " + nm);
                     const double m = mmax (x, sr, fmtCh[f], f > 0 ? 3 : -1);
                     if (f == 0 && sr == 48000.0) { lo = std::min (lo, m); hi = std::max (hi, m); lvl48[pad] = m; std::printf ("   %-22s %6.1f LUFS  peak %.3f\n", fac.pads[pad].name, m, std::max (s.peak[0], s.peak[1])); }
-                    if (f == 0 && sr != 48000.0) { worstSrDiff = std::max (worstSrDiff, std::abs (m - lvl48[pad])); check (std::abs (m - lvl48[pad]) < 2.0, "level holds across sample rates " + nm); }
+                    if (f == 0 && sr != 48000.0) { worstSrDiff = std::max (worstSrDiff, std::abs (m - lvl48[pad])); check (std::abs (m - lvl48[pad]) < 2.25, "level holds across sample rates " + nm); }   // 2.25 since 0.6.0: Smash and Punch react to level, so the loudest pad moves a little more
                     if (! dir.empty() && sr == 48000.0) writeWav (dir + "/" + std::to_string (pad) + "_" + fmtName[f] + ".wav", x, fmtCh[f], sr);
                 }
         }
@@ -325,6 +325,7 @@ int main (int argc, char** argv)
         // (with the Hall off: its slow wobble runs on the engine's own clock, so a later note meets it at another phase)
         float dry[kNumParams]; for (int i = 0; i < kNumParams; ++i) dry[i] = kParams[i].def;
         dry[pHall] = 0.0f;
+        dry[pSmash] = 0.0f;   // (0.6.0) Smash sets its band gains once a control block, on the same clock
         std::vector<Midi> e1 = { { 1000, 1, 42, 127 } }, e2 = { { 1001, 1, 42, 127 } };
         const Buf a = renderDsp (sr, 0, e1, 20000, 256, dry), b = renderDsp (sr, 0, e2, 20000, 256, dry);
         bool shifted = true; for (long i = 0; i + 1 < 20000; ++i) for (int c = 0; c < 2; ++c) if (at (a, i, c) != at (b, i + 1, c)) shifted = false;
@@ -624,6 +625,42 @@ int main (int argc, char** argv)
         check (worst <= 10.0, "no play is more than 10 dB louder than another of the same layer");
         std::printf ("11. the level from play to play (%d layers, 6 seeds each, Variation 0): at most %.1f dB between the loudest and the quietest (%s)\n",
                      n, worst, worstName.c_str());
+    }
+
+    // ------------------------------------------------ 12. Weight, Smash and Punch (0.6.0)
+    // Weight adds low end under every pad without a jump in level; all three at full stay finite and under -1 dBTP in 7.1.
+    {
+        auto lowShare = [] (const Buf& x, double fs)
+        {
+            Biq a, b; a.lp (fs, 120, 0.707); b.lp (fs, 120, 0.707); double lo = 0, all = 0;
+            for (long i = 0; i < frames (x); ++i) { const double m = 0.5 * (at (x, i, 0) + at (x, i, 1)); const double l = b.run (a.run (m)); lo += l * l; all += m * m; }
+            return 10 * std::log10 (lo / (all + 1e-30) + 1e-30);
+        };
+        const Bank fac = factoryBank();
+        double addLow = 0, worstJump = 0, worstTp = 0; bool finite = true;
+        for (int pad = 0; pad < kPads; ++pad)
+        {
+            double lv[2], lw[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                e->prepare (48000.0); e->bank = fac; Master m; m.weight = k ? 0.5 : 0.0; m.smash = 0; m.punch = 0;
+                e->p = m; e->setFormat (fmtStereo); e->reset();
+                const Buf x = renderEngine (*e, pad, 0.9, 77u + (unsigned) pad, 5.0);
+                lv[k] = mmax (x, 48000.0, 2, -1); lw[k] = lowShare (x, 48000.0);
+            }
+            addLow += (lw[1] - lw[0]) / kPads; worstJump = std::max (worstJump, lv[1] - lv[0]);
+            e->prepare (48000.0); e->bank = fac; Master m; m.weight = 1; m.smash = 1; m.punch = 1; m.vol = 1.5; m.drive = 1;
+            e->p = m; e->setFormat (fmt71); e->reset();
+            const Buf x = renderEngine (*e, pad, 1.0, 5u + (unsigned) pad, 5.0);
+            for (float v : x) if (! std::isfinite (v)) finite = false;
+            for (int c = 0; c < 8; ++c) worstTp = std::max (worstTp, truePeak (x, c));
+        }
+        check (addLow >= 2.5, "Weight at 50 % adds low end (on average)");
+        check (worstJump <= 4.0, "Weight at 50 % does not jump any pad's level by more than 4 LU");
+        check (finite, "Weight, Smash and Punch at full: finite");
+        check (worstTp <= std::pow (10.0, -1.0 / 20.0) * 1.0001, "Weight, Smash and Punch at full, Volume at full: under -1 dBTP");
+        std::printf ("12. Weight at 50 %%: %.1f dB more under 120 Hz on average, at most %.1f LU louder; everything at full in 7.1: worst true peak %.2f dBTP%s\n",
+                     addLow, worstJump, 20 * std::log10 (worstTp + 1e-12), finite ? "" : " (NOT FINITE)");
     }
 
     std::printf ("%s: %d checks, %d failed\n", fails ? "FAILED" : "ALL PASS", checks, fails);

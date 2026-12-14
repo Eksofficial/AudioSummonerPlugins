@@ -13,9 +13,11 @@
 
 #include "SkSpatial.h"
 #include "PestilenceKinds.h"
+#include "PestilenceHeft.h"
 
 namespace pst
 {
+    constexpr double kHeftTrim = 0.8;   // 0.4.0: what Weight, Smash and Punch add at their defaults, taken back
     constexpr int kBlk = 32, kVoices = 32, kMaxAgents = 400, kSectors = 8, kSimEvery = 2;
     enum Behaviour { bMill = 0, bCircle, bApproach, bPass, bScatter, bGather, kNumBehaviours };
     enum ActionType { aScatter = 0, aPass, aGather, aBurst, kNumActions };
@@ -28,6 +30,7 @@ namespace pst
         int kindA = kRats, kindB = kFlies; double blend = 0.0; int count = 60; double agit = 0.35; int behav = bMill;
         double dist = 3.0, spread = 2.5, height = 0.0, size = 0.5, speed = 0.5; int surface = sfStone;
         double room = 0.25; int seed = 1; double vol = 0.8;
+        double weight = 0.5, smash = 0.3, punch = 0.35;   // 0.4.0: the weight stage (PestilenceHeft.h)
     };
 
     struct Agent
@@ -86,6 +89,7 @@ namespace pst
         // the gate: Run, held notes, the Hold button, a running action
         bool gateOpen = true; double gate = 0.0, gateK = 0.0, dip = 1.0, idle = 0.0; bool reseedDue = false;
         // master
+        Heft heft; double weightS = 0.5, punchS = 0.35;
         OnePole dcb[kMaxCh]; double limEnv = 0, limRel = 0, gr = 1, grHold = 1, mpk[kMaxCh] {};
         unsigned events = 0;
 
@@ -98,6 +102,7 @@ namespace pst
             const int maxDl = (int) (45.0 / 343.0 * sr) + 64;
             for (auto& v : voice) { v.dl.init (maxDl); v.bin.prepare (sr); }
             for (auto& d : dcb) d.setHz (sr, 12.0);
+            heft.prepare (sr);
             limRel = std::exp (-1.0 / (0.12 * sr));
             gateK = 0.0;
             reset();
@@ -114,6 +119,7 @@ namespace pst
         {
             fdn.reset();
             for (auto& d : dcb) d.y = 0.0;
+            heft.clear(); weightS = s.weight; punchS = s.punch;
             limEnv = 0; gr = grHold = 1; for (auto& p : mpk) p = 0;
             aType = -1; boost = 0; ccAg = 0; gate = 0.0; dip = 1.0; idle = 0.0; blockN = tickN = 0; simT = 0;
             agS = agE = s.agit; volS = s.vol; roomS = s.room;
@@ -556,6 +562,7 @@ namespace pst
                 const int nv = sp.channels(); const bool bin = sp.binaural();
                 const double vsm = coefFor (0.05, sr / n);
                 volS += (s.vol - volS) * vsm; roomS += (s.room - roomS) * vsm;
+                weightS += (s.weight - weightS) * vsm; punchS += (s.punch - punchS) * vsm;
                 Ctl base; base.ag = agE; base.sz = sizeF; base.surface = s.surface;
                 // the full voices
                 for (auto& V : voice)
@@ -602,6 +609,7 @@ namespace pst
             }
 
             // the room, the speakers, the master
+            heft.update (s.smash);
             const double roomGain = 0.9;
             const double thr = 0.7;
             for (int i = 0; i < n; ++i)
@@ -614,8 +622,16 @@ namespace pst
                 sp.reverb (b, o, rl, rr);
                 double fr[kMaxCh];
                 sp.render (b, fr);
+                // 0.4.0: the weight stage, as in Carrion: the body under the swarm, Smash, then Punch with the volume
+                const int lfeC = nc > 2 ? 3 : -1;
+                const double body = heft.weight (fr, nc, lfeC, weightS);
+                if (lfeC >= 0) fr[lfeC] += body * lfe * 0.8;
+                for (int c = 0; c < nc; ++c) fr[c] = dcb[c].hp (fr[c]);   // the DC blocker after the Weight, whose sub can lean to one side
+                heft.smash (fr, nc, lfeC);
+                const double g = volS * 0.9 * heft.punch (fr, nc, punchS) * kHeftTrim;
+                if (! heft.finite()) heft.clear();
                 double peak = 0.0;
-                for (int c = 0; c < nc; ++c) { double x = dcb[c].hp (fr[c]) * volS * 0.9; if (! std::isfinite (x)) x = 0.0; fr[c] = x; peak = std::max (peak, std::abs (x)); }
+                for (int c = 0; c < nc; ++c) { double x = fr[c] * g; if (! std::isfinite (x)) x = 0.0; fr[c] = x; peak = std::max (peak, std::abs (x)); }
                 limEnv = peak > limEnv ? peak : limEnv * limRel + peak * (1.0 - limRel);
                 const double gtarget = limEnv > thr ? thr / limEnv : 1.0;
                 gr = gtarget < gr ? gtarget : gr + (gtarget - gr) * 0.0008;

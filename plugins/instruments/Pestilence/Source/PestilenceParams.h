@@ -13,6 +13,7 @@ namespace pst
         pDistance, pSpread, pHeight, pSize, pSpeed, pSurface,
         pRoom, pSeed, pVolume,
         pRun, pLoopLen, pVariations,
+        pHeft, pSmash, pPunch,   // 0.4.0 (at the end, so sessions and automation keep their places)
         kNumParams
     };
 
@@ -41,6 +42,9 @@ namespace pst
         sk::choice ("run",      "Run",         kRunChoices, 1),
         sk::cont   ("looplen",  "Loop Length", 5.0f, 30.0f, 1.0f, 12.0f, 0, "s"),
         sk::cont   ("variations", "Variations", 1.0f, 16.0f, 1.0f, 4.0f, 0, ""),
+        sk::cont   ("heft",     "Heft",      0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
+        sk::cont   ("smash",    "Smash",       0.0f, 100.0f, 1.0f, 30.0f, 0, "%"),
+        sk::cont   ("punch",    "Punch",       0.0f, 100.0f, 1.0f, 35.0f, 0, "%"),
     };
 
     // the defaults above are the first preset (Plague cellar), so a new instance shows it unedited
@@ -93,6 +97,9 @@ namespace pst
             case pRun:       return "When the swarm plays: Off (only while a MIDI note or Hold is held), With host (while the host plays, and with notes), Always.";
             case pLoopLen:   return "The length of the exported seamless loop and of each step of the Agitation ladder, in seconds.";
             case pVariations:return "How many variations of each one-shot action are exported.";
+            case pHeft:    return "Heft: the weight under the swarm: a sub an octave below its own low end, and two low resonances that it rings, so a horde has mass. More is heavier.";
+            case pSmash:     return "A three-band compressor that brings up the quiet scratching, the breath and the room, so the swarm is dense and close.";
+            case pPunch:     return "A slow-attack compressor that lets the front of each scrape, wingbeat and squeal through, then holds the body up.";
             default:         return "";
         }
     }

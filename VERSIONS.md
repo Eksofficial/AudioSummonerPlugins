@@ -103,8 +103,8 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Sanctum | 0.6.0 |
 | | | Gurdy | 0.4.0 |
 | | | Forged | 0.5.0 |
-| | | Pestilence | 0.3.0 |
-| | | Carrion | 0.5.0 |
+| | | Pestilence | 0.4.0 |
+| | | Carrion | 0.6.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
 | Loudmark | 1.8.1 | | |
@@ -116,6 +116,24 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Pestilence 0.4.0 (2026-12-14): Heft, Smash and Punch
+- The owner found the swarms weak, so the master has Carrion's new weight stage (`PestilenceHeft.h`, the same code) after the room:
+  Heft (default 50 %: a sub an octave below the swarm's own low end and two low resonances it rings, to the front speakers and the
+  LFE), Smash (30 %, three bands toward -16 dB) and Punch (35 %, a slow-attack compressor with the volume). A new card, V the heft,
+  between the room and the output; the cards now stand six to a row. At the defaults the presets have 7.6 dB more under 120 Hz on
+  average and are 1.4 dB louder. All three at 0 is the 0.3.0 sound. The three parameters come last, so sessions keep their places.
+- Tests: the defaults add low end under four presets; everything at full in 7.1 is finite and under 0 dBFS.
+
+### Carrion 0.6.0 (2026-12-14): Heft, Smash and Punch; three presets
+- The owner found Carrion weak next to Forged. The master has a new card, II the heft, after the Hall (`CarrionHeft.h`): Heft (default
+  50 %) adds the creature's weight under every pad (a sub an octave below the mix's own low end, from its zero crossings, and two
+  chest resonances at 62 and 104 Hz that the low end rings), Smash (30 %) brings three bands toward -16 dB after the low cut, and
+  Punch (35 %) is Forged's slow-attack glue with the volume. A layer's Weight (the creature's mass) is unchanged. At the defaults the
+  factory pads have about 6 dB more under 120 Hz and are about 2.5 LU louder, 3.5 LU apart; all three at 0 is the 0.5.0 sound.
+- Presets set their own Heft, Smash and Punch; new: Colossus, In your face, Light and airy. Export's card now takes two places.
+- Tests: Heft at 50 % adds 4.4 dB under 120 Hz on average and moves no pad more than 2 LU; everything at full in 7.1 stays finite and
+  under -1 dBTP. The level across sample rates may move 2.25 dB (was 2.0: Smash and Punch react to level).
 
 ### Thud 1.10.0 (2026-12-14): the 3D look
 - **Thud gets Prism's 3D look** (the kit's, Anvil 1.15.0): all three pages (MAIN, SOUND, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 4.6 MB.

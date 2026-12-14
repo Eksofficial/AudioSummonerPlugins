@@ -1,4 +1,4 @@
-# Pestilence (0.2.0)
+# Pestilence (0.4.0)
 
 Swarms for games and film: up to four hundred small creatures moving round the listener in 3D, every sound synthesized from how the
 creature makes it and nothing sampled. Eight kinds, two of them mixed by Blend, six behaviours, one-shot actions on MIDI notes and
@@ -15,7 +15,8 @@ background and dragged out as WAV files for a game. Group `instruments`. Kit ins
   eight-line room, a DC blocker, Volume and a peak limiter with no look-ahead (latency 0).
 - `Source/PestilenceDsp.h`: the kit's Dsp contract: parameters, Run, MIDI, the window's events.
 - `Source/PestilenceRender.h`: the offline renders for the export (loop, ladder, actions) and the file names.
-- `Source/PestilenceParams.h`: 18 parameters, 18 presets, help.
+- `Source/PestilenceHeft.h` (0.4.0): Heft, Smash and Punch, the same code as Carrion's `CarrionHeft.h`.
+- `Source/PestilenceParams.h`: 21 parameters (Heft, Smash and Punch at the end since 0.4.0), 18 presets, help.
 - `Source/PestilenceEditor.*`: the window on the kit's `sk::ui::Editor` (since 0.2.0; see "The window").
 - `tests/pestilence_test.cpp`: the offline test (below).
 
@@ -69,6 +70,18 @@ Claws, legs and wings strike small modal bodies chosen by **Surface**: Stone, Wo
 - **Output**: stereo, or binaural with Headphones on a stereo track (each full voice placed at its own ears, near ones closer), 5.1 or
   7.1, following the track; the kit's LFE Send feeds the sub. Unused speakers stay silent.
 
+## Heft, Smash and Punch (0.4.0)
+The owner found the swarms weak, so the master now has the weight stage Carrion got in 0.6.0 (`Source/PestilenceHeft.h`, the same
+code), after the room and before Volume and the limiter:
+- **Heft** (default 50 %): a sub an octave below the swarm's own low end (35 to 160 Hz; a flip-flop on that band's zero crossings,
+  shaped by its envelope and smoothed into a sine-like wave) and two low resonances (62 and 104 Hz) that the low end rings, added to
+  the front speakers in mono and sent on to the LFE. Then the DC blocker.
+- **Smash** (30 %): three bands (under 160 Hz, the middle, over 2.6 kHz) each brought toward -16 dB, so quiet scratching and the room
+  come up.
+- **Punch** (35 %): a slow-attack compressor (8 ms in, 150 ms out) that lets the front of each scrape and wingbeat through.
+- At the defaults, over the 18 presets: 7.6 dB more under 120 Hz on average (8.2 dB over the four the test checks), 1.4 dB louder on average (the limiter takes most of the
+  rest). All three at 0 is the 0.3.0 sound. Presets set none of them yet, so every preset gets the defaults.
+
 ## Export for games
 Rendered offline on a background thread from the settings at the moment you press Render, at the session's rate, as 24-bit stereo WAV
 (binaural when Headphones is on), and dragged out of the window as a set (right-click to save copies or show the folder). Sets never
@@ -88,7 +101,7 @@ relative. Design size 900 x 624, scaled.
   (notes 36 to 39) on the right; Run (Off, With host, Always), Hold and Silence under the map. The gear holds the rarer settings.
 - **Tabs** under the plate: Swarm and Export.
 - **Swarm cards, in the order the sound flows**: I the swarm (Count, Blend, Size, Seed), II the mood (Agitation, Speed), III the place
-  (Distance, Spread, Height, Surface), IV the room (Room), V the output (Volume, a meter per speaker, LFE Send, Headphones, the limiter).
+  (Distance, Spread, Height, Surface), IV the room (Room), V the heft (Heft, Smash, Punch; since 0.4.0), VI the output (Volume, a meter per speaker, LFE Send, Headphones, the limiter). Export's Files card takes three of the six places.
 - **Export**: Loop Length and Variations, and Render with a drag chip for the seamless loop, the Agitation ladder and the action variations.
 - Footer: Agitation, Behaviour, Run, the output format and the swarm's size and kinds ("120 rats and maggots" when Blend is up). Undo and Redo and the preset bar are the house ones.
 
@@ -98,8 +111,8 @@ passes overhead, Carrion flies, Ossuary beetles, The horde comes, Gathering stor
 Crypt of bones, Scattering vermin, Giant moths. Presets leave Run, Loop Length and Variations alone. The parameter defaults are Plague cellar, so a new instance opens on it.
 
 ## Checked offline (synthetic, no listening)
-`tests/pestilence_test.cpp` (recipe at its top; `quick` runs 48 kHz only):
-- every kind with every behaviour and every preset at 44.1, 48 and 96 kHz: finite, peaks at most 0.70, DC under 0.001 (worst 1.4e-4), not silent; the
+`tests/pestilence_test.cpp` (recipe at its top; `quick` runs 48 kHz only; 1105 checks, all pass in 0.4.0):
+- every kind with every behaviour and every preset at 44.1, 48 and 96 kHz: finite, peaks at most 0.70 (0.675 in 0.4.0), DC under 0.001 (worst 6.4e-4 with Heft), not silent; the
   same swarm sits within 1.6 dB at the three rates;
 - 5.1 and 7.1: the speakers the track lacks are exactly silent, the others carry sound, the LFE gets the send; binaural works;
 - seeds repeat and differ for every kind; odd host blocks (1 to 999 samples) give the same samples as 512-sample blocks; no allocation

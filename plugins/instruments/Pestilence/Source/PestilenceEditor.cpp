@@ -633,6 +633,32 @@ namespace
                 }
                 break;
             }
+            case 9:   // the weight: a low swell under the swarm's scratches, deeper with Weight, fuller with Smash, sharper fronts with Punch
+            {
+                const float wt = n01 (p, pHeft), sm = n01 (p, pSmash), pu = n01 (p, pPunch);
+                const float base = H - 3.0f;
+                juce::Path swell;
+                swell.startNewSubPath (4.0f, base);
+                for (int i = 0; i <= 40; ++i)
+                {
+                    const float t = (float) i / 40.0f;
+                    const float y = base - (H - 12.0f) * (0.2f + 0.5f * wt) * (0.55f + 0.45f * std::sin (t * 7.0f * juce::MathConstants<float>::pi)) * (0.6f + 0.4f * sm);
+                    swell.lineTo (4.0f + (W - 8.0f) * t, y);
+                }
+                swell.lineTo (W - 4.0f, base);
+                swell.closeSubPath();
+                g.setColour (dimGold);
+                g.fillPath (swell);
+                g.setColour (gold);
+                for (int i = 0; i < 9; ++i)
+                {
+                    const float x = 10.0f + (W - 20.0f) * ((float) i + 0.5f * hsh (i, 3.0f)) / 9.0f;
+                    const float top = 4.0f + (H - 20.0f) * (1.0f - (0.35f + 0.65f * pu) * (0.5f + 0.5f * hsh (i, 5.0f)));
+                    g.drawLine (x, base, x, top, 1.0f);
+                }
+                g.fillRect (4.0f, base, W - 8.0f, 1.0f);
+                break;
+            }
             case 4:   // what leaves: every speaker of the track, its level now (an unused one faint), the LFE in bone
             {
                 const int fmt = juce::jlimit (0, 2, v.fmt);
@@ -937,7 +963,7 @@ void SwarmMap::mouseDoubleClick (const juce::MouseEvent&) { resetParams ({ pDist
 //==============================================================================
 PestilenceEditor::PestilenceEditor (PestilenceProcessor& p)
     : Editor (p, { "Pesti", "lence", "a swarm all round you",
-                   "PESTILENCE", "SWARM SUMMONER", { "SWARM", "EXPORT" }, sk::ui::Emblem::skull, 3, "BOOK I", 1, 5 }),
+                   "PESTILENCE", "SWARM SUMMONER", { "SWARM", "EXPORT" }, sk::ui::Emblem::skull, 3, "BOOK I", 1, 6 }),
       typed (p), map (p)
 {
     setMap (map);
@@ -1048,6 +1074,15 @@ PestilenceEditor::PestilenceEditor (PestilenceProcessor& p)
         body (std::move (b));
     }
 
+    wideCard (0, "THE HEFT", "weight, density, punch", art (9));
+    {
+        auto b = std::make_unique<CardBody> (proc, pHeft);
+        b->add (rowOf (pSmash));
+        b->add (rowOf (pPunch));
+        b->setNote ("The weight under the swarm, as in Carrion.");
+        body (std::move (b));
+    }
+
     wideCard (0, "THE OUTPUT", "what leaves", art (4));
     {
         auto b = std::make_unique<CardBody> (proc, pVolume);
@@ -1086,7 +1121,7 @@ PestilenceEditor::PestilenceEditor (PestilenceProcessor& p)
     renderSet (gActions, "Renders Variations takes of each of the four actions (Scatter, Swarm passes, Gather, Burst out), each starting and ending in silence.");
     note (1, "Every action, each take starting and ending in silence.", 3);
 
-    wideCard (1, "THE FILES", "what you drag out", art (8), 2);
+    wideCard (1, "THE FILES", "what you drag out", art (8), 3);
     custom (1, std::make_unique<sk::ui::ToggleRow> (proc, proc.headphonesParam(), "Headphones (binaural files)"), 22);
     keep (custom (1, std::make_unique<LiveNote> ([this]
     {

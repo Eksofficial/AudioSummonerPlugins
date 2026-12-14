@@ -809,7 +809,7 @@ CarrionEditor::CarrionEditor (CarrionProcessor& p)
         if (auto* tb = dynamic_cast<sk::ui::TextButton*> (k))
         {
             if (tb->getButtonText() == "PAD AND LAYER") tb->setTooltip ("Page 1: the chosen layer of the chosen pad, from what makes the sound to the creature to where and when it plays.");
-            if (tb->getButtonText() == "MASTER AND EXPORT") tb->setTooltip ("Page 2: the master section every pad goes through (Hall, Colour, Finish) and Export.");
+            if (tb->getButtonText() == "MASTER AND EXPORT") tb->setTooltip ("Page 2: the master section every pad goes through (Hall, Heft, Colour, Finish) and Export.");
         }
     // the header's Undo and Redo take back the pads too, in the order the changes were made
     for (auto* k : getChildren())
@@ -1039,7 +1039,17 @@ void CarrionEditor::buildMasterPage()
         put (std::move (b));
     }
 
-    // II. THE COLOUR: the tone's tilt, the drive, then the low cut
+    // II. THE HEFT (0.6.0): the body under the sound, then (just before the Finish) Smash and Punch, as in Forged
+    wideCard (1, "THE HEFT", "weight, density and punch", art (7), 1);
+    {
+        auto b = std::make_unique<crn::ui::Body> (1);
+        dialOf (*b, pHeft, "Heft", 0);
+        row (*b, pSmash, "Smash", 0);
+        row (*b, pPunch, "Punch", 0);
+        put (std::move (b));
+    }
+
+    // III. THE COLOUR: the tone's tilt, the drive, then the low cut
     wideCard (1, "THE COLOUR", "tone, drive and low cut", art (4), 1);
     {
         auto b = std::make_unique<crn::ui::Body> (1);
@@ -1049,7 +1059,7 @@ void CarrionEditor::buildMasterPage()
         put (std::move (b));
     }
 
-    // III. THE FINISH: width, then the volume into the true-peak limiter
+    // IV. THE FINISH: width, then the volume into the true-peak limiter
     wideCard (1, "THE FINISH", "width, level and the limiter", art (5), 1);
     {
         auto b = std::make_unique<crn::ui::Body> (1);
@@ -1061,8 +1071,8 @@ void CarrionEditor::buildMasterPage()
         put (std::move (b));
     }
 
-    // IV. THE EXPORT: the chosen pad to files, through everything above
-    wideCard (1, "THE EXPORT", "the pad to files", art (6), 3);
+    // V. THE EXPORT: the chosen pad to files, through everything above
+    wideCard (1, "THE EXPORT", "the pad to files", art (6), 2);
     {
         auto b = std::make_unique<crn::ui::Body> (2);
         auto* md = b->add (std::make_unique<Choices>(), 0, 22, 28);
@@ -1611,6 +1621,32 @@ void CarrionEditor::drawArt (int which, juce::Graphics& g, juce::Rectangle<float
             g.fillRect (meter.withHeight (meter.getHeight() * f));
             g.setColour (dimRed);
             g.drawRect (meter, 1.0f);
+            break;
+        }
+        case 7:   // the weight: a low swell under a hit, deeper with Weight, fuller with Smash, a sharper front with Punch
+        {
+            const float wt = n01 (pHeft), sm = n01 (pSmash), pu = n01 (pPunch);
+            const float base = y0 + h - 4.0f, xa = x0 + 6.0f, xb = x0 + w - 6.0f;
+            juce::Path body, front;
+            for (int i = 0; i <= 48; ++i)
+            {
+                const float t = (float) i / 48.0f;
+                const float env = std::exp (-t * (4.5f - 2.5f * sm)) * (1.0f - std::exp (-t * 30.0f));
+                const float y = base - (h - 10.0f) * (0.25f + 0.55f * wt) * env * (0.6f + 0.4f * std::sin (t * 9.0f * juce::MathConstants<float>::pi));
+                if (i == 0) body.startNewSubPath (xa + (xb - xa) * t, base); else body.lineTo (xa + (xb - xa) * t, juce::jmin (base, y));
+            }
+            body.lineTo (xb, base);
+            body.closeSubPath();
+            g.setColour (dimRed);
+            g.fillPath (body);
+            const float fx = xa + (xb - xa) * 0.04f;
+            front.startNewSubPath (fx, base);
+            front.lineTo (fx + 3.0f, y0 + 4.0f + (h - 14.0f) * (1.0f - (0.4f + 0.6f * pu)));
+            front.lineTo (fx + 10.0f, base);
+            g.setColour (red);
+            g.strokePath (front, juce::PathStrokeType (1.6f));
+            g.setColour (bone_.withAlpha (0.5f));
+            g.fillRect (xa, base, xb - xa, 1.0f);
             break;
         }
         default:   // the export: the files as small boxes (a ladder grows box by box), lit as they are written

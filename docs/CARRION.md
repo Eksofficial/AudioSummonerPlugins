@@ -1,4 +1,4 @@
-# Carrion (0.4.0)
+# Carrion (0.6.0)
 
 Creature bodies in motion for games and film: the movement, not the voice (it pairs with Beastiary, Lich and Ono). Wings,
 claws, scales, chitin, bone and flesh, every sound a physical model and nothing sampled. Sixteen pads of up to four layers,
@@ -66,6 +66,7 @@ VST3, code `Crrn`. Free, no licence key.
 - `Source/CarrionParams.h`: 8 parameters (Hall, Hall Size, Drive, Tone, Low Cut, Width, Velocity, Volume), 8 master presets
   (Lair, Dry and close, Cavern, Open sky, Crypt, Heavy and dark, Bright and near, Game ready), help.
 - `Source/CarrionRender.h`: the export renders, no JUCE (the test runs them too): a shot, a seamless loop, a ladder, file names.
+- `Source/CarrionHeft.h` (0.6.0): the master's Heft, Smash and Punch (see How it plays).
 - `Source/CarrionProcessor.*`, `Source/CarrionEditor.*`: the plugin and the window: the house's wide Hand (`sk::ui::Editor`,
   frame 3, soft skin) in dried blood with old bone, a sigil drawn for each body (wings, talons, scales, a carapace, a bone, a
   drop). The plate holds the pads, "around you" and the chosen pad with its layer tabs; page "PAD AND LAYER" has I the body,
@@ -87,7 +88,17 @@ VST3, code `Crrn`. Free, no licence key.
   header's Undo and Redo, which step through the pads and the master section as one history. Drag the ring to aim a layer.
 - **Output**: stereo (binaural is taken as stereo), 5.1 or 7.1, following the track; the wings' whump and the ground's thump go
   to the LFE through the kit's LFE Send. Instruments in the kit take no quad.
-- **Presets** change the master section only; the pads are saved with the session.
+- **Heft, Smash and Punch** (0.6.0, the master's card II, after the Hall; `Source/CarrionHeft.h`): the owner found Carrion weak next
+  to Forged, so the master has Forged's finishing chain plus a weight stage. **Heft** (default 50 %) adds the creature's weight under
+  every pad: a sub an octave below the mix's own low end (35 to 160 Hz; a flip-flop on that band's zero crossings, shaped by its
+  envelope and smoothed into a sine-like wave) and two chest resonances (62 and 104 Hz) that the low end rings, in mono on the front
+  speakers (and so in the LFE), before the tone and drive. It is not a layer's Weight, which sets that creature's mass. **Smash**
+  (30 %) brings three bands toward -16 dB after the low cut, so tails, breath and the room come up. **Punch** (35 %) is a
+  slow-attack compressor with the volume, so the front of each hit comes through. At the defaults the factory pads have about 6 dB
+  more under 120 Hz and are about 2.5 LU louder, still within 4 LU of each other; all three at 0 is the 0.5.0 sound.
+- **Presets** change the master section only; the pads are saved with the session. Lair, Dry and close, Cavern, Open sky, Crypt,
+  Heavy and dark, Bright and near, Game ready, and since 0.6.0 Colossus (Heft 95), In your face (everything at 70) and Light and
+  airy (Heft 10); each sets its own Heft, Smash and Punch.
 - **Export** (the chosen pad, in the background, stereo 24-bit at the session's rate, through the master as set): Variations (1
   to 16 files, each play new; a loop pad is held three seconds and let go, so its release is in the file), Loops (the pad's loop
   layers as seamless loops of about 2 to 12 seconds: a hovering wing is cut to whole strokes and closed with a short equal-gain
@@ -97,12 +108,14 @@ VST3, code `Crrn`. Free, no licence key.
   every folder you dragged out or saved is kept too.
 
 ## Checked offline (synthetic, no listening)
-`carrion_test` (7907 checks; the last run passed all but the CPU check below):
+`carrion_test` (7911 checks; the last run, beside another test, passed all but the worst-case CPU check below):
 - All 106 bodies, actions and kinds at 44.1, 48 and 96 kHz, at the defaults and driven hard (Volume 150, Drive 100, Size,
   Effort and Weight 1, Level 1.5, Wetness 1): finite, worst true peak -1.21 dBTP, worst DC 0.0012 of the RMS.
-- Factory pads in stereo, 5.1 and 7.1 at 48 kHz and stereo at 44.1 and 96 kHz: -24.6 to -19.4 LUFS momentary maximum (5.2 LU
-  apart), worst true peak -2.11 dBTP, at most 1.62 dB apart between sample rates; unused speakers silent, the LFE fed in 5.1 and
+- Factory pads in stereo, 5.1 and 7.1 at 48 kHz and stereo at 44.1 and 96 kHz (0.6.0, Heft, Smash and Punch at their defaults):
+  -22.6 to -19.1 LUFS momentary maximum (3.5 LU apart), worst true peak -1.52 dBTP, at most 2.06 dB apart between sample rates; unused speakers silent, the LFE fed in 5.1 and
   7.1.
+- Heft, Smash and Punch (0.6.0): Heft at 50 % adds 4.4 dB under 120 Hz on average over the factory pads and makes none more than
+  2.0 LU louder; all three at full with Volume and Drive at full in 7.1: finite, worst true peak -1.39 dBTP.
 - Every pad repeats bit for bit with its seed and differs with another. From play to play (six seeds, Variation 0) a layer's
   level moves at most 8.4 dB (Claws Slash on Bone).
 - Host blocks of 1 to 1024 samples give the same output; a note one sample later starts one sample later; latency 144 samples at
