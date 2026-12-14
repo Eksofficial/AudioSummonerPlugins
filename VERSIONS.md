@@ -92,7 +92,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Vane | 1.21.1 |
 | | | Chantry | 1.25.0 |
 | | | Reckoner | 1.22.2 |
-| | | Nimbus | 1.18.0 |
+| | | Nimbus | 1.19.0 |
 | | | Anvil | 1.14.0 |
 | | | Warden | 1.6.0 |
 | | | Fray | 1.11.0 |
@@ -308,6 +308,14 @@ Audit bug fixes. Numbers are from offline synthetic tests.
 - Reverse, Pitch to or from 0, Low Pass, High Pass, Spread, Lines, Saturation, Distortion, Wobble, Feedback and Grain glide instead of jumping; each reversed grain keeps its length until it starts again.
 - Swing works in Ping Pong: it delays the left echoes and brings the right ones forward (Ping Pong 1/8 now swings).
 - The reported tail is 30 s (was 8 s). The t_place test sets a table off its defaults (a table at its defaults means the automatic places since 2.21.0).
+
+### Nimbus 1.19.0 (2026-12-14): after Clouds: Clouds Texture, Delay Glide, grain-count level, feedback high-pass, freeze bloom
+- **Clouds Texture** (a key under the cloud's Freeze, off by default; with it off the sound is bit for bit 1.18.0 in Stretch and Looping Delay, checked with Feedback 0). On: in Stretch and Looping Delay, Texture sweeps a low-pass (below 50 %, down to about 47 Hz, with more ring at low Feedback) and a high-pass (above it) over the cloud, and Density smears it through a diffuser (eight allpass lines, Clouds' lengths scaled to the rate). In Granular, Texture above 75 % smears through the diffuser and the random per-grain filter is off. It sits before the feedback tap, so the feedback carries the filter and the smear.
+- **Delay Glide** (page 2, THE CLOUD IN THE ROOM; 0 to 2000 ms, 0 = as before): the Looping Delay's time follows Position (and Sync) over this time, and the grains in flight are read at a speed that follows it, so a longer time bends the pitch down and a shorter one up, like a tape delay.
+- **Granular level by grain count**: each grain is no longer scaled by the overlap the settings expect; the sum is scaled by the grains actually sounding (smoothed, quick up and slow down), as Clouds does. Steady clouds sound the same to within 1 dB (0.2 to 0.9 dB quieter at Density 50 to 56, in a synthetic test); bursts (FIRE, Auto Discharge) keep their loudness (RMS within 0.2 dB) with peaks about 1 dB lower, so they hit the limiter less.
+- **Feedback high-pass** is 20 Hz at no feedback rising to 120 Hz at full (it was a fixed 140 Hz): more low end stays in the repeats. Presets with Feedback above 0 sound a little fuller.
+- **Freeze bloom**: while frozen, Feedback (which cannot feed a frozen buffer) opens the reverb over about 1.5 s, as on Clouds. Frozen presets with Feedback above 0 get more reverb.
+- Tested offline on synthetic sound (`tests/t_nmb3.cpp`, 9 checks; `t_nmb.cpp` still 36 of 36); the window was not compiled or drawn (no JUCE here): the CLOUDS TEXTURE key is at 106, 506 and the Delay Glide dial at 270, 178 on page 2. Not heard.
 
 ### Nimbus 1.18.0 (2026-12-12): audit bug fixes
 - Stretch, Voice Harmoniser and the other Stretch presets no longer drop out at 96 and 192 kHz: the join search costs the same at every rate (slowest block at 192 kHz was up to 8 times a block's length, now under two thirds).
