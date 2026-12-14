@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
-| Warband | 1.12.3 | Loot | 2.7.0 |
+| Warband | 1.13.0 | Loot | 2.7.0 |
 | Beastiary | 1.28.0 | Lich | 3.4.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -1330,6 +1330,12 @@ The three were plain JUCE buttons (system font, flat navy). They are now `MzText
 ### Matterize 1.9.0 and Vessel 1.25.12: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the Matterize processor change is NOT compiled (no JUCE here); not heard)
 - **Matterize 1.9.0:** a NaN / Inf in the input is zeroed, and if the core ever goes non-finite it restarts clean (was: silent until reload). The limiter is the kit's bass-safe one (8 ms look-ahead, 220 ms release, true-peak estimate; was 1.5 ms, sample peak), so the boom and sub are not modulated by the gain: **the sound of all 20 presets changes a little and the reported latency grows by about 6.5 ms**. Clip, Crunch (its mix, hold and steps), Ceiling, the crossovers and each band's make-up gain now glide (15 ms; the crossovers move over a few ms) instead of stepping at the block edge; steady settings sound the same. Not done: High Tame still switches with stale state; CPU (transcendentals at 4x) untouched.
 - **Vessel 1.25.12:** no sound change at 48 kHz. The header no longer says "zero latency" (it reports the limiter's 8 ms). The dynamics fade (`dynMix`) and the window's level-meter fall are set in time, not samples, so they match at 44.1, 96 and 192 kHz. `t_robust` and `t_click` pass.
+
+### Warband 1.13.0: layer solo and tone, Duck, Dry and Army Level in the footer (2026-12-14; engine tested offline on synthetic sounds, `tests/t_layers.cpp`; engine, processor and window compiled with JUCE 8.0.6 and drawn on Linux (0 layout notes); not built for a DAW, not heard)
+- **From the same review.** A new MIX tab: for each of the four layers of voices (Army, Deep, Giants, Octave Up) a Level (-24 to +12 dB), a Low and a High (+-12 dB; lows under about 250 Hz, highs over about 3.5 kHz) and two very small buttons, S (solo) and M (mute), beside the Level slider. Solo and mute act on the voices only (reverb, echo, murmur and your dry sound stay); solos add back up to the whole to within 0.1 dB; a solo switch does not click (levels glide). Muting Giants also takes their rumble.
+- **Duck** (MIX tab, 0 to 100 %, Release 50 to 1000 ms): the army (voices, reverb and echo) goes down by up to 18 dB while your input is playing, so your sound stays in front; it follows the input level against its own recent loudness, so a quiet noise floor does not duck. 100 % took 18.0 dB off while the input played and was back within about 1.5 s after; 0 is off.
+- **Footer:** DRY and ARMY are sliders now (drag, double-click to reset, click the value to type); the read-only CEILING in the footer is gone (it stays on the OUTPUT tab with the same two sliders).
+- 24 new parameters (not part of the presets, saved with the session; defaults are neutral). With them neutral all 51 presets render bit for bit as in 1.12.3.
 
 ### Warband 1.12.3: a voice with no pitch shift is clean (2026-12-14; engine tested offline on synthetic sounds, `plugins/standalones/Warband/tests/t_clean.cpp` and `t_presets.cpp`; no JUCE side changed; not heard)
 - **From a review:** with every control at zero and Army Size 1 the sound was grey, delayed and slightly distorted. Two causes, both in the voice: (1) with Pitch Spread and Wobble both 0 the voice's two crossfading taps stood still 25 ms apart and made a comb filter (a 1 kHz tone came out 32 dB down, 3 kHz 22 dB down, 47% of a click's energy outside its peak); such a voice is now one plain read at the same average delay (a short fade in and out of that state, so no click when the controls move; timing unchanged). (2) Grit 0 still ran the voice through the saturator at unity drive (a loud sine made harmonics, a 0.9 peak came out at 0.73); Grit 0 now bypasses it.

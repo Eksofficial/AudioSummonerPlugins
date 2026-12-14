@@ -122,8 +122,15 @@ namespace wb
 {
     enum ExtraParamIndex { pHeadphones = kNumParams, pLfe, pLock, pWrap,
                            pPreLow, pPreMid, pPreHigh, pPostLow, pPostMid, pPostHigh, pTame, pScatter,
-                           pBabble, pBabbleAmt,
-                           kNumAllParams };
+                           pBabble, pBabbleAmt, pDuck, pDuckRel,
+                           pLayerBase,                       // 4 layers x 5: Level, Low, High, Solo, Mute (see layerParam)
+                           kNumAllParams = pLayerBase + 20 };
+
+    // The four voice layers you can solo, mute and tune: the army itself, its deep voices, the giants and the octave-up voices.
+    inline constexpr int kNumLayers = 4;
+    inline const char* const kLayerNames[kNumLayers] = { "Army", "Deep", "Giants", "Octave Up" };
+    enum LayerParam { lyLevel = 0, lyLow, lyHigh, lySolo, lyMute };
+    inline constexpr int layerParam (int layer, int what) { return pLayerBase + layer * 5 + what; }
 
     inline const ParamInfo kExtraParams[kNumAllParams - kNumParams] =
     {
@@ -141,6 +148,28 @@ namespace wb
         { "scatter", "Voice Scatter", 0.0f, 30.0f, 0.1f, 6.0f, 1, "ms", 0 },
         { "babble", "Babble", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
         { "babbleAmt", "Babble Amount", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%", 0 },
+        { "duck", "Duck", 0.0f, 100.0f, 1.0f, 0.0f, 0, "%", 0 },
+        { "duckRel", "Duck Release", 50.0f, 1000.0f, 1.0f, 250.0f, 0, "ms", 0 },
+        { "lyarmyLevel", "Army Layer Level", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "lyarmyLow", "Army Layer Low", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "lyarmyHigh", "Army Layer High", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "lyarmySolo", "Army Layer Solo", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
+        { "lyarmyMute", "Army Layer Mute", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
+        { "lydeepLevel", "Deep Layer Level", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "lydeepLow", "Deep Layer Low", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "lydeepHigh", "Deep Layer High", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "lydeepSolo", "Deep Layer Solo", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
+        { "lydeepMute", "Deep Layer Mute", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
+        { "lygiantsLevel", "Giants Layer Level", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "lygiantsLow", "Giants Layer Low", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "lygiantsHigh", "Giants Layer High", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "lygiantsSolo", "Giants Layer Solo", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
+        { "lygiantsMute", "Giants Layer Mute", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
+        { "lyupLevel", "Octave Up Layer Level", -24.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "lyupLow", "Octave Up Layer Low", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "lyupHigh", "Octave Up Layer High", -12.0f, 12.0f, 0.1f, 0.0f, 1, "dB", 0 },
+        { "lyupSolo", "Octave Up Layer Solo", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
+        { "lyupMute", "Octave Up Layer Mute", 0.0f, 1.0f, 1.0f, 0.0f, 0, "", 1 },
     };
 
     // Space types: they set the space controls below in one go (the controls stay free to change afterwards).
@@ -217,7 +246,21 @@ namespace wb
             case pBabble: return "Every voice now and then jumps to a different moment of your sound, so the army says different words instead of one phrase answered late.";
             case pBabbleAmt: return "How far the voices jump to a different part of your sound, and how often it feels like different words.";
             case pScatter: return "Gives each voice its own few milliseconds of delay, so voices singing together don't phase or comb.";
-            default: return "";
+            case pDuck: return "Lowers the whole army (voices, reverb and echo) while your dry sound is playing, so your voice stays in front. 0: off.";
+            case pDuckRel: return "How fast the army comes back up after your sound stops.";
+            default:
+                if (p >= pLayerBase && p < kNumAllParams)
+                {
+                    switch ((p - pLayerBase) % 5)
+                    {
+                        case lyLevel: return "Level of this layer of voices. Army: the ordinary voices. Deep: the voices an octave down (Deep Voices). Giants and Octave Up are set on the VOICES page.";
+                        case lyLow:   return "Tone of this layer only: the lows (below about 250 Hz). Cut it when the layer is too boomy or growly.";
+                        case lyHigh:  return "Tone of this layer only: the highs (above about 3.5 kHz). Cut it when the layer is too thin or hissy.";
+                        case lySolo:  return "Solo: hear only the soloed layers (the voices; reverb and echo stay). Click again to release.";
+                        default:      return "Mute this layer.";
+                    }
+                }
+                return "";
         }
     }
 

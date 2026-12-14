@@ -749,8 +749,8 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     bypassButton.setClickingTogglesState (true);
     bypassAtt = std::make_unique<juce::ButtonParameterAttachment> (*proc.apvts.getParameter ("bypass"), bypassButton, nullptr);
 
-    const char* tabNames[5] = { "ARMY", "VOICES", "SPACE", "OUTPUT", "TONE" };
-    for (int i = 0; i < 5; ++i)
+    const char* tabNames[6] = { "ARMY", "VOICES", "SPACE", "OUTPUT", "TONE", "MIX" };
+    for (int i = 0; i < 6; ++i)
     {
         tabs[(size_t) i] = std::make_unique<WtTextButton> (tabNames[i], true);
         tabs[(size_t) i]->onClick = [this, i] { showTab (i); };
@@ -876,6 +876,42 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     meters.setBounds (0, 324, panelRect.getWidth(), 66);
     pages[4].addAndMakeVisible (meters);
 
+    // MIX: tune each layer of voices on its own (solo, mute, level, low, high), and Duck
+    {
+        auto& mix = pages[5];
+        const int w = panelRect.getWidth();
+        for (int l = 0; l < wb::kNumLayers; ++l)
+        {
+            const int y0 = l * 80;
+            mix.addHeading (juce::String (wb::kLayerNames[l]).toUpperCase(), y0);
+            auto* lvl = row (5, wb::layerParam (l, wb::lyLevel), "Level", y0 + 20);
+            lvl->setBounds (0, y0 + 20, w - 46, 20);
+            row (5, wb::layerParam (l, wb::lyLow), "Low", y0 + 40)->setBounds (0, y0 + 40, w, 20);
+            row (5, wb::layerParam (l, wb::lyHigh), "High", y0 + 60)->setBounds (0, y0 + 60, w, 20);
+            auto s = std::make_unique<WtMiniToggle> (proc.apvts, wb::layerParam (l, wb::lySolo), "S", false);
+            auto m = std::make_unique<WtMiniToggle> (proc.apvts, wb::layerParam (l, wb::lyMute), "M", true);
+            s->setBounds (w - 42, y0 + 21, 18, 18);
+            m->setBounds (w - 20, y0 + 21, 18, 18);
+            mix.addAndMakeVisible (*s);
+            mix.addAndMakeVisible (*m);
+            miniToggles.push_back (std::move (s));
+            miniToggles.push_back (std::move (m));
+        }
+        mix.addHeading ("DUCK (YOUR SOUND OVER THE ARMY)", 322);
+        row (5, wb::pDuck, "Duck", 342)->setBounds (0, 342, w, 20);
+        row (5, wb::pDuckRel, "Release", 362)->setBounds (0, 362, w, 20);
+    }
+
+    // the footer: Dry and Army Level, always at hand
+    footDry  = std::make_unique<WtRow> (proc.apvts, wb::pDry, "DRY");
+    footArmy = std::make_unique<WtRow> (proc.apvts, wb::pLevel, "ARMY");
+    footDry->setLabelWidth (34);
+    footArmy->setLabelWidth (40);
+    footDry->setBounds (20, footY + 10, 190, 22);
+    footArmy->setBounds (222, footY + 10, 200, 22);
+    addAndMakeVisible (*footDry);
+    addAndMakeVisible (*footArmy);
+
     presetBar.onSelect = [this] (int i)
     {
         proc.applyPreset (i);
@@ -898,7 +934,7 @@ WarbandAudioProcessorEditor::~WarbandAudioProcessorEditor()
 void WarbandAudioProcessorEditor::showTab (int index)
 {
     currentTab = index;
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < 6; ++i)
     {
         tabs[(size_t) i]->setToggleState (i == index, juce::dontSendNotification);
         pages[(size_t) i].setVisible (i == index);
@@ -943,8 +979,8 @@ void WarbandAudioProcessorEditor::resized()
     undoButton.setBounds (redoButton.getX() - 4 - 30, 18, 30, 30);
     licenseButton.setBounds (20, kH - 33, 200, 22);
 
-    const int tabW = panelRect.getWidth() / 5;
-    for (int i = 0; i < 5; ++i)
+    const int tabW = panelRect.getWidth() / 6;
+    for (int i = 0; i < 6; ++i)
         tabs[(size_t) i]->setBounds (panelRect.getX() + i * tabW, panelRect.getY(), tabW, 26);
 
     for (auto& page : pages)
@@ -1103,18 +1139,6 @@ void WarbandAudioProcessorEditor::paint (juce::Graphics& g)
     // Footer
     g.fillRect (20, footY, kW - 40, 1);
     g.setFont (wt::sans (11.0f));
-    auto item = [&g] (const juce::String& label, const juce::String& value, int x)
-    {
-        g.setColour (wt::dim);
-        wt::fitText (g, label, x, footY + 10, 200, 22, juce::Justification::centredLeft);
-        const int lw = (int) juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), label);
-        g.setColour (wt::text);
-        wt::fitText (g, value, x + lw + 6, footY + 10, 120, 22, juce::Justification::centredLeft);
-    };
-    item ("DRY", wt::formatValue (wb::pDry, proc.getParam (wb::pDry)), 20);
-    item ("ARMY LEVEL", wt::formatValue (wb::pLevel, proc.getParam (wb::pLevel)), 110);
-    item ("CEILING", wt::formatValue (wb::pCeiling, proc.getParam (wb::pCeiling)), 250);
-
     const int army  = juce::jmin ((int) std::lround (proc.getParam (wb::pSize)), 128);
     const int giant = (int) std::ceil (proc.getParam (wb::pGiants) / 100.0f * 24.0f);
     const int up    = (int) std::ceil (proc.getParam (wb::pOctUp) / 100.0f * 24.0f);

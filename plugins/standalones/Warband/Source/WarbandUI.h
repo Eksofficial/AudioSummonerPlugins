@@ -210,6 +210,7 @@ public:
     }
 
     void setLabel (const juce::String& text) { if (text != label) { label = text; repaint(); } }
+    void setLabelWidth (int w) { labelW = w; resized(); repaint(); }
 
     // Dims the row and shows why it has no effect right now.
     void setDimmed (bool shouldDim, const juce::String& why = {})
@@ -246,11 +247,44 @@ public:
     juce::Slider slider;
 
 private:
-    static constexpr int labelW = 96, valueW = 58;
+    static constexpr int valueW = 58;
+    int labelW = 96;
     int idx;
     juce::String label, note;
     bool dimmed = false;
     std::unique_ptr<juce::SliderParameterAttachment> attachment;
+};
+
+//==============================================================================
+// A very small letter button on a bool parameter (S = solo, M = mute), placed beside a slider.
+class WtMiniToggle : public juce::Button
+{
+public:
+    WtMiniToggle (juce::AudioProcessorValueTreeState& state, int paramIndex, const juce::String& letter, bool isMute)
+        : juce::Button (letter), mute (isMute)
+    {
+        setTooltip (wb::help (paramIndex));
+        setClickingTogglesState (true);
+        attachment = std::make_unique<juce::ButtonParameterAttachment> (*state.getParameter (wb::paramInfo (paramIndex).id), *this, nullptr);
+    }
+
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        const auto b = getLocalBounds().toFloat().reduced (0.5f);
+        const bool on = getToggleState();
+        const auto c = mute ? wt::alert : wt::brass;
+        g.setColour (on ? c.withAlpha (0.35f) : (down ? wt::brass.withAlpha (0.2f) : wt::panel));
+        g.fillRoundedRectangle (b, 3.0f);
+        g.setColour (on ? c : (over ? wt::dim : wt::border));
+        g.drawRoundedRectangle (b, 3.0f, 1.0f);
+        g.setColour (on ? c : wt::dim);
+        g.setFont (wt::sans (10.0f, true));
+        wt::fitText (g, getButtonText(), b, juce::Justification::centred);
+    }
+
+private:
+    bool mute;
+    std::unique_ptr<juce::ButtonParameterAttachment> attachment;
 };
 
 //==============================================================================
