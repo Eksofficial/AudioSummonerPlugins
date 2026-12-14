@@ -61,7 +61,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Herald | 1.5.13 |
 | | | Coven | 1.8.13 |
 | | | Masquerade | 2.0.2 |
-| | | Aether | 1.16.0 |
+| | | Aether | 1.17.0 |
 | | | Reaver | 2.0.2 |
 | | | Revenant | 2.0.3 |
 | | | Slumber | 0.15.2 |
@@ -116,6 +116,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Aether 1.17.0 (2026-12-14): Calm card effects and embers always on, steadier embers
+- Aether always draws the card effects at Calm with the embers: the CARD EFFECTS and EMBERS rows are gone from the drawer, and Aether neither reads nor changes the switch the other plugins share (`sk::rite::Editor::enableCardFx (sk::fx::calm, sk::fx::embersFx)`; `sk::fx::fixLook`). The sound is unchanged.
+- Embers, opt-in for a Rite with a fixed look (`Extras::steady`; Beastiary is pixel for pixel the same): the detector's "last second" average and "loudest lately" are timed in seconds (they were counted in frames, and the layer runs at 10 or 30 frames a second, so the average spanned 1 to 3 s and one loud hit raised the bar for 8 to 23 s); a burst rises from the stage above the buttons, where the fewest dials hide it; every burst has the same share of embers (5 of 7 in Calm, was a coin toss for each, so some bursts were all grey ash) and no speck too small to see. A burst still needs a sudden jump in the input and waits 9 s after the last one.
+- Drawn on Linux (the window with a burst, the drawer); the detector checked on a synthetic level sequence; not built for a DAW.
 
 ### Prism 2.28.0, Anvil 1.16.0, Chantry 1.27.0 (2026-12-14): the 3D look is the only look
 - **The 3D look is on for good**: the preset menu's "3D look (test)" item is gone and the Blender-rendered plates are always shown, in both skins, on every page that has them. The flat drawing stays only where a page has no plates yet, in the HW look, and for the screenshot tool (`SK_3D=0`). The old `<plugin>-3d.txt` choice is no longer read. The sound is unchanged.

@@ -874,9 +874,22 @@ namespace sk::rite
         void settingsPage() { drawer.newPage(); }
         // opt-in: card effects (SkCardFx.h), shared with the Hand windows: stone, a glow and a fog, and carved stone dials with a finish each,
         // all behind a Full / Calm / Off switch in the drawer (off by default, kept for every plugin). Delete this call and the window is as it was.
-        void enableCardFx()
+        // fixedLook (opt-in): this window always draws that mode (sk::fx::calm or full) and those extras (sk::fx::embersFx), with no switch
+        // or rows in the drawer; the shared switch of the other plugins is neither read nor changed.
+        void enableCardFx (int fixedMode = -1, int fixedExtras = 0)
         {
             sk::fx::plateWanted() = true;
+            cardFx = true;
+            if (fixedMode >= 0)
+            {
+                sk::fx::fixLook (fixedMode, fixedExtras);
+                fxLayer = std::make_unique<FxLayer> (*this);
+                addAndMakeVisible (*fxLayer);
+                fxLayer->toBack();
+                if (stage != nullptr) stage->toBack();
+                fxLayer->setBounds (getLocalBounds());
+                return;
+            }
             const auto& P = pal();
             fxSwitch = std::make_unique<sk::fx::EffectsSwitch> (sk::fx::EffectsSwitch::Colours { P.ink, P.ink.withAlpha (0.6f), P.accent, P.line, P.bg.withAlpha (0.6f) },
                                                                 [] (float h) { return cinzel (h); });
@@ -1035,25 +1048,32 @@ namespace sk::rite
         std::vector<std::unique_ptr<RiteButton>> buttons;
         std::unique_ptr<sk::fx::EffectsSwitch> fxSwitch, extSwitch;
         int fxShown = 0;
+        bool cardFx = false;
 
         // the embers (the EMBERS row): no clicks; ten frames a second to watch the input, thirty while a burst rises
         struct FxLayer : public juce::Component, private juce::Timer
         {
-            explicit FxLayer (Editor& e) : ed (e) { setInterceptsMouseClicks (false, false); startTimerHz (10); }
+            explicit FxLayer (Editor& e) : ed (e) { setInterceptsMouseClicks (false, false); extras.steady = sk::fx::lookFixed(); startTimerHz (10); }
             ~FxLayer() override { stopTimer(); }
             void paint (juce::Graphics& g) override { extras.paint (g); }
             void timerCallback() override
             {
                 if (! sk::fx::extra (sk::fx::embersFx) && ! extras.active()) return;
-                if (! demoDone && std::getenv ("SK_CARD_DEMO") != nullptr) { demoDone = true; extras.demo (getLocalBounds().toFloat(), ed, *this); return; }   // (the screenshot tool)
+                if (! demoDone && std::getenv ("SK_CARD_DEMO") != nullptr) { demoDone = true; extras.demo (riseArea(), ed, *this); return; }   // (the screenshot tool)
                 if (! isShowing()) return;
                 const float rdt = (float) juce::jmax (1, getTimerInterval()) * 0.001f;
                 float inPeak = 0.0f;
                 const int hops = juce::jlimit (1, 12, (int) (rdt * 100.0f) + 1);   // (10 ms each)
                 for (int k = 0; k < hops; ++k) inPeak = juce::jmax (inPeak, ed.proc.envAgo (10.0f * (float) k, false));
-                extras.step (rdt, getLocalBounds().toFloat(), ed, *this, inPeak);
+                extras.step (rdt, riseArea(), ed, *this, inPeak);
                 const int want = extras.active() ? 30 : 10;
                 if (getTimerInterval() != 1000 / want) startTimerHz (want);
+            }
+            // where a burst starts and rises: the whole window, or (steady) the stage above the buttons, where the motes are not hidden
+            juce::Rectangle<float> riseArea() const
+            {
+                const auto b = getLocalBounds().toFloat();
+                return extras.steady ? b.withBottom (juce::jmin (b.getBottom(), (float) ed.stageR.getBottom())) : b;
             }
             Editor& ed;
             sk::fx::Extras extras;
@@ -1065,7 +1085,7 @@ namespace sk::rite
         void timerCallback() override
         {
             tick();
-            if (fxSwitch != nullptr)   // card effects: a full repaint when the switch moves, and once more when the stone is ready
+            if (cardFx)   // card effects: a full repaint when the switch moves, and once more when the stone is ready
             {
                 const int on = sk::fx::controls3d() ? (sk::fx::Stone::get (sk::fx::stoneTex).ready.load() ? 2 : 1) : 0;
                 if (on != fxShown) { fxShown = on; repaint(); }

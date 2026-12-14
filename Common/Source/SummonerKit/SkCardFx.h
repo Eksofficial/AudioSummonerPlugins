@@ -72,9 +72,16 @@ namespace sk::fx
     inline std::atomic<int>& texRef()    { static std::atomic<int> m { readPrefs().tex }; return m; }
     inline std::atomic<int>& extrasRef() { static std::atomic<int> m { readPrefs().extras }; return m; }
     inline std::atomic<juce::int64>& readAt() { static std::atomic<juce::int64> t { juce::Time::currentTimeMillis() }; return t; }
+    // A plugin may fix its own look instead (opt-in, one binary per plugin: fixLook): its window then shows no switch or rows,
+    // ignores the shared file and never writes it. -1 = not fixed (the shared switch).
+    inline std::atomic<int>& fixedModeRef()   { static std::atomic<int> m { -1 }; return m; }
+    inline std::atomic<int>& fixedExtrasRef() { static std::atomic<int> m { 0 }; return m; }
+    inline void fixLook (int m, int extras) { fixedExtrasRef() = extras; fixedModeRef() = juce::jlimit (0, 2, m); }
+    inline bool lookFixed() { return fixedModeRef().load() >= 0; }
     // the current mode (another plugin's window may have changed it: the file is read again every second and a half)
     inline int mode()
     {
+        if (const int f = fixedModeRef().load(); f >= 0) return f;
         const auto now = juce::Time::currentTimeMillis();
         if (now - readAt().load() > 1500) { readAt() = now; const auto p = readPrefs(); modeRef() = p.fx; texRef() = p.tex; extrasRef() = p.extras; }
         return modeRef().load();
@@ -82,7 +89,7 @@ namespace sk::fx
     inline int texture() { mode(); return texRef().load(); }
     // the texture of a wide or Grand Hand window: bone (the default) or obsidian
     inline int handTexture() { return texture() == obsidianTex ? obsidianTex : boneTex; }
-    inline bool extra (int e) { return (mode() != off) && (extrasRef().load() & e) != 0; }
+    inline bool extra (int e) { return (mode() != off) && ((lookFixed() ? fixedExtrasRef().load() : extrasRef().load()) & e) != 0; }
     inline void writePrefs()
     {
         readAt() = juce::Time::currentTimeMillis();
@@ -838,8 +845,16 @@ namespace sk::fx
             const bool on = extra (embersFx), calmMode = mode() == calm;
             cool -= dt;
             const bool sudden = inEnv > 0.05f && inEnv > slow * 2.5f && inEnv >= recent * 0.8f;   // well over the last second or so, near the loudest lately
-            slow += (inEnv - slow) * (inEnv > slow ? 0.03f : 0.02f);
-            recent = juce::jmax (inEnv, recent * 0.997f);
+            if (steady)   // in seconds, whatever the frame rate: the average of about the last second, the loudest of the last few seconds
+            {
+                slow += (inEnv - slow) * (1.0f - std::exp (-dt / (inEnv > slow ? 1.0f : 1.5f)));
+                recent = juce::jmax (inEnv, recent * std::exp (-dt * 0.35f));   // (halves in 2 s)
+            }
+            else   // (per frame: the old behaviour, kept for the plugins that have not opted in)
+            {
+                slow += (inEnv - slow) * (inEnv > slow ? 0.03f : 0.02f);
+                recent = juce::jmax (inEnv, recent * 0.997f);
+            }
             if (on && sudden && cool <= 0.0f && motes.empty() && ! area.isEmpty())
             {
                 cool = calmMode ? 9.0f : 5.0f;
@@ -861,6 +876,8 @@ namespace sk::fx
             motes.erase (std::remove_if (motes.begin(), motes.end(), [&] (const Mote& m) { return m.age >= m.life || ! on; }), motes.end());
         }
         bool active() const { return ! motes.empty(); }
+        // opt-in (a Rite): the detector counts in seconds, not frames, and a burst rises where the fewest controls hide it
+        bool steady = false;
 
         void paint (juce::Graphics& g) const
         {
@@ -894,7 +911,8 @@ namespace sk::fx
         void demo (juce::Rectangle<float> area, juce::Component& root, juce::Component& layer)
         {
             collectCuts (root, layer);
-            burst (area, 14, false);
+            const bool calmDemo = steady && mode() == calm;   // (steady: the burst this window really makes)
+            burst (area, calmDemo ? 7 : 14, calmDemo);
             for (int i = 0; i < 30; ++i) step (1.0f / 30.0f, area, root, layer, 0.0f);
             layer.repaint();
         }
@@ -908,21 +926,44 @@ namespace sk::fx
 
         void burst (juce::Rectangle<float> area, int count, bool calmMode)
         {
-            const float cx = area.getX() + area.getWidth() * (0.15f + 0.7f * rnd.nextFloat());   // a burst rises from one part of the window
+            float cx = area.getX() + area.getWidth() * (0.15f + 0.7f * rnd.nextFloat());   // a burst rises from one part of the window
+            if (steady) cx = openColumn (area);
             for (int i = 0; i < count; ++i)
             {
                 Mote m;
-                m.ember = rnd.nextFloat() < 0.55f;
+                m.ember = steady ? i < (count * 7 + 5) / 10 : rnd.nextFloat() < 0.55f;   // (steady: the same share of embers in every burst, 5 of 7 in Calm)
                 m.x = cx + (rnd.nextFloat() - 0.5f) * area.getWidth() * 0.45f;
                 m.y = area.getBottom() - area.getHeight() * 0.5f * rnd.nextFloat();
                 m.vx = (rnd.nextFloat() - 0.5f) * 10.0f;
                 m.vy = -(m.ember ? 26.0f + 30.0f * rnd.nextFloat() : 14.0f + 14.0f * rnd.nextFloat()) * (calmMode ? 0.7f : 1.0f);
                 m.age = -0.25f * rnd.nextFloat();   // (not all at once)
                 m.life = m.ember ? 1.6f + 1.4f * rnd.nextFloat() : 2.2f + 1.2f * rnd.nextFloat();
-                m.r = 0.6f + 0.9f * rnd.nextFloat();
+                m.r = steady ? 0.9f + 0.6f * rnd.nextFloat() : 0.6f + 0.9f * rnd.nextFloat();   // (steady: no specks too small to see)
                 m.ph = rnd.nextFloat() * 6.28f;
                 motes.push_back (m);
             }
+        }
+        // (steady) of a few random places, the one whose column (where its motes rise) is least covered by controls
+        float openColumn (juce::Rectangle<float> area)
+        {
+            float best = 0.0f, bestFree = -1.0f;
+            const float half = area.getWidth() * 0.225f;
+            for (int c = 0; c < 6; ++c)
+            {
+                const float x = area.getX() + area.getWidth() * (0.15f + 0.7f * rnd.nextFloat());
+                const auto col = juce::Rectangle<float> (x - half, area.getY() + area.getHeight() * 0.25f, half * 2.0f, area.getHeight() * 0.75f).getIntersection (area);
+                int total = 0, free = 0;
+                for (int sy = 0; sy < 12; ++sy)
+                    for (int sx = 0; sx < 12; ++sx)
+                    {
+                        const auto pt = juce::Point<float> (col.getX() + col.getWidth() * ((float) sx + 0.5f) / 12.0f, col.getY() + col.getHeight() * ((float) sy + 0.5f) / 12.0f).roundToInt();
+                        ++total;
+                        if (! cuts.containsPoint (pt)) ++free;
+                    }
+                const float f = (float) free / (float) juce::jmax (1, total);
+                if (f > bestFree + 0.02f) { bestFree = f; best = x; }
+            }
+            return best;
         }
         // every control drawn above the layer, in the layer's coordinates (the motes never cross them)
         void collectCuts (juce::Component& root, juce::Component& layer)
