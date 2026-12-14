@@ -125,6 +125,10 @@ namespace exo
             { "SFX: Field Recording",   { { pVoiceType, 6 }, { pHumDepth, 100 }, { pHissReduce, 90 }, { pHissFloor, 30 }, { pMouthClicks, 70 }, { pRoomReduce, 50 }, { pDePlosive, 40 } } },
             { "SFX: Dry The Room",      { { pVoiceType, 5 }, { pRoomReduce, 90 }, { pHissReduce, 50 }, { pDePlosive, 0 } } },
             { "Full Exorcism",       { { pHumDepth, 100 }, { pHissReduce, 80 }, { pHissFloor, 30 }, { pBreathReduce, 24 }, { pBreathNatural, 0 }, { pMouthClicks, 80 }, { pDeEss, 80 }, { pDePlosive, 85 }, { pRoomReduce, 60 }, { pEvenOut, 50 } } },
+            // 2.1: presets that use Strength, Output and Ceiling (Listen stays off)
+            { "Strong Hiss And Room",   { { pHissReduce, 85 }, { pHissFloor, 28 }, { pKeepAir, 15 }, { pRoomReduce, 65 }, { pStrength, 180 }, { pDeEss, 30 }, { pOutput, 2 }, { pCeiling, -1.5f } } },
+            { "Light Hum And Clicks",   { { pHumDepth, 70 }, { pMouthClicks, 60 }, { pBreathReduce, 4 }, { pDePlosive, 35 }, { pStrength, 90 }, { pCeiling, -1 } } },
+            { "Podcast Booth, Loud",    { { pHissReduce, 40 }, { pHissFloor, 12 }, { pBreathReduce, 8 }, { pDeEss, 35 }, { pDePlosive, 45 }, { pStrength, 140 }, { pOutput, 3 }, { pCeiling, -2 } } },
         };
         return p;
     }

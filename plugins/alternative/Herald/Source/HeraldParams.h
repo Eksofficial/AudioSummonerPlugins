@@ -129,6 +129,10 @@ namespace hrl
             { "Fast Exchange",        { { pLineGap, 0.3f }, { pRide, 30 } } },
             { "Noisy Room Safe",      { { pMaxBoost, 6 }, { pPauseLift, 0 }, { pRide, 25 } } },
             { "Just Listen",          { { pLevel, 0 }, { pRide, 0 } } },
+            // 1.6: Custom targets (the Target dial) with the Output and Ceiling
+            { "Custom -20 Loud Hero",   { { pSpec, 4 }, { pTarget, -20 }, { pCharacter, 0 }, { pKeep, 45 }, { pRide, 45 }, { pCeiling, -1 }, { pOutput, 0 } } },
+            { "Custom -30 Whisper Bed", { { pSpec, 4 }, { pTarget, -30 }, { pCharacter, 3 }, { pKeep, 75 }, { pRide, 25 }, { pMaxBoost, 15 }, { pCeiling, -3 }, { pOutput, -1 } } },
+            { "Custom -18 Streaming Trim", { { pSpec, 4 }, { pTarget, -18 }, { pCharacter, 2 }, { pKeep, 25 }, { pRide, 55 }, { pRideRange, 3 }, { pOutput, -2 }, { pCeiling, -1.5f } } },
         };
         return p;
     }

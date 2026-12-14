@@ -329,6 +329,12 @@ New presets only, appended at the end; `presetGroups` extended by one letter eac
 - Chantry: 5 presets that mix all sixteen lines (level and pan of lines 9 to 16), use the notes Eb, F and F# of a custom scale, Freeze with its In time, Ceiling and the game Distance.
 - Reckoner: 4 presets using the Fix layer (three helper cuts), a dynamic tracking notch with Track Range and Speed, All Nodes, the notch / low cut / shelf node types and the surround pairs' Link, Mode and Trim.
 
+### Richer presets, batch 4: Exorcist 2.1.0, Herald 1.6.0 (2026-12-14): new presets for settings no preset used
+New presets only, appended at the end; no existing preset, default or sound changed. First guesses, unheard.
+- Exorcist: 3 presets using Strength, Output and Ceiling (Listen stays off: presets leave it alone).
+- Herald: 3 presets with Spec on Custom and the Target dial (-30, -20, -18 LUFS), with Output and Ceiling. Mode, Scan and Look-ahead delay stay out: presets leave them alone by design.
+- Not changed: Hallmark (Peak, Squash Alarm and Auto Export are left alone by presets by design) and Vessel (its unused settings are structural: Bands, Walls In Tank, Wall Height, Wall Leak, Lift Cool Bands, Hear Change).
+
 ### Preset audit fixes: Liturgy 1.17.2, Reckoner 1.22.3, Shellshock 2.0.4 (2026-12-14): three presets asked for values outside their range
 - Liturgy "Chaos Daemon" asked for Unison 8 (the range is 1 to 7) and set Formant and Shift twice (the later value won). Now Unison 7 and each set once; the sound is unchanged.
 - Reckoner "Game: Underwater" asked for a Low Pass of 900 Hz (the range starts at 2000), so it always ran at 2000. It now says 2000. The sound is unchanged; if 900 Hz was meant, the range has to go lower (not done: it moves the dial for every preset).
