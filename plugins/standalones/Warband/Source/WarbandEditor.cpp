@@ -904,30 +904,21 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     meters.setBounds (0, 324, panelRect.getWidth(), 66);
     pages[4].addAndMakeVisible (meters);
 
-    // MIX: tune each layer of voices on its own (solo, mute, level, low, high), and Duck
+    // MIX: a card per layer (a picture of its tone, solo, mute, level, low, high) and one for Duck
     {
         auto& mix = pages[5];
         const int w = panelRect.getWidth();
         for (int l = 0; l < wb::kNumLayers; ++l)
         {
-            const int y0 = l * 80;
-            mix.addHeading (juce::String (wb::kLayerNames[l]).toUpperCase(), y0);
-            auto* lvl = row (5, wb::layerParam (l, wb::lyLevel), "Level", y0 + 20);
-            lvl->setBounds (0, y0 + 20, w - 46, 20);
-            row (5, wb::layerParam (l, wb::lyLow), "Low", y0 + 40)->setBounds (0, y0 + 40, w, 20);
-            row (5, wb::layerParam (l, wb::lyHigh), "High", y0 + 60)->setBounds (0, y0 + 60, w, 20);
-            auto s = std::make_unique<WtMiniToggle> (proc.apvts, wb::layerParam (l, wb::lySolo), "S", false);
-            auto m = std::make_unique<WtMiniToggle> (proc.apvts, wb::layerParam (l, wb::lyMute), "M", true);
-            s->setBounds (w - 42, y0 + 21, 18, 18);
-            m->setBounds (w - 20, y0 + 21, 18, 18);
-            mix.addAndMakeVisible (*s);
-            mix.addAndMakeVisible (*m);
-            miniToggles.push_back (std::move (s));
-            miniToggles.push_back (std::move (m));
+            auto c = std::make_unique<WtMixCard> (proc, l);
+            c->setBounds (0, l * 80, w, 78);
+            mix.addAndMakeVisible (*c);
+            mixCards.push_back (std::move (c));
         }
-        mix.addHeading ("DUCK (YOUR SOUND OVER THE ARMY)", 322);
-        row (5, wb::pDuck, "Duck", 342)->setBounds (0, 342, w, 20);
-        row (5, wb::pDuckRel, "Release", 362)->setBounds (0, 362, w, 20);
+        auto d = std::make_unique<WtMixCard> (proc, -1);
+        d->setBounds (0, wb::kNumLayers * 80, w, 62);
+        mix.addAndMakeVisible (*d);
+        mixCards.push_back (std::move (d));
     }
 
     // the footer: Dry and Army Level, always at hand
