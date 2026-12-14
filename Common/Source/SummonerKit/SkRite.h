@@ -352,8 +352,25 @@ namespace sk::rite
             proc.refreshUserPresets();
             const int f = proc.numFactoryPresets(), total = proc.numPresets(), cur = proc.getPresetIndex();
             juce::PopupMenu m;
-            m.addSectionHeader ("Presets");
-            for (int i = 0; i < f; ++i) sk::sigilui::menuItem (m, i + 1, proc.presetName (i), i == cur, pal().accent);
+            if (groupByComma)
+            {
+                // opt-in (Editor::groupPresets): "Category, Name" presets in a submenu per category, in the order the categories first appear
+                std::vector<std::pair<juce::String, juce::PopupMenu>> cats;
+                for (int i = 0; i < f; ++i)
+                {
+                    const auto full = proc.presetName (i);
+                    const auto cat = full.contains (", ") ? full.upToFirstOccurrenceOf (", ", false, false) : juce::String ("Other");
+                    auto it = std::find_if (cats.begin(), cats.end(), [&] (const auto& c) { return c.first == cat; });
+                    if (it == cats.end()) { cats.emplace_back (cat, juce::PopupMenu()); it = cats.end() - 1; }
+                    sk::sigilui::menuItem (it->second, i + 1, full.contains (", ") ? full.fromFirstOccurrenceOf (", ", false, false) : full, i == cur, pal().accent, full);
+                }
+                for (auto& c : cats) { c.second.setLookAndFeel (&getLookAndFeel()); m.addSubMenu (c.first, c.second, true, nullptr, cur >= 0 && cur < f && proc.presetName (cur).startsWith (c.first + ", ")); }
+            }
+            else
+            {
+                m.addSectionHeader ("Presets");
+                for (int i = 0; i < f; ++i) sk::sigilui::menuItem (m, i + 1, proc.presetName (i), i == cur, pal().accent);
+            }
             if (total > f)
             {
                 m.addSectionHeader ("Your presets");
@@ -367,6 +384,8 @@ namespace sk::rite
                              [safe = juce::Component::SafePointer<Chip> (this)] (int r) { if (safe != nullptr) safe->chosen (r); });
         }
 
+    public:
+        bool groupByComma = false;   // opt-in: the menu groups "Category, Name" presets into submenus
     private:
         enum { kSave = 100001, kDelete };
         void chosen (int r)
@@ -846,6 +865,7 @@ namespace sk::rite
             resized();
             return buttons.back().get();
         }
+        void groupPresets (bool on = true) { chip.groupByComma = on; }   // opt-in: the preset menu in submenus by the name before the first ", "
         void setDragSet (DragSet& d) { dragSet = &d; addAndMakeVisible (d); resized(); }
 
         // A setting that is already on the main page (a dial, or a button the plugin has told us about with claimMain) is never also

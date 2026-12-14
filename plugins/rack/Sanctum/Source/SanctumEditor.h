@@ -11,6 +11,7 @@
 
 #include "SanctumProcessor.h"
 #include "SkUI.h"
+#include "SkRite.h"
 #include "SanctumArt.h"
 #include <functional>
 #include <memory>
@@ -170,39 +171,102 @@ namespace snc::ui
         juce::Rectangle<int> nameArea { 18, 14, 110, 34 };
     };
 
+    // One preset bar above a bay: a card's own presets (< name > and a menu), for the card in that bay.
+    class ModBar : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        ModBar (SanctumProcessor& p, Window& w, int bay);
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void tick (int module);   // 30 times a second: which card, and which of its presets is set
+        const int bay;
+    private:
+        struct User { juce::String name; std::vector<std::pair<int, float>> values; };
+        int count() const;
+        void step (int d);
+        void menu();
+        void saveDialog();
+        void refreshUser();
+        int current() const;   // index in factory then user presets, -2 none (every control at its default), -1 custom
+        SanctumProcessor& proc;
+        Window& win;
+        int id = -1, shown = -3;
+        std::vector<User> user;
+    };
+
     //==========================================================================
+    // The rack itself: the lunchbox, drawn in the stage of the Rite frame (RackEditor). Two views: ALL (eight bays at design size) and
+    // BIG (the same plates at 1.4 times, six bays at a time; scroll with BAYS < >, the wheel, or the rail). Plates are rendered images
+    // at 2x, so the bigger view is not blurred.
     class Window : public juce::Component, public juce::DragAndDropContainer, private juce::Timer
     {
     public:
         explicit Window (SanctumProcessor& p);
         ~Window() override;
         void paint (juce::Graphics&) override;
-        void resized() override {}
-        static constexpr int kW = 1280, kH = 720;
+        void resized() override { layout(); }
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+        static constexpr int kW = 1320, kH = 800;
+
+        bool big() const { return isBig; }
+        void setBig (bool b);
+        void scrollBays (int d);
+        int firstBay() const { return first; }
+        int visibleBays() const { return isBig ? 6 : 8; }
+        juce::String chainLine() const;
+        float latencyMs() const { return view.latencyMs; }
+        int channels() const { return view.channels; }
+
+        // a card's own presets (ModBar): put every control of the card back to its default, then set the listed ones
+        void applyModule (int module, const std::vector<std::pair<int, float>>& values);
+        std::vector<std::pair<int, float>> readModule (int module) const;
+        juce::File moduleDir (int module) const;
 
     private:
         void timerCallback() override;
-        void buildHeader();
+        void layout();
         void swapBays (int a, int b);   // trade the two bays' cards (slot params): the chain plays in the new order
         void putCard (int bay, int module);   // a card into a bay; where it was, the bay's old card goes
-        juce::String chainLine() const;
         friend class Card;
-        void presetMenu();
-        juce::String presetLine() const;
+        float zoom() const { return isBig ? 1.4f : 1.0f; }
+        float pitch() const { return 150.0f * zoom(); }
+        float bayTop() const { return 58.0f + (700.0f - 500.0f * zoom()) * 0.5f; }
+        float bayLeft() const { return ((float) kW - ((float) (visibleBays() - 1) * pitch() + 146.0f * zoom())) * 0.5f; }
 
         SanctumProcessor& proc;
         Look look;
-        juce::TooltipWindow tips { this, 600 };
         snc::Dsp::View view {};
-        std::vector<std::unique_ptr<juce::Component>> header;
         std::vector<std::unique_ptr<Card>> bays;
-        std::vector<Key*> keys;
+        std::vector<std::unique_ptr<ModBar>> bars;
         int lastSlots[8] {};
+        int first = 0;
+        bool isBig = true;
         std::unique_ptr<Bar> blend;
-        juce::Rectangle<int> presetArea { 330, 22, 400, 40 };
-        int lastPreset = -2; bool lastEdited = false;
-        juce::Image backTex, headTex, cheekTex, railTex;   // made once at the scale the window is drawn at
+        juce::Image cheekTex, railTex;   // made once at the scale the window is drawn at
         float texScale = 0.0f;
         void makeTextures (float scale);
+    };
+
+    void sanctumPalette();
+
+    //==========================================================================
+    // The window: the family's Rite frame, as Conflagration has it, with the rack in its stage
+    class RackEditor : public sk::rite::Editor
+    {
+    public:
+        static constexpr int kDesignW = 1360, kDesignH = 992;   // the stage is 1320 x 800: the rack's own size
+        explicit RackEditor (SanctumProcessor& p);
+        ~RackEditor() override;
+        void resized() override;
+
+    private:
+        void tick() override;
+        void status (juce::String& s) override;
+        void footer (juce::String& left, juce::String& right) override;
+        struct Tog { sk::rite::RiteButton* b; int param; };
+        SanctumProcessor& typed;
+        Window win;
+        sk::rite::RiteButton *viewB = nullptr, *monB = nullptr, *bypB = nullptr;
+        std::vector<Tog> toggles;
     };
 }
