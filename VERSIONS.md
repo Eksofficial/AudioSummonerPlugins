@@ -95,7 +95,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Nimbus | 1.18.0 |
 | | | Anvil | 1.16.0 |
 | | | Warden | 1.6.0 |
-| | | Fray | 1.11.0 |
+| | | Fray | 1.12.0 |
 | | | Vault | 1.11.0 |
 | | | Thud | 1.9.0 |
 | | | Throng | 1.0.1 |
@@ -116,6 +116,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Fray 1.12.0 (2026-12-14): the 3D look
+- **Fray gets Prism's 3D look** (the kit's, Anvil 1.15.0): both pages (MAIN, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 3.0 MB.
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
 
 ### Forged 0.5.0 (2026-12-14): less distortion, kits as presets, Randomize
 - Less distortion: at the default preset every pad went 4 to 7 dB into the limiter, and a layer's Grit added up to 11 dB of gain before
