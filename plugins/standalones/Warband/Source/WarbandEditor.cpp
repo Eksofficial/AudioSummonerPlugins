@@ -769,10 +769,27 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
         return raw;
     };
 
+    // S and M for a layer, between a row's slider and its value (the same parameters as on the MIX tab)
+    auto layerButtons = [this] (int page, WtRow* r, int layer)
+    {
+        constexpr int bw = 18, gap = 3;
+        r->setReserve (2 * bw + gap + 6);
+        const int right = panelRect.getWidth() - WtRow::valueWidth() - 2;
+        const int y = r->getY() + (r->getHeight() - bw) / 2;
+        auto s = std::make_unique<WtMiniToggle> (proc.apvts, wb::layerParam (layer, wb::lySolo), "S", false);
+        auto m = std::make_unique<WtMiniToggle> (proc.apvts, wb::layerParam (layer, wb::lyMute), "M", true);
+        s->setBounds (right - 2 * bw - gap, y, bw, bw);
+        m->setBounds (right - bw, y, bw, bw);
+        pages[(size_t) page].addAndMakeVisible (*s);
+        pages[(size_t) page].addAndMakeVisible (*m);
+        miniToggles.push_back (std::move (s));
+        miniToggles.push_back (std::move (m));
+    };
+
     // ARMY
     auto& army = pages[0];
     army.addHeading ("THE HOST", 0);
-    row (0, wb::pSize, "Army Size", 22);
+    layerButtons (0, row (0, wb::pSize, "Army Size", 22), 0);
     row (0, wb::pMass, "Mass", 48);
     row (0, wb::pDistance, "Distance", 74);
     row (0, wb::pDepth, "Depth of Ranks", 100);
@@ -806,9 +823,9 @@ WarbandAudioProcessorEditor::WarbandAudioProcessorEditor (WarbandAudioProcessor&
     row (1, wb::pGrit, "Grit", 108);
     toggle (1, "clean", "Clean Voices (clear hits)", 130);
     pages[1].addHeading ("LAYERS", 156);
-    row (1, wb::pDeep, "Deep Voices", 176);
-    row (1, wb::pGiants, "Giants", 198);
-    row (1, wb::pOctUp, "Octave Up", 220);
+    layerButtons (1, row (1, wb::pDeep, "Deep Voices", 176), 1);
+    layerButtons (1, row (1, wb::pGiants, "Giants", 198), 2);
+    layerButtons (1, row (1, wb::pOctUp, "Octave Up", 220), 3);
     pages[1].addHeading ("SWARM", 246);
     row (1, wb::pSwarm, "Swarm", 266);
     row (1, wb::pSwarmDepth, "Swarm Depth", 288);

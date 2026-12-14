@@ -230,8 +230,12 @@ public:
 
     void resized() override
     {
-        slider.setBounds (labelW, 0, getWidth() - labelW - valueW - 6, getHeight());
+        slider.setBounds (labelW, 0, getWidth() - labelW - valueW - 6 - reserveW, getHeight());
     }
+
+    // Leaves room between the slider and the value for small buttons (solo, mute).
+    void setReserve (int w) { reserveW = w; resized(); }
+    static constexpr int valueWidth() { return valueW; }
 
     void setLabel (const juce::String& text) { if (text != label) { label = text; repaint(); } }
     void setLabelWidth (int w) { labelW = w; resized(); repaint(); }
@@ -272,7 +276,7 @@ public:
 
 private:
     static constexpr int valueW = 58;
-    int labelW = 96;
+    int labelW = 96, reserveW = 0;
     int idx;
     juce::String label, note;
     bool dimmed = false;
