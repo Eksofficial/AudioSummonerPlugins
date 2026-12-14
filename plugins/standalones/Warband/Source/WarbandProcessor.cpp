@@ -105,6 +105,9 @@ void WarbandAudioProcessor::prepareToPlay (double sampleRate, int)
     wetSmooth.reset (sampleRate, 0.02);
     wetSmooth.setCurrentAndTargetValue (bypassParam != nullptr && bypassParam->get() ? 0.0f : 1.0f);
 
+    duckDownK = 1.0f - (float) std::exp (-1.0 / (0.003 * sampleRate));
+    duckUpK = 1.0f - (float) std::exp (-1.0 / (0.012 * sampleRate));
+    duckG = presetDuck.load() ? 0.0f : 1.0f;
     corrK = std::exp (-1.0 / (0.4 * sampleRate));
     cLL = cRR = cLR = 0.0;
     hop = juce::jmax (1, (int) (sampleRate / 100.0));
@@ -237,6 +240,7 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
         // bypass crossfade against the input on the same channel, delayed to match
         const float w = wetSmooth.getNextValue();
+        { const float dt = presetDuck.load (std::memory_order_relaxed) ? 0.0f : 1.0f; duckG += (dt - duckG) * (dt < duckG ? duckDownK : duckUpK); }
         const float ng = nag.next (isLicensedNow);
         float pkIn = 0.0f, pkOut = 0.0f;
         for (int c = 0; c < outCh; ++c)
@@ -245,9 +249,9 @@ void WarbandAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
             dryDelay[(size_t) (sk::MaxOut * dryPos + c)] = d;
             const float dd = dryDelay[(size_t) (sk::MaxOut * ((dryPos + 1) % dn) + c)];
             const int k = outInternal[c];
-            float wet = k >= 0 ? (float) out[k] * ng : 0.0f;
-            if (layoutFoldC && (c == 0 || c == 1)) wet += (float) (0.70710678 * out[2]) * ng;   // quad has no centre
-            else if (layoutMonoSum && c == 0) wet = (float) (0.5 * (out[0] + out[1])) * ng;       // LFE only: one channel
+            float wet = k >= 0 ? (float) out[k] * ng * duckG : 0.0f;
+            if (layoutFoldC && (c == 0 || c == 1)) wet += (float) (0.70710678 * out[2]) * ng * duckG;   // quad has no centre
+            else if (layoutMonoSum && c == 0) wet = (float) (0.5 * (out[0] + out[1])) * ng * duckG;       // LFE only: one channel
             ch[c][i] = dd + (wet - dd) * w;
             pkIn = juce::jmax (pkIn, std::abs (d));
             pkOut = juce::jmax (pkOut, std::abs (ch[c][i]));
@@ -318,6 +322,23 @@ juce::String WarbandAudioProcessor::presetName (int index) const
 }
 
 void WarbandAudioProcessor::applyPreset (int index)
+{
+    if (! juce::isPositiveAndBelow (index, numPresets()))
+        return;
+    // the last click wins if several come within the dip
+    pendingPreset = index;
+    presetDuck.store (true);
+    duckTimer.fn = [this]
+    {
+        const int i = pendingPreset;
+        pendingPreset = -1;
+        if (i >= 0) applyPresetNow (i);
+        presetDuck.store (false);
+    };
+    duckTimer.startTimer (15);
+}
+
+void WarbandAudioProcessor::applyPresetNow (int index)
 {
     if (! juce::isPositiveAndBelow (index, numPresets()))
         return;

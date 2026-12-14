@@ -8,7 +8,7 @@
 //    kind and direction whose density, spectrum and level follow the agents it stands for. An agent crossfades
 //    between the two, so a voice taking over or letting go is never heard as a jump.
 //  - Output: sk::Spatial (stereo, binaural with near-field objects for the voices, 5.1, 7.1, the kit's LFE send),
-//    a small FDN room, a DC blocker, Volume and a peak limiter with no look-ahead (latency 0).
+//    a small FDN room, a DC blocker, Volume and a look-ahead peak limiter (2 ms, latency = the look-ahead).
 // Renders 32-sample blocks into the 8 kit slots (L R C LFE Ls Rs Lsr Rsr).
 
 #include "SkSpatial.h"
@@ -87,6 +87,12 @@ namespace pst
         bool gateOpen = true; double gate = 0.0, gateK = 0.0, dip = 1.0, idle = 0.0; bool reseedDue = false;
         // master
         OnePole dcb[kMaxCh]; double limEnv = 0, limRel = 0, gr = 1, grHold = 1, mpk[kMaxCh] {};
+        // look-ahead limiter: the sound is delayed by `look` samples; the gain each sample needs is the lowest over the
+        // next `look` samples, smoothed by a box of the same length, so it is down before the peak arrives (no gain steps)
+        static constexpr int kMaxLook = 512;
+        int look = 96, lpos = 0; double limSum = 0.0, limRelK = 0.0;
+        double ldel[kMaxCh][kMaxLook] {}, lgain[kMaxLook] {}, lbox[kMaxLook] {};
+        int lookSamples() const { return look; }
         unsigned events = 0;
 
         // ------------------------------------------------------------------------------------------ setup
@@ -99,6 +105,8 @@ namespace pst
             for (auto& v : voice) { v.dl.init (maxDl); v.bin.prepare (sr); }
             for (auto& d : dcb) d.setHz (sr, 12.0);
             limRel = std::exp (-1.0 / (0.12 * sr));
+            look = std::max (8, std::min (kMaxLook - 1, (int) std::lround (0.002 * sr)));
+            limRelK = 1.0 - std::exp (-1.0 / (0.030 * sr));
             gateK = 0.0;
             reset();
         }
@@ -115,6 +123,11 @@ namespace pst
             fdn.reset();
             for (auto& d : dcb) d.y = 0.0;
             limEnv = 0; gr = grHold = 1; for (auto& p : mpk) p = 0;
+            lpos = 0; limSum = 0.0;
+            for (auto& d : ldel) for (auto& x : d) x = 0.0;
+            for (auto& x : lgain) x = 1.0;
+            for (auto& x : lbox) x = 1.0;
+            limSum = (double) look;
             aType = -1; boost = 0; ccAg = 0; gate = 0.0; dip = 1.0; idle = 0.0; blockN = tickN = 0; simT = 0;
             agS = agE = s.agit; volS = s.vol; roomS = s.room;
             reseed();
@@ -616,22 +629,29 @@ namespace pst
                 sp.render (b, fr);
                 double peak = 0.0;
                 for (int c = 0; c < nc; ++c) { double x = dcb[c].hp (fr[c]) * volS * 0.9; if (! std::isfinite (x)) x = 0.0; fr[c] = x; peak = std::max (peak, std::abs (x)); }
-                limEnv = peak > limEnv ? peak : limEnv * limRel + peak * (1.0 - limRel);
-                const double gtarget = limEnv > thr ? thr / limEnv : 1.0;
-                gr = gtarget < gr ? gtarget : gr + (gtarget - gr) * 0.0008;
+                // write this sample in, read the one `look` samples old; the gain it needs is the lowest of the window
+                const int L = look;
+                lgain[lpos] = peak > thr ? thr / peak : 1.0;
+                double need = 1.0;
+                for (int k = 0; k < L; ++k) { const int j = lpos - k; need = std::min (need, lgain[j < 0 ? j + kMaxLook : j]); }
+                { const int o = lpos - L; limSum += need - lbox[o < 0 ? o + kMaxLook : o]; }
+                lbox[lpos] = need;
+                const double boxed = limSum / L;
+                gr = boxed < gr ? boxed : gr + (boxed - gr) * limRelK;
                 grHold = std::min (grHold, gr);
+                const int rp = (lpos + kMaxLook - (L - 1)) % kMaxLook;
                 for (int c = 0; c < kMaxCh; ++c)
                 {
                     double y = 0.0;
+                    ldel[c][lpos] = c < nc ? fr[c] : 0.0;
                     if (c < nc)
                     {
-                        y = fr[c] * gr;
-                        const double ay2 = std::abs (y);
-                        if (ay2 > 0.8) y = (y > 0 ? 1.0 : -1.0) * (0.8 + 0.18 * std::tanh ((ay2 - 0.8) / 0.18));
+                        y = ldel[c][rp] * gr;
                         mpk[c] = std::max (mpk[c], std::abs (y));
                     }
                     outBlk[i][c] = y;
                 }
+                lpos = (lpos + 1) % kMaxLook;
             }
         }
 

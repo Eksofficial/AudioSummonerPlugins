@@ -14,7 +14,7 @@
 //                 (followed over about a second), so a sound under the threshold is left as it is.
 //   Carve:        Send writes this instance's eight band levels to a channel (ReckonerLink.h); Receive reads the channel and, in each band, turns this
 //                 sound down by Depth x 12 dB x clamp ((theirs - ours + 6) / 18).
-// Latency is the limiter's (1.5 ms).
+// Latency is the limiter's (1.5 ms) plus the compressor's Look-ahead plus, with Phase on Linear, the EQ's (ReckonerLin.h).
 
 #include "SkDsp.h"
 #include "SkMeter.h"
@@ -24,6 +24,7 @@
 #include "ReckonerParams.h"
 #include "ReckonerLink.h"
 #include "ReckonerMb.h"
+#include "ReckonerLin.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -218,6 +219,9 @@ namespace rkn
             for (int k = 0; k < kNodes; ++k) { det[(size_t) k].c = bandpass (sr, 1000.0, 1.0); det[(size_t) k].reset(); }
             for (int h = 0; h < kHelpers; ++h) { hDet[(size_t) h].c = bandpass (sr, 1000.0, 2.0); hDet[(size_t) h].reset(); }
             for (auto& l : lim) l.prepare (sr, 1.5, 80.0, true);
+            lin.prepare (sr); linMode = 0; laN = 0;
+            maxLa = (int) std::lround (0.010 * sr) + 1;
+            la.init (maxLa + 2); thruD.init (maxLa + LinEq::latencyFor (2, sr) + 8);
             meter.prepare (sr); specIn.prepare (sr); specOut.prepare (sr); specLearn.prepare (sr);
             kPow = 1.0 - std::exp (-1.0 / (0.1 * sr));
             for (int i = 0; i < kNumParams; ++i) pv[(size_t) i] = kParams[i].def;
@@ -236,6 +240,7 @@ namespace rkn
             for (auto& b : hDet) b.reset(); for (auto& c : hq) for (auto& b : c) b.reset();
             for (int h = 0; h < kHelpers; ++h) { hPw[h] = 0.0; hMean[h] = -120.0; hGain[h] = 0.0; hRaw[h] = 0.0; hAct[h] = false; } bPw = 0.0; aMean = -120.0; aMeanSeed = true;
             for (auto& l : lim) l.reset();
+            lin.reset(); la.reset(); thruD.reset();
             meter.reset(); specIn.reset(); specOut.reset(); specLearn.reset();
             grS = 0.0; grPrev = 0.0; pkEnv = 0.0; pkHold = 0; grMean = 0.0; mb.reset(); tick = 0; for (auto& v : nodeEnv) v = 0.0; for (auto& v : nodeOff) v = 0.0; for (auto& v : cutNow) v = 0.0; for (auto& v : cutWant) v = 0.0;
             inPk = outPk = 0.0;
@@ -244,8 +249,8 @@ namespace rkn
         void setOutput (sk::OutMode, double) {}
         void command (int) {}
         void setTransport (double, double, bool) {}
-        int getLatencySamples() const { return lim[0].latency(); }
-        int maxLatencySamples() const { return getLatencySamples(); }
+        int getLatencySamples() const { return lim[0].latency() + laN + lin.latency(); }
+        int maxLatencySamples() const { return lim[0].latency() + maxLa + LinEq::latencyFor (2, sr); }
 
         void setParams (const float* v)
         {
@@ -255,6 +260,8 @@ namespace rkn
             makeupDb = v[pMakeup]; autoOn = v[pAuto] > 0.5f; order = v[pOrder] > 0.5f ? 1 : 0; eqMode = std::clamp ((int) (v[pEqMode] + 0.5f), 0, 2);
             carveMode = std::clamp ((int) (v[pCarveMode] + 0.5f), 0, 2); carveSlot = std::clamp ((int) (v[pCarveSlot] + 0.5f), 0, 7); carveDepth = v[pCarveDepth] * 0.01;
             outG = sk::dbToLin (v[pOutput]);
+            laN = std::clamp ((int) std::lround ((double) v[pLook] * 0.001 * sr), 0, maxLa);
+            linMode = std::clamp ((int) (v[pPhase] + 0.5f), 0, 2); lin.setMode (linMode);
             ceilLin = sk::dbToLin (v[pCeiling]);
             for (auto& l : lim) l.setCeiling (thru ? 1.0e12 : ceilLin);
             const double aa = std::exp (-1.0 / (std::max (0.05, (double) v[pAttack]) * 0.001 * sr)), rr = std::exp (-1.0 / (std::max (1.0, (double) v[pRelease]) * 0.001 * sr));
@@ -353,7 +360,8 @@ namespace rkn
             else { compStage (x); eqStage (x, mi); }
             carveStage (x);
             if (listen) { x[0] = detL; x[1] = detR; }
-            if (thru) { x[0] = inL; x[1] = inR; }
+            thruD.push (inL, inR);
+            if (thru) { const int d = laN + lin.latency(); x[0] = d > 0 ? thruD.get (0, d) : inL; x[1] = d > 0 ? thruD.get (1, d) : inR; }
             if (! thru) for (int c = 0; c < 2; ++c) x[c] *= outS;   // Off: no Output or Trim either
             (void) dry;
             lim[0].process (x[0], x[1], x[0], x[1]);
@@ -587,6 +595,14 @@ namespace rkn
             if (em != 0) { const double m = 0.5 * (a + b), s = 0.5 * (a - b); a = m; b = s; }
             double* tgt[2] = { &a, &b };
             const int first = em == 2 ? 1 : 0, last = em == 1 ? 0 : 1;
+            if (lin.on())
+            {   // Phase: Linear. The same filters, read as one magnitude, applied by the FFT filter (the sound comes out late, by the same time on both channels)
+                lin.push (a, b);
+                if (lin.due()) { buildLinMag(); lin.frame (first == 0, last == 1); }
+                lin.pull (a, b);
+                if (em != 0) { x[0] = a + b; x[1] = a - b; } else { x[0] = a; x[1] = b; }
+                return;
+            }
             for (int c = first; c <= last; ++c)
             {
                 double y = *tgt[c];
@@ -599,8 +615,21 @@ namespace rkn
             if (em != 0) { x[0] = a + b; x[1] = a - b; } else { x[0] = a; x[1] = b; }
         }
 
+        void buildLinMag()
+        {
+            lin.beginMag();
+            const auto add = [this] (const Coef& c) { lin.addBiquad (c.b0, c.b1, c.b2, c.a1, c.a2); };
+            add (hp[0].c);
+            for (int k = 0; k < kNodes; ++k) add (eq[0][(size_t) k].c);
+            for (int h = 0; h < kHelpers; ++h) if (hAct[h]) add (hq[0][(size_t) h].c);
+            add (lp[0].c);
+        }
+
         inline void compStage (double* x)
         {
+            // Look-ahead: the detector below hears the sound as it is now, the gain is applied to the sound as it was laN samples ago
+            const double ux0 = x[0], ux1 = x[1];
+            if (laN > 0) { la.push (x[0], x[1]); x[0] = la.get (0, laN); x[1] = la.get (1, laN); }
             if (! compOn) return;
             if (mbN > 0)
             {
@@ -613,7 +642,7 @@ namespace rkn
                 return;
             }
             const double dryL = x[0], dryR = x[1];
-            double dl = scHp[0].process (x[0]), dr = scHp[1].process (x[1]);
+            double dl = scHp[0].process (ux0), dr = scHp[1].process (ux1);
             if (std::abs (tilt) > 0.05) { tLo[0] = tiltK * tLo[0] + (1.0 - tiltK) * dl; tLo[1] = tiltK * tLo[1] + (1.0 - tiltK) * dr; dl = tLo[0] * tiltLo + (dl - tLo[0]) * tiltHi; dr = tLo[1] * tiltLo + (dr - tLo[1]) * tiltHi; }
             detL = dl; detR = dr;
             double lvIn;
@@ -667,6 +696,16 @@ namespace rkn
         double trkLogF[kNodes] {}, trkLogQ[kNodes] {}, trkLvl[kNodes] {}, trkTgtLogF[kNodes] {}, trkTgtLogQ[kNodes] {}, trkTgtLvl[kNodes] {}, trkExc[kNodes] {};
         double detPow[kNodes] {}, nodeEnv[kNodes] {}, nodeOff[kNodes] {}, cutNow[8] {}, cutWant[8] {}, ownDb[8] {}, partnerDb[8] {};
         std::array<sk::Limiter, 1> lim;
+        // Look-ahead (the compressor) and Phase (the EQ): delay lines, the FFT filter, and the delay of a pair that is switched off
+        struct Dly
+        {
+            std::vector<double> b[2]; int w = 0, n = 1;
+            void init (int size) { n = std::max (2, size); b[0].assign ((size_t) n, 0.0); b[1].assign ((size_t) n, 0.0); w = 0; }
+            void reset() { std::fill (b[0].begin(), b[0].end(), 0.0); std::fill (b[1].begin(), b[1].end(), 0.0); w = 0; }
+            inline void push (double l, double r) { b[0][(size_t) w] = l; b[1][(size_t) w] = r; if (++w >= n) w = 0; }
+            inline double get (int c, int d) const { int i = w - 1 - d; while (i < 0) i += n; return b[c][(size_t) i]; }
+        };
+        LinEq lin; Dly la, thruD; int laN = 0, maxLa = 0, linMode = 0;
         sk::LoudMeter meter;
         sk::SpecAnalyser specIn, specOut; LearnSpec specLearn;
         std::shared_ptr<Link> link;

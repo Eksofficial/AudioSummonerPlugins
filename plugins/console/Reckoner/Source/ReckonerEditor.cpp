@@ -1047,10 +1047,14 @@ ReckonerConsole::ReckonerConsole (ReckonerProcessor& p) : Console (p, "Reckoner"
             dial (pChTrim0 + i, "Trim", { x + 48, 464, 58, 72 });
         }
     }
-    card ({ 588, 436, 292, 104 }, "THE ANALYZER");
+    card ({ 588, 436, 292, 104 }, "ANALYZER, PHASE, LOOK");
     {
         const char* nm[3] = { "SPEED", "RANGE", "SLOPE" }; const int ps[3] = { pAnSpeed, pAnRange, pAnSlope };
-        for (int i = 0; i < 3; ++i) { label (nm[i], { 598.0f, 462.0f + (float) i * 25.0f, 56.0f, 12.0f }, true); cycleKey (ps[i], { 656, 456 + i * 25, 216, 22 }); }
+        for (int i = 0; i < 3; ++i) { label (nm[i], { 598.0f, 462.0f + (float) i * 25.0f, 50.0f, 12.0f }, true); cycleKey (ps[i], { 650, 456 + i * 25, 100, 22 }); }
+        // 1.23.0: the EQ's phase (Minimum, Linear, Linear HQ) and the compressor's look-ahead
+        label ("EQ PHASE", { 758.0f, 442.0f + 14.0f, 114.0f, 12.0f }, true);
+        cycleKey (pPhase, { 758, 468, 114, 22 });
+        fader (pLook, "LOOK", { 758, 494, 114, 22 }, 34.0f)->pillW = 44.0f;
     }
 
     //==========================================================================

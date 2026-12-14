@@ -28,7 +28,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | QuickSolo71 | 1.6.2 | Gauntlet | 1.16.10 |
 | Upmix71 | 2.4.0 | Castbound | 1.17.2 |
 | Matterize | 1.10.2 | Leviathan | 1.14.0 |
-| Warband | 1.12.2 | Loot | 2.7.0 |
+| Warband | 1.12.3 | Loot | 2.7.0 |
 | Beastiary | 1.26.0 | Lich | 3.4.0 |
 | Siegecraft | 2.9.0 |  |  |
 | Haunt | 1.4.1 | Portal | 1.19.10 |
@@ -91,7 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Prism | 2.27.0 |
 | | | Vane | 1.21.1 |
 | | | Chantry | 1.25.0 |
-| | | Reckoner | 1.22.2 |
+| | | Reckoner | 1.23.0 |
 | | | Nimbus | 1.18.0 |
 | | | Anvil | 1.14.0 |
 | | | Warden | 1.6.0 |
@@ -103,7 +103,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Sanctum | 0.6.0 |
 | | | Gurdy | 0.3.0 |
 | | | Forged | 0.3.0 |
-| | | Pestilence | 0.2.1 |
+| | | Pestilence | 0.2.2 |
 | | | Carrion | 0.3.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
@@ -154,6 +154,10 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - The other five bodies are unchanged; they are next, once the wings have been heard. `calGain`'s Wings rows recalibrated.
 - `carrion_test` passes (7907 checks): pads within 4.6 LU, seeds repeat bit for bit, loops seamless, the worst case 0.80 x real time in
   7.1 at 96 kHz. Not built for a DAW.
+
+### Pestilence 0.2.2 (2026-12-14): a look-ahead limiter
+- The master limiter has a 2 ms look-ahead. Before, it turned the gain down the instant a peak arrived, so a loud preset clipped its 0.7 ceiling with a step in the gain. Now the sound is delayed 2 ms and the gain is already down when the peak gets there (the lowest gain needed over the next 2 ms, smoothed over the same time, released over about 30 ms). Peaks stay under 0.7.
+- Latency is 2 ms (96 samples at 48 kHz), reported to the host; exports trim it. Quiet presets are unchanged. Not heard.
 
 ### Pestilence 0.2.1 (2026-12-14): a screenshot switch removed
 - Removed a leftover switch that opened the second page when a screenshot variable was set. Nothing else changes.
@@ -214,6 +218,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 ### Horizon 1.2.1 (2026-12-12): takes render with Summoner Link's values
 - The dragged takes render with the values Summoner Link has moved the knobs to at that moment, the way you hear the plugin. They used the knob positions alone, so with Puppeteer driving Horizon the takes did not match what played.
 - Kit (opt-in, only Horizon uses it): TakeSet::useLinkValues. The values go through the same mapping the Link itself uses. Every other plugin's takes render as before.
+
+### Reckoner 1.23.0 (2026-12-14): Look-ahead and a linear-phase EQ
+- **Look-ahead** (EXTRAS page, LOOK, 0 to 10 ms, default 0): the compressor's detector hears the sound now, and the gain is applied to the sound as it was that many ms ago, so it is already turning down when a peak arrives. Single-band compressor only; the multiband compressor is delayed by the same time (so the latency does not depend on the mode) but has no look-ahead. Offline: a 20 ms attack lets 0.73 through in the first 10 ms of a burst, with 8 ms of look-ahead 0.35.
+- **EQ Phase** (EXTRAS page: Minimum, Linear, Linear HQ, default Minimum): Linear reads the whole EQ (high-pass, six nodes, Fix helpers, low-pass, with the dynamic nodes as they are now) as one magnitude and applies it with an FFT filter (`ReckonerLin.h`), so no frequency is delayed more than another. Latency 2119 samples at 48 kHz (44 ms), Linear HQ 4167 (87 ms); both double above 70 kHz and again above 150 kHz. The host is told, and a pair that is switched off, or a channel Mid / Side leaves alone, is delayed the same. Dynamic nodes act on the sound that is half the delay old (they arrive early). Narrow low filters do less than in Minimum (23 Hz bins at Linear, 12 Hz at HQ). Changing Phase or Look while playing jumps the delay once.
+- Tested offline (`tests/t_lin.cpp`, 34 checks): a flat filter is exactly a delay of N - 1; Linear is within 0.5 dB of the EQ's own response (0.05 dB at most frequencies) and its impulse response is symmetric (linear phase); latency under the maximum told to the host; a switched-off pair stays aligned; no NaN with Phase and Look moved during 7.1 at 96 kHz; 0.13 x real time at 48 kHz in 7.1. With Phase on Minimum and Look-ahead 0 the output is bit for bit the 1.22.2 sound (6 configurations, 7.1, multiband, Fix and Gale). All older Reckoner tests pass. Not built for a DAW, not heard.
+- Not done: oversampling. The limiter already finds true peaks, the filters use impulse invariance (no cramping near Nyquist), and the gain is smoothed, so there is little aliasing to remove; it would mean running the whole EQ and compressor at 2x or 4x.
 
 ### Reckoner 1.22.2 (2026-12-12): the Fix Timeline survives Lock Randomness
 - The Fix Timeline is no longer wiped when Lock Randomness restarts the engine on play. Before, every play with Lock on copied the clean engine over it, so the recorded Timeline, a session's loaded one waiting to be taken in, and REC in progress were lost.
@@ -1270,6 +1280,9 @@ The three were plain JUCE buttons (system font, flat navy). They are now `MzText
 ### Matterize 1.9.0 and Vessel 1.25.12: audit fixes (2026-11-30; engine tested offline on synthetic sounds; the Matterize processor change is NOT compiled (no JUCE here); not heard)
 - **Matterize 1.9.0:** a NaN / Inf in the input is zeroed, and if the core ever goes non-finite it restarts clean (was: silent until reload). The limiter is the kit's bass-safe one (8 ms look-ahead, 220 ms release, true-peak estimate; was 1.5 ms, sample peak), so the boom and sub are not modulated by the gain: **the sound of all 20 presets changes a little and the reported latency grows by about 6.5 ms**. Clip, Crunch (its mix, hold and steps), Ceiling, the crossovers and each band's make-up gain now glide (15 ms; the crossovers move over a few ms) instead of stepping at the block edge; steady settings sound the same. Not done: High Tame still switches with stale state; CPU (transcendentals at 4x) untouched.
 - **Vessel 1.25.12:** no sound change at 48 kHz. The header no longer says "zero latency" (it reports the limiter's 8 ms). The dynamics fade (`dynMix`) and the window's level-meter fall are set in time, not samples, so they match at 44.1, 96 and 192 kHz. `t_robust` and `t_click` pass.
+
+### Warband 1.12.3 (2026-12-14): a preset switch does not click
+- Choosing a preset dips the wet sound over 3 ms, changes the settings about 15 ms later in the silence, and brings it back over 12 ms, so jumps in delay times, filters and voices are not heard as a click. A second click inside the dip wins. Bypass was already a 20 ms crossfade and the gain-type settings were already smoothed (20 ms, Echo Time 120 ms), so those are unchanged. The processor change is NOT compiled (no JUCE here); not heard.
 
 ### Warband 1.12.1: the Babble rows and the output check fit the page (2026-11-30; layout only, from a screenshot; not recompiled)
 - A page is 396 px tall: the VOICES and TONE pages are respaced (24 px rows) so Babble Amount and the output check are inside it.

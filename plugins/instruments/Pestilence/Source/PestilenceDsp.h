@@ -61,7 +61,7 @@ namespace pst
         void regenerate (unsigned int) {}
         void setOutput (sk::OutMode m, double lfe) { eng.setOutput (m, lfe); }
         void command (int) {}
-        int getLatencySamples() const { return 0; }
+        int getLatencySamples() const { return eng.lookSamples(); }
         void setTransport (double, double, bool playing) { hostPlaying = playing; }
 
         void setParams (const float* v)

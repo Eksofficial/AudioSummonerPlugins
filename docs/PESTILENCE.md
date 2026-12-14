@@ -12,7 +12,7 @@ background and dragged out as WAV files for a game. Group `instruments`. Kit ins
   a fractional delay).
 - `Source/PestilenceKinds.h`: the eight creatures, each as a full voice (`Creature`) and as a mass stream (`MassGen`).
 - `Source/PestilenceEngine.h`: the swarm (agents, behaviours, actions), the level of detail, the output (`sk::Spatial`), a small
-  eight-line room, a DC blocker, Volume and a peak limiter with no look-ahead (latency 0).
+  eight-line room, a DC blocker, Volume and a look-ahead peak limiter (2 ms; latency is the look-ahead).
 - `Source/PestilenceDsp.h`: the kit's Dsp contract: parameters, Run, MIDI, the window's events.
 - `Source/PestilenceRender.h`: the offline renders for the export (loop, ladder, actions) and the file names.
 - `Source/PestilenceParams.h`: 18 parameters, 18 presets, help.
@@ -113,5 +113,4 @@ Crypt of bones, Scattering vermin, Giant moths. Presets leave Run, Loop Length a
 - plausibility by measurement: fly wingbeat 190 Hz, beetle 87.5 Hz, locust strokes 19.6 a second, bat 11.6, moth 30.3; rat strides 2.2
   a second walking and 9.1 sprinting.
 
-Not heard, not built for a DAW; every level and preset is a first guess. Known to be weak by design: the limiter has no look-ahead, so
-loud presets (Maggot pit, Fly-blown corpse, Bat cave startled) reach its 0.7 ceiling on single clicks.
+Not heard, not built for a DAW; every level and preset is a first guess. Since 0.2.2 the limiter looks 2 ms ahead (latency 2 ms), so the loud presets (Maggot pit, Fly-blown corpse, Bat cave startled) no longer clip at the 0.7 ceiling; whether the loudest still sound squashed is for your ears.

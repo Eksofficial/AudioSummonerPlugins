@@ -5,6 +5,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <array>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <vector>
 #include "WarbandDsp.h"
@@ -17,7 +18,7 @@ public:
     using VoiceView = wb::WarbandDsp::VoiceView;
 
     WarbandAudioProcessor();
-    ~WarbandAudioProcessor() override { sk::closeEditorFirst (*this); }
+    ~WarbandAudioProcessor() override { duckTimer.stopTimer(); sk::closeEditorFirst (*this); }
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -62,7 +63,10 @@ public:
     int  numPresets() const { return wb::kNumPresets + userNames.size(); }
     bool isUserPreset (int index) const { return index >= wb::kNumPresets && index < numPresets(); }
     juce::String presetName (int index) const;
+    // A preset switch dips the sound for about 15 ms (the wet only, over 3 ms), changes the settings in the silence and brings it back over 12 ms,
+    // so the jumps in delay times, filters and voices are not heard as a click. applyPresetNow is the change itself.
     void applyPreset (int index);
+    void applyPresetNow (int index);
     int  getPresetIndex() const { return currentPreset.load(); }
     bool presetIsEdited() const;
     juce::File userPresetFolder() const;
@@ -114,6 +118,10 @@ private:
     std::array<std::atomic<float>*, wb::kNumAllParams> raw {};
     juce::AudioParameterBool* bypassParam = nullptr;
     juce::SmoothedValue<float> wetSmooth;
+    std::atomic<bool> presetDuck { false };
+    float duckG = 1.0f, duckDownK = 0.01f, duckUpK = 0.002f;
+    struct DuckTimer : juce::Timer { std::function<void()> fn; void timerCallback() override { stopTimer(); if (fn) fn(); } } duckTimer;
+    int pendingPreset = -1;
 
     std::atomic<int> currentPreset { 0 };
     std::atomic<unsigned int> pendingSeed { 0 };

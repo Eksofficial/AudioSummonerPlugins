@@ -30,6 +30,7 @@ namespace rkn
     inline const char* const kFixModeNames[2] = { "Live", "Timeline" };
     inline const char* const kMbModeNames[3] = { "1 Band", "3 Bands", "4 Bands" };
     inline const char* const kTrackNames[2] = { "Static", "Dynamic" };
+    inline const char* const kPhaseNames[3] = { "Minimum", "Linear", "Linear HQ" };
     inline const char* const kMbSoloNames[5] = { "No Solo", "Solo 1", "Solo 2", "Solo 3", "Solo 4" };
 
     // node k: frequency, gain, Q, dynamic
@@ -61,6 +62,7 @@ namespace rkn
         pMbBand0,                                                                // band b: pMbBand0 + 5b = threshold, +1 ratio, +2 attack, +3 release, +4 gain
         pTrk0 = pMbBand0 + 4 * 5,                                                // 1.15.0: DYNAMIC nodes: node k is Static (stays where it is set) or Dynamic (follows the sound: frequency, gain and Q)
         pTrkRange = pTrk0 + kNodes, pTrkSpeed, pLearnFollow,                     // how far a dynamic node may move, how fast it follows, and whether LEARN sets the nodes it places to Dynamic
+        pLook, pPhase,                                                           // 1.23.0: the compressor's look-ahead (ms) and the EQ's phase (Minimum, Linear, Linear HQ)
         kNumParams
     };
 
@@ -202,6 +204,8 @@ namespace rkn
         sk::cont   ("trkrange", "Dynamic Range", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::cont   ("trkspeed", "Dynamic Speed", 0.0f, 100.0f, 1.0f, 50.0f, 0, "%"),
         sk::toggle ("learnfollow", "Learn Makes Nodes Dynamic", false),
+        sk::cont   ("look",    "Compressor Look-ahead", 0.0f, 10.0f, 0.1f, 0.0f, 1, "ms"),
+        sk::choice ("phase",   "EQ Phase", kPhaseNames, 0),
 };
 
     // a preset's old single threshold reaches every node
@@ -342,6 +346,8 @@ namespace rkn
                 return "Static: the node stays at the frequency, gain and Q you set (the main page). Dynamic: the node follows the sound: it moves to the peak (for a cut) or the dip (for a boost) it finds near its place, and its gain and Q move with it, within Range and at Speed. The gain you set is the most it does. Bell and Notch nodes only.";
             case pTrkRange:   return "How far a dynamic node may move from the place you set: how far it searches for a peak or a dip (in octaves), and how far its Q may change. Low stays close to its place; high roams.";
             case pTrkSpeed:   return "How fast a dynamic node follows the sound: low is slow and smooth (about 0.8 s), high is quick (about 40 ms).";
+            case pLook:       return "Lets the compressor see the sound this many milliseconds before it plays it, so it is already turning down when a peak arrives (the attack can be slow and still catch the hit). Adds that much delay (the host is told). 0 is off. The single-band compressor only: the multiband compressor is delayed but has no look-ahead.";
+            case pPhase:      return "Minimum: the usual EQ (no delay, the phase turns round each filter). Linear: no frequency is delayed more than another, so a boost or cut leaves the shape of a hit alone; the whole sound is delayed about 43 ms (Linear HQ: 85 ms, sharper at the low end) and the host is told. Very narrow low filters do less than in Minimum, and dynamic nodes act early, on the sound that is half the delay old.";
             case pLearnFollow: return "On: the nodes LEARN places are set to Dynamic, so they follow the sound instead of staying fixed. You can change each node afterwards (the Follows key under the node dials, or on the EXTRAS page).";
             case pLearnAmt:   return "How much of what LEARN found is applied, live: the node gains and the Fix layer's cuts are scaled by this (100 is the full result, up to 10 dB per node; 0 leaves the nodes flat). Turn it after APPLY to hear less or more of the fix. A node you then change by hand keeps its own value until you press APPLY again.";
             case pOutput:     return "Output level.";

@@ -198,7 +198,7 @@ int main (int argc, char** argv)
                 worstPeak = std::max (worstPeak, s.peak); worstDc = std::max (worstDc, s.dc);
                 std::printf ("  %9.3f %7.1f", s.peak, db (s.rms));
                 const std::string id = std::string (kindNames()[k]) + " " + behaviourNames()[b] + " " + std::to_string ((int) sr);
-                check (s.finite, "finite " + id); check (s.peak < 1.0, "peak " + id); check (s.dc < 1.0e-3, "dc " + id);
+                check (s.finite, "finite " + id); check (s.peak < 0.7001, "peak under the 0.7 ceiling " + id); check (s.dc < 1.0e-3, "dc " + id);
                 check (s.rms > 1.0e-4, "not silent " + id);
                 lv[ri - 1] = db (s.rms);
             }
