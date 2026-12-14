@@ -28,13 +28,13 @@ namespace crn
         static const std::vector<sk::Preset> p =
         {
             { "Lair",            {} },
-            { "Dry and close",   { { pHall, 5 }, { pHallSize, 20 }, { pDrive, 0 }, { pWidth, 45 } } },
-            { "Cavern",          { { pHall, 55 }, { pHallSize, 85 }, { pTone, 42 }, { pWidth, 80 } } },
-            { "Open sky",        { { pHall, 12 }, { pHallSize, 60 }, { pTone, 56 }, { pCut, 18 }, { pWidth, 85 } } },
-            { "Crypt",           { { pHall, 40 }, { pHallSize, 55 }, { pTone, 38 }, { pDrive, 15 } } },
-            { "Heavy and dark",  { { pDrive, 35 }, { pTone, 30 }, { pCut, 4 }, { pHall, 20 } } },
-            { "Bright and near", { { pHall, 10 }, { pTone, 68 }, { pCut, 22 }, { pWidth, 50 } } },
-            { "Game ready",      { { pHall, 0 }, { pDrive, 5 }, { pCut, 15 }, { pWidth, 40 }, { pVolume, 95 } } },
+            { "Dry and close",   { { pHall, 5 }, { pHallSize, 20 }, { pDrive, 0 }, { pWidth, 45 }, { pTone, 52 }, { pCut, 14 }, { pVelocity, 75 } } },
+            { "Cavern",          { { pHall, 55 }, { pHallSize, 85 }, { pTone, 42 }, { pWidth, 80 }, { pDrive, 12 }, { pCut, 8 }, { pVelocity, 60 }, { pVolume, 80 } } },
+            { "Open sky",        { { pHall, 12 }, { pHallSize, 60 }, { pTone, 56 }, { pCut, 18 }, { pWidth, 85 }, { pDrive, 4 }, { pVelocity, 55 } } },
+            { "Crypt",           { { pHall, 40 }, { pHallSize, 55 }, { pTone, 38 }, { pDrive, 15 }, { pCut, 6 }, { pWidth, 50 }, { pVelocity, 65 }, { pVolume, 80 } } },
+            { "Heavy and dark",  { { pDrive, 35 }, { pTone, 30 }, { pCut, 4 }, { pHall, 20 }, { pHallSize, 50 }, { pWidth, 70 }, { pVelocity, 90 }, { pVolume, 80 } } },
+            { "Bright and near", { { pHall, 10 }, { pTone, 68 }, { pCut, 22 }, { pWidth, 50 }, { pHallSize, 30 }, { pDrive, 5 }, { pVelocity, 60 } } },
+            { "Game ready",      { { pHall, 0 }, { pDrive, 5 }, { pCut, 15 }, { pWidth, 40 }, { pVolume, 95 }, { pHallSize, 20 }, { pTone, 55 }, { pVelocity, 40 } } },
         };
         return p;
     }

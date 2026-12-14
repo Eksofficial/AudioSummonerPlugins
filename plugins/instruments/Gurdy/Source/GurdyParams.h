@@ -123,10 +123,10 @@ namespace gdy
         static const std::vector<sk::Preset> p =
         {
             { "Estampie",     {} },
-            { "Processional", { { pTempo, 76 }, { pInst, 6 } } },
-            { "Tavern",       { { pTempo, 148 }, { pSwing, 14 }, { pInst, 0 }, { pKey, 7 }, { pMode, 3 }, { pDrone, 0 } } },
-            { "Ride out",     { { pTempo, 112 }, { pInst, 5 }, { pMode, 3 } } },
-            { "Empty",        { { pTempo, 120 }, { pInst, 0 }, { pDrone, 0 } } },
+            { "Processional", { { pTempo, 76 }, { pInst, 6 }, { pMacro0 + 24, 35 }, { pMacro0 + 25, 65 }, { pMacro0 + 26, 30 }, { pMacro0 + 27, 35 }, { pDroneLvl, 55 }, { pReverb, 70 }, { pSize, 85 }, { pEcho, 20 }, { pRepeats, 40 }, { pConsort, 35 }, { pDrive, 5 }, { pKitPitch, 40 }, { pKitDecay, 75 }, { pKitLevel, 55 }, { pBellDamp, 30 } } },
+            { "Tavern",       { { pTempo, 148 }, { pSwing, 14 }, { pInst, 0 }, { pKey, 7 }, { pMode, 3 }, { pDrone, 0 }, { pMacro0 + 0, 60 }, { pMacro0 + 1, 55 }, { pMacro0 + 2, 65 }, { pMacro0 + 3, 45 }, { pDroneLvl, 30 }, { pReverb, 20 }, { pSize, 35 }, { pEcho, 10 }, { pRepeats, 25 }, { pConsort, 30 }, { pDrive, 20 }, { pKitPitch, 55 }, { pKitDecay, 40 }, { pKitLevel, 85 }, { pBellDamp, 20 } } },
+            { "Ride out",     { { pTempo, 112 }, { pInst, 5 }, { pMode, 3 }, { pMacro0 + 20, 65 }, { pMacro0 + 21, 60 }, { pMacro0 + 22, 45 }, { pMacro0 + 23, 25 }, { pKey, 5 }, { pDroneLvl, 60 }, { pReverb, 35 }, { pSize, 65 }, { pEcho, 12 }, { pRepeats, 30 }, { pConsort, 50 }, { pDrive, 30 }, { pKitPitch, 45 }, { pKitDecay, 60 }, { pKitLevel, 90 }, { pSwing, 8 }, { pVolume, 78 } } },
+            { "Empty",        { { pTempo, 120 }, { pInst, 0 }, { pDrone, 0 }, { pMacro0 + 1, 55 }, { pMacro0 + 3, 40 }, { pDroneLvl, 30 }, { pReverb, 25 }, { pSize, 50 }, { pEcho, 10 }, { pRepeats, 30 }, { pConsort, 10 }, { pDrive, 5 }, { pKitPitch, 50 }, { pKitDecay, 50 } } },
             // 0.4: use the shape controls, the effects, the drone level, the octave and the kit
             { "Hall Lute",        { { pTempo, 92 }, { pInst, 0 }, { pMacro0 + 0, 65 }, { pMacro0 + 1, 70 }, { pMacro0 + 2, 60 }, { pMacro0 + 3, 55 }, { pReverb, 60 }, { pSize, 80 }, { pEcho, 20 }, { pRepeats, 40 }, { pConsort, 15 }, { pDrone, 1 }, { pDroneLvl, 30 }, { pOctave, 1 }, { pVolume, 85 } } },
             { "Rough Gurdy Dance", { { pTempo, 134 }, { pSwing, 22 }, { pInst, 1 }, { pMacro0 + 4, 45 }, { pMacro0 + 5, 65 }, { pMacro0 + 6, 75 }, { pMacro0 + 7, 80 }, { pDrone, 1 }, { pDroneLvl, 65 }, { pDrive, 40 }, { pReverb, 20 }, { pEcho, 8 }, { pConsort, 10 }, { pKitPitch, 60 }, { pKitDecay, 35 }, { pKitLevel, 90 } } },

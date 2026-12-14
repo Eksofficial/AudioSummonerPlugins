@@ -62,13 +62,13 @@ namespace fgd
         static const std::vector<sk::Preset> p =
         {
             { "Forge",              {} },
-            { "Dry and close",      { { pReverb, 8 }, { pTexMix, 10 }, { pSmash, 20 }, { pGlue, 30 }, { pDrive, 5 }, { pWidth, 40 } } },
-            { "Trailer",            { { pReverb, 45 }, { pSize, 85 }, { pTexMix, 40 }, { pTexDrive, 65 }, { pSmash, 60 }, { pGlue, 60 }, { pDrive, 20 }, { pWidth, 80 } } },
-            { "Lyra texture",       { { pReverb, 20 }, { pTexMix, 70 }, { pTexDrive, 75 }, { pTexTime, 25 }, { pTexFb, 75 }, { pTexMotion, 60 }, { pTexTone, 45 }, { pDrive, 5 } } },
-            { "Clean",              { { pTexMix, 0 }, { pSmash, 0 }, { pGlue, 0 }, { pDrive, 0 }, { pGrit, 0 } } },
-            { "Cathedral",          { { pReverb, 70 }, { pSize, 95 }, { pPre, 45 }, { pTexMix, 20 }, { pSmash, 25 }, { pWidth, 90 } } },
-            { "Iron and rust",      { { pTexMix, 50 }, { pTexDrive, 90 }, { pTexTime, 55 }, { pTexFb, 60 }, { pTexTone, 30 }, { pGrit, 170 }, { pDrive, 25 } } },
-            { "Shimmering metal",   { { pTexMix, 55 }, { pTexDrive, 30 }, { pTexTime, 12 }, { pTexFb, 85 }, { pTexMotion, 20 }, { pTexTone, 85 }, { pReverb, 40 } } },
+            { "Dry and close",      { { pReverb, 8 }, { pTexMix, 10 }, { pSmash, 20 }, { pGlue, 30 }, { pDrive, 5 }, { pWidth, 40 }, { pSize, 20 }, { pPre, 0 }, { pTexDrive, 30 }, { pTexTime, 20 }, { pTexFb, 25 }, { pTexMotion, 15 }, { pTexTone, 60 }, { pCut, 18 }, { pGrit, 90 }, { pVelocity, 60 } } },
+            { "Trailer",            { { pReverb, 45 }, { pSize, 85 }, { pTexMix, 40 }, { pTexDrive, 65 }, { pSmash, 60 }, { pGlue, 60 }, { pDrive, 20 }, { pWidth, 80 }, { pPre, 35 }, { pTexTime, 40 }, { pTexFb, 55 }, { pTexMotion, 45 }, { pTexTone, 50 }, { pCut, 22 }, { pGrit, 120 }, { pVelocity, 80 }, { pVolume, 80 } } },
+            { "Lyra texture",       { { pReverb, 20 }, { pTexMix, 70 }, { pTexDrive, 75 }, { pTexTime, 25 }, { pTexFb, 75 }, { pTexMotion, 60 }, { pTexTone, 45 }, { pDrive, 5 }, { pSize, 55 }, { pPre, 30 }, { pSmash, 20 }, { pGlue, 30 }, { pWidth, 75 }, { pCut, 15 }, { pVelocity, 65 } } },
+            { "Clean",              { { pTexMix, 0 }, { pSmash, 0 }, { pGlue, 0 }, { pDrive, 0 }, { pGrit, 0 }, { pReverb, 15 }, { pSize, 45 }, { pPre, 10 }, { pCut, 8 }, { pVelocity, 90 } } },
+            { "Cathedral",          { { pReverb, 70 }, { pSize, 95 }, { pPre, 45 }, { pTexMix, 20 }, { pSmash, 25 }, { pWidth, 90 }, { pTexTime, 45 }, { pTexFb, 40 }, { pTexMotion, 40 }, { pTexTone, 40 }, { pCut, 25 }, { pGlue, 20 }, { pDrive, 8 }, { pVelocity, 60 }, { pVolume, 80 } } },
+            { "Iron and rust",      { { pTexMix, 50 }, { pTexDrive, 90 }, { pTexTime, 55 }, { pTexFb, 60 }, { pTexTone, 30 }, { pGrit, 170 }, { pDrive, 25 }, { pReverb, 20 }, { pSize, 40 }, { pPre, 8 }, { pTexMotion, 45 }, { pSmash, 45 }, { pGlue, 50 }, { pWidth, 45 }, { pCut, 24 }, { pVelocity, 85 }, { pVolume, 80 } } },
+            { "Shimmering metal",   { { pTexMix, 55 }, { pTexDrive, 30 }, { pTexTime, 12 }, { pTexFb, 85 }, { pTexMotion, 20 }, { pTexTone, 85 }, { pReverb, 40 }, { pSize, 80 }, { pPre, 35 }, { pSmash, 20 }, { pGlue, 25 }, { pWidth, 85 }, { pCut, 10 }, { pDrive, 5 }, { pGrit, 80 }, { pVelocity, 55 } } },
             // 0.4: use the Low Cut, Velocity and Volume (presets change the master section only)
             { "Low-end hits, cut clean", { { pCut, 35 }, { pVelocity, 85 }, { pReverb, 15 }, { pSmash, 40 }, { pGlue, 45 }, { pDrive, 10 }, { pWidth, 55 }, { pVolume, 80 } } },
             { "Soft hands",         { { pVelocity, 30 }, { pCut, 18 }, { pReverb, 30 }, { pSize, 70 }, { pTexMix, 15 }, { pSmash, 10 }, { pGlue, 20 }, { pWidth, 70 }, { pVolume, 95 } } },

@@ -137,6 +137,18 @@ namespace dlv
             v.push_back ({ lp (l, lDark), (float) dark });     v.push_back ({ lp (l, lMotion), (float) motion });
             v.push_back ({ lp (l, lEvRate), ev });             v.push_back ({ lp (l, lEvKind), (float) evk });
         };
+        // 1.3: a place's own bed level, event level, distance, enemy level, space and variation
+        auto extras = [] (V& v, int l, float bed, float evl, float dist, float enl, float space, float var)
+        {
+            v.push_back ({ lp (l, lLevel), bed });     v.push_back ({ lp (l, lEvLevel), evl });
+            v.push_back ({ lp (l, lDist), dist });     v.push_back ({ lp (l, lEnLevel), enl });
+            v.push_back ({ lp (l, lSpace), space });   v.push_back ({ lp (l, lVar), var });
+        };
+        auto G = [] (V& v, float threat, float after, float loop, float seed, float oneLvl, float width)
+        {
+            v.push_back ({ pThreat, threat }); v.push_back ({ pAfter, after }); v.push_back ({ pLoop, loop });
+            v.push_back ({ pSeed, seed });     v.push_back ({ pOneLevel, oneLvl }); v.push_back ({ pWidth, width });
+        };
         add ("Delve", {});
         { V v;   // the keep: cold stone, then up
             place (v, 0, 0, 2, 1, 15, 1, 55, 40, 70, 55, 35, 7, 1);
@@ -147,6 +159,11 @@ namespace dlv
             place (v, 5, 8, 1, 4, 80, 5, 100, 0, 100, 65, 60, 4, 2);
             place (v, 6, 0, 4, 3, 55, 3, 60, 30, 80, 70, 40, 6, 3);
             place (v, 7, 1, 11, 3, 90, 5, 85, 25, 70, 55, 70, 8, 4);
+            const float bd[8] = { -1, -2, 0, -2, -1, -3, -2, -3 }; const float ev[8] = { -3, -5, -2, -4, -3, -6, -4, -5 };
+            const float ds[8] = { 45, 60, 85, 50, 65, 35, 40, 55 }; const float en[8] = { -4, -3, -5, -4, -3, -2, -3, -2 };
+            const float sp[8] = { 55, 70, 80, 65, 60, 45, 50, 75 }; const float vr[8] = { 3, 17, 29, 41, 53, 65, 77, 89 };
+            for (int l = 0; l < kLoc; ++l) extras (v, l, bd[l], ev[l], ds[l], en[l], sp[l], vr[l]);
+            G (v, 60, 24, 24, 313, -4, 85); v.push_back ({ pTravelTime, 6 });
             add ("Haunted Keep", v); }
         { V v;
             place (v, 0, 2, 7, 0, 10, 0, 15, 70, 25, 30, 55, 3, 1);
@@ -157,6 +174,11 @@ namespace dlv
             place (v, 5, 0, 3, 1, 45, 3, 55, 40, 70, 55, 40, 7, 1);
             place (v, 6, 6, 9, 2, 55, 4, 50, 60, 35, 40, 50, 6, 8);
             place (v, 7, 3, 3, 3, 75, 5, 65, 40, 60, 55, 60, 8, 4);
+            const float bd[8] = { -3, -3, -2, 0, -1, -2, -2, -2 }; const float ev[8] = { -4, -3, -3, -5, -3, -4, -4, -4 };
+            const float ds[8] = { 80, 70, 55, 90, 85, 50, 60, 45 }; const float en[8] = { -5, -4, -4, -5, -5, -3, -4, -3 };
+            const float sp[8] = { 70, 65, 50, 85, 90, 55, 60, 50 }; const float vr[8] = { 8, 19, 30, 41, 52, 63, 74, 85 };
+            for (int l = 0; l < kLoc; ++l) extras (v, l, bd[l], ev[l], ds[l], en[l], sp[l], vr[l]);
+            G (v, 40, 10, 32, 21, -3, 100); v.push_back ({ pTravelTime, 8 });
             add ("Wild Frontier", v); }
         { V v;
             place (v, 0, 5, 4, 0, 12, 0, 25, 85, 70, 40, 100, 3, 1);
@@ -167,23 +189,38 @@ namespace dlv
             place (v, 5, 5, 7, 7, 75, 5, 55, 55, 95, 55, 80, 6, 8);
             place (v, 6, 0, 0, 4, 85, 5, 85, 20, 100, 70, 50, 7, 3);
             place (v, 7, 8, 5, 4, 100, 5, 100, 0, 100, 75, 70, 6, 2);
+            const float bd[8] = { -2, -1, 0, -1, -1, -3, -2, -3 }; const float ev[8] = { -4, -5, -3, -5, -4, -3, -4, -6 };
+            const float ds[8] = { 70, 40, 55, 50, 45, 60, 35, 30 }; const float en[8] = { -5, -4, -5, -4, -3, -4, -3, -3 };
+            const float sp[8] = { 75, 60, 85, 50, 55, 80, 60, 90 }; const float vr[8] = { 2, 13, 24, 35, 46, 57, 68, 79 };
+            for (int l = 0; l < kLoc; ++l) extras (v, l, bd[l], ev[l], ds[l], en[l], sp[l], vr[l]);
+            G (v, 65, 22, 28, 606, -4, 90); v.push_back ({ pCombatLevel, -5 }); v.push_back ({ pTravelTime, 6 });
             add ("Sunken Temple", v); }
         { V v;
             for (int l = 0; l < kLoc; ++l) place (v, l, l == 3 ? 4 : (l % 2 ? 6 : 9), l * 2, l % 2 ? 5 : 0, 35 + 7 * l, l % 6, 25, 90, 50, 30, 60, 5, l % 2 ? 8 : 5);
+            for (int l = 0; l < kLoc; ++l) extras (v, l, -3.f, -3.f, 40.f + 5 * l, -3.f, 45.f, 10.f * l + 5);
+            G (v, 85, 8, 16, 944, -3, 85); v.push_back ({ pCombatLevel, -4 }); v.push_back ({ pBpm, 126 }); v.push_back ({ pDuck, 65 });
             add ("Siege Night", v); }
         { V v;
             for (int l = 0; l < kLoc; ++l) place (v, l, 8, l * 3, 4, 70 + 4 * l, 5, 100, 0, 100, 60 + 3 * l, 70, 3, 4);
+            for (int l = 0; l < kLoc; ++l) extras (v, l, -2.f, -6.f, 30.f, -3.f, 70.f + 3 * l, 9.f * l + 3);
+            G (v, 90, 40, 36, 666, -6, 70); v.push_back ({ pDuck, 40 });
             add ("Nothing Below", v); }
         { V v;
             for (int l = 0; l < kLoc; ++l) place (v, l, 0, l, 1, 20, 0, 40, 40, 60, 50, 30, 6, 1);
+            for (int l = 0; l < kLoc; ++l) extras (v, l, -4.f, -5.f, 70.f, -6.f, 60.f, 4.f * l + 1);
+            G (v, 15, 8, 24, 48, -6, 75);
             add ("Quiet Caverns", v); }
         { V v; v.push_back ({ pTension, 60 }); v.push_back ({ pRise, 6 }); v.push_back ({ pFall, 20 });
+            G (v, 75, 36, 30, 77, -5, 85);
             add ("Slow Dread", v); }
         { V v; v.push_back ({ pCombat, 1 }); v.push_back ({ pBpm, 138 }); v.push_back ({ pDuck, 70 });
+            G (v, 90, 10, 16, 138, -2, 85); v.push_back ({ pCombatLevel, -2 });
             add ("Fight Now", v); }
         { V v; v.push_back ({ pTravel, 1 }); v.push_back ({ pTravelTime, 4 });
+            G (v, 35, 14, 24, 5, -3, 90); v.push_back ({ pLoc, 2 });
             add ("Doors Between Rooms", v); }
         { V v; v.push_back ({ pTravel, 2 }); v.push_back ({ pTravelTime, 2 });
+            G (v, 60, 6, 16, 12, -3, 80); v.push_back ({ pDuck, 60 });
             add ("Stinger Cuts", v); }
         // 1.2: presets that use the globals and each place's own levels, distance, space and variation
         { V v;   // a long crawl: quiet beds, close enemies, a long aftermath
