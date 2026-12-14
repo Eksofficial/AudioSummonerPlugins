@@ -100,7 +100,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Thud | 1.10.0 |
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
-| | | Sanctum | 0.7.0 |
+| | | Sanctum | 0.9.0 |
 | | | Gurdy | 0.5.0 |
 | | | Forged | 0.5.0 |
 | | | Pestilence | 0.4.0 |
@@ -352,6 +352,12 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 - **Removed**: the ritual circle and the overload cracks (the cracks waited for -1 dBFS, which Beastiary's ceiling never passes).
 - **Card finishes at Calm's look in Full too**, and rarer: a card or dial pops at most once every 30 s when you turn it, a preset pops them at most every 10 s, the shine crosses a card every 45 s (was 12; Full only).
 - **Less redrawing**: the card layer runs at 10 frames a second at rest and 30 only while something moves; the rims follow the level 5 times a second (was 10); embers repaint only the spots they move through and nothing between bursts; Aether's window no longer repaints for the obsidian glow. Drawn on Linux (Off unchanged, Full, Calm, bone, obsidian, embers, both settings panels); not built for a DAW, CPU not measured on a real machine.
+
+### Sanctum 0.9.0 (2026-12-14): wide, bold plates, six bays, one view
+- **All 22 plates re-rendered wider and bolder** (Kristoff: the controls and the writing were too small to read). A bay is 219 x 500 (was 146 x 500); the plates are drawn 900 wide in Blender (was 600) with the extra width given to the controls and the writing, not to empty space: knobs, selectors, toggles and buttons about 1.4 to 1.6 times, every label about 2 times and never smaller than about 7.5 points on the plate, card names and maker lines bigger and brighter. Same light, materials, heroes and controls; no control added or removed. Flagellant (its own 2D script) gets the same treatment, with its knob rows re-spread to fit.
+- **Three card fixes:** Brand's TYPE switch stands alone in the middle with its six words spread round it (they crowded); Litany's four frequency knobs each carry their range (2K-20K, 500-8K, 100-1K, 20-300) instead of one FREQUENCY word over all four; the In switches are bigger across but no taller, so their shadow no longer runs over OUT.
+- **One view, six bays:** the window shows six bays side by side at full size, with no black space round them (window 1442 x 800, the rack 1402 x 608); BAYS < > or the wheel scroll to the other two. The VIEW button (BIG / ALL) is gone, since the plates themselves are now big; drag the window's corner to make it all bigger (the plates are 2x images). The value plaque, the card preset bars and the Chapel tag have bigger writing.
+- Not built for a DAW; the window was not drawn by the real editor here (its screenshot tool needs X11 headers this machine doesn't have), only composed from the rendered plates.
 
 ### Sanctum 0.7.0 (2026-12-14): the Rite frame, bigger plates, 100 chain presets, presets on every card
 - **Window on the Rite frame, as Conflagration's** (`RackEditor`, `sk::rite::Editor`, 1360 x 992): title and mark, the preset chip with arrows (now a real dropdown: it was never wired to a menu), gear, help, the big bottom buttons (VIEW, BAYS < >, DELTA, MATCH, LOW LATENCY, MONITOR, BYPASS), a hint line with the chain, a footer. Input, Output, Moon and Age are in the gear drawer; Chapel Blend sits in the rack's footer. The rack (walnut cheeks, rail, Side Chapel strip, 7.1 meter) is the stage.

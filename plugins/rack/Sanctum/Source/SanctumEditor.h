@@ -147,7 +147,7 @@ namespace snc::ui
         void tick (const snc::Dsp::View& v, int module);   // 30 times a second: the card it holds now, the meters and the parts
         void showValue (Part* p) { if (shown != p) { shown = p; repaint(); } }
         int module() const { return id; }
-        static constexpr int kW = 146, kH = 500;
+        static constexpr int kW = 219, kH = 500;
         const int bay;
 
     private:
@@ -168,7 +168,7 @@ namespace snc::ui
         float t = 0.0f;                          // seconds, for the candle and the trembles
         bool hover = false, lastIn = true, dragStarted = false;
         Part* shown = nullptr;
-        juce::Rectangle<int> nameArea { 18, 14, 110, 34 };
+        juce::Rectangle<int> nameArea { 20, 10, 179, 46 };
     };
 
     // One preset bar above a bay: a card's own presets (< name > and a menu), for the card in that bay.
@@ -195,9 +195,8 @@ namespace snc::ui
     };
 
     //==========================================================================
-    // The rack itself: the lunchbox, drawn in the stage of the Rite frame (RackEditor). Two views: ALL (eight bays at design size) and
-    // BIG (the same plates at 1.4 times, six bays at a time; scroll with BAYS < >, the wheel, or the rail). Plates are rendered images
-    // at 2x, so the bigger view is not blurred.
+    // The rack itself: the lunchbox, drawn in the stage of the Rite frame (RackEditor). Six of the eight bays show at a time, on wide plates
+    // (219 x 500) with big controls and writing; BAYS < > or the wheel scroll. Plates are rendered images at 2x, so the window scales up sharp.
     class Window : public juce::Component, public juce::DragAndDropContainer, private juce::Timer
     {
     public:
@@ -206,13 +205,11 @@ namespace snc::ui
         void paint (juce::Graphics&) override;
         void resized() override { layout(); }
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
-        static constexpr int kW = 1320, kH = 800;
+        static constexpr int kW = 1402, kH = 608;
 
-        bool big() const { return isBig; }
-        void setBig (bool b);
         void scrollBays (int d);
         int firstBay() const { return first; }
-        int visibleBays() const { return isBig ? 6 : 8; }
+        int visibleBays() const { return 6; }
         juce::String chainLine() const;
         float latencyMs() const { return view.latencyMs; }
         int channels() const { return view.channels; }
@@ -228,10 +225,8 @@ namespace snc::ui
         void swapBays (int a, int b);   // trade the two bays' cards (slot params): the chain plays in the new order
         void putCard (int bay, int module);   // a card into a bay; where it was, the bay's old card goes
         friend class Card;
-        float zoom() const { return isBig ? 1.4f : 1.0f; }
-        float pitch() const { return 150.0f * zoom(); }
-        float bayTop() const { return 58.0f + (700.0f - 500.0f * zoom()) * 0.5f; }
-        float bayLeft() const { return ((float) kW - ((float) (visibleBays() - 1) * pitch() + 146.0f * zoom())) * 0.5f; }
+        static constexpr float kPitch = 223.0f, kTop = 58.0f, kFoot = 568.0f;   // a bay every 223 pt, the plates from 58 down to 558, the footer below them
+        float bayLeft() const { return ((float) kW - ((float) (visibleBays() - 1) * kPitch + (float) Card::kW)) * 0.5f; }
 
         SanctumProcessor& proc;
         Look look;
@@ -240,7 +235,6 @@ namespace snc::ui
         std::vector<std::unique_ptr<ModBar>> bars;
         int lastSlots[8] {};
         int first = 0;
-        bool isBig = true;
         std::unique_ptr<Bar> blend;
         juce::Image cheekTex, railTex;   // made once at the scale the window is drawn at
         float texScale = 0.0f;
@@ -254,7 +248,7 @@ namespace snc::ui
     class RackEditor : public sk::rite::Editor
     {
     public:
-        static constexpr int kDesignW = 1360, kDesignH = 992;   // the stage is 1320 x 800: the rack's own size
+        static constexpr int kDesignW = 1442, kDesignH = 800;   // the stage is 1402 x 608: the rack's own size
         explicit RackEditor (SanctumProcessor& p);
         ~RackEditor() override;
         void resized() override;
@@ -266,7 +260,7 @@ namespace snc::ui
         struct Tog { sk::rite::RiteButton* b; int param; };
         SanctumProcessor& typed;
         Window win;
-        sk::rite::RiteButton *viewB = nullptr, *monB = nullptr, *bypB = nullptr;
+        sk::rite::RiteButton *monB = nullptr, *bypB = nullptr;
         std::vector<Tog> toggles;
     };
 }

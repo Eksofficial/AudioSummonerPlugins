@@ -56,6 +56,12 @@ estimate how long to build all 13 planned ones", and a reference photo of silver
   Ferro & Sons (Veil), Halvorsen Broadcast (Litany), Signal Works (Hush), Marlowe Electronics (Binding), Atelier Noir (Brand),
   Bramble & Co. (Undertow, walnut), Lumen Hall (Apse), Kessler Instruments (Measure). No real maker's panel or name is copied. Meters wired: Hush cut, Brand heat, Apse window, Measure LUFS and limiter, latency.
 
+**0.9.0 (2026-12-14, Kristoff: "Wider plates ... the text and various controls to take more space, more readable"; "6 bays but rework the layout so there is no black space"; "Fix and render"):**
+see VERSIONS.md "Sanctum 0.9.0". A bay is 219 x 500 (`Card::kW`); the rack (`Window`) is 1402 x 608 with six bays every 223 points from the top at 58 and the footer at 568;
+no VIEW button. The wide specs are `art/blender/specs_wide_a.py` to `_d.py` (gathered by `specs_wide.py`), written with the helpers in `wide.py` (minimum and label sizes,
+bigger toggles); render each with `PLATE_W=900 python3 -I export.py NAME`, Flagellant with `PLATE_W=900 python3 -I flagellant.py <dir>`, then `python3 -I rack.py <dir>`.
+`export.py NAME 32 LABEL[,LABEL]` re-renders only those controls (the plate, glows and rows stay). See docs/SANCTUM_RERENDER.md.
+
 **0.7.0 (2026-12-14, Kristoff: presets had no dropdown and too few, each module needs its own, controls and text too small, layout like Conflagration):**
 see VERSIONS.md "Sanctum 0.7.0". The window is a `sk::rite::Editor` (`RackEditor`) with the rack in its stage (`Window`, 1320 x 800); VIEW BIG (1.4x, six bays) or ALL;
 chain presets in `SanctumParams.h` `presets()` ("Category, Name"), card presets in `modulePresets (card)` and the files `Modules/<Card>/*.txt` in the presets folder (`id=value` lines).

@@ -16,7 +16,7 @@ HEADER = os.path.join(HERE, "..", "Source", "SanctumArt.h")
 FLAG = sys.argv[1] if len(sys.argv) > 1 and os.path.isdir(sys.argv[1]) else None
 ONLY = [a for a in sys.argv[1:] if not os.path.isdir(a)]
 K = 4
-W, H = 146 * K, 500 * K
+W, H = 219 * K, 500 * K   # the wide bay (the 21 cards are drawn in Blender now; this draws the empty bay's plate)
 CX = W / 2
 RAIL = np.array([0.010, 0.009, 0.009])   # what shows at the plate's rounded corners
 
@@ -543,13 +543,13 @@ for name, s in SPECS.items():
 def empty_plate(rng):
     s = dict(mat="hammer", col=(0.016, 0.015, 0.015), ink=(0.40, 0.36, 0.30), font="IMFellEnglishSC.ttf", tickkind="engrave", metal=(0.25, 0.25, 0.25),
              screw="phillips", border="frame", title="EMPTY", controls=[], sub="", maker="", wear=0.5,
-             text=[("CHOOSE A CARD", CX, 1000, 24, "SpectralMedium.ttf")])
+             text=[("CHOOSE A CARD", CX, 1000, 40, "SpectralMedium.ttf")])
     p = Plate(s, rng)
     # vent slots
     for y in range(420, 1600, 60):
         if 880 < y < 1120: continue
-        sl = (np.abs(p.yy - y) < 10) & (np.abs(p.xx - CX) < 170)
-        e = np.minimum(10 - np.abs(p.yy - y), 170 - np.abs(p.xx - CX))
+        sl = (np.abs(p.yy - y) < 10) & (np.abs(p.xx - CX) < 250)
+        e = np.minimum(10 - np.abs(p.yy - y), 250 - np.abs(p.xx - CX))
         p.h = np.where(sl, p.h - 8 * np.clip(e / 4, 0, 1), p.h)
     return p.render()
 
@@ -616,7 +616,7 @@ def strip_size(path):
 
 def write_header():
     out = ["#pragma once", "", "// Made by art/rack.py from the faceplate specs: do not edit by hand.",
-           "// Where each card's controls and meters sit on its rendered faceplate (bay points, 146 x 500), and the images they use",
+           "// Where each card's controls and meters sit on its rendered faceplate (bay points, 219 x 500), and the images they use",
            "// (Assets/, at 2x). The editor only places, turns and lights these images.", "",
            "#include <vector>", "", "namespace snc::art", "{",
            "    enum Kind { knob, sel, toggle, button, needle, lamp, ladder, grid, flame, overlay, eye, slider, dial, spin, glow };",
@@ -684,21 +684,22 @@ def write_header():
     fl = os.path.join(HERE, ".fl_layout.json")
     if os.path.exists(fl):
         lay = json.load(open(fl)); L = lay["layout"]
+        z = 1.4 if lay.get("bay", [146])[0] > 146 else 1.0          # the wide plate has bigger parts: grow their hit areas
         rows = []
         pids = dict(vow="fl_vow", penance="fl_penance", omen="fl_omen", absolution="fl_absolution", tithe="fl_tithe", communion="fl_communion", veil="fl_veil")
         for kb in L["knobs"]:
             nm = "knob_" + kb["id"]; fw = lay["strips"][nm] // 2
             rows.append(f'{{ knob, "{pids[kb["id"]]}", {kb["x"] / K:g}f, {kb["y"] / K:g}f, "fl_{nm}_png", {fw}, {kb["R"] / K + 3:g}f, {{}} }}')
-        v = L["voice"]; rows.append(f'{{ sel, "fl_voice", {v["x"] / K:g}f, {v["y"] / K:g}f, "fl_lever_png", {lay["lever"] // 2}, 14.0f, {{0, 1, 2}} }}')
-        t = L["toggle"]; rows.append(f'{{ toggle, "fl_sacrifice", {t["x"] / K:g}f, {t["y"] / K:g}f, "fl_toggle_png", {lay["toggle"] // 2}, 9.0f }}')
-        b = L["button"]; rows.append(f'{{ button, "fl_confess", {b["x"] / K:g}f, {b["y"] / K:g}f, "fl_button_png", {lay["button"] // 2}, 8.0f }}')
+        v = L["voice"]; rows.append(f'{{ sel, "fl_voice", {v["x"] / K:g}f, {v["y"] / K:g}f, "fl_lever_png", {lay["lever"] // 2}, {14 * z:g}f, {{0, 1, 2}} }}')
+        t = L["toggle"]; rows.append(f'{{ toggle, "fl_sacrifice", {t["x"] / K:g}f, {t["y"] / K:g}f, "fl_toggle_png", {lay["toggle"] // 2}, {9 * z:g}f }}')
+        b = L["button"]; rows.append(f'{{ button, "fl_confess", {b["x"] / K:g}f, {b["y"] / K:g}f, "fl_button_png", {lay["button"] // 2}, {8 * z:g}f }}')
         m = L["meter"]
         rows.append(f'{{ needle, nullptr, {m["x"] / K:g}f, {m["y"] / K:g}f, "fl_needle_png", 0, 0, {{}}, mod, 0, 0.0f, 20.0f, 1, -58.0f, 58.0f, {lay["needle_pivot"] / 2:g}f }}')
         c = L["candle"]; rows.append(f'{{ flame, nullptr, {c["x"] / K:g}f, {c["y"] / K:g}f, "fl_flame_png", 0, 0, {{}}, mod, 2, 0.0f, 1.0f }}')
         for i, g in enumerate(L["guilt"]):
             rows.append(f'{{ lamp, nullptr, {g["x"] / K:g}f, {g["y"] / K:g}f, nullptr, 0, {g["r"] / K:g}f, {{}}, mod, 1, {i * 0.2:g}f, {i * 0.2 + 0.2:g}f, 0, 0, 0, 0, 0, 0, 1, 1, false, false, "fl_lamp_png" }}')
         rows.append('{ overlay, nullptr, 0.0f, 0.0f, "fl_soot_png", 0, 0, {}, mod, 1, 0.0f, 1.0f }')
-        sx, sy = L["sigil"]; rows.append(f'{{ eye, "fl_heresy", {sx / K:g}f, {(sy + 10) / K:g}f, "fl_eye_glow_png", 0, 12.0f }}')
+        sx, sy = L["sigil"]; rows.append(f'{{ eye, "fl_heresy", {sx / K:g}f, {(sy + 10) / K:g}f, "fl_eye_glow_png", 0, {12 * z:g}f }}')
         out.append('            { 22, "fl_plate_png", {')
         out += ["                " + r + "," for r in rows]
         out.append("            } },")
