@@ -127,6 +127,13 @@ namespace gdy
             { "Tavern",       { { pTempo, 148 }, { pSwing, 14 }, { pInst, 0 }, { pKey, 7 }, { pMode, 3 }, { pDrone, 0 } } },
             { "Ride out",     { { pTempo, 112 }, { pInst, 5 }, { pMode, 3 } } },
             { "Empty",        { { pTempo, 120 }, { pInst, 0 }, { pDrone, 0 } } },
+            // 0.4: use the shape controls, the effects, the drone level, the octave and the kit
+            { "Hall Lute",        { { pTempo, 92 }, { pInst, 0 }, { pMacro0 + 0, 65 }, { pMacro0 + 1, 70 }, { pMacro0 + 2, 60 }, { pMacro0 + 3, 55 }, { pReverb, 60 }, { pSize, 80 }, { pEcho, 20 }, { pRepeats, 40 }, { pConsort, 15 }, { pDrone, 1 }, { pDroneLvl, 30 }, { pOctave, 1 }, { pVolume, 85 } } },
+            { "Rough Gurdy Dance", { { pTempo, 134 }, { pSwing, 22 }, { pInst, 1 }, { pMacro0 + 4, 45 }, { pMacro0 + 5, 65 }, { pMacro0 + 6, 75 }, { pMacro0 + 7, 80 }, { pDrone, 1 }, { pDroneLvl, 65 }, { pDrive, 40 }, { pReverb, 20 }, { pEcho, 8 }, { pConsort, 10 }, { pKitPitch, 60 }, { pKitDecay, 35 }, { pKitLevel, 90 } } },
+            { "Shawm Fanfare",     { { pTempo, 108 }, { pInst, 2 }, { pMode, 3 }, { pMacro0 + 8, 70 }, { pMacro0 + 9, 60 }, { pMacro0 + 10, 25 }, { pMacro0 + 11, 45 }, { pDrone, 0 }, { pDrive, 25 }, { pReverb, 45 }, { pSize, 70 }, { pEcho, 25 }, { pRepeats, 30 }, { pConsort, 60 }, { pOctave, 2 } } },
+            { "Bagpipe Lament",    { { pTempo, 66 }, { pInst, 3 }, { pMacro0 + 12, 50 }, { pMacro0 + 13, 70 }, { pMacro0 + 14, 40 }, { pMacro0 + 15, 25 }, { pDrone, 1 }, { pDroneLvl, 70 }, { pReverb, 55 }, { pSize, 75 }, { pConsort, 0 }, { pKitLevel, 40 }, { pKitDecay, 70 } } },
+            { "Chant And Bells",   { { pTempo, 60 }, { pInst, 6 }, { pMacro0 + 24, 45 }, { pMacro0 + 25, 70 }, { pMacro0 + 26, 50 }, { pMacro0 + 27, 40 }, { pDrone, 1 }, { pDroneLvl, 45 }, { pReverb, 80 }, { pSize, 90 }, { pEcho, 35 }, { pRepeats, 55 }, { pConsort, 45 }, { pBellDamp, 40 }, { pKitPitch, 40 }, { pKitDecay, 80 }, { pKitLevel, 60 }, { pVolume, 82 } } },
+            { "Recorder Round",    { { pTempo, 118 }, { pSwing, 8 }, { pInst, 4 }, { pMacro0 + 16, 55 }, { pMacro0 + 17, 35 }, { pMacro0 + 18, 45 }, { pMacro0 + 19, 40 }, { pDrone, 0 }, { pReverb, 30 }, { pEcho, 30 }, { pRepeats, 50 }, { pConsort, 80 }, { pDrive, 0 }, { pOctave, 2 } } },
         };
         return p;
     }

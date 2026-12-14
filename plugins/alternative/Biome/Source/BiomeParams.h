@@ -108,6 +108,28 @@ namespace bio
         add ("Factory Floor",   { { pCat0 + 0, cMachines }, { pCat0 + 1, cMetal }, { pCat0 + 2, cImpacts }, { pEnv, 4 }, { pBCat0, cMachines }, { pBLvl0, -12 }, { pDen0 + 0, 12 }, { pDen0 + 1, 18 }, { pRoom, 60 } });
         add ("Sparse",          { { pActivity, 40 }, { pBLvl0, -20 } });
         add ("Busy",            { { pActivity, 180 }, { pBLvl0, -10 } });
+        // 1.1: six layers, both beds, per-layer levels and pitch spread, Height, Variation, Level and Ceiling
+        add ("Jungle Dawn, Six Layers", { { pCat0 + 0, cBirds }, { pCat0 + 1, cInsects }, { pCat0 + 2, cFrogs }, { pCat0 + 3, cAnimals }, { pCat0 + 4, cFoliage }, { pCat0 + 5, cWater }, { pEnv, 1 }, { pRoom, 50 }, { pAir, 60 },
+            { pLvl0 + 0, 0 }, { pLvl0 + 1, -6 }, { pLvl0 + 2, -9 }, { pLvl0 + 3, -4 }, { pLvl0 + 4, -10 }, { pLvl0 + 5, -8 },
+            { pDen0 + 0, 40 }, { pDen0 + 1, 30 }, { pDen0 + 2, 12 }, { pDen0 + 3, 6 }, { pDen0 + 4, 20 }, { pDen0 + 5, 8 },
+            { pRng0 + 0, 90 }, { pRng0 + 3, 60 }, { pRng0 + 4, 12 }, { pRng0 + 5, 40 }, { pPit0 + 0, 55 }, { pPit0 + 1, 20 }, { pPit0 + 3, 45 },
+            { pBCat0, cWind }, { pBLvl0, -20 }, { pBCat0 + 1, cWater }, { pBLvl0 + 1, -22 }, { pBWide0, 100 }, { pBWide0 + 1, 70 },
+            { pVariation, 80 }, { pHeight, 65 }, { pActivity, 110 }, { pLevel, -1 } });
+        add ("Harbour Dusk",    { { pCat0 + 0, cBirds }, { pCat0 + 1, cBells }, { pCat0 + 2, cMetal }, { pCat0 + 3, cVoices }, { pCat0 + 4, cCreaks }, { pCat0 + 5, cWater }, { pEnv, 6 }, { pRoom, 40 }, { pAir, 55 },
+            { pLvl0 + 0, -3 }, { pLvl0 + 1, -8 }, { pLvl0 + 2, -9 }, { pLvl0 + 3, -12 }, { pLvl0 + 4, -9 }, { pLvl0 + 5, -6 },
+            { pDen0 + 0, 14 }, { pDen0 + 1, 2 }, { pDen0 + 2, 5 }, { pDen0 + 3, 6 }, { pDen0 + 4, 7 }, { pDen0 + 5, 18 },
+            { pRng0 + 0, 120 }, { pRng0 + 1, 200 }, { pRng0 + 2, 60 }, { pRng0 + 3, 45 }, { pRng0 + 4, 25 }, { pRng0 + 5, 30 },
+            { pBCat0, cWater }, { pBLvl0, -14 }, { pBCat0 + 1, cWind }, { pBLvl0 + 1, -24 }, { pHeight, 40 }, { pVariation, 70 }, { pCeiling, -2 } });
+        add ("Ruined Temple, Quiet", { { pCat0 + 0, cWater }, { pCat0 + 1, cCreaks }, { pCat0 + 2, cBells }, { pCat0 + 3, cInsects }, { pCat0 + 4, cImpacts }, { pCat0 + 5, cVoices }, { pEnv, 4 }, { pRoom, 75 }, { pAir, 35 },
+            { pLvl0 + 0, -4 }, { pLvl0 + 1, -8 }, { pLvl0 + 2, -14 }, { pLvl0 + 3, -12 }, { pLvl0 + 4, -10 }, { pLvl0 + 5, -20 },
+            { pDen0 + 0, 6 }, { pDen0 + 1, 3 }, { pDen0 + 2, 1 }, { pDen0 + 3, 10 }, { pDen0 + 4, 2 }, { pDen0 + 5, 1 },
+            { pRng0 + 0, 20 }, { pRng0 + 2, 70 }, { pRng0 + 5, 120 }, { pPit0 + 2, 10 }, { pPit0 + 5, 60 },
+            { pBCat0, cWind }, { pBLvl0, -26 }, { pBWide0, 40 }, { pVariation, 45 }, { pActivity, 70 }, { pHeight, 20 } });
+        add ("Steady Machine Hall", { { pCat0 + 0, cMachines }, { pCat0 + 1, cMetal }, { pCat0 + 2, cImpacts }, { pCat0 + 3, cVoices }, { pCat0 + 4, cFire }, { pCat0 + 5, cCreaks }, { pEnv, 4 }, { pRoom, 65 }, { pAir, 40 },
+            { pLvl0 + 0, -6 }, { pLvl0 + 1, -9 }, { pLvl0 + 2, -8 }, { pLvl0 + 3, -16 }, { pLvl0 + 4, -14 }, { pLvl0 + 5, -12 },
+            { pDen0 + 0, 25 }, { pDen0 + 1, 20 }, { pDen0 + 2, 9 }, { pDen0 + 3, 3 }, { pDen0 + 4, 10 }, { pDen0 + 5, 4 },
+            { pRng0 + 0, 35 }, { pRng0 + 1, 25 }, { pRng0 + 2, 18 }, { pPit0 + 0, 5 }, { pPit0 + 1, 10 }, { pPit0 + 2, 15 },
+            { pBCat0, cMachines }, { pBLvl0, -12 }, { pBWide0, 60 }, { pBCat0 + 1, cMetal }, { pBLvl0 + 1, -30 }, { pVariation, 30 }, { pHeight, 15 }, { pLevel, -2 } });
         return ps;
     }
     inline const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p = makePresets(); return p; }

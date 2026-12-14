@@ -118,6 +118,13 @@ namespace stc
                                    { pHabit0, 0 }, { pHabit0 + 1, 0 }, { pHabit0 + 2, 0 }, { pHabit0 + 3, 0 } });
         add ("Distant Bells",   { { pDensity, 40 }, { pGap, 6000 }, { pClump, 0 }, { pSpread, 0.5f }, { pDepth, 95 }, { pRoom, 70 }, { pLength, 120 }, { pVary, 25 } });
         add ("Close And Dry",   { { pDepth, 0 }, { pRoom, 0 }, { pWidth, 100 }, { pSpread, 1 } });
+        // 1.2: all eight slots with Habit, Rate and Level, and the loop, seed, variations, auto-start and output settings
+        add ("Eight Voices, Wetland Dawn", { { pStart, 4 }, { pSpan, 5 }, { pLength, 150 }, { pDensity, 110 }, { pClump, 35 }, { pGap, 700 }, { pSpread, 2.5f }, { pVary, 45 }, { pWidth, 90 }, { pDepth, 55 }, { pRoom, 40 },
+                                   { pLoop, 1 }, { pSeed, 123 }, { pVariations, 4 }, { pHabit0 + 0, 1 }, { pRate0 + 0, 22 }, { pLvl0 + 0, 0 }, { pHabit0 + 1, 1 }, { pRate0 + 1, 12 }, { pLvl0 + 1, -4 }, { pHabit0 + 2, 2 }, { pRate0 + 2, 9 }, { pLvl0 + 2, -6 }, { pHabit0 + 3, 7 }, { pRate0 + 3, 5 }, { pLvl0 + 3, -8 }, { pHabit0 + 4, 5 }, { pRate0 + 4, 6 }, { pLvl0 + 4, -10 }, { pHabit0 + 5, 9 }, { pRate0 + 5, 3 }, { pLvl0 + 5, -12 }, { pHabit0 + 6, 3 }, { pRate0 + 6, 10 }, { pLvl0 + 6, -7 }, { pHabit0 + 7, 8 }, { pRate0 + 7, 4 }, { pLvl0 + 7, -9 }, { pOutput, -1 } });
+        add ("Eight Voices, Long Night", { { pStart, 21 }, { pSpan, 9 }, { pLength, 210 }, { pDensity, 80 }, { pClump, 12 }, { pGap, 3000 }, { pSpread, 1.5f }, { pVary, 60 }, { pWidth, 100 }, { pDepth, 85 }, { pRoom, 55 },
+                                   { pLoop, 1 }, { pSeed, 808 }, { pVariations, 3 }, { pAuto, 0 }, { pHabit0 + 0, 6 }, { pRate0 + 0, 8 }, { pLvl0 + 0, 0 }, { pHabit0 + 1, 9 }, { pRate0 + 1, 4 }, { pLvl0 + 1, -3 }, { pHabit0 + 2, 6 }, { pRate0 + 2, 5 }, { pLvl0 + 2, -5 }, { pHabit0 + 3, 4 }, { pRate0 + 3, 3 }, { pLvl0 + 3, -8 }, { pHabit0 + 4, 9 }, { pRate0 + 4, 2 }, { pLvl0 + 4, -10 }, { pHabit0 + 5, 6 }, { pRate0 + 5, 6 }, { pLvl0 + 5, -6 }, { pHabit0 + 6, 3 }, { pRate0 + 6, 2 }, { pLvl0 + 6, -12 }, { pHabit0 + 7, 8 }, { pRate0 + 7, 1 }, { pLvl0 + 7, -14 }, { pCeiling, -2 } });
+        add ("One-Shot Take, No Loop", { { pLoop, 0 }, { pLength, 40 }, { pStart, 12 }, { pSpan, 2 }, { pDensity, 140 }, { pClump, 40 }, { pGap, 300 }, { pDepth, 30 }, { pRoom, 20 }, { pSeed, 5 }, { pVariations, 6 }, { pDry, 0 },
+                                   { pLvl0, 2 }, { pLvl0 + 1, -2 }, { pLvl0 + 2, -4 }, { pLvl0 + 3, 0 } });
         return ps;
     }
     inline const std::vector<sk::Preset>& presets() { static const std::vector<sk::Preset> p = makePresets(); return p; }

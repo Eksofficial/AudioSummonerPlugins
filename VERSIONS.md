@@ -318,6 +318,12 @@ New presets only, appended at the end of each list; no existing preset, default 
 - Forged: 4 presets using Low Cut, Velocity and Volume (Forged presets change the master section only, so Pad Levels stay out by design).
 - Slumber: 5 presets using Whorl (its Mix is 0 until a preset raises it), Texture, Motion, the Envelope and Random sources and matrix entries, Loop Source and Loop Position.
 
+### Richer presets, batch 2: Biome 1.1.0, Starchaser 1.2.0, Gurdy 0.4.0 (2026-12-14): new presets for settings no preset used
+New presets only, appended at the end of each list; no existing preset, default or sound changed. First guesses, unheard.
+- Biome: 4 presets using all six layers, both beds, each layer's Level, Range and Pitch Spread, bed Width, Variation, Height, Level and Ceiling.
+- Starchaser: 3 presets using all eight slots (Habit, Rate, Level), Loop on and off, Seed, Variations, Auto-start, Output and Ceiling.
+- Gurdy: 6 presets using each instrument's four shape controls, the Octave, the Drone level, Reverb Size, Echo and Repeats, Consort, Drive, Bell Damp and the Kit.
+
 ### Preset audit fixes: Liturgy 1.17.2, Reckoner 1.22.3, Shellshock 2.0.4 (2026-12-14): three presets asked for values outside their range
 - Liturgy "Chaos Daemon" asked for Unison 8 (the range is 1 to 7) and set Formant and Shift twice (the later value won). Now Unison 7 and each set once; the sound is unchanged.
 - Reckoner "Game: Underwater" asked for a Low Pass of 900 Hz (the range starts at 2000), so it always ran at 2000. It now says 2000. The sound is unchanged; if 900 Hz was meant, the range has to go lower (not done: it moves the dial for every preset).
