@@ -191,3 +191,10 @@ Presets that set three settings or fewer (not counting the first, which is the I
 | Warden | 34 | 30 | 97 % | 8.2 | 56 |
 | Wayfarer | 14 | 25 | 36 % | 5.2 | 11 |
 | Whorl | 26 | 70 | 44 % | 5.4 | 10 |
+
+## Status of the richer presets (2026-12-14)
+
+New presets are appended at the end of each list (existing indices and sounds unchanged) and are unheard first guesses.
+Done, in five commits on `claude/fervent-heisenberg-cqrbil`: Wayfarer, Masquerade, Lich, Delve, Forged, Slumber (with Whorl), Biome, Starchaser, Gurdy, Chantry, Reckoner, Exorcist, Herald, Prism, Vault, Beastiary, Revenant, Siegecraft.
+By design, not touched: Hallmark (Peak, Squash Alarm and Auto Export are left alone by presets), Forged's Pad Levels (presets change the master section only), Herald's Mode / Scan / Look-ahead, Vessel's structural settings (Bands, Walls, Wall Height, Wall Leak), Exorcist's Listen.
+Not done yet: Carrion, Sanctum, Puppeteer, Atlas, Conflux, Harbinger, Vane, Temper, Thud, Fray, Warden, Anvil, Nimbus, Cataclysm, Reaver, Farcall, the thin tables (Orbit, GoblinGate, SirLongbody, Leyline), and the standalones' own tables (Matterize, Warband, Apothecary, Upmix71, Hollow, Pan71, Masonry, DownmixCheck). Matterize already uses every parameter in its 19 presets; Conflagration's 63 starter patches all render (0 failed).
