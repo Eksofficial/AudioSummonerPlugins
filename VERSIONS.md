@@ -91,7 +91,7 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Prism | 2.28.0 |
 | | | Vane | 1.21.1 |
 | | | Chantry | 1.27.0 |
-| | | Reckoner | 1.22.2 |
+| | | Reckoner | 1.23.0 |
 | | | Nimbus | 1.18.0 |
 | | | Anvil | 1.16.0 |
 | | | Warden | 1.6.0 |
@@ -116,6 +116,11 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Reckoner 1.23.0 (2026-12-14): the 3D look
+- **Reckoner gets Prism's 3D look** (the kit's, Anvil 1.15.0): all three pages (MAIN, EXTRAS, GAME) now sit on Blender-rendered plates in both skins, clean and flat, the dark skin on the plain grey back. Captions, arcs, pointers, lit keys, values, the screens with their CRT effects and the faders stay drawn on top. The sound is unchanged. Assets about 4.1 MB.
+- While EXPAND fills the window with the EQ screen, Reckoner shows its flat drawing; the Learn and Match keys, which change with the mode, stay drawn flat over the plate.
+- Drawn on Linux in both skins on every page with no settings file; not built for a DAW.
 
 ### Beastiary 1.28.0 (2026-12-14): card effects only on a card that wakes, hairline veins
 - **A card wakes** while the pointer is on it or one of its controls is being turned, and only while its main control is at the top of its range: Pack Size at 32 (I), Hunger at 100 % (II), Distance at 120 m (III), Reverb at 100 % (IV), Pack Level at +12 dB (V). It fades in, then fades out three seconds after. With the effects on (Calm or Full), the rest of the window and the plate look exactly as with them off: no stone, fog, glow or sigil.
