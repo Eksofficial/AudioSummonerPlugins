@@ -101,9 +101,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Throng | 1.0.1 |
 | | | Conflagration | 0.9.0 |
 | | | Sanctum | 0.6.0 |
-| | | Gurdy | 0.2.0 |
-| | | Forged | 0.2.0 |
-| | | Pestilence | 0.1.0 |
+| | | Gurdy | 0.3.0 |
+| | | Forged | 0.3.0 |
+| | | Pestilence | 0.2.0 |
 | | | Carrion | 0.1.0 |
 | | | Thalassa | 1.1.0 |
 | DownmixCheck | 1.10.1 | Behemoth | 1.11.0 |
@@ -116,6 +116,39 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | Scribe | 1.4.2 | | |
 
 ## Changelog
+
+### Pestilence 0.2.0 (2026-12-14): the window rebuilt on the house layout
+- The window is the house's wide Hand (`sk::ui::Editor`, `EditorSpec::frame = 3`, soft skin), beside Beastiary, with Pestilence's own
+  accent, a bile yellow-green. It replaces the 1280 x 840 window of 0.1.0, which was laid out apart from the other plugins and did not
+  follow the sound.
+- Plate: Kind A and Kind B, the swarm seen from above, Behaviour and the four Actions (notes 36 to 39), Run, Hold and Silence. Two tabs:
+  Swarm, with cards in the order the sound flows (I the swarm, II the mood, III the place, IV the room, V the output), and Export (Loop
+  Length, Variations, Render and the drag chip). Every control of 0.1.0 is kept. `docs/PESTILENCE.md` "The window (0.2.0)".
+- The footer names both kinds when Blend is up ("120 rats and maggots"); before, it named Kind A only.
+- The engine is unchanged; `pestilence_test` passes. The window is drawn on Linux with the screenshot harness: no layout faults. Not built
+  for Windows or macOS.
+
+### Forged 0.3.0 (2026-12-14): the window rebuilt on the house layout
+- The window is the house's wide Hand (`sk::ui::Editor`, `EditorSpec::frame = 3`, soft skin), like Beastiary and Conjure, with Forged's own
+  accent, a hot iron red. It replaces the 1280 x 900 window of 0.2.0, which was laid out apart from the other plugins and did not follow the
+  sound.
+- Plate: the sixteen pads, "Around you" (where the chosen layer sits and moves) and the chosen pad (rename by double-click, Play, layers,
+  Copy to, Restore, the layer tiles with Mute and Solo, Silence all, Bank, Notes 36 to 51 only, Fold to stereo). The gear holds LFE Send.
+- Two tabs in the order the sound flows. Pad and layer: I the pad, II the source, III the place. Master and render: I the texture, II the
+  hall, III the finish, IV the render. Every control of 0.2.0 is kept. `docs/FORGED.md` "The window (0.3.0)".
+- The engine is unchanged; `forged_test` passes. The window is drawn on Linux with the screenshot harness, both tabs: no layout faults. Not
+  built for Windows or macOS.
+
+### Gurdy 0.3.0 (2026-12-14): the window rebuilt on the house layout
+- The window is the house's wide Hand (`sk::ui::Editor`, `EditorSpec::frame = 3`, soft skin), like Beastiary and Conjure, with Gurdy's own
+  accent, rose madder. It replaces the 0.2.0 window, which was laid out apart from the other plugins and did not follow the sound.
+- Plate, always in view: the pattern strip (A to D, Chain, Copy to, Record, Clear, Pattern on, Follow host or Free run, Tempo, Swing) and
+  the grid (twelve drum rows, the melody row, the chain). The gear holds Bend range, Mod wheel target and the MIDI map; the expand button
+  fills the window with the grid.
+- Cards in the order the sound flows: I the voice, II the mode, III the kit, IV the hall, V the punch-ins, VI the out (Volume, Drag MIDI,
+  Render stems, Drag stems). Every control of 0.2.0 is kept. It opens at 1.35, as the grid is dense. `docs/GURDY.md` "The window (0.3.0)".
+- The engine is unchanged; `gurdy_test` passes. The window is drawn on Linux with the screenshot harness: no layout faults. Not built for
+  Windows or macOS.
 
 ### Prism 2.26.1 (2026-12-14): the 3D look, clean and flat
 - The 3D look (still a test, off by default: the preset menu's "3D look (test, MAIN page)") is rendered again with a clean, flat light, in both skins. Four soft lights from every side take the place of the one cool key, no part casts a shadow on another, and the grime, scratches, worn edges and fingerprints are gone, so the keys and knobs no longer sit in dark rings. Only the plates in `Assets/` changed; the live parts drawn in code are the same.

@@ -1,4 +1,4 @@
-# Pestilence (0.1.0)
+# Pestilence (0.2.0)
 
 Swarms for games and film: up to four hundred small creatures moving round the listener in 3D, every sound synthesized from how the
 creature makes it and nothing sampled. Eight kinds, two of them mixed by Blend, six behaviours, one-shot actions on MIDI notes and
@@ -16,7 +16,7 @@ background and dragged out as WAV files for a game. Group `instruments`. Kit ins
 - `Source/PestilenceDsp.h`: the kit's Dsp contract: parameters, Run, MIDI, the window's events.
 - `Source/PestilenceRender.h`: the offline renders for the export (loop, ladder, actions) and the file names.
 - `Source/PestilenceParams.h`: 18 parameters, 18 presets, help.
-- `Source/PestilenceEditor.*`: the window, 1280 x 840 at design size, scaled, in the Grimoire look.
+- `Source/PestilenceEditor.*`: the window on the kit's `sk::ui::Editor` (since 0.2.0; see "The window").
 - `tests/pestilence_test.cpp`: the offline test (below).
 
 ## The creatures
@@ -80,13 +80,17 @@ dragged out are removed when the window closes.
 - Names: `Pestilence_Rats_Loop.wav`, `Pestilence_Rats_Loop_Agit3.wav` (the third step, Agitation 50), `Pestilence_Rats_Scatter_01.wav`;
   with two kinds heard, `Pestilence_Rats-Flies_...`.
 
-## The window
-Three panels in the Grimoire look: the swarm seen from above (you in the middle facing up, every creature a dot, Kind A in ember and Kind
-B in old gold, full voices ringed, the mass a faint cloud, rings at 1, 2, 5, 10 and 20 m), the actions, Run, Hold and Silence and the
-note map; the creatures (two pickers with a drawing of each kind, Blend, Count, Agitation, Speed, Size, Behaviour, Surface); Place
-(Distance, Spread, Height, Room, Seed, Volume), the export with its drag chips, and the output (a meter per speaker, Headphones, LFE Send,
-the limiter). The header has Undo and Redo (Ctrl or Cmd + Z, up to 100 steps) and the preset bar (factory and your own presets, save,
-delete, the folder, and arrows).
+## The window (0.2.0)
+The house's wide Hand (`EditorSpec::frame = 3`, soft skin) with Pestilence's own accent, a bile yellow-green, beside Beastiary, its closest
+relative. Design size 900 x 624, scaled.
+- **Plate**: Kind A and Kind B (a drawing of each kind; Kind B says how many of the swarm are its kind) on the left; the swarm seen from
+  above in the middle (you facing up, rings at 2 and 5 m, every creature a dot, the count heard up close); Behaviour and the four Actions
+  (notes 36 to 39) on the right; Run (Off, With host, Always), Hold and Silence under the map. The gear holds the rarer settings.
+- **Tabs** under the plate: Swarm and Export.
+- **Swarm cards, in the order the sound flows**: I the swarm (Count, Blend, Size, Seed), II the mood (Agitation, Speed), III the place
+  (Distance, Spread, Height, Surface), IV the room (Room), V the output (Volume, a meter per speaker, LFE Send, Headphones, the limiter).
+- **Export**: Loop Length and Variations, and Render with a drag chip for the seamless loop, the Agitation ladder and the action variations.
+- Footer: Agitation, Behaviour, Run, the output format and the swarm's size and kinds ("120 rats and maggots" when Blend is up). Undo and Redo and the preset bar are the house ones.
 
 ## Presets
 Plague cellar, Fly-blown corpse, Locust cloud, Bat cave startled, Spider nest, Rats in the walls, Maggot pit, Moths at the lantern, Swarm

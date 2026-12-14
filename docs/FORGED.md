@@ -1,4 +1,4 @@
-# Forged (0.2.0)
+# Forged (0.3.0)
 
 Cinematic hits, swings, braams and risers, every sound a physical model and nothing sampled. Sixteen pads of up to four layers, a
 drive into a short metallic Texture delay pair (after the SOMA Lyra-8 FX), a Hall and a finishing chain, out in stereo, 5.1 or 7.1.
@@ -36,7 +36,7 @@ had lost from the prototype (`reference/forge-v2-dsp.js`): the Punch knob, Body 
 - `Source/ForgedRender.h`: the offline render (takes, stems, WAV files in stereo, 5.1 and 7.1), plain C++.
 - `Source/ForgedParams.h`: 35 parameters (17 master, 16 pad levels, two switches), 8 master presets, help.
 - `Source/ForgedProcessor.h`: saves the window's bank with the session and tells the host when the pads change.
-- `Source/ForgedEditor.*`: the window, 1280 x 900, Grimoire look (ember for on and live, old gold for the pads, blood for brass and the limiter).
+- `Source/ForgedEditor.*`: the window on the kit's `sk::ui::Editor` (since 0.3.0; see "The window").
 - `tests/forged_test.cpp`: every pad in stereo, 5.1 and 7.1; every mode and every knob at its ends; the Texture at its extremes; a 40-hit
   burst; seeds; true peaks per pad at Volume 85 and 150; a full voice pool; the level of four modes at 44.1 to 192 kHz; Drive gliding; CPU.
 - `tests/dsp_test.cpp`: MIDI on 7.1; latency and sample-accurate notes at every block phase and host block size; edits with the host
@@ -81,6 +81,19 @@ low-passed, saturating feedback loop that cannot run away. Controls: Texture (mi
   LFE left out) before the limiter, to check a surround pad on headphones; leave it off for the real mix.
 - **Presets** change the master section only; the pads, their levels and the two switches are kept.
 
+## The window (0.3.0)
+The house's wide Hand (`EditorSpec::frame = 3`, soft skin) with Forged's own accent, a hot iron red. Design size 900 x 624, scaled.
+- **Plate**: the sixteen pads (C1 to Eb2) on the left; "Around you" in the middle (where the chosen layer sits and moves, the layers
+  sounding); the chosen pad on the right: its name (double-click to rename), Play, fewer or more layers, Copy to, Restore, the layer tiles
+  (generator, model, Mute and Solo; + Add), Silence all, Bank, Notes 36 to 51 only and Fold to stereo. The gear holds the LFE Send.
+- **Tabs** under the plate, in the order the sound flows: Pad and layer, then Master and render.
+- **Pad and layer**: I the pad (Pad Level, Variation, Takes, Choke), II the source (Strike, Swing, Brass or Rise, the model and its
+  controls), III the place (Level, Pitch, Delay with In beats, Direction, Spread, Hall Send, Movement, Land on end).
+- **Master and render**: I the texture (Texture, Drive, Time, Feedback, Motion, Tone), II the hall (Hall, Size, Pre-delay), III the finish
+  (Smash, Punch, Drive, Layer Grit, Velocity, Volume, Width, Low Cut, the limiter), IV the render (Takes, Format, Stems, Render the pad
+  and the drag chip).
+- Footer: the pad, the layer, the voices sounding, the output format and the limiter. Undo and Redo and the preset bar are the house ones.
+
 ## Automating a pad: why Pad Level
 The pads are engine state, not parameters (a pad has up to four layers of up to ten knobs each). 0.2.0 makes one thing per pad a host
 parameter, **Pad 1 Level** to **Pad 16 Level** (0 to 150 %, smoothed over 20 ms, default 100 %), so a mix can ride or mute each pad. A
@@ -118,4 +131,4 @@ All numbers are from offline renders at 48 kHz unless a rate is named; nothing h
   63 % at 96 and 74 % at 192 kHz, 32 voices at every rate. Brass players lock within about 6 cents at Blow 0.75 at every rate (low roots
   at Blow 0.1 run up to 22 cents sharp at 44.1 and 48 kHz).
 - Not checked: how it sounds, any host, dragging files into a DAW, session save in a host.
-- The window is drawn on Linux with the screenshot harness (1280 x 900): no layout faults.
+- The window is drawn on Linux with the screenshot harness (both tabs): no layout faults.

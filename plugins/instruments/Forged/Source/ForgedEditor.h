@@ -1,17 +1,22 @@
 #pragma once
 
-// Forged's window, 1280 x 900 at design size, scaled by sk::ui::ScaledEditor, in the house's Grimoire look
-// (docs/design-system): soot ground, bone-white text, ember for what is on or live, old gold for the pads, blood
-// for brass; IM Fell English SC for labels and buttons, Spectral for values; the house credit line.
-// Three panels: the sixteen pads and the speaker ring; the chosen pad and its layers; the master section and Render.
-// The pads live in the Dsp's message-thread bank (Dsp::uiBank): the window keeps a copy, applies each edit to it and
-// hands the whole bank back (Dsp::uiEdit), which also keeps the undo steps; when the bank changes from outside (a
-// session restore, a loaded bank file) the window takes it again.
+// Forged's window: the house editor (sk::ui::Editor, the wide Hand, EditorSpec::frame 3) in the soft skin, in Forged's own
+// hot iron red with molten gold.
+//  - The plate: the sixteen pads (play and choose), "around you" (every speaker of the track, every sounding layer, and the
+//    chosen layer's direction, which you can drag), and the chosen pad: its name, Play, its layers (tabs with Mute and Solo),
+//    Copy to, Restore, Silence all, Bank, and the two switches Notes 36 to 51 only and Fold to stereo.
+//  - The cards follow the sound, left to right. Page "PAD AND LAYER": I the pad (its level, variation, takes, choke),
+//    II the source (the chosen layer's generator: type, model and its controls), III the place (where and when the layer
+//    plays). Page "MASTER AND RENDER": I the texture, II the hall, III the finish (and the limiter), IV the render.
+// The pads live in the Dsp's message-thread bank (Dsp::uiBank): the window keeps a copy, applies each edit to it and hands the
+// whole bank back (Dsp::uiEdit), which also keeps the pad undo steps. The header's Undo and Redo step through the pads and the
+// master section as one history, in the order the changes were made.
 
 #include "ForgedProcessor.h"
 #include "ForgedRender.h"
 #include "SkRender.h"
 #include "SkUI.h"
+#include <array>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -19,84 +24,35 @@
 
 namespace fgd::ui
 {
-    namespace c
+    //==========================================================================
+    // The window's side of the pads: its copy of the bank and what is chosen.
+    struct Model
     {
-        // The Grimoire tokens (docs/design-system/README.md, grimoire::col in Grimoire.h), by their token names
-        inline const juce::Colour& bg      = grimoire::col::bg;       // bg
-        inline const juce::Colour& raised  = grimoire::col::bg2;      // bg-raised
-        inline const juce::Colour& glow    = grimoire::col::glow;     // bg-glow
-        inline const juce::Colour& line    = grimoire::col::line;     // line
-        inline const juce::Colour& fg      = grimoire::col::fg;       // fg
-        inline const juce::Colour& muted   = grimoire::col::muted;    // muted
-        inline const juce::Colour& accent  = grimoire::col::ember;    // accent: a live value or an on state
-        inline const juce::Colour& accentHi= grimoire::col::emberHi;  // accent-hi: hover
-        inline const juce::Colour& accent2 = grimoire::col::bone;     // accent-2: the pads
-        inline const juce::Colour& accent3 = grimoire::col::blood;    // accent-3: brass, the limiter
-        inline const juce::Colour& ink     = grimoire::col::ink;      // ink: text on a filled accent
-        constexpr float kRadius = 2.0f;                               // nearly square
-    }
+        explicit Model (ForgedProcessor& p) : proc (p) { bank = dsp().uiBank(); seenRev = dsp().uiRev(); }
+        ForgedProcessor& proc;
+        Bank bank;
+        unsigned seenRev = 0;
+        int sel = 0, layer = 0;
+        Dsp::View view {};
+        bool haveView = false;
+        unsigned lastHits = 0; int flashPad = -1; double flashUntil = 0.0;
 
-    class Look : public juce::LookAndFeel_V4
-    {
-    public:
-        Look();
-        void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float minPos, float maxPos,
-                               juce::Slider::SliderStyle, juce::Slider&) override;
-        int getSliderThumbRadius (juce::Slider&) override { return 11; }
-        juce::Font getPopupMenuFont() override;
-        juce::Font getLabelFont (juce::Label&) override;
+        const Dsp& dsp() const { return proc.engineForUi(); }
+        Pad& pad() { return bank.pads[sel]; }
+        Layer& lay() { return bank.pads[sel].L[juce::jlimit (0, kLayers - 1, layer)]; }
+        // the window's bank to the Dsp (and the audio thread); newStep starts an undo step (a drag is one step)
+        std::function<void (bool newStep)> commit;
+        // the chosen pad or layer changed (or the bank changed from outside): every control reads it again
+        std::function<void()> show;
     };
 
     //==========================================================================
-    class Btn : public juce::Component, public juce::SettableTooltipClient
+    // A value of the chosen pad or layer (not a host parameter) as a slider row in the house look: the label and the
+    // value on one line, the slider under them. onChange gets the value and whether it starts a new undo step.
+    class ValRow : public juce::Component, public juce::SettableTooltipClient
     {
     public:
-        // plain: an outlined button; pad: a pad; tab: a layer tab; small: + and -; type: the generator types (a joined
-        // row, filled in the type's colour when chosen); mode: the modes (no box, an underline when chosen); toggle: a
-        // small switch with a square that fills when on
-        enum Style { plain, pad, tab, small, type, mode, toggle };
-        explicit Btn (Style s = plain) : style (s) {}
-        void paint (juce::Graphics&) override;
-        void mouseDown (const juce::MouseEvent&) override;
-        void mouseUp (const juce::MouseEvent&) override;
-        void mouseEnter (const juce::MouseEvent&) override { repaint(); }
-        void mouseExit (const juce::MouseEvent&) override { repaint(); }
-        void refresh();
-        std::function<juce::String()> text, sub;
-        std::function<bool()> isOn, isDim;
-        std::function<float()> glowAmt;      // a pad's hit flash, 0..1
-        std::function<juce::Colour()> tint;  // the type's colour (type style)
-        std::function<void()> onDown, onClick;
-        float fontSize = 15.0f;
-    private:
-        Style style;
-        bool held = false, lastOn = false, lastDim = false; float lastGlow = 0.0f;
-        juce::String lastText, lastSub;
-    };
-
-    // A labelled slider bound to a parameter: label left, value right, track below
-    class Fader : public juce::Component, public juce::SettableTooltipClient
-    {
-    public:
-        Fader (ForgedProcessor& p, int param, const juce::String& label);
-        void resized() override;
-        void paint (juce::Graphics&) override;
-        void refresh();
-    private:
-        ForgedProcessor& proc;
-        int param;
-        juce::String label;
-        juce::Slider slider;
-        std::unique_ptr<juce::SliderParameterAttachment> att;
-        float last = -1.0f;
-    };
-
-    // The same look for a value of the chosen pad (not a host parameter). onChange gets the value and whether this
-    // change starts a new undo step (the first change of a drag, or any change that is not part of a drag).
-    class PadFader : public juce::Component, public juce::SettableTooltipClient
-    {
-    public:
-        PadFader (double lo, double hi, double def, double step);
+        ValRow (double lo, double hi, double def, double step);
         void resized() override;
         void paint (juce::Graphics&) override;
         void set (const juce::String& label, double value, const juce::String& help);   // without sending
@@ -104,24 +60,148 @@ namespace fgd::ui
         double value() const { return slider.getValue(); }
         std::function<void (double, bool)> onChange;
         std::function<juce::String (double)> format;
-    private:
         juce::Slider slider;
+    private:
         juce::String label;
         bool quiet = false, dragging = false, firstOfDrag = false;
     };
 
-    // The speaker ring: every speaker the track has with its level, every sounding layer as a dot where it plays
-    class Ring : public juce::Component
+    // A row of choices for a value that is not a host parameter (the generator types, the models)
+    class Choices : public juce::Component, public juce::SettableTooltipClient
     {
     public:
-        explicit Ring (const Dsp::View& v) : view (v) {}
         void paint (juce::Graphics&) override;
-        bool folded = false;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseMove (const juce::MouseEvent&) override;
+        void mouseExit (const juce::MouseEvent&) override { hover = -1; repaint(); }
+        std::function<juce::StringArray()> names;
+        std::function<int()> current;
+        std::function<void (int)> onPick;
+        float fontSize = 10.5f;
     private:
-        const Dsp::View& view;
+        juce::Rectangle<int> cell (int i, int n) const;
+        int hover = -1;
     };
 
-    // The newest render, to drag onto a track (every file of it at once): the house drag chip in the Grimoire look
+    // A label and, under it, a box with the value and a small arrow: opens a menu (Takes, Choke, Movement, Format)
+    class Pick : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        explicit Pick (const juce::String& l) : label (l) {}
+        void paint (juce::Graphics&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { repaint(); }
+        std::function<juce::String()> text;
+        std::function<void (juce::Component*)> onClick;
+    private:
+        juce::String label;
+    };
+
+    // A switch for a value that is not a host parameter (In beats, Land on end, Stems per layer), in the house pill look
+    class Toggle : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        explicit Toggle (const juce::String& l) : label (l) {}
+        void paint (juce::Graphics&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        std::function<bool()> isOn;
+        std::function<void()> onToggle;
+    private:
+        juce::String label;
+    };
+
+    // One card's controls, in one or two columns, top to bottom
+    class Body : public juce::Component
+    {
+    public:
+        explicit Body (int columns = 1) : cols (columns) {}
+        template <class C> C* add (std::unique_ptr<C> c, int col, int h, int adv)
+        {
+            auto* raw = c.get();
+            addAndMakeVisible (*c);
+            items.push_back ({ raw, col, h, adv });
+            owned.push_back (std::unique_ptr<juce::Component> (c.release()));
+            return raw;
+        }
+        void resized() override;
+    private:
+        struct Item { juce::Component* c; int col, h, adv; };
+        int cols;
+        std::vector<Item> items;
+        std::vector<std::unique_ptr<juce::Component>> owned;
+    };
+
+    //==========================================================================
+    // A pad on the plate: its name and note, molten gold when chosen, lit by each hit
+    class PadCell : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        PadCell (Model& m, int index);
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    private:
+        Model& model;
+        int i;
+    };
+
+    // A layer tab on the plate: its number, generator and model, with Mute and Solo; an empty one adds a layer
+    class LayerTab : public juce::Component, public juce::SettableTooltipClient
+    {
+    public:
+        LayerTab (Model& m, int index);
+        void paint (juce::Graphics&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    private:
+        juce::Rectangle<int> muteBox() const { return { getWidth() - 33, getHeight() - 19, 15, 14 }; }
+        juce::Rectangle<int> soloBox() const { return { getWidth() - 17, getHeight() - 19, 15, 14 }; }
+        Model& model;
+        int l;
+    };
+
+    // The gear in the plate's corner (the LFE send, the card effects)
+    class Gear : public juce::Button
+    {
+    public:
+        Gear() : juce::Button ("Output settings") { setTooltip ("The LFE Send for 5.1 and 7.1 tracks, and the card effects."); }
+        void paintButton (juce::Graphics& g, bool over, bool down) override;
+    };
+
+    // A small caption on the plate (PADS, AROUND YOU)
+    class Caption : public juce::Component
+    {
+    public:
+        explicit Caption (const juce::String& t) : text (t) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override;
+    private:
+        juce::String text;
+    };
+
+    // The plate: the pads stand on it (as children); it draws "around you": every speaker of the track lit by its level, every
+    // sounding layer as a dot where it plays, and the chosen layer's direction and spread, which a drag on the ring moves.
+    class Plate : public sk::ui::MapBase
+    {
+    public:
+        explicit Plate (Model& m);
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseMove (const juce::MouseEvent&) override;
+        static constexpr float kCx = 436.0f, kCy = 112.0f, kR = 60.0f;
+    private:
+        void tick() override;
+        bool onRing (juce::Point<float> p) const { return p.getDistanceFrom ({ kCx, kCy }) < kR + 14.0f; }
+        void aimAt (juce::Point<float> p, bool newStep);
+        Model& model;
+        bool aiming = false;
+    };
+
+    // The newest render, to drag onto a track (every file of it at once)
     class RenderChip : public juce::Component, public juce::SettableTooltipClient
     {
     public:
@@ -140,66 +220,66 @@ namespace fgd::ui
         std::unique_ptr<juce::FileChooser> chooser;
         void showMenu();
     };
-
-    //==========================================================================
-    class Window : public juce::Component, private juce::Timer
-    {
-    public:
-        explicit Window (ForgedProcessor& p);
-        ~Window() override;
-        void paint (juce::Graphics&) override;
-        void resized() override {}
-        void mouseUp (const juce::MouseEvent&) override;
-        bool keyPressed (const juce::KeyPress&) override;
-        static constexpr int kW = 1280, kH = 900;
-
-    private:
-        void timerCallback() override;
-        void presetMenu();
-        void copyMenu (juce::Component* from);
-        void moveMenu (juce::Component* from);
-        void takesMenu (juce::Component* from);
-        void chokeMenu (juce::Component* from);
-        void bankMenu (juce::Component* from);
-        void formatMenu (juce::Component* from);
-        Btn& addBtn (Btn::Style s, juce::Rectangle<int> r);
-        const Dsp& dsp() const { return proc.engineForUi(); }
-        Layer& lay() { return bank.pads[sel].L[layer]; }
-        void commit (bool newStep);              // the window's bank to the Dsp (and the audio thread)
-        void undo (bool back);
-        void showPad();                          // the chosen pad and layer into the controls
-        void selectPad (int i);
-        void startRender();
-        void saveBank();
-        void loadBank();
-
-        ForgedProcessor& proc;
-        Look look;
-        juce::TooltipWindow tips { this, 600 };
-        Dsp::View view {};
-        Bank bank = factoryBank();               // the window's copy of the pads
-        unsigned seenRev = 0;
-        int sel = 0, layer = 0;
-        unsigned lastHits = 0; int flashPad = -1; double flashUntil = 0.0;
-
-        std::unique_ptr<Ring> ring;
-        std::vector<std::unique_ptr<Btn>> btns;
-        std::vector<std::unique_ptr<Fader>> faders;
-        std::unique_ptr<Fader> padLevel; int padLevelFor = -1;
-        std::unique_ptr<PadFader> vary;
-        std::vector<std::unique_ptr<PadFader>> knobs, place;
-        juce::Label name;
-        juce::Rectangle<int> presetArea { 900, 18, 340, 40 };
-        int lastPreset = -2; bool lastEdited = false;
-        std::unique_ptr<juce::FileChooser> chooser;
-
-        // Render
-        struct RenderOut { std::mutex m; juce::StringArray files; juce::String note; };
-        std::shared_ptr<RenderOut> renderOut = std::make_shared<RenderOut>();
-        sk::render::Renderer renderer;
-        std::unique_ptr<PadFader> renderTakes;
-        std::unique_ptr<RenderChip> chip;
-        int renderFmt = -1;                      // -1: the track's format
-        bool renderStems = false;
-    };
 }
+
+//==============================================================================
+class ForgedEditor : public sk::ui::Editor
+{
+public:
+    explicit ForgedEditor (ForgedProcessor& p);
+    ~ForgedEditor() override;
+
+private:
+    void tick() override;
+    void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+    bool keyPressed (const juce::KeyPress&) override;
+
+    void buildPlate();
+    void buildPadPage();
+    void buildMasterPage();
+    void showPad();                     // the chosen pad and layer into every control
+    void commit (bool newStep);
+    void openSettings();
+    void copyMenu (juce::Component*);
+    void moveMenu (juce::Component*);
+    void takesMenu (juce::Component*);
+    void chokeMenu (juce::Component*);
+    void bankMenu (juce::Component*);
+    void formatMenu (juce::Component*);
+    void saveBank();
+    void loadBank();
+    void startRender();
+    void repaintPlate();
+    void drawArt (int which, juce::Graphics& g, juce::Rectangle<float> box);
+
+    // one Undo / Redo for the pads and the master section, in the order the changes were made
+    void undoStep (bool back);
+    void kitStep (bool back);
+    std::vector<float> paramSnapshot() const;
+    std::vector<char> undoKinds, redoKinds;   // 'P' a pad step, 'K' a master (parameter) step
+    size_t kitSeenSize = 0; std::vector<float> kitSeenBack;
+    juce::Button* undoBtn = nullptr; juce::Button* redoBtn = nullptr;
+
+    ForgedProcessor& typed;
+    fgd::ui::Model model;
+    fgd::ui::Plate board;
+    fgd::ui::Gear* gear = nullptr;
+    juce::Label* nameLabel = nullptr;
+
+    // page 1
+    std::array<sk::ui::Knob*, fgd::kPads> padLevel {};
+    fgd::ui::ValRow* vary = nullptr;
+    std::vector<fgd::ui::ValRow*> knobs, place;
+    juce::Component* sourceKnobs = nullptr;   // the grid that holds the source knobs (laid out by showPad)
+
+    // render
+    struct RenderOut { std::mutex m; juce::StringArray files; };
+    std::shared_ptr<RenderOut> renderOut = std::make_shared<RenderOut>();
+    sk::render::Renderer renderer;
+    fgd::ui::ValRow* renderTakes = nullptr;
+    int renderFmt = -1;                      // -1: the track's format
+    bool renderStems = false;
+    std::unique_ptr<juce::FileChooser> chooser;
+
+    juce::int64 lastArtSig = 0;
+};

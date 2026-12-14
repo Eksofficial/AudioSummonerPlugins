@@ -4,24 +4,24 @@
 using namespace fgd;
 using namespace fgd::ui;
 
-juce::AudioProcessorEditor* ForgedTraits::createEditor (sk::SkProcessorBase& p)
-{
-    auto content = std::make_unique<Window> (static_cast<ForgedProcessor&> (p));
-    return new sk::ui::ScaledEditor (p, std::move (content), Window::kW, Window::kH, 0.7f);
-}
-
 namespace
 {
-    juce::Font body (float h, bool bold = false) { return grimoire::body (h, bold); }
-    juce::Font disp (float h) { return grimoire::display (h); }
-
-    // A nearly square box: a fill and a hairline border (borders, never shadows)
-    void box (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour fill, juce::Colour border)
+    // Forged's colours: hot iron red over soot, with molten gold for the pads. (Green is Beastiary's, orange Conjure's.)
+    void forgedPalette()
     {
-        g.setColour (fill);
-        g.fillRoundedRectangle (r, c::kRadius);
-        if (border.getAlpha() > 0) { g.setColour (border); g.drawRoundedRectangle (r.reduced (0.5f), c::kRadius, 1.0f); }
+        // Classic: soot, bone, iron red
+        skc::classic() = { juce::Colour (0xff140f0d), juce::Colour (0xff1d1613), juce::Colour (0xff1a1310), juce::Colour (0xff3a2a22),
+                           juce::Colour (0xff4c362a), juce::Colour (0xffeee2d0), juce::Colour (0xffa39282), juce::Colour (0xffe0482a),
+                           juce::Colour (0xffc9b8a4), juce::Colour (0xffc0583a), juce::Colour (0xff3a2418), juce::Colour (0xffffe2b0),
+                           juce::Colour (0xffff7a3a), juce::Colour (0xff1d1613), juce::Colour (0xff4a2418) };
+        // Grimoire: hot iron red, with molten gold as the second colour
+        skc::grimoireAccent() = { juce::Colour (0xffe0482a), juce::Colour (0xffff7d55), juce::Colour (0xffeab35a), juce::Colour (0xff2a0d07) };
     }
+
+    juce::Colour gold() { return skc::grimoireAccent().second; }
+
+    juce::Font disp (float h) { return grimoire::on() ? grimoire::display (h) : skc::title (h * 0.82f); }
+    juce::Font ital (float h) { return grimoire::on() ? grimoire::italic (h) : skc::sans (h * 0.85f); }
 
     juce::String noteName (int m)
     {
@@ -31,10 +31,10 @@ namespace
 
     const juce::String deg = juce::String (juce::CharPointer_UTF8 ("\xc2\xb0"));
 
-    // each generator type's colour on the ring and the type row
+    // each generator type's colour on the ring, the tabs and the source picture
     juce::Colour typeColour (int t)
     {
-        switch (t) { case tStrike: return c::accent; case tSwing: return c::fg; case tBrass: return c::accent3; default: return c::accent2; }
+        switch (t) { case tStrike: return skc::brass; case tSwing: return skc::text; case tBrass: return gold(); default: return juce::Colour (0xffff9a4a); }
     }
 
     // the speakers of each output, in kit slot order L R C LFE Ls Rs Lsr Rsr (degrees, 0 = front, + = right; -999 = none)
@@ -46,17 +46,18 @@ namespace
 
     juce::String takesText (const Pad& P)
     {
-        if (P.takes <= 0) return "Takes: new every hit";
-        if (P.takes == 1) return "Takes: the same every hit";
-        return "Takes: cycle " + juce::String (P.takes);
+        if (P.takes <= 0) return "New every hit";
+        if (P.takes == 1) return "Locked";
+        return "Cycle " + juce::String (P.takes);
     }
 
     juce::String beatsText (double b)
     {
-        // quarter notes: 1/16 = 0.25, 1/8 = 0.5, a dotted 1/8 = 0.75 ...
         if (std::abs (b - std::round (b)) < 1e-6) return juce::String ((int) std::round (b)) + (std::abs (b - 1.0) < 1e-6 ? " beat" : " beats");
         return juce::String (b, 2) + " beats";
     }
+
+    float hsh (int i, float seed) { const float v = std::sin ((float) i * 12.9898f + seed) * 43758.5453f; return v - std::floor (v); }
 
     // where renders go: one folder per render inside the house's render folder; folders that were dragged out are kept
     juce::File renderRoot() { return sk::render::renderFolder ("Forged"); }
@@ -71,188 +72,78 @@ namespace
             if (++n > keep) d.deleteRecursively();
         }
     }
-}
 
-//==============================================================================
-Look::Look()
-{
-    setColour (juce::PopupMenu::backgroundColourId, c::raised);
-    setColour (juce::PopupMenu::textColourId, c::fg);
-    setColour (juce::PopupMenu::highlightedBackgroundColourId, c::accent.withAlpha (0.25f));
-    setColour (juce::PopupMenu::highlightedTextColourId, c::fg);
-    setColour (juce::TooltipWindow::backgroundColourId, c::raised);
-    setColour (juce::TooltipWindow::textColourId, c::fg);
-    setColour (juce::TooltipWindow::outlineColourId, c::line);
-    setColour (juce::Label::textColourId, c::accent);
-    setColour (juce::Label::textWhenEditingColourId, c::fg);
-    setColour (juce::Label::backgroundWhenEditingColourId, c::bg);
-    setColour (juce::Label::outlineWhenEditingColourId, c::accent);
-    setColour (juce::TextEditor::highlightColourId, c::accent.withAlpha (0.35f));
-    setColour (juce::TextEditor::highlightedTextColourId, c::fg);
-    setColour (juce::CaretComponent::caretColourId, c::accent);
-}
-
-juce::Font Look::getPopupMenuFont() { return body (15.0f); }
-juce::Font Look::getLabelFont (juce::Label&) { return disp (24.0f); }
-
-void Look::drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float pos, float, float, juce::Slider::SliderStyle, juce::Slider& s)
-{
-    // a hairline track, the value in ember, and a diamond thumb
-    const float cy = (float) y + (float) h * 0.5f;
-    g.setColour (c::line);
-    g.fillRect ((float) x, cy - 1.0f, (float) w, 2.0f);
-    g.setColour (c::accent);
-    const bool bipolar = s.getMinimum() < 0.0 && s.getMaximum() > 0.0;
-    const float zero = bipolar ? (float) x + (float) w * (float) (-s.getMinimum() / (s.getMaximum() - s.getMinimum())) : (float) x;
-    g.fillRect (std::min (zero, pos), cy - 1.0f, std::abs (pos - zero), 2.0f);
-    const float r = s.isMouseOverOrDragging() ? 8.0f : 7.0f;
-    juce::Path d;
-    d.addQuadrilateral (pos, cy - r, pos + r, cy, pos, cy + r, pos - r, cy);
-    g.setColour (c::bg); g.fillPath (d);
-    g.setColour (s.isMouseOverOrDragging() ? c::accentHi : c::accent);
-    g.strokePath (d, juce::PathStrokeType (1.5f));
-    g.fillEllipse (pos - 2.0f, cy - 2.0f, 4.0f, 4.0f);
-}
-
-//==============================================================================
-void Btn::paint (juce::Graphics& g)
-{
-    if ((style == small || style == mode) && text && text().isEmpty()) return;   // an unused mode slot draws nothing
-    const auto r = getLocalBounds().toFloat();
-    const bool on = (isOn && isOn()) || held;
-    const bool dim = isDim && isDim();
-    const bool hover = isMouseOver();
-    const float gl = glowAmt ? glowAmt() : 0.0f;
-    juce::Colour tc = c::fg, sc = c::muted;
-    switch (style)
+    // a small box in the house look (the soft panels' face, a hairline)
+    void cellBox (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour fill, juce::Colour edge, float w = 1.0f)
     {
-        case plain: case small:
-            if (on) { box (g, r, hover ? c::accentHi : c::accent, juce::Colours::transparentBlack); tc = c::ink; sc = c::ink.withAlpha (0.7f); }
-            else box (g, r, hover ? c::accent.withAlpha (0.18f) : juce::Colours::transparentBlack, c::accent.withAlpha (dim ? 0.3f : (hover ? 1.0f : 0.75f)));
-            if (dim && ! on) { tc = c::muted; }
-            break;
-        case tab:
-            if (on) { box (g, r, c::glow, c::accent); }
-            else box (g, r, hover ? c::glow : c::bg, dim ? c::line.withAlpha (0.6f) : c::line);
-            if (dim) { tc = c::muted; sc = c::muted.withAlpha (0.6f); }
-            break;
-        case type:
-        {
-            // the generator types: a heavy block in the type's own colour, the chosen one filled
-            const auto col = tint ? tint() : c::accent;
-            if (on) { box (g, r, col, juce::Colours::transparentBlack); tc = c::ink; }
-            else { box (g, r, hover ? col.withAlpha (0.16f) : c::bg, col.withAlpha (0.55f)); g.setColour (col); g.fillRect (r.getX() + 1.0f, r.getBottom() - 4.0f, r.getWidth() - 2.0f, 3.0f); }
-            g.setColour (tc); g.setFont (disp (fontSize));
-            g.drawFittedText (text ? text() : juce::String(), getLocalBounds().reduced (4, 2), juce::Justification::centred, 1, 0.8f);
-            return;
-        }
-        case mode:
-        {
-            // the modes: plain text in the body face, an ember underline under the chosen one
-            g.setColour (on ? c::accent : (hover ? c::fg : c::muted));
-            g.setFont (grimoire::italic (fontSize));
-            g.drawFittedText (text ? text() : juce::String(), getLocalBounds().reduced (2, 0).withTrimmedBottom (4), juce::Justification::centred, 1, 0.8f);
-            if (on) { g.setColour (c::accent); g.fillRect (r.getCentreX() - r.getWidth() * 0.3f, r.getBottom() - 3.0f, r.getWidth() * 0.6f, 2.0f); }
-            else if (hover) { g.setColour (c::line); g.fillRect (r.getCentreX() - r.getWidth() * 0.3f, r.getBottom() - 3.0f, r.getWidth() * 0.6f, 1.0f); }
-            return;
-        }
-        case toggle:
-        {
-            const auto sq = juce::Rectangle<float> (14.0f, 14.0f).withCentre ({ r.getX() + 10.0f, r.getCentreY() });
-            box (g, sq, on ? c::accent : c::bg, on ? c::accent : (hover ? c::accentHi : c::line.brighter (0.4f)));
-            if (on) { g.setColour (c::ink); g.fillRect (sq.reduced (4.0f)); }
-            g.setColour (dim ? c::muted : (on ? c::fg : (hover ? c::fg : c::muted)));
-            g.setFont (disp (fontSize));
-            g.drawFittedText (text ? text() : juce::String(), getLocalBounds().withTrimmedLeft (22), juce::Justification::centredLeft, 1, 0.8f);
-            return;
-        }
-        case pad:
-        {
-            // a pad: soot with a hairline, old gold when chosen, lit by each hit
-            const auto fill = c::bg.interpolatedWith (c::accent2, juce::jlimit (0.0f, 1.0f, gl) * 0.85f);
-            box (g, r, hover && gl < 0.05f ? c::glow : fill, on ? c::accent2 : (hover ? c::accent2.withAlpha (0.7f) : c::line));
-            if (on) { g.setColour (c::accent2); g.drawRoundedRectangle (r.reduced (1.5f), c::kRadius, 1.5f); }
-            if (gl > 0.5f) { tc = c::ink; sc = c::ink.withAlpha (0.7f); }
-            g.setColour (sc); g.setFont (body (12.0f));
-            g.drawText (sub ? sub() : juce::String(), getLocalBounds().reduced (7, 4), juce::Justification::topRight, false);
-            g.setColour (tc); g.setFont (disp (fontSize));
-            g.drawFittedText (text ? text() : juce::String(), getLocalBounds().reduced (7, 6).withTrimmedTop (12), juce::Justification::bottomLeft, 2, 0.85f);
-            return;
-        }
+        g.setColour (fill); g.fillRoundedRectangle (r, 4.0f);
+        g.setColour (edge); g.drawRoundedRectangle (r, 4.0f, w);
     }
-    const auto t = text ? text() : juce::String();
-    const auto s = sub ? sub() : juce::String();
-    if (s.isEmpty())
+
+    // The sixteen Pad N Level dials stand in one place; only the chosen pad's shows
+    class PadLevelStack : public juce::Component
     {
-        g.setColour (tc); g.setFont (disp (fontSize));
-        g.drawFittedText (t, getLocalBounds().reduced (6, 2), juce::Justification::centred, 2, 0.8f);
-    }
-    else
+    public:
+        PadLevelStack (sk::SkProcessorBase& p, std::array<sk::ui::Knob*, kPads>& out)
+        {
+            for (int k = 0; k < kPads; ++k)
+            {
+                knobs.push_back (std::make_unique<sk::ui::Knob> (p, pPad1 + k, "Pad Level"));
+                addChildComponent (*knobs.back());
+                out[(size_t) k] = knobs.back().get();
+            }
+            knobs[0]->setVisible (true);
+        }
+        void resized() override { for (auto& k : knobs) k->setBounds (getLocalBounds()); }
+    private:
+        std::vector<std::unique_ptr<sk::ui::Knob>> knobs;
+    };
+
+    // The gear's pop-up: the LFE send for surround tracks
+    class SettingsPanel : public juce::Component, private juce::Timer
     {
-        const int mid = getHeight() / 2;
-        g.setColour (tc); g.setFont (disp (fontSize));
-        g.drawText (t, 2, mid - 19, getWidth() - 4, 20, juce::Justification::centredBottom, false);
-        g.setColour (sc); g.setFont (body (12.5f));
-        g.drawText (s, 2, mid + 1, getWidth() - 4, 17, juce::Justification::centredTop, false);
-    }
+    public:
+        explicit SettingsPanel (sk::SkProcessorBase& p) : proc (p)
+        {
+            lfe = std::make_unique<sk::ui::Row> (p, p.lfeParam(), "LFE Send");
+            lfe->setBounds (14, 30, 272, 22);
+            addAndMakeVisible (*lfe);
+            note = std::make_unique<sk::ui::Note> ("The output follows the track: stereo, 5.1 or 7.1. The LFE Send feeds the sub of a 5.1 or 7.1 track; Fold to stereo leaves it out.");
+            note->setBounds (14, 58, 272, note->heightFor (272));
+            addAndMakeVisible (*note);
+            setSize (300, note->getBottom() + 12);
+            update();
+            sk::motion::decorateSliders (*this);
+            startTimerHz (5);
+        }
+        ~SettingsPanel() override { stopTimer(); }
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (skc::panel);
+            g.setColour (skc::brass);
+            g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.15f));
+            g.drawText ("OUTPUT", 14, 8, 272, 16, juce::Justification::centredLeft, false);
+        }
+    private:
+        void timerCallback() override { update(); }
+        void update() { lfe->setDimmed (proc.getOutputMode() < 2, "5.1 / 7.1 only"); }
+        sk::SkProcessorBase& proc;
+        std::unique_ptr<sk::ui::Row> lfe;
+        std::unique_ptr<sk::ui::Note> note;
+    };
 }
 
-void Btn::mouseDown (const juce::MouseEvent&)
+juce::AudioProcessorEditor* ForgedTraits::createEditor (sk::SkProcessorBase& p)
 {
-    held = style == plain || style == small || style == pad;
-    if (onDown) onDown();
-    repaint();
-}
-
-void Btn::mouseUp (const juce::MouseEvent& e)
-{
-    held = false;
-    if (onClick && getLocalBounds().contains (e.getPosition())) onClick();
-    repaint();
-}
-
-void Btn::refresh()
-{
-    const bool on = isOn && isOn(), dim = isDim && isDim();
-    const float gl = glowAmt ? glowAmt() : 0.0f;
-    const auto t = text ? text() : juce::String(), s = sub ? sub() : juce::String();
-    if (on != lastOn || dim != lastDim || std::abs (gl - lastGlow) > 0.02f || t != lastText || s != lastSub)
-    { lastOn = on; lastDim = dim; lastGlow = gl; lastText = t; lastSub = s; repaint(); }
+    forgedPalette();
+    skc::useSoftSkin();   // the soft skin (SkUI.h)
+    skc::softBackTint = true;   // the window behind everything fades to a deep ember from halfway down
+    skc::softBackColour = juce::Colour (0xff4a170c);
+    return sk::ui::makeEditor<ForgedEditor> (static_cast<ForgedProcessor&> (p));
 }
 
 //==============================================================================
-Fader::Fader (ForgedProcessor& p, int prm, const juce::String& l) : proc (p), param (prm), label (l)
-{
-    slider.setSliderStyle (juce::Slider::LinearHorizontal);
-    slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-    slider.setDoubleClickReturnValue (true, proc.info (param).def);
-    addAndMakeVisible (slider);
-    if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (proc.state->getParameter (proc.info (param).id)))
-        att = std::make_unique<juce::SliderParameterAttachment> (*rp, slider);
-    setTooltip (proc.paramHelp (param));
-    slider.setTooltip (proc.paramHelp (param));
-}
-
-void Fader::resized() { slider.setBounds (0, 16, getWidth(), getHeight() - 16); }
-
-void Fader::paint (juce::Graphics& g)
-{
-    g.setFont (disp (14.0f));
-    g.setColour (c::muted);
-    g.drawText (label, 0, 0, getWidth() - 34, 16, juce::Justification::centredLeft, true);
-    g.setFont (body (14.0f));
-    g.setColour (c::fg);
-    g.drawText (juce::String (juce::roundToInt (proc.getParam (param))), getWidth() - 40, 0, 40, 16, juce::Justification::centredRight, false);
-}
-
-void Fader::refresh()
-{
-    const float v = proc.getParam (param);
-    if (std::abs (v - last) > 1.0e-4f) { last = v; repaint (0, 0, getWidth(), 16); }
-}
-
-//==============================================================================
-PadFader::PadFader (double lo, double hi, double def, double step)
+ValRow::ValRow (double lo, double hi, double def, double step)
 {
     slider.setSliderStyle (juce::Slider::LinearHorizontal);
     slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -262,7 +153,7 @@ PadFader::PadFader (double lo, double hi, double def, double step)
     slider.onDragEnd = [this] { dragging = false; };
     slider.onValueChange = [this]
     {
-        repaint (0, 0, getWidth(), 16);
+        repaint (0, 0, getWidth(), 15);
         if (quiet || ! onChange) return;
         const bool newStep = ! dragging || firstOfDrag;   // a drag is one undo step
         firstOfDrag = false;
@@ -271,9 +162,9 @@ PadFader::PadFader (double lo, double hi, double def, double step)
     addAndMakeVisible (slider);
 }
 
-void PadFader::resized() { slider.setBounds (0, 16, getWidth(), getHeight() - 16); }
+void ValRow::resized() { slider.setBounds (0, 15, getWidth(), juce::jmax (8, getHeight() - 15)); }
 
-void PadFader::setRange (double lo, double hi, double def, double step)
+void ValRow::setRange (double lo, double hi, double def, double step)
 {
     if (slider.getMinimum() == lo && slider.getMaximum() == hi && slider.getInterval() == step) return;
     quiet = true;
@@ -282,87 +173,436 @@ void PadFader::setRange (double lo, double hi, double def, double step)
     quiet = false;
 }
 
-void PadFader::set (const juce::String& l, double v, const juce::String& help)
+void ValRow::set (const juce::String& l, double v, const juce::String& help)
 {
     quiet = true; slider.setValue (v, juce::dontSendNotification); quiet = false;
-    if (l != label) { label = l; }
+    label = l;
     setTooltip (help); slider.setTooltip (help);
     repaint();
 }
 
-void PadFader::paint (juce::Graphics& g)
+void ValRow::paint (juce::Graphics& g)
 {
     const auto v = format ? format (slider.getValue()) : juce::String (juce::roundToInt (slider.getValue()));
-    g.setFont (body (14.0f));
-    const int vw = juce::jmax (30, (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), v)) + 2);
-    g.setColour (c::fg);
-    g.drawText (v, getWidth() - vw, 0, vw, 16, juce::Justification::centredRight, false);
-    g.setFont (disp (14.0f));
-    g.setColour (c::muted);
-    g.drawText (label, 0, 0, getWidth() - vw - 4, 16, juce::Justification::centredLeft, true);
+    g.setFont (skc::sans (11.5f, true));
+    const int vw = juce::jmin (getWidth() / 2 + 10, (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), v)) + 2);
+    g.setColour (skc::text);
+    g.drawText (v, getWidth() - vw, 0, vw, 15, juce::Justification::centredRight, false);
+    g.setFont (skc::sans (11.5f));
+    g.setColour (skc::dim);
+    g.drawFittedText (label, 0, 0, getWidth() - vw - 4, 15, juce::Justification::centredLeft, 1, 0.8f);
 }
 
 //==============================================================================
-void Ring::paint (juce::Graphics& g)
+juce::Rectangle<int> Choices::cell (int i, int n) const
 {
-    const auto r = getLocalBounds().toFloat();
-    box (g, r, c::bg, c::line);
-    const int fmt = juce::jlimit (0, 2, view.v.fmt);
-    const float cx = r.getCentreX(), cy = r.getY() + 20.0f + (r.getHeight() - 70.0f) * 0.5f;
-    const float rad = juce::jmin (r.getWidth(), r.getHeight() - 70.0f) * 0.5f - 22.0f;
+    const int w = getWidth() / juce::jmax (1, n);
+    return { i * w, 0, i == n - 1 ? getWidth() - i * w : w, getHeight() };
+}
 
-    // the ring and the listener
-    g.setColour (c::line);
-    g.drawEllipse (cx - rad, cy - rad, rad * 2.0f, rad * 2.0f, 1.0f);
-    g.drawEllipse (cx - rad * 0.5f, cy - rad * 0.5f, rad, rad, 1.0f);
-    juce::Path head; head.addTriangle (cx, cy - 9.0f, cx - 6.0f, cy + 5.0f, cx + 6.0f, cy + 5.0f);
-    g.setColour (c::muted); g.fillPath (head);
+void Choices::paint (juce::Graphics& g)
+{
+    const auto list = names ? names() : juce::StringArray();
+    const int n = list.size(), sel = current ? current() : -1;
+    for (int i = 0; i < n; ++i)
+    {
+        const auto r = cell (i, n).toFloat().reduced (2.0f, 0.0f);
+        const bool on = i == sel;
+        g.setColour (on ? skc::brass : skc::panel);
+        g.fillRoundedRectangle (r, 1.5f);
+        g.setColour (on ? skc::brass : (i == hover ? skc::dim : skc::border));
+        g.drawRoundedRectangle (r, 1.5f, 1.0f);
+        g.setColour (on ? skc::bg : (i == hover ? skc::text : skc::dim));
+        g.setFont (skc::sans (fontSize, on));
+        g.drawFittedText (list[i], r.toNearestInt().reduced (3, 0), juce::Justification::centred, 1, 0.7f);
+    }
+}
 
-    auto at = [&] (float az, float rr) { const float a = juce::degreesToRadians (az); return juce::Point<float> (cx + std::sin (a) * rr, cy - std::cos (a) * rr); };
+void Choices::mouseDown (const juce::MouseEvent& e)
+{
+    const int n = names ? names().size() : 0;
+    for (int i = 0; i < n; ++i)
+        if (cell (i, n).contains (e.getPosition())) { if (onPick) onPick (i); break; }
+    repaint();
+}
 
-    // the speakers, lit by their level (folded to stereo: only L and R carry sound)
+void Choices::mouseMove (const juce::MouseEvent& e)
+{
+    const int n = names ? names().size() : 0;
+    int h = -1;
+    for (int i = 0; i < n; ++i) if (cell (i, n).contains (e.getPosition())) h = i;
+    if (h != hover) { hover = h; repaint(); }
+}
+
+//==============================================================================
+void Pick::paint (juce::Graphics& g)
+{
+    // stacked (taller than 24): the label on its own line and the box under it; else the label left and the box right
+    const bool stacked = getHeight() > 24;
+    g.setFont (skc::sans (11.5f));
+    g.setColour (skc::dim);
+    const int lw = stacked ? getWidth() : (int) std::ceil (juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), label)) + 8;
+    g.drawText (label, 0, 0, lw, stacked ? 14 : getHeight(), juce::Justification::centredLeft, false);
+    const auto box = (stacked ? getLocalBounds().withTrimmedTop (15) : getLocalBounds().withTrimmedLeft (lw)).toFloat().reduced (0.5f);
+    const bool over = isMouseOver();
+    g.setColour (skc::panel);
+    g.fillRoundedRectangle (box, 3.0f);
+    g.setColour (over ? skc::brass : skc::border);
+    g.drawRoundedRectangle (box, 3.0f, 1.0f);
+    juce::Path tri;
+    const float tx = box.getRight() - 9.0f, ty = box.getCentreY();
+    tri.addTriangle (tx - 4.0f, ty - 2.0f, tx + 4.0f, ty - 2.0f, tx, ty + 3.0f);
+    g.setColour (skc::brass);
+    g.fillPath (tri);
+    g.setColour (skc::text);
+    g.setFont (skc::sans (11.0f));
+    g.drawFittedText (text ? text() : juce::String(), box.toNearestInt().reduced (6, 0).withTrimmedRight (12), juce::Justification::centredLeft, 1, 0.75f);
+}
+
+void Pick::mouseUp (const juce::MouseEvent& e)
+{
+    if (getLocalBounds().contains (e.getPosition()) && onClick) onClick (this);
+}
+
+//==============================================================================
+void Toggle::paint (juce::Graphics& g)
+{
+    const bool on = isOn && isOn();
+    g.setFont (skc::sans (11.5f));
+    g.setColour (skc::dim);
+    g.drawFittedText (label, 0, 0, getWidth() - 46, getHeight(), juce::Justification::centredLeft, 1, 0.8f);
+    const auto b = juce::Rectangle<float> ((float) getWidth() - 40.0f, (float) (getHeight() - 16) * 0.5f, 40.0f, 16.0f).reduced (0.5f);
+    g.setColour (on ? skc::brass.withAlpha (0.35f) : skc::panel);
+    g.fillRoundedRectangle (b, b.getHeight() * 0.5f);
+    g.setColour (on ? skc::brass : (isMouseOver() ? skc::dim : skc::border));
+    g.drawRoundedRectangle (b, b.getHeight() * 0.5f, 1.0f);
+    const float d = b.getHeight() - 6.0f;
+    const float kx = on ? b.getRight() - 3.0f - d : b.getX() + 3.0f;
+    g.setColour (on ? skc::brass : skc::dim);
+    g.fillEllipse (kx, b.getY() + 3.0f, d, d);
+}
+
+void Toggle::mouseUp (const juce::MouseEvent& e)
+{
+    if (getLocalBounds().contains (e.getPosition()) && onToggle) { onToggle(); repaint(); }
+}
+
+//==============================================================================
+void Body::resized()
+{
+    constexpr int gap = 13;
+    const int colW = (getWidth() - gap * (cols - 1)) / juce::jmax (1, cols);
+    std::vector<int> y ((size_t) juce::jmax (1, cols), 0);
+    for (auto& it : items)
+    {
+        const int c = juce::jlimit (0, cols - 1, it.col);
+        it.c->setBounds (c * (colW + gap), y[(size_t) c], colW, it.h);
+        y[(size_t) c] += it.adv;
+    }
+}
+
+//==============================================================================
+PadCell::PadCell (Model& m, int index) : model (m), i (index)
+{
+    setTooltip ("Click to play this pad and edit it. MIDI note " + juce::String (36 + i) + " (" + noteName (36 + i) + ") plays it too.");
+}
+
+void PadCell::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat().reduced (0.5f);
+    const bool on = model.sel == i, hover = isMouseOver();
+    float gl = 0.0f;
+    if (model.flashPad == i) gl = (float) juce::jlimit (0.0, 1.0, (model.flashUntil - juce::Time::getMillisecondCounterHiRes()) / 260.0);
+    const auto face = skc::panel.darker (0.15f).interpolatedWith (gold(), gl * 0.8f);
+    g.setColour (hover && gl < 0.05f ? face.brighter (0.08f) : face);
+    g.fillRoundedRectangle (r, 5.0f);
+    if (on)
+    {
+        g.setColour (gold().withAlpha (0.12f));
+        g.fillRoundedRectangle (r, 5.0f);
+    }
+    g.setColour (on ? gold() : (hover ? gold().withAlpha (0.6f) : skc::border));
+    g.drawRoundedRectangle (r, 5.0f, on ? 1.6f : 1.0f);
+    const auto& P = model.bank.pads[i];
+    const bool lit = gl > 0.5f;
+    g.setColour (lit ? skc::bg : (on ? gold() : skc::dim));
+    g.setFont (skc::sans (9.5f));
+    g.drawText (noteName (36 + i) + (P.choke > 0 ? "  C" + juce::String (P.choke) : juce::String()), getLocalBounds().reduced (6, 3), juce::Justification::topRight, false);
+    g.setColour (lit ? skc::bg : (on ? skc::text : skc::text.withAlpha (0.85f)));
+    g.setFont (disp (12.5f));
+    g.drawFittedText (juce::String::fromUTF8 (P.name), getLocalBounds().reduced (6, 3).withTrimmedTop (11), juce::Justification::bottomLeft, 2, 0.8f);
+}
+
+void PadCell::mouseDown (const juce::MouseEvent&)
+{
+    model.proc.postEvent (Dsp::evPlay, (float) i, 0.9f);
+    if (model.sel != i) { model.sel = i; model.layer = 0; if (model.show) model.show(); }
+}
+
+//==============================================================================
+LayerTab::LayerTab (Model& m, int index) : model (m), l (index)
+{
+    setTooltip ("A layer of the chosen pad: click to edit it (the cards follow). M mutes it, S solos it (saved with the pad; a render follows it). An empty slot adds a layer.");
+}
+
+void LayerTab::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat().reduced (0.5f);
+    const auto& P = model.pad();
+    const bool hover = isMouseOver();
+    if (l >= P.n)
+    {
+        juce::Path box, dashed;
+        box.addRoundedRectangle (r, 5.0f);
+        const float dashes[] = { 3.0f, 3.0f };
+        juce::PathStrokeType (1.0f).createDashedStroke (dashed, box, dashes, 2);
+        g.setColour (hover ? skc::brass : skc::border);
+        g.fillPath (dashed);
+        g.setColour (hover ? skc::text : skc::dim);
+        g.setFont (disp (12.5f));
+        g.drawText ("+ Add", getLocalBounds(), juce::Justification::centred, false);
+        return;
+    }
+    const auto& L = P.L[l];
+    const bool on = model.layer == l;
+    bool anySolo = false; for (int k = 0; k < P.n; ++k) anySolo = anySolo || P.L[k].solo;
+    const bool quiet = ! L.on || (anySolo && ! L.solo);
+    g.setColour (on ? skc::panel.interpolatedWith (skc::brass, 0.16f) : skc::panel.darker (0.15f));
+    g.fillRoundedRectangle (r, 5.0f);
+    g.setColour (on ? skc::brass : (hover ? skc::dim : skc::border));
+    g.drawRoundedRectangle (r, 5.0f, on ? 1.5f : 1.0f);
+    const auto& T = typeInfo (L.type);
+    // the type's colour as a short bar along the top
+    g.setColour (typeColour (L.type).withAlpha (quiet ? 0.3f : 0.9f));
+    g.fillRoundedRectangle (r.getX() + 8.0f, r.getY() + 3.0f, 18.0f, 2.5f, 1.0f);
+    g.setColour ((on ? skc::text : skc::text.withAlpha (0.85f)).withMultipliedAlpha (quiet ? 0.45f : 1.0f));
+    g.setFont (disp (13.0f));
+    g.drawFittedText (juce::String (l + 1) + "  " + T.name, 7, 7, getWidth() - 12, 17, juce::Justification::centredLeft, 1, 0.8f);
+    g.setColour (skc::dim.withMultipliedAlpha (quiet ? 0.6f : 1.0f));
+    g.setFont (ital (11.5f));
+    g.drawFittedText (T.modes[juce::jlimit (0, T.nModes - 1, L.mode)], 7, getHeight() - 20, getWidth() - 42, 16, juce::Justification::centredLeft, 1, 0.75f);
+    auto mini = [&g] (juce::Rectangle<int> b, const char* t, bool lit, juce::Colour c)
+    {
+        const auto f = b.toFloat();
+        g.setColour (lit ? c : skc::bg.withAlpha (0.5f));
+        g.fillRoundedRectangle (f, 2.0f);
+        g.setColour (lit ? c : skc::border);
+        g.drawRoundedRectangle (f, 2.0f, 1.0f);
+        g.setColour (lit ? skc::bg : skc::dim);
+        g.setFont (skc::sans (9.0f, true));
+        g.drawText (t, b, juce::Justification::centred, false);
+    };
+    mini (muteBox(), "M", ! L.on, skc::dim);
+    mini (soloBox(), "S", L.solo, gold());
+}
+
+void LayerTab::mouseUp (const juce::MouseEvent& e)
+{
+    if (! getLocalBounds().contains (e.getPosition())) return;
+    auto& P = model.pad();
+    if (l < P.n && muteBox().expanded (2).contains (e.getPosition())) { P.L[l].on = ! P.L[l].on; model.commit (true); }
+    else if (l < P.n && soloBox().expanded (2).contains (e.getPosition())) { P.L[l].solo = ! P.L[l].solo; model.commit (true); }
+    else if (l >= P.n) { for (int k = P.n; k <= l; ++k) P.L[k] = Layer(); P.n = l + 1; model.layer = l; model.commit (true); }
+    else model.layer = l;
+    if (model.show) model.show();
+}
+
+//==============================================================================
+void Gear::paintButton (juce::Graphics& g, bool over, bool down)
+{
+    const auto c = getLocalBounds().toFloat().getCentre();
+    g.setColour (down ? skc::text : (over ? skc::text.withAlpha (0.9f) : skc::brass));
+    for (int i = 0; i < 8; ++i)
+    {
+        const float a = (float) i / 8.0f * juce::MathConstants<float>::twoPi;
+        g.drawLine (c.x + 6.0f * std::sin (a), c.y - 6.0f * std::cos (a), c.x + 9.0f * std::sin (a), c.y - 9.0f * std::cos (a), 2.4f);
+    }
+    g.drawEllipse (c.x - 6.0f, c.y - 6.0f, 12.0f, 12.0f, 1.6f);
+    g.drawEllipse (c.x - 2.5f, c.y - 2.5f, 5.0f, 5.0f, 1.2f);
+}
+
+void Caption::paint (juce::Graphics& g)
+{
+    g.setColour (skc::brass);
+    g.setFont ((grimoire::on() ? grimoire::display (13.0f) : skc::title (10.5f)).withExtraKerningFactor (0.18f));
+    g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, false);
+}
+
+//==============================================================================
+Plate::Plate (Model& m) : MapBase (m.proc), model (m) {}
+
+void Plate::tick()
+{
+    if (model.proc.copyView (model.view))
+    {
+        model.haveView = true;
+        if (model.view.hits != model.lastHits)
+        {
+            model.lastHits = model.view.hits;
+            if (model.view.lastPad >= 0) { model.flashPad = model.view.lastPad; model.flashUntil = juce::Time::getMillisecondCounterHiRes() + 260.0; }
+        }
+    }
+}
+
+void Plate::paint (juce::Graphics& g)
+{
+    beginClip (g);
+    const auto& v = model.view.v;
+    const int fmt = juce::jlimit (0, 2, v.fmt);
+    const bool folded = param (pFold) > 0.5f;
+    const juce::Point<float> c (kCx, kCy);
+
+    // hairlines between the three parts of the plate
+    g.setColour (skc::border.withAlpha (0.6f));
+    g.fillRect (330.0f, 14.0f, 1.0f, 186.0f);
+    g.fillRect (541.0f, 14.0f, 1.0f, 186.0f);
+
+    // ---- around you: a warm pool of light, the ring, the speakers
+    {
+        const auto glowC = skc::grimoireAccent().glow;
+        g.setGradientFill (juce::ColourGradient (glowC.withAlpha (0.9f), c.x, c.y, glowC.withAlpha (0.0f), c.x + kR + 24.0f, c.y, true));
+        g.fillEllipse (c.x - kR - 24.0f, c.y - kR - 24.0f, (kR + 24.0f) * 2.0f, (kR + 24.0f) * 2.0f);
+    }
+    g.setColour (skc::brass.withAlpha (0.28f));
+    g.drawEllipse (c.x - kR, c.y - kR, kR * 2.0f, kR * 2.0f, 1.0f);
+    g.setColour (skc::brass.withAlpha (0.14f));
+    g.drawEllipse (c.x - kR * 0.5f, c.y - kR * 0.5f, kR, kR, 1.0f);
+    auto at = [&] (float az, float rr) { const float a = juce::degreesToRadians (az); return juce::Point<float> (c.x + std::sin (a) * rr, c.y - std::cos (a) * rr); };
+
+    // the chosen layer: its direction and spread as a wedge, its movement as a dashed path, a handle to drag
+    const auto& P = model.pad();
+    if (P.n > 0)
+    {
+        const auto& L = model.lay();
+        const float half = juce::degreesToRadians (6.0f + 84.0f * juce::jlimit (0.0f, 1.0f, L.spread));
+        const float a = juce::degreesToRadians (L.az);
+        juce::Path wedge;
+        wedge.addPieSegment (c.x - kR, c.y - kR, kR * 2.0f, kR * 2.0f, a - half, a + half, 0.22f);
+        g.setColour (typeColour (L.type).withAlpha (0.13f));
+        g.fillPath (wedge);
+        g.setColour (typeColour (L.type).withAlpha (0.35f));
+        g.strokePath (wedge, juce::PathStrokeType (1.0f));
+        if (L.move > 0)
+        {
+            juce::Path mv, dashed;
+            switch (L.move)
+            {
+                case 1: mv.startNewSubPath (c.x - kR * 0.9f, c.y - kR * 0.55f); mv.lineTo (c.x + kR * 0.9f, c.y - kR * 0.55f); break;   // fly-by left to right
+                case 2: mv.startNewSubPath (c.x + kR * 0.9f, c.y - kR * 0.55f); mv.lineTo (c.x - kR * 0.9f, c.y - kR * 0.55f); break;
+                case 3: mv.startNewSubPath (c.x + kR * 0.3f, c.y - kR * 0.9f); mv.lineTo (c.x + kR * 0.3f, c.y + kR * 0.9f); break;      // front to back
+                case 4: mv.startNewSubPath (c.x + kR * 0.3f, c.y + kR * 0.9f); mv.lineTo (c.x + kR * 0.3f, c.y - kR * 0.9f); break;
+                default:
+                {
+                    const float d = L.move == 5 ? 1.0f : -1.0f;   // orbit, orbit reverse
+                    mv.addCentredArc (c.x, c.y, kR * 0.82f, kR * 0.82f, 0.0f, a, a + d * 1.6f, true);
+                    break;
+                }
+            }
+            const float dashes[] = { 3.0f, 3.0f };
+            juce::PathStrokeType (1.2f).createDashedStroke (dashed, mv, dashes, 2);
+            g.setColour (skc::text.withAlpha (0.55f));
+            g.fillPath (dashed);
+            const auto end = mv.getCurrentPosition();
+            g.fillEllipse (end.x - 2.5f, end.y - 2.5f, 5.0f, 5.0f);
+        }
+        const auto hp = at (L.az, kR);
+        juce::Path d;
+        d.addQuadrilateral (hp.x, hp.y - 5.0f, hp.x + 5.0f, hp.y, hp.x, hp.y + 5.0f, hp.x - 5.0f, hp.y);
+        g.setColour (typeColour (L.type));
+        g.fillPath (d);
+    }
+
     for (int k = 0; k < 8; ++k)
     {
         if (kSpk[fmt][k] < -900.0f) continue;
-        const auto p = at (kSpk[fmt][k], rad);
-        const float lv = juce::jlimit (0.0f, 1.0f, std::sqrt (view.v.peak[k]));
-        const auto sq = juce::Rectangle<float> (16.0f, 16.0f).withCentre (p);
-        box (g, sq, c::bg.interpolatedWith (c::accent, lv), lv > 0.02f ? c::accent : c::line);
-        g.setColour (c::muted); g.setFont (body (11.5f));
-        const auto lp = at (kSpk[fmt][k], rad + 17.0f);
-        g.drawText (kSpkName[k], juce::Rectangle<float> (34.0f, 14.0f).withCentre (lp), juce::Justification::centred, false);
+        const auto p = at (kSpk[fmt][k], kR + 2.0f);
+        const bool live = ! folded || k < 2;
+        const float lv = live && model.haveView ? juce::jlimit (0.0f, 1.0f, std::sqrt (v.peak[k])) : 0.0f;
+        const auto sq = juce::Rectangle<float> (9.0f, 9.0f).withCentre (p);
+        if (lv > 0.05f) glow (g, p, 8.0f + 10.0f * lv, skc::brass, 0.6f * lv);
+        g.setColour (skc::bg.interpolatedWith (skc::brass, lv));
+        g.fillRect (sq);
+        g.setColour (lv > 0.02f ? skc::brass : skc::dim.withAlpha (live ? 0.8f : 0.35f));
+        g.drawRect (sq, 1.0f);
+        const auto lp = at (kSpk[fmt][k], kR + 15.0f);
+        g.setColour (skc::dim.withAlpha (live ? 1.0f : 0.5f));
+        g.setFont (skc::sans (9.0f, true));
+        g.drawText (kSpkName[k], juce::Rectangle<float> (30.0f, 12.0f).withCentre (lp), juce::Justification::centred, false);
     }
 
     // every sounding layer
-    for (int i = 0; i < view.v.nDots; ++i)
+    if (model.haveView)
+        for (int i = 0; i < v.nDots; ++i)
+        {
+            const float lv = juce::jlimit (0.0f, 1.0f, v.dotLvl[i]);
+            const auto p = at (v.dotAz[i], kR * 0.74f);
+            const float s = 4.0f + 7.0f * lv;
+            glow (g, p, s * 1.8f, typeColour (v.dotType[i]), 0.35f * lv);
+            g.setColour (typeColour (v.dotType[i]).withAlpha (0.4f + 0.6f * lv));
+            g.fillEllipse (juce::Rectangle<float> (s, s).withCentre (p));
+        }
+
+    // you, and the sub under you
     {
-        const float lv = juce::jlimit (0.0f, 1.0f, view.v.dotLvl[i]);
-        const auto p = at (view.v.dotAz[i], rad * 0.78f);
-        const float s = 5.0f + 9.0f * lv;
-        g.setColour (typeColour (view.v.dotType[i]).withAlpha (0.35f + 0.65f * lv));
-        g.fillEllipse (juce::Rectangle<float> (s, s).withCentre (p));
+        juce::Path you;
+        you.addTriangle (c.x - 6.0f, c.y + 5.0f, c.x + 6.0f, c.y + 5.0f, c.x, c.y - 7.0f);
+        g.setColour (skc::text.withAlpha (0.85f));
+        g.fillPath (you);
+        if (fmt > 0)
+        {
+            const float lfe = model.haveView && ! folded ? juce::jlimit (0.0f, 1.0f, std::sqrt (v.peak[3])) : 0.0f;
+            const juce::Rectangle<float> b (c.x - 13.0f, c.y + 14.0f, 26.0f, 11.0f);
+            g.setColour (skc::bg.interpolatedWith (gold(), lfe));
+            g.fillRoundedRectangle (b, 2.0f);
+            g.setColour (lfe > 0.02f ? gold() : skc::dim.withAlpha (folded ? 0.35f : 0.8f));
+            g.drawRoundedRectangle (b, 2.0f, 1.0f);
+            g.setColour (lfe > 0.5f ? skc::bg : skc::dim);
+            g.setFont (skc::sans (7.5f, true));
+            g.drawText ("LFE", b, juce::Justification::centred, false);
+        }
     }
 
-    // the sub and the limiter
-    const float by = r.getBottom() - 42.0f;
-    const float lfe = fmt > 0 ? juce::jlimit (0.0f, 1.0f, std::sqrt (view.v.peak[3])) : 0.0f;
-    g.setColour (c::muted); g.setFont (disp (13.0f));
-    g.drawText (fmt > 0 ? (folded ? "LFE (folded out)" : "LFE") : "LFE (none)", (int) r.getX() + 14, (int) by, 120, 14, juce::Justification::centredLeft, false);
-    box (g, { r.getX() + 14.0f, by + 18.0f, 150.0f, 6.0f }, c::bg, c::line);
-    g.setColour (c::accent2); g.fillRect (r.getX() + 14.0f, by + 18.0f, 150.0f * lfe, 6.0f);
-    const float grDb = view.v.gr > 0.0f ? 20.0f * std::log10 (view.v.gr) : -24.0f;
-    g.setColour (c::muted);
-    g.drawText ("Limiter", (int) r.getRight() - 164, (int) by, 80, 14, juce::Justification::centredLeft, false);
-    g.setFont (body (13.0f)); g.setColour (c::fg);
-    g.drawText (juce::String (grDb, 1) + " dB", (int) r.getRight() - 90, (int) by, 76, 14, juce::Justification::centredRight, false);
-    box (g, { r.getRight() - 164.0f, by + 18.0f, 150.0f, 6.0f }, c::bg, c::line);
-    g.setColour (c::accent3); g.fillRect (r.getRight() - 14.0f - 150.0f * juce::jlimit (0.0f, 1.0f, -grDb / 12.0f), by + 18.0f, 150.0f * juce::jlimit (0.0f, 1.0f, -grDb / 12.0f), 6.0f);
+    // what the ring shows, in words
+    g.setColour (skc::dim);
+    g.setFont (ital (12.0f));
+    const int nv = model.haveView ? v.voices : 0;
+    g.drawText (juce::String (nv) + (nv == 1 ? " layer sounding" : " layers sounding"), 434, 9, 100, 16, juce::Justification::centredRight, false);
+    g.drawText (fmt > 0 && folded ? juce::String (kFmtName[fmt]) + ", folded to stereo" : juce::String (kFmtName[fmt]) + ", following the track",
+                338, 188, 196, 16, juce::Justification::centred, false);
 
-    g.setColour (c::muted); g.setFont (grimoire::italic (13.0f));
-    const juce::String how = fmt > 0 && folded ? juce::String (kFmtName[fmt]) + ", folded to stereo" : juce::String (kFmtName[fmt]) + ", following the track";
-    g.drawText (how, (int) r.getX() + 14, (int) r.getY() + 8, 220, 16, juce::Justification::centredLeft, false);
-    g.drawText (juce::String (view.v.voices) + (view.v.voices == 1 ? " layer sounding" : " layers sounding"), (int) r.getRight() - 174, (int) r.getY() + 8, 160, 16, juce::Justification::centredRight, false);
+    // the chosen pad: its note, and how many layers it has (between - and +)
+    g.setColour (skc::dim);
+    g.setFont (skc::sans (10.5f));
+    g.drawText ("MIDI " + juce::String (36 + model.sel) + ", " + noteName (36 + model.sel), 734, 10, 78, 18, juce::Justification::centredRight, false);
+    g.setColour (skc::text);
+    g.setFont (skc::sans (11.0f));
+    g.drawText (juce::String (P.n) + (P.n == 1 ? " layer" : " layers"), 630, 38, 58, 24, juce::Justification::centred, false);
+
+    endClip (g);
 }
+
+void Plate::aimAt (juce::Point<float> p, bool newStep)
+{
+    if (model.pad().n <= 0) return;
+    const float az = juce::radiansToDegrees (std::atan2 (p.x - kCx, kCy - p.y));
+    model.lay().az = (float) juce::jlimit (-180, 180, juce::roundToInt (az));
+    model.commit (newStep);
+    if (model.show) model.show();
+}
+
+void Plate::mouseMove (const juce::MouseEvent& e)
+{
+    setMouseCursor (onRing (e.position) ? juce::MouseCursor::CrosshairCursor : juce::MouseCursor::NormalCursor);
+}
+
+void Plate::mouseDown (const juce::MouseEvent& e)
+{
+    aiming = onRing (e.position);
+    if (aiming) aimAt (e.position, true);
+}
+
+void Plate::mouseDrag (const juce::MouseEvent& e) { if (aiming) aimAt (e.position, false); }
+void Plate::mouseUp (const juce::MouseEvent&) { aiming = false; }
 
 //==============================================================================
 RenderChip::RenderChip()
@@ -373,26 +613,27 @@ RenderChip::RenderChip()
 
 void RenderChip::paint (juce::Graphics& g)
 {
-    const auto r = getLocalBounds().toFloat();
+    const auto r = getLocalBounds().toFloat().reduced (0.5f);
     const auto list = files ? files() : juce::StringArray();
     const bool ready = ! list.isEmpty(), isBusy = busy && busy();
     const bool hot = dragging || (ready && isMouseOver());
-    box (g, r, hot ? c::glow : c::bg, ready ? (hot ? c::accentHi : c::accent2) : c::line);
+    g.setColour (hot ? skc::panel.interpolatedWith (skc::brass, 0.18f) : skc::panel.darker (0.15f));
+    g.fillRoundedRectangle (r, 4.0f);
+    g.setColour (ready ? (hot ? skc::brass : gold()) : skc::border);
+    g.drawRoundedRectangle (r, 4.0f, 1.0f);
     // a rolled scroll
-    const float sx = r.getX() + 12.0f, sy = r.getCentreY() - 9.0f;
-    g.setColour (c::accent2.withAlpha (ready ? 0.9f : 0.35f));
-    g.fillRect (sx + 3.0f, sy + 2.0f, 13.0f, 14.0f);
-    g.setColour (ready ? c::accent : c::line);
-    g.fillRect (sx, sy, 3.5f, 18.0f); g.fillRect (sx + 15.5f, sy, 3.5f, 18.0f);
-    g.setColour (c::bg.withAlpha (0.6f));
-    for (int i = 0; i < 3; ++i) g.fillRect (sx + 6.0f, sy + 6.0f + 2.5f * (float) i, 7.0f, 1.0f);
+    const float sx = r.getX() + 8.0f, sy = r.getCentreY() - 8.0f;
+    g.setColour (gold().withAlpha (ready ? 0.9f : 0.35f));
+    g.fillRect (sx + 3.0f, sy + 2.0f, 10.0f, 12.0f);
+    g.setColour (ready ? skc::brass : skc::border);
+    g.fillRect (sx, sy, 3.0f, 16.0f); g.fillRect (sx + 13.0f, sy, 3.0f, 16.0f);
     juce::String t;
     if (isBusy) t = "Rendering...";
-    else if (ready) t = "Drag to your DAW: " + juce::String (list.size()) + (list.size() == 1 ? " file" : " files");
+    else if (ready) t = "Drag out: " + juce::String (list.size()) + (list.size() == 1 ? " file" : " files");
     else t = "Nothing rendered yet";
-    g.setColour (ready || isBusy ? c::fg : c::muted);
-    g.setFont (disp (14.5f));
-    g.drawFittedText (t, getLocalBounds().withTrimmedLeft (42).reduced (4, 0), juce::Justification::centredLeft, 1, 0.8f);
+    g.setColour (ready || isBusy ? skc::text : skc::dim);
+    g.setFont (skc::sans (10.5f));
+    g.drawFittedText (t, getLocalBounds().withTrimmedLeft (28).reduced (2, 0), juce::Justification::centredLeft, 2, 0.8f);
 }
 
 void RenderChip::mouseDown (const juce::MouseEvent& e)
@@ -417,7 +658,6 @@ void RenderChip::showMenu()
 {
     const auto list = files ? files() : juce::StringArray();
     juce::PopupMenu m;
-    m.setLookAndFeel (&getLookAndFeel());
     m.addItem (1, "Save copies in a folder...", ! list.isEmpty());
     m.addItem (2, "Show the files", ! list.isEmpty());
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [safe = juce::Component::SafePointer<RenderChip> (this), list] (int r)
@@ -436,452 +676,538 @@ void RenderChip::showMenu()
 }
 
 //==============================================================================
-Btn& Window::addBtn (Btn::Style s, juce::Rectangle<int> r)
+ForgedEditor::ForgedEditor (ForgedProcessor& p)
+    : Editor (p, { "Forg", "ed", "struck metal, torn air, blown brass",
+                   "FORGED", "CINEMATIC HITS FROM PHYSICAL MODELS", { "PAD AND LAYER", "MASTER AND RENDER" }, sk::ui::Emblem::flame, 3, "BOOK I", 1, 6 }),
+      typed (p), model (p), board (model)
 {
-    btns.push_back (std::make_unique<Btn> (s));
-    addAndMakeVisible (*btns.back());
-    btns.back()->setBounds (r);
-    return *btns.back();
+    model.commit = [this] (bool s) { commit (s); };
+    model.show = [this] { showPad(); };
+
+    buildPlate();
+    buildPadPage();
+    buildMasterPage();
+    finish();
+    enableCardFx (true);
+
+    // the page tabs say what is on them (and the hover help names them)
+    for (auto* k : getChildren())
+        if (auto* tb = dynamic_cast<sk::ui::TextButton*> (k))
+        {
+            if (tb->getButtonText() == "PAD AND LAYER") tb->setTooltip ("Page 1: the chosen pad and its layer, from the pad to the source to where and when it plays.");
+            if (tb->getButtonText() == "MASTER AND RENDER") tb->setTooltip ("Page 2: the master section every pad goes through (Texture, Hall, Finish) and Render.");
+        }
+    // the header's Undo and Redo take back the pads too, in the order the changes were made
+    for (auto* k : getChildren())
+        if (auto* ab = dynamic_cast<sk::ui::ArrowButton*> (k))
+        {
+            if (ab->getName() == "Undo") { undoBtn = ab; ab->onClick = [this] { undoStep (true); }; ab->setTooltip ("Undo (Ctrl/Cmd + Z): the last change to the pads or the master section."); }
+            if (ab->getName() == "Redo") { redoBtn = ab; ab->onClick = [this] { undoStep (false); }; ab->setTooltip ("Redo (Ctrl/Cmd + Shift + Z)."); }
+        }
+    kitSeenSize = typed.undoStack.size();
+    if (! typed.undoStack.empty()) kitSeenBack = typed.undoStack.back();
+    showPad();
 }
 
-Window::Window (ForgedProcessor& p) : proc (p)
+ForgedEditor::~ForgedEditor()
 {
-    setLookAndFeel (&look);
-    setSize (kW, kH);
-    setWantsKeyboardFocus (true);
-    bank = dsp().uiBank(); seenRev = dsp().uiRev();
+    renderer.stop();
+}
 
-    // ---------------------------------------------------------------- the pads
+void ForgedEditor::buildPlate()
+{
+    setMap (board);
+    plate (std::make_unique<Caption> ("PADS"), { 18, 8, 140, 18 });
+    plate (std::make_unique<Caption> ("AROUND YOU"), { 340, 8, 130, 18 });
     for (int i = 0; i < kPads; ++i)
-    {
-        auto& b = addBtn (Btn::pad, { 40 + (i % 4) * 95, 112 + (i / 4) * 72, 87, 64 });
-        b.fontSize = 14.0f;
-        b.text = [this, i] { return juce::String::fromUTF8 (bank.pads[i].name); };
-        b.sub = [this, i]
-        {
-            const auto& P = bank.pads[i];
-            return noteName (36 + i) + (P.choke > 0 ? "  C" + juce::String (P.choke) : juce::String());
-        };
-        b.isOn = [this, i] { return sel == i; };
-        b.glowAmt = [this, i]
-        {
-            if (flashPad != i) return 0.0f;
-            return (float) juce::jlimit (0.0, 1.0, (flashUntil - juce::Time::getMillisecondCounterHiRes()) / 260.0);
-        };
-        b.onDown = [this, i] { proc.postEvent (Dsp::evPlay, (float) i, 0.9f); selectPad (i); };
-        b.setTooltip ("Click to play and edit this pad. MIDI note " + juce::String (36 + i) + " plays it too.");
-    }
-    ring = std::make_unique<Ring> (view);
-    addAndMakeVisible (*ring);
-    ring->setBounds (40, 418, 372, 290);
-    {
-        auto& s = addBtn (Btn::plain, { 40, 722, 118, 36 });
-        s.text = [] { return juce::String ("Silence all"); };
-        s.onClick = [this] { proc.postEvent (Dsp::evPanic); };
-        s.setTooltip ("Stops every sound at once, tails and all.");
-        auto& u = addBtn (Btn::plain, { 166, 722, 74, 36 });
-        u.text = [] { return juce::String ("Undo"); };
-        u.isDim = [this] { return ! dsp().canUndo(); };
-        u.onClick = [this] { undo (true); };
-        u.setTooltip ("Takes back the last change to the pads (Ctrl or Cmd + Z). The master section has the host's own undo.");
-        auto& r = addBtn (Btn::plain, { 248, 722, 74, 36 });
-        r.text = [] { return juce::String ("Redo"); };
-        r.isDim = [this] { return ! dsp().canRedo(); };
-        r.onClick = [this] { undo (false); };
-        r.setTooltip ("Puts back the change you took back (Ctrl or Cmd + Shift + Z).");
-        auto& bk = addBtn (Btn::plain, { 330, 722, 82, 36 });
-        bk.text = [] { return juce::String ("Bank"); };
-        bk.onClick = [this, &bk] { bankMenu (&bk); };
-        bk.setTooltip ("Saves all sixteen pads as a bank file (.forged), loads one, or puts back the factory pads.");
+        plate (std::make_unique<PadCell> (model, i), { 18 + (i % 4) * 78, 32 + (i / 4) * 44, 74, 40 });
 
-        auto toggleParam = [this] (int prm, juce::Rectangle<int> r2, const juce::String& t, const juce::String& help)
-        {
-            auto& b = addBtn (Btn::toggle, r2);
-            b.fontSize = 14.0f;
-            b.text = [t] { return t; };
-            b.isOn = [this, prm] { return proc.getParam (prm) > 0.5f; };
-            b.onClick = [this, prm] { proc.setParamFromUi (prm, proc.getParam (prm) > 0.5f ? 0.0f : 1.0f); };
-            b.setTooltip (help);
-        };
-        toggleParam (pNotesOnly, { 40, 770, 180, 28 }, "Notes 36 to 51 only", proc.paramHelp (pNotesOnly));
-        toggleParam (pFold, { 232, 770, 180, 28 }, "Fold to stereo", proc.paramHelp (pFold));
-    }
-
-    // ---------------------------------------------------------------- the chosen pad
-    name.setEditable (false, true, false);
-    name.setJustificationType (juce::Justification::centredLeft);
-    name.setBorderSize (juce::BorderSize<int> (0, 2, 0, 2));
-    name.setTooltip ("Double-click to rename this pad.");
-    name.onTextChange = [this]
+    // the chosen pad
+    nameLabel = plate (std::make_unique<juce::Label>(), { 546, 5, 186, 27 });
+    nameLabel->setEditable (false, true, false);
+    nameLabel->setJustificationType (juce::Justification::centredLeft);
+    nameLabel->setBorderSize (juce::BorderSize<int> (0, 2, 0, 2));
+    nameLabel->setFont (disp (19.0f));
+    nameLabel->setColour (juce::Label::textColourId, skc::text);
+    nameLabel->setColour (juce::Label::textWhenEditingColourId, skc::text);
+    nameLabel->setColour (juce::Label::backgroundWhenEditingColourId, skc::bg);
+    nameLabel->setColour (juce::Label::outlineWhenEditingColourId, skc::brass);
+    nameLabel->setTooltip ("The chosen pad's name: double-click to rename it.");
+    nameLabel->onTextChange = [this]
     {
-        const auto t = name.getText().trim();
-        if (t.isEmpty() || t.toStdString() == bank.pads[sel].name) { name.setText (juce::String::fromUTF8 (bank.pads[sel].name), juce::dontSendNotification); return; }
-        bank.pads[sel].setName (t.toRawUTF8());
-        name.setText (juce::String::fromUTF8 (bank.pads[sel].name), juce::dontSendNotification);
+        auto& P = model.pad();
+        const auto t = nameLabel->getText().trim();
+        if (t.isEmpty() || t.toStdString() == P.name) { nameLabel->setText (juce::String::fromUTF8 (P.name), juce::dontSendNotification); return; }
+        P.setName (t.toRawUTF8());
+        nameLabel->setText (juce::String::fromUTF8 (P.name), juce::dontSendNotification);
         commit (true);
     };
-    addAndMakeVisible (name);
-    name.setBounds (464, 104, 250, 32);
+    gear = plate (std::make_unique<Gear>(), { 818, 6, 24, 24 });
+    gear->onClick = [this] { openSettings(); };
+
+    auto button = [this] (const juce::String& t, juce::Rectangle<int> r, const juce::String& tip, std::function<void (juce::Button*)> fn)
     {
-        auto& b = addBtn (Btn::plain, { 464, 142, 80, 32 });
-        b.text = [] { return juce::String ("Play"); };
-        b.onDown = [this] { proc.postEvent (Dsp::evPlay, (float) sel, 0.9f); };
-        auto& minus = addBtn (Btn::small, { 552, 142, 32, 32 });
-        minus.fontSize = 18.0f;
-        minus.text = [] { return juce::String ("-"); };
-        minus.isDim = [this] { return bank.pads[sel].n <= 1; };
-        minus.onClick = [this]
-        {
-            auto& P = bank.pads[sel];
-            if (P.n > 1) { --P.n; layer = juce::jmin (layer, P.n - 1); commit (true); showPad(); }
-        };
-        minus.setTooltip ("Removes the last layer of this pad.");
-        auto& plus = addBtn (Btn::small, { 656, 142, 32, 32 });
-        plus.fontSize = 18.0f;
-        plus.text = [] { return juce::String ("+"); };
-        plus.isDim = [this] { return bank.pads[sel].n >= kLayers; };
-        plus.onClick = [this]
-        {
-            auto& P = bank.pads[sel];
-            if (P.n < kLayers) { P.L[P.n] = Layer(); layer = P.n; ++P.n; commit (true); showPad(); }
-        };
-        plus.setTooltip ("Adds a layer to this pad (up to four), a Strike at its defaults.");
-        auto& copy = addBtn (Btn::plain, { 696, 142, 66, 32 });
-        copy.fontSize = 13.5f;
-        copy.text = [] { return juce::String ("Copy to"); };
-        copy.onClick = [this, &copy] { copyMenu (&copy); };
-        copy.setTooltip ("Copies this pad, every layer of it, onto another pad, as a copy with its own name.");
-        auto& rst = addBtn (Btn::plain, { 770, 142, 66, 32 });
-        rst.fontSize = 13.5f;
-        rst.text = [] { return juce::String ("Restore"); };
-        rst.onClick = [this]
-        {
-            bank.pads[sel] = factoryBank().pads[sel];
-            layer = juce::jmin (layer, bank.pads[sel].n - 1);
-            commit (true); showPad();
-        };
-        rst.setTooltip ("Puts back this pad's factory sound (Undo takes it back).");
-    }
-    vary = std::make_unique<PadFader> (0.0, 100.0, 30.0, 1.0);
-    addAndMakeVisible (*vary);
-    vary->setBounds (464, 182, 176, 40);
-    vary->onChange = [this] (double v, bool step) { bank.pads[sel].vary = (float) (v / 100.0); commit (step); };
+        auto* b = plate (std::make_unique<sk::ui::TextButton> (t), r);
+        b->setTooltip (tip);
+        b->onClick = [b, fn] { fn (b); };
+        return b;
+    };
+    auto* play = button ("Play", { 546, 38, 52, 24 }, "Plays the chosen pad (so does its MIDI note).", [this] (juce::Button*) { typed.postEvent (Dsp::evPlay, (float) model.sel, 0.9f); });
+    play->setTriggeredOnMouseDown (true);
+    button ("-", { 602, 38, 26, 24 }, "Removes the last layer of this pad.", [this] (juce::Button*)
     {
-        auto& tk = addBtn (Btn::plain, { 464, 230, 176, 28 });
-        tk.fontSize = 13.5f;
-        tk.text = [this] { return takesText (bank.pads[sel]); };
-        tk.onClick = [this, &tk] { takesMenu (&tk); };
-        tk.setTooltip ("New every hit: Variation makes each hit new. The same every hit: one take, locked. Cycle: the pad steps through its own takes in turn (round robin).");
-        auto& ch = addBtn (Btn::plain, { 660, 230, 176, 28 });
-        ch.fontSize = 13.5f;
-        ch.text = [this] { const int g = bank.pads[sel].choke; return g > 0 ? "Choke group " + juce::String (g) : juce::String ("Choke: none"); };
-        ch.onClick = [this, &ch] { chokeMenu (&ch); };
-        ch.setTooltip ("A hit of a pad stops the other pads of its choke group (a 10 ms fade): an open and a closed sound, or a riser that the hit cuts.");
+        auto& P = model.pad();
+        if (P.n > 1) { --P.n; model.layer = juce::jmin (model.layer, P.n - 1); commit (true); showPad(); }
+    });
+    button ("+", { 690, 38, 26, 24 }, "Adds a layer to this pad (up to four), a Strike at its defaults.", [this] (juce::Button*)
+    {
+        auto& P = model.pad();
+        if (P.n < kLayers) { P.L[P.n] = Layer(); model.layer = P.n; ++P.n; commit (true); showPad(); }
+    });
+    button ("Copy to", { 720, 38, 61, 24 }, "Copies this pad, every layer of it, onto another pad, as a copy with its own name.", [this] (juce::Button* b) { copyMenu (b); });
+    button ("Restore", { 785, 38, 59, 24 }, "Puts back this pad's factory sound (Undo takes it back).", [this] (juce::Button*)
+    {
+        model.pad() = factoryBank().pads[model.sel];
+        model.layer = juce::jmin (model.layer, model.pad().n - 1);
+        commit (true); showPad();
+    });
+    for (int l = 0; l < kLayers; ++l)
+        plate (std::make_unique<LayerTab> (model, l), { 546 + l * 75, 70, 71, 46 });
+    button ("Silence all", { 546, 124, 146, 24 }, "Stops every sound at once, tails and all.", [this] (juce::Button*) { typed.postEvent (Dsp::evPanic); });
+    button ("Bank", { 698, 124, 146, 24 }, "Saves all sixteen pads as a bank file (.forged), loads one, or puts back the factory pads.", [this] (juce::Button* b) { bankMenu (b); });
+    plate (std::make_unique<sk::ui::ToggleRow> (proc, pNotesOnly, "Notes 36 to 51 only"), { 546, 156, 298, 22 });
+    plate (std::make_unique<sk::ui::ToggleRow> (proc, pFold, "Fold to stereo"), { 546, 182, 298, 22 });
+}
+
+void ForgedEditor::buildPadPage()
+{
+    auto art = [this] (int which)
+    {
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, which] (juce::Graphics& g, juce::Rectangle<float> box) { drawArt (which, g, box); });
+    };
+    auto put = [this] (int page, std::unique_ptr<Body> b, bool hasArt)
+    {
+        auto* raw = custom (page, std::move (b), 150);
+        raw->setBounds (raw->getX(), hasArt ? 78 : 34, raw->getWidth(), hasArt ? 158 : 202);
+        return raw;
+    };
+
+    // I. THE PAD: its level (a host parameter, so a mix can ride it), how much each hit differs, its takes, its choke group
+    wideCard (0, "THE PAD", "how it plays", art (0));
+    {
+        auto b = std::make_unique<Body> (1);
+        b->add (std::make_unique<PadLevelStack> (proc, padLevel), 0, 72, 76);
+        vary = b->add (std::make_unique<ValRow> (0.0, 100.0, 30.0, 1.0), 0, 28, 32);
+        vary->format = [] (double x) { return juce::String (juce::roundToInt (x)) + " %"; };
+        vary->onChange = [this] (double x, bool step) { model.pad().vary = (float) (x / 100.0); commit (step); };
+        auto* tk = b->add (std::make_unique<Pick> ("Takes"), 0, 22, 26);
+        tk->text = [this] { return takesText (model.pad()); };
+        tk->onClick = [this] (juce::Component* c) { takesMenu (c); };
+        tk->setTooltip ("New every hit: Variation makes each hit new. Locked: one take, the same every hit. Cycle: the pad steps through its own takes in turn (round robin).");
+        auto* ch = b->add (std::make_unique<Pick> ("Choke"), 0, 22, 26);
+        ch->text = [this] { const int g = model.pad().choke; return g > 0 ? "Group " + juce::String (g) : juce::String ("None"); };
+        ch->onClick = [this] (juce::Component* c) { chokeMenu (c); };
+        ch->setTooltip ("A hit of a pad stops the other pads of its choke group (a 10 ms fade): an open and a closed sound, or a riser that the hit cuts.");
+        put (0, std::move (b), true);
     }
 
-    // the layer tabs
-    for (int l = 0; l < kLayers; ++l)
+    // II. THE SOURCE: the chosen layer's generator, its model and its controls
+    wideCard (0, "THE SOURCE", "what sounds, layer by layer", art (1), 3);
     {
-        auto& b = addBtn (Btn::tab, { 464 + l * 95, 286, 87, 42 });
-        b.text = [this, l]
+        auto b = std::make_unique<Body> (1);
+        auto* ty = b->add (std::make_unique<Choices>(), 0, 24, 28);
+        ty->fontSize = 11.5f;
+        ty->names = [] { juce::StringArray s; for (int t = 0; t < kNumTypes; ++t) s.add (typeInfo (t).name); return s; };
+        ty->current = [this] { return model.lay().type; };
+        ty->onPick = [this] (int t)
         {
-            const auto& P = bank.pads[sel];
-            return l < P.n ? juce::String (l + 1) + "  " + typeInfo (P.L[l].type).name : juce::String ("+ Add");
-        };
-        b.sub = [this, l]
-        {
-            const auto& P = bank.pads[sel];
-            if (l >= P.n) return juce::String();
-            const auto& L = P.L[l];
-            if (! L.on) return juce::String ("muted");
-            juce::String s (typeInfo (L.type).modes[juce::jlimit (0, typeInfo (L.type).nModes - 1, L.mode)]);
-            return L.solo ? s + ", solo" : s;
-        };
-        b.isOn = [this, l] { return layer == l; };
-        b.isDim = [this, l]
-        {
-            const auto& P = bank.pads[sel];
-            if (l >= P.n || ! P.L[l].on) return true;
-            bool anySolo = false; for (int k = 0; k < P.n; ++k) anySolo = anySolo || P.L[k].solo;
-            return anySolo && ! P.L[l].solo;
-        };
-        b.onClick = [this, l]
-        {
-            auto& P = bank.pads[sel];
-            if (l >= P.n) { for (int k = P.n; k <= l; ++k) P.L[k] = Layer(); P.n = l + 1; commit (true); }
-            layer = l; showPad();
-        };
-    }
-    // the generator type, and its modes under it
-    for (int t = 0; t < kNumTypes; ++t)
-    {
-        auto& b = addBtn (Btn::type, { 464 + t * 95, 338, 87, 30 });
-        b.fontSize = 15.5f;
-        b.text = [t] { return juce::String (typeInfo (t).name); };
-        b.tint = [t] { return typeColour (t); };
-        b.isOn = [this, t] { return lay().type == t; };
-        b.onClick = [this, t]
-        {
-            auto& L = lay();
+            auto& L = model.lay();
             if (L.type == t) return;
             L.type = t; L.mode = 0; L.defaults();   // a new type starts from its own defaults
             commit (true); showPad();
         };
-        b.setTooltip (typeInfo (t).how);
-    }
-    for (int m = 0; m < 8; ++m)
-    {
-        auto& b = addBtn (Btn::mode, { 464 + (m % 4) * 95, 374 + (m / 4) * 26, 87, 26 });
-        b.fontSize = 14.5f;
-        b.text = [this, m] { const auto& T = typeInfo (lay().type); return m < T.nModes ? juce::String (T.modes[m]) : juce::String(); };
-        b.isOn = [this, m] { return lay().mode == m; };
-        b.onClick = [this, m] { if (m < typeInfo (lay().type).nModes && lay().mode != m) { lay().mode = m; commit (true); showPad(); } };
-    }
-    // the knobs of the type (up to ten, three across); a knob that does nothing in the mode is hidden
-    for (int k = 0; k < kMaxKnobs; ++k)
-    {
-        knobs.push_back (std::make_unique<PadFader> (0.0, 100.0, 50.0, 1.0));
-        auto& f = *knobs.back();
-        addChildComponent (f);
-        f.onChange = [this, k] (double v, bool step) { lay().p[k] = (float) (v / 100.0); commit (step); };
-    }
-    // where and when the layer plays
-    struct PlaceSpec { double lo, hi, def, step; const char* label; const char* help; };
-    static const PlaceSpec ps[6] =
-    {
-        { 0, 150, 80, 1,          "Level",     "How loud this layer is in the pad." },
-        { -24, 24, 0, 0.1,        "Pitch",     "Moves the layer up or down, in semitones." },
-        { 0, kMaxDelayMs, 0, 1,   "Delay",     "How long after the pad is struck this layer starts: 0 to 8000 ms, or in beats of the host's tempo. With Land on end, the time after the pad's riser ends." },
-        { -180, 180, 0, 1,        "Direction", "Where the layer sits around you: 0 is straight ahead, 90 is to your right." },
-        { 0, 100, 10, 1,          "Spread",    "How wide the layer spreads from its direction." },
-        { 0, 100, 25, 1,          "Hall Send", "How much of this layer goes to the Hall." },
-    };
-    for (int i = 0; i < 6; ++i)
-    {
-        place.push_back (std::make_unique<PadFader> (ps[i].lo, ps[i].hi, ps[i].def, ps[i].step));
-        auto& f = *place.back();
-        addAndMakeVisible (f);
-        f.setBounds (464 + (i % 3) * 128, 646 + (i / 3) * 46, 116, 40);
-        f.set (ps[i].label, ps[i].def, ps[i].help);
-    }
-    place[0]->onChange = [this] (double v, bool step) { lay().lvl = (float) (v / 100.0); commit (step); };
-    place[1]->onChange = [this] (double v, bool step) { lay().pitch = (float) v; commit (step); };
-    place[2]->onChange = [this] (double v, bool step) { if (lay().sync) lay().beats = (float) v; else lay().dly = (float) v; commit (step); };
-    place[3]->onChange = [this] (double v, bool step) { lay().az = (float) v; commit (step); };
-    place[4]->onChange = [this] (double v, bool step) { lay().spread = (float) (v / 100.0); commit (step); };
-    place[5]->onChange = [this] (double v, bool step) { lay().send = (float) (v / 100.0); commit (step); };
-    place[1]->format = [] (double v) { return (v > 0.04 ? "+" : "") + juce::String (v, 1) + " st"; };
-    place[2]->format = [this] (double v) { return lay().sync ? beatsText (v) : juce::String (juce::roundToInt (v)) + " ms"; };
-    place[3]->format = [] (double v) { return juce::String (juce::roundToInt (v)) + deg; };
-    {
-        auto& m = addBtn (Btn::plain, { 464, 742, 248, 30 });
-        m.fontSize = 14.0f;
-        m.text = [this] { return juce::String ("Movement: ") + kMoves[juce::jlimit (0, kNumMoves - 1, lay().move)]; };
-        m.onClick = [this, &m] { moveMenu (&m); };
-        m.setTooltip ("How the layer moves around you while it sounds.");
-        auto& sy = addBtn (Btn::toggle, { 724, 742, 112, 30 });
-        sy.fontSize = 14.0f;
-        sy.text = [] { return juce::String ("In beats"); };
-        sy.isOn = [this] { return lay().sync; };
-        sy.onClick = [this]
+        ty->setTooltip ("Strike: two objects collide. Swing: an object tears through the air. Brass: a section of lips in brass bores. Rise: a bowed plate, a rotor or rushing air that builds.");
+        auto* md = b->add (std::make_unique<Choices>(), 0, 20, 26);
+        md->names = [this] { juce::StringArray s; const auto& T = typeInfo (model.lay().type); for (int m = 0; m < T.nModes; ++m) s.add (T.modes[m]); return s; };
+        md->current = [this] { return model.lay().mode; };
+        md->onPick = [this] (int m) { auto& L = model.lay(); if (L.mode != m) { L.mode = m; commit (true); showPad(); } };
+        md->setTooltip ("The model: what is struck, what swings, which section plays, what rises.");
+        auto grid = std::make_unique<juce::Component>();
+        for (int k = 0; k < kMaxKnobs; ++k)
         {
-            auto& L = lay();
+            auto f = std::make_unique<ValRow> (0.0, 100.0, 50.0, 1.0);
+            f->onChange = [this, k] (double x, bool step) { model.lay().p[k] = (float) (x / 100.0); commit (step); };
+            grid->addChildComponent (*f);
+            knobs.push_back (f.release());
+        }
+        sourceKnobs = b->add (std::move (grid), 0, 104, 104);
+        put (0, std::move (b), true);
+    }
+
+    // III. THE PLACE: where and when the chosen layer plays
+    wideCard (0, "THE PLACE", "where and when it plays", art (2), 2);
+    {
+        auto b = std::make_unique<Body> (2);
+        struct Spec { double lo, hi, def, step; const char* label; const char* help; int col; };
+        static const Spec ps[6] =
+        {
+            { 0, 150, 80, 1,          "Level",     "How loud this layer is in the pad.", 0 },
+            { -24, 24, 0, 0.1,        "Pitch",     "Moves the layer up or down, in semitones.", 0 },
+            { 0, kMaxDelayMs, 0, 1,   "Delay",     "How long after the pad is struck this layer starts: 0 to 8000 ms, or in beats of the host's tempo. With Land on end, the time after the pad's riser ends.", 0 },
+            { -180, 180, 0, 1,        "Direction", "Where the layer sits around you: 0 is straight ahead, 90 is to your right. You can also drag it on the ring on the plate.", 1 },
+            { 0, 100, 10, 1,          "Spread",    "How wide the layer spreads from its direction.", 1 },
+            { 0, 100, 25, 1,          "Hall Send", "How much of this layer goes to the Hall.", 1 },
+        };
+        for (int i = 0; i < 6; ++i)
+        {
+            auto* f = b->add (std::make_unique<ValRow> (ps[i].lo, ps[i].hi, ps[i].def, ps[i].step), ps[i].col, 28, 32);
+            f->set (ps[i].label, ps[i].def, ps[i].help);
+            place.push_back (f);
+        }
+        place[0]->onChange = [this] (double x, bool step) { model.lay().lvl = (float) (x / 100.0); commit (step); };
+        place[1]->onChange = [this] (double x, bool step) { model.lay().pitch = (float) x; commit (step); };
+        place[2]->onChange = [this] (double x, bool step) { auto& L = model.lay(); if (L.sync) L.beats = (float) x; else L.dly = (float) x; commit (step); };
+        place[3]->onChange = [this] (double x, bool step) { model.lay().az = (float) x; commit (step); board.repaint(); };
+        place[4]->onChange = [this] (double x, bool step) { model.lay().spread = (float) (x / 100.0); commit (step); board.repaint(); };
+        place[5]->onChange = [this] (double x, bool step) { model.lay().send = (float) (x / 100.0); commit (step); };
+        auto pct = [] (double x) { return juce::String (juce::roundToInt (x)) + " %"; };
+        place[0]->format = pct; place[4]->format = pct; place[5]->format = pct;
+        place[1]->format = [] (double x) { return (x > 0.04 ? "+" : "") + juce::String (x, 1) + " st"; };
+        place[2]->format = [this] (double x) { return model.lay().sync ? beatsText (x) : juce::String (juce::roundToInt (x)) + " ms"; };
+        place[3]->format = [] (double x) { return juce::String (juce::roundToInt (x)) + deg; };
+
+        auto* sy = b->add (std::make_unique<Toggle> ("In beats"), 0, 22, 26);
+        sy->isOn = [this] { return model.lay().sync; };
+        sy->onToggle = [this]
+        {
+            auto& L = model.lay();
             // switching keeps the time: ms to the nearest quarter of a beat, beats to ms at the host's tempo
-            const double bpm = juce::jlimit (20.0, 999.0, view.bpm);
+            const double bpm = juce::jlimit (20.0, 999.0, model.view.bpm);
             if (! L.sync) L.beats = (float) juce::jlimit (0.0, (double) kMaxBeats, std::round (L.dly * bpm / 60000.0 * 4.0) / 4.0);
             else L.dly = (float) juce::jlimit (0.0, (double) kMaxDelayMs, L.beats * 60000.0 / bpm);
             L.sync = ! L.sync;
             commit (true); showPad();
         };
-        sy.setTooltip ("Delay in beats of the host's tempo (a quarter note is one beat) instead of milliseconds.");
-
-        auto& on = addBtn (Btn::toggle, { 464, 780, 112, 28 });
-        on.fontSize = 14.0f;
-        on.text = [] { return juce::String ("Mute"); };
-        on.isOn = [this] { return ! lay().on; };
-        on.onClick = [this] { lay().on = ! lay().on; commit (true); };
-        on.setTooltip ("Mutes this layer without losing its settings.");
-        auto& so = addBtn (Btn::toggle, { 584, 780, 112, 28 });
-        so.fontSize = 14.0f;
-        so.text = [] { return juce::String ("Solo"); };
-        so.isOn = [this] { return lay().solo; };
-        so.onClick = [this] { lay().solo = ! lay().solo; commit (true); };
-        so.setTooltip ("Plays only the soloed layers of this pad (saved with the pad; a render follows it).");
-        auto& la = addBtn (Btn::toggle, { 704, 780, 132, 28 });
-        la.fontSize = 14.0f;
-        la.text = [] { return juce::String ("Land on end"); };
-        la.isOn = [this] { return lay().land; };
-        la.onClick = [this] { lay().land = ! lay().land; commit (true); showPad(); };
-        la.setTooltip ("Starts this layer where the pad's riser ends (else its swing), take by take, so a hit lands on the end of a rise. Its Delay is then added after that.");
+        sy->setTooltip ("Delay in beats of the host's tempo (a quarter note is one beat) instead of milliseconds.");
+        auto* la = b->add (std::make_unique<Toggle> ("Land on end"), 0, 22, 26);
+        la->isOn = [this] { return model.lay().land; };
+        la->onToggle = [this] { model.lay().land = ! model.lay().land; commit (true); showPad(); };
+        la->setTooltip ("Starts this layer where the pad's riser ends (else its swing), take by take, so a hit lands on the end of a rise. Its Delay is then added after that.");
+        auto* mv = b->add (std::make_unique<Pick> ("Movement"), 1, 32, 34);
+        mv->text = [this] { return juce::String (kMoves[juce::jlimit (0, kNumMoves - 1, model.lay().move)]); };
+        mv->onClick = [this] (juce::Component* c) { moveMenu (c); };
+        mv->setTooltip ("How the layer moves around you while it sounds.");
+        put (0, std::move (b), true);
     }
+}
 
-    // ---------------------------------------------------------------- the master section
-    auto add = [this] (int prm, const juce::String& l, int x, int y)
+void ForgedEditor::buildMasterPage()
+{
+    auto art = [this] (int which)
     {
-        faders.push_back (std::make_unique<Fader> (proc, prm, l));
-        addAndMakeVisible (*faders.back());
-        faders.back()->setBounds (x, y, 172, 44);
+        return std::function<void (juce::Graphics&, juce::Rectangle<float>)> ([this, which] (juce::Graphics& g, juce::Rectangle<float> box) { drawArt (which, g, box); });
     };
-    const int xa = 884, xb = 1072;
-    add (pReverb, "Hall", xa, 108);           add (pSize, "Size", xb, 108);
-    add (pPre, "Pre-delay", xa, 156);
-    add (pTexMix, "Texture", xa, 226);        add (pTexDrive, "Drive", xb, 226);
-    add (pTexTime, "Time", xa, 274);          add (pTexFb, "Feedback", xb, 274);
-    add (pTexMotion, "Motion", xa, 322);      add (pTexTone, "Tone", xb, 322);
-    add (pSmash, "Smash", xa, 418);           add (pGlue, "Punch", xb, 418);
-    add (pDrive, "Drive", xa, 466);           add (pWidth, "Width", xb, 466);
-    add (pCut, "Low Cut", xa, 514);           add (pGrit, "Layer Grit", xb, 514);
-    add (pVelocity, "Velocity", xa, 562);     add (pVolume, "Volume", xb, 562);
-
-    // ---------------------------------------------------------------- Render
-    renderTakes = std::make_unique<PadFader> (1.0, (double) kMaxTakes, 1.0, 1.0);
-    addAndMakeVisible (*renderTakes);
-    renderTakes->setBounds (xa, 668, 172, 40);
-    renderTakes->set ("Takes", 1.0, "How many takes of the pad to render, 1 to 16: each a new variation (or the pad's own takes when it cycles or is locked).");
-    renderTakes->onChange = [] (double, bool) {};
+    auto put = [this] (std::unique_ptr<Body> b)
     {
-        auto& fm = addBtn (Btn::plain, { xb, 674, 172, 30 });
-        fm.fontSize = 14.0f;
-        fm.text = [this] { const int f = renderFmt < 0 ? juce::jlimit (0, 2, view.v.fmt) : renderFmt; return juce::String ("Format: ") + kFmtName[f] + (renderFmt < 0 ? " (track)" : ""); };
-        fm.onClick = [this, &fm] { formatMenu (&fm); };
-        fm.setTooltip ("Stereo, 5.1 or 7.1 files (5.1 and 7.1 carry their speaker layout). Track follows the track's own output.");
-        auto& st = addBtn (Btn::toggle, { xa, 718, 172, 30 });
-        st.fontSize = 14.0f;
-        st.text = [] { return juce::String ("Stems per layer"); };
-        st.isOn = [this] { return renderStems; };
-        st.onClick = [this] { renderStems = ! renderStems; };
-        st.setTooltip ("Also writes each layer alone, through the same Hall, Texture and finish, lined up with its take.");
-        auto& go = addBtn (Btn::plain, { xb, 716, 172, 34 });
-        go.text = [] { return juce::String ("Render the pad"); };
-        go.isDim = [this] { return renderer.busy(); };
-        go.onClick = [this] { startRender(); };
-        go.setTooltip ("Renders the chosen pad, with the master section as it is now, from the hit to the end of its tail.");
-    }
-    chip = std::make_unique<RenderChip>();
-    addAndMakeVisible (*chip);
-    chip->setBounds (xa, 760, 360, 40);
-    chip->files = [out = renderOut] { std::lock_guard<std::mutex> g (out->m); return out->files; };
-    chip->busy = [this] { return renderer.busy(); };
-    chip->onDragged = [out = renderOut]
+        auto* raw = custom (1, std::move (b), 150);
+        raw->setBounds (raw->getX(), 78, raw->getWidth(), 158);
+        return raw;
+    };
+    auto row = [this] (Body& b, int prm, const juce::String& label, int col)
     {
-        std::lock_guard<std::mutex> g (out->m);
-        if (! out->files.isEmpty()) juce::File (out->files[0]).getParentDirectory().getChildFile (".kept").create();
+        auto* r = b.add (std::make_unique<sk::ui::Row> (proc, prm, label), col, 28, 30);
+        r->setStacked (true);
+        return r;
+    };
+    auto dialOf = [this] (Body& b, int prm, const juce::String& label, int col)
+    {
+        return b.add (std::make_unique<sk::ui::Knob> (proc, prm, label), col, 72, 76);
     };
 
-    showPad();
-    startTimerHz (30);
-    timerCallback();
-}
-
-Window::~Window()
-{
-    stopTimer();
-    renderer.stop();
-    setLookAndFeel (nullptr);
-}
-
-void Window::commit (bool newStep)
-{
-    dsp().uiEdit (bank, newStep);
-    seenRev = dsp().uiRev();
-    proc.padsEdited();
-    for (auto& b : btns) b->refresh();
-}
-
-void Window::undo (bool back)
-{
-    if (back ? dsp().uiUndo() : dsp().uiRedo())
+    // I. THE TEXTURE: drive into a short, moving, metallic delay pair (after the Lyra-8 FX)
+    wideCard (1, "THE TEXTURE", "drive into a metal delay pair", art (3), 2);
     {
-        bank = dsp().uiBank(); seenRev = dsp().uiRev();
-        proc.padsEdited();
-        showPad();
+        auto b = std::make_unique<Body> (2);
+        dialOf (*b, pTexMix, "Texture", 0);
+        row (*b, pTexDrive, "Drive", 0);
+        auto note = std::make_unique<sk::ui::Note> ("After the Lyra-8 FX. The dry hit stays clean.");
+        const int nh = note->heightFor (124);
+        b->add (std::move (note), 0, nh, nh);
+        row (*b, pTexTime, "Time", 1);
+        row (*b, pTexFb, "Feedback", 1);
+        row (*b, pTexMotion, "Motion", 1);
+        row (*b, pTexTone, "Tone", 1);
+        put (std::move (b));
+    }
+
+    // II. THE HALL
+    wideCard (1, "THE HALL", "what it rings in", art (4));
+    {
+        auto b = std::make_unique<Body> (1);
+        dialOf (*b, pReverb, "Hall", 0);
+        row (*b, pSize, "Size", 0);
+        row (*b, pPre, "Pre-delay", 0);
+        put (std::move (b));
+    }
+
+    // III. THE FINISH: the three-band smash, punch, drive and the layers' grit, then width, low cut, volume into the limiter
+    wideCard (1, "THE FINISH", "weight, level and the limiter", art (5), 2);
+    {
+        auto b = std::make_unique<Body> (2);
+        row (*b, pSmash, "Smash", 0);
+        row (*b, pGlue, "Punch", 0);
+        row (*b, pDrive, "Drive", 0);
+        row (*b, pGrit, "Layer Grit", 0);
+        row (*b, pVelocity, "Velocity", 0);
+        dialOf (*b, pVolume, "Volume", 1);
+        row (*b, pWidth, "Width", 1);
+        row (*b, pCut, "Low Cut", 1);
+        put (std::move (b));
+    }
+
+    // IV. THE RENDER: the chosen pad to files, through everything above
+    wideCard (1, "THE RENDER", "the pad to files", art (6));
+    {
+        auto b = std::make_unique<Body> (1);
+        renderTakes = b->add (std::make_unique<ValRow> (1.0, (double) kMaxTakes, 1.0, 1.0), 0, 28, 31);
+        renderTakes->set ("Takes", 1.0, "How many takes of the pad to render, 1 to 16: each a new variation (or the pad's own takes when it cycles or is locked).");
+        renderTakes->onChange = [this] (double, bool) { repaint (20, 330, 860, 56); };
+        auto* fm = b->add (std::make_unique<Pick> ("Format"), 0, 22, 26);
+        fm->text = [this] { const int f = renderFmt < 0 ? juce::jlimit (0, 2, model.view.v.fmt) : renderFmt; return juce::String (kFmtName[f]) + (renderFmt < 0 ? " (track)" : ""); };
+        fm->onClick = [this] (juce::Component* c) { formatMenu (c); };
+        fm->setTooltip ("Stereo, 5.1 or 7.1 files (5.1 and 7.1 carry their speaker layout). Track follows the track's own output.");
+        auto* st = b->add (std::make_unique<Toggle> ("Stems"), 0, 22, 25);
+        st->isOn = [this] { return renderStems; };
+        st->onToggle = [this] { renderStems = ! renderStems; repaint (20, 330, 860, 56); };
+        st->setTooltip ("Stems per layer: also writes each layer alone, through the same Hall, Texture and finish, lined up with its take.");
+        auto* go = b->add (std::make_unique<sk::ui::TextButton> ("Render the pad"), 0, 24, 28);
+        go->setTooltip ("Renders the chosen pad, with the master section as it is now, from the hit to the end of its tail. Files go to the Forged renders folder; the newest are kept, and every render you drag out stays.");
+        go->onClick = [this] { startRender(); };
+        auto* chip = b->add (std::make_unique<RenderChip>(), 0, 34, 34);
+        chip->files = [out = renderOut] { std::lock_guard<std::mutex> g (out->m); return out->files; };
+        chip->busy = [this] { return renderer.busy(); };
+        chip->onDragged = [out = renderOut]
+        {
+            std::lock_guard<std::mutex> g (out->m);
+            if (! out->files.isEmpty()) juce::File (out->files[0]).getParentDirectory().getChildFile (".kept").create();
+        };
+        put (std::move (b));
     }
 }
 
-void Window::selectPad (int i)
+//==============================================================================
+void ForgedEditor::commit (bool newStep)
 {
-    if (sel == i) return;
-    sel = i; layer = 0;
-    showPad();
+    model.dsp().uiEdit (model.bank, newStep);
+    model.seenRev = model.dsp().uiRev();
+    typed.padsEdited();
+    if (newStep)
+    {
+        undoKinds.push_back ('P');
+        if (undoKinds.size() > 400) undoKinds.erase (undoKinds.begin());
+        redoKinds.clear();
+        typed.redoStack.clear();   // a new change ends what Redo could put back, of either kind
+    }
+    repaintPlate();
 }
 
-void Window::showPad()
+void ForgedEditor::repaintPlate()
 {
-    const auto& P = bank.pads[sel];
-    layer = juce::jlimit (0, juce::jmax (0, P.n - 1), layer);
-    const auto& L = P.L[layer];
+    board.repaint();
+    repaint (20, 330, 860, 56);   // the card pictures
+}
+
+void ForgedEditor::showPad()
+{
+    auto& P = model.pad();
+    model.layer = juce::jlimit (0, juce::jmax (0, P.n - 1), model.layer);
+    const auto& L = model.lay();
     const auto& T = typeInfo (L.type);
-    name.setText (juce::String::fromUTF8 (P.name), juce::dontSendNotification);
-    vary->set ("Variation", P.vary * 100.0, "How much every hit of this pad differs from the last: each layer's knobs, level, timing, pitch and direction move a little.");
-    // the type's knobs, without those its mode leaves unused, packed three across
-    const unsigned hide = T.hide[juce::jlimit (0, 7, L.mode)];
-    int slot = 0;
-    for (int k = 0; k < kMaxKnobs; ++k)
+    if (nameLabel != nullptr && ! nameLabel->isBeingEdited()) nameLabel->setText (juce::String::fromUTF8 (P.name), juce::dontSendNotification);
+    for (int k = 0; k < kPads; ++k) if (padLevel[(size_t) k] != nullptr) padLevel[(size_t) k]->setVisible (k == model.sel);
+    if (vary != nullptr) vary->set ("Variation", P.vary * 100.0, "How much every hit of this pad differs from the last: each layer's knobs, level, timing, pitch and direction move a little.");
+
+    // the type's knobs, without those its model leaves unused, packed four across
+    if (sourceKnobs != nullptr)
     {
-        auto& f = *knobs[(size_t) k];
-        const bool show = k < T.nKnobs && ! ((hide >> k) & 1u);
-        f.setVisible (show);
-        if (! show) continue;
-        f.setBounds (464 + (slot % 3) * 128, 430 + (slot / 3) * 46, 116, 40);
-        f.set (T.knobs[k].name, L.p[k] * 100.0, T.knobs[k].help);
-        ++slot;
+        const unsigned hide = T.hide[juce::jlimit (0, 7, L.mode)];
+        constexpr int gap = 12;
+        const int colW = (sourceKnobs->getWidth() - 3 * gap) / 4;
+        int slot = 0;
+        for (int k = 0; k < kMaxKnobs; ++k)
+        {
+            auto& f = *knobs[(size_t) k];
+            const bool show = k < T.nKnobs && ! ((hide >> k) & 1u);
+            f.setVisible (show);
+            if (! show) continue;
+            f.setBounds ((slot % 4) * (colW + gap), (slot / 4) * 36, colW, 28);
+            f.set (T.knobs[k].name, L.p[k] * 100.0, T.knobs[k].help);
+            ++slot;
+        }
     }
-    if (L.sync) place[2]->setRange (0.0, (double) kMaxBeats, 0.0, 0.25);
-    else place[2]->setRange (0.0, (double) kMaxDelayMs, 0.0, 1.0);
-    const double pv[6] = { L.lvl * 100.0, L.pitch, L.sync ? L.beats : L.dly, L.az, L.spread * 100.0, L.send * 100.0 };
-    const juce::String dl = L.land ? "Delay after rise" : "Delay";
-    const juce::String pl[6] = { "Level", "Pitch", dl, "Direction", "Spread", "Hall Send" };
-    for (int i = 0; i < 6; ++i) place[(size_t) i]->set (pl[i], pv[i], place[(size_t) i]->getTooltip());
-    // the pad's own level is a host parameter (Pad N Level), so it can be automated
-    if (padLevelFor != sel)
+    if (place.size() == 6)
     {
-        padLevel = std::make_unique<Fader> (proc, pPad1 + sel, "Pad level");
-        addAndMakeVisible (*padLevel);
-        padLevel->setBounds (660, 180, 176, 44);
-        padLevelFor = sel;
+        if (L.sync) place[2]->setRange (0.0, (double) kMaxBeats, 0.0, 0.25);
+        else place[2]->setRange (0.0, (double) kMaxDelayMs, 0.0, 1.0);
+        const double pv[6] = { L.lvl * 100.0, L.pitch, L.sync ? L.beats : L.dly, L.az, L.spread * 100.0, L.send * 100.0 };
+        const juce::String pl[6] = { "Level", "Pitch", L.land ? "Delay after rise" : "Delay", "Direction", "Spread", "Hall Send" };
+        for (int i = 0; i < 6; ++i) place[(size_t) i]->set (pl[i], pv[i], place[(size_t) i]->getTooltip());
     }
-    for (auto& b : btns) b->refresh();
-    repaint (444, 74, 412, 794);
+    repaint();
 }
 
-void Window::copyMenu (juce::Component* from)
+//==============================================================================
+std::vector<float> ForgedEditor::paramSnapshot() const
 {
-    juce::PopupMenu m; m.setLookAndFeel (&look);
-    for (int i = 0; i < kPads; ++i) if (i != sel) m.addItem (i + 1, noteName (36 + i) + "  " + juce::String::fromUTF8 (bank.pads[i].name));
-    juce::Component::SafePointer<Window> safe (this);
+    std::vector<float> v ((size_t) typed.numParams() + 3);
+    for (int i = 0; i < (int) v.size(); ++i) v[(size_t) i] = typed.getParam (i);
+    return v;
+}
+
+// the master section's own step (the kit's parameter snapshots), as the kit's Undo does it
+void ForgedEditor::kitStep (bool back)
+{
+    auto& from = back ? typed.undoStack : typed.redoStack;
+    auto& to = back ? typed.redoStack : typed.undoStack;
+    if (from.empty()) return;
+    const auto target = from.back();
+    from.pop_back();
+    to.push_back (paramSnapshot());
+    for (int i = 0; i < (int) target.size(); ++i)
+        if (target[(size_t) i] != typed.getParam (i)) typed.setParamFromUi (i, target[(size_t) i]);
+    typed.undoSnap = paramSnapshot();
+    kitSeenSize = typed.undoStack.size();
+    kitSeenBack = typed.undoStack.empty() ? std::vector<float>() : typed.undoStack.back();
+}
+
+void ForgedEditor::undoStep (bool back)
+{
+    auto& from = back ? undoKinds : redoKinds;
+    auto& to = back ? redoKinds : undoKinds;
+    auto padOk = [this, back] { return back ? model.dsp().canUndo() : model.dsp().canRedo(); };
+    auto kitOk = [this, back] { return back ? ! typed.undoStack.empty() : ! typed.redoStack.empty(); };
+    auto doPad = [this, back]
+    {
+        if (back ? model.dsp().uiUndo() : model.dsp().uiRedo())
+        {
+            model.bank = model.dsp().uiBank(); model.seenRev = model.dsp().uiRev();
+            typed.padsEdited();
+            showPad();
+        }
+    };
+    while (! from.empty())
+    {
+        const char k = from.back();
+        from.pop_back();
+        if (k == 'P' && padOk()) { doPad(); to.push_back ('P'); return; }
+        if (k == 'K' && kitOk()) { kitStep (back); to.push_back ('K'); return; }
+    }
+    if (! back) return;   // (Redo puts back only what this window took back)
+    if (padOk()) { doPad(); to.push_back ('P'); }
+    else if (kitOk()) { kitStep (true); to.push_back ('K'); }
+}
+
+bool ForgedEditor::keyPressed (const juce::KeyPress& k)
+{
+    const auto m = k.getModifiers();
+    const int code = k.getKeyCode();
+    if (m.isCommandDown() && (code == 'Z' || code == 'z')) { undoStep (! m.isShiftDown()); return true; }
+    if (m.isCommandDown() && (code == 'Y' || code == 'y')) { undoStep (false); return true; }
+    return false;
+}
+
+//==============================================================================
+void ForgedEditor::tick()
+{
+    // the pads changed from outside the window (a session restore, a loaded bank)
+    if (model.dsp().uiRev() != model.seenRev) { model.bank = model.dsp().uiBank(); model.seenRev = model.dsp().uiRev(); showPad(); }
+
+    // a new master step in the kit's history (a parameter changed under your hand)
+    const auto& us = typed.undoStack;
+    if (us.size() != kitSeenSize || (! us.empty() && us.back() != kitSeenBack))
+    {
+        if (us.size() >= kitSeenSize && ! us.empty())
+        {
+            undoKinds.push_back ('K');
+            if (undoKinds.size() > 400) undoKinds.erase (undoKinds.begin());
+            redoKinds.clear();
+        }
+        kitSeenSize = us.size();
+        kitSeenBack = us.empty() ? std::vector<float>() : us.back();
+    }
+    if (undoBtn != nullptr) undoBtn->setEnabled (model.dsp().canUndo() || ! typed.undoStack.empty());
+    if (redoBtn != nullptr) redoBtn->setEnabled (! redoKinds.empty());
+
+    // the card pictures follow the pads, the meters and the render
+    const auto& v = model.view.v;
+    juce::int64 sig = (juce::int64) model.seenRev * 131 + model.sel * 17 + model.layer * 5 + (renderer.busy() ? 1 : 0)
+                    + (juce::int64) juce::roundToInt (v.gr * 60.0f) * 1009 + (juce::int64) renderFmt * 7 + (renderStems ? 3 : 0)
+                    + (juce::int64) v.fmt * 100003;
+    {
+        std::lock_guard<std::mutex> g (renderOut->m);
+        sig += renderOut->files.size() * 37;
+    }
+    if (sig != lastArtSig || renderer.busy()) { lastArtSig = sig; repaint (20, 330, 860, 56); }
+}
+
+void ForgedEditor::footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue)
+{
+    auto& P = model.pad();
+    juce::String nm = juce::String::fromUTF8 (P.name);
+    if (nm.length() > 18) nm = nm.substring (0, 17).trimEnd() + "...";
+    labels.add ("PAD");   values.add (nm);
+    labels.add ("LAYER"); values.add (juce::String (model.layer + 1) + " of " + juce::String (P.n) + ", " + typeInfo (model.lay().type).name);
+    labels.add ("SOUNDING"); values.add (juce::String (model.haveView ? model.view.v.voices : 0));
+    const float gr = model.view.v.gr;
+    rightLabel = "LIMITER";
+    rightValue = gr < 0.999f ? juce::String (20.0f * std::log10 (juce::jmax (1.0e-4f, gr)), 1) + " dB" : juce::String ("0.0 dB");
+}
+
+void ForgedEditor::openSettings()
+{
+    juce::CallOutBox::launchAsynchronously (withFxSwitch (std::make_unique<SettingsPanel> (proc)), getLocalArea (gear, gear->getLocalBounds()), this);
+}
+
+//==============================================================================
+void ForgedEditor::copyMenu (juce::Component* from)
+{
+    juce::PopupMenu m;
+    for (int i = 0; i < kPads; ++i) if (i != model.sel) m.addItem (i + 1, noteName (36 + i) + "  " + juce::String::fromUTF8 (model.bank.pads[i].name));
+    juce::Component::SafePointer<ForgedEditor> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (from), [safe] (int r)
     {
         if (safe == nullptr || r <= 0) return;
         auto& w = *safe;
+        auto& bank = w.model.bank;
         const int to = r - 1;
         // the copy gets a name of its own: "Name copy", then "Name copy 2" and so on, never one another pad has
-        const juce::String base = juce::String::fromUTF8 (w.bank.pads[w.sel].name).upToLastOccurrenceOf (" copy", false, false).trim();
-        auto taken = [&w, to] (const juce::String& n) { for (int i = 0; i < kPads; ++i) if (i != to && n == juce::String::fromUTF8 (w.bank.pads[i].name)) return true; return false; };
+        const juce::String base = juce::String::fromUTF8 (bank.pads[w.model.sel].name).upToLastOccurrenceOf (" copy", false, false).trim();
+        auto taken = [&bank, to] (const juce::String& n) { for (int i = 0; i < kPads; ++i) if (i != to && n == juce::String::fromUTF8 (bank.pads[i].name)) return true; return false; };
         juce::String nm = base + " copy";
         for (int k = 2; taken (nm) && k < 100; ++k) nm = base + " copy " + juce::String (k);
-        w.bank.pads[to] = w.bank.pads[w.sel];
-        w.bank.pads[to].setName (nm.toRawUTF8());
+        bank.pads[to] = bank.pads[w.model.sel];
+        bank.pads[to].setName (nm.toRawUTF8());
         w.commit (true);
-        w.sel = to; w.showPad();
+        w.model.sel = to; w.showPad();
     });
 }
 
-void Window::moveMenu (juce::Component* from)
+void ForgedEditor::moveMenu (juce::Component* from)
 {
-    juce::PopupMenu m; m.setLookAndFeel (&look);
-    const int cur = lay().move;
+    juce::PopupMenu m;
+    const int cur = model.lay().move;
     for (int i = 0; i < kNumMoves; ++i) m.addItem (i + 1, kMoves[i], true, i == cur);
-    juce::Component::SafePointer<Window> safe (this);
+    juce::Component::SafePointer<ForgedEditor> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (from), [safe] (int r)
     {
-        if (safe != nullptr && r > 0) { safe->lay().move = r - 1; safe->commit (true); }
+        if (safe != nullptr && r > 0) { safe->model.lay().move = r - 1; safe->commit (true); safe->showPad(); }
     });
 }
 
-void Window::takesMenu (juce::Component* from)
+void ForgedEditor::takesMenu (juce::Component* from)
 {
-    juce::PopupMenu m; m.setLookAndFeel (&look);
-    const auto& P = bank.pads[sel];
+    juce::PopupMenu m;
+    const auto& P = model.pad();
     m.addItem (1, "New every hit", true, P.takes == 0);
     m.addItem (2, "The same every hit (locked)", true, P.takes == 1);
     juce::PopupMenu cyc;
@@ -889,88 +1215,89 @@ void Window::takesMenu (juce::Component* from)
     m.addSubMenu ("Cycle through takes (round robin)", cyc, true, juce::Image(), P.takes >= 2);
     m.addSeparator();
     m.addItem (3, "Other takes (a new seed)", P.takes > 0);
-    juce::Component::SafePointer<Window> safe (this);
+    juce::Component::SafePointer<ForgedEditor> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (from), [safe] (int r)
     {
         if (safe == nullptr || r <= 0) return;
-        auto& Q = safe->bank.pads[safe->sel];
+        auto& Q = safe->model.pad();
         if (r == 1) Q.takes = 0;
         else if (r == 2) Q.takes = 1;
-        else if (r == 3) Q.seed = juce::Random::getSystemRandom().nextInt() | 1;
+        else if (r == 3) Q.seed = (std::uint32_t) juce::Random::getSystemRandom().nextInt() | 1u;
         else if (r >= 102) Q.takes = r - 100;
         safe->commit (true);
+        safe->showPad();
     });
 }
 
-void Window::chokeMenu (juce::Component* from)
+void ForgedEditor::chokeMenu (juce::Component* from)
 {
-    juce::PopupMenu m; m.setLookAndFeel (&look);
-    const int cur = bank.pads[sel].choke;
+    juce::PopupMenu m;
+    const int cur = model.pad().choke;
     m.addItem (1, "None", true, cur == 0);
     for (int g = 1; g <= kChokeGroups; ++g)
     {
         juce::String who;
-        for (int i = 0; i < kPads; ++i) if (i != sel && bank.pads[i].choke == g) who += (who.isEmpty() ? "  (with " : ", ") + juce::String::fromUTF8 (bank.pads[i].name);
+        for (int i = 0; i < kPads; ++i) if (i != model.sel && model.bank.pads[i].choke == g) who += (who.isEmpty() ? "  (with " : ", ") + juce::String::fromUTF8 (model.bank.pads[i].name);
         m.addItem (g + 1, "Group " + juce::String (g) + (who.isEmpty() ? juce::String() : who + ")"), true, cur == g);
     }
-    juce::Component::SafePointer<Window> safe (this);
+    juce::Component::SafePointer<ForgedEditor> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (from), [safe] (int r)
     {
-        if (safe != nullptr && r > 0) { safe->bank.pads[safe->sel].choke = r - 1; safe->commit (true); }
+        if (safe != nullptr && r > 0) { safe->model.pad().choke = r - 1; safe->commit (true); safe->showPad(); }
     });
 }
 
-void Window::bankMenu (juce::Component* from)
+void ForgedEditor::bankMenu (juce::Component* from)
 {
-    juce::PopupMenu m; m.setLookAndFeel (&look);
+    juce::PopupMenu m;
     m.addItem (1, "Save the bank as...");
     m.addItem (2, "Load a bank...");
     m.addSeparator();
     m.addItem (3, "Put back all sixteen factory pads (Undo takes it back)");
-    juce::Component::SafePointer<Window> safe (this);
+    juce::Component::SafePointer<ForgedEditor> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (from), [safe] (int r)
     {
         if (safe == nullptr) return;
         if (r == 1) safe->saveBank();
         else if (r == 2) safe->loadBank();
-        else if (r == 3) { safe->bank = factoryBank(); safe->commit (true); safe->showPad(); }
+        else if (r == 3) { safe->model.bank = factoryBank(); safe->commit (true); safe->showPad(); }
     });
 }
 
-void Window::formatMenu (juce::Component* from)
+void ForgedEditor::formatMenu (juce::Component* from)
 {
-    juce::PopupMenu m; m.setLookAndFeel (&look);
-    m.addItem (1, "The track's own (" + juce::String (kFmtName[juce::jlimit (0, 2, view.v.fmt)]) + ")", true, renderFmt < 0);
+    juce::PopupMenu m;
+    m.addItem (1, "The track's own (" + juce::String (kFmtName[juce::jlimit (0, 2, model.view.v.fmt)]) + ")", true, renderFmt < 0);
     for (int f = 0; f < 3; ++f) m.addItem (f + 2, kFmtName[f], true, renderFmt == f);
-    juce::Component::SafePointer<Window> safe (this);
+    juce::Component::SafePointer<ForgedEditor> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (from), [safe] (int r)
     {
-        if (safe != nullptr && r > 0) { safe->renderFmt = r - 2; for (auto& b : safe->btns) b->refresh(); }
+        if (safe != nullptr && r > 0) { safe->renderFmt = r - 2; safe->repaint(); }
     });
 }
 
-void Window::saveBank()
+void ForgedEditor::saveBank()
 {
     const auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
     chooser = std::make_unique<juce::FileChooser> ("Save the bank", dir.getChildFile ("Forged bank.forged"), "*.forged");
-    juce::Component::SafePointer<Window> safe (this);
+    juce::Component::SafePointer<ForgedEditor> safe (this);
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting, [safe] (const juce::FileChooser& fc)
     {
         if (safe == nullptr) return;
         auto f = fc.getResult();
         if (f == juce::File()) return;
         f = f.withFileExtension ("forged");
-        const std::string s = bankToText (safe->bank);
+        const std::string s = bankToText (safe->model.bank);
         if (! f.replaceWithData (s.data(), s.size()))
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Forged", "The bank could not be saved to " + f.getFullPathName() + ".");
     });
 }
 
-void Window::loadBank()
+void ForgedEditor::loadBank()
 {
     const auto dir = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
     chooser = std::make_unique<juce::FileChooser> ("Load a bank", dir, "*.forged");
-    juce::Component::SafePointer<Window> safe (this);
+    juce::Component::SafePointer<ForgedEditor> safe (this);
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe] (const juce::FileChooser& fc)
     {
         if (safe == nullptr) return;
@@ -979,32 +1306,34 @@ void Window::loadBank()
         juce::MemoryBlock mb;
         const bool read = f.getSize() < 4 * 1024 * 1024 && f.loadFileAsData (mb);
         const std::string s = read ? mb.toString().toStdString() : std::string();
-        if (! read || ! safe->dsp().uiLoadText (s))
+        if (! read || ! safe->model.dsp().uiLoadText (s))
         {
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Forged", f.getFileName() + " is not a Forged bank.");
             return;
         }
-        safe->bank = safe->dsp().uiBank(); safe->seenRev = safe->dsp().uiRev();
-        safe->proc.padsEdited();
-        safe->showPad();
+        auto& w = *safe;
+        w.model.bank = w.model.dsp().uiBank(); w.model.seenRev = w.model.dsp().uiRev();
+        w.undoKinds.push_back ('P'); w.redoKinds.clear();
+        w.typed.padsEdited();
+        w.showPad();
     });
 }
 
-void Window::startRender()
+void ForgedEditor::startRender()
 {
     if (renderer.busy()) return;
     render::Job j;
-    j.bank = bank; j.pad = sel;
+    j.bank = model.bank; j.pad = model.sel;
     float v[kNumParams];
-    for (int i = 0; i < kNumParams; ++i) v[i] = proc.getParam (i);
+    for (int i = 0; i < kNumParams; ++i) v[i] = typed.getParam (i);
     masterFromParams (v, j.master);
-    j.master.lfe = juce::jlimit (0.0, 1.0, (double) proc.getParam (proc.lfeParam()) / 100.0);
-    j.padLevel = v[pPad1 + sel] / 100.0;
-    j.fmt = renderFmt < 0 ? juce::jlimit (0, 2, view.v.fmt) : renderFmt;
-    j.takes = juce::jlimit (1, kMaxTakes, juce::roundToInt (renderTakes->value()));
+    j.master.lfe = juce::jlimit (0.0, 1.0, (double) typed.getParam (typed.lfeParam()) / 100.0);
+    j.padLevel = v[pPad1 + model.sel] / 100.0;
+    j.fmt = renderFmt < 0 ? juce::jlimit (0, 2, model.view.v.fmt) : renderFmt;
+    j.takes = juce::jlimit (1, kMaxTakes, juce::roundToInt (renderTakes != nullptr ? renderTakes->value() : 1.0));
     j.stems = renderStems;
-    j.sr = proc.getSampleRate() > 8000.0 ? proc.getSampleRate() : 48000.0;
-    j.bpm = view.bpm;
+    j.sr = typed.getSampleRate() > 8000.0 ? typed.getSampleRate() : 48000.0;
+    j.bpm = model.view.bpm;
     j.seed = (std::uint32_t) juce::Random::getSystemRandom().nextInt() | 1u;
     {
         std::lock_guard<std::mutex> g (renderOut->m);
@@ -1034,117 +1363,313 @@ void Window::startRender()
         pruneRenderFolders (24);
         return true;
     });
-    for (auto& b : btns) b->refresh();
+    repaint();
 }
 
-void Window::presetMenu()
+//==============================================================================
+// The small pictures at the top of the cards, drawn in the box's own coordinates, reading the pad, the layer and the master.
+void ForgedEditor::drawArt (int which, juce::Graphics& g, juce::Rectangle<float> box)
 {
-    juce::PopupMenu m;
-    const int cur = proc.getPresetIndex();
-    for (int i = 0; i < proc.numPresets(); ++i) m.addItem (i + 1, proc.presetName (i), true, i == cur);
-    m.setLookAndFeel (&look);
-    juce::Component::SafePointer<Window> safe (this);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (presetArea)), [safe] (int r)
+    const auto gold_ = gold(), red = skc::brass, dimRed = skc::brass.withAlpha (0.4f);
+    const float x0 = box.getX(), y0 = box.getY(), w = box.getWidth(), h = box.getHeight();
+    auto n01 = [this] (int idx) { const auto& in = typed.info (idx); return juce::jlimit (0.0f, 1.0f, (typed.getParam (idx) - in.lo) / (in.hi - in.lo)); };
+    auto small = [&g] (const juce::String& t, juce::Rectangle<float> r, juce::Justification j)
     {
-        if (safe != nullptr && r > 0) safe->proc.applyPreset (r - 1);
-    });
-}
+        g.setColour (skc::dim);
+        g.setFont (skc::sans (9.0f));
+        g.drawText (t, r, j, false);
+    };
+    const auto& P = model.pad();
+    const auto& L = model.lay();
 
-void Window::mouseUp (const juce::MouseEvent& e)
-{
-    if (presetArea.contains (e.getPosition())) presetMenu();
-}
-
-bool Window::keyPressed (const juce::KeyPress& k)
-{
-    const auto m = k.getModifiers();
-    const int code = k.getKeyCode();
-    if (m.isCommandDown() && (code == 'Z' || code == 'z')) { undo (! m.isShiftDown()); return true; }
-    if (m.isCommandDown() && (code == 'Y' || code == 'y')) { undo (false); return true; }
-    return false;
-}
-
-void Window::timerCallback()
-{
-    // the pads changed from outside the window (a session restore, a loaded bank)
-    if (dsp().uiRev() != seenRev) { bank = dsp().uiBank(); seenRev = dsp().uiRev(); showPad(); }
-    if (proc.copyView (view))
+    switch (which)
     {
-        if (view.hits != lastHits)
+        case 0:   // the pad: a row of hits, each as tall as it would land: varied, locked, or a cycle of takes; the level lifts them all
         {
-            lastHits = view.hits;
-            if (view.lastPad >= 0) { flashPad = view.lastPad; flashUntil = juce::Time::getMillisecondCounterHiRes() + 260.0; }
+            const int n = 12;
+            const float lvl = 0.35f + 0.65f * juce::jlimit (0.0f, 1.0f, typed.getParam (pPad1 + model.sel) / 150.0f);
+            for (int k = 0; k < n; ++k)
+            {
+                const int key = P.takes <= 0 ? k : (P.takes == 1 ? 0 : k % P.takes);
+                const float var = P.takes == 1 ? 0.0f : P.vary;
+                const float hh = (h - 14.0f) * lvl * (1.0f - 0.75f * var * hsh (key, 3.0f + (float) (P.seed % 97)));
+                const float x = x0 + 8.0f + (float) k * (w - 16.0f) / (float) (n - 1);
+                const bool cycStart = P.takes >= 2 && k % P.takes == 0;
+                g.setColour ((cycStart ? gold_ : red).withAlpha (0.55f + 0.45f * (1.0f - (float) k / (float) n)));
+                g.fillRect (x - 1.2f, y0 + h - 5.0f - hh, 2.4f, hh);
+            }
+            g.setColour (dimRed);
+            g.fillRect (x0 + 4.0f, y0 + h - 5.0f, w - 8.0f, 1.0f);
+            small (takesText (P).toLowerCase(), { x0 + 4.0f, y0 + 1.0f, w - 8.0f, 11.0f }, juce::Justification::centredLeft);
+            if (P.choke > 0) small ("choke " + juce::String (P.choke), { x0 + 4.0f, y0 + 1.0f, w - 8.0f, 11.0f }, juce::Justification::centredRight);
+            break;
+        }
+        case 1:   // the source: a picture of the generator, its knobs moving it
+        {
+            const auto col = typeColour (L.type);
+            const auto& T = typeInfo (L.type);
+            auto kv = [&L] (int k) { return juce::jlimit (0.0f, 1.0f, L.p[k]); };
+            const float cx = x0 + w * 0.5f, base = y0 + h - 8.0f;
+            switch (L.type)
+            {
+                case tStrike:   // a striker falls on a plate that rings
+                {
+                    const float pw = 50.0f + 90.0f * kv (1), sr = 3.0f + 6.0f * kv (3);
+                    const int rings = 1 + juce::roundToInt (kv (4) * 4.0f);
+                    for (int r = 0; r < rings; ++r)
+                    {
+                        const float rr = pw * 0.5f + 10.0f + 9.0f * (float) r;
+                        g.setColour (col.withAlpha (0.5f - 0.09f * (float) r));
+                        g.drawEllipse (cx - rr, base - 6.0f - rr * 0.18f, rr * 2.0f, rr * 0.36f, 1.0f);
+                    }
+                    g.setColour (col);
+                    g.fillRoundedRectangle (cx - pw * 0.5f, base - 3.0f, pw, 4.0f, 1.5f);
+                    const float sy = base - 10.0f - sr - 12.0f * (1.0f - kv (0));
+                    g.setColour (gold_);
+                    g.fillEllipse (cx - sr, sy - sr, sr * 2.0f, sr * 2.0f);
+                    for (int k = 0; k < 3; ++k)   // speed lines above the striker
+                        g.drawLine (cx - 5.0f + 5.0f * (float) k, sy - sr - 3.0f, cx - 5.0f + 5.0f * (float) k, sy - sr - 3.0f - 10.0f * kv (0), 1.0f);
+                    break;
+                }
+                case tSwing:   // an arc through the air, with the whistle along it
+                {
+                    const float span = 90.0f + 140.0f * kv (1), lift = 12.0f + 14.0f * kv (0);
+                    juce::Path arc;
+                    arc.startNewSubPath (cx - span * 0.5f, base);
+                    arc.quadraticTo (cx, base - lift * 2.0f, cx + span * 0.5f, base);
+                    g.setColour (col.withAlpha (0.35f));
+                    g.strokePath (arc, juce::PathStrokeType (1.0f + 4.0f * kv (2)));
+                    juce::Path wh;
+                    const int n = 60;
+                    for (int i = 0; i <= n; ++i)
+                    {
+                        const float t = (float) i / (float) n;
+                        const float x = cx - span * 0.5f + span * t;
+                        const float y = base - lift * 4.0f * t * (1.0f - t) + 3.0f * kv (3) * std::sin (t * (10.0f + 30.0f * kv (0)));
+                        if (i == 0) wh.startNewSubPath (x, y); else wh.lineTo (x, y);
+                    }
+                    g.setColour (col);
+                    g.strokePath (wh, juce::PathStrokeType (1.2f));
+                    const float hx = cx + span * (kv (4) - 0.5f) * 0.6f;
+                    g.setColour (gold_);
+                    g.fillEllipse (hx - 3.0f, base - lift - 3.0f, 6.0f, 6.0f);
+                    break;
+                }
+                case tBrass:   // a bell and its blare
+                {
+                    juce::Path bell;
+                    const float bx = cx - 70.0f, by = y0 + h * 0.55f, bh = 10.0f + 10.0f * kv (7);
+                    bell.startNewSubPath (bx - 40.0f, by - 2.0f);
+                    bell.quadraticTo (bx, by - 3.0f, bx + 14.0f, by - bh);
+                    bell.lineTo (bx + 14.0f, by + bh);
+                    bell.quadraticTo (bx, by + 3.0f, bx - 40.0f, by + 2.0f);
+                    bell.closeSubPath();
+                    g.setColour (col.withAlpha (0.85f));
+                    g.fillPath (bell);
+                    const int lines = 2 + juce::roundToInt (kv (5) * 4.0f);
+                    for (int i = 0; i < lines; ++i)
+                    {
+                        juce::Path wv;
+                        const float yy = by + ((float) i - (float) (lines - 1) * 0.5f) * 5.0f;
+                        for (int s = 0; s <= 40; ++s)
+                        {
+                            const float t = (float) s / 40.0f;
+                            const float x = bx + 20.0f + t * 150.0f;
+                            const float y = yy + (1.0f + 3.0f * kv (3)) * std::sin (t * 18.0f + (float) i) * (0.4f + kv (4) * 0.6f);
+                            if (s == 0) wv.startNewSubPath (x, y); else wv.lineTo (x, y);
+                        }
+                        g.setColour (col.withAlpha (0.25f + 0.5f * kv (3)));
+                        g.strokePath (wv, juce::PathStrokeType (1.0f));
+                    }
+                    break;
+                }
+                default:   // a rise: a curve that climbs (late with tension), pulses along it
+                {
+                    juce::Path rise;
+                    const float span = 120.0f + 120.0f * kv (0), top = y0 + 6.0f + 12.0f * (1.0f - kv (1));
+                    const bool down = L.mode == 2;
+                    const float k = 1.0f + 4.0f * kv (4);
+                    for (int i = 0; i <= 50; ++i)
+                    {
+                        const float t = (float) i / 50.0f;
+                        const float f = std::pow (t, k);
+                        const float x = cx - span * 0.5f + span * t;
+                        const float y = down ? top + (base - top) * f : base - (base - top) * f;
+                        if (i == 0) rise.startNewSubPath (x, y); else rise.lineTo (x, y);
+                    }
+                    g.setColour (col);
+                    g.strokePath (rise, juce::PathStrokeType (1.4f));
+                    const int pulses = 4 + juce::roundToInt (kv (3) * 14.0f);
+                    for (int i = 1; i < pulses; ++i)
+                    {
+                        const float t = (float) i / (float) pulses;
+                        const float x = cx - span * 0.5f + span * t;
+                        g.setColour (col.withAlpha (0.25f + 0.4f * kv (2)));
+                        g.drawLine (x, base + 2.0f, x, base - 4.0f - 6.0f * t, 1.0f);
+                    }
+                    if (L.mode == 3) { g.setColour (gold_); g.fillRect (cx + span * 0.5f, top - 2.0f, 2.0f, base - top + 4.0f); }   // Suck stops dead
+                    break;
+                }
+            }
+            small ("layer " + juce::String (model.layer + 1) + " of " + juce::String (P.n), { x0 + 6.0f, y0 + 1.0f, 120.0f, 11.0f }, juce::Justification::centredLeft);
+            small (juce::String (T.name).toLowerCase() + ", " + juce::String (T.modes[juce::jlimit (0, T.nModes - 1, L.mode)]).toLowerCase(),
+                   { x0 + w - 166.0f, y0 + 1.0f, 160.0f, 11.0f }, juce::Justification::centredRight);
+            break;
+        }
+        case 2:   // the place: you from above with the layer's wedge, and when it starts on a short time line
+        {
+            const juce::Point<float> c (x0 + 34.0f, y0 + h * 0.5f + 2.0f);
+            const float r = h * 0.5f - 4.0f;
+            g.setColour (dimRed);
+            g.drawEllipse (c.x - r, c.y - r, r * 2.0f, r * 2.0f, 1.0f);
+            const float a = juce::degreesToRadians (L.az), half = juce::degreesToRadians (6.0f + 84.0f * L.spread);
+            juce::Path wedge;
+            wedge.addPieSegment (c.x - r, c.y - r, r * 2.0f, r * 2.0f, a - half, a + half, 0.0f);
+            g.setColour (typeColour (L.type).withAlpha (0.45f));
+            g.fillPath (wedge);
+            g.setColour (skc::text);
+            g.fillEllipse (c.x - 2.0f, c.y - 2.0f, 4.0f, 4.0f);
+            // the time line: 0 to the delay (or a riser first, with Land on end), the layer's level as the height of its mark
+            const float tx = x0 + 78.0f, tw = w - 90.0f, ty = y0 + h - 9.0f;
+            g.setColour (dimRed);
+            g.fillRect (tx, ty, tw, 1.0f);
+            const double ms = L.sync ? L.beats * 60000.0 / juce::jlimit (20.0, 999.0, model.view.bpm) : L.dly;
+            float at = (float) juce::jlimit (0.0, 1.0, std::sqrt (ms / 4000.0));
+            if (L.land)
+            {
+                juce::Path rp;
+                rp.startNewSubPath (tx, ty);
+                rp.quadraticTo (tx + tw * 0.35f, ty, tx + tw * 0.45f, y0 + 8.0f);
+                g.setColour (skc::dim);
+                g.strokePath (rp, juce::PathStrokeType (1.0f));
+                at = 0.45f + 0.55f * at;
+            }
+            const float mx = tx + tw * at, mh = (h - 16.0f) * juce::jlimit (0.15f, 1.0f, L.lvl / 1.5f + 0.2f);
+            g.setColour (typeColour (L.type));
+            g.fillRect (mx - 1.5f, ty - mh, 3.0f, mh);
+            small (L.land ? "lands on the rise" : (ms < 0.5 ? "on the hit" : (L.sync ? beatsText (L.beats) : juce::String (juce::roundToInt (ms)) + " ms") + " after"),
+                   { tx, y0 + 1.0f, tw, 11.0f }, juce::Justification::centredRight);
+            if (L.move > 0) small (juce::String (kMoves[L.move]).toLowerCase(), { tx, y0 + 1.0f, tw * 0.6f, 11.0f }, juce::Justification::centredLeft);
+            break;
+        }
+        case 3:   // the texture: two delay lines answering each other, more echoes with feedback, closer with a short time
+        {
+            const float mix = n01 (pTexMix), dr = n01 (pTexDrive), tm = n01 (pTexTime), fb = n01 (pTexFb), mo = n01 (pTexMotion), tn = n01 (pTexTone);
+            const float base = y0 + h - 6.0f;
+            g.setColour (gold_);
+            g.fillRect (x0 + 10.0f, base - (h - 10.0f) * (0.5f + 0.5f * dr), 3.0f, (h - 10.0f) * (0.5f + 0.5f * dr));   // the dry hit
+            const float gap = 5.0f + 20.0f * tm;
+            float amp = (h - 12.0f) * (0.3f + 0.7f * mix);
+            float x = x0 + 14.0f;
+            for (int i = 0; i < 40 && x < x0 + w - 6.0f && amp > 1.0f; ++i)
+            {
+                x += gap * (1.0f + 0.25f * mo * std::sin ((float) i * 1.3f));
+                const auto col = (i % 2 ? red : red.interpolatedWith (skc::text, 0.5f * tn));
+                g.setColour (col.withAlpha (0.85f));
+                g.fillRect (x, base - amp, 2.0f, amp);
+                amp *= 0.35f + 0.6f * fb;
+            }
+            g.setColour (dimRed);
+            g.fillRect (x0 + 6.0f, base, w - 12.0f, 1.0f);
+            break;
+        }
+        case 4:   // the hall: an arch that grows with Size, echoes that grow with Hall, a gap before them with Pre-delay
+        {
+            const float rv = n01 (pReverb), sz = n01 (pSize), pre = n01 (pPre);
+            const float cx = x0 + w * 0.32f, baseY = y0 + h - 2.0f;
+            auto arch = [&] (float ax, float rx, float leg, juce::Colour col)
+            {
+                juce::Path a;
+                a.startNewSubPath (ax - rx, baseY);
+                a.lineTo (ax - rx, baseY - leg);
+                a.addCentredArc (ax, baseY - leg, rx, rx, 0.0f, -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, false);
+                a.lineTo (ax + rx, baseY);
+                g.setColour (col);
+                g.strokePath (a, juce::PathStrokeType (1.0f));
+            };
+            const float rx = 9.0f + 9.0f * sz;
+            arch (cx, rx, 14.0f + 6.0f * sz, gold_);
+            arch (cx, rx * 0.45f, 10.0f, gold_.withAlpha (0.45f));
+            const int echoes = 2 + juce::roundToInt (3.0f * sz);
+            const float ex = cx + rx + 8.0f + 18.0f * pre;
+            for (int i = 0; i < echoes; ++i)
+            {
+                const float er = 5.0f + 4.0f * (float) i;
+                g.setColour (red.withAlpha (juce::jlimit (0.05f, 1.0f, (0.15f + 0.8f * rv) * (1.0f - 0.18f * (float) i))));
+                g.drawEllipse (ex + er * 0.6f - er, baseY - 14.0f - er, er * 2.0f, er * 2.0f, 1.0f);
+            }
+            break;
+        }
+        case 5:   // the finish: a hit's shape squashed by Smash and Punch under the -1 dBTP lid, and the limiter's pull, live
+        {
+            const float sm = n01 (pSmash), pu = n01 (pGlue), dr = n01 (pDrive), vol = n01 (pVolume), wd = n01 (pWidth);
+            const float base = y0 + h - 5.0f, lid = y0 + 9.0f;
+            const float gw = w - 60.0f;
+            juce::Path env;
+            env.startNewSubPath (x0 + 8.0f, base);
+            for (int i = 0; i <= 60; ++i)
+            {
+                const float t = (float) i / 60.0f;
+                float e = std::exp (-t * (7.0f - 5.0f * sm));
+                e = std::pow (e, 1.0f - 0.5f * sm);
+                if (t < 0.06f) e = juce::jmin (1.0f, e * (1.0f + pu));
+                e = std::tanh (e * (1.0f + 2.0f * dr)) / std::tanh (1.0f + 2.0f * dr);
+                env.lineTo (x0 + 8.0f + gw * t, base - (base - lid) * e * (0.5f + 0.5f * vol));
+            }
+            env.lineTo (x0 + 8.0f + gw, base);
+            env.closeSubPath();
+            g.setColour (red.withAlpha (0.25f + 0.2f * wd));
+            g.fillPath (env);
+            g.setColour (red);
+            g.strokePath (env, juce::PathStrokeType (1.0f));
+            const float dashes[] = { 3.0f, 3.0f };
+            g.setColour (gold_.withAlpha (0.8f));
+            g.drawDashedLine (juce::Line<float> (x0 + 6.0f, lid, x0 + 8.0f + gw, lid), dashes, 2, 1.0f);
+            small ("-1 dBTP", { x0 + 8.0f + gw - 50.0f, lid + 1.0f, 50.0f, 10.0f }, juce::Justification::centredRight);
+            // the limiter, now
+            const float grDb = model.view.v.gr > 0.0f ? -20.0f * std::log10 (juce::jmax (1.0e-4f, model.view.v.gr)) : 0.0f;
+            const float f = juce::jlimit (0.0f, 1.0f, grDb / 12.0f);
+            const juce::Rectangle<float> meter (x0 + w - 40.0f, y0 + 6.0f, 8.0f, h - 12.0f);
+            g.setColour (skc::bg.withAlpha (0.6f));
+            g.fillRect (meter);
+            g.setColour (gold_);
+            g.fillRect (meter.withHeight (meter.getHeight() * f));
+            g.setColour (dimRed);
+            g.drawRect (meter, 1.0f);
+            small ("LIM", { x0 + w - 30.0f, y0 + 6.0f, 28.0f, 10.0f }, juce::Justification::centredLeft);
+            break;
+        }
+        default:   // the render: the takes as small files (with a stem under each per layer), the format, and how far it got
+        {
+            const int takes = juce::jlimit (1, kMaxTakes, juce::roundToInt (renderTakes != nullptr ? renderTakes->value() : 1.0));
+            const int stems = renderStems ? juce::jlimit (1, kLayers, P.n) : 0;
+            const int shown = juce::jmin (takes, 8);
+            const float cw = (w - 12.0f) / (float) shown;
+            const bool busy = renderer.busy();
+            juce::StringArray files;
+            {
+                std::lock_guard<std::mutex> gl (renderOut->m);
+                files = renderOut->files;
+            }
+            for (int i = 0; i < shown; ++i)
+            {
+                const float bx = x0 + 6.0f + cw * (float) i;
+                const float th = stems > 0 ? 12.0f : h - 18.0f;
+                const bool lit = ! files.isEmpty() || (busy && (int) (juce::Time::getMillisecondCounter() / 200) % shown >= i);
+                g.setColour ((lit ? gold_ : red).withAlpha (lit ? 0.85f : 0.45f));
+                g.drawRoundedRectangle (bx + 1.0f, y0 + 14.0f, cw - 3.0f, th, 2.0f, 1.0f);
+                g.fillRect (bx + 4.0f, y0 + 14.0f + th * 0.5f - 0.5f, (cw - 9.0f) * (0.4f + 0.6f * hsh (i, 1.0f)), 1.0f);
+                for (int s = 0; s < stems; ++s)
+                {
+                    const float sy = y0 + 29.0f + (float) s * 4.0f;
+                    if (sy > y0 + h - 2.0f) break;
+                    g.setColour (typeColour (P.L[s].type).withAlpha (0.7f));
+                    g.fillRect (bx + 2.0f, sy, cw - 5.0f, 2.0f);
+                }
+            }
+            const int f = renderFmt < 0 ? juce::jlimit (0, 2, model.view.v.fmt) : renderFmt;
+            small (juce::String (takes) + (takes == 1 ? " take, " : " takes, ") + juce::String (kFmtName[f]).toLowerCase(), { x0 + 4.0f, y0 + 1.0f, w - 8.0f, 11.0f }, juce::Justification::centredLeft);
+            break;
         }
     }
-    ring->folded = proc.getParam (pFold) > 0.5f;
-    ring->repaint();
-    chip->repaint();
-    for (auto& b : btns) b->refresh();
-    for (auto& f : faders) f->refresh();
-    if (padLevel != nullptr) padLevel->refresh();
-    const int pi = proc.getPresetIndex(); const bool ed = proc.presetIsEdited();
-    if (pi != lastPreset || ed != lastEdited) { lastPreset = pi; lastEdited = ed; repaint (presetArea.expanded (4)); }
-}
-
-void Window::paint (juce::Graphics& g)
-{
-    grimoire::background (g, getLocalBounds().toFloat());
-
-    // header
-    grimoire::title (g, "Forged", "", juce::Rectangle<float> (40.0f, 12.0f, 200.0f, 52.0f), 44.0f);
-    g.setColour (c::muted); g.setFont (grimoire::italic (16.0f));
-    g.drawText ("Cinematic hits, swings, braams and risers, every one a physical model: objects that collide, air that tears, lips in brass.",
-                214, 22, 670, 36, juce::Justification::centredLeft, true);
-    {
-        const auto r = presetArea.toFloat();
-        box (g, r, c::bg, c::line);
-        const int i = proc.getPresetIndex();
-        g.setFont (disp (13.0f)); g.setColour (c::muted);
-        g.drawText ("Master", presetArea.getX() + 16, presetArea.getY(), 70, presetArea.getHeight(), juce::Justification::centredLeft, false);
-        g.setFont (disp (18.0f)); g.setColour (c::fg);
-        g.drawText ((i >= 0 ? proc.presetName (i) : juce::String ("Your own")) + (proc.presetIsEdited() ? " *" : ""),
-                    presetArea.getX() + 84, presetArea.getY(), presetArea.getWidth() - 120, presetArea.getHeight(), juce::Justification::centredLeft, true);
-        juce::Path tri; const float cx = r.getRight() - 20.0f, cy = r.getCentreY();
-        tri.addTriangle (cx - 6.0f, cy - 3.0f, cx + 6.0f, cy - 3.0f, cx, cy + 4.0f);
-        g.setColour (c::accent); g.fillPath (tri);
-    }
-
-    const float ph = 794.0f;
-    grimoire::panel (g, juce::Rectangle<float> (16.0f, 74.0f, 420.0f, ph), c::kRadius);
-    grimoire::panel (g, juce::Rectangle<float> (444.0f, 74.0f, 412.0f, ph), c::kRadius);
-    grimoire::panel (g, juce::Rectangle<float> (864.0f, 74.0f, 400.0f, ph), c::kRadius);
-
-    auto lab = [&g] (const juce::String& t, int x, int y, int w) { grimoire::heading (g, t, (float) x, (float) y, (float) w); };
-    lab ("Pads", 40, 88, 372);
-    lab ("Around you", 40, 398, 372);
-    g.setColour (c::muted); g.setFont (grimoire::italic (13.0f));
-    g.drawFittedText ("MIDI notes 36 to 51 (C1 to Eb2) play the sixteen pads on any channel, and again every 16 notes unless Notes 36 to 51 only is on.",
-                      40, 808, 372, 44, juce::Justification::topLeft, 3, 0.9f);
-
-    // the chosen pad
-    const auto& P = bank.pads[sel];
-    lab ("Pad " + juce::String (sel + 1), 464, 88, 372);
-    g.setColour (c::muted); g.setFont (body (14.0f));
-    g.drawText ("MIDI " + juce::String (36 + sel) + ", " + noteName (36 + sel), 716, 108, 120, 22, juce::Justification::centredRight, false);
-    g.setColour (c::fg); g.setFont (body (14.0f));
-    g.drawText (juce::String (P.n) + (P.n == 1 ? " layer" : " layers"), 584, 142, 72, 32, juce::Justification::centred, false);
-    lab ("Layers", 464, 266, 372);
-    lab ("Where and when", 464, 624, 372);
-
-    // the master section
-    lab ("Hall", 884, 88, 360);
-    lab ("Texture", 884, 206, 360);
-    g.setColour (c::muted); g.setFont (grimoire::italic (13.0f));
-    g.drawFittedText ("Two short delays that share one feedback loop and move against each other, after the Lyra-8 FX: weight and a metallic grain, the dry hit clean.",
-                      884, 368, 360, 34, juce::Justification::topLeft, 2, 0.9f);
-    lab ("Finish", 884, 400, 360);
-    g.setColour (c::muted); g.setFont (grimoire::italic (13.0f));
-    g.drawFittedText ("The limiter keeps true peaks under -1 dBTP. The output follows the track: stereo, 5.1 or 7.1; the kit's LFE Send feeds the sub. Master presets leave the pads alone.",
-                      884, 610, 360, 34, juce::Justification::topLeft, 2, 0.9f);
-    lab ("Render", 884, 648, 360);
-    g.setColour (c::muted); g.setFont (grimoire::italic (13.0f));
-    g.drawFittedText ("Files go to the Forged renders folder; the newest renders are kept, and every render you drag out stays.",
-                      884, 808, 360, 44, juce::Justification::topLeft, 3, 0.9f);
-
-    grimoire::credit (g, juce::Rectangle<float> (16.0f, 874.0f, 1248.0f, 18.0f), c::muted, juce::Justification::centred);
 }

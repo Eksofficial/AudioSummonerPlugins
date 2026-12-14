@@ -1,4 +1,4 @@
-# Gurdy (0.2.0)
+# Gurdy (0.3.0)
 
 A medieval groovebox where every sound is synthesized, nothing sampled: eight instruments, a drone, a kit of twelve drums and foley
 sounds, eight held punch-in effects and a 16-step pattern. Group `instruments` (new; workflow `build-instruments.yml`, `workflow_dispatch`
@@ -19,8 +19,8 @@ not here.
 - `Source/GurdyParams.h`: 55 parameters, 5 presets (Estampie, Processional, Tavern, Ride out, Empty), help text.
 - `Source/GurdyExport.h`: plain C++, no audio thread: the pattern or chain as a Standard MIDI File, and the offline stem render.
 - `Source/GurdyProcessor.h`: user presets that carry the patterns, undo and redo of pattern edits, the MIDI and stem files.
-- `Source/GurdyEditor.*`: the window, 1280 x 960 at design size, in the house's Grimoire look (`docs/design-system`): ember for what
-  is on, old gold for the pads and the kit's cells, blood for the punch-ins and the melody's cells, the house type and credit line.
+- `Source/GurdyEditor.*`: the window (since 0.3.0 on the kit's `sk::ui::Editor`, see "The window"): the pattern plate, six cards, the
+  grid, chain, held pads, tempo boxes, drag-out chips and the stem controls are Gurdy's own components in `gdy::ui`.
 - `tests/`: `reference.sh` (the port against `dsp.js`), `gurdy_test.cpp` (the plugin's own checks), the reference script and renderers.
 
 ## How it plays
@@ -33,9 +33,10 @@ not here.
   pitch, Kit decay and Kit level. A pad plays louder the higher up it is clicked (foot 0.25, top 1.0).
 - **Punch-ins** (held): Repeat 1/8, 1/16, 1/32, Sink, Rise, Tape stop, Cathedral, Crush. Each crossfades in and out over 5 ms.
 - **Effects**: Reverb and Size (the crypt), Echo and Repeats (the well), Consort (ensemble), Drive (the hearth, level matched), Volume.
-- **Playing row** (new in 0.2.0): Bend range (0 to 24 semitones, default 2), Mod wheel to (Off or one of the instrument's four shape
-  controls, default Shape 1; the wheel pushes that control towards 100 %), Bells damping (0 to 100 %, default 0: a bell rings out after
-  note-off as before; higher damps it on note-off). These three and Clock and Play are kept when a preset loads.
+- **Playing** (new in 0.2.0; since 0.3.0 Bend range and Mod wheel are behind the gear on the plate, Bells damping is on card I): Bend
+  range (0 to 24 semitones, default 2), Mod wheel to (Off or one of the instrument's four shape controls, default Shape 1; the wheel pushes
+  that control towards 100 %), Bells damping (0 to 100 %, default 0: a bell rings out after note-off as before; higher damps it on
+  note-off). These three and Clock and Play are kept when a preset loads.
 - **Patterns**: four patterns, A to D, each 16 steps, twelve drum rows and a melody row (a degree, a hold or a rest).
   - Step numbers over the grid; beats are marked.
   - A drum cell: click on or off; right-click toggles its accent (a notch in the corner). An accented step plays 1.3 times as loud.
@@ -46,8 +47,9 @@ not here.
   - **Chain**: a row of 16 slots under the grid (click to cycle empty, A to D; Shift+click back; right-click for a menu). With Chain on,
     each bar plays the next filled slot. On the host clock the chain follows the song position (bar number modulo the chain length), so a loop
     or jump plays the right pattern; in free run it moves on one slot a bar.
-  - **Undo / Redo** (buttons, Ctrl or Cmd+Z, Ctrl or Cmd+Shift+Z or Y): every cell edit, Clear, Copy to, chain edits, a recording pass and a preset
-    that replaces patterns, up to 100 steps. Mouse wheel turns on one cell count as one step.
+  - **Undo / Redo** (the arrows on the plate, Ctrl or Cmd+Z, Ctrl or Cmd+Shift+Z or Y): every cell edit, Clear, Copy to, chain edits, a recording pass and a preset
+    that replaces patterns, up to 100 steps. Mouse wheel turns on one cell count as one step. The header's arrows undo control moves, as
+    in every house plugin; the keys undo whichever kind of edit came last.
   - **Record**: while Record is on and the pattern runs, pads and MIDI write into the pattern, quantised to the nearest 16th (a hit in the
     second half of a step goes to the next). Channel 10 goes to the drum rows; other channels write the melody row, each note moved to the
     nearest degree of the mode and folded by octaves into the ten degrees. Velocity 112 or more writes an accent.
@@ -59,7 +61,7 @@ not here.
 - **Presets**: a factory preset sets the sound and the patterns. If you have edited a pattern since it was loaded or saved, the window asks
   first: load the preset's patterns, keep yours and load only the sound, or cancel. **User presets save the four patterns and the chain
   too** ("Save as new (with patterns)"); there is no separate .gurdy file. A user preset saved by 0.1.0 has no patterns and leaves yours alone.
-- **Drag out** row:
+- **Drag out** (card VI):
   - **MIDI**: drag the chip into the DAW to get the shown pattern (or, with Chain on, the whole chain) as a type-1 MIDI file at the
     current tempo with swing: a melody track (channel 1, at the instrument's key, mode and octave, holds lengthen notes, accents velocity
     127) and a kit track (channel 10, note 36 + pad, the same map Gurdy plays). Right-click shows the folder.
@@ -77,6 +79,24 @@ not here.
   - All Notes Off (CC 123) releases the notes (and the punch-ins on channel 10); All Sound Off (CC 120) silences everything with a 5 ms fade, tails
     included, and lets go of the punch-ins.
 - Events from MIDI and the window take effect at the next 32-sample block (0.73 ms at 44.1 kHz). Latency 0.
+
+## The window (0.3.0)
+The house's wide Hand (`EditorSpec::frame = 3`, soft skin) with Gurdy's own accent, rose madder (`d0606e`) on dark oak, vellum for the
+melody's cells. Design size 900 x 624; it opens at 1.35 (the grid is dense), shrinks to 0.85 and grows from the corner.
+- **Plate: the pattern**, always in view. A strip on the left: the pattern's Undo and Redo, the gear (Bend range, Mod wheel moves, the MIDI
+  map), the expand button; A to D, Chain, Copy to, Record, Clear, Pattern on (Play / Stop in free run), Follow host or Free run, Tempo and
+  Swing (drag up or down; read-only while following the host) and a status line ("Step 5, B next bar", "Waits for the host to play").
+  Then the grid: twelve drum rows, the melody row (taller, the degree in each cell, holds as a bar), step numbers with beats and the
+  playhead, and the 16-slot chain under it. The expand button fills the window with a larger grid and strip; press it again to go back.
+- **Cards, in the order the sound flows**:
+  - I The voice: the instrument (its name and wave in the art), its four shape controls, Bells damping (dimmed unless Bells).
+  - II The mode: the ten melody pads (note names), Key, Mode, Octave, Drone and Drone level.
+  - III The kit: the twelve pads (louder higher up), Kit pitch, Kit decay, Kit level.
+  - IV The hall: Consort, Reverb, Size, Echo, Repeats, Drive.
+  - V The punch-ins: the eight held pads, numbered 1 to 8 (MIDI notes 24 to 31 on channel 10).
+  - VI The out: a scope, Volume, Drag MIDI, bars and tempo source for stems, Render stems (progress and Stop on the button), Drag stems.
+- Footer: the pattern (and chain), voice, key and mode; the tempo and whether it is the host's.
+- The preset bar is the house one; picking a factory preset after editing a pattern still asks first.
 
 ## Changes from the prototype (0.2.0)
 The prototype's own faults, found by the 2026-12-12 audit, are fixed in the plugin and kept only under `Engine::proto` for the reference test:
@@ -106,7 +126,7 @@ The prototype's own faults, found by the 2026-12-12 audit, are fixed in the plug
   held four-note chord and all effects: 4.5 % at 44.1 kHz, 4.8 % at 48, 9.0 % at 96, 17.5 % at 192.
 - The audit harness (22.05 to 192 kHz, host blocks of 1 to 2048, fuzz, allocation counter) was rerun on 0.2.0: no NaN, no allocation on
   the audio path, output identical across block sizes, step onsets on the first sample at or after their time.
-- Window: drawn on Linux with the screenshot harness (1280 x 960): no layout faults.
+- Window (0.3.0): drawn on Linux with the screenshot harness at 1.35 (1215 x 842): no layout faults. Not yet built for a DAW.
 
 ## Known limits
 - Lute notes above about note 90 are up to 5 or 6 cents sharp (the allpass's tuning error at high pitch).

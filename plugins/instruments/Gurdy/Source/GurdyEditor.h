@@ -1,56 +1,30 @@
 #pragma once
 
-// Gurdy's window: the browser prototype's instrument (reference/, the page's "dev" plate) laid out for a plugin,
-// 1280 x 960 at design size, scaled by sk::ui::ScaledEditor, in the house's Grimoire look (docs/design-system): soot
-// ground, bone-white text, ember for what is on or live, old gold for the pads and kit, blood for the punch-ins and
-// melody; IM Fell English SC for labels and buttons, Spectral for values; the house credit line.
-// 0.2.0: four patterns and a chain, undo and redo, accents, a richer melody row, the playing controls (bend range,
-// mod wheel, Bells damping), MIDI and stems to drag out, user presets that keep the patterns.
+// Gurdy's window (0.3.0): the house's wide Hand (sk::ui::Editor, frame 3) in the soft skin, Gurdy's own rose-madder accent.
+//  - The plate is the pattern: the A to D patterns, chain, copy, record, clear, Pattern on, the clock, tempo and swing in a
+//    strip on the left, the 16-step grid (twelve kit rows and the melody row) and the chain's sixteen slots beside it. The
+//    corner button blows the plate up over the whole window for a big grid. Pattern edits have their own undo arrows there.
+//  - Six cards under it, in the order the sound is made: I the voice (instrument and its shape), II the mode (key, mode,
+//    octave, drone, the melody pads), III the kit (twelve pads, pitch, decay, level), IV the hall (consort, reverb, echo,
+//    drive), V the punch-ins (held), VI the out (volume, the MIDI file and the stems to drag out).
+//  - The gear on the plate: pitch bend range, the mod wheel's target and the MIDI map.
 
 #include "GurdyProcessor.h"
 #include "SkUI.h"
+#include <array>
 #include <functional>
 #include <memory>
 #include <vector>
 
 namespace gdy::ui
 {
-    namespace c
-    {
-        // The Grimoire tokens (docs/design-system/README.md, grimoire::col in Grimoire.h), by their token names
-        inline const juce::Colour& bg      = grimoire::col::bg;       // bg
-        inline const juce::Colour& raised  = grimoire::col::bg2;      // bg-raised
-        inline const juce::Colour& glow    = grimoire::col::glow;     // bg-glow
-        inline const juce::Colour& line    = grimoire::col::line;     // line
-        inline const juce::Colour& fg      = grimoire::col::fg;       // fg
-        inline const juce::Colour& muted   = grimoire::col::muted;    // muted
-        inline const juce::Colour& accent  = grimoire::col::ember;    // accent: a live value or an on state
-        inline const juce::Colour& accentHi= grimoire::col::emberHi;  // accent-hi: hover
-        inline const juce::Colour& accent2 = grimoire::col::bone;     // accent-2: the pads and the kit's cells
-        inline const juce::Colour& accent3 = grimoire::col::blood;    // accent-3: the punch-ins and the melody's cells
-        inline const juce::Colour& ink     = grimoire::col::ink;      // ink: text on a filled accent
-        constexpr float kRadius = 2.0f;                               // nearly square
-    }
-
     bool sameBank (const Bank& a, const Bank& b);
 
-    class Look : public juce::LookAndFeel_V4
-    {
-    public:
-        Look();
-        void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h, float pos, float minPos, float maxPos,
-                               juce::Slider::SliderStyle, juce::Slider&) override;
-        int getSliderThumbRadius (juce::Slider&) override { return 11; }
-        juce::Font getPopupMenuFont() override;
-    };
-
     //==========================================================================
-    // A button or pad in the prototype's style
-    class Btn : public juce::Component, public juce::SettableTooltipClient
+    // A pad you hold (a melody degree, a kit sound, a punch-in): lit while held or on, softer the lower it is pressed
+    class HoldPad : public juce::Component, public juce::SettableTooltipClient
     {
     public:
-        enum Style { plain, inst, pad, punch, clock };
-        explicit Btn (Style s = plain) : style (s) {}
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseUp (const juce::MouseEvent&) override;
@@ -60,83 +34,36 @@ namespace gdy::ui
         void releaseIfHeld();    // the window closes or the mouse was lost: let go (a note-off, a punch-in off)
         bool isHeld() const { return held; }
         std::function<juce::String()> text, sub;
-        std::function<bool()> isOn, isEnabledFn;
-        std::function<void()> onUp, onClick, onRight;
+        std::function<bool()> isOn;
+        std::function<void()> onUp;
         std::function<void (float)> onDown;   // the velocity from where it was pressed: 1 at the top, 0.25 at the foot
-        float fontSize = 15.0f;
-        bool flash = false;   // a pad lights while held
+        float fontSize = 12.5f;
     private:
-        Style style;
-        bool held = false, lastOn = false, lastEnabled = true;
+        bool held = false, lastOn = false;
         juce::String lastText, lastSub;
-        bool enabledNow() const { return ! isEnabledFn || isEnabledFn(); }
     };
 
-    //==========================================================================
-    // A labelled slider bound to a parameter: label left, value right, track below
-    class Fader : public juce::Component, public juce::SettableTooltipClient
+    // A small box you drag up and down (or turn with the wheel) for a parameter: the tempo and swing on the plate
+    class ValueBox : public juce::Slider
     {
     public:
-        Fader (GurdyProcessor& p, int param, const juce::String& label);
-        void resized() override;
+        ValueBox (GurdyProcessor& p, int param, const juce::String& label);
         void paint (juce::Graphics&) override;
-        void refresh();
+        void refresh (bool followHost, double hostBpm);   // (the tempo box only shows the host's tempo while it follows)
     private:
         GurdyProcessor& proc;
         int param;
         juce::String label;
-        juce::Slider slider;
-        std::unique_ptr<juce::SliderParameterAttachment> att;
-        float last = -1.0f;
-    };
-
-    // A labelled drop-down for a choice parameter
-    class Picker : public juce::Component, public juce::SettableTooltipClient
-    {
-    public:
-        Picker (GurdyProcessor& p, int param, const juce::String& label, Look& look);
-        void paint (juce::Graphics&) override;
-        void mouseUp (const juce::MouseEvent&) override;
-        void refresh();
-    private:
-        GurdyProcessor& proc;
-        int param;
-        juce::String label;
-        Look& look;
-        int last = -1;
-    };
-
-    // Tempo: drag up and down, or use the wheel (double-click: 120). Read only while following the host: it shows
-    // the host's tempo.
-    class TempoBox : public juce::Slider
-    {
-    public:
-        TempoBox (GurdyProcessor& p);
-        void paint (juce::Graphics&) override;
-        void refresh (bool followHost, double hostBpm);
-    private:
-        GurdyProcessor& proc;
         std::unique_ptr<juce::SliderParameterAttachment> att;
         bool follow = false; double bpm = 120.0;
     };
 
     //==========================================================================
-    // The scope and what is playing
-    class Display : public juce::Component
-    {
-    public:
-        explicit Display (const Dsp::View& v) : view (v) {}
-        void paint (juce::Graphics&) override;
-        bool playOn = true;
-    private:
-        const Dsp::View& view;
-    };
-
-    // The 16-step pattern on show: step numbers, twelve drum rows and the melody row
+    // The 16-step pattern on show: step numbers, twelve drum rows and the melody row (laid out to its own size)
     class SeqGrid : public juce::Component, public juce::SettableTooltipClient
     {
     public:
-        explicit SeqGrid (GurdyProcessor& p, Look& lk) : proc (p), look (lk) {}
+        explicit SeqGrid (GurdyProcessor& p) : proc (p) {}
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseDrag (const juce::MouseEvent&) override;
@@ -146,11 +73,11 @@ namespace gdy::ui
         int step = -1;
         std::function<void()> beginEdit;          // before each edit: the window keeps the undo history
         std::function<int (int degree)> noteOf;   // a degree's MIDI note now (for the menu)
-        static constexpr int kLabelW = 92, kHeadH = 18;
+        int labelW = 78, headH = 13;
         juce::Rectangle<int> cell (int r, int s) const;
+        float pitch() const;
     private:
         GurdyProcessor& proc;
-        Look& look;
         int dragRow = -1, dragValue = 0, melStep = -1, melStart = 0, melLast = 0;
         bool melDragged = false;
         int wheelStep = -1; juce::uint32 wheelTime = 0;
@@ -165,20 +92,20 @@ namespace gdy::ui
     class ChainRow : public juce::Component, public juce::SettableTooltipClient
     {
     public:
-        ChainRow (GurdyProcessor& p, Look& lk) : proc (p), look (lk) {}
+        explicit ChainRow (GurdyProcessor& p) : proc (p) {}
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         Bank* bank = nullptr;
         int playing = -1;   // the chain's place while it plays
+        int labelW = 78;
         std::function<void()> beginEdit;
     private:
         GurdyProcessor& proc;
-        Look& look;
         juce::Rectangle<int> slot (int k) const;
         void set (int k, int v);
     };
 
-    // A chip you pick up and drop on a track (MIDI or the stems), in the house look
+    // A chip you pick up and drop on a track (the MIDI file or the stems)
     class DragOut : public juce::Component, public juce::SettableTooltipClient
     {
     public:
@@ -197,50 +124,81 @@ namespace gdy::ui
         bool dragging = false;
     };
 
+    class GurdyEditor;
+
     //==========================================================================
-    class Window : public juce::Component, private juce::Timer
+    // The plate: the pattern strip on the left, the grid and the chain beside it
+    class PatternPlate : public sk::ui::MapBase
     {
     public:
-        explicit Window (GurdyProcessor& p);
-        ~Window() override;
+        PatternPlate (GurdyProcessor& p, GurdyEditor& ed);
         void paint (juce::Graphics&) override;
-        void resized() override {}
-        void mouseUp (const juce::MouseEvent&) override;
-        bool keyPressed (const juce::KeyPress&) override;
-        void visibilityChanged() override;
-        static constexpr int kW = 1280, kH = 960;
+        void resized() override;
+        void refresh (const Dsp::View& v);
 
-    private:
-        void timerCallback() override;
-        void presetMenu();
-        void presetChosen (int index);
-        void askName();
-        Btn& addBtn (Btn::Style s, juce::Rectangle<int> r);
-        int deg2midi (int deg) const;
-        void beginEdit();     // the patterns as they are now go on the undo history
-        void undo (bool redo);
-        void releaseAll();
-        double stemBpm() const;
-
-        GurdyProcessor& proc;
-        Look look;
-        juce::TooltipWindow tips { this, 600 };
-        Dsp::View view {};
-        Bank lastEngineBank;
-
-        std::unique_ptr<Display> display;
         std::unique_ptr<SeqGrid> seq;
         std::unique_ptr<ChainRow> chain;
-        std::unique_ptr<TempoBox> tempo;
-        std::unique_ptr<DragOut> midiOut, stemsOut;
-        std::vector<std::unique_ptr<Btn>> btns;
-        std::vector<std::unique_ptr<Fader>> faders;
-        std::vector<std::unique_ptr<Picker>> pickers;
-        std::vector<Fader*> macro[kInst];
-        Fader* bellDamp = nullptr;
+        std::unique_ptr<ValueBox> tempo, swing;
+        std::array<std::unique_ptr<sk::ui::TextButton>, kPats> pats;
+        std::unique_ptr<sk::ui::TextButton> chainBtn, copyBtn, recBtn, clearBtn, playBtn;
+        std::unique_ptr<sk::ui::ChoiceGrid> clock;
+        std::unique_ptr<sk::ui::ArrowButton> undoBtn, redoBtn;
+        std::unique_ptr<juce::Button> gear;
+        juce::String status;
+
+    protected:
+        juce::Rectangle<int> expandSpot() const override;
+        void tick() override;
+
+    private:
+        GurdyProcessor& typed;
+        GurdyEditor& editor;
+        int stripW() const { return isExpanded() ? 176 : 160; }
+    };
+
+    //==========================================================================
+    class GurdyEditor : public sk::ui::Editor
+    {
+    public:
+        explicit GurdyEditor (GurdyProcessor& p);
+        ~GurdyEditor() override;
+
+        // the pattern tools (the plate calls them)
+        void beginEdit();     // the patterns as they are now go on the undo history
+        void undoPattern (bool redo);
+        void copyMenu (juce::Component& target);
+        void openGear (juce::Component& target);
+        int deg2midi (int deg) const;
+        const Dsp::View& currentView() const { return view; }
+        void poll();          // 30 times a second (the plate's clock): the step, the patterns, the pads
+
+    private:
+        void tick() override;
+        void footer (juce::StringArray& labels, juce::StringArray& values, juce::String& rightLabel, juce::String& rightValue) override;
+        bool keyPressed (const juce::KeyPress&) override;
+        void visibilityChanged() override;
+        void presetChosen (int index);
+        void releaseAll();
+        double stemBpm() const;
+        juce::Button* kitArrow (bool redo);
+
+        GurdyProcessor& gp;
+        Dsp::View view {};
+        Bank lastEngineBank;
+        PatternPlate plateView;
+        std::vector<HoldPad*> pads;
+        sk::ui::Row* bellRow = nullptr;
+        juce::Component* shapeBox = nullptr;
+        DragOut* midiOut = nullptr; DragOut* stemsOut = nullptr;
+        sk::ui::TextButton* barsBtn = nullptr; sk::ui::TextButton* tempoSrcBtn = nullptr; sk::ui::TextButton* renderBtn = nullptr;
+        juce::Component* presetBarComp = nullptr;
         int shownInst = -1;
-        juce::Rectangle<int> presetArea { 860, 18, 380, 40 };
-        int lastPreset = -2; bool lastEdited = false;
         int stemBars = 4; bool stemHostTempo = true;
+        // Ctrl / Cmd + Z: whichever kind of edit came last, a pattern edit or a control's move
+        juce::uint32 lastPatternEdit = 0, lastParamEdit = 0;
+        bool lastUndoWasPattern = false;
+        int scopeTick = 0;
+        std::vector<float> lastParamBack;
+        std::array<float, 6> lastArt {};
     };
 }
