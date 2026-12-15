@@ -34,7 +34,9 @@ namespace sk::lightmode
     inline juce::Colour toLight (juce::Colour c)
     {
         const float b = c.getPerceivedBrightness();
-        const float v = b <= 0.45f ? 0.78f - 0.50f * b : 0.50f * (1.0f - b) + 0.08f;
-        return juce::Colour::fromFloatRGBA (v, v, v, c.getFloatAlpha());
+        const float v = b <= 0.45f ? 0.50f - 0.35f * b : 0.35f * (1.0f - b) + 0.03f;
+        // cool slate tint, like brushed grey metal
+        return juce::Colour::fromFloatRGBA (juce::jmin (1.0f, v * 0.94f), juce::jmin (1.0f, v * 0.99f),
+                                            juce::jmin (1.0f, v * 1.09f), c.getFloatAlpha());
     }
 }
