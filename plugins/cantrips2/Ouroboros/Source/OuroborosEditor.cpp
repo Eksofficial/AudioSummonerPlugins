@@ -83,14 +83,12 @@ void OuroborosStage::draw (juce::Graphics& g)
     const auto P = lightScreen ? screenPal() : pal();
     if (lightScreen)
     {
-        const float sr = R + 110.0f;   // a big dark circle that fades out slowly into the light body
-        const auto core = P.bg.darker (0.4f);
-        juce::ColourGradient grad (core, c.x, c.y, core.withAlpha (0.0f), c.x + sr, c.y, true);
-        grad.addColour (0.38, core);
-        grad.addColour (0.55, core.withAlpha (0.55f));
-        grad.addColour (0.78, core.withAlpha (0.15f));
-        g.setGradientFill (grad);
-        g.fillEllipse (c.x - sr, c.y - sr, sr * 2.0f, sr * 2.0f);
+        // a dark card (like Beastiary's plate) under the ring and the six dials
+        const auto card = getLocalBounds().toFloat().reduced (10.0f);
+        g.setGradientFill (juce::ColourGradient (P.bg.brighter (0.25f), c.x, c.y, P.bg.darker (0.6f), card.getX(), card.getY(), true));
+        g.fillRoundedRectangle (card, 18.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.5f)); g.drawRoundedRectangle (card.reduced (0.5f), 18.0f, 1.5f);
+        g.setColour (juce::Colours::white.withAlpha (0.06f)); g.drawRoundedRectangle (card.expanded (0.5f), 18.5f, 1.0f);
     }
     const bool has = ! wave.empty();
     const int nb = (int) wave.size();
@@ -269,6 +267,7 @@ OuroborosEditor::OuroborosEditor (OuroborosProcessor& p)
         msgTicks = 30;
     };
 
+    sk::rite::dialsOnCard() = true;
     enableLightMode (ouroborosPalette);   // the Light mode row, first in the settings
     setting (pGhost, "Ghost");
     setting (pPass, "Pass input");

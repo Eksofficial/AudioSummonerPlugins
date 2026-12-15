@@ -27,7 +27,9 @@ namespace sk::rite
                      accent { 0xffe0482f }, accent2 { 0xffefe3cf }, glow { 0xffff7a4a };
     };
     inline Palette& pal() { static Palette p; return p; }
+    inline bool& dialsOnCard() { static bool v = false; return v; }   // light mode: the dials and the stage sit on a dark card (the plugin draws it)
     inline Palette& screenPal() { static Palette p; return p; }   // light mode: the dark palette, for the dark screens a plugin keeps
+    inline const Palette& cardOrPal() { return sk::lightmode::on() && dialsOnCard() ? screenPal() : pal(); }
 
     // Light mode (SkLight.h): a plugin calls this last in its palette function; with the mode on the dark greys become light greys (accents stay)
     inline void applyLight()
@@ -139,7 +141,7 @@ namespace sk::rite
 
         void paint (juce::Graphics& g) override
         {
-            const auto& P = pal();
+            const auto& P = cardOrPal();
             const auto b = getLocalBounds().toFloat();
             const juce::Point<float> c (b.getCentreX(), 33.0f);
             const float R = 24.0f;
@@ -697,7 +699,7 @@ namespace sk::rite
             draw (g);
             // the rune ring (replaces the meter embers): 24 carved runes all round the circle. They wake clockwise from the top as the output
             // gets louder, the leading rune burns brightest, and the ones asleep flicker slowly in the plugin's own colours.
-            const auto& P = pal();
+            const auto& P = cardOrPal();
             const float level = std::min (1.0f, std::sqrt (proc.envAgo (0.0f, true)) * 1.7f);
             runeLevel += (level - runeLevel) * (level > runeLevel ? 0.35f : 0.06f);
             const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
