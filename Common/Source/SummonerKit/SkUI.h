@@ -147,6 +147,7 @@ namespace skc
     // place), each a dark groove with a lit lower edge. `tint` is the plugin's accent mixed in very slightly; `strength` 1 is the card's own, 1.6 the plate's.
     inline void softRunes (juce::Graphics& g, juce::Rectangle<float> r, juce::uint32 seed, float strength = 1.0f, juce::Colour tint = juce::Colours::transparentBlack)
     {
+        if (sk::lightmode::on()) return;   // light mode has no engraved runes
         auto h32 = [] (juce::uint32 x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; };
         juce::Graphics::ScopedSaveState ss (g);
         g.reduceClipRegion (r.toNearestInt());
@@ -3539,6 +3540,11 @@ namespace sk::ui
                 {
                     juce::ColourGradient grad (skc::bg, 0.0f, 0.0f, skc::bg.interpolatedWith (tint, 0.5f), 0.0f, r.getHeight(), false);
                     grad.addColour (0.42, skc::bg);
+                    if (sk::lightmode::on())   // light mode: the same fall, in light slate, a little deeper at the foot
+                    {
+                        grad = juce::ColourGradient (sk::lightmode::tone (0.72f), 0.0f, 0.0f, sk::lightmode::tone (0.52f), 0.0f, r.getHeight(), false);
+                        grad.addColour (0.42, sk::lightmode::tone (0.66f));
+                    }
                     g.setGradientFill (grad);
                     g.fillRect (r);
                 }
