@@ -1,4 +1,4 @@
-// Offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I plugins/cantrips2/Penrose/Source plugins/cantrips2/Penrose/tests/t_pen.cpp
+// Offline test: g++ -std=c++17 -O2 -I Common/Source/SummonerKit -I retired/Penrose/Source retired/Penrose/tests/t_pen.cpp
 #include <memory>
 #include <cstdio>
 #include <chrono>

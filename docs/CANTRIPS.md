@@ -499,6 +499,8 @@ of the chip (DRAG THE LOOP). Six dials on the ring; up to 30 s of sound are kept
   Offline (2.0, `tests/t_fcl_material.cpp`, `tests/t_fcl_compat.cpp`): all 29 old presets render bit for bit as in 1.9; every Material and Amount stays within -3.2 and +1.3 dB of Open; no NaN while switching materials mid-play; worst case (material, opening, jitter, haunted) 9.5% of a core, default 2.5%. Presets 30 to 37 (Dungeon Wall, Iron Portcullis, Oak Door Ajar, Through the Hide, Eldritch Veil, Cathedral Window, Keyhole Whistle, Crack in the Stone) use the new controls. Latency 1.5 ms (the limiter), tail 6 s. Ground and Scatter (1.8) are not auditioned yet: try them at 100 to 700 m. Turn Lock Randomness on before you bounce a haunted preset.
 
 ## Penrose - make any sound rise, or fall, forever
+**Retired 2026-12-15** (`retired/Penrose`, not built; the endless climb lives on in Grindstone's Stairs, Ouroboros's Climb and Conflagration's Stair).
+
 (Shown as PENROSE; 1.4.3; 16 presets; free.) Put it on a track: whatever plays seems to climb and climb and never get any higher, like a Shepard tone.
 A stair of 3 to 8 voices an octave apart climbs together; the loudest are in the middle of the climb and the ones at its ends are silent, so as a
 voice fades out at the top another fades in at the bottom and the ear never finds an end. Lights climb a spiral inside the ring (the stair); echo

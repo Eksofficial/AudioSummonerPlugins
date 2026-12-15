@@ -38,4 +38,5 @@ Source kept, **not built**. Nothing in this folder is listed in `CMakeLists.txt`
 | Loudmark | standalone | 2026-12-02: retired: Hallmark (export guard, exact passes), Apothecary (Spec Master, loudness, LRA) and Downmix Check cover it; its meters and match are in its folder |
 | Portal | Book II | 2026-12-02: retired: no clear use; Atlas (doors between rooms) and Farcall (through a wall or a corner) do the job |
 | Shroom | Cantrips III | 2026-12-02: folded into Vessel 2.0.0 (per-zone Splash and Pool) and retired |
+| Penrose | cantrips2 | 2026-12-15: retired (was 1.x, endless Shepard pitch; its idea lives on in Grindstone's Stairs, Ouroboros's Climb and Conflagration's Stair, which share the kit's `SkShepard.h`; nothing includes Penrose's code) |
 | Canopy | alternative | 2026-12-14: retired (was 1.13.1, licence product 45 `canopy`, which stays in `SkLicense.h` and `tools/keygen.py`); its engine stays in use: Upmix71's Canopy mode and Conflagration's Nave include `retired/Canopy/Source/CanopyDsp.h`. Docs in `docs/CANOPY.md`; website file `website/plugins/Canopy.json` not built |

@@ -67,7 +67,6 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Grindstone/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Tongues/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Ouroboros/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Farcall/plugin.cmake)
-include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Penrose/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Changeling/plugin.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/plugins/cantrips2/Wayfarer/plugin.cmake)
 

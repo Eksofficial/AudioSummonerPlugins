@@ -47,7 +47,6 @@ Until the first public release, removing or renaming a parameter bumps MINOR
 | | | Tongues | 1.13.0 |
 | | | Ouroboros | 1.16.0 |
 | | | Farcall | 3.3.0 |
-| | | Penrose | 1.12.0 |
 | | | Changeling | 1.16.0 |
 | | | Wayfarer | 1.12.0 |
 | | | Alembic | 1.3.1 |
@@ -273,6 +272,9 @@ Until the first public release, removing or renaming a parameter bumps MINOR
   by a polyphase Kaiser sinc, so a sound is the same at every rate (latency grows by half the interpolator at those rates).
 - The limiter aims 0.7 dB under its ceiling; loops with no stroke are cut where their level runs on evenly; the factory pads
   were levelled again (5.2 LU apart) and the calibration table measured anew. The window and the bank format are unchanged.
+
+### Penrose retired (2026-12-15)
+- **Retired** (to `retired/Penrose`, out of CMake, `build-cantrips2.yml`, Build Set 3, `Common/names.cmake`, `Common/descriptions.cmake` and the REAPER tags file). Its last version was 1.12.0. Nothing else includes its code (`SkShepard.h` is the kit's and stays: Grindstone and Ouroboros use it). `website/plugins/Penrose.json` stays but is not built; its section in `docs/CANTRIPS.md` is kept with a retired note.
 
 ### Canopy retired (2026-12-14)
 - **Retired** (to `retired/Canopy`, out of CMake, `build-alternative.yml`, Build Set 1 and Build All; its name and description lines are gone from `Common/`). Its last version was 1.13.1; licence product 45 stays in `SkLicense.h` and `tools/keygen.py`, and `website/plugins/Canopy.json` stays but is not built.
