@@ -1197,7 +1197,7 @@ namespace sk::rite
             void paint (juce::Graphics& g) override
             {
                 const auto& P = pal();
-                g.fillAll (P.bg.withAlpha (0.97f));
+                g.fillAll (P.bg.withAlpha (sk::lightmode::on() ? 1.0f : 0.97f));   // light mode: fully opaque, the dark card must not show through
                 g.setColour (P.line);
                 g.drawRect (getLocalBounds(), 1);
                 g.setColour (P.accent);
@@ -1259,7 +1259,7 @@ namespace sk::rite
             void paint (juce::Graphics& g) override
             {
                 const auto& P = pal();
-                g.fillAll (P.bg.withAlpha (0.97f));
+                g.fillAll (P.bg.withAlpha (sk::lightmode::on() ? 1.0f : 0.97f));   // light mode: fully opaque, the dark card must not show through
                 g.setColour (P.line);
                 g.drawRect (getLocalBounds(), 1);
                 g.setColour (P.accent);
